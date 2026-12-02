@@ -3207,9 +3207,10 @@ class PokerWizardBot:
             if isinstance(parsed, str):
                 parsed = json.loads(parsed)
             decisions = await self.db.pool.fetch(
-                "SELECT street, decision_idx FROM ledger_decisions "
+                "SELECT street, decision_idx, excluded, approx_flags "
+                "FROM ledger_decisions "
                 "WHERE gtow_hand_id=$1 AND source='live' "
-                "AND grader='own_pipeline' AND excluded=FALSE",
+                "AND grader='own_pipeline'",
                 hand_id,
             )
             refresh_token = await self._get_user_refresh_token(update.effective_user.id)
