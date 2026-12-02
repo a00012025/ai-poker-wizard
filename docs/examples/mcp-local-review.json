@@ -1,0 +1,26 @@
+{
+  "spot_id": "demo-turn",
+  "format": "NLH MTT, 2 players in solver tree",
+  "model": "chip_ev",
+  "street": "turn",
+  "effective_stack_bb": 50,
+  "board": "Qd3d5c6h",
+  "action_line": "BB check; BTN bet 12bb",
+  "source": "local_solver",
+  "solver": "Synthetic demo, not a computed solution",
+  "match": "approximate",
+  "limitations": ["Synthetic numbers used to test integration only"],
+  "confidence": "low",
+  "completed_at": "2026-01-01T00:00:00Z",
+  "ev_unit": "bb",
+  "action_range_supported": false,
+  "combos": [{
+    "combo": "QcJd",
+    "weight": 1,
+    "equity": 0.35,
+    "actions": [
+      {"action": "call", "frequency": 0.75, "ev": 0.5},
+      {"action": "fold", "frequency": 0.25, "ev": 0}
+    ]
+  }]
+}

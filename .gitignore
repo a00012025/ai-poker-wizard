@@ -82,3 +82,7 @@ scripts/_rerun_*_backup.json
 scripts/_rerun_*_result.json
 scripts/_rerun_*_summary.txt
 scripts/_h*_db_backup.json
+
+# Poker review sidecar: never commit deployment config or personal archives.
+.env.mcp
+/review-archive/
