@@ -6068,11 +6068,11 @@ def test_icm_review_urls_follow_graded_decision_streets():
     assert calls == [['preflop'], ['flop']]
 
 
-def test_icm_postflop_review_starts_at_first_graded_street():
+def test_icm_postflop_review_uses_last_graded_street():
     from live_flow import build_icm_review_urls
 
     def fake_builder(_hand, decisions):
-        return 'https://example.com/' + decisions[0]['street']
+        return 'https://example.com/' + decisions[-1]['street']
 
     urls = build_icm_review_urls({'tournament_type': 'icm'}, [
         {'street': 'preflop', 'excluded': False},
@@ -6081,7 +6081,56 @@ def test_icm_postflop_review_starts_at_first_graded_street():
         {'street': 'river', 'excluded': False},
     ], _builder=fake_builder)
     assert urls['postflop'] == {
-        'street': 'flop', 'url': 'https://example.com/flop',
+        'street': 'river', 'url': 'https://example.com/river',
+    }
+
+
+def test_reported_h11_icm_postflop_button_opens_last_turn_fold():
+    """H11: BB Ts6c, 27bb ICM 50%, flop x/b1.5/c, turn Kc x/b6/f."""
+    from live_flow import build_icm_review_urls, session_page_buttons
+
+    hand = {
+        'tournament_type': 'icm', 'hero_position': 'BB', 'hero_hand': 'Ts6c',
+        'effective_bb': 27, 'preflop_actions': 'F-F-F-F-R2-F-F-C',
+        'streets': [
+            {'board': 'As6hQc', 'actions': [
+                {'position': 'BB', 'action': 'X'},
+                {'position': 'CO', 'action': 'R1.5'},
+                {'position': 'BB', 'action': 'C'}]},
+            {'card': 'Kc', 'actions': [
+                {'position': 'BB', 'action': 'X'},
+                {'position': 'CO', 'action': 'R6'},
+                {'position': 'BB', 'action': 'F'}]},
+        ],
+    }
+    decisions = [
+        {'street': 'preflop', 'decision_idx': 0, 'excluded': False},
+        {'street': 'flop', 'decision_idx': 0, 'excluded': False},
+        {'street': 'flop', 'decision_idx': 1, 'excluded': False},
+        {'street': 'turn', 'decision_idx': 0, 'excluded': False},
+        {'street': 'turn', 'decision_idx': 1, 'excluded': False},
+    ]
+    calls = []
+
+    def fake_builder(_hand, selected):
+        d = selected[-1]
+        calls.append((d['street'], d['decision_idx']))
+        return f"https://app.gtowizard.com/solutions?spot={d['street']}{d['decision_idx']}"
+
+    urls = build_icm_review_urls(hand, decisions, _builder=fake_builder)
+    assert urls['postflop'] == {
+        'street': 'turn',
+        'url': 'https://app.gtowizard.com/solutions?spot=turn1',
+    }
+    assert calls[-1] == ('turn', 1)
+    result = _mk_result(1)
+    result['hands'][0]['idx'] = 11
+    result['hands'][0]['hand_row']['parsed_json'] = json.dumps(hand)
+    result['hands'][0]['review_urls'] = urls
+    rows = session_page_buttons(result, session_id=42, page=0)
+    assert rows[0][1] == {
+        'text': '翻後 chipEV · Turn H11',
+        'url': 'https://app.gtowizard.com/solutions?spot=turn1',
     }
 
 
