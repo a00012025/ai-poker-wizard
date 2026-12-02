@@ -3484,6 +3484,15 @@ def _hand_desc_line(h: dict) -> str:
             parsed = json.loads(parsed)
         except (ValueError, TypeError):
             parsed = {}
+    # For a preflop-only hand, name the pot at Hero's last decision.  Hero's
+    # response 4-bet creates a 4-bet pot, but the reviewed spot was vs 3-bet.
+    if isinstance(parsed, dict) and not parsed.get("streets"):
+        preflop = [d for d in h.get("dec_rows") or []
+                   if d.get("street") == "preflop"]
+        if preflop:
+            last = max(preflop, key=lambda d: int(d.get("decision_idx") or 0))
+            pot = {"vs3bet": "3B Pot", "vs4bet": "4B Pot",
+                   "vsCold4bet": "4B Pot"}.get(last.get("spot_category"), pot)
     stage = ""
     if isinstance(parsed, dict) and parsed.get("tournament_type") == "icm":
         phase = str(parsed.get("phase") or "")
