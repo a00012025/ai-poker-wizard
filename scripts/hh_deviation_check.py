@@ -543,6 +543,35 @@ def _normalize_preflop_action(code: str, gametype: str, depth: float,
     return code
 
 
+def _match_allin_from_solution(raw_code: str, normalized_code: str,
+                               solution: dict) -> str:
+    """Use the opened solution to resolve a recorded all-in when next-actions fails.
+
+    A Study node may be cached while next-actions is unavailable. In that case
+    ``AI50`` must still match the solution's ``RAI`` at 50bb, or an 85% jam
+    appears as a 0% off-tree action. Keep unmatched sizes untouched.
+    """
+    if not raw_code.startswith("AI"):
+        return normalized_code
+    allins = [entry.get("action") or {}
+              for entry in solution.get("action_solutions") or []
+              if (entry.get("action") or {}).get("allin")]
+    if raw_code == "AI":
+        return allins[0].get("code", normalized_code) if len(allins) == 1 else normalized_code
+    try:
+        target = float(raw_code[2:])
+    except ValueError:
+        return normalized_code
+    for action in allins:
+        try:
+            size = float(action["betsize"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if abs(size - target) <= max(0.5, 0.02 * target):
+            return action.get("code") or normalized_code
+    return normalized_code
+
+
 def check_hand(hand: dict, icm_params: dict | None = None,
                emit_ungraded: bool = False) -> list[dict]:
     """Check a single hand for GTO deviations.
@@ -663,6 +692,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
             sol = None
 
     if sol:
+        hero_pf_action = _match_allin_from_solution(
+            hero_pf_action_raw, hero_pf_action, sol)
         freqs = _get_preflop_hand_freqs(sol, hero_hand, hero_pos)
         if freqs:
             hero_freq = freqs.get(hero_pf_action, 0)
@@ -774,6 +805,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     sol2 = None
 
             if sol2:
+                hero_cont = _match_allin_from_solution(
+                    hero_cont_raw, hero_cont, sol2)
                 freqs2 = _get_preflop_hand_freqs(sol2, hero_hand, hero_pos)
                 if freqs2:
                     hero_freq2 = freqs2.get(hero_cont, 0)

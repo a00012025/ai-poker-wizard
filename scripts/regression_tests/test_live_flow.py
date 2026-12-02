@@ -1862,6 +1862,62 @@ def test_reported_h5_review_reaches_final_preflop_jam(actor, monkeypatch):
               ['F-R2-R6-F-F-F-F-F'])
 
 
+def test_reported_h5_allin_is_in_mix_without_next_actions(monkeypatch):
+    """The reported H5 jam is 85% in GTOW even when next-actions is unavailable."""
+    import hh_deviation_check as checker
+    import gtow_solution_url
+    import live_flow
+
+    idx = checker.HAND_TO_169['AKo']
+    def solution(actions, *, with_evs=False):
+        rows = []
+        for code, frequency, allin in actions:
+            strategy = [0.0] * 169
+            strategy[idx] = frequency
+            row = {'action': {'code': code, 'betsize': '50' if allin else '2',
+                              'allin': allin, 'display_name': 'RAISE'},
+                   'strategy': strategy}
+            if with_evs:
+                evs = [0.0] * 169
+                evs[idx] = 2.0 if code in {'R2', 'RAI'} else 0.0
+                row['evs'] = evs
+            rows.append(row)
+        return {'players_info': [{'player': {'position': 'UTG+1'},
+                                  'range': [1.0] * 169}],
+                'action_solutions': rows}
+
+    def no_next_actions(**_kwargs):
+        raise RuntimeError('next-actions unavailable')
+
+    def get_solution(**kwargs):
+        prefix = kwargs.get('preflop_actions') or ''
+        if prefix == 'F':
+            return solution([('F', 0, False), ('R2', 1, False)], with_evs=True)
+        if prefix == 'F-R2-R6-F-F-F-F-F':
+            return solution([('F', 0.15, False), ('RAI', 0.85, True)],
+                            with_evs=True)
+        return None
+
+    monkeypatch.setattr(checker, 'get_next_actions', no_next_actions)
+    monkeypatch.setattr(checker, 'get_spot_solution', get_solution)
+    monkeypatch.setattr(gtow_solution_url, 'build_last_hero_hand_url',
+                        lambda *_args, **_kwargs: 'https://example.com/h5')
+    result = live_flow.process_batch(
+        'Eff 50bb hero +1 r2 AKo lj r6 hefo all in', '2026-11-28',
+        progress=lambda _message: None)
+    hand = result['hands'][0]
+    assert hand['ok']
+    assert_eq(hand['dec_rows'][1]['taken_code'], 'RAI')
+    assert_eq(hand['dec_rows'][1]['taken_freq'], 0.85)
+    assert_eq(hand['dec_rows'][1]['ev_loss_bb'], 0.0)
+    assert_true(not hand['dec_rows'][1]['excluded'])
+    assert_eq(hand['decisions'][1]['gto_freq'], 0.85)
+    html, _prev, _next = live_flow.render_session_page(result)
+    assert_in('Hand 1</b> · UTG+1 AKo · 50bb · 3B Pot · ✅', html)
+    assert_in('preflop 實際動作：RAISE 2bb → All-in 50bb', html)
+    assert_not_in('此動作不在這手牌的 solver 策略中', html)
+
+
 def test_live_simple_preflop_spaced_eff_bb_does_not_create_phantom_bb_action():
     """Regression: the unit in ``Eff 5 bb`` is not a BB actor.
 
