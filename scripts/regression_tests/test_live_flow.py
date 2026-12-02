@@ -1801,6 +1801,67 @@ def test_live_simple_preflop_fallback_parses_multiaction_allin_row():
     assert_true(validate_hand(hand2).ok)
 
 
+@pytest.mark.parametrize('actor', ['hero', 'hefo'])
+def test_reported_h5_review_reaches_final_preflop_jam(actor, monkeypatch):
+    """H5: the second UTG+1 decision must be preserved and linked after LJ's 3bet."""
+    from datetime import datetime, timezone
+    from urllib.parse import parse_qs, urlparse
+    from live_flow import build_hand_rows, parse_simple_preflop_block
+    from gtow_solution_url import build_last_hero_hand_url
+    from hand_validator import validate_hand
+
+    raw = f'Eff 50bb hero +1 r2 AKo lj r6 {actor} all in'
+    hand = parse_simple_preflop_block(raw)
+    assert hand is not None
+    assert_eq(hand['hero_position'], 'UTG+1')
+    assert_eq(hand['hero_hand'], 'AKo')
+    assert_eq(hand['preflop_actions'], 'F-R2-R6-F-F-F-F-F-AI50')
+    assert_true(validate_hand(hand).ok)
+
+    _row, decisions = build_hand_rows(
+        hand, 'live:h5', datetime(2026, 11, 28, tzinfo=timezone.utc), raw,
+        {('preflop', 0): {'hero_action': 'R2', 'gto_action': 'R2',
+                          'hero_freq': 1, 'gto_freq': 1, 'ev_loss': 0},
+         ('preflop', 1): {'hero_action': 'AI50', 'gto_action': 'C',
+                          'hero_freq': 0, 'gto_freq': 1}})
+    assert_eq([d['decision_idx'] for d in decisions], [0, 1])
+    assert_true(decisions[1]['excluded'])
+    assert_in('no_ev', decisions[1]['approx_flags'])
+
+    def resolver(_hand, _street, index):
+        return {'preflop_actions': ('F' if index == 0 else
+                                    'F-R2-R6-F-F-F-F-F'),
+                'history_spot': 1 if index == 0 else 8,
+                'depth': 50.125, 'gametype': 'MTTGeneral'}
+
+    url = build_last_hero_hand_url(hand, decisions, _resolver=resolver)
+    assert_eq(parse_qs(urlparse(url).query)['preflop_actions'],
+              ['F-R2-R6-F-F-F-F-F'])
+    db_decisions = [dict(d) for d in decisions]
+    db_decisions[1]['approx_flags'] = json.dumps(db_decisions[1]['approx_flags'])
+    assert_eq(parse_qs(urlparse(build_last_hero_hand_url(
+        hand, db_decisions, _resolver=resolver)).query)['preflop_actions'],
+              ['F-R2-R6-F-F-F-F-F'])
+    no_node = [dict(d) for d in decisions]
+    no_node[1]['approx_flags'] = ['unsolved:no_solution']
+    assert_eq(parse_qs(urlparse(build_last_hero_hand_url(
+        hand, no_node, _resolver=resolver)).query)['preflop_actions'], ['F'])
+
+    import live_flow
+    import gtow_action_resolver
+    monkeypatch.setattr(gtow_action_resolver, 'resolve_actions_for_deviation', resolver)
+    monkeypatch.setattr(live_flow, 'grade_hand_with_escalation', lambda _hand: ({
+        ('preflop', 0): {'hero_action': 'R2', 'gto_action': 'R2',
+                         'hero_freq': 1, 'gto_freq': 1, 'ev_loss': 0},
+        ('preflop', 1): {'hero_action': 'AI50', 'gto_action': 'C',
+                         'hero_freq': 0, 'gto_freq': 1},
+    }, set(), {}))
+    entry = live_flow.process_batch(raw, '2026-11-28', progress=lambda _msg: None)['hands'][0]
+    assert_eq([d['idx'] for d in entry['decisions']], [0, 1])
+    assert_eq(parse_qs(urlparse(entry['review_url']).query)['preflop_actions'],
+              ['F-R2-R6-F-F-F-F-F'])
+
+
 def test_live_simple_preflop_spaced_eff_bb_does_not_create_phantom_bb_action():
     """Regression: the unit in ``Eff 5 bb`` is not a BB actor.
 
@@ -5040,8 +5101,9 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text():
 
         async def fetch(self, sql, *args):
             if "FROM ledger_decisions" in sql:
-                assert_in("excluded=FALSE", sql)
-                return [{"street": "turn", "decision_idx": 0}]
+                assert_in("excluded, approx_flags", sql)
+                return [{"street": "turn", "decision_idx": 0,
+                         "excluded": False, "approx_flags": []}]
             assert_in("FROM ledger_hands", sql)
             assert_eq(args[0], ["online-1", "live:2026-07-14:abc"])
             return [

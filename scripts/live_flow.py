@@ -825,6 +825,10 @@ def _named_stacks_from_tokens(toks: list[str]) -> dict[str, str]:
 def _live_preflop_events(toks: list[str], hero_pos: str,
                          eff: str) -> list[tuple[str, str]]:
     """Extract explicitly mentioned preflop actor events from one live line."""
+    # H5's raw note ended "hefo all in".  Normalize this specific actor typo
+    # before scanning so it also serves as a boundary for the prior actor's
+    # action phrase (LJ r6), then records hero's continuation shove.
+    toks = ["hero" if _clean_word(tok) == "hefo" else tok for tok in toks]
     events: list[tuple[str, str]] = []
     named_stacks = _named_stacks_from_tokens(toks)
     i = 0
@@ -3110,7 +3114,7 @@ def process_batch(text: str, date_str: str | None = None,
         try:
             from gtow_solution_url import build_last_hero_hand_url
             entry["review_url"] = build_last_hero_hand_url(
-                hand, [d for d in d_rows if not d.get("excluded")])
+                hand, d_rows)
             if hand.get("tournament_type") == "icm":
                 entry["review_urls"] = build_icm_review_urls(hand, d_rows,
                     _builder=build_last_hero_hand_url)

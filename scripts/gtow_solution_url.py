@@ -30,6 +30,7 @@ river even when a river was dealt).
 """
 from __future__ import annotations
 
+import json
 import logging
 from urllib.parse import quote, urlencode
 
@@ -716,11 +717,11 @@ def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
                              _resolver=None) -> str | None:
     """Build the latest Study URL among hero-hand-bearing ledger decisions.
 
-    ``decisions`` comes from live ``ledger_decisions`` rows with
-    ``excluded=false``.  The live grader only writes those rows after the
-    exact hero hand/combo is present in the spot solution, so this function
-    only has to replay the action line.  Candidates are tried latest-first;
-    an off-tree final node falls back to the nearest earlier queryable node.
+    A no-EV action can still have a valid decision node: the solver knows the
+    situation but cannot price the action Hero took.  Include that node for
+    review while keeping it excluded from EV statistics. Other excluded rows
+    have no established solution and are skipped. Candidates are tried
+    latest-first; an off-tree final node falls back to an earlier node.
     """
     if not hand or not hand.get("hero_hand"):
         return None
@@ -746,8 +747,19 @@ def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
 
     order = {street: i for i, street in enumerate(
         ("preflop", "flop", "turn", "river"))}
+    def reviewable(decision: dict) -> bool:
+        if not decision.get("excluded"):
+            return True
+        flags = decision.get("approx_flags") or []
+        if isinstance(flags, str):
+            try:
+                flags = json.loads(flags)
+            except ValueError:
+                return False
+        return "no_ev" in flags
+
     candidates = sorted(
-        decisions or [],
+        (d for d in decisions or [] if reviewable(d)),
         key=lambda d: (order.get(d.get("street"), -1),
                        int(d.get("decision_idx") or 0)),
         reverse=True,
