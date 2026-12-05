@@ -117,6 +117,17 @@ def _owner() -> str:
     return token.subject
 
 
+def _log_tool_result(tool: str, spot: SpotQuery, result: dict[str, Any]) -> None:
+    """Log enough node context to diagnose a wrong lookup, never credentials or ranges."""
+    logger.warning(
+        "mcp_tool_result tool=%s status=%s gametype=%s effective_bb=%s "
+        "first_in_position=%s preflop_actions=%s resolved_depth_bb=%s position=%s",
+        tool, result.get("status", "unknown"), spot.gametype, spot.effective_bb,
+        spot.first_in_position or "-", spot.preflop_actions or "-",
+        result.get("resolved_depth_bb", "-"), result.get("position", "-"),
+    )
+
+
 def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resource: str,
                  host: str = "127.0.0.1", port: int = 8000) -> FastMCP:
     parsed = _https_url(resource)
@@ -148,7 +159,9 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         spot: SpotQuery,
     ) -> dict[str, Any]:
         """List available actions at a poker solver node. For BTN 20bb first-in, set spot.effective_bb=20 and spot.first_in_position=BTN. This lists actions, not hand ranges; use query_spot_solution for ranges."""
-        return await anyio.to_thread.run_sync(source.next_actions, _owner(), spot)
+        result = await anyio.to_thread.run_sync(source.next_actions, _owner(), spot)
+        _log_tool_result("query_next_actions", spot, result)
+        return result
 
     @server.tool(annotations=read_only, structured_output=True)
     async def query_spot_solution(
@@ -159,7 +172,9 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         )] | None = None,
     ) -> dict[str, Any]:
         """Get strategy, frequencies, and action_ranges at a poker solver node. For BTN 20bb first-in open-shove range, set spot.effective_bb=20 and spot.first_in_position=BTN, leaving hand unset. The all-in action's hand list gives the shove range. Set hand, e.g. A7o, for one hand class. Use only status=ok solver results as strategy evidence."""
-        return await anyio.to_thread.run_sync(source.strategy, _owner(), spot, hand)
+        result = await anyio.to_thread.run_sync(source.strategy, _owner(), spot, hand)
+        _log_tool_result("query_spot_solution", spot, result)
+        return result
 
     return server
 
