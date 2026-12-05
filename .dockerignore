@@ -1,4 +1,6 @@
 .env
+.env.mcp
+review-archive/
 __pycache__
 *.pyc
 logs/

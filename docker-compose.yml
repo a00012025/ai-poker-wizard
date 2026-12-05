@@ -1,7 +1,15 @@
 services:
   bot:
     build: .
-    env_file: .env
+    env_file:
+      - .env
+      - path: .env.mcp
+        required: false
+    environment:
+      APW_MCP_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8078:8000"
+    init: true
     volumes:
       - ./logs:/app/logs
       # The personal solver library is local-only. Keep it outside the image so
