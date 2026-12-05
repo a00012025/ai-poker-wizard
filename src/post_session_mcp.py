@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import logging
 from typing import Annotated, Any
 from urllib.parse import urlsplit
 
@@ -20,6 +21,7 @@ from src.mcp_live_gtow import LiveGTOW, SpotQuery
 
 SCOPE = "review:read"
 USER = re.compile(r"[1-9][0-9]{0,18}")
+logger = logging.getLogger(__name__)
 
 
 def _https_url(url: str):
@@ -49,13 +51,20 @@ class BrokerVerifier(TokenVerifier):
         self.allowed_telegram_id = allowed_telegram_id
 
     def _verify(self, token: str) -> AccessToken | None:
+        def reject(reason: str) -> None:
+            # Never log tokens, claims, or user identifiers.
+            logger.warning("mcp_auth_rejected reason=%s", reason)
+
         if len(token) > 8192 or token.count(".") != 2:
+            reject("format")
             return None
         try:
             header = jwt.get_unverified_header(token)
             if header.get("alg") != "RS256" or header.get("typ") not in ("at+jwt", "application/at+jwt"):
+                reject("header")
                 return None
             if not isinstance(header.get("kid"), str) or not header["kid"]:
+                reject("kid")
                 return None
             key = self.keys.get_signing_key_from_jwt(token)
             claims = jwt.decode(token, key.key, algorithms=["RS256"],
@@ -67,10 +76,29 @@ class BrokerVerifier(TokenVerifier):
             if (not isinstance(actor, str) or actor != self.allowed_telegram_id
                     or not isinstance(client, str) or client not in self.client_ids
                     or not isinstance(scope, str) or SCOPE not in scope.split()):
+                if not isinstance(actor, str) or actor != self.allowed_telegram_id:
+                    reject("actor")
+                elif not isinstance(client, str) or client not in self.client_ids:
+                    reject("client")
+                else:
+                    reject("scope")
                 return None
             return AccessToken(token=token, client_id=client, scopes=[SCOPE],
                                expires_at=int(claims["exp"]), resource=self.resource, subject=actor)
+        except jwt.ExpiredSignatureError:
+            reject("expired")
+            return None
+        except jwt.InvalidIssuerError:
+            reject("issuer")
+            return None
+        except jwt.InvalidAudienceError:
+            reject("audience")
+            return None
+        except jwt.InvalidSignatureError:
+            reject("signature")
+            return None
         except (jwt.PyJWTError, ValueError, TypeError, OSError, OverflowError):
+            reject("claims_or_key")
             return None
 
     async def verify_token(self, token: str) -> AccessToken | None:
