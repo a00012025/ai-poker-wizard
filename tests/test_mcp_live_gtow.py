@@ -132,7 +132,7 @@ def test_mismatched_process_user_cannot_override_verified_user(monkeypatch):
         _fetch_for_user(42, "next-actions", SpotQuery().model_dump())
 
 
-def test_http_surface_exposes_only_provider_neutral_solver_tools():
+def test_http_surface_exposes_only_provider_neutral_solver_tools(caplog):
     from mcp.server.auth.provider import AccessToken, TokenVerifier
     from starlette.testclient import TestClient
     from src.post_session_mcp import build_server
@@ -163,7 +163,7 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools():
             "Content-Type": "application/json",
         }, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
             "name": "query_next_actions", "arguments": {
-                "spot": {"effective_bb": 20}}}}).json()
+                "spot": {"effective_bb": 20, "first_in_position": "BTN"}}}}).json()
     tools = response.json()["result"]["tools"]
     assert {tool["name"] for tool in tools} == {"query_next_actions", "query_spot_solution"}
     assert all("GTOW" not in str(tool) and "GTO Wizard" not in str(tool) for tool in tools)
@@ -171,6 +171,9 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools():
     assert all("first_in_position" in str(tool["inputSchema"]) for tool in tools)
     assert result["result"]["structuredContent"]["actions"] == [{"code": "F"}]
     assert seen == [42]
+    assert ("mcp_tool_result tool=query_next_actions status=ok gametype=MTTGeneral "
+            "effective_bb=20.0 first_in_position=BTN preflop_actions=-" in caplog.text)
+    assert "verified" not in caplog.text
 
 
 @pytest.mark.parametrize("scenario", ("valid", "second_client", "expired", "issuer", "audience", "scope",
