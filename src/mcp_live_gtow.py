@@ -25,6 +25,10 @@ class SpotQuery(BaseModel):
         default=30, gt=0, le=10000, allow_inf_nan=False,
         description="Effective stack in big blinds, e.g. 20 for a 20bb spot.",
     )
+    solver_depth: float | None = Field(
+        default=None, gt=0, le=10000, allow_inf_nan=False,
+        description="Exact provider depth returned by resolve_icm_spot. Set together with its gametype and stacks to preserve the selected unequal-stack ICM configuration; otherwise leave unset for nearest-depth matching.",
+    )
     first_in_position: Literal["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB"] | None = Field(
         default=None,
         description="For an unopened preflop decision, name the acting position. Earlier seats are treated as folded. Example: BTN 20bb first-in uses effective_bb=20 and first_in_position=BTN. Do not combine with preflop_actions or a board.",
@@ -62,9 +66,10 @@ class SpotQuery(BaseModel):
         from gto_api import nearest_cash_depth, nearest_depth
 
         is_cash = self.gametype.startswith("Cash")
-        depth = (nearest_cash_depth(self.effective_bb) if is_cash
-                 else nearest_depth(self.effective_bb))
-        params = self.model_dump(exclude={"effective_bb", "first_in_position"})
+        depth = (self.solver_depth if self.solver_depth is not None else
+                 nearest_cash_depth(self.effective_bb) if is_cash else
+                 nearest_depth(self.effective_bb))
+        params = self.model_dump(exclude={"effective_bb", "solver_depth", "first_in_position"})
         if self.first_in_position is not None:
             params["preflop_actions"] = "-".join("F" for _ in range(_FIRST_IN_POSITIONS.index(self.first_in_position)))
         params["depth"] = depth
@@ -180,3 +185,25 @@ class LiveGTOW:
                 hands.sort(key=lambda item: (-item["frequency"], item["hand"]))
             response["action_ranges"] = action_ranges
         return response
+
+    def range_chart(self, owner: str, spot: SpotQuery) -> dict:
+        """Render the same 13x13 solver range grid used by the Telegram bot."""
+        result = self._query(owner, spot, "spot-solution")
+        if result["status"] != "ok":
+            return result
+        from range_image import generate_range_grid
+
+        data = result["data"]
+        position = data["game"]["active_position"]
+        street = data["game"].get("current_street", {}).get("type", "")
+        title = f"{position} {result['resolved_depth_bb']:g}bb {street}"
+        png = generate_range_grid(data, position, title=title)
+        return {
+            "status": "ok", "position": position, "street": street,
+            "resolved_depth_bb": result["resolved_depth_bb"],
+            "depth_approximation": result["depth_approximation"],
+            "note": ("Postflop cells aggregate suit-specific combos; query_spot_solution "
+                     "with an exact four-card hand for combo-level strategy."
+                     if street.lower() != "preflop" else "Preflop 169-hand-class range."),
+            "png": png,
+        }

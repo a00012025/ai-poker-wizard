@@ -95,6 +95,19 @@ def test_effective_depth_mapping_is_explicit_in_result():
     assert result["depth_approximation"] is True
 
 
+def test_icm_solver_depth_override_preserves_resolved_configuration():
+    seen = []
+    source = LiveGTOW(fetch=lambda uid, endpoint, params: (
+        seen.append(params) or {"next_actions": {"available_actions": []}}))
+    spot = SpotQuery(gametype="MTT1000PCT10", effective_bb=21,
+                     solver_depth=25.125, stacks="30.125-25.125-20.125")
+    result = source.next_actions("42", spot)
+    assert result["status"] == "ok"
+    assert seen[0]["depth"] == 25.125
+    assert seen[0]["stacks"] == "30.125-25.125-20.125"
+    assert result["depth_approximation"] is True
+
+
 def test_provider_boundary_uses_user_session_and_clears_it(monkeypatch):
     from src.mcp_live_gtow import _fetch_for_user
 
@@ -165,15 +178,158 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools(caplog):
             "name": "query_next_actions", "arguments": {
                 "spot": {"effective_bb": 20, "first_in_position": "BTN"}}}}).json()
     tools = response.json()["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {"query_next_actions", "query_spot_solution"}
+    assert {tool["name"] for tool in tools} == {
+        "query_next_actions", "query_spot_solution", "query_range_chart",
+        "advance_solver_node", "analyze_text_hand", "analyze_structured_hand",
+        "evaluate_hand", "validate_hand", "resolve_icm_spot", "query_hand_decision",
+        "normalize_preflop_node",
+    }
     assert all("GTOW" not in str(tool) and "GTO Wizard" not in str(tool) for tool in tools)
     assert all("thought_process" not in tool["inputSchema"]["properties"] for tool in tools)
-    assert all("first_in_position" in str(tool["inputSchema"]) for tool in tools)
+    assert all("first_in_position" in str(tool["inputSchema"]) for tool in tools
+               if tool["name"] in {"query_next_actions", "query_spot_solution",
+                                   "query_range_chart", "advance_solver_node"})
     assert result["result"]["structuredContent"]["actions"] == [{"code": "F"}]
     assert seen == [42]
     assert ("mcp_tool_result tool=query_next_actions status=ok gametype=MTTGeneral "
             "effective_bb=20.0 first_in_position=BTN preflop_actions=-" in caplog.text)
     assert "verified" not in caplog.text
+
+
+def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):
+    from mcp.server.auth.provider import AccessToken, TokenVerifier
+    from starlette.testclient import TestClient
+    from src.post_session_mcp import build_server
+
+    class FakeVerifier(TokenVerifier):
+        async def verify_token(self, token):
+            return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
+                               subject="42", resource="https://review.test/mcp")
+
+    seen = []
+    solution = {"game": {"active_position": "BTN", "current_street": {"type": "preflop"}},
+                "players_info": [{"player": {"position": "BTN"},
+                                  "simple_hand_counters": {}}], "action_solutions": []}
+    def fetch(uid, endpoint, params):
+        seen.append((uid, endpoint, params["preflop_actions"]))
+        return solution
+
+    monkeypatch.setattr("range_image.generate_range_grid", lambda data, pos, title="":
+                        (seen.append((data, pos, title)) or b"\x89PNG\r\n\x1a\n"))
+    app = build_server(LiveGTOW(fetch=fetch), FakeVerifier(),
+                       "https://issuer.test", "https://review.test/mcp")
+    with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        response = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+            "name": "query_range_chart", "arguments": {
+                "spot": {"effective_bb": 20, "first_in_position": "BTN"}}}}).json()
+    content = response["result"]["content"]
+    assert any(item["type"] == "image" and item["mimeType"] == "image/png" for item in content)
+    assert seen[0] == (42, "spot-solution", "F-F-F-F-F")
+    assert seen[1][1] == "BTN"
+
+
+def test_postflop_chart_labels_suit_aggregation_and_missing_node(monkeypatch):
+    monkeypatch.setattr("range_image.generate_range_grid", lambda *_args, **_kwargs: b"png")
+    spot = SpotQuery(effective_bb=30, preflop_actions="F-F-F-F-R2-F-F-C",
+                     board="AsKd2h")
+    data = {"game": {"active_position": "BB", "current_street": {"type": "flop"}},
+            "players_info": [{"player": {"position": "BB"}, "simple_hand_counters": {}}],
+            "action_solutions": []}
+    result = LiveGTOW(fetch=lambda *_: data).range_chart("42", spot)
+    assert result["status"] == "ok"
+    assert result["street"] == "flop"
+    assert "aggregate suit-specific combos" in result["note"]
+    assert result["png"] == b"png"
+    absent = LiveGTOW(fetch=lambda *_: None).range_chart("42", spot)
+    assert absent["status"] == "no_solution"
+
+
+def test_advance_solver_node_uses_advertised_size_and_returns_queryable_spot():
+    from mcp.server.auth.provider import AccessToken, TokenVerifier
+    from starlette.testclient import TestClient
+    from src.post_session_mcp import build_server
+
+    class FakeVerifier(TokenVerifier):
+        async def verify_token(self, token):
+            return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
+                               subject="42", resource="https://review.test/mcp")
+
+    def fetch(uid, endpoint, params):
+        assert (uid, endpoint, params["preflop_actions"]) == (42, "next-actions", "F-F-F-F-F")
+        return {"next_actions": {"available_actions": [
+            {"action": {"code": "F"}},
+            {"action": {"code": "R2", "betsize": 2.0}},
+            {"action": {"code": "RAI", "betsize": 20.0, "allin": True}},
+        ]}}
+
+    app = build_server(LiveGTOW(fetch=fetch), FakeVerifier(),
+                       "https://issuer.test", "https://review.test/mcp")
+    with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        response = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+            "name": "advance_solver_node", "arguments": {
+                "spot": {"effective_bb": 20, "first_in_position": "BTN"},
+                "street": "preflop", "bet_size_bb": 2.1}}}).json()
+    result = response["result"]["structuredContent"]
+    assert result["status"] == "ok"
+    assert result["spot"]["preflop_actions"] == "F-F-F-F-F-R2"
+    assert result["spot"]["first_in_position"] is None
+    assert result["sizing_approximation"] is True
+
+
+def test_advance_solver_node_rejects_street_mismatch_before_provider_call():
+    from mcp.server.auth.provider import AccessToken, TokenVerifier
+    from starlette.testclient import TestClient
+    from src.post_session_mcp import build_server
+
+    class FakeVerifier(TokenVerifier):
+        async def verify_token(self, token):
+            return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
+                               subject="42", resource="https://review.test/mcp")
+
+    source = LiveGTOW(fetch=lambda *_: pytest.fail("provider called"))
+    app = build_server(source, FakeVerifier(), "https://issuer.test", "https://review.test/mcp")
+    with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        response = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
+            "name": "advance_solver_node", "arguments": {
+                "spot": {"effective_bb": 20, "first_in_position": "BTN"},
+                "street": "flop", "action_code": "X"}}}).json()
+    assert response["result"]["structuredContent"]["status"] == "invalid_request"
+
+
+def test_normalize_preflop_node_maps_short_table_first_in_to_solver_tree():
+    from mcp.server.auth.provider import AccessToken, TokenVerifier
+    from starlette.testclient import TestClient
+    from src.post_session_mcp import build_server
+
+    class FakeVerifier(TokenVerifier):
+        async def verify_token(self, token):
+            return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
+                               subject="42", resource="https://review.test/mcp")
+
+    app = build_server(LiveGTOW(fetch=lambda *_: pytest.fail("provider called")),
+                       FakeVerifier(), "https://issuer.test", "https://review.test/mcp")
+    with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        response = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
+            "name": "normalize_preflop_node", "arguments": {
+                "effective_bb": 20, "players_at_table": 6,
+                "acting_position": "BTN", "first_in": True}}}).json()
+    result = response["result"]["structuredContent"]
+    assert result["status"] == "ok"
+    assert result["spot"]["preflop_actions"] == "F-F-F-F-F"
+    assert result["solver_position"] == "BTN"
+    assert result["padded_leading_folds"] == 2
 
 
 @pytest.mark.parametrize("scenario", ("valid", "second_client", "expired", "issuer", "audience", "scope",
