@@ -35,6 +35,10 @@ actions (for this tree, `RAI`) to read the shove range. `MTTGeneral` is a
 chip-EV tree with BB ante, so ICM or different ante structures need a matching
 solver configuration. A `no_solution` response is not evidence for any range.
 `query_range_chart` returns the same 13×13 PNG grid used by the Telegram bot.
+Its tool metadata points to a `text/html;profile=mcp-app` resource so ChatGPT
+and other MCP Apps hosts can display the grid inline. Clients without MCP Apps
+support still receive the PNG as ordinary MCP image content. The chart view
+contains no external scripts or network calls.
 On flop, turn, and river its cells aggregate suit-specific combos; inspect an
 exact four-card combo with `query_spot_solution` before making a claim about
 that combo's strategy.
