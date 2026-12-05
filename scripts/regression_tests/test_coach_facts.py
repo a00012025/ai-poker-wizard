@@ -79,6 +79,39 @@ def test_h3817_text_hu_unlabelled_actions_follow_postflop_order():
     )
 
 
+def test_h4048_explicit_co_open_survives_text_parse():
+    """H4048: CO's stated r2 must survive an LLM line that omitted it."""
+    import gemini_session as gs
+
+    hand = {
+        "gametype": "MTTGeneral", "tournament_type": "icm",
+        "players_at_table": 8, "effective_bb": 17,
+        "hero_position": "BTN", "hero_hand": "AQo",
+        "player_stacks": [None, None, None, None, 24, 17, None, None],
+        "preflop_actions": "F-F-F-F-F-AI17-F-F",
+    }
+    raw = ("Icm 10% avg 19bb Co has 24bb hero btn has 17bb\n"
+           "Co r2 hero btn all in AQo")
+
+    gs.GeminiSessionManager._normalize_text_action_tokens(hand, raw)
+
+    assert_eq(hand["preflop_actions"], "F-F-F-F-R2-AI17-F-F")
+
+
+def test_h4048_structured_icm_shortcut_keeps_co_open():
+    """The production ICM shortcut must preserve the complete played line."""
+    import gemini_session as gs
+
+    raw = ("Icm 10% avg 19bb Co has 24bb hero btn has 17bb\n"
+           "Co r2 hero btn all in AQo")
+    hand = gs.GeminiSessionManager._parse_structured_icm_range_query(raw)
+
+    assert_true(hand is not None)
+    assert_eq(hand["hero_hand"], "AQo")
+    assert_eq(hand["player_stacks"], [None, None, None, None, 24, 17, None, None])
+    assert_eq(hand["preflop_actions"], "F-F-F-F-R2-AI17-F-F")
+
+
 def test_text_action_tokens_track_folds_across_streets():
     """Text action replay removes a folded seat before the next street."""
     import gemini_session as gs
