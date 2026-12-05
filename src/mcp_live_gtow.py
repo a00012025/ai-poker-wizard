@@ -4,29 +4,51 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Callable
+from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 _USER_ID = re.compile(r"[1-9][0-9]{0,18}")
 _LINE = r"^[A-Za-z0-9.%+_-]{0,256}$"
+_FIRST_IN_POSITIONS = ("UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB")
 
 
 class SpotQuery(BaseModel):
-    """A solved node in the existing provider's game-point notation."""
+    """A poker solver node. Use first_in_position for an unopened preflop spot."""
 
     model_config = ConfigDict(extra="forbid")
-    gametype: str = Field(default="MTTGeneral", pattern=r"^[A-Za-z0-9_]{1,64}$")
-    effective_bb: float = Field(default=30, gt=0, le=10000, allow_inf_nan=False)
-    stacks: str = Field(default="", pattern=r"^[0-9.\-]{0,256}$")
-    preflop_actions: str = Field(default="", pattern=_LINE)
-    board: str = Field(default="", pattern=r"^(?:[2-9TJQKA][cdhs]){0,5}$")
-    flop_actions: str = Field(default="", pattern=_LINE)
-    turn_actions: str = Field(default="", pattern=_LINE)
-    river_actions: str = Field(default="", pattern=_LINE)
+    gametype: str = Field(
+        default="MTTGeneral", pattern=r"^[A-Za-z0-9_]{1,64}$",
+        description="Solver configuration. MTTGeneral is the 8-handed tournament chip-EV tree with BB ante; it does not model ICM.",
+    )
+    effective_bb: float = Field(
+        default=30, gt=0, le=10000, allow_inf_nan=False,
+        description="Effective stack in big blinds, e.g. 20 for a 20bb spot.",
+    )
+    first_in_position: Literal["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB"] | None = Field(
+        default=None,
+        description="For an unopened preflop decision, name the acting position. Earlier seats are treated as folded. Example: BTN 20bb first-in uses effective_bb=20 and first_in_position=BTN. Do not combine with preflop_actions or a board.",
+    )
+    stacks: str = Field(default="", pattern=r"^[0-9.\-]{0,256}$",
+                        description="Optional solver-specific stack configuration; leave empty for MTTGeneral chip EV.")
+    preflop_actions: str = Field(
+        default="", pattern=_LINE,
+        description="Action history before the acting player's decision. In the 8-handed MTT tree, order is UTG, UTG+1, LJ, HJ, CO, BTN, SB, BB. Codes: F=fold, C=call, R2=raise to 2bb, RAI=all-in. Use first_in_position instead for unopened first-in spots.",
+    )
+    board: str = Field(default="", pattern=r"^(?:[2-9TJQKA][cdhs]){0,5}$",
+                       description="Postflop board cards as rank plus suit, e.g. AsKd2h. Leave empty for preflop.")
+    flop_actions: str = Field(default="", pattern=_LINE,
+                              description="Flop action history using the same dash-separated action codes; leave empty preflop.")
+    turn_actions: str = Field(default="", pattern=_LINE,
+                              description="Turn action history; leave empty before the turn.")
+    river_actions: str = Field(default="", pattern=_LINE,
+                               description="River action history; leave empty before the river.")
 
     @model_validator(mode="after")
     def valid_board_and_lines(self):
+        if self.first_in_position is not None:
+            if self.gametype != "MTTGeneral" or self.preflop_actions or self.board:
+                raise ValueError("first_in_position requires MTTGeneral preflop with no action history or board")
         cards = re.findall(r"[2-9TJQKA][cdhs]", self.board)
         count = len(cards)
         if count not in (0, 3, 4, 5) or len(set(cards)) != count:
@@ -42,7 +64,9 @@ class SpotQuery(BaseModel):
         is_cash = self.gametype.startswith("Cash")
         depth = (nearest_cash_depth(self.effective_bb) if is_cash
                  else nearest_depth(self.effective_bb))
-        params = self.model_dump(exclude={"effective_bb"})
+        params = self.model_dump(exclude={"effective_bb", "first_in_position"})
+        if self.first_in_position is not None:
+            params["preflop_actions"] = "-".join("F" for _ in range(_FIRST_IN_POSITIONS.index(self.first_in_position)))
         params["depth"] = depth
         return params, depth if is_cash else depth - 0.125
 
@@ -139,4 +163,20 @@ class LiveGTOW:
             response["hand_strategy"] = format_hand_detail(data, hand, position)
         else:
             response["range"] = format_range_overview(data, position)
+            player_info = next((pi for pi in data["players_info"]
+                                if pi["player"]["position"] == position), None)
+            action_ranges: dict[str, list[dict]] = {}
+            if player_info:
+                for hand_name, hand_data in player_info.get("simple_hand_counters", {}).items():
+                    for code, frequency in hand_data.get("actions_total_frequencies", {}).items():
+                        if frequency < 0.001:
+                            continue
+                        action_ranges.setdefault(code, []).append({
+                            "hand": hand_name,
+                            "frequency": frequency,
+                            "combos": hand_data.get("actions_total_combos", {}).get(code, 0),
+                        })
+            for hands in action_ranges.values():
+                hands.sort(key=lambda item: (-item["frequency"], item["hand"]))
+            response["action_ranges"] = action_ranges
         return response

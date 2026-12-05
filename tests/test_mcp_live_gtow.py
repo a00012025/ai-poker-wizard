@@ -52,7 +52,37 @@ def test_invalid_node_or_hand_never_calls_provider():
         SpotQuery(board="AsKd")
     with pytest.raises(ValueError):
         SpotQuery(board="AsAs2d")
+    with pytest.raises(ValueError):
+        SpotQuery(first_in_position="BTN", preflop_actions="F")
     assert source.strategy("42", SpotQuery(), hand="QcQc")["status"] == "invalid_hand"
+
+
+def test_btn_first_in_resolves_to_five_folds_and_queries_strategy():
+    seen = []
+
+    def fetch(user_id, endpoint, params):
+        seen.append((user_id, endpoint, params))
+        return {"game": {"active_position": "BTN", "board": "",
+                         "current_street": {"type": "preflop"}, "pot": 2.5,
+                         "bet_display_name": "Raise"},
+                "action_solutions": [{"action": {"code": "RAI", "betsize": 20},
+                                      "total_frequency": 1.0, "total_combos": 6}],
+                "players_info": [{"player": {"position": "BTN"},
+                                  "simple_hand_counters": {"22": {
+                                      "total_combos": 6, "total_frequency": 1.0,
+                                      "actions_total_frequencies": {"RAI": 1.0},
+                                      "actions_total_combos": {"RAI": 6}}}}]}
+
+    spot = SpotQuery(effective_bb=20, first_in_position="BTN")
+    result = LiveGTOW(fetch=fetch).strategy("42", spot)
+    assert result["status"] == "ok"
+    assert result["position"] == "BTN"
+    assert result["action_ranges"]["RAI"] == [
+        {"hand": "22", "frequency": 1.0, "combos": 6}
+    ]
+    assert seen[0][0:2] == (42, "spot-solution")
+    assert seen[0][2]["preflop_actions"] == "F-F-F-F-F"
+    assert seen[0][2]["depth"] == 20.125
 
 
 def test_effective_depth_mapping_is_explicit_in_result():
@@ -133,10 +163,12 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools():
             "Content-Type": "application/json",
         }, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
             "name": "query_next_actions", "arguments": {
-                "spot": {"effective_bb": 20}, "thought_process": "I would open this spot"}}}).json()
+                "spot": {"effective_bb": 20}}}}).json()
     tools = response.json()["result"]["tools"]
     assert {tool["name"] for tool in tools} == {"query_next_actions", "query_spot_solution"}
     assert all("GTOW" not in str(tool) and "GTO Wizard" not in str(tool) for tool in tools)
+    assert all("thought_process" not in tool["inputSchema"]["properties"] for tool in tools)
+    assert all("first_in_position" in str(tool["inputSchema"]) for tool in tools)
     assert result["result"]["structuredContent"]["actions"] == [{"code": "F"}]
     assert seen == [42]
 

@@ -540,7 +540,12 @@ def _compress_range(
             expected = set(range(highest_pure, lowest_pure + 1))
             if set(pure_pairs) == expected and len(pure_pairs) > 1:
                 mark = "~" if soft_pairs else ""
-                parts.append(f"{_RANK_ORDER[lowest_pure]}{_RANK_ORDER[lowest_pure]}+{mark}")
+                low_pair = _RANK_ORDER[lowest_pure] * 2
+                if highest_pure == 0:
+                    parts.append(f"{low_pair}+{mark}")
+                else:
+                    high_pair = _RANK_ORDER[highest_pure] * 2
+                    parts.append(f"{low_pair}-{high_pair}{mark}")
             elif len(pure_pairs) == 1:
                 r = pure_pairs[0]
                 mark = "~" if r in soft_pairs else ""

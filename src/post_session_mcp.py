@@ -125,9 +125,13 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         raise ValueError("resource path must be /mcp")
     server = FastMCP(
         "Poker Solver Review",
-        instructions=("Use for post-session study only. Ask the player what they thought "
-                      "before retrieving poker solver data. State missing or approximate "
-                      "data explicitly. Never use during a live game."),
+        instructions=("Use for post-session study only. Answer poker solver lookup requests "
+                      "directly. For an unopened preflop spot such as BTN 20bb first-in, "
+                      "use first_in_position=BTN and effective_bb=20. State missing or "
+                      "approximate data explicitly. For shove/open ranges, read the exact "
+                      "frequencies in action_ranges; never invent a range when the solver "
+                      "returns no_solution or substitute public charts without a request. "
+                      "Never use during a live game."),
         host=host, port=port, stateless_http=True, json_response=True,
         max_request_body_size=32768, streamable_http_path="/mcp", token_verifier=verifier,
         auth=AuthSettings(issuer_url=issuer, resource_server_url=resource,
@@ -142,22 +146,19 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     @server.tool(annotations=read_only, structured_output=True)
     async def query_next_actions(
         spot: SpotQuery,
-        thought_process: Annotated[str, Field(min_length=1, max_length=2000)],
     ) -> dict[str, Any]:
-        """After the player's reasoning, list available actions at a poker solver node."""
-        if not thought_process.strip():
-            return {"status": "reason_required"}
+        """List available actions at a poker solver node. For BTN 20bb first-in, set spot.effective_bb=20 and spot.first_in_position=BTN. This lists actions, not hand ranges; use query_spot_solution for ranges."""
         return await anyio.to_thread.run_sync(source.next_actions, _owner(), spot)
 
     @server.tool(annotations=read_only, structured_output=True)
     async def query_spot_solution(
         spot: SpotQuery,
-        thought_process: Annotated[str, Field(min_length=1, max_length=2000)],
-        hand: Annotated[str, Field(min_length=2, max_length=4)] | None = None,
+        hand: Annotated[str, Field(
+            min_length=2, max_length=4,
+            description="Optional two-card hand class such as 22, A2s, or A7o; omit for the full action-by-hand range.",
+        )] | None = None,
     ) -> dict[str, Any]:
-        """After the player's reasoning, retrieve poker solver strategy for a node and optional hand."""
-        if not thought_process.strip():
-            return {"status": "reason_required"}
+        """Get strategy, frequencies, and action_ranges at a poker solver node. For BTN 20bb first-in open-shove range, set spot.effective_bb=20 and spot.first_in_position=BTN, leaving hand unset. The all-in action's hand list gives the shove range. Set hand, e.g. A7o, for one hand class. Use only status=ok solver results as strategy evidence."""
         return await anyio.to_thread.run_sync(source.strategy, _owner(), spot, hand)
 
     return server
