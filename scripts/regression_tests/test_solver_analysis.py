@@ -951,6 +951,14 @@ def test_compress_range_pairs():
     assert_not_in("AA", result.replace("22+", ""))  # AA shouldn't appear separately
 
 
+def test_compress_range_partial_pairs_does_not_imply_higher_pairs():
+    """BTN 20bb shove includes 22-44; 22+ would falsely include 55-AA."""
+    from gto_formatter import _compress_range
+
+    hands = [(hand, 1.0, 6) for hand in ("22", "33", "44")]
+    assert_eq(_compress_range(hands), "22-44")
+
+
 def test_compress_range_all_kickers():
     """Range compression: all suited kickers produce AXs notation."""
     from gto_formatter import _compress_range

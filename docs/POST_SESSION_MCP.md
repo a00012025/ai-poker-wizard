@@ -21,8 +21,18 @@ GTO Wizard session. No local JSON review archive is required.
 
 The one-ID allowlist is intentional for this personal rollout. To support more
 users later, replace it with verified per-user authorization before widening
-access. The server is for completed-hand study; tool calls require the player's
-reasoning before revealing solver output. Do not use it during a live game.
+access. The server is for completed-hand study and answers solver lookups
+directly. Do not use it during a live game.
+
+For an unopened 8-handed MTT preflop spot, pass `first_in_position` rather than
+encoding earlier folds manually. For example, BTN 20bb first-in uses
+`{"spot":{"gametype":"MTTGeneral","effective_bb":20,"first_in_position":"BTN"}}`.
+`query_next_actions` lists available actions; `query_spot_solution` returns the
+strategy and exact per-hand frequencies in `action_ranges`, with optional
+`hand` for one hand class. Use the action code marked `allin` in the available
+actions (for this tree, `RAI`) to read the shove range. `MTTGeneral` is a
+chip-EV tree with BB ante, so ICM or different ante structures need a matching
+solver configuration. A `no_solution` response is not evidence for any range.
 
 ## One-time setup
 
