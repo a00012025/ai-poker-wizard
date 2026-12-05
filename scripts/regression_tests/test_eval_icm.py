@@ -1001,10 +1001,10 @@ def test_primary_llm_hand_parser_preserves_literal_percent_over_legacy_bucket():
     from gemini_session import GeminiSessionManager
 
     calls = []
-    class Models:
-        async def generate_content(self, **kwargs):
+    class Client:
+        async def generate_text(self, prompt, **kwargs):
             calls.append(kwargs)
-            return SimpleNamespace(text=json.dumps({'hand': {
+            return SimpleNamespace(output_text=json.dumps({'hand': {
                 'gametype': 'MTTGeneral', 'tournament_type': 'icm', 'phase': 'PCT25',
                 'players_at_table': 8, 'effective_bb': 14,
                 'hero_position': 'HJ', 'hero_hand': 'KcQs',
@@ -1012,8 +1012,9 @@ def test_primary_llm_hand_parser_preserves_literal_percent_over_legacy_bucket():
                 'streets': [{'board': 'Ts8c3d', 'actions': 'X-X'}],
             }}))
     session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session.client = SimpleNamespace(aio=SimpleNamespace(models=Models()))
-    session.parse_model = 'gemini-3.6-flash'
+    session.client = Client()
+    session.parse_model = 'gpt-6-luna'
+    session.parse_reasoning = 'high'
     session.hand_contexts = {}
     session._logger = logging.getLogger('icm-exact-percent-parse')
     hand = asyncio.run(session._parse_hand(

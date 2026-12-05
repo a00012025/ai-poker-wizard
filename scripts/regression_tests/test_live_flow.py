@@ -628,8 +628,8 @@ def test_live_icm_eff_header_keeps_effective_depth_and_actual_seat_stacks(monkey
 
 def test_live_standard_shorthand_parses_when_tokenizer_provider_is_down():
     """0819 batch must not turn ordinary shorthand into parse_failed."""
-    from google.genai import errors as genai_errors
     from live_flow import parse_block, split_batch
+    from src.provider_errors import LLMAPIUnavailableError
 
     text = """Eff 30bb +1 raise co call hero btn QdQc r7 +1 fold co call
 As8s6s x b3 call
@@ -648,15 +648,13 @@ Eff 25bb Hj r2.5 hero bb call 8c7h
         class models:
             @staticmethod
             def generate_content(**_kwargs):
-                raise genai_errors.ClientError(
-                    429, {"error": {"message": "API key not valid"}})
+                raise LLMAPIUnavailableError("provider unavailable")
 
     hands = [parse_block(block, client=DownClient()) for block in split_batch(text)]
     assert_eq(len(hands), 3)
     assert_true(all(hand and not hand.get("_refused") for hand in hands), repr(hands))
     assert_eq([hand["hero_hand"] for hand in hands], ["QdQc", "A7o", "8c7h"])
 
-    from src.provider_errors import LLMAPIUnavailableError
     with pytest.raises(LLMAPIUnavailableError):
         parse_block(
             "Eff 30bb hero btn QdQc raise\nAs8s6s hero bets half-pot",
@@ -1022,9 +1020,7 @@ def test_live_parse_block_structured_tokens_keep_checkthrough_streets():
     assert_eq(hand["streets"][1]["card"], "Ah")
     assert_eq(hand["streets"][2]["card"], "2c")
     assert_eq(len(client.models.prompts), 1)
-    assert_eq(client.models.calls[0]["model"], "gemini-3.6-flash")
-    assert_in("LOW", str(
-        client.models.calls[0]["config"].thinking_config.thinking_level))
+    assert_eq(client.models.calls[0]["model"], "gpt-6-luna")
 
 
 def test_live_parse_block_replays_preflop_tokens_into_full_seat_line():
@@ -1054,6 +1050,41 @@ def test_live_parse_block_replays_preflop_tokens_into_full_seat_line():
                        client=_Client())
     assert_true(hand is not None and not hand.get("_refused"))
     assert_eq(hand["preflop_actions"], "F-F-F-R2-R6-F-F-F-AI25")
+
+
+def test_live_openai_tokenizer_preserves_replay_and_uses_high_reasoning(monkeypatch):
+    """The provider extracts tokens while local replay owns the seat line."""
+    from types import SimpleNamespace
+    from live_flow import LiveTokenizedHand, parse_block
+
+    calls = []
+    tokenized = LiveTokenizedHand.model_validate({
+        "effective_bb": 25,
+        "hero_position": "HJ", "hero_hand": "QQ",
+        "preflop_actions": [
+            {"actor": "HERO", "action": "raise"},
+            {"actor": "BB", "action": "call"},
+        ],
+        "streets": [{"board_text": "AhKh2c", "actions": [
+            {"action": "check"}, {"action": "check"},
+        ]}],
+    })
+
+    def fake_parse(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(output_parsed=tokenized)
+
+    monkeypatch.setenv("OPENAI_LIVE_PARSE_MODEL", "gpt-6-luna")
+    monkeypatch.setenv("OPENAI_LIVE_PARSE_REASONING_EFFORT", "high")
+    client = SimpleNamespace(responses=SimpleNamespace(parse=fake_parse))
+    hand = parse_block(
+        "Eff 25bb hero hj raise qq bb call\nAhKh2c x x", client=client)
+
+    assert_eq(hand["preflop_actions"], "F-F-F-R2-F-F-F-C")
+    assert_eq(len(calls), 1)
+    assert_eq(calls[0]["model"], "gpt-6-luna")
+    assert_eq(calls[0]["reasoning"], {"effort": "high"})
+    assert_eq(calls[0]["text_format"], LiveTokenizedHand)
 
 
 def test_live_token_replay_assigns_continuation_actors_without_position_shift():
@@ -7202,24 +7233,36 @@ def test_live_llm_percent_takes_precedence_over_generic_bubble_alias():
     assert hand['phase'] == '16.4%'
 
 
-def test_live_token_schema_serializes_through_real_genai_client_without_network():
+def test_live_token_schema_serializes_through_real_openai_client_without_network():
     import httpx
-    from google import genai
-    from live_flow import _live_token_config
+    from openai import OpenAI
+    from live_flow import LiveTokenizedHand, LIVE_TOKEN_PROMPT
 
     requests = []
     def respond(request):
         requests.append(json.loads(request.content))
-        return httpx.Response(200, json={'candidates': [{'content': {
-            'parts': [{'text': '{}'}], 'role': 'model'}, 'finishReason': 'STOP'}]})
+        return httpx.Response(200, json={
+            'id': 'resp_offline', 'object': 'response', 'created_at': 1,
+            'model': 'gpt-6-luna', 'status': 'completed',
+            'output': [{'id': 'msg_offline', 'type': 'message',
+                        'role': 'assistant', 'status': 'completed',
+                        'content': [{'type': 'output_text', 'text': '{}',
+                                     'annotations': []}]}],
+        })
     http = httpx.Client(transport=httpx.MockTransport(respond))
-    client = genai.Client(api_key='offline-test',http_options={'httpx_client': http})
+    client = OpenAI(api_key='offline-test', http_client=http)
     try:
-        response = client.models.generate_content(
-            model='gemini-3.6-flash',contents='offline',config=_live_token_config('gemini-3.6-flash'))
-        assert response.text == '{}'
+        response = client.responses.parse(
+            model='gpt-6-luna',
+            input=[{'role': 'system', 'content': LIVE_TOKEN_PROMPT},
+                   {'role': 'user', 'content': 'offline'}],
+            text_format=LiveTokenizedHand,
+            reasoning={'effort': 'high'},
+            max_output_tokens=6000,
+        )
+        assert response.output_text == '{}'
         assert len(requests) == 1
-        schema = requests[0]['generationConfig']['responseSchema']
+        schema = requests[0]['text']['format']['schema']
         assert 'players_remaining_percent' in schema['properties']
     finally:
         client.close()

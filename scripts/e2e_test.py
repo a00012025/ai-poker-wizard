@@ -12,7 +12,7 @@ Image mode (screenshot analysis):
     python scripts/e2e_test.py --image path/to/screenshot.png "optional caption"
     python scripts/e2e_test.py --image path/to/screenshot.png -i  # interactive after image
 
-Environment: requires GEMINI_API_KEY (and valid GTO Wizard token).
+Environment: requires OPENAI_API_KEY (and valid GTO Wizard token).
 """
 import asyncio
 import os
@@ -33,8 +33,8 @@ async def main():
         print(__doc__.strip())
         sys.exit(0)
 
-    if not os.getenv("GEMINI_API_KEY"):
-        print("ERROR: GEMINI_API_KEY not set", file=sys.stderr)
+    if not os.getenv("OPENAI_API_KEY"):
+        print("ERROR: OPENAI_API_KEY not set", file=sys.stderr)
         sys.exit(1)
 
     session = GeminiSessionManager()

@@ -8,12 +8,8 @@ corrupts ``hero_position`` (the dominant confident-error mode). No
 calibrator feature can catch this because the parser is internally
 self-consistent at the wrong answer.
 
-A ``gemini-3.5-flash`` re-check with a FOCUSED prompt (ask only for seat
-count + hero position, not a full re-parse) is a clean oracle here —
-validated on 72 test hands: 100% position fix on parser-error hands AND
-100% preservation on parser-correct hands, at ~6-9s. Because it never
-breaks a correct hand, the trigger is a pure latency/cost knob, not an
-accuracy tradeoff.
+A focused vision re-check asks only for seat count and hero position, not a
+full re-parse. Its answer is validated before it can affect the OCR result.
 
 This module is the decision + parsing layer; the pipeline wiring (override
 + position re-derivation) lives in n8_parser behind ``OCR_VLM_RECHECK``.
@@ -23,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from base64 import b64encode
 
 # Canonical position labels (matches IMAGE_PARSE_PROMPT in gemini_session).
 VALID_POSITIONS = {
@@ -38,7 +35,7 @@ FOCUSED_PROMPT = """這是撲克牌桌截圖。Hero = 畫面底部中央、手�
 {"players_at_table": <int>, "hero_position": "<pos>"}
 ```"""
 
-_DEFAULT_MODEL = os.environ.get("OCR_VLM_RECHECK_MODEL", "gemini-3.5-flash")
+_DEFAULT_MODEL = os.environ.get("OPENAI_OCR_VLM_RECHECK_MODEL", "gpt-6.1-terra")
 
 
 def is_suspect(parser_result: dict) -> bool:
@@ -121,8 +118,8 @@ _CLIENT = None
 def _get_client():
     global _CLIENT
     if _CLIENT is None:
-        from google import genai  # type: ignore
-        api_key = os.environ.get("GEMINI_API_KEY")
+        from openai import OpenAI
+        api_key = os.environ.get("OPENAI_API_KEY")
         if not api_key:
             # Worker processes (e.g. the dump's ProcessPool) may not inherit
             # the dotenv-loaded key; load it lazily so the re-check is
@@ -130,12 +127,12 @@ def _get_client():
             try:
                 from dotenv import load_dotenv  # type: ignore
                 load_dotenv()
-                api_key = os.environ.get("GEMINI_API_KEY")
+                api_key = os.environ.get("OPENAI_API_KEY")
             except ImportError:
                 pass
         if not api_key:
-            raise RuntimeError("GEMINI_API_KEY not set for VLM re-check")
-        _CLIENT = genai.Client(api_key=api_key)
+            raise RuntimeError("OPENAI_API_KEY not set for VLM re-check")
+        _CLIENT = OpenAI(api_key=api_key)
     return _CLIENT
 
 
@@ -154,19 +151,19 @@ def recheck_structure(
     never hard-fail the parse.
     """
     try:
-        from google.genai import types  # type: ignore
         cl = client if client is not None else _get_client()
-        resp = cl.models.generate_content(
+        image_url = f"data:{mime_type};base64,{b64encode(image_bytes).decode('ascii')}"
+        resp = cl.responses.create(
             model=model or _DEFAULT_MODEL,
-            contents=[types.Content(role="user", parts=[
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                types.Part(text=FOCUSED_PROMPT),
-            ])],
-            config=types.GenerateContentConfig(
-                temperature=0,
-                thinking_config=types.ThinkingConfig(thinking_budget=-1),
-            ),
+            input=[{"role": "user", "content": [
+                {"type": "input_text", "text": FOCUSED_PROMPT},
+                {"type": "input_image", "image_url": image_url, "detail": "high"},
+            ]}],
+            reasoning={"effort": os.getenv(
+                "OPENAI_OCR_VLM_RECHECK_REASONING_EFFORT", "low")},
+            text={"format": {"type": "json_object"}},
+            max_output_tokens=1200,
         )
     except Exception:
         return None
-    return _parse_vlm_response(getattr(resp, "text", "") or "")
+    return _parse_vlm_response(getattr(resp, "output_text", "") or "")

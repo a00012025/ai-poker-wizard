@@ -19,6 +19,8 @@ import urllib.parse as _urlparse
 from dataclasses import dataclass, field
 from typing import Callable
 
+from openai import OpenAI
+
 import gto_formatter as gf
 from card_display import cards_to_emoji
 from coach_evidence import normalize_emoji_cards
@@ -1579,19 +1581,15 @@ def classify_intent(question: str, hand_context: dict) -> str:
     if forced:
         return forced
     try:
-        from google import genai
-        from google.genai import types
-        client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-        resp = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=[types.Content(role="user", parts=[types.Part(text=q)])],
-            config=types.GenerateContentConfig(
-                system_instruction=_INTENT_PROMPT,
-                thinking_config=types.ThinkingConfig(thinking_budget=0),
-                temperature=0.0, max_output_tokens=8,
-            ),
+        client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+        resp = client.responses.create(
+            model=os.getenv("OPENAI_FACT_MODEL", "gpt-6-luna"),
+            instructions=_INTENT_PROMPT,
+            input=q,
+            reasoning={"effort": "none"},
+            max_output_tokens=32,
         )
-        label = (resp.text or "other").strip().split()[0].lower() if resp.text else "other"
+        label = (resp.output_text or "other").strip().split()[0].lower()
         valid = {qt.id for qt in REGISTRY} | {"range_lookup", "other"}
         return label if label in valid else "other"
     except Exception as e:
@@ -1609,21 +1607,17 @@ _NARRATOR_SYSTEM = (
 
 
 def _narrate(facts: Facts, question: str, extra_vocab: str = "") -> str:
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
     sys = _NARRATOR_SYSTEM + (f"\n允許提到的具體牌僅限：{extra_vocab}" if extra_vocab else "")
     prompt = f"使用者問題：{question}\n\n事實卡：\n{facts.render()}"
-    resp = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
-        config=types.GenerateContentConfig(
-            system_instruction=sys,
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
-            temperature=0.2, max_output_tokens=400,
-        ),
+    resp = client.responses.create(
+        model=os.getenv("OPENAI_FACT_MODEL", "gpt-6-luna"),
+        instructions=sys,
+        input=prompt,
+        reasoning={"effort": "none"},
+        max_output_tokens=450,
     )
-    return (resp.text or "").strip()
+    return (resp.output_text or "").strip()
 
 
 def render_template(facts: Facts) -> str:

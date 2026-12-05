@@ -2,7 +2,7 @@
 """E2E snapshot regression tests.
 
 Fetches regression-flagged snapshots from Supabase and verifies:
-  Layer 1 (parse): OCR/Gemini re-parse produces correct hand JSON
+  Layer 1 (parse): OCR/OpenAI re-parse produces correct hand JSON
   Layer 2 (GTO):   analyze_hand_full() output matches stored snapshot exactly
 
 Usage:
@@ -159,7 +159,7 @@ def run_layer1_ocr(snapshot: dict) -> tuple[bool, str]:
 
     Mirrors the production tiered gate in gemini_session.py. A parse is
     only surfaced to the user when OCR confidence is >= OCR_MEDIUM_TIER_MIN
-    (default 0.80). Below that, production falls back to Gemini vision —
+    (default 0.80). Below that, production falls back to OpenAI vision —
     a wrong OCR parse in that band is not user-visible and therefore not
     a regression. At or above the medium-tier floor the user sees the OCR
     result directly, so mismatches there are real failures (the async
@@ -181,7 +181,7 @@ def run_layer1_ocr(snapshot: dict) -> tuple[bool, str]:
     card_conf = float(result.get("card_confidence", 0))
     MEDIUM_TIER_MIN = float(os.getenv("OCR_MEDIUM_TIER_MIN", "0.80"))
     MIN_CARD_CONF = float(os.getenv("OCR_MIN_CARD_CONF", "0.70"))
-    # Production demotes to Gemini when card_conf is below the hard floor,
+    # Production demotes to OpenAI when card_conf is below the hard floor,
     # regardless of overall — mirror that here.
     would_demote = card_conf < MIN_CARD_CONF
 
@@ -195,31 +195,30 @@ def run_layer1_ocr(snapshot: dict) -> tuple[bool, str]:
     if errors:
         if conf < MEDIUM_TIER_MIN or would_demote:
             return True, (f"LOW_CONF_FALLBACK (confidence={conf:.2f}, "
-                          f"card_conf={card_conf:.2f}, would defer to Gemini)")
+                          f"card_conf={card_conf:.2f}, would defer to OpenAI)")
         return False, f"Parse mismatch (confidence={conf:.2f}):\n" + "\n".join(errors)
 
     return True, f"OK (confidence={conf:.2f})"
 
 
 def run_layer1_text(snapshot: dict) -> tuple[bool, str]:
-    """Layer 1: Re-parse text with Gemini and compare to expected_json.
+    """Layer 1: Re-parse text with OpenAI and compare to expected_json.
 
-    Requires GEMINI_API_KEY env var. Skips if not available.
+    Requires OPENAI_API_KEY env var. Skips if not available.
     """
     user_input = snapshot.get("user_input")
     if not user_input or user_input == "[screenshot]":
         return True, "SKIP (no text input)"
 
-    if not os.environ.get("GEMINI_API_KEY"):
-        return True, "SKIP (no GEMINI_API_KEY)"
+    if not os.environ.get("OPENAI_API_KEY"):
+        return True, "SKIP (no OPENAI_API_KEY)"
 
     expected = json.loads(snapshot["expected_json"]) if snapshot.get("expected_json") else json.loads(snapshot["parsed_json"])
 
     try:
         from gemini_session import GeminiSessionManager
 
-        # Exercise the production parser, including deterministic repair gates,
-        # instead of duplicating an obsolete hard-coded Gemini model call.
+        # Exercise the production parser, including deterministic repair gates.
         parsed = _run(GeminiSessionManager()._parse_hand(-1, user_input))
     except Exception as e:
         return False, f"Parse error: {e}"
