@@ -219,6 +219,15 @@ def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):
     app = build_server(LiveGTOW(fetch=fetch), FakeVerifier(),
                        "https://issuer.test", "https://review.test/mcp")
     with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        listed = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).json()
+        resource = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": {
+            "uri": "ui://poker/range/v1.html"}}).json()
         response = client.post("/mcp", headers={
             "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
             "Content-Type": "application/json",
@@ -226,6 +235,12 @@ def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):
             "name": "query_range_chart", "arguments": {
                 "spot": {"effective_bb": 20, "first_in_position": "BTN"}}}}).json()
     content = response["result"]["content"]
+    chart_tool = next(tool for tool in listed["result"]["tools"]
+                      if tool["name"] == "query_range_chart")
+    assert chart_tool["_meta"]["ui"]["resourceUri"] == "ui://poker/range/v1.html"
+    html = resource["result"]["contents"][0]
+    assert html["mimeType"] == "text/html;profile=mcp-app"
+    assert "ui/notifications/tool-result" in html["text"]
     assert any(item["type"] == "image" and item["mimeType"] == "image/png" for item in content)
     assert seen[0] == (42, "spot-solution", "F-F-F-F-F")
     assert seen[1][1] == "BTN"

@@ -22,6 +22,7 @@ from pydantic import Field
 from src.mcp_live_gtow import LiveGTOW, SpotQuery
 from src.mcp_hand_analysis import HandAnalysisService
 from src.mcp_node_navigation import advance_node, normalize_preflop_prefix
+from src.mcp_range_ui import RANGE_UI_HTML, RANGE_UI_URI
 
 SCOPE = "review:read"
 USER = re.compile(r"[1-9][0-9]{0,18}")
@@ -147,7 +148,8 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
                       "use first_in_position=BTN and effective_bb=20. State missing or "
                       "approximate data explicitly. For shove/open ranges, read the exact "
                       "frequencies in action_ranges and call query_range_chart when a visual "
-                      "range is useful. For hypothetical bet sizes, use advance_solver_node "
+                      "range is requested. Its MCP Apps view displays the compact grid; do not "
+                      "replace it with one frequency bar per hand. For hypothetical bet sizes, use advance_solver_node "
                       "to follow an available solver branch. For ICM use resolve_icm_spot "
                       "with ordered seat stacks. Never invent a range when the solver "
                       "returns no_solution or substitute public charts without a request. "
@@ -163,6 +165,12 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                 idempotentHint=True, openWorldHint=False)
     hand_service = hand_service or HandAnalysisService()
+
+    @server.resource(RANGE_UI_URI, name="Poker solver range",
+                     mime_type="text/html;profile=mcp-app")
+    def range_ui() -> str:
+        """Compact 13x13 solver range view for clients supporting MCP Apps."""
+        return RANGE_UI_HTML
 
     @server.tool(annotations=read_only, structured_output=True)
     async def query_next_actions(
@@ -186,9 +194,11 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         _log_tool_result("query_spot_solution", spot, result)
         return result
 
-    @server.tool(annotations=read_only)
+    @server.tool(annotations=read_only,
+                 meta={"ui": {"resourceUri": RANGE_UI_URI},
+                       "openai/outputTemplate": RANGE_UI_URI})
     async def query_range_chart(spot: SpotQuery) -> list[TextContent | ImageContent]:
-        """Show the 13x13 solver range image for any preflop, flop, turn, or river node. For BTN 20bb first-in set spot.first_in_position=BTN and effective_bb=20. Postflop cells aggregate suits, so use query_spot_solution with an exact combo for suit-specific strategy."""
+        """Render a compact 13x13 solver range grid for any preflop, flop, turn, or river node. The attached MCP Apps view displays the grid; summarize only key frequencies in text and do not redraw it as one bar per hand. For BTN 20bb first-in set spot.first_in_position=BTN and effective_bb=20. Postflop cells aggregate suits, so query an exact combo for suit-specific strategy."""
         result = await anyio.to_thread.run_sync(source.range_chart, _owner(), spot)
         _log_tool_result("query_range_chart", spot, result)
         metadata = {key: value for key, value in result.items() if key != "png"}
