@@ -77,7 +77,12 @@ class BrokerVerifier(TokenVerifier):
                     or not isinstance(client, str) or client not in self.client_ids
                     or not isinstance(scope, str) or SCOPE not in scope.split()):
                 if not isinstance(actor, str) or actor != self.allowed_telegram_id:
-                    reject("actor")
+                    if actor is None:
+                        reject("actor_missing")
+                    elif not isinstance(actor, str):
+                        reject("actor_type")
+                    else:
+                        reject("actor_mismatch")
                 elif not isinstance(client, str) or client not in self.client_ids:
                     reject("client")
                 else:

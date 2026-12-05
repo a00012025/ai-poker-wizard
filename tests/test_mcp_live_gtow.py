@@ -142,7 +142,8 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools():
 
 
 @pytest.mark.parametrize("scenario", ("valid", "second_client", "expired", "issuer", "audience", "scope",
-                                      "id_token", "bad_signature", "client", "bad_actor", "other_user"))
+                                      "id_token", "bad_signature", "client", "bad_actor", "other_user",
+                                      "missing_actor"))
 def test_broker_verifies_signature_and_claims(scenario, monkeypatch, caplog):
     from datetime import datetime, timezone
     from types import SimpleNamespace
@@ -184,6 +185,8 @@ def test_broker_verifies_signature_and_claims(scenario, monkeypatch, caplog):
         claims[claim] = "88"
     elif scenario == "bad_actor":
         claims[claim] = "../../88"
+    elif scenario == "missing_actor":
+        del claims[claim]
     token = jwt.encode(claims, key, "RS256", headers=headers)
     result = verifier._verify(token)
     if scenario in ("valid", "second_client"):
@@ -192,5 +195,9 @@ def test_broker_verifies_signature_and_claims(scenario, monkeypatch, caplog):
         assert result is None
         assert "mcp_auth_rejected reason=" in caplog.text
         assert token not in caplog.text
+        if scenario == "missing_actor":
+            assert "mcp_auth_rejected reason=actor_missing" in caplog.text
+        elif scenario == "other_user":
+            assert "mcp_auth_rejected reason=actor_mismatch" in caplog.text
 
 
