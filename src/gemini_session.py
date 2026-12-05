@@ -2311,6 +2311,7 @@ class GeminiSessionManager:
             hand["phase"] = "BUBBLE"
         if average_stack_bb is not None:
             hand["average_stack_bb"] = average_stack_bb
+        GeminiSessionManager._normalize_text_action_tokens(hand, text)
         return hand
 
     def _fix_folded_players_guarded(self, hand: dict, chat_id: int):
@@ -2577,6 +2578,27 @@ class GeminiSessionManager:
             rebuilt = preflop_events_to_actions(events, hero_position, n)
             if rebuilt:
                 hand["preflop_actions"] = rebuilt
+        # A terse source line can name both actors more reliably than Flash's
+        # preflop_actions or events (H4048: "Co r2 hero btn all in AQo").
+        # Recover only lines containing an explicit villain and Hero action;
+        # stack headers such as "Co has 24bb hero btn has 17bb" yield no line.
+        if user_text:
+            from live_flow import preflop_actions_for_pot_from_raw
+
+            for source_line in user_text.splitlines():
+                if not re.search(r"\bhero\b", source_line, re.I):
+                    continue
+                recovered = preflop_actions_for_pot_from_raw(source_line, hand)
+                if not recovered:
+                    continue
+                recovered = re.sub(r"AI(\d+)\.0+(?=-|$)", r"AI\1", recovered)
+                first_actions = recovered.split("-")[:n]
+                if (hero_position in pos_order
+                        and first_actions[pos_order.index(hero_position)] != "F"
+                        and any(action != "F" for pos, action in zip(pos_order, first_actions)
+                                if pos != hero_position)):
+                    hand["preflop_actions"] = recovered
+                    break
         first_round = str(hand.get("preflop_actions") or "").split("-")
         can_act = [
             position
