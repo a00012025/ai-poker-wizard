@@ -1,9 +1,0 @@
-**
-!requirements-mcp.txt
-!src/
-!src/__init__.py
-!src/post_session_mcp.py
-!src/mcp_hand_replay.py
-!src/provider_errors.py
-!scripts/
-!scripts/*.py

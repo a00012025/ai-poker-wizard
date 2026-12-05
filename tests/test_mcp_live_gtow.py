@@ -1,0 +1,194 @@
+"""Offline behavior checks for the Telegram-scoped live solver adapter."""
+
+import pytest
+import sys
+from types import SimpleNamespace
+
+pytest.importorskip("mcp")
+
+from src.mcp_live_gtow import LiveGTOW, SpotQuery
+
+
+def test_live_queries_use_verified_user_for_each_call_without_shared_cache():
+    calls = []
+
+    def fetch(user_id, endpoint, params):
+        calls.append((user_id, endpoint, dict(params)))
+        if endpoint == "next-actions":
+            return {"next_actions": {"available_actions": [
+                {"action": {"code": "F"}}, {"action": {"code": "R2.1"}},
+            ]}}
+        return {"game": {"active_position": "BTN", "board": "",
+                         "current_street": {"type": "preflop"}, "pot": 2.5,
+                         "bet_display_name": "Raise"},
+                "action_solutions": [{"action": {"code": "R2.1", "betsize": 2.1},
+                                      "total_frequency": .6, "total_combos": 100}],
+                "players_info": []}
+
+    source = LiveGTOW(fetch=fetch)
+    spot = SpotQuery(gametype="MTTGeneral", effective_bb=20,
+                     preflop_actions="F-F-F-F-F")
+    first = source.next_actions("42", spot)
+    second = source.next_actions("88", spot)
+    assert [a["code"] for a in first["actions"]] == ["F", "R2.1"]
+    assert second["status"] == "ok"
+    strategy = source.strategy("42", spot)
+    assert strategy["status"] == "ok"
+    assert strategy["actions"][0]["code"] == "R2.1"
+    assert "60.0%" in strategy["summary"]
+    assert [call[0] for call in calls] == [42, 88, 42]
+    assert all(call[2]["depth"] == 20.125 for call in calls)
+    assert strategy["spot"]["effective_bb"] == 20
+
+
+def test_invalid_telegram_identity_never_calls_provider():
+    source = LiveGTOW(fetch=lambda *_: pytest.fail("provider called"))
+    assert source.next_actions("../../88", SpotQuery())["status"] == "invalid_identity"
+
+
+def test_invalid_node_or_hand_never_calls_provider():
+    source = LiveGTOW(fetch=lambda *_: pytest.fail("provider called"))
+    with pytest.raises(ValueError):
+        SpotQuery(board="AsKd")
+    with pytest.raises(ValueError):
+        SpotQuery(board="AsAs2d")
+    assert source.strategy("42", SpotQuery(), hand="QcQc")["status"] == "invalid_hand"
+
+
+def test_effective_depth_mapping_is_explicit_in_result():
+    seen = []
+    source = LiveGTOW(fetch=lambda uid, endpoint, params: (
+        seen.append(params["depth"]) or {"next_actions": {"available_actions": []}}))
+    result = source.next_actions("42", SpotQuery(effective_bb=31))
+    assert seen == [30.125]
+    assert result["resolved_depth_bb"] == 30
+    assert result["depth_approximation"] is True
+
+
+def test_provider_boundary_uses_user_session_and_clears_it(monkeypatch):
+    from src.mcp_live_gtow import _fetch_for_user
+
+    calls = []
+    response = SimpleNamespace(status_code=200, raise_for_status=lambda: None,
+                               json=lambda: {"next_actions": {"available_actions": []}})
+    monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
+        get_synced_credentials=lambda uid: (calls.append(("credentials", uid)) or
+                                             SimpleNamespace(access_token="private", client_id="client"))))
+    monkeypatch.setitem(sys.modules, "gto_api", SimpleNamespace(
+        API_BASE="https://provider.test",
+        set_user_token=lambda *args: calls.append(("set", *args)),
+        _get_with_retry=lambda url, params: (calls.append(("get", url)) or response),
+        clear_user_token=lambda: calls.append(("clear",)),
+    ))
+    assert _fetch_for_user(42, "next-actions", SpotQuery().model_dump()) == response.json()
+    assert calls[0] == ("credentials", 42)
+    assert calls[1] == ("set", "private", "client", 42)
+    assert calls[-1] == ("clear",)
+
+
+def test_mismatched_process_user_cannot_override_verified_user(monkeypatch):
+    from src.mcp_live_gtow import _fetch_for_user
+
+    monkeypatch.setenv("GTOW_USER_ID", "88")
+    monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
+        get_synced_credentials=lambda *_: pytest.fail("credential read")))
+    monkeypatch.setitem(sys.modules, "gto_api", SimpleNamespace(
+        API_BASE="https://provider.test",
+        set_user_token=lambda *_: pytest.fail("token set"),
+        _get_with_retry=lambda *_: pytest.fail("network request"),
+        clear_user_token=lambda: None,
+    ))
+    with pytest.raises(PermissionError, match="GTOW_USER_ID"):
+        _fetch_for_user(42, "next-actions", SpotQuery().model_dump())
+
+
+def test_http_surface_exposes_only_provider_neutral_solver_tools():
+    from mcp.server.auth.provider import AccessToken, TokenVerifier
+    from starlette.testclient import TestClient
+    from src.post_session_mcp import build_server
+
+    class FakeVerifier(TokenVerifier):
+        async def verify_token(self, token):
+            if token == "verified":
+                return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
+                                   subject="42", resource="https://review.test/mcp")
+
+    seen = []
+
+    def fetch(uid, endpoint, params):
+        seen.append(uid)
+        return {
+        "next_actions": {"available_actions": [{"action": {"code": "F"}}]}
+        }
+
+    source = LiveGTOW(fetch=fetch)
+    app = build_server(source, FakeVerifier(), "https://issuer.test", "https://review.test/mcp")
+    with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        response = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        result = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+            "name": "query_next_actions", "arguments": {
+                "spot": {"effective_bb": 20}, "thought_process": "I would open this spot"}}}).json()
+    tools = response.json()["result"]["tools"]
+    assert {tool["name"] for tool in tools} == {"query_next_actions", "query_spot_solution"}
+    assert all("GTOW" not in str(tool) and "GTO Wizard" not in str(tool) for tool in tools)
+    assert result["result"]["structuredContent"]["actions"] == [{"code": "F"}]
+    assert seen == [42]
+
+
+@pytest.mark.parametrize("scenario", ("valid", "second_client", "expired", "issuer", "audience", "scope",
+                                      "id_token", "bad_signature", "client", "bad_actor", "other_user"))
+def test_broker_verifies_signature_and_claims(scenario, monkeypatch):
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from src.post_session_mcp import BrokerVerifier
+
+    issuer = "https://issuer.test"
+    resource = "https://review.test/mcp"
+    claim = "https://review.test/telegram_user_id"
+    verifier = BrokerVerifier(issuer, issuer + "/jwks", resource, claim,
+                              frozenset({"chatgpt", "claude"}), allowed_telegram_id="42")
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(verifier.keys, "get_signing_key_from_jwt",
+                        lambda _, public=key.public_key(): SimpleNamespace(key=public))
+    now = int(datetime.now(timezone.utc).timestamp())
+    claims = {"iss": issuer, "aud": resource, "sub": "idp|42", "client_id": "chatgpt",
+              claim: "42", "scope": "review:read", "iat": now - 100, "exp": now + 30}
+    headers = {"typ": "at+jwt", "kid": "key-1"}
+    if scenario == "expired":
+        claims["exp"] = now - 1
+    elif scenario == "second_client":
+        claims["client_id"] = "claude"
+    elif scenario == "issuer":
+        claims["iss"] = "https://other.test"
+    elif scenario == "audience":
+        claims["aud"] = "https://other.test/mcp"
+    elif scenario == "scope":
+        claims["scope"] = "openid"
+    elif scenario == "id_token":
+        headers["typ"] = "JWT"
+    elif scenario == "bad_signature":
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    elif scenario == "client":
+        claims["client_id"] = "unapproved"
+    elif scenario == "other_user":
+        claims[claim] = "88"
+    elif scenario == "bad_actor":
+        claims[claim] = "../../88"
+    token = jwt.encode(claims, key, "RS256", headers=headers)
+    result = verifier._verify(token)
+    if scenario in ("valid", "second_client"):
+        assert result.subject == "42"
+    else:
+        assert result is None
+
+
