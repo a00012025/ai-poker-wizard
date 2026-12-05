@@ -415,6 +415,26 @@ def test_live_split_batch_keeps_each_explicit_icm_hand_separate():
     assert_in("avg 18bb", blocks[1])
 
 
+def test_reported_28_hand_live_batch_keeps_stage_metadata_with_its_action():
+    from live_flow import parse_block, split_batch
+
+    raw = (Path(__file__).resolve().parents[2] / "tests/fixtures/live_batch_28_hands.txt").read_text()
+    blocks = split_batch(raw)
+
+    assert len(blocks) == 28
+    assert blocks[14].startswith("Icm 40% avg 29bb hero has 17bb bb has 30bb hero co r2 AcJc bb call")
+    assert blocks[21].startswith("Icm stone bubble avg 17bb, Lj has 22bb hero hj has 14bb co has 20bb Lj r2 hero hj fold AJo")
+    assert blocks[22].startswith("14% avg 19bb hj has 11bb bb has 10bb co has 16bb sb has 30bb Hero hj fold QTo")
+    assert blocks[-1].startswith("icm Ft avg 15bb")
+    for idx, hand_name, phase in ((14, "AcJc", "40%"), (21, "AJo", "15.2%"),
+                                  (22, "QTo", "14%")):
+        hand = parse_block(blocks[idx])
+        assert hand is not None and not hand.get("_refused")
+        assert hand["hero_hand"] == hand_name
+        assert hand["tournament_type"] == "icm"
+        assert hand["phase"] == phase
+
+
 def test_live_split_batch_recognizes_final_player_count_headers():
     from live_flow import _is_header, split_batch
 

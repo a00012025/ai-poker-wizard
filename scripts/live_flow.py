@@ -91,6 +91,7 @@ _STAGE_HEADER_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
+_PCT_STAGE_RE = re.compile(r"^\s*\d+(?:\.\d+)?\s*%\s+(?:avg|average)\b", re.IGNORECASE)
 _FINAL_COUNT_RE = re.compile(
     r"\bfinal\s+([2-9])\b|\b(?:ft|final\s+table)\s+([2-9])\s+"
     r"(?:left|remaining)\b",
@@ -117,7 +118,7 @@ def _is_noise(line: str) -> bool:
 def _is_header(line: str) -> bool:
     tok = _first_token(line)
     # exact seat/keyword, or a glued stack form: "Eff17"/"eff50bb"/"有效50bb"
-    return (bool(_STAGE_HEADER_RE.match(line))
+    return (bool(_STAGE_HEADER_RE.match(line) or _PCT_STAGE_RE.match(line))
             or tok in _HEADER_FIRST or bool(re.match(r"eff\d", tok))
             or tok.startswith("有效") or bool(re.match(r"(utg|u)\d+$", tok))
             or bool(re.match(r"\d+(?:\.\d+)?bb$", tok)))
@@ -144,10 +145,19 @@ def _is_bare_stack_header(line: str) -> bool:
 
 def _starts_stack_header(line: str) -> bool:
     tok = _first_token(line)
-    return (tok in {"eff", "eff.", "effective", "有效", "icm"}
+    return (bool(_PCT_STAGE_RE.match(line))
+            or tok in {"eff", "eff.", "effective", "有效", "icm"}
             or bool(re.match(r"eff\d", tok))
             or tok.startswith("有效")
             or bool(re.match(r"\d+(?:\.\d+)?bb$", tok)))
+
+
+def _is_stage_preamble(line: str) -> bool:
+    """A stage/stack note without hero cards still needs its preflop line."""
+    if not (_first_token(line) == "icm" or _PCT_STAGE_RE.match(line)
+            or _STAGE_HEADER_RE.match(line)):
+        return False
+    return not any(_canon_hand_token(tok) for tok in line.split())
 
 
 def split_batch(text: str) -> list[str]:
@@ -163,6 +173,14 @@ def split_batch(text: str) -> list[str]:
     blocks: list[list[str]] = []
     for line in text.splitlines():
         if _is_noise(line):
+            continue
+        if (blocks and len(blocks[-1]) == 1
+                and _is_stage_preamble(blocks[-1][0])
+                and _is_header(line) and not _starts_stack_header(line)
+                and not _STAGE_HEADER_RE.match(line)):
+            # The stage line and seat-led action are one preflop header.
+            # Keeping them on separate lines makes the action look like a flop.
+            blocks[-1][0] += " " + line.strip()
             continue
         if blocks and _is_bare_stack_header(blocks[-1][0]) and len(blocks[-1]) == 1:
             # ``Eff 21bb`` followed by ``UTG call ...`` is one hand; starting a
@@ -1217,6 +1235,7 @@ def _extract_live_icm_metadata(block: str, hand: dict) -> dict:
                  or hand.get("phase") in {"FT", "FT2", "FT3"})
     is_bubble = bool(re.search(r"\bbubble\b|泡沫|正泡|軟泡|泡泡時間", low))
     if ("icm" not in low and not is_bubble and not is_ft
+            and not _PCT_STAGE_RE.match(low)
             and hand.get("tournament_type") != "icm"):
         return {}
 
