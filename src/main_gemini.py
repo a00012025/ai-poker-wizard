@@ -1,5 +1,5 @@
 # src/main_gemini.py
-"""Telegram entry point for Gemini parsing and GPT coaching."""
+"""Telegram entry point for OpenAI parsing and coaching."""
 import logging
 import os
 import sys
@@ -190,7 +190,7 @@ async def post_shutdown(application):
 
 
 def main():
-    print("AI Poker Wizard (Gemini) starting...")
+    print("AI Poker Wizard starting...")
 
     # Production requests must carry the requesting user's DB token. This flag
     # makes any missed wiring path fail closed instead of borrowing owner auth.
@@ -201,8 +201,8 @@ def main():
         print("ERROR: BOT_TOKEN not set")
         return
 
-    if not os.getenv("GEMINI_API_KEY"):
-        print("ERROR: GEMINI_API_KEY not set")
+    if not os.getenv("OPENAI_API_KEY"):
+        print("ERROR: OPENAI_API_KEY not set")
         return
 
     session_manager = GeminiSessionManager(db=db)

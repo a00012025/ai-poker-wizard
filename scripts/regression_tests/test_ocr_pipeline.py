@@ -869,15 +869,15 @@ def test_h3974_image_parse_restores_depth_after_full_gemini(monkeypatch):
     gemini_hand.pop("effective_bb")
     gemini_hand.pop("hero_starting_stack")
 
-    class Models:
-        async def generate_content(self, **kwargs):
-            return stdtypes.SimpleNamespace(text=json.dumps({"hand": gemini_hand}))
+    class Client:
+        async def generate_image(self, image, mime_type, prompt, **kwargs):
+            return stdtypes.SimpleNamespace(output_text=json.dumps({"hand": gemini_hand}))
 
     session = GeminiSessionManager.__new__(GeminiSessionManager)
     session._logger = logging.getLogger("test_h3974_full_gemini")
-    session.client = stdtypes.SimpleNamespace(
-        aio=stdtypes.SimpleNamespace(models=Models()))
+    session.client = Client()
     session.image_parse_model = "fake-model"
+    session.image_parse_reasoning = "low"
     monkeypatch.setenv("OCR_ENABLED", "true")
     monkeypatch.setattr(ocr_runtime, "parse_n8_adaptive", lambda image: ocr_result)
 
@@ -1166,19 +1166,16 @@ def test_field_level_fallback_skipped_when_structural_low():
     session = GeminiSessionManager.__new__(GeminiSessionManager)
     session._logger = _l.getLogger("test_field_level_skipped")
     session._logger.setLevel(_l.CRITICAL)
-    # Patch the full-Gemini path: client.aio.models.generate_content must be
+    # Patch the full vision path: client.generate_image must be
     # reached. We make it raise a sentinel so the test knows the full path
     # was hit instead of the cards-only branch.
     class _Sentinel(Exception): pass
-    class _FakeModels:
-        async def generate_content(self, **kw):
-            raise _Sentinel("full Gemini path reached as expected")
-    class _FakeAio:
-        models = _FakeModels()
     class _FakeClient:
-        aio = _FakeAio()
+        async def generate_image(self, image, mime_type, prompt, **kw):
+            raise _Sentinel("full Gemini path reached as expected")
     session.client = _FakeClient()
     session.image_parse_model = "fake-model"
+    session.image_parse_reasoning = "low"
 
     prev_enabled = os.environ.get("OCR_ENABLED")
     os.environ["OCR_ENABLED"] = "true"

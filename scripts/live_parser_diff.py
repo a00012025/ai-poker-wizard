@@ -217,7 +217,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
         "--model",
-        default=os.getenv("GEMINI_LIVE_PARSE_MODEL", "gemini-3.6-flash"))
+        default=os.getenv("OPENAI_LIVE_PARSE_MODEL", "gpt-6-luna"))
     args = parser.parse_args()
 
     rows = asyncio.run(fetch_live_hands(args.limit))

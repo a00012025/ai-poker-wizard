@@ -12,7 +12,7 @@ Telegram message / image / HH file
 PokerWizardBot
         ↓
 GeminiSessionManager（session／parse boundary）
-  ├── parse：Gemini Flash + deterministic validation
+  ├── parse：OpenAI Responses + deterministic validation
   ├── grade：analyze_hand.py → GTO Wizard API
   │     ├── gto_api.py
   │     ├── gto_formatter.py
@@ -27,7 +27,7 @@ GeminiSessionManager（session／parse boundary）
 GPT 教練的工具 schema 與證據格式定義在 `coach_evidence.py`；執行迴圈在
 `coach_runtime.py`。`gemini_session.py` 保留解析、每個 chat 的手牌 context、
 credential boundary、具體 tool executor、usage 與歷史紀錄。正常路徑不會在
-GPT 失敗時靜默改用 Gemini 寫教練答案；有 deterministic 教學卡就呈現安全
+OpenAI 教練失敗時使用 deterministic 教學卡呈現安全
 fallback，缺 solver 證據則明確說無法驗證。
 
 Follow-up 的 deterministic boundary 另外鎖住四種容易被 LLM 混用的語義：
@@ -73,7 +73,7 @@ practice sessions / totals readback
 
 | 路徑 | 職責 |
 |---|---|
-| `src/gemini_session.py` | Gemini parse、chat state、credential/tool execution boundary |
+| `src/gemini_session.py` | OpenAI parse、chat state、credential/tool execution boundary（檔名保留相容性） |
 | `scripts/coach_evidence.py` | provider-neutral tool schema、編號證據、回答 contract 與 fact audit |
 | `scripts/coach_runtime.py` | GPT-5.6 evidence planning、bounded tool loop、verified history commit |
 | `scripts/coach_facts.py` | 精確 solver node → deterministic range／combo／blocker 教練事實 |
@@ -149,7 +149,7 @@ incremental/full ingest
 - NVIDIA Container Runtime（目前 production compose 的 OCR／CV 配置使用 GPU）
 - Supabase project 與 CLI
 - Telegram Bot token
-- Gemini API key
+- OpenAI API key
 - 可使用 solver/API 的 GTO Wizard 帳號
 - Node.js（Extension 開發與測試）
 
@@ -160,10 +160,10 @@ incremental/full ingest
 | 變數 | 說明 |
 |---|---|
 | `BOT_TOKEN` | Telegram bot token |
-| `GEMINI_API_KEY` | Gemini API key |
-| `GEMINI_PARSE_MODEL` | text hand parse 模型；正常 coaching 不使用 Gemini |
-| `GEMINI_LIVE_PARSE_MODEL` | `/live` lexical parser 模型 |
-| `OPENAI_API_KEY` | initial 與 follow-up GPT 教練；未設定時誠實降級，不切換 narrator |
+| `OPENAI_API_KEY` | 解析與教練共用的 OpenAI API key |
+| `OPENAI_PARSE_MODEL` / `OPENAI_PARSE_REASONING_EFFORT` | 文字手牌解析模型與推理等級 |
+| `OPENAI_LIVE_PARSE_MODEL` / `OPENAI_LIVE_PARSE_REASONING_EFFORT` | `/live` lexical parser 模型與推理等級 |
+| `OPENAI_IMAGE_PARSE_MODEL` / `OPENAI_IMAGE_PARSE_REASONING_EFFORT` | OCR 低信心時的視覺解析模型與推理等級 |
 | `OPENAI_COACH_MODEL` | OpenAI 教練模型（預設 `gpt-5.6-terra`） |
 | `OPENAI_COACH_MAX_TOOL_CALLS` / `OPENAI_COACH_MAX_EVIDENCE_ROUNDS` | 每輪 follow-up 的 tool-call 與依賴查詢上限 |
 | `SUPABASE_CONN` | PostgreSQL transaction-pooler DSN |

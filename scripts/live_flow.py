@@ -2,7 +2,7 @@
 """線下流 v1 (Live flow, North Star §5.1 stream 3).
 
 Shorthand live-hand batches ("Eff 50bb u+1 open hero bb Qd7d call\n..." blocks)
-→ Gemini parse → hand_validator → per-decision solver grading
+→ OpenAI tokenization → hand_validator → per-decision solver grading
 (hh_deviation_check.check_hand, grader=own_pipeline) → spot taxonomy →
 ledger (source='live') + drill_queue for deviated action lines.
 
@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
+from openai import OpenAI
 from pydantic import BaseModel, Field, field_validator
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -196,7 +197,7 @@ def split_batch(text: str) -> list[str]:
     return ["\n".join(b) for b in blocks]
 
 
-# ── parse (Gemini, same prompt as the bot's text path) ───────────────────────
+# ── live shorthand tokenization and deterministic replay ─────────────────────
 _RANKS = "23456789TJQKA"
 _SUITS = "cdhs"
 _CARD_RE = re.compile(r"^[2-9TJQKA][cdhs]$", re.IGNORECASE)
@@ -557,7 +558,7 @@ def repair_street_actions_from_block(block: str, hand: dict) -> tuple[dict, list
 def _extract_literal_hints(block: str) -> tuple[str | None, list[list[tuple[str, str | None]]]]:
     """Extract card literals directly from the raw live note.
 
-    Gemini is still used for structure (positions, action ownership, sizing),
+    The tokenizer supplies structure (positions, action ownership, sizing),
     but the note's card tokens are treated as source-of-truth for ranks/exact
     suits.  This prevents legal-but-wrong LLM drift such as Q93 -> J93.
     """
@@ -606,7 +607,7 @@ def _raw_street_lines(block: str) -> list[str]:
 
 
 def _street_alignment_retry_hint(block: str, reasons: list[str]) -> str:
-    """User-note-aware retry instruction when Gemini drops/merges a street."""
+    """User-note-aware retry instruction when the model drops/merges a street."""
     _hero, street_hints = _extract_literal_hints(block)
     raw_streets = _raw_street_lines(block)
     street_bits = []
@@ -1091,7 +1092,7 @@ class LiveSeatStack(BaseModel):
 
 
 class LiveTokenizedHand(BaseModel):
-    """Gemini's narrow contract: lexical facts, never a completed hand."""
+    """Provider's narrow contract: lexical facts, never a completed hand."""
 
     effective_bb: float | None = None
     hero_position: str | None = None
@@ -1099,7 +1100,7 @@ class LiveTokenizedHand(BaseModel):
     players_at_table: int | None = Field(default=None, ge=2, le=9)
     tournament_type: Literal["icm"] | None = None
     phase: Literal["FT", "FT2", "FT3"] | None = None
-    # Gemini supports minimum, not exclusiveMinimum; local validators still reject zero.
+    # Local validators still reject zero after provider schema validation.
     players_remaining_percent: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
     average_stack_bb: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     player_stacks: list[LiveSeatStack] = Field(default_factory=list)
@@ -1692,7 +1693,7 @@ def _drop_uniquely_embedded_street(
     """Discard a tokenizer-only street only when raw alignment is unique.
 
     A missing separator can produce ``... foldJh6h3s ...`` inside one raw
-    street line. Gemini may tokenize the embedded card run as another flop,
+    street line. A model may tokenize the embedded card run as another flop,
     while the deterministic raw literal extractor correctly sees only the
     line-leading board. Select the sole ordered subset that matches every raw
     street literal; ambiguity still refuses rather than guessing.
@@ -1825,23 +1826,6 @@ def replay_live_action_tokens(block: str, tokenized: dict) -> dict:
     return hand
 
 
-def _live_token_config(model: str):
-    from google.genai import types
-
-    kwargs = {
-        "system_instruction": LIVE_TOKEN_PROMPT,
-        "response_mime_type": "application/json",
-        "response_schema": LiveTokenizedHand,
-    }
-    if model.startswith("gemini-3."):
-        kwargs["thinking_config"] = types.ThinkingConfig(
-            thinking_level=types.ThinkingLevel.LOW)
-    else:
-        kwargs["temperature"] = 0
-        kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
-    return types.GenerateContentConfig(**kwargs)
-
-
 def _lex_action(code: str, *, actor: str | None = None,
                 postflop_aggression: bool = False) -> dict:
     source = actor
@@ -1970,12 +1954,10 @@ def parse_block(block: str, client=None, model: str | None = None,
                 extra_hint: str = "") -> dict | None:
     """Tokenize one live hand, deterministically replay it, then lock cards.
 
-    Gemini is deliberately not allowed to assign omitted actors or construct
+    The model is deliberately not allowed to assign omitted actors or construct
     ``preflop_actions``. Structural contradictions return ``_refused`` rather
     than being silently repaired into a different hand.
     """
-    from google import genai
-
     raw_blocks = split_batch(block)
     if len(raw_blocks) != 1:
         return {"_refused": [
@@ -1995,7 +1977,8 @@ def parse_block(block: str, client=None, model: str | None = None,
             return structured_icm
     injected_client = client is not None
     model = model or os.getenv(
-        "GEMINI_LIVE_PARSE_MODEL", "gemini-3.6-flash")
+        "OPENAI_LIVE_PARSE_MODEL", "gpt-6-luna")
+    reasoning_effort = os.getenv("OPENAI_LIVE_PARSE_REASONING_EFFORT", "high")
     contents = block
     if extra_hint:
         contents += f"\n\nTokenizer correction: {extra_hint}"
@@ -2012,14 +1995,30 @@ def parse_block(block: str, client=None, model: str | None = None,
             return _replay_and_lock_live_tokens(block, standard)
         except LiveReplayError:
             pass
-    client = client or genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = client or OpenAI(api_key=os.environ["OPENAI_API_KEY"])
     for attempt in range(2):
         try:
-            resp = client.models.generate_content(
-                model=model, contents=contents,
-                config=_live_token_config(model))
-            tokenized = LiveTokenizedHand.model_validate_json(
-                resp.text or "").model_dump(exclude_none=True)
+            if hasattr(client, "responses"):
+                resp = client.responses.parse(
+                    model=model,
+                    input=[
+                        {"role": "system", "content": LIVE_TOKEN_PROMPT},
+                        {"role": "user", "content": contents},
+                    ],
+                    text_format=LiveTokenizedHand,
+                    reasoning={"effort": reasoning_effort},
+                    max_output_tokens=6000,
+                )
+                if resp.output_parsed is None:
+                    raise ValueError("OpenAI live tokenizer returned no parsed hand")
+                tokenized = resp.output_parsed.model_dump(exclude_none=True)
+            else:
+                # Existing offline tests inject a minimal model transport. It
+                # exercises replay and repair without contacting a provider.
+                resp = client.models.generate_content(
+                    model=model, contents=contents, config=None)
+                tokenized = LiveTokenizedHand.model_validate_json(
+                    resp.text or "").model_dump(exclude_none=True)
             return _replay_and_lock_live_tokens(block, tokenized)
         except LiveReplayError as exc:
             return {"_refused": [str(exc)]}
@@ -2129,7 +2128,7 @@ def repair_hu_pot(hand: dict) -> dict:
 
 def hero_folded_but_acts(hand: dict) -> bool:
     """Parse contradiction: hero marked folded preflop while acting postflop
-    (Gemini mis-seated hero's own action, e.g. 'hero hj raise … to 5bb' put on
+    (the model mis-seated hero's own action, e.g. 'hero hj raise … to 5bb' put on
     CO). Must be detected BEFORE repair_hu_pot strips hero's street actions;
     the caller reparses with precise feedback — never silently re-seats."""
     from hh_parser import POSITION_ORDERS

@@ -1,7 +1,7 @@
 # src/gemini_session.py
-"""Poker session orchestration with Gemini parsing and GPT coaching.
+"""Poker session orchestration with OpenAI parsing and coaching.
 
-Flow: user message → Gemini parse → deterministic GTO analysis → GPT-5.6 coach
+Flow: user message → OpenAI parse → deterministic GTO analysis → GPT-5.6 coach
 Follow-ups: evidence plan → bounded tool calls → verified GPT-5.6 explanation
 """
 
@@ -16,6 +16,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable, Dict, List
 
 # Per-request correlation ID. Set at each entry point (send_message /
@@ -43,10 +44,6 @@ class _RequestIdFilter(logging.Filter):
         record.request_id = request_id_var.get()
         return True
 
-
-from google import genai
-from google.genai import errors as genai_errors
-from google.genai import types
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _LOG_DIR = _PROJECT_ROOT / "logs"
@@ -76,21 +73,25 @@ from coach_evidence import (
 )
 from coach_runtime import ChatWorkflow, WorkflowDeps
 from coach_tools import coach_tool_specs
+from src.openai_parse_provider import OpenAIParseProvider, is_retryable_provider_error
 from position_constants import POSITION_ORDER, POSITION_ORDERS
 
 
 class GeminiSessionManager:
     def __init__(self, db=None):
-        api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            raise ValueError("GEMINI_API_KEY 環境變數未設定")
-
-        self.client = genai.Client(api_key=api_key)
-        self.parse_model = os.getenv("GEMINI_PARSE_MODEL", "gemini-3.6-flash")
-        self.image_parse_model = os.getenv(
-            "GEMINI_IMAGE_PARSE_MODEL", "gemini-pro-latest"
-        )
         openai_key = os.getenv("OPENAI_API_KEY")
+        if not openai_key:
+            raise ValueError("OPENAI_API_KEY 環境變數未設定")
+
+        self.client = OpenAIParseProvider()
+        self.parse_model = os.getenv("OPENAI_PARSE_MODEL", "gpt-6.1-terra")
+        self.parse_reasoning = os.getenv("OPENAI_PARSE_REASONING_EFFORT", "medium")
+        self.image_parse_model = os.getenv(
+            "OPENAI_IMAGE_PARSE_MODEL", "gpt-6.2-sol"
+        )
+        self.image_parse_reasoning = os.getenv(
+            "OPENAI_IMAGE_PARSE_REASONING_EFFORT", "medium"
+        )
         self.coach_narrator_model = os.getenv(
             "OPENAI_COACH_MODEL",
             "gpt-6-astra",
@@ -123,7 +124,7 @@ class GeminiSessionManager:
 
             self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
         self.max_turns = "N/A"  # for bot.py compat
-        self.histories: Dict[int, List[types.Content]] = {}
+        self.histories: Dict[int, List[Any]] = {}
         self.hand_contexts: Dict[int, dict] = {}
         self.pending_images: Dict[int, list] = {}  # chat_id → [(bytes, title)]
         # Last hand_id analyzed per chat — used to correlate follow-up
@@ -160,16 +161,18 @@ class GeminiSessionManager:
 
     @staticmethod
     def _extract_usage(response) -> dict:
-        """Extract token usage from a Gemini API response."""
-        um = getattr(response, "usage_metadata", None)
+        """Extract token usage from an OpenAI Responses result."""
+        um = getattr(response, "usage", None)
         if not um:
             return {}
+        input_detail = getattr(um, "input_tokens_details", None)
+        output_detail = getattr(um, "output_tokens_details", None)
         return {
-            "prompt_tokens": getattr(um, "prompt_token_count", 0) or 0,
-            "completion_tokens": getattr(um, "candidates_token_count", 0) or 0,
-            "cached_tokens": getattr(um, "cached_content_token_count", 0) or 0,
-            "thinking_tokens": getattr(um, "thoughts_token_count", 0) or 0,
-            "total_tokens": getattr(um, "total_token_count", 0) or 0,
+            "prompt_tokens": getattr(um, "input_tokens", 0) or 0,
+            "completion_tokens": getattr(um, "output_tokens", 0) or 0,
+            "cached_tokens": getattr(input_detail, "cached_tokens", 0) or 0,
+            "thinking_tokens": getattr(output_detail, "reasoning_tokens", 0) or 0,
+            "total_tokens": getattr(um, "total_tokens", 0) or 0,
         }
 
     @staticmethod
@@ -454,27 +457,14 @@ class GeminiSessionManager:
             if user_text.strip():
                 prompt_text += f"\n\n用戶留言：{user_text.strip()}"
             response = await asyncio.wait_for(
-                self.client.aio.models.generate_content(
+                self.client.generate_image(
+                    image_bytes, mime_type, prompt_text,
                     model=self.image_parse_model,
-                    contents=[
-                        types.Content(
-                            role="user",
-                            parts=[
-                                types.Part.from_bytes(
-                                    data=image_bytes, mime_type=mime_type
-                                ),
-                                types.Part(text=prompt_text),
-                            ],
-                        ),
-                    ],
-                    config=types.GenerateContentConfig(
-                        temperature=0,
-                        thinking_config=types.ThinkingConfig(thinking_budget=4096),
-                    ),
+                    reasoning_effort=self.image_parse_reasoning,
                 ),
                 timeout=300,
             )
-            text = response.text or ""
+            text = response.output_text or ""
             m = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
             gemini_hand = (
                 json.loads(m.group(1)) if m else json.loads(text.strip())
@@ -484,7 +474,7 @@ class GeminiSessionManager:
             self._normalize_cards(gemini_hand)
         except Exception as e:
             self._logger.warning(
-                f"[chat={chat_id}] cross-check Gemini call failed: {e}"
+                f"[chat={chat_id}] cross-check OpenAI call failed: {e}"
             )
             return
 
@@ -521,7 +511,7 @@ class GeminiSessionManager:
         hints: dict | None = None,
         usage_acc: dict | None = None,
     ) -> str | None:
-        """Cards-only Gemini call: returns hero_hand string or None.
+        """Cards-only OpenAI call: returns hero_hand string or None.
 
         Used when OCR's structural fields (position, stacks, actions) look
         reliable but the card classifier's hero prediction was below
@@ -552,33 +542,20 @@ class GeminiSessionManager:
         for attempt in range(3):
             try:
                 response = await asyncio.wait_for(
-                    self.client.aio.models.generate_content(
+                    self.client.generate_image(
+                        hero_image_bytes, hero_mime_type, prompt_text,
                         model=self.image_parse_model,
-                        contents=[
-                            types.Content(
-                                role="user",
-                                parts=[
-                                    types.Part.from_bytes(
-                                        data=hero_image_bytes, mime_type=hero_mime_type
-                                    ),
-                                    types.Part(text=prompt_text),
-                                ],
-                            ),
-                        ],
-                        config=types.GenerateContentConfig(
-                            temperature=0,
-                            thinking_config=types.ThinkingConfig(thinking_budget=2048),
-                        ),
+                        reasoning_effort=self.image_parse_reasoning,
                     ),
                     timeout=180,
                 )
                 break
-            except genai_errors.ServerError as e:
-                if attempt == 2:
+            except Exception as e:
+                if attempt == 2 or not is_retryable_provider_error(e):
                     raise
                 backoff = 2**attempt
                 self._logger.warning(
-                    f"[chat={chat_id}] Cards-only Gemini transient error "
+                    f"[chat={chat_id}] Cards-only OpenAI transient error "
                     f"(attempt {attempt + 1}/3): {e}. Retrying in {backoff}s"
                 )
                 await asyncio.sleep(backoff)
@@ -587,14 +564,14 @@ class GeminiSessionManager:
         if usage_acc is not None:
             self._accumulate_usage(usage_acc, self._extract_usage(response))
 
-        text = response.text or ""
+        text = response.output_text or ""
         m = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
         json_str = m.group(1) if m else text.strip()
         try:
             result = json.loads(json_str)
         except (json.JSONDecodeError, AttributeError) as e:
             self._logger.warning(
-                f"[chat={chat_id}] Cards-only Gemini JSON parse failed: {e}; "
+                f"[chat={chat_id}] Cards-only OpenAI JSON parse failed: {e}; "
                 f"raw: {text[:200]}"
             )
             return None
@@ -604,7 +581,7 @@ class GeminiSessionManager:
         # Sanity: must be 4 chars (RsRs format) and only valid rank/suit chars
         if len(hero_hand) != 4:
             self._logger.warning(
-                f"[chat={chat_id}] Cards-only Gemini returned malformed "
+                f"[chat={chat_id}] Cards-only OpenAI returned malformed "
                 f"hero_hand: {hero_hand!r}"
             )
             return None
@@ -617,7 +594,7 @@ class GeminiSessionManager:
             or hero_hand[3] not in suits
         ):
             self._logger.warning(
-                f"[chat={chat_id}] Cards-only Gemini returned non-card chars: "
+                f"[chat={chat_id}] Cards-only OpenAI returned non-card chars: "
                 f"{hero_hand!r}"
             )
             return None
@@ -750,7 +727,7 @@ class GeminiSessionManager:
         This predicate mirrors the 718-hand precision gate: accept changed
         hero cards only above a classifier-confidence floor, accept unchanged
         cards only for structurally stable OCR/VLM shapes, and reject known
-        board/action-risk diagnostics before falling through to full Gemini.
+        board/action-risk diagnostics before falling through to full OpenAI.
         """
         hand = ocr_result.get("hand") or {}
         if not (hand.get("hero_position") and hand.get("preflop_actions")):
@@ -939,7 +916,7 @@ class GeminiSessionManager:
         ocr_result: dict | None,
         min_card_conf: float,
     ) -> tuple[dict | None, dict | None, bool]:
-        """Return OCR hints/partial hand safe to pass into full Gemini parse.
+        """Return OCR hints/partial hand safe to pass into full OpenAI parse.
 
         OCR structural context is valuable, but a below-threshold hero-card
         classifier prediction must not be used as a strong visual hint.  When
@@ -1127,7 +1104,7 @@ class GeminiSessionManager:
                     await self._save_usage(
                         chat_id,
                         "hand_analysis",
-                        "mixed:gemini+openai",
+                        "openai",
                         usage_acc,
                         int(elapsed * 1000),
                     )
@@ -1221,7 +1198,7 @@ class GeminiSessionManager:
                     await self._save_usage(
                         chat_id,
                         "hand_analysis",
-                        "mixed:gemini+openai",
+                        "openai",
                         usage_acc,
                         int((time.time() - t0) * 1000),
                     )
@@ -1267,7 +1244,7 @@ class GeminiSessionManager:
                     await self._save_usage(
                         chat_id,
                         "hand_analysis",
-                        "mixed:gemini+openai",
+                        "openai",
                         usage_acc,
                         int((t_total - t0) * 1000),
                     )
@@ -1348,7 +1325,7 @@ class GeminiSessionManager:
                 await self._save_usage(
                     chat_id,
                     "hand_analysis",
-                    "mixed:gemini+openai",
+                    "openai",
                     usage_acc,
                     int((t_total - t0) * 1000),
                 )
@@ -1362,17 +1339,17 @@ class GeminiSessionManager:
             await self._save_usage(
                 chat_id,
                 "error",
-                "mixed:gemini+openai",
+                "openai",
                 usage_acc,
                 int((time.time() - t0) * 1000),
             )
-            raise RuntimeError("Gemini API 回應超時，請稍後再試。")
+            raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
         except Exception as e:
             self._logger.error(f"[chat={chat_id}] Error: {e}", exc_info=True)
             await self._save_usage(
                 chat_id,
                 "error",
-                "mixed:gemini+openai",
+                "openai",
                 usage_acc,
                 int((time.time() - t0) * 1000),
             )
@@ -1519,7 +1496,7 @@ class GeminiSessionManager:
                 await self._save_usage(
                     chat_id,
                     "image_analysis",
-                    "mixed:gemini+openai",
+                    "openai",
                     usage_acc,
                     int((time.time() - t0) * 1000),
                 )
@@ -1626,28 +1603,28 @@ class GeminiSessionManager:
             await self._save_usage(
                 chat_id,
                 "image_analysis",
-                "mixed:gemini+openai",
+                "openai",
                 usage_acc,
                 int((t_total - t0) * 1000),
             )
             return result
 
         except asyncio.TimeoutError:
-            self._logger.error(f"[chat={chat_id}] Image Gemini API timeout")
+            self._logger.error(f"[chat={chat_id}] Image OpenAI API timeout")
             await self._save_usage(
                 chat_id,
                 "image_analysis",
-                "mixed:gemini+openai",
+                "openai",
                 usage_acc,
                 int((time.time() - t0) * 1000),
             )
-            raise RuntimeError("Gemini API 回應超時，請稍後再試。")
+            raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
         except Exception as e:
             self._logger.error(f"[chat={chat_id}] Image error: {e}", exc_info=True)
             await self._save_usage(
                 chat_id,
                 "image_analysis",
-                "mixed:gemini+openai",
+                "openai",
                 usage_acc,
                 int((time.time() - t0) * 1000),
             )
@@ -1682,7 +1659,7 @@ class GeminiSessionManager:
         MEDIUM_TIER_MIN = float(os.getenv("OCR_MEDIUM_TIER_MIN", "0.80"))
         # Hard floor on hero card-classifier confidence: even when the
         # blended overall score is high (good action tracking can mask a
-        # bad rank prediction), force Gemini fallback when CardCNN itself
+        # bad rank prediction), force OpenAI fallback when CardCNN itself
         # is shaky on hero. Regression: H2772 (overall=0.86, K rank
         # classified as 8 at 0.56 — overall passed MEDIUM, hand was wrong).
         MIN_CARD_CONF = float(os.getenv("OCR_MIN_CARD_CONF", "0.70"))
@@ -1722,14 +1699,14 @@ class GeminiSessionManager:
                 # Before fully demoting, try a cards-only Gemini call when
                 # OCR's structural fields look reliable: keep OCR's
                 # hero_position/stacks/actions, only ask Gemini to re-read
-                # hero_hand. Regression: H2790 — full Gemini fallback was
+                # hero_hand. Regression: H2790 — full OpenAI fallback was
                 # flipping the correct OCR-detected SB to BB because
                 # IMAGE_PARSE_PROMPT lets Gemini re-decide every field.
                 # Also fires when hero_hand is empty: production has hit
                 # cases where the CNN gave both hero crops the same label
                 # (e.g. spades→clubs misclassification on Ts9s) so the
                 # duplicate guard cleared hero_cards. Without this branch
-                # we'd skip straight to full Gemini parse, which itself
+                # we'd skip straight to full OpenAI parse, which itself
                 # has failed on those screenshots — the cards-only prompt
                 # is more focused and reliable.
                 cards_need_fallback = not hero_hand_present or card_conf < MIN_CARD_CONF
@@ -1759,7 +1736,7 @@ class GeminiSessionManager:
                     # patches the hero hand but keeps the broken action chain
                     # — analysis then shows the user a wrong storyline. Treat
                     # large per-street collapse losses as structural-failure
-                    # and demote to full Gemini reparse instead.
+                    # and demote to full OpenAI reparse instead.
                     POSTFLOP_LOSS_MAX = int(
                         os.getenv("OCR_POSTFLOP_COLLAPSE_LOSS_MAX", "4")
                     )
@@ -1792,7 +1769,7 @@ class GeminiSessionManager:
                                 f"{MEDIUM_TIER_MIN:.2f}"
                             )
                         self._logger.info(
-                            f"[chat={chat_id}] Cards-only Gemini fallback "
+                            f"[chat={chat_id}] Cards-only OpenAI fallback "
                             f"({reason}, structural_conf="
                             f"{structural_conf:.2f} >= "
                             f"{required_structural_min:.2f}) — keeping OCR's structural "
@@ -1810,8 +1787,8 @@ class GeminiSessionManager:
                             )
                         except Exception as e:
                             self._logger.warning(
-                                f"[chat={chat_id}] Cards-only Gemini failed: {e}; "
-                                f"falling through to full Gemini parse"
+                                f"[chat={chat_id}] Cards-only OpenAI failed: {e}; "
+                                f"falling through to full OpenAI parse"
                             )
                         if gemini_hero_hand:
                             hand = self._merge_ocr_with_gemini_hero_hand(
@@ -1825,10 +1802,10 @@ class GeminiSessionManager:
                                 hand["__ocr_conf__"] = float(ocr_conf)
                                 return hand
                             self._logger.info(
-                                f"[chat={chat_id}] Cards-only Gemini hero_hand "
+                                f"[chat={chat_id}] Cards-only OpenAI hero_hand "
                                 f"{gemini_hero_hand} did not satisfy OCR "
                                 f"structure safety gate; falling through to "
-                                f"full Gemini parse"
+                                f"full OpenAI parse"
                             )
                         if self._can_keep_ocr_abstain_after_cards_only(
                             confidence_abstain_with_ocr=confidence_abstain_with_ocr,
@@ -1840,7 +1817,7 @@ class GeminiSessionManager:
                             hand = ocr_result["hand"]
                             if self._cards_only_merge_safe(ocr_result, None):
                                 self._logger.info(
-                                    f"[chat={chat_id}] Cards-only Gemini returned "
+                                    f"[chat={chat_id}] Cards-only OpenAI returned "
                                     f"no usable hero_hand; keeping OCR abstain "
                                     f"structure instead of destructive full parse"
                                 )
@@ -1848,7 +1825,7 @@ class GeminiSessionManager:
                                 self._fix_folded_players_guarded(hand, chat_id)
                                 hand["__ocr_conf__"] = float(ocr_conf)
                                 return hand
-                        # else fall through to full Gemini parse below
+                        # else fall through to full OpenAI parse below
                     collapse_note = (
                         f", postflop_collapse_loss={max_postflop_loss}"
                         f"@{worst_street}>{POSTFLOP_LOSS_MAX}"
@@ -1856,7 +1833,7 @@ class GeminiSessionManager:
                         else ""
                     )
                     self._logger.info(
-                        f"[chat={chat_id}] Demoting to full Gemini fallback "
+                        f"[chat={chat_id}] Demoting to full OpenAI fallback "
                         f"(card_conf={card_conf:.2f} < {MIN_CARD_CONF:.2f}, "
                         f"hero_hand_present={hero_hand_present}, "
                         f"overall={ocr_conf:.2f}, cards_only_attempt_ok="
@@ -1905,7 +1882,7 @@ class GeminiSessionManager:
             except Exception as e:
                 self._logger.warning(f"[chat={chat_id}] OCR failed: {e}")
 
-        # Step 2: Fall back to Gemini vision
+        # Step 2: Fall back to OpenAI vision
         prompt_text = IMAGE_PARSE_PROMPT
         if user_text.strip():
             prompt_text += f"\n\n用戶留言：{user_text.strip()}"
@@ -1943,34 +1920,21 @@ class GeminiSessionManager:
         for attempt in range(3):
             try:
                 response = await asyncio.wait_for(
-                    self.client.aio.models.generate_content(
+                    self.client.generate_image(
+                        image_bytes, mime_type, prompt_text,
                         model=self.image_parse_model,
-                        contents=[
-                            types.Content(
-                                role="user",
-                                parts=[
-                                    types.Part.from_bytes(
-                                        data=image_bytes, mime_type=mime_type
-                                    ),
-                                    types.Part(text=prompt_text),
-                                ],
-                            ),
-                        ],
-                        config=types.GenerateContentConfig(
-                            temperature=0,
-                            thinking_config=types.ThinkingConfig(thinking_budget=4096),
-                        ),
+                        reasoning_effort=self.image_parse_reasoning,
                     ),
                     timeout=300,
                 )
                 break
-            except genai_errors.ServerError as e:
+            except Exception as e:
                 last_err = e
-                if attempt == 2:
+                if attempt == 2 or not is_retryable_provider_error(e):
                     raise
                 backoff = 2**attempt
                 self._logger.warning(
-                    f"[chat={chat_id}] Gemini image parse transient error "
+                    f"[chat={chat_id}] OpenAI image parse transient error "
                     f"(attempt {attempt + 1}/3): {e}. Retrying in {backoff}s"
                 )
                 await asyncio.sleep(backoff)
@@ -1978,7 +1942,7 @@ class GeminiSessionManager:
         if usage_acc is not None:
             self._accumulate_usage(usage_acc, self._extract_usage(response))
 
-        text = response.text or ""
+        text = response.output_text or ""
         self._logger.debug(f"[chat={chat_id}] Image parse response:\n{text}")
 
         json_match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
@@ -1999,9 +1963,9 @@ class GeminiSessionManager:
                 for street in hand.get("streets", []):
                     street.pop("street", None)
 
-                # Log Gemini result + diff with OCR for debugging
+                # Log OpenAI result + diff with OCR for debugging
                 self._logger.info(
-                    f"[chat={chat_id}] Gemini result: "
+                    f"[chat={chat_id}] OpenAI result: "
                     f"{json.dumps(hand, ensure_ascii=False, default=str)[:500]}"
                 )
                 if ocr_result and ocr_result.get("hand"):
@@ -2021,7 +1985,7 @@ class GeminiSessionManager:
                             diffs.append(f"{key}: OCR={ov} → Gemini={gv}")
                     if diffs:
                         self._logger.info(
-                            f"[chat={chat_id}] OCR vs Gemini diffs: {'; '.join(diffs)}"
+                            f"[chat={chat_id}] OCR vs OpenAI diffs: {'; '.join(diffs)}"
                         )
 
                 # Record the OCR confidence even when Gemini produced the
@@ -2391,7 +2355,7 @@ class GeminiSessionManager:
 
     @staticmethod
     def _normalize_cards(hand: dict):
-        """Fix common Gemini vision mistakes in card notation (e.g. '10' → 'T')
+        """Fix common OpenAI vision mistakes in card notation (e.g. '10' → 'T')
         and convert string actions to structured format."""
         hand["hero_hand"] = re.sub(r"10", "T", hand["hero_hand"])
         for street in hand.get("streets", []):
@@ -2565,6 +2529,18 @@ class GeminiSessionManager:
         from hh_parser import POSITION_ORDERS
 
         n = hand.get("players_at_table", 8)
+        # A list of named seats is not evidence of a short-handed MTT table.
+        # The project default is eight seats unless the source says otherwise.
+        explicit_table_size = bool(re.search(
+            r"\b[2-9]\s*(?:-?\s*max|handed|players?)\b|[2-9]\s*人(?:桌)?",
+            user_text, re.I,
+        ))
+        if (
+            n == 6 and hand.get("gametype") == "MTTGeneral"
+            and hand.get("tournament_type") != "icm"
+            and not explicit_table_size
+        ):
+            n = hand["players_at_table"] = 8
         pos_order = POSITION_ORDERS.get(n, POSITION_ORDERS[8])
         events = hand.get("preflop_events")
         hero_position = str(hand.get("hero_position") or "")
@@ -2578,6 +2554,20 @@ class GeminiSessionManager:
             rebuilt = preflop_events_to_actions(events, hero_position, n)
             if rebuilt:
                 hand["preflop_actions"] = rebuilt
+        # A bare shove question is a proposed Hero action at the root spot.
+        # Keep an actual opponent action line and alternative-action questions
+        # on the existing decision-node path.
+        first_round = str(hand.get("preflop_actions") or "").split("-")
+        if (
+            not events and hero_position in pos_order
+            and len(first_round) >= n
+            and all(token in {"", "F"} for token in first_round[:n])
+            and re.search(r"(?:要|該|應該|should|do i)\s*(?:all[ -]?in|jam|shove)", user_text, re.I)
+            and not re.search(r"還是|或者|\bor\b", user_text, re.I)
+        ):
+            root_actions = ["F"] * n
+            root_actions[pos_order.index(hero_position)] = "AI"
+            hand["preflop_actions"] = "-".join(root_actions)
         # A terse source line can name both actors more reliably than Flash's
         # preflop_actions or events (H4048: "Co r2 hero btn all in AQo").
         # Recover only lines containing an explicit villain and Hero action;
@@ -2828,31 +2818,18 @@ class GeminiSessionManager:
             prompt += f"\n\n{feedback_hint}"
         self._logger.debug(f"[chat={chat_id}] Parse request: {user_text}")
 
-        thinking_config = (
-            types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
-            if self.parse_model.startswith("gemini-3.")
-            else types.ThinkingConfig(thinking_budget=0)
-        )
-
         response = await asyncio.wait_for(
-            self.client.aio.models.generate_content(
+            self.client.generate_text(
+                prompt,
                 model=self.parse_model,
-                contents=prompt,
-                # Hand parsing is deterministic structured extraction — Gemini
-                # 2.5's default "thinking" adds ~7s with zero accuracy gain
-                # (benchmarked 8 hands: 32/32 with thinking on AND off, 9.8s
-                # vs 2.4s).  Disable it so text parse stays fast.
-                config=types.GenerateContentConfig(
-                    temperature=0,
-                    thinking_config=thinking_config,
-                ),
+                reasoning_effort=self.parse_reasoning,
             ),
             timeout=60,
         )
         if usage_acc is not None:
             self._accumulate_usage(usage_acc, self._extract_usage(response))
 
-        text = response.text or ""
+        text = response.output_text or ""
         self._logger.debug(f"[chat={chat_id}] Parse response:\n{text}")
 
         json_match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
@@ -3016,8 +2993,12 @@ class GeminiSessionManager:
         if not hasattr(self, "histories"):
             self.histories = {}
         history = list(self.histories.get(chat_id, []))
-        history.append(types.Content(role="user", parts=[types.Part(text=user_text)]))
-        history.append(types.Content(role="model", parts=[types.Part(text=answer)]))
+        history.append(SimpleNamespace(
+            role="user", parts=[SimpleNamespace(text=user_text)]
+        ))
+        history.append(SimpleNamespace(
+            role="model", parts=[SimpleNamespace(text=answer)]
+        ))
         self.histories[chat_id] = history[-20:]
 
     def history_checkpoint(self, chat_id: int) -> tuple[Any, ...]:
@@ -3497,8 +3478,8 @@ class GeminiSessionManager:
                 if followups:
                     fallback += "\n\n" + "\n".join(followups)
                 return accept(fallback)
-            except genai_errors.ServerError as e:
-                if attempt == 2:
+            except Exception as e:
+                if attempt == 2 or not is_retryable_provider_error(e):
                     raise
                 self._logger.warning(
                     f"[chat={chat_id}] Coaching retry {attempt+1}/3: {e}"

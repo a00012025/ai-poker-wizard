@@ -213,7 +213,7 @@ def test_bot_run_uses_surviving_parser_and_coach_model_names():
     )
     bot = object.__new__(PokerWizardBot)
     bot.session_manager = SimpleNamespace(
-        parse_model="gemini-parser",
+        parse_model="openai-parser",
         coach_narrator_model="gpt-coach",
         max_turns="N/A",
     )
@@ -223,7 +223,7 @@ def test_bot_run_uses_surviving_parser_and_coach_model_names():
     bot.run()
 
     assert messages == [
-        "Bot starting — parser=gemini-parser, coach=gpt-coach, max_turns=N/A",
+        "Bot starting — parser=openai-parser, coach=gpt-coach, max_turns=N/A",
         {"drop_pending_updates": False},
     ]
 
@@ -234,7 +234,7 @@ def test_main_entrypoint_reports_surviving_models(monkeypatch, capsys):
     runs = []
 
     class Session:
-        parse_model = "gemini-parser"
+        parse_model = "openai-parser"
         coach_narrator_model = "gpt-coach"
 
         def __init__(self, db):
@@ -248,7 +248,8 @@ def test_main_entrypoint_reports_surviving_models(monkeypatch, capsys):
             runs.append(kwargs)
 
     monkeypatch.setenv("BOT_TOKEN", "bot-token")
-    monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
     monkeypatch.setenv("POKER_BOT_PROCESS", "0")
     monkeypatch.setattr(entrypoint, "GeminiSessionManager", Session)
     monkeypatch.setattr(entrypoint, "PokerWizardBot", Bot)
@@ -256,8 +257,8 @@ def test_main_entrypoint_reports_surviving_models(monkeypatch, capsys):
     entrypoint.main()
 
     output = capsys.readouterr().out
-    assert "Parser: gemini-parser; Coach: gpt-coach" in output
-    assert runs[0]["session_manager"].parse_model == "gemini-parser"
+    assert "Parser: openai-parser; Coach: gpt-coach" in output
+    assert runs[0]["session_manager"].parse_model == "openai-parser"
     assert runs[1] == {
         "post_init": entrypoint.post_init,
         "post_shutdown": entrypoint.post_shutdown,

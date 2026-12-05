@@ -15,7 +15,7 @@ PARSE_PROMPT = """\
 例如「有效 30bb, hero +1 raise, btn all in, 我 TT 該跟嗎？」→ 這是手牌描述，要提取！
 
 規則：
-- players_at_table: 幾人桌（預設 8）。必須從用戶描述的位置推斷：提到 UTG+1 → 8人；只提到 LJ 以後 → 可能 6人
+- players_at_table: 幾人桌（MTT 預設 8）。只有原文明確標示 6-max、6 人桌等桌型時才改人數；只出現 LJ/HJ/CO/BTN/SB/BB 的部分位置清單，不代表桌上只有 6 人。提到 UTG+1 至少是 8 人。
 - 預設 MTT 8-max 位置順序：UTG(0), UTG+1(1), LJ(2), HJ(3), CO(4), BTN(5), SB(6), BB(7)
 - 不同人數位置順序（重要！按人數調整，preflop_actions 長度必須等於人數）：
   9人: UTG, UTG+1, UTG+2, LJ, HJ, CO, BTN, SB, BB

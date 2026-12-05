@@ -1,12 +1,8 @@
-"""Phase 11.D-c — selective VLM re-check. The deterministic parser makes
-CONFIDENT table-size/position errors (no internal uncertainty signal) on
-all-in / multiway hands. A gemini-3.5-flash focused re-check is a clean
-oracle there (validated: 100% position fix on errors, 100% preserve on
-correct, ~8s). This module decides which hands to re-check and parses the
-VLM's focused JSON response.
-"""
+"""Selective vision re-check of OCR table size and hero position."""
 from __future__ import annotations
 
+import base64
+from types import SimpleNamespace
 
 
 from ocr.vlm_recheck import is_suspect, _parse_vlm_response, recheck_structure
@@ -118,10 +114,37 @@ def test_parse_validates_table_size_range():
 
 # ---- robustness: the re-check must NEVER crash the parse ----
 
-class _BoomClient:
-    class models:
+def test_recheck_sends_focus_prompt_and_image_to_openai():
+    calls = []
+
+    class _Responses:
         @staticmethod
-        def generate_content(*a, **k):
+        def create(**kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(output_text=(
+                '{"players_at_table": 8, "hero_position": "CO"}'
+            ))
+
+    client = SimpleNamespace(responses=_Responses())
+    result = recheck_structure(
+        b"\x00\x01", model="gpt-6.1-terra", mime_type="image/png", client=client
+    )
+
+    assert result == {"players_at_table": 8, "hero_position": "CO"}
+    assert len(calls) == 1
+    assert calls[0]["model"] == "gpt-6.1-terra"
+    content = calls[0]["input"][0]["content"]
+    assert any(part["type"] == "input_text" and "Hero" in part["text"]
+               for part in content)
+    assert any(part["type"] == "input_image" and part["image_url"] == (
+        "data:image/png;base64," + base64.b64encode(b"\x00\x01").decode()
+    ) for part in content)
+
+
+class _BoomClient:
+    class responses:
+        @staticmethod
+        def create(*a, **k):
             raise RuntimeError("network down")
 
 
@@ -134,9 +157,9 @@ def test_recheck_returns_none_on_client_error():
 
 def test_recheck_returns_none_on_garbage_reply():
     class _GarbageClient:
-        class models:
+        class responses:
             @staticmethod
-            def generate_content(*a, **k):
-                class R: text = "I cannot read this image"
+            def create(*a, **k):
+                class R: output_text = "I cannot read this image"
                 return R()
     assert recheck_structure(b"x", client=_GarbageClient()) is None

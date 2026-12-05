@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 from regression_tests.harness import (
     REPO_ROOT,
@@ -29,6 +30,47 @@ def _load_coach_ctx():
     hero = json.loads((base / "hero_node.json").read_text())
     villain = json.loads((base / "villain_response_node.json").read_text())
     return cf, hctx, hero, villain
+
+
+def test_legacy_intent_classifier_uses_openai_boundary(monkeypatch):
+    import coach_facts as cf
+
+    calls = []
+
+    class FakeResponses:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(output_text="hand_strength")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-key")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(cf, "OpenAI", lambda **kwargs: SimpleNamespace(
+        responses=FakeResponses()), raising=False)
+
+    assert cf.classify_intent("這個決策怎麼看？", {}) == "hand_strength"
+    assert calls[0]["model"] == "gpt-6-luna"
+    assert calls[0]["reasoning"] == {"effort": "none"}
+
+
+def test_legacy_grounded_narrator_uses_openai_boundary(monkeypatch):
+    import coach_facts as cf
+
+    calls = []
+
+    class FakeResponses:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(output_text="牌力有優勢。")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-key")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(cf, "OpenAI", lambda **kwargs: SimpleNamespace(
+        responses=FakeResponses()), raising=False)
+
+    facts = cf.Facts(intent="hand_strength", title="牌力", lines=["有優勢"])
+    assert cf._narrate(facts, "這手如何？") == "牌力有優勢。"
+    assert calls[0]["model"] == "gpt-6-luna"
+    assert "事實卡" in calls[0]["input"]
 
 
 def test_coach_facts_class_groups():
@@ -1103,8 +1145,8 @@ def test_session_coach_facts_no_ctx():
 
 
 def test_coach_facts_live_smoke():
-    """coach_facts live: narrated answer is grounded (skips without GEMINI_API_KEY)."""
-    if not os.getenv("GEMINI_API_KEY"):
+    """coach_facts live: narrated answer is grounded (skips without OPENAI_API_KEY)."""
+    if not os.getenv("OPENAI_API_KEY"):
         return
     cf, hctx, hero, villain = _load_coach_ctx()
     cf._set_intent_classifier(lambda q, c: "hand_strength")

@@ -118,7 +118,7 @@ cp .env.example .env
 python -m src.main_gemini
 ```
 
-最小環境是 `BOT_TOKEN`、`GEMINI_API_KEY` 與 `OPENAI_API_KEY`。Gemini 負責文字／圖片解析；OpenAI (`OPENAI_COACH_MODEL`) 負責 initial coaching 與 follow-up。
+最小環境是 `BOT_TOKEN` 與 `OPENAI_API_KEY`。OpenAI 負責文字、圖片與線下速記解析，以及 initial coaching 和 follow-up。
 
 ### 綁定 GTO Wizard
 

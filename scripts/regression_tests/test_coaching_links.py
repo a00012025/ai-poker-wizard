@@ -630,21 +630,21 @@ def test_real_hand_description_parsed():
         assert_eq(result, True, f"Hand description should look like a hand: {h!r}")
 
 
-def test_gemini36_text_parse_uses_supported_thinking_config():
-    """New-key projects reject 2.5 and Gemini 3.6 rejects thinking_budget=0."""
+def test_openai_text_parse_keeps_action_order_repair():
+    """The provider response still passes through deterministic seat repair."""
     import asyncio
     import json
     import logging
     from types import SimpleNamespace
-    from google.genai import types
     from gemini_session import GeminiSessionManager
 
     captured = {}
 
-    class Models:
-        async def generate_content(self, **kwargs):
+    class Client:
+        async def generate_text(self, prompt, **kwargs):
             captured.update(kwargs)
-            return SimpleNamespace(text=json.dumps({"hand": {
+            captured["prompt"] = prompt
+            return SimpleNamespace(output_text=json.dumps({"hand": {
                 "gametype": "MTTGeneral", "players_at_table": 8,
                 "effective_bb": 14, "hero_position": "BTN", "hero_hand": "77",
                 # Deliberately reproduce H3876's model-authored seat shift.
@@ -657,20 +657,72 @@ def test_gemini36_text_parse_uses_supported_thinking_config():
             }}))
 
     session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session.client = SimpleNamespace(aio=SimpleNamespace(models=Models()))
-    session.parse_model = "gemini-3.6-flash"
+    session.client = Client()
+    session.parse_model = "gpt-6-luna"
+    session.parse_reasoning = "high"
     session.hand_contexts = {}
     session._logger = logging.getLogger("gemini36-parse-config")
 
     hand = asyncio.run(session._parse_hand(
         556028753, "Eff 14bb +1 raise hero btn all in 77"))
 
-    config = captured["config"].thinking_config
-    assert_eq(config.thinking_level, types.ThinkingLevel.LOW)
-    assert_eq(config.thinking_budget, None)
+    assert_eq(captured["model"], "gpt-6-luna")
+    assert_eq(captured["reasoning_effort"], "high")
     assert_eq(hand["hero_hand"], "77")
     assert_eq(hand["hero_position"], "BTN")
     assert_eq(hand["preflop_actions"], "F-R2-F-F-F-AI14-F-F")
+
+
+def test_openai_text_parse_repairs_unstated_mtt_table_size_and_hero_shove_query():
+    """Historical H3882 and H3874 remain usable with smaller model outputs."""
+    from gemini_session import GeminiSessionManager
+
+    shove = {
+        "gametype": "MTTGeneral", "players_at_table": 8,
+        "hero_position": "UTG", "hero_hand": "KTs", "effective_bb": 12,
+        "preflop_events": [], "preflop_actions": "F-F-F-F-F-F-F-F",
+    }
+    GeminiSessionManager._normalize_text_action_tokens(
+        shove, "Eff 12bb utg kts 要 all in 嗎"
+    )
+    assert_eq(shove["preflop_actions"], "AI-F-F-F-F-F-F-F")
+    shove["preflop_actions"] = "-------"
+    GeminiSessionManager._normalize_text_action_tokens(
+        shove, "Eff 12bb utg kts 要 all in 嗎"
+    )
+    assert_eq(shove["preflop_actions"], "AI-F-F-F-F-F-F-F")
+
+    six_seat_guess = {
+        "gametype": "MTTGeneral", "players_at_table": 6,
+        "hero_position": "BB", "hero_hand": "AA", "effective_bb": 60,
+        "preflop_events": [
+            {"actor": "LJ", "action": "R2"},
+            {"actor": "CO", "action": "C"},
+            {"actor": "BTN", "action": "C"},
+            {"actor": "BB", "action": "R11"},
+            {"actor": "LJ", "action": "F"},
+            {"actor": "CO", "action": "F"},
+            {"actor": "BTN", "action": "C"},
+        ],
+        "preflop_actions": "R2-F-C-C-F-R11-F-F-C",
+        "streets": [{"board": "Ks9s2c", "actions": ""}],
+    }
+    GeminiSessionManager._normalize_text_action_tokens(
+        six_seat_guess,
+        "Eff 60bb lj raise 2bb co call btn call hero bb raise 11bb "
+        "lj fold co fold btn call\nKs9s2c hero c bet strategy?",
+    )
+    assert_eq(six_seat_guess["players_at_table"], 8)
+    assert_eq(six_seat_guess["preflop_actions"], "F-F-R2-F-C-C-F-R11-F-F-C")
+    explicit_six_max = {
+        "gametype": "MTTGeneral", "players_at_table": 6,
+        "hero_position": "LJ", "hero_hand": "AsKs",
+        "preflop_actions": "R2-F-F-F-F-F", "streets": [],
+    }
+    GeminiSessionManager._normalize_text_action_tokens(
+        explicit_six_max, "6-max MTT hero LJ open AsKs"
+    )
+    assert_eq(explicit_six_max["players_at_table"], 6)
 
 
 def test_free_form_strategy_candidates_are_not_replayed_as_taken_actions():
@@ -698,9 +750,9 @@ def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
     from types import SimpleNamespace
     from gemini_session import GeminiSessionManager
 
-    class Models:
-        async def generate_content(self, **_kwargs):
-            return SimpleNamespace(text=json.dumps({"hand": {
+    class Client:
+        async def generate_text(self, prompt, **_kwargs):
+            return SimpleNamespace(output_text=json.dumps({"hand": {
                 "gametype": "MTTGeneral", "players_at_table": 8,
                 "effective_bb": 60, "hero_position": "BB",
                 "hero_hand": "AA", "no_hero_hand": True,
@@ -719,8 +771,9 @@ def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
             }}))
 
     session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session.client = SimpleNamespace(aio=SimpleNamespace(models=Models()))
-    session.parse_model = "gemini-3.6-flash"
+    session.client = Client()
+    session.parse_model = "gpt-6-luna"
+    session.parse_reasoning = "high"
     session.hand_contexts = {}
     session._logger = logging.getLogger("cbet-range-parse")
 
