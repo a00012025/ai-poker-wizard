@@ -2628,6 +2628,8 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
     escalation_failed_keys = escalation_state.get("failed_keys") or set()
     escalation_offrange_keys = escalation_state.get("offrange_after_attempt_keys") or set()
     icm_params = hand.get("_icm_params") if hand.get("tournament_type") == "icm" else None
+    icm_active = bool(icm_params and icm_params.get("gametype") not in
+                      {"MTTGeneral", "MTTMRonlyGeneral"})
 
     training_hand = training_hand_for_postflop(hand)
     original_spots = list(walk_spots_from_parsed(hand))
@@ -2644,12 +2646,14 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
         key = (spot["street"], spot["decision_idx"])
         dev = devmap.get(key)
         forced_unsolved_reason = None
-        if icm_params and spot["street"] == "preflop":
+        if icm_active and spot["street"] == "preflop":
             flags = ["icm_grading", "icm_stack_approximation"]
             if any(stack is None for stack in (hand.get("player_stacks") or [])):
                 flags.append("icm_partial_stack_distribution")
-        elif icm_params:
+        elif icm_active:
             flags = ["chipev_postflop_icm_preflop_only"]
+        elif icm_params:
+            flags = ["chipev_grading", "icm_unavailable_chipev"]
         else:
             flags = ["chipev_grading", "live_phase_unknown"]
         flags.extend(f"parse:{flag}" for flag in parse_flags)
@@ -2707,6 +2711,15 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             if spot["street"] != "preflop" and _sizing_snap(taken, spot.get("hero_size")):
                 flags.append("sizing_snap")
 
+        from solver_tree_policy import select_mtt_analysis_gametype
+        solver_hand = training_hand if spot["street"] != "preflop" else hand
+        chip_gametype = select_mtt_analysis_gametype(
+            "MTTGeneral", float(
+                escalation_depth if key in escalated_keys and escalation_depth
+                else solver_hand.get("effective_bb") or depth),
+            preflop_actions=solver_hand.get("preflop_actions") or "",
+            players_at_table=int(solver_hand.get("players_at_table") or npl),
+        )
         dec_rows.append({
             "gtow_hand_id": hand_id, "street": spot["street"],
             "decision_idx": spot["decision_idx"],
@@ -2717,12 +2730,12 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             "ev_loss_bb": ev_loss, "taken_freq": taken_freq,
             "gametype": (
                 icm_params.get("gametype", "MTTGeneral")
-                if icm_params and spot["street"] == "preflop"
-                else "MTTGeneral"
+                if icm_active and spot["street"] == "preflop"
+                else chip_gametype
             ),
             "strategy_context": (
-                "icm" if icm_params and spot["street"] == "preflop"
-                else "icm_postflop_chipev" if icm_params else "chipev"
+                "icm" if icm_active and spot["street"] == "preflop"
+                else "icm_postflop_chipev" if icm_active else "chipev"
             ),
             "confidence": parse_conf,
             "approx_flags": flags, "excluded": excluded, "played_at": played_at,

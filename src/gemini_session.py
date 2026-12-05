@@ -3532,6 +3532,7 @@ class GeminiSessionManager:
         (UTG first to act) if not provided.
         """
         from gto_api import nearest_depth as _nearest_depth
+        from solver_tree_policy import select_mtt_analysis_gametype
 
         effective_bb = args.get("effective_bb")
         if not effective_bb:
@@ -3570,7 +3571,12 @@ class GeminiSessionManager:
             }
 
         return {
-            "gametype": "MTTGeneral",
+            "gametype": select_mtt_analysis_gametype(
+                "MTTGeneral", effective_bb,
+                preflop_actions=preflop_override,
+                first_in_position=args.get("position"),
+                players_at_table=int(args.get("num_players") or 8),
+            ),
             "depth": _nearest_depth(effective_bb),
             "stacks": "",
             "preflop_actions": preflop_override,
@@ -3928,6 +3934,18 @@ class GeminiSessionManager:
         # Apply depth override
         if depth_override:
             params["depth"] = depth_override
+
+        # The same cached hand can be queried at another stack depth or with
+        # another preflop line. Select the matching solver family before
+        # normalizing action codes, which are tree-dependent.
+        if not args.get("icm_phase") and not params.get("stacks"):
+            from solver_tree_policy import select_mtt_analysis_gametype
+
+            params["gametype"] = select_mtt_analysis_gametype(
+                params["gametype"], float(params["depth"]) - 0.125,
+                preflop_actions=params.get("preflop_actions", ""),
+                first_in_position=position if street == "preflop" else None,
+            )
 
         # Normalize any raise codes in override actions
         params = self._normalize_override_actions(
@@ -4443,6 +4461,17 @@ class GeminiSessionManager:
                 else base.get("turn_actions", "")
             )
             params["river_actions"] = ""
+
+        if not args.get("icm_phase") and not params.get("stacks"):
+            from solver_tree_policy import select_mtt_analysis_gametype
+
+            policy_line = (actions_so_far if street == "preflop" and actions_so_far
+                           else params.get("preflop_actions", ""))
+            params["gametype"] = select_mtt_analysis_gametype(
+                params["gametype"], float(params["depth"]) - 0.125,
+                preflop_actions=policy_line,
+                first_in_position=args.get("position") if street == "preflop" else None,
+            )
 
         # Normalize raise codes (R2 → R2.1, AI → correct code)
         if preflop_override:

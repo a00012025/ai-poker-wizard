@@ -226,7 +226,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         _log_tool_result("advance_solver_node", spot, current)
         if current["status"] != "ok":
             return current
-        result = advance_node(spot.model_dump(), current["actions"], street=street,
+        result = advance_node(current["spot"], current["actions"], street=street,
                               action_code=action_code, bet_size_bb=bet_size_bb,
                               pot_fraction=pot_fraction)
         if result["status"] == "ok":

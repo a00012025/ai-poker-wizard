@@ -1893,6 +1893,13 @@ def _run_analysis(hand: dict) -> dict:
         depth = (nearest_cash_depth(allin_effective) if is_cash
                  else _nearest_depth_for_gametype(allin_effective, gametype))
 
+    from solver_tree_policy import select_mtt_analysis_gametype
+    if not is_cash and not is_icm:
+        gametype = select_mtt_analysis_gametype(
+            gametype, float(depth) - 0.125,
+            preflop_actions=hand["preflop_actions"], players_at_table=num_players,
+        )
+
     # ICM support: resolve gametype and stacks
     icm_stacks = ""
     icm_note = ""
@@ -1969,6 +1976,15 @@ def _run_analysis(hand: dict) -> dict:
         )
         chipev_depth = _nearest_depth_for_gametype(
             hand["effective_bb"], chipev_gametype)
+        chipev_gametype = select_mtt_analysis_gametype(
+            chipev_gametype, float(chipev_depth) - 0.125,
+            preflop_actions=hand["preflop_actions"], players_at_table=num_players,
+        )
+        if is_icm and gametype == "MTTGeneral":
+            # ICM mode discovery can explicitly fall back to Chip EV.
+            gametype = chipev_gametype
+            depth = chipev_depth
+            icm_stacks = ""
 
     # Detect multiway and simplify to heads-up if needed
     raw_preflop = hand["preflop_actions"]
@@ -2147,10 +2163,23 @@ def _run_analysis(hand: dict) -> dict:
                 gametype=gametype, depth=preflop_depth, stacks=icm_stacks,
                 preflop_actions=collapsed_before)
 
+    preflop_spot_gametype = gametype
+    if not is_icm and not is_cash:
+        preflop_spot_gametype = select_mtt_analysis_gametype(
+            gametype, float(preflop_depth) - 0.125,
+            preflop_actions=hand["preflop_actions"], players_at_table=num_players,
+        )
+        if preflop_spot_gametype != gametype:
+            renorm = _normalize_preflop_actions(
+                hand["preflop_actions"], preflop_spot_gametype, preflop_depth)
+            preflop_before = _preflop_before_index(renorm, hero_preflop_idx)
+            if preflop_hu_fallback:
+                preflop_hu_fallback["gametype"] = preflop_spot_gametype
+
     hero_spots.append({
         "street": "preflop",
         "header": "【Preflop】",
-        "params": dict(gametype=gametype, depth=preflop_depth, stacks=icm_stacks,
+        "params": dict(gametype=preflop_spot_gametype, depth=preflop_depth, stacks=icm_stacks,
                        preflop_actions=preflop_before),
         "solver_hero_pos": solver_hero_pos,
         "action_desc": None,
@@ -2422,18 +2451,22 @@ def _run_analysis(hand: dict) -> dict:
                 ]
                 for try_bb in candidate_bbs:
                     try_depth = try_bb + 0.125
+                    try_gametype = select_mtt_analysis_gametype(
+                        post_gametype, try_bb,
+                        preflop_actions=hand["preflop_actions"], players_at_table=num_players,
+                    )
                     try_pf = _normalize_preflop_actions(
                         post_preflop_check,
-                        post_gametype, try_depth,
+                        try_gametype, try_depth,
                     )
                     _probe2 = get_next_actions(
-                        gametype=post_gametype, depth=try_depth,
+                        gametype=try_gametype, depth=try_depth,
                         preflop_actions=try_pf, board=board,
                     )
                     if _probe2 and _probe2["next_actions"].get("available_actions"):
                         if hero_combo_idx is not None and not no_hero_hand:
                             root_sol = get_spot_solution(
-                                gametype=post_gametype, depth=try_depth,
+                                gametype=try_gametype, depth=try_depth,
                                 preflop_actions=try_pf, board=board,
                             )
                             if (
@@ -2442,6 +2475,7 @@ def _run_analysis(hand: dict) -> dict:
                             ):
                                 continue
                         post_depth = try_depth
+                        post_gametype = try_gametype
                         # 深度升級是近似（§14.2 大聲失敗）：翻後策略取自另一個
                         # 深度的 solver，SPR 相關結論可能偏移 — 必須進輸出可見。
                         depth_escalation_note = (
@@ -2450,9 +2484,11 @@ def _run_analysis(hand: dict) -> dict:
                         )
                         if is_icm:
                             chipev_depth = try_depth
+                            chipev_gametype = try_gametype
                             chipev_preflop = try_pf
                         else:
                             depth = try_depth
+                            gametype = try_gametype
                             preflop_actions = try_pf
                         break
 
@@ -3070,17 +3106,21 @@ def _run_analysis(hand: dict) -> dict:
             higher = sorted(d for d in AVAILABLE_DEPTHS if d > current_bb)[:2]
             for try_bb in higher:
                 try_depth = try_bb + 0.125
+                try_gametype = select_mtt_analysis_gametype(
+                    gametype, try_bb,
+                    preflop_actions=hand["preflop_actions"], players_at_table=num_players,
+                )
                 # Re-normalize the simplified preflop for higher depth
                 # (raise sizes differ — e.g., R2 at 20bb → R2.1 at 25bb)
                 try:
                     renorm_pf = _normalize_preflop_actions(
-                        preflop_actions, gametype, try_depth)
+                        preflop_actions, try_gametype, try_depth)
                 except Exception:
                     renorm_pf = preflop_actions
                 # Check if hero combo IS in range at higher depth.
                 # Query flop start (no actions) to avoid action-code mismatch.
                 first_board = streets[0].get("board", "") if streets else ""
-                check_params = dict(gametype=gametype, depth=try_depth,
+                check_params = dict(gametype=try_gametype, depth=try_depth,
                                     preflop_actions=renorm_pf, board=first_board,
                                     flop_actions="")
                 check_sol = _fetch_with_token(check_params)
@@ -3108,6 +3148,7 @@ def _run_analysis(hand: dict) -> dict:
                             continue
                         old_code = spot.get("taken_code", "")
                         retry_params = dict(spot["params"],
+                                            gametype=try_gametype,
                                             depth=try_depth,
                                             preflop_actions=renorm_pf)
                         # Opponent bet/raise codes in the spot's postflop
@@ -3468,7 +3509,7 @@ def _run_analysis(hand: dict) -> dict:
                 positions=pos_order,
                 user_stacks=hand.get("player_stacks"),
             ))
-        elif gametype == "MTTGeneral" and not icm_fallback_note:
+        elif gametype in {"MTTGeneral", "MTTMRonlyGeneral"} and not icm_fallback_note:
             compact.append("⚠ 未找到匹配的 ICM 模式，已改用 Chip EV")
     if multiway_note:
         # multiway_note already starts with ⚠ — don't double it

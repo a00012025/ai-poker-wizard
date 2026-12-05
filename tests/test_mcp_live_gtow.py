@@ -1,5 +1,6 @@
 """Offline behavior checks for the Telegram-scoped live solver adapter."""
 
+import json
 import pytest
 import sys
 from types import SimpleNamespace
@@ -83,6 +84,36 @@ def test_btn_first_in_resolves_to_five_folds_and_queries_strategy():
     assert seen[0][0:2] == (42, "spot-solution")
     assert seen[0][2]["preflop_actions"] == "F-F-F-F-F"
     assert seen[0][2]["depth"] == 20.125
+    assert seen[0][2]["gametype"] == "MTTMRonlyGeneral"
+    assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
+
+
+@pytest.mark.parametrize("spot,expected", [
+    (SpotQuery(effective_bb=20, first_in_position="SB"), "MTTGeneral"),
+    (SpotQuery(effective_bb=20, preflop_actions="F-F-F-F-F-F"), "MTTGeneral"),
+    (SpotQuery(effective_bb=20, preflop_actions="F-F-F-F-F-R2-F-C", board="AsKd2h"),
+     "MTTMRonlyGeneral"),
+    (SpotQuery(effective_bb=30, first_in_position="BTN"), "MTTGeneral"),
+    (SpotQuery(gametype="MTTGeneral_ICM8m1000PTFT", effective_bb=20),
+     "MTTGeneral_ICM8m1000PTFT"),
+    (SpotQuery(gametype="Cash6mGeneral_6mNL100R2", effective_bb=20),
+     "Cash6mGeneral_6mNL100R2"),
+])
+def test_mcp_selects_analysis_solution_family_for_entire_hand(spot, expected):
+    calls = []
+    source = LiveGTOW(fetch=lambda _uid, _endpoint, params: (
+        calls.append(params) or {"next_actions": {"available_actions": []}}))
+    result = source.next_actions("42", spot)
+    assert result["status"] == "ok"
+    assert calls[0]["gametype"] == expected
+    assert result["spot"]["gametype"] == expected
+
+
+def test_no_solution_reports_resolved_family_for_debugging():
+    result = LiveGTOW(fetch=lambda *_: None).next_actions(
+        "42", SpotQuery(effective_bb=20, first_in_position="BTN"))
+    assert result["status"] == "no_solution"
+    assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
 
 
 def test_effective_depth_mapping_is_explicit_in_result():
@@ -211,7 +242,7 @@ def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):
                 "players_info": [{"player": {"position": "BTN"},
                                   "simple_hand_counters": {}}], "action_solutions": []}
     def fetch(uid, endpoint, params):
-        seen.append((uid, endpoint, params["preflop_actions"]))
+        seen.append((uid, endpoint, params["preflop_actions"], params["gametype"]))
         return solution
 
     monkeypatch.setattr("range_image.generate_range_grid", lambda data, pos, title="":
@@ -242,7 +273,8 @@ def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):
     assert html["mimeType"] == "text/html;profile=mcp-app"
     assert "ui/notifications/tool-result" in html["text"]
     assert any(item["type"] == "image" and item["mimeType"] == "image/png" for item in content)
-    assert seen[0] == (42, "spot-solution", "F-F-F-F-F")
+    assert seen[0] == (42, "spot-solution", "F-F-F-F-F", "MTTMRonlyGeneral")
+    assert json.loads(content[0]["text"])["spot"]["gametype"] == "MTTMRonlyGeneral"
     assert seen[1][1] == "BTN"
 
 
@@ -293,6 +325,7 @@ def test_advance_solver_node_uses_advertised_size_and_returns_queryable_spot():
     result = response["result"]["structuredContent"]
     assert result["status"] == "ok"
     assert result["spot"]["preflop_actions"] == "F-F-F-F-F-R2"
+    assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
     assert result["spot"]["first_in_position"] is None
     assert result["sizing_approximation"] is True
 

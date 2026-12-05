@@ -2564,6 +2564,37 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver():
     assert_eq(preflop[0]["gametype"], "MTTGeneral_ICM8m1000PTPCT25")
 
 
+def test_live_decision_metadata_reports_selected_solution_family():
+    from datetime import datetime, timezone
+    from live_flow import build_hand_rows
+
+    hand = {
+        "gametype": "MTTGeneral", "players_at_table": 8,
+        "effective_bb": 20, "hero_position": "BB", "hero_hand": "AsKh",
+        "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [{"board": "Ts8s2c", "actions": [
+            {"position": "BB", "action": "X"},
+        ]}],
+    }
+    _row, decisions = build_hand_rows(
+        hand, "live:tree:test", datetime(2026, 12, 6, tzinfo=timezone.utc),
+        "raw", {},
+    )
+    assert_true(decisions)
+    assert_true(all(d["gametype"] == "MTTMRonlyGeneral" for d in decisions))
+
+    hand["tournament_type"] = "icm"
+    hand["_icm_params"] = {"gametype": "MTTGeneral", "depth": 20.125,
+                           "stacks": ""}
+    _row, fallback = build_hand_rows(
+        hand, "live:tree:icm-fallback", datetime(2026, 12, 6, tzinfo=timezone.utc),
+        "raw", {},
+    )
+    assert_true(all(d["gametype"] == "MTTMRonlyGeneral" for d in fallback))
+    assert_true(all(d["strategy_context"] == "chipev" for d in fallback))
+    assert_true(all("icm_unavailable_chipev" in d["approx_flags"] for d in fallback))
+
+
 def test_live_repair_street_actions_restores_dropped_leading_check():
     """Real queue outlier: raw turn '9 x b10 f' was parsed as villain bets
     and hero folds, fabricating a 75bb loss while hero actually bet after a
