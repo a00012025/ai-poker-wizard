@@ -86,6 +86,22 @@ def test_provider_boundary_uses_user_session_and_clears_it(monkeypatch):
     assert calls[-1] == ("clear",)
 
 
+def test_mismatched_process_user_cannot_override_verified_user(monkeypatch):
+    from src.mcp_live_gtow import _fetch_for_user
+
+    monkeypatch.setenv("GTOW_USER_ID", "88")
+    monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
+        get_synced_credentials=lambda *_: pytest.fail("credential read")))
+    monkeypatch.setitem(sys.modules, "gto_api", SimpleNamespace(
+        API_BASE="https://provider.test",
+        set_user_token=lambda *_: pytest.fail("token set"),
+        _get_with_retry=lambda *_: pytest.fail("network request"),
+        clear_user_token=lambda: None,
+    ))
+    with pytest.raises(PermissionError, match="GTOW_USER_ID"):
+        _fetch_for_user(42, "next-actions", SpotQuery().model_dump())
+
+
 def test_http_surface_exposes_only_provider_neutral_solver_tools():
     from mcp.server.auth.provider import AccessToken, TokenVerifier
     from starlette.testclient import TestClient

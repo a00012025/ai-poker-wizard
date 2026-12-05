@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Callable
 
@@ -52,6 +53,9 @@ class ProviderAccessDenied(Exception):
 
 def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | None:
     """Use only this authenticated user's synchronized session, without shared cache."""
+    process_user = os.environ.get("GTOW_USER_ID")
+    if process_user is not None and process_user != str(user_id):
+        raise PermissionError("GTOW_USER_ID conflicts with the verified Telegram identity")
     from gto_api import API_BASE, _get_with_retry, clear_user_token, set_user_token
     from gto_credentials import get_synced_credentials
 
