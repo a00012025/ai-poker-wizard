@@ -19,7 +19,7 @@ class SpotQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     gametype: str = Field(
         default="MTTGeneral", pattern=r"^[A-Za-z0-9_]{1,64}$",
-        description="Solver configuration. MTTGeneral is the 8-handed tournament chip-EV tree with BB ante; it does not model ICM.",
+        description="Solver configuration. The default is an 8-handed tournament chip-EV tree with BB ante; it does not model ICM. Eligible tournament nodes automatically use the depth-appropriate solution family.",
     )
     effective_bb: float = Field(
         default=30, gt=0, le=10000, allow_inf_nan=False,
@@ -51,8 +51,8 @@ class SpotQuery(BaseModel):
     @model_validator(mode="after")
     def valid_board_and_lines(self):
         if self.first_in_position is not None:
-            if self.gametype != "MTTGeneral" or self.preflop_actions or self.board:
-                raise ValueError("first_in_position requires MTTGeneral preflop with no action history or board")
+            if self.gametype not in {"MTTGeneral", "MTTMRonlyGeneral"} or self.preflop_actions or self.board:
+                raise ValueError("first_in_position requires a tournament chip-EV preflop node with no action history or board")
         cards = re.findall(r"[2-9TJQKA][cdhs]", self.board)
         count = len(cards)
         if count not in (0, 3, 4, 5) or len(set(cards)) != count:
@@ -64,6 +64,7 @@ class SpotQuery(BaseModel):
 
     def provider_params(self) -> tuple[dict, float]:
         from gto_api import nearest_cash_depth, nearest_depth
+        from solver_tree_policy import select_mtt_analysis_gametype
 
         is_cash = self.gametype.startswith("Cash")
         depth = (self.solver_depth if self.solver_depth is not None else
@@ -72,6 +73,13 @@ class SpotQuery(BaseModel):
         params = self.model_dump(exclude={"effective_bb", "solver_depth", "first_in_position"})
         if self.first_in_position is not None:
             params["preflop_actions"] = "-".join("F" for _ in range(_FIRST_IN_POSITIONS.index(self.first_in_position)))
+        params["gametype"] = select_mtt_analysis_gametype(
+            self.gametype,
+            depth - 0.125 if not is_cash else depth,
+            preflop_actions=params["preflop_actions"],
+            first_in_position=self.first_in_position,
+            players_at_table=8,
+        )
         params["depth"] = depth
         return params, depth if is_cash else depth - 0.125
 
@@ -119,13 +127,15 @@ class LiveGTOW:
         if user_id is None:
             return {"status": "invalid_identity"}
         params, resolved_depth_bb = spot.provider_params()
+        resolved_spot = spot.model_copy(update={"gametype": params["gametype"]}).model_dump()
         try:
             data = self.fetch(user_id, endpoint, params)
         except ProviderAccessDenied:
-            return {"status": "access_denied"}
+            return {"status": "access_denied", "spot": resolved_spot}
         if data is None:
-            return {"status": "no_solution"}
-        return {"status": "ok", "data": data,
+            return {"status": "no_solution", "spot": resolved_spot,
+                    "resolved_depth_bb": resolved_depth_bb}
+        return {"status": "ok", "data": data, "spot": resolved_spot,
                 "resolved_depth_bb": resolved_depth_bb,
                 "depth_approximation": abs(resolved_depth_bb - spot.effective_bb) > 1e-8}
 
@@ -135,7 +145,7 @@ class LiveGTOW:
             return result
         rows = result["data"].get("next_actions", {}).get("available_actions", [])
         actions = [row.get("action", row) for row in rows]
-        return {"status": "ok", "spot": spot.model_dump(), "actions": actions,
+        return {"status": "ok", "spot": result["spot"], "actions": actions,
                 "resolved_depth_bb": result["resolved_depth_bb"],
                 "depth_approximation": result["depth_approximation"]}
 
@@ -156,7 +166,7 @@ class LiveGTOW:
 
         data = result["data"]
         position = data["game"]["active_position"]
-        response = {"status": "ok", "spot": spot.model_dump(), "position": position,
+        response = {"status": "ok", "spot": result["spot"], "position": position,
                     "resolved_depth_bb": result["resolved_depth_bb"],
                     "depth_approximation": result["depth_approximation"],
                     "summary": format_action_summary(data),
@@ -199,7 +209,7 @@ class LiveGTOW:
         title = f"{position} {result['resolved_depth_bb']:g}bb {street}"
         png = generate_range_grid(data, position, title=title)
         return {
-            "status": "ok", "position": position, "street": street,
+            "status": "ok", "spot": result["spot"], "position": position, "street": street,
             "resolved_depth_bb": result["resolved_depth_bb"],
             "depth_approximation": result["depth_approximation"],
             "note": ("Postflop cells aggregate suit-specific combos; query_spot_solution "

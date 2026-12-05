@@ -1157,6 +1157,52 @@ def test_hh_check_hand_reuses_hero_bet_resolution_when_advancing():
     assert_eq(len(next_calls), 1, "hero bet branch should be resolved once")
 
 
+@pytest.mark.parametrize("depth,line,expected", [
+    (20, "F-F-F-F-F-R2-F-C", "MTTMRonlyGeneral"),
+    (20, "F-F-F-F-F-F-R2-C", "MTTGeneral"),
+    (30, "F-F-F-F-F-R2-F-C", "MTTGeneral"),
+])
+def test_hh_check_hand_uses_drill_tree_for_preflop_and_postflop(
+    monkeypatch, depth, line, expected,
+):
+    """Live hand grading follows the same depth/SB solution family as drills."""
+    import hh_deviation_check as hdc
+
+    calls = []
+    monkeypatch.setattr(hdc, "get_spot_solution", lambda **kw: calls.append(kw) or None)
+    monkeypatch.setattr(hdc, "_normalize_preflop_action", lambda code, *_a, **_k: code)
+    hdc.check_hand({
+        "hero_position": "BB", "hero_hand": "AsKh", "effective_bb": depth,
+        "num_players": 8, "preflop_actions": line,
+        "streets": [{"board": "Ts8s2c", "actions": [
+            {"position": "BB", "action": "X"},
+        ]}],
+    }, emit_ungraded=True)
+    assert [call["gametype"] for call in calls] == [expected, expected]
+
+
+def test_hh_check_hand_keeps_icm_preflop_and_uses_no_limp_chipev_fallback(monkeypatch):
+    """A missing ICM node falls back visibly within the selected chip-EV tree."""
+    import hh_deviation_check as hdc
+
+    calls = []
+    monkeypatch.setattr(hdc, "get_spot_solution", lambda **kw: calls.append(kw) or None)
+    monkeypatch.setattr(hdc, "_normalize_preflop_action", lambda code, *_a, **_k: code)
+    hdc.check_hand({
+        "hero_position": "BB", "hero_hand": "AsKh", "effective_bb": 20,
+        "num_players": 8, "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [{"board": "Ts8s2c", "actions": [
+            {"position": "BB", "action": "X"},
+        ]}],
+    }, icm_params={
+        "gametype": "MTTGeneral_ICM8m1000PTFT", "depth": "20.125",
+        "stacks": "20.125-20.125-20.125-20.125-20.125-20.125-20.125-20.125",
+    }, emit_ungraded=True)
+    assert [call["gametype"] for call in calls] == [
+        "MTTGeneral_ICM8m1000PTFT", "MTTMRonlyGeneral", "MTTMRonlyGeneral",
+    ]
+
+
 def test_find_action_by_pot_pct_exact_betsize_wins_over_pot_pct():
     """When hero's bb amount equals an available betsize exactly, return it
     even if pot-pct conversion would tie at a midpoint.

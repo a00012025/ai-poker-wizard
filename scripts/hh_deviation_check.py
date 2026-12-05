@@ -27,6 +27,7 @@ from gto_formatter import (
     _get_board_cards, _combo_to_hand_name, combo_index_for_hand as _combo_index_for_hand,
 )
 from card_display import cards_to_emoji
+from solver_tree_policy import select_mtt_analysis_gametype
 
 # ── 169-element preflop hand index (ASCII-sorted hand names) ──
 
@@ -601,6 +602,14 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     num_players = hand.get("num_players", hand.get("table_size", 8))
     depth = nearest_depth(hand["effective_bb"])
     streets = hand.get("streets", [])
+    # Select the same chip-EV family as drills before normalizing any action.
+    # This choice must carry through the full preflop line and every postflop
+    # node; action codes and bet sizes are tree-specific.
+    gametype = select_mtt_analysis_gametype(
+        gametype, hand["effective_bb"],
+        preflop_actions=hand["preflop_actions"],
+        players_at_table=num_players,
+    )
 
     # Use provided ICM params for preflop
     if icm_params and icm_params.get("gametype", "MTTGeneral") != "MTTGeneral":

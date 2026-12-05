@@ -66,6 +66,21 @@ def test_text_analysis_marks_icm_to_chipev_fallback_explicitly():
     assert "ICM" in answer["solver_context_warning"]
 
 
+def test_text_analysis_marks_no_limp_chipev_as_icm_fallback():
+    result = {"hands": [{
+        "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
+            "gametype": "MTTMRonlyGeneral", "strategy_context": "icm"}],
+        "hand_row": {"parsed_json": json.dumps({"tournament_type": "icm"})},
+    }]}
+    service = HandAnalysisService(
+        text_analyzer=lambda *_a, **_kw: result,
+        session_runner=lambda _owner, call: call(), splitter=lambda text: [text],
+    )
+    answer = service.analyze_text("42", "FT 20bb BTN A7o")
+    assert answer["icm_fallback_to_chipev"] is True
+    assert "chip EV" in answer["solver_context_warning"]
+
+
 def test_text_analysis_does_not_expose_provider_exception_text():
     service = HandAnalysisService(
         text_analyzer=lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("private-token")),

@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 
 _USER_ID = re.compile(r"[1-9][0-9]{0,18}")
+_CHIPEV_MTT = frozenset({"MTTGeneral", "MTTMRonlyGeneral"})
 
 
 def _run_with_owner_session(owner: str, call: Callable[[], Any]) -> Any:
@@ -142,7 +143,7 @@ class HandAnalysisService:
                 "best_code", "ev_loss_bb",
             )})
         icm_fallback = parsed_hand.get("tournament_type") == "icm" and any(
-            node.get("street") == "preflop" and node.get("gametype") == "MTTGeneral"
+            node.get("street") == "preflop" and node.get("gametype") in _CHIPEV_MTT
             for node in nodes
         )
         return {
@@ -175,7 +176,7 @@ class HandAnalysisService:
             return {"status": "access_denied"}
         except Exception as exc:
             return {"status": "analysis_failed", "error_type": type(exc).__name__}
-        icm_fallback = bool(result.get("is_icm") and result.get("gametype") == "MTTGeneral")
+        icm_fallback = bool(result.get("is_icm") and result.get("gametype") in _CHIPEV_MTT)
         return {
             "status": "ok" if result.get("depth") is not None else "ungraded",
             "validation": validation,
@@ -254,7 +255,7 @@ class HandAnalysisService:
             "is_icm": result.get("is_icm"),
             "validation": validation,
         }
-        if result.get("is_icm") and params.get("gametype") == "MTTGeneral":
+        if result.get("is_icm") and params.get("gametype") in _CHIPEV_MTT:
             answer["icm_postflop_chipev"] = street != "preflop"
             answer["solver_context_warning"] = (
                 "ICM modes are preflop-only; this postflop node uses chip EV."
@@ -311,7 +312,7 @@ class HandAnalysisService:
             )
         except Exception as exc:
             return {"status": "resolution_failed", "error_type": type(exc).__name__}
-        available = params.get("gametype") != "MTTGeneral"
+        available = params.get("gametype") not in _CHIPEV_MTT
         return {
             "status": "ok" if available else "no_icm_config",
             "player_stacks": player_stacks,

@@ -1025,8 +1025,10 @@ def test_analyze_open_node_keeps_deep_depth_under_allin_override():
     preflop_spots = [s for s in result["hero_spots"] if s["street"] == "preflop"]
     # open node now plays the deep tree (hero's own stack), NOT the 20bb jam
     assert_eq(preflop_spots[0]["params"]["depth"], 40.125)
+    assert_eq(preflop_spots[0]["params"]["gametype"], "MTTGeneral")
     # facing node still queries the jam-depth tree
     assert_eq(preflop_spots[1]["params"]["depth"], 20.125)
+    assert_eq(preflop_spots[1]["params"]["gametype"], "MTTMRonlyGeneral")
     # facing spot carries the range-mismatch caveat naming both depths
     assert_true(preflop_spots[1].get("depth_caveat"),
                 f"expected caveat, got {preflop_spots[1].get('depth_caveat')}")
