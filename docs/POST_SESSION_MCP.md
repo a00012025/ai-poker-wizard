@@ -1,8 +1,9 @@
 # Poker solver MCP: personal post-session study
 
 The Telegram bot and MCP server run as two supervised processes in the same
-Docker container. The MCP exposes standard Streamable HTTP at `/mcp` and two
-read-only tools: `query_next_actions` and `query_spot_solution`. Its name,
+Docker container. The MCP exposes standard Streamable HTTP at `/mcp` and
+read-only solver lookup, node navigation, hand analysis, and evaluation tools.
+Its name,
 instructions, and tool descriptions refer to **poker solver data**, not a
 particular provider. The current internal adapter uses the configured user's
 GTO Wizard session. No local JSON review archive is required.
@@ -33,6 +34,41 @@ strategy and exact per-hand frequencies in `action_ranges`, with optional
 actions (for this tree, `RAI`) to read the shove range. `MTTGeneral` is a
 chip-EV tree with BB ante, so ICM or different ante structures need a matching
 solver configuration. A `no_solution` response is not evidence for any range.
+`query_range_chart` returns the same 13×13 PNG grid used by the Telegram bot.
+On flop, turn, and river its cells aggregate suit-specific combos; inspect an
+exact four-card combo with `query_spot_solution` before making a claim about
+that combo's strategy.
+
+`analyze_text_hand` reuses the Telegram live-text pipeline for **one completed
+hand**: tokenization, deterministic replay and repair, poker-rules validation,
+per-decision grading, one-depth off-range escalation, and marked multiway
+projection. It does not persist the hand. It returns the parsed hand and
+decision nodes so follow-up queries can carry explicit context across MCP
+turns. `analyze_structured_hand` accepts an already parsed hand and reuses the
+full multi-street analyzer. `validate_hand` and `evaluate_hand` expose the
+existing deterministic rules and made-hand/draw evaluator. `evaluate_hand`
+does not compute win probability; any equity in solver strategy output is
+provider-reported and depends on the exact node and ranges.
+For a follow-up about a hand returned by `analyze_text_hand`, send its
+`parsed_hand` to `query_hand_decision` with the street and 1-based hero
+decision index. That tool reuses the analyzer's exact solver node, including
+ICM mode, depth, and marked multiway projection, and returns `followup_spot`
+for subsequent action/size/chart queries. A missing solution stays explicit.
+
+For ICM, call `resolve_icm_spot` with all seat stacks in position order and
+tournament context. Only `status=ok` represents an actual ICM configuration;
+copy `solver_gametype`, `solver_depth`, and `solver_stacks` to a node query's
+`gametype`, `solver_depth`, and `stacks`. The solver's stack configuration and
+approximation note remain visible. `no_icm_config` is not ICM evidence.
+To ask what happens after a bet, call `advance_solver_node` on the current
+spot, selecting one of `action_code`, `bet_size_bb`, or `pot_fraction`. It
+reads `query_next_actions` first, follows an advertised branch, and reports
+when the requested size was snapped. Pass its returned `spot` to
+`query_spot_solution` or `query_range_chart`; do not invent action codes.
+For a 2–8 player first-in spot, `normalize_preflop_node` pads the physical
+table to the 8-seat MTT solver tree and returns a queryable spot with a padding
+note. For 9-handed hands, pass the full text or structured hand through the
+shared analyzer; it validates whether the 9-to-8 mapping is representable.
 
 ## One-time setup
 

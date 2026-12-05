@@ -4,7 +4,9 @@ from __future__ import annotations
 import os
 import re
 import logging
-from typing import Annotated, Any
+import base64
+import json
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import anyio
@@ -14,10 +16,12 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
 from src.mcp_live_gtow import LiveGTOW, SpotQuery
+from src.mcp_hand_analysis import HandAnalysisService
+from src.mcp_node_navigation import advance_node, normalize_preflop_prefix
 
 SCOPE = "review:read"
 USER = re.compile(r"[1-9][0-9]{0,18}")
@@ -129,7 +133,8 @@ def _log_tool_result(tool: str, spot: SpotQuery, result: dict[str, Any]) -> None
 
 
 def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resource: str,
-                 host: str = "127.0.0.1", port: int = 8000) -> FastMCP:
+                 host: str = "127.0.0.1", port: int = 8000,
+                 hand_service: HandAnalysisService | None = None) -> FastMCP:
     parsed = _https_url(resource)
     _https_url(issuer)
     if parsed.path != "/mcp":
@@ -137,10 +142,14 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     server = FastMCP(
         "Poker Solver Review",
         instructions=("Use for post-session study only. Answer poker solver lookup requests "
-                      "directly. For an unopened preflop spot such as BTN 20bb first-in, "
+                      "directly. For a completed text hand, use analyze_text_hand and preserve "
+                      "its validation and approximation notes. For an unopened preflop spot such as BTN 20bb first-in, "
                       "use first_in_position=BTN and effective_bb=20. State missing or "
                       "approximate data explicitly. For shove/open ranges, read the exact "
-                      "frequencies in action_ranges; never invent a range when the solver "
+                      "frequencies in action_ranges and call query_range_chart when a visual "
+                      "range is useful. For hypothetical bet sizes, use advance_solver_node "
+                      "to follow an available solver branch. For ICM use resolve_icm_spot "
+                      "with ordered seat stacks. Never invent a range when the solver "
                       "returns no_solution or substitute public charts without a request. "
                       "Never use during a live game."),
         host=host, port=port, stateless_http=True, json_response=True,
@@ -153,6 +162,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     )
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                 idempotentHint=True, openWorldHint=False)
+    hand_service = hand_service or HandAnalysisService()
 
     @server.tool(annotations=read_only, structured_output=True)
     async def query_next_actions(
@@ -175,6 +185,140 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         result = await anyio.to_thread.run_sync(source.strategy, _owner(), spot, hand)
         _log_tool_result("query_spot_solution", spot, result)
         return result
+
+    @server.tool(annotations=read_only)
+    async def query_range_chart(spot: SpotQuery) -> list[TextContent | ImageContent]:
+        """Show the 13x13 solver range image for any preflop, flop, turn, or river node. For BTN 20bb first-in set spot.first_in_position=BTN and effective_bb=20. Postflop cells aggregate suits, so use query_spot_solution with an exact combo for suit-specific strategy."""
+        result = await anyio.to_thread.run_sync(source.range_chart, _owner(), spot)
+        _log_tool_result("query_range_chart", spot, result)
+        metadata = {key: value for key, value in result.items() if key != "png"}
+        content: list[TextContent | ImageContent] = [
+            TextContent(type="text", text=json.dumps(metadata, ensure_ascii=False)),
+        ]
+        if result["status"] == "ok":
+            content.append(ImageContent(type="image", mimeType="image/png",
+                                        data=base64.b64encode(result["png"]).decode("ascii")))
+        return content
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def advance_solver_node(
+        spot: SpotQuery,
+        street: Literal["preflop", "flop", "turn", "river"],
+        action_code: str | None = None,
+        bet_size_bb: float | None = None,
+        pot_fraction: float | None = None,
+    ) -> dict[str, Any]:
+        """Follow a real solver branch. First lists available actions at spot, then returns the next queryable spot using exactly one of action_code, bet_size_bb, or pot_fraction. Use this before asking about a hypothetical bet size; it snaps to the closest available size and reports the approximation. The returned spot can be sent to query_spot_solution, query_next_actions, or query_range_chart."""
+        board_street = {0: "preflop", 3: "flop", 4: "turn", 5: "river"}[len(spot.board) // 2]
+        if street != board_street:
+            return {"status": "invalid_request", "reason": "street does not match board"}
+        current = await anyio.to_thread.run_sync(source.next_actions, _owner(), spot)
+        _log_tool_result("advance_solver_node", spot, current)
+        if current["status"] != "ok":
+            return current
+        result = advance_node(spot.model_dump(), current["actions"], street=street,
+                              action_code=action_code, bet_size_bb=bet_size_bb,
+                              pot_fraction=pot_fraction)
+        if result["status"] == "ok":
+            result["spot"] = SpotQuery.model_validate(result["spot"]).model_dump()
+        return result
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def normalize_preflop_node(
+        effective_bb: float,
+        players_at_table: Annotated[int, Field(ge=2, le=8,
+            description="Physical table size, 2 to 8. For 9-handed hands use analyze_text_hand or query_hand_decision so the existing 9-to-8 mapping can validate the whole hand.")],
+        acting_position: str,
+        preflop_actions: str = "",
+        first_in: bool = False,
+    ) -> dict[str, Any]:
+        """Map a 2-8 player tournament preflop decision to the 8-seat solver tree. For an unopened position set first_in=true; otherwise give the physical-table preflop action prefix. Returns a queryable spot and explicit seat-padding notes. Use the full-hand analyzer for 9-handed or multiway postflop spots."""
+        _owner()
+        if first_in and preflop_actions:
+            return {"status": "invalid_input", "reason": "first_in and preflop_actions conflict"}
+        try:
+            from position_constants import POSITION_ORDERS
+            if first_in:
+                prefix_len = POSITION_ORDERS[players_at_table].index(acting_position)
+                preflop_actions = "-".join("F" for _ in range(prefix_len))
+            mapped = normalize_preflop_prefix(
+                preflop_actions, players_at_table=players_at_table,
+                acting_position=acting_position)
+            spot = SpotQuery(effective_bb=effective_bb,
+                             preflop_actions=mapped["preflop_actions"])
+        except (KeyError, ValueError) as exc:
+            return {"status": "invalid_input", "reason": str(exc)}
+        return {"status": "ok", "spot": spot.model_dump(), **mapped}
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def analyze_text_hand(
+        text: Annotated[str, Field(max_length=12000, description=(
+            "One completed poker hand in the same shorthand accepted by the Telegram live text flow. "
+            "Returns parsed hand, per-decision grading, parse confidence, ICM and multiway approximation notes. "
+            "Use for a user's hand narrative; never for in-progress play."))],
+    ) -> dict[str, Any]:
+        """Run the existing text-hand parse, rules validation, repairs, and solver grading pipeline for one completed hand. Returns explicit uncertainty and a parsed_hand for follow-up node queries."""
+        result = await anyio.to_thread.run_sync(hand_service.analyze_text, _owner(), text)
+        logger.warning("mcp_tool_result tool=analyze_text_hand status=%s", result.get("status"))
+        return result
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def analyze_structured_hand(hand: dict[str, Any]) -> dict[str, Any]:
+        """Run the existing full multi-street solver analyzer on a parsed hand object. It includes ICM stack matching and marked multiway heads-up approximations; hard rules errors stop analysis. Use analyze_text_hand first for raw text."""
+        result = await anyio.to_thread.run_sync(hand_service.analyze_structured, _owner(), hand)
+        logger.warning("mcp_tool_result tool=analyze_structured_hand status=%s", result.get("status"))
+        return result
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def query_hand_decision(
+        parsed_hand: dict[str, Any],
+        street: Literal["preflop", "flop", "turn", "river"],
+        decision_index: Annotated[int, Field(ge=1, description=(
+            "1-based index of the hero's decision on this street; use 2 for a later "
+            "decision after a raise or check-raise."))] = 1,
+        hand: str | None = None,
+    ) -> dict[str, Any]:
+        """Revisit one exact decision in a completed parsed hand using the bot's ICM, multiway, depth and sizing recovery. Pass parsed_hand from analyze_text_hand and select street plus 1-based decision_index. Returns strategy and followup_spot for query_next_actions, advance_solver_node, and query_range_chart."""
+        result = await anyio.to_thread.run_sync(
+            hand_service.query_decision, _owner(), parsed_hand, street, decision_index, hand)
+        logger.warning("mcp_tool_result tool=query_hand_decision status=%s street=%s decision_index=%s",
+                       result.get("status"), street, decision_index)
+        return result
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def evaluate_hand(hand: str, board: str = "") -> dict[str, Any]:
+        """Deterministically classify a two-card hand's made hand and draws on a board. This is hand classification, not win probability or solver equity. For equity use query_spot_solution at a specified node."""
+        _owner()
+        return await anyio.to_thread.run_sync(hand_service.evaluate, hand, board)
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def validate_hand(hand: dict[str, Any]) -> dict[str, Any]:
+        """Replay a parsed hand against poker rules and report hard contradictions and soft uncertainty before solver analysis."""
+        _owner()
+        return await anyio.to_thread.run_sync(hand_service.validate, hand)
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def resolve_icm_spot(
+        player_stacks: Annotated[list[float | None], Field(min_length=2, max_length=9,
+            description="Ordered stacks in bb from UTG through BB for every occupied seat; use null for unknown stacks.")],
+        phase: str | None = None,
+        pko: bool = False,
+        tournament_size: int = 1000,
+        players_remaining: int | None = None,
+        players_remaining_percent: float | None = None,
+        players_at_table: int | None = None,
+        preflop_actions: str = "",
+        average_stack_bb: float | None = None,
+    ) -> dict[str, Any]:
+        """Find the nearest real ICM solver configuration for the given stack distribution and tournament phase. Return solver_gametype, solver_depth, solver_stacks and approximation note for subsequent node queries. If no ICM configuration exists, return no_icm_config; do not silently present chip EV as ICM."""
+        _owner()
+        return await anyio.to_thread.run_sync(
+            lambda: hand_service.resolve_icm(
+                player_stacks, phase=phase, pko=pko, tournament_size=tournament_size,
+                players_remaining=players_remaining,
+                players_remaining_percent=players_remaining_percent,
+                players_at_table=players_at_table, preflop_actions=preflop_actions,
+                average_stack_bb=average_stack_bb))
 
     return server
 

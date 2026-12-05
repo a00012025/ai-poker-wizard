@@ -1,0 +1,279 @@
+"""Offline contracts for the MCP hand-analysis adapter."""
+
+import json
+import math
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from src.mcp_hand_analysis import HandAnalysisService, _run_with_owner_session
+
+
+def test_text_analysis_reuses_live_pipeline_and_preserves_followup_context():
+    seen = []
+    parsed = {"hero_position": "BTN", "hero_hand": "A7o", "effective_bb": 20,
+              "preflop_actions": "F-F-F-F-F", "_multiway_projection": {"note": "HU approximation"}}
+    result = {"hands": [{"ok": True, "hand_id": "H1", "echo": "BTN A7o 20bb",
+                         "decisions": [{"street": "preflop", "best": "RAI"}],
+                         "dec_rows": [{"street": "preflop", "decision_idx": 0,
+                                       "gametype": "MTTGeneral", "strategy_context": "chipev",
+                                       "approx_flags": ["cold_callers_reduced_one"],
+                                       "confidence": 0.8, "excluded": True}],
+                         "hand_row": {"parsed_json": json.dumps(parsed),
+                                      "raw_text": "private"},
+                         "multiway_projection": {"note": "HU approximation"},
+                         "validation_soft": ["approximate"], "repairs": ["replayed"]}]}
+    service = HandAnalysisService(
+        text_analyzer=lambda text, **kw: (seen.append(("analyze", text, kw)) or result),
+        session_runner=lambda owner, call: (seen.append(("session", owner)) or call()),
+        splitter=lambda text: text.split("\n\n"),
+    )
+    answer = service.analyze_text("42", "BTN 20bb A7o")
+    assert answer["status"] == "ok"
+    assert answer["parsed_hand"]["hero_hand"] == "A7o"
+    assert answer["decisions"][0]["best"] == "RAI"
+    assert answer["decision_nodes"][0]["approx_flags"] == ["cold_callers_reduced_one"]
+    assert answer["multiway_projection"]["note"] == "HU approximation"
+    assert "hand_row" not in answer and "private" not in str(answer)
+    assert seen[0] == ("session", "42")
+    assert seen[1][2]["_allow_parallel"] is False
+
+
+def test_text_analysis_refuses_multiple_hands_before_solver_call():
+    service = HandAnalysisService(
+        text_analyzer=lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("called")),
+        session_runner=lambda _owner, call: call(),
+        splitter=lambda text: text.split("\n\n"),
+    )
+    answer = service.analyze_text("42", "BTN 20bb A7o\n\nBTN 30bb KQo")
+    assert answer["status"] == "invalid_input"
+
+
+def test_text_analysis_marks_icm_to_chipev_fallback_explicitly():
+    result = {"hands": [{
+        "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
+            "gametype": "MTTGeneral", "strategy_context": "icm"}],
+        "hand_row": {"parsed_json": json.dumps({"tournament_type": "icm"})},
+    }]}
+    service = HandAnalysisService(
+        text_analyzer=lambda *_a, **_kw: result,
+        session_runner=lambda _owner, call: call(),
+        splitter=lambda text: [text],
+    )
+    answer = service.analyze_text("42", "FT 20bb BTN A7o")
+    assert answer["icm_fallback_to_chipev"] is True
+    assert "ICM" in answer["solver_context_warning"]
+
+
+def test_text_analysis_does_not_expose_provider_exception_text():
+    service = HandAnalysisService(
+        text_analyzer=lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("private-token")),
+        session_runner=lambda _owner, call: call(),
+        splitter=lambda text: [text],
+    )
+    answer = service.analyze_text("42", "BTN 20bb A7o")
+    assert answer["status"] == "analysis_failed"
+    assert "private-token" not in str(answer)
+
+
+def test_structured_analysis_hard_validation_stops_solver():
+    from hand_validator import Issue, Report
+
+    service = HandAnalysisService(
+        validator=lambda hand: Report(ok=False, hard=[Issue("bad", "hard", message="invalid")]),
+        structured_analyzer=lambda _hand: (_ for _ in ()).throw(AssertionError("solver called")),
+        session_runner=lambda _owner, call: call(),
+    )
+    result = service.analyze_structured("42", {"hero_hand": "AsAs"})
+    assert result["status"] == "validation_failed"
+    assert result["validation"]["hard"][0]["message"] == "invalid"
+
+
+def test_structured_analysis_keeps_node_params_but_not_raw_solution():
+    from hand_validator import Report
+
+    seen = []
+    service = HandAnalysisService(
+        validator=lambda _hand: Report(ok=True),
+        structured_analyzer=lambda hand: {
+            "text_compact": "solver summary", "gametype": "MTTGeneral",
+            "depth": 20.125, "hero_spots": [{"street": "flop", "params": {"board": "AsKd2h"}}],
+            "multiway_note": "HU approximation", "solutions": [{"token": "large"}],
+        },
+        session_runner=lambda owner, call: (seen.append(owner) or call()),
+    )
+    result = service.analyze_structured("42", {"hero_hand": "AhKh"})
+    assert result["status"] == "ok"
+    assert result["hero_spots"][0]["params"]["board"] == "AsKd2h"
+    assert result["multiway_note"] == "HU approximation"
+    assert "solutions" not in result
+    assert seen == ["42"]
+
+
+def test_structured_analysis_unknown_depth_is_not_reported_as_solved():
+    from hand_validator import Report
+
+    service = HandAnalysisService(
+        validator=lambda _hand: Report(ok=True),
+        structured_analyzer=lambda _hand: {
+            "text_compact": "effective stack unknown", "depth": None,
+            "hero_spots": [], "solutions": [],
+        },
+        session_runner=lambda _owner, call: call(),
+    )
+    result = service.analyze_structured("42", {"effective_bb": None})
+    assert result["status"] == "ungraded"
+
+
+def test_query_decision_selects_exact_played_node_for_followup():
+    from hand_validator import Report
+
+    spots = [
+        {"street": "flop", "params": {"gametype": "MTTGeneral", "depth": 20.125,
+                                        "preflop_actions": "F-F-F-F-F-R2-F-C",
+                                        "board": "AsKd2h", "flop_actions": "X"},
+         "solver_hero_pos": "BTN"},
+        {"street": "flop", "params": {"gametype": "MTTGeneral", "depth": 20.125,
+                                        "preflop_actions": "F-F-F-F-F-R2-F-C",
+                                        "board": "AsKd2h", "flop_actions": "X-R0.33"},
+         "solver_hero_pos": "BTN"},
+    ]
+    seen = []
+    service = HandAnalysisService(
+        validator=lambda _hand: Report(ok=True),
+        structured_analyzer=lambda _hand: {
+            "depth": 20.125, "hero_spots": spots,
+            "solutions": [{"id": "first"}, {"id": "second"}],
+            "multiway_note": "HU approximation",
+        },
+        solution_formatter=lambda sol, pos, hand: (
+            seen.append((sol["id"], pos, hand)) or {"summary": "real solver summary"}),
+        session_runner=lambda owner, call: (seen.append(owner) or call()),
+    )
+    answer = service.query_decision("42", {"hero_hand": "AhKh"}, "flop", 2, "AhKh")
+    assert answer["status"] == "ok"
+    assert answer["solver_params"]["flop_actions"] == "X-R0.33"
+    assert answer["followup_spot"]["solver_depth"] == 20.125
+    assert answer["position"] == "BTN"
+    assert answer["multiway_note"] == "HU approximation"
+    assert answer["summary"] == "real solver summary"
+    assert "solutions" not in answer
+    assert seen == ["42", ("second", "BTN", "AhKh")]
+
+
+def test_query_decision_missing_solution_is_not_invented():
+    from hand_validator import Report
+
+    service = HandAnalysisService(
+        validator=lambda _hand: Report(ok=True),
+        structured_analyzer=lambda _hand: {
+            "depth": 20.125,
+            "hero_spots": [{"street": "turn", "params": {"depth": 20.125},
+                            "solver_hero_pos": "BB"}],
+            "solutions": [None],
+        },
+        session_runner=lambda _owner, call: call(),
+    )
+    answer = service.query_decision("42", {}, "turn")
+    assert answer["status"] == "no_solution"
+    assert answer["followup_spot"]["solver_depth"] == 20.125
+
+
+def test_query_decision_labels_icm_postflop_chip_ev_context():
+    from hand_validator import Report
+
+    service = HandAnalysisService(
+        validator=lambda _hand: Report(ok=True),
+        structured_analyzer=lambda _hand: {
+            "is_icm": True, "depth": 20.125,
+            "hero_spots": [{"street": "flop", "params": {
+                "gametype": "MTTGeneral", "depth": 20.125, "board": "AsKd2h"},
+                "solver_hero_pos": "BTN"}],
+            "solutions": [None],
+        },
+        session_runner=lambda _owner, call: call(),
+    )
+    answer = service.query_decision("42", {}, "flop")
+    assert answer["status"] == "no_solution"
+    assert answer["icm_postflop_chipev"] is True
+    assert "chip EV" in answer["solver_context_warning"]
+
+
+def test_icm_resolution_marks_chipev_fallback_and_keeps_stack_order():
+    seen = []
+    def resolve(**kwargs):
+        seen.append(kwargs)
+        return {"gametype": "MTTGeneral", "depth": "20.125", "stacks": "",
+                "approximation_note": "No ICM config"}
+    service = HandAnalysisService(icm_resolver=resolve)
+    result = service.resolve_icm([10, 20, 40, 5], phase="FT", players_at_table=4)
+    assert result["status"] == "no_icm_config"
+    assert result["solver_depth"] is None
+    assert seen[0]["player_stacks"] == [10, 20, 40, 5]
+    assert seen[0]["phase"] == "FT"
+
+
+def test_icm_resolution_exposes_exact_solver_configuration():
+    service = HandAnalysisService(icm_resolver=lambda **_kw: {
+        "gametype": "MTT1000PCT10", "depth": "30.125-20.125-10.125",
+        "stacks": "30.125-20.125-10.125", "approximation_note": "nearest stack config",
+    })
+    result = service.resolve_icm([30, 20, 10], phase="PCT10")
+    assert result["status"] == "ok"
+    assert result["solver_gametype"] == "MTT1000PCT10"
+    assert result["solver_depth"] == "30.125-20.125-10.125"
+    assert result["solver_stacks"] == "30.125-20.125-10.125"
+    assert result["approximation_note"] == "nearest stack config"
+
+
+@pytest.mark.parametrize("stacks,table_size", [
+    ([20, math.nan], 2), ([20, math.inf], 2), ([20, -math.inf], 2),
+    ([20, -1], 2), ([20, 30, 40], 2), ([20, 30], 10),
+    ([None, None], 2),
+])
+def test_icm_rejects_invalid_stacks_and_table_size_before_resolver(stacks, table_size):
+    service = HandAnalysisService(icm_resolver=lambda **_kw: pytest.fail("resolver called"))
+    assert service.resolve_icm(stacks, players_at_table=table_size)["status"] == "invalid_input"
+
+
+def test_icm_resolver_error_is_structured_without_leaking_message():
+    service = HandAnalysisService(icm_resolver=lambda **_kw: (_ for _ in ()).throw(
+        RuntimeError("private-credential")))
+    result = service.resolve_icm([20, 30], phase="FT", players_at_table=2)
+    assert result["status"] == "resolution_failed"
+    assert "private-credential" not in str(result)
+
+
+def test_owner_session_uses_verified_id_and_always_clears(monkeypatch):
+    calls = []
+    monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
+        get_synced_credentials=lambda uid: (calls.append(("credentials", uid)) or
+                                             SimpleNamespace(access_token="secret",
+                                                             client_id="provider"))))
+    monkeypatch.setitem(sys.modules, "gto_api", SimpleNamespace(
+        set_user_token=lambda *args: calls.append(("set", *args)),
+        clear_user_token=lambda: calls.append(("clear",)),
+    ))
+    result = _run_with_owner_session("42", lambda: {"status": "ok"})
+    assert result == {"status": "ok"}
+    assert calls == [("credentials", 42), ("set", "secret", "provider", 42), ("clear",)]
+    with pytest.raises(RuntimeError):
+        _run_with_owner_session("42", lambda: (_ for _ in ()).throw(RuntimeError()))
+    assert calls[-1] == ("clear",)
+
+
+def test_owner_session_rejects_other_identity_before_credentials(monkeypatch):
+    monkeypatch.setenv("GTOW_USER_ID", "88")
+    with pytest.raises(PermissionError, match="GTOW_USER_ID"):
+        _run_with_owner_session("42", lambda: pytest.fail("called"))
+
+
+def test_postflop_evaluation_requires_exact_suits():
+    service = HandAnalysisService(evaluator=lambda hand, board: {
+        "full_label": f"{hand}@{board}",
+    })
+    assert service.evaluate("A7o", "AsKd2h")["status"] == "invalid_input"
+    answer = service.evaluate("Ah7h", "AsKd2h")
+    assert answer["status"] == "ok"
+    assert answer["evaluation"]["full_label"] == "Ah7h@AsKd2h"
