@@ -1087,6 +1087,174 @@ def test_live_openai_tokenizer_preserves_replay_and_uses_high_reasoning(monkeypa
     assert_eq(calls[0]["text_format"], LiveTokenizedHand)
 
 
+def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
+    """Prose must not be shortcut into a fabricated BTN first-in node."""
+    from types import SimpleNamespace
+    from live_flow import LiveTokenizedHand, parse_block, parse_simple_preflop_block
+    from hand_validator import validate_hand
+
+    raw = ("有效籌碼 40bb 我在 btn 面對co open 拿 TT raise 到 6bb "
+           "後 co raise 到 15bb 我 all in")
+    lexical = LiveTokenizedHand.model_validate({
+        "effective_bb": 40, "hero_position": "BTN", "hero_hand": "TT",
+        "preflop_actions": [
+            {"actor": "CO", "action": "raise", "source": "co open"},
+            {"actor": "HERO", "action": "raise", "size_bb": 6,
+             "source": "raise 到 6bb"},
+            {"actor": "CO", "action": "raise", "size_bb": 15,
+             "source": "co raise 到 15bb"},
+            {"actor": "HERO", "action": "all_in", "source": "我 all in"},
+        ], "streets": [],
+    })
+    calls = []
+    client = SimpleNamespace(responses=SimpleNamespace(parse=lambda **kw: (
+        calls.append(kw) or SimpleNamespace(output_parsed=lexical))))
+
+    assert parse_simple_preflop_block(raw) is None
+    hand = parse_block(raw, client=client)
+    assert len(calls) == 1
+    assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F-R15-AI40"
+    assert hand["hero_position"] == "BTN"
+    assert hand["hero_hand"] == "TT"
+    assert hand["effective_bb"] == 40
+    assert hand["_solver_assumptions"] == [
+        "preflop:CO:open_size_assumed_2bb",
+        "preflop:SB:fold_assumed", "preflop:BB:fold_assumed"]
+    assert validate_hand(hand).ok
+
+
+def test_natural_language_co_55_facing_btn_three_bet_preserves_pending_decision():
+    from types import SimpleNamespace
+    from live_flow import LiveTokenizedHand, parse_block
+
+    raw = "我在 co 有 40bb open 55, btn 3bet 到 6bb 回到我應該怎麼處理"
+    lexical = LiveTokenizedHand.model_validate({
+        "effective_bb": 40, "hero_position": "CO", "hero_hand": "55",
+        "preflop_actions": [
+            {"actor": "HERO", "action": "raise", "source": "open"},
+            {"actor": "BTN", "action": "raise", "size_bb": 6,
+             "source": "3bet 到 6bb"},
+        ], "streets": [],
+    })
+    client = SimpleNamespace(responses=SimpleNamespace(parse=lambda **_kw:
+        SimpleNamespace(output_parsed=lexical)))
+
+    hand = parse_block(raw, client=client)
+    assert hand["hero_hand"] == "55"
+    assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F"
+    assert hand["_pending_actors"] == ["CO"]
+    assert hand["_solver_assumptions"] == [
+        "preflop:CO:open_size_assumed_2bb",
+        "preflop:SB:fold_assumed", "preflop:BB:fold_assumed"]
+
+
+def test_natural_language_preflop_range_question_without_hero_cards():
+    from types import SimpleNamespace
+    from live_flow import LiveTokenizedHand, parse_block, split_batch
+
+    raw = "我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？"
+    lexical = LiveTokenizedHand.model_validate({
+        "effective_bb": 40, "hero_position": "CO", "hero_hand": None,
+        "preflop_actions": [
+            {"actor": "HERO", "action": "raise", "source": "open"},
+            {"actor": "BTN", "action": "raise", "size_bb": 6,
+             "source": "3bet 到 6bb"},
+        ], "streets": [],
+    })
+    client = SimpleNamespace(responses=SimpleNamespace(parse=lambda **_kw:
+        SimpleNamespace(output_parsed=lexical)))
+
+    assert split_batch(raw) == [raw]
+    hand = parse_block(raw, client=client, allow_missing_hand=True)
+    assert hand["hero_hand"] is None
+    assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F"
+    assert hand["_pending_actors"] == ["CO"]
+    assert hand["_solver_assumptions"] == [
+        "preflop:CO:open_size_assumed_2bb",
+        "preflop:SB:fold_assumed", "preflop:BB:fold_assumed"]
+
+
+def test_range_question_ignores_tokenizer_invented_hero_hand():
+    from live_flow import replay_live_action_tokens
+
+    raw = "我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？"
+    hand = replay_live_action_tokens(raw, {
+        "effective_bb": 40, "hero_position": "CO", "hero_hand": "AA",
+        "preflop_actions": [
+            {"actor": "HERO", "action": "raise", "source": "open"},
+            {"actor": "BTN", "action": "raise", "size_bb": 6,
+             "source": "3bet 到 6bb"},
+        ], "streets": [],
+    }, allow_missing_hand=True)
+    assert hand["hero_hand"] is None
+
+
+def test_english_range_question_without_hand_is_one_spot():
+    from live_flow import split_batch
+
+    raw = "CO 40bb open, BTN 3bet to 6bb, what is CO defense range?"
+    assert split_batch(raw) == [raw]
+
+
+def test_natural_language_sentence_with_chinese_punctuation_is_one_hand():
+    from live_flow import split_batch
+
+    raw = ("我在 BTN 拿 TT， 有效籌碼 40bb， 面對 CO open， "
+           "我加注到 6bb， CO 再加注到 15bb， 我 all in")
+    assert split_batch(raw) == [raw]
+
+
+def test_narrative_open_without_size_rejects_tokenizer_invented_two_bb():
+    from live_flow import replay_live_action_tokens
+
+    raw = ("有效籌碼 40bb 我在 btn 面對co open 拿 TT raise 到 6bb "
+           "後 co raise 到 15bb 我 all in")
+    hand = replay_live_action_tokens(raw, {
+        "effective_bb": 40, "hero_position": "BTN", "hero_hand": "TT",
+        "preflop_actions": [
+            {"actor": "CO", "action": "raise", "size_bb": 2,
+             "source": "co open"},
+            {"actor": "HERO", "action": "raise", "size_bb": 6,
+             "source": "raise 到 6bb"},
+            {"actor": "CO", "action": "raise", "size_bb": 15,
+             "source": "co raise 到 15bb"},
+            {"actor": "HERO", "action": "all_in", "source": "我 all in"}],
+        "streets": [],
+    })
+    assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F-R15-AI40"
+    assert hand["_solver_assumptions"] == [
+        "preflop:CO:open_size_assumed_2bb",
+        "preflop:SB:fold_assumed", "preflop:BB:fold_assumed"]
+
+
+def test_missing_open_size_proxy_is_visible_and_excluded_from_exact_ev():
+    from datetime import datetime, timezone
+    from live_flow import build_hand_rows, replay_live_action_tokens
+
+    raw = "Eff 40bb CO open Hero BTN TT r6 CO r15 Hero all in"
+    hand = replay_live_action_tokens(raw, {
+        "effective_bb": 40, "hero_position": "BTN", "hero_hand": "TT",
+        "preflop_actions": [
+            {"actor": "CO", "action": "raise", "source": "CO open"},
+            {"actor": "HERO", "action": "raise", "size_bb": 6},
+            {"actor": "CO", "action": "raise", "size_bb": 15},
+            {"actor": "HERO", "action": "all_in"}], "streets": [],
+    })
+    row, decisions = build_hand_rows(
+        hand, "live:assumed-open", datetime(2026, 12, 6, tzinfo=timezone.utc),
+        raw, {("preflop", 0): {"hero_action": "R6", "gto_action": "R6",
+                                 "hero_freq": 1, "gto_freq": 1, "ev_loss": 0.0},
+              ("preflop", 1): {"hero_action": "AI40", "gto_action": "C",
+                                 "hero_freq": 0, "gto_freq": 1, "ev_loss": 0.2}},
+    )
+    assert len(decisions) == 2
+    assert all("preflop:CO:open_size_assumed_2bb" in d["approx_flags"]
+               for d in decisions)
+    assert all(d["excluded"] for d in decisions)
+    assert decisions[1]["recorded_size_bb"] == 40
+    assert row["total_ev_loss_bb"] == 0
+
+
 def test_live_token_replay_assigns_continuation_actors_without_position_shift():
     """The model supplies lexical facts only; deterministic replay owns seats.
 

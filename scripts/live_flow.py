@@ -122,7 +122,23 @@ def _is_header(line: str) -> bool:
     return (bool(_STAGE_HEADER_RE.match(line) or _PCT_STAGE_RE.match(line))
             or tok in _HEADER_FIRST or bool(re.match(r"eff\d", tok))
             or tok.startswith("有效") or bool(re.match(r"(utg|u)\d+$", tok))
-            or bool(re.match(r"\d+(?:\.\d+)?bb$", tok)))
+            or bool(re.match(r"\d+(?:\.\d+)?bb$", tok))
+            or _is_narrative_hand(line))
+
+
+def _is_narrative_hand(line: str) -> bool:
+    """Recognize a one-line prose hand or a range question at one spot."""
+    prose = re.sub(r"有效(?:籌碼)?", "", line)
+    if not (re.search(r"[\u4e00-\u9fff]", prose)
+            or re.search(r"\b(?:I|my|facing|after|then|with)\b", prose, re.I)):
+        return False
+    if not re.search(r"\b\d+(?:\.\d+)?bb\b", line, re.I):
+        return False
+    if not re.search(r"\b(?:utg|lj|hj|co|btn|sb|bb)\b", line, re.I):
+        return False
+    return (any(_canon_hand_token(token) for token in re.split(r"\s+", line))
+            or bool(re.search(r"\b(?:range|strategy)\b|範圍|策略|怎麼處理|如何處理",
+                              line, re.I)))
 
 
 def _is_bare_stack_header(line: str) -> bool:
@@ -226,12 +242,12 @@ def _canon_rank(r: str) -> str:
 
 
 def _clean_card_token(tok: str) -> str:
-    t = tok.strip().strip(",.;:()[]{}").replace("10", "T")
+    t = tok.strip().strip(",.;:()[]{}，。；：、（）【】「」").replace("10", "T")
     return re.sub(r"(rainbow|rbw)$", "r", t, flags=re.IGNORECASE)
 
 
 def _clean_word(tok: str) -> str:
-    return tok.strip().strip(",.;:()[]{}").lower()
+    return tok.strip().strip(",.;:()[]{}，。；：、（）【】「」").lower()
 
 
 def _norm_pos(tok: str) -> str | None:
@@ -1005,6 +1021,10 @@ def parse_simple_preflop_block(block: str) -> dict | None:
     lines = [ln.strip() for ln in block.splitlines() if ln.strip() and not _is_noise(ln)]
     if len(lines) != 1:
         return None
+    if _is_narrative_hand(lines[0]):
+        # The compact scanner cannot bind prose pronouns or distinguish
+        # "facing CO open" from Hero's first action. Use lexical replay.
+        return None
     toks = re.split(r"\s+", lines[0])
     pos = _extract_live_metadata(block).get("hero_position")
     start = 0
@@ -1410,13 +1430,15 @@ def _token_action_code(
 
 def _replay_preflop(
         tokens: list[dict], hero: str, effective_bb: float,
-        order: list[str], reaches_postflop: bool = False) -> tuple[str, dict]:
+        order: list[str], reaches_postflop: bool = False,
+        note_unstated_folds: bool = False) -> tuple[str, dict]:
     active = set(order)
     involved: set[str] = set()
     all_in: set[str] = set()
     pending = list(order)
     events: list[tuple[str, str]] = []
     flags: list[str] = []
+    assumptions: list[str] = []
     trace: list[dict] = []
     contributions = {seat: 0.0 for seat in order}
     contributions["SB"] = 0.5
@@ -1429,6 +1451,8 @@ def _replay_preflop(
         events.append((seat, "F"))
         active.discard(seat)
         involved.discard(seat)
+        if note_unstated_folds and aggression_count:
+            assumptions.append(f"preflop:{seat}:fold_assumed")
         trace.append({"street": "preflop", "actor": seat, "action": "F",
                       "resolution": "implicit_fold"})
 
@@ -1472,6 +1496,10 @@ def _replay_preflop(
         if actor not in active and action != "fold":
             raise LiveReplayError(
                 f"preflop token {index}: {actor} already folded")
+        if (action in {"bet", "raise"} and aggression_count == 0
+                and token.get("size_bb") is None
+                and token.get("pot_fraction") is None):
+            assumptions.append(f"preflop:{actor}:open_size_assumed_2bb")
         code, target = _token_action_code(
             token, effective_bb, preflop=True,
             first_aggression=aggression_count == 0)
@@ -1532,6 +1560,8 @@ def _replay_preflop(
         raise LiveReplayError("could not assemble preflop actions")
     return line, {
         "active": active, "all_in": all_in, "trace": trace, "flags": flags,
+        "assumptions": assumptions,
+        "pending_actors": [seat for seat in pending if seat in involved and seat in active],
         "pot": sum(contributions.values()) if pot_known else None,
         "invested": contributions,
     }
@@ -1731,7 +1761,8 @@ def _drop_uniquely_embedded_street(
     )
 
 
-def replay_live_action_tokens(block: str, tokenized: dict) -> dict:
+def replay_live_action_tokens(block: str, tokenized: dict, *,
+                              allow_missing_hand: bool = False) -> dict:
     """Build a complete hand from lexical tokens using poker rules only."""
     from hh_parser import POSITION_ORDERS
 
@@ -1752,6 +1783,10 @@ def replay_live_action_tokens(block: str, tokenized: dict) -> dict:
                 data[key] = fallback[key]
     if hero_hint:
         data["hero_hand"] = hero_hint
+    elif allow_missing_hand:
+        # A range question has no hero cards. Never let tokenizer output turn
+        # it into a single-hand strategy query.
+        data["hero_hand"] = None
     for token in data.get("preflop_actions") or []:
         _normalize_pot_fraction_token(token)
     for street in data.get("streets") or []:
@@ -1771,11 +1806,53 @@ def replay_live_action_tokens(block: str, tokenized: dict) -> dict:
         raw_code = raw_events[raw_index][1]
         if (token.get("action") in {"bet", "raise"}
                 and re.fullmatch(r"R\d+(?:\.\d+)?", raw_code)):
-            token["size_bb"] = float(raw_code[1:])
+            source = token.get("source") or ""
+            has_literal_size = bool(re.search(
+                r"(?:\br\d+(?:\.\d+)?(?:bb)?\b|\d+(?:\.\d+)?\s*bb\b|"
+                r"(?:to|到)\s*\d+(?:\.\d+)?)", source, re.I))
+            if raw_code == "R2" and not has_literal_size:
+                actor = raw_events[raw_index][0]
+                has_literal_size = bool(re.search(
+                    rf"\b{re.escape(actor)}\s*(?:open|raise|r)\s*"
+                    r"(?:(?:to|到)\s*)?2(?:\.0+)?(?:bb)?\b",
+                    raw_blocks[0].splitlines()[0], re.I))
+            # The raw shorthand scanner uses R2 as its default for a bare
+            # open. Do not turn that fallback into an allegedly explicit size.
+            if raw_code != "R2" or has_literal_size:
+                token["size_bb"] = float(raw_code[1:])
+            elif not any(previous.startswith(("R", "AI"))
+                         for _actor, previous in raw_events[:raw_index]):
+                token["size_bb"] = None
         elif (token.get("action") == "all_in"
               and re.fullmatch(r"AI\d+(?:\.\d+)?", raw_code)):
             token["size_bb"] = float(raw_code[2:])
         raw_index += 1
+    # A model can fill a customary open size even though the note only says
+    # "CO open". Keep that size only when the original text itself contains
+    # the numeric action, either in the copied source or beside the actor.
+    for token in (data.get("preflop_actions") or []
+                  if _is_narrative_hand(raw_blocks[0].splitlines()[0]) else []):
+        if token.get("action") not in {"bet", "raise"}:
+            if token.get("action") == "all_in":
+                break
+            continue
+        value = token.get("size_bb")
+        if value is not None:
+            size = re.escape(_fmt_bb(value)) + r"(?:\.0+)?"
+            source = token.get("source") or ""
+            header = raw_blocks[0].splitlines()[0]
+            source_proves_size = bool(
+                source and source in header and re.search(
+                    rf"(?:\br\s*{size}\b|{size}\s*bb\b|"
+                    rf"(?:to|到)\s*{size}\b)", source, re.I))
+            actor = (_live_actor(token.get("actor"), data.get("hero_position"))
+                     or _actor_from_source(source, data.get("hero_position")))
+            actor_proves_size = bool(actor and re.search(
+                rf"\b{re.escape(actor)}\s*(?:open|raise|r)\s*"
+                rf"(?:(?:to|到)\s*)?{size}(?:bb)?\b", header, re.I))
+            if not source_proves_size and not actor_proves_size:
+                token["size_bb"] = None
+        break
     data["streets"], token_repairs = _drop_uniquely_embedded_street(
         block, data.get("streets") or [])
     for token in data.get("preflop_actions") or []:
@@ -1795,7 +1872,8 @@ def replay_live_action_tokens(block: str, tokenized: dict) -> dict:
             token["size_bb"] = None
 
     missing = [
-        key for key in ("effective_bb", "hero_position", "hero_hand")
+        key for key in (("effective_bb", "hero_position") if allow_missing_hand
+                    else ("effective_bb", "hero_position", "hero_hand"))
         if data.get(key) in (None, "")
     ]
     if missing:
@@ -1814,17 +1892,22 @@ def replay_live_action_tokens(block: str, tokenized: dict) -> dict:
 
     preflop, state = _replay_preflop(
         data.get("preflop_actions") or [], hero, effective_bb, order,
-        reaches_postflop=bool(data.get("streets")))
+        reaches_postflop=bool(data.get("streets")),
+        note_unstated_folds=_is_narrative_hand(raw_blocks[0].splitlines()[0]))
     streets, street_trace, street_flags = _replay_streets(
         data.get("streets") or [], hero, effective_bb, order, state)
     hand = {
         "gametype": "MTTGeneral", "players_at_table": players,
         "effective_bb": effective_bb, "hero_position": hero,
-        "hero_hand": data["hero_hand"], "preflop_actions": preflop,
+        "hero_hand": data.get("hero_hand"), "preflop_actions": preflop,
         "streets": streets,
         "_parse_trace": state["trace"] + street_trace,
         "_parse_flags": state["flags"] + street_flags,
     }
+    if state["assumptions"]:
+        hand["_solver_assumptions"] = state["assumptions"]
+    if state["pending_actors"]:
+        hand["_pending_actors"] = state["pending_actors"]
     if token_repairs:
         hand["_repairs"] = token_repairs
     return hand
@@ -1927,11 +2010,13 @@ def _tokenize_standard_live_block(block: str) -> dict | None:
     }
 
 
-def _replay_and_lock_live_tokens(block: str, tokenized: dict) -> dict:
+def _replay_and_lock_live_tokens(block: str, tokenized: dict, *,
+                                 allow_missing_hand: bool = False) -> dict:
     from hh_parser import POSITION_ORDERS
 
     metadata = LiveTokenizedHand.model_validate(tokenized)
-    hand = replay_live_action_tokens(block, tokenized)
+    hand = replay_live_action_tokens(
+        block, tokenized, allow_missing_hand=allow_missing_hand)
     for key in ("tournament_type", "phase", "players_remaining_percent", "average_stack_bb"):
         value = getattr(metadata, key)
         if value is not None:
@@ -1955,7 +2040,8 @@ def _replay_and_lock_live_tokens(block: str, tokenized: dict) -> dict:
 
 
 def parse_block(block: str, client=None, model: str | None = None,
-                extra_hint: str = "") -> dict | None:
+                extra_hint: str = "", *,
+                allow_missing_hand: bool = False) -> dict | None:
     """Tokenize one live hand, deterministically replay it, then lock cards.
 
     The model is deliberately not allowed to assign omitted actors or construct
@@ -1993,10 +2079,12 @@ def parse_block(block: str, client=None, model: str | None = None,
         }]
         fallback["_parse_flags"] = []
         return fallback
-    standard = _tokenize_standard_live_block(block)
+    standard = (None if _is_narrative_hand(block.splitlines()[0])
+                else _tokenize_standard_live_block(block))
     if standard and not injected_client:
         try:
-            return _replay_and_lock_live_tokens(block, standard)
+            return _replay_and_lock_live_tokens(
+                block, standard, allow_missing_hand=allow_missing_hand)
         except LiveReplayError:
             pass
     client = client or OpenAI(api_key=os.environ["OPENAI_API_KEY"])
@@ -2023,7 +2111,8 @@ def parse_block(block: str, client=None, model: str | None = None,
                     model=model, contents=contents, config=None)
                 tokenized = LiveTokenizedHand.model_validate_json(
                     resp.text or "").model_dump(exclude_none=True)
-            return _replay_and_lock_live_tokens(block, tokenized)
+            return _replay_and_lock_live_tokens(
+                block, tokenized, allow_missing_hand=allow_missing_hand)
         except LiveReplayError as exc:
             return {"_refused": [str(exc)]}
         except Exception as exc:
@@ -2036,7 +2125,8 @@ def parse_block(block: str, client=None, model: str | None = None,
                 return fallback
             if standard:
                 try:
-                    return _replay_and_lock_live_tokens(block, standard)
+                    return _replay_and_lock_live_tokens(
+                        block, standard, allow_missing_hand=allow_missing_hand)
                 except LiveReplayError:
                     pass
             if is_llm_api_error(exc):
@@ -2582,11 +2672,14 @@ def _sizing_snap(taken_code: str, requested) -> bool:
         return False
 
 
-def _recorded_size(spot: dict) -> float | None:
+def _recorded_size(spot: dict, effective_bb: float | None = None) -> float | None:
     value = spot.get("hero_size")
     if value is None:
         code = spot.get("hero_action_raw") or ""
-        value = code[1:] if code.startswith("R") else None
+        if code.startswith("R"):
+            value = code[1:]
+        elif code.startswith("AI"):
+            value = code[2:] or effective_bb
     try:
         return float(value) if value is not None else None
     except (TypeError, ValueError):
@@ -2660,6 +2753,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
     # user-echoed, never blind guesses).
     n_repairs = len(hand.get("_repairs") or [])
     parse_flags = list(hand.get("_parse_flags") or [])
+    solver_assumptions = list(hand.get("_solver_assumptions") or [])
     parse_conf = (0.5 if parse_flags
                   else round(max(0.6, 1.0 - 0.1 * n_repairs), 2))
     escalation_state = escalation_state or {}
@@ -2703,6 +2797,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
         else:
             flags = ["chipev_grading", "live_phase_unknown"]
         flags.extend(f"parse:{flag}" for flag in parse_flags)
+        flags.extend(solver_assumptions)
         if key in escalated_keys:
             flags.append(f"depth_escalated:{int(rescue_depth or _next_depth_up(float(hand.get('effective_bb') or 0)) or 0)}")
             if large_depth_gap:
@@ -2713,7 +2808,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             flags.append(f"depth_escalation_offrange:{int(escalation_depth or 0)}")
         elif key in escalation_no_solution_keys:
             flags.append(f"depth_escalation_no_solution:{int(escalation_depth or 0)}")
-        excluded = bool(parse_flags) or large_depth_gap
+        excluded = bool(parse_flags or solver_assumptions) or large_depth_gap
         ev_loss = taken = best = taken_freq = None
         if abs(depth - nearest_depth(depth)) > 3.0:
             flags.append("depth_snap_gap")
@@ -2761,7 +2856,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
                 if taken_freq is not None and taken_freq <= 0:
                     flags.append("off_tree_action")
         if not parse_flags and solver_action and _sizing_snap(
-                solver_action, _recorded_size(spot)):
+                solver_action, _recorded_size(spot, depth)):
             flags.append("sizing_snap")
             excluded = True
 
@@ -2797,7 +2892,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             "confidence": parse_conf,
             "approx_flags": flags, "excluded": excluded, "played_at": played_at,
             "recorded_action": spot.get("hero_action_raw"),
-            "recorded_size_bb": _recorded_size(spot),
+            "recorded_size_bb": _recorded_size(spot, depth),
             "solver_action": solver_action,
             "solver_params": solver_params,
             "depth_retry_trace": retry_traces.get(key) or [],

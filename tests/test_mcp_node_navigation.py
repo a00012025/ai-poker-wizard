@@ -46,6 +46,15 @@ def test_advance_snaps_preflop_bet_size_using_discovered_actions():
     assert result["requested_bet_size_bb"] == 2
 
 
+def test_numeric_non_all_in_raise_never_snaps_to_all_in_branch():
+    spot = {"preflop_actions": "F-F-F-F-R2.3-R6.9-F-F"}
+    actions = _available({"code": "F"}, {"code": "C", "betsize": 6.9},
+                         {"code": "RAI", "betsize": 40, "allin": True})
+    result = advance_node(spot, actions, street="preflop", bet_size_bb=15)
+    assert result["status"] == "action_unavailable"
+    assert result["available_action_codes"] == ["F", "C", "RAI"]
+
+
 def test_advance_postflop_fraction_uses_solver_pot_fraction():
     spot = {"preflop_actions": "F-F-R2-C", "board": "AsKd2h",
             "flop_actions": "X"}

@@ -321,6 +321,16 @@ def find_closest_action(available_actions: list[dict], target_size: float) -> st
     return best_code or "X"
 
 
+def find_closest_nonallin_preflop_action(
+        available_actions: list[dict], target_size: float) -> str | None:
+    """Match a recorded raise without changing it into an all-in branch."""
+    choices = [entry for entry in available_actions
+               if str(entry.get("action", {}).get("code", "")).startswith("R")
+               and entry["action"].get("code") != "RAI"
+               and not entry["action"].get("allin")]
+    return find_closest_action(choices, target_size) if choices else None
+
+
 def find_unique_nonallin_raise(available_actions: list[dict]) -> str | None:
     """Return the sole non-all-in raise code, otherwise abstain."""
     raises = [

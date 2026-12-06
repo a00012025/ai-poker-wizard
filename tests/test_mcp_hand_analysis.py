@@ -50,6 +50,53 @@ def test_text_analysis_refuses_multiple_hands_before_solver_call():
     assert answer["status"] == "invalid_input"
 
 
+def test_parse_text_hand_returns_legal_line_and_open_size_assumption_without_solver():
+    from hand_validator import Report
+
+    raw = ("有效籌碼 40bb 我在 btn 面對co open 拿 TT raise 到 6bb "
+           "後 co raise 到 15bb 我 all in")
+    parsed = {"hero_position": "BTN", "hero_hand": "TT", "effective_bb": 40,
+              "preflop_actions": "F-F-F-F-R2-R6-F-F-R15-AI40",
+              "_solver_assumptions": ["preflop:CO:open_size_assumed_2bb"]}
+    calls = []
+    service = HandAnalysisService(
+        text_parser=lambda text: (calls.append(text) or parsed),
+        validator=lambda hand: (calls.append(hand) or Report(ok=True)),
+        text_analyzer=lambda *_a, **_kw: pytest.fail("solver called"),
+        splitter=lambda text: [text],
+    )
+    result = service.parse_text("42", raw)
+    assert result["status"] == "ok"
+    assert result["parsed_hand"]["preflop_actions"] == parsed["preflop_actions"]
+    assert result["assumptions"] == parsed["_solver_assumptions"]
+    assert result["validation_hard"] == []
+    assert calls == [raw, parsed]
+
+
+def test_parse_text_exposes_pending_preflop_spot_without_cards_or_solver():
+    from hand_validator import Report
+
+    raw = "我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？"
+    parsed = {"hero_position": "CO", "hero_hand": None, "effective_bb": 40,
+              "players_at_table": 8,
+              "preflop_actions": "F-F-F-F-R2-R6-F-F",
+              "_pending_actors": ["CO"],
+              "_solver_assumptions": ["preflop:CO:open_size_assumed_2bb"]}
+    service = HandAnalysisService(
+        text_parser=lambda _text: parsed,
+        validator=lambda _hand: Report(ok=True),
+        text_analyzer=lambda *_a, **_kw: pytest.fail("solver called"),
+        splitter=lambda text: [text],
+    )
+    result = service.parse_text("42", raw)
+    assert result["status"] == "spot_parsed"
+    assert result["pending_decision"]["actor"] == "CO"
+    assert result["pending_decision"]["hand"] is None
+    assert result["pending_decision"]["raw_preflop_actions"] == "F-F-F-F-R2-R6-F-F"
+    assert result["pending_decision"]["requires_solver_branch_normalization"] is True
+    assert result["assumptions"] == ["preflop:CO:open_size_assumed_2bb"]
+
+
 def test_text_analysis_accepts_question_preamble_before_one_hand():
     from live_flow import split_batch
 

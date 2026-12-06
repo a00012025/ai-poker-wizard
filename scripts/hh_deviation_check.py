@@ -19,7 +19,7 @@ from hh_parser import parse_directory, parse_file
 from position_constants import POSITION_ORDER_8MAX, POSITION_ORDERS
 from gto_api import (
     get_spot_solution, get_next_actions,
-    find_closest_action,
+    find_closest_action, find_closest_nonallin_preflop_action,
     find_closest_action_postflop, find_closest_nonallin_postflop_action,
     find_unique_nonallin_raise, nearest_depth,
 )
@@ -539,7 +539,7 @@ def _normalize_preflop_action(code: str, gametype: str, depth: float,
             if code == "R":
                 return find_unique_nonallin_raise(avail) or code
             target = float(code[1:])
-            return find_closest_action(raises or avail, target)
+            return find_closest_nonallin_preflop_action(avail, target) or code
     except Exception:
         pass
     return code
