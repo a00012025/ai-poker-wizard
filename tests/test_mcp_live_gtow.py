@@ -187,6 +187,26 @@ def test_icm_solver_depth_override_preserves_resolved_configuration():
     assert result["depth_approximation"] is True
 
 
+def test_icm_node_requires_requested_stage_and_rejects_wrong_phase(monkeypatch):
+    import icm_modes
+    monkeypatch.setattr(icm_modes, "find_gametype", lambda **kwargs:
+                        "MTTGeneral_ICM8m1000PTBUBBLE152PT")
+    with pytest.raises(ValueError, match="icm_requested_percent"):
+        SpotQuery(gametype="MTTGeneral_ICM8m1000PTPCT25", effective_bb=46)
+    wrong = SpotQuery(gametype="MTTGeneral_ICM8m1000PTPCT25", effective_bb=46,
+                      icm_requested_percent=15.2)
+    with pytest.raises(ValueError, match="ICM stage mismatch"):
+        wrong.provider_params()
+    source = LiveGTOW(fetch=lambda *_args: pytest.fail("provider called"))
+    rejected = source.next_actions("42", wrong)
+    assert rejected["status"] == "invalid_icm_stage"
+    right = SpotQuery(gametype="MTTGeneral_ICM8m1000PTBUBBLE152PT", effective_bb=46,
+                      icm_requested_percent=15.2)
+    params, _depth = right.provider_params()
+    assert params["gametype"] == right.gametype
+    assert "icm_requested_percent" not in params
+
+
 def test_provider_boundary_uses_user_session_and_clears_it(monkeypatch):
     from src.mcp_live_gtow import _fetch_for_user
 
@@ -306,8 +326,11 @@ def test_coaching_guide_routes_completed_hand_and_range_followup_without_provide
     assert guide["workflows"]["natural_language_debug"][0]["tool"] == "parse_hand_text"
     spot_steps = guide["workflows"]["preflop_spot_or_range_question"]
     assert [step["tool"] for step in spot_steps] == [
-        "parse_hand_text", "query_next_actions", "advance_solver_node",
+        "parse_hand_text", "resolve_icm_spot", "query_next_actions", "advance_solver_node",
         "query_spot_solution"]
+    assert "phase" in spot_steps[1]["input"]
+    assert "before" in spot_steps[1]["read"]
+    assert "needs_tournament_stage" in guide["evidence_rules"]
     assert "omit hand" in spot_steps[-1]["input"]
     assert "pending_preflop_decision" in guide["evidence_rules"]
     assert "open_size_assumed_2bb" in str(guide)

@@ -75,6 +75,18 @@ def _resolve_icm(**kwargs) -> dict:
     return find_icm_params(**kwargs)
 
 
+def _icm_requested_percent(hand: dict) -> float | None:
+    percent = hand.get("players_remaining_percent")
+    if percent is not None:
+        return float(percent)
+    phase = hand.get("phase")
+    if phase:
+        from icm_modes import _percent_from_phase
+        return _percent_from_phase(
+            str(phase).strip().upper().replace(" ", "").replace("_", "").replace("-", ""))
+    return None
+
+
 def _split_text(text: str) -> list[str]:
     from live_flow import split_batch
 
@@ -190,6 +202,8 @@ def _solver_coverage(rows: list[dict], parsed_hand: dict,
                 "flop_actions", "turn_actions", "river_actions")}
             solver_spot["effective_bb"] = parsed_hand.get("effective_bb")
             solver_spot["solver_depth"] = params.get("depth")
+            if "_ICM" in str(solver_spot["gametype"]):
+                solver_spot["icm_requested_percent"] = _icm_requested_percent(parsed_hand)
         recorded_action = row.get("recorded_action") or spot.get("hero_action_raw")
         recorded_size = row.get("recorded_size_bb")
         if recorded_size is None:
@@ -280,11 +294,23 @@ class HandAnalysisService:
                 "raw_preflop_actions": hand.get("preflop_actions"),
                 "requires_solver_branch_normalization": True,
             }
+        tournament_context = None
+        if hand.get("tournament_type") == "icm":
+            tournament_context = {
+                "phase": hand.get("phase"),
+                "players_remaining_percent": _icm_requested_percent(hand),
+                "players_remaining": hand.get("players_remaining"),
+                "tournament_size": hand.get("tournament_size") or 1000,
+                "player_stacks": hand.get("player_stacks"),
+                "average_stack_bb": hand.get("average_stack_bb"),
+                "resolution_required_before_node_query": True,
+            }
         return {
             "status": ("spot_parsed" if pending_decision and not hand.get("hero_hand")
                        else "ok" if report.ok else "invalid_hand"),
             "parsed_hand": hand,
             "pending_decision": pending_decision,
+            "tournament_context": tournament_context,
             "validation_hard": [asdict(issue) for issue in report.hard],
             "validation_soft": [asdict(issue) for issue in report.soft],
             "assumptions": hand.get("_solver_assumptions") or [],
@@ -482,6 +508,8 @@ class HandAnalysisService:
         }
         followup_spot["effective_bb"] = requested_depth
         followup_spot["solver_depth"] = depth
+        if "_ICM" in str(followup_spot["gametype"]):
+            followup_spot["icm_requested_percent"] = _icm_requested_percent(parsed_hand)
         position = spot.get("solver_hero_pos")
         answer = {
             "status": "no_solution", "street": street,
@@ -545,6 +573,12 @@ class HandAnalysisService:
                     or not math.isfinite(stack) or stack < 0
                 ) for stack in player_stacks)):
             return {"status": "invalid_input", "reason": "2-9 ordered nonnegative stacks required"}
+        if not phase and players_remaining is None and players_remaining_percent is None:
+            return {
+                "status": "needs_tournament_stage",
+                "reason": "Provide the tournament phase, players remaining, or percent remaining before matching stack distribution.",
+                "player_stacks": player_stacks,
+            }
         try:
             params = self.icm_resolver(
                 player_stacks=player_stacks, phase=phase, pko=pko,
@@ -556,9 +590,16 @@ class HandAnalysisService:
         except Exception as exc:
             return {"status": "resolution_failed", "error_type": type(exc).__name__}
         available = params.get("gametype") not in _CHIPEV_MTT
+        requested_percent = players_remaining_percent
+        if requested_percent is None and phase:
+            requested_percent = _icm_requested_percent({"phase": phase})
+        if requested_percent is None and players_remaining is not None and tournament_size > 0:
+            requested_percent = players_remaining / tournament_size * 100
         return {
             "status": "ok" if available else "no_icm_config",
             "player_stacks": player_stacks,
+            "requested_phase": phase,
+            "icm_requested_percent": requested_percent,
             **params,
             "solver_gametype": params.get("gametype") if available else None,
             "solver_depth": params.get("depth") if available else None,

@@ -97,6 +97,29 @@ def test_parse_text_exposes_pending_preflop_spot_without_cards_or_solver():
     assert result["assumptions"] == ["preflop:CO:open_size_assumed_2bb"]
 
 
+def test_parse_text_exposes_icm_stage_before_solver_lookup():
+    from hand_validator import Report
+
+    parsed = {
+        "tournament_type": "icm", "phase": "15.2%",
+        "players_remaining_percent": 15.2, "tournament_size": 1000,
+        "players_at_table": 8,
+        "player_stacks": [None, None, None, None, 80, 46, None, None],
+        "hero_position": "BTN", "effective_bb": 46,
+        "preflop_actions": "F-F-F-F-R2.1", "_pending_actors": ["BTN"],
+    }
+    service = HandAnalysisService(
+        text_parser=lambda _text: parsed,
+        validator=lambda _hand: Report(ok=True),
+        text_analyzer=lambda *_a, **_kw: pytest.fail("solver called"),
+        splitter=lambda text: [text],
+    )
+    result = service.parse_text("42", "ICM near bubble CO 80bb opens BTN 46bb")
+    assert result["tournament_context"]["players_remaining_percent"] == 15.2
+    assert result["tournament_context"]["player_stacks"][4:6] == [80, 46]
+    assert result["tournament_context"]["resolution_required_before_node_query"] is True
+
+
 def test_text_analysis_accepts_question_preamble_before_one_hand():
     from live_flow import split_batch
 
@@ -425,6 +448,27 @@ def test_icm_resolution_exposes_exact_solver_configuration():
     assert result["solver_depth"] == "30.125-20.125-10.125"
     assert result["solver_stacks"] == "30.125-20.125-10.125"
     assert result["approximation_note"] == "nearest stack config"
+
+
+def test_icm_resolution_reports_requested_near_bubble_stage():
+    seen = []
+    service = HandAnalysisService(icm_resolver=lambda **kwargs: (
+        seen.append(kwargs) or {
+            "gametype": "MTTGeneral_ICM8m1000PTBUBBLE152PT",
+            "depth": "16.125", "stacks": "64.125-46.125",
+            "approximation_note": "CO 80bb mapped to 64bb",
+        }))
+    result = service.resolve_icm([80, 46] + [None] * 6, phase="near bubble")
+    assert seen[0]["phase"] == "near bubble"
+    assert result["icm_requested_percent"] == 15.2
+    assert result["solver_gametype"].endswith("BUBBLE152PT")
+
+
+def test_icm_resolution_requires_tournament_stage_before_matching_stacks():
+    service = HandAnalysisService(icm_resolver=lambda **_kw: pytest.fail("resolver called"))
+    result = service.resolve_icm([None, None, None, None, 80, 46, None, None])
+    assert result["status"] == "needs_tournament_stage"
+    assert result["player_stacks"] == [None, None, None, None, 80, 46, None, None]
 
 
 @pytest.mark.parametrize("stacks,table_size", [
