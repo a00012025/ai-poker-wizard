@@ -162,7 +162,10 @@ class LiveGTOW:
         result = self._query(owner, spot, "spot-solution")
         if result["status"] != "ok":
             return result
-        from gto_formatter import format_action_summary, format_hand_detail, format_range_overview
+        from gto_formatter import (format_action_summary, format_hand_detail,
+                                   format_range_by_action)
+        from src.mcp_hand_analysis import (_hand_outside_solver_range,
+                                           _solver_actions)
 
         data = result["data"]
         position = data["game"]["active_position"]
@@ -170,30 +173,30 @@ class LiveGTOW:
                     "resolved_depth_bb": result["resolved_depth_bb"],
                     "depth_approximation": result["depth_approximation"],
                     "summary": format_action_summary(data),
-                    "actions": [{"code": row["action"]["code"],
-                                 "frequency": row.get("total_frequency"),
-                                 "combos": row.get("total_combos")}
-                                for row in data["action_solutions"]]}
+                    "actions": _solver_actions(data),
+                    "range": format_range_by_action(data, position)}
         if hand:
-            response["hand_strategy"] = format_hand_detail(data, hand, position)
-        else:
-            response["range"] = format_range_overview(data, position)
-            player_info = next((pi for pi in data["players_info"]
-                                if pi["player"]["position"] == position), None)
-            action_ranges: dict[str, list[dict]] = {}
-            if player_info:
-                for hand_name, hand_data in player_info.get("simple_hand_counters", {}).items():
-                    for code, frequency in hand_data.get("actions_total_frequencies", {}).items():
-                        if frequency < 0.001:
-                            continue
-                        action_ranges.setdefault(code, []).append({
-                            "hand": hand_name,
-                            "frequency": frequency,
-                            "combos": hand_data.get("actions_total_combos", {}).get(code, 0),
-                        })
-            for hands in action_ranges.values():
-                hands.sort(key=lambda item: (-item["frequency"], item["hand"]))
-            response["action_ranges"] = action_ranges
+            if _hand_outside_solver_range(data, position, hand):
+                response["status"] = "offrange"
+                response["reason"] = "exact_hand_outside_node_range"
+            else:
+                response["hand_strategy"] = format_hand_detail(data, hand, position)
+        player_info = next((pi for pi in data["players_info"]
+                            if pi["player"]["position"] == position), None)
+        action_ranges: dict[str, list[dict]] = {}
+        if player_info:
+            for hand_name, hand_data in player_info.get("simple_hand_counters", {}).items():
+                for code, frequency in hand_data.get("actions_total_frequencies", {}).items():
+                    if frequency < 0.001:
+                        continue
+                    action_ranges.setdefault(code, []).append({
+                        "hand": hand_name,
+                        "frequency": frequency,
+                        "combos": hand_data.get("actions_total_combos", {}).get(code, 0),
+                    })
+        for hands in action_ranges.values():
+            hands.sort(key=lambda item: (-item["frequency"], item["hand"]))
+        response["action_ranges"] = action_ranges
         return response
 
     def range_chart(self, owner: str, spot: SpotQuery) -> dict:

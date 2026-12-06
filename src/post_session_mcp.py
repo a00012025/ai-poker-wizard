@@ -133,6 +133,70 @@ def _log_tool_result(tool: str, spot: SpotQuery, result: dict[str, Any]) -> None
     )
 
 
+def _coaching_guide() -> dict[str, Any]:
+    """Provider-neutral, evidence-first routing for post-session coaching."""
+    return {
+        "status": "ok",
+        "purpose": "Post-session poker study: reconstruct the decision, inspect solver evidence, then explain the difference between the played and available actions.",
+        "workflows": {
+            "completed_hand": [
+                {"tool": "analyze_text_hand", "input": "Pass the entire completed hand narrative as text, including all streets and any stated tournament context.",
+                 "read": "parsed_hand, solver_context, stack_context, grading_status, and every solver_coverage entry."},
+                {"tool": "validate_hand", "when": "The parse has contradictions or uncertain action order.",
+                 "input": "Use parsed_hand; resolve hard poker-rule errors before interpreting a solver node."},
+                {"tool": "query_spot_solution", "when": "For each solved or approximate hero decision with solver_spot.",
+                 "input": "Pass that entry's solver_spot unchanged and hand=parsed_hand.hero_hand.",
+                 "read": "actions for available sizes and overall frequencies, range/action_ranges for all hand classes, hand_strategy for hero's class or exact combo."},
+                {"tool": "query_range_chart", "when": "The user asks for a visual range grid.",
+                 "input": "Pass the same solver_spot. Postflop grid cells aggregate suits; use query_spot_solution for exact combo strategy."},
+            ],
+            "isolated_range_or_strategy": [
+                {"tool": "query_spot_solution", "input": "Set effective_bb and first_in_position for first-in preflop; otherwise pass a normalized spot.",
+                 "read": "Use actions and action_ranges for frequencies and hand membership. A shove range is the all-in action's hand list."},
+                {"tool": "query_range_chart", "when": "A grid is requested.",
+                 "input": "Use the same spot; report its resolved depth and any approximation."},
+            ],
+            "played_hand_followup": [
+                {"tool": "query_hand_decision", "input": "Pass parsed_hand from analyze_text_hand, street, 1-based decision_index, and optional exact two-card hand.",
+                 "read": "Use normalized followup_spot and strategy. Compare with the original solver_coverage approximation flags."},
+            ],
+            "followup_bet_size": [
+                {"tool": "query_next_actions", "input": "Pass the current normalized spot to inspect real branches."},
+                {"tool": "advance_solver_node", "input": "Pass that spot, street, and exactly one action_code, bet_size_bb, or pot_fraction.",
+                 "read": "State the selected solver size and sizing_approximation before following the returned spot."},
+                {"tool": "query_spot_solution", "input": "Pass the returned spot and optional exact hand to inspect the next node."},
+            ],
+            "icm_tournament": [
+                {"tool": "resolve_icm_spot", "when": "The hand explicitly supplies ICM context and seat stack distribution.",
+                 "input": "Provide ordered seat stacks, phase, field size or players remaining when known.",
+                 "read": "Report matched solver stacks, game type, and approximation note; a missing ICM config is not an ICM answer."},
+                {"tool": "analyze_text_hand", "when": "A complete hand is available.",
+                 "input": "Include the ICM context in the original text and inspect stack_context. ICM solutions can be preflop only."},
+            ],
+            "cards_and_draws": [
+                {"tool": "evaluate_hand", "when": "Asked only for made-hand or draw classification, or verifying a street's label.",
+                 "input": "Pass exact two cards and cumulative board. A completed-hand analysis already returns hero_hand_eval on each street."},
+            ],
+        },
+        "coaching_sequence": [
+            "Confirm the parsed hero cards, board, positions, stacks, action order, and chip EV versus ICM context.",
+            "For each hero decision, describe the actual action and size, the solver node, available actions and sizes, whole range, and hero-hand frequency.",
+            "Use hero_hand_eval for made hand and draw type; separate card facts from solver strategy and from EV.",
+            "Explain the played-versus-solver difference only at the evidence level supported by that node.",
+            "Show depth, stack-distribution, multiway, and bet-size approximations alongside affected conclusions.",
+        ],
+        "evidence_rules": {
+            "solved": "A solver verdict is available at this node; still report any approximation flags.",
+            "approximate": "A proxy node was solved. Report original versus snapped depth/size and do not present proxy EV loss as exact played-hand EV loss.",
+            "offrange": "The played hand or action path has no reachable strategy at this node. Whole-node ranges may be shown as context, not as a hero verdict.",
+            "no_solution": "No solver solution was found at the attempted node/depths. Do not invent a frequency, preferred size, or EV judgment.",
+            "hand_class": "Preflop 169-class data applies to the class (for example Kh8s maps to K8o); postflop use exact suit combo when available.",
+            "equity": "evaluate_hand classifies hands and draws; it does not calculate showdown win probability. Do not invent an equity percentage.",
+            "context": "No explicit ICM context means chip EV. For multiway recasts, keep the multiway approximation visible. Study only after the hand is complete.",
+        },
+    }
+
+
 def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resource: str,
                  host: str = "127.0.0.1", port: int = 8000,
                  hand_service: HandAnalysisService | None = None) -> FastMCP:
@@ -142,9 +206,23 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         raise ValueError("resource path must be /mcp")
     server = FastMCP(
         "Poker Solver Review",
-        instructions=("Use for post-session study only. Answer poker solver lookup requests "
-                      "directly. For a completed text hand, use analyze_text_hand and preserve "
-                      "its validation and approximation notes. For an unopened preflop spot such as BTN 20bb first-in, "
+        instructions=("Use get_coaching_guide when choosing a workflow or when a user asks "
+                      "how to analyze a hand, range, ICM spot, or followup node. "
+                      "Use for post-session study only. Answer poker solver lookup requests "
+                      "directly. For a completed text hand, first use analyze_text_hand with the full hand, "
+                      "then read solver_coverage for every hero decision. status=ok only means parsing succeeded; "
+                      "grading_status and each node's status determine solver evidence. Use the returned solver_spot "
+                      "or query_hand_decision for exact normalized paths; never rebuild action codes from raw text. "
+                      "For each street with status=offrange/no_solution/ungraded, say there is no solver verdict "
+                      "and do not invent a bet-size preference or EV judgment. For status=approximate, state the "
+                      "recorded size, snapped solver size, depth retry, and limits before comparing actions. "
+                      "Treat solver_context=chip_ev as chip EV, never ICM. For ICM, use the returned stack_context "
+                      "to report the provided and matched solver stack distributions and approximation note. "
+                      "For a solved or approximate decision, query_spot_solution with its solver_spot "
+                      "and exact hand to get the solver's available sizes, full compressed action ranges, "
+                      "and hand strategy; preserve the node's approximation flags. Preflop 169-class "
+                      "strategies describe the hand class, while postflop uses the exact suit combo. "
+                      "For an unopened preflop spot such as BTN 20bb first-in, "
                       "use first_in_position=BTN and effective_bb=20. State missing or "
                       "approximate data explicitly. For shove/open ranges, read the exact "
                       "frequencies in action_ranges and call query_range_chart when a visual "
@@ -173,6 +251,12 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         return RANGE_UI_HTML
 
     @server.tool(annotations=read_only, structured_output=True)
+    async def get_coaching_guide() -> dict[str, Any]:
+        """Choose the correct poker coaching workflow. Returns a step-by-step map from user questions to MCP tools, what to read from each result, how to obtain whole ranges and exact-hand strategy, and how to handle missing or approximate solver evidence."""
+        _owner()
+        return _coaching_guide()
+
+    @server.tool(annotations=read_only, structured_output=True)
     async def query_next_actions(
         spot: SpotQuery,
     ) -> dict[str, Any]:
@@ -186,10 +270,10 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         spot: SpotQuery,
         hand: Annotated[str, Field(
             min_length=2, max_length=4,
-            description="Optional two-card hand class such as 22, A2s, or A7o; omit for the full action-by-hand range.",
+            description="Optional hand class (22, A2s, A7o) or exact two cards (Kh8s). Full action-by-hand range is returned either way; exact cards select combo strategy when available.",
         )] | None = None,
     ) -> dict[str, Any]:
-        """Get strategy, frequencies, and action_ranges at a poker solver node. For BTN 20bb first-in open-shove range, set spot.effective_bb=20 and spot.first_in_position=BTN, leaving hand unset. The all-in action's hand list gives the shove range. Set hand, e.g. A7o, for one hand class. Use only status=ok solver results as strategy evidence."""
+        """Get all action sizes, overall frequencies, compressed ranges, action_ranges, and optional hand strategy at a solver node. For a played hand, pass solver_coverage.solver_spot and hand: raw bet sizes differ from provider codes and cause false no_solution. Keep the coverage node's depth and sizing approximation when explaining this result. For BTN 20bb first-in open-shove range, set spot.effective_bb=20 and spot.first_in_position=BTN. status=offrange means this exact combo has no strategy at this node; the overall range remains available."""
         result = await anyio.to_thread.run_sync(source.strategy, _owner(), spot, hand)
         _log_tool_result("query_spot_solution", spot, result)
         return result
@@ -267,9 +351,14 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
             "Returns parsed hand, per-decision grading, parse confidence, ICM and multiway approximation notes. "
             "Use for a user's hand narrative; never for in-progress play."))],
     ) -> dict[str, Any]:
-        """Run the existing text-hand parse, rules validation, repairs, and solver grading pipeline for one completed hand. Returns explicit uncertainty and a parsed_hand for follow-up node queries."""
+        """Parse one completed hand and grade each hero decision. Returns parsed_hand, grading_status, solver_coverage with exact normalized solver_spot, original and snapped sizes, depth retry outcome, and stack_context. status=ok means parse success only. Read every street's coverage before making a strategy claim; query_hand_decision for detailed range data."""
         result = await anyio.to_thread.run_sync(hand_service.analyze_text, _owner(), text)
-        logger.warning("mcp_tool_result tool=analyze_text_hand status=%s", result.get("status"))
+        logger.warning("mcp_tool_result tool=analyze_text_hand status=%s grading_status=%s "
+                       "coverage=%s solver_context=%s", result.get("status"),
+                       result.get("grading_status"),
+                       ",".join(f"{node.get('street')}:{node.get('status')}"
+                                for node in result.get("solver_coverage") or []),
+                       result.get("solver_context"))
         return result
 
     @server.tool(annotations=read_only, structured_output=True)
@@ -288,7 +377,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
             "decision after a raise or check-raise."))] = 1,
         hand: str | None = None,
     ) -> dict[str, Any]:
-        """Revisit one exact decision in a completed parsed hand using the bot's ICM, multiway, depth and sizing recovery. Pass parsed_hand from analyze_text_hand and select street plus 1-based decision_index. Returns strategy and followup_spot for query_next_actions, advance_solver_node, and query_range_chart."""
+        """Revisit one exact decision in a completed parsed hand using the bot's ICM, multiway, depth and sizing recovery. Pass parsed_hand from analyze_text_hand and select street plus 1-based decision_index. If solved, returns available sizes, the compressed range grouped by action, optional exact-hand strategy, and normalized followup_spot for other tools. Report no_solution literally; do not infer solver preferences."""
         result = await anyio.to_thread.run_sync(
             hand_service.query_decision, _owner(), parsed_hand, street, decision_index, hand)
         logger.warning("mcp_tool_result tool=query_hand_decision status=%s street=%s decision_index=%s",

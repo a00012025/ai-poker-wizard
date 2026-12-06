@@ -3972,6 +3972,121 @@ def test_live_ledger_row_shapes():
     assert_eq(t["confidence"], 1.0)
 
 
+def test_live_45bb_squeeze_large_preflop_size_snap_is_excluded():
+    from datetime import datetime, timezone
+    from live_flow import build_hand_rows, parse_block
+
+    raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
+           "5s8c2c x b8 call\n7s x b14 call\nTd x x")
+    hand = parse_block(raw)
+    assert hand.get("tournament_type") is None
+    assert hand["preflop_actions"] == "F-F-F-F-F-R2-C-R7-F-C"
+    assert [a["action"] for a in hand["streets"][0]["actions"]] == ["X", "R8", "C"]
+    assert [a["action"] for a in hand["streets"][1]["actions"]] == ["X", "R14", "C"]
+    assert [a["action"] for a in hand["streets"][2]["actions"]] == ["X", "X"]
+    _row, decisions = build_hand_rows(
+        hand, "live:45bb-squeeze", datetime(2026, 12, 6, tzinfo=timezone.utc),
+        raw, {("preflop", 0): {"hero_action": "R10.3", "gto_action": "C",
+                               "hero_freq": 0, "gto_freq": 1, "ev_loss": 0.071}})
+    preflop = next(d for d in decisions if d["street"] == "preflop")
+    assert "sizing_snap" in preflop["approx_flags"]
+    assert preflop["excluded"] is True
+    assert preflop["recorded_action"] == "R7"
+    assert preflop["recorded_size_bb"] == 7.0
+
+
+def test_ungraded_live_node_preserves_queryable_solver_path():
+    from datetime import datetime, timezone
+    from live_flow import build_hand_rows, parse_block
+
+    raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
+           "5s8c2c x b8 call")
+    hand = parse_block(raw)
+    params = {"gametype": "MTTGeneral", "depth": 50.125,
+              "preflop_actions": "F-F-F-F-F-R2.3-C-R10.3-F-C",
+              "board": "5s8c2c", "flop_actions": "X"}
+    _row, decisions = build_hand_rows(
+        hand, "live:45bb-offrange", datetime(2026, 12, 6, tzinfo=timezone.utc),
+        raw, {("flop", 0): {"ungraded": True, "reason": "offrange",
+                             "solver_params": params}})
+    flop = next(d for d in decisions if d["street"] == "flop")
+    assert flop["excluded"] is True
+    assert flop["solver_params"] == params
+    assert flop["recorded_size_bb"] == 8.0
+
+
+def test_depth_escalation_reports_retry_no_solution(monkeypatch):
+    import live_flow
+
+    calls = []
+    def fake_grade(hand):
+        calls.append(hand["effective_bb"])
+        return {("flop", 0): {"street": "flop", "ungraded": True,
+                              "reason": "offrange" if len(calls) == 1 else "no_solution"}}
+
+    monkeypatch.setattr(live_flow, "grade_hand", fake_grade)
+    devmap, rescued, state = live_flow.grade_hand_with_escalation({"effective_bb": 45})
+    assert calls == [45, 60.0, 80.0]
+    assert rescued == set()
+    assert devmap[("flop", 0)]["reason"] == "offrange"
+    assert ("flop", 0) in state["no_solution_after_attempt_keys"]
+    assert state["retry_trace"][("flop", 0)] == [
+        {"depth_bb": 60.0, "status": "no_solution"},
+        {"depth_bb": 80.0, "status": "no_solution"},
+    ]
+
+
+def test_depth_escalation_rescues_at_second_higher_depth(monkeypatch):
+    import live_flow
+
+    calls = []
+    def fake_grade(hand):
+        depth = hand["effective_bb"]
+        calls.append(depth)
+        if depth == 45:
+            return {("flop", 0): {"street": "flop", "ungraded": True,
+                                  "reason": "offrange"}}
+        if depth == 60:
+            return {("flop", 0): {"street": "flop", "ungraded": True,
+                                  "reason": "no_solution"}}
+        return {("flop", 0): {"street": "flop", "hero_action": "X",
+                              "gto_action": "X", "hero_freq": 1,
+                              "gto_freq": 1, "ev_loss": 0}}
+
+    monkeypatch.setattr(live_flow, "grade_hand", fake_grade)
+    devmap, rescued, state = live_flow.grade_hand_with_escalation({"effective_bb": 45})
+    assert calls == [45, 60.0, 80.0]
+    assert rescued == {("flop", 0)}
+    assert not devmap[("flop", 0)].get("ungraded", False)
+    assert state["rescued_depths"][("flop", 0)] == 80.0
+    assert state["retry_trace"][("flop", 0)][-1] == {
+        "depth_bb": 80.0, "status": "solved"}
+
+
+def test_45bb_hand_graded_at_80bb_is_labeled_approximate_and_excluded():
+    from datetime import datetime, timezone
+    from live_flow import build_hand_rows, parse_block
+
+    raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
+           "5s8c2c x b8 call")
+    hand = parse_block(raw)
+    row, decisions = build_hand_rows(
+        hand, "live:depth80", datetime(2026, 12, 6, tzinfo=timezone.utc), raw,
+        {("flop", 0): {"hero_action": "R8", "gto_action": "X",
+                        "hero_freq": 0.2, "gto_freq": 0.8, "ev_loss": 0.5}},
+        {("flop", 0)},
+        {"depth": 80, "rescued_depths": {("flop", 0): 80.0},
+         "retry_trace": {("flop", 0): [
+             {"depth_bb": 60, "status": "no_solution"},
+             {"depth_bb": 80, "status": "solved"}]}})
+    flop = next(d for d in decisions if d["street"] == "flop")
+    assert "depth_escalated:80" in flop["approx_flags"]
+    assert "depth_escalation_large_gap" in flop["approx_flags"]
+    assert flop["excluded"] is True
+    assert flop["depth_retry_trace"][-1]["status"] == "solved"
+    assert row["total_ev_loss_bb"] == 0
+
+
 def test_live_confidence_reflects_repairs():
     """§5.2/§7.2 誠實層: a repaired live parse is a less certain judgment —
     confidence drops 0.1 per visible repair (floor 0.6), never a nominal 1.0."""

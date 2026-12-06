@@ -336,11 +336,12 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
 
     # Check if user queried a specific combo (e.g. "Ah8h" not "A8s")
     is_specific_combo = len(original_hand) == 4 and original_hand[1] in "cdhs" and original_hand[3] in "cdhs"
+    preflop_class_lookup = is_specific_combo and len(player_info.get("range") or []) == 169
 
     combo_strats = _get_combo_strategies(spot_solution, hand_name, position)
 
     # If specific combo requested, show that combo's strategy first
-    if is_specific_combo:
+    if is_specific_combo and not preflop_class_lookup:
         # Normalize combo string to match format in combo_strats (e.g. "Ah8h")
         r1, s1, r2, s2 = original_hand[0].upper(), original_hand[1].lower(), original_hand[2].upper(), original_hand[3].lower()
         target_combos = [f"{r1}{s1}{r2}{s2}", f"{r2}{s2}{r1}{s1}"]
@@ -404,6 +405,9 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
             else f"  EV: {ev:.2f}bb | Equity: {eq*100:.1f}%"
         ),
     ]
+    if preflop_class_lookup:
+        lines.append(f"  {cards_to_emoji(original_hand)} 對應翻前 169 類手牌中的 {hand_name}；"
+                     "此處頻率屬手牌類別，沒有花色獨立策略。")
 
     # Per-action breakdown (with per-action EV if available)
     actions_freq = hand_data.get("actions_total_frequencies", {})

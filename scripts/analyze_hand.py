@@ -29,8 +29,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from gto_api import (
     get_spot_solution, get_next_actions,
-    find_closest_action, find_closest_action_by_pot_fraction,
-    find_closest_action_postflop, find_unique_nonallin_raise, nearest_depth,
+    find_closest_action,
+    find_closest_action_postflop, find_closest_nonallin_postflop_action,
+    find_unique_nonallin_raise, nearest_depth,
     nearest_cash_depth,
 )
 from gto_formatter import (
@@ -2578,8 +2579,8 @@ def _run_analysis(hand: dict) -> dict:
                         # LLM percentage token; bypass percentage auto-detect.
                         taken_code = _find_postflop_allin_action(avail, target_size)
                     elif pot_fraction is not None:
-                        taken_code = find_closest_action_by_pot_fraction(
-                            avail, pot_fraction)
+                        taken_code = (find_closest_nonallin_postflop_action(
+                            avail, target_size, pot_fraction) or action_type)
                     elif actual_pot > 0:
                         # GTOW sizes both bets and raises by pot fraction. For
                         # raises the fraction is increment / pot after calling,
@@ -2603,7 +2604,8 @@ def _run_analysis(hand: dict) -> dict:
                             raise_only = [a for a in avail if a["action"]["code"] not in ("X", "C", "F")]
                             if raise_only:
                                 match_avail = raise_only
-                        taken_code = find_closest_action_postflop(match_avail, target_size)
+                        taken_code = (find_closest_nonallin_postflop_action(
+                            match_avail, target_size) or action_type)
 
                 size_str = (
                     f" {target_size}bb" if target_size
@@ -2671,8 +2673,8 @@ def _run_analysis(hand: dict) -> dict:
                     if bool(act.get("allin")) or action_type.startswith("AI"):
                         taken_code = _find_postflop_allin_action(avail, target_size)
                     elif pot_fraction is not None:
-                        taken_code = find_closest_action_by_pot_fraction(
-                            avail, pot_fraction)
+                        taken_code = (find_closest_nonallin_postflop_action(
+                            avail, target_size, pot_fraction) or action_type)
                     elif actual_pot > 0:
                         actor_prev = street_investments.get(pos, 0)
                         call_needed = max(0.0, outstanding_bet - actor_prev)
@@ -2693,7 +2695,8 @@ def _run_analysis(hand: dict) -> dict:
                             raise_only = [a for a in avail if a["action"]["code"] not in ("X", "C", "F")]
                             if raise_only:
                                 match_avail = raise_only
-                        taken_code = find_closest_action_postflop(match_avail, target_size)
+                        taken_code = (find_closest_nonallin_postflop_action(
+                            match_avail, target_size) or action_type)
 
             # Track actual pot through postflop (for multiway percentage matching)
             if actual_pot > 0:
