@@ -29,6 +29,10 @@ class SpotQuery(BaseModel):
         default=None, gt=0, le=10000, allow_inf_nan=False,
         description="Exact provider depth returned by resolve_icm_spot. Set together with its gametype and stacks to preserve the selected unequal-stack ICM configuration; otherwise leave unset for nearest-depth matching.",
     )
+    icm_requested_percent: float | None = Field(
+        default=None, gt=0, le=100, allow_inf_nan=False,
+        description="For a non-final-table ICM node, the user's stated percentage of the field remaining. Copy this from parse_hand_text or resolve_icm_spot; near bubble means 15.2 unless a specific percent was stated. The server verifies the gametype is the closest available stage before querying.",
+    )
     first_in_position: Literal["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB"] | None = Field(
         default=None,
         description="For an unopened preflop decision, name the acting position. Earlier seats are treated as folded. Example: BTN 20bb first-in uses effective_bb=20 and first_in_position=BTN. Do not combine with preflop_actions or a board.",
@@ -50,6 +54,10 @@ class SpotQuery(BaseModel):
 
     @model_validator(mode="after")
     def valid_board_and_lines(self):
+        if ("_ICM" in self.gametype
+                and not re.search(r"(?:FT|T2|T3)$", self.gametype)
+                and self.icm_requested_percent is None):
+            raise ValueError("icm_requested_percent is required for non-final-table ICM nodes; call resolve_icm_spot first")
         if self.first_in_position is not None:
             if self.gametype not in {"MTTGeneral", "MTTMRonlyGeneral"} or self.preflop_actions or self.board:
                 raise ValueError("first_in_position requires a tournament chip-EV preflop node with no action history or board")
@@ -66,11 +74,25 @@ class SpotQuery(BaseModel):
         from gto_api import nearest_cash_depth, nearest_depth
         from solver_tree_policy import select_mtt_analysis_gametype
 
+        if "_ICM" in self.gametype and self.icm_requested_percent is not None:
+            from icm_modes import find_gametype
+            match = re.search(r"ICM(PKO)?(\d+)m(\d+)PT", self.gametype)
+            if not match:
+                raise ValueError("ICM configuration lacks table and field size metadata")
+            expected = find_gametype(
+                players_at_table=int(match.group(2)), pko=bool(match.group(1)),
+                tournament_size=int(match.group(3)),
+                players_remaining_percent=self.icm_requested_percent,
+            )
+            if expected != self.gametype:
+                raise ValueError("ICM stage mismatch: resolve_icm_spot for the stated tournament phase")
+
         is_cash = self.gametype.startswith("Cash")
         depth = (self.solver_depth if self.solver_depth is not None else
                  nearest_cash_depth(self.effective_bb) if is_cash else
                  nearest_depth(self.effective_bb))
-        params = self.model_dump(exclude={"effective_bb", "solver_depth", "first_in_position"})
+        params = self.model_dump(exclude={"effective_bb", "solver_depth", "first_in_position",
+                                          "icm_requested_percent"})
         if self.first_in_position is not None:
             params["preflop_actions"] = "-".join("F" for _ in range(_FIRST_IN_POSITIONS.index(self.first_in_position)))
         params["gametype"] = select_mtt_analysis_gametype(
@@ -126,7 +148,10 @@ class LiveGTOW:
         user_id = self._user_id(owner)
         if user_id is None:
             return {"status": "invalid_identity"}
-        params, resolved_depth_bb = spot.provider_params()
+        try:
+            params, resolved_depth_bb = spot.provider_params()
+        except ValueError as exc:
+            return {"status": "invalid_icm_stage", "reason": str(exc)}
         resolved_spot = spot.model_copy(update={"gametype": params["gametype"]}).model_dump()
         try:
             data = self.fetch(user_id, endpoint, params)

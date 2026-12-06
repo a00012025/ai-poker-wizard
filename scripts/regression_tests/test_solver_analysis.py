@@ -1957,6 +1957,45 @@ def test_icm_legacy_percent_phases_use_percent_matching(monkeypatch):
               "MTTGeneral_ICM8m1000PTBUBBLE152PT")
 
 
+def test_icm_near_bubble_alias_selects_phase_before_stack_distribution(monkeypatch):
+    import icm_modes
+
+    bubble = _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE152PT", remaining=152,
+                            phase="BUBBLE152PT")
+    pct25 = _fake_icm_mode("MTTGeneral_ICM8m1000PTPCT25", remaining=250,
+                           phase="PCT25")
+    bubble["game_modes"][0]["stacks"] = ["64.125", "46.125"] + ["25.125"] * 6
+    pct25["game_modes"][0]["stacks"] = ["80.125", "46.125"] + ["25.125"] * 6
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [pct25, bubble])
+
+    for phase in ("near bubble", "stone bubble", "soft bubble", "泡沫期", "接近錢圈"):
+        result = icm_modes.find_icm_params(
+            player_stacks=[80, 46] + [None] * 6, phase=phase,
+            players_at_table=8, players_remaining=250)
+        assert_eq(result["gametype"], bubble["name"])
+        assert_eq(result["solver_stacks"][:2], [64.0, 46.0])
+
+
+def test_icm_explicit_percent_overrides_near_bubble_alias(monkeypatch):
+    import icm_modes
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
+        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE152PT", remaining=152,
+                       phase="BUBBLE152PT"),
+        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE160PT", remaining=160,
+                       phase="BUBBLE160PT"),
+    ])
+    assert_eq(icm_modes.find_gametype(phase="near bubble", players_remaining_percent=16.0),
+              "MTTGeneral_ICM8m1000PTBUBBLE160PT")
+
+
+def test_icm_unknown_phase_never_defaults_to_pct25(monkeypatch):
+    import icm_modes
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
+        _fake_icm_mode("MTTGeneral_ICM8m1000PTPCT25", remaining=250, phase="PCT25"),
+    ])
+    assert_eq(icm_modes.find_gametype(phase="unclear tournament stage"), "MTTGeneral")
+
+
 def test_icm_explicit_final_table_phase_beats_percent(monkeypatch):
     import icm_modes
 

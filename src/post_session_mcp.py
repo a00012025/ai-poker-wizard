@@ -153,9 +153,12 @@ def _coaching_guide() -> dict[str, Any]:
             ],
             "preflop_spot_or_range_question": [
                 {"tool": "parse_hand_text", "input": "Pass the natural-language preflop spot verbatim; hero cards may be omitted for a whole-range question.",
-                 "read": "Confirm pending_decision.actor, raw_preflop_actions, hand if supplied, and open-size assumptions. Never treat an unspoken response as a played action."},
-                {"tool": "query_next_actions", "input": "Start at the unopened position with first_in_position and effective_bb from the parsed spot.",
-                 "read": "Discover the actual solver open size instead of sending raw R2 or R6 as provider codes."},
+                 "read": "Confirm pending_decision.actor, raw_preflop_actions, hand if supplied, open-size assumptions, and tournament_context. Never treat an unspoken response as a played action."},
+                {"tool": "resolve_icm_spot", "when": "If tournament_context is ICM, before any node query or chip-EV fallback.",
+                 "input": "Pass the parsed phase or players_remaining_percent, tournament_size, ordered player_stacks with null for unknown seats, and action prefix. Near bubble means 15.2% unless the user gave a more precise percent.",
+                 "read": "The tournament phase is selected before stack distribution. Copy solver_gametype, solver_depth, solver_stacks and icm_requested_percent into the spot; stop on needs_tournament_stage or no_icm_config."},
+                {"tool": "query_next_actions", "input": "For chip EV, start at the unopened position with first_in_position and effective_bb. For ICM, start with the resolved gametype, solver_depth, solver_stacks, icm_requested_percent and the folded-seat action prefix.",
+                 "read": "For ICM use the resolved gametype, depth, stacks, and icm_requested_percent from resolve_icm_spot; first_in_position is chip EV only. Discover actual solver open size instead of sending raw R2 or R6 as provider codes."},
                 {"tool": "advance_solver_node", "input": "Replay each stated action and provisionally assumed blind fold in order, selecting each numeric size from the provider's advertised branches; preserve every sizing_approximation.",
                  "read": "Stop exactly before pending_decision.actor acts; the returned spot is the range decision node."},
                 {"tool": "query_spot_solution", "input": "Use the returned solver spot. Pass hand only if the user supplied cards; omit hand for the entire range.",
@@ -189,9 +192,9 @@ def _coaching_guide() -> dict[str, Any]:
                 {"tool": "query_spot_solution", "input": "Pass the returned spot and optional exact hand to inspect the next node."},
             ],
             "icm_tournament": [
-                {"tool": "resolve_icm_spot", "when": "The hand explicitly supplies ICM context and seat stack distribution.",
-                 "input": "Provide ordered seat stacks, phase, field size or players remaining when known.",
-                 "read": "Report matched solver stacks, game type, and approximation note; a missing ICM config is not an ICM answer."},
+                {"tool": "resolve_icm_spot", "when": "The hand explicitly supplies ICM context, including a range-only spot or partially known stacks.",
+                 "input": "Provide tournament phase first, or exact percent/players remaining; then ordered seat stacks, using null for unknown seats. Never infer the phase from who covers whom.",
+                 "read": "Match the closest real tournament phase before stack distribution. Copy icm_requested_percent into subsequent ICM spots; report matched stacks, game type and approximation note. Stop on needs_tournament_stage or no_icm_config."},
                 {"tool": "analyze_text_hand", "when": "A complete hand is available.",
                  "input": "Include the ICM context in the original text and inspect stack_context. ICM solutions can be preflop only."},
             ],
@@ -215,6 +218,7 @@ def _coaching_guide() -> dict[str, Any]:
             "hand_class": "Preflop 169-class data applies to the class (for example Kh8s maps to K8o); postflop use exact suit combo when available.",
             "equity": "evaluate_hand classifies hands and draws; it does not calculate showdown win probability. Do not invent an equity percentage.",
             "context": "No explicit ICM context means chip EV. For multiway recasts, keep the multiway approximation visible. Study only after the hand is complete.",
+            "needs_tournament_stage": "ICM was stated but no phase, field percentage, or players remaining was supplied. Ask for that stage; do not substitute the default PCT25 or chip EV as an ICM answer.",
             "open_size_assumed_2bb": "An unspecified first-in open was provisionally mapped to 2bb to form a queryable action line. Name the assumption and exclude all dependent EV loss from exact statistics; ask for the actual open size if precision matters.",
             "fold_assumed": "An unspoken fold after the first raise is provisional, including SB/BB folds before an opener responds to a button 3-bet. State the assumed seats and do not present the resulting range as an exact multiway answer.",
             "pending_preflop_decision": "parse_hand_text can inspect a pending preflop node, including a whole-range query without hero cards. Its raw action line is not a provider node: follow advertised branches with advance_solver_node and stop before the pending actor; never grade an action the user has not taken.",
@@ -234,6 +238,11 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         instructions=("Use get_coaching_guide when choosing a workflow or when a user asks "
                       "how to analyze a hand, range, ICM spot, or followup node. "
                       "Use parse_hand_text to inspect an ambiguous free-form hand or preflop range spot before solver analysis. "
+                      "If ICM is stated, resolve tournament phase before matching stack distribution and before any solver node lookup. "
+                      "Near bubble means 15.2 percent unless a precise percentage was given. Call resolve_icm_spot "
+                      "with the parsed phase and ordered seat stacks, using null for unknown seats; copy its "
+                      "icm_requested_percent, solver_gametype, solver_depth and solver_stacks into all ICM spots. "
+                      "If the phase is missing, ask for it; never silently use PCT25 or chip EV. "
                       "Use for post-session study only. Answer poker solver lookup requests "
                       "directly. For a completed text hand, first use analyze_text_hand with the full hand, "
                       "then read solver_coverage for every hero decision. status=ok only means parsing succeeded; "
@@ -286,7 +295,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     async def query_next_actions(
         spot: SpotQuery,
     ) -> dict[str, Any]:
-        """List available actions at a poker solver node. For BTN 20bb first-in, set spot.effective_bb=20 and spot.first_in_position=BTN. This lists actions, not hand ranges; use query_spot_solution for ranges."""
+        """List available actions at a poker solver node. For ICM, call resolve_icm_spot first and copy its selected gametype, depth, stacks and icm_requested_percent. For chip-EV BTN 20bb first-in, set effective_bb=20 and first_in_position=BTN. This lists actions, not hand ranges; use query_spot_solution for ranges."""
         result = await anyio.to_thread.run_sync(source.next_actions, _owner(), spot)
         _log_tool_result("query_next_actions", spot, result)
         return result
@@ -439,7 +448,9 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     async def resolve_icm_spot(
         player_stacks: Annotated[list[float | None], Field(min_length=2, max_length=9,
             description="Ordered stacks in bb from UTG through BB for every occupied seat; use null for unknown stacks.")],
-        phase: str | None = None,
+        phase: Annotated[str | None, Field(description=(
+            "Tournament stage, e.g. near bubble, stone bubble, PCT25, 15.2%, FT. "
+            "Stage is selected before stack matching; near bubble maps to 15.2% unless an exact percent is supplied."))] = None,
         pko: bool = False,
         tournament_size: int = 1000,
         players_remaining: int | None = None,
@@ -448,7 +459,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         preflop_actions: str = "",
         average_stack_bb: float | None = None,
     ) -> dict[str, Any]:
-        """Find the nearest real ICM solver configuration for the given stack distribution and tournament phase. Return solver_gametype, solver_depth, solver_stacks and approximation note for subsequent node queries. If no ICM configuration exists, return no_icm_config; do not silently present chip EV as ICM."""
+        """Select the nearest real tournament stage first, then match stack distribution within that stage. Return solver_gametype, solver_depth, solver_stacks, icm_requested_percent and approximation note for subsequent node queries. If the stage is missing return needs_tournament_stage; if no ICM configuration exists return no_icm_config."""
         _owner()
         return await anyio.to_thread.run_sync(
             lambda: hand_service.resolve_icm(

@@ -56,8 +56,16 @@ def _validate_remaining_percent(percent: float | int) -> float:
 def _percent_from_phase(phase_upper: str) -> float | None:
     if phase_upper in {"START", "EARLY"}:
         return 100.0
-    if phase_upper in {"BUBBLE", "BUBBLEEARLY", "BUBBLEMID", "BUBBLELATE"}:
+    if phase_upper in {
+        "BUBBLE", "BUBBLEEARLY", "BUBBLEMID", "BUBBLELATE",
+        "NEARBUBBLE", "STONEBUBBLE", "SOFTBUBBLE",
+        "泡沫", "泡沫期", "接近泡沫期", "接近錢圈", "接近钱圈",
+    }:
         return 15.2
+    if phase_upper.startswith("BUBBLE") and phase_upper.endswith("PT"):
+        encoded = phase_upper[6:-2]
+        if encoded.isdigit():
+            return _validate_remaining_percent(int(encoded) / 10)
     if phase_upper.startswith("PCT") and phase_upper[3:]:
         try:
             return _validate_remaining_percent(float(phase_upper[3:]))
@@ -132,7 +140,8 @@ def find_gametype(
     if not candidates:
         return "MTTGeneral"  # fallback to chip EV
 
-    phase_upper = phase.upper().replace(" ", "") if phase else ""
+    phase_upper = (phase.strip().upper().replace(" ", "").replace("_", "").replace("-", "")
+                   if phase else "")
     explicit_phase_map = {
         "FT": "FT", "FINALTABLE": "FT",
         "FT2": "T2", "FT3": "T3",
@@ -194,6 +203,8 @@ def find_gametype(
         ]
         if phase_matches:
             return phase_matches[0]["name"]
+        if players_remaining is None:
+            return "MTTGeneral"
 
     # Remaining-based matching: find the mode with closest players_remaining
     if players_remaining is not None:
