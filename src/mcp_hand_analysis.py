@@ -75,15 +75,151 @@ def _split_text(text: str) -> list[str]:
     return split_batch(text)
 
 
-def _format_solution(solution: dict, position: str, hand: str | None) -> dict:
-    from gto_formatter import format_action_summary, format_hand_detail, format_range_overview
+def _solver_actions(solution: dict) -> list[dict]:
+    """Expose advertised sizes and aggregate frequencies without prose parsing."""
+    actions = []
+    for row in solution.get("action_solutions") or []:
+        action = row.get("action") or {}
+        try:
+            betsize = float(action["betsize"]) if action.get("betsize") is not None else None
+            fraction = (float(action["betsize_by_pot"])
+                        if action.get("betsize_by_pot") is not None else None)
+        except (TypeError, ValueError):
+            betsize, fraction = None, None
+        actions.append({"code": action.get("code"), "betsize_bb": betsize,
+                        "pot_fraction": fraction,
+                        "display_name": action.get("display_name"),
+                        "frequency": row.get("total_frequency"),
+                        "combos": row.get("total_combos")})
+    return actions
 
-    answer = {"summary": format_action_summary(solution)}
+
+def _format_solution(solution: dict, position: str, hand: str | None) -> dict:
+    from gto_formatter import format_action_summary, format_hand_detail, format_range_by_action
+
+    answer = {"summary": format_action_summary(solution),
+              "range": format_range_by_action(solution, position),
+              "actions": _solver_actions(solution)}
     if hand:
         answer["hand_strategy"] = format_hand_detail(solution, hand, position)
-    else:
-        answer["range"] = format_range_overview(solution, position)
     return answer
+
+
+def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool:
+    """Check exact combo occupancy before presenting a node as hand evidence."""
+    from gto_formatter import (combo_index_for_hand, normalize_hand_name,
+                               _combo_idx_in_player_range)
+
+    player = next((item for item in solution.get("players_info", [])
+                   if item.get("player", {}).get("position") == position), None)
+    if not player:
+        return False
+    range_weights = player.get("range") or []
+    combo_index = combo_index_for_hand(hand)
+    if len(range_weights) == 1326 and combo_index is not None:
+        return not _combo_idx_in_player_range(solution, position, combo_index)
+    if len(range_weights) == 169:
+        hand_row = (player.get("simple_hand_counters") or {}).get(
+            normalize_hand_name(hand))
+        if hand_row is not None:
+            return float(hand_row.get("total_frequency") or 0) < 1e-12
+    return False
+
+
+def _solver_coverage(rows: list[dict], parsed_hand: dict,
+                     depth_escalation: dict | None = None,
+                     evaluator: Callable[[str, str], dict] | None = None) -> list[dict]:
+    """Turn grader evidence into an explicit status for every hero decision."""
+    from spot_taxonomy import walk_spots_from_parsed
+
+    try:
+        recorded = {(spot["street"], spot["decision_idx"]): spot
+                    for spot in walk_spots_from_parsed(parsed_hand)}
+    except (KeyError, TypeError, ValueError):
+        recorded = {}
+    street_boards = {}
+    board = ""
+    for street, source in zip(("flop", "turn", "river"),
+                              parsed_hand.get("streets") or []):
+        board = ((source.get("board") or source.get("cards") or source.get("card") or "")
+                 if street == "flop" else
+                 board + (source.get("card") or source.get("cards") or ""))
+        street_boards[street] = board
+    evaluations = {}
+    hero_hand = parsed_hand.get("hero_hand")
+    if evaluator and hero_hand:
+        for street, cards in street_boards.items():
+            try:
+                evaluations[street] = evaluator(hero_hand, cards)
+            except (ValueError, KeyError, TypeError):
+                evaluations[street] = None
+    coverage = []
+    for row in rows:
+        street = row.get("street")
+        index = row.get("decision_idx")
+        spot = recorded.get((street, index), {})
+        flags = row.get("approx_flags") or []
+        reason = next((flag.split(":", 1)[1] for flag in flags
+                       if flag.startswith("unsolved:")), None)
+        status = (reason if reason else
+                  "ungraded" if row.get("ev_loss_bb") is None else
+                  "approximate" if row.get("excluded") else "solved")
+        retry_flag = next((flag for flag in flags if flag.startswith((
+            "depth_escalated:", "depth_escalation_offrange:",
+            "depth_escalation_no_solution:"))), None)
+        retry_depth = (float(retry_flag.split(":", 1)[1]) if retry_flag else
+                       (depth_escalation or {}).get("depth_bb") if
+                       "depth_escalation_failed" in flags else None)
+        retry_result = ("solved" if retry_flag and retry_flag.startswith("depth_escalated:")
+                        else "offrange" if retry_flag and retry_flag.startswith(
+                            "depth_escalation_offrange:")
+                        else "no_solution" if retry_flag and retry_flag.startswith(
+                            "depth_escalation_no_solution:")
+                        else "failed" if "depth_escalation_failed" in flags else None)
+        params = row.get("solver_params") or {}
+        solver_spot = None
+        if params:
+            solver_spot = {key: params.get(key, "") for key in (
+                "gametype", "stacks", "preflop_actions", "board",
+                "flop_actions", "turn_actions", "river_actions")}
+            solver_spot["effective_bb"] = parsed_hand.get("effective_bb")
+            solver_spot["solver_depth"] = params.get("depth")
+        recorded_action = row.get("recorded_action") or spot.get("hero_action_raw")
+        recorded_size = row.get("recorded_size_bb")
+        if recorded_size is None:
+            recorded_size = spot.get("hero_size")
+        if recorded_size is None and isinstance(recorded_action, str) and recorded_action.startswith("R"):
+            try:
+                recorded_size = float(recorded_action[1:])
+            except ValueError:
+                pass
+        solver_action = row.get("solver_action") or row.get("taken_code")
+        try:
+            solver_size = (float(solver_action[1:]) if isinstance(solver_action, str)
+                           and solver_action.startswith("R") else None)
+        except (TypeError, ValueError):
+            solver_size = None
+        coverage.append({
+            "street": street, "decision_index": index,
+            "board": street_boards.get(street),
+            "hero_hand_eval": evaluations.get(street),
+            "status": status, "reason": reason,
+            "solver_gametype": row.get("gametype"),
+            "solver_spot": solver_spot,
+            "recorded_action": recorded_action,
+            "recorded_size_bb": recorded_size,
+            "solver_action": solver_action,
+            "solver_size_bb": solver_size,
+            "best_solver_action": row.get("best_code"),
+            "ev_loss_bb": row.get("ev_loss_bb") if status == "solved" else None,
+            "approximate_ev_loss_bb": (row.get("ev_loss_bb") if status == "approximate"
+                                        else None),
+            "approximation_flags": flags,
+            "retry_depth_bb": retry_depth,
+            "retry_result": retry_result,
+            "depth_retry_trace": row.get("depth_retry_trace") or [],
+        })
+    return coverage
 
 
 class HandAnalysisService:
@@ -137,29 +273,83 @@ class HandAnalysisService:
         parsed_hand = json.loads(parsed) if isinstance(parsed, str) else parsed
         nodes = []
         for decision in entry.get("dec_rows") or []:
-            nodes.append({key: decision.get(key) for key in (
+            node = {key: decision.get(key) for key in (
                 "street", "decision_idx", "gametype", "strategy_context",
                 "confidence", "approx_flags", "excluded", "taken_code",
-                "best_code", "ev_loss_bb",
-            )})
-        icm_fallback = parsed_hand.get("tournament_type") == "icm" and any(
-            node.get("street") == "preflop" and node.get("gametype") in _CHIPEV_MTT
-            for node in nodes
+                "best_code", "ev_loss_bb", "solver_params", "solver_action",
+                "recorded_action",
+                "recorded_size_bb",
+            )}
+            if node["excluded"]:
+                node["ev_loss_bb"] = None
+            nodes.append(node)
+        coverage = _solver_coverage(entry.get("dec_rows") or [], parsed_hand,
+                                    entry.get("depth_escalation"), self.evaluator)
+        coverage_by_key = {(item["street"], item["decision_index"]): item
+                           for item in coverage}
+        decisions = []
+        for decision in entry.get("decisions") or []:
+            displayed = dict(decision)
+            covered = coverage_by_key.get((displayed.get("street"), displayed.get("idx")))
+            if covered and covered["status"] != "solved":
+                displayed["ev_loss"] = None
+                displayed["solver_avatar_only"] = covered["status"] == "approximate"
+            decisions.append(displayed)
+        solved_count = sum(item["status"] == "solved" for item in coverage)
+        grading_status = ("no_decisions" if not coverage else
+                          "complete" if solved_count == len(coverage) else
+                          "partial" if any(item["status"] in {"solved", "approximate"}
+                                           for item in coverage) else "ungraded")
+        icm_resolution = entry.get("icm_resolution") or {}
+        icm_requested = parsed_hand.get("tournament_type") == "icm"
+        icm_fallback = icm_requested and (
+            icm_resolution.get("gametype") in _CHIPEV_MTT or any(
+                node.get("street") == "preflop"
+                and node.get("gametype") in _CHIPEV_MTT
+                for node in nodes
+            )
         )
+        selected_icm_type = icm_resolution.get("gametype")
+        icm_applied = (icm_requested and not icm_fallback
+                       and selected_icm_type is not None
+                       and selected_icm_type not in _CHIPEV_MTT)
+        first_solver_spot = next((item["solver_spot"] for item in coverage
+                                  if item.get("solver_spot")), {})
+        stack_context = {
+            "effective_bb": parsed_hand.get("effective_bb"),
+            "provided_stacks_bb": (icm_resolution.get("user_stacks")
+                                   or parsed_hand.get("player_stacks")),
+            "solver_stacks_bb": icm_resolution.get("solver_stacks"),
+            "solver_gametype": (icm_resolution.get("gametype")
+                                or first_solver_spot.get("gametype")),
+            "solver_depth": (icm_resolution.get("depth")
+                             or first_solver_spot.get("solver_depth")),
+            "approximation_note": icm_resolution.get("approximation_note"),
+            "icm_requested": icm_requested, "icm_applied": icm_applied,
+        }
+        warnings = []
+        if icm_fallback:
+            warnings.append("Requested ICM but no matching ICM solver configuration was available; "
+                            "preflop result uses chip EV. Do not present it as ICM strategy.")
+        if grading_status != "complete":
+            warnings.append("A parsed hand does not imply solver coverage. Only status=solved "
+                            "nodes support exact solver conclusions; approximate nodes "
+                            "require their flags, and ungraded streets have no solver verdict.")
         return {
             "status": "ok", "persistence": "none", "echo": entry.get("echo"),
             "parsed_hand": parsed_hand,
-            "decisions": entry.get("decisions") or [],
+            "decisions": decisions,
             "decision_nodes": nodes,
+            "solver_context": "icm" if icm_applied else "chip_ev",
+            "grading_status": grading_status,
+            "solver_coverage": coverage,
+            "stack_context": stack_context,
+            "depth_escalation": entry.get("depth_escalation"),
             "repairs": entry.get("repairs") or [],
             "validation_soft": entry.get("validation_soft") or [],
             "multiway_projection": entry.get("multiway_projection"),
             "icm_fallback_to_chipev": icm_fallback,
-            "solver_context_warning": (
-                "Requested ICM but no matching ICM solver configuration was available; "
-                "preflop result uses chip EV. Do not present it as ICM strategy."
-                if icm_fallback else None
-            ),
+            "solver_context_warning": " ".join(warnings) if warnings else None,
             "review_url": entry.get("review_url"),
             "review_urls": entry.get("review_urls"),
         }
@@ -267,11 +457,16 @@ class HandAnalysisService:
             return answer
         position = position or solution.get("game", {}).get("active_position")
         answer["position"] = position
+        offrange = bool(hand and position and _hand_outside_solver_range(
+            solution, position, hand))
         try:
-            answer.update(self.solution_formatter(solution, position, hand))
+            answer.update(self.solution_formatter(
+                solution, position, None if offrange else hand))
         except Exception as exc:
             return {**answer, "status": "format_failed", "error_type": type(exc).__name__}
-        answer["status"] = "ok"
+        answer["status"] = "offrange" if offrange else "ok"
+        if offrange:
+            answer["reason"] = "exact_hand_outside_node_range"
         return answer
 
     def evaluate(self, hand: str, board: str = "") -> dict:

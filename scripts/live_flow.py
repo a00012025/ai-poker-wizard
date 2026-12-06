@@ -175,6 +175,10 @@ def split_batch(text: str) -> list[str]:
     for line in text.splitlines():
         if _is_noise(line):
             continue
+        if not blocks and not _is_header(line):
+            # A natural-language question before the first hand is context,
+            # not a phantom hand. Street lines still belong to a prior header.
+            continue
         if (blocks and len(blocks[-1]) == 1
                 and _is_stage_preamble(blocks[-1][0])
                 and _is_header(line) and not _starts_stack_header(line)
@@ -2492,45 +2496,69 @@ def _next_depth_up(effective_bb: float) -> float | None:
 
 
 def grade_hand_with_escalation(hand: dict) -> tuple[dict, set, dict]:
-    """Grade at the hand's depth and honestly track one-depth escalation.
+    """Grade at the hand's depth and try at most two higher solver depths.
 
-    Returns ``(devmap, escalated_keys, escalation_state)``. ``escalated_keys``
-    are nodes rescued at the higher depth. ``escalation_state`` distinguishes
-    no attempt, successful attempt that still returned offrange, and raised
-    attempt; the renderer must not imply an attempted offrange retry when the
-    retry call failed before producing solver data.
+    Returns ``(devmap, escalated_keys, escalation_state)``. The state records
+    each attempted depth and per-node outcome so callers can distinguish a
+    solved approximation from offrange, no_solution, and provider failure.
     """
     base = grade_hand(hand)
-    offrange = {k for k, d in base.items()
-                if d.get("ungraded") and d.get("reason") == "offrange"}
+    pending = {k for k, d in base.items()
+               if d.get("ungraded") and d.get("reason") in {"offrange", "no_solution"}
+               and (hand.get("tournament_type") != "icm" or k[0] != "preflop")}
     state = {
         "attempted": False, "failed": False, "depth": None,
         "failed_keys": set(), "offrange_after_attempt_keys": set(),
+        "no_solution_after_attempt_keys": set(),
+        "attempted_depths_bb": [], "rescued_depths": {}, "retry_trace": {},
     }
-    if not offrange:
-        return base, set(), state
-    up = _next_depth_up(float(hand.get("effective_bb") or 0))
-    if up is None:
-        return base, set(), state
-    state["attempted"] = True
-    state["depth"] = int(up)
-    h2 = {**hand, "effective_bb": up}
-    try:
-        esc = grade_hand(h2)
-    except Exception as exc:
-        log.warning("live depth escalation failed at %sbb: %s", up, exc,
-                    exc_info=True)
-        state["failed"] = True
-        state["failed_keys"] = set(offrange)
+    if not pending:
         return base, set(), state
     rescued: set = set()
-    for k in offrange:
-        d2 = esc.get(k)
-        if d2 is not None and not d2.get("ungraded"):
-            base[k] = d2
-            rescued.add(k)
-        elif d2 is not None and d2.get("reason") == "offrange":
-            state["offrange_after_attempt_keys"].add(k)
+    current_depth = float(hand.get("effective_bb") or 0)
+    for _ in range(2):
+        if not pending:
+            break
+        up = _next_depth_up(current_depth)
+        if up is None:
+            break
+        state["attempted"] = True
+        state["depth"] = int(up)
+        state["attempted_depths_bb"].append(float(up))
+        h2 = {**hand, "effective_bb": up}
+        try:
+            esc = grade_hand(h2)
+        except Exception as exc:
+            log.warning("live depth escalation failed at %sbb: %s", up, exc,
+                        exc_info=True)
+            state["failed"] = True
+            state["failed_keys"] = set(pending)
+            for key in pending:
+                state["retry_trace"].setdefault(key, []).append(
+                    {"depth_bb": float(up), "status": "failed"})
+            break
+        next_pending = set()
+        for key in pending:
+            retry = esc.get(key)
+            if retry is not None and not retry.get("ungraded"):
+                base[key] = retry
+                rescued.add(key)
+                state["rescued_depths"][key] = float(up)
+                status = "solved"
+            else:
+                status = (retry or {}).get("reason", "missing")
+                if status in {"offrange", "no_solution"}:
+                    next_pending.add(key)
+            state["retry_trace"].setdefault(key, []).append(
+                {"depth_bb": float(up), "status": status})
+        pending = next_pending
+        current_depth = float(up)
+    for key in pending:
+        trace = state["retry_trace"].get(key) or []
+        if trace and trace[-1]["status"] == "offrange":
+            state["offrange_after_attempt_keys"].add(key)
+        elif trace and trace[-1]["status"] == "no_solution":
+            state["no_solution_after_attempt_keys"].add(key)
     return base, rescued, state
 
 
@@ -2552,6 +2580,17 @@ def _sizing_snap(taken_code: str, requested) -> bool:
         return req > 0 and abs(req - snap) / req > 0.25
     except (TypeError, ValueError, IndexError):
         return False
+
+
+def _recorded_size(spot: dict) -> float | None:
+    value = spot.get("hero_size")
+    if value is None:
+        code = spot.get("hero_action_raw") or ""
+        value = code[1:] if code.startswith("R") else None
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _display_taken_label(dev: dict, spot: dict) -> str | None:
@@ -2625,8 +2664,11 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
                   else round(max(0.6, 1.0 - 0.1 * n_repairs), 2))
     escalation_state = escalation_state or {}
     escalation_depth = escalation_state.get("depth")
+    rescued_depths = escalation_state.get("rescued_depths") or {}
+    retry_traces = escalation_state.get("retry_trace") or {}
     escalation_failed_keys = escalation_state.get("failed_keys") or set()
     escalation_offrange_keys = escalation_state.get("offrange_after_attempt_keys") or set()
+    escalation_no_solution_keys = escalation_state.get("no_solution_after_attempt_keys") or set()
     icm_params = hand.get("_icm_params") if hand.get("tournament_type") == "icm" else None
     icm_active = bool(icm_params and icm_params.get("gametype") not in
                       {"MTTGeneral", "MTTMRonlyGeneral"})
@@ -2644,6 +2686,10 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
 
     for spot in spots:
         key = (spot["street"], spot["decision_idx"])
+        rescue_depth = rescued_depths.get(key, escalation_depth)
+        large_depth_gap = bool(
+            key in escalated_keys and depth > 0 and rescue_depth
+            and abs(float(rescue_depth) - depth) / depth > 0.25)
         dev = devmap.get(key)
         forced_unsolved_reason = None
         if icm_active and spot["street"] == "preflop":
@@ -2658,12 +2704,16 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             flags = ["chipev_grading", "live_phase_unknown"]
         flags.extend(f"parse:{flag}" for flag in parse_flags)
         if key in escalated_keys:
-            flags.append(f"depth_escalated:{int(escalation_depth or _next_depth_up(float(hand.get('effective_bb') or 0)) or 0)}")
+            flags.append(f"depth_escalated:{int(rescue_depth or _next_depth_up(float(hand.get('effective_bb') or 0)) or 0)}")
+            if large_depth_gap:
+                flags.append("depth_escalation_large_gap")
         elif key in escalation_failed_keys:
             flags.append("depth_escalation_failed")
         elif key in escalation_offrange_keys:
             flags.append(f"depth_escalation_offrange:{int(escalation_depth or 0)}")
-        excluded = bool(parse_flags)
+        elif key in escalation_no_solution_keys:
+            flags.append(f"depth_escalation_no_solution:{int(escalation_depth or 0)}")
+        excluded = bool(parse_flags) or large_depth_gap
         ev_loss = taken = best = taken_freq = None
         if abs(depth - nearest_depth(depth)) > 3.0:
             flags.append("depth_snap_gap")
@@ -2682,6 +2732,9 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             forced_unsolved_reason = "multiway_structure_recast"
             dev = None
             excluded = True
+        solver_params = (dev or {}).get("solver_params")
+        solver_action = ((dev or {}).get("normalized_action")
+                         or (dev or {}).get("hero_action"))
         if spot["street"] != "preflop" and hand.get("_multiway_unresolved"):
             flags.append("multiway_unresolved")
         if parse_flags:
@@ -2702,20 +2755,24 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             taken_freq = dev.get("hero_freq")
             if "ev_loss" in dev:
                 ev_loss = round(float(dev["ev_loss"]), 4)
-                total_loss += max(ev_loss, 0.0)
             else:
                 flags.append("no_ev")
                 excluded = True
                 if taken_freq is not None and taken_freq <= 0:
                     flags.append("off_tree_action")
-            if spot["street"] != "preflop" and _sizing_snap(taken, spot.get("hero_size")):
-                flags.append("sizing_snap")
+        if not parse_flags and solver_action and _sizing_snap(
+                solver_action, _recorded_size(spot)):
+            flags.append("sizing_snap")
+            excluded = True
+
+        if ev_loss is not None and not excluded:
+            total_loss += max(ev_loss, 0.0)
 
         from solver_tree_policy import select_mtt_analysis_gametype
         solver_hand = training_hand if spot["street"] != "preflop" else hand
         chip_gametype = select_mtt_analysis_gametype(
             "MTTGeneral", float(
-                escalation_depth if key in escalated_keys and escalation_depth
+                rescue_depth if key in escalated_keys and rescue_depth
                 else solver_hand.get("effective_bb") or depth),
             preflop_actions=solver_hand.get("preflop_actions") or "",
             players_at_table=int(solver_hand.get("players_at_table") or npl),
@@ -2739,6 +2796,11 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             ),
             "confidence": parse_conf,
             "approx_flags": flags, "excluded": excluded, "played_at": played_at,
+            "recorded_action": spot.get("hero_action_raw"),
+            "recorded_size_bb": _recorded_size(spot),
+            "solver_action": solver_action,
+            "solver_params": solver_params,
+            "depth_retry_trace": retry_traces.get(key) or [],
             "spot_category": spot["category"], "spot_leaf": spot["leaf"],
             "spot_keys": spot["keys"], "hero_cat": spot["hero_cat"],
             "villain_cat": spot["villain_cat"], "ip_oop": spot["ip_oop"],
@@ -3095,6 +3157,18 @@ def process_batch(text: str, date_str: str | None = None,
             hand["_repairs"] = repairs   # audit trail into ledger parsed_json
         if hand.get("_multiway_projection"):
             entry["multiway_projection"] = hand["_multiway_projection"]
+        entry["depth_escalation"] = {
+            "attempted": bool(escalation_state.get("attempted")),
+            "depth_bb": escalation_state.get("depth"),
+            "attempted_depths_bb": escalation_state.get("attempted_depths_bb") or [],
+            "failed": bool(escalation_state.get("failed")),
+        }
+        if hand.get("_icm_params"):
+            icm = hand["_icm_params"]
+            entry["icm_resolution"] = {key: icm.get(key) for key in (
+                "gametype", "depth", "stacks", "approximation_note",
+                "user_stacks", "solver_stacks", "solver_average_bb",
+            )}
         hand_row, dec_rows = build_hand_rows(hand, hand_id, played_at, block, devmap,
                                              escalated_keys, escalation_state)
         entry["ok"] = True

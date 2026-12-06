@@ -599,6 +599,33 @@ def test_format_hand_detail_omits_class_fallback_for_zero_reach_exact_combo():
     assert_not_in("Range 頻率", text)
 
 
+def test_format_hand_detail_uses_169_class_for_preflop_exact_cards():
+    """A preflop 169-class solution represents Kh8s through K8o."""
+    from gto_formatter import format_hand_detail
+
+    counters = {"K8o": {
+        "total_combos_available": 12.0, "total_combos": 12.0,
+        "total_frequency": 1.0, "hand_ev": 0.314,
+        "actions_total_frequencies": {"C": 1.0, "R10.3": 0.0},
+        "actions_total_combos": {"C": 12.0, "R10.3": 0.0},
+    }}
+    sol = {
+        "game": {"board": ""},
+        "players_info": [{"player": {"position": "BB"},
+                          "range": [1.0] * 169,
+                          "simple_hand_counters": counters}],
+        "action_solutions": [{"action": {"code": "C", "display_name": "CALL"},
+                              "total_frequency": 1.0},
+                             {"action": {"code": "R10.3", "display_name": "RAISE",
+                                         "betsize": "10.3"}, "total_frequency": 0.0}],
+    }
+    detail = format_hand_detail(sol, "Kh8s", "BB")
+    assert_in("K8o", detail)
+    assert_in("169", detail)
+    assert_in("100.0%", detail)
+    assert_not_in("Exact combo 在此 solver node 沒有可用", detail)
+
+
 def test_pot_pct_action_matching():
     """API: find_closest_action_by_pot_pct matches by pot percentage, not absolute bb."""
     from gto_api import get_next_actions, find_closest_action, find_closest_action_by_pot_pct

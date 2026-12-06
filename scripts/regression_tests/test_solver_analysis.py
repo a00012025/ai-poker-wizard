@@ -1139,6 +1139,54 @@ def test_normalize_preflop_raise_never_snaps_to_complete():
     assert_eq(code, "R3.5")
 
 
+def test_nonallin_turn_bet_never_snaps_to_terminal_allin(monkeypatch):
+    """45bb squeeze: a 14bb turn bet must not create a fictitious all-in river."""
+    import hh_deviation_check as hd
+
+    calls = []
+    def actions(**_params):
+        return {"next_actions": {"available_actions": [
+            {"action": {"code": "X", "betsize": "0", "allin": False}},
+            {"action": {"code": "R11.95", "betsize": "11.95",
+                        "betsize_by_pot": "0.25", "allin": False}},
+            {"action": {"code": "RAI", "betsize": "27.75",
+                        "betsize_by_pot": "0.58", "allin": True}},
+        ]}}
+
+    def solution(**params):
+        calls.append(params)
+        return None
+
+    monkeypatch.setattr(hd, "get_next_actions", actions)
+    monkeypatch.setattr(hd, "get_spot_solution", solution)
+    monkeypatch.setattr(hd, "_normalize_preflop_action", lambda code, *_a, **_k: code)
+    hand = {
+        "players_at_table": 8, "effective_bb": 45,
+        "hero_position": "BB", "hero_hand": "Kh8s",
+        "preflop_actions": "F-F-F-F-F-R2-C-R7-F-C",
+        "streets": [
+            {"board": "5s8c2c", "actions": [
+                {"position": "SB", "action": "X"},
+                {"position": "BB", "action": "R8", "size": 8,
+                 "pot_fraction": 0.5},
+                {"position": "SB", "action": "C"}]},
+            {"card": "7s", "actions": [
+                {"position": "SB", "action": "X"},
+                {"position": "BB", "action": "R14", "size": 14,
+                 "pot_fraction": 0.42},
+                {"position": "SB", "action": "C"}]},
+            {"card": "Td", "actions": [
+                {"position": "SB", "action": "X"},
+                {"position": "BB", "action": "X"}]},
+        ],
+    }
+    deviations = hd.check_hand(hand, emit_ungraded=True)
+    river = next(d for d in deviations if d["street"] == "river")
+    assert river["solver_params"]["turn_actions"] == "X-R11.95-C"
+    turn = next(d for d in deviations if d["street"] == "turn")
+    assert turn["normalized_action"] == "R11.95"
+
+
 def test_best_in_mix_excludes_zero_frequency_noise():
     """Recommendation + EV loss must be measured against actions the solver
     actually plays (freq >= 1%), not a 0%-frequency high-EV noise size.

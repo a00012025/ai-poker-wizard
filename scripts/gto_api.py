@@ -401,6 +401,26 @@ def find_closest_action_by_pot_fraction(
     return find_closest_action_postflop(available_actions, target * 100.0)
 
 
+def find_closest_nonallin_postflop_action(
+        available_actions: list[dict], target_size: float,
+        pot_fraction: float | None = None) -> str | None:
+    """Map an explicitly non-all-in bet without changing its terminal state.
+
+    A pot-fraction match may be numerically closer to the tree's all-in branch
+    even though the recorded hand continues to another street. A non-all-in
+    source action can only use non-all-in raise/bet branches; if none exists,
+    the caller must mark the node off tree instead of inventing an all-in.
+    """
+    choices = [entry for entry in available_actions
+               if str(entry.get("action", {}).get("code", "")).startswith("R")
+               and not entry.get("action", {}).get("allin")]
+    if not choices:
+        return None
+    if pot_fraction is not None:
+        return find_closest_action_by_pot_fraction(choices, pot_fraction)
+    return find_closest_action_postflop(choices, target_size)
+
+
 def find_closest_action_postflop(available_actions: list[dict], target_size: float) -> str:
     """Find closest postflop action, auto-detecting percentage-based sizes.
 

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.mcp_hand_analysis import HandAnalysisService, _run_with_owner_session
+from src.mcp_hand_analysis import HandAnalysisService, _format_solution, _run_with_owner_session
 
 
 def test_text_analysis_reuses_live_pipeline_and_preserves_followup_context():
@@ -50,6 +50,17 @@ def test_text_analysis_refuses_multiple_hands_before_solver_call():
     assert answer["status"] == "invalid_input"
 
 
+def test_text_analysis_accepts_question_preamble_before_one_hand():
+    from live_flow import split_batch
+
+    full_message = ("那這手大盲 3b pot 打的如何？\n\n"
+                    "Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n\n"
+                    "5s8c2c x b8 call\n\n7s x b14 call\n\nTd x x")
+    blocks = split_batch(full_message)
+    assert len(blocks) == 1
+    assert blocks[0].startswith("Eff 45bb")
+
+
 def test_text_analysis_marks_icm_to_chipev_fallback_explicitly():
     result = {"hands": [{
         "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
@@ -66,6 +77,29 @@ def test_text_analysis_marks_icm_to_chipev_fallback_explicitly():
     assert "ICM" in answer["solver_context_warning"]
 
 
+def test_text_analysis_exposes_icm_stack_mapping_and_approximation():
+    result = {"hands": [{
+        "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
+            "decision_idx": 0, "gametype": "MTTGeneral_ICM_FT", "excluded": False,
+            "ev_loss_bb": 0.02, "approx_flags": ["icm_stack_approximation"]}],
+        "icm_resolution": {"gametype": "MTTGeneral_ICM_FT", "depth": "45.125",
+            "stacks": "50.125-45.125-30.125", "user_stacks": [50, 45, 30],
+            "solver_stacks": [50, 45, 30],
+            "approximation_note": "Solver 籌碼: 50 / 45 / 30"},
+        "hand_row": {"parsed_json": json.dumps({"tournament_type": "icm",
+            "effective_bb": 45, "hero_position": "BB", "player_stacks": [50, 45, 30]})},
+    }]}
+    service = HandAnalysisService(
+        text_analyzer=lambda *_a, **_kw: result,
+        session_runner=lambda _owner, call: call(), splitter=lambda text: [text],
+    )
+    answer = service.analyze_text("42", "FT stacks ...")
+    assert answer["solver_context"] == "icm"
+    assert answer["stack_context"]["provided_stacks_bb"] == [50, 45, 30]
+    assert answer["stack_context"]["solver_stacks_bb"] == [50, 45, 30]
+    assert "Solver 籌碼" in answer["stack_context"]["approximation_note"]
+
+
 def test_text_analysis_marks_no_limp_chipev_as_icm_fallback():
     result = {"hands": [{
         "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
@@ -79,6 +113,84 @@ def test_text_analysis_marks_no_limp_chipev_as_icm_fallback():
     answer = service.analyze_text("42", "FT 20bb BTN A7o")
     assert answer["icm_fallback_to_chipev"] is True
     assert "chip EV" in answer["solver_context_warning"]
+
+
+def test_text_analysis_distinguishes_parsed_hand_from_street_solver_coverage():
+    parsed = {
+        "effective_bb": 45, "hero_position": "BB", "hero_hand": "Kh8s",
+        "preflop_actions": "F-F-F-F-F-R2-C-R7-F-C",
+        "streets": [
+            {"board": "5s8c2c", "actions": [{"position": "SB", "action": "X"},
+                                           {"position": "BB", "action": "R8", "size": 8},
+                                           {"position": "SB", "action": "C"}]},
+            {"card": "7s", "actions": [{"position": "SB", "action": "X"},
+                                         {"position": "BB", "action": "R14", "size": 14},
+                                         {"position": "SB", "action": "C"}]},
+            {"card": "Td", "actions": [{"position": "SB", "action": "X"},
+                                         {"position": "BB", "action": "X"}]},
+        ],
+    }
+    rows = [
+        {"street": "preflop", "decision_idx": 0, "gametype": "MTTGeneral",
+         "taken_code": "R10.3", "best_code": "C", "ev_loss_bb": 0.071,
+         "excluded": True, "approx_flags": ["sizing_snap"],
+         "solver_params": {"gametype": "MTTGeneral", "depth": 50.125,
+                           "preflop_actions": "F-F-F-F-F-R2.3-C", "stacks": ""}},
+        {"street": "flop", "decision_idx": 0, "gametype": "MTTGeneral",
+         "excluded": True, "approx_flags": ["unsolved:offrange"]},
+        {"street": "turn", "decision_idx": 0, "gametype": "MTTGeneral",
+         "excluded": True, "approx_flags": ["unsolved:offrange", "depth_escalation_no_solution:60"]},
+        {"street": "river", "decision_idx": 0, "gametype": "MTTGeneral",
+         "excluded": True, "approx_flags": ["unsolved:no_solution"]},
+    ]
+    service = HandAnalysisService(
+        text_analyzer=lambda *_a, **_kw: {"hands": [{"ok": True,
+            "hand_row": {"parsed_json": json.dumps(parsed)}, "dec_rows": rows,
+            "decisions": [{"street": row["street"], "idx": 0,
+                           "ev_loss": row.get("ev_loss_bb")}
+                          for row in rows]}]},
+        session_runner=lambda _owner, call: call(), splitter=lambda text: [text],
+    )
+    answer = service.analyze_text("42", "Eff 45bb ...")
+    assert answer["status"] == "ok"
+    assert answer["solver_context"] == "chip_ev"
+    assert answer["stack_context"]["solver_gametype"] == "MTTGeneral"
+    assert answer["stack_context"]["solver_depth"] == 50.125
+    assert answer["grading_status"] == "partial"
+    assert [item["status"] for item in answer["solver_coverage"]] == [
+        "approximate", "offrange", "offrange", "no_solution"]
+    assert answer["solver_coverage"][2]["retry_depth_bb"] == 60
+    assert answer["solver_coverage"][2]["retry_result"] == "no_solution"
+    assert answer["solver_coverage"][0]["recorded_action"] == "R7"
+    assert answer["solver_coverage"][0]["solver_action"] == "R10.3"
+    assert answer["solver_coverage"][0]["solver_spot"]["preflop_actions"] == "F-F-F-F-F-R2.3-C"
+    assert answer["solver_coverage"][0]["recorded_size_bb"] == 7
+    assert answer["solver_coverage"][0]["solver_size_bb"] == 10.3
+    assert answer["solver_coverage"][1]["hero_hand_eval"]["made_hand"] == "top_pair"
+    assert answer["solver_coverage"][1]["hero_hand_eval"]["draws"] == []
+    assert answer["solver_coverage"][2]["hero_hand_eval"]["made_hand"] == "top_pair"
+    assert answer["solver_coverage"][3]["hero_hand_eval"]["made_hand"] == "second_pair"
+    assert answer["decisions"][0]["ev_loss"] is None
+    assert answer["decision_nodes"][0]["ev_loss_bb"] is None
+    assert answer["solver_coverage"][0]["approximate_ev_loss_bb"] == 0.071
+    assert "solver" in answer["solver_context_warning"].lower()
+
+
+def test_format_solution_returns_range_and_exact_hand_together(monkeypatch):
+    import gto_formatter
+
+    monkeypatch.setattr(gto_formatter, "format_action_summary", lambda _s: "Raise 10.3bb")
+    monkeypatch.setattr(gto_formatter, "format_hand_detail", lambda _s, _h, _p: "K8o: Call 100%")
+    monkeypatch.setattr(gto_formatter, "format_range_by_action", lambda _s, _p: "10.3bb range")
+    answer = _format_solution({"action_solutions": [{
+        "action": {"code": "R10.3", "betsize": "10.3",
+                   "betsize_by_pot": "1.56", "display_name": "RAISE"},
+        "total_frequency": 0.1, "total_combos": 13}]}, "BB", "Kh8s")
+    assert answer == {"summary": "Raise 10.3bb", "hand_strategy": "K8o: Call 100%",
+                      "range": "10.3bb range", "actions": [{
+                          "code": "R10.3", "betsize_bb": 10.3,
+                          "pot_fraction": 1.56, "frequency": 0.1,
+                          "combos": 13, "display_name": "RAISE"}]}
 
 
 def test_text_analysis_does_not_expose_provider_exception_text():
@@ -193,6 +305,32 @@ def test_query_decision_missing_solution_is_not_invented():
     answer = service.query_decision("42", {}, "turn")
     assert answer["status"] == "no_solution"
     assert answer["followup_spot"]["solver_depth"] == 20.125
+
+
+def test_query_decision_marks_exact_combo_offrange_even_when_node_exists():
+    from hand_validator import Report
+
+    solution = {"players_info": [{"player": {"position": "BB"},
+                                  "range": [0.0] * 1326}],
+                "game": {"board": "5s8c2c"}}
+    service = HandAnalysisService(
+        validator=lambda _hand: Report(ok=True),
+        structured_analyzer=lambda _hand: {
+            "depth": 50.125,
+            "hero_spots": [{"street": "flop", "params": {
+                "gametype": "MTTGeneral", "depth": 50.125,
+                "preflop_actions": "F-F-F-F-F-R2.3-C-R10.3-F-C",
+                "board": "5s8c2c", "flop_actions": "X"},
+                "solver_hero_pos": "BB"}],
+            "solutions": [solution],
+        },
+        solution_formatter=lambda *_a: {"summary": "node summary", "range": "BB range"},
+        session_runner=lambda _owner, call: call(),
+    )
+    answer = service.query_decision("42", {"effective_bb": 45}, "flop", 1, "Kh8s")
+    assert answer["status"] == "offrange"
+    assert answer["range"] == "BB range"
+    assert "hand_strategy" not in answer
 
 
 def test_query_decision_labels_icm_postflop_chip_ev_context():

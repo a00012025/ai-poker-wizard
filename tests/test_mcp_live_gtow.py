@@ -116,6 +116,54 @@ def test_no_solution_reports_resolved_family_for_debugging():
     assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
 
 
+def test_strategy_marks_exact_postflop_combo_outside_solver_range(monkeypatch):
+    import gto_formatter
+
+    monkeypatch.setattr(gto_formatter, "format_action_summary", lambda _s: "node summary")
+    monkeypatch.setattr(gto_formatter, "format_hand_detail", lambda *_a: "K8o strategy")
+    data = {"game": {"active_position": "BB", "board": "5s8c2c",
+                     "current_street": {"type": "flop"}},
+            "action_solutions": [],
+            "players_info": [{"player": {"position": "BB"},
+                              "range": [0.0] * 1326,
+                              "simple_hand_counters": {}}]}
+    spot = SpotQuery(effective_bb=45,
+                     preflop_actions="F-F-F-F-F-R2.3-C-R10.3-F-C",
+                     board="5s8c2c", flop_actions="X")
+    result = LiveGTOW(fetch=lambda *_: data).strategy("42", spot, hand="Kh8s")
+    assert result["status"] == "offrange"
+    assert result["reason"] == "exact_hand_outside_node_range"
+    assert "hand_strategy" not in result
+
+
+def test_hand_strategy_also_returns_full_action_ranges_and_sizes(monkeypatch):
+    import gto_formatter
+
+    monkeypatch.setattr(gto_formatter, "format_action_summary", lambda _s: "BB strategy")
+    monkeypatch.setattr(gto_formatter, "format_hand_detail", lambda *_a: "22: call 100%")
+    monkeypatch.setattr(gto_formatter, "format_range_by_action", lambda *_a: "compressed BB range")
+    data = {"game": {"active_position": "BB", "board": "",
+                     "current_street": {"type": "preflop"}},
+            "action_solutions": [{"action": {"code": "R10.3", "betsize": "10.3",
+                                               "betsize_by_pot": "1.56",
+                                               "display_name": "RAISE"},
+                                  "total_frequency": 0.1, "total_combos": 13}],
+            "players_info": [{"player": {"position": "BB"},
+                              "simple_hand_counters": {"22": {
+                                  "total_frequency": 1, "total_combos": 6,
+                                  "actions_total_frequencies": {"R10.3": 0.2},
+                                  "actions_total_combos": {"R10.3": 1.2}}}}]}
+    result = LiveGTOW(fetch=lambda *_: data).strategy(
+        "42", SpotQuery(effective_bb=45, preflop_actions="F-F-F-F-F-R2.3-C"),
+        hand="22")
+    assert result["status"] == "ok"
+    assert result["hand_strategy"] == "22: call 100%"
+    assert result["range"] == "compressed BB range"
+    assert result["action_ranges"]["R10.3"][0]["hand"] == "22"
+    assert result["actions"][0]["betsize_bb"] == 10.3
+    assert result["actions"][0]["pot_fraction"] == 1.56
+
+
 def test_effective_depth_mapping_is_explicit_in_result():
     seen = []
     source = LiveGTOW(fetch=lambda uid, endpoint, params: (
@@ -213,7 +261,7 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools(caplog):
         "query_next_actions", "query_spot_solution", "query_range_chart",
         "advance_solver_node", "analyze_text_hand", "analyze_structured_hand",
         "evaluate_hand", "validate_hand", "resolve_icm_spot", "query_hand_decision",
-        "normalize_preflop_node",
+        "normalize_preflop_node", "get_coaching_guide",
     }
     assert all("GTOW" not in str(tool) and "GTO Wizard" not in str(tool) for tool in tools)
     assert all("thought_process" not in tool["inputSchema"]["properties"] for tool in tools)
@@ -225,6 +273,36 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools(caplog):
     assert ("mcp_tool_result tool=query_next_actions status=ok gametype=MTTGeneral "
             "effective_bb=20.0 first_in_position=BTN preflop_actions=-" in caplog.text)
     assert "verified" not in caplog.text
+
+
+def test_coaching_guide_routes_completed_hand_and_range_followup_without_provider_calls():
+    from mcp.server.auth.provider import AccessToken, TokenVerifier
+    from starlette.testclient import TestClient
+    from src.post_session_mcp import build_server
+
+    class FakeVerifier(TokenVerifier):
+        async def verify_token(self, token):
+            return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
+                               subject="42", resource="https://review.test/mcp")
+
+    app = build_server(LiveGTOW(fetch=lambda *_: pytest.fail("provider called")),
+                       FakeVerifier(), "https://issuer.test", "https://review.test/mcp")
+    with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        response = client.post("/mcp", headers={
+            "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "get_coaching_guide", "arguments": {}}}).json()
+    guide = response["result"]["structuredContent"]
+    assert guide["status"] == "ok"
+    assert guide["workflows"]["completed_hand"][0]["tool"] == "analyze_text_hand"
+    assert any(step["tool"] == "query_spot_solution"
+               for step in guide["workflows"]["completed_hand"])
+    assert any(step["tool"] == "advance_solver_node"
+               for step in guide["workflows"]["followup_bet_size"])
+    assert "hero_hand_eval" in str(guide)
+    assert "offrange" in str(guide["evidence_rules"])
+    assert "GTOW" not in str(guide)
 
 
 def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):

@@ -19,8 +19,9 @@ from hh_parser import parse_directory, parse_file
 from position_constants import POSITION_ORDER_8MAX, POSITION_ORDERS
 from gto_api import (
     get_spot_solution, get_next_actions,
-    find_closest_action, find_closest_action_by_pot_fraction,
-    find_closest_action_postflop, find_unique_nonallin_raise, nearest_depth,
+    find_closest_action,
+    find_closest_action_postflop, find_closest_nonallin_postflop_action,
+    find_unique_nonallin_raise, nearest_depth,
 )
 from gto_formatter import (
     normalize_hand_name, _COMBO_INDEX, _COMBO_RANKS, _COMBO_SUITS, _RANK_ORDER,
@@ -662,9 +663,10 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     )
 
     # Query solver for preflop
+    selected_pf_params = dict(gametype=pf_gametype, depth=pf_depth,
+                              stacks=pf_stacks, preflop_actions=pf_before_hero_norm)
     try:
-        sol = get_spot_solution(gametype=pf_gametype, depth=pf_depth,
-                                stacks=pf_stacks, preflop_actions=pf_before_hero_norm)
+        sol = get_spot_solution(**selected_pf_params)
     except Exception:
         sol = None
 
@@ -680,6 +682,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     stacks=pf_stacks, preflop_actions=reduced_prefix)
                 used_one_caller_fallback = sol is not None
                 if used_one_caller_fallback:
+                    selected_pf_params["preflop_actions"] = reduced_prefix
                     hero_pf_action = _normalize_preflop_action(
                         hero_pf_action_raw, pf_gametype, pf_depth,
                         reduced_prefix, pf_stacks)
@@ -695,6 +698,9 @@ def check_hand(hand: dict, icm_params: dict | None = None,
             sol = get_spot_solution(gametype=gametype, depth=depth,
                                     preflop_actions=chip_prefix)
             if sol is not None:
+                selected_pf_params = dict(
+                    gametype=gametype, depth=depth, stacks="",
+                    preflop_actions=chip_prefix)
                 hero_pf_action = _normalize_preflop_action(
                     hero_pf_action_raw, gametype, depth, chip_prefix)
         except Exception:
@@ -732,6 +738,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                 "street": "preflop",
                 "spot": "open/first action",
                 "hero_action": hero_pf_action,
+                "normalized_action": hero_pf_action,
                 "hero_action_label": _get_action_label(sol["action_solutions"], hero_pf_action),
                 "hero_freq": hero_freq,
                 "gto_action": best_action,
@@ -739,16 +746,19 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                 "gto_freq": best_freq,
                 "all_freqs": freqs,
                 "hero_ev": hand_ev,
+                "solver_params": selected_pf_params,
                 **({"approximation": "cold_callers_reduced_one"}
                    if used_one_caller_fallback else {}),
                 **ev_entry,
             })
         elif emit_ungraded:
             deviations.append({"street": "preflop", "ungraded": True,
-                               "reason": "offrange"})
+                               "reason": "offrange", "solver_params": selected_pf_params,
+                               "normalized_action": hero_pf_action})
     elif emit_ungraded:
         deviations.append({"street": "preflop", "ungraded": True,
-                           "reason": "no_solution"})
+                           "reason": "no_solution", "solver_params": selected_pf_params,
+                           "normalized_action": hero_pf_action})
 
     # ── Preflop: hero's second decision (if facing re-raise) ──
     # The re-raiser can be later in the first pass (the common 3-bet case) or
@@ -776,6 +786,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                 second_prefix_parts.append(_normalize_preflop_action(
                     code, pf_gametype, pf_depth, so_far, pf_stacks))
             second_prefix = "-".join(second_prefix_parts)
+            selected_cont_params = dict(gametype=pf_gametype, depth=pf_depth,
+                                        stacks=pf_stacks, preflop_actions=second_prefix)
             hero_cont = _normalize_preflop_action(
                 hero_cont_raw, pf_gametype, pf_depth, second_prefix, pf_stacks)
             try:
@@ -795,6 +807,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                             gametype=pf_gametype, depth=pf_depth,
                             stacks=pf_stacks, preflop_actions=hu_prefix)
                         used_hu_fallback = sol2 is not None
+                        if used_hu_fallback:
+                            selected_cont_params["preflop_actions"] = hu_prefix
                     except Exception:
                         sol2 = None
 
@@ -807,6 +821,9 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     sol2 = get_spot_solution(gametype=gametype, depth=depth,
                                               preflop_actions=chip_second_prefix)
                     if sol2 is not None:
+                        selected_cont_params = dict(
+                            gametype=gametype, depth=depth, stacks="",
+                            preflop_actions=chip_second_prefix)
                         hero_cont = _normalize_preflop_action(
                             hero_cont_raw, gametype, depth,
                             chip_second_prefix)
@@ -838,6 +855,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                         "street": "preflop",
                         "spot": "facing 3bet/4bet",
                         "hero_action": hero_cont,
+                        "normalized_action": hero_cont,
                         "hero_action_label": _get_action_label(sol2["action_solutions"], hero_cont),
                         "hero_freq": hero_freq2,
                         "gto_action": best2,
@@ -845,16 +863,19 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                         "gto_freq": best_freq2,
                         "all_freqs": freqs2,
                         "hero_ev": hand_ev2,
+                        "solver_params": selected_cont_params,
                         **({"approximation": "cold_callers_folded_hu"}
                            if used_hu_fallback else {}),
                         **ev_entry2,
                     })
                 elif emit_ungraded:
                     deviations.append({"street": "preflop", "ungraded": True,
-                                       "reason": "offrange"})
+                                       "reason": "offrange", "solver_params": selected_cont_params,
+                                       "normalized_action": hero_cont})
             elif emit_ungraded:
                 deviations.append({"street": "preflop", "ungraded": True,
-                                   "reason": "no_solution"})
+                                   "reason": "no_solution", "solver_params": selected_cont_params,
+                                   "normalized_action": hero_cont})
 
     # ── Postflop streets ──
     if not streets:
@@ -916,12 +937,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     try:
                         next_resp = get_next_actions(**params)
                         avail = next_resp["next_actions"]["available_actions"]
-                        if pot_fraction is not None:
-                            taken_code = find_closest_action_by_pot_fraction(
-                                avail, pot_fraction)
-                        else:
-                            taken_code = find_closest_action_postflop(
-                                avail, target_size)
+                        taken_code = (find_closest_nonallin_postflop_action(
+                            avail, target_size, pot_fraction) or action_type)
                     except Exception:
                         taken_code = action_type
                 resolved_hero_action = taken_code
@@ -979,6 +996,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                             "street": street_name,
                             "spot": f"board {cards_to_emoji(board)}",
                             "hero_action": taken_code,
+                            "normalized_action": taken_code,
                             "hero_action_label": _get_action_label(sol_post["action_solutions"], taken_code),
                             "hero_freq": hero_freq_post,
                             "gto_action": best_post,
@@ -986,14 +1004,17 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                             "gto_freq": best_freq_post,
                             "all_freqs": freqs_post,
                             "hero_ev": hand_ev_post,
+                            "solver_params": params,
                             **ev_entry_post,
                         })
                     elif emit_ungraded:
                         deviations.append({"street": street_name, "ungraded": True,
-                                           "reason": "offrange"})
+                                           "reason": "offrange", "solver_params": params,
+                                           "normalized_action": taken_code})
                 elif emit_ungraded:
                     deviations.append({"street": street_name, "ungraded": True,
-                                       "reason": "no_solution"})
+                                       "reason": "no_solution", "solver_params": params,
+                                       "normalized_action": taken_code})
 
             # Advance action strings
             if action_type in ("X", "C", "F"):
@@ -1024,12 +1045,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     )
                     next_resp = get_next_actions(**params_adv)
                     avail = next_resp["next_actions"]["available_actions"]
-                    if pot_fraction is not None:
-                        taken = find_closest_action_by_pot_fraction(
-                            avail, pot_fraction)
-                    else:
-                        taken = find_closest_action_postflop(
-                            avail, target_size)
+                    taken = (find_closest_nonallin_postflop_action(
+                        avail, target_size, pot_fraction) or action_type)
                 except Exception:
                     taken = action_type
 
