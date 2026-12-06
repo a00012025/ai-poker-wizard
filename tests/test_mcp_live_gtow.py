@@ -261,7 +261,7 @@ def test_http_surface_exposes_only_provider_neutral_solver_tools(caplog):
         "query_next_actions", "query_spot_solution", "query_range_chart",
         "advance_solver_node", "analyze_text_hand", "analyze_structured_hand",
         "evaluate_hand", "validate_hand", "resolve_icm_spot", "query_hand_decision",
-        "normalize_preflop_node", "get_coaching_guide",
+        "normalize_preflop_node", "get_coaching_guide", "parse_hand_text",
     }
     assert all("GTOW" not in str(tool) and "GTO Wizard" not in str(tool) for tool in tools)
     assert all("thought_process" not in tool["inputSchema"]["properties"] for tool in tools)
@@ -303,6 +303,16 @@ def test_coaching_guide_routes_completed_hand_and_range_followup_without_provide
     assert "hero_hand_eval" in str(guide)
     assert "offrange" in str(guide["evidence_rules"])
     assert "GTOW" not in str(guide)
+    assert guide["workflows"]["natural_language_debug"][0]["tool"] == "parse_hand_text"
+    spot_steps = guide["workflows"]["preflop_spot_or_range_question"]
+    assert [step["tool"] for step in spot_steps] == [
+        "parse_hand_text", "query_next_actions", "advance_solver_node",
+        "query_spot_solution"]
+    assert "omit hand" in spot_steps[-1]["input"]
+    assert "pending_preflop_decision" in guide["evidence_rules"]
+    assert "open_size_assumed_2bb" in str(guide)
+    assert [stage["name"] for stage in guide["parse_contract"]] == [
+        "extract_facts", "replay_rules", "validate", "match_solver"]
 
 
 def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):

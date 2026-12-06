@@ -1187,6 +1187,43 @@ def test_nonallin_turn_bet_never_snaps_to_terminal_allin(monkeypatch):
     assert turn["normalized_action"] == "R11.95"
 
 
+def test_preflop_nonallin_fourbet_does_not_snap_to_allin(monkeypatch):
+    """CO 4-bet to 15bb cannot become a shove before BTN's decision."""
+    import hh_deviation_check as checker
+
+    monkeypatch.setattr(checker, "get_next_actions", lambda **_params: {
+        "next_actions": {"available_actions": [
+            {"action": {"code": "F", "betsize": "0"}},
+            {"action": {"code": "C", "betsize": "6.9"}},
+            {"action": {"code": "RAI", "betsize": "40", "allin": True}},
+        ]}})
+    raw = checker._normalize_preflop_action(
+        "R15", "MTTGeneral", 40.125,
+        "F-F-F-F-R2.3-R6.9-F-F")
+    assert raw == "R15"
+
+
+def test_bot_preflop_normalizer_preserves_nonallin_fourbet(monkeypatch):
+    """The free-text bot and MCP must not turn CO's 15bb 4-bet into RAI."""
+    import analyze_hand
+
+    def next_actions(**params):
+        prefix = params["preflop_actions"]
+        if prefix == "F-F-F-F":
+            options = [{"action": {"code": "R2.3", "betsize": "2.3"}}]
+        elif prefix == "F-F-F-F-R2.3":
+            options = [{"action": {"code": "R6.9", "betsize": "6.9"}}]
+        else:
+            options = [{"action": {"code": "RAI", "betsize": "40",
+                                   "allin": True}}]
+        return {"next_actions": {"available_actions": options}}
+
+    monkeypatch.setattr(analyze_hand, "get_next_actions", next_actions)
+    line = analyze_hand._normalize_preflop_actions(
+        "F-F-F-F-R2.3-R6.9-F-F-R15", "MTTGeneral", 40.125)
+    assert line == "F-F-F-F-R2.3-R6.9-F-F-R15"
+
+
 def test_best_in_mix_excludes_zero_frequency_noise():
     """Recommendation + EV loss must be measured against actions the solver
     actually plays (freq >= 1%), not a 0%-frequency high-EV noise size.

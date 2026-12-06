@@ -97,7 +97,8 @@ def advance_node(
 
     if requested_size is not None:
         raises = [action for action in actions
-                  if str(action.get("code", "")).startswith("R")
+                  if _RAISE_SIZE.fullmatch(str(action.get("code", "")))
+                  and not action.get("allin")
                   and action.get("betsize") is not None]
         # Match the bot's absolute-size closest branch, preserving server order
         # on ties.  Keep this pure so node navigation never loads credentials.
@@ -105,7 +106,8 @@ def advance_node(
             float(action["betsize"]) - requested_size))["code"] if raises else None
     elif pot_fraction is not None:
         raises = [action for action in actions
-                  if str(action.get("code", "")).startswith("R")
+                  if _RAISE_SIZE.fullmatch(str(action.get("code", "")))
+                  and not action.get("allin")
                   and action.get("betsize_by_pot") not in (None, "")]
         # Same closest fraction and upward midpoint tie behavior as the bot.
         selected = min(raises, key=lambda action: (

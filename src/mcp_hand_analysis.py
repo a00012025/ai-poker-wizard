@@ -45,6 +45,12 @@ def _process_text(text: str, **kwargs) -> dict:
     return process_batch(text, **kwargs)
 
 
+def _parse_text_only(text: str) -> dict | None:
+    from live_flow import parse_block
+
+    return parse_block(text, allow_missing_hand=True)
+
+
 def _analyze_structured(hand: dict) -> dict:
     from analyze_hand import analyze_hand_full
 
@@ -227,6 +233,7 @@ class HandAnalysisService:
         self,
         *,
         text_analyzer: Callable[..., dict] = _process_text,
+        text_parser: Callable[[str], dict | None] = _parse_text_only,
         structured_analyzer: Callable[[dict], dict] = _analyze_structured,
         validator: Callable[[dict], Any] = _validate,
         evaluator: Callable[[str, str], dict] = _evaluate,
@@ -236,6 +243,7 @@ class HandAnalysisService:
         solution_formatter: Callable[[dict, str, str | None], dict] = _format_solution,
     ):
         self.text_analyzer = text_analyzer
+        self.text_parser = text_parser
         self.structured_analyzer = structured_analyzer
         self.validator = validator
         self.evaluator = evaluator
@@ -243,6 +251,46 @@ class HandAnalysisService:
         self.session_runner = session_runner
         self.splitter = splitter
         self.solution_formatter = solution_formatter
+
+    def parse_text(self, owner: str, text: str) -> dict:
+        """Return the same live parser's legal action line before solver calls."""
+        if not _USER_ID.fullmatch(str(owner)):
+            return {"status": "access_denied"}
+        if not isinstance(text, str) or not text.strip() or len(text) > 12000:
+            return {"status": "invalid_input", "reason": "provide one hand in at most 12000 characters"}
+        if len(self.splitter(text)) != 1:
+            return {"status": "invalid_input", "reason": "provide exactly one hand"}
+        try:
+            hand = self.text_parser(text)
+        except Exception as exc:
+            return {"status": "parse_failed", "error_type": type(exc).__name__}
+        if not hand:
+            return {"status": "parse_failed"}
+        if hand.get("_refused"):
+            return {"status": "refused", "refusal": hand["_refused"]}
+        report = self.validator(hand)
+        pending = hand.get("_pending_actors") or []
+        hero = hand.get("hero_position")
+        pending_decision = None
+        if report.ok and not hand.get("streets") and pending and pending[0] == hero:
+            pending_decision = {
+                "street": "preflop", "actor": hero,
+                "hand": hand.get("hero_hand"),
+                "effective_bb": hand.get("effective_bb"),
+                "raw_preflop_actions": hand.get("preflop_actions"),
+                "requires_solver_branch_normalization": True,
+            }
+        return {
+            "status": ("spot_parsed" if pending_decision and not hand.get("hero_hand")
+                       else "ok" if report.ok else "invalid_hand"),
+            "parsed_hand": hand,
+            "pending_decision": pending_decision,
+            "validation_hard": [asdict(issue) for issue in report.hard],
+            "validation_soft": [asdict(issue) for issue in report.soft],
+            "assumptions": hand.get("_solver_assumptions") or [],
+            "parse_flags": hand.get("_parse_flags") or [],
+            "parse_trace": hand.get("_parse_trace") or [],
+        }
 
     def analyze_text(self, owner: str, text: str) -> dict:
         """Parse, validate, repair, and grade one shorthand hand using live_flow."""

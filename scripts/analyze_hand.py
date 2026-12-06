@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from gto_api import (
     get_spot_solution, get_next_actions,
-    find_closest_action,
+    find_closest_action, find_closest_nonallin_preflop_action,
     find_closest_action_postflop, find_closest_nonallin_postflop_action,
     find_unique_nonallin_raise, nearest_depth,
     nearest_cash_depth,
@@ -360,16 +360,9 @@ def _normalize_preflop_actions(preflop_actions: str, gametype: str, depth: float
                         find_unique_nonallin_raise(avail) or code)
                 else:
                     target = float(code[1:])  # R2 → 2.0, R2.1 → 2.1
-                    # When user raises, only match against raise actions.
-                    # Otherwise find_closest_action may pick C (call) if
-                    # the user's raise size is closer to the call amount
-                    # than to any available raise (e.g. R5.3 → C instead
-                    # of R9.2 when solver has no small 3-bet).
-                    raise_avail = [a for a in avail
-                                   if a["action"]["code"].startswith("R")]
-                    correct_code = find_closest_action(
-                        raise_avail if raise_avail else avail, target)
-                    corrected.append(correct_code)
+                    corrected.append(
+                        find_closest_nonallin_preflop_action(avail, target)
+                        or code)
             except Exception:
                 corrected.append(code)  # fallback to original
         else:
@@ -1299,7 +1292,8 @@ def _recast_hero_as_opener(
                     second_code = find_closest_action(avail, adjusted_depth - 0.125)
             else:
                 second_size = float(second_action[1:])
-                second_code = find_closest_action(avail, second_size)
+                second_code = (find_closest_nonallin_preflop_action(
+                    avail, second_size) or second_action)
         except Exception:
             second_code = second_action
         simplified[second_idx] = second_code
@@ -1311,7 +1305,8 @@ def _recast_hero_as_opener(
                 resp = get_next_actions(gametype=gametype, depth=adjusted_depth,
                                         preflop_actions=base)
                 avail = resp["next_actions"]["available_actions"]
-                fourbet_code = find_closest_action(avail, fourbet_size)
+                fourbet_code = (find_closest_nonallin_preflop_action(
+                    avail, fourbet_size) or f"R{fourbet_size}")
             except Exception:
                 fourbet_code = f"R{fourbet_size}"
             full = base + f"-{fourbet_code}-C"

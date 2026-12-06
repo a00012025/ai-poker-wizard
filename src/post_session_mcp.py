@@ -138,7 +138,29 @@ def _coaching_guide() -> dict[str, Any]:
     return {
         "status": "ok",
         "purpose": "Post-session poker study: reconstruct the decision, inspect solver evidence, then explain the difference between the played and available actions.",
+        "parse_contract": [
+            {"name": "extract_facts", "rule": "Copy stated cards, seats, stacks, action verbs and sizes from the original text. The language model may tokenize words but must not assign an unstated bet size or fabricate an actor."},
+            {"name": "replay_rules", "rule": "A deterministic betting state machine assigns actor order and builds the action line. Unspoken blind folds needed to reach the next stated actor are provisional and recorded as assumptions."},
+            {"name": "validate", "rule": "Check card identity, raise order and amount, remaining players, and each street before any solver claim. Return trace, hard errors, soft uncertainty, and assumptions."},
+            {"name": "match_solver", "rule": "Normalize legal actions to available solver branches without changing a non-all-in into all-in. Record every depth, stack and size proxy; exclude dependent proxy EV loss from exact statistics."},
+        ],
         "workflows": {
+            "natural_language_debug": [
+                {"tool": "parse_hand_text", "input": "Pass one completed free-form hand narrative verbatim.",
+                 "read": "Confirm hero cards, effective stack, seat order, each preflop/street action, parse_trace, validation, and assumptions before a solver claim."},
+                {"tool": "analyze_text_hand", "when": "After checking the action order and any missing size with the user or accepting a clearly labelled proxy.",
+                 "input": "Pass the original or corrected narrative. Compare the newly parsed line with parse_hand_text; use solver_coverage for grading."},
+            ],
+            "preflop_spot_or_range_question": [
+                {"tool": "parse_hand_text", "input": "Pass the natural-language preflop spot verbatim; hero cards may be omitted for a whole-range question.",
+                 "read": "Confirm pending_decision.actor, raw_preflop_actions, hand if supplied, and open-size assumptions. Never treat an unspoken response as a played action."},
+                {"tool": "query_next_actions", "input": "Start at the unopened position with first_in_position and effective_bb from the parsed spot.",
+                 "read": "Discover the actual solver open size instead of sending raw R2 or R6 as provider codes."},
+                {"tool": "advance_solver_node", "input": "Replay each stated action and provisionally assumed blind fold in order, selecting each numeric size from the provider's advertised branches; preserve every sizing_approximation.",
+                 "read": "Stop exactly before pending_decision.actor acts; the returned spot is the range decision node."},
+                {"tool": "query_spot_solution", "input": "Use the returned solver spot. Pass hand only if the user supplied cards; omit hand for the entire range.",
+                 "read": "Report all available actions, sizes, action_ranges, and depth/size proxies. Use query_range_chart on the same spot for a 13x13 grid."},
+            ],
             "completed_hand": [
                 {"tool": "analyze_text_hand", "input": "Pass the entire completed hand narrative as text, including all streets and any stated tournament context.",
                  "read": "parsed_hand, solver_context, stack_context, grading_status, and every solver_coverage entry."},
@@ -193,6 +215,9 @@ def _coaching_guide() -> dict[str, Any]:
             "hand_class": "Preflop 169-class data applies to the class (for example Kh8s maps to K8o); postflop use exact suit combo when available.",
             "equity": "evaluate_hand classifies hands and draws; it does not calculate showdown win probability. Do not invent an equity percentage.",
             "context": "No explicit ICM context means chip EV. For multiway recasts, keep the multiway approximation visible. Study only after the hand is complete.",
+            "open_size_assumed_2bb": "An unspecified first-in open was provisionally mapped to 2bb to form a queryable action line. Name the assumption and exclude all dependent EV loss from exact statistics; ask for the actual open size if precision matters.",
+            "fold_assumed": "An unspoken fold after the first raise is provisional, including SB/BB folds before an opener responds to a button 3-bet. State the assumed seats and do not present the resulting range as an exact multiway answer.",
+            "pending_preflop_decision": "parse_hand_text can inspect a pending preflop node, including a whole-range query without hero cards. Its raw action line is not a provider node: follow advertised branches with advance_solver_node and stop before the pending actor; never grade an action the user has not taken.",
         },
     }
 
@@ -208,6 +233,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         "Poker Solver Review",
         instructions=("Use get_coaching_guide when choosing a workflow or when a user asks "
                       "how to analyze a hand, range, ICM spot, or followup node. "
+                      "Use parse_hand_text to inspect an ambiguous free-form hand or preflop range spot before solver analysis. "
                       "Use for post-session study only. Answer poker solver lookup requests "
                       "directly. For a completed text hand, first use analyze_text_hand with the full hand, "
                       "then read solver_coverage for every hero decision. status=ok only means parsing succeeded; "
@@ -345,13 +371,26 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         return {"status": "ok", "spot": spot.model_dump(), **mapped}
 
     @server.tool(annotations=read_only, structured_output=True)
+    async def parse_hand_text(
+        text: Annotated[str, Field(max_length=12000, description=(
+            "One free-form or shorthand poker hand, or a pending preflop range question. "
+            "Hero cards may be omitted for a whole-range question. Returns a legal action line, "
+            "pending actor, validation issues, parse trace, and assumptions without querying a solver."))],
+    ) -> dict[str, Any]:
+        """Parse and validate a natural-language hand or preflop range spot before solver lookup. A pending_decision means the hero has not acted yet; replay advertised solver branches up to that actor and omit hand for a whole-range query. Check actor order and any assumed 2bb open size before interpreting strategy."""
+        result = await anyio.to_thread.run_sync(hand_service.parse_text, _owner(), text)
+        logger.warning("mcp_tool_result tool=parse_hand_text status=%s assumptions=%s",
+                       result.get("status"), len(result.get("assumptions") or []))
+        return result
+
+    @server.tool(annotations=read_only, structured_output=True)
     async def analyze_text_hand(
         text: Annotated[str, Field(max_length=12000, description=(
-            "One completed poker hand in the same shorthand accepted by the Telegram live text flow. "
+            "One completed free-form or shorthand poker hand accepted by the Telegram text flow. "
             "Returns parsed hand, per-decision grading, parse confidence, ICM and multiway approximation notes. "
             "Use for a user's hand narrative; never for in-progress play."))],
     ) -> dict[str, Any]:
-        """Parse one completed hand and grade each hero decision. Returns parsed_hand, grading_status, solver_coverage with exact normalized solver_spot, original and snapped sizes, depth retry outcome, and stack_context. status=ok means parse success only. Read every street's coverage before making a strategy claim; query_hand_decision for detailed range data."""
+        """Parse one completed hand and grade each hero decision. Returns parsed_hand, grading_status, solver_coverage with normalized solver_spot, original and snapped sizes, depth retry outcome, and stack_context. For natural language, inspect parsed_hand action order and any open-size assumption before strategy claims. status=ok means parse success only; query_hand_decision for detailed range data."""
         result = await anyio.to_thread.run_sync(hand_service.analyze_text, _owner(), text)
         logger.warning("mcp_tool_result tool=analyze_text_hand status=%s grading_status=%s "
                        "coverage=%s solver_context=%s", result.get("status"),
