@@ -338,6 +338,46 @@ def test_coaching_guide_routes_completed_hand_and_range_followup_without_provide
         "extract_facts", "replay_rules", "validate", "match_solver"]
 
 
+def test_mcp_advertises_guide_as_first_tool_and_logs_its_use(caplog):
+    from mcp.server.auth.provider import AccessToken, TokenVerifier
+    from starlette.testclient import TestClient
+    from src.post_session_mcp import build_server
+
+    class FakeVerifier(TokenVerifier):
+        async def verify_token(self, token):
+            return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
+                               subject="42", resource="https://review.test/mcp")
+
+    app = build_server(LiveGTOW(fetch=lambda *_: pytest.fail("provider called")),
+                       FakeVerifier(), "https://issuer.test", "https://review.test/mcp")
+    headers = {
+        "Authorization": "Bearer verified", "Accept": "application/json, text/event-stream",
+        "Content-Type": "application/json",
+    }
+    with TestClient(app.streamable_http_app(), base_url="https://review.test") as client:
+        initialized = client.post("/mcp", headers=headers, json={
+            "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-11-25", "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1.0"},
+            }}).json()
+        listed = client.post("/mcp", headers=headers, json={
+            "jsonrpc": "2.0", "id": 2, "method": "tools/list"}).json()
+        guide = client.post("/mcp", headers=headers, json={
+            "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+                "name": "get_coaching_guide", "arguments": {},
+            }}).json()
+
+    instructions = initialized["result"]["instructions"]
+    assert "get_coaching_guide" in instructions[:512]
+    assert "before any other tool" in instructions[:512].lower()
+    tool = next(item for item in listed["result"]["tools"]
+                if item["name"] == "get_coaching_guide")
+    assert "first" in tool["description"].lower()
+    assert guide["result"]["structuredContent"]["status"] == "ok"
+    assert "mcp_tool_result tool=get_coaching_guide status=ok" in caplog.text
+    assert "verified" not in caplog.text
+
+
 def test_range_chart_returns_solver_grid_as_mcp_image(monkeypatch):
     from mcp.server.auth.provider import AccessToken, TokenVerifier
     from starlette.testclient import TestClient

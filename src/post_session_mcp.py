@@ -235,8 +235,8 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         raise ValueError("resource path must be /mcp")
     server = FastMCP(
         "Poker Solver Review",
-        instructions=("Use get_coaching_guide when choosing a workflow or when a user asks "
-                      "how to analyze a hand, range, ICM spot, or followup node. "
+        instructions=("Before any other tool in each new conversation, call get_coaching_guide "
+                      "once and follow its workflow for hands, ranges, ICM spots, and followup nodes. "
                       "Use parse_hand_text to inspect an ambiguous free-form hand or preflop range spot before solver analysis. "
                       "If ICM is stated, resolve tournament phase before matching stack distribution and before any solver node lookup. "
                       "Near bubble means 15.2 percent unless a precise percentage was given. Call resolve_icm_spot "
@@ -287,9 +287,11 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
 
     @server.tool(annotations=read_only, structured_output=True)
     async def get_coaching_guide() -> dict[str, Any]:
-        """Choose the correct poker coaching workflow. Returns a step-by-step map from user questions to MCP tools, what to read from each result, how to obtain whole ranges and exact-hand strategy, and how to handle missing or approximate solver evidence."""
+        """Call this first in each new conversation before any other poker solver tool. Returns the workflow for hands, ranges, ICM spots, followups, and approximate or missing solver evidence."""
         _owner()
-        return _coaching_guide()
+        result = _coaching_guide()
+        logger.warning("mcp_tool_result tool=get_coaching_guide status=%s", result["status"])
+        return result
 
     @server.tool(annotations=read_only, structured_output=True)
     async def query_next_actions(
