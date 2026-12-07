@@ -574,6 +574,31 @@ def _match_allin_from_solution(raw_code: str, normalized_code: str,
     return normalized_code
 
 
+def _match_raise_from_solution(normalized_code: str, solution: dict,
+                               target_size: float | str | None,
+                               *, postflop: bool = False,
+                               pot_fraction: float | None = None) -> str:
+    """Use the opened solution's raise codes for frequency and EV lookup."""
+    if target_size is None and pot_fraction is None:
+        return normalized_code
+    try:
+        size = float(target_size or 0)
+    except (TypeError, ValueError):
+        return normalized_code
+    raises = [
+        entry for entry in solution.get("action_solutions") or []
+        if str(entry.get("action", {}).get("code", "")).startswith("R")
+        and not entry.get("action", {}).get("allin")
+    ]
+    if not raises:
+        return normalized_code
+    if postflop:
+        return (find_closest_nonallin_postflop_action(
+            raises, size, pot_fraction) or normalized_code)
+    return (find_closest_nonallin_preflop_action(raises, size)
+            or normalized_code)
+
+
 def check_hand(hand: dict, icm_params: dict | None = None,
                emit_ungraded: bool = False) -> list[dict]:
     """Check a single hand for GTO deviations.
@@ -709,6 +734,9 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     if sol:
         hero_pf_action = _match_allin_from_solution(
             hero_pf_action_raw, hero_pf_action, sol)
+        if hero_pf_action_raw.startswith("R") and hero_pf_action_raw != "R":
+            hero_pf_action = _match_raise_from_solution(
+                hero_pf_action, sol, hero_pf_action_raw[1:])
         freqs = _get_preflop_hand_freqs(sol, hero_hand, hero_pos)
         if freqs:
             hero_freq = freqs.get(hero_pf_action, 0)
@@ -771,6 +799,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
         code.startswith(("R", "AI"))
         for code in pf_parts_n[hero_idx_n + 1:min(len(pf_parts_n), num_players)]
     ) or any(code.startswith(("R", "AI")) for code in before_hero_cont)
+    hero_cont_solution_code = None
 
     if has_reraise and hero_cont_raw:
         solver_round_len = num_players if icm_gametype else 8
@@ -833,6 +862,11 @@ def check_hand(hand: dict, icm_params: dict | None = None,
             if sol2:
                 hero_cont = _match_allin_from_solution(
                     hero_cont_raw, hero_cont, sol2)
+                if hero_cont_raw.startswith("R") and hero_cont_raw != "R":
+                    hero_cont = _match_raise_from_solution(
+                        hero_cont, sol2, hero_cont_raw[1:])
+                if not icm_gametype:
+                    hero_cont_solution_code = hero_cont
                 freqs2 = _get_preflop_hand_freqs(sol2, hero_hand, hero_pos)
                 if freqs2:
                     hero_freq2 = freqs2.get(hero_cont, 0)
@@ -886,6 +920,32 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     for i in range(len(pf_parts_8)):
         code = pf_parts_8[i]
         so_far = "-".join(all_norm) if all_norm else ""
+        if not icm_gametype and i == hero_idx_8 and sol:
+            all_norm.append(hero_pf_action)
+            continue
+        if i == 8 + len(before_hero_cont) and hero_cont_solution_code:
+            all_norm.append(hero_cont_solution_code)
+            continue
+        if i >= 8 and code == "C":
+            try:
+                response = get_next_actions(
+                    gametype=gametype, depth=depth,
+                    preflop_actions=so_far)
+                available = response["next_actions"]["available_actions"]
+                codes = {a["action"]["code"] for a in available}
+                if "F" in codes and "C" not in codes:
+                    if emit_ungraded:
+                        for street_idx, street in enumerate(streets):
+                            for action in street.get("actions") or []:
+                                if action.get("position") == hero_pos:
+                                    deviations.append({
+                                        "street": ["flop", "turn", "river"][street_idx],
+                                        "ungraded": True,
+                                        "reason": "invalid_preflop_line",
+                                    })
+                    return deviations
+            except Exception:
+                pass
         norm_code = _normalize_preflop_action(code, gametype, depth, so_far)
         all_norm.append(norm_code)
     full_preflop_norm = "-".join(all_norm)
@@ -949,6 +1009,11 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     sol_post = None
 
                 if sol_post:
+                    if not is_allin and action_type not in ("X", "C", "F"):
+                        taken_code = _match_raise_from_solution(
+                            taken_code, sol_post, target_size,
+                            postflop=True, pot_fraction=pot_fraction)
+                        resolved_hero_action = taken_code
                     # Remap "C" → all-in when solver has no Call but has all-in
                     # (happens when hero calls an all-in and is effectively all-in)
                     if taken_code == "C":

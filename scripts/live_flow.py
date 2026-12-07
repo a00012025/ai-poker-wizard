@@ -2687,7 +2687,7 @@ def _recorded_size(spot: dict, effective_bb: float | None = None) -> float | Non
 
 
 def _display_taken_label(dev: dict, spot: dict) -> str | None:
-    """Echo the player's real postflop size while retaining solver semantics.
+    """Echo the player's real bet size while retaining solver semantics.
 
     ``dev.hero_action_label`` names the solver bucket used for grading.  For
     off-tree actions that bucket can differ from the actual parsed amount
@@ -2697,7 +2697,7 @@ def _display_taken_label(dev: dict, spot: dict) -> str | None:
     """
     label = dev.get("hero_action_label")
     requested = spot.get("hero_size")
-    if not label or spot.get("street") == "preflop" or requested is None:
+    if not label or requested is None:
         return label
     return _replace_display_bb(label, requested)
 
@@ -2727,7 +2727,7 @@ def _persisted_actual_sizes(hand_entry: dict) -> dict[tuple[str, int], float]:
         return {
             (spot["street"], int(spot["decision_idx"])): float(spot["hero_size"])
             for spot in walk_spots_from_parsed(hand)
-            if spot.get("street") != "preflop" and spot.get("hero_size") is not None
+            if spot.get("hero_size") is not None
         }
     except Exception:
         log.debug("failed to recover persisted live action sizes", exc_info=True)
@@ -3875,6 +3875,7 @@ def render_session_page(result: dict, page: int = 0,
                     continue
                 detail = {
                     "no_solution": "solver 沒有此行動線的可用節點",
+                    "invalid_preflop_line": "翻前 Call 不在 solver 可用路線；已停止翻後評分",
                     "not_graded": "此節點沒有可用評分",
                     "parse_uncertain": "解析資訊不足，未納入評分",
                     "multiway_unresolved": "多人池翻後無法可靠簡化",
