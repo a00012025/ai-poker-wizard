@@ -494,6 +494,11 @@ def resolve_actions_for_deviation(
         if str(gametype).startswith("MTTGeneral_ICM"):
             gametype = "MTTGeneral"
         depth = nearest_cash_depth(effective_bb) if _is_cash(gametype) else nearest_depth(effective_bb)
+        from solver_tree_policy import select_mtt_analysis_gametype
+        gametype = select_mtt_analysis_gametype(
+            gametype, effective_bb, preflop_actions=raw_preflop,
+            players_at_table=players,
+        )
 
     native_icm_preflop = (
         street == "preflop" and str(gametype).startswith("MTTGeneral_ICM"))

@@ -26,6 +26,36 @@ def test_other_solver_families_are_preserved():
         assert select_mtt_analysis_gametype(game, 20) == game
 
 
+@pytest.mark.parametrize("depth,position,line,expected", [
+    (10, "BTN", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+    (20, "SB", "F-F-F-F-F-F-R2-F", "MTTGeneral"),
+    (30, "BTN", "F-F-F-F-F-R2-F-F", "MTTGeneral"),
+])
+def test_live_review_link_uses_the_analysis_tree(
+    monkeypatch, depth, position, line, expected,
+):
+    from urllib.parse import parse_qs, urlsplit
+    import gtow_action_resolver as resolver
+    from gtow_solution_url import build_last_hero_hand_url
+
+    seen = []
+
+    def replay(gametype, _depth, actions, _index, **_kwargs):
+        seen.append(gametype)
+        return actions
+
+    monkeypatch.setattr(resolver, "_resolve_preflop_codes", replay)
+    hand = {
+        "gametype": "MTTGeneral", "effective_bb": depth,
+        "hero_position": position, "hero_hand": "K7o",
+        "players_at_table": 8, "preflop_actions": line, "streets": [],
+    }
+    url = build_last_hero_hand_url(
+        hand, [{"street": "preflop", "decision_idx": 0}])
+    assert parse_qs(urlsplit(url).query)["gametype"] == [expected]
+    assert seen == [expected]
+
+
 def test_full_analyzer_uses_no_limp_tree_for_button_at_20bb(monkeypatch):
     import analyze_hand as ah
 
