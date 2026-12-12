@@ -32,5 +32,3 @@ Hero Q♠️9♥️ 牌型: 高牌 (Q) + 花聽牌 + 兩頭順聽牌
 Hero Q♠️9♥️ 牌型: 順子 (Q-J-T-9-8)
 （無 solver 數據）
   → 實際行動: BB R8.4 8.4bb（solver code: X）
-
-⏱ Discovery: 0.0s | Analysis: 1.6s | Total: 1.6s

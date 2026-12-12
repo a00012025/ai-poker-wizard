@@ -14,7 +14,7 @@ Preflop actions 校正: R2-F-F-C-F-F-F-F → R2.1-F-F-C-F-F-F-F
 
 【UTG A6s】
   Range 頻率: 100.0%（4.0/4 combos）
-  EV: 0.05bb | Equity: 0.0%
+  EV: 0.05bb
   策略:
     RAISE 2.1（31% pot）: 100.0%（4.0 combos） EV 0.05bb
 
@@ -22,17 +22,18 @@ Preflop actions 校正: R2-F-F-C-F-F-F-F → R2.1-F-F-C-F-F-F-F
 【Flop: 2☘️T♥️J🔷】
 Hero A☘️6☘️ 牌型: Ace high + 後門花聽牌
 【UTG 在 Flop J🔷T♥️2☘️】底池 6.700bb
-  Check: 25.4%（53 combos）
-  BET 1.35（20% pot）: 23.5%（50 combos）
-  BET 2.2（33% pot）: 29.1%（61 combos）
-  BET 3.7（55% pot）: 20.7%（44 combos）
-  BET 5.55（83% pot）: 1.3%（3 combos）
+  Check: 25.5%（54 combos）
+  BET 1.35（20% pot）: 25.3%（53 combos）
+  BET 2.2（33% pot）: 26.9%（57 combos）
+  BET 3.7（55% pot）: 20.1%（42 combos）
+  BET 5.55（83% pot）: 1.9%（4 combos）
+  BET 8.4（125% pot）: 0.3%（1 combos）
 
 【UTG A☘️6☘️（A6s）】
-  策略: Check 88%, Bet 1.35（20% pot） 7%, Bet 2.2（33% pot） 4%, Bet 5.55（83% pot） 1%（EV 0.45bb）
+  策略: Check 86%, Bet 1.35（20% pot） 8%, Bet 2.2（33% pot） 5%, Bet 3.7（55% pot） 1%, Bet 5.55（83% pot） 1%（EV 0.45bb）
   A6s 其他花色:
-    A🔷6🔷: Check 93%, Bet 1.35（20% pot） 5%, Bet 2.2（33% pot） 1%, Bet 5.55（83% pot） 1%（EV 0.4bb）
-    A♥️6♥️: Check 97%, Bet 1.35（20% pot） 2%, Bet 5.55（83% pot） 1%（EV 0.4bb）
+    A🔷6🔷: Check 93%, Bet 1.35（20% pot） 5%, Bet 2.2（33% pot） 2%, Bet 5.55（83% pot） 1%（EV 0.4bb）
+    A♥️6♥️: Check 97%, Bet 1.35（20% pot） 2%, Bet 2.2（33% pot） 1%（EV 0.4bb）
     A♠️6♠️: Check 100%（EV 0.2bb）
   → 實際行動: UTG X（solver code: X）
 
@@ -41,20 +42,20 @@ Hero A☘️6☘️ 牌型: Ace high + 後門花聽牌
 【Turn: 4♠️（Board: 2☘️T♥️J🔷4♠️）】
 Hero A☘️6☘️ 牌型: Ace high
 【UTG 在 Turn J🔷T♥️2☘️4♠️】底池 6.700bb
-  Check: 56.1%（30 combos）
-  BET 1.35（20% pot）: 1.0%（1 combos）
-  BET 2.2（33% pot）: 1.7%（1 combos）
-  BET 3.7（55% pot）: 17.2%（9 combos）
-  BET 5.55（83% pot）: 23.7%（13 combos）
-  BET 8.4（125% pot）: 0.4%（0 combos）
+  Check: 55.5%（29 combos）
+  BET 1.35（20% pot）: 2.3%（1 combos）
+  BET 2.2（33% pot）: 3.1%（2 combos）
+  BET 3.7（55% pot）: 17.5%（9 combos）
+  BET 5.55（83% pot）: 20.2%（11 combos）
+  BET 8.4（125% pot）: 1.4%（1 combos）
 
 【UTG A☘️6☘️（A6s）】
-  策略: Check 98%, Bet 1.35（20% pot） 1%, Bet 2.2（33% pot） 1%, Bet 8.4（125% pot） 1%（EV 0.23bb）
+  策略: Check 96%, Bet 1.35（20% pot） 1%, Bet 2.2（33% pot） 1%, Bet 5.55（83% pot） 1%, Bet 8.4（125% pot） 2%（EV 0.22bb）
   A6s 其他花色:
-    A🔷6🔷: Check 99%（EV 0.2bb）
+    A🔷6🔷: Check 98%, Bet 1.35（20% pot） 1%, Bet 2.2（33% pot） 1%（EV 0.2bb）
     A♥️6♥️: Check 100%（EV 0.2bb）
     A♠️6♠️: Check 100%（EV 0.2bb）
-⚠ EV 損失 0.12bb（Bet 5.55（83% pot） 0.11bb vs Check 0.23bb）
+⚠ EV 損失 0.16bb（Bet 5.55（83% pot） 0.06bb vs Check 0.22bb）
   → 實際行動: UTG R4.9 4.9bb（solver code: R5.55）
 
 
@@ -62,13 +63,11 @@ Hero A☘️6☘️ 牌型: Ace high
 【River: 8♠️（Board: 2☘️T♥️J🔷4♠️8♠️）】
 Hero A☘️6☘️ 牌型: Ace high
 【UTG 在 River J🔷T♥️2☘️4♠️8♠️】底池 17.800bb
-  Check: 45.2%（6 combos）
-  BET 2（11% pot）: 0.1%（0 combos）
-  BET 6.5（37% pot）: 2.1%（0 combos）
-  All-in 17.350: 52.6%（7 combos）
+  Check: 46.2%（5 combos）
+  BET 2（11% pot）: 0.2%（0 combos）
+  BET 6.5（37% pot）: 1.4%（0 combos）
+  All-in 17.350: 52.2%（6 combos）
 
 【UTG A☘️6☘️（A6s）】
-  策略: All-in 100%（EV 1.92bb）
+  策略: All-in 100%（EV 1.77bb）
   → 實際行動: UTG R27.6 27.6bb（solver code: RAI）
-
-⏱ Discovery: 0.0s | Analysis: 0.1s | Total: 0.1s

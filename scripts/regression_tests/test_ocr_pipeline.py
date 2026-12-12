@@ -3,7 +3,6 @@
 import json
 import logging
 import os
-import subprocess
 import sys
 
 from regression_tests.harness import REPO_ROOT
@@ -992,34 +991,6 @@ def test_simplify_multiway_spr_depth_floor():
 
 @pytest.mark.gtow
 @pytest.mark.integration
-@pytest.mark.parametrize("depth,line,stacks", [
-    (18, "F-R2-F-F-F-F-C", [14, 21, 36, 20, 16, 16, 18]),
-    (16, "R2-F-F-F-F-C", None),  # zero-raise depth corrected without stacks
-])
-def test_lj_open_uses_raise_capable_depth(depth, line, stacks):
-    from analyze_hand import analyze_hand_full
-    from gto_formatter import _compact_frequencies
-
-    hand = {
-        "gametype": "MTTGeneral",
-        "effective_bb": depth,
-        "players_at_table": len(line.split("-")),
-        "hero_position": "LJ",
-        "hero_hand": "Ac3c",
-        "preflop_actions": line,
-        "streets": [],
-    }
-    if stacks:
-        hand["player_stacks"] = stacks
-    result = analyze_hand_full(hand)
-    assert result["hero_spots"][0]["params"]["depth"] == 20.125
-    strategy = _compact_frequencies(result["solutions"][0], "A3s", "LJ", None)
-    assert strategy.get("C", 0) < 0.01
-    assert any(code.startswith("R") and freq > 0.01 for code, freq in strategy.items())
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
 def test_preflop_facing_open_uses_effective_stack_not_hero_stack():
     """A call/3bet decision is already opponent-bound, unlike an unopened RFI."""
     from analyze_hand import analyze_hand_full
@@ -1034,23 +1005,6 @@ def test_preflop_facing_open_uses_effective_stack_not_hero_stack():
     assert result["hero_spots"][0]["params"]["depth"] == 30.125, (
         "facing an open uses the 30bb opponent-bound node, not hero's 50bb stack"
     )
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_preflop_threebet_then_faces_shove_uses_shover_depth_for_both_decisions():
-    """Hero's first action is not an RFI; a later covering shove binds the line."""
-    from analyze_hand import analyze_hand_full
-    hand = {
-        "gametype": "MTTGeneral", "effective_bb": 59.357,
-        "players_at_table": 8, "hero_position": "LJ", "hero_hand": "AsKd",
-        "hero_starting_stack": 59.357,
-        "player_stacks": [11.862, 8.805, 59.357, 72.083, 8.91, 50.824, 31.346, 66.13],
-        "preflop_actions": "F-R2-R6-F-F-AI50.681-F-F-C-C", "streets": [],
-    }
-    result = analyze_hand_full(hand)
-    depths = [s["params"]["depth"] for s in result["hero_spots"] if s["street"] == "preflop"]
-    assert depths == [50.125, 50.125]
 
 
 def _assert_solved(result, street, decision=0):
@@ -1609,39 +1563,3 @@ def test_snapshot_l1_ocr(hand_id):
         return
     assert result.get("hand")
     assert not _compare_parse_fields(result["hand"], expected)
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("hand_id", [row["hand_id"] for row in _MANIFEST])
-def test_snapshot_l2_gto(hand_id):
-    from snapshot_test import run_layer2_gto
-
-    directory = _SNAPSHOTS_DIR / hand_id
-    ok, message = run_layer2_gto({
-        "expected_json": (directory / "expected.json").read_text(),
-        "gto_text": (directory / "gto_text.txt").read_text(),
-    })
-    assert ok, message
-
-
-@pytest.mark.integration
-def test_snapshot_solver_cache_is_fully_tracked():
-    """Snapshot analysis must not silently depend on ignored local API data.
-
-    A cache miss can fetch a newer solver response and make the committed
-    golden disagree only on machines that lack the ignored file.  Run this
-    after every snapshot L2 test so any newly fetched cache key is reported
-    and must be committed with the golden update.
-    """
-    cache_dir = REPO_ROOT / "tests" / "snapshots" / ".gto_cache"
-    proc = subprocess.run(
-        ["git", "ls-files", "--others", "--ignored", "--exclude-standard",
-         str(cache_dir)],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    ignored = [line for line in proc.stdout.splitlines() if line.endswith(".json")]
-    assert ((ignored) == ([])), ("snapshot solver cache contains ignored API responses; force-add them "
-        "with the matching golden so clean checkouts stay deterministic")

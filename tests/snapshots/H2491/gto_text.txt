@@ -6,33 +6,33 @@ Hero: CO A🔷T🔷
 ==================================================
 【Preflop】
 【CO 在 Preflop 】底池 2.500bb
-  Fold: 67.3%（893 combos）
-  Limp: 7.2%（95 combos）
-  RAISE 2（29% pot）: 19.1%（253 combos）
-  All-in 17.000: 6.4%（85 combos）
+  Fold: 70.2%（931 combos）
+  RAISE 2（29% pot）: 23.1%（306 combos）
+  All-in 17.000: 6.7%（89 combos）
 
 【CO ATs】
   Range 頻率: 100.0%（4.0/4 combos）
-  EV: 1.72bb | Equity: 0.0%
+  EV: 1.67bb
   策略:
-    RAISE 2（29% pot）: 100.0%（4.0 combos） EV 1.72bb
+    RAISE 2（29% pot）: 100.0%（4.0 combos） EV 1.67bb
 
 ==================================================
 【Flop: 6☘️Q♠️8🔷】
 Hero A🔷T🔷 牌型: Ace high + 後門花聽牌
 【CO 在 Flop Q♠️8🔷6☘️】底池 6.000bb
-  Check: 47.8%（106 combos）
-  BET 1.2（20% pot）: 19.4%（43 combos）
-  BET 2（33% pot）: 25.1%（56 combos）
-  BET 3.3（55% pot）: 7.7%（17 combos）
+  Check: 47.8%（129 combos）
+  BET 1.2（20% pot）: 24.5%（66 combos）
+  BET 2（33% pot）: 19.2%（52 combos）
+  BET 3.3（55% pot）: 8.2%（22 combos）
+  BET 5（83% pot）: 0.3%（1 combos）
 
 【CO A🔷T🔷（ATs）】
-  策略: Check 97%, Bet 1.2（20% pot） 3%（EV 2.61bb）
+  策略: Check 100%（EV 2.63bb）
   ATs 其他花色:
-    A♠️T♠️: Check 91%, Bet 1.2（20% pot） 8%（EV 2.7bb）
-    A☘️T☘️: Check 93%, Bet 1.2（20% pot） 6%（EV 2.6bb）
-    A♥️T♥️: Check 96%, Bet 1.2（20% pot） 4%（EV 2.1bb）
-⚠ EV 損失 0.06bb（Bet 2（33% pot） 2.55bb vs Check 2.61bb）
+    A♠️T♠️: Check 92%, Bet 1.2（20% pot） 7%（EV 2.7bb）
+    A♥️T♥️: Check 99%, Bet 1.2（20% pot） 1%, Bet 2（33% pot） 1%（EV 2.2bb）
+    A☘️T☘️: Check 98%, Bet 1.2（20% pot） 2%（EV 2.6bb）
+⚠ EV 損失 0.04bb（Bet 2（33% pot） 2.58bb vs Check 2.63bb）
   → 實際行動: CO R2 2.0bb（solver code: R2）
 
 
@@ -40,12 +40,15 @@ Hero A🔷T🔷 牌型: Ace high + 後門花聽牌
 【Turn: 6🔷（Board: 6☘️Q♠️8🔷6🔷）】
 Hero A🔷T🔷 牌型: Ace high + 堅果花聽牌
 【CO 在 Turn Q♠️8🔷6☘️6🔷】底池 10.000bb
-  Check: 30.7%（17 combos）
-  BET 3.3（33% pot）: 38.9%（21 combos）
-  BET 5.5（55% pot）: 30.4%（17 combos）
+  Check: 35.8%（18 combos）
+  BET 2（20% pot）: 1.8%（1 combos）
+  BET 3.3（33% pot）: 49.7%（26 combos）
+  BET 5.5（55% pot）: 12.7%（7 combos）
 
 【CO A🔷T🔷（ATs）】
-  Exact combo 在此 solver node 沒有可用的 range／strategy；不可用 hand-class 平均替代。
+  策略: Check 100%（EV 5.07bb）
+  ATs 其他花色:
+    A♥️T♥️: Check 91%, Bet 5.5（55% pot） 9%（EV 2.6bb）
   → 實際行動: CO X（solver code: X）
 
 
@@ -53,12 +56,12 @@ Hero A🔷T🔷 牌型: Ace high + 堅果花聽牌
 【River: 2♥️（Board: 6☘️Q♠️8🔷6🔷2♥️）】
 Hero A🔷T🔷 牌型: Ace high
 【CO 在 River Q♠️8🔷6☘️6🔷2♥️】底池 13.500bb
-  Fold: 45.3%（8 combos）
-  Call: 30.8%（5 combos）
-  All-in 13.000: 23.9%（4 combos）
+  Fold: 40.5%（7 combos）
+  Call: 34.2%（6 combos）
+  All-in 13.000: 25.3%（5 combos）
 
 【CO A🔷T🔷（ATs）】
-  Exact combo 在此 solver node 沒有可用的 range／strategy；不可用 hand-class 平均替代。
+  策略: Fold 100%（EV -0.00bb）
+  ATs 其他花色:
+    A♥️T♥️: All-in 100%（EV 0.3bb）
   → 實際行動: CO F（solver code: F）
-
-⏱ Discovery: 0.0s | Analysis: 0.1s | Total: 0.1s

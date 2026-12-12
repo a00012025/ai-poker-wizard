@@ -2927,56 +2927,33 @@ def _run_analysis(hand: dict) -> dict:
         all_fold_before = all(p == "F" for p in pf_parts[:hero_pf_idx])
 
         if is_hero_open and all_fold_before:
-            # Check if hero's hand has any raise frequency at current depth
-            sol0 = solutions[0]
-            has_raise = False
-            for pi in sol0.get("players_info", []):
-                if pi["player"]["position"] == solver_hero_pos and len(pi.get("range", [])) == 169:
-                    hn = normalize_hand_name(hero_hand)
-                    ranks = "23456789TJQKA"
-                    all_hands = []
-                    for _i, r1 in enumerate(ranks):
-                        for _j, r2 in enumerate(ranks):
-                            if _i == _j:
-                                all_hands.append(f"{r1}{r2}")
-                            elif _i > _j:
-                                all_hands.append(f"{r1}{r2}o")
-                                all_hands.append(f"{r1}{r2}s")
-                    hand_names_sorted = sorted(all_hands)
-                    if hn in hand_names_sorted:
-                        hidx = hand_names_sorted.index(hn)
-                        for asol in sol0.get("action_solutions", []):
-                            code = asol["action"]["code"]
-                            if code.startswith("R") or code == "RAI":
-                                strat = asol.get("strategy", [])
-                                if strat and hidx < len(strat) and strat[hidx] > 0.01:
-                                    has_raise = True
-                                    break
-                    break
+            from hh_deviation_check import HAND_TO_169
 
-            if not has_raise:
-                # Try next higher depth
-                current_depth_bb = float(preflop_depth) - 0.125 if isinstance(preflop_depth, (int, float)) else 0
-                higher = higher_mtt_depths(current_depth_bb)
-                if higher:
-                    next_depth = higher[0] + 0.125
-                    retry_params = dict(hero_spots[0]["params"], depth=next_depth)
-                    retry_sol = _fetch_with_token(retry_params)
-                    if retry_sol:
-                        # Check if hero's hand has raise at next depth
-                        for pi in retry_sol.get("players_info", []):
-                            if pi["player"]["position"] == solver_hero_pos and len(pi.get("range", [])) == 169:
-                                if hn in hand_names_sorted:
-                                    for asol in retry_sol.get("action_solutions", []):
-                                        code = asol["action"]["code"]
-                                        if code.startswith("R") or code == "RAI":
-                                            strat = asol.get("strategy", [])
-                                            if strat and hidx < len(strat) and strat[hidx] > 0.01:
-                                                solutions[0] = retry_sol
-                                                hero_spots[0]["params"]["depth"] = next_depth
-                                                preflop_depth = next_depth
-                                                break
-                                break
+            idx = HAND_TO_169.get(normalize_hand_name(hero_hand))
+
+            def can_open(solution):
+                if idx is None or not solution:
+                    return False
+                if not any(p["player"]["position"] == solver_hero_pos and len(p.get("range", [])) == 169
+                           for p in solution.get("players_info", [])):
+                    return False
+                return any(a["action"]["code"].startswith("R") and len(a.get("strategy") or []) > idx
+                           and a["strategy"][idx] > 0.01 for a in solution.get("action_solutions", []))
+
+            higher = higher_mtt_depths(float(preflop_depth) - 0.125)
+            if higher and not can_open(solutions[0]):
+                next_bb = higher[0]
+                # A depth increase can cross the no-limp tree's 25bb ceiling.
+                tree = select_mtt_analysis_gametype(
+                    preflop_spot_gametype, next_bb, first_in_position=solver_hero_pos,
+                    preflop_actions=hand["preflop_actions"], players_at_table=num_players,
+                )
+                retry = dict(hero_spots[0]["params"], depth=next_bb + 0.125, gametype=tree)
+                candidate = _fetch_with_token(retry)
+                if can_open(candidate):
+                    solutions[0] = candidate
+                    hero_spots[0]["params"] = retry
+                    preflop_depth = retry["depth"]
 
     # ── Phase 2.6: Postflop depth upgrade for off-range hero ──
     # When hero's preflop action (e.g., raise 2bb) differs from GTO (e.g.,

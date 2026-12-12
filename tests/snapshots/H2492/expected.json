@@ -9,7 +9,7 @@
         },
         {
           "action": "X",
-          "position": "LJ"
+          "position": "HJ"
         }
       ]
     },
@@ -24,7 +24,7 @@
         {
           "size": 4.9,
           "action": "C",
-          "position": "LJ"
+          "position": "HJ"
         }
       ]
     },
@@ -33,12 +33,13 @@
       "actions": [
         {
           "size": 27.6,
+          "allin": true,
           "action": "R27.6",
           "position": "UTG"
         },
         {
           "action": "F",
-          "position": "LJ"
+          "position": "HJ"
         }
       ]
     }
@@ -48,5 +49,6 @@
   "effective_bb": 23.9,
   "hero_position": "UTG",
   "preflop_actions": "R2-F-F-C-F-F-F-F",
-  "players_at_table": 8
+  "players_at_table": 8,
+  "hero_starting_stack": 34.5
 }

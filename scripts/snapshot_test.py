@@ -265,7 +265,9 @@ def run_layer2_gto(snapshot: dict) -> tuple[bool, str]:
     if not ok:
         return False, f"GTO text mismatch: {msg}"
 
-    if expected_compact and actual_compact:
+    if expected_compact:
+        if not actual_compact:
+            return False, "GTO compact text missing"
         expected_c = strip_timing(expected_compact)
         actual_c = strip_timing(actual_compact)
         ok_c, msg_c = gto_text_matches(expected_c, actual_c)

@@ -1,16 +1,16 @@
 ♠ LJ A♠️Q♠️ | 17bb MTT
 
 ─── Preflop ───
-GTO: RAISE 2（29% pot） 87% / Limp 13%
+GTO: RAISE 2（29% pot） 100%
 
 ─── Flop: K☘️J☘️8🔷 ───
 🎯 Ace high + 卡順聽牌
-GTO: Bet 1.8（33% pot） 43% / Bet 1.1（20% pot） 30% / Bet 3（55% pot） 17% / Check 10%
+GTO: Bet 1.8（33% pot） 32% / Bet 1.1（20% pot） 26% / Check 25% / Bet 3（55% pot） 15%
 → Hero bet 33% pot ✅
 
 ─── Turn: 6♠️ ───
 🎯 Ace high + 卡順聽牌
-GTO: Check 93%
-→ Hero bet 75% pot ❌ EV損失 -0.14bb（1.6% pot） (GTO建議 check)
-GTO: 此手牌 0% 到達此節點
-→ Hero fold ⚪（off-tree:此線無 solver 對照,非對錯判定）
+GTO: Check 92%
+→ Hero bet 75% pot ❌ EV損失 -0.16bb（1.7% pot） (GTO建議 check)
+GTO: Call 100%
+→ Hero fold ❌ EV損失 -1.91bb（6.4% pot） (GTO建議 call)

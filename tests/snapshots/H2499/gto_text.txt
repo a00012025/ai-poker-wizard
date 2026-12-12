@@ -16,7 +16,7 @@ Preflop actions 校正: F-F-F-F-R2-F-R7-F-C → F-F-F-F-R2.2-F-R8.3-F-C
 
 【SB AJo】
   Range 頻率: 100.0%（12.0/12 combos）
-  EV: 1.70bb | Equity: 0.0%
+  EV: 1.70bb
   策略:
     All-in: 68.6%（8.2 combos） EV 1.70bb
     RAISE 8.3（95% pot）: 31.4%（3.8 combos） EV 1.70bb
@@ -44,6 +44,7 @@ Hero A♠️J♥️ 牌型: 頂對 (A)
     A🔷J☘️: Check 16%, Bet 1.85（10% pot） 4%, Bet 4.65（25% pot） 1%, Bet 9.3（50% pot） 80%（EV 20.3bb）
     A♥️J♠️: Check 17%, Bet 1.85（10% pot） 6%, Bet 4.65（25% pot） 2%, Bet 9.3（50% pot） 75%（EV 20.1bb）
     A🔷J♠️: Check 21%, Bet 1.85（10% pot） 9%, Bet 4.65（25% pot） 2%, Bet 9.3（50% pot） 68%（EV 20.2bb）
+⚠ EV 損失 0.02bb（Bet 4.65（25% pot） 20.07bb vs Bet 1.85（10% pot） 20.09bb）
   → 實際行動: SB R4 4.0bb（solver code: R4.65）
 
 
@@ -60,5 +61,3 @@ Hero A♠️J♥️ 牌型: 頂對 (A)
   策略: Check 15%, Bet 7（25% pot） 35%, Bet 13.95（50% pot） 49%（EV 25.92bb）
 ⚠ EV 損失 0.16bb（All-in 25.78bb vs Bet 7（25% pot） 25.94bb）
   → 實際行動: SB R24.5 24.5bb（solver code: RAI）
-
-⏱ Discovery: 0.0s | Analysis: 0.0s | Total: 0.0s

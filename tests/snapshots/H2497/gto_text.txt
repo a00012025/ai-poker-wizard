@@ -15,7 +15,7 @@ Preflop actions 校正: F-R2.1-F-F-F-F-F-C → F-R2-F-F-F-F-F-C
 
 【BB Q7o】
   Range 頻率: 100.0%（12.0/12 combos）
-  EV: 0.11bb | Equity: 0.0%
+  EV: 0.11bb
   策略:
     Call: 100.0%（12.0 combos） EV 0.11bb
 
@@ -40,22 +40,23 @@ Hero Q☘️7🔷 牌型: 頂對 (Q)
 
 【BB 在 Flop Q♠️J☘️9♠️】底池 7.300bb
   Fold: 54.9%（476 combos）
-  Call: 28.5%（247 combos）
-  RAISE 4.8（33% pot）: 7.5%（65 combos）
+  Call: 28.5%（248 combos）
+  RAISE 4.8（33% pot）: 7.3%（64 combos）
   RAISE 6.8（55% pot）: 3.0%（26 combos）
-  All-in 15.000: 6.1%（53 combos）
+  All-in 15.000: 6.3%（55 combos）
 
 【BB Q☘️7🔷（Q7o）】
-  策略: Call 99%, RAISE 4.8（33% pot） 1%（EV 0.79bb）
+  策略: Call 100%（EV 0.80bb）
   Q7o 其他花色:
-    Q☘️7♥️: Call 99%, RAISE 4.8（33% pot） 1%（EV 0.8bb）
-    Q🔷7♥️: Call 99%, RAISE 4.8（33% pot） 1%（EV 0.8bb）
-    Q♥️7🔷: Call 99%, RAISE 4.8（33% pot） 1%（EV 0.8bb）
-    Q🔷7☘️: Call 99%, RAISE 4.8（33% pot） 1%（EV 0.8bb）
-    Q♥️7☘️: Call 99%, RAISE 4.8（33% pot） 1%（EV 0.8bb）
     Q☘️7♠️: Call 100%（EV 1.2bb）
     Q🔷7♠️: Call 100%（EV 1.2bb）
     Q♥️7♠️: Call 100%（EV 1.2bb）
+    Q🔷7☘️: Call 100%（EV 0.8bb）
+    Q♥️7☘️: Call 100%（EV 0.8bb）
+    Q☘️7♥️: Call 100%（EV 0.8bb）
+    Q🔷7♥️: Call 100%（EV 0.8bb）
+    Q♥️7🔷: Call 100%（EV 0.8bb）
+⚠ EV 損失 0.10bb（RAISE 4.8（33% pot） 0.70bb vs Call 0.80bb）
   → 實際行動: BB R5 5.0bb（solver code: R4.8）
 
 
@@ -63,19 +64,13 @@ Hero Q☘️7🔷 牌型: 頂對 (Q)
 【Turn: A♠️（Board: 9♠️Q♠️J☘️A♠️）】
 Hero Q☘️7🔷 牌型: 中對 (Q)
 【BB 在 Turn Q♠️J☘️9♠️A♠️】底池 15.100bb
-  Check: 54.4%（33 combos）
-  BET 3（20% pot）: 6.7%（4 combos）
-  BET 5（33% pot）: 1.4%（1 combos）
-  All-in 10.200: 37.5%（23 combos）
+  Check: 54.1%（32 combos）
+  BET 3（20% pot）: 5.3%（3 combos）
+  BET 5（33% pot）: 2.2%（1 combos）
+  All-in 10.200: 38.4%（23 combos）
 
 【BB Q☘️7🔷（Q7o）】
-  策略: Check 95%, Bet 3（20% pot） 5%（EV 1.33bb）
-  Q7o 其他花色:
-    Q☘️7♥️: Check 95%, Bet 3（20% pot） 5%（EV 1.3bb）
-    Q🔷7☘️: Check 96%, Bet 3（20% pot） 4%（EV 1.3bb）
-    Q♥️7☘️: Check 96%, Bet 3（20% pot） 4%（EV 1.3bb）
-    Q🔷7♥️: Check 96%, Bet 3（20% pot） 4%（EV 1.3bb）
-    Q♥️7🔷: Check 96%, Bet 3（20% pot） 4%（EV 1.3bb）
+  策略: Check 86%, Bet 3（20% pot） 13%（EV 1.32bb）
   → 實際行動: BB X（solver code: X）
 
 
@@ -83,30 +78,19 @@ Hero Q☘️7🔷 牌型: 中對 (Q)
 【River: 3♠️（Board: 9♠️Q♠️J☘️A♠️3♠️）】
 Hero Q☘️7🔷 牌型: 中對 (Q)
 【BB 在 River Q♠️J☘️9♠️A♠️3♠️】底池 15.100bb
-  Check: 41.2%（12 combos）
-  BET 1.5（10% pot）: 6.6%（2 combos）
-  BET 5.5（36% pot）: 0.8%（0 combos）
-  All-in 10.200: 51.5%（16 combos）
+  Check: 40.6%（12 combos）
+  BET 1.5（10% pot）: 4.7%（1 combos）
+  All-in 10.200: 54.7%（16 combos）
 
 【BB Q☘️7🔷（Q7o）】
-  策略: Check 100%（EV 3.16bb）
-  Q7o 其他花色:
-    Q♥️7🔷: Check 7%, All-in 93%（EV 3.1bb）
-    Q♥️7☘️: Check 7%, All-in 93%（EV 3.1bb）
-    Q🔷7☘️: Check 7%, All-in 93%（EV 3.1bb）
-    Q🔷7♥️: Check 7%, All-in 93%（EV 3.1bb）
-    Q☘️7♥️: Check 100%（EV 3.2bb）
+  策略: Check 100%（EV 3.27bb）
   → 實際行動: BB X（solver code: X）
 
 【BB 在 River Q♠️J☘️9♠️A♠️3♠️】底池 16.600bb
   Fold: 0.2%（0 combos）
-  Call: 72.1%（9 combos）
-  All-in 10.200: 27.7%（3 combos）
+  Call: 76.2%（9 combos）
+  All-in 10.200: 23.6%（3 combos）
 
 【BB Q☘️7🔷（Q7o）】
-  策略: Call 87%, All-in 13%（EV 7.55bb）
-  Q7o 其他花色:
-    Q☘️7♥️: Call 87%, All-in 13%（EV 7.5bb）
+  策略: Call 91%, All-in 9%（EV 7.55bb）
   → 實際行動: BB C 2.5bb（solver code: C）
-
-⏱ Discovery: 0.0s | Analysis: 0.1s | Total: 0.1s
