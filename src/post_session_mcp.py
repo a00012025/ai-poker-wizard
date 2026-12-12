@@ -19,6 +19,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
+from solver_tree_policy import supports_single_size
 from src.mcp_live_gtow import LiveGTOW, SpotQuery
 from src.mcp_hand_analysis import HandAnalysisService
 from src.mcp_node_navigation import advance_node, normalize_preflop_prefix
@@ -127,7 +128,8 @@ def _log_tool_result(tool: str, spot: SpotQuery, result: dict[str, Any]) -> None
     logger.warning(
         "mcp_tool_result tool=%s status=%s gametype=%s effective_bb=%s "
         "first_in_position=%s preflop_actions=%s resolved_depth_bb=%s position=%s",
-        tool, result.get("status", "unknown"), spot.gametype, spot.effective_bb,
+        tool, result.get("status", "unknown"),
+        result.get("spot", {}).get("gametype", spot.gametype), spot.effective_bb,
         spot.first_in_position or "-", spot.preflop_actions or "-",
         result.get("resolved_depth_bb", "-"), result.get("position", "-"),
     )
@@ -211,6 +213,7 @@ def _coaching_guide() -> dict[str, Any]:
             "Show depth, stack-distribution, multiway, and bet-size approximations alongside affected conclusions.",
         ],
         "evidence_rules": {
+            "solution_size": "Omit solution_size on analyze_text_hand unless the user explicitly requests single or multi. Unequal tournament chip-EV stacks can automatically use single. Report stack_context.approximation_note and use solver_stacks_bb by seat. For unequal stacks, resolved_depth_bb identifies the tree and may differ from hero's or the effective stack. Reuse parsed_hand and solver_spot unchanged. Switch trees by rerunning the original hand or replaying from preflop. Never copy bet codes across trees or silently substitute multi for unsupported_solution.",
             "solved": "A solver verdict is available at this node; still report any approximation flags.",
             "approximate": "A proxy node was solved. Report original versus snapped depth/size and do not present proxy EV loss as exact played-hand EV loss.",
             "offrange": "The played hand or action path has no reachable strategy at this node. Whole-node ranges may be shown as context, not as a hero verdict.",
@@ -368,9 +371,12 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         acting_position: str,
         preflop_actions: str = "",
         first_in: bool = False,
+        solution_size: Literal["multi", "single"] = "multi",
     ) -> dict[str, Any]:
         """Map a 2-8 player tournament preflop decision to the 8-seat solver tree. For an unopened position set first_in=true; otherwise give the physical-table preflop action prefix. Returns a queryable spot and explicit seat-padding notes. Use the full-hand analyzer for 9-handed or multiway postflop spots."""
         owner()
+        if solution_size == "single" and not supports_single_size({"players_at_table": players_at_table}):
+            return {"status": "unsupported_solution", "reason": "Single size requires a non-HU tournament chip-EV hand."}
         if first_in and preflop_actions:
             return {"status": "invalid_input", "reason": "first_in and preflop_actions conflict"}
         try:
@@ -381,7 +387,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
             mapped = normalize_preflop_prefix(
                 preflop_actions, players_at_table=players_at_table,
                 acting_position=acting_position)
-            spot = SpotQuery(effective_bb=effective_bb,
+            spot = SpotQuery(effective_bb=effective_bb, solution_size=solution_size,
                              preflop_actions=mapped["preflop_actions"])
         except (KeyError, ValueError) as exc:
             return {"status": "invalid_input", "reason": str(exc)}
@@ -406,9 +412,12 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
             "One completed free-form or shorthand poker hand accepted by the Telegram text flow. "
             "Returns parsed hand, per-decision grading, parse confidence, ICM and multiway approximation notes. "
             "Use for a user's hand narrative; never for in-progress play."))],
+        solution_size: Annotated[Literal["multi", "single"] | None, Field(
+            description="Omit for automatic single sizing on unequal tournament chip-EV stacks. Set only on explicit request.",
+        )] = None,
     ) -> dict[str, Any]:
         """Parse one completed hand and grade each hero decision. Returns parsed_hand, grading_status, solver_coverage with normalized solver_spot, original and snapped sizes, depth retry outcome, and stack_context. For natural language, inspect parsed_hand action order and any open-size assumption before strategy claims. status=ok means parse success only; query_hand_decision for detailed range data."""
-        result = await anyio.to_thread.run_sync(hand_service.analyze_text, owner(), text)
+        result = await anyio.to_thread.run_sync(hand_service.analyze_text, owner(), text, solution_size)
         logger.warning("mcp_tool_result tool=analyze_text_hand status=%s grading_status=%s "
                        "coverage=%s solver_context=%s", result.get("status"),
                        result.get("grading_status"),
@@ -418,8 +427,13 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         return result
 
     @server.tool(annotations=read_only, structured_output=True)
-    async def analyze_structured_hand(hand: dict[str, Any]) -> dict[str, Any]:
+    async def analyze_structured_hand(
+        hand: dict[str, Any],
+        solution_size: Literal["multi", "single"] | None = None,
+    ) -> dict[str, Any]:
         """Run the existing full multi-street solver analyzer on a parsed hand object. It includes ICM stack matching and marked multiway heads-up approximations; hard rules errors stop analysis. Use analyze_text_hand first for raw text."""
+        if solution_size is not None:
+            hand = {**hand, "solution_size": solution_size}
         result = await anyio.to_thread.run_sync(hand_service.analyze_structured, owner(), hand)
         logger.warning("mcp_tool_result tool=analyze_structured_hand status=%s", result.get("status"))
         return result
@@ -432,8 +446,11 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
             "1-based index of the hero's decision on this street; use 2 for a later "
             "decision after a raise or check-raise."))] = 1,
         hand: str | None = None,
+        solution_size: Literal["multi", "single"] | None = None,
     ) -> dict[str, Any]:
         """Revisit one exact decision in a completed parsed hand using the bot's ICM, multiway, depth and sizing recovery. Pass parsed_hand from analyze_text_hand and select street plus 1-based decision_index. If solved, returns available sizes, the compressed range grouped by action, optional exact-hand strategy, and normalized followup_spot for other tools. Report no_solution literally; do not infer solver preferences."""
+        if solution_size is not None:
+            parsed_hand = {**parsed_hand, "solution_size": solution_size}
         result = await anyio.to_thread.run_sync(
             hand_service.query_decision, owner(), parsed_hand, street, decision_index, hand)
         logger.warning("mcp_tool_result tool=query_hand_decision status=%s street=%s decision_index=%s",

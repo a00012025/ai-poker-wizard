@@ -313,3 +313,56 @@ def test_broker_verifies_signature_and_claims(scenario, monkeypatch, caplog):
             assert "mcp_auth_rejected reason=actor_mismatch" in caplog.text
 
 
+
+
+@pytest.mark.parametrize("overrides", [
+    {"gametype": "Cash6mGeneral_6mNL100R2"},
+    {"gametype": "MTTGeneral_ICM8m1000PTFT"},
+    {"stacks": "25.125-20.125"},
+    {"stacks": "25-18-21-40-2-23-13-10"},
+    {"solver_depth": 25.125, "stacks": "25-18-21-40-0-23-13-10"},
+    {"solver_depth": 25.125, "stacks": "25-18-21-40-.-23-13-10"},
+    {"icm_requested_percent": 15.2},
+])
+def test_single_size_rejects_incompatible_spots_before_fetch(overrides):
+    source = LiveGTOW(fetch=lambda *_: pytest.fail("provider called"))
+    spot = SpotQuery(effective_bb=25, solution_size="single", **overrides)
+    assert source.next_actions("42", spot)["status"] == "unsupported_solution"
+
+
+def test_exact_single_size_followup_preserves_depth_and_ordered_stacks():
+    from src.mcp_hand_analysis import HandAnalysisService
+
+    stacks = "26.125-58.125-18.125-66.125-34.125-82.125-42.125-74.125"
+    params = {"gametype": "MTTGeneral_8m", "depth": 26.125,
+              "stacks": stacks, "preflop_actions": "F-F-R2-F-F"}
+    decision = HandAnalysisService().cached_decision(
+        {"hero_spots": [{"street": "preflop", "params": params}], "single_stack_note": "18→19bb"},
+        {"effective_bb": 18, "_single_stack_note": "18→20bb"}, "preflop", 1, None, {},
+    )
+    seen = []
+    source = LiveGTOW(fetch=lambda _uid, _endpoint, query: (
+        seen.append(query) or {"next_actions": {"available_actions": []}}))
+    spot = decision["followup_spot"]
+    assert decision["solver_context_warning"] == "18→19bb"
+    result = source.next_actions("42", SpotQuery.model_validate(spot))
+    assert result["status"] == "ok"
+    assert result["spot"] == SpotQuery.model_validate(spot).model_dump()
+    assert seen[0]["stacks"] == stacks and seen[0]["depth"] == 26.125
+    missing = LiveGTOW(fetch=lambda *_: None).next_actions("42", SpotQuery.model_validate(spot))
+    assert missing["status"] == "no_solution"
+    assert missing["spot"]["stacks"] == stacks
+
+
+def test_single_size_zero_range_never_exposes_strategy_for_unreachable_node():
+    source = LiveGTOW(fetch=lambda *_: {
+        "warning": "ZERO_RANGE", "game": {"active_position": "CO", "board": "",
+                                          "current_street": {"type": "preflop"},
+                                          "pot": 33, "bet_display_name": "RAISE"},
+        "action_solutions": [], "players_info": [],
+    })
+    spot = SpotQuery(solution_size="single", effective_bb=18, solver_depth=26.125,
+                     stacks="26.125-58.125-18.125-66.125-34.125-82.125-42.125-74.125")
+    result = source.strategy("42", spot)
+    assert result["status"] == "no_solution" and result["reason"] == "ZERO_RANGE"
+    assert "range" not in result and "actions" not in result

@@ -4,6 +4,45 @@ import re
 from position_constants import POSITION_ORDERS
 
 
+def requested_solution_size(text: str) -> str | None:
+    """Read an explicit sizing choice without mistaking single-raised pots for one."""
+    modes = set()
+    for mode, zh in (("single", "單一?尺寸"), ("multi", "多尺寸")):
+        if re.search(
+            rf"(?<![a-z]){mode}[\s-]*size(?![a-z])|{zh}"
+            rf"|(?:用|切換?到?|換成|改回|改成)\s*{mode}(?![a-z])(?=\s*(?:分析|解|$))",
+            text, re.I,
+        ):
+            modes.add(mode)
+    return modes.pop() if len(modes) == 1 else None
+
+
+def new_review_hand(hand: dict, text: str, *, auto: bool = False) -> dict:
+    """Only the user's explicit choice may override the automatic tree for a new hand."""
+    from solver_tree_policy import select_hand_size
+
+    review = dict(hand)
+    review.pop("solution_size", None)
+    if mode := requested_solution_size(text):
+        review["solution_size"] = mode
+    elif auto and select_hand_size(review) == "single":
+        review["solution_size"] = "single"
+    return review
+
+
+def restore_text_stacks(hand: dict, text: str) -> None:
+    """Prefer the named stacks and tournament stage over a guessed ICM flag."""
+    from live_shorthand import _extract_live_icm_metadata, extract_chip_ev_stacks
+
+    literal = dict(hand, tournament_type=None)
+    stacks = extract_chip_ev_stacks(text, literal)
+    if (stacks and hand.get("tournament_type") == "icm"
+            and not hand.get("phase") and hand.get("players_remaining_percent") is None
+            and not _extract_live_icm_metadata(text, literal)):
+        hand.pop("tournament_type")
+    hand.update(_extract_live_icm_metadata(text, hand) or stacks)
+
+
 def parse_structured_icm_range_query(user_text: str) -> dict | None:
     """Build ICM requests without letting the language model reorder stacks."""
     text = user_text.strip()

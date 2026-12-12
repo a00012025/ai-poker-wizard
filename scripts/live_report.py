@@ -81,6 +81,8 @@ def _repair_explanation(note: str) -> str:
 def _failure_help(h: dict) -> tuple[str, str]:
     why = h.get("error") or "?"
     extra = "；".join((h.get("refusal") or []) + (h.get("validation_hard") or []))
+    if why == "unsupported_solution":
+        return "Single Size 無可用解", extra
     if why == "literal_conflict" and "條街" in extra:
         return (
             "街數對不起來",
@@ -180,6 +182,8 @@ def _hand_desc_line(h: dict) -> str:
     pot = _pot_type_zh(row.get("pot_type"))
     sev = _hand_severity(h)
     parsed = _parsed_hand(h)
+    if parsed.get("_single_stack_note"):
+        sev = "近似" if not any(d.get("ungraded_reason") for d in h["decisions"]) else "❓"
     # For a preflop-only hand, name the pot at Hero's last decision.  Hero's
     # response 4-bet creates a 4-bet pot, but the reviewed spot was vs 3-bet.
     if not parsed.get("streets"):
@@ -256,6 +260,8 @@ def render_session_page(result: dict, page: int = 0,
             continue
         for repair in h.get("repairs") or []:
             L.append(f"　校正：{escape(_repair_explanation(repair))}")
+        if note := _parsed_hand(h).get("_single_stack_note"):
+            L.append(f"　{escape(note)} 這手不計入統計。")
         if h.get("multiway_projection"):
             L.append(
                 "　ℹ️ 翻後簡化："

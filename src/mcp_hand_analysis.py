@@ -15,9 +15,9 @@ import math
 from dataclasses import asdict
 from typing import Any, Callable
 
+from solver_tree_policy import CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, select_hand_size
 
 _USER_ID = re.compile(r"[1-9][0-9]{0,18}")
-_CHIPEV_MTT = frozenset({"MTTGeneral", "MTTMRonlyGeneral"})
 
 
 def _run_with_owner_session(owner: str, call: Callable[[], Any]) -> Any:
@@ -144,6 +144,23 @@ def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool
     return False
 
 
+def _solver_spot(params: dict, parsed_hand: dict) -> dict:
+    """Keep the exact solved tree when a client navigates from a played hand."""
+    spot = {key: params.get(key, "") for key in (
+        "gametype", "stacks", "preflop_actions", "board",
+        "flop_actions", "turn_actions", "river_actions")}
+    depth = params.get("depth")
+    spot["solver_depth"] = depth
+    spot["effective_bb"] = parsed_hand.get("effective_bb")
+    if spot["effective_bb"] is None and isinstance(depth, (float, int)):
+        spot["effective_bb"] = float(depth) - 0.125
+    if spot["gametype"] == SINGLE_SIZE_GAMETYPE:
+        spot["solution_size"] = "single"
+    elif "_ICM" in str(spot["gametype"]):
+        spot["icm_requested_percent"] = _icm_requested_percent(parsed_hand)
+    return spot
+
+
 def _solver_coverage(rows: list[dict], parsed_hand: dict,
                      depth_escalation: dict | None = None,
                      evaluator: Callable[[str, str], dict] | None = None) -> list[dict]:
@@ -195,15 +212,7 @@ def _solver_coverage(rows: list[dict], parsed_hand: dict,
                             "depth_escalation_no_solution:")
                         else "failed" if "depth_escalation_failed" in flags else None)
         params = row.get("solver_params") or {}
-        solver_spot = None
-        if params:
-            solver_spot = {key: params.get(key, "") for key in (
-                "gametype", "stacks", "preflop_actions", "board",
-                "flop_actions", "turn_actions", "river_actions")}
-            solver_spot["effective_bb"] = parsed_hand.get("effective_bb")
-            solver_spot["solver_depth"] = params.get("depth")
-            if "_ICM" in str(solver_spot["gametype"]):
-                solver_spot["icm_requested_percent"] = _icm_requested_percent(parsed_hand)
+        solver_spot = _solver_spot(params, parsed_hand) if params else None
         recorded_action = row.get("recorded_action") or spot.get("hero_action_raw")
         recorded_size = row.get("recorded_size_bb")
         if recorded_size is None:
@@ -282,6 +291,8 @@ class HandAnalysisService:
             return {"status": "parse_failed"}
         if hand.get("_refused"):
             return {"status": "refused", "refusal": hand["_refused"]}
+        if select_hand_size(hand) == "single":
+            hand = {**hand, "solution_size": "single"}
         report = self.validator(hand)
         pending = hand.get("_pending_actors") or []
         hero = hand.get("hero_position")
@@ -318,7 +329,7 @@ class HandAnalysisService:
             "parse_trace": hand.get("_parse_trace") or [],
         }
 
-    def analyze_text(self, owner: str, text: str) -> dict:
+    def analyze_text(self, owner: str, text: str, solution_size: str | None = None) -> dict:
         """Parse, validate, repair, and grade one shorthand hand using live_flow."""
         if not isinstance(text, str) or not text.strip() or len(text) > 12000:
             return {"status": "invalid_input", "reason": "provide one hand in at most 12000 characters"}
@@ -327,7 +338,10 @@ class HandAnalysisService:
         try:
             result = self.session_runner(owner, lambda: self.text_analyzer(
                 text, progress=lambda _message: None, _allow_parallel=False,
+                solution_size=solution_size,
             ))
+        except UnsupportedSolutionSize as exc:
+            return {"status": "unsupported_solution", "reason": str(exc)}
         except PermissionError:
             return {"status": "access_denied"}
         except Exception as exc:
@@ -377,31 +391,36 @@ class HandAnalysisService:
         icm_resolution = entry.get("icm_resolution") or {}
         icm_requested = parsed_hand.get("tournament_type") == "icm"
         icm_fallback = icm_requested and (
-            icm_resolution.get("gametype") in _CHIPEV_MTT or any(
+            icm_resolution.get("gametype") in CHIPEV_TREES or any(
                 node.get("street") == "preflop"
-                and node.get("gametype") in _CHIPEV_MTT
+                and node.get("gametype") in CHIPEV_TREES
                 for node in nodes
             )
         )
         selected_icm_type = icm_resolution.get("gametype")
         icm_applied = (icm_requested and not icm_fallback
                        and selected_icm_type is not None
-                       and selected_icm_type not in _CHIPEV_MTT)
+                       and selected_icm_type not in CHIPEV_TREES)
         first_solver_spot = next((item["solver_spot"] for item in coverage
                                   if item.get("solver_spot")), {})
+        stack_note = parsed_hand.get("_single_stack_note")
+        solver_stacks = icm_resolution.get("solver_stacks")
+        if first_solver_spot.get("solution_size") == "single" and first_solver_spot.get("stacks"):
+            from icm_modes import _parse_stacks
+            solver_stacks = _parse_stacks(first_solver_spot["stacks"].split("-"))
         stack_context = {
             "effective_bb": parsed_hand.get("effective_bb"),
             "provided_stacks_bb": (icm_resolution.get("user_stacks")
                                    or parsed_hand.get("player_stacks")),
-            "solver_stacks_bb": icm_resolution.get("solver_stacks"),
+            "solver_stacks_bb": solver_stacks,
             "solver_gametype": (icm_resolution.get("gametype")
                                 or first_solver_spot.get("gametype")),
             "solver_depth": (icm_resolution.get("depth")
                              or first_solver_spot.get("solver_depth")),
-            "approximation_note": icm_resolution.get("approximation_note"),
+            "approximation_note": icm_resolution.get("approximation_note") or stack_note,
             "icm_requested": icm_requested, "icm_applied": icm_applied,
         }
-        warnings = []
+        warnings = [stack_note] if stack_note else []
         if icm_fallback:
             warnings.append("Requested ICM but no matching ICM solver configuration was available; "
                             "preflop result uses chip EV. Do not present it as ICM strategy.")
@@ -411,6 +430,7 @@ class HandAnalysisService:
                             "require their flags, and ungraded streets have no solver verdict.")
         return {
             "status": "ok", "persistence": "none", "echo": entry.get("echo"),
+            "solution_size": parsed_hand.get("solution_size", "multi"),
             "parsed_hand": parsed_hand,
             "decisions": decisions,
             "decision_nodes": nodes,
@@ -436,15 +456,18 @@ class HandAnalysisService:
             return {"status": "validation_failed", "validation": validation}
         try:
             result = self.session_runner(owner, lambda: self.structured_analyzer(hand))
+        except UnsupportedSolutionSize as exc:
+            return {"status": "unsupported_solution", "reason": str(exc)}
         except PermissionError:
             return {"status": "access_denied"}
         except Exception as exc:
             return {"status": "analysis_failed", "error_type": type(exc).__name__}
-        icm_fallback = bool(result.get("is_icm") and result.get("gametype") in _CHIPEV_MTT)
+        icm_fallback = bool(result.get("is_icm") and result.get("gametype") in CHIPEV_TREES)
         return {
             "status": "ok" if result.get("depth") is not None else "ungraded",
             "validation": validation,
             "text": result.get("text_compact") or result.get("text"),
+            "solution_size": result.get("solution_size", "multi"),
             "gametype": result.get("gametype"), "is_icm": result.get("is_icm"),
             "depth": result.get("depth"), "stacks": result.get("stacks"),
             "hero_spots": result.get("hero_spots") or [],
@@ -452,7 +475,7 @@ class HandAnalysisService:
             "icm_fallback_to_chipev": icm_fallback,
             "solver_context_warning": (
                 "No matching ICM configuration; preflop analysis uses chip EV."
-                if icm_fallback else None
+                if icm_fallback else result.get("single_stack_note") or None
             ),
         }
 
@@ -483,6 +506,8 @@ class HandAnalysisService:
             result = self.session_runner(
                 owner, lambda: self.structured_analyzer(copy.deepcopy(parsed_hand)),
             )
+        except UnsupportedSolutionSize as exc:
+            return {"status": "unsupported_solution", "reason": str(exc)}
         except PermissionError:
             return {"status": "access_denied"}
         except Exception as exc:
@@ -505,37 +530,27 @@ class HandAnalysisService:
         index = indexes[decision_index - 1]
         spot = spots[index]
         params = dict(spot.get("params") or {})
-        depth = params.get("depth")
-        requested_depth = parsed_hand.get("effective_bb")
-        if requested_depth is None and isinstance(depth, (float, int)):
-            requested_depth = float(depth) - 0.125
-        followup_spot = {
-            key: params.get(key, "") for key in (
-                "gametype", "stacks", "preflop_actions", "board",
-                "flop_actions", "turn_actions", "river_actions",
-            )
-        }
-        followup_spot["effective_bb"] = requested_depth
-        followup_spot["solver_depth"] = depth
-        if "_ICM" in str(followup_spot["gametype"]):
-            followup_spot["icm_requested_percent"] = _icm_requested_percent(parsed_hand)
         position = spot.get("solver_hero_pos")
         answer = {
             "status": "no_solution", "street": street,
             "decision_index": decision_index,
             "position": position,
             "solver_params": params,
-            "followup_spot": followup_spot,
+            "followup_spot": _solver_spot(params, parsed_hand),
             "multiway_note": result.get("multiway_note"),
             "is_icm": result.get("is_icm"),
             "validation": validation,
         }
-        if result.get("is_icm") and params.get("gametype") in _CHIPEV_MTT:
+        if result.get("is_icm") and params.get("gametype") in CHIPEV_TREES:
             answer["icm_postflop_chipev"] = street != "preflop"
             answer["solver_context_warning"] = (
                 "ICM modes are preflop-only; this postflop node uses chip EV."
                 if street != "preflop" else
                 "No matching ICM solver configuration; this preflop node uses chip EV."
+            )
+        elif params.get("gametype") == SINGLE_SIZE_GAMETYPE:
+            answer["solver_context_warning"] = (
+                result.get("single_stack_note") or parsed_hand.get("_single_stack_note")
             )
         solution = solutions[index] if index < len(solutions) else None
         if solution is None:
@@ -604,7 +619,7 @@ class HandAnalysisService:
             )
         except Exception as exc:
             return {"status": "resolution_failed", "error_type": type(exc).__name__}
-        available = params.get("gametype") not in _CHIPEV_MTT
+        available = params.get("gametype") not in CHIPEV_TREES
         requested_percent = players_remaining_percent
         if requested_percent is None and phase:
             requested_percent = _icm_requested_percent({"phase": phase})

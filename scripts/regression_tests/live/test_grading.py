@@ -266,3 +266,121 @@ def test_live_c15e5dccf5_matches_same_hj_decision_across_surfaces(monkeypatch, s
             analyze_hand_full(hand)
         else:
             resolve_actions_for_deviation(hand, "preflop", 0)
+
+
+@pytest.mark.integration
+def test_single_size_text_grading_keeps_tree_through_turn_and_retries(monkeypatch):
+    import json
+    import hh_deviation_check as checker
+
+    hand = {
+        "players_at_table": 8, "effective_bb": 25,
+        "hero_position": "BTN", "hero_hand": "AsKh",
+        "preflop_actions": "F-F-R2-F-F-C-F-F",
+        "streets": [
+            _street("Qc7s5s", ("LJ", "X"), ("BTN", "X")),
+            _street("7d", ("LJ", "R1.6"), ("BTN", "C")),
+        ],
+    }
+    calls = []
+
+    def branches(**params):
+        calls.append(params)
+        return {"next_actions": {"available_actions": []}}
+
+    monkeypatch.setattr(live_flow, "parse_block", lambda _: hand)
+    monkeypatch.setattr(checker, "get_next_actions", branches)
+    monkeypatch.setattr(checker, "get_spot_solution", lambda **params: calls.append(params))
+    entry, = live_flow.process_batch("25bb LJ open BTN call", solution_size="single")["hands"]
+    assert entry["ok"]
+    assert json.loads(entry["hand_row"]["parsed_json"])["solution_size"] == "single"
+    assert {row["gametype"] for row in entry["dec_rows"]} == {"MTTGeneral_8m"}
+    assert any(p.get("board") == "Qc7s5s7d" and p["flop_actions"] == "X-X"
+               and p["turn_actions"] == "R1.6" for p in calls)
+    assert min(p["depth"] for p in calls) == 25.125 < max(p["depth"] for p in calls)
+    for params in calls:
+        assert params["gametype"] == "MTTGeneral_8m"
+        assert params["stacks"] == "-".join([str(params["depth"])] * 8)
+
+
+@pytest.mark.integration
+def test_text_grading_rejects_unknown_solution_before_solver(monkeypatch):
+    from solver_tree_policy import UnsupportedSolutionSize
+
+    hand = {
+        "players_at_table": 8, "effective_bb": 25,
+        "hero_position": "BTN", "hero_hand": "AsKh",
+        "preflop_actions": "F-F-R2-F-F-C-F-F", "streets": [],
+    }
+    monkeypatch.setattr(live_flow, "parse_block", lambda _: hand)
+    monkeypatch.setattr(live_flow, "grade_hand", lambda _: pytest.fail("queried a different tree"))
+    with pytest.raises(UnsupportedSolutionSize):
+        live_flow.process_batch("25bb LJ open BTN call", solution_size="unknown")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("in_range", [True, False])
+def test_text_auto_selects_single_and_never_escalates_asymmetric_tree(monkeypatch, in_range):
+    import gto_api
+    import hh_deviation_check as checker
+    import icm_modes
+    import json
+
+    stacks = [f"{v}.125" for v in (48, 16, 18, 28, 63, 71, 33, 83)]
+    monkeypatch.setattr(icm_modes, "_game_modes_cache", [
+        {"name": "MTTGeneral_8m", "game_modes": [{"depth": stacks[0], "stacks": stacks}]},
+    ])
+    action = {"code": "RAI", "allin": True, "betsize": "63"}
+    solution = {
+        "game": {"active_position": "CO"},
+        "players_info": [{"player": {"position": "CO"}, "range": [float(in_range)] * 169}],
+        "action_solutions": [
+            {"action": action, "strategy": [0.0] * 169, "evs": [1.0] * 169},
+            {"action": {"code": "C"}, "strategy": [1.0] * 169, "evs": [2.0] * 169},
+        ],
+    }
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **kw: solution)
+    monkeypatch.setattr(checker, "get_spot_solution", lambda **kw: solution)
+    def next_actions(**params):
+        choices = [{"action": action}]
+        if params["preflop_actions"] == "F":
+            choices = [{"action": dict(action, betsize="16")},
+                       {"action": {"code": "R12", "allin": False, "betsize": "12"}}]
+        return {"next_actions": {"available_actions": choices}}
+
+    monkeypatch.setattr(checker, "get_next_actions", next_actions)
+    batch = live_flow.process_batch("+1 all in 13bb lj has 50bb call hero co has 65bb all in ako")
+    entry, = batch["hands"]
+    assert entry["ok"]
+    parsed = json.loads(entry["hand_row"]["parsed_json"])
+    assert parsed["solution_size"] == "single" and parsed["_single_stack_note"]
+    row, = entry["dec_rows"]
+    assert row["solver_params"] == {
+        "gametype": "MTTGeneral_8m", "depth": 48.125, "stacks": "-".join(stacks),
+        "preflop_actions": "F-RAI-C-F",
+    }
+    assert not entry["depth_escalation"]["attempted"]
+    assert row["excluded"] and "single_stack_approximation" in row["approx_flags"]
+    assert row["ev_loss_bb"] == (1.0 if in_range else None)
+    assert parsed["_single_stack_note"] in render_session_page(batch)[0]
+    assert not batch["totals"]["graded"] and not batch["queue"]
+    assert not batch["totals"]["mistakes"]
+    assert entry["decisions"][0]["ev_loss"] is None
+
+
+@pytest.mark.parametrize("players,hero,actions,expected", [
+    (7, "UTG", "R2-F-F-F-F-F-F", "F"),
+    (9, "UTG+2", "F-R2-C-F-F-F-F-F-F", "R2"),
+])
+def test_single_live_seat_mapping_uses_same_actor_as_distribution(monkeypatch, players, hero, actions, expected):
+    import hh_deviation_check as checker
+
+    calls = []
+    monkeypatch.setattr(checker, "get_spot_solution", lambda **kw: calls.append(kw))
+    monkeypatch.setattr(checker, "get_next_actions",
+                        lambda **kw: {"next_actions": {"available_actions": []}})
+    checker.check_hand({
+        "num_players": players, "hero_position": hero, "hero_hand": "AsKh",
+        "preflop_actions": actions, "solution_size": "single", "effective_bb": 30,
+    })
+    assert calls[0]["preflop_actions"] == expected

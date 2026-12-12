@@ -227,3 +227,19 @@ def test_preflop_rewind_uses_first_seat_instead_of_played_line(monkeypatch, tool
     args = {"street": "preflop", "position": "UTG", "preflop_actions_override": ""}
     getattr(solver_queries, tool)(context, args)
     assert requests[-1]["preflop_actions"] == ""
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+def test_free_text_shove_keeps_distinct_stacks_without_inventing_icm():
+    hand = _parse(
+        "+1 all in 13bb lj has 50bb call hero co has 65bb all in ako",
+        effective_bb=13, hero_position="CO", hero_hand="AKo",
+        tournament_type="icm",
+        preflop_events=[{"actor": "UTG+1", "action": "AI13"},
+                        {"actor": "LJ", "action": "C"},
+                        {"actor": "CO", "action": "AI65"}],
+    )
+    assert hand.get("tournament_type") != "icm"
+    assert hand["player_stacks"] == [None, 13, 50, None, 65, None, None, None]
+    assert hand["preflop_actions"] == "F-AI13-C-F-AI65-F-F-F"

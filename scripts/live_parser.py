@@ -25,6 +25,7 @@ from live_shorthand import (
     _norm_pos,
     _street_literal,
     _street_tokens,
+    extract_chip_ev_stacks,
     parse_simple_preflop_block,
     repair_card_literals_from_block,
     split_batch,
@@ -826,6 +827,7 @@ def _replay_and_lock_live_tokens(block: str, tokenized: dict, *,
             stacks[order.index(seat.position)] = seat.stack_bb
         hand["player_stacks"] = stacks
     hand.update(_extract_live_icm_metadata(block, hand))
+    hand.update(extract_chip_ev_stacks(block, hand))
     gated, notes = repair_card_literals_from_block(block, hand)
     if gated is None:
         return {"_refused": notes or ["牌面字面值衝突"]}

@@ -8,6 +8,7 @@ from gto_api import (
 )
 from hand_betting import _compute_preflop_pot
 from position_constants import POSITION_ORDER
+from solver_tree_policy import tree_params
 
 
 # ── Multiway SPR-depth tuning (real-structure simplification) ──
@@ -219,7 +220,7 @@ def _recast_hero_as_opener(
     # First actor opens
     prefix = "-".join(simplified[:first_idx])
     try:
-        resp = get_next_actions(gametype=gametype, depth=adjusted_depth,
+        resp = get_next_actions(**tree_params(gametype, adjusted_depth),
                                 preflop_actions=prefix if prefix else "")
         avail = resp["next_actions"]["available_actions"]
         raises = [a for a in avail
@@ -233,7 +234,7 @@ def _recast_hero_as_opener(
         # Second actor raised/all-in → 3bet pot
         prefix = "-".join(simplified[:second_idx])
         try:
-            resp = get_next_actions(gametype=gametype, depth=adjusted_depth,
+            resp = get_next_actions(**tree_params(gametype, adjusted_depth),
                                     preflop_actions=prefix)
             avail = resp["next_actions"]["available_actions"]
             if second_action.startswith("AI"):
@@ -260,7 +261,7 @@ def _recast_hero_as_opener(
             # 4bet pot: first actor re-raises, second calls
             base = "-".join(simplified)
             try:
-                resp = get_next_actions(gametype=gametype, depth=adjusted_depth,
+                resp = get_next_actions(**tree_params(gametype, adjusted_depth),
                                         preflop_actions=base)
                 avail = resp["next_actions"]["available_actions"]
                 fourbet_code = (find_closest_nonallin_preflop_action(

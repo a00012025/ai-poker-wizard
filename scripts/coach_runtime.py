@@ -29,6 +29,7 @@ from coach_evidence import (
     render_safe_fallback,
 )
 from coach_prompts import FOLLOWUP_REQUEST, _needs_solver_grounding, _normalize_terms
+from solver_tree_policy import CHIPEV_TREES, unequal_stacks
 
 _FULL_RANGE_REQUEST_RE = re.compile(
     r"(?:範圍|range|哪些(?:手)?牌|哪些\s*combo|combo\s*(?:範圍|range))",
@@ -127,6 +128,22 @@ async def _record_tool_call(deps: WorkflowDeps, **payload) -> None:
             payload.get("chat_id"),
             exc,
         )
+
+
+def hand_tool_args(name: str, args: dict, context: dict | None) -> dict:
+    """Pin coach navigation to the reviewed tree, leaving new hand analyses independent."""
+    solution_size = (context or {}).get("solution_size")
+    if solution_size not in ("single", "multi"):
+        return args
+    spot = args.get("spot")
+    if isinstance(spot, dict) and spot.get("gametype", "MTTGeneral") in CHIPEV_TREES:
+        spot = dict(spot, solution_size=solution_size)
+        if solution_size == "single" and unequal_stacks(context.get("stacks", "")):
+            spot.update(stacks=context["stacks"], solver_depth=context["depth"])
+        return dict(args, spot=spot)
+    if name in ("query_hand_decision", "normalize_preflop_node"):
+        return dict(args, solution_size=solution_size)
+    return args
 
 
 def _mcp_evidence(name: str, result: str) -> tuple[str, str]:
@@ -259,6 +276,8 @@ async def run_evidence_chat(
 
     async def lookup(name, args):
         nonlocal tools_called
+        if name in mcp_names:
+            args = hand_tool_args(name, args, ctx)
         signature = (
             f"{name}:{json.dumps(args, ensure_ascii=False, sort_keys=True)}"
         )

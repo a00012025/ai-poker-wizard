@@ -462,12 +462,14 @@ def test_openai_followup_can_chain_next_actions_into_strategy_query():
 def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch):
 
     context = _h3835_multi_decision_context()
+    context["solution_size"] = "single"
     from src import coach_mcp
     monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
 
     async def lookup(user_id, name, args):
         assert user_id == 42 and name == "query_hand_decision"
         assert args["decision_index"] == 2 and args["hand"] == "Ks8h"
+        assert args["solution_size"] == "single"
         return '{"status":"offrange"}'
 
     monkeypatch.setattr(coach_mcp, "call_tool", lookup)
@@ -488,6 +490,7 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
         return SimpleNamespace(output=[], output_text="第二次決策可混合。")
 
     manager = _narrator()
+    manager.hand_contexts = {1: context}
     manager._openai_response = respond
     asyncio.run(manager._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
     assert len(requests) >= 2
@@ -500,6 +503,42 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
     output = requests[1]["input"][-1]
     assert output["call_id"] == "second"
     assert "offrange" in output["output"]
+
+
+@pytest.mark.parametrize("name, args, expected", [
+    ("query_range_chart", {"spot": {"effective_bb": 25}},
+     {"spot": {"effective_bb": 25, "solution_size": "single"}}),
+    ("normalize_preflop_node", {"players_at_table": 8},
+     {"players_at_table": 8, "solution_size": "single"}),
+    ("analyze_text_hand", {"text": "另一手"}, {"text": "另一手"}),
+    ("query_spot_solution", {"spot": {"gametype": "Cash6mGeneral_6mNL100R2"}},
+     {"spot": {"gametype": "Cash6mGeneral_6mNL100R2"}}),
+])
+def test_coach_inherits_sizing_only_for_current_mtt_decisions(name, args, expected):
+    from coach_runtime import hand_tool_args
+
+    assert hand_tool_args(name, args, {"solution_size": "single"}) == expected
+
+
+def test_coach_mcp_uses_resolved_asymmetric_tree_for_followup():
+    from coach_runtime import hand_tool_args
+
+    stacks = "25.125-37.125-19.125-20.125-25.125-12.125-18.125-53.125"
+    context = {"solution_size": "single", "stacks": stacks, "depth": 25.125}
+    args = hand_tool_args("query_next_actions", {"spot": {"preflop_actions": "F"}}, context)
+    assert args["spot"] == {"preflop_actions": "F", "solution_size": "single",
+                            "stacks": stacks, "solver_depth": 25.125}
+
+
+@pytest.mark.chat_contract
+def test_asymmetric_stack_warning_reaches_coach_and_followups():
+    context = _h3818_like_context()
+    note = "⚠ Single Size 不等籌碼近似（實際→解）CO 65→60bb"
+    context.update(solution_size="single", single_stack_note=note)
+    digest = ct.build_teaching_digest(context)
+    assert note in digest["caveats"]
+    assert all(row["ev_loss_bb"] is None and row["ev_loss_pot"] is None for row in digest["all_decisions"])
+    assert note in coach_context.compact_evidence(context, "H25")
 
 
 @pytest.mark.integration

@@ -26,6 +26,7 @@ def test_live_queue_selection_and_report(monkeypatch):
         dict(base, gtow_hand_id="live:d:4", ev_loss_bb=0.50, limp_origin=True),  # limp -> out
         dict(base, gtow_hand_id="live:d:5", ev_loss_bb=None, excluded=True),     # ungraded -> out
         dict(base, gtow_hand_id="live:d:6", ev_loss_bb=0.60, confidence=0.7),    # low confidence -> out
+        dict(base, gtow_hand_id="live:d:7", ev_loss_bb=0.60, gametype="MTTGeneral_8m"),
     ]
     monkeypatch.setattr("gtow_custom_url.build_custom_spot_url",
                         lambda *_: "https://trainer?fh_start_spot=custom_spot&fh_hero=BB")

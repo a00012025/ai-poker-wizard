@@ -592,3 +592,86 @@ def test_mcp_structured_and_followup_share_preflop_tree(monkeypatch, position, l
     decision = service.query_decision("42", hand, "preflop")
     params, _ = SpotQuery.model_validate(decision["followup_spot"]).provider_params()
     assert params["gametype"] == tree
+
+
+@pytest.mark.integration
+def test_single_size_text_to_decision_and_explicit_multi_override(monkeypatch):
+    import asyncio
+
+    import analyze_hand
+    from mcp.server.fastmcp import FastMCP
+    from src.mcp_live_gtow import LiveGTOW, SpotQuery
+    from src.post_session_mcp import register_tools
+
+    def analyze_text(text, *, solution_size="multi", **kwargs):
+        hand = {"hero_hand": "AsKh", "hero_position": "BTN", "effective_bb": 25,
+                "players_at_table": 8, "preflop_actions": "F-F-R2-F-F-C-F-F",
+                "streets": [], "solution_size": solution_size}
+        params = {"gametype": "MTTGeneral_8m", "depth": 25.125,
+                  "stacks": "-".join(["25.125"] * 8), "preflop_actions": "F-F-R2-F-F"}
+        return {"hands": [{"ok": True, "hand_row": {"parsed_json": hand},
+                           "dec_rows": [{"street": "preflop", "decision_idx": 0,
+                                         "solver_params": params}]}]}
+
+    monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {
+        "next_actions": {"available_actions": []},
+    })
+    monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: None)
+    service = HandAnalysisService(session_runner=lambda _owner, call: call(),
+                                  text_analyzer=analyze_text, splitter=lambda text: [text])
+    server = register_tools(FastMCP("Test"), LiveGTOW(), lambda: "42", service)
+
+    def call(name, **args):
+        return asyncio.run(server.call_tool(name, args))[1]
+
+    result = call("analyze_text_hand", text="LJ open 2 BTN call", solution_size="single")
+    parsed = result["parsed_hand"]
+    assert parsed["solution_size"] == "single"
+    assert result["solver_coverage"][0]["solver_spot"]["solution_size"] == "single"
+    followup = call("query_hand_decision", parsed_hand=parsed, street="preflop")
+    spot = followup["followup_spot"]
+    assert spot["solution_size"] == "single"
+    assert SpotQuery.model_validate(spot).provider_params()[0]["gametype"] == "MTTGeneral_8m"
+    switched = call("query_hand_decision", parsed_hand=parsed, street="preflop", solution_size="multi")
+    assert switched["followup_spot"]["gametype"] == "MTTMRonlyGeneral"
+    assert call("analyze_structured_hand", hand=parsed, solution_size="multi")["gametype"] == "MTTMRonlyGeneral"
+
+
+@pytest.mark.integration
+def test_text_tool_preserves_auto_selection_and_reports_unequal_stack_proxy():
+    import asyncio
+    from mcp.server.fastmcp import FastMCP
+    from src.mcp_live_gtow import LiveGTOW
+    from src.post_session_mcp import register_tools
+
+    def analyze(text, *, solution_size, **kwargs):
+        hand = {"solution_size": solution_size or "single"}
+        rows = []
+        if solution_size is None:
+            hand["_single_stack_note"] = "13/50/65bb → 16/18/63bb"
+            rows.append({"street": "preflop", "decision_idx": 0, "solver_params": {
+                "gametype": "MTTGeneral_8m", "depth": 48.125,
+                "stacks": "48.125-16.125-18.125-28.125-63.125-71.125-33.125-83.125",
+            }})
+        return {"hands": [{"ok": True, "hand_row": {"parsed_json": hand}, "dec_rows": rows}]}
+
+    service = HandAnalysisService(session_runner=lambda _owner, call: call(),
+                                  text_analyzer=analyze, splitter=lambda text: [text])
+    server = register_tools(FastMCP("Test"), LiveGTOW(), lambda: "42", service)
+    args = {"text": "+1 all in 13bb lj has 50bb call hero co has 65bb all in ako"}
+    auto = asyncio.run(server.call_tool("analyze_text_hand", args))[1]
+    assert auto["parsed_hand"]["solution_size"] == "single"
+    assert auto["stack_context"]["approximation_note"] == "13/50/65bb → 16/18/63bb"
+    assert auto["stack_context"]["solver_stacks_bb"] == [48, 16, 18, 28, 63, 71, 33, 83]
+    forced = asyncio.run(server.call_tool("analyze_text_hand", {**args, "solution_size": "multi"}))[1]
+    assert forced["parsed_hand"]["solution_size"] == "multi"
+    assert forced["stack_context"]["approximation_note"] is None
+
+
+@pytest.mark.integration
+def test_parse_only_preserves_auto_size_for_later_decision_without_solver():
+    result = HandAnalysisService().parse_text(
+        "42", "+1 all in 13bb lj has 50bb call hero co has 65bb all in ako",
+    )
+    assert result["status"] == "ok"
+    assert result["parsed_hand"]["solution_size"] == "single"

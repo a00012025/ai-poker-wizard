@@ -295,6 +295,7 @@ def find_stacks(
     target_average_bb: float | None = None,
     return_metadata: bool = False,
     hero_index: int | None = None,
+    *, unequal_only: bool = False, excluded_stacks: set[str] | None = None,
 ) -> tuple[str, str] | tuple[str, str, dict]:
     """Find the nearest stack configuration for an ICM gametype.
 
@@ -330,6 +331,8 @@ def find_stacks(
         if m["name"] == gametype:
             mode = m
             break
+    if not mode and unequal_only:
+        raise ValueError("Missing asymmetric stack catalog")
     if not mode:
         # Fallback: symmetric stacks at average depth
         known = [s for s in player_stacks if s is not None and s > 0]
@@ -352,6 +355,8 @@ def find_stacks(
             continue
         if len(stacks) != len(player_stacks):
             continue
+        if unequal_only and (len(set(stacks)) == 1 or "-".join(stacks) in (excluded_stacks or ())):
+            continue
         configs.append({
             "depth": gm["depth"],
             "stacks": stacks,
@@ -360,6 +365,8 @@ def find_stacks(
             "metadata": info,
         })
 
+    if not configs and unequal_only:
+        raise ValueError("No asymmetric stack configuration")
     if not configs:
         known = [s for s in player_stacks if s is not None and s > 0]
         avg = sum(known) / len(known) if known else 20.0
@@ -486,6 +493,8 @@ def find_stacks(
             _rank_mismatches(c["stacks_bb"]),
             _icm_distance(c["stacks_bb"]) + _average_distance(c)))
 
+    if unequal_only and _rank_mismatches(best["stacks_bb"]):
+        raise ValueError("No matching cover order")
     depth_str = best["depth"]
     stacks_str = "-".join(best["stacks"])
 
