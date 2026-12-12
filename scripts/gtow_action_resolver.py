@@ -469,6 +469,7 @@ def resolve_actions_for_deviation(
             player_stacks = hand_data.get("player_stacks") or [effective_bb] * players
             hero_idx = icm_orders[players].index(hero_pos_raw)
             icm_params = find_icm_params(
+                hero_index=hero_idx if hand_data.get("player_stacks") else None,
                 player_stacks=player_stacks,
                 pko=hand_data.get("pko", False),
                 tournament_size=hand_data.get("tournament_size", 1000),

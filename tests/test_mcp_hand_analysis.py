@@ -521,3 +521,18 @@ def test_postflop_evaluation_requires_exact_suits():
     answer = service.evaluate("Ah7h", "AsKd2h")
     assert answer["status"] == "ok"
     assert answer["evaluation"]["full_label"] == "Ah7h@AsKd2h"
+
+
+@pytest.mark.parametrize(("prefix", "expected"), [
+    ("F-F-R2", 3),
+    ("", None),  # no target specified
+    ("F-F-R2-F-F-F-F-R6", None),  # later orbit
+])
+def test_icm_resolution_targets_first_orbit_actor_only(prefix, expected):
+    seen = {}
+    service = HandAnalysisService(icm_resolver=lambda **kwargs: (
+        seen.update(kwargs) or {"gametype": "MTTGeneral"}
+    ))
+    service.resolve_icm([None, None, 22, 14, 20, None, None, None], phase="stone bubble",
+                        preflop_actions=prefix, average_stack_bb=17)
+    assert seen.get("hero_index") == expected

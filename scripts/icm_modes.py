@@ -241,6 +241,52 @@ def find_gametype(
     return "MTTGeneral"
 
 
+BUBBLE_MODES = {f"MTTGeneral_ICM8m1000PTBUBBLE{p}PT" for p in (152, 160, 180)}
+# Selected with scripts/icm_match_cv.py. Cover differences are finite costs:
+# reversing two opponents should not automatically trump Hero's effective stack.
+BUBBLE_WEIGHTS = (5, 3, 4, 3, 1, 1, 0.5, 0.5, 0.25)
+
+
+def uses_bubble_weights(gametype: str, hero: int | None, actions: str) -> bool:
+    """Only enable lines with improvement in both strategy and EV error."""
+    if gametype not in BUBBLE_MODES or hero not in (2, 3, 4):
+        return False
+    if hero == 2 and not gametype.endswith("BUBBLE152PT"):
+        return False  # LJ was evaluated only on the stone bubble.
+    prefix = (actions or "").upper().split("-")
+    return (prefix[:-1] == ["F"] * (hero - 1)
+            and prefix[-1] in {"R2", "R2.0", "R2.00", "R2.000"})
+
+
+def bubble_match_features(
+    actual: list[float | None], candidate: list[float], hero: int, opener: int,
+    average: float | None, candidate_average: float | None,
+) -> tuple[float, ...]:
+    """Log-depth errors and changes of cover direction at a first-in raise."""
+    def gap(a, b):
+        return abs(math.log(float(a) / float(b))) if a and b else 0.0
+
+    def cover(i, j):
+        def direction(stacks):
+            return (stacks[i] > stacks[j]) - (stacks[i] < stacks[j])
+        return abs(direction(actual) - direction(candidate)) / 2
+
+    behind = [i for i in range(hero + 1, len(actual)) if actual[i] is not None and actual[i] > 0]
+    folded = [i for i in range(opener) if actual[i] is not None and actual[i] > 0]
+    n = max(1, len(behind))
+    return (
+        gap(actual[hero], candidate[hero]),
+        gap(actual[opener], candidate[opener]),
+        gap(min(actual[hero], actual[opener]), min(candidate[hero], candidate[opener])),
+        gap(average, candidate_average),
+        sum(gap(actual[i], candidate[i]) for i in behind) / n,
+        gap(min(actual[i] for i in folded), min(candidate[i] for i in folded)) if folded else 0.0,
+        cover(hero, opener),
+        sum(cover(hero, i) for i in behind) / n,
+        sum(cover(opener, i) for i in behind) / n,
+    )
+
+
 def find_stacks(
     gametype: str,
     player_stacks: list[float | None],
@@ -248,14 +294,12 @@ def find_stacks(
     empty_seats: set[int] | None = None,
     target_average_bb: float | None = None,
     return_metadata: bool = False,
+    hero_index: int | None = None,
 ) -> tuple[str, str] | tuple[str, str, dict]:
     """Find the nearest stack configuration for an ICM gametype.
 
-    Preserves pairwise cover relationships first (ICM critical), then breaks
-    ties with log-ratio distance and a shortest-stack penalty.
-
-    Active positions (haven't folded yet) are weighted 3× more heavily
-    than already-folded positions.
+    Use decision-specific weights for validated bubble spots. Else preserve
+    pairwise cover first, then break ties with depth and short-stack errors.
 
     Args:
         gametype: e.g., 'MTTGeneral_ICM8m1000PTPCT25'
@@ -268,6 +312,7 @@ def find_stacks(
             never discard a better known-seat match to force an exact average.
         return_metadata: Include the selected config's GTOW ``info`` metadata
             as a third tuple item.
+        hero_index: Zero-based seat in player_stacks, before Hero acts.
 
     Returns:
         ``(depth_str, stacks_str)`` by default, optionally followed by the
@@ -417,18 +462,29 @@ def find_stacks(
                 + min_stack_weight * short_penalty
                 + min_stack_weight * min_penalty)
 
-    # A numerically close config that flips who covers whom is strategically
-    # farther away than a slightly wider stack gap. Rank preservation therefore
-    # sorts first; known-seat distance and a lower-weight average penalty follow.
+    # The legacy fallback prioritizes cover order, then stack and average errors.
     def _average_distance(config: dict) -> float:
         average = config["metadata"].get("avg_stack")
         if target_average_bb is None or average is None:
             return 0.0
         return abs(math.log(float(average) / target_average_bb))
 
-    best = min(configs, key=lambda c: (
-        _rank_mismatches(c["stacks_bb"]),
-        _icm_distance(c["stacks_bb"]) + _average_distance(c)))
+    # Only transfer weights to the tested tree: immediate response to an
+    # unopened 2bb raise, before the blinds. Don't infer missing chip counts.
+    if (uses_bubble_weights(gametype, hero_index, preflop_actions)
+            and not empty_seats and target_average_bb is not None
+            and hero_index in active_idx and hero_index - 1 in active_idx):
+        def distance(config):
+            features = bubble_match_features(
+                player_stacks, config["stacks_bb"], hero_index, hero_index - 1,
+                target_average_bb, config["metadata"].get("avg_stack"))
+            return sum(w * x for w, x in zip(BUBBLE_WEIGHTS, features, strict=True))
+
+        best = min(configs, key=distance)
+    else:
+        best = min(configs, key=lambda c: (
+            _rank_mismatches(c["stacks_bb"]),
+            _icm_distance(c["stacks_bb"]) + _average_distance(c)))
 
     depth_str = best["depth"]
     stacks_str = "-".join(best["stacks"])
@@ -448,6 +504,7 @@ def find_icm_params(
     preflop_actions: str = "",
     average_stack_bb: float | None = None,
     players_remaining_percent: float | int | None = None,
+    hero_index: int | None = None,
 ) -> dict:
     """High-level: find gametype + stacks for an ICM scenario.
 
@@ -465,6 +522,7 @@ def find_icm_params(
         average_stack_bb: Explicit tournament average stack in bb. Softly
             scores each GTOW config's metadata ``avg_stack`` alongside known seats.
         players_remaining_percent: Percent of the tournament field remaining.
+        hero_index: Zero-based seat in player_stacks, before Hero acts.
 
     Returns:
         Dict with keys: gametype, depth, stacks, approximation_note
@@ -513,6 +571,7 @@ def find_icm_params(
         preflop_actions=preflop_actions,
         empty_seats=empty_seats,
         target_average_bb=average_stack_bb,
+        hero_index=hero_index,
         return_metadata=True,
     )
     actual_stacks = _parse_stacks(stacks_str.split("-"))
