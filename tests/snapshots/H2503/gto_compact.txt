@@ -16,4 +16,4 @@ GTO: Check 90%
 ─── River: T♥️ ───
 🎯 口袋對 (88)
 GTO: Bet 2.5（44% pot） 53% / Bet 4（70% pot） 45%
-→ Hero check ✅ (GTO建議 bet 44% pot)
+→ Hero check ❌ EV損失 -0.03bb（0.5% pot） (GTO建議 bet 44% pot)

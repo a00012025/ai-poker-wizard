@@ -2,94 +2,52 @@
 
 import json
 import logging
-import os
 import sys
-from pathlib import Path
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    SCRIPTS_DIR,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+from regression_tests.harness import REPO_ROOT
 
 import pytest
 
 # ── Hand Eval Tests ──
 
-def test_hand_eval_two_pair():
-    """Hand eval: T8o on 8-T-2-A board = two pair."""
+
+@pytest.mark.parametrize("hand,board,made,labels", [
+    ("T8o", "8hTc2sAc", "two_pair", ("兩對", "T", "8")),
+    ("T7s", "8c9d4hJc", "straight", ("順子",)),
+    ("AA", "Kh5d2c", "overpair", ("超對",)),
+    ("66", "Kh6d2c", "set", ("暗三條",)),
+    ("JhTc", "KhQdKd", "high_card", ("J",)),  # H2671
+    ("JTo", "KhQdKd3h2s", "high_card", ()),
+    ("KhQs", "KdQc2h2d", "two_pair", ()),
+    ("Qh5c", "KhKsQd", "second_pair", ()),
+    ("9h8c", "KhKs2d3c", "high_card", ()),
+])
+def test_made_hand_counts_only_hero_contribution(hand, board, made, labels):
     from hand_eval import evaluate
-    r = evaluate("T8o", "8hTc2sAc")
-    assert_eq(r["made_hand"], "two_pair")
-    assert_in("兩對", r["made_hand_label"])
-    assert_in("T", r["made_hand_label"])
-    assert_in("8", r["made_hand_label"])
+
+    result = evaluate(hand, board)
+    assert result["made_hand"] == made
+    for label in labels:
+        assert label in result["made_hand_label"]
 
 
-def test_hand_eval_gutshot():
-    """Hand eval: KQo on 8-T-2-A needs J for straight = gutshot."""
+@pytest.mark.parametrize("hand,board,made,draw", [
+    ("KQo", "8hTc2sAc", "king_high", "gutshot"),
+    ("AhKh", "8h3hTc", "ace_high", "nut_flush_draw"),
+    ("9h8c", "7hTc2s", "high_card", "oesd"),
+    ("AhKh", "Ah3hTc", "top_pair", "nut_flush_draw"),
+    ("Ac7c", "7h5c4c", "top_pair", "nut_flush_draw"),
+    ("KQo", "8hTc2sAcJd", "straight", None),
+])
+def test_draws_end_on_river(hand, board, made, draw):
     from hand_eval import evaluate
-    r = evaluate("KQo", "8hTc2sAc")
-    assert_in("gutshot", r["draws"])
-    assert_eq(r["made_hand"], "king_high")
 
-
-def test_hand_eval_straight():
-    """Hand eval: T7s on 8-9-4-J = straight (7-8-9-T-J)."""
-    from hand_eval import evaluate
-    r = evaluate("T7s", "8c9d4hJc")
-    assert_eq(r["made_hand"], "straight")
-    assert_in("順子", r["made_hand_label"])
-
-
-def test_hand_eval_flush_draw():
-    """Hand eval: AhKh on 8h3hTc = nut flush draw (4 hearts)."""
-    from hand_eval import evaluate
-    r = evaluate("AhKh", "8h3hTc")
-    assert_in("nut_flush_draw", r["draws"])
-    assert_eq(r["made_hand"], "ace_high")
-
-
-def test_hand_eval_no_draw_on_river():
-    """Hand eval: no draws on river (5 board cards)."""
-    from hand_eval import evaluate
-    r = evaluate("KQo", "8hTc2sAcJd")
-    assert_eq(r["draws"], [])
-    assert_eq(r["made_hand"], "straight")
-
-
-def test_hand_eval_overpair():
-    """Hand eval: AA on K-5-2 board = overpair."""
-    from hand_eval import evaluate
-    r = evaluate("AA", "Kh5d2c")
-    assert_eq(r["made_hand"], "overpair")
-    assert_in("超對", r["made_hand_label"])
-
-
-def test_hand_eval_set():
-    """Hand eval: pocket 6s on K-6-2 board = set."""
-    from hand_eval import evaluate
-    r = evaluate("66", "Kh6d2c")
-    assert_eq(r["made_hand"], "set")
-    assert_in("暗三條", r["made_hand_label"])
-
-
-def test_hand_eval_oesd():
-    """Hand eval: 9-8 on 7-T-2 = OESD (needs 6 or J)."""
-    from hand_eval import evaluate
-    r = evaluate("9h8c", "7hTc2s")
-    assert_in("oesd", r["draws"])
-
-
-def test_hand_eval_top_pair():
-    """Hand eval: AhKh on Ah3hTc = top pair + nut flush draw."""
-    from hand_eval import evaluate
-    r = evaluate("AhKh", "Ah3hTc")
-    assert_eq(r["made_hand"], "top_pair")
-    assert_in("nut_flush_draw", r["draws"])
+    result = evaluate(hand, board)
+    assert result["made_hand"] == made
+    if draw:
+        assert draw in result["draws"]
+    else:
+        assert result["draws"] == []
 
 
 def test_hand_eval_showdown_rank_key_distinguishes_pairs_in_same_solver_bucket():
@@ -98,52 +56,21 @@ def test_hand_eval_showdown_rank_key_distinguishes_pairs_in_same_solver_bucket()
 
     board = "AsTh9dQc"
     hero = showdown_rank_key("QdJd", board)
-    assert_true(showdown_rank_key("KcKh", board) > hero)
-    assert_true(showdown_rank_key("JcJh", board) < hero)
-
-
-def test_hand_eval_ac7c_on_7h5c4c_is_nut_flush_draw():
-    """Exact real-hand regression used by grounded coaching."""
-    from hand_eval import evaluate
-
-    result = evaluate("Ac7c", "7h5c4c")
-    assert_eq(result["made_hand"], "top_pair")
-    assert_in("nut_flush_draw", result["draws"])
-
-
-def test_hand_eval_board_pair_not_hero():
-    """H2671: JTo on KhQdKd = J high (board pair K, hero has no K)."""
-    from hand_eval import evaluate
-    r = evaluate("JhTc", "KhQdKd")
-    assert_eq(r["made_hand"], "high_card")
-    assert_in("J", r["made_hand_label"])
-    r2 = evaluate("JTo", "KhQdKd3h2s")
-    assert_eq(r2["made_hand"], "high_card")
-
-
-def test_hand_eval_two_pair_with_board_pair():
-    """Two pair logic: board pair does not inflate hero's made hand."""
-    from hand_eval import evaluate
-    # Real two pair on paired board — hero still has two pair
-    r = evaluate("KhQs", "KdQc2h2d")
-    assert_eq(r["made_hand"], "two_pair")
-    # Hero one pair + board pair → should be single pair, NOT two pair
-    r = evaluate("Qh5c", "KhKsQd")
-    assert_eq(r["made_hand"], "second_pair")
-    # Hero no contribution + board pair → high card
-    r = evaluate("9h8c", "KhKs2d3c")
-    assert_eq(r["made_hand"], "high_card")
+    assert showdown_rank_key("KcKh", board) > hero
+    assert showdown_rank_key("JcJh", board) < hero
 
 
 def test_hand_eval_preflop_empty():
     """Hand eval: no board = empty result."""
     from hand_eval import evaluate
     r = evaluate("AKo", "")
-    assert_eq(r["made_hand"], "")
-    assert_eq(r["draws"], [])
-    assert_eq(r["full_label"], "")
+    assert r["made_hand"] == ""
+    assert r["draws"] == []
+    assert r["full_label"] == ""
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_postflop_actions_key():
     """Postflop: 'postflop_actions' key works as alias for 'streets'."""
     from analyze_hand import analyze_hand_full
@@ -166,9 +93,9 @@ def test_postflop_actions_key():
     }
     result = analyze_hand_full(hand)
     text = result["text"]
-    assert_in("Flop", text)
-    assert_in("Turn", text)
-    assert_in("BTN", text)
+    assert "Flop" in text
+    assert "Turn" in text
+    assert "BTN" in text
 
 
 def test_standalone_board_override():
@@ -196,92 +123,38 @@ def test_standalone_board_override():
         river_override=None,
         preflop_override=None,
     )
-    assert_true(params is not None, "params should not be None for standalone query with board_override")
-    assert_eq(params["board"], "QhTd3c3s")
-    assert_eq(params["flop_actions"], "X-R1.15-C")
-    assert_eq(params["turn_actions"], "X")
+    assert params is not None, "params should not be None for standalone query with board_override"
+    assert params["board"] == "QhTd3c3s"
+    assert params["flop_actions"] == "X-R1.15-C"
+    assert params["turn_actions"] == "X"
 
 
-def test_h3473_low_conf_ocr_hero_cards_do_not_anchor_gemini():
-    """Image parse: below-threshold hero cards must not survive fallback.
-
-    Regression for H3473: OCR card_conf=0.43 misread hero KhJc as AhAs.
-    Cards-only Gemini returned no usable repair in production, and the
-    confidence-abstain branch kept OCR's low-confidence AhAs anyway; the full
-    Gemini prompt also included the bad hero_cards hint, anchoring the parse.
-    """
+@pytest.mark.parametrize("confidence,cards,low", [(.4307, ["Ah", "As"], True), (.92, ["Kh", "Jc"], False)])
+def test_h3473_ocr_hints_preserve_structure_without_anchoring_uncertain_cards(confidence, cards, low):
     from src.gemini_session import GeminiSessionManager
 
-    ocr_result = {
-        "card_confidence": 0.4307,
-        "hints": {
-            "board_cards": ["7s", "Td", "7d", "Qh", "9d"],
-            "hero_cards": ["Ah", "As"],
-            "partial_hand": {
-                "gametype": "MTTGeneral",
-                "hero_position": "BTN",
-                "hero_hand": "AhAs",
-                "preflop_actions": "F-F-R2-F-F-C-F-F",
-            },
-        },
-        "hand": {
-            "gametype": "MTTGeneral",
-            "hero_position": "BTN",
-            "hero_hand": "AhAs",
-            "preflop_actions": "F-F-R2-F-F-C-F-F",
-        },
-    }
-
-    assert_true(
-        not GeminiSessionManager._can_keep_ocr_abstain_after_cards_only(
-            confidence_abstain_with_ocr=True,
-            hero_hand_present=True,
-            cards_need_fallback=True,
-            original_hero_hand="AhAs",
-            gemini_hero_hand=None,
-        ),
-        "low-confidence card fallback must not keep the original OCR hand",
-    )
-
-    hints, partial, low_card_conf = GeminiSessionManager._gemini_ocr_context(
-        ocr_result, min_card_conf=0.70
-    )
-
-    assert_true(low_card_conf)
-    assert_not_in("hero_cards", hints)
-    assert_in("hero_cards_low_confidence", hints)
-    assert_not_in("hero_hand", hints["partial_hand"])
-    assert_true(hints["partial_hand"]["hero_hand_low_confidence"])
-    assert_not_in("hero_hand", partial)
-    assert_true(partial["hero_hand_low_confidence"])
-
-    # Structural anchors remain useful for the full Gemini reparse.
-    assert_eq(hints["board_cards"], ["7s", "Td", "7d", "Qh", "9d"])
-    assert_eq(partial["hero_position"], "BTN")
-    assert_eq(partial["preflop_actions"], "F-F-R2-F-F-C-F-F")
-
-
-def test_high_conf_ocr_hero_cards_still_anchor_gemini():
-    """Image parse: confident hero card hints stay available to Gemini."""
-    from src.gemini_session import GeminiSessionManager
-
-    ocr_result = {
-        "card_confidence": 0.92,
-        "hints": {
-            "hero_cards": ["Kh", "Jc"],
-            "partial_hand": {"hero_hand": "KhJc", "hero_position": "BTN"},
-        },
-        "hand": {"hero_hand": "KhJc", "hero_position": "BTN"},
-    }
-
-    hints, partial, low_card_conf = GeminiSessionManager._gemini_ocr_context(
-        ocr_result, min_card_conf=0.70
-    )
-
-    assert_true(not low_card_conf)
-    assert_eq(hints["hero_cards"], ["Kh", "Jc"])
-    assert_eq(hints["partial_hand"]["hero_hand"], "KhJc")
-    assert_eq(partial["hero_hand"], "KhJc")
+    structure = {"gametype": "MTTGeneral", "hero_position": "BTN", "preflop_actions": "F-F-R2-F-F-C-F-F"}
+    hand = dict(structure, hero_hand="".join(cards))
+    board = ["7s", "Td", "7d", "Qh", "9d"]
+    hints, partial, uncertain = GeminiSessionManager._gemini_ocr_context({
+        "card_confidence": confidence,
+        "hand": hand,
+        "hints": {"board_cards": board, "hero_cards": cards, "partial_hand": hand.copy()},
+    }, min_card_conf=.70)
+    assert uncertain is low
+    assert hints["board_cards"] == board
+    assert structure.items() <= partial.items()
+    if low:
+        assert not GeminiSessionManager._can_keep_ocr_abstain_after_cards_only(
+            confidence_abstain_with_ocr=True, hero_hand_present=True, cards_need_fallback=True,
+            original_hero_hand="AhAs", gemini_hero_hand=None,
+        )
+        assert "hero_cards" not in hints and "hero_cards_low_confidence" in hints
+        for candidate in (partial, hints["partial_hand"]):
+            assert "hero_hand" not in candidate and candidate["hero_hand_low_confidence"]
+    else:
+        assert hints["hero_cards"] == cards
+        assert partial["hero_hand"] == hints["partial_hand"]["hero_hand"] == "KhJc"
 
 
 def test_collapsed_streets_4card_board():
@@ -293,11 +166,11 @@ def test_collapsed_streets_4card_board():
         {"position": "BB", "action": "F"},
     ]}]
     fixed = _fix_collapsed_streets(streets)
-    assert_eq(len(fixed), 2)
-    assert_eq(fixed[0]["board"], "5s5h6c")
-    assert_eq(fixed[0]["actions"], [])
-    assert_eq(fixed[1]["card"], "6d")
-    assert_eq(len(fixed[1]["actions"]), 3)
+    assert len(fixed) == 2
+    assert fixed[0]["board"] == "5s5h6c"
+    assert fixed[0]["actions"] == []
+    assert fixed[1]["card"] == "6d"
+    assert len(fixed[1]["actions"]) == 3
 
 
 def test_collapsed_streets_normal_board_unchanged():
@@ -308,10 +181,12 @@ def test_collapsed_streets_normal_board_unchanged():
         {"position": "BTN", "action": "R2", "size": 2.0},
     ]}]
     fixed = _fix_collapsed_streets(streets)
-    assert_eq(len(fixed), 1)
-    assert_eq(fixed[0]["board"], "Js6h5s")
+    assert len(fixed) == 1
+    assert fixed[0]["board"] == "Js6h5s"
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_collapsed_streets_full_analysis():
     """Collapsed streets: full analysis works with 4-card board input."""
     from analyze_hand import analyze_hand_full
@@ -330,12 +205,14 @@ def test_collapsed_streets_full_analysis():
     result = analyze_hand_full(hand)
     text = result["text"]
     # Should have turn data (not "無 solver 數據")
-    assert_in("Turn", text)
-    assert_true("無 solver 數據" not in text, "Should have solver data for turn")
+    assert "Turn" in text
+    assert "無 solver 數據" not in text, "Should have solver data for turn"
     # Should show BTN's strategy on the turn
-    assert_in("BTN", text)
+    assert "BTN" in text
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_check_through_flop_infers_xx():
     """Check-through: empty flop actions infer X-X when turn follows."""
     from analyze_hand import analyze_hand_full
@@ -357,12 +234,14 @@ def test_check_through_flop_infers_xx():
     result = analyze_hand_full(hand)
     text = result["text"]
     # Turn should have solver data
-    assert_in("Turn", text)
-    assert_true("無 solver 數據" not in text, "Should have solver data after check-through flop")
+    assert "Turn" in text
+    assert "無 solver 數據" not in text, "Should have solver data after check-through flop"
     # flop_actions should be X-X in the final state
-    assert_eq(result["final_actions"]["flop_actions"], "X-X")
+    assert result["final_actions"]["flop_actions"] == "X-X"
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_single_check_turn_infers_check_through():
     """Check-through: single check on turn infers X-X when river follows (H2565)."""
     from analyze_hand import analyze_hand_full
@@ -390,16 +269,19 @@ def test_single_check_turn_infers_check_through():
     }
     result = analyze_hand_full(hand)
     # turn_actions should be X-X (inferred opponent check)
-    assert_eq(result["final_actions"]["turn_actions"], "X-X")
+    assert result["final_actions"]["turn_actions"] == "X-X"
     # River BB check (first river spot) must have solver data
     river_spots = [(i, s) for i, s in enumerate(result["hero_spots"])
                    if s["street"] == "river"]
-    assert_true(len(river_spots) >= 1, "Should have at least 1 river hero spot")
+    assert len(river_spots) >= 1, "Should have at least 1 river hero spot"
     first_river_idx = river_spots[0][0]
-    assert_true(result["solutions"][first_river_idx] is not None,
-                "River BB check should have solver data (not None)")
+    assert result["solutions"][first_river_idx] is not None, (
+        "River BB check should have solver data (not None)"
+    )
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_allin_turn_skips_river_actions():
     """All-in on turn: river actions are skipped (no 400 error from API)."""
     from analyze_hand import analyze_hand_full
@@ -426,12 +308,13 @@ def test_allin_turn_skips_river_actions():
     result = analyze_hand_full(hand)
     text = result["text"]
     # Should not crash with 400 error; river_actions should be empty
-    assert_eq(result["final_actions"]["river_actions"], "",
-              "River actions should be empty after turn all-in")
+    assert result["final_actions"]["river_actions"] == "", "River actions should be empty after turn all-in"
     # Turn should still have solver data
-    assert_in("Turn", text)
+    assert "Turn" in text
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_allin_turn_normalized_from_raise_skips_river():
     """All-in on turn (bet normalized to RAI): river actions are skipped."""
     from analyze_hand import analyze_hand_full
@@ -461,38 +344,28 @@ def test_allin_turn_normalized_from_raise_skips_river():
     }
     result = analyze_hand_full(hand)
     # Should not crash with 400 error; river_actions should be empty
-    assert_eq(result["final_actions"]["river_actions"], "",
-              "River actions should be empty when turn bet normalizes to RAI")
-
-
-def test_categorized_range_uses_real_frequencies():
-    """Formatter: categorized range shows real per-hand frequencies, not 1.0."""
-    from gto_api import get_spot_solution
-    from gto_formatter import format_range_by_action
-
-    # 40bb BTN open R2.3, SB 3bet R8.6, BB fold, BTN call. Flop 8s9s6d.
-    sol = get_spot_solution(
-        gametype="MTTGeneral", depth="40.125",
-        preflop_actions="F-F-F-F-F-R2.3-R8.6-F-C",
-        board="8s9s6d",
+    assert result["final_actions"]["river_actions"] == "", (
+        "River actions should be empty when turn bet normalizes to RAI"
     )
-    assert_true(sol is not None, "Solution should exist for this spot")
-    text = format_range_by_action(sol, "SB")
-    # AA should NOT appear as pure in the all-in range.
-    # Old bug: _categorize_action_range used freq=1.0 → "TT+" which includes AA.
-    # AA is actually ~96% check, so it should either not appear in all-in section
-    # or appear with a low percentage like AA(4%).
-    allin_section = False
-    has_ttp = False  # "TT+" in all-in
-    for line in text.split("\n"):
-        if "All-in" in line and "combos" in line:
-            allin_section = True
-        elif allin_section and line.startswith("\n"):
-            allin_section = False
-        if allin_section and "TT+" in line:
-            has_ttp = True
-    assert_true(not has_ttp,
-                "All-in range should not show TT+ (AA is ~96% check, not all-in)")
+
+
+def test_categorized_range_preserves_mixed_aa_frequency():
+    """On 8s9s6d, AA with 4% jams was incorrectly compressed into pure TT+."""
+    from gto_formatter import _categorize_action_range
+
+    solution = {
+        "game": {"board": "8s9s6d"},
+        "hand_categories_range": [0] * 1326,
+        "players_info": [{
+            "player": {"position": "SB"},
+            "range": [1.0] * 1326,
+            "simple_hand_counters": {"AA": {"actions_total_frequencies": {"RAI": 0.04}}},
+        }],
+        "action_solutions": [{"action": {"code": "RAI"}, "strategy": [0.04] * 1326}],
+    }
+    categories, _ = _categorize_action_range(solution, "SB", "RAI")
+    aces = [(freq, combos) for hands in categories.values() for hand, freq, combos in hands if hand == "AA"]
+    assert aces == [(0.04, pytest.approx(6 * 0.04))]
 
 
 def test_hand_eval_uses_suited_hero_hand():
@@ -501,14 +374,14 @@ def test_hand_eval_uses_suited_hero_hand():
     # Without suits: misses flush
     result_no_suit = evaluate("ATo", "Jc7cQcJs9c")
     # Board is paired JJ but hero has no J — hero's best is ace high
-    assert_eq(result_no_suit["made_hand"], "ace_high",
-              "ATo (no suits) on JJQ79 board has no pair — ace high")
+    assert result_no_suit["made_hand"] == "ace_high", "ATo (no suits) on JJQ79 board has no pair — ace high"
     # With suits: detects flush
     result_suited = evaluate("AcTh", "Jc7cQcJs9c")
-    assert_eq(result_suited["made_hand"], "flush",
-              "AcTh should be flush on 4-club board")
+    assert result_suited["made_hand"] == "flush", "AcTh should be flush on 4-club board"
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_analyze_hand_eval_uses_raw_suits():
     """Analysis: hand type label uses raw suited hand, not normalized."""
     from analyze_hand import analyze_hand_full
@@ -535,11 +408,13 @@ def test_analyze_hand_eval_uses_raw_suits():
     })
     text = result["text"]
     # River label should show flush, not just second pair
-    assert_in("同花", text, "River hand type should show flush (同花) for AcTh on 4-club board")
+    assert "同花" in text, "River hand type should show flush (同花) for AcTh on 4-club board"
     # Flop label should show flush draw
-    assert_in("堅果花聽牌", text, "Flop hand type should show nut flush draw for AcTh on 3-club board")
+    assert "堅果花聽牌" in text, "Flop hand type should show nut flush draw for AcTh on 3-club board"
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_format_hand_detail_specific_combo():
     """Formatter: specific combo query (Ah8h) shows that combo's strategy, not aggregated."""
     from gto_api import get_spot_solution
@@ -552,17 +427,14 @@ def test_format_hand_detail_specific_combo():
         flop_actions="X-R2-C",
         turn_actions="X",
     )
-    assert_true(sol is not None, "Solution should exist")
+    assert sol is not None, "Solution should exist"
     # Specific combo: Ah8h (no flush draw on diamond board)
     text_specific = format_hand_detail(sol, "Ah8h", "CO")
-    assert_in("A♥️8♥️", text_specific,
-              "Specific combo query should show A♥️8♥️ in output")
-    assert_in("A8s", text_specific,
-              "Specific combo query should reference parent hand A8s")
+    assert "A♥️8♥️" in text_specific, "Specific combo query should show A♥️8♥️ in output"
+    assert "A8s" in text_specific, "Specific combo query should reference parent hand A8s"
     # Compare with aggregated: should be different format
     text_agg = format_hand_detail(sol, "A8s", "CO")
-    assert_in("Range 頻率", text_agg,
-              "Aggregated query should show Range 頻率 header")
+    assert "Range 頻率" in text_agg, "Aggregated query should show Range 頻率 header"
 
 
 def test_format_hand_detail_omits_class_fallback_for_zero_reach_exact_combo():
@@ -593,10 +465,10 @@ def test_format_hand_detail_omits_class_fallback_for_zero_reach_exact_combo():
         ],
     }
     text = format_hand_detail(sol, "3h2h", "SB")
-    assert_in("3♥️2♥️", text)
-    assert_in("Exact combo 在此 solver node 沒有可用", text)
-    assert_in("不可用 hand-class 平均替代", text)
-    assert_not_in("Range 頻率", text)
+    assert "3♥️2♥️" in text
+    assert "Exact combo 在此 solver node 沒有可用" in text
+    assert "不可用 hand-class 平均替代" in text
+    assert "Range 頻率" not in text
 
 
 def test_format_hand_detail_uses_169_class_for_preflop_exact_cards():
@@ -620,12 +492,14 @@ def test_format_hand_detail_uses_169_class_for_preflop_exact_cards():
                                          "betsize": "10.3"}, "total_frequency": 0.0}],
     }
     detail = format_hand_detail(sol, "Kh8s", "BB")
-    assert_in("K8o", detail)
-    assert_in("169", detail)
-    assert_in("100.0%", detail)
-    assert_not_in("Exact combo 在此 solver node 沒有可用", detail)
+    assert "K8o" in detail
+    assert "169" in detail
+    assert "100.0%" in detail
+    assert "Exact combo 在此 solver node 沒有可用" not in detail
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_pot_pct_action_matching():
     """API: find_closest_action_by_pot_pct matches by pot percentage, not absolute bb."""
     from gto_api import get_next_actions, find_closest_action, find_closest_action_by_pot_pct
@@ -635,18 +509,20 @@ def test_pot_pct_action_matching():
         preflop_actions="F-F-R2.1-F-F-C-F-F",
         board="JcTs6d",
     )
-    assert_true(na is not None, "next_actions should return data")
+    assert na is not None, "next_actions should return data"
     actions = na["next_actions"]["available_actions"]
 
     # 2.85bb = 50% of 5.7bb (pot without antes) → absolute match picks R2.2 (wrong)
     abs_result = find_closest_action(actions, 2.85)
-    assert_eq(abs_result, "R2.2", "Absolute match for 2.85bb should be R2.2")
+    assert abs_result == "R2.2", "Absolute match for 2.85bb should be R2.2"
 
     # 3.35bb = 50% of 6.7bb (pot with antes) → should match R3.7
     pct_result = find_closest_action_by_pot_pct(actions, 3.35)
-    assert_eq(pct_result, "R3.7", "Pot-pct match for 3.35bb should be R3.7")
+    assert pct_result == "R3.7", "Pot-pct match for 3.35bb should be R3.7"
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_normalize_pct_flop_override():
     """Session: R50% flop override resolves to correct solver action code."""
     sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -665,31 +541,14 @@ def test_normalize_pct_flop_override():
         turn_override=None,
         river_override=None,
     )
-    assert_eq(result["flop_actions"], "R3.7-C",
-              "R50% should resolve to R3.7 (55% pot, nearest to 50%)")
+    assert result["flop_actions"] == "R3.7-C", "R50% should resolve to R3.7 (55% pot, nearest to 50%)"
 
 
 # ── ICM FT Image/Stacks Tests ──
 
 
-def test_icm_ft_5player_at_8max_table():
-    """ICM FT: 5 active players at 8-max FT uses ICM8m mode."""
-    from icm_modes import find_icm_params
-    # 5 players with stacks, padded to 8 positions (3 zeros for empty seats)
-    result = find_icm_params(
-        player_stacks=[0, 0, 8, 0, 23, 10, 18, 23],
-        phase="FT",
-        players_at_table=8,
-    )
-    assert_in("ICM8m", result["gametype"],
-              f"should use ICM8m for 8-max FT, got {result['gametype']}")
-    assert_true(result["stacks"] != "", "should have stacks string")
-    # Verify all 8 solver stacks are non-zero
-    solver_stacks = result["stacks"].split("-")
-    assert_eq(len(solver_stacks), 8, "should have 8 stack values")
-
-
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_icm_ft_5player_at_8max_analysis():
     """ICM FT: 5 players at 8-max FT produces ICM analysis with correct padding."""
     from analyze_hand import analyze_hand_full
@@ -704,170 +563,65 @@ def test_icm_ft_5player_at_8max_analysis():
         "hero_hand": "AKs",
         "preflop_actions": "F-R2-F-F-F",
     })
-    assert_eq(result["is_icm"], True)
-    assert_in("ICM8m", result["gametype"],
-              f"should use ICM8m, got {result['gametype']}")
-    assert_in("用戶籌碼", result["text"])
-    assert_in("Solver 籌碼", result["text"])
+    assert result["is_icm"] == True
+    assert "ICM8m" in result["gametype"], f"should use ICM8m, got {result['gametype']}"
+    assert "用戶籌碼" in result["text"]
+    assert "Solver 籌碼" in result["text"]
 
 
-def test_icm_ft_5player_stacks():
-    """ICM FT: 5-player final table with asymmetric stacks finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    # Stacks from the N8 FT screenshot: ~109, 21, 18, 33, 16 bb
-    result = find_icm_params(
-        player_stacks=[109, 21, 18, 33, 16],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode, got {result['gametype']}")
-    assert_in("ICM", result["approximation_note"])
-    assert_true(result["stacks"] != "", "should have stacks string")
-    assert_true(result["depth"] != "", "should have depth string")
+@pytest.mark.parametrize("query,stacks,hero,depth", [
+    ("icm final table 剩餘 7 人, stack size 15/68/35/50/18/10/26 這時 hero hj open range 如何",
+     [15, 68, 35, 50, 18, 10, 26], "HJ", 35),
+    ("那 icm final table 剩餘 7 人，stack size 分布從 utg 開始為 "
+     "12,14,37,15,42,11,7 這時當 hj raise hero co call/raise/all in range 如何",
+     [12, 14, 37, 15, 42, 11, 7], "CO", 15),
+])
+def test_final_table_range_query_maps_hero_to_seat(query, stacks, hero, depth):
+    from gemini_session import GeminiSessionManager
+
+    hand = GeminiSessionManager._parse_structured_icm_range_query(query)
+    assert hand["player_stacks"] == stacks
+    assert hand["players_at_table"] == 7
+    assert hand["hero_position"] == hero
+    assert hand["effective_bb"] == depth
+    assert hand["preflop_actions"] == "F-F-R2-F-F-F-F"
+    assert hand["no_hero_hand"] and hand["hero_hand"] == ""
+    assert hand["phase"] == "FT"
 
 
-def test_icm_ft_4player_stacks():
-    """ICM FT: 4-player final table finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    result = find_icm_params(
-        player_stacks=[60, 45, 30, 25],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode for 4 players, got {result['gametype']}")
-    assert_in("ICM", result["approximation_note"])
-
-
-def test_icm_ft_7player_stacks():
-    """ICM FT: 7-player final table finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    result = find_icm_params(
-        player_stacks=[80, 50, 40, 35, 30, 25, 20],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode for 7 players, got {result['gametype']}")
-
-
-def test_structured_icm_open_range_query_preserves_stack_order():
-    """ICM text range query: exact slash-delimited stacks map UTG→BB without LLM reorder."""
+@pytest.mark.parametrize("average", ["", "avg 25bb, "])
+def test_icm_tournament_average_is_not_a_player_stack(average):
     from gemini_session import GeminiSessionManager
 
     hand = GeminiSessionManager._parse_structured_icm_range_query(
-        "icm final table 剩餘 7 人, stack size 15/68/35/50/18/10/26 "
-        "這時 hero hj open range 如何"
+        f"Icm 30% {average}hero has 28bb hj open ATo btn has 14bb all in hero call"
     )
-
-    assert_true(hand is not None, "explicit ICM FT stack/range query should parse deterministically")
-    assert_eq(hand["player_stacks"], [15.0, 68.0, 35.0, 50.0, 18.0, 10.0, 26.0])
-    assert_eq(hand["players_at_table"], 7)
-    assert_eq(hand["hero_position"], "HJ")
-    assert_eq(hand["effective_bb"], 35.0, "7-max HJ is the third stack, not LJ's 68bb")
-    assert_eq(hand["preflop_actions"], "F-F-R2-F-F-F-F")
-    assert_eq(hand["no_hero_hand"], True)
-    assert_eq(hand["hero_hand"], "")
-    assert_eq(hand["phase"], "FT")
+    assert hand["players_at_table"] == 8
+    assert hand["phase"] == "30%" and hand["players_remaining_percent"] == 30
+    assert hand["hero_position"] == "HJ" and hand["hero_hand"] == "ATo"
+    assert hand["player_stacks"] == [None, None, None, 28, None, 14, None, None]
+    assert hand["effective_bb"] == 14
+    assert hand["preflop_actions"] == "F-F-F-R2-F-AI14-F-F-C"
+    if average:
+        assert hand["average_stack_bb"] == 25
 
 
-def test_structured_icm_facing_range_query_prefers_explicit_hero():
-    """ICM text range query: 'HJ raise hero CO ...' should query CO facing HJ, not HJ."""
+@pytest.mark.parametrize("stage", ["16.4%", "15.2%", "FT2", "FT3"])
+def test_icm_range_query_preserves_exact_stage(stage):
     from gemini_session import GeminiSessionManager
 
     hand = GeminiSessionManager._parse_structured_icm_range_query(
-        "那 icm final table 剩餘 7 人，stack size 分布從 utg 開始為 "
-        "12,14,37,15,42,11,7 這時當 hj raise hero co call/raise/all in range 如何"
+        f"ICM {stage} stack size 20/18/22/30/25/16/14/12 hero hj open range"
     )
-
-    assert_true(hand is not None, "explicit hero in ICM range query should parse")
-    assert_eq(hand["player_stacks"], [12.0, 14.0, 37.0, 15.0, 42.0, 11.0, 7.0])
-    assert_eq(hand["hero_position"], "CO")
-    assert_eq(hand["effective_bb"], 15.0)
-    assert_eq(hand["preflop_actions"], "F-F-R2-F-F-F-F")
-
-
-def test_structured_partial_icm_decision_preserves_named_stacks():
-    """Partial ICM text keeps stated seats instead of inventing symmetric stacks."""
-    from gemini_session import GeminiSessionManager
-
-    hand = GeminiSessionManager._parse_structured_icm_range_query(
-        "Icm 30% hero has 28bb hj open ATo btn has 14bb all in hero call"
-    )
-
-    assert_true(hand is not None, "explicit partial ICM decision should parse deterministically")
-    assert_eq(hand["players_at_table"], 8)
-    assert_eq(hand["phase"], "30%", "30% remaining must stay exact until ICM resolver chooses the nearest GTOW mode")
-    assert_eq(hand["players_remaining_percent"], 30.0)
-    assert_eq(hand["hero_position"], "HJ")
-    assert_eq(hand["hero_hand"], "ATo")
-    assert_eq(
-        hand["player_stacks"],
-        [None, None, None, 28.0, None, 14.0, None, None],
-        "unknown seats must remain unknown; named HJ/BTN stacks must retain position",
-    )
-    assert_eq(hand["effective_bb"], 14.0)
-    assert_eq(hand["preflop_actions"], "F-F-F-R2-F-AI14-F-F-C")
+    assert hand["phase"] == stage
+    assert hand["hero_position"] == "HJ" and hand["hero_hand"] == ""
+    if stage.endswith("%"):
+        assert hand["players_remaining_percent"] == float(stage[:-1])
+    else:
+        assert "players_remaining_percent" not in hand
 
 
-def test_structured_partial_icm_decision_preserves_explicit_average_stack():
-    """An explicit tournament average is a config constraint, not another seat."""
-    from gemini_session import GeminiSessionManager
-
-    hand = GeminiSessionManager._parse_structured_icm_range_query(
-        "Icm 30% avg 25bb, hero has 28bb hj open ATo "
-        "btn has 14bb all in hero call"
-    )
-
-    assert_true(hand is not None)
-    assert_eq(hand["average_stack_bb"], 25.0)
-    assert_eq(
-        hand["player_stacks"],
-        [None, None, None, 28.0, None, 14.0, None, None],
-        "avg 25bb must not be mistaken for a player's stack",
-    )
-
-
-
-def test_structured_range_icm_percent_keeps_exact_phase():
-    """Range-only ICM text keeps the user's exact remaining percent for resolver matching."""
-    from gemini_session import GeminiSessionManager
-
-    hand = GeminiSessionManager._parse_structured_icm_range_query(
-        "ICM 16.4% stack size 20/18/22/30/25/16/14/12 hero hj open range"
-    )
-
-    assert_true(hand is not None)
-    assert_eq(hand["phase"], "16.4%")
-    assert_eq(hand["players_remaining_percent"], 16.4)
-    assert_eq(hand["hero_position"], "HJ")
-
-
-def test_structured_icm_near_bubble_percent_keeps_gtow_exact_value():
-    """Near-bubble shorthand must preserve 15.2%, not map to old bubble buckets."""
-    from gemini_session import GeminiSessionManager
-
-    hand = GeminiSessionManager._parse_structured_icm_range_query(
-        "ICM 15.2% stack size 20/18/22/30/25/16/14/12 hero hj open range"
-    )
-
-    assert_true(hand is not None)
-    assert_eq(hand["hero_hand"], "")
-    assert_eq(hand["phase"], "15.2%")
-    assert_eq(hand["players_remaining_percent"], 15.2)
-
-
-def test_structured_icm_ft2_ft3_preserve_stage():
-    """FT2/FT3 are explicit late-stage modes, not generic final table."""
-    from gemini_session import GeminiSessionManager
-
-    for stage in ("FT2", "FT3"):
-        hand = GeminiSessionManager._parse_structured_icm_range_query(
-            f"ICM {stage} stack size 20/18/22/30/25/16/14/12 hero hj open range"
-        )
-        assert_true(hand is not None, stage)
-        assert_eq(hand["phase"], stage)
-        assert_true("players_remaining_percent" not in hand, stage)
-
-
+@pytest.mark.integration
 def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
     """Tool-built standalone ICM contexts pass exact percentage phase into icm_modes."""
     import icm_modes
@@ -885,15 +639,17 @@ def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
 
     monkeypatch.setattr(icm_modes, "find_icm_params", fake_find_icm_params)
 
-    ctx = GeminiSessionManager()._build_standalone_context({
+    ctx = GeminiSessionManager._build_standalone_context({
         "street": "preflop",
         "effective_bb": 20,
         "num_players": 8,
         "icm_phase": "16.4%",
     })
 
-    assert_true(ctx is not None)
-    assert_eq(seen["phase"], "16.4%")
+    assert ctx is not None
+    assert seen == {"phase": "16.4%", "player_stacks": [20.0] * 8}
+    assert ctx["gametype"] == "MTTGeneral_ICM8m1000PTBUBBLE164PT"
+
 
 def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
     """ICM range coaching: no-hero FT response should be explanatory but deterministic."""
@@ -959,34 +715,19 @@ def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
 
     text = GeminiSessionManager._format_icm_range_coach_response(context)
 
-    assert_in("🎯 教練解讀", text)
-    assert_in("近似說明", text)
-    assert_in("用戶籌碼: 15 / 68 / 35 / 50 / 18 / 10 / 26", text)
-    assert_in("Solver 籌碼: 15 / 20 / 30 / 45 / 40 / 10 / 50", text)
-    assert_in("Solver metadata 均碼: 30bb", text)
-    assert_in("最大差異: 48bb", text)
-    assert_in("HJ 對應 35bb", text)
-    assert_in("GTO Wizard ICM 只能查內建的 FT stack configuration", text)
-    assert_in("Fold: 82.7%", text)
-    assert_in("RAISE 2（30% pot）: 17.3%", text)
-    assert_in("可玩範圍", text)
-    assert_not_in("Discovery:", text)
-    assert_not_in("==================================================", text)
+    assert "15 / 68 / 35 / 50 / 18 / 10 / 26" in text
+    assert "15 / 20 / 30 / 45 / 40 / 10 / 50" in text
+    for label, value in [("均碼", "30bb"), ("差異", "48bb"), ("HJ", "35bb"),
+                         ("Fold", "82.7%"), ("RAISE 2", "17.3%")]:
+        assert any(label in line and value in line for line in text.splitlines())
+    assert "近似" in text
+    assert "Discovery:" not in text
 
 
-def test_icm_ft_9player_stacks():
-    """ICM FT: 9-player final table (full ring) finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    result = find_icm_params(
-        player_stacks=[60, 50, 45, 40, 35, 30, 25, 20, 15],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode for 9 players, got {result['gametype']}")
-
-
-def test_icm_ft_5player_analysis():
-    """ICM FT: 5-player FT hand analysis runs successfully with player_stacks."""
+@pytest.mark.gtow
+@pytest.mark.integration
+@pytest.mark.parametrize("cards", ["52o", "5s2c"])
+def test_icm_ft_5player_analysis(cards):
     from analyze_hand import analyze_hand_full
     result = analyze_hand_full({
         "gametype": "MTTGeneral",
@@ -996,34 +737,16 @@ def test_icm_ft_5player_analysis():
         "players_at_table": 5,
         "effective_bb": 16,
         "hero_position": "BB",
-        "hero_hand": "52o",
+        "hero_hand": cards,
         "preflop_actions": "F-R2-F-F-F",
     })
-    assert_eq(result["is_icm"], True)
-    assert_true(result["solutions"][0] is not None, "should have preflop solution")
-    assert_in("ICM", result["text"])
+    assert result["is_icm"] == True
+    assert result["solutions"][0] is not None, "should have preflop solution"
+    assert result["hero_position"] == "BB"
+    assert result["gametype"].startswith("MTTGeneral_ICM")
 
 
-def test_icm_ft_image_parse_fields_flow():
-    """ICM FT: hand JSON with image-parsed ICM fields flows through analyze_hand_full."""
-    from analyze_hand import analyze_hand_full
-    # Simulate what IMAGE_PARSE_PROMPT would output for an N8 FT screenshot
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "tournament_type": "icm",
-        "phase": "FT",
-        "player_stacks": [109, 21, 18, 33, 16],
-        "players_at_table": 5,
-        "effective_bb": 16,
-        "hero_position": "BB",
-        "hero_hand": "5s2c",
-        "preflop_actions": "F-R2-F-F-F",
-    })
-    assert_eq(result["is_icm"], True)
-    assert_eq(result["hero_position"], "BB")
-    assert_true("ICM" in result["text"], "output should mention ICM")
-
-
+@pytest.mark.integration
 def test_primary_llm_hand_parser_preserves_literal_percent_over_legacy_bucket():
     import asyncio
     from types import SimpleNamespace

@@ -135,9 +135,6 @@ def _decision_upsert_sql() -> str:
     )
 
 
-async def upsert_hand(conn, h: dict):
-    await conn.execute(_hand_upsert_sql(), *_hand_vals(h))
-
 
 async def upsert_hands_batch(conn, rows: list[dict]):
     if rows:
@@ -564,22 +561,8 @@ async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = Fals
     return fetched, ndec, skipped_zeroloss, reconstruct_fallback, skipped_invalid
 
 
-def _find_list_row(list_path: Path, hand_id: str) -> dict:
-    with gzip.open(list_path, "rt") as f:
-        for line in f:
-            row = json.loads(line)
-            if row["hand_id"] == hand_id:
-                return row
-    raise RuntimeError(f"list row for {hand_id} not in {list_path}")
-
-
 def _load_list_rows(rows, *, allow_missing: bool = False) -> dict[str, dict]:
-    """Load all list archive rows needed by a detail pass.
-
-    The old path called _find_list_row() per pending hand, reopening and
-    scanning the same monthly gzip thousands of times before the first detail
-    progress line. Load each touched month once instead.
-    """
+    """Scan each monthly archive once for all pending hands."""
     wanted_by_path: dict[Path, set[str]] = defaultdict(set)
     for r in rows:
         hid = r["gtow_hand_id"]

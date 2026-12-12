@@ -30,6 +30,8 @@ def _empty_solution():
     }
 
 
+import pytest
+@pytest.mark.integration
 def test_h3960_compact_shows_selected_icm_phase_stacks_and_hero_gap(monkeypatch):
     import analyze_hand
     import icm_modes
@@ -77,6 +79,7 @@ def test_icm_context_labels_final_table_and_unknown_stacks():
     assert any("未提供完整各位置籌碼" in line for line in lines)
 
 
+@pytest.mark.integration
 def test_icm_subscription_fallback_is_visible_in_compact(monkeypatch):
     import analyze_hand
     import icm_modes

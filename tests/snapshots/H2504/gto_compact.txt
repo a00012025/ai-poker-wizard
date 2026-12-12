@@ -1,5 +1,5 @@
 ♠ BB A🔷9🔷 | 11bb MTT
-⚠ Postflop 深度升級: 12bb 無翻後解，已改用 14bb solver（深度近似，SPR 相關結論請保守解讀）
+⚠ 此深度 A9s 不在 postflop range，postflop 使用 14bb solver 近似（僅供參考）
 
 ─── Preflop ───
 GTO: All-in 100%
@@ -8,8 +8,8 @@ GTO: All-in 100%
 🎯 頂對 (A) + 後門花聽牌
 GTO: Check 100%
 → Hero check ✅
-GTO: RAISE 3.65（33% pot） 79% / Call 21%
-→ Hero call ✅ (GTO建議 raise 33% pot)
+GTO: RAISE 3.65（33% pot） 88% / Call 12%
+→ Hero call ✅（GTO 主要 raise 33% pot 88%，但此動作也在 mix 內）
 
 ─── Turn: J🔷 ───
 🎯 頂對 (A) + 堅果花聽牌

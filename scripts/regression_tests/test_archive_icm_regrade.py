@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime, timezone
 
 
@@ -137,10 +138,8 @@ def test_regrade_preflop_uses_icm_node_action_evs():
 
 
 def test_default_leak_queries_do_not_mix_icm_variants_into_chipev():
-    from ledger_service import _summary_sql
     from spot_leaderboard import family_sql
 
-    assert "strategy_context='chipev'" in _summary_sql(None, None, None)[0]
     assert "strategy_context='chipev'" in family_sql()
 
 
@@ -186,6 +185,7 @@ def test_fetched_detail_cache_permission_error_does_not_block_regrade(tmp_path):
                                 open_gzip=denied) is False
 
 
+@pytest.mark.integration
 def test_missing_ft_details_use_shared_concurrent_fetcher():
     import asyncio
     from archive_icm_regrade import fetch_missing_details

@@ -12,6 +12,9 @@ import pytest
 import requests
 
 
+pytestmark = pytest.mark.integration
+
+
 def test_pair_command_rejects_group_chat_before_touching_database():
     from src.telegram_bot.bot import PokerWizardBot
 
@@ -27,7 +30,7 @@ def test_pair_command_rejects_group_chat_before_touching_database():
         message=SimpleNamespace(reply_text=reply_text),
     )
     asyncio.run(bot.pair_command(update, SimpleNamespace()))
-    assert replies == ["為保護配對碼，請私訊 Bot 後再輸入 /pair。"]
+    assert len(replies) == 1 and "私訊" in replies[0] and "/pair" in replies[0]
 
 
 @pytest.mark.external

@@ -1,25 +1,12 @@
 #!/usr/bin/env python3
-"""Grounded coach follow-up answers.
-
-Routes a follow-up question + cached hand context through:
-  classify_intent -> registry[type].fetch -> narrate -> verify -> (regen|template).
-Unknown/other intents return None so the caller keeps the existing tool path.
-
-The whole point is anti-hallucination: every specific hand a narrator may name is
-whitelisted from the GTO Wizard spot-solution data that produced the fact card, and a
-hard verifier rejects (then regenerates, then templates) any draft that names a combo
-outside that whitelist. See docs/superpowers/specs/2026-06-07-coach-followup-grounding-design.md
-"""
+"""Build solver fact cards for the chat planner and verify claims against them."""
 from __future__ import annotations
 
-import os
 import re
+from functools import cache
 import logging
 import urllib.parse as _urlparse
-from dataclasses import dataclass, field
-from typing import Callable
-
-from openai import OpenAI
+from dataclasses import dataclass, field, replace
 
 import gto_formatter as gf
 from card_display import cards_to_emoji
@@ -43,19 +30,15 @@ _TOKEN_STOPWORDS = {"EV", "GTO", "EQ", "IP", "OOP", "AI", "VS", "OK"}
 class Ctx:
     question: str
     hand_context: dict
-    user_id: int | None = None
-    refresh_token: str | None = None
     decision_index: int | None = None
 
 
 @dataclass
 class Facts:
-    intent: str
     title: str
     lines: list[str] = field(default_factory=list)
-    allowed_claims: set[str] = field(default_factory=set)
-    numbers: set[int] = field(default_factory=set)
-    meta: dict = field(default_factory=dict)
+    chart: tuple[dict, str] | None = None
+    node_street: str | None = None
     note: str | None = None
 
     def render(self) -> str:
@@ -66,63 +49,24 @@ class Facts:
 
 
 def _attach_chart(facts: "Facts", sol: dict | None, position: str | None) -> None:
-    """Stash the (solution, position) needed to render a 13x13 range grid.
-
-    Range/strategy follow-ups answered by this deterministic path bypass the
-    tool loop that normally queues the chart, so the caller never had an image
-    to send. Recording it here lets the session manager draw the acting
-    position's strategy grid alongside the grounded prose.
-
-    The grid colours each hand by that position's per-action frequencies, which
-    the solver only populates for the node's ACTING player. Attaching a chart
-    for a non-acting position (e.g. the villain at hero's decision node) yields
-    an all-grey grid — every cell has no strategy — so we refuse it here and
-    the caller simply sends no chart (H3639: BB Turn chart came back blank).
-    """
+    # Non-actors have no per-action frequencies and would get a blank grid.
     if sol is not None and position and position == _acting_position(sol):
-        facts.meta["chart"] = {"position": position, "solution": sol}
-
-
-def _attach_node(facts: "Facts", street: str | None) -> None:
-    """Record the street whose hero-decision node this answer is grounded on.
-
-    Lets the caller deep-link the GTO Wizard button to that exact node so the
-    link's frequencies match the prose. Only for hero-own-decision intents —
-    villain-range / node-url answers read a different node and stay on the
-    played-line link.
-    """
-    if street:
-        facts.meta["node_street"] = street
-
-
-@dataclass
-class QuestionType:
-    id: str
-    matches: list[str]
-    fetch: Callable[["Ctx"], "Facts | None"]
+        facts.chart = (sol, position)
 
 
 @dataclass
 class Verdict:
     ok: bool
     violations: list[str] = field(default_factory=list)
-    number_violations: list[int] = field(default_factory=list)
 
 
 # ── combo / class utilities ────────────────────────────────────────────────
-_CLASS_GROUPS_CACHE: dict[str, list[int]] | None = None
-
-
+@cache
 def _class_to_combo_indices() -> dict[str, list[int]]:
-    """Map each 169-class name -> list of 1326 combo indices belonging to it."""
-    global _CLASS_GROUPS_CACHE
-    if _CLASS_GROUPS_CACHE is None:
-        groups: dict[str, list[int]] = {}
-        for idx, (c1, c2) in enumerate(gf._COMBO_INDEX):
-            name = gf._combo_to_hand_name(c1, c2)
-            groups.setdefault(name, []).append(idx)
-        _CLASS_GROUPS_CACHE = groups
-    return _CLASS_GROUPS_CACHE
+    groups: dict[str, list[int]] = {}
+    for idx, (c1, c2) in enumerate(gf._COMBO_INDEX):
+        groups.setdefault(gf._combo_to_hand_name(c1, c2), []).append(idx)
+    return groups
 
 
 # class token: two ranks + optional s/o  (AKs, AJo, 66, KT). Case-insensitive so
@@ -311,32 +255,24 @@ def _class_category_map(sol: dict, pos: str) -> dict[str, str]:
     return out
 
 
-def _rep_classes_for_category(sol: dict, category_name: str,
-                              top_k: int = 2) -> list[tuple[str, float, dict]]:
-    """Top-k in-range 169-classes whose dominant category == category_name.
-
-    Returns [(class, total_frequency, {action_code: freq}), ...] from the acting
-    player's simple_hand_counters (grounded, real numbers).
-    """
-    pos = _acting_position(sol)
-    pi = _players(sol).get(pos) or {}
-    cmap = _class_category_map(sol, pos)
-    shc = pi.get("simple_hand_counters") or {}
-    cand = []
-    for cls, cat in cmap.items():
-        if cat != category_name:
-            continue
-        hd = shc.get(cls)
-        if not hd:
-            continue
-        f = hd.get("total_frequency") or 0.0
-        if f <= 0.01:
-            continue
-        actions = {k: v for k, v in (hd.get("actions_total_frequencies") or {}).items()
-                   if v and v > 0.01}
-        cand.append((cls, f, actions))
-    cand.sort(key=lambda r: -r[1])
-    return cand[:top_k]
+def _category_examples(sol: dict, position: str) -> dict[str, list[tuple[str, dict]]]:
+    """Group the two most frequent in-range hands per category in one pass."""
+    counters = (_players(sol).get(position) or {}).get("simple_hand_counters") or {}
+    groups = {}
+    for name, category in _class_category_map(sol, position).items():
+        hand = counters.get(name) or {}
+        weight = hand.get("total_frequency") or 0.0
+        if weight > 0.01:
+            groups.setdefault(category, []).append((name, weight, hand))
+    result = {}
+    for category, hands in groups.items():
+        hands.sort(key=lambda item: -item[1])
+        result[category] = [
+            (name, {code: freq for code, freq in (hand.get("actions_total_frequencies") or {}).items()
+                    if freq and freq > 0.01})
+            for name, _, hand in hands[:2]
+        ]
+    return result
 
 
 def _hero_combo_facts(sol: dict, hero_pos: str, hero_hand: str) -> dict | None:
@@ -474,13 +410,6 @@ def _hero_spot_and_sol(ctx: Ctx, street: str | None, prefer: str = "last"):
     return (post[-1] if post else pairs[-1])
 
 
-def _question_board(ctx: Ctx) -> str:
-    for sol in (ctx.hand_context.get("solutions") or []):
-        if sol and (sol.get("game") or {}).get("board"):
-            return sol["game"]["board"]
-    return ""
-
-
 # ── category display (Chinese) ──
 _CAT_ZH = {
     "no_made_hand": "無對子", "king_high": "K高", "ace_high": "A高", "low_pair": "小對",
@@ -523,11 +452,6 @@ def _named_hands_from_question(ctx: Ctx, limit: int = 3) -> list[str]:
     return sorted(toks, key=lambda t: (ql.find(t.lower()) + 1) or 10**9)[:limit]
 
 
-def _target_hand_from_question(ctx: Ctx) -> str | None:
-    hands = _named_hands_from_question(ctx, limit=1)
-    return hands[0] if hands else None
-
-
 def _resolve_class_in_range(sol: dict, actor: str, token: str):
     """Resolve a question token to a hand the acting player actually holds.
 
@@ -556,7 +480,6 @@ def _resolve_class_in_range(sol: dict, actor: str, token: str):
 
 def _why_hand_lines(name: str, hf: dict, facts: Facts, *,
                     show_equity: bool = True, open_limp: bool = False) -> None:
-    facts.allowed_claims |= canonical_forms(name)
     if _RE_COMBO.fullmatch(name or ""):
         display_name = cards_to_emoji(name)
         if hf.get("class"):
@@ -574,13 +497,11 @@ def _why_hand_lines(name: str, hf: dict, facts: Facts, *,
                 open_limp=open_limp,
             )
         )
-        facts.numbers |= {_pct(v) for v in hf["actions"].values()}
         return
     # Skip the per-combo equity when the hand barely reaches this node
     # (off-strategy line) — the sentinel eq would be a misleading '0%'.
     if show_equity and hf.get("eq") is not None and not hf.get("low_weight"):
         head += f"equity {_pct(hf['eq'])}%"
-        facts.numbers.add(_pct(hf["eq"]))
         if hf.get("percentile") is not None:
             head += f"、percentile {_pct(hf['percentile'])}%"
     elif hf.get("low_weight"):
@@ -591,7 +512,6 @@ def _why_hand_lines(name: str, hf: dict, facts: Facts, *,
         facts.lines.append(
             f"      solver 動作：{_fmt_actions(hf['actions'], facing_bet=hf.get('facing_bet', False), open_limp=open_limp)}"
         )
-        facts.numbers |= {_pct(v) for v in hf["actions"].values()}
 
 
 def _append_decision_evidence(facts: Facts, hand_context: dict,
@@ -604,7 +524,6 @@ def _append_decision_evidence(facts: Facts, hand_context: dict,
 
         decision = build_decision_evidence(hand_context, spot, sol)
         facts.lines.extend(render_decision_evidence(decision))
-        facts.meta["causal_decision"] = decision
     except Exception as exc:
         logger.debug("coach_facts: causal decision evidence unavailable: %s", exc)
 
@@ -645,9 +564,7 @@ def fetch_why_action(ctx: Ctx) -> Facts | None:
     if not resolved:
         return None
     node_label = "Preflop" if street == "preflop" else board
-    facts = Facts(intent="why_action",
-                  title=f"{actor} 在 {node_label} 的 solver 決策數據：")
-    facts.allowed_claims |= canonical_forms(hero_hand or "")
+    facts = Facts(title=f"{actor} 在 {node_label} 的 solver 決策數據：")
     for name, hf in resolved:
         _why_hand_lines(
             name, hf, facts,
@@ -666,15 +583,13 @@ def fetch_why_action(ctx: Ctx) -> Facts | None:
             "AA 不需要靠 fold equity 保護牌力，solver 把它留在 Limp 以保護 limp range；"
             "KK 同樣保留 Limp，但後續仍可能被高牌 A 改善，所以同時分配直接全下。"
         )
-    facts.meta = {"hero_hand": hero_hand, "board": board,
-                  "hands": [n for n, _ in resolved]}
     # This causal card is for Hero's exact combo only, not arbitrary named
     # members in questions such as "why does A3 bet but Q9 check?".
     if not named and actor == hero:
         _append_decision_evidence(facts, ctx.hand_context, spot, sol)
     _attach_chart(facts, sol, actor)
     if spot and actor == hero:
-        _attach_node(facts, spot.get("street"))
+        facts.node_street = spot.get("street")
     return facts
 
 
@@ -702,15 +617,10 @@ def fetch_hand_strength(ctx: Ctx) -> Facts | None:
     line = f"  對上對手範圍 equity {eq}%、強度 percentile {pct}%"
     if bucket_name:
         line += f"、區間「{bucket_name}」"
-    facts = Facts(intent="hand_strength",
-                  title=f"{hero} {hero_hand} 在 {board} 的牌力：",
+    facts = Facts(title=f"{hero} {hero_hand} 在 {board} 的牌力：",
                   lines=[line])
-    facts.allowed_claims |= canonical_forms(hero_hand or "")
-    facts.numbers |= {eq, pct}
-    facts.meta = {"hero_hand": hero_hand, "board": board, "eq": eq, "percentile": pct,
-                  "bucket": bucket_name}
     if spot:
-        _attach_node(facts, spot.get("street"))
+        facts.node_street = spot.get("street")
     return facts
 
 
@@ -938,30 +848,24 @@ def _fetch_fold_equity_from(vsol: dict, hand_context: dict) -> Facts | None:
     table = _category_action_table(vsol, top_n=5)
     if not table:
         return None
-    facts = Facts(intent="fold_equity",
-                  title=f"對手 {villain} 面對你的下注（{board}）的反應：")
-    facts.allowed_claims |= canonical_forms(hero_hand or "")
+    facts = Facts(title=f"對手 {villain} 面對你的下注（{board}）的反應：")
+    examples = _category_examples(vsol, villain)
     for name, freq, actions in table:
         line = (
             f"  {_cat_zh(name)} 佔 {_pct(freq)}% — "
             f"{_fmt_actions(actions, facing_bet=True)}"
         )
-        reps = _rep_classes_for_category(vsol, name, top_k=2)
+        reps = examples.get(name)
         if reps:
             ex = "，".join(
                 f"{c}({_fmt_actions(a, facing_bet=True)})"
-                for c, f, a in reps
+                for c, a in reps
             )
             line += f"   例：{ex}"
-            for c, f, a in reps:
-                facts.allowed_claims |= canonical_forms(c)
         facts.lines.append(line)
-        facts.numbers |= {_pct(v) for v in actions.values()}
     eqp = _hero_eq_vs_range(vsol, hero, hero_hand)
     if eqp:
         facts.lines.append(f"  你的 {hero_hand} 對上對手續打範圍 equity {eqp[0]}%")
-        facts.numbers.add(eqp[0])
-    facts.meta = {"villain": villain, "board": board, "table": table}
     _attach_chart(facts, vsol, villain)
     return facts
 
@@ -987,7 +891,6 @@ def _fetch_villain_range_from(hsol: dict, hand_context: dict,
     if not rows:
         return None
     facts = Facts(
-        intent="villain_range",
         title=(
             f"對手 {villain} 在 {board} 採取"
             f"{action_label or '剛才的下注／加注動作'}後，"
@@ -998,31 +901,17 @@ def _fetch_villain_range_from(hsol: dict, hand_context: dict,
         "  節點語義：這已是按對手剛才的下注／加注 action 過濾後的 range，"
         "不是 action 前的整體 range"
     )
-    facts.allowed_claims |= canonical_forms(hero_hand or "")
-    cmap = _class_category_map(hsol, villain)
-    shc = pi.get("simple_hand_counters") or {}
+    examples = _category_examples(hsol, villain)
     for name, f in rows[:5]:
         line = f"  {_cat_zh(name)} 佔 {_pct(f)}%"
-        reps = sorted(
-            ((c, shc.get(c, {}).get("total_frequency", 0.0))
-             for c, cat in cmap.items()
-             if cat == name and shc.get(c, {}).get("total_frequency", 0.0) > 0.01),
-            key=lambda kv: -kv[1])[:2]
+        reps = examples.get(name)
         if reps:
             line += "   例：" + "、".join(c for c, _ in reps)
-            for c, _ in reps:
-                facts.allowed_claims |= canonical_forms(c)
         facts.lines.append(line)
-        facts.numbers.add(_pct(f))
     eqp = _hero_eq_vs_range(hsol, hero, hero_hand)
     if eqp:
         facts.lines.append(
             f"  你的 {hero_hand} 對上此範圍 equity {eqp[0]}%、percentile {eqp[1]}%")
-        facts.numbers |= {eqp[0], eqp[1]}
-    facts.meta = {
-        "villain": villain, "board": board, "rows": rows,
-        "action_conditioned": True,
-    }
     _attach_chart(facts, hsol, villain)
     return facts
 
@@ -1061,14 +950,10 @@ def _fetch_sizing_from(hsol: dict, hand_context: dict) -> Facts | None:
             rows.append((code, act.get("betsize_by_pot"), fr))
     if not rows:
         return None
-    facts = Facts(intent="sizing", title=f"{actor} 在 {board} 的下注尺寸選擇：")
-    facts.allowed_claims |= canonical_forms(hero_hand or "")
+    facts = Facts(title=f"{actor} 在 {board} 的下注尺寸選擇：")
     for code, bypot, fr in rows:
         sz = f"{_pct(bypot)}% 底池" if bypot else f"{code[1:]}bb"
         facts.lines.append(f"  {sz}：頻率 {_pct(fr)}%")
-        facts.numbers.add(_pct(fr))
-        if bypot:
-            facts.numbers.add(_pct(bypot))  # the size % is a legit number too
     if hero_hand and actor:
         exact = _hero_combo_facts(hsol, actor, hero_hand)
         if exact and exact.get("actions"):
@@ -1076,8 +961,6 @@ def _fetch_sizing_from(hsol: dict, hand_context: dict) -> Facts | None:
                 f"  {hero_hand} 的 exact-combo 分配："
                 f"{_fmt_actions(exact['actions'], facing_bet=exact.get('facing_bet', False))}"
             )
-            facts.numbers |= {_pct(value) for value in exact["actions"].values()}
-    facts.meta = {"board": board, "rows": rows}
     _attach_chart(facts, hsol, actor)
     return facts
 
@@ -1088,7 +971,7 @@ def fetch_sizing(ctx: Ctx) -> Facts | None:
     if facts:
         _append_decision_evidence(facts, ctx.hand_context, spot, sol)
     if facts and spot:
-        _attach_node(facts, spot.get("street"))
+        facts.node_street = spot.get("street")
     return facts
 
 
@@ -1108,27 +991,21 @@ def fetch_range_shift(ctx: Ctx) -> Facts | None:
         return None
     b0 = (s0.get("game") or {}).get("board") or ""
     b1 = (s1.get("game") or {}).get("board") or ""
-    facts = Facts(intent="range_shift",
-                  title=f"{hero} {hero_hand} 牌力變化：",
+    facts = Facts(title=f"{hero} {hero_hand} 牌力變化：",
                   lines=[f"  {sp0['street']} ({b0})：equity {e0[0]}%、percentile {e0[1]}%",
                          f"  {sp1['street']} ({b1})：equity {e1[0]}%、percentile {e1[1]}%",
                          f"  變化：equity {e1[0] - e0[0]:+d}pp"])
-    facts.allowed_claims |= canonical_forms(hero_hand or "")
-    facts.numbers |= {e0[0], e0[1], e1[0], e1[1]}
-    facts.meta = {"board": b1, "from": e0, "to": e1}
-    _attach_node(facts, sp1.get("street"))
+    facts.node_street = sp1.get("street")
     return facts
 
 
 _RE_POT_RATIO = re.compile(r"(\d{1,3})\s*%")
 
 
-def _fetch_hypothetical_size_from(hsol: dict, hand_context: dict,
-                                  target_pot_ratio: float) -> Facts | None:
+def _fetch_hypothetical_size_from(hsol: dict, target_pot_ratio: float) -> Facts | None:
     if not hsol:
         return None
     board = (hsol.get("game") or {}).get("board") or ""
-    hero_hand = _hero_hand(hand_context)
     best = None
     for asol in hsol.get("action_solutions") or []:
         bp = _to_float(asol["action"].get("betsize_by_pot"))
@@ -1138,21 +1015,16 @@ def _fetch_hypothetical_size_from(hsol: dict, hand_context: dict,
         if best is None or d < best[0]:
             best = (d, asol)
     if not best or best[0] > 0.25:
-        f = Facts(intent="hypothetical", title=f"假設下注尺寸（{board}）：",
+        f = Facts(title=f"假設下注尺寸（{board}）：",
                   lines=["  此尺寸不在 solver 樹中，無法提供可靠數據。"],
                   note="off-tree 尺寸，已避免臆測")
-        f.allowed_claims |= canonical_forms(hero_hand or "")
         return f
     asol = best[1]
     code = asol["action"]["code"]
     fr = asol.get("total_frequency") or 0.0
     bp = _to_float(asol["action"].get("betsize_by_pot"))
-    f = Facts(intent="hypothetical",
-              title=f"最接近 {_pct(target_pot_ratio)}% 底池的 solver 尺寸（{board}）：",
+    f = Facts(title=f"最接近 {_pct(target_pot_ratio)}% 底池的 solver 尺寸（{board}）：",
               lines=[f"  {code}（約 {_pct(bp)}% 底池）：整體頻率 {_pct(fr)}%"])
-    f.allowed_claims |= canonical_forms(hero_hand or "")
-    f.numbers |= {_pct(fr), _pct(target_pot_ratio), _pct(bp)}
-    f.meta = {"board": board, "code": code}
     _attach_chart(f, hsol, _acting_position(hsol))
     return f
 
@@ -1283,7 +1155,6 @@ def _fetch_future_street_facing_bet(ctx: Ctx) -> Facts | None:
     allin = bool((chosen or {}).get("allin")) or chosen_code == "RAI"
     chosen_label = f"{chosen_pct}% pot" + (" all-in" if allin else "")
     facts = Facts(
-        intent="hypothetical",
         title=f"假設線：{target_street} {cards_to_emoji(params['board'])}",
         lines=[
             f"  Hero 在 {previous_street} 明確改為"
@@ -1293,20 +1164,10 @@ def _fetch_future_street_facing_bet(ctx: Ctx) -> Facts | None:
             "  以下 exact-combo 策略只代表這個最接近的 solver 分支，"
             "不是精確的樹外尺寸。",
         ],
+        node_street=target_street,
         note=f"樹外 {requested_pct}% pot 已映射到 {chosen_label}",
     )
-    facts.allowed_claims |= canonical_forms(hero_hand)
-    facts.numbers |= {requested_pct, chosen_pct}
     _why_hand_lines(hero_hand, hand_facts, facts)
-    facts.meta = {
-        "hero_hand": hero_hand,
-        "board": params["board"],
-        "node_street": target_street,
-        "requested_pot_pct": requested_pct,
-        "mapped_pot_pct": chosen_pct,
-        "mapped_action": chosen_code,
-        "params": solution_params,
-    }
     _attach_chart(facts, solution, hero)
     return facts
 
@@ -1320,18 +1181,16 @@ def fetch_hypothetical(ctx: Ctx) -> Facts | None:
         return None
     m = _RE_POT_RATIO.search(ctx.question or "")
     if m:
-        f = _fetch_hypothetical_size_from(sol, ctx.hand_context, int(m.group(1)) / 100.0)
+        f = _fetch_hypothetical_size_from(sol, int(m.group(1)) / 100.0)
         if f and spot:
-            _attach_node(f, spot.get("street"))
+            f.node_street = spot.get("street")
         return f
     rs = fetch_range_shift(ctx)
     if rs:
-        rs.intent = "hypothetical"
         return rs
-    f = Facts(intent="hypothetical", title="假設情境：",
+    f = Facts(title="假設情境：",
               lines=["  此假設情境超出目前 solver 樹涵蓋範圍，無法提供可靠數據。"],
               note="超出 solver 樹")
-    f.allowed_claims |= canonical_forms(_hero_hand(ctx.hand_context) or "")
     return f
 
 
@@ -1371,33 +1230,29 @@ def fetch_node_url(ctx: Ctx) -> Facts | None:
     actor = _acting_position(sol)
     board = (sol.get("game") or {}).get("board") or params["board"]
     table = _category_action_table(sol, top_n=5)
-    facts = Facts(intent="node_url", title=f"連結節點 {actor} 在 {board} 的策略：")
+    facts = Facts(title=f"連結節點 {actor} 在 {board} 的策略：")
+    examples = _category_examples(sol, actor)
     for name, freq, actions in table:
         line = f"  {_cat_zh(name)} 佔 {_pct(freq)}% — {_fmt_actions(actions)}"
-        reps = _rep_classes_for_category(sol, name, top_k=2)
+        reps = examples.get(name)
         if reps:
-            line += "   例：" + "、".join(c for c, _, _ in reps)
-            for c, _, _ in reps:
-                facts.allowed_claims |= canonical_forms(c)
+            line += "   例：" + "、".join(c for c, _ in reps)
         facts.lines.append(line)
-        facts.numbers |= {_pct(v) for v in actions.values()}
-    facts.meta = {"board": board}
     _attach_chart(facts, sol, actor)
     return facts
 
 
 # ── registry ─────────────────────────────────────────────────────────────
-REGISTRY: list[QuestionType] = [
-    QuestionType("why_action", ["why_action"], fetch_why_action),
-    QuestionType("fold_equity", ["fold_equity"], fetch_fold_equity),
-    QuestionType("villain_range", ["villain_range"], fetch_villain_range),
-    QuestionType("hand_strength", ["hand_strength"], fetch_hand_strength),
-    QuestionType("range_shift", ["range_shift"], fetch_range_shift),
-    QuestionType("sizing", ["sizing"], fetch_sizing),
-    QuestionType("hypothetical", ["hypothetical"], fetch_hypothetical),
-    QuestionType("node_url", ["node_url"], fetch_node_url),
-]
-_BY_INTENT = {qt.id: qt for qt in REGISTRY}
+_BY_INTENT = {
+    "why_action": fetch_why_action,
+    "fold_equity": fetch_fold_equity,
+    "villain_range": fetch_villain_range,
+    "hand_strength": fetch_hand_strength,
+    "range_shift": fetch_range_shift,
+    "sizing": fetch_sizing,
+    "hypothetical": fetch_hypothetical,
+    "node_url": fetch_node_url,
+}
 
 
 # ── hard verifier ──────────────────────────────────────────────────────────
@@ -1420,9 +1275,9 @@ def _board_pair_tokens(board: str) -> set[str]:
     return out
 
 
-def _whitelist(facts: Facts, board: str) -> set[str]:
+def _whitelist(facts: set[str], board: str) -> set[str]:
     wl: set[str] = set()
-    for tok in facts.allowed_claims:
+    for tok in facts:
         wl |= canonical_forms(tok)
     wl |= _board_card_tokens(board)
     wl |= _board_pair_tokens(board)
@@ -1465,8 +1320,8 @@ def _expand_range_tokens(text: str) -> set[str]:
     return out
 
 
-def initial_verdict_facts(source_texts: list[str], hand_context: dict) -> Facts:
-    """Whitelist Facts for verifying the INITIAL coaching verdict.
+def initial_verdict_facts(source_texts: list[str], hand_context: dict) -> set[str]:
+    """Collect the hands allowed in the initial coaching verdict.
 
     The first reply's grounding is the already-computed solver text, so the
     coach may only name hands/combos that this data, the user's own message,
@@ -1482,227 +1337,27 @@ def initial_verdict_facts(source_texts: list[str], hand_context: dict) -> Facts:
     hero = _hero_hand(hand_context)
     if hero:
         allowed |= extract_combo_tokens(hero)
-    return Facts(intent="initial_verdict", title="", allowed_claims=allowed)
+    return allowed
 
 
-def verify_claims(prose: str, facts: Facts, board: str,
-                  audit_numbers: bool = False) -> Verdict:
-    """Flag any poker-combo token in prose not present in the whitelist.
-
-    Numeric audit (P1): when audit_numbers, flag integer %s far from any fact number.
-    """
-    wl = _whitelist(facts, board)
-    violations = []
-    for tok in extract_combo_tokens(prose):
-        if not (canonical_forms(tok) & wl):
-            violations.append(tok)
-    num_viol = []
-    if audit_numbers and facts.numbers:
-        for m in re.finditer(r"(\d{1,3})\s*%", prose):
-            n = int(m.group(1))
-            if all(abs(n - f) > 8 for f in facts.numbers):
-                num_viol.append(n)
-    return Verdict(ok=not violations and not num_viol,
-                   violations=violations, number_violations=num_viol)
-
-
-# ── intent classifier ──────────────────────────────────────────────────────
-_CLASSIFIER = None  # injectable for tests
-
-
-def _set_intent_classifier(fn):
-    global _CLASSIFIER
-    _CLASSIFIER = fn
-
-
-_INTENT_PROMPT = (
-    "你是撲克教練問題分類器。讀使用者的 follow-up 問題，輸出『一個』分類標籤，"
-    "只能是下列其中之一（只輸出標籤本身，不要解釋）：\n"
-    "why_action: 問某手牌/某類牌『為什麼』採取某動作，或為什麼某些牌下注而某些牌過牌"
-    "（即使句子裡有『範圍』『策略』，只要核心是『為什麼』就選這個）\n"
-    "fold_equity: 問我方下注能讓對手棄掉/跟注哪些牌、棄牌率\n"
-    "villain_range: 問對手下注/加注/全下的範圍有哪些牌\n"
-    "hand_strength: 問我這手牌的牌力/強弱/equity\n"
-    "range_shift: 問某張牌（轉牌/河牌）出現後範圍或牌力如何變化\n"
-    "sizing: 問下注尺寸相關——為什麼用這個 size／為什麼 overbet／該下多大／為什麼下大下小\n"
-    "hypothetical: 問『如果…會怎樣』的假設情境（換一張牌、換一個尺寸、換一條線）\n"
-    "node_url: 訊息含 GTO Wizard 連結，要求解釋該節點\n"
-    "range_lookup: 『單純列舉』某位置某街要用哪些牌（哪些牌/範圍有哪些），句中沒有『為什麼』\n"
-    "other: 以上皆非。包含：結果論/情緒（『我打對了嗎』『哪裡打錯』『是不是 cooler』『衰不衰』）、"
-    "問虧了多少 EV、問剝削調整（『對手是 calling station/fish 怎麼調整』）、問下注頻率（多久 bluff 一次）、"
-    "純理論或定義（GTO 是什麼、blocker、MDF）、學習/心態/資金管理建議\n"
-    "\n判斷優先序（由上往下）：\n"
-    "1) 問尺寸/overbet → sizing（即使有『為什麼』，只要核心在問 size 就選 sizing，不要選 why_action）。\n"
-    "2) 句中有『為什麼/為何/why』且在問某手牌的動作/策略 → why_action（勝過 range_lookup）。\n"
-    "3) 結果論/情緒/剝削/EV數字/頻率/理論/學習 → other（不要硬塞到 hand_strength 或 hypothetical）。\n"
-    "範例：『為什麼 A3 check，Q9 bet』→ why_action；『為什麼 river 要 overbet』→ sizing；"
-    "『我這手打對了嗎』→ other；『虧了多少 EV』→ other；"
-    "『對手是 calling station 怎麼調整』→ other；『多久 bluff 一次』→ other；"
-    "『我在 BTN 跟注的範圍有哪些』→ range_lookup。\n"
-)
-
-
-def _deterministic_intent(q: str) -> str | None:
-    """Rules that beat the LLM classifier for unambiguous phrasings.
-
-    "villain's calling/folding range facing MY bet" is a fold_equity question
-    (the villain's response to hero's bet), not villain_range (the villain's own
-    betting range). The LLM mislabels it as villain_range because '跟注範圍'
-    reads like a range lookup — which then dumps the villain's whole range at
-    hero's decision node instead of the response node, and charts a non-acting
-    position (blank grid). H3639.
-    """
-    if not q:
-        return None
-    ql = q.lower()
-    faces_my_bet = (
-        ("面對我" in q or "面对我" in q or "面對你" in q or "面对你" in q
-         or "facing my" in ql or "facing your" in ql)
-        and ("下注" in q or "bet" in ql or "加注" in q or "cbet" in ql
-             or "c-bet" in ql or "開火" in q or "開槍" in q)
-    )
-    response = (
-        any(w in q for w in ("跟注", "會跟", "会跟", "棄牌", "弃牌", "會棄",
-                             "反應", "反应", "防守", "防禦", "續跟", "續打"))
-        or any(w in ql for w in ("call", "fold", "defend", "respond"))
-    )
-    if faces_my_bet and response:
-        return "fold_equity"
-    return None
-
-
-def classify_intent(question: str, hand_context: dict) -> str:
-    if _CLASSIFIER is not None:
-        return _CLASSIFIER(question, hand_context)
-    q = question or ""
-    if "gtowizard.com" in q or "gto wizard" in q.lower():
-        return "node_url"
-    forced = _deterministic_intent(q)
-    if forced:
-        return forced
-    try:
-        client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-        resp = client.responses.create(
-            model=os.getenv("OPENAI_FACT_MODEL", "gpt-6-luna"),
-            instructions=_INTENT_PROMPT,
-            input=q,
-            reasoning={"effort": "none"},
-            max_output_tokens=32,
-        )
-        label = (resp.output_text or "other").strip().split()[0].lower()
-        valid = {qt.id for qt in REGISTRY} | {"range_lookup", "other"}
-        return label if label in valid else "other"
-    except Exception as e:
-        logger.warning(f"coach_facts: intent classify failed: {e}")
-        return "other"
-
-
-# ── narrator ────────────────────────────────────────────────────────────────
-_NARRATOR_SYSTEM = (
-    "你是繁體中文撲克教練。只能根據下面提供的『事實卡』內容回答，"
-    "嚴禁提到事實卡與英雄手牌、公牌以外的任何具體牌（如 AJo、66、AhKh）。"
-    "可以用牌型類別（頂對、A高、同花聽）與通用概念（價值、詐唬、阻斷牌、equity）。"
-    "用 2-4 句白話、口語，不要列 JSON 或原始數據。"
-)
-
-
-def _narrate(facts: Facts, question: str, extra_vocab: str = "") -> str:
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    sys = _NARRATOR_SYSTEM + (f"\n允許提到的具體牌僅限：{extra_vocab}" if extra_vocab else "")
-    prompt = f"使用者問題：{question}\n\n事實卡：\n{facts.render()}"
-    resp = client.responses.create(
-        model=os.getenv("OPENAI_FACT_MODEL", "gpt-6-luna"),
-        instructions=sys,
-        input=prompt,
-        reasoning={"effort": "none"},
-        max_output_tokens=450,
-    )
-    return (resp.output_text or "").strip()
-
-
-def render_template(facts: Facts) -> str:
-    """Deterministic, fully-grounded prose built from the card (no model)."""
-    tail = f"\n（{facts.note}）" if facts.note else ""
-    return facts.title + "\n" + "\n".join(facts.lines) + tail
-
-
-def _finalize(text: str) -> str:
-    return text.strip()
-
-
-# ── public entry ────────────────────────────────────────────────────────────
-def answer_followup_ex(ctx: Ctx) -> tuple[str | None, "Facts | None"]:
-    """Like answer_followup, but also returns the Facts behind the answer.
-
-    The Facts carries ``meta["chart"]`` (solution + acting position) for
-    range/strategy intents so the caller can render a 13x13 range grid. Returns
-    ``(None, None)`` for 'other'/'range_lookup' and any failure (caller falls
-    back to the tool path, which queues its own chart).
-    """
-    intent = classify_intent(ctx.question, ctx.hand_context)
-    if intent in ("other", "range_lookup"):
-        return None, None
-    qt = _BY_INTENT.get(intent)
-    if not qt:
-        return None, None
-    try:
-        facts = qt.fetch(ctx)
-    except Exception as e:
-        logger.warning(f"coach_facts: fetch({intent}) failed: {e}")
-        return None, None
-    if not facts or not facts.lines:
-        return None, None
-    board = facts.meta.get("board", "") or _question_board(ctx)
-    try:
-        draft = _narrate(facts, ctx.question)
-    except Exception as e:
-        logger.warning(f"coach_facts: narrate failed: {e}")
-        return render_template(facts), facts
-    v = verify_claims(draft, facts, board, audit_numbers=True)
-    if v.ok:
-        return _finalize(draft), facts
-    vocab = "、".join(sorted(facts.allowed_claims))
-    try:
-        draft2 = _narrate(facts, ctx.question, extra_vocab=vocab)
-        if verify_claims(draft2, facts, board, audit_numbers=True).ok:
-            return _finalize(draft2), facts
-    except Exception:
-        pass
-    logger.info(f"coach_facts: verifier fallback to template (intent={intent}, "
-                f"violations={v.violations})")
-    return render_template(facts), facts
+def verify_claims(prose: str, facts: set[str], board: str) -> Verdict:
+    allowed = _whitelist(facts, board)
+    violations = [tok for tok in extract_combo_tokens(prose)
+                  if not canonical_forms(tok) & allowed]
+    return Verdict(ok=not violations, violations=violations)
 
 
 def fetch_followup_facts(ctx: Ctx, intent: str, *, street: str | None = None) -> Facts | None:
-    """Fetch a deterministic fact card without invoking a classifier/narrator.
-
-    The provider-neutral evidence planner already selected ``intent``.  Keeping
-    this boundary free of any LLM call prevents the old Gemini Flash classifier
-    and narrator from leaking back into the GPT coaching path.  ``street`` is
-    appended to the question only when it is not already named, allowing the
-    existing node resolver to stay the single source of truth.
-    """
-    qt = _BY_INTENT.get(intent)
-    if qt is None:
+    """Resolve the planner's intent against the requested street without a model call."""
+    fetch = _BY_INTENT.get(intent)
+    if fetch is None:
         return None
     question = ctx.question or ""
     if street and street.lower() not in question.lower():
         question = f"{question}（指定 {street}）"
-    forced = Ctx(
-        question=question,
-        hand_context=ctx.hand_context,
-        user_id=ctx.user_id,
-        refresh_token=ctx.refresh_token,
-        decision_index=ctx.decision_index,
-    )
     try:
-        facts = qt.fetch(forced)
+        facts = fetch(replace(ctx, question=question))
     except Exception as exc:
         logger.warning("coach_facts: deterministic fetch(%s) failed: %s", intent, exc)
         return None
     return facts if facts and facts.lines else None
-
-
-def answer_followup(ctx: Ctx) -> str | None:
-    """Public entry. Returns a grounded answer, or None for 'other' (caller falls back)."""
-    return answer_followup_ex(ctx)[0]

@@ -24,63 +24,34 @@ async def resolve_owner_chat_id(pool) -> int | None:
     return rows[0]["user_id"] if len(rows) == 1 else None
 
 
-def _summary_sql(category: str | None, hero_cat: str | None, days: int | None):
-    """Pure WHERE-builder for the summary aggregate. Returns (sql, args).
+_ELIGIBLE = "NOT excluded AND NOT discarded AND confidence >= 0.8"
+_METRICS = "count(*) n, sum(ev_loss_bb) total_bb, avg(ev_loss_bb)*100 per100"
 
-    source='online' only (§5.2): live hands are selectively recorded, so their
-    averages are biased — they must never blend into the summary stats."""
-    where = ["NOT excluded", "NOT discarded", "spot_leaf IS NOT NULL",
-             "source='online'", "strategy_context='chipev'", "confidence >= 0.8"]
-    args: list = []
-    if category:
-        args.append(category); where.append(f"spot_category = ${len(args)}")
-    if hero_cat:
-        args.append(hero_cat); where.append(f"hero_cat = ${len(args)}")
+
+def _online_scope(category=None, hero_cat=None, days=None, spot_leaf=None):
+    """All summaries and caveats must describe the same online ChipEV population."""
+    clauses = ["source='online'", "strategy_context='chipev'"]
+    args = []
+    for column, value in (("spot_category", category), ("hero_cat", hero_cat), ("spot_leaf", spot_leaf)):
+        if value:
+            args.append(value)
+            clauses.append(f"{column} = ${len(args)}")
     if days:
-        args.append(days); where.append(f"played_at >= now() - make_interval(days => ${len(args)})")
-    sql = (f"SELECT count(*) n, sum(ev_loss_bb) total_bb, avg(ev_loss_bb)*100 per100 "
-           f"FROM ledger_decisions WHERE {' AND '.join(where)}")
-    return sql, args
-
-
-def _top_spots_sql(category: str | None, hero_cat: str | None, days: int | None, limit: int):
-    where = ["NOT excluded", "NOT discarded", "spot_parent IS NOT NULL",
-             "source='online'", "strategy_context='chipev'", "confidence >= 0.8"]
-    args: list = []
-    if category:
-        args.append(category); where.append(f"spot_category = ${len(args)}")
-    if hero_cat:
-        args.append(hero_cat); where.append(f"hero_cat = ${len(args)}")
-    if days:
-        args.append(days); where.append(f"played_at >= now() - make_interval(days => ${len(args)})")
-    args.append(limit)
-    sql = (f"SELECT spot_parent spot_leaf, count(*) n, sum(ev_loss_bb) total_bb, avg(ev_loss_bb)*100 per100 "
-           f"FROM ledger_decisions WHERE {' AND '.join(where)} "
-           f"GROUP BY spot_parent HAVING count(*) >= 25 ORDER BY sum(ev_loss_bb) DESC LIMIT ${len(args)}")
-    return sql, args
-
-
-def _excluded_count_sql(category: str | None, days: int | None):
-    """Excluded/discarded caveat count with the SAME scope (source/category/
-    window) as the summary stats it is shown beside — a wider-scope count would
-    misstate the honesty caveat (§5.2)."""
-    where = ["(excluded OR discarded)", "source='online'", "strategy_context='chipev'"]
-    args: list = []
-    if category:
-        args.append(category); where.append(f"spot_category = ${len(args)}")
-    if days:
-        args.append(days); where.append(f"played_at >= now() - make_interval(days => ${len(args)})")
-    return f"SELECT count(*) FROM ledger_decisions WHERE {' AND '.join(where)}", args
+        args.append(days)
+        clauses.append(f"played_at >= now() - make_interval(days => ${len(args)})")
+    return " AND ".join(clauses), args
 
 
 async def query_ledger_summary(pool, category=None, hero_cat=None, days=None) -> dict:
-    sql, args = _summary_sql(category, hero_cat, days)
-    tsql, targs = _top_spots_sql(category, hero_cat, days, 10)
-    esql, eargs = _excluded_count_sql(category, days)
+    scope, args = _online_scope(category, hero_cat, days)
+    selected = f"FROM ledger_decisions WHERE {scope} AND {_ELIGIBLE}"
     async with pool.acquire() as conn:
-        agg = await conn.fetchrow(sql, *args)
-        tops = await conn.fetch(tsql, *targs)
-        exc = await conn.fetchval(esql, *eargs)
+        agg = await conn.fetchrow(f"SELECT {_METRICS} {selected} AND spot_leaf IS NOT NULL", *args)
+        tops = await conn.fetch(
+            f"SELECT spot_parent spot_leaf, {_METRICS} {selected} AND spot_parent IS NOT NULL "
+            "GROUP BY spot_parent HAVING count(*) >= 25 ORDER BY total_bb DESC LIMIT 10", *args)
+        exc = await conn.fetchval(
+            f"SELECT count(*) FROM ledger_decisions WHERE {scope} AND (excluded OR discarded)", *args)
     return {
         "n": agg["n"] or 0, "total_bb": float(agg["total_bb"] or 0),
         "per100": float(agg["per100"] or 0), "excluded_n": exc or 0,
@@ -97,16 +68,10 @@ def progress_sql(category: str | None, spot_leaf: str | None):
     EV-weighted only — the frequency-era deviation-rate trend is retired
     (§7.3). Returns (sql, args) with the LIMIT (weeks) as the LAST positional
     parameter, to be appended by the caller."""
-    where = ["NOT excluded", "NOT discarded", "spot_leaf IS NOT NULL",
-             "source='online'", "strategy_context='chipev'", "confidence >= 0.8"]
-    args: list = []
-    if category:
-        args.append(category); where.append(f"spot_category = ${len(args)}")
-    if spot_leaf:
-        args.append(spot_leaf); where.append(f"spot_leaf = ${len(args)}")
+    scope, args = _online_scope(category, spot_leaf=spot_leaf)
     sql = (f"SELECT to_char((played_at AT TIME ZONE 'Asia/Taipei'), 'IYYY-\"W\"IW') week, "
            f"count(*) n, avg(ev_loss_bb)*100 per100 "
-           f"FROM ledger_decisions WHERE {' AND '.join(where)} "
+           f"FROM ledger_decisions WHERE {scope} AND {_ELIGIBLE} AND spot_leaf IS NOT NULL "
            f"GROUP BY 1 ORDER BY 1 DESC LIMIT ${len(args) + 1}")
     return sql, args
 

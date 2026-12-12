@@ -10,6 +10,7 @@ import pytest
 from src.mcp_hand_analysis import HandAnalysisService, _format_solution, _run_with_owner_session
 
 
+@pytest.mark.integration
 def test_text_analysis_reuses_live_pipeline_and_preserves_followup_context():
     seen = []
     parsed = {"hero_position": "BTN", "hero_hand": "A7o", "effective_bb": 20,
@@ -40,6 +41,7 @@ def test_text_analysis_reuses_live_pipeline_and_preserves_followup_context():
     assert seen[1][2]["_allow_parallel"] is False
 
 
+@pytest.mark.integration
 def test_text_analysis_refuses_multiple_hands_before_solver_call():
     service = HandAnalysisService(
         text_analyzer=lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("called")),
@@ -50,6 +52,7 @@ def test_text_analysis_refuses_multiple_hands_before_solver_call():
     assert answer["status"] == "invalid_input"
 
 
+@pytest.mark.integration
 def test_parse_text_hand_returns_legal_line_and_open_size_assumption_without_solver():
     from hand_validator import Report
 
@@ -73,6 +76,7 @@ def test_parse_text_hand_returns_legal_line_and_open_size_assumption_without_sol
     assert calls == [raw, parsed]
 
 
+@pytest.mark.integration
 def test_parse_text_exposes_pending_preflop_spot_without_cards_or_solver():
     from hand_validator import Report
 
@@ -97,6 +101,7 @@ def test_parse_text_exposes_pending_preflop_spot_without_cards_or_solver():
     assert result["assumptions"] == ["preflop:CO:open_size_assumed_2bb"]
 
 
+@pytest.mark.integration
 def test_parse_text_exposes_icm_stage_before_solver_lookup():
     from hand_validator import Report
 
@@ -120,6 +125,7 @@ def test_parse_text_exposes_icm_stage_before_solver_lookup():
     assert result["tournament_context"]["resolution_required_before_node_query"] is True
 
 
+@pytest.mark.integration
 def test_text_analysis_accepts_question_preamble_before_one_hand():
     from live_flow import split_batch
 
@@ -131,6 +137,7 @@ def test_text_analysis_accepts_question_preamble_before_one_hand():
     assert blocks[0].startswith("Eff 45bb")
 
 
+@pytest.mark.integration
 def test_text_analysis_marks_icm_to_chipev_fallback_explicitly():
     result = {"hands": [{
         "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
@@ -147,6 +154,7 @@ def test_text_analysis_marks_icm_to_chipev_fallback_explicitly():
     assert "ICM" in answer["solver_context_warning"]
 
 
+@pytest.mark.integration
 def test_text_analysis_exposes_icm_stack_mapping_and_approximation():
     result = {"hands": [{
         "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
@@ -170,6 +178,7 @@ def test_text_analysis_exposes_icm_stack_mapping_and_approximation():
     assert "Solver 籌碼" in answer["stack_context"]["approximation_note"]
 
 
+@pytest.mark.integration
 def test_text_analysis_marks_no_limp_chipev_as_icm_fallback():
     result = {"hands": [{
         "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
@@ -185,6 +194,7 @@ def test_text_analysis_marks_no_limp_chipev_as_icm_fallback():
     assert "chip EV" in answer["solver_context_warning"]
 
 
+@pytest.mark.integration
 def test_text_analysis_distinguishes_parsed_hand_from_street_solver_coverage():
     parsed = {
         "effective_bb": 45, "hero_position": "BB", "hero_hand": "Kh8s",
@@ -263,6 +273,7 @@ def test_format_solution_returns_range_and_exact_hand_together(monkeypatch):
                           "combos": 13, "display_name": "RAISE"}]}
 
 
+@pytest.mark.integration
 def test_text_analysis_does_not_expose_provider_exception_text():
     service = HandAnalysisService(
         text_analyzer=lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("private-token")),
@@ -274,6 +285,7 @@ def test_text_analysis_does_not_expose_provider_exception_text():
     assert "private-token" not in str(answer)
 
 
+@pytest.mark.integration
 def test_structured_analysis_hard_validation_stops_solver():
     from hand_validator import Issue, Report
 
@@ -287,6 +299,7 @@ def test_structured_analysis_hard_validation_stops_solver():
     assert result["validation"]["hard"][0]["message"] == "invalid"
 
 
+@pytest.mark.integration
 def test_structured_analysis_keeps_node_params_but_not_raw_solution():
     from hand_validator import Report
 
@@ -308,6 +321,7 @@ def test_structured_analysis_keeps_node_params_but_not_raw_solution():
     assert seen == ["42"]
 
 
+@pytest.mark.integration
 def test_structured_analysis_unknown_depth_is_not_reported_as_solved():
     from hand_validator import Report
 
@@ -323,6 +337,7 @@ def test_structured_analysis_unknown_depth_is_not_reported_as_solved():
     assert result["status"] == "ungraded"
 
 
+@pytest.mark.integration
 def test_query_decision_selects_exact_played_node_for_followup():
     from hand_validator import Report
 
@@ -359,6 +374,7 @@ def test_query_decision_selects_exact_played_node_for_followup():
     assert seen == ["42", ("second", "BTN", "AhKh")]
 
 
+@pytest.mark.integration
 def test_query_decision_missing_solution_is_not_invented():
     from hand_validator import Report
 
@@ -377,6 +393,7 @@ def test_query_decision_missing_solution_is_not_invented():
     assert answer["followup_spot"]["solver_depth"] == 20.125
 
 
+@pytest.mark.integration
 def test_query_decision_marks_exact_combo_offrange_even_when_node_exists():
     from hand_validator import Report
 
@@ -403,6 +420,7 @@ def test_query_decision_marks_exact_combo_offrange_even_when_node_exists():
     assert "hand_strategy" not in answer
 
 
+@pytest.mark.integration
 def test_query_decision_labels_icm_postflop_chip_ev_context():
     from hand_validator import Report
 
@@ -423,6 +441,7 @@ def test_query_decision_labels_icm_postflop_chip_ev_context():
     assert "chip EV" in answer["solver_context_warning"]
 
 
+@pytest.mark.integration
 def test_icm_resolution_marks_chipev_fallback_and_keeps_stack_order():
     seen = []
     def resolve(**kwargs):
@@ -437,6 +456,7 @@ def test_icm_resolution_marks_chipev_fallback_and_keeps_stack_order():
     assert seen[0]["phase"] == "FT"
 
 
+@pytest.mark.integration
 def test_icm_resolution_exposes_exact_solver_configuration():
     service = HandAnalysisService(icm_resolver=lambda **_kw: {
         "gametype": "MTT1000PCT10", "depth": "30.125-20.125-10.125",
@@ -450,6 +470,7 @@ def test_icm_resolution_exposes_exact_solver_configuration():
     assert result["approximation_note"] == "nearest stack config"
 
 
+@pytest.mark.integration
 def test_icm_resolution_reports_requested_near_bubble_stage():
     seen = []
     service = HandAnalysisService(icm_resolver=lambda **kwargs: (
@@ -464,6 +485,7 @@ def test_icm_resolution_reports_requested_near_bubble_stage():
     assert result["solver_gametype"].endswith("BUBBLE152PT")
 
 
+@pytest.mark.integration
 def test_icm_resolution_requires_tournament_stage_before_matching_stacks():
     service = HandAnalysisService(icm_resolver=lambda **_kw: pytest.fail("resolver called"))
     result = service.resolve_icm([None, None, None, None, 80, 46, None, None])
@@ -471,6 +493,7 @@ def test_icm_resolution_requires_tournament_stage_before_matching_stacks():
     assert result["player_stacks"] == [None, None, None, None, 80, 46, None, None]
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("stacks,table_size", [
     ([20, math.nan], 2), ([20, math.inf], 2), ([20, -math.inf], 2),
     ([20, -1], 2), ([20, 30, 40], 2), ([20, 30], 10),
@@ -481,6 +504,7 @@ def test_icm_rejects_invalid_stacks_and_table_size_before_resolver(stacks, table
     assert service.resolve_icm(stacks, players_at_table=table_size)["status"] == "invalid_input"
 
 
+@pytest.mark.integration
 def test_icm_resolver_error_is_structured_without_leaking_message():
     service = HandAnalysisService(icm_resolver=lambda **_kw: (_ for _ in ()).throw(
         RuntimeError("private-credential")))
@@ -489,6 +513,7 @@ def test_icm_resolver_error_is_structured_without_leaking_message():
     assert "private-credential" not in str(result)
 
 
+@pytest.mark.integration
 def test_owner_session_uses_verified_id_and_always_clears(monkeypatch):
     calls = []
     monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
@@ -507,6 +532,7 @@ def test_owner_session_uses_verified_id_and_always_clears(monkeypatch):
     assert calls[-1] == ("clear",)
 
 
+@pytest.mark.integration
 def test_owner_session_rejects_other_identity_before_credentials(monkeypatch):
     monkeypatch.setenv("GTOW_USER_ID", "88")
     with pytest.raises(PermissionError, match="GTOW_USER_ID"):
@@ -523,6 +549,7 @@ def test_postflop_evaluation_requires_exact_suits():
     assert answer["evaluation"]["full_label"] == "Ah7h@AsKd2h"
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(("prefix", "expected"), [
     ("F-F-R2", 3),
     ("", None),  # no target specified
@@ -538,6 +565,7 @@ def test_icm_resolution_targets_first_orbit_actor_only(prefix, expected):
     assert seen.get("hero_index") == expected
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("position,line,tree", [
     ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
     ("BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),

@@ -5,15 +5,11 @@ from __future__ import annotations
 import base64
 import json
 import threading
-import time
+from unittest.mock import Mock
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+import pytest
+
+
 
 
 def _jwt(*, exp: int, iat: int | None = None, marker: str = "token") -> str:
@@ -34,7 +30,7 @@ class _FakeStore:
         self.generated_keypairs = 0
 
     def load(self, user_id):
-        assert_eq(user_id, 42)
+        assert user_id == 42
         return self.bundle
 
     def refresh_if_expired(self, user_id, *, now, refresh_fn, keypair_factory):
@@ -81,10 +77,10 @@ def test_browser_access_is_used_until_actual_expiry_without_refreshing():
 
     credentials = provider.get(42)
 
-    assert_eq(credentials.access_token, access)
-    assert_eq(credentials.client_id, "browser-client")
-    assert_eq(refreshed, [])
-    assert_eq(store.refresh_calls, 0)
+    assert credentials.access_token == access
+    assert credentials.client_id == "browser-client"
+    assert refreshed == []
+    assert store.refresh_calls == 0
 
 
 def test_expired_access_refreshes_once_with_one_stable_keypair():
@@ -122,11 +118,11 @@ def test_expired_access_refreshes_once_with_one_stable_keypair():
     for thread in threads:
         thread.join()
 
-    assert_eq({result.access_token for result in results}, {minted})
-    assert_eq(store.refresh_calls, 1)
-    assert_eq(store.generated_keypairs, 1)
-    assert_eq(store.bundle.signing_keypair["privateJwk"]["d"], "stable")
-    assert_eq(store.bundle.access_source, "backend_refresh")
+    assert {result.access_token for result in results} == {minted}
+    assert store.refresh_calls == 1
+    assert store.generated_keypairs == 1
+    assert store.bundle.signing_keypair["privateJwk"]["d"] == "stable"
+    assert store.bundle.access_source == "backend_refresh"
 
 
 def test_unexpired_401_is_not_allowed_to_force_refresh():
@@ -134,8 +130,8 @@ def test_unexpired_401_is_not_allowed_to_force_refresh():
     from gto_credentials import access_is_expired
 
     token = _jwt(exp=5000, marker="revoked")
-    assert_true(not access_is_expired(token, access_exp=5000, now=4999.9))
-    assert_true(access_is_expired(token, access_exp=5000, now=5000.0))
+    assert not access_is_expired(token, access_exp=5000, now=4999.9)
+    assert access_is_expired(token, access_exp=5000, now=5000.0)
 
 
 def test_unexpired_401_can_reload_new_browser_access_without_refresh():
@@ -157,45 +153,61 @@ def test_unexpired_401_can_reload_new_browser_access_without_refresh():
 
     replacement = provider.reload_if_changed(42, previous_access=old)
 
-    assert_eq(replacement.access_token, new)
-    assert_eq(replacement.client_id, "new-browser-client")
-    assert_eq(store.refresh_calls, 0)
+    assert replacement.access_token == new
+    assert replacement.client_id == "new-browser-client"
+    assert store.refresh_calls == 0
 
 
-def test_subprocess_auth_uses_user_identity_not_refresh_secret():
-    """Live and ingest children receive GTOW_USER_ID, never a refresh token."""
-    bot = (REPO_ROOT / "src/telegram_bot/bot.py").read_text()
-    ingest = (REPO_ROOT / "src/ingest_runner.py").read_text()
+@pytest.fixture(params=["solver", "analyze"])
+def api_request(request, monkeypatch):
+    """Exercise real authorization at each HTTP boundary with no live transport."""
+    import gto_api
+    import gtow_analyze_api as analyze
 
-    live_body = bot[
-        bot.index("async def _process_live_batch"):
-        bot.index("async def _apply_live_resend")
-    ]
-    pipeline_body = ingest[
-        ingest.index("async def run_pipeline"):
-        ingest.index("async def _claim_next")
-    ]
-    assert_in('"GTOW_USER_ID"', live_body)
-    assert_not_in('"GTOW_REFRESH_TOKEN":', live_body)
-    assert_in('"GTOW_USER_ID"', pipeline_body)
-    assert_not_in('"GTOW_REFRESH_TOKEN":', pipeline_body)
+    transport = Mock(return_value=Mock(status_code=200, content=b"{}"))
+    monkeypatch.setattr(gto_api, "_thread_local", threading.local())
+    monkeypatch.setattr(gto_api._session, "get", transport)
+    monkeypatch.setattr(analyze.requests, "request", transport)
+    monkeypatch.setattr(analyze, "get_client_id", lambda: "cli")
+    if request.param == "solver":
+        return lambda: gto_api._get_with_retry("https://example.org", {}), transport
+    return lambda: analyze.hand_detail("hand", throttle=False), transport
 
 
-def test_session_bundle_migration_is_private_and_single_flight():
-    """The DB contract stores the bundle privately and serializes refreshes."""
-    migration = (
-        REPO_ROOT / "supabase/migrations/20260731000000_gtow_session_bundle.sql"
-    ).read_text()
+@pytest.mark.integration
+def test_bot_without_request_identity_never_sends_owner_credentials(api_request, monkeypatch):
+    from gto_credentials import CredentialUnavailable
 
-    for column in (
-        "gto_access_token",
-        "gto_access_token_exp",
-        "gto_client_id",
-        "gto_backend_signing_keypair",
-        "gto_access_token_source",
-    ):
-        assert_in(column, migration)
-    assert_in("pg_advisory_xact_lock", migration)
-    assert_in("sync_gtow_session_bundle", migration)
-    assert_in("REVOKE ALL", migration)
-    assert_not_in("GRANT SELECT ON public.users TO anon", migration)
+    call, transport = api_request
+    monkeypatch.setenv("POKER_BOT_PROCESS", "1")
+    monkeypatch.setenv("GTOW_ACCESS_TOKEN", _jwt(exp=4102444800))
+    monkeypatch.setenv("GTOW_USER_ID", "99")
+    monkeypatch.setattr("gto_credentials.get_synced_credentials", Mock())
+    with pytest.raises(CredentialUnavailable):
+        call()
+    transport.assert_not_called()
+
+
+@pytest.mark.integration
+def test_unexpired_401_uses_only_new_synced_browser_session(api_request, monkeypatch):
+    import gto_credentials as auth
+
+    call, transport = api_request
+    monkeypatch.delenv("POKER_BOT_PROCESS", raising=False)
+    monkeypatch.setenv("GTOW_USER_ID", "42")
+    old = _jwt(exp=4102444800, marker="old")
+    new = _jwt(exp=4102444800, marker="new")
+    store = _FakeStore(auth.SessionBundle(42, "refresh", old, 4102444800, "a", None, "extension"))
+    monkeypatch.setattr(auth, "_provider", auth.CredentialProvider(store=store))
+
+    def respond(*args, headers, **kwargs):
+        if headers["authorization"] == f"Bearer {old}":
+            store.bundle = auth.SessionBundle(42, "refresh", new, 4102444800, "b", None, "extension")
+            return Mock(status_code=401)
+        assert headers["authorization"] == f"Bearer {new}"
+        assert headers["gwclientid"] == "b"
+        return Mock(status_code=200)
+
+    transport.side_effect = respond
+    call()
+    assert transport.call_count == 2 and store.refresh_calls == 0

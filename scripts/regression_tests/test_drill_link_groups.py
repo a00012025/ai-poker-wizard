@@ -1,4 +1,5 @@
 """Every solution segment remains visible in leaderboard prescriptions."""
+import pytest
 from urllib.parse import parse_qs, urlsplit
 
 
@@ -52,6 +53,7 @@ def test_queue_ranges_resolve_in_the_selected_training_tree():
     assert calls[1]["gametype"] == resolved["gametype"]
 
 
+@pytest.mark.integration
 def test_split_parent_cannot_autoclose_from_one_old_child_binding():
     import asyncio
     from plan_scheduler import autoclose_passed_drills
@@ -72,6 +74,7 @@ def test_split_parent_cannot_autoclose_from_one_old_child_binding():
     assert result == {"checked": 1, "closed": 0, "skipped": 1}
 
 
+@pytest.mark.integration
 def test_custom_queue_children_replay_source_in_each_depth_family(monkeypatch):
     import asyncio
     import queue_feed as q
@@ -90,6 +93,7 @@ def test_custom_queue_children_replay_source_in_each_depth_family(monkeypatch):
     assert seen == [([20, 25], 25), ([30, 40], 40)]
 
 
+@pytest.mark.integration
 def test_old_full_hand_binding_cannot_autoclose_new_street_prescription():
     import asyncio
     from gtow_drill_service import settings_from_trainer_url, settings_hash
@@ -113,6 +117,7 @@ def test_old_full_hand_binding_cannot_autoclose_new_street_prescription():
     assert result["skipped"] == 1
 
 
+@pytest.mark.integration
 def test_current_street_binding_remains_eligible_for_auto_close():
     import asyncio
     from gtow_drill_service import settings_from_trainer_url, settings_hash
@@ -136,6 +141,7 @@ def test_current_street_binding_remains_eligible_for_auto_close():
     assert result["skipped"] == 0
 
 
+@pytest.mark.integration
 def test_malformed_old_depth_is_skipped_without_aborting_scheduler():
     import asyncio
     from plan_scheduler import autoclose_passed_drills
@@ -147,6 +153,7 @@ def test_malformed_old_depth_is_skipped_without_aborting_scheduler():
     assert result == {"checked": 1, "closed": 0, "skipped": 1}
 
 
+@pytest.mark.integration
 def test_postflop_queue_rebuild_keeps_actual_source_depth(monkeypatch):
     import asyncio
     import queue_feed as q

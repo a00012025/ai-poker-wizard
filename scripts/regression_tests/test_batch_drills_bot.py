@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-pytestmark = pytest.mark.telegram
+pytestmark = [pytest.mark.telegram, pytest.mark.integration]
 
 
 @pytest.fixture(autouse=True)

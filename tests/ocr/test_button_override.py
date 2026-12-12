@@ -1,11 +1,13 @@
 """Dealer-button blobs must not override action-panel hero seats."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
 
 from ocr.n8_parser import parse_n8_screenshot  # noqa: E402
 
 
+@pytest.mark.integration
 def test_high_confidence_button_detection_does_not_shift_hero_to_bb():
     # This screenshot has a high-confidence dealer-button blob, but the fixed
     # table-seat anchor maps it to BB.  The preflop action panel's ordered hero

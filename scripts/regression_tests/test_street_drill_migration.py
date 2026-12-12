@@ -11,6 +11,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+pytestmark = pytest.mark.integration
+
+
 def test_street_migration_upgrades_identity_and_accepts_new_urls():
     if not shutil.which('docker') or subprocess.run(
             ['docker', 'image', 'inspect', 'postgres:12'], capture_output=True).returncode:

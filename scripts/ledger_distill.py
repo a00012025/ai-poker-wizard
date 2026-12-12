@@ -66,12 +66,6 @@ def _norm_code(code: str) -> str:
     return code                        # F / C / X / R{n} pass through
 
 
-def _board_for_street(boards: str, street: str) -> str | None:
-    if not boards: return None
-    n = {"flop": 6, "turn": 8, "river": 10}.get(street)
-    return boards[:n] if n else None
-
-
 def _facing(street_actions: list[dict]) -> str:
     last_aggr = None
     saw_check = False
@@ -379,7 +373,6 @@ def distill_hand(list_row: dict, detail: dict) -> tuple[dict, list[dict]]:
     ga = detail.get("game_analysis") or {}
     gps = ga.get("game_points") or []
     hero_pos = list_row.get("player_position", "")
-    boards = (list_row.get("boards") or [""])[0]
     played_depth = float(list_row.get("preflop_game_depth") or 0)
     hand_row = distill_hand_row(list_row)
 

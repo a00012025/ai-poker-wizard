@@ -79,21 +79,6 @@ _ACTION_WEAK = {
     "low_pair", "underpair", "no_made_hand", "king_high", "ace_high",
 }
 
-_CATEGORY_TERMS = {
-    "flush": ("同花", "flush"),
-    "straight": ("順子", "straight"),
-    "set": ("set", "暗三條"),
-    "trips": ("trips", "明三條", "三條"),
-    "two_pair": ("兩對", "two pair"),
-    "top_pair": ("頂對", "top pair"),
-    "overpair": ("超對", "overpair"),
-    "full_house": ("葫蘆", "full house"),
-    "quads": ("四條", "quads"),
-    "flush_draw": ("同花聽牌", "梅花聽牌", "花聽", "flush draw"),
-    "backdoor_flush": ("後門同花", "後門花", "backdoor flush"),
-    "straight_draw": ("卡順", "兩頭順", "順子聽牌", "gutshot", "oesd"),
-}
-
 _VULNERABLE_MADE_HANDS = {
     "low_pair", "third_pair", "second_pair", "underpair", "top_pair", "overpair",
 }
@@ -104,22 +89,6 @@ _VALUE_MADE_HANDS = {
 _UNPAIRED_CATEGORIES = {"no_made_hand", "king_high", "ace_high"}
 _LIVE_DRAW_CATEGORIES = {
     "gutshot", "oesd", "flush_draw", "nut_flush_draw", "combo_draw",
-}
-_EXACT_MADE_TERMS = {
-    "low_pair": ("小對", "小對子", "low pair"),
-    "third_pair": ("第三對", "third pair"),
-    "second_pair": ("第二對", "second pair"),
-    "underpair": ("低口袋對", "underpair"),
-    "top_pair": ("頂對", "top pair"),
-    "overpair": ("超對", "overpair"),
-    "two_pair": ("兩對", "two pair"),
-    "set": ("set", "暗三條"),
-    "trips": ("trips", "明三條"),
-    "straight": ("順子", "straight"),
-    "flush": ("同花", "flush"),
-    "full_house": ("葫蘆", "full house"),
-    "quads": ("四條", "quads"),
-    "straight_flush": ("同花順", "straight flush"),
 }
 _PREFLOP_ROLE_LABELS = {
     "opener": "opener",
@@ -264,26 +233,12 @@ def _range_structure(hero: str, villain: str, hero_pi: dict,
     }
 
 
-def _category_name(solution: dict, player_info: dict, combo_idx: int) -> str | None:
-    categories = solution.get("hand_categories_range") or []
-    if combo_idx >= len(categories):
+def _combo_category(solution: dict, player: dict, idx: int, key: str) -> str | None:
+    categories = solution.get(f"{key}_range") or []
+    if idx >= len(categories):
         return None
-    names = {
-        row.get("index"): _normalize_category(row.get("name"))
-        for row in (player_info.get("hand_categories") or [])
-    }
-    return names.get(categories[combo_idx])
-
-
-def _draw_name(solution: dict, player_info: dict, combo_idx: int) -> str | None:
-    categories = solution.get("draw_categories_range") or []
-    if combo_idx >= len(categories):
-        return None
-    names = {
-        row.get("index"): row.get("name")
-        for row in (player_info.get("draw_categories") or [])
-    }
-    return names.get(categories[combo_idx])
+    names = {row.get("index"): row.get("name") for row in player.get(key) or []}
+    return names.get(categories[idx])
 
 
 def _deterministic_hand_truth(hero_hand: str, board: str) -> dict | None:
@@ -376,6 +331,23 @@ def _label_actual_size(actual: dict | None, spot: dict) -> dict | None:
     return row
 
 
+def _score_actions(actions: list[dict], actual_code: str | None, spot: dict, solution: dict):
+    """Credit any in-mix action on every street, even when its raw EV is lower."""
+    actual = _label_actual_size(
+        next((row for row in actions if row["code"] == actual_code), None),
+        spot,
+    )
+    best = (
+        actual
+        if actual and actual.get("frequency", 0.0) >= 0.01
+        else _best_in_mix_action(actions)
+    )
+    preferred = max(actions, key=lambda row: row["frequency"])
+    ev_loss = max(0.0, best["ev_bb"] - actual["ev_bb"]) if actual else 0.0
+    pot = _float((solution.get("game") or {}).get("pot"))
+    return actual, best, preferred, ev_loss, ev_loss / pot if pot > 0 else None
+
+
 def _preflop_decision(context: dict, spot: dict, solution: dict,
                       hero_hand: str) -> dict | None:
     """Build the exact-combo verdict needed to cover one preflop decision.
@@ -397,8 +369,10 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
     from hh_deviation_check import HAND_TO_169
 
     combo_idx = HAND_TO_169.get(gf.normalize_hand_name(hero_hand))
-    if combo_idx is None or _float(player_range[combo_idx]) <= 0:
+    if combo_idx is None:
         return None
+    if _float(player_range[combo_idx]) <= 0:
+        return _preflop_range_only_decision(hero, players, spot, solution, hero_hand)
     actions = _exact_actions(solution, combo_idx)
     if not actions:
         return None
@@ -414,18 +388,9 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
         prefix_tokens = [token for token in str(prefix).split("-") if token]
         if len(prefix_tokens) < len(full_tokens):
             actual_code = full_tokens[len(prefix_tokens)]
-    actual = _label_actual_size(
-        next((row for row in actions if row["code"] == actual_code), None),
-        spot,
+    actual, best, preferred, ev_loss, ev_loss_pot = _score_actions(
+        actions, actual_code, spot, solution,
     )
-    best = (
-        actual
-        if actual and actual.get("frequency", 0.0) >= 0.01
-        else _best_in_mix_action(actions)
-    )
-    preferred = max(actions, key=lambda row: row["frequency"])
-    ev_loss = max(0.0, best["ev_bb"] - actual["ev_bb"]) if actual else 0.0
-    pot = _float((solution.get("game") or {}).get("pot"))
     range_plan = _range_plan(solution)
     mixed_codes = {row["code"] for row in actions if row["frequency"] >= 0.01}
     mixed_evs = [
@@ -461,7 +426,7 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
         "close_preflop_mix_evs": close_mix_evs,
         "preflop_range_call_comparison": call_comparison,
         "ev_loss_bb": ev_loss,
-        "ev_loss_pot": ev_loss / pot if pot > 0 else None,
+        "ev_loss_pot": ev_loss_pot,
         "range_plan": range_plan,
         "action_contract": _action_contract(actions, range_plan),
         "confidence": "high",
@@ -470,36 +435,14 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
 
 
 def _preflop_range_only_decision(
-    context: dict, spot: dict, solution: dict, hero_hand: str,
-) -> dict | None:
+    hero: str, players: dict, spot: dict, solution: dict, hero_hand: str,
+) -> dict:
     """Coverage fact for a preflop node where the exact hand has 0% reach."""
-    if spot.get("street") != "preflop":
-        return None
-    hero = spot.get("solver_hero_pos") or context.get("hero_position")
-    if (solution.get("game") or {}).get("active_position") != hero:
-        return None
-    players = _players(solution)
-    hero_pi = players.get(hero)
-    if not hero_pi:
-        return None
-    player_range = hero_pi.get("range") or []
-    if len(player_range) != 169:
-        return None
-    from hh_deviation_check import HAND_TO_169
-
-    combo_idx = HAND_TO_169.get(gf.normalize_hand_name(hero_hand))
-    if combo_idx is None or _float(player_range[combo_idx]) > 0:
-        return None
-
     range_by_action = gf.format_range_by_action(solution, hero)
     range_lines = [
-        line.strip()
+        re.sub(r"^Limp", "Call", line.strip())
         for line in range_by_action.splitlines()
         if line.strip() and not line.startswith("【") and not line.startswith("(~")
-    ]
-    range_lines = [
-        re.sub(r"^Limp", "Call", line)
-        for line in range_lines
     ]
     call_start = next(
         (i for i, line in enumerate(range_lines) if re.match(r"Call\b|Call（", line, re.I)),
@@ -2109,52 +2052,33 @@ def _size_structure(solution: dict, player_info: dict) -> dict | None:
     }
 
 
-def _same_class_sensitivity(solution: dict, player_info: dict, hero_hand: str) -> dict:
-    hero_class = gf.normalize_hand_name(hero_hand)
-    board = {
-        (solution.get("game") or {}).get("board", "")[i:i + 2]
-        for i in range(0, len((solution.get("game") or {}).get("board", "")), 2)
-    }
-    rows = []
-    player_range = player_info.get("range") or []
-    blocker_rate = solution.get("blocker_rate") or []
-    trash_rate = solution.get("unblocker_rate") or []
-    for idx, combo in enumerate(gf._COMBO_INDEX):
-        if gf._combo_to_hand_name(*combo) != hero_class or board.intersection(combo):
+def _class_actions(solution: dict, player_info: dict, hero_class: str):
+    """Include rare reachable combos even below the formatter's display cutoff."""
+    board = gf._get_board_cards((solution.get("game") or {}).get("board") or "")
+    weights = player_info.get("range") or []
+    for idx in gf._CLASS_INDICES.get(hero_class, ()):
+        if idx >= len(weights) or board.intersection(gf._COMBO_INDEX[idx]):
             continue
-        weight = _float(player_range[idx]) if idx < len(player_range) else 0.0
-        if weight <= 1e-6:
-            continue
-        actions = _exact_actions(solution, idx)
-        rows.append({
-            "actions": {row["code"]: row["frequency"] for row in actions},
-            "value": _float(blocker_rate[idx], -1.0) if idx < len(blocker_rate) else -1.0,
-            "trash": _float(trash_rate[idx], -1.0) if idx < len(trash_rate) else -1.0,
-        })
+        weight = _float(weights[idx])
+        if weight > 1e-6:
+            yield idx, weight, {row["code"]: row["frequency"] for row in _exact_actions(solution, idx)}
+
+
+def _same_class_sensitivity(solution: dict, player_info: dict, hero_hand: str) -> str:
+    rows = list(_class_actions(solution, player_info, gf.normalize_hand_name(hero_hand)))
     if len(rows) < 2:
-        return {"level": "unknown", "max_action_spread": 0.0}
-    action_codes = {code for row in rows for code in row["actions"]}
-    max_spread = max(
-        (
-            max(row["actions"].get(code, 0.0) for row in rows)
-            - min(row["actions"].get(code, 0.0) for row in rows)
-            for code in action_codes
-        ),
-        default=0.0,
-    )
-    valid_values = [row["value"] for row in rows if row["value"] >= 0]
-    valid_trash = [row["trash"] for row in rows if row["trash"] >= 0]
-    removal_spread = max(
-        (max(values) - min(values) for values in (valid_values, valid_trash) if values),
-        default=0.0,
-    )
-    level = "high" if max_spread >= 0.35 or removal_spread >= 3 else "low"
-    return {
-        "level": level,
-        "max_action_spread": max_spread,
-        "removal_spread": removal_spread,
-        "combo_count": len(rows),
-    }
+        return "unknown"
+    for code in {code for _, _, actions in rows for code in actions}:
+        frequencies = [actions.get(code, 0.0) for _, _, actions in rows]
+        if max(frequencies) - min(frequencies) >= 0.35:
+            return "high"
+    for field in ("blocker_rate", "unblocker_rate"):
+        rates = solution.get(field) or []
+        values = [_float(rates[i], -1.0) for i, _, _ in rows if i < len(rates)]
+        valid = [value for value in values if value >= 0]
+        if valid and max(valid) - min(valid) >= 3:
+            return "high"
+    return "low"
 
 
 def _same_class_suit_story(solution: dict, player_info: dict,
@@ -2172,29 +2096,16 @@ def _same_class_suit_story(solution: dict, player_info: dict,
     if not board_suit:
         return None
 
-    player_range = player_info.get("range") or []
     groups = {True: [], False: []}
-    for idx, combo in enumerate(gf._COMBO_INDEX):
-        if gf._combo_to_hand_name(*combo) != hero_class or set(combo) & set(board_cards):
-            continue
-        weight = _float(player_range[idx]) if idx < len(player_range) else 0.0
-        if weight <= 1e-6:
-            continue
-        actions = _exact_actions(solution, idx)
-        groups[any(card[1] == board_suit for card in combo)].append({
-            "weight": weight,
-            "aggression": sum(
-                row["frequency"] for row in actions
-                if (row.get("code") or "").startswith("R")
-            ),
-        })
+    for idx, weight, actions in _class_actions(solution, player_info, hero_class):
+        has_suit = any(card[1] == board_suit for card in gf._COMBO_INDEX[idx])
+        aggression = sum(freq for code, freq in actions.items() if (code or "").startswith("R"))
+        groups[has_suit].append((weight, aggression))
     if not groups[True] or not groups[False]:
         return None
 
-    def weighted(rows: list[dict]) -> float:
-        return sum(row["aggression"] * row["weight"] for row in rows) / sum(
-            row["weight"] for row in rows
-        )
+    def weighted(rows):
+        return sum(w * freq for w, freq in rows) / sum(w for w, _ in rows)
 
     with_suit = weighted(groups[True])
     without_suit = weighted(groups[False])
@@ -2230,25 +2141,10 @@ def _same_class_action_plan(solution: dict, player_info: dict, hero_hand: str,
     if not preferred_code:
         return None
     hero_class = gf.normalize_hand_name(hero_hand)
-    board = {
-        (solution.get("game") or {}).get("board", "")[i:i + 2]
-        for i in range(0, len((solution.get("game") or {}).get("board", "")), 2)
-    }
-    player_range = player_info.get("range") or []
     frequencies = []
     weights = []
-    for idx, combo in enumerate(gf._COMBO_INDEX):
-        if gf._combo_to_hand_name(*combo) != hero_class or board.intersection(combo):
-            continue
-        weight = _float(player_range[idx]) if idx < len(player_range) else 0.0
-        if weight <= 1e-6:
-            continue
-        actions = _exact_actions(solution, idx)
-        frequency = next(
-            (row["frequency"] for row in actions if row.get("code") == preferred_code),
-            0.0,
-        )
-        frequencies.append(frequency)
+    for _, weight, actions in _class_actions(solution, player_info, hero_class):
+        frequencies.append(actions.get(preferred_code, 0.0))
         weights.append(weight)
     if len(frequencies) < 2 or min(frequencies) < 0.85:
         return None
@@ -2319,13 +2215,12 @@ def _blocker_story(solution: dict, player_info: dict, combo_idx: int,
     else:
         direction = "neutral"
         interpretation = "blocker 沒有明確提供優勢，不應把它寫成主要原因"
-    sensitivity = _same_class_sensitivity(solution, player_info, hero_hand)
     return {
         "direction": direction,
         "interpretation": interpretation,
         "value_removal": value_score,
         "trash_removal": trash_score,
-        "same_class_suit_sensitivity": sensitivity["level"],
+        "same_class_suit_sensitivity": _same_class_sensitivity(solution, player_info, hero_hand),
     }
 
 
@@ -2399,22 +2294,12 @@ def _decision(context: dict, spot: dict, solution: dict, hero_hand: str) -> dict
     if not actions:
         return None
     actual_code = spot.get("taken_code")
-    actual = _label_actual_size(
-        next((row for row in actions if row["code"] == actual_code), None),
-        spot,
+    actual, best, preferred, ev_loss, ev_loss_pot = _score_actions(
+        actions, actual_code, spot, solution,
     )
-    best = (
-        actual
-        if actual and actual.get("frequency", 0.0) >= 0.01
-        else _best_in_mix_action(actions)
-    )
-    preferred = max(actions, key=lambda row: row["frequency"])
-    ev_loss = max(0.0, best["ev_bb"] - actual["ev_bb"]) if actual else 0.0
-    pot = _float((solution.get("game") or {}).get("pot"))
-    ev_loss_pot = ev_loss / pot if pot > 0 else None
     board = (solution.get("game") or {}).get("board") or ""
-    made_category = _category_name(solution, hero_pi, combo_idx)
-    draw_category = _draw_name(solution, hero_pi, combo_idx)
+    made_category = _normalize_category(_combo_category(solution, hero_pi, combo_idx, "hand_categories"))
+    draw_category = _combo_category(solution, hero_pi, combo_idx, "draw_categories")
     hand_truth = _deterministic_hand_truth(hero_hand, board)
     if hand_truth:
         truth_made = hand_truth.get("made_hand")
@@ -2611,8 +2496,6 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
             if spot.get("street") == "preflop"
             else _decision(context, spot, solution, hero_hand)
         )
-        if item is None and spot.get("street") == "preflop":
-            item = _preflop_range_only_decision(context, spot, solution, hero_hand)
         if item is None and spot.get("street") != "preflop":
             item = _off_tree_decision(context, spot, solution, hero_hand)
         if item:
@@ -2689,28 +2572,13 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
         _enrich_action_job(row, context, response_loader=response_loader)
     _label_all_decisions(all_decisions)
 
-    allowed_categories = set()
     allowed_percentages = set()
     allowed_bb = set()
     for row in all_decisions:
-        role = row.get("hero_role") or {}
         if (range_call := row.get("preflop_range_call_comparison")) is not None:
             allowed_percentages.add(round(100 * range_call, 1))
         if row.get("preflop_range_only"):
             allowed_percentages.add(0.0)
-        if role.get("made_hand"):
-            allowed_categories.add(role["made_hand"])
-        all_live_draws = set(role.get("live_draws") or [])
-        if role.get("draw") in {"flush_draw", "nut_flush_draw"} or all_live_draws.intersection(
-            {"flush_draw", "nut_flush_draw", "combo_draw"}
-        ):
-            allowed_categories.add("flush_draw")
-        if role.get("draw") in {"onecard_bdfd", "twocards_bdfd", "backdoor_flush_draw"}:
-            allowed_categories.add("backdoor_flush")
-        if role.get("draw") in {"gutshot", "oesd"} or all_live_draws.intersection(
-            {"gutshot", "oesd", "combo_draw"}
-        ):
-            allowed_categories.add("straight_draw")
         for action_key in ("actual_action", "preferred_action", "best_action_by_ev"):
             action = row.get(action_key)
             if action:
@@ -2734,41 +2602,11 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
                 for value in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|％)", line):
                     allowed_percentages.add(float(value))
             continue
-        role = row["hero_role"]
-        if role.get("made_hand"):
-            allowed_categories.add(role["made_hand"])
-        live_draws = set(role.get("live_draws") or [])
-        if role.get("draw") in {"flush_draw", "nut_flush_draw"} or live_draws.intersection(
-            {"flush_draw", "nut_flush_draw", "combo_draw"}
-        ):
-            allowed_categories.add("flush_draw")
-        if role.get("draw") in {"onecard_bdfd", "twocards_bdfd"}:
-            allowed_categories.add("backdoor_flush")
-        if role.get("draw") in {"gutshot", "oesd"} or live_draws.intersection(
-            {"gutshot", "oesd", "combo_draw"}
-        ):
-            allowed_categories.add("straight_draw")
-        showdown = row.get("showdown_value") or {}
-        for draw in showdown.get("live_draws") or []:
-            if draw in {"flush_draw", "nut_flush_draw", "combo_draw"}:
-                allowed_categories.add("flush_draw")
-            if draw in {"gutshot", "oesd", "combo_draw"}:
-                allowed_categories.add("straight_draw")
         for evidence in row["range_evidence"]:
-            allowed_categories.add(evidence["category"])
             allowed_percentages |= {
                 round(100 * evidence["hero_share"], 1),
                 round(100 * evidence["villain_share"], 1),
             }
-        for action_key in ("actual_action", "preferred_action", "best_action_by_ev"):
-            action = row.get(action_key)
-            if action:
-                allowed_percentages.add(round(100 * action["frequency"], 1))
-                if action["pot_ratio"] >= 0:
-                    allowed_percentages.add(round(100 * action["pot_ratio"], 1))
-        for action in row.get("available_actions") or []:
-            if action.get("frequency", 0.0) >= 0.005 and action.get("pot_ratio", -1.0) >= 0:
-                allowed_percentages.add(round(100 * action["pot_ratio"], 1))
         allowed_percentages |= {
             round(100 * frequency, 1)
             for frequency in row["range_plan"]["frequencies"].values()
@@ -2797,45 +2635,19 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
                 round(100 * row["allin_calling_math"]["required_equity"], 1),
                 round(100 * row["allin_calling_math"]["combo_equity"], 1),
             }
-        if row.get("ev_loss_bb") is not None:
-            allowed_bb.add(round(row["ev_loss_bb"], 3))
-        if row.get("ev_loss_pot") is not None:
-            allowed_percentages.add(round(100 * row["ev_loss_pot"], 1))
         if row.get("size_structure"):
-            allowed_categories |= {
-                item["category"] for item in row["size_structure"]["large_size_main_categories"]
-            }
             for key in ("larger_size", "smaller_size"):
                 match = re.search(r"\d+(?:\.\d+)?", row["size_structure"][key])
                 if match:
                     allowed_percentages.add(float(match.group()))
-        action_profile = row.get("action_range_profile") or {}
-        for item in action_profile.get("main_categories") or []:
-            allowed_categories.add(item["category"])
-        facing_profile = row.get("facing_action_range") or {}
-        for item in facing_profile.get("main_categories") or []:
-            allowed_categories.add(item["category"])
-        for item in facing_profile.get("draw_categories") or []:
-            draw = item["category"]
-            if draw in {"flush_draw", "nut_flush_draw", "combo_draw"}:
-                allowed_categories.add("flush_draw")
-            if draw in {"gutshot", "oesd", "combo_draw"}:
-                allowed_categories.add("straight_draw")
         response = row.get("opponent_response_profile") or {}
-        for bucket in (response.get("targets") or {}).values():
-            for item in bucket.get("categories") or []:
-                allowed_categories.add(item["category"])
         for frequency in (response.get("overall") or {}).values():
             allowed_percentages.add(round(100 * frequency, 1))
         if row.get("suit_split"):
-            allowed_categories.add("flush_draw")
             allowed_percentages |= {
                 round(100 * row["suit_split"]["with_suit_aggression"], 1),
                 round(100 * row["suit_split"]["without_suit_aggression"], 1),
             }
-        for line in (row.get("preflop_range_fact") or {}).get("range_lines") or []:
-            for value in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|％)", line):
-                allowed_percentages.add(float(value))
 
     # Observed action sizes are facts even when they differ from the nearest
     # solver size, and live-detail requests carry no shorthand in user_text.
@@ -2845,11 +2657,7 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
         actions = street.get("actions") or []
         if isinstance(actions, list):
             observed_actions.extend(a for a in actions if isinstance(a, dict))
-    observed_positions = set()
     for action in observed_actions:
-        position = action.get("position") or action.get("actor")
-        if position:
-            observed_positions.add(position)
         if action.get("size") is not None:
             allowed_bb.add(_float(action["size"]))
         match = re.fullmatch(r"(?:R|AI)(\d+(?:\.\d+)?)", action.get("action") or "")
@@ -2888,11 +2696,9 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
         "confidence": digest_confidence,
         "all_decisions": all_decisions,
         "decisions": selected[:2],
-        "allowed_categories": sorted(allowed_categories),
         "allowed_percentages": sorted(allowed_percentages),
         "allowed_bb": sorted(allowed_bb),
         "caveats": caveats,
-        "observed_positions": sorted(observed_positions),
         "ungraded_streets": missing_streets,
     }
 
@@ -3103,289 +2909,42 @@ def render_decision_evidence(decision: dict | None) -> list[str]:
     return lines
 
 
-def render_prompt_block(digest: dict | None) -> str:
-    """Render the digest as a compact contract for the coaching LLM."""
-    if not digest:
-        return ""
-    lines = [
-        "【Deterministic 教學骨架｜唯一可用的因果材料】",
-        f"資料信心：{digest['confidence']}；保真度：同一個已評分 solver node。",
-        "",
-        "【依實際行動順序的 Hero 決策｜每一步都要簡短解釋】",
-    ]
-    for decision in digest.get("all_decisions") or digest["decisions"]:
-        if decision.get("preflop_range_only"):
-            lines.append(
-                f"• {decision['coverage_label']}："
-                f"{decision['coverage_verdict']}；簡短理由："
-                f"{decision['coverage_reason']}。"
-            )
+def _combo_evidence(digest: dict) -> list[str]:
+    """Only claims shown in the selected examples may supplement solver evidence."""
+    texts = list(digest.get("caveats") or [])
+    for row in _covered_decisions(digest):
+        texts.extend((row.get("coverage_verdict"), row.get("coverage_reason")))
+    for row in digest.get("decisions") or []:
+        if row.get("preflop_range_only"):
+            fact = row.get("preflop_range_fact") or {}
+            texts.append(_range_only_reach_sentence(fact))
+            texts.extend(fact.get("range_lines") or [])
+            texts.extend(fact.get("villain_classes") or [])
             continue
-        lines.append(
-            f"• {decision['coverage_label']}："
-            f"{decision['coverage_verdict']}；簡短理由：{decision['coverage_reason']}。"
-        )
-    lines.extend([
-        "• 逐個說明 Hero 的每個決策，依 Preflop → Flop → Turn → River 排列；同一街有多次決策時，按實際行動先後說明。",
-        "• 每一步用上面的 verdict 與理由講實戰意義；不要逐行複製第一則 solver 卡片。下方教學焦點可多展開，但不可跳過非焦點節點。",
-        "• 翻牌前優先說明這手牌相對於位置整體範圍的打法，以及已有證據的 EV 取捨。結論說一次，再說明它對實戰選擇的意義。",
-        "• off-tree 節點只能說已知到達原因及缺少此手牌的後續策略；不得自行補後續 action 或 EV。",
-        "• 若有 preflop range-only 事實，先說前一個實際決策，再說其 solver 動作如何使這手牌沒有後續策略，最後列相關整體範圍。",
-        "",
-        "【值得多解釋的節點｜其他決策仍須簡短交代】",
-    ])
-    for index, decision in enumerate(digest["decisions"], 1):
-        if decision.get("preflop_range_only"):
-            fact = decision.get("preflop_range_fact") or {}
-            lines.extend([
-                f"焦點 {index}｜Preflop range-only response",
-                f"• 到達原因：{_range_only_reach_sentence(fact)}",
-                "• 先說前一個實際決策的 solver verdict，再用一句話解釋該手牌沿 solver 路線不會到達後續節點；接著列前一節點的 Hero call range 與對手 all-in range。不得把前一節點的 call range 說成 Hero 面對這次 all-in 的跟注範圍；不要換句話重述『沒有跟注或棄牌策略』，也不要加免責句。",
-            ])
-            if fact.get("range_lines"):
-                lines.append(
-                    f"• {_prior_call_range_label(fact)}："
-                    + "；".join(fact["range_lines"])
-                    + "。"
-                )
-            if fact.get("villain_classes"):
-                lines.append(
-                    f"• Villain conditioned all-in range（{fact.get('villain') or '對手'}）："
-                    + "、".join(fact["villain_classes"])
-                    + "。"
-                )
-            continue
-        role = decision["hero_role"]
-        actual = decision.get("actual_action")
-        preferred = decision["preferred_action"]
-        loss = decision.get("ev_loss_pot")
-        if actual and loss is not None and loss >= 0.003:
-            verdict = (
-                f"Hero 的 {actual['label']} 比最佳 EV 動作少 {decision['ev_loss_bb']:.2f}bb"
-                f"（約 {100 * loss:.1f}% pot）"
-            )
-        elif actual:
-            if actual.get("code") == preferred.get("code"):
-                purity = (
-                    "幾乎純用此動作"
-                    if preferred.get("frequency", 0.0) >= 0.97
-                    else "是最高頻動作"
-                )
-                verdict = f"Hero 的 {actual['label']} 沒有實質 EV 損失，而且{purity}"
-            elif actual.get("frequency", 0.0) >= 0.01:
-                verdict = (
-                    f"Hero 的 {actual['label']} 沒有實質 EV 損失，"
-                    "solver 會混合使用這個動作"
-                )
-            else:
-                verdict = (
-                    f"Hero 的 {actual['label']} EV 代價低於實質門檻，"
-                    "但不在可採信的 solver mix；不要稱為低頻 mix 分支"
-                )
-        else:
-            verdict = f"solver 最偏好 {preferred['label']}"
-        lines.extend([
-            f"焦點 {index}｜{decision['street'].capitalize()} {decision['board']}",
-            f"• 核心判定：{verdict}；solver 最常用 {preferred['label']}（約 {_pct(preferred['frequency'])}%）。",
-            f"• Actor lock：{decision['node_context']['actor_lock']}；不可交換位置、preflop role 或 IP/OOP。",
-            f"• 主要機制：{decision['drivers']['primary']}。",
-            f"• 已觀測 range plan：{decision['range_plan']['text']}。",
-        ])
-        if decision.get("facing_action_range"):
-            lines.append(
-                f"• Villain action range：{decision['facing_action_range']['interpretation']}。"
-            )
-        if decision.get("allin_calling_math"):
-            lines.append(
-                f"• All-in calling math：{decision['allin_calling_math']['interpretation']}。"
-            )
-        range_context = _range_context_overview(decision)
-        if range_context:
-            lines.append(
-                f"• Range context：{range_context['interpretation']}；"
-                f"{range_context['scope']}。"
-            )
-        lines.extend([
-            f"• Hero 角色：{role['range_band']}的{role['made_hand_label']}，{role.get('draw_summary', role['draw_label'])}。",
-            f"• Exact combo action：{decision['action_contract']['summary']}。",
-        ])
-        if decision.get("suit_split"):
-            lines.append(
-                f"• Same-class suit split：{decision['suit_split']['interpretation']}"
-            )
-        action_profile = decision.get("action_range_profile") or {}
-        if action_profile:
-            if decision.get("aggressive_branch_is_actual"):
-                branch_kind = "實戰進攻分支"
-            elif decision.get("aggressive_branch_is_preferred"):
-                branch_kind = "solver 建議進攻分支"
-            else:
-                branch_kind = "solver 的進攻替代分支"
-            main = "、".join(
-                f"{row['label']} {_pct(row['share'])}%"
-                for row in action_profile.get("main_categories") or []
-            )
-            classes = "、".join(
-                row["hand_class"]
-                for row in (action_profile.get("representative_classes") or [])[:6]
-            )
-            lines.append(
-                f"• Action range morphology（{branch_kind} {action_profile['action_label']}）："
-                f"{action_profile['shape_label']}；{action_profile['interpretation']}；"
-                f"價值門檻={action_profile['value_threshold']}；"
-                f"主要牌型={main or '資料不足'}；代表 hand classes={classes or '資料不足'}。"
-            )
-        response = decision.get("opponent_response_profile") or {}
-        if response:
-            overall = response.get("overall") or {}
-            lines.append(
-                "• Opponent solved response："
-                f"fold {_pct(overall.get('fold', 0.0))}% / "
-                f"continue {_pct(overall.get('continue', 0.0))}% / "
-                f"raise/all-in {_pct(overall.get('raise', 0.0))}%；"
-                f"{response.get('scope')}。"
-            )
-        if decision.get("aggression_job"):
-            job = decision["aggression_job"]
-            lines.append(
-                f"• Exact combo action job（"
-                f"{'替代分支；' if job.get('is_alternative') else ''}{job['combo_job']}）："
-                f"{job['interpretation']}。"
-            )
-        if decision.get("check_story"):
-            lines.append(
-                f"• Check job：{decision['check_story']['interpretation']}。"
-            )
-        for mechanism in decision.get("causal_mechanisms") or []:
-            forbidden = "、".join(mechanism["forbidden_inferences"])
-            lines.append(
-                f"• Rule contract [{mechanism['id']}｜{mechanism['evidence_tier']}｜"
-                f"{mechanism['lane']}]：可說「{mechanism['claim_scope']}」；"
-                f"不可外推「{forbidden}」。"
-            )
-        range_equity = decision.get("range_equity") or {}
-        lines.append(
-            f"• Range-equity gate（{range_equity.get('use', 'omit')}）："
-            f"{range_equity.get('interpretation', '省略')}。"
-        )
-        range_structure = decision.get("range_structure") or {}
-        nut_region = range_structure.get("nut_region") or {}
-        strong_region = range_structure.get("strong_region") or {}
-        if not range_context and (nut_region.get("owner") or strong_region.get("owner")):
-            ownership = []
-            if nut_region.get("owner"):
-                ownership.append(
-                    f"{nut_region['owner']} 的 90–100% equity 頂端區域更多"
-                )
-            if strong_region.get("owner"):
-                ownership.append(
-                    f"{strong_region['owner']} 的 70–100% equity 強端更多"
-                )
-            lines.append(
-                "• Advanced equity structure：" + "；".join(ownership)
-                + "；這是 range 結構 proxy，不等於 literal nuts，也不能單獨決定 size。"
-            )
-        if decision.get("defense_price"):
-            lines.append(f"• Price/defense：{decision['defense_price']['interpretation']}。")
-        if decision.get("showdown_value"):
-            lines.append(f"• Showdown value：{decision['showdown_value']['interpretation']}。")
-        if decision.get("draw_aggression"):
-            lines.append(
-                f"• Equity 來源／進攻分配：{decision['draw_aggression']['interpretation']}。"
-            )
-        if decision.get("equity_denial"):
-            lines.append(f"• Equity denial：{decision['equity_denial']['interpretation']}。")
-        if decision.get("mix_strategy"):
-            lines.append(f"• Mix contract：{decision['mix_strategy']['interpretation']}。")
-        if decision.get("size_choice"):
-            lines.append(f"• Exact-class sizing：{decision['size_choice']['interpretation']}。")
-        category_story = _category_sentence(decision)
-        if category_story:
-            lines.append(f"• 已驗證強牌結構：{category_story}。")
-        if (
-            decision.get("size_structure")
-            and decision["drivers"].get("secondary") == "不同 bet size 的 range construction"
+        texts.append(row.get("board"))
+        profile = row.get("action_range_profile") or {}
+        texts.extend(item["hand_class"] for item in (profile.get("representative_classes") or [])[:6])
+        for key in (
+            "facing_action_range", "allin_calling_math", "suit_split", "action_range_profile",
+            "aggression_job", "check_story", "range_equity", "defense_price", "showdown_value",
+            "draw_aggression", "equity_denial", "mix_strategy", "size_choice", "blocker",
         ):
-            size = decision["size_structure"]
-            labels = "、".join(row["label"] for row in size["large_size_main_categories"][:2])
-            category_note = f"；較大 size 主要由 {labels} 構成" if labels else ""
-            lines.append(
-                f"• Size construction：{size['larger_size']} 比 {size['smaller_size']} 更極化；"
-                f"{size['interpretation']}{category_note}。"
-            )
-        blocker = decision.get("blocker")
-        if blocker:
-            lines.append(
-                f"• Blocker：{blocker['interpretation']}；同 hand class 花色敏感度 "
-                f"{blocker['same_class_suit_sensitivity']}。"
-            )
-        card_effects = decision.get("opponent_card_effects")
-        selected_rule_ids = {
-            row.get("id") for row in decision.get("causal_mechanisms") or []
-        }
-        if card_effects and "blocker_candidate_ranking" in selected_rule_ids:
-            effects = "、".join(
-                f"Villain 持 {row['card']} 時該 action "
-                f"{'上升' if row['direction'] == 'increase' else '下降'}"
-                for row in card_effects["largest_effects"][:2]
-            )
-            lines.append(
-                f"• Opponent-card conditional delta：{effects}；{card_effects['scope']}。"
-            )
-        if decision["drivers"].get("secondary"):
-            lines.append(f"• 次要機制：{decision['drivers']['secondary']}。")
-    if digest.get("caveats"):
-        lines.append("• 降級註記：" + "；".join(digest["caveats"]) + "。")
-    lines.extend([
-        "",
-        "【輸出契約】",
-        "第二則訊息一定要有內容，即使全手打對也要提供一個具體、牌局相關的策略觀察。",
-        "先用一句話總評整手，再逐個說明 Hero 的每個決策，依 Preflop → Flop → Turn → River 與同街行動先後排列。一般節點一兩句，教學焦點可多講；每個節點照『結論 → 關鍵 solver 證據 → 具體原因』講，但不顯示模板標籤。",
-        "有 postflop 決策時，用 *Flop*、*Turn*、*River* 短標題分段；每街直接說洞見，不得重複『先看整體 range／再看 exact combo』。",
-        "文字要像真人教練在講牌：口語、短句、少角色填充；不要寫成資料報告，也不要硬塞『成牌強端負責價值施壓』這類模板句。",
-        "混合頻率用口語說明：『solver 會混合使用這個動作，但更常選另一個』，必要時才給實際頻率；不要把『保留的 mix』或『mix 分支』寫進正文。只有實戰動作的 solver 頻率達可採信門檻時才能這樣說；EV 代價小但不在 mix 的動作不能算混合頻率。",
-        "Actor/action lock 是內部安全檢查，不是 lesson；不要把『不可套用某位置／資料沒有某 actor』這類 guard 句寫進正文，除非必須用一句話說明限制。",
-        "不要逐點重述第一則 solver 卡片；每個決策都要有一句有用的說明，也不要逐街稱讚。",
-        "有實質 EV 錯誤時多解釋最昂貴或最早的根本偏差；沒有錯誤時，可多解釋有意思的 mix、牌力角色、尺寸或跨街策略節奏，但保留其他節點的簡短交代。",
-        "非教學焦點只用上方逐節點 verdict 與簡短理由；range、牌型、blocker 與進一步因果只能從下方教學焦點的已驗證材料展開。",
-        "off-tree 的 D# 只能說明沒有 exact-combo solver 對照、無法判定對錯；不得猜測該動作的 EV 或策略理由。",
-        "若只有 preflop 或沒有可深講的 postflop 機制，仍要自然說明該 hand class 的策略定位；不要輸出系統如何判定正誤。",
-        "核心判定是硬契約：『沒有實質 EV 損失』且 solver 會混合使用的動作不得稱為錯誤；頻率較低只代表較少採用。",
-        "若教練候選焦點標示『這個 combo 只少量到達此節點』，正文必須保留這句 caveat；即使只用它當背景也一樣。",
-        "低到達率 caveat 到『這個 combo 只少量到達此節點』為止；正文不得再加 generic node 邊界收尾。",
-        "若核心判定寫『EV 代價低於實質門檻，但不在可採信的 solver mix』，只能說 EV 影響很小；不可稱為 solver 保留、可用或低頻 mix。",
-        "不要逐項重述骨架，不要展示 percentile、removal score 或完整頻率表；每個焦點最多引用 1–2 個真正有教學價值的數字。",
-        "數字配額：優先保留 EV loss、preferred frequency 或實戰/solver size；All-in calling math 可把所需 equity 與 exact combo equity 成對列出。不要同時寫 bb 與 % pot，也不要自行估算 SPR。",
-        "每個焦點只選主要機制與最多一個次要機制，使用『同花／set／順子／兩對／頂對／未成牌』等人能理解的 range 詞彙。",
-        "Range context 是可選材料：只有它真的能解釋結論時才講，且要直接寫明 actor、street 與 action；不要固定先講整體 range。",
-        "若 exact combo 對某個 bet／raise 是近乎純進攻（至少 97%），而實戰 check 低於 1%，只能解釋 solver 建議的進攻及 check 犧牲的收益；不得替 0% 過牌補理由（包括 pot control、免費看牌或 equity realization）。",
-        "進攻焦點要講清楚 exact combo 為何採取該 action；action range 的 merged／polar／mixed 形狀只在能幫助解釋時使用。",
-        "下注或加注的理由必須依 Opponent solved response 分開：較差牌繼續=value、較好牌棄掉=bluff、目前較差但有改善 equity 的牌棄掉=protection／equity denial；同時命中多項時稱 hybrid。",
-        "下注或加注的 value／bluff／protection target 只在有助於目前原因時點名；不要為了填滿欄位而列清單。",
-        "若 Exact combo action job 列出 indifferent 邊界，可說哪些牌接近 fold／call／raise 臨界；沒有 combo-level 顯著混合時不得自行使用 indifferent。",
-        "若 Action range morphology 寫明偏極化或 merged，可沿用骨架列出的實際組成輔助說明；不得固定套『兩對以上』，也不得縮寫成 literal nuts-or-air。",
-        "只有骨架存在 Check job 時，過牌焦點才可交代 Hero 在自身 range 的位置、目前領先／落後的主要範圍，以及保留 equity realization 或避開反擊的作用；再用替代進攻分支說明沒有選 bet/raise 犧牲了什麼。",
-        "Actor lock 是硬契約：不得把 Hero/Villain、opener/caller/3-bettor 或 IP/OOP 對調。",
-        "提到任何 action range 都要同時寫明 actor、street 與 action；不得只寫無主詞的『all-in range』或『整體 range』。",
-        "骨架有 Villain action range 與 All-in calling math 時，先說 Hero call/fold 結論與所需 equity／exact combo equity；range 只挑對結論有用的主要牌型或代表 hand classes。",
-        "『100% 繼續』不等於『100% call』；只能沿用 Exact combo action 的 action bucket。",
-        "Range equity 只有 gate 為 supports_plan 或 prevents_bad_inference 時才能提；gate=omit 時完全省略。",
-        "只有骨架明示 Equity denial 或 Exact combo action job 的 protection target 時，才能談拒絕對手 equity；低 SPR／脆弱成牌仍只限 Equity denial 欄位。",
-        "Pot odds／raw equity 只能支持『繼續而非 fold』，不能單獨用來選 call、raise 或 all-in。",
-        "只有骨架明示 Equity 來源／進攻分配，或 Exact combo action job=semi_bluff 時，才能把未成牌稱為半詐唬；必須同時說明已驗證聽牌是被跟注後的改善 equity 來源。",
-        "只有骨架明示 Exact-class sizing 時，才能說同 hand class 被分配到某個 size；這不等於整體 range 更極化。",
-        "Blocker 只能沿用骨架給的方向；不可自行聲稱 Hero 阻擋某個具體 combo、順子、同花或 nuts。",
-        "若骨架有 Same-class suit split，必須點出該花色 selector；只可把 card removal 與後門潛力稱為結構線索，不得宣稱其中任何一點是唯一因果或泛化到所有 two-tone flop。",
-        "Opponent-card conditional delta 是『Villain 持該牌時 Hero 策略如何變』；不得倒轉成 Hero 持牌造成的 blocker 故事。",
-        "不得把沒有 live draw 的脆弱成牌稱為半詐唬；沒有 Equity 來源／進攻分配或 action job=semi_bluff 事實時也不得自行使用半詐唬。不要加入乾濕、連接性、驚悚牌等未驗證的 board texture。",
-        "強牌類別差距只能說『誰的同花／set／兩對等更多』；不可擴寫成整體 range 或牌面必然有利／不利。",
-        "不可列舉骨架沒有提供的具體手牌；不可把相關性寫成唯一因果。",
-        "只有 Opponent solved response 提供的 hand classes／牌型與 action bucket 可以拿來說對手會 call/fold/raise；不得擴寫未列出的牌或誘導故事。",
-        "骨架只證明目前這一個 action；不得把 check 擴寫成 check-fold、check-call 或 check-raise。",
-        "正文按有 Hero 決策的街分成短段落；同街可用多句按先後說，不要硬塞通用 heuristic 或固定的節點邊界收尾。",
-        "若上層要求 FOLLOWUP，每題必須另起一行並以 `FOLLOWUP:` 開頭；不得用普通 bullet 或編號代替。",
-    ])
-    return "\n".join(lines)
+            if story := row.get(key):
+                texts.append(story.get("interpretation"))
+    return [text for text in texts if text]
+
+
+def _aggression_targets(job: dict, bluff_limit: int) -> str:
+    targets = []
+    if job.get("value_targets"):
+        targets.append("向 " + "、".join(job["value_targets"][:2]) + " 取 value")
+    if job.get("bluff_targets"):
+        targets.append("逼 " + "、".join(job["bluff_targets"][:bluff_limit]) + " 棄牌")
+    if job.get("fold_pressure_summary"):
+        targets.append(job["fold_pressure_summary"])
+    elif job.get("protection_targets"):
+        targets.append("拒絕 " + "、".join(job["protection_targets"][:2]) + " 的 equity")
+    return "、".join(targets)
 
 
 def render_fallback(digest: dict) -> str:
@@ -3436,31 +2995,13 @@ def render_fallback(digest: dict) -> str:
             pieces.append(check_reason)
             job = decision.get("aggression_job") or {}
             profile = decision.get("action_range_profile") or {}
-            targets = []
-            if job.get("value_targets"):
-                targets.append("向 " + "、".join(job["value_targets"][:2]) + " 取 value")
-            if job.get("bluff_targets"):
-                targets.append("逼 " + "、".join(job["bluff_targets"][:2]) + " 棄牌")
-            if job.get("fold_pressure_summary"):
-                targets.append(job["fold_pressure_summary"])
-            elif job.get("protection_targets"):
-                targets.append("拒絕 " + "、".join(job["protection_targets"][:2]) + " 的 equity")
             pieces.append(
                 f"相對地，{profile.get('action_label')} 是{profile.get('shape_label')}，"
-                + "、".join(targets)
+                + _aggression_targets(job, bluff_limit=2)
             )
         elif decision.get("aggression_job"):
             profile = decision.get("action_range_profile") or {}
             job = decision["aggression_job"]
-            targets = []
-            if job.get("value_targets"):
-                targets.append("向 " + "、".join(job["value_targets"][:2]) + " 取 value")
-            if job.get("bluff_targets"):
-                targets.append("逼 " + "、".join(job["bluff_targets"][:3]) + " 棄牌")
-            if job.get("fold_pressure_summary"):
-                targets.append(job["fold_pressure_summary"])
-            elif job.get("protection_targets"):
-                targets.append("拒絕 " + "、".join(job["protection_targets"][:2]) + " 的 equity")
             job_label = {
                 "value": "價值下注",
                 "bluff": "詐唬",
@@ -3471,7 +3012,7 @@ def render_fallback(digest: dict) -> str:
             pieces.append(
                 f"{decision['hero_hand']} 是 {role['range_band']}的"
                 f"{role['made_hand_label']}，在 {profile.get('action_label', '這個進攻動作')}"
-                f" 中負責{job_label}；" + "、".join(targets)
+                f" 中負責{job_label}；" + _aggression_targets(job, bluff_limit=3)
             )
             if job.get("combo_job") == "semi_bluff":
                 pieces.append(
@@ -3623,8 +3164,12 @@ def render_fallback(digest: dict) -> str:
     if summary:
         intro.append(summary)
     answer = "\n\n".join([*intro, "\n".join(ordered_reasons)])
-    audit = audit_draft(answer, digest)
-    if audit.ok:
+    # A range-equity explanation may mention blockers without combo-level evidence.
+    unsupported_blocker = (
+        ("blocker" in answer.lower() or "阻斷" in answer)
+        and not any(row.get("blocker") for row in focus)
+    )
+    if not unsupported_blocker and audit_draft(answer, digest).ok:
         return answer
     safe_reasons = [
         f"{row['coverage_label']}：{row['coverage_verdict']}；{row['coverage_reason']}。"
@@ -3694,185 +3239,6 @@ def _body_without_followups(text: str) -> str:
     return "\n".join(kept)
 
 
-_ASCII_CARD_RUN_RE = re.compile(
-    r"(?<![A-Za-z0-9])(?:[2-9TJQKA][cdhs])"
-    r"(?:[\s,/-]*(?:[2-9TJQKA][cdhs]))*(?![A-Za-z0-9])",
-    re.I,
-)
-_ASCII_CARD_RE = re.compile(r"([2-9TJQKA])([cdhs])", re.I)
-_EMOJI_CARD_RE = re.compile(
-    r"([2-9TJQKA])\s*(♣|♧|☘(?:️)?|♦|♢|🔷|♥(?:️)?|♡|♠(?:️)?|♤)",
-    re.I,
-)
-_SUIT_NORMALIZATION = {
-    "c": "c", "♣": "c", "♧": "c", "☘": "c", "☘️": "c",
-    "d": "d", "♦": "d", "♢": "d", "🔷": "d",
-    "h": "h", "♥": "h", "♥️": "h", "♡": "h",
-    "s": "s", "♠": "s", "♠️": "s", "♤": "s",
-}
-
-
-def _normalized_cards(text: str) -> list[tuple[int, int, str]]:
-    cards = []
-    for run in _ASCII_CARD_RUN_RE.finditer(text or ""):
-        for match in _ASCII_CARD_RE.finditer(run.group(0)):
-            start = run.start() + match.start()
-            end = run.start() + match.end()
-            cards.append((start, end, match.group(1).upper() + match.group(2).lower()))
-    for match in _EMOJI_CARD_RE.finditer(text or ""):
-        suit = _SUIT_NORMALIZATION.get(match.group(2).lower())
-        if suit:
-            cards.append((match.start(), match.end(), match.group(1).upper() + suit))
-    return sorted(set(cards))
-
-
-def _audit_exact_combos(body: str, digest: dict) -> list[str]:
-    allowed = {
-        frozenset((row["hero_hand"][:2], row["hero_hand"][2:4]))
-        for row in _covered_decisions(digest)
-        if len(row.get("hero_hand") or "") == 4
-    }
-    board_cards = {
-        card
-        for row in _covered_decisions(digest)
-        for _, _, card in _normalized_cards(row.get("board") or "")
-    }
-    violations = []
-    cards = _normalized_cards(body)
-    for left, right in zip(cards, cards[1:]):
-        gap = body[left[1]:right[0]]
-        if len(gap) > 3 or gap.strip(" -/,，"):
-            continue
-        pair = frozenset((left[2], right[2]))
-        if left[2] in board_cards and right[2] in board_cards:
-            continue
-        if pair not in allowed:
-            violations.append(f"unsupported exact combo {left[2]}{right[2]}")
-    return violations
-
-
-_ROLE_PATTERNS = {
-    "opener": r"(?:opener|PFR|率先加注者|開牌者|開池者|開牌範圍|open(?:ed)?)",
-    "caller": r"(?:caller|跟注者|平跟者)",
-    "3bettor": r"(?:3[- ]?bettor|三下注者)",
-    "4bettor": r"(?:4[- ]?bettor|四下注者)",
-    "aggressor": r"(?:preflop\s*加注者|翻牌前加注者)",
-}
-
-
-def _claimed_role(fragment: str) -> str | None:
-    for role, pattern in _ROLE_PATTERNS.items():
-        if re.search(pattern, fragment, re.I):
-            return role
-    return None
-
-
-def _role_matches(claimed: str, expected: str | None) -> bool:
-    if claimed == "aggressor":
-        return expected in {"opener", "3bettor", "4bettor", "5bettor"}
-    return claimed == expected
-
-
-def _audit_actor_contract(body: str, digest: dict) -> list[str]:
-    violations = []
-    for decision in digest["decisions"]:
-        if decision.get("preflop_range_only"):
-            continue
-        hero, villain = decision["hero"], decision["villain"]
-        node = decision["node_context"]
-        # Explicit aliases such as "CO（我們）" are high-signal and easy to lock.
-        for match in re.finditer(
-            r"(?<![A-Za-z0-9+])(UTG\+?[12]?|LJ|HJ|CO|BTN|SB|BB)\s*[（(]\s*"
-            r"(我們|Hero|你|對手|Villain)",
-            body,
-            re.I,
-        ):
-            position = match.group(1).upper().replace("UTG1", "UTG+1").replace("UTG2", "UTG+2")
-            alias = match.group(2).lower()
-            expected = villain if alias in {"對手", "villain"} else hero
-            if position != expected:
-                violations.append(f"actor inversion {position} is not {match.group(2)}")
-
-        role_by_actor = {
-            hero: node.get("hero_preflop_role"),
-            villain: node.get("villain_preflop_role"),
-        }
-        for actor, expected_role in role_by_actor.items():
-            for match in re.finditer(
-                rf"(?<![A-Za-z0-9+]){re.escape(actor)}(?![A-Za-z0-9+])[^。；，,\n]{{0,24}}"
-                rf"({'|'.join(_ROLE_PATTERNS.values())})",
-                body,
-                re.I,
-            ):
-                fragment = match.group(0)
-                mentioned = {
-                    position.upper().replace("UTG1", "UTG+1").replace("UTG2", "UTG+2")
-                    for position in re.findall(
-                        r"(?<![A-Za-z0-9+])(UTG\+?[12]?|LJ|HJ|CO|BTN|SB|BB)(?![A-Za-z0-9+])",
-                        fragment,
-                        re.I,
-                    )
-                }
-                if mentioned - {actor}:
-                    continue
-                claimed = _claimed_role(fragment)
-                if claimed and not _role_matches(claimed, expected_role):
-                    violations.append(
-                        f"actor role mismatch {actor}:{claimed}!={expected_role}"
-                    )
-
-        for alias_pattern, expected_role, label in (
-            (r"(?:Hero|你|我們)", node.get("hero_preflop_role"), "Hero"),
-            (r"(?:Villain|對手)", node.get("villain_preflop_role"), "Villain"),
-        ):
-            for match in re.finditer(
-                rf"{alias_pattern}[^。；，,\n但而]{{0,24}}"
-                rf"({'|'.join(_ROLE_PATTERNS.values())})",
-                body,
-                re.I,
-            ):
-                claimed = _claimed_role(match.group(0))
-                if claimed and not _role_matches(claimed, expected_role):
-                    violations.append(
-                        f"actor role mismatch {label}:{claimed}!={expected_role}"
-                    )
-
-        expected_relative = node.get("hero_relative_position")
-        for match in re.finditer(
-            r"(?:Hero|你|我們)[^。；\n]{0,20}(IP|OOP|有利位置|不利位置)",
-            body,
-            re.I,
-        ):
-            token = match.group(1).upper()
-            claimed = "IP" if token in {"IP", "有利位置"} else "OOP"
-            if expected_relative in {"IP", "OOP"} and claimed != expected_relative:
-                violations.append(
-                    f"relative-position mismatch Hero:{claimed}!={expected_relative}"
-                )
-    return violations
-
-
-def _audit_action_range_scope(body: str) -> list[str]:
-    """Do not let one street's all-in range masquerade as the other actor's."""
-    violations = []
-    for sentence in re.split(r"[。！？\n]", body or ""):
-        for match in re.finditer(
-            r"all[- ]?in\s*(?:(?:range\s*)?(?:是|採)\s*"
-            r"(?:merged|polar|mixed|線性|極化|混合)|range\s*(?:主要|包含))",
-            sentence,
-            re.I,
-        ):
-            prefix = sentence[max(0, match.start() - 36):match.start()]
-            if not re.search(
-                r"(?:Hero|Villain|對手|我們|你|UTG\+?[12]?|LJ|HJ|CO|BTN|SB|BB)"
-                r"[^。；\n]{0,24}(?:Preflop|Flop|Turn|River|翻牌前|翻牌|轉牌|河牌)",
-                prefix,
-                re.I,
-            ):
-                violations.append("ambiguous all-in range actor/street")
-    return violations
-
-
 _ACTION_TEXT_PATTERNS = {
     "allin": r"(?:all[- ]?in|全下|打光)",
     "call": r"(?:call|跟注)",
@@ -3896,175 +3262,6 @@ def _action_family(code: str, facing_bet: bool) -> str:
     if code.startswith("R"):
         return "raise" if facing_bet else "bet"
     return "other"
-
-
-def _family_frequency(decision: dict, family: str, range_level: bool) -> float | None:
-    if family == "continue":
-        if range_level:
-            return 1 - decision["range_plan"]["frequencies"].get("F", 0.0)
-        return decision["action_contract"].get("continue_frequency")
-    frequencies = (
-        decision["range_plan"]["frequencies"]
-        if range_level else decision["action_contract"]["frequencies"]
-    )
-    return sum(
-        frequency for code, frequency in frequencies.items()
-        if _action_family(code, decision["range_plan"]["facing_bet"]) == family
-    )
-
-
-def _sized_family_frequency(decision: dict, family: str, range_level: bool,
-                            pot_ratio: float) -> float | None:
-    """Frequency for one concrete bet/raise size rather than all aggression."""
-    frequencies = (
-        decision["range_plan"]["frequencies"]
-        if range_level else decision["action_contract"]["frequencies"]
-    )
-    matches = [
-        row for row in decision.get("available_actions") or []
-        if abs(row.get("pot_ratio", -1.0) - pot_ratio) <= 0.015
-        and _action_family(
-            row.get("code") or "", decision["range_plan"]["facing_bet"],
-        ) == family
-    ]
-    if not matches:
-        return None
-    return sum(frequencies.get(row["code"], 0.0) for row in matches)
-
-
-def _nearest_action_family(sentence: str, start: int, end: int) -> str | None:
-    """Bind a percentage to its closest action noun, not any noun nearby."""
-    candidates = []
-    for family, pattern in _ACTION_TEXT_PATTERNS.items():
-        for match in re.finditer(pattern, sentence, re.I):
-            if match.end() <= start:
-                distance = start - match.end()
-                bridge = sentence[match.end():start]
-            elif match.start() >= end:
-                distance = match.start() - end
-                bridge = sentence[end:match.start()]
-            else:
-                distance = 0
-                bridge = ""
-            if re.search(r"[，,；;]", bridge):
-                continue
-            if distance <= 28:
-                candidates.append((distance, match.start(), family))
-    return min(candidates)[2] if candidates else None
-
-
-def _is_pot_size_percentage(text: str, number: re.Match) -> bool:
-    """Recognize local pot-size wording without swallowing nearby frequencies."""
-    prefix = text[:number.start()]
-    suffix = text[number.end():]
-    if re.match(r"\s*(?:的\s*)?(?:頻率|frequency)", suffix, re.I):
-        return False
-    return bool(
-        re.search(r"(?:(?<![a-z])pot|底池)\s*(?:的\s*)?$", prefix, re.I)
-        or re.match(r"\s*(?:[（(]\s*)?(?:pot(?![a-z])|底池)", suffix, re.I)
-    )
-
-
-def _audit_action_frequency_claims(body: str, digest: dict) -> list[str]:
-    violations = []
-    for sentence in re.split(r"[。！？；\n]", body):
-        for number in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:%|％)", sentence):
-            if (
-                float(number.group(1)) == 0.0
-                and re.match(r"\s*(?:到達|reach)", sentence[number.end():], re.I)
-            ):
-                continue
-            if _is_pot_size_percentage(sentence, number):
-                continue
-            equity_window = sentence[max(0, number.start() - 16):number.end() + 12]
-            if re.search(r"(?:equity|勝率)", equity_window, re.I):
-                continue
-            # "這手對 BB 的 all-in range 約有 80%" is shorthand for Hero's
-            # equity, not BB using all-in 80% of the time.  An explicit
-            # frequency label still goes through the action-frequency audit.
-            prefix = re.split(r"[，,]", sentence[:number.start()])[-1]
-            if (
-                re.search(
-                    r"對[^。；，,]{0,70}(?:range|範圍)"
-                    r"[^。；，,]{0,12}(?:約有|有|達|為)\s*$",
-                    prefix, re.I,
-                )
-                and not re.search(r"(?:頻率|frequency)[^。；，,]{0,8}$", prefix, re.I)
-                and not re.match(
-                    r"\s*(?:的\s*)?(?:(?:跟注|call|棄牌|fold|下注|bet|all[- ]?in)\s*)?"
-                    r"(?:頻率|frequency)",
-                    sentence[number.end():], re.I,
-                )
-            ):
-                continue
-            window = sentence[max(0, number.start() - 28):number.end() + 28]
-            family = _nearest_action_family(sentence, number.start(), number.end())
-            prior_sizes = [
-                match for match in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:%|％)", sentence)
-                if match.end() <= number.start()
-                and number.start() - match.end() <= 40
-                and _is_pot_size_percentage(sentence, match)
-            ]
-            # A comma can separate a concrete size from its stated frequency:
-            # "下注底池的 55%，頻率為 21%" still describes that bet size.
-            if not family and prior_sizes and re.search(
-                r"(?:頻率|frequency)[^，,]{0,8}$", sentence[:number.start()], re.I,
-            ):
-                previous = prior_sizes[-1]
-                family = _nearest_action_family(sentence, previous.start(), previous.end())
-            if not family:
-                continue
-            level_prefix = re.split(
-                r"[，,；;]", sentence[:number.start()],
-            )[-1]
-            level_suffix = re.split(
-                r"[，,；;]", sentence[number.end():],
-            )[0][:18]
-            range_level = bool(re.search(
-                r"(?:整體|全\s*range|range)",
-                level_prefix,
-                re.I,
-            )) or bool(re.search(r"(?:範圍|range)", level_suffix, re.I))
-            candidates = [
-                row for row in _covered_decisions(digest)
-                if not row.get("off_tree")
-            ]
-            street_matches = [
-                match for match in re.finditer(
-                    r"(preflop|翻牌前|flop|turn|river|翻牌|轉牌|河牌)", sentence, re.I,
-                )
-                if match.start() <= number.start()
-            ]
-            street_match = street_matches[-1] if street_matches else None
-            if street_match:
-                street = {
-                    "翻牌前": "preflop", "翻牌": "flop",
-                    "轉牌": "turn", "河牌": "river",
-                }.get(street_match.group(1).lower(), street_match.group(1).lower())
-                candidates = [row for row in candidates if row["street"] == street]
-            size_matches = [
-                match for match in prior_sizes
-                if _nearest_action_family(
-                    sentence, match.start(), match.end(),
-                ) == family
-            ]
-            size_ratio = float(size_matches[-1].group(1)) / 100 if size_matches else None
-            claimed = float(number.group(1)) / 100
-            if not any(
-                (
-                    frequency := (
-                        _sized_family_frequency(row, family, range_level, size_ratio)
-                        if size_ratio is not None else
-                        _family_frequency(row, family, range_level)
-                    )
-                ) is not None
-                and abs(claimed - frequency) <= 0.011
-                for row in candidates
-            ):
-                violations.append(
-                    f"action-frequency mismatch {family} {number.group(1)}%"
-                )
-    return violations
 
 
 def _audit_range_only_exact_response(body: str, digest: dict) -> list[str]:
@@ -4133,186 +3330,6 @@ def _audit_range_only_exact_response(body: str, digest: dict) -> list[str]:
     return violations
 
 
-def _hand_tokens(text: str) -> set[str]:
-    return set(re.findall(
-        r"(?<![A-Za-z0-9])(?:[AKQJT2-9]{2}[so]?)(?![A-Za-z0-9])"
-        r"(?!\s*combos?\b)",
-        text,
-        re.I,
-    ))
-
-
-def _audit_range_only_verified_ranges(body: str, digest: dict) -> list[str]:
-    violations = []
-    for row in _covered_decisions(digest):
-        fact = row.get("preflop_range_fact") or {}
-        if not fact:
-            continue
-        hero = fact.get("hero") or row.get("hero")
-        villain = fact.get("villain")
-        lines = fact.get("range_lines") or []
-        call_text = " ".join(
-            lines[i + 1] for i, line in enumerate(lines[:-1])
-            if re.match(r"Call\b|Call（|跟注", line, re.I)
-        )
-        hero_call = _hand_tokens(call_text)
-        villain_allin = set(fact.get("villain_classes") or [])
-        for sentence in re.split(r"[。！？；\n]", body):
-            if not sentence.strip():
-                continue
-            if re.search(r"原本|前面|先前|最早|根本偏差|3bet|面對\s*UTG|UTG\s*open|open", sentence, re.I):
-                continue
-            if re.search(
-                r"(?:不能|無法|沒有|缺少)[^。；\n]{0,18}"
-                r"(?:判定|策略|資料|對照|確認|reliable|exact)",
-                sentence,
-                re.I,
-            ):
-                continue
-            for clause in re.split(r"[，,]", sentence):
-                tokens = _hand_tokens(clause)
-                if hero and re.search(rf"(?<![A-Za-z0-9+]){re.escape(hero)}(?![A-Za-z0-9+])", clause):
-                    if re.search(r"call|跟注|繼續|防守|continue|defend", clause, re.I):
-                        if tokens and not tokens.issubset(hero_call):
-                            violations.append("range-only unverified response range")
-                if villain and re.search(rf"(?<![A-Za-z0-9+]){re.escape(villain)}(?![A-Za-z0-9+])", clause):
-                    if re.search(r"call|跟注|繼續|防守|continue|defend", clause, re.I):
-                        if not re.search(
-                            r"(?:不是|並非|不等於|不屬於|不能當成)"
-                            r"[^。；\n]{0,48}(?:call|跟注)[^。；\n]{0,6}(?:range|範圍|表|清單)",
-                            clause, re.I,
-                        ):
-                            violations.append("range-only unverified response range")
-                    elif re.search(r"all[- ]?in|全下", clause, re.I):
-                        if tokens and not tokens.issubset(villain_allin):
-                            violations.append("range-only unverified response range")
-    return violations
-
-
-def _strip_range_only_verified_sentences(body: str, digest: dict) -> str:
-    kept = []
-    for sentence in re.split(r"([。！？\n])", body):
-        if sentence in "。！？\n" or not sentence.strip():
-            kept.append(sentence)
-            continue
-        probe = sentence + "。"
-        if _audit_range_only_verified_ranges(probe, digest):
-            kept.append(sentence)
-            continue
-        allowed = False
-        for row in _covered_decisions(digest):
-            fact = row.get("preflop_range_fact") or {}
-            if not fact:
-                continue
-            hero = fact.get("hero") or row.get("hero")
-            villain = fact.get("villain")
-            if hero and hero in sentence and re.search(r"call|跟注", sentence, re.I):
-                allowed = True
-            if villain and villain in sentence and re.search(r"all[- ]?in|全下", sentence, re.I):
-                allowed = True
-        if not allowed:
-            kept.append(sentence)
-    return "".join(kept)
-
-
-def _audit_category_ownership(body: str, digest: dict) -> list[str]:
-    violations = []
-    for decision in digest["decisions"]:
-        expected = {
-            row["category"]: row["owner"] for row in decision.get("range_evidence") or []
-        }
-        for category, owner in expected.items():
-            terms = _CATEGORY_TERMS.get(category, (_MADE_ZH.get(category, category),))
-            for actor in (decision["hero"], decision["villain"]):
-                pattern = (
-                    rf"(?<![A-Za-z0-9+]){re.escape(actor)}(?![A-Za-z0-9+])"
-                    rf"[^。；，,、\n而]{{0,30}}(?:{'|'.join(re.escape(term) for term in terms)})"
-                    rf"[^。；，,、\n而]{{0,12}}(?:更多|較多|more)"
-                )
-                if actor != owner and re.search(pattern, body, re.I):
-                    violations.append(f"category owner mismatch {category}:{actor}!={owner}")
-    return violations
-
-
-def _audit_exact_hand_categories(body: str, digest: dict) -> list[str]:
-    """Keep range-level category facts from becoming Hero's exact hand type."""
-    violations = []
-    term_rows = sorted(
-        (
-            (term, category)
-            for category, terms in _EXACT_MADE_TERMS.items()
-            for term in terms
-        ),
-        key=lambda row: len(row[0]),
-        reverse=True,
-    )
-    category_pattern = "|".join(re.escape(term) for term, _ in term_rows)
-    term_to_category = {term.lower(): category for term, category in term_rows}
-    street_aliases = {
-        "flop": "flop", "翻牌": "flop",
-        "turn": "turn", "轉牌": "turn",
-        "river": "river", "河牌": "river",
-    }
-    for sentence in re.split(r"[。！？；\n]", body):
-        if not sentence.strip():
-            continue
-        street_match = re.search(
-            r"(?:flop|turn|river|翻牌|轉牌|河牌)", sentence, re.I,
-        )
-        street = street_aliases.get(street_match.group(0).lower()) if street_match else None
-        candidates = [
-            row for row in digest.get("decisions") or []
-            if street is None or row.get("street") == street
-        ]
-        if not candidates:
-            continue
-        hero_positions = sorted({row.get("hero") for row in candidates if row.get("hero")})
-        actor_pattern = "|".join(
-            [r"你(?:的|這手)?", r"Hero(?:的)?", r"我們(?:的)?"]
-            + [rf"{re.escape(position)}(?:的)?" for position in hero_positions]
-        )
-        exact_pattern = re.compile(
-            rf"(?:{actor_pattern})[^。；，,\n]{{0,20}}?(?P<category>{category_pattern}|三條)",
-            re.I,
-        )
-        for match in exact_pattern.finditer(sentence):
-            fragment = match.group(0)
-            suffix = sentence[match.end():match.end() + 12]
-            if re.search(
-                r"(?:range|範圍|牌組|組合|比例|更多|較多|more)",
-                fragment,
-                re.I,
-            ):
-                continue
-            if re.search(r"(?:對手|Villain)[^。；，,\n]*$", fragment, re.I):
-                continue
-            if re.search(r"(?:更多|較多|比例|比[^，,。；\n]{1,12}(?:多|少))", suffix, re.I):
-                continue
-            token = match.group("category")
-            if token in {"同花", "flush"} and re.search(
-                r"(?:[AKQJT2-9]{1,2}\s*同花|同花\s*[AKQJT2-9]{1,2}|"
-                r"[AKQJT2-9]{2}s|suited)",
-                sentence,
-                re.I,
-            ):
-                continue
-            claimed = "trips" if token == "三條" else term_to_category[token.lower()]
-            expected = {
-                (row.get("hero_role") or {}).get("made_hand") for row in candidates
-            }
-            compatible = (
-                bool(expected.intersection({"set", "trips"}))
-                if token == "三條" else claimed in expected
-            )
-            if not compatible:
-                expected_label = "/".join(sorted(item for item in expected if item)) or "unknown"
-                violations.append(
-                    f"exact-combo category mismatch {street or 'unbound'}:"
-                    f"{claimed}!={expected_label}"
-                )
-    return violations
-
-
 _STREET_ALIASES = {
     "preflop": "preflop", "翻牌前": "preflop",
     "flop": "flop", "翻牌": "flop",
@@ -4331,15 +3348,6 @@ def _mentioned_streets(body: str) -> set[str]:
     ):
         mentions.add(_STREET_ALIASES[match.group(0).lower()])
     return mentions
-
-
-def _audit_selected_streets(body: str, digest: dict) -> list[str]:
-    """The narrator may issue verdicts only for solved, covered streets."""
-    selected = {row.get("street") for row in _covered_decisions(digest)}
-    return [
-        f"unsupported street {street}"
-        for street in sorted(_mentioned_streets(body) - selected)
-    ]
 
 
 def _audit_off_tree_verdicts(body: str, digest: dict) -> list[str]:
@@ -4447,16 +3455,23 @@ def _audit_action_verdicts(body: str, digest: dict) -> list[str]:
             or generic_reference
         )
 
-    core = re.split(r"\*為什麼\*", body or "", maxsplit=1)[0]
-    core_sentences = [row for row in re.split(r"[。！？；\n]", core) if row.strip()]
-    for sentence in re.split(r"[。！？；\n]", body or ""):
+    decisions = _covered_decisions(digest)
+    sentences = set(re.split(r"[。！？；\n]", body))
+    # A single decision also binds unlabelled sentences in the core verdict.
+    core = set()
+    if len(decisions) == 1:
+        core.update(re.split(r"[。！？；\n]", body.partition("*為什麼*")[0]))
+    for sentence in sentences | core:
         if not sentence.strip():
             continue
-        for decision in _covered_decisions(digest):
-            if decision.get("off_tree"):
-                continue
+        streets = _mentioned_streets(sentence)
+        if sentence in core:
+            streets.add(decisions[0]["street"])
+        for decision in decisions:
             street = decision.get("street")
-            if not street or street not in _mentioned_streets(sentence):
+            if decision.get("off_tree") or not street:
+                continue
+            if street not in streets:
                 continue
             if not names_actual(sentence, decision):
                 continue
@@ -4465,644 +3480,38 @@ def _audit_action_verdicts(body: str, digest: dict) -> list[str]:
                 violations.append(f"verdict mismatch {street}:in-mix-called-error")
             if has_material_loss and positive.search(sentence):
                 violations.append(f"verdict mismatch {street}:loss-called-correct")
-    if (
-        len(_covered_decisions(digest)) == 1
-        and not _covered_decisions(digest)[0].get("off_tree")
-    ):
-        decision = _covered_decisions(digest)[0]
-        street = decision["street"]
-        has_material_loss = (decision.get("ev_loss_pot") or 0.0) >= 0.003
-        for sentence in core_sentences:
-            if not names_actual(sentence, decision):
-                continue
-            if not has_material_loss and negative.search(sentence) and not negation.search(sentence):
-                violations.append(f"verdict mismatch {street}:in-mix-called-error")
-            if has_material_loss and positive.search(sentence):
-                violations.append(f"verdict mismatch {street}:loss-called-correct")
     return violations
 
 
-def _audit_actual_mix_status(body: str, digest: dict) -> list[str]:
-    """An off-mix action may be cheap in EV without becoming a solver branch."""
-    violations = []
-    scoped_sentences = []
-    current_street = None
-    for line in (body or "").splitlines():
-        header = re.match(r"^\s*\*?(Preflop|Flop|Turn|River)\*?\s*(?::|：|$)", line, re.I)
-        if header:
-            current_street = header.group(1).lower()
-        for sentence in re.split(r"[。！？；]", line):
-            if sentence.strip():
-                scoped_sentences.append((current_street, sentence))
-    covered = _covered_decisions(digest)
-    for index, decision in enumerate(covered):
-        if decision.get("off_tree"):
-            continue
-        actual = decision.get("actual_action") or {}
-        if actual.get("frequency", 0.0) >= 0.01:
-            continue
-        family = _action_family(
-            actual.get("code") or "", decision["range_plan"]["facing_bet"],
-        )
-        action_pattern = _ACTION_TEXT_PATTERNS.get(family)
-        if not action_pattern:
-            continue
-        for sentence_street, sentence in scoped_sentences:
-            if sentence_street and sentence_street != decision["street"]:
-                continue
-            # "前面的 call 與 check" refers to already-discussed decisions,
-            # not an unsupported later call on this street.  Only apply this
-            # exemption when an earlier solved decision actually used that
-            # action, and the sentence does not explicitly name this street.
-            if (
-                re.match(r"\s*(?:前面|先前|之前)", sentence)
-                and decision["street"] not in _mentioned_streets(sentence)
-                and any(
-                    _action_family(
-                        (prior.get("actual_action") or {}).get("code") or "",
-                        prior["range_plan"]["facing_bet"],
-                    ) == family
-                    and (prior.get("actual_action") or {}).get("frequency", 0.0) >= 0.01
-                    for prior in covered[:index]
-                )
-            ):
-                continue
-            if not re.search(action_pattern, sentence, re.I):
-                continue
-            solver_supports_actual = False
-            action_mentions = [
-                (match, candidate_family)
-                for candidate_family, pattern in _ACTION_TEXT_PATTERNS.items()
-                for match in re.finditer(pattern, sentence, re.I)
-            ]
-            for support in re.finditer(
-                r"(?:solver[^。；，,\n]{0,12}(?:保留|支持|混合使用)|mix\s*分支)",
-                sentence, re.I,
-            ):
-                nearest, nearest_family = min(
-                    action_mentions,
-                    key=lambda item: max(
-                        support.start() - item[0].end(),
-                        item[0].start() - support.end(), 0,
-                    ),
-                )
-                if nearest_family == family:
-                    solver_supports_actual = True
-                else:
-                    # Shared support also applies to a coordinated action list,
-                    # such as "solver 支持 check 和 all-in".
-                    for mention, mention_family in action_mentions:
-                        if mention_family != family:
-                            continue
-                        left, right = sorted((nearest, mention), key=lambda item: item.start())
-                        bridge = sentence[left.end():right.start()]
-                        if re.fullmatch(r"\s*(?:和|與|及|或|、|/|and|or)\s*", bridge, re.I):
-                            solver_supports_actual = True
-            low_frequency_supports_actual = any(
-                nearest_family == family
-                for marker in re.finditer(r"低頻|少量", sentence, re.I)
-                for nearest, nearest_family in sorted(
-                    (
-                        (mention, mention_family)
-                        for mention, mention_family in action_mentions
-                        if 0 <= mention.start() - marker.end() <= 12
-                        and not re.search(
-                            r"[，,；;]", sentence[marker.end():mention.start()],
-                        )
-                    ),
-                    key=lambda item: item[0].start(),
-                )[:1]
-            )
-            claims_supported = (
-                solver_supports_actual
-                or low_frequency_supports_actual
-                or re.search(rf"{action_pattern}[^。；\n]{{0,10}}(?:可用|可採用)", sentence, re.I)
-            )
-            explicitly_off_mix = re.search(
-                r"(?:不在|未進入|不是)[^。；\n]{0,12}(?:solver\s*)?mix|"
-                r"(?:solver[^。；\n]{0,12}(?:不採用|未保留))",
-                sentence,
-                re.I,
-            )
-            if claims_supported and not explicitly_off_mix:
-                violations.append(f"off-mix action called supported {decision['street']}")
-                break
-    return violations
-
-
-def _audit_range_structure_causality(body: str, digest: dict) -> list[str]:
-    """Secondary category ownership is context, not a derived action rule."""
-    violations = []
-    action_terms = (
-        r"(?:策略|混合|bet|check|call|fold|raise|all[- ]?in|"
-        r"下注|過牌|跟注|棄牌|加注|全下)"
-    )
-    causal_terms = r"(?:因此|所以|導致|決定|使得|讓|支撐|支持)"
-    for decision in digest.get("decisions") or []:
-        primary = (decision.get("drivers") or {}).get("primary")
-        if primary == "雙方強牌結構":
-            continue
-        labels = [row.get("label") for row in decision.get("range_evidence") or []]
-        labels = [label for label in labels if label]
-        if not labels:
-            continue
-        category_terms = "|".join(re.escape(label) for label in labels)
-        for clause in re.split(r"[。！？；，,\n]", body or ""):
-            if not re.search(category_terms, clause, re.I):
-                continue
-            if (
-                re.search(causal_terms, clause, re.I)
-                and re.search(action_terms, clause, re.I)
-            ):
-                violations.append(
-                    f"unsupported category-to-strategy causality {decision['street']}"
-                )
-                break
-    return violations
-
-
-def _audit_unsupported_categories(body: str, allowed: set[str]) -> list[str]:
-    """Match human category terms without double-counting draws as made hands."""
-    violations = []
-    for category, terms in _CATEGORY_TERMS.items():
-        if category in allowed:
-            continue
-        searchable = body
-        if category == "flush":
-            searchable = re.sub(
-                r"(?:後門)?同花(?:聽牌|潛力)|flush\s+draw|backdoor\s+flush",
-                "",
-                searchable,
-                flags=re.I,
-            )
-            searchable = re.sub(
-                r"(?:[AKQJT2-9]{1,2}\s*同花|同花\s*[AKQJT2-9]{1,2}|"
-                r"[AKQJT2-9]{2}s|[AKQJT2-9]{2}o|不同花|suited|offsuit)",
-                "",
-                searchable,
-                flags=re.I,
-            )
-        elif category == "straight":
-            searchable = re.sub(
-                r"(?:順子聽牌|卡順|兩頭順)|straight\s+draw|gutshot|oesd",
-                "",
-                searchable,
-                flags=re.I,
-            )
-        mentioned = False
-        for term in terms:
-            if term == "三條" and allowed.intersection({"set", "trips"}):
-                continue
-            if re.search(re.escape(term), searchable, re.I):
-                mentioned = True
-                break
-        if mentioned:
-            violations.append(f"unsupported category {category}")
-    return violations
-
-
-def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None, *,
-                facts_only: bool = False) -> AuditResult:
-    """Reject unsupported combo/category/blocker claims in an initial reply.
-
-    This deliberately audits factual nouns rather than prose style.  The LLM
-    still has room to explain the verified mechanisms in its own words.
-    """
+def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) -> AuditResult:
+    """Check verdicts against decisions and claims against all available evidence."""
     body = _body_without_followups(text)
     # These literals come from deterministic analysis, including derived stack
     # adjustments and missing-coverage notices. Audit the narrator's claims;
     # do not reject our own provenance as unsupported strategy or numbers.
     for caveat in digest.get("caveats") or []:
         body = body.replace(caveat, "")
-    lowered = body.lower()
-    violations = []
+    import coach_facts
 
-    # Keep the established combo whitelist, now fed with the teaching card too.
-    try:
-        import coach_facts
-
-        covered = _covered_decisions(digest)
-        anchor = (digest.get("decisions") or covered)[0]
-        facts = coach_facts.initial_verdict_facts(
-            list(source_texts or []) + [render_prompt_block(digest)],
-            {"hand": {"hero_hand": anchor["hero_hand"]},
-             "hero_hand": anchor["hero_hand"]},
-        )
-        board = anchor.get("board") or ""
-        verdict = coach_facts.verify_claims(body, facts, board)
-        violations.extend(f"unsupported combo {token}" for token in verdict.violations)
-    except Exception:
-        # The category/blocker gates below remain active even if the legacy
-        # whitelist helper is unavailable during a partial deployment.
-        pass
-    # The live coach sees complete MCP ranges. The stricter teaching-card
-    # diagnostics below assume a smaller universe of selected examples.
+    anchor = next(iter(digest.get("decisions") or _covered_decisions(digest)), {})
+    facts = coach_facts.initial_verdict_facts(
+        list(source_texts or []) + _combo_evidence(digest),
+        {"hero_hand": anchor.get("hero_hand")},
+    )
+    verdict = coach_facts.verify_claims(body, facts, anchor.get("board") or "")
+    violations = [f"unsupported combo {token}" for token in verdict.violations]
     violations.extend(_audit_off_tree_verdicts(body, digest))
     violations.extend(_audit_action_verdicts(body, digest))
     violations.extend(_audit_range_only_exact_response(body, digest))
-    if facts_only:
-        return _audit_numbers(body, digest, source_texts, violations)
 
-    violations.extend(_audit_exact_combos(body, digest))
-    violations.extend(_audit_actor_contract(body, digest))
-    violations.extend(_audit_action_range_scope(body))
-    violations.extend(_audit_action_frequency_claims(body, digest))
-    violations.extend(_audit_range_only_verified_ranges(body, digest))
-    if any(row.get("preflop_range_only") for row in _covered_decisions(digest)) and re.search(
-        r"(?:沒有|缺少|無法|不能)[^。；\n]{0,40}"
-        r"(?:跟注.{0,3}棄牌|call\s*(?:/|或|or)\s*fold)"
-        r"[^。；\n]{0,20}(?:判定|策略|資料|結論|可用)",
-        body,
-        re.I,
-    ):
-        violations.append("redundant range-only disclaimer")
-    violations.extend(_audit_category_ownership(body, digest))
-    violations.extend(_audit_exact_hand_categories(body, digest))
-    violations.extend(_audit_selected_streets(body, digest))
-    violations.extend(_audit_actual_mix_status(body, digest))
-    violations.extend(_audit_range_structure_causality(body, digest))
-
-    allowed = set(digest.get("allowed_categories") or [])
-    violations.extend(_audit_unsupported_categories(body, allowed))
-
-    supports_blocker = any(row.get("blocker") for row in digest["decisions"])
-    if not supports_blocker and ("blocker" in lowered or "阻斷" in body):
-        violations.append("unsupported blocker explanation")
-    if re.search(
-        r"(?:阻擋|\bblocks?\b|\bblocking\b|\bblocked\b)[^。；\n]{0,32}"
-        r"(?:同花|順子|flush|straight|nuts|set|兩對|關鍵牌|強牌|跟注範圍|call range)",
-        lowered,
-        re.I,
-    ):
-        violations.append("unsupported blocker target")
-    nut_claim_body = body
-    if any(
-        (row.get("hero_role") or {}).get("draw") == "nut_flush_draw"
-        or any(
-            draw.get("category") == "nut_flush_draw"
-            for draw in (row.get("facing_action_range") or {}).get("draw_categories") or []
-        )
-        for row in digest["decisions"]
-    ):
-        nut_claim_body = re.sub(
-            r"(?:\bnuts?\b|堅果)\s*(?:同花聽牌|花聽|flush\s+draw)",
-            "",
-            nut_claim_body,
-            flags=re.I,
-        )
-    if re.search(r"\b(?:nuts?|nut advantage)\b|堅果", nut_claim_body, re.I):
-        violations.append("unsupported nuts claim")
-
-    supports_range_equity = any(
-        (row.get("range_equity") or {}).get("use") != "omit"
-        for row in digest["decisions"]
-    )
-    range_equity_claim_body = re.sub(
-        r"(?:不是|並非|不靠|不能(?:只)?靠|不要(?:只)?看)[^。；\n]{0,20}"
-        r"(?:range\s+equity|範圍勝率)[^。；\n]{0,16}",
-        "",
-        body,
-        flags=re.I,
-    )
-    if not supports_range_equity and re.search(
-        r"(?:range|範圍|整體)[^。；\n]{0,20}(?:equity|勝率)[^。；\n]{0,16}(?:優勢|劣勢|領先|落後)"
-        r"|(?:range equity|範圍勝率)",
-        range_equity_claim_body,
-        re.I,
-    ):
-        violations.append("unsupported range-equity explanation")
-
-    supports_equity_denial = any(
-        row.get("equity_denial")
-        or (row.get("aggression_job") or {}).get("protection_targets")
-        for row in digest["decisions"]
-    )
-    if not supports_equity_denial and re.search(
-        r"(?:equity denial|deny\s+equity|拒絕[^。；\n]{0,20}(?:equity|勝率|實現)|"
-        r"(?:未成牌|聽牌)[^。；\n]{0,24}(?:免費|便宜)[^。；\n]{0,12}(?:realization|看到|實現))",
-        lowered,
-        re.I,
-    ):
-        violations.append("unsupported equity-denial explanation")
-    if re.search(r"\bSPR\b|籌碼底池比", body, re.I) and not supports_equity_denial:
-        violations.append("unsupported SPR explanation")
-    if re.search(
-        r"(?:raw\s+equity|原始勝率)[^。；\n]{0,40}"
-        r"(?:all[- ]?in|全下|最激進|激進)|"
-        r"(?:all[- ]?in|全下|最激進|激進)[^。；\n]{0,40}"
-        r"(?:raw\s+equity|原始勝率)",
-        body,
-        re.I,
-    ):
-        violations.append("raw equity used to choose aggressive action")
-
-    supports_size_choice = any(row.get("size_choice") for row in digest["decisions"])
-    sizing_claim = re.compile(
-        r"(?:hand class|同類手牌|同一[^。；\n]{0,16}(?:牌型|手牌)|"
-        r"所有可達[^。；\n]{0,16}(?:combo|組合))[^。；\n]{0,36}?"
-        r"(?P<kind>size|bucket|下注尺度|分配到|all[- ]?in|全下)",
-        re.I,
-    )
-    if not supports_size_choice:
-        covered = _covered_decisions(digest)
-        covered_streets = {row["street"] for row in covered}
-        # Preflop is solved by hand class. A supported shove is already
-        # encoded in that strategy and needs no postflop sizing evidence.
-        preflop_shove = any(
-            row["street"] == "preflop"
-            and _family_frequency(row, "allin", range_level=False) >= 0.01
-            for row in covered
-        )
-        for sentence in re.split(r"[。！？；\n]", body):
-            streets = _mentioned_streets(sentence) or covered_streets
-            if any(
-                streets != {"preflop"} or not preflop_shove
-                or not re.fullmatch(_ACTION_TEXT_PATTERNS["allin"], match["kind"], re.I)
-                for match in sizing_claim.finditer(sentence)
-            ):
-                violations.append("unsupported exact-class sizing claim")
-                break
-
-    induced_claim = re.search(
-        r"(?:誘導|引誘)[^。；\n]{0,20}(?:詐唬|bluff)|"
-        r"(?:保護|平衡)[^。；\n]{0,20}(?:check|過牌)[^。；\n]{0,12}(?:range|範圍)|"
-        r"(?:用來|為了|透過)[^。；\n]{0,16}(?:平衡|保護)[^。；\n]{0,16}(?:整體)?(?:策略|range|範圍)",
-        body,
-        re.I,
-    )
-    supports_check_story = any(row.get("check_story") for row in digest["decisions"])
-    pure_aggressive_corrections = [
-        row for row in digest["decisions"]
-        if (row.get("actual_action") or {}).get("code") == "X"
-        and _float((row.get("actual_action") or {}).get("frequency")) < 0.01
-        and ((row.get("preferred_action") or {}).get("code") or "").startswith("R")
-        and _float((row.get("preferred_action") or {}).get("frequency")) >= 0.97
-    ]
-    if pure_aggressive_corrections and re.search(
-        r"(?:check|過牌)[^。；\n]{0,28}"
-        r"(?:理由|控制底池|pot control|免費|保留[^。；\n]{0,10}(?:equity|勝率)|"
-        r"realization|避免[^。；\n]{0,10}(?:反擊|加注))",
-        body,
-        re.I,
-    ):
-        violations.append("unsupported check rationale for pure aggression")
-    pot_control_claim_body = re.sub(
-        r"(?:不是|並非|不靠|不能(?:只)?靠|不要(?:只)?用|不是用來)"
-        r"(?:(?!控制底池|pot control)[^。；\n]){0,20}"
-        r"(?:控制底池|pot control)",
-        "",
-        body,
-        flags=re.I,
-    )
-    unsupported_pot_control = bool(
-        re.search(r"(?:控制底池|pot control)", pot_control_claim_body, re.I)
-        and not supports_check_story
-    )
-    if induced_claim or unsupported_pot_control:
-        violations.append("unsupported induced-action explanation")
-    supports_response = any(
-        row.get("opponent_response_profile") for row in digest["decisions"]
-    )
-    response_claim_body = _strip_range_only_verified_sentences(body, digest)
-    response_claim_body = re.sub(
-        r"(?:不能|無法|沒有|缺少)[^。；\n]{0,40}"
-        r"(?:跟注|棄牌|call|fold|繼續|防守)[^。；\n]{0,30}",
-        "",
-        response_claim_body,
-        flags=re.I,
-    )
-    # Hero's equity against an action range supporting a call says nothing
-    # about whether Villain will call.  Remove only that equity-to-Hero-call
-    # phrase before looking for unsupported opponent responses.
-    response_claim_body = re.sub(
-        r"(對[^。；\n]{0,70}(?:range|範圍)[^。；\n]{0,20}"
-        r"(?:約有|有|達|為)\s*\d+(?:\.\d+)?\s*(?:%|％)[^。；\n]{0,12})"
-        r"足以支持\s*(?:Hero\s*)?(?:跟注|call)",
-        r"\1支持繼續",
-        response_claim_body,
-        flags=re.I,
-    )
-    if not supports_response and re.search(
-        r"(?:check|過牌)\s*[-/]?\s*(?:fold|call|raise|棄牌|跟注|加注)",
-        response_claim_body,
-        re.I,
-    ):
-        violations.append("unsupported future action plan")
-    if not supports_response and re.search(
-        r"(?:對手|Villain|UTG\+?[12]?|LJ|HJ|CO|BTN|SB|BB)[^。；\n]{0,36}"
-        r"(?:一定|會|不會|很難|容易|可以|足以|無法|更有可能|較可能)[^。；\n]{0,16}"
-        r"(?:跟注|棄牌|call|fold)|"
-        r"(?:一定|會|不會|很難|容易|可以|足以|無法|更有可能|較可能)"
-        r"[^。；\n]{0,20}(?:對手|Villain)[^。；\n]{0,20}"
-        r"(?:跟注|棄牌|call|fold)|"
-        r"(?:跟注|棄牌|call|fold)[^。；\n]{0,12}(?:的)?(?:對手|Villain)|"
-        r"(?:詐唬|bluff)[^。；\n]{0,12}(?:成功率|成功機會)[^。；\n]{0,8}(?:高|低)",
-        response_claim_body,
-        re.I,
-    ):
-        violations.append("unsupported opponent-response claim")
-    supports_indifferent = any(
-        (row.get("aggression_job") or {}).get("indifferent_targets")
-        for row in digest["decisions"]
-    )
-    if not supports_indifferent and re.search(
-        r"indifferent|無差異|困難決策", body, re.I,
-    ):
-        violations.append("unsupported indifferent-response claim")
-
-    supported_sprs = [
-        row["equity_denial"]["effective_spr"]
-        for row in digest["decisions"] if row.get("equity_denial")
-    ]
-    for match in re.finditer(
-        r"\bSPR\b\s*(?:極低|很低|低)?\s*[（(]?\s*"
-        r"(?:約(?:為)?|大約|為|=)?\s*(\d+(?:\.\d+)?)(?!\s*[- ]?bet\b|[A-Za-z])",
-        body,
-        re.I,
-    ):
-        prefix = body[max(0, match.start() - 8):match.start()]
-        if re.search(r"(?:<|>|低於|高於|小於|大於)$", prefix):
-            continue
-        claimed = float(match.group(1))
-        if supported_sprs and not any(abs(claimed - value) <= 0.10 for value in supported_sprs):
-            violations.append(f"SPR mismatch {match.group(1)}")
-
-    supports_draw_aggression = any(
-        row.get("draw_aggression")
-        or (row.get("aggression_job") or {}).get("combo_job") == "semi_bluff"
-        for row in digest["decisions"]
-    )
-    if (
-        re.search(r"(?:半詐唬|semi[- ]?bluff)", lowered, re.I)
-        and not supports_draw_aggression
-    ):
-        violations.append("unsupported semi-bluff label")
-    requires_draw_source = any(
-        row.get("draw_aggression") for row in digest["decisions"]
-    )
-    if requires_draw_source and not re.search(
-        r"(?:equity|勝率)[^。；\n]{0,16}(?:來源|來自|改善)|"
-        r"(?:改善牌|補成)[^。；\n]{0,16}(?:同花|順子)|"
-        r"(?:同花聽牌|花聽)[^。；\n]{0,24}(?:卡順|順子聽牌)",
-        body,
-        re.I,
-    ):
-        violations.append("missing draw-equity source")
-
-    supports_range_direction = any(
-        (row.get("range_equity") or {}).get("use") == "supports_plan"
-        or "雖落後" in (row.get("range_equity") or {}).get("interpretation", "")
-        for row in digest["decisions"]
-    )
-    if not supports_range_direction and re.search(
-        r"(?:牌面|flop|turn|river|翻牌|轉牌|河牌)[^。；\n]{0,24}"
-        r"(?:對)?(?:你|Hero|我們|自己)?(?:的)?(?:\s*range|範圍)"
-        r"[^。；\n]{0,8}(?:有利|不利)|"
-        r"(?:雙方|Hero|Villain|你|我們|對手)[^。；\n]{0,20}"
-        r"(?:range|範圍)[^。；\n]{0,12}(?:偏弱|偏強|更弱|更強)|"
-        r"(?:牌面|board)(?:結構)?[^。；\n]{0,24}(?:對|更)"
-        r"[^。；\n]{0,24}(?:有利|不利)",
-        body,
-        re.I,
-    ):
-        violations.append("unsupported broad range-advantage claim")
-
-    polar_streets = {
-        row.get("street")
-        for row in digest["decisions"]
-        if (
-            row.get("size_structure")
-            and row.get("drivers", {}).get("secondary") == "不同 bet size 的 range construction"
-        ) or (row.get("action_range_profile") or {}).get("shape") == "polar"
-    }
-    for sentence in re.split(r"[。！？；\n]", body):
-        if not re.search(r"極化|polarized|polarization", sentence, re.I):
-            continue
-        if re.search(
-            r"(?:並非|不是|不屬於|非)\s*(?:純|完全)?\s*極化|"
-            r"(?:not|isn['’]?t)\s+(?:purely\s+)?polar",
-            sentence,
-            re.I,
-        ):
-            continue
-        named = {
-            street for alias, street in _STREET_ALIASES.items()
-            if re.search(re.escape(alias), sentence, re.I)
-        }
-        if not named:
-            mentioned_anywhere = _mentioned_streets(body)
-            if len(mentioned_anywhere) == 1:
-                named = mentioned_anywhere
-        if not polar_streets or (named and not named.intersection(polar_streets)):
-            violations.append("unsupported polarization claim")
-    if re.search(
-        r"價值(?:下注)?式?詐唬|\bvalue[- ]?bet(?:ting)?[- ]?bluff\b",
-        lowered,
-        re.I,
-    ):
-        violations.append("contradictory value-bluff label")
-    for sentence in re.split(r"[。！？；\n]", body):
-        sentence_lower = sentence.lower()
-        transition_sentence = re.sub(
-            r"(?:改善|補成)[^。；\n]{0,8}(?:equity|勝率|牌|來源)|"
-            r"(?:equity|勝率)[^。；\n]{0,8}(?:改善|來源)",
-            "",
-            sentence_lower,
-            flags=re.I,
-        )
-        names_a_street = re.search(
-            r"(?:flop|turn|river|翻牌|轉牌|河牌)", transition_sentence,
-        )
-        claims_transition = re.search(
-            r"(?:幫助|增強|提升|改善|削弱|改變|help|improv|strengthen|weaken|shift)",
-            transition_sentence,
-        )
-        names_range = "range" in transition_sentence or "範圍" in transition_sentence
-        if names_a_street and claims_transition and names_range:
-            violations.append("unsupported range-transition claim")
-            break
-    if re.search(
-        r"乾燥|濕潤|動態牌面|靜態牌面|連接性(?:強|高)|協調性(?:強|高)|驚悚牌|"
-        r"牌面成對|翻牌成對|轉牌成對|河牌成對|低張連接|同花可能|"
-        r"\bdry\b|\bwet\b|dynamic board|static board|connected board|scare card",
-        lowered,
-        re.I,
-    ):
-        violations.append("unsupported board-texture claim")
-
-    allowed_positions = {
-        position
-        for row in _covered_decisions(digest)
-        for position in (row.get("hero"), row.get("villain"))
-        if position
-    }
-    allowed_positions.update(
-        position
-        for row in _covered_decisions(digest)
-        for position in row.get("preflop_roles") or {}
-    )
-    allowed_positions.update(digest.get("observed_positions") or [])
-    mentioned_positions = set(re.findall(
-        r"(?<![A-Za-z0-9+])(?:UTG\+?[12]?|LJ|HJ|CO|BTN|SB|BB)(?![A-Za-z0-9+])",
-        body,
-        re.I,
-    ))
-    normalized_positions = {
-        position.upper().replace("UTG1", "UTG+1").replace("UTG2", "UTG+2")
-        for position in mentioned_positions
-    }
-    for position in sorted(normalized_positions - allowed_positions):
-        violations.append(f"unsupported position {position}")
-
-    compact_length = len(re.sub(r"\s+", "", body))
-    if compact_length < 20:
-        violations.append("coaching response too short")
-    elif body.rstrip()[-1] not in "。！？.!?）)」』】]":
-        violations.append("coaching response appears truncated")
-    grounded_terms = re.compile(
-        r"(?:"
-        r"check|bet|call|fold|raise|all[- ]?in|"
-        r"過牌|下注|跟注|棄牌|加注|全下|"
-        r"同花|順子|兩對|頂對|超對|set|三條|葫蘆|四條|"
-        r"未成牌|高牌|小對|中對|底對|聽牌|blocker|阻斷|"
-        r"SPR|底池賠率|防守門檻|realization|equity denial|"
-        r"range[^。；\n]{0,16}(?:頂端|底端|偏上|偏下|equity[^。；\n]{0,8}(?:優勢|劣勢|領先|落後))"
-        r")",
-        re.I,
-    )
-    if compact_length >= 20 and not grounded_terms.search(body):
-        violations.append("missing grounded teaching content")
-    response_limit = 1400
-    if compact_length > response_limit:
-        violations.append("response too long")
-    medium_decisions = [
-        row for row in _covered_decisions(digest)
-        if row.get("confidence") == "medium"
-    ]
-    mentioned_streets = _mentioned_streets(body)
-    discusses_medium = (
-        len(_covered_decisions(digest)) == 1 and bool(medium_decisions)
-    ) or any(row.get("street") in mentioned_streets for row in medium_decisions)
-    if discusses_medium:
-        if not re.search(r"低頻|少量到達|條件式|rare|low[- ]frequency", lowered, re.I):
-            violations.append("missing low-reach caveat")
-
-    return _audit_numbers(body, digest, source_texts, violations)
-
-
-def _audit_numbers(body, digest, source_texts, violations) -> AuditResult:
-    numeric_claims = re.findall(
-        r"(?<![A-Za-z0-9])(\d+(?:\.\d+)?)\s*(%|％|bb)", body, re.I,
-    )
+    numbers = re.compile(r"(?<![A-Za-z0-9])(\d+(?:\.\d+)?)\s*(%|％|bb)", re.I)
     allowed_percentages = list(digest.get("allowed_percentages") or [])
     allowed_bb = list(digest.get("allowed_bb") or [])
     for source in source_texts or []:
-        for value, unit in re.findall(
-            r"(?<![A-Za-z0-9])(\d+(?:\.\d+)?)\s*(%|％|bb)", source, re.I,
-        ):
+        for value, unit in numbers.findall(source):
             target = allowed_bb if unit.lower() == "bb" else allowed_percentages
             target.append(float(value))
-    for raw_value, unit in numeric_claims:
+    for raw_value, unit in numbers.findall(body):
         value = float(raw_value)
         candidates = allowed_bb if unit.lower() == "bb" else allowed_percentages
         tolerance = 0.02 if unit.lower() == "bb" else 1.0

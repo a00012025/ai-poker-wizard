@@ -9,7 +9,7 @@ import pytest
 import torch
 
 from scripts.ocr.classifier.dataset import (
-    CardDataset, split_by_hand_id, _letterbox, _to_tensor, INPUT_H, INPUT_W,
+    CardDataset, _letterbox, _to_tensor, INPUT_H, INPUT_W,
 )
 from scripts.ocr.classifier.infer import CardClassifier
 from scripts.ocr.classifier.model import CardCNN, RANK_CLASSES, SUIT_CLASSES
@@ -71,21 +71,6 @@ def test_dataset_ignores_malformed_filenames():
         _write_dummy_crop(root / "A" / "h" / "not_a_valid_name.png", 2)
         ds = CardDataset(root, augment=False)
         assert len(ds) == 1
-
-
-def test_split_by_hand_id_keeps_hands_together():
-    samples = [
-        ("H1", "hero_0", 0, 0),
-        ("H1", "hero_1", 0, 1),
-        ("H2", "board_0", 1, 2),
-        ("H2", "board_1", 1, 3),
-        ("H3", "hero_0", 2, 0),
-    ]
-    train, val = split_by_hand_id(samples, val_frac=0.4, seed=0)
-    train_hands = {s[0] for s in train}
-    val_hands = {s[0] for s in val}
-    assert train_hands.isdisjoint(val_hands)
-    assert train_hands | val_hands == {"H1", "H2", "H3"}
 
 
 def test_letterbox_preserves_aspect_and_fills_canvas():

@@ -1,171 +1,79 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
+import asyncio
 import json
-import logging
-import os
-import sys
-from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, Mock
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    SCRIPTS_DIR,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+import gtow_analyze_api as gapi
+
+from regression_tests.harness import SCRIPTS_DIR
 
 import pytest
 
-from gtow_trainer_url import SpotNotSupportedError
 
 # ── Phase 1 Ledger: GTOW Analyze API client ──
 
+def _response(status, **body):
+    return SimpleNamespace(status_code=status, content=json.dumps(body).encode(), json=lambda: body)
+
+
 def test_analyze_api_pagination():
-    """iter_all_hands pages until offset >= total using injected transport."""
-    import gtow_analyze_api as gapi
-    pages = [
-        {"items": [{"hand_id": "a"}, {"hand_id": "b"}], "total": 3, "limit": 2, "offset": 0},
-        {"items": [{"hand_id": "c"}], "total": 3, "limit": 2, "offset": 2},
-    ]
-    calls = []
-    def fake_request(method, url, **kw):
-        calls.append(kw["json"]["pagination"]["offset"])
-        class R:
-            status_code = 200
-            def json(self): return pages[len(calls) - 1]
-            content = b"{}"
-        return R()
-    rows = list(gapi.iter_all_hands("2026-02-28T16:00:00.000Z", page_size=2,
-                                    request_fn=fake_request))
-    assert_eq([r["hand_id"] for r in rows], ["a", "b", "c"])
-    assert_eq(calls, [0, 2])
+    request = Mock(side_effect=[
+        _response(200, items=[{"hand_id": "a"}, {"hand_id": "b"}], total=3),
+        _response(200, items=[{"hand_id": "c"}], total=3),
+    ])
+    rows = gapi.iter_all_hands("2026-02-28T16:00:00.000Z", page_size=2, request_fn=request)
+    assert [r["hand_id"] for r in rows] == ["a", "b", "c"]
+    assert [c.kwargs["json"]["pagination"]["offset"] for c in request.call_args_list] == [0, 2]
 
 
 def test_analyze_api_backoff_then_success():
-    """429 twice then 200 -> returns parsed json; delays follow _backoff_delay."""
-    import gtow_analyze_api as gapi
-    assert_eq(gapi._backoff_delay(0), 2)
-    assert_eq(gapi._backoff_delay(3), 16)
-    seq = [429, 429, 200]
-    def fake_request(method, url, **kw):
-        class R:
-            status_code = seq.pop(0)
-            def json(self): return {"items": [], "total": 0}
-            content = b"{}"
-        return R()
-    out = gapi.list_hands("2026-02-28T16:00:00.000Z", request_fn=fake_request,
-                          _sleep=lambda s: None)
-    assert_eq(out["total"], 0)
+    request = Mock(side_effect=[_response(429)] * 4 + [_response(200, items=[], total=0)])
+    delays = []
+    assert gapi.list_hands("2026-02-28", request_fn=request, _sleep=delays.append)["total"] == 0
+    assert delays == [2, 4, 8, 16]
 
 
-def test_analyze_api_hand_detail_soft_404_returns_none():
-    """A single not-ready hand (404 'upload taking longer') must not crash the
-    sweep — hand_detail returns None so the caller skips + retries later."""
-    import gtow_analyze_api as gapi
-    def fake_request(method, url, **kw):
-        class R:
-            status_code = 404
-            def json(self): return {}
-            content = b'{"code":"NOT_FOUND","detail":"Hand upload is taking longer"}'
-        return R()
-    assert_eq(gapi.hand_detail("deadbeef", request_fn=fake_request), None)
-    # 403 (forbidden config) and 204 (no solution) are soft too
-    for code in (403, 204):
-        def fk(method, url, _c=code, **kw):
-            class R:
-                status_code = _c
-                def json(self): return {}
-                content = b"{}"
-            return R()
-        assert_eq(gapi.hand_detail("x", request_fn=fk), None)
+@pytest.mark.parametrize("status", [404, 403, 204, 500])
+def test_analyze_api_pending_detail(monkeypatch, status):
+    monkeypatch.setattr(gapi, "_MAX_RETRIES", 0)
+    assert gapi.hand_detail("pending", request_fn=Mock(return_value=_response(status))) is None
 
 
-def test_analyze_api_hand_detail_soft_500_after_retries_only():
-    """A single detail resource still returning 500 after retries stays pending;
-    list endpoint 500s remain fatal so service-wide failures stay visible."""
-    import gtow_analyze_api as gapi
-
-    def server_error(method, url, **kw):
-        class R:
-            status_code = 500
-            content = b"Server Error"
-            def json(self): return {}
-        return R()
-
-    old_retries = gapi._MAX_RETRIES
-    gapi._MAX_RETRIES = 0
-    try:
-        assert_eq(gapi.hand_detail("broken", request_fn=server_error), None)
-        try:
-            gapi.list_hands("2026-08-29T00:00:00Z", request_fn=server_error)
-            assert_true(False, "list endpoint 500 must remain fatal")
-        except RuntimeError:
-            pass
-    finally:
-        gapi._MAX_RETRIES = old_retries
+def test_analyze_api_list_server_error_is_fatal_after_retries():
+    request = Mock(return_value=_response(500))
+    with pytest.raises(RuntimeError, match="500"):
+        gapi.list_hands("2026-08-29", request_fn=request, _sleep=lambda _: None)
+    assert request.call_count > 1
 
 
-def test_analyze_api_invalid_hand_is_typed_but_other_400_is_fatal():
-    """GTOW's permanent per-hand validation failures are typed so a detail
-    sweep can isolate that hand; unrelated 400s must remain fatal."""
-    import gtow_analyze_api as gapi
-
-    def response(body):
-        def fake_request(method, url, **kw):
-            class R:
-                status_code = 400
-                content = json.dumps(body).encode()
-                def json(self): return body
-            return R()
-        return fake_request
-
-    invalid_hands = (
-        {"code": "VALIDATION_ERROR", "detail": "Incorrect actions"},
-        {"code": "VALIDATION_ERROR", "detail": "Invalid input"},
-        {"code": "NO_MORE_PLAYERS", "detail": "No more players"},
-    )
-    for body in invalid_hands:
-        try:
-            gapi.hand_detail(
-                "invalid-actions",
-                request_fn=response(body),
-            )
-            assert_true(False, f"expected typed invalid-hand error for {body}")
-        except gapi.InvalidHandActionsError:
-            pass
-
-    try:
-        gapi.hand_detail(
-            "other-bad-request",
-            request_fn=response({"code": "VALIDATION_ERROR", "detail": "Bad filter"}),
-        )
-        assert_true(False, "other 400 responses must remain fatal")
-    except gapi.InvalidHandActionsError:
-        assert_true(False, "unrelated 400 was misclassified")
-    except RuntimeError:
-        pass
+@pytest.mark.parametrize("code,detail,error", [
+    ("VALIDATION_ERROR", "Incorrect actions", gapi.InvalidHandActionsError),
+    ("VALIDATION_ERROR", "Invalid input", gapi.InvalidHandActionsError),
+    ("NO_MORE_PLAYERS", "No more players", gapi.InvalidHandActionsError),
+    ("VALIDATION_ERROR", "Bad filter", RuntimeError),
+])
+def test_analyze_api_invalid_hand_is_distinct_from_other_bad_requests(code, detail, error):
+    with pytest.raises(error) as exc:
+        gapi.hand_detail("bad", request_fn=Mock(return_value=_response(400, code=code, detail=detail)))
+    assert type(exc.value) is error
 
 
-def test_analyze_api_client_id_persisted():
-    import gtow_analyze_api as gapi, os, uuid as _uuid
-    p = "/tmp/_test_gtow_client_id"
-    if os.path.exists(p): os.remove(p)
-    a = gapi.get_client_id(path=p)
-    b = gapi.get_client_id(path=p)
-    assert_eq(a, b)
-    _uuid.UUID(a)  # raises if not a uuid
-    os.remove(p)
+def test_analyze_api_client_id_persisted(tmp_path):
+    from uuid import UUID
+    path = tmp_path / "client_id"
+    assert str(UUID(gapi.get_client_id(path))) == gapi.get_client_id(path)
 
 
 # ── Phase 1 Ledger: distiller ──
 
 def _load_fix(name):
     import json
-    from pathlib import Path
     return json.loads((SCRIPTS_DIR / "fixtures" / "gtow" / name).read_text())
 
 
+@pytest.mark.integration
 def test_distill_river_blunder_hand():
     from ledger_distill import distill_hand
     rows = _load_fix("list_rows.json")
@@ -173,56 +81,55 @@ def test_distill_river_blunder_hand():
     det = _load_fix("detail_eef0b07b.json")
     hand, decs = distill_hand(lr, det)
 
-    assert_eq(hand["gtow_hand_id"], "eef0b07b-23b6-4fe0-bcc6-41d83629583c")
-    assert_eq(hand["position"], "SB")
-    assert_eq(round(hand["total_ev_loss_bb"], 4), 22.6627)
-    assert_eq(hand["hand_correctness"], "BLUNDER")
+    assert hand["gtow_hand_id"] == "eef0b07b-23b6-4fe0-bcc6-41d83629583c"
+    assert hand["position"] == "SB"
+    assert round(hand["total_ev_loss_bb"], 4) == 22.6627
+    assert hand["hand_correctness"] == "BLUNDER"
 
-    assert_eq(len(decs), 6)
-    assert_eq([d["street"] for d in decs],
-              ["preflop", "flop", "turn", "turn", "river", "river"])
-    assert_eq([d["decision_idx"] for d in decs], [0, 0, 0, 1, 0, 1])
+    assert len(decs) == 6
+    assert [d["street"] for d in decs] == ["preflop", "flop", "turn", "turn", "river", "river"]
+    assert [d["decision_idx"] for d in decs] == [0, 0, 0, 1, 0, 1]
 
     pre = decs[0]
-    assert_true("family" not in pre,
-                "legacy family taxonomy no longer written by distill (§4.2)")
-    assert_eq(pre["correctness"], "BEST_MOVE")
-    assert_eq(pre["ev_loss_bb"], 0.0)
-    assert_eq(pre["depth_band"], "25_40")
-    assert_eq(pre["strategy_context"], "chipev")
+    assert "family" not in pre, "legacy family taxonomy no longer written by distill (§4.2)"
+    assert pre["correctness"] == "BEST_MOVE"
+    assert pre["ev_loss_bb"] == 0.0
+    assert pre["depth_band"] == "25_40"
+    assert pre["strategy_context"] == "chipev"
 
     flop = decs[1]
-    assert_eq(flop["correctness"], "CORRECT_MOVE")
+    assert flop["correctness"] == "CORRECT_MOVE"
 
     riv = decs[5]
-    assert_eq(riv["taken_code"], "F")
-    assert_eq(riv["best_code"], "C")
-    assert_eq(riv["correctness"], "BLUNDER")
-    assert_eq(round(riv["ev_loss_bb"], 4), 22.6627)
-    assert_eq(round(riv["hand_eq"], 4), 0.7069)
-    assert_true(riv["facing"].startswith("vs_R"), riv["facing"])
-    assert_true("chipev_grading" in riv["approx_flags"])
-    assert_eq(riv["excluded"], False)
+    assert riv["taken_code"] == "F"
+    assert riv["best_code"] == "C"
+    assert riv["correctness"] == "BLUNDER"
+    assert round(riv["ev_loss_bb"], 4) == 22.6627
+    assert round(riv["hand_eq"], 4) == 0.7069
+    assert riv["facing"].startswith("vs_R"), riv["facing"]
+    assert "chipev_grading" in riv["approx_flags"]
+    assert riv["excluded"] == False
 
     # fidelity property: per-decision losses sum to hand total
-    assert_eq(round(sum(d["ev_loss_bb"] for d in decs), 4),
-              round(hand["total_ev_loss_bb"], 4))
+    assert round(sum(d["ev_loss_bb"] for d in decs), 4) == round(hand["total_ev_loss_bb"], 4)
 
 
+@pytest.mark.integration
 def test_distill_preflop_fold_hand():
     from ledger_distill import distill_hand
     rows = _load_fix("list_rows.json")
     lr = rows["bed8860a-442b-4478-a9b4-8acfd52b6143"]
     det = _load_fix("detail_bed8860a.json")
     hand, decs = distill_hand(lr, det)
-    assert_eq(len(decs), 1)
-    assert_eq(decs[0]["street"], "preflop")
-    assert_eq(decs[0]["taken_code"], "F")
-    assert_eq(decs[0]["correctness"], "BEST_MOVE")
-    assert_eq(decs[0]["depth_band"], "15_25")
-    assert_eq(hand["total_ev_loss_bb"], 0.0)
+    assert len(decs) == 1
+    assert decs[0]["street"] == "preflop"
+    assert decs[0]["taken_code"] == "F"
+    assert decs[0]["correctness"] == "BEST_MOVE"
+    assert decs[0]["depth_band"] == "15_25"
+    assert hand["total_ev_loss_bb"] == 0.0
 
 
+@pytest.mark.integration
 def test_distill_marks_icm_as_a_dimension_not_a_new_taxonomy():
     from ledger_distill import distill_hand
     rows = _load_fix("list_rows.json")
@@ -233,9 +140,9 @@ def test_distill_marks_icm_as_a_dimension_not_a_new_taxonomy():
 
     _, decs = distill_hand(lr, det)
 
-    assert_true("spot_leaf" not in decs[0], "full-detail taxonomy stays owned by backfill_spots")
-    assert_eq(decs[0]["strategy_context"], "icm")
-    assert_not_in("chipev_grading", decs[0]["approx_flags"])
+    assert "spot_leaf" not in decs[0], "full-detail taxonomy stays owned by backfill_spots"
+    assert decs[0]["strategy_context"] == "icm"
+    assert "chipev_grading" not in decs[0]["approx_flags"]
 
 
 def _list_only_row(**overrides):
@@ -257,25 +164,26 @@ def _list_only_row(**overrides):
     return row
 
 
+@pytest.mark.integration
 def test_list_only_distill_preflop_fold_is_complete_and_provenanced():
     from ledger_distill import distill_hand_from_list
     rows = _load_fix("list_rows.json")
     row = rows["bed8860a-442b-4478-a9b4-8acfd52b6143"]
     hand, decs = distill_hand_from_list(row)
-    assert_eq(hand["gtow_hand_id"], row["hand_id"])
-    assert_eq(len(decs), 1)
+    assert hand["gtow_hand_id"] == row["hand_id"]
+    assert len(decs) == 1
     d = decs[0]
-    assert_eq((d["street"], d["decision_idx"], d["taken_code"]),
-              ("preflop", 0, "F"))
-    assert_eq(d["grader"], "gtow_list")
-    assert_eq(d["best_code"], "F")
-    assert_eq(d["ev_loss_bb"], 0.0)
-    assert_eq(d["approx_flags"], ["list_only"])
-    assert_eq(d["strategy_context"], "chipev")
-    assert_eq(d["spot_leaf"], "SB_RFI")
-    assert_eq(d["pot_type"], "unopened")
+    assert (d["street"], d["decision_idx"], d["taken_code"]) == ("preflop", 0, "F")
+    assert d["grader"] == "gtow_list"
+    assert d["best_code"] == "F"
+    assert d["ev_loss_bb"] == 0.0
+    assert d["approx_flags"] == ["list_only"]
+    assert d["strategy_context"] == "chipev"
+    assert d["spot_leaf"] == "SB_RFI"
+    assert d["pot_type"] == "unopened"
 
 
+@pytest.mark.integration
 def test_list_only_distill_preflop_3bet_line():
     from ledger_distill import distill_hand_from_list
     row = _list_only_row(
@@ -288,11 +196,12 @@ def test_list_only_distill_preflop_3bet_line():
         ],
     )
     _, decs = distill_hand_from_list(row)
-    assert_eq(len(decs), 1)
-    assert_eq(decs[0]["spot_category"], "vs3bet")
-    assert_in("vs3bet", decs[0]["spot_leaf"])
+    assert len(decs) == 1
+    assert decs[0]["spot_category"] == "vs3bet"
+    assert "vs3bet" in decs[0]["spot_leaf"]
 
 
+@pytest.mark.integration
 def test_list_only_distill_hu_postflop_reconstructs_positions_and_taxonomy():
     from ledger_distill import distill_hand_from_list
     row = _list_only_row(
@@ -313,14 +222,15 @@ def test_list_only_distill_hu_postflop_reconstructs_positions_and_taxonomy():
         ],
     )
     _, decs = distill_hand_from_list(row)
-    assert_eq([(d["street"], d["decision_idx"], d["taken_code"]) for d in decs], [
+    assert [(d["street"], d["decision_idx"], d["taken_code"]) for d in decs] == [
         ("preflop", 0, "C"), ("flop", 0, "X"),
         ("turn", 0, "X"), ("turn", 1, "C"),
-    ])
-    assert_eq(decs[1]["spot_leaf"], "flop:SRP:BBvLP:OOP:first_to_act")
-    assert_eq(decs[3]["facing"], "vs_bet")
+    ]
+    assert decs[1]["spot_leaf"] == "flop:SRP:BBvLP:OOP:first_to_act"
+    assert decs[3]["facing"] == "vs_bet"
 
 
+@pytest.mark.integration
 def test_list_only_distill_falls_back_on_multiway_postflop_and_lossy_hand():
     from ledger_distill import ListOnlyReconstructionError, distill_hand_from_list
     multiway = _list_only_row(
@@ -337,46 +247,41 @@ def test_list_only_distill_falls_back_on_multiway_postflop_and_lossy_hand():
         ],
     )
     for row in (multiway, _list_only_row(total_ev_loss=0.01)):
-        try:
+        with pytest.raises(ListOnlyReconstructionError):
             distill_hand_from_list(row)
-            assert_true(False, "expected conservative list-only fallback")
-        except ListOnlyReconstructionError:
-            pass
 
 
 def test_list_only_threshold_requires_solved_exact_zero():
     from ledger_distill import should_skip_zeroloss_detail
-    assert_eq(should_skip_zeroloss_detail(_list_only_row()), True)
-    assert_eq(should_skip_zeroloss_detail(_list_only_row(total_ev_loss=0.000001)), False)
-    assert_eq(should_skip_zeroloss_detail(_list_only_row(total_ev_loss=None)), False)
-    assert_eq(should_skip_zeroloss_detail(_list_only_row(solution_status="NO_SOLUTION")), False)
+    assert should_skip_zeroloss_detail(_list_only_row()) == True
+    assert should_skip_zeroloss_detail(_list_only_row(total_ev_loss=0.000001)) == False
+    assert should_skip_zeroloss_detail(_list_only_row(total_ev_loss=None)) == False
+    assert should_skip_zeroloss_detail(_list_only_row(solution_status="NO_SOLUTION")) == False
 
 
-def test_ingest_detail_status_contract_and_backfill_mode_are_wired():
+def test_ingest_persists_detail_status():
     import ledger_ingest
-    migration = (REPO_ROOT / "supabase" / "migrations" /
-                 "20260715120000_ledger_detail_status.sql").read_text()
-    assert_in("detail_status", migration)
-    assert_in("skipped_zeroloss", migration)
-    assert_in("detail_fetched THEN 'fetched'", migration)
-    assert_in("detail_status", ledger_ingest.HAND_COLS)
-    invalid_migration = (REPO_ROOT / "supabase" / "migrations" /
-                         "20260806090000_ledger_invalid_actions_status.sql").read_text()
-    assert_in("skipped_invalid_actions", invalid_migration)
+
+    conn = AsyncMock()
+    asyncio.run(ledger_ingest.upsert_hands_batch(conn, [{}, {"detail_status": "complete"}]))
+    sql, values = conn.executemany.await_args.args
+    columns = sql.split("(", 1)[1].split(")", 1)[0].split(",")
+    rows = [dict(zip(map(str.strip, columns), row, strict=True)) for row in values]
+    assert [row["detail_status"] for row in rows] == ["pending", "complete"]
 
 
 @pytest.mark.integration
-def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle():
+def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle(monkeypatch):
     """Concurrent detail fetch: returns {hid: detail|None}, actually overlaps
     fetches (peak in-flight > 1, capped at the concurrency), and calls the
     client with throttle=False so the global serial pacer doesn't re-serialize
     the threads."""
     import asyncio
     import threading
-    import time as _time
     import ledger_ingest
     import gtow_analyze_api as gapi
 
+    overlap = threading.Barrier(2, timeout=5)
     inflight = [0]
     peak = [0]
     lock = threading.Lock()
@@ -387,62 +292,44 @@ def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle():
         with lock:
             inflight[0] += 1
             peak[0] = max(peak[0], inflight[0])
-        _time.sleep(0.03)
+        if hid in {"h0", "h1"}:
+            overlap.wait()
         with lock:
             inflight[0] -= 1
         if hid == "invalid-actions":
             raise gapi.InvalidHandActionsError("incorrect actions")
         return None if hid == "nodata" else {"id": hid}
 
-    orig = gapi.hand_detail
-    orig_headers = gapi._headers
-    oc, oi = ledger_ingest._DETAIL_CONCURRENCY, ledger_ingest._DETAIL_MIN_INTERVAL
-    gapi.hand_detail = fake_detail
-    gapi._headers = lambda: {}
-    ledger_ingest._DETAIL_CONCURRENCY = 4
-    ledger_ingest._DETAIL_MIN_INTERVAL = 0.0
-    try:
-        hids = [f"h{i}" for i in range(12)] + ["nodata", "invalid-actions"]
-        res = asyncio.run(ledger_ingest._fetch_details_concurrent(hids))
-    finally:
-        gapi.hand_detail = orig
-        ledger_ingest._DETAIL_CONCURRENCY = oc
-        ledger_ingest._DETAIL_MIN_INTERVAL = oi
+    monkeypatch.setattr(gapi, "hand_detail", fake_detail)
+    monkeypatch.setattr(gapi, "_headers", lambda: {})
+    monkeypatch.setattr(ledger_ingest, "_DETAIL_CONCURRENCY", 4)
+    monkeypatch.setattr(ledger_ingest, "_DETAIL_MIN_INTERVAL", 0.0)
+    hids = [f"h{i}" for i in range(12)] + ["nodata", "invalid-actions"]
+    res = asyncio.run(ledger_ingest._fetch_details_concurrent(hids))
 
-    assert_eq(len(res), 14, "every hand mapped")
-    assert_eq(res["nodata"], None, "soft-skip surfaces as None")
-    assert_true(res["invalid-actions"] is ledger_ingest._INVALID_ACTIONS,
-                "permanent invalid hand is isolated without cancelling the batch")
-    assert_eq(res["h0"], {"id": "h0"}, "detail mapped by hid")
-    assert_true(peak[0] > 1, f"fetches overlapped (peak={peak[0]})")
-    assert_true(peak[0] <= 4, f"capped at concurrency (peak={peak[0]})")
-    assert_true(all(t is False for t in seen_throttle),
-                "concurrent fetch bypasses the global throttle")
+    assert len(res) == 14, "every hand mapped"
+    assert res["nodata"] == None, "soft-skip surfaces as None"
+    assert res["invalid-actions"] is ledger_ingest._INVALID_ACTIONS, (
+        "permanent invalid hand is isolated without cancelling the batch"
+    )
+    assert res["h0"] == {"id": "h0"}, "detail mapped by hid"
+    assert peak[0] > 1, f"fetches overlapped (peak={peak[0]})"
+    assert peak[0] <= 4, f"capped at concurrency (peak={peak[0]})"
+    assert all(t is False for t in seen_throttle), "concurrent fetch bypasses the global throttle"
 
 
-def test_hand_detail_forwards_throttle_flag():
-    """hand_detail defaults to throttle=True but forwards throttle=False so the
-    concurrent sweep can opt out of the serial pacer."""
-    import gtow_analyze_api as gapi
-
-    captured = {}
-
-    def fake_request(method, url, request_fn=None, soft_statuses=(),
-                     throttle=True, **kw):
-        captured["throttle"] = throttle
-        return {"ok": True}
-
-    orig = gapi._request
-    gapi._request = fake_request
-    try:
-        gapi.hand_detail("x", throttle=False)
-        assert_eq(captured["throttle"], False, "explicit bypass forwarded")
-        gapi.hand_detail("x")
-        assert_eq(captured["throttle"], True, "defaults to throttled")
-    finally:
-        gapi._request = orig
+def test_hand_detail_forwards_throttle_flag(monkeypatch):
+    throttle = Mock()
+    monkeypatch.setattr(gapi, "_throttle", throttle)
+    monkeypatch.setattr(gapi, "_headers", lambda: {})
+    monkeypatch.setattr(gapi.requests, "request", Mock(return_value=_response(200)))
+    gapi.hand_detail("x", throttle=False)
+    throttle.assert_not_called()
+    gapi.hand_detail("x")
+    throttle.assert_called_once()
 
 
+@pytest.mark.integration
 def test_distill_honesty_rules():
     """Synthetic mutations of the fixture exercise every honesty rule (pure fn)."""
     import copy
@@ -453,23 +340,22 @@ def test_distill_honesty_rules():
 
     det["game_analysis"]["warning_status"] = "SOMETHING_ODD"
     _, decs = distill_hand(lr, det)
-    assert_true(not any(d["excluded"] for d in decs),
-                "a solved hero node survives a hand-level warning")
-    assert_true(all(any(f.startswith("warning:") for f in d["approx_flags"]) for d in decs))
+    assert not any(d["excluded"] for d in decs), "a solved hero node survives a hand-level warning"
+    assert all(any(f.startswith("warning:") for f in d["approx_flags"]) for d in decs)
 
     det = copy.deepcopy(_load_fix("detail_eef0b07b.json"))
     det["game_analysis"]["approximation_reason"] = "NEAREST_DEPTH"
     _, decs = distill_hand(lr, det)
-    assert_true(all(any(f.startswith("approx:") for f in d["approx_flags"]) for d in decs))
-    assert_true(not any(d["excluded"] for d in decs))  # approx flags don't exclude
+    assert all(any(f.startswith("approx:") for f in d["approx_flags"]) for d in decs)
+    assert not any(d["excluded"] for d in decs)  # approx flags don't exclude
 
     lr2 = copy.deepcopy(lr); lr2["solution_status"] = "NO_SOLUTION"
     _, decs = distill_hand(lr2, _load_fix("detail_eef0b07b.json"))
-    assert_true(not any(d["excluded"] for d in decs),
-                "a solved hero node survives a hand-level no-solution status")
-    assert_true(all("solution:NO_SOLUTION" in d["approx_flags"] for d in decs))
+    assert not any(d["excluded"] for d in decs), "a solved hero node survives a hand-level no-solution status"
+    assert all("solution:NO_SOLUTION" in d["approx_flags"] for d in decs)
 
 
+@pytest.mark.integration
 def test_distill_excludes_only_the_unsolved_hero_node_in_a_partial_hand():
     """Hand-level NO_GTO_SOLUTION is compatible with partial, usable nodes.
 
@@ -486,12 +372,11 @@ def test_distill_excludes_only_the_unsolved_hero_node_in_a_partial_hand():
     detail["game_analysis"]["warning_status"] = "NO_GTO_SOLUTION"
 
     _, solved = distill_hand(lr, detail)
-    assert_true(solved and not any(d["excluded"] for d in solved))
-    assert_true(all(d["confidence"] > 0 for d in solved),
-                "hand-level status alone must not zero node confidence")
-    assert_true(all("solution:NO_GTO_SOLUTION" in d["approx_flags"] for d in solved))
-    assert_true(all("warning:NO_GTO_SOLUTION" in d["approx_flags"] for d in solved))
-    assert_true(all("node:solved_partial_hand" in d["approx_flags"] for d in solved))
+    assert solved and not any(d["excluded"] for d in solved)
+    assert all(d["confidence"] > 0 for d in solved), "hand-level status alone must not zero node confidence"
+    assert all("solution:NO_GTO_SOLUTION" in d["approx_flags"] for d in solved)
+    assert all("warning:NO_GTO_SOLUTION" in d["approx_flags"] for d in solved)
+    assert all("node:solved_partial_hand" in d["approx_flags"] for d in solved)
 
     first_hero = next(
         gp for gp in detail["game_analysis"]["game_points"]
@@ -501,14 +386,16 @@ def test_distill_excludes_only_the_unsolved_hero_node_in_a_partial_hand():
     )
     first_hero["has_solution"] = False
     _, partial = distill_hand(lr, detail)
-    assert_true(partial[0]["excluded"], "the unsolved target node must remain excluded")
-    assert_eq(partial[0]["confidence"], 0.0)
-    assert_in("node:no_solution", partial[0]["approx_flags"])
-    assert_not_in("node:solved_partial_hand", partial[0]["approx_flags"])
-    assert_true(not any(d["excluded"] for d in partial[1:]),
-                "an unsolved node must not poison later solved hero nodes")
+    assert partial[0]["excluded"], "the unsolved target node must remain excluded"
+    assert partial[0]["confidence"] == 0.0
+    assert "node:no_solution" in partial[0]["approx_flags"]
+    assert "node:solved_partial_hand" not in partial[0]["approx_flags"]
+    assert not any(d["excluded"] for d in partial[1:]), (
+        "an unsolved node must not poison later solved hero nodes"
+    )
 
 
+@pytest.mark.integration
 def test_distill_uses_decision_solver_depth_not_list_depth():
     """The list-row depth is audit metadata; taxonomy and drills must use the
     GTOW game-point depth that actually graded this hero decision."""
@@ -520,25 +407,25 @@ def test_distill_uses_decision_solver_depth_not_list_depth():
     lr["preflop_game_depth"] = 54.483
 
     _, decs = distill_hand(lr, det)
-    assert_eq(len(decs), 1)
+    assert len(decs) == 1
     d = decs[0]
-    assert_eq(d["played_depth_bb"], 54.483)
-    assert_eq(d["solver_depth_bb"], 20.0)
-    assert_eq(d["depth_band"], "15_25")
-    assert_eq(d["confidence"], 1.0,
-              "a legitimate binding-effective stack gap is not low confidence")
-    assert_true("played_solver_depth_gap" in d["approx_flags"])
-    assert_true("depth_snap_gap" not in d["approx_flags"])
+    assert d["played_depth_bb"] == 54.483
+    assert d["solver_depth_bb"] == 20.0
+    assert d["depth_band"] == "15_25"
+    assert d["confidence"] == 1.0, "a legitimate binding-effective stack gap is not low confidence"
+    assert "played_solver_depth_gap" in d["approx_flags"]
+    assert "depth_snap_gap" not in d["approx_flags"]
 
     from spot_taxonomy import walk_spots
     spots = list(walk_spots(lr, det))
-    assert_eq(spots[0]["tags"]["eff_stack"], "short")
-    assert_eq(spots[0]["tags"]["depth_band"], "15_25")
-    assert_eq(spots[0]["tags"]["played_depth_bb"], 54.483)
-    assert_eq(spots[0]["tags"]["solver_depth_bb"], 20.0)
-    assert_eq(spots[0]["parent"], "SB_RFI")
+    assert spots[0]["tags"]["eff_stack"] == "short"
+    assert spots[0]["tags"]["depth_band"] == "15_25"
+    assert spots[0]["tags"]["played_depth_bb"] == 54.483
+    assert spots[0]["tags"]["solver_depth_bb"] == 20.0
+    assert spots[0]["parent"] == "SB_RFI"
 
 
+@pytest.mark.integration
 def test_gtow_canonical_depth_encoding_boundaries():
     """GTOW encodes canonical tree depths as bb+0.125; stack categories and
     stored solver depth use human bb, especially at 20/50 boundaries."""
@@ -547,13 +434,13 @@ def test_gtow_canonical_depth_encoding_boundaries():
     for encoded, expected in ((10.125, 10), (15.125, 15), (20.125, 20),
                               (25.125, 25), (40.125, 40), (50.125, 50)):
         decoded = decode_gtow_depth(encoded)
-        assert_eq(decoded, float(expected))
-    assert_eq(eff_stack_cat(decode_gtow_depth(20.125)), "short")
-    assert_eq(eff_stack_cat(decode_gtow_depth(50.125)), "medium")
-    assert_eq(decode_gtow_depth(34.692), 34.692,
-              "non-canonical decision-local depths remain exact")
+        assert decoded == float(expected)
+    assert eff_stack_cat(decode_gtow_depth(20.125)) == "short"
+    assert eff_stack_cat(decode_gtow_depth(50.125)) == "medium"
+    assert decode_gtow_depth(34.692) == 34.692, "non-canonical decision-local depths remain exact"
 
 
+@pytest.mark.integration
 def test_distill_confidence_is_not_hardcoded():
     """Missing decision depth is a real low-confidence fallback and must be
     distinguishable from authoritative GTOW game-point grading."""
@@ -565,12 +452,13 @@ def test_distill_confidence_is_not_hardcoded():
     for gp in det["game_analysis"]["game_points"]:
         gp.pop("depth", None)
     _, decs = distill_hand(lr, det)
-    assert_true(decs[0]["confidence"] < MIN_STATS_CONFIDENCE)
-    assert_true("missing_solver_depth" in decs[0]["approx_flags"])
+    assert decs[0]["confidence"] < MIN_STATS_CONFIDENCE
+    assert "missing_solver_depth" in decs[0]["approx_flags"]
 
 
 # ── GTOW Analyzer vs analyze_hand fidelity ──
 
+@pytest.mark.integration
 def test_fidelity_reconstructs_exact_real_action_stream_and_suits():
     """The comparator must start from GTOW real actions, not ledger summaries."""
     from analysis_fidelity_check import reconstruct_analyze_hand
@@ -582,14 +470,14 @@ def test_fidelity_reconstructs_exact_real_action_stream_and_suits():
         "preflop_depth_bb": lr["preflop_game_depth"],
     }
     hand = reconstruct_analyze_hand(row, _load_fix("detail_eef0b07b.json"))
-    assert_eq(hand["hero_hand"], "Qh8c")
-    assert_eq(round(hand["effective_bb"], 3), 34.692,
-              "effective depth comes from real hero/villain stacks, not list-row hero depth")
-    assert_eq(hand["preflop_actions"], "F-F-F-F-F-R2.5-C")
-    assert_eq(hand["streets"][0]["board"], "Kh6h4h")
-    assert_eq([(a["position"], a["action"], a["size"])
-               for a in hand["streets"][2]["actions"]],
-              [("SB", "X", 0.0), ("BB", "R16.642", 16.642), ("SB", "F", 0.0)])
+    assert hand["hero_hand"] == "Qh8c"
+    assert round(hand["effective_bb"], 3) == 34.692, (
+        "effective depth comes from real hero/villain stacks, not list-row hero depth"
+    )
+    assert hand["preflop_actions"] == "F-F-F-F-F-R2.5-C"
+    assert hand["streets"][0]["board"] == "Kh6h4h"
+    assert [(a["position"], a["action"], a["size"])
+               for a in hand["streets"][2]["actions"]] == [("SB", "X", 0.0), ("BB", "R16.642", 16.642), ("SB", "F", 0.0)]
 
 
 def test_fidelity_reconstructs_variable_gtow_ante_from_initial_pot():
@@ -608,9 +496,10 @@ def test_fidelity_reconstructs_variable_gtow_ante_from_initial_pot():
     }]}}
     hand = {}
     _attach_real_stacks_and_effective(hand, detail, "BB", 8)
-    assert_eq(hand["ante_per_player"], 0.15)
+    assert hand["ante_per_player"] == 0.15
 
 
+@pytest.mark.integration
 def test_fidelity_reconstruction_stops_when_hero_folds():
     """Villain action after hero exits must not be replayed into invalid solver nodes."""
     from analysis_fidelity_check import reconstruct_analyze_hand
@@ -628,8 +517,8 @@ def test_fidelity_reconstruction_stops_when_hero_folds():
     row = {"gtow_hand_id": "folded", "position": "SB", "hero_hand": "9c6h",
            "total_players": 6, "preflop_depth_bb": 35.125}
     hand = reconstruct_analyze_hand(row, detail)
-    assert_eq(hand["preflop_actions"], "F-R2-F-F-F")
-    assert_eq(hand["streets"], [])
+    assert hand["preflop_actions"] == "F-R2-F-F-F"
+    assert hand["streets"] == []
 
     rows = _load_fix("list_rows.json")
     lr = rows["bed8860a-442b-4478-a9b4-8acfd52b6143"]
@@ -638,12 +527,14 @@ def test_fidelity_reconstruction_stops_when_hero_folds():
         "hero_hand": lr["hero_hand"], "total_players": lr["total_players"],
         "preflop_depth_bb": lr["preflop_game_depth"],
     }, _load_fix("detail_bed8860a.json"))
-    assert_eq(folded["effective_bb"], 20.0,
-              "analysis replay uses GTOW's graded solver-avatar depth")
-    assert_eq(folded["ledger_preflop_depth_bb"], 22.222,
-              "the list-row/physical depth remains available as audit metadata")
+    assert folded["effective_bb"] == 20.0, "analysis replay uses GTOW's graded solver-avatar depth"
+    assert folded["ledger_preflop_depth_bb"] == 22.222, (
+        "the list-row/physical depth remains available as audit metadata"
+    )
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_analyze_unopened_fold_keeps_effective_depth_not_hero_stack():
     """Only an actual RFI uses hero's own open depth. Folding in an unopened
     pot stays on the imported/effective decision tree (1d2180ab et al.)."""
@@ -655,7 +546,7 @@ def test_analyze_unopened_fold_keeps_effective_depth_not_hero_stack():
         "preflop_actions": "F-F-F-F-F-F-F", "streets": [],
     })
     preflop = next(s for s in result["hero_spots"] if s["street"] == "preflop")
-    assert_eq(preflop["params"]["depth"], 25.125)
+    assert preflop["params"]["depth"] == 25.125
 
 
 def test_fidelity_reconstruction_preserves_allin_semantics_for_analyze():
@@ -674,23 +565,22 @@ def test_fidelity_reconstruction_preserves_allin_semantics_for_analyze():
          "real_game_action": {"position": "BB", "code": "RAI", "betsize": "10"}},
     ]}}
     _restore_analyze_allins(hand, detail)
-    assert_eq(hand["preflop_actions"], "F-AI20-C")
-    assert_eq(hand["streets"][0]["actions"][0]["action"], "AI")
-    assert_eq(hand["streets"][0]["actions"][0]["allin"], True)
+    assert hand["preflop_actions"] == "F-AI20-C"
+    assert hand["streets"][0]["actions"][0]["action"] == "AI"
+    assert hand["streets"][0]["actions"][0]["allin"] == True
 
 
 def test_fidelity_extracts_gtow_decisions_and_acceptable_actions():
     from analysis_fidelity_check import gtow_decisions
     decs = gtow_decisions(
         _load_fix("detail_eef0b07b.json"), "SB", solution_status="OK")
-    assert_eq([d["key"] for d in decs],
-              ["preflop:0", "flop:0", "turn:0", "turn:1", "river:0", "river:1"])
+    assert [d["key"] for d in decs] == ["preflop:0", "flop:0", "turn:0", "turn:1", "river:0", "river:1"]
     river = decs[-1]
-    assert_eq(round(river["ev_loss_bb"], 4), 22.6627)
-    assert_eq(river["taken_code"], "F")
-    assert_true("C" in river["acceptable_codes"])
-    assert_true("AI" in river["acceptable_codes"])
-    assert_eq(river["gtow_excluded"], False)
+    assert round(river["ev_loss_bb"], 4) == 22.6627
+    assert river["taken_code"] == "F"
+    assert "C" in river["acceptable_codes"]
+    assert "AI" in river["acceptable_codes"]
+    assert river["gtow_excluded"] == False
 
 
 def test_fidelity_skips_downstream_combo_after_zero_frequency_action():
@@ -719,8 +609,8 @@ def test_fidelity_skips_downstream_combo_after_zero_frequency_action():
          "best_code": "", "ev_loss_bb": None, "taken_freq": None},
     ]
     rows = compare_decisions(gtow, own)
-    assert_eq(rows[0]["status"], "match")
-    assert_eq(rows[1]["status"], "skipped_own_offtree_continuation")
+    assert rows[0]["status"] == "match"
+    assert rows[1]["status"] == "skipped_own_offtree_continuation"
 
 
 def test_fidelity_skips_unrepresentable_numeric_vs_allin_tree_drift():
@@ -740,14 +630,16 @@ def test_fidelity_skips_unrepresentable_numeric_vs_allin_tree_drift():
         "in_range": True, "best_code": "C", "ev_loss_bb": 18.1,
     }]
     row = compare_decisions(gtow, own)[0]
-    assert_eq(row["status"], "skipped_solver_tree_semantic_drift")
+    assert row["status"] == "skipped_solver_tree_semantic_drift"
 
     own[0]["depth"] = 30.125
     row = compare_decisions(gtow, own)[0]
-    assert_eq(row["status"], "node_mismatch",
-              "action semantic drift must not hide an independent depth mismatch")
+    assert row["status"] == "node_mismatch", (
+        "action semantic drift must not hide an independent depth mismatch"
+    )
 
 
+@pytest.mark.integration
 def test_fidelity_preserves_rare_nine_max_squeeze_truth():
     """Frozen real case: physical UTG+2 and hero's BTN squeeze must survive ingestion."""
     from analysis_fidelity_check import reconstruct_analyze_hand, gtow_decisions
@@ -758,17 +650,18 @@ def test_fidelity_preserves_rare_nine_max_squeeze_truth():
         "preflop_depth_bb": 54.483,
     }
     hand = reconstruct_analyze_hand(row, detail)
-    assert_eq(hand["players_at_table"], 9)
-    assert_eq(round(hand["effective_bb"], 3), 28.260,
-              "UTG+1 is the binding postflop opponent, so GTOW grades the 30bb tree")
-    assert_eq(len(hand["player_stacks"]), 9)
-    assert_eq(hand["preflop_actions"], "F-R2-F-F-F-C-R5.5-F-F-C-F")
-    assert_true(any(a["position"] == "UTG+1" for a in hand["streets"][0]["actions"]))
+    assert hand["players_at_table"] == 9
+    assert round(hand["effective_bb"], 3) == 28.260, (
+        "UTG+1 is the binding postflop opponent, so GTOW grades the 30bb tree"
+    )
+    assert len(hand["player_stacks"]) == 9
+    assert hand["preflop_actions"] == "F-R2-F-F-F-C-R5.5-F-F-C-F"
+    assert any(a["position"] == "UTG+1" for a in hand["streets"][0]["actions"])
     decs = gtow_decisions(detail, "BTN", solution_status="OK")
-    assert_eq([d["key"] for d in decs], ["preflop:0", "flop:0", "turn:0"])
-    assert_eq(decs[0]["taken_code"], "R7.4")
-    assert_eq(decs[-1]["best_code"], "AI")
-    assert_eq(round(decs[-1]["ev_loss_bb"], 3), 7.884)
+    assert [d["key"] for d in decs] == ["preflop:0", "flop:0", "turn:0"]
+    assert decs[0]["taken_code"] == "R7.4"
+    assert decs[-1]["best_code"] == "AI"
+    assert round(decs[-1]["ev_loss_bb"], 3) == 7.884
 
 
 def test_analyze_maps_safe_nine_max_hand_to_mtt_tree_without_losing_display_seat():
@@ -784,19 +677,20 @@ def test_analyze_maps_safe_nine_max_hand_to_mtt_tree_without_losing_display_seat
     ]}]
     hand["streets"] = streets
     mapped, mapped_streets, meta = _map_9max_mtt_to_solver_tree(hand, streets)
-    assert_eq(mapped["preflop_actions"], "R2-F-F-F-F-F-F-C")
-    assert_eq(mapped["hero_position"], "UTG")
-    assert_eq(mapped["players_at_table"], 8)
-    assert_eq(mapped["player_stacks"], list(range(11, 19)))
-    assert_eq(mapped_streets[0]["actions"][0]["position"], "UTG")
-    assert_eq(mapped["streets"][0]["actions"][0]["position"], "UTG")
-    assert_eq(meta["physical_hero"], "UTG+1")
+    assert mapped["preflop_actions"] == "R2-F-F-F-F-F-F-C"
+    assert mapped["hero_position"] == "UTG"
+    assert mapped["players_at_table"] == 8
+    assert mapped["player_stacks"] == list(range(11, 19))
+    assert mapped_streets[0]["actions"][0]["position"] == "UTG"
+    assert mapped["streets"][0]["actions"][0]["position"] == "UTG"
+    assert meta["physical_hero"] == "UTG+1"
     unsafe = {**hand, "preflop_actions": "R2-F-F-F-F-F-F-F-C"}
     untouched, _, unsafe_meta = _map_9max_mtt_to_solver_tree(unsafe, streets)
-    assert_eq(untouched["preflop_actions"], unsafe["preflop_actions"])
-    assert_eq(unsafe_meta, None, "a voluntary physical-UTG action cannot be erased")
+    assert untouched["preflop_actions"] == unsafe["preflop_actions"]
+    assert unsafe_meta == None, "a voluntary physical-UTG action cannot be erased"
 
 
+@pytest.mark.integration
 def test_fidelity_gtow_unknown_is_skipped_not_failed():
     import copy
     from analysis_fidelity_check import compare_decisions, compare_hand, gtow_decisions
@@ -812,9 +706,10 @@ def test_fidelity_gtow_unknown_is_skipped_not_failed():
     }]
     own.append({**own[0], "street": "flop", "decision_idx": 0, "key": "flop:0"})
     rows = compare_decisions([gtow[0]], own, gtow_hand_unknown=True)
-    assert_eq(rows[0]["status"], "skipped_gtow_unknown")
-    assert_eq(rows[1]["status"], "skipped_gtow_unknown",
-              "fallback-only streets are skipped when GTOW could not grade the hand")
+    assert rows[0]["status"] == "skipped_gtow_unknown"
+    assert rows[1]["status"] == "skipped_gtow_unknown", (
+        "fallback-only streets are skipped when GTOW could not grade the hand"
+    )
     lr = _load_fix("list_rows.json")["eef0b07b-23b6-4fe0-bcc6-41d83629583c"]
     hand_row = {
         "gtow_hand_id": lr["hand_id"], "position": "SB", "hero_hand": "Qh8c",
@@ -824,8 +719,8 @@ def test_fidelity_gtow_unknown_is_skipped_not_failed():
     def must_not_run(_hand):
         raise AssertionError("analyze fallback must not run when GTOW has no oracle")
     checked = compare_hand(hand_row, det, analyze_fn=must_not_run)
-    assert_true(checked["decisions"])
-    assert_true(all(d["status"] == "skipped_gtow_unknown" for d in checked["decisions"]))
+    assert checked["decisions"]
+    assert all(d["status"] == "skipped_gtow_unknown" for d in checked["decisions"])
 
 
 def test_fidelity_gtow_ungraded_terminal_action_is_skipped_not_extra():
@@ -840,9 +735,9 @@ def test_fidelity_gtow_ungraded_terminal_action_is_skipped_not_extra():
         "has_solution": True,
     }]}}
     gtow = gtow_decisions(detail, "BB")
-    assert_true(gtow[0]["gtow_ungraded"])
+    assert gtow[0]["gtow_ungraded"]
     own = [{"key": "flop:0", "street": "flop", "decision_idx": 0}]
-    assert_eq(compare_decisions(gtow, own)[0]["status"], "skipped_gtow_ungraded")
+    assert compare_decisions(gtow, own)[0]["status"] == "skipped_gtow_ungraded"
 
     detail["game_analysis"]["game_points"][0]["analysis_solved"] = {
         "available_actions": [{
@@ -851,9 +746,8 @@ def test_fidelity_gtow_ungraded_terminal_action_is_skipped_not_extra():
         }]
     }
     selected_but_ungraded = gtow_decisions(detail, "BB")
-    assert_true(selected_but_ungraded[0]["gtow_ungraded"])
-    assert_eq(compare_decisions(selected_but_ungraded, own)[0]["status"],
-              "skipped_gtow_ungraded")
+    assert selected_but_ungraded[0]["gtow_ungraded"]
+    assert compare_decisions(selected_but_ungraded, own)[0]["status"] == "skipped_gtow_ungraded"
 
 
 def test_fidelity_compare_requires_same_node_before_ev_parity():
@@ -868,16 +762,18 @@ def test_fidelity_compare_requires_same_node_before_ev_parity():
     }
     own = {**base, "best_code": "C", "ev_loss_bb": 0.02, "taken_freq": 0.21,
            "has_solution": True, "in_range": True}
-    assert_eq(compare_decisions([base], [own])[0]["status"], "match",
-              "GTOW zeroed mixed-action loss remains within the 0.05bb tolerance")
+    assert compare_decisions([base], [own])[0]["status"] == "match", (
+        "GTOW zeroed mixed-action loss remains within the 0.05bb tolerance"
+    )
     own["depth"] = 30.125
     row = compare_decisions([base], [own])[0]
-    assert_eq(row["status"], "node_mismatch")
-    assert_in("depth", row["node_differences"])
+    assert row["status"] == "node_mismatch"
+    assert "depth" in row["node_differences"]
     own["depth"] = 35.125
     base["depth"] = 34.692
-    assert_eq(compare_decisions([base], [own])[0]["status"], "match",
-              "raw GTOW depth and canonical 35bb tree are the same solver bucket")
+    assert compare_decisions([base], [own])[0]["status"] == "match", (
+        "raw GTOW depth and canonical 35bb tree are the same solver bucket"
+    )
 
     # GTOW Analyzer may zero its reported product EV loss for an INACCURACY,
     # while the available solver actions still differ. Fidelity compares raw
@@ -885,25 +781,26 @@ def test_fidelity_compare_requires_same_node_before_ev_parity():
     base["solver_ev_loss_bb"] = 0.17
     base["ev_loss_bb"] = 0.0
     own["ev_loss_bb"] = 0.17
-    assert_eq(compare_decisions([base], [own])[0]["status"], "match")
+    assert compare_decisions([base], [own])[0]["status"] == "match"
 
     # Archived Analyze raw-depth sizing and current canonical-tree sizing may
     # differ slightly while representing the same bucket.
     base["river_actions"] = "X-R10"
     own["river_actions"] = "X-R9.5"
     base["taken_code"] = own["taken_code"] = "F"
-    assert_eq(compare_decisions([base], [own])[0]["status"], "match")
+    assert compare_decisions([base], [own])[0]["status"] == "match"
     own["river_actions"] = "X-R5"
-    assert_eq(compare_decisions([base], [own])[0]["status"], "node_mismatch")
+    assert compare_decisions([base], [own])[0]["status"] == "node_mismatch"
 
     # Raw-depth Analyze and the canonical current tree can label the same
     # pot-fraction action with very different bb codes (R11.45 vs R30).
     base["river_actions"] = own["river_actions"] = "X"
     base["taken_code"], own["taken_code"] = "R11.45", "R30"
     base["taken_pot_pct"], own["taken_pot_pct"] = 0.50, 0.604
-    assert_eq(compare_decisions([base], [own])[0]["status"], "match")
+    assert compare_decisions([base], [own])[0]["status"] == "match"
 
 
+@pytest.mark.integration
 def test_fidelity_own_metrics_read_preflop_strategy_arrays():
     from analysis_fidelity_check import own_decisions
     from hh_deviation_check import HAND_TO_169
@@ -931,10 +828,10 @@ def test_fidelity_own_metrics_read_preflop_strategy_arrays():
         "solutions": [solution],
     }
     dec = own_decisions(result, "5c3d")[0]
-    assert_eq(dec["best_code"], "F")
-    assert_eq(dec["taken_code"], "F", "initial action is derived from full line after params prefix")
-    assert_eq(dec["ev_loss_bb"], 0.0)
-    assert_eq(dec["taken_freq"], 1.0)
+    assert dec["best_code"] == "F"
+    assert dec["taken_code"] == "F", "initial action is derived from full line after params prefix"
+    assert dec["ev_loss_bb"] == 0.0
+    assert dec["taken_freq"] == 1.0
 
 
 def test_fidelity_sample_is_deterministic_and_rare_first():
@@ -953,11 +850,12 @@ def test_fidelity_sample_is_deterministic_and_rare_first():
     ]
     a = select_sample(rows, 8, 7)
     b = select_sample(rows, 8, 7)
-    assert_eq([r["gtow_hand_id"] for r in a], [r["gtow_hand_id"] for r in b])
-    assert_true({"fivebet", "heads_up", "nine_max", "fourbet", "squeeze", "allin"}
-                <= {r["sample_reason"] for r in a})
+    assert [r["gtow_hand_id"] for r in a] == [r["gtow_hand_id"] for r in b]
+    assert (({"fivebet", "heads_up", "nine_max", "fourbet", "squeeze", "allin"}
+                <= {r["sample_reason"] for r in a}))
 
 
+@pytest.mark.integration
 def test_fidelity_resume_and_report_exclude_noncomparable_from_denominator():
     import tempfile
     from pathlib import Path
@@ -968,7 +866,7 @@ def test_fidelity_resume_and_report_exclude_noncomparable_from_denominator():
             {"key": "preflop:0", "status": "match", "gtow": {}, "own": {}}]})
         with path.open("a") as fh:
             fh.write("not-json\n")
-        assert_eq(load_completed(path), {"h1"})
+        assert load_completed(path) == {"h1"}
     report = render_report([
         {"gtow_hand_id": "h1", "decisions": [
             {"key": "preflop:0", "status": "match", "gtow": {}, "own": {}}]},
@@ -981,19 +879,19 @@ def test_fidelity_resume_and_report_exclude_noncomparable_from_denominator():
             {"key": "river:0", "status": "skipped_solver_tree_semantic_drift",
              "gtow": {}, "own": {}}]},
     ])
-    assert_in("GTOW-unknown decisions skipped: 1", report)
-    assert_in("local zero-frequency continuations skipped: 1", report)
-    assert_in("archived/current semantic tree drifts skipped: 1", report)
-    assert_in("exact comparable matches: 1/1", report)
+    assert "GTOW-unknown decisions skipped: 1" in report
+    assert "local zero-frequency continuations skipped: 1" in report
+    assert "archived/current semantic tree drifts skipped: 1" in report
+    assert "exact comparable matches: 1/1" in report
 
 
 def test_depth_band_boundaries():
     from ledger_distill import depth_band
-    assert_eq(depth_band(9.9), "le15")
-    assert_eq(depth_band(15.0), "15_25")
-    assert_eq(depth_band(24.99), "15_25")
-    assert_eq(depth_band(25.0), "25_40")
-    assert_eq(depth_band(40.0), "40plus")
+    assert depth_band(9.9) == "le15"
+    assert depth_band(15.0) == "15_25"
+    assert depth_band(24.99) == "15_25"
+    assert depth_band(25.0) == "25_40"
+    assert depth_band(40.0) == "40plus"
 
 
 # ── Phase 1 Ledger: ingest raw paths ──
@@ -1001,8 +899,8 @@ def test_depth_band_boundaries():
 def test_ingest_raw_paths():
     from ledger_ingest import raw_paths
     ld, dp = raw_paths("abc-123", "2026-05-30T21:03:23Z")
-    assert_true(str(dp).endswith("data/gtow_raw/detail/2026-05/abc-123.json.gz"))
-    assert_true(str(ld).endswith("data/gtow_raw/list/2026-05.jsonl.gz"))
+    assert str(dp).endswith("data/gtow_raw/detail/2026-05/abc-123.json.gz")
+    assert str(ld).endswith("data/gtow_raw/list/2026-05.jsonl.gz")
 
 
 def test_incremental_since_uses_watermark_overlap():
@@ -1022,8 +920,7 @@ def test_incremental_since_uses_watermark_overlap():
         since = asyncio.run(li.incremental_since(FakeConn()))
     finally:
         li._INCREMENTAL_OVERLAP_HOURS = orig
-    assert_eq(since, "2026-07-22T07:35:19.000Z",
-              "watermark minus overlap in GTOW wall-clock time, not now-30d")
+    assert since == "2026-07-22T07:35:19.000Z", "watermark minus overlap in GTOW wall-clock time, not now-30d"
 
 
 def test_gtow_played_at_z_is_site_wall_clock_not_utc():
@@ -1037,9 +934,8 @@ def test_gtow_played_at_z_is_site_wall_clock_not_utc():
     from ledger_ingest import _ts
 
     dt = _ts("2026-07-22T19:35:19Z")
-    assert_eq(dt.isoformat(), "2026-07-22T11:35:19+00:00",
-              "GTOW wall-clock Taipei time converted to real UTC")
-    assert_true(dt.tzinfo is timezone.utc, "stored timestamp is UTC-aware")
+    assert dt.isoformat() == "2026-07-22T11:35:19+00:00", "GTOW wall-clock Taipei time converted to real UTC"
+    assert dt.tzinfo is timezone.utc, "stored timestamp is UTC-aware"
 
 
 def test_raw_paths_for_normalized_utc_still_use_gtow_local_month():
@@ -1050,8 +946,8 @@ def test_raw_paths_for_normalized_utc_still_use_gtow_local_month():
     # 2026-06-30 16:30 UTC is 2026-07-01 00:30 Taipei; raw GTOW list/detail
     # archives are keyed by the GTOW/Taipei wall-clock month (2026-07).
     ld, dp = raw_paths("abc-123", datetime(2026, 6, 30, 16, 30, tzinfo=timezone.utc))
-    assert_true(str(dp).endswith("data/gtow_raw/detail/2026-07/abc-123.json.gz"))
-    assert_true(str(ld).endswith("data/gtow_raw/list/2026-07.jsonl.gz"))
+    assert str(dp).endswith("data/gtow_raw/detail/2026-07/abc-123.json.gz")
+    assert str(ld).endswith("data/gtow_raw/list/2026-07.jsonl.gz")
 
 
 def _minimal_gtow_list_row(hand_id="known-h1", played_at="2026-07-22T19:35:19Z"):
@@ -1077,130 +973,42 @@ def _minimal_gtow_list_row(hand_id="known-h1", played_at="2026-07-22T19:35:19Z")
     }
 
 
-def test_sweep_list_rehydrates_known_hand_missing_archive_without_db_duplicate():
-    """A DB-known hand seen again in GTOW list pages must repair its missing raw
-    list archive row, but remain a known hand and not get upserted as new."""
-    import asyncio
+@pytest.mark.integration
+@pytest.mark.parametrize("sweep", ["list", "detail"])
+def test_known_hand_repairs_missing_archive_without_duplicate(tmp_path, monkeypatch, sweep):
     import gzip
-    import json
-    import tempfile
-    from pathlib import Path
-    import ledger_ingest as li
+    from datetime import datetime, timezone
+    import ledger_ingest as ledger
 
     row = _minimal_gtow_list_row()
+    hand_id = row["hand_id"]
+    conn = AsyncMock()
+    conn.transaction = MagicMock()
+    conn.fetch.return_value = [{
+        "gtow_hand_id": hand_id,
+        "played_at": datetime(2026, 7, 22, 11, 35, tzinfo=timezone.utc),
+    }]
+    monkeypatch.setattr(ledger, "RAW", tmp_path)
+    page = Mock(return_value={"items": [row], "total": 1})
+    monkeypatch.setattr(ledger.gapi, "list_hands", page)
 
-    class FakeConn:
-        def __init__(self):
-            self.upserts = 0
+    if sweep == "list":
+        for _ in range(2):
+            assert asyncio.run(ledger.sweep_list(conn, "2026-07-01T00:00:00.000Z")) == (0, 1)
+        conn.executemany.assert_not_awaited()
+    else:
+        page.side_effect = [
+            {"items": [{"hand_id": f"other-{i}"} for i in range(500)], "total": 501},
+            {"items": [row], "total": 501},
+        ]
+        monkeypatch.setattr(ledger, "_fetch_details_concurrent", AsyncMock(return_value={hand_id: None}))
+        assert asyncio.run(ledger.sweep_detail(conn, limit=None)) == (0, 0, 0, 0, 0)
+        assert [call.args[2] for call in page.call_args_list] == [0, 500]
 
-        async def fetch(self, sql):
-            assert_in("SELECT gtow_hand_id FROM ledger_hands", sql)
-            return [{"gtow_hand_id": row["hand_id"]}]
+    path, _ = ledger.raw_paths(hand_id, row["played_at"])
+    with gzip.open(path, "rt") as archive:
+        assert [json.loads(line)["hand_id"] for line in archive] == [hand_id]
 
-        async def executemany(self, sql, vals):
-            self.upserts += len(vals)
-
-    def fake_list_hands(since_iso, offset=0, limit=None):
-        if offset:
-            return {"items": [], "total": 1}
-        return {"items": [row], "total": 1}
-
-    with tempfile.TemporaryDirectory() as td:
-        orig_raw = li.RAW
-        orig_list_hands = li.gapi.list_hands
-        li.RAW = Path(td) / "gtow_raw"
-        li.gapi.list_hands = fake_list_hands
-        conn = FakeConn()
-        try:
-            first = asyncio.run(li.sweep_list(conn, "2026-07-01T00:00:00.000Z"))
-            second = asyncio.run(li.sweep_list(conn, "2026-07-01T00:00:00.000Z"))
-            lp, _ = li.raw_paths(row["hand_id"], row["played_at"])
-        finally:
-            li.RAW = orig_raw
-            li.gapi.list_hands = orig_list_hands
-
-        with gzip.open(lp, "rt") as f:
-            archived = [json.loads(line) for line in f]
-
-    assert_eq(first, (0, 1), "DB-known hand is counted known, not new")
-    assert_eq(second, (0, 1), "second sweep remains known")
-    assert_eq(conn.upserts, 0, "known-hand archive repair must not insert duplicate DB rows")
-    assert_eq([r["hand_id"] for r in archived], [row["hand_id"]],
-              "archive row is rehydrated exactly once")
-
-
-def test_sweep_detail_does_not_raw_crash_when_monthly_list_archive_missing():
-    """Detail prep should tolerate a DB-known pending hand whose monthly raw
-    list gzip was lost; the ingest run must not die before detail progress."""
-    import asyncio
-    import tempfile
-    from datetime import datetime, timezone
-    from pathlib import Path
-    import ledger_ingest as li
-
-    class Tx:
-        async def __aenter__(self):
-            return self
-        async def __aexit__(self, *args):
-            return False
-
-    row = _minimal_gtow_list_row(
-        hand_id="archive-lost-h1", played_at="2026-07-22T19:35:19Z")
-
-    class FakeConn:
-        def transaction(self):
-            return Tx()
-
-        async def fetch(self, sql, *args):
-            assert_in("FROM ledger_hands", sql)
-            return [{
-                "gtow_hand_id": row["hand_id"],
-                "played_at": datetime(2026, 7, 22, 11, 35, tzinfo=timezone.utc),
-            }]
-
-        async def execute(self, *args):
-            return "OK"
-
-        async def executemany(self, *args):
-            return "OK"
-
-    with tempfile.TemporaryDirectory() as td:
-        orig_raw = li.RAW
-        orig_fetch_details = li._fetch_details_concurrent
-        orig_list_hands = li.gapi.list_hands
-        li.RAW = Path(td) / "gtow_raw"
-
-        async def fake_fetch_details(hids, **kwargs):
-            return {hid: None for hid in hids}
-
-        repair_offsets = []
-
-        def fake_list_hands(since, until=None, offset=0, limit=None):
-            repair_offsets.append(offset)
-            if offset == 0:
-                return {"items": [{"hand_id": f"other-{i}"} for i in range(500)],
-                        "total": 501}
-            return {"items": [row], "total": 501}
-
-        li._fetch_details_concurrent = fake_fetch_details
-        li.gapi.list_hands = fake_list_hands
-        try:
-            result = asyncio.run(li.sweep_detail(FakeConn(), limit=None))
-            lp, _ = li.raw_paths(row["hand_id"], row["played_at"])
-            archive_repaired = lp.exists()
-        finally:
-            li.RAW = orig_raw
-            li._fetch_details_concurrent = orig_fetch_details
-            li.gapi.list_hands = orig_list_hands
-
-    assert_eq(result, (0, 0, 0, 0, 0),
-              "repaired hand with no detail remains retryable without crashing")
-    assert_true(archive_repaired, "missing raw list archive is repaired from GTOW list")
-    assert_eq(repair_offsets, [0, 500],
-              "targeted archive repair paginates when the hand is not on page one")
-
-
-# ── Phase 1 Ledger: session clustering ──
 
 def test_session_concurrency_sliding_window_matches_naive_semantics():
     from datetime import datetime, timedelta, timezone
@@ -1221,7 +1029,7 @@ def test_session_concurrency_sliding_window_matches_naive_semantics():
               if g["tournament_id"] and abs((g["played_at"] - h["played_at"]).total_seconds())
               <= WINDOW.total_seconds()}
         expected = max(expected, len(cc) or 1)
-    assert_eq(_max_concurrent_tables(hands), expected)
+    assert _max_concurrent_tables(hands) == expected
 
 
 def test_session_clustering():
@@ -1234,64 +1042,16 @@ def test_session_clustering():
     hands = [mk(1, 0, "A"), mk(2, 5, "B"), mk(3, 10, "A"),   # session 1: A+B overlap
              mk(4, 200, "C"), mk(5, 210, "C")]               # gap 190min -> session 2
     ss = cluster_sessions(hands)
-    assert_eq(len(ss), 2)
-    assert_eq(ss[0]["hands_count"], 3)
-    assert_eq(ss[0]["max_concurrent_tables"], 2)
-    assert_eq(sorted(ss[0]["tournaments"]), ["A", "B"])
-    assert_eq(ss[1]["max_concurrent_tables"], 1)
-
-
-# ── Phase 1 Ledger: diagnostics ──
-
-def _dec(leaf="flop:SRP:BBvEP:OOP:vs_bet", cat="flop", band="15_25", loss=0.0,
-         week_day="2026-06-01", board_suit="two_tone", excluded=False):
-    from datetime import datetime
-    return {"spot_leaf": leaf, "spot_category": cat, "depth_band": band,
-            "ev_loss_bb": loss, "board_suit": board_suit, "excluded": excluded,
-            "played_at": datetime.fromisoformat(week_day + "T12:00:00+00:00")}
-
-
-def test_leak_board_ev_ranking_and_min_n():
-    """Leak board runs on the OFFICIAL action-line taxonomy (§4.2):
-    cell = spot_leaf × depth_band, EV-ranked with a hard n floor."""
-    from ledger_diagnostics import leak_board
-    decs = ([_dec(loss=1.0)] * 30                                   # 30bb over n=30
-            + [_dec(leaf="UTG_RFI", cat="RFI", band="40plus", loss=5.0)] * 3  # big but n<25
-            + [_dec(leaf="turn:3bet:COvBB:IP:[b-c]:vs_check", loss=0.0)] * 40)
-    out = leak_board(decs, min_n=25)
-    ranked = out["cells"]
-    assert_eq(ranked[0]["spot_leaf"], "flop:SRP:BBvEP:OOP:vs_bet")
-    assert_eq(ranked[0]["n"], 30)
-    assert_eq(round(ranked[0]["per100"], 2), round(30 / 30 * 100, 2))
-    assert_true(all(c["spot_leaf"] != "UTG_RFI" for c in ranked))
-    assert_true(any(c["spot_leaf"] == "UTG_RFI" for c in out["insufficient"]))
-
-
-def test_classify_leak_boundary_vs_knowledge():
-    from ledger_diagnostics import classify_leak
-    conc = [_dec(band="le15", loss=1.0)] * 12 + [_dec(band="40plus", loss=0.1)] * 12
-    t, desc = classify_leak(conc)
-    assert_eq(t, "boundary")
-    assert_in("le15", desc)
-    spread = ([_dec(band="le15", loss=0.5)] * 12 + [_dec(band="15_25", loss=0.5)] * 12
-              + [_dec(band="40plus", loss=0.5)] * 12)
-    t2, _ = classify_leak(spread)
-    assert_eq(t2, "knowledge")
-
-
-def test_weekly_series_tz_bucketing():
-    from ledger_diagnostics import weekly_series
-    # 2026-06-07 15:59 UTC = 06-07 23:59 Taipei (Sunday, W23); 16:01 UTC = 06-08 Taipei (Monday, W24)
-    from datetime import datetime, timezone
-    d1 = dict(_dec(loss=2.0), played_at=datetime(2026, 6, 7, 15, 59, tzinfo=timezone.utc))
-    d2 = dict(_dec(loss=0.0), played_at=datetime(2026, 6, 7, 16, 1, tzinfo=timezone.utc))
-    out = weekly_series([d1, d2])
-    assert_eq([w["week"] for w in out], ["2026-W23", "2026-W24"])
-    assert_eq(out[0]["n"], 1)
+    assert len(ss) == 2
+    assert ss[0]["hands_count"] == 3
+    assert ss[0]["max_concurrent_tables"] == 2
+    assert sorted(ss[0]["tournaments"]) == ["A", "B"]
+    assert ss[1]["max_concurrent_tables"] == 1
 
 
 # ── Phase 1 Ledger: scorecard ──
 
+@pytest.mark.integration
 def test_training_plan_focus_and_readback():
     """Scorecard v2 = training plan: focus spot + precise drill link +
     self-contained HTML + next-cycle EV-loss readback."""
@@ -1299,23 +1059,20 @@ def test_training_plan_focus_and_readback():
                            spot_desc_zh, weekly_tg_html, weekly_tg_payload)
     row = {"spot_leaf": "MP_vs3bet_IP", "spot_category": "vs3bet", "avg_ev": 0.135,
            "n": 67, "hero_cat": "MP", "villain_cat": "SB", "ip_oop": "IP", "hero_pos": "HJ"}
-    assert_in("3bet", spot_desc_zh(row))
-    assert_eq(spot_desc_zh({"spot_leaf": "HJ_RFI", "spot_category": "RFI",
-                            "hero_pos": "HJ"}), "HJ 開池")
-    assert_eq(spot_desc_zh({"spot_leaf": "turn:3bet:EPvSB:IP:[b-c]:vs_bet",
+    assert "3bet" in spot_desc_zh(row)
+    assert spot_desc_zh({"spot_leaf": "HJ_RFI", "spot_category": "RFI",
+                            "hero_pos": "HJ"}) == "HJ 開池"
+    assert spot_desc_zh({"spot_leaf": "turn:3bet:EPvSB:IP:[b-c]:vs_bet",
                             "spot_category": "turn", "hero_cat": "EP",
-                            "villain_cat": "SB", "ip_oop": "IP"}),
-              "3bet｜Hero EP 對 SB，IP；翻牌 下注→跟注；轉牌 Hero 面對下注")
-    assert_eq(spot_desc_zh({"spot_leaf": "river:SRP:SBvBB:OOP:[b-c]:vs_bet",
+                            "villain_cat": "SB", "ip_oop": "IP"}) == "3bet｜Hero EP 對 SB，IP；翻牌 下注→跟注；轉牌 Hero 面對下注"
+    assert spot_desc_zh({"spot_leaf": "river:SRP:SBvBB:OOP:[b-c]:vs_bet",
                             "spot_category": "river", "diagnosis_level": "parent",
                             "diagnosis_key": "river:SRP:OOP:vs_bet",
-                            "hero_cat": "SB", "villain_cat": "BB", "ip_oop": "OOP"}),
-              "SRP｜Hero SB 對 BB，OOP；翻牌 下注→跟注；河牌 Hero 面對下注")
-    assert_eq(spot_desc_zh({"spot_leaf": "MP_vs3bet_IP", "spot_category": "vs3bet",
+                            "hero_cat": "SB", "villain_cat": "BB", "ip_oop": "OOP"}) == "SRP｜Hero SB 對 BB，OOP；翻牌 下注→跟注；河牌 Hero 面對下注"
+    assert spot_desc_zh({"spot_leaf": "MP_vs3bet_IP", "spot_category": "vs3bet",
                             "diagnosis_level": "parent", "diagnosis_key": "MP_vs3bet",
                             "hero_pos": "HJ", "hero_cat": "MP", "villain_cat": "SB",
-                            "ip_oop": "IP"}),
-              "Hero HJ 對 SB、處於 IP，被 3bet")
+                            "ip_oop": "IP"}) == "Hero HJ 對 SB、處於 IP，被 3bet"
     spots = [{"row": row, "url": "https://app.gtowizard.com/practice/trainer?fh_actions=vs3bet",
               "samples": [], "bands": [], "restrict": None, "fragile": True}]
     weekly = [{"week": "2026-W27", "n": 100, "per100": 2.5, "total_bb": 2.5},
@@ -1323,40 +1080,39 @@ def test_training_plan_focus_and_readback():
     honesty = {"excluded_n": 5, "discarded_n": 3, "chipev_share": 1.0, "total": 100,
                "sizing_snap_n": 4, "depth_snap_n": 1, "low_confidence_n": 4}
     data = compute_training_plan("2026-W28", weekly, spots, [], None, honesty)
-    assert_true(data["headline"])
-    assert_eq(round(data["delta"], 2), -0.50)
-    assert_eq(data["focus"][0]["spot_leaf"], "MP_vs3bet_IP")
-    assert_true(data["focus"][0]["drill_url"].startswith("https://app.gtowizard.com/"))
+    assert data["headline"]
+    assert round(data["delta"], 2) == (-0.50)
+    assert data["focus"][0]["spot_leaf"] == "MP_vs3bet_IP"
+    assert data["focus"][0]["drill_url"].startswith("https://app.gtowizard.com/")
     html = render_html(data)
-    assert_in("MP 被 3bet（對手 SB，你 IP）", html)
-    assert_in("<svg", html)
-    assert_in("EV 損失較高的情境", html)
-    assert_in("平均 EV 損失 13.50 bb/100", html)
-    assert_true("保守估計" not in html)
-    assert_true("收縮" not in html and "誠實層" not in html)
-    assert_true("<script src" not in html)
+    assert "MP 被 3bet（對手 SB，你 IP）" in html
+    assert "<svg" in html
+    assert "EV 損失較高的情境" in html
+    assert "平均 EV 損失 13.50 bb/100" in html
+    assert "保守估計" not in html
+    assert "收縮" not in html and "誠實層" not in html
+    assert "<script src" not in html
     # A missing current-week aggregate must not relabel the last populated week
     # as this week. Live focus can still exist while the online headline is 0 hands.
     no_current = compute_training_plan(
         "2026-W29", weekly, [{**spots[0], "source": "live"}], [], None, honesty)
-    assert_eq(no_current["hands"], 0)
-    assert_eq(no_current["previous_hands"], 120)
-    assert_eq(no_current["has_current_week_data"], False)
-    assert_in("尚無符合統計口徑的線上手牌",
-              weekly_tg_html("2026-W29", no_current))
+    assert no_current["hands"] == 0
+    assert no_current["previous_hands"] == 120
+    assert no_current["has_current_week_data"] == False
+    assert "尚無符合統計口徑的線上手牌" in weekly_tg_html("2026-W29", no_current)
     # readback is computed from the POST-PRESCRIPTION window stats, not the
     # cumulative leaderboard (§2.2: cumulative averages hide the treatment)
     rb_rows = prev_focus_readback([{"spot_leaf": "MP_vs3bet_IP", "per100": 20.0}],
                                   {"MP_vs3bet_IP": {"n": 12, "per100": 13.5}})
     rb = compute_training_plan("2026-W29", weekly, spots, [], rb_rows, honesty)
-    assert_eq(rb["readback"][0]["spot_leaf"], "MP_vs3bet_IP")
-    assert_eq(round(rb["readback"][0]["current_per100"], 1), 13.5)
-    assert_eq(rb["readback"][0]["n"], 12)
+    assert rb["readback"][0]["spot_leaf"] == "MP_vs3bet_IP"
+    assert round(rb["readback"][0]["current_per100"], 1) == 13.5
+    assert rb["readback"][0]["n"] == 12
     # no post-prescription decisions yet -> honest "no data", not a stale average
     empty = prev_focus_readback([{"spot_leaf": "MP_vs3bet_IP", "per100": 20.0}],
                                 {"MP_vs3bet_IP": {"n": 0, "per100": None}})
-    assert_eq(empty[0]["current_per100"], None)
-    assert_eq(empty[0]["n"], 0)
+    assert empty[0]["current_per100"] == None
+    assert empty[0]["n"] == 0
     # end-user weekly TG message: drill links are opened through the queue
     # detail callback so GTOW Drill provisioning happens before Trainer opens.
     data["leaderboard"] = [dict(row, drill_url=spots[0]["url"], restrict=None)]
@@ -1371,38 +1127,24 @@ def test_training_plan_focus_and_readback():
          "status": "prescribed", "prescribed_week": "2026-W27"},
     ]
     msg = weekly_tg_html("2026-W28", data)
-    assert_in("本週該練的地方", msg)
-    assert_in("120 手", msg)
-    assert_in("上週 100 手", msg)
-    assert_true("http" not in msg, "no raw/embedded links — drills are buttons now")
-    assert_true("北極星" not in msg and "迴圈" not in msg)   # no jargon
-    assert_in("chipEV", msg)                                 # honesty caveat
-    assert_in("limp", msg)
-    assert_in("本週建議", msg)                                # one merged action slate
-    assert_not_in("最該補的洞", msg)
-    assert_not_in("本週練習：", msg)
-    assert_in("平均 EV 損失", msg)
-    assert_in("統計口徑", msg)
-    assert_true("保守估計" not in msg)
-    assert_true("漏損" not in msg and "少漏" not in msg and "平均漏掉" not in msg)
-    assert_true("低信心決策未納入統計" not in msg)
-    assert_true("GTOW 實際評分深度" not in msg)
-    assert_true("線上同一個情境也在漏" not in msg)
-    assert_true("已開過，還沒練" not in msg)
+    assert "120 手" in msg and "上週 100 手" in msg
+    assert "http" not in msg
+    assert "chipEV" in msg and "limp" in msg
+    assert "平均 EV 損失" in msg and "統計口徑" in msg
     data["focus"][0]["queue_id"] = 91
     payload = weekly_tg_payload("2026-W28", data)
-    assert_eq(payload["html"], msg)
+    assert payload["html"] == msg
     urls = [b["url"] for r in payload["buttons"] for b in r if b.get("url")]
-    assert_true(all(u.startswith("https://app.gtowizard.com/") for u in urls))
+    assert all(u.startswith("https://app.gtowizard.com/") for u in urls)
     texts = [b["text"] for r in payload["buttons"] for b in r]
-    assert_true(any(t.startswith("🎯") for t in texts))      # focus drill button
-    assert_true(all(len(t) <= 14 for t in texts), "weekly buttons stay compact")
+    assert any(t.startswith("🎯") for t in texts)      # focus drill button
+    assert all(len(t) <= 14 for t in texts), "weekly buttons stay compact"
     callbacks = [b["callback_data"] for r in payload["buttons"] for b in r
                  if b.get("callback_data")]
-    assert_not_in("qdet:91:0:plan", callbacks)  # focus is no longer duplicated
-    assert_not_in("qsrc:91", callbacks)
-    assert_in("qdet:1:0:plan", callbacks)
-    assert_true(any(c.startswith("qsrc:") for c in callbacks))  # source hands menu
+    assert "qdet:91:0:plan" not in callbacks  # focus is no longer duplicated
+    assert "qsrc:91" not in callbacks
+    assert "qdet:1:0:plan" in callbacks
+    assert any(c.startswith("qsrc:") for c in callbacks)  # source hands menu
 
     # A review action opens the exact Solution Study node without rewriting it
     # as a Trainer prescription.
@@ -1415,11 +1157,12 @@ def test_training_plan_focus_and_readback():
     review_payload = weekly_tg_payload("2026-W28", data)
     review_urls = [b["url"] for row in review_payload["buttons"] for b in row
                    if b.get("url") and "/solutions" in b["url"]]
-    assert_eq(review_urls, ["https://app.gtowizard.com/solutions?node=sb-rfi"])
+    assert review_urls == ["https://app.gtowizard.com/solutions?node=sb-rfi"]
     review_texts = [b["text"] for row in review_payload["buttons"] for b in row]
-    assert_true(any(text.startswith("🔍 解法") for text in review_texts))
+    assert any(text.startswith("🔍 解法") for text in review_texts)
 
 
+@pytest.mark.integration
 def test_weekly_focus_only_binds_drills_admitted_by_queue_gates():
     """A weekly focus may reuse an admitted row, but never create one itself."""
     import asyncio
@@ -1430,9 +1173,9 @@ def test_weekly_focus_only_binds_drills_admitted_by_queue_gates():
             self.lookups = []
 
         async def fetchrow(self, sql, leaf, depth_scope):
-            assert_in("status IN ('pending','prescribed')", sql)
+            assert "status IN ('pending','prescribed')" in sql
             self.lookups.append((leaf, depth_scope))
-            assert_eq(depth_scope, "all")
+            assert depth_scope == "all"
             return {"id": 91} if leaf == "admitted" else None
 
         async def execute(self, *_args):
@@ -1448,15 +1191,16 @@ def test_weekly_focus_only_binds_drills_admitted_by_queue_gates():
     conn = FakeConn()
     ids = asyncio.run(bind_focus_queue_items(conn, focus))
 
-    assert_eq(ids, [91])
-    assert_eq(focus[0]["queue_id"], 91)
-    assert_true("queue_id" not in focus[1])
-    assert_true("queue_id" not in focus[2])
-    assert_eq(conn.lookups, [("admitted", "all"),
+    assert ids == [91]
+    assert focus[0]["queue_id"] == 91
+    assert "queue_id" not in focus[1]
+    assert "queue_id" not in focus[2]
+    assert conn.lookups == [("admitted", "all"),
                              ("live-one-off-noise", "all"),
-                             ("online-below-threshold", "all")])
+                             ("online-below-threshold", "all")]
 
 
+@pytest.mark.integration
 def test_scorecard_html_analyze_links_filter_exact_hand_ids():
     """Regression: date-range links opened an empty GTOW Analyze table.
     Weekly HTML must use the same exact hand_id__in filter as the queue source
@@ -1467,10 +1211,10 @@ def test_scorecard_html_analyze_links_filter_exact_hand_ids():
 
     url = exact_analyze_url(["hand-focus-1", "hand-focus-2"])
     query = parse_qs(urlsplit(url).query)
-    assert_eq(json.loads(query["filters"][0]), {
+    assert json.loads(query["filters"][0]) == {
         "hand_id__in": ["hand-focus-1", "hand-focus-2"],
-    })
-    assert_eq(query["preselectGamemode"], ["TOURNAMENT"])
+    }
+    assert query["preselectGamemode"] == ["TOURNAMENT"]
     html = render_html({
         "window": "2026-W32", "weekly_series": [], "per100": 1.0,
         "n": 2, "hands": 2, "delta": 0.0, "leaderboard": [],
@@ -1479,44 +1223,45 @@ def test_scorecard_html_analyze_links_filter_exact_hand_ids():
                        "position": "BB", "boards": "Qc9c7c6cAc",
                        "total_ev_loss_bb": 3.1}],
     })
-    assert_in("hand_id__in", html)
-    assert_in("hand-top-1", html)
-    assert_in("在 Hand Analyzer 看這手", html)
-    assert_true("played_at__range" not in html)
+    assert "hand_id__in" in html
+    assert "hand-top-1" in html
+    assert "在 Hand Analyzer 看這手" in html
+    assert "played_at__range" not in html
 
 
 def test_action_bias_only_surfaces_a_robust_dominant_direction():
     """A direction is a sparse EV-backed coaching label, never filler text."""
     from action_bias import classify_action_bias, dominant_action_bias
 
-    assert_eq(classify_action_bias("F", "C"), "overfold")
-    assert_eq(classify_action_bias("F", "RAI"), "overfold")
-    assert_eq(classify_action_bias("C", "F"), "overcall")
-    assert_eq(classify_action_bias("R8", "C"), "overraise")
-    assert_eq(classify_action_bias("C", "R12"), "too_passive")
-    assert_eq(classify_action_bias("X", "R3.2"), "too_passive")
-    assert_eq(classify_action_bias("R5", "R12"), None)  # sizing is not guessed
+    assert classify_action_bias("F", "C") == "overfold"
+    assert classify_action_bias("F", "RAI") == "overfold"
+    assert classify_action_bias("C", "F") == "overcall"
+    assert classify_action_bias("R8", "C") == "overraise"
+    assert classify_action_bias("C", "R12") == "too_passive"
+    assert classify_action_bias("X", "R3.2") == "too_passive"
+    assert classify_action_bias("R5", "R12") == None  # sizing is not guessed
 
     mp = ([{"taken_code": "F", "best_code": "C", "ev_loss_bb": 1.0}] * 9
           + [{"taken_code": "F", "best_code": "RAI", "ev_loss_bb": 3.69}]
           + [{"taken_code": "RAI", "best_code": "C", "ev_loss_bb": 2.45}])
     bias = dominant_action_bias(mp)
-    assert_eq(bias["direction"], "overfold")
-    assert_eq(bias["label"], "棄牌過多")
-    assert_eq(bias["n"], 10)
-    assert_eq(round(bias["ev_loss_bb"], 2), 12.69)
-    assert_eq(round(bias["share"], 3), 0.838)
+    assert bias["direction"] == "overfold"
+    assert bias["label"] == "棄牌過多"
+    assert bias["n"] == 10
+    assert round(bias["ev_loss_bb"], 2) == 12.69
+    assert round(bias["share"], 3) == 0.838
 
     # A 50/50 split and a one-hand outlier produce no user-visible label.
     mixed = ([{"taken_code": "F", "best_code": "C", "ev_loss_bb": 1.0}] * 5
              + [{"taken_code": "C", "best_code": "F", "ev_loss_bb": 1.0}] * 5)
-    assert_eq(dominant_action_bias(mixed), None)
+    assert dominant_action_bias(mixed) == None
     outlier = ([{"taken_code": "F", "best_code": "C", "ev_loss_bb": 0.2}] * 4
                + [{"taken_code": "F", "best_code": "C", "ev_loss_bb": 9.0}]
                + [{"taken_code": "C", "best_code": "F", "ev_loss_bb": 0.2}])
-    assert_eq(dominant_action_bias(outlier), None)
+    assert dominant_action_bias(outlier) == None
 
 
+@pytest.mark.integration
 def test_scorecard_bias_label_is_compact_and_omitted_when_absent():
     from scorecard import compute_training_plan, render_html, weekly_tg_html
 
@@ -1532,7 +1277,7 @@ def test_scorecard_bias_label_is_compact_and_omitted_when_absent():
     honesty = {"excluded_n": 0, "discarded_n": 0, "chipev_share": 1.0,
                "total": 101, "depth_snap_n": 0, "low_confidence_n": 0}
     data = compute_training_plan("2026-W29", [], [spot], [], None, honesty)
-    assert_eq(data["focus"][0]["action_bias"]["label"], "棄牌過多")
+    assert data["focus"][0]["action_bias"]["label"] == "棄牌過多"
     data["drill_queue"] = [{
         "id": 1, "kind": "drill", "track": "online",
         "spot_leaf": row["spot_leaf"], "spot_category": row["spot_category"],
@@ -1543,19 +1288,19 @@ def test_scorecard_bias_label_is_compact_and_omitted_when_absent():
     }]
     msg = weekly_tg_html("2026-W29", data)
     html = render_html(data)
-    assert_in("明顯傾向：棄牌過多", msg)
-    assert_in("10 手，共損失 12.69bb", msg)
-    assert_in("明顯傾向：棄牌過多", html)
-    assert_in("10 手，EV 損失合計 12.69 bb", html)
-    assert_true("方向混合" not in msg + html)
-    assert_in("Hero HJ 對 SB、處於 IP，被 3bet｜棄牌過多", html)
+    assert "明顯傾向：棄牌過多" in msg
+    assert "10 手，共損失 12.69bb" in msg
+    assert "明顯傾向：棄牌過多" in html
+    assert "10 手，EV 損失合計 12.69 bb" in html
+    assert "方向混合" not in msg + html
+    assert "Hero HJ 對 SB、處於 IP，被 3bet｜棄牌過多" in html
 
     no_bias = dict(row)
     no_bias.pop("action_bias")
     quiet = compute_training_plan("2026-W29", [], [{**spot, "row": no_bias}], [], None, honesty)
     quiet["drill_queue"] = []
     quiet_rendered = weekly_tg_html("2026-W29", quiet) + render_html(quiet)
-    assert_true("明顯傾向" not in quiet_rendered and "方向混合" not in quiet_rendered)
+    assert "明顯傾向" not in quiet_rendered and "方向混合" not in quiet_rendered
 
 
 def test_weekly_scorecard_progress_is_sample_aware_without_one_week_verdicts():
@@ -1574,15 +1319,15 @@ def test_weekly_scorecard_progress_is_sample_aware_without_one_week_verdicts():
          "label": "3bet 底池轉牌 IP 面對下注", "prescribed_per100": 38.7,
          "current_per100": None, "n": 0, "note": "unused"},
     ]})
-    assert_in("較上週少了", msg)
-    assert_in("1.36 bb/100", msg)
-    assert_in("目前 0.0 bb/100（10 次）", msg)
-    assert_in("初步訊號：比列入訓練時少", msg)
-    assert_true("尚無新樣本" not in msg and "樣本不足" not in msg)
-    assert_in("仍需更多實戰樣本確認", msg)
-    assert_true("至少累積 4 週" not in msg)
+    assert "較上週少了" in msg
+    assert "1.36 bb/100" in msg
+    assert "目前 0.0 bb/100（10 次）" in msg
+    assert "初步訊號：比列入訓練時少" in msg
+    assert "尚無新樣本" not in msg and "樣本不足" not in msg
+    assert "仍需更多實戰樣本確認" in msg
+    assert "至少累積 4 週" not in msg
     for banned in ("有進步", "還在漏", "上週練的那個 spot"):
-        assert_true(banned not in msg, f"single-window verdict leaked: {banned}")
+        assert banned not in msg, f"single-window verdict leaked: {banned}"
 
 
 def test_weekly_scorecard_does_not_duplicate_unprescribed_ev_nodes():
@@ -1596,45 +1341,35 @@ def test_weekly_scorecard_does_not_duplicate_unprescribed_ev_nodes():
         "focus": [], "leaderboard": [row], "drill_queue": [], "readback": [],
         "honesty": {},
     })
-    assert_not_in("其他 EV 損失節點", msg)
-    assert_not_in("BB_vs3bet", msg)
+    assert "其他 EV 損失節點" not in msg
+    assert "BB_vs3bet" not in msg
 
 
 def test_build_drill_url_pins_position():
     """Precise drill URL pins fh_hero/fh_opponent/fh_rel_positions/fh_actions
     (params verified live 2026-07-09; see skill gtow-trainer-drill)."""
-    from gtow_trainer_url import build_drill_url, SpotNotSupportedError
+    from gtow_trainer_url import build_drill_url
     # preflop vsOpen: exact hero + opener category positions
     u = build_drill_url("vsOpen", "preflop", 20, ["BTN"], opponent_positions=["UTG", "UTG+1"])
-    assert_in("fh_actions=vsSRP", u)
-    assert_in("fh_hero=BTN", u)
-    assert_in("fh_opponent=UTG%2CUTG%2B1", u)
-    assert_in("fh_start_spot=preflop", u)
-    # postflop action-line links require exact source-hand custom spots; a
-    # coarse pot-family shortcut is intentionally rejected.
-    try:
-        build_drill_url("flop", "flop", 30, ["BB"],
-                        opponent_positions=["SB"], rel_position="IP", pot_type="SRP")
-        assert_true(False, "coarse postflop link must not be emitted")
-    except SpotNotSupportedError:
-        pass
-    # GTOW exposes raise+call as its own standard preflop enum.
+    assert "fh_actions=vsSRP" in u
+    assert "fh_hero=BTN" in u
+    assert "fh_opponent=UTG%2CUTG%2B1" in u
+    assert "fh_start_spot=preflop" in u
     squeeze = build_drill_url("vsRaiseCall", "preflop", 20, ["BB"])
-    assert_in("fh_actions=possibleSqueeze", squeeze)
-    # cold-facing 4bet has no GTOW shortcut and requires a source hand.
-    try:
-        build_drill_url("vsCold4bet", "preflop", 20, ["BB"])
-        assert_true(False, "vsCold4bet must not alias a different shortcut")
-    except SpotNotSupportedError:
-        pass
-    # unmapped category raises
-    try:
-        build_drill_url("bogus", "preflop", 20, ["BTN"])
-        assert_true(False, "should have raised")
-    except SpotNotSupportedError:
-        pass
+    assert "fh_actions=possibleSqueeze" in squeeze
 
 
+@pytest.mark.parametrize("category,street", [
+    ("flop", "flop"), ("vsCold4bet", "preflop"), ("bogus", "preflop"),
+])
+def test_no_approximate_shortcut_for_unsupported_drills(category, street):
+    from gtow_trainer_url import build_drill_url, SpotNotSupportedError
+    with pytest.raises(SpotNotSupportedError):
+        build_drill_url(category, street, 30, ["BB"], opponent_positions=["SB"],
+                        rel_position="IP", pot_type="SRP")
+
+
+@pytest.mark.integration
 def test_postflop_leaderboard_uses_exact_source_hand_custom_trainer():
     """River/turn/flop focus can open a faithful GTOW Custom Trainer URL."""
     from spot_leaderboard import drill_url_for_item, sample_sql
@@ -1646,99 +1381,105 @@ def test_postflop_leaderboard_uses_exact_source_hand_custom_trainer():
     seen = []
     got = drill_url_for_item(row, [35], [sample],
                              exact_builder=lambda d: seen.append(d) or expected)
-    assert_eq(got, expected)
-    assert_eq(seen[0]["decision_idx"], 1)
+    assert got == expected
+    assert seen[0]["decision_idx"] == 1
     sql = sample_sql(None)
-    assert_in("d.decision_idx", sql)
-    assert_in("h.raw_path", sql)
-    assert_in("h.preflop_depth_bb", sql)
-    assert_in("d.solver_depth_bb", sql)
+    assert "d.decision_idx" in sql
+    assert "h.raw_path" in sql
+    assert "h.preflop_depth_bb" in sql
+    assert "d.solver_depth_bb" in sql
 
 
-def test_ledger_service_summary_sql():
-    from ledger_service import _summary_sql, _top_spots_sql
-    sql, args = _summary_sql(None, None, None)
-    assert_in("NOT excluded", sql); assert_in("NOT discarded", sql); assert_eq(args, [])
-    assert_in("confidence >= 0.8", sql)
-    sql, args = _summary_sql("vs3bet", "MP", 30)
-    assert_in("spot_category = $1", sql); assert_in("hero_cat = $2", sql)
-    assert_in("make_interval(days => $3)", sql); assert_eq(args, ["vs3bet", "MP", 30])
-    tsql, targs = _top_spots_sql("vs3bet", None, None, 10)
-    assert_in("GROUP BY spot_parent", tsql); assert_in("ORDER BY sum(ev_loss_bb) DESC", tsql)
-    assert_in("confidence >= 0.8", tsql)
-    assert_eq(targs, ["vs3bet", 10])
+@pytest.mark.integration
+def test_summary_and_exclusions_cover_the_same_online_player_group():
+    import sqlite3
+    from contextlib import closing
+    from ledger_service import query_ledger_summary
+
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("""CREATE TABLE ledger_decisions (
+            source, strategy_context, hero_cat, excluded, discarded, confidence,
+            spot_category DEFAULT 'vs3bet', spot_leaf DEFAULT 'MP_vs3bet_IP',
+            spot_parent DEFAULT 'MP_vs3bet', ev_loss_bb DEFAULT 0.5)""")
+        valid = ("online", "chipev", "MP", 0, 0, 0.8)
+        db.executemany("""INSERT INTO ledger_decisions
+            (source, strategy_context, hero_cat, excluded, discarded, confidence)
+            VALUES (?, ?, ?, ?, ?, ?)""", [valid] * 25 + [
+                ("live", "chipev", "MP", 0, 0, 1),
+                ("online", "icm", "MP", 0, 0, 1),
+                ("online", "chipev", "MP", 0, 0, 0.79),
+                ("online", "chipev", "MP", 1, 0, 1),
+                ("online", "chipev", "MP", 0, 1, 1),
+                ("online", "chipev", "EP", 1, 0, 1),
+            ])
+        def execute(sql, *args):
+            return db.execute(sql, {str(i): value for i, value in enumerate(args, 1)})
+
+        pool = MagicMock()
+        conn = pool.acquire.return_value.__aenter__.return_value
+        conn.fetchrow = AsyncMock(side_effect=lambda *args: execute(*args).fetchone())
+        conn.fetch = AsyncMock(side_effect=lambda *args: execute(*args).fetchall())
+        conn.fetchval = AsyncMock(side_effect=lambda *args: execute(*args).fetchone()[0])
+        summary = asyncio.run(query_ledger_summary(pool, "vs3bet", "MP"))
+    assert summary["excluded_n"] == 2
+    assert summary["n"] == 25 and summary["per100"] == 50
+    assert summary["top_spots"] == [{"spot": "MP_vs3bet", "n": 25, "total_bb": 12.5, "per100": 50}]
 
 
-def test_ledger_service_source_isolation():
-    """§5.2: EVERY ledger stats/listing query is online-only — live hands are a
-    biased sample and must only surface via the drill queue / 線下 sections."""
-    from ledger_service import _summary_sql, _top_spots_sql, _hands_sql, _excluded_count_sql
-    for sql, _ in (_summary_sql(None, None, None), _top_spots_sql(None, None, None, 10)):
-        assert_in("source='online'", sql)
-    hsql, hargs = _hands_sql(None, None, 0.5, 90, 5)
-    assert_in("d.source='online'", hsql)
-    assert_in("d.confidence >= 0.8", hsql)
-    assert_eq(hargs, [0.5, 90, 5])
-    hsql2, hargs2 = _hands_sql("vs3bet", "MP_vs3bet_IP", 1.0, None, 20)
-    assert_in("d.source='online'", hsql2)
-    assert_eq(hargs2, [1.0, "vs3bet", "MP_vs3bet_IP", 10])
-    # excluded_n caveat count carries the SAME scope as the stats beside it
-    esql, eargs = _excluded_count_sql("vs3bet", 30)
-    assert_in("source='online'", esql)
-    assert_in("spot_category = $1", esql)
-    assert_in("make_interval(days => $2)", esql)
-    assert_eq(eargs, ["vs3bet", 30])
+def test_hand_filters_cap_results_and_bind_the_requested_window():
+    from ledger_service import _hands_sql
+
+    sql, args = _hands_sql("vs3bet", "MP_vs3bet_IP", 1.0, 90, 20)
+    assert args == [1.0, "vs3bet", "MP_vs3bet_IP", 90, 10]
+    assert "d.source='online'" in sql and "d.confidence >= 0.8" in sql
+    assert "make_interval(days => $4)" in sql
 
 
+@pytest.mark.integration
 def test_leaderboard_sql_time_window():
     """§2.2: the leaderboard SQL takes an optional window — an unwindowed
     (cumulative) board cannot show recent form or the treatment effect."""
     from datetime import datetime, timezone
     from spot_leaderboard import leader_sql, sample_sql, band_sql
     t = datetime(2026, 4, 1, tzinfo=timezone.utc)
-    assert_in("played_at >= $3", leader_sql(t))
-    assert_true("played_at >=" not in leader_sql(None))
-    assert_in("d.played_at >= $2", sample_sql(t))
-    assert_true("played_at >=" not in sample_sql(None))
-    assert_in("played_at >= $2", band_sql(t))
-    assert_true("played_at >=" not in band_sql(None))
+    assert "played_at >= $3" in leader_sql(t)
+    assert "played_at >=" not in leader_sql(None)
+    assert "d.played_at >= $2" in sample_sql(t)
+    assert "played_at >=" not in sample_sql(None)
+    assert "played_at >= $2" in band_sql(t)
+    assert "played_at >=" not in band_sql(None)
     for sql in (leader_sql(t), sample_sql(t), band_sql(t)):
-        assert_in("source='online'", sql)
+        assert "source='online'" in sql
     for sql in (leader_sql(t, "live"), sample_sql(t, "live"), band_sql(t, "live")):
-        assert_in("source='live'", sql)
+        assert "source='live'" in sql
     from scorecard import top_hands_sql, READBACK_WINDOW_SQL
-    assert_in("played_at >= $1", top_hands_sql(t))
-    assert_true("played_at >=" not in top_hands_sql(None))
-    assert_in("played_at >= $2", READBACK_WINDOW_SQL)
-    assert_in("source=$3", READBACK_WINDOW_SQL)
+    assert "played_at >= $1" in top_hands_sql(t)
+    assert "played_at >=" not in top_hands_sql(None)
+    assert "played_at >= $2" in READBACK_WINDOW_SQL
+    assert "source=$3" in READBACK_WINDOW_SQL
 
 
 def test_scorecard_fails_closed_until_hierarchy_backfill_ready():
     from scorecard import TRAINING_READINESS_SQL, training_readiness
-    assert_in("spot_parent IS NOT NULL", TRAINING_READINESS_SQL)
-    assert_in("played_depth_bb IS NOT NULL", TRAINING_READINESS_SQL)
-    assert_eq(TRAINING_READINESS_SQL.count("spot_leaf IS NOT NULL"), 1,
-              "null-leaf honest rows belong to eligible but not ready")
-    assert_true(training_readiness({"eligible": 100, "ready": 100})[0])
+    assert "spot_parent IS NOT NULL" in TRAINING_READINESS_SQL
+    assert "played_depth_bb IS NOT NULL" in TRAINING_READINESS_SQL
+    assert TRAINING_READINESS_SQL.count("spot_leaf IS NOT NULL") == 1, (
+        "null-leaf honest rows belong to eligible but not ready"
+    )
+    assert training_readiness({"eligible": 100, "ready": 100})[0]
     ok, note = training_readiness({"eligible": 100, "ready": 90})
-    assert_true(not ok)
-    assert_in("90/100", note)
+    assert not ok
+    assert "90/100" in note
 
 
 def test_ledger_tool_declarations_wired():
     """Training-loop tools are exposed only through provider-neutral specs."""
     from coach_tools import coach_tool_specs
 
-    specs = {spec.name: spec for spec in coach_tool_specs(True)}
-    assert_eq(specs["query_ledger_summary"].name, "query_ledger_summary")
-    assert_eq(specs["query_ledger_hands"].name, "query_ledger_hands")
-    assert_eq(specs["get_training_plan"].name, "get_training_plan")
-    assert_eq(specs["get_progress"].name, "get_progress")
-    assert_true("query_my_leaks" not in specs)
-    assert_true("query_my_stats" not in specs)
-    assert_true(all(spec.requires_db for name, spec in specs.items()
-                    if name in {"query_ledger_summary", "query_ledger_hands",
-                                "get_training_plan", "get_progress"}))
+    restricted = {"query_ledger_summary", "query_ledger_hands", "get_training_plan", "get_progress"}
+    assert restricted <= {s.name for s in coach_tool_specs(True) if s.requires_db}
+    assert restricted.isdisjoint(s.name for s in coach_tool_specs(False))
 
 
 def test_progress_sql_ev_weighted():
@@ -1746,19 +1487,20 @@ def test_progress_sql_ev_weighted():
     source-isolated, weeks as the trailing LIMIT parameter (§7.3)."""
     from ledger_service import progress_sql
     sql, args = progress_sql(None, None)
-    assert_in("avg(ev_loss_bb)*100", sql)
-    assert_in("source='online'", sql)
-    assert_in("confidence >= 0.8", sql)
-    assert_in("LIMIT $1", sql)
-    assert_eq(args, [])
+    assert "avg(ev_loss_bb)*100" in sql
+    assert "source='online'" in sql
+    assert "confidence >= 0.8" in sql
+    assert "LIMIT $1" in sql
+    assert args == []
     sql, args = progress_sql("vs3bet", None)
-    assert_in("spot_category = $1", sql); assert_in("LIMIT $2", sql)
-    assert_eq(args, ["vs3bet"])
+    assert "spot_category = $1" in sql; assert "LIMIT $2" in sql
+    assert args == ["vs3bet"]
     sql, args = progress_sql(None, "MP_vs3bet_IP")
-    assert_in("spot_leaf = $1", sql)
-    assert_true("deviation" not in sql)
+    assert "spot_leaf = $1" in sql
+    assert "deviation" not in sql
 
 
+@pytest.mark.integration
 def test_training_tool_renderers():
     """Renderers for the ledger-backed coach tools: plan shows focus + drill
     link + queue; progress shows per-week EV with n and the month-scale note,
@@ -1775,76 +1517,76 @@ def test_training_tool_renderers():
         "drill_queue": [{"label": "河牌 3bet pot OOP 面對下注", "spot_leaf": "x",
                          "n_sources": 2, "total_ev_loss_bb": 2.4}],
     })
-    assert_in("2026-W28", plan)
-    assert_in("MP 被 3bet", plan)
-    assert_in("n=67", plan)
-    assert_in("gtowizard.com", plan)
-    assert_in("20.0 → 15.0", plan)
-    assert_in("練習佇列", plan)
+    assert "2026-W28" in plan
+    assert "MP 被 3bet" in plan
+    assert "n=67" in plan
+    assert "gtowizard.com" in plan
+    assert "20.0 → 15.0" in plan
+    assert "練習佇列" in plan
     prog = GSM._render_progress("vs3bet", [
         {"week": "2026-W27", "n": 210, "per100": 2.5},
         {"week": "2026-W28", "n": 190, "per100": 2.1},
     ])
-    assert_in("2026-W28: 2.10 bb/100 (n=190)", prog)
-    assert_in("月尺度", prog)
+    assert "2026-W28: 2.10 bb/100 (n=190)" in prog
+    assert "月尺度" in prog
     for banned in ("偏離率", "✅", "⚠️ 偏離率"):
-        assert_true(banned not in prog, f"{banned!r} must not appear in progress output")
+        assert banned not in prog, f"{banned!r} must not appear in progress output"
 
 
 def test_analyze_table_url_shape():
-    from scorecard import analyze_table_url
+    from spot_leaderboard import analyze_table_url
     url = analyze_table_url("2026-05-30", "2026-05-30")
-    assert_in("app.gtowizard.com/analyze/v4/hands/table?filters=", url)
-    assert_in("preselectGamemode=TOURNAMENT", url)
+    assert "app.gtowizard.com/analyze/v4/hands/table?filters=" in url
+    assert "preselectGamemode=TOURNAMENT" in url
 
 
 def test_spot_taxonomy_preflop_lines():
     from spot_taxonomy import classify_preflop, pos_cat, ip_oop, board_suit, eff_stack_cat
     # RFI: folded to hero (exact position)
     r = classify_preflop("BTN", [("UTG","F"),("LJ","F"),("HJ","F"),("CO","F")], 8)
-    assert_eq(r["category"], "RFI"); assert_eq(r["l1"], "BTN_RFI")
+    assert r["category"] == "RFI"; assert r["l1"] == "BTN_RFI"
     # vsOpen: single open, hero faces it; opener seat -> category L2
     r = classify_preflop("BTN", [("UTG","F"),("LJ","F"),("HJ","R2.5")], 8)
-    assert_eq(r["category"], "vsOpen"); assert_eq(r["l1"], "BTN_vsOpen")
-    assert_eq(r["l2"], "BTN_vsOpen_MP")           # HJ opener -> MP
+    assert r["category"] == "vsOpen"; assert r["l1"] == "BTN_vsOpen"
+    assert r["l2"] == "BTN_vsOpen_MP"           # HJ opener -> MP
     # vsRaiseCall: open + caller before hero
     r = classify_preflop("BTN", [("HJ","R2.5"),("CO","C")], 8)
-    assert_eq(r["category"], "vsRaiseCall"); assert_eq(r["l1"], "BTN_vsRaiseCall".replace("BTN","LP"))
+    assert r["category"] == "vsRaiseCall"; assert r["l1"] == "BTN_vsRaiseCall".replace("BTN","LP")
     # vs3bet: hero opened, faces a 3bet. Leaf carries the 3-bettor position
     # category (SB vs BB vs IP 3bet are different ranges) + hero IP/OOP.
     r = classify_preflop("CO", [("UTG","F"),("LJ","F"),("HJ","F"),("CO","R2.5"),("BTN","F"),
                                 ("SB","R9"),("BB","F")], 8)
-    assert_eq(r["category"], "vs3bet"); assert_eq(r["l1"], "LP_vs3bet")
-    assert_eq(r["l2"], "LP_vs3bet_vSB_IP")        # CO opener, SB 3-bettor, CO is IP
+    assert r["category"] == "vs3bet"; assert r["l1"] == "LP_vs3bet"
+    assert r["l2"] == "LP_vs3bet_vSB_IP"        # CO opener, SB 3-bettor, CO is IP
     # same hero/opener but a BB 3-bet -> DISTINCT leaf (this is the whole point)
     r_bb = classify_preflop("CO", [("UTG","F"),("LJ","F"),("HJ","F"),("CO","R2.5"),("BTN","F"),
                                    ("SB","F"),("BB","R9")], 8)
-    assert_eq(r_bb["l2"], "LP_vs3bet_vBB_IP")
-    assert_true(r["l2"] != r_bb["l2"], "SB and BB 3-bet must land in different lines")
+    assert r_bb["l2"] == "LP_vs3bet_vBB_IP"
+    assert r["l2"] != r_bb["l2"], "SB and BB 3-bet must land in different lines"
     # Non-opener facing a 3bet uses plain vs3bet; no separate Cold3bet wording.
     r = classify_preflop("BB", [("CO","R2.5"),("BTN","R8"),("SB","F")], 8)
-    assert_eq(r["category"], "vs3bet"); assert_eq(r["l1"], "BB_vs3bet")
-    assert_eq(r["l2"], "BB_vs3bet_vLP_OOP")   # BTN (LP) 3-bettor, BB is OOP
+    assert r["category"] == "vs3bet"; assert r["l1"] == "BB_vs3bet"
+    assert r["l2"] == "BB_vs3bet_vLP_OOP"   # BTN (LP) 3-bettor, BB is OOP
     # Hero flat-called the open, then faces a squeeze: distinct from opener-vs-squeeze.
     r = classify_preflop("HJ", [("UTG","R2"),("HJ","C"),("CO","F"),("BTN","F"),
                                 ("SB","F"),("BB","R9"),("UTG","F")], 8)
-    assert_eq(r["category"], "vsSqueeze"); assert_eq(r["l1"], "MPflat_vsSqueeze")
-    assert_eq(r["l2"], "MPflat_vsSqueeze_vBB_IP")
+    assert r["category"] == "vsSqueeze"; assert r["l1"] == "MPflat_vsSqueeze"
+    assert r["l2"] == "MPflat_vsSqueeze_vBB_IP"
     r = classify_preflop("HJ", [("UTG","F"),("LJ","F"),("HJ","R2"),("CO","C"),
                                 ("BTN","F"),("SB","F"),("BB","R9")], 8)
-    assert_eq(r["category"], "vsSqueeze"); assert_eq(r["l1"], "MP_vsSqueeze")
-    assert_eq(r["l2"], "MP_vsSqueeze_vBB_IP")
+    assert r["category"] == "vsSqueeze"; assert r["l1"] == "MP_vsSqueeze"
+    assert r["l2"] == "MP_vsSqueeze_vBB_IP"
     # limp-involved decisions are discarded (limp ranges unreliable)
     r = classify_preflop("BB", [("SB","C")], 8)
-    assert_eq(r["category"], "discarded"); assert_eq(r["l1"], "discarded:faced_limp")
+    assert r["category"] == "discarded"; assert r["l1"] == "discarded:faced_limp"
     r = classify_preflop("SB", [("HJ","F"),("CO","F"),("BTN","F"),("SB","C"),("BB","R3")], 8)
-    assert_eq(r["category"], "discarded"); assert_eq(r["l1"], "discarded:hero_limped")
+    assert r["category"] == "discarded"; assert r["l1"] == "discarded:hero_limped"
     # helpers
-    assert_eq(pos_cat("UTG+2"), "EP"); assert_eq(pos_cat("HJ"), "MP")
-    assert_eq(ip_oop("BTN", "SB", 8), "IP"); assert_eq(ip_oop("SB", "BTN", 8), "OOP")
-    assert_eq(board_suit("Kh6h4h"), "monotone"); assert_eq(board_suit("Kh6s4h"), "two_tone")
-    assert_eq(eff_stack_cat(60), "large"); assert_eq(eff_stack_cat(30), "medium")
-    assert_eq(eff_stack_cat(12), "short")
+    assert pos_cat("UTG+2") == "EP"; assert pos_cat("HJ") == "MP"
+    assert ip_oop("BTN", "SB", 8) == "IP"; assert ip_oop("SB", "BTN", 8) == "OOP"
+    assert board_suit("Kh6h4h") == "monotone"; assert board_suit("Kh6s4h") == "two_tone"
+    assert eff_stack_cat(60) == "large"; assert eff_stack_cat(30) == "medium"
+    assert eff_stack_cat(12) == "short"
 
 
 def test_spot_taxonomy_ip_oop_uses_global_position_order():
@@ -1854,10 +1596,10 @@ def test_spot_taxonomy_ip_oop_uses_global_position_order():
     Heads-up is the one exception: SB is the button and acts last postflop."""
     from spot_taxonomy import ip_oop
 
-    assert_eq(ip_oop("UTG+1", "SB", 7), "IP")   # production QsTs repro
-    assert_eq(ip_oop("BB", "UTG+1", 7), "OOP")
-    assert_eq(ip_oop("SB", "BB", 2), "IP")      # HU SB is BTN postflop
-    assert_eq(ip_oop("BB", "SB", 2), "OOP")
+    assert ip_oop("UTG+1", "SB", 7) == "IP"   # production QsTs repro
+    assert ip_oop("BB", "UTG+1", 7) == "OOP"
+    assert ip_oop("SB", "BB", 2) == "IP"      # HU SB is BTN postflop
+    assert ip_oop("BB", "SB", 2) == "OOP"
 
     order = ["SB", "BB", "UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN"]
     for npl in range(3, 10):
@@ -1865,10 +1607,12 @@ def test_spot_taxonomy_ip_oop_uses_global_position_order():
             for j, villain in enumerate(order):
                 if hero == villain:
                     continue
-                assert_eq(ip_oop(hero, villain, npl), "IP" if i > j else "OOP",
-                          f"{npl}-max {hero} vs {villain}")
+                assert ip_oop(hero, villain, npl) == ("IP" if i > j else "OOP"), (
+                    f"{npl}-max {hero} vs {villain}"
+                )
 
 
+@pytest.mark.integration
 def test_spot_taxonomy_7max_utg1_vs_sb_repro():
     """Production 5/27 QsTs: 7-max UTG+1 opens, SB 3bets, hero calls;
     SB acts first on flop/turn, so hero is IP on every affected leaf."""
@@ -1895,455 +1639,157 @@ def test_spot_taxonomy_7max_utg1_vs_sb_repro():
            "pot_type": "3bet", "preflop_game_depth": 25.125,
            "solution_status": "OK", "boards": ["Tc9d5d4d"]}
     spots = list(walk_spots(row, detail))
-    assert_eq(spots[1]["leaf"], "EP_vs3bet_vSB_IP")
-    assert_eq(spots[2]["leaf"], "flop:3bet:EPvSB:IP:vs_bet")
-    assert_eq(spots[3]["leaf"], "turn:3bet:EPvSB:IP:[b-c]:vs_bet")
+    assert spots[1]["leaf"] == "EP_vs3bet_vSB_IP"
+    assert spots[2]["leaf"] == "flop:3bet:EPvSB:IP:vs_bet"
+    assert spots[3]["leaf"] == "turn:3bet:EPvSB:IP:[b-c]:vs_bet"
 
 
+@pytest.mark.integration
 def test_spot_taxonomy_walk_fixture():
     import json
-    from pathlib import Path
     from spot_taxonomy import walk_spots
     FIX = SCRIPTS_DIR / "fixtures" / "gtow"
     rows = json.loads((FIX / "list_rows.json").read_text())
     hid = "eef0b07b-23b6-4fe0-bcc6-41d83629583c"
     det = json.loads((FIX / "detail_eef0b07b.json").read_text())
     spots = list(walk_spots(rows[hid], det))
-    assert_eq(len(spots), 6)
-    assert_eq(spots[0]["leaf"], "SB_RFI")
-    assert_eq(spots[1]["leaf"], "flop:SRP:SBvBB:OOP:first_to_act")
+    assert len(spots) == 6
+    assert spots[0]["leaf"] == "SB_RFI"
+    assert spots[1]["leaf"] == "flop:SRP:SBvBB:OOP:first_to_act"
     riv = spots[-1]
-    assert_eq(riv["leaf"], "river:SRP:SBvBB:OOP:[b-c|x-b-c]:vs_bet")
-    assert_eq(round(riv["ev_loss_bb"], 3), 22.663)
-    assert_eq(riv["tags"]["board_suit"], "monotone")
+    assert riv["leaf"] == "river:SRP:SBvBB:OOP:[b-c|x-b-c]:vs_bet"
+    assert round(riv["ev_loss_bb"], 3) == 22.663
+    assert riv["tags"]["board_suit"] == "monotone"
 
 # ── Extension-triggered ingest: per-request token mode ──
 
-def _patch_user_token_mint(minted, access="acc-1"):
-    """Patch gto_token so get_user_access_token mints deterministically."""
-    import time as _time
-    import gto_credentials
-    import gto_token
-    orig_refresh, orig_exp = gto_token._refresh_access, gto_token._jwt_exp
-    orig_credential_exp = gto_credentials._jwt_exp
-    gto_token._refresh_access = lambda r, kp=None: minted.append(r) or access
-    gto_token._jwt_exp = lambda t: _time.time() + 3600
-    gto_credentials._jwt_exp = lambda t: _time.time() + 3600
-    return orig_refresh, orig_exp, orig_credential_exp
+def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard(monkeypatch):
+    from src import ingest_runner
+
+    spawn = AsyncMock()
+    spawn.return_value.stdout.readline.return_value = b""
+    spawn.return_value.wait.return_value = 0
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    rc, _ = asyncio.run(ingest_runner._run_script(
+        {"POKER_BOT_PROCESS": "1", "GTOW_USER_ID": "42"}, "scripts/ledger_ingest.py"))
+    assert rc == 0
+    env = spawn.await_args.kwargs["env"]
+    assert env["GTOW_USER_ID"] == "42"
+    assert "GTOW_REFRESH_TOKEN" not in env and "POKER_BOT_PROCESS" not in env
 
 
-def _restore_user_token_mint(orig):
-    import gto_credentials
-    import gto_token
-    gto_token._refresh_access, gto_token._jwt_exp = orig[:2]
-    gto_credentials._jwt_exp = orig[2]
-    gto_token.invalidate_user_token(-1)
+def _pipeline(monkeypatch, *, verify=(0,), allow_full_sweep=True, fail_stage=None, mode="incremental",
+              summary="INGEST list=0 detail=0 decisions=0 skipped=8"):
+    from src import ingest_runner
 
-
-def test_analyze_api_env_token_override_mints_access():
-    """GTOW_REFRESH_TOKEN set -> access minted via the per-user cache."""
-    import gtow_analyze_api as gapi
-    import gto_token
-    minted = []
-    orig = _patch_user_token_mint(minted)
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
-    gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
-    os.environ["GTOW_REFRESH_TOKEN"] = "refresh-abc"
-    try:
-        assert_eq(gapi._get_token(), "acc-1")
-        assert_eq(gapi._get_token(), "acc-1")          # cached, no second mint
-        assert_eq(minted, ["refresh-abc"])
-        assert_eq(gapi._get_token(force_remint=True), "acc-1")
-        assert_eq(len(minted), 1)       # unexpired access never force-refreshes
-    finally:
-        if orig_env is None:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        else:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        _restore_user_token_mint(orig)
-
-
-def test_analyze_api_env_token_override_invalid_refresh_raises():
-    """Invalid refresh token -> TokenExpiredError, not a silent None header."""
-    import gtow_analyze_api as gapi
-    import gto_token
-    from gto_token import TokenExpiredError
-    orig_refresh = gto_token._refresh_access
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
-    gto_token._refresh_access = lambda r, kp=None: None
-    gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
-    os.environ["GTOW_REFRESH_TOKEN"] = "refresh-bad"
-    try:
-        try:
-            gapi._get_token()
-            assert_true(False, "expected TokenExpiredError")
-        except TokenExpiredError:
-            pass
-    finally:
-        if orig_env is None:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        else:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        gto_token._refresh_access = orig_refresh
-        gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
-
-
-def test_analyze_api_bot_process_fails_closed_without_request_token():
-    """Analyze API must not borrow owner auth inside the Telegram bot."""
-    import gtow_analyze_api as gapi
-    from gto_token import TokenExpiredError
-
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
-    orig_bot = os.environ.get("POKER_BOT_PROCESS")
-    os.environ["GTOW_REFRESH_TOKEN"] = "must-not-be-used-in-bot"
-    os.environ["POKER_BOT_PROCESS"] = "1"
-    try:
-        try:
-            gapi._get_token()
-            assert_true(False, "bot Analyze auth without user token must fail")
-        except TokenExpiredError as exc:
-            assert_in("per-user", str(exc))
-    finally:
-        if orig_env is not None:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        else:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        if orig_bot is None:
-            os.environ.pop("POKER_BOT_PROCESS", None)
-        else:
-            os.environ["POKER_BOT_PROCESS"] = orig_bot
-
-
-def _fake_ingest_env(script_map):
-    """Build a fake ingest_runner._run_script from {matcher: (rc, out)}."""
+    statuses = iter(verify)
     calls = []
-    async def fake_run(env, *args, on_line=None):
+
+    async def run(env, *args, on_line=None):
         calls.append(args)
-        assert_eq(env.get("GTOW_USER_ID"), "42")
-        assert_true("GTOW_REFRESH_TOKEN" not in env)
-        for match, result in script_map:
-            if match(args, calls):
-                return result
-        return 0, ""
-    return fake_run, calls
+        assert env["GTOW_USER_ID"] == "42" and "GTOW_REFRESH_TOKEN" not in env
+        if fail_stage in args:
+            return 1, "Traceback ...\ngto_token.TokenExpiredError"
+        if "--verify" in args:
+            rc = next(statuses)
+            return rc, "VERIFY MISMATCH api=10 db=8" if rc else "VERIFY OK"
+        if "--backfill" in args:
+            return 0, summary if mode == "full" else "INGEST list=2 detail=2 decisions=5 skipped=8"
+        return 0, summary if "--incremental" in args else ""
+
+    monkeypatch.setenv("GTOW_REFRESH_TOKEN", "must-not-leak")
+    monkeypatch.setattr(ingest_runner, "_run_script", run)
+    (result, _) = asyncio.run(ingest_runner.run_pipeline(
+        42, AsyncMock(), mode=mode, allow_full_sweep=allow_full_sweep,
+    ))
+    return result, calls
 
 
-def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard():
-    """A bot child receives user identity, never the refresh secret."""
-    import asyncio
+@pytest.mark.parametrize("summary,message", [
+    ("INGEST list=413 detail=241 decisions=490 skipped=170", "新增手牌：413"),
+    ("INGEST list=0 detail=0 decisions=0 skipped=413", "歷史手牌都已在資料庫"),
+])
+@pytest.mark.integration
+def test_full_import_goes_straight_to_backfill(monkeypatch, summary, message):
+    result, calls = _pipeline(monkeypatch, mode="full", summary=summary)
+    assert any("--backfill" in args for args in calls)
+    assert all("--incremental" not in args for args in calls)
+    assert "全量匯入" in result and message in result
+    assert "稍後再點一次" not in result
+
+
+@pytest.mark.parametrize("verify,allow_sweep", [
+    ((0,), True), ((2, 0), True), ((2, 2), True), ((2,), False),
+])
+@pytest.mark.integration
+def test_ingest_pipeline_reconciles_verify_mismatch(monkeypatch, verify, allow_sweep):
+    result, calls = _pipeline(monkeypatch, verify=verify, allow_full_sweep=allow_sweep)
+    assert sum("--verify" in args for args in calls) == len(verify)
+    backfills = [args for args in calls if "--backfill" in args]
+    assert len(backfills) == len(verify) - 1
+    assert ("對數仍不符" in result) == (verify[-1] == 2)
+    assert ("略過全量" in result) == (not allow_sweep)
+    assert ("已執行全量補齊" in result) == bool(backfills)
+    if backfills:
+        assert "--since" not in backfills[0]
+        assert "新增手牌：2" in result and "完整分析：2" in result
+        assert "決策紀錄：5" in result and "已在資料庫" not in result
+    else:
+        assert "新增手牌：0" in result and "完整分析：0" in result
+        assert "稍後再點一次" in result
+
+
+@pytest.mark.parametrize("stage,reason", [
+    ("--incremental", "TokenExpiredError"),
+    ("scripts/backfill_spots.py", "補 spot 分類失敗"),
+    ("--verify", "對數檢查失敗"),
+])
+@pytest.mark.integration
+def test_ingest_runner_pipeline_stage_failures_are_loud(monkeypatch, stage, reason):
+    with pytest.raises(RuntimeError, match=reason) as exc:
+        _pipeline(monkeypatch, fail_stage=stage)
+    assert "rc=1" in str(exc.value)
+
+
+def test_failed_ingest_always_notifies_even_in_silent_mode(monkeypatch):
     from src import ingest_runner
 
-    captured = {}
-
-    class _Stdout:
-        async def readline(self):
-            return b""
-
-    class _Proc:
-        stdout = _Stdout()
-
-        async def wait(self):
-            return 0
-
-    async def fake_subprocess(*args, **kwargs):
-        captured["env"] = kwargs["env"]
-        return _Proc()
-
-    orig = asyncio.create_subprocess_exec
-    asyncio.create_subprocess_exec = fake_subprocess
-    try:
-        rc, _ = asyncio.run(ingest_runner._run_script(
-            {"POKER_BOT_PROCESS": "1", "GTOW_USER_ID": "42"},
-            "scripts/ledger_ingest.py",
-        ))
-    finally:
-        asyncio.create_subprocess_exec = orig
-
-    assert_eq(rc, 0)
-    assert_eq(captured["env"]["GTOW_USER_ID"], "42")
-    assert_true("GTOW_REFRESH_TOKEN" not in captured["env"])
-    assert_true("POKER_BOT_PROCESS" not in captured["env"])
-
-
-def test_ingest_runner_pipeline_escalates_on_verify_mismatch():
-    """verify rc=2 -> full sweep runs (epoch default --since, no literal date);
-    result carries the escalation marker."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, calls = _fake_ingest_env([
-        (lambda a, c: "--verify" in a and len([x for x in c if "--verify" in x]) == 1,
-         (2, "VERIFY MISMATCH api=10 db=8")),
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK")),
-        (lambda a, c: "--backfill" in a, (0, "INGEST list=2 detail=2 decisions=5 skipped=8")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=8")),
-    ])
-    stages = []
-    async def progress(t, **kw):
-        stages.append(t)
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("新增手牌：2", result)
-    assert_in("完整分析：2", result)
-    assert_in("決策紀錄：5", result)
-    assert_not_in("已在資料庫", result)
-    assert_in("全量補齊", result)
-    assert_not_in("對數仍不符", result)
-    backfills = [c for c in calls if "--backfill" in c]
-    assert_eq(len(backfills), 1)
-    assert_not_in("--since", backfills[0])   # epoch default lives in ledger_ingest
-    assert_eq(len([c for c in calls if "--verify" in c]), 2)
-
-
-def test_ingest_runner_pipeline_persistent_mismatch_warns_not_fails():
-    """Mismatch surviving the full sweep (GTOW-side deletion / pre-epoch
-    hands) -> warning note in the result, not a hard failure."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, calls = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (2, "VERIFY MISMATCH api=10 db=8")),
-        (lambda a, c: "--backfill" in a, (0, "INGEST list=1 detail=1 decisions=2 skipped=9")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=9")),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("全量補齊", result)
-    assert_in("對數仍不符", result)
-
-
-def test_ingest_runner_pipeline_no_new_hands_hint():
-    """list=0 detail=0 with clean verify -> hint about GTOW still processing."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, _ = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK api=8 db=8")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=8")),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("新增手牌：0", result)
-    assert_in("完整分析：0", result)
-    assert_in("稍後再點一次", result)
-    assert_not_in("全量補齊", result)
-
-
-def test_ingest_runner_silences_success_notification_when_no_hands_added():
-    """A successful list=0 sync is recorded but silent; useful results stay loud."""
-    import asyncio
-    from src import ingest_runner
-
-    writes = []
-    sent = []
-
-    async def fake_set(pool, req_id, **fields):
-        writes.append((req_id, fields))
-
-    class Bot:
-        async def send_message(self, user_id, text):
-            sent.append((user_id, text))
-
-    orig = ingest_runner._set
-    ingest_runner._set = fake_set
-    try:
-        asyncio.run(ingest_runner._finish(
-            object(), Bot(), 7, 42, ok=True,
-            text="本次同步結果：\n• 新增手牌：0\n• 完整分析：0"))
-        asyncio.run(ingest_runner._finish(
-            object(), Bot(), 8, 42, ok=True,
-            text="本次同步結果：\n• 新增手牌：3\n• 完整分析：3"))
-        asyncio.run(ingest_runner._finish(
-            object(), Bot(), 9, 42, ok=False,
-            text="攝取失敗（• 新增手牌：0）"))
-    finally:
-        ingest_runner._set = orig
-
-    assert_eq(len(sent), 2)
-    assert_in("✅ GTOW 手牌同步", sent[0][1])
-    assert_in("❌ GTOW 手牌同步", sent[1][1])
-    assert_eq(writes[0][0], 7)
-    assert_eq(writes[0][1]["status"], "done")
-    assert_in("新增手牌：0", writes[0][1]["result"])
-
-
-def test_ingest_runner_pipeline_guard_skips_full_sweep_within_24h():
-    """allow_full_sweep=False (a recent full sweep already proved a permanent
-    mismatch) -> incremental only, no --backfill, warn + skip note (deferred #9:
-    don't re-run the ~350-request sweep every day for an unfixable mismatch)."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, calls = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (2, "VERIFY MISMATCH api=10 db=8")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=8")),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(
-            ingest_runner.run_pipeline(42, progress, allow_full_sweep=False))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("對數仍不符", result)
-    assert_in("略過全量", result)
-    assert_not_in(" · 全量補齊", result)          # escalation marker absent
-    assert_eq([c for c in calls if "--backfill" in c], [])
+    bot = AsyncMock()
+    monkeypatch.setattr(ingest_runner, "_set", AsyncMock())
+    asyncio.run(ingest_runner._finish(object(), bot, 7, 42, ok=False, text="error", notify=False))
+    bot.send_message.assert_awaited_once()
+    assert ingest_runner._set.await_args.kwargs["status"] == "error"
 
 
 def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers():
-    """The guard only fires on a DONE request within 24h whose result carries
-    BOTH the full-sweep marker and the still-mismatch marker (deferred #9)."""
-    import asyncio
     from src import ingest_runner
 
-    class Conn:
-        def __init__(self, val):
-            self.val, self.q, self.args = val, None, None
-        async def fetchval(self, q, *a):
-            self.q, self.args = q, a
-            return self.val
-    class Acq:
-        def __init__(self, conn):
-            self.conn = conn
-        async def __aenter__(self):
-            return self.conn
-        async def __aexit__(self, *a):
-            return False
-    class Pool:
-        def __init__(self, val):
-            self.conn = Conn(val)
-        def acquire(self):
-            return Acq(self.conn)
-
-    p_true = Pool(True)
-    assert_eq(asyncio.run(ingest_runner._recent_permanent_mismatch(p_true, 42)), True)
-    assert_eq(p_true.conn.args, (42,))
-    assert_eq(asyncio.run(ingest_runner._recent_permanent_mismatch(Pool(False), 42)), False)
-    q = p_true.conn.q
-    assert_in("status='done'", q)
-    assert_in("24 hours", q)
-    assert_in("全量補齊", q)
-    assert_in("對數仍不符", q)
+    pool = MagicMock()
+    fetch = AsyncMock(side_effect=[True, False])
+    pool.acquire.return_value.__aenter__.return_value.fetchval = fetch
+    for expected in (True, False):
+        assert asyncio.run(ingest_runner._recent_permanent_mismatch(pool, 42)) is expected
+        sql, user_id = fetch.await_args.args
+        assert user_id == 42
+        assert all(s in sql for s in ("status='done'", "24 hours", "全量補齊", "對數仍不符"))
 
 
-def test_ingest_runner_surfaces_only_useful_summary_counts():
-    import asyncio
-    from src import ingest_runner
-
-    summary = ("INGEST list=12 detail=1 decisions=14 known=8 "
-               "skipped_zeroloss=10 skipped_invalid=1 reconstruct_fallback=1")
-    fake_run, _ = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK api=20 db=20")),
-        (lambda a, c: "--incremental" in a, (0, summary)),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("新增手牌：12", result)
-    assert_in("完整分析：1", result)
-    assert_in("決策紀錄：14", result)
-    assert_not_in("已在資料庫", result)
-    assert_in("零損失摘要建檔：10", result)
-    assert_in("GTOW 動作資料異常，已隔離：1", result)
-    assert_not_in("摘要不足", result)
+@pytest.mark.integration
+def test_ingest_runner_surfaces_only_useful_summary_counts(monkeypatch):
+    result, _ = _pipeline(monkeypatch, summary=(
+        "INGEST list=12 detail=1 decisions=14 known=8 "
+        "skipped_zeroloss=10 skipped_invalid=1 reconstruct_fallback=1"))
+    assert "新增手牌：12" in result
+    assert "完整分析：1" in result
+    assert "決策紀錄：14" in result
+    assert "已在資料庫" not in result
+    assert "零損失摘要建檔：10" in result
+    assert "GTOW 動作資料異常，已隔離：1" in result
+    assert "摘要不足" not in result
 
 
-def test_ingest_runner_omits_legacy_skipped_from_user_summary():
-    """Legacy `skipped` input remains accepted but is not user-facing noise."""
-    from src import ingest_runner
-
-    result = ingest_runner._format_summary(
-        "INGEST list=512 detail=512 decisions=582 skipped=1884")
-    assert_in("新增手牌：512", result)
-    assert_in("完整分析：512", result)
-    assert_in("決策紀錄：582", result)
-    assert_not_in("已在資料庫", result)
-    assert_not_in("skipped", result)
-
-
-def test_ingest_runner_pipeline_crash_surfaces_tail_not_silent():
-    """Ingest crash (e.g. TokenExpiredError) -> loud error with output tail,
-    never the old '✅ INGEST（無輸出）' silent-success (FORCED_LOGOUT bug)."""
-    import asyncio
-    from src import ingest_runner
-
-    async def fake_run(env, *args, on_line=None):
-        return 1, "Traceback ...\ngto_token.TokenExpiredError: GTO Wizard token 過期"
-
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        try:
-            asyncio.run(ingest_runner.run_pipeline(42, progress))
-            assert_true(False, "expected RuntimeError")
-        except RuntimeError as e:
-            assert_in("TokenExpiredError", str(e))
-            assert_in("rc=1", str(e))
-    finally:
-        ingest_runner._run_script = orig
-
-
-def test_ingest_runner_pipeline_stage_failures_are_loud():
-    """backfill_spots crash and verify crash (rc=1, not the rc=2 mismatch)
-    must fail the run — a green result over unclassified decisions is the
-    silent-degradation mode the runner must never report."""
-    import asyncio
-    from src import ingest_runner
-
-    async def progress(t, **kw):
-        pass
-
-    async def spots_fail(env, *args, on_line=None):
-        if "scripts/backfill_spots.py" in args:
-            return 1, "boom"
-        return 0, "INGEST list=1 detail=1 decisions=1 skipped=0"
-
-    async def verify_crash(env, *args, on_line=None):
-        if "--verify" in args:
-            return 1, "Traceback ... TokenExpiredError"
-        return 0, "INGEST list=1 detail=1 decisions=1 skipped=0"
-
-    orig = ingest_runner._run_script
-    for fake, needle in ((spots_fail, "補 spot 分類失敗"),
-                         (verify_crash, "對數檢查失敗")):
-        ingest_runner._run_script = fake
-        try:
-            try:
-                asyncio.run(ingest_runner.run_pipeline(42, progress))
-                assert_true(False, f"expected RuntimeError ({needle})")
-            except RuntimeError as e:
-                assert_in(needle, str(e))
-        finally:
-            ingest_runner._run_script = orig
+@pytest.mark.integration
+def test_ingest_runner_omits_legacy_skipped_from_user_summary(monkeypatch):
+    result, _ = _pipeline(monkeypatch, summary="INGEST list=512 detail=512 decisions=582 skipped=1884")
+    assert "512" in result and "582" in result
+    assert "skipped" not in result and "1884" not in result

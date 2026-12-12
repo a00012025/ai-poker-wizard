@@ -1,5 +1,4 @@
 import asyncio
-import json
 from pathlib import Path
 
 import pytest
@@ -33,6 +32,7 @@ def test_restricted_drill_only_keeps_sources_from_its_stack_band():
     assert source_entries_for_depth_scope(entries, "all") == entries
 
 
+@pytest.mark.integration
 def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
     from queue_feed import QueueGranularityError, enqueue_one
 
@@ -97,6 +97,7 @@ def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
         ))
 
 
+@pytest.mark.integration
 def test_session_review_grouped_drill_explicitly_uses_all_depths():
     import queue_feed as qf
     import session_review as sr
@@ -219,6 +220,7 @@ def test_queue_audit_does_not_create_tiny_auto_split_items():
     assert repair_group_is_admissible(explicit, rows) is True
 
 
+@pytest.mark.integration
 def test_queue_audit_canonicalizes_retired_open_row_in_same_transaction(monkeypatch):
     import audit_queue_granularity as audit
 

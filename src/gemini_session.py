@@ -93,37 +93,14 @@ class GeminiSessionManager:
         self.image_parse_reasoning = os.getenv(
             "OPENAI_IMAGE_PARSE_REASONING_EFFORT", "medium"
         )
-        self.coach_narrator_model = os.getenv(
-            "OPENAI_COACH_MODEL",
-            "gpt-6.3-astra",
-        )
-        self.coach_narrator_reasoning = os.getenv(
-            "OPENAI_COACH_REASONING_EFFORT",
-            "medium",
-        )
-        self.coach_narrator_max_output_tokens = int(
-            os.getenv(
-                "OPENAI_COACH_MAX_OUTPUT_TOKENS",
-                "6000",
-            )
-        )
-        self.coach_max_tool_calls = int(
-            os.getenv(
-                "OPENAI_COACH_MAX_TOOL_CALLS",
-                "4",
-            )
-        )
-        self.coach_max_evidence_rounds = int(
-            os.getenv(
-                "OPENAI_COACH_MAX_EVIDENCE_ROUNDS",
-                "2",
-            )
-        )
-        self._openai_coach_client = None
-        if openai_key:
-            from openai import AsyncOpenAI
+        self.coach_narrator_model = os.getenv("OPENAI_COACH_MODEL", "gpt-6.3-astra")
+        self.coach_narrator_reasoning = os.getenv("OPENAI_COACH_REASONING_EFFORT", "medium")
+        self.coach_narrator_max_output_tokens = int(os.getenv("OPENAI_COACH_MAX_OUTPUT_TOKENS", "6000"))
+        self.coach_max_tool_calls = int(os.getenv("OPENAI_COACH_MAX_TOOL_CALLS", "4"))
+        self.coach_max_evidence_rounds = int(os.getenv("OPENAI_COACH_MAX_EVIDENCE_ROUNDS", "2"))
+        from openai import AsyncOpenAI
 
-            self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
+        self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
         self.max_turns = "N/A"  # for bot.py compat
         self.histories: Dict[int, List[Any]] = {}
         self.hand_contexts: Dict[int, dict] = {}
@@ -195,7 +172,7 @@ class GeminiSessionManager:
         request_type: str,
         model: str,
         acc: dict,
-        latency_ms: int | None = None,
+        started_at: float,
     ):
         """Save accumulated token usage to DB."""
         if not self.db or not acc.get("api_calls"):
@@ -211,7 +188,7 @@ class GeminiSessionManager:
                 thinking_tokens=acc.get("thinking_tokens", 0),
                 total_tokens=acc.get("total_tokens", 0),
                 api_calls=acc.get("api_calls", 0),
-                latency_ms=latency_ms,
+                latency_ms=int((time.time() - started_at) * 1000),
             )
         except Exception as e:
             self._logger.warning(f"[chat={chat_id}] Failed to log token usage: {e}")
@@ -268,7 +245,7 @@ class GeminiSessionManager:
         hand_json = last["hand"]
         hand_id = last.get("hand_id")
         try:
-            context = await self.analyze_parsed_hand(
+            await self.analyze_parsed_hand(
                 chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
             )
         except Exception as e:
@@ -285,7 +262,7 @@ class GeminiSessionManager:
         )
         return True
 
-    async def _analyze_parsed_hand_context(
+    async def analyze_parsed_hand(
         self,
         chat_id: int,
         hand: dict,
@@ -310,21 +287,6 @@ class GeminiSessionManager:
         self.hand_contexts[chat_id] = context
         self.pending_images.pop(chat_id, None)
         return context
-
-    async def analyze_parsed_hand(
-        self,
-        chat_id: int,
-        hand: dict,
-        *,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-    ) -> dict:
-        return await self._evidence_workflow().prepare_hand(
-            chat_id,
-            hand,
-            user_id=user_id,
-            refresh_token=refresh_token,
-        )
 
     async def coach_parsed_hand(
         self,
@@ -352,46 +314,6 @@ class GeminiSessionManager:
             usage_acc=usage_acc,
             disable_tools=disable_tools,
         )
-
-    def _queue_grounded_range_chart(self, chat_id: int, facts) -> None:
-        """Queue a range grid for a grounded coach_facts answer, if chartable.
-
-        The deterministic coach_facts path bypasses _execute_query_gto (the
-        only other place that queues range charts), so range/strategy
-        follow-ups answered here had no image.  When the Facts carries a
-        ``meta["chart"]`` (solution + acting position), render the grid and
-        push it onto ``pending_images`` for the bot to flush after the reply.
-        Non-critical: any failure just means no chart.
-        """
-        chart = getattr(facts, "meta", {}).get("chart") if facts else None
-        if not chart:
-            return
-        sol = chart.get("solution")
-        position = chart.get("position")
-        if not sol or not position:
-            return
-        try:
-            from range_image import generate_range_grid
-
-            game = sol.get("game", {})
-            st = game.get("current_street", {}).get("type", "").capitalize()
-            board = game.get("board", "")
-            title = f"{position} {st}".strip()
-            if board:
-                title += f" | {board}"
-            caption = f"📊 {title}"
-            if any(
-                existing_caption == caption
-                for _, existing_caption in self.pending_images.get(chat_id, [])
-            ):
-                return
-            img = generate_range_grid(sol, position, title=title)
-            if chat_id not in self.pending_images:
-                self.pending_images[chat_id] = []
-            self.pending_images[chat_id].append((img, caption))
-            self._logger.info(f"[chat={chat_id}] queued grounded range chart ({title})")
-        except Exception as e:
-            self._logger.warning(f"[chat={chat_id}] grounded range chart failed: {e}")
 
     async def _save_snapshot(
         self,
@@ -990,6 +912,30 @@ class GeminiSessionManager:
             self.db, self._logger, chat_id, hand_id, hand_json, context
         )
 
+    async def _send_gto_summary(self, chat_id, hand_id, context, callback, started_at):
+        """A failed early card must not interrupt the coaching reply."""
+        summary = context.get("text_compact", context["text"])
+        if hand_id:
+            summary = f"📋 `{hand_id}`\n\n{summary}"
+        try:
+            result = callback(summary)
+            if asyncio.iscoroutine(result):
+                await result
+            self._logger.info(
+                f"[chat={chat_id}] GTO summary sent at {time.time() - started_at:.1f}s"
+            )
+        except Exception:
+            self._logger.warning(f"[chat={chat_id}] Failed to send GTO summary (non-fatal)")
+
+    def _coaching_reply(self, chat_id, hand_id, context, result, note="") -> str:
+        """Persist just the coaching, then add Telegram-only details."""
+        prefix = f"📋 `{hand_id}`\n\n" if hand_id else ""
+        asyncio.create_task(
+            self._update_snapshot_coaching(hand_id, chat_id, result.removeprefix(prefix))
+        )
+        warning = (context.get("validation") or {}).get("user_warning")
+        return prefix + result + note + (f"\n\n{warning}" if warning else "")
+
     async def send_message(
         self,
         chat_id: int,
@@ -1037,13 +983,7 @@ class GeminiSessionManager:
             )
             elapsed = time.time() - t0
             self._logger.info(f"[chat={chat_id}] Chat response in {elapsed:.1f}s")
-            await self._save_usage(
-                chat_id,
-                "follow_up",
-                self.coach_narrator_model,
-                usage_acc,
-                int(elapsed * 1000),
-            )
+            await self._save_usage(chat_id, "follow_up", self.coach_narrator_model, usage_acc, t0)
             return result
 
         try:
@@ -1101,14 +1041,7 @@ class GeminiSessionManager:
                         refresh_token=refresh_token,
                         usage_acc=usage_acc,
                     )
-                    elapsed = time.time() - t0
-                    await self._save_usage(
-                        chat_id,
-                        "hand_analysis",
-                        "openai",
-                        usage_acc,
-                        int(elapsed * 1000),
-                    )
+                    await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                     return result
 
             # Rehydrate the last analyzed hand from the DB when the in-memory
@@ -1178,9 +1111,7 @@ class GeminiSessionManager:
                     context["hand_id"] = hand_id
                     self.last_hand_ids[chat_id] = hand_id
                 # Save snapshot (fire-and-forget)
-                import asyncio as _aio
-
-                _aio.create_task(
+                asyncio.create_task(
                     self._save_snapshot(
                         hand_id, chat_id, "text", user_text, None, hand_json, context
                     )
@@ -1192,20 +1123,14 @@ class GeminiSessionManager:
                     # correction, but remove the bad context and stop before
                     # GTO summary, deviation capture, or the coaching model.
                     self.hand_contexts.pop(chat_id, None)
-                    _aio.create_task(
+                    asyncio.create_task(
                         self._update_snapshot_coaching(hand_id, chat_id, hard_stop)
                     )
                     result = f"📋 `{hand_id}`\n\n{hard_stop}" if hand_id else hard_stop
-                    await self._save_usage(
-                        chat_id,
-                        "hand_analysis",
-                        "openai",
-                        usage_acc,
-                        int((time.time() - t0) * 1000),
-                    )
+                    await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                     return result
                 # Extract deviations for leak detection (fire-and-forget)
-                _aio.create_task(
+                asyncio.create_task(
                     self.extract_deviations(chat_id, hand_id, hand_json, context)
                 )
 
@@ -1233,47 +1158,13 @@ class GeminiSessionManager:
                     context["followup_questions"] = self._build_icm_range_followups(
                         context
                     )
-                    _aio.create_task(
-                        self._update_snapshot_coaching(hand_id, chat_id, result)
-                    )
-                    if hand_id:
-                        result = f"📋 `{hand_id}`\n\n{result}"
-                    _vwarn = (context.get("validation") or {}).get("user_warning")
-                    if _vwarn:
-                        result += f"\n\n{_vwarn}"
-                    t_total = time.time()
-                    await self._save_usage(
-                        chat_id,
-                        "hand_analysis",
-                        "openai",
-                        usage_acc,
-                        int((t_total - t0) * 1000),
-                    )
+                    result = self._coaching_reply(chat_id, hand_id, context, result)
+                    await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                     return result
 
-                # Split response: send the structured per-street GTO summary
-                # card immediately, before the slow coaching call.  Only for a
-                # concrete hero hand (range-only questions have no per-hand
-                # verdict to show) — mirrors the image pipeline so text hands
-                # feel as responsive.  Non-fatal: a failed send just falls back
-                # to the single combined reply.
+                # Range-only text questions have no per-hand verdict to send.
                 if send_gto_callback and not context.get("no_hero_hand"):
-                    gto_summary = context.get("text_compact", gto_data)
-                    if hand_id:
-                        gto_summary = f"📋 `{hand_id}`\n\n{gto_summary}"
-                    try:
-                        r = send_gto_callback(gto_summary)
-                        if asyncio.iscoroutine(r):
-                            await r
-                        self._logger.info(
-                            f"[chat={chat_id}] GTO summary sent at "
-                            f"{time.time() - t0:.1f}s"
-                        )
-                    except Exception:
-                        self._logger.warning(
-                            f"[chat={chat_id}] Failed to send GTO summary "
-                            f"(non-fatal)"
-                        )
+                    await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, t0)
 
                 # Step 4: Coaching from LLM (with tools for follow-up queries)
                 await _status("分析回覆中...")
@@ -1288,18 +1179,7 @@ class GeminiSessionManager:
                     refresh_token=refresh_token,
                     usage_acc=usage_acc,
                 )
-                # Update snapshot with coaching text
-                _coaching_only = (
-                    result.removeprefix(f"📋 `{hand_id}`\n\n") if hand_id else result
-                )
-                _aio.create_task(
-                    self._update_snapshot_coaching(hand_id, chat_id, _coaching_only)
-                )
-                if hand_id:
-                    result = f"📋 `{hand_id}`\n\n{result}"
-                _vwarn = (context.get("validation") or {}).get("user_warning")
-                if _vwarn:
-                    result += f"\n\n{_vwarn}"
+                result = self._coaching_reply(chat_id, hand_id, context, result)
                 t_total = time.time()
                 self._logger.info(
                     f"[chat={chat_id}] Done: parse={t_parse - t0:.1f}s "
@@ -1307,13 +1187,7 @@ class GeminiSessionManager:
                     f"coach={t_total - t_analyze:.1f}s "
                     f"total={t_total - t0:.1f}s"
                 )
-                await self._save_usage(
-                    chat_id,
-                    "hand_analysis",
-                    "openai",
-                    usage_acc,
-                    int((t_total - t0) * 1000),
-                )
+                await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                 return result
             else:
                 # Not a hand — chat (with tools if hand context exists)
@@ -1321,23 +1195,11 @@ class GeminiSessionManager:
 
         except asyncio.TimeoutError:
             self._logger.error(f"[chat={chat_id}] Model API timeout")
-            await self._save_usage(
-                chat_id,
-                "error",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "error", "openai", usage_acc, t0)
             raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
         except Exception as e:
             self._logger.error(f"[chat={chat_id}] Error: {e}", exc_info=True)
-            await self._save_usage(
-                chat_id,
-                "error",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "error", "openai", usage_acc, t0)
             raise
 
     async def send_image_message(
@@ -1395,21 +1257,9 @@ class GeminiSessionManager:
                         refresh_token=refresh_token,
                         usage_acc=usage_acc,
                     )
-                    await self._save_usage(
-                        chat_id,
-                        "image_analysis",
-                        self.image_parse_model,
-                        usage_acc,
-                        int((time.time() - t0) * 1000),
-                    )
+                    await self._save_usage(chat_id, "image_analysis", self.image_parse_model, usage_acc, t0)
                     return result
-                await self._save_usage(
-                    chat_id,
-                    "image_analysis",
-                    self.image_parse_model,
-                    usage_acc,
-                    int((time.time() - t0) * 1000),
-                )
+                await self._save_usage(chat_id, "image_analysis", self.image_parse_model, usage_acc, t0)
                 return "無法從截圖中辨識出撲克手牌。請確認截圖是手牌回放畫面（包含底部動作面板）。"
 
             self._logger.info(
@@ -1452,14 +1302,11 @@ class GeminiSessionManager:
             context = await self.analyze_parsed_hand(
                 chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
             )
-            gto_data = context["text"]
             if hand_id:
                 context["hand_id"] = hand_id
                 self.last_hand_ids[chat_id] = hand_id
             # Save snapshot with image bytes (fire-and-forget)
-            import asyncio as _aio
-
-            _aio.create_task(
+            asyncio.create_task(
                 self._save_snapshot(
                     hand_id,
                     chat_id,
@@ -1474,20 +1321,14 @@ class GeminiSessionManager:
             hard_stop = self._hard_validation_stop_message(context)
             if hard_stop:
                 self.hand_contexts.pop(chat_id, None)
-                _aio.create_task(
+                asyncio.create_task(
                     self._update_snapshot_coaching(hand_id, chat_id, hard_stop)
                 )
                 result = f"📋 `{hand_id}`\n\n{hard_stop}" if hand_id else hard_stop
-                await self._save_usage(
-                    chat_id,
-                    "image_analysis",
-                    "openai",
-                    usage_acc,
-                    int((time.time() - t0) * 1000),
-                )
+                await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
                 return result
             # Extract deviations for leak detection (fire-and-forget)
-            _aio.create_task(
+            asyncio.create_task(
                 self.extract_deviations(chat_id, hand_id, hand_json, context)
             )
 
@@ -1496,22 +1337,8 @@ class GeminiSessionManager:
                 f"[chat={chat_id}] Image GTO analysis in {t_analyze - t_parse:.1f}s"
             )
 
-            # Send GTO summary immediately (split response)
             if send_gto_callback:
-                gto_summary = context.get("text_compact", gto_data)
-                if hand_id:
-                    gto_summary = f"📋 `{hand_id}`\n\n{gto_summary}"
-                try:
-                    r = send_gto_callback(gto_summary)
-                    if asyncio.iscoroutine(r):
-                        await r
-                    self._logger.info(
-                        f"[chat={chat_id}] GTO summary sent at {t_analyze - t0:.1f}s"
-                    )
-                except Exception:
-                    self._logger.warning(
-                        f"[chat={chat_id}] Failed to send GTO summary (non-fatal)"
-                    )
+                await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, t0)
 
             # Step 4: Coaching with user's caption/question
             eff_bb2 = hand_json.get("effective_bb")
@@ -1530,7 +1357,7 @@ class GeminiSessionManager:
                     )
                     hand_desc += f"\n{cards_to_emoji(board)} → {acts}"
 
-            user_q = user_text.strip() if user_text.strip() else "請分析這手牌"
+            user_q = user_text.strip() or "請分析這手牌"
             result = await self.coach_parsed_hand(
                 chat_id,
                 context,
@@ -1543,61 +1370,29 @@ class GeminiSessionManager:
                 refresh_token=refresh_token,
                 usage_acc=usage_acc,
             )
-            # Update snapshot with coaching text
-            _coaching_only = (
-                result.removeprefix(f"📋 `{hand_id}`\n\n") if hand_id else result
-            )
-            _aio.create_task(
-                self._update_snapshot_coaching(hand_id, chat_id, _coaching_only)
-            )
-            if hand_id:
-                result = f"📋 `{hand_id}`\n\n{result}"
-
+            note = ""
             if possible_ft and hand_json.get("tournament_type") != "icm":
-                result += (
+                note = (
                     "\n\n💡 這看起來可能是決賽桌場景。"
                     "如果是的話，回覆「決賽桌分析」即可切換到 ICM 模式重新分析。"
                 )
-
-            # Rules-validator note (§5): the parse contained a poker-rules
-            # contradiction (e.g. an orphan call) or a low-confidence signal.
-            _vwarn = (context.get("validation") or {}).get("user_warning")
-            if _vwarn:
-                result += f"\n\n{_vwarn}"
+            result = self._coaching_reply(chat_id, hand_id, context, result, note)
 
             t_total = time.time()
             self._logger.info(
                 f"[chat={chat_id}] Image done: parse={t_parse - t0:.1f}s "
                 f"gto={t_analyze - t_parse:.1f}s total={t_total - t0:.1f}s"
             )
-            await self._save_usage(
-                chat_id,
-                "image_analysis",
-                "openai",
-                usage_acc,
-                int((t_total - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
             return result
 
         except asyncio.TimeoutError:
             self._logger.error(f"[chat={chat_id}] Image OpenAI API timeout")
-            await self._save_usage(
-                chat_id,
-                "image_analysis",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
             raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
         except Exception as e:
             self._logger.error(f"[chat={chat_id}] Image error: {e}", exc_info=True)
-            await self._save_usage(
-                chat_id,
-                "image_analysis",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
             raise
 
     async def _parse_hand_from_image(
@@ -1833,9 +1628,7 @@ class GeminiSessionManager:
                     hand["__ocr_conf__"] = float(ocr_conf)
                     # Fire-and-forget cross-check — user sees OCR result
                     # immediately; disagreements become training data.
-                    import asyncio as _aio
-
-                    _aio.create_task(
+                    asyncio.create_task(
                         self._cross_check_ocr_vs_gemini(
                             chat_id=chat_id,
                             image_bytes=image_bytes,
@@ -1886,7 +1679,6 @@ class GeminiSessionManager:
 
         # Retry on transient Gemini server errors (503 UNAVAILABLE, 500 INTERNAL, 429)
         response = None
-        last_err: Exception | None = None
         for attempt in range(3):
             try:
                 response = await asyncio.wait_for(
@@ -1899,7 +1691,6 @@ class GeminiSessionManager:
                 )
                 break
             except Exception as e:
-                last_err = e
                 if attempt == 2 or not is_retryable_provider_error(e):
                     raise
                 backoff = 2**attempt
@@ -3060,21 +2851,6 @@ class GeminiSessionManager:
         )
         return "\n".join(rows)
 
-    def _accumulate_openai_usage(self, usage_acc: dict | None, response: Any) -> None:
-        usage = getattr(response, "usage", None)
-        if usage_acc is None or usage is None:
-            return
-        details = getattr(usage, "output_tokens_details", None)
-        self._accumulate_usage(
-            usage_acc,
-            {
-                "prompt_tokens": getattr(usage, "input_tokens", 0) or 0,
-                "completion_tokens": getattr(usage, "output_tokens", 0) or 0,
-                "thinking_tokens": getattr(details, "reasoning_tokens", 0) or 0,
-                "total_tokens": getattr(usage, "total_tokens", 0) or 0,
-            },
-        )
-
     async def _openai_response(self, *, usage_acc: dict | None = None, **kwargs):
         client = getattr(self, "_openai_coach_client", None)
         if client is None:
@@ -3086,7 +2862,8 @@ class GeminiSessionManager:
                     client.responses.create(**kwargs),
                     timeout=120,
                 )
-                self._accumulate_openai_usage(usage_acc, response)
+                if usage_acc is not None and getattr(response, "usage", None) is not None:
+                    self._accumulate_usage(usage_acc, self._extract_usage(response))
                 return response
             except Exception as exc:
                 last_error = exc
@@ -3114,8 +2891,9 @@ class GeminiSessionManager:
         )
         if not facts:
             return "這個問題在目前 action line 找不到可驗證的 solver 事實。"
-        self._queue_grounded_range_chart(chat_id, facts)
-        node_street = (facts.meta or {}).get("node_street")
+        if facts.chart:
+            self._queue_query_range_chart(chat_id, *facts.chart, raw_board=True)
+        node_street = facts.node_street
         if node_street:
             ctx["_followup_node_street"] = node_street
         return facts.render()
@@ -3232,7 +3010,6 @@ class GeminiSessionManager:
                         self, "coach_narrator_max_output_tokens", 6000
                     ),
                     logger=getattr(self, "_logger", logging.getLogger(__name__)),
-                    analyze_hand=self._analyze_parsed_hand_context,
                     build_teaching_block=self._initial_teaching_block,
                     generate_initial=self._verified_initial_coaching,
                     extract_followups=self.extract_followups,
@@ -3410,7 +3187,7 @@ class GeminiSessionManager:
                 audit = audit_teaching_draft(
                     draft,
                     digest,
-                    source_texts=[user_text, *evidence], facts_only=True,
+                    source_texts=[user_text, *evidence],
                 )
                 if audit.ok:
                     return accept(draft)
@@ -3444,7 +3221,7 @@ class GeminiSessionManager:
                 repaired_audit = audit_teaching_draft(
                     repaired,
                     digest,
-                    source_texts=[user_text, *evidence], facts_only=True,
+                    source_texts=[user_text, *evidence],
                 )
                 if repaired_audit.ok:
                     repaired_followups = [
@@ -3544,7 +3321,8 @@ class GeminiSessionManager:
             rows.append(f"{street}#{index} {hand or ''} " + json.dumps(data, ensure_ascii=False))
         return rows
 
-    def _build_standalone_context(self, args: dict) -> dict | None:
+    @staticmethod
+    def _build_standalone_context(args: dict) -> dict | None:
         """Build a minimal hand context from tool args when no cached context exists.
 
         Requires effective_bb at minimum. preflop_actions_override defaults to ""
@@ -3557,9 +3335,7 @@ class GeminiSessionManager:
         if not effective_bb:
             return None
 
-        preflop_override = args.get("preflop_actions_override")
-        if preflop_override is None:
-            preflop_override = ""
+        preflop_override = args.get("preflop_actions_override") or ""
 
         # ICM support
         icm_phase = args.get("icm_phase")
@@ -3576,28 +3352,20 @@ class GeminiSessionManager:
                 player_stacks=player_stacks,
                 phase=icm_phase,
             )
-            return {
-                "gametype": icm["gametype"],
-                "depth": icm["depth"],
-                "stacks": icm["stacks"],
-                "preflop_actions": preflop_override,
-                "hero_position": "",
-                "hero_hand": "",
-                "hero_spots": [],
-                "solutions": [],
-                "street_states": {},
-                "final_actions": {},
-            }
-
-        return {
-            "gametype": select_mtt_analysis_gametype(
+            gametype, depth, stacks = icm["gametype"], icm["depth"], icm["stacks"]
+        else:
+            gametype = select_mtt_analysis_gametype(
                 "MTTGeneral", effective_bb,
                 preflop_actions=preflop_override,
                 first_in_position=args.get("position"),
                 players_at_table=int(args.get("num_players") or 8),
-            ),
-            "depth": _nearest_depth(effective_bb),
-            "stacks": "",
+            )
+            depth, stacks = _nearest_depth(effective_bb), ""
+
+        return {
+            "gametype": gametype,
+            "depth": depth,
+            "stacks": stacks,
             "preflop_actions": preflop_override,
             "hero_position": "",
             "hero_hand": "",
@@ -3625,7 +3393,7 @@ class GeminiSessionManager:
                             break
 
         if not board:
-            return f"無法判斷牌型：沒有指定牌面，且當前沒有手牌 context。請提供 board 參數。"
+            return "無法判斷牌型：沒有指定牌面，且當前沒有手牌 context。請提供 board 參數。"
 
         try:
             result = eval_hand(hand, board)
@@ -3787,158 +3555,85 @@ class GeminiSessionManager:
             self._logger.warning(f"[chat={chat_id}] Training tool error: {e}")
             return "暫時無法查詢你的資料，請稍後再試"
 
-    def _execute_query_gto(self, chat_id: int, args: dict) -> str:
-        """Execute a query_gto tool call. Returns formatted solver data."""
-        from gto_api import get_spot_solution, get_next_actions, find_closest_action
-        from gto_formatter import (
-            format_action_summary,
-            format_hand_detail,
-            format_range_overview,
+    def _solver_context(self, chat_id: int, args: dict):
+        """ICM requests always select their own tree, even with a cached hand."""
+        ctx = None if args.get("icm_phase") else self.hand_contexts.get(chat_id)
+        ctx = ctx or self._build_standalone_context(args)
+        if not ctx:
+            if args.get("icm_phase"):
+                return None, "錯誤：ICM 查詢需要提供 effective_bb。"
+            return None, "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
+        return ctx, None
+
+    @staticmethod
+    def _query_depth(ctx, args):
+        from gto_api import nearest_cash_depth, nearest_depth
+
+        effective = args.get("effective_bb")
+        if effective and not args.get("icm_phase"):
+            snap = nearest_cash_depth if ctx["gametype"].startswith("Cash") else nearest_depth
+            return snap(effective)
+        return None
+
+    @staticmethod
+    def _select_query_tree(params, args, street, actions_so_far=""):
+        from solver_tree_policy import select_mtt_analysis_gametype
+
+        if args.get("icm_phase") or params.get("stacks"):
+            return
+        preflop = street == "preflop"
+        params["gametype"] = select_mtt_analysis_gametype(
+            params["gametype"], float(params["depth"]) - 0.125,
+            preflop_actions=(actions_so_far if preflop and actions_so_far else params["preflop_actions"]),
+            first_in_position=args.get("position") if preflop else None,
         )
 
-        from gto_api import nearest_depth as _nearest_depth
-        from gto_api import nearest_cash_depth as _nearest_cash_depth
+    def _execute_query_gto(self, chat_id: int, args: dict) -> str:
+        from gto_api import get_spot_solution
 
-        # ICM args force standalone context (don't use cached chip EV context)
-        if args.get("icm_phase"):
-            ctx = self._build_standalone_context(args)
-            if not ctx:
-                return "錯誤：ICM 查詢需要提供 effective_bb。"
-        else:
-            ctx = self.hand_contexts.get(chat_id)
-            if not ctx:
-                ctx = self._build_standalone_context(args)
-                if not ctx:
-                    return "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
-
+        ctx, error = self._solver_context(chat_id, args)
+        if error:
+            return error
         street = args.get("street", "flop")
         decision_index = args.get("decision_index")
         position = args.get("position")
         hand = args.get("hand")
         include_range = bool(args.get("include_range") or (position and not hand))
-        effective_bb = args.get("effective_bb")
-        preflop_override = args.get("preflop_actions_override")
         board_override = args.get("board_override")
         flop_override = args.get("flop_actions_override")
         turn_override = args.get("turn_actions_override")
         river_override = args.get("river_actions_override")
-
+        preflop_override = args.get("preflop_actions_override")
         if preflop_override is not None:
             preflop_override = self._query_preflop_line(ctx, args, preflop_override)
+        if preflop_override:
+            parts = preflop_override.split("-")
+            if street == "preflop" and position in POSITION_ORDER:
+                # Ignore trailing placeholder folds after the requested actor.
+                index = POSITION_ORDER.index(position)
+                if all(code == "F" for code in parts[index:]):
+                    preflop_override = "-".join(parts[:index])
+            elif street != "preflop":
+                # H2643: a 7-max echo needs the solver's leading 8-max fold.
+                width = len(list(filter(None, (ctx.get("preflop_actions") or "").split("-"))))
+                parts = list(filter(None, parts))
+                if 0 < len(parts) < width:
+                    preflop_override = "-".join(["F"] * (width - len(parts)) + parts)
 
-        # Truncate preflop_override to target position's decision point
-        # LLM often pads with trailing F's (e.g. F-R2-F-F-F-F-F-F for LJ's spot)
-        # which means everyone folded = no solution. Strip to just before target position.
-        if preflop_override and position and street == "preflop":
-            try:
-                target_idx = POSITION_ORDER.index(position)
-                pf_parts = preflop_override.split("-")
-                if len(pf_parts) > target_idx:
-                    # Check if everything after target_idx is F (all folded past target)
-                    tail = pf_parts[target_idx:]
-                    if all(t == "F" for t in tail):
-                        preflop_override = (
-                            "-".join(pf_parts[:target_idx]) if target_idx > 0 else ""
-                        )
-                        self._logger.debug(
-                            f"[chat={chat_id}] Truncated preflop to position {position}: "
-                            f"{args.get('preflop_actions_override')} → {preflop_override or '(empty)'}"
-                        )
-            except ValueError:
-                pass
+        depth_override = self._query_depth(ctx, args)
 
-        # Fix A: auto-pad preflop_override with leading F's to match the
-        # context's internal preflop length. analyze_hand.py pads 7-max hands
-        # to 8 positions for MTTGeneral (8-max solver); the LLM often echoes
-        # back the unpadded 7-position string from the original parsed JSON,
-        # which causes the solver to reject the spot. Pad leading F's to
-        # recover — only when the override is shorter than the context.
-        ctx_preflop = ctx.get("preflop_actions") or ""
-        if (
-            preflop_override
-            and ctx_preflop
-            and street
-            != "preflop"  # preflop uses its own position-based handling below
-        ):
-            ctx_len = len([p for p in ctx_preflop.split("-") if p])
-            override_parts = [p for p in preflop_override.split("-") if p]
-            if 0 < len(override_parts) < ctx_len:
-                padded = ["F"] * (ctx_len - len(override_parts)) + override_parts
-                new_override = "-".join(padded)
-                self._logger.debug(
-                    f"[chat={chat_id}] Padded preflop_override leading F's: "
-                    f"{preflop_override} → {new_override} (ctx_len={ctx_len})"
-                )
-                preflop_override = new_override
+        def render(solution):
+            text = self._format_solution(solution, position, hand, include_range=include_range)
+            if position and include_range:
+                self._queue_query_range_chart(chat_id, solution, position)
+            return text
 
-        # Override depth if effective_bb specified (only for non-ICM; ICM depth already set).
-        # Cash games use integer depth (100.0), MTT uses .125 suffix (100.125).
-        if effective_bb and not args.get("icm_phase"):
-            is_cash = ctx.get("gametype", "").startswith("Cash")
-            depth_override = (
-                _nearest_cash_depth(effective_bb)
-                if is_cash
-                else _nearest_depth(effective_bb)
-            )
-        else:
-            depth_override = None
-
-        has_override = any(
-            [
-                preflop_override,
-                board_override,
-                flop_override,
-                turn_override,
-                river_override,
-                depth_override,
-            ]
+        cached = self._cached_query(
+            ctx, street, decision_index, depth_override, board_override,
+            preflop_override, flop_override, turn_override, river_override,
         )
-
-        # Fix B: cache hit when overrides match the played line.
-        # The LLM often echoes back the full played line as "overrides" when
-        # it just wants to query an existing spot. Detect this case and skip
-        # the API call entirely. Compare against the cached hero_spot's
-        # actual params (not street_states, which is a start-of-street
-        # snapshot with incomplete action strings).
-        if has_override and not args.get("icm_phase"):
-            cached_spot = self._find_cached_spot(ctx, street, decision_index)
-            if cached_spot and self._overrides_match_played_line(
-                cached_spot.get("params", {}),
-                preflop_override,
-                board_override,
-                flop_override,
-                turn_override,
-                river_override,
-                depth_override,
-            ):
-                solution = self._find_cached_solution(ctx, street, decision_index)
-                if solution:
-                    self._logger.debug(
-                        f"[chat={chat_id}] Overrides match played line; using cached {street} solution"
-                    )
-                    result_text = self._format_solution(
-                        solution,
-                        position,
-                        hand,
-                        include_range=include_range,
-                    )
-                    if position and include_range:
-                        self._queue_query_range_chart(chat_id, solution, position)
-                    return result_text
-
-        # Try cached solution first (no overrides)
-        if not has_override:
-            solution = self._find_cached_solution(ctx, street, decision_index)
-            if solution:
-                result_text = self._format_solution(
-                    solution,
-                    position,
-                    hand,
-                    include_range=include_range,
-                )
-                if position and include_range:
-                    self._queue_query_range_chart(chat_id, solution, position)
-                return result_text
+        if cached:
+            return render(cached)
 
         # Build API params from context + overrides
         params = self._build_query_params(
@@ -3960,17 +3655,7 @@ class GeminiSessionManager:
         if depth_override:
             params["depth"] = depth_override
 
-        # The same cached hand can be queried at another stack depth or with
-        # another preflop line. Select the matching solver family before
-        # normalizing action codes, which are tree-dependent.
-        if not args.get("icm_phase") and not params.get("stacks"):
-            from solver_tree_policy import select_mtt_analysis_gametype
-
-            params["gametype"] = select_mtt_analysis_gametype(
-                params["gametype"], float(params["depth"]) - 0.125,
-                preflop_actions=params.get("preflop_actions", ""),
-                first_in_position=position if street == "preflop" else None,
-            )
+        self._select_query_tree(params, args, street)
 
         # Normalize any raise codes in override actions
         params = self._normalize_override_actions(
@@ -4021,55 +3706,26 @@ class GeminiSessionManager:
                 f"board 花色是否合理，以及 action codes 是否符合 solver 格式。"
             )
 
-        # Auto-pad preflop for position mismatch:
-        # If position is specified but not found in the solution, try padding
-        # the preflop to reach the correct decision point and retry.
-        if position and street == "preflop":
-            found = any(
-                pi["player"]["position"] == position
-                for pi in solution.get("players_info", [])
-            )
-            if not found:
-                pf = params.get("preflop_actions", "")
-                pf_parts = [p for p in pf.split("-") if p] if pf else []
-                if len(pf_parts) < 8:
-                    try:
-                        target_idx = POSITION_ORDER.index(position)
-                    except ValueError:
-                        target_idx = -1
-                    if target_idx >= 0 and len(pf_parts) <= target_idx:
-                        # Pad with F up to (but not including) the target position
-                        while len(pf_parts) < target_idx:
-                            pf_parts.append("F")
-                        params["preflop_actions"] = "-".join(pf_parts)
-                    elif len(pf_parts) < 8:
-                        # Re-raise scenario: pad remaining positions with F
-                        while len(pf_parts) < 8:
-                            pf_parts.append("F")
-                        params["preflop_actions"] = "-".join(pf_parts)
-                    try:
-                        solution = get_spot_solution(**params)
-                    except Exception as e:
-                        return f"API 查詢失敗：{e}"
-                    if not solution:
-                        return f"{street} 沒有 solver 數據（可能是無效的 board 或 actions 組合）。"
+        # Some preflop requests end before the desired actor enters the node.
+        if street == "preflop" and position and not any(
+            pi["player"]["position"] == position for pi in solution.get("players_info", [])
+        ):
+            parts = list(filter(None, params.get("preflop_actions", "").split("-")))
+            if len(parts) < 8:
+                index = POSITION_ORDER.index(position) if position in POSITION_ORDER else -1
+                width = index if index >= len(parts) else 8
+                params["preflop_actions"] = "-".join(parts + ["F"] * (width - len(parts)))
+                try:
+                    solution = get_spot_solution(**params)
+                except Exception as e:
+                    return f"API 查詢失敗：{e}"
+                if not solution:
+                    return f"{street} 沒有 solver 數據（可能是無效的 board 或 actions 組合）。"
 
-        result_text = self._format_solution(
-            solution,
-            position,
-            hand,
-            include_range=include_range,
-        )
-
-        # A full-range request still needs its grid when ``hand`` is also
-        # present for exact-combo grounding (H3874).
-        if position and include_range:
-            self._queue_query_range_chart(chat_id, solution, position)
-
-        return result_text
+        return render(solution)
 
     def _queue_query_range_chart(
-        self, chat_id: int, solution: dict, position: str
+        self, chat_id: int, solution: dict, position: str, *, raw_board=False
     ) -> None:
         """Queue the query_gto range grid for cached and freshly fetched nodes."""
         try:
@@ -4079,8 +3735,10 @@ class GeminiSessionManager:
             st = game.get("current_street", {}).get("type", "").capitalize()
             board = game.get("board", "")
             title = f"{position} {st}"
+            if raw_board:
+                title = title.strip()
             if board:
-                title += f" | {cards_to_emoji(board)}"
+                title += f" | {board if raw_board else cards_to_emoji(board)}"
             caption = f"📊 {title}"
             if any(
                 existing_caption == caption
@@ -4094,91 +3752,32 @@ class GeminiSessionManager:
                 f"[chat={chat_id}] Failed to render {position} range chart: {exc}"
             )
 
-    def _find_cached_solution(
-        self, ctx: dict, street: str, decision_index: int | None = None
-    ) -> dict | None:
-        """Find a cached solution for a street and optional nth Hero decision."""
-        matches = [
-            sol
-            for spot, sol in zip(ctx["hero_spots"], ctx["solutions"])
-            if spot["street"] == street and sol is not None
-        ]
-        if matches:
-            index = max(1, int(decision_index or 1)) - 1
-            return matches[index] if index < len(matches) else None
-        return None
-
-    def _find_cached_spot(
-        self, ctx: dict, street: str, decision_index: int | None = None
-    ) -> dict | None:
-        """Find a cached spot for a street and optional nth Hero decision."""
-        matches = [
-            spot
-            for spot, sol in zip(ctx.get("hero_spots", []), ctx.get("solutions", []))
-            if spot.get("street") == street and sol is not None
-        ]
-        if matches:
-            index = max(1, int(decision_index or 1)) - 1
-            return matches[index] if index < len(matches) else None
-        return None
-
     @staticmethod
-    def _norm_action_str(s: str | None) -> str:
-        """Strip empty tokens from an action string for comparison."""
-        if s is None:
-            return ""
-        return "-".join(p for p in s.split("-") if p)
-
-    def _overrides_match_played_line(
-        self,
-        cached_params: dict,
-        preflop_override: str | None,
-        board_override: str | None,
-        flop_override: str | None,
-        turn_override: str | None,
-        river_override: str | None,
-        depth_override: float | None,
-    ) -> bool:
-        """Check whether all overrides redundantly describe the cached spot.
-
-        The LLM often provides full override params when it just wants to
-        query an already-analyzed spot. When the overrides exactly match
-        the cached hero_spot's params, we can skip the API call entirely
-        (faster + sidesteps raise-code normalization quirks).
-
-        `cached_params` is the hero_spot["params"] dict that was used to
-        fetch the cached solution.
-        """
-        if depth_override is not None:
+    def _cached_query(ctx, street, decision_index, depth, board, *overrides):
+        """Match the requested street decision, including explicit resets to empty lines."""
+        matches = [(spot, sol) for spot, sol in zip(ctx.get("hero_spots", []), ctx.get("solutions", []))
+                   if spot.get("street") == street and sol is not None]
+        index = max(1, int(decision_index or 1)) - 1
+        if index >= len(matches):
+            return None
+        spot, solution = matches[index]
+        params = spot.get("params") or {}
+        if depth is not None:
             try:
-                if float(depth_override) != float(cached_params.get("depth", 0)):
-                    return False
-            except (TypeError, ValueError):
-                return False
+                if float(depth) != float(params.get("depth", 0)):
+                    return None
+            except (ValueError, TypeError):
+                return None
+        if board is not None and board.lower() != (params.get("board") or "").lower():
+            return None
 
-        _n = self._norm_action_str
+        def actions(line):
+            return list(filter(None, (line or "").split("-")))
 
-        if preflop_override is not None:
-            if _n(preflop_override) != _n(cached_params.get("preflop_actions")):
-                return False
-
-        if board_override is not None:
-            if (board_override or "").lower() != (
-                cached_params.get("board", "") or ""
-            ).lower():
-                return False
-
-        for key, ov in (
-            ("flop_actions", flop_override),
-            ("turn_actions", turn_override),
-            ("river_actions", river_override),
-        ):
-            if ov is None:
-                continue
-            if _n(ov) != _n(cached_params.get(key)):
-                return False
-
-        return True
+        for stage, line in zip(("preflop", "flop", "turn", "river"), overrides, strict=True):
+            if line is not None and actions(line) != actions(params.get(f"{stage}_actions")):
+                return None
+        return solution
 
     @staticmethod
     def _query_preflop_line(ctx: dict, args: dict, line: str | None) -> str:
@@ -4210,66 +3809,27 @@ class GeminiSessionManager:
         preflop_override: str | None = None,
     ) -> dict | None:
         """Build API params for a query, using context + optional overrides."""
-        states = ctx.get("street_states", {})
-        base = states.get(street)
-        preflop_actions = preflop_override or ctx["preflop_actions"]
-
-        stacks = ctx.get("stacks", "")
-        if street == "preflop":
-            return dict(
-                gametype=ctx["gametype"],
-                depth=ctx["depth"],
-                stacks=stacks,
-                preflop_actions=preflop_actions,
-            )
-
-        if not base:
-            # Street not in the analyzed hand — try to build from available data
-            # For standalone queries (no street_states), build from overrides
-            if board_override:
-                return dict(
-                    gametype=ctx["gametype"],
-                    depth=ctx["depth"],
-                    stacks=stacks,
-                    preflop_actions=preflop_actions,
-                    board=board_override,
-                    flop_actions=flop_override or "",
-                    turn_actions=turn_override or "",
-                    river_actions=river_override or "",
-                )
-            # For hypotheticals on streets beyond what was played
-            if street == "flop" and "flop" not in states:
-                return None
-            if street == "turn" and "flop" in states:
-                flop_state = states["flop"]
-                return dict(
-                    gametype=ctx["gametype"],
-                    depth=ctx["depth"],
-                    stacks=stacks,
-                    preflop_actions=preflop_actions,
-                    board=board_override or flop_state["board"],
-                    flop_actions=flop_override or flop_state["flop_actions"],
-                    turn_actions=turn_override or "",
-                    river_actions="",
-                )
-            return None
-
-        return dict(
-            gametype=ctx["gametype"],
-            depth=ctx["depth"],
-            stacks=stacks,
-            preflop_actions=preflop_actions,
-            board=board_override or base["board"],
-            flop_actions=(
-                flop_override if flop_override is not None else base["flop_actions"]
-            ),
-            turn_actions=(
-                turn_override if turn_override is not None else base["turn_actions"]
-            ),
-            river_actions=(
-                river_override if river_override is not None else base["river_actions"]
-            ),
+        params = dict(
+            gametype=ctx["gametype"], depth=ctx["depth"], stacks=ctx.get("stacks", ""),
+            preflop_actions=preflop_override or ctx["preflop_actions"],
         )
+        if street == "preflop":
+            return params
+
+        states = ctx.get("street_states", {})
+        base = states.get(street) or {}
+        if not base and not board_override:
+            if street != "turn" or "flop" not in states:
+                return None
+            base = states["flop"]
+            flop_override = flop_override or base["flop_actions"]
+            turn_override = turn_override or ""
+            river_override = ""
+        params["board"] = board_override or base["board"]
+        for stage, line in (("flop", flop_override), ("turn", turn_override), ("river", river_override)):
+            key = f"{stage}_actions"
+            params[key] = line if line is not None else base.get(key, "")
+        return params
 
     def _normalize_override_actions(
         self,
@@ -4287,121 +3847,37 @@ class GeminiSessionManager:
             find_closest_action_by_pot_pct,
         )
 
-        # Normalize preflop override (walk through each position's action)
-        if preflop_override:
-            parts = preflop_override.split("-")
-            corrected = []
-            for code in parts:
-                if code in ("F", "C", ""):
-                    corrected.append(code)
-                elif code == "AI" or code.startswith("AI"):
-                    # AI = all-in (no size), AI10 = all-in for 10bb (treat as raise to 10)
-                    try:
-                        check_params = dict(
-                            gametype=params["gametype"],
-                            depth=params["depth"],
-                            stacks=params.get("stacks", ""),
-                            preflop_actions="-".join(corrected) if corrected else "",
-                        )
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        if code == "AI":
-                            allin_code = next(
-                                (
-                                    a["action"]["code"]
-                                    for a in avail
-                                    if a["action"].get("allin")
-                                ),
-                                code,
-                            )
-                            corrected.append(allin_code)
-                        else:
-                            # AI{size} — find closest action by size
-                            target = float(code[2:])
-                            correct_code = find_closest_action(avail, target)
-                            corrected.append(correct_code)
-                    except Exception:
-                        corrected.append(code)
-                elif code.startswith("R"):
-                    try:
-                        check_params = dict(
-                            gametype=params["gametype"],
-                            depth=params["depth"],
-                            stacks=params.get("stacks", ""),
-                            preflop_actions="-".join(corrected) if corrected else "",
-                        )
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        target = float(code[1:])
-                        correct_code = find_closest_action(avail, target)
-                        corrected.append(correct_code)
-                    except Exception:
-                        corrected.append(code)
-                else:
-                    corrected.append(code)
-            params["preflop_actions"] = "-".join(corrected)
-
-        # Normalize postflop overrides
-        overrides = {
-            "flop_actions": flop_override,
-            "turn_actions": turn_override,
-            "river_actions": river_override,
-        }
-
-        for key, override_val in overrides.items():
-            if override_val is None:
+        # Walk each street prefix once. A missing node preserves the caller's code.
+        for stage, line in (("preflop", preflop_override), ("flop", flop_override),
+                            ("turn", turn_override), ("river", river_override)):
+            preflop = stage == "preflop"
+            if line is None or (preflop and not line):
                 continue
-            parts = override_val.split("-")
+            key = f"{stage}_actions"
+            prefix = (dict(gametype=params["gametype"], depth=params["depth"],
+                           stacks=params.get("stacks", "")) if preflop else dict(params))
             corrected = []
-            for code in parts:
-                if code in ("X", "C", "F", ""):
-                    corrected.append(code)
-                elif code in ("AI", "RAI") or code.startswith("AI"):
-                    # AI/RAI = all-in, AI{size} = all-in for specific size (treat as raise)
+            for code in line.split("-"):
+                if code.startswith(("R", "AI")):
+                    prefix[key] = "-".join(corrected)
                     try:
-                        check_params = dict(params)
-                        check_params[key] = "-".join(corrected) if corrected else ""
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        if code in ("AI", "RAI"):
-                            allin_code = next(
-                                (
-                                    a["action"]["code"]
-                                    for a in avail
-                                    if a["action"].get("allin")
-                                ),
-                                code,
-                            )
-                            corrected.append(allin_code)
+                        node = get_next_actions(**prefix)["next_actions"]
+                        available = node["available_actions"]
+                        if code == "AI" or (not preflop and code == "RAI"):
+                            code = next((a["action"]["code"] for a in available
+                                         if a["action"].get("allin")), code)
+                        elif code.startswith("AI"):
+                            code = find_closest_action(available, float(code[2:]))
+                        elif preflop:
+                            code = find_closest_action(available, float(code[1:]))
                         else:
-                            target = float(code[2:])
-                            correct_code = find_closest_action(avail, target)
-                            corrected.append(correct_code)
+                            target = (float(code[1:-1]) / 100 * float(node["game"]["pot"])
+                                      if code.endswith("%") else float(code[1:]))
+                            code = find_closest_action_by_pot_pct(available, target)
                     except Exception:
-                        corrected.append(code)
-                elif code.startswith("R"):
-                    # Discover correct code from solver
-                    try:
-                        check_params = dict(params)
-                        check_params[key] = "-".join(corrected) if corrected else ""
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        raw = code[1:]
-                        if raw.endswith("%"):
-                            # Percentage-based: R50% → convert to bb using solver pot
-                            pct = float(raw[:-1]) / 100
-                            solver_pot = float(resp["next_actions"]["game"]["pot"])
-                            target = solver_pot * pct
-                        else:
-                            target = float(raw)
-                        correct_code = find_closest_action_by_pot_pct(avail, target)
-                        corrected.append(correct_code)
-                    except Exception:
-                        corrected.append(code)
-                else:
-                    corrected.append(code)
+                        pass
+                corrected.append(code)
             params[key] = "-".join(corrected)
-
         return params
 
     def _format_solution(
@@ -4421,65 +3897,25 @@ class GeminiSessionManager:
         from coach_evidence import suppress_exhaustive_hand_lists
 
         parts = [format_action_summary(solution)]
-
-        if position and include_range:
-            parts.append("")
-            parts.append(suppress_exhaustive_hand_lists(
-                format_range_by_action(solution, position)))
-
-        if hand and position:
-            parts.append("")
-            parts.append(format_hand_detail(solution, hand, position))
-        elif position and not include_range:
-            parts.append("")
-            parts.append(suppress_exhaustive_hand_lists(
-                format_range_by_action(solution, position)))
-        elif hand:
-            # Hand specified but no position — use active position
-            active_pos = solution["game"]["active_position"]
-            parts.append("")
-            parts.append(format_hand_detail(solution, hand, active_pos))
-
-        return "\n".join(parts)
+        if position and (include_range or not hand):
+            parts.append(suppress_exhaustive_hand_lists(format_range_by_action(solution, position)))
+        if hand:
+            parts.append(format_hand_detail(solution, hand, position or solution["game"]["active_position"]))
+        return "\n\n".join(parts)
 
     def _execute_query_next_actions(self, chat_id: int, args: dict) -> str:
-        """Execute a query_next_actions tool call. Returns available actions."""
-        from gto_api import get_next_actions, nearest_depth as _nearest_depth
-        from gto_api import nearest_cash_depth as _nearest_cash_depth
+        from gto_api import get_next_actions
 
-        # ICM args force standalone context
-        if args.get("icm_phase"):
-            ctx = self._build_standalone_context(args)
-            if not ctx:
-                return "錯誤：ICM 查詢需要提供 effective_bb。"
-        else:
-            ctx = self.hand_contexts.get(chat_id)
-            if not ctx:
-                ctx = self._build_standalone_context(args)
-                if not ctx:
-                    return "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
-
+        ctx, error = self._solver_context(chat_id, args)
+        if error:
+            return error
         street = args.get("street", "flop")
-        effective_bb = args.get("effective_bb")
         actions_so_far = args.get("actions_so_far", "")
         preflop_override = args.get("preflop_actions_override")
         board_override = args.get("board_override")
         flop_override = args.get("flop_actions_override")
         turn_override = args.get("turn_actions_override")
-
-        # For ICM, depth is already set correctly in ctx.
-        # Cash games use integer depth (100.0), MTT uses .125 suffix.
-        if args.get("icm_phase"):
-            depth = ctx["depth"]
-        elif effective_bb:
-            is_cash = ctx.get("gametype", "").startswith("Cash")
-            depth = (
-                _nearest_cash_depth(effective_bb)
-                if is_cash
-                else _nearest_depth(effective_bb)
-            )
-        else:
-            depth = ctx["depth"]
+        depth = self._query_depth(ctx, args) or ctx["depth"]
 
         if preflop_override is not None:
             preflop_override = self._query_preflop_line(ctx, args, preflop_override)
@@ -4511,16 +3947,7 @@ class GeminiSessionManager:
             )
             params["river_actions"] = ""
 
-        if not args.get("icm_phase") and not params.get("stacks"):
-            from solver_tree_policy import select_mtt_analysis_gametype
-
-            policy_line = (actions_so_far if street == "preflop" and actions_so_far
-                           else params.get("preflop_actions", ""))
-            params["gametype"] = select_mtt_analysis_gametype(
-                params["gametype"], float(params["depth"]) - 0.125,
-                preflop_actions=policy_line,
-                first_in_position=args.get("position") if street == "preflop" else None,
-            )
+        self._select_query_tree(params, args, street, actions_so_far)
 
         # Normalize raise codes (R2 → R2.1, AI → correct code)
         if preflop_override:
@@ -4895,103 +4322,6 @@ class GeminiSessionManager:
             lines.extend(["", "Solver 原始摘要：", fallback_text])
 
         return "\n".join(lines).strip()
-
-    def _build_hand_summary(self, chat_id: int) -> str:
-        """Build a concise hand summary for the system prompt."""
-        ctx = self.hand_contexts.get(chat_id)
-        if not ctx:
-            return (
-                "目前沒有分析中的手牌。\n"
-                "你必須使用 query_gto 和 query_next_actions 工具查詢 GTO 策略數據。絕對不要在沒有工具數據的情況下回答策略問題！\n"
-                "必須提供 effective_bb。\n"
-                "\n"
-                "Preflop 動作編碼：每個位置一個動作，按 UTG(0)-UTG+1(1)-LJ(2)-HJ(3)-CO(4)-BTN(5)-SB(6)-BB(7) 順序，用 - 分隔。\n"
-                "F=Fold, C=Call, RX=Raise to X, AI=All-in。Raise size 不用精確，系統會自動校正。\n"
-                "重要：MTTGeneral 每人有 0.125bb ante（8人桌 = 1bb），計算底池大小時必須加上！\n"
-                "例：LJ open 2.1bb BTN call → pot = 0.5(SB) + 1(BB) + 1(antes) + 2.1 + 2.1 = 6.7bb\n"
-                "查詢某位置的策略時，preflop_actions_override 只需包含到該位置行動前的動作。\n"
-                "UTG 是第一個行動者，不需要 preflop_actions_override（留空即可）。\n"
-                "\n"
-                "例：查詢 60bb UTG open range → effective_bb=60, street='preflop', position='UTG'（不需要 preflop_actions_override）\n"
-                "例：查詢 30bb 下 LJ open 後 SB 的策略 → effective_bb=30, preflop_actions_override='F-F-R2-F-F-F', street='preflop', position='SB'\n"
-                "例：查詢 25bb 下 UTG+1 open 後 BB all-in 範圍 → effective_bb=25, preflop_actions_override='F-R2-F-F-F-F-F', street='preflop', position='BB'\n"
-                "\n"
-                "Postflop 查詢：\n"
-                "先用 preflop_actions_override 建構完整 preflop 動作（包含所有 8 個位置），再加 board_override 和 street='flop'。\n"
-                "例：40bb BTN open SB 3bet BTN call, flop Qs7h2d, SB 策略\n"
-                "  → effective_bb=40, preflop_actions_override='F-F-F-F-F-R2-R8-F-C', board_override='Qs7h2d', street='flop', position='SB'\n"
-                "\n"
-                "重要：查詢面對 re-raise 的決策（如 UTG+1 open 後 BTN 3bet，UTG+1 要 call/fold）時，\n"
-                "preflop_actions_override 必須包含完整 8 個位置（其他位置用 F），這樣才能查到該位置的第二次決策。\n"
-                "例：UTG+1 面對 BTN 3bet SB 4bet → preflop_actions_override='F-R2-F-F-F-AI10-AI30-F', position='UTG+1'\n"
-                "\n"
-                "ICM 查詢：用戶提到 ICM / 錦標賽壓力 / 泡沫期 / 決賽桌 / 剩多少%人 時，必須使用 icm_phase 參數。\n"
-                "同時指定 num_players（桌上人數）和 effective_bb。\n"
-                "例：ICM 30% 8人桌 20bb → icm_phase='30%', num_players=8, effective_bb=20\n"
-                "例：決賽桌 6人 30bb → icm_phase='FT', num_players=6, effective_bb=30"
-            )
-
-        lines = [
-            "目前分析的手牌：",
-            f"- Hero: {ctx['hero_position']}{'' if ctx.get('no_hero_hand') else ' ' + cards_to_emoji(ctx['hero_hand'])}, {float(ctx['depth']) - 0.125:.0f}bb depth",
-            f"- Preflop: {ctx['preflop_actions']}",
-        ]
-
-        states = ctx.get("street_states", {})
-        final = ctx.get("final_actions", {})
-        for street_name in ["flop", "turn", "river"]:
-            state = states.get(street_name)
-            if not state:
-                break
-            board = state["board"]
-            acts = final.get(f"{street_name}_actions", "")
-            lines.append(
-                f"- {street_name.capitalize()}: board={cards_to_emoji(board)} | actions={acts}"
-            )
-
-        # Include range breakdown from cached solutions to prevent hallucination.
-        # Gemini tends to fabricate range compositions instead of using tools.
-        from gto_formatter import format_range_by_action
-
-        hero_pos = ctx.get("hero_position", "")
-        for spot, sol in zip(ctx.get("hero_spots", []), ctx.get("solutions", [])):
-            if sol is None:
-                continue
-            street = spot.get("street", "")
-            try:
-                rb = format_range_by_action(sol, hero_pos)
-                if rb:
-                    lines.append(
-                        f"\n{street.capitalize()} 策略分佈（回答「哪些手牌下注/過牌/加注」"
-                        f"「某類牌怎麼打」類問題的唯一依據——必須照此分類回答，"
-                        f"不可用撲克理論覆蓋）："
-                    )
-                    lines.append(rb)
-            except Exception:
-                pass
-
-        lines.append("")
-        lines.append(
-            "工具使用指南：\n"
-            "1. query_next_actions — 查詢某個決策點的所有可用動作和正確的 action code\n"
-            "2. query_gto — 查詢完整策略數據（範圍、頻率、EV）\n"
-            "\n"
-            "重要規則：\n"
-            "• 當用戶問假設情境（例如「如果 flop 打滿池」），先用 query_next_actions 查出正確的 action code，再用 query_gto。\n"
-            "• Raise size 不需要精確（例如可以寫 R2），系統會自動校正到最近的 solver sizing（如 R2.1）。\n"
-            "• 當用戶指定不同的籌碼深度（如 '30bb effective'），必須傳入 effective_bb 參數。不同深度的 solver sizing 不同！\n"
-            "\n"
-            "Preflop 動作編碼：每個位置一個動作，按 UTG(0)-UTG+1(1)-LJ(2)-HJ(3)-CO(4)-BTN(5)-SB(6)-BB(7) 順序，用 - 分隔。\n"
-            "F=Fold, C=Call, RX=Raise to X, AI=All-in。\n"
-            "查詢某位置的策略時，preflop_actions_override 只需包含到該位置行動前的動作。\n"
-            "例：查詢 30bb 下 LJ open 後 BB 的策略 → effective_bb=30, preflop_actions_override='F-F-R2-F-F-F-F'\n"
-            "例：查詢 UTG+1 open 後 BTN 3bet 範圍 → preflop_actions_override='F-R2-F-F-F'\n"
-            "\n"
-            "ICM 查詢：用戶提到 ICM / 錦標賽壓力 / 泡沫期 / 決賽桌 時，使用 icm_phase 參數。\n"
-            "例：ICM 30% 8人桌 20bb → icm_phase='30%', num_players=8, effective_bb=20"
-        )
-
-        return "\n".join(lines)
 
     def clear_session(self, chat_id: int) -> None:
         """Clear conversation history and hand context for a chat."""

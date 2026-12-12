@@ -9,7 +9,7 @@
         },
         {
           "action": "X",
-          "position": "LJ"
+          "position": "HJ"
         },
         {
           "size": 2.5,
@@ -23,7 +23,7 @@
         },
         {
           "action": "F",
-          "position": "LJ"
+          "position": "HJ"
         }
       ]
     },
@@ -36,6 +36,7 @@
         },
         {
           "size": 19.8,
+          "allin": true,
           "action": "R19.8",
           "position": "BTN"
         },
@@ -51,6 +52,16 @@
   "hero_hand": "5s5c",
   "effective_bb": 10.2,
   "hero_position": "BTN",
+  "player_stacks": [
+    6.7,
+    7.0,
+    29.7,
+    15.9,
+    24.1,
+    29.6,
+    14.2
+  ],
   "preflop_actions": "F-F-R2-F-C-C-F",
-  "players_at_table": 7
+  "players_at_table": 7,
+  "hero_starting_stack": 24.4
 }

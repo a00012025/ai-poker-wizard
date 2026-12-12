@@ -38,7 +38,7 @@ _ACTIONS = {"Fold", "Check", "Call", "Bet", "Raise", "All-In"}
 # through as a name-only entry, attached as player_name to the next "Call
 # 7 BB" entry → final flop action mis-recorded as hero call instead of jam).
 _ACTION_PATTERNS = re.compile(
-    r"(Fold|Check|Call|Bet|Ra[iIl1]se|Raise|A[lI1]{1,2}.?[Ii1][nNuU]|FOLD|CHECK|CALL|BET|RA[IIL1]SE|RAISE)",
+    r"(Fold|Check|Call|Bet|Ra[il1]se|A[li1]{1,2}.?[i1][nu])",
     re.IGNORECASE,
 )
 # Strips position badges, BB amounts, and stand-alone numbers so the
@@ -74,7 +74,7 @@ _ALLIN_VISUAL_DOMINANCE = 2.0       # dominant must beat the other color by this
 _ALLIN_VISUAL_HIGH_CONF = 0.55      # confidence required before overriding sequence rules
 
 # Skip patterns
-_SKIP_PATTERNS = re.compile(r"(Wins|wins|10s|\d+\.\d+%|All Ante)", re.IGNORECASE)
+_SKIP_PATTERNS = re.compile(r"(Wins|10s|\d+\.\d+%|All Ante)", re.IGNORECASE)
 
 
 def normalize_position(pos: str) -> str:
@@ -963,24 +963,17 @@ def _classify_group(group: list[dict], column_region: np.ndarray) -> dict | None
     # opponent so the same-side dedup folds it onto that raise (H3577 —
     # villain shoves, hero calls). Only a high-confidence opponent read vetoes
     # the flip; otherwise default to hero so H2842 is preserved.
-    if action == "All-In" and entry_type == "opponent":
-        if not position and not player_name and size is None:
-            owner, conf = None, 0.0
-            if group and all(
-                all(k in t for k in ("x_min", "y_min", "x_max", "y_max"))
-                for t in group
-            ):
-                _bbox = (
-                    min(t["x_min"] for t in group),
-                    min(t["y_min"] for t in group),
-                    max(t["x_max"] for t in group),
-                    max(t["y_max"] for t in group),
-                )
-                owner, conf, _ = _infer_allin_badge_owner(
-                    {"_bbox": _bbox}, column_region
-                )
-            if not (owner == "opponent" and conf >= _ALLIN_VISUAL_HIGH_CONF):
-                entry_type = "hero"
+    bbox = None
+    if group and all({"x_min", "y_min", "x_max", "y_max"} <= t.keys() for t in group):
+        bbox = (
+            min(t["x_min"] for t in group), min(t["y_min"] for t in group),
+            max(t["x_max"] for t in group), max(t["y_max"] for t in group),
+        )
+    if (action == "All-In" and entry_type == "opponent"
+            and not position and not player_name and size is None):
+        owner, conf, _ = _infer_allin_badge_owner({"_bbox": bbox}, column_region)
+        if not (owner == "opponent" and conf >= _ALLIN_VISUAL_HIGH_CONF):
+            entry_type = "hero"
 
     result = {
         "type": entry_type,
@@ -990,19 +983,8 @@ def _classify_group(group: list[dict], column_region: np.ndarray) -> dict | None
     }
     if player_name:
         result["player_name"] = player_name
-    # Private group geometry, used by visual All-In attribution. Stripped
-    # before detect_entries returns so it never leaks into the hand JSON.
-    # ocr_full_image always supplies x_min/y_min/x_max/y_max; guard so
-    # hand-built token groups in unit tests (text/center_* only) still work.
-    if group and all(
-        all(k in t for k in ("x_min", "y_min", "x_max", "y_max")) for t in group
-    ):
-        result["_bbox"] = (
-            min(t["x_min"] for t in group),
-            min(t["y_min"] for t in group),
-            max(t["x_max"] for t in group),
-            max(t["y_max"] for t in group),
-        )
+    if bbox:
+        result["_bbox"] = bbox
     return result
 
 

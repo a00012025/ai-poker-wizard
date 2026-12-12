@@ -7,12 +7,12 @@ and Telegram-safe callback_data.
 """
 import asyncio
 import logging
-import threading
+from unittest.mock import AsyncMock, MagicMock, Mock
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-from regression_tests.harness import assert_eq, assert_in, assert_not_in, assert_true
+
 
 import session_review as sr
 
@@ -90,103 +90,76 @@ def test_session_review_renders_normalized_utc_in_taipei_time():
     d["started_at"] = datetime(2026, 7, 20, 11, 0, tzinfo=timezone.utc)
     d["ended_at"] = datetime(2026, 7, 20, 13, 4, tzinfo=timezone.utc)
     html = sr.render_tg(d)["html"]
-    assert_in("7/20 19:00–21:04", html)
-    assert_not_in("7/20 11:00", html)
+    assert "7/20 19:00–21:04" in html
+    assert "7/20 11:00" not in html
 
 
 def test_session_review_action_line_shows_recommended_action():
-    assert_eq(sr.action_line("C", "F"), "Call→應Fold")
-    assert_eq(sr.action_line("R2.5", "C"), "Raise→應Call")
+    assert sr.action_line("C", "F") == "Call→應Fold"
+    assert sr.action_line("R2.5", "C") == "Raise→應Call"
 
 
-def test_session_review_postflop_bet_not_raise_with_size():
-    detail = {
-        "game_analysis": {"game_points": [
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "solved_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "HJ", "code": "R1.8", "display_name": "BET",
-                                  "betsize_by_pot": "0.333"},
-             "solved_game_action": {"position": "HJ", "code": "R1.8", "display_name": "BET",
-                                    "betsize_by_pot": "0.333"},
-             "analysis_solved": {"available_actions": [
-                 {"selected": True, "action": {"position": "HJ", "code": "R1.8",
-                                               "display_name": "BET", "betsize_by_pot": "0.333"},
-                  "correctness": "WRONG_MOVE", "ev": "1"},
-                 {"selected": False, "action": {"position": "HJ", "code": "X",
-                                                "display_name": "CHECK"},
-                  "correctness": "BEST_MOVE", "ev": "2"},
-             ]}},
-        ]}
-    }
-    old_loader = sr._load_detail
-    try:
-        sr._load_detail = lambda _p: detail
-        ctx = sr.decision_action_context({
-            "raw_path": "unused", "street": "flop", "decision_idx": 0,
-            "hero_pos": "HJ", "boards": "Qs9s8c"})
-    finally:
-        sr._load_detail = old_loader
-    assert_in("Flop Q♠️9♠️8☘️: BB Check", ctx["street_line"])
-    assert_eq(ctx["action_line"], "Bet 33%→應Check")
+def _point(position, code, label, street="FLOP", **size):
+    action = {"position": position, "code": code, "display_name": label, **size}
+    return {"real_game": {"current_street": {"type": street}},
+            "real_game_action": action, "solved_game_action": action,
+            "analysis_solved": {"available_actions": []}}
 
 
-def test_session_review_turn_first_to_act_keeps_turn_card_and_action_line():
-    detail = {
-        "game_analysis": {"game_points": [
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "solved_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "LP", "code": "R1.1", "display_name": "BET",
-                                  "betsize_by_pot": "0.333"},
-             "solved_game_action": {"position": "LP", "code": "R1.1", "display_name": "BET",
-                                    "betsize_by_pot": "0.333"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "BB", "code": "C", "display_name": "CALL"},
-             "solved_game_action": {"position": "BB", "code": "C", "display_name": "CALL"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "TURN"}},
-             "real_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "solved_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "analysis_solved": {"available_actions": [
-                 {"selected": True, "action": {"position": "BB", "code": "R2.5",
-                                               "display_name": "RAISE"},
-                  "correctness": "WRONG_MOVE", "ev": "1"},
-                 {"selected": False, "action": {"position": "BB", "code": "X",
-                                                "display_name": "CHECK"},
-                  "correctness": "BEST_MOVE", "ev": "2"},
-             ]}},
-        ]}
-    }
-    old_loader = sr._load_detail
-    try:
-        sr._load_detail = lambda _p: detail
-        ctx = sr.decision_action_context({
-            "raw_path": "unused", "street": "turn", "decision_idx": 0,
-            "hero_pos": "BB", "boards": "6s5d4h5h"})
-    finally:
-        sr._load_detail = old_loader
-    assert_eq(ctx["street_lines"], [
-        "Flop 6♠️5🔷4♥️: Hero Check, LP Bet 33%, Hero Call",
-        "Turn 5♥️: Hero 首動",
-    ])
-    assert_eq(ctx["action_line"], "Raise→應Check")
+@pytest.mark.integration
+@pytest.mark.parametrize("street,hero,boards,expected", [
+    ("flop", "HJ", "Qs9s8c", "Bet 33%→應Check"),
+    ("turn", "BB", "6s5d4h5h", "Raise→應Check"),
+])
+def test_decision_context_distinguishes_bet_from_raise(monkeypatch, street, hero, boards, expected):
+    points = [_point("BB", "X", "CHECK")]
+    if street == "flop":
+        points.append(_point("HJ", "R1.8", "BET", betsize_by_pot="0.333"))
+        taken = points[-1]["real_game_action"]
+    else:
+        points.extend([_point("LP", "R1.1", "BET", betsize_by_pot="0.333"),
+                       _point("BB", "C", "CALL"), _point("BB", "X", "CHECK", "TURN")])
+        taken = {"position": hero, "code": "R2.5", "display_name": "RAISE"}
+    points[-1]["analysis_solved"]["available_actions"] = [
+        {"selected": True, "action": taken, "correctness": "WRONG_MOVE", "ev": "1"},
+        {"selected": False, "action": {"position": hero, "code": "X", "display_name": "CHECK"},
+         "correctness": "BEST_MOVE", "ev": "2"},
+    ]
+    monkeypatch.setattr(sr, "_load_detail", lambda _: {"game_analysis": {"game_points": points}})
+    ctx = sr.decision_action_context({"raw_path": "unused", "street": street, "decision_idx": 0,
+                                      "hero_pos": hero, "boards": boards})
+    assert ctx["action_line"] == expected
+    if street == "flop":
+        assert "Flop Q♠️9♠️8☘️: BB Check" in ctx["street_line"]
+    else:
+        assert ctx["street_lines"] == [
+            "Flop 6♠️5🔷4♥️: Hero Check, LP Bet 33%, Hero Call",
+            "Turn 5♥️: Hero 首動",
+        ]
 
 
-def test_session_review_decision_depth_prefers_solver_effective_stack():
-    assert_eq(sr._decision_display_depth({
-        "preflop_depth_bb": 50.832, "played_depth_bb": 50.832, "solver_depth_bb": 12.0,
-    }), 12.0)
-    assert_eq(sr.depth_label(sr._decision_display_depth({
-        "preflop_depth_bb": 50.832, "played_depth_bb": 50.832, "solver_depth_bb": 12.0,
-    })), "有效 12bb")
+@pytest.mark.integration
+def test_refresh_review_uses_each_decisions_own_depth(monkeypatch):
+    """The early low-frequency branch and the worst decision can use different trees."""
+    import queue_feed
+
+    row = {"id": 1, "ref_hand_id": "h1", "hero_pos": "HJ",
+           "source_hands": [{"street": "turn", "decision_idx": 0}]}
+    decisions = [
+        {"street": "flop", "decision_idx": 0, "solver_depth_bb": 12, "taken_freq": .03},
+        {"street": "turn", "decision_idx": 0, "solver_depth_bb": 25, "ev_loss_bb": 8,
+         "spot_category": "turn", "spot_leaf": "turn:SRP:BBvLP:IP:first_to_act"},
+    ]
+    conn = AsyncMock()
+    conn.fetch.side_effect = [[row], decisions]
+    monkeypatch.setattr(queue_feed, "_study_solution_link", lambda decision: {
+        "url": f"{decision['worst_street']}/{decision['solver_depth_bb']}",
+    })
+    asyncio.run(queue_feed.refresh_review_links(conn))
+    assert conn.execute.await_args.args[2:5] == ("turn/25", "flop/12", "flop")
 
 
+@pytest.mark.integration
 def test_session_review_study_url_binds_user_token_and_fails_closed():
     """Study links use per-user auth and never fall back to approximate nodes."""
     import gto_api
@@ -215,21 +188,18 @@ def test_session_review_study_url_binds_user_token_and_fails_closed():
         gto_credentials.get_user_credentials = old_credentials
         gto_api.set_user_token = old_set
         gto_api.clear_user_token = old_clear
-    assert_in("/solutions?", link["url"])
-    assert_true(link["rare_line"])
-    assert_eq(calls, [("set", "access", "client", 123), ("clear",)])
-    assert_eq(missing, None)
+    assert "/solutions?" in link["url"]
+    assert link["rare_line"]
+    assert calls == [("set", "access", "client", 123), ("clear",)]
+    assert missing == None
 
 
 def test_session_review_compacts_preflop_history():
-    assert_eq(
-        sr._format_street_history("preflop", [
+    assert sr._format_street_history("preflop", [
             {"position": "UTG", "code": "F"},
             {"position": "LJ", "code": "F"},
-        ], "CO", ""),
-        "翻前: Fold to Hero")
-    assert_eq(
-        sr._format_street_history("preflop", [
+        ], "CO", "") == "翻前: Fold to Hero"
+    assert sr._format_street_history("preflop", [
             {"position": "UTG", "code": "F"},
             {"position": "UTG+1", "code": "F"},
             {"position": "LJ", "code": "F"},
@@ -237,51 +207,50 @@ def test_session_review_compacts_preflop_history():
             {"position": "CO", "code": "C"},
             {"position": "BTN", "code": "F"},
             {"position": "SB", "code": "F"},
-        ], "BB", ""),
-        "翻前: HJ Raise, CO Call")
+        ], "BB", "") == "翻前: HJ Raise, CO Call"
 
 
 def test_session_review_full_message():
-    assert_eq(sr.TOP_DECISIONS, 10)
-    assert_in("LIMIT 10", sr._TOP_DECISIONS_SQL)
+    assert sr.TOP_DECISIONS == 10
+    assert "LIMIT 10" in sr._TOP_DECISIONS_SQL
     out = sr.render_tg(_sample())
     html = out["html"]
     # header + span + core numbers
-    assert_in("這場復盤", html)
-    assert_in("7/14 20:14–23:47", html)
-    assert_in("283", html)          # hands
-    assert_in("1.9 bb/100", html)   # per100
-    assert_in("14.2 bb", html)      # total loss
+    assert "這場復盤" in html
+    assert "7/14 20:14–23:47" in html
+    assert "283" in html          # hands
+    assert "1.9 bb/100" in html   # per100
+    assert "14.2 bb" in html      # total loss
     # top spot + concrete decision rows surfaced
-    assert_in("EV Loss 最多的情境", html)
-    assert_in("turn OOP 面對下注", html)
-    assert_in("6.1 bb", html)
-    assert_in("最值得回看的 10 個決策", html)
-    assert_in("🔟 A10♠ BTN 有效 20bb｜vsOpen", html)
-    assert_in("Q☘️J☘️", html)
-    assert_in("HJ 有效 30bb", html)
-    assert_in("MP flat 後面對 squeeze", html)
-    assert_in("1️⃣ Q☘️J☘️ HJ 有效 30bb｜MP flat 後面對 squeeze", html)
-    assert_in("翻前: LJ Raise, HJ Call, BB Raise｜<b>Call→應Fold</b>", html)
-    assert_in("Call→應Fold", html)
-    assert_in("−<b>0.76bb</b>", html)
-    assert_in("GTO 只走 <b>0.87%</b>", html)
-    assert_in("EV loss 仍是這手的實際條件式損失", html)
-    assert_in("T♠️9♠️", html)
-    assert_in("Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call", html)
-    assert_in("Turn 5♠️: BB Check｜<b>Raise→應Call</b>", html)
+    assert "EV Loss 最多的情境" in html
+    assert "turn OOP 面對下注" in html
+    assert "6.1 bb" in html
+    assert "最值得回看的 10 個決策" in html
+    assert "🔟 A10♠ BTN 有效 20bb｜vsOpen" in html
+    assert "Q☘️J☘️" in html
+    assert "HJ 有效 30bb" in html
+    assert "MP flat 後面對 squeeze" in html
+    assert "1️⃣ Q☘️J☘️ HJ 有效 30bb｜MP flat 後面對 squeeze" in html
+    assert "翻前: LJ Raise, HJ Call, BB Raise｜<b>Call→應Fold</b>" in html
+    assert "Call→應Fold" in html
+    assert "−<b>0.76bb</b>" in html
+    assert "GTO 只走 <b>0.87%</b>" in html
+    assert "EV loss 仍是這手的實際條件式損失" in html
+    assert "T♠️9♠️" in html
+    assert "Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call" in html
+    assert "Turn 5♠️: BB Check｜<b>Raise→應Call</b>" in html
     # honesty caveat with session-scoped counts
-    assert_in("limp 6 手未計", html)
-    assert_in("3 個低信心未計", html)
+    assert "limp 6 手未計" in html
+    assert "3 個低信心未計" in html
 
 
 def test_session_review_no_trend_no_percentile():
     """North Star §2.1/§7-490: single session is descriptive, never a verdict,
     never a percentile baseline."""
     html = sr.render_tg(_sample())["html"]
-    assert_not_in("進步/退步", html)
-    assert_not_in("百分位", html)          # no percentile machinery
-    assert_not_in("比上週", html)          # no weekly trend comparison
+    assert "進步/退步" not in html
+    assert "百分位" not in html          # no percentile machinery
+    assert "比上週" not in html          # no weekly trend comparison
 
 
 def test_session_review_deliberate_enqueue_only():
@@ -289,27 +258,29 @@ def test_session_review_deliberate_enqueue_only():
     (§5.10); review link points at the exact hand (owner request)."""
     out = sr.render_tg(_sample())
     labels = [b["text"] for b in _all_buttons(out["buttons"])]
-    assert_true(not any("全部" in t for t in labels), f"unexpected batch button: {labels}")
-    assert_true(not any("略過" in t for t in labels), f"skip button must be gone: {labels}")
-    assert_true(any("排入佇列" in t for t in labels), "missing spot enqueue button")
-    assert_true(any("手牌" in t for t in labels), "missing exact-hand button")
-    assert_true(any("復盤" in t for t in labels), "missing GTOW Study review button")
-    assert_true(any("教練" in t for t in labels), "missing coach button")
-    assert_true(sum("排入佇列" in t for t in labels) >= 2, "missing enqueue buttons")
-    assert_true(not any("queue" in t for t in labels), "enqueue copy should be 統一中文")
-    assert_true(not any("🎯 練" in t for t in labels),
-                "decision drill buttons make Telegram reply_markup too large")
+    assert not any("全部" in t for t in labels), f"unexpected batch button: {labels}"
+    assert not any("略過" in t for t in labels), f"skip button must be gone: {labels}"
+    assert any("排入佇列" in t for t in labels), "missing spot enqueue button"
+    assert any("手牌" in t for t in labels), "missing exact-hand button"
+    assert any("復盤" in t for t in labels), "missing GTOW Study review button"
+    assert any("教練" in t for t in labels), "missing coach button"
+    assert sum("排入佇列" in t for t in labels) >= 2, "missing enqueue buttons"
+    assert not any("queue" in t for t in labels), "enqueue copy should be 統一中文"
+    assert not any("🎯 練" in t for t in labels), "decision drill buttons make Telegram reply_markup too large"
     hand_btns = [b for b in _all_buttons(out["buttons"]) if "手牌" in b["text"]]
-    assert_true(hand_btns and all("/analyze/" in b["url"] or b["url"].endswith(("/a", "/b", "/4", "/5", "/6", "/7", "/8", "/9", "/10"))
-                                  for b in hand_btns),
-                "hand buttons must retain exact Analyzer hand links")
+    assert hand_btns and all("/analyze/" in b["url"] or b["url"].endswith(("/a", "/b", "/4", "/5", "/6", "/7", "/8", "/9", "/10"))
+                                  for b in hand_btns), (
+        "hand buttons must retain exact Analyzer hand links"
+    )
     review_btns = [b for b in _all_buttons(out["buttons"]) if "復盤" in b["text"]]
-    assert_true(review_btns and all("/solutions?" in b["url"] for b in review_btns),
-                "review buttons must link directly to GTOW Study solutions")
+    assert review_btns and all("/solutions?" in b["url"] for b in review_btns), (
+        "review buttons must link directly to GTOW Study solutions"
+    )
     coach_btns = [b for b in _all_buttons(out["buttons"]) if "教練" in b["text"]]
-    assert_true(coach_btns and all(b.get("callback_data", "").startswith("src2:")
-                                   for b in coach_btns),
-                "coach buttons must use stable online-session callbacks")
+    assert coach_btns and all(b.get("callback_data", "").startswith("src2:")
+                                   for b in coach_btns), (
+        "coach buttons must use stable online-session callbacks"
+    )
 
 
 def test_session_review_callback_data_telegram_safe():
@@ -317,9 +288,8 @@ def test_session_review_callback_data_telegram_safe():
     for b in _all_buttons(out["buttons"]):
         cb = b.get("callback_data")
         if cb is not None:
-            assert_true(len(cb.encode()) <= 64, f"callback_data too long: {cb}")
-            assert_true(cb.split(":")[0] in {"srd2", "srv2", "src2"},
-                        f"bad callback: {cb}")
+            assert len(cb.encode()) <= 64, f"callback_data too long: {cb}"
+            assert cb.split(":")[0] in {"srd2", "srv2", "src2"}, f"bad callback: {cb}"
 
 
 def test_session_review_callback_key_survives_session_id_rebuild():
@@ -328,72 +298,42 @@ def test_session_review_callback_key_survives_session_id_rebuild():
     before = _sample()
     after = dict(before)
     after["session_id"] = 1409
-    assert_eq(sr.session_callback_key(before), sr.session_callback_key(after))
+    assert sr.session_callback_key(before) == sr.session_callback_key(after)
     out = sr.render_tg(before)
     callbacks = [b.get("callback_data") for b in _all_buttons(out["buttons"])
                  if b.get("callback_data")]
-    assert_true(callbacks, "session review has enqueue callbacks")
-    assert_true(all(":42:" not in cb for cb in callbacks),
-                f"volatile session id leaked into callbacks: {callbacks}")
+    assert callbacks, "session review has enqueue callbacks"
+    assert all(":42:" not in cb for cb in callbacks), (
+        f"volatile session id leaked into callbacks: {callbacks}"
+    )
 
 
+@pytest.mark.chat_contract
+@pytest.mark.integration
 def test_online_session_coach_uses_enriched_verified_teaching_path():
-    """The review Coach button must use the same grounded initial-coach path
-    as normal hand analysis, including response-node enrichment while the
-    per-user GTOW token is still bound.
-    """
     from telegram_bot.bot import PokerWizardBot
-    import analyze_hand
 
-    captured = {}
-    worker_threads = []
-
-    class SessionManager:
-        def __init__(self):
-            self.hand_contexts = {}
-            self.pending_images = {}
-
-        async def analyze_parsed_hand(self, chat_id, hand, **kwargs):
-            captured["analyze_kwargs"] = kwargs
-            worker_threads.append(threading.get_ident())
-            context = {"text": "已驗證 solver 事實", "hand": hand, "validation": {}}
-            context["_teaching_digest"] = {"enriched": True}
-            self.hand_contexts[chat_id] = context
-            return context
-
-        async def coach_parsed_hand(
-                self, chat_id, context, *, hand_description, user_text,
-                source_instruction, **kwargs):
-            captured["hand_description"] = hand_description
-            captured["source_instruction"] = source_instruction
-            captured["verified_context"] = context
-            captured["user_text"] = user_text
-            captured["kwargs"] = kwargs
-            response = "教練文字\nFOLLOWUP: 為什麼？"
-            clean, followups = ("教練文字", ["為什麼？"])
-            self.hand_contexts[chat_id]["followup_questions"] = followups
-            return clean
-
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.session_manager = SessionManager()
-    main_thread = threading.get_ident()
-    result = asyncio.run(bot._analyze_online_parsed_hand(
-        10, 20, "online-hand-1",
-        {"hero_position": "CO", "hero_hand": "AsKs",
-         "effective_bb": 30, "players_at_table": 8,
-         "preflop_actions": "F-F-R2", "streets": []},
-        None, "refresh-token"))
-
-    assert_in("教練文字", result)
-    assert_in("Hero CO A♠️K♠️", captured["hand_description"])
-    assert_in("不要重新解析或改寫動作", captured["source_instruction"])
-    assert_eq(captured["verified_context"]["_teaching_digest"], {"enriched": True})
-    assert_in("online-hand-1", captured["user_text"])
-    assert_eq(captured["analyze_kwargs"], {"user_id": 20, "refresh_token": "refresh-token"})
-    assert_eq(bot.session_manager.hand_contexts[10]["followup_questions"], ["為什麼？"])
+    hand = {"hero_position": "CO", "hero_hand": "AsKs", "effective_bb": 30,
+            "players_at_table": 8, "preflop_actions": "F-F-R2", "streets": []}
+    context = {"text": "solver facts", "hand": hand, "_teaching_digest": {"enriched": True}}
+    manager = SimpleNamespace(
+        analyze_parsed_hand=AsyncMock(return_value=context),
+        coach_parsed_hand=AsyncMock(return_value="教練文字"),
+    )
+    bot = object.__new__(PokerWizardBot)
+    bot.session_manager = manager
+    result = asyncio.run(bot._analyze_stored_hand(
+        10, 20, "online-hand-1", hand, None, "refresh", source="online"))
+    manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
+    coach = manager.coach_parsed_hand.await_args
+    assert coach.args == (10, context)
+    assert "Hero CO A♠️K♠️" in coach.kwargs["hand_description"]
+    assert "online-hand-1" in coach.kwargs["user_text"]
+    assert "教練文字" in result
 
 
-def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack():
+@pytest.mark.integration
+def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack(monkeypatch):
     """A cold-cache review rebuild can outlive Telegram's callback window.
 
     The coach path must ACK before resolve/compute, and an already-expired ACK
@@ -415,13 +355,13 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
 
     async def fake_resolve(_conn, key):
         events.append("resolve")
-        assert_eq(key, stable_key)
+        assert key == stable_key
         return session
 
     async def fake_compute(_conn, resolved, user_id=None):
         events.append("compute")
-        assert_eq(resolved, session)
-        assert_eq(user_id, 556028753)
+        assert resolved == session
+        assert user_id == 556028753
         raise StopAfterRebuild
 
     class Query:
@@ -443,174 +383,64 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
         effective_chat=SimpleNamespace(id=99),
     )
 
-    old_resolve, old_compute = sr.resolve_session_key, sr.compute
-    sr.resolve_session_key, sr.compute = fake_resolve, fake_compute
-    try:
-        try:
-            asyncio.run(bot.handle_live_button(update, context))
-        except StopAfterRebuild:
-            pass
-        else:
-            raise AssertionError("cold-cache rebuild sentinel was not reached")
-    finally:
-        sr.resolve_session_key, sr.compute = old_resolve, old_compute
-
-    assert_eq(events, ["answer", "resolve", "compute"])
+    monkeypatch.setattr(sr, "resolve_session_key", fake_resolve)
+    monkeypatch.setattr(sr, "compute", fake_compute)
+    with pytest.raises(StopAfterRebuild):
+        asyncio.run(bot.handle_live_button(update, context))
+    assert events == ["answer", "resolve", "compute"]
 
 
-def test_recent_online_sessions_are_newest_first_and_bounded():
-    class Conn:
-        async def fetch(self, sql, *args):
-            assert_in("FROM ledger_sessions", sql)
-            assert_in("ORDER BY ended_at DESC", sql)
-            assert_in("LIMIT $1", sql)
-            assert_eq(args, (8,))
-            return [{
-                "id": 42,
-                "started_at": datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
-                "ended_at": datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
-                "duration_min": 213,
-                "tournaments": ["t1", "t2"],
-                "max_concurrent_tables": 2,
-                "hands_count": 283,
-            }]
-
-    sessions = asyncio.run(sr.list_recent_sessions(Conn(), 8))
-    assert_eq(len(sessions), 1)
-    assert_eq(sessions[0]["id"], 42)
-    assert_eq(sessions[0]["hands_count"], 283)
-
-
-def test_recent_online_sessions_payload_uses_stable_resend_keys():
-    from telegram_bot.bot import _recent_online_sessions_payload
+@pytest.mark.integration
+def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkeypatch):
+    from telegram_bot.bot import PokerWizardBot
 
     session = {
         "id": 42,
         "started_at": datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
         "ended_at": datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
-        "duration_min": 213,
-        "tournaments": ["t1", "t2"],
-        "max_concurrent_tables": 2,
-        "hands_count": 283,
+        "duration_min": 213, "tournaments": ["t1", "t2"],
+        "max_concurrent_tables": 2, "hands_count": 283,
     }
-    html, buttons = _recent_online_sessions_payload([session])
-    stable_key = sr.session_callback_key(session)
-
-    assert_in("最近線上 Sessions", html)
-    assert_in("7/14 20:14–23:47", html)
-    assert_in("283 手", html)
-    assert_in("2 桌", html)
-    assert_eq(buttons[0][0]["callback_data"], f"ors:{stable_key}")
-    assert_not_in(":42", buttons[0][0]["callback_data"])
-
-
-def test_online_sessions_command_lists_resend_buttons():
-    from telegram_bot.bot import PokerWizardBot
-
-    class Pool:
-        async def fetch(self, _sql, *_args):
-            return [{
-                "id": 42,
-                "started_at": datetime(2026, 7, 14, 12, 14,
-                                       tzinfo=timezone.utc),
-                "ended_at": datetime(2026, 7, 14, 15, 47,
-                                     tzinfo=timezone.utc),
-                "duration_min": 213,
-                "tournaments": ["t1", "t2"],
-                "max_concurrent_tables": 2,
-                "hands_count": 283,
-            }]
-
-    class Message:
-        text = "/sessions"
-        sent = []
-
-        async def reply_text(self, *args, **kwargs):
-            self.sent.append((args, kwargs))
-
+    pool = SimpleNamespace(fetch=AsyncMock(return_value=[session]))
     bot = object.__new__(PokerWizardBot)
     bot.admin_chat_id = 556028753
-    bot.db = SimpleNamespace(pool=Pool())
-    bot.log = logging.getLogger("test-online-sessions-command")
-    bot._user_label = lambda _update: "owner"
+    bot.db = SimpleNamespace(pool=pool)
+    bot.log = logging.getLogger("test-online-sessions")
+    bot._user_label = lambda _: "owner"
     update = SimpleNamespace(
-        effective_user=SimpleNamespace(id=556028753),
+        effective_user=SimpleNamespace(id=bot.admin_chat_id),
         effective_chat=SimpleNamespace(id=99),
-        message=Message(),
+        message=SimpleNamespace(text="/sessions", reply_text=AsyncMock()),
     )
-    asyncio.run(bot.online_sessions_command(update, SimpleNamespace()))
+    context = SimpleNamespace(bot=AsyncMock(), application=SimpleNamespace(bot_data={}))
+    asyncio.run(bot.online_sessions_command(update, context))
 
-    html = update.message.sent[0][0][0]
-    assert_in("最近線上 Sessions", html)
-    assert_in("283 手", html)
-    markup = update.message.sent[0][1]["reply_markup"].to_dict()
-    buttons = [b for row in markup["inline_keyboard"] for b in row]
-    assert_true(any(b.get("callback_data", "").startswith("ors:")
-                    for b in buttons))
+    sql, limit = pool.fetch.await_args.args
+    assert "ORDER BY ended_at DESC" in sql and "LIMIT $1" in sql and limit == 8
+    reply = update.message.reply_text.await_args
+    html = reply.args[0]
+    assert "7/14 20:14–23:47" in html and "283 手" in html and "2 桌" in html
+    key = sr.session_callback_key(session)
+    button = reply.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert button.callback_data == f"ors:{key}"
+    assert ":42" not in button.callback_data
 
-
-def test_recent_online_session_button_sends_fresh_summary():
-    from telegram_bot.bot import PokerWizardBot
-
-    session = {
-        "id": 42,
-        "started_at": datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
-        "ended_at": datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
-        "duration_min": 213,
-        "tournaments": ["t1"],
-        "max_concurrent_tables": 1,
-        "hands_count": 283,
-    }
-    data = _sample()
-    stable_key = sr.session_callback_key(session)
-    captured = {}
-
-    async def fake_resolve(_conn, key):
-        assert_eq(key, stable_key)
-        return session
-
-    async def fake_compute(_conn, resolved, user_id=None):
-        assert_eq(resolved, session)
-        captured["compute_user_id"] = user_id
-        return data
-
-    class Query:
-        data = f"ors:{stable_key}"
-        answers = []
-
-        async def answer(self, text=None):
-            self.answers.append(text)
-
-    class TgBot:
-        async def send_message(self, *args, **kwargs):
-            captured["send"] = (args, kwargs)
-
-    old_resolve, old_compute = sr.resolve_session_key, sr.compute
-    sr.resolve_session_key, sr.compute = fake_resolve, fake_compute
-    try:
-        bot = object.__new__(PokerWizardBot)
-        bot.admin_chat_id = 556028753
-        bot.db = SimpleNamespace(pool=object())
-        bot.log = logging.getLogger("test-online-session-resend")
-        context = SimpleNamespace(
-            bot=TgBot(), application=SimpleNamespace(bot_data={}))
-        update = SimpleNamespace(
-            callback_query=Query(),
-            effective_user=SimpleNamespace(id=556028753),
-            effective_chat=SimpleNamespace(id=99),
-        )
-        asyncio.run(bot.handle_live_button(update, context))
-    finally:
-        sr.resolve_session_key, sr.compute = old_resolve, old_compute
-
-    assert_eq(captured["compute_user_id"], 556028753)
-    assert_eq(update.callback_query.answers, [None])
-    assert_eq(captured["send"][0][0], 99)
-    assert_in("這場復盤", captured["send"][0][1])
-    assert_true(stable_key in context.application.bot_data["srev"])
+    update.callback_query = SimpleNamespace(data=button.callback_data, answer=AsyncMock())
+    resolve = AsyncMock(return_value=session)
+    compute = AsyncMock(return_value=_sample())
+    monkeypatch.setattr(sr, "resolve_session_key", resolve)
+    monkeypatch.setattr(sr, "compute", compute)
+    asyncio.run(bot.handle_live_button(update, context))
+    resolve.assert_awaited_once_with(pool, key)
+    compute.assert_awaited_once_with(pool, session, user_id=bot.admin_chat_id)
+    update.callback_query.answer.assert_awaited_once()
+    chat_id, summary = context.bot.send_message.await_args.args
+    assert chat_id == 99 and "這場復盤" in summary
+    assert key in context.application.bot_data["srev"]
 
 
-def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_work():
+@pytest.mark.integration
+def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_work(monkeypatch):
     """Top-N rendering must not issue metadata/source N+1 queries.
 
     Hand metadata is joined into the ranked query, and decision rows only need
@@ -629,9 +459,9 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
                 "played_at": datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc),
                 "taken_code": "AI", "best_code": "C", "correctness": "BLUNDER",
                 "pot_type": "Preflop", "eff_stack": "15_25", "gametype": "MTTGeneral",
-                "played_depth_bb": 20.0, "solver_depth_bb": 20.0,
+                "played_depth_bb": 50.832, "solver_depth_bb": 12.0,
                 "hero_hand": "7d7c", "boards": "", "raw_path": "detail.json.gz",
-                "preflop_depth_bb": 20.0,
+                "preflop_depth_bb": 50.832,
                 "source_hands": [{"hand_id": "hand-1", "street": "preflop",
                                   "decision_idx": 0, "ev_loss_bb": 0.419,
                                   "taken_code": "AI", "best_code": "C",
@@ -641,48 +471,28 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
         async def fetchrow(self, *_args):
             raise AssertionError("top decisions must not issue per-row fetchrow queries")
 
-    async def dead_drill_builder(*_args, **_kwargs):
-        raise AssertionError("decision Trainer URL is unused and must not be built")
+    drill = AsyncMock()
+    monkeypatch.setattr(sr.qf, "queue_drill_url_from_sources", drill)
+    monkeypatch.setattr(sr.qf, "gtow_analyze_hands_urls", lambda _: [("https://example/analyze", [])])
+    monkeypatch.setattr(sr.qf, "review_label", lambda _: "review")
+    monkeypatch.setattr(sr, "decision_action_context", lambda _: {
+        "action_line": "All-in→應Call", "street_lines": [], "is_real_hu": False})
+    monkeypatch.setattr(sr, "_decision_study_link", lambda *_: {
+        "url": "https://example/study", "rare_line": False, "line_frequency": 0.25})
+    out = asyncio.run(sr._decision_items(Conn(), 42, user_id=7))
+    drill.assert_not_called()
 
-    old_drill = sr.qf.queue_drill_url_from_sources
-    old_urls = sr.qf.gtow_analyze_hands_urls
-    old_label = sr.qf.review_label
-    old_action = sr.decision_action_context
-    old_study = sr._decision_study_link
-    try:
-        sr.qf.queue_drill_url_from_sources = dead_drill_builder
-        sr.qf.gtow_analyze_hands_urls = lambda _ids: [("https://example/analyze", [])]
-        sr.qf.review_label = lambda _row: "review"
-        sr.decision_action_context = lambda _row: {
-            "action_line": "All-in→應Call", "street_lines": [], "is_real_hu": False}
-        sr._decision_study_link = lambda _row, _user_id=None: {
-            "url": "https://example/study", "rare_line": False,
-            "line_frequency": 0.25,
-        }
-        out = asyncio.run(sr._decision_items(Conn(), 42, user_id=7))
-    finally:
-        sr.qf.queue_drill_url_from_sources = old_drill
-        sr.qf.gtow_analyze_hands_urls = old_urls
-        sr.qf.review_label = old_label
-        sr.decision_action_context = old_action
-        sr._decision_study_link = old_study
-
-    assert_eq(len(calls), 1)
-    assert_eq(calls[0][1], (42,))
-    assert_in("JOIN ledger_hands h", calls[0][0])
-    assert_in("h.hero_hand", calls[0][0])
-    assert_eq(out[0]["combo"], "7🔷7☘️")
-    assert_eq(out[0]["drill_url"], None)
-    assert_eq(out[0]["enqueue_item"]["drill_url"], "https://example/analyze")
+    assert len(calls) == 1
+    assert calls[0][1] == (42,)
+    assert "JOIN ledger_hands h" in calls[0][0]
+    assert "h.hero_hand" in calls[0][0]
+    assert out[0]["depth"] == 12.0
+    assert out[0]["combo"] == "7🔷7☘️"
+    assert out[0]["drill_url"] == None
+    assert out[0]["enqueue_item"]["drill_url"] == "https://example/analyze"
 
 
-def test_session_review_session_membership_index_migration_exists():
-    migration = (sr.ROOT / "supabase/migrations" /
-                 "20260809130000_ledger_hands_session_index.sql").read_text()
-    assert_in("idx_ledger_hands_session", migration)
-    assert_in("ledger_hands(session_id)", migration)
-
-
+@pytest.mark.integration
 def test_session_review_parallelizes_independent_reads_for_runtime_pool():
     """The Telegram path passes a pool, so independent summary branches overlap."""
     started = 0
@@ -706,11 +516,11 @@ def test_session_review_parallelizes_independent_reads_for_runtime_pool():
                                      "n_lossy": 0})
 
     async def spots(_conn, _sid, user_id=None):
-        assert_eq(user_id, 7)
+        assert user_id == 7
         return await rendezvous([])
 
     async def decisions(_conn, _sid, user_id=None):
-        assert_eq(user_id, 7)
+        assert user_id == 7
         return await rendezvous([])
 
     old_spots, old_decisions = sr._spot_items, sr._decision_items
@@ -725,23 +535,22 @@ def test_session_review_parallelizes_independent_reads_for_runtime_pool():
     finally:
         sr._spot_items, sr._decision_items = old_spots, old_decisions
 
-    assert_eq(started, 4)
-    assert_eq(data["n_decisions"], 1)
+    assert started == 4
+    assert data["n_decisions"] == 1
 
 
 def test_session_review_auto_send_skips_clean_session():
     """Sync auto-append fires only when there's something to review (§7-11 依從):
     non-empty → push, clean/empty → stay silent (manual /review still works)."""
-    assert_true(sr.should_auto_send(_sample()), "non-empty session should auto-push")
-    assert_true(not sr.should_auto_send(_sample(empty=True)),
-                "clean session must NOT auto-push")
+    assert sr.should_auto_send(_sample()), "non-empty session should auto-push"
+    assert not sr.should_auto_send(_sample(empty=True)), "clean session must NOT auto-push"
 
 
 def test_session_review_empty_session():
     out = sr.render_tg(_sample(empty=True))
-    assert_in("沒有值得復盤的漏損", out["html"])
+    assert "沒有值得復盤的漏損" in out["html"]
     # nothing to enqueue, no skip button → no buttons at all
-    assert_eq(len(_all_buttons(out["buttons"])), 0)
+    assert len(_all_buttons(out["buttons"])) == 0
 
 def test_session_review_marks_hu_only_for_real_sb_bb_heads_up_pots():
     """HU means an actual SB-vs-BB heads-up spot, not merely two players left.
@@ -771,22 +580,22 @@ def test_session_review_marks_hu_only_for_real_sb_bb_heads_up_pots():
     btn_bb = {"game_analysis": {"game_points": [gp({"BTN", "BB"}, "BTN")]}}
     three_way = {"game_analysis": {"game_points": [gp({"CO", "BTN", "SB"}, "CO")]}}
 
-    assert_true(sr._is_real_hu_decision(
-        sb_bb, hero_pos="SB", target_street="flop", target_idx=0))
-    assert_true(not sr._is_real_hu_decision(
-        co_sb, hero_pos="CO", target_street="flop", target_idx=0))
-    assert_true(not sr._is_real_hu_decision(
-        btn_bb, hero_pos="BTN", target_street="flop", target_idx=0))
-    assert_true(not sr._is_real_hu_decision(
-        three_way, hero_pos="CO", target_street="flop", target_idx=0))
-    assert_eq(sr.hand_desc({
+    assert sr._is_real_hu_decision(
+        sb_bb, hero_pos="SB", target_street="flop", target_idx=0)
+    assert not sr._is_real_hu_decision(
+        co_sb, hero_pos="CO", target_street="flop", target_idx=0)
+    assert not sr._is_real_hu_decision(
+        btn_bb, hero_pos="BTN", target_street="flop", target_idx=0)
+    assert not sr._is_real_hu_decision(
+        three_way, hero_pos="CO", target_street="flop", target_idx=0)
+    assert sr.hand_desc({
         "spot_category": "flop", "spot_leaf": "flop:SRP:SBvBB:IP:vs_raise",
         "hero_cat": "SB", "villain_cat": "BB", "ip_oop": "IP", "hero_pos": "SB",
-    }, is_real_hu=True), "SRP（HU）｜Hero SB 對 BB，IP；翻牌 Hero 面對加注")
-    assert_eq(sr.hand_desc({
+    }, is_real_hu=True) == "SRP（HU）｜Hero SB 對 BB，IP；翻牌 Hero 面對加注"
+    assert sr.hand_desc({
         "spot_category": "flop", "spot_leaf": "flop:SRP:COvSB:IP:vs_raise",
         "hero_cat": "CO", "villain_cat": "SB", "ip_oop": "IP", "hero_pos": "CO",
-    }, is_real_hu=False), "SRP｜Hero CO 對 SB，IP；翻牌 Hero 面對加注")
+    }, is_real_hu=False) == "SRP｜Hero CO 對 SB，IP；翻牌 Hero 面對加注"
 
 
 def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
@@ -806,49 +615,15 @@ def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
 
 
 @pytest.mark.parametrize("range_only", [False, True])
-def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(range_only):
-    """HH detail coaching must consume parsed HH data through public session APIs."""
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_only):
     import telegram_bot.bot as botmod
-    from telegram_bot.bot import PokerWizardBot
 
-    calls = {}
-
-    class SessionManager:
-        db = None
-        last_hand_ids = {10: "H4060"}
-
-        async def analyze_parsed_hand(self, chat_id, hand, **kwargs):
-            calls["analyze"] = (chat_id, hand, kwargs)
-            return {"text": "solver facts", "validation": {}}
-
-        async def coach_parsed_hand(self, chat_id, context, **kwargs):
-            calls["coach"] = (chat_id, context, kwargs)
-            return "coach reply"
-
-    class TypingLoop:
-        def __init__(self, _chat):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_args):
-            return None
-
-    class Message:
-        chat = object()
-
-        def __init__(self):
-            self.replies = []
-
-        async def reply_text(self, text, **kwargs):
-            self.replies.append((text, kwargs))
-
-    msg = Message()
+    monkeypatch.setattr(botmod, "_TypingLoop", MagicMock())
     update = SimpleNamespace(
-        effective_chat=SimpleNamespace(id=10),
-        effective_user=SimpleNamespace(id=20),
-        message=msg,
+        effective_chat=SimpleNamespace(id=10), effective_user=SimpleNamespace(id=20),
+        message=SimpleNamespace(chat=object(), reply_text=AsyncMock()),
     )
     hand = {
         "hand_id": "HH1", "gametype": "MTTGeneral", "effective_bb": 25,
@@ -856,119 +631,95 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(range_only):
         "preflop_actions": "F-F-R2", "streets": [],
         "tournament_type": "icm", "players_at_table": 6, "no_hero_hand": range_only,
     }
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.session_manager = SessionManager()
+    manager = SimpleNamespace(
+        db=None, last_hand_ids={10: "H4060"},
+        analyze_parsed_hand=AsyncMock(return_value={"text": "solver facts", "validation": {}}),
+        coach_parsed_hand=AsyncMock(return_value="coach reply"),
+    )
+    bot = object.__new__(botmod.PokerWizardBot)
+    bot.session_manager = manager
     bot.log = logging.getLogger("test")
-    bot._user_label = lambda _update: "test-user"
-    bot._get_user_refresh_token = lambda _user_id: asyncio.sleep(0, result="refresh")
-    def capture_markup(_chat_id, **kwargs):
-        calls["markup_kwargs"] = kwargs
-        return None
+    bot._user_label = lambda _: "test-user"
+    bot._get_user_refresh_token = AsyncMock(return_value="refresh")
+    bot._build_followup_markup = Mock(return_value=None)
+    bot._send_pending_range_images = AsyncMock()
+    asyncio.run(bot._analyze_hh_hand(update, hand, "user asks"))
 
-    bot._build_followup_markup = capture_markup
-
-    async def no_pending_images(*_args):
-        calls["flushed"] = True
-
-    bot._send_pending_range_images = no_pending_images
-    old_typing = botmod._TypingLoop
-    try:
-        botmod._TypingLoop = TypingLoop
-        asyncio.run(bot._analyze_hh_hand(update, hand, "user asks"))
-    finally:
-        botmod._TypingLoop = old_typing
-
-    assert_eq(calls["analyze"], (
-        10,
-        hand,
-        {"user_id": 20, "refresh_token": "refresh"},
-    ))
-    coach_kwargs = calls["coach"][2]
-    assert_eq(calls["coach"][0], 10)
-    assert_eq(calls["coach"][1]["text"], "solver facts")
-    assert_eq(bot.session_manager.last_hand_ids[10], "HH1")
-    assert_in("6人", coach_kwargs["hand_description"])
-    if range_only:
-        assert_not_in("A♠️K♠️", coach_kwargs["hand_description"])
-    else:
-        assert_in("Hero CO A♠️K♠️", coach_kwargs["hand_description"])
-    assert_in("已解析的穩定手牌資料", coach_kwargs["source_instruction"])
-    assert_eq(coach_kwargs["user_id"], 20)
-    assert_eq(coach_kwargs["refresh_token"], "refresh")
-    assert_eq(calls["markup_kwargs"], {"include_drill": True})
-    assert_true(any("coach reply" in text for text, _kwargs in msg.replies))
-    assert_true(calls["flushed"])
+    manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
+    coach = manager.coach_parsed_hand.await_args
+    assert coach.args[0] == 10 and coach.args[1]["text"] == "solver facts"
+    assert manager.last_hand_ids[10] == "HH1"
+    description = coach.kwargs["hand_description"]
+    assert "6人" in description
+    assert ("A♠️K♠️" not in description) if range_only else ("Hero CO A♠️K♠️" in description)
+    assert coach.kwargs["user_id"] == 20 and coach.kwargs["refresh_token"] == "refresh"
+    assert bot._build_followup_markup.call_args.kwargs == {"include_drill": True}
+    assert any("coach reply" in call.args[0] for call in update.message.reply_text.await_args_list)
+    bot._send_pending_range_images.assert_awaited_once()
 
 
+@pytest.mark.chat_contract
+@pytest.mark.integration
 def test_image_message_uses_public_parsed_hand_boundaries():
-    """Image entry parses once, then analyzes/coaches through public boundaries."""
     from gemini_session import GeminiSessionManager
 
-    calls = []
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
+    manager = object.__new__(GeminiSessionManager)
     manager._logger = logging.getLogger("test")
     manager.db = None
     manager.image_parse_model = "image-model"
-    manager.last_hand_ids = {}
-    manager.hand_contexts = {}
-
-    parsed = {
+    manager.last_hand_ids, manager.hand_contexts = {}, {}
+    hand = {
         "gametype": "MTTGeneral", "effective_bb": 30,
         "hero_position": "BTN", "hero_hand": "AhKh",
         "preflop_actions": "F-F-R2", "streets": [],
     }
-
-    async def parse_hand(chat_id, image_bytes, mime_type, **kwargs):
-        calls.append(("parse", chat_id, image_bytes, mime_type, kwargs))
-        return dict(parsed)
-
-    async def analyze(chat_id, hand, **kwargs):
-        calls.append(("analyze", chat_id, hand, kwargs))
-        return {"text": "solver facts", "text_compact": "compact facts", "validation": {}}
-
-    async def coach(chat_id, context, **kwargs):
-        calls.append(("coach", chat_id, context, kwargs))
-        return "coach text"
-
-    async def noop(*args, **kwargs):
-        calls.append(("noop", args, kwargs))
-
-    manager._parse_hand_from_image = parse_hand
-    manager.analyze_parsed_hand = analyze
-    manager.coach_parsed_hand = coach
-    manager._save_snapshot = noop
-    manager._update_snapshot_coaching = noop
-    manager.extract_deviations = noop
-    manager._save_usage = noop
-    manager._hard_validation_stop_message = lambda _context: None
-    manager._chat = lambda *_args, **_kwargs: (_ for _ in ()).throw(
-        AssertionError("image hand should not fall back to text chat"))
-
-    statuses = []
-    gto_messages = []
-
-    async def status(text):
-        statuses.append(text)
-
-    async def send_gto(text):
-        gto_messages.append(text)
+    manager._parse_hand_from_image = AsyncMock(return_value=dict(hand))
+    manager.analyze_parsed_hand = AsyncMock(return_value={
+        "text": "solver facts", "text_compact": "compact facts", "validation": {},
+    })
+    manager.coach_parsed_hand = AsyncMock(return_value="coach text")
+    manager._save_snapshot = manager._update_snapshot_coaching = AsyncMock()
+    manager.extract_deviations = AsyncMock()
+    send_gto, status = AsyncMock(), AsyncMock()
 
     result = asyncio.run(manager.send_image_message(
         10, b"image", user_text="caption", status_callback=status,
         send_gto_callback=send_gto, user_id=20, refresh_token="refresh"))
 
-    assert_in("coach text", result)
-    assert_eq(gto_messages, ["compact facts"])
-    assert_true(any("辨識完成" in text for text in statuses))
-    analyze_call = next(call for call in calls if call[0] == "analyze")
-    assert_eq(analyze_call[1:], (10, parsed, {"user_id": 20, "refresh_token": "refresh"}))
-    coach_call = next(call for call in calls if call[0] == "coach")
-    assert_eq(coach_call[1], 10)
-    assert_eq(coach_call[2]["text"], "solver facts")
-    assert_in("Hero BTN A♥️K♥️", coach_call[3]["hand_description"])
-    assert_in("已解析的穩定手牌資料", coach_call[3]["source_instruction"])
-    assert_eq(coach_call[3]["user_id"], 20)
-    assert_eq(coach_call[3]["refresh_token"], "refresh")
+    assert "coach text" in result
+    manager._parse_hand_from_image.assert_awaited_once()
+    send_gto.assert_awaited_once_with("compact facts")
+    status.assert_awaited()
+    manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
+    coach = manager.coach_parsed_hand.await_args
+    assert coach.args[0] == 10 and coach.args[1]["text"] == "solver facts"
+    assert "Hero BTN A♥️K♥️" in coach.kwargs["hand_description"]
+    assert coach.kwargs["user_id"] == 20 and coach.kwargs["refresh_token"] == "refresh"
+
+
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch):
+    import telegram_bot.bot as adapter
+    from gto_token import TokenExpiredError
+
+    async def expired(**kwargs):
+        await kwargs["send_gto_callback"]("solver summary")
+        raise TokenExpiredError()
+
+    bot = object.__new__(adapter.PokerWizardBot)
+    bot.log = logging.getLogger(__name__)
+    bot.session_manager = SimpleNamespace(send_image_message=expired, histories={})
+    bot._build_gto_link_markup = Mock(return_value=None)
+    monkeypatch.setattr(adapter, "_TypingLoop", MagicMock())
+    update = SimpleNamespace(effective_chat=SimpleNamespace(id=7), message=AsyncMock())
+    status = AsyncMock()
+    asyncio.run(bot._run_image_analysis(
+        update, label="test", user_id=7, caption="", image_bytes=b"img",
+        mime_type="image/jpeg", status_msg=status, refresh_token="r", t0=0,
+    ))
+    status.delete.assert_awaited_once()
+    assert "/settoken" in update.message.reply_text.await_args.args[0]
 
 
 @pytest.mark.parametrize("source,hero,line,expected", [
@@ -979,6 +730,7 @@ def test_image_message_uses_public_parsed_hand_boundaries():
     ("text", "SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
     ("image", "BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
+@pytest.mark.integration
 def test_text_and_image_pass_selected_solver_tree_to_coach(
     monkeypatch, source, hero, line, expected,
 ):

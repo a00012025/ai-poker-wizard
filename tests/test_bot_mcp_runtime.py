@@ -5,6 +5,9 @@ from unittest.mock import Mock
 import pytest
 
 
+pytestmark = pytest.mark.integration
+
+
 def test_mcp_failure_stops_bot_and_fails_container():
     from scripts.run_bot_and_mcp import run
 

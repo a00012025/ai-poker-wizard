@@ -88,7 +88,7 @@ def analyze_hands(
         tid = hand.get("tournament_id", "")
         effective_starting_stack = starting_stack or starting_stack_by_tournament.get(tid, 0)
         if effective_starting_stack > 0 and "avg_stack_chips" in hand and "stacks_bb" in hand:
-            from icm_modes import infer_icm_phase, find_icm_params
+            from icm_modes import find_icm_params
 
             raw_ratio = hand["avg_stack_chips"] / effective_starting_stack
 
@@ -103,7 +103,6 @@ def analyze_hands(
             # Use table_size (8) for ICM lookup during mid-tournament;
             # actual num_players only matters at final table.
             table_size = hand.get("table_size", 8)
-            num_players = hand.get("num_players", table_size)
             estimated_remaining = tournament_size / ratio
             estimated_remaining = max(table_size, estimated_remaining)
             estimated_remaining = min(tournament_size, estimated_remaining)

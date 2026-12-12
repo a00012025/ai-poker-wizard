@@ -1,9 +1,5 @@
 """Build GTO Wizard custom-spot practice URLs from parsed hand data.
 
-This module produces the precise `fh_start_spot=custom_spot` deep-links used
-by the weekly leak report, replacing the coarse bucket shortcuts emitted by
-gtow_trainer_url.build_trainer_url.
-
 Honesty contract: any exception raised from build_custom_spot_url means the
 caller must omit the Trainer link.  Falling back to a coarse bucket would point
 at a different action line, which is worse than having no button.

@@ -22,7 +22,6 @@ import re
 from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
-from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import asyncpg
@@ -32,7 +31,6 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 import spot_leaderboard as lb
 from plan_scheduler import QUEUE_SLOTS, TRACK_SLOTS
-from spot_leaderboard import analyze_table_url
 
 TPE = ZoneInfo("Asia/Taipei")
 CAT_ZH = {
@@ -114,7 +112,6 @@ def spot_desc_zh(row: dict) -> str:
     cat = row["spot_category"]
     if row.get("diagnosis_level") == "parent":
         key = row.get("diagnosis_key") or "?"
-        parts = key.split(":")
         if cat in ("flop", "turn", "river"):
             return action_line_zh(row)
         hero = row.get("hero_pos") or row.get("hero_cat") or "?"

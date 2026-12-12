@@ -9,7 +9,6 @@ docs/superpowers/specs/2026-07-07-phase1-ledger-design.md §3.
 """
 from __future__ import annotations
 
-import json
 import os
 import random
 import time
@@ -19,13 +18,7 @@ from typing import Iterator
 
 import requests
 
-from gto_token import TokenExpiredError
-from gto_credentials import (
-    access_is_expired,
-    invalidate_synced_credentials,
-    reload_synced_credentials_if_changed,
-    request_credentials,
-)
+from gto_credentials import request_credentials, retry_after_unauthorized
 
 API_BASE = "https://api.gtowizard.com"
 ORIGIN = "https://app.gtowizard.com"
@@ -61,34 +54,8 @@ def get_client_id(path: Path | str = _CLIENT_ID_PATH) -> str:
     return cid
 
 
-# Per-request token mode: production subprocesses provide GTOW_USER_ID and load
-# the synchronized browser session bundle from DB. Bot requests fail closed
-# rather than silently borrowing owner credentials.
-_ENV_TOKEN_USER = -1     # sentinel user id for the env-provided token
-
-
-def _get_token(force_remint: bool = False) -> str:
-    if os.environ.get("POKER_BOT_PROCESS") == "1":
-        raise TokenExpiredError(
-            "Bot Analyze request 缺少 per-user GTO token；拒絕改用 owner token。"
-        )
-    refresh = os.environ.get("GTOW_REFRESH_TOKEN")
-    if not refresh and not os.environ.get("GTOW_USER_ID"):
-        from gto_owner_token import bootstrap_owner_db_token
-        if not bootstrap_owner_db_token(verbose=False):
-            raise TokenExpiredError(
-                "找不到 owner DB GTO token；請先綁定 owner token，或設定 "
-                "GTOW_REFRESH_TOKEN。"
-            )
-        refresh = os.environ.get("GTOW_REFRESH_TOKEN")
-    return request_credentials(fallback_refresh=refresh).access_token
-
-
-def _headers(force_remint: bool = False) -> dict:
-    credentials = request_credentials(
-        fallback_refresh=os.environ.get("GTOW_REFRESH_TOKEN"),
-        fallback_client_id=get_client_id(),
-    )
+def _headers() -> dict:
+    credentials = request_credentials()
     return {
         "authorization": f"Bearer {credentials.access_token}",
         "gwclientid": credentials.client_id or get_client_id(),
@@ -136,14 +103,7 @@ def _request(method: str, url: str, request_fn=None, _sleep=time.sleep,
         if r.status_code == 401 and not auth_retried and request_fn is None:
             token = kw["headers"]["authorization"].removeprefix("Bearer ")
             env_user = os.environ.get("GTOW_USER_ID")
-            if access_is_expired(token):
-                auth_retried = True
-                if env_user:
-                    invalidate_synced_credentials(int(env_user))
-                continue
-            if env_user and reload_synced_credentials_if_changed(
-                int(env_user), token
-            ):
+            if retry_after_unauthorized(int(env_user) if env_user else None, token):
                 auth_retried = True
                 continue
         if r.status_code in (429, 500, 502, 503, 504) and attempt < _MAX_RETRIES:

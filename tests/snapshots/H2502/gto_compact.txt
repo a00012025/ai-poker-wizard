@@ -2,16 +2,16 @@
 ⚠ 多人底池：保留真實下注結構，棄牌的 cold caller 簡化為單一棄牌（翻後單挑 CO vs HJ）
 
 ─── Preflop ───
-GTO: Fold 61% / Call 30% / All-in 8%
+GTO: Fold 36% / All-in 35% / Call 30%
 
 ─── Flop: K🔷A♠️A🔷 ───
 🎯 三條 (A)
-GTO: RAISE 8.1（33% pot） 58% / Call 41%
-→ Hero call ✅ (GTO建議 raise 33% pot)
+GTO: Call 60% / RAISE 8.1（33% pot） 40%
+→ Hero call ✅
 
 ─── Turn: 2🔷 ───
 🎯 三條 (A)
-GTO: Call 54% / All-in 46%
+GTO: Call 92% / All-in 8%
 → Hero call ✅
 
 ─── River: 3♥️ ───

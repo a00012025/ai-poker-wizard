@@ -305,15 +305,3 @@ def select_causal_mechanisms(decision: dict) -> list[dict]:
     if secondary_rule:
         selected.append(_public_rule(secondary_rule, "secondary"))
     return selected
-
-
-def causal_rule_catalog() -> list[dict]:
-    """Serializable inventory used for coverage reporting and tests."""
-    return [
-        {
-            key: value
-            for key, value in asdict(rule).items()
-            if key != "applies"
-        }
-        for rule in CAUSAL_RULES
-    ]

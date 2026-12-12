@@ -357,10 +357,6 @@ def accumulate_contributions(
 # ----------------------------------------------------------------------------
 # Decision-local relevant-opponent set + hard rules
 # ----------------------------------------------------------------------------
-def _hero_decisions(assigned: list) -> list:
-    return [a for a in assigned if a.is_hero and a.action not in (_CHECK,)]
-
-
 def _live_at(assigned: list, upto_street: str, upto_idx: int) -> set:
     """Positions still LIVE (not folded, not all-in-and-done) up to a row.
 

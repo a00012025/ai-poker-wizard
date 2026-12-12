@@ -6,6 +6,7 @@ emit-guard that rejects an incomplete Gemini hand.
 """
 from __future__ import annotations
 
+import pytest
 import json
 
 
@@ -83,12 +84,14 @@ class _Client:
         return _Resp(self._text)
 
 
+@pytest.mark.integration
 def test_gemini_parse_rejects_incomplete_hand():
     # Missing hero_hand → production emit-guard rejects (returns None).
     text = '```json\n{"hand": {"hero_position": "BTN", "preflop_actions": "F-C"}}\n```'
     assert gemini_parse_image(b"x", client=_Client(text)) is None
 
 
+@pytest.mark.integration
 def test_gemini_parse_accepts_complete_hand():
     text = ('```json\n{"hand": {"hero_position": "BTN", '
             '"preflop_actions": "F-F-R2-C", "hero_hand": "AsKc", '
@@ -97,6 +100,7 @@ def test_gemini_parse_accepts_complete_hand():
     assert hand is not None and hand["hero_hand"] == "AsKc"
 
 
+@pytest.mark.integration
 def test_gemini_parse_returns_none_on_garbage():
     assert gemini_parse_image(b"x", client=_Client("no json")) is None
 

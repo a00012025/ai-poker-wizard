@@ -1,0 +1,19 @@
+♠ BB T☘️2☘️ | 17bb MTT
+
+─── Preflop ───
+GTO: Call 100%
+
+─── Flop: Q♥️Q☘️5♥️ ───
+🎯 高牌 (T) + 後門花聽牌
+GTO: Check 100%
+→ Hero check ✅
+
+─── Turn: J♠️ ───
+🎯 高牌 (T)
+GTO: Check 100%
+→ Hero check ✅
+
+─── River: 4☘️ ───
+🎯 高牌 (T)
+GTO: Check 96%
+→ Hero bet 78% pot ❌ EV損失 -0.10bb（1.8% pot） (GTO建議 check)

@@ -9,34 +9,32 @@ Preflop actions 校正: F-F-R2.2-F-F-F-F-C → F-F-R2-F-F-F-F-C
 ==================================================
 【Preflop】
 【LJ 在 Preflop 】底池 2.500bb
-  Fold: 78.7%（1043 combos）
-  Limp: 5.6%（75 combos）
-  RAISE 2（29% pot）: 14.3%（190 combos）
-  All-in 17.000: 1.4%（18 combos）
+  Fold: 79.5%（1055 combos）
+  RAISE 2（29% pot）: 20.3%（269 combos）
+  All-in 17.000: 0.2%（3 combos）
 
 【LJ AQs】
   Range 頻率: 100.0%（4.0/4 combos）
-  EV: 2.02bb | Equity: 0.0%
+  EV: 2.00bb
   策略:
-    RAISE 2（29% pot）: 86.8%（3.5 combos） EV 2.02bb
-    Limp: 13.2%（0.5 combos） EV 2.02bb
+    RAISE 2（29% pot）: 100.0%（4.0 combos） EV 2.00bb
 
 ==================================================
 【Flop: K☘️J☘️8🔷】
 Hero A♠️Q♠️ 牌型: Ace high + 卡順聽牌
 【LJ 在 Flop K☘️J☘️8🔷】底池 5.500bb
-  Check: 9.7%（15 combos）
-  BET 1.1（20% pot）: 29.5%（46 combos）
-  BET 1.8（33% pot）: 42.9%（67 combos）
-  BET 3（55% pot）: 17.1%（27 combos）
-  BET 4.55（83% pot）: 0.7%（1 combos）
+  Check: 20.9%（47 combos）
+  BET 1.1（20% pot）: 26.0%（58 combos）
+  BET 1.8（33% pot）: 35.3%（79 combos）
+  BET 3（55% pot）: 15.1%（34 combos）
+  BET 4.55（83% pot）: 2.6%（6 combos）
 
 【LJ A♠️Q♠️（AQs）】
-  策略: Check 10%, Bet 1.1（20% pot） 30%, Bet 1.8（33% pot） 43%, Bet 3（55% pot） 17%（EV 3.09bb）
+  策略: Check 25%, Bet 1.1（20% pot） 26%, Bet 1.8（33% pot） 32%, Bet 3（55% pot） 15%, Bet 4.55（83% pot） 1%（EV 3.03bb）
   AQs 其他花色:
-    A♥️Q♥️: Check 10%, Bet 1.1（20% pot） 30%, Bet 1.8（33% pot） 43%, Bet 3（55% pot） 17%（EV 3.1bb）
-    A☘️Q☘️: Bet 1.1（20% pot） 45%, Bet 1.8（33% pot） 50%, Bet 3（55% pot） 5%（EV 5.7bb）
-    A🔷Q🔷: Check 27%, Bet 1.1（20% pot） 49%, Bet 1.8（33% pot） 19%, Bet 3（55% pot） 4%（EV 3.4bb）
+    A☘️Q☘️: Bet 1.1（20% pot） 39%, Bet 1.8（33% pot） 53%, Bet 3（55% pot） 8%（EV 5.7bb）
+    A♥️Q♥️: Check 25%, Bet 1.1（20% pot） 26%, Bet 1.8（33% pot） 33%, Bet 3（55% pot） 15%, Bet 4.55（83% pot） 2%（EV 3.0bb）
+    A🔷Q🔷: Check 55%, Bet 1.1（20% pot） 35%, Bet 1.8（33% pot） 7%, Bet 3（55% pot） 3%, Bet 4.55（83% pot） 1%（EV 3.3bb）
   → 實際行動: LJ R1.9 1.9bb（solver code: R1.8）
 
 
@@ -44,26 +42,26 @@ Hero A♠️Q♠️ 牌型: Ace high + 卡順聽牌
 【Turn: 6♠️（Board: K☘️J☘️8🔷6♠️）】
 Hero A♠️Q♠️ 牌型: Ace high + 卡順聽牌
 【LJ 在 Turn K☘️J☘️8🔷6♠️】底池 9.100bb
-  Check: 38.3%（25 combos）
-  BET 3（33% pot）: 2.1%（1 combos）
-  BET 5（55% pot）: 59.2%（39 combos）
-  BET 7.55（83% pot）: 0.3%（0 combos）
+  Check: 36.7%（28 combos）
+  BET 1.8（20% pot）: 0.6%（0 combos）
+  BET 3（33% pot）: 4.8%（4 combos）
+  BET 5（55% pot）: 55.8%（43 combos）
+  BET 7.55（83% pot）: 2.2%（2 combos）
 
 【LJ A♠️Q♠️（AQs）】
-  策略: Check 93%, Bet 3（33% pot） 4%, Bet 5（55% pot） 3%（EV 2.17bb）
+  策略: Check 92%, Bet 3（33% pot） 5%, Bet 5（55% pot） 3%（EV 2.13bb）
   AQs 其他花色:
-    A☘️Q☘️: Check 53%, Bet 3（33% pot） 7%, Bet 5（55% pot） 41%（EV 5.1bb）
-    A🔷Q🔷: Check 98%, Bet 3（33% pot） 1%, Bet 5（55% pot） 1%（EV 2.2bb）
-    A♥️Q♥️: Check 98%, Bet 3（33% pot） 1%, Bet 5（55% pot） 1%（EV 2.2bb）
-⚠ EV 損失 0.14bb（Bet 7.55（83% pot） 2.03bb vs Check 2.17bb）
+    A☘️Q☘️: Check 52%, Bet 3（33% pot） 14%, Bet 5（55% pot） 33%（EV 5.1bb）
+    A🔷Q🔷: Check 96%, Bet 3（33% pot） 1%, Bet 5（55% pot） 3%（EV 2.1bb）
+    A♥️Q♥️: Check 96%, Bet 3（33% pot） 1%, Bet 5（55% pot） 3%（EV 2.1bb）
+⚠ EV 損失 0.16bb（Bet 7.55（83% pot） 1.97bb vs Check 2.13bb）
   → 實際行動: LJ R7.1 7.1bb（solver code: R7.55）
 
 【LJ 在 Turn K☘️J☘️8🔷6♠️】底池 29.850bb
-  Fold: 26.4%（0 combos）
-  Call: 73.6%（0 combos）
+  Fold: 25.4%（0 combos）
+  Call: 74.6%（1 combos）
 
 【LJ A♠️Q♠️（AQs）】
-  Exact combo 在此 solver node 沒有可用的 range／strategy；不可用 hand-class 平均替代。
+  策略: Call 100%（EV 1.91bb）
+⚠ EV 損失 1.91bb（Fold 0.00bb vs Call 1.91bb）
   → 實際行動: LJ F（solver code: F）
-
-⏱ Discovery: 0.0s | Analysis: 0.1s | Total: 0.1s

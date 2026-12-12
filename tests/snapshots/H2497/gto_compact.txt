@@ -7,17 +7,17 @@ GTO: Call 100%
 🎯 頂對 (Q)
 GTO: Check 100%
 → Hero check ✅
-GTO: Call 99%
-→ Hero raise 33% pot ✅（GTO 主要 call 99%，但此動作也在 mix 內）
+GTO: Call 100%
+→ Hero raise 33% pot ❌ EV損失 -0.10bb（1.4% pot） (GTO建議 call)
 
 ─── Turn: A♠️ ───
 🎯 中對 (Q)
-GTO: Check 95%
+GTO: Check 86% / Bet 3（20% pot） 13%
 → Hero check ✅
 
 ─── River: 3♠️ ───
 🎯 中對 (Q)
 GTO: Check 100%
 → Hero check ✅
-GTO: Call 87% / All-in 13%
+GTO: Call 91% / All-in 9%
 → Hero call ✅

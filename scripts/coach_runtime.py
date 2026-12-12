@@ -56,7 +56,6 @@ class WorkflowDeps:
     mcp_tools: Callable[..., Any] | None = None
     mcp_call: Callable[..., Any] | None = None
     record_tool_call: Callable[..., Any] | None = None
-    analyze_hand: Callable[..., Any] | None = None
     build_teaching_block: Callable[[dict], str] | None = None
     generate_initial: Callable[..., Any] | None = None
     extract_followups: Callable[[str], tuple[str, list[str]]] | None = None
@@ -70,12 +69,6 @@ class ChatWorkflow:
 
     async def run(self, chat_id: int, user_text: str, **kwargs) -> str:
         return await run_evidence_chat(self.deps, chat_id, user_text, **kwargs)
-
-    async def prepare_hand(self, chat_id: int, hand: dict, **kwargs) -> dict:
-        if self.deps.analyze_hand is None:
-            raise RuntimeError("hand analysis is not configured")
-        result = self.deps.analyze_hand(chat_id, hand, **kwargs)
-        return await result if inspect.isawaitable(result) else result
 
     async def coach_hand(
         self,

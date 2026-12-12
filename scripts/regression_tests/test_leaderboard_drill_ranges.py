@@ -1,8 +1,10 @@
+import pytest
 import asyncio
 from urllib.parse import parse_qs, urlsplit
 from gtow_trainer_url import build_drill_url
 
 
+@pytest.mark.integration
 def test_leaderboard_enrichment_uses_every_selected_position_depth(monkeypatch):
     import drill_shortcut_ranges
     import spot_leaderboard as lb
@@ -19,6 +21,7 @@ def test_leaderboard_enrichment_uses_every_selected_position_depth(monkeypatch):
     assert items[0]['url'].endswith('range_test=filtered')
 
 
+@pytest.mark.integration
 def test_leaderboard_range_failure_never_emits_unfiltered_drill(monkeypatch):
     import drill_shortcut_ranges
     import spot_leaderboard as lb
@@ -31,6 +34,7 @@ def test_leaderboard_range_failure_never_emits_unfiltered_drill(monkeypatch):
     assert items[0]['drill_error']
 
 
+@pytest.mark.integration
 def test_postflop_leaderboard_does_not_call_range_provider():
     import spot_leaderboard as lb
     url = 'https://app.gtowizard.com/practice/trainer?fh_start_spot=custom_spot&history_spot=9'
@@ -41,6 +45,7 @@ def test_postflop_leaderboard_does_not_call_range_provider():
     assert items[0]['urls'] == [url]
 
 
+@pytest.mark.integration
 def test_enrichment_grounded_loader_covers_cartesian_nodes():
     import spot_leaderboard as lb
     from regression_tests.test_rfi_drills import _node
@@ -56,6 +61,7 @@ def test_enrichment_grounded_loader_covers_cartesian_nodes():
     assert 'AA' in groups and 'AKs' in groups and len(groups) < 169
 
 
+@pytest.mark.integration
 def test_exact_preflop_enrichment_reuses_source_range_boundary():
     import spot_leaderboard as lb
     seen=[]

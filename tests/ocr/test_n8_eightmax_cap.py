@@ -1,11 +1,13 @@
 """Natural8 preflop row overflow is a re-action, not a ninth seat."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
 
 from ocr.n8_parser import parse_n8_screenshot  # noqa: E402
 
 
+@pytest.mark.integration
 def test_ninth_preflop_row_stays_reaction_for_eightmax_position_order():
     # OCR sees nine preflop rows, but the ninth is the opener's response to an
     # all-in, not a ninth player.  Using a 9-max order shifted hero HJ to LJ.

@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
-from gtow_trainer_url import (CAT_POSITIONS, MTT_DEPTHS, DEPTH_BAND_DEPTHS,
+from gtow_trainer_url import (MTT_DEPTHS, DEPTH_BAND_DEPTHS,
                               PREFLOP_CATS, drill_url_for_spot)  # noqa: F401 — PREFLOP_CATS re-exported
 from action_bias import LOSSY_MIN_BB, dominant_action_bias
 
@@ -38,7 +38,6 @@ def analyze_table_url(day_start_taipei: str, day_end_taipei: str) -> str:
             f"?filters={quote(filters)}&preselectGamemode=TOURNAMENT")
 
 
-BAND_MID = {"le15": 12, "15_25": 20, "25_40": 32, "40plus": 50}
 BAND_ZH = {"short": "短籌(≤20)", "medium": "中籌(20-50)", "large": "深籌(>50)"}
 MIN_TRAINING_CONFIDENCE = 0.8
 FAMILY_PRIOR_N = 100

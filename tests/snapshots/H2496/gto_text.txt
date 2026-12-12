@@ -1,34 +1,65 @@
 ==================================================
-籌碼深度: 10.2bb（使用 8bb solver）
+籌碼深度: 10.2bb（使用 25bb solver）
 Hero: BTN 5♠️5☘️
 ⚠ 多人底池，簡化為 BTN open vs SB call 單挑分析
 有效籌碼調整: 10.2bb → 8bb（扣除底池死錢 ~2bb）
+⚠ Postflop 深度升級: 8bb 無翻後解，已改用 25bb solver（深度近似，SPR 相關結論請保守解讀）
+Preflop actions 校正: F-F-F-F-F-R2-C-F → F-F-F-F-F-R2.1-C-F
+⚠ 近似說明: BTN raise 2bb → 校正為 R2.1
+  此場景無法被 solver 完全模擬，使用最接近的 solver 解作為參考
 
 
 ==================================================
 【Preflop】
 【BTN 在 Preflop 】底池 2.500bb
-  Fold: 58.9%（781 combos）
-  Limp: 8.4%（112 combos）
-  All-in 10.000: 32.6%（433 combos）
+  Fold: 61.0%（808 combos）
+  RAISE 2（29% pot）: 1.4%（19 combos）
+  All-in 10.000: 37.6%（499 combos）
 
 【BTN 55】
   Range 頻率: 100.0%（6.0/6 combos）
-  EV: 1.39bb | Equity: 0.0%
+  EV: 1.39bb
   策略:
     All-in: 100.0%（6.0 combos） EV 1.39bb
 
 ==================================================
 【Flop: 9🔷9♠️4♥️】
 Hero 5♠️5☘️ 牌型: 口袋對 (55)
-（無 solver 數據）
-  → 實際行動: BTN R2.5 2.5bb（solver code: X）
+【BTN 在 Flop 9♠️9🔷4♥️】底池 6.200bb
+  Check: 14.2%（76 combos）
+  BET 1.25（20% pot）: 33.2%（178 combos）
+  BET 2.05（33% pot）: 48.3%（259 combos）
+  BET 3.4（55% pot）: 4.2%（22 combos）
+  BET 5.1（82% pot）: 0.2%（1 combos）
+
+【BTN 5♠️5☘️（55）】
+  策略: Bet 1.25（20% pot） 3%, Bet 2.05（33% pot） 92%, Bet 3.4（55% pot） 4%, Bet 5.1（82% pot） 1%（EV 4.60bb）
+  55 其他花色:
+    5♠️5🔷: Bet 1.25（20% pot） 3%, Bet 2.05（33% pot） 89%, Bet 3.4（55% pot） 8%, Bet 5.1（82% pot） 1%（EV 4.6bb）
+    5🔷5☘️: Bet 1.25（20% pot） 3%, Bet 2.05（33% pot） 92%, Bet 3.4（55% pot） 4%, Bet 5.1（82% pot） 1%（EV 4.6bb）
+    5♥️5☘️: Bet 1.25（20% pot） 6%, Bet 2.05（33% pot） 88%, Bet 3.4（55% pot） 5%, Bet 5.1（82% pot） 1%（EV 4.6bb）
+    5♥️5🔷: Bet 1.25（20% pot） 9%, Bet 2.05（33% pot） 88%, Bet 3.4（55% pot） 3%, Bet 5.1（82% pot） 1%（EV 4.6bb）
+    5♠️5♥️: Bet 1.25（20% pot） 9%, Bet 2.05（33% pot） 88%, Bet 3.4（55% pot） 3%, Bet 5.1（82% pot） 1%（EV 4.6bb）
+  → 實際行動: BTN R2.5 2.5bb（solver code: R2.05）
 
 
 ==================================================
 【Turn: 3♥️（Board: 9🔷9♠️4♥️3♥️）】
 Hero 5♠️5☘️ 牌型: 口袋對 (55)
-（無 solver 數據）
-  → 實際行動: BTN R19.8 19.8bb（solver code: RAI）
+【BTN 在 Turn 9♠️9🔷4♥️3♥️】底池 10.300bb
+  Check: 19.7%（51 combos）
+  BET 2.05（20% pot）: 0.7%（2 combos）
+  BET 3.4（33% pot）: 2.6%（7 combos）
+  BET 5.65（55% pot）: 69.6%（178 combos）
+  BET 8.5（83% pot）: 7.4%（19 combos）
 
-⏱ Discovery: 0.0s | Analysis: 0.0s | Total: 0.0s
+【BTN 5♠️5☘️（55）】
+  策略: Bet 2.05（20% pot） 1%, Bet 3.4（33% pot） 2%, Bet 5.65（55% pot） 94%, Bet 8.5（83% pot） 4%（EV 9.06bb）
+  55 其他花色:
+    5🔷5☘️: Bet 2.05（20% pot） 1%, Bet 3.4（33% pot） 2%, Bet 5.65（55% pot） 94%, Bet 8.5（83% pot） 4%（EV 9.1bb）
+    5♥️5☘️: Bet 2.05（20% pot） 1%, Bet 3.4（33% pot） 2%, Bet 5.65（55% pot） 95%, Bet 8.5（83% pot） 3%（EV 9.1bb）
+    5♥️5🔷: Bet 2.05（20% pot） 1%, Bet 3.4（33% pot） 2%, Bet 5.65（55% pot） 94%, Bet 8.5（83% pot） 3%（EV 9.1bb）
+    5♠️5♥️: Bet 2.05（20% pot） 1%, Bet 3.4（33% pot） 2%, Bet 5.65（55% pot） 94%, Bet 8.5（83% pot） 3%（EV 9.1bb）
+    5♠️5🔷: Bet 2.05（20% pot） 1%, Bet 3.4（33% pot） 3%, Bet 5.65（55% pot） 94%, Bet 8.5（83% pot） 3%（EV 9.0bb）
+⚠ EV 損失 0.77bb（All-in 8.29bb vs Bet 5.65（55% pot） 9.06bb）
+  → 實際行動: BTN R19.8 19.8bb（solver code: RAI）

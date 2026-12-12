@@ -1,11 +1,13 @@
 """Do not add turn/river cards when the panel has no street entries."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
 
 from ocr.n8_parser import parse_n8_screenshot  # noqa: E402
 
 
+@pytest.mark.integration
 def test_empty_turn_river_columns_do_not_create_phantom_board_cards():
     result = parse_n8_screenshot(Path("data/hand_images/img/TM5863485128.png").read_bytes())
 

@@ -1,10 +1,14 @@
 """Offline contract for the Telegram coach's in-process MCP adapter."""
 
+import pytest
 import asyncio
 import json
 
 from src.mcp_live_gtow import LiveGTOW
 from src.post_session_mcp import build_server
+
+
+pytestmark = pytest.mark.integration
 
 
 def test_bot_exposes_every_http_tool_with_its_real_schema(monkeypatch):

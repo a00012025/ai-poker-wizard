@@ -49,9 +49,6 @@ log = logging.getLogger(__name__)
 
 QUEUE_EV_MIN = 0.10          # bb: a decision enters the drill queue at/above this loss
 SEV_MAJOR = 0.30             # bb: ❌ vs ⚠️ display split
-MAX_DETAIL_BUTTONS = 6       # [Hand N 詳細] buttons on the report
-MAX_DRILL_BUTTONS = 3        # 🎯 URL buttons on the report
-
 LIVE_HAND_COLS = [
     "gtow_hand_id", "played_at", "site", "position", "hero_hand", "boards",
     "pot_type", "total_players", "preflop_depth_bb", "total_ev_loss_bb",
@@ -374,205 +371,30 @@ def _card_specs_from_street_token(tok: str) -> list[tuple[str, str | None]]:
     return out if 1 <= len(out) <= 3 else []
 
 
-def _street_specs_from_tokens(toks: list[str]) -> list[tuple[str, str | None]]:
-    """A street literal may span tokens ('KsJ 2 rainbow', 'Ks Jc 2d') — join
-    leading card tokens up to 3 cards; a rainbow marker ends the literal.
-    Only a flop (3) or a turn/river card (1) is a valid street literal; a
-    2-card result is a typo/annotation and gives no hint, letting the gate's
-    alignment checks refuse instead of mis-locking."""
-    specs: list[tuple[str, str | None]] = []
-    for tok in toks:
-        if specs and _clean_card_token(tok).lower() == "r":
-            break
-        part = _card_specs_from_street_token(tok)
-        if not part or len(specs) + len(part) > 3:
-            break
-        specs.extend(part)
-        if len(specs) == 3:
-            break
-    return specs if len(specs) in (1, 3) else []
+def _street_tokens(line: str) -> list[str]:
+    tokens = line.split()
+    if tokens and tokens[0].strip(":").lower() in {"flop", "turn", "river"}:
+        return tokens[1:]
+    return tokens
 
 
-def _street_literal_token_count(toks: list[str]) -> int:
-    """Return how many leading tokens belong to the street card literal.
-
-    Like _street_specs_from_tokens, but keeps the token count so action hints
-    can start after the board/card marker.  A following ``rainbow`` / ``r``
-    marker is part of the literal, not an action.
-    """
-    specs: list[tuple[str, str | None]] = []
+def _street_literal(tokens: list[str]) -> tuple[list[tuple[str, str | None]], int]:
+    """Read a flop or single turn/river card, consuming any rainbow marker."""
+    specs = []
     consumed = 0
-    for tok in toks:
-        clean = _clean_card_token(tok).lower()
-        if specs and clean in {"r", "rainbow"}:
-            consumed += 1
-            break
-        part = _card_specs_from_street_token(tok)
+    for token in tokens:
+        part = _card_specs_from_street_token(token)
         if not part or len(specs) + len(part) > 3:
             break
         specs.extend(part)
         consumed += 1
         if len(specs) == 3:
-            # Optional separate "rainbow" marker after a 3-card flop.
-            if consumed < len(toks) and _clean_card_token(toks[consumed]).lower() in {"r", "rainbow"}:
-                consumed += 1
             break
-    return consumed if len(specs) in (1, 3) else 0
-
-
-def _action_hint_codes_from_tokens(toks: list[str]) -> list[str]:
-    """Parse raw street shorthand action tokens into coarse action codes.
-
-    The hints are only used for conservative alignment repairs; raises compare
-    by class (R/AI), so exact GTOW bet-code snapping stays in the solver path.
-    """
-    out: list[str] = []
-    i = 0
-    while i < len(toks):
-        t = _clean_word(toks[i])
-        if t in {"x", "check"}:
-            out.append("X")
-        elif t in {"c", "call"}:
-            out.append("C")
-        elif t in {"f", "fold"}:
-            out.append("F")
-        elif t in {"all", "ai", "jam", "shove"}:
-            out.append("AI")
-            if t == "all" and i + 1 < len(toks) and _clean_word(toks[i + 1]) == "in":
-                i += 1
-        else:
-            m = re.match(r"^(?:b|bet|r|raise)(\d+(?:\.\d+)?)(?:bb)?$", t)
-            if m:
-                out.append("R" + m.group(1))
-            elif t in {"b", "bet", "r", "raise"}:
-                size = None
-                if i + 1 < len(toks):
-                    size = _bb_number(toks[i + 1])
-                    if size is not None:
-                        i += 1
-                out.append("R" + (size or ""))
-        i += 1
-    return out
-
-
-def _extract_street_action_hints(block: str) -> list[list[str]]:
-    """Action hints from each raw street line, aligned with street order."""
-    hints: list[list[str]] = []
-    for ln in _raw_street_lines(block):
-        toks = re.split(r"\s+", ln.strip())
-        if toks and toks[0].strip(":").lower() in {"flop", "turn", "river"}:
-            toks = toks[1:]
-        n = _street_literal_token_count(toks)
-        hints.append(_action_hint_codes_from_tokens(toks[n:]) if n else [])
-    return hints
-
-
-def _action_class(code: str | None) -> str:
-    c = (code or "").upper()
-    if c.startswith("AI"):
-        return "AI"
-    if c.startswith(("R", "B")):
-        return "R"
-    if c in {"X", "CHECK"}:
-        return "X"
-    if c.startswith("C") and not c.startswith("CH"):
-        return "C"
-    if c.startswith("F"):
-        return "F"
-    return c
-
-
-def _is_aggr_code(code: str | None) -> bool:
-    return _action_class(code) in {"R", "AI"}
-
-
-def repair_street_actions_from_block(block: str, hand: dict) -> tuple[dict, list[str]]:
-    """Conservatively repair exact HU street-action drops from raw shorthand.
-
-    Observed failure: raw turn ``9 x b10 f`` (OOP checks, hero bets, OOP folds)
-    was parsed as ``SB b10, hero fold``.  Poker rules allow that corrupted
-    sequence, so the validator cannot catch it.  In a heads-up street, if raw
-    action hints are exactly one action longer and the missing action is a
-    leading check before an aggression, insert the check; ``repair_hu_pot`` will
-    then reassign positions by strict HU alternation.
-
-    Observed Hand 2 failure: raw flop ``Ac5c6d b4 call`` was parsed as a lone
-    ``SB Call``.  That is not a legal poker action, but the fix is still gated
-    to exact HU evidence: raw hints must be ``[R, C]`` and the parsed street
-    must be only the caller (or a leading check + caller) before we restore the
-    OOP bet owner.
-    """
-    from hh_parser import POSITION_ORDERS
-
-    repaired = json.loads(json.dumps(hand))
-    streets = repaired.get("streets") or []
-    hints_by_street = _extract_street_action_hints(block)
-    if not streets or len(hints_by_street) != len(streets):
-        return repaired, []
-    npl = repaired.get("players_at_table") or 8
-    order = POSITION_ORDERS.get(npl)
-    if not order:
-        return repaired, []
-    postflop_order = order[-2:] + order[:-2]  # SB, BB, UTG, ...
-    notes: list[str] = []
-
-    def raw_preflop_hu_actors() -> list[str]:
-        """Return OOP/IP HU actors only when the raw preflop line proves them.
-
-        The [R,C] orphan-call repair inserts a missing bettor.  Unlike the
-        older dropped-leading-check repair, it must not infer that bettor from
-        parsed postflop actors, because those actors may be exactly the corrupt
-        LLM output being repaired.
-        """
-        lines = [ln.strip() for ln in (block or "").splitlines()
-                 if ln.strip() and not _is_noise(ln)]
-        if lines:
-            toks = re.split(r"\s+", lines[0])
-            hero_pos = repaired.get("hero_position")
-            if hero_pos:
-                hero_idx = next((i for i, tok in enumerate(toks)
-                                 if _clean_word(tok) == "hero"), None)
-                eff = (_effective_bb_from_preflop_tokens(toks, hero_idx)
-                       or str(repaired.get("effective_bb") or ""))
-                last: dict[str, str] = {}
-                for pos, code in _live_preflop_events(toks, hero_pos, eff):
-                    last[pos] = code
-                live = [p for p, c in last.items() if c != "F" and p in postflop_order]
-                if len(live) == 2:
-                    return sorted(live, key=postflop_order.index)
-        return []
-
-    raw_heads_up = raw_preflop_hu_actors()
-
-    for idx, (st, hints) in enumerate(zip(streets, hints_by_street)):
-        actions = st.get("actions") or []
-        actors = {a.get("position") for a in actions if a.get("position")}
-        if not hints:
-            continue
-        parsed_classes = [_action_class(a.get("action")) for a in actions]
-        hint_classes = [_action_class(h) for h in hints]
-        if raw_heads_up and hint_classes == ["R", "C"] and parsed_classes in (["C"], ["X", "C"]):
-            bet = {"position": raw_heads_up[0], "action": hints[0]}
-            m = re.match(r"^[RAI]+(\d+(?:\.\d+)?)$", hints[0], re.I)
-            if m:
-                bet["size"] = float(m.group(1))
-            call_src = actions[-1] if actions else {}
-            call = dict(call_src)
-            call["position"] = raw_heads_up[1]
-            call["action"] = hints[1]
-            st["actions"] = [bet, call]
-            notes.append(f"{_street_name(idx)} 補回原文開頭 bet")
-            continue
-        if len(actors) != 2 or len(actions) + 1 != len(hints):
-            continue
-        if (hint_classes[0] != "X" or not actions or not _is_aggr_code(actions[0].get("action"))
-                or parsed_classes != hint_classes[1:]):
-            continue
-        oop = sorted(actors, key=postflop_order.index)[0]
-        actions.insert(0, {"position": oop, "action": "X"})
-        st["actions"] = actions
-        notes.append(f"{_street_name(idx)} 補回原文開頭 check")
-    return repaired, notes
+    if len(specs) not in (1, 3):
+        return [], 0
+    if consumed < len(tokens) and _clean_card_token(tokens[consumed]).lower() in {"r", "rainbow"}:
+        consumed += 1
+    return specs, consumed
 
 
 def _extract_literal_hints(block: str) -> tuple[str | None, list[list[tuple[str, str | None]]]]:
@@ -582,7 +404,7 @@ def _extract_literal_hints(block: str) -> tuple[str | None, list[list[tuple[str,
     but the note's card tokens are treated as source-of-truth for ranks/exact
     suits.  This prevents legal-but-wrong LLM drift such as Q93 -> J93.
     """
-    lines = [ln.strip() for ln in block.splitlines() if ln.strip() and not _is_noise(ln)]
+    lines = _hand_lines(block)
     if not lines:
         return None, []
 
@@ -611,42 +433,15 @@ def _extract_literal_hints(block: str) -> tuple[str | None, list[list[tuple[str,
 
     streets: list[list[tuple[str, str | None]]] = []
     for ln in lines[1:]:
-        toks = re.split(r"\s+", ln)
-        if toks and toks[0].strip(":").lower() in {"flop", "turn", "river"}:
-            toks = toks[1:]
-        specs = _street_specs_from_tokens(toks)
+        specs, _ = _street_literal(_street_tokens(ln))
         if specs:
             streets.append(specs)
     return hero_hand, streets
 
 
-def _raw_street_lines(block: str) -> list[str]:
-    """Street lines from the raw note (non-noise lines after the header)."""
-    lines = [ln.strip() for ln in block.splitlines() if ln.strip() and not _is_noise(ln)]
-    return lines[1:] if len(lines) > 1 else []
-
-
-def _street_alignment_retry_hint(block: str, reasons: list[str]) -> str:
-    """User-note-aware retry instruction when the model drops/merges a street."""
-    _hero, street_hints = _extract_literal_hints(block)
-    raw_streets = _raw_street_lines(block)
-    street_bits = []
-    for idx, (line, specs) in enumerate(zip(raw_streets, street_hints), 1):
-        ranks = "".join(r + (s or "") for r, s in specs)
-        street_bits.append(f"{idx}. {ranks}: {line}")
-    listed = "；".join(street_bits) if street_bits else "（無）"
-    return (
-        "上一次解析的街數與原文不一致："
-        f"{'；'.join(reasons)}。原文中每一行牌面都是一條獨立街，"
-        "尤其像「A x x」代表 turn 兩人 check，不能省略、不能跟下一行 river 合併。"
-        f"請輸出剛好 {len(street_hints)} 個 streets，逐行對齊：{listed}。"
-        "如果某一行的對手位置縮寫與 preflop 存活玩家不一致，但底池是 HU，"
-        "請保留該街並把動作歸給唯一對手，不要刪街。"
-    )
-
-
-def _is_street_count_refusal(notes: list[str]) -> bool:
-    return any("條街" in n and "解析出" in n for n in notes)
+def _hand_lines(block: str) -> list[str]:
+    return [line.strip() for line in (block or "").splitlines()
+            if line.strip() and not _is_noise(line)]
 
 
 def _split_cards(s: str) -> list[str]:
@@ -704,7 +499,7 @@ def _literal_change_note(label: str, old: str, fixed: str,
     """
     if old == fixed:
         return None
-    old_specs = _street_specs_from_tokens(re.split(r"\s+", old.strip()))
+    old_specs, _ = _street_literal(old.split())
     fixed_cards = _split_cards(fixed)
     if len(old_specs) != len(fixed_cards) or len(specs) != len(fixed_cards):
         return f"{label} {old or '?'}→{fixed}"
@@ -968,14 +763,10 @@ def preflop_events_to_actions(
 def preflop_actions_for_pot_from_raw(raw_text: str, hand: dict) -> str | None:
     """Recover the real preflop contribution line from a live shorthand.
 
-    ``repair_hu_pot`` deliberately folds a third player out of the solver line
-    so GTOW can reach a heads-up postflop tree.  The third player's chips still
-    belong in the *real* pot used to translate bet sizes into percentages.
-    This deterministic parser keeps those two representations separate and
-    also lets existing live ledger rows be backfilled without another LLM call.
+    HU projections remove a third player for the solver, but bet percentages
+    must still account for the chips that player contributed.
     """
-    lines = [ln.strip() for ln in (raw_text or "").splitlines()
-             if ln.strip() and not _is_noise(ln)]
+    lines = _hand_lines(raw_text)
     if not lines:
         return None
     toks = re.split(r"\s+", lines[0])
@@ -991,24 +782,6 @@ def preflop_actions_for_pot_from_raw(raw_text: str, hand: dict) -> str | None:
     return _events_to_preflop_actions(events, players) if events else None
 
 
-def apply_raw_preflop_actions(raw_text: str, hand: dict) -> bool:
-    """Use deterministic shorthand events as the canonical preflop line.
-
-    The LLM occasionally inserts an extra continuation fold, shifting the
-    remaining call onto the wrong player.  The raw first line is structured
-    enough to recover seat ownership deterministically, so keep both solver
-    and real-pot representations aligned to that source before HU repair.
-    Returns whether the solver line changed.
-    """
-    pot_line = preflop_actions_for_pot_from_raw(raw_text, hand)
-    if not pot_line:
-        return False
-    changed = hand.get("preflop_actions") != pot_line
-    hand["preflop_actions"] = pot_line
-    hand["preflop_actions_for_pot"] = pot_line
-    return changed
-
-
 def parse_simple_preflop_block(block: str) -> dict | None:
     """Deterministic fallback for terse one-line preflop-only live notes.
 
@@ -1018,7 +791,7 @@ def parse_simple_preflop_block(block: str) -> dict | None:
     preflop-only rows that are already unambiguous enough to grade.
     """
     from hh_parser import POSITION_ORDERS
-    lines = [ln.strip() for ln in block.splitlines() if ln.strip() and not _is_noise(ln)]
+    lines = _hand_lines(block)
     if len(lines) != 1:
         return None
     if _is_narrative_hand(lines[0]):
@@ -1026,7 +799,8 @@ def parse_simple_preflop_block(block: str) -> dict | None:
         # "facing CO open" from Hero's first action. Use lexical replay.
         return None
     toks = re.split(r"\s+", lines[0])
-    pos = _extract_live_metadata(block).get("hero_position")
+    metadata = _extract_live_metadata(block)
+    pos = metadata.get("hero_position")
     start = 0
     hero_idx = next((i for i, t in enumerate(toks) if _clean_word(t) == "hero"), None)
     if pos is None and hero_idx is not None and hero_idx + 1 < len(toks):
@@ -1044,12 +818,12 @@ def parse_simple_preflop_block(block: str) -> dict | None:
         start = 2
     if pos is None and toks and _clean_word(toks[0]) == "icm":
         pos = next((_norm_pos(tok) for tok in toks[1:] if _norm_pos(tok)), None)
-    players = int(_extract_live_metadata(block).get("players_at_table") or 8)
+    players = int(metadata.get("players_at_table") or 8)
     order = POSITION_ORDERS.get(players)
     if not pos or not order or pos not in order:
         return None
     eff = _effective_bb_from_preflop_tokens(toks, hero_idx)
-    hero_hand, _street_hints = _extract_literal_hints(block)
+    hero_hand = metadata.get("hero_hand")
     if not eff or not hero_hand:
         return None
     events = _live_preflop_events(toks, pos, eff)
@@ -1206,8 +980,7 @@ def _actor_from_source(source: str | None, hero_position: str) -> str | None:
 
 def _extract_live_metadata(block: str) -> dict:
     """Extract metadata literals without requiring a complete action parse."""
-    lines = [line.strip() for line in block.splitlines()
-             if line.strip() and not _is_noise(line)]
+    lines = _hand_lines(block)
     if not lines:
         return {}
     toks = re.split(r"\s+", lines[0])
@@ -1776,7 +1549,7 @@ def replay_live_action_tokens(block: str, tokenized: dict, *,
     for key, value in raw_metadata.items():
         if value is not None:
             data[key] = value
-    hero_hint, _street_hints = _extract_literal_hints(block)
+    hero_hint = raw_metadata.get("hero_hand")
     if fallback:
         for key in ("effective_bb", "hero_position", "hero_hand"):
             if fallback.get(key) is not None:
@@ -1979,8 +1752,7 @@ def _lex_standard_street_actions(tokens: list[str]) -> list[dict] | None:
 
 def _tokenize_standard_live_block(block: str) -> dict | None:
     """Deterministic fast path for the documented live shorthand format."""
-    lines = [line.strip() for line in block.splitlines()
-             if line.strip() and not _is_noise(line)]
+    lines = _hand_lines(block)
     metadata = _extract_live_metadata(block)
     hero = metadata.get("hero_position")
     if not lines or not hero or not metadata.get("hero_hand"):
@@ -1992,8 +1764,8 @@ def _tokenize_standard_live_block(block: str) -> dict | None:
         return None
     streets = []
     for line in lines[1:]:
-        tokens = re.split(r"\s+", line)
-        literal_count = _street_literal_token_count(tokens)
+        tokens = _street_tokens(line)
+        _, literal_count = _street_literal(tokens)
         actions = (_lex_standard_street_actions(tokens[literal_count:])
                    if literal_count else None)
         if actions is None:
@@ -2040,7 +1812,7 @@ def _replay_and_lock_live_tokens(block: str, tokenized: dict, *,
 
 
 def parse_block(block: str, client=None, model: str | None = None,
-                extra_hint: str = "", *,
+                *,
                 allow_missing_hand: bool = False) -> dict | None:
     """Tokenize one live hand, deterministically replay it, then lock cards.
 
@@ -2052,7 +1824,7 @@ def parse_block(block: str, client=None, model: str | None = None,
     if len(raw_blocks) != 1:
         return {"_refused": [
             f"輸入包含 {len(raw_blocks)} 手，必須先分手再解析"]}
-    if not _raw_street_lines(block):
+    if not _hand_lines(block)[1:]:
         # ``live_flow.py`` is also executed directly inside the deployment
         # container. In that CLI shape repo root is importable but ``src`` is
         # not a top-level module directory, so the unqualified import crashed
@@ -2069,11 +1841,8 @@ def parse_block(block: str, client=None, model: str | None = None,
     model = model or os.getenv(
         "OPENAI_LIVE_PARSE_MODEL", "gpt-6-luna")
     reasoning_effort = os.getenv("OPENAI_LIVE_PARSE_REASONING_EFFORT", "high")
-    contents = block
-    if extra_hint:
-        contents += f"\n\nTokenizer correction: {extra_hint}"
     fallback = parse_simple_preflop_block(block)
-    if fallback and not _raw_street_lines(block):
+    if fallback:
         fallback["_parse_trace"] = [{
             "street": "preflop", "resolution": "raw_deterministic",
         }]
@@ -2090,27 +1859,19 @@ def parse_block(block: str, client=None, model: str | None = None,
     client = client or OpenAI(api_key=os.environ["OPENAI_API_KEY"])
     for attempt in range(2):
         try:
-            if hasattr(client, "responses"):
-                resp = client.responses.parse(
-                    model=model,
-                    input=[
-                        {"role": "system", "content": LIVE_TOKEN_PROMPT},
-                        {"role": "user", "content": contents},
-                    ],
-                    text_format=LiveTokenizedHand,
-                    reasoning={"effort": reasoning_effort},
-                    max_output_tokens=6000,
-                )
-                if resp.output_parsed is None:
-                    raise ValueError("OpenAI live tokenizer returned no parsed hand")
-                tokenized = resp.output_parsed.model_dump(exclude_none=True)
-            else:
-                # Existing offline tests inject a minimal model transport. It
-                # exercises replay and repair without contacting a provider.
-                resp = client.models.generate_content(
-                    model=model, contents=contents, config=None)
-                tokenized = LiveTokenizedHand.model_validate_json(
-                    resp.text or "").model_dump(exclude_none=True)
+            resp = client.responses.parse(
+                model=model,
+                input=[
+                    {"role": "system", "content": LIVE_TOKEN_PROMPT},
+                    {"role": "user", "content": block},
+                ],
+                text_format=LiveTokenizedHand,
+                reasoning={"effort": reasoning_effort},
+                max_output_tokens=6000,
+            )
+            if resp.output_parsed is None:
+                raise ValueError("OpenAI live tokenizer returned no parsed hand")
+            tokenized = resp.output_parsed.model_dump(exclude_none=True)
             return _replay_and_lock_live_tokens(
                 block, tokenized, allow_missing_hand=allow_missing_hand)
         except LiveReplayError as exc:
@@ -2119,10 +1880,6 @@ def parse_block(block: str, client=None, model: str | None = None,
             if attempt == 0:
                 time.sleep(1.0)
                 continue
-            # Deterministic fallback is safe only for preflop-only rows.
-            if fallback and not _raw_street_lines(block):
-                fallback["_repairs"] = ["LLM tokenizer 失敗，使用 preflop deterministic parse"]
-                return fallback
             if standard:
                 try:
                     return _replay_and_lock_live_tokens(
@@ -2133,113 +1890,6 @@ def parse_block(block: str, client=None, model: str | None = None,
                 raise LLMAPIUnavailableError(str(exc)) from exc
             return None
     return None
-
-
-# ── parse repair ─────────────────────────────────────────────────────────────
-def repair_hu_pot(hand: dict) -> dict:
-    """Deterministic repairs for the common shorthand parse failures, applied
-    only when the postflop pot is heads-up (where the fix is fully determined):
-
-    1. strip phantom postflop actions on seats that folded preflop (the
-       parser's 'SB acts first' prior invents checks for dead seats);
-    2. ghost-caller: a seat whose preflop call never acts postflop while a
-       street actor is missing its continuation — the call was mis-seated
-       (e.g. 'hero 3bets, +1 calls' recorded as a BTN cold-call): fold the
-       ghost and append the real actor's continuation call;
-    3. reassign street-action positions by strict HU alternation from the OOP
-       actor — in a HU pot the sequence fully determines who acts.
-    """
-    from hh_parser import POSITION_ORDERS
-    npl = hand.get("players_at_table") or 8
-    order = POSITION_ORDERS.get(npl)
-    streets = hand.get("streets") or []
-    tokens = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
-    if not order or not streets or len(tokens) < npl:
-        return hand
-    r1 = tokens[:npl]
-    original_preflop = "-".join(tokens)
-
-    # 1) phantom actions by round-1 folders
-    folded_r1 = {order[i] for i, t in enumerate(r1) if t == "F"}
-    for st in streets:
-        st["actions"] = [a for a in (st.get("actions") or [])
-                         if a.get("position") not in folded_r1]
-
-    actors = {a["position"] for st in streets for a in (st.get("actions") or [])}
-    if len(actors) != 2:
-        return hand          # only HU pots are fully determined; leave the rest
-
-    # 2) ghost caller -> fold; missing continuation call -> append
-    live_r1 = {order[i] for i, t in enumerate(r1) if t not in ("F", "")}
-    for g in live_r1 - actors:
-        i = order.index(g)
-        if r1[i] == "C":     # mis-seated call; a ghost RAISE is left for the validator
-            r1[i] = "F"
-    tokens = r1 + tokens[npl:]
-    last_raise_i = max((i for i, t in enumerate(tokens)
-                        if t.upper().startswith(("R", "AI"))), default=None)
-    if last_raise_i is not None:
-        from spot_taxonomy import _preflop_seat_tokens
-        seat_toks = _preflop_seat_tokens(tokens, npl)
-        if last_raise_i >= len(seat_toks):
-            return hand
-        # continuation-round ghost: a seat whose post-3bet call belongs to the
-        # real HU opponent (e.g. raw 'co fold btn call' put on CO). With both
-        # postflop actors known the fold + appended call are forced, same
-        # determinism contract as the round-1 ghost-caller fold above.
-        last_by_pos: dict[str, tuple[int, str]] = {}
-        for idx, (pos, code) in enumerate(seat_toks):
-            if code:
-                last_by_pos[pos] = (idx, code)
-        for g in {p for p, (_idx, code) in last_by_pos.items() if code != "F"} - actors:
-            idx, code = last_by_pos[g]
-            if idx > last_raise_i and code == "C":
-                tokens[idx] = "F"
-                seat_toks[idx] = (g, "F")
-        last_raiser = seat_toks[last_raise_i][0]
-        other = next(p for p in actors if p != last_raiser) \
-            if last_raiser in actors else None
-        if other is not None:
-            acted_after = any(p == other for p, _t in seat_toks[last_raise_i + 1:])
-            if not acted_after:
-                tokens.append("C")   # the real continuation call the parse dropped
-    repaired_preflop = "-".join(tokens)
-    hand["preflop_actions"] = repaired_preflop
-    if repaired_preflop != original_preflop:
-        # The repaired line is the HU solver history.  Preserve the original
-        # contributions independently so percentage-based sizing still sees
-        # dead money from a genuine third player.
-        hand.setdefault("preflop_actions_for_pot", original_preflop)
-
-    # 3) HU alternation
-    postflop_order = order[-2:] + order[:-2]              # SB, BB, UTG, ...
-    p = sorted(actors, key=postflop_order.index)
-    for st in streets:
-        for i, a in enumerate(st.get("actions") or []):
-            a["position"] = p[i % 2]
-    return hand
-
-
-def hero_folded_but_acts(hand: dict) -> bool:
-    """Parse contradiction: hero marked folded preflop while acting postflop
-    (the model mis-seated hero's own action, e.g. 'hero hj raise … to 5bb' put on
-    CO). Must be detected BEFORE repair_hu_pot strips hero's street actions;
-    the caller reparses with precise feedback — never silently re-seats."""
-    from hh_parser import POSITION_ORDERS
-    from spot_taxonomy import _preflop_seat_tokens
-    npl = hand.get("players_at_table") or 8
-    order = POSITION_ORDERS.get(npl)
-    pos = hand.get("hero_position")
-    tokens = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
-    if not order or pos not in order or len(tokens) < npl:
-        return False
-    last = None
-    for p, c in _preflop_seat_tokens(tokens, npl):
-        if p == pos and c:
-            last = c
-    acts = any(a.get("position") == pos for st in hand.get("streets") or []
-               for a in (st.get("actions") or []))
-    return acts and last == "F"
 
 
 def find_ghost(hand: dict) -> str | None:
@@ -2580,10 +2230,9 @@ def grade_hand(hand: dict) -> dict[tuple[str, int], dict]:
 
 def _next_depth_up(effective_bb: float) -> float | None:
     """Next AVAILABLE_DEPTHS integer strictly above the base bracket, else None."""
-    from gto_api import AVAILABLE_DEPTHS, nearest_depth
-    base = int(nearest_depth(effective_bb))          # e.g. 15 -> 14
-    higher = [d for d in AVAILABLE_DEPTHS if d > base]
-    return float(min(higher)) if higher else None
+    from solver_tree_policy import higher_mtt_depths, nearest_mtt_depth
+    higher = higher_mtt_depths(nearest_mtt_depth(effective_bb))
+    return float(higher[0]) if higher else None
 
 
 def grade_hand_with_escalation(hand: dict) -> tuple[dict, set, dict]:
@@ -3035,7 +2684,7 @@ def spot_label_zh(dec: dict) -> str:
 # online scan, and manual adds share the same dedupe-aware implementation
 # (§5.2, PR #92 dedup spirit). A re-offending leaf merges into its OPEN row
 # (pending OR prescribed) without re-import inflation.
-from queue_feed import (enqueue, enqueue_live_candidates,
+from queue_feed import (enqueue_live_candidates,
                         remove_source_hand)  # noqa: E402,F401  (shared queue policy)
 
 
@@ -3089,243 +2738,164 @@ def severity(ev_loss) -> str:
 def process_batch(text: str, date_str: str | None = None,
                   progress=print, *, _allow_parallel: bool = True) -> dict:
     """Parse + validate + grade a batch. Pure of DB — returns the full result."""
-    from hand_validator import validate_hand
-
     date_str = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     base_dt = datetime.fromisoformat(f"{date_str}T12:00:00+00:00")
     blocks = split_batch(text)
     workers = max(1, min(int(os.getenv("LIVE_GRADE_WORKERS", "3")), 4))
     user_id = os.getenv("GTOW_USER_ID")
-    if _allow_parallel and user_id and len(blocks) > 1 and workers > 1:
-        from concurrent.futures import ThreadPoolExecutor
-        import threading
+    total = len(blocks)
+    if _allow_parallel and user_id and total > 1 and workers > 1:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
         from gto_api import clear_user_token, set_user_token
         from gto_credentials import request_credentials
 
         credentials = request_credentials(user_id=int(user_id))
-        completed = 0
-        progress_lock = threading.Lock()
 
-        def run_one(index_block):
-            nonlocal completed
-            index, block = index_block
+        def run_one(index, block):
             set_user_token(credentials.access_token, credentials.client_id,
                            credentials.user_id)
             try:
-                single = process_batch(
-                    block, date_str, progress=lambda _msg: None,
-                    _allow_parallel=False)
+                return _process_hand(block, index, total, date_str, base_dt, lambda _: None)
             finally:
                 clear_user_token()
-            entry = single["hands"][0]
-            entry["idx"] = index
-            played_at = base_dt.replace(minute=index % 60)
-            if entry.get("hand_row"):
-                entry["hand_row"]["played_at"] = played_at
-            for row in entry.get("dec_rows") or []:
-                row["played_at"] = played_at
-            with progress_lock:
-                completed += 1
-                progress(f"[{completed}/{len(blocks)}] completed")
-            return entry, single["totals"]
 
-        with ThreadPoolExecutor(max_workers=min(workers, len(blocks))) as pool:
-            completed_hands = list(pool.map(run_one, enumerate(blocks, 1)))
-        hands = [entry for entry, _totals in completed_hands]
-        result = {
-            "date": date_str, "hands": hands,
-            "totals": {
-                "hands": len(hands),
-                **{
-                    key: sum(totals[key] for _entry, totals in completed_hands)
-                    for key in ("decisions", "graded", "mistakes", "parse_failed")
-                },
-            },
-            "queue": [],
-        }
-        all_dec_rows = [row for hand in hands if hand.get("ok")
-                        for row in (hand.get("dec_rows") or [])]
-        result["queue"] = select_queue_items(all_dec_rows)
-        return result
+        with ThreadPoolExecutor(max_workers=min(workers, total)) as pool:
+            jobs = [pool.submit(run_one, i, block) for i, block in enumerate(blocks, 1)]
+            for count, job in enumerate(as_completed(jobs), 1):
+                job.result()
+                progress(f"[{count}/{total}] completed")
+            hands = [job.result() for job in jobs]
+    else:
+        hands = [_process_hand(block, i, total, date_str, base_dt, progress)
+                 for i, block in enumerate(blocks, 1)]
+    return _summarize_session({"date": date_str, "hands": hands})
 
-    result = {"date": date_str, "hands": [], "queue": [],
-              "totals": {"hands": len(blocks), "decisions": 0, "graded": 0,
-                         "mistakes": 0, "parse_failed": 0}}
-    all_dec_rows: list[dict] = []
 
-    for i, block in enumerate(blocks, 1):
-        progress(f"[{i}/{len(blocks)}] parsing...")
-        entry = {"idx": i, "raw": block, "hand_id": None, "ok": False,
-                 "error": None, "echo": None, "decisions": [],
-                 "validation_soft": [], "repairs": []}
-        result["hands"].append(entry)
-        hand = parse_block(block)
-        if hand is None or hand.get("_refused"):
-            entry["error"] = "parse_failed" if hand is None else "parse_refused"
-            entry["refusal"] = list((hand or {}).get("_refused") or [])
-            result["totals"]["parse_failed"] += 1
-            continue
-        repairs = list(hand.pop("_repairs", []))
-        token_replayed = bool(hand.get("_parse_trace"))
-        if not token_replayed and hero_folded_but_acts(hand):
-            # hero's own preflop action mis-seated — reparse with precise
-            # feedback before repair_hu_pot strips hero's street actions
-            hint = (f"上一次解析矛盾：hero（{hand.get('hero_position')}）的 preflop 動作"
-                    f"被標記為棄牌，但 hero 在翻牌後有行動。原文寫「hero <位置> <動作>」時，"
-                    f"該動作屬於 hero 本人；請把 hero 的 preflop 動作放回 "
-                    f"{hand.get('hero_position')}，不要放到其他座位。")
-            hand2 = parse_block(block, extra_hint=hint)
-            if hand2 and not hand2.get("_refused") and not hero_folded_but_acts(hand2):
-                repairs = list(hand2.pop("_repairs", [])) + ["矛盾重解析（hero preflop 動作歸屬）"]
-                hand = hand2
-        if not token_replayed and apply_raw_preflop_actions(block, hand):
-            repairs.append("preflop 動作依原文校正")
-        if not token_replayed:
-            pre_repair = json.dumps(hand, sort_keys=True)
-            hand = repair_hu_pot(hand)
-            if json.dumps(hand, sort_keys=True) != pre_repair:
-                repairs.append("HU pot 動作歸屬修補")
-        ghost = find_ghost(hand)
-        if ghost and not token_replayed:
-            # semantic contradiction (a live preflop seat never acts in a HU
-            # pot) — one precise-feedback reparse, else refuse honestly.
-            actors = sorted({a.get("position") for st in hand.get("streets") or []
-                             for a in (st.get("actions") or [])})
-            hint = (f"上一次解析矛盾：{ghost} 在 preflop 沒棄牌，卻從未在翻牌後行動；"
-                    f"實際翻牌後行動的是 {'、'.join(actors)}。請重新檢查 preflop 動作歸屬"
-                    f"（continuation call 屬於原加注者），確保翻牌後的兩位玩家 preflop 都未棄牌、"
-                    f"其他人都已棄牌。")
-            hand2 = parse_block(block, extra_hint=hint)
-            if hand2 and not hand2.get("_refused"):
-                repairs2 = list(hand2.pop("_repairs", []))
-                if apply_raw_preflop_actions(block, hand2):
-                    repairs2.append("preflop 動作依原文校正")
-                hand2 = repair_hu_pot(hand2)
-                if find_ghost(hand2) is None:
-                    hand = hand2
-                    repairs = repairs2 + ["矛盾重解析（動作歸屬重判）"]
-                    ghost = None
-        if ghost and not (token_replayed and hero_folded_postflop(hand)):
-            entry["error"] = "parse_inconsistent"
-            entry["validation_hard"] = [
-                f"{ghost} preflop 未棄牌但翻牌後從未行動 — 動作歸屬解析不一致，請人工確認"]
-            result["totals"]["parse_failed"] += 1
-            continue
-        entry["repairs"] = repairs
-        rep = validate_hand(hand)
-        if not rep.ok:
-            entry["error"] = "validation_failed"
-            entry["validation_hard"] = [iss.message for iss in rep.hard]
-            result["totals"]["parse_failed"] += 1
-            continue
-        entry["validation_soft"] = [iss.message for iss in rep.soft]
+def _process_hand(block, i, total, date_str, base_dt, progress):
+    """Grade one hand. Only the owning session builds queue candidates."""
+    from hand_validator import validate_hand
 
-        hand_id = hand_id_for(block, date_str)
-        played_at = base_dt.replace(minute=i % 60)
-        entry["hand_id"] = hand_id
-        entry["echo"] = (f"{hand.get('hero_position')} {cards_to_emoji(hand.get('hero_hand'))} "
-                         f"{hand.get('effective_bb')}bb · {hand.get('preflop_actions')}"
-                         + (f" · {_display_boards_str(hand)}" if _boards_str(hand) else ""))
+    progress(f"[{i}/{total}] parsing...")
+    entry = {"idx": i, "raw": block, "hand_id": None, "ok": False,
+             "error": None, "echo": None, "decisions": [],
+             "validation_soft": [], "repairs": []}
+    hand = parse_block(block)
+    if hand is None or hand.get("_refused"):
+        entry["error"] = "parse_failed" if hand is None else "parse_refused"
+        entry["refusal"] = list((hand or {}).get("_refused") or [])
+        return entry
+    repairs = list(hand.pop("_repairs", []))
+    ghost = find_ghost(hand)
+    if ghost and not hero_folded_postflop(hand):
+        entry["error"] = "parse_inconsistent"
+        entry["validation_hard"] = [
+            f"{ghost} preflop 未棄牌但翻牌後從未行動 — 動作歸屬解析不一致，請人工確認"]
+        return entry
+    entry["repairs"] = repairs
+    rep = validate_hand(hand)
+    if not rep.ok:
+        entry["error"] = "validation_failed"
+        entry["validation_hard"] = [iss.message for iss in rep.hard]
+        return entry
+    entry["validation_soft"] = [iss.message for iss in rep.soft]
 
-        progress(f"[{i}/{len(blocks)}] grading {cards_to_emoji(hand.get('hero_hand'))} "
-                 f"{hand.get('hero_position')}...")
-        parse_flags = list(hand.get("_parse_flags") or [])
-        solver_blocking_flags = [
-            flag for flag in parse_flags
-            if not (
-                flag.startswith("preflop:")
-                and flag.endswith(":size_missing")
-            )
-        ]
-        if solver_blocking_flags:
-            # The action line is attributable but not solver-safe (typically
-            # an omitted bet size). Preserve it for review, never spend an API
-            # call or let it enter EV statistics.
-            devmap, escalated_keys = {}, set()
-            escalation_state = {"attempted": False}
-        else:
-            try:
-                devmap, escalated_keys, escalation_state = (
-                    grade_hand_with_escalation(hand))
-            except Exception as e:
-                entry["error"] = f"grading_failed: {e}"
-                continue
-        if repairs:
-            hand["_repairs"] = repairs   # audit trail into ledger parsed_json
-        if hand.get("_multiway_projection"):
-            entry["multiway_projection"] = hand["_multiway_projection"]
-        entry["depth_escalation"] = {
-            "attempted": bool(escalation_state.get("attempted")),
-            "depth_bb": escalation_state.get("depth"),
-            "attempted_depths_bb": escalation_state.get("attempted_depths_bb") or [],
-            "failed": bool(escalation_state.get("failed")),
-        }
-        if hand.get("_icm_params"):
-            icm = hand["_icm_params"]
-            entry["icm_resolution"] = {key: icm.get(key) for key in (
-                "gametype", "depth", "stacks", "approximation_note",
-                "user_stacks", "solver_stacks", "solver_average_bb",
-            )}
-        hand_row, dec_rows = build_hand_rows(hand, hand_id, played_at, block, devmap,
-                                             escalated_keys, escalation_state)
-        entry["ok"] = True
-        entry["hand_row"] = hand_row
-        for d in dec_rows:
-            dev = d.pop("_dev")
-            spot = d.pop("_spot")
-            graded = dev is not None and not dev.get("ungraded")
-            reason = next((f.split(":", 1)[1] for f in d["approx_flags"]
-                           if f.startswith("unsolved:")), None)
-            if reason is None and "parse_uncertain" in d["approx_flags"]:
-                reason = "parse_uncertain"
-            if reason is None and "off_tree_action" in d["approx_flags"]:
-                reason = "off_tree_action"
-            elif reason is None and "no_ev" in d["approx_flags"]:
-                reason = "no_ev"
-            disp = {"street": d["street"], "idx": d["decision_idx"],
-                    "leaf": d["spot_leaf"], "ev_loss": d["ev_loss_bb"],
-                    "severity": ("❌" if reason == "off_tree_action" else
-                                 severity(d["ev_loss_bb"] if not d["excluded"] else None)),
-                    "taken": d["taken_code"], "best": d["best_code"],
-                    "taken_label": (_display_taken_label(dev, spot) if graded else
-                                    {"F": "Fold", "C": "Call", "X": "Check"}.get(d["taken_code"])),
-                    "best_label": dev.get("gto_action_label") if graded else None,
-                    "gto_freq": dev.get("gto_freq") if graded else None,
-                    "taken_freq": d.get("taken_freq") if graded else None,
-                    "ungraded_reason": reason,
-                    "discarded": d["discarded"], "limp_origin": d["limp_origin"],
-                    "depth_escalated": next(
-                        (int(f.split(":", 1)[1]) for f in d["approx_flags"]
-                         if f.startswith("depth_escalated:")), None),
-                    "one_caller_approx": (
-                        "cold_callers_reduced_one" in d["approx_flags"]),
-                    "depth_escalation_failed": "depth_escalation_failed" in d["approx_flags"],
-                    "depth_escalation_offrange": next(
-                        (int(f.split(":", 1)[1]) for f in d["approx_flags"]
-                         if f.startswith("depth_escalation_offrange:")), None)}
-            entry["decisions"].append(disp)
-            result["totals"]["decisions"] += 1
-            if not d["excluded"]:
-                result["totals"]["graded"] += 1
-            if (d["ev_loss_bb"] is not None and d["ev_loss_bb"] >= QUEUE_EV_MIN
-                    and not d["discarded"]):
-                result["totals"]["mistakes"] += 1
-        d_rows = [dict(d) for d in dec_rows]
-        entry["dec_rows"] = d_rows
-        all_dec_rows.extend(d_rows)
+    hand_id = hand_id_for(block, date_str)
+    played_at = base_dt.replace(minute=i % 60)
+    entry["hand_id"] = hand_id
+    entry["echo"] = (f"{hand.get('hero_position')} {cards_to_emoji(hand.get('hero_hand'))} "
+                     f"{hand.get('effective_bb')}bb · {hand.get('preflop_actions')}"
+                     + (f" · {_display_boards_str(hand)}" if _boards_str(hand) else ""))
+
+    progress(f"[{i}/{total}] grading {cards_to_emoji(hand.get('hero_hand'))} "
+             f"{hand.get('hero_position')}...")
+    parse_flags = list(hand.get("_parse_flags") or [])
+    solver_blocking_flags = [
+        flag for flag in parse_flags
+        if not (
+            flag.startswith("preflop:")
+            and flag.endswith(":size_missing")
+        )
+    ]
+    if solver_blocking_flags:
+        # The action line is attributable but not solver-safe (typically
+        # an omitted bet size). Preserve it for review, never spend an API
+        # call or let it enter EV statistics.
+        devmap, escalated_keys = {}, set()
+        escalation_state = {"attempted": False}
+    else:
         try:
-            from gtow_solution_url import build_last_hero_hand_url
-            entry["review_url"] = build_last_hero_hand_url(
-                hand, d_rows)
-            if hand.get("tournament_type") == "icm":
-                entry["review_urls"] = build_icm_review_urls(hand, d_rows,
-                    _builder=build_last_hero_hand_url)
-        except Exception:
-            log.debug("live review_url generation failed for %s", hand_id,
-                      exc_info=True)
-            entry["review_url"] = None
-    result["queue"] = select_queue_items(all_dec_rows)
-    return result
+            devmap, escalated_keys, escalation_state = (
+                grade_hand_with_escalation(hand))
+        except Exception as e:
+            entry["error"] = f"grading_failed: {e}"
+            return entry
+    if repairs:
+        hand["_repairs"] = repairs   # audit trail into ledger parsed_json
+    if hand.get("_multiway_projection"):
+        entry["multiway_projection"] = hand["_multiway_projection"]
+    entry["depth_escalation"] = {
+        "attempted": bool(escalation_state.get("attempted")),
+        "depth_bb": escalation_state.get("depth"),
+        "attempted_depths_bb": escalation_state.get("attempted_depths_bb") or [],
+        "failed": bool(escalation_state.get("failed")),
+    }
+    if hand.get("_icm_params"):
+        icm = hand["_icm_params"]
+        entry["icm_resolution"] = {key: icm.get(key) for key in (
+            "gametype", "depth", "stacks", "approximation_note",
+            "user_stacks", "solver_stacks", "solver_average_bb",
+        )}
+    hand_row, dec_rows = build_hand_rows(hand, hand_id, played_at, block, devmap,
+                                         escalated_keys, escalation_state)
+    entry["ok"] = True
+    entry["hand_row"] = hand_row
+    for d in dec_rows:
+        dev = d.pop("_dev")
+        spot = d.pop("_spot")
+        graded = dev is not None and not dev.get("ungraded")
+        reason = next((f.split(":", 1)[1] for f in d["approx_flags"]
+                       if f.startswith("unsolved:")), None)
+        if reason is None and "parse_uncertain" in d["approx_flags"]:
+            reason = "parse_uncertain"
+        if reason is None and "off_tree_action" in d["approx_flags"]:
+            reason = "off_tree_action"
+        elif reason is None and "no_ev" in d["approx_flags"]:
+            reason = "no_ev"
+        disp = {"street": d["street"], "idx": d["decision_idx"],
+                "leaf": d["spot_leaf"], "ev_loss": d["ev_loss_bb"],
+                "severity": ("❌" if reason == "off_tree_action" else
+                             severity(d["ev_loss_bb"] if not d["excluded"] else None)),
+                "taken": d["taken_code"], "best": d["best_code"],
+                "taken_label": (_display_taken_label(dev, spot) if graded else
+                                {"F": "Fold", "C": "Call", "X": "Check"}.get(d["taken_code"])),
+                "best_label": dev.get("gto_action_label") if graded else None,
+                "gto_freq": dev.get("gto_freq") if graded else None,
+                "taken_freq": d.get("taken_freq") if graded else None,
+                "ungraded_reason": reason,
+                "discarded": d["discarded"], "limp_origin": d["limp_origin"],
+                "depth_escalated": next(
+                    (int(f.split(":", 1)[1]) for f in d["approx_flags"]
+                     if f.startswith("depth_escalated:")), None),
+                "one_caller_approx": (
+                    "cold_callers_reduced_one" in d["approx_flags"]),
+                "depth_escalation_failed": "depth_escalation_failed" in d["approx_flags"],
+                "depth_escalation_offrange": next(
+                    (int(f.split(":", 1)[1]) for f in d["approx_flags"]
+                     if f.startswith("depth_escalation_offrange:")), None)}
+        entry["decisions"].append(disp)
+    entry["dec_rows"] = dec_rows
+    try:
+        from gtow_solution_url import build_last_hero_hand_url
+        entry["review_url"] = build_last_hero_hand_url(
+            hand, dec_rows)
+        if hand.get("tournament_type") == "icm":
+            entry["review_urls"] = build_icm_review_urls(hand, dec_rows,
+                _builder=build_last_hero_hand_url)
+    except Exception:
+        log.debug("live review_url generation failed for %s", hand_id,
+                  exc_info=True)
+        entry["review_url"] = None
+    return entry
 
 
 def build_icm_review_urls(hand: dict, decisions: list[dict], *,
@@ -3355,22 +2925,30 @@ def build_icm_review_urls(hand: dict, decisions: list[dict], *,
     return urls
 
 
-def _recompute_totals(hands: list[dict]) -> dict:
-    """Recompute live-session totals from current display decisions."""
-    decisions = graded = mistakes = parse_failed = 0
-    for h in hands:
-        if not h.get("ok"):
-            parse_failed += 1
+def _summarize_session(result: dict) -> dict:
+    """Aggregate once after import or resend, including older display-only sessions."""
+    hands = result["hands"]
+    rows = [row for hand in hands if hand.get("ok") for row in hand.get("dec_rows") or []]
+    graded = mistakes = decisions = 0
+    for hand in hands:
+        if not hand.get("ok"):
             continue
-        for d in h.get("decisions") or []:
-            decisions += 1
-            if d.get("ev_loss") is not None:
-                graded += 1
-            if (d.get("ev_loss") is not None and d.get("ev_loss") >= QUEUE_EV_MIN
-                    and not d.get("discarded")):
-                mistakes += 1
-    return {"hands": len(hands), "decisions": decisions, "graded": graded,
-            "mistakes": mistakes, "parse_failed": parse_failed}
+        display = hand["decisions"]
+        decisions += len(display)
+        if hand.get("dec_rows"):
+            graded += sum(not row["excluded"] for row in hand["dec_rows"])
+        else:
+            graded += sum(d.get("ev_loss") is not None for d in display)
+        mistakes += sum(d.get("ev_loss") is not None and d["ev_loss"] >= QUEUE_EV_MIN
+                        and not d.get("discarded") for d in display)
+    result["totals"] = {
+        "hands": len(hands), "decisions": decisions, "graded": graded,
+        "mistakes": mistakes,
+        "parse_failed": sum(not h.get("ok") and not str(h.get("error")).startswith("grading_failed")
+                            for h in hands),
+    }
+    result["queue"] = select_queue_items(rows)
+    return result
 
 
 def splice_hand(result: dict, hand_idx: int, new_entry: dict) -> dict:
@@ -3383,13 +2961,7 @@ def splice_hand(result: dict, hand_idx: int, new_entry: dict) -> dict:
     new_entry = dict(new_entry)
     new_entry["idx"] = result["hands"][hand_idx]["idx"]
     result["hands"][hand_idx] = new_entry
-    result["totals"] = _recompute_totals(result["hands"])
-    all_dec_rows: list[dict] = []
-    for h in result["hands"]:
-        if h.get("ok"):
-            all_dec_rows.extend(h.get("dec_rows") or [])
-    result["queue"] = select_queue_items(all_dec_rows)
-    return result
+    return _summarize_session(result)
 
 
 async def persist(result: dict) -> None:
@@ -3893,11 +3465,6 @@ def render_session_page(result: dict, page: int = 0,
     return "\n".join(L), page > 0, page < pages - 1
 
 
-def render_tg_html(result: dict) -> str:
-    """Back-compat shim: first page only."""
-    return render_session_page(result, 0)[0]
-
-
 def session_page_buttons(result: dict, session_id: int, page: int,
                          per_page: int = PER_PAGE) -> list[list[dict]]:
     """Per-hand button rows for one page + prev/next nav."""
@@ -3959,42 +3526,6 @@ def result_for_json_out(result: dict) -> dict:
     ``default=str``.
     """
     return json.loads(json.dumps(result, ensure_ascii=False, default=str))
-
-
-def report_buttons(result: dict) -> list[list[dict]]:
-    """Inline-keyboard payload: [Hand N 詳細] callbacks + 🎯 drill URL buttons."""
-    rows: list[list[dict]] = []
-    cur: list[dict] = []
-    n = 0
-    for h in result["hands"]:
-        if not h.get("ok"):
-            continue
-        if any(d["ev_loss"] is not None and d["ev_loss"] >= QUEUE_EV_MIN
-               and not d["discarded"]
-               for d in h["decisions"]) and n < MAX_DETAIL_BUTTONS:
-            cur.append({"text": f"Hand {h['idx']} 詳細",
-                        "callback_data": f"lvd:{h['hand_id']}"})
-            n += 1
-            if len(cur) == 3:
-                rows.append(cur)
-                cur = []
-    if cur:
-        rows.append(cur)
-    promoted = [it for it in result["queue"] if it.get("promoted") is not False]
-    for it in promoted[:MAX_DRILL_BUTTONS]:
-        if it["drill_url"]:
-            button = {"text": f"🎯 詳細／練習：{it['label']}"}
-            if it.get("queue_id") is not None:
-                button["callback_data"] = f"qdet:{it['queue_id']}:0"
-            else:  # dry-run/unit payloads have no persisted queue identity
-                from gtow_trainer_url import split_trainer_url
-                urls = split_trainer_url(it["drill_url"])
-                for i, url in enumerate(urls, 1):
-                    suffix = f" ({i}/{len(urls)})" if len(urls) > 1 else ""
-                    rows.append([{**button, "text": button["text"] + suffix, "url": url}])
-                continue
-            rows.append([button])
-    return rows
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────────

@@ -24,8 +24,8 @@ from gto_api import (
     find_unique_nonallin_raise, nearest_depth,
 )
 from gto_formatter import (
-    normalize_hand_name, _COMBO_INDEX, _COMBO_RANKS, _COMBO_SUITS, _RANK_ORDER,
-    _get_board_cards, _combo_to_hand_name, combo_index_for_hand as _combo_index_for_hand,
+    normalize_hand_name, _class_weights, _player_info, _visible_strategy,
+    combo_index_for_hand as _combo_index_for_hand,
 )
 from card_display import cards_to_emoji
 from solver_tree_policy import select_mtt_analysis_gametype
@@ -66,13 +66,6 @@ def _convert_preflop_to_8max(preflop_actions: str, num_players: int) -> str:
     prefix_folds = 8 - num_players
     parts = preflop_actions.split("-")
     return "-".join(["F"] * prefix_folds + parts)
-
-
-def _convert_hero_position_to_8max(hero_pos: str, num_players: int) -> str:
-    """Hero position is already in standard names (LJ, HJ, CO, etc.)
-    which are the same in both N-player and 8-max.
-    """
-    return hero_pos
 
 
 def _hero_continuation_context(pf_parts: list[str], num_players: int,
@@ -155,284 +148,73 @@ def _cold_caller_reduced_prefix(prefix_parts: list[str], num_players: int,
 
 def _get_hand_ev(solution: dict, hero_hand: str, hero_pos: str, is_preflop: bool,
                  combo_idx: int | None = None) -> float | None:
-    """Extract EV for hero's hand from a spot solution.
+    player = _player_info(solution, hero_pos)
+    if is_preflop or combo_idx is None:
+        data = player.get("simple_hand_counters", {}).get(hero_hand)
+        if data and "hand_ev" in data:
+            return data["hand_ev"]
 
-    Uses simple_hand_counters first (pre-computed per-hand EV), then falls back
-    to the raw hand_evs array. For postflop with combo_idx, returns exact combo EV.
+    values = player.get("hand_evs", [])
+    if is_preflop:
+        idx = HAND_TO_169.get(hero_hand)
+        return values[idx] if idx is not None and len(values) == 169 else None
+    if len(values) != 1326 or len(player.get("range", [])) != 1326:
+        return None
+    if combo_idx is not None:
+        if 0 <= combo_idx < 1326 and player["range"][combo_idx] >= .005:
+            return values[combo_idx]
+        return None
+    weights = list(_class_weights(solution, hero_hand, player))
+    total = sum(weight for _, weight in weights)
+    return sum(values[i] * weight for i, weight in weights) / total if total > .005 else None
 
-    Returns EV in bb, or None if unavailable.
-    """
-    for pi in solution.get("players_info", []):
-        if pi["player"]["position"] != hero_pos:
-            continue
 
-        # For preflop or when no combo_idx, try simple_hand_counters first
-        if is_preflop or combo_idx is None:
-            shc = pi.get("simple_hand_counters", {})
-            hand_data = shc.get(hero_hand)
-            if hand_data and "hand_ev" in hand_data:
-                return hand_data["hand_ev"]
-
-        # Fallback to hand_evs array
-        ev_arr = pi.get("hand_evs", [])
-
-        if is_preflop and len(ev_arr) == 169:
-            idx = HAND_TO_169.get(hero_hand)
-            if idx is not None:
-                return ev_arr[idx]
+def _action_values(solution, hand, position, field, *, preflop=False, combo_idx=None):
+    """Look up a solver row or weight a postflop class by unblocked reach."""
+    actions = (solution or {}).get("action_solutions")
+    if not actions:
+        return None
+    player = _player_info(solution, position)
+    ranges = player.get("range", [])
+    size = 169 if preflop else 1326
+    if len(ranges) != size or any(len(row.get(field) or []) != size for row in actions):
+        return None
+    idx = HAND_TO_169.get(hand) if preflop else combo_idx
+    if preflop or idx is not None:
+        # Exact EV is meaningful even for rare branches. Display frequencies
+        # retain the 0.5% reach threshold used in HH reports.
+        minimum = 1e-12 if not preflop and field == "evs" else .005
+        if idx is None or not 0 <= idx < size or ranges[idx] < minimum:
             return None
+        if field == "strategy":
+            return _visible_strategy(actions, idx) or None
+        return {row["action"]["code"]: row[field][idx] for row in actions}
 
-        if not is_preflop and len(ev_arr) == 1326:
-            # Direct combo lookup
-            if combo_idx is not None and combo_idx < len(ev_arr):
-                range_arr = pi.get("range", [])
-                if len(range_arr) == 1326 and range_arr[combo_idx] >= 0.005:
-                    return ev_arr[combo_idx]
-                return None
-
-            # Fallback: average across all combos of the hand name
-            range_arr = pi.get("range", [])
-            if len(range_arr) != 1326:
-                return None
-            board_cards = _get_board_cards(solution["game"]["board"])
-            total_weight = 0.0
-            total_ev = 0.0
-            for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-                if c1 in board_cards or c2 in board_cards:
-                    continue
-                if _combo_to_hand_name(c1, c2) != hero_hand:
-                    continue
-                rng = range_arr[idx]
-                if rng < 0.005:
-                    continue
-                total_weight += rng
-                total_ev += ev_arr[idx] * rng
-            if total_weight > 0.005:
-                return total_ev / total_weight
-            return None
-
+    weights = list(_class_weights(solution, hand, player))
+    if not weights:
         return None
-    return None
+    total = sum(weight for _, weight in weights)
+    return {
+        row["action"]["code"]: sum(row[field][i] * weight for i, weight in weights) / total
+        for row in actions
+    }
 
 
-def _get_action_evs_preflop(solution: dict, hero_hand: str, hero_pos: str) -> dict[str, float] | None:
-    """Extract per-action EVs for hero's hand from 169-element preflop arrays.
-
-    Reads action_solutions[i].evs[idx] for each action.
-    Returns {action_code: ev_in_bb} or None if data unavailable.
-    """
-    if not solution or "action_solutions" not in solution:
-        return None
-
-    player_info = None
-    for pi in solution["players_info"]:
-        if pi["player"]["position"] == hero_pos:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return None
-
-    range_arr = player_info["range"]
-    if len(range_arr) != 169:
-        return None
-
-    idx = HAND_TO_169.get(hero_hand)
-    if idx is None:
-        return None
-
-    if range_arr[idx] < 0.005:
-        return None
-
-    evs = {}
-    for asol in solution["action_solutions"]:
-        ev_arr = asol.get("evs")
-        if not ev_arr or len(ev_arr) != 169:
-            return None  # EVs not available for this solution
-        code = asol["action"]["code"]
-        evs[code] = ev_arr[idx]
-    return evs if evs else None
+def _get_action_evs_preflop(solution, hero_hand, hero_pos):
+    return _action_values(solution, hero_hand, hero_pos, "evs", preflop=True)
 
 
-def _get_action_evs_postflop(solution: dict, hero_hand: str, hero_pos: str,
-                              combo_idx: int | None = None) -> dict[str, float] | None:
-    """Extract per-action EVs for hero's hand from 1326-element postflop arrays.
-
-    Reads action_solutions[i].evs[combo_idx] for each action.
-    Returns {action_code: ev_in_bb} or None if data unavailable.
-    """
-    if not solution or "action_solutions" not in solution:
-        return None
-
-    player_info = None
-    for pi in solution["players_info"]:
-        if pi["player"]["position"] == hero_pos:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return None
-
-    range_arr = player_info["range"]
-    if len(range_arr) != 1326:
-        return None
-
-    action_solutions = solution["action_solutions"]
-
-    # Direct combo lookup
-    if combo_idx is not None and combo_idx < len(range_arr):
-        rng = range_arr[combo_idx]
-        # Exact-combo decisions remain meaningful at very low but non-zero
-        # reach frequencies. The old 0.5% display cutoff discarded GTOW-graded
-        # rare branches (d8622ce7 had range 0.012%) and hid their EV entirely.
-        if rng < 1e-12:
-            return None
-        evs = {}
-        for asol in action_solutions:
-            ev_arr = asol.get("evs")
-            if not ev_arr or len(ev_arr) != 1326:
-                return None
-            code = asol["action"]["code"]
-            evs[code] = ev_arr[combo_idx]
-        return evs if evs else None
-
-    # Fallback: weighted average across all combos of the hand name
-    board_cards = _get_board_cards(solution["game"]["board"])
-
-    total_weight = 0.0
-    action_evs: dict[str, float] = {}
-
-    for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-        if c1 in board_cards or c2 in board_cards:
-            continue
-        if _combo_to_hand_name(c1, c2) != hero_hand:
-            continue
-        rng = range_arr[idx]
-        if rng < 0.005:
-            continue
-
-        # Check that evs arrays exist on first matching combo
-        if total_weight == 0:
-            for asol in action_solutions:
-                if not asol.get("evs") or len(asol["evs"]) != 1326:
-                    return None
-
-        total_weight += rng
-        for asol in action_solutions:
-            code = asol["action"]["code"]
-            action_evs[code] = action_evs.get(code, 0) + asol["evs"][idx] * rng
-
-    if total_weight < 0.005:
-        return None
-
-    for code in action_evs:
-        action_evs[code] /= total_weight
-
-    return action_evs if action_evs else None
+def _get_action_evs_postflop(solution, hero_hand, hero_pos, combo_idx=None):
+    return _action_values(solution, hero_hand, hero_pos, "evs", combo_idx=combo_idx)
 
 
-def _get_preflop_hand_freqs(solution: dict, hero_hand: str, hero_pos: str) -> dict[str, float] | None:
-    """Extract per-action frequencies for hero's hand from 169-element preflop arrays.
-
-    Returns {action_code: frequency} or None if data unavailable.
-    """
-    if not solution or "action_solutions" not in solution:
-        return None
-
-    # Find hero's player info
-    player_info = None
-    for pi in solution["players_info"]:
-        if pi["player"]["position"] == hero_pos:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return None
-
-    range_arr = player_info["range"]
-    if len(range_arr) != 169:
-        return None
-
-    idx = HAND_TO_169.get(hero_hand)
-    if idx is None:
-        return None
-
-    if range_arr[idx] < 0.005:
-        # Hand not in range
-        return None
-
-    freqs = {}
-    for asol in solution["action_solutions"]:
-        code = asol["action"]["code"]
-        freq = asol["strategy"][idx]
-        if freq > 0.005:
-            freqs[code] = freq
-    return freqs if freqs else None
+def _get_preflop_hand_freqs(solution, hero_hand, hero_pos):
+    return _action_values(solution, hero_hand, hero_pos, "strategy", preflop=True)
 
 
-def _get_postflop_hand_freqs(solution: dict, hero_hand: str, hero_pos: str,
-                             combo_idx: int | None = None) -> dict[str, float] | None:
-    """Extract per-action frequencies for hero's hand from 1326-element postflop arrays.
-
-    If combo_idx is provided, looks up the exact combo (e.g. Ah6h) directly.
-    Otherwise averages across all combos of the hand name (e.g. all A6s).
-    Returns {action_code: frequency} or None if data unavailable.
-    """
-    if not solution or "action_solutions" not in solution:
-        return None
-
-    player_info = None
-    for pi in solution["players_info"]:
-        if pi["player"]["position"] == hero_pos:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return None
-
-    range_arr = player_info["range"]
-    if len(range_arr) != 1326:
-        return None
-
-    action_solutions = solution["action_solutions"]
-
-    # Direct combo lookup — use exact combo strategy instead of averaging
-    if combo_idx is not None and combo_idx < len(range_arr):
-        rng = range_arr[combo_idx]
-        if rng < 0.005:
-            return None
-        freqs = {}
-        for asol in action_solutions:
-            code = asol["action"]["code"]
-            freq = asol["strategy"][combo_idx]
-            if freq > 0.005:
-                freqs[code] = freq
-        return freqs if freqs else None
-
-    # Fallback: average across all combos of the hand name
-    board_cards = _get_board_cards(solution["game"]["board"])
-
-    total_weight = 0
-    action_freqs = {}
-
-    for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-        if c1 in board_cards or c2 in board_cards:
-            continue
-        if _combo_to_hand_name(c1, c2) != hero_hand:
-            continue
-        rng = range_arr[idx]
-        if rng < 0.005:
-            continue
-        total_weight += rng
-        for asol in action_solutions:
-            code = asol["action"]["code"]
-            freq = asol["strategy"][idx]
-            action_freqs[code] = action_freqs.get(code, 0) + freq * rng
-
-    if total_weight < 0.005:
-        return None
-
-    # Normalize
-    for code in action_freqs:
-        action_freqs[code] /= total_weight
-
-    return {k: v for k, v in action_freqs.items() if v > 0.005} or None
+def _get_postflop_hand_freqs(solution, hero_hand, hero_pos, combo_idx=None):
+    freqs = _action_values(solution, hero_hand, hero_pos, "strategy", combo_idx=combo_idx)
+    return {code: freq for code, freq in (freqs or {}).items() if freq > .005} or None
 
 
 IN_MIX_FREQ_FLOOR = 0.01

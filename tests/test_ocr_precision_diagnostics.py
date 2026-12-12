@@ -1,11 +1,12 @@
 """ocr_precision dumps per-hand diagnostics into diffs and a summary."""
 from __future__ import annotations
 
+import pytest
 import json
 import subprocess
-from pathlib import Path
 
 
+@pytest.mark.integration
 def test_ocr_precision_writes_diagnostics(tmp_path):
     out = tmp_path / "out"
     subprocess.run(
@@ -61,6 +62,7 @@ def test_ocr_precision_writes_diagnostics(tmp_path):
     assert "precision_coverage_curve" in calib
 
 
+@pytest.mark.integration
 def test_ocr_precision_production_bucket(tmp_path):
     """--bucket production_test auto-routes to data/cards_v2/production_v1
     images + gt.jsonl without requiring --images / --ground-truth /
