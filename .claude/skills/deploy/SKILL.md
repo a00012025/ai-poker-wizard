@@ -1,191 +1,50 @@
 ---
 name: deploy
-description: Use when deploying AI Poker Wizard bot to production, updating the running container, or troubleshooting deployment issues. Triggers on "deploy", "部署", "上線", "restart bot", "重啟".
+description: Deploy or troubleshoot the production bot, database and gtow-sync function. Includes the extension release check.
 ---
 
-# Deploy AI Poker Wizard
+# Production deployment
 
-## Prerequisites
-
-Before deploying, ensure:
-
-1. **`.env`** exists at project root with all required vars:
-   - `BOT_TOKEN` — Telegram bot token
-   - `GEMINI_API_KEY` — Gemini API key
-   - `SUPABASE_CONN` — Supabase pooler connection string (transaction mode, port 6543)
-   - `SUPABASE_ACCESS_TOKEN` — Supabase personal access token (for CLI migrations)
-   - `ADMIN_CHAT_ID` — admin Telegram user ID for token expiry alerts
-
-2. The owner row (`OWNER_CHAT_ID`) has a valid `users.gto_refresh_token`.
-
-3. **`.game_modes_cache.json`** exists (can be empty `{}` — will populate on first use)
-
-4. **Docker** and **docker compose** are installed
-
-5. **Supabase CLI** installed (`supabase --version`). Project already linked (`supabase/` dir).
-
-## Deploy Steps
-
-### Step 1: Run regression tests
+`scripts/deploy.sh` changes directory to `/home/harry/ai-poker-wizard`. Run from that
+clean, updated main checkout after merge. Confirm the intended commit, linked Supabase
+project, Docker Compose with NVIDIA runtime, Supabase CLI, Python dependencies and
+`.game_modes_cache.json` file. Check required bot/provider variables, `SUPABASE_CONN`,
+`SUPABASE_ACCESS_TOKEN` and `GTOW_SYNC_PEPPER` (≥32 characters) without printing secrets.
 
 ```bash
-python scripts/regression_test.py
+git status -sb
+uv run python scripts/regression_test.py
 ```
 
-`regression_test.py` loads `.env` itself (python-dotenv) — do **not** wrap it in
-`set -a && source .env` (that shell form is blocked in this repo).
-
-**GTOW token for API-backed tests comes from the DB.** On
-startup the entry point reads the **owner's** `users.gto_refresh_token`
-(`OWNER_CHAT_ID` env → that user's row) and injects it as `GTOW_REFRESH_TOKEN`,
-so the suite mints access from the **same GTOW session the owner's browser/
-extension keeps fresh**. This avoids opening a second GTOW session and triggering
-`FORCED_LOGOUT`. You'll see a `[gto-token] using owner … DB token` line confirming
-the shared-session path. Failure to resolve the DB token is fatal for API cases.
-
-All non-API tests must pass. Transient GTOW API failures (429 rate-limit, or a
-`FORCED_LOGOUT` when the owner's DB token itself is stale) are expected and OK to
-ignore — refresh the owner's session (`refresh-gto-token` skill or just re-open
-the GTOW browser tab so the extension re-syncs) if the API tests must pass.
-
-### Step 2: Commit and push changes
-
-Only if there are uncommitted changes. Do NOT commit `.env`.
-
-### Step 3: Build and deploy
+Resolve failures before deploying. For expired owner credentials use `refresh-gto-token`.
 
 ```bash
 bash scripts/deploy.sh
-```
-
-This runs:
-1. `git pull`
-2. `supabase db push` — apply pending migrations to remote DB
-3. `docker compose build && docker compose up -d` — rebuild and restart container
-
-The old container receives SIGTERM, finishes any in-flight analysis (up to 5 min grace period), then the new container starts.
-
-### Step 4: Verify
-
-```bash
-# Check container is running
 docker compose ps
-
-# Check startup logs
-docker compose logs --tail=30
-
-# Verify DB connection (look for "Database tables verified" in logs)
-docker compose logs | grep -i database
+docker compose logs --tail=50 bot
 ```
 
-### Step 5: Mandatory Chrome extension release gate
+The script pulls main, exports any legacy solver cache, runs `supabase db push`,
+backfills spots, regrades archive ICM, repairs the drill queue, deploys and health-checks
+`gtow-sync`, then rebuilds and starts the bot. Check startup logs for database and
+polling errors. On failure inspect the failed stage before retrying. Rebuilding an old
+container does not roll back migrations or the Edge Function.
 
-`bash scripts/deploy.sh` deploys the **bot, edge function, and DB** — it does **NOT**
-publish the Chrome extension. The extension ships as a separate GitHub release
-(`ext-vX.Y.Z`) and has no `update_url`, so users stay on the old build until you publish.
+For schema changes use `supabase migration new` and include required tables in
+`src/database.py` (`_REQUIRED_TABLES`). Apply via `supabase db push` only, never raw psql.
 
-After every deploy, compare the latest extension release tag with deployed `main`:
+## Extension release gate
+
+After every deploy, compare the deployed commit with the latest published extension.
 
 ```bash
-LATEST_EXT_TAG=$(gh release list --limit 100 --json tagName \
+LATEST_EXT_TAG=$(gh release list --limit 100 --exclude-drafts --json tagName \
   --jq '[.[].tagName | select(startswith("ext-v"))][0]')
-git diff --quiet "$LATEST_EXT_TAG"..HEAD -- chrome-extension/ || EXTENSION_CHANGED=1
+git fetch origin tag "${LATEST_EXT_TAG:?Missing extension release}"
+git diff --exit-code "$LATEST_EXT_TAG" HEAD -- chrome-extension/
 ```
 
-If any tracked file under `chrome-extension/` changed, the deploy is **not complete** until
-a new extension release is published and its zip asset is verified. Do not limit this gate
-to changes guessed to be user-facing; any extension diff triggers it. The request to deploy
-authorizes publishing the matching extension release, so do not ask for a second confirmation.
-Publish **after** the backend deploy so any new edge-function routes already exist:
-
-> **Use the `release-extension` skill** — it covers version bump, `scripts/package_extension.sh`,
-> and `gh release create ext-v${VERSION}` with the notes template.
-
-Backend-only deploys skip the release. Before reporting success, state either the published
-extension tag + asset URL or that the comparison found no extension changes.
-
-## Database Migrations (Supabase CLI)
-
-Schema is managed by Supabase CLI. Migration files live in `supabase/migrations/`.
-The project is already linked to `ivtfzwsytdkdqolzxhkh` (ap-northeast-2).
-
-### Creating a new migration
-
-```bash
-supabase migration new <name>
-```
-
-This creates `supabase/migrations/<timestamp>_<name>.sql`. Write your DDL in that file.
-
-### Applying migrations to remote DB
-
-```bash
-set -a && source .env && set +a
-supabase db push
-```
-
-This is also run automatically by `scripts/deploy.sh`. Uses the linked project — requires `SUPABASE_ACCESS_TOKEN` in env.
-
-### Checking migration status
-
-```bash
-set -a && source .env && set +a
-supabase migration list
-```
-
-### NEVER use psql directly
-
-Do NOT run `psql "$SUPABASE_CONN" -f migration.sql` to apply migrations. This bypasses Supabase's migration tracking and `supabase db push` will fail or re-apply. Always use `supabase db push` — it tracks which migrations have been applied.
-
-### Important: adding tables
-
-If you add a new table, also add its name to `_REQUIRED_TABLES` in `src/database.py` so the startup check catches missing migrations.
-
-## What Happens on Startup
-
-1. Bot connects to Supabase via `asyncpg` pool (transaction pooler, `statement_cache_size=0`)
-2. Verifies required tables exist (fails fast with clear error if migrations haven't been applied)
-3. Bot starts polling Telegram for updates (open to all users with a GTO Wizard token)
-
-## Troubleshooting
-
-### Bot won't start — "Table not found"
-Migrations haven't been applied. Run:
-```bash
-set -a && source .env && set +a
-supabase db push
-```
-
-### Bot won't start — other errors
-```bash
-docker compose logs --tail=50
-```
-
-### GTO Wizard token expired
-Re-login to GTO Wizard and use the extension sync or `/settoken`; the bot reads `users.gto_refresh_token` on the next request.
-
-### DB connection failed
-Check `SUPABASE_CONN` in `.env`. Uses Supabase transaction pooler (port 6543, IPv4).
-Format: `postgresql://postgres.<ref>:<password>@aws-1-ap-northeast-2.pooler.supabase.com:6543/postgres`
-
-### Rollback
-```bash
-git log --oneline -5          # find previous commit
-git checkout <commit>
-docker compose build && docker compose up -d
-```
-
-## Architecture
-
-```
-Host                          Container (/app)
-─────────────────────────────────────────────
-.env ──── env_file ────────→  environment vars
-.game_modes_cache.json ───→  /app/.game_modes_cache.json
-logs/ ──── volume ────────→  /app/logs/
-```
-
-- `stop_grace_period: 5m` — in-flight HH analysis (up to 10 min timeout) finishes before container dies
-- `restart: unless-stopped` — auto-restart on crash
-- DB schema managed by Supabase CLI migrations (`supabase/migrations/`)
-- DB connection uses Supabase transaction pooler (IPv4, port 6543, `statement_cache_size=0`)
+Exit 0 means report no extension changes. Exit 1 means **any** tracked extension
+change requires `release-extension` after backend success. A deploy request covers the
+matching release. Resolve missing tags or comparison errors before declaring success.
+Report the verified tag and asset URL.
