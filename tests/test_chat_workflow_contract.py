@@ -525,6 +525,8 @@ def test_followup_keeps_instructions_compact_with_solver_and_structured_answer()
     assert "c=☘️、d=🔷、h=♥️、s=♠️" in final["instructions"]
     assert "禁止表格" in final["instructions"]
     assert "避免重述牌局、重複結論" in final["instructions"]
+    assert "同一決策的頻率與尺寸合成一句" in final["instructions"]
+    assert "省略 0% 動作，實戰選擇或明確問到時例外" in final["instructions"]
 
 
 def test_planner_can_chain_two_distinct_tool_rounds():

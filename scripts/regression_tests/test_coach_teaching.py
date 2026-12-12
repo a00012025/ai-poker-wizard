@@ -2275,6 +2275,8 @@ def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
             assert "c=☘️、d=🔷、h=♥️、s=♠️" in kwargs["instructions"]
             assert "禁止表格" in kwargs["instructions"]
             assert "避免重述牌局、重複結論" in kwargs["instructions"]
+            assert "同一決策的頻率與尺寸合成一句" in kwargs["instructions"]
+            assert "HJ 持有 AJo，面對 LJ 開池，88.5% 棄牌、11.5% 3-bet 至 4.5bb。" in kwargs["instructions"]
             details = py_types.SimpleNamespace(reasoning_tokens=7)
             usage = py_types.SimpleNamespace(
                 input_tokens=100,
