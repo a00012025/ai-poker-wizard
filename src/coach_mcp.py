@@ -40,7 +40,9 @@ async def coach_tools(user_id: int | None) -> list[dict]:
         {
             "type": "function",
             "name": tool.name,
-            "description": tool.description,
+            # Telegram already has coaching instructions. Leave the guide optional.
+            "description": ("Optional workflow reference for the poker tools."
+                            if tool.name == "get_coaching_guide" else tool.description),
             "parameters": tool.inputSchema,
             "strict": False,
         }

@@ -1597,8 +1597,8 @@ def test_solver_grounding_intent_gate():
         assert_true(not g(q), f"gate must NOT fire for: {q!r}")
 
 
-def test_solver_grounding_forces_only_solver_navigation_tools():
-    """Strategy questions force solver strategy tools, not evaluate_hand."""
+def test_solver_grounding_keeps_tools_available_but_requires_strategy():
+    """Navigation and evaluation may help, but cannot substitute for solver evidence."""
     import asyncio
     import types as py_types
     from coach_runtime import ChatWorkflow, WorkflowDeps
@@ -1629,8 +1629,8 @@ def test_solver_grounding_forces_only_solver_navigation_tools():
                                       tool_specs=coach_tool_specs(False)))
     assert_in("沒有取得可驗證的 solver 資料", answer)
     forced_names = {tool["name"] for tool in calls[1]["tools"]}
-    assert_eq(forced_names, {"query_coach_facts", "query_gto"})
-    assert_not_in("evaluate_hand", forced_names)
+    assert_eq(forced_names, {tool["name"] for tool in calls[0]["tools"]})
+    assert_in("evaluate_hand", forced_names)
 
 
 def test_followup_chat_has_total_timeout_and_cancels_stuck_work():

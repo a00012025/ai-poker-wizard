@@ -13,8 +13,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
-from card_display import CARD_DISPLAY_RULE, cards_to_emoji
-from coach_prompts import TELEGRAM_COACH_STYLE
+from card_display import cards_to_emoji
+from coach_prompts import COACH_SYSTEM
 
 
 MAX_EVIDENCE_CHARS = 28_000
@@ -183,26 +183,15 @@ COACH_ANSWER_SCHEMA = {
             "type": "array",
             "items": {"type": "string", "pattern": r"^E\d+\.\d+$"},
         },
-        "needs_more_evidence": {"type": "boolean"},
-        "missing_evidence": {"type": "string"},
     },
-    "required": ["answer", "fact_refs", "needs_more_evidence", "missing_evidence"],
+    "required": ["answer", "fact_refs"],
     "additionalProperties": False,
 }
 
 
-PLANNER_SYSTEM = """\
-只為本輪追問查證，資料足夠時回 NO_TOOL。
-依行動者和 decision_index 定位每個相關決策，查 GTO 實際手牌與整體範圍。有 solver 節點用 query_spot_solution，已解析手牌用 query_hand_decision，當前牌局可用 query_gto（hand、include_range=true）和 query_coach_facts。可用動作不代表策略。訓練與進步查 ledger。
-"""
-
-
-FINAL_COACH_SYSTEM = f"""\
-你是繁體中文 MTT 復盤教練。直接回答追問，自行決定如何教學。針對每個相關決策，對照 GTO 評價實戰、指出可改進之處，解釋整體範圍怎麼打、為什麼，以及這手牌在其中的角色。
-{CARD_DISPLAY_RULE}
-{TELEGRAM_COACH_STYLE}
-具體事實以編號證據為準，區分教練推論與查證結果。保留實際花色、節點和近似條件，別混用單手與範圍策略。以 EV 評估損失，低頻本身不代表錯誤。
-answer 寫給玩家，引用編號 E#.# 只放 fact_refs。證據不足時說明能確認的部分，設 needs_more_evidence=true 並在 missing_evidence 指出缺口。保護機密資訊。
+FINAL_COACH_SYSTEM = COACH_SYSTEM + """
+自行選用工具查證追問。策略要對準行動者和決策節點，分清整體範圍與實際手牌頻率。可用動作不代表策略。
+answer 寫給玩家，證據編號 E#.# 只放 fact_refs。保護機密資訊。
 """
 
 
@@ -325,20 +314,19 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
     )
     normalized_strategy_evidence = normalize_emoji_cards(strategy_evidence)
 
-    # Reuse the hardened combo/range-token whitelist already maintained by
-    # coach_facts.  Import lazily to avoid making this small contract module
-    # depend on solver code at import time.
-    try:
-        import coach_facts
+    # A general explanation may illustrate a concept with other hand classes.
+    if require_refs or strategy_evidence or not facts_only:
+        try:
+            import coach_facts
 
-        facts = coach_facts.initial_verdict_facts([normalized_evidence], {})
-        verdict = coach_facts.verify_claims(
-            normalized_answer, facts, "", audit_numbers=False,
-        )
-        if not verdict.ok:
-            violations.append("unsupported combos: " + ", ".join(verdict.violations))
-    except Exception:
-        pass
+            facts = coach_facts.initial_verdict_facts([normalized_evidence], {})
+            verdict = coach_facts.verify_claims(
+                normalized_answer, facts, "", audit_numbers=False,
+            )
+            if not verdict.ok:
+                violations.append("unsupported combos: " + ", ".join(verdict.violations))
+        except Exception:
+            pass
 
     evidence_cards = set(re.findall(
         r"[2-9TJQKA][cdhs](?![A-Za-z])", normalized_evidence,
@@ -868,15 +856,5 @@ def parse_structured_answer(text: str) -> dict[str, Any]:
     try:
         value = json.loads(text or "")
     except (TypeError, json.JSONDecodeError):
-        return {
-            "answer": "",
-            "fact_refs": [],
-            "needs_more_evidence": True,
-            "missing_evidence": "invalid structured response",
-        }
-    return value if isinstance(value, dict) else {
-        "answer": "",
-        "fact_refs": [],
-        "needs_more_evidence": True,
-        "missing_evidence": "invalid structured response",
-    }
+        return {}
+    return value if isinstance(value, dict) else {}

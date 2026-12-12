@@ -20,7 +20,6 @@ from typing import Any, Callable
 from coach_evidence import (
     COACH_ANSWER_SCHEMA,
     FINAL_COACH_SYSTEM,
-    PLANNER_SYSTEM,
     MCP_STRATEGY_TOOLS,
     STRATEGY_TOOLS,
     EvidenceBundle,
@@ -100,12 +99,11 @@ class ChatWorkflow:
             )
         ):
             raise RuntimeError("initial coaching is not configured")
-        teaching_block = self.deps.build_teaching_block(context)
-        prompt = (
-            f"{source_instruction}\n手牌摘要：{hand_description}\n"
-            f"用戶要求：{user_text}\n"
-            f"{teaching_block or context.get('text', '')}\n{FOLLOWUP_REQUEST}"
-        )
+        facts = self.deps.build_teaching_block(context) or context.get("text", "")
+        prompt = "\n".join(filter(None, (
+            source_instruction, hand_description if hand_description != user_text else "",
+            f"用戶要求：{user_text}", facts, FOLLOWUP_REQUEST,
+        )))
         result = self.deps.generate_initial(
             chat_id,
             prompt,
@@ -170,7 +168,7 @@ async def run_evidence_chat(
     request_id: str = "-",
     tool_specs: list[Any] | None = None,
 ) -> str:
-    """Plan evidence, execute bounded tools, narrate, then fact-audit."""
+    """Let the coach consult tools as needed, then verify before committing history."""
     ctx = deps.get_hand_context(chat_id)
     deps.clear_followup_node_street(chat_id)
 
@@ -186,7 +184,7 @@ async def run_evidence_chat(
 
     # Hand type is deterministic and local. Preload it for causal/action
     # questions so the narrator never has to count outs or infer draws, even
-    # if the evidence planner forgets to request evaluate_hand.
+    # if the coach forgets to request evaluate_hand.
     raw_hand = (ctx or {}).get("hand") or {}
     raw_hero = raw_hand.get("hero_hand") or (ctx or {}).get("hero_hand", "")
     hero_position = (
@@ -249,66 +247,94 @@ async def run_evidence_chat(
         if spec.name in mcp_names else spec.as_openai_tool()
         for spec in specs
     ] + mcp_tools
-    planner_input = (
-        f"當前牌局：\n{hand_context}\n\n"
-        f"對話歷史：\n{history_text}\n\n"
-        f"使用者問題：\n{user_text}\n\n"
-        f"已預載證據（不要重複查）：\n{bundle.text}"
-    )
+    question = f"對話歷史：\n{history_text}\n\n使用者問題：\n{user_text}\n\n"
     grounding_required = _needs_solver_grounding(user_text)
     seen_calls: set[str] = set()
     tools_called = 0
-    response = await deps.model_response(
+    draft_text = ""
+    answer_options = dict(
         model=deps.model,
-        instructions=PLANNER_SYSTEM,
-        input=planner_input,
-        tools=openai_tools,
-        tool_choice="auto",
-        max_tool_calls=deps.max_tool_calls,
-        parallel_tool_calls=True,
+        instructions=FINAL_COACH_SYSTEM,
         reasoning={"effort": deps.reasoning},
-        text={"verbosity": "low"},
+        text={"verbosity": "low", "format": {
+            "type": "json_schema", "name": "coach_answer", "strict": True,
+            "schema": COACH_ANSWER_SCHEMA,
+        }},
         max_output_tokens=deps.max_output_tokens,
         usage_acc=usage_acc,
     )
 
+    async def lookup(name, args):
+        nonlocal tools_called
+        signature = (
+            f"{name}:{json.dumps(args, ensure_ascii=False, sort_keys=True)}"
+        )
+        if signature in seen_calls:
+            result = "相同工具與參數已執行，本次重複呼叫未執行。"
+            status = "duplicate"
+        else:
+            seen_calls.add(signature)
+            started = time.time()
+            try:
+                if name in mcp_names:
+                    raw = await deps.mcp_call(user_id, name, args)
+                    result, status = _mcp_evidence(name, raw)
+                else:
+                    result = await deps.execute_tool(
+                        chat_id,
+                        user_text,
+                        aliases.get(name, name),
+                        args,
+                        on_status=on_status,
+                        user_id=user_id,
+                        refresh_token=refresh_token,
+                    )
+                    status = deps.tool_status(result)
+            except Exception as exc:
+                deps.logger.warning(
+                    "[chat=%s] Evidence tool %s failed: %s",
+                    chat_id,
+                    name,
+                    exc,
+                )
+                result = f"工具查詢失敗：{exc}"
+                status = "error"
+            elapsed = time.time() - started
+            tools_called += 1
+            await _record_tool_call(
+                deps,
+                chat_id=chat_id,
+                request_id=request_id,
+                tool_name=name,
+                tool_args=args,
+                tool_result=result,
+                latency_ms=int(elapsed * 1000),
+            )
+        return result, status
+
+    # One coach can answer directly or ask for more evidence. Continue with
+    # only the new tool results instead of sending the whole hand again.
+    request = {"input": question + bundle.text, "tool_choice": "auto"}
     for round_index in range(deps.max_evidence_rounds):
+        response = await deps.model_response(
+            **answer_options, **request, tools=openai_tools,
+            max_tool_calls=deps.max_tool_calls - tools_called,
+            parallel_tool_calls=True,
+        )
         calls = [
             item
             for item in (getattr(response, "output", None) or [])
             if getattr(item, "type", None) == "function_call"
         ]
         if not calls:
-            has_strategy_evidence = any(
-                item.source in STRATEGY_TOOLS
-                and item.status == "ok"
-                for item in bundle.items
-            )
-            if (
-                grounding_required
-                and not has_strategy_evidence
-                and round_index + 1 < deps.max_evidence_rounds
-            ):
-                forced_tools = [
-                    tool for tool in openai_tools if tool["name"] in STRATEGY_TOOLS
-                ]
-                if not forced_tools:
-                    break
-                response = await deps.model_response(
-                    model=deps.model,
-                    instructions=PLANNER_SYSTEM,
-                    input=planner_input
-                    + "\n\n仍缺策略證據，請查詢對應節點的 range 與實際手牌策略。",
-                    tools=forced_tools,
-                    tool_choice="required",
-                    max_tool_calls=deps.max_tool_calls,
-                    parallel_tool_calls=True,
-                    reasoning={"effort": deps.reasoning},
-                    text={"verbosity": "low"},
-                    max_output_tokens=deps.max_output_tokens,
-                    usage_acc=usage_acc,
-                )
+            if (grounding_required
+                    and not any(i.source in STRATEGY_TOOLS and i.status == "ok" for i in bundle.items)
+                    and round_index + 1 < deps.max_evidence_rounds
+                    and any(t["name"] in STRATEGY_TOOLS for t in openai_tools)):
+                request = {"input": question + bundle.text + "\n仍缺對應節點的策略證據。",
+                           "tool_choice": "required"}
                 continue
+            draft_text = response.output_text
             break
 
         function_outputs = []
@@ -329,7 +355,7 @@ async def run_evidence_chat(
                     and args.get("position")
                     and _FULL_RANGE_REQUEST_RE.search(user_text or "")
                 ):
-                    # Preserve the user's range intent even when the planner
+                    # Preserve the user's range intent even when the coach
                     # also attaches ``hand`` for exact-combo grounding.  The
                     # formatter and image queue need an explicit signal to
                     # return both artifacts instead of choosing one branch.
@@ -337,7 +363,7 @@ async def run_evidence_chat(
                 # A Hero range query can include ``hand`` without losing the
                 # whole-range breakdown. Enrich it deterministically so the
                 # narrator never applies a 169-class average to the exact suit
-                # combo merely because the planner omitted one optional arg.
+                # combo merely because the coach omitted one optional arg.
                 if (
                     name == "query_gto"
                     and not args.get("hand")
@@ -355,50 +381,7 @@ async def run_evidence_chat(
                     )
                 ):
                     args["hand"] = raw_hero
-                signature = (
-                    f"{name}:{json.dumps(args, ensure_ascii=False, sort_keys=True)}"
-                )
-                if signature in seen_calls:
-                    result = "相同工具與參數已執行，本次重複呼叫未執行。"
-                    status = "duplicate"
-                else:
-                    seen_calls.add(signature)
-                    started = time.time()
-                    try:
-                        if name in mcp_names:
-                            raw = await deps.mcp_call(user_id, name, args)
-                            result, status = _mcp_evidence(name, raw)
-                        else:
-                            result = await deps.execute_tool(
-                                chat_id,
-                                user_text,
-                                aliases.get(name, name),
-                                args,
-                                on_status=on_status,
-                                user_id=user_id,
-                                refresh_token=refresh_token,
-                            )
-                            status = deps.tool_status(result)
-                    except Exception as exc:
-                        deps.logger.warning(
-                            "[chat=%s] Evidence tool %s failed: %s",
-                            chat_id,
-                            name,
-                            exc,
-                        )
-                        result = f"工具查詢失敗：{exc}"
-                        status = "error"
-                    elapsed = time.time() - started
-                    tools_called += 1
-                    await _record_tool_call(
-                        deps,
-                        chat_id=chat_id,
-                        request_id=request_id,
-                        tool_name=name,
-                        tool_args=args,
-                        tool_result=result,
-                        latency_ms=int(elapsed * 1000),
-                    )
+                result, status = await lookup(name, args)
             item = bundle.add_text(
                 name,
                 args,
@@ -406,37 +389,19 @@ async def run_evidence_chat(
                 status=status,
                 provenance="mcp" if name in mcp_names else "deterministic_runtime",
             )
-            function_outputs.append(
-                {
-                    "type": "function_call_output",
-                    "call_id": call.call_id,
-                    "output": json.dumps(
-                        {
-                            "evidence_id": item.id,
-                            "status": status,
-                            "facts": item.facts,
-                        },
-                        ensure_ascii=False,
-                    ),
-                }
-            )
+            function_outputs.append({
+                "type": "function_call_output",
+                "call_id": call.call_id,
+                "output": json.dumps({
+                    "status": status,
+                    "facts": dict(zip(item.fact_ids, item.facts)),
+                }, ensure_ascii=False),
+            })
 
-        if round_index + 1 >= deps.max_evidence_rounds or not function_outputs:
+        if tools_called >= deps.max_tool_calls or len(function_outputs) < len(calls):
             break
-        response = await deps.model_response(
-            model=deps.model,
-            instructions=PLANNER_SYSTEM,
-            input=function_outputs,
-            previous_response_id=response.id,
-            tools=openai_tools,
-            tool_choice="auto",
-            max_tool_calls=max(1, deps.max_tool_calls - tools_called),
-            parallel_tool_calls=True,
-            reasoning={"effort": deps.reasoning},
-            text={"verbosity": "low"},
-            max_output_tokens=deps.max_output_tokens,
-            usage_acc=usage_acc,
-        )
+        request = {"input": function_outputs, "previous_response_id": response.id,
+                   "tool_choice": "auto"}
 
     solver_items = [
         item
@@ -445,7 +410,7 @@ async def run_evidence_chat(
     ]
     # ``query_next_actions`` only discovers legal action codes/sizes; it does
     # not contain a range or exact-combo strategy.  A generated one-street
-    # hypothetical commonly needs that discovery first.  If the planner stops
+    # hypothetical commonly needs that discovery first.  If the coach stops
     # there, deterministically resolve the full hypothetical fact card instead
     # of returning a false no-data answer or narrating availability as strategy.
     hypothetical = bool(
@@ -471,52 +436,13 @@ async def run_evidence_chat(
             ),
             None,
         )
+        draft_text = ""
         args = {"intent": "hypothetical"}
         if street:
             args["street"] = street
-        signature = (
-            f"query_coach_facts:{json.dumps(args, ensure_ascii=False, sort_keys=True)}"
-        )
-        if signature not in seen_calls:
-            seen_calls.add(signature)
-            started = time.time()
-            try:
-                result = await deps.execute_tool(
-                    chat_id,
-                    user_text,
-                    "query_coach_facts",
-                    args,
-                    on_status=on_status,
-                    user_id=user_id,
-                    refresh_token=refresh_token,
-                )
-                status = deps.tool_status(result)
-            except Exception as exc:
-                deps.logger.warning(
-                    "[chat=%s] Deterministic hypothetical fetch failed: %s",
-                    chat_id,
-                    exc,
-                )
-                result = f"工具查詢失敗：{exc}"
-                status = "error"
-            elapsed = time.time() - started
-            tools_called += 1
-            bundle.add_text(
-                "query_coach_facts",
-                args,
-                result,
-                status=status,
-                provenance="deterministic_runtime",
-            )
-            await _record_tool_call(
-                deps,
-                chat_id=chat_id,
-                request_id=request_id,
-                tool_name="query_coach_facts",
-                tool_args=args,
-                tool_result=result,
-                latency_ms=int(elapsed * 1000),
-            )
+        result, status = await lookup("query_coach_facts", args)
+        bundle.add_text("query_coach_facts", args, result, status=status,
+                        provenance="deterministic_runtime")
         solver_items = [
             item
             for item in bundle.items
@@ -530,12 +456,7 @@ async def run_evidence_chat(
         deps.accept_history(chat_id, user_text, answer)
         return answer
 
-    final_input = (
-        f"當前牌局：\n{hand_context}\n\n"
-        f"對話歷史：\n{history_text}\n\n"
-        f"使用者問題：\n{user_text}\n\n"
-        f"編號證據：\n{bundle.text}"
-    )
+    final_input = question + f"編號證據：\n{bundle.text}"
     accepted = ""
     last_violations: list[str] = []
     for attempt in range(3):
@@ -546,25 +467,10 @@ async def run_evidence_chat(
                 + "；".join(last_violations)
                 + "。請重寫且只保留有編號證據支持的具體事實。\n"
             )
-        final_response = await deps.model_response(
-            model=deps.model,
-            instructions=FINAL_COACH_SYSTEM,
-            input=prompt,
-            reasoning={"effort": deps.reasoning},
-            text={
-                "verbosity": "low",
-                "format": {
-                    "type": "json_schema",
-                    "name": "coach_answer",
-                    "description": "Verified poker coaching answer and internal fact references",
-                    "strict": True,
-                    "schema": COACH_ANSWER_SCHEMA,
-                },
-            },
-            max_output_tokens=deps.max_output_tokens,
-            usage_acc=usage_acc,
-        )
-        parsed = parse_structured_answer(final_response.output_text)
+        if attempt or not draft_text:
+            response = await deps.model_response(**answer_options, input=prompt)
+            draft_text = response.output_text
+        parsed = parse_structured_answer(draft_text)
         draft = display_exact_cards(
             _normalize_terms(str(parsed.get("answer") or "").strip())
         )
@@ -582,8 +488,6 @@ async def run_evidence_chat(
             }
             if not (set(refs) & solver_fact_ids):
                 violations.append("solver answer does not reference solver evidence")
-        # ``needs_more_evidence`` is an honest partial-answer state, not a
-        # failure. The visible answer must still pass every fact audit.
         if draft and not violations:
             accepted = draft
             break

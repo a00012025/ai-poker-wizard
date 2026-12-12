@@ -1282,7 +1282,7 @@ class GeminiSessionManager:
                     context,
                     hand_description=user_text,
                     user_text=user_text,
-                    source_instruction="請依已解析的實戰行動復盤。",
+                    source_instruction="",
                     on_status=on_status,
                     user_id=user_id,
                     refresh_token=refresh_token,
@@ -3355,8 +3355,9 @@ class GeminiSessionManager:
     ) -> str:
         """Verify the coach against preloaded nodes and requested tool results."""
         digest = context.get("_teaching_digest") or build_teaching_digest(context)
-        narrator_system = INITIAL_COACH_SYSTEM if context.get("hero_spots") or digest else COACH_SYSTEM
-        nodes = self._decision_evidence(context)
+        # Range queries already include solver data and have no played decision.
+        nodes = [] if context.get("no_hero_hand") else self._decision_evidence(context)
+        narrator_system = INITIAL_COACH_SYSTEM if nodes or digest else COACH_SYSTEM
         if nodes:
             coaching_prompt += "\nparsed_hand=" + json.dumps(context.get("hand") or {}, ensure_ascii=False)
             coaching_prompt += "\n" + "\n".join(nodes)

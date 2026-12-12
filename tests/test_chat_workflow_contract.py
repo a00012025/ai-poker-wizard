@@ -500,7 +500,7 @@ def test_strategy_question_forces_solver_tool_on_second_round():
 
     forced = harness.model_calls[1]
     assert forced["tool_choice"] == "required"
-    assert {tool["name"] for tool in forced["tools"]} == {"query_gto"}
+    assert forced["tools"] == harness.model_calls[0]["tools"]
 
 
 def test_followup_keeps_instructions_compact_with_solver_and_structured_answer():
@@ -517,6 +517,8 @@ def test_followup_keeps_instructions_compact_with_solver_and_structured_answer()
     planner, final = harness.model_calls
     assert "62%" in answer
     assert planner["tools"][0]["name"] == "query_gto"
+    for request in (planner, final):
+        assert request["input"].count("hero=") == 1
     assert final["text"]["format"]["strict"] is True
     # Before simplification, a single planner + answer pair sent 3,500+ characters.
     assert len(planner["instructions"]) + len(final["instructions"]) <= 700
@@ -761,7 +763,7 @@ def test_mcp_solver_followup_forces_strategy_and_audits_result(name):
     planner, forced, final = harness.model_calls
     names = [tool["name"] for tool in planner["tools"]]
     assert len(set(names)) == len(names) == 6
-    assert {tool["name"] for tool in forced["tools"]} == {name, "query_gto"}
+    assert forced["tools"] == planner["tools"]
     assert "HJ turn 下注 62%" in final["input"]
     assert harness.recorded[0]["tool_name"] == name
 
@@ -828,3 +830,42 @@ def test_mcp_offrange_preserves_range_but_not_a_hero_verdict():
                              {"status": "offrange", "summary": "下注 62%"})
     answer = asyncio.run(workflow.run(1, "HJ 下注頻率？", user_id=42))
     assert "無法判定" in answer and "62%" in answer
+
+
+def test_h4062_range_overview_sends_the_question_once_without_a_played_hand():
+    prompts = []
+    workflow = ChatWorkflow(replace(
+        Harness().deps,
+        build_teaching_block=lambda context: "",
+        generate_initial=lambda chat_id, prompt, *args, **kwargs: prompts.append(prompt) or "answer",
+        extract_followups=lambda text: (text, []),
+    ))
+    question = "有效14bb sb 入池範圍策略"
+    asyncio.run(workflow.coach_hand(
+        5, {"text": "Limp: 48.1%", "no_hero_hand": True},
+        hand_description=question, user_text=question,
+        source_instruction="",
+    ))
+    assert prompts[0].count(question) == 1
+    assert "實戰行動" not in prompts[0]
+    assert "Limp: 48.1%" in prompts[0]
+
+
+def test_followup_coach_can_answer_immediately_or_after_an_mcp_call():
+    plain = Harness([_answer("拿著 A 會減少對手持有 AA 或 AK 的組合。")])
+    assert asyncio.run(plain.workflow.run(7, "用一句話告訴我什麼是 blocker")) == "拿著 A 會減少對手持有 AA 或 AK 的組合。"
+    assert len(plain.model_calls) == 1
+
+    grounded = Harness([
+        _response(calls=[_call("query_spot_solution", {})], response_id="lookup"),
+        _answer("HJ 下注 62%。", ["E2.1"]),
+    ], max_evidence_rounds=2)
+    workflow = _mcp_workflow(grounded, ["query_spot_solution"], {
+        "status": "ok", "summary": "HJ 下注 62%",
+    })
+    assert "62%" in asyncio.run(workflow.run(8, "HJ turn 下注頻率？", user_id=42))
+    assert len(grounded.model_calls) == 2
+    first, second = grounded.model_calls
+    assert first["instructions"] == second["instructions"]
+    assert second["previous_response_id"] == "lookup"
+    assert "E2.1" in second["input"][0]["output"]
