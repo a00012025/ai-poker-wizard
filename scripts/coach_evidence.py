@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from card_display import CARD_DISPLAY_RULE, cards_to_emoji
+from coach_prompts import TELEGRAM_COACH_STYLE
 
 
 MAX_EVIDENCE_CHARS = 28_000
@@ -199,6 +200,7 @@ PLANNER_SYSTEM = """\
 FINAL_COACH_SYSTEM = f"""\
 你是繁體中文 MTT 復盤教練。直接回答追問，自行決定如何教學。針對每個相關決策，對照 GTO 評價實戰、指出可改進之處，解釋整體範圍怎麼打、為什麼，以及這手牌在其中的角色。
 {CARD_DISPLAY_RULE}
+{TELEGRAM_COACH_STYLE}
 具體事實以編號證據為準，區分教練推論與查證結果。保留實際花色、節點和近似條件，別混用單手與範圍策略。以 EV 評估損失，低頻本身不代表錯誤。
 answer 寫給玩家，引用編號 E#.# 只放 fact_refs。證據不足時說明能確認的部分，設 needs_more_evidence=true 並在 missing_evidence 指出缺口。保護機密資訊。
 """
