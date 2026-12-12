@@ -1,34 +1,60 @@
-"""Exercise the actual Supabase shim resolver before a deployment."""
-
-import os
+"""Run the deployment script with isolated credentials and offline command stubs."""
 import subprocess
+import sys
+from pathlib import Path
+from shutil import copy
 
 import pytest
 
-from .harness import SCRIPTS_DIR
+
+@pytest.fixture
+def deploy(tmp_path):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    root = Path(__file__).parents[2]
+    for file in ("scripts/supabase_cli.sh", "Dockerfile", "requirements.txt", "requirements-mcp.txt"):
+        copy(root / file, tmp_path / file)
+    for command in ("supabase", "docker", "curl", "python", "git"):
+        stub = tmp_path / command
+        stub.write_text("""#!/bin/bash
+if [[ $1 == -m ]]; then exec "$PYTHON" "$@"; fi
+echo "${0##*/} $*" >> calls
+if [[ $1 == image ]]; then [[ $3 == "$CACHED" ]]; exit; fi
+[[ $1 != "$FAIL" ]]
+""")
+        stub.chmod(0o755)
+
+    def run(*, pepper="x" * 32, fail="", cached=""):
+        (tmp_path / ".env").write_text(f"GTOW_SYNC_PEPPER={pepper}\n")
+        log = tmp_path / "calls"
+        log.write_text("")
+        # Keep the launcher inside the sandbox even when it selects the production checkout.
+        result = subprocess.run(
+            ["/bin/bash", "-c", 'cd() { :; }; source "$1"', "test", root / "scripts/deploy.sh"],
+            cwd=tmp_path, env={"PATH": f"{tmp_path}:/usr/bin", "HOME": str(tmp_path),
+                               "PYTHON": sys.executable, "FAIL": fail, "CACHED": cached})
+        return result.returncode, log.read_text().splitlines()
+    return run
+
 
 pytestmark = pytest.mark.integration
 
 
-@pytest.mark.parametrize("companion,expected", [
-    ("2.109.1", None), ("2.108.0", "版本不一致"), (None, "找不到 supabase-go"),
-])
-def test_supabase_shim_requires_matching_companion(tmp_path, companion, expected):
-    shim = tmp_path / ".local/bin/supabase"
-    binary = tmp_path / ".local/share/supabase/supabase-go"
-    for path, version in [(shim, "2.109.1"), (binary, companion)]:
-        if version:
-            path.parent.mkdir(parents=True)
-            path.write_text(f"#!/bin/sh\n# supabase/legacy/LegacyGoProxy\necho {version}\n")
-            path.chmod(0o755)
+def test_deploy_stops_before_mutations_or_on_failed_queue_audit(deploy):
+    code, calls = deploy(pepper="short")
+    assert code and not calls
+    code, calls = deploy(fail="scripts/audit_queue_granularity.py")
+    assert code and "supabase db push" in calls
+    assert calls[-1].startswith("python scripts/audit_queue_granularity.py")
+    assert all(not call.startswith("docker") for call in calls)
 
-    env = {**os.environ, "HOME": str(tmp_path), "PATH": f"{shim.parent}:/usr/bin:/bin"}
-    env.pop("SUPABASE_GO_BINARY", None)
-    command = 'source "$1" && configure_supabase_cli && printf "%s" "$SUPABASE_GO_BINARY"'
-    run = subprocess.run(["bash", "-c", command, "test", SCRIPTS_DIR / "supabase_cli.sh"],
-                         env=env, text=True, capture_output=True)
-    if expected:
-        assert run.returncode != 0 and expected in run.stderr
-    else:
-        assert run.returncode == 0, run.stderr
-        assert run.stdout == str(binary)
+
+def test_reuse_only_matching_local_dependencies(deploy, tmp_path):
+    code, calls = deploy()
+    assert not code
+    tag = next(c.split()[3] for c in calls if c.startswith("docker image inspect"))
+    code, calls = deploy(cached=tag)
+    assert not code and f"docker compose build --build-arg DEPS={tag}" in calls
+    (tmp_path / "requirements-mcp.txt").write_text("mcp==2.0")
+    code, calls = deploy(cached=tag)
+    assert not code and "docker compose build" in calls

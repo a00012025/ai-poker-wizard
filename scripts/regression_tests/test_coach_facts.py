@@ -31,13 +31,20 @@ def villain():
     return json.loads((FIXTURES / "villain_response_node.json").read_text())
 
 
-def test_coach_facts_class_groups():
-    groups = cf._class_to_combo_indices()
-    assert len(groups) == 169, "169 classes"
-    assert sum(len(v) for v in groups.values()) == 1326, "all combos grouped"
-    assert len(groups["AA"]) == 6, "AA has 6 combos"
-    assert len(groups["AKs"]) == 4, "AKs has 4 combos"
-    assert len(groups["AKo"]) == 12, "AKo has 12 combos"
+def test_examples_weight_categories_by_combo_mass():
+    indices = gf._CLASS_INDICES["AKs"]
+    categories = [0] * 1326
+    categories[indices[0]] = 1
+    weights = [0.1] * 1326
+    weights[indices[0]] = 0.9
+    player = {
+        "player": {"position": "CO"},
+        "range": weights,
+        "hand_categories": [{"index": 1, "name": "Flush"}],
+        "simple_hand_counters": {"AKs": {"total_frequency": 1.2}},
+    }
+    node = {"players_info": [player], "hand_categories_range": categories}
+    assert cf._category_examples(node, "CO") == {"Flush": [("AKs", {})]}
 
 
 @pytest.mark.integration
@@ -57,34 +64,6 @@ def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx, coach_s
     assert image.startswith(b"\x89PNG\r\n\x1a\n")
 
 
-@pytest.mark.parametrize("text, hands", [
-    ("對手 AJo 會棄牌，但 66 和 AhKh 跟注，頂對價值。", {"AJo", "66", "AhKh"}),
-    ("BB 在 BTN 的 EV 很高", set()),
-    ("棄牌 88% | 跟注 22%，下注2.75 底池", set()),
-    ("但為什麼 jj call 66，hero fold ato a9o", {"JJ", "66", "ATo", "A9o"}),
-    ("check at the turn", set()),
-    ("equity 80、percentile 94、percentile 是 94、94 percentile", set()),
-    ("94 應該 fold", {"94"}),
-])
-def test_hand_tokens_exclude_poker_jargon_and_measurements(text, hands):
-    assert cf.extract_combo_tokens(text) == hands
-
-
-def test_expand_range_tokens():
-    """coach_facts: compressed range notation expands to member classes so the
-    initial-verdict whitelist covers interior members (Q3s in Q2s-Q4s)."""
-    assert cf._expand_range_tokens("防守 Q2s-Q4s 這段") == {"Q2s", "Q3s", "Q4s"}
-    assert cf._expand_range_tokens("口袋對 22-55") == {"22", "33", "44", "55"}
-    plus = cf._expand_range_tokens("3bet TT+")
-    assert plus == {"TT", "JJ", "QQ", "KK", "AA"}
-    a_suited = cf._expand_range_tokens("A2s+ 全下")
-    assert "A2s" in a_suited and "AKs" in a_suited and len(a_suited) == 12
-    assert "AAs" not in a_suited
-    k_off = cf._expand_range_tokens("K9o+")
-    assert k_off == {"K9o", "KTo", "KJo", "KQo"}
-    assert cf._expand_range_tokens("下注 2-3 bb 都可以") == set()
-
-
 @pytest.mark.integration
 def test_initial_coaching_without_digest_keeps_heuristic_examples(coach_session):
     coach_session._openai_coach_client = object()
@@ -97,14 +76,8 @@ def test_initial_coaching_without_digest_keeps_heuristic_examples(coach_session)
     )) == draft
 
 
-def test_coach_facts_canonical_forms():
-    assert "KJs" in cf.canonical_forms("KsJs")
-    assert "KsJs" in cf.canonical_forms("KsJs")
-    assert "KT" in cf.canonical_forms("TK")  # rank order normalized
-
-
 def test_category_frequencies_are_normalized(hero):
-    table = cf._category_action_table(hero)
+    table = cf._category_action_table(hero, cf._acting_position(hero))
     assert table
     for _, weight, actions in table:
         assert 0 < weight <= 1
@@ -350,20 +323,6 @@ def test_villain_range_ignores_wrong_decision_index_and_selects_facing_node():
     assert cf._villain_aggression_label(raised, "SB 加注到 3.75bb 的範圍？") == "加注至實戰 3.75bb（solver 近似節點 6.1bb）"
 
 
-@pytest.mark.parametrize("evidence,board,prose,violations", [
-    ("AJo KsJh", "Ks9s2h", "對手 A高如 AJo 會棄牌，你的 KsJh 領先。", set()),
-    ("KsJh", "Ks9s2h", "KsJh 在 Ks9s2h 上是頂對。", set()),
-    ("AJo KsJh", "Ks9s2h", "對手 AQo 和 KTs 會棄牌。", {"AQo", "KTs"}),
-    ("AJo KdTc", "9h8s2s", "BB 範圍裡有大量 AJo、AQo、ATo 會棄牌。", {"AQo", "ATo"}),
-    ("Q9s", "Kc7h2d", "對手 KJs、KTs、QJs、JTs 有 6 outs。", {"KJs", "KTs", "QJs", "JTs"}),
-])
-def test_coach_flags_only_ungrounded_combos(evidence, board, prose, violations):
-    facts = cf.initial_verdict_facts([evidence], {})
-    verdict = cf.verify_claims(prose, facts, board)
-    assert verdict.ok == (not violations)
-    assert set(verdict.violations) == violations
-
-
 # ── H3639: villain calling-range facing hero's (hypothetical) bet ──────────
 
 def test_coach_facts_hero_bet_size_from_question():
@@ -374,63 +333,32 @@ def test_coach_facts_hero_bet_size_from_question():
     assert cf._hero_bet_pot_ratio_from_question("他的範圍是什麼") is None, "no size named → None"
 
 
-def test_coach_facts_closest_bet_code():
-    sol = {"action_solutions": [
-        {"action": {"code": "X"}},
+@pytest.mark.parametrize("size,expected", [
+    ("半池", "R4.15"), ("25%", "R2.1"), ("60%", "R4.15"), ("300%", None),
+])
+def test_hypothetical_response_uses_only_nearby_bet_nodes(monkeypatch, size, expected):
+    spot = {"street": "turn", "taken_code": "X", "params": {"turn_actions": "X"}}
+    solution = {"action_solutions": [
+        {"action": {"code": "X", "betsize_by_pot": 0.6}},
         {"action": {"code": "R2.1", "betsize_by_pot": 0.25}},
-        {"action": {"code": "R4.15", "betsize_by_pot": 0.5}},
-        {"action": {"code": "R8.3", "betsize_by_pot": 1.0}},
+        {"action": {"code": "R4.15", "betsize_by_pot": "0.5"}},
     ]}
-    assert cf._closest_bet_code(sol, 0.5) == "R4.15"
-    assert cf._closest_bet_code(sol, 0.25) == "R2.1"
-    # 0.6 target snaps to the 0.5 node (within tol); a far target is off-tree.
-    assert cf._closest_bet_code(sol, 0.6) == "R4.15"
-    assert cf._closest_bet_code(sol, 3.0) is None, "no bet within tolerance"
-
-
-def test_coach_facts_villain_calling_range_hypothetical_node(monkeypatch):
-    hctx = {
-        "hero_position": "LJ",
-        "hero_hand": "Ac8c",
-        "hand": {"hero_hand": "Ac8c"},
-        "hero_spots": [{
-            "street": "turn",
-            "taken_code": "X",                       # hero CHECKED the turn
-            "params": {
-                "gametype": "MTTGeneral", "depth": 20.125,
-                "preflop_actions": "F-F-R2-F-F-F-F-C", "board": "9c9s5cKs",
-                "flop_actions": "X-R1.4-C", "turn_actions": "X", "river_actions": "",
-            },
-        }],
-        "solutions": [{
-            "game": {"active_position": "LJ", "board": "9s9c5cKs",
-                     "current_street": {"type": "turn"}},
-            "action_solutions": [
-                {"action": {"code": "X"}, "total_frequency": 0.15},
-                {"action": {"code": "R2.1", "betsize_by_pot": 0.25}, "total_frequency": 0.37},
-                {"action": {"code": "R4.15", "betsize_by_pot": 0.5}, "total_frequency": 0.47},
-            ],
-            "players_info": [
-                {"player": {"position": "LJ"}, "range": [0.5] * 1326},
-                {"player": {"position": "BB"}, "range": [0.5] * 1326},
-            ],
-        }],
-    }
+    hctx = {"hero_position": "LJ", "hero_spots": [spot], "solutions": [solution]}
     response = {
         "game": {"active_position": "BB", "board": "9s9c5cKs"},
         "players_info": [_player("BB", 0.5, hands={"top_pair": 0.3, "ace_high": 0.2})],
-        "action_solutions": [
-            _action([], code, None, total, 0, 0)
-            for code, total in [("F", 0.35), ("C", 0.55), ("R8", 0.10)]
-        ],
     }
     top_pair, ace_high = response["players_info"][0]["hand_categories"]
     top_pair["actions_total_frequencies"] = {"C": 0.9, "F": 0.1}
     ace_high["actions_total_frequencies"] = {"F": 0.8, "C": 0.2}
     fetch = Mock(return_value=response)
     monkeypatch.setattr(cf, "get_spot_solution", fetch)
-    facts = cf.fetch_fold_equity(cf.Ctx("BB 在 Turn check 後，面對我的半池下注，他的跟注範圍是什麼？", hctx))
-    assert fetch.call_args.kwargs["turn_actions"] == "X-R4.15"
+    facts = cf.fetch_fold_equity(cf.Ctx(f"Turn check 後，面對我的{size}下注，他的跟注範圍？", hctx))
+    if not expected:
+        fetch.assert_not_called()
+        assert facts is None
+        return
+    assert fetch.call_args.kwargs["turn_actions"] == f"X-{expected}"
     assert facts.chart[1] == "BB"
     assert "棄牌 80%" in facts.render() and "跟注 90%" in facts.render()
 

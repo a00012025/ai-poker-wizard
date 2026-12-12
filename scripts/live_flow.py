@@ -636,7 +636,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
 def drill_url_for(dec: dict) -> str | None:
     from gtow_trainer_url import MTT_DEPTHS, DEPTH_BAND_DEPTHS, drill_url_for_spot
     from queue_sources import training_scope_for_decision
-    from queue_feed import _exact_pot_type, decision_requires_exact_scope
+    from queue_solver import _exact_pot_type, decision_requires_exact_scope
 
     hand = dec.get("_hand")
     training_scope = training_scope_for_decision(dec)
@@ -655,7 +655,7 @@ def drill_url_for(dec: dict) -> str | None:
             if dec.get("street") == "preflop" and gametype == "MTTGeneral":
                 from gto_api import get_spot_solution
                 from gtow_action_resolver import resolve_actions_for_deviation
-                from queue_feed import exact_preflop_nodes
+                from queue_solver import exact_preflop_nodes
 
                 depths = DEPTH_BAND_DEPTHS.get(training_scope)
                 nodes, valid_depths = exact_preflop_nodes(

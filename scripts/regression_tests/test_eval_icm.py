@@ -349,7 +349,7 @@ def test_allin_turn_normalized_from_raise_skips_river():
 
 def test_categorized_range_preserves_mixed_aa_frequency():
     """On 8s9s6d, AA with 4% jams was incorrectly compressed into pure TT+."""
-    from gto_formatter import _categorize_action_range
+    from gto_formatter import _categorize_ranges
 
     solution = {
         "game": {"board": "8s9s6d"},
@@ -361,7 +361,7 @@ def test_categorized_range_preserves_mixed_aa_frequency():
         }],
         "action_solutions": [{"action": {"code": "RAI"}, "strategy": [0.04] * 1326}],
     }
-    categories, _ = _categorize_action_range(solution, "SB", "RAI")
+    categories, _ = _categorize_ranges(solution, solution["players_info"][0], {"RAI"})["RAI"]
     aces = [(freq, combos) for hands in categories.values() for hand, freq, combos in hands if hand == "AA"]
     assert aces == [(0.04, pytest.approx(6 * 0.04))]
 

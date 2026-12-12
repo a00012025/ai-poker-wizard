@@ -94,7 +94,7 @@ def test_shared_hand_opens_owner_drill_picker(review_bot, entry):
 @pytest.mark.integration
 def test_shared_hand_prefers_archive_then_owners_history(review_bot, monkeypatch, archived, ingested, icm):
     import analysis_fidelity_check
-    import queue_feed
+    import queue_solver
     import session_review
 
     detail = {
@@ -112,7 +112,7 @@ def test_shared_hand_prefers_archive_then_owners_history(review_bot, monkeypatch
     remote = Mock(return_value=Mock(return_value=detail))
     reconstruct = Mock(return_value={**H3959, "hand_id": GTOW_ID})
     monkeypatch.setattr(session_review, "_load_detail", archive)
-    monkeypatch.setattr(queue_feed, "_user_detail_loader", remote)
+    monkeypatch.setattr(queue_solver, "_user_detail_loader", remote)
     monkeypatch.setattr(analysis_fidelity_check, "reconstruct_analyze_hand", reconstruct)
 
     hand = asyncio.run(review_bot._load_review_drill_hand(GTOW_ID, 7))

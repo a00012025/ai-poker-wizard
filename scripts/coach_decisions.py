@@ -395,9 +395,6 @@ def postflop_decision(
     allin_calling_math = responses.allin_calling_math(
         facing_action_range, node_context, combo_equity, hero, hero_hand,
     )
-    relative_strength = responses.range_strength_targets(
-        solution, villain_pi, hero_hand,
-    )
     decision = {
         "street": street,
         "board": board,
@@ -440,15 +437,12 @@ def postflop_decision(
         "action_range_profile": action_range_profile,
         "facing_action_range": facing_action_range,
         "allin_calling_math": allin_calling_math,
-        "relative_strength": relative_strength,
-        "check_range_composition": ranges.action_composition(hero_pi, "X"),
         "opponent_response_profile": None,
         "aggression_job": None,
         "check_story": None,
         "blocker": blocker,
         "suit_split": suit_split,
         "opponent_card_effects": opponent_card_effects,
-        "_spot_params": dict(spot.get("params") or {}),
         "confidence": "medium" if reach_weight < 0.005 else "high",
         "scope": (
             "這個 combo 因前街低頻線只少量到達此節點"

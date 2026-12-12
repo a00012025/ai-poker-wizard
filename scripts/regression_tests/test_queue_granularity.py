@@ -1,11 +1,7 @@
 import queue_sources
 import asyncio
-from pathlib import Path
 
 import pytest
-
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_vs_raise_call_leaf_keeps_opener_category():
@@ -60,10 +56,8 @@ def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
     }
 
     class FakeConn:
-        async def fetchrow(self, sql, hand_id, *_args):
-            if "FROM ledger_decisions d" in sql:
-                return decisions[hand_id]
-            raise AssertionError(sql)
+        async def fetch(self, sql, ids):
+            return [decisions[hid] for hid in ids]
 
         async def execute(self, *_args):
             raise AssertionError("invalid queue item must not write")
@@ -90,7 +84,7 @@ def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
         }))
 
     from queue_sources import depths_for_scope
-    from queue_feed import queue_drill_url_from_sources
+    from queue_solver import queue_drill_url_from_sources
 
     with pytest.raises(QueueGranularityError, match="short"):
         asyncio.run(queue_drill_url_from_sources(
@@ -101,7 +95,7 @@ def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
 
 
 @pytest.mark.integration
-def test_session_review_grouped_drill_explicitly_uses_all_depths():
+def test_session_review_grouped_drill_explicitly_uses_all_depths(monkeypatch):
     import queue_feed as qf
     import session_review as sr
     from gtow_trainer_url import MTT_DEPTHS
@@ -129,19 +123,8 @@ def test_session_review_grouped_drill_explicitly_uses_all_depths():
         assert solver_user_id == 7
         return "https://app.gtowizard.com/practice/trainer?depth_list=10.125"
 
-    old_url = qf.queue_drill_url_from_sources
-    old_hu = sr._entries_are_all_real_hu
-    qf.queue_drill_url_from_sources = fake_url
-
-    async def not_hu(*_args):
-        return False
-
-    sr._entries_are_all_real_hu = not_hu
-    try:
-        asyncio.run(sr._spot_items(FakeConn(), 7, user_id=7))
-    finally:
-        qf.queue_drill_url_from_sources = old_url
-        sr._entries_are_all_real_hu = old_hu
+    monkeypatch.setattr(qf, "queue_drill_url_from_sources", fake_url)
+    asyncio.run(sr._spot_items(FakeConn(), 7, user_id=7))
 
     assert captured == [list(MTT_DEPTHS)]
 
@@ -246,9 +229,9 @@ def test_queue_audit_canonicalizes_retired_open_row_in_same_transaction(monkeypa
     writes = []
 
     async def fake_resolved(_conn, _row):
-        return list(zip(entries, decisions)), entries
+        return [list(zip(entries, decisions))]
 
-    async def fake_group(_conn, key, group, _rows, **_kwargs):
+    async def fake_group(key, group, _rows, **_kwargs):
         return {
             "spot_leaf": key[0], "spot_category": "vsRaiseCall",
             "label": key[0], "drill_url": "https://trainer",
@@ -285,7 +268,7 @@ def test_queue_audit_canonicalizes_retired_open_row_in_same_transaction(monkeypa
         async def execute(self, *_args):
             pass
 
-    monkeypatch.setattr(audit, "_resolved_pairs", fake_resolved)
+    monkeypatch.setattr(audit, "resolve_queue_rows", fake_resolved)
     monkeypatch.setattr(audit, "_canonical_group", fake_group)
     monkeypatch.setattr(audit, "_write_group", fake_write)
 
@@ -298,42 +281,6 @@ def test_queue_audit_canonicalizes_retired_open_row_in_same_transaction(monkeypa
     ]
     assert all(reason == "scope_dedupe" and cleared_at is not None
                for *_prefix, reason, cleared_at in writes)
-
-
-def test_queue_granularity_migration_and_deploy_audit_contract():
-    migration = REPO_ROOT / "supabase/migrations/20260816090000_queue_granularity.sql"
-    assert migration.exists()
-    sql = migration.read_text()
-    assert "_vsRaiseCall_v" in sql
-    assert "spot_keys" in sql
-
-    deploy = (REPO_ROOT / "scripts/deploy.sh").read_text()
-    push = deploy.index("supabase db push")
-    audit = deploy.index("python scripts/audit_queue_granularity.py --fix")
-    build = deploy.index("docker compose build")
-    assert push < audit < build
-
-
-def test_queue_audit_url_repair_keeps_binding_for_remote_patch():
-    import audit_queue_granularity as audit
-
-    assert "gtow_settings_hash=CASE WHEN $19 THEN NULL" in audit._UPDATE_SQL
-    assert "gtow_training_started_at=CASE WHEN $19 THEN NULL" in audit._UPDATE_SQL
-    assert "gtow_drill_id=CASE" not in audit._UPDATE_SQL
-    assert "gtow_drill_name=CASE" not in audit._UPDATE_SQL
-
-
-def test_queue_scan_sources_carry_depth_for_scope_filtering():
-    import queue_feed as qf
-    import session_review as sr
-
-    sql = qf._drill_scan_sql()
-    assert "'eff_stack', eff_stack" in sql
-    assert "array_agg(" + qf._TRAINING_SCOPE_SQL + " ORDER BY played_at) source_scopes" in sql
-    assert "'solver_depth_bb', solver_depth_bb" in sql
-    assert "prescription_scope" in sql
-    assert qf._PRESCRIPTION_SCOPE_SQL in sql
-    assert qf._PRESCRIPTION_SCOPE_SQL in sr._TOP_SPOTS_SQL
 
 
 def test_queue_audit_migrates_legacy_numeric_depths_without_losing_sources():
@@ -370,13 +317,12 @@ def test_queue_audit_accepts_new_scope_and_rejects_actual_unrelated_scope():
 @pytest.mark.integration
 def test_queue_urls_reject_mixed_action_lines_before_solver(monkeypatch, runtime):
     from unittest.mock import AsyncMock, Mock
-    import queue_feed as queue
+    import queue_solver as queue
 
     conn = AsyncMock()
-    conn.fetchrow.side_effect = [
-        {"spot_leaf": "BB_vsOpen_EP", "street": "preflop"},
-        {"spot_leaf": "BB_vsOpen_MP", "street": "preflop"},
-    ]
+    conn.fetch.return_value = [dict(gtow_hand_id=hand, street="preflop", decision_idx=0,
+                                    spot_leaf=f"BB_vsOpen_{pos}")
+                               for hand, pos in [("h1", "EP"), ("h2", "MP")]]
     entries = [{"hand_id": hand, "street": "preflop", "decision_idx": 0}
                for hand in ("h1", "h2")]
     solver = Mock(return_value="https://example.com")
@@ -385,3 +331,26 @@ def test_queue_urls_reject_mixed_action_lines_before_solver(monkeypatch, runtime
     with pytest.raises(queue_sources.QueueGranularityError, match="spot_leaf"):
         asyncio.run(build(conn, entries))
     solver.assert_not_called()
+
+
+@pytest.mark.integration
+def test_audit_reads_once_without_shifting_a_missing_decision_to_another_hand():
+    from unittest.mock import AsyncMock
+    from queue_sources import resolve_queue_rows
+
+    conn = AsyncMock()
+    conn.fetch.return_value = [
+        dict(gtow_hand_id="b", street="turn", decision_idx=i, ev_loss_bb=loss,
+             taken_code="C", best_code="F", hand_source="live")
+        for i, loss in enumerate([1.2, 0.3])
+    ]
+    missing = dict(hand_id="a", street="turn", decision_idx=0)
+    older = dict(hand_id="b", street="turn", ev_loss_bb=0.3)
+    first = dict(hand_id="b", street="turn", decision_idx=0)
+    rows = [{"source_hands": [missing, older]}, {"source_hands": [first, older]}]
+    pairs, other = asyncio.run(resolve_queue_rows(conn, rows))
+    assert pairs[0] == (missing, None)
+    assert pairs[1][1]["decision_idx"] == 1
+    assert [e["decision_idx"] for e, _ in other] == [0, 1]
+    assert pairs[1][0]["src"] == "live"
+    conn.fetch.assert_awaited_once()

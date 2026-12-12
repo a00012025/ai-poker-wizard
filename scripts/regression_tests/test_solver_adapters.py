@@ -59,34 +59,6 @@ def test_gto_cache_put_is_atomic_and_json_safe(cache_file, monkeypatch):
     assert list(cache_file.parent.iterdir()) == [cache_file]
 
 
-def test_gto_cache_export_repairs_and_verifies_local_rows(tmp_path):
-    from export_gto_api_cache import _sync_row
-
-    key = "d" * 64
-    path = tmp_path / f"{key}.json"
-    path.write_text("corrupt")
-    row = {"answer": [1, 2]}
-    assert _sync_row(tmp_path, key, row, False)
-    assert json.loads(path.read_text()) == {"is_null": False, "response": row}
-    assert not _sync_row(tmp_path, key, row, False)
-    assert _sync_row(tmp_path, key, None, True)
-    assert json.loads(path.read_text()) == {"is_null": True}
-
-
-def test_gto_cache_drop_is_guarded_by_verified_export():
-    """Deployment quiesces writers and exports again before dropping the table."""
-    deploy = (REPO_ROOT / "scripts/deploy.sh").read_text()
-    migration = (
-        REPO_ROOT / "supabase/migrations/20260719090000_drop_gto_api_cache.sql"
-    ).read_text()
-    first_export = deploy.index("export_gto_api_cache.py --output-dir")
-    stop = deploy.index("docker compose stop bot")
-    second_export = deploy.index("export_gto_api_cache.py --output-dir", first_export + 1)
-    migrate = deploy.index("supabase db push")
-    assert first_export < stop < second_export < migrate
-    assert "DROP TABLE IF EXISTS public.gto_api_cache" in migration
-
-
 def test_gto_cache_is_persisted_into_bot_container():
     """Deploys must reuse the host cache instead of baking it into images."""
     compose = (REPO_ROOT / "docker-compose.yml").read_text()

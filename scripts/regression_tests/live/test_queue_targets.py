@@ -21,7 +21,7 @@ from .examples import _street
 def test_exact_drill_keeps_source_decision_or_omits_link(
     monkeypatch, stored, category, leaf, street, idx, hero, pot, expected,
 ):
-    import queue_feed
+    import queue_solver
 
     hand = {"hero_position": hero}
     if category == "vs3bet":
@@ -32,7 +32,7 @@ def test_exact_drill_keeps_source_decision_or_omits_link(
     }
     if stored:
         decision.update(hand_source="live", parsed_json=json.dumps(hand))
-        build = queue_feed.queue_drill_url_for_decision
+        build = queue_solver.queue_drill_url_for_decision
     else:
         decision["_hand"] = hand
         build = live_flow.drill_url_for
@@ -131,7 +131,7 @@ def test_queue_decision_url_uses_scoped_enum_for_raise_call():
     """Standard enums retain the queue leaf's opponent and position scope."""
 
     import gtow_custom_url
-    import queue_feed as qf
+    import queue_solver as qf
 
     old_builder = gtow_custom_url.build_custom_spot_url
     gtow_custom_url.build_custom_spot_url = lambda *_args, **_kwargs: (_ for _ in ()).throw(
@@ -164,7 +164,7 @@ def test_queue_decision_url_uses_scoped_enum_for_raise_call():
 @pytest.mark.integration
 def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
     """The exact reported queue leaf must not train SB vs every open seat."""
-    from queue_feed import queue_drill_url_for_decision
+    from queue_solver import queue_drill_url_for_decision
 
     url = queue_drill_url_for_decision({
         "spot_category": "vsOpen", "spot_leaf": "SB_vsOpen_LP",
@@ -181,7 +181,7 @@ def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
 @pytest.mark.integration
 def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
     """Queue 127 rebuilt the HJ-vs-BB drill from all three players and lost the villain."""
-    import queue_feed
+    import queue_solver
     from live_flow import build_hand_rows, project_multiway_postflop
 
     hand = {
@@ -222,7 +222,7 @@ def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
     build = Mock(return_value="https://trainer?fh_start_spot=custom_spot")
     monkeypatch.setattr("gtow_custom_url.build_custom_spot_url", build)
     source = dict(river, hand_source="live", parsed_json=hand_row["parsed_json"])
-    assert queue_feed.queue_drill_url_for_decision(source) == build.return_value
+    assert queue_solver.queue_drill_url_for_decision(source) == build.return_value
     rebuilt = build.call_args.args[0]
     assert rebuilt["preflop_actions"] == "F-F-F-R2.5-F-F-F-C"
     assert [[a["position"] for a in street["actions"]]
@@ -280,19 +280,19 @@ def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
 
 def test_queue_source_normalization_repairs_legacy_missing_decision_index():
     """Old live queue rows omitted decision_idx/src; refresh backfills both."""
-    import queue_feed as qf
+    from queue_sources import resolve_sources
 
     class Conn:
-        async def fetch(self, sql, hand_id, street):
-            assert (hand_id, street) == ("live:x", "turn")
+        async def fetch(self, sql, ids):
+            assert ids == ["live:x"]
             return [{"decision_idx": 1, "ev_loss_bb": 0.42,
-                     "hand_source": "live", "gtow_hand_id": hand_id,
-                     "street": street}]
+                     "hand_source": "live", "gtow_hand_id": "live:x",
+                     "street": "turn"}]
 
     entries = [{"hand_id": "live:x", "street": "turn", "ev_loss_bb": 0.42}]
-    fixed = asyncio.run(qf.normalize_source_entries(Conn(), entries))
-    assert fixed[0]["decision_idx"] == 1
-    assert fixed[0]["src"] == "live"
+    (fixed, _), = asyncio.run(resolve_sources(Conn(), entries))
+    assert fixed["decision_idx"] == 1
+    assert fixed["src"] == "live"
 
 
 @pytest.mark.integration
@@ -301,7 +301,7 @@ def test_shared_queue_drill_prefers_newest_valid_source_sizing():
     30bb source's unrelated bet sizes; persisted sources are chronological.
     """
     import gtow_custom_url
-    import queue_feed as qf
+    import queue_solver as qf
 
     old_source = qf._source_decisions
     old_load = qf._load_source_hand

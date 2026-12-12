@@ -38,8 +38,9 @@ def _combo_to_hand_name(c1: str, c2: str) -> str:
 # for every hero action, EV and comparison with the other suits.
 _CLASS_INDICES: dict[str, list[int]] = {}
 _CARD_INDEX = {card: i for i, card in enumerate(_COMBO_CARDS)}
-for _idx, _cards in enumerate(_COMBO_INDEX):
-    _CLASS_INDICES.setdefault(_combo_to_hand_name(*_cards), []).append(_idx)
+_COMBO_HANDS = [_combo_to_hand_name(*cards) for cards in _COMBO_INDEX]
+for _idx, _name in enumerate(_COMBO_HANDS):
+    _CLASS_INDICES.setdefault(_name, []).append(_idx)
 
 
 def combo_index_for_hand(hero_hand_raw: str) -> int | None:
@@ -54,8 +55,10 @@ def combo_index_for_hand(hero_hand_raw: str) -> int | None:
 
 
 def _player_info(solution, position):
-    return next((p for p in solution.get("players_info", [])
-                 if p.get("player", {}).get("position") == position), {})
+    for player in solution.get("players_info", []):
+        if player.get("player", {}).get("position") == position:
+            return player
+    return {}
 
 
 def _class_weights(solution, hand_name, player, exact_idx=None):
@@ -492,84 +495,54 @@ _DRAW_CATEGORY_ORDER = [
 ]
 
 
-def _categorize_action_range(
-    spot_solution: dict, position: str, action_code: str,
-) -> tuple[dict[str, list], dict[str, float]]:
-    """Group hands by category for a specific action.
-
-    Returns (category_hands, draw_summary):
-      category_hands: {category_name: [(hand_name, freq, combos), ...]}
-      draw_summary: {draw_name: total_combos}
-    """
+def _categorize_ranges(solution, player, codes):
+    """Share the same board and reach filter across all non-fold actions."""
     from collections import defaultdict
 
-    hcr = spot_solution.get("hand_categories_range")
-    dcr = spot_solution.get("draw_categories_range")
-    if not hcr or len(hcr) != 1326:
-        return {}, {}
+    made = solution.get("hand_categories_range")
+    draws = solution.get("draw_categories_range")
+    if not codes or not made or len(made) != 1326 or "range" not in player:
+        return {}
 
-    # Find player range
-    player_info = _player_info(spot_solution, position)
-    if not player_info or "range" not in player_info:
-        return {}, {}
-
-    range_arr = player_info["range"]
-    board_cards = _get_board_cards(spot_solution["game"]["board"])
-
-    # Find the action's strategy array
-    asol = None
-    for a in spot_solution["action_solutions"]:
-        if a["action"]["code"] == action_code:
-            asol = a
-            break
-    if not asol or "strategy" not in asol:
-        return {}, {}
-
-    # Build category name mappings (use cat["index"] as key, not list position)
-    hc_names = {cat["index"]: cat["name"] for cat in asol.get("hand_categories", [])}
-    dc_names = {cat["index"]: cat["name"] for cat in asol.get("draw_categories", [])} if dcr else {}
-
-    # Group combos by hand category
-    cat_hands_raw = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0]))  # cat -> hand -> [combos, freq_sum]
-    draw_combos = defaultdict(float)
-
-    for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-        if c1 in board_cards or c2 in board_cards:
+    board = _get_board_cards(solution["game"]["board"])
+    ranges = player["range"]
+    counters = player.get("simple_hand_counters", {})
+    reachable = [
+        (i, ranges[i], _COMBO_HANDS[i]) for i, (a, b) in enumerate(_COMBO_INDEX)
+        if a not in board and b not in board and ranges[i] >= .005
+    ]
+    result = {}
+    for action in solution["action_solutions"]:
+        code = action["action"]["code"]
+        if code not in codes or "strategy" not in action:
             continue
-        rng = range_arr[idx]
-        if rng < 0.005:
-            continue
-        freq = asol["strategy"][idx]
-        if freq < 0.005:
-            continue
+        strategy = action["strategy"]
+        hands = {c["index"]: c["name"] for c in action.get("hand_categories", [])}
+        draw_names = {c["index"]: c["name"] for c in action.get("draw_categories", [])} if draws else {}
+        combos = defaultdict(lambda: defaultdict(float))
+        draw_totals = defaultdict(float)
+        for idx, reach, name in reachable:
+            freq = strategy[idx]
+            if freq < .005:
+                continue
+            count = reach * freq
+            combos[hands.get(made[idx], "no_made_hand")][name] += count
+            if draws and idx < len(draws):
+                draw = draw_names.get(draws[idx])
+                if draw and draw not in ("no_draw", "onecard_bdfd", "twocards_bdfd"):
+                    draw_totals[draw] += count
 
-        hand_name = _combo_to_hand_name(c1, c2)
-        weighted = rng * freq
-        cat_name = hc_names.get(hcr[idx], "no_made_hand")
-        cat_hands_raw[cat_name][hand_name][0] += weighted
-        cat_hands_raw[cat_name][hand_name][1] += freq  # for avg freq
-
-        if dcr and idx < len(dcr):
-            draw_name = dc_names.get(dcr[idx])
-            if draw_name and draw_name not in ("no_draw", "onecard_bdfd", "twocards_bdfd"):
-                draw_combos[draw_name] += weighted
-
-    # Look up actual hand-level action frequencies from simple_hand_counters
-    shc = player_info.get("simple_hand_counters", {})
-
-    # Convert to list format compatible with _compress_range
-    category_hands = {}
-    for cat_name, hands in cat_hands_raw.items():
-        hand_list = []
-        for hand_name, (combos, freq_sum) in hands.items():
-            # Use real freq so _compress_range shows mixed hands correctly
-            # e.g. AA all-in at 5% → "AA(5%)" instead of being grouped into "TT+"
-            freq = shc.get(hand_name, {}).get("actions_total_frequencies", {}).get(action_code, 1.0)
-            hand_list.append((hand_name, freq, combos))
-        hand_list.sort(key=lambda x: -x[2])
-        category_hands[cat_name] = hand_list
-
-    return category_hands, dict(draw_combos)
+        # Mixed frequencies are class-level counters, not sums over combos.
+        categories = {}
+        for category, counts in combos.items():
+            rows = [
+                (hand, counters.get(hand, {}).get("actions_total_frequencies", {}).get(code, 1.0), count)
+                for hand, count in counts.items()
+            ]
+            rows.sort(key=lambda row: -row[2])
+            categories[category] = rows
+        result[code] = categories, dict(draw_totals)
+    return result
 
 
 def format_range_by_action(spot_solution: dict, position: str) -> str:
@@ -621,48 +594,39 @@ def format_range_by_action(spot_solution: dict, position: str) -> str:
 
     lines = [f"【{position} 在 {street} {board} 的策略分佈】"]
 
-    has_categories = bool(spot_solution.get("hand_categories_range"))
+    categorized = _categorize_ranges(spot_solution, player_info, action_groups.keys() - {"F"})
 
     for code in sorted(action_groups.keys(), key=sort_key):
         group = action_groups[code]
         total = sum(x[2] for x in group)
         label = _action_label(code, spot_solution)
 
-        if has_categories and code != "F":
-            # Categorized output
-            cat_hands, draw_summary = _categorize_action_range(spot_solution, position, code)
-            lines.append(f"\n{label}（{total:.0f} combos）:")
+        lines.append(f"\n{label}（{total:.0f} combos）:")
+        cat_hands, draw_summary = categorized.get(code, ({}, {}))
+        if not cat_hands:
+            lines.append(f"  {_compress_range(group)}")
+            continue
 
-            if cat_hands:
-                for cat_name in _HAND_CATEGORY_ORDER:
-                    if cat_name not in cat_hands:
-                        continue
-                    hands = cat_hands[cat_name]
-                    cat_total = sum(h[2] for h in hands)
-                    if cat_total < 0.5:
-                        continue
-                    pct = cat_total / total * 100 if total else 0
-                    cat_label = _HAND_CATEGORY_LABELS.get(cat_name, cat_name)
-                    compressed = _compress_range(hands)
-                    lines.append(f"  {cat_label} ({cat_total:.0f} combos, {pct:.0f}%): {compressed}")
+        for cat_name in _HAND_CATEGORY_ORDER:
+            if cat_name not in cat_hands:
+                continue
+            hands = cat_hands[cat_name]
+            cat_total = sum(h[2] for h in hands)
+            if cat_total < 0.5:
+                continue
+            pct = cat_total / total * 100 if total else 0
+            cat_label = _HAND_CATEGORY_LABELS.get(cat_name, cat_name)
+            compressed = _compress_range(hands)
+            lines.append(f"  {cat_label} ({cat_total:.0f} combos, {pct:.0f}%): {compressed}")
 
-                # Draw summary (one line)
-                draw_parts = []
-                for dn in _DRAW_CATEGORY_ORDER:
-                    if dn in draw_summary and draw_summary[dn] > 0.5:
-                        dl = _DRAW_CATEGORY_LABELS[dn]
-                        draw_parts.append(f"{dl} {draw_summary[dn]:.0f}")
-                if draw_parts:
-                    lines.append(f"  (聽牌: {', '.join(draw_parts)} combos)")
-            else:
-                # Fallback to flat compressed range
-                compressed = _compress_range(group)
-                lines.append(f"  {compressed}")
-        else:
-            # Fold or no categories: flat compressed range
-            compressed = _compress_range(group)
-            lines.append(f"\n{label}（{total:.0f} combos）:")
-            lines.append(f"  {compressed}")
+        # Draw summary (one line)
+        draw_parts = []
+        for dn in _DRAW_CATEGORY_ORDER:
+            if dn in draw_summary and draw_summary[dn] > 0.5:
+                dl = _DRAW_CATEGORY_LABELS[dn]
+                draw_parts.append(f"{dl} {draw_summary[dn]:.0f}")
+        if draw_parts:
+            lines.append(f"  (聽牌: {', '.join(draw_parts)} combos)")
 
     if any("~" in line for line in lines):
         lines.append("\n(~ = 該組已併入 >90% 高頻手牌，非 100% 純頻)")

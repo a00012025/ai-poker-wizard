@@ -94,127 +94,35 @@ def test_selected_groups_survive_global_url_default_upgrade():
 
 
 @pytest.mark.integration
-def test_queue_merge_rebuilds_range_from_all_merged_source_hands():
+@pytest.mark.parametrize("existing", [False, True])
+def test_queue_persists_range_from_all_sources(monkeypatch, existing):
     import asyncio
+    from unittest.mock import AsyncMock
     import queue_feed as qf
-    from gtow_trainer_url import build_drill_url
 
-    existing = {"hand_id": "old", "street": "preflop", "decision_idx": 0,
-                "ev_loss_bb": 1.0}
-    incoming = {"hand_id": "new", "street": "preflop", "decision_idx": 0,
-                "ev_loss_bb": 2.0}
-    rebuilds = []
+    def source(hand):
+        return dict(hand_id=hand, street="preflop", decision_idx=0, ev_loss_bb=1.0)
 
-    class Conn:
-        def __init__(self):
-            self.execs = []
-
-        async def fetchrow(self, _sql, *_args):
-            return {"id": 7, "source_hands": [existing], "n_sources": 1,
-                    "total_ev_loss_bb": 1.0}
-
-        async def execute(self, sql, *args):
-            self.execs.append((sql, args))
-
-    async def normalize(_conn, entries):
-        return entries
-
-    async def decisions(_conn, entries):
-        return [{"spot_leaf": "BB_vsRaiseCall_vEP_OOP",
-                 "spot_category": "vsRaiseCall", "eff_stack": "short"}
-                for _ in entries]
-
-    async def rebuild(_conn, entries, depths=None, **_kwargs):
-        rebuilds.append((entries, depths))
-        from gtow_trainer_url import with_trainer_hand_groups
-        return with_trainer_hand_groups(build_drill_url(
-            "vsRaiseCall", "preflop", 20, ["BB"], depths=depths),
-            ["AA", "KK", "QQ", "AKs", "JJ"])
-
-    old_normalize = qf.normalize_source_entries
-    old_decisions = qf._source_decisions
-    old_rebuild = qf.queue_drill_url_from_sources
-    qf.normalize_source_entries = normalize
-    qf._source_decisions = decisions
-    qf.queue_drill_url_from_sources = rebuild
-    try:
-        conn = Conn()
-        result = asyncio.run(qf.enqueue_one(conn, {
-            "kind": "drill", "spot_leaf": "BB_vsRaiseCall_vEP_OOP",
-            "spot_category": "vsRaiseCall", "label": "old",
-            "drill_url": build_drill_url(
-                "vsRaiseCall", "preflop", 20, ["BB"], depths=[10, 12, 14, 17, 20]),
-            "depth_scope": "short", "source_hands": [incoming],
-            "total_ev_loss_bb": 2.0,
-        }))
-    finally:
-        qf.normalize_source_entries = old_normalize
-        qf._source_decisions = old_decisions
-        qf.queue_drill_url_from_sources = old_rebuild
-
-    assert result == "merged"
-    assert rebuilds[0][0] == [existing, incoming]
-    assert rebuilds[0][1] == [10, 12, 14, 17, 20, 25]
-    assert "fh_groups=AA%2CKK%2CQQ%2CAKs%2CJJ" in conn.execs[0][1][4]
-
-
-@pytest.mark.integration
-def test_queue_insert_persists_the_dynamic_source_range():
-    import asyncio
-    import queue_feed as qf
-    from gtow_trainer_url import build_drill_url, with_trainer_hand_groups
-
-    source = {"hand_id": "new", "street": "preflop", "decision_idx": 0,
-              "ev_loss_bb": 2.0}
-
-    class Conn:
-        def __init__(self):
-            self.execs = []
-
-        async def fetchrow(self, _sql, *_args):
-            return None
-
-        async def execute(self, sql, *args):
-            self.execs.append((sql, args))
-
-    async def normalize(_conn, entries):
-        return entries
-
-    async def decisions(_conn, entries):
-        return [{"spot_leaf": "BB_RFI", "spot_category": "RFI",
-                 "eff_stack": "short"} for _ in entries]
-
-    async def rebuild(_conn, _entries, depths=None, **_kwargs):
-        return with_trainer_hand_groups(
-            build_drill_url("RFI", "preflop", 20, ["BB"], depths=depths),
-            ["AA", "KK", "QQ", "AKs", "JJ"])
-
-    old_normalize = qf.normalize_source_entries
-    old_decisions = qf._source_decisions
-    old_rebuild = qf.queue_drill_url_from_sources
-    qf.normalize_source_entries = normalize
-    qf._source_decisions = decisions
-    qf.queue_drill_url_from_sources = rebuild
-    try:
-        conn = Conn()
-        result = asyncio.run(qf.enqueue_one(conn, {
-            "kind": "drill", "spot_leaf": "BB_RFI", "spot_category": "RFI",
-            "label": "old", "drill_url": build_drill_url(
-                "RFI", "preflop", 20, ["BB"], depths=[10, 12, 14, 17, 20]),
-            "depth_scope": "short", "source_hands": [source],
-            "total_ev_loss_bb": 2.0,
-        }))
-    finally:
-        qf.normalize_source_entries = old_normalize
-        qf._source_decisions = old_decisions
-        qf.queue_drill_url_from_sources = old_rebuild
-
-    assert result == "inserted"
-    assert "fh_groups=AA%2CKK%2CQQ%2CAKs%2CJJ" in conn.execs[0][1][3]
+    conn = AsyncMock()
+    conn.fetch.return_value = [dict(gtow_hand_id="new", street="preflop", decision_idx=0,
+                                    spot_leaf="BB_RFI", spot_category="RFI", eff_stack="short")]
+    conn.fetchrow.return_value = (dict(id=7, source_hands=[source("old")], n_sources=1)
+                                  if existing else None)
+    rebuild = AsyncMock(return_value="https://trainer/?fh_groups=AA%2CKK")
+    monkeypatch.setattr(qf, "queue_drill_url_from_sources", rebuild)
+    result = asyncio.run(qf.enqueue_one(conn, dict(
+        spot_leaf="BB_RFI", spot_category="RFI", depth_scope="short",
+        source_hands=[source("new")], total_ev_loss_bb=1.0,
+    )))
+    assert result == ("merged" if existing else "inserted")
+    expected = [source("old"), source("new")] if existing else [source("new")]
+    assert [e["hand_id"] for e in rebuild.await_args.args[1]] == [e["hand_id"] for e in expected]
+    assert rebuild.await_args.kwargs["depths"] == [10, 12, 14, 17, 20, 25]
+    assert conn.execute.await_args.args[5 if existing else 4] == rebuild.return_value
 
 
 def test_queue_url_applies_solver_selected_groups_and_source_mistake():
-    from queue_feed import queue_drill_url_for_decisions
+    from queue_solver import queue_drill_url_for_decisions
 
     decision = {
         "gtow_hand_id": "h1", "street": "preflop", "decision_idx": 0,
@@ -240,7 +148,7 @@ def test_queue_url_applies_solver_selected_groups_and_source_mistake():
 
 
 def test_unexpected_dynamic_range_error_does_not_publish_full_range_url():
-    from queue_feed import queue_drill_url_for_decisions
+    from queue_solver import queue_drill_url_for_decisions
 
     url = queue_drill_url_for_decisions(
         [{
@@ -259,7 +167,7 @@ def test_user_bound_solver_credentials_are_always_cleared():
     from types import SimpleNamespace
     import gto_api
     import gto_credentials
-    from queue_feed import queue_drill_url_for_decisions
+    from queue_solver import queue_drill_url_for_decisions
 
     events = []
     old_get = gto_credentials.get_user_credentials
@@ -293,7 +201,7 @@ def test_user_bound_solver_credentials_are_always_cleared():
 
 def test_user_credential_failure_does_not_replace_a_working_drill():
     import gto_credentials
-    from queue_feed import queue_drill_url_for_decisions
+    from queue_solver import queue_drill_url_for_decisions
 
     old_get = gto_credentials.get_user_credentials
     gto_credentials.get_user_credentials = lambda *_args, **_kwargs: (
@@ -356,7 +264,7 @@ def test_custom_preflop_url_can_cover_the_full_stack_band():
 
 def test_custom_preflop_queue_uses_every_valid_depth_in_the_band():
     import gtow_custom_url
-    from queue_feed import queue_drill_url_for_decisions
+    from queue_solver import queue_drill_url_for_decisions
 
     seen_depths = []
     built_depths = []
@@ -412,7 +320,7 @@ def test_custom_preflop_queue_uses_every_valid_depth_in_the_band():
 
 def test_icm_exact_preflop_queue_remains_single_depth():
     import gtow_custom_url
-    from queue_feed import queue_drill_url_for_decisions
+    from queue_solver import queue_drill_url_for_decisions
 
     seen_depths = []
     built_depths = []
@@ -452,7 +360,7 @@ def test_icm_exact_preflop_queue_remains_single_depth():
 
 def test_postflop_custom_drill_keeps_full_starting_hand_range():
     import gtow_custom_url
-    import queue_feed as qf
+    import queue_solver as qf
     from gtow_trainer_url import ALL_TRAINER_GROUPS, build_drill_url
 
     old_builder = gtow_custom_url.build_custom_spot_url

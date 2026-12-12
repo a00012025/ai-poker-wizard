@@ -235,7 +235,7 @@ def drill_url_for_item(row: dict, depths: list[int], samples,
     if url or not samples:
         return url
     if exact_builder is None:
-        from queue_feed import queue_drill_url_for_decision
+        from queue_solver import queue_drill_url_for_decision
         exact_builder = queue_drill_url_for_decision
     try:
         return exact_builder(dict(samples[0]))
@@ -308,7 +308,7 @@ async def enrich_drill_ranges(items: list[dict], *, conn=None,
                         required_hands=required))
             else:
                 if exact_loader is None:
-                    from queue_feed import queue_drill_urls_from_sources
+                    from queue_solver import queue_drill_urls_from_sources
                     loader = queue_drill_urls_from_sources
                 else:
                     loader = exact_loader
