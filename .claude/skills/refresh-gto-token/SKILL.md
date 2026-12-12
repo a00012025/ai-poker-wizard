@@ -1,30 +1,22 @@
 ---
 name: refresh-gto-token
-description: Refresh the owner's GTO Wizard DB token after expiry/FORCED_LOGOUT. Use for "更新 GTO token", "refresh gto token", "GTO Wizard 過期", or login tasks.
+description: Restore the owner's GTO Wizard browser session and sync to Supabase after expiry or FORCED_LOGOUT.
 user_invocable: true
 ---
 
-# Refresh GTO Wizard Owner Token
+# Restore GTOW access
 
-The database is the only refresh-token store. Never create a local token file.
+1. Use the owner's usual Chrome profile. If logged out, let the owner sign in at
+   https://app.gtowizard.com/login. Avoid creating a competing session.
+2. Open the paired extension and click **立即同步目前 GTOW token**. Verify the sync
+   timestamp and retry the original operation. For DB checks use `db-query` and
+   inspect only `gto_session_observed_at`, `gto_access_token_exp` and
+   `gto_access_token_source` for the intended user.
+3. If sync is unavailable, the owner can use the private bot command
+   `/settoken <refresh>` as fallback. Never put credentials in files, group chats,
+   logs or shell history.
 
-## Process
-
-1. Open the normal system Chrome at `https://app.gtowizard.com/login` and let
-   the owner complete login. A fresh login clears the stale/FORCED_LOGOUT
-   session state.
-2. Open the AI Poker Wizard extension and click **立即同步目前 GTOW token**.
-   Manual sync force-overrides the DB stale-iat guard because the currently
-   logged-in browser token is authoritative.
-3. Verify the owner DB token can mint access without printing either secret:
-
-   ```bash
-   python scripts/gto_token.py
-   ```
-
-   Expected: `OK: owner DB token minted access (length=...)`.
-4. If extension sync is unavailable, use the bot's private `/settoken <refresh>`
-   flow. Never paste a token in a group, logs, source files, or shell history.
-
-The owner is resolved through `OWNER_CHAT_ID`; without it, resolution succeeds
-only when exactly one active user exists.
+The extension syncs access, refresh, expiry and GWCLIENTID. Production uses browser
+access until expiry. On a 401 before expiry, check for a newer session and resync.
+Running `scripts/gto_token.py` actively mints legacy access and cannot verify the
+browser session. Owner CLI fallback uses `OWNER_CHAT_ID` or the sole active user.

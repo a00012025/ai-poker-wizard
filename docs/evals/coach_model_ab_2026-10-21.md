@@ -1,10 +1,8 @@
 # Initial coach model A/B — 2026-10-21
 
-## Decision
+## Historical decision
 
-Use `gpt-6-astra` at `reasoning.effort=low` as the default initial coach
-narrator. Keep `OPENAI_COACH_MODEL` and `OPENAI_COACH_REASONING_EFFORT` as
-operator overrides. Do not deploy until the PR is reviewed.
+The experiment selected `gpt-6-astra` at low reasoning effort for initial coaching. See [the configuration test](../../scripts/regression_tests/test_coach_model_defaults.py) for current defaults.
 
 ## Method
 

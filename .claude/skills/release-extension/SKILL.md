@@ -1,101 +1,31 @@
 ---
 name: release-extension
-description: Use when the Chrome extension (chrome-extension/) changed and needs to ship — packaging a new build and publishing it as a GitHub release for users to download or reload. Triggers on "發 extension release", "extension 新版本", "publish extension", "package extension", "ext-v", "extension release", "更新 extension".
+description: Package and publish a Chrome extension GitHub release after an extension change or explicit release request.
 ---
 
-# Release the Chrome Extension
+# Release the Chrome extension
 
-The extension is distributed **as a GitHub release** (tag `ext-vX.Y.Z`), NOT via the
-Chrome Web Store. `manifest.json` has **no `update_url`**, so users do not auto-update —
-they download the zip from the release (or reload the unpacked folder). Every user-facing
-extension change therefore needs a fresh release, or users stay on the old build.
-
-This is separate from `bash scripts/deploy.sh` (bot + edge function + DB). The `deploy` skill
-must invoke this workflow whenever `chrome-extension/` differs from the latest `ext-v*` tag.
-If a change touches both, deploy the backend first (so new edge-function routes exist), then
-release the extension before declaring the deploy complete.
-
-## When to Use
-
-- After merging any change under `chrome-extension/` that users should get.
-- Right after `deploy` when the extension side of a feature also changed (e.g. the ingest
-  trigger button — backend route + extension button ship together).
-- **Not** for backend-only changes (bot, edge function, migrations) — use `deploy`.
-
-## Steps
-
-### 1. Bump the manifest version (if not already bumped in the merged PR)
-
-`chrome-extension/manifest.json` → `"version"` must be a **new** semver higher than the
-latest `ext-v*` release. Package + release use this value verbatim for the zip name and tag.
+A deploy request with an extension diff includes the matching release. Deploy any
+backend changes first. Use the clean merged commit. Compare `chrome-extension/manifest.json`
+against the latest published `ext-v*` tag (see `deploy`). If needed, bump the semver
+through a worktree PR first. Never reuse a published tag.
 
 ```bash
-grep '"version"' chrome-extension/manifest.json
-gh release list | head -3          # confirm it's higher than the latest ext-v*
-```
-
-If it still matches the latest release, bump it (patch for fixes, minor for features),
-commit, and push before releasing — a duplicate tag will fail.
-
-### 2. Package the zip
-
-```bash
+VERSION=$(jq -er .version chrome-extension/manifest.json)
 bash scripts/package_extension.sh
+ZIP="dist/ai-poker-wizard-gtow-sync-v${VERSION}.zip"
+unzip -t "$ZIP"
 ```
 
-Prints the output path: `dist/ai-poker-wizard-gtow-sync-v${VERSION}.zip`. The script
-validates that every required file exists (manifest, JS, popup, README, all four icons)
-and fails loudly if one is missing — do not hand-zip around a failure.
-
-### 3. Publish the GitHub release
-
-An explicit request to deploy changes that include an extension diff authorizes this matching
-release; do not ask for a redundant second confirmation. For a standalone release request,
-the request itself is also authorization. Ask only when the intended version or release scope
-is genuinely ambiguous.
+Fix packaging failures at the source. Set `NOTES` in Traditional Chinese based on the
+extension diff. Include 新功能, 安裝方式 and token privacy. Users download and unzip,
+then open `chrome://extensions`, enable developer mode and load the unpacked folder.
+Existing users reload after replacing the files. There is no automatic update.
 
 ```bash
-gh release create ext-v${VERSION} \
-  "dist/ai-poker-wizard-gtow-sync-v${VERSION}.zip" \
-  --title "AI Poker Wizard GTOW 自動同步 Extension v${VERSION}" \
-  --notes "$NOTES"
+gh release create "ext-v$VERSION" "$ZIP" --target "$(git rev-parse HEAD)" \
+  --title "AI Poker Wizard GTOW 自動同步 Extension v$VERSION" --notes "${NOTES:?Missing notes}"
+gh release view "ext-v$VERSION" --json tagName,body,assets
 ```
 
-Tag convention: **`ext-vX.Y.Z`** (matches the manifest version). Asset: the packaged zip.
-
-Release notes follow the prior release's shape (`gh release view ext-v2.0.0` for the
-template) — Traditional Chinese, sections: `## 新功能` (what changed, derived from
-`git diff --stat ext-v<prev>..HEAD -- chrome-extension/` + the popup/manifest text) and
-`## 安裝方式` (download → `chrome://extensions` → 開發人員模式 → 載入未封裝項目; existing
-users can just hit reload). Close with the token-privacy line.
-
-### 4. Verify
-
-```bash
-gh release view ext-v${VERSION}          # asset attached, notes render
-```
-
-Then tell the user how to update: reload the unpacked extension at `chrome://extensions`
-(fastest for the owner) or download+unzip the new asset.
-
-## Quick Reference
-
-| Item | Value |
-|------|-------|
-| Tag format | `ext-vX.Y.Z` (= manifest `version`) |
-| Zip | `dist/ai-poker-wizard-gtow-sync-v${VERSION}.zip` |
-| Package script | `scripts/package_extension.sh` |
-| Prior release (notes template) | `gh release view ext-v2.0.0` |
-| Auto-update? | No `update_url` — manual download/reload |
-
-## Common Mistakes
-
-- **Deploying the backend and forgetting the extension.** The deploy is incomplete while
-  `git diff <latest-ext-tag>..HEAD -- chrome-extension/` is non-empty and no newer `ext-v*`
-  release exists.
-- **Reusing the current version.** `gh release create` fails on a duplicate tag; bump
-  `manifest.json` first.
-- **Asking twice after deploy authorization.** A deploy request covering extension changes
-  already authorizes the matching public extension release.
-- **Hand-editing the zip.** Let `package_extension.sh` build it so the required-file check
-  runs; a missing icon or JS file ships a broken extension.
+Verify the notes, zip name and nonzero size. Report the tag, asset URL and update steps.
