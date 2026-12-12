@@ -1905,6 +1905,7 @@ def _run_analysis(hand: dict) -> dict:
         player_stacks = hand.get("player_stacks")
         if player_stacks:
             icm_params = find_icm_params(
+                hero_index=hero_preflop_idx,
                 player_stacks=player_stacks,
                 pko=hand.get("pko", False),
                 tournament_size=hand.get("tournament_size", 1000),

@@ -7592,3 +7592,36 @@ def test_live_token_schema_still_rejects_zero_amounts(payload):
     from live_flow import LiveTokenizedHand
     with pytest.raises(ValidationError):
         LiveTokenizedHand.model_validate(payload)
+
+
+@pytest.mark.parametrize("surface", ["live", "coach", "review_url"])
+def test_live_c15e5dccf5_matches_same_hj_decision_across_surfaces(monkeypatch, surface):
+    """Reviewing the fold must preserve the actual 14bb actor facing LJ."""
+    import icm_modes
+    from analyze_hand import analyze_hand_full
+    from gtow_action_resolver import resolve_actions_for_deviation
+    from live_flow import _resolve_live_icm_params, parse_block
+
+    hand = parse_block(
+        "Icm stone bubble avg 17bb, Lj has 22bb hero hj has 14bb co has 20bb "
+        "Lj r2 hero hj fold AJo"
+    )
+
+    class Matched(Exception):
+        pass
+
+    def capture(**kwargs):
+        assert kwargs["player_stacks"] == [None, None, 22, 14, 20, None, None, None]
+        assert kwargs["average_stack_bb"] == 17
+        assert kwargs["preflop_actions"] == "F-F-R2"
+        assert kwargs["hero_index"] == 3
+        raise Matched
+
+    monkeypatch.setattr(icm_modes, "find_icm_params", capture)
+    with pytest.raises(Matched):
+        if surface == "live":
+            _resolve_live_icm_params(hand)
+        elif surface == "coach":
+            analyze_hand_full(hand)
+        else:
+            resolve_actions_for_deviation(hand, "preflop", 0)

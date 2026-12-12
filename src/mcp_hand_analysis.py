@@ -589,7 +589,13 @@ class HandAnalysisService:
                 "player_stacks": player_stacks,
             }
         try:
+            # The MCP action prefix ends immediately before the requested seat.
+            # A missing prefix or a later orbit cannot identify it by length.
+            actions = preflop_actions.split("-") if preflop_actions else []
+            hero_index = (len(actions) if actions and all(actions)
+                          and len(actions) < len(player_stacks) == table_size else None)
             params = self.icm_resolver(
+                hero_index=hero_index,
                 player_stacks=player_stacks, phase=phase, pko=pko,
                 tournament_size=tournament_size, players_remaining=players_remaining,
                 players_remaining_percent=players_remaining_percent,

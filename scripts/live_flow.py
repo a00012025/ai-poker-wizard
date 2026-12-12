@@ -2497,6 +2497,7 @@ def _resolve_live_icm_params(hand: dict) -> dict | None:
     from hh_parser import POSITION_ORDERS
     hero_idx = POSITION_ORDERS[players].index(hand["hero_position"])
     return find_icm_params(
+        hero_index=hero_idx if hand.get("player_stacks") else None,
         player_stacks=stacks,
         pko=hand.get("pko", False),
         tournament_size=hand.get("tournament_size", 1000),
