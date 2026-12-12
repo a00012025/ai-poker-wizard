@@ -2732,6 +2732,34 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver():
     assert_eq(preflop[0]["gametype"], "MTTGeneral_ICM8m1000PTPCT25")
 
 
+@pytest.mark.parametrize("hero,line,expected", [
+    ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
+    ("BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),
+    ("BB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
+    ("SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+    ("BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+])
+def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, expected):
+    from datetime import datetime, timezone
+    import hh_deviation_check as checker
+    from live_flow import build_hand_rows, grade_hand
+
+    calls = []
+    monkeypatch.setattr(checker, "_normalize_preflop_action", lambda code, *_: code)
+    monkeypatch.setattr(checker, "get_spot_solution", lambda **params: calls.append(params))
+    hand = {
+        "gametype": "MTTGeneral", "players_at_table": 8, "effective_bb": 14,
+        "hero_position": hero, "hero_hand": "AsKh", "preflop_actions": line,
+        "streets": [],
+    }
+    _, decisions = build_hand_rows(
+        hand, "live:tree:blinds", datetime(2026, 12, 6, tzinfo=timezone.utc),
+        "raw", grade_hand(hand),
+    )
+    assert calls[0]["gametype"] == expected
+    assert decisions[0]["gametype"] == expected
+
+
 def test_live_decision_metadata_reports_selected_solution_family():
     from datetime import datetime, timezone
     from live_flow import build_hand_rows

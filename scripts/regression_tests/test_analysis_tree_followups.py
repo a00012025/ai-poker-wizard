@@ -100,3 +100,52 @@ def test_icm_followup_keeps_icm_solution_family(monkeypatch):
     manager = _manager(_context("MTTGeneral_ICM8m1000PTFT", "20.125"))
     manager._execute_query_next_actions(1, {"street": "preflop", "effective_bb": 30})
     assert captured[-1]["gametype"] == "MTTGeneral_ICM8m1000PTFT"
+
+
+def test_h4061_depth_followup_uses_sb_decision_before_placeholder_folds(monkeypatch):
+    import gto_api
+
+    captured = []
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **params: captured.append(params))
+    monkeypatch.setattr(gto_api, "get_next_actions", lambda **params: (
+        captured.append(params) or {"next_actions": {"available_actions": []}}
+    ))
+    context = _context("MTTGeneral", 14.125, "F-F-F-F-F-F-F-F")
+    context["hero_position"] = "SB"
+    manager = _manager(context)
+    args = {"street": "preflop", "effective_bb": 20}
+    manager._execute_query_gto(1, args)
+    manager._execute_query_next_actions(1, args)
+    assert [(p["gametype"], p["preflop_actions"]) for p in captured] == [
+        ("MTTGeneral", "F-F-F-F-F-F"),
+        ("MTTGeneral", "F-F-F-F-F-F"),
+    ]
+
+
+def test_coach_standalone_blind_queries_use_solver_seats(monkeypatch):
+    import gto_api
+
+    calls = []
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **p: calls.append(p))
+
+    def next_actions(**params):
+        calls.append(params)
+        return {"next_actions": {"available_actions": [
+            {"action": {"code": "R2", "betsize": 2}},
+        ]}}
+
+    monkeypatch.setattr(gto_api, "get_next_actions", next_actions)
+    manager = _manager()
+    for seat, line, expected, game in [
+        ("SB", "", "F-F-F-F-F-F", "MTTGeneral"),
+        ("SB", "F-F-F-F-F-F", "F-F-F-F-F-F", "MTTGeneral"),
+        ("BB", "F-F-F-F-C", "F-F-F-F-F-F-C", "MTTGeneral"),
+        ("BB", "F-F-F-R2-F", "F-F-F-F-F-R2-F", "MTTMRonlyGeneral"),
+    ]:
+        args = {"street": "preflop", "effective_bb": 14, "num_players": 6,
+                "position": seat, "preflop_actions_override": line}
+        for query in (manager._execute_query_gto, manager._execute_query_next_actions):
+            query(1, args)
+            assert calls[-1]["preflop_actions"] == expected
+            assert {p["gametype"] for p in calls} == {game}
+            calls.clear()

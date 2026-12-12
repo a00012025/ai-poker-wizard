@@ -90,6 +90,9 @@ def test_btn_first_in_resolves_to_five_folds_and_queries_strategy():
 
 @pytest.mark.parametrize("spot,expected", [
     (SpotQuery(effective_bb=20, first_in_position="SB"), "MTTGeneral"),
+    (SpotQuery(effective_bb=14, preflop_actions="F-F-F-F-F-F-C"), "MTTGeneral"),
+    (SpotQuery(effective_bb=14, preflop_actions="F-F-F-F-F-F-R3"), "MTTGeneral"),
+    (SpotQuery(effective_bb=14, preflop_actions="F-F-F-F-F-R2-F"), "MTTMRonlyGeneral"),
     (SpotQuery(effective_bb=20, preflop_actions="F-F-F-F-F-F"), "MTTGeneral"),
     (SpotQuery(effective_bb=20, preflop_actions="F-F-F-F-F-R2-F-C", board="AsKd2h"),
      "MTTMRonlyGeneral"),
@@ -445,7 +448,13 @@ def test_postflop_chart_labels_suit_aggregation_and_missing_node(monkeypatch):
     assert absent["status"] == "no_solution"
 
 
-def test_advance_solver_node_uses_advertised_size_and_returns_queryable_spot():
+@pytest.mark.parametrize("choice,line,tree,approximate", [
+    ({"bet_size_bb": 2.1}, "F-F-F-F-F-R2", "MTTMRonlyGeneral", True),
+    ({"action_code": "F"}, "F-F-F-F-F-F", "MTTGeneral", False),
+])
+def test_advance_solver_node_uses_advertised_size_and_returns_queryable_spot(
+    choice, line, tree, approximate,
+):
     from mcp.server.auth.provider import AccessToken, TokenVerifier
     from starlette.testclient import TestClient
     from src.post_session_mcp import build_server
@@ -472,13 +481,13 @@ def test_advance_solver_node_uses_advertised_size_and_returns_queryable_spot():
         }, json={"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
             "name": "advance_solver_node", "arguments": {
                 "spot": {"effective_bb": 20, "first_in_position": "BTN"},
-                "street": "preflop", "bet_size_bb": 2.1}}}).json()
+                "street": "preflop", **choice}}}).json()
     result = response["result"]["structuredContent"]
     assert result["status"] == "ok"
-    assert result["spot"]["preflop_actions"] == "F-F-F-F-F-R2"
-    assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
+    assert result["spot"]["preflop_actions"] == line
+    assert result["spot"]["gametype"] == tree
     assert result["spot"]["first_in_position"] is None
-    assert result["sizing_approximation"] is True
+    assert result["sizing_approximation"] is approximate
 
 
 def test_advance_solver_node_rejects_street_mismatch_before_provider_call():
@@ -528,6 +537,7 @@ def test_normalize_preflop_node_maps_short_table_first_in_to_solver_tree():
     assert result["status"] == "ok"
     assert result["spot"]["preflop_actions"] == "F-F-F-F-F"
     assert result["solver_position"] == "BTN"
+    assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
     assert result["padded_leading_folds"] == 2
 
 

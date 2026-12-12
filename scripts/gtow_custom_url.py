@@ -140,8 +140,7 @@ def classify_board(board: str) -> dict[str, str]:
 from urllib.parse import quote, urlencode
 
 from gtow_trainer_url import (_TRAINER_UI_DEFAULTS, _BASE_URL,
-                              _format_depth, trainer_solution_defaults,
-                              trainer_gametype_for_spot)
+                              _format_depth, trainer_solution_defaults)
 
 _CUSTOM_DIALOGS = "trainer-advanced-filter-dialog_namespace-tra/alpha_tmpNamespace-tmp/primary"
 
@@ -183,18 +182,17 @@ def _validate_action_sequence(name: str, sequence: str) -> None:
 
 def trainer_source_hand(hand_data: dict) -> dict:
     """Select the practice tree before action replay, retaining SB-open lines."""
-    from gto_api import nearest_depth
-    from position_constants import CASH_POSITION_ORDERS
+    from solver_tree_policy import select_mtt_analysis_gametype
 
     game = hand_data.get("gametype") or "MTTGeneral"
     if game not in ("MTTGeneral", "MTTMRonlyGeneral") or hand_data.get("tournament_type") == "icm":
         return hand_data
-    positions = CASH_POSITION_ORDERS.get(int(hand_data.get("players_at_table") or 8), [])
-    tokens = str(hand_data.get("preflop_actions") or "").split("-")
-    first = next((i for i, token in enumerate(tokens) if token and token != "F"), None)
-    sb_open = first is not None and first < len(positions) and positions[first] == "SB"
-    depth = int(float(nearest_depth(float(hand_data.get("effective_bb") or 30))))
-    game = trainer_gametype_for_spot(game, [depth], sb_open=sb_open)
+    game = select_mtt_analysis_gametype(
+        game, float(hand_data.get("effective_bb") or 30),
+        preflop_actions=hand_data.get("preflop_actions") or "",
+        first_in_position=hand_data.get("hero_position"),
+        players_at_table=int(hand_data.get("players_at_table") or 8),
+    )
     return {**hand_data, "gametype": game}
 
 

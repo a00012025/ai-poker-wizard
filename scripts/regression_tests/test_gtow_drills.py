@@ -108,7 +108,10 @@ def test_repo_trainer_urls_pin_the_gtow_injected_169_group_default():
                           opponent_positions=["SB"], depths=[20, 25])
     settings = settings_from_trainer_url(url)
     assert_eq(len(settings["fh_groups"].split(",")), 169)
-    assert_eq(settings["gmff_variant"], "no_limps")
+    assert_eq(settings["gmff_variant"], "with_limps")
+    btn_url = build_drill_url("vsOpen", "preflop", 20, ["BB"],
+                              opponent_positions=["BTN"], depths=[20, 25])
+    assert_eq(settings_from_trainer_url(btn_url)["gmff_variant"], "no_limps")
 
 
 def test_mtt_limp_variant_is_part_of_drill_identity():

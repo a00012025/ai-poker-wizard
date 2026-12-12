@@ -357,7 +357,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
                               action_code=action_code, bet_size_bb=bet_size_bb,
                               pot_fraction=pot_fraction)
         if result["status"] == "ok":
-            result["spot"] = SpotQuery.model_validate(result["spot"]).model_dump()
+            result["spot"] = SpotQuery.model_validate(result["spot"]).navigation_spot()
         return result
 
     @server.tool(annotations=read_only, structured_output=True)
@@ -385,7 +385,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
                              preflop_actions=mapped["preflop_actions"])
         except (KeyError, ValueError) as exc:
             return {"status": "invalid_input", "reason": str(exc)}
-        return {"status": "ok", "spot": spot.model_dump(), **mapped}
+        return {"status": "ok", "spot": spot.navigation_spot(), **mapped}
 
     @server.tool(annotations=read_only, structured_output=True)
     async def parse_hand_text(

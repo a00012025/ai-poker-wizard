@@ -70,6 +70,14 @@ class SpotQuery(BaseModel):
             raise ValueError("action prefix extends beyond the board")
         return self
 
+    def navigation_spot(self) -> dict:
+        """Report the destination tree after padding seats or advancing a branch."""
+        spot = self.model_dump()
+        if self.gametype in {"MTTGeneral", "MTTMRonlyGeneral"}:
+            params, _ = self.provider_params()
+            spot["gametype"] = params["gametype"]
+        return spot
+
     def provider_params(self) -> tuple[dict, float]:
         from gto_api import nearest_cash_depth, nearest_depth
         from solver_tree_policy import select_mtt_analysis_gametype

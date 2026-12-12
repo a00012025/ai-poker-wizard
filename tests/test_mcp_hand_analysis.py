@@ -536,3 +536,31 @@ def test_icm_resolution_targets_first_orbit_actor_only(prefix, expected):
     service.resolve_icm([None, None, 22, 14, 20, None, None, None], phase="stone bubble",
                         preflop_actions=prefix, average_stack_bb=17)
     assert seen.get("hero_index") == expected
+
+
+@pytest.mark.parametrize("position,line,tree", [
+    ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
+    ("BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),
+    ("BB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
+    ("SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+])
+def test_mcp_structured_and_followup_share_preflop_tree(monkeypatch, position, line, tree):
+    import analyze_hand
+    from src.mcp_live_gtow import SpotQuery
+
+    monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {
+        "next_actions": {"available_actions": []},
+    })
+    monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: None)
+    service = HandAnalysisService(session_runner=lambda _owner, call: call())
+    hand = {
+        "gametype": "MTTGeneral", "effective_bb": 14, "players_at_table": 8,
+        "hero_hand": "AsKh", "hero_position": position, "preflop_actions": line,
+        "streets": [],
+    }
+    result = service.analyze_structured("42", hand)
+    assert result["status"] == "ok", result
+    assert result["hero_spots"][0]["params"]["gametype"] == tree
+    decision = service.query_decision("42", hand, "preflop")
+    params, _ = SpotQuery.model_validate(decision["followup_spot"]).provider_params()
+    assert params["gametype"] == tree

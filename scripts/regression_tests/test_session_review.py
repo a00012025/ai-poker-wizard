@@ -947,3 +947,57 @@ def test_image_message_uses_public_parsed_hand_boundaries():
     assert_in("已解析的穩定手牌資料", coach_call[3]["source_instruction"])
     assert_eq(coach_call[3]["user_id"], 20)
     assert_eq(coach_call[3]["refresh_token"], "refresh")
+
+
+@pytest.mark.parametrize("source,hero,line,expected", [
+    ("text", "SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
+    ("image", "SB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
+    ("text", "BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),
+    ("image", "BB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
+    ("text", "SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+    ("image", "BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+])
+def test_text_and_image_pass_selected_solver_tree_to_coach(
+    monkeypatch, source, hero, line, expected,
+):
+    from unittest.mock import AsyncMock
+    import analyze_hand
+    import gto_api
+    from gemini_session import GeminiSessionManager
+
+    manager = GeminiSessionManager.__new__(GeminiSessionManager)
+    manager._logger = logging.getLogger("test")
+    manager.db = None
+    manager.parse_model = manager.image_parse_model = "test"
+    manager.hand_contexts = {}
+    manager.pending_images = {}
+    manager._setup_user_token = lambda *_: None
+    manager._save_snapshot = manager._update_snapshot_coaching = AsyncMock()
+    manager.extract_deviations = manager._save_usage = AsyncMock()
+    manager.coach_parsed_hand = AsyncMock(return_value="coach")
+    is_range = source == "text" and line == "F-F-F-F-F-F-F-F"
+    hand = {
+        "gametype": "MTTGeneral", "players_at_table": 8, "effective_bb": 14,
+        "hero_position": hero, "hero_hand": "AA" if is_range else "AsKh",
+        "preflop_actions": line, "no_hero_hand": is_range, "streets": [],
+    }
+    manager._parse_hand = manager._parse_hand_from_image = AsyncMock(return_value=hand)
+    manager._reparse_if_rules_invalid = AsyncMock(return_value=hand)
+    queries = []
+    for adapter in (analyze_hand, gto_api):
+        monkeypatch.setattr(adapter, "get_spot_solution", lambda **p: queries.append(p))
+        monkeypatch.setattr(adapter, "get_next_actions", lambda **_: {
+            "next_actions": {"available_actions": []},
+        })
+
+    if source == "image":
+        asyncio.run(manager.send_image_message(10, b"image", refresh_token="test"))
+    else:
+        message = "有效14bb sb 入池範圍策略" if is_range else f"14bb {hero} AsKh {line}"
+        asyncio.run(manager.send_message(10, message, refresh_token="test"))
+
+    manager.coach_parsed_hand.assert_awaited_once()
+    context = manager.coach_parsed_hand.await_args.args[1]
+    assert queries[0]["gametype"] == expected
+    assert context["gametype"] == expected
+    assert context["hero_spots"][0]["params"]["gametype"] == expected
