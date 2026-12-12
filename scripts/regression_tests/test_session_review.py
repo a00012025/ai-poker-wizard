@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-from regression_tests.harness import assert_eq, assert_in, assert_not_in, assert_true
+
 
 import session_review as sr
 
@@ -90,13 +90,13 @@ def test_session_review_renders_normalized_utc_in_taipei_time():
     d["started_at"] = datetime(2026, 7, 20, 11, 0, tzinfo=timezone.utc)
     d["ended_at"] = datetime(2026, 7, 20, 13, 4, tzinfo=timezone.utc)
     html = sr.render_tg(d)["html"]
-    assert_in("7/20 19:00–21:04", html)
-    assert_not_in("7/20 11:00", html)
+    assert "7/20 19:00–21:04" in html
+    assert "7/20 11:00" not in html
 
 
 def test_session_review_action_line_shows_recommended_action():
-    assert_eq(sr.action_line("C", "F"), "Call→應Fold")
-    assert_eq(sr.action_line("R2.5", "C"), "Raise→應Call")
+    assert sr.action_line("C", "F") == "Call→應Fold"
+    assert sr.action_line("R2.5", "C") == "Raise→應Call"
 
 
 @pytest.mark.integration
@@ -130,8 +130,8 @@ def test_session_review_postflop_bet_not_raise_with_size():
             "hero_pos": "HJ", "boards": "Qs9s8c"})
     finally:
         sr._load_detail = old_loader
-    assert_in("Flop Q♠️9♠️8☘️: BB Check", ctx["street_line"])
-    assert_eq(ctx["action_line"], "Bet 33%→應Check")
+    assert "Flop Q♠️9♠️8☘️: BB Check" in ctx["street_line"]
+    assert ctx["action_line"] == "Bet 33%→應Check"
 
 
 @pytest.mark.integration
@@ -173,11 +173,11 @@ def test_session_review_turn_first_to_act_keeps_turn_card_and_action_line():
             "hero_pos": "BB", "boards": "6s5d4h5h"})
     finally:
         sr._load_detail = old_loader
-    assert_eq(ctx["street_lines"], [
+    assert ctx["street_lines"] == [
         "Flop 6♠️5🔷4♥️: Hero Check, LP Bet 33%, Hero Call",
         "Turn 5♥️: Hero 首動",
-    ])
-    assert_eq(ctx["action_line"], "Raise→應Check")
+    ]
+    assert ctx["action_line"] == "Raise→應Check"
 
 
 @pytest.mark.integration
@@ -230,21 +230,18 @@ def test_session_review_study_url_binds_user_token_and_fails_closed():
         gto_credentials.get_user_credentials = old_credentials
         gto_api.set_user_token = old_set
         gto_api.clear_user_token = old_clear
-    assert_in("/solutions?", link["url"])
-    assert_true(link["rare_line"])
-    assert_eq(calls, [("set", "access", "client", 123), ("clear",)])
-    assert_eq(missing, None)
+    assert "/solutions?" in link["url"]
+    assert link["rare_line"]
+    assert calls == [("set", "access", "client", 123), ("clear",)]
+    assert missing == None
 
 
 def test_session_review_compacts_preflop_history():
-    assert_eq(
-        sr._format_street_history("preflop", [
+    assert sr._format_street_history("preflop", [
             {"position": "UTG", "code": "F"},
             {"position": "LJ", "code": "F"},
-        ], "CO", ""),
-        "翻前: Fold to Hero")
-    assert_eq(
-        sr._format_street_history("preflop", [
+        ], "CO", "") == "翻前: Fold to Hero"
+    assert sr._format_street_history("preflop", [
             {"position": "UTG", "code": "F"},
             {"position": "UTG+1", "code": "F"},
             {"position": "LJ", "code": "F"},
@@ -252,51 +249,50 @@ def test_session_review_compacts_preflop_history():
             {"position": "CO", "code": "C"},
             {"position": "BTN", "code": "F"},
             {"position": "SB", "code": "F"},
-        ], "BB", ""),
-        "翻前: HJ Raise, CO Call")
+        ], "BB", "") == "翻前: HJ Raise, CO Call"
 
 
 def test_session_review_full_message():
-    assert_eq(sr.TOP_DECISIONS, 10)
-    assert_in("LIMIT 10", sr._TOP_DECISIONS_SQL)
+    assert sr.TOP_DECISIONS == 10
+    assert "LIMIT 10" in sr._TOP_DECISIONS_SQL
     out = sr.render_tg(_sample())
     html = out["html"]
     # header + span + core numbers
-    assert_in("這場復盤", html)
-    assert_in("7/14 20:14–23:47", html)
-    assert_in("283", html)          # hands
-    assert_in("1.9 bb/100", html)   # per100
-    assert_in("14.2 bb", html)      # total loss
+    assert "這場復盤" in html
+    assert "7/14 20:14–23:47" in html
+    assert "283" in html          # hands
+    assert "1.9 bb/100" in html   # per100
+    assert "14.2 bb" in html      # total loss
     # top spot + concrete decision rows surfaced
-    assert_in("EV Loss 最多的情境", html)
-    assert_in("turn OOP 面對下注", html)
-    assert_in("6.1 bb", html)
-    assert_in("最值得回看的 10 個決策", html)
-    assert_in("🔟 A10♠ BTN 有效 20bb｜vsOpen", html)
-    assert_in("Q☘️J☘️", html)
-    assert_in("HJ 有效 30bb", html)
-    assert_in("MP flat 後面對 squeeze", html)
-    assert_in("1️⃣ Q☘️J☘️ HJ 有效 30bb｜MP flat 後面對 squeeze", html)
-    assert_in("翻前: LJ Raise, HJ Call, BB Raise｜<b>Call→應Fold</b>", html)
-    assert_in("Call→應Fold", html)
-    assert_in("−<b>0.76bb</b>", html)
-    assert_in("GTO 只走 <b>0.87%</b>", html)
-    assert_in("EV loss 仍是這手的實際條件式損失", html)
-    assert_in("T♠️9♠️", html)
-    assert_in("Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call", html)
-    assert_in("Turn 5♠️: BB Check｜<b>Raise→應Call</b>", html)
+    assert "EV Loss 最多的情境" in html
+    assert "turn OOP 面對下注" in html
+    assert "6.1 bb" in html
+    assert "最值得回看的 10 個決策" in html
+    assert "🔟 A10♠ BTN 有效 20bb｜vsOpen" in html
+    assert "Q☘️J☘️" in html
+    assert "HJ 有效 30bb" in html
+    assert "MP flat 後面對 squeeze" in html
+    assert "1️⃣ Q☘️J☘️ HJ 有效 30bb｜MP flat 後面對 squeeze" in html
+    assert "翻前: LJ Raise, HJ Call, BB Raise｜<b>Call→應Fold</b>" in html
+    assert "Call→應Fold" in html
+    assert "−<b>0.76bb</b>" in html
+    assert "GTO 只走 <b>0.87%</b>" in html
+    assert "EV loss 仍是這手的實際條件式損失" in html
+    assert "T♠️9♠️" in html
+    assert "Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call" in html
+    assert "Turn 5♠️: BB Check｜<b>Raise→應Call</b>" in html
     # honesty caveat with session-scoped counts
-    assert_in("limp 6 手未計", html)
-    assert_in("3 個低信心未計", html)
+    assert "limp 6 手未計" in html
+    assert "3 個低信心未計" in html
 
 
 def test_session_review_no_trend_no_percentile():
     """North Star §2.1/§7-490: single session is descriptive, never a verdict,
     never a percentile baseline."""
     html = sr.render_tg(_sample())["html"]
-    assert_not_in("進步/退步", html)
-    assert_not_in("百分位", html)          # no percentile machinery
-    assert_not_in("比上週", html)          # no weekly trend comparison
+    assert "進步/退步" not in html
+    assert "百分位" not in html          # no percentile machinery
+    assert "比上週" not in html          # no weekly trend comparison
 
 
 def test_session_review_deliberate_enqueue_only():
@@ -304,27 +300,29 @@ def test_session_review_deliberate_enqueue_only():
     (§5.10); review link points at the exact hand (owner request)."""
     out = sr.render_tg(_sample())
     labels = [b["text"] for b in _all_buttons(out["buttons"])]
-    assert_true(not any("全部" in t for t in labels), f"unexpected batch button: {labels}")
-    assert_true(not any("略過" in t for t in labels), f"skip button must be gone: {labels}")
-    assert_true(any("排入佇列" in t for t in labels), "missing spot enqueue button")
-    assert_true(any("手牌" in t for t in labels), "missing exact-hand button")
-    assert_true(any("復盤" in t for t in labels), "missing GTOW Study review button")
-    assert_true(any("教練" in t for t in labels), "missing coach button")
-    assert_true(sum("排入佇列" in t for t in labels) >= 2, "missing enqueue buttons")
-    assert_true(not any("queue" in t for t in labels), "enqueue copy should be 統一中文")
-    assert_true(not any("🎯 練" in t for t in labels),
-                "decision drill buttons make Telegram reply_markup too large")
+    assert not any("全部" in t for t in labels), f"unexpected batch button: {labels}"
+    assert not any("略過" in t for t in labels), f"skip button must be gone: {labels}"
+    assert any("排入佇列" in t for t in labels), "missing spot enqueue button"
+    assert any("手牌" in t for t in labels), "missing exact-hand button"
+    assert any("復盤" in t for t in labels), "missing GTOW Study review button"
+    assert any("教練" in t for t in labels), "missing coach button"
+    assert sum("排入佇列" in t for t in labels) >= 2, "missing enqueue buttons"
+    assert not any("queue" in t for t in labels), "enqueue copy should be 統一中文"
+    assert not any("🎯 練" in t for t in labels), "decision drill buttons make Telegram reply_markup too large"
     hand_btns = [b for b in _all_buttons(out["buttons"]) if "手牌" in b["text"]]
-    assert_true(hand_btns and all("/analyze/" in b["url"] or b["url"].endswith(("/a", "/b", "/4", "/5", "/6", "/7", "/8", "/9", "/10"))
-                                  for b in hand_btns),
-                "hand buttons must retain exact Analyzer hand links")
+    assert hand_btns and all("/analyze/" in b["url"] or b["url"].endswith(("/a", "/b", "/4", "/5", "/6", "/7", "/8", "/9", "/10"))
+                                  for b in hand_btns), (
+        "hand buttons must retain exact Analyzer hand links"
+    )
     review_btns = [b for b in _all_buttons(out["buttons"]) if "復盤" in b["text"]]
-    assert_true(review_btns and all("/solutions?" in b["url"] for b in review_btns),
-                "review buttons must link directly to GTOW Study solutions")
+    assert review_btns and all("/solutions?" in b["url"] for b in review_btns), (
+        "review buttons must link directly to GTOW Study solutions"
+    )
     coach_btns = [b for b in _all_buttons(out["buttons"]) if "教練" in b["text"]]
-    assert_true(coach_btns and all(b.get("callback_data", "").startswith("src2:")
-                                   for b in coach_btns),
-                "coach buttons must use stable online-session callbacks")
+    assert coach_btns and all(b.get("callback_data", "").startswith("src2:")
+                                   for b in coach_btns), (
+        "coach buttons must use stable online-session callbacks"
+    )
 
 
 def test_session_review_callback_data_telegram_safe():
@@ -332,9 +330,8 @@ def test_session_review_callback_data_telegram_safe():
     for b in _all_buttons(out["buttons"]):
         cb = b.get("callback_data")
         if cb is not None:
-            assert_true(len(cb.encode()) <= 64, f"callback_data too long: {cb}")
-            assert_true(cb.split(":")[0] in {"srd2", "srv2", "src2"},
-                        f"bad callback: {cb}")
+            assert len(cb.encode()) <= 64, f"callback_data too long: {cb}"
+            assert cb.split(":")[0] in {"srd2", "srv2", "src2"}, f"bad callback: {cb}"
 
 
 def test_session_review_callback_key_survives_session_id_rebuild():
@@ -343,13 +340,14 @@ def test_session_review_callback_key_survives_session_id_rebuild():
     before = _sample()
     after = dict(before)
     after["session_id"] = 1409
-    assert_eq(sr.session_callback_key(before), sr.session_callback_key(after))
+    assert sr.session_callback_key(before) == sr.session_callback_key(after)
     out = sr.render_tg(before)
     callbacks = [b.get("callback_data") for b in _all_buttons(out["buttons"])
                  if b.get("callback_data")]
-    assert_true(callbacks, "session review has enqueue callbacks")
-    assert_true(all(":42:" not in cb for cb in callbacks),
-                f"volatile session id leaked into callbacks: {callbacks}")
+    assert callbacks, "session review has enqueue callbacks"
+    assert all(":42:" not in cb for cb in callbacks), (
+        f"volatile session id leaked into callbacks: {callbacks}"
+    )
 
 
 @pytest.mark.chat_contract
@@ -399,13 +397,13 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
 
     async def fake_resolve(_conn, key):
         events.append("resolve")
-        assert_eq(key, stable_key)
+        assert key == stable_key
         return session
 
     async def fake_compute(_conn, resolved, user_id=None):
         events.append("compute")
-        assert_eq(resolved, session)
-        assert_eq(user_id, 556028753)
+        assert resolved == session
+        assert user_id == 556028753
         raise StopAfterRebuild
 
     class Query:
@@ -526,14 +524,14 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
     out = asyncio.run(sr._decision_items(Conn(), 42, user_id=7))
     drill.assert_not_called()
 
-    assert_eq(len(calls), 1)
-    assert_eq(calls[0][1], (42,))
-    assert_in("JOIN ledger_hands h", calls[0][0])
-    assert_in("h.hero_hand", calls[0][0])
+    assert len(calls) == 1
+    assert calls[0][1] == (42,)
+    assert "JOIN ledger_hands h" in calls[0][0]
+    assert "h.hero_hand" in calls[0][0]
     assert out[0]["depth"] == 12.0
-    assert_eq(out[0]["combo"], "7🔷7☘️")
-    assert_eq(out[0]["drill_url"], None)
-    assert_eq(out[0]["enqueue_item"]["drill_url"], "https://example/analyze")
+    assert out[0]["combo"] == "7🔷7☘️"
+    assert out[0]["drill_url"] == None
+    assert out[0]["enqueue_item"]["drill_url"] == "https://example/analyze"
 
 
 @pytest.mark.integration
@@ -560,11 +558,11 @@ def test_session_review_parallelizes_independent_reads_for_runtime_pool():
                                      "n_lossy": 0})
 
     async def spots(_conn, _sid, user_id=None):
-        assert_eq(user_id, 7)
+        assert user_id == 7
         return await rendezvous([])
 
     async def decisions(_conn, _sid, user_id=None):
-        assert_eq(user_id, 7)
+        assert user_id == 7
         return await rendezvous([])
 
     old_spots, old_decisions = sr._spot_items, sr._decision_items
@@ -579,23 +577,22 @@ def test_session_review_parallelizes_independent_reads_for_runtime_pool():
     finally:
         sr._spot_items, sr._decision_items = old_spots, old_decisions
 
-    assert_eq(started, 4)
-    assert_eq(data["n_decisions"], 1)
+    assert started == 4
+    assert data["n_decisions"] == 1
 
 
 def test_session_review_auto_send_skips_clean_session():
     """Sync auto-append fires only when there's something to review (§7-11 依從):
     non-empty → push, clean/empty → stay silent (manual /review still works)."""
-    assert_true(sr.should_auto_send(_sample()), "non-empty session should auto-push")
-    assert_true(not sr.should_auto_send(_sample(empty=True)),
-                "clean session must NOT auto-push")
+    assert sr.should_auto_send(_sample()), "non-empty session should auto-push"
+    assert not sr.should_auto_send(_sample(empty=True)), "clean session must NOT auto-push"
 
 
 def test_session_review_empty_session():
     out = sr.render_tg(_sample(empty=True))
-    assert_in("沒有值得復盤的漏損", out["html"])
+    assert "沒有值得復盤的漏損" in out["html"]
     # nothing to enqueue, no skip button → no buttons at all
-    assert_eq(len(_all_buttons(out["buttons"])), 0)
+    assert len(_all_buttons(out["buttons"])) == 0
 
 def test_session_review_marks_hu_only_for_real_sb_bb_heads_up_pots():
     """HU means an actual SB-vs-BB heads-up spot, not merely two players left.
@@ -625,22 +622,22 @@ def test_session_review_marks_hu_only_for_real_sb_bb_heads_up_pots():
     btn_bb = {"game_analysis": {"game_points": [gp({"BTN", "BB"}, "BTN")]}}
     three_way = {"game_analysis": {"game_points": [gp({"CO", "BTN", "SB"}, "CO")]}}
 
-    assert_true(sr._is_real_hu_decision(
-        sb_bb, hero_pos="SB", target_street="flop", target_idx=0))
-    assert_true(not sr._is_real_hu_decision(
-        co_sb, hero_pos="CO", target_street="flop", target_idx=0))
-    assert_true(not sr._is_real_hu_decision(
-        btn_bb, hero_pos="BTN", target_street="flop", target_idx=0))
-    assert_true(not sr._is_real_hu_decision(
-        three_way, hero_pos="CO", target_street="flop", target_idx=0))
-    assert_eq(sr.hand_desc({
+    assert sr._is_real_hu_decision(
+        sb_bb, hero_pos="SB", target_street="flop", target_idx=0)
+    assert not sr._is_real_hu_decision(
+        co_sb, hero_pos="CO", target_street="flop", target_idx=0)
+    assert not sr._is_real_hu_decision(
+        btn_bb, hero_pos="BTN", target_street="flop", target_idx=0)
+    assert not sr._is_real_hu_decision(
+        three_way, hero_pos="CO", target_street="flop", target_idx=0)
+    assert sr.hand_desc({
         "spot_category": "flop", "spot_leaf": "flop:SRP:SBvBB:IP:vs_raise",
         "hero_cat": "SB", "villain_cat": "BB", "ip_oop": "IP", "hero_pos": "SB",
-    }, is_real_hu=True), "SRP（HU）｜Hero SB 對 BB，IP；翻牌 Hero 面對加注")
-    assert_eq(sr.hand_desc({
+    }, is_real_hu=True) == "SRP（HU）｜Hero SB 對 BB，IP；翻牌 Hero 面對加注"
+    assert sr.hand_desc({
         "spot_category": "flop", "spot_leaf": "flop:SRP:COvSB:IP:vs_raise",
         "hero_cat": "CO", "villain_cat": "SB", "ip_oop": "IP", "hero_pos": "CO",
-    }, is_real_hu=False), "SRP｜Hero CO 對 SB，IP；翻牌 Hero 面對加注")
+    }, is_real_hu=False) == "SRP｜Hero CO 對 SB，IP；翻牌 Hero 面對加注"
 
 
 def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():

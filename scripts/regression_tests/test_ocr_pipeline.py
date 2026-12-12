@@ -6,13 +6,7 @@ import os
 import subprocess
 import sys
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+from regression_tests.harness import REPO_ROOT
 
 import pytest
 
@@ -123,9 +117,9 @@ def test_ocr_focused_crop_recovers_missing_bb_amount():
         and "29" not in " ".join(t["text"] for t in g)
     )
     entry = _classify_group(target, preflop["region"])
-    assert_true(entry is not None, "target group should classify")
-    assert_eq(entry["action"], "Raise")
-    assert_eq(entry["size"], 5.0, "focused crop should recover the missing 5 BB")
+    assert entry is not None, "target group should classify"
+    assert entry["action"] == "Raise"
+    assert entry["size"] == 5.0, "focused crop should recover the missing 5 BB"
 
 
 def test_ocr_split_amount_group_attaches_to_previous_action():
@@ -147,8 +141,8 @@ def test_ocr_split_amount_group_attaches_to_previous_action():
     regions = detect_regions(image)
     preflop = parse_panel(regions["panel"])["columns"][1]["entries"]
     hero_raise = next(e for e in preflop if e.get("type") == "hero")
-    assert_eq(hero_raise["action"], "Raise")
-    assert_eq(hero_raise["size"], 2.0)
+    assert hero_raise["action"] == "Raise"
+    assert hero_raise["size"] == 2.0
 
 
 @pytest.mark.parametrize("stickers,expected", [
@@ -193,7 +187,7 @@ def test_resolve_allin_attribution_normal_line_untouched():
          "size": 5.0, "player_name": "V"},
     ]
     out = _resolve_allin_attribution(raw)
-    assert_eq(out, raw, "no all-in → resolver is a no-op")
+    assert out == raw, "no all-in → resolver is a no-op"
 
 
 def test_ocr_collapse_preflop_raise_jam():
@@ -222,8 +216,8 @@ def test_ocr_collapse_preflop_raise_jam():
         {"type": "opponent", "player_name": None, "action": "All-In", "position": "BTN", "size": None},
     ]
     out2 = _collapse_preflop_raise_jam(villain_jam)
-    assert_eq(len(out2), 2, "positioned jam is not an overlay — kept")
-    assert_eq(out2[0]["action"], "Raise", "opener raise left intact")
+    assert len(out2) == 2, "positioned jam is not an overlay — kept"
+    assert out2[0]["action"] == "Raise", "opener raise left intact"
 
     # Negative: a standalone jam with no preceding raise (first aggressor)
     # must not be folded into a fold entry.
@@ -232,8 +226,8 @@ def test_ocr_collapse_preflop_raise_jam():
         {"type": "hero", "player_name": None, "action": "All-In", "position": None, "size": None},
     ]
     out3 = _collapse_preflop_raise_jam(standalone)
-    assert_eq(len(out3), 2, "no preceding raise — jam kept")
-    assert_eq(out3[1]["action"], "All-In", "standalone jam preserved")
+    assert len(out3) == 2, "no preceding raise — jam kept"
+    assert out3[1]["action"] == "All-In", "standalone jam preserved"
 
 
 @pytest.mark.integration
@@ -290,10 +284,8 @@ def test_ocr_bails_when_raise_size_missing():
         {"name": "Flop", "pot": 16.6, "entries": []},
     ]
     hand, conf_parts, _diagnostics = _assemble_hand(table_result, columns)
-    assert_true(hand is None,
-                f"_assemble_hand should return None when a raise has no size; got {hand}")
-    assert_eq(conf_parts["ocr_confidence"], 0.0,
-              "ocr_confidence should be zeroed when a raise size is missing")
+    assert hand is None, f"_assemble_hand should return None when a raise has no size; got {hand}"
+    assert conf_parts["ocr_confidence"] == 0.0, "ocr_confidence should be zeroed when a raise size is missing"
 
 
 @pytest.mark.gtow
@@ -341,11 +333,9 @@ def test_multiway_simplification_remaps_dropped_opponent_bets():
     }
     text = analyze_hand_full(hand)["text"]
     flop_section = text.split("【Flop:")[1].split("==")[0]
-    assert_true("無 solver 數據" not in flop_section,
-                "Flop should have solver data after multiway remap")
+    assert "無 solver 數據" not in flop_section, "Flop should have solver data after multiway remap"
     turn_section = text.split("【Turn:")[1].split("==")[0]
-    assert_true("無 solver 數據" not in turn_section,
-                "Turn should have solver data after multiway remap")
+    assert "無 solver 數據" not in turn_section, "Turn should have solver data after multiway remap"
 
 
 def test_hero_pair_healthy_rejects_degenerate_geometry():
@@ -363,13 +353,14 @@ def test_hero_pair_healthy_rejects_degenerate_geometry():
     healthy = [np.zeros((120, 58, 3), np.uint8), np.zeros((120, 58, 3), np.uint8)]
     sliver = [np.zeros((41, 34, 3), np.uint8), np.zeros((41, 33, 3), np.uint8)]
     too_wide = [np.zeros((85, 140, 3), np.uint8), np.zeros((85, 80, 3), np.uint8)]
-    assert_true(table_parser._hero_pair_healthy(healthy),
-                "~120px square-ish pair must be healthy")
-    assert_true(not table_parser._hero_pair_healthy(sliver),
-                "41px sliver (WIN-sticker fragment / window clip) must be rejected")
-    assert_true(not table_parser._hero_pair_healthy(too_wide),
-                "merged flag/badge wide blob (ar>2.5) must be rejected")
-    assert_true(not table_parser._hero_pair_healthy([]), "empty pair not healthy")
+    assert table_parser._hero_pair_healthy(healthy), "~120px square-ish pair must be healthy"
+    assert not table_parser._hero_pair_healthy(sliver), (
+        "41px sliver (WIN-sticker fragment / window clip) must be rejected"
+    )
+    assert not table_parser._hero_pair_healthy(too_wide), (
+        "merged flag/badge wide blob (ar>2.5) must be rejected"
+    )
+    assert not table_parser._hero_pair_healthy([]), "empty pair not healthy"
 
 
 def test_find_hero_cards_confidence_gated_three_stage():
@@ -384,7 +375,7 @@ def test_find_hero_cards_confidence_gated_three_stage():
     full image + divider_y because hero pairs are often clipped by the divider.
     """
     from ocr import table_parser
-    assert_true(table_parser.HERO_RELOCATE_CONF > 0)
+    assert table_parser.HERO_RELOCATE_CONF > 0
 
 
 def test_locate_hero_white_recovers_win_sticker_pair():
@@ -404,9 +395,8 @@ def test_locate_hero_white_recovers_win_sticker_pair():
     table[248:356, 152:200] = (255, 255, 255)      # right card (white)
     table[330:356, 100:200] = (0, 140, 255)        # orange WIN sticker (BGR)
     crops = table_parser._locate_hero_white(table)
-    assert_eq(len(crops), 2, "must locate a two-card pair past the sticker")
-    assert_true(table_parser._hero_pair_healthy(crops),
-                "recovered pair must have healthy geometry")
+    assert len(crops) == 2, "must locate a two-card pair past the sticker"
+    assert table_parser._hero_pair_healthy(crops), "recovered pair must have healthy geometry"
 
 
 def test_locate_hero_white_divider_mode_picks_bottom_clipped_pair():
@@ -429,12 +419,10 @@ def test_locate_hero_white_divider_mode_picks_bottom_clipped_pair():
     img[300:368, 105:150] = (255, 255, 255)             # left card
     img[300:368, 155:195] = (255, 255, 255)             # right card  -> w90 h68
     crops = table_parser._locate_hero_white(img, divider_y=divider_y)
-    assert_eq(len(crops), 2, "divider mode must locate the clipped pair")
-    assert_true(table_parser._hero_pair_healthy(crops),
-                "~68px clipped pair must pass (floor 60, not 70)")
+    assert len(crops) == 2, "divider mode must locate the clipped pair"
+    assert table_parser._hero_pair_healthy(crops), "~68px clipped pair must pass (floor 60, not 70)"
     total_w = crops[0].shape[1] + crops[1].shape[1]
-    assert_true(total_w < 115,
-                f"must pick the bottom hero pair (~96px) not the wider board "
+    assert ((total_w < 115)), (f"must pick the bottom hero pair (~96px) not the wider board "
                 f"decoy (~136px); got width {total_w}")
 
 
@@ -458,8 +446,7 @@ def test_ocr_card_confidence_not_boosted_by_board():
         "table_color": "green",
     }
     _hand, conf_parts, _diagnostics = _assemble_hand(table_result, columns=[])
-    assert_eq(conf_parts["card_confidence"], 0.611,
-              "card_confidence should equal raw hero_card_conf, not get a "
+    assert ((conf_parts["card_confidence"]) == (0.611)), ("card_confidence should equal raw hero_card_conf, not get a "
               "+0.1 boost from board-cards being legible")
 
 
@@ -485,15 +472,12 @@ def test_ocr_hero_card_suits_hint_emitted():
         ],
     }
     hints = _build_hints(table_result, [], None)
-    assert_eq(hints.get("hero_card_suits"), ["h", "h"])
+    assert hints.get("hero_card_suits") == ["h", "h"]
 
     # Sanity: when suit confidence is below threshold, no hint is emitted.
     table_result["hero_card_details"][0]["suit_conf"] = 0.55
     hints2 = _build_hints(table_result, [], None)
-    assert_true(
-        "hero_card_suits" not in (hints2 or {}),
-        "low-conf suits should NOT emit hero_card_suits hint",
-    )
+    assert "hero_card_suits" not in (hints2 or {}), "low-conf suits should NOT emit hero_card_suits hint"
 
 
 @pytest.mark.parametrize("reads,expected", [
@@ -541,12 +525,12 @@ def test_gemini_fallback_keeps_matching_ocr_depth_h3974():
     gemini = {key: value for key, value in ocr.items()
               if key not in ("effective_bb", "hero_starting_stack")}
     restored = GeminiSessionManager._restore_matching_ocr_depth(gemini, ocr)
-    assert_eq(restored["effective_bb"], 12.1)
-    assert_eq(restored["hero_starting_stack"], 12.1)
+    assert restored["effective_bb"] == 12.1
+    assert restored["hero_starting_stack"] == 12.1
     changed = dict(gemini, preflop_actions="F-F-F-R2-C")
-    assert_true("effective_bb" not in GeminiSessionManager._restore_matching_ocr_depth(changed, ocr))
+    assert "effective_bb" not in GeminiSessionManager._restore_matching_ocr_depth(changed, ocr)
     explicit = dict(gemini, effective_bb=20)
-    assert_eq(GeminiSessionManager._restore_matching_ocr_depth(explicit, ocr)["effective_bb"], 20)
+    assert GeminiSessionManager._restore_matching_ocr_depth(explicit, ocr)["effective_bb"] == 20
 
 
 @pytest.mark.integration
@@ -596,8 +580,8 @@ def test_h3974_image_parse_restores_depth_after_full_gemini(monkeypatch):
 
     monkeypatch.setattr(GeminiSessionManager, "_gemini_hero_hand_only", no_cards)
     hand = asyncio.run(session._parse_hand_from_image(1, b"image"))
-    assert_eq(hand["effective_bb"], 12.1)
-    assert_eq(hand["hero_starting_stack"], 12.1)
+    assert hand["effective_bb"] == 12.1
+    assert hand["hero_starting_stack"] == 12.1
 
 
 def test_merge_ocr_with_gemini_hero_hand_keeps_structural():
@@ -628,15 +612,15 @@ def test_merge_ocr_with_gemini_hero_hand_keeps_structural():
     merged = GeminiSessionManager._merge_ocr_with_gemini_hero_hand(
         ocr_hand, "Th2s"
     )
-    assert_eq(merged["hero_hand"], "Th2s")
-    assert_eq(merged["hero_position"], "SB")
-    assert_eq(merged["effective_bb"], 63)
-    assert_eq(merged["player_stacks"], [71.5, 90.9, 77.1, 76.5, 62.9, 84.4])
-    assert_eq(merged["preflop_actions"], "F-F-F-F-C-X")
-    assert_eq(merged["streets"], ocr_hand["streets"])
-    assert_eq(merged["players_at_table"], 6)
+    assert merged["hero_hand"] == "Th2s"
+    assert merged["hero_position"] == "SB"
+    assert merged["effective_bb"] == 63
+    assert merged["player_stacks"] == [71.5, 90.9, 77.1, 76.5, 62.9, 84.4]
+    assert merged["preflop_actions"] == "F-F-F-F-C-X"
+    assert merged["streets"] == ocr_hand["streets"]
+    assert merged["players_at_table"] == 6
     # OCR hand must NOT be mutated.
-    assert_eq(ocr_hand["hero_hand"], "Th4s")
+    assert ocr_hand["hero_hand"] == "Th4s"
 
 
 def test_h3839_cards_only_crop_keeps_full_suit_area():
@@ -656,7 +640,7 @@ def test_h3839_cards_only_crop_keeps_full_suit_area():
     image[110:190, 100:145] = 255
     image[110:190, 150:195] = 255
     ok, encoded = cv2.imencode(".png", image)
-    assert_true(ok)
+    assert ok
 
     slivers = [
         np.full((20, 14, 3), 255, np.uint8),
@@ -675,10 +659,10 @@ def test_h3839_cards_only_crop_keeps_full_suit_area():
         table_parser._locate_hero_cards = orig_locate
 
     crop = cv2.imdecode(np.frombuffer(crop_bytes, np.uint8), cv2.IMREAD_COLOR)
-    assert_eq(mime, "image/png")
-    assert_true(crop is not None)
-    assert_true(crop.shape[0] >= 70, f"rank-only crop leaked through: {crop.shape}")
-    assert_true(crop.shape[1] >= 120, f"wide hero context missing: {crop.shape}")
+    assert mime == "image/png"
+    assert crop is not None
+    assert crop.shape[0] >= 70, f"rank-only crop leaked through: {crop.shape}"
+    assert crop.shape[1] >= 120, f"wide hero context missing: {crop.shape}"
 
 
 def test_h3839_cards_only_merge_rejects_duplicate_turn_card():
@@ -703,14 +687,8 @@ def test_h3839_cards_only_merge_rejects_duplicate_turn_card():
         },
         "diagnostics": {},
     }
-    assert_eq(
-        GeminiSessionManager._cards_only_merge_safe(ocr_result, "Ks2s"),
-        False,
-    )
-    assert_eq(
-        GeminiSessionManager._cards_only_merge_safe(ocr_result, "Kc2c"),
-        True,
-    )
+    assert GeminiSessionManager._cards_only_merge_safe(ocr_result, "Ks2s") == False
+    assert GeminiSessionManager._cards_only_merge_safe(ocr_result, "Kc2c") == True
 
 
 @pytest.mark.integration
@@ -802,14 +780,8 @@ def test_cards_only_merge_selector_rejects_low_conf_changed_hero():
     low = dict(base, card_confidence=0.30)
     high = dict(base, card_confidence=0.39)
 
-    assert_eq(
-        GeminiSessionManager._cards_only_merge_safe(low, "AdAd"),
-        False,
-    )
-    assert_eq(
-        GeminiSessionManager._cards_only_merge_safe(high, "Ad9d"),
-        True,
-    )
+    assert GeminiSessionManager._cards_only_merge_safe(low, "AdAd") == False
+    assert GeminiSessionManager._cards_only_merge_safe(high, "Ad9d") == True
 
 
 def test_cards_only_merge_selector_accepts_vlm_hidden_three_single_allin_raise():
@@ -847,10 +819,7 @@ def test_cards_only_merge_selector_accepts_vlm_hidden_three_single_allin_raise()
         },
     }
 
-    assert_eq(
-        GeminiSessionManager._cards_only_merge_safe(ocr_result, "AhAc"),
-        True,
-    )
+    assert GeminiSessionManager._cards_only_merge_safe(ocr_result, "AhAc") == True
 
 
 @pytest.mark.parametrize("players", [8, 6, 2])
@@ -871,8 +840,8 @@ def test_ocr_filter_false_hero_entries():
         {"type": "opponent", "action": "Fold"},
     ]
     filtered = _filter_action_entries(entries)
-    assert_eq(len(filtered), 3, f"expected 3, got {len(filtered)}")
-    assert_eq(filtered[1]["action"], "Raise")
+    assert len(filtered) == 3, f"expected 3, got {len(filtered)}"
+    assert filtered[1]["action"] == "Raise"
 
 
 # ── Padding + Multiway Tests ──
@@ -937,10 +906,10 @@ def test_multiway_simplifies_after_flop_fold():
         hand, "LJ", "MTTGeneral", depth
     )
     # Should simplify to LJ vs BB (CO folds on turn)
-    assert_true(note != "", "should produce a simplification note")
-    assert_true(positions is not None, "should have active positions")
-    assert_in("LJ", positions, "LJ should be in active positions")
-    assert_in("BB", positions, "BB should be in active positions")
+    assert note != "", "should produce a simplification note"
+    assert positions is not None, "should have active positions"
+    assert "LJ" in positions, "LJ should be in active positions"
+    assert "BB" in positions, "BB should be in active positions"
 
 
 def test_multiway_simplifies_when_hero_folds_same_street_as_hu():
@@ -975,11 +944,9 @@ def test_multiway_simplifies_when_hero_folds_same_street_as_hu():
     simplified, adj_depth, note, positions = _simplify_multiway(
         hand, "HJ", "MTTGeneral", nearest_depth(25)
     )
-    assert_true(note != "", "should produce a simplification note (not skip)")
-    assert_eq(positions, {"HJ", "BTN"},
-              "HU villain must be BTN (the player still in when hero folded)")
-    assert_eq(simplified, "F-F-F-R2-F-C-F-F",
-              "BB cold-caller folded, hero open + BTN call kept")
+    assert note != "", "should produce a simplification note (not skip)"
+    assert positions == {"HJ", "BTN"}, "HU villain must be BTN (the player still in when hero folded)"
+    assert simplified == "F-F-F-R2-F-C-F-F", "BB cold-caller folded, hero open + BTN call kept"
 
 
 def test_simplify_multiway_spr_depth_floor():
@@ -1010,17 +977,17 @@ def test_simplify_multiway_spr_depth_floor():
     # Deep: CO's dead money drops the pot → SPR-compressed below the real depth.
     pf, d_deep, note, pos = _simplify_multiway(
         hand(40), "LJ", "MTTGeneral", nearest_depth(40))
-    assert_eq(pos, {"LJ", "HJ"}, "HU = hero + villain")
-    assert_eq(pf, "F-F-R2-C-F-F-F-F", "CO cold-caller folded; real structure kept")
-    assert_true(d_deep < nearest_depth(40),
-                f"deep stack must be SPR-compressed (got {d_deep})")
-    assert_true(d_deep >= MULTIWAY_SPR_DEPTH_FLOOR, "but not below the floor")
+    assert pos == {"LJ", "HJ"}, "HU = hero + villain"
+    assert pf == "F-F-R2-C-F-F-F-F", "CO cold-caller folded; real structure kept"
+    assert d_deep < nearest_depth(40), f"deep stack must be SPR-compressed (got {d_deep})"
+    assert d_deep >= MULTIWAY_SPR_DEPTH_FLOOR, "but not below the floor"
 
     # Shallow: compression would breach the floor → keep the real depth.
     _, d_shallow, _, _ = _simplify_multiway(
         hand(12), "LJ", "MTTGeneral", nearest_depth(12))
-    assert_eq(d_shallow, nearest_depth(12),
-              "shallow stack keeps real depth (floored, no preflop-jam distortion)")
+    assert d_shallow == nearest_depth(12), (
+        "shallow stack keeps real depth (floored, no preflop-jam distortion)"
+    )
 
 
 @pytest.mark.gtow
@@ -1064,8 +1031,9 @@ def test_preflop_facing_open_uses_effective_stack_not_hero_stack():
         "preflop_actions": "R2-F-F-F-F-R7-F-F-C", "streets": [],
     }
     result = analyze_hand_full(hand)
-    assert_eq(result["hero_spots"][0]["params"]["depth"], 30.125,
-              "facing an open uses the 30bb opponent-bound node, not hero's 50bb stack")
+    assert result["hero_spots"][0]["params"]["depth"] == 30.125, (
+        "facing an open uses the 30bb opponent-bound node, not hero's 50bb stack"
+    )
 
 
 @pytest.mark.gtow
@@ -1082,7 +1050,7 @@ def test_preflop_threebet_then_faces_shove_uses_shover_depth_for_both_decisions(
     }
     result = analyze_hand_full(hand)
     depths = [s["params"]["depth"] for s in result["hero_spots"] if s["street"] == "preflop"]
-    assert_eq(depths, [50.125, 50.125])
+    assert depths == [50.125, 50.125]
 
 
 def _assert_solved(result, street, decision=0):
@@ -1149,8 +1117,9 @@ def test_postflop_size_parsed_from_action_string():
     })
     # Flop hero action should be a bet (R*), not check (X)
     flop_spot = [s for s in result["hero_spots"] if s["street"] == "flop"][0]
-    assert_true(flop_spot["taken_code"].startswith("R"),
-                f"Flop taken_code should be R* not {flop_spot['taken_code']}")
+    assert flop_spot["taken_code"].startswith("R"), (
+        f"Flop taken_code should be R* not {flop_spot['taken_code']}"
+    )
     _assert_solved(result, "turn")
 
 
@@ -1315,12 +1284,12 @@ def test_compact_format_multi_street():
         ]
     })
     compact = result["text_compact"]
-    assert_in("─── Flop:", compact, "compact should have flop section")
-    assert_in("─── Turn:", compact, "compact should have turn section")
-    assert_in("🎯", compact, "compact should have hand type emoji on postflop")
+    assert "─── Flop:" in compact, "compact should have flop section"
+    assert "─── Turn:" in compact, "compact should have turn section"
+    assert "🎯" in compact, "compact should have hand type emoji on postflop"
     # Also verify detailed text still exists for coaching
-    assert_in("Preflop", result["text"])
-    assert_in("Flop", result["text"])
+    assert "Preflop" in result["text"]
+    assert "Flop" in result["text"]
 
 
 @pytest.mark.gtow
@@ -1388,7 +1357,7 @@ def test_compact_offrange_exact_combo_returns_no_data():
 
     off_idx = combo_index_for_hand("Qh9d")
     in_idx = combo_index_for_hand("Qs9d")
-    assert_true(off_idx is not None and in_idx is not None, "fixture combos must index")
+    assert off_idx is not None and in_idx is not None, "fixture combos must index"
 
     n = 1326
     range_arr = [0.0] * n
@@ -1440,13 +1409,11 @@ def test_compact_offrange_exact_combo_returns_no_data():
     }
 
     compact = format_spot_compact(sol, "Q9o", "BB", combo_idx=off_idx)
-    assert_eq(compact, "",
-              "off-range exact combo should format as no solver data")
+    assert compact == "", "off-range exact combo should format as no solver data"
 
     ev = format_ev_comparison(
         sol, "C", "Q9o", "BB", is_preflop=False, combo_idx=off_idx)
-    assert_true(ev is None,
-                f"off-range exact combo should not produce EV advice, got {ev!r}")
+    assert ev is None, f"off-range exact combo should not produce EV advice, got {ev!r}"
 
 
 @pytest.mark.gtow
@@ -1485,17 +1452,12 @@ def test_h2902_river_offrange_shows_no_solver_and_actual_bet_pct():
     })
 
     compact = result["text_compact"]
-    assert_in("→ Hero bet 33% pot", compact,
-              "river lead should display actual 1/3-pot size")
-    assert_not_in("→ Hero bet 45% pot", compact,
-                  "compact label must not display the nearest solver bucket")
-    assert_in("（無 solver 數據）", compact,
-              "off-range facing-raise node should show no solver data")
+    assert "→ Hero bet 33% pot" in compact, "river lead should display actual 1/3-pot size"
+    assert "→ Hero bet 45% pot" not in compact, "compact label must not display the nearest solver bucket"
+    assert "（無 solver 數據）" in compact, "off-range facing-raise node should show no solver data"
     river_section = compact.split("─── River: 4☘️ ───", 1)[1]
-    assert_not_in("GTO: Call 100%", river_section,
-                  "must not use zero-range exact combo strategy row")
-    assert_not_in("GTO: Fold 99%", river_section,
-                  "must not borrow same-hand aggregate data for off-range node")
+    assert "GTO: Call 100%" not in river_section, "must not use zero-range exact combo strategy row"
+    assert "GTO: Fold 99%" not in river_section, "must not borrow same-hand aggregate data for off-range node"
 
 
 @pytest.mark.gtow
@@ -1538,16 +1500,14 @@ def test_h2905_threeway_overcall_gets_preflop_and_hu_postflop_data():
     })
 
     compact = result["text_compact"]
-    assert_in("多人底池", compact, "must note the multiway simplification")
-    assert_in("CO vs HJ", compact,
-              "must simplify the 3-way HJ+CO+BB pot to the real CO-vs-HJ HU")
-    assert_not_in("4-way", compact, "must not describe this hand as 4-way")
-    assert_in("─── Preflop ───\nGTO:", compact,
-              "CO preflop facing HJ open must have solver data")
+    assert "多人底池" in compact, "must note the multiway simplification"
+    assert "CO vs HJ" in compact, "must simplify the 3-way HJ+CO+BB pot to the real CO-vs-HJ HU"
+    assert "4-way" not in compact, "must not describe this hand as 4-way"
+    assert "─── Preflop ───\nGTO:" in compact, "CO preflop facing HJ open must have solver data"
     flop_section = compact.split("─── Flop: J♥️K♠️4♥️ ───", 1)[1].split("─── Turn:", 1)[0]
     turn_section = compact.split("─── Turn: 5♥️ ───", 1)[1].split("─── River:", 1)[0]
-    assert_in("GTO:", flop_section, "flop should use HU approximation data")
-    assert_in("GTO:", turn_section, "turn should use HU approximation data")
+    assert "GTO:" in flop_section, "flop should use HU approximation data"
+    assert "GTO:" in turn_section, "turn should use HU approximation data"
 
 
 @pytest.mark.gtow
@@ -1587,9 +1547,10 @@ def test_h2915_turn_ends_after_hero_call_without_extra_no_solver_node():
     })
 
     turn_section = result["text_compact"].split("─── Turn: K☘️ ───", 1)[1]
-    assert_in("→ Hero call", turn_section, "turn call should still be shown")
-    assert_not_in("（無 solver 數據）", turn_section,
-                  "terminal turn call must not be followed by extra no-data node")
+    assert "→ Hero call" in turn_section, "turn call should still be shown"
+    assert "（無 solver 數據）" not in turn_section, (
+        "terminal turn call must not be followed by extra no-data node"
+    )
 
 
 @pytest.mark.gtow
@@ -1614,16 +1575,16 @@ def test_no_hero_hand_flag():
     text = result["text"]
     compact = result["text_compact"]
     # Header should show position without hand
-    assert_in("Hero: LJ", text, "detailed text should show hero position")
-    assert_true("Hero: LJ AA" not in text, "detailed text should NOT show AA as hero hand")
+    assert "Hero: LJ" in text, "detailed text should show hero position"
+    assert "Hero: LJ AA" not in text, "detailed text should NOT show AA as hero hand"
     # Compact header should not show AA
-    assert_in("♠ LJ |", compact, "compact should show position without hand")
-    assert_true("♠ LJ AA" not in compact, "compact should NOT show AA")
+    assert "♠ LJ |" in compact, "compact should show position without hand"
+    assert "♠ LJ AA" not in compact, "compact should NOT show AA"
     # Should not show hand type eval for AA (no 🎯 overpair)
-    assert_true("牌型" not in text, "should not show hand type when no hero hand")
-    assert_true("🎯" not in compact, "compact should not show hand type emoji")
+    assert "牌型" not in text, "should not show hand type when no hero hand"
+    assert "🎯" not in compact, "compact should not show hand type emoji"
     # Return dict should carry the flag
-    assert_true(result["no_hero_hand"], "result should carry no_hero_hand flag")
+    assert result["no_hero_hand"], "result should carry no_hero_hand flag"
 
 
 # ── Snapshot E2E tests (image → OCR parse → GTO analysis) ──
@@ -1682,9 +1643,5 @@ def test_snapshot_solver_cache_is_fully_tracked():
         check=True,
     )
     ignored = [line for line in proc.stdout.splitlines() if line.endswith(".json")]
-    assert_eq(
-        ignored,
-        [],
-        "snapshot solver cache contains ignored API responses; force-add them "
-        "with the matching golden so clean checkouts stay deterministic",
-    )
+    assert ((ignored) == ([])), ("snapshot solver cache contains ignored API responses; force-add them "
+        "with the matching golden so clean checkouts stay deterministic")

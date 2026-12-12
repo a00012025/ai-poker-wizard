@@ -5,8 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from plan_scheduler import RELAPSE_MIN_N, classify_freshness
-from regression_tests.harness import (assert_eq, assert_in, assert_not_in,
-                                      assert_true)
+
 
 
 NOW = datetime(2026, 7, 29, 12, 0, tzinfo=timezone.utc)
@@ -71,8 +70,8 @@ def test_slate_caps_backlog_at_one_per_track():
     slate = select_weekly_slate(rows)
     picked = slate["picked"]
     backlog = [r for r in picked if r["bucket"] == "backlog"]
-    assert_eq(len([r for r in backlog if r["track"] == "online"]), 1)
-    assert_eq(len([r for r in backlog if r["track"] == "live"]), 1)
+    assert len([r for r in backlog if r["track"] == "online"]) == 1
+    assert len([r for r in backlog if r["track"] == "live"]) == 1
 
 
 def test_slate_backlog_rotates_oldest_first():
@@ -82,8 +81,7 @@ def test_slate_backlog_rotates_oldest_first():
     rows = [_surfaced(10, weeks_ago=1, total_ev_loss_bb=9.0),
             _surfaced(11, weeks_ago=5, total_ev_loss_bb=0.5)]
     picked = select_weekly_slate(rows)["picked"]
-    assert_eq([r["id"] for r in picked], [11],
-              "backlog must rotate by last_surfaced_at, not by EV")
+    assert [r["id"] for r in picked] == [11], "backlog must rotate by last_surfaced_at, not by EV"
 
 
 def test_slate_puts_fresh_rows_before_backlog():
@@ -91,7 +89,7 @@ def test_slate_puts_fresh_rows_before_backlog():
 
     rows = [_surfaced(10, total_ev_loss_bb=9.0), _row(1, total_ev_loss_bb=0.3)]
     picked = select_weekly_slate(rows)["picked"]
-    assert_eq(picked[0]["id"], 1, "a fresh row outranks a re-surfaced one")
+    assert picked[0]["id"] == 1, "a fresh row outranks a re-surfaced one"
 
 
 def test_slate_two_stale_reviews_do_not_own_the_review_seat():
@@ -105,7 +103,7 @@ def test_slate_two_stale_reviews_do_not_own_the_review_seat():
             _row(1, total_ev_loss_bb=4.5), _row(2, total_ev_loss_bb=3.4)]
     picked = select_weekly_slate(rows)["picked"]
     stale = [r["id"] for r in picked if r["id"] in (67, 68)]
-    assert_true(len(stale) <= 1, f"both stale reviews resurfaced: {stale}")
+    assert len(stale) <= 1, f"both stale reviews resurfaced: {stale}"
 
 
 def test_slate_rotates_a_backlog_item_even_when_fresh_work_is_plentiful():
@@ -116,8 +114,7 @@ def test_slate_rotates_a_backlog_item_even_when_fresh_work_is_plentiful():
     rows = ([_row(i, total_ev_loss_bb=4.0) for i in range(5)]
             + [_surfaced(99, weeks_ago=6, total_ev_loss_bb=22.0)])
     picked = select_weekly_slate(rows)["picked"]
-    assert_true(any(r["id"] == 99 for r in picked),
-                "backlog never rotated while fresh work existed")
+    assert any(r["id"] == 99 for r in picked), "backlog never rotated while fresh work existed"
 
 
 def test_slate_gives_the_rotating_seat_back_when_there_is_no_backlog():
@@ -127,7 +124,7 @@ def test_slate_gives_the_rotating_seat_back_when_there_is_no_backlog():
 
     rows = [_row(i, track="online", total_ev_loss_bb=10 - i) for i in range(4)]
     picked = select_weekly_slate(rows)["picked"]
-    assert_eq(len(picked), 4)
+    assert len(picked) == 4
 
 
 def test_slate_does_not_pad_when_fresh_candidates_run_out():
@@ -135,8 +132,8 @@ def test_slate_does_not_pad_when_fresh_candidates_run_out():
 
     rows = [_row(1)] + [_surfaced(10 + i, weeks_ago=i + 1) for i in range(6)]
     slate = select_weekly_slate(rows)
-    assert_eq(len(slate["picked"]), 2, "slate padded itself with backlog")
-    assert_eq(slate["backlog_total"], 6)
+    assert len(slate["picked"]) == 2, "slate padded itself with backlog"
+    assert slate["backlog_total"] == 6
 
 
 def test_slate_lets_an_empty_track_yield_its_seats():
@@ -144,7 +141,7 @@ def test_slate_lets_an_empty_track_yield_its_seats():
 
     rows = [_row(i, track="online", total_ev_loss_bb=10 - i) for i in range(6)]
     picked = select_weekly_slate(rows)["picked"]
-    assert_eq(len(picked), 5, "no live candidates -> online should fill 5")
+    assert len(picked) == 5, "no live candidates -> online should fill 5"
 
 
 # ── track resolution ─────────────────────────────────────────────────────────
@@ -155,15 +152,15 @@ def test_track_follows_ledger_source_not_queue_source():
 
     row = {"source": "manual",
            "source_hands": [{"hand_id": "h1"}, {"hand_id": "h2"}]}
-    assert_eq(resolve_track(row, {"h1": "live", "h2": "live"}), "live")
-    assert_eq(resolve_track(row, {"h1": "online", "h2": "online"}), "online")
+    assert resolve_track(row, {"h1": "live", "h2": "live"}) == "live"
+    assert resolve_track(row, {"h1": "online", "h2": "online"}) == "online"
 
 
 def test_track_falls_back_to_queue_source_when_ledger_is_silent():
     from plan_scheduler import resolve_track
 
     row = {"source": "live", "source_hands": [{"hand_id": "gone"}]}
-    assert_eq(resolve_track(row, {}), "live")
+    assert resolve_track(row, {}) == "live"
 
 
 def test_track_majority_wins_on_mixed_sources():
@@ -172,8 +169,7 @@ def test_track_majority_wins_on_mixed_sources():
     row = {"source": "online",
            "source_hands": [{"hand_id": "a"}, {"hand_id": "b"},
                             {"hand_id": "c"}]}
-    assert_eq(resolve_track(row, {"a": "live", "b": "live", "c": "online"}),
-              "live")
+    assert resolve_track(row, {"a": "live", "b": "live", "c": "online"}) == "live"
 
 
 def test_mixed_queue_row_ranks_on_its_track_ev_only():
@@ -196,8 +192,8 @@ def test_mixed_queue_row_ranks_on_its_track_ev_only():
         ],
     }
     sources = {"o1": "online", "o2": "online", "l1": "live"}
-    assert_eq(track_ev_loss(row, sources, "online"), 7.0)
-    assert_eq(track_ev_loss(row, sources, "live"), 0.2)
+    assert track_ev_loss(row, sources, "online") == 7.0
+    assert track_ev_loss(row, sources, "live") == 0.2
 
 
 # ── focus cooldown ───────────────────────────────────────────────────────────
@@ -209,7 +205,7 @@ def test_focus_blocked_inside_the_cooldown_window():
     blocked = focus_cooldown_blocked(
         "river:SRP:OOP:vs_bet", prescribed_at=NOW - timedelta(weeks=1),
         now=NOW, post_n=3, post_per100=0.0, global_per100=1.88)
-    assert_true(blocked, "a spot prescribed last week must not repeat")
+    assert blocked, "a spot prescribed last week must not repeat"
 
 
 def test_focus_still_blocked_after_cooldown_without_fresh_evidence():
@@ -218,7 +214,7 @@ def test_focus_still_blocked_after_cooldown_without_fresh_evidence():
     blocked = focus_cooldown_blocked(
         "river:SRP:OOP:vs_bet", prescribed_at=NOW - timedelta(weeks=9),
         now=NOW, post_n=4, post_per100=0.0, global_per100=1.88)
-    assert_true(blocked, "time alone must not resurrect a treated spot")
+    assert blocked, "time alone must not resurrect a treated spot"
 
 
 def test_focus_returns_when_it_leaks_again():
@@ -228,15 +224,15 @@ def test_focus_returns_when_it_leaks_again():
         "river:SRP:OOP:vs_bet", prescribed_at=NOW - timedelta(weeks=4),
         now=NOW, post_n=FOCUS_RELAPSE_MIN_N, post_per100=6.0,
         global_per100=1.88)
-    assert_true(not blocked, "fresh evidence must let a spot back into focus")
+    assert not blocked, "fresh evidence must let a spot back into focus"
 
 
 def test_focus_never_prescribed_key_is_never_blocked():
     from plan_scheduler import focus_cooldown_blocked
 
-    assert_true(not focus_cooldown_blocked(
+    assert not focus_cooldown_blocked(
         "flop:SRP:IP:vs_bet", prescribed_at=None, now=NOW,
-        post_n=0, post_per100=None, global_per100=1.88))
+        post_n=0, post_per100=None, global_per100=1.88)
 
 
 def test_focus_history_is_not_truncated_before_the_90_day_window():
@@ -251,9 +247,8 @@ def test_focus_history_is_not_truncated_before_the_90_day_window():
             captured.append(sql)
             return []
 
-    assert_eq(asyncio.run(focus_history(Conn())), [])
-    assert_true("LIMIT" not in captured[0].upper(),
-                "focus cooldown must consider every prior prescription")
+    assert asyncio.run(focus_history(Conn())) == []
+    assert "LIMIT" not in captured[0].upper(), "focus cooldown must consider every prior prescription"
 
 
 # ── GTOW pass predicate ──────────────────────────────────────────────────────
@@ -296,19 +291,17 @@ def test_cooled_focus_key_leaves_the_focus_but_stays_on_the_leak_board():
     plan = compute_training_plan(
         "2026-W31", [{"per100": 1.0, "n": 100}], spots, [], None, {},
         focus_k=1, focus_exclude={"river:SRP:OOP:vs_bet"})
-    assert_eq([f["diagnosis_key"] for f in plan["focus"]], ["flop:SRP:IP:vs_bet"])
-    assert_in("river:SRP:OOP:vs_bet",
-              [r["spot_leaf"] for r in plan["leaderboard"]])
+    assert [f["diagnosis_key"] for f in plan["focus"]] == ["flop:SRP:IP:vs_bet"]
+    assert "river:SRP:OOP:vs_bet" in [r["spot_leaf"] for r in plan["leaderboard"]]
 
 
 def test_repeat_note_names_the_reason_it_came_back():
     from scorecard import repeat_note
 
-    assert_eq(repeat_note({"surfaced_count": 0}), "")
-    assert_in("這週又出現", repeat_note({"surfaced_count": 1, "bucket": "relapse"}))
-    assert_in("第 3 次", repeat_note({"surfaced_count": 2, "bucket": "backlog"}))
-    assert_in("之前排過但還沒完成",
-              repeat_note({"surfaced_count": 1, "bucket": "backlog"}))
+    assert repeat_note({"surfaced_count": 0}) == ""
+    assert "這週又出現" in repeat_note({"surfaced_count": 1, "bucket": "relapse"})
+    assert "第 3 次" in repeat_note({"surfaced_count": 2, "bucket": "backlog"})
+    assert "之前排過但還沒完成" in repeat_note({"surfaced_count": 1, "bucket": "backlog"})
 
 
 def test_ordered_queue_ranks_the_merged_plan_by_current_ev_loss():
@@ -329,18 +322,18 @@ def test_ordered_queue_ranks_the_merged_plan_by_current_ev_loss():
               "week_analyze_url": "https://app.gtowizard.com/analyze?hand_id__in=h1",
               "surfaced_count": 0},
          ]}
-    assert_eq([q["id"] for q in ordered_queue(d)], [8, 9])
+    assert [q["id"] for q in ordered_queue(d)] == [8, 9]
     payload = weekly_tg_payload("2026-W31", d)
     flat = [b for row in payload["buttons"] for b in row]
-    assert_true(any(b.get("callback_data") == "qdet:8:0:plan" and "1" in b["text"]
-                    for b in flat), "item 1 must be the online row")
-    assert_true(any(b.get("url", "").endswith("hand_id__in=h1") for b in flat))
-    assert_in("1 手", payload["html"])
-    assert_in("EV 損失合計 0.7 bb", payload["html"])
-    assert_not_in("EV 損失合計 4.5 bb", payload["html"])
-    assert_in("本週建議", payload["html"])
-    assert_not_in("最該補的洞", payload["html"])
-    assert_not_in("本週練習：", payload["html"])
+    assert any(b.get("callback_data") == "qdet:8:0:plan" and "1" in b["text"]
+                    for b in flat), "item 1 must be the online row"
+    assert any(b.get("url", "").endswith("hand_id__in=h1") for b in flat)
+    assert "1 手" in payload["html"]
+    assert "EV 損失合計 0.7 bb" in payload["html"]
+    assert "EV 損失合計 4.5 bb" not in payload["html"]
+    assert "本週建議" in payload["html"]
+    assert "最該補的洞" not in payload["html"]
+    assert "本週練習：" not in payload["html"]
 
 
 def test_ordered_queue_does_not_group_a_lower_ev_online_item_ahead_of_live():
@@ -352,8 +345,7 @@ def test_ordered_queue_does_not_group_a_lower_ev_online_item_ahead_of_live():
         {"id": 3, "track": "online", "week_total_ev_loss_bb": 1.2,
          "total_ev_loss_bb": 9.0},
     ]
-    assert_eq([q["id"] for q in ordered_queue({"drill_queue": rows})],
-              [2, 3, 1])
+    assert [q["id"] for q in ordered_queue({"drill_queue": rows})] == [2, 3, 1]
 
 
 def test_ordered_queue_merges_legacy_focus_without_duplicate_spots():
@@ -374,8 +366,8 @@ def test_ordered_queue_merges_legacy_focus_without_duplicate_spots():
         ],
     }
     rows = ordered_queue(data)
-    assert_eq([q["id"] for q in rows], [7, 91])
-    assert_eq([q["spot_leaf"] for q in rows].count("same-spot"), 1)
+    assert [q["id"] for q in rows] == [7, 91]
+    assert [q["spot_leaf"] for q in rows].count("same-spot") == 1
 
 
 def test_merged_recommendations_keep_two_live_seats_before_global_ev_display():
@@ -386,9 +378,9 @@ def test_merged_recommendations_keep_two_live_seats_before_global_ev_display():
     live = [{"id": 10 + i, "track": "live", "spot_leaf": f"l{i}",
              "total_ev_loss_bb": 0.2 - i * 0.01} for i in range(2)]
     rows = ordered_queue({"drill_queue": online + live})
-    assert_eq(len(rows), 5)
-    assert_eq(sum(q["track"] == "live" for q in rows), 2)
-    assert_eq([q["id"] for q in rows[:3]], [1, 2, 3])
+    assert len(rows) == 5
+    assert sum(q["track"] == "live" for q in rows) == 2
+    assert [q["id"] for q in rows[:3]] == [1, 2, 3]
 
 
 def test_weekly_focus_reserves_one_live_seat_without_mixing_sources():
@@ -398,17 +390,14 @@ def test_weekly_focus_reserves_one_live_seat_without_mixing_sources():
               {"row": {"diagnosis_key": "online-2", "total_ev": 0.8}}]
     live = [{"row": {"diagnosis_key": "live-1", "total_ev": 0.2}}]
     picked = weekly_focus_candidates(online, live)
-    assert_eq([item["row"]["diagnosis_key"] for item in picked],
-              ["live-1", "online-1"])
-    assert_eq([item["source"] for item in picked], ["live", "online"])
-    assert_eq([item["row"]["diagnosis_key"]
-               for item in weekly_focus_candidates(online, [])],
-              ["online-1", "online-2"])
-    assert_eq([item["row"]["diagnosis_key"]
+    assert [item["row"]["diagnosis_key"] for item in picked] == ["live-1", "online-1"]
+    assert [item["source"] for item in picked] == ["live", "online"]
+    assert [item["row"]["diagnosis_key"]
+               for item in weekly_focus_candidates(online, [])] == ["online-1", "online-2"]
+    assert [item["row"]["diagnosis_key"]
                for item in weekly_focus_candidates(
                    online, [{"row": {"diagnosis_key": "noise",
-                                      "total_ev": 0.01}}])],
-              ["online-1", "online-2"])
+                                      "total_ev": 0.01}}])] == ["online-1", "online-2"]
 
 
 @pytest.mark.integration
@@ -448,12 +437,12 @@ def test_weekly_slate_excludes_reviews_from_before_this_week():
             Conn(), since=datetime(2026, 8, 3, tzinfo=timezone.utc)))
     finally:
         plan_scheduler.annotate_rows = old_annotate
-    assert_eq([row["id"] for row in result["picked"]], [1])
-    assert_eq(result["picked"][0]["week_n_sources"], 1)
-    assert_eq(result["picked"][0]["week_total_ev_loss_bb"], 0.6)
+    assert [row["id"] for row in result["picked"]] == [1]
+    assert result["picked"][0]["week_n_sources"] == 1
+    assert result["picked"][0]["week_total_ev_loss_bb"] == 0.6
     from urllib.parse import unquote
     analyze_url = unquote(result["picked"][0]["week_analyze_url"])
-    assert_in('"hand_id__in":["fresh-hand"]', analyze_url)
+    assert '"hand_id__in":["fresh-hand"]' in analyze_url
 
 
 def test_backlog_remaining_counts_only_what_is_not_shown():
@@ -461,4 +450,4 @@ def test_backlog_remaining_counts_only_what_is_not_shown():
 
     d = {"queue_backlog_total": 6,
          "drill_queue": [{"bucket": "backlog"}, {"bucket": "fresh"}]}
-    assert_eq(backlog_remaining(d), 5)
+    assert backlog_remaining(d) == 5

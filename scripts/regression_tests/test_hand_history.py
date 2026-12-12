@@ -6,7 +6,7 @@ from itertools import combinations
 import pytest
 
 from hh_deviation_report import format_deviation_report
-from regression_tests.harness import assert_eq, assert_in, assert_true
+
 
 # ── HH Parser Tests ──
 
@@ -77,45 +77,45 @@ def test_hh_parser_preflop_basic():
     """HH Parser: parses preflop-only hand correctly."""
     from hh_parser import parse_hand
     result = parse_hand(_SAMPLE_HH_PREFLOP)
-    assert_true(result is not None, "should parse hero hand")
-    assert_eq(result["hand_id"], "TM5600279262")
-    assert_eq(result["hero_hand"], "Ad9c")
-    assert_eq(result["hero_position"], "HJ")
-    assert_eq(result["num_players"], 6)
-    assert_eq(result["table_size"], 8)
-    assert_true(result["effective_bb"] > 10, f"ebb={result['effective_bb']}")
-    assert_in("AI", result["preflop_actions"])
-    assert_true("streets" not in result or len(result.get("streets", [])) == 0)
+    assert result is not None, "should parse hero hand"
+    assert result["hand_id"] == "TM5600279262"
+    assert result["hero_hand"] == "Ad9c"
+    assert result["hero_position"] == "HJ"
+    assert result["num_players"] == 6
+    assert result["table_size"] == 8
+    assert result["effective_bb"] > 10, f"ebb={result['effective_bb']}"
+    assert "AI" in result["preflop_actions"]
+    assert "streets" not in result or len(result.get("streets", [])) == 0
 
 
 def test_hh_parser_fold_excluded():
     """HH Parser: hero fold excluded by default."""
     from hh_parser import parse_hand
     result = parse_hand(_SAMPLE_HH_FOLD, include_folds=False)
-    assert_true(result is None, "fold hand should be excluded")
+    assert result is None, "fold hand should be excluded"
 
 
 def test_hh_parser_fold_included():
     """HH Parser: hero fold included with include_folds=True."""
     from hh_parser import parse_hand
     result = parse_hand(_SAMPLE_HH_FOLD, include_folds=True)
-    assert_true(result is not None, "fold hand should be included")
-    assert_eq(result["hero_hand"], "8s6d")
-    assert_eq(result["hero_position"], "HJ")  # seat 4, button=seat 6, 6 players
+    assert result is not None, "fold hand should be included"
+    assert result["hero_hand"] == "8s6d"
+    assert result["hero_position"] == "HJ"  # seat 4, button=seat 6, 6 players
     # Hero's action is F (fold) at HJ position (index 1 in 6-player)
     parts = result["preflop_actions"].split("-")
-    assert_eq(parts[1], "F", "Hero HJ folds")
+    assert parts[1] == "F", "Hero HJ folds"
 
 
 def test_hh_parser_postflop_streets():
     """HH Parser: postflop actions parsed from fold hand (other players)."""
     from hh_parser import parse_hand
     result = parse_hand(_SAMPLE_HH_FOLD, include_folds=True)
-    assert_true(result is not None)
+    assert result is not None
     # This hand has a flop even though hero folded
     streets = result.get("streets", [])
     if streets:
-        assert_eq(streets[0]["board"], "7sAd3h")
+        assert streets[0]["board"] == "7sAd3h"
 
 
 # SB 26bb all-in vs BB 10bb — effective should be 10bb (min of involved stacks)
@@ -160,14 +160,14 @@ def test_hh_parser_effective_stack_min():
     """HH Parser: effective_bb is min of hero and opponent stacks in pot."""
     from hh_parser import parse_hand
     result = parse_hand(_SAMPLE_HH_EFF_STACK)
-    assert_true(result is not None, "should parse hand")
-    assert_eq(result["hero_position"], "SB")
+    assert result is not None, "should parse hand"
+    assert result["hero_position"] == "SB"
     # Hero SB = 10400 chips = 26bb, but BB = 4000 chips = 10bb
     # Effective stack should be 10bb (min of the two)
-    assert_true(result["effective_bb"] <= 10.0,
-                f"effective_bb should be <=10 (BB has 10bb), got {result['effective_bb']}")
-    assert_true(result["effective_bb"] >= 9.5,
-                f"effective_bb should be ~10, got {result['effective_bb']}")
+    assert result["effective_bb"] <= 10.0, (
+        f"effective_bb should be <=10 (BB has 10bb), got {result['effective_bb']}"
+    )
+    assert result["effective_bb"] >= 9.5, f"effective_bb should be ~10, got {result['effective_bb']}"
 
 
 def test_hh_parser_subtracts_ante():
@@ -179,18 +179,19 @@ def test_hh_parser_subtracts_ante():
     # Hero seat 2 declared 10,400 chips → post-ante 10,360 → 25.9bb
     # BB seat 3 declared  4,000 chips → post-ante  3,960 →  9.9bb
     result = parse_hand(_SAMPLE_HH_EFF_STACK)
-    assert_true(result is not None)
+    assert result is not None
     # hero_chips field reports post-ante chips (matches the all-in size logged
     # by the dealer, which is also post-ante).
-    assert_eq(result["hero_chips"], 10360, f"hero_chips={result['hero_chips']}")
+    assert result["hero_chips"] == 10360, f"hero_chips={result['hero_chips']}"
     # effective_bb = min(hero, BB) / bb_size = 3960 / 400 = 9.9
-    assert_true(abs(result["effective_bb"] - 9.9) < 0.05,
-                f"effective_bb should be 9.9 (post-ante), got {result['effective_bb']}")
+    assert abs(result["effective_bb"] - 9.9) < 0.05, (
+        f"effective_bb should be 9.9 (post-ante), got {result['effective_bb']}"
+    )
     # stacks_bb reports each position's post-ante stack.
     # SB stack 25.9bb, BB stack 9.9bb at minimum should both appear.
     stacks = result["stacks_bb"]
-    assert_true(9.9 in stacks, f"BB 9.9bb missing from stacks_bb={stacks}")
-    assert_true(25.9 in stacks, f"Hero SB 25.9bb missing from stacks_bb={stacks}")
+    assert 9.9 in stacks, f"BB 9.9bb missing from stacks_bb={stacks}"
+    assert 25.9 in stacks, f"Hero SB 25.9bb missing from stacks_bb={stacks}"
 
 
 # Partial-ante all-in: a 30-chip short stack at a 100-ante table can only
@@ -229,11 +230,11 @@ def test_hh_parser_partial_ante_allin():
     everyone else gets the full header ante subtracted."""
     from hh_parser import parse_hand
     result = parse_hand(_SAMPLE_HH_PARTIAL_ANTE, include_folds=True)
-    assert_true(result is not None, "should parse")
+    assert result is not None, "should parse"
     # bb=1000, ante=100. alpha 20000-100=19900 → 19.9bb. charlie 30-30=0 → 0.0bb.
     stacks = result["stacks_bb"]
-    assert_true(0.0 in stacks, f"partial-ante all-in not at 0bb: {stacks}")
-    assert_true(19.9 in stacks, f"alpha not at 19.9bb post-ante: {stacks}")
+    assert 0.0 in stacks, f"partial-ante all-in not at 0bb: {stacks}"
+    assert 19.9 in stacks, f"alpha not at 19.9bb post-ante: {stacks}"
 
 
 def test_card_split_preserves_tournaments_without_hand_leakage(tmp_path):
@@ -402,11 +403,11 @@ def test_hh_e2e_parse_check_report():
 
     # Parse
     hand = parse_hand(_SAMPLE_HH_PREFLOP)
-    assert_true(hand is not None)
+    assert hand is not None
 
     # Check
     devs = check_hand(hand)
-    assert_true(len(devs) >= 1)
+    assert len(devs) >= 1
 
     # Build result for report
     from gto_formatter import normalize_hand_name
@@ -417,8 +418,8 @@ def test_hh_e2e_parse_check_report():
         "deviations": devs,
     }
     report = format_deviation_report([result])
-    assert_in("GTO 偏差分析報告", report)
-    assert_in("1 手", report)
+    assert "GTO 偏差分析報告" in report
+    assert "1 手" in report
 
 
 # ── Combo index + postflop suit-specific tests ──
@@ -430,24 +431,24 @@ def test_combo_index_for_hand():
 
     # Ah6h → should map to the correct index
     idx = _combo_index_for_hand("Ah6h")
-    assert_true(idx is not None, "Ah6h should have a valid index")
+    assert idx is not None, "Ah6h should have a valid index"
     c1, c2 = _COMBO_INDEX[idx]
-    assert_true({c1, c2} == {"Ah", "6h"}, f"index {idx} should be Ah+6h, got {c1}+{c2}")
+    assert {c1, c2} == {"Ah", "6h"}, f"index {idx} should be Ah+6h, got {c1}+{c2}"
 
     # AcKd → different combo
     idx2 = _combo_index_for_hand("AcKd")
-    assert_true(idx2 is not None, "AcKd should have a valid index")
+    assert idx2 is not None, "AcKd should have a valid index"
     c1, c2 = _COMBO_INDEX[idx2]
-    assert_true({c1, c2} == {"Ac", "Kd"}, f"index {idx2} should be Ac+Kd, got {c1}+{c2}")
+    assert {c1, c2} == {"Ac", "Kd"}, f"index {idx2} should be Ac+Kd, got {c1}+{c2}"
 
     # 6hAh (reversed) → should give same index as Ah6h
     idx3 = _combo_index_for_hand("6hAh")
-    assert_eq(idx3, idx, "6hAh and Ah6h should map to same combo index")
+    assert idx3 == idx, "6hAh and Ah6h should map to same combo index"
 
     # Invalid inputs
-    assert_eq(_combo_index_for_hand("A6s"), None, "simplified name should return None")
-    assert_eq(_combo_index_for_hand(""), None, "empty string should return None")
-    assert_eq(_combo_index_for_hand("AhAh"), None, "same card should return None")
+    assert _combo_index_for_hand("A6s") == None, "simplified name should return None"
+    assert _combo_index_for_hand("") == None, "empty string should return None"
+    assert _combo_index_for_hand("AhAh") == None, "same card should return None"
 
 
 @pytest.mark.gtow
@@ -480,22 +481,18 @@ def test_postflop_combo_specific_lookup():
 
     # Find the flop deviation where hero faces bet (second flop spot)
     flop_devs = [d for d in devs if d["street"] == "flop"]
-    assert_true(len(flop_devs) >= 2, "should have 2 flop spots (check + facing bet)")
+    assert len(flop_devs) >= 2, "should have 2 flop spots (check + facing bet)"
 
     # Second flop spot: SB facing BTN's bet — this is where suit matters
     facing_bet = flop_devs[1]
     # Ah6h with nut flush draw should NOT have fold as GTO recommendation
     # Solver says ~89% call for Ah6h specifically
-    assert_true(
-        facing_bet["gto_action"] != "F",
+    assert facing_bet["gto_action"] != "F", (
         f"Ah6h on 7hJhQd should not be told to fold, got gto_action={facing_bet['gto_action']}"
     )
     # Call frequency should be high (>50%) for the flush draw combo
     call_freq = facing_bet["all_freqs"].get("C", 0)
-    assert_true(
-        call_freq > 0.50,
-        f"Ah6h call freq should be >50% (flush draw), got {call_freq*100:.0f}%"
-    )
+    assert call_freq > 0.50, f"Ah6h call freq should be >50% (flush draw), got {call_freq*100:.0f}%"
 
 
 # ── Table size inference + padding tests ──
@@ -548,7 +545,7 @@ def test_postflop_allin_action_matching():
     ]
     # 11.8 is very close to all-in (12.0), should match RAI not C
     result = find_closest_action_postflop(available, 11.8)
-    assert_eq(result, "RAI")
+    assert result == "RAI"
 
 
 def test_postflop_pct_bet_still_detected():
@@ -564,7 +561,7 @@ def test_postflop_pct_bet_still_detected():
     # 33 could be "33% pot" → 6.6bb. Without fix this matches RAI(40bb).
     # With fix: |40-33|/33 = 21% > 30% threshold, so pct detection kicks in
     result = find_closest_action_postflop(available, 33)
-    assert_eq(result, "R6.6")
+    assert result == "R6.6"
 
 
 def test_find_action_by_pot_pct_maps_real_50pct_to_solver_61pct():
@@ -592,22 +589,21 @@ def test_find_action_by_pot_pct_maps_real_50pct_to_solver_61pct():
     ]
 
     # Real pot 9.1bb (user's actual preflop R2 without solver inflation)
-    assert_eq(_find_action_by_pot_pct(available, 4.6, 9.1), "R6")
+    assert _find_action_by_pot_pct(available, 4.6, 9.1) == "R6"
 
     # Sanity: 20% pot bet (1.82bb) → solver R3.5 (36%), the closest
-    assert_eq(_find_action_by_pot_pct(available, 1.82, 9.1), "R3.5")
+    assert _find_action_by_pot_pct(available, 1.82, 9.1) == "R3.5"
 
     # Overbet 110% pot (10bb into 9.1bb real) → solver 87% is closer in
     # pot-pct terms (|110-87|=23pp < |110-148|=38pp).
-    assert_eq(_find_action_by_pot_pct(available, 10.0, 9.1), "R8.5")
+    assert _find_action_by_pot_pct(available, 10.0, 9.1) == "R8.5"
 
     # Guard: percentage-shaped input (bet_size=50 meaning "50% pot", which
     # OCR/LLM parsers sometimes emit unconverted). target_pct > 2.0 so the
     # helper must defer to find_closest_action_postflop which detects the
     # percentage and resolves it to the right raise code, not an all-in.
     result = _find_action_by_pot_pct(available, 50, 9.1)
-    assert_eq(result, "R6",
-              f"bet_size=50 (interpreted as 50% pot) should match R6 (61%); got {result}")
+    assert result == "R6", f"bet_size=50 (interpreted as 50% pot) should match R6 (61%); got {result}"
 
 
 def test_find_closest_action_by_explicit_pot_fraction():
@@ -627,8 +623,8 @@ def test_find_closest_action_by_explicit_pot_fraction():
         {"action": {"code": "RAI", "betsize": "30",
                     "betsize_by_pot": "3.1", "allin": True}},
     ]
-    assert_eq(find_closest_action_by_pot_fraction(available, 0.25), "R3.2")
-    assert_eq(find_closest_action_by_pot_fraction(available, 0.50), "R4.8")
+    assert find_closest_action_by_pot_fraction(available, 0.25) == "R3.2"
+    assert find_closest_action_by_pot_fraction(available, 0.50) == "R4.8"
 
 
 @pytest.mark.integration
@@ -821,14 +817,14 @@ def test_find_action_by_pot_pct_exact_betsize_wins_over_pot_pct():
     ]
 
     # actual_pot=2.0 (missing ante) — exact betsize match should win
-    assert_eq(_find_action_by_pot_pct(available, 1.0, 2.0), "R1")
+    assert _find_action_by_pot_pct(available, 1.0, 2.0) == "R1"
     # Same with the correct actual_pot=3.0
-    assert_eq(_find_action_by_pot_pct(available, 1.0, 3.0), "R1")
+    assert _find_action_by_pot_pct(available, 1.0, 3.0) == "R1"
     # 5% tolerance: 1.04bb still matches R1
-    assert_eq(_find_action_by_pot_pct(available, 1.04, 2.0), "R1")
+    assert _find_action_by_pot_pct(available, 1.04, 2.0) == "R1"
     # Outside tolerance: 1.3bb falls through to pot-pct logic
     # target=1.3, actual_pot=2.0 → pct=0.65 → solver_bet=1.95 → R2
-    assert_eq(_find_action_by_pot_pct(available, 1.3, 2.0), "R2")
+    assert _find_action_by_pot_pct(available, 1.3, 2.0) == "R2"
 
 
 def test_find_action_by_pot_pct_dead_money_pot_ignores_exact_betsize():
@@ -853,11 +849,13 @@ def test_find_action_by_pot_pct_dead_money_pot_ignores_exact_betsize():
                     "allin": True}},
     ]
     # Dead-money pot (real 8 >> solver 5.5): pot ratio → 25% bucket.
-    assert_eq(_find_action_by_pot_pct(avail, 2.7, 8.0), "R1.4",
-              "1/3-of-real-pot bet must snap by pot ratio, not absolute size")
+    assert _find_action_by_pot_pct(avail, 2.7, 8.0) == "R1.4", (
+        "1/3-of-real-pot bet must snap by pot ratio, not absolute size"
+    )
     # No dead money (real ≈ solver pot): exact-betsize shortcut still applies.
-    assert_eq(_find_action_by_pot_pct(avail, 2.7, 5.5), "R2.75",
-              "without dead money, a bet equal to a bucket size keeps that bucket")
+    assert _find_action_by_pot_pct(avail, 2.7, 5.5) == "R2.75", (
+        "without dead money, a bet equal to a bucket size keeps that bucket"
+    )
 
 
 @pytest.mark.parametrize(('gametype', 'label'), [
@@ -884,7 +882,7 @@ def test_preflop_omitted_response_replays_continuations_to_next_hero_actor():
         hero_idx=2,
     )
 
-    assert_eq(prefix, "R2.1-F-R6.1-RAI-F-F-F-F-F")
+    assert prefix == "R2.1-F-R6.1-RAI-F-F-F-F-F"
 
 
 def test_preflop_omitted_response_rejects_actor_mismatch():
@@ -897,4 +895,4 @@ def test_preflop_omitted_response_rejects_actor_mismatch():
         hero_idx=2,
     )
 
-    assert_eq(prefix, None)
+    assert prefix == None

@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from regression_tests.harness import assert_eq, assert_true
+
 
 
 def _jwt(*, exp: int, iat: int | None = None, marker: str = "token") -> str:
@@ -30,7 +30,7 @@ class _FakeStore:
         self.generated_keypairs = 0
 
     def load(self, user_id):
-        assert_eq(user_id, 42)
+        assert user_id == 42
         return self.bundle
 
     def refresh_if_expired(self, user_id, *, now, refresh_fn, keypair_factory):
@@ -77,10 +77,10 @@ def test_browser_access_is_used_until_actual_expiry_without_refreshing():
 
     credentials = provider.get(42)
 
-    assert_eq(credentials.access_token, access)
-    assert_eq(credentials.client_id, "browser-client")
-    assert_eq(refreshed, [])
-    assert_eq(store.refresh_calls, 0)
+    assert credentials.access_token == access
+    assert credentials.client_id == "browser-client"
+    assert refreshed == []
+    assert store.refresh_calls == 0
 
 
 def test_expired_access_refreshes_once_with_one_stable_keypair():
@@ -118,11 +118,11 @@ def test_expired_access_refreshes_once_with_one_stable_keypair():
     for thread in threads:
         thread.join()
 
-    assert_eq({result.access_token for result in results}, {minted})
-    assert_eq(store.refresh_calls, 1)
-    assert_eq(store.generated_keypairs, 1)
-    assert_eq(store.bundle.signing_keypair["privateJwk"]["d"], "stable")
-    assert_eq(store.bundle.access_source, "backend_refresh")
+    assert {result.access_token for result in results} == {minted}
+    assert store.refresh_calls == 1
+    assert store.generated_keypairs == 1
+    assert store.bundle.signing_keypair["privateJwk"]["d"] == "stable"
+    assert store.bundle.access_source == "backend_refresh"
 
 
 def test_unexpired_401_is_not_allowed_to_force_refresh():
@@ -130,8 +130,8 @@ def test_unexpired_401_is_not_allowed_to_force_refresh():
     from gto_credentials import access_is_expired
 
     token = _jwt(exp=5000, marker="revoked")
-    assert_true(not access_is_expired(token, access_exp=5000, now=4999.9))
-    assert_true(access_is_expired(token, access_exp=5000, now=5000.0))
+    assert not access_is_expired(token, access_exp=5000, now=4999.9)
+    assert access_is_expired(token, access_exp=5000, now=5000.0)
 
 
 def test_unexpired_401_can_reload_new_browser_access_without_refresh():
@@ -153,9 +153,9 @@ def test_unexpired_401_can_reload_new_browser_access_without_refresh():
 
     replacement = provider.reload_if_changed(42, previous_access=old)
 
-    assert_eq(replacement.access_token, new)
-    assert_eq(replacement.client_id, "new-browser-client")
-    assert_eq(store.refresh_calls, 0)
+    assert replacement.access_token == new
+    assert replacement.client_id == "new-browser-client"
+    assert store.refresh_calls == 0
 
 
 @pytest.fixture(params=["solver", "analyze"])

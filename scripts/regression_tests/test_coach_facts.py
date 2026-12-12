@@ -3,13 +3,7 @@
 import json
 import logging
 
-from regression_tests.harness import (
-    SCRIPTS_DIR,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+from regression_tests.harness import SCRIPTS_DIR
 
 import pytest
 
@@ -36,11 +30,11 @@ def villain():
 def test_coach_facts_class_groups():
     """coach_facts: class->combo-index grouping covers all 1326 and 169 classes."""
     groups = cf._class_to_combo_indices()
-    assert_eq(len(groups), 169, "169 classes")
-    assert_eq(sum(len(v) for v in groups.values()), 1326, "all combos grouped")
-    assert_eq(len(groups["AA"]), 6, "AA has 6 combos")
-    assert_eq(len(groups["AKs"]), 4, "AKs has 4 combos")
-    assert_eq(len(groups["AKo"]), 12, "AKo has 12 combos")
+    assert len(groups) == 169, "169 classes"
+    assert sum(len(v) for v in groups.values()) == 1326, "all combos grouped"
+    assert len(groups["AA"]) == 6, "AA has 6 combos"
+    assert len(groups["AKs"]) == 4, "AKs has 4 combos"
+    assert len(groups["AKo"]) == 12, "AKo has 12 combos"
 
 
 def test_h3817_text_hu_unlabelled_actions_follow_postflop_order():
@@ -69,15 +63,12 @@ def test_h3817_text_hu_unlabelled_actions_follow_postflop_order():
 
     gs.GeminiSessionManager._normalize_text_action_tokens(hand)
 
-    assert_eq(
-        [[(a["position"], a["action"]) for a in street["actions"]]
-         for street in hand["streets"]],
-        [
+    assert [[(a["position"], a["action"]) for a in street["actions"]]
+         for street in hand["streets"]] == [
             [("HJ", "X"), ("BTN", "X")],
             [("HJ", "R9"), ("BTN", "C")],
             [("HJ", "R12"), ("BTN", "F")],
-        ],
-    )
+        ]
 
 
 def test_h4048_explicit_co_open_survives_text_parse():
@@ -96,7 +87,7 @@ def test_h4048_explicit_co_open_survives_text_parse():
 
     gs.GeminiSessionManager._normalize_text_action_tokens(hand, raw)
 
-    assert_eq(hand["preflop_actions"], "F-F-F-F-R2-AI17-F-F")
+    assert hand["preflop_actions"] == "F-F-F-F-R2-AI17-F-F"
 
 
 def test_h4048_structured_icm_shortcut_keeps_co_open():
@@ -107,10 +98,10 @@ def test_h4048_structured_icm_shortcut_keeps_co_open():
            "Co r2 hero btn all in AQo")
     hand = gs.GeminiSessionManager._parse_structured_icm_range_query(raw)
 
-    assert_true(hand is not None)
-    assert_eq(hand["hero_hand"], "AQo")
-    assert_eq(hand["player_stacks"], [None, None, None, None, 24, 17, None, None])
-    assert_eq(hand["preflop_actions"], "F-F-F-F-R2-AI17-F-F")
+    assert hand is not None
+    assert hand["hero_hand"] == "AQo"
+    assert hand["player_stacks"] == [None, None, None, None, 24, 17, None, None]
+    assert hand["preflop_actions"] == "F-F-F-F-R2-AI17-F-F"
 
 
 def test_text_action_tokens_track_folds_across_streets():
@@ -128,11 +119,8 @@ def test_text_action_tokens_track_folds_across_streets():
 
     gs.GeminiSessionManager._normalize_text_action_tokens(hand)
 
-    assert_eq(
-        [[a["position"] for a in street["actions"]]
-         for street in hand["streets"]],
-        [["BB", "CO", "BTN", "BB", "CO"], ["CO", "BTN", "CO"]],
-    )
+    assert [[a["position"] for a in street["actions"]]
+         for street in hand["streets"]] == [["BB", "CO", "BTN", "BB", "CO"], ["CO", "BTN", "CO"]]
 
 
 def test_text_action_tokens_heads_up_bb_acts_first_postflop():
@@ -147,10 +135,7 @@ def test_text_action_tokens_heads_up_bb_acts_first_postflop():
 
     gs.GeminiSessionManager._normalize_text_action_tokens(hand)
 
-    assert_eq(
-        [a["position"] for a in hand["streets"][0]["actions"]],
-        ["BB", "SB", "BB"],
-    )
+    assert [a["position"] for a in hand["streets"][0]["actions"]] == ["BB", "SB", "BB"]
 
 
 def test_h3870_text_replays_events_and_restores_missing_flop_check():
@@ -186,16 +171,13 @@ Jd all in fold"""
 
     gs.GeminiSessionManager._normalize_text_action_tokens(hand, user_text)
 
-    assert_eq(hand["preflop_actions"], "R2-F-F-F-F-F-C-C")
-    assert_eq(
-        [[(a["position"], a["action"]) for a in street["actions"]]
-         for street in hand["streets"]],
-        [
+    assert hand["preflop_actions"] == "R2-F-F-F-F-F-C-C"
+    assert [[(a["position"], a["action"]) for a in street["actions"]]
+         for street in hand["streets"]] == [
             [("SB", "X"), ("BB", "R2.5"), ("UTG", "F"), ("SB", "C")],
             [("SB", "X"), ("BB", "X")],
             [("SB", "AI"), ("BB", "F")],
-        ],
-    )
+        ]
 
 
 def test_h3874_text_repairs_explicit_suited_class_suffix():
@@ -212,8 +194,8 @@ def test_h3874_text_repairs_explicit_suited_class_suffix():
         hand, "Eff 12bb utg kts 要 all in 嗎",
     )
 
-    assert_eq(repaired, "KTs")
-    assert_eq(hand["hero_hand"], "KTs")
+    assert repaired == "KTs"
+    assert hand["hero_hand"] == "KTs"
 
 
 @pytest.mark.parametrize("literal", ["Ac8c", "Ac 8c"])
@@ -263,48 +245,46 @@ def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx):
         "include_range": True,
     })
 
-    assert_in("策略分佈", result, "full action ranges must remain in tool output")
-    assert_in("K🔷J♥️", result, "exact combo detail must remain alongside the range")
+    assert "策略分佈" in result, "full action ranges must remain in tool output"
+    assert "K🔷J♥️" in result, "exact combo detail must remain alongside the range"
     pending = manager.pending_images.get(3874) or []
-    assert_eq(len(pending), 1, "range follow-up must queue one 13x13 chart")
-    assert_true(len(pending[0][0]) > 100, "queued chart is a real PNG")
+    assert len(pending) == 1, "range follow-up must queue one 13x13 chart"
+    assert len(pending[0][0]) > 100, "queued chart is a real PNG"
 
 
 def test_coach_facts_extract_tokens():
     """coach_facts: extract_combo_tokens finds hands in Chinese prose, skips noise."""
     toks = cf.extract_combo_tokens("對手 AJo 會棄牌，但 66 和 AhKh 跟注，頂對價值。")
-    assert_in("AJo", toks)
-    assert_in("66", toks)
-    assert_in("AhKh", toks)
+    assert "AJo" in toks
+    assert "66" in toks
+    assert "AhKh" in toks
     none = cf.extract_combo_tokens("BB 在 BTN 的 EV 很高")
-    assert_true("BB" not in none and "EV" not in none, "positions/terms not combos")
+    assert "BB" not in none and "EV" not in none, "positions/terms not combos"
     # percentages and bet sizes must NOT be read as pairs
     pct = cf.extract_combo_tokens("棄牌 88% | 跟注 22%，下注2.75 底池")
-    assert_true("88" not in pct and "22" not in pct and "75" not in pct,
-                f"numbers leaked as combos: {pct}")
+    assert "88" not in pct and "22" not in pct and "75" not in pct, f"numbers leaked as combos: {pct}"
     # lowercase user hands are caught and normalized; English filler is not
     low = cf.extract_combo_tokens("但為什麼 jj call 66，hero fold ato a9o")
-    assert_in("JJ", low)
-    assert_in("66", low)
-    assert_in("ATo", low)
-    assert_in("A9o", low)
-    assert_true("AT" not in cf.extract_combo_tokens("check at the turn"),
-                "lowercase English 'at' not a hand")
+    assert "JJ" in low
+    assert "66" in low
+    assert "ATo" in low
+    assert "A9o" in low
+    assert "AT" not in cf.extract_combo_tokens("check at the turn"), "lowercase English 'at' not a hand"
 
 
 def test_expand_range_tokens():
     """coach_facts: compressed range notation expands to member classes so the
     initial-verdict whitelist covers interior members (Q3s in Q2s-Q4s)."""
-    assert_eq(cf._expand_range_tokens("防守 Q2s-Q4s 這段"), {"Q2s", "Q3s", "Q4s"})
-    assert_eq(cf._expand_range_tokens("口袋對 22-55"), {"22", "33", "44", "55"})
+    assert cf._expand_range_tokens("防守 Q2s-Q4s 這段") == {"Q2s", "Q3s", "Q4s"}
+    assert cf._expand_range_tokens("口袋對 22-55") == {"22", "33", "44", "55"}
     plus = cf._expand_range_tokens("3bet TT+")
-    assert_eq(plus, {"TT", "JJ", "QQ", "KK", "AA"})
+    assert plus == {"TT", "JJ", "QQ", "KK", "AA"}
     a_suited = cf._expand_range_tokens("A2s+ 全下")
-    assert_true("A2s" in a_suited and "AKs" in a_suited and len(a_suited) == 12)
-    assert_true("AAs" not in a_suited)
+    assert "A2s" in a_suited and "AKs" in a_suited and len(a_suited) == 12
+    assert "AAs" not in a_suited
     k_off = cf._expand_range_tokens("K9o+")
-    assert_eq(k_off, {"K9o", "KTo", "KJo", "KQo"})
-    assert_eq(cf._expand_range_tokens("下注 2-3 bb 都可以"), set())
+    assert k_off == {"K9o", "KTo", "KJo", "KQo"}
+    assert cf._expand_range_tokens("下注 2-3 bb 都可以") == set()
 
 
 @pytest.mark.integration
@@ -333,16 +313,16 @@ def test_initial_coaching_does_not_block_heuristic_combo_examples():
     result = asyncio.run(manager._verified_initial_coaching(
         1, "prompt", {"text_compact": "♠ BTN JJ | 40bb MTT"}, "H3689"))
 
-    assert_eq(result, draft)
-    assert_not_in("已攔下", result)
-    assert_not_in("本次 GTO 資料卡未驗證", result)
+    assert result == draft
+    assert "已攔下" not in result
+    assert "本次 GTO 資料卡未驗證" not in result
 
 
 def test_coach_facts_canonical_forms():
     """coach_facts: canonical_forms normalizes order + derives class from a combo."""
-    assert_in("KJs", cf.canonical_forms("KsJs"))
-    assert_in("KsJs", cf.canonical_forms("KsJs"))
-    assert_in("KT", cf.canonical_forms("TK"))  # rank order normalized
+    assert "KJs" in cf.canonical_forms("KsJs")
+    assert "KsJs" in cf.canonical_forms("KsJs")
+    assert "KT" in cf.canonical_forms("TK")  # rank order normalized
 
 
 def test_category_frequencies_are_normalized(hero):
@@ -356,10 +336,10 @@ def test_category_frequencies_are_normalized(hero):
 def test_coach_facts_fetch_why_action(hctx):
     """coach_facts: fetch_why_action builds grounded card with hero combo facts."""
     facts = cf.fetch_why_action(cf.Ctx(question="為什麼這手牌要下注？", hand_context=hctx))
-    assert_true(facts is not None, "B fetch returns facts")
+    assert facts is not None, "B fetch returns facts"
     assert facts.node_street == "flop"
     assert hctx["hero_hand"] in facts.render()
-    assert_true(any("%" in ln for ln in facts.lines), "card has numbers")
+    assert any("%" in ln for ln in facts.lines), "card has numbers"
 
 
 def test_coach_facts_prefer_first_street():
@@ -367,14 +347,14 @@ def test_coach_facts_prefer_first_street():
     ctx = cf.Ctx(question="x", hand_context={
         "hero_spots": [{"street": "flop"}, {"street": "turn"}],
         "solutions": [{"game": {"board": "FLOP"}}, {"game": {"board": "TURN"}}]})
-    assert_eq(cf._hero_spot_and_sol(ctx, None, prefer="first")[1]["game"]["board"], "FLOP")
-    assert_eq(cf._hero_spot_and_sol(ctx, None, prefer="last")[1]["game"]["board"], "TURN")
+    assert cf._hero_spot_and_sol(ctx, None, prefer="first")[1]["game"]["board"] == "FLOP"
+    assert cf._hero_spot_and_sol(ctx, None, prefer="last")[1]["game"]["board"] == "TURN"
 
 
 def test_coach_facts_why_named_hand(hctx):
     """coach_facts: fetch_why_action answers about a named hand from the acting range."""
     facts = cf.fetch_why_action(cf.Ctx(question="為什麼 55 也要下注？", hand_context=hctx))
-    assert_true(facts is not None, "named-hand why returns facts")
+    assert facts is not None, "named-hand why returns facts"
     assert "55" in facts.render() and "%" in facts.render()
 
 
@@ -429,18 +409,18 @@ def test_h3914_preflop_why_uses_limp_labels_without_fake_equity():
     ))
 
     rendered = facts.render()
-    assert_in("HJ 在 Preflop", rendered)
-    assert_in("AA：", rendered)
-    assert_in("Limp 100%", rendered)
-    assert_in("KK：", rendered)
-    assert_in("Limp 56% | 全下 44%", rendered)
-    assert_in("保護 limp range", rendered)
-    assert_in("高牌 A 改善", rendered)
-    assert_not_in("equity 0%", rendered)
+    assert "HJ 在 Preflop" in rendered
+    assert "AA：" in rendered
+    assert "Limp 100%" in rendered
+    assert "KK：" in rendered
+    assert "Limp 56% | 全下 44%" in rendered
+    assert "保護 limp range" in rendered
+    assert "高牌 A 改善" in rendered
+    assert "equity 0%" not in rendered
 
     detail = gf.format_hand_detail(solution, "AA", "HJ")
-    assert_in("EV: 5.85bb", detail)
-    assert_not_in("Equity: 0.0%", detail)
+    assert "EV: 5.85bb" in detail
+    assert "Equity: 0.0%" not in detail
 
     from coach_evidence import (
         EvidenceBundle,
@@ -456,23 +436,23 @@ def test_h3914_preflop_why_uses_limp_labels_without_fake_equity():
         "【HJ 在 Preflop】底池 2.5bb\nFold 72%\nLimp 4%\nEV 5.85bb",
     )
     fallback = render_safe_fallback(bundle)
-    assert_in("核心判斷", fallback)
-    assert_in("為什麼", fallback)
-    assert_in("保護 limp range", fallback)
-    assert_in("高牌 A 改善", fallback)
-    assert_not_in("Fold 72%", fallback)
-    assert_not_in("核心資料", fallback)
+    assert "核心判斷" in fallback
+    assert "為什麼" in fallback
+    assert "保護 limp range" in fallback
+    assert "高牌 A 改善" in fallback
+    assert "Fold 72%" not in fallback
+    assert "核心資料" not in fallback
 
     concise = (
         "AA 純 Limp。\n"
         "KK 以 Limp 56% 與 all-in 44% 混合。\n"
         "AA 保護 limp range，KK 還要處理高牌 A 改善。"
     )
-    assert_eq(suppress_exhaustive_hand_lists(concise), concise)
+    assert suppress_exhaustive_hand_lists(concise) == concise
     audit = audit_evidence_answer(
         concise, bundle, bundle.fact_ids, require_refs=True,
     )
-    assert_true(audit.ok, str(audit.violations))
+    assert audit.ok, str(audit.violations)
 
     ev_bundle = EvidenceBundle()
     ev_bundle.add_text(
@@ -489,7 +469,7 @@ def test_h3914_preflop_why_uses_limp_labels_without_fake_equity():
         ev_bundle.fact_ids,
         require_refs=True,
     )
-    assert_in("cross-hand EV equality", bad_ev.violations)
+    assert "cross-hand EV equality" in bad_ev.violations
 
 
 def test_coach_facts_hero_specific_combo():
@@ -498,11 +478,11 @@ def test_coach_facts_hero_specific_combo():
     On suit-specific boards the class average is wrong; we must evaluate the combo.
     """
     hc = {"hero_hand": "AKs", "hand": {"hero_hand": "AdKd"}}
-    assert_eq(cf._hero_hand(hc), "AdKd", "prefer specific combo from raw hand")
+    assert cf._hero_hand(hc) == "AdKd", "prefer specific combo from raw hand"
     hc2 = {"hero_hand": "AKs", "hand": {"hero_hand": "AKs"}}
-    assert_eq(cf._hero_hand(hc2), "AKs", "fall back to class when no combo")
+    assert cf._hero_hand(hc2) == "AKs", "fall back to class when no combo"
     hc3 = {"hero_hand": "QQ"}
-    assert_eq(cf._hero_hand(hc3), "QQ", "no raw hand -> ctx value")
+    assert cf._hero_hand(hc3) == "QQ", "no raw hand -> ctx value"
 
 
 def test_coach_facts_why_action_labels_exact_combo_not_only_its_class(hctx):
@@ -512,10 +492,10 @@ def test_coach_facts_why_action_labels_exact_combo_not_only_its_class(hctx):
     facts = cf.fetch_why_action(cf.Ctx(
         question="為什麼這手要這樣打？", hand_context=hctx,
     ))
-    assert_true(facts is not None)
+    assert facts is not None
     if raw_combo and cf._RE_COMBO.fullmatch(raw_combo):
-        assert_in("（", facts.render(), "exact combo should also identify its class")
-        assert_not_in(f"  {cf.gf.normalize_hand_name(raw_combo)}：", facts.render())
+        assert "（" in facts.render(), "exact combo should also identify its class"
+        assert f"  {cf.gf.normalize_hand_name(raw_combo)}：" not in facts.render()
 
 
 def test_coach_facts_low_weight_node_sentinel():
@@ -534,29 +514,27 @@ def test_coach_facts_low_weight_node_sentinel():
                              "hand_eqs": eqs, "eq_percentile": pctl,
                              "simple_hand_counters": {}}]}
     hf = cf._hero_combo_facts(sol, "CO", "AdKd")
-    assert_true(hf.get("low_weight"), "near-zero weight + neg percentile -> low_weight")
-    assert_true(cf._hero_eq_vs_range(sol, "CO", "AdKd") is None,
-                "degenerate node -> no misleading equity")
+    assert hf.get("low_weight"), "near-zero weight + neg percentile -> low_weight"
+    assert cf._hero_eq_vs_range(sol, "CO", "AdKd") is None, "degenerate node -> no misleading equity"
 
 
 def test_coach_facts_fetch_hand_strength(hctx):
     """coach_facts: fetch_hand_strength reports equity + percentile."""
     facts = cf.fetch_hand_strength(cf.Ctx(question="我這手牌算強嗎？", hand_context=hctx))
-    assert_true(facts is not None, "E fetch returns facts")
+    assert facts is not None, "E fetch returns facts"
     assert "equity" in facts.render() and "percentile" in facts.render()
 
 
 def test_coach_facts_fetch_fold_equity(hctx, villain):
     """coach_facts: fold-equity uses villain response node, all examples grounded."""
     facts = cf._fetch_fold_equity_from(villain, hctx)
-    assert_true(facts is not None, "C fetch returns facts")
-    assert_true(any("棄牌" in ln for ln in facts.lines), "shows fold split")
+    assert facts is not None, "C fetch returns facts"
+    assert any("棄牌" in ln for ln in facts.lines), "shows fold split"
     actor = cf._acting_position(villain)
     assert facts.chart == (villain, actor)
     _assert_examples_from_range(facts, villain, actor, hctx)
-    assert_true(
-        any("加注至" in ln for ln in facts.lines),
-        "an opponent responding aggressively to Hero's bet is raising, not betting",
+    assert any("加注至" in ln for ln in facts.lines), (
+        "an opponent responding aggressively to Hero's bet is raising, not betting"
     )
 
 
@@ -584,19 +562,19 @@ def test_coach_facts_zero_reach_exact_combo_does_not_inherit_class_actions():
             for code in ("F", "C", "RAI")
         ],
     }
-    assert_true(idx is not None)
+    assert idx is not None
     exact = cf._hero_combo_facts(sol, "SB", combo)
-    assert_true(exact.get("low_weight"))
-    assert_true(not exact.get("actions"), "exact combo has no usable strategy")
+    assert exact.get("low_weight")
+    assert not exact.get("actions"), "exact combo has no usable strategy"
 
     aggregate = cf._hero_combo_facts(sol, "SB", "32s")
-    assert_eq(aggregate["actions"]["F"], 0.833)
+    assert aggregate["actions"]["F"] == 0.833
 
 
 def test_coach_facts_fetch_villain_range(hctx, hero):
     """coach_facts: villain-range composes range composition + hero equity."""
     facts = cf._fetch_villain_range_from(hero, hctx)
-    assert_true(facts is not None, "D fetch returns facts")
+    assert facts is not None, "D fetch returns facts"
     # Only actors have action frequencies. A non-actor chart would be blank.
     assert facts.chart is None
     actor = next(pos for pos in cf._players(hero) if pos != hctx["hero_position"])
@@ -634,31 +612,25 @@ def test_villain_range_ignores_wrong_decision_index_and_selects_facing_node():
         ),
         "river",
     )
-    assert_true(solution is facing)
-    assert_eq(spot["street_actions_before_hero"][-1]["position"], "BB")
-    assert_eq(cf._villain_aggression_label(spot), "下注至 4bb")
+    assert solution is facing
+    assert spot["street_actions_before_hero"][-1]["position"] == "BB"
+    assert cf._villain_aggression_label(spot) == "下注至 4bb"
 
     raised = {"street_actions_before_hero": [
         {"position": "SB", "action": "R", "size": 2},
         {"position": "BB", "action": "R", "size": 6.1},
     ]}
-    assert_eq(cf._villain_aggression_label(raised), "加注至 6.1bb")
-    assert_eq(
-        cf._villain_aggression_label(raised, "SB 加注到 3.75bb 的範圍？"),
-        "加注至實戰 3.75bb（solver 近似節點 6.1bb）",
-    )
+    assert cf._villain_aggression_label(raised) == "加注至 6.1bb"
+    assert cf._villain_aggression_label(raised, "SB 加注到 3.75bb 的範圍？") == "加注至實戰 3.75bb（solver 近似節點 6.1bb）"
 
 
 def test_coach_facts_combo_parser_ignores_bare_labeled_percentile():
     """A narrator writing 'percentile 94' must not invent a 94 hand class."""
 
-    assert_eq(
-        cf.extract_combo_tokens(
+    assert cf.extract_combo_tokens(
             "equity 80、percentile 94、percentile 是 94、94 percentile",
-        ),
-        set(),
-    )
-    assert_in("94", cf.extract_combo_tokens("94 應該 fold"))
+        ) == set()
+    assert "94" in cf.extract_combo_tokens("94 應該 fold")
 
 
 @pytest.mark.parametrize("evidence,board,prose,violations", [
@@ -679,12 +651,11 @@ def test_coach_flags_only_ungrounded_combos(evidence, board, prose, violations):
 
 def test_coach_facts_hero_bet_size_from_question():
     """coach_facts: parse the hero bet size a follow-up posits (半池 → 0.5)."""
-    assert_eq(cf._hero_bet_pot_ratio_from_question("面對我的半池下注他會跟嗎"), 0.5)
-    assert_eq(cf._hero_bet_pot_ratio_from_question("如果我下 75% 底池"), 0.75)
-    assert_eq(cf._hero_bet_pot_ratio_from_question("我下三分之一"), 1 / 3)
-    assert_true(cf._hero_bet_pot_ratio_from_question("超池下注") > 1.0, "overbet > pot")
-    assert_true(cf._hero_bet_pot_ratio_from_question("他的範圍是什麼") is None,
-                "no size named → None")
+    assert cf._hero_bet_pot_ratio_from_question("面對我的半池下注他會跟嗎") == 0.5
+    assert cf._hero_bet_pot_ratio_from_question("如果我下 75% 底池") == 0.75
+    assert cf._hero_bet_pot_ratio_from_question("我下三分之一") == 1 / 3
+    assert cf._hero_bet_pot_ratio_from_question("超池下注") > 1.0, "overbet > pot"
+    assert cf._hero_bet_pot_ratio_from_question("他的範圍是什麼") is None, "no size named → None"
 
 
 def test_coach_facts_closest_bet_code():
@@ -695,11 +666,11 @@ def test_coach_facts_closest_bet_code():
         {"action": {"code": "R4.15", "betsize_by_pot": 0.5}},
         {"action": {"code": "R8.3", "betsize_by_pot": 1.0}},
     ]}
-    assert_eq(cf._closest_bet_code(sol, 0.5), "R4.15")
-    assert_eq(cf._closest_bet_code(sol, 0.25), "R2.1")
+    assert cf._closest_bet_code(sol, 0.5) == "R4.15"
+    assert cf._closest_bet_code(sol, 0.25) == "R2.1"
     # 0.6 target snaps to the 0.5 node (within tol); a far target is off-tree.
-    assert_eq(cf._closest_bet_code(sol, 0.6), "R4.15")
-    assert_true(cf._closest_bet_code(sol, 3.0) is None, "no bet within tolerance")
+    assert cf._closest_bet_code(sol, 0.6) == "R4.15"
+    assert cf._closest_bet_code(sol, 3.0) is None, "no bet within tolerance"
 
 
 def test_coach_facts_villain_calling_range_hypothetical_node():
@@ -771,10 +742,9 @@ def test_coach_facts_villain_calling_range_hypothetical_node():
         cf.get_spot_solution = orig
 
     # Fetched the hypothetical hero-bet node, not hero's check node.
-    assert_eq(captured.get("turn_actions"), "X-R4.15", "half-pot hero bet appended")
-    assert_true(facts is not None, "fold_equity facts produced")
-    assert_true(any("跟注" in ln or "棄牌" in ln for ln in facts.lines),
-                "shows the villain's call/fold split")
+    assert captured.get("turn_actions") == "X-R4.15", "half-pot hero bet appended"
+    assert facts is not None, "fold_equity facts produced"
+    assert any("跟注" in ln or "棄牌" in ln for ln in facts.lines), "shows the villain's call/fold split"
     # Chart is for the villain, who acts at the response node → will render.
     assert facts.chart[1] == "BB"
 
@@ -787,7 +757,7 @@ def test_coach_facts_sizing(hctx, hero):
     """coach_facts P1: fetch_sizing lists solver bet sizes + frequencies."""
     facts = cf._fetch_sizing_from(hero, hctx)
     assert facts.chart == (hero, hctx["hero_position"])
-    assert_true(any("%" in ln for ln in facts.lines), "sizes have freqs")
+    assert any("%" in ln for ln in facts.lines), "sizes have freqs"
 
 
 def test_coach_facts_range_shift(hctx):
@@ -801,7 +771,7 @@ def test_coach_facts_hypothetical(hero):
     facts = cf._fetch_hypothetical_size_from(hero, target_pot_ratio=0.5)
     assert facts and not facts.note
     far = cf._fetch_hypothetical_size_from(hero, target_pot_ratio=9.9)
-    assert_true(far is None or far.note, "off-tree flagged")
+    assert far is None or far.note, "off-tree flagged"
 
 
 def test_coach_facts_future_turn_hypothetical_discovers_size_then_exact_strategy():
@@ -882,15 +852,15 @@ def test_coach_facts_future_turn_hypothetical_discovers_size_then_exact_strategy
     finally:
         cf.get_next_actions, cf.get_spot_solution = old_next, old_solution
 
-    assert_true(facts is not None, "future-street hypothetical must resolve")
-    assert_eq(captured["next"]["board"], "Qd9h3s8h")
-    assert_eq(captured["next"]["flop_actions"], "R10.55-C")
-    assert_eq(captured["solution"]["turn_actions"], "RAI")
+    assert facts is not None, "future-street hypothetical must resolve"
+    assert captured["next"]["board"] == "Qd9h3s8h"
+    assert captured["next"]["flop_actions"] == "R10.55-C"
+    assert captured["solution"]["turn_actions"] == "RAI"
     rendered = facts.render()
-    assert_in("50% pot 不在 solver 樹中", rendered)
-    assert_in("70% pot all-in", rendered)
-    assert_in("7🔷7☘️", rendered)
-    assert_in("棄牌 100%", rendered)
+    assert "50% pot 不在 solver 樹中" in rendered
+    assert "70% pot all-in" in rendered
+    assert "7🔷7☘️" in rendered
+    assert "棄牌 100%" in rendered
 
 
 def test_coach_facts_node_url():
@@ -898,8 +868,8 @@ def test_coach_facts_node_url():
     p = cf._parse_gtow_url(
         "https://app.gtowizard.com/solutions?gametype=MTTGeneral&depth=40.125"
         "&board=Ks9s2h&preflop_actions=F-F-R2-F-C-F&flop_actions=X-R1.4")
-    assert_eq(p["board"], "Ks9s2h")
-    assert_eq(p["flop_actions"], "X-R1.4")
+    assert p["board"] == "Ks9s2h"
+    assert p["flop_actions"] == "X-R1.4"
 
 
 @pytest.fixture
@@ -939,19 +909,20 @@ def test_session_coach_facts_no_ctx():
     mgr = GeminiSessionManager.__new__(GeminiSessionManager)
     mgr.hand_contexts = {}
     out = mgr._execute_query_coach_facts(999, "為什麼下注", {"intent": "why_action"})
-    assert_in("沒有已分析手牌", out)
+    assert "沒有已分析手牌" in out
 
 
 def test_classify_ev_impact_preflop_uses_absolute_bb():
     """Preflop EV impact is judged in absolute bb (≤0.05bb = negligible)."""
     from gto_formatter import classify_ev_impact
 
-    assert_true(classify_ev_impact(0.05, is_preflop=True)["negligible"],
-                "preflop 0.05bb sits on the negligible boundary")
-    assert_true(classify_ev_impact(0.02, is_preflop=True)["negligible"],
-                "preflop 0.02bb is negligible (frequency issue)")
-    assert_true(not classify_ev_impact(0.20, is_preflop=True)["negligible"],
-                "preflop 0.20bb is not negligible")
+    assert classify_ev_impact(0.05, is_preflop=True)["negligible"], (
+        "preflop 0.05bb sits on the negligible boundary"
+    )
+    assert classify_ev_impact(0.02, is_preflop=True)["negligible"], (
+        "preflop 0.02bb is negligible (frequency issue)"
+    )
+    assert not classify_ev_impact(0.20, is_preflop=True)["negligible"], "preflop 0.20bb is not negligible"
 
 
 def test_classify_ev_impact_postflop_is_pot_relative():
@@ -960,16 +931,16 @@ def test_classify_ev_impact_postflop_is_pot_relative():
 
     # 0.30bb is noise in an 80bb pot (0.375% ≤ 0.5%) ...
     big = classify_ev_impact(0.30, is_preflop=False, pot_bb=80.0)
-    assert_true(big["negligible"], "0.30bb in an 80bb pot is negligible")
-    assert_eq(round(big["pot_frac"] * 100, 3), 0.375, "pot fraction computed")
+    assert big["negligible"], "0.30bb in an 80bb pot is negligible"
+    assert round(big["pot_frac"] * 100, 3) == 0.375, "pot fraction computed"
 
     # ... but the same 0.30bb is huge in a 4bb pot (7.5% > 0.5%).
     small = classify_ev_impact(0.30, is_preflop=False, pot_bb=4.0)
-    assert_true(not small["negligible"], "0.30bb in a 4bb pot is NOT negligible")
+    assert not small["negligible"], "0.30bb in a 4bb pot is NOT negligible"
 
     # No pot info → fall back to the absolute bb threshold.
     fb = classify_ev_impact(0.30, is_preflop=False, pot_bb=None)
-    assert_true(not fb["negligible"], "no-pot fallback uses the bb threshold")
+    assert not fb["negligible"], "no-pot fallback uses the bb threshold"
 
 
 def test_ev_loss_detail_preflop_negligible_high_freq_call():
@@ -1005,12 +976,12 @@ def test_ev_loss_detail_preflop_negligible_high_freq_call():
 
     d = ev_loss_detail(sol, taken_code="RAI", hero_hand="55",
                        hero_pos="SB", is_preflop=True)
-    assert_true(d is not None, "ev_loss_detail returns data")
-    assert_eq(round(d["ev_loss"], 2), 0.0, "in-mix action has zero actionable regret")
-    assert_eq(d["best_code"], "RAI", "taken in-mix action owns the zero-loss basis")
-    assert_true(d["taken_in_mix"], "3% all-in is a solver-supported branch")
-    assert_true(d["negligible"], "in-mix preflop action is a frequency issue")
-    assert_true(d["pot_frac"] is None, "preflop carries no pot fraction")
+    assert d is not None, "ev_loss_detail returns data"
+    assert round(d["ev_loss"], 2) == 0.0, "in-mix action has zero actionable regret"
+    assert d["best_code"] == "RAI", "taken in-mix action owns the zero-loss basis"
+    assert d["taken_in_mix"], "3% all-in is a solver-supported branch"
+    assert d["negligible"], "in-mix preflop action is a frequency issue"
+    assert d["pot_frac"] is None, "preflop carries no pot fraction"
 
 
 def test_format_ev_magnitude_splits_preflop_and_postflop():
@@ -1018,11 +989,11 @@ def test_format_ev_magnitude_splits_preflop_and_postflop():
     from gto_formatter import format_ev_magnitude
 
     pf = format_ev_magnitude({"ev_loss": 0.02, "pot_frac": None})
-    assert_eq(pf, "0.02bb", "preflop magnitude is bare bb")
+    assert pf == "0.02bb", "preflop magnitude is bare bb"
 
     post = format_ev_magnitude({"ev_loss": 0.30, "pot_frac": 0.004})
-    assert_in("% pot", post, "postflop magnitude includes pot fraction")
-    assert_in("0.30bb", post, "postflop magnitude includes the bb figure")
+    assert "% pot" in post, "postflop magnitude includes pot fraction"
+    assert "0.30bb" in post, "postflop magnitude includes the bb figure"
 
 
 @pytest.mark.integration
@@ -1166,16 +1137,17 @@ def test_build_node_url_for_street_targets_the_named_street():
                 "turn_actions": "R3-C" if street == "river" else ""}
 
     turn = gs.build_node_url_for_street(context, "turn", _resolver=stub)
-    assert_in("board=Ad7h3cQc", turn, "turn link carries flop+turn board")
-    assert_not_in("4d", turn, "turn link must not include the river card")
-    assert_not_in("turn_actions", turn, "turn decision has no turn action yet")
+    assert "board=Ad7h3cQc" in turn, "turn link carries flop+turn board"
+    assert "4d" not in turn, "turn link must not include the river card"
+    assert "turn_actions" not in turn, "turn decision has no turn action yet"
 
     river = gs.build_node_url_for_street(context, "river", _resolver=stub)
-    assert_in("Ad7h3cQc4d", river, "river link carries the full board")
-    assert_in("turn_actions=R3-C", river, "river link carries the turn action")
+    assert "Ad7h3cQc4d" in river, "river link carries the full board"
+    assert "turn_actions=R3-C" in river, "river link carries the turn action"
 
-    assert_true(gs.build_node_url_for_street(context, "preflop", _resolver=stub) is None,
-                "no hero decision on a street -> None (caller falls back)")
+    assert gs.build_node_url_for_street(context, "preflop", _resolver=stub) is None, (
+        "no hero decision on a street -> None (caller falls back)"
+    )
 
 
 def test_build_streets_sole_villain_overrides_position_mislabel():
@@ -1202,12 +1174,12 @@ def test_build_streets_sole_villain_overrides_position_mislabel():
                              hero_position="UTG+1",
                              active_positions=["UTG+1", "BB"])
     flop = streets[0]["actions"]
-    assert_eq(flop[0]["position"], "BB", "lone villain attributed to BB not LJ")
-    assert_eq(flop[0]["action"], "R4.5")
-    assert_eq(flop[1]["position"], "UTG+1")
+    assert flop[0]["position"] == "BB", "lone villain attributed to BB not LJ"
+    assert flop[0]["action"] == "R4.5"
+    assert flop[1]["position"] == "UTG+1"
     turn = streets[1]["actions"]
-    assert_eq(turn[0]["position"], "BB", "turn shove also attributed to BB")
-    assert_true(turn[0].get("allin"), "all-in flag preserved")
+    assert turn[0]["position"] == "BB", "turn shove also attributed to BB"
+    assert turn[0].get("allin"), "all-in flag preserved"
 
 
 def test_build_streets_keeps_multiway_inference():
@@ -1225,8 +1197,8 @@ def test_build_streets_keeps_multiway_inference():
                              active_positions=["CO", "SB", "BTN"])
     poss = [a["position"] for a in streets[0]["actions"]]
     # Two distinct opponents preserved — the sole-villain override must NOT fire.
-    assert_true("SB" in poss and "BTN" in poss, "multiway positions preserved")
-    assert_eq(poss[2], "CO", "hero action keeps hero position")
+    assert "SB" in poss and "BTN" in poss, "multiway positions preserved"
+    assert poss[2] == "CO", "hero action keeps hero position"
 
 
 def test_fix_folded_players_keeps_mislabeled_aggressor_not_orphan_call():
@@ -1248,8 +1220,8 @@ def test_fix_folded_players_keeps_mislabeled_aggressor_not_orphan_call():
     }
     GeminiSessionManager._fix_folded_players(hand)
     acts = hand["streets"][0]["actions"]
-    assert_eq(len(acts), 2, "load-bearing bet kept; call not orphaned")
-    assert_eq(acts[0]["action"], "R4.5")
+    assert len(acts) == 2, "load-bearing bet kept; call not orphaned"
+    assert acts[0]["action"] == "R4.5"
 
 
 def test_fix_folded_players_still_drops_passive_ghost():
@@ -1267,8 +1239,8 @@ def test_fix_folded_players_still_drops_passive_ghost():
     }
     GeminiSessionManager._fix_folded_players(hand)
     poss = [a["position"] for a in hand["streets"][0]["actions"]]
-    assert_true("LJ" not in poss, "passive ghost by folded player still dropped")
-    assert_true("BB" in poss and "UTG+1" in poss, "real actions preserved")
+    assert "LJ" not in poss, "passive ghost by folded player still dropped"
+    assert "BB" in poss and "UTG+1" in poss, "real actions preserved"
 
 
 def test_flag_possible_ft_purple_asks_not_assumes():
@@ -1280,20 +1252,20 @@ def test_flag_possible_ft_purple_asks_not_assumes():
 
     h = {"hero_position": "BTN"}
     _flag_possible_ft(h, "purple")
-    assert_true(h.get("possible_ft") is True, "purple → possible_ft hint")
-    assert_true("tournament_type" not in h, "purple must NOT auto-set ICM")
-    assert_true("phase" not in h, "purple must NOT auto-set FT phase")
+    assert h.get("possible_ft") is True, "purple → possible_ft hint"
+    assert "tournament_type" not in h, "purple must NOT auto-set ICM"
+    assert "phase" not in h, "purple must NOT auto-set FT phase"
 
     # Green/dark/unknown felt → no FT hint at all.
     for color in ("green", "dark", "unknown", None):
         g = {"hero_position": "BTN"}
         _flag_possible_ft(g, color)
-        assert_true("possible_ft" not in g, f"{color} felt → no FT hint")
+        assert "possible_ft" not in g, f"{color} felt → no FT hint"
 
     # A stronger signal already resolved ICM (user said "FT") → don't override.
     icm = {"hero_position": "BTN", "tournament_type": "icm", "phase": "FT"}
     _flag_possible_ft(icm, "purple")
-    assert_true("possible_ft" not in icm, "explicit ICM not downgraded to a hint")
+    assert "possible_ft" not in icm, "explicit ICM not downgraded to a hint"
 
 
 def test_coach_facts_exact_combo_strategy_beats_169_class_average():
@@ -1323,8 +1295,8 @@ def test_coach_facts_exact_combo_strategy_beats_169_class_average():
         ],
     }
     facts = cf._hero_combo_facts(sol, "BB", "Ks3s")
-    assert_eq(round(facts["actions"]["C"], 2), 0.79)
-    assert_eq(round(facts["actions"]["R4.3"], 2), 0.21)
+    assert round(facts["actions"]["C"], 2) == 0.79
+    assert round(facts["actions"]["R4.3"], 2) == 0.21
 
 
 def test_coach_facts_same_street_selects_actual_later_allin_decision():
@@ -1340,16 +1312,17 @@ def test_coach_facts_same_street_selects_actual_later_allin_decision():
     _, selected = cf._hero_spot_and_sol(cf.Ctx(
         question="為什麼 flop 用 all-in？", hand_context=context,
     ), "flop", prefer="first")
-    assert_eq(selected["node"], "second")
+    assert selected["node"] == "second"
     _, explicit = cf._hero_spot_and_sol(cf.Ctx(
         question="flop strategy", hand_context=context, decision_index=1,
     ), "flop")
-    assert_eq(explicit["node"], "first")
+    assert explicit["node"] == "first"
     invalid_spot, invalid_sol = cf._hero_spot_and_sol(cf.Ctx(
         question="flop strategy", hand_context=context, decision_index=3,
     ), "flop")
-    assert_true(invalid_spot is None and invalid_sol is None,
-                "invalid explicit node identity must not fall back to another decision")
+    assert invalid_spot is None and invalid_sol is None, (
+        "invalid explicit node identity must not fall back to another decision"
+    )
 
 
 def test_coach_facts_facing_bet_labels_raise_not_bet():
@@ -1358,5 +1331,5 @@ def test_coach_facts_facing_bet_labels_raise_not_bet():
     rendered = cf._fmt_actions(
         {"R6.8": 0.54, "F": 0.42, "C": 0.02}, facing_bet=True,
     )
-    assert_in("加注至6.8 54%", rendered)
-    assert_not_in("下注6.8", rendered)
+    assert "加注至6.8 54%" in rendered
+    assert "下注6.8" not in rendered

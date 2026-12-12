@@ -12,104 +12,95 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from regression_tests.harness import assert_eq, assert_in, assert_true
+
 
 
 # ── Pure formatters ────────────────────────────────────────────────────────
 
 def test_parse_progress_extracts_done_total():
     from src.ingest_runner import parse_progress
-    assert_eq(parse_progress("  list scan: 100/1241 (12 new)"), (100, 1241),
-              "list scan x/total")
-    assert_eq(parse_progress("  detail sweep: 126/241"), (126, 241),
-              "detail sweep x/total")
-    assert_eq(parse_progress("  detail write: 126/241"), (126, 241),
-              "detail DB write x/total")
-    assert_eq(parse_progress("  list-only sweep: 500/1700"), (500, 1700),
-              "list-only sweep x/total")
+    assert parse_progress("  list scan: 100/1241 (12 new)") == (100, 1241), "list scan x/total"
+    assert parse_progress("  detail sweep: 126/241") == (126, 241), "detail sweep x/total"
+    assert parse_progress("  detail write: 126/241") == (126, 241), "detail DB write x/total"
+    assert parse_progress("  list-only sweep: 500/1700") == (500, 1700), "list-only sweep x/total"
 
 
 def test_parse_list_scan_new_count():
     from src.ingest_runner import parse_list_scan_new_count
-    assert_eq(parse_list_scan_new_count("  list scan: 1000/2701 (555 new)"), 555,
-              "list scan exposes actual new-hand count")
-    assert_eq(parse_list_scan_new_count("  detail sweep: 100/200"), None,
-              "non-list-scan lines have no new-hand count")
+    assert parse_list_scan_new_count("  list scan: 1000/2701 (555 new)") == 555, (
+        "list scan exposes actual new-hand count"
+    )
+    assert parse_list_scan_new_count("  detail sweep: 100/200") == None, (
+        "non-list-scan lines have no new-hand count"
+    )
 
 
 def test_parse_progress_none_without_denominator():
     from src.ingest_runner import parse_progress
-    assert_eq(parse_progress("  list sweep: 320 new..."), None,
-              "list sweep has no denominator")
-    assert_eq(parse_progress("攝取中…"), None, "stage label is not progress")
-    assert_eq(parse_progress("  detail sweep: skipped 4 hands"), None,
-              "non-fraction sweep line")
+    assert parse_progress("  list sweep: 320 new...") == None, "list sweep has no denominator"
+    assert parse_progress("攝取中…") == None, "stage label is not progress"
+    assert parse_progress("  detail sweep: skipped 4 hands") == None, "non-fraction sweep line"
 
 
 def test_render_bar_boundaries():
     from src.ingest_runner import render_bar
-    assert_eq(render_bar(0, 10, width=10), "░" * 10, "0%")
-    assert_eq(render_bar(10, 10, width=10), "▓" * 10, "100%")
-    assert_eq(render_bar(5, 10, width=10), "▓" * 5 + "░" * 5, "50%")
+    assert render_bar(0, 10, width=10) == "░" * 10, "0%"
+    assert render_bar(10, 10, width=10) == "▓" * 10, "100%"
+    assert render_bar(5, 10, width=10) == "▓" * 5 + "░" * 5, "50%"
     # never overflow / underflow the width
-    assert_eq(len(render_bar(999, 10, width=8)), 8, "clamped high")
-    assert_eq(len(render_bar(0, 0, width=8)), 8, "zero total is safe")
+    assert len(render_bar(999, 10, width=8)) == 8, "clamped high"
+    assert len(render_bar(0, 0, width=8)) == 8, "zero total is safe"
 
 
 def test_format_eta_none_until_data():
     from src.ingest_runner import format_eta
-    assert_eq(format_eta(0, 241, 0.0), None, "no elapsed, no rate")
-    assert_eq(format_eta(0, 241, 5.0), None, "nothing done yet")
+    assert format_eta(0, 241, 0.0) == None, "no elapsed, no rate"
+    assert format_eta(0, 241, 5.0) == None, "nothing done yet"
 
 
 def test_format_eta_seconds_and_minutes():
     from src.ingest_runner import format_eta
     # 100 done in 50s -> 2/s; 100 remaining -> ~50s
     eta = format_eta(100, 200, 50.0)
-    assert_true(eta is not None and "秒" in eta, f"seconds bucket: {eta}")
+    assert eta is not None and "秒" in eta, f"seconds bucket: {eta}"
     # 20 done in 60s -> 1/3 per s; 220 remaining -> ~660s -> ~11 分
     eta = format_eta(20, 240, 60.0)
-    assert_true(eta is not None and "分" in eta, f"minutes bucket: {eta}")
+    assert eta is not None and "分" in eta, f"minutes bucket: {eta}"
 
 
 def test_render_status_denominatorless_stage_has_no_bar():
     from src.ingest_runner import render_status
     text = render_status("攝取中", None, 3.0, {}, running_count=320)
-    assert_in("攝取中", text, "stage label present")
-    assert_true("▓" not in text and "░" not in text, "no bar without denominator")
-    assert_in("320", text, "running count shown")
-    assert_in("已發現", text, "count wording says discovered, not fully ingested")
+    assert "攝取中" in text, "stage label present"
+    assert "▓" not in text and "░" not in text, "no bar without denominator"
+    assert "320" in text, "running count shown"
+    assert "已發現" in text, "count wording says discovered, not fully ingested"
 
 
 def test_progress_stage_label_translates_machine_lines():
     from src.ingest_runner import progress_stage_label
-    assert_eq(progress_stage_label("攝取中", "  list scan: 100/1241 (12 new)"),
-              "比對 GTOW 新手牌清單", "list scan label")
-    assert_eq(progress_stage_label("攝取中", "  list write: 500 new..."),
-              "寫入新手牌清單", "list write label")
-    assert_eq(progress_stage_label("攝取中", "  detail prep: 100/1241"),
-              "準備完整分析清單", "detail prep label")
-    assert_eq(progress_stage_label("攝取中", "  detail sweep: 120/240"),
-              "下載/寫入完整分析", "detail fetch label")
-    assert_eq(progress_stage_label("攝取中", "  detail write: 40/240"),
-              "下載/寫入完整分析", "detail write label")
+    assert progress_stage_label("攝取中", "  list scan: 100/1241 (12 new)") == "比對 GTOW 新手牌清單", "list scan label"
+    assert progress_stage_label("攝取中", "  list write: 500 new...") == "寫入新手牌清單", "list write label"
+    assert progress_stage_label("攝取中", "  detail prep: 100/1241") == "準備完整分析清單", "detail prep label"
+    assert progress_stage_label("攝取中", "  detail sweep: 120/240") == "下載/寫入完整分析", "detail fetch label"
+    assert progress_stage_label("攝取中", "  detail write: 40/240") == "下載/寫入完整分析", "detail write label"
 
 
 def test_render_status_detail_stage_has_bar_and_eta():
     from src.ingest_runner import render_status
     text = render_status("攝取中", (120, 240), 60.0, {})
-    assert_true("▓" in text and "░" in text, "bar present")
-    assert_in("50%", text, "percentage")
-    assert_in("120/240", text, "fraction")
-    assert_true("剩約" in text, "eta present")
+    assert "▓" in text and "░" in text, "bar present"
+    assert "50%" in text, "percentage"
+    assert "120/240" in text, "fraction"
+    assert "剩約" in text, "eta present"
 
 
 def test_render_status_list_scan_shows_new_count_separately():
     from src.ingest_runner import render_status
     text = render_status("比對 GTOW 新手牌清單", (1000, 2701), 30.0, {},
                          new_count=555)
-    assert_in("1000/2701", text, "scanned/total still visible")
-    assert_in("已發現 555 筆新手牌", text, "new-hand count is separate")
+    assert "1000/2701" in text, "scanned/total still visible"
+    assert "已發現 555 筆新手牌" in text, "new-hand count is separate"
 
 
 def test_render_status_summary_hides_tiny_stages():
@@ -121,11 +112,11 @@ def test_render_status_summary_hides_tiny_stages():
         "建立零損失摘要": 168.0,
         "補 spot 分類": 7.0,
     })
-    assert_in("比對 GTOW 新手牌清單 57s", text, "slow scan shown")
-    assert_in("建立零損失摘要 2m48s", text, "slow zero-loss stage shown")
-    assert_true("攝取中 4s" not in text, "tiny setup hidden")
-    assert_true("寫入新手牌清單 1s" not in text, "tiny write hidden")
-    assert_true("補 spot 分類 7s" not in text, "sub-10s stage hidden")
+    assert "比對 GTOW 新手牌清單 57s" in text, "slow scan shown"
+    assert "建立零損失摘要 2m48s" in text, "slow zero-loss stage shown"
+    assert "攝取中 4s" not in text, "tiny setup hidden"
+    assert "寫入新手牌清單 1s" not in text, "tiny write hidden"
+    assert "補 spot 分類 7s" not in text, "sub-10s stage hidden"
 
 
 @pytest.mark.parametrize("stage,line,advance,edits", [

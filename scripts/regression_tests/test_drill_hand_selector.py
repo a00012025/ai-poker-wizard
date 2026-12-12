@@ -3,7 +3,7 @@
 import pytest
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from regression_tests.harness import assert_eq, assert_true
+
 
 
 def _solution(continues: dict[str, float], *, reachable=None, hero_position="BB"):
@@ -41,10 +41,10 @@ def test_narrow_continue_range_keeps_all_continues_and_adds_boundary_halo():
     selected = select_preflop_hand_groups(
         [(_solution(continues), "BB")], required_hands=["72o"])
 
-    assert_true(set(continues).issubset(selected))
-    assert_true({"JJ", "TT", "AQs", "AKo"}.intersection(selected))
-    assert_true("72o" in selected)  # the user's actual mistake is always replayable
-    assert_true(4 < len(selected) < 169)
+    assert set(continues).issubset(selected)
+    assert {"JJ", "TT", "AQs", "AKo"}.intersection(selected)
+    assert "72o" in selected  # the user's actual mistake is always replayable
+    assert 4 < len(selected) < 169
 
 
 def test_multiple_source_nodes_use_union_without_dropping_any_continue_hand():
@@ -54,8 +54,8 @@ def test_multiple_source_nodes_use_union_without_dropping_any_continue_hand():
     second = _solution({"AA": 1.0, "QQ": 1.0, "AQs": 0.5})
     selected = select_preflop_hand_groups([(first, "BB"), (second, "BB")])
 
-    assert_true({"AA", "KK", "QQ", "AKs", "AQs"}.issubset(selected))
-    assert_true(len(selected) < 169)
+    assert {"AA", "KK", "QQ", "AKs", "AQs"}.issubset(selected)
+    assert len(selected) < 169
 
 
 def test_broad_continue_range_still_adds_pure_fold_boundary_hands():
@@ -65,15 +65,15 @@ def test_broad_continue_range_still_adds_pure_fold_boundary_hands():
     continues = {hand: 1.0 for hand in HANDS_169[:120]}
     selected = select_preflop_hand_groups([(_solution(continues), "BB")])
 
-    assert_true(set(continues).issubset(selected))
-    assert_true(len(selected) > len(continues))
+    assert set(continues).issubset(selected)
+    assert len(selected) > len(continues)
 
 
 def test_invalid_or_actionless_solution_fails_open_to_full_range():
     from drill_hand_selector import select_preflop_hand_groups
 
-    assert_eq(select_preflop_hand_groups([({}, "BB")]), None)
-    assert_eq(select_preflop_hand_groups([(_solution({}), "BB")]), None)
+    assert select_preflop_hand_groups([({}, "BB")]) == None
+    assert select_preflop_hand_groups([(_solution({}), "BB")]) == None
 
 
 def test_selected_groups_survive_global_url_default_upgrade():
@@ -87,10 +87,10 @@ def test_selected_groups_survive_global_url_default_upgrade():
     upgraded = apply_trainer_defaults(url)
     params = parse_qs(urlparse(upgraded).query)
 
-    assert_eq(params["fh_groups"], ["AA,KK,QQ,AKs,JJ"])
+    assert params["fh_groups"] == ["AA,KK,QQ,AKs,JJ"]
     default_groups = parse_qs(urlparse(build_drill_url(
         "vsRaiseCall", "preflop", 20, ["BB"])).query)["fh_groups"][0]
-    assert_eq(set(default_groups.split(",")), set(ALL_TRAINER_GROUPS.split(",")))
+    assert set(default_groups.split(",")) == set(ALL_TRAINER_GROUPS.split(","))
 
 
 @pytest.mark.integration
@@ -152,10 +152,10 @@ def test_queue_merge_rebuilds_range_from_all_merged_source_hands():
         qf._source_decisions = old_decisions
         qf.queue_drill_url_from_sources = old_rebuild
 
-    assert_eq(result, "merged")
-    assert_eq(rebuilds[0][0], [existing, incoming])
-    assert_eq(rebuilds[0][1], [10, 12, 14, 17, 20, 25])
-    assert_true("fh_groups=AA%2CKK%2CQQ%2CAKs%2CJJ" in conn.execs[0][1][4])
+    assert result == "merged"
+    assert rebuilds[0][0] == [existing, incoming]
+    assert rebuilds[0][1] == [10, 12, 14, 17, 20, 25]
+    assert "fh_groups=AA%2CKK%2CQQ%2CAKs%2CJJ" in conn.execs[0][1][4]
 
 
 @pytest.mark.integration
@@ -209,8 +209,8 @@ def test_queue_insert_persists_the_dynamic_source_range():
         qf._source_decisions = old_decisions
         qf.queue_drill_url_from_sources = old_rebuild
 
-    assert_eq(result, "inserted")
-    assert_true("fh_groups=AA%2CKK%2CQQ%2CAKs%2CJJ" in conn.execs[0][1][3])
+    assert result == "inserted"
+    assert "fh_groups=AA%2CKK%2CQQ%2CAKs%2CJJ" in conn.execs[0][1][3]
 
 
 def test_queue_url_applies_solver_selected_groups_and_source_mistake():
@@ -235,8 +235,8 @@ def test_queue_url_applies_solver_selected_groups_and_source_mistake():
     )
     groups = parse_qs(urlparse(url).query)["fh_groups"][0].split(",")
 
-    assert_true({"AA", "KK", "QQ", "AKs", "72o"}.issubset(groups))
-    assert_true(len(groups) < 169)
+    assert {"AA", "KK", "QQ", "AKs", "72o"}.issubset(groups)
+    assert len(groups) < 169
 
 
 def test_unexpected_dynamic_range_error_does_not_publish_full_range_url():
@@ -252,7 +252,7 @@ def test_unexpected_dynamic_range_error_does_not_publish_full_range_url():
         resolver=lambda *_args: (_ for _ in ()).throw(RuntimeError("boom")),
     )
 
-    assert_eq(url, None)
+    assert url == None
 
 
 def test_user_bound_solver_credentials_are_always_cleared():
@@ -288,7 +288,7 @@ def test_user_bound_solver_credentials_are_always_cleared():
         gto_api.set_user_token = old_set
         gto_api.clear_user_token = old_clear
 
-    assert_eq(events, [("set", "access", "client", 7), ("clear",)])
+    assert events == [("set", "access", "client", 7), ("clear",)]
 
 
 def test_user_credential_failure_does_not_replace_a_working_drill():
@@ -306,7 +306,7 @@ def test_user_credential_failure_does_not_replace_a_working_drill():
     finally:
         gto_credentials.get_user_credentials = old_get
 
-    assert_eq(url, None)
+    assert url == None
 
 
 def test_exact_raise_call_drill_filters_opener_not_the_last_caller():
@@ -327,8 +327,8 @@ def test_exact_raise_call_drill_filters_opener_not_the_last_caller():
         gtow_action_resolver.resolve_actions_for_deviation = old
 
     params = parse_qs(urlparse(url).query)
-    assert_eq(params["fh_opponent"], ["UTG+1"])
-    assert_eq(params["preflop_actions"], ["F-R2-F-F-C-F-F"])
+    assert params["fh_opponent"] == ["UTG+1"]
+    assert params["preflop_actions"] == ["F-R2-F-F-C-F-F"]
 
 
 def test_custom_preflop_url_can_cover_the_full_stack_band():
@@ -350,8 +350,8 @@ def test_custom_preflop_url_can_cover_the_full_stack_band():
         gtow_action_resolver.resolve_actions_for_deviation = old
 
     params = parse_qs(urlparse(url).query)
-    assert_eq(params["depth"], ["14.125"])
-    assert_eq(params["depth_list"], ["10.125,12.125,14.125,17.125,20.125"])
+    assert params["depth"] == ["14.125"]
+    assert params["depth_list"] == ["10.125,12.125,14.125,17.125,20.125"]
 
 
 def test_custom_preflop_queue_uses_every_valid_depth_in_the_band():
@@ -404,10 +404,10 @@ def test_custom_preflop_queue_uses_every_valid_depth_in_the_band():
 
     params = parse_qs(urlparse(url).query)
     groups = set(params["fh_groups"][0].split(","))
-    assert_eq(seen_depths, [10.125, 12.125, 14.125, 17.125, 20.125])
-    assert_eq(built_depths, [[10, 14, 17, 20]])
-    assert_eq(params["depth_list"], ["10.125,14.125,17.125,20.125"])
-    assert_true({"AA", "KK", "QQ", "AKs", "72o"}.issubset(groups))
+    assert seen_depths == [10.125, 12.125, 14.125, 17.125, 20.125]
+    assert built_depths == [[10, 14, 17, 20]]
+    assert params["depth_list"] == ["10.125,14.125,17.125,20.125"]
+    assert {"AA", "KK", "QQ", "AKs", "72o"}.issubset(groups)
 
 
 def test_icm_exact_preflop_queue_remains_single_depth():
@@ -446,8 +446,8 @@ def test_icm_exact_preflop_queue_remains_single_depth():
     finally:
         gtow_custom_url.build_custom_spot_url = old_builder
 
-    assert_eq(seen_depths, ["25.125"])
-    assert_eq(built_depths, [None])
+    assert seen_depths == ["25.125"]
+    assert built_depths == [None]
 
 
 def test_postflop_custom_drill_keeps_full_starting_hand_range():
@@ -467,5 +467,4 @@ def test_postflop_custom_drill_keeps_full_starting_hand_range():
         gtow_custom_url.build_custom_spot_url = old_builder
 
     params = parse_qs(urlparse(url).query)
-    assert_eq(set(params["fh_groups"][0].split(",")),
-              set(ALL_TRAINER_GROUPS.split(",")))
+    assert set(params["fh_groups"][0].split(",")) == set(ALL_TRAINER_GROUPS.split(","))

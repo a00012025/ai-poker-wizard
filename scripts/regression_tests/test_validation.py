@@ -5,13 +5,7 @@ import json
 
 from hand_validator import validate_hand
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+from regression_tests.harness import REPO_ROOT
 
 # ──────────────────────────────────────────────────────────────────────────
 # Poker-rules structural validator (scripts/hand_validator.py)
@@ -55,7 +49,7 @@ def test_validator_legal_check_bet_call_passes():
             {"position": "CO", "action": "X"}]},
     ])
     r = validate_hand(h)
-    assert_true(r.ok, f"clean hand flagged: {_hard_codes(r)}")
+    assert r.ok, f"clean hand flagged: {_hard_codes(r)}"
 
 
 @pytest.mark.parametrize("code,changes", [
@@ -118,7 +112,7 @@ def test_validator_legal_allin_called_runout_passes():
         {"card": "Kc", "actions": []},   # runout, no decisions
         {"card": "2d", "actions": []}])
     r = validate_hand(h)
-    assert_true(r.ok, f"legal all-in runout flagged: {_hard_codes(r)}")
+    assert r.ok, f"legal all-in runout flagged: {_hard_codes(r)}"
 
 
 def test_validator_multiway_hero_fold_reconcile_clean():
@@ -144,7 +138,7 @@ def test_validator_multiway_hero_fold_reconcile_clean():
                 {"position": "LJ", "action": "X"}, {"position": "BTN", "action": "X"}]},
         ])
     r = validate_hand(h)
-    assert_true(r.ok, f"reconciled multiway hand false-positived: {_hard_codes(r)}")
+    assert r.ok, f"reconciled multiway hand false-positived: {_hard_codes(r)}"
 
 
 @pytest.mark.parametrize("code,changes", [
@@ -170,14 +164,14 @@ def test_validator_user_warning_messages():
     hard = validate_hand(_vhand(streets=[{"board": "2dQh4c", "actions": [
         {"position": "BB", "action": "X"}, {"position": "BB", "action": "C"}]}]))
     hard_warning = user_warning(hard)
-    assert_true(hard_warning.startswith(HARD_WARNING), "hard report → hard warning")
-    assert_in("Call", hard_warning)
-    assert_in("不提供 GTO 判定", hard_warning)
+    assert hard_warning.startswith(HARD_WARNING), "hard report → hard warning"
+    assert "Call" in hard_warning
+    assert "不提供 GTO 判定" in hard_warning
     # Soft-only → the low-confidence note; hand still ok.
     soft = validate_hand(_vhand(possible_ft=True))
-    assert_eq(user_warning(soft), SOFT_WARNING, "soft-only report → soft warning")
+    assert user_warning(soft) == SOFT_WARNING, "soft-only report → soft warning"
     # Clean → no warning.
-    assert_eq(user_warning(validate_hand(_vhand())), "", "clean report → no warning")
+    assert user_warning(validate_hand(_vhand())) == "", "clean report → no warning"
 
 
 def test_h3839_validator_warning_names_the_duplicate_card():
@@ -201,9 +195,9 @@ def test_h3839_validator_warning_names_the_duplicate_card():
         ],
     ))
     warning = user_warning(report)
-    assert_in("重複的牌：2s", warning)
-    assert_not_in("例如出現沒有對象的 call", warning)
-    assert_in("不提供 GTO 判定", warning)
+    assert "重複的牌：2s" in warning
+    assert "例如出現沒有對象的 call" not in warning
+    assert "不提供 GTO 判定" in warning
 
 
 @pytest.mark.integration
@@ -236,13 +230,14 @@ def test_analyze_validation_runs_on_repaired_hand_not_raw_parse():
             {"position": "SB", "action": "C", "size": 20.9, "allin": True}]}],
     })
     v = result.get("validation") or {}
-    assert_true(v.get("ok"),
-                f"repaired hand must validate clean, got hard={[h.get('code') for h in v.get('hard', [])]}")
-    assert_eq(v.get("user_warning"), "",
-              "a hand graded ✅ after depth repair must not warn about a "
+    assert v.get("ok"), (
+        f"repaired hand must validate clean, got hard={[h.get('code') for h in v.get('hard', [])]}"
+    )
+    assert ((v.get("user_warning")) == ("")), ("a hand graded ✅ after depth repair must not warn about a "
               "'contradiction / orphan call'")
-    assert_not_in(HARD_WARNING, v.get("user_warning") or "",
-                  "H3660 must not surface the hard 'orphan call' warning")
+    assert HARD_WARNING not in (v.get("user_warning") or ""), (
+        "H3660 must not surface the hard 'orphan call' warning"
+    )
 
 
 def test_validator_parser_feedback_localizes_the_spot():
@@ -251,8 +246,8 @@ def test_validator_parser_feedback_localizes_the_spot():
     r = validate_hand(_vhand(streets=[{"board": "2dQh4c", "actions": [
         {"position": "BB", "action": "X"}, {"position": "BB", "action": "C"}]}]))
     fb = to_parser_feedback(r)
-    assert_in("2dQh4c", fb, "feedback must name the street")
-    assert_in("Call", fb, "feedback must describe the orphan call")
+    assert "2dQh4c" in fb, "feedback must name the street"
+    assert "Call" in fb, "feedback must describe the orphan call"
 
 
 def test_validator_hero_folded_but_plays_with_continuation_tokens_clean():
@@ -274,14 +269,14 @@ def test_validator_hero_folded_but_plays_with_continuation_tokens_clean():
                 {"position": "HJ", "action": "X"}, {"position": "CO", "action": "X"}]},
         ])
     r = validate_hand(h)
-    assert_true(r.ok, f"hero-plays-after-raw-fold false-positived: {_hard_codes(r)}")
+    assert r.ok, f"hero-plays-after-raw-fold false-positived: {_hard_codes(r)}"
 
 
 def test_validator_unknown_hero_hand_is_not_a_card_error():
     """An 'XX' placeholder (hero folded pre-flop, cards unknown) is not BAD_CARD."""
     r = validate_hand(_vhand(hero_hand="XX", preflop_actions="F-F-F-F-F-R2.5-R12-F",
                              streets=[]))
-    assert_not_in("BAD_CARD", _hard_codes(r), "unknown-hero placeholder wrongly flagged")
+    assert "BAD_CARD" not in _hard_codes(r), "unknown-hero placeholder wrongly flagged"
 
 
 # Known triaged hands whose stored parse legitimately violates the rules — every
@@ -308,7 +303,7 @@ def test_validator_corpus_no_new_false_positives():
 
     snapshots = REPO_ROOT / "tests" / "snapshots"
     manifest = json.loads((snapshots / "manifest.json").read_text())
-    assert_true(manifest, "snapshot corpus must not be empty")
+    assert manifest, "snapshot corpus must not be empty"
     flagged = {}
     checked = 0
     for entry in manifest:
@@ -320,30 +315,29 @@ def test_validator_corpus_no_new_false_positives():
         report = validate_hand(json.loads(path.read_text()))
         if not report.ok:
             flagged[hand_id] = sorted({issue.code for issue in report.hard})
-    assert_true(checked > 0, "snapshot corpus has no expected hands to validate")
+    assert checked > 0, "snapshot corpus has no expected hands to validate"
 
     new_fps = {h: c for h, c in flagged.items() if h not in KNOWN_VALIDATOR_FLAGS}
-    assert_eq(new_fps, {},
-              "validator produced NEW false positives outside the triaged set — "
+    assert ((new_fps) == ({})), ("validator produced NEW false positives outside the triaged set — "
               "fix the participant model/aggression handling, do not just add them here")
 
 
 def test_effbb_depth_bucket():
     """effbb_metrics: depth_bucket snaps to AVAILABLE_DEPTHS"""
     from effbb_metrics import depth_bucket
-    assert_eq(depth_bucket(21.6), 20)
-    assert_eq(depth_bucket(24.0), 25)   # |25-24|=1 < |20-24|=4
-    assert_eq(depth_bucket(29.3), 30)
-    assert_eq(depth_bucket(None), None)
-    assert_eq(depth_bucket("x"), None)
+    assert depth_bucket(21.6) == 20
+    assert depth_bucket(24.0) == 25   # |25-24|=1 < |20-24|=4
+    assert depth_bucket(29.3) == 30
+    assert depth_bucket(None) == None
+    assert depth_bucket("x") == None
 
 
 def test_effbb_bucket_match():
     """effbb_metrics: bucket_match compares snapped depths"""
     from effbb_metrics import bucket_match
-    assert_true(bucket_match(21.6, 19.0))    # both -> 20
-    assert_true(not bucket_match(29.3, 36.2)) # 30 vs 35
-    assert_true(not bucket_match(None, 20.0))
+    assert bucket_match(21.6, 19.0)    # both -> 20
+    assert not bucket_match(29.3, 36.2) # 30 vs 35
+    assert not bucket_match(None, 20.0)
 
 
 def test_effbb_hero_folded():
@@ -352,28 +346,28 @@ def test_effbb_hero_folded():
     # 8-max, hero UTG (index 0), preflop UTG folds
     gt = {"num_players": 8, "table_size": 8, "hero_position": "UTG",
           "preflop_actions": "F-F-F-F-F-R2.0-F-C"}
-    assert_eq(hero_folded_preflop(gt), True)
+    assert hero_folded_preflop(gt) == True
     # hero UTG+1 raises
     gt2 = {"num_players": 8, "table_size": 8, "hero_position": "UTG+1",
            "preflop_actions": "F-R2.2-C-F-F-C-F-F"}
-    assert_eq(hero_folded_preflop(gt2), False)
+    assert hero_folded_preflop(gt2) == False
 
 
 def test_effbb_classify_fault():
     """effbb_metrics: classify_fault buckets the 4 error classes"""
     from effbb_metrics import classify_fault
     # overshoot beyond any table stack -> impossible_over
-    assert_eq(classify_fault(p_eff=162.9, gt_eff=20.4, hero_start=20.4,
-                             gt_max=63.0), "impossible_over")
+    assert classify_fault(p_eff=162.9, gt_eff=20.4, hero_start=20.4,
+                             gt_max=63.0) == "impossible_over"
     # returned hero's own start, a shorter villain existed -> selection
-    assert_eq(classify_fault(p_eff=36.2, gt_eff=29.3, hero_start=36.2,
-                             gt_max=69.4), "selection")
+    assert classify_fault(p_eff=36.2, gt_eff=29.3, hero_start=36.2,
+                             gt_max=69.4) == "selection"
     # under-compute
-    assert_eq(classify_fault(p_eff=7.4, gt_eff=24.1, hero_start=24.1,
-                             gt_max=80.0), "undershoot")
+    assert classify_fault(p_eff=7.4, gt_eff=24.1, hero_start=24.1,
+                             gt_max=80.0) == "undershoot"
     # adjacent-bucket near miss
-    assert_eq(classify_fault(p_eff=40.0, gt_eff=37.1, hero_start=45.0,
-                             gt_max=78.0), "near")
+    assert classify_fault(p_eff=40.0, gt_eff=37.1, hero_start=45.0,
+                             gt_max=78.0) == "near"
 
 
 # ── Phase A: per-node depth resolution (node_depth.py) ──
@@ -408,10 +402,10 @@ def test_node_depth_first_action_facing_allin_uses_jammer_commitment():
         position_order=["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
         hero_start=43.346, stacks={}, is_icm=False,
     )
-    assert_eq(len(nodes), 1)
-    assert_eq(nodes[0]["node"], "facing_allin")
-    assert_eq(nodes[0]["eff"], 31.8)
-    assert_eq(nodes[0]["depth_bucket"], 30)
+    assert len(nodes) == 1
+    assert nodes[0]["node"] == "facing_allin"
+    assert nodes[0]["eff"] == 31.8
+    assert nodes[0]["depth_bucket"] == 30
 
 
 def test_node_depth_first_facing_raise_without_stacks_uses_known_effective():
@@ -424,8 +418,8 @@ def test_node_depth_first_facing_raise_without_stacks_uses_known_effective():
         position_order=["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
         hero_start=91.255, stacks={}, is_icm=False, default_effective=52.405,
     )
-    assert_eq(nodes[0]["node"], "facing_raise")
-    assert_eq(nodes[0]["depth_bucket"], 50)
+    assert nodes[0]["node"] == "facing_raise"
+    assert nodes[0]["depth_bucket"] == 50
 
 
 def test_node_depth_short_allin_sidepot_keeps_known_played_effective():
@@ -438,7 +432,7 @@ def test_node_depth_short_allin_sidepot_keeps_known_played_effective():
         position_order=["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
         hero_start=16.559, stacks={}, is_icm=False, default_effective=17.0,
     )
-    assert_eq(nodes[0]["depth_bucket"], 17)
+    assert nodes[0]["depth_bucket"] == 17
 
 
 @pytest.mark.integration
@@ -456,8 +450,8 @@ def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor():
         "streets": [{"board": "QdJh2d", "actions": []}],
     })
     preflop = next(s for s in result["hero_spots"] if s["street"] == "preflop")
-    assert_eq(preflop["params"]["depth"], 4.125)
-    assert_eq(preflop["params"]["preflop_actions"], "RAI")
+    assert preflop["params"]["depth"] == 4.125
+    assert preflop["params"]["preflop_actions"] == "RAI"
 
 
 @pytest.mark.integration
@@ -496,15 +490,15 @@ def test_h3834_two_player_mtt_auto_routes_to_heads_up_solution():
         analyze_hand.get_next_actions = original_next
         analyze_hand.get_spot_solution = original_spot
 
-    assert_eq(result["gametype"], "MTTHUGeneral")
-    assert_eq(result["preflop_actions"], "R2-C")
-    assert_true(result["deeplink_raw_preflop"] is None)
-    assert_true(result["deeplink_raw_players"] is None)
-    assert_true(result["hero_spots"], "expected HU decision spots")
-    assert_true(all(
+    assert result["gametype"] == "MTTHUGeneral"
+    assert result["preflop_actions"] == "R2-C"
+    assert result["deeplink_raw_preflop"] is None
+    assert result["deeplink_raw_players"] is None
+    assert result["hero_spots"], "expected HU decision spots"
+    assert all(
         spot["params"]["gametype"] == "MTTHUGeneral"
         for spot in result["hero_spots"]
-    ))
+    )
 
 
 @pytest.mark.integration
@@ -531,12 +525,12 @@ def test_multiplayer_table_bvb_stays_on_general_mtt_solution():
         analyze_hand.get_next_actions = original_next
         analyze_hand.get_spot_solution = original_spot
 
-    assert_eq(result["gametype"], "MTTGeneral")
-    assert_eq(result["preflop_actions"], "F-F-F-F-F-F-R2-C")
-    assert_true(all(
+    assert result["gametype"] == "MTTGeneral"
+    assert result["preflop_actions"] == "F-F-F-F-F-F-R2-C"
+    assert all(
         spot["params"]["gametype"] == "MTTGeneral"
         for spot in result["hero_spots"]
-    ))
+    )
 
 
 def test_node_depth_icm_returns_none():
@@ -548,7 +542,7 @@ def test_node_depth_icm_returns_none():
         position_order=["UTG", "HJ", "CO", "BTN", "SB", "BB"],
         hero_start=30.0, stacks={}, is_icm=True,
     )
-    assert_true(nodes is None, "ICM must opt out of per-node depths")
+    assert nodes is None, "ICM must opt out of per-node depths"
 
 
 def test_hh_node_effectives_open_vs_facing():
@@ -566,10 +560,10 @@ def test_hh_node_effectives_open_vs_facing():
                                  ("CO", "C")],
         hero_position="CO", bb_size=300,
     )
-    assert_eq(nodes[0]["node"], "open")
-    assert_eq(nodes[0]["eff"], 30.0)
+    assert nodes[0]["node"] == "open"
+    assert nodes[0]["eff"] == 30.0
     facing = [n for n in nodes if n["node"].startswith("facing")][0]
-    assert_eq(facing["eff"], 17.0)
+    assert facing["eff"] == 17.0
 
 
 def test_analyze_per_node_depths_split():
@@ -584,9 +578,9 @@ def test_analyze_per_node_depths_split():
         "player_stacks": [42.0, 25.0, 30.0, 30.0, 17.0, 51.0],
     }
     spots = _build_hero_spot_depths(hand, is_icm=False, is_cash=False)
-    assert_eq(spots["open"]["depth"], "30.125")
-    assert_eq(spots["facing"]["depth"], "17.125")
-    assert_true(spots["facing"]["caveat"] is not None)
+    assert spots["open"]["depth"] == "30.125"
+    assert spots["facing"]["depth"] == "17.125"
+    assert spots["facing"]["caveat"] is not None
 
 
 def test_sized_allin_raise_never_normalizes_to_call():
@@ -603,7 +597,7 @@ def test_sized_allin_raise_never_normalizes_to_call():
             "F-F-F-R2-AI2.521-F-C", "MTTGeneral", 17.125)
     finally:
         ah.get_next_actions = old
-    assert_eq(normalized.split("-")[4], "R5")
+    assert normalized.split("-")[4] == "R5"
 
 
 def test_postflop_raise_matches_gtow_raise_increment_pot_fraction():
@@ -620,7 +614,7 @@ def test_postflop_raise_matches_gtow_raise_increment_pot_fraction():
     ]
     code = _find_action_by_pot_pct(
         available, bet_size=17.625, actual_pot=16.5, target_pct=0.75)
-    assert_eq(code, "RAI")
+    assert code == "RAI"
 
 
 def test_postflop_pot_fraction_midpoint_snaps_up_like_gtow():
@@ -633,8 +627,8 @@ def test_postflop_pot_fraction_midpoint_snaps_up_like_gtow():
         {"action": {"code": "R3", "betsize": "3",
                     "betsize_by_pot": "0.625", "allin": False}},
     ]
-    assert_eq(_find_action_by_pot_pct(
-        available, bet_size=2.4, actual_pot=4.8), "R3")
+    assert _find_action_by_pot_pct(
+        available, bet_size=2.4, actual_pot=4.8) == "R3"
 
 
 def test_postflop_explicit_non_allin_is_not_promoted_to_nearby_shove():
@@ -653,8 +647,8 @@ def test_postflop_explicit_non_allin_is_not_promoted_to_nearby_shove():
         {"action": {"code": "RAI", "betsize": "16.65",
                     "betsize_by_pot": "0.90", "allin": True}},
     ]
-    assert_eq(_find_action_by_pot_pct(
-        available, 16.642, 22.189, allow_allin_snap=False), "R15")
+    assert _find_action_by_pot_pct(
+        available, 16.642, 22.189, allow_allin_snap=False) == "R15"
 
 
 def test_postflop_exact_bb_shortcut_requires_same_physical_and_solver_pot():
@@ -672,16 +666,16 @@ def test_postflop_exact_bb_shortcut_requires_same_physical_and_solver_pot():
         {"action": {"code": "R20.6", "betsize": "20.6",
                     "betsize_by_pot": "1.248485", "allin": False}},
     ]
-    assert_eq(_find_action_by_pot_pct(
-        available, 14.0, 12.6, allow_allin_snap=False), "R20.6")
+    assert _find_action_by_pot_pct(
+        available, 14.0, 12.6, allow_allin_snap=False) == "R20.6"
 
 
 def test_actual_pot_uses_physical_table_not_padded_solver_seats():
     """A 5-max hand padded to MTTGeneral's 8 seats still has only five antes.
     Over-counting three phantom antes shifts check-raise sizing (2b6c62db)."""
     from analyze_hand import _compute_preflop_pot
-    assert_eq(round(_compute_preflop_pot(
-        "R2-F-F-F-C", 40, num_players=5, ante_per_player=0.129), 3), 5.145)
+    assert round(_compute_preflop_pot(
+        "R2-F-F-F-C", 40, num_players=5, ante_per_player=0.129), 3) == 5.145
 
 
 def test_postflop_exact_combo_evs_keep_rare_nonzero_range():
@@ -701,10 +695,7 @@ def test_postflop_exact_combo_evs_keep_rare_nonzero_range():
             {"action": {"code": "C"}, "evs": call},
         ],
     }
-    assert_eq(
-        _get_action_evs_postflop(solution, "AJo", "SB", combo_idx=idx),
-        {"F": 0.0, "C": 15.315},
-    )
+    assert _get_action_evs_postflop(solution, "AJo", "SB", combo_idx=idx) == {"F": 0.0, "C": 15.315}
 
 
 def test_postflop_allin_caps_effective_bb_by_hero_stack():
@@ -724,19 +715,21 @@ def test_postflop_allin_caps_effective_bb_by_hero_stack():
     }
     # min(hero_stack 35.8, shove 42.8) = 35.8 — even though hero's own call lost
     # its all-in flag, the villain's flagged shove still bounds the depth.
-    assert_eq(_postflop_allin_effective_bb(hand, "SB"), 35.8)
+    assert _postflop_allin_effective_bb(hand, "SB") == 35.8
     # No post-flop all-in → no cap (non-all-in hands untouched).
     calm = {**hand, "streets": [{"board": "Td5c7c", "actions": [
         {"position": "SB", "action": "R7.9", "size": 7.9},
         {"position": "HJ", "action": "C", "size": 7.9}]}]}
-    assert_true(_postflop_allin_effective_bb(calm, "SB") is None,
-                "a hand with no post-flop shove must not be capped")
+    assert _postflop_allin_effective_bb(calm, "SB") is None, (
+        "a hand with no post-flop shove must not be capped"
+    )
     # A shove between others on a street hero folded out of must not bind hero.
     not_heros = {**hand, "streets": [{"board": "Td5c7c", "actions": [
         {"position": "HJ", "action": "R42.8", "size": 42.8, "allin": True},
         {"position": "CO", "action": "C", "size": 42.8, "allin": True}]}]}
-    assert_true(_postflop_allin_effective_bb(not_heros, "SB") is None,
-                "an all-in hero didn't contest must not bound hero's depth")
+    assert _postflop_allin_effective_bb(not_heros, "SB") is None, (
+        "an all-in hero didn't contest must not bound hero's depth"
+    )
 
 
 def test_h3828_river_allin_uses_cumulative_investment_for_effective_bb():
@@ -776,12 +769,12 @@ def test_h3828_river_allin_uses_cumulative_investment_for_effective_bb():
         ],
     }
     effective = _postflop_allin_effective_bb(hand, "BB")
-    assert_eq(effective, 11.7)
-    assert_eq(nearest_depth(effective), 12.125)
+    assert effective == 11.7
+    assert nearest_depth(effective) == 12.125
     # Production pads 7-max MTT hands onto the 8-max solver tree before this
     # helper runs; the explicitly supplied solver order must preserve the actor.
     padded = {**hand, "preflop_actions": "F-" + hand["preflop_actions"]}
-    assert_eq(_postflop_allin_effective_bb(padded, "BB", POSITION_ORDER), 11.7)
+    assert _postflop_allin_effective_bb(padded, "BB", POSITION_ORDER) == 11.7
 
 
 def test_h3838_terminal_call_for_less_recovers_missing_effective_stack():
@@ -824,9 +817,9 @@ def test_h3838_terminal_call_for_less_recovers_missing_effective_stack():
     }
 
     recovered = _postflop_allin_effective_bb(hand, "LJ")
-    assert_eq(recovered, 68.6)
-    assert_eq(_resolve_missing_effective_bb(hand), 68.6)
-    assert_eq(nearest_depth(recovered), 60.125)
+    assert recovered == 68.6
+    assert _resolve_missing_effective_bb(hand) == 68.6
+    assert nearest_depth(recovered) == 60.125
 
 
 @pytest.mark.integration
@@ -851,7 +844,7 @@ def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
     except EffectiveStackUnknownError:
         pass
     else:
-        assert_true(False, "missing postflop depth silently fell back to open_size * 10")
+        assert False, "missing postflop depth silently fell back to open_size * 10"
 
     from analyze_hand import analyze_hand_full
     blocked = analyze_hand_full({
@@ -859,9 +852,9 @@ def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
         "gametype": "MTTGeneral",
         "hero_hand": "AsKd",
     })
-    assert_true(blocked["depth"] is None, "fail-closed result queried a solver depth")
-    assert_eq(blocked["solutions"], [])
-    assert_in("EFFECTIVE_BB", [i["code"] for i in blocked["validation"]["hard"]])
+    assert blocked["depth"] is None, "fail-closed result queried a solver depth"
+    assert blocked["solutions"] == []
+    assert "EFFECTIVE_BB" in [i["code"] for i in blocked["validation"]["hard"]]
 
 
 @pytest.mark.integration
@@ -886,11 +879,9 @@ def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
             {"position": "HJ", "action": "R42.8", "size": 42.8, "allin": True},
             {"position": "SB", "action": "C", "size": 20.9, "allin": True}]}],
     })
-    assert_eq(result["depth"], 35.125,
-              f"flop shove must solve at hero's stack depth, got {result['depth']}")
+    assert result["depth"] == 35.125, f"flop shove must solve at hero's stack depth, got {result['depth']}"
     for s in (s for s in result["hero_spots"] if s["street"] == "flop"):
-        assert_eq(float(s["params"]["depth"]), 35.125,
-                  "every flop node must query the shove-depth tree")
+        assert float(s["params"]["depth"]) == 35.125, "every flop node must query the shove-depth tree"
 
 
 @pytest.mark.integration
@@ -913,18 +904,19 @@ def test_analyze_open_node_keeps_deep_depth_under_allin_override():
     })
     preflop_spots = [s for s in result["hero_spots"] if s["street"] == "preflop"]
     # open node now plays the deep tree (hero's own stack), NOT the 20bb jam
-    assert_eq(preflop_spots[0]["params"]["depth"], 40.125)
-    assert_eq(preflop_spots[0]["params"]["gametype"], "MTTGeneral")
+    assert preflop_spots[0]["params"]["depth"] == 40.125
+    assert preflop_spots[0]["params"]["gametype"] == "MTTGeneral"
     # facing node still queries the jam-depth tree
-    assert_eq(preflop_spots[1]["params"]["depth"], 20.125)
-    assert_eq(preflop_spots[1]["params"]["gametype"], "MTTMRonlyGeneral")
+    assert preflop_spots[1]["params"]["depth"] == 20.125
+    assert preflop_spots[1]["params"]["gametype"] == "MTTMRonlyGeneral"
     # facing spot carries the range-mismatch caveat naming both depths
-    assert_true(preflop_spots[1].get("depth_caveat"),
-                f"expected caveat, got {preflop_spots[1].get('depth_caveat')}")
-    assert_in("20bb", preflop_spots[1]["depth_caveat"])
-    assert_in("40bb", preflop_spots[1]["depth_caveat"])
+    assert preflop_spots[1].get("depth_caveat"), (
+        f"expected caveat, got {preflop_spots[1].get('depth_caveat')}"
+    )
+    assert "20bb" in preflop_spots[1]["depth_caveat"]
+    assert "40bb" in preflop_spots[1]["depth_caveat"]
     # and it reaches the user-facing compact output
-    assert_in("此節點以 20bb 樹查詢", result["text_compact"])
+    assert "此節點以 20bb 樹查詢" in result["text_compact"]
 
 
 # ── Phase B: chip constraint solver (ocr/chip_solver.py) ──
@@ -939,9 +931,9 @@ def test_chip_solver_consistent_hand():
         sb=0.5, bb=1.0, ante_total=0.0,
         pot_headers={"flop": 4.5},
     )
-    assert_true(res.consistent, f"residuals={res.residuals}")
-    assert_true(abs(res.residuals["flop"]) < 0.01)
-    assert_true(res.repair is None)
+    assert res.consistent, f"residuals={res.residuals}"
+    assert abs(res.residuals["flop"]) < 0.01
+    assert res.repair is None
 
 
 def test_chip_solver_single_field_repair():
@@ -955,10 +947,9 @@ def test_chip_solver_single_field_repair():
         pot_headers={"flop": 22.5},                          # truth: BB called 11
         candidates={"BB": [2.0]},   # repairable fields: BB's contribution
     )
-    assert_true(not res.consistent)
-    assert_true(res.repair is not None and res.repair["field"] == "BB",
-                f"repair={res.repair}")
-    assert_true(abs(res.repair["to"] - 11.0) < 0.01)
+    assert not res.consistent
+    assert res.repair is not None and res.repair["field"] == "BB", f"repair={res.repair}"
+    assert abs(res.repair["to"] - 11.0) < 0.01
 
 
 def test_chip_solver_ambiguous_repair_returns_none():
@@ -970,7 +961,7 @@ def test_chip_solver_ambiguous_repair_returns_none():
         pot_headers={"flop": 9.5},          # 5.0 unexplained
         candidates={"UTG": [2.0], "BB": [2.0]},
     )
-    assert_true(not res.consistent and res.repair is None)
+    assert not res.consistent and res.repair is None
 
 
 # ── Phase C: avatar-anchored seat reading (ocr/seat_detector + seat_reader) ──
@@ -988,11 +979,11 @@ def test_seat_detector_excludes_board_zone():
         cv2.circle(img, (x, y), 22, (200, 200, 200), -1)
     cv2.circle(img, (320, 250), 22, (200, 200, 200), -1)  # board-zone decoy
     avs = detect_avatars(img, None)
-    assert_true(len(avs) >= 3, f"should find ring avatars, got {len(avs)}")
+    assert len(avs) >= 3, f"should find ring avatars, got {len(avs)}"
     for a in avs:
-        assert_true("cx" in a and "cy" in a and "r" in a and "conf" in a)
+        assert "cx" in a and "cy" in a and "r" in a and "conf" in a
         in_board = abs(a["cx"] - 320) < 0.34 * 640 and abs(a["cy"] - 249.5) < 0.16 * 499
-        assert_true(not in_board, f"board-zone disc not excluded: {a}")
+        assert not in_board, f"board-zone disc not excluded: {a}"
 
 
 def test_seat_reader_anchors_stack_and_rejects_phantom():
@@ -1017,9 +1008,9 @@ def test_seat_reader_anchors_stack_and_rejects_phantom():
         rows = seat_reader.read_seats(table, avatars)
     finally:
         ocr_utils.ocr_full_image = orig
-    assert_eq(len(rows), 1)
-    assert_true(abs(rows[0]["stack"] - 23.4) < 0.01, f"row={rows[0]}")
-    assert_eq(rows[0]["name"], "PlayerX")
-    assert_in("anchor_conf", rows[0])
+    assert len(rows) == 1
+    assert abs(rows[0]["stack"] - 23.4) < 0.01, f"row={rows[0]}"
+    assert rows[0]["name"] == "PlayerX"
+    assert "anchor_conf" in rows[0]
     # the centre-table 120 BB pot value is NOT emitted as a seat
-    assert_true(all(abs(r["stack"] - 120.0) > 0.5 for r in rows))
+    assert all(abs(r["stack"] - 120.0) > 0.5 for r in rows)

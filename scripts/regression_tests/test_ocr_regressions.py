@@ -2,13 +2,7 @@
 
 import json
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    SCRIPTS_DIR,
-    assert_eq,
-    assert_in,
-    assert_true,
-)
+from regression_tests.harness import REPO_ROOT, SCRIPTS_DIR
 
 import pytest
 
@@ -75,11 +69,10 @@ def test_postflop_allin_resolution_preserves_sized_hero_backjam():
     ]
 
     resolved = _resolve_allin_attribution(entries)
-    assert_eq([e["action"] for e in resolved],
-              ["Check", "Bet", "Raise", "All-In", "Fold"])
-    assert_eq(resolved[3]["type"], "hero")
-    assert_eq(resolved[3]["size"], 16.4)
-    assert_eq(resolved[4]["type"], "opponent")
+    assert [e["action"] for e in resolved] == ["Check", "Bet", "Raise", "All-In", "Fold"]
+    assert resolved[3]["type"] == "hero"
+    assert resolved[3]["size"] == 16.4
+    assert resolved[4]["type"] == "opponent"
 
 
 @pytest.mark.parametrize("board,top2,corner,confidence,override", [
@@ -124,11 +117,10 @@ def test_postflop_allin_resolution_still_attaches_sticker_only_badge():
     ]
 
     resolved = _resolve_allin_attribution(entries)
-    assert_eq([e["action"] for e in resolved],
-              ["Check", "Bet", "All-In", "Fold"])
-    assert_eq(resolved[2]["type"], "opponent")
-    assert_eq(resolved[2]["size"], 12.5)
-    assert_eq(resolved[3]["type"], "hero")
+    assert [e["action"] for e in resolved] == ["Check", "Bet", "All-In", "Fold"]
+    assert resolved[2]["type"] == "opponent"
+    assert resolved[2]["size"] == 12.5
+    assert resolved[3]["type"] == "hero"
 
 
 def test_dup_allin_badge_on_call_keeps_call_size():
@@ -152,10 +144,11 @@ def test_dup_allin_badge_on_call_keeps_call_size():
     ]
 
     cleaned = _collapse_dup_allin_badge(entries)
-    assert_eq([e["action"] for e in cleaned], ["Check", "Bet", "Call"],
-              "bare All-In badge dropped, call preserved")
-    assert_eq(cleaned[2]["action"], "Call", "calling all-in stays a Call")
-    assert_eq(cleaned[2]["size"], 6.8, "call size must survive")
+    assert [e["action"] for e in cleaned] == ["Check", "Bet", "Call"], (
+        "bare All-In badge dropped, call preserved"
+    )
+    assert cleaned[2]["action"] == "Call", "calling all-in stays a Call"
+    assert cleaned[2]["size"] == 6.8, "call size must survive"
 
 
 def test_dup_allin_badge_on_bet_promotes_to_allin():
@@ -173,9 +166,8 @@ def test_dup_allin_badge_on_bet_promotes_to_allin():
     ]
 
     cleaned = _collapse_dup_allin_badge(entries)
-    assert_eq([e["action"] for e in cleaned], ["All-In"],
-              "badge dropped, bet promoted to All-In")
-    assert_eq(cleaned[0]["size"], 15.5, "bet size must survive")
+    assert [e["action"] for e in cleaned] == ["All-In"], "badge dropped, bet promoted to All-In"
+    assert cleaned[0]["size"] == 15.5, "bet size must survive"
 
 
 def _allin_badge_region(above_color):
@@ -216,9 +208,8 @@ def test_classify_group_keeps_opponent_allin_badge_over_white_sticker():
     # White (low-sat, high-value) sticker above => opponent's raise.
     region, group = _allin_badge_region(above_color=(220, 220, 220))
     entry = _classify_group(group, region)
-    assert_eq(entry["action"], "All-In", "still an All-In entry")
-    assert_eq(entry["type"], "opponent",
-              "badge over white opponent sticker must stay opponent")
+    assert entry["action"] == "All-In", "still an All-In entry"
+    assert entry["type"] == "opponent", "badge over white opponent sticker must stay opponent"
 
 
 def test_classify_group_flips_bare_hero_allin_with_no_sticker_above():
@@ -233,9 +224,8 @@ def test_classify_group_flips_bare_hero_allin_with_no_sticker_above():
     # Dark band above (no opponent sticker) => inconclusive => flip to hero.
     region, group = _allin_badge_region(above_color=(0, 0, 0))
     entry = _classify_group(group, region)
-    assert_eq(entry["action"], "All-In", "still an All-In entry")
-    assert_eq(entry["type"], "hero",
-              "a solo centered hero all-in must still flip to hero")
+    assert entry["action"] == "All-In", "still an All-In entry"
+    assert entry["type"] == "hero", "a solo centered hero all-in must still flip to hero"
 
 
 # ── Calling a villain all-in == committing (PR: fix/allin-call-deviation) ──
@@ -270,10 +260,10 @@ def test_build_streets_tags_sized_allin():
         active_positions=["SB", "BTN"],
     )
     turn = streets[0]["actions"]
-    assert_eq(turn[0]["action"], "R17.1", "sized all-in keeps absolute raise code")
-    assert_eq(turn[0]["allin"], True, "villain all-in must be tagged")
-    assert_eq(turn[1]["action"], "C", "hero call code unchanged")
-    assert_true("allin" not in turn[1], "a plain call is not an all-in")
+    assert turn[0]["action"] == "R17.1", "sized all-in keeps absolute raise code"
+    assert turn[0]["allin"] == True, "villain all-in must be tagged"
+    assert turn[1]["action"] == "C", "hero call code unchanged"
+    assert "allin" not in turn[1], "a plain call is not an all-in"
 
 
 def test_build_streets_multiway_fold_not_attributed_to_the_bettor():
@@ -303,10 +293,10 @@ def test_build_streets_multiway_fold_not_attributed_to_the_bettor():
         hero_position="CO", active_positions=["CO", "SB", "BB"],
     )
     flop = streets[0]["actions"]
-    assert_eq(flop[0]["position"], "SB", "the bettor stays SB")
-    assert_eq(flop[1]["action"], "F", "second action is the fold")
-    assert_eq(flop[1]["position"], "BB", "fold reassigned off the bettor to BB")
-    assert_eq(flop[2]["position"], "CO", "hero call stays CO")
+    assert flop[0]["position"] == "SB", "the bettor stays SB"
+    assert flop[1]["action"] == "F", "second action is the fold"
+    assert flop[1]["position"] == "BB", "fold reassigned off the bettor to BB"
+    assert flop[2]["position"] == "CO", "hero call stays CO"
 
 
 def test_effective_bb_opp_shove_called_uses_investment_not_misread_stack():
@@ -355,8 +345,8 @@ def test_effective_bb_opp_shove_called_uses_investment_not_misread_stack():
     eff, hero_start, _conf = _compute_effective_bb(
         columns, 25.9, "BTN",
         [20.2, 15.4, 18.9, 18.8, 19.1, 55.4, 25.9], named_stacks)
-    assert_eq(hero_start, 34.7, "hero starting stack = display 25.9 + invested 8.8")
-    assert_eq(eff, 8.8, "eff_bb = BB's full investment (all-in), not misread stack")
+    assert hero_start == 34.7, "hero starting stack = display 25.9 + invested 8.8"
+    assert eff == 8.8, "eff_bb = BB's full investment (all-in), not misread stack"
 
 
 @pytest.fixture(scope="module")
@@ -542,11 +532,11 @@ def test_engine_infer_blinds():
     """Engine infers SB=0.5/BB=1.0 and a BB-ante from the preflop pot."""
     from ocr import effbb_engine as eng
     sb, bb, ante, ok = eng.infer_blinds(1.5, 6)   # no ante
-    assert_eq((sb, bb), (0.5, 1.0)); assert_true(ok and ante == 0.0)
+    assert (sb, bb) == (0.5, 1.0); assert ok and ante == 0.0
     sb, bb, ante, ok = eng.infer_blinds(2.4, 6)   # 0.9 BB-ante
-    assert_true(ok and abs(ante - 0.9) < 0.01, f"ante={ante}")
+    assert ok and abs(ante - 0.9) < 0.01, f"ante={ante}"
     _sb, _bb, _ante, ok2 = eng.infer_blinds(99.0, 6)  # absurd → not ok
-    assert_true(not ok2, "absurd preflop pot should not reconcile")
+    assert not ok2, "absurd preflop pot should not reconcile"
 
 
 def test_engine_action_order_assignment_preflop():
@@ -563,9 +553,9 @@ def test_engine_action_order_assignment_preflop():
     assigned = eng.assign_positions(
         eng.normalize_streets(streets, "HJ"), 6, "HJ")
     by = {(a.position, a.action) for a in assigned}
-    assert_in(("HJ", "raise"), by)
-    assert_in(("LJ", "fold"), by)
-    assert_in(("SB", "fold"), by)
+    assert ("HJ", "raise") in by
+    assert ("LJ", "fold") in by
+    assert ("SB", "fold") in by
 
 
 def _engine_result(hand):
@@ -617,10 +607,9 @@ def test_engine_hu_postflop_order_bb_first():
     """HU (2-handed) postflop the BB acts FIRST (carry-over fix). Preflop the
     SB/BTN acts first; postflop the order flips to ['BB','SB']."""
     from ocr import effbb_engine as eng
-    assert_eq(eng._postflop_order(["SB", "BB"], 2), ["BB", "SB"])
+    assert eng._postflop_order(["SB", "BB"], 2) == ["BB", "SB"]
     # 3+ handed is unchanged: blinds (SB) lead postflop.
-    assert_eq(eng._postflop_order(["LJ", "HJ", "CO", "BTN", "SB", "BB"], 6)[0],
-              "SB")
+    assert eng._postflop_order(["LJ", "HJ", "CO", "BTN", "SB", "BB"], 6)[0] == "SB"
 
 
 def test_collapse_allin_into_call_merges_shove_frequency():
@@ -641,10 +630,10 @@ def test_collapse_allin_into_call_merges_shove_frequency():
     }
     af = {"F": 0.08, "C": 0.07, "R27.2": 0.85}
     merged = _collapse_allin_into_call(af, display_sol)
-    assert_eq(round(merged["C"], 2), 0.92, "call absorbs the all-in frequency")
-    assert_eq(round(merged["F"], 2), 0.08, "fold frequency preserved")
-    assert_true("R27.2" not in merged, "all-in code folded into call")
-    assert_eq(max(merged, key=merged.get), "C", "call is now the top action")
+    assert round(merged["C"], 2) == 0.92, "call absorbs the all-in frequency"
+    assert round(merged["F"], 2) == 0.08, "fold frequency preserved"
+    assert "R27.2" not in merged, "all-in code folded into call"
+    assert max(merged, key=merged.get) == "C", "call is now the top action"
 
 
 def test_collapse_allin_into_call_noop_without_allin_option():
@@ -658,7 +647,7 @@ def test_collapse_allin_into_call_noop_without_allin_option():
         ]
     }
     af = {"X": 0.6, "R5": 0.4}
-    assert_eq(_collapse_allin_into_call(af, display_sol), af)
+    assert _collapse_allin_into_call(af, display_sol) == af
 
 
 def test_find_action_by_pot_pct_preserves_near_shove_allin():
@@ -681,7 +670,7 @@ def test_find_action_by_pot_pct_preserves_near_shove_allin():
                     "allin": True}},
     ]
     code = _find_action_by_pot_pct(available, bet_size=40.0, actual_pot=60.0)
-    assert_eq(code, "RAI", "near-shove must keep all-in, not snap to 1/2-pot")
+    assert code == "RAI", "near-shove must keep all-in, not snap to 1/2-pot"
 
 
 def test_find_action_by_pot_pct_normal_bet_unaffected_by_allin_guard():
@@ -700,7 +689,7 @@ def test_find_action_by_pot_pct_normal_bet_unaffected_by_allin_guard():
                     "allin": True}},
     ]
     code = _find_action_by_pot_pct(available, bet_size=6.2, actual_pot=24.8)
-    assert_eq(code, "R6.2", "quarter-pot bet must not be hijacked by all-in guard")
+    assert code == "R6.2", "quarter-pot bet must not be hijacked by all-in guard"
 
 
 # ── Visual All-In badge attribution (PR: fix/allin-visual-attribution) ──
@@ -762,7 +751,7 @@ def test_visual_allin_owner_requires_bbox_metadata():
     from ocr.panel_parser import _infer_allin_badge_owner
     region = np.zeros((360, 174, 3), np.uint8)
     owner, conf, evidence = _infer_allin_badge_owner({"action": "All-In"}, region)
-    assert_eq(owner, None)
+    assert owner == None
 
 
 def test_visual_attribution_keeps_sticker_only_hero_jam():
@@ -785,11 +774,11 @@ def test_visual_attribution_keeps_sticker_only_hero_jam():
         {"type": "opponent", "position": None, "action": "Fold", "size": None},
     ]
     resolved = _resolve_allin_attribution(entries, column_region=region)
-    assert_eq([e["action"] for e in resolved],
-              ["Check", "Bet", "Raise", "All-In", "Fold"],
-              "hero jam must survive (not collapse onto villain's raise)")
-    assert_eq(resolved[2]["action"], "Raise", "villain's raise must stay a raise")
-    assert_eq(resolved[3]["type"], "hero", "the All-In belongs to hero")
+    assert [e["action"] for e in resolved] == ["Check", "Bet", "Raise", "All-In", "Fold"], (
+        "hero jam must survive (not collapse onto villain's raise)"
+    )
+    assert resolved[2]["action"] == "Raise", "villain's raise must stay a raise"
+    assert resolved[3]["type"] == "hero", "the All-In belongs to hero"
 
 
 def test_visual_attribution_collapses_opponent_badge():
@@ -808,11 +797,11 @@ def test_visual_attribution_collapses_opponent_badge():
         {"type": "opponent", "position": None, "action": "Fold", "size": None},
     ]
     resolved = _resolve_allin_attribution(entries, column_region=region)
-    assert_eq([e["action"] for e in resolved],
-              ["Check", "Bet", "All-In", "Fold"],
-              "opponent's all-in badge must collapse onto their raise")
-    assert_eq(resolved[2]["type"], "opponent")
-    assert_eq(resolved[2]["size"], 12.5)
+    assert [e["action"] for e in resolved] == ["Check", "Bet", "All-In", "Fold"], (
+        "opponent's all-in badge must collapse onto their raise"
+    )
+    assert resolved[2]["type"] == "opponent"
+    assert resolved[2]["size"] == 12.5
 
 
 @pytest.mark.parametrize("expected, actual, matches", [
@@ -850,9 +839,8 @@ def test_snapshot_cli_uses_the_same_hermetic_cache_as_regressions():
         }
         result = snapshot_test._analyze_snapshot_hand({})
         expected = REPO_ROOT / "tests" / "snapshots" / ".gto_cache"
-        assert_eq(result["cache_dir"], str(expected))
-        assert_eq(gto_cache._CACHE_DIR, original_dir,
-                  "snapshot cache override must be restored")
+        assert result["cache_dir"] == str(expected)
+        assert gto_cache._CACHE_DIR == original_dir, "snapshot cache override must be restored"
     finally:
         analyze_hand.analyze_hand_full = original
         gto_cache._CACHE_DIR = original_dir
@@ -897,4 +885,4 @@ def test_ev_comparison_suppresses_gto_mixed_taken_action():
     note = format_ev_comparison(
         solution, "F", "66", "LJ", is_preflop=False, combo_idx=combo_idx
     )
-    assert_true(note is None, f"GTO-approved fold should not show EV loss: {note}")
+    assert note is None, f"GTO-approved fold should not show EV loss: {note}"

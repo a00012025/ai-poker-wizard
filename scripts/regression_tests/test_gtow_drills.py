@@ -7,8 +7,7 @@ import pytest
 from types import SimpleNamespace
 from urllib.parse import urlencode
 
-from regression_tests.harness import (assert_eq, assert_not_in,
-                                      assert_true)
+
 
 
 class _Response:
@@ -93,14 +92,14 @@ def test_gtow_drill_settings_match_ignores_display_only_query_params():
                                     settings_from_trainer_url, settings_hash)
 
     settings = settings_from_trainer_url(_trainer_url())
-    assert_not_in("gmfft_sort_key", settings)
-    assert_not_in("dialogs", settings)
-    assert_eq(settings["fh_actions"], "vs3bet")
-    assert_eq(len(settings["fh_groups"].split(",")), 169)
+    assert "gmfft_sort_key" not in settings
+    assert "dialogs" not in settings
+    assert settings["fh_actions"] == "vs3bet"
+    assert len(settings["fh_groups"].split(",")) == 169
     drills = [{"id": "same", "settings": dict(reversed(list(settings.items())))},
               {"id": "other", "settings": {**settings, "fh_hero": "SB"}}]
-    assert_eq(find_matching_drill(drills, settings)["id"], "same")
-    assert_eq(settings_hash(settings), settings_hash(drills[0]["settings"]))
+    assert find_matching_drill(drills, settings)["id"] == "same"
+    assert settings_hash(settings) == settings_hash(drills[0]["settings"])
 
 
 @pytest.mark.integration
@@ -111,11 +110,11 @@ def test_repo_trainer_urls_pin_the_gtow_injected_169_group_default():
     url = build_drill_url("vsOpen", "preflop", 20, ["BB"],
                           opponent_positions=["SB"], depths=[20, 25])
     settings = settings_from_trainer_url(url)
-    assert_eq(len(settings["fh_groups"].split(",")), 169)
-    assert_eq(settings["gmff_variant"], "with_limps")
+    assert len(settings["fh_groups"].split(",")) == 169
+    assert settings["gmff_variant"] == "with_limps"
     btn_url = build_drill_url("vsOpen", "preflop", 20, ["BB"],
                               opponent_positions=["BTN"], depths=[20, 25])
-    assert_eq(settings_from_trainer_url(btn_url)["gmff_variant"], "no_limps")
+    assert settings_from_trainer_url(btn_url)["gmff_variant"] == "no_limps"
 
 
 @pytest.mark.integration
@@ -128,9 +127,9 @@ def test_mtt_limp_variant_is_part_of_drill_identity():
     with_limp_url = apply_trainer_defaults(no_limp_url)
     no_limp = settings_from_trainer_url(no_limp_url)
     with_limp = settings_from_trainer_url(with_limp_url)
-    assert_eq(no_limp["gmff_variant"], "no_limps")
-    assert_eq(with_limp["gmff_variant"], "with_limps")
-    assert_true(settings_hash(no_limp) != settings_hash(with_limp))
+    assert no_limp["gmff_variant"] == "no_limps"
+    assert with_limp["gmff_variant"] == "with_limps"
+    assert settings_hash(no_limp) != settings_hash(with_limp)
 
 
 @pytest.fixture
@@ -215,11 +214,11 @@ def test_gtow_attempt_stats_only_count_bound_drill_after_menu_open(drill_service
         7, "refresh", lambda *args, **kwargs: _Response({"results": rows}))
     stats = client.attempt_stats(
         "drill-a", datetime(2026, 7, 16, 10, 0, tzinfo=timezone.utc))
-    assert_eq(stats.sessions, 1)
-    assert_eq(stats.total_hands, 12)
-    assert_eq(stats.played_moves, 20)
-    assert_true(abs(stats.gto_score - 0.95) < 1e-9)
-    assert_true(abs(stats.total_ev_loss_bb - 0.3) < 1e-9)
+    assert stats.sessions == 1
+    assert stats.total_hands == 12
+    assert stats.played_moves == 20
+    assert abs(stats.gto_score - 0.95) < 1e-9
+    assert abs(stats.total_ev_loss_bb - 0.3) < 1e-9
 
 
 def test_prescription_attempt_starts_when_prescription_was_surfaced():
@@ -228,10 +227,10 @@ def test_prescription_attempt_starts_when_prescription_was_surfaced():
 
     surfaced = datetime(2026, 8, 9, 13, 1, tzinfo=timezone.utc)
     detail_opened = datetime(2026, 8, 18, 12, 40, tzinfo=timezone.utc)
-    assert_eq(_prescription_attempt_started_at({
+    assert _prescription_attempt_started_at({
         "last_surfaced_at": surfaced,
         "gtow_training_started_at": detail_opened,
-    }), surfaced)
+    }) == surfaced
 
 
 @pytest.mark.integration
@@ -301,4 +300,4 @@ def test_display_only_trainer_upgrade_does_not_reset_attempt():
 
     current = _trainer_url(dialogs="trainer-advanced-filter-dialog_namespace-x")
     upgraded = _trainer_url(dialogs="")
-    assert_true(not _trainer_upgrade_resets_attempt(current, upgraded))
+    assert not _trainer_upgrade_resets_attempt(current, upgraded)

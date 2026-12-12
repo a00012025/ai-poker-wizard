@@ -12,13 +12,7 @@ import coach_teaching as ct
 import gto_formatter as gf
 from coach_evidence import EvidenceBundle, audit_evidence_answer
 
-from regression_tests.harness import (
-    SCRIPTS_DIR,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+from regression_tests.harness import SCRIPTS_DIR
 
 
 def _arrays(default=0.0):
@@ -751,66 +745,51 @@ def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
     digest = ct.build_teaching_digest(_live_qdjd_turn_jam_context())
     decision = digest["decisions"][0]
     facing = decision["facing_action_range"]
-    assert_eq(
-        (facing["actor"], facing["street"], facing["action_label"]),
-        ("HJ", "turn", "all-in"),
-    )
-    assert_eq(
-        [row["hand_class"] for row in facing["representative_classes"][:4]],
-        ["77", "99", "A8s", "A2s"],
-    )
-    assert_in("三條", [row["label"] for row in facing["main_categories"]])
-    assert_in("堅果同花聽牌", [row["label"] for row in facing["draw_categories"]])
+    assert (facing["actor"], facing["street"], facing["action_label"]) == ("HJ", "turn", "all-in")
+    assert [row["hand_class"] for row in facing["representative_classes"][:4]] == ["77", "99", "A8s", "A2s"]
+    assert "三條" in [row["label"] for row in facing["main_categories"]]
+    assert "堅果同花聽牌" in [row["label"] for row in facing["draw_categories"]]
 
     math = decision["allin_calling_math"]
-    assert_eq(math["required_equity"], 0.32)
-    assert_eq(math["combo_equity"], 0.263)
-    assert_true(not math["has_enough_equity"])
+    assert math["required_equity"] == 0.32
+    assert math["combo_equity"] == 0.263
+    assert not math["has_enough_equity"]
 
     fallback = ct.render_fallback(digest)
     assert all(token in fallback for token in ("HJ", "CO", "QdJd", "32%", "26%"))
     audit = ct.audit_draft(fallback, digest)
-    assert_true(audit.ok, f"{audit.violations}: {fallback}")
+    assert audit.ok, f"{audit.violations}: {fallback}"
 
 
 def test_h3855_coaching_explains_action_jobs_and_check_tradeoff():
     """H3855: replace frequency narration with grounded range/action reasons."""
     digest = ct.build_teaching_digest(_h3855_range_job_context())
-    assert_eq([row["street"] for row in digest["decisions"]], ["flop", "turn"])
+    assert [row["street"] for row in digest["decisions"]] == ["flop", "turn"]
 
     flop, turn = digest["decisions"]
-    assert_eq(flop["action_range_profile"]["shape"], "merged")
-    assert_eq(flop["aggression_job"]["combo_job"], "semi_bluff")
-    assert_eq(flop["aggression_job"]["value_targets"], [])
-    assert_in("JJ", flop["aggression_job"]["bluff_targets"])
-    assert_in("JJ", flop["aggression_job"]["indifferent_targets"])
-    assert_eq(
-        flop["drivers"]["primary"],
-        "下注／加注的 value、bluff 與 protection 任務",
-    )
+    assert flop["action_range_profile"]["shape"] == "merged"
+    assert flop["aggression_job"]["combo_job"] == "semi_bluff"
+    assert flop["aggression_job"]["value_targets"] == []
+    assert "JJ" in flop["aggression_job"]["bluff_targets"]
+    assert "JJ" in flop["aggression_job"]["indifferent_targets"]
+    assert flop["drivers"]["primary"] == "下注／加注的 value、bluff 與 protection 任務"
 
-    assert_eq(turn["action_range_profile"]["shape"], "polar")
-    assert_eq(
-        turn["action_range_profile"]["value_threshold"],
-        "兩對、set 為主要價值端",
-    )
-    assert_eq(turn["aggression_job"]["combo_job"], "hybrid")
-    assert_in("JJ", turn["aggression_job"]["value_targets"])
-    assert_in("KK", turn["aggression_job"]["bluff_targets"])
-    assert_in("KTs", turn["aggression_job"]["protection_targets"])
-    assert_in("AJo", turn["aggression_job"]["indifferent_targets"])
-    assert_true(turn["check_story"]["free_card"])
-    assert_eq(
-        turn["drivers"]["primary"],
-        "過牌的相對牌力、equity realization 與替代分支",
-    )
+    assert turn["action_range_profile"]["shape"] == "polar"
+    assert turn["action_range_profile"]["value_threshold"] == "兩對、set 為主要價值端"
+    assert turn["aggression_job"]["combo_job"] == "hybrid"
+    assert "JJ" in turn["aggression_job"]["value_targets"]
+    assert "KK" in turn["aggression_job"]["bluff_targets"]
+    assert "KTs" in turn["aggression_job"]["protection_targets"]
+    assert "AJo" in turn["aggression_job"]["indifferent_targets"]
+    assert turn["check_story"]["free_card"]
+    assert turn["drivers"]["primary"] == "過牌的相對牌力、equity realization 與替代分支"
 
     fallback = ct.render_fallback(digest)
-    assert_in("*Flop*", fallback)
-    assert_in("*Turn*", fallback)
-    assert_in("merged／線性", fallback)
+    assert "*Flop*" in fallback
+    assert "*Turn*" in fallback
+    assert "merged／線性" in fallback
     fallback_audit = ct.audit_draft(fallback, digest)
-    assert_true(fallback_audit.ok, fallback_audit.violations)
+    assert fallback_audit.ok, fallback_audit.violations
 
 
 def test_coach_teaching_ignores_numerical_noise_in_better_hand_folds():
@@ -821,7 +800,7 @@ def test_coach_teaching_ignores_numerical_noise_in_better_hand_folds():
         "classes": [{"hand_class": "86o", "mass": 0.0030}],
         "categories": [{"label": "順子", "mass": 0.0038}],
     }
-    assert_eq(ct._target_names(bucket), [])
+    assert ct._target_names(bucket) == []
 
 
 def test_coach_teaching_names_non_flush_air_folds_separately():
@@ -843,49 +822,43 @@ def test_coach_teaching_names_non_flush_air_folds_separately():
         "hero_role": {"made_hand": "overpair", "live_draws": []},
     }
     story = ct._aggression_job_story(decision)
-    assert_in(
-        "沒有同花聽牌的未成牌、A 高與 K 高",
-        story["fold_pressure_summary"],
-    )
-    assert_in("同花聽牌則多數繼續", story["interpretation"])
+    assert "沒有同花聽牌的未成牌、A 高與 K 高" in story["fold_pressure_summary"]
+    assert "同花聽牌則多數繼續" in story["interpretation"]
 
 
 def test_coach_teaching_surfaces_two_tone_pair_suit_selector():
     """A material AA suit split becomes a cautious, grounded coaching fact."""
     solution, player_info = _aa_two_tone_suit_solution()
     story = ct._same_class_suit_story(solution, player_info, "AsAh")
-    assert_true(story is not None)
-    assert_eq(story["suit_card"], "Ad")
-    assert_true(story["with_suit_aggression"] > 0.85)
-    assert_true(story["without_suit_aggression"] < 0.20)
-    assert_true(not story["hero_has_suit_card"])
-    assert_in("雙方塊同花聽牌", story["interpretation"])
-    assert_in("後門 A-high 同花潛力", story["interpretation"])
+    assert story is not None
+    assert story["suit_card"] == "Ad"
+    assert story["with_suit_aggression"] > 0.85
+    assert story["without_suit_aggression"] < 0.20
+    assert not story["hero_has_suit_card"]
+    assert "雙方塊同花聽牌" in story["interpretation"]
+    assert "後門 A-high 同花潛力" in story["interpretation"]
 
 
 def test_pure_solver_bet_after_check_is_range_context_and_never_justifies_check():
     """H3856: a zero-frequency check cannot receive a fabricated check story."""
     digest = ct.build_teaching_digest(_pure_aggression_after_check_context())
     decision = digest["decisions"][0]
-    assert_eq(decision["actual_action"]["code"], "X")
-    assert_eq(decision["actual_action"]["frequency"], 0.0)
-    assert_eq(decision["preferred_action"]["code"], "R15.85")
-    assert_eq(decision["preferred_action"]["frequency"], 1.0)
-    assert_true(decision["check_story"] is None)
-    assert_true(decision["aggressive_branch_is_preferred"])
-    assert_true(not decision["aggression_job"]["is_alternative"])
-    assert_eq(
-        decision["causal_mechanisms"][0]["id"],
-        "grounded_aggression_job",
-    )
+    assert decision["actual_action"]["code"] == "X"
+    assert decision["actual_action"]["frequency"] == 0.0
+    assert decision["preferred_action"]["code"] == "R15.85"
+    assert decision["preferred_action"]["frequency"] == 1.0
+    assert decision["check_story"] is None
+    assert decision["aggressive_branch_is_preferred"]
+    assert not decision["aggression_job"]["is_alternative"]
+    assert decision["causal_mechanisms"][0]["id"] == "grounded_aggression_job"
 
 
     fallback = ct.render_fallback(digest)
     assert all(token in fallback for token in ("Turn", "50%", "QdJd", "JJ", "87s", "value"))
     assert {"JJ", "87s"} <= set(decision["aggression_job"]["value_targets"])
-    assert_not_in("過牌的理由", fallback)
-    assert_not_in("免費保留", fallback)
-    assert_true(ct.audit_draft(fallback, digest).ok, fallback)
+    assert "過牌的理由" not in fallback
+    assert "免費保留" not in fallback
+    assert ct.audit_draft(fallback, digest).ok, fallback
 
 
 def test_raise_facing_bet_names_protection_and_indifferent_targets():
@@ -938,12 +911,12 @@ def test_raise_facing_bet_names_protection_and_indifferent_targets():
     digest = ct.build_teaching_digest(context)
     decision = digest["decisions"][0]
     job = decision["aggression_job"]
-    assert_eq(job["combo_job"], "hybrid")
-    assert_true(not job["is_alternative"])
-    assert_in("AKo", job["protection_targets"])
-    assert_in("QTs", job["protection_targets"])
-    assert_in("QTs", job["value_targets"])
-    assert_in("QTs", job["indifferent_targets"])
+    assert job["combo_job"] == "hybrid"
+    assert not job["is_alternative"]
+    assert "AKo" in job["protection_targets"]
+    assert "QTs" in job["protection_targets"]
+    assert "QTs" in job["value_targets"]
+    assert "QTs" in job["indifferent_targets"]
 
 
 def test_coach_teaching_h3835_covers_decisions_in_action_order():
@@ -956,12 +929,12 @@ def test_coach_teaching_h3835_covers_decisions_in_action_order():
     ]
     assert [row["actual_action"]["code"] for row in decisions] == ["C", "X", "R5", "R7", "RAI"]
     assert [row["ev_loss_bb"] for row in decisions] == [0.0] * 5
-    assert_eq(len(digest["decisions"]), 2, "correct hands may offer two teaching candidates")
+    assert len(digest["decisions"]) == 2, "correct hands may offer two teaching candidates"
     fallback = ct.render_fallback(digest)
     positions = [fallback.index(f"{row['coverage_label']}：") for row in digest["all_decisions"]]
-    assert_eq(positions, sorted(positions), "fallback should follow the action line")
+    assert positions == sorted(positions), "fallback should follow the action line"
     fallback_audit = ct.audit_draft(fallback, digest)
-    assert_true(fallback_audit.ok, str(fallback_audit.violations))
+    assert fallback_audit.ok, str(fallback_audit.violations)
 
 def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
     """A check-raise must outrank the bare check earlier on the same street."""
@@ -971,59 +944,54 @@ def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
 
     digest = ct.build_teaching_digest(context)
 
-    assert_eq(
-        [row["coverage_label"] for row in digest["decisions"]],
-        ["Flop ②", "Turn"],
-        "flop response raise and turn bet should replace the bare flop check",
+    assert [row["coverage_label"] for row in digest["decisions"]] == ["Flop ②", "Turn"], (
+        "flop response raise and turn bet should replace the bare flop check"
     )
-    assert_eq(digest["decisions"][0]["actual_action"]["code"], "R5")
+    assert digest["decisions"][0]["actual_action"]["code"] == "R5"
 
 
 def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
     """H3841: the missed turn shove, not a correct flop, owns the explanation."""
     digest = ct.build_teaching_digest(_h3841_mistake_focus_context())
-    assert_true(digest is not None)
-    assert_eq([row["coverage_label"] for row in digest["decisions"]], ["Turn"])
+    assert digest is not None
+    assert [row["coverage_label"] for row in digest["decisions"]] == ["Turn"]
     decision = digest["decisions"][0]
-    assert_eq(decision["preferred_action"]["code"], "RAI")
-    assert_eq(decision["hero_role"]["made_hand"], "no_made_hand")
-    assert_in("同花聽牌", decision["hero_role"]["draw_summary"])
-    assert_in("卡順聽牌", decision["hero_role"]["draw_summary"])
-    assert_true(decision.get("draw_aggression") is not None)
-    assert_eq(
-        decision["causal_mechanisms"][0]["id"],
-        "draw_equity_aggressive_allocation",
-    )
+    assert decision["preferred_action"]["code"] == "RAI"
+    assert decision["hero_role"]["made_hand"] == "no_made_hand"
+    assert "同花聽牌" in decision["hero_role"]["draw_summary"]
+    assert "卡順聽牌" in decision["hero_role"]["draw_summary"]
+    assert decision.get("draw_aggression") is not None
+    assert decision["causal_mechanisms"][0]["id"] == "draw_equity_aggressive_allocation"
 
 
     fallback = ct.render_fallback(digest)
-    assert_in("同花聽牌", fallback)
-    assert_in("卡順聽牌", fallback)
-    assert_in("未成牌", fallback)
-    assert_in("all-in", fallback)
-    assert_in("Flop：check 正確", fallback)
+    assert "同花聽牌" in fallback
+    assert "卡順聽牌" in fallback
+    assert "未成牌" in fallback
+    assert "all-in" in fallback
+    assert "Flop：check 正確" in fallback
     fallback_audit = ct.audit_draft(fallback, digest)
-    assert_true(fallback_audit.ok, str(fallback_audit.violations))
+    assert fallback_audit.ok, str(fallback_audit.violations)
 
 
 def test_coach_teaching_h3840_explains_showdown_value_against_draws():
     """H3840: bottom pair calls because it still leads verified unmade draws."""
     digest = ct.build_teaching_digest(_h3840_showdown_value_context())
-    assert_true(digest is not None)
+    assert digest is not None
     decision = digest["decisions"][0]
     showdown = decision.get("showdown_value")
-    assert_true(showdown is not None)
-    assert_true(showdown["unpaired_draw_share"] >= 0.30)
-    assert_in("卡順聽牌", showdown["draw_labels"])
-    assert_in("兩頭順子聽牌", showdown["draw_labels"])
-    assert_eq(decision["causal_mechanisms"][0]["id"], "made_hand_showdown_buffer")
+    assert showdown is not None
+    assert showdown["unpaired_draw_share"] >= 0.30
+    assert "卡順聽牌" in showdown["draw_labels"]
+    assert "兩頭順子聽牌" in showdown["draw_labels"]
+    assert decision["causal_mechanisms"][0]["id"] == "made_hand_showdown_buffer"
 
     fallback = ct.render_fallback(digest)
-    assert_in("仍領先", fallback)
-    assert_in("未成牌", fallback)
-    assert_in("順", fallback)
-    assert_in("不需要領先整個下注 range", fallback)
-    assert_true(ct.audit_draft(fallback, digest).ok)
+    assert "仍領先" in fallback
+    assert "未成牌" in fallback
+    assert "順" in fallback
+    assert "不需要領先整個下注 range" in fallback
+    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
@@ -1034,35 +1002,35 @@ def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
     turn_solution["players_info"][0]["range"][hero_idx] = 0.0
 
     digest = ct.build_teaching_digest(context)
-    assert_true(digest is not None)
-    assert_eq(len(digest["all_decisions"]), 5)
+    assert digest is not None
+    assert len(digest["all_decisions"]) == 5
     turn = digest["all_decisions"][3]
-    assert_eq(turn["coverage_label"], "Turn")
-    assert_true(turn.get("off_tree"), "Turn must be represented as off-tree")
-    assert_in("無法判定對錯", turn["coverage_verdict"])
+    assert turn["coverage_label"] == "Turn"
+    assert turn.get("off_tree"), "Turn must be represented as off-tree"
+    assert "無法判定對錯" in turn["coverage_verdict"]
 
     fallback = ct.render_fallback(digest)
-    assert_in("Turn", fallback)
-    assert_in("off-tree", fallback)
-    assert_in("無法判定對錯", fallback)
-    assert_true(ct.audit_draft(fallback, digest).ok)
+    assert "Turn" in fallback
+    assert "off-tree" in fallback
+    assert "無法判定對錯" in fallback
+    assert ct.audit_draft(fallback, digest).ok
 
     freeform_misgrade = "轉牌 all-in 正確，整手打得很好；river 的混合策略也可以接受。"
     misgrade_audit = ct.audit_draft(freeform_misgrade, digest)
-    assert_in("off-tree decision graded turn", misgrade_audit.violations)
+    assert "off-tree decision graded turn" in misgrade_audit.violations
 
 
 def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
     """H3818 shape: nut-region capacity is primary; negative blocker stays secondary."""
     digest = ct.build_teaching_digest(_h3818_like_context())
-    assert_true(digest is not None)
+    assert digest is not None
     decision = digest["decisions"][0]
-    assert_eq(decision["hero_role"]["range_band"], "range 底端")
-    assert_eq(decision["hero_role"]["made_hand_label"], "未成牌")
-    assert_eq(decision["blocker"]["direction"], "unfavorable")
-    assert_eq(decision["blocker"]["same_class_suit_sensitivity"], "high")
-    assert_eq(decision["drivers"]["primary"], "雙方強牌結構")
-    assert_true(decision["size_structure"] is not None, "larger size is more polarized")
+    assert decision["hero_role"]["range_band"] == "range 底端"
+    assert decision["hero_role"]["made_hand_label"] == "未成牌"
+    assert decision["blocker"]["direction"] == "unfavorable"
+    assert decision["blocker"]["same_class_suit_sensitivity"] == "high"
+    assert decision["drivers"]["primary"] == "雙方強牌結構"
+    assert decision["size_structure"] is not None, "larger size is more polarized"
 
     assert not ct.audit_draft("QdJs blocks JT nuts。", digest).ok
 
@@ -1070,26 +1038,20 @@ def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
 def test_coach_teaching_low_spr_vulnerable_pair_selects_equity_denial():
     """Low-SPR 88: range-EQ deficit is a guardrail; denial explains the jam."""
     digest = ct.build_teaching_digest(_low_spr_88_context())
-    assert_true(digest is not None)
+    assert digest is not None
     decision = digest["decisions"][0]
-    assert_eq(decision["hero_role"]["made_hand"], "third_pair")
-    assert_eq(decision["preferred_action"]["code"], "RAI")
-    assert_eq(decision["range_equity"]["use"], "prevents_bad_inference")
-    assert_true(decision["equity_denial"] is not None)
-    assert_true(decision["equity_denial"]["effective_spr"] < 0.4)
-    assert_eq(
-        decision["drivers"]["primary"],
-        "低 SPR 下的 equity denial 與脆弱成牌保護",
-    )
-    assert_eq(decision["causal_mechanisms"][0]["id"], "low_spr_equity_denial")
-    assert_eq(
-        decision["causal_mechanisms"][0]["evidence_tier"],
-        "B_within_node_structure",
-    )
-    assert_in("半詐唬", decision["causal_mechanisms"][0]["forbidden_inferences"])
-    assert_eq(decision["node_context"]["hero_preflop_role"], "caller")
-    assert_eq(decision["node_context"]["villain_preflop_role"], "3bettor")
-    assert_eq(decision["node_context"]["hero_relative_position"], "IP")
+    assert decision["hero_role"]["made_hand"] == "third_pair"
+    assert decision["preferred_action"]["code"] == "RAI"
+    assert decision["range_equity"]["use"] == "prevents_bad_inference"
+    assert decision["equity_denial"] is not None
+    assert decision["equity_denial"]["effective_spr"] < 0.4
+    assert decision["drivers"]["primary"] == "低 SPR 下的 equity denial 與脆弱成牌保護"
+    assert decision["causal_mechanisms"][0]["id"] == "low_spr_equity_denial"
+    assert decision["causal_mechanisms"][0]["evidence_tier"] == "B_within_node_structure"
+    assert "半詐唬" in decision["causal_mechanisms"][0]["forbidden_inferences"]
+    assert decision["node_context"]["hero_preflop_role"] == "caller"
+    assert decision["node_context"]["villain_preflop_role"] == "3bettor"
+    assert decision["node_context"]["hero_relative_position"] == "IP"
 
 
 def test_coach_teaching_normalizes_gtow_fullhouse_alias():
@@ -1100,9 +1062,9 @@ def test_coach_teaching_normalizes_gtow_fullhouse_alias():
             "actions_total_combos": {"RAI": 10},
         }],
     }
-    assert_eq(ct._category_shares(player_info), {"full_house": 0.25})
-    assert_eq(ct._action_composition(player_info, "RAI"), {"full_house": 1.0})
-    assert_eq(ct._MADE_ZH[ct._normalize_category("fullhouse")], "葫蘆")
+    assert ct._category_shares(player_info) == {"full_house": 0.25}
+    assert ct._action_composition(player_info, "RAI") == {"full_house": 1.0}
+    assert ct._MADE_ZH[ct._normalize_category("fullhouse")] == "葫蘆"
 
 
 @pytest.mark.integration
@@ -1122,10 +1084,10 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
     hero = {"equity_buckets_advanced": buckets(0.12, 0.28, 0.30, 0.30)}
     villain = {"equity_buckets_advanced": buckets(0.03, 0.17, 0.40, 0.40)}
     structure = ct._range_structure("HJ", "BB", hero, villain)
-    assert_true(structure is not None)
-    assert_eq(structure["nut_region"]["owner"], "HJ")
-    assert_eq(structure["nut_region"]["label"], "90–100% equity 頂端區域")
-    assert_true(structure["nut_region"]["gap"] > 0.08)
+    assert structure is not None
+    assert structure["nut_region"]["owner"] == "HJ"
+    assert structure["nut_region"]["label"] == "90–100% equity 頂端區域"
+    assert structure["nut_region"]["gap"] > 0.08
 
     solution = {
         "action_solutions": [
@@ -1142,11 +1104,11 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
         ],
     }
     size = ct._size_structure(solution, {"hand_categories": []})
-    assert_true(size is not None)
-    assert_eq(size["evidence_source"], "advanced_equity_buckets")
-    assert_true(size["larger_profile"]["strong"] > size["smaller_profile"]["strong"])
-    assert_true(size["larger_profile"]["weak"] > size["smaller_profile"]["weak"])
-    assert_true(size["larger_profile"]["middle"] < size["smaller_profile"]["middle"])
+    assert size is not None
+    assert size["evidence_source"] == "advanced_equity_buckets"
+    assert size["larger_profile"]["strong"] > size["smaller_profile"]["strong"]
+    assert size["larger_profile"]["weak"] > size["smaller_profile"]["weak"]
+    assert size["larger_profile"]["middle"] < size["smaller_profile"]["middle"]
 
     import coach_causal_rules as rules
 
@@ -1160,11 +1122,11 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
         "range_equity": {"use": "omit"},
         "range_structure": structure,
     })
-    assert_eq(mechanisms[-1]["id"], "top_equity_region_structure")
+    assert mechanisms[-1]["id"] == "top_equity_region_structure"
 
     conflicting = dict(structure)
     conflicting["strong_region"] = dict(structure["strong_region"], owner="BB")
-    assert_true(not rules._aligned_top_equity_structure({"range_structure": conflicting}))
+    assert not rules._aligned_top_equity_structure({"range_structure": conflicting})
 
 
 def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
@@ -1188,50 +1150,50 @@ def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
         ],
     }
     effects = ct._opponent_card_action_effects(solution, "R2")
-    assert_true(effects is not None)
-    assert_eq(effects["semantics"], "conditional_on_villain_card")
-    assert_eq(effects["action_code"], "R2")
-    assert_eq(effects["largest_effects"][0]["card"], "As")
-    assert_eq(effects["largest_effects"][0]["direction"], "decrease")
-    assert_true(effects["largest_effects"][0]["delta"] < 0)
-    assert_in("不可解讀成 Hero 手牌", effects["scope"])
+    assert effects is not None
+    assert effects["semantics"] == "conditional_on_villain_card"
+    assert effects["action_code"] == "R2"
+    assert effects["largest_effects"][0]["card"] == "As"
+    assert effects["largest_effects"][0]["direction"] == "decrease"
+    assert effects["largest_effects"][0]["delta"] < 0
+    assert "不可解讀成 Hero 手牌" in effects["scope"]
 
 
 def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_claim():
     """A pure 44 jam supports class allocation, not invented range polarization."""
     digest = ct.build_teaching_digest(_value_size_context())
-    assert_true(digest is not None)
+    assert digest is not None
     decision = digest["decisions"][0]
-    assert_eq(decision["hero_role"]["made_hand"], "full_house")
-    assert_eq(decision["preferred_action"]["code"], "RAI")
-    assert_true(decision["size_choice"] is not None)
-    assert_eq(decision["size_choice"]["combo_count"], 3)
-    assert_eq(decision["drivers"]["primary"], "價值 hand class 的 size allocation")
-    assert_true(decision["size_structure"] is None)
+    assert decision["hero_role"]["made_hand"] == "full_house"
+    assert decision["preferred_action"]["code"] == "RAI"
+    assert decision["size_choice"] is not None
+    assert decision["size_choice"]["combo_count"] == 3
+    assert decision["drivers"]["primary"] == "價值 hand class 的 size allocation"
+    assert decision["size_structure"] is None
 
     fallback = ct.render_fallback(digest)
-    assert_in("同類手牌的尺寸分配", fallback)
-    assert_not_in("更極化", fallback)
+    assert "同類手牌的尺寸分配" in fallback
+    assert "更極化" not in fallback
     fallback_audit = ct.audit_draft(fallback, digest)
-    assert_true(fallback_audit.ok, str(fallback_audit.violations))
+    assert fallback_audit.ok, str(fallback_audit.violations)
 
 
 def test_coach_teaching_fallback_is_short_and_teachable():
     """Audit fallback: selective natural coaching, no raw internal dump."""
     digest = ct.build_teaching_digest(_h3818_like_context())
     answer = ct.render_fallback(digest)
-    assert_in("River bet 58% pot 正確", answer)
-    assert_not_in("*核心判斷*", answer)
-    assert_not_in("*你要記得*", answer)
-    assert_in("同花", answer)
-    assert_not_in("percentile", answer)
-    assert_not_in("removal", answer)
-    assert_not_in("JT", answer)
+    assert "River bet 58% pot 正確" in answer
+    assert "*核心判斷*" not in answer
+    assert "*你要記得*" not in answer
+    assert "同花" in answer
+    assert "percentile" not in answer
+    assert "removal" not in answer
+    assert "JT" not in answer
 
     digest["decisions"][0]["blocker"] = None
     digest["decisions"][0]["drivers"]["primary"] = "Hero 這個 combo 的 range 角色與 EV"
     no_blocker_answer = ct.render_fallback(digest)
-    assert_not_in("blocker", no_blocker_answer)
+    assert "blocker" not in no_blocker_answer
 
 
 def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
@@ -1247,7 +1209,7 @@ def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
     fallback = ct.render_fallback(digest)
     assert fallback.index("38%") < fallback.index("58%")
     audit = ct.audit_draft(fallback, digest)
-    assert_true(audit.ok, str(audit.violations))
+    assert audit.ok, str(audit.violations)
 
 
 def test_coach_teaching_keeps_low_reach_node_with_caveat():
@@ -1256,15 +1218,15 @@ def test_coach_teaching_keeps_low_reach_node_with_caveat():
     idx = gf.combo_index_for_hand("QdJs")
     context["solutions"][0]["players_info"][0]["range"][idx] = 0.0035
     digest = ct.build_teaching_digest(context)
-    assert_true(digest is not None)
-    assert_eq(digest["confidence"], "medium")
-    assert_eq(digest["decisions"][0]["confidence"], "medium")
-    assert_in("少量到達", digest["decisions"][0]["scope"])
+    assert digest is not None
+    assert digest["confidence"] == "medium"
+    assert digest["decisions"][0]["confidence"] == "medium"
+    assert "少量到達" in digest["decisions"][0]["scope"]
 
 
     fallback = ct.render_fallback(digest)
-    assert_in("少量到達", fallback)
-    assert_not_in("River 是前街低頻線", fallback)
+    assert "少量到達" in fallback
+    assert "River 是前街低頻線" not in fallback
 
 
 @pytest.mark.integration
@@ -1274,8 +1236,8 @@ def test_session_initial_teaching_block_caches_digest():
 
     context = _h3818_like_context()
     block = GeminiSessionManager._initial_teaching_block(context)
-    assert_in("River", block)
-    assert_true(context.get("_teaching_digest") is not None)
+    assert "River" in block
+    assert context.get("_teaching_digest") is not None
 
 
 def _narrator(context=None):
@@ -1305,9 +1267,9 @@ def test_session_initial_coaching_replaces_unsupported_draft():
     answer = asyncio.run(manager._verified_initial_coaching(
         1, "prompt", context, "H3818", disable_tools=True,
     ))
-    assert_true(len(answer.strip()) >= 20, "second coaching message must survive repair")
-    assert_not_in("JT", answer)
-    assert_not_in("nuts", answer)
+    assert len(answer.strip()) >= 20, "second coaching message must survive repair"
+    assert "JT" not in answer
+    assert "nuts" not in answer
     assert manager._call_openai_narrator.await_count == 2
 
 
@@ -1326,7 +1288,7 @@ def test_session_initial_coaching_accepts_selective_natural_first_draft():
     answer = asyncio.run(manager._verified_initial_coaching(
         3, "prompt", context, "H3835", disable_tools=True,
     ))
-    assert_eq(answer, draft)
+    assert answer == draft
     manager._call_openai_narrator.assert_awaited_once()
 
 
@@ -1367,16 +1329,14 @@ def test_session_initial_coaching_accepts_grounded_repair():
     answer = asyncio.run(manager._verified_initial_coaching(
         2, "prompt", context, original_question, disable_tools=True,
     ))
-    assert_in("range 底端的未成牌", answer)
-    assert_in("blocker 對這個 bluff 不利", answer)
-    assert_not_in("JT", answer)
-    assert_eq(
-        observed_histories,
-        [["base-history"], ["base-history"]],
-        "repair must not see the rejected draft in conversation history",
+    assert "range 底端的未成牌" in answer
+    assert "blocker 對這個 bluff 不利" in answer
+    assert "JT" not in answer
+    assert observed_histories == [["base-history"], ["base-history"]], (
+        "repair must not see the rejected draft in conversation history"
     )
-    assert_in("FOLLOWUP: River 為什麼能下注？", answer)
-    assert_in(f"使用者原問題：{original_question}", observed_prompts[1])
+    assert "FOLLOWUP: River 為什麼能下注？" in answer
+    assert f"使用者原問題：{original_question}" in observed_prompts[1]
 
 
 @pytest.mark.integration
@@ -1399,9 +1359,9 @@ def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
     assert request["model"] == manager.coach_narrator_model
     assert request["instructions"] == "narration policy"
     assert request["input"] == "card"
-    assert_eq(answer, "grounded narrator")
-    assert_eq(usage["prompt_tokens"], 100)
-    assert_eq(usage["thinking_tokens"], 7)
+    assert answer == "grounded narrator"
+    assert usage["prompt_tokens"] == 100
+    assert usage["thinking_tokens"] == 7
 
 
 @pytest.mark.integration
@@ -1439,10 +1399,9 @@ def test_coach_hand_uses_shared_followup_extractor():
         1, context, hand_description="hand", user_text="user",
         source_instruction="instruction",
     ))
-    assert_eq(answer, "回答本文")
-    assert_in("骨架", captured_prompts[0])
-    assert_eq(context["followup_questions"],
-              ["Turn 對手下注 50% pot，Hero AhKh 要怎麼打？"])
+    assert answer == "回答本文"
+    assert "骨架" in captured_prompts[0]
+    assert context["followup_questions"] == ["Turn 對手下注 50% pot，Hero AhKh 要怎麼打？"]
 
 
 @pytest.mark.integration
@@ -1454,8 +1413,8 @@ def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm():
         7, "card", digest={"decisions": [{}]},
         disable_tools=True, system_override="test",
     ))
-    assert_in("solver 事實卡", answer)
-    assert_not_in("gemini", answer.lower())
+    assert "solver 事實卡" in answer
+    assert "gemini" not in answer.lower()
 
 
 @pytest.mark.integration
@@ -1487,12 +1446,12 @@ def test_coach_teaching_ignores_zero_frequency_ev_noise():
     action_rows[2]["evs"][hero_idx] = 7.30
 
     digest = ct.build_teaching_digest(context)
-    assert_true(digest is not None)
+    assert digest is not None
     decision = digest["decisions"][0]
-    assert_eq(decision["preferred_action"]["code"], "C")
-    assert_eq(decision["best_action_by_ev"]["code"], "C")
-    assert_eq(decision["ev_loss_bb"], 0.0)
-    assert_true(decision["equity_denial"] is None)
+    assert decision["preferred_action"]["code"] == "C"
+    assert decision["best_action_by_ev"]["code"] == "C"
+    assert decision["ev_loss_bb"] == 0.0
+    assert decision["equity_denial"] is None
 
 
 def test_coach_teaching_card_parser_does_not_read_words_as_combos():
@@ -1516,7 +1475,7 @@ def test_coach_teaching_audit_ignores_followup_questions_not_claims():
         "\n• 如果 turn 是 K☘️，range 會怎麼調整？"
     )
     audit = ct.audit_draft(with_questions, digest)
-    assert_true(audit.ok, str(audit.violations))
+    assert audit.ok, str(audit.violations)
 
 
 def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
@@ -1531,15 +1490,15 @@ def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
 
     digest = ct.build_teaching_digest(context)
     decision = digest["decisions"][0]
-    assert_eq(decision["ev_loss_bb"], 0.0)
+    assert decision["ev_loss_bb"] == 0.0
     mix = decision["mix_strategy"]
     assert mix["actual_frequency"] == 0.42
     assert mix["preferred_frequency"] == 0.56
     assert mix["actual_label"] in mix["mixed_labels"]
     assert "exact_combo_mix" not in {row["id"] for row in decision["causal_mechanisms"]}
     fallback = ct.render_fallback(digest)
-    assert_in("沒有實質 EV 損失", fallback)
-    assert_true(ct.audit_draft(fallback, digest).ok)
+    assert "沒有實質 EV 損失" in fallback
+    assert ct.audit_draft(fallback, digest).ok
 
 
 @pytest.mark.integration
@@ -1553,12 +1512,12 @@ def test_followup_why_facts_include_guarded_removal_and_range_structure():
         "why_action", street="river",
     )
     rendered = facts.render()
-    assert_in("GTOW removal metrics", rendered)
-    assert_in("value removal", rendered)
-    assert_in("trash removal", rendered)
-    assert_in("同 hand class 花色敏感度", rendered)
-    assert_in("可辨認強牌類別", rendered)
-    assert_in("HJ 的同花、set較多", rendered)
+    assert "GTOW removal metrics" in rendered
+    assert "value removal" in rendered
+    assert "trash removal" in rendered
+    assert "同 hand class 花色敏感度" in rendered
+    assert "可辨認強牌類別" in rendered
+    assert "HJ 的同花、set較多" in rendered
 
 
 def test_followup_decision_renderer_labels_top_equity_as_proxy_not_nuts():
@@ -1574,8 +1533,8 @@ def test_followup_decision_renderer_labels_top_equity_as_proxy_not_nuts():
         },
     })
     rendered = "\n".join(lines)
-    assert_in("Range 強端 proxy", rendered)
-    assert_in("不是 literal nuts", rendered)
+    assert "Range 強端 proxy" in rendered
+    assert "不是 literal nuts" in rendered
 
 
 @pytest.mark.integration
@@ -1589,11 +1548,11 @@ def test_followup_why_facts_include_low_spr_equity_denial_guardrail():
         "why_action", street="flop",
     )
     rendered = facts.render()
-    assert_in("Equity denial", rendered)
-    assert_in("脆弱成牌", rendered)
-    assert_in("未成牌與聽牌", rendered)
-    assert_in("Range equity gate=prevents_bad_inference", rendered)
-    assert_in("range 劣勢不能直接翻譯成 fold", rendered)
+    assert "Equity denial" in rendered
+    assert "脆弱成牌" in rendered
+    assert "未成牌與聽牌" in rendered
+    assert "Range equity gate=prevents_bad_inference" in rendered
+    assert "range 劣勢不能直接翻譯成 fold" in rendered
 
 
 def test_coach_teaching_audit_rejects_in_mix_action_called_error():
@@ -1607,10 +1566,7 @@ def test_coach_teaching_audit_rejects_in_mix_action_called_error():
     rows[2]["strategy"][idx], rows[2]["evs"][idx] = 0.56, 8.0
     digest = ct.build_teaching_digest(context)
     answer = "Flop fold 是小錯誤；這個 combo 應該改用 all-in。"
-    assert_in(
-        "verdict mismatch flop:in-mix-called-error",
-        ct.audit_draft(answer, digest).violations,
-    )
+    assert "verdict mismatch flop:in-mix-called-error" in ct.audit_draft(answer, digest).violations
 
 
 def test_coach_teaching_low_ev_offmix_action_stays_offmix():
@@ -1624,16 +1580,13 @@ def test_coach_teaching_low_ev_offmix_action_stays_offmix():
     rows[2]["strategy"][idx], rows[2]["evs"][idx] = 1.0, 8.0
     digest = ct.build_teaching_digest(context)
     fallback = ct.render_fallback(digest)
-    assert_in("不在可採信的 solver mix", fallback)
+    assert "不在可採信的 solver mix" in fallback
     unrelated_fold = fallback.replace(
         "\n\n",
         "\n\n這手第二對不該 fold。",
         1,
     )
-    assert_not_in(
-        "verdict mismatch flop:in-mix-called-error",
-        ct.audit_draft(unrelated_fold, digest).violations,
-    )
+    assert "verdict mismatch flop:in-mix-called-error" not in ct.audit_draft(unrelated_fold, digest).violations
 
 
 def test_coach_audit_separates_prior_actions_from_later_turn_and_river_verdicts():
@@ -1659,8 +1612,8 @@ def test_coach_audit_separates_prior_actions_from_later_turn_and_river_verdicts(
         "前面的 call 與 check 都受 solver 支持，River 則沒有這手牌的策略對照。"
     )
     violations = ct.audit_draft(good, digest).violations
-    assert_not_in("verdict mismatch turn:loss-called-correct", violations)
-    assert_not_in("off-tree decision graded river", violations)
+    assert "verdict mismatch turn:loss-called-correct" not in violations
+    assert "off-tree decision graded river" not in violations
 
     numbered = ct.audit_draft(
         "Turn ①：check 正確，solver 最常用這個動作。"
@@ -1668,16 +1621,16 @@ def test_coach_audit_separates_prior_actions_from_later_turn_and_river_verdicts(
         "River：check 屬 off-tree，這個 combo 0% 到達此節點，無法判定對錯。",
         digest,
     ).violations
-    assert_not_in("verdict mismatch turn:loss-called-correct", numbered)
+    assert "verdict mismatch turn:loss-called-correct" not in numbered
 
     bad = ct.audit_draft("Turn 面對下注的 call 受到 solver 支持。River check 正確。", digest).violations
-    assert_in("off-tree decision graded river", bad)
+    assert "off-tree decision graded river" in bad
     contradictory_river = ct.audit_draft(
         "River check 正確，但沒有這手牌的策略對照。", digest,
     ).violations
-    assert_in("off-tree decision graded river", contradictory_river)
+    assert "off-tree decision graded river" in contradictory_river
     numbered_bad = ct.audit_draft("Turn ②：call 正確。", digest).violations
-    assert_in("verdict mismatch turn:loss-called-correct", numbered_bad)
+    assert "verdict mismatch turn:loss-called-correct" in numbered_bad
 
 
 def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
@@ -1686,21 +1639,18 @@ def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
         (SCRIPTS_DIR / "test_fixtures" / "coach_h3931_digest.json").read_text()
     )
     answer = ct.render_fallback(digest)
-    assert_not_in("目前缺少可用的 exact-combo solver 對照", answer)
-    assert_eq(answer.count("*Turn*"), 1)
-    assert_in("0.32bb", answer)
-    assert_not_in("fourth_pair", answer)
-    assert_true(ct.audit_draft(answer, digest).ok, answer)
+    assert "目前缺少可用的 exact-combo solver 對照" not in answer
+    assert answer.count("*Turn*") == 1
+    assert "0.32bb" in answer
+    assert "fourth_pair" not in answer
+    assert ct.audit_draft(answer, digest).ok, answer
 
 
 def test_coach_teaching_single_focus_core_verdict_binds_without_street_word():
     """The core verdict cannot evade auditing by saying '這裡' instead of Turn."""
     digest = ct.build_teaching_digest(_low_spr_88_context())
     answer = "Flop 這裡 fold 沒有實質 EV 損失；低 SPR 下仍可繼續。"
-    assert_in(
-        "verdict mismatch flop:loss-called-correct",
-        ct.audit_draft(answer, digest).violations,
-    )
+    assert "verdict mismatch flop:loss-called-correct" in ct.audit_draft(answer, digest).violations
 
 
 def test_coach_tool_registry_translates_provider_neutral_schemas_for_openai():
@@ -1708,20 +1658,20 @@ def test_coach_tool_registry_translates_provider_neutral_schemas_for_openai():
     from coach_tools import coach_tool_specs
 
     specs = {spec.name: spec for spec in coach_tool_specs(False)}
-    assert_true("query_coach_facts" in specs)
-    assert_true("query_gto" in specs)
-    assert_true("query_next_actions" in specs)
-    assert_true("evaluate_hand" in specs)
+    assert "query_coach_facts" in specs
+    assert "query_gto" in specs
+    assert "query_next_actions" in specs
+    assert "evaluate_hand" in specs
     tool = specs["query_gto"].as_openai_tool()
-    assert_eq(tool["type"], "function")
-    assert_eq(tool["parameters"]["type"], "object")
-    assert_eq(tool["parameters"]["properties"]["street"]["type"], "string")
+    assert tool["type"] == "function"
+    assert tool["parameters"]["type"] == "object"
+    assert tool["parameters"]["properties"]["street"]["type"] == "string"
 
     db_specs = {spec.name for spec in coach_tool_specs(True)}
-    assert_true({
+    assert {
         "lookup_hand", "get_training_plan", "get_progress",
         "query_ledger_summary", "query_ledger_hands",
-    }.issubset(db_specs), "GPT follow-ups must retain every ledger/session tool")
+    }.issubset(db_specs), "GPT follow-ups must retain every ledger/session tool"
 
 
 def test_evidence_audit_rejects_invented_combo_number_and_category():
@@ -1735,11 +1685,11 @@ def test_evidence_audit_rejects_invented_combo_number_and_category():
         "BTN 用 AA 下注 73%，因為它是 set。", bundle, ["E1.1"],
         require_refs=True,
     )
-    assert_true(not audit.ok)
+    assert not audit.ok
     joined = " | ".join(audit.violations)
-    assert_in("AA", joined)
-    assert_in("73%", joined)
-    assert_in("set", joined)
+    assert "AA" in joined
+    assert "73%" in joined
+    assert "set" in joined
 
 
 @pytest.mark.parametrize("fact,claim,violation", [
@@ -1773,7 +1723,7 @@ def test_evidence_audit_requires_causal_gate_for_category_to_action_join():
     )
     answer = "CO 有較多 set，因此讓整體下注 range 有足夠強度。"
     audit = audit_evidence_answer(answer, bundle, ["E1.1"], require_refs=True)
-    assert_in("unconditioned range category", " | ".join(audit.violations))
+    assert "unconditioned range category" in " | ".join(audit.violations)
 
     supported = EvidenceBundle()
     supported.add_text(
@@ -1785,7 +1735,7 @@ def test_evidence_audit_requires_causal_gate_for_category_to_action_join():
         "CO 有較多順子與 set，因此可讓部分底端聽牌加注。",
         supported, ["E1.1"], require_refs=True,
     )
-    assert_true(allowed.ok, "explicit strong-end causal card should authorize the join")
+    assert allowed.ok, "explicit strong-end causal card should authorize the join"
 
 
 def test_evidence_audit_rejects_exact_combo_action_from_class_average():
@@ -1798,7 +1748,7 @@ def test_evidence_audit_rejects_exact_combo_action_from_class_average():
     audit = audit_evidence_answer(
         "A♦9♦ 主要 call 83%。", bundle, ["E2.1"], require_refs=True,
     )
-    assert_in("exact combo action", " | ".join(audit.violations))
+    assert "exact combo action" in " | ".join(audit.violations)
 
     exact = EvidenceBundle()
     exact.add_text("current_hand", {}, "hero=BTN Ad9d")
@@ -1808,7 +1758,7 @@ def test_evidence_audit_rejects_exact_combo_action_from_class_average():
     allowed = audit_evidence_answer(
         "A♦9♦ 主要 call 82%。", exact, ["E2.1", "E2.2"], require_refs=True,
     )
-    assert_true(allowed.ok)
+    assert allowed.ok
 
 
 def test_evidence_audit_rejects_exact_action_from_zero_reach_notice():
@@ -1829,13 +1779,13 @@ def test_evidence_audit_rejects_exact_action_from_zero_reach_notice():
         "A♦8♦ 應以 call 為主，solver 顯示 call 91.6%。",
         bundle, ["E2.1", "E3.1", "E3.2"], require_refs=True,
     )
-    assert_in("exact combo action", " | ".join(audit.violations))
+    assert "exact combo action" in " | ".join(audit.violations)
 
     honest = audit_evidence_answer(
         "A♦8♦ 在這個節點無法可靠判定該 call 或 fold；exact combo 沒有可用策略。",
         bundle, ["E2.1", "E3.1"], require_refs=True,
     )
-    assert_true(honest.ok, "an explicit refusal is not an action recommendation")
+    assert honest.ok, "an explicit refusal is not an action recommendation"
 
 
 def test_evidence_audit_binds_hand_class_action_to_local_not_node_totals():
@@ -1852,7 +1802,7 @@ def test_evidence_audit_binds_hand_class_action_to_local_not_node_totals():
         "A8s 類別平均主要 call 91.6%，但 A♦8♦ 無法可靠判定。",
         bundle, ["E2.1", "E2.2", "E2.3"], require_refs=True,
     )
-    assert_in("hand-class action attributed", " | ".join(bad.violations))
+    assert "hand-class action attributed" in " | ".join(bad.violations)
 
     local = EvidenceBundle()
     local.add_text(
@@ -1862,7 +1812,7 @@ def test_evidence_audit_binds_hand_class_action_to_local_not_node_totals():
     good = audit_evidence_answer(
         "A9s 主要 call 82%。", local, ["E1.1", "E1.4"], require_refs=True,
     )
-    assert_true(good.ok, str(good.violations))
+    assert good.ok, str(good.violations)
 
 
 def test_evidence_audit_forbids_judging_actual_action_when_exact_is_unavailable():
@@ -1877,13 +1827,13 @@ def test_evidence_audit_forbids_judging_actual_action_when_exact_is_unavailable(
         "3♥2♥ 實戰 fold 是合理的。",
         bundle, ["E2.1"], require_refs=True,
     )
-    assert_in("unavailable exact combo", " | ".join(bad.violations))
+    assert "unavailable exact combo" in " | ".join(bad.violations)
 
     honest = audit_evidence_answer(
         "3♥2♥ 實戰選擇 fold，但現有資料無法判定正確或錯誤。",
         bundle, ["E2.1"], require_refs=True,
     )
-    assert_true(honest.ok, str(honest.violations))
+    assert honest.ok, str(honest.violations)
 
 
 def test_evidence_audit_rejects_hero_verdict_from_villain_range_only():
@@ -1897,7 +1847,7 @@ def test_evidence_audit_rejects_hero_verdict_from_villain_range_only():
     audit = audit_evidence_answer(
         "A♦8♦ 在這裡 solver 指定 fold。", bundle, ["E2.1"], require_refs=True,
     )
-    assert_in("exact combo action", " | ".join(audit.violations))
+    assert "exact combo action" in " | ".join(audit.violations)
 
 
 def test_evidence_audit_rejects_raw_equity_as_bet_cause():
@@ -1912,13 +1862,13 @@ def test_evidence_audit_rejects_raw_equity_as_bet_cause():
         "A♣7♣ equity 80%，因此被分配進下注策略。",
         bundle, ["E2.1", "E2.2"], require_refs=True,
     )
-    assert_in("raw equity", " | ".join(audit.violations))
+    assert "raw equity" in " | ".join(audit.violations)
 
     across_clause = audit_evidence_answer(
         "這手 equity 80%，同時有改善空間；因此能進入下注 range。",
         bundle, ["E2.1", "E2.2"], require_refs=True,
     )
-    assert_in("raw equity", " | ".join(across_clause.violations))
+    assert "raw equity" in " | ".join(across_clause.violations)
 
 
 def test_evidence_audit_rejects_invented_check_raise_label():
@@ -1936,7 +1886,7 @@ def test_evidence_audit_rejects_invented_check_raise_label():
         "check-raise 到 1bb 後應該跟注。",
         bundle, ["E2.1"], require_refs=True,
     )
-    assert_in("action-line label", " | ".join(audit.violations))
+    assert "action-line label" in " | ".join(audit.violations)
 
 
 def test_evidence_audit_preserves_facing_bet_vs_raise_semantics():
@@ -1956,13 +1906,13 @@ def test_evidence_audit_preserves_facing_bet_vs_raise_semantics():
         "3♥2♥ 面對 river 加注至 4bb 無法可靠判定。",
         bundle, ["E2.1"], require_refs=True,
     )
-    assert_in("facing action semantics", " | ".join(wrong.violations))
+    assert "facing action semantics" in " | ".join(wrong.violations)
 
     right = audit_evidence_answer(
         "3♥2♥ 面對 river 下注 4bb 無法可靠判定。",
         bundle, ["E2.1"], require_refs=True,
     )
-    assert_true(right.ok, str(right.violations))
+    assert right.ok, str(right.violations)
 
 
 @pytest.mark.integration
@@ -1989,7 +1939,7 @@ def test_compact_evidence_context_labels_facing_villain_action():
         "final_actions": {"river_actions": "X-R4-F"},
     }}
     text = manager._build_compact_evidence_context(7)
-    assert_in("facing_villain_action=bet_to_4bb", text)
+    assert "facing_villain_action=bet_to_4bb" in text
 
 
 def test_evidence_safe_fallback_shows_tool_facts_not_internal_context():
@@ -2000,8 +1950,8 @@ def test_evidence_safe_fallback_shows_tool_facts_not_internal_context():
     bundle.add_text("current_hand", {}, "hand_id=H1\ngametype=MTTGeneral")
     bundle.add_text("query_gto", {}, "BTN call 61%")
     answer = render_safe_fallback(bundle)
-    assert_in("BTN call 61%", answer)
-    assert_not_in("hand_id", answer)
+    assert "BTN call 61%" in answer
+    assert "hand_id" not in answer
 
 
 def test_range_fallback_returns_coach_summary_not_complete_hand_list():
@@ -2024,11 +1974,11 @@ def test_range_fallback_returns_coach_summary_not_complete_hand_list():
 
     answer = render_safe_fallback(bundle)
 
-    assert_in("教練摘要", answer)
-    assert_in("All-in（97 combos）", answer)
-    assert_in("Fold（1107 combos）", answer)
-    assert_not_in("55+, A8s+, ATo+, KTs+, KQo", answer)
-    assert_not_in("完整 solver 範圍", answer)
+    assert "教練摘要" in answer
+    assert "All-in（97 combos）" in answer
+    assert "Fold（1107 combos）" in answer
+    assert "55+, A8s+, ATo+, KTs+, KQo" not in answer
+    assert "完整 solver 範圍" not in answer
 
 
 def test_exhaustive_range_text_is_reduced_to_representative_examples():
@@ -2039,11 +1989,11 @@ def test_exhaustive_range_text_is_reduced_to_representative_examples():
         "Q8s(34%), Q7s(5%), Q6s(0%), Q5s(3%)"
     )
 
-    assert_in("同花 (4 combos, 7%)", answer)
-    assert_in("代表如", answer)
-    assert_not_in("Q7s", answer)
-    assert_not_in("Q6s", answer)
-    assert_not_in("Q5s", answer)
+    assert "同花 (4 combos, 7%)" in answer
+    assert "代表如" in answer
+    assert "Q7s" not in answer
+    assert "Q6s" not in answer
+    assert "Q5s" not in answer
 
 
 def test_telegram_output_boundary_does_not_rewrite_coaching_content():
@@ -2054,17 +2004,17 @@ def test_telegram_output_boundary_does_not_rewrite_coaching_content():
         "同花: AJs, A9s, QJs, Q9s, Q8s, Q7s, Q6s, Q5s, Q4s, Q3s"
     )
 
-    assert_in("AJs, A9s, QJs, Q9s", formatted)
-    assert_in("Q7s", formatted)
-    assert_in("Q3s", formatted)
+    assert "AJs, A9s, QJs, Q9s" in formatted
+    assert "Q7s" in formatted
+    assert "Q3s" in formatted
 
     multiline = _format_for_telegram(
         "同花: AJs, A9s\n順子: QJs, QJo\n兩對: ATs, KTs"
     )
-    assert_in("AJs", multiline)
-    assert_in("QJs", multiline)
-    assert_in("QJo", multiline)
-    assert_in("ATs", multiline)
+    assert "AJs" in multiline
+    assert "QJs" in multiline
+    assert "QJo" in multiline
+    assert "ATs" in multiline
 
 
 def test_evidence_safe_fallback_hides_range_mix_when_exact_combo_is_unavailable():
@@ -2084,11 +2034,11 @@ def test_evidence_safe_fallback_hides_range_mix_when_exact_combo_is_unavailable(
         "不可用 hand-class 平均替代。",
     )
     answer = render_safe_fallback(bundle)
-    assert_in("Exact combo", answer)
-    assert_in("頻率近 0", answer)
-    assert_in("中對", answer)
-    assert_not_in("91.6%", answer)
-    assert_not_in("8.4%", answer)
+    assert "Exact combo" in answer
+    assert "頻率近 0" in answer
+    assert "中對" in answer
+    assert "91.6%" not in answer
+    assert "8.4%" not in answer
 
 
 def test_evidence_safe_fallback_prioritizes_causal_facts_over_titles():
@@ -2105,17 +2055,17 @@ def test_evidence_safe_fallback_prioritizes_causal_facts_over_titles():
         "因果優先序：mixed strategy；次要機制：range 頂端厚度",
     )
     answer = render_safe_fallback(bundle)
-    assert_in("solver 動作", answer)
-    assert_in("因果優先序", answer)
-    assert_not_in("solver 決策數據：", answer)
+    assert "solver 動作" in answer
+    assert "因果優先序" in answer
+    assert "solver 決策數據：" not in answer
 
 
 def test_coach_term_normalizer_expands_flush_draw_shorthand_safely():
     """花聽牌 becomes 同花聽牌 without corrupting 梅花聽牌."""
     from coach_prompts import _normalize_terms
 
-    assert_eq(_normalize_terms("堅果花聽牌"), "堅果同花聽牌")
-    assert_eq(_normalize_terms("梅花聽牌"), "梅花聽牌")
+    assert _normalize_terms("堅果花聽牌") == "堅果同花聽牌"
+    assert _normalize_terms("梅花聽牌") == "梅花聽牌"
 
 
 def test_coach_term_normalizer_canonicalizes_legacy_card_emoji():
@@ -2125,20 +2075,17 @@ def test_coach_term_normalizer_canonicalizes_legacy_card_emoji():
     old = "BB Q♠7♠ 面對 A♦K♣；另一組是 J♥T♥。"
     canonical = "BB Q♠️7♠️ 面對 A🔷K☘️；另一組是 J♥️T♥️。"
 
-    assert_eq(_normalize_terms(old), canonical)
-    assert_eq(_normalize_terms(canonical), canonical, "normalization is idempotent")
-    assert_eq(_normalize_terms("Q7s、AKo、AA"), "Q7s、AKo、AA",
-              "169 hand classes remain machine-readable")
+    assert _normalize_terms(old) == canonical
+    assert _normalize_terms(canonical) == canonical, "normalization is idempotent"
+    assert _normalize_terms("Q7s、AKo、AA") == "Q7s、AKo、AA", "169 hand classes remain machine-readable"
 
 
 def test_h3874_coach_normalizer_repairs_impossible_emoji_hand_class():
     """Two exact-card glyphs followed by s/o are a malformed 169 class."""
     from coach_evidence import display_exact_cards
 
-    assert_eq(display_exact_cards("UTG K♠️T♠️o 在 12bb fold"),
-              "UTG KTo 在 12bb fold")
-    assert_eq(display_exact_cards("UTG K♠️T♠️s 在 12bb fold"),
-              "UTG KTs 在 12bb fold")
+    assert display_exact_cards("UTG K♠️T♠️o 在 12bb fold") == "UTG KTo 在 12bb fold"
+    assert display_exact_cards("UTG K♠️T♠️s 在 12bb fold") == "UTG KTs 在 12bb fold"
 
 
 def test_coach_term_normalizer_removes_scope_boilerplate_but_keeps_low_reach():
@@ -2150,8 +2097,8 @@ def test_coach_term_normalizer_removes_scope_boilerplate_but_keeps_low_reach():
         "結論只限這個深度、牌面與 action line。"
     )
     normalized = _normalize_terms(text)
-    assert_eq(normalized, "注意此 combo 是沿前街低頻路線才少量到達。")
-    assert_not_in("action line", normalized)
+    assert normalized == "注意此 combo 是沿前街低頻路線才少量到達。"
+    assert "action line" not in normalized
 
 
 def test_evidence_audit_checks_emoji_board_suits():
@@ -2161,8 +2108,8 @@ def test_evidence_audit_checks_emoji_board_suits():
     audit = audit_evidence_answer(
         "9♥2♥ 在 T♠9♣2♣ 是兩對。", bundle, ["E1.1"], require_refs=True,
     )
-    assert_true(not audit.ok)
-    assert_in("Ts", " | ".join(audit.violations))
+    assert not audit.ok
+    assert "Ts" in " | ".join(audit.violations)
 
 
 def test_evidence_display_formats_exact_cards_but_not_hand_classes():
@@ -2170,10 +2117,10 @@ def test_evidence_display_formats_exact_cards_but_not_hand_classes():
     from coach_evidence import display_exact_cards
 
     answer = display_exact_cards("Hero Ad9d 在 Qs9c5d2c；class A9s，pair QQ")
-    assert_in("A🔷", answer)
-    assert_in("Q♠️9☘️5🔷2☘️", answer)
-    assert_in("A9s", answer)
-    assert_in("QQ", answer)
+    assert "A🔷" in answer
+    assert "Q♠️9☘️5🔷2☘️" in answer
+    assert "A9s" in answer
+    assert "QQ" in answer
 
 
 def _tool_call(response_id, tool, **args):
@@ -2262,15 +2209,15 @@ def test_openai_followup_uses_tool_evidence_then_saves_only_verified_history():
     answer = asyncio.run(manager.run_evidence(
         7, "對手 turn 的下注範圍是什麼？",
     ))
-    assert_in("頂對", answer)
-    assert_in("40%", answer)
-    assert_eq(len(api.calls), 3)
-    assert_eq(api.calls[0]["model"], "test-model")
-    assert_eq(api.calls[1]["previous_response_id"], "plan-1")
-    assert_eq(api.calls[2]["text"]["format"]["type"], "json_schema")
-    assert_eq(len(manager.histories[7]), 2)
-    assert_in("對手 turn", manager.histories[7][0]["content"])
-    assert_in("頂對", manager.histories[7][1]["content"])
+    assert "頂對" in answer
+    assert "40%" in answer
+    assert len(api.calls) == 3
+    assert api.calls[0]["model"] == "test-model"
+    assert api.calls[1]["previous_response_id"] == "plan-1"
+    assert api.calls[2]["text"]["format"]["type"] == "json_schema"
+    assert len(manager.histories[7]) == 2
+    assert "對手 turn" in manager.histories[7][0]["content"]
+    assert "頂對" in manager.histories[7][1]["content"]
 
 
 @pytest.mark.integration
@@ -2296,10 +2243,9 @@ def test_openai_hero_range_query_is_enriched_with_exact_combo():
     answer = asyncio.run(manager.run_evidence(
         7, "Hero turn 的範圍怎麼分？",
     ))
-    assert_in(cards_to_emoji("QdJs"), answer)
-    assert_eq(observed[0][1].get("hand"), "QdJs")
-    assert_true(observed[0][1].get("include_range"),
-                "range intent must survive exact-combo enrichment")
+    assert cards_to_emoji("QdJs") in answer
+    assert observed[0][1].get("hand") == "QdJs"
+    assert observed[0][1].get("include_range"), "range intent must survive exact-combo enrichment"
 
 
 @pytest.mark.integration
@@ -2318,8 +2264,8 @@ def test_openai_followup_forces_solver_tool_when_planner_skips_strategy_query():
     answer = asyncio.run(manager.run_evidence(
         7, "HJ turn 應該用哪些牌下注？", tool_specs=manager.tool_specs,
     ))
-    assert_in("62%", answer)
-    assert_eq(api.calls[1]["tool_choice"], "required")
+    assert "62%" in answer
+    assert api.calls[1]["tool_choice"] == "required"
 
 
 @pytest.mark.integration
@@ -2339,10 +2285,10 @@ def test_openai_followup_repairs_unsupported_range_claim_before_history():
     answer = asyncio.run(manager.run_evidence(
         7, "HJ turn 的下注範圍怎麼打？",
     ))
-    assert_in("62%", answer)
-    assert_not_in("AA", answer)
+    assert "62%" in answer
+    assert "AA" not in answer
     history_text = manager.histories[7][-1]["content"]
-    assert_not_in("73", history_text)
+    assert "73" not in history_text
 
 
 @pytest.mark.integration
@@ -2360,10 +2306,10 @@ def test_openai_followup_missing_solver_data_fails_honestly_without_narration():
     answer = asyncio.run(manager.run_evidence(
         7, "HJ turn 應該用哪些牌下注？",
     ))
-    assert_in("沒有取得可驗證的 solver 資料", answer)
-    assert_in("不會", answer)
-    assert_eq(len(api.calls), 2, "missing evidence must skip the final narrator")
-    assert_eq(len(manager.histories[7]), 2)
+    assert "沒有取得可驗證的 solver 資料" in answer
+    assert "不會" in answer
+    assert len(api.calls) == 2, "missing evidence must skip the final narrator"
+    assert len(manager.histories[7]) == 2
 
 
 @pytest.mark.integration
@@ -2388,10 +2334,9 @@ def test_openai_followup_next_actions_is_completed_by_hypothetical_strategy():
     answer = asyncio.run(manager.run_evidence(
         7, "如果我跟注 flop，turn 8h 對手下注半池，77 怎麼打？",
     ))
-    assert_in("棄牌 100%", answer)
-    assert_eq([name for name, _ in called],
-              ["query_next_actions", "query_coach_facts"])
-    assert_eq(len(api.calls), 3)
+    assert "棄牌 100%" in answer
+    assert [name for name, _ in called] == ["query_next_actions", "query_coach_facts"]
+    assert len(api.calls) == 3
 
 
 @pytest.mark.integration
@@ -2403,8 +2348,8 @@ def test_openai_followup_without_client_never_falls_back_to_gemini():
     manager._logger = logging.getLogger("missing-openai-client-test")
     manager._openai_coach_client = None
     answer = asyncio.run(manager._chat(7, "turn 怎麼打？"))
-    assert_in("未設定 GPT 教練模型", answer)
-    assert_in("不會改用另一個模型", answer)
+    assert "未設定 GPT 教練模型" in answer
+    assert "不會改用另一個模型" in answer
 
 
 @pytest.mark.integration
@@ -2427,9 +2372,9 @@ def test_openai_followup_can_chain_next_actions_into_strategy_query():
     answer = asyncio.run(manager.run_evidence(
         7, "如果 turn check 後對手下注，我該怎麼打？",
     ))
-    assert_in("call", answer)
-    assert_eq([name for name, _ in called], ["query_next_actions", "query_gto"])
-    assert_eq(api.calls[1]["previous_response_id"], "plan-next")
+    assert "call" in answer
+    assert [name for name, _ in called] == ["query_next_actions", "query_gto"]
+    assert api.calls[1]["previous_response_id"] == "plan-next"
 
 
 def _h3944_zero_preflop_range_context():
@@ -2501,9 +2446,9 @@ def _h3944_zero_preflop_range_context():
 def test_coach_teaching_keeps_preflop_range_fact_when_exact_hand_is_zero_reach():
     """H3944: AJs is absent, but the LJ node still has useful range evidence."""
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
-    assert_true(digest is not None)
+    assert digest is not None
     decision = digest["all_decisions"][0]
-    assert_true(decision.get("preflop_range_only"))
+    assert decision.get("preflop_range_only")
     assert ct.audit_draft("LJ call range 包含 88。HJ all-in range 包含 AKo、AQs。", digest).ok
 
 
@@ -2551,14 +2496,14 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
         "code": "C", "frequency": 1.0, "opener": "UTG",
     }
     assert digest["all_decisions"][0]["ev_loss_bb"] == pytest.approx(0.46)
-    assert_not_in("不能判定 call/fold", fallback)
-    assert_in("solver 對 AJs 是 Call 100%", fallback)
-    assert_in("LJ 面對 UTG open 的整體 call range", fallback)
-    assert_true(ct.audit_draft(fallback, digest).ok, fallback)
+    assert "不能判定 call/fold" not in fallback
+    assert "solver 對 AJs 是 Call 100%" in fallback
+    assert "LJ 面對 UTG open 的整體 call range" in fallback
+    assert ct.audit_draft(fallback, digest).ok, fallback
 
     answer = "前一個 LJ 面對 UTG open 時，solver 對 AJs 是 100% call；因此這條策略不會走到 HJ all-in 節點。LJ 整體 call 範圍是 77+~、AKs、AKo；HJ all-in range 是 AKo、AA、JJ、KK、QQ、AKs、AQs。"
     answer_audit = ct.audit_draft(answer, digest)
-    assert_true(answer_audit.ok, answer_audit.violations)
+    assert answer_audit.ok, answer_audit.violations
 
 
 def test_coach_teaching_range_only_rejects_exact_response_but_allows_earlier_node_call():
@@ -2566,25 +2511,25 @@ def test_coach_teaching_range_only_rejects_exact_response_but_allows_earlier_nod
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
 
     bad = ct.audit_draft("AJs 這裡可以跟注 HJ all-in。", digest)
-    assert_in("range-only exact response claim", bad.violations)
+    assert "range-only exact response claim" in bad.violations
 
     observed_fold = ct.audit_draft(
         "接著你面對 HJ all-in、UTG 棄牌，可以參考兩個不同決策點的範圍。",
         digest,
     )
-    assert_not_in("range-only exact response claim", observed_fold.violations)
+    assert "range-only exact response claim" not in observed_fold.violations
 
     misleading = ct.audit_draft(
         "這手 AJs 應該棄牌：更根本的是，LJ 對 UTG open 本來就該 100% 跟注。",
         digest,
     )
-    assert_in("range-only exact response claim", misleading.violations)
+    assert "range-only exact response claim" in misleading.violations
 
     good = ct._audit_range_only_exact_response(
         "AJs 面對 UTG open 原本 solver call 100%；但面對 HJ all-in 這個 node 沒有 exact-combo 策略。",
         digest,
     )
-    assert_eq(good, [])
+    assert good == []
 
 
 def test_coach_teaching_range_only_fallback_is_self_audited_with_call_range():
@@ -2592,9 +2537,9 @@ def test_coach_teaching_range_only_fallback_is_self_audited_with_call_range():
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     fallback = ct.render_fallback(digest)
 
-    assert_in("77+~", fallback)
-    assert_not_in("Fold（21 combos）", fallback)
-    assert_true(ct.audit_draft(fallback, digest).ok, fallback)
+    assert "77+~" in fallback
+    assert "Fold（21 combos）" not in fallback
+    assert ct.audit_draft(fallback, digest).ok, fallback
 
 
 def test_coach_teaching_range_only_rejects_continue_defend_response_but_allows_unavailable_caveat():
@@ -2602,13 +2547,13 @@ def test_coach_teaching_range_only_rejects_continue_defend_response_but_allows_u
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
 
     bad = ct.audit_draft("AJs 這裡可以繼續防守 HJ all-in。", digest)
-    assert_in("range-only exact response claim", bad.violations)
+    assert "range-only exact response claim" in bad.violations
 
     good = ct.audit_draft(
         "AJs 這裡沒有 exact-combo 策略，不能判定是否繼續防守 HJ all-in。",
         digest,
     )
-    assert_true(good.ok, good.violations)
+    assert good.ok, good.violations
 
 
 def test_coach_teaching_fallback_summary_uses_coverage_ev_loss_before_range_only_focus():
@@ -2632,9 +2577,9 @@ def test_coach_teaching_fallback_summary_uses_coverage_ev_loss_before_range_only
 
     fallback = ct.render_fallback(digest)
 
-    assert_in("Preflop ①", fallback)
-    assert_in("0.32bb", fallback)
-    assert_not_in("整手沒有實質 EV 損失", fallback)
+    assert "Preflop ①" in fallback
+    assert "0.32bb" in fallback
+    assert "整手沒有實質 EV 損失" not in fallback
 
 
 def test_range_only_cannot_compare_unknown_exact_response_ev():
@@ -2648,7 +2593,7 @@ def test_range_only_cannot_compare_unknown_exact_response_ev():
         "AJs 面對 HJ all-in 這裡跟注 EV 是 0.32bb，這個回應已由 solver 評分。",
     ]:
         audit = ct.audit_draft(claim, digest)
-        assert_in("range-only exact response claim", audit.violations)
+        assert "range-only exact response claim" in audit.violations
 
 
 def test_range_only_can_reference_verified_earlier_preflop_actor():
@@ -2662,7 +2607,7 @@ def test_range_only_can_reference_verified_earlier_preflop_actor():
         "UTG 開池、LJ 3bet 後，HJ 的 Preflop all-in range 包含 AKs、AKo。",
         digest,
     )
-    assert_true(audit.ok, audit.violations)
+    assert audit.ok, audit.violations
 
 
 def test_h4018_fallback_keeps_both_solved_preflop_decisions():

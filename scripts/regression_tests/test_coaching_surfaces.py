@@ -1,11 +1,6 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
-from regression_tests.harness import (
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+
 
 import pytest
 
@@ -24,8 +19,8 @@ def test_hard_validation_stop_message_blocks_coaching_output():
             ),
         }
     })
-    assert_in("重複的牌：2s", message)
-    assert_in("不提供 GTO 判定", message)
+    assert "重複的牌：2s" in message
+    assert "不提供 GTO 判定" in message
 
 
 @pytest.mark.parametrize("board,expected", [
@@ -66,12 +61,12 @@ def test_resolver_9max_drops_only_leading_utg_fold():
 
     line = "F-R2-F-F-F-C-R5.5-F-F-C-F"
     padded, hero, positions = _pad_preflop_to_mtt_tree(line, 9, "BTN")
-    assert_eq(padded, "R2-F-F-F-C-R5.5-F-F-C-F")
-    assert_eq(hero, "BTN")
-    assert_eq(len(positions), 8)
+    assert padded == "R2-F-F-F-C-R5.5-F-F-C-F"
+    assert hero == "BTN"
+    assert len(positions) == 8
     _line, early_hero, _positions = _pad_preflop_to_mtt_tree(
         "F-R2-F-F-F-F-F-F-F", 9, "UTG+1")
-    assert_eq(early_hero, "UTG")
+    assert early_hero == "UTG"
     with pytest.raises(ValueError):
         _pad_preflop_to_mtt_tree("R2-F-F-F-F-F-F-F-F", 9, "UTG")
 
@@ -117,16 +112,16 @@ def test_resolve_h2665_turn_decision(h2665):
         h2665, street="turn", action_index=0,
     )
 
-    assert_eq(result["preflop_actions"], "F-F-F-F-F-R2.1-F-C")
-    assert_eq(result["flop_actions"], "R1.9-C")
-    assert_eq(result["turn_actions"], "R5.2")
-    assert_eq(result["river_actions"], "")
-    assert_eq(result["hero_pos"], "BTN")
-    assert_eq(result["villain_pos"], "BB")
-    assert_eq(result["opener_pos"], "BTN")
-    assert_eq(result["history_spot"], 11)
-    assert_eq(result["depth"], 30.125)
-    assert_eq(result["gametype"], "MTTGeneral")
+    assert result["preflop_actions"] == "F-F-F-F-F-R2.1-F-C"
+    assert result["flop_actions"] == "R1.9-C"
+    assert result["turn_actions"] == "R5.2"
+    assert result["river_actions"] == ""
+    assert result["hero_pos"] == "BTN"
+    assert result["villain_pos"] == "BB"
+    assert result["opener_pos"] == "BTN"
+    assert result["history_spot"] == 11
+    assert result["depth"] == 30.125
+    assert result["gametype"] == "MTTGeneral"
 
 
 @pytest.mark.integration
@@ -161,14 +156,14 @@ def test_resolve_3bet_pot_preflop():
     # Padded to 8-max: 2 extra folds at front (6-max → 8-max = +2).
     # Shape: F-F-F-F-<CO>-<BTN>-F-F-C (9 tokens; CO at slot 4, BTN at slot 5).
     pf = result["preflop_actions"].split("-")
-    assert_eq(len(pf), 9)
-    assert_eq(pf[0:4], ["F", "F", "F", "F"])
-    assert_true(pf[4].startswith("R"), f"CO open must be R*, got {pf[4]}")
-    assert_true(pf[5].startswith("R"), f"BTN 3bet must be R*, got {pf[5]}")
-    assert_eq(pf[6:9], ["F", "F", "C"])
-    assert_eq(result["hero_pos"], "CO")
-    assert_eq(result["villain_pos"], "BTN")  # last non-hero aggressor
-    assert_eq(result["opener_pos"], "CO")
+    assert len(pf) == 9
+    assert pf[0:4] == ["F", "F", "F", "F"]
+    assert pf[4].startswith("R"), f"CO open must be R*, got {pf[4]}"
+    assert pf[5].startswith("R"), f"BTN 3bet must be R*, got {pf[5]}"
+    assert pf[6:9] == ["F", "F", "C"]
+    assert result["hero_pos"] == "CO"
+    assert result["villain_pos"] == "BTN"  # last non-hero aggressor
+    assert result["opener_pos"] == "CO"
 
 
 def test_resolve_second_preflop_decision_stops_after_threebet():
@@ -195,9 +190,9 @@ def test_resolve_second_preflop_decision_stops_after_threebet():
     finally:
         resolver._resolve_preflop_codes = old
 
-    assert_eq(result["preflop_actions"], "F-F-F-R2.1-F-F-RAI-F")
-    assert_eq(result["history_spot"], 8)
-    assert_eq(result["villain_pos"], "SB")
+    assert result["preflop_actions"] == "F-F-F-R2.1-F-F-RAI-F"
+    assert result["history_spot"] == 8
+    assert result["villain_pos"] == "SB"
 
 
 def test_resolve_cash_game_depth_has_no_125():
@@ -216,9 +211,8 @@ def test_resolve_cash_game_depth_has_no_125():
         hand_data, street="preflop", action_index=0,
     )
     # Cash depth is a plain float, no .125 suffix
-    assert_true(
-        not str(result["depth"]).endswith(".125"),
-        f"cash depth should not have .125 suffix, got {result['depth']}",
+    assert not str(result["depth"]).endswith(".125"), (
+        f"cash depth should not have .125 suffix, got {result['depth']}"
     )
 
 
@@ -258,13 +252,13 @@ def test_resolve_h3480_multiway_coldcall_and_pot_ratio():
     }
     result = resolve_actions_for_deviation(hand_data, street="turn", action_index=0)
 
-    assert_eq(result["preflop_actions"], "F-R2.3-C-F-F-F-R10.3-F-F-C")
-    assert_eq(result["flop_actions"], "R6.2-C")
-    assert_eq(result["turn_actions"], "RAI")
-    assert_eq(result["history_spot"], 13)
-    assert_eq(result["depth"], 60.125)
-    assert_eq(result["hero_pos"], "LJ")
-    assert_eq(result["villain_pos"], "SB")
+    assert result["preflop_actions"] == "F-R2.3-C-F-F-F-R10.3-F-F-C"
+    assert result["flop_actions"] == "R6.2-C"
+    assert result["turn_actions"] == "RAI"
+    assert result["history_spot"] == 13
+    assert result["depth"] == 60.125
+    assert result["hero_pos"] == "LJ"
+    assert result["villain_pos"] == "SB"
 
 
 @pytest.mark.integration
@@ -309,19 +303,20 @@ def test_build_last_node_url_h3490_no_double_pad():
 
     ctx = analyze_hand_full(parsed)
     # analyze padded to the 8-max tree → must preserve the raw line for the resolver
-    assert_eq(ctx.get("deeplink_raw_preflop"), "F-F-R2-F-F-R5-C")
-    assert_eq(ctx.get("deeplink_raw_players"), 6)
+    assert ctx.get("deeplink_raw_preflop") == "F-F-R2-F-F-R5-C"
+    assert ctx.get("deeplink_raw_players") == 6
 
     url = build_last_node_url(ctx)
-    assert_true(url is not None, "H3490 turn node must build a URL")
+    assert url is not None, "H3490 turn node must build a URL"
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["preflop_actions"], ["F-F-F-F-R2.1-F-F-R8.2-C"],
-              "preflop padded once, BB 3bet kept as a raise")
-    assert_eq(qs["flop_actions"], ["R8.95-C"], "flop bet snaps by pot ratio")
-    assert_eq(qs["turn_actions"], ["RAI"], "turn shove is all-in")
-    assert_eq(qs["board"], ["Kc5d3h2c"], "canonical board through the turn")
-    assert_eq(qs["depth"], ["30.125"])
-    assert_eq(qs["history_spot"], ["12"])
+    assert qs["preflop_actions"] == ["F-F-F-F-R2.1-F-F-R8.2-C"], (
+        "preflop padded once, BB 3bet kept as a raise"
+    )
+    assert qs["flop_actions"] == ["R8.95-C"], "flop bet snaps by pot ratio"
+    assert qs["turn_actions"] == ["RAI"], "turn shove is all-in"
+    assert qs["board"] == ["Kc5d3h2c"], "canonical board through the turn"
+    assert qs["depth"] == ["30.125"]
+    assert qs["history_spot"] == ["12"]
 
 
 def test_collapse_coldcall_folder_h3480():
@@ -337,8 +332,7 @@ def test_collapse_coldcall_folder_h3480():
 
     pos = POSITION_ORDERS[8]
     raw = "F-R2-C-F-C-F-R12-F-F-C-F"
-    assert_eq(_collapse_coldcall_folders(raw, pos, "LJ"),
-              "F-R2-C-F-F-F-R12-F-F-C")
+    assert _collapse_coldcall_folders(raw, pos, "LJ") == "F-R2-C-F-F-F-R12-F-F-C"
 
 
 def test_collapse_coldcall_preserves_raisers_and_flop_caller():
@@ -354,12 +348,12 @@ def test_collapse_coldcall_preserves_raisers_and_flop_caller():
     pos = POSITION_ORDERS[8]
     # Hero BTN opens, BB flat-calls and reaches the flop → unchanged.
     hu_call = "F-F-F-F-F-R2.3-F-C"
-    assert_eq(_collapse_coldcall_folders(hu_call, pos, "BTN"), hu_call)
+    assert _collapse_coldcall_folders(hu_call, pos, "BTN") == hu_call
 
     # UTG opens, hero CO 3-bets, blinds fold, UTG folds to the 3-bet.
     # UTG raised (then folded) so it is NOT collapsed → unchanged.
     opener_folds = "R2.3-F-F-F-R7-F-F-F-F"
-    assert_eq(_collapse_coldcall_folders(opener_folds, pos, "CO"), opener_folds)
+    assert _collapse_coldcall_folders(opener_folds, pos, "CO") == opener_folds
 
 
 @pytest.mark.integration
@@ -370,28 +364,29 @@ def test_build_custom_spot_url_h2665(h2665):
     url = build_custom_spot_url(h2665, street="turn", action_index=0, pot_type="SRP")
 
     # Action line is always pinned.
-    assert_in("fh_start_spot=custom_spot", url)
-    assert_in("gmfs_solution_tab=ai_sols", url)
-    assert_in("preflop_actions=F-F-F-F-F-R2.1-F-C", url)
-    assert_in("flop_actions=R1.9-C", url)
-    assert_in("turn_actions=R5.2", url)
-    assert_in("history_spot=11", url)
-    assert_in("fh_hero=BTN", url)
-    assert_in("fh_opponent=BB", url)
-    assert_in("fh_actions=SRP", url)
-    assert_in("depth=30.125", url)
-    assert_in("depth_list=30.125", url)
-    assert_in("gametype=MTTGeneral", url)
-    assert_in("gmff_variant=with_limps", url)
-    assert_in("fh_trainer_mode=stop_end_of_street", url)
-    assert_true("fh_trainer_mode=stop_after_action" not in url,
-                "every queue Trainer link must use GTOW Street mode")
-    assert_in("dialogs=trainer-advanced-filter-dialog", url)
+    assert "fh_start_spot=custom_spot" in url
+    assert "gmfs_solution_tab=ai_sols" in url
+    assert "preflop_actions=F-F-F-F-F-R2.1-F-C" in url
+    assert "flop_actions=R1.9-C" in url
+    assert "turn_actions=R5.2" in url
+    assert "history_spot=11" in url
+    assert "fh_hero=BTN" in url
+    assert "fh_opponent=BB" in url
+    assert "fh_actions=SRP" in url
+    assert "depth=30.125" in url
+    assert "depth_list=30.125" in url
+    assert "gametype=MTTGeneral" in url
+    assert "gmff_variant=with_limps" in url
+    assert "fh_trainer_mode=stop_end_of_street" in url
+    assert "fh_trainer_mode=stop_after_action" not in url, (
+        "every queue Trainer link must use GTOW Street mode"
+    )
+    assert "dialogs=trainer-advanced-filter-dialog" in url
     # Bucket is texture-agnostic → NO board flags by default, so the Trainer
     # deals all boards consistent with this action line.
     for flag in ("flop_paired", "flop_suits", "flop_connectedness",
                  "turn_paired", "turn_suit", "river_paired", "river_suit"):
-        assert_true(flag not in url, f"{flag} must be omitted by default (drill all boards)")
+        assert flag not in url, f"{flag} must be omitted by default (drill all boards)"
 
     # Opt-in (future texture focus-group) re-emits the real board's flags.
     url_tex = build_custom_spot_url(
@@ -400,13 +395,13 @@ def test_build_custom_spot_url_h2665(h2665):
     )
     # H2665's actual board 4c6h8h has 2 hearts → flush_draw (not rainbow).
     # Turn 4h brings 3 hearts → flush + pairs the 4. No river flags (folded turn).
-    assert_in("flop_paired=not_paired", url_tex)
-    assert_in("flop_suits=flush_draw", url_tex)
-    assert_in("flop_connectedness=disconnected", url_tex)
-    assert_in("turn_paired=paired", url_tex)
-    assert_in("turn_suit=flush", url_tex)
-    assert_true("river_paired" not in url_tex, "river flags omitted when hand ended on turn")
-    assert_true("river_suit" not in url_tex, "river flags omitted when hand ended on turn")
+    assert "flop_paired=not_paired" in url_tex
+    assert "flop_suits=flush_draw" in url_tex
+    assert "flop_connectedness=disconnected" in url_tex
+    assert "turn_paired=paired" in url_tex
+    assert "turn_suit=flush" in url_tex
+    assert "river_paired" not in url_tex, "river flags omitted when hand ended on turn"
+    assert "river_suit" not in url_tex, "river flags omitted when hand ended on turn"
 
 
 def test_build_custom_spot_url_preserves_icm_solver_context():
@@ -432,10 +427,10 @@ def test_build_custom_spot_url_preserves_icm_solver_context():
         gtow_action_resolver.resolve_actions_for_deviation = old
 
     qs = parse_qs(urlsplit(url).query)
-    assert_eq(qs["gametype"], ["MTTGeneral_ICM8m1000PTPCT25"])
-    assert_eq(qs["depth"], ["25.125"])
-    assert_eq(qs["depth_list"], ["25.125"])
-    assert_eq(qs["stacks"], [stacks])
+    assert qs["gametype"] == ["MTTGeneral_ICM8m1000PTPCT25"]
+    assert qs["depth"] == ["25.125"]
+    assert qs["depth_list"] == ["25.125"]
+    assert qs["stacks"] == [stacks]
 
 
 @pytest.mark.integration
@@ -467,11 +462,10 @@ def test_custom_turn_first_act_drill_uses_full_hand_mode():
         hand_data, street="turn", action_index=0, pot_type="SRP",
     )).query, keep_blank_values=True)
 
-    assert_eq(query["history_spot"], ["12"])
-    assert_eq(query["flop_actions"], ["X-R4.75-R9.75-C"])
-    assert_true("turn_actions" not in query,
-                "turn first act must stop before hero check and villain bet")
-    assert_eq(query["fh_trainer_mode"], ["stop_end_of_street"])
+    assert query["history_spot"] == ["12"]
+    assert query["flop_actions"] == ["X-R4.75-R9.75-C"]
+    assert "turn_actions" not in query, "turn first act must stop before hero check and villain bet"
+    assert query["fh_trainer_mode"] == ["stop_end_of_street"]
 
 
 @pytest.mark.integration
@@ -505,11 +499,11 @@ def test_custom_spot_resolves_legacy_sized_bet_token():
         hand_data, street="river", action_index=0, pot_type="SRP",
     )).query)
 
-    assert_true(query["flop_actions"][0].startswith("X-R"))
-    assert_true("B" not in query["flop_actions"][0])
-    assert_eq(query["turn_actions"], ["X-X"])
-    assert_eq(query["river_actions"], ["X"])
-    assert_eq(query["fh_trainer_mode"], ["stop_end_of_street"])
+    assert query["flop_actions"][0].startswith("X-R")
+    assert "B" not in query["flop_actions"][0]
+    assert query["turn_actions"] == ["X-X"]
+    assert query["river_actions"] == ["X"]
+    assert query["fh_trainer_mode"] == ["stop_end_of_street"]
 
 
 @pytest.mark.integration
@@ -542,8 +536,8 @@ def test_live_17bb_x_b15_r5_line_keeps_small_flop_sizing():
         hand, street="turn", action_index=0, pot_type="SRP",
     )).query)
 
-    assert_eq(query["depth"], ["17.125"])
-    assert_eq(query["flop_actions"], ["X-R1.8-R4.8-C"])
+    assert query["depth"] == ["17.125"]
+    assert query["flop_actions"] == ["X-R1.8-R4.8-C"]
 
 
 def test_multiway_projection_matches_every_raise_by_real_pot_percentage():
@@ -579,10 +573,10 @@ def test_multiway_projection_matches_every_raise_by_real_pot_percentage():
     finally:
         resolver._resolve_one_raise = old
 
-    assert_eq(line, "X-R4-R9-C")
-    assert_true(abs(seen[0][2] - 4 / 7) < 1e-9)
-    assert_true(abs(seen[1][2] - 5 / 15) < 1e-9)
-    assert_eq(final_pot, 25.0)
+    assert line == "X-R4-R9-C"
+    assert abs(seen[0][2] - 4 / 7) < 1e-9
+    assert abs(seen[1][2] - 5 / 15) < 1e-9
+    assert final_pot == 25.0
 
 
 def test_live_hand_24_resolver_converts_sized_river_allin_to_solver_code():
@@ -614,9 +608,9 @@ def test_live_hand_24_resolver_converts_sized_river_allin_to_solver_code():
     finally:
         resolver._resolve_one_raise = old
 
-    assert_eq(line, "X-RAI")
-    assert_eq(seen, [(12.5, True)])
-    assert_eq(final_pot, 28.375)
+    assert line == "X-RAI"
+    assert seen == [(12.5, True)]
+    assert final_pot == 28.375
 
 
 def test_custom_spot_resolver_uses_explicit_pot_fraction_without_bb_pot():
@@ -648,11 +642,11 @@ def test_custom_spot_resolver_uses_explicit_pot_fraction_without_bb_pot():
     finally:
         resolver._resolve_one_raise = old
 
-    assert_eq(line, "X-R3.2-F")
-    assert_eq(seen[0]["target_size"], 0.0)
-    assert_eq(seen[0]["target_pct"], 0.25)
-    assert_true(seen[0]["target_pct_explicit"])
-    assert_eq(final_pot, 0.0)
+    assert line == "X-R3.2-F"
+    assert seen[0]["target_size"] == 0.0
+    assert seen[0]["target_pct"] == 0.25
+    assert seen[0]["target_pct_explicit"]
+    assert final_pot == 0.0
 
 
 def test_custom_spot_resolver_advances_unique_unsized_preflop_raise():
@@ -674,9 +668,8 @@ def test_custom_spot_resolver_advances_unique_unsized_preflop_raise():
                 if kwargs.get("preflop_actions") == "F-F-F-F"
                 else one_raise
             )}}
-        assert_eq(resolver._resolve_preflop_codes(
-            "MTTGeneral", 100.125, "F-F-F-F-R2-C-R", 0),
-            "F-F-F-F-R2-C-R10")
+        assert resolver._resolve_preflop_codes(
+            "MTTGeneral", 100.125, "F-F-F-F-R2-C-R", 0) == "F-F-F-F-R2-C-R10"
     finally:
         resolver.get_next_actions = old
 
@@ -756,7 +749,7 @@ def test_identify_villain_with_unplayed_river_street():
         hand_data, hero_pos_8max="CO",
         preflop_codes="F-F-F-F-R2.1-F-F-C", street="turn",
     )
-    assert_eq(result, "BB")
+    assert result == "BB"
 
 
 def test_resolve_hero_board_conflict_unresolvable_clears_hero():
@@ -776,8 +769,8 @@ def test_resolve_hero_board_conflict_unresolvable_clears_hero():
     hero = ["As", "Qs"]  # Qs unresolvable (no common OCR swap for Q)
 
     new_board, new_hero = _resolve_hero_board_conflict(board, hero)
-    assert_eq(new_board, board, "board must be preserved")
-    assert_eq(new_hero, [], "hero must be cleared on unresolvable conflict")
+    assert new_board == board, "board must be preserved"
+    assert new_hero == [], "hero must be cleared on unresolvable conflict"
 
 
 def test_duplicate_runout_detected_for_full_gemini_fallback():
@@ -798,8 +791,7 @@ def test_duplicate_runout_detected_for_full_gemini_fallback():
             {"card": "Ks", "actions": []},
         ],
     }
-    assert_eq(_duplicate_known_cards(hand), ["Ks"],
-              "duplicate Ks in board runout must be detected")
+    assert _duplicate_known_cards(hand) == ["Ks"], "duplicate Ks in board runout must be detected"
 
     corrected = {
         "hero_hand": "3s3h",
@@ -809,8 +801,7 @@ def test_duplicate_runout_detected_for_full_gemini_fallback():
             {"card": "As", "actions": []},
         ],
     }
-    assert_eq(_duplicate_known_cards(corrected), [],
-              "valid KhJsKsAdAs runout must not be flagged")
+    assert _duplicate_known_cards(corrected) == [], "valid KhJsKsAdAs runout must not be flagged"
 
 
 def test_preflop_physics_rejects_non_monotone_raise():
@@ -820,9 +811,8 @@ def test_preflop_physics_rejects_non_monotone_raise():
     issues = _validate_preflop_bet_physics(
         "F-F-R8-F-R6-F-F-C", 8, effective_bb=20
     )
-    assert_true(
-        any("non_monotone_raise" in issue for issue in issues),
-        "a later raise to less than the outstanding bet is impossible",
+    assert any("non_monotone_raise" in issue for issue in issues), (
+        "a later raise to less than the outstanding bet is impossible"
     )
 
 
@@ -843,22 +833,19 @@ def test_open_raise_one_bb_is_snapped_before_physics():
     repaired, repairs = _repair_implausible_open_raise_sizes(
         "F-F-F-R1-C-F-F"
     )
-    assert_eq(repaired, "F-F-F-R2-C-F-F")
-    assert_true(repairs and repairs[0].startswith("open_raise_min_snap@3"))
-    assert_eq(_validate_preflop_bet_physics(repaired, 7), [])
+    assert repaired == "F-F-F-R2-C-F-F"
+    assert repairs and repairs[0].startswith("open_raise_min_snap@3")
+    assert _validate_preflop_bet_physics(repaired, 7) == []
 
     still_bad, repairs = _repair_implausible_open_raise_sizes(
         "R2-F-F-R1-F-AI12.85-F-AI15.02-F-C"
     )
-    assert_eq(still_bad, "R2-F-F-R1-F-AI12.85-F-AI15.02-F-C")
-    assert_eq(repairs, [])
-    assert_true(
-        any(
+    assert still_bad == "R2-F-F-R1-F-AI12.85-F-AI15.02-F-C"
+    assert repairs == []
+    assert any(
             "non_monotone_raise" in issue
             for issue in _validate_preflop_bet_physics(still_bad, 8)
-        ),
-        "post-raise R1 must remain a physics reject",
-    )
+        ), "post-raise R1 must remain a physics reject"
 
 
 def test_missing_allin_reaction_fold_repair_is_low_collapse_only():
@@ -876,24 +863,24 @@ def test_missing_allin_reaction_fold_repair_is_low_collapse_only():
         8,
         raw_loss=2,
     )
-    assert_eq(repaired, "F-F-R320-F-F-F-AI2-F-F")
-    assert_eq(repairs, ["append_prior_fold_after_ai@6"])
+    assert repaired == "F-F-R320-F-F-F-AI2-F-F"
+    assert repairs == ["append_prior_fold_after_ai@6"]
 
     repaired, repairs = _repair_missing_allin_reaction_folds(
         "F-R3-F-F-F-AI12.25-C",
         7,
         raw_loss=7,
     )
-    assert_eq(repaired, "F-R3-F-F-F-AI12.25-F-C")
-    assert_eq(repairs, ["insert_remaining_fold_after_ai@5"])
+    assert repaired == "F-R3-F-F-F-AI12.25-F-C"
+    assert repairs == ["insert_remaining_fold_after_ai@5"]
 
     unchanged, repairs = _repair_missing_allin_reaction_folds(
         "R2.1-F-F-AI27.7-F-C",
         6,
         raw_loss=12,
     )
-    assert_eq(unchanged, "R2.1-F-F-AI27.7-F-C")
-    assert_eq(repairs, [])
+    assert unchanged == "R2.1-F-F-AI27.7-F-C"
+    assert repairs == []
 
 
 def test_preflop_physics_allows_short_allin_call():
@@ -903,7 +890,7 @@ def test_preflop_physics_allows_short_allin_call():
     issues = _validate_preflop_bet_physics(
         "F-F-R8-F-AI5-F-F-C", 8, effective_bb=8
     )
-    assert_eq(issues, [])
+    assert issues == []
 
 
 def test_duplicate_bare_allin_after_call_is_dropped():
@@ -916,14 +903,8 @@ def test_duplicate_bare_allin_after_call_is_dropped():
     """
     from ocr.n8_parser import _drop_duplicate_bare_allin_after_call
 
-    assert_eq(
-        _drop_duplicate_bare_allin_after_call("F-AI16.86-F-F-C-AI-F-F-F"),
-        "F-AI16.86-F-F-C-F-F-F",
-    )
-    assert_eq(
-        _drop_duplicate_bare_allin_after_call("F-F-C-AI12-F"),
-        "F-F-C-AI12-F",
-    )
+    assert _drop_duplicate_bare_allin_after_call("F-AI16.86-F-F-C-AI-F-F-F") == "F-AI16.86-F-F-C-F-F-F"
+    assert _drop_duplicate_bare_allin_after_call("F-F-C-AI12-F") == "F-F-C-AI12-F"
 
 
 def _safe_emit_case(cards, position, players, actions, *, entries, raw_entries,
@@ -1040,8 +1021,8 @@ def test_misnamed_flop_column_promotes_short_preflop_rows():
     }
     preflop, streets = _promote_misnamed_preflop_column(None, [first])
 
-    assert_eq(preflop, first)
-    assert_eq(streets, [])
+    assert preflop == first
+    assert streets == []
 
 
 def test_preflop_filter_drops_anonymous_sizeless_bet_fragments():
@@ -1062,13 +1043,13 @@ def test_preflop_filter_drops_anonymous_sizeless_bet_fragments():
     ]
 
     filtered = _filter_action_entries(entries)
-    assert_eq([e["action"] for e in filtered], ["Fold", "Raise", "Raise"])
+    assert [e["action"] for e in filtered] == ["Fold", "Raise", "Raise"]
 
     named = [
         {"type": "opponent", "action": "Bet", "size": None,
          "player_name": "real_name"},
     ]
-    assert_eq(_filter_action_entries(named), named)
+    assert _filter_action_entries(named) == named
 
 
 def test_preflop_filter_drops_leading_anonymous_check_fragment():
@@ -1083,7 +1064,7 @@ def test_preflop_filter_drops_leading_anonymous_check_fragment():
         {"type": "hero", "action": "Check"},
     ]
     filtered = _filter_action_entries(entries)
-    assert_eq([e["action"] for e in filtered], ["Fold", "Check"])
+    assert [e["action"] for e in filtered] == ["Fold", "Check"]
 
 
 def test_terminal_fold_trim_safe_emit_single_allin_tail():
@@ -1106,7 +1087,7 @@ def test_terminal_fold_trim_safe_emit_single_allin_tail():
     repaired, repairs = _repair_terminal_fold_after_vlm_allin_call(
         "AI14.4-C-F-F-F-F-F-F", diag,
     )
-    assert_eq(repaired, "AI14.4-C-F-F-F-F-F")
+    assert repaired == "AI14.4-C-F-F-F-F-F"
     diag["preflop_terminal_fold_repairs"] = repairs
 
     cp = {
@@ -1115,18 +1096,12 @@ def test_terminal_fold_trim_safe_emit_single_allin_tail():
         "ocr_confidence": 0.0,
         "card_confidence": 0.99,
     }
-    assert_eq(
-        _safe_emit_override_reason(
+    assert _safe_emit_override_reason(
             {"preflop_actions": repaired}, cp, diag,
-        ),
-        "terminal_fold_trimmed_single_allin",
-    )
-    assert_eq(
-        _safe_emit_override_reason(
+        ) == "terminal_fold_trimmed_single_allin"
+    assert _safe_emit_override_reason(
             {"preflop_actions": "AI-AI16.4-F-C-F-F-F"}, cp, diag,
-        ),
-        None,
-    )
+        ) == None
 
 
 def test_preflop_builder_preserves_original_missing_position_flag():
@@ -1150,16 +1125,13 @@ def test_preflop_builder_preserves_original_missing_position_flag():
         {"type": "opponent", "position": "BB", "action": "Fold"},
     ]
 
-    assert_eq(
-        _build_preflop_actions_from_order(
+    assert _build_preflop_actions_from_order(
             entries,
             ["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
             "UTG",
             7,
             first_round_count=4,
-        ),
-        "F-AI16.4-F-F",
-    )
+        ) == "F-AI16.4-F-F"
 
 
 def test_forced_collapse_action_tail_repairs_and_safe_emit():
@@ -1183,8 +1155,8 @@ def test_forced_collapse_action_tail_repairs_and_safe_emit():
         "R3.5-F-AI39.03-F-C-F-F-C",
         dict(base_diag),
     )
-    assert_eq(repaired, "R3.5-F-AI39.03-F-C-F-C")
-    assert_eq(repairs, ["drop_duplicate_fold_before_final_call"])
+    assert repaired == "R3.5-F-AI39.03-F-C-F-C"
+    assert repairs == ["drop_duplicate_fold_before_final_call"]
 
     diag = dict(base_diag, preflop_forced_collapse_repairs=repairs)
     cp = {
@@ -1193,10 +1165,7 @@ def test_forced_collapse_action_tail_repairs_and_safe_emit():
         "ocr_confidence": 0.0,
         "card_confidence": 0.999,
     }
-    assert_eq(
-        _safe_emit_override_reason({"preflop_actions": repaired}, cp, diag),
-        "forced_collapse_repaired_vlm",
-    )
+    assert _safe_emit_override_reason({"preflop_actions": repaired}, cp, diag) == "forced_collapse_repaired_vlm"
 
 
 @pytest.mark.parametrize("rows,promoted,expected", [
@@ -1262,11 +1231,8 @@ def test_postflop_actions_without_boards_demote_confidence():
         cp,
         diag,
     )
-    assert_eq(cp["ocr_confidence"], 0.0)
-    assert_in(
-        "postflop_rows_without_matching_board_streets",
-        diag["structural_risk_issues"],
-    )
+    assert cp["ocr_confidence"] == 0.0
+    assert "postflop_rows_without_matching_board_streets" in diag["structural_risk_issues"]
 
 
 @pytest.mark.parametrize("outcome", ["abstain", "corrected", "recovered"])
@@ -1353,13 +1319,11 @@ def test_all_fold_walk_with_hero_first_confidence_abstains():
         "table_color": "green",
     }
     hand, cp, diag = _assemble_hand(table, columns, force_table_size=6)
-    assert_true(hand is not None, "unsafe shape is preserved for fallback hints")
-    assert_eq(cp.get("ocr_confidence"), 0.0)
-    assert_in("all_fold_walk_hero_first", diag.get("preflop_physics_issues") or [])
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        None,
-        "preflop physics rejects must not be revived by safe emit",
+    assert hand is not None, "unsafe shape is preserved for fallback hints"
+    assert cp.get("ocr_confidence") == 0.0
+    assert "all_fold_walk_hero_first" in (diag.get("preflop_physics_issues") or [])
+    assert _safe_emit_override_reason(hand, cp, diag) == None, (
+        "preflop physics rejects must not be revived by safe emit"
     )
 
 
@@ -1398,13 +1362,10 @@ def test_seven_max_sb_open_with_postflop_confidence_abstains():
         "table_color": "green",
     }
     hand, cp, diag = _assemble_hand(table, columns)
-    assert_true(hand is not None, "unsafe structure is preserved for fallback")
-    assert_eq(hand.get("hero_position"), "SB")
-    assert_eq(cp.get("ocr_confidence"), 0.0)
-    assert_in(
-        "seven_max_sb_open_postflop_ambiguous",
-        diag.get("preflop_physics_issues") or [],
-    )
+    assert hand is not None, "unsafe structure is preserved for fallback"
+    assert hand.get("hero_position") == "SB"
+    assert cp.get("ocr_confidence") == 0.0
+    assert "seven_max_sb_open_postflop_ambiguous" in (diag.get("preflop_physics_issues") or [])
 
 
 @pytest.mark.parametrize("rows,cols,masked", [
@@ -1454,18 +1415,17 @@ def test_normalize_cards_handles_list_of_string_actions():
     # Must not raise, and must structure the actions.
     GeminiSessionManager._normalize_cards(hand)
     acts = hand["streets"][0]["actions"]
-    assert_true(all(isinstance(a, dict) for a in acts),
-                f"actions must be dicts after normalize, got {acts}")
+    assert all(isinstance(a, dict) for a in acts), f"actions must be dicts after normalize, got {acts}"
     # Positional assignment must match the OCR-detected structure:
     # postflop order for active [LJ, BB] is [BB, LJ].
-    assert_eq(acts[0]["position"], "BB")
-    assert_eq(acts[0]["action"], "X")
-    assert_eq(acts[1]["position"], "LJ")
-    assert_eq(acts[1]["action"], "R1.4")
-    assert_eq(acts[2]["position"], "BB")
-    assert_eq(acts[2]["action"], "R5.2")
-    assert_eq(acts[3]["position"], "LJ")
-    assert_eq(acts[3]["action"], "F")
+    assert acts[0]["position"] == "BB"
+    assert acts[0]["action"] == "X"
+    assert acts[1]["position"] == "LJ"
+    assert acts[1]["action"] == "R1.4"
+    assert acts[2]["position"] == "BB"
+    assert acts[2]["action"] == "R5.2"
+    assert acts[3]["position"] == "LJ"
+    assert acts[3]["action"] == "F"
     # And _fix_folded_players must run cleanly on the normalized result.
     GeminiSessionManager._fix_folded_players(hand)
 
@@ -1528,23 +1488,18 @@ def test_postflop_position_reconciliation_with_preflop_index():
         "named_stacks": [],
     }
     hand, _conf_parts, _diagnostics = _assemble_hand(table_result, columns)
-    assert_true(hand is not None, "hand must be assembled")
+    assert hand is not None, "hand must be assembled"
     flop_actions = hand["streets"][0]["actions"]
     # The opponent's flop bet must be present and tagged with the same
     # canonical position the preflop string uses.
     opp_actions = [a for a in flop_actions if a.get("position") != "BB"]
-    assert_eq(len(opp_actions), 2,
-              "h3scar's flop bet AND fold must both survive reconciliation")
+    assert len(opp_actions) == 2, "h3scar's flop bet AND fold must both survive reconciliation"
     for a in opp_actions:
-        assert_true(
-            a["position"] != "LJ",
-            f"flop opponent position must not stay LJ: got {a['position']}",
-        )
+        assert a["position"] != "LJ", f"flop opponent position must not stay LJ: got {a['position']}"
     # Preflop_actions string places the raiser at index 2 → HJ for 7-max
     # (pos_order [UTG, LJ, HJ, CO, BTN, SB, BB]). Reconciliation must
     # propagate that exact position to the flop entries.
-    assert_eq(opp_actions[0]["position"], "HJ",
-              "h3scar's flop position must match preflop reassignment")
+    assert opp_actions[0]["position"] == "HJ", "h3scar's flop position must match preflop reassignment"
 
 
 def test_postflop_repeated_named_bb_stays_bb_after_folded_btn():
@@ -1578,10 +1533,9 @@ def test_postflop_repeated_named_bb_stays_bb_after_folded_btn():
     )
 
     actions = streets[0]["actions"]
-    assert_eq(actions[2]["position"], "BTN", "BTN fold preserved")
-    assert_eq(actions[3]["position"], "BB",
-              "same named checker's raise must not move to folded BTN")
-    assert_eq(actions[3]["action"], "R6.5")
+    assert actions[2]["position"] == "BTN", "BTN fold preserved"
+    assert actions[3]["position"] == "BB", "same named checker's raise must not move to folded BTN"
+    assert actions[3]["action"] == "R6.5"
 
 
 
@@ -1658,37 +1612,33 @@ def test_normalize_terms_deterministic():
     from gemini_session import _normalize_terms as n
 
     # core corrections
-    assert_eq(n("這手要彩池控制"), "這手要控制底池")
-    assert_eq(n("建議控制彩池"), "建議控制底池")
-    assert_eq(n("彩池 12bb"), "底池 12bb")
-    assert_eq(n("池底 12bb"), "底池 12bb")
-    assert_eq(n("這是純唬牌"), "這是純詐唬")
-    assert_eq(n("用 c-bet 施壓"), "用 cbet 施壓")
-    assert_eq(n("C-Bet 30%"), "cbet 30%")
-    assert_eq(
-        n("牌面 Ad♠️8h♥️2c☘️，手牌 Jh♥️Ts♠️"),
-        "牌面 A🔷8♥️2☘️，手牌 J♥️T♠️",
-        "text suit codes followed by an emoji must collapse to the coded suit",
+    assert n("這手要彩池控制") == "這手要控制底池"
+    assert n("建議控制彩池") == "建議控制底池"
+    assert n("彩池 12bb") == "底池 12bb"
+    assert n("池底 12bb") == "底池 12bb"
+    assert n("這是純唬牌") == "這是純詐唬"
+    assert n("用 c-bet 施壓") == "用 cbet 施壓"
+    assert n("C-Bet 30%") == "cbet 30%"
+    assert n("牌面 Ad♠️8h♥️2c☘️，手牌 Jh♥️Ts♠️") == "牌面 A🔷8♥️2☘️，手牌 J♥️T♠️", (
+        "text suit codes followed by an emoji must collapse to the coded suit"
     )
 
     # ordering: compound forms replaced before the 彩池 substring
     # (must not leave a 底池控制 artifact)
-    assert_eq(n("用彩池控制讓對手棄牌"), "用控制底池讓對手棄牌")
-    assert_true("彩池" not in n("彩池控制 彩池 控制彩池 池底"),
-                "no 彩池 may survive")
-    assert_true("底池控制" not in n("彩池控制"),
-                "compound must map to 控制底池, not 底池控制")
+    assert n("用彩池控制讓對手棄牌") == "用控制底池讓對手棄牌"
+    assert "彩池" not in n("彩池控制 彩池 控制彩池 池底"), "no 彩池 may survive"
+    assert "底池控制" not in n("彩池控制"), "compound must map to 控制底池, not 底池控制"
 
     # idempotent — safe to apply more than once
     once = n("彩池控制讓對手唬牌 c-bet")
-    assert_eq(n(once), once, "normalize must be idempotent")
+    assert n(once) == once, "normalize must be idempotent"
 
     # zero false positives — these must pass through UNCHANGED
     for s in ("放棄這條線", "精彩的一手", "底池 8bb", "看牌面很濕",
               "river 很危險", "他的 range 很寬", "equity 不夠", "cbet 兩次"):
-        assert_eq(n(s), s, f"must not alter {s!r}")
+        assert n(s) == s, f"must not alter {s!r}"
 
-    assert_eq(n(""), "")
+    assert n("") == ""
 
 
 def _queue_drill_row(**over):
@@ -1720,5 +1670,5 @@ def test_queue_payload_marks_manual_add():
     lines = html.split("\n")
     manual_line = next(l for l in lines if "累計損失 0.0bb" in l)
     auto_line = next(l for l in lines if "累計損失 9.9bb" in l)
-    assert_in("（手動加入）", manual_line, "manual add must be tagged")
-    assert_not_in("（手動加入）", auto_line, "auto leak must stay untagged")
+    assert "（手動加入）" in manual_line, "manual add must be tagged"
+    assert "（手動加入）" not in auto_line, "auto leak must stay untagged"

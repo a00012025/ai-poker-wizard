@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .harness import SCRIPTS_DIR, assert_eq, assert_in, assert_true
+from .harness import SCRIPTS_DIR
 
 
 import pytest
@@ -49,16 +49,16 @@ def test_deploy_resolves_supabase_shim_companion_and_rejects_version_drift():
             ["bash", "-c", command], env=env, text=True,
             capture_output=True, check=False,
         )
-        assert_eq(ok.returncode, 0, ok.stderr)
-        assert_eq(ok.stdout, str(go), "shared fallback must be exported")
+        assert ok.returncode == 0, ok.stderr
+        assert ok.stdout == str(go), "shared fallback must be exported"
 
         go.write_text("#!/bin/sh\necho 2.108.0\n")
         mismatch = subprocess.run(
             ["bash", "-c", command], env=env, text=True,
             capture_output=True, check=False,
         )
-        assert_true(mismatch.returncode != 0, "version drift must fail closed")
-        assert_in("版本不一致", mismatch.stderr)
+        assert mismatch.returncode != 0, "version drift must fail closed"
+        assert "版本不一致" in mismatch.stderr
 
         go.unlink()
         shim.write_text(
@@ -70,5 +70,5 @@ def test_deploy_resolves_supabase_shim_companion_and_rejects_version_drift():
             ["bash", "-c", command], env=env, text=True,
             capture_output=True, check=False,
         )
-        assert_true(missing.returncode != 0, "a companion-less shim must fail before deploy")
-        assert_in("找不到 supabase-go", missing.stderr)
+        assert missing.returncode != 0, "a companion-less shim must fail before deploy"
+        assert "找不到 supabase-go" in missing.stderr

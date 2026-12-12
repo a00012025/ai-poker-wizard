@@ -3,12 +3,7 @@
 import logging
 import asyncio
 
-from regression_tests.harness import (
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+
 
 import pytest
 
@@ -190,11 +185,11 @@ def test_openai_text_parse_keeps_action_order_repair():
     hand = asyncio.run(session._parse_hand(
         556028753, "Eff 14bb +1 raise hero btn all in 77"))
 
-    assert_eq(captured["model"], "gpt-6-luna")
-    assert_eq(captured["reasoning_effort"], "high")
-    assert_eq(hand["hero_hand"], "77")
-    assert_eq(hand["hero_position"], "BTN")
-    assert_eq(hand["preflop_actions"], "F-R2-F-F-F-AI14-F-F")
+    assert captured["model"] == "gpt-6-luna"
+    assert captured["reasoning_effort"] == "high"
+    assert hand["hero_hand"] == "77"
+    assert hand["hero_position"] == "BTN"
+    assert hand["preflop_actions"] == "F-R2-F-F-F-AI14-F-F"
 
 
 @pytest.mark.integration
@@ -210,12 +205,12 @@ def test_openai_text_parse_repairs_unstated_mtt_table_size_and_hero_shove_query(
     GeminiSessionManager._normalize_text_action_tokens(
         shove, "Eff 12bb utg kts 要 all in 嗎"
     )
-    assert_eq(shove["preflop_actions"], "AI-F-F-F-F-F-F-F")
+    assert shove["preflop_actions"] == "AI-F-F-F-F-F-F-F"
     shove["preflop_actions"] = "-------"
     GeminiSessionManager._normalize_text_action_tokens(
         shove, "Eff 12bb utg kts 要 all in 嗎"
     )
-    assert_eq(shove["preflop_actions"], "AI-F-F-F-F-F-F-F")
+    assert shove["preflop_actions"] == "AI-F-F-F-F-F-F-F"
 
     six_seat_guess = {
         "gametype": "MTTGeneral", "players_at_table": 6,
@@ -237,8 +232,8 @@ def test_openai_text_parse_repairs_unstated_mtt_table_size_and_hero_shove_query(
         "Eff 60bb lj raise 2bb co call btn call hero bb raise 11bb "
         "lj fold co fold btn call\nKs9s2c hero c bet strategy?",
     )
-    assert_eq(six_seat_guess["players_at_table"], 8)
-    assert_eq(six_seat_guess["preflop_actions"], "F-F-R2-F-C-C-F-R11-F-F-C")
+    assert six_seat_guess["players_at_table"] == 8
+    assert six_seat_guess["preflop_actions"] == "F-F-R2-F-C-C-F-R11-F-F-C"
     explicit_six_max = {
         "gametype": "MTTGeneral", "players_at_table": 6,
         "hero_position": "LJ", "hero_hand": "AsKs",
@@ -247,7 +242,7 @@ def test_openai_text_parse_repairs_unstated_mtt_table_size_and_hero_shove_query(
     GeminiSessionManager._normalize_text_action_tokens(
         explicit_six_max, "6-max MTT hero LJ open AsKs"
     )
-    assert_eq(explicit_six_max["players_at_table"], 6)
+    assert explicit_six_max["players_at_table"] == 6
 
 
 def test_free_form_strategy_candidates_are_not_replayed_as_taken_actions():
@@ -264,7 +259,7 @@ def test_free_form_strategy_candidates_are_not_replayed_as_taken_actions():
     GeminiSessionManager._normalize_text_action_tokens(
         hand, "14bb BTN 77 面對 +1 open，應該 call 還是 all in？")
 
-    assert_eq(hand["preflop_actions"], "F-R2-F-F-F")
+    assert hand["preflop_actions"] == "F-R2-F-F-F"
 
 
 @pytest.mark.integration
@@ -309,8 +304,8 @@ def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
         "lj fold co fold btn call\nKs9s2c hero c bet strategy?",
     ))
 
-    assert_eq(hand["hero_hand"], "")
-    assert_eq(hand["streets"][0]["actions"], [])
+    assert hand["hero_hand"] == ""
+    assert hand["streets"][0]["actions"] == []
 
 
 @pytest.mark.integration
@@ -350,8 +345,9 @@ def test_query_gto_h2643_redundant_overrides():
 
     ctx = analyze_hand_full(hand_json)
     # Sanity: analyze_hand padded preflop to 8 positions
-    assert_eq(len(ctx["preflop_actions"].split("-")), 8,
-              "analyze_hand should pad 7-max preflop to 8 for MTTGeneral")
+    assert len(ctx["preflop_actions"].split("-")) == 8, (
+        "analyze_hand should pad 7-max preflop to 8 for MTTGeneral"
+    )
 
     session = GeminiSessionManager.__new__(GeminiSessionManager)
     session.hand_contexts = {1: ctx}
@@ -376,13 +372,10 @@ def test_query_gto_h2643_redundant_overrides():
 
     result = session._execute_query_gto(1, args)
 
-    assert_not_in(
-        "沒有 solver 數據", result,
-        "H2643 fix: redundant overrides should hit cache, not return empty"
-    )
+    assert "沒有 solver 數據" not in result, "H2643 fix: redundant overrides should hit cache, not return empty"
     # Should show the cached river range by action
-    assert_in("All-in", result, "Should show the All-in action in the result")
-    assert_in("Check", result, "Should show the Check action in the result")
+    assert "All-in" in result, "Should show the All-in action in the result"
+    assert "Check" in result, "Should show the Check action in the result"
 
 
 @pytest.mark.integration
@@ -430,25 +423,24 @@ def test_extract_followups_strips_from_text():
         "FOLLOWUP: 這手牌的 EV 如何？"
     )
     clean, followups = GeminiSession.extract_followups(text)
-    assert_eq(len(followups), 3, "should extract 3 followup questions")
-    assert_true("FOLLOWUP" not in clean, "clean text should not contain FOLLOWUP lines")
-    assert_eq(followups[0], "Turn 上對手的範圍是什麼？", "first followup content")
+    assert len(followups) == 3, "should extract 3 followup questions"
+    assert "FOLLOWUP" not in clean, "clean text should not contain FOLLOWUP lines"
+    assert followups[0] == "Turn 上對手的範圍是什麼？", "first followup content"
     # Full-width colon variant
     text2 = "分析內容\nFOLLOWUP：全形冒號問題？"
     clean2, followups2 = GeminiSession.extract_followups(text2)
-    assert_eq(len(followups2), 1, "should handle full-width colon")
-    assert_true("FOLLOWUP" not in clean2, "clean text should not contain full-width FOLLOWUP")
+    assert len(followups2) == 1, "should handle full-width colon"
+    assert "FOLLOWUP" not in clean2, "clean text should not contain full-width FOLLOWUP"
     # Markdown/bullet variants should also be removed from user-visible text.
     text_md = "分析內容\n- **FOLLOWUP:** 如果 CO 3-bet all-in 要跟哪些牌？"
     clean_md, followups_md = GeminiSession.extract_followups(text_md)
-    assert_eq(followups_md, ["如果 CO 3-bet all-in 要跟哪些牌？"],
-              "should strip bullet+bold FOLLOWUP marker")
-    assert_true("FOLLOWUP" not in clean_md, "markdown followup marker should not leak")
+    assert followups_md == ["如果 CO 3-bet all-in 要跟哪些牌？"], "should strip bullet+bold FOLLOWUP marker"
+    assert "FOLLOWUP" not in clean_md, "markdown followup marker should not leak"
     # No followups
     text3 = "普通分析文字，沒有 followup"
     clean3, followups3 = GeminiSession.extract_followups(text3)
-    assert_eq(clean3, text3, "text without followups unchanged")
-    assert_eq(len(followups3), 0, "no followups extracted")
+    assert clean3 == text3, "text without followups unchanged"
+    assert len(followups3) == 0, "no followups extracted"
 
 
 def test_extract_followups_drops_unanswerable_generated_buttons():
@@ -462,8 +454,8 @@ def test_extract_followups_drops_unanswerable_generated_buttons():
         "FOLLOWUP: BB 在 flop 的下注範圍有哪些？"
     )
     clean, followups = GeminiSession.extract_followups(text)
-    assert_eq(followups, ["BB 在 flop 的下注範圍有哪些？"])
-    assert_not_in("FOLLOWUP", clean)
+    assert followups == ["BB 在 flop 的下注範圍有哪些？"]
+    assert "FOLLOWUP" not in clean
 
     all_bad = (
         "分析內容\n"
@@ -471,9 +463,8 @@ def test_extract_followups_drops_unanswerable_generated_buttons():
         "FOLLOWUP: 77 混合 call/all-in，什麼情況選 all-in？"
     )
     clean_bad, followups_bad = GeminiSession.extract_followups(all_bad)
-    assert_eq(followups_bad, [])
-    assert_eq(clean_bad, "分析內容",
-              "rejected markers must never leak into visible coach text")
+    assert followups_bad == []
+    assert clean_bad == "分析內容", "rejected markers must never leak into visible coach text"
 
 
 def _followup_bot_stub(contexts):
@@ -511,16 +502,13 @@ def test_finalize_followups_recovers_leaked_lines():
     )
     clean, markup = bot._finalize_followups(5, response)
 
-    assert_true("FOLLOWUP" not in clean,
-                "leaked FOLLOWUP lines must be stripped from visible text")
-    assert_true(markup is not None,
-                "recovered followups should re-render as buttons")
-    assert_eq(len(markup.inline_keyboard), 3,
-              "three recovered questions → three buttons")
-    assert_eq(markup.inline_keyboard[0][0].callback_data, "fq:0",
-              "buttons use short callback IDs, not Chinese text")
-    assert_in("flop", markup.inline_keyboard[0][0].text,
-              "button shows the recovered question text")
+    assert "FOLLOWUP" not in clean, "leaked FOLLOWUP lines must be stripped from visible text"
+    assert markup is not None, "recovered followups should re-render as buttons"
+    assert len(markup.inline_keyboard) == 3, "three recovered questions → three buttons"
+    assert markup.inline_keyboard[0][0].callback_data == "fq:0", (
+        "buttons use short callback IDs, not Chinese text"
+    )
+    assert "flop" in markup.inline_keyboard[0][0].text, "button shows the recovered question text"
 
 
 @pytest.mark.telegram
@@ -535,9 +523,9 @@ def test_finalize_followups_noop_when_already_clean():
     response = "乾淨的分析文字，沒有任何 followup 標記。"
     clean, markup = bot._finalize_followups(9, response)
 
-    assert_eq(clean, response, "clean text is unchanged")
-    assert_true(markup is not None, "existing followups still render buttons")
-    assert_eq(len(markup.inline_keyboard), 3, "three stored questions → three buttons")
+    assert clean == response, "clean text is unchanged"
+    assert markup is not None, "existing followups still render buttons"
+    assert len(markup.inline_keyboard) == 3, "three stored questions → three buttons"
 
 
 @pytest.mark.integration
@@ -566,7 +554,7 @@ def test_resilient_status_skips_duplicate_edits():
         return raw
 
     raw = asyncio.run(run_case())
-    assert_eq(len(raw.edits), 1, "identical status edit should be a no-op")
+    assert len(raw.edits) == 1, "identical status edit should be a no-op"
 
 
 @pytest.mark.telegram
@@ -588,11 +576,11 @@ def test_followup_markup_for_no_hero_uses_callback_ids():
 
     markup = bot._build_followup_markup(123)
 
-    assert_true(markup is not None, "no-hero range analysis should still render follow-up buttons")
+    assert markup is not None, "no-hero range analysis should still render follow-up buttons"
     button = markup.inline_keyboard[0][0]
-    assert_eq(button.text, long_q, "button text should show the full question")
-    assert_eq(button.callback_data, "fq:0", "callback_data should be an ID, not truncated Chinese text")
-    assert_eq(ctx["_followup_buttons"]["0"], long_q, "full question should be stored in context")
+    assert button.text == long_q, "button text should show the full question"
+    assert button.callback_data == "fq:0", "callback_data should be an ID, not truncated Chinese text"
+    assert ctx["_followup_buttons"]["0"] == long_q, "full question should be stored in context"
 
 
 @pytest.mark.integration
@@ -653,10 +641,9 @@ def test_followup_button_marks_question_as_authoritative_followup():
 
     asyncio.run(bot.handle_followup_button(update, context))
 
-    assert_eq(len(calls), 1, "button invokes the session exactly once")
-    assert_eq(calls[0][0][:2], (42, question), "full stored question is forwarded")
-    assert_eq(calls[0][1].get("force_followup"), True,
-              "button boundary must bypass hand parsing")
+    assert len(calls) == 1, "button invokes the session exactly once"
+    assert calls[0][0][:2] == (42, question), "full stored question is forwarded"
+    assert calls[0][1].get("force_followup") == True, "button boundary must bypass hand parsing"
 
 
 @pytest.mark.telegram
@@ -675,18 +662,17 @@ def test_gto_link_lives_on_summary_card_not_coaching():
 
     # Summary card: a single GTO Wizard link button, no follow-up buttons.
     link_markup = bot._build_gto_link_markup(7)
-    assert_true(link_markup is not None, "summary card should carry the GTO link")
-    assert_eq(len(link_markup.inline_keyboard), 1, "summary card has exactly one button row")
+    assert link_markup is not None, "summary card should carry the GTO link"
+    assert len(link_markup.inline_keyboard) == 1, "summary card has exactly one button row"
     btn = link_markup.inline_keyboard[0][0]
-    assert_in("GTO Wizard", btn.text)
-    assert_eq(btn.url, "https://app.gtowizard.com/solutions?x=1")
+    assert "GTO Wizard" in btn.text
+    assert btn.url == "https://app.gtowizard.com/solutions?x=1"
 
     # Coaching reply (image flow): follow-up buttons only, no GTO link.
     coach_markup = bot._build_followup_markup(7, include_gto_link=False)
-    assert_true(coach_markup is not None, "coaching reply still renders follow-up buttons")
+    assert coach_markup is not None, "coaching reply still renders follow-up buttons"
     texts = [b.text for row in coach_markup.inline_keyboard for b in row]
-    assert_true(all("GTO Wizard" not in t for t in texts),
-                "coaching reply must NOT carry the GTO Wizard link")
+    assert all("GTO Wizard" not in t for t in texts), "coaching reply must NOT carry the GTO Wizard link"
 
 
 @pytest.mark.telegram
@@ -698,8 +684,7 @@ def test_gto_link_markup_none_without_url():
     ctx = {"hand": {"hero_position": "BB", "hero_hand": "85s"}}
     bot.session_manager = type("SessionStub", (), {"hand_contexts": {9: ctx}})()
     bot._build_gto_solution_url = lambda c: None
-    assert_true(bot._build_gto_link_markup(9) is None,
-                "no URL → no markup, never raises")
+    assert bot._build_gto_link_markup(9) is None, "no URL → no markup, never raises"
 
 
 # ── Lane A2: EV loss + DeviationMeta + aggression direction tests ──
@@ -733,16 +718,16 @@ def test_ev_loss_missing_inputs():
 
 
 def test_pick_best_ev_action():
-    assert_eq(pick_best_ev_action({"R2": 10.0, "C": 9.0, "F": 8.0}), "R2")
-    assert_eq(pick_best_ev_action({}), None)
-    assert_eq(pick_best_ev_action(None), None)
+    assert pick_best_ev_action({"R2": 10.0, "C": 9.0, "F": 8.0}) == "R2"
+    assert pick_best_ev_action({}) == None
+    assert pick_best_ev_action(None) == None
 
 
 def test_deviation_meta_to_jsonb_excludes_none():
     dm = DeviationMeta(villain_pos="HJ", pot_type="SRP")
     d = dm.to_jsonb()
-    assert_eq(d, {"villain_pos": "HJ", "pot_type": "SRP"})
-    assert_true("aggression_direction" not in d)
+    assert d == {"villain_pos": "HJ", "pot_type": "SRP"}
+    assert "aggression_direction" not in d
 
 
 @pytest.mark.parametrize("played,recommended,direction", [
@@ -778,7 +763,7 @@ def test_map_spot_to_gtow_preflop():
     }
     for spot, expected in cases.items():
         actual = map_spot_to_gtow(spot, None, "preflop", hero_is_pf_aggressor=False)
-        assert_eq(actual, expected, msg=f"preflop spot {spot}")
+        assert actual == expected, f"preflop spot {spot}"
 
 
 @pytest.mark.parametrize("spot,pot,aggressor,expected", [
@@ -811,14 +796,14 @@ def test_apply_trainer_defaults_upgrades_existing_url():
            "&fh_actions=RFI"
            "&fh_trainer_game_speed=normal&fh_trainer_mode=stop_after_action")
     qs = parse_qs(urlparse(apply_trainer_defaults(old)).query)
-    assert_eq(qs["fh_actions"], ["RFI"])
-    assert_eq(qs["fh_trainer_game_speed"], ["turbo"])
-    assert_eq(qs["fh_trainer_learning_mode"], ["on"])
-    assert_eq(qs["fh_trainer_session"], ["100"])
-    assert_eq(qs["fh_trainer_mode"], ["stop_end_of_street"])
-    assert_eq(qs["gmff_variant"], ["with_limps"])
+    assert qs["fh_actions"] == ["RFI"]
+    assert qs["fh_trainer_game_speed"] == ["turbo"]
+    assert qs["fh_trainer_learning_mode"] == ["on"]
+    assert qs["fh_trainer_session"] == ["100"]
+    assert qs["fh_trainer_mode"] == ["stop_end_of_street"]
+    assert qs["gmff_variant"] == ["with_limps"]
     non_trainer = "https://app.gtowizard.com/solutions?gametype=MTTGeneral"
-    assert_eq(apply_trainer_defaults(non_trainer), non_trainer)
+    assert apply_trainer_defaults(non_trainer) == non_trainer
 
 
 def test_mtt_trainer_urls_replace_no_limp_filter_but_cash_does_not_get_one():
@@ -827,18 +812,18 @@ def test_mtt_trainer_urls_replace_no_limp_filter_but_cash_does_not_get_one():
     stale = ("https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral"
              "&fh_actions=RFI&fh_hero=SB&gmff_variant=no_limps")
     upgraded = parse_qs(urlparse(apply_trainer_defaults(stale)).query)
-    assert_eq(upgraded["fh_hero"], ["SB"])
-    assert_eq(upgraded["gmff_variant"], ["with_limps"])
+    assert upgraded["fh_hero"] == ["SB"]
+    assert upgraded["gmff_variant"] == ["with_limps"]
 
     other_mtt = parse_qs(urlparse(build_drill_url(
         "vsOpen", "preflop", 20, ["BB"], opponent_positions=["BTN"],
         gametype="MTTGeneral")).query)
-    assert_eq(other_mtt["gmff_variant"], ["no_limps"])
+    assert other_mtt["gmff_variant"] == ["no_limps"]
 
     cash = parse_qs(urlparse(build_drill_url(
         "RFI", "preflop", 100, ["SB"], gametype="Cash6m50zGeneral"
     )).query)
-    assert_true("gmff_variant" not in cash)
+    assert "gmff_variant" not in cash
 
 
 # ── Lane B2: GTOW /solutions strategy URL builder tests ──
@@ -881,12 +866,12 @@ def test_solution_url_matches_h3476_reference():
 
 def test_solution_url_canonical_flop_rank_descending():
     """_canonical_flop: flop reordered rank-descending, suits follow rank"""
-    assert_eq(_gsu._canonical_flop("7d8h2h"), "8h7d2h")
+    assert _gsu._canonical_flop("7d8h2h") == "8h7d2h"
     # Paired flop: grouped by rank, suit order shdc — verified by hand against
     # GTOW (a KhKd5c link opens to the correct node).
-    assert_eq(_gsu._canonical_flop("2c2d2h"), "2h2d2c")
-    assert_eq(_gsu._canonical_flop("AhKsQd"), "AhKsQd")
-    assert_eq(_gsu._canonical_flop("2h3h4h"), "4h3h2h")
+    assert _gsu._canonical_flop("2c2d2h") == "2h2d2c"
+    assert _gsu._canonical_flop("AhKsQd") == "AhKsQd"
+    assert _gsu._canonical_flop("2h3h4h") == "4h3h2h"
 
 
 def test_solution_url_board_truncated_to_decision_street():
@@ -896,10 +881,10 @@ def test_solution_url_board_truncated_to_decision_street():
         {"card": "Ah", "actions": []},
         {"card": "Ks", "actions": []},
     ]}
-    assert_eq(canonical_board_through_street(hand, "preflop"), "")
-    assert_eq(canonical_board_through_street(hand, "flop"), "8h7d2h")
-    assert_eq(canonical_board_through_street(hand, "turn"), "8h7d2hAh")
-    assert_eq(canonical_board_through_street(hand, "river"), "8h7d2hAhKs")
+    assert canonical_board_through_street(hand, "preflop") == ""
+    assert canonical_board_through_street(hand, "flop") == "8h7d2h"
+    assert canonical_board_through_street(hand, "turn") == "8h7d2hAh"
+    assert canonical_board_through_street(hand, "river") == "8h7d2hAhKs"
 
 
 def test_solution_url_preflop_node_has_no_board():
@@ -911,9 +896,9 @@ def test_solution_url_preflop_node_has_no_board():
     }
     url = build_solution_url(resolved, "")
     qs = parse_qs(urlparse(url).query)
-    assert_true("board" not in qs, "preflop URL must not carry a board param")
-    assert_true("flop_actions" not in qs, "preflop URL must not carry flop_actions")
-    assert_eq(qs["history_spot"], ["8"])
+    assert "board" not in qs, "preflop URL must not carry a board param"
+    assert "flop_actions" not in qs, "preflop URL must not carry flop_actions"
+    assert qs["history_spot"] == ["8"]
 
 
 @pytest.mark.parametrize("river,spot", [("X", 14), ("X-C", 15)])
@@ -926,14 +911,14 @@ def test_solution_url_matches_river_reference(river, spot):
     }
     url = build_solution_url(resolved, "Jh8d2c6hJd")
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["board"], ["Jh8d2c6hJd"], "5-card board ordering")
-    assert_eq(qs["depth"], ["20.125"])
+    assert qs["board"] == ["Jh8d2c6hJd"], "5-card board ordering"
+    assert qs["depth"] == ["20.125"]
     assert qs["history_spot"] == [str(spot)]
-    assert_eq(qs["preflop_actions"], ["F-F-F-F-F-F-R3-C"])
-    assert_eq(qs["flop_actions"], ["X-R2.1-C"])
-    assert_eq(qs["turn_actions"], ["X-X"])
+    assert qs["preflop_actions"] == ["F-F-F-F-F-F-R3-C"]
+    assert qs["flop_actions"] == ["X-R2.1-C"]
+    assert qs["turn_actions"] == ["X-X"]
     assert qs["river_actions"] == [river]
-    assert_eq(qs["soltab"], ["strategy"])
+    assert qs["soltab"] == ["strategy"]
 
 
 def test_solution_url_no_preflop_raises():
@@ -951,7 +936,7 @@ def test_solution_url_cash_depth_no_125_suffix():
     }
     url = build_solution_url(resolved, "")
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["depth"], ["100"])
+    assert qs["depth"] == ["100"]
 
 
 def test_enumerate_hero_decisions_action_indices():
@@ -963,8 +948,7 @@ def test_enumerate_hero_decisions_action_indices():
         ],
         "solutions": [{"action_solutions": []}] * 4,
     }
-    assert_eq(enumerate_hero_decisions(context),
-              [("preflop", 0), ("flop", 0), ("flop", 1), ("turn", 0)])
+    assert enumerate_hero_decisions(context) == [("preflop", 0), ("flop", 0), ("flop", 1), ("turn", 0)]
 
 
 def test_enumerate_hero_decisions_skips_dataless_spots():
@@ -973,7 +957,7 @@ def test_enumerate_hero_decisions_skips_dataless_spots():
         "hero_spots": [{"street": "preflop"}, {"street": "flop"}],
         "solutions": [{"action_solutions": []}, None],
     }
-    assert_eq(enumerate_hero_decisions(context), [("preflop", 0)])
+    assert enumerate_hero_decisions(context) == [("preflop", 0)]
 
 
 @pytest.mark.integration
@@ -999,10 +983,10 @@ def test_build_last_node_falls_back_to_earlier_node():
         }
 
     url = build_last_node_url(context, _resolver=stub)
-    assert_true(url is not None, "should fall back to the flop node")
+    assert url is not None, "should fall back to the flop node"
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["flop_actions"], ["X-X"])
-    assert_eq(qs["board"], ["8h7d2h"])  # turn card excluded — fell back to flop
+    assert qs["flop_actions"] == ["X-X"]
+    assert qs["board"] == ["8h7d2h"]  # turn card excluded — fell back to flop
 
 
 @pytest.mark.integration
@@ -1017,13 +1001,13 @@ def test_build_last_node_returns_none_when_nothing_builds():
     def always_fail(_hand, _street, _idx):
         raise ValueError("nope")
 
-    assert_true(build_last_node_url(context, _resolver=always_fail) is None)
+    assert build_last_node_url(context, _resolver=always_fail) is None
 
 
 @pytest.mark.integration
 def test_build_last_node_none_when_no_decisions():
     """build_last_node_url: None when context has no hero decisions"""
-    assert_true(build_last_node_url({"hand": {}, "hero_spots": [], "solutions": []}) is None)
+    assert build_last_node_url({"hand": {}, "hero_spots": [], "solutions": []}) is None
 
 
 def _h3639_spot_context():
@@ -1066,12 +1050,12 @@ def test_build_last_node_url_uses_resolved_spot_params_h3639():
 
     url = build_last_node_url(_h3639_spot_context(), _resolver=boom)
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["preflop_actions"], ["F-F-R2-F-F-F-F-C"])
-    assert_eq(qs["flop_actions"], ["X-R1.4-C"])   # not raw X-B-C
-    assert_eq(qs["turn_actions"], ["X-X"])
-    assert_eq(qs["river_actions"], ["R3"])        # not raw B
-    assert_eq(qs["board"], ["9s9c5cKs2c"])        # canonical flop order
-    assert_eq(qs["history_spot"], ["14"])         # hero's river decision node
+    assert qs["preflop_actions"] == ["F-F-R2-F-F-F-F-C"]
+    assert qs["flop_actions"] == ["X-R1.4-C"]   # not raw X-B-C
+    assert qs["turn_actions"] == ["X-X"]
+    assert qs["river_actions"] == ["R3"]        # not raw B
+    assert qs["board"] == ["9s9c5cKs2c"]        # canonical flop order
+    assert qs["history_spot"] == ["14"]         # hero's river decision node
 
 
 @pytest.mark.integration
@@ -1112,13 +1096,10 @@ def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
 
     url = build_last_node_url(ctx, _resolver=boom)
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["gametype"], ["MTTGeneral_ICM8m1000PTPCT25"])
-    assert_eq(qs["depth"], ["25.125"])
-    assert_eq(
-        qs["stacks"],
-        ["25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"],
-    )
-    assert_eq(qs["preflop_actions"], ["F-F-F-R2-F-R12-F-F"])
+    assert qs["gametype"] == ["MTTGeneral_ICM8m1000PTPCT25"]
+    assert qs["depth"] == ["25.125"]
+    assert qs["stacks"] == ["25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"]
+    assert qs["preflop_actions"] == ["F-F-F-R2-F-R12-F-F"]
 
     from gtow_solution_url import build_solution_url
     try:
@@ -1176,10 +1157,10 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand():
         icm_modes.find_icm_params = old_find
 
     qs = parse_qs(urlparse(url).query)
-    assert_true(seen_stacks and all(value == stacks for value in seen_stacks))
-    assert_eq(qs["gametype"], ["MTTGeneral_ICM8m1000PTPCT25"])
-    assert_eq(qs["stacks"], [stacks])
-    assert_eq(qs["preflop_actions"], ["F-F-F-R2-F-R12-F-F"])
+    assert seen_stacks and all(value == stacks for value in seen_stacks)
+    assert qs["gametype"] == ["MTTGeneral_ICM8m1000PTPCT25"]
+    assert qs["stacks"] == [stacks]
+    assert qs["preflop_actions"] == ["F-F-F-R2-F-R12-F-F"]
 
 
 @pytest.mark.integration
@@ -1213,10 +1194,10 @@ def test_live_five_handed_icm_review_url_keeps_native_action_width(monkeypatch):
         hand, [{"street": "preflop", "decision_idx": 0}])
     qs = parse_qs(urlparse(url).query)
 
-    assert_eq(seen, [""])
-    assert_eq(qs["gametype"], ["MTTGeneral_ICM5m1000PTFT"])
-    assert_eq(qs["preflop_actions"], ["R2-F-F"])
-    assert_eq(qs["history_spot"], ["3"])
+    assert seen == [""]
+    assert qs["gametype"] == ["MTTGeneral_ICM5m1000PTFT"]
+    assert qs["preflop_actions"] == ["R2-F-F"]
+    assert qs["history_spot"] == ["3"]
 
 
 def test_build_node_url_for_street_uses_resolved_spot_params():
@@ -1228,10 +1209,10 @@ def test_build_node_url_for_street_uses_resolved_spot_params():
 
     url = build_node_url_for_street(_h3639_spot_context(), "turn", _resolver=boom)
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["flop_actions"], ["X-R1.4-C"])
-    assert_eq(qs["turn_actions"], ["X"])          # hero's turn decision node
-    assert_true("river_actions" not in qs)
-    assert_eq(qs["board"], ["9s9c5cKs"])          # flop + turn, canonical
+    assert qs["flop_actions"] == ["X-R1.4-C"]
+    assert qs["turn_actions"] == ["X"]          # hero's turn decision node
+    assert "river_actions" not in qs
+    assert qs["board"] == ["9s9c5cKs"]          # flop + turn, canonical
 
 
 @pytest.mark.integration
@@ -1250,8 +1231,8 @@ def test_build_last_node_url_falls_back_to_resolver_without_params():
 
     url = build_last_node_url(ctx, _resolver=stub)
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["flop_actions"], ["X-X"])
-    assert_eq(qs["board"], ["8h7d2h"])
+    assert qs["flop_actions"] == ["X-X"]
+    assert qs["board"] == ["8h7d2h"]
 
 
 @pytest.mark.integration

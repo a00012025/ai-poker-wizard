@@ -1,12 +1,7 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    assert_eq,
-    assert_in,
-    assert_true,
-)
+from regression_tests.harness import REPO_ROOT
 
 import pytest
 
@@ -92,17 +87,17 @@ def test_hh_parser_ante_level_format():
     from hh_parser import parse_hand
 
     gt = parse_hand(_HH_ANTE_HAND, include_folds=True)
-    assert_true(gt is not None, "anted hand parsed to None (Level regex regression)")
-    assert_eq(gt["hand_id"], "TM5963540471", "hand_id")
-    assert_eq(gt["hero_position"], "BB", "hero_position")
-    assert_eq(gt["hero_hand"], "9cTh", "hero_hand")
+    assert gt is not None, "anted hand parsed to None (Level regex regression)"
+    assert gt["hand_id"] == "TM5963540471", "hand_id"
+    assert gt["hero_position"] == "BB", "hero_position"
+    assert gt["hero_hand"] == "9cTh", "hero_hand"
     # bb=800, ante=100. Hero seat declares 8,063 → post-ante 7,963 → 9.95bb,
     # rounded to 10.0bb. The previous expected value (10.1) was computed
     # against the pre-ante chip count, which made the effective stack disagree
     # with the all-in sizes in the action log.
-    assert_eq(gt["effective_bb"], 10.0, "effective_bb (bb_size must be 800, post-ante)")
-    assert_eq(gt["preflop_actions"], "F-F-F-F-F-R2.0-C", "preflop_actions")
-    assert_true("streets" in gt and len(gt["streets"]) >= 1, "flop street missing")
+    assert gt["effective_bb"] == 10.0, "effective_bb (bb_size must be 800, post-ante)"
+    assert gt["preflop_actions"] == "F-F-F-F-F-R2.0-C", "preflop_actions"
+    assert "streets" in gt and len(gt["streets"]) >= 1, "flop street missing"
 
 
 # A short stack all-in from the ante ("posts the ante 4,942" with only 4,942
@@ -166,13 +161,12 @@ def test_hh_parser_ante_allin_does_not_false_walk():
     from hh_parser import parse_hand
 
     gt = parse_hand(_HH_ANTE_ALLIN_HAND, include_folds=True)
-    assert_true(gt is not None,
-                "ante-all-in hand parsed to None (walk-gate false positive)")
-    assert_eq(gt["hand_id"], "TM5901976430", "hand_id")
-    assert_eq(gt["hero_position"], "BB", "hero_position")
-    assert_eq(gt["hero_hand"], "5cKc", "hero_hand")
-    assert_eq(gt["preflop_actions"], "F-F-F-F-F-R3.5-C", "preflop_actions")
-    assert_true("streets" in gt and len(gt["streets"]) >= 1, "flop missing")
+    assert gt is not None, "ante-all-in hand parsed to None (walk-gate false positive)"
+    assert gt["hand_id"] == "TM5901976430", "hand_id"
+    assert gt["hero_position"] == "BB", "hero_position"
+    assert gt["hero_hand"] == "5cKc", "hero_hand"
+    assert gt["preflop_actions"] == "F-F-F-F-F-R3.5-C", "preflop_actions"
+    assert "streets" in gt and len(gt["streets"]) >= 1, "flop missing"
 
 
 def test_hh_parser_no_ante_level_still_works():
@@ -180,10 +174,10 @@ def test_hh_parser_no_ante_level_still_works():
     from hh_parser import parse_hand
 
     gt = parse_hand(_HH_NO_ANTE_HAND, include_folds=True)
-    assert_true(gt is not None, "non-anted hand parsed to None")
-    assert_eq(gt["hero_hand"], "AhKs", "hero_hand")
-    assert_eq(gt["hero_position"], "BTN", "hero_position (3-max button)")
-    assert_eq(gt["effective_bb"], 50.0, "effective_bb (10000/200)")
+    assert gt is not None, "non-anted hand parsed to None"
+    assert gt["hero_hand"] == "AhKs", "hero_hand"
+    assert gt["hero_position"] == "BTN", "hero_position (3-max button)"
+    assert gt["effective_bb"] == 50.0, "effective_bb (10000/200)"
 
 
 # ── Title OCR (dataset label oracle) ──
@@ -205,10 +199,10 @@ def test_title_ocr_reads_correct_id_exactly():
     from title_ocr import read_title_id
 
     fx = _FX / "title_correct_TM5963540471.png"
-    assert_true(fx.exists(), f"fixture missing: {fx}")
+    assert fx.exists(), f"fixture missing: {fx}"
     tid, votes, total = read_title_id(fx.read_bytes())
-    assert_eq(tid, "TM5963540471", "title id must read exactly")
-    assert_true(votes * 2 > total, "must win by a strict majority")
+    assert tid == "TM5963540471", "title id must read exactly"
+    assert votes * 2 > total, "must win by a strict majority"
 
 
 def test_title_ocr_detects_mislabeled_file():
@@ -219,13 +213,11 @@ def test_title_ocr_detects_mislabeled_file():
     from title_ocr import read_title_id
 
     fx = _FX / "title_mislabeled_file_TM5880084315.png"
-    assert_true(fx.exists(), f"fixture missing: {fx}")
+    assert fx.exists(), f"fixture missing: {fx}"
     gt = {"TM5880084269", "TM5880084315"}  # both are real GT ids
     tid, _, _ = read_title_id(fx.read_bytes(), valid=gt)
-    assert_eq(tid, "TM5880084269",
-              "must read the TRUE rendered id, not the (wrong) filename")
-    assert_true(tid != "TM5880084315",
-                "filename is the mislabel; title is ground truth")
+    assert tid == "TM5880084269", "must read the TRUE rendered id, not the (wrong) filename"
+    assert tid != "TM5880084315", "filename is the mislabel; title is ground truth"
 
 
 def test_title_ocr_unreadable_returns_none():
@@ -240,7 +232,7 @@ def test_title_ocr_unreadable_returns_none():
     buf = io.BytesIO()
     Image.new("RGB", (640, 900), (0, 0, 0)).save(buf, "PNG")
     tid, _, _ = read_title_id(buf.getvalue())
-    assert_true(tid is None, f"blank image must be unreadable, got {tid!r}")
+    assert tid is None, f"blank image must be unreadable, got {tid!r}"
 
 
 def test_resolve_hero_uses_top2_when_top1_collides():
@@ -271,8 +263,8 @@ def test_resolve_hero_uses_top2_when_top1_collides():
         hero_details=hero_details,
     )
 
-    assert_eq(new_board, board)
-    assert_eq(new_hero, ["Qc", "As"])
+    assert new_board == board
+    assert new_hero == ["Qc", "As"]
 
 
 def test_temperature_scaling_lowers_ece():
@@ -293,7 +285,7 @@ def test_temperature_scaling_lowers_ece():
     before = ece(torch.softmax(logits, dim=1), labels)
     after = ece(torch.softmax(logits / temp, dim=1), labels)
 
-    assert_true(after < before, f"ECE not reduced: {before} -> {after}")
+    assert after < before, f"ECE not reduced: {before} -> {after}"
 
 
 @pytest.mark.telegram
@@ -307,27 +299,27 @@ def test_document_image_routing():
     from telegram_bot.bot import _is_image_document
 
     # Screenshots uploaded as file (with mime + extension)
-    assert_true(_is_image_document("image/png", "screenshot.png"))
-    assert_true(_is_image_document("image/jpeg", "img_001.jpg"))
-    assert_true(_is_image_document("image/jpeg", "photo.jpeg"))
-    assert_true(_is_image_document("image/webp", "photo.webp"))
+    assert _is_image_document("image/png", "screenshot.png")
+    assert _is_image_document("image/jpeg", "img_001.jpg")
+    assert _is_image_document("image/jpeg", "photo.jpeg")
+    assert _is_image_document("image/webp", "photo.webp")
     # iPhone screenshots
-    assert_true(_is_image_document("image/heic", "IMG_1234.HEIC"))
-    assert_true(_is_image_document("image/heif", "IMG_1234.heif"))
+    assert _is_image_document("image/heic", "IMG_1234.HEIC")
+    assert _is_image_document("image/heif", "IMG_1234.heif")
     # Mime missing but extension is an image
-    assert_true(_is_image_document(None, "scene.png"))
-    assert_true(_is_image_document("", "scene.jpg"))
+    assert _is_image_document(None, "scene.png")
+    assert _is_image_document("", "scene.jpg")
     # Mime says image but extension is unusual (case-insensitive mime)
-    assert_true(_is_image_document("IMAGE/PNG", "weird"))
+    assert _is_image_document("IMAGE/PNG", "weird")
 
     # Animated GIF: don't route to image analysis
-    assert_true(not _is_image_document("image/gif", "anim.gif"))
+    assert not _is_image_document("image/gif", "anim.gif")
     # Hand-history files must remain non-image
-    assert_true(not _is_image_document("text/plain", "GG2026.txt"))
-    assert_true(not _is_image_document("application/zip", "hands.zip"))
+    assert not _is_image_document("text/plain", "GG2026.txt")
+    assert not _is_image_document("application/zip", "hands.zip")
     # Other documents
-    assert_true(not _is_image_document("application/pdf", "doc.pdf"))
-    assert_true(not _is_image_document(None, "notes.txt"))
+    assert not _is_image_document("application/pdf", "doc.pdf")
+    assert not _is_image_document(None, "notes.txt")
 
 
 @pytest.mark.integration
@@ -364,13 +356,15 @@ def test_first_bet_pot_pct_includes_ante():
 
     flop_spots = [s for s in r["hero_spots"] if s.get("street") == "flop"]
     facing_cbet = next((s for s in flop_spots if s.get("taken_code") == "C"), None)
-    assert_true(facing_cbet is not None, "expected a facing-cbet hero spot on flop")
+    assert facing_cbet is not None, "expected a facing-cbet hero spot on flop"
     flop_actions = facing_cbet["params"]["flop_actions"]
-    assert_eq(flop_actions, "X-R3",
-              f"BTN 3.6bb cbet on 5.4bb pot must match R3 (55% pot bucket), got {flop_actions!r}")
+    assert flop_actions == "X-R3", (
+        f"BTN 3.6bb cbet on 5.4bb pot must match R3 (55% pot bucket), got {flop_actions!r}"
+    )
 
-    assert_in("Call 99%", r["text_compact"],
-              "As6d-specific combo strategy at facing-cbet node must be Call 99%")
+    assert "Call 99%" in r["text_compact"], (
+        "As6d-specific combo strategy at facing-cbet node must be Call 99%"
+    )
 
 
 @pytest.mark.integration
@@ -395,13 +389,13 @@ def test_postflop_pre_collapse_in_diagnostics():
 
     result = parse_n8_screenshot(img_path.read_bytes())
     diag = result.get("diagnostics") or {}
-    assert_in("street_entries_pre_collapse_count", diag,
-              "diagnostics must expose per-street pre_collapse counts")
+    assert "street_entries_pre_collapse_count" in diag, (
+        "diagnostics must expose per-street pre_collapse counts"
+    )
     pre = diag["street_entries_pre_collapse_count"]
     final = diag.get("street_entries_count") or {}
     losses = {s: int(pre[s]) - int(final.get(s, 0)) for s in pre}
-    assert_true(max(losses.values(), default=0) >= 4,
-                f"H3433 river must show large collapse loss; got {losses}")
+    assert max(losses.values(), default=0) >= 4, f"H3433 river must show large collapse loss; got {losses}"
 
 
 def test_range_image_legend_check_bet_vs_call_raise():
@@ -423,9 +417,9 @@ def test_range_image_legend_check_bet_vs_call_raise():
     ]
     game_turn = {"current_street": {"type": "turn"}}
     pas, agg, show_fold = _legend_labels(check_node, game_turn)
-    assert_eq(pas, "Check", "first-to-act passive bucket must read Check")
-    assert_eq(agg, "Bet", "first-to-act aggressive bucket must read Bet")
-    assert_true(not show_fold, "check/bet node must not show a Fold legend entry")
+    assert pas == "Check", "first-to-act passive bucket must read Check"
+    assert agg == "Bet", "first-to-act aggressive bucket must read Bet"
+    assert not show_fold, "check/bet node must not show a Fold legend entry"
 
     # Facing a bet: Fold/Call/Raise available.
     facing_bet = [
@@ -434,9 +428,9 @@ def test_range_image_legend_check_bet_vs_call_raise():
         {"action": {"code": "R12"}},
     ]
     pas, agg, show_fold = _legend_labels(facing_bet, game_turn)
-    assert_eq(pas, "Call", "facing-bet passive bucket must read Call")
-    assert_eq(agg, "Raise", "facing-bet aggressive bucket must read Raise")
-    assert_true(show_fold, "facing-bet node must show a Fold legend entry")
+    assert pas == "Call", "facing-bet passive bucket must read Call"
+    assert agg == "Raise", "facing-bet aggressive bucket must read Raise"
+    assert show_fold, "facing-bet node must show a Fold legend entry"
 
     # Preflop first-in (Fold + raise, no check): aggression is a Raise, not Bet.
     preflop_rfi = [
@@ -445,5 +439,5 @@ def test_range_image_legend_check_bet_vs_call_raise():
     ]
     game_pre = {"current_street": {"type": "preflop"}}
     pas, agg, show_fold = _legend_labels(preflop_rfi, game_pre)
-    assert_eq(agg, "Raise", "preflop open must read Raise, not Bet")
-    assert_true(show_fold, "preflop RFI node must show a Fold legend entry")
+    assert agg == "Raise", "preflop open must read Raise, not Bet"
+    assert show_fold, "preflop RFI node must show a Fold legend entry"
