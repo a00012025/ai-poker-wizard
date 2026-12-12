@@ -1,11 +1,14 @@
 import asyncio
 import json
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock, Mock
 
-from src.live import flow as live_flow
 import pytest
+
+from src.gtow import credentials as gto_credentials
+from src.live import flow as live_flow
 from src.live.report import render_session_page
 
 from .examples import _LIVE_HAND1, _mk_result
@@ -53,7 +56,7 @@ def test_batch_preserves_replay_and_gates_unresolved_sizes(monkeypatch, flag, sh
     hand = dict(_LIVE_HAND1, _parse_trace=[{"source": "b3", "actor": "BB"}],
                 _parse_flags=[flag] if flag else [])
     monkeypatch.setattr(live_flow, "parse_block", lambda _: hand)
-    grade = Mock(return_value=({}, set(), {"attempted": False}))
+    grade = Mock(return_value=({}, {}))
     monkeypatch.setattr(live_flow, "grade_hand_with_escalation", grade)
     result = live_flow.process_batch("Eff 50bb hero bb Qd7d call")
     entry, = result["hands"]
@@ -71,15 +74,11 @@ def test_batch_preserves_replay_and_gates_unresolved_sizes(monkeypatch, flag, sh
 
 @pytest.mark.integration
 def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
-    import threading
-
-    from src.gtow import credentials as gto_credentials
-
     ready = threading.Barrier(3, timeout=5)
 
     def fake_grade(_hand):
         ready.wait()
-        return {}, set(), {"attempted": False}
+        return {}, {}
 
     monkeypatch.setenv("GTOW_USER_ID", "42")
     monkeypatch.setenv("LIVE_GRADE_WORKERS", "3")

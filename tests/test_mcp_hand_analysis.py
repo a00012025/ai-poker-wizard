@@ -2,10 +2,11 @@
 
 import json
 import math
-import sys
 from types import SimpleNamespace
 
 import pytest
+
+from src.hands.validator import Report
 
 from src.post_session.hand_analysis import HandAnalysisService, _format_solution, _run_with_owner_session
 
@@ -53,76 +54,34 @@ def test_text_analysis_refuses_multiple_hands_before_solver_call():
 
 
 @pytest.mark.integration
-def test_parse_text_hand_returns_legal_line_and_open_size_assumption_without_solver():
-    from src.hands.validator import Report
-
-    raw = ("有效籌碼 40bb 我在 btn 面對co open 拿 TT raise 到 6bb "
-           "後 co raise 到 15bb 我 all in")
-    parsed = {"hero_position": "BTN", "hero_hand": "TT", "effective_bb": 40,
-              "preflop_actions": "F-F-F-F-R2-R6-F-F-R15-AI40",
+@pytest.mark.parametrize("pending,stage", [(False, False), (True, False), (True, True)])
+def test_parse_preserves_action_line_and_unresolved_context_without_solver(pending, stage):
+    parsed = {"hero_position": "CO", "hero_hand": None if pending else "TT",
+              "effective_bb": 40, "preflop_actions": "F-F-F-F-R2-R6-F-F",
               "_solver_assumptions": ["preflop:CO:open_size_assumed_2bb"]}
-    calls = []
+    if pending:
+        parsed["_pending_actors"] = ["CO"]
+    if stage:
+        parsed.update(tournament_type="icm", players_remaining_percent=15.2,
+                      player_stacks=[None] * 4 + [80, 46, None, None])
     service = HandAnalysisService(
-        text_parser=lambda text: (calls.append(text) or parsed),
-        validator=lambda hand: (calls.append(hand) or Report(ok=True)),
-        text_analyzer=lambda *_a, **_kw: pytest.fail("solver called"),
-        splitter=lambda text: [text],
+        text_parser=lambda _: parsed, validator=lambda _: Report(ok=True),
+        session_runner=lambda *_: pytest.fail("unexpected solver session"),
     )
-    result = service.parse_text("42", raw)
-    assert result["status"] == "ok"
+    result = service.parse_text("42", "CO open BTN 3bet 6bb")
     assert result["parsed_hand"]["preflop_actions"] == parsed["preflop_actions"]
     assert result["assumptions"] == parsed["_solver_assumptions"]
-    assert result["validation_hard"] == []
-    assert calls == [raw, parsed]
-
-
-@pytest.mark.integration
-def test_parse_text_exposes_pending_preflop_spot_without_cards_or_solver():
-    from src.hands.validator import Report
-
-    raw = "我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？"
-    parsed = {"hero_position": "CO", "hero_hand": None, "effective_bb": 40,
-              "players_at_table": 8,
-              "preflop_actions": "F-F-F-F-R2-R6-F-F",
-              "_pending_actors": ["CO"],
-              "_solver_assumptions": ["preflop:CO:open_size_assumed_2bb"]}
-    service = HandAnalysisService(
-        text_parser=lambda _text: parsed,
-        validator=lambda _hand: Report(ok=True),
-        text_analyzer=lambda *_a, **_kw: pytest.fail("solver called"),
-        splitter=lambda text: [text],
-    )
-    result = service.parse_text("42", raw)
-    assert result["status"] == "spot_parsed"
-    assert result["pending_decision"]["actor"] == "CO"
-    assert result["pending_decision"]["hand"] is None
-    assert result["pending_decision"]["raw_preflop_actions"] == "F-F-F-F-R2-R6-F-F"
-    assert result["pending_decision"]["requires_solver_branch_normalization"] is True
-    assert result["assumptions"] == ["preflop:CO:open_size_assumed_2bb"]
-
-
-@pytest.mark.integration
-def test_parse_text_exposes_icm_stage_before_solver_lookup():
-    from src.hands.validator import Report
-
-    parsed = {
-        "tournament_type": "icm", "phase": "15.2%",
-        "players_remaining_percent": 15.2, "tournament_size": 1000,
-        "players_at_table": 8,
-        "player_stacks": [None, None, None, None, 80, 46, None, None],
-        "hero_position": "BTN", "effective_bb": 46,
-        "preflop_actions": "F-F-F-F-R2.1", "_pending_actors": ["BTN"],
-    }
-    service = HandAnalysisService(
-        text_parser=lambda _text: parsed,
-        validator=lambda _hand: Report(ok=True),
-        text_analyzer=lambda *_a, **_kw: pytest.fail("solver called"),
-        splitter=lambda text: [text],
-    )
-    result = service.parse_text("42", "ICM near bubble CO 80bb opens BTN 46bb")
-    assert result["tournament_context"]["players_remaining_percent"] == 15.2
-    assert result["tournament_context"]["player_stacks"][4:6] == [80, 46]
-    assert result["tournament_context"]["resolution_required_before_node_query"] is True
+    assert result["status"] == ("spot_parsed" if pending else "ok")
+    if pending:
+        decision = result["pending_decision"]
+        assert decision["actor"] == "CO" and decision["hand"] is None
+        assert decision["raw_preflop_actions"] == parsed["preflop_actions"]
+        assert decision["requires_solver_branch_normalization"]
+    if stage:
+        context = result["tournament_context"]
+        assert context["players_remaining_percent"] == 15.2
+        assert context["player_stacks"] == parsed["player_stacks"]
+        assert context["resolution_required_before_node_query"]
 
 
 @pytest.mark.integration
@@ -138,60 +97,29 @@ def test_text_analysis_accepts_question_preamble_before_one_hand():
 
 
 @pytest.mark.integration
-def test_text_analysis_marks_icm_to_chipev_fallback_explicitly():
-    result = {"hands": [{
-        "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
-            "gametype": "MTTGeneral", "strategy_context": "icm"}],
-        "hand_row": {"parsed_json": json.dumps({"tournament_type": "icm"})},
-    }]}
-    service = HandAnalysisService(
-        text_analyzer=lambda *_a, **_kw: result,
-        session_runner=lambda _owner, call: call(),
-        splitter=lambda text: [text],
-    )
+@pytest.mark.parametrize("tree, fallback", [
+    ("MTTGeneral", True), ("MTTMRonlyGeneral", True), ("MTTGeneral_ICM_FT", False),
+])
+def test_icm_stack_mapping_distinguishes_both_chip_ev_fallbacks(tree, fallback):
+    stacks = [50, 45, 30]
+    entry = {
+        "ok": True, "dec_rows": [{"street": "preflop", "gametype": tree, "decision_idx": 0}],
+        "hand_row": {"parsed_json": {"tournament_type": "icm", "player_stacks": stacks}},
+    }
+    if not fallback:
+        entry["icm_resolution"] = {"gametype": tree, "solver_stacks": stacks,
+                                   "approximation_note": "nearest"}
+    service = HandAnalysisService(text_analyzer=lambda *a, **kw: {"hands": [entry]},
+                                  session_runner=lambda _, call: call())
     answer = service.analyze_text("42", "FT 20bb BTN A7o")
-    assert answer["icm_fallback_to_chipev"] is True
-    assert "ICM" in answer["solver_context_warning"]
-
-
-@pytest.mark.integration
-def test_text_analysis_exposes_icm_stack_mapping_and_approximation():
-    result = {"hands": [{
-        "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
-            "decision_idx": 0, "gametype": "MTTGeneral_ICM_FT", "excluded": False,
-            "ev_loss_bb": 0.02, "approx_flags": ["icm_stack_approximation"]}],
-        "icm_resolution": {"gametype": "MTTGeneral_ICM_FT", "depth": "45.125",
-            "stacks": "50.125-45.125-30.125", "user_stacks": [50, 45, 30],
-            "solver_stacks": [50, 45, 30],
-            "approximation_note": "Solver 籌碼: 50 / 45 / 30"},
-        "hand_row": {"parsed_json": json.dumps({"tournament_type": "icm",
-            "effective_bb": 45, "hero_position": "BB", "player_stacks": [50, 45, 30]})},
-    }]}
-    service = HandAnalysisService(
-        text_analyzer=lambda *_a, **_kw: result,
-        session_runner=lambda _owner, call: call(), splitter=lambda text: [text],
-    )
-    answer = service.analyze_text("42", "FT stacks ...")
-    assert answer["solver_context"] == "icm"
-    assert answer["stack_context"]["provided_stacks_bb"] == [50, 45, 30]
-    assert answer["stack_context"]["solver_stacks_bb"] == [50, 45, 30]
-    assert "Solver 籌碼" in answer["stack_context"]["approximation_note"]
-
-
-@pytest.mark.integration
-def test_text_analysis_marks_no_limp_chipev_as_icm_fallback():
-    result = {"hands": [{
-        "ok": True, "decisions": [], "dec_rows": [{"street": "preflop",
-            "gametype": "MTTMRonlyGeneral", "strategy_context": "icm"}],
-        "hand_row": {"parsed_json": json.dumps({"tournament_type": "icm"})},
-    }]}
-    service = HandAnalysisService(
-        text_analyzer=lambda *_a, **_kw: result,
-        session_runner=lambda _owner, call: call(), splitter=lambda text: [text],
-    )
-    answer = service.analyze_text("42", "FT 20bb BTN A7o")
-    assert answer["icm_fallback_to_chipev"] is True
-    assert "chip EV" in answer["solver_context_warning"]
+    assert answer["icm_fallback_to_chipev"] == fallback
+    assert answer["solver_context"] == ("chip_ev" if fallback else "icm")
+    if fallback:
+        assert "chip EV" in answer["solver_context_warning"]
+    else:
+        context = answer["stack_context"]
+        assert context["provided_stacks_bb"] == context["solver_stacks_bb"] == stacks
+        assert context["approximation_note"] == "nearest"
 
 
 @pytest.mark.integration
@@ -301,8 +229,6 @@ def test_structured_analysis_hard_validation_stops_solver():
 
 @pytest.mark.integration
 def test_structured_analysis_keeps_node_params_but_not_raw_solution():
-    from src.hands.validator import Report
-
     seen = []
     service = HandAnalysisService(
         validator=lambda _hand: Report(ok=True),
@@ -323,8 +249,6 @@ def test_structured_analysis_keeps_node_params_but_not_raw_solution():
 
 @pytest.mark.integration
 def test_structured_analysis_unknown_depth_is_not_reported_as_solved():
-    from src.hands.validator import Report
-
     service = HandAnalysisService(
         validator=lambda _hand: Report(ok=True),
         structured_analyzer=lambda _hand: {
@@ -339,8 +263,6 @@ def test_structured_analysis_unknown_depth_is_not_reported_as_solved():
 
 @pytest.mark.integration
 def test_query_decision_selects_exact_played_node_for_followup():
-    from src.hands.validator import Report
-
     spots = [
         {"street": "flop", "params": {"gametype": "MTTGeneral", "depth": 20.125,
                                         "preflop_actions": "F-F-F-F-F-R2-F-C",
@@ -375,28 +297,24 @@ def test_query_decision_selects_exact_played_node_for_followup():
 
 
 @pytest.mark.integration
-def test_query_decision_missing_solution_is_not_invented():
-    from src.hands.validator import Report
-
+@pytest.mark.parametrize("street,icm", [("turn", False), ("flop", True)])
+def test_missing_solution_reports_followup_depth_and_icm_fallback(street, icm):
+    spot = {"street": street, "params": {"depth": 20.125, "gametype": "MTTGeneral"}}
     service = HandAnalysisService(
-        validator=lambda _hand: Report(ok=True),
-        structured_analyzer=lambda _hand: {
-            "depth": 20.125,
-            "hero_spots": [{"street": "turn", "params": {"depth": 20.125},
-                            "solver_hero_pos": "BB"}],
-            "solutions": [None],
-        },
-        session_runner=lambda _owner, call: call(),
+        validator=lambda _: Report(ok=True),
+        structured_analyzer=lambda _: {"is_icm": icm, "hero_spots": [spot], "solutions": [None]},
+        session_runner=lambda _, call: call(),
     )
-    answer = service.query_decision("42", {}, "turn")
+    answer = service.query_decision("42", {}, street)
     assert answer["status"] == "no_solution"
     assert answer["followup_spot"]["solver_depth"] == 20.125
+    if icm:
+        assert answer["icm_postflop_chipev"]
+        assert "chip EV" in answer["solver_context_warning"]
 
 
 @pytest.mark.integration
 def test_query_decision_marks_exact_combo_offrange_even_when_node_exists():
-    from src.hands.validator import Report
-
     solution = {"players_info": [{"player": {"position": "BB"},
                                   "range": [0.0] * 1326}],
                 "game": {"board": "5s8c2c"}}
@@ -418,27 +336,6 @@ def test_query_decision_marks_exact_combo_offrange_even_when_node_exists():
     assert answer["status"] == "offrange"
     assert answer["range"] == "BB range"
     assert "hand_strategy" not in answer
-
-
-@pytest.mark.integration
-def test_query_decision_labels_icm_postflop_chip_ev_context():
-    from src.hands.validator import Report
-
-    service = HandAnalysisService(
-        validator=lambda _hand: Report(ok=True),
-        structured_analyzer=lambda _hand: {
-            "is_icm": True, "depth": 20.125,
-            "hero_spots": [{"street": "flop", "params": {
-                "gametype": "MTTGeneral", "depth": 20.125, "board": "AsKd2h"},
-                "solver_hero_pos": "BTN"}],
-            "solutions": [None],
-        },
-        session_runner=lambda _owner, call: call(),
-    )
-    answer = service.query_decision("42", {}, "flop")
-    assert answer["status"] == "no_solution"
-    assert answer["icm_postflop_chipev"] is True
-    assert "chip EV" in answer["solver_context_warning"]
 
 
 @pytest.mark.integration
@@ -514,22 +411,31 @@ def test_icm_resolver_error_is_structured_without_leaking_message():
 
 
 @pytest.mark.integration
-def test_owner_session_uses_verified_id_and_always_clears(monkeypatch):
-    calls = []
-    monkeypatch.setitem(sys.modules, "src.gtow.credentials", SimpleNamespace(
-        get_synced_credentials=lambda uid: (calls.append(("credentials", uid)) or
-                                             SimpleNamespace(access_token="secret",
-                                                             client_id="provider"))))
-    monkeypatch.setitem(sys.modules, "src.gtow.api", SimpleNamespace(
-        set_user_token=lambda *args: calls.append(("set", *args)),
-        clear_user_token=lambda: calls.append(("clear",)),
-    ))
-    result = _run_with_owner_session("42", lambda: {"status": "ok"})
-    assert result == {"status": "ok"}
-    assert calls == [("credentials", 42), ("set", "secret", "provider", 42), ("clear",)]
-    with pytest.raises(RuntimeError):
-        _run_with_owner_session("42", lambda: (_ for _ in ()).throw(RuntimeError()))
-    assert calls[-1] == ("clear",)
+@pytest.mark.parametrize("fail", [False, True])
+def test_verified_session_restores_outer_request(monkeypatch, fail):
+    import threading
+    from src.gtow import api, credentials
+
+    monkeypatch.delenv("GTOW_USER_ID", raising=False)
+    monkeypatch.setattr(api, "_thread_local", threading.local())
+    monkeypatch.setattr(credentials, "get_synced_credentials", lambda uid:
+                        SimpleNamespace(access_token=f"access-{uid}", client_id="app"))
+    api.set_user_token("outer", "client", 7)
+
+    def inner():
+        assert api._thread_local.access_token == "access-42"
+        assert api._thread_local.user_id == 42
+        if fail:
+            raise TimeoutError
+        return 123
+
+    if fail:
+        with pytest.raises(TimeoutError):
+            _run_with_owner_session("42", inner)
+    else:
+        assert _run_with_owner_session("42", inner) == 123
+    assert api._thread_local.access_token == "outer"
+    assert api._thread_local.user_id == 7
 
 
 @pytest.mark.integration
@@ -675,3 +581,15 @@ def test_parse_only_preserves_auto_size_for_later_decision_without_solver():
     )
     assert result["status"] == "ok"
     assert result["parsed_hand"]["solution_size"] == "single"
+
+
+@pytest.mark.integration
+def test_structured_solver_cannot_mutate_subsequent_followup_input():
+    hand = {"streets": [{"board": "AhKs2d"}]}
+    service = HandAnalysisService(
+        validator=lambda _: Report(ok=True),
+        session_runner=lambda _, call: call(),
+        structured_analyzer=lambda row: row["streets"].pop(),
+    )
+    service.analyze_structured("42", hand)
+    assert hand["streets"] == [{"board": "AhKs2d"}]

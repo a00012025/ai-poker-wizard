@@ -42,7 +42,9 @@ uv run python scripts/snapshot_test.py --set-expected H2507 '{"hero_hand":"KdQs"
 4. Fix the shared cause. Check `analyze_hand_full(expected_json)` and verify solver
    output before storing a golden. `--add` refreshes GTO output and flags the hand.
    `--update` refreshes an existing golden without changing its flag. Both use
-   `tests/snapshots/.gto_cache`.
+   tracked `tests/snapshots/.gto_cache` fixtures first. Missing nodes use
+   `$XDG_CACHE_HOME/ai-poker-wizard/snapshots` (default `~/.cache/ai-poker-wizard/snapshots`).
+   Compare both revisions against the same responses before updating a golden.
 
 ```bash
 uv run python scripts/snapshot_test.py --add H2507

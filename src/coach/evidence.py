@@ -14,6 +14,7 @@ from typing import Any, Iterable
 
 from src.hands.card_display import cards_to_emoji
 from src.coach.prompts import COACH_SYSTEM
+from src.coach.claims import Verdict, initial_verdict_facts, verify_claims
 
 
 MAX_EVIDENCE_CHARS = 28_000
@@ -194,12 +195,6 @@ answer 寫給玩家，證據編號 E#.# 只放 fact_refs。保護機密資訊。
 """
 
 
-@dataclass
-class EvidenceAudit:
-    ok: bool
-    violations: list[str] = field(default_factory=list)
-
-
 _NUMBER_RE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(bb|%\s*pot|%)(?!\w)", re.I)
 _ACTION_NUMBER_RE = re.compile(
     r"(?:下注|加注(?:至|到)?|\bbet|\braise(?:\s+to)?)\s*(\d+(?:\.\d+)?)"
@@ -219,38 +214,6 @@ _MALFORMED_EMOJI_CLASS_RE = re.compile(
     r"(?P<kind>[so])(?![A-Za-z0-9])",
     re.I,
 )
-_CATEGORY_TERMS = {
-    "同花", "flush", "set", "三條", "順子", "straight", "兩對", "two pair",
-    "頂對", "top pair", "中對", "middle pair", "底對", "bottom pair",
-    "第三對", "超對", "overpair", "未成牌", "無對子", "非成牌", "高牌",
-    "同花聽牌", "順子聽牌", "卡順", "oesd",
-}
-_SENSITIVE_TERMS = {
-    "nuts", "阻斷", "blocker", "value removal", "trash removal",
-    "濕潤", "乾燥", "wet", "dry", "連接性", "協調性", "驚悚牌",
-}
-_TERM_EVIDENCE_ALIASES = {
-    "同花": {"同花", "flush"}, "flush": {"同花", "flush"},
-    "set": {"set", "三條", "暗三條"}, "三條": {"set", "三條", "暗三條", "trips"},
-    "順子": {"順子", "straight"}, "straight": {"順子", "straight"},
-    "兩對": {"兩對", "two pair"}, "two pair": {"兩對", "two pair"},
-    "頂對": {"頂對", "top pair"}, "top pair": {"頂對", "top pair"},
-    "中對": {"中對", "second pair", "middle pair"},
-    "middle pair": {"中對", "second pair", "middle pair"},
-    "底對": {"底對", "bottom pair"}, "bottom pair": {"底對", "bottom pair"},
-    "第三對": {"第三對", "third pair", "third_pair"},
-    "超對": {"超對", "overpair", "over_pair"},
-    "overpair": {"超對", "overpair", "over_pair"},
-    "未成牌": {"未成牌", "無對子", "非成牌", "no_made_hand"},
-    "無對子": {"未成牌", "無對子", "非成牌", "no_made_hand"},
-    "非成牌": {"未成牌", "無對子", "非成牌", "no_made_hand"},
-    "高牌": {"高牌", "a高", "k高", "ace high", "king high"},
-    "濕潤": {"濕潤", "wet"}, "wet": {"濕潤", "wet"},
-    "乾燥": {"乾燥", "dry"}, "dry": {"乾燥", "dry"},
-    "連接性": {"連接性", "connected"},
-    "協調性": {"協調性", "coordinated"},
-    "驚悚牌": {"驚悚牌", "scare card"},
-}
 
 
 def _evidence_numbers(text: str) -> list[float]:
@@ -291,7 +254,7 @@ def display_exact_cards(text: str) -> str:
 
 
 def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterable[str],
-                          *, require_refs: bool, facts_only: bool = False) -> EvidenceAudit:
+                          *, require_refs: bool) -> Verdict:
     """Reject unsupported concrete claims while leaving explanatory prose free."""
     refs = list(fact_refs or [])
     violations: list[str] = []
@@ -303,7 +266,6 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
 
     normalized_evidence = normalize_emoji_cards(bundle.text)
     normalized_answer = normalize_emoji_cards(answer)
-    evidence = normalized_evidence.lower()
     answer_lower = normalized_answer.lower()
     strategy_evidence = "\n".join(
         "\n".join(item.facts)
@@ -314,18 +276,11 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
     normalized_strategy_evidence = normalize_emoji_cards(strategy_evidence)
 
     # A general explanation may illustrate a concept with other hand classes.
-    if require_refs or strategy_evidence or not facts_only:
-        try:
-            from src.coach import facts as coach_facts
-
-            facts = coach_facts.initial_verdict_facts([normalized_evidence], {})
-            verdict = coach_facts.verify_claims(
-                normalized_answer, facts, "",
-            )
-            if not verdict.ok:
-                violations.append("unsupported combos: " + ", ".join(verdict.violations))
-        except Exception:
-            pass
+    if require_refs or strategy_evidence:
+        facts = initial_verdict_facts([normalized_evidence], {})
+        verdict = verify_claims(normalized_answer, facts, "")
+        if not verdict.ok:
+            violations.append("unsupported combos: " + ", ".join(verdict.violations))
 
     evidence_cards = set(re.findall(
         r"[2-9TJQKA][cdhs](?![A-Za-z])", normalized_evidence,
@@ -380,288 +335,11 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
     )
     if ev_comparison_claim and not supports_ev_comparison:
         violations.append("unsupported EV ranking from action frequency")
-    if facts_only:
-        # Keep the unavailable-combo boundary without prescribing wording
-        # for supported strategies or their teaching rationale.
-        if re.search(r"Exact combo[^。\n]*(?:沒有可用|不可用)", normalized_strategy_evidence, re.I):
-            if re.search(r"(?:這手|Hero|實戰)[^。\n]{0,24}(?:打對|打錯|正確|錯誤)", normalized_answer, re.I):
-                violations.append("unavailable exact combo")
-        return EvidenceAudit(ok=not violations, violations=violations)
-
-    cross_hand_equal_claim = re.search(
-        r"(?:兩手|二者|兩者|[2-9TJQKA]{2}[so]?[^。；\n]{0,20}"
-        r"[2-9TJQKA]{2}[so]?)[^。；\n]{0,36}\bEV\b[^。；\n]{0,12}"
-        r"(?:相同|一樣|無差|沒差)",
-        normalized_answer,
-        re.I,
-    )
-    hand_evs = re.findall(
-        r"【[^】]*\b([2-9TJQKA]{2}[so]?)】[\s\S]{0,100}?"
-        r"\bEV:\s*(-?\d+(?:\.\d+)?)bb",
-        normalized_evidence,
-        re.I,
-    )
-    if cross_hand_equal_claim and len({float(value) for _, value in hand_evs}) > 1:
-        violations.append("cross-hand EV equality")
-
-    current_hand_text = "\n".join(
-        "\n".join(item.facts)
-        for item in bundle.items if item.source == "current_hand"
-    )
-    hero_match = re.search(
-        r"\bhero=[A-Z0-9+]+\s+([2-9TJQKA][cdhs][2-9TJQKA][cdhs])\b",
-        current_hand_text,
-        re.I,
-    )
-    if hero_match:
-        hero_combo = hero_match.group(1)
-        exact_strategy_claim = False
-        for sentence in re.split(r"[。！？\n]", normalized_answer):
-            if hero_combo.lower() not in sentence.lower():
-                continue
-            # "We cannot determine call/fold" is the required honest answer
-            # when the exact combo is absent.  It is an epistemic boundary,
-            # not a strategy recommendation.  A sentence that also assigns a
-            # percentage remains auditable and cannot hide behind a negation.
-            denial = re.search(
-                r"(?:無法|不能|不可|不足以|沒有足夠|資料不足|無可靠)"
-                r"[^。；\n]{0,36}(?:判定|宣稱|下結論|套用|替代|策略|strategy|"
-                r"call|fold|跟注|棄牌|下注|加注)",
-                sentence,
-                re.I,
-            )
-            if denial and not re.search(r"\d+(?:\.\d+)?%", sentence):
-                continue
-            if re.search(
-                r"(?:solver|GTO|策略|應該|應以|不該|主要|高頻|低頻|純|\d+(?:\.\d+)?%)"
-                r"[^。；\n]{0,36}(?:跟注|棄牌|下注|加注|call|fold|raise|bet|"
-                r"all[- ]?in|shove)|"
-                r"(?:跟注|棄牌|下注|加注|call|fold|raise|bet|all[- ]?in|shove)"
-                r"[^。；\n]{0,24}(?:\d+(?:\.\d+)?%|主要|高頻|低頻|純)",
-                sentence,
-                re.I,
-            ):
-                exact_strategy_claim = True
-                break
-        combo_in_strategy = re.search(
-            re.escape(hero_combo) +
-            r"(?:[^\n]{0,320}(?:solver 動作|exact-combo 分配|策略\s*:)|"
-            r"[^\n]{0,320}\n[^\n]{0,180}(?:solver 動作|exact-combo 分配|策略\s*:))",
-            normalized_strategy_evidence,
-            re.I,
-        )
-        if exact_strategy_claim and not combo_in_strategy:
-            violations.append("exact combo action inferred from hand-class or non-strategy evidence")
-
-        exact_unavailable_pattern = (
-            re.escape(hero_combo)
-            + r"[^\n]{0,180}(?:頻率近 0|此線極少出現)|"
-            + re.escape(hero_combo)
-            + r"[^\n]{0,180}\n[^\n]{0,160}Exact combo"
-              r"[^\n]{0,120}(?:沒有可用|不可用)"
-        )
-        exact_unavailable = re.search(
-            exact_unavailable_pattern,
-            normalized_strategy_evidence,
-            re.I,
-        )
-        if exact_unavailable:
-            for sentence in re.split(r"[。！？\n]", normalized_answer):
-                if not re.search(
-                    r"(?:實戰|你的|你選擇|Hero)?[^。；\n]{0,24}"
-                    r"(?:call|fold|raise|bet|all[- ]?in|跟注|棄牌|加注|下注|全下)"
-                    r"[^。；\n]{0,24}(?:合理|正確|可接受|符合|偏離|錯誤)|"
-                    r"(?:合理|正確|可接受|符合|偏離|錯誤)[^。；\n]{0,24}"
-                    r"(?:call|fold|raise|bet|all[- ]?in|跟注|棄牌|加注|下注|全下)",
-                    sentence,
-                    re.I,
-                ):
-                    continue
-                if re.search(
-                    r"(?:無法|不能|不可|不足以|無可靠)[^。；\n]{0,36}"
-                    r"(?:判定|宣稱|當成|視為)",
-                    sentence,
-                    re.I,
-                ):
-                    continue
-                violations.append("unsupported action evaluation at unavailable exact combo")
-                break
-
-    # Bind a hand-class action claim to evidence local to that class.  Global
-    # node totals are numerically valid, so a flat number whitelist cannot
-    # catch a narrator relabelling "whole range Call 91.6%" as "A8s Call
-    # 91.6%".  Search only from the class line forward inside the SAME tool
-    # item; this permits ordinary class-detail output and fold-equity examples
-    # while preventing cross-section joins.
-    action_aliases = {
-        "call": (r"\bcall\b", r"跟注"),
-        "limp": (r"\blimp\b",),
-        "fold": (r"\bfold\b", r"棄牌"),
-        "raise": (r"\braise\b", r"加注", r"all[- ]?in", r"全下"),
-        "bet": (r"\bbet\b", r"下注"),
-        "check": (r"\bcheck\b", r"過牌"),
-    }
-    try:
-        from src.coach import facts as coach_facts
-
-        for sentence in re.split(r"[。！？\n]", normalized_answer):
-            claimed_actions = {
-                name for name, aliases in action_aliases.items()
-                if any(re.search(alias, sentence, re.I) for alias in aliases)
-            }
-            if not claimed_actions:
-                continue
-            class_tokens = {
-                token for token in coach_facts.extract_combo_tokens(sentence)
-                if re.fullmatch(r"[2-9TJQKA]{2}[so]?", token, re.I)
-            }
-            if not class_tokens:
-                continue
-            pure_denial = re.search(
-                r"(?:無法|不能|不可|不足以|沒有足夠|資料不足|無可靠)",
-                sentence,
-                re.I,
-            ) and not re.search(
-                r"(?:摘要|平均|顯示|多數|主要|高頻|低頻|應該|應以|"
-                r"solver[^。；\n]{0,20}(?:call|fold|raise|bet|check|跟注|棄牌|加注|下注|過牌))",
-                sentence,
-                re.I,
-            )
-            if pure_denial and not re.search(r"\d+(?:\.\d+)?%", sentence):
-                continue
-            claimed_pcts = [
-                float(value) for value in re.findall(r"(\d+(?:\.\d+)?)%", sentence)
-            ]
-            for token in class_tokens:
-                local_windows = []
-                for item in bundle.items:
-                    if item.source not in STRATEGY_TOOLS or item.status != "ok":
-                        continue
-                    normalized_lines = [normalize_emoji_cards(line) for line in item.facts]
-                    for index, line in enumerate(normalized_lines):
-                        if token.lower() in line.lower():
-                            local_windows.append("\n".join(normalized_lines[index:index + 9]))
-                supported = False
-                for window in local_windows:
-                    if not all(
-                        any(re.search(alias, window, re.I) for alias in action_aliases[action])
-                        for action in claimed_actions
-                    ):
-                        continue
-                    local_numbers = _evidence_numbers(window)
-                    if claimed_pcts and any(
-                        all(abs(value - allowed) > 1.0 for allowed in local_numbers)
-                        for value in claimed_pcts
-                    ):
-                        continue
-                    supported = True
-                    break
-                if not supported:
-                    violations.append(
-                        f"hand-class action attributed from node totals: {token}"
-                    )
-    except Exception:
-        pass
-
-    if any(
-        re.search(
-            r"(?:equity|percentile|勝率|range\s*(?:頂端|頂部)|範圍(?:頂端|頂部))"
-            r"[^。\n]{0,96}(?:因此|所以|故|代表|意味)[^。\n]{0,36}"
-            r"(?:下注|加注|bet|raise|all[- ]?in|shove)|"
-            r"(?:因為|由於)[^。；\n]{0,24}"
-            r"(?:equity|percentile|勝率|range\s*(?:頂端|頂部)|範圍(?:頂端|頂部))"
-            r"[^。；\n]{0,28}(?:下注|加注|bet|raise|all[- ]?in|shove)",
-            sentence,
-            re.I,
-        )
-        for sentence in re.split(r"[。！？\n]", normalized_answer)
-    ):
-        violations.append("raw equity used to choose aggressive action")
-
-    # Unconditional category ownership cannot silently become an
-    # action-conditioned range-construction claim.  The deterministic causal
-    # card explicitly opts in when strong-end thickness or size construction
-    # has actually been measured for this explanation.
-    category_action_causal = re.search(
-        r"(?:較多|更多)[^。；\n]{0,24}"
-        r"(?:set|三條|同花|順子|兩對|強牌)[^。；\n]{0,32}"
-        r"(?:因此|所以|讓|支撐|使得)[^。；\n]{0,32}"
-        r"(?:下注|加注|bet|raise|bluff|詐唬)",
-        normalized_answer,
-        re.I,
-    )
-    supports_category_causality = (
-        "次要機制：range 頂端與強端的厚度" in normalized_evidence
-        or "size construction" in evidence
-        or "策略分佈" in normalized_evidence
-    )
-    if category_action_causal and not supports_category_causality:
-        violations.append("unconditioned range category used as action cause")
-
-    if re.search(
-        r"(?:保留|誘導|引誘)[^。；\n]{0,24}(?:對手|下注|bet|bluff|詐唬|range|範圍)|"
-        r"(?:控制底池|pot control)",
-        normalized_answer,
-        re.I,
-    ):
-        violations.append("unsupported induced-action explanation")
-
-    if re.search(
-        r"(?:不想|不願|不敢|不能承受|怕)[^。；\n]{0,24}"
-        r"(?:下注|加注|bet|raise|跟注|call)[^。；\n]{0,24}(?:棄牌|fold)|"
-        r"(?:棄牌|fold)[^。；\n]{0,24}(?:不想|不願|不敢|不能承受|怕)",
-        normalized_answer,
-        re.I,
-    ):
-        violations.append("mixed strategy personalized as player preference")
-
-    action_line_labels = {
-        "check-raise": r"check[- ]?raise|過牌加注",
-        "c-bet": r"\bc[- ]?bet\b|持續下注",
-        "donk bet": r"\bdonk(?:\s+bet)?\b|領打",
-        "probe": r"\bprobe(?:\s+bet)?\b|探測下注",
-    }
-    for label, pattern in action_line_labels.items():
-        if re.search(pattern, normalized_answer, re.I) and not re.search(
-            pattern, normalized_evidence, re.I,
-        ):
-            violations.append(f"unsupported action-line label: {label}")
-
-    for match in re.finditer(
-        r"facing_villain_action=(bet|raise)_to_(\d+(?:\.\d+)?)bb",
-        current_hand_text,
-        re.I,
-    ):
-        kind, size = match.group(1).lower(), match.group(2)
-        if kind == "bet":
-            wrong = rf"(?:加注(?:至|到)?|raise(?:\s+to)?)\s*{re.escape(size)}\s*(?:bb)?"
-        else:
-            wrong = rf"(?:下注|bet)\s*{re.escape(size)}\s*(?:bb)?"
-        if re.search(wrong, normalized_answer, re.I):
-            violations.append(
-                f"facing action semantics mismatch: expected {kind} to {size}bb"
-            )
-
-    # Removal scores rank bluff candidates but do not identify *what* a Hero
-    # card blocks. Combining a generic blocker fact with a separate flush/set
-    # category elsewhere is exactly the H3818-style false causal join.
-    for sentence in re.split(r"[。！？\n]", answer_lower):
-        if re.search(
-            r"(?:blocks?|blocking|阻斷(?:了|到)?|移除(?:了|到)?)"
-            r"[^，；。]{0,24}(?:同花|順子|straight|flush|\bset\b|兩對|two pair|"
-            r"nuts?|跟注範圍|call range|[2-9tjqka]{2,4}[so]?)",
-            sentence,
-            re.I,
-        ):
-            violations.append("unsupported blocker target")
-            break
-
-    for term in sorted(_CATEGORY_TERMS | _SENSITIVE_TERMS):
-        aliases = _TERM_EVIDENCE_ALIASES.get(term, {term})
-        if term in answer_lower and not any(alias in evidence for alias in aliases):
-            violations.append(f"unsupported term: {term}")
-
-    return EvidenceAudit(ok=not violations, violations=violations)
+    # A missing exact combo can supply range facts but no verdict on Hero's play.
+    if re.search(r"Exact combo[^。\n]*(?:沒有可用|不可用)", normalized_strategy_evidence, re.I):
+        if re.search(r"(?:這手|Hero|實戰)[^。\n]{0,24}(?:打對|打錯|正確|錯誤)", normalized_answer, re.I):
+            violations.append("unavailable exact combo")
+    return Verdict(ok=not violations, violations=violations)
 
 
 def render_safe_fallback(bundle: EvidenceBundle) -> str:

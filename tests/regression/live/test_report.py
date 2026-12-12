@@ -1,10 +1,16 @@
 import asyncio
 import json
+import sqlite3
 from datetime import datetime, timezone
 from unittest.mock import ANY, AsyncMock
 
-from src.live import flow as live_flow
 import pytest
+
+from scripts import live_flow as cli
+from src.gtow import solution_url as gtow_solution_url
+from src.ledger.spot_taxonomy import walk_spots_from_parsed
+from src.live import flow as live_flow
+from src.live import grading
 from src.live.parser import parse_block
 from src.live.report import (
     PER_PAGE,
@@ -64,8 +70,6 @@ def test_recent_session_reopens_at_first_page_and_tracks_new_message(callback):
 
 
 def test_page_navigation_does_not_overwrite_a_concurrent_hand_correction(callback):
-    import sqlite3
-
     bot, update, _, click = callback
     stale = _mk_result(PER_PAGE + 1)
     live_flow.load_session.return_value = {"id": 42, "chat_id": 99, "result": stale}
@@ -126,8 +130,6 @@ def test_live_report_uses_compact_pot_labels_and_hides_unopened():
 def test_live_9max_utg_call_uses_8max_approx_without_false_checkmark(monkeypatch):
     """Session 20 Hand 8: UTG9 -> UTG is the intended 8-max approximation,
     but ATo call at 0% with no action EV must never render as a standard hand."""
-    from src.gtow import solution_url as gtow_solution_url
-
     monkeypatch.setattr(gtow_solution_url, "build_last_hero_hand_url",
                         lambda *_args, **_kwargs: None)
     monkeypatch.setattr(live_flow, "grade_hand_with_escalation", lambda _hand: ({
@@ -136,7 +138,7 @@ def test_live_9max_utg_call_uses_8max_approx_without_false_checkmark(monkeypatch
             "gto_action": "F", "gto_action_label": "Fold", "gto_freq": 1.0,
             "all_freqs": {"F": 1.0},
         },
-    }, set(), {"attempted": False}))
+    }, {}))
 
     result = live_flow.process_batch(
         "Eff 27bb utg9 r2 hero +1 call ATo",
@@ -174,8 +176,6 @@ def test_live_report_displays_hand_classes_without_exact_suits():
 def test_live_report_uses_actual_river_bet_not_solver_bucket():
     """The solver may grade an off-tree 10bb bet through its 12.5bb bucket,
     but the report must echo the player's real action, never rewrite history."""
-    from src.ledger.spot_taxonomy import walk_spots_from_parsed
-
     raw = """Eff 35bb Hj raise hero bb call Kc8c
 
 9cQcTs x b1.5 call
@@ -217,7 +217,7 @@ def test_raw_preflop_keeps_hj_continuation_call():
     raw = "Eff 40bb Lj raise hj call hero co raise 7bb jj Lj fold hj call\n752r x b10 fold"
     hand = parse_block(raw)
     assert hand["preflop_actions"] == "F-F-R2-C-R7-F-F-F-F-C"
-    assert live_flow.find_ghost(hand) is None
+    assert grading.find_ghost(hand) is None
 
 
 def test_page_split():
@@ -402,7 +402,6 @@ def test_live_json_out_retains_dec_rows_and_still_renders(tmp_path, monkeypatch)
     path = tmp_path / "report.json"
     monkeypatch.setattr(live_flow, "process_batch", lambda *_: result)
     monkeypatch.setattr("sys.argv", ["live_flow", "--text", "hand", "--dry-run", "--json-out", str(path)])
-    from scripts import live_flow as cli
     asyncio.run(cli.main())
     payload = json.loads(path.read_text())
 

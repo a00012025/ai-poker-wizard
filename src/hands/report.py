@@ -2,7 +2,7 @@
 
 from src.hands.card_display import cards_to_emoji
 from src.solver.gto_formatter import (
-    _action_label_short, _compact_frequencies, combo_index_for_hand, ev_loss_detail,
+    _action_label, _compact_frequencies, combo_index_for_hand, ev_loss_detail,
     format_ev_comparison, format_ev_magnitude, format_full_spot,
     format_range_by_action, format_spot_compact,
 )
@@ -61,7 +61,7 @@ def _taken_action_label(code, solution, spot):
     if code not in actions:
         return code
     if code in ("X", "F", "C"):
-        return _action_label_short(code, solution, spot["street"])
+        return _action_label(code, solution, compact_street=spot["street"])
     action = actions[code]
     if action.get("allin"):
         return "all-in"
@@ -164,7 +164,7 @@ def _verdict(spot, solution, hand, position, combo_idx, zero_reach):
     if facing_jam:
         freqs = _collapse_allin_into_call(freqs, solution)
     top = max(freqs, key=freqs.get, default=None)
-    label = _action_label_short(top, solution, spot["street"]) if top and top != code else ""
+    label = _action_label(top, solution, compact_street=spot["street"]) if top and top != code else ""
     hint = f" (GTO建議 {label})" if label else ""
     preflop = spot["street"] == "preflop"
     detail = None if facing_jam else ev_loss_detail(

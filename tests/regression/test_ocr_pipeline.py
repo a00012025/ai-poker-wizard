@@ -519,44 +519,6 @@ def _parse_image(monkeypatch, result, hand, expected_cards, *, tried_cards=False
     return parsed
 
 
-def test_cards_only_merge_selector_accepts_vlm_hidden_three_single_allin_raise():
-    """poker_session: VLM-corrected hidden-three all-in/raise tails can keep
-    OCR structure when OpenAI confirms hero cards unchanged.
-
-    TM5873873878/TM5875585050-like shapes were exact OCR abstains: the VLM
-    corrected seat structure, cards are high confidence, and the action tail
-    has one all-in plus one raise ending in a call.
-    """
-    from src.ocr import image_rules as image_hand_rules
-
-    ocr_result = {
-        "hand": {
-            "hero_hand": "AhAc",
-            "hero_position": "BB",
-            "preflop_actions": "F-F-F-F-F-C-R3-AI52-C",
-        },
-        "card_confidence": 0.999,
-        "confidence_parts": {
-            "pot_consistency": 1.0,
-            "player_tracking": 0.5,
-            "ocr_confidence": 0.0,
-        },
-        "diagnostics": {
-            "vlm_recheck_outcome": "corrected",
-            "preflop_entries_count": 9,
-            "preflop_entries_pre_collapse_count": 16,
-            "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-            "street_entries_pre_collapse_count": {
-                "flop": 0,
-                "turn": 0,
-                "river": 3,
-            },
-        },
-    }
-
-    assert image_hand_rules.cards_only_merge_safe(ocr_result, "AhAc") == True
-
-
 @pytest.mark.parametrize("players", [8, 6, 2])
 def test_ocr_table_size_from_entry_count(players):
     from src.ocr.panel_entries import _estimate_table_size
@@ -786,3 +748,17 @@ def test_snapshot_l1_ocr(hand_id):
         return
     assert result.get("hand")
     assert not _compare_parse_fields(result["hand"], expected)
+
+
+def test_cards_only_cannot_repair_too_few_actions():
+    from src.ocr.image_rules import cards_only_merge_safe
+
+    result = {
+        "hand": {"hero_hand": "AsQd", "hero_position": "CO", "preflop_actions": "F-F"},
+        "card_confidence": 1.0,
+        "diagnostics": {
+            "preflop_physics_issues": ["too_few_initial_actions"],
+            "preflop_forced_collapse_repairs": ["stale"],
+        },
+    }
+    assert not cards_only_merge_safe(result, "AsQh")

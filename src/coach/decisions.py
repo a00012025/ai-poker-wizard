@@ -342,7 +342,7 @@ def postflop_decision(
 
     range_plan = ranges.range_plan(solution)
     action_contract = ranges.action_contract(actions, range_plan)
-    node_context = ranges.node_context(solution, spot, hero, villain)
+    node_context = ranges.node_context(solution, hero, villain)
     combo_equity = ranges.combo_equity(hero_pi, combo_idx)
     evidence = ranges.range_evidence(hero, villain, hero_pi, villain_pi)
     range_structure = ranges.range_structure(hero, villain, hero_pi, villain_pi)
@@ -371,24 +371,16 @@ def postflop_decision(
         solution, villain, villain_pi, made_category, defense_price,
     )
     draw_aggression = ranges.draw_aggression_story(
-        made_category, hand_truth, combo_equity, preferred, action_contract,
+        made_category, live_draws, combo_equity, preferred, action_contract,
     )
     equity_denial = ranges.equity_denial_story(
-        solution, villain_pi, node_context, made_category, preferred,
+        villain_pi, node_context, made_category, preferred,
     )
     size_choice = ranges.size_choice_story(
         solution, hero_pi, hero_hand, made_category, actual, preferred,
     )
     mix_strategy = ranges.mix_strategy_story(actions, actual, preferred, ev_loss)
     aggressive_branch = responses.aggressive_branch_action(actions, actual, preferred)
-    aggressive_branch_is_actual = bool(
-        actual and aggressive_branch
-        and actual.get("code") == aggressive_branch.get("code")
-    )
-    aggressive_branch_is_preferred = bool(
-        aggressive_branch
-        and preferred.get("code") == aggressive_branch.get("code")
-    )
     action_range_profile = responses.action_range_profile(
         solution, hero_pi, (aggressive_branch or {}).get("code"),
     )
@@ -406,12 +398,10 @@ def postflop_decision(
             "range_band": band,
             "made_hand": made_category,
             "made_hand_label": ranges.MADE_ZH.get(made_category, made_category or "未知牌型"),
-            "draw": draw_category,
             "draw_label": ranges.DRAW_ZH.get(draw_category, draw_category or "聽牌狀態未知"),
             "live_draws": live_draws,
             "draw_summary": draw_summary,
             "combo_equity": combo_equity,
-            "deterministic_hand": hand_truth,
         },
         "actual_action": actual,
         "preferred_action": preferred,
@@ -433,8 +423,6 @@ def postflop_decision(
         "size_choice": size_choice,
         "mix_strategy": mix_strategy,
         "aggressive_branch": aggressive_branch,
-        "aggressive_branch_is_actual": aggressive_branch_is_actual,
-        "aggressive_branch_is_preferred": aggressive_branch_is_preferred,
         "action_range_profile": action_range_profile,
         "facing_action_range": facing_action_range,
         "allin_calling_math": allin_calling_math,
@@ -557,13 +545,6 @@ def render_decision_evidence(decision: dict | None) -> list[str]:
             f"  Action range：{profile['action_label']} 是 {profile['shape_label']}；"
             f"{profile['interpretation']}"
         )
-    if decision.get("aggression_job"):
-        lines.append(
-            f"  Action job：{decision['aggression_job']['interpretation']}"
-        )
-    if decision.get("check_story"):
-        lines.append(f"  Check job：{decision['check_story']['interpretation']}")
-
     blocker = decision.get("blocker")
     if blocker:
         lines.append(

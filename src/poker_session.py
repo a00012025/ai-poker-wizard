@@ -18,18 +18,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List
 
-# Per-request correlation ID. Set at each entry point (send_message /
-# send_image_message); ContextVar auto-propagates through asyncio tasks so
-# every log line, tool call, and fire-and-forget task within the same request
-# carries the same id — even under concurrent traffic.
-request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
-    "request_id", default="-"
-)
-
-
-def new_request_id() -> str:
-    """Generate a short request id (8 hex chars)."""
-    return uuid.uuid4().hex[:8]
+request_id_var = contextvars.ContextVar("request_id", default="-")
 
 
 class _RequestIdFilter(logging.Filter):
@@ -51,14 +40,14 @@ from src.coach.prompts import (
 )
 from src.hands.card_display import cards_to_emoji
 from src.hands.description import describe_hand
-from src.coach.followups import extract_followups
+from src.coach.session_tools import build_workflow, _notify
 from src.coach.initial import verified_answer
-from src.coach.runtime import ChatWorkflow, WorkflowDeps, hand_tool_args
+from src.coach.runtime import hand_tool_args
 from src.coach.tools import coach_tool_specs
 from src.solver.tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
-from src.coach import context as coach_context, mcp as coach_mcp, data_tools as coach_data_tools
+from src.coach import context as coach_context, mcp as coach_mcp
 from src.hands import parsing as hand_parsing
-from src.solver import icm_range, queries as solver_queries
+from src.solver import icm_range
 from src.openai_parse_provider import OpenAIParseProvider, accumulate_usage, read_image_json, response_json
 
 
@@ -100,24 +89,12 @@ class PokerSession:
             fmt = logging.Formatter(
                 "%(asctime)s [%(levelname)s] [req=%(request_id)s] %(message)s"
             )
-            req_filter = _RequestIdFilter()
-
-            file_handler = logging.FileHandler(
-                _LOG_DIR / "poker_session.log", encoding="utf-8"
-            )
-            file_handler.setFormatter(fmt)
-            file_handler.addFilter(req_filter)
-            self._logger.addHandler(file_handler)
-
-            # Mirror to stdout so `docker logs` shows tool calls without
-            # shelling into the container.
-            stream_handler = logging.StreamHandler(sys.stdout)
-            stream_handler.setFormatter(fmt)
-            stream_handler.addFilter(req_filter)
-            self._logger.addHandler(stream_handler)
-
+            file_handler = logging.FileHandler(_LOG_DIR / "poker_session.log", encoding="utf-8")
+            for handler in (file_handler, logging.StreamHandler(sys.stdout)):
+                handler.setFormatter(fmt)
+                handler.addFilter(_RequestIdFilter())
+                self._logger.addHandler(handler)
             self._logger.setLevel(logging.DEBUG)
-            # Don't propagate to root (avoid duplicate lines via bot.py's handler)
             self._logger.propagate = False
 
     async def aclose(self):
@@ -174,51 +151,24 @@ class PokerSession:
     async def _ensure_hand_context(
         self, chat_id: int, user_id: int | None = None, refresh_token: str | None = None
     ) -> bool:
-        """Rehydrate the in-memory follow-up context from the DB if missing.
-
-        ``self.hand_contexts`` lives only in process memory, so a bot
-        restart/deploy wipes every chat's "last analyzed hand".  A follow-up
-        that arrives after such a restart then has no hand to reference and the
-        coach replies "I need to know which hand" (H3515).
-
-        When no context is cached for the chat, look up the most recent
-        analysis snapshot, re-run ``analyze_hand_full`` to rebuild the full
-        context (street states, hero spots, cached solutions) and cache it.
-        Returns True if a context is available afterwards.
-
-        Best-effort: needs the DB + the user's GTO token; any failure leaves
-        the context empty (caller falls back to the existing no-context path).
-        """
+        """Restore a missing hand from its snapshot after restart (H3515)."""
         if self.hand_contexts.get(chat_id) is not None:
             return True
         if not self.db or not refresh_token:
             return False
         try:
             last = await self.db.get_last_hand(chat_id)
-        except Exception as e:
-            self._logger.warning(f"[chat={chat_id}] get_last_hand failed: {e}")
-            return False
-        if not last:
-            return False
-        hand_json = last["hand"]
-        hand_id = last.get("hand_id")
-        try:
+            if not last:
+                return False
             context = await self.analyze_parsed_hand(
-                chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
+                chat_id, last["hand"], user_id=user_id, refresh_token=refresh_token
             )
-        except Exception as e:
-            self._logger.warning(
-                f"[chat={chat_id}] rehydrate analyze_hand_full failed "
-                f"({hand_id}): {e}"
-            )
+            if hand_id := last.get("hand_id"):
+                context["hand_id"] = self.last_hand_ids[chat_id] = hand_id
+            return True
+        except Exception:
+            self._logger.warning("[chat=%s] Failed to restore hand", chat_id, exc_info=True)
             return False
-        if hand_id:
-            context["hand_id"] = self.last_hand_ids[chat_id] = hand_id
-        self._logger.info(
-            f"[chat={chat_id}] Rehydrated hand context from DB "
-            f"({hand_id}) after missing in-memory state"
-        )
-        return True
 
     async def analyze_parsed_hand(
         self,
@@ -255,32 +205,8 @@ class PokerSession:
         self.pending_images.pop(chat_id, None)
         return context
 
-    async def coach_parsed_hand(
-        self,
-        chat_id: int,
-        context: dict,
-        *,
-        hand_description: str,
-        user_text: str,
-        source_instruction: str,
-        on_status=None,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-        usage_acc: dict | None = None,
-        disable_tools: bool = False,
-    ) -> str:
-        answer = await self._evidence_workflow().coach_hand(
-            chat_id,
-            context,
-            hand_description=hand_description,
-            user_text=user_text,
-            source_instruction=source_instruction,
-            on_status=on_status,
-            user_id=user_id,
-            refresh_token=refresh_token,
-            usage_acc=usage_acc,
-            disable_tools=disable_tools,
-        )
+    async def coach_parsed_hand(self, chat_id: int, context: dict, **options) -> str:
+        answer = await self._evidence_workflow().coach_hand(chat_id, context, **options)
         hand = context.get("original_hand") or context.get("hand") or {}
         if answer and context.get("solution_size") and supports_single_size(hand):
             note = context.get("single_stack_note")
@@ -371,9 +297,7 @@ class PokerSession:
         if hand_id:
             summary = f"📋 `{hand_id}`\n\n{summary}"
         try:
-            result = callback(summary)
-            if asyncio.iscoroutine(result):
-                await result
+            await _notify(callback, summary)
             self._logger.info(
                 f"[chat={chat_id}] GTO summary sent at {time.time() - started_at:.1f}s"
             )
@@ -400,17 +324,14 @@ class PokerSession:
         force_followup: bool = False,
     ) -> str:
         """Parse a new hand or continue the conversation. Button intent is authoritative."""
-        request_id_var.set(new_request_id())
+        request_id_var.set(uuid.uuid4().hex[:8])
         t0 = time.time()
         self._logger.info(f"[chat={chat_id}] User: {user_text[:300]}")
         usage_acc = {}
         solution_size = hand_parsing.requested_solution_size(user_text)
 
-        async def _status(msg: str):
-            if on_status:
-                r = on_status(msg)
-                if asyncio.iscoroutine(r):
-                    await r
+        async def _status(msg):
+            await _notify(on_status, msg)
 
         async def _answer_followup() -> str:
             if chat_id not in self.hand_contexts:
@@ -479,10 +400,7 @@ class PokerSession:
                 await self._ensure_hand_context(chat_id, user_id, refresh_token)
 
             await _status("解析手牌中...")
-            hand_json = await asyncio.wait_for(
-                self._parse_hand(chat_id, user_text, usage_acc=usage_acc),
-                timeout=60,
-            )
+            hand_json = await self._parse_hand(chat_id, user_text, usage_acc=usage_acc)
             if hand_json:
                 hand_json = await self._reparse_if_rules_invalid(
                     chat_id, user_text, hand_json, usage_acc
@@ -520,7 +438,7 @@ class PokerSession:
         refresh_token: str | None = None,
     ) -> str:
         """Parse a screenshot or route its caption to the follow-up coach."""
-        request_id_var.set(new_request_id())
+        request_id_var.set(uuid.uuid4().hex[:8])
         t0 = time.time()
         self._logger.info(
             f"[chat={chat_id}] Image message ({len(image_bytes)} bytes), "
@@ -680,28 +598,12 @@ class PokerSession:
         usage_acc: dict | None = None,
         feedback_hint: str = "",
     ) -> dict | None:
-        """Parse user's natural language into hand JSON.
-
-        ``feedback_hint`` (rules-validator Channel B) appends a precise
-        correction note when re-parsing a hand whose first parse broke the rules.
-        """
-        structured_icm = hand_parsing.parse_structured_icm_range_query(user_text)
-        if structured_icm and not feedback_hint:
-            self._logger.info(
-                f"[chat={chat_id}] Parsed structured ICM range query: "
-                f"{json.dumps(structured_icm, ensure_ascii=False)}"
-            )
-            return structured_icm
-
-        # If there's already a hand context and the text doesn't look like a new
-        # hand description, skip parsing to prevent follow-up questions from being
-        # hallucinated into fake hands by the LLM parser.
-        if chat_id in self.hand_contexts and not hand_parsing.text_looks_like_hand(user_text):
-            self._logger.debug(
-                f"[chat={chat_id}] Skipping parse: existing context + "
-                f"text doesn't look like a new hand"
-            )
-            return None
+        """A validation retry bypasses shortcuts so the parser sees its correction."""
+        if not feedback_hint:
+            if structured := hand_parsing.parse_structured_icm_range_query(user_text):
+                return structured
+            if chat_id in self.hand_contexts and not hand_parsing.text_looks_like_hand(user_text):
+                return None
 
         prompt = f"{PARSE_PROMPT}\n\n用戶訊息：\n{user_text}"
         if feedback_hint:
@@ -719,9 +621,6 @@ class PokerSession:
         if usage_acc is not None:
             accumulate_usage(usage_acc, response)
 
-        text = response.output_text or ""
-        self._logger.debug(f"[chat={chat_id}] Parse response:\n{text}")
-
         try:
             hand = response_json(response, self._logger).get("hand")
             return hand_parsing.restore_text_hand(hand, user_text, chat_id, self._logger)
@@ -732,16 +631,9 @@ class PokerSession:
     async def _reparse_if_rules_invalid(
         self, chat_id: int, user_text: str, hand_json: dict, usage_acc: dict | None
     ) -> dict:
-        """Rules-validator Channel B: one re-parse if the text parse breaks the rules.
+        """Allow one correction and keep the original unless the retry is valid."""
+        from src.hands.validator import validate_hand, to_parser_feedback
 
-        Feeds the precise violation (street + orphan-call/act-after-fold/...) back
-        to OpenAI and re-reads the action order.  Keeps whichever parse the rules
-        accept; falls back to the original if the retry doesn't improve.
-        """
-        try:
-            from src.hands.validator import validate_hand, to_parser_feedback
-        except Exception:
-            return hand_json
         report = validate_hand(hand_json)
         if report.ok:
             return hand_json
@@ -751,11 +643,8 @@ class PokerSession:
             f"{[i.code for i in report.hard]}"
         )
         try:
-            retry = await asyncio.wait_for(
-                self._parse_hand(
-                    chat_id, user_text, usage_acc=usage_acc, feedback_hint=feedback
-                ),
-                timeout=60,
+            retry = await self._parse_hand(
+                chat_id, user_text, usage_acc=usage_acc, feedback_hint=feedback
             )
         except Exception as e:
             self._logger.warning(f"[chat={chat_id}] Channel-B re-parse failed: {e}")
@@ -766,62 +655,25 @@ class PokerSession:
         return hand_json
 
     async def _run_followup_chat(self, chat_id: int, user_text: str, **kwargs) -> str:
-        """Bound a complete follow-up, including every tool-call round.
-
-        Individual model calls already time out, but a multi-round tool loop
-        could otherwise hold a bot handler for many minutes.  Cancellation
-        propagates into the active async request so the Telegram error path can
-        remove the stale status message and accept the next update.
-        """
+        """Cap the entire follow-up across all model and tool calls."""
         return await asyncio.wait_for(
             self._chat(chat_id, user_text, **kwargs),
             timeout=_FOLLOWUP_TIMEOUT_SECONDS,
         )
 
-    async def _chat(
-        self,
-        chat_id: int,
-        user_text: str,
-        on_status: Callable[[str], Any] | None = None,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-        usage_acc: dict | None = None,
-    ) -> str:
-        """Run a follow-up through the evidence-first OpenAI coach."""
+    async def _chat(self, chat_id: int, user_text: str, **options) -> str:
         if getattr(self, "_openai_coach_client", None) is None:
-            self._logger.error(
-                "[chat=%s] OpenAI coach client is unavailable",
-                chat_id,
-            )
             return (
                 "目前未設定 GPT 教練模型；我不會改用另一個模型猜測 "
                 "range、頻率或 EV。"
             )
-        self._logger.debug(
-            "[chat=%s] Evidence-first follow-up (model=%s): %s",
-            chat_id,
-            self.coach_narrator_model,
-            user_text[:300],
-        )
         try:
             return await self._evidence_workflow().run(
-                chat_id,
-                user_text,
-                on_status=on_status,
-                user_id=user_id,
-                refresh_token=refresh_token,
-                usage_acc=usage_acc,
-                request_id=request_id_var.get(),
+                chat_id, user_text, **options, request_id=request_id_var.get(),
                 tool_specs=coach_tool_specs(bool(getattr(self, "db", None))),
             )
-        except Exception as exc:
-            self._logger.error(
-                "[chat=%s] OpenAI evidence coach failed without unsafe model "
-                "fallback: %s",
-                chat_id,
-                exc,
-                exc_info=True,
-            )
+        except Exception:
+            self._logger.exception("[chat=%s] Evidence coach failed", chat_id)
             return (
                 "目前教練模型暫時無法完成查詢；我不會在沒有驗證資料時猜測 "
                 "range、頻率或 EV，請稍後再試。"
@@ -840,14 +692,10 @@ class PokerSession:
         """Persist only verified user-visible turns, never drafts/tool chatter."""
         if not hasattr(self, "histories"):
             self.histories = {}
-        history = list(self.histories.get(chat_id, []))
-        history.append(SimpleNamespace(
-            role="user", parts=[SimpleNamespace(text=user_text)]
-        ))
-        history.append(SimpleNamespace(
-            role="model", parts=[SimpleNamespace(text=answer)]
-        ))
-        self.histories[chat_id] = history[-20:]
+        history = self.histories.setdefault(chat_id, [])
+        for role, text in (("user", user_text), ("model", answer)):
+            history.append(SimpleNamespace(role=role, parts=[SimpleNamespace(text=text)]))
+        del history[:-20]
 
     def history_checkpoint(self, chat_id: int) -> tuple[Any, ...]:
         """Snapshot accepted history before an adapter starts delivery."""
@@ -918,116 +766,10 @@ class PokerSession:
             ctx["_followup_node_street"] = node_street
         return facts.render()
 
-    async def _execute_coach_tool(
-        self,
-        chat_id: int,
-        user_text: str,
-        name: str,
-        args: dict,
-        *,
-        on_status=None,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-    ) -> str:
-        """Central execution boundary shared by every GPT coaching tool."""
-
-        async def _status(message: str):
-            if on_status:
-                result = on_status(message)
-                if asyncio.iscoroutine(result):
-                    await result
-
-        if name == "lookup_hand":
-            await _status("查詢手牌歷史...")
-            return await coach_data_tools.lookup_hand(self.db, chat_id, args)
-        if name == "evaluate_hand":
-            await _status("判斷牌型...")
-            return await asyncio.to_thread(
-                coach_data_tools.evaluate_hand, self.hand_contexts.get(chat_id), args,
-            )
-        if name in ("get_training_plan", "get_progress"):
-            await _status("查詢訓練數據...")
-            return await coach_data_tools.query_training(self.db, chat_id, name, args)
-        if name in ("query_ledger_summary", "query_ledger_hands"):
-            await _status("查詢帳本...")
-            return await coach_data_tools.query_ledger(self.db, name, args)
-
-        street = args.get("street", "")
-        position = args.get("position", "")
-        desc = f"查詢 {position} {street}".strip() or "查詢 solver"
-        await _status(desc + "...")
-
-        def _run_solver_tool():
-            self._setup_user_token(user_id, refresh_token)
-            try:
-                if name == "query_coach_facts":
-                    return self._execute_query_coach_facts(chat_id, user_text, args)
-                if name == "query_next_actions":
-                    return solver_queries.query_next_actions(self.hand_contexts.get(chat_id), args)
-                if name == "query_gto":
-                    return solver_queries.query_gto(
-                        self.hand_contexts.get(chat_id), args,
-                        queue_chart=lambda sol, pos: self._queue_query_range_chart(chat_id, sol, pos),
-                    )
-                return f"未知工具：{name}"
-            finally:
-                self._clear_user_token()
-
-        return await asyncio.to_thread(_run_solver_tool)
-
-    def _clear_followup_node_street(self, chat_id: int) -> None:
-        context = self.hand_contexts.get(chat_id)
-        if context is not None:
-            context.pop("_followup_node_street", None)
-
-    def _record_coach_tool_call(self, *, chat_id: int, **payload) -> None:
-        db = getattr(self, "db", None)
-        if not db:
-            return
-        asyncio.create_task(
-            db.save_tool_call(
-                chat_id=chat_id,
-                hand_id=getattr(self, "last_hand_ids", {}).get(chat_id),
-                **payload,
-            )
-        )
-
-    def _evidence_workflow(self) -> ChatWorkflow:
-        workflow = getattr(self, "_chat_workflow", None)
-        if workflow is None:
-            workflow = ChatWorkflow(
-                WorkflowDeps(
-                    get_hand_context=lambda chat_id: self.hand_contexts.get(chat_id),
-                    clear_followup_node_street=self._clear_followup_node_street,
-                    build_evidence_context=lambda chat_id: coach_context.compact_evidence(
-                        self.hand_contexts.get(chat_id), getattr(self, "last_hand_ids", {}).get(chat_id, "unknown"),
-                    ),
-                    history_for_evidence=self._history_for_evidence,
-                    evaluate_hand=lambda chat_id, args: coach_data_tools.evaluate_hand(
-                        self.hand_contexts.get(chat_id), args,
-                    ),
-                    execute_tool=self._execute_coach_tool,
-                    model_response=self._openai_response,
-                    mcp_tools=coach_mcp.coach_tools,
-                    mcp_call=coach_mcp.call_tool,
-                    accept_history=self._append_accepted_history,
-                    record_tool_call=self._record_coach_tool_call,
-                    tool_status=coach_data_tools.tool_status,
-                    model=getattr(self, "coach_narrator_model", "gpt-6.3-astra"),
-                    max_tool_calls=getattr(self, "coach_max_tool_calls", 4),
-                    max_evidence_rounds=getattr(self, "coach_max_evidence_rounds", 2),
-                    reasoning=getattr(self, "coach_narrator_reasoning", "medium"),
-                    max_output_tokens=getattr(
-                        self, "coach_narrator_max_output_tokens", 6000
-                    ),
-                    logger=getattr(self, "_logger", logging.getLogger(__name__)),
-                    build_teaching_block=coach_context.initial_teaching_block,
-                    generate_initial=self._verified_initial_coaching,
-                    extract_followups=extract_followups,
-                )
-            )
-            self._chat_workflow = workflow
-        return workflow
+    def _evidence_workflow(self):
+        if not hasattr(self, "_chat_workflow"):
+            self._chat_workflow = build_workflow(self)
+        return self._chat_workflow
 
     async def _call_openai_narrator(
         self, prompt: str, system: str, usage_acc: dict | None = None,
@@ -1141,5 +883,5 @@ class PokerSession:
 
     def clear_session(self, chat_id: int) -> None:
         """Clear conversation history and hand context for a chat."""
-        self.histories.pop(chat_id, None)
-        self.hand_contexts.pop(chat_id, None)
+        for state in (self.histories, self.hand_contexts, self.pending_images, self.last_hand_ids):
+            state.pop(chat_id, None)

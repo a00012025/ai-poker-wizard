@@ -206,7 +206,7 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
 
 
 def test_queue_url_repair_resets_training_but_retains_remote_binding(postgres):
-    from scripts.audit_queue_granularity import _write_group
+    from src.training.queue_audit import _write_group
 
     async def exercise(conn):
         await conn.execute("""

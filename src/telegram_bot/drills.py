@@ -231,14 +231,10 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
     if not bot._is_owner(update):
         await bot._answer_callback_safely(query, "僅限 owner。", show_alert=True)
         return
-    batch = {
-        "drills:rfi": ("RFI", "RFI"),
-        "drills:bb_defend": ("BB Defend", "BB Defend"),
-    }.get(query.data)
-    if batch is None:
+    label = {"drills:rfi": "RFI", "drills:bb_defend": "BB Defend"}.get(query.data)
+    if label is None:
         await bot._answer_callback_safely(query, "不支援的 drill 類型。", show_alert=True)
         return
-    label, tag = batch
     if not (bot.db and bot.db.pool):
         await bot._answer_callback_safely(query, "資料庫未連線。", show_alert=True)
         return
@@ -250,10 +246,7 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
         if not refresh_token:
             await context.bot.send_message(chat_id, "請先使用 /settoken 綁定 GTO Wizard 帳號。")
             return
-        if query.data == "drills:rfi":
-            from src.training.rfi_drills import provision_rfi_drills
-        else:
-            from src.training.bb_defend_drills import provision_bb_defend_drills
+        from src.training.batch_drills import provision_drills
         from src.gtow.api import get_next_actions, get_spot_solution
         from src.training.drill_service import GTOWDrillClient
         client = GTOWDrillClient(user_id, refresh_token)
@@ -261,16 +254,9 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
         def provision():
             bot._setup_user_token(user_id, refresh_token)
             try:
-                ensure = lambda url, name: client.ensure_drill(url, name, tags=(tag,))
-                if query.data == "drills:rfi":
-                    return provision_rfi_drills(
-                        solution_loader=get_spot_solution,
-                        ensure_drill=ensure,
-                    )
-                return provision_bb_defend_drills(
-                    solution_loader=get_spot_solution,
-                    next_actions_loader=get_next_actions,
-                    ensure_drill=ensure,
+                return provision_drills(
+                    label, solution_loader=get_spot_solution, next_actions_loader=get_next_actions,
+                    ensure_drill=lambda url, name: client.ensure_drill(url, name, tags=(label,)),
                 )
             finally:
                 bot._clear_user_token()

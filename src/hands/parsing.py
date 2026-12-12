@@ -43,268 +43,95 @@ def restore_text_stacks(hand: dict, text: str) -> None:
     hand.update(_extract_live_icm_metadata(text, hand) or stacks)
 
 
-def parse_structured_icm_range_query(user_text: str) -> dict | None:
-    """Build ICM requests without letting the language model reorder stacks."""
-    text = user_text.strip()
-    low = text.lower()
+_SEAT = r"\b(utg\+?[12]|utg|lj|hj|co|btn|sb|bb)\b"
 
-    # A played, preflop-only live decision with an explicit hero hand is
-    # richer than the older range-query shortcut below: it may contain
-    # multiple raises, calls, and a later hero response.  Reuse the live
-    # deterministic action parser so those continuations are preserved
-    # instead of silently reducing the hand to one open plus one shove.
-    # Range-only requests (no hero hand) still use the legacy builder.
-    try:
-        from src.live.shorthand import parse_simple_preflop_block
 
-        played_hand = parse_simple_preflop_block(text)
-    except (ImportError, ValueError):
-        played_hand = None
-    if played_hand and played_hand.get("tournament_type") == "icm":
-        played_hand["no_hero_hand"] = False
-        return played_hand
+def _icm_actions(text, order, stacks, hero):
+    """Keep a played shove distinct from a list of options such as call/raise/all-in."""
+    from src.live.shorthand import _norm_pos
 
-    has_icm = (
-        "icm" in low
-        or "決賽桌" in text
-        or "final table" in low
-        or re.search(r"\b(?:ft[23]?|t[23])\b", low)
-    )
-    position_token = r"(?:utg\+?1|utg\+?2|utg|lj|hj|co|btn|sb|bb)"
-    named_stack_patterns = (
-        rf"\b({position_token})\b\s*(?:has|有|籌碼(?:量)?(?:是|為)?)?\s*(\d+(?:\.\d+)?)\s*bb\b",
-        rf"\b(\d+(?:\.\d+)?)\s*bb\b\s*({position_token})\b",
-    )
-    has_named_stacks = any(re.search(p, low, re.I) for p in named_stack_patterns)
-    has_stack = "stack" in low or "籌碼" in text or has_named_stacks
-    asks_range = (
-        "range" in low
-        or "範圍" in text
-        or "open" in low
-        or "raise" in low
-        or "all in" in low
-        or "all-in" in low
-        or "全下" in text
-    )
-    if not (has_icm and has_stack and asks_range):
-        return None
-
-    # Prefer the stack list immediately after "stack size"/"籌碼".
-    stack_match = re.search(
-        r"(?:stack(?:\s*size)?|籌碼(?:量|分佈|分布)?)[^\d]{0,20}"
-        r"(\d+(?:\.\d+)?(?:\s*[/,，、]\s*\d+(?:\.\d+)?){1,8})",
-        text,
-        re.I,
-    )
-    full_stacks = (
-        [float(x) for x in re.findall(r"\d+(?:\.\d+)?", stack_match.group(1))]
-        if stack_match
-        else None
-    )
-    if full_stacks is not None and not (2 <= len(full_stacks) <= 9):
-        return None
-
-    # "剩餘 7 人" means 7 players are seated only when the user says FT.
-    # A phrase like "ICM 30%" is tournament phase, not table size; default
-    # ordinary tournament decisions to the project's 8-max tree.
-    n_match = re.search(
-        r"(?:剩(?:餘|下)?|剩餘|剩下)?\s*(\d)\s*(?:人|players?)", text, re.I
-    )
-    players_at_table = (
-        int(n_match.group(1))
-        if n_match
-        else (len(full_stacks) if full_stacks else 8)
-    )
-    if full_stacks is not None and players_at_table != len(full_stacks):
-        players_at_table = len(full_stacks)
-
-    position_order = {
-        9: ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        8: ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        7: ["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        6: ["LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        5: ["HJ", "CO", "BTN", "SB", "BB"],
-        4: ["CO", "BTN", "SB", "BB"],
-        3: ["BTN", "SB", "BB"],
-        2: ["SB", "BB"],
-    }.get(players_at_table)
-    if not position_order:
-        return None
-
-    pos_pattern = r"\b(utg\+?1|utg\+?2|utg|lj|hj|co|btn|sb|bb)\b"
-    hero_match = re.search(r"hero\s*" + pos_pattern, low, re.I)
-    if not hero_match:
-        # Fall back to "HJ open range" without the word hero.
-        hero_match = re.search(
-            pos_pattern + r"\s*(?:open|raise|range|範圍)", low, re.I
-        )
-    if not hero_match:
-        return None
-
-    raw_pos = (
-        (hero_match.group(1) or hero_match.group(0))
-        .upper()
-        .replace("UTG1", "UTG+1")
-        .replace("UTG2", "UTG+2")
-    )
-    raw_pos = raw_pos.split()[0]
-    if raw_pos not in position_order:
-        return None
-
-    hero_idx = position_order.index(raw_pos)
-
-    if full_stacks is not None:
-        stacks: list[float | None] = full_stacks
-    else:
-        stacks = [None] * players_at_table
-        # Position-first form: "BTN has 14bb" / "HJ 28bb".
-        for match in re.finditer(named_stack_patterns[0], low, re.I):
-            pos = (
-                match.group(1)
-                .upper()
-                .replace("UTG1", "UTG+1")
-                .replace("UTG2", "UTG+2")
-            )
-            if pos in position_order:
-                stacks[position_order.index(pos)] = float(match.group(2))
-        # Stack-first form: "28bb HJ".  This also captures
-        # "hero has 28bb HJ", which is common shorthand.
-        for match in re.finditer(named_stack_patterns[1], low, re.I):
-            pos = (
-                match.group(2)
-                .upper()
-                .replace("UTG1", "UTG+1")
-                .replace("UTG2", "UTG+2")
-            )
-            if pos in position_order:
-                stacks[position_order.index(pos)] = float(match.group(1))
-        if sum(s is not None for s in stacks) < 2:
-            return None
-
-    hero_stack = stacks[hero_idx]
-    if hero_stack is None:
-        return None
-    effective_bb = hero_stack
-
-    # Build the decision point.  For "HJ open range", everyone before HJ
-    # folded and HJ raises in the complete hand line; analyze_hand.py will
-    # query the node before HJ acts.
-    actions = ["F"] * players_at_table
-    action_after_pos = low[hero_match.end() : hero_match.end() + 40]
-    is_open_query = "open" in action_after_pos or "open" in low
-    if is_open_query:
+    actions = ["F"] * len(order)
+    hero_idx = order.index(hero)
+    depth = stacks[hero_idx]
+    if "open" in text:
         actions[hero_idx] = "R2"
-    else:
-        raiser_match = re.search(pos_pattern + r"\s*(?:open|raise|加注)", low, re.I)
-        if raiser_match:
-            raiser_pos = (
-                raiser_match.group(1)
-                .upper()
-                .replace("UTG1", "UTG+1")
-                .replace("UTG2", "UTG+2")
-            )
-            if (
-                raiser_pos in position_order
-                and position_order.index(raiser_pos) < hero_idx
-            ):
-                actions[position_order.index(raiser_pos)] = "R2"
+    elif raiser := re.search(_SEAT + r"\s*(?:raise|加注)", text):
+        pos = _norm_pos(raiser[1])
+        if pos in order and order.index(pos) < hero_idx:
+            actions[order.index(pos)] = "R2"
 
-    # Preserve a named shove and the hero's response as a continuation
-    # decision.  This is the exact gap that previously reduced partial
-    # distributions to a symmetric-stack ICM query.
-    shover_idx = None
-    mentioned_positions = list(re.finditer(pos_pattern, low, re.I))
-    for mention_i, pos_match in enumerate(mentioned_positions):
-        segment_end = (
-            mentioned_positions[mention_i + 1].start()
-            if mention_i + 1 < len(mentioned_positions)
-            else min(len(low), pos_match.start() + 80)
-        )
-        segment = low[pos_match.start() : segment_end]
-        if not re.search(r"(?:all[ -]?in|shove|jam|全下)", segment):
+    seats = list(re.finditer(_SEAT, text))
+    for i, match in enumerate(seats):
+        end = seats[i + 1].start() if i + 1 < len(seats) else match.start() + 80
+        segment = text[match.end():end]
+        if not re.search(r"all[ -]?in|shove|jam|全下", segment) or re.search(r"/|range|範圍", segment):
             continue
-        if "/" in segment or "range" in segment or "範圍" in segment:
-            continue  # requested options, not a played shove
-        pos = (
-            pos_match.group(1)
-            .upper()
-            .replace("UTG1", "UTG+1")
-            .replace("UTG2", "UTG+2")
-        )
-        shover_idx = position_order.index(pos)
-        shove_stack = stacks[shover_idx]
-        actions[shover_idx] = (
-            f"AI{shove_stack:g}" if shove_stack is not None else "AI"
-        )
-        if shove_stack is not None:
-            effective_bb = min(float(hero_stack), float(shove_stack))
+        pos = _norm_pos(match[1])
+        if pos not in order:
+            return None
+        index = order.index(pos)
+        stack = stacks[index]
+        actions[index] = f"AI{stack:g}" if stack is not None else "AI"
+        if stack is not None:
+            depth = min(depth, stack)
+        if re.search(r"hero\s*(?:call|跟注)|(?:call|跟注)\s*hero", text):
+            actions.append("C")
         break
-    action_line = "-".join(actions)
-    if shover_idx is not None and re.search(
-        r"hero\s*(?:call|跟注)|(?:call|跟注)\s*hero", low
-    ):
-        action_line += "-C"
+    return "-".join(actions), depth
 
-    # A stack of 22 in a tournament distribution is not pocket deuces.
-    card_text = text
-    if stack_match:
-        card_text = text[:stack_match.start(1)] + " " + text[stack_match.end(1):]
-    hand_match = re.search(
-        r"\b(aa|kk|qq|jj|tt|99|88|77|66|55|44|33|22|"
-        r"[akqjt2-9][akqjt2-9][so])\b",
-        card_text,
-        re.I,
-    )
-    hero_hand = hand_match.group(1) if hand_match else ""
-    if len(hero_hand) == 3:
-        hero_hand = hero_hand[:2].upper() + hero_hand[2].lower()
-    else:
-        hero_hand = hero_hand.upper()
 
-    phase = ""
+def parse_structured_icm_range_query(user_text: str) -> dict | None:
+    """Prefer played actions, then build a range node from literal stacks."""
+    from src.live.shorthand import _extract_live_icm_metadata, _norm_pos, parse_simple_preflop_block
 
-    average_match = re.search(
-        r"\b(?:avg|average)\s*(?:stack)?\s*(\d+(?:\.\d+)?)\s*bb\b"
-        r"|均碼\s*(\d+(?:\.\d+)?)\s*bb",
-        low,
-        re.I,
-    )
-    average_stack_bb = None
-    if average_match:
-        average_stack_bb = float(average_match.group(1) or average_match.group(2))
-
-    hand = {
-        "gametype": "MTTGeneral",
-        "tournament_type": "icm",
-        "phase": phase,
-        "players_at_table": players_at_table,
-        "player_stacks": stacks,
-        "effective_bb": effective_bb,
-        "hero_position": raw_pos,
-        "hero_hand": hero_hand,
-        "no_hero_hand": hand_match is None,
-        "preflop_actions": action_line,
-    }
+    text = user_text.strip()
     try:
-        from src.live.shorthand import _extract_live_icm_metadata
+        played = parse_simple_preflop_block(text)
+    except ValueError:
+        played = None
+    if played and played.get("tournament_type") == "icm":
+        return dict(played, no_hero_hand=False)
 
-        live_meta = _extract_live_icm_metadata(text, hand)
-    except (ImportError, ValueError):
-        live_meta = {}
-    for key in (
-        "phase",
-        "players_remaining_percent",
-        "average_stack_bb",
-        "players_remaining",
-        "players_at_table",
-        "player_stacks",
-    ):
-        if key in live_meta:
-            hand[key] = live_meta[key]
-    if not hand.get("phase"):
-        hand["phase"] = "BUBBLE"
-    if average_stack_bb is not None:
-        hand["average_stack_bb"] = average_stack_bb
+    low = text.lower()
+    if not re.search(r"icm|決賽桌|final table|\b(?:ft[23]?|t[23])\b", low):
+        return None
+    if not re.search(r"range|範圍|open|raise|all[ -]in|全下", low):
+        return None
+    seat = re.search(r"hero\s*" + _SEAT, low) or re.search(_SEAT + r"\s*(?:open|raise|range|範圍)", low)
+    if not seat:
+        return None
+    hero = _norm_pos(seat[1])
+
+    # A full distribution determines the table width, independently of tournament stage.
+    distribution = re.search(
+        r"(?:stack(?:\s*size)?|籌碼(?:量|分佈|分布)?)[^\d]{0,20}"
+        r"(\d+(?:\.\d+)?(?:\s*[/,，、]\s*\d+(?:\.\d+)?){1,8})", low,
+    )
+    count = re.search(r"(\d)\s*(?:人|players?)", low)
+    hand = {"gametype": "MTTGeneral", "tournament_type": "icm", "hero_position": hero,
+            "players_at_table": int(count[1]) if count else 8}
+    card_text = low
+    if distribution:
+        hand["player_stacks"] = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", distribution[1])]
+        hand["players_at_table"] = len(hand["player_stacks"])
+        # Stack 22 must not become pocket deuces.
+        card_text = low[:distribution.start(1)] + " " + low[distribution.end(1):]
+
+    hand.update(_extract_live_icm_metadata(low.replace("\n", " "), hand))
+    order = POSITION_ORDERS.get(hand["players_at_table"], [])
+    stacks = hand.get("player_stacks", [])
+    if hero not in order or len(stacks) != len(order) or stacks[order.index(hero)] is None:
+        return None
+    if sum(stack is not None for stack in stacks) < 2:
+        return None
+    line = _icm_actions(low, order, stacks, hero)
+    if not line:
+        return None
+    hand["preflop_actions"], hand["effective_bb"] = line
+    cards = re.search(r"\b(?:([akqjt2-9])\1|[akqjt2-9]{2}[so])\b", card_text)
+    hand["hero_hand"] = cards[0][:2].upper() + cards[0][2:] if cards else ""
+    hand["no_hero_hand"] = cards is None
+    hand.setdefault("phase", "BUBBLE")
     normalize_text_action_tokens(hand, text)
     return hand
 
@@ -386,35 +213,21 @@ def fix_folded_players(hand: dict):
 
 
 def normalize_cards(hand: dict):
-    """Fix common OpenAI vision mistakes in card notation (e.g. '10' → 'T')
-    and convert string actions to structured format."""
-    hand["hero_hand"] = re.sub(r"10", "T", hand["hero_hand"])
+    """Normalize OCR ranks and infer positions only for unlabelled actions."""
+    hand["hero_hand"] = hand["hero_hand"].replace("10", "T")
     for street in hand.get("streets", []):
-        if "board" in street:
-            street["board"] = re.sub(r"10", "T", street["board"])
-        if "card" in street:
-            street["card"] = re.sub(r"10", "T", street["card"])
-        # Fix: vision model sometimes returns actions as a flat string
-        # e.g. "X-X-R1.52-C" instead of [{position, action}, ...]
-        acts = street.get("actions")
-        if isinstance(acts, str):
-            street["actions"] = _parse_street_actions_string(
-                acts, hand
-            )
-        # …or as a list of bare action strings, e.g.
-        # ["X", "R1.4", "R5.2", "F"]. Reuse the same positional
-        # assignment by joining on "-" so fix_folded_players (which
-        # calls a.get("position")) doesn't choke on the raw strings.
-        # Regression: 8h5h BB screenshot — un-normalized list raised
-        # 'str' object has no attribute 'get' → bogus "無法辨識" reply.
-        elif (
-            isinstance(acts, list)
-            and acts
-            and all(isinstance(a, str) for a in acts)
-        ):
-            street["actions"] = _parse_street_actions_string(
-                "-".join(acts), hand
-            )
+        _normalize_board(street)
+        actions = street.get("actions")
+        if isinstance(actions, list) and actions and all(isinstance(a, str) for a in actions):
+            actions = "-".join(actions)
+        if isinstance(actions, str):
+            street["actions"] = _parse_street_actions_string(actions, hand)
+
+
+def _normalize_board(street):
+    for field in ("board", "card"):
+        if field in street:
+            street[field] = street[field].replace("10", "T")
 
 
 def _parse_street_actions_string(
@@ -620,11 +433,7 @@ def normalize_text_action_tokens(hand: dict, user_text: str = ""):
     ]
 
     for street in hand.get("streets", []):
-        if "board" in street:
-            street["board"] = re.sub(r"10", "T", street["board"])
-        if "card" in street:
-            street["card"] = re.sub(r"10", "T", street["card"])
-
+        _normalize_board(street)
         actions = street.get("actions")
         if isinstance(actions, str):
             model_token_string = actions
@@ -698,44 +507,13 @@ def restore_text_hand(hand: dict | None, user_text: str, chat_id: int, logger) -
 def text_looks_like_hand(user_text: str) -> bool:
     """Keep hand IDs and bare ICM stacks on the follow-up route."""
     t = user_text.lower()
-    # Effective BB mentioned (e.g., "30bb", "有效 50bb", "effective 40")
-    # Require word boundary + 1-3 digits so "H2672 BB" (hand id ref) doesn't
-    # match as "2672 bb".
-    has_bb = (
-        bool(re.search(r"\b\d{1,3}\s*bb\b", t, re.I))
-        or "有效" in t
-        or "effective" in t
-    )
-    if has_bb:
+    # Exclude hand IDs like H2672 BB and stack lists such as 37,15,42.
+    if re.search(r"\b\d{1,3}\s*bb\b|有效|effective|(?:[akqjt2-9][cdhs♠♥♦♣]){3}", t):
         return True
-    # Board cards (3+ cards with suits, e.g., "Js6h5s", "J♠6♥5♠")
-    has_board = bool(
-        re.search(
-            r"[akqjt2-9][cdhs♠♥♦♣][akqjt2-9][cdhs♠♥♦♣][akqjt2-9][cdhs♠♥♦♣]", t
-        )
+    return bool(
+        re.search(r"\b(?:[akqjt][akqjt2-9][so]?|([2-9])\1|[2-9][2-9][so])\b", t)
+        and re.search(r"\b(?:raise|call|fold|open|3bet|4bet|limp|all.?in|shove|jam)\b|加注|跟注|棄牌|全下", t)
     )
-    if has_board:
-        return True
-    # Specific hand + action (e.g., "TT raise", "AKs open", "66 call").
-    # Bare digit pairs without an s/o suffix are only valid as same-rank
-    # pairs (22-99); otherwise tournament stack lists like "37,15,42"
-    # get mistaken for hands.
-    has_hand = bool(
-        re.search(
-            r"\b(?:"
-            r"[akqjt][akqjt2-9][so]?"  # at least one face rank
-            r"|22|33|44|55|66|77|88|99"  # numeric pair
-            r"|[2-9][2-9][so]"  # numeric non-pair requires s/o
-            r")\b",
-            t,
-        )
-    )
-    has_action = bool(
-        re.search(
-            r"\b(raise|call|fold|open|3bet|4bet|limp|all.?in|shove|jam)\b", t, re.I
-        )
-    ) or bool(re.search(r"(加注|跟注|棄牌|全下)", t))
-    return has_hand and has_action
 
 
 def repair_text_hero_hand_literal(hand: dict, user_text: str) -> str | None:
@@ -810,15 +588,7 @@ def repair_text_hero_hand_literal(hand: dict, user_text: str) -> str | None:
     if len(candidates) != 1:
         return None
     literal = next(iter(candidates))
-    parsed_match = re.fullmatch(
-        r"([2-9TJQKA])([2-9TJQKA])([so])",
-        parsed,
-        re.I,
-    )
-    if not parsed_match:
-        return None
-    parsed_ranks = parsed_match.group(1).upper() + parsed_match.group(2).upper()
-    if parsed_ranks != literal[:2] or parsed == literal:
+    if not parsed_match or not parsed_match[3] or parsed_ranks != literal[:2] or parsed == literal:
         return None
     hand["hero_hand"] = literal
     return literal

@@ -3,6 +3,17 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.error import BadRequest
+
+from src.ledger.scorecard import weekly_tg_payload
+from src.telegram_bot.bot import PokerWizardBot
+from src.telegram_bot.queue import _present_queue_detail
+from src.telegram_bot.queue_views import (
+    QUEUE_PAGE_SIZE,
+    _queue_drill_detail_payload,
+    _queue_payload,
+)
 
 pytestmark = pytest.mark.telegram
 
@@ -10,10 +21,6 @@ pytestmark = pytest.mark.telegram
 @pytest.mark.integration
 @pytest.mark.parametrize("surface", ["queue", "plan"])
 def test_queue_links_and_actions_preserve_surface(surface):
-    from src.ledger.scorecard import weekly_tg_payload
-
-    from src.telegram_bot.queue_views import _queue_payload
-
     rows = [
         {"id": 12, "kind": "review", "label": "復盤 A", "spot_leaf": "a",
          "drill_url": "https://example.com/a", "review_anchor_url": "https://example.com/flop",
@@ -42,8 +49,6 @@ def test_queue_links_and_actions_preserve_surface(surface):
 
 
 def test_queue_remaining_drill_is_renumbered_until_empty():
-    from src.telegram_bot.queue_views import _queue_payload
-
     _, buttons = _queue_payload([{
         "id": 13, "kind": "drill", "label": "練習 B", "spot_leaf": "b",
         "drill_url": "https://example.com/b", "status": "pending",
@@ -59,8 +64,6 @@ def test_queue_remaining_drill_is_renumbered_until_empty():
 @pytest.mark.integration
 def test_queue_drill_row_uses_compact_spot_and_keeps_bias_in_telegram_only():
     """Persisted legacy labels cannot leak verbose prose/bias into Drill names."""
-    from src.telegram_bot.queue_views import _queue_payload
-
     rows = [{
         "id": 13, "kind": "drill", "status": "pending",
         "label": "SRP 底池，你 BB 在 OOP，轉牌面對下注｜棄牌過多",
@@ -80,8 +83,6 @@ def test_queue_drill_row_uses_compact_spot_and_keeps_bias_in_telegram_only():
 @pytest.mark.integration
 def test_queue_drill_detail_completion_is_direct_and_not_threshold_gated():
     """Completion stays available without a redundant confirmation submenu."""
-    from src.telegram_bot.queue_views import _queue_drill_detail_payload
-
     item = {
         "id": 13,
         "label": "SRP 底池，你 BB 在 OOP，轉牌面對下注｜棄牌過多",
@@ -117,11 +118,6 @@ def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
     """A qdet callback from the weekly plan provisions the Drill as usual but
     presents the detail card in a new message. Refreshes on that detail card
     remain in-place, and weekly completion only relabels the tapped button."""
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-
-    from src.telegram_bot.bot import PokerWizardBot
-    from src.telegram_bot.queue import _present_queue_detail
-
     query, bot = AsyncMock(), AsyncMock()
     context = SimpleNamespace(bot=bot)
     asyncio.run(_present_queue_detail(
@@ -142,10 +138,6 @@ def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
 
 def test_queue_detail_ignores_telegram_not_modified():
     """Refreshing an unchanged Drill card is a successful no-op."""
-    from telegram.error import BadRequest
-
-    from src.telegram_bot.queue import _present_queue_detail
-
     query = AsyncMock()
     query.edit_message_text.side_effect = BadRequest("Message is not modified")
     asyncio.run(_present_queue_detail(query, SimpleNamespace(bot=None), 777, "same", None))
@@ -160,8 +152,6 @@ def test_queue_paginates_long_trainer_urls_below_telegram_markup_limit():
     compact detail callbacks, so ten items remain below Telegram's markup
     limit while reducing unnecessary pagination.
     """
-    from src.telegram_bot.bot import PokerWizardBot
-    from src.telegram_bot.queue_views import QUEUE_PAGE_SIZE, _queue_payload
     assert QUEUE_PAGE_SIZE == 10
     rows = [{
         "id": i, "kind": "drill", "label": f"練習 {i}",

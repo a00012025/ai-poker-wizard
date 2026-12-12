@@ -100,22 +100,3 @@ def test_card_classifier_logits():
     rank, suit = net(torch.zeros(2, 3, 192, 128))
     assert rank.shape == (2, len(model.RANK_CLASSES))
     assert suit.shape == (2, len(model.SUIT_CLASSES))
-
-
-@pytest.mark.ocr
-@pytest.mark.integration
-def test_button_detector_picks_known_fixture_sector():
-    import cv2
-
-    from src.ocr.button_detector import detect_button
-    from src.ocr.region_detector import detect_regions
-
-    img_path = REPO_ROOT / "data/hand_images/img/TM5864550087.png"
-    image = cv2.imread(str(img_path))
-    regions = detect_regions(image)
-    result = detect_button(regions["table"], table_size=8)
-
-    assert result is not None
-    seat_idx, conf = result
-    assert seat_idx == 6
-    assert conf > 0.95

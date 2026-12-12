@@ -18,5 +18,5 @@ user_invocable: true
 
 The extension syncs access, refresh, expiry and GWCLIENTID. Production uses browser
 access until expiry. On a 401 before expiry, check for a newer session and resync.
-Running `scripts/gto_token.py` actively mints legacy access and cannot verify the
-browser session. Owner CLI fallback uses `OWNER_CHAT_ID` or the sole active user.
+Owner CLI tools pass only the resolved GTOW_USER_ID to the same provider. Set
+OWNER_CHAT_ID when there is more than one active user.

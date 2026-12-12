@@ -1,5 +1,7 @@
 import pytest
-from src.live.shorthand import repair_card_literals_from_block, split_batch
+
+from src.live.cards import repair_card_literals_from_block
+from src.live.shorthand import split_batch
 
 from .examples import _repair_cards
 
@@ -80,12 +82,7 @@ def test_live_card_literal_repair_accepts_street_labels_and_comments():
     blocks = split_batch(text)
     assert len(blocks) == 2
     assert ">" not in blocks[0] and "###" not in blocks[0]
-    fixed, _ = repair_card_literals_from_block(blocks[0], {
-        "players_at_table": 8, "effective_bb": 17,
-        "hero_position": "BB", "hero_hand": "65o",
-        "preflop_actions": "F-F-R2-F-F-F-F-C",
-        "streets": [{"board": "9c4d2h", "actions": []}, {"card": "7d", "actions": []}],
-    })
+    fixed, _ = _repair_cards(blocks[0], "65o", "9c4d2h", "7d")
     assert fixed is not None
     assert fixed["hero_hand"] == "54o"
     assert fixed["streets"][0]["board"] == "8s3s2d"

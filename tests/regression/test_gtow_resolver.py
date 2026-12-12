@@ -5,41 +5,13 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from src.gtow import action_resolver as resolver
-from src.training.custom_url import CustomSpotBuildError, build_custom_spot_url, classify_board
+from src.training.custom_url import CustomSpotBuildError, build_custom_spot_url
 from tests.regression.solver_hands import hand as _hand, street as _street
 
 
-def _query(hand, street="turn", *, index=0, pot="SRP", texture=False):
-    url = build_custom_spot_url(hand, street, index, pot, include_board_texture=texture)
+def _query(hand, street="turn", *, index=0, pot="SRP"):
+    url = build_custom_spot_url(hand, street, index, pot)
     return parse_qs(urlparse(url).query, keep_blank_values=True)
-
-
-@pytest.mark.parametrize("board,expected", [
-    ("4c6h8h", {"flop_paired": "not_paired", "flop_suits": "flush_draw",
-                "flop_connectedness": "disconnected", "turn_paired": None}),
-    ("7h8d9s", {"flop_connectedness": "connected"}),
-    ("7h8dJc", {"flop_connectedness": "oesd_possible"}),
-    ("4c6h8h4h", {"flop_paired": "not_paired", "turn_paired": "paired",
-                  "flop_suits": "flush_draw", "turn_suit": "flush"}),
-    ("4c6h8s2h", {"flop_suits": "rainbow", "turn_suit": "backdoor"}),
-    ("AhKh2c", {"flop_paired": "not_paired", "flop_suits": "flush_draw"}),
-    ("AhKhQh", {"flop_paired": "not_paired", "flop_suits": "monotone"}),
-    ("7h7d2c", {"flop_paired": "paired", "flop_suits": "rainbow"}),
-    ("7h7d7s", {"flop_paired": "tripled", "flop_suits": "rainbow"}),
-    ("4c6h8h4hKh", {"flop_paired": "not_paired", "turn_paired": "paired", "river_paired": "paired",
-                    "flop_suits": "flush_draw", "turn_suit": "flush", "river_suit": "flush"}),
-])
-def test_classify_board(board, expected):
-
-    actual = classify_board(board)
-    assert {key: actual.get(key) for key in expected} == expected
-
-
-def test_classify_board_invalid_input():
-
-    assert classify_board("") == classify_board(None) == {}
-    with pytest.raises(ValueError):
-        classify_board("4c6h8")
 
 
 def test_resolver_9max_drops_only_leading_utg_fold():
@@ -161,14 +133,8 @@ def test_build_custom_spot_url_h2665(h2665):
                     dialogs="trainer-advanced-filter-dialog_namespace-tra/alpha_tmpNamespace-tmp/primary")
     for key, value in expected.items():
         assert query[key] == [value]
-    flags = dict(flop_paired="not_paired", flop_suits="flush_draw", flop_connectedness="disconnected",
-                 turn_paired="paired", turn_suit="flush")
-    river = {"river_paired", "river_suit"}
-    assert not (query.keys() & (flags.keys() | river))
-    texture = _query(h2665, texture=True)
-    for key, value in flags.items():
-        assert texture[key] == [value]
-    assert not (texture.keys() & river)
+    assert query.keys().isdisjoint({"flop_paired", "flop_suits", "flop_connectedness",
+                                    "turn_paired", "turn_suit", "river_paired", "river_suit"})
 
 
 def test_build_custom_spot_url_preserves_icm_solver_context(monkeypatch):

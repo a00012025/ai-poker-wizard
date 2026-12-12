@@ -1,21 +1,31 @@
 import copy
+import json
 from datetime import datetime, timezone
+from unittest.mock import Mock
 
-from src.live import flow as live_flow
 import pytest
+
+from src.gtow import api as gto_api
+from src.gtow.action_resolver import resolve_actions_for_deviation
+from src.hands import hh_deviation_check as checker
+from src.hands.validator import validate_hand
+from src.live import flow as live_flow
+from src.live import grading
+from src.live.decisions import build_hand_rows
+from src.live.grading import _resolve_live_icm_params, grade_hand
 from src.live.parser import parse_block
 from src.live.report import render_session_page
+from src.solver import icm_modes
+from src.solver.analyze_hand import analyze_hand_full
+from src.solver.tree_policy import UnsupportedSolutionSize
 
-from .examples import _street, _tokenizer
+from .examples import _street, _tokenizer, lexical_hand, move
 
 
 @pytest.mark.integration
 def test_live_hu_grading_uses_real_pot_fraction_like_review_link(monkeypatch):
     """Session 19 Hand 9: grader and GTOW review URL must snap the river bet
     from the same 2/7-pot signal instead of absolute bb on different trees."""
-    from src.hands import hh_deviation_check
-    from src.live.flow import grade_hand
-
     hand = {
         "players_at_table": 8, "effective_bb": 25,
         "hero_position": "BB", "hero_hand": "Ts9h",
@@ -26,9 +36,8 @@ def test_live_hu_grading_uses_real_pot_fraction_like_review_link(monkeypatch):
             _street("9s", ("SB", "R2"), ("BB", "R5"), ("SB", "F")),
         ],
     }
-    from unittest.mock import Mock
     check = Mock(return_value=[])
-    monkeypatch.setattr(hh_deviation_check, "check_hand", check)
+    monkeypatch.setattr(checker, "check_hand", check)
     grade_hand(hand)
     river = check.call_args.args[0]["streets"][2]["actions"]
     assert abs(river[0]["pot_fraction"] - 2 / 7) < 1e-9
@@ -38,10 +47,6 @@ def test_live_hu_grading_uses_real_pot_fraction_like_review_link(monkeypatch):
 @pytest.mark.integration
 def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch):
     """Explicit live ICM metadata reaches check_hand instead of Chip EV."""
-    from src.hands import hh_deviation_check
-    from src.solver import icm_modes
-    from src.live.flow import grade_hand
-
     hand = {
         "gametype": "MTTGeneral", "tournament_type": "icm",
         "phase": "PCT25", "average_stack_bb": 25,
@@ -64,7 +69,7 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch)
         return [{"street": "preflop", "hero_action": "C"}]
 
     monkeypatch.setattr(icm_modes, "find_icm_params", fake_find)
-    monkeypatch.setattr(hh_deviation_check, "check_hand", fake_check)
+    monkeypatch.setattr(checker, "check_hand", fake_check)
     devmap = grade_hand(hand)
     assert captured["find"]["average_stack_bb"] == 25
     assert captured["find"]["player_stacks"][3] == 28
@@ -73,7 +78,6 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch)
     assert devmap[("preflop", 0)]["hero_action"] == "C"
     assert hand["_icm_params"]["solver_average_bb"] == 25
 
-    from src.live.flow import build_hand_rows
     _hand_row, decisions = build_hand_rows(
         hand, "live:icm:test", datetime(2026, 8, 15, tzinfo=timezone.utc),
         "raw", {},
@@ -95,9 +99,6 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch)
 ])
 @pytest.mark.integration
 def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, expected):
-    from src.hands import hh_deviation_check as checker
-    from src.live.flow import build_hand_rows, grade_hand
-
     calls = []
     monkeypatch.setattr(checker, "_normalize_preflop_action", lambda code, *_: code)
     monkeypatch.setattr(checker, "get_spot_solution", lambda **params: calls.append(params))
@@ -115,8 +116,6 @@ def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, ex
 
 
 def test_live_decision_metadata_reports_selected_solution_family():
-    from src.live.flow import build_hand_rows
-
     hand = {
         "gametype": "MTTGeneral", "players_at_table": 8,
         "effective_bb": 20, "hero_position": "BB", "hero_hand": "AsKh",
@@ -149,19 +148,13 @@ def test_real_turn_check_keeps_hero_as_bettor():
     """Losing the opening check changed Hero's bet into a 75bb mistake."""
     block = ("Eff 70bb +1 raise hero co call 77 sb raise 9bb f c\n"
              "733 rainbow b5.5 c\n9 x b10 f")
-    hand = parse_block(block, client=_tokenizer({
-        "effective_bb": 70, "hero_position": "CO", "hero_hand": "77",
-        "preflop_actions": [
-            {"actor": "UTG+1", "action": "raise"}, {"actor": "CO", "action": "call"},
-            {"actor": "SB", "action": "raise", "size_bb": 9},
-            {"action": "fold"}, {"action": "call"},
-        ],
-        "streets": [
-            {"board_text": "733", "actions": [{"action": "bet", "size_bb": 5.5}, {"action": "call"}]},
-            {"board_text": "9", "actions": [
-                {"action": "check"}, {"action": "bet", "size_bb": 10}, {"action": "fold"}]},
-        ],
-    }))
+    hand = parse_block(block, client=_tokenizer(lexical_hand(
+        70, 'CO', '77',
+        [move('raise', 'UTG+1'), move('call', 'CO'), move('raise', 'SB', size_bb=9),
+         move('fold'), move('call')],
+        ('733', [move('bet', size_bb=5.5), move('call')]),
+        ('9', [move('check'), move('bet', size_bb=10), move('fold')]),
+    )))
     assert [(a["position"], a["action"]) for a in hand["streets"][1]["actions"]] == [
         ("SB", "X"), ("CO", "R10"), ("SB", "F")]
 
@@ -169,31 +162,17 @@ def test_real_turn_check_keeps_hero_as_bettor():
 @pytest.mark.integration
 def test_flop_b4_is_bet():
     """Observed Hand 2: lexical b4/call is replayed as SB bet / BTN call."""
-    from src.hands.validator import validate_hand
-
     block = ("Eff 35bb Co raise hero btn call 7s8s sb raise 7bb co fold hero call\n"
              "Ac5c6d b4 call\n"
              "4s x b8 fold")
 
-    client = _tokenizer({
-        "effective_bb": 35,
-        "hero_position": "BTN", "hero_hand": "7s8s",
-        "preflop_actions": [
-            {"actor": "CO", "action": "raise"},
-            {"actor": "HERO", "action": "call"},
-            {"actor": "SB", "action": "raise", "size_bb": 7},
-            {"actor": "CO", "action": "fold"},
-            {"actor": "HERO", "action": "call"},
-        ],
-        "streets": [
-            {"board_text": "Ac5c6d", "actions": [
-                {"action": "bet", "size_bb": 4},
-                {"action": "call"}]},
-            {"board_text": "4s", "actions": [
-                {"action": "check"}, {"action": "bet", "size_bb": 8},
-                {"action": "fold"}]},
-        ],
-    })
+    client = _tokenizer(lexical_hand(
+        35, 'BTN', '7s8s',
+        [move('raise', 'CO'), move('call', 'HERO'), move('raise', 'SB', size_bb=7),
+         move('fold', 'CO'), move('call', 'HERO')],
+        ('Ac5c6d', [move('bet', size_bb=4), move('call')]),
+        ('4s', [move('check'), move('bet', size_bb=8), move('fold')]),
+    ))
 
     h = parse_block(block, client=client)
     assert h is not None and not h.get("_refused"), "parses"
@@ -216,7 +195,7 @@ def test_live_squeeze_fold_report_preserves_both_preflop_decisions(monkeypatch):
                            "gto_freq": 1, "ev_loss": 0.097,
                            "hero_action_label": "Call", "gto_action_label": "Fold"},
         ("preflop", 1): {"ungraded": True, "reason": "offrange"},
-    }, set(), {}))
+    }, {}))
     fresh = live_flow.process_batch(raw, "2026-10-03", progress=lambda _msg: None)
     assert fresh["hands"][0]["decisions"][1]["taken_label"] == "Fold"
     assert fresh["totals"]["decisions"] == 2
@@ -238,11 +217,6 @@ def test_live_squeeze_fold_report_preserves_both_preflop_decisions(monkeypatch):
 @pytest.mark.integration
 def test_live_c15e5dccf5_matches_same_hj_decision_across_surfaces(monkeypatch, surface):
     """Reviewing the fold must preserve the actual 14bb actor facing LJ."""
-    from src.solver import icm_modes
-    from src.solver.analyze_hand import analyze_hand_full
-    from src.gtow.action_resolver import resolve_actions_for_deviation
-    from src.live.flow import _resolve_live_icm_params
-
     hand = parse_block(
         "Icm stone bubble avg 17bb, Lj has 22bb hero hj has 14bb co has 20bb "
         "Lj r2 hero hj fold AJo"
@@ -270,9 +244,6 @@ def test_live_c15e5dccf5_matches_same_hj_decision_across_surfaces(monkeypatch, s
 
 @pytest.mark.integration
 def test_single_size_text_grading_keeps_tree_through_turn_and_retries(monkeypatch):
-    import json
-    from src.hands import hh_deviation_check as checker
-
     hand = {
         "players_at_table": 8, "effective_bb": 25,
         "hero_position": "BTN", "hero_hand": "AsKh",
@@ -305,15 +276,13 @@ def test_single_size_text_grading_keeps_tree_through_turn_and_retries(monkeypatc
 
 @pytest.mark.integration
 def test_text_grading_rejects_unknown_solution_before_solver(monkeypatch):
-    from src.solver.tree_policy import UnsupportedSolutionSize
-
     hand = {
         "players_at_table": 8, "effective_bb": 25,
         "hero_position": "BTN", "hero_hand": "AsKh",
         "preflop_actions": "F-F-R2-F-F-C-F-F", "streets": [],
     }
     monkeypatch.setattr(live_flow, "parse_block", lambda _: hand)
-    monkeypatch.setattr(live_flow, "grade_hand", lambda _: pytest.fail("queried a different tree"))
+    monkeypatch.setattr(grading, "grade_hand", lambda _: pytest.fail("queried a different tree"))
     with pytest.raises(UnsupportedSolutionSize):
         live_flow.process_batch("25bb LJ open BTN call", solution_size="unknown")
 
@@ -321,11 +290,6 @@ def test_text_grading_rejects_unknown_solution_before_solver(monkeypatch):
 @pytest.mark.integration
 @pytest.mark.parametrize("in_range", [True, False])
 def test_text_auto_selects_single_and_never_escalates_asymmetric_tree(monkeypatch, in_range):
-    from src.gtow import api as gto_api
-    from src.hands import hh_deviation_check as checker
-    from src.solver import icm_modes
-    import json
-
     stacks = [f"{v}.125" for v in (48, 16, 18, 28, 63, 71, 33, 83)]
     monkeypatch.setattr(icm_modes, "_game_modes_cache", [
         {"name": "MTTGeneral_8m", "game_modes": [{"depth": stacks[0], "stacks": stacks}]},
@@ -373,8 +337,6 @@ def test_text_auto_selects_single_and_never_escalates_asymmetric_tree(monkeypatc
     (9, "UTG+2", "F-R2-C-F-F-F-F-F-F", "R2"),
 ])
 def test_single_live_seat_mapping_uses_same_actor_as_distribution(monkeypatch, players, hero, actions, expected):
-    from src.hands import hh_deviation_check as checker
-
     calls = []
     monkeypatch.setattr(checker, "get_spot_solution", lambda **kw: calls.append(kw))
     monkeypatch.setattr(checker, "get_next_actions",

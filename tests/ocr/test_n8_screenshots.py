@@ -73,3 +73,29 @@ def test_empty_turn_river_columns_do_not_create_phantom_board_cards():
     flop, = _hand("TM5863485128")["streets"]
     assert "card" not in flop
     assert {flop["board"][i:i + 2] for i in range(0, len(flop["board"]), 2)} == {"Qh", "Th", "5s"}
+
+
+@pytest.mark.parametrize("hand_id", [
+    "TM5846884867", "TM5875362766", "TM5863067643", "TM5867249527", "TM5962883091",
+])
+def test_allin_and_reaction_seats_match_history(hand_id):
+    import json
+    from src.ocr.comparison import compare
+
+    hand = _hand(hand_id)
+    path = IMAGES.parents[1] / "pokercraft_corpus/ground_truth/ground_truth.jsonl"
+    with path.open() as source:
+        truth = next(row["ground_truth"] for row in map(json.loads, source) if row["hand_id"] == hand_id)
+    fields = compare(hand, truth)
+    assert fields["table_size"] and fields["hand_exact_sized"]
+
+
+@pytest.mark.parametrize("image", [
+    IMAGES / "TM5846884903.png",  # swapped SB and BTN
+    IMAGES / "TM5913202014.png",  # unpriced raise
+    IMAGES / "TM5846885824.png",  # wrong seat count
+    Path("tests/snapshots/H3433/input.jpeg"),  # WIN sticker obscures a five
+])
+def test_ambiguous_hands_cannot_skip_vision(image):
+    result = parse_n8_screenshot(image.read_bytes())
+    assert result["confidence"] < 0.80 or result["card_confidence"] < 0.70

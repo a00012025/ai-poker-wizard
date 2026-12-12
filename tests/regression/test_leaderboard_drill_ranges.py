@@ -48,7 +48,7 @@ def test_postflop_leaderboard_does_not_call_range_provider():
 @pytest.mark.integration
 def test_enrichment_grounded_loader_covers_cartesian_nodes():
     from src.ledger import spot_leaderboard as lb
-    from tests.regression.test_rfi_drills import _node
+    from tests.regression.test_batch_drills import _node
     seen = []
     def loader(**kwargs):
         seen.append((kwargs['preflop_actions'],kwargs['depth']))

@@ -6,7 +6,7 @@ __pycache__/
 .Python
 env/
 venv/
-.venv/
+.venv
 .env
 .coverage
 
@@ -53,9 +53,6 @@ tests/snapshots/gto_cache/
 scripts/_tmp.py
 
 
-# OCR template raw crops
-src/ocr/templates/raw/
-!src/ocr/templates/dealer_button.png
 .game_modes_cache.json
 
 # Card classifier training crops (rebuildable via extract_pokercraft_crops.py)

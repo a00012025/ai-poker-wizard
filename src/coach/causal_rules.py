@@ -5,8 +5,6 @@ def _primary(row: dict, strong_structure: bool) -> str:
     for key, title in (
         ("equity_denial", "低 SPR 下的 equity denial 與脆弱成牌保護"),
         ("draw_aggression", "聽牌 equity 來源與進攻分配"),
-        ("check_story", "過牌的相對牌力、equity realization 與替代分支"),
-        ("aggression_job", "下注／加注的 value、bluff 與 protection 任務"),
         ("showdown_value", "成牌對未成牌的攤牌價值與防守價格"),
         ("defense_price", "下注價格、整體防守門檻與 Hero 在自身 range 的位置"),
         ("size_choice", "價值 hand class 的 size allocation"),

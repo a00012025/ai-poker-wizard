@@ -85,23 +85,11 @@ async def _update_snapshot(hand_id: str, **fields):
 # ── Test logic ──
 
 def _analyze_snapshot_hand(hand_json: dict) -> dict:
-    """Analyze through the same hermetic cache used by regression snapshots.
-
-    Golden creation/update and verification must share one cache. Otherwise a
-    golden produced from the owner's mutable root ``.gto_cache`` can disagree
-    with the committed snapshot cache even when the code has not changed.
-    """
-    from src.gtow import cache as gto_cache
+    from src.gtow.cache import snapshot_replay
     from src.solver.analyze_hand import analyze_hand_full
 
-    SNAPSHOT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    # A recorded 204 is part of the fixture. Only live misses expire.
-    original = gto_cache._CACHE_DIR, gto_cache._NEGATIVE_TTL_SECONDS, gto_cache._mem
-    gto_cache._CACHE_DIR, gto_cache._NEGATIVE_TTL_SECONDS, gto_cache._mem = SNAPSHOT_CACHE_DIR, None, {}
-    try:
+    with snapshot_replay(SNAPSHOT_CACHE_DIR):
         return analyze_hand_full(hand_json)
-    finally:
-        gto_cache._CACHE_DIR, gto_cache._NEGATIVE_TTL_SECONDS, gto_cache._mem = original
 
 
 def _expected_hand(snapshot: dict) -> dict:

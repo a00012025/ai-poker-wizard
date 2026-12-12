@@ -27,18 +27,9 @@ HANDS_169 = sorted(_CLASS_INDICES)
 HAND_TO_169 = {h: i for i, h in enumerate(HANDS_169)}
 
 
-
 def _convert_preflop_to_8max(preflop_actions: str, num_players: int) -> str:
-    """Convert N-player preflop actions to 8-max by prepending folds.
-
-    The API always uses 8-max position ordering. For a 6-player table,
-    the first 2 positions (UTG, UTG+1) don't exist, so we prepend folds.
-    """
-    if num_players >= 8:
-        return preflop_actions
-    prefix_folds = 8 - num_players
-    parts = preflop_actions.split("-")
-    return "-".join(["F"] * prefix_folds + parts)
+    """Chip EV pads missing early positions with folds."""
+    return "F-" * max(0, 8 - num_players) + preflop_actions
 
 
 def _hero_continuation_context(pf_parts: list[str], num_players: int,
@@ -92,11 +83,8 @@ def _cold_caller_reduced_prefix(prefix_parts: list[str], num_players: int,
     )
     if not aggressor:
         return None
-    last_by_pos = {}
-    for pos, code in attributed:
-        last_by_pos[pos] = code
     cold_callers = [
-        pos for pos, code in last_by_pos.items()
+        pos for pos, code in dict(attributed).items()
         if code == "C" and pos not in {hero_pos, aggressor}
     ]
     dropped = set(cold_callers[keep:])
@@ -111,12 +99,23 @@ def _cold_caller_reduced_prefix(prefix_parts: list[str], num_players: int,
             continue
         collapsed.append(code)
 
+    return _normalized_prefix(collapsed, gametype, depth, stacks)
+
+
+def _normalized_prefix(parts, gametype, depth, stacks=""):
     normalized = []
-    for code in collapsed:
-        so_far = "-".join(normalized)
+    for code in parts:
         normalized.append(_normalize_preflop_action(
-            code, gametype, depth, so_far, stacks))
+            code, gametype, depth, "-".join(normalized), stacks,
+        ))
     return "-".join(normalized)
+
+
+def _solution(params):
+    try:
+        return get_spot_solution(**params)
+    except Exception:
+        return None
 
 
 def _get_hand_ev(solution: dict, hero_hand: str, hero_pos: str, is_preflop: bool,
@@ -373,10 +372,6 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     Returns list of deviation dicts, each containing:
         street, hero_action, hero_freq, gto_action, gto_freq, actions_detail
     """
-    icm_gametype = None
-    icm_depth = None
-    icm_stacks = None
-
     hero_pos = hand["hero_position"]
     hero_hand_raw = hand["hero_hand"]
     hero_hand = normalize_hand_name(hero_hand_raw)
@@ -395,11 +390,9 @@ def check_hand(hand: dict, icm_params: dict | None = None,
 
     gametype, depth = tree.gametype, tree.depth
 
-    # Use provided ICM params for preflop
-    if icm_params and icm_params.get("gametype", "MTTGeneral") != "MTTGeneral":
-        icm_gametype = icm_params["gametype"]
-        icm_depth = icm_params["depth"]
-        icm_stacks = icm_params.get("stacks", "")
+    icm = icm_params or {}
+    if icm.get("gametype", "MTTGeneral") == "MTTGeneral":
+        icm = {}
 
     # A named stack and its action must move to the same solver seat.
     pos_order_n = POSITION_ORDERS.get(num_players, POSITION_ORDER_8MAX)
@@ -457,177 +450,64 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                          ev_loss=loss, action_evs=evs)
         deviations.append(entry)
 
-    # ── Preflop: hero's first decision ──
-    hero_idx_n = pos_order_n.index(hero_pos)
+    # ICM queries use physical seats. Chip EV queries use the padded 8-max line.
+    hero_idx = pos_order_n.index(hero_pos)
     hero_idx_8 = POSITION_ORDER_8MAX.index(hero_pos)
-    pf_parts_n = preflop.split("-")
+    parts = preflop.split("-")
     pf_parts_8 = pf_8max.split("-")
-    pf_parts_solver = pf_parts_n if icm_gametype else pf_parts_8
-    hero_idx_solver = hero_idx_n if icm_gametype else hero_idx_8
+    if hero_idx >= len(parts):
+        return deviations
+    mode = icm.get("gametype") or gametype
+    pf_depth = icm.get("depth") or depth
+    stacks = icm.get("stacks") or tree.stacks
 
-    # Choose preflop gametype/depth/stacks (ICM if available, else chip EV)
-    pf_gametype = icm_gametype or gametype
-    pf_depth = icm_depth or depth
-    pf_stacks = icm_stacks or tree.stacks
+    def preflop_decision(raw, native, padded, *, continuation=False):
+        prefix = _normalized_prefix(native if icm else padded, mode, pf_depth, stacks)
+        params = dict(gametype=mode, depth=pf_depth, stacks=stacks, preflop_actions=prefix)
+        taken = _normalize_preflop_action(raw, mode, pf_depth, prefix, stacks)
+        solution = _solution(params)
+        approximation = None
 
-    def _normalized_prefix(parts, mode, mode_depth, mode_stacks=""):
-        normalized = []
-        for code in parts:
-            so_far = "-".join(normalized)
-            normalized.append(_normalize_preflop_action(
-                code, mode, mode_depth, so_far, mode_stacks))
-        return normalized
+        # Preserve one caller for the open spot, but use heads-up for a re-raise.
+        if solution is None and (continuation or not icm):
+            reduced = _cold_caller_reduced_prefix(
+                prefix.split("-") if prefix else [], num_players, hero_pos,
+                mode, pf_depth, stacks, keep=0 if continuation else 1,
+            )
+            if reduced:
+                solution = _solution({**params, "preflop_actions": reduced})
+                if solution is not None:
+                    params["preflop_actions"] = reduced
+                    approximation = "cold_callers_folded_hu" if continuation else "cold_callers_reduced_one"
+                    if not continuation:
+                        taken = _normalize_preflop_action(raw, mode, pf_depth, reduced, stacks)
 
-    # ICM modes use their native table size; chip EV uses padded 8-max.
-    normalized_parts = _normalized_prefix(
-        pf_parts_solver[:hero_idx_solver], pf_gametype, pf_depth, pf_stacks)
-    pf_before_hero_norm = "-".join(normalized_parts) if normalized_parts else ""
+        if solution is None and icm:
+            chip_prefix = _normalized_prefix(padded, gametype, depth)
+            fallback = dict(gametype=gametype, depth=depth, stacks="", preflop_actions=chip_prefix)
+            solution = _solution(fallback)
+            if solution is not None:
+                params = fallback
+                taken = _normalize_preflop_action(raw, gametype, depth, chip_prefix)
 
-    # Get hero's actual first preflop action
-    if hero_idx_n < len(pf_parts_n):
-        hero_pf_action_raw = pf_parts_n[hero_idx_n]
-    else:
-        return deviations  # hero never acted
+        if solution:
+            taken = _match_allin_from_solution(raw, taken, solution)
+            if raw.startswith("R") and raw != "R":
+                taken = _match_raise_from_solution(taken, solution, raw[1:])
+        spot = "facing 3bet/4bet" if continuation else "open/first action"
+        record(solution, taken, params, "preflop", spot, approximation)
+        # Only reuse actions on the same tree when replaying the postflop path.
+        return taken if solution and not icm else None
 
-    # Normalize hero's action too
-    hero_pf_action = _normalize_preflop_action(
-        hero_pf_action_raw, pf_gametype, pf_depth, pf_before_hero_norm, pf_stacks
-    )
-
-    # Query solver for preflop
-    selected_pf_params = dict(gametype=pf_gametype, depth=pf_depth,
-                              stacks=pf_stacks, preflop_actions=pf_before_hero_norm)
-    try:
-        sol = get_spot_solution(**selected_pf_params)
-    except Exception:
-        sol = None
-
-    used_one_caller_fallback = False
-    if sol is None and not icm_gametype:
-        reduced_prefix = _cold_caller_reduced_prefix(
-            normalized_parts, num_players, hero_pos,
-            pf_gametype, pf_depth, pf_stacks, keep=1)
-        if reduced_prefix:
-            try:
-                sol = get_spot_solution(
-                    gametype=pf_gametype, depth=pf_depth,
-                    stacks=pf_stacks, preflop_actions=reduced_prefix)
-                used_one_caller_fallback = sol is not None
-                if used_one_caller_fallback:
-                    selected_pf_params["preflop_actions"] = reduced_prefix
-                    hero_pf_action = _normalize_preflop_action(
-                        hero_pf_action_raw, pf_gametype, pf_depth,
-                        reduced_prefix, pf_stacks)
-            except Exception:
-                sol = None
-
-    # ICM fallback: if ICM query returned None, retry with chip EV
-    if sol is None and icm_gametype and pf_gametype == icm_gametype:
-        chip_parts = _normalized_prefix(
-            pf_parts_8[:hero_idx_8], gametype, depth)
-        chip_prefix = "-".join(chip_parts)
-        try:
-            sol = get_spot_solution(gametype=gametype, depth=depth,
-                                    preflop_actions=chip_prefix)
-            if sol is not None:
-                selected_pf_params = dict(
-                    gametype=gametype, depth=depth, stacks="",
-                    preflop_actions=chip_prefix)
-                hero_pf_action = _normalize_preflop_action(
-                    hero_pf_action_raw, gametype, depth, chip_prefix)
-        except Exception:
-            sol = None
-
-    if sol:
-        hero_pf_action = _match_allin_from_solution(
-            hero_pf_action_raw, hero_pf_action, sol)
-        if hero_pf_action_raw.startswith("R") and hero_pf_action_raw != "R":
-            hero_pf_action = _match_raise_from_solution(
-                hero_pf_action, sol, hero_pf_action_raw[1:])
-    record(sol, hero_pf_action, selected_pf_params, "preflop", "open/first action",
-           "cold_callers_reduced_one" if used_one_caller_fallback else None)
-
-    # ── Preflop: hero's second decision (if facing re-raise) ──
-    # The re-raiser can be later in the first pass (the common 3-bet case) or
-    # an earlier seat acting again in the continuation round (UTG 4-betting
-    # after Hero LJ 3-bets).  Resolve the actual next Hero turn first so both
-    # shapes reach the same grading path.
-    before_hero_cont, hero_cont_raw = _hero_continuation_context(
-        pf_parts_n, num_players, hero_idx_n)
-    has_reraise = any(
-        code.startswith(("R", "AI"))
-        for code in pf_parts_n[hero_idx_n + 1:min(len(pf_parts_n), num_players)]
-    ) or any(code.startswith(("R", "AI")) for code in before_hero_cont)
+    hero_pf_action = preflop_decision(parts[hero_idx], parts[:hero_idx], pf_parts_8[:hero_idx_8])
+    before_hero_cont, response = _hero_continuation_context(parts, num_players, hero_idx)
+    intervening = parts[hero_idx + 1:num_players] + before_hero_cont
     hero_cont_solution_code = None
-
-    if has_reraise and hero_cont_raw:
-        solver_round_len = num_players if icm_gametype else 8
-        full_first_round = _normalized_prefix(
-            pf_parts_solver[:solver_round_len], pf_gametype, pf_depth, pf_stacks)
-
-        # Include every intervening continuation action so the solver query
-        # lands on hero's actual node (e.g. CO folds before BTN faces squeeze).
-        if hero_cont_raw:
-            second_prefix_parts = list(full_first_round)
-            for code in before_hero_cont:
-                so_far = "-".join(second_prefix_parts)
-                second_prefix_parts.append(_normalize_preflop_action(
-                    code, pf_gametype, pf_depth, so_far, pf_stacks))
-            second_prefix = "-".join(second_prefix_parts)
-            selected_cont_params = dict(gametype=pf_gametype, depth=pf_depth,
-                                        stacks=pf_stacks, preflop_actions=second_prefix)
-            hero_cont = _normalize_preflop_action(
-                hero_cont_raw, pf_gametype, pf_depth, second_prefix, pf_stacks)
-            try:
-                sol2 = get_spot_solution(gametype=pf_gametype, depth=pf_depth,
-                                          stacks=pf_stacks, preflop_actions=second_prefix)
-            except Exception:
-                sol2 = None
-
-            used_hu_fallback = False
-            if sol2 is None:
-                hu_prefix = _cold_caller_reduced_prefix(
-                    second_prefix_parts, num_players, hero_pos,
-                    pf_gametype, pf_depth, pf_stacks)
-                if hu_prefix:
-                    try:
-                        sol2 = get_spot_solution(
-                            gametype=pf_gametype, depth=pf_depth,
-                            stacks=pf_stacks, preflop_actions=hu_prefix)
-                        used_hu_fallback = sol2 is not None
-                        if used_hu_fallback:
-                            selected_cont_params["preflop_actions"] = hu_prefix
-                    except Exception:
-                        sol2 = None
-
-            # ICM fallback for re-raise spot
-            if sol2 is None and icm_gametype and pf_gametype == icm_gametype:
-                chip_second_parts = _normalized_prefix(
-                    pf_parts_8[:8] + before_hero_cont, gametype, depth)
-                chip_second_prefix = "-".join(chip_second_parts)
-                try:
-                    sol2 = get_spot_solution(gametype=gametype, depth=depth,
-                                              preflop_actions=chip_second_prefix)
-                    if sol2 is not None:
-                        selected_cont_params = dict(
-                            gametype=gametype, depth=depth, stacks="",
-                            preflop_actions=chip_second_prefix)
-                        hero_cont = _normalize_preflop_action(
-                            hero_cont_raw, gametype, depth,
-                            chip_second_prefix)
-                except Exception:
-                    sol2 = None
-
-            if sol2:
-                hero_cont = _match_allin_from_solution(
-                    hero_cont_raw, hero_cont, sol2)
-                if hero_cont_raw.startswith("R") and hero_cont_raw != "R":
-                    hero_cont = _match_raise_from_solution(
-                        hero_cont, sol2, hero_cont_raw[1:])
-                if not icm_gametype:
-                    hero_cont_solution_code = hero_cont
-            record(sol2, hero_cont, selected_cont_params, "preflop", "facing 3bet/4bet",
-                   "cold_callers_folded_hu" if used_hu_fallback else None)
+    if response and any(code.startswith(("R", "AI")) for code in intervening):
+        hero_cont_solution_code = preflop_decision(
+            response, parts[:num_players] + before_hero_cont, pf_parts_8[:8] + before_hero_cont,
+            continuation=True,
+        )
 
     # ── Postflop streets ──
     if not streets:
@@ -635,10 +515,9 @@ def check_hand(hand: dict, icm_params: dict | None = None,
 
     # Build full normalized preflop for postflop queries
     all_norm = []
-    for i in range(len(pf_parts_8)):
-        code = pf_parts_8[i]
-        so_far = "-".join(all_norm) if all_norm else ""
-        if not icm_gametype and i == hero_idx_8 and sol:
+    for i, code in enumerate(pf_parts_8):
+        so_far = "-".join(all_norm)
+        if i == hero_idx_8 and hero_pf_action:
             all_norm.append(hero_pf_action)
             continue
         if i == 8 + len(before_hero_cont) and hero_cont_solution_code:
@@ -669,12 +548,10 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     full_preflop_norm = "-".join(all_norm)
 
     board = ""
-    flop_acts = ""
-    turn_acts = ""
-    river_acts = ""
-
+    history = dict(flop_actions="", turn_actions="", river_actions="")
     for street_idx, street in enumerate(streets):
         street_name = ["flop", "turn", "river"][street_idx]
+        history_key = f"{street_name}_actions"
 
         if street_idx == 0:
             board = street.get("board") or street.get("cards") or street.get("card", "")
@@ -692,8 +569,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
             params = dict(
                 gametype=gametype, depth=depth, stacks=tree.stacks,
                 preflop_actions=full_preflop_norm, board=board,
-                flop_actions=flop_acts, turn_actions=turn_acts,
-                river_actions=river_acts,
+                **history,
             )
             # Both players advance through the same tree with its own sizing grid.
             taken = action_type
@@ -710,41 +586,20 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     taken = action_type
 
             if pos == physical_hero:
-                taken_code = taken
-                try:
-                    sol_post = get_spot_solution(**params)
-                except Exception:
-                    sol_post = None
+                solution = _solution(params)
+                if solution and not is_allin and action_type not in ("X", "C", "F"):
+                    taken = _match_raise_from_solution(
+                        taken, solution, target_size, postflop=True, pot_fraction=pot_fraction,
+                    )
+                # A call can be priced as an all-in at this node, but replay remains C.
+                graded = taken
+                if solution and taken == "C":
+                    actions = [row["action"] for row in solution["action_solutions"]]
+                    if not any(a["code"] == "C" for a in actions):
+                        graded = next((a["code"] for a in actions if a.get("allin")), taken)
+                record(solution, graded, params, street_name, f"board {cards_to_emoji(board)}")
 
-                if sol_post:
-                    if not is_allin and action_type not in ("X", "C", "F"):
-                        taken_code = _match_raise_from_solution(
-                            taken_code, sol_post, target_size,
-                            postflop=True, pot_fraction=pot_fraction)
-                        taken = taken_code
-                    # Remap "C" → all-in when solver has no Call but has all-in
-                    # (happens when hero calls an all-in and is effectively all-in)
-                    if taken_code == "C":
-                        has_call = any(
-                            a["action"]["code"] == "C"
-                            for a in sol_post["action_solutions"]
-                        )
-                        if not has_call:
-                            allin_code = next(
-                                (a["action"]["code"] for a in sol_post["action_solutions"]
-                                 if a["action"].get("allin")),
-                                None,
-                            )
-                            if allin_code:
-                                taken_code = allin_code
-
-                record(sol_post, taken_code, params, street_name, f"board {cards_to_emoji(board)}")
-
-            if street_idx == 0:
-                flop_acts = f"{flop_acts}-{taken}" if flop_acts else taken
-            elif street_idx == 1:
-                turn_acts = f"{turn_acts}-{taken}" if turn_acts else taken
-            elif street_idx == 2:
-                river_acts = f"{river_acts}-{taken}" if river_acts else taken
+            previous = history[history_key]
+            history[history_key] = f"{previous}-{taken}" if previous else taken
 
     return deviations

@@ -129,7 +129,7 @@ def cards_only_merge_safe(
     cards and OCR's position/action/board structure is already trustworthy.
     This predicate mirrors the 718-hand precision gate: accept changed
     hero cards only above a classifier-confidence floor, accept unchanged
-    cards only for structurally stable OCR/VLM shapes, and reject known
+    cards only for structurally stable OCR results, and reject known
     board/action-risk diagnostics before falling through to full OpenAI.
     """
     hand = ocr_result.get("hand") or {}
@@ -145,13 +145,7 @@ def cards_only_merge_safe(
             return False
 
     diagnostics = ocr_result.get("diagnostics") or {}
-    physics_issues = diagnostics.get("preflop_physics_issues") or []
-    allowed_physics = diagnostics.get("preflop_forced_collapse_repairs") and all(
-        str(issue).startswith("too_few_initial_actions") for issue in physics_issues
-    )
-    if diagnostics.get("structural_risk_issues"):
-        return False
-    if physics_issues and not allowed_physics:
+    if diagnostics.get("structural_risk_issues") or diagnostics.get("preflop_physics_issues"):
         return False
 
     card_conf = float(ocr_result.get("card_confidence") or 0.0)
@@ -169,50 +163,7 @@ def cards_only_merge_safe(
             os.getenv("OCR_CARDS_ONLY_CHANGED_CARD_MIN", "0.38")
         )
 
-    street_counts = diagnostics.get("street_entries_count") or {}
-    street_pre_counts = diagnostics.get("street_entries_pre_collapse_count") or {}
-    hidden_street_fragments = sum(
-        max(
-            0,
-            int(street_pre_counts.get(name) or 0)
-            - int(street_counts.get(name) or 0),
-        )
-        for name in ("flop", "turn", "river")
-    )
-    postflop_rows = sum(int(v or 0) for v in street_counts.values())
-    pre_count = diagnostics.get("preflop_entries_count")
-    pre_collapse = diagnostics.get("preflop_entries_pre_collapse_count")
-    preloss = (
-        pre_collapse - pre_count
-        if isinstance(pre_collapse, int) and isinstance(pre_count, int)
-        else 99
-    )
-    if player_conf < 0.5:
-        return False
-    if ocr_conf == 1.0 and card_conf >= 0.30 and pot_conf >= 0.5:
-        return True
-    if pot_conf < 1.0:
-        return False
-    if diagnostics.get("preflop_terminal_fold_repairs") and card_conf >= 0.60 and not postflop_rows:
-        return True
-    if diagnostics.get("vlm_recheck_outcome") != "corrected" or card_conf < 0.99:
-        return False
-    if not hidden_street_fragments:
-        return True
-    if postflop_rows:
-        return False
-
-    # Only these preflop shapes tolerate missing postflop fragments.
-    tokens = [t for t in hand["preflop_actions"].split("-") if t]
-    if not tokens:
-        return False
-    if hidden_street_fragments == 4:
-        return tokens[0] == "C"
-    if hidden_street_fragments != 3:
-        return False
-    if sum(t.startswith("AI") for t in tokens) != 1 or sum(t.startswith("R") for t in tokens) != 1:
-        return False
-    return (tokens[0] == "F" and tokens[-1] == "C") or (tokens[0].startswith("R") and preloss >= 10)
+    return player_conf >= 0.5 and ocr_conf == 1.0 and card_conf >= 0.30 and pot_conf >= 0.5
 
 
 def can_keep_ocr_abstain_after_cards_only(

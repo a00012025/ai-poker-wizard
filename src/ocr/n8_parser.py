@@ -15,9 +15,9 @@ import numpy as np
 from src.hands.position_constants import POSITION_ORDERS
 from .effbb import _compute_effective_bb
 from .n8_actions import (
-    _build_preflop_actions_from_order, _build_streets, _parse_preflop_token,
-    _repair_forced_collapse_action_tail, _repair_implausible_open_raise_sizes,
-    _repair_missing_allin_reaction_folds, _repair_terminal_fold_after_vlm_allin_call,
+    _build_preflop_actions_from_order, _build_streets,
+    _repair_implausible_open_raise_sizes,
+    _repair_missing_allin_reaction_folds,
     _validate_preflop_bet_physics,
 )
 from .region_detector import detect_regions
@@ -25,7 +25,7 @@ from .table_parser import parse_table
 from .panel_entries import (
     _estimate_table_size, _filter_action_entries, _fuzzy_name_match, _panel_columns,
 )
-from .panel_parser import parse_panel, normalize_position
+from .panel_parser import parse_panel
 
 log = logging.getLogger(__name__)
 
@@ -150,126 +150,6 @@ def _board_cards_supported_by_panel(
             max_cards = max(max_cards, 5)
     return board_cards[:max_cards]
 
-def _vlm_recheck_enabled() -> bool:
-    return os.environ.get("OCR_VLM_RECHECK", "").lower() in ("1", "true", "on")
-
-
-def _maybe_vlm_recheck(
-    image_bytes, hand, confidence_parts, diagnostics, table_result, columns,
-    *, recheck_fn=None,
-):
-    """Apply the Phase 11.D-c VLM structural re-check when enabled.
-
-    On a suspect hand, asks a clean VLM oracle for the
-    true seat count + hero position. Three outcomes:
-      - VLM agrees with the parser → keep the parse (just flag agreement).
-      - VLM disagrees → re-derive via ``force_table_size``; if the re-derived
-        hero_position now matches the VLM, use the corrected hand.
-      - Still disagrees after re-derivation → ABSTAIN (return hand=None) so a
-        confident-but-wrong structure never emits; production routes these to
-        the full OpenAI fallback instead.
-
-    ``recheck_fn`` is injectable for tests; defaults to the live VLM call.
-    """
-    if not _vlm_recheck_enabled():
-        return hand, confidence_parts, diagnostics
-    if hand is None:
-        if not _partial_columns_are_vlm_recoverable(columns):
-            return hand, confidence_parts, diagnostics
-        from .vlm_recheck import recheck_structure
-        rc = (recheck_fn or recheck_structure)(image_bytes)
-        if not rc:
-            diagnostics["vlm_recheck"] = "no_result"
-            return hand, confidence_parts, diagnostics
-        hand2, cp2, diag2 = _assemble_hand(
-            table_result,
-            columns,
-            force_table_size=rc["players_at_table"],
-            force_hero_position=rc["hero_position"],
-        )
-        diag2["vlm_recheck"] = dict(rc)
-        if hand2 is not None and hand2.get("hero_position") == rc["hero_position"]:
-            diag2["vlm_recheck_outcome"] = "recovered"
-            # Parse-none recovery is useful as a field-preserving fallback
-            # artifact, but the 718-hand precision push showed the recovered
-            # all-in tail is action-noisy (many exact cards/position but wrong
-            # preflop token chains). Keep the hand attached for downstream
-            # micro-routing / hints, while confidence-abstaining deterministic
-            # emission until a grammar verifier can prove the action chain.
-            cp2 = dict(cp2)
-            cp2["ocr_confidence"] = 0.0
-            return hand2, cp2, diag2
-        diagnostics["vlm_recheck"] = dict(rc)
-        diagnostics["vlm_recheck_outcome"] = "recover_failed"
-        return hand, confidence_parts, diagnostics
-
-    if hand is None:
-        return hand, confidence_parts, diagnostics
-    from .vlm_recheck import is_suspect, recheck_structure
-    # Pass diagnostics so the ``reaction`` trigger mode can see
-    # ``estimate_used_reaction_signal`` (the residual non-all-in structural
-    # errors). The default ``allin`` mode ignores it.
-    if not is_suspect({"hand": hand, "diagnostics": diagnostics}):
-        return hand, confidence_parts, diagnostics
-    rc = (recheck_fn or recheck_structure)(image_bytes)
-    if not rc:
-        diagnostics["vlm_recheck"] = "no_result"
-        return hand, confidence_parts, diagnostics
-    vlm_ts = rc["players_at_table"]
-    vlm_pos = rc["hero_position"]
-    diagnostics["vlm_recheck"] = dict(rc)
-    if (hand.get("players_at_table") == vlm_ts
-            and hand.get("hero_position") == vlm_pos):
-        diagnostics["vlm_recheck_outcome"] = "agree"
-        return hand, confidence_parts, diagnostics
-    hand2, cp2, diag2 = _assemble_hand(
-        table_result, columns, force_table_size=vlm_ts,
-        force_hero_position=vlm_pos,
-    )
-    diag2["vlm_recheck"] = dict(rc)
-    if hand2 is not None and hand2.get("hero_position") == vlm_pos:
-        diag2["vlm_recheck_outcome"] = "corrected"
-        # Focused VLM can correct seat count/position, but it does not verify
-        # the action grammar.  On the precision-push test set, corrected
-        # all-in tails were net-negative when emitted deterministically
-        # (structure fixed, preflop tokens still wrong). Preserve the corrected
-        # hand for downstream field-level fallback/hints, but confidence-
-        # abstain deterministic emission until a grammar verifier accepts it.
-        cp2 = dict(cp2)
-        cp2["ocr_confidence"] = 0.0
-        return hand2, cp2, diag2
-    # Residual disagreement → confidence-abstain rather than emit a confident
-    # wrong parse.  Keep the parser's hand attached so production can apply
-    # field-level micro-routing (cards-only / keep OCR structure) instead of
-    # destructive full-image OpenAI reparse.  The VLM is a structural oracle,
-    # not card evidence, so preserve card_confidence for downstream routing.
-    diagnostics["vlm_recheck_outcome"] = "abstain"
-    cp = dict(confidence_parts)
-    cp["ocr_confidence"] = 0.0
-    return hand, cp, diagnostics
-
-
-def _partial_columns_are_vlm_recoverable(columns: list[dict]) -> bool:
-    """Whether a parse_none has enough OCR panel signal to ask VLM structure.
-
-    This targets the all-in/row-collapse tail where cards and action rows exist
-    but assembly cannot identify hero_position.  Empty-panel parse_none remains
-    a full-OpenAI fallback problem.
-    """
-    for col in columns or []:
-        if "pre" not in (col.get("name") or "").lower():
-            continue
-        entries = _filter_action_entries(col.get("entries") or [])
-        if len(entries) < 4:
-            return False
-        return any(
-            "all" in ((e.get("action") or "").lower())
-            or (e.get("action") or "").lower() == "raise"
-            for e in entries
-        )
-    return False
-
-
 def _flag_possible_ft(hand: dict, table_color: str | None) -> None:
     """Flag a purple-felt table as a *possible* final table (ask, don't assume).
 
@@ -306,7 +186,7 @@ def parse_n8_screenshot(image_bytes: bytes) -> dict:
             "hand": None,
             "hints": None,
             "confidence": 0.0,
-            "diagnostics": _build_diagnostics({}, []),
+            "diagnostics": _build_diagnostics([]),
         }
 
     # Step 2: parse table (pass full image + divider so hero localization can
@@ -324,13 +204,6 @@ def parse_n8_screenshot(image_bytes: bytes) -> dict:
     # Step 4: assemble hand JSON
     hand, confidence_parts, diagnostics = _assemble_hand(table_result, columns)
 
-    # Step 4b (Phase 11.D-c): selective VLM structural re-check. Flag-gated;
-    # only fires on suspect (all-in/multiway) hands. Fixes the confident
-    # table-size/position errors the row-counting estimate can't catch.
-    hand, confidence_parts, diagnostics = _maybe_vlm_recheck(
-        image_bytes, hand, confidence_parts, diagnostics,
-        table_result, columns,
-    )
     _apply_structural_confidence_demotions(hand, confidence_parts, diagnostics)
 
     duplicate_cards = _duplicate_known_cards(hand)
@@ -344,11 +217,6 @@ def parse_n8_screenshot(image_bytes: bytes) -> dict:
 
     # Step 5: compute confidence
     confidence = _compute_confidence(confidence_parts)
-    safe_emit_reason = _safe_emit_override_reason(
-        hand, confidence_parts, diagnostics
-    )
-    if safe_emit_reason:
-        diagnostics["safe_emit_reason"] = safe_emit_reason
 
     # Step 6: build hints for low confidence
     hints = None
@@ -362,9 +230,6 @@ def parse_n8_screenshot(image_bytes: bytes) -> dict:
         "card_confidence": confidence_parts.get("card_confidence", 0.0),
         "confidence_parts": confidence_parts,
         "diagnostics": diagnostics,
-        "hero_card_details": table_result.get("hero_card_details") or [],
-        "board_card_details": table_result.get("board_card_details") or [],
-        "safe_emit_reason": safe_emit_reason,
     }
 
 
@@ -400,7 +265,6 @@ def _apply_structural_confidence_demotions(
         preloss >= 10
         and postflop_rows == 0
         and not diagnostics.get("estimate_used_reaction_signal")
-        and not diagnostics.get("vlm_recheck_outcome")
     ):
         risks.append("large_preflop_collapse_no_postflop")
 
@@ -422,16 +286,7 @@ def _apply_structural_confidence_demotions(
         confidence_parts["ocr_confidence"] = 0.0
 
 
-def _build_diagnostics(
-    table_result: dict,
-    columns: list[dict],
-    *,
-    preflop_col: dict | None = None,
-    action_entries: list[dict] | None = None,
-    players_at_table_raw: int | None = None,
-    players_at_table_final: int | None = None,
-    estimate_used_reaction_signal: bool = False,
-) -> dict:
+def _build_diagnostics(columns: list[dict]) -> dict:
     street_entries_count = {}
     street_entries_pre_collapse_count = {}
     for col in columns:
@@ -441,18 +296,7 @@ def _build_diagnostics(
             pre = col.get("entries_pre_collapse_count")
             if pre is not None:
                 street_entries_pre_collapse_count[name] = pre
-
     return {
-        "players_at_table_raw": players_at_table_raw,
-        "players_at_table_final": players_at_table_final,
-        "estimate_used_reaction_signal": estimate_used_reaction_signal,
-        "dealer_button_seat": table_result.get("dealer_button_seat"),
-        "dealer_button_conf": float(table_result.get("dealer_button_conf") or 0.0),
-        "ensemble_used": bool(table_result.get("ensemble_used")),
-        "preflop_entries_count": len(action_entries or []),
-        "preflop_entries_pre_collapse_count": (
-            preflop_col.get("entries_pre_collapse_count") if preflop_col else None
-        ),
         "street_entries_count": street_entries_count,
         "street_entries_pre_collapse_count": street_entries_pre_collapse_count,
     }
@@ -461,16 +305,8 @@ def _build_diagnostics(
 def _assemble_hand(
     table_result: dict,
     columns: list[dict],
-    *,
-    force_table_size: int | None = None,
-    force_hero_position: str | None = None,
 ) -> tuple[dict | None, dict, dict]:
     """Assemble hand JSON from parsed table and panel data.
-
-    ``force_table_size`` / ``force_hero_position`` (Phase 11.D-c/precision
-    push) override row-counting with trusted focused-VLM structure, allowing
-    row-collapse parse_none hands to keep deterministic card/action evidence
-    instead of falling back to a destructive full-image reparse.
 
     Uses position-order-based inference: in N8 PreFlop column, entries
     appear in strict position order (UTG first, BB last). Combined with
@@ -489,16 +325,8 @@ def _assemble_hand(
     board_cards = table_result.get("board_cards", [])
     hero_cards = table_result.get("hero_cards", [])
     table_color = table_result.get("table_color", "unknown")
-    diagnostics = _build_diagnostics(table_result, columns)
-    forced_structure_reassembly = (
-        force_table_size is not None or force_hero_position is not None
-    )
-
-    blinds_col, preflop_col, street_cols, promoted_misnamed_preflop = _panel_columns(columns)
-    if promoted_misnamed_preflop:
-        diagnostics["promoted_misnamed_preflop"] = True
-    if forced_structure_reassembly:
-        diagnostics["forced_structure_reassembly"] = True
+    diagnostics = _build_diagnostics(columns)
+    blinds_col, preflop_col, street_cols = _panel_columns(columns)
 
     conflict_board_cards = _board_cards_supported_by_panel(
         board_cards, street_cols
@@ -533,17 +361,11 @@ def _assemble_hand(
 
     # Filter out false hero entries (avatar markers without action text)
     action_entries = _filter_action_entries(preflop_entries)
-    diagnostics = _build_diagnostics(
-        table_result,
-        columns,
-        preflop_col=preflop_col,
-        action_entries=action_entries,
-    )
-    if promoted_misnamed_preflop:
-        diagnostics["promoted_misnamed_preflop"] = True
-    if forced_structure_reassembly:
-        diagnostics["forced_structure_reassembly"] = True
 
+    diagnostics.update(
+        preflop_entries_count=len(action_entries),
+        preflop_entries_pre_collapse_count=preflop_col.get("entries_pre_collapse_count"),
+    )
     if not action_entries:
         return None, conf_parts, diagnostics
 
@@ -556,27 +378,9 @@ def _assemble_hand(
     # Determine table size from entry count
     players_at_table_raw, estimate_used_reaction_signal = _estimate_table_size(action_entries)
 
-    # VLM structural override (Phase 11.D-c): the row-counting estimate fails
-    # confidently on all-in/multiway hands. When a vision re-check
-    # supplies the true seat count we trust it (validated clean oracle) and let
-    # the existing, well-tested position-assignment path re-derive everything
-    # from the corrected table size — no bespoke re-alignment needed.
-    if force_table_size is not None:
-        players_at_table_raw = force_table_size
-        estimate_used_reaction_signal = False
-    players_at_table = players_at_table_raw
-
-    # Natural8 tournament replays in the paired PokerCraft corpus are 8-max.
-    # A ninth visible preflop row has consistently been a duplicate/re-action
-    # fragment (often an all-in overlay or caller response), not a real ninth
-    # seat.  Cap the N8 parser at eight seats so those fragments stay in the
-    # re-action tail instead of shifting all positions through a 9-max order.
-    # A trusted VLM override may legitimately report 9-max, so only clamp the
-    # heuristic estimate; respect an explicit override up to 9.
-    if force_table_size is not None:
-        players_at_table = min(max(players_at_table, 2), 9)
-    else:
-        players_at_table = min(max(players_at_table, 2), 8)
+    diagnostics["estimate_used_reaction_signal"] = estimate_used_reaction_signal
+    # A ninth row in these 8-max replays belongs to a player acting again.
+    players_at_table = min(max(players_at_table_raw, 2), 8)
     first_round_count = players_at_table
 
     # If every visible preflop entry is a fold, action stops once the last
@@ -591,39 +395,21 @@ def _assemble_hand(
         2 <= len(action_entries) < 9
         and all((e.get("action") or "").lower() == "fold" for e in action_entries)
     ):
-        # A forced (VLM) seat count is authoritative; only adjust the action
-        # string length (first_round_count), not the table size itself.
-        if force_table_size is None:
-            players_at_table = min(len(action_entries) + 1, 8)
+        players_at_table = min(len(action_entries) + 1, 8)
         first_round_count = len(action_entries)
 
-    diagnostics = _build_diagnostics(
-        table_result,
-        columns,
-        preflop_col=preflop_col,
-        action_entries=action_entries,
-        players_at_table_raw=players_at_table_raw,
-        players_at_table_final=players_at_table,
-        estimate_used_reaction_signal=estimate_used_reaction_signal,
-    )
-    if promoted_misnamed_preflop:
-        diagnostics["promoted_misnamed_preflop"] = True
-    if forced_structure_reassembly:
-        diagnostics["forced_structure_reassembly"] = True
     pos_order = POSITION_ORDERS.get(players_at_table, POSITION_ORDERS[8])
     # Assign positions by entry order (first entry = first position, etc.)
     # Only the FIRST hero entry determines hero_position; later hero
     # entries are re-actions (hero acting again after being raised).
     hero_position = None
     hero_index = None
-    hero_position_source = None
     for i, entry in enumerate(action_entries[:first_round_count]):
         if i < len(pos_order):
             entry["position"] = pos_order[i]
             if entry["type"] == "hero" and hero_position is None:
                 hero_position = pos_order[i]
                 hero_index = i
-                hero_position_source = "preflop_index_order"
 
     # Mark re-action entries (beyond first round)
     for i, entry in enumerate(action_entries[first_round_count:], first_round_count):
@@ -652,11 +438,9 @@ def _assemble_hand(
                     elif j < len(pos_order):
                         hero_position = pos_order[j]
                     hero_index = j
-                    hero_position_source = "hero_fold_recovery"
                     break
 
     # Check blinds column for hero position override
-    hero_blind_detected = 0.0
     if blinds_col:
         blinds_entries = blinds_col.get("entries", [])
         for entry in blinds_entries:
@@ -665,51 +449,8 @@ def _assemble_hand(
                 size = entry.get("size")
                 if "sb" in action_text or size == 0.5:
                     hero_position = "SB"
-                    hero_blind_detected = 0.5
-                    hero_position_source = "blind_column"
                 elif "bb" in action_text or size == 1.0:
                     hero_position = "BB"
-                    hero_blind_detected = 1.0
-                    hero_position_source = "blind_column"
-
-    # Do not override the action-panel hero position from table dealer-button
-    # detection.  The button detector uses fixed seat anchors for table
-    # geometry, but replay screenshots include crop/scale variants where a
-    # high-confidence button blob maps to the wrong seat.  The action panel is
-    # already ordered by preflop seat and gives the direct hero row; overriding
-    # it shifted otherwise exact 8-max hands to BB.
-
-    # Surface how hero_position was derived + blind-consistency for the
-    # calibrator. position_wrong is 39% of wrong emits and the v2 schema is
-    # blind to it (position was only "assigned or not"). The derivation
-    # source, hero's seat ordinality, and whether a detected blind agrees
-    # with the assigned position give the calibrator something to reject on.
-    if force_hero_position:
-        forced = normalize_position(str(force_hero_position))
-        if forced in pos_order:
-            hero_position = forced
-            hero_index = pos_order.index(forced)
-            hero_position_source = (
-                "vlm_force_position"
-                if hero_position_source is None
-                else f"{hero_position_source}+vlm_force_position"
-            )
-
-    diagnostics["hero_position_source"] = hero_position_source
-    diagnostics["hero_seat_index"] = hero_index
-    diagnostics["hero_blind_detected"] = hero_blind_detected
-    expected_blind = (
-        1.0 if hero_position == "BB"
-        else 0.5 if hero_position == "SB"
-        else 0.0
-    )
-    # Consistent when no blind was detected (can't contradict) or the
-    # detected blind matches the position's expected blind. A detected
-    # blind that disagrees with the assigned position is the tell.
-    diagnostics["hero_blind_consistent"] = (
-        hero_blind_detected == 0.0 or hero_blind_detected == expected_blind
-    )
-
     if not hero_position:
         return None, conf_parts, diagnostics
 
@@ -748,9 +489,6 @@ def _assemble_hand(
             hero_hand = c1 + c2
         else:
             hero_hand = c2 + c1
-
-    if not hero_position:
-        return None, conf_parts, diagnostics
 
     # Determine active players after preflop (didn't fold)
     active_positions = []
@@ -832,12 +570,10 @@ def _assemble_hand(
     else:
         hand_capture = None
 
-    preflop_actions, preflop_size_repairs = _repair_implausible_open_raise_sizes(
+    preflop_actions, _ = _repair_implausible_open_raise_sizes(
         preflop_actions, action_entries, preflop_col.get("pot"),
         next((c.get("pot") for c in street_cols if c["name"].lower() == "flop"), None),
     )
-    if preflop_size_repairs:
-        diagnostics["preflop_size_repairs"] = preflop_size_repairs
     pre_count = diagnostics.get("preflop_entries_count")
     pre_collapse = diagnostics.get("preflop_entries_pre_collapse_count")
     preloss = (
@@ -845,28 +581,12 @@ def _assemble_hand(
         if isinstance(pre_collapse, int) and isinstance(pre_count, int)
         else 99
     )
-    preflop_actions, allin_reaction_repairs = _repair_missing_allin_reaction_folds(
+    preflop_actions, _ = _repair_missing_allin_reaction_folds(
         preflop_actions,
         players_at_table,
         max_raw_loss=7,
         raw_loss=preloss,
     )
-    if allin_reaction_repairs:
-        diagnostics["preflop_allin_reaction_repairs"] = allin_reaction_repairs
-
-    preflop_actions, terminal_fold_repairs = _repair_terminal_fold_after_vlm_allin_call(
-        preflop_actions,
-        diagnostics,
-    )
-    if terminal_fold_repairs:
-        diagnostics["preflop_terminal_fold_repairs"] = terminal_fold_repairs
-
-    preflop_actions, forced_collapse_repairs = _repair_forced_collapse_action_tail(
-        preflop_actions,
-        diagnostics,
-    )
-    if forced_collapse_repairs:
-        diagnostics["preflop_forced_collapse_repairs"] = forced_collapse_repairs
 
     hand = {
         "gametype": "MTTGeneral",
@@ -963,7 +683,7 @@ def _assemble_hand(
     # OCR confidence from entries.  Keep the hard penalty when an aggressive
     # action is missing its size; the structure can still be useful, but it
     # should not pass production confidence gates as solver-ready.
-    if missing_raise_sizes or physics_issues:
+    if physics_issues:
         conf_parts["ocr_confidence"] = 0.0
     else:
         conf_parts["ocr_confidence"] = _avg_ocr_confidence(columns)
@@ -1046,257 +766,6 @@ def _compute_confidence(parts: dict) -> float:
     for key, weight in _CONF_WEIGHTS.items():
         score += parts.get(key, 0.0) * weight
     return min(1.0, max(0.0, score))
-
-
-def _preflop_type_tokens(hand: dict | None) -> list[str]:
-    """Return preflop action type tokens, ignoring numeric sizes."""
-    if not hand:
-        return []
-    tokens: list[str] = []
-    for tok in (hand.get("preflop_actions") or "").split("-"):
-        tok = tok.strip().upper()
-        if not tok:
-            continue
-        if tok.startswith("AI"):
-            tokens.append("AI")
-        elif tok.startswith("R"):
-            tokens.append("R")
-        else:
-            tokens.append(tok)
-    return tokens
-
-
-def _safe_emit_override_reason(
-    hand: dict | None,
-    confidence_parts: dict,
-    diagnostics: dict,
-) -> str | None:
-    """Return a guarded reason for emitting below the global confidence gate.
-
-    The blended confidence score is intentionally conservative: missing raise
-    sizes and weak postflop player tracking can push otherwise exact parses
-    below the benchmark's 0.88 emission threshold.  These predicates recover
-    only shapes whose risk is bounded by strong card confidence plus stable
-    action/table diagnostics.  Known danger shapes stay abstained: low card
-    confidence, ambiguous all-in grammar, missing effective stack on fragile
-    all-in rows, and reaction/table-size mismatches.
-    """
-    if not hand:
-        return None
-    physics_issues = diagnostics.get("preflop_physics_issues") or []
-    all_fold_hero_first_only = bool(physics_issues) and all(
-        str(issue).startswith("all_fold_walk_hero_first")
-        for issue in physics_issues
-    )
-    if physics_issues and not all_fold_hero_first_only:
-        return None
-    if diagnostics.get("structural_risk_issues"):
-        return None
-    vlm_outcome = diagnostics.get("vlm_recheck_outcome")
-    if vlm_outcome == "abstain":
-        return None
-    if (
-        vlm_outcome == "corrected"
-        and not diagnostics.get("promoted_misnamed_preflop")
-        and not diagnostics.get("preflop_terminal_fold_repairs")
-        and not diagnostics.get("preflop_forced_collapse_repairs")
-    ):
-        return None
-
-    card_conf = float(confidence_parts.get("card_confidence") or 0.0)
-    pot_conf = float(confidence_parts.get("pot_consistency") or 0.0)
-    player_conf = float(confidence_parts.get("player_tracking") or 0.0)
-    ocr_conf = float(confidence_parts.get("ocr_confidence") or 0.0)
-    pre_count = diagnostics.get("preflop_entries_count")
-    pre_collapse = diagnostics.get("preflop_entries_pre_collapse_count")
-    preloss = (
-        (pre_collapse - pre_count)
-        if isinstance(pre_collapse, int) and isinstance(pre_count, int)
-        else 99
-    )
-    raw_players = diagnostics.get("players_at_table_raw")
-    final_players = diagnostics.get("players_at_table_final")
-    postflop_rows = sum(
-        int(v or 0)
-        for v in (diagnostics.get("street_entries_count") or {}).values()
-    )
-    street_counts = diagnostics.get("street_entries_count") or {}
-    street_pre_counts = diagnostics.get("street_entries_pre_collapse_count") or {}
-    max_street_loss = max(
-        (
-            int(street_pre_counts.get(name) or 0)
-            - int(street_counts.get(name) or 0)
-        )
-        for name in ("flop", "turn", "river")
-    )
-    hidden_street_fragments = sum(
-        max(0, int(street_pre_counts.get(name) or 0) - int(street_counts.get(name) or 0))
-        for name in ("flop", "turn", "river")
-    )
-    used_reaction_signal = bool(
-        diagnostics.get("estimate_used_reaction_signal")
-    )
-    tokens = _preflop_type_tokens(hand)
-    has_allin = "AI" in tokens
-    raise_count = tokens.count("R")
-    effective_missing = hand.get("effective_bb") is None
-
-    if vlm_outcome == "recovered":
-        if (
-            card_conf >= 0.99
-            and pot_conf == 1.0
-            and player_conf >= 0.5
-            and preloss <= 9
-            and postflop_rows == 0
-        ):
-            return "vlm_recovered_stable_preflop"
-        if (
-            card_conf >= 0.996
-            and pot_conf >= 0.3
-            and player_conf >= 0.5
-            and postflop_rows == 0
-            and (preloss <= 9 or hidden_street_fragments > 0)
-        ):
-            return "vlm_recovered_preflop_high_card"
-        if (
-            card_conf >= 0.99
-            and pot_conf >= 0.5
-            and player_conf >= 0.5
-            and not has_allin
-            and max_street_loss <= 2
-        ):
-            return "vlm_recovered_no_allin_low_collapse"
-        return None
-
-    if (
-        vlm_outcome == "corrected"
-        and diagnostics.get("promoted_misnamed_preflop")
-        and isinstance(pre_count, int)
-        and 3 <= pre_count <= 4
-        and postflop_rows == 0
-        and has_allin
-        and card_conf >= 0.98
-        and pot_conf >= 0.5
-        and player_conf >= 0.5
-    ):
-        return "promoted_preflop_short_allin_vlm"
-    if diagnostics.get("preflop_terminal_fold_repairs"):
-        raw_toks = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
-        parsed_toks = [_parse_preflop_token(t) for t in raw_toks]
-        if (
-            parsed_toks
-            and (
-                (
-                    parsed_toks[0][0] == "AI"
-                    and parsed_toks[0][1] is not None
-                )
-                or parsed_toks[0][0] == "F"
-            )
-            and sum(1 for typ, _amt in parsed_toks if typ == "AI") == 1
-            and card_conf >= 0.95
-            and pot_conf >= 1.0
-            and player_conf >= 0.5
-        ):
-            return "terminal_fold_trimmed_single_allin"
-    if diagnostics.get("preflop_forced_collapse_repairs"):
-        raw_toks = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
-        parsed_toks = [_parse_preflop_token(t) for t in raw_toks]
-        if (
-            parsed_toks
-            and card_conf >= 0.99
-            and pot_conf >= 1.0
-            and player_conf >= 0.5
-            and any(typ in {"AI", "R"} and amt is not None for typ, amt in parsed_toks)
-        ):
-            return "forced_collapse_repaired_vlm"
-    if vlm_outcome == "corrected":
-        return None
-
-    high_card_base = card_conf >= 0.998 and pot_conf >= 0.5 and player_conf >= 0.5
-
-    if (
-        preloss >= 10
-        and postflop_rows == 0
-        and not diagnostics.get("vlm_recheck_outcome")
-    ):
-        return None
-
-    if (
-        all_fold_hero_first_only
-        and tokens
-        and all(tok == "F" for tok in tokens)
-        and postflop_rows == 0
-        and int(final_players or 0) >= 7
-        and card_conf >= 0.95
-        and player_conf >= 0.5
-    ):
-        return "all_fold_hero_first_large_table"
-    if all_fold_hero_first_only:
-        return None
-
-    if high_card_base and not has_allin and raise_count <= 1:
-        return "simple_preflop_high_card"
-
-    if (
-        tokens
-        and all(tok == "F" for tok in tokens)
-        and postflop_rows == 0
-        and card_conf >= 0.95
-        and player_conf >= 0.5
-        and ocr_conf == 1.0
-    ):
-        return "all_fold_high_card"
-
-    if (
-        card_conf >= 0.60
-        and pot_conf >= 0.3
-        and player_conf >= 0.5
-        and ocr_conf == 1.0
-        and not has_allin
-    ):
-        return "no_allin_structural_high_card"
-
-    if (
-        card_conf >= 0.80
-        and not has_allin
-        and not diagnostics.get("structural_risk_issues")
-        and max_street_loss <= 2
-    ):
-        return "no_allin_low_street_collapse"
-
-    danger_complex = (
-        bool(tokens and tokens[-1] == "AI")
-        or bool(tokens and tokens[0] == "R")
-        or (effective_missing and preloss <= 2)
-        or (effective_missing and raw_players != final_players)
-        or (
-            postflop_rows > 0
-            and raw_players != final_players
-            and ocr_conf == 0.0
-            and raise_count >= 2
-            and preloss <= 7
-        )
-    )
-    if (
-        card_conf >= 0.999
-        and pot_conf >= 0.5
-        and player_conf >= 0.5
-        and not danger_complex
-    ):
-        return "high_card_complex_non_danger"
-
-    if (
-        card_conf >= 0.999
-        and ocr_conf == 1.0
-        and pot_conf == 1.0
-        and preloss <= 1
-        and not has_allin
-        and postflop_rows > 0
-        and not used_reaction_signal
-    ):
-        return "stable_postflop_high_card"
-
-    return None
 
 
 def _build_hints(table_result: dict, columns: list[dict],

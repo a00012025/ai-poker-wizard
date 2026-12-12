@@ -56,7 +56,7 @@ def _load_source_hand(dec: dict, detail_loader=None) -> dict:
             if pot_line:
                 parsed["preflop_actions_for_pot"] = pot_line
         if dec.get("street") != "preflop" and parsed.get("_multiway_projection"):
-            from src.live.flow import training_hand_for_postflop
+            from src.live.grading import training_hand_for_postflop
             parsed = training_hand_for_postflop(parsed)
         return parsed
 
@@ -232,6 +232,7 @@ def queue_drill_url_for_decisions(
     resolver=None,
     solution_loader=None,
     next_actions_loader=None,
+    shortcut_cache=None,
     solver_user_id: int | None = None,
     solver_refresh_token: str | None = None,
 ) -> str | None:
@@ -296,12 +297,17 @@ def queue_drill_url_for_decisions(
                 and params.get("fh_actions", [""])[0] in SUPPORTED_SHORTCUTS):
             required = [dec.get("hero_hand") or load_hand(dec).get("hero_hand") or ""
                         for dec in preflop]
-            groups = set()
+            from src.training.drill_hand_selector import required_groups
+
+            groups = required_groups(required)
+            ranges = shortcut_cache if shortcut_cache is not None else {}
             for child in split_trainer_url(base_url):
-                restricted = apply_shortcut_hand_groups(
-                    child, solution_loader=solution_loader,
-                    next_actions_loader=next_actions_loader, required_hands=required)
-                groups.update(parse_qs(urlsplit(restricted).query)["fh_groups"][0].split(","))
+                key = solver_user_id, child
+                if key not in ranges:
+                    restricted = apply_shortcut_hand_groups(
+                        child, solution_loader=solution_loader, next_actions_loader=next_actions_loader)
+                    ranges[key] = parse_qs(urlsplit(restricted).query)["fh_groups"][0].split(",")
+                groups.update(ranges[key])
             return with_trainer_hand_groups(base_url, sorted(groups))
 
         nodes = list(base_nodes)
@@ -372,7 +378,8 @@ async def queue_drill_url_from_sources(conn, entries: list[dict],
     return await scoped_drill_url(decisions, depths, solver_user_id, solver_refresh_token)
 
 
-async def scoped_drill_url(decisions, depths, solver_user_id=None, solver_refresh_token=None):
+async def scoped_drill_url(decisions, depths, solver_user_id=None, solver_refresh_token=None,
+                           *, shortcut_cache=None):
     _check_leaf(decisions)
     if decisions:
         declared_scope = scope_for_depths(depths)
@@ -388,7 +395,7 @@ async def scoped_drill_url(decisions, depths, solver_user_id=None, solver_refres
     # Source loading plus solver queries are blocking.  One worker call also
     # lets Telegram bind its per-user credentials inside the same thread.
     return await asyncio.to_thread(
-        queue_drill_url_for_decisions, decisions, depths,
+        queue_drill_url_for_decisions, decisions, depths, shortcut_cache=shortcut_cache,
         solver_user_id=solver_user_id,
         solver_refresh_token=solver_refresh_token)
 

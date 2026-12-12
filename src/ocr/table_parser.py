@@ -7,7 +7,6 @@ from the upper (table) region of an N8 replay screenshot.
 import cv2
 import numpy as np
 
-from .button_detector import detect_button
 from .card_rank import _board_corner_override_allowed, _rank_from_corner_ocr
 from .hero_cards import _find_hero_cards
 
@@ -198,35 +197,18 @@ def _locate_board_cards(table_region: np.ndarray) -> list[np.ndarray]:
     return crops
 
 
-def _find_board_cards(
-    table_region: np.ndarray,
-) -> tuple[list[str], list[dict]]:
-    """Find and identify board cards in the center of the table via CardCNN.
-
-    Returns ``(cards, details)`` where ``cards`` is the list of board card
-    labels (e.g. ``["Ks", "9d", "3d"]``) and ``details`` is a parallel
-    list of per-card dicts mirroring the hero-card detail structure
-    (rank, rank_conf, suit, suit_conf, rank_top2, suit_top2, rank_source,
-    conf) plus a ``corner_disagree`` flag set when corner OCR overrode the
-    classifier rank. The calibrator consumes these signals (board
-    classifier confidence, top-2 margins, corner disagreement) to catch
-    board_wrong emits the v2 schema was blind to.
-    """
+def _find_board_cards(table_region: np.ndarray) -> list[str]:
     from .classifier.infer import CardClassifier
 
     crops = _locate_board_cards(table_region)
     if not crops:
-        return [], []
+        return []
     results = CardClassifier().classify_batch_detailed(crops)
     cards: list[str] = []
-    details: list[dict] = []
     for crop, detail in zip(crops, results):
         rank = detail.get("rank")
         suit = detail.get("suit")
         rank_conf = float(detail.get("rank_conf") or 0.0)
-        suit_conf = float(detail.get("suit_conf") or 0.0)
-        rank_source = "classifier"
-        corner_disagree = False
         corner_rank, corner_conf = _rank_from_corner_ocr(crop)
         if _board_corner_override_allowed(
             cnn_rank=rank,
@@ -235,22 +217,10 @@ def _find_board_cards(
             corner_conf=corner_conf,
             rank_top2=detail.get("rank_top2", []),
         ):
-            corner_disagree = True
             rank = corner_rank
-            rank_conf = float(corner_conf)
-            rank_source = "corner_ocr"
-        details.append({
-            "rank": rank, "rank_conf": rank_conf,
-            "suit": suit, "suit_conf": suit_conf,
-            "rank_top2": detail.get("rank_top2", []),
-            "suit_top2": detail.get("suit_top2", []),
-            "rank_source": rank_source,
-            "corner_disagree": corner_disagree,
-            "conf": min(rank_conf, suit_conf),
-        })
         if rank and suit:
             cards.append(f"{rank}{suit}")
-    return cards, details
+    return cards
 
 
 def _find_individual_card_contours(center: np.ndarray) -> list[tuple]:
@@ -336,25 +306,14 @@ def parse_table(
     if table_region is None or table_region.size == 0:
         return {
             "board_cards": [],
-            "board_card_details": [],
             "hero_cards": [],
             "player_stacks": [],
             "table_color": "unknown",
-            "dealer_button": None,
-            "dealer_button_seat": None,
-            "dealer_button_conf": 0.0,
         }
 
     table_color = _detect_table_color(table_region)
-    dealer_button_raw = detect_button(table_region)
-    if dealer_button_raw is not None:
-        dealer_button = dealer_button_raw
-        dealer_button_seat, dealer_button_conf = dealer_button_raw
-    else:
-        dealer_button = None
-        dealer_button_seat, dealer_button_conf = None, 0.0
-    board_cards, board_card_details = _find_board_cards(table_region)
-    hero_cards, hero_card_conf, hero_card_details, hero_ensemble_used = \
+    board_cards = _find_board_cards(table_region)
+    hero_cards, hero_card_conf, hero_card_details = \
         _find_hero_cards(table_region, full_image=full_image, divider_y=divider_y)
     all_stacks_named = _find_all_stacks(table_region)
     hero_stack = _find_hero_stack(table_region)
@@ -364,18 +323,13 @@ def parse_table(
 
     return {
         "board_cards": board_cards,
-        "board_card_details": board_card_details,
         "hero_cards": hero_cards,
         "hero_card_conf": hero_card_conf,
         "hero_card_details": hero_card_details,
-        "ensemble_used": hero_ensemble_used,
         "hero_stack": hero_stack,
         "player_stacks": all_stacks,
         "named_stacks": all_stacks_named,
         "table_color": table_color,
-        "dealer_button": dealer_button,
-        "dealer_button_seat": dealer_button_seat,
-        "dealer_button_conf": dealer_button_conf,
     }
 
 

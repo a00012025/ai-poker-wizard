@@ -8,8 +8,8 @@ import re
 from html import escape
 
 from src.ledger.action_bias import LOSSY_MIN_BB
-from src.solver.gto_formatter import normalize_hand_name
 from src.live.shorthand import _fmt_bb
+from src.solver.gto_formatter import normalize_hand_name
 
 log = logging.getLogger(__name__)
 

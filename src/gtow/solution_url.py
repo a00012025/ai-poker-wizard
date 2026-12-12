@@ -708,7 +708,7 @@ def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
     # exact multiway node (which is graded as-is).
     postflop_hand = hand
     try:
-        from src.live.flow import project_multiway_postflop
+        from src.live.grading import project_multiway_postflop
         projected, _meta, _reason = project_multiway_postflop(hand)
         if projected is not None:
             postflop_hand = projected

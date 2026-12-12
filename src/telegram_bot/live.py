@@ -55,78 +55,43 @@ def _estimate_live_batch_minutes(hand_count: int) -> tuple[int, int]:
     return low, high
 
 
-def _recent_live_sessions_payload(sessions: list[dict]) -> tuple[str, list[list[dict]]]:
-    """Render the persisted /live report index and resend callbacks."""
-    if not sessions:
-        return "🃏 還沒有線下 session — 先用 /live 匯入現場手牌。", []
+def _live_stamp(session):
+    from src.training.queue_feed import TPE
 
-    from html import escape as _esc
-
-    lines = ["🃏 <b>最近線下 Sessions</b>", "點按鈕可重新傳送該場復盤列表。", ""]
-    buttons: list[list[dict]] = []
-    for i, session in enumerate(sessions, 1):
-        hands = session["hands"]
-        mistakes = session["mistakes"]
-        created_at = session.get("created_at")
-        created_label = ""
-        if created_at:
-            from zoneinfo import ZoneInfo
-
-            local_created = created_at.astimezone(ZoneInfo("Asia/Taipei"))
-            created_label = local_created.strftime("%H:%M")
-        raw_date = str(session.get("date") or "")
-        date_match = re.fullmatch(r"\d{4}-(\d{1,2})-(\d{1,2})", raw_date)
-        if date_match:
-            date_label = f"{int(date_match.group(1))}/{int(date_match.group(2))}"
-        elif raw_date:
-            date_label = raw_date
-        elif created_at:
-            date_label = local_created.strftime("%-m/%-d")
-        else:
-            date_label = "日期未知"
-        stamp = f"{date_label} {created_label}".strip()
-        lines.append(f"{i}. <b>{_esc(stamp)}</b> · {hands} 手 · {mistakes} 個偏差")
-        buttons.append(
-            [
-                {
-                    "text": f"↩ {i}　{stamp}（{hands} 手）",
-                    "callback_data": f"lvs:{session['id']}",
-                }
-            ]
-        )
-    return "\n".join(lines), buttons
+    created = session.get("created_at")
+    local = created.astimezone(TPE) if created else None
+    date = str(session.get("date") or "")
+    if match := re.fullmatch(r"\d{4}-(\d{1,2})-(\d{1,2})", date):
+        date = f"{int(match[1])}/{int(match[2])}"
+    elif not date:
+        date = local.strftime("%-m/%-d") if local else "日期未知"
+    return f"{date} {local:%H:%M}" if local else date
 
 
-def _recent_online_sessions_payload(
-    sessions: list[dict],
-) -> tuple[str, list[list[dict]]]:
-    """Render recent online ledger sessions with stable summary callbacks."""
-    if not sessions:
-        return ("♠️ 還沒有線上 session — 先用 ♠ 同步手牌或 /ingest。", [])
-
-    from html import escape as _esc
-
+def _session_index(sessions, *, live):
+    from html import escape
     from src.ledger.session_review import _session_span, session_callback_key
 
-    lines = [
-        "♠️ <b>最近線上 Sessions</b>",
-        "點按鈕可重新產生並傳送該場復盤 summary。",
-        "",
-    ]
-    buttons: list[list[dict]] = []
+    if not sessions:
+        return ("🃏 還沒有線下 session — 先用 /live 匯入現場手牌。" if live else
+                "♠️ 還沒有線上 session — 先用 ♠ 同步手牌或 /ingest。"), []
+    heading = "🃏 <b>最近線下 Sessions</b>" if live else "♠️ <b>最近線上 Sessions</b>"
+    hint = "點按鈕可重新傳送該場復盤列表。" if live else "點按鈕可重新產生並傳送該場復盤 summary。"
+    lines = [heading, hint, ""]
+    buttons = []
     for i, session in enumerate(sessions, 1):
-        span = _session_span(session["started_at"], session["ended_at"])
-        hands = int(session.get("hands_count") or 0)
-        tables = int(session.get("max_concurrent_tables") or 1)
-        lines.append(f"{i}. <b>{_esc(span)}</b> · {hands} 手 · 最多 {tables} 桌")
-        buttons.append(
-            [
-                {
-                    "text": f"↩ {i}　{span}（{hands} 手）",
-                    "callback_data": f"ors:{session_callback_key(session)}",
-                }
-            ]
-        )
+        if live:
+            stamp = _live_stamp(session)
+            hands = session["hands"]
+            detail = f"{session['mistakes']} 個偏差"
+            key = f"lvs:{session['id']}"
+        else:
+            stamp = _session_span(session["started_at"], session["ended_at"])
+            hands = int(session.get("hands_count") or 0)
+            detail = f"最多 {int(session.get('max_concurrent_tables') or 1)} 桌"
+            key = f"ors:{session_callback_key(session)}"
+        lines.append(f"{i}. <b>{escape(stamp)}</b> · {hands} 手 · {detail}")
+        buttons.append([{"text": f"↩ {i}　{stamp}（{hands} 手）", "callback_data": key}])
     return "\n".join(lines), buttons
 
 
@@ -169,11 +134,11 @@ async def _list_sessions(bot, update, *, live):
         from src.live.flow import list_recent_sessions
 
         sessions = await list_recent_sessions(bot.db.pool, update.effective_chat.id)
-        html, buttons = _recent_live_sessions_payload(sessions)
     else:
         from src.ledger.session_review import list_recent_sessions
 
-        html, buttons = _recent_online_sessions_payload(await list_recent_sessions(bot.db.pool))
+        sessions = await list_recent_sessions(bot.db.pool)
+    html, buttons = _session_index(sessions, live=live)
     await update.message.reply_text(html, **_report_options(bot, buttons))
 
 
@@ -475,19 +440,7 @@ async def _live_add_menu(bot, context, chat_id, session, hand_idx: int):
 async def handle_live_button(
     bot, update: Update, context: ContextTypes.DEFAULT_TYPE
 ):
-    """Practice-queue + live-hand callbacks (all owner-only, §6.3):
-    lvd:<hand_id> — deep-dive a live hand via the normal coach path;
-    src2:<stable_session_key>:<i> — coach the i-th online session decision;
-    qsrc:<queue_id>[:source_page[:queue_page]] — exact online/live
-    source-hand menu;
-    qraw:<queue_id>:<source_page>:<queue_page>:<hand_id> — show stored
-    live shorthand + Study link in place;
-    qdet:<queue_id> — ensure/reuse GTOW Drill and show its detail menu;
-    qdst:<queue_id> — refresh the same detail menu and practice results;
-    qcl:<queue_id> — mark a queue item cleared (writes cleared_at);
-    qex:<queue_id> — expand a review item into its decisions to hand-pick;
-    qad:<queue_id>:<decision_id> — add one decision as a manual drill
-    qad2:<queue_id>:<gtow_hand_id>:<street>:<decision_idx> — stable add."""
+    """Owner-only callbacks from live, online review and practice queue cards."""
     query = update.callback_query
     data = query.data or ""
     chat_id = update.effective_chat.id

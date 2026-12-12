@@ -127,15 +127,6 @@ def _is_pko(name: str | None) -> bool:
     return "bounty" in value or "pko" in value or "knockout" in value
 
 
-def ensure_cli_credentials(env=os.environ, bootstrap=None) -> bool:
-    if env.get("GTOW_USER_ID") or env.get("GTOW_REFRESH_TOKEN"):
-        return True
-    if bootstrap is None:
-        from src.gtow.owner_token import bootstrap_owner_db_token
-        bootstrap = bootstrap_owner_db_token
-    return bool(bootstrap(verbose=True))
-
-
 def cache_fetched_detail(detail: dict, path: Path, *, open_gzip=gzip.open) -> bool:
     """Best-effort raw cache; a container-owned volume must not block grading."""
     try:
@@ -428,7 +419,8 @@ async def main() -> int:
     parser.add_argument("--fetch-missing", action="store_true",
                         help="fetch missing FT details from GTOW before regrading")
     args = parser.parse_args()
-    if not args.scan_only and not ensure_cli_credentials():
+    from src.gtow.owner_token import bootstrap_owner_db_token
+    if not args.scan_only and not bootstrap_owner_db_token():
         print("ICM regrade requires a synchronized owner GTOW DB session")
         return 2
     conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)

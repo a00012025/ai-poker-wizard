@@ -27,15 +27,16 @@ That DB sample has no authoritative labels and cannot establish accuracy.
 
 ## Local parser accuracy
 
-`ocr_precision.py` measures `parse_n8_screenshot` before model fallback.
-Use CPU for multiple workers to avoid concurrent CUDA contexts. With a split
-file, select the matching held-out bucket.
+Use the same scoring and diff format as the production gate. `--local`
+scores all hands returned by the local parser before any OpenAI routing.
+Read `paired`, `scored`, `parse_failed`, field accuracy and mean confidence
+in `summary.json`. Local confidence is descriptive, never a substitute for
+the production fallback policy. Use one process on GPU or multiple on CPU.
 
 ```bash
-CUDA_VISIBLE_DEVICES="" uv run python scripts/ocr_precision.py --workers 12 --dump-all --out data/ocr_prec
-CUDA_VISIBLE_DEVICES="" uv run python scripts/ocr_precision.py --split data/splits/production_v1.json \
-  --bucket production_test --out data/ocr_prec_test
+CUDA_VISIBLE_DEVICES="" uv run python scripts/ocr_benchmark.py --local --concurrency 8 --out data/ocr_prec
+uv run python scripts/ocr_benchmark.py --local --concurrency 1 --bucket production_test --out data/ocr_prec_test
 ```
 
-Inspect per-field results and confidence/coverage in the output. For production
-image parsing and the commit gate follow `verify-ocr-no-regression`.
+Use `--split path/to/split.json --bucket test` for a custom held-out set.
+For the production commit gate follow `verify-ocr-no-regression`.

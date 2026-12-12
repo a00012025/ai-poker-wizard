@@ -1,9 +1,14 @@
-from src.training import queue_sources
 import json
 from unittest.mock import AsyncMock, Mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+from src.gtow import solution_url as gtow_solution_url
+from src.gtow.solution_url import build_last_hero_hand_url
+from src.telegram_bot.bot import PokerWizardBot
+from src.telegram_bot.queue_views import QUEUE_SOURCE_PAGE_SIZE, _queue_source_payload
+from src.training import queue_sources
 
 from .examples import _street
 
@@ -60,9 +65,6 @@ def test_queue_source_menu_supports_mixed_sources_and_pagination():
     """The source submenu keeps long provenance off the main /queue markup,
     shows exact online links plus lightweight live raw-text callbacks, and
     paginates without exceeding Telegram's 64-byte callback limit."""
-    from src.telegram_bot.bot import PokerWizardBot
-    from src.telegram_bot.queue_views import QUEUE_SOURCE_PAGE_SIZE, _queue_source_payload
-
     sources = [
         {"hand_id": f"online-{i:02d}", "source": "online",
          "ev_loss_bb": 20 - i}
@@ -136,8 +138,6 @@ def test_queue_source_menu_supports_mixed_sources_and_pagination():
 @pytest.mark.integration
 def test_live_raw_study_url_falls_back_to_last_queryable_hero_hand_spot():
     """A failed final live node falls back to the prior graded hero decision."""
-    from src.gtow.solution_url import build_last_hero_hand_url
-
     hand = {
         "gametype": "MTTGeneral", "effective_bb": 17,
         "players_at_table": 8, "hero_position": "BTN",
@@ -179,8 +179,6 @@ def test_live_review_url_multiway_postflop_uses_hu_projection():
     line — GTOW's postflop tree is heads-up, so the raw 3-way line reaches no
     solvable node and the button lands nowhere. Preflop stays on the exact
     multiway node. (H1: Eff 70bb, +1 raise / SB call / BB(hero) Kh7h call.)"""
-    from src.gtow.solution_url import build_last_hero_hand_url
-
     hand = {
         "gametype": "MTTGeneral", "effective_bb": 70,
         "players_at_table": 8, "hero_position": "BB", "hero_hand": "Kh7h",
@@ -222,8 +220,6 @@ def test_live_review_url_multiway_postflop_uses_hu_projection():
 
 @pytest.mark.integration
 def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, monkeypatch):
-    from src.gtow import solution_url as gtow_solution_url
-
     class FakePool:
         async def fetchrow(self, sql, *args):
             if "FROM drill_queue" in sql:

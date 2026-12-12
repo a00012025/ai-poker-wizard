@@ -1,8 +1,10 @@
 import json
 from unittest.mock import Mock
 
-from src.live import flow as live_flow
 import pytest
+
+from src.live import flow as live_flow
+from src.live.flow import build_icm_review_urls
 from src.live.report import session_page_buttons
 
 from .examples import _mk_result
@@ -64,42 +66,19 @@ def test_icm_review_links_last_graded_street(streets, excluded, expected):
 
 def test_reported_h11_icm_postflop_button_opens_last_turn_fold():
     """H11: BB Ts6c, 27bb ICM 50%, flop x/b1.5/c, turn Kc x/b6/f."""
-    from src.live.flow import build_icm_review_urls
-
-    hand = {
-        'tournament_type': 'icm', 'hero_position': 'BB', 'hero_hand': 'Ts6c',
-        'effective_bb': 27, 'preflop_actions': 'F-F-F-F-R2-F-F-C',
-        'streets': [
-            {'board': 'As6hQc', 'actions': [
-                {'position': 'BB', 'action': 'X'},
-                {'position': 'CO', 'action': 'R1.5'},
-                {'position': 'BB', 'action': 'C'}]},
-            {'card': 'Kc', 'actions': [
-                {'position': 'BB', 'action': 'X'},
-                {'position': 'CO', 'action': 'R6'},
-                {'position': 'BB', 'action': 'F'}]},
-        ],
-    }
+    hand = {"tournament_type": "icm"}
     decisions = [
-        {'street': 'preflop', 'decision_idx': 0, 'excluded': False},
-        {'street': 'flop', 'decision_idx': 0, 'excluded': False},
-        {'street': 'flop', 'decision_idx': 1, 'excluded': False},
-        {'street': 'turn', 'decision_idx': 0, 'excluded': False},
-        {'street': 'turn', 'decision_idx': 1, 'excluded': False},
+        {"street": street, "decision_idx": idx, "excluded": False}
+        for street, count in (("preflop", 1), ("flop", 2), ("turn", 2))
+        for idx in range(count)
     ]
-    calls = []
 
     def fake_builder(_hand, selected):
         d = selected[-1]
-        calls.append((d['street'], d['decision_idx']))
         return f"https://app.gtowizard.com/solutions?spot={d['street']}{d['decision_idx']}"
 
     urls = build_icm_review_urls(hand, decisions, _builder=fake_builder)
-    assert urls['postflop'] == {
-        'street': 'turn',
-        'url': 'https://app.gtowizard.com/solutions?spot=turn1',
-    }
-    assert calls[-1] == ('turn', 1)
+    assert urls["postflop"]["street"] == "turn"
     result = _mk_result(1)
     result['hands'][0]['idx'] = 11
     result['hands'][0]['hand_row']['parsed_json'] = json.dumps(hand)

@@ -6,19 +6,10 @@ Usage:
 """
 
 import re
+from itertools import zip_longest
 from pathlib import Path
 
 from src.hands.position_constants import POSITION_ORDERS
-
-
-def _clockwise_from_button(button_seat: int, occupied_seats: set[int], max_seats: int) -> list[int]:
-    """Return occupied seats in clockwise order starting from button."""
-    order = []
-    for i in range(max_seats):
-        seat = (button_seat - 1 + i) % max_seats + 1
-        if seat in occupied_seats:
-            order.append(seat)
-    return order
 
 
 def _parse_amount(s: str) -> int:
@@ -27,17 +18,7 @@ def _parse_amount(s: str) -> int:
 
 
 def _split_hands(text: str) -> list[str]:
-    """Split a hand history file into individual hand blocks."""
-    hands = []
-    current = []
-    for line in text.split("\n"):
-        if line.startswith("Poker Hand #") and current:
-            hands.append("\n".join(current))
-            current = []
-        current.append(line)
-    if current and any(l.strip() for l in current):
-        hands.append("\n".join(current))
-    return hands
+    return [block for block in re.split(r"(?m)(?=^Poker Hand #)", text) if block.strip()]
 
 
 def node_effectives(*, positions, pos_to_chips, preflop_actions_ordered,
@@ -89,422 +70,157 @@ def node_effectives(*, positions, pos_to_chips, preflop_actions_ordered,
     return nodes
 
 
+def _action(text, bb, preflop):
+    if text in ("checks", "folds") or text.startswith("calls"):
+        code = "X" if text == "checks" else "F" if text == "folds" else "C"
+        return code if preflop else {"action": code}
+
+    allin = "all-in" in text
+    if "raises" in text:
+        match = re.search(r"to ([\d,]+)", text)
+    elif preflop and allin:
+        match = re.search(r"([\d,]+)", text)
+    elif not preflop and text.startswith("bets"):
+        match = re.search(r"bets ([\d,]+)", text)
+    else:
+        return None
+
+    if not match:
+        if not allin:
+            return None
+        return "AI" if preflop else {"action": "AI"}
+    size = round(_parse_amount(match[1]) / bb, 1)
+    if preflop:
+        return f"AI{size}" if allin else f"R{size}"
+    return {"action": "AI" if allin else f"R{size}", "size": size}
+
+
+def _rounds(lines, names, bb):
+    """GG uses the first bracket for the flop and the second for later cards."""
+    preflop = []
+    streets = {}
+    section = None
+    for line in lines:
+        line = line.strip()
+        if line.startswith("*** "):
+            section = line.split(" ***", 1)[0][4:].lower()
+            if section in ("flop", "turn", "river"):
+                groups = re.findall(r"\[(.+?)\]", line)
+                index = 0 if section == "flop" else 1
+                card = groups[index].replace(" ", "") if index < len(groups) else None
+                key = "board" if section == "flop" else "card"
+                streets[section] = {key: card, "actions": []}
+            continue
+        if section != "hole cards" and section not in streets:
+            continue
+        name, _, text = line.partition(": ")
+        pos = names.get(name.strip())
+        if not pos or text.startswith(("shows ", "mucks ", "posts ")):
+            continue
+        action = _action(text.strip(), bb, section == "hole cards")
+        if not action:
+            continue
+        if section == "hole cards":
+            preflop.append((pos, action))
+        else:
+            streets[section]["actions"].append({"position": pos, **action})
+    return preflop, streets
+
+
+def _ordered_actions(actions, positions):
+    """Order each betting round by seat, skipping players no longer acting."""
+    by_position = {p: [] for p in positions}
+    for pos, code in actions:
+        by_position[pos].append(code)
+    return [code for turn in zip_longest(*by_position.values()) for code in turn if code]
+
+
 def parse_hand(text: str, include_folds: bool = False) -> dict | None:
-    """Parse a single hand history block into analyze_hand_full() input dict.
-
-    Returns dict with keys matching analyze_hand_full() input, plus metadata:
-        hand_id, file, table_size, gametype, effective_bb, hero_position,
-        hero_hand, preflop_actions, streets, num_players
-
-    Returns None if hand should be skipped (hero not present, hero won uncontested, etc.)
-    If include_folds=True, includes hands where hero folded preflop.
-    """
-    lines = text.strip().split("\n")
+    """Parse a GG history, omitting walks and optionally preflop folds."""
+    lines = text.strip().splitlines()
     if len(lines) < 5:
         return None
-
-    # ── Header ──
-    header = lines[0]
-    hand_id_m = re.search(r"#(TM\d+)", header)
-    hand_id = hand_id_m.group(1) if hand_id_m else "unknown"
-
-    tournament_id_m = re.search(r"Tournament #(\d+)", header)
-    tournament_id = tournament_id_m.group(1) if tournament_id_m else ""
-
-    # Level format is "Level14(400/800)" or, once antes kick in,
-    # "Level14(400/800(100))" — the trailing "(100)" is the ante.
-    level_m = re.search(
-        r"Level\d+\(([\d,]+)/([\d,]+)(?:\(([\d,]+)\))?\)", header
-    )
-    if not level_m:
+    level = re.search(r"Level\d+\([\d,]+/([\d,]+)(?:\([\d,]+\))?\)", lines[0])
+    button = re.search(r"Seat #(\d+) is the button", lines[1])
+    hole = re.search(r"(?m)^Dealt to Hero \[\s*(\S+)\s+(\S+)\s*\]", text)
+    if not level or not button or not hole:
         return None
-    bb_size = _parse_amount(level_m.group(2))
-    ante_size = _parse_amount(level_m.group(3)) if level_m.group(3) else 0
-
-    # ── Table info ──
-    table_line = lines[1]
-    max_seats_m = re.search(r"(\d+)-max", table_line)
-    max_seats = int(max_seats_m.group(1)) if max_seats_m else 8
-
-    button_m = re.search(r"Seat #(\d+) is the button", table_line)
-    if not button_m:
-        return None
-    button_seat = int(button_m.group(1))
-
-    # ── Parse seats ──
-    seats = {}  # seat_num -> {name, chips}
-    hero_seat = None
+    bb = _parse_amount(level[1])
+    table = re.search(r"(\d+)-max", lines[1])
+    capacity = int(table[1]) if table else 8
+    seats = {}
     for line in lines[2:]:
-        m = re.match(r"Seat (\d+): (.+?) \(([\d,]+) in chips\)", line)
-        if m:
-            seat_num = int(m.group(1))
-            name = m.group(2)
-            chips = _parse_amount(m.group(3))
-            seats[seat_num] = {"name": name, "chips": chips}
-            if name == "Hero":
-                hero_seat = seat_num
-        elif not line.startswith("Seat "):
+        if not line.startswith("Seat "):
             break
-
-    if hero_seat is None:
+        seat = re.match(r"Seat (\d+): (.+?) \(([\d,]+) in chips\)", line)
+        if seat:
+            seats[int(seat[1])] = (seat[2], _parse_amount(seat[3]))
+    positions = POSITION_ORDERS.get(len(seats))
+    if not positions:
         return None
 
-    # Subtract each player's ante so chips reflects the stack going into the
-    # betting round, not the pre-ante seat declaration. Solver effective-stack
-    # math and the all-in sizes in the action log are both post-ante; using
-    # pre-ante chips here was the only place that disagreed.
-    # Parse per-player so we handle the rare partial-ante all-in (where a short
-    # stack could only afford part of the header ante) and any BB-/BTN-ante
-    # variants correctly. Players with no posts line (sitting out) get 0.
-    if ante_size or "posts the ante" in text:
-        ante_re = re.compile(r"^(.+?): posts the ante ([\d,]+)$")
-        ante_by_name: dict[str, int] = {}
-        for line in lines:
-            am = ante_re.match(line)
-            if am:
-                ante_by_name[am.group(1).strip()] = _parse_amount(am.group(2))
-        for info in seats.values():
-            info["chips"] = max(0, info["chips"] - ante_by_name.get(info["name"], 0))
-
-    num_players = len(seats)
-    positions = POSITION_ORDERS.get(num_players)
-    if positions is None:
-        return None
-
-    # ── Assign positions ──
-    # Clockwise from button: BTN, SB, BB, UTG, UTG+1, ...
-    clockwise = _clockwise_from_button(button_seat, set(seats.keys()), max_seats)
-
-    if num_players == 2:
-        # Heads-up: button = SB
-        clockwise_positions = ["SB", "BB"]
-    else:
-        btn_idx = positions.index("BTN")
-        clockwise_positions = positions[btn_idx:] + positions[:btn_idx]
-
-    seat_to_pos = {}
-    for i, seat in enumerate(clockwise):
-        seat_to_pos[seat] = clockwise_positions[i]
-
-    hero_position = seat_to_pos[hero_seat]
-    hero_chips = seats[hero_seat]["chips"]
-
-    # position -> chips mapping (for effective stack calculation)
-    pos_to_chips = {}
-    for seat, info in seats.items():
-        pos_to_chips[seat_to_pos[seat]] = info["chips"]
-
-    # name -> position mapping
-    name_to_pos = {}
-    for seat, info in seats.items():
-        name_to_pos[info["name"]] = seat_to_pos[seat]
-
-    # ── Parse hero's hand ──
-    hero_hand = None
-    for line in lines:
-        m = re.match(r"Dealt to Hero \[(.+?)\]", line)
-        if m:
-            cards = m.group(1).split()
-            hero_hand = cards[0] + cards[1]
-            break
-
-    if hero_hand is None:
-        return None
-
-    # ── Split into sections by *** markers ──
-    sections = {"preflop": [], "flop": [], "turn": [], "river": []}
-    current_section = None
-    board_flop = None
-    turn_card = None
-    river_card = None
-
-    for line in lines:
-        if "*** HOLE CARDS ***" in line:
-            current_section = "preflop"
-            continue
-        elif "*** FLOP ***" in line:
-            current_section = "flop"
-            m = re.search(r"\[(.+?)\]", line)
-            if m:
-                board_flop = m.group(1).replace(" ", "")
-            continue
-        elif "*** TURN ***" in line:
-            current_section = "turn"
-            brackets = re.findall(r"\[(.+?)\]", line)
-            if len(brackets) >= 2:
-                turn_card = brackets[1].replace(" ", "")
-            continue
-        elif "*** RIVER ***" in line:
-            current_section = "river"
-            brackets = re.findall(r"\[(.+?)\]", line)
-            if len(brackets) >= 2:
-                river_card = brackets[1].replace(" ", "")
-            continue
-        elif "*** SHOWDOWN ***" in line or "*** SUMMARY ***" in line:
-            current_section = None
-            continue
-
-        if current_section:
-            sections[current_section].append(line)
-
-    # ── Parse preflop actions ──
-    preflop_actions_ordered = []  # list of (position, action_code) in play order
-
-    for line in sections["preflop"]:
-        if line.startswith("Dealt to"):
-            continue
-        if "Uncalled bet" in line:
-            continue
-        if ": posts " in line:
-            continue
-
-        m = re.match(r"(.+?): (.+)", line)
-        if not m:
-            continue
-        player = m.group(1).strip()
-        action_text = m.group(2).strip()
-
-        if player not in name_to_pos:
-            continue
-        pos = name_to_pos[player]
-
-        action_code = _parse_action_preflop(action_text, bb_size)
-        if action_code:
-            preflop_actions_ordered.append((pos, action_code))
-
-    # Build preflop_actions string ordered by position
-    # First round: one action per position in POSITION_ORDERS order
-    # Continuation: re-raises in play order
-    pos_actions = {}  # position -> list of action codes (in order)
-    for pos, code in preflop_actions_ordered:
-        pos_actions.setdefault(pos, []).append(code)
-
-    preflop_parts = []
-    # First round
-    for pos in positions:
-        if pos in pos_actions and pos_actions[pos]:
-            preflop_parts.append(pos_actions[pos].pop(0))
-
-    # Continuation rounds — actions remaining after first round, in play order
-    # Replay in position order for each remaining round
-    has_more = True
-    while has_more:
-        has_more = False
-        for pos in positions:
-            if pos in pos_actions and pos_actions[pos]:
-                preflop_parts.append(pos_actions[pos].pop(0))
-                has_more = True
-
-    preflop_actions = "-".join(preflop_parts)
-
-    # ── Effective BB ──
-    if board_flop:
-        # Hand went postflop: effective stack is between pot participants.
-        # Use preflop_actions_ordered to exclude everyone who folded (including
-        # players who open-raised then folded to a 3bet in continuation rounds).
-        active_positions = set(positions)
-        for pos, code in preflop_actions_ordered:
-            if code == "F":
-                active_positions.discard(pos)
-        in_pot_chips = [pos_to_chips[pos] for pos in active_positions if pos != hero_position]
-    else:
-        # Preflop only: include opponents who haven't folded before hero
-        # plus those who act after hero (haven't decided yet).
-        hero_preflop_idx = positions.index(hero_position)
-        in_pot_chips = []
-        for i, pos in enumerate(positions):
-            if pos == hero_position:
-                continue
-            if i < hero_preflop_idx:
-                if i < len(preflop_parts) and preflop_parts[i] != "F":
-                    in_pot_chips.append(pos_to_chips[pos])
-            else:
-                in_pot_chips.append(pos_to_chips[pos])
-
-    if in_pot_chips:
-        effective_bb = min(hero_chips, min(in_pot_chips)) / bb_size
-    else:
-        # Everyone folded to hero (walk) — use hero's own stack
-        effective_bb = hero_chips / bb_size
-
-    # ── Check if hero folded preflop ──
-    hero_preflop_idx = positions.index(hero_position)
-    if hero_preflop_idx < len(preflop_parts) and preflop_parts[hero_preflop_idx] == "F":
-        if not include_folds:
-            return None
-
-    # Check if hero had no decision (walk — everyone folded before hero acted).
-    # A non-acting seat (e.g. a short stack all-in from the ante, which emits
-    # no preflop action line) shortens preflop_parts and would otherwise push
-    # hero_preflop_idx past its end and false-trigger this gate. A genuine
-    # walk has no raise and never goes postflop, so only skip when hero truly
-    # took no preflop action and the hand never reached a flop.
-    hero_acted_preflop = any(p == hero_position for p, _ in preflop_actions_ordered)
-    if hero_preflop_idx >= len(preflop_parts):
-        if not hero_acted_preflop and not board_flop:
-            return None
-
-    # ── Parse postflop streets ──
-    streets = []
-
-    for street_name, cards_value in [("flop", board_flop), ("turn", turn_card), ("river", river_card)]:
-        if not sections[street_name]:
-            break
-
-        street_actions = []
-        for line in sections[street_name]:
-            if "Uncalled bet" in line:
-                continue
-            if ": shows " in line or ": mucks " in line:
-                continue
-
-            m = re.match(r"(.+?): (.+)", line)
-            if not m:
-                continue
-            player = m.group(1).strip()
-            action_text = m.group(2).strip()
-
-            if player not in name_to_pos:
-                continue
-            pos = name_to_pos[player]
-
-            action_obj = _parse_action_postflop(action_text, bb_size)
-            if action_obj:
-                action_obj["position"] = pos
-                street_actions.append(action_obj)
-
-        if not street_actions:
-            break
-
-        street_dict = {"actions": street_actions}
-        if street_name == "flop":
-            street_dict["board"] = cards_value
-        else:
-            street_dict["card"] = cards_value
-        streets.append(street_dict)
-
-    # ── Stacks in position order (for ICM) ──
-    stacks_bb = []
-    avg_stack_chips = sum(info["chips"] for info in seats.values()) / num_players
-    for pos in positions:
-        stacks_bb.append(round(pos_to_chips[pos] / bb_size, 1))
-
-    # ── Build result ──
-    result = {
-        "hand_id": hand_id,
-        "tournament_id": tournament_id,
-        "table_size": max_seats,
-        "num_players": num_players,
-        "gametype": "MTTGeneral",
-        "effective_bb": round(effective_bb, 1),
-        "hero_position": hero_position,
-        "hero_hand": hero_hand,
-        "preflop_actions": preflop_actions,
-        "stacks_bb": stacks_bb,
-        "avg_stack_chips": round(avg_stack_chips, 1),
-        "hero_chips": hero_chips,
+    # Heads-up the button is SB. Otherwise start the clockwise walk at BTN.
+    offset = positions.index("BTN") if len(seats) > 2 else 0
+    clockwise = sorted(seats, key=lambda seat: (seat - int(button[1])) % capacity)
+    antes = {
+        name.strip(): _parse_amount(amount)
+        for name, amount in re.findall(r"(?m)^(.+?): posts the ante ([\d,]+)(?: and is all-in)?\r?$", text)
     }
+    names, chips = {}, {}
+    for seat, pos in zip(clockwise, positions[offset:] + positions[:offset]):
+        name, amount = seats[seat]
+        names[name] = pos
+        chips[pos] = max(0, amount - antes.get(name, 0))
+    hero = names.get("Hero")
+    if not hero:
+        return None
 
-    # D2: per-hero-decision-node effective stacks (exact from HH chips)
-    result["node_effective_bb"] = node_effectives(
-        positions=positions, pos_to_chips=pos_to_chips,
-        preflop_actions_ordered=preflop_actions_ordered,
-        hero_position=hero_position, bb_size=bb_size,
-    )
+    actions, rounds = _rounds(lines, names, bb)
+    first = next((code for pos, code in actions if pos == hero), None)
+    has_flop = rounds.get("flop", {}).get("board")
+    if (first == "F" and not include_folds) or (first is None and not has_flop):
+        return None
 
+    # A partial-ante all-in seat can be absent from the action stream.
+    # Once a flop is dealt, exclude anyone that folded on a later preflop round.
+    if has_flop:
+        live = set(positions) - {p for p, code in actions if code == "F"}
+    else:
+        live = set(positions[positions.index(hero):])
+        for pos, code in actions:
+            if pos == hero:
+                break
+            if code != "F":
+                live.add(pos)
+    effective = min(chips[p] for p in live | {hero}) / bb
+    hand_id = re.search(r"#(TM\d+)", lines[0])
+    tournament = re.search(r"Tournament #(\d+)", lines[0])
+    result = {
+        "hand_id": hand_id[1] if hand_id else "unknown",
+        "tournament_id": tournament[1] if tournament else "",
+        "table_size": capacity,
+        "num_players": len(seats),
+        "gametype": "MTTGeneral",
+        "effective_bb": round(effective, 1),
+        "hero_position": hero,
+        "hero_hand": hole[1] + hole[2],
+        "preflop_actions": "-".join(_ordered_actions(actions, positions)),
+        "stacks_bb": [round(chips[pos] / bb, 1) for pos in positions],
+        "avg_stack_chips": round(sum(chips.values()) / len(seats), 1),
+        "hero_chips": chips[hero],
+        "node_effective_bb": node_effectives(
+            positions=positions, pos_to_chips=chips, preflop_actions_ordered=actions,
+            hero_position=hero, bb_size=bb,
+        ),
+    }
+    streets = []
+    for name in ("flop", "turn", "river"):
+        if not rounds.get(name, {}).get("actions"):
+            break
+        streets.append(rounds[name])
     if streets:
         result["streets"] = streets
-
     return result
-
-
-def _parse_action_preflop(action_text: str, bb_size: int) -> str | None:
-    """Convert HH action text to preflop action code."""
-    if action_text == "folds":
-        return "F"
-    if action_text == "checks":
-        return "X"
-    if action_text.startswith("calls"):
-        return "C"
-
-    # "raises X to Y and is all-in"
-    if "raises" in action_text and "all-in" in action_text:
-        m = re.search(r"to ([\d,]+)", action_text)
-        if m:
-            to_amount = _parse_amount(m.group(1))
-            size_bb = round(to_amount / bb_size, 1)
-            return f"AI{size_bb}"
-        return "AI"
-
-    # "raises X to Y"
-    if "raises" in action_text:
-        m = re.search(r"to ([\d,]+)", action_text)
-        if m:
-            to_amount = _parse_amount(m.group(1))
-            size_bb = round(to_amount / bb_size, 1)
-            return f"R{size_bb}"
-        return None
-
-    # "bets X and is all-in" (rare preflop but handle it)
-    if "all-in" in action_text:
-        m = re.search(r"([\d,]+)", action_text)
-        if m:
-            amount = _parse_amount(m.group(1))
-            size_bb = round(amount / bb_size, 1)
-            return f"AI{size_bb}"
-        return "AI"
-
-    return None
-
-
-def _parse_action_postflop(action_text: str, bb_size: int) -> dict | None:
-    """Convert HH action text to postflop action dict."""
-    if action_text == "checks":
-        return {"action": "X"}
-    if action_text == "folds":
-        return {"action": "F"}
-
-    # "calls X"
-    if action_text.startswith("calls"):
-        return {"action": "C"}
-
-    # "bets X and is all-in"
-    if action_text.startswith("bets") and "all-in" in action_text:
-        m = re.search(r"bets ([\d,]+)", action_text)
-        if m:
-            amount = _parse_amount(m.group(1))
-            size_bb = round(amount / bb_size, 1)
-            return {"action": "AI", "size": size_bb}
-        return {"action": "AI"}
-
-    # "raises X to Y and is all-in"
-    if "raises" in action_text and "all-in" in action_text:
-        m = re.search(r"to ([\d,]+)", action_text)
-        if m:
-            to_amount = _parse_amount(m.group(1))
-            size_bb = round(to_amount / bb_size, 1)
-            return {"action": "AI", "size": size_bb}
-        return {"action": "AI"}
-
-    # "bets X"
-    if action_text.startswith("bets"):
-        m = re.search(r"bets ([\d,]+)", action_text)
-        if m:
-            amount = _parse_amount(m.group(1))
-            size_bb = round(amount / bb_size, 1)
-            return {"action": f"R{size_bb}", "size": size_bb}
-        return None
-
-    # "raises X to Y"
-    if "raises" in action_text:
-        m = re.search(r"to ([\d,]+)", action_text)
-        if m:
-            to_amount = _parse_amount(m.group(1))
-            size_bb = round(to_amount / bb_size, 1)
-            return {"action": f"R{size_bb}", "size": size_bb}
-        return None
-
-    return None
 
 
 def parse_file(filepath: str | Path, include_folds: bool = False) -> list[dict]:

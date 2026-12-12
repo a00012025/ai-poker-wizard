@@ -23,6 +23,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from src.ocr.classifier.infer import CardClassifier
+from src.ocr.comparison import _canon_cardset
 from src.ocr.hero_cards import (
     HERO_RELOCATE_CONF as RELOCATE_CONF,
     _find_hero_cards,
@@ -34,16 +35,6 @@ from src.ocr.region_detector import detect_regions
 EVAL = Path("data/_ocr_loc_eval")
 GT_PATH = "data/pokercraft_corpus/ground_truth/ground_truth.jsonl"
 IMG_DIR = Path("data/hand_images/img")
-
-_RANK = {r: i for i, r in enumerate("23456789TJQKA")}
-_SUIT = {s: i for i, s in enumerate("cdhs")}
-
-
-def _canon(s: str) -> tuple:
-    s = (s or "").replace(" ", "")
-    cards = [s[i:i + 2] for i in range(0, len(s) - 1, 2)]
-    return tuple(sorted(cards, key=lambda c: (_RANK.get(c[0], -1), _SUIT.get(c[1], -1))))
-
 
 def _load_gt() -> dict:
     gt = {}
@@ -90,11 +81,11 @@ def run(label: str, n: int, *, full: bool) -> None:
         if not regions:
             cards, conf = "", 0.0
         elif full:
-            pair, conf, _, _ = _find_hero_cards(regions["table"], img, regions.get("divider_y"))
+            pair, conf, _ = _find_hero_cards(regions["table"], img, regions.get("divider_y"))
             cards = "".join(pair)
         else:
             cards, conf, _ = _raw_read(img, regions, clf)
-        ok = bool(cards) and _canon(cards) == _canon(gt[p.stem])
+        ok = bool(cards) and _canon_cardset(cards) == _canon_cardset(gt[p.stem])
         out.write(json.dumps({"hand_id": p.stem, "gt": gt[p.stem],
                               "cards": cards, "conf": round(conf, 3), "ok": ok}) + "\n")
         if not cards:

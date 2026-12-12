@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from src.coach.claims import Verdict, initial_verdict_facts, verify_claims
 
 from src.coach import decisions as decisions_api
 from src.coach.ranges import as_float
@@ -31,12 +31,6 @@ def _combo_evidence(digest: dict) -> list[str]:
             if story := row.get(key):
                 texts.append(story.get("interpretation"))
     return [text for text in texts if text]
-
-
-@dataclass
-class AuditResult:
-    ok: bool
-    violations: list[str] = field(default_factory=list)
 
 
 def _covered_decisions(digest: dict) -> list[dict]:
@@ -311,7 +305,7 @@ def _audit_action_verdicts(body: str, digest: dict) -> list[str]:
     return violations
 
 
-def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) -> AuditResult:
+def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) -> Verdict:
     """Check verdicts against decisions and claims against all available evidence."""
     body = _body_without_followups(text)
     # These literals come from deterministic analysis, including derived stack
@@ -319,14 +313,13 @@ def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) 
     # do not reject our own provenance as unsupported strategy or numbers.
     for caveat in digest.get("caveats") or []:
         body = body.replace(caveat, "")
-    from src.coach import facts as coach_facts
 
     anchor = next(iter(digest.get("decisions") or _covered_decisions(digest)), {})
-    facts = coach_facts.initial_verdict_facts(
+    facts = initial_verdict_facts(
         list(source_texts or []) + _combo_evidence(digest),
         {"hero_hand": anchor.get("hero_hand")},
     )
-    verdict = coach_facts.verify_claims(body, facts, anchor.get("board") or "")
+    verdict = verify_claims(body, facts, anchor.get("board") or "")
     violations = [f"unsupported combo {token}" for token in verdict.violations]
     if digest.get("approximate_stacks") and re.search(
         r"(?:沒?有|無|造成|產生|零)\s*(?:實質|明顯)?\s*EV\s*(?:loss|損失)"
@@ -351,7 +344,7 @@ def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) 
         tolerance = 0.02 if unit.lower() == "bb" else 1.0
         if not any(abs(value - allowed) <= tolerance for allowed in candidates):
             violations.append(f"unsupported numeric claim {raw_value}{unit}")
-    return AuditResult(ok=not violations, violations=sorted(set(violations)))
+    return Verdict(ok=not violations, violations=sorted(set(violations)))
 
 
 def numeric_evidence(context: dict, decisions: list[dict], selected: list[dict]) -> dict:

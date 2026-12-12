@@ -108,7 +108,12 @@ def test_preflop_pending_facing_allin_uses_allin_effective_depth():
     assert "6♠️6☘️" in compact and "6♠️6☘️" in result["text"]
     assert "20bb" in compact and "Facing all-in" in compact
     assert result["solutions"][1] is not None
+    assert preflop_spots[0]["params"]["depth"] == 40.125
+    assert preflop_spots[0]["params"]["gametype"] == "MTTGeneral"
     assert preflop_spots[1]["params"]["depth"] == 20.125
+    assert preflop_spots[1]["params"]["gametype"] == "MTTMRonlyGeneral"
+    caveat = preflop_spots[1]["depth_caveat"]
+    assert "20bb" in caveat and "40bb" in caveat and caveat in compact
     assert "RAI" in preflop_spots[1]["params"]["preflop_actions"]
 
 
@@ -560,7 +565,7 @@ def test_no_hero_hand_empty_flop_returns_range_strategy(monkeypatch):
 
 def test_rare_bet_retry_only_replaces_hero_action():
     """After a depth change, R2 cannot be substituted into a re-mapped R20."""
-    from src.solver.analyze_hand import _retry_rare_bet
+    from src.solver.recovery import _retry_rare_bet
 
     previous = {"street": "flop", "taken_code": "R2", "params": {"flop_actions": "X"}}
     solution = {"players_info": [{

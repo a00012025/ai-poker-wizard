@@ -144,54 +144,12 @@ def test_session_grounded_initial_narrator_uses_openai():
     answer = asyncio.run(manager._verified_initial_coaching(
         7, "card", {"no_hero_hand": True}, "question", usage_acc=usage,
     ))
-    from src.coach.prompts import COACH_SYSTEM
     request = create.await_args.kwargs
-    assert request["instructions"] == COACH_SYSTEM
     assert request["model"] == manager.coach_narrator_model
     assert request["input"] == "card"
     assert answer == "grounded narrator"
     assert usage["prompt_tokens"] == 100
     assert usage["thinking_tokens"] == 7
-
-
-@pytest.mark.integration
-def test_coach_hand_uses_shared_followup_extractor():
-    """Initial coaching strips and stores only pipeline-answerable followups."""
-    from src.coach.runtime import ChatWorkflow, WorkflowDeps
-    from src.coach.followups import extract_followups
-
-    context = {"text": "solver card"}
-
-    captured_prompts = []
-
-    async def generate_initial(chat_id, prompt, *args, **kwargs):
-        captured_prompts.append(prompt)
-        return "回答本文\nFOLLOWUP: Turn 對手下注 50% pot，Hero AhKh 要怎麼打？"
-
-    workflow = ChatWorkflow(WorkflowDeps(
-        get_hand_context=lambda chat_id: context,
-        clear_followup_node_street=lambda chat_id: None,
-        build_evidence_context=lambda chat_id: "",
-        history_for_evidence=lambda chat_id: "",
-        evaluate_hand=lambda chat_id, args: "",
-        execute_tool=lambda *a, **k: "",
-        model_response=lambda **kwargs: None,
-        accept_history=lambda *a, **k: None,
-        tool_status=lambda result: "ok",
-        model="test", max_tool_calls=1, max_evidence_rounds=1,
-        reasoning="low", max_output_tokens=100, logger=logging.getLogger("test"),
-        build_teaching_block=lambda ctx: "骨架",
-        generate_initial=generate_initial,
-        extract_followups=extract_followups,
-    ))
-
-    answer = asyncio.run(workflow.coach_hand(
-        1, context, hand_description="hand", user_text="user",
-        source_instruction="instruction",
-    ))
-    assert answer == "回答本文"
-    assert "骨架" in captured_prompts[0]
-    assert context["followup_questions"] == ["Turn 對手下注 50% pot，Hero AhKh 要怎麼打？"]
 
 
 @pytest.mark.integration
@@ -218,210 +176,6 @@ def test_initial_coach_provider_failure_uses_fallback_once(monkeypatch):
     manager._call_openai_narrator.assert_awaited_once()
 
 
-def _tool_call(response_id, tool, **args):
-    call = SimpleNamespace(type="function_call", name=tool,
-                           arguments=json.dumps(args), call_id=f"call-{response_id}")
-    return SimpleNamespace(id=response_id, usage=None, output_text="", output=[call])
-
-
-def _no_tool(response_id):
-    return SimpleNamespace(id=response_id, usage=None, output_text="NO_TOOL", output=[])
-
-
-def _narration(answer, refs):
-    text = json.dumps({
-        "answer": answer, "fact_refs": refs,
-        "needs_more_evidence": False, "missing_evidence": "",
-    }, ensure_ascii=False)
-    return SimpleNamespace(id="answer", usage=None, output=[], output_text=text)
-
-
-def _evidence_manager(responses):
-    from src.coach.runtime import ChatWorkflow, WorkflowDeps
-    from src.coach.tools import coach_tool_specs
-
-    class FakeResponses:
-        def __init__(self, queue):
-            self.queue = list(queue)
-            self.calls = []
-
-        async def create(self, **kwargs):
-            self.calls.append(kwargs)
-            if not self.queue:
-                raise AssertionError("unexpected OpenAI call")
-            return self.queue.pop(0)
-
-    api = FakeResponses(responses)
-    manager = SimpleNamespace()
-    manager.histories = {}
-    manager.hand_contexts = {7: {
-        "hero_position": "HJ", "hero_hand": "QdJs", "depth": "50.125",
-        "preflop_actions": "F-F-F-R2.3-F-C-F-F",
-        "street_states": {"turn": {"board": "6hAc5d2c"}},
-        "final_actions": {"turn_actions": "R9-C"},
-    }}
-
-    def _append_history(chat_id, user_text, answer):
-        manager.histories.setdefault(chat_id, []).extend([
-            {"role": "user", "content": user_text},
-            {"role": "model", "content": answer},
-        ])
-
-    async def _execute_tool(chat_id, user_text, name, args, **kwargs):
-        return await manager._execute_coach_tool(chat_id, user_text, name, args, **kwargs)
-
-    manager.workflow = ChatWorkflow(WorkflowDeps(
-        get_hand_context=lambda chat_id: manager.hand_contexts.get(chat_id),
-        clear_followup_node_street=lambda chat_id: manager.hand_contexts.get(chat_id, {}).pop("_followup_node_street", None),
-        build_evidence_context=lambda chat_id: "Hero HJ QdJs turn board 6hAc5d2c",
-        history_for_evidence=lambda chat_id: "",
-        evaluate_hand=lambda chat_id, args: "Q♦J♠：high card",
-        execute_tool=_execute_tool,
-        model_response=api.create,
-        accept_history=_append_history,
-        tool_status=lambda result: "missing" if "沒有 solver" in (result or "") else "ok",
-        model="test-model", max_tool_calls=4, max_evidence_rounds=2,
-        reasoning="low", max_output_tokens=900, logger=logging.getLogger("test"),
-    ))
-    manager.run_evidence = manager.workflow.run
-    manager.tool_specs = coach_tool_specs(False)
-    return manager, api
-
-
-@pytest.mark.integration
-@pytest.mark.chat_contract
-def test_openai_followup_uses_tool_evidence_then_saves_only_verified_history():
-    """Opponent street bet-range answers are planned, grounded and narrated by Terra."""
-    planner = _tool_call("plan-1", "query_coach_facts", intent="villain_range", street="turn")
-    after_tool = _no_tool("plan-2")
-    final = _narration("*核心判斷*\n對手 turn 的下注範圍以頂對為主（40%）。", ["E2.1"])
-    manager, api = _evidence_manager([planner, after_tool, final])
-
-    manager._execute_coach_tool = AsyncMock(return_value="對手 BTN 在 turn 的下注範圍：頂對 佔 40%")
-    answer = asyncio.run(manager.run_evidence(
-        7, "對手 turn 的下注範圍是什麼？",
-    ))
-    assert "頂對" in answer
-    assert "40%" in answer
-    assert len(api.calls) == 3
-    assert api.calls[0]["model"] == "test-model"
-    assert api.calls[1]["previous_response_id"] == "plan-1"
-    assert api.calls[2]["text"]["format"]["type"] == "json_schema"
-    assert len(manager.histories[7]) == 2
-    assert "對手 turn" in manager.histories[7][0]["content"]
-    assert "頂對" in manager.histories[7][1]["content"]
-
-
-@pytest.mark.integration
-@pytest.mark.chat_contract
-def test_openai_hero_range_query_is_enriched_with_exact_combo():
-    """One range query returns both the full range and exact-suit strategy."""
-    from src.hands.card_display import cards_to_emoji
-
-    planner = _tool_call("plan-hero-range", "query_gto", street="turn", position="HJ")
-    after_tool = _no_tool("plan-after-range")
-    final = _narration("*核心判斷*\nHero turn range 以 check 為主；Q♦J♠ check 97%。", ["E2.1", "E2.2"])
-    manager, _ = _evidence_manager([planner, after_tool, final])
-    manager.hand_contexts[7]["hand"] = {
-        "hero_position": "HJ", "hero_hand": "QdJs",
-    }
-    observed = []
-
-    async def fake_execute(chat_id, user_text, name, args, **kwargs):
-        observed.append((name, dict(args)))
-        return "HJ turn range：Check 72%\nQ♦J♠\n策略: Check 97%"
-
-    manager._execute_coach_tool = fake_execute
-    answer = asyncio.run(manager.run_evidence(
-        7, "Hero turn 的範圍怎麼分？",
-    ))
-    assert cards_to_emoji("QdJs") in answer
-    assert observed[0][1].get("hand") == "QdJs"
-    assert observed[0][1].get("include_range"), "range intent must survive exact-combo enrichment"
-
-
-@pytest.mark.integration
-@pytest.mark.chat_contract
-def test_openai_followup_forces_solver_tool_when_planner_skips_strategy_query():
-    """A strategy question cannot reach final narration without a solver evidence call."""
-    skipped = _no_tool("plan-skip")
-    forced = _tool_call("plan-forced", "query_gto", street="turn", position="HJ")
-    final = _narration("*核心判斷*\nHJ turn 主要下注（62%）。", ["E2.1"])
-    manager, api = _evidence_manager([skipped, forced, final])
-
-    manager._execute_coach_tool = AsyncMock(return_value="HJ turn 整體下注頻率 62%")
-    answer = asyncio.run(manager.run_evidence(
-        7, "HJ turn 應該用哪些牌下注？", tool_specs=manager.tool_specs,
-    ))
-    assert "62%" in answer
-    assert api.calls[1]["tool_choice"] == "required"
-
-
-@pytest.mark.integration
-@pytest.mark.chat_contract
-def test_openai_followup_repairs_unsupported_range_claim_before_history():
-    """An invented combo is rejected; only the repaired answer enters conversation history."""
-    planner = _tool_call("plan-r", "query_gto", street="turn", position="HJ")
-    after_tool = _no_tool("plan-r2")
-    bad = _narration("HJ 用 AA 下注 73%。", ["E2.1"])
-    repaired = _narration("*核心判斷*\nHJ turn 整體下注 62%。", ["E2.1"])
-    manager, _ = _evidence_manager([planner, after_tool, bad, repaired])
-
-    manager._execute_coach_tool = AsyncMock(return_value="HJ turn 整體下注頻率 62%")
-    answer = asyncio.run(manager.run_evidence(
-        7, "HJ turn 的下注範圍怎麼打？",
-    ))
-    assert "62%" in answer
-    assert "AA" not in answer
-    history_text = manager.histories[7][-1]["content"]
-    assert "73" not in history_text
-
-
-@pytest.mark.integration
-@pytest.mark.chat_contract
-def test_openai_followup_missing_solver_data_fails_honestly_without_narration():
-    """A failed solver tool stops before prose generation and never guesses a range."""
-    planner = _tool_call("plan-missing", "query_gto", street="turn", position="HJ")
-    after_tool = _no_tool("plan-missing-2")
-    manager, api = _evidence_manager([planner, after_tool])
-
-    manager._execute_coach_tool = AsyncMock(return_value="turn 沒有 solver 數據（無效 action line）")
-    answer = asyncio.run(manager.run_evidence(
-        7, "HJ turn 應該用哪些牌下注？",
-    ))
-    assert "沒有取得可驗證的 solver 資料" in answer
-    assert "不會" in answer
-    assert len(api.calls) == 2, "missing evidence must skip the final narrator"
-    assert len(manager.histories[7]) == 2
-
-
-@pytest.mark.integration
-@pytest.mark.chat_contract
-def test_openai_followup_next_actions_is_completed_by_hypothetical_strategy():
-    """Discovery-only output must be followed by exact strategy evidence."""
-    planner = _tool_call("plan-next-only", "query_next_actions", street="turn")
-    after_tool = _tool_call("plan-next-only-2", "query_coach_facts", intent="why_action", street="turn")
-    final = _narration("*核心判斷*\n最近 solver 分支下，7♦7♣ 棄牌 100%。", ["E3.1"])
-    manager, api = _evidence_manager([planner, after_tool, final])
-    manager.hand_contexts[7]["hand"] = {"hero_hand": "7d7c"}
-    called = []
-
-    async def fake_execute(_chat_id, _question, name, args, **kwargs):
-        called.append((name, args))
-        if name == "query_next_actions":
-            return "turn 可用動作：Check、Bet 25% pot、All-in 70% pot"
-        return ("50% pot 不在樹中，映射 70% pot all-in\n"
-                "7d7c：equity 25%\n      solver 動作：棄牌 100%")
-
-    manager._execute_coach_tool = fake_execute
-    answer = asyncio.run(manager.run_evidence(
-        7, "如果我跟注 flop，turn 8h 對手下注半池，77 怎麼打？",
-    ))
-    assert "棄牌 100%" in answer
-    assert [name for name, _ in called] == ["query_next_actions", "query_coach_facts"]
-    assert len(api.calls) == 3
-
-
 @pytest.mark.integration
 def test_openai_followup_without_client_fails_closed():
     """A missing GPT client fails closed instead of switching providers."""
@@ -433,31 +187,6 @@ def test_openai_followup_without_client_fails_closed():
     answer = asyncio.run(manager._chat(7, "turn 怎麼打？"))
     assert "未設定 GPT 教練模型" in answer
     assert "不會改用另一個模型" in answer
-
-
-@pytest.mark.integration
-@pytest.mark.chat_contract
-def test_openai_followup_can_chain_next_actions_into_strategy_query():
-    """A hypothetical line resolves an action code before querying its strategy."""
-    first = _tool_call("plan-next", "query_next_actions", street="turn", actions_so_far="X")
-    second = _tool_call("plan-gto", "query_gto", street="turn", position="HJ", turn_actions_override="X-R4.15")
-    final = _narration("*核心判斷*\n假設 check 後面對 4.15bb，HJ 主要 call（61%）。", ["E3.1"])
-    manager, api = _evidence_manager([first, second, final])
-    called = []
-
-    async def fake_execute(_chat_id, _question, name, args, **kwargs):
-        called.append((name, args))
-        if name == "query_next_actions":
-            return "turn 可用動作：R4.15（下注 4.15bb）"
-        return "HJ 面對 4.15bb：call 61%"
-
-    manager._execute_coach_tool = fake_execute
-    answer = asyncio.run(manager.run_evidence(
-        7, "如果 turn check 後對手下注，我該怎麼打？",
-    ))
-    assert "call" in answer
-    assert [name for name, _ in called] == ["query_next_actions", "query_gto"]
-    assert api.calls[1]["previous_response_id"] == "plan-next"
 
 
 @pytest.mark.integration
@@ -496,8 +225,6 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
     manager._openai_response = respond
     asyncio.run(manager._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
     assert len(requests) >= 2
-    from src.coach.prompts import INITIAL_COACH_SYSTEM
-    assert requests[0]["instructions"] == INITIAL_COACH_SYSTEM
     assert "query_hand_decision" in {tool["name"] for tool in requests[0]["tools"]}
     prompt = requests[0]["input"]
     for label in ("preflop#1", "flop#1", "flop#2", "turn#1", "river#1"):

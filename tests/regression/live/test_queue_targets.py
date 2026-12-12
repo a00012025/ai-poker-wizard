@@ -4,8 +4,18 @@ from datetime import datetime, timezone
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlparse
 
-from src.live import flow as live_flow
 import pytest
+
+from src.gtow import action_resolver as gtow_action_resolver
+from src.gtow import api as gto_api
+from src.live import flow as live_flow
+from src.live.decisions import build_hand_rows
+from src.live.flow import drill_url_for, select_queue_items
+from src.live.grading import project_multiway_postflop
+from src.training import custom_url as gtow_custom_url
+from src.training import queue_solver
+from src.training.queue_solver import queue_drill_url_for_decision
+from src.training.queue_sources import resolve_sources
 
 from .examples import _street
 
@@ -21,8 +31,6 @@ from .examples import _street
 def test_exact_drill_keeps_source_decision_or_omits_link(
     monkeypatch, stored, category, leaf, street, idx, hero, pot, expected,
 ):
-    from src.training import queue_solver
-
     hand = {"hero_position": hero}
     if category == "vs3bet":
         hand["tournament_type"] = "icm"
@@ -62,11 +70,6 @@ def test_live_open_uses_standard_enum(monkeypatch):
 @pytest.mark.integration
 def test_live_exact_preflop_drill_uses_only_solved_depths_in_its_band(monkeypatch):
     """Cold action lines can span a band, but not trees missing that node."""
-    from src.gtow import api as gto_api
-    from src.gtow import action_resolver as gtow_action_resolver
-    from src.training import custom_url as gtow_custom_url
-    from src.live.flow import drill_url_for
-
     seen = []
     monkeypatch.setattr(
         gtow_action_resolver, "resolve_actions_for_deviation",
@@ -100,9 +103,6 @@ def test_live_exact_preflop_drill_uses_only_solved_depths_in_its_band(monkeypatc
 @pytest.mark.integration
 def test_live_queue_uses_later_valid_source_when_first_custom_spot_fails():
     """A bad first source must not suppress a valid shared-leaf drill button."""
-    from src.training import custom_url as gtow_custom_url
-    from src.live.flow import select_queue_items
-
     old = gtow_custom_url.build_custom_spot_url
     def fake(hand, *_args):
         if not hand.get("valid"):
@@ -130,7 +130,6 @@ def test_live_queue_uses_later_valid_source_when_first_custom_spot_fails():
 def test_queue_decision_url_uses_scoped_enum_for_raise_call():
     """Standard enums retain the queue leaf's opponent and position scope."""
 
-    from src.training import custom_url as gtow_custom_url
     from src.training import queue_solver as qf
 
     old_builder = gtow_custom_url.build_custom_spot_url
@@ -164,8 +163,6 @@ def test_queue_decision_url_uses_scoped_enum_for_raise_call():
 @pytest.mark.integration
 def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
     """The exact reported queue leaf must not train SB vs every open seat."""
-    from src.training.queue_solver import queue_drill_url_for_decision
-
     url = queue_drill_url_for_decision({
         "spot_category": "vsOpen", "spot_leaf": "SB_vsOpen_LP",
         "street": "preflop", "position": "SB", "hero_cat": "SB",
@@ -181,9 +178,6 @@ def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
 @pytest.mark.integration
 def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
     """Queue 127 rebuilt the HJ-vs-BB drill from all three players and lost the villain."""
-    from src.training import queue_solver
-    from src.live.flow import build_hand_rows, project_multiway_postflop
-
     hand = {
         "players_at_table": 8, "effective_bb": 60,
         "hero_position": "BB", "hero_hand": "Ac5d",
@@ -232,8 +226,6 @@ def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
 @pytest.mark.integration
 def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
     """0819 Hand 14: 3-bettor/cold-call pot cannot become CO-open vs BB SRP."""
-    from src.live.flow import build_hand_rows, project_multiway_postflop
-
     hand = {
         "players_at_table": 8, "effective_bb": 35,
         "hero_position": "CO", "hero_hand": "AQo",
@@ -280,8 +272,6 @@ def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
 
 def test_queue_source_normalization_repairs_legacy_missing_decision_index():
     """Old live queue rows omitted decision_idx/src; refresh backfills both."""
-    from src.training.queue_sources import resolve_sources
-
     class Conn:
         async def fetch(self, sql, ids):
             assert ids == ["live:x"]
@@ -300,7 +290,6 @@ def test_shared_queue_drill_prefers_newest_valid_source_sizing():
     """Link refresh must not revert a newly-added 17bb line to the oldest
     30bb source's unrelated bet sizes; persisted sources are chronological.
     """
-    from src.training import custom_url as gtow_custom_url
     from src.training import queue_solver as qf
 
     old_source = qf._source_decisions

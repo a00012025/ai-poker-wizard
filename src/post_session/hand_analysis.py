@@ -8,71 +8,30 @@ for MCP clients; it never persists a hand or exposes provider credentials.
 from __future__ import annotations
 
 import json
-import os
 import re
 import copy
 import math
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
+from functools import partial
 from typing import Any, Callable
 
 from src.solver.tree_policy import CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, select_hand_size
 
-_USER_ID = re.compile(r"[1-9][0-9]{0,18}")
+from src.hands.eval import evaluate
+from src.hands.validator import validate_hand
+from src.live.flow import process_batch
+from src.live.parser import parse_block
+from src.live.shorthand import split_batch
+from src.post_session.live_gtow import (
+    _USER_ID, owner_session, _format_solution, _hand_outside_solver_range,
+)
+from src.solver.analyze_hand import analyze_hand_full
+from src.solver.icm_modes import find_icm_params
 
 
 def _run_with_owner_session(owner: str, call: Callable[[], Any]) -> Any:
-    """Bind the verified user's synchronized provider session to this thread."""
-    if not _USER_ID.fullmatch(owner):
-        raise PermissionError("verified Telegram identity required")
-    inherited = os.environ.get("GTOW_USER_ID")
-    if inherited is not None and inherited != owner:
-        raise PermissionError("GTOW_USER_ID conflicts with verified identity")
-    from src.gtow.api import clear_user_token, set_user_token
-    from src.gtow.credentials import get_synced_credentials
-
-    user_id = int(owner)
-    credentials = get_synced_credentials(user_id)
-    set_user_token(credentials.access_token, credentials.client_id, user_id)
-    try:
+    with owner_session(owner):
         return call()
-    finally:
-        clear_user_token()
-
-
-def _process_text(text: str, **kwargs) -> dict:
-    from src.live.flow import process_batch
-
-    return process_batch(text, **kwargs)
-
-
-def _parse_text_only(text: str) -> dict | None:
-    from src.live.flow import parse_block
-
-    return parse_block(text, allow_missing_hand=True)
-
-
-def _analyze_structured(hand: dict) -> dict:
-    from src.solver.analyze_hand import analyze_hand_full
-
-    return analyze_hand_full(hand)
-
-
-def _validate(hand: dict):
-    from src.hands.validator import validate_hand
-
-    return validate_hand(hand)
-
-
-def _evaluate(hand: str, board: str) -> dict:
-    from src.hands.eval import evaluate
-
-    return evaluate(hand, board)
-
-
-def _resolve_icm(**kwargs) -> dict:
-    from src.solver.icm_modes import find_icm_params
-
-    return find_icm_params(**kwargs)
 
 
 def _icm_requested_percent(hand: dict) -> float | None:
@@ -85,63 +44,6 @@ def _icm_requested_percent(hand: dict) -> float | None:
         return _percent_from_phase(
             str(phase).strip().upper().replace(" ", "").replace("_", "").replace("-", ""))
     return None
-
-
-def _split_text(text: str) -> list[str]:
-    from src.live.flow import split_batch
-
-    return split_batch(text)
-
-
-def _solver_actions(solution: dict) -> list[dict]:
-    """Expose advertised sizes and aggregate frequencies without prose parsing."""
-    actions = []
-    for row in solution.get("action_solutions") or []:
-        action = row.get("action") or {}
-        try:
-            betsize = float(action["betsize"]) if action.get("betsize") is not None else None
-            fraction = (float(action["betsize_by_pot"])
-                        if action.get("betsize_by_pot") is not None else None)
-        except (TypeError, ValueError):
-            betsize, fraction = None, None
-        actions.append({"code": action.get("code"), "betsize_bb": betsize,
-                        "pot_fraction": fraction,
-                        "display_name": action.get("display_name"),
-                        "frequency": row.get("total_frequency"),
-                        "combos": row.get("total_combos")})
-    return actions
-
-
-def _format_solution(solution: dict, position: str, hand: str | None) -> dict:
-    from src.solver.gto_formatter import format_action_summary, format_hand_detail, format_range_by_action
-
-    answer = {"summary": format_action_summary(solution),
-              "range": format_range_by_action(solution, position),
-              "actions": _solver_actions(solution)}
-    if hand:
-        answer["hand_strategy"] = format_hand_detail(solution, hand, position)
-    return answer
-
-
-def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool:
-    """Check exact combo occupancy before presenting a node as hand evidence."""
-    from src.solver.gto_formatter import (combo_index_for_hand, normalize_hand_name,
-                               _combo_idx_in_player_range)
-
-    player = next((item for item in solution.get("players_info", [])
-                   if item.get("player", {}).get("position") == position), None)
-    if not player:
-        return False
-    range_weights = player.get("range") or []
-    combo_index = combo_index_for_hand(hand)
-    if len(range_weights) == 1326 and combo_index is not None:
-        return not _combo_idx_in_player_range(solution, position, combo_index)
-    if len(range_weights) == 169:
-        hand_row = (player.get("simple_hand_counters") or {}).get(
-            normalize_hand_name(hand))
-        if hand_row is not None:
-            return float(hand_row.get("total_frequency") or 0) < 1e-12
-    return False
 
 
 def _solver_spot(params: dict, parsed_hand: dict) -> dict:
@@ -251,38 +153,31 @@ def _solver_coverage(rows: list[dict], parsed_hand: dict,
     return coverage
 
 
+@dataclass(kw_only=True)
 class HandAnalysisService:
-    def __init__(
-        self,
-        *,
-        text_analyzer: Callable[..., dict] = _process_text,
-        text_parser: Callable[[str], dict | None] = _parse_text_only,
-        structured_analyzer: Callable[[dict], dict] = _analyze_structured,
-        validator: Callable[[dict], Any] = _validate,
-        evaluator: Callable[[str, str], dict] = _evaluate,
-        icm_resolver: Callable[..., dict] = _resolve_icm,
-        session_runner: Callable[[str, Callable[[], Any]], Any] = _run_with_owner_session,
-        splitter: Callable[[str], list[str]] = _split_text,
-        solution_formatter: Callable[[dict, str, str | None], dict] = _format_solution,
-    ):
-        self.text_analyzer = text_analyzer
-        self.text_parser = text_parser
-        self.structured_analyzer = structured_analyzer
-        self.validator = validator
-        self.evaluator = evaluator
-        self.icm_resolver = icm_resolver
-        self.session_runner = session_runner
-        self.splitter = splitter
-        self.solution_formatter = solution_formatter
+    text_analyzer: Callable[..., dict] = process_batch
+    text_parser: Callable[[str], dict | None] = partial(parse_block, allow_missing_hand=True)
+    structured_analyzer: Callable[[dict], dict] = analyze_hand_full
+    validator: Callable[[dict], Any] = validate_hand
+    evaluator: Callable[[str, str], dict] = evaluate
+    icm_resolver: Callable[..., dict] = find_icm_params
+    session_runner: Callable = _run_with_owner_session
+    splitter: Callable[[str], list[str]] = split_batch
+    solution_formatter: Callable = _format_solution
+
+    def _invalid_text(self, text):
+        if not isinstance(text, str) or not text.strip() or len(text) > 12000:
+            return {"status": "invalid_input", "reason": "provide one hand in at most 12000 characters"}
+        if len(self.splitter(text)) != 1:
+            return {"status": "invalid_input", "reason": "provide exactly one hand"}
+        return None
 
     def parse_text(self, owner: str, text: str) -> dict:
         """Return the same live parser's legal action line before solver calls."""
         if not _USER_ID.fullmatch(str(owner)):
             return {"status": "access_denied"}
-        if not isinstance(text, str) or not text.strip() or len(text) > 12000:
-            return {"status": "invalid_input", "reason": "provide one hand in at most 12000 characters"}
-        if len(self.splitter(text)) != 1:
-            return {"status": "invalid_input", "reason": "provide exactly one hand"}
+        if error := self._invalid_text(text):
+            return error
         try:
             hand = self.text_parser(text)
         except Exception as exc:
@@ -331,10 +226,8 @@ class HandAnalysisService:
 
     def analyze_text(self, owner: str, text: str, solution_size: str | None = None) -> dict:
         """Parse, validate, repair, and grade one shorthand hand using live_flow."""
-        if not isinstance(text, str) or not text.strip() or len(text) > 12000:
-            return {"status": "invalid_input", "reason": "provide one hand in at most 12000 characters"}
-        if len(self.splitter(text)) != 1:
-            return {"status": "invalid_input", "reason": "provide exactly one hand"}
+        if error := self._invalid_text(text):
+            return error
         try:
             result = self.session_runner(owner, lambda: self.text_analyzer(
                 text, progress=lambda _message: None, _allow_parallel=False,
@@ -448,20 +341,26 @@ class HandAnalysisService:
             "review_urls": entry.get("review_urls"),
         }
 
-    def analyze_structured(self, owner: str, hand: dict) -> dict:
-        """Run the shared multi-street analyzer after a hard rules gate."""
+    def _solve(self, owner, hand):
+        """Validate first and isolate solver mutations from the caller's hand."""
         report = self.validator(hand)
         validation = asdict(report)
         if not report.ok:
-            return {"status": "validation_failed", "validation": validation}
+            return {"status": "validation_failed", "validation": validation}, None
         try:
-            result = self.session_runner(owner, lambda: self.structured_analyzer(hand))
+            return self.session_runner(owner, lambda: self.structured_analyzer(copy.deepcopy(hand))), validation
         except UnsupportedSolutionSize as exc:
-            return {"status": "unsupported_solution", "reason": str(exc)}
+            return {"status": "unsupported_solution", "reason": str(exc)}, None
         except PermissionError:
-            return {"status": "access_denied"}
+            return {"status": "access_denied"}, None
         except Exception as exc:
-            return {"status": "analysis_failed", "error_type": type(exc).__name__}
+            return {"status": "analysis_failed", "error_type": type(exc).__name__}, None
+
+    def analyze_structured(self, owner: str, hand: dict) -> dict:
+        """Run the shared multi-street analyzer after a hard rules gate."""
+        result, validation = self._solve(owner, hand)
+        if validation is None:
+            return result
         icm_fallback = bool(result.get("is_icm") and result.get("gametype") in CHIPEV_TREES)
         return {
             "status": "ok" if result.get("depth") is not None else "ungraded",
@@ -498,20 +397,9 @@ class HandAnalysisService:
         """
         if street not in {"preflop", "flop", "turn", "river"} or decision_index < 1:
             return {"status": "invalid_input"}
-        report = self.validator(parsed_hand)
-        validation = asdict(report)
-        if not report.ok:
-            return {"status": "validation_failed", "validation": validation}
-        try:
-            result = self.session_runner(
-                owner, lambda: self.structured_analyzer(copy.deepcopy(parsed_hand)),
-            )
-        except UnsupportedSolutionSize as exc:
-            return {"status": "unsupported_solution", "reason": str(exc)}
-        except PermissionError:
-            return {"status": "access_denied"}
-        except Exception as exc:
-            return {"status": "analysis_failed", "error_type": type(exc).__name__}
+        result, validation = self._solve(owner, parsed_hand)
+        if validation is None:
+            return result
         return self.cached_decision(result, parsed_hand, street, decision_index, hand, validation)
 
     def cached_decision(

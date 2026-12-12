@@ -1,8 +1,13 @@
 import copy
 from datetime import datetime, timezone
 
-from src.live import flow as live_flow
 import pytest
+
+from src.hands import hh_deviation_check
+from src.ledger.spot_taxonomy import walk_spots_from_parsed
+from src.live import grading
+from src.live.decisions import build_hand_rows
+from src.live.grading import project_multiway_postflop
 from src.live.parser import parse_block
 from src.live.report import render_session_page
 from src.live.shorthand import preflop_actions_for_pot_from_raw
@@ -14,7 +19,6 @@ from .examples import _LIVE_HAND1, _street
 def test_live_walk_spots_from_parsed():
     """Text-parsed hands classify onto the SAME leaves as the online walker
     (cross-source aggregation), incl. the fully-limped pot -> 'limp'."""
-    from src.ledger.spot_taxonomy import walk_spots_from_parsed
     spots = list(walk_spots_from_parsed(_LIVE_HAND1))
     assert [s["leaf"] for s in spots] == [
         "BB_vsOpen_EP",
@@ -38,8 +42,6 @@ def test_live_walk_spots_from_parsed():
 @pytest.mark.integration
 def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
     """Session 19 Hand 7: LJ limp, BTN call, BB check stays a limp pot."""
-    from src.hands import hh_deviation_check
-
     block = ("Eff 20bb Lj call hero btn call Jd9c bb x\n"
              "7hThJs x b3 call fold\n"
              "2s x b3 call\n"
@@ -48,11 +50,11 @@ def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
     assert hand["preflop_actions"] == "F-F-C-F-F-C-F-X"
 
     monkeypatch.setattr(hh_deviation_check, "check_hand", lambda *_a, **_k: [])
-    devmap = live_flow.grade_hand(hand)
+    devmap = grading.grade_hand(hand)
     assert hand.get("_multiway_unresolved")
     assert not hand.get("_multiway_projection")
 
-    hand_row, decisions = live_flow.build_hand_rows(
+    hand_row, decisions = build_hand_rows(
         hand, "live:2026-08-30:7828caa1d5",
         datetime(2026, 8, 30, tzinfo=timezone.utc), block, devmap)
     assert hand_row["pot_type"] == "limp"
@@ -75,9 +77,6 @@ def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
 @pytest.mark.integration
 def test_live_hand_9_bb_q9o_is_iso_pot():
     """SB completes, BB raises to 4bb, SB calls: Hand 9 is an ISO pot."""
-    from src.live.flow import build_hand_rows
-    from src.ledger.spot_taxonomy import walk_spots_from_parsed
-
     raw = "Eff 100bb Sb call hero bb Qh9c r4 sb call\n7d3s4h b5 fold"
     hand = {
         "players_at_table": 8, "effective_bb": 100,
@@ -106,7 +105,7 @@ def test_live_hand_9_bb_q9o_is_iso_pot():
 def test_absent_preflop_raiser_is_a_ghost():
     hand = dict(_LIVE_HAND1, hero_position="CO", preflop_actions="F-R2-F-F-R5.5-F-F-C",
                 streets=[_street("Jc9d7h", ("BB", "X"), ("CO", "X"))])
-    assert live_flow.find_ghost(hand) == "UTG+1"
+    assert grading.find_ghost(hand) == "UTG+1"
 
 
 def test_raw_contributions_include_callers_omitted_from_heads_up_projection():
@@ -117,8 +116,6 @@ def test_raw_contributions_include_callers_omitted_from_heads_up_projection():
 def test_live_multiway_postflop_projects_to_deterministic_hu_pair():
     """Observed 7/25 session: keep exact multiway preflop grading, but project
     postflop onto the two players who reach the meaningful HU continuation."""
-    from src.live.flow import project_multiway_postflop
-
     cases = [
         (_bb_raise(), "F-R2-F-F-F-F-F-C", ["UTG+1", "BB"]),
         ({
@@ -174,8 +171,6 @@ def test_live_multiway_hero_fold_facing_bet_projects_to_aggressor():
     decision is attributable to BB's bet and can be honestly recast as
     BB-vs-BTN while preserving the real three-way pot for sizing.
     """
-    from src.live.flow import project_multiway_postflop
-
     hand = {
         "players_at_table": 8,
         "effective_bb": 40,
@@ -232,7 +227,7 @@ def test_live_multiway_grading_keeps_exact_preflop_and_uses_hu_postflop(monkeypa
         ]
 
     monkeypatch.setattr("src.hands.hh_deviation_check.check_hand", fake_check)
-    devmap = live_flow.grade_hand(hand)
+    devmap = grading.grade_hand(hand)
     assert devmap[("preflop", 0)]["source"] == "exact_multiway"
     assert devmap[("flop", 0)]["source"] == "projected_postflop"
     assert calls[0]["preflop_actions"] == "F-R2-F-F-F-F-C-C"

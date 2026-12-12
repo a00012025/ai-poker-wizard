@@ -1,31 +1,11 @@
-"""Analyze a poker hand against GTO Wizard solutions.
+"""Analyze a poker hand against GTO Wizard solutions."""
 
-Usage:
-    python scripts/analyze_hand.py --json '<hand_json>'
-
-Hand JSON format:
-{
-    "gametype": "MTTGeneral",
-    "effective_bb": 32,
-    "hero_position": "CO",
-    "hero_hand": "66",
-    "preflop_actions": "F-F-F-F-R2-F-F-C",
-    "streets": [
-        {"board": "Js6h5s", "actions": [{"position": "BB", "action": "X"}, {"position": "CO", "action": "R2", "size": 2.0}]},
-        {"card": "Kc", "actions": [{"position": "BB", "action": "X"}, {"position": "CO", "action": "R6.6", "size": 6.6}]},
-        {"card": "2s", "actions": [{"position": "BB", "action": "X"}, {"position": "CO", "action": "X"}]}
-    ]
-}
-
-Output: Natural language analysis for each street.
-"""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from itertools import product
 
 from src.gtow.api import (
-    get_spot_solution, get_next_actions,
+    current_identity, token_scope, get_spot_solution, get_next_actions,
     find_closest_action, find_closest_nonallin_preflop_action,
     find_closest_action_postflop,
     find_unique_nonallin_raise, nearest_depth,
@@ -34,9 +14,8 @@ from src.gtow.api import (
 from src.solver.gto_formatter import (
     normalize_hand_name, combo_index_for_hand, _combo_idx_in_player_range, _player_info,
 )
-from src.hands.betting import (
-    _compute_preflop_pot, _solver_action_pot_pct,
-)
+from src.hands.betting import _compute_preflop_pot
+from src.solver.recovery import recover_preflop, recover_rare_bets, offrange_after_snap, retry_open
 from src.hands.depth import (
     EffectiveStackUnknownError, _build_hero_spot_depths, _preflop_allin_effective_bb,
     _postflop_allin_effective_bb, _resolve_missing_effective_bb, resolve_icm_stacks,
@@ -77,13 +56,11 @@ def _preflop_omitted_response_prefix(
         i for i in range(num_players)
         if pf_parts[i] not in ("F", "") and not _is_preflop_allin_code(pf_parts[i])
     ]
-    prefix_parts = list(pf_parts[:num_players])
     cont_idx = 0
     for code in pf_parts[num_players:]:
         if not active:
             return None
         cont_idx %= len(active)
-        prefix_parts.append(code)
         if code == "F" or _is_preflop_allin_code(code):
             active.pop(cont_idx)
         else:
@@ -93,41 +70,7 @@ def _preflop_omitted_response_prefix(
     cont_idx %= len(active)
     if active[cont_idx] != hero_idx:
         return None
-    return "-".join(prefix_parts)
-
-
-def _run_with_gto_token(
-    parent_token: str | None,
-    fn,
-    *args,
-    parent_client_id: str | None = None,
-    parent_user_id: int | None = None,
-    **kwargs,
-):
-    """Run a GTO API call with the caller's per-user token, then restore it.
-
-    ``_run_analysis`` fetches some spots in executor threads and some inline on
-    the main request thread. Inline calls must not clear the main thread's
-    token, or later solver requests lose the requesting user's auth context.
-    """
-    from src.gtow.api import _thread_local as _gto_tl, set_user_token, clear_user_token
-
-    previous_token = getattr(_gto_tl, "access_token", None)
-    previous_client_id = getattr(_gto_tl, "client_id", None)
-    previous_user_id = getattr(_gto_tl, "user_id", None)
-    if parent_token:
-        set_user_token(parent_token, parent_client_id, parent_user_id)
-    try:
-        return fn(*args, **kwargs)
-    finally:
-        if previous_token:
-            set_user_token(
-                previous_token,
-                previous_client_id,
-                previous_user_id,
-            )
-        else:
-            clear_user_token()
+    return "-".join(pf_parts)
 
 
 CASH_GAMETYPES = {
@@ -312,29 +255,6 @@ def _preflop_continuations(
     return spots, False
 
 
-def _retry_rare_bet(params, previous, solution, position, hand):
-    """Replace only the hero token at the exact prefix already solved."""
-    code = previous.get("taken_code")
-    if not solution or not code or code in ("X", "C", "F"):
-        return None
-    counters = _player_info(solution, position).get("simple_hand_counters", {})
-    freqs = (counters.get(hand) or {}).get("actions_total_frequencies", {})
-    if not freqs or freqs.get(code, 0) >= 0.10:
-        return None
-    best = max(freqs, key=freqs.get)
-    if best == code or freqs[best] <= 0:
-        return None
-
-    key = f"{previous['street']}_actions"
-    prefix = previous["params"].get(key, "")
-    expected = f"{prefix}-{code}" if prefix else code
-    line = params.get(key, "")
-    if line != expected and not line.startswith(expected + "-"):
-        return None
-    replacement = f"{prefix}-{best}" if prefix else best
-    return {**params, key: replacement + line[len(expected):]}, best
-
-
 def _playable_flop(game, depth, stacks, line, board, *, fixed, hero_stack,
                    hero_combo, position, select_tree):
     """Try deeper trees only when the current flop has no actions."""
@@ -366,95 +286,6 @@ def _playable_flop(game, depth, stacks, line, board, *, fixed, hero_stack,
     return None
 
 
-def _recover_preflop(hero_spots, solutions, fetch, multiway_note, *, fixed,
-                      chip_game, chip_depth, hero_stack, prefix):
-    """Prefer the real multiway node. Only missing solutions can use HU or chip EV."""
-    icm_note = ""
-    for i, (spot, solution) in enumerate(zip(hero_spots, solutions)):
-        if solution is not None or spot["street"] != "preflop":
-            continue
-        params = spot["params"]
-        fallback = spot.get("hu_fallback_params")
-        if fallback:
-            solutions[i] = fetch(fallback)
-            if solutions[i]:
-                if spot.get("action_desc") is None:
-                    spot["params"] = fallback
-                multiway_note = multiway_note or "⚠ 多人底池，cold caller 已簡化為 heads-up 分析"
-        elif not fixed:
-            # H2905: the shallow overcall may exist only at the upgraded depth.
-            depths = [params.get("depth"), chip_depth]
-            if hero_stack:
-                depths.append(nearest_depth(hero_stack))
-            lines = (params.get("preflop_actions"), prefix)
-            for depth, line in product(dict.fromkeys(depths), dict.fromkeys(lines)):
-                if depth is None or line is None:
-                    continue
-                retry = dict(params, **tree_params(params["gametype"], depth), preflop_actions=line)
-                candidate = fetch(retry, bypass_cache=True)
-                if candidate:
-                    solutions[i], spot["params"] = candidate, retry
-                    break
-
-        if solutions[i] is None and chip_game and params.get("stacks"):
-            retry = dict(params, gametype=chip_game, depth=chip_depth, stacks="")
-            solutions[i] = fetch(retry)
-            if solutions[i]:
-                spot["solution_params"] = retry
-                icm_note = "⚠ ICM 模式不可用（可能需要更高等級的 GTO Wizard 訂閱），已自動改用 Chip EV"
-    return multiway_note, icm_note
-
-
-def _recover_rare_bets(hero_spots, solutions, fetch, solver_hero_pos, hero_hand):
-    # A rare sizing can leave a later decision unsolved. Disclose the replacement.
-    gto_line_note = ""
-    for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
-        if sol is not None or spot["street"] == "preflop":
-            continue
-        for j in range(i - 1, -1, -1):
-            previous = hero_spots[j]
-            substitution = _retry_rare_bet(spot["params"], previous, solutions[j], solver_hero_pos, hero_hand)
-            if not substitution:
-                continue
-            retry, best_code = substitution
-            candidate = fetch(retry)
-            if candidate:
-                from src.solver.gto_formatter import _action_label
-
-                solutions[i] = candidate
-                spot["params"] = retry
-                street = previous["street"]
-                taken = _action_label(previous["taken_code"], solutions[j])
-                best = _action_label(best_code, solutions[j])
-                gto_line_note = (
-                    f"⚠ Hero 在 {street.capitalize()} 的下注（{taken}）偏離 GTO 建議（{best}），"
-                    f"{spot['street'].capitalize()} 的分析假設走 GTO 建議路線（{best}）作為參考"
-                )
-            break
-    return gto_line_note
-
-
-def _offrange_after_snap(hero_spots, solutions, solver_hero_pos, hero_combo_idx):
-    # H2902: an off-size bet can leave the exact combo unreachable later on this street.
-    offrange_no_solver_idxs = set()
-    if hero_combo_idx is not None:
-        mismatched = set()
-        for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
-            street = spot["street"]
-            if not sol or street == "preflop":
-                continue
-            if street in mismatched and sol.get("action_solutions"):
-                position = spot.get("solver_hero_pos", solver_hero_pos)
-                if not _combo_idx_in_player_range(sol, position, hero_combo_idx, min_range=.005):
-                    offrange_no_solver_idxs.add(i)
-            actual_pct = spot.get("actual_pot_pct")
-            if actual_pct:
-                solver_pct = _solver_action_pot_pct(sol, spot.get("taken_code"))
-                if solver_pct is not None and abs(float(actual_pct) - solver_pct) >= .10:
-                    mismatched.add(street)
-    return offrange_no_solver_idxs
-
-
 def _grade_first_raise(first, solution, verdict_pf_parts, hero_idx, hero_hand,
                        solver_hero_pos, display_hero_pos, hero_continuation_seen):
     # Explicitly grade an open misrepresented as a limp (H3471) and a
@@ -473,34 +304,6 @@ def _grade_first_raise(first, solution, verdict_pf_parts, hero_idx, hero_hand,
             and any(a.get("action", {}).get("code") == code for a in solution.get("action_solutions", []))):
         first["taken_code"] = code
         first["action_desc"] = f"  → 實際行動: {display_hero_pos} {actual}（solver code: {code}）"
-
-
-def _retry_open(spot, solution, fetch, select_tree, hero_hand, line, seat, game, depth):
-    """At a depth boundary, prefer a reachable open one step deeper."""
-    parts = line.split("-")
-    if seat >= len(parts) or not parts[seat].startswith(("R", "AI")) or any(p != "F" for p in parts[:seat]):
-        return solution
-
-    from src.hands.hh_deviation_check import HAND_TO_169
-
-    idx = HAND_TO_169.get(normalize_hand_name(hero_hand))
-    position = spot["solver_hero_pos"]
-
-    def can_open(node):
-        if idx is None or not node or len(_player_info(node, position).get("range", [])) != 169:
-            return False
-        return any(a["action"]["code"].startswith("R") and len(a.get("strategy") or []) > idx
-                   and a["strategy"][idx] > .01 for a in node.get("action_solutions", []))
-
-    higher = higher_mtt_depths(float(depth) - .125)
-    if higher and not can_open(solution):
-        bb = higher[0]
-        retry = dict(spot["params"], **tree_params(select_tree(game, bb), bb + .125))
-        candidate = fetch(retry)
-        if can_open(candidate):
-            spot["params"] = retry
-            return candidate
-    return solution
 
 
 def _recover_postflop(hero_spots, solutions, fetch, select_tree, hero_hand, hero_combo_idx,
@@ -1006,38 +809,29 @@ def _run_analysis(hand: dict) -> dict:
 
     # ── Phase 2: Fetch all spot solutions in parallel ──
     # Propagate thread-local user token into executor threads
-    from src.gtow.api import _thread_local as _gto_tl
-    _parent_token = getattr(_gto_tl, "access_token", None)
-    _parent_client_id = getattr(_gto_tl, "client_id", None)
-    _parent_user_id = getattr(_gto_tl, "user_id", None)
+    parent = current_identity()
 
     def _fetch_with_token(params, bypass_cache: bool = False):
-        return _run_with_gto_token(
-            _parent_token,
-            get_spot_solution,
-            parent_client_id=_parent_client_id,
-            parent_user_id=_parent_user_id,
-            **params,
-            bypass_cache=bypass_cache,
-        )
+        with token_scope(*parent):
+            return get_spot_solution(**params, bypass_cache=bypass_cache)
 
     with ThreadPoolExecutor(max_workers=len(hero_spots)) as executor:
         solutions = list(executor.map(_fetch_with_token, (spot["params"] for spot in hero_spots)))
 
-    multiway_note, icm_fallback_note = _recover_preflop(
+    multiway_note, icm_fallback_note = recover_preflop(
         hero_spots, solutions, _fetch_with_token, multiway_note,
         fixed=bool(matched), chip_game=chipev_gametype if is_icm else None,
         chip_depth=chipev_depth if is_icm else depth, hero_stack=hand.get("hero_starting_stack"),
         prefix=_preflop_before_index(preflop_actions, hero_preflop_idx),
     )
-    gto_line_note = "" if no_hero_hand else _recover_rare_bets(
+    gto_line_note = "" if no_hero_hand else recover_rare_bets(
         hero_spots, solutions, _fetch_with_token, solver_hero_pos, hero_hand,
     )
 
     offrange_note = ""
     if not matched and not is_icm and not no_hero_hand:
         if solutions[0] is not None:
-            solutions[0] = _retry_open(
+            solutions[0] = retry_open(
                 hero_spots[0], solutions[0], _fetch_with_token, select_tree, hero_hand,
                 preflop_actions, hero_idx, preflop_spot_gametype, preflop_depth,
             )
@@ -1047,7 +841,7 @@ def _run_analysis(hand: dict) -> dict:
                 gametype, depth, preflop_actions, streets,
             )
 
-    offrange_no_solver_idxs = _offrange_after_snap(
+    offrange_no_solver_idxs = offrange_after_snap(
         hero_spots, solutions, solver_hero_pos, hero_combo_idx,
     )
     if not no_hero_hand and solutions[0]:

@@ -60,68 +60,6 @@ def _drop_duplicate_bare_allin_after_call(preflop_actions: str) -> str:
     return "-".join(out)
 
 
-def _repair_forced_collapse_action_tail(
-    preflop_actions: str,
-    diagnostics: dict,
-) -> tuple[str, list[str]]:
-    """Repair narrow VLM-forced row-collapse tails with duplicated folds.
-
-    These patterns come from N8 replay columns where an all-in/call resolution
-    is visually compressed into the physical preflop column while river
-    runout chrome contributes hidden row fragments.  The trusted VLM pass
-    fixes seat count/hero position, but action rows can still contain a single
-    duplicated fold around the all-in sticker.  Keep the repairs intentionally
-    shape-gated so normal ``VLM agree`` multi-all-in sequences are untouched.
-    """
-    if not diagnostics.get("forced_structure_reassembly"):
-        return preflop_actions, []
-
-    postflop_rows = sum(
-        int(v or 0)
-        for v in (diagnostics.get("street_entries_count") or {}).values()
-    )
-    if postflop_rows != 0:
-        return preflop_actions, []
-
-    pre_count = diagnostics.get("preflop_entries_count")
-    pre_collapse = diagnostics.get("preflop_entries_pre_collapse_count")
-    preloss = (
-        pre_collapse - pre_count
-        if isinstance(pre_collapse, int) and isinstance(pre_count, int)
-        else 99
-    )
-    street_counts = diagnostics.get("street_entries_count") or {}
-    street_pre_counts = diagnostics.get("street_entries_pre_collapse_count") or {}
-    hidden_street_fragments = sum(
-        max(0, int(street_pre_counts.get(name) or 0) - int(street_counts.get(name) or 0))
-        for name in ("flop", "turn", "river")
-    )
-
-    toks = [t for t in (preflop_actions or "").split("-") if t.strip()]
-    parsed = [_parse_preflop_token(t) for t in toks]
-    kinds = [kind for kind, _ in parsed]
-    if diagnostics.get("promoted_misnamed_preflop") and hidden_street_fragments >= 6 and len(toks) >= 7:
-        for i in range(2, len(toks) - 1):
-            if kinds[i - 2:i + 2] == ["C", "F", "F", "AI"] and parsed[i + 1][1] is not None:
-                del toks[i]
-                return "-".join(toks), ["drop_duplicate_fold_before_promoted_allin"]
-
-    # The known collapsed tails all contain explicit wager sizes. A bare
-    # sticker can belong to a different row and cannot justify removing folds.
-    if any(size is None for kind, size in parsed if kind in {"AI", "R"}):
-        return preflop_actions, []
-    match kinds:
-        case ["AI", "F", "F", "R", "F", "F"] if hidden_street_fragments == 3 and preloss == 7:
-            return "-".join(toks[:-1]), ["drop_terminal_phantom_fold_after_allin_raise"]
-        case ["F", "AI", "F", "F", "AI", "F"] if hidden_street_fragments == 3 and preloss >= 10:
-            return "-".join(toks[:2] + toks[4:]), ["drop_middle_folds_between_forced_allins"]
-        case ["R", "F", "AI", "F", "C", "F", "F", "C"] if hidden_street_fragments >= 6 and preloss >= 10:
-            return "-".join(toks[:6] + toks[7:]), ["drop_duplicate_fold_before_final_call"]
-        case ["F", "F", "F", "AI", "F", "F", "F"] if hidden_street_fragments == 0 and preloss == 3:
-            return "-".join(toks[:-1]), ["drop_low_collapse_terminal_phantom_fold"]
-    return preflop_actions, []
-
-
 def _action_to_code(action: str, size: float | None, *, postflop=False) -> str | None:
     """Preflop jams use AI, sized postflop jams use an absolute raise amount."""
     action = action.lower().strip()
@@ -413,53 +351,6 @@ def _repair_missing_allin_reaction_folds(
             repairs.append(f"append_prior_fold_after_ai@{idx}")
         return "-".join(repaired), repairs
     return preflop_actions, []
-
-
-def _repair_terminal_fold_after_vlm_allin_call(
-    preflop_actions: str,
-    diagnostics: dict,
-) -> tuple[str, list[str]]:
-    """Trim a duplicate terminal fold in narrow VLM-corrected all-in tails.
-
-    Some collapsed all-in rows include an extra final Fold sticker after a
-    called all-in has already closed the preflop action.  Broad trimming is
-    very unsafe (many exact hands legitimately end with folds), so this only
-    applies to the measured low-collapse VLM-corrected shape where the hidden
-    street-fragment count is exactly three and no postflop action rows exist.
-    """
-    toks = [t for t in (preflop_actions or "").split("-") if t.strip()]
-    if len(toks) < 3 or toks[-1] != "F":
-        return preflop_actions, []
-    if not diagnostics.get("forced_structure_reassembly"):
-        return preflop_actions, []
-    if not any(_parse_preflop_token(t)[0] == "AI" for t in toks):
-        return preflop_actions, []
-    if "C" not in [_parse_preflop_token(t)[0] for t in toks]:
-        return preflop_actions, []
-
-    pre_count = diagnostics.get("preflop_entries_count")
-    pre_collapse = diagnostics.get("preflop_entries_pre_collapse_count")
-    preloss = (
-        pre_collapse - pre_count
-        if isinstance(pre_collapse, int) and isinstance(pre_count, int)
-        else 99
-    )
-    postflop_rows = sum(
-        int(v or 0)
-        for v in (diagnostics.get("street_entries_count") or {}).values()
-    )
-    street_counts = diagnostics.get("street_entries_count") or {}
-    street_pre_counts = diagnostics.get("street_entries_pre_collapse_count") or {}
-    hidden_street_fragments = sum(
-        max(0, int(street_pre_counts.get(name) or 0) - int(street_counts.get(name) or 0))
-        for name in ("flop", "turn", "river")
-    )
-    if postflop_rows != 0 or hidden_street_fragments != 3:
-        return preflop_actions, []
-    if not (5 <= preloss <= 8):
-        return preflop_actions, []
-
-    return "-".join(toks[:-1]), ["trim_duplicate_terminal_fold_after_allin_call"]
 
 
 def _validate_preflop_bet_physics(
