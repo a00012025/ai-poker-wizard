@@ -887,32 +887,18 @@ class PokerWizardBot:
         """Try to find a referenced hand from uploaded HH by hand_id suffix."""
         import re
 
-        # Check in-memory cache first
-        hands = self.hh_hands.get(chat_id, [])
-        # Match TM followed by digits, or just last 4+ digits of a hand_id
-        m = re.search(r"(TM\d+)", text)
-        if m:
-            full_id = m.group(1)
-            for h in hands:
-                if h.get("hand_id") == full_id:
-                    return h
-            # Fall back to DB
-            if self.db:
-                return await self.db.find_hand(chat_id, full_id)
+        # Explicit IDs take priority over numeric HH suffixes, even next to Chinese.
+        match = re.search(r"(?<![A-Za-z0-9])(?:TM\d+|H\d{4,})(?![A-Za-z0-9])", text, re.I)
+        if not match:
+            match = re.search(r"(?<![A-Za-z0-9])\d{4,}\b", text)
+        if not match:
             return None
-        # Match "H2672", "h2672", or a bare "2672" (4+ digits).
-        # Can't use \b before \d because "H" + "2" has no word boundary
-        # (both are word chars).
-        m = re.search(r"(?:^|[^A-Za-z0-9])[Hh]?(\d{4,})\b", text)
-        if m:
-            suffix = m.group(1)
-            for h in hands:
-                if h.get("hand_id", "").endswith(suffix):
-                    return h
-            # Fall back to DB
-            if self.db:
-                return await self.db.find_hand(chat_id, suffix)
-        return None
+        key = match.group().upper()
+        for hand in self.hh_hands.get(chat_id, []):
+            hand_id = hand.get("hand_id", "")
+            if hand_id == key or (key.isdigit() and hand_id.endswith(key)):
+                return hand
+        return await self.db.find_hand(chat_id, key) if self.db else None
 
     async def handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle text messages through the injected chat workflow."""
@@ -967,7 +953,7 @@ class PokerWizardBot:
         if hh_hand:
             self.log.info(
                 f"[{label}] HH follow-up: {hh_hand['hand_id']} "
-                f"{hh_hand['hero_position']} {hh_hand['hero_hand']}"
+                f"{hh_hand['hero_position']} {hh_hand.get('hero_hand')}"
             )
             await self._analyze_hh_hand(update, hh_hand, user_text)
             return
@@ -1084,21 +1070,14 @@ class PokerWizardBot:
         _typing = _TypingLoop(update.message.chat)
         await _typing.__aenter__()
         try:
-            # Build analyze_hand_full input from parsed HH hand
-            analysis_input = {
-                "gametype": hand.get("gametype", "MTTGeneral"),
-                "effective_bb": hand["effective_bb"],
-                "hero_position": hand["hero_position"],
-                "hero_hand": hand["hero_hand"],
-                "preflop_actions": hand["preflop_actions"],
-            }
-            if hand.get("streets"):
-                analysis_input["streets"] = hand["streets"]
+            analysis_input = dict(hand)
+            range_only = hand.get("no_hero_hand")
 
             context = await self.session_manager.analyze_parsed_hand(
                 chat_id, analysis_input, user_id=user_id, refresh_token=refresh_token
             )
             context["hand_id"] = hand_id
+            self.session_manager.last_hand_ids[chat_id] = hand_id
 
             # Extract deviations for leak detection (fire-and-forget)
             if self.session_manager.db and self.session_manager.db.pool:
@@ -1114,10 +1093,12 @@ class PokerWizardBot:
             )
 
             # Coach with LLM
+            players = hand.get("players_at_table") or hand.get("num_players") or 8
+            cards = "範圍" if range_only else cards_to_emoji(hand["hero_hand"])
             hand_desc = (
                 f"Hand ID: {hand_id}\n"
-                f"Hero {hand['hero_position']} {cards_to_emoji(hand['hero_hand'])} "
-                f"({hand['effective_bb']:.0f}bb, {hand.get('num_players', 8)}人)\n"
+                f"Hero {hand['hero_position']} {cards} "
+                f"({hand['effective_bb']:.0f}bb, {players}人)\n"
                 f"Preflop: {hand['preflop_actions']}"
             )
             if hand.get("streets"):
@@ -1133,7 +1114,7 @@ class PokerWizardBot:
                 context,
                 hand_description=hand_desc,
                 user_text=user_text or f"請分析 {hand_id}",
-                source_instruction="用戶上傳了手牌歷史檔案；請使用已解析的穩定手牌資料。",
+                source_instruction="請使用已解析的穩定手牌資料。",
                 user_id=user_id,
                 refresh_token=refresh_token,
             )

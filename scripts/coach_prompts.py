@@ -81,9 +81,7 @@ ICM 支援：
   → player_stacks: [0, 0, 8, 0, 23, 10, 18, 23]（UTG=0, UTG+1=0, LJ=8, HJ=0, CO=23, BTN=10, SB=18, BB=23）
   只有用戶明確說了「X 人桌」（如「6人桌決賽桌」）時，才用 X 人格式。
 - 用戶說「ICM bubble 50bb」且沒提到個別籌碼 → 不需要 player_stacks，只需 tournament_type + players_remaining_percent: 15.2
-- 如果用戶問某個位置的「範圍」或「策略」而沒有指定具體手牌（如「CO 的 open 範圍如何」「LJ 整體下注頻率」），
-  仍然要提取手牌 JSON！hero_hand 設為 "AA"（佔位用），hero_position 設為用戶問的位置，
-  並加上 "no_hero_hand": true。系統會自動分析該位置的完整範圍，不會顯示 AA 的具體策略。
+- 只問位置範圍、未指定底牌時，hero_position 填該位置，設 "no_hero_hand": true，省略 hero_hand。
 - ICM 百分比規則：
   明確剩餘百分比原樣提取，禁止四捨五入成 PCT 桶；例如 30% → players_remaining_percent: 30，16.4% → 16.4
   near/stone/soft bubble 統一採用 owner 慣例 players_remaining_percent: 15.2，不分 early/mid/late；明確百分比優先

@@ -765,6 +765,7 @@ def test_structured_icm_open_range_query_preserves_stack_order():
     assert_eq(hand["effective_bb"], 35.0, "7-max HJ is the third stack, not LJ's 68bb")
     assert_eq(hand["preflop_actions"], "F-F-R2-F-F-F-F")
     assert_eq(hand["no_hero_hand"], True)
+    assert_eq(hand["hero_hand"], "")
     assert_eq(hand["phase"], "FT")
 
 
@@ -849,6 +850,7 @@ def test_structured_icm_near_bubble_percent_keeps_gtow_exact_value():
     )
 
     assert_true(hand is not None)
+    assert_eq(hand["hero_hand"], "")
     assert_eq(hand["phase"], "15.2%")
     assert_eq(hand["players_remaining_percent"], 15.2)
 

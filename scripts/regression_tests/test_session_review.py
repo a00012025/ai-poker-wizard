@@ -789,7 +789,24 @@ def test_session_review_marks_hu_only_for_real_sb_bb_heads_up_pots():
     }, is_real_hu=False), "SRP｜Hero CO 對 SB，IP；翻牌 Hero 面對加注")
 
 
-def test_hh_hand_analysis_uses_public_parsed_hand_boundaries():
+def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
+    from telegram_bot.bot import PokerWizardBot
+
+    async def find_hand(chat_id, key):
+        assert chat_id == 10
+        return {"hand_id": key}
+
+    bot = PokerWizardBot.__new__(PokerWizardBot)
+    bot.hh_hands = {10: [{"hand_id": "TM14062"}]}
+    bot.db = SimpleNamespace(find_hand=find_hand)
+    for query in ("看h4062的策略", "H4062", "H4062翻前呢"):
+        assert asyncio.run(bot._find_hh_hand(10, query)) == {"hand_id": "H4062"}
+    assert asyncio.run(bot._find_hh_hand(10, "4062")) == {"hand_id": "TM14062"}
+    assert asyncio.run(bot._find_hh_hand(10, "1000人")) is None
+
+
+@pytest.mark.parametrize("range_only", [False, True])
+def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(range_only):
     """HH detail coaching must consume parsed HH data through public session APIs."""
     import telegram_bot.bot as botmod
     from telegram_bot.bot import PokerWizardBot
@@ -798,6 +815,7 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries():
 
     class SessionManager:
         db = None
+        last_hand_ids = {10: "H4060"}
 
         async def analyze_parsed_hand(self, chat_id, hand, **kwargs):
             calls["analyze"] = (chat_id, hand, kwargs)
@@ -836,6 +854,7 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries():
         "hand_id": "HH1", "gametype": "MTTGeneral", "effective_bb": 25,
         "hero_position": "CO", "hero_hand": "AsKs", "num_players": 8,
         "preflop_actions": "F-F-R2", "streets": [],
+        "tournament_type": "icm", "players_at_table": 6, "no_hero_hand": range_only,
     }
     bot = PokerWizardBot.__new__(PokerWizardBot)
     bot.session_manager = SessionManager()
@@ -861,15 +880,18 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries():
 
     assert_eq(calls["analyze"], (
         10,
-        {"gametype": "MTTGeneral", "effective_bb": 25,
-         "hero_position": "CO", "hero_hand": "AsKs",
-         "preflop_actions": "F-F-R2"},
+        hand,
         {"user_id": 20, "refresh_token": "refresh"},
     ))
     coach_kwargs = calls["coach"][2]
     assert_eq(calls["coach"][0], 10)
     assert_eq(calls["coach"][1]["text"], "solver facts")
-    assert_in("Hero CO A♠️K♠️", coach_kwargs["hand_description"])
+    assert_eq(bot.session_manager.last_hand_ids[10], "HH1")
+    assert_in("6人", coach_kwargs["hand_description"])
+    if range_only:
+        assert_not_in("A♠️K♠️", coach_kwargs["hand_description"])
+    else:
+        assert_in("Hero CO A♠️K♠️", coach_kwargs["hand_description"])
     assert_in("已解析的穩定手牌資料", coach_kwargs["source_instruction"])
     assert_eq(coach_kwargs["user_id"], 20)
     assert_eq(coach_kwargs["refresh_token"], "refresh")
@@ -1001,3 +1023,19 @@ def test_text_and_image_pass_selected_solver_tree_to_coach(
     assert queries[0]["gametype"] == expected
     assert context["gametype"] == expected
     assert context["hero_spots"][0]["params"]["gametype"] == expected
+
+
+@pytest.mark.parametrize("range_only, expected", [(True, ""), (False, "AA")])
+def test_history_distinguishes_legacy_range_from_real_aces(range_only, expected):
+    from unittest.mock import AsyncMock, MagicMock
+    from database import Database
+
+    raw = {"hero_hand": "AA", "no_hero_hand": range_only}
+    snapshot = {"hand_id": "H4062", "expected_json": None, "parsed_json": raw}
+    db = Database()
+    db.pool = MagicMock()
+    conn = db.pool.acquire.return_value.__aenter__.return_value
+    conn.fetchrow = AsyncMock(side_effect=[None, snapshot, snapshot])
+    assert asyncio.run(db.find_hand(10, "H4062"))["hero_hand"] == expected
+    assert asyncio.run(db.get_last_hand(10))["hand"]["hero_hand"] == expected
+    assert raw["hero_hand"] == "AA"

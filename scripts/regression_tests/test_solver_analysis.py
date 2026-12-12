@@ -2668,6 +2668,8 @@ def test_no_hero_hand_empty_flop_returns_range_strategy():
         for name, value in originals.items():
             setattr(ah, name, value)
 
+    assert_eq(result["hero_hand"], "")
+    assert_eq(result["hand"]["hero_hand"], "")
     flop = [spot for spot in result["hero_spots"] if spot["street"] == "flop"]
     assert_eq(len(flop), 1)
     assert_eq(flop[0]["params"]["board"], "Ks9s2c")
