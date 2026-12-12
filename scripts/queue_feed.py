@@ -391,23 +391,27 @@ def _decision_effective_depth(row: dict) -> float | None:
     return None
 
 
-def review_url(row: dict) -> str | None:
-    """Review link. PREFERRED: the /solutions Study node for the worst decision,
-    built from the archived hand detail (the owner reads their exact combo there).
-    FALLBACK (archive missing / node has no solution): the Analyze table filtered
-    to the hand's Taipei day."""
-    study = _study_solution_link(row)
-    if study:
-        return study["url"]
-    return _review_fallback_url(row)
-
-
 def _review_fallback_url(row: dict) -> str | None:
     played = row.get("played_at")
     if not played:
         return None
     day = played.astimezone(TPE).strftime("%Y-%m-%d")
     return analyze_table_url(day, day)
+
+
+def load_archived_detail(raw_path):
+    """Read Analyzer JSON from an absolute or repository-relative archive."""
+    import gzip
+
+    if not raw_path:
+        return None
+    path = ROOT / raw_path
+    opener = gzip.open if path.suffix == ".gz" else open
+    try:
+        with opener(path, "rb") as stream:
+            return json.load(stream)
+    except FileNotFoundError:
+        return None
 
 
 def _study_solution_link(row: dict) -> dict | None:
@@ -419,14 +423,10 @@ def _study_solution_link(row: dict) -> dict | None:
     if not (raw_path and hero_pos and street and idx is not None):
         return None
     try:
-        import gzip
         from gtow_solution_url import build_hand_solution_link
-        p = Path(raw_path) if os.path.isabs(raw_path) else (ROOT / raw_path)
-        if not p.exists():
+        detail = load_archived_detail(raw_path)
+        if not detail:
             return None
-        opener = gzip.open if str(p).endswith(".gz") else open
-        with opener(p, "rb") as fh:
-            detail = json.loads(fh.read())
         return build_hand_solution_link(
             detail, hero_pos, street, int(idx),
             preflop_depth_bb=_decision_effective_depth(row),
@@ -439,25 +439,6 @@ def _study_solution_url(row: dict) -> str | None:
     """Backward-compatible URL-only wrapper around the validated link result."""
     link = _study_solution_link(row)
     return link["url"] if link else None
-
-
-def mix_queue_quota(rows: list[dict], drill_slots: int, review_slots: int,
-                    limit: int) -> list[dict]:
-    """Fill `limit` plan slots from an EV-ordered, pending-first row list with a
-    per-kind quota; a short kind is topped up from the other (§7)."""
-    drills = [r for r in rows if r.get("kind", "drill") == "drill"]
-    reviews = [r for r in rows if r.get("kind") == "review"]
-    picked = drills[:drill_slots] + reviews[:review_slots]
-    if len(picked) < limit:
-        chosen = {id(r) for r in picked}
-        for r in drills[drill_slots:] + reviews[review_slots:]:
-            if len(picked) >= limit:
-                break
-            if id(r) not in chosen:
-                picked.append(r)
-    # keep the caller's pending-first / EV-desc order
-    order = {id(r): i for i, r in enumerate(rows)}
-    return sorted(picked[:limit], key=lambda r: order.get(id(r), 0))
 
 
 def qex_submenu(decisions: list[dict], queue_id: int) -> list[dict]:
@@ -592,15 +573,9 @@ def _load_source_hand(dec: dict, detail_loader=None) -> dict:
     hero_pos = dec.get("hand_position") or dec.get("position")
     if depth is None or not hero_pos:
         raise ValueError("online ledger hand is missing archive/depth/position")
-    import gzip
     from gtow_solution_url import _parsed_hand_from_analyze
-    p = (Path(raw_path) if os.path.isabs(raw_path) else (ROOT / raw_path)) \
-        if raw_path else None
-    if p and p.exists():
-        opener = gzip.open if str(p).endswith(".gz") else open
-        with opener(p, "rb") as fh:
-            detail = json.loads(fh.read())
-    else:
+    detail = load_archived_detail(raw_path)
+    if detail is None:
         if detail_loader is None:
             from gtow_analyze_api import hand_detail
             detail_loader = hand_detail
@@ -1489,6 +1464,36 @@ async def _build_drill_items(conn, since) -> list[dict]:
     return items
 
 
+async def _review_presentation(conn, row, street, index, *, refresh=False):
+    """Build the same decision label and Study links for scans and refreshes."""
+    decisions = [dict(d) for d in await conn.fetch(_HAND_DECISIONS_SQL, row["ref_hand_id"])]
+    worst = next((d for d in decisions if d.get("street") == street
+                  and int(d.get("decision_idx") or 0) == int(index or 0)), None)
+    if refresh and not worst:
+        return None
+    worst = worst or {}
+    context = {**row, **worst, "worst_street": street, "worst_idx": index,
+               "max_ev": row.get("max_ev", worst.get("ev_loss_bb")),
+               "hero_pos": row.get("hero_pos") or worst.get("position")}
+    loss = _study_solution_link(context)
+    if loss:
+        context.update(line_frequency=loss.get("line_frequency"), rare_line=loss.get("rare_line"))
+    anchor = low_frequency_anchor(decisions, street, index)
+    anchor_url = None
+    if anchor:
+        anchor_url = _study_solution_url({
+            **row, **anchor, "hero_pos": context["hero_pos"],
+            "worst_street": anchor["street"], "worst_idx": anchor["decision_idx"],
+        })
+    context["review_anchor_street"] = anchor["street"] if anchor_url else None
+    return {
+        "label": review_label(context),
+        "drill_url": loss["url"] if loss else (None if refresh else _review_fallback_url(context)),
+        "review_anchor_url": anchor_url,
+        "review_anchor_street": context["review_anchor_street"],
+    }
+
+
 async def _build_review_items(conn, since) -> list[dict]:
     rows = await conn.fetch(_REVIEW_SCAN_SQL, since, QUEUE_REVIEW_MIN_BB)
     items: list[dict] = []
@@ -1502,42 +1507,12 @@ async def _build_review_items(conn, since) -> list[dict]:
             row["raw_path"] = meta["raw_path"]
             row["hero_pos"] = meta["position"] or row.get("hero_pos")
             row["preflop_depth_bb"] = meta["preflop_depth_bb"]
-        decisions = [dict(d) for d in await conn.fetch(
-            _HAND_DECISIONS_SQL, r["ref_hand_id"])]
-        worst_dec = next((d for d in decisions
-                          if d.get("street") == row.get("worst_street")
-                          and int(d.get("decision_idx") or 0) == int(row.get("worst_idx") or 0)), None)
-        anchor = low_frequency_anchor(
-            decisions, row.get("worst_street"), row.get("worst_idx"))
-        anchor_url = None
-        if anchor:
-            anchor_dec = next((d for d in decisions
-                               if d.get("street") == anchor.get("street")
-                               and int(d.get("decision_idx") or 0) == int(anchor.get("decision_idx") or 0)), None)
-            anchor_url = _study_solution_url(dict(
-                row, **(anchor_dec or {}), worst_street=anchor["street"],
-                worst_idx=anchor["decision_idx"]))
-        if anchor_url:
-            row["review_anchor_street"] = anchor["street"]
-        context = dict(row, **(worst_dec or {}),
-                       worst_street=row.get("worst_street"),
-                       worst_idx=row.get("worst_idx"),
-                       max_ev=row.get("max_ev"),
-                       hero_pos=row.get("hero_pos") or (worst_dec or {}).get("position"))
-        loss_link = _study_solution_link(context)
-        if loss_link:
-            context.update(
-                line_frequency=loss_link.get("line_frequency"),
-                rare_line=loss_link.get("rare_line", False),
-            )
+        review = await _review_presentation(conn, row, row["worst_street"], row["worst_idx"])
         items.append({
             "kind": "review", "added_by": "auto", "source": "online",
             "ref_hand_id": row["ref_hand_id"], "spot_leaf": row["spot_leaf"],
-            "spot_category": row["spot_category"], "label": review_label(context),
-            "drill_url": (loss_link["url"] if loss_link
-                          else _review_fallback_url(context)),
-            "review_anchor_url": anchor_url,
-            "review_anchor_street": context.get("review_anchor_street"),
+            "spot_category": row["spot_category"],
+            **review,
             "source_hands": _as_list(row["source_hands"]),
             "total_ev_loss_bb": round(float(row["total_ev"]), 4),
         })
@@ -1569,52 +1544,20 @@ async def refresh_review_links(conn, include_all: bool = False) -> dict:
         row = dict(raw)
         entries = _as_list(row.get("source_hands"))
         worst = entries[0] if entries else {}
-        worst_street = worst.get("street")
-        worst_idx = worst.get("decision_idx")
-        decisions = [dict(d) for d in await conn.fetch(
-            _HAND_DECISIONS_SQL, row["ref_hand_id"])]
-        worst_dec = next((d for d in decisions
-                          if d.get("street") == worst_street
-                          and int(d.get("decision_idx") or 0) == int(worst_idx or 0)), None)
-        if not worst_dec:
-            # Preserve the existing button on a transient token/cache/archive
-            # failure; the next weekly scan retries. New rows still use
-            # review_url() and get the honest Analyze-table fallback.
+        review = await _review_presentation(
+            conn, row, worst.get("street"), worst.get("decision_idx"), refresh=True)
+        if not review or not review["drill_url"]:
             tally["unresolved"] += 1
-            continue
-        context = dict(row, **worst_dec, worst_street=worst_street,
-                       worst_idx=worst_idx, max_ev=worst_dec.get("ev_loss_bb"),
-                       hero_pos=row.get("hero_pos") or worst_dec.get("position"))
-        loss_link = _study_solution_link(context)
-        loss_url = loss_link["url"] if loss_link else None
-        if loss_link:
-            context.update(
-                line_frequency=loss_link.get("line_frequency"),
-                rare_line=loss_link.get("rare_line", False),
-            )
-        else:
-            tally["unresolved"] += 1
-            loss_url = row.get("drill_url")
-
-        anchor = low_frequency_anchor(decisions, worst_street, worst_idx)
-        anchor_url = None
-        anchor_street = None
-        if anchor:
-            anchor_url = _study_solution_url(dict(
-                context, worst_street=anchor["street"],
-                worst_idx=anchor["decision_idx"]))
-            if anchor_url:
-                anchor_street = anchor["street"]
-        context["review_anchor_street"] = anchor_street
-        label = review_label(context)
-        current = (row.get("drill_url"), row.get("review_anchor_url"),
-                   row.get("review_anchor_street"), row.get("label"))
-        rebuilt = (loss_url, anchor_url, anchor_street, label)
-        if rebuilt != current:
+            if not review:
+                continue
+            # A failed lookup must not remove an existing button.
+            review["drill_url"] = row.get("drill_url")
+        if any(row.get(key) != value for key, value in review.items()):
             await conn.execute(
                 "UPDATE drill_queue SET drill_url=$2, review_anchor_url=$3, "
                 "review_anchor_street=$4, label=$5 WHERE id=$1",
-                row["id"], loss_url, anchor_url, anchor_street, label)
+                row["id"], review["drill_url"], review["review_anchor_url"],
+                review["review_anchor_street"], review["label"])
             tally["updated"] += 1
     return tally
 
@@ -1774,37 +1717,18 @@ def _print_scan(res: dict, dry_run: bool) -> None:
         print(f"trainer-link refresh: {res['trainer_refresh']}")
 
 
-async def _run(window_days: int, dry_run: bool) -> int:
+async def _run(args):
     import asyncpg
     conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
     try:
-        res = await scan_online(conn, window_days=window_days, dry_run=dry_run)
-        _print_scan(res, dry_run)
-        return 0
-    finally:
-        await conn.close()
-
-
-async def _run_refresh(include_all: bool) -> int:
-    import asyncpg
-    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
-    try:
-        tally = await refresh_review_links(conn, include_all=include_all)
-        print(f"review-link refresh: {tally}")
-        return 0
-    finally:
-        await conn.close()
-
-
-async def _run_trainer_refresh(include_all: bool) -> int:
-    import asyncpg
-    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
-    try:
-        backfill = await backfill_live_preflop_pot_lines(conn)
-        tally = await refresh_trainer_links(conn, include_all=include_all)
-        print(f"live pot-line backfill: {backfill}")
-        print(f"trainer-link refresh: {tally}")
-        return 0
+        if args.refresh_review_links:
+            print("review-link refresh:", await refresh_review_links(conn, args.all_statuses))
+        elif args.refresh_trainer_links:
+            print("live pot-line backfill:", await backfill_live_preflop_pot_lines(conn))
+            print("trainer-link refresh:", await refresh_trainer_links(conn, args.all_statuses))
+        else:
+            result = await scan_online(conn, window_days=args.window_days, dry_run=args.dry_run)
+            _print_scan(result, args.dry_run)
     finally:
         await conn.close()
 
@@ -1821,16 +1745,12 @@ def main():
     ap.add_argument("--window-days", type=int, default=QUEUE_SCAN_WINDOW_DAYS)
     ap.add_argument("--dry-run", action="store_true", help="print candidates, no DB writes")
     a = ap.parse_args()
-    if a.refresh_review_links:
-        raise SystemExit(asyncio.run(_run_refresh(a.all_statuses)))
-    if a.refresh_trainer_links:
-        raise SystemExit(asyncio.run(_run_trainer_refresh(a.all_statuses)))
-    if not a.scan:
+    if not (a.scan or a.refresh_review_links or a.refresh_trainer_links):
         print("usage: queue_feed.py --scan [--window-days 60] [--dry-run] | "
               "--refresh-review-links [--all-statuses] | "
               "--refresh-trainer-links [--all-statuses]")
         raise SystemExit(1)
-    raise SystemExit(asyncio.run(_run(a.window_days, a.dry_run)))
+    asyncio.run(_run(a))
 
 
 if __name__ == "__main__":

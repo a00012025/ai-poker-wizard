@@ -6,7 +6,7 @@ from itertools import combinations
 import pytest
 
 from hh_deviation_report import format_deviation_report
-from regression_tests.harness import assert_eq, assert_in, assert_not_in, assert_true
+from regression_tests.harness import assert_eq, assert_in, assert_true
 
 # ── HH Parser Tests ──
 
@@ -327,51 +327,33 @@ def test_deviation_report_format_structure():
 
 # ── HH Deviation Check E2E (API) ──
 
-@pytest.mark.gtow
-def test_hh_check_hand_preflop():
-    """HH Check: check_hand returns deviations for known bad play."""
-    from hh_deviation_check import check_hand
-    hand = {
-        "hand_id": "TEST1",
-        "hero_position": "BB",
-        "hero_hand": "8s6d",
-        "effective_bb": 10.2,
-        "num_players": 6,
-        "table_size": 8,
-        "preflop_actions": "F-R2.0-F-C-F-C",
-    }
-    devs = check_hand(hand)
-    assert_true(len(devs) >= 1, "should have at least 1 spot checked")
-    # BB calling LJ open with 86o at 10bb — GTO says fold
-    assert_eq(devs[0]["street"], "preflop")
-    assert_true(devs[0]["hero_freq"] < 0.05,
-                f"86o call should be ~0% GTO, got {devs[0]['hero_freq']:.1%}")
-
 
 @pytest.mark.gtow
-def test_hh_check_hand_correct_play():
-    """HH Check: check_hand shows high frequency for correct play."""
+@pytest.mark.integration
+@pytest.mark.parametrize("position,cards,depth,line,correct", [
+    ("BB", "8s6d", 10.2, "F-R2.0-F-C-F-C", False),
+    ("LJ", "AcKc", 24, "R2.0-F-F-F-F-F", True),
+])
+def test_hh_preflop_grading(position, cards, depth, line, correct):
     from hh_deviation_check import check_hand
-    hand = {
-        "hand_id": "TEST2",
-        "hero_position": "LJ",
-        "hero_hand": "AcKc",
-        "effective_bb": 24,
-        "num_players": 6,
-        "table_size": 8,
-        "preflop_actions": "R2.0-F-F-F-F-F",
-    }
-    devs = check_hand(hand)
-    assert_true(len(devs) >= 1, "should have at least 1 spot")
-    # AKs opening from LJ at 24bb — should be very high frequency
-    assert_true(devs[0]["hero_freq"] > 0.9,
-                f"AKs open should be >90% GTO, got {devs[0]['hero_freq']:.1%}")
+
+    spot = check_hand({
+        "hero_position": position, "hero_hand": cards, "effective_bb": depth,
+        "num_players": 6, "table_size": 8, "preflop_actions": line,
+    })[0]
+    assert spot["street"] == "preflop"
+    if correct:
+        assert spot["hero_freq"] > 0.9
+        assert spot["hero_ev"] > 0
+    else:
+        assert spot["hero_freq"] < 0.05
 
 
 @pytest.mark.parametrize("position,cards,depth,prefix,action,hu_prefix", [
     ("BTN", "7s8s", 35, "F-F-F-F-R2-C-R7-F-F", "C", None),
     ("LJ", "JJ", 28, "R2-F-R5-F-F-F-F-C-R15", "F", "R2-F-R5-F-F-F-F-F-R15"),
 ])
+@pytest.mark.integration
 def test_second_decision_after_intervening_fold_or_fourbet(
     monkeypatch, position, cards, depth, prefix, action, hu_prefix,
 ):
@@ -411,29 +393,7 @@ def test_second_decision_after_intervening_fold_or_fourbet(
 
 
 @pytest.mark.gtow
-def test_check_hand_includes_ev():
-    """HH Check: check_hand returns hero_ev in deviation dicts."""
-    from hh_deviation_check import check_hand
-    hand = {
-        "hand_id": "TEST_EV",
-        "hero_position": "LJ",
-        "hero_hand": "AcKc",
-        "effective_bb": 24,
-        "num_players": 6,
-        "table_size": 8,
-        "preflop_actions": "R2.0-F-F-F-F-F",
-    }
-    devs = check_hand(hand)
-    assert_true(len(devs) >= 1, "should have at least 1 spot")
-    # hero_ev should be present (not None) for a premium hand
-    assert_true("hero_ev" in devs[0], "deviation should include hero_ev key")
-    # AKs at LJ should have positive EV
-    if devs[0]["hero_ev"] is not None:
-        assert_true(devs[0]["hero_ev"] > 0,
-                    f"AKs open EV should be positive, got {devs[0]['hero_ev']}")
-
-
-@pytest.mark.gtow
+@pytest.mark.e2e
 def test_hh_e2e_parse_check_report():
     """HH E2E: parse hand → check deviations → format report."""
     from hh_parser import parse_hand
@@ -491,6 +451,7 @@ def test_combo_index_for_hand():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_postflop_combo_specific_lookup():
     """HH Check: postflop uses exact combo (Ah6h) not aggregated A6s on flush-draw board."""
     from hh_deviation_check import check_hand
@@ -539,100 +500,40 @@ def test_postflop_combo_specific_lookup():
 
 # ── Table size inference + padding tests ──
 
-@pytest.mark.gtow
-def test_num_players_inferred_from_preflop():
-    """Table size: 6-player with players_at_table=6 pads correctly."""
-    from analyze_hand import analyze_hand_full
-    hand = {
-        "gametype": "MTTGeneral",
-        "players_at_table": 6,
-        "effective_bb": 30,
-        "hero_position": "BB",
-        "hero_hand": "AKs",
-        "preflop_actions": "F-F-F-R2-F-C",  # 6 actions = 6-player
-    }
-    result = analyze_hand_full(hand)
-    text = result["text"]
-    # Should recognize BTN raised (not HJ which would be 8-player mapping)
-    assert_in("BTN", text)
-    # Should find BB's data (not "找不到 BB")
-    assert_in("BB", text)
-    assert_true("找不到 BB" not in text, "Should find BB preflop data with 6-player padding")
-
 
 @pytest.mark.gtow
-def test_multiway_preflop_default_8max():
-    """Table size: incomplete preflop actions default to 8-max for MTTGeneral."""
+@pytest.mark.integration
+@pytest.mark.parametrize("table,line,depth,cards", [
+    ({"players_at_table": 6}, "F-F-F-R2-F-C", 30, "AKs"),
+    ({"num_players": 7}, "F-F-F-F-R2.0-F-C", 51.8, "AcJh"),
+    ({}, "F-F-F-F-F-R2-F-C", 30, "AKs"),
+])
+def test_bb_defends_against_btn_in_eight_seat_tree(table, line, depth, cards):
     from analyze_hand import analyze_hand_full
+
     result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 25,
-        "hero_position": "SB",
-        "hero_hand": "88",
-        "preflop_actions": "F-R2-F-F-C-F",  # 6 actions, hero SB hasn't acted
+        **table, "gametype": "MTTGeneral", "effective_bb": depth,
+        "hero_position": "BB", "hero_hand": cards, "preflop_actions": line,
     })
-    text = result["text"]
-    # Should map UTG+1 as raiser (not HJ from wrong 6-max padding)
-    assert_in("UTG+1", text, "Should identify UTG+1 as raiser in 8-max")
-    assert_true("HJ" not in text, "Should NOT map raiser to HJ (wrong 6-max padding)")
+    # Missing padding previously queried a CO open for a seven-handed BTN open.
+    prefix = result["hero_spots"][0]["params"]["preflop_actions"].split("-")
+    assert prefix[:5] == ["F"] * 5
+    assert prefix[5].startswith("R") and prefix[6:] == ["F"]
+    assert result["solutions"][0] is not None
 
 
 @pytest.mark.gtow
-def test_num_players_8p_no_padding():
-    """Table size: 8-player hand needs no padding."""
+@pytest.mark.integration
+def test_incomplete_preflop_defaults_to_eight_seats():
     from analyze_hand import analyze_hand_full
-    hand = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "BB",
-        "hero_hand": "AKs",
-        "preflop_actions": "F-F-F-F-F-R2-F-C",  # 8 actions = 8-player
-    }
-    result = analyze_hand_full(hand)
-    text = result["text"]
-    assert_in("BTN", text)
-    assert_true("找不到 BB" not in text, "Should find BB preflop data for 8-player")
 
-
-@pytest.mark.gtow
-def test_num_players_from_players_at_table():
-    """Table size: players_at_table field takes priority over preflop count."""
-    from analyze_hand import analyze_hand_full
-    hand = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "players_at_table": 6,
-        "hero_position": "BB",
-        "hero_hand": "AKs",
-        "preflop_actions": "F-F-F-R2-F-C",
-    }
-    result = analyze_hand_full(hand)
-    text = result["text"]
-    assert_in("BTN", text)
-    assert_true("找不到 BB" not in text, "Should find BB data with players_at_table=6")
-
-
-@pytest.mark.gtow
-def test_num_players_field_pads_correctly():
-    """Table size: num_players field (from hh_parser) triggers correct padding."""
-    from analyze_hand import analyze_hand_full
-    # 7-player table: BTN opens, SB folds, BB calls
-    # Without fix: num_players not read → defaults to 8 → no padding → CO opens instead of BTN
-    hand = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 51.8,
-        "num_players": 7,
-        "hero_position": "BB",
-        "hero_hand": "AcJh",
-        "preflop_actions": "F-F-F-F-R2.0-F-C",
-    }
-    result = analyze_hand_full(hand)
-    text = result["text"]
-    # Should correctly identify BTN as opener (not CO)
-    assert_in("BTN", text)
-    assert_not_in("CO raise", text)
-    # AJo should NOT be 64% all-in (that was the wrong CO-open solver node)
-    assert_not_in("64.2%", text)
+    result = analyze_hand_full({
+        "gametype": "MTTGeneral", "effective_bb": 25,
+        "hero_position": "SB", "hero_hand": "88",
+        "preflop_actions": "F-R2-F-F-C-F",
+    })
+    assert "UTG+1" in result["text"]
+    assert "HJ" not in result["text"]
 
 
 def test_postflop_allin_action_matching():
@@ -730,71 +631,53 @@ def test_find_closest_action_by_explicit_pot_fraction():
     assert_eq(find_closest_action_by_pot_fraction(available, 0.50), "R4.8")
 
 
-def test_unsized_preflop_raise_uses_only_unambiguous_solver_branch():
-    """A bare preflop ``R`` can advance only when GTOW offers exactly one
-    non-all-in raise; multiple raise sizes remain unresolved."""
+@pytest.mark.integration
+@pytest.mark.parametrize("sizes,expected", [([10], "R10"), ([10, 12], "R")])
+def test_unsized_preflop_raise_uses_only_unambiguous_solver_branch(monkeypatch, sizes, expected):
     import analyze_hand as ah
     import hh_deviation_check as hdc
 
-    one_raise = [
-        {"action": {"code": "C", "betsize": "2", "allin": False}},
-        {"action": {"code": "R10", "betsize": "10", "allin": False}},
-        {"action": {"code": "RAI", "betsize": "100", "allin": True}},
-    ]
-    two_raises = one_raise + [
-        {"action": {"code": "R12", "betsize": "12", "allin": False}}]
-    old_ah = ah.get_next_actions
-    old_hdc = hdc.get_next_actions
-    try:
-        def one_by_node(**kwargs):
-            available = (
-                [{"action": {"code": "R2", "betsize": "2",
-                             "allin": False}}]
-                if kwargs.get("preflop_actions") == "F-F-F-F"
-                else one_raise
-            )
-            return {"next_actions": {"available_actions": available}}
+    def next_actions(**kwargs):
+        raises = [2] if kwargs.get("preflop_actions") == "F-F-F-F" else sizes
+        available = [
+            {"action": {"code": f"R{size}", "betsize": str(size), "allin": False}}
+            for size in raises
+        ]
+        if raises == sizes:
+            available.extend([
+                {"action": {"code": "C", "betsize": "2", "allin": False}},
+                {"action": {"code": "RAI", "betsize": "100", "allin": True}},
+            ])
+        return {"next_actions": {"available_actions": available}}
 
-        ah.get_next_actions = one_by_node
-        hdc.get_next_actions = ah.get_next_actions
-        assert_eq(ah._normalize_preflop_actions(
-            "F-F-F-F-R2-C-R", "MTTGeneral", 100.125),
-            "F-F-F-F-R2-C-R10")
-        assert_eq(hdc._normalize_preflop_action(
-            "R", "MTTGeneral", 100.125, "F-F-F-F-R2-C"), "R10")
-
-        def two_by_node(**kwargs):
-            available = (
-                [{"action": {"code": "R2", "betsize": "2",
-                             "allin": False}}]
-                if kwargs.get("preflop_actions") == "F-F-F-F"
-                else two_raises
-            )
-            return {"next_actions": {"available_actions": available}}
-
-        ah.get_next_actions = two_by_node
-        hdc.get_next_actions = ah.get_next_actions
-        assert_eq(ah._normalize_preflop_actions(
-            "F-F-F-F-R2-C-R", "MTTGeneral", 100.125),
-            "F-F-F-F-R2-C-R")
-        assert_eq(hdc._normalize_preflop_action(
-            "R", "MTTGeneral", 100.125, "F-F-F-F-R2-C"), "R")
-    finally:
-        ah.get_next_actions = old_ah
-        hdc.get_next_actions = old_hdc
+    monkeypatch.setattr(ah, "get_next_actions", next_actions)
+    monkeypatch.setattr(hdc, "get_next_actions", next_actions)
+    prefix = "F-F-F-F-R2-C"
+    assert ah._normalize_preflop_actions(f"{prefix}-R", "MTTGeneral", 100.125) == f"{prefix}-{expected}"
+    assert hdc._normalize_preflop_action("R", "MTTGeneral", 100.125, prefix) == expected
 
 
-def test_hh_check_hand_advances_explicit_pot_fraction_on_solver_line():
-    """Live grading must advance a villain's 25%-pot action through the
-    nearest GTOW branch even when the action JSON has no absolute BB size."""
+@pytest.fixture
+def grading_solver(monkeypatch):
+    from unittest.mock import Mock
     import hh_deviation_check as hdc
 
-    solution_calls = []
-    originals = {
-        "get_spot_solution": hdc.get_spot_solution,
-        "get_next_actions": hdc.get_next_actions,
-        "_normalize_preflop_action": hdc._normalize_preflop_action,
-    }
+    def grade(available, hand):
+        solution = Mock(return_value=None)
+        next_actions = Mock(return_value={"next_actions": {"available_actions": available}})
+        monkeypatch.setattr(hdc, "get_spot_solution", solution)
+        monkeypatch.setattr(hdc, "get_next_actions", next_actions)
+        monkeypatch.setattr(hdc, "_normalize_preflop_action", lambda code, *args, **kwargs: code)
+        hdc.check_hand(hand, emit_ungraded=True)
+        return solution, next_actions
+
+    return grade
+
+
+@pytest.mark.integration
+def test_hh_check_hand_advances_explicit_pot_fraction_on_solver_line(grading_solver):
+    """Live grading must advance a villain's 25%-pot action through the
+    nearest GTOW branch even when the action JSON has no absolute BB size."""
     available = [
         {"action": {"code": "X", "betsize": "0",
                     "betsize_by_pot": None, "allin": False}},
@@ -805,127 +688,65 @@ def test_hh_check_hand_advances_explicit_pot_fraction_on_solver_line():
         {"action": {"code": "R4.8", "betsize": "4.8",
                     "betsize_by_pot": "0.50", "allin": False}},
     ]
-
-    def fake_solution(**kwargs):
-        solution_calls.append(dict(kwargs))
-        return None
-
-    hdc.get_spot_solution = fake_solution
-    hdc.get_next_actions = lambda **_kwargs: {
-        "next_actions": {"available_actions": available}}
-    hdc._normalize_preflop_action = lambda code, *_args, **_kwargs: code
-    try:
-        hdc.check_hand({
-            "hand_id": "LIVE-PCT",
-            "hero_position": "BB",
-            "hero_hand": "AJo",
-            "effective_bb": 30,
-            "num_players": 8,
-            "table_size": 8,
-            "preflop_actions": "F-F-F-F-F-R2-F-C",
-            "streets": [{"street": "flop", "board": "Kc7d2h", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "BTN", "action": "R",
-                 "pot_fraction": 0.25},
-                {"position": "BB", "action": "F"},
-            ]}],
-        }, emit_ungraded=True)
-    finally:
-        for name, value in originals.items():
-            setattr(hdc, name, value)
-
-    assert_true(any(
-        call.get("flop_actions") == "X-R3.2"
-        for call in solution_calls
-    ), solution_calls)
+    solution, _ = grading_solver(available, {
+        "hand_id": "LIVE-PCT",
+        "hero_position": "BB",
+        "hero_hand": "AJo",
+        "effective_bb": 30,
+        "num_players": 8,
+        "table_size": 8,
+        "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [{"street": "flop", "board": "Kc7d2h", "actions": [
+            {"position": "BB", "action": "X"},
+            {"position": "BTN", "action": "R",
+             "pot_fraction": 0.25},
+            {"position": "BB", "action": "F"},
+        ]}],
+    })
+    assert any(call.kwargs.get("flop_actions") == "X-R3.2" for call in solution.call_args_list)
 
 
-def test_hh_check_hand_advances_sized_allin_as_solver_allin():
+@pytest.mark.integration
+def test_hh_check_hand_advances_sized_allin_as_solver_allin(grading_solver):
     """A parser-preserved ``AI19.5`` is semantic all-in, not a 19.5bb bet."""
-    import hh_deviation_check as hdc
-
-    solution_calls = []
-    originals = {
-        "get_spot_solution": hdc.get_spot_solution,
-        "get_next_actions": hdc.get_next_actions,
-        "_normalize_preflop_action": hdc._normalize_preflop_action,
-    }
     available = [
         {"action": {"code": "R19.5", "betsize": "19.5", "allin": False}},
         {"action": {"code": "RAI", "betsize": "22.45", "allin": True}},
     ]
-
-    def fake_solution(**kwargs):
-        solution_calls.append(dict(kwargs))
-        return None
-
-    hdc.get_spot_solution = fake_solution
-    hdc.get_next_actions = lambda **_kwargs: {
-        "next_actions": {"available_actions": available}}
-    hdc._normalize_preflop_action = lambda code, *_args, **_kwargs: code
-    try:
-        hdc.check_hand({
-            "hero_position": "CO", "hero_hand": "AsKh", "effective_bb": 28,
-            "num_players": 8, "table_size": 8,
-            "preflop_actions": "F-F-F-F-R2-F-C-F",
-            "streets": [
-                {"board": "Ts8s2c", "actions": [
-                    {"position": "SB", "action": "X"},
-                    {"position": "CO", "action": "R2", "size": 2},
-                    {"position": "SB", "action": "R6.5", "size": 6.5},
-                    {"position": "CO", "action": "C"},
-                ]},
-                {"card": "3d", "actions": [
-                    {"position": "SB", "action": "AI19.5", "size": 19.5},
-                    {"position": "CO", "action": "F"},
-                ]},
-            ],
-        }, emit_ungraded=True)
-    finally:
-        for name, value in originals.items():
-            setattr(hdc, name, value)
-
-    assert_true(any(
-        call.get("turn_actions") == "RAI"
-        for call in solution_calls
-    ), solution_calls)
+    solution, _ = grading_solver(available, {
+        "hero_position": "CO", "hero_hand": "AsKh", "effective_bb": 28,
+        "num_players": 8, "table_size": 8,
+        "preflop_actions": "F-F-F-F-R2-F-C-F",
+        "streets": [
+            {"board": "Ts8s2c", "actions": [
+                {"position": "SB", "action": "X"},
+                {"position": "CO", "action": "R2", "size": 2},
+                {"position": "SB", "action": "R6.5", "size": 6.5},
+                {"position": "CO", "action": "C"},
+            ]},
+            {"card": "3d", "actions": [
+                {"position": "SB", "action": "AI19.5", "size": 19.5},
+                {"position": "CO", "action": "F"},
+            ]},
+        ],
+    })
+    assert any(call.kwargs.get("turn_actions") == "RAI" for call in solution.call_args_list)
 
 
-def test_hh_check_hand_reuses_hero_bet_resolution_when_advancing():
+@pytest.mark.integration
+def test_hh_check_hand_reuses_hero_bet_resolution_when_advancing(grading_solver):
     """One hero bet needs one next-actions lookup, not the same lookup twice."""
-    import hh_deviation_check as hdc
-
-    next_calls = []
-    originals = {
-        "get_spot_solution": hdc.get_spot_solution,
-        "get_next_actions": hdc.get_next_actions,
-        "_normalize_preflop_action": hdc._normalize_preflop_action,
-    }
-
-    def fake_next(**kwargs):
-        next_calls.append(dict(kwargs))
-        return {"next_actions": {"available_actions": [
-            {"action": {"code": "R2", "betsize": "2", "allin": False}}
-        ]}}
-
-    hdc.get_spot_solution = lambda **_kwargs: None
-    hdc.get_next_actions = fake_next
-    hdc._normalize_preflop_action = lambda code, *_args, **_kwargs: code
-    try:
-        hdc.check_hand({
-            "hero_position": "BB", "hero_hand": "AJo", "effective_bb": 30,
-            "num_players": 8, "table_size": 8,
-            "preflop_actions": "F-F-F-F-F-R2-F-C",
-            "streets": [{"board": "Kc7d2h", "actions": [
-                {"position": "BB", "action": "R2", "size": 2},
-                {"position": "BTN", "action": "F"},
-            ]}],
-        }, emit_ungraded=True)
-    finally:
-        for name, value in originals.items():
-            setattr(hdc, name, value)
-
-    assert_eq(len(next_calls), 1, "hero bet branch should be resolved once")
+    available = [{"action": {"code": "R2", "betsize": "2", "allin": False}}]
+    _, next_actions = grading_solver(available, {
+        "hero_position": "BB", "hero_hand": "AJo", "effective_bb": 30,
+        "num_players": 8, "table_size": 8,
+        "preflop_actions": "F-F-F-F-F-R2-F-C",
+        "streets": [{"board": "Kc7d2h", "actions": [
+            {"position": "BB", "action": "R2", "size": 2},
+            {"position": "BTN", "action": "F"},
+        ]}],
+    })
+    next_actions.assert_called_once()
 
 
 @pytest.mark.parametrize("depth,line,expected", [
@@ -933,6 +754,7 @@ def test_hh_check_hand_reuses_hero_bet_resolution_when_advancing():
     (20, "F-F-F-F-F-F-R2-C", "MTTGeneral"),
     (30, "F-F-F-F-F-R2-F-C", "MTTGeneral"),
 ])
+@pytest.mark.integration
 def test_hh_check_hand_uses_drill_tree_for_preflop_and_postflop(
     monkeypatch, depth, line, expected,
 ):
@@ -952,6 +774,7 @@ def test_hh_check_hand_uses_drill_tree_for_preflop_and_postflop(
     assert [call["gametype"] for call in calls] == [expected, expected]
 
 
+@pytest.mark.integration
 def test_hh_check_hand_keeps_icm_preflop_and_uses_no_limp_chipev_fallback(monkeypatch):
     """A missing ICM node falls back visibly within the selected chip-EV tree."""
     import hh_deviation_check as hdc

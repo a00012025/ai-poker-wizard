@@ -330,6 +330,7 @@ def test_document_image_routing():
     assert_true(not _is_image_document(None, "notes.txt"))
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_first_bet_pot_pct_includes_ante():
     """H3432 regression: postflop first-bet matching must use a pot value that
@@ -372,6 +373,7 @@ def test_first_bet_pot_pct_includes_ante():
               "As6d-specific combo strategy at facing-cbet node must be Call 99%")
 
 
+@pytest.mark.integration
 def test_postflop_pre_collapse_in_diagnostics():
     """H3433 regression: per-street pre_collapse counts must be exposed in
     diagnostics so the fallback gate can demote to full-Gemini when an

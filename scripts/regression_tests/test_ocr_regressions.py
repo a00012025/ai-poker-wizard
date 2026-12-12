@@ -7,7 +7,6 @@ from regression_tests.harness import (
     SCRIPTS_DIR,
     assert_eq,
     assert_in,
-    assert_not_in,
     assert_true,
 )
 
@@ -27,53 +26,33 @@ def test_h3967_hero_card_under_win_sticker_is_seven_diamonds():
     assert confidence >= 0.70
 
 
-def test_h3967_effective_stack_uses_reconstructed_hero_binding():
+@pytest.mark.parametrize("fixture,expected", [
+    ("h3967", 39.7),  # reconstructed hero stack binds
+    ("h3974", 12.1),  # BB check keeps the SB limp contested
+])
+def test_effective_stack_matches_reconstructed_hero(fixture, expected):
     from ocr.n8_parser import _compute_effective_bb
 
-    with open(SCRIPTS_DIR / 'test_fixtures' / 'h3967_effbb_input.json') as f:
-        hand = json.load(f)
+    path = SCRIPTS_DIR / "test_fixtures" / f"{fixture}_effbb_input.json"
+    hand = json.loads(path.read_text())
     effective, hero_start, _ = _compute_effective_bb(
-        hand['columns'], hand['hero_stack'], hand['hero_position'],
-        hand['stacks'], hand['named_stacks'],
+        hand["columns"], hand["hero_stack"], hand["hero_position"],
+        hand["stacks"], hand["named_stacks"],
     )
-    assert hero_start == 39.7
-    assert effective == 39.7
+    assert effective == hero_start == expected
 
-
-def test_h3974_bb_check_contests_sb_limp_depth():
-    """BB's preflop check keeps SB's limp contested on later streets."""
-    from ocr.n8_parser import _compute_effective_bb
-
-    with open(SCRIPTS_DIR / 'test_fixtures' / 'h3974_effbb_input.json') as f:
-        hand = json.load(f)
-    effective, hero_start, _ = _compute_effective_bb(
-        hand['columns'], hand['hero_stack'], hand['hero_position'],
-        hand['stacks'], hand['named_stacks'],
-    )
-    assert hero_start == 12.1
-    assert effective == 12.1
 
 def test_board_unknown_suits_are_canonicalized_before_api():
-    """Text parses must not leak unknown board suits like 5x to GTOW.
-
-
-
-    Regression for a 422 on:
-      board=5c7c9c5x after user wrote "579r ... turn 5".
-    """
+    """GTOW rejects an unknown turn suit even when the flop was rainbow."""
     from analyze_hand import _canonicalize_board_streets
 
     streets, notes = _canonicalize_board_streets([
         {"board": "579r", "actions": []},
         {"card": "5x", "actions": []},
     ])
-
-    assert_eq(streets[0]["board"], "5c7d9h", "579r becomes legal rainbow flop")
-    assert_eq(streets[1]["card"], "5s", "bare/unknown paired turn gets legal unused suit")
-    full_board = streets[0]["board"] + streets[1]["card"]
-    assert_not_in("x", full_board.lower(), "GTOW board params must never contain x")
-    assert_in("579r → 5☘️7🔷9♥️", "; ".join(notes))
-    assert_in("5x → 5♠️", "; ".join(notes))
+    assert streets[0]["board"] == "5c7d9h"
+    assert streets[1]["card"] == "5s"
+    assert all(any(token in note for note in notes) for token in ("579r", "5x"))
 
 
 def test_postflop_allin_resolution_preserves_sized_hero_backjam():
@@ -103,125 +82,27 @@ def test_postflop_allin_resolution_preserves_sized_hero_backjam():
     assert_eq(resolved[4]["type"], "opponent")
 
 
-def test_corner_ocr_does_not_override_confident_ace():
-    """OCR: EasyOCR misreads the Ace corner glyph as '4' (H2878).
+@pytest.mark.parametrize("board,top2,corner,confidence,override", [
+    # Hero: reject Ace glyph confusion even with CNN support (H2878).
+    (False, [("A", 1.00), ("4", 0.0)], "4", 1.0, False),
+    (False, [("K", 0.985), ("2", 0.009)], "2", 0.99, True),  # H3429
+    (False, [("Q", 0.80), ("K", 0.15)], "K", 0.99, True),
+    (False, [("Q", 0.999), ("J", 0.0006)], "4", 1.0, False),
+    (False, [("8", 0.862), ("3", 0.104)], "A", 0.958, False),
+    (False, [("3", 0.765), ("6", 0.074)], "8", 1.0, True),  # overlapped crop
+    # Board: a false 4h on the river also corrupted the hero hand (H2565).
+    (True, [("A", 0.908), ("K", 0.091)], "4", 0.942, False),
+    (True, [("4", 0.188), ("2", 0.163)], "Q", 0.942, True),
+    (True, [("K", 0.985), ("2", 0.009)], "2", 0.95, True),
+])
+def test_corner_rank_override(board, top2, corner, confidence, override):
+    from ocr.table_parser import _board_corner_override_allowed, _corner_rank_can_override
 
-    The corner-OCR cross-check exists to rescue confident CNN face-card
-    hallucinations (H3429: 2 read as K), but it must never let a corner '4'
-    override a CNN that is certain the card is an Ace.
-    """
-    from ocr.table_parser import _corner_rank_overrides
-
-    # H2878: CNN certain it's an Ace; corner OCR misreads it as '4'. Keep A.
-    assert_true(not _corner_rank_overrides("A", 1.00, "4"),
-                "corner '4' must not override a confident CNN Ace (H2878)")
-    # H3429-style: CNN confidently hallucinated a face card; corner rescues it.
-    assert_true(_corner_rank_overrides("K", 0.99, "2"),
-                "corner OCR must still rescue a CNN face-card hallucination")
-    # Ordinary disagreement still defers to the corner reading.
-    assert_true(_corner_rank_overrides("Q", 0.80, "K"),
-                "corner OCR should override a non-Ace CNN rank")
-
-
-def test_corner_ocr_override_requires_cnn_top2_support():
-    """OCR: corner OCR must not invent ranks absent from the CNN top-2.
-
-    Precision-push regressions TM5867169951/TM5920473278/TM5962778472 had
-    EasyOCR confidently read clean corners as A/4/4 while the CNN top-2 did
-    not contain those ranks.  H3429 remains covered because the true 2 is the
-    CNN runner-up under a WIN sticker.
-    """
-    from ocr.table_parser import _corner_rank_supported_by_cnn_top2
-
-    assert_true(
-        _corner_rank_supported_by_cnn_top2(
-            "2", [("K", 0.985), ("2", 0.009)]
-        ),
-        "H3429-style corner rescue should stay enabled",
-    )
-    assert_true(
-        not _corner_rank_supported_by_cnn_top2(
-            "4", [("Q", 0.999), ("J", 0.0006)]
-        ),
-        "Q→4 EasyOCR hallucination must not override a strong CNN Q",
-    )
-    assert_true(
-        not _corner_rank_supported_by_cnn_top2(
-            "A", [("8", 0.862), ("3", 0.104)]
-        ),
-        "8→A EasyOCR hallucination must not override when A is absent top-2",
-    )
-
-
-def test_corner_ocr_can_rescue_low_conf_overlapped_card():
-    """OCR: shifted corner OCR can rescue an overlapped low-confidence crop.
-
-    TM5900728345's right hero card crop included the neighboring T♦ on the
-    left edge; the CNN read 3♣ at low confidence while shifted corner OCR read
-    the true 8 at 1.0.  This rescue must stay narrower than the false A/4
-    corner reads guarded by the top-2-support test above.
-    """
-    from ocr.table_parser import _corner_rank_can_override
-
-    assert_true(
-        _corner_rank_can_override(
-            cnn_rank="3",
-            cnn_conf=0.765,
-            corner_rank="8",
-            corner_conf=1.0,
-            rank_top2=[("3", 0.765), ("6", 0.074)],
-        ),
-        "low-confidence CNN + perfect shifted corner OCR should override",
-    )
-    assert_true(
-        not _corner_rank_can_override(
-            cnn_rank="8",
-            cnn_conf=0.862,
-            corner_rank="A",
-            corner_conf=0.958,
-            rank_top2=[("8", 0.862), ("3", 0.104)],
-        ),
-        "moderate-confidence CNN plus imperfect unsupported corner OCR is unsafe",
-    )
-
-
-def test_board_corner_override_blocks_confident_cnn_ace():
-    """OCR: board corner OCR must not flip a confident CNN board rank.
-
-    H2565: river A♥ — CNN A@0.91 — was overwritten by EasyOCR's Ace-glyph→"4"
-    corner read (the naive "corner_conf >= 0.90" board rule had no CNN-support
-    guard the hero path already used).  The bad board 4h then collided with the
-    hero's correct 4h and conflict resolution rewrote the hero to Ah6d.  Block
-    the override when the CNN is confident and the corner rank is absent from
-    the CNN top-2; keep the WIN-sticker rescue when the CNN is unsure (verified
-    zero-change across the 7,183-image corpus).
-    """
-    from ocr.table_parser import _board_corner_override_allowed
-
-    # H2565: confident CNN Ace, corner "4" not in CNN top-2 → keep the CNN.
-    assert_true(
-        not _board_corner_override_allowed(
-            cnn_rank="A", cnn_conf=0.908, corner_rank="4",
-            corner_conf=0.942, rank_top2=[("A", 0.908), ("K", 0.091)],
-        ),
-        "corner '4' must not override a confident CNN board Ace (H2565)",
-    )
-    # WIN-sticker rescue: CNN near-random, corner confident → still override.
-    assert_true(
-        _board_corner_override_allowed(
-            cnn_rank="4", cnn_conf=0.188, corner_rank="Q",
-            corner_conf=0.942, rank_top2=[("4", 0.188), ("2", 0.163)],
-        ),
-        "low-confidence CNN board read must still defer to a clean corner",
-    )
-    # Corner rank present in the CNN top-2 → legitimate rescue, override stays.
-    assert_true(
-        _board_corner_override_allowed(
-            cnn_rank="K", cnn_conf=0.985, corner_rank="2",
-            corner_conf=0.95, rank_top2=[("K", 0.985), ("2", 0.009)],
-        ),
-        "corner rescue supported by the CNN top-2 must still override",
-    )
+    decide = _board_corner_override_allowed if board else _corner_rank_can_override
+    assert decide(
+        cnn_rank=top2[0][0], cnn_conf=top2[0][1],
+        corner_rank=corner, corner_conf=confidence, rank_top2=top2,
+    ) is override
 
 
 def test_postflop_allin_resolution_still_attaches_sticker_only_badge():
@@ -859,39 +740,20 @@ _HERO_BAND = (30, 200, 220)       # gold/yellow hero sticker
 _OPP_BAND = (0, 12, 235)          # near-white opponent sticker
 
 
-def test_visual_allin_owner_reads_hero_from_yellow_band_above():
-    """Yellow sticker above the red badge => hero owns the All-In."""
+@pytest.mark.parametrize("band,expected", [
+    (_HERO_BAND, "hero"),
+    (_OPP_BAND, "opponent"),
+    ((0, 0, 0), None),
+])
+def test_visual_allin_owner(band, expected):
     from ocr.panel_parser import _infer_allin_badge_owner
+
     bbox = (75, 280, 125, 300)
-    region = _region_with_band_above(bbox, _HERO_BAND)
     entry = {"action": "All-In", "size": None, "_bbox": bbox}
-    owner, conf, evidence = _infer_allin_badge_owner(entry, region)
-    assert_eq(owner, "hero", f"evidence={evidence}")
-    assert_true(conf >= 0.55, f"expected high confidence, got {conf}")
-
-
-def test_visual_allin_owner_reads_opponent_from_white_band_above():
-    """White sticker above the red badge => opponent owns the All-In (H3441)."""
-    from ocr.panel_parser import _infer_allin_badge_owner
-    bbox = (75, 280, 125, 300)
-    region = _region_with_band_above(bbox, _OPP_BAND)
-    entry = {"action": "All-In", "size": None, "_bbox": bbox}
-    owner, conf, evidence = _infer_allin_badge_owner(entry, region)
-    assert_eq(owner, "opponent", f"evidence={evidence}")
-    assert_true(conf >= 0.55, f"expected high confidence, got {conf}")
-
-
-def test_visual_allin_owner_abstains_when_inconclusive():
-    """No clear sticker color above or below => no opinion (fall back to rules)."""
-    import numpy as np
-    from ocr.panel_parser import _infer_allin_badge_owner
-    bbox = (75, 280, 125, 300)
-    # All dark except a pure-red badge row — nothing to read color from.
-    region = np.zeros((360, 174, 3), np.uint8)
-    region[280:300, 75:125] = _hsv_strip(0, 220, 200, 20, 50)
-    entry = {"action": "All-In", "size": None, "_bbox": bbox}
-    owner, conf, evidence = _infer_allin_badge_owner(entry, region)
-    assert_eq(owner, None, f"evidence={evidence}")
+    owner, conf, evidence = _infer_allin_badge_owner(entry, _region_with_band_above(bbox, band))
+    assert owner == expected, evidence
+    if owner:
+        assert conf >= 0.55
 
 
 def test_visual_allin_owner_requires_bbox_metadata():

@@ -14,6 +14,10 @@ _HAND = {
 }
 
 
+import pytest
+pytestmark = pytest.mark.integration
+
+
 def test_h3956_compact_depth_warning_agrees_with_solver_query(monkeypatch):
     import analyze_hand
 

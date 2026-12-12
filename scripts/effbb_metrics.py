@@ -1,5 +1,5 @@
 """Pure metric helpers for effective_bb evaluation. No OCR, no I/O."""
-from gto_api import nearest_depth, AVAILABLE_DEPTHS
+from solver_tree_policy import nearest_mtt_depth
 
 from position_constants import POSITION_ORDERS
 
@@ -13,7 +13,7 @@ _UNDERSHOOT_RATIO = 0.71 # below ~71% of GT is a short reconstruction
 def depth_bucket(bb):
     """Snap a bb value to its solver depth bucket (int). None on bad input."""
     try:
-        return int(round(nearest_depth(float(bb))))
+        return nearest_mtt_depth(float(bb))
     except (TypeError, ValueError):
         return None
 

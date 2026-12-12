@@ -5,6 +5,18 @@ pytest, which discovers plain `test_*` functions in this directory.
 The default suite is offline; run `pytest -m gtow` for checks that need live or
 prewarmed GTO Wizard solver data.
 
+Select one layer with `uv run python -m pytest --layer=unit`, `--layer=integration`
+or `--layer=e2e`. This preserves the default offline filter. Use `-m gtow`
+only when deliberately selecting solver-dependent cases.
+
+- Unit (default) covers a single rule, such as choosing a legal non-all-in size.
+- `@pytest.mark.integration` covers handoffs, such as binding solver requests
+  to the verified user and clearing the session on failure.
+- `@pytest.mark.e2e` follows a public journey, such as advancing a node over
+  HTTP and submitting its result to the next tool. Fake only external services.
+
+Keep edge-case matrices at the lowest layer that can expose the bug.
+
 Choose the module that owns the behavior under test:
 
 - `test_ocr_regressions.py` — focused OCR and all-in attribution regressions

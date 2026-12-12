@@ -342,15 +342,15 @@ def invalidate_synced_credentials(user_id: int) -> None:
         _provider.invalidate(int(user_id))
 
 
-def reload_synced_credentials_if_changed(
-    user_id: int,
-    previous_access: str,
-) -> SessionBundle | None:
-    """Read a newer browser session from DB without invoking refresh."""
-    return _default_provider().reload_if_changed(
-        int(user_id),
-        previous_access=previous_access,
-    )
+def retry_after_unauthorized(user_id: int | None, access: str) -> bool:
+    """Only an expired token or a newer browser session warrants a retry."""
+    if access_is_expired(access):
+        if user_id is not None:
+            invalidate_synced_credentials(user_id)
+        return True
+    return user_id is not None and _default_provider().reload_if_changed(
+        user_id, previous_access=access,
+    ) is not None
 
 
 def _legacy_credentials(
@@ -390,14 +390,14 @@ def get_user_credentials(
 def request_credentials(
     *,
     user_id: int | None = None,
-    fallback_refresh: str | None = None,
-    fallback_client_id: str | None = None,
 ) -> SessionBundle:
     """Resolve credentials for bot, subprocess, and owner CLI request paths."""
-    env_user = os.environ.get("GTOW_USER_ID")
-    resolved_user = int(env_user) if env_user else user_id
-    if resolved_user is not None:
-        return get_synced_credentials(int(resolved_user))
+    if user_id is not None:
+        return get_synced_credentials(int(user_id))
+    if os.environ.get("POKER_BOT_PROCESS") == "1":
+        raise CredentialUnavailable("Bot request 缺少 per-user GTOW 身分。")
+    if env_user := os.environ.get("GTOW_USER_ID"):
+        return get_synced_credentials(int(env_user))
 
     access = os.environ.get("GTOW_ACCESS_TOKEN")
     access_exp_raw = os.environ.get("GTOW_ACCESS_TOKEN_EXP")
@@ -410,17 +410,17 @@ def request_credentials(
             refresh_token=None,
             access_token=access,
             access_exp=access_exp,
-            client_id=os.environ.get("GTOW_CLIENT_ID") or fallback_client_id,
+            client_id=os.environ.get("GTOW_CLIENT_ID"),
             signing_keypair=None,
             access_source="explicit_access",
         )
 
-    refresh = fallback_refresh or os.environ.get("GTOW_REFRESH_TOKEN")
+    refresh = os.environ.get("GTOW_REFRESH_TOKEN")
     if refresh:
         # Compatibility path for local tests and explicit operator tooling.
         return _legacy_credentials(
             refresh,
-            client_id=os.environ.get("GTOW_CLIENT_ID") or fallback_client_id,
+            client_id=os.environ.get("GTOW_CLIENT_ID"),
         )
     raise CredentialUnavailable(
         "找不到 GTOW session；請開啟 GTOW 並讓 Extension 同步。"

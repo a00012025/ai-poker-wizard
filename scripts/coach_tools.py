@@ -3,7 +3,28 @@
 
 from coach_evidence import COACH_FACTS_TOOL, ToolSpec
 
-_BASE_TOOLS = (
+_ICM_FIELDS = {
+    "num_players": {
+        "description": "桌上人數（6-9）。ICM 查詢時必須指定。",
+        "type": "integer",
+    },
+    "icm_phase": {
+        "description": "ICM 錦標賽階段。指定後會使用 ICM solver 而非 Chip "
+        "EV。請保留用戶說的剩餘人數百分比字串（如 15.2%、30%），"
+        "或使用 FT/FT2/FT3；舊的 PCT25/PCT10 等也可接受。",
+        "type": "string",
+    },
+    "player_stacks": {
+        "description": "ICM 各位置籌碼（bb），用逗號分隔，按座位順序（UTG 到 BB）。例如 8 "
+        "人桌全部 20bb: "
+        "'20,20,20,20,20,20,20,20'。不指定則預設所有人相同籌碼（= "
+        "effective_bb）。",
+        "type": "string",
+    },
+}
+
+_TOOLS = (
+    COACH_FACTS_TOOL,
     ToolSpec(
         name="query_next_actions",
         description="查詢某個決策點的所有可用動作及其 code。在建構假設情境（override actions）之前必須先呼叫此工具，以獲取正確的 action code（如 R3.6 而非猜測的 R1.2）。回傳每個可用動作的 code、betsize 和 betsize_by_pot。",
@@ -42,28 +63,11 @@ _BASE_TOOLS = (
                     "description": "假設不同的轉牌動作（查詢 river 時使用）。",
                     "type": "string",
                 },
-                "num_players": {
-                    "description": "桌上人數（6-9）。ICM 查詢時必須指定。",
-                    "type": "integer",
-                },
-                "icm_phase": {
-                    "description": "ICM 錦標賽階段。指定後會使用 ICM solver 而非 Chip "
-                    "EV。請保留用戶說的剩餘人數百分比字串（如 15.2%、30%），"
-                    "或使用 FT/FT2/FT3；舊的 PCT25/PCT10 等也可接受。",
-                    "type": "string",
-                },
-                "player_stacks": {
-                    "description": "ICM 各位置籌碼（bb），用逗號分隔，按座位順序（UTG 到 BB）。例如 8 "
-                    "人桌全部 20bb: "
-                    "'20,20,20,20,20,20,20,20'。不指定則預設所有人相同籌碼（= "
-                    "effective_bb）。",
-                    "type": "string",
-                },
+                **_ICM_FIELDS,
             },
             "required": ["street"],
             "type": "object",
         },
-        requires_db=False,
     ),
     ToolSpec(
         name="query_gto",
@@ -144,28 +148,11 @@ _BASE_TOOLS = (
                     "description": "假設不同的河牌動作序列。格式同上（支援 R50% 百分比格式）。",
                     "type": "string",
                 },
-                "num_players": {
-                    "description": "桌上人數（6-9）。ICM 查詢時必須指定。",
-                    "type": "integer",
-                },
-                "icm_phase": {
-                    "description": "ICM 錦標賽階段。指定後會使用 ICM solver 而非 Chip "
-                    "EV。請保留用戶說的剩餘人數百分比字串（如 15.2%、30%），"
-                    "或使用 FT/FT2/FT3；舊的 PCT25/PCT10 等也可接受。",
-                    "type": "string",
-                },
-                "player_stacks": {
-                    "description": "ICM 各位置籌碼（bb），用逗號分隔，按座位順序（UTG 到 BB）。例如 8 "
-                    "人桌全部 20bb: "
-                    "'20,20,20,20,20,20,20,20'。不指定則預設所有人相同籌碼（= "
-                    "effective_bb）。",
-                    "type": "string",
-                },
+                **_ICM_FIELDS,
             },
             "required": ["street"],
             "type": "object",
         },
-        requires_db=False,
     ),
     ToolSpec(
         name="evaluate_hand",
@@ -184,11 +171,7 @@ _BASE_TOOLS = (
             "required": ["hand"],
             "type": "object",
         },
-        requires_db=False,
     ),
-)
-
-_DB_TOOLS = (
     ToolSpec(
         name="lookup_hand",
         description="根據 Hand ID 從用戶的手牌歷史中查詢手牌資料。用戶提到某個 Hand ID（如 H42 或 TM5600279272）時，使用此工具撈取手牌 JSON。可用於跨對話引用之前分析過的手牌。",
@@ -269,7 +252,4 @@ _DB_TOOLS = (
 
 
 def coach_tool_specs(db_enabled: bool) -> list[ToolSpec]:
-    specs = [COACH_FACTS_TOOL, *_BASE_TOOLS]
-    if db_enabled:
-        specs.extend(_DB_TOOLS)
-    return specs
+    return [spec for spec in _TOOLS if db_enabled or not spec.requires_db]

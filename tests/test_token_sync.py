@@ -71,6 +71,7 @@ def test_user_access_cache_is_invalidated_when_refresh_token_rotates():
         assert refresh.call_count == 2
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("command_tag", "expected"), [("INSERT 0 1", True), ("INSERT 0 0", False)]
 )

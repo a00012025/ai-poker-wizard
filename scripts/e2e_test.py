@@ -59,41 +59,20 @@ async def main():
         # Send image
         await run_image(session, chat_id, image_path, caption, refresh_token=_refresh_token)
 
-        # Interactive follow-ups after image
-        if interactive:
-            while True:
-                try:
-                    user_input = input("\n> ")
-                except (EOFError, KeyboardInterrupt):
-                    print("\nBye.")
-                    break
-                if not user_input.strip():
-                    continue
-                if user_input.strip().lower() in ("quit", "exit", "q"):
-                    break
-                await run_message(session, chat_id, user_input.strip(),
-                                 refresh_token=_refresh_token)
     else:
-        args = [a for a in args if a != "-i"]
-        first_msg = " ".join(args)
+        await run_message(session, chat_id, " ".join(a for a in args if a != "-i"),
+                          refresh_token=_refresh_token)
 
-        # First message
-        await run_message(session, chat_id, first_msg, refresh_token=_refresh_token)
-
-        # Interactive follow-ups
-        if interactive:
-            while True:
-                try:
-                    user_input = input("\n> ")
-                except (EOFError, KeyboardInterrupt):
-                    print("\nBye.")
-                    break
-                if not user_input.strip():
-                    continue
-                if user_input.strip().lower() in ("quit", "exit", "q"):
-                    break
-                await run_message(session, chat_id, user_input.strip(),
-                                 refresh_token=_refresh_token)
+    while interactive:
+        try:
+            text = input("\n> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nBye.")
+            break
+        if text.lower() in ("quit", "exit", "q"):
+            break
+        if text:
+            await run_message(session, chat_id, text, refresh_token=_refresh_token)
 
 
 async def run_image(session: GeminiSessionManager, chat_id: int,

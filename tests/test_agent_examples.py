@@ -1,5 +1,6 @@
 """Check documented shell examples against the hook agents encounter."""
 
+import pytest
 import json
 import re
 import subprocess
@@ -9,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHELL_BLOCK = re.compile(r"^```(?:bash|sh|zsh)\n(.*?)^```", re.M | re.S)
 
 
+@pytest.mark.integration
 def test_agent_shell_examples_pass_env_hook():
     hook = ROOT / ".claude/hooks/block-source-env.sh"
     guides = [ROOT / "AGENTS.md", *ROOT.glob(".claude/skills/*/SKILL.md")]

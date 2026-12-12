@@ -41,7 +41,7 @@ from gto_formatter import (
     format_ev_magnitude,
     normalize_hand_name,
     combo_index_for_hand,
-    _combo_idx_in_player_range,
+    _combo_idx_in_player_range, _compact_frequencies, _player_info,
 )
 from card_display import cards_to_emoji
 
@@ -104,11 +104,6 @@ def _preflop_omitted_response_prefix(
     if active[cont_idx] != hero_idx:
         return None
     return "-".join(prefix_parts)
-
-
-def _nearest_depth_for_gametype(bb: float, gametype: str) -> float:
-    """Snap tournament depth; AVAILABLE_DEPTHS includes HU short-stack trees."""
-    return nearest_depth(bb)
 
 
 def _hero_hand_for_solver_detail(
@@ -701,104 +696,19 @@ _ACTION_LABELS = {
 
 def _get_hero_action_freq(solution: dict, action_code: str, hero_hand: str, hero_pos: str,
                           combo_idx: int | None = None) -> tuple[float | None, str]:
-    """Get hero's hand-specific frequency for a given action from a solution.
+    """Explain missing later nodes using the prior action's solver frequency."""
+    from hh_deviation_check import _action_values
 
-    If combo_idx is provided, looks up the exact combo (e.g. Ah6h) directly.
-    Otherwise averages across all combos of the hand name (e.g. all A6s).
-    Returns (frequency_0_to_1, gto_recommendation_str).
-    frequency is None if data unavailable.
-    """
-    if not solution or "action_solutions" not in solution:
+    actions = {row["action"]["code"]: row for row in (solution or {}).get("action_solutions", [])}
+    if action_code not in actions:
         return None, ""
-
-    from gto_formatter import _COMBO_INDEX, _get_board_cards, _combo_to_hand_name
-
-    action_solutions = solution["action_solutions"]
-
-    # Find the target action's index
-    target_asol = None
-    for asol in action_solutions:
-        if asol["action"]["code"] == action_code:
-            target_asol = asol
-            break
-    if not target_asol:
-        return None, ""
-
-    # Try hand-specific frequency from strategy arrays
-    player_info = None
-    for pi in solution["players_info"]:
-        if pi["player"]["position"] == hero_pos:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return target_asol.get("total_frequency"), ""
-
-    range_arr = player_info["range"]
-    if len(range_arr) != 1326:
-        return target_asol.get("total_frequency"), ""
-
-    action_freqs = {}  # code → freq
-
-    # Direct combo lookup — use exact combo strategy
-    if combo_idx is not None and combo_idx < len(range_arr):
-        rng = range_arr[combo_idx]
-        if rng < 0.005:
-            return target_asol.get("total_frequency"), ""
-        for asol in action_solutions:
-            code = asol["action"]["code"]
-            freq = asol["strategy"][combo_idx]
-            if freq > 0.005:
-                action_freqs[code] = freq
-    else:
-        # Fallback: average across all combos of the hand name
-        board_cards = _get_board_cards(solution["game"]["board"])
-        total_weight = 0
-
-        for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-            if c1 in board_cards or c2 in board_cards:
-                continue
-            if _combo_to_hand_name(c1, c2) != hero_hand:
-                continue
-            rng = range_arr[idx]
-            if rng < 0.005:
-                continue
-            total_weight += rng
-            for asol in action_solutions:
-                code = asol["action"]["code"]
-                freq = asol["strategy"][idx]
-                action_freqs[code] = action_freqs.get(code, 0) + freq * rng
-
-        if total_weight < 0.005:
-            return target_asol.get("total_frequency"), ""
-
-        # Normalize
-        for code in action_freqs:
-            action_freqs[code] /= total_weight
-
-    if not action_freqs:
-        return target_asol.get("total_frequency"), ""
-
-    hero_freq = action_freqs.get(action_code, 0)
-
-    # Build GTO recommendation string (top action)
-    best_code = max(action_freqs, key=action_freqs.get)
-    best_freq = action_freqs[best_code]
-
-    # Get display label
-    best_asol = next((a for a in action_solutions if a["action"]["code"] == best_code), None)
-    if best_asol:
-        act = best_asol["action"]
-        if act.get("allin"):
-            label = "All-in"
-        elif act["code"] in _ACTION_LABELS:
-            label = _ACTION_LABELS[act["code"]]
-        else:
-            label = act.get("display_name", act["code"])
-    else:
-        label = best_code
-
-    gto_rec = f"GTO 建議 {best_freq*100:.0f}% {label}"
-    return hero_freq, gto_rec
+    freqs = _action_values(solution, hero_hand, hero_pos, "strategy", combo_idx=combo_idx)
+    if not freqs:
+        return actions[action_code].get("total_frequency"), ""
+    best = max(freqs, key=freqs.get)
+    action = actions[best]["action"]
+    label = "All-in" if action.get("allin") else _ACTION_LABELS.get(best, action.get("display_name", best))
+    return freqs.get(action_code, 0), f"GTO 建議 {freqs[best]*100:.0f}% {label}"
 
 
 def _compute_preflop_pot(
@@ -1010,6 +920,28 @@ def _find_postflop_allin_action(
             key=lambda entry: float(entry.get("action", {}).get("betsize") or 0),
         )["action"]["code"]
     return "RAI"
+
+
+def _taken_action_label(code, solution, spot):
+    from gto_formatter import _action_label_short
+
+    actions = {row["action"]["code"]: row["action"] for row in solution.get("action_solutions", [])}
+    if code not in actions:
+        return code
+    if code in ("X", "F", "C"):
+        return _action_label_short(code, solution, spot["street"])
+    action = actions[code]
+    if action.get("allin"):
+        return "all-in"
+    preflop = spot["street"] == "preflop"
+    prefix = str(spot.get("params", {}).get("preflop_actions", "")).split("-")
+    if preflop and all(p in ("", "F") for p in prefix):
+        verb = "open raise"
+    else:
+        verb = "raise" if preflop or "F" in actions or "C" in actions else "bet"
+    ratio = spot.get("actual_pot_pct") or action.get("betsize_by_pot", 0)
+    pct = _display_pot_pct(float(ratio) * 100)
+    return f"{verb} {pct:.0f}% pot" if pct > 0 else verb
 
 
 def _display_pot_pct(pct: float) -> float:
@@ -1767,7 +1699,7 @@ def _run_analysis(hand: dict) -> dict:
     if "effective_bb" not in hand or hand["effective_bb"] is None:
         hand["effective_bb"] = _resolve_missing_effective_bb(hand)
 
-    depth = _nearest_depth_for_gametype(hand["effective_bb"], gametype)
+    depth = nearest_depth(hand["effective_bb"])
     hero_pos = hand["hero_position"]
     hero_hand_raw = hand["hero_hand"]
     hero_hand = normalize_hand_name(hero_hand_raw)
@@ -1882,9 +1814,9 @@ def _run_analysis(hand: dict) -> dict:
         hand = dict(hand)
         hand["effective_bb"] = allin_effective
         depth = (nearest_cash_depth(allin_effective) if is_cash
-                 else _nearest_depth_for_gametype(allin_effective, gametype))
+                 else nearest_depth(allin_effective))
 
-    from solver_tree_policy import select_mtt_analysis_gametype
+    from solver_tree_policy import higher_mtt_depths, select_mtt_analysis_gametype
     if not is_cash and not is_icm:
         gametype = select_mtt_analysis_gametype(
             gametype, float(depth) - 0.125,
@@ -1967,8 +1899,7 @@ def _run_analysis(hand: dict) -> dict:
         chipev_gametype = (
             "MTTHUGeneral" if physical_num_players == 2 else "MTTGeneral"
         )
-        chipev_depth = _nearest_depth_for_gametype(
-            hand["effective_bb"], chipev_gametype)
+        chipev_depth = nearest_depth(hand["effective_bb"])
         chipev_gametype = select_mtt_analysis_gametype(
             chipev_gametype, float(chipev_depth) - 0.125,
             first_in_position=solver_hero_pos,
@@ -2422,9 +2353,8 @@ def _run_analysis(hand: dict) -> dict:
                 preflop_actions=post_preflop_check, board=board,
             )
             if _probe and not _probe["next_actions"].get("available_actions"):
-                from gto_api import AVAILABLE_DEPTHS
                 cur_bb = float(post_depth) - 0.125
-                higher = sorted(d for d in AVAILABLE_DEPTHS if d > cur_bb)
+                higher = higher_mtt_depths(cur_bb)
                 candidate_bbs: list[float] = []
                 if multiway_positions:
                     hero_stack_bb = hand.get("hero_starting_stack")
@@ -3027,10 +2957,9 @@ def _run_analysis(hand: dict) -> dict:
             if not has_raise:
                 # Try next higher depth
                 current_depth_bb = float(preflop_depth) - 0.125 if isinstance(preflop_depth, (int, float)) else 0
-                from gto_api import AVAILABLE_DEPTHS
-                higher = [d for d in AVAILABLE_DEPTHS if d > current_depth_bb]
+                higher = higher_mtt_depths(current_depth_bb)
                 if higher:
-                    next_depth = min(higher) + 0.125
+                    next_depth = higher[0] + 0.125
                     retry_params = dict(hero_spots[0]["params"], depth=next_depth)
                     retry_sol = _fetch_with_token(retry_params)
                     if retry_sol:
@@ -3084,9 +3013,8 @@ def _run_analysis(hand: dict) -> dict:
                         break
 
         if has_offrange:
-            from gto_api import AVAILABLE_DEPTHS
             current_bb = float(depth) - 0.125 if isinstance(depth, (int, float)) else 0
-            higher = sorted(d for d in AVAILABLE_DEPTHS if d > current_bb)[:2]
+            higher = higher_mtt_depths(current_bb)[:2]
             for try_bb in higher:
                 try_depth = try_bb + 0.125
                 try_gametype = select_mtt_analysis_gametype(
@@ -3236,70 +3164,24 @@ def _run_analysis(hand: dict) -> dict:
             if previous_same_street_size_mismatch:
                 offrange_no_solver_idxs.add(i)
 
-    # If the first preflop node is an unopened RFI but the solver's dominant
-    # action for this exact hand is code C (displayed as Limp), explicitly show
-    # Hero's real open raise.  Otherwise compact/full output can look like the
-    # hand was played as a limp/call even though preflop_actions has R.
+    # Explicitly grade an open misrepresented as a limp (H3471) and a
+    # terminal re-raise where the hero has no continuation decision (H3510).
     if not no_hero_hand and hero_spots and solutions and solutions[0]:
-        actual_first = (
-            verdict_pf_parts[hero_idx]
-            if hero_idx < len(verdict_pf_parts)
-            else ""
-        )
-        all_fold_before_hero = all(p == "F" for p in verdict_pf_parts[:hero_idx])
-        actual_solver_code = "RAI" if actual_first.startswith("AI") else actual_first
-        action_codes = {
-            asol.get("action", {}).get("code")
-            for asol in solutions[0].get("action_solutions", [])
-        }
-        hand_freqs = None
-        for pi in solutions[0].get("players_info", []):
-            if pi.get("player", {}).get("position") != solver_hero_pos:
-                continue
-            hand_data = (
-                pi.get("simple_hand_counters", {})
-                .get(normalize_hand_name(hero_hand))
-            )
-            if hand_data:
-                hand_freqs = hand_data.get("actions_total_frequencies", {})
-            break
-        top_code = max(hand_freqs, key=hand_freqs.get) if hand_freqs else None
-        if (
-            all_fold_before_hero
-            and actual_first.startswith(("R", "AI"))
-            and actual_solver_code in action_codes
-            and top_code == "C"
-            and float(hand_freqs.get("C") or 0.0) >= 0.80
-        ):
-            hero_spots[0]["taken_code"] = actual_solver_code
-            hero_spots[0]["action_desc"] = (
-                f"  → 實際行動: {display_hero_pos} {actual_first}"
-                f"（solver code: {actual_solver_code}）"
-            )
-
-        # Hero re-raises or shoves OVER an open as the last aggressor: there is
-        # a raise before hero, hero re-raises/jams, and no one re-raises behind
-        # (so hero has no later preflop decision node). hero_spots[0] is then
-        # hero's ONLY graded preflop decision, but its taken_code was never set,
-        # so compact output showed just the GTO line with no Hero verdict —
-        # leaving the coach to guess severity from frequency alone and
-        # over-dramatise a near-indifferent jam (H3510). Grade it explicitly.
-        raise_before_hero = any(
-            p.startswith(("R", "AI")) for p in verdict_pf_parts[:hero_idx]
-        )
-        if (
-            "taken_code" not in hero_spots[0]
-            and not hero_continuation_seen
-            and not all_fold_before_hero
-            and raise_before_hero
-            and actual_first.startswith(("R", "AI"))
-            and actual_solver_code in action_codes
-        ):
-            hero_spots[0]["taken_code"] = actual_solver_code
-            hero_spots[0]["action_desc"] = (
-                f"  → 實際行動: {display_hero_pos} {actual_first}"
-                f"（solver code: {actual_solver_code}）"
-            )
+        actual = verdict_pf_parts[hero_idx] if hero_idx < len(verdict_pf_parts) else ""
+        code = "RAI" if actual.startswith("AI") else actual
+        first = hero_spots[0]
+        prior = verdict_pf_parts[:hero_idx]
+        counters = _player_info(solutions[0], solver_hero_pos).get("simple_hand_counters", {})
+        hand_data = counters.get(normalize_hand_name(hero_hand)) or {}
+        freqs = hand_data.get("actions_total_frequencies", {})
+        open_vs_limp = (all(p == "F" for p in prior) and freqs
+                        and max(freqs, key=freqs.get) == "C" and float(freqs["C"] or 0) >= .80)
+        terminal_raise = ("taken_code" not in first and not hero_continuation_seen
+                          and any(p.startswith(("R", "AI")) for p in prior))
+        if (actual.startswith(("R", "AI")) and (open_vs_limp or terminal_raise)
+                and any(a.get("action", {}).get("code") == code for a in solutions[0].get("action_solutions", []))):
+            first["taken_code"] = code
+            first["action_desc"] = f"  → 實際行動: {display_hero_pos} {actual}（solver code: {code}）"
 
     t_phase2 = time.time()
 
@@ -3325,16 +3207,8 @@ def _run_analysis(hand: dict) -> dict:
         reason = "9-max → 8-max solver tree" if nine_max_meta else f"{num_players}-max solver padding"
         results.append(
             f"座位映射: 使用者顯示 {display_hero_pos} = solver {solver_hero_pos}（因 {reason}）")
-    if icm_fallback_note:
-        results.append(icm_fallback_note)
-    if multiway_note:
-        results.append(multiway_note)
-    if depth_escalation_note:
-        results.append(depth_escalation_note)
-    if gto_line_note:
-        results.append(gto_line_note)
-    if offrange_note:
-        results.append(offrange_note)
+    solver_notes = [note for note in (depth_escalation_note, gto_line_note, offrange_note) if note]
+    results.extend(note for note in (icm_fallback_note, multiway_note, *solver_notes) if note)
     if board_approx_notes:
         results.append(f"⚠ Board 花色未完整指定，已用合法代表牌面近似: {'; '.join(board_approx_notes)}")
     if raw_preflop != preflop_actions:
@@ -3370,6 +3244,7 @@ def _run_analysis(hand: dict) -> dict:
 
     from hand_eval import evaluate as _eval_hand
 
+    hand_labels = {}
     for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
         display_sol = None if i in offrange_no_solver_idxs else sol
         spot_hero_pos = spot.get("solver_hero_pos", solver_hero_pos)
@@ -3388,7 +3263,8 @@ def _run_analysis(hand: dict) -> dict:
                         eval_input = hero_hand_raw if len(hero_hand_raw) == 4 else hero_hand
                         eval_result = _eval_hand(eval_input, spot_board)
                         if eval_result["full_label"]:
-                            results.append(f"Hero {hero_hand_display} 牌型: {eval_result['full_label']}")
+                            hand_labels[i] = eval_result["full_label"]
+                            results.append(f"Hero {hero_hand_display} 牌型: {hand_labels[i]}")
 
         if display_sol:
             # When no hero hand specified, show only range-level summary (no hero-specific detail).
@@ -3497,12 +3373,7 @@ def _run_analysis(hand: dict) -> dict:
     if multiway_note:
         # multiway_note already starts with ⚠ — don't double it
         compact.append(multiway_note if multiway_note.startswith("⚠") else f"⚠ {multiway_note}")
-    if depth_escalation_note:
-        compact.append(depth_escalation_note)
-    if gto_line_note:
-        compact.append(gto_line_note)
-    if offrange_note:
-        compact.append(offrange_note)
+    compact.extend(solver_notes)
     if board_approx_notes:
         compact.append(f"⚠ Board 花色近似: {'; '.join(board_approx_notes)}")
 
@@ -3523,16 +3394,8 @@ def _run_analysis(hand: dict) -> dict:
             if spot.get("depth_caveat"):
                 compact.append(spot["depth_caveat"])
 
-            # Hand type label (postflop) — skip when no hero hand
-            if not no_hero_hand:
-                spot_street = spot["street"]
-                if spot_street != "preflop" and spot_street in street_states:
-                    spot_board = street_states[spot_street].get("board", "")
-                    if spot_board:
-                        eval_input = hero_hand_raw if len(hero_hand_raw) == 4 else hero_hand
-                        eval_result = _eval_hand(eval_input, spot_board)
-                        if eval_result["full_label"]:
-                            compact.append(f"🎯 {eval_result['full_label']}")
+            if i in hand_labels:
+                compact.append(f"🎯 {hand_labels[i]}")
 
         zero_reach = False
         if display_sol:
@@ -3551,92 +3414,12 @@ def _run_analysis(hand: dict) -> dict:
             # Hero result line — skip when no hero hand
             taken_code = spot.get("taken_code")
             if taken_code and not no_hero_hand:
-                # Build hero action label with sizing
-                hero_action_short = taken_code
-                for asol in display_sol.get("action_solutions", []):
-                    if asol["action"]["code"] == taken_code:
-                        act = asol["action"]
-                        if taken_code == "X":
-                            hero_action_short = "check"
-                        elif taken_code == "F":
-                            hero_action_short = "fold"
-                        elif taken_code == "C":
-                            hero_action_short = _action_label_short(
-                                taken_code, display_sol, spot["street"])
-                        elif act.get("allin"):
-                            hero_action_short = "all-in"
-                        else:
-                            # "raise" if preflop or facing a bet
-                            has_fc = any(a["action"]["code"] in ("F", "C")
-                                         for a in display_sol.get("action_solutions", []))
-                            is_unopened_preflop = (
-                                spot["street"] == "preflop"
-                                and not any(
-                                    p not in ("F", "")
-                                    for p in str(
-                                        spot.get("params", {}).get("preflop_actions", "")
-                                    ).split("-")
-                                    if p
-                                )
-                            )
-                            verb = (
-                                "open raise"
-                                if is_unopened_preflop
-                                else ("raise" if (spot["street"] == "preflop" or has_fc) else "bet")
-                            )
-                            actual_pct = spot.get("actual_pot_pct")
-                            pct = (
-                                float(actual_pct) * 100
-                                if actual_pct
-                                else float(act.get("betsize_by_pot", 0)) * 100
-                            )
-                            pct = _display_pot_pct(pct)
-                            if pct > 0:
-                                hero_action_short = f"{verb} {pct:.0f}% pot"
-                            else:
-                                hero_action_short = verb
-                        break
-
-                # Find GTO top action for sizing/deviation comparison.
-                # Use combo-specific frequencies for postflop (not aggregate).
+                hero_action_short = _taken_action_label(taken_code, display_sol, spot)
                 gto_top_label = ""
                 gto_top_freq = 0.0
-                combo_freq = None
-                if not pf_spot and hero_combo_idx is not None:
-                    action_sols = display_sol.get("action_solutions", [])
-                    if action_sols and "strategy" in action_sols[0]:
-                        if _combo_idx_in_player_range(
-                            display_sol, spot_hero_pos, hero_combo_idx
-                        ):
-                            combo_freq = {}
-                            for asol in action_sols:
-                                f = asol["strategy"][hero_combo_idx]
-                                if f > 0.005:
-                                    combo_freq[asol["action"]["code"]] = f
-                if combo_freq:
-                    af = combo_freq
-                else:
-                    af = None
-                    hand_name = normalize_hand_name(hero_hand)
-                    for pi in display_sol.get("players_info", []):
-                        if pi["player"]["position"] != spot_hero_pos:
-                            continue
-                        shc = pi.get("simple_hand_counters", {})
-                        hd = shc.get(hand_name)
-                        if hd:
-                            af = hd.get("actions_total_frequencies", {})
-                        break
-                # Hero calling a villain all-in commits every chip to a
-                # showdown — the same real outcome as the solver's "All-in"
-                # line.  The solver models a deeper stack where villain's bet
-                # could still be raised (Fold / Call / All-in), but here villain
-                # is already committed, so Call and All-in collapse to one real
-                # action.  Merge the all-in frequency into Call so the call is
-                # not flagged as a deviation from a raise that cannot happen,
-                # and skip the (equally spurious) EV-loss check. H3459.
-                facing_allin_call = (
-                    bool(spot.get("facing_allin")) and taken_code == "C"
-                )
+                af = _compact_frequencies(display_sol, hero_hand, spot_hero_pos, cidx)
+                # H3459: calling an all-in and shoving both end in showdown.
+                facing_allin_call = bool(spot.get("facing_allin")) and taken_code == "C"
                 if af and facing_allin_call:
                     af = _collapse_allin_into_call(af, display_sol)
                 if af:

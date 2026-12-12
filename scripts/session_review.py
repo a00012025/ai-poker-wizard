@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import gzip
 import json
 import os
 from html import escape
@@ -243,7 +242,7 @@ async def _decision_items(conn, session_id: int,
             "ref_hand_id": row["ref_hand_id"],
             "combo": pretty_hand(row.get("hero_hand")),
             "position": row.get("hero_pos"),
-            "depth": _decision_display_depth(row),
+            "depth": qf._decision_effective_depth(row),
             "boards": row.get("boards") or "",
             "desc": hand_desc(row, is_real_hu=is_real_hu),
             "street_line": action_ctx.get("street_line") or "",
@@ -433,21 +432,6 @@ def _format_history_action(action: dict, hero_pos: str, street: str) -> str:
     return f"{who} {_action_obj_zh(action, street)}"
 
 
-def _decision_display_depth(row: dict) -> float | None:
-    """Depth shown next to a concrete decision.
-
-    Prefer the decision-local solver depth: GTOW Analyzer may bind a hand to a
-    much shorter effective stack than the table/opening stack (for example a
-    short blind behind).  Falling back to the played/preflop depth keeps older
-    rows renderable.
-    """
-    for key in ("solver_depth_bb", "played_depth_bb", "preflop_depth_bb"):
-        val = row.get(key)
-        if val is not None:
-            return float(val)
-    return None
-
-
 def _format_street_history(street: str, acts: list[dict], hero_pos: str, boards: str,
                            *, show_first_to_act: bool = False) -> str | None:
     if street == "preflop":
@@ -479,18 +463,9 @@ def _street_board(boards: str, street: str) -> str:
 
 
 def _load_detail(raw_path: str | None) -> dict | None:
-    if not raw_path:
-        return None
-    p = Path(raw_path)
-    if not p.is_absolute():
-        p = ROOT / p
     try:
-        if p.suffix == ".gz":
-            with gzip.open(p, "rt", encoding="utf-8") as f:
-                return json.load(f)
-        with p.open(encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
+        return qf.load_archived_detail(raw_path)
+    except (OSError, ValueError, EOFError):
         return None
 
 

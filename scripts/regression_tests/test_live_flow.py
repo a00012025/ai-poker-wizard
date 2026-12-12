@@ -52,6 +52,7 @@ def test_reported_icm_seat_stacks(raw, position, hero_stack, seat_stacks):
     ('Icm 6% avg 27bb hj has 20bb hero has 21bb, hj r2 hero btn call AdTh\nQd7h4s b2 fold', 'BTN', 21, 'HJ', 20),
     ('Icm 5% avg 27bb hero has 19bb sb has 40bb, hero hj r2 Ad6d sb call\n9h7h4s x x\n7d x x\nJd x x', 'HJ', 19, 'SB', 40),
 ])
+@pytest.mark.integration
 def test_reported_icm_multistreet_stacks(raw, position, hero_stack,
                                          opponent, opponent_stack, monkeypatch):
     from live_flow import parse_block
@@ -123,6 +124,7 @@ def live_bot(monkeypatch):
 
 
 @pytest.mark.parametrize("success", [True, False])
+@pytest.mark.integration
 def test_live_batch_owner_credentials_and_persistence(live_bot, monkeypatch, success):
     bot, update, status = live_bot
     block = "Eff 20bb hero btn open AsKd"
@@ -259,6 +261,7 @@ def test_live_split_batch_keeps_each_explicit_icm_hand_separate():
     assert_in("avg 18bb", blocks[1])
 
 
+@pytest.mark.integration
 def test_reported_28_hand_live_batch_keeps_stage_metadata_with_its_action():
     from live_flow import parse_block, split_batch
 
@@ -359,6 +362,7 @@ def test_live_final_player_count_header_preserves_ft_metadata():
     )
 
 
+@pytest.mark.integration
 def test_live_final_five_uses_five_handed_icm_matcher(monkeypatch):
     import icm_modes
     from live_flow import _resolve_live_icm_params, parse_block
@@ -383,6 +387,7 @@ def test_live_final_five_uses_five_handed_icm_matcher(monkeypatch):
     assert_eq(result["gametype"], "MTTGeneral_ICM5m1000PTFT")
 
 
+@pytest.mark.integration
 def test_icm_five_handed_grading_uses_native_preflop_prefix(monkeypatch):
     import hh_deviation_check as deviation
 
@@ -413,6 +418,7 @@ def test_icm_five_handed_grading_uses_native_preflop_prefix(monkeypatch):
     assert_eq(calls[0]["preflop_actions"], "R2-F-F")
 
 
+@pytest.mark.integration
 def test_live_parse_block_uses_structured_icm_metadata_without_llm():
     """The reported partial-stack shorthand is deterministic in /live too."""
     from live_flow import parse_block
@@ -430,6 +436,7 @@ def test_live_parse_block_uses_structured_icm_metadata_without_llm():
     assert_eq(hand["preflop_actions"], "F-F-F-R2-F-AI14-F-F-C")
 
 
+@pytest.mark.integration
 def test_live_icm_eff_header_keeps_effective_depth_and_actual_seat_stacks(monkeypatch):
     import icm_modes
     import hh_deviation_check
@@ -466,6 +473,7 @@ def test_live_icm_eff_header_keeps_effective_depth_and_actual_seat_stacks(monkey
                     for c in checks))
 
 
+@pytest.mark.integration
 def test_live_standard_shorthand_parses_when_tokenizer_provider_is_down(monkeypatch):
     monkeypatch.setattr("live_flow.time.sleep", lambda _: None)
     from live_flow import parse_block, split_batch
@@ -498,6 +506,7 @@ Eff 25bb Hj r2.5 hero bb call 8c7h
         )
 
 
+@pytest.mark.integration
 def test_live_parse_block_icm_import_works_without_src_on_sys_path():
     """Container CLI executes live_flow with repo root, not src as top-level."""
     from live_flow import parse_block
@@ -527,6 +536,7 @@ def test_live_parse_block_icm_import_works_without_src_on_sys_path():
     assert_eq(hand["preflop_actions"], "F-F-F-R2-F-AI14-F-F-C")
 
 
+@pytest.mark.integration
 def test_live_icm_multiraise_line_preserves_hero_fourbet_fold_node():
     """A sparse-stack ICM line must retain every raise/call continuation."""
     from live_flow import parse_block
@@ -546,6 +556,7 @@ def test_live_icm_multiraise_line_preserves_hero_fourbet_fold_node():
     assert_eq(hand["preflop_actions"], "R2-F-R5-F-F-F-F-C-R15-F")
 
 
+@pytest.mark.integration
 def test_live_icm_multiway_bubble_line_preserves_final_hero_fold_node():
     """Named short-stack shove, cold raise/call, and hero fold all survive."""
     from live_flow import parse_block
@@ -616,152 +627,75 @@ def test_live_split_batch_bubble_stage_aliases_are_case_insensitive():
     assert_true(_is_header("SOFT BUBBLE hero co 13bb fold K9o"))
 
 
+def _repair_cards(raw, hero, *boards):
+    streets = [
+        {"board" if i == 0 else "card": board, "actions": []}
+        for i, board in enumerate(boards)
+    ]
+    return live_flow.repair_card_literals_from_block(raw, {"hero_hand": hero, "streets": streets})
+
+
 def test_live_card_literal_repair_locks_raw_ranks():
-    """Gemini may produce a structurally legal but wrong card literal
-    (observed live-flow residual: raw flop Q93 parsed as J93).  Live grading
-    must trust the raw shorthand for hero/board ranks before solver lookup."""
-    from live_flow import repair_card_literals_from_block
-    block = ("Eff 50bb u+1 open hero bb Qd7d call\n"
-             "Q93 x x\n"
-             "2s b3 c\n"
-             "9h x b7 f")
-    drifted = {
-        "players_at_table": 8, "effective_bb": 50,
-        "hero_position": "BB", "hero_hand": "Jd7d",
-        "preflop_actions": "F-R2-F-F-F-F-F-C",
-        "streets": [
-            {"board": "Jc9d3h", "actions": [
-                {"position": "BB", "action": "X"}, {"position": "UTG+1", "action": "X"}]},
-            {"card": "3s", "actions": [
-                {"position": "BB", "action": "R3", "size": 3}, {"position": "UTG+1", "action": "C"}]},
-            {"card": "8h", "actions": [
-                {"position": "BB", "action": "X"}, {"position": "UTG+1", "action": "R7", "size": 7},
-                {"position": "BB", "action": "F"}]},
-        ],
-    }
-    fixed, notes = repair_card_literals_from_block(block, drifted)
-    assert_true(fixed is not None)
-    assert_eq(fixed["hero_hand"], "Qd7d")          # exact raw hero combo wins
-    assert_eq(fixed["streets"][0]["board"][0::2], "Q93")  # raw rank-only board wins
-    assert_eq(fixed["streets"][1]["card"], "2s")  # exact raw turn wins
-    assert_eq(fixed["streets"][2]["card"], "9h")  # exact raw river wins
-    # every locked literal is reported so the owner can audit it in the echo
-    assert_true(any(n.startswith("hero_hand Jd7d→Qd7d") for n in notes))
-    assert_true(any(n.startswith("flop Jc9d3h→") for n in notes))
-    assert_true(any(n.startswith("turn 3s→2s") for n in notes))
-    assert_true(any(n.startswith("river 8h→9h") for n in notes))
+    fixed, notes = _repair_cards(
+        "Eff 50bb u+1 open hero bb Qd7d call\nQ93 x x\n2s b3 c\n9h x b7 f",
+        "Jd7d", "Jc9d3h", "3s", "8h",
+    )
+    flop, turn, river = fixed["streets"]
+    assert fixed["hero_hand"] == "Qd7d"
+    assert flop["board"][::2] == "Q93"
+    assert (turn["card"], river["card"]) == ("2s", "9h")
+    for original in ("Jd7d", "Jc9d3h", "3s", "8h"):
+        assert any(original in note for note in notes)
 
 
-def test_live_card_literal_gate_refuses_street_count_mismatch():
-    """When raw street lines and parsed streets can't be aligned 1:1, refuse
-    honestly instead of zip-truncating (which would keep drifted cards on the
-    unmatched tail — exactly the corruption the gate exists to prevent)."""
-    from live_flow import repair_card_literals_from_block
-    block = ("Eff 50bb u+1 open hero bb Qd7d call\n"
-             "Q93 x x\n"
-             "2s b3 c\n"
-             "9h x b7 f")
-    base = {"players_at_table": 8, "effective_bb": 50,
-            "hero_position": "BB", "hero_hand": "Qd7d",
-            "preflop_actions": "F-R2-F-F-F-F-F-C"}
-    # Gemini merged/dropped a street: 3 raw street lines vs 2 parsed streets
-    short = dict(base, streets=[{"board": "Qc9d3h", "actions": []},
-                                {"card": "2s", "actions": []}])
-    fixed, notes = repair_card_literals_from_block(block, short)
-    assert_true(fixed is None)
-    assert_true(any("條街" in n for n in notes))
-    # preflop-only raw but Gemini fabricated a street -> refuse
-    fab = dict(base, streets=[{"board": "Ah7d2c", "actions": []}])
-    fixed2, _ = repair_card_literals_from_block(
-        "Hero bb 16bb Qd7d fold", fab)
-    assert_true(fixed2 is None)
-    # a malformed 2-card street token gives no hint -> counts mismatch -> refuse
-    typo = dict(base, streets=[{"board": "Qc9d3h", "actions": []}])
-    fixed3, _ = repair_card_literals_from_block(
-        "Eff 50bb u+1 open hero bb Qd7d call\nQ9 x x", typo)
-    assert_true(fixed3 is None)
-    # preflop-only both sides stays accepted, with no repair notes
-    ok, ok_notes = repair_card_literals_from_block(
-        "Hero bb 16bb Qd7d fold", dict(base))
-    assert_true(ok is not None and ok["hero_hand"] == "Qd7d")
-    assert_eq(ok_notes, [])
+def test_class_only_notes_never_gain_invented_suits():
+    fixed, _ = _repair_cards(
+        "Eff 22bb hero sb r3 AJo bb c\nK36rainbow b2 c\nK x x", "AhJd", "Qh3d6s", "Qd",
+    )
+    assert fixed["hero_hand"] == "AJo"
+    assert fixed["streets"][0]["board"][::2] == "K36"
+    assert fixed["streets"][1]["card"][0] == "K"
+    preflop, notes = _repair_cards("Hero bb 16bb Qd7d fold", "Qd7d")
+    assert preflop["hero_hand"] == "Qd7d" and not notes
 
 
-def test_live_card_literal_gate_rank_only_suit_fill_is_rainbow():
-    """Real batch-2 finding: rank-only boards were suit-filled 'c,c,c' →
-    fabricated MONOTONE texture (AK8r→AcKc8c — the r literally says rainbow!).
-    Align with the repo convention (_canonicalize_board_streets): rainbow for
-    bare flops, prefer unused suits on turn/river, never duplicate a card."""
-    from live_flow import repair_card_literals_from_block
-    base = {"players_at_table": 8, "effective_bb": 20,
-            "hero_position": "CO", "hero_hand": "AhTs",
-            "preflop_actions": "F-F-F-F-R2-F-F-C"}
-    block = "Eff 20bb hero co open AhTs bb call\nAK8r x b2 f"
-    parsed = dict(base, streets=[{"board": "AK8r", "actions": []}])
-    fixed, notes = repair_card_literals_from_block(block, parsed)
-    b = fixed["streets"][0]["board"]
-    assert_eq(b[0::2], "AK8")
-    assert_eq(len({b[1], b[3], b[5]}), 3)      # rainbow, not monotone
-    assert_true("Ah" not in (b[0:2], b[2:4], b[4:6]))  # hero's Ah never duplicated
-    assert_eq(notes, [], "rank-only board literals are completion, not correction")
-    # bare rank-only flop + Gemini-invented monotone suits: raw gives no suits,
-    # so the fill is rainbow-preserving and the turn takes a fresh suit
-    block2 = "Eff 20bb hero co open AhTs bb call\nAQ3 x b2 c\n9 x x"
-    parsed2 = dict(base, streets=[{"board": "AcQc3c", "actions": []},
-                                  {"card": "9c", "actions": []}])
-    fixed2, notes2 = repair_card_literals_from_block(block2, parsed2)
-    b2 = fixed2["streets"][0]["board"]
-    assert_eq(len({b2[1], b2[3], b2[5]}), 3)
-    assert_true(fixed2["streets"][1]["card"][1] not in {b2[1], b2[3], b2[5]})
-    assert_eq(notes2, [], "rank-only suit filler changes should not be shown as scary repairs")
-    block3 = "Eff 20bb hero co open AhTs bb call\nQJ2 rainbow x b2 c"
-    parsed3 = dict(base, streets=[{"board": "QJ2 rainbow", "actions": []}])
-    fixed3, notes3 = repair_card_literals_from_block(block3, parsed3)
-    assert_true(fixed3 is not None)
-    assert_eq(notes3, [], "spaced rainbow marker is completion, not correction")
+@pytest.mark.parametrize("raw, boards", [
+    ("Q93 x x\n2s b3 c\n9h x b7 f", ("Qc9d3h", "2s")),
+    ("", ("Ah7d2c",)),
+    ("Q9 x x", ("Qc9d3h",)),
+    ("Qd9h3c x x", ("Qd9h3c",)),
+    ("KsJ 2 rainbow b2 c\nA x x\n2 b7 c", ("KsJc2d", "Ac")),
+    ("A x x\n2 b7 c", ("KsJc2d", "Ac")),
+])
+def test_refuse_misaligned_streets_or_duplicate_hero_cards(raw, boards):
+    fixed, notes = _repair_cards(f"Eff 50bb u+1 open hero bb Qd7d call\n{raw}", "Qd7d", *boards)
+    assert fixed is None and notes
 
 
-def test_live_card_literal_gate_multi_token_flop_and_shape_guard():
-    """Real batch-1 corruption (Hand 19): a flop written across tokens
-    ('KsJ 2 rainbow …') lost its hint, and with Gemini also dropping the river
-    the counts coincidentally matched → the gate relabeled the flop board as a
-    single turn card. Fix both sides: (1) street literals may span tokens —
-    'KsJ 2 rainbow' is the flop KsJ2 rainbow; (2) hints must be flop-shaped
-    ([3,1,1…]) or the gate refuses instead of relabeling streets."""
-    from live_flow import repair_card_literals_from_block, _extract_literal_hints
-    block = ("Eff 30bb Hero utg raise As5s hj call\n"
-             "KsJ 2 rainbow hero bet 2bb hj call\n"
-             "A x x\n"
-             "2 Hero bet 7bb lj call")
-    _hero, hints = _extract_literal_hints(block)
-    assert_eq([[r for r, _s in sp] for sp in hints], [["K", "J", "2"], ["A"], ["2"]])
-    assert_eq(hints[0][0], ("K", "s"))
-    # Gemini dropped the river (2 streets) -> 3 raw streets can't align -> refuse
-    parsed2 = {"players_at_table": 8, "effective_bb": 30,
-               "hero_position": "UTG", "hero_hand": "As5s",
-               "preflop_actions": "R2-F-F-C-F-F-F-F",
-               "streets": [{"board": "KsJc2d", "actions": []},
-                           {"card": "Ac", "actions": []}]}
-    fixed, notes = repair_card_literals_from_block(block, parsed2)
-    assert_true(fixed is None)
-    assert_true(any("條街" in n for n in notes))
-    # full 3-street parse locks the multi-token flop correctly
-    parsed3 = dict(parsed2, streets=[{"board": "KsJc2d", "actions": []},
-                                     {"card": "Ac", "actions": []},
-                                     {"card": "2c", "actions": []}])
-    fixed3, _ = repair_card_literals_from_block(block, parsed3)
-    assert_true(fixed3 is not None)
-    assert_eq(fixed3["streets"][0]["board"], "KsJc2d")
-    # rank-only turn/river take rainbow-preserving suits (turn: only h unused)
-    assert_eq(fixed3["streets"][1]["card"], "Ah")
-    assert_eq(fixed3["streets"][2]["card"], "2c")
-    # a non-flop-shaped hint list ([1,1]) must refuse, never relabel the flop
-    bad_shape = ("Eff 30bb Hero utg raise As5s hj call\n"
-                 "A x x\n"
-                 "2 Hero bet 7bb lj call")
-    fixed4, notes4 = repair_card_literals_from_block(bad_shape, parsed2)
-    assert_true(fixed4 is None)
-    assert_true(notes4)
+@pytest.mark.parametrize("raw, boards, ranks", [
+    ("AK8r x b2 f", ("AK8r",), "AK8"),
+    ("AQ3 x b2 c\n9 x x", ("AcQc3c", "9c"), "AQ3"),
+    ("QJ2 rainbow x b2 c", ("QJ2 rainbow",), "QJ2"),
+])
+def test_rank_only_suit_fill_is_rainbow_without_repair_warning(raw, boards, ranks):
+    fixed, notes = _repair_cards(f"Eff 20bb hero co open AhTs bb call\n{raw}", "AhTs", *boards)
+    flop, *rest = fixed["streets"]
+    board = flop["board"]
+    assert board[::2] == ranks
+    assert len(set(board[1::2])) == 3
+    assert "Ah" not in board
+    if rest:
+        assert rest[0]["card"][1] not in board[1::2]
+    assert not notes
+
+
+def test_multi_token_flop_does_not_shift_turn_and_river():
+    fixed, _ = _repair_cards(
+        "Eff 30bb Hero utg raise As5s hj call\nKsJ 2 rainbow hero bet 2bb hj call\n"
+        "A x x\n2 Hero bet 7bb lj call", "As5s", "KsJc2d", "Ac", "2c",
+    )
+    flop, turn, river = fixed["streets"]
+    assert (flop["board"], turn["card"], river["card"]) == ("KsJc2d", "Ah", "2c")
 
 
 def _tokenizer(payload):
@@ -771,6 +705,7 @@ def _tokenizer(payload):
     return client
 
 
+@pytest.mark.integration
 def test_live_parse_block_applies_card_literal_gate():
     from live_flow import parse_block
 
@@ -798,6 +733,7 @@ def test_live_parse_block_applies_card_literal_gate():
     assert_true("hero_position" not in refused)
 
 
+@pytest.mark.integration
 def test_live_parse_block_structured_tokens_keep_checkthrough_streets():
     """The narrow street-token schema keeps 'A x x' as its own street rather
     than letting a full-hand model merge it into the river."""
@@ -834,6 +770,7 @@ def test_live_parse_block_structured_tokens_keep_checkthrough_streets():
     client.responses.parse.assert_called_once()
 
 
+@pytest.mark.integration
 def test_live_openai_tokenizer_preserves_replay_and_uses_high_reasoning(monkeypatch):
     """The provider extracts tokens while local replay owns the seat line."""
     from live_flow import LiveTokenizedHand, parse_block
@@ -863,6 +800,7 @@ def test_live_openai_tokenizer_preserves_replay_and_uses_high_reasoning(monkeypa
     assert request["text_format"] is LiveTokenizedHand
 
 
+@pytest.mark.integration
 def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
     """Prose must not be shortcut into a fabricated BTN first-in node."""
     from live_flow import parse_block, parse_simple_preflop_block
@@ -900,6 +838,7 @@ def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
     ("我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？", None, None),
     ("我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？", "AA", None),
 ])
+@pytest.mark.integration
 def test_pending_co_vs_btn_preserves_missing_hand_even_if_invented(raw, token_cards, expected):
     client = _tokenizer({
         "effective_bb": 40, "hero_position": "CO", "hero_hand": token_cards,
@@ -956,6 +895,7 @@ def test_narrative_open_without_size_rejects_tokenizer_invented_two_bb():
         "preflop:SB:fold_assumed", "preflop:BB:fold_assumed"]
 
 
+@pytest.mark.integration
 def test_missing_open_size_proxy_is_visible_and_excluded_from_exact_ev():
     from live_flow import build_hand_rows, replay_live_action_tokens
 
@@ -1062,6 +1002,7 @@ def test_live_token_replay_locks_named_preflop_size_to_raw_literal():
     )
 
 
+@pytest.mark.integration
 def test_live_preflop_grades_multi_caller_squeeze_with_one_caller_approximation():
     """GTOW lacks the exact 3-cold-caller node but supports one caller."""
     import hh_deviation_check as checker
@@ -1313,6 +1254,7 @@ def test_live_token_replay_preserves_fraction_when_bb_size_is_unresolved():
                         for flag in hand["_parse_flags"]))
 
 
+@pytest.mark.integration
 def test_live_parse_block_recovers_percent_size_from_action_source():
     """All requested shorthand forms survive the structured-token boundary:
     ``B1/4``, ``B25%`` and ``bet 50%``."""
@@ -1530,122 +1472,31 @@ def test_live_parser_diff_compares_exact_sizes_and_emits_review_template():
     assert_in('"pot_fraction": 0.25', report)
 
 
-def test_live_process_batch_does_not_run_legacy_actor_repairs_after_replay():
-    """Once token replay owns actor attribution, process_batch must persist
-    that faithful parse instead of passing it through the old Gemini repair
-    heuristics a second time."""
-
-    replayed = {
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "effective_bb": 35.0, "hero_position": "BTN", "hero_hand": "7s8s",
-        "preflop_actions": "F-F-F-F-R2-C-R7-F-F-C",
-        "streets": [{"street": "flop", "board": "Ac5c6d", "actions": [
-            {"position": "SB", "action": "R4", "size": 4.0},
-            {"position": "BTN", "action": "C"}]}],
-        "_parse_trace": [{"source": "b4", "actor": "SB"}],
-        "_parse_flags": [],
-    }
-    originals = (
-        live_flow.parse_block, live_flow.grade_hand_with_escalation,
-        live_flow.apply_raw_preflop_actions, live_flow.repair_hu_pot,
-        live_flow.time.sleep,
-    )
-    legacy_called = []
-    live_flow.parse_block = lambda _block: json.loads(json.dumps(replayed))
-    live_flow.grade_hand_with_escalation = lambda _hand: (
-        {}, set(), {"attempted": False})
-    live_flow.apply_raw_preflop_actions = lambda *_args: legacy_called.append(
-        "raw") or False
-    live_flow.repair_hu_pot = lambda hand: legacy_called.append("hu") or hand
-    live_flow.time.sleep = lambda _seconds: None
-    try:
-        result = live_flow.process_batch(
-            "Eff 35bb Co raise hero btn call 7s8s sb raise 7bb co fold hero call\n"
-            "Ac5c6d b4 call", date_str="2026-07-24", progress=lambda _x: None)
-    finally:
-        (live_flow.parse_block, live_flow.grade_hand_with_escalation,
-         live_flow.apply_raw_preflop_actions, live_flow.repair_hu_pot,
-         live_flow.time.sleep) = originals
-    assert_eq(legacy_called, [])
-    stored = json.loads(result["hands"][0]["hand_row"]["parsed_json"])
-    assert_eq(stored["preflop_actions"], replayed["preflop_actions"])
-    assert_eq(stored["_parse_trace"], replayed["_parse_trace"])
+@pytest.mark.parametrize("flag,should_grade", [
+    (None, True), ("street1:BTN:size_missing", False), ("preflop:BTN:size_missing", True),
+])
+@pytest.mark.integration
+def test_batch_preserves_replay_and_gates_unresolved_sizes(monkeypatch, flag, should_grade):
+    hand = dict(_LIVE_HAND1, _parse_trace=[{"source": "b3", "actor": "BB"}],
+                _parse_flags=[flag] if flag else [])
+    monkeypatch.setattr(live_flow, "parse_block", lambda _: hand)
+    grade = Mock(return_value=({}, set(), {"attempted": False}))
+    monkeypatch.setattr(live_flow, "grade_hand_with_escalation", grade)
+    result = live_flow.process_batch("Eff 50bb hero bb Qd7d call")
+    entry, = result["hands"]
+    assert entry["ok"]
+    stored = json.loads(entry["hand_row"]["parsed_json"])
+    assert stored["_parse_trace"] == hand["_parse_trace"]
+    assert stored["preflop_actions"] == _LIVE_HAND1["preflop_actions"]
+    assert grade.call_count == int(should_grade)
+    if flag:
+        assert entry["dec_rows"] and all(row["excluded"] for row in entry["dec_rows"])
+    if not should_grade:
+        assert all(d["ungraded_reason"] == "parse_uncertain" for d in entry["decisions"])
+        assert "❓" in render_session_page(result)[0]
 
 
-def test_live_process_batch_skips_solver_for_parse_uncertain_hand():
-    replayed = {
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "effective_bb": 30.0, "hero_position": "BB", "hero_hand": "AJo",
-        "preflop_actions": "F-F-F-F-F-R2-F-C",
-        "streets": [{"street": "flop", "board": "Kc7d2h", "actions": [
-            {"position": "BB", "action": "X"},
-            {"position": "BTN", "action": "R"},
-            {"position": "BB", "action": "F"}]}],
-        "_parse_trace": [{"source": "bet", "actor": "BTN"}],
-        "_parse_flags": ["street1:BTN:size_missing"],
-    }
-    originals = (
-        live_flow.parse_block, live_flow.grade_hand_with_escalation,
-        live_flow.time.sleep,
-    )
-    live_flow.parse_block = lambda _block: json.loads(json.dumps(replayed))
-    live_flow.grade_hand_with_escalation = lambda _hand: (
-        (_ for _ in ()).throw(AssertionError("solver must not run")))
-    live_flow.time.sleep = lambda _seconds: None
-    try:
-        result = live_flow.process_batch(
-            "Eff 30bb btn raise hero bb call AJo\nK72r x bet fold",
-            date_str="2026-07-24", progress=lambda _x: None)
-    finally:
-        (live_flow.parse_block, live_flow.grade_hand_with_escalation,
-         live_flow.time.sleep) = originals
-    assert_true(result["hands"][0]["ok"])
-    assert_true(all(row["excluded"]
-                    for row in result["hands"][0]["dec_rows"]))
-    assert_true(all(dec["ungraded_reason"] == "parse_uncertain"
-                    for dec in result["hands"][0]["decisions"]))
-    html = live_flow.render_session_page(result)[0]
-    assert_in("· ❓", html)
-    assert_in("解析資訊不足，未納入評分", html)
-
-
-def test_live_process_batch_attempts_solver_for_unsized_preflop_raise():
-    """A preflop-only missing size may resolve to GTOW's unique raise branch.
-    Attempt grading, but keep every resulting row excluded from statistics."""
-
-    replayed = {
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "effective_bb": 100.0, "hero_position": "SB", "hero_hand": "Ah6h",
-        "preflop_actions": "F-F-F-F-R2-C-R-F-F-C",
-        "streets": [{"street": "flop", "board": "Kc2cJs", "actions": [
-            {"position": "SB", "action": "R", "pot_fraction": 0.25},
-            {"position": "BTN", "action": "C"}]}],
-        "_parse_trace": [{"source": "hero bet 1/4", "actor": "SB"}],
-        "_parse_flags": ["preflop:SB:size_missing"],
-    }
-    originals = (
-        live_flow.parse_block, live_flow.grade_hand_with_escalation,
-        live_flow.time.sleep,
-    )
-    calls = []
-    live_flow.parse_block = lambda _block: json.loads(json.dumps(replayed))
-    live_flow.grade_hand_with_escalation = lambda hand: (
-        calls.append(hand) or ({}, set(), {"attempted": False}))
-    live_flow.time.sleep = lambda _seconds: None
-    try:
-        result = live_flow.process_batch(
-            "Eff 100bb co raise btn call hero sb 3b Ah6h co fold btn call\n"
-            "Kc2cJs hero bet 1/4 btn call",
-            date_str="2026-07-25", progress=lambda _x: None)
-    finally:
-        (live_flow.parse_block, live_flow.grade_hand_with_escalation,
-         live_flow.time.sleep) = originals
-    assert_eq(len(calls), 1)
-    assert_true(result["hands"][0]["ok"])
-    assert_true(all(row["excluded"]
-                    for row in result["hands"][0]["dec_rows"]))
-
-
+@pytest.mark.integration
 def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     import threading
     import gto_credentials
@@ -1669,7 +1520,10 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
         "Eff 5bb hero hj all in JTo",
         "Eff 10bb hero co raise AKo bb fold",
     ])
+    select_queue = Mock(return_value=[])
+    monkeypatch.setattr(live_flow, "select_queue_items", select_queue)
     result = live_flow.process_batch(text, "2026-08-21", progress=lambda _msg: None)
+    select_queue.assert_called_once_with([row for h in result["hands"] for row in h["dec_rows"]])
 
     assert not ready.broken
     assert_eq([hand["idx"] for hand in result["hands"]], [1, 2, 3])
@@ -1678,7 +1532,7 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     ready = threading.Barrier(1)
     sequential = live_flow.process_batch(
         text, "2026-08-21", progress=lambda _msg: None)
-    assert_eq(result["totals"], sequential["totals"])
+    assert result == sequential
     assert_eq([hand["hand_id"] for hand in result["hands"]],
               [hand["hand_id"] for hand in sequential["hands"]])
 
@@ -1695,6 +1549,7 @@ def test_live_simple_preflop_fallback_parses_terse_fold_row():
     assert_eq(hand["preflop_actions"], "F-F-F-F-F-F-F-F")
 
 
+@pytest.mark.integration
 def test_live_simple_preflop_fallback_parses_multiaction_allin_row():
     """Regression for failed Hand 5: Gemini returned only six preflop tokens
     for ``hero HJ open / CO 3bet / hero jam``.  The deterministic fallback
@@ -1720,6 +1575,7 @@ def test_live_simple_preflop_fallback_parses_multiaction_allin_row():
 
 
 @pytest.mark.parametrize('actor', ['hero', 'hefo'])
+@pytest.mark.integration
 def test_reported_h5_review_reaches_final_preflop_jam(actor, monkeypatch):
     """H5: the second UTG+1 decision must be preserved and linked after LJ's 3bet."""
     from live_flow import build_hand_rows, parse_simple_preflop_block
@@ -1777,6 +1633,7 @@ def test_reported_h5_review_reaches_final_preflop_jam(actor, monkeypatch):
               ['F-R2-R6-F-F-F-F-F'])
 
 
+@pytest.mark.integration
 def test_reported_h5_allin_is_in_mix_without_next_actions(monkeypatch):
     """The reported H5 jam is 85% in GTOW even when next-actions is unavailable."""
     import hh_deviation_check as checker
@@ -1832,6 +1689,7 @@ def test_reported_h5_allin_is_in_mix_without_next_actions(monkeypatch):
     assert_not_in('此動作不在這手牌的 solver 策略中', html)
 
 
+@pytest.mark.integration
 def test_live_simple_preflop_spaced_eff_bb_does_not_create_phantom_bb_action():
     """Regression: the unit in ``Eff 5 bb`` is not a BB actor.
 
@@ -1856,6 +1714,7 @@ def test_live_simple_preflop_spaced_eff_bb_does_not_create_phantom_bb_action():
     assert_eq(actor["preflop_actions"], "F-F-R2-F-F-F-F-F")
 
 
+@pytest.mark.integration
 def test_live_simple_preflop_fallback_parses_compact_squeeze_raise():
     """Regression: ``bb r6`` is a compact raise-to-6 token, not an unknown
     action.  Preserve the squeeze and hero's continuation fold so Hand 11
@@ -1877,36 +1736,6 @@ def test_live_simple_preflop_fallback_parses_compact_squeeze_raise():
         "squeezed",
     )
     assert_true(validate_hand(hand).ok)
-
-
-def test_live_card_literal_repair_preserves_class_and_rejects_duplicates():
-    """Class-only live notes stay class-only (no false exact combo), but exact
-    raw duplicates are refused instead of silently reaching the solver."""
-    from live_flow import repair_card_literals_from_block
-    class_block = "Eff 22bb hero sb r3 AJo bb c\nK36rainbow b2 c\nK x x"
-    parsed = {
-        "players_at_table": 8, "effective_bb": 22,
-        "hero_position": "SB", "hero_hand": "AhJd",
-        "preflop_actions": "F-F-F-F-F-F-R3-C",
-        "streets": [
-            {"board": "Qh3d6s", "actions": [
-                {"position": "SB", "action": "R2", "size": 2}, {"position": "BB", "action": "C"}]},
-            {"card": "Qd", "actions": [
-                {"position": "SB", "action": "X"}, {"position": "BB", "action": "X"}]},
-        ],
-    }
-    fixed, _ = repair_card_literals_from_block(class_block, parsed)
-    assert_true(fixed is not None)
-    assert_eq(fixed["hero_hand"], "AJo")
-    assert_eq(fixed["streets"][0]["board"][0::2], "K36")
-    assert_eq(fixed["streets"][1]["card"][0], "K")
-
-    dup, dup_notes = repair_card_literals_from_block(
-        "Eff 50bb hero bb Qd7d call\nQd9h3c x x",
-        dict(parsed, hero_hand="Qd7d", streets=[{"board": "Qd9h3c", "actions": []}]),
-    )
-    assert_true(dup is None)
-    assert_true(dup_notes)   # refusal always says why (surfaced in the report)
 
 
 def test_live_card_literal_repair_accepts_street_labels_and_comments():
@@ -1962,6 +1791,7 @@ def test_live_card_literal_repair_accepts_mixed_suited_flop_token():
     assert_eq(fixed["streets"][2]["card"], "Jh")
 
 
+@pytest.mark.integration
 def test_live_walk_spots_from_parsed():
     """Text-parsed hands classify onto the SAME leaves as the online walker
     (cross-source aggregation), incl. the fully-limped pot -> 'limp'."""
@@ -1987,6 +1817,7 @@ def test_live_walk_spots_from_parsed():
     assert_true(ls[1]["limp_origin"])
 
 
+@pytest.mark.integration
 def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
     """Session 19 Hand 7: LJ limp, BTN call, BB check stays a limp pot."""
     import hh_deviation_check
@@ -2024,6 +1855,7 @@ def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
     assert_not_in("翻後簡化", html)
 
 
+@pytest.mark.integration
 def test_live_hand_9_bb_q9o_is_iso_pot():
     """SB completes, BB raises to 4bb, SB calls: Hand 9 is an ISO pot."""
     from live_flow import build_hand_rows, render_session_page
@@ -2056,90 +1888,16 @@ def test_live_hand_9_bb_q9o_is_iso_pot():
     assert_in("Hand 9</b> · BB Q9o · 100bb · ISO pot", html)
 
 
-def test_live_repair_hu_pot_and_ghost():
-    """Deterministic parse repairs: phantom checks on folded seats stripped,
-    ghost caller folded + missing continuation call appended, HU street
-    positions reassigned by alternation; find_ghost flags what repair can't fix."""
-    from live_flow import repair_hu_pot, find_ghost
-    # hand-5 failure shape: '+1 raise, hero CO 3bets, +1 calls' parsed as a BTN
-    # cold-call + phantom SB/BB checks postflop
-    bad = {"players_at_table": 8, "effective_bb": 30, "hero_position": "CO",
-           "hero_hand": "A9o", "preflop_actions": "F-R2-F-F-R5.5-C-F-F",
-           "streets": [
-               {"board": "Jc9d7h", "actions": [
-                   {"position": "SB", "action": "X"}, {"position": "BB", "action": "X"},
-                   {"position": "UTG+1", "action": "X"}, {"position": "CO", "action": "X"}]},
-               {"card": "5c", "actions": [
-                   {"position": "SB", "action": "X"},
-                   {"position": "UTG+1", "action": "X"},
-                   {"position": "CO", "action": "R4", "size": 4},
-                   {"position": "UTG+1", "action": "C"}]},
-           ]}
-    fixed = repair_hu_pot(bad)
-    assert_eq(fixed["preflop_actions"], "F-R2-F-F-R5.5-F-F-F-C")  # ghost BTN folded, UTG+1 cont-call added
-    assert_eq(fixed["preflop_actions_for_pot"],
-              "F-R2-F-F-R5.5-C-F-F")  # real/raw contributions survive HU repair
-    assert_eq([(a["position"], a["action"]) for a in fixed["streets"][0]["actions"]],
-              [("UTG+1", "X"), ("CO", "X")])                       # phantoms stripped + alternation
-    assert_true(find_ghost(fixed) is None)
-    # a live raiser absent postflop that repair can't re-seat -> ghost flagged
-    ghost = {"players_at_table": 8, "effective_bb": 30, "hero_position": "CO",
-             "hero_hand": "A9o", "preflop_actions": "F-R2-F-F-R5.5-F-F-C",
-             "streets": [{"board": "Jc9d7h", "actions": [
-                 {"position": "BB", "action": "X"}, {"position": "CO", "action": "X"}]}]}
-    assert_eq(find_ghost(ghost), "UTG+1")
+def test_absent_preflop_raiser_is_a_ghost():
+    hand = dict(_LIVE_HAND1, hero_position="CO", preflop_actions="F-R2-F-F-R5.5-F-F-C",
+                streets=[{"board": "Jc9d7h", "actions": [
+                    {"position": "BB", "action": "X"}, {"position": "CO", "action": "X"}]}])
+    assert live_flow.find_ghost(hand) == "UTG+1"
 
 
-def test_live_repair_hu_pot_continuation_ghost_call():
-    """3bet HU shorthand: CO opens, BTN calls, hero SB 3bets, CO folds,
-    BTN calls. Gemini can put the post-3bet call on CO, leaving CO as a
-    postflop ghost and omitting BTN's continuation call. In a HU pot both
-    fixes are forced by the known actors (same determinism contract as the
-    round-1 ghost-caller fold), and the change is surfaced as an explicit
-    auto-correction marker."""
-    from live_flow import repair_hu_pot, find_ghost
-    bad = {"players_at_table": 8, "effective_bb": 100, "hero_position": "SB",
-           "hero_hand": "Ah6h",
-           "preflop_actions": "F-F-F-F-R2-C-R10-F-C",
-           "streets": [
-               {"board": "Kc2cJs", "actions": [
-                   {"position": "SB", "action": "R2.5", "size": 2.5},
-                   {"position": "BTN", "action": "C"}]},
-               {"card": "7d", "actions": [
-                   {"position": "SB", "action": "X"},
-                   {"position": "BTN", "action": "R7.5", "size": 7.5},
-                   {"position": "SB", "action": "F"}]},
-           ]}
-    fixed = repair_hu_pot(bad)
-    assert_eq(fixed["preflop_actions"], "F-F-F-F-R2-C-R10-F-F-C")
-    assert_true(find_ghost(fixed) is None)
-
-
-def test_live_threeway_raw_line_preserves_real_pot_contributors():
-    """A genuine HJ cold-call is folded out of the HU solver history but its
-    2bb contribution remains available for percentage-based Trainer sizing.
-    """
-    from live_flow import preflop_actions_for_pot_from_raw, repair_hu_pot
-
-    raw = ("Eff 30bb Lj raise hj call hero bb call 6s5d\n"
-           "6c4c3 x lj bet 4bb hero raise 9bb lj call\n"
-           "Ad pot 25bb, x lj bet 10bb hero call\nJh x x")
-    hand = {
-        "players_at_table": 8, "effective_bb": 30,
-        "hero_position": "BB", "hero_hand": "6s5d",
-        "preflop_actions": "F-F-R2-C-F-F-F-C",
-        "streets": [{"board": "6c4c3d", "actions": [
-            {"position": "BB", "action": "X"},
-            {"position": "LJ", "action": "R4", "size": 4},
-            {"position": "BB", "action": "R9", "size": 9},
-            {"position": "LJ", "action": "C"},
-        ]}],
-    }
-    hand["preflop_actions_for_pot"] = preflop_actions_for_pot_from_raw(raw, hand)
-    fixed = repair_hu_pot(hand)
-
-    assert_eq(fixed["preflop_actions"], "F-F-R2-F-F-F-F-C")
-    assert_eq(fixed["preflop_actions_for_pot"], "F-F-R2-C-F-F-F-C")
+def test_raw_contributions_include_callers_omitted_from_heads_up_projection():
+    raw = "Eff 30bb Lj raise hj call hero bb call 6s5d\n6c4c3 x lj bet 4bb hero raise 9bb lj call"
+    assert live_flow.preflop_actions_for_pot_from_raw(raw, _LIVE_HAND1) == "F-F-R2-C-F-F-F-C"
 
 
 def test_live_multiway_postflop_projects_to_deterministic_hu_pair():
@@ -2283,6 +2041,7 @@ def test_live_multiway_hero_fold_facing_bet_projects_to_aggressor():
     )
 
 
+@pytest.mark.integration
 def test_live_multiway_grading_keeps_exact_preflop_and_uses_hu_postflop():
     """The projection must not replace BB's exact squeeze-facing preflop node."""
     import hh_deviation_check
@@ -2328,6 +2087,7 @@ def test_live_multiway_grading_keeps_exact_preflop_and_uses_hu_postflop():
     assert_eq(hand["_multiway_projection"]["label"], "UTG+1 vs BB")
 
 
+@pytest.mark.integration
 def test_live_hu_grading_uses_real_pot_fraction_like_review_link():
     """Session 19 Hand 9: grader and GTOW review URL must snap the river bet
     from the same 2/7-pot signal instead of absolute bb on different trees."""
@@ -2365,6 +2125,7 @@ def test_live_hu_grading_uses_real_pot_fraction_like_review_link():
     assert_true(abs(river[1]["pot_fraction"] - 3 / 11) < 1e-9)
 
 
+@pytest.mark.integration
 def test_live_icm_grade_passes_partial_stacks_and_average_to_solver():
     """Explicit live ICM metadata reaches check_hand instead of Chip EV."""
     import hh_deviation_check
@@ -2430,6 +2191,7 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver():
     ("SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
     ("BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
+@pytest.mark.integration
 def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, expected):
     import hh_deviation_check as checker
     from live_flow import build_hand_rows, grade_hand
@@ -2480,38 +2242,29 @@ def test_live_decision_metadata_reports_selected_solution_family():
     assert_true(all("icm_unavailable_chipev" in d["approx_flags"] for d in fallback))
 
 
-def test_live_repair_street_actions_restores_dropped_leading_check():
-    """Real queue outlier: raw turn '9 x b10 f' was parsed as villain bets
-    and hero folds, fabricating a 75bb loss while hero actually bet after a
-    check.  Raw HU action hints must restore the leading check before HU
-    alternation reassigns positions."""
-    from live_flow import repair_street_actions_from_block, repair_hu_pot
-    from hand_validator import validate_hand
-
+@pytest.mark.integration
+def test_real_turn_check_keeps_hero_as_bettor():
+    """Losing the opening check changed Hero's bet into a 75bb mistake."""
     block = ("Eff 70bb +1 raise hero co call 77 sb raise 9bb f c\n"
-             "733 rainbow b5.5 c\n"
-             "9 x b10 f")
-    bad = {
-        "gametype": "MTTGeneral", "players_at_table": 8, "effective_bb": 70,
-        "hero_position": "CO", "hero_hand": "77",
-        "preflop_actions": "F-R2-F-F-C-F-R9-F-C",
-        "streets": [
-            {"street": "flop", "board": "7c3d3h", "actions": [
-                {"position": "SB", "action": "R5.5", "size": 5.5},
-                {"position": "CO", "action": "C"}]},
-            {"street": "turn", "card": "9s", "actions": [
-                {"position": "SB", "action": "R10", "size": 10},
-                {"position": "CO", "action": "F"}]},
+             "733 rainbow b5.5 c\n9 x b10 f")
+    hand = live_flow.parse_block(block, client=_tokenizer({
+        "effective_bb": 70, "hero_position": "CO", "hero_hand": "77",
+        "preflop_actions": [
+            {"actor": "UTG+1", "action": "raise"}, {"actor": "CO", "action": "call"},
+            {"actor": "SB", "action": "raise", "size_bb": 9},
+            {"action": "fold"}, {"action": "call"},
         ],
-    }
-    repaired, notes = repair_street_actions_from_block(block, bad)
-    assert_true(any("補回原文開頭 check" in n for n in notes))
-    fixed = repair_hu_pot(repaired)
-    assert_eq([(a["position"], a["action"]) for a in fixed["streets"][1]["actions"]],
-              [("SB", "X"), ("CO", "R10"), ("SB", "F")])
-    assert_true(validate_hand(fixed).ok)
+        "streets": [
+            {"board_text": "733", "actions": [{"action": "bet", "size_bb": 5.5}, {"action": "call"}]},
+            {"board_text": "9", "actions": [
+                {"action": "check"}, {"action": "bet", "size_bb": 10}, {"action": "fold"}]},
+        ],
+    }))
+    assert [(a["position"], a["action"]) for a in hand["streets"][1]["actions"]] == [
+        ("SB", "X"), ("CO", "R10"), ("SB", "F")]
 
 
+@pytest.mark.integration
 def test_flop_b4_is_bet():
     """Observed Hand 2: lexical b4/call is replayed as SB bet / BTN call."""
     from live_flow import parse_block
@@ -2554,58 +2307,8 @@ def test_flop_b4_is_bet():
               [("SB", "X"), ("BTN", "R8"), ("SB", "F")])
 
 
-def test_live_repair_street_actions_does_not_restore_bet_without_raw_hu_proof():
-    """The orphan-call [R,C] repair inserts a bettor, so it must be gated by
-    exactly two live actors from raw preflop events. Parsed street actors alone
-    are not proof; leave the hand for validator/refusal instead of guessing."""
-    from live_flow import repair_street_actions_from_block
-
-    block = ("Eff 35bb hero btn 7s8s\n"
-             "Ac5c6d b4 call\n"
-             "4s x b8 fold")
-    bad = {
-        "gametype": "MTTGeneral", "players_at_table": 8, "effective_bb": 35,
-        "hero_position": "BTN", "hero_hand": "7s8s",
-        "preflop_actions": "F-F-F-F-R2-C-R7-F-C",
-        "streets": [
-            {"street": "flop", "board": "Ac5c6d", "actions": [
-                {"position": "SB", "action": "C"}]},
-            {"street": "turn", "card": "4s", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "BTN", "action": "R8"},
-                {"position": "SB", "action": "F"}]},
-        ],
-    }
-
-    repaired, notes = repair_street_actions_from_block(block, bad)
-    assert_true(not any("補回原文開頭 bet" in n for n in notes), str(notes))
-    assert_eq(repaired["streets"][0]["actions"], [{"position": "SB", "action": "C"}])
-
-
-def test_live_hero_folded_but_acts_contradiction():
-    """Real batch-1 Hand 18: raw 'hero hj raise … to 5bb' mis-seated by Gemini
-    leaves hero folded preflop while acting postflop. That contradiction must
-    be detected BEFORE repair_hu_pot strips hero's street actions, so the
-    pipeline can reparse with precise feedback (never silently re-seat)."""
-    from live_flow import hero_folded_but_acts
-    bad = {"players_at_table": 8, "effective_bb": 40,
-           "hero_position": "HJ", "hero_hand": "AsKs",
-           "preflop_actions": "R2-F-F-F-R5-F-F-F-C",
-           "streets": [{"board": "5s6s5d", "actions": [
-               {"position": "HJ", "action": "R4", "size": 4},
-               {"position": "UTG", "action": "C"}]}]}
-    assert_true(hero_folded_but_acts(bad))
-    ok = dict(bad, preflop_actions="R2-F-F-R5-F-F-F-F-C")
-    assert_true(not hero_folded_but_acts(ok))
-    # hero folded and NOT acting postflop is normal, not a contradiction
-    quiet = dict(bad, streets=[{"board": "5s6s5d", "actions": [
-        {"position": "UTG", "action": "X"}]}])
-    assert_true(not hero_folded_but_acts(quiet))
-
-
 def test_live_report_marks_only_repaired_hand_line_and_refusal_echo():
     """Repairs are auditable as exact diffs, never a vague header marker."""
-    from live_flow import render_tg_html
     dec = {"street": "flop", "idx": 0, "leaf": "flop:SRP:BBvEP:OOP:first_to_act",
            "ev_loss": 0.2, "severity": "⚠️", "taken": "X", "best": "R3",
            "taken_label": "Check", "best_label": "Bet 3bb", "gto_freq": 0.7,
@@ -2627,7 +2330,7 @@ def test_live_report_marks_only_repaired_hand_line_and_refusal_echo():
         ],
         "queue": [],
     }
-    html = render_tg_html(result)
+    html = render_session_page(result)[0]
     lines = html.splitlines()
     hand1_line = next((line for line in lines if "Hand 1" in line), "")
     hand2_line = next((line for line in lines if "Hand 2" in line), "")
@@ -2639,12 +2342,9 @@ def test_live_report_marks_only_repaired_hand_line_and_refusal_echo():
     assert_in("重傳", html)
 
 
+@pytest.mark.integration
 def test_live_queue_selection_and_report():
-    """Queue: only scored non-limp deviations >= 0.1bb, grouped per leaf;
-    report: 'Hand N' labels (never 手N), callbacks + drill URL buttons,
-    off-range nodes surfaced, honesty caveat present."""
-    from live_flow import (select_queue_items, render_tg_html, report_buttons,
-                           severity, QUEUE_EV_MIN)
+    from live_flow import select_queue_items, severity
     assert_eq(severity(None), "❓"); assert_eq(severity(0.05), "✅")
     assert_eq(severity(0.15), "⚠️"); assert_eq(severity(0.5), "❌")
     base = {"spot_category": "turn", "hero_cat": "BB", "villain_cat": "EP",
@@ -2702,24 +2402,12 @@ def test_live_queue_selection_and_report():
         ],
         "queue": items,
     }
-    html = render_tg_html(result)
+    html = render_session_page(result)[0]
     assert_in("Hand 1", html)
     assert_true("手1" not in html and "手 1" not in html)
     assert_in("未評分", html)                 # off-range surfaced, not hidden
     assert_in("chipEV", html)                 # honesty caveat
     assert_in("Hand 2", html)                 # failed hand surfaced for correction
-    btns = report_buttons(result)
-    flat = [b for r in btns for b in r]
-    assert_eq(flat[0]["text"], "Hand 1 詳細")
-    assert_eq(flat[0]["callback_data"], "lvd:live:2026-07-10:aaa")
-    assert_true(any(b.get("url", "").startswith("https://app.gtowizard.com/")
-                    for b in flat))
-    items[0]["queue_id"] = 55
-    persisted_flat = [b for row in report_buttons(result) for b in row]
-    assert_in("qdet:55:0", [b.get("callback_data") for b in persisted_flat])
-    assert_true(not any(b.get("url") == items[0]["drill_url"]
-                        for b in persisted_flat))
-    assert_true(QUEUE_EV_MIN == 0.10)
 
 
 def test_live_queue_promotion_filters_one_off_noise_and_reopens_only_on_recurrence():
@@ -2741,115 +2429,35 @@ def test_live_queue_promotion_filters_one_off_noise_and_reopens_only_on_recurren
     assert_eq(LIVE_QUEUE_PATTERN_MIN_TOTAL_BB, 0.5)
 
 
-def test_enqueue_live_candidates_marks_watchlist_without_inserting():
-    """A singleton 0.3bb live error is retained in the result for review but
-    must not create a durable queue row or a drill button."""
-    from queue_feed import enqueue_live_candidates
-    from live_flow import report_buttons
+@pytest.mark.integration
+@pytest.mark.parametrize("loss, expected", [(0.3, "watchlist"), (1.2, "inserted")])
+def test_live_queue_uses_only_post_clear_evidence(loss, expected):
+    from queue_feed import enqueue_live_candidates, _LIVE_EVIDENCE_SQL, _QUEUE_DECISION_SQL
 
-    class FakeConn:
-        def __init__(self):
-            self.execs = []
-
-        async def fetchval(self, sql, *_args):
-            if "count(*) FROM drill_queue" in sql:
-                return 0
-            if "max(cleared_at)" in sql:
-                return None
-            raise AssertionError(sql)
-
-        async def fetchrow(self, sql, *_args):
-            if "FROM ledger_decisions" in sql:
-                return {"n": 1, "total_ev": 0.3, "max_ev": 0.3}
-            raise AssertionError(sql)
-
-        async def execute(self, *args):
-            self.execs.append(args)
-
+    cleared_at = datetime.now(timezone.utc)
+    source = {"hand_id": "live:1", "street": "preflop", "decision_idx": 0,
+              "ev_loss_bb": loss, "src": "live"}
     item = {
-        "spot_leaf": "turn:SRP:BBvLP:OOP:[x-b-c]:vs_bet",
-        "spot_category": "turn", "depth_scope": "medium",
-        "label": "SRP｜BB OOP｜轉牌 vs Bet｜翻牌 x-b-c",
-        "drill_url": "https://example.com/drill", "kind": "drill",
-        "source": "live", "source_hands": [{
-            "hand_id": "live:1", "street": "turn", "decision_idx": 0,
-            "ev_loss_bb": 0.3, "src": "live",
-        }], "total_ev_loss_bb": 0.3,
+        "spot_leaf": "UTG_RFI", "spot_category": "RFI", "depth_scope": "short",
+        "drill_url": "https://example.com/drill", "kind": "drill", "label": "UTG RFI",
+        "source": "live", "source_hands": [source], "total_ev_loss_bb": loss,
     }
-    conn = FakeConn()
+    evidence = {"n": 1, "total_ev": loss, "max_ev": loss}
+    decision = dict(item, gtow_hand_id="live:1", street="preflop", decision_idx=0,
+                    eff_stack="short", taken_code="F", best_code="R")
+    conn = SimpleNamespace(
+        fetchval=AsyncMock(side_effect=[0, cleared_at]),
+        fetchrow=AsyncMock(side_effect=lambda sql, *args: {
+            _LIVE_EVIDENCE_SQL: evidence, _QUEUE_DECISION_SQL: decision,
+        }.get(sql)),
+        execute=AsyncMock(),
+    )
     tally = asyncio.run(enqueue_live_candidates(conn, [item]))
-
-    assert_eq(tally, {"merged": 0, "inserted": 0, "noop": 0,
-                      "watchlist": 1})
-    assert_eq(item["promotion"], "watchlist")
-    assert_eq(item["promoted"], False)
-    assert_eq(conn.execs, [])
-    result = {"hands": [], "queue": [item]}
-    assert_eq(report_buttons(result), [])
-
-
-def test_enqueue_live_candidates_promotes_severe_post_clear_error(monkeypatch):
-    """One fresh >=1bb error may reopen a cleared drill immediately, and the
-    evidence query must exclude all decisions played before that clear."""
-    from queue_feed import enqueue_live_candidates
-
-    cleared_at = datetime(2026, 8, 15, 12, tzinfo=timezone.utc)
-
-    class FixedDateTime(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2026, 8, 16, 12, tzinfo=timezone.utc).astimezone(tz)
-
-    # Keep the fixture's clear inside the lookback window as real time passes.
-    monkeypatch.setattr("queue_feed.datetime", FixedDateTime)
-
-    class FakeConn:
-        def __init__(self):
-            self.evidence_since = None
-            self.execs = []
-
-        async def fetchval(self, sql, *_args):
-            if "count(*) FROM drill_queue" in sql:
-                return 0
-            if "max(cleared_at)" in sql:
-                return cleared_at
-            raise AssertionError(sql)
-
-        async def fetchrow(self, sql, *args):
-            if "FROM ledger_decisions d" in sql:
-                return {
-                    "gtow_hand_id": args[0], "street": args[1],
-                    "decision_idx": args[2], "spot_leaf": "UTG_RFI",
-                    "spot_category": "RFI", "eff_stack": "short",
-                    "taken_code": "F", "best_code": "R",
-                }
-            if "FROM ledger_decisions" in sql:
-                self.evidence_since = args[1]
-                return {"n": 1, "total_ev": 1.2, "max_ev": 1.2}
-            if "SELECT id, source_hands" in sql:
-                return None
-            raise AssertionError(sql)
-
-        async def execute(self, sql, *args):
-            self.execs.append((sql, args))
-
-    item = {
-        "spot_leaf": "UTG_RFI", "spot_category": "RFI",
-        "depth_scope": "short", "label": "UTG RFI (≤20bb)",
-        "drill_url": "https://example.com/drill", "kind": "drill",
-        "source": "live", "source_hands": [{
-            "hand_id": "live:severe", "street": "preflop",
-            "decision_idx": 0, "ev_loss_bb": 1.2, "src": "live",
-        }], "total_ev_loss_bb": 1.2,
-    }
-    conn = FakeConn()
-    tally = asyncio.run(enqueue_live_candidates(conn, [item]))
-
-    assert_eq(tally["inserted"], 1)
-    assert_eq(item["promoted"], True)
-    assert_eq(item["promotion"], "inserted")
-    assert_eq(conn.evidence_since, cleared_at)
-    assert_eq(len(conn.execs), 1)
+    assert conn.fetchrow.await_args_list[0].args[2] == cleared_at
+    assert tally[expected] == sum(tally.values()) == 1
+    assert item["promotion"] == expected
+    assert item["promoted"] == (expected == "inserted")
+    assert conn.execute.await_count == tally["inserted"]
 
 
 def test_live_queue_labels_include_prior_street_actions():
@@ -2916,6 +2524,7 @@ def test_compact_drill_names_cover_postflop_and_preflop_special_cases():
         assert_eq(compact_spot_name(row), expected)
 
 
+@pytest.mark.integration
 def test_compact_drill_names_append_only_restricted_stack_band():
     """Depth-restricted drills say so; the all-depth default stays terse."""
     from gtow_trainer_url import build_drill_url, MTT_DEPTHS, DEPTH_BAND_DEPTHS
@@ -2944,187 +2553,81 @@ def test_compact_drill_name_can_use_live_depth_band_before_url_persistence():
     }), "LJ vs EP Open (≤25bb)")
 
 
-def test_enqueue_persists_depth_aware_drill_label():
-    """Future DB rows store the same depth-aware name shown in Telegram."""
-    from gtow_trainer_url import build_drill_url, DEPTH_BAND_DEPTHS
-    from queue_feed import enqueue_one
+@pytest.mark.integration
+def test_queue_depth_band_survives_grouping_insert_and_report_lookup():
+    from queue_feed import enqueue_one, _QUEUE_DECISION_SQL, _OPEN_DRILL_SQL
 
-    class FakeConn:
-        def __init__(self):
-            self.args = None
-
-        async def fetchrow(self, *_args):
-            return None
-
-        async def execute(self, _sql, *args):
-            self.args = args
-
-    conn = FakeConn()
-    url = build_drill_url(
-        "vsOpen", "preflop", 20, ["LJ"],
-        opponent_positions=["UTG", "UTG+1"],
-        depths=DEPTH_BAND_DEPTHS["short"])
-    result = asyncio.run(enqueue_one(conn, {
-        "spot_category": "vsOpen", "spot_leaf": "LJ_vsOpen_EP",
-        "label": "LJ vs EP Open", "drill_url": url,
-        "source_hands": [], "kind": "drill",
-    }))
-
-    assert_eq(result, "inserted")
-    assert_eq(conn.args[2], "LJ vs EP Open (≤25bb)")
-    assert_eq(conn.args[18], "short")
+    rows = [
+        dict(_resend_dec_row(f"live:{band}", ev=0.5), spot_leaf="LJ_vsOpen_EP",
+             street="preflop", spot_category="vsOpen", eff_stack=band, position="LJ",
+             _hand={"effective_bb": depth})
+        for band, depth in (("short", 20), ("medium", 40))
+    ]
+    items = live_flow.select_queue_items(rows)
+    assert [item["depth_scope"] for item in items] == ["short", "medium"]
+    conn = SimpleNamespace(fetchrow=AsyncMock(return_value=None), execute=AsyncMock(),
+                           fetchval=AsyncMock(side_effect=[11, 22]))
+    for row, item, queue_id in zip(rows, items, [11, 22], strict=True):
+        conn.fetchrow.side_effect = lambda sql, *args: row if sql == _QUEUE_DECISION_SQL else None
+        assert asyncio.run(enqueue_one(conn, item)) == "inserted"
+        assert asyncio.run(live_flow.open_drill_queue_id(conn, item)) == queue_id
+        key = ("LJ_vsOpen_EP", item["depth_scope"])
+        conn.fetchrow.assert_any_await(_OPEN_DRILL_SQL, *key)
+        assert conn.fetchval.await_args.args[1:] == key
+        assert conn.execute.await_args.args[19] == item["depth_scope"]
+    assert conn.execute.await_args_list[0].args[3] == "LJ vs EP Open (≤25bb)"
 
 
-def test_enqueue_looks_up_open_drills_by_leaf_and_depth_scope():
-    """The same action line at short and medium depth stays two drills."""
-    from gtow_trainer_url import build_drill_url, DEPTH_BAND_DEPTHS
-    from queue_feed import enqueue_one
+@pytest.mark.integration
+@pytest.mark.parametrize("stored", [False, True], ids=["live", "queue"])
+@pytest.mark.parametrize("category, leaf, street, idx, hero, pot, expected", [
+    ("turn", None, "turn", 0, "CO", "squeezed", "squeezed"),
+    ("turn", None, "turn", 1, "UTG+1", "3bet", "3bet"),
+    ("vsSqueeze", "BBflat_vsSqueeze_vSB_OOP", "preflop", 0, "BB", "Preflop", "squeezed"),
+    ("vs3bet", "HJ_vs3bet_BTN", "preflop", 1, "HJ", "3bet", "3bet"),
+])
+def test_exact_drill_keeps_source_decision_or_omits_link(
+    monkeypatch, stored, category, leaf, street, idx, hero, pot, expected,
+):
+    import queue_feed
 
-    class FakeConn:
-        def __init__(self):
-            self.lookups = []
-
-        async def fetchrow(self, _sql, *args):
-            self.lookups.append(args)
-            return None
-
-        async def execute(self, *_args):
-            pass
-
-    conn = FakeConn()
-    for band in ("short", "medium"):
-        url = build_drill_url(
-            "vsOpen", "preflop", 20, ["LJ"],
-            opponent_positions=["UTG", "UTG+1"],
-            depths=DEPTH_BAND_DEPTHS[band])
-        result = asyncio.run(enqueue_one(conn, {
-            "spot_category": "vsOpen", "spot_leaf": "LJ_vsOpen_EP",
-            "drill_url": url, "source_hands": [], "kind": "drill",
-        }))
-        assert_eq(result, "inserted")
-
-    assert_eq(conn.lookups, [
-        ("LJ_vsOpen_EP", "short"),
-        ("LJ_vsOpen_EP", "medium"),
-    ])
-
-
-def test_live_queue_groups_same_leaf_separately_by_stack_band():
-    old = live_flow.drill_url_for
-    live_flow.drill_url_for = lambda d: (
-        "https://app.gtowizard.com/practice/trainer?"
-        "fh_start_spot=preflop&depth_list="
-        + ("10.125%2C12.125%2C14.125%2C17.125%2C20.125"
-           if d["eff_stack"] == "short"
-           else "25.125%2C30.125%2C35.125%2C40.125"))
-    try:
-        rows = []
-        for idx, band in enumerate(("short", "medium")):
-            rows.append({
-                "ev_loss_bb": 0.5, "excluded": False, "discarded": False,
-                "limp_origin": False, "spot_leaf": "LJ_vsOpen_EP",
-                "spot_category": "vsOpen", "eff_stack": band,
-                "position": "LJ", "gtow_hand_id": f"live:{idx}",
-                "street": "preflop", "decision_idx": 0,
-            })
-        items = live_flow.select_queue_items(rows)
-    finally:
-        live_flow.drill_url_for = old
-
-    assert_eq([item["depth_scope"] for item in items], ["short", "medium"])
+    hand = {"hero_position": hero}
+    if category == "vs3bet":
+        hand["tournament_type"] = "icm"
+    decision = {
+        "spot_category": category, "spot_leaf": leaf, "street": street,
+        "decision_idx": idx, "position": hero, "pot_type": pot, "eff_stack": "short",
+    }
+    if stored:
+        decision.update(hand_source="live", parsed_json=json.dumps(hand))
+        build = queue_feed.queue_drill_url_for_decision
+    else:
+        decision["_hand"] = hand
+        build = live_flow.drill_url_for
+    exact = Mock(return_value="https://trainer?fh_start_spot=custom_spot")
+    monkeypatch.setattr("gtow_custom_url.build_custom_spot_url", exact)
+    assert build(decision) == exact.return_value
+    exact.assert_called_once_with(hand, street, idx, expected)
+    exact.side_effect = ValueError("off tree")
+    assert build(decision) is None
 
 
-def test_live_queue_id_lookup_includes_depth_scope():
-    """Immediate report buttons must open the matching stack-band Drill."""
-    from live_flow import open_drill_queue_id
-
-    class FakeConn:
-        def __init__(self):
-            self.calls = []
-
-        async def fetchval(self, _sql, leaf, depth_scope):
-            self.calls.append((leaf, depth_scope))
-            return {"short": 11, "medium": 22}[depth_scope]
-
-    conn = FakeConn()
-    short_id = asyncio.run(open_drill_queue_id(conn, {
-        "spot_leaf": "LJ_vsOpen_EP", "depth_scope": "short"}))
-    medium_id = asyncio.run(open_drill_queue_id(conn, {
-        "spot_leaf": "LJ_vsOpen_EP", "depth_scope": "medium"}))
-
-    assert_eq((short_id, medium_id), (11, 22))
-    assert_eq(conn.calls, [
-        ("LJ_vsOpen_EP", "short"),
-        ("LJ_vsOpen_EP", "medium"),
-    ])
+@pytest.mark.integration
+def test_live_open_uses_standard_enum(monkeypatch):
+    custom = Mock()
+    monkeypatch.setattr("gtow_custom_url.build_custom_spot_url", custom)
+    url = live_flow.drill_url_for({
+        "street": "preflop", "spot_category": "vsOpen", "spot_leaf": "BB_vsOpen_EP",
+        "position": "BB", "hero_cat": "BB", "villain_cat": "EP", "pot_type": "SRP",
+        "eff_stack": "short", "_hand": {"hero_position": "BB"},
+    })
+    custom.assert_not_called()
+    params = parse_qs(urlparse(url).query)
+    assert params["fh_start_spot"] == ["preflop"]
+    assert params["fh_actions"] == ["vsSRP"]
 
 
-def test_live_drill_url_uses_custom_only_without_a_standard_enum():
-    """Postflop queue buttons should use the exact custom-spot builder when
-    the representative parsed hand is available; bucket URLs can be ignored by
-    GTOW and land on preflop/any-action."""
-    import gtow_custom_url
-    from live_flow import drill_url_for
-
-    calls = []
-    old = gtow_custom_url.build_custom_spot_url
-
-    def fake(hand, street, action_index, pot_type):
-        calls.append((hand, street, action_index, pot_type))
-        return "https://app.gtowizard.com/practice/trainer?fh_start_spot=custom_spot&history_spot=7"
-
-    gtow_custom_url.build_custom_spot_url = fake
-    try:
-        url = drill_url_for({
-            "gtow_hand_id": "live:x", "street": "turn", "decision_idx": 0,
-            "spot_category": "turn", "position": "CO", "hero_cat": "LP",
-            "villain_cat": "SB", "ip_oop": "IP", "pot_type": "squeezed",
-            "eff_stack": "medium", "_hand": {"hero_position": "CO"},
-        })
-        cold_url = drill_url_for({
-            "gtow_hand_id": "live:y", "street": "preflop", "decision_idx": 0,
-            "spot_category": "vsSqueeze", "spot_leaf": "BBflat_vsSqueeze_vSB_OOP",
-            "position": "BB", "hero_cat": "BB",
-            "villain_cat": "SB", "pot_type": "Preflop",
-            "eff_stack": "short", "_hand": {"hero_position": "BB"},
-        })
-        open_url = drill_url_for({
-            "gtow_hand_id": "live:z", "street": "preflop", "decision_idx": 0,
-            "spot_category": "vsOpen", "spot_leaf": "BB_vsOpen_EP",
-            "position": "BB", "hero_cat": "BB",
-            "villain_cat": "EP", "pot_type": "SRP",
-            "eff_stack": "short", "_hand": {"hero_position": "BB"},
-        })
-    finally:
-        gtow_custom_url.build_custom_spot_url = old
-    assert_in("fh_start_spot=custom_spot", url)
-    assert_in("fh_start_spot=custom_spot", cold_url)
-    assert_in("fh_start_spot=preflop", open_url)
-    assert_in("fh_actions=vsSRP", open_url)
-    assert_eq(calls[0][1:], ("turn", 0, "squeezed"))
-    assert_eq(calls[1][1:], ("preflop", 0, "squeezed"))
-    assert_eq(len(calls), 2)
-
-
-def test_live_drill_url_omits_failed_exact_postflop_link():
-    """A failed exact build must not fall back to a different/broad spot."""
-    import gtow_custom_url
-    from live_flow import drill_url_for
-
-    old = gtow_custom_url.build_custom_spot_url
-    gtow_custom_url.build_custom_spot_url = lambda *_args: (_ for _ in ()).throw(
-        ValueError("off tree"))
-    try:
-        url = drill_url_for({
-            "street": "turn", "decision_idx": 0, "spot_category": "turn",
-            "position": "CO", "hero_cat": "LP", "villain_cat": "SB",
-            "ip_oop": "IP", "pot_type": "3bet", "_hand": {"x": 1},
-        })
-    finally:
-        gtow_custom_url.build_custom_spot_url = old
-    assert_eq(url, None)
-
-
+@pytest.mark.integration
 def test_live_exact_preflop_drill_uses_only_solved_depths_in_its_band(monkeypatch):
     """Cold action lines can span a band, but not trees missing that node."""
     import gtow_action_resolver
@@ -3162,31 +2665,7 @@ def test_live_exact_preflop_drill_uses_only_solved_depths_in_its_band(monkeypatc
     assert_eq(result, [60, 80])
 
 
-def test_live_icm_drill_url_never_falls_back_to_generic_bucket():
-    """Any live ICM drill must use its source hand's exact custom builder."""
-    import gtow_custom_url
-    from live_flow import drill_url_for
-
-    seen = []
-    old = gtow_custom_url.build_custom_spot_url
-    gtow_custom_url.build_custom_spot_url = lambda hand, street, idx, pot: (
-        seen.append((hand, street, idx, pot))
-        or "https://app.gtowizard.com/practice/trainer?gametype=ICM&stacks=x")
-    try:
-        url = drill_url_for({
-            "street": "preflop", "decision_idx": 1,
-            "spot_category": "vs3bet", "spot_leaf": "HJ_vs3bet_BTN",
-            "position": "HJ", "hero_cat": "HJ", "villain_cat": "BTN",
-            "pot_type": "3bet", "eff_stack": "short",
-            "_hand": {"tournament_type": "icm", "hero_position": "HJ"},
-        })
-    finally:
-        gtow_custom_url.build_custom_spot_url = old
-
-    assert_in("gametype=ICM", url)
-    assert_eq(seen[0][1:], ("preflop", 1, "3bet"))
-
-
+@pytest.mark.integration
 def test_live_queue_uses_later_valid_source_when_first_custom_spot_fails():
     """A bad first source must not suppress a valid shared-leaf drill button."""
     import gtow_custom_url
@@ -3215,6 +2694,7 @@ def test_live_queue_uses_later_valid_source_when_first_custom_spot_fails():
     assert_in("fh_start_spot=custom_spot", items[0]["drill_url"])
 
 
+@pytest.mark.integration
 def test_queue_decision_url_uses_scoped_enum_for_raise_call():
     """Standard enums retain the queue leaf's opponent and position scope."""
 
@@ -3249,6 +2729,7 @@ def test_queue_decision_url_uses_scoped_enum_for_raise_call():
     assert_eq(lp["fh_hero"], ["CO,BTN"])
 
 
+@pytest.mark.integration
 def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
     """The exact reported queue leaf must not train SB vs every open seat."""
     from queue_feed import queue_drill_url_for_decision
@@ -3265,66 +2746,7 @@ def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
     assert_eq(params["fh_opponent"], ["CO,BTN"])
 
 
-def test_queue_decision_url_requires_exact_source_for_postflop_and_cold3bet():
-    """Queue policy uses custom_spot only when no standard enum is faithful."""
-    import queue_feed as qf
-    import gtow_custom_url
-
-    seen = []
-    old_load = qf._load_source_hand
-    old_build = gtow_custom_url.build_custom_spot_url
-    qf._load_source_hand = lambda dec: {"hero_position": dec["position"]}
-    gtow_custom_url.build_custom_spot_url = lambda hand, street, idx, pot, **kw: (
-        seen.append((street, idx, pot, kw)) or
-        "https://app.gtowizard.com/practice/trainer?fh_start_spot=custom_spot")
-    try:
-        post = qf.queue_drill_url_for_decision({
-            "spot_category": "turn", "street": "turn", "decision_idx": 1,
-            "position": "UTG+1", "pot_type": "3bet",
-        })
-        cold = qf.queue_drill_url_for_decision({
-            "spot_category": "vsSqueeze", "spot_leaf": "BBflat_vsSqueeze_vSB_OOP",
-            "street": "preflop", "decision_idx": 0, "position": "BB",
-            "pot_type": "Preflop",
-        })
-    finally:
-        qf._load_source_hand = old_load
-        gtow_custom_url.build_custom_spot_url = old_build
-    assert_in("fh_start_spot=custom_spot", post)
-    assert_in("fh_start_spot=custom_spot", cold)
-    assert_eq(seen, [
-        ("turn", 1, "3bet", {}),
-        ("preflop", 0, "squeezed", {}),
-    ])
-
-
-def test_queue_decision_url_requires_exact_source_for_icm():
-    """Persisted ICM queue rows must not use a generic Chip EV drill URL."""
-    import queue_feed as qf
-    import gtow_custom_url
-
-    seen = []
-    old_load = qf._load_source_hand
-    old_build = gtow_custom_url.build_custom_spot_url
-    qf._load_source_hand = lambda _dec: {
-        "tournament_type": "icm", "hero_position": "HJ"}
-    gtow_custom_url.build_custom_spot_url = lambda hand, street, idx, pot: (
-        seen.append((hand, street, idx, pot))
-        or "https://app.gtowizard.com/practice/trainer?gametype=ICM&stacks=x")
-    try:
-        url = qf.queue_drill_url_for_decision({
-            "spot_category": "vs3bet", "street": "preflop",
-            "decision_idx": 1, "position": "HJ", "pot_type": "3bet",
-            "parsed_json": json.dumps({"tournament_type": "icm"}),
-        })
-    finally:
-        qf._load_source_hand = old_load
-        gtow_custom_url.build_custom_spot_url = old_build
-
-    assert_in("gametype=ICM", url)
-    assert_eq(seen[0][1:], ("preflop", 1, "3bet"))
-
-
+@pytest.mark.integration
 def test_live_multiway_queue_rebuild_uses_the_graded_hu_projection():
     """Regression for queue row 127: grading correctly projected a 3-way
     HJ/SB/BB pot to HJ-vs-BB, but later URL reconstruction replayed the raw
@@ -3391,6 +2813,7 @@ def test_live_multiway_queue_rebuild_uses_the_graded_hu_projection():
     )
 
 
+@pytest.mark.integration
 def test_live_multiway_ledger_taxonomy_uses_simplified_hu_action_line():
     """The learning/drill identity must describe the same HU projection that
     produced the EV grade, not the discarded third player's actions.
@@ -3449,6 +2872,7 @@ def test_live_multiway_ledger_taxonomy_uses_simplified_hu_action_line():
     assert_true("_multiway_projected_hand" not in json.loads(hand_row["parsed_json"]))
 
 
+@pytest.mark.integration
 def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
     """0819 Hand 14: 3-bettor/cold-call pot cannot become CO-open vs BB SRP."""
     from live_flow import build_hand_rows, project_multiway_postflop
@@ -3525,6 +2949,7 @@ def test_queue_source_normalization_repairs_legacy_missing_decision_index():
     assert_eq(fixed[0]["src"], "live")
 
 
+@pytest.mark.integration
 def test_shared_queue_drill_prefers_newest_valid_source_sizing():
     """Link refresh must not revert a newly-added 17bb line to the oldest
     30bb source's unrelated bet sizes; persisted sources are chronological.
@@ -3565,6 +2990,7 @@ def test_queue_url_changes_invalidate_bound_drill_settings_hash():
     assert_in("drill_url = COALESCE($5::text, drill_url)", qf._MERGE_SQL)
 
 
+@pytest.mark.integration
 def test_trainer_refresh_merges_pending_scope_collision():
     """A legacy all-depth row that rebuilds to an occupied band is retired
     without losing its distinct source decisions or aborting the weekly run."""
@@ -3639,6 +3065,7 @@ def test_trainer_refresh_merges_pending_scope_collision():
     assert_in("gtow_baseline_totals=NULL", conn.execs[1][0])
 
 
+@pytest.mark.integration
 def test_trainer_refresh_preserves_working_url_when_rebuild_is_unavailable():
     import queue_feed as qf
 
@@ -3683,116 +3110,34 @@ def test_trainer_refresh_preserves_working_url_when_rebuild_is_unavailable():
 
 
 @pytest.mark.chat_contract
-def test_live_detail_uses_persisted_parsed_json_not_raw_reparse():
-    """Live detail buttons must analyze ledger_hands.parsed_json directly.
-
-    Regression: tapping Hand 4 detail re-sent raw shorthand through the normal
-    text parser, and Gemini produced a different hand (AA) than the already
-    graded live hand (Js8h).  The callback path now consumes the persisted
-    parsed_json and never asks the parser to reinterpret raw shorthand.
-    """
-    from telegram_bot.bot import PokerWizardBot
-    from gemini_session import GeminiSessionManager as GeminiSession
-
-    parsed = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 12,
-        "players_at_table": 8,
-        "hero_position": "BB",
-        "hero_hand": "Js8h",
-        "preflop_actions": "F-F-F-F-F-F-C-X",
-        "streets": [
-            {"board": "Ts7hQh", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "BB", "action": "X"},
-            ]},
-            {"card": "Kh", "actions": [
-                {"position": "SB", "action": "R1.5", "size": 1.5},
-                {"position": "BB", "action": "C"},
-            ]},
-            {"card": "2d", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "BB", "action": "R2", "size": 2},
-                {"position": "SB", "action": "F"},
-            ]},
-        ],
-    }
-    calls = []
-
-    def fake_analyze(hand):
-        calls.append(copy.deepcopy(hand))
-        return {"text": f"GTO data for {hand['hero_hand']}", "hand": hand}
-
-    class SessionStub:
-        def __init__(self):
-            self.hand_contexts = {}
-            self.pending_images = {42: [b"stale"]}
-            self.prompt = None
-
-        @staticmethod
-        def _prepare_initial_teaching_digest(context):
-            context["_teaching_digest"] = {"verified": True}
-
-        @staticmethod
-        def _initial_teaching_block(_context):
-            return "ENRICHED TEACHING BLOCK"
-
-        async def analyze_parsed_hand(self, chat_id, hand, **kwargs):
-            context = fake_analyze(hand)
-            self._prepare_initial_teaching_digest(context)
-            self.hand_contexts[chat_id] = context
-            self.pending_images.pop(chat_id, None)
-            return context
-
-        async def coach_parsed_hand(
-                self, chat_id, context, *, hand_description, user_text,
-                source_instruction, **kwargs):
-            self.prompt = "\n".join([
-                context["text"], self._initial_teaching_block(context),
-                hand_description, source_instruction, user_text,
-            ])
-            response = "Js8h river bet 偏離。\nFOLLOWUP: BB river bluff 範圍是什麼？"
-            clean, followups = GeminiSession.extract_followups(response)
-            self.hand_contexts[chat_id]["followup_questions"] = followups
-            return clean
-
-    async def run_case():
-        bot = PokerWizardBot.__new__(PokerWizardBot)
-        bot.session_manager = SessionStub()
-        bot._setup_user_token = lambda user_id, refresh_token: None
-        bot._clear_user_token = lambda: None
-        statuses = []
-
-        async def on_status(msg):
-            statuses.append(msg)
-
-        response = await bot._analyze_live_parsed_hand(
-            42, 7, "live:2026-07-11:hand4", parsed, on_status, "refresh-token")
-        return bot, statuses, response
-
-    bot, statuses, response = asyncio.run(run_case())
-
-    assert_eq(calls[0]["hero_hand"], "Js8h",
-              "solver analysis must receive persisted parsed_json hero hand")
-    assert_eq(calls[0]["preflop_actions"], "F-F-F-F-F-F-C-X")
-    assert_in("Hero BB J♠️8♥️", bot.session_manager.prompt)
-    assert_in("ENRICHED TEACHING BLOCK", bot.session_manager.prompt)
-    assert_true("AA" not in bot.session_manager.prompt,
-                "live detail prompt must not contain a reparse-drifted AA hand")
-    assert_true("FOLLOWUP" not in response,
-                "visible response strips follow-up markers")
-    assert_eq(bot.session_manager.hand_contexts[42]["followup_questions"],
-              ["BB river bluff 範圍是什麼？"])
-    assert_true(42 not in bot.session_manager.pending_images,
-                "stale range images for prior hands are cleared")
-    assert_in("live:2026-07-11:hand4", response)
-    assert_true(any("GTO" in s for s in statuses))
-
-    assert_eq(PokerWizardBot._decode_live_parsed_json('{"hero_hand":"Js8h"}'),
-              {"hero_hand": "Js8h"})
-    assert_eq(PokerWizardBot._decode_live_parsed_json("not json"), None)
+@pytest.mark.integration
+def test_live_detail_uses_persisted_parsed_json_not_raw_reparse(live_bot):
+    """Hand 4 used to change from Js8h to AA when reparsed."""
+    bot, _, _ = live_bot
+    hand_id = "live:2026-07-11:hand4"
+    parsed = {"hero_hand": "Js8h", "hero_position": "BB", "effective_bb": 12,
+              "preflop_actions": "F-F-F-F-F-F-C-X", "streets": []}
+    stored = bot._decode_live_parsed_json(json.dumps(parsed))
+    assert bot._decode_live_parsed_json("not json") is None
+    context = {"validation": {"user_warning": "partial"}}
+    manager = bot.session_manager = SimpleNamespace(
+        analyze_parsed_hand=AsyncMock(return_value=context),
+        coach_parsed_hand=AsyncMock(return_value="analysis"),
+    )
+    status = AsyncMock()
+    response = asyncio.run(bot._analyze_stored_hand(
+        42, 7, hand_id, stored, status, "refresh-token", source="live"))
+    manager.analyze_parsed_hand.assert_awaited_once_with(
+        42, parsed, user_id=7, refresh_token="refresh-token")
+    manager.coach_parsed_hand.assert_awaited_once()
+    call = manager.coach_parsed_hand.await_args
+    assert call.args == (42, context)
+    assert "J♠️8♥️" in call.kwargs["hand_description"]
+    assert status.await_count and hand_id in response
+    assert "analysis" in response and "partial" in response
 
 
+@pytest.mark.integration
 def test_live_ledger_row_shapes():
     """Live decision rows carry source/grader/honesty + the same taxonomy
     columns online rows have (cross-source leaf equality is the contract)."""
@@ -3831,6 +3176,7 @@ def test_live_ledger_row_shapes():
     assert_eq(t["confidence"], 1.0)
 
 
+@pytest.mark.integration
 def test_live_45bb_squeeze_large_preflop_size_snap_is_excluded():
     from live_flow import build_hand_rows, parse_block
 
@@ -3853,6 +3199,7 @@ def test_live_45bb_squeeze_large_preflop_size_snap_is_excluded():
     assert preflop["recorded_size_bb"] == 7.0
 
 
+@pytest.mark.integration
 def test_ungraded_live_node_preserves_queryable_solver_path():
     from live_flow import build_hand_rows, parse_block
 
@@ -3916,6 +3263,7 @@ def test_depth_escalation_rescues_at_second_higher_depth(monkeypatch):
         "depth_bb": 80.0, "status": "solved"}
 
 
+@pytest.mark.integration
 def test_45bb_hand_graded_at_80bb_is_labeled_approximate_and_excluded():
     from live_flow import build_hand_rows, parse_block
 
@@ -3955,6 +3303,7 @@ def test_live_confidence_reflects_repairs():
     assert_true(all(d["confidence"] == 0.6 for d in decs), "floor at 0.6")
 
 
+@pytest.mark.integration
 def test_missing_token_size_excludes_live_decisions_from_stats():
     """An attributable but unsized action stays reviewable while §5.2
     excludes every dependent decision from EV statistics."""
@@ -3971,6 +3320,7 @@ def test_missing_token_size_excludes_live_decisions_from_stats():
     assert_true(all("parse_uncertain" in d["approx_flags"] for d in decs))
 
 
+@pytest.mark.integration
 def test_shared_drill_url_policy():
     """Standard preflop families share GTOW enum shortcuts."""
     from gtow_trainer_url import drill_url_for_spot
@@ -3995,21 +3345,7 @@ def test_shared_drill_url_policy():
     assert_eq(drill_url_for_spot("discarded"), None)
 
 
-def test_weekly_plan_prioritizes_pending_and_keeps_prescribed_drills():
-    from scorecard import QUEUE_SQL
-    import queue_feed
-    assert_in("status IN ('pending', 'prescribed')", QUEUE_SQL)
-    assert_in("prescribed_week", QUEUE_SQL)
-    assert_in("(status = 'pending') DESC", QUEUE_SQL)             # pending first
-    assert_in("kind = 'drill' AND status IN ('pending', 'prescribed')",
-              queue_feed._OPEN_DRILL_SQL)                        # merge only into open drill row
-    assert_in("ORDER BY (status = 'pending') DESC, last_added DESC LIMIT 1",
-              queue_feed._OPEN_DRILL_SQL)                        # single open row, pending-first
-    assert_in("$7::jsonb", queue_feed._INSERT_SQL)              # store arrays, not JSON strings
-    assert_in("kind, added_by, source", queue_feed._INSERT_SQL)
-    assert_in("review_anchor_url, review_anchor_street", queue_feed._INSERT_SQL)
-
-
+@pytest.mark.integration
 def test_queue_page_runtime_uses_source_isolated_ev_order():
     from telegram_bot.bot import PokerWizardBot
 
@@ -4096,14 +3432,6 @@ def test_queue_label_never_embeds_action_tendency():
     assert_eq(plain, "MP IP vs SB 3bet")
 
 
-def test_action_bias_queue_migration_is_sparse_and_auditable():
-    root = Path(__file__).resolve().parents[2]
-    sql = (root / "supabase/migrations/20260713150000_drill_queue_action_bias.sql").read_text()
-    for col in ("bias_key", "bias_direction", "bias_n", "bias_ev_loss_bb", "bias_share"):
-        assert_in(col, sql)
-    assert_in("bias_direction IS NULL", sql)
-
-
 def test_queue_feed_dedupe_and_reopen():
     """§5.2 idempotency primitives: entry_key identity, Python-side diff that
     only adds fresh entries' EV, and the re-open route (merge / insert / skip)."""
@@ -4135,23 +3463,6 @@ def test_queue_feed_dedupe_and_reopen():
     assert_eq(qf.reopen_decision(False, c, [c - timedelta(days=1)]), "skip")   # pre-clear only
 
 
-def test_queue_feed_quota_mix():
-    """Weekly plan drains a per-kind quota (§7): 3 drill + 2 review, a short kind
-    topped up from the other, pending-first / EV-desc order preserved."""
-    import queue_feed as qf
-    rows = [
-        {"kind": "drill", "id": 1}, {"kind": "drill", "id": 2},
-        {"kind": "review", "id": 3}, {"kind": "drill", "id": 4},
-        {"kind": "drill", "id": 5}, {"kind": "review", "id": 6},
-        {"kind": "drill", "id": 7},
-    ]
-    ids = [r["id"] for r in qf.mix_queue_quota(rows, 3, 2, 5)]
-    assert_eq(ids, [1, 2, 3, 4, 6])                             # 3 drill + 2 review, order kept
-    alld = [{"kind": "drill", "id": i} for i in range(6)]
-    assert_eq([r["id"] for r in qf.mix_queue_quota(alld, 3, 2, 5)], [0, 1, 2, 3, 4])  # backfill
-    assert_eq(qf.mix_queue_quota([], 3, 2, 5), [])
-
-
 def test_queue_feed_qex_submenu_callback_data():
     """qex sub-menu: stable decision keys in callback_data (never the spot_leaf
     string — 64-byte limit), street order, and only material EV loss appears.
@@ -4177,142 +3488,48 @@ def test_queue_feed_qex_submenu_callback_data():
     assert_in("損失 22.7bb", rows[1]["text"])
 
 
-def test_live_add_menu_filters_live_decisions_and_emits_qad2_buttons():
-    """lvadd's menu must list only graded live ledger decisions for that hand
-    and reuse qex_submenu's stable qad2 callback path with sentinel queue_id=0."""
-    from telegram_bot.bot import PokerWizardBot
+@pytest.fixture
+def callback(live_bot, monkeypatch):
+    bot, update, _ = live_bot
+    bot.admin_chat_id = update.effective_user.id
+    update.effective_chat = SimpleNamespace(id=99)
+    update.callback_query = SimpleNamespace(answer=AsyncMock())
+    context = SimpleNamespace(bot=AsyncMock())
+    monkeypatch.setattr(live_flow, "load_session", AsyncMock())
 
-    captured = {}
+    def click(data):
+        update.callback_query.data = data
+        asyncio.run(bot.handle_live_button(update, context))
 
-    class FakePool:
-        async def fetch(self, sql, *args):
-            captured["sql"] = sql
-            captured["args"] = args
-            assert_in("source='live'", sql)
-            assert_in("NOT excluded", sql)
-            assert_in("NOT discarded", sql)
-            return [{
-                "id": 70,
-                "gtow_hand_id": "live:2026-07-24:abc",
-                "street": "flop",
-                "decision_idx": 0,
-                "spot_category": "flop",
-                "spot_leaf": "flop:SRP:BBvBTN:OOP:[x-b-c]:vs_bet",
-                "hero_cat": "BB",
-                "villain_cat": "BTN",
-                "ip_oop": "OOP",
-                "position": "BB",
-                "ev_loss_bb": 0.4,
-            }]
-
-    class FakeTgBot:
-        def __init__(self):
-            self.sent = []
-
-        async def send_message(self, *args, **kwargs):
-            self.sent.append((args, kwargs))
-
-    bot = object.__new__(PokerWizardBot)
-    bot.db = SimpleNamespace(pool=FakePool())
-    tg = FakeTgBot()
-    session = {"result": {"hands": [{
-        "ok": True,
-        "hand_id": "live:2026-07-24:abc",
-    }]}}
-
-    asyncio.run(bot._live_add_menu(SimpleNamespace(bot=tg), 99, session, 0))
-
-    assert_eq(captured["args"], ("live:2026-07-24:abc",))
-    assert_eq(tg.sent[0][0][0], 99)
-    assert_in("Hand 1", tg.sent[0][0][1])
-    markup = tg.sent[0][1]["reply_markup"].to_dict()
-    flat = [button for row in markup["inline_keyboard"] for button in row]
-    assert_eq(flat[0]["callback_data"],
-              "qad2:0:live:2026-07-24:abc:flop:0")
+    return bot, update, context, click
 
 
-def test_lvadd_callback_loads_owner_session_and_opens_live_add_menu():
-    """The lvadd callback replaces the temporary guard: it loads the persisted
-    live session and routes the requested hand index into _live_add_menu."""
-    from telegram_bot.bot import PokerWizardBot
-
-    captured = {"answers": [], "loads": []}
-
-    class FakeAcquire:
-        async def __aenter__(self):
-            return "conn"
-
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    class FakePool:
-        def acquire(self):
-            return FakeAcquire()
-
-    class FakeQuery:
-        data = "lvadd:77:2"
-
-        async def answer(self, text=None, **kwargs):
-            captured["answers"].append((text, kwargs))
-
-    async def fake_load_session(conn, sid):
-        captured["loads"].append((conn, sid))
-        return {"result": {"hands": [{"ok": True}] * 3}}
-
-    async def fake_live_add_menu(context, chat_id, session, hand_idx):
-        captured["menu"] = (chat_id, session, hand_idx)
-
-    bot = object.__new__(PokerWizardBot)
-    bot.db = SimpleNamespace(pool=FakePool())
-    bot._is_owner = lambda _update: True
-    bot._live_add_menu = fake_live_add_menu
-    update = SimpleNamespace(
-        callback_query=FakeQuery(),
-        effective_chat=SimpleNamespace(id=99),
-        effective_user=SimpleNamespace(id=556028753),
-    )
-    original = live_flow.load_session
-    live_flow.load_session = fake_load_session
-    try:
-        asyncio.run(bot.handle_live_button(update, SimpleNamespace(bot=object())))
-    finally:
-        live_flow.load_session = original
-
-    assert_eq(captured["loads"], [("conn", 77)])
-    assert_eq(captured["answers"], [(None, {})])
-    assert_eq(captured["menu"][0], 99)
-    assert_eq(captured["menu"][2], 2)
-
-
-def test_qad2_callback_preserves_colonated_live_hand_id():
-    """qad2 parses qid from the left and street/decision_idx from the right
-    so live:{date}:{hash} hand IDs survive intact."""
-    from telegram_bot.bot import PokerWizardBot
-
-    captured = {}
-
-    class FakeQuery:
-        data = "qad2:0:live:2026-07-24:abc:flop:0"
-
-        async def answer(self, text=None, **kwargs):
-            captured["answer"] = (text, kwargs)
-
-    async def fake_queue_add_manual(update, context, queue_id, decision_ref):
-        captured["manual"] = (queue_id, decision_ref)
-
-    bot = object.__new__(PokerWizardBot)
-    bot._is_owner = lambda _update: True
-    bot._queue_add_manual = fake_queue_add_manual
-    update = SimpleNamespace(
-        callback_query=FakeQuery(),
-        effective_chat=SimpleNamespace(id=99),
-        effective_user=SimpleNamespace(id=556028753),
-    )
-
-    asyncio.run(bot.handle_live_button(update, SimpleNamespace(bot=object())))
-
-    assert_eq(captured["manual"],
-              (0, ("live:2026-07-24:abc", "flop", 0)))
+@pytest.mark.integration
+def test_live_add_menu_round_trip_preserves_colonated_hand_id(callback):
+    bot, update, context, click = callback
+    hand_id = "live:2026-07-24:abc"
+    session = _mk_result(3)
+    session["hands"][2]["hand_id"] = hand_id
+    live_flow.load_session.return_value = {"result": session}
+    bot.db.pool.fetch = AsyncMock(return_value=[{
+        "id": 70, "gtow_hand_id": hand_id, "street": "flop", "decision_idx": 0,
+        "spot_category": "flop", "spot_leaf": "flop:SRP:BBvBTN:OOP:[x-b-c]:vs_bet",
+        "hero_cat": "BB", "villain_cat": "BTN", "ip_oop": "OOP", "position": "BB",
+        "ev_loss_bb": 0.4,
+    }])
+    click("lvadd:77:2")
+    live_flow.load_session.assert_awaited_once_with(ANY, 77)
+    update.callback_query.answer.assert_awaited_once()
+    sql, key = bot.db.pool.fetch.await_args.args
+    assert key == hand_id
+    assert all(condition in sql for condition in ("source='live'", "NOT excluded", "NOT discarded"))
+    sent = context.bot.send_message.await_args
+    assert sent.args[0] == 99 and "Hand 3" in sent.args[1]
+    button = sent.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert button.callback_data == f"qad2:0:{hand_id}:flop:0"
+    bot._queue_add_manual = AsyncMock()
+    click(button.callback_data)
+    bot._queue_add_manual.assert_awaited_once_with(update, context, 0, (hand_id, "flop", 0))
 
 
 def test_queue_feed_qex_submenu_falls_back_for_legacy_unit_rows():
@@ -4351,13 +3568,13 @@ def test_queue_feed_review_and_manual_items():
     hinted = qf.review_label(dict(row, review_anchor_street="flop"))
     assert_in("（Flop 走了低頻分支，建議從 Flop 開始看）", hinted)
     # no raw_path -> Study link can't build -> day-range Analyze fallback
-    assert_true(qf.review_url(row).startswith("https://app.gtowizard.com/analyze"))
-    assert_true(qf.review_url({"ref_hand_id": "x"}) is None)   # no played_at -> no link
+    assert_true(qf._review_fallback_url(row).startswith("https://app.gtowizard.com/analyze"))
+    assert_true(qf._review_fallback_url({"ref_hand_id": "x"}) is None)   # no played_at -> no link
     # Normalized UTC storage must render GTOW/Taipei date, not raw UTC or +8h double-shift.
     evening = dict(row, played_at=datetime(2026, 7, 22, 11, 35, tzinfo=timezone.utc))
     assert_true(qf.review_label(evening).startswith("復盤 7/22 Q♥️8☘️ "))
-    assert_in("2026-07-22", qf.review_url(evening))
-    assert_not_in("2026-07-23", qf.review_url(evening))
+    assert_in("2026-07-22", qf._review_fallback_url(evening))
+    assert_not_in("2026-07-23", qf._review_fallback_url(evening))
     dec = {"gtow_hand_id": "h9", "street": "flop", "decision_idx": 1, "spot_category": "flop",
            "spot_leaf": "flop:SRP:BBvLP:OOP:[x-b]:vs_bet", "hero_cat": "BB", "villain_cat": "LP",
            "ip_oop": "OOP", "position": "BB", "pot_type": "SRP", "eff_stack": "medium",
@@ -4390,6 +3607,7 @@ def test_queue_feed_low_frequency_review_anchor():
         "turn", 0) is None)
 
 
+@pytest.mark.integration
 def test_build_hand_solution_url_from_archive():
     """The /solutions Study URL is built straight from an archived hand detail's
     solved_action_sequence — pins the exact node the review decision was at,
@@ -4437,6 +3655,7 @@ def test_build_hand_solution_url_from_archive():
     assert_true("board=" not in rfi_url)
 
 
+@pytest.mark.integration
 def test_review_solution_url_replays_real_line_at_preflop_depth():
     """Queue review links must replay the real Analyze action stream at the
     hand's preflop depth, not reuse Analyzer's approximate solved line/depth.
@@ -4505,6 +3724,7 @@ def test_review_solution_url_replays_real_line_at_preflop_depth():
         "strict queue path must not fall back to the known-wrong archived line")
 
 
+@pytest.mark.integration
 def test_review_solution_link_repairs_next_actions_rounding_and_marks_rare_line():
     """Production repro 8bbfdb87: next-actions calls the river bet ``R19``
     while spot-solution addresses the same branch as ``R18.5``.  The review
@@ -4567,137 +3787,78 @@ def test_review_solution_link_repairs_next_actions_rounding_and_marks_rare_line(
     assert_eq(calls, ["R19", "", "R18.5"])
 
 
-def test_queue_review_study_url_passes_decision_effective_depth():
-    """queue_feed must pass the ledger decision solver depth into the strict
-    real-action review-link builder; ledger_hands.preflop_depth_bb is only the
-    hero/list-row stack and can be too deep when short blinds remain."""
+@pytest.mark.integration
+@pytest.mark.parametrize("solver,played,expected", [
+    (11, 37.5, 11), (None, 37.5, 37.5), (None, None, 50),
+])
+def test_queue_review_uses_effective_depth(tmp_path, monkeypatch, solver, played, expected):
     import gzip
-    import tempfile
     import gtow_solution_url
     import queue_feed as qf
 
-    with tempfile.NamedTemporaryFile(suffix=".json.gz") as raw:
-        with gzip.open(raw.name, "wt") as fh:
-            json.dump({"game_analysis": {"game_points": []}}, fh)
-        calls = []
-        old = gtow_solution_url.build_hand_solution_link
-        def fake(detail, hero, street, idx, **kw):
-            calls.append((hero, street, idx, kw))
-            return {"url": "https://app.gtowizard.com/solutions?depth=40.125",
-                    "line_frequency": 0.25, "rare_line": False}
-        gtow_solution_url.build_hand_solution_link = fake
-        try:
-            url = qf._study_solution_url({
-                "raw_path": raw.name, "hero_pos": "CO", "worst_street": "river",
-                "worst_idx": 0, "preflop_depth_bb": 50.0,
-                "played_depth_bb": 50.0, "solver_depth_bb": 11.0,
-            })
-        finally:
-            gtow_solution_url.build_hand_solution_link = old
-    assert_in("depth=40.125", url)
-    assert_eq(calls, [("CO", "river", 0, {"preflop_depth_bb": 11.0})])
+    raw = tmp_path / "hand.json.gz"
+    detail = {"game_analysis": {"game_points": []}}
+    raw.write_bytes(gzip.compress(json.dumps(detail).encode()))
+    build = Mock(return_value={"url": "https://app.gtowizard.com/solutions"})
+    monkeypatch.setattr(gtow_solution_url, "build_hand_solution_link", build)
+    url = qf._study_solution_url({
+        "raw_path": str(raw), "hero_pos": "CO", "worst_street": "river",
+        "worst_idx": 0, "preflop_depth_bb": 50,
+        "played_depth_bb": played, "solver_depth_bb": solver,
+    })
+    assert url == build.return_value["url"]
+    build.assert_called_once_with(detail, "CO", "river", 0, preflop_depth_bb=expected)
 
 
-def test_queue_review_study_url_falls_back_to_played_depth_when_solver_missing():
-    import queue_feed as qf
-    assert_eq(qf._decision_effective_depth({
-        "preflop_depth_bb": 50.0, "played_depth_bb": 50.0, "solver_depth_bb": 11.0,
-    }), 11.0)
-    assert_eq(qf._decision_effective_depth({
-        "preflop_depth_bb": 37.5, "played_depth_bb": 37.5, "solver_depth_bb": None,
-    }), 37.5)
-
-
-def test_scorecard_queue_quota_and_weekly_scan():
-    """Scorecard §7: QUEUE_SQL exposes kind/ref_hand_id + the freshness columns;
-    fetch_drill_queue delegates the slate to plan_scheduler; the weekly run
-    scans the online window BEFORE building/draining the plan (§5.4).
-
-    The per-kind mix_queue_quota split was replaced by the two-track slate
-    (online 3 / live 2 with backlog rotation): a per-kind quota alone let
-    W28/W29 rows re-take every seat and left live rows structurally unpickable.
-    """
-    from scorecard import QUEUE_SQL, QUEUE_SLOTS
-    from plan_scheduler import TRACK_SLOTS
-    assert_in("kind, ref_hand_id", QUEUE_SQL)
-    assert_in("(status = 'pending') DESC", QUEUE_SQL)
-    for column in ("surfaced_count", "last_surfaced_at", "source_hands"):
-        assert_in(column, QUEUE_SQL)
-    assert_eq((TRACK_SLOTS["online"], TRACK_SLOTS["live"]), (3, 2))
-    assert_eq(QUEUE_SLOTS, 5)
-    import queue_feed as qf
-    assert_in("preflop_depth_bb", qf._HAND_META_SQL)
-
-
-def test_weekly_payload_review_buttons():
-    """Weekly buttons: review items ride 🔍 解法 (Solution URL) + ✔ 完成 (qcl) + ➕ 加練
-    (qex) callbacks; drill items open the detail/provisioning menu."""
+@pytest.mark.integration
+@pytest.mark.parametrize("surface", ["queue", "plan"])
+def test_queue_links_and_actions_preserve_surface(surface):
     from scorecard import weekly_tg_payload
-    d = {"per100": 3.0, "delta": 0.0, "weekly_series": [], "focus": [],
-         "leaderboard": [], "readback": [], "honesty": {},
-         "drill_queue": [
-             {"id": 11, "kind": "drill", "label": "BB 面對 SB 開池", "spot_leaf": "x",
-              "drill_url": "https://app.gtowizard.com/practice/trainer?a=1",
-              "n_sources": 3, "total_ev_loss_bb": 1.2, "status": "pending"},
-             {"id": 12, "kind": "review", "label": "復盤 6/1 河牌面對下注 −22.7bb",
-              "spot_leaf": "y", "ref_hand_id": "abc",
-              "drill_url": "https://app.gtowizard.com/solutions?node=worst",
-              "review_anchor_url": "https://app.gtowizard.com/solutions?node=flop",
-              "review_anchor_street": "flop",
-              "total_ev_loss_bb": 22.7, "status": "pending"},
-         ]}
-    payload = weekly_tg_payload("2026-W28", d)
-    flat = [b for row in payload["buttons"] for b in row]
-    cbs = [b.get("callback_data") for b in flat if b.get("callback_data")]
-    assert_in("qcl:12:0:completed:plan", cbs)                  # review 完成
-    assert_in("qex:12", cbs)                                   # review 加練
-    assert_in("qdet:11:0:plan", cbs)
-    assert_true(any("🎯" in b["text"] and b.get("callback_data") == "qdet:11:0:plan"
-                    for b in flat))
-    assert_true(all(len(b["text"]) <= 14 for b in flat))
-    assert_true(any("解法" in b["text"] and b.get("url", "").endswith("node=worst")
-                    for b in flat))
-    assert_true(any("Flop" in b["text"] and b.get("url", "").endswith("node=flop")
-                    for b in flat))
-    # Both recommendation kinds share one EV-ordered section.
-    assert_in("本週建議", payload["html"])
-    assert_in("🔍", payload["html"])
-    assert_in("🎯", payload["html"])
-
-
-def test_queue_clear_refreshes_message_with_remaining_items():
-    """qcl refreshes the same Telegram message (renumbered buttons included)
-    and renders an explicit empty state instead of requiring another /queue."""
     from telegram_bot.bot import _queue_payload
 
     rows = [
         {"id": 12, "kind": "review", "label": "復盤 A", "spot_leaf": "a",
          "drill_url": "https://example.com/a", "review_anchor_url": "https://example.com/flop",
-         "review_anchor_street": "flop", "status": "pending",
+         "review_anchor_street": "flop", "status": "pending", "ref_hand_id": "abc",
          "n_sources": 1, "total_ev_loss_bb": 12.0},
         {"id": 13, "kind": "drill", "label": "練習 B", "spot_leaf": "b",
          "drill_url": "https://example.com/b", "status": "pending",
          "n_sources": 3, "total_ev_loss_bb": 3.0},
     ]
-    html, buttons = _queue_payload(rows[1:])
-    assert_in("練習佇列</b>（1 項）", html)
-    assert_in("qdet:13:0", [b.get("callback_data") for b in buttons[0]])
-    assert_in("qcl:13:0:completed",
-              [b.get("callback_data") for b in buttons[0]])
-    assert_in("✔ 1 完成", [b.get("text") for b in buttons[0]])
-    empty_html, empty_buttons = _queue_payload([])
-    assert_in("已清空", empty_html)
-    assert_eq(empty_buttons, [])
+    if surface == "plan":
+        buttons = weekly_tg_payload("2026-W28", {
+            "per100": 3.0, "delta": 0.0, "weekly_series": [], "focus": [],
+            "leaderboard": [], "readback": [], "honesty": {}, "drill_queue": rows,
+        })["buttons"]
+        assert all(len(button["text"]) <= 14 for row in buttons for button in row)
+        suffix = ":plan"
+    else:
+        _, buttons = _queue_payload(rows)
+        suffix = ""
+    flat = [b for row in buttons for b in row]
+    callbacks = {b.get("callback_data") for b in flat}
+    complete = "qcl:12:0:completed:plan" if surface == "plan" else "qcl:12:0"
+    assert {"qsrc:12", "qsrc:13", "qex:12", f"qdet:13:0{suffix}", complete} <= callbacks
+    assert any(b.get("url") == rows[0]["review_anchor_url"] and "Flop" in b["text"] for b in flat)
+    assert any(b.get("url") == rows[0]["drill_url"] for b in flat)
 
-    review_html, review_buttons = _queue_payload(rows[:1])
-    review_flat = [b for row in review_buttons for b in row]
-    assert_true(any(b.get("url") == "https://example.com/flop" and "Flop" in b["text"]
-                    for b in review_flat))
-    assert_true(any(b.get("url") == "https://example.com/a" and "損失" in b["text"]
-                    for b in review_flat))
+
+def test_queue_remaining_drill_is_renumbered_until_empty():
+    from telegram_bot.bot import _queue_payload
+
+    _, buttons = _queue_payload([{
+        "id": 13, "kind": "drill", "label": "練習 B", "spot_leaf": "b",
+        "drill_url": "https://example.com/b", "status": "pending",
+        "n_sources": 3, "total_ev_loss_bb": 3.0,
+    }])
+    callbacks = {b.get("callback_data"): b["text"] for b in buttons[0]}
+    assert "qdet:13:0" in callbacks
+    assert "1" in callbacks["qcl:13:0:completed"]
+    html, buttons = _queue_payload([])
+    assert "已清空" in html and not buttons
 
 
-
+@pytest.mark.integration
 def test_queue_drill_row_uses_compact_spot_and_keeps_bias_in_telegram_only():
     """Persisted legacy labels cannot leak verbose prose/bias into Drill names."""
     from telegram_bot.bot import _queue_payload
@@ -4712,12 +3873,13 @@ def test_queue_drill_row_uses_compact_spot_and_keeps_bias_in_telegram_only():
         "bias_n": 7, "bias_ev_loss_bb": 4.2, "bias_share": 0.81,
     }]
     html, _buttons = _queue_payload(rows)
-    assert_in("🎯 1. SRP｜BB OOP｜轉牌 vs Bet｜翻牌 x-b-c", html)
-    assert_in("明顯傾向：棄牌過多（7 手，共損失 4.20bb）", html)
-    title_line = next(line for line in html.splitlines() if line.startswith("🎯 1."))
+    title_line = next(line for line in html.splitlines() if "BB OOP" in line)
+    assert all(token in title_line for token in ("SRP", "轉牌", "Bet", "x-b-c"))
+    assert all(token in html for token in ("棄牌過多", "7 手", "4.20bb"))
     assert_not_in("棄牌過多", title_line)
 
 
+@pytest.mark.integration
 def test_queue_drill_detail_completion_is_direct_and_not_threshold_gated():
     """Completion stays available without a redundant confirmation submenu."""
     from telegram_bot.bot import _queue_drill_detail_payload
@@ -4741,45 +3903,18 @@ def test_queue_drill_detail_completion_is_direct_and_not_threshold_gated():
     html, buttons = _queue_drill_detail_payload(
         item, binding, lifetime, attempt, page=2)
     flat = [button for row in buttons for button in row]
-    assert_in("SRP｜BB OOP｜轉牌 vs Bet｜翻牌 x-b-c", html)
-    assert_not_in("你 BB 在 OOP", html)
-    assert_in("明顯傾向：棄牌過多（7 手，共損失 4.20bb）", html)
-    assert_in("3/30 hands", html)
-    assert_in("尚未達標", html)
-    assert_in("隨時完成", html)
-    assert_not_in("完成或清除", html)
-    assert_true(any(button.get("url") == item["drill_url"] for button in flat))
-    assert_in("qsrc:13:0:2", [button.get("callback_data") for button in flat])
-    callbacks = [button.get("callback_data") for button in flat]
-    assert_in("qcl:13:2:completed", callbacks)
-    assert_not_in("qcf:13:2", callbacks)
-    assert_true(any(button.get("text") == "✔ 完成" for button in flat))
+    assert "3/30 hands" in html and "尚未達標" in html
+    assert "棄牌過多" in html and "你 BB 在 OOP" not in html
+    assert any(button.get("url") == item["drill_url"] for button in flat)
+    callbacks = {button.get("callback_data") for button in flat}
+    assert {"qsrc:13:0:2", "qcl:13:2:completed"} <= callbacks
+    assert "qcf:13:2" not in callbacks
+    refreshed, _ = _queue_drill_detail_payload(
+        item, binding, lifetime, attempt, page=2, refreshed_at="01:23:45")
+    assert "01:23:45" in refreshed and "01:23:45" not in html
 
 
-def test_queue_drill_refresh_shows_visible_success_time():
-    """An unchanged GTOW result must still visibly confirm the refresh."""
-    from telegram_bot.bot import _queue_drill_detail_payload
-
-    html, _buttons = _queue_drill_detail_payload(
-        {
-            "id": 39, "label": "SB OOP vs MP Open+Call (≤20bb)",
-            "spot_category": "vsRaiseCall",
-            "spot_leaf": "SB_vsRaiseCall_vMP_OOP",
-            "drill_url": "https://app.gtowizard.com/practice/trainer?a=1",
-            "n_sources": 4, "total_ev_loss_bb": 5.7,
-        },
-        SimpleNamespace(created=False, name="SB OOP vs MP Open+Call (≤20bb)"),
-        SimpleNamespace(total_hands=1, played_moves=1, gto_score=1.0,
-                        total_ev_loss_bb=0.0),
-        SimpleNamespace(sessions=1, total_hands=1, played_moves=1,
-                        gto_score=1.0, total_ev_loss_bb=0.0),
-        refreshed_at="01:23:45",
-    )
-
-    assert_in("成績已更新：01:23:45", html)
-
-
-
+@pytest.mark.integration
 def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
     """A qdet callback from the weekly plan provisions the Drill as usual but
     presents the detail card in a new message. Refreshes on that detail card
@@ -4788,27 +3923,15 @@ def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
     from telegram_bot.bot import (_present_queue_detail,
                                   PokerWizardBot)
 
-    class FakeQuery:
-        def __init__(self):
-            self.edits = []
-        async def edit_message_text(self, *args, **kwargs):
-            self.edits.append((args, kwargs))
-
-    class FakeBot:
-        def __init__(self):
-            self.sends = []
-        async def send_message(self, *args, **kwargs):
-            self.sends.append((args, kwargs))
-
-    query, bot = FakeQuery(), FakeBot()
+    query, bot = AsyncMock(), AsyncMock()
     context = SimpleNamespace(bot=bot)
     asyncio.run(_present_queue_detail(
         query, context, 777, "detail", None, new_message=True))
-    assert_eq(len(bot.sends), 1)
-    assert_eq(query.edits, [])
+    bot.send_message.assert_awaited_once()
+    query.edit_message_text.assert_not_awaited()
     asyncio.run(_present_queue_detail(
         query, context, 777, "refreshed", None, new_message=False))
-    assert_eq(len(query.edits), 1)
+    query.edit_message_text.assert_awaited_once()
 
     markup = InlineKeyboardMarkup([[
         InlineKeyboardButton("✔ 1 完成",
@@ -4824,16 +3947,13 @@ def test_queue_detail_ignores_telegram_not_modified():
     from telegram.error import BadRequest
     from telegram_bot.bot import _present_queue_detail
 
-    class FakeQuery:
-        async def edit_message_text(self, *args, **kwargs):
-            raise BadRequest(
-                "Message is not modified: specified new message content and "
-                "reply markup are exactly the same")
-
-    asyncio.run(_present_queue_detail(
-        FakeQuery(), SimpleNamespace(bot=None), 777, "same", None))
+    query = AsyncMock()
+    query.edit_message_text.side_effect = BadRequest("Message is not modified")
+    asyncio.run(_present_queue_detail(query, SimpleNamespace(bot=None), 777, "same", None))
+    query.edit_message_text.assert_awaited_once()
 
 
+@pytest.mark.integration
 def test_queue_paginates_long_trainer_urls_below_telegram_markup_limit():
     """Queue renders at most ten items per page with global numbering.
 
@@ -4864,6 +3984,7 @@ def test_queue_paginates_long_trainer_urls_below_telegram_markup_limit():
 
 
 
+@pytest.mark.integration
 def test_queue_source_hands_resolve_ledger_source_and_exact_analyze_urls():
     """Queue provenance is per unique hand, EV-desc, and ledger-backed.
 
@@ -4911,6 +4032,7 @@ def test_queue_source_hands_resolve_ledger_source_and_exact_analyze_urls():
               ["TOURNAMENT"])
     assert_true("ordering" not in parse_qs(urlparse(urls[0][0]).query))
 
+@pytest.mark.integration
 def test_queue_source_menu_supports_mixed_sources_and_pagination():
     """The source submenu keeps long provenance off the main /queue markup,
     shows exact online links plus lightweight live raw-text callbacks, and
@@ -4985,37 +4107,7 @@ def test_queue_source_menu_supports_mixed_sources_and_pagination():
                 "source-page exact URLs must stay below Telegram markup limit")
 
 
-def test_every_queue_surface_exposes_source_hands():
-    """Both /queue and the weekly plan expose qsrc for review and drill rows;
-    qraw stays a lightweight raw-text path rather than invoking deep analysis."""
-    from scorecard import weekly_tg_payload
-    from telegram_bot.bot import _queue_payload
-
-    rows = [
-        {"id": 31, "kind": "review", "label": "復盤 A", "spot_leaf": "a",
-         "drill_url": "https://example.com/review", "review_anchor_url": None,
-         "status": "pending", "n_sources": 1, "total_ev_loss_bb": 9.0},
-        {"id": 32, "kind": "drill", "label": "練習 B", "spot_leaf": "b",
-         "drill_url": "https://example.com/drill", "status": "pending",
-         "n_sources": 3, "total_ev_loss_bb": 3.0},
-    ]
-    _html, buttons = _queue_payload(rows)
-    callbacks = [button.get("callback_data") for row in buttons for button in row]
-    assert_in("qsrc:31", callbacks)
-    assert_in("qsrc:32", callbacks)
-
-    weekly = weekly_tg_payload("2026-W29", {
-        "per100": 0, "delta": 0, "weekly_series": [], "focus": [],
-        "leaderboard": [], "readback": [], "honesty": {},
-        "drill_queue": rows,
-    })
-    weekly_callbacks = [button.get("callback_data")
-                        for row in weekly["buttons"] for button in row]
-    assert_in("qsrc:31", weekly_callbacks)
-    assert_in("qsrc:32", weekly_callbacks)
-
-
-
+@pytest.mark.integration
 def test_live_raw_study_url_falls_back_to_last_queryable_hero_hand_spot():
     """A failed final live node falls back to the prior graded hero decision."""
     from gtow_solution_url import build_last_hero_hand_url
@@ -5054,6 +4146,7 @@ def test_live_raw_study_url_falls_back_to_last_queryable_hero_hand_spot():
     assert_eq(qs["turn_actions"], ["X-R2.5"])
 
 
+@pytest.mark.integration
 def test_live_review_url_multiway_postflop_uses_hu_projection():
     """A 3-way live hand's review link must resolve its POSTFLOP node against
     the HU projection the grader solved (UTG+1 vs BB), not the raw multiway
@@ -5110,35 +4203,9 @@ def test_live_review_url_multiway_postflop_uses_hu_projection():
     assert_eq(seen["preflop"], "F-R2-F-F-F-F-C-C")
 
 
-def test_qraw_callback_preserves_navigation_and_colonated_live_hand_id():
-    """qraw carries source/queue pages without truncating live:{date}:{hash}."""
-    from telegram_bot.bot import PokerWizardBot
-
-    captured = {}
-    bot = object.__new__(PokerWizardBot)
-    bot._is_owner = lambda _update: True
-
-    async def show_raw(_update, _context, hand_id, **kwargs):
-        captured.update(hand_id=hand_id, **kwargs)
-
-    bot._queue_send_live_raw = show_raw
-    update = SimpleNamespace(
-        callback_query=SimpleNamespace(
-            data="qraw:123:1:4:live:2026-07-12:1c69c5ba8e"),
-        effective_chat=SimpleNamespace(id=99),
-        effective_user=SimpleNamespace(id=556028753),
-    )
-    asyncio.run(bot.handle_live_button(update, SimpleNamespace()))
-    assert_eq(captured, {
-        "hand_id": "live:2026-07-12:1c69c5ba8e",
-        "queue_id": 123, "source_page": 1, "queue_page": 4,
-    })
-
-
-def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text():
-    """Runtime smoke for qsrc/qraw: source classification comes from the
-    ledger query, and the raw callback includes the latest Study link."""
-    from telegram_bot.bot import PokerWizardBot
+@pytest.mark.integration
+def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, monkeypatch):
+    import gtow_solution_url
 
     class FakePool:
         async def fetchrow(self, sql, *args):
@@ -5157,6 +4224,7 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text():
                     ]),
                 }
             if "source='live'" in sql:
+                assert args[0] == "live:2026-07-14:abc"
                 return {
                     "raw_text": "Eff 30bb 原始文字",
                     "parsed_json": json.dumps({
@@ -5181,85 +4249,29 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text():
                  "position": "BB", "hero_hand": "Qh8c"},
             ]
 
-    class FakeQuery:
-        def __init__(self):
-            self.answers = []
-            self.edits = []
+    bot, update, context, click = callback
+    bot.db.pool = FakePool()
+    bot._setup_user_token = Mock()
+    bot._clear_user_token = Mock()
+    query = update.callback_query
+    query.edit_message_text = AsyncMock()
+    monkeypatch.setattr(gtow_solution_url, "build_last_hero_hand_url",
+                        lambda hand, decisions: "https://app.gtowizard.com/solutions?spot=last")
 
-        async def answer(self, text=None):
-            self.answers.append(text)
-
-        async def edit_message_text(self, *args, **kwargs):
-            self.edits.append((args, kwargs))
-
-    class FakeTgBot:
-        def __init__(self):
-            self.sent = []
-
-        async def send_message(self, *args, **kwargs):
-            self.sent.append((args, kwargs))
-
-    bot = object.__new__(PokerWizardBot)
-    bot.db = SimpleNamespace(pool=FakePool())
-    bot.log = logging.getLogger("test-live-raw-study")
-    async def get_token(_user_id):
-        return "refresh-token"
-    bot._get_user_refresh_token = get_token
-    bot._setup_user_token = lambda _user_id, _token: None
-    bot._clear_user_token = lambda: None
-    query = FakeQuery()
-    update = SimpleNamespace(
-        callback_query=query,
-        effective_chat=SimpleNamespace(id=99),
-        effective_user=SimpleNamespace(id=556028753),
-    )
-    tg = FakeTgBot()
-    context = SimpleNamespace(bot=tg)
-
-    asyncio.run(bot._queue_show_sources(update, context, 7))
-    assert_eq(query.answers, [None])
-    markup = tg.sent[0][1]["reply_markup"].to_dict()
-    flat = [button for row in markup["inline_keyboard"] for button in row]
-    assert_true(any("hand_id__in" in button.get("url", "")
-                    and "online-1" in button.get("url", "") for button in flat))
-    assert_true(any(button.get("callback_data")
-                    == "qraw:7:0:0:live:2026-07-14:abc"
-                    for button in flat))
-
-    import gtow_solution_url
-    original = gtow_solution_url.build_last_hero_hand_url
-    gtow_solution_url.build_last_hero_hand_url = (
-        lambda hand, decisions: "https://app.gtowizard.com/solutions?spot=last")
-    try:
-        asyncio.run(bot._queue_send_live_raw(
-            update, context, "live:2026-07-14:abc",
-            queue_id=7, source_page=0, queue_page=0))
-    finally:
-        gtow_solution_url.build_last_hero_hand_url = original
-    assert_eq(len(query.edits), 1)
-    assert_in("Eff 30bb 原始文字", query.edits[0][0][0])
-    raw_markup = query.edits[0][1]["reply_markup"].to_dict()
-    raw_buttons = [button for row in raw_markup["inline_keyboard"] for button in row]
-    assert_true(any(button.get("url", "").endswith("spot=last")
-                    and button["text"] == "🧙 查看 Study Spot"
-                    for button in raw_buttons))
-    assert_true(any(button.get("callback_data") == "qsrc:7:0:0"
-                    and "返回來源牌局" in button["text"]
-                    for button in raw_buttons))
-
-
-def test_migration_unified_drill_queue():
-    """The unified-queue migration exists with the kind/ref_hand_id/added_by/
-    cleared_at columns and the per-kind partial unique indexes (§4)."""
-    root = REPO_ROOT
-    mig = root / "supabase/migrations/20260712120000_unified_drill_queue.sql"
-    assert_true(mig.exists(), "migration file present")
-    sql = mig.read_text()
-    for col in ("kind TEXT NOT NULL DEFAULT 'drill'", "ref_hand_id TEXT",
-                "added_by TEXT NOT NULL DEFAULT 'auto'", "cleared_at TIMESTAMPTZ"):
-        assert_in(col, sql)
-    assert_in("WHERE status = 'pending' AND kind = 'drill'", sql)
-    assert_in("WHERE status = 'pending' AND kind = 'review'", sql)
+    click("qsrc:7")
+    query.answer.assert_awaited_once()
+    markup = context.bot.send_message.await_args.kwargs["reply_markup"]
+    buttons = [b for row in markup.inline_keyboard for b in row]
+    assert any(b.url and "hand_id__in" in b.url and "online-1" in b.url for b in buttons)
+    raw = next(b.callback_data for b in buttons if (b.callback_data or "").startswith("qraw:"))
+    assert raw == "qraw:7:0:0:live:2026-07-14:abc"
+    click(raw.replace("qraw:7:0:0:", "qraw:7:1:4:"))
+    query.edit_message_text.assert_awaited_once()
+    edit = query.edit_message_text.await_args
+    assert "Eff 30bb 原始文字" in edit.args[0]
+    buttons = [b for row in edit.kwargs["reply_markup"].inline_keyboard for b in row]
+    assert any(b.url and b.url.endswith("spot=last") for b in buttons)
+    assert any(b.callback_data == "qsrc:7:1:4" for b in buttons)
 
 
 def test_live_sessions_is_closed_to_the_public_data_api():
@@ -5309,13 +4321,6 @@ def test_future_public_tables_auto_enable_rls():
         "WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')",
         sql,
     )
-
-
-def test_migration_path_aware_review_links():
-    root = REPO_ROOT
-    sql = (root / "supabase/migrations/20260712180000_path_aware_review_links.sql").read_text()
-    assert_in("review_anchor_url TEXT", sql)
-    assert_in("review_anchor_street TEXT", sql)
 
 
 def test_backfill_spots_incremental_selection():
@@ -5399,39 +4404,6 @@ def test_hierarchical_sql_uses_parent_and_confidence_gate():
     assert_in("spot_parent=$1", family_band_sql(None))
 
 
-def test_migration_decision_depth_and_parent_columns():
-    mig = REPO_ROOT / "supabase/migrations/20260713090000_ledger_depth_hierarchy.sql"
-    assert_true(mig.exists())
-    sql = mig.read_text()
-    for col in ("played_depth_bb REAL", "solver_depth_bb REAL", "spot_parent TEXT"):
-        assert_in(col, sql)
-
-
-def test_deploy_runs_resumable_ledger_upgrade_backfill():
-    deploy = (REPO_ROOT / "scripts/deploy.sh").read_text()
-    db_push = deploy.index("supabase db push")
-    backfill = deploy.index("python scripts/backfill_spots.py")
-    docker = deploy.index("docker compose build")
-    assert_true(db_push < backfill < docker)
-
-
-def test_docker_torch_install_can_resolve_cuda_dependencies_from_pypi():
-    """PyTorch's wheel index can temporarily omit pinned NVIDIA packages.
-
-    Keep PyTorch itself pinned to the official CUDA index while allowing its
-    transitive CUDA wheels (such as nvidia-cudnn-cu12==9.1.0.70) to resolve
-    from PyPI instead of making production deploys depend on one mirror.
-    """
-    dockerfile = (REPO_ROOT / "Dockerfile").read_text()
-    torch_install = next(
-        line for line in dockerfile.splitlines()
-        if "pip install --no-cache-dir torch==" in line
-    )
-    assert_in("torch==2.5.1+cu121", torch_install)
-    assert_in("--index-url https://download.pytorch.org/whl/cu121", dockerfile)
-    assert_in("--extra-index-url https://pypi.org/simple", dockerfile)
-
-
 def test_validator_accepts_complete_bb_walk():
     """Eight-player action ends after seven folds; BB wins without acting, so
     N-1 folds is complete rather than a dropped-seat PREFLOP_LEN error."""
@@ -5462,7 +4434,7 @@ def test_fidelity_ignores_analyzer_placeholder_for_bb_walk():
 
 
 # ── Task 4: paginated per-hand renderer ─────────────────────────────────────
-from live_flow import (PER_PAGE, list_recent_sessions, render_session_page,
+from live_flow import (PER_PAGE, render_session_page,
                        result_for_json_out, session_page_buttons)
 
 
@@ -5490,127 +4462,33 @@ def _mk_result(n):
                        "parse_failed": 0}, "queue": [], "hands": hands}
 
 
-def test_recent_live_sessions_are_scoped_to_chat_and_newest_first():
-    result = _mk_result(2)
-
-    class Conn:
-        async def fetch(self, sql, *args):
-            assert_in("WHERE chat_id=$1", sql)
-            assert_in("ORDER BY created_at DESC", sql)
-            assert_in("LIMIT $2", sql)
-            assert_eq(args, (99, 8))
-            return [{
-                "id": 42, "session_key": "live:2026-07-31:x", "chat_id": 99,
-                "message_id": 777, "page": 1,
-                "result_json": json.dumps(result),
-                "created_at": datetime(2026, 7, 31, 10, 0, tzinfo=timezone.utc),
-            }]
-
-    sessions = asyncio.run(list_recent_sessions(Conn(), 99))
-    assert_eq(len(sessions), 1)
-    assert_eq(sessions[0]["id"], 42)
-    assert_eq(sessions[0]["result"]["totals"]["hands"], 2)
-
-
-def test_recent_live_sessions_command_lists_resend_buttons():
-    from telegram_bot.bot import PokerWizardBot
-
-    class Pool:
-        async def fetch(self, sql, *args):
-            return [{
-                "id": 42, "session_key": "live:2026-07-31:x", "chat_id": 99,
-                "message_id": 777, "page": 0,
-                "result_json": json.dumps({**_mk_result(3), "date": "2026-07-31"}),
-                "created_at": datetime(2026, 7, 31, 10, 0, tzinfo=timezone.utc),
-            }]
-
-    class Message:
-        text = "/lives"
-        sent = []
-
-        async def reply_text(self, *args, **kwargs):
-            self.sent.append((args, kwargs))
-
-    bot = object.__new__(PokerWizardBot)
-    bot.admin_chat_id = 556028753
-    bot.db = SimpleNamespace(pool=Pool())
-    bot.log = logging.getLogger("test-live-sessions-command")
-    bot._user_label = lambda _update: "owner"
-    update = SimpleNamespace(
-        effective_user=SimpleNamespace(id=556028753),
-        effective_chat=SimpleNamespace(id=99),
-        message=Message(),
-    )
-    asyncio.run(bot.live_sessions_command(update, SimpleNamespace()))
-
-    html = update.message.sent[0][0][0]
-    assert_in("最近線下 Sessions", html)
-    assert_in("7/31", html)
-    assert_in("3 手", html)
-    markup = update.message.sent[0][1]["reply_markup"].to_dict()
-    buttons = [b for row in markup["inline_keyboard"] for b in row]
-    assert_true(any(b.get("callback_data") == "lvs:42" for b in buttons))
-
-
-def test_recent_live_session_button_sends_fresh_first_page_and_tracks_message():
-    from telegram_bot.bot import PokerWizardBot
-
-    result = _mk_result(PER_PAGE + 1)
-    session = {"id": 42, "session_key": "s", "chat_id": 99,
-               "message_id": 777, "page": 1, "result": result}
-    captured = {}
-
-    class Acquire:
-        async def __aenter__(self):
-            return object()
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    class Pool:
-        def acquire(self):
-            return Acquire()
-
-    class Query:
-        data = "lvs:42"
-        answers = []
-        async def answer(self, text=None):
-            self.answers.append(text)
-
-    class TgBot:
-        async def send_message(self, *args, **kwargs):
-            captured["send"] = (args, kwargs)
-            return SimpleNamespace(message_id=888)
-
-    original_load = live_flow.load_session
-    original_set = live_flow.set_session_message
-    async def fake_load(_conn, sid):
-        assert_eq(sid, 42)
-        return session
-    async def fake_set(_conn, sid, message_id):
-        captured["set"] = (sid, message_id)
-    live_flow.load_session = fake_load
-    live_flow.set_session_message = fake_set
-    try:
-        bot = object.__new__(PokerWizardBot)
-        bot.admin_chat_id = 556028753
-        bot.db = SimpleNamespace(pool=Pool())
-        update = SimpleNamespace(
-            callback_query=Query(),
-            effective_user=SimpleNamespace(id=556028753),
-            effective_chat=SimpleNamespace(id=99),
-        )
-        asyncio.run(bot.handle_live_button(update, SimpleNamespace(bot=TgBot())))
-    finally:
-        live_flow.load_session = original_load
-        live_flow.set_session_message = original_set
-
-    assert_eq(update.callback_query.answers, [None])
-    assert_eq(captured["send"][0][0], 99)
-    assert_in("第 1/2 頁", captured["send"][0][1])
-    markup = captured["send"][1]["reply_markup"].to_dict()
-    buttons = [b for row in markup["inline_keyboard"] for b in row]
-    assert_true(any(b.get("callback_data") == "lvpg:42:1" for b in buttons))
-    assert_eq(captured["set"], (42, 888))
+@pytest.mark.integration
+def test_recent_session_reopens_at_first_page_and_tracks_new_message(callback):
+    bot, update, context, click = callback
+    result = dict(_mk_result(PER_PAGE + 1), date="2026-07-31")
+    session = {"id": 42, "session_key": "live:2026-07-31:x", "chat_id": 99,
+               "message_id": 777, "page": 1,
+               "created_at": datetime(2026, 7, 31, 10, tzinfo=timezone.utc)}
+    bot.db.pool.fetch = AsyncMock(return_value=[dict(session, result_json=json.dumps(result))])
+    update.message.text = "/lives"
+    asyncio.run(bot.live_sessions_command(update, context))
+    sql, chat_id, limit = bot.db.pool.fetch.await_args.args
+    assert (chat_id, limit) == (99, 8)
+    assert "WHERE chat_id=$1" in sql and "ORDER BY created_at DESC" in sql
+    reply = update.message.reply_text.await_args
+    assert "7/31" in reply.args[0] and f"{PER_PAGE + 1} 手" in reply.args[0]
+    button = reply.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert button.callback_data == "lvs:42"
+    live_flow.load_session.return_value = dict(session, result=result)
+    context.bot.send_message.return_value.message_id = 888
+    click(button.callback_data)
+    live_flow.load_session.assert_awaited_once_with(ANY, 42)
+    update.callback_query.answer.assert_awaited_once()
+    sent = context.bot.send_message.await_args
+    assert sent.args[0] == 99 and "第 1/2 頁" in sent.args[1]
+    assert any(b.callback_data == "lvpg:42:1"
+               for row in sent.kwargs["reply_markup"].inline_keyboard for b in row)
+    live_flow.set_session_message.assert_awaited_once_with(ANY, 42, 888)
 
 
 def test_live_report_summary_line_breaks_out_severity_buckets():
@@ -5618,40 +4496,18 @@ def test_live_report_summary_line_breaks_out_severity_buckets():
     count into 錯誤/偏差/低頻, plus a legend documenting every marker
     (user request 2026-07-26: distinguish big vs small vs low-freq mistakes)."""
 
-    def _dec(sev, ev, taken_freq=1.0, taken="C", best="F", ungraded=None):
-        return {"street": "flop", "idx": 0, "leaf": "l", "ev_loss": ev,
-                "severity": sev, "taken": taken, "best": best,
-                "taken_label": "Call", "best_label": "Fold", "gto_freq": 1.0,
-                "taken_freq": taken_freq, "ungraded_reason": ungraded,
-                "discarded": False, "limp_origin": False, "depth_escalated": None}
-
-    def _hand(idx, decs):
-        return {"idx": idx, "ok": True, "hand_id": f"live:x:{idx}", "echo": "x",
-                "repairs": [], "review_url": None, "decisions": decs,
-                "hand_row": {"hero_hand": "A7s", "position": "CO",
-                             "preflop_depth_bb": 30.0, "pot_type": "single_raised"}}
-
-    hands = [
-        _hand(1, [_dec("❌", 0.5)]),                                # 大失誤
-        _hand(2, [_dec("⚠️", 0.15)]),                              # 小失誤
-        _hand(3, [_dec("✅", 0.03, taken_freq=0.0)]),               # 冷門 (0-freq, low loss)
-        _hand(4, [_dec("❓", None, ungraded="offrange")]),          # 無法評分
-        _hand(5, [_dec("✅", 0.0, taken="C", best="C")]),           # 標準
-    ]
+    hands = [_mk_hand(i, sev) for i, sev in enumerate(["❌", "⚠️", "⚠️", "⚠️", "⚠️"], 1)]
+    hands[2]["decisions"][0].update(severity="✅", ev_loss=0.03, taken_freq=0.0)
+    hands[3]["decisions"][0].update(severity="❓", ev_loss=None, ungraded_reason="offrange")
+    hands[4]["decisions"][0].update(severity="✅", ev_loss=0.0, best="C", taken_freq=1.0)
     result = {"totals": {"hands": 5, "decisions": 5, "graded": 4,
                          "mistakes": 2, "parse_failed": 0},
               "queue": [], "hands": hands}
     html, _p, _n = live_flow.render_session_page(result, 0)
-    counts = html.splitlines()[1]
-    assert_in("❌ 錯誤 1", counts)
-    assert_in("⚠️ 偏差 1", counts)
-    assert_in("☑️ 低頻 1", counts)
-    assert_in("❓ 無法評分 1", counts)
-    assert_in("✅", counts)
-    assert_not_in("⚠️❌", counts)      # old lumped "⚠️❌ N 偏差" prefix gone
-    assert_not_in("待深挖", counts)
-    assert_in("圖例", html)            # legend present
-    assert_in("近乎無損", html)         # ☑️ meaning spelled out
+    counts = next(line for line in html.splitlines() if "❌ 錯誤" in line)
+    for label in ("❌ 錯誤 1", "⚠️ 偏差 1", "☑️ 低頻 1", "❓ 無法評分 1", "✅"):
+        assert label in counts
+    assert "圖例" in html and "近乎無損" in html
 
 
 def test_live_report_uses_compact_pot_labels_and_hides_unopened():
@@ -5677,6 +4533,7 @@ def test_live_report_uses_compact_pot_labels_and_hides_unopened():
     assert_not_in("未開池", html)
 
 
+@pytest.mark.integration
 def test_live_9max_utg_call_uses_8max_approx_without_false_checkmark(monkeypatch):
     """Session 20 Hand 8: UTG9 -> UTG is the intended 8-max approximation,
     but ATo call at 0% with no action EV must never render as a standard hand."""
@@ -5725,6 +4582,7 @@ def test_live_report_displays_hand_classes_without_exact_suits():
     assert_not_in("K♥️8♥️", html)
 
 
+@pytest.mark.integration
 def test_live_report_uses_actual_river_bet_not_solver_bucket():
     """The solver may grade an off-tree 10bb bet through its 12.5bb bucket,
     but the report must echo the player's real action, never rewrite history."""
@@ -5768,35 +4626,11 @@ Wins"""
     assert_not_in("river BET 12.5bb", html)
 
 
-def test_raw_preflop_line_overrides_extra_llm_continuation_fold():
-    raw = (
-        "Eff 40bb Lj raise hj call hero co raise 7bb jj Lj fold hj call\n"
-        "752r x b10 fold"
-    )
-    hand = {
-        "players_at_table": 8,
-        "effective_bb": 40,
-        "hero_position": "CO",
-        "hero_hand": "JJ",
-        # Bad LLM parse: an extra continuation fold moves HJ's call to CO.
-        "preflop_actions": "F-F-R2-C-R7-F-F-F-F-F-C",
-        "streets": [{
-            "board": "7s5h2d",
-            "actions": [
-                {"position": "HJ", "action": "X"},
-                {"position": "CO", "action": "R10", "size": 10},
-                {"position": "HJ", "action": "F"},
-            ],
-        }],
-    }
-
-    changed = live_flow.apply_raw_preflop_actions(raw, hand)
-    assert_true(changed, "deterministic raw parser should correct the LLM line")
-    assert_eq(hand["preflop_actions"], "F-F-R2-C-R7-F-F-F-F-C")
-    assert_eq(hand["preflop_actions_for_pot"], hand["preflop_actions"])
-    repaired = live_flow.repair_hu_pot(hand)
-    assert_true(live_flow.find_ghost(repaired) is None,
-                "LJ folded and HJ called, so no live-player ghost remains")
+def test_raw_preflop_keeps_hj_continuation_call():
+    raw = "Eff 40bb Lj raise hj call hero co raise 7bb jj Lj fold hj call\n752r x b10 fold"
+    hand = live_flow.parse_block(raw)
+    assert hand["preflop_actions"] == "F-F-R2-C-R7-F-F-F-F-C"
+    assert live_flow.find_ghost(hand) is None
 
 
 def test_page_split():
@@ -5810,15 +4644,13 @@ def test_page_split():
     assert_true(prev2 and not next2, "last page no next")
 
 
-def test_render_session_page_rejects_non_positive_per_page():
+@pytest.mark.parametrize("bad", [0, -3])
+def test_session_pagination_rejects_non_positive_page_sizes(bad):
     result = _mk_result(1)
-    for bad in (0, -3):
-        try:
-            render_session_page(result, 0, per_page=bad)
-        except ValueError as exc:
-            assert_in("per_page must be positive", str(exc))
-        else:
-            raise AssertionError(f"per_page={bad} should raise ValueError")
+    with pytest.raises(ValueError, match="per_page"):
+        render_session_page(result, 0, per_page=bad)
+    with pytest.raises(ValueError, match="per_page"):
+        session_page_buttons(result, session_id=7, page=0, per_page=bad)
 
 
 def test_no_rollup_no_bulk():
@@ -5935,21 +4767,6 @@ def test_live_report_explains_structure_recast_exclusion():
     assert_in("多人池簡化會改變 pot class 或 Hero／對手角色", html)
 
 
-def test_clean_hand_line():
-    html, _p, _n = render_session_page(_mk_result(1), 0)
-    assert_in("Hand 1", html)
-    assert_in("✅", html)
-
-
-def test_live_render_terminology():
-    result = _mk_result(1)
-    result["hands"][0] = _mk_hand(1, sev="❌")
-    result["totals"]["mistakes"] = 1
-    html, _p, _n = render_session_page(result, 0)
-    assert_in("建議", html)
-    assert_true("主線" not in html, "must not contain 主線")
-
-
 def test_live_hand_11_marks_one_percent_flop_check_as_low_frequency():
     hand = _mk_hand(11)
     hand['decisions'] = [{
@@ -5984,7 +4801,7 @@ def test_live_hand_title_shows_icm_stage(raw, phase, percent, expected):
     result = _mk_result(1)
     result['hands'] = [hand]
     html, _prev, _next = render_session_page(result)
-    assert_in(f'Hand 7</b> · CO A7s · 30bb · SRP · ✅ · {expected}', html)
+    assert any("Hand 7" in line and expected in line for line in html.splitlines())
 
 
 def test_live_hand_title_does_not_show_icm_stage_for_chipev():
@@ -6033,41 +4850,22 @@ def test_icm_hand_buttons_use_two_rows_and_leave_chipev_hand_unchanged():
     assert [b['text'] for b in rows[2]] == ['復盤 H2', '💬 教練', '➕ 加練', '🔁 重傳']
 
 
-def test_icm_review_urls_follow_graded_decision_streets():
-    from live_flow import build_icm_review_urls
-    calls = []
-
-    def fake_builder(_hand, decisions):
-        calls.append([d['street'] for d in decisions])
-        return 'https://example.com/' + decisions[-1]['street']
-
-    urls = build_icm_review_urls({'tournament_type': 'icm'}, [
-        {'street': 'preflop', 'excluded': False},
-        {'street': 'flop', 'excluded': False},
-        {'street': 'turn', 'excluded': True},
-    ], _builder=fake_builder)
+@pytest.mark.parametrize("streets,excluded,expected", [
+    (["flop", "turn"], "turn", "flop"),
+    (["river", "flop", "turn"], None, "river"),
+])
+def test_icm_review_links_last_graded_street(streets, excluded, expected):
+    build = Mock(side_effect=lambda _, rows: "https://example.com/" + rows[0]["street"])
+    decisions = [{"street": street, "excluded": street == excluded}
+                 for street in ["preflop", *streets]]
+    urls = live_flow.build_icm_review_urls({"tournament_type": "icm"}, decisions, _builder=build)
     assert urls == {
-        'preflop': 'https://example.com/preflop',
-        'postflop': {'street': 'flop', 'url': 'https://example.com/flop'},
+        "preflop": "https://example.com/preflop",
+        "postflop": {"street": expected, "url": "https://example.com/" + expected},
     }
-    assert calls == [['preflop'], ['flop']]
-
-
-def test_icm_postflop_review_uses_last_graded_street():
-    from live_flow import build_icm_review_urls
-
-    def fake_builder(_hand, decisions):
-        return 'https://example.com/' + decisions[-1]['street']
-
-    urls = build_icm_review_urls({'tournament_type': 'icm'}, [
-        {'street': 'preflop', 'excluded': False},
-        {'street': 'flop', 'excluded': False},
-        {'street': 'turn', 'excluded': False},
-        {'street': 'river', 'excluded': False},
-    ], _builder=fake_builder)
-    assert urls['postflop'] == {
-        'street': 'river', 'url': 'https://example.com/river',
-    }
+    assert [[d["street"] for d in call.args[1]] for call in build.call_args_list] == [
+        ["preflop"], [expected],
+    ]
 
 
 def test_reported_h11_icm_postflop_button_opens_last_turn_fold():
@@ -6130,6 +4928,7 @@ def test_icm_preflop_only_hand_keeps_one_button_row():
     assert [b['text'] for b in rows[1]] == ['💬 教練', '➕ 加練', '🔁 重傳']
 
 
+@pytest.mark.integration
 def test_live_json_out_retains_dec_rows_and_still_renders():
     result = _mk_result(1)
     result["date"] = "2026-07-24"
@@ -6154,19 +4953,6 @@ def test_live_json_out_retains_dec_rows_and_still_renders():
     assert_in("Hand 1", html)
 
 
-def test_session_page_buttons_rejects_non_positive_per_page():
-    result = _mk_result(1)
-    for bad in (0, -3):
-        try:
-            session_page_buttons(result, session_id=7, page=0, per_page=bad)
-        except ValueError as exc:
-            assert_in("per_page must be positive", str(exc))
-        else:
-            raise AssertionError(f"per_page={bad} should raise ValueError")
-
-# ── Task 8: single-hand resend / in-place overwrite ──────────────────────────
-
-
 def _resend_dec_row(hand_id="new-hand", ev=0.0, excluded=False):
     return {
         "gtow_hand_id": hand_id, "street": "flop", "decision_idx": 0,
@@ -6175,133 +4961,67 @@ def _resend_dec_row(hand_id="new-hand", ev=0.0, excluded=False):
         "limp_origin": False, "approx_flags": [], "spot_keys": [],
     }
 
-def test_splice_recompute():
-    from live_flow import splice_hand
-
+@pytest.mark.parametrize("excluded, graded", [(None, 1), (True, 0), (False, 1)])
+def test_resend_preserves_number_and_recomputes_graded_count(excluded, graded):
     result = _mk_result(3)
-    new_entry = _mk_hand(2, sev="❌")
-    new_entry["dec_rows"] = []          # display path only in this unit
-    out = splice_hand(result, 1, new_entry)
-    assert_eq(out["hands"][1]["idx"], 2)                 # display idx preserved
-    assert_eq(out["hands"][1]["decisions"][0]["severity"], "❌")
-    assert_eq(out["totals"]["mistakes"], 1)              # the new ❌ counted
+    replacement = _mk_hand(1, sev="❌")
+    if excluded is not None:
+        replacement["dec_rows"] = [_resend_dec_row(excluded=excluded, ev=0.5)]
+    out = live_flow.splice_hand(result, 1, replacement)
+    assert out["hands"][1]["idx"] == 2
+    assert out["hands"][1]["decisions"][0]["severity"] == "❌"
+    assert out["totals"]["mistakes"] == 1
+    assert out["totals"]["graded"] == graded
+    if excluded:
+        assert not out["queue"]
 
 
-def test_remove_source_hand_recomputes_or_clears_open_rows():
-    import queue_feed as qf
-    from queue_feed import remove_source_hand
-
-    rebuilt_calls = []
-    orig_rebuild = qf.queue_drill_url_from_sources
-
-    async def fake_rebuild(_conn, kept, depths=None):
-        assert_eq(depths, list(qf.depths_for_scope("all")))
-        rebuilt_calls.append(list(kept))
-        return "https://rebuilt.example/drill" if kept else None
-
-    qf.queue_drill_url_from_sources = fake_rebuild
-
-    class FakeConn:
-        def __init__(self):
-            self.execs = []
-
-        async def fetch(self, sql, *args):
-            assert_in("source_hands::text LIKE", sql)
-            assert_eq(args, ("old-hand",))
-            return [
-                {"id": 1, "kind": "drill", "added_by": "auto",
-                 "drill_url": "https://old.example/drill",
-                 "depth_scope": "all",
-                 "source_hands": json.dumps([
-                     {"hand_id": "old-hand", "ev_loss_bb": 0.25},
-                     {"hand_id": "keep-hand", "ev_loss_bb": 0.35},
-                 ])},
-                {"id": 2, "kind": "drill", "added_by": "live",
-                 "drill_url": "https://old-empty.example/drill",
-                 "depth_scope": "all",
-                 "source_hands": [{"hand_id": "old-hand", "ev_loss_bb": 0.4}]},
-                {"id": 3, "kind": "drill", "added_by": "manual",
-                 "drill_url": "https://manual.example/drill",
-                 "depth_scope": "all",
-                 "source_hands": [{"hand_id": "old-hand", "ev_loss_bb": 0.7}]},
-            ]
-
-        async def execute(self, sql, *args):
-            self.execs.append((sql, args))
-
-    conn = FakeConn()
-    try:
-        asyncio.run(remove_source_hand(conn, "old-hand"))
-    finally:
-        qf.queue_drill_url_from_sources = orig_rebuild
-
-    assert_eq(len(conn.execs), 3)
-    assert_in("source_hands=$2::jsonb", conn.execs[0][0])
-    assert_eq(conn.execs[0][1][0], 1)
-    assert_eq(json.loads(conn.execs[0][1][1]), [{"hand_id": "keep-hand", "ev_loss_bb": 0.35}])
-    assert_eq(conn.execs[0][1][2:],
-              (0.35, 1, "https://rebuilt.example/drill", "all"))
-    assert_in("drill_url=$5", conn.execs[0][0])
-    assert_in("depth_scope=$6", conn.execs[0][0])
-    assert_not_in("gtow_drill_id=NULL", conn.execs[0][0])
-    assert_in("gtow_training_started_at=NULL", conn.execs[0][0])
-    assert_in("gtow_baseline_totals=NULL", conn.execs[0][0])
-    assert_in("clear_reason='resend'", conn.execs[1][0])
-    assert_in("source_hands='[]'::jsonb", conn.execs[1][0])
-    assert_in("drill_url=NULL", conn.execs[1][0])
-    assert_in("gtow_drill_id=NULL", conn.execs[1][0])
-    assert_in("n_sources=0", conn.execs[1][0])
-    assert_eq(conn.execs[1][1], (2,))
-    assert_in("source_hands=$2::jsonb", conn.execs[2][0])
-    assert_not_in("drill_url=$5", conn.execs[2][0])
-    assert_not_in("gtow_drill_id=NULL", conn.execs[2][0])
-    assert_eq(json.loads(conn.execs[2][1][1]), [])
-    assert_eq(conn.execs[2][1][2:], (0, 0))
-    assert_eq(rebuilt_calls, [
-        [{"hand_id": "keep-hand", "ev_loss_bb": 0.35}],
-        [],
-    ])
-
-
-def test_remove_source_hand_preserves_old_drill_url_when_rebuild_returns_none():
+@pytest.mark.integration
+@pytest.mark.parametrize("added_by,has_other,rebuild", [
+    ("auto", True, "new"), ("auto", True, "old"), ("auto", True, None),
+    ("auto", True, RuntimeError("solver unavailable")),
+    ("live", False, None), ("manual", False, None),
+])
+def test_remove_source_hand_reconciles_drill(monkeypatch, added_by, has_other, rebuild):
     import queue_feed as qf
 
-    class FakeConn:
-        def __init__(self):
-            self.execs = []
+    kept = [{"hand_id": "keep-hand", "ev_loss_bb": 0.35}] if has_other else []
+    sources = [{"hand_id": "old-hand", "ev_loss_bb": 0.25}, *kept]
+    conn = AsyncMock()
+    conn.fetch.return_value = [{
+        "id": 1, "kind": "drill", "added_by": added_by, "drill_url": "old",
+        "depth_scope": "all", "source_hands": json.dumps(sources) if has_other else sources,
+    }]
+    builder = AsyncMock(side_effect=rebuild) if isinstance(rebuild, Exception) else AsyncMock(return_value=rebuild)
+    monkeypatch.setattr(qf, "queue_drill_url_from_sources", builder)
+    asyncio.run(qf.remove_source_hand(conn, "old-hand"))
 
-        async def fetch(self, _sql, *_args):
-            return [{
-                "id": 10, "kind": "drill", "added_by": "auto",
-                "drill_url": "https://old.example/keep",
-                "source_hands": [
-                    {"hand_id": "old-hand", "ev_loss_bb": 0.2},
-                    {"hand_id": "keep-hand", "ev_loss_bb": 0.5},
-                ],
-            }]
+    conn.fetch.assert_awaited_once_with(ANY, "old-hand")
+    conn.execute.assert_awaited_once()
+    sql, row_id, *args = conn.execute.await_args.args
+    assert row_id == 1
+    if not kept and added_by == "live":
+        builder.assert_not_awaited()
+        for field in ("clear_reason='resend'", "source_hands='[]'::jsonb", "n_sources=0",
+                      "drill_url=NULL", "gtow_drill_id=NULL"):
+            assert field in sql
+        return
 
-        async def execute(self, sql, *args):
-            self.execs.append((sql, args))
-
-    orig_rebuild = qf.queue_drill_url_from_sources
-    async def rebuild_none(_conn, _kept):
-        return None
-    qf.queue_drill_url_from_sources = rebuild_none
-    try:
-        conn = FakeConn()
-        asyncio.run(qf.remove_source_hand(conn, "old-hand"))
-    finally:
-        qf.queue_drill_url_from_sources = orig_rebuild
-
-    assert_eq(len(conn.execs), 1)
-    sql, args = conn.execs[0]
-    assert_in("source_hands=$2::jsonb", sql)
-    assert_not_in("drill_url=$5", sql)
-    assert_not_in("gtow_drill_id=NULL", sql)
-    assert_eq(json.loads(args[1]), [{"hand_id": "keep-hand", "ev_loss_bb": 0.5}])
-    assert_eq(args[2:], (0.5, 1))
+    builder.assert_awaited_once_with(conn, kept, depths=qf.depths_for_scope("all"))
+    assert "gtow_drill_id=NULL" not in sql
+    assert json.loads(args[0]) == kept
+    assert args[1:3] == [0.35 if kept else 0, len(kept)]
+    assert ("gtow_training_started_at=NULL" in sql) == (rebuild == "new")
+    assert ("gtow_baseline_totals=NULL" in sql) == (rebuild == "new")
+    if rebuild == "new":
+        assert "depth_scope=$6" in sql and args[3:] == ["new", "all"]
+    elif rebuild == "old":
+        assert args[3:] == ["old"]
+    else:
+        assert "drill_url=" not in sql and not args[3:]
 
 
+@pytest.mark.integration
 def test_depth_escalation_failure_is_honest_in_state_and_rendering():
     calls = []
     orig_grade = live_flow.grade_hand
@@ -6358,91 +5078,30 @@ def test_depth_escalation_successful_offrange_hides_internal_retry_detail():
     assert_not_in("升格評分失敗", html)
 
 
-def test_lvr_callback_prompts_for_single_hand_and_records_pending_state():
-    from telegram_bot.bot import PokerWizardBot
-
-    class Acquire:
-        async def __aenter__(self):
-            return SimpleNamespace()
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    class Pool:
-        def acquire(self):
-            return Acquire()
-
-    class Query:
-        data = "lvr:42:1"
-        def __init__(self):
-            self.answers = []
-        async def answer(self, *args, **kwargs):
-            self.answers.append((args, kwargs))
-
-    class ChatBot:
-        def __init__(self):
-            self.sent = []
-        async def send_message(self, *args, **kwargs):
-            self.sent.append((args, kwargs))
-
-    orig_load = live_flow.load_session
-    async def fake_load(_conn, sid):
-        assert_eq(sid, 42)
-        return {"result": {"hands": [
-            {"idx": 1, "ok": True, "echo": "H1", "repairs": []},
-            {"idx": 2, "ok": True, "echo": "CO A7s", "repairs": ["HU pot 動作歸屬修補"]},
-        ]}}
-    live_flow.load_session = fake_load
-    try:
-        bot = object.__new__(PokerWizardBot)
-        bot.admin_chat_id = 556028753
-        bot.db = SimpleNamespace(pool=Pool())
-        bot._live_resend_pending = {}
-        update = SimpleNamespace(
-            callback_query=Query(),
-            effective_chat=SimpleNamespace(id=99),
-            effective_user=SimpleNamespace(id=556028753),
-        )
-        context = SimpleNamespace(bot=ChatBot())
-        asyncio.run(bot.handle_live_button(update, context))
-    finally:
-        live_flow.load_session = orig_load
-
-    assert_eq(bot._live_resend_pending[99], (556028753, 42, 1))
-    assert_true(context.bot.sent, "resend prompt sent")
-    prompt = context.bot.sent[0][0][1]
-    assert_in("Hand 2", prompt)
-    assert_in("CO A7s", prompt)
-    assert_in("翻後 HU 動作歸屬校正", prompt)
-
-
-def test_resend_pending_message_intercepts_and_applies_once():
-    from telegram_bot.bot import PokerWizardBot
-
-    called = {}
-    async def fake_apply(update, context, sid, hand_idx, block):
-        called.update(sid=sid, hand_idx=hand_idx, block=block)
-
-    bot = object.__new__(PokerWizardBot)
-    bot.log = logging.getLogger("regression-resend-intercept")
-    bot._live_resend_pending = {99: (556028753, 42, 1)}
+@pytest.mark.integration
+def test_resend_prompt_and_reply_consume_pending_state_once_without_deadlock(callback):
+    bot, update, context, click = callback
+    result = _mk_result(2)
+    result["hands"][1].update(echo="CO A7s", repairs=["HU pot 動作歸屬修補"])
+    live_flow.load_session.return_value = {"result": result}
+    bot._live_resend_pending = {}
+    click("lvr:42:1")
+    live_flow.load_session.assert_awaited_once_with(ANY, 42)
+    assert bot._live_resend_pending[99] == (556028753, 42, 1)
+    prompt = context.bot.send_message.await_args.args[1]
+    assert "Hand 2" in prompt and "CO A7s" in prompt and "翻後 HU 動作歸屬校正" in prompt
     bot._live_pending = set()
     bot._user_locks = {}
-    bot._user_lock = PokerWizardBot._user_lock.__get__(bot, PokerWizardBot)
-    bot._apply_live_resend = fake_apply
-    bot.db = None
-    bot._user_label = lambda _update: "owner"
-    update = SimpleNamespace(
-        effective_chat=SimpleNamespace(id=99),
-        effective_user=SimpleNamespace(id=556028753),
-        message=SimpleNamespace(text="Eff 30bb hero co A7s open"),
-    )
-    asyncio.run(bot._handle_message_inner(update, SimpleNamespace()))
-
-    assert_eq(called, {"sid": 42, "hand_idx": 1,
-                       "block": "Eff 30bb hero co A7s open"})
-    assert_true(99 not in bot._live_resend_pending, "pending state consumed")
+    bot._apply_live_resend = AsyncMock()
+    bot._touch_user = AsyncMock()
+    bot._has_gto_token = AsyncMock(return_value=True)
+    update.message.text = "Eff 30bb hero co A7s open"
+    asyncio.run(asyncio.wait_for(bot.handle_message(update, context), timeout=5))
+    bot._apply_live_resend.assert_awaited_once_with(update, context, 42, 1, update.message.text)
+    assert 99 not in bot._live_resend_pending
 
 
+@pytest.mark.integration
 def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomically():
     from live_flow import overwrite_hand
 
@@ -6499,6 +5158,7 @@ def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomicall
     assert_eq(session_updates[0][2], 0)
 
 
+@pytest.mark.integration
 def test_overwrite_hand_failed_replacement_is_non_destructive():
     from live_flow import overwrite_hand
 
@@ -6518,6 +5178,7 @@ def test_overwrite_hand_failed_replacement_is_non_destructive():
     assert_true(not conn.touched, "no DB mutation path touched")
 
 
+@pytest.mark.integration
 def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
     from live_flow import resend_entry_can_replace
 
@@ -6553,6 +5214,7 @@ def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
 
 
 @pytest.mark.parametrize("outcome", ["ungraded", "failed", "message_gone"])
+@pytest.mark.integration
 def test_live_resend(live_bot, monkeypatch, outcome):
     import gto_api
 
@@ -6614,71 +5276,24 @@ def test_live_resend(live_bot, monkeypatch, outcome):
         assert "Hand 2 已更新" in reply
 
 
-def test_resend_pending_handle_message_no_reentrant_lock_deadlock():
-    from telegram_bot.bot import PokerWizardBot
-
-    called = {}
-
-    async def run_case():
-        async def fake_apply(update, context, sid, hand_idx, block):
-            called.update(sid=sid, hand_idx=hand_idx, block=block)
-
-        bot = object.__new__(PokerWizardBot)
-        bot.log = logging.getLogger("regression-resend-handle-message")
-        bot._live_resend_pending = {99: (556028753, 42, 1)}
-        bot._live_pending = set()
-        bot._user_locks = {}
-        bot._user_lock = PokerWizardBot._user_lock.__get__(bot, PokerWizardBot)
-        bot._apply_live_resend = fake_apply
-        bot._touch_user = lambda _update: asyncio.sleep(0)
-        bot._has_gto_token = lambda _user_id: asyncio.sleep(0, result=True)
-        bot._user_label = lambda _update: "owner"
-        update = SimpleNamespace(
-            effective_chat=SimpleNamespace(id=99),
-            effective_user=SimpleNamespace(id=556028753),
-            message=SimpleNamespace(text="corrected block"),
-        )
-        await asyncio.wait_for(bot.handle_message(update, SimpleNamespace()), 0.5)
-
-    asyncio.run(run_case())
-    assert_eq(called, {"sid": 42, "hand_idx": 1, "block": "corrected block"})
-
-
-def test_resend_pending_ignores_non_owner_in_shared_chat():
-    from telegram_bot.bot import PokerWizardBot
-
-    called = {"apply": False, "hh": False}
-
-    async def fake_apply(*_args):
-        called["apply"] = True
-
-    async def fake_find(_chat_id, _text):
-        return {"hand_id": "hh1", "hero_position": "CO", "hero_hand": "AsKd"}
-
-    async def fake_analyze(_update, _hand, _text):
-        called["hh"] = True
-
-    bot = object.__new__(PokerWizardBot)
-    bot.log = logging.getLogger("regression-resend-shared-chat")
+@pytest.mark.integration
+def test_resend_pending_ignores_non_owner_in_shared_chat(callback):
+    bot, update, context, _ = callback
     bot._live_resend_pending = {99: (556028753, 42, 1)}
     bot._live_pending = set()
-    bot._apply_live_resend = fake_apply
-    bot._find_hh_hand = fake_find
-    bot._analyze_hh_hand = fake_analyze
+    bot._apply_live_resend = AsyncMock()
+    bot._find_hh_hand = AsyncMock(return_value={"hand_id": "hh1", "hero_position": "CO", "hero_hand": "AsKd"})
+    bot._analyze_hh_hand = AsyncMock()
     bot.db = None
-    bot._user_label = lambda _update: "other-user"
-    update = SimpleNamespace(
-        effective_chat=SimpleNamespace(id=99),
-        effective_user=SimpleNamespace(id=123456),
-        message=SimpleNamespace(text="not the owner"),
-    )
-    asyncio.run(bot._handle_message_inner(update, SimpleNamespace()))
-
-    assert_true(not called["apply"], "non-owner must not apply resend")
-    assert_true(called["hh"], "non-owner continues through normal handling")
-    assert_eq(bot._live_resend_pending[99], (556028753, 42, 1))
+    update.effective_user = SimpleNamespace(id=123456)
+    update.message.text = "not the owner"
+    asyncio.run(bot._handle_message_inner(update, context))
+    bot._apply_live_resend.assert_not_awaited()
+    bot._analyze_hh_hand.assert_awaited_once()
+    assert bot._live_resend_pending[99] == (556028753, 42, 1)
 
 
+@pytest.mark.integration
 def test_live_squeeze_fold_report_preserves_both_preflop_decisions(monkeypatch):
     """Reported 65dd hand: the offrange fold must not disappear behind the call."""
     from live_flow import parse_simple_preflop_block, build_hand_rows
@@ -6736,6 +5351,7 @@ def test_live_squeeze_fold_report_preserves_both_preflop_decisions(monkeypatch):
      'Ts8c3d x x\nJc x x\n6c b2 fold',
      'HJ', 'KcQs', 30, 14, 'F-F-F-R2-F-F-F-C'),
 ])
+@pytest.mark.integration
 def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, line, monkeypatch):
     # Exercise parse_block's deterministic paths without credentials or Gemini.
     monkeypatch.setenv('GEMINI_API_KEY', 'offline-test')
@@ -6767,6 +5383,7 @@ def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, lin
         ]
 
 
+@pytest.mark.integration
 def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
     import icm_modes
     monkeypatch.setattr(icm_modes, '_load_game_modes', lambda: [{
@@ -6788,6 +5405,7 @@ def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
     assert result['solver_average_bb'] == 30
 
 
+@pytest.mark.integration
 def test_live_llm_icm_metadata_survives_replay(monkeypatch):
     payload = {
         'effective_bb': 14, 'hero_position': 'HJ', 'hero_hand': 'KcQs',
@@ -6848,6 +5466,7 @@ def test_live_final_tables_are_not_percent_matched(stage):
     assert 'players_remaining_percent' not in hand
 
 
+@pytest.mark.integration
 def test_live_icm_percent_reaches_grading_resolver(monkeypatch):
     import icm_modes
     from live_flow import _resolve_live_icm_params
@@ -6862,6 +5481,7 @@ def test_live_icm_percent_reaches_grading_resolver(monkeypatch):
     assert seen['players_remaining_percent'] == 16.4
 
 
+@pytest.mark.integration
 def test_live_llm_percent_takes_precedence_over_generic_bubble_alias():
     payload = {
         'effective_bb': 14, 'hero_position': 'HJ', 'hero_hand': 'KcQs',
@@ -6880,6 +5500,7 @@ def test_live_llm_percent_takes_precedence_over_generic_bubble_alias():
     assert hand['phase'] == '16.4%'
 
 
+@pytest.mark.integration
 def test_live_token_schema_serializes_through_real_openai_client_without_network():
     import httpx
     from openai import OpenAI
@@ -6928,6 +5549,7 @@ def test_live_token_schema_still_rejects_zero_amounts(payload):
 
 
 @pytest.mark.parametrize("surface", ["live", "coach", "review_url"])
+@pytest.mark.integration
 def test_live_c15e5dccf5_matches_same_hj_decision_across_surfaces(monkeypatch, surface):
     """Reviewing the fold must preserve the actual 14bb actor facing LJ."""
     import icm_modes

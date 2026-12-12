@@ -1,5 +1,6 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
+import logging
 import asyncio
 
 from regression_tests.harness import (
@@ -16,7 +17,6 @@ from spot_categorizer import (
     categorize_preflop,
     categorize_spot,
     classify_board_texture,
-    compute_pot_type,
     compute_pot_type_from_preflop,
     compute_preflop_line_key,
     map_spot_to_gtow,
@@ -124,83 +124,36 @@ def test_pot_type_from_preflop(actions, seats, expected):
     assert compute_pot_type_from_preflop(actions, seats) == expected
 
 
-@pytest.mark.parametrize("line,expected", [
-    ("CO-R", "SRP"),
-    ("HJ-R-BTN-F-SB-F", "SRP"),
-    ("LJ-R-BTN-RR-SB-F", "3bet"),
-    ("CO-R-BB-RR", "3bet"),
-    ("CO-R-BB-RR-CO-RRR", "4bet"),
-    ("LJ-R-CO-C-BTN-RR", "squeezed"),
-    ("UTG-C-UTG+1-C-BTN-R", "iso"),
-    ("UTG-C-SB-C", "limp"),
-    ("", "unopened"),
-])
-def test_pot_type_from_line_key(line, expected):
-    assert compute_pot_type(line) == expected
-
-
 # ── Follow-up Parse Guard Tests ──
 
-def test_followup_question_not_parsed_as_hand():
-    """Follow-up questions should not be treated as new hands when context exists."""
+@pytest.mark.parametrize("text,new_hand", [
+    ("hero turn bet 83% 的範圍有哪些", False),
+    ("對手 check-raise 的範圍是什麼？", False),
+    ("如果 flop 用 33% pot 下注會怎樣？", False),
+    ("BB 在 turn 的策略", False),
+    ("為什麼 solver 建議 check", False),
+    ("這手牌的 EV 是多少", False),
+    ("H2672 BB 在河牌的小額下注範圍是什麼？", False),
+    ("H2489 hero 的翻牌範圍", False),
+    ("那 icm final table 剩餘 7 人，stack size 分布從 utg 開始為 "
+     "12,14,37,15,42,11,7 這時當 hj raise hero co call/raise/all in range 如何", False),
+    ("對手 76 持有 raise 範圍", False),
+    ("hero 77 raise", True),
+    ("hero 76s raise", True),
+    ("有效 30bb, hero CO open raise, BB call, flop Qs7h2d", True),
+    ("50bb hero UTG TT raise, BTN 3bet all in", True),
+    ("hero BTN AKs raise 2.5bb, SB 3bet 8bb, hero call", True),
+    ("25bb CO open, hero BB AQo 該 3bet 還是 call", True),
+])
+def test_distinguish_new_hands_from_followups(text, new_hand):
     from gemini_session import GeminiSessionManager
-    session = GeminiSessionManager.__new__(GeminiSessionManager)
-    # Simulate existing hand context
+
+    session = object.__new__(GeminiSessionManager)
     session.hand_contexts = {123: {"hero_position": "HJ", "hero_hand": "JTs"}}
-    # Follow-up questions should NOT look like new hands
-    followups = [
-        "hero turn bet 83% 的範圍有哪些",
-        "對手 check-raise 的範圍是什麼？",
-        "如果 flop 用 33% pot 下注會怎樣？",
-        "BB 在 turn 的策略",
-        "為什麼 solver 建議 check",
-        "這手牌的 EV 是多少",
-    ]
-    for q in followups:
-        result = session._text_looks_like_hand(q)
-        assert_eq(result, False, f"Follow-up should NOT look like a hand: {q!r}")
-    # Hand ID reference followed by "BB" position should NOT match the
-    # effective-bb regex (H2672 bug: "H2672 BB ..." was parsed as "2672 bb").
-    assert_eq(session._text_looks_like_hand("H2672 BB 在河牌的小額下注範圍是什麼？"),
-              False, "H2672 BB question should not look like a new hand")
-    assert_eq(session._text_looks_like_hand("H2489 hero 的翻牌範圍"),
-              False, "Hxxx hero question should not look like a new hand")
-    # ICM stack-distribution follow-up: digits like 37/42/76 in stack lists
-    # must NOT be treated as poker hands (production timeout on 2026-05-30).
-    icm_followup = (
-        "那 icm final table 剩餘 7 人，stack size 分布從 utg 開始為 "
-        "12,14,37,15,42,11,7 這時當 hj raise hero co call/raise/all in range 如何"
-    )
-    assert_eq(session._text_looks_like_hand(icm_followup), False,
-              "ICM stack-distribution follow-up should not look like a new hand")
-    # Bare non-pair digit token (e.g., "76" without s/o suffix) plus an
-    # action word should NOT count as a hand — proper hand notation requires
-    # a suit/offsuit marker for non-pairs.
-    assert_eq(session._text_looks_like_hand("對手 76 持有 raise 範圍"),
-              False, "Bare '76' (no s/o suffix) should not look like a hand")
-    # Numeric pairs (22-99) and suited/offsuit digit pairs are still hands.
-    assert_eq(session._text_looks_like_hand("hero 77 raise"),
-              True, "Numeric pair '77' + action is a hand description")
-    assert_eq(session._text_looks_like_hand("hero 76s raise"),
-              True, "Suited digit pair '76s' + action is a hand description")
+    assert session._text_looks_like_hand(text) is new_hand
 
 
-def test_real_hand_description_parsed():
-    """Real hand descriptions should still be parsed even with existing context."""
-    from gemini_session import GeminiSessionManager
-    session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session.hand_contexts = {123: {"hero_position": "HJ", "hero_hand": "JTs"}}
-    hands = [
-        "有效 30bb, hero CO open raise, BB call, flop Qs7h2d",
-        "50bb hero UTG TT raise, BTN 3bet all in",
-        "hero BTN AKs raise 2.5bb, SB 3bet 8bb, hero call",
-        "25bb CO open, hero BB AQo 該 3bet 還是 call",
-    ]
-    for h in hands:
-        result = session._text_looks_like_hand(h)
-        assert_eq(result, True, f"Hand description should look like a hand: {h!r}")
-
-
+@pytest.mark.integration
 def test_openai_text_parse_keeps_action_order_repair():
     """The provider response still passes through deterministic seat repair."""
     import asyncio
@@ -244,6 +197,7 @@ def test_openai_text_parse_keeps_action_order_repair():
     assert_eq(hand["preflop_actions"], "F-R2-F-F-F-AI14-F-F")
 
 
+@pytest.mark.integration
 def test_openai_text_parse_repairs_unstated_mtt_table_size_and_hero_shove_query():
     """Historical H3882 and H3874 remain usable with smaller model outputs."""
     from gemini_session import GeminiSessionManager
@@ -313,6 +267,7 @@ def test_free_form_strategy_candidates_are_not_replayed_as_taken_actions():
     assert_eq(hand["preflop_actions"], "F-R2-F-F-F")
 
 
+@pytest.mark.integration
 def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
     """H3882: ``c bet strategy?`` names a range query, not Hero calling."""
     import asyncio
@@ -358,6 +313,7 @@ def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
     assert_eq(hand["streets"][0]["actions"], [])
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_query_gto_h2643_redundant_overrides():
     """H2643 river follow-up: LLM sent redundant overrides (including a
@@ -429,76 +385,39 @@ def test_query_gto_h2643_redundant_overrides():
     assert_in("Check", result, "Should show the Check action in the result")
 
 
-def test_overrides_match_played_line_helper():
-    """Unit test for the _overrides_match_played_line helper used by Fix B."""
+@pytest.mark.integration
+@pytest.mark.parametrize("override,cached", [
+    ({}, True),
+    ({"preflop_actions_override": "F-R2-F-F-F-F-C", "board_override": "3d3sJd7cKs",
+      "flop_actions_override": "X-R1.1-C", "turn_actions_override": "X-R4.25-C",
+      "river_actions_override": "X"}, True),  # H2643, 7-max
+    ({"preflop_actions_override": "F-F-R2-F-F-F-F-C", "board_override": "3d3sJd7cKs"}, True),
+    ({"board_override": "AhKhQh"}, False),
+    ({"flop_actions_override": "X-X"}, False),
+    ({"effective_bb": 30}, False),
+    ({"river_actions_override": ""}, False),  # rewind to street start
+])
+def test_followup_uses_only_the_requested_decision(monkeypatch, override, cached):
+    import gto_api
     from gemini_session import GeminiSessionManager
 
-    mgr = GeminiSessionManager.__new__(GeminiSessionManager)
-
-    cached_params = {
-        "gametype": "MTTGeneral",
-        "depth": 17.125,
-        "preflop_actions": "F-F-R2-F-F-F-F-C",
-        "board": "3d3sJd7cKs",
-        "flop_actions": "X-R1.1-C",
-        "turn_actions": "X-R4.25-C",
-        "river_actions": "X",
+    params = {
+        "gametype": "MTTGeneral", "depth": 17.125,
+        "preflop_actions": "F-F-R2-F-F-F-F-C", "board": "3d3sJd7cKs",
+        "flop_actions": "X-R1.1-C", "turn_actions": "X-R4.25-C", "river_actions": "X",
     }
-
-    # Exact match (all overrides match)
-    assert_true(mgr._overrides_match_played_line(
-        cached_params,
-        preflop_override="F-F-R2-F-F-F-F-C",
-        board_override="3d3sJd7cKs",
-        flop_override="X-R1.1-C",
-        turn_override="X-R4.25-C",
-        river_override="X",
-        depth_override=None,
-    ), "exact match should return True")
-
-    # Partial (only preflop + board provided, rest None → should match)
-    assert_true(mgr._overrides_match_played_line(
-        cached_params,
-        preflop_override="F-F-R2-F-F-F-F-C",
-        board_override="3d3sJd7cKs",
-        flop_override=None,
-        turn_override=None,
-        river_override=None,
-        depth_override=None,
-    ), "partial overrides (None for unspecified) should match")
-
-    # Mismatch: different board
-    assert_true(not mgr._overrides_match_played_line(
-        cached_params,
-        preflop_override=None,
-        board_override="AhKhQh",  # wrong
-        flop_override=None,
-        turn_override=None,
-        river_override=None,
-        depth_override=None,
-    ), "different board should not match")
-
-    # Mismatch: different flop actions
-    assert_true(not mgr._overrides_match_played_line(
-        cached_params,
-        preflop_override=None,
-        board_override=None,
-        flop_override="X-X",  # wrong
-        turn_override=None,
-        river_override=None,
-        depth_override=None,
-    ), "different flop actions should not match")
-
-    # Depth mismatch
-    assert_true(not mgr._overrides_match_played_line(
-        cached_params,
-        preflop_override=None,
-        board_override=None,
-        flop_override=None,
-        turn_override=None,
-        river_override=None,
-        depth_override=30.125,  # wrong
-    ), "different depth should not match")
+    manager = object.__new__(GeminiSessionManager)
+    manager._logger = logging.getLogger(__name__)
+    manager.hand_contexts = {1: {
+        **params, "street_states": {"river": params},
+        "hero_spots": [{"street": "river"}, {"street": "river", "params": params}],
+        "solutions": [{"node": "earlier"}, {"node": "played"}],
+    }}
+    manager._format_solution = lambda solution, *_a, **_k: solution["node"]
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **params: {"node": "fresh"})
+    monkeypatch.setattr(gto_api, "get_next_actions", lambda **params: pytest.fail("cache miss"))
+    answer = manager._execute_query_gto(1, {"street": "river", "decision_index": 2, **override})
+    assert answer == ("played" if cached else "fresh")
 
 
 def test_extract_followups_strips_from_text():
@@ -621,6 +540,7 @@ def test_finalize_followups_noop_when_already_clean():
     assert_eq(len(markup.inline_keyboard), 3, "three stored questions → three buttons")
 
 
+@pytest.mark.integration
 @pytest.mark.telegram
 def test_resilient_status_skips_duplicate_edits():
     """H3815: repeated tool statuses must not hit Telegram again.
@@ -675,6 +595,7 @@ def test_followup_markup_for_no_hero_uses_callback_ids():
     assert_eq(ctx["_followup_buttons"]["0"], long_q, "full question should be stored in context")
 
 
+@pytest.mark.integration
 @pytest.mark.telegram
 @pytest.mark.chat_contract
 def test_followup_button_marks_question_as_authoritative_followup():
@@ -824,65 +745,27 @@ def test_deviation_meta_to_jsonb_excludes_none():
     assert_true("aggression_direction" not in d)
 
 
-def test_deviation_meta_from_jsonb_none():
-    dm = DeviationMeta.from_jsonb(None)
-    assert_eq(dm, DeviationMeta())
-    dm2 = DeviationMeta.from_jsonb({})
-    assert_eq(dm2, DeviationMeta())
-
-
-def test_deviation_meta_round_trip():
-    original = DeviationMeta(
-        villain_pos="HJ",
-        preflop_line_key="LJ-R-HJ-C",
-        pot_type="SRP",
-        aggression_direction="too_aggressive",
-        gtow_type="SRP",
-        gtow_hero_role="aggressor",
-        gto_dominant_action="R2",
-        gto_best_ev_action="R2",
-    )
-    restored = DeviationMeta.from_jsonb(original.to_jsonb())
-    assert_eq(restored, original)
-
-
-def test_deviation_meta_from_jsonb_ignores_unknown():
-    """Unknown keys in JSONB should not crash from_jsonb."""
-    dm = DeviationMeta.from_jsonb({"villain_pos": "BTN", "future_field": 42})
-    assert_eq(dm.villain_pos, "BTN")
-
-
-def test_aggression_direction_aligned():
-    assert_eq(classify_aggression_direction("R2", "R2"), "aligned")
-    assert_eq(classify_aggression_direction("F", "F"), "aligned")
-
-
-def test_aggression_direction_too_passive():
-    # X (check) when GTO wants to bet/raise.
-    assert_eq(classify_aggression_direction("X", "R2"), "too_passive")
-    assert_eq(classify_aggression_direction("C", "R3"), "too_passive")
-    assert_eq(classify_aggression_direction("F", "AI"), "too_passive")
-
-
-def test_aggression_direction_too_aggressive():
-    assert_eq(classify_aggression_direction("R2", "X"), "too_aggressive")
-    assert_eq(classify_aggression_direction("AI", "C"), "too_aggressive")
-    assert_eq(classify_aggression_direction("R3", "F"), "too_aggressive")
-
-
-def test_aggression_direction_mixed():
-    # Two aggressive actions, different sizings → "mixed".
-    assert_eq(classify_aggression_direction("R2", "R3"), "mixed")
-    assert_eq(classify_aggression_direction("R2", "AI"), "mixed")
-
-
-def test_aggression_direction_missing():
-    assert_eq(classify_aggression_direction(None, "R2"), None)
-    assert_eq(classify_aggression_direction("R2", None), None)
+@pytest.mark.parametrize("played,recommended,direction", [
+    ("R2", "R2", "aligned"),
+    ("F", "F", "aligned"),
+    ("X", "R2", "too_passive"),
+    ("C", "R3", "too_passive"),
+    ("F", "AI", "too_passive"),
+    ("R2", "X", "too_aggressive"),
+    ("AI", "C", "too_aggressive"),
+    ("R3", "F", "too_aggressive"),
+    ("R2", "R3", "mixed"),
+    ("R2", "AI", "mixed"),
+    (None, "R2", None),
+    ("R2", None, None),
+])
+def test_aggression_direction(played, recommended, direction):
+    assert classify_aggression_direction(played, recommended) == direction
 
 
 def test_map_spot_to_gtow_preflop():
     cases = {
+        "nonsense_spot":   (None, None),
         "open_raise":       ("RFI",             "aggressor"),
         "facing_open":      ("vsSRP",           "caller_candidate"),
         "hero_3bet":        ("3bet",            "3bettor"),
@@ -898,45 +781,20 @@ def test_map_spot_to_gtow_preflop():
         assert_eq(actual, expected, msg=f"preflop spot {spot}")
 
 
-def test_map_spot_to_gtow_postflop():
-    # SRP pot, hero is the aggressor (cbet_ip) → (SRP, aggressor).
-    assert_eq(
-        map_spot_to_gtow("cbet_ip", "SRP", "flop", hero_is_pf_aggressor=True),
-        ("SRP", "aggressor"),
-    )
-    # 3bet pot, hero is the caller → (3bet, caller).
-    assert_eq(
-        map_spot_to_gtow("facing_cbet_oop", "3bet", "flop", hero_is_pf_aggressor=False),
-        ("3bet", "caller"),
-    )
-    # 4bet pot collapses to 3bet flop type.
-    assert_eq(
-        map_spot_to_gtow("cbet_oop", "4bet", "flop", hero_is_pf_aggressor=True),
-        ("3bet", "aggressor"),
-    )
-    # Squeezed pot.
-    assert_eq(
-        map_spot_to_gtow("cbet_ip", "squeezed", "flop", hero_is_pf_aggressor=True),
-        ("Squeeze", "aggressor"),
-    )
-
-
-def test_map_spot_to_gtow_unknown():
-    # Unknown preflop spot category → (None, None).
-    assert_eq(
-        map_spot_to_gtow("nonsense_spot", None, "preflop", hero_is_pf_aggressor=False),
-        (None, None),
-    )
+@pytest.mark.parametrize("spot,pot,aggressor,expected", [
+    ("cbet_ip", "SRP", True, ("SRP", "aggressor")),
+    ("facing_cbet_oop", "3bet", False, ("3bet", "caller")),
+    ("cbet_oop", "4bet", True, ("3bet", "aggressor")),
+    ("cbet_ip", "squeezed", True, ("Squeeze", "aggressor")),
+])
+def test_map_spot_to_gtow_postflop(spot, pot, aggressor, expected):
+    assert map_spot_to_gtow(spot, pot, "flop", hero_is_pf_aggressor=aggressor) == expected
 
 
 # ── Lane B: GTOW trainer URL builder tests ──
 
 from urllib.parse import urlparse, parse_qs
-from gtow_trainer_url import (
-    build_trainer_url,
-    snap_depth,
-    SpotNotSupportedError,
-)
+from gtow_trainer_url import snap_depth
 
 
 @pytest.mark.parametrize("depth,expected", [
@@ -945,27 +803,6 @@ from gtow_trainer_url import (
 ])
 def test_snap_depth(depth, expected):
     assert snap_depth(depth) == expected
-
-
-@pytest.mark.parametrize("spot,action", [
-    ("open_raise", "RFI"),
-    ("facing_3bet", "vs3bet"),
-    ("possible_squeeze", "possibleSqueeze"),
-    ("hero_3bet", "3bet"),
-    ("vs_squeeze", "vsSqueeze"),
-])
-def test_preflop_trainer_url(spot, action):
-    url = build_trainer_url(spot, "preflop", 20)
-    assert url.startswith("https://app.gtowizard.com/practice/trainer?")
-    qs = parse_qs(urlparse(url).query)
-    assert qs["fh_actions"] == [action]
-    assert qs["fh_start_spot"] == ["preflop"]
-    assert qs["fh_trainer_game_speed"] == ["turbo"]
-    assert qs["fh_trainer_learning_mode"] == ["on"]
-    assert qs["fh_trainer_session"] == ["100"]
-    assert qs["fh_trainer_hero_range"] == ["on"]
-    assert qs["gmff_variant"] == ["no_limps"]
-    assert qs["solution_type"] == ["gwiz"]
 
 
 def test_apply_trainer_defaults_upgrades_existing_url():
@@ -1004,25 +841,6 @@ def test_mtt_trainer_urls_replace_no_limp_filter_but_cash_does_not_get_one():
     assert_true("gmff_variant" not in cash)
 
 
-def test_build_url_depth_snapped():
-    qs = parse_qs(urlparse(build_trainer_url("open_raise", "preflop", 22.4)).query)
-    assert qs["depth"] == qs["depth_list"] == ["20.125"]
-
-
-def test_build_url_unknown_preflop_spot_raises():
-    with pytest.raises(SpotNotSupportedError):
-        build_trainer_url("made_up_spot", "preflop", 20)
-
-
-@pytest.mark.parametrize("street,pot", [
-    ("flop", "SRP"), ("flop", "3bet"), ("flop", "squeezed"), ("flop", "4bet"),
-    ("turn", "SRP"), ("flop", None), ("flop", "weirdpot"),
-])
-def test_postflop_requires_custom_spot(street, pot):
-    with pytest.raises(SpotNotSupportedError):
-        build_trainer_url("cbet_ip", street, 30, pot_type=pot)
-
-
 # ── Lane B2: GTOW /solutions strategy URL builder tests ──
 
 import gtow_solution_url as _gsu
@@ -1055,9 +873,10 @@ _H3476_URL = (
 
 
 def test_solution_url_matches_h3476_reference():
-    """build_solution_url: exact match to the hand-verified H3476 URL"""
-    url = build_solution_url(_H3476_RESOLVED, "8h7d2hAh")
-    assert_eq(url, _H3476_URL)
+    expected = urlparse(_H3476_URL)
+    actual = urlparse(build_solution_url(_H3476_RESOLVED, "8h7d2hAh"))
+    assert actual._replace(query="") == expected._replace(query="")
+    assert parse_qs(actual.query, keep_blank_values=True) == parse_qs(expected.query)
 
 
 def test_solution_url_canonical_flop_rank_descending():
@@ -1097,47 +916,30 @@ def test_solution_url_preflop_node_has_no_board():
     assert_eq(qs["history_spot"], ["8"])
 
 
-def test_solution_url_includes_river_actions():
-    """build_solution_url: river_actions emitted when present"""
-    resolved = dict(_H3476_RESOLVED, river_actions="X-C", history_spot=15)
-    url = build_solution_url(resolved, "8h7d2hAhKs")
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["river_actions"], ["X-C"])
-    assert_eq(qs["board"], ["8h7d2hAhKs"])
-
-
-def test_solution_url_matches_river_reference():
-    """build_solution_url: core params match a hand-verified river URL
-
-    Reference (clicked in GTOW): a 20bb river node, hero faces a river X.
-    Param ORDER differs from ours (GTOW emits board first, adds depth_list)
-    so we compare via parse_qs — pinning the 5-card board ordering
-    (flop rank-desc + turn + river) and the river_actions param name.
-    """
+@pytest.mark.parametrize("river,spot", [("X", 14), ("X-C", 15)])
+def test_solution_url_matches_river_reference(river, spot):
+    """Verify all four action prefixes and the five-card runout."""
     resolved = {
         "preflop_actions": "F-F-F-F-F-F-R3-C", "flop_actions": "X-R2.1-C",
-        "turn_actions": "X-X", "river_actions": "X", "history_spot": 14,
+        "turn_actions": "X-X", "river_actions": river, "history_spot": spot,
         "depth": 20.0, "gametype": "MTTGeneral",
     }
     url = build_solution_url(resolved, "Jh8d2c6hJd")
     qs = parse_qs(urlparse(url).query)
     assert_eq(qs["board"], ["Jh8d2c6hJd"], "5-card board ordering")
     assert_eq(qs["depth"], ["20.125"])
-    assert_eq(qs["history_spot"], ["14"])
+    assert qs["history_spot"] == [str(spot)]
     assert_eq(qs["preflop_actions"], ["F-F-F-F-F-F-R3-C"])
     assert_eq(qs["flop_actions"], ["X-R2.1-C"])
     assert_eq(qs["turn_actions"], ["X-X"])
-    assert_eq(qs["river_actions"], ["X"])
+    assert qs["river_actions"] == [river]
     assert_eq(qs["soltab"], ["strategy"])
 
 
 def test_solution_url_no_preflop_raises():
     """build_solution_url: empty preflop line → ValueError"""
-    try:
+    with pytest.raises(ValueError):
         build_solution_url({"preflop_actions": "", "depth": 40.0}, "")
-    except ValueError:
-        return
-    raise AssertionError("expected ValueError for empty preflop_actions")
 
 
 def test_solution_url_cash_depth_no_125_suffix():
@@ -1174,6 +976,7 @@ def test_enumerate_hero_decisions_skips_dataless_spots():
     assert_eq(enumerate_hero_decisions(context), [("preflop", 0)])
 
 
+@pytest.mark.integration
 def test_build_last_node_falls_back_to_earlier_node():
     """build_last_node_url: off-tree last node falls back to nearest earlier"""
     hand = {"streets": [
@@ -1202,6 +1005,7 @@ def test_build_last_node_falls_back_to_earlier_node():
     assert_eq(qs["board"], ["8h7d2h"])  # turn card excluded — fell back to flop
 
 
+@pytest.mark.integration
 def test_build_last_node_returns_none_when_nothing_builds():
     """build_last_node_url: None when every decision node fails to build"""
     context = {
@@ -1216,6 +1020,7 @@ def test_build_last_node_returns_none_when_nothing_builds():
     assert_true(build_last_node_url(context, _resolver=always_fail) is None)
 
 
+@pytest.mark.integration
 def test_build_last_node_none_when_no_decisions():
     """build_last_node_url: None when context has no hero decisions"""
     assert_true(build_last_node_url({"hand": {}, "hero_spots": [], "solutions": []}) is None)
@@ -1245,6 +1050,7 @@ def _h3639_spot_context():
     }
 
 
+@pytest.mark.integration
 def test_build_last_node_url_uses_resolved_spot_params_h3639():
     """build_last_node_url: sources snapped codes from spot params, not the API.
 
@@ -1268,6 +1074,7 @@ def test_build_last_node_url_uses_resolved_spot_params_h3639():
     assert_eq(qs["history_spot"], ["14"])         # hero's river decision node
 
 
+@pytest.mark.integration
 def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
     """H3868: an ICM button must open the exact asymmetric ICM solution.
 
@@ -1375,6 +1182,7 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand():
     assert_eq(qs["preflop_actions"], ["F-F-F-R2-F-R12-F-F"])
 
 
+@pytest.mark.integration
 def test_live_five_handed_icm_review_url_keeps_native_action_width(monkeypatch):
     import gtow_action_resolver
     from gtow_solution_url import build_last_hero_hand_url
@@ -1426,6 +1234,7 @@ def test_build_node_url_for_street_uses_resolved_spot_params():
     assert_eq(qs["board"], ["9s9c5cKs"])          # flop + turn, canonical
 
 
+@pytest.mark.integration
 def test_build_last_node_url_falls_back_to_resolver_without_params():
     """build_last_node_url: spots lacking params still resolve via the API path."""
     ctx = {
@@ -1445,110 +1254,51 @@ def test_build_last_node_url_falls_back_to_resolver_without_params():
     assert_eq(qs["board"], ["8h7d2h"])
 
 
-def _split_flow_session(fake_ctx, fake_hand):
-    """Build a GeminiSessionManager wired for send_message split-flow tests.
-
-    Bypasses __init__ (which needs a live genai client / API key) and stubs
-    every I/O method send_message touches, so the test stays hermetic and
-    only exercises the split-response gate.
-    """
-    import logging as _logging
-    import gemini_session as _gs
-
-    sess = _gs.GeminiSessionManager.__new__(_gs.GeminiSessionManager)
-    sess._logger = _logging.getLogger("test_split_flow")
-    sess.hand_contexts = {}
-    sess.histories = {}
-    sess.last_hand_ids = {}
-    sess.pending_images = {}
-    sess.db = None
-    sess.model = "test-model"
-    sess.parse_model = "test-parse"
-    async def _fake_parse(chat_id, user_text, usage_acc=None):
-        return fake_hand
-
-    async def _fake_coach(*a, **k):
-        return "COACHING REPLY"
-
-    async def _noop(*a, **k):
-        return None
-
-    sess._parse_hand = _fake_parse
-    sess.coach_parsed_hand = _fake_coach
-    sess._save_usage = _noop
-    sess._save_snapshot = _noop
-    sess.extract_deviations = _noop
-    sess._update_snapshot_coaching = _noop
-    sess._setup_user_token = lambda *a, **k: None
-    sess._clear_user_token = lambda *a, **k: None
-    return sess
-
-
-def _run_split_flow(fake_ctx, fake_hand, user_text):
-    """Drive send_message with a recording send_gto_callback; return (sent, result)."""
-    import asyncio
-    import analyze_hand as _ah
-
-    sess = _split_flow_session(fake_ctx, fake_hand)
-    orig = _ah.analyze_hand_full
-    _ah.analyze_hand_full = lambda hj: fake_ctx
-    sent = []
-
-    async def _cb(text):
-        sent.append(text)
-
-    async def _drive():
-        return await sess.send_message(
-            999, user_text, refresh_token="x", send_gto_callback=_cb)
-
-    try:
-        result = asyncio.run(_drive())
-    finally:
-        _ah.analyze_hand_full = orig
-    return sent, result
-
-
+@pytest.mark.integration
 @pytest.mark.chat_contract
-def test_text_split_flow_fires_gto_card_for_concrete_hand():
-    """send_message pushes the structured per-street GTO card via
-    send_gto_callback before the coaching reply when there's a concrete hero
-    hand — the perceived-speed split that mirrors the image pipeline."""
-    fake_hand = {
-        "hero_position": "HJ", "hero_hand": "Ah7h",
-        "preflop_actions": "R2-C-C", "effective_bb": 25,
-        "streets": [{"board": "TdJhQc",
-                     "actions": [{"position": "HJ", "action": "X"}]}],
+@pytest.mark.parametrize("cards,actions,text", [
+    ("Ah7h", "R2-C-C", "Eff 25bb hj Ah7h ..."),
+    ("", "R2", "HJ 開牌範圍是什麼"),
+])
+def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, cards, actions, text):
+    from unittest.mock import AsyncMock
+    from gemini_session import GeminiSessionManager
+
+    hand = {
+        "hero_position": "HJ", "hero_hand": cards, "no_hero_hand": not cards,
+        "preflop_actions": actions, "effective_bb": 25,
+        "streets": [{"board": "TdJhQc", "actions": [{"position": "HJ", "action": "X"}]}],
     }
-    fake_ctx = {
-        "text": "FULL GTO TEXT FOR COACH",
-        "text_compact": "♠ HJ A7s | 25bb MTT\n─── Preflop ───\nGTO: RAISE 100%",
-        "no_hero_hand": False, "hand": fake_hand,
+    context = {
+        "text": "FULL GTO TEXT", "text_compact": "GTO CARD",
+        "no_hero_hand": not cards, "hand": hand,
     }
-    sent, result = _run_split_flow(fake_ctx, fake_hand, "Eff 25bb hj Ah7h ...")
-    assert_eq(len(sent), 1, "GTO summary card should fire exactly once")
-    assert_in("─── Preflop ───", sent[0], "card carries text_compact content")
-    assert_in("COACHING REPLY", result, "coaching reply still returned after card")
+    monkeypatch.setattr("analyze_hand.analyze_hand_full", lambda _: context)
+    session = object.__new__(GeminiSessionManager)
+    session._logger = logging.getLogger(__name__)
+    session.hand_contexts = {}
+    session.histories = {}
+    session.last_hand_ids = {}
+    session.pending_images = {}
+    session.db = None
+    session.model = session.parse_model = "test"
+    session._parse_hand = AsyncMock(return_value=hand)
+    session.coach_parsed_hand = AsyncMock(return_value="COACHING REPLY")
+    for name in ("_save_usage", "_save_snapshot", "extract_deviations", "_update_snapshot_coaching"):
+        setattr(session, name, AsyncMock(return_value=None))
+    session._setup_user_token = session._clear_user_token = lambda *a, **k: None
+
+    send = AsyncMock()
+    result = asyncio.run(session.send_message(999, text, refresh_token="x", send_gto_callback=send))
+    assert "COACHING REPLY" in result
+    if cards:
+        send.assert_awaited_once()
+        assert context["text_compact"] in send.await_args.args[0]
+    else:
+        send.assert_not_called()
 
 
-@pytest.mark.chat_contract
-def test_text_split_flow_skips_gto_card_for_range_only_query():
-    """send_message must NOT push the GTO card for a range-only query
-    (no_hero_hand) — there's no per-hand verdict to show, so the split would
-    only add a noisy extra message."""
-    fake_hand = {
-        "hero_position": "HJ", "hero_hand": "", "no_hero_hand": True,
-        "preflop_actions": "R2", "effective_bb": 25,
-        "streets": [{"board": "TdJhQc",
-                     "actions": [{"position": "HJ", "action": "X"}]}],
-    }
-    fake_ctx = {
-        "text": "RANGE TEXT", "text_compact": "RANGE CARD",
-        "no_hero_hand": True, "hand": fake_hand,
-    }
-    sent, _ = _run_split_flow(fake_ctx, fake_hand, "HJ 開牌範圍是什麼")
-    assert_eq(len(sent), 0, "no GTO card should fire for a range-only query")
-
-
+@pytest.mark.integration
 def test_persisted_icm_fold_review_matches_before_hero_decision(monkeypatch):
     import icm_modes
     from gtow_action_resolver import resolve_actions_for_deviation

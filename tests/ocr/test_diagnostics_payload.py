@@ -1,6 +1,7 @@
 """Diagnostics payload exposes per-hand parser internals."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
 
 from ocr.n8_parser import parse_n8_screenshot
@@ -9,6 +10,7 @@ from ocr.n8_parser import parse_n8_screenshot
 SAMPLE = Path("data/hand_images/img/TM5846885824.png")
 
 
+@pytest.mark.integration
 def test_diagnostics_payload_shape():
     result = parse_n8_screenshot(SAMPLE.read_bytes())
     diag = result.get("diagnostics")

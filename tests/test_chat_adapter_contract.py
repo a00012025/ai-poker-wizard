@@ -100,7 +100,7 @@ def test_same_chat_is_serialized_while_different_chats_can_progress():
                 events.append("other-chat")
                 release_first.set()
 
-        await asyncio.gather(first(), same_chat(), other_chat())
+        await asyncio.wait_for(asyncio.gather(first(), same_chat(), other_chat()), timeout=5)
 
     asyncio.run(run_case())
 
@@ -136,6 +136,7 @@ def _followup(send, deliver=None):
     return session, lambda: bot.handle_followup_button(update, context)
 
 
+@pytest.mark.integration
 def test_duplicate_followup_callback_runs_model_once():
     started, release = asyncio.Event(), asyncio.Event()
 
@@ -159,6 +160,7 @@ def test_duplicate_followup_callback_runs_model_once():
     send.assert_awaited_once()
 
 
+@pytest.mark.integration
 def test_failed_followup_callback_can_be_retried():
     send = AsyncMock(side_effect=[RuntimeError("temporary"), "answer"])
     deliver = AsyncMock(return_value=FakeStatus())
@@ -177,6 +179,7 @@ def test_failed_followup_callback_can_be_retried():
     assert sent[-1] == "answer"
 
 
+@pytest.mark.integration
 def test_range_images_send_initial_then_latest_tool_image_once(monkeypatch):
     import range_image
 
@@ -212,6 +215,7 @@ def test_range_images_send_initial_then_latest_tool_image_once(monkeypatch):
     assert 42 not in session.pending_images
 
 
+@pytest.mark.integration
 def test_failed_range_image_remains_queued_for_retry():
     class Chat:
         def __init__(self):
@@ -272,6 +276,7 @@ def chat(monkeypatch):
 
 
 @pytest.mark.parametrize("source", ["image", "text", "hh"])
+@pytest.mark.integration
 def test_delivery_failure_restores_history(chat, monkeypatch, source):
     import src.telegram_bot.bot as bot_module
 
@@ -326,6 +331,7 @@ def test_delivery_failure_restores_history(chat, monkeypatch, source):
     assert session.histories[42] == ["old"]
 
 
+@pytest.mark.integration
 def test_followup_delivery_failure_restores_history():
     async def answer(*args, **kwargs):
         session.histories[42].append("invisible answer")
@@ -341,6 +347,7 @@ def test_followup_delivery_failure_restores_history():
     assert session.histories[42] == ["old"]
 
 
+@pytest.mark.integration
 def test_text_parse_llm_api_failure_gets_stable_user_message(chat):
     from google.genai import errors as genai_errors
 
@@ -354,6 +361,7 @@ def test_text_parse_llm_api_failure_gets_stable_user_message(chat):
     assert status.edits[-1] == "❌ LLM API 暫時無法使用，請稍後再試。"
 
 
+@pytest.mark.integration
 def test_preflop_only_hand_sends_open_and_three_bet_range_images(monkeypatch):
     import range_image
 

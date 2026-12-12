@@ -559,14 +559,6 @@ class PokerWizardBot:
         )
         await update.message.reply_text(msg)
 
-    async def _notify_admin(self, text: str):
-        """Send a notification to the admin chat if configured."""
-        if self.admin_chat_id and self.application:
-            try:
-                await self.application.bot.send_message(self.admin_chat_id, text)
-            except Exception as e:
-                self.log.error(f"Failed to notify admin: {e}")
-
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /start command"""
         await self._touch_user(update)
@@ -961,93 +953,77 @@ class PokerWizardBot:
         raw_status = await _send_status(update.message, "🔍 分析中...")
         status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
 
-        async def _on_status(msg: str):
-            await status_msg.edit_text(f"⏳ {msg}")
+        await self._run_analysis_reply(
+            update, label, status_msg, await self._get_user_refresh_token(user_id),
+            time.time(), user_text, user_id,
+        )
 
-        # Look up user's GTO token
-        refresh_token = await self._get_user_refresh_token(user_id)
+    async def _run_analysis_reply(
+        self, update, label, status_msg, refresh_token, t0, user_text, user_id,
+        *, image_bytes=None, mime_type=None,
+    ):
+        """Send the early solver card and commit chat history only after delivery."""
+        from gto_token import TokenExpiredError
 
-        # Split response: send the structured per-street GTO summary card the
-        # moment analysis finishes, before the slow coaching reply.  Matches the
-        # image flow so text hands with a concrete hero hand feel responsive.
-        gto_sent = False
+        chat_id = update.effective_chat.id
+        image = image_bytes is not None
+        checkpoint = self._history_checkpoint(chat_id)
+        gto_sent = delivered = False
 
-        async def send_gto_summary(text: str):
+        async def send_gto_summary(text):
             nonlocal gto_sent
             await status_msg.delete()
-            # "Open in GTO Wizard" deep-link rides on the 📋 summary card.
-            gto_markup = self._build_gto_link_markup(chat_id)
             await _send_reply(
-                update.message, text, self.log, label, reply_markup=gto_markup
+                update.message, text, self.log, label,
+                reply_markup=self._build_gto_link_markup(chat_id),
             )
             gto_sent = True
 
-        t0 = time.time()
-        history_checkpoint = self._history_checkpoint(chat_id)
-        delivered = False
+        async def on_status(message):
+            await status_msg.edit_text(f"⏳ {message}")
+
+        common = dict(user_id=user_id, refresh_token=refresh_token, send_gto_callback=send_gto_summary)
         try:
             async with _TypingLoop(update.message.chat):
-                response = await self.session_manager.send_message(
-                    chat_id,
-                    user_text,
-                    on_status=_on_status,
-                    user_id=user_id,
-                    refresh_token=refresh_token,
-                    send_gto_callback=send_gto_summary,
-                )
-            elapsed = time.time() - t0
-            self.log.info(
-                f"[{label}] Response OK ({elapsed:.1f}s, {len(response)} chars)"
-            )
-
+                if image:
+                    response = await self.session_manager.send_image_message(
+                        chat_id=chat_id, image_bytes=image_bytes, mime_type=mime_type,
+                        user_text=user_text, status_callback=status_msg.edit_text, **common,
+                    )
+                else:
+                    response = await self.session_manager.send_message(
+                        chat_id, user_text, on_status=on_status, **common,
+                    )
+            self.log.info("[%s] Response OK (%.1fs)", label, time.time() - t0)
             if not gto_sent:
                 await status_msg.delete()
-
             if not response or not response.strip():
-                self._restore_history(chat_id, history_checkpoint)
-                self.log.warning(f"[{label}] Empty response from session manager")
+                self._restore_history(chat_id, checkpoint)
                 if not gto_sent:
                     await update.message.reply_text(
+                        "抱歉，無法分析截圖，請重新發送。" if image else
                         "抱歉，分析過程中出現問題，請重新傳送手牌。"
                     )
                 return
-            # When the summary card already carries the GTO Wizard link, the
-            # coaching reply only needs follow-up buttons; otherwise fall back
-            # to putting the link on the coaching reply.
-            response, markup = self._finalize_followups(
-                chat_id, response, include_gto_link=not gto_sent
-            )
-            await _send_reply(
-                update.message, response, self.log, label, reply_markup=markup
-            )
+            if image:
+                markup = self._build_followup_markup(chat_id, include_gto_link=not gto_sent)
+            else:
+                response, markup = self._finalize_followups(chat_id, response, include_gto_link=not gto_sent)
+            await _send_reply(update.message, response, self.log, label, reply_markup=markup)
             delivered = True
-
-            # Send range grid images
             await self._send_pending_range_images(update, chat_id, label)
-
-        except Exception as e:
+        except Exception as exc:
             if not delivered:
-                self._restore_history(chat_id, history_checkpoint)
-            elapsed = time.time() - t0
-            self.log.error(f"[{label}] Error after {elapsed:.1f}s: {e}", exc_info=True)
-            from gto_token import TokenExpiredError
-
-            # Once the summary card went out the status message is gone, so a
-            # failed coaching call must surface the error as a fresh reply.
-            async def _show_err(text: str):
-                if gto_sent:
-                    await update.message.reply_text(text)
-                else:
-                    await status_msg.edit_text(text)
-
-            if isinstance(e, TokenExpiredError):
-                self.log.warning(f"[{label}] Token expired during message handling")
-                await _show_err(
-                    "你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。"
-                )
-                return
-            await _show_err(
-                LLM_API_ERROR_MESSAGE if is_llm_api_error(e) else f"❌ {str(e)}")
+                self._restore_history(chat_id, checkpoint)
+            self.log.exception("[%s] Analysis failed after %.1fs", label, time.time() - t0)
+            if isinstance(exc, TokenExpiredError):
+                error = "你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。"
+            elif is_llm_api_error(exc):
+                error = LLM_API_ERROR_MESSAGE
+            else:
+                error = f"❌ 分析截圖時發生錯誤：{exc}" if image else f"❌ {exc}"
+            send = update.message.reply_text if gto_sent else status_msg.edit_text
+            await send(error)
 
     async def _analyze_hh_hand(self, update: Update, hand: dict, user_text: str):
         """Run full GTO analysis on a specific HH hand and coach via LLM."""
@@ -1794,29 +1770,7 @@ class PokerWizardBot:
                 # strip them from the text and re-render them as buttons so a
                 # button press leads to more buttons, never raw FOLLOWUP text.
                 response, markup = self._finalize_followups(chat_id, response)
-                formatted = _format_for_telegram(response)
-                chunks = [c for c in _split_message(formatted) if c.strip()]
-                for i, chunk in enumerate(chunks):
-                    chunk_markup = markup if i == len(chunks) - 1 else None
-                    try:
-                        await context.bot.send_message(
-                            chat_id,
-                            chunk,
-                            parse_mode="Markdown",
-                            reply_markup=chunk_markup,
-                            read_timeout=30,
-                            write_timeout=30,
-                            connect_timeout=30,
-                        )
-                    except Exception:
-                        await context.bot.send_message(
-                            chat_id,
-                            _strip_markdown(chunk),
-                            reply_markup=chunk_markup,
-                            read_timeout=30,
-                            write_timeout=30,
-                            connect_timeout=30,
-                        )
+                await _send_callback_reply(context.bot, chat_id, response, markup, timeout=30)
                 delivered = True
                 answered.add(key_or_question)
             else:
@@ -1938,90 +1892,10 @@ class PokerWizardBot:
         refresh_token,
         t0: float,
     ):
-        """Run the shared image-analysis pipeline.
-
-        Used by both _handle_photo_inner (image-as-photo) and the image
-        branch of _handle_document_inner (image-as-file).
-        """
-        chat_id = update.effective_chat.id
-        history_checkpoint = self._history_checkpoint(chat_id)
-        delivered = False
-        gto_sent = False
-
-        async def send_gto_summary(text: str):
-            nonlocal gto_sent
-            await status_msg.delete()
-            # Put the "Open in GTO Wizard" deep-link on the analysis card (📋),
-            # not the coaching reply that follows.
-            gto_markup = self._build_gto_link_markup(update.effective_chat.id)
-            await _send_reply(
-                update.message, text, self.log, label, reply_markup=gto_markup
-            )
-            gto_sent = True
-
-        try:
-            async with _TypingLoop(update.message.chat):
-                response = await self.session_manager.send_image_message(
-                    chat_id=chat_id,
-                    image_bytes=image_bytes,
-                    mime_type=mime_type,
-                    user_text=caption,
-                    status_callback=status_msg.edit_text,
-                    send_gto_callback=send_gto_summary,
-                    user_id=user_id,
-                    refresh_token=refresh_token,
-                )
-
-            elapsed = time.time() - t0
-            self.log.info(f"[{label}] Photo response OK ({elapsed:.1f}s)")
-
-            if not gto_sent:
-                await status_msg.delete()
-
-            if not response or not response.strip():
-                self._restore_history(chat_id, history_checkpoint)
-                if not gto_sent:
-                    await update.message.reply_text("抱歉，無法分析截圖，請重新發送。")
-                return
-            # GTO Wizard link rides on the 📋 summary card; coaching reply only
-            # carries the follow-up question buttons. Fall back to putting the
-            # link on the coaching reply if the summary card never went out.
-            markup = self._build_followup_markup(
-                update.effective_chat.id, include_gto_link=not gto_sent
-            )
-            await _send_reply(
-                update.message, response, self.log, label, reply_markup=markup
-            )
-            delivered = True
-
-            # Send range grid images
-            await self._send_pending_range_images(
-                update, update.effective_chat.id, label
-            )
-
-        except Exception as e:
-            if not delivered:
-                self._restore_history(chat_id, history_checkpoint)
-            elapsed = time.time() - t0
-            from gto_token import TokenExpiredError
-
-            if isinstance(e, TokenExpiredError):
-                self.log.warning(f"[{label}] Token expired during photo analysis")
-                await status_msg.edit_text(
-                    "你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。"
-                )
-                return
-            self.log.error(
-                f"[{label}] Photo error after {elapsed:.1f}s: {e}", exc_info=True
-            )
-            err_msg = (LLM_API_ERROR_MESSAGE if is_llm_api_error(e)
-                       else f"❌ 分析截圖時發生錯誤：{e}")
-            if gto_sent:
-                # status_msg was deleted after sending GTO summary;
-                # send a new reply so the user sees the error.
-                await update.message.reply_text(err_msg)
-            else:
-                await status_msg.edit_text(err_msg)
+        await self._run_analysis_reply(
+            update, label, status_msg, refresh_token, t0, caption, user_id,
+            image_bytes=image_bytes, mime_type=mime_type,
+        )
 
     async def handle_document(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle uploaded hand history files (.txt or .zip)."""
@@ -3837,73 +3711,29 @@ class PokerWizardBot:
                 await context.bot.send_message(chat_id, "無法重建這手的教練分析資料。")
                 return
 
-            label = f"online-session-coach-{chat_id}"
-            self.log.info("[%s] deep dive %s", label, hand_id)
+            source = "online"
             await context.bot.send_message(
                 chat_id, f"💬 教練分析：`{hand_id}`", parse_mode="Markdown"
             )
-            raw_status = await context.bot.send_message(chat_id, "🔍 分析中...")
-            status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
-
-            async def _on_status(m: str):
-                await status_msg.edit_text(f"⏳ {m}")
-
-            refresh_token = await self._get_user_refresh_token(user_id)
-            try:
-                response = await self._analyze_online_parsed_hand(
-                    chat_id, user_id, hand_id, hand_json, _on_status, refresh_token
+        else:
+            await query.answer()
+            hand_id = data[4:]  # lvd:<hand_id>
+            row = None
+            if self.db and self.db.pool:
+                row = await self.db.pool.fetchrow(
+                    "SELECT raw_text, parsed_json FROM ledger_hands "
+                    "WHERE gtow_hand_id=$1 AND source='live'",
+                    hand_id,
                 )
-                await status_msg.delete()
-                if response and response.strip():
-                    response, markup = self._finalize_followups(
-                        chat_id, response, include_gto_link=True
-                    )
-                    formatted = _format_for_telegram(response)
-                    chunks = [c for c in _split_message(formatted) if c.strip()]
-                    for j, chunk in enumerate(chunks):
-                        chunk_markup = markup if j == len(chunks) - 1 else None
-                        try:
-                            await context.bot.send_message(
-                                chat_id,
-                                chunk,
-                                parse_mode="Markdown",
-                                reply_markup=chunk_markup,
-                            )
-                        except Exception:
-                            await context.bot.send_message(
-                                chat_id,
-                                _strip_markdown(chunk),
-                                reply_markup=chunk_markup,
-                            )
-                await self._send_pending_range_images(update, chat_id, label)
-            except Exception as exc:
-                self.log.error("[%s] Error: %s", label, exc, exc_info=True)
-                try:
-                    await status_msg.delete()
-                except Exception:
-                    pass
-                await context.bot.send_message(chat_id, "抱歉，教練分析時出錯了。")
-            return
+            hand_json = self._decode_live_parsed_json(row["parsed_json"]) if row else None
+            if not hand_json or not row["raw_text"]:
+                await context.bot.send_message(chat_id, "找不到這手的原始記錄。")
+                return
+            source = "live"
+            await context.bot.send_message(chat_id, f"💬 深入分析：\n{row['raw_text']}")
 
-        await query.answer()
-        hand_id = data[4:]  # lvd:<hand_id>
-        raw = None
-        hand_json = None
-        if self.db and self.db.pool:
-            row = await self.db.pool.fetchrow(
-                "SELECT raw_text, parsed_json FROM ledger_hands "
-                "WHERE gtow_hand_id=$1 AND source='live'",
-                hand_id,
-            )
-            if row:
-                raw = row["raw_text"]
-                hand_json = self._decode_live_parsed_json(row["parsed_json"])
-        if not raw or not hand_json:
-            await context.bot.send_message(chat_id, "找不到這手的原始記錄。")
-            return
-        label = f"live-detail-{chat_id}"
-        self.log.info(f"[{label}] deep dive {hand_id}")
-        await context.bot.send_message(chat_id, f"💬 深入分析：\n{raw}")
+        label = f"{source}-detail-{chat_id}"
+        self.log.info("[%s] deep dive %s", label, hand_id)
         raw_status = await context.bot.send_message(chat_id, "🔍 分析中...")
         status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
 
@@ -3912,29 +3742,15 @@ class PokerWizardBot:
 
         refresh_token = await self._get_user_refresh_token(user_id)
         try:
-            response = await self._analyze_live_parsed_hand(
-                chat_id, user_id, hand_id, hand_json, _on_status, refresh_token
+            response = await self._analyze_stored_hand(
+                chat_id, user_id, hand_id, hand_json, _on_status, refresh_token, source=source
             )
             await status_msg.delete()
             if response and response.strip():
                 response, markup = self._finalize_followups(
                     chat_id, response, include_gto_link=True
                 )
-                formatted = _format_for_telegram(response)
-                chunks = [c for c in _split_message(formatted) if c.strip()]
-                for i, chunk in enumerate(chunks):
-                    chunk_markup = markup if i == len(chunks) - 1 else None
-                    try:
-                        await context.bot.send_message(
-                            chat_id,
-                            chunk,
-                            parse_mode="Markdown",
-                            reply_markup=chunk_markup,
-                        )
-                    except Exception:
-                        await context.bot.send_message(
-                            chat_id, _strip_markdown(chunk), reply_markup=chunk_markup
-                        )
+                await _send_callback_reply(context.bot, chat_id, response, markup)
             await self._send_pending_range_images(update, chat_id, label)
         except Exception as e:
             self.log.error(f"[{label}] Error: {e}", exc_info=True)
@@ -3942,7 +3758,9 @@ class PokerWizardBot:
                 await status_msg.delete()
             except Exception:
                 pass
-            await context.bot.send_message(chat_id, "抱歉，深入分析時出錯了。")
+            await context.bot.send_message(
+                chat_id, "抱歉，深入分析時出錯了。" if source == "live" else "抱歉，教練分析時出錯了。"
+            )
 
     @staticmethod
     def _decode_live_parsed_json(value) -> dict | None:
@@ -3986,81 +3804,39 @@ class PokerWizardBot:
             desc.append("Live parse repairs: " + "；".join(str(r) for r in repairs))
         return "\n".join(desc)
 
-    async def _analyze_live_parsed_hand(
-        self,
-        chat_id: int,
-        user_id: int,
-        hand_id: str,
-        hand_json: dict,
-        on_status,
-        refresh_token: str | None,
+    async def _analyze_stored_hand(
+        self, chat_id, user_id, hand_id, hand_json, on_status, refresh_token, *, source,
     ) -> str:
-        """Analyze a stored live parsed_json without reparsing raw shorthand."""
+        """Reuse the recorded actions and never parse the original text again."""
         if not refresh_token:
             return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
 
+        instruction = {
+            "live": (
+                "這是 /live 入帳後的深入分析。手牌已由 live_flow 解析、修補並入帳；"
+                "請使用穩定 parsed_json，不要重新解析原始 shorthand。"
+            ),
+            "online": (
+                "這是線上 session 總結中選出的 Analyzer 手牌。手牌已從封存的 "
+                "GTOW Analyzer 原始資料精確重建；不要重新解析或改寫動作。"
+                "聚焦最大 EV loss 決策，並用可帶上桌的 heuristic 收尾。"
+            ),
+        }[source]
         if on_status:
             await on_status("查詢 GTO 策略中...")
         context = await self.session_manager.analyze_parsed_hand(
             chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
         )
-
         if on_status:
             await on_status("分析回覆中...")
         response = await self.session_manager.coach_parsed_hand(
-            chat_id,
-            context,
+            chat_id, context,
             hand_description=self._live_hand_desc(hand_id, hand_json),
-            user_text=f"請深入分析 live hand {hand_id}",
-            source_instruction=(
-                "這是 /live 入帳後的深入分析。手牌已由 live_flow 解析、修補並入帳；"
-                "請使用穩定 parsed_json，不要重新解析原始 shorthand。"
-            ),
-            on_status=on_status,
-            user_id=user_id,
-            refresh_token=refresh_token,
+            user_text=f"請深入分析 {source} hand {hand_id}",
+            source_instruction=instruction, on_status=on_status,
+            user_id=user_id, refresh_token=refresh_token,
         )
         warning = (context.get("validation") or {}).get("user_warning")
-        if warning:
-            response += f"\n\n{warning}"
-        return f"📋 `{hand_id}`\n\n{response}"
-
-    async def _analyze_online_parsed_hand(
-        self,
-        chat_id: int,
-        user_id: int,
-        hand_id: str,
-        hand_json: dict,
-        on_status,
-        refresh_token: str | None,
-    ) -> str:
-        """Coach one archived online Analyzer hand through the grounded path."""
-        if not refresh_token:
-            return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
-
-        if on_status:
-            await on_status("查詢 GTO 策略中...")
-        solver_context = await self.session_manager.analyze_parsed_hand(
-            chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
-        )
-
-        if on_status:
-            await on_status("分析回覆中...")
-        response = await self.session_manager.coach_parsed_hand(
-            chat_id,
-            solver_context,
-            hand_description=self._live_hand_desc(hand_id, hand_json),
-            user_text=f"請深入分析 online hand {hand_id}",
-            source_instruction=(
-                "這是線上 session 總結中選出的 Analyzer 手牌。手牌已從封存的 "
-                "GTOW Analyzer 原始資料精確重建；不要重新解析或改寫動作。"
-                "聚焦最大 EV loss 決策，並用可帶上桌的 heuristic 收尾。"
-            ),
-            on_status=on_status,
-            user_id=user_id,
-            refresh_token=refresh_token,
-        )
-        warning = (solver_context.get("validation") or {}).get("user_warning")
         if warning:
             response += f"\n\n{warning}"
         return f"📋 `{hand_id}`\n\n{response}"
@@ -4358,6 +4134,18 @@ async def _send_status(message, text: str):
     return await message.reply_text(
         text, read_timeout=30, write_timeout=30, connect_timeout=30
     )
+
+
+async def _send_callback_reply(bot, chat_id, text, markup, *, timeout=None):
+    """Send callback answers with buttons on the final nonempty chunk."""
+    options = dict(read_timeout=timeout, write_timeout=timeout, connect_timeout=timeout) if timeout else {}
+    chunks = [c for c in _split_message(_format_for_telegram(text)) if c.strip()]
+    for index, chunk in enumerate(chunks):
+        options["reply_markup"] = markup if index == len(chunks) - 1 else None
+        try:
+            await bot.send_message(chat_id, chunk, parse_mode="Markdown", **options)
+        except Exception:
+            await bot.send_message(chat_id, _strip_markdown(chunk), **options)
 
 
 async def _send_reply(

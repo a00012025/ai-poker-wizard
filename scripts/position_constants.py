@@ -20,15 +20,3 @@ CASH_POSITION_ORDERS: dict[int, list[str]] = {
     6: ["UTG", "HJ", "CO", "BTN", "SB", "BB"],
     5: ["UTG", "CO", "BTN", "SB", "BB"],
 }
-
-
-def _button_first(order: list[str]) -> list[str]:
-    if "BTN" not in order:
-        return order
-    i = order.index("BTN")
-    return order[i:] + order[:i]
-
-
-BUTTON_FIRST_POSITION_ORDERS = {
-    n: _button_first(order) for n, order in POSITION_ORDERS.items()
-}

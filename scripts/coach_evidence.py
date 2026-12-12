@@ -321,7 +321,7 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
 
             facts = coach_facts.initial_verdict_facts([normalized_evidence], {})
             verdict = coach_facts.verify_claims(
-                normalized_answer, facts, "", audit_numbers=False,
+                normalized_answer, facts, "",
             )
             if not verdict.ok:
                 violations.append("unsupported combos: " + ", ".join(verdict.violations))
@@ -775,81 +775,6 @@ def render_safe_fallback(bundle: EvidenceBundle) -> str:
     if not useful:
         return "目前沒有足夠的已驗證資料回答這個問題；我不會用一般牌理猜測 range 或頻率。"
     return "*核心資料*\n" + "\n".join(f"• {line}" for line in useful[:6])
-
-
-def repair_guidance_for_violations(violations: Iterable[str]) -> str:
-    """Give the narrator concrete, extensible repairs for semantic failures."""
-    joined = " | ".join(violations or [])
-    guidance = []
-    if "EV ranking" in joined:
-        guidance.append(
-            "不要使用『EV 最高／更高／較高』。頻率不是 EV 排名；改成逐字引用 solver 的 "
-            "mix，並用已列出的 range 角色／因果優先序解釋。若問題比較 raise 與 call，"
-            "可明說高頻 raise 不代表它的 EV 高於低頻 call。"
-        )
-    if "cross-hand EV equality" in joined:
-        guidance.append(
-            "不要說兩個不同 hand class 的 EV 相同。只能在同一手牌內比較"
-            "各 action EV；本題 AA 與 KK 的 headline EV 不同。"
-        )
-    if "unconditioned range category" in joined:
-        guidance.append(
-            "刪除『更多 set／同花所以支撐下注 range』的因果句；除非證據有 strong-end "
-            "因果 gate 或 size construction，否則只把牌型 ownership 當描述。"
-        )
-    if "blocker target" in joined:
-        guidance.append(
-            "刪除 blocker 擋住哪類牌／combo 的說法；removal direction 只能說有利或不利。"
-        )
-    if "literal nuts" in joined:
-        guidance.append(
-            "把 nuts／nut advantage 改成證據實際提供的強端 proxy 或具名牌型。"
-        )
-    if "induced-action" in joined:
-        guidance.append(
-            "刪除『保留／誘導對手下注或 bluff、控制底池』；只說 solver 如何分配這個 "
-            "combo，以及證據明列的 range 角色或 size construction。"
-        )
-    if "personalized as player preference" in joined:
-        guidance.append(
-            "不要寫『不想／不敢／不能承受某動作就 fold』；mixed strategy 應描述為按頻率 "
-            "randomize，並列出主要與次要分支。"
-        )
-    if "exact combo action" in joined:
-        guidance.append(
-            "刪除 exact 花色 combo 的 action 建議／頻率；hand-class 平均不可套到該 combo。"
-            "若 exact combo 在此 node 不可用或 reach 近 0，就明說無法可靠判定；"
-            "整體 range 或 hand-class 的數字只能標成參考，不能評論 Hero 該 call 或 fold。"
-        )
-    if "hand-class action attributed" in joined:
-        guidance.append(
-            "不要把 node 最上方的整體 Fold／Call／Bet 百分比稱作某個 hand class 的平均。"
-            "若該 class 沒有自己的 action 列，只能說整體 range 如何行動，並明確與 exact "
-            "combo 分開；不能寫 A8s／32s 主要 call 或 fold。"
-        )
-    if "raw equity used" in joined:
-        guidance.append(
-            "刪除『equity／percentile／range 頂端，因此 bet／raise』。改成先引用 exact "
-            "combo 的 solver mix，再用證據明列的牌型角色或 causal mechanism 解釋。"
-        )
-    if "action-line label" in joined:
-        guidance.append(
-            "刪除 check-raise／c-bet／donk／probe 等未被 evidence 命名的標籤；"
-            "只按 action line 寫『下注、面對加注、跟注』。"
-        )
-    if "facing action semantics" in joined:
-        guidance.append(
-            "依 current-hand 的 facing_villain_action 改正動作：bet_to_X 必須寫『下注 X』，"
-            "raise_to_X 才能寫『加注至 X』；不要只照 raw R code 猜名稱。"
-        )
-    if "unsupported action evaluation at unavailable exact combo" in joined:
-        guidance.append(
-            "exact combo 在此 node 不可用時，不得稱實戰 call／fold／raise『合理、正確、"
-            "可接受、錯誤或偏離』；只能記錄實戰動作，並說現有資料無法評價。"
-        )
-    if not guidance:
-        guidance.append("刪除所有未被編號證據逐字或直接支持的具體事實。")
-    return "\n".join(f"- {line}" for line in guidance)
 
 
 def parse_structured_answer(text: str) -> dict[str, Any]:

@@ -1,6 +1,7 @@
 """Preflop all-in rows must not collapse away later seats."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
 
 import cv2
@@ -22,6 +23,7 @@ def test_preflop_allin_keeps_later_fold_rows():
     assert actions.count("Fold") >= 6
 
 
+@pytest.mark.integration
 def test_duplicate_hero_allin_overlay_after_call_is_dropped():
     # The final anonymous hero All-In is just the red all-in overlay resolving
     # the opponent shove/call, not a new hero action. Keeping it used to append
@@ -35,6 +37,7 @@ def test_duplicate_hero_allin_overlay_after_call_is_dropped():
     assert result["hand"]["preflop_actions"] == "F-F-F-R2.2-C-F-F-AI12.83-AI37.82-C"
 
 
+@pytest.mark.integration
 def test_duplicate_allin_overlay_does_not_hide_real_hero_fold():
     # The anonymous hero All-In overlay is false; the earlier anonymous hero
     # Fold row is the real local-player decision. Dropping the overlay before
@@ -48,6 +51,7 @@ def test_duplicate_allin_overlay_does_not_hide_real_hero_fold():
     assert result["hand"]["preflop_actions"] == "R1-F-F-F-C-F-F-AI12-C-F"
 
 
+@pytest.mark.integration
 def test_true_short_allin_chain_is_not_dropped_as_duplicate_overlay():
     # Guardrail: this exact held-out hand legitimately has two All-In action
     # types in a 4-player chain. The duplicate-overlay filter must not remove
@@ -62,6 +66,7 @@ def test_true_short_allin_chain_is_not_dropped_as_duplicate_overlay():
     assert result["hand"]["preflop_actions"] == "F-AI13.58-AI13.58-F"
 
 
+@pytest.mark.integration
 def test_duplicate_sizeless_hero_allin_stickers_are_dropped():
     # N8 can paint repeated anonymous hero-colored All-In stickers after the
     # real hero shove. They are resolution overlays, not extra hero actions.

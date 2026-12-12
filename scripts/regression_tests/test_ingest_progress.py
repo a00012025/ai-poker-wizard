@@ -4,12 +4,13 @@ Pure formatting helpers and the _LiveStatus debounce/no-op/error handling are
 tested without a bot or network (fake clock + fake bot recording edits).
 """
 
+import pytest
 import asyncio
 import gzip
 import json
-import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 from regression_tests.harness import assert_eq, assert_in, assert_true
 
@@ -127,389 +128,95 @@ def test_render_status_summary_hides_tiny_stages():
     assert_true("補 spot 分類 7s" not in text, "sub-10s stage hidden")
 
 
-# ── _LiveStatus debounce / no-op / error handling ──────────────────────────
-
-class _FakeBot:
-    def __init__(self, fail_not_modified=False):
-        self.edits = []
-        self.deleted = []
-        self.fail_not_modified = fail_not_modified
-
-    async def edit_message_text(self, *, chat_id, message_id, text, **kw):
-        if self.fail_not_modified:
-            from telegram.error import BadRequest
-            raise BadRequest("Message is not modified")
-        self.edits.append(text)
-
-    async def delete_message(self, *, chat_id, message_id):
-        self.deleted.append((chat_id, message_id))
-
-
-def test_live_status_debounces_rapid_same_stage_updates():
+@pytest.mark.parametrize("stage,line,advance,edits", [
+    ("攝取中", "detail sweep: 11/240", 0, 1),
+    ("攝取中", "detail sweep: 60/240", 5, 2),
+    ("攝取中", "detail write: 10/240", 0, 1),
+    ("攝取中", "list scan: 100/1241 (12 new)", 0, 2),
+    ("補 spot 分類", None, 0, 2),
+])
+def test_status_debounces_only_the_same_visible_stage(stage, line, advance, edits):
     from src.ingest_runner import _LiveStatus
 
-    async def run():
-        clock = {"t": 1000.0}
-        bot = _FakeBot()
-        live = _LiveStatus(bot, chat_id=1, message_id=2,
-                           now=lambda: clock["t"])
-        await live.update("攝取中", "  detail sweep: 10/240")   # first edit always fires
-        await live.update("攝取中", "  detail sweep: 11/240")   # <4s later, same stage
-        clock["t"] += 5.0
-        await live.update("攝取中", "  detail sweep: 60/240")   # now allowed
-        return bot.edits
+    bot = AsyncMock()
 
-    edits = asyncio.run(run())
-    assert_eq(len(edits), 2, f"debounced to 2 edits, got {len(edits)}: {edits}")
+    async def update():
+        now = 1000
+        live = _LiveStatus(bot, 1, 2, now=lambda: now)
+        await live.update("攝取中", "detail sweep: 10/240")
+        now += advance
+        await live.update(stage, line)
+
+    asyncio.run(update())
+    assert bot.edit_message_text.await_count == edits
 
 
-def test_live_status_stage_change_bypasses_debounce():
+def test_unchanged_telegram_message_does_not_abort_sync():
+    from telegram.error import BadRequest
     from src.ingest_runner import _LiveStatus
 
-    async def run():
-        clock = {"t": 1000.0}
-        bot = _FakeBot()
-        live = _LiveStatus(bot, chat_id=1, message_id=2, now=lambda: clock["t"])
-        await live.update("攝取中", "  detail sweep: 10/240")
-        # immediate stage change must not be swallowed by the 4s debounce
-        await live.update("補 spot 分類", None)
-        return bot.edits
-
-    edits = asyncio.run(run())
-    assert_eq(len(edits), 2, f"stage change bypasses debounce: {edits}")
+    bot = AsyncMock()
+    bot.edit_message_text.side_effect = BadRequest("Message is not modified")
+    live = _LiveStatus(bot, 1, 2)
+    asyncio.run(live.update("攝取中", "detail sweep: 10/240"))
+    asyncio.run(live.settle("完成"))
+    assert bot.edit_message_text.await_count == 2
 
 
-def test_live_status_substage_change_bypasses_debounce():
-    """The top-level stage may remain 攝取中 while the real sub-stage changes
-    from list scan to detail fetch; that must render immediately."""
-    from src.ingest_runner import _LiveStatus
+@pytest.mark.integration
+@pytest.mark.parametrize("mode,count", [("full", 0), ("incremental", 0), ("full", 413)])
+def test_sync_notifies_and_reviews_only_new_hands(monkeypatch, mode, count):
+    from src import ingest_runner as runner
 
-    async def run():
-        clock = {"t": 1000.0}
-        bot = _FakeBot()
-        live = _LiveStatus(bot, chat_id=1, message_id=2, now=lambda: clock["t"])
-        await live.update("攝取中", "  list scan: 100/1241 (12 new)")
-        await live.update("攝取中", "  detail sweep: 10/240")
-        return bot.edits
-
-    edits = asyncio.run(run())
-    assert_eq(len(edits), 2, f"sub-stage change bypasses debounce: {edits}")
-    assert_in("比對 GTOW 新手牌清單", edits[0], "list scan rendered")
-    assert_in("下載/寫入完整分析", edits[1], "detail fetch rendered")
-
-
-def test_live_status_does_not_flap_between_detail_fetch_and_write():
-    """Detail is processed in fetch/write chunks; the UI should render one
-    stable stage instead of alternating labels every batch."""
-    from src.ingest_runner import _LiveStatus
-
-    async def run():
-        clock = {"t": 1000.0}
-        bot = _FakeBot()
-        live = _LiveStatus(bot, chat_id=1, message_id=2, now=lambda: clock["t"])
-        await live.update("攝取中", "  detail sweep: 10/240")
-        await live.update("攝取中", "  detail write: 10/240")
-        return bot.edits, live
-
-    edits, live = asyncio.run(run())
-    assert_eq(len(edits), 1, f"same displayed stage should debounce: {edits}")
-    assert_eq(live._stage, "下載/寫入完整分析", "stable detail stage")
-
-
-def test_live_status_swallows_not_modified():
-    from src.ingest_runner import _LiveStatus
-
-    async def run():
-        bot = _FakeBot(fail_not_modified=True)
-        live = _LiveStatus(bot, chat_id=1, message_id=2, now=lambda: 1000.0)
-        # must not raise
-        await live.update("攝取中", "  detail sweep: 10/240")
-        await live.settle("✅ 完成")
-        return True
-
-    ok = asyncio.run(run())
-    assert_true(ok, "BadRequest not-modified swallowed")
-
-
-def test_live_status_dismisses_message():
-    from src.ingest_runner import _LiveStatus
-
-    bot = _FakeBot()
-    asyncio.run(_LiveStatus(bot, chat_id=1, message_id=2).dismiss())
-    assert_eq(bot.deleted, [(1, 2)])
-
-
-# ── process_next wiring (fresh-send path, bar edit, settle) ─────────────────
-
-class _FakeSentMsg:
-    def __init__(self, chat_id, message_id):
-        self.chat_id = chat_id
-        self.message_id = message_id
-
-
-class _RecordingBot:
-    def __init__(self):
-        self.sent = []
-        self.edits = []
-
-    async def send_message(self, chat_id, text=None, **kw):
-        self.sent.append(text)
-        return _FakeSentMsg(chat_id, 999)
-
-    async def edit_message_text(self, *, chat_id, message_id, text, **kw):
-        self.edits.append(text)
-
-
-class _FakeDB:
-    pool = object()
-
-    async def get_user_gto_token(self, user_id):
-        return "tok"
-
-
-def test_process_next_sends_live_bar_and_settles():
-    """Extension-path run: no pre-registered message, so the runner sends its
-    own, edits it with a real bar during the detail sweep, then settles it."""
-    import ledger_service
-    import src.ingest_runner as ir
-
-    OWNER = 556028753
-    saved = {name: getattr(ir, name) for name in
-             ("_expire_stale", "_claim_next", "_recent_permanent_mismatch",
-              "_set", "_send_session_review", "run_pipeline", "_EDIT_DEBOUNCE_S")}
-    saved_resolve = ledger_service.resolve_owner_chat_id
-
-    async def _run():
-        async def fake_claim(pool):
-            return {"id": "req-1", "user_id": OWNER}
-
-        async def fake_run_pipeline(token, progress, *, mode="incremental",
-                                    allow_full_sweep=True):
-            await progress("攝取中…", stage="攝取中")
-            await progress("攝取中：detail sweep: 120/240", stage="攝取中",
-                           raw="detail sweep: 120/240")
-            await progress("重建 sessions…", stage="重建 sessions")
-            return ("本次同步結果：\n• 新增手牌：413\n• 完整分析：241\n"
-                    "• 決策紀錄：490")
-
-        async def anoop(*a, **k):
-            return None
-
-        async def afalse(*a, **k):
-            return False
-
-        async def fake_resolve(pool):
-            return OWNER
-
-        ir._expire_stale = anoop
-        ir._claim_next = fake_claim
-        ir._recent_permanent_mismatch = afalse
-        ir._set = anoop
-        ir._send_session_review = anoop
-        ir.run_pipeline = fake_run_pipeline
-        ir._EDIT_DEBOUNCE_S = 0.0            # fire every edit in fast test
-        ledger_service.resolve_owner_chat_id = fake_resolve
-
-        bot = _RecordingBot()
-        ran = await ir.process_next(object(), bot, _FakeDB())
-        return ran, bot
-
-    try:
-        ran, bot = asyncio.run(_run())
-    finally:
-        for name, val in saved.items():
-            setattr(ir, name, val)
-        ledger_service.resolve_owner_chat_id = saved_resolve
-
-    assert_true(ran, "process_next reports it ran")
-    # Runner sent its own live message (extension path) + the final result.
-    assert_true(any("開始同步" in s for s in bot.sent), f"opening msg: {bot.sent}")
-    assert_true(any("413" in s for s in bot.sent), f"final result msg: {bot.sent}")
-    # The detail-sweep edit rendered a real bar + percentage.
-    assert_true(any("▓" in e and "50%" in e for e in bot.edits),
-                f"bar edit present: {bot.edits}")
-    assert_true(any("下載/寫入完整分析" in e for e in bot.edits),
-                f"sub-stage label present: {bot.edits}")
-    # The bar was settled to a terminal state pointing at the result.
-    assert_true(any("結果見下方" in e for e in bot.edits),
-                f"settle edit present: {bot.edits}")
-
-
-def test_process_next_deletes_live_status_when_no_hands(monkeypatch):
-    import ledger_service
-    import src.ingest_runner as ir
-
-    class Live:
-        dismissed = False
-        settled = []
-
-        async def update(self, *_args, **_kwargs):
-            pass
-
-        async def settle(self, text):
-            self.settled.append(text)
-
-        async def dismiss(self):
-            self.dismissed = True
-
-    live = Live()
-
-    async def value(item):
-        return item
-
-    async def nothing(*_args, **_kwargs):
-        pass
-
-    monkeypatch.setattr(ir, "_expire_stale", nothing)
-    monkeypatch.setattr(ir, "_claim_next", lambda _pool: value({
-        "id": "req-idle", "user_id": 42, "mode": "incremental"}))
-    monkeypatch.setattr(ir, "_recent_permanent_mismatch",
-                        lambda *_args: value(False))
-    monkeypatch.setattr(ir, "_init_live_status",
-                        lambda *_args: value(live))
-    monkeypatch.setattr(ir, "run_pipeline", lambda *_args, **_kwargs:
-                        value("本次同步結果：\n• 新增手牌：0"))
-    monkeypatch.setattr(ir, "_finish", lambda *_args, **_kwargs:
-                        value(False))
-    monkeypatch.setattr(ir, "_send_session_review", nothing)
-    monkeypatch.setattr(ledger_service, "resolve_owner_chat_id",
-                        lambda _pool: value(42))
-
-    asyncio.run(ir.process_next(object(), object(), _FakeDB()))
-
-    assert_true(live.dismissed)
-    assert_eq(live.settled, [])
-
-
-def test_pass_surfaces_detail_write_as_heartbeat_progress():
-    """The DB-write phase between 200-hand detail-fetch batches must refresh
-    progress too; otherwise Telegram appears stuck even while rows are writing."""
-    import src.ingest_runner as ir
-
-    seen = []
-
-    async def progress(text, **kw):
-        seen.append((text, kw))
-
-    async def fake_run_script(env, *args, on_line=None):
-        is_ledger = any(str(arg).endswith("ledger_ingest.py") for arg in args)
-        if is_ledger and "--verify" not in args:
-            await on_line("  detail sweep: 200/463")
-            await on_line("  detail write: 20/463")
-            return 0, "INGEST list=500 detail=463 decisions=900"
-        if is_ledger and "--verify" in args:
-            return 0, "VERIFY OK api=500 db=500"
+    async def script(env, *args, on_line=None):
+        if on_line:
+            assert ("--backfill" if mode == "full" else "--incremental") in args
+            await on_line("detail sweep: 120/240")
+            await on_line("detail write: 180/240")
+            return 0, f"INGEST list={count} detail={count} decisions={count}"
         return 0, "OK"
 
-    async def run():
-        orig = ir._run_script
-        ir._run_script = fake_run_script
-        try:
-            await ir._pass({}, progress, ("--incremental",), "攝取中")
-        finally:
-            ir._run_script = orig
+    bot, db = AsyncMock(), AsyncMock()
+    bot.send_message.return_value = SimpleNamespace(chat_id=42, message_id=999)
+    job = {"id": "req", "user_id": 42, "mode": mode}
+    monkeypatch.setenv("OWNER_CHAT_ID", "42")
+    monkeypatch.setattr(runner, "_PENDING_STATUS", {})
+    monkeypatch.setattr(runner, "_EDIT_DEBOUNCE_S", 0)
+    monkeypatch.setattr(runner, "_claim_next", AsyncMock(return_value=job))
+    monkeypatch.setattr(runner, "_run_script", script)
+    for name in ("_set", "_expire_stale", "_recent_permanent_mismatch", "_send_session_review"):
+        monkeypatch.setattr(runner, name, AsyncMock(return_value=True))
 
-    asyncio.run(run())
-    assert_true(any("detail write: 20/463" in text for text, _ in seen),
-                f"detail write surfaced: {seen}")
-    assert_true(any(kw.get("raw") == "detail write: 20/463" for _, kw in seen),
-                f"detail write raw passed through: {seen}")
-
-
-def test_load_list_rows_reads_each_monthly_archive_once():
-    """Detail prep must not reopen/rescan the same monthly gzip once per hand.
-
-    A 1k-hand session used to sit silently after `list sweep: 1000 new...`
-    because every pending hand called _find_list_row(), causing O(N*month_file)
-    gzip scans before any detail progress could render.
-    """
-    import ledger_ingest as li
-
-    with tempfile.TemporaryDirectory() as td:
-        path = Path(td) / "2026-07.jsonl.gz"
-        with gzip.open(path, "wt") as f:
-            f.write(json.dumps({"hand_id": "h1", "v": 1}) + "\n")
-            f.write(json.dumps({"hand_id": "h2", "v": 2}) + "\n")
-
-        rows = [
-            {"gtow_hand_id": "h1", "played_at": datetime(2026, 7, 22, tzinfo=timezone.utc)},
-            {"gtow_hand_id": "h2", "played_at": datetime(2026, 7, 22, tzinfo=timezone.utc)},
-        ]
-        opened = {"n": 0}
-        orig_raw_paths = li.raw_paths
-        orig_gzip_open = li.gzip.open
-
-        def fake_raw_paths(hand_id, played_at):
-            return path, Path(td) / f"{hand_id}.json.gz"
-
-        def counting_open(*args, **kwargs):
-            if Path(args[0]) == path:
-                opened["n"] += 1
-            return orig_gzip_open(*args, **kwargs)
-
-        li.raw_paths = fake_raw_paths
-        li.gzip.open = counting_open
-        try:
-            found = li._load_list_rows(rows)
-        finally:
-            li.raw_paths = orig_raw_paths
-            li.gzip.open = orig_gzip_open
-
-    assert_eq(opened["n"], 1, "monthly gzip opened once")
-    assert_eq(found["h1"]["v"], 1, "first row loaded")
-    assert_eq(found["h2"]["v"], 2, "second row loaded")
+    assert asyncio.run(runner.process_next(object(), bot, db))
+    assert runner._set.await_args.kwargs["status"] == "done"
+    assert runner._recent_permanent_mismatch.await_count == (mode == "incremental")
+    assert runner._send_session_review.await_count == bool(count)
+    edits = [call.kwargs["text"] for call in bot.edit_message_text.await_args_list]
+    assert any("50%" in edit for edit in edits) and any("75%" in edit for edit in edits)
+    if count:
+        assert bot.send_message.await_count == 2
+        assert str(count) in bot.send_message.await_args.args[1]
+        assert "%" not in edits[-1]
+        bot.delete_message.assert_not_awaited()
+    else:
+        bot.send_message.assert_awaited_once()
+        bot.delete_message.assert_awaited_once_with(chat_id=42, message_id=999)
 
 
-# ── full-history import mode ────────────────────────────────────────────────
+@pytest.mark.integration
+def test_monthly_archive_is_scanned_once_for_all_pending_hands(tmp_path, monkeypatch):
+    import ledger_ingest as ledger
 
-def test_process_next_threads_mode_to_pipeline():
-    """process_next passes the claimed row's mode through to run_pipeline, and a
-    full import bypasses the 24h already-swept guard."""
-    import ledger_service
-    import src.ingest_runner as ir
-
-    OWNER = 556028753
-    saved = {name: getattr(ir, name) for name in
-             ("_expire_stale", "_claim_next", "_recent_permanent_mismatch",
-              "_set", "_send_session_review", "_init_live_status", "run_pipeline")}
-    saved_resolve = ledger_service.resolve_owner_chat_id
-    seen = {}
-
-    async def _run():
-        async def fake_claim(pool):
-            return {"id": "req-1", "user_id": OWNER, "mode": "full"}
-
-        async def fake_run_pipeline(token, progress, *, mode="incremental",
-                                    allow_full_sweep=True):
-            seen["mode"] = mode
-            seen["allow_full_sweep"] = allow_full_sweep
-            return "本次同步結果：\n• 新增手牌：413\n• 完整分析：241\n• 決策紀錄：490"
-
-        async def anoop(*a, **k):
-            return None
-
-        async def afalse(*a, **k):
-            return False
-
-        async def fake_resolve(pool):
-            return OWNER
-
-        ir._expire_stale = anoop
-        ir._claim_next = fake_claim
-        ir._recent_permanent_mismatch = afalse
-        ir._set = anoop
-        ir._send_session_review = anoop
-        ir._init_live_status = anoop        # no live bar needed for this assertion
-        ir.run_pipeline = fake_run_pipeline
-        ledger_service.resolve_owner_chat_id = fake_resolve
-        return await ir.process_next(object(), _RecordingBot(), _FakeDB())
-
-    try:
-        asyncio.run(_run())
-    finally:
-        for name, val in saved.items():
-            setattr(ir, name, val)
-        ledger_service.resolve_owner_chat_id = saved_resolve
-
-    assert_eq(seen.get("mode"), "full", "mode threaded to run_pipeline")
-    assert_true(seen.get("allow_full_sweep") is True, "full bypasses 24h guard")
+    path = tmp_path / "2026-07.jsonl.gz"
+    records = [{"hand_id": "h1", "v": 1}, {"hand_id": "h2", "v": 2}]
+    with gzip.open(path, "wt") as archive:
+        archive.writelines(json.dumps(row) + "\n" for row in records)
+    monkeypatch.setattr(ledger, "raw_paths", lambda *_: (path, None))
+    opened = Mock(wraps=gzip.open)
+    monkeypatch.setattr(gzip, "open", opened)
+    found = ledger._load_list_rows([
+        {"gtow_hand_id": row["hand_id"], "played_at": datetime(2026, 7, 22, tzinfo=timezone.utc)}
+        for row in records
+    ])
+    opened.assert_called_once()
+    assert found == {row["hand_id"]: row for row in records}

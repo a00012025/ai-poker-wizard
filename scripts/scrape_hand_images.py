@@ -182,41 +182,11 @@ _HAND_TABLE_JS = """(()=>{const ts=[...document.querySelectorAll('table')];
   return JSON.stringify({k:-1,ids:[]});})()"""
 
 
-def hand_table() -> dict:
-    return json.loads(ev(_HAND_TABLE_JS))
-
-
 def _overlay_gone() -> bool:
     return ev("(()=>{return !document.getElementById('hand-scene') && "
               "!document.querySelector('.cdk-overlay-pane.hand-modal') && "
               "!document.querySelector('.cdk-overlay-backdrop');})()") in (
         "true", True)
-
-
-def open_hand_modal(hand_id: str) -> bool:
-    for attempt in range(3):
-        # Make sure no leftover overlay is intercepting clicks.
-        for _ in range(10):
-            if _overlay_gone():
-                break
-            time.sleep(0.4)
-        # Scroll the target row into view so it appears in the a11y snapshot
-        # and is clickable.
-        ev(f"""(()=>{{const t=[...document.querySelectorAll('table')];
-          for(const tb of t){{for(const r of tb.querySelectorAll('tbody tr')){{
-            if(r.innerText.includes('{hand_id}')){{
-              r.scrollIntoView({{block:'center'}}); return 1;}}}}}}
-          return 0;}})()""")
-        time.sleep(0.6)
-        ref = snap_ref(rf'cell "{hand_id}".*\[ref=e\d+')
-        if ref and click_ref(ref):
-            for _ in range(15):
-                if ev("!!document.getElementById('hand-scene')") in (
-                        "true", True):
-                    return True
-                time.sleep(0.5)
-        time.sleep(1)
-    return False
 
 
 def set_bb_view() -> bool:
@@ -297,23 +267,6 @@ def set_page_size_max() -> int:
     return 0
 
 
-def collect_list_ids() -> list[str]:
-    """Read every Game-History hand id in display order across all pages.
-
-    Pure DOM reads + pager clicks — no modals — so this is cheap. The
-    in-modal right arrow walks hands in this same order, so image #k maps
-    to ids[k] (per the tournament's hand sequence)."""
-    ids: list[str] = []
-    seen_pages = 0
-    while True:
-        page = json.loads(ev(_HAND_TABLE_JS))["ids"]
-        ids.extend(h for h in page if h)
-        seen_pages += 1
-        if seen_pages > 60 or not hand_pager_next():
-            break
-    return ids
-
-
 def _cur_page() -> str:
     return str(ev("(()=>{const c=document.querySelector('.pagination "
                   ".current-page');return c?c.textContent.trim():'';})()"))
@@ -344,20 +297,6 @@ def _pager_click(arrow: str) -> str:
     if ref:
         click_ref(ref)
     return cur
-
-
-def pager_to_first() -> None:
-    """Page LEFT until back on page 1 (never re-selects the tournament)."""
-    for _ in range(80):
-        if _cur_page() in ("1", ""):
-            return
-        cur = _pager_click("prev")
-        if cur == "last":
-            return
-        for _ in range(10):
-            time.sleep(0.3)
-            if _cur_page() != cur:
-                break
 
 
 def _scene_src() -> str:

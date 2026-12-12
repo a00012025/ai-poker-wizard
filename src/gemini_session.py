@@ -262,7 +262,7 @@ class GeminiSessionManager:
         )
         return True
 
-    async def _analyze_parsed_hand_context(
+    async def analyze_parsed_hand(
         self,
         chat_id: int,
         hand: dict,
@@ -287,21 +287,6 @@ class GeminiSessionManager:
         self.hand_contexts[chat_id] = context
         self.pending_images.pop(chat_id, None)
         return context
-
-    async def analyze_parsed_hand(
-        self,
-        chat_id: int,
-        hand: dict,
-        *,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-    ) -> dict:
-        return await self._evidence_workflow().prepare_hand(
-            chat_id,
-            hand,
-            user_id=user_id,
-            refresh_token=refresh_token,
-        )
 
     async def coach_parsed_hand(
         self,
@@ -329,46 +314,6 @@ class GeminiSessionManager:
             usage_acc=usage_acc,
             disable_tools=disable_tools,
         )
-
-    def _queue_grounded_range_chart(self, chat_id: int, facts) -> None:
-        """Queue a range grid for a grounded coach_facts answer, if chartable.
-
-        The deterministic coach_facts path bypasses _execute_query_gto (the
-        only other place that queues range charts), so range/strategy
-        follow-ups answered here had no image.  When the Facts carries a
-        ``meta["chart"]`` (solution + acting position), render the grid and
-        push it onto ``pending_images`` for the bot to flush after the reply.
-        Non-critical: any failure just means no chart.
-        """
-        chart = getattr(facts, "meta", {}).get("chart") if facts else None
-        if not chart:
-            return
-        sol = chart.get("solution")
-        position = chart.get("position")
-        if not sol or not position:
-            return
-        try:
-            from range_image import generate_range_grid
-
-            game = sol.get("game", {})
-            st = game.get("current_street", {}).get("type", "").capitalize()
-            board = game.get("board", "")
-            title = f"{position} {st}".strip()
-            if board:
-                title += f" | {board}"
-            caption = f"📊 {title}"
-            if any(
-                existing_caption == caption
-                for _, existing_caption in self.pending_images.get(chat_id, [])
-            ):
-                return
-            img = generate_range_grid(sol, position, title=title)
-            if chat_id not in self.pending_images:
-                self.pending_images[chat_id] = []
-            self.pending_images[chat_id].append((img, caption))
-            self._logger.info(f"[chat={chat_id}] queued grounded range chart ({title})")
-        except Exception as e:
-            self._logger.warning(f"[chat={chat_id}] grounded range chart failed: {e}")
 
     async def _save_snapshot(
         self,
@@ -2946,8 +2891,9 @@ class GeminiSessionManager:
         )
         if not facts:
             return "這個問題在目前 action line 找不到可驗證的 solver 事實。"
-        self._queue_grounded_range_chart(chat_id, facts)
-        node_street = (facts.meta or {}).get("node_street")
+        if facts.chart:
+            self._queue_query_range_chart(chat_id, *facts.chart, raw_board=True)
+        node_street = facts.node_street
         if node_street:
             ctx["_followup_node_street"] = node_street
         return facts.render()
@@ -3064,7 +3010,6 @@ class GeminiSessionManager:
                         self, "coach_narrator_max_output_tokens", 6000
                     ),
                     logger=getattr(self, "_logger", logging.getLogger(__name__)),
-                    analyze_hand=self._analyze_parsed_hand_context,
                     build_teaching_block=self._initial_teaching_block,
                     generate_initial=self._verified_initial_coaching,
                     extract_followups=self.extract_followups,
@@ -3242,7 +3187,7 @@ class GeminiSessionManager:
                 audit = audit_teaching_draft(
                     draft,
                     digest,
-                    source_texts=[user_text, *evidence], facts_only=True,
+                    source_texts=[user_text, *evidence],
                 )
                 if audit.ok:
                     return accept(draft)
@@ -3276,7 +3221,7 @@ class GeminiSessionManager:
                 repaired_audit = audit_teaching_draft(
                     repaired,
                     digest,
-                    source_texts=[user_text, *evidence], facts_only=True,
+                    source_texts=[user_text, *evidence],
                 )
                 if repaired_audit.ok:
                     repaired_followups = [
@@ -3610,153 +3555,85 @@ class GeminiSessionManager:
             self._logger.warning(f"[chat={chat_id}] Training tool error: {e}")
             return "暫時無法查詢你的資料，請稍後再試"
 
+    def _solver_context(self, chat_id: int, args: dict):
+        """ICM requests always select their own tree, even with a cached hand."""
+        ctx = None if args.get("icm_phase") else self.hand_contexts.get(chat_id)
+        ctx = ctx or self._build_standalone_context(args)
+        if not ctx:
+            if args.get("icm_phase"):
+                return None, "錯誤：ICM 查詢需要提供 effective_bb。"
+            return None, "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
+        return ctx, None
+
+    @staticmethod
+    def _query_depth(ctx, args):
+        from gto_api import nearest_cash_depth, nearest_depth
+
+        effective = args.get("effective_bb")
+        if effective and not args.get("icm_phase"):
+            snap = nearest_cash_depth if ctx["gametype"].startswith("Cash") else nearest_depth
+            return snap(effective)
+        return None
+
+    @staticmethod
+    def _select_query_tree(params, args, street, actions_so_far=""):
+        from solver_tree_policy import select_mtt_analysis_gametype
+
+        if args.get("icm_phase") or params.get("stacks"):
+            return
+        preflop = street == "preflop"
+        params["gametype"] = select_mtt_analysis_gametype(
+            params["gametype"], float(params["depth"]) - 0.125,
+            preflop_actions=(actions_so_far if preflop and actions_so_far else params["preflop_actions"]),
+            first_in_position=args.get("position") if preflop else None,
+        )
+
     def _execute_query_gto(self, chat_id: int, args: dict) -> str:
-        """Execute a query_gto tool call. Returns formatted solver data."""
         from gto_api import get_spot_solution
 
-        from gto_api import nearest_depth as _nearest_depth
-        from gto_api import nearest_cash_depth as _nearest_cash_depth
-
-        # ICM args force standalone context (don't use cached chip EV context)
-        if args.get("icm_phase"):
-            ctx = self._build_standalone_context(args)
-            if not ctx:
-                return "錯誤：ICM 查詢需要提供 effective_bb。"
-        else:
-            ctx = self.hand_contexts.get(chat_id)
-            if not ctx:
-                ctx = self._build_standalone_context(args)
-                if not ctx:
-                    return "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
-
+        ctx, error = self._solver_context(chat_id, args)
+        if error:
+            return error
         street = args.get("street", "flop")
         decision_index = args.get("decision_index")
         position = args.get("position")
         hand = args.get("hand")
         include_range = bool(args.get("include_range") or (position and not hand))
-        effective_bb = args.get("effective_bb")
-        preflop_override = args.get("preflop_actions_override")
         board_override = args.get("board_override")
         flop_override = args.get("flop_actions_override")
         turn_override = args.get("turn_actions_override")
         river_override = args.get("river_actions_override")
-
+        preflop_override = args.get("preflop_actions_override")
         if preflop_override is not None:
             preflop_override = self._query_preflop_line(ctx, args, preflop_override)
+        if preflop_override:
+            parts = preflop_override.split("-")
+            if street == "preflop" and position in POSITION_ORDER:
+                # Ignore trailing placeholder folds after the requested actor.
+                index = POSITION_ORDER.index(position)
+                if all(code == "F" for code in parts[index:]):
+                    preflop_override = "-".join(parts[:index])
+            elif street != "preflop":
+                # H2643: a 7-max echo needs the solver's leading 8-max fold.
+                width = len(list(filter(None, (ctx.get("preflop_actions") or "").split("-"))))
+                parts = list(filter(None, parts))
+                if 0 < len(parts) < width:
+                    preflop_override = "-".join(["F"] * (width - len(parts)) + parts)
 
-        # Truncate preflop_override to target position's decision point
-        # LLM often pads with trailing F's (e.g. F-R2-F-F-F-F-F-F for LJ's spot)
-        # which means everyone folded = no solution. Strip to just before target position.
-        if preflop_override and position and street == "preflop":
-            try:
-                target_idx = POSITION_ORDER.index(position)
-                pf_parts = preflop_override.split("-")
-                if len(pf_parts) > target_idx:
-                    # Check if everything after target_idx is F (all folded past target)
-                    tail = pf_parts[target_idx:]
-                    if all(t == "F" for t in tail):
-                        preflop_override = (
-                            "-".join(pf_parts[:target_idx]) if target_idx > 0 else ""
-                        )
-                        self._logger.debug(
-                            f"[chat={chat_id}] Truncated preflop to position {position}: "
-                            f"{args.get('preflop_actions_override')} → {preflop_override or '(empty)'}"
-                        )
-            except ValueError:
-                pass
+        depth_override = self._query_depth(ctx, args)
 
-        # Fix A: auto-pad preflop_override with leading F's to match the
-        # context's internal preflop length. analyze_hand.py pads 7-max hands
-        # to 8 positions for MTTGeneral (8-max solver); the LLM often echoes
-        # back the unpadded 7-position string from the original parsed JSON,
-        # which causes the solver to reject the spot. Pad leading F's to
-        # recover — only when the override is shorter than the context.
-        ctx_preflop = ctx.get("preflop_actions") or ""
-        if (
-            preflop_override
-            and ctx_preflop
-            and street
-            != "preflop"  # preflop uses its own position-based handling below
-        ):
-            ctx_len = len([p for p in ctx_preflop.split("-") if p])
-            override_parts = [p for p in preflop_override.split("-") if p]
-            if 0 < len(override_parts) < ctx_len:
-                padded = ["F"] * (ctx_len - len(override_parts)) + override_parts
-                new_override = "-".join(padded)
-                self._logger.debug(
-                    f"[chat={chat_id}] Padded preflop_override leading F's: "
-                    f"{preflop_override} → {new_override} (ctx_len={ctx_len})"
-                )
-                preflop_override = new_override
+        def render(solution):
+            text = self._format_solution(solution, position, hand, include_range=include_range)
+            if position and include_range:
+                self._queue_query_range_chart(chat_id, solution, position)
+            return text
 
-        # Override depth if effective_bb specified (only for non-ICM; ICM depth already set).
-        # Cash games use integer depth (100.0), MTT uses .125 suffix (100.125).
-        if effective_bb and not args.get("icm_phase"):
-            is_cash = ctx.get("gametype", "").startswith("Cash")
-            depth_override = (
-                _nearest_cash_depth(effective_bb)
-                if is_cash
-                else _nearest_depth(effective_bb)
-            )
-        else:
-            depth_override = None
-
-        has_override = any(
-            [
-                preflop_override,
-                board_override,
-                flop_override,
-                turn_override,
-                river_override,
-                depth_override,
-            ]
+        cached = self._cached_query(
+            ctx, street, decision_index, depth_override, board_override,
+            preflop_override, flop_override, turn_override, river_override,
         )
-
-        # Fix B: cache hit when overrides match the played line.
-        # The LLM often echoes back the full played line as "overrides" when
-        # it just wants to query an existing spot. Detect this case and skip
-        # the API call entirely. Compare against the cached hero_spot's
-        # actual params (not street_states, which is a start-of-street
-        # snapshot with incomplete action strings).
-        if has_override and not args.get("icm_phase"):
-            cached_spot = self._find_cached_spot(ctx, street, decision_index)
-            if cached_spot and self._overrides_match_played_line(
-                cached_spot.get("params", {}),
-                preflop_override,
-                board_override,
-                flop_override,
-                turn_override,
-                river_override,
-                depth_override,
-            ):
-                solution = self._find_cached_solution(ctx, street, decision_index)
-                if solution:
-                    self._logger.debug(
-                        f"[chat={chat_id}] Overrides match played line; using cached {street} solution"
-                    )
-                    result_text = self._format_solution(
-                        solution,
-                        position,
-                        hand,
-                        include_range=include_range,
-                    )
-                    if position and include_range:
-                        self._queue_query_range_chart(chat_id, solution, position)
-                    return result_text
-
-        # Try cached solution first (no overrides)
-        if not has_override:
-            solution = self._find_cached_solution(ctx, street, decision_index)
-            if solution:
-                result_text = self._format_solution(
-                    solution,
-                    position,
-                    hand,
-                    include_range=include_range,
-                )
-                if position and include_range:
-                    self._queue_query_range_chart(chat_id, solution, position)
-                return result_text
+        if cached:
+            return render(cached)
 
         # Build API params from context + overrides
         params = self._build_query_params(
@@ -3778,17 +3655,7 @@ class GeminiSessionManager:
         if depth_override:
             params["depth"] = depth_override
 
-        # The same cached hand can be queried at another stack depth or with
-        # another preflop line. Select the matching solver family before
-        # normalizing action codes, which are tree-dependent.
-        if not args.get("icm_phase") and not params.get("stacks"):
-            from solver_tree_policy import select_mtt_analysis_gametype
-
-            params["gametype"] = select_mtt_analysis_gametype(
-                params["gametype"], float(params["depth"]) - 0.125,
-                preflop_actions=params.get("preflop_actions", ""),
-                first_in_position=position if street == "preflop" else None,
-            )
+        self._select_query_tree(params, args, street)
 
         # Normalize any raise codes in override actions
         params = self._normalize_override_actions(
@@ -3839,55 +3706,26 @@ class GeminiSessionManager:
                 f"board 花色是否合理，以及 action codes 是否符合 solver 格式。"
             )
 
-        # Auto-pad preflop for position mismatch:
-        # If position is specified but not found in the solution, try padding
-        # the preflop to reach the correct decision point and retry.
-        if position and street == "preflop":
-            found = any(
-                pi["player"]["position"] == position
-                for pi in solution.get("players_info", [])
-            )
-            if not found:
-                pf = params.get("preflop_actions", "")
-                pf_parts = [p for p in pf.split("-") if p] if pf else []
-                if len(pf_parts) < 8:
-                    try:
-                        target_idx = POSITION_ORDER.index(position)
-                    except ValueError:
-                        target_idx = -1
-                    if target_idx >= 0 and len(pf_parts) <= target_idx:
-                        # Pad with F up to (but not including) the target position
-                        while len(pf_parts) < target_idx:
-                            pf_parts.append("F")
-                        params["preflop_actions"] = "-".join(pf_parts)
-                    elif len(pf_parts) < 8:
-                        # Re-raise scenario: pad remaining positions with F
-                        while len(pf_parts) < 8:
-                            pf_parts.append("F")
-                        params["preflop_actions"] = "-".join(pf_parts)
-                    try:
-                        solution = get_spot_solution(**params)
-                    except Exception as e:
-                        return f"API 查詢失敗：{e}"
-                    if not solution:
-                        return f"{street} 沒有 solver 數據（可能是無效的 board 或 actions 組合）。"
+        # Some preflop requests end before the desired actor enters the node.
+        if street == "preflop" and position and not any(
+            pi["player"]["position"] == position for pi in solution.get("players_info", [])
+        ):
+            parts = list(filter(None, params.get("preflop_actions", "").split("-")))
+            if len(parts) < 8:
+                index = POSITION_ORDER.index(position) if position in POSITION_ORDER else -1
+                width = index if index >= len(parts) else 8
+                params["preflop_actions"] = "-".join(parts + ["F"] * (width - len(parts)))
+                try:
+                    solution = get_spot_solution(**params)
+                except Exception as e:
+                    return f"API 查詢失敗：{e}"
+                if not solution:
+                    return f"{street} 沒有 solver 數據（可能是無效的 board 或 actions 組合）。"
 
-        result_text = self._format_solution(
-            solution,
-            position,
-            hand,
-            include_range=include_range,
-        )
-
-        # A full-range request still needs its grid when ``hand`` is also
-        # present for exact-combo grounding (H3874).
-        if position and include_range:
-            self._queue_query_range_chart(chat_id, solution, position)
-
-        return result_text
+        return render(solution)
 
     def _queue_query_range_chart(
-        self, chat_id: int, solution: dict, position: str
+        self, chat_id: int, solution: dict, position: str, *, raw_board=False
     ) -> None:
         """Queue the query_gto range grid for cached and freshly fetched nodes."""
         try:
@@ -3897,8 +3735,10 @@ class GeminiSessionManager:
             st = game.get("current_street", {}).get("type", "").capitalize()
             board = game.get("board", "")
             title = f"{position} {st}"
+            if raw_board:
+                title = title.strip()
             if board:
-                title += f" | {cards_to_emoji(board)}"
+                title += f" | {board if raw_board else cards_to_emoji(board)}"
             caption = f"📊 {title}"
             if any(
                 existing_caption == caption
@@ -3912,91 +3752,32 @@ class GeminiSessionManager:
                 f"[chat={chat_id}] Failed to render {position} range chart: {exc}"
             )
 
-    def _find_cached_solution(
-        self, ctx: dict, street: str, decision_index: int | None = None
-    ) -> dict | None:
-        """Find a cached solution for a street and optional nth Hero decision."""
-        matches = [
-            sol
-            for spot, sol in zip(ctx["hero_spots"], ctx["solutions"])
-            if spot["street"] == street and sol is not None
-        ]
-        if matches:
-            index = max(1, int(decision_index or 1)) - 1
-            return matches[index] if index < len(matches) else None
-        return None
-
-    def _find_cached_spot(
-        self, ctx: dict, street: str, decision_index: int | None = None
-    ) -> dict | None:
-        """Find a cached spot for a street and optional nth Hero decision."""
-        matches = [
-            spot
-            for spot, sol in zip(ctx.get("hero_spots", []), ctx.get("solutions", []))
-            if spot.get("street") == street and sol is not None
-        ]
-        if matches:
-            index = max(1, int(decision_index or 1)) - 1
-            return matches[index] if index < len(matches) else None
-        return None
-
     @staticmethod
-    def _norm_action_str(s: str | None) -> str:
-        """Strip empty tokens from an action string for comparison."""
-        if s is None:
-            return ""
-        return "-".join(p for p in s.split("-") if p)
-
-    def _overrides_match_played_line(
-        self,
-        cached_params: dict,
-        preflop_override: str | None,
-        board_override: str | None,
-        flop_override: str | None,
-        turn_override: str | None,
-        river_override: str | None,
-        depth_override: float | None,
-    ) -> bool:
-        """Check whether all overrides redundantly describe the cached spot.
-
-        The LLM often provides full override params when it just wants to
-        query an already-analyzed spot. When the overrides exactly match
-        the cached hero_spot's params, we can skip the API call entirely
-        (faster + sidesteps raise-code normalization quirks).
-
-        `cached_params` is the hero_spot["params"] dict that was used to
-        fetch the cached solution.
-        """
-        if depth_override is not None:
+    def _cached_query(ctx, street, decision_index, depth, board, *overrides):
+        """Match the requested street decision, including explicit resets to empty lines."""
+        matches = [(spot, sol) for spot, sol in zip(ctx.get("hero_spots", []), ctx.get("solutions", []))
+                   if spot.get("street") == street and sol is not None]
+        index = max(1, int(decision_index or 1)) - 1
+        if index >= len(matches):
+            return None
+        spot, solution = matches[index]
+        params = spot.get("params") or {}
+        if depth is not None:
             try:
-                if float(depth_override) != float(cached_params.get("depth", 0)):
-                    return False
-            except (TypeError, ValueError):
-                return False
+                if float(depth) != float(params.get("depth", 0)):
+                    return None
+            except (ValueError, TypeError):
+                return None
+        if board is not None and board.lower() != (params.get("board") or "").lower():
+            return None
 
-        _n = self._norm_action_str
+        def actions(line):
+            return list(filter(None, (line or "").split("-")))
 
-        if preflop_override is not None:
-            if _n(preflop_override) != _n(cached_params.get("preflop_actions")):
-                return False
-
-        if board_override is not None:
-            if (board_override or "").lower() != (
-                cached_params.get("board", "") or ""
-            ).lower():
-                return False
-
-        for key, ov in (
-            ("flop_actions", flop_override),
-            ("turn_actions", turn_override),
-            ("river_actions", river_override),
-        ):
-            if ov is None:
-                continue
-            if _n(ov) != _n(cached_params.get(key)):
-                return False
-
-        return True
+        for stage, line in zip(("preflop", "flop", "turn", "river"), overrides, strict=True):
+            if line is not None and actions(line) != actions(params.get(f"{stage}_actions")):
+                return None
+        return solution
 
     @staticmethod
     def _query_preflop_line(ctx: dict, args: dict, line: str | None) -> str:
@@ -4028,66 +3809,27 @@ class GeminiSessionManager:
         preflop_override: str | None = None,
     ) -> dict | None:
         """Build API params for a query, using context + optional overrides."""
-        states = ctx.get("street_states", {})
-        base = states.get(street)
-        preflop_actions = preflop_override or ctx["preflop_actions"]
-
-        stacks = ctx.get("stacks", "")
-        if street == "preflop":
-            return dict(
-                gametype=ctx["gametype"],
-                depth=ctx["depth"],
-                stacks=stacks,
-                preflop_actions=preflop_actions,
-            )
-
-        if not base:
-            # Street not in the analyzed hand — try to build from available data
-            # For standalone queries (no street_states), build from overrides
-            if board_override:
-                return dict(
-                    gametype=ctx["gametype"],
-                    depth=ctx["depth"],
-                    stacks=stacks,
-                    preflop_actions=preflop_actions,
-                    board=board_override,
-                    flop_actions=flop_override or "",
-                    turn_actions=turn_override or "",
-                    river_actions=river_override or "",
-                )
-            # For hypotheticals on streets beyond what was played
-            if street == "flop" and "flop" not in states:
-                return None
-            if street == "turn" and "flop" in states:
-                flop_state = states["flop"]
-                return dict(
-                    gametype=ctx["gametype"],
-                    depth=ctx["depth"],
-                    stacks=stacks,
-                    preflop_actions=preflop_actions,
-                    board=board_override or flop_state["board"],
-                    flop_actions=flop_override or flop_state["flop_actions"],
-                    turn_actions=turn_override or "",
-                    river_actions="",
-                )
-            return None
-
-        return dict(
-            gametype=ctx["gametype"],
-            depth=ctx["depth"],
-            stacks=stacks,
-            preflop_actions=preflop_actions,
-            board=board_override or base["board"],
-            flop_actions=(
-                flop_override if flop_override is not None else base["flop_actions"]
-            ),
-            turn_actions=(
-                turn_override if turn_override is not None else base["turn_actions"]
-            ),
-            river_actions=(
-                river_override if river_override is not None else base["river_actions"]
-            ),
+        params = dict(
+            gametype=ctx["gametype"], depth=ctx["depth"], stacks=ctx.get("stacks", ""),
+            preflop_actions=preflop_override or ctx["preflop_actions"],
         )
+        if street == "preflop":
+            return params
+
+        states = ctx.get("street_states", {})
+        base = states.get(street) or {}
+        if not base and not board_override:
+            if street != "turn" or "flop" not in states:
+                return None
+            base = states["flop"]
+            flop_override = flop_override or base["flop_actions"]
+            turn_override = turn_override or ""
+            river_override = ""
+        params["board"] = board_override or base["board"]
+        for stage, line in (("flop", flop_override), ("turn", turn_override), ("river", river_override)):
+            key = f"{stage}_actions"
+            params[key] = line if line is not None else base.get(key, "")
+        return params
 
     def _normalize_override_actions(
         self,
@@ -4105,121 +3847,37 @@ class GeminiSessionManager:
             find_closest_action_by_pot_pct,
         )
 
-        # Normalize preflop override (walk through each position's action)
-        if preflop_override:
-            parts = preflop_override.split("-")
-            corrected = []
-            for code in parts:
-                if code in ("F", "C", ""):
-                    corrected.append(code)
-                elif code == "AI" or code.startswith("AI"):
-                    # AI = all-in (no size), AI10 = all-in for 10bb (treat as raise to 10)
-                    try:
-                        check_params = dict(
-                            gametype=params["gametype"],
-                            depth=params["depth"],
-                            stacks=params.get("stacks", ""),
-                            preflop_actions="-".join(corrected) if corrected else "",
-                        )
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        if code == "AI":
-                            allin_code = next(
-                                (
-                                    a["action"]["code"]
-                                    for a in avail
-                                    if a["action"].get("allin")
-                                ),
-                                code,
-                            )
-                            corrected.append(allin_code)
-                        else:
-                            # AI{size} — find closest action by size
-                            target = float(code[2:])
-                            correct_code = find_closest_action(avail, target)
-                            corrected.append(correct_code)
-                    except Exception:
-                        corrected.append(code)
-                elif code.startswith("R"):
-                    try:
-                        check_params = dict(
-                            gametype=params["gametype"],
-                            depth=params["depth"],
-                            stacks=params.get("stacks", ""),
-                            preflop_actions="-".join(corrected) if corrected else "",
-                        )
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        target = float(code[1:])
-                        correct_code = find_closest_action(avail, target)
-                        corrected.append(correct_code)
-                    except Exception:
-                        corrected.append(code)
-                else:
-                    corrected.append(code)
-            params["preflop_actions"] = "-".join(corrected)
-
-        # Normalize postflop overrides
-        overrides = {
-            "flop_actions": flop_override,
-            "turn_actions": turn_override,
-            "river_actions": river_override,
-        }
-
-        for key, override_val in overrides.items():
-            if override_val is None:
+        # Walk each street prefix once. A missing node preserves the caller's code.
+        for stage, line in (("preflop", preflop_override), ("flop", flop_override),
+                            ("turn", turn_override), ("river", river_override)):
+            preflop = stage == "preflop"
+            if line is None or (preflop and not line):
                 continue
-            parts = override_val.split("-")
+            key = f"{stage}_actions"
+            prefix = (dict(gametype=params["gametype"], depth=params["depth"],
+                           stacks=params.get("stacks", "")) if preflop else dict(params))
             corrected = []
-            for code in parts:
-                if code in ("X", "C", "F", ""):
-                    corrected.append(code)
-                elif code in ("AI", "RAI") or code.startswith("AI"):
-                    # AI/RAI = all-in, AI{size} = all-in for specific size (treat as raise)
+            for code in line.split("-"):
+                if code.startswith(("R", "AI")):
+                    prefix[key] = "-".join(corrected)
                     try:
-                        check_params = dict(params)
-                        check_params[key] = "-".join(corrected) if corrected else ""
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        if code in ("AI", "RAI"):
-                            allin_code = next(
-                                (
-                                    a["action"]["code"]
-                                    for a in avail
-                                    if a["action"].get("allin")
-                                ),
-                                code,
-                            )
-                            corrected.append(allin_code)
+                        node = get_next_actions(**prefix)["next_actions"]
+                        available = node["available_actions"]
+                        if code == "AI" or (not preflop and code == "RAI"):
+                            code = next((a["action"]["code"] for a in available
+                                         if a["action"].get("allin")), code)
+                        elif code.startswith("AI"):
+                            code = find_closest_action(available, float(code[2:]))
+                        elif preflop:
+                            code = find_closest_action(available, float(code[1:]))
                         else:
-                            target = float(code[2:])
-                            correct_code = find_closest_action(avail, target)
-                            corrected.append(correct_code)
+                            target = (float(code[1:-1]) / 100 * float(node["game"]["pot"])
+                                      if code.endswith("%") else float(code[1:]))
+                            code = find_closest_action_by_pot_pct(available, target)
                     except Exception:
-                        corrected.append(code)
-                elif code.startswith("R"):
-                    # Discover correct code from solver
-                    try:
-                        check_params = dict(params)
-                        check_params[key] = "-".join(corrected) if corrected else ""
-                        resp = get_next_actions(**check_params)
-                        avail = resp["next_actions"]["available_actions"]
-                        raw = code[1:]
-                        if raw.endswith("%"):
-                            # Percentage-based: R50% → convert to bb using solver pot
-                            pct = float(raw[:-1]) / 100
-                            solver_pot = float(resp["next_actions"]["game"]["pot"])
-                            target = solver_pot * pct
-                        else:
-                            target = float(raw)
-                        correct_code = find_closest_action_by_pot_pct(avail, target)
-                        corrected.append(correct_code)
-                    except Exception:
-                        corrected.append(code)
-                else:
-                    corrected.append(code)
+                        pass
+                corrected.append(code)
             params[key] = "-".join(corrected)
-
         return params
 
     def _format_solution(
@@ -4239,65 +3897,25 @@ class GeminiSessionManager:
         from coach_evidence import suppress_exhaustive_hand_lists
 
         parts = [format_action_summary(solution)]
-
-        if position and include_range:
-            parts.append("")
-            parts.append(suppress_exhaustive_hand_lists(
-                format_range_by_action(solution, position)))
-
-        if hand and position:
-            parts.append("")
-            parts.append(format_hand_detail(solution, hand, position))
-        elif position and not include_range:
-            parts.append("")
-            parts.append(suppress_exhaustive_hand_lists(
-                format_range_by_action(solution, position)))
-        elif hand:
-            # Hand specified but no position — use active position
-            active_pos = solution["game"]["active_position"]
-            parts.append("")
-            parts.append(format_hand_detail(solution, hand, active_pos))
-
-        return "\n".join(parts)
+        if position and (include_range or not hand):
+            parts.append(suppress_exhaustive_hand_lists(format_range_by_action(solution, position)))
+        if hand:
+            parts.append(format_hand_detail(solution, hand, position or solution["game"]["active_position"]))
+        return "\n\n".join(parts)
 
     def _execute_query_next_actions(self, chat_id: int, args: dict) -> str:
-        """Execute a query_next_actions tool call. Returns available actions."""
-        from gto_api import get_next_actions, nearest_depth as _nearest_depth
-        from gto_api import nearest_cash_depth as _nearest_cash_depth
+        from gto_api import get_next_actions
 
-        # ICM args force standalone context
-        if args.get("icm_phase"):
-            ctx = self._build_standalone_context(args)
-            if not ctx:
-                return "錯誤：ICM 查詢需要提供 effective_bb。"
-        else:
-            ctx = self.hand_contexts.get(chat_id)
-            if not ctx:
-                ctx = self._build_standalone_context(args)
-                if not ctx:
-                    return "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
-
+        ctx, error = self._solver_context(chat_id, args)
+        if error:
+            return error
         street = args.get("street", "flop")
-        effective_bb = args.get("effective_bb")
         actions_so_far = args.get("actions_so_far", "")
         preflop_override = args.get("preflop_actions_override")
         board_override = args.get("board_override")
         flop_override = args.get("flop_actions_override")
         turn_override = args.get("turn_actions_override")
-
-        # For ICM, depth is already set correctly in ctx.
-        # Cash games use integer depth (100.0), MTT uses .125 suffix.
-        if args.get("icm_phase"):
-            depth = ctx["depth"]
-        elif effective_bb:
-            is_cash = ctx.get("gametype", "").startswith("Cash")
-            depth = (
-                _nearest_cash_depth(effective_bb)
-                if is_cash
-                else _nearest_depth(effective_bb)
-            )
-        else:
-            depth = ctx["depth"]
+        depth = self._query_depth(ctx, args) or ctx["depth"]
 
         if preflop_override is not None:
             preflop_override = self._query_preflop_line(ctx, args, preflop_override)
@@ -4329,16 +3947,7 @@ class GeminiSessionManager:
             )
             params["river_actions"] = ""
 
-        if not args.get("icm_phase") and not params.get("stacks"):
-            from solver_tree_policy import select_mtt_analysis_gametype
-
-            policy_line = (actions_so_far if street == "preflop" and actions_so_far
-                           else params.get("preflop_actions", ""))
-            params["gametype"] = select_mtt_analysis_gametype(
-                params["gametype"], float(params["depth"]) - 0.125,
-                preflop_actions=policy_line,
-                first_in_position=args.get("position") if street == "preflop" else None,
-            )
+        self._select_query_tree(params, args, street, actions_so_far)
 
         # Normalize raise codes (R2 → R2.1, AI → correct code)
         if preflop_override:

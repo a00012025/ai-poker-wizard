@@ -1,5 +1,6 @@
 """Offline contract for the OpenAI hand parsing boundary."""
 
+import pytest
 import asyncio
 import base64
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ class FakeResponses:
         return SimpleNamespace(output_text='{"hand": {}}', usage=None)
 
 
+@pytest.mark.integration
 def test_text_parse_uses_configured_openai_model():
     from src.openai_parse_provider import OpenAIParseProvider
 
@@ -33,6 +35,7 @@ def test_text_parse_uses_configured_openai_model():
     }]
 
 
+@pytest.mark.integration
 def test_image_parse_sends_image_bytes_and_prompt():
     from src.openai_parse_provider import OpenAIParseProvider
 

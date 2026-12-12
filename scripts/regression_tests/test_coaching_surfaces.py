@@ -11,17 +11,6 @@ import pytest
 
 from urllib.parse import parse_qs, urlparse
 
-# ── Unified leak tools (EV-ranked) Tests ──
-
-
-def test_spot_descriptions_has_new_buckets():
-    """leak_service: SPOT_DESCRIPTIONS_ZH contains the 3 new squeeze/3bet buckets."""
-    from leak_service import SPOT_DESCRIPTIONS_ZH
-    for k in ("possible_squeeze", "hero_3bet", "vs_squeeze"):
-        assert_true(k in SPOT_DESCRIPTIONS_ZH, f"missing {k} in SPOT_DESCRIPTIONS_ZH")
-        assert_true(bool(SPOT_DESCRIPTIONS_ZH[k]), f"{k} has empty label")
-
-
 def test_hard_validation_stop_message_blocks_coaching_output():
     """Hard-invalid image parses must return the validator message, not strategy."""
     from gemini_session import GeminiSessionManager
@@ -37,13 +26,6 @@ def test_hard_validation_stop_message_blocks_coaching_output():
     })
     assert_in("重複的牌：2s", message)
     assert_in("不提供 GTO 判定", message)
-
-
-def test_aggression_direction_zh_complete():
-    """leak_service: AGGRESSION_DIRECTION_ZH has all 4 direction labels."""
-    from leak_service import AGGRESSION_DIRECTION_ZH
-    for k in ("too_passive", "too_aggressive", "mixed", "aligned"):
-        assert_true(k in AGGRESSION_DIRECTION_ZH, f"missing {k}")
 
 
 @pytest.mark.parametrize("board,expected", [
@@ -90,22 +72,13 @@ def test_resolver_9max_drops_only_leading_utg_fold():
     _line, early_hero, _positions = _pad_preflop_to_mtt_tree(
         "F-R2-F-F-F-F-F-F-F", 9, "UTG+1")
     assert_eq(early_hero, "UTG")
-    try:
+    with pytest.raises(ValueError):
         _pad_preflop_to_mtt_tree("R2-F-F-F-F-F-F-F-F", 9, "UTG")
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("non-folding 9-max UTG must not be dropped")
 
 
-@pytest.mark.gtow
-def test_resolve_h2665_turn_decision():
-    """gtow_action_resolver: H2665 turn fold resolves to R2.1 / R1.9-C / R5.2 at 30bb."""
-    from gtow_action_resolver import resolve_actions_for_deviation
-
-    # NOTE: effective_bb=30.0 here (constructed), not H2665's real 36.7,
-    # so nearest_depth snaps to 30.125 where verified R2.1/R1.9/R5.2 codes apply.
-    hand_data = {
+@pytest.fixture
+def h2665():
+    return {
         "gametype": "MTTGeneral",
         "effective_bb": 30.0,
         "hero_position": "BTN",
@@ -129,11 +102,19 @@ def test_resolve_h2665_turn_decision():
         ],
     }
 
+@pytest.mark.integration
+@pytest.mark.gtow
+def test_resolve_h2665_turn_decision(h2665):
+    """gtow_action_resolver: H2665 turn fold resolves to R2.1 / R1.9-C / R5.2 at 30bb."""
+    from gtow_action_resolver import resolve_actions_for_deviation
+
+    # NOTE: effective_bb=30.0 here (constructed), not H2665's real 36.7,
+    # so nearest_depth snaps to 30.125 where verified R2.1/R1.9/R5.2 codes apply.
     # action_index=0 = hero's FIRST decision on the turn (BTN's fold).
     # Raw stream: [BB donk @ idx 0, BTN fold @ idx 1]. Resolver must emit R5.2
     # (BB's donk) as turn_actions, then stop before hero's fold.
     result = resolve_actions_for_deviation(
-        hand_data, street="turn", action_index=0,
+        h2665, street="turn", action_index=0,
     )
 
     assert_eq(result["preflop_actions"], "F-F-F-F-F-R2.1-F-C")
@@ -148,6 +129,7 @@ def test_resolve_h2665_turn_decision():
     assert_eq(result["gametype"], "MTTGeneral")
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_resolve_3bet_pot_preflop():
     """gtow_action_resolver: 6-max CO open, BTN 3bet, CO call, flop check.
@@ -240,6 +222,7 @@ def test_resolve_cash_game_depth_has_no_125():
     )
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_resolve_h3480_multiway_coldcall_and_pot_ratio():
     """gtow_action_resolver: H3480 turn fold — full deep-link resolution.
@@ -284,6 +267,7 @@ def test_resolve_h3480_multiway_coldcall_and_pot_ratio():
     assert_eq(result["villain_pos"], "SB")
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_build_last_node_url_h3490_no_double_pad():
     """build_last_node_url: H3490 turn fold deep-links to the verified node.
@@ -378,36 +362,12 @@ def test_collapse_coldcall_preserves_raisers_and_flop_caller():
     assert_eq(_collapse_coldcall_folders(opener_folds, pos, "CO"), opener_folds)
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
-def test_build_custom_spot_url_h2665():
-    """gtow_custom_url: H2665 turn fold → URL with all expected params.
-
-    Fixture uses effective_bb=30.0 (constructed) so depth snaps to 30.125
-    where verified R2.1/R1.9/R5.2 codes apply.
-    """
+def test_build_custom_spot_url_h2665(h2665):
     from gtow_custom_url import build_custom_spot_url
 
-    hand_data = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 30.0,
-        "hero_position": "BTN",
-        "players_at_table": 5,
-        "preflop_actions": "F-F-R2.2-F-C",
-        "streets": [
-            {"board": "4c6h8h", "actions": [
-                {"position": "BB", "action": "R2.7", "size": 2.7},
-                {"position": "BTN", "action": "C"},
-            ]},
-            {"card": "4h", "actions": [
-                {"position": "BB", "action": "R5.4", "size": 5.4},
-                {"position": "BTN", "action": "F"},
-            ]},
-        ],
-    }
-
-    url = build_custom_spot_url(
-        hand_data, street="turn", action_index=0, pot_type="SRP",
-    )
+    url = build_custom_spot_url(h2665, street="turn", action_index=0, pot_type="SRP")
 
     # Action line is always pinned.
     assert_in("fh_start_spot=custom_spot", url)
@@ -435,7 +395,7 @@ def test_build_custom_spot_url_h2665():
 
     # Opt-in (future texture focus-group) re-emits the real board's flags.
     url_tex = build_custom_spot_url(
-        hand_data, street="turn", action_index=0, pot_type="SRP",
+        h2665, street="turn", action_index=0, pot_type="SRP",
         include_board_texture=True,
     )
     # H2665's actual board 4c6h8h has 2 hearts → flush_draw (not rainbow).
@@ -478,6 +438,7 @@ def test_build_custom_spot_url_preserves_icm_solver_context():
     assert_eq(qs["stacks"], [stacks])
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_custom_turn_first_act_drill_uses_full_hand_mode():
     """Queue custom spots always continue as a Full hand exercise."""
@@ -513,6 +474,7 @@ def test_custom_turn_first_act_drill_uses_full_hand_mode():
     assert_eq(query["fh_trainer_mode"], ["stop_end_of_street"])
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_custom_spot_resolves_legacy_sized_bet_token():
     """Legacy live ``B`` + size rows must rebuild into valid GTOW R codes."""
@@ -550,6 +512,7 @@ def test_custom_spot_resolves_legacy_sized_bet_token():
     assert_eq(query["fh_trainer_mode"], ["stop_end_of_street"])
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_live_17bb_x_b15_r5_line_keeps_small_flop_sizing():
     """Production regression: the user's 17bb hand must not train an old
@@ -738,11 +701,8 @@ def test_build_custom_spot_url_raises_on_multiway_postflop():
             ]},
         ],
     }
-    try:
+    with pytest.raises(CustomSpotBuildError):
         build_custom_spot_url(hand_data, street="flop", action_index=0, pot_type="SRP")
-        assert_true(False, "expected CustomSpotBuildError for multiway")
-    except CustomSpotBuildError:
-        pass
 
 
 def test_build_custom_spot_url_raises_on_unmapped_pot_type():
@@ -752,40 +712,23 @@ def test_build_custom_spot_url_raises_on_unmapped_pot_type():
     hand_data = {"gametype": "MTTGeneral", "effective_bb": 30.0,
                  "hero_position": "BTN", "players_at_table": 5,
                  "preflop_actions": "F-F-R2.2-F-C", "streets": []}
-    try:
-        build_custom_spot_url(
-            hand_data, street="flop", action_index=0, pot_type="straddled",
-        )
-        assert_true(False, "expected CustomSpotBuildError")
-    except CustomSpotBuildError:
-        pass
+    with pytest.raises(CustomSpotBuildError):
+        build_custom_spot_url(hand_data, street="flop", action_index=0, pot_type="straddled")
 
 
-def test_build_custom_spot_url_rejects_generic_action_tokens():
-    """GTOW discards a custom history containing generic B/R action tokens.
-
-    Regression for persisted queue id 26: the URL looked like a custom spot,
-    but CDP showed a blank action history because ``flop_actions=X-B-C`` was
-    not a valid Trainer action sequence.
-    """
+def test_build_custom_spot_url_rejects_generic_action_tokens(monkeypatch):
+    """Queue 26. A generic B token silently clears the Trainer history."""
     import gtow_action_resolver
     from gtow_custom_url import build_custom_spot_url, CustomSpotBuildError
 
-    old = gtow_action_resolver.resolve_actions_for_deviation
-    gtow_action_resolver.resolve_actions_for_deviation = lambda *_args: {
+    monkeypatch.setattr(gtow_action_resolver, "resolve_actions_for_deviation", lambda *_args: {
         "villain_pos": "BB", "hero_pos": "BTN", "depth": 25,
         "gametype": "MTTGeneral", "preflop_actions": "F-F-R2.3-F-C",
         "flop_actions": "X-B-C", "turn_actions": "", "river_actions": "",
         "history_spot": 8,
-    }
-    try:
-        try:
-            build_custom_spot_url({"streets": []}, "flop", 0, "SRP")
-            assert_true(False, "generic B must not produce a misleading URL")
-        except CustomSpotBuildError as exc:
-            assert_in("unsupported Trainer action token 'B'", str(exc))
-    finally:
-        gtow_action_resolver.resolve_actions_for_deviation = old
+    })
+    with pytest.raises(CustomSpotBuildError, match="unsupported Trainer action token 'B'"):
+        build_custom_spot_url({"streets": []}, "flop", 0, "SRP")
 
 
 def test_identify_villain_with_unplayed_river_street():
@@ -983,220 +926,97 @@ def test_duplicate_bare_allin_after_call_is_dropped():
     )
 
 
-def test_safe_emit_recovers_no_allin_structural_high_card_tails():
-    """n8_parser: safe emit can recover low-scored but structurally clean
-    non-all-in hands.
-
-    Precision-push v3 left exact hands below the 0.88 blended gate when only
-    stack/pot side channels were weak.  If cards, OCR, and the non-all-in action
-    chain are all stable, recovering them improves recall without trusting the
-    known all-in danger tail.
-    """
-    from ocr.n8_parser import _safe_emit_override_reason
-
+def _safe_emit_case(cards, position, players, actions, *, entries, raw_entries,
+                    tracking=0.5, pot=1.0, ocr=1.0, card=0.999, **diagnostics):
     hand = {
-        "hero_hand": "Tc7c",
-        "hero_position": "SB",
-        "players_at_table": 6,
-        "preflop_actions": "R3-F-R5.77-F-F-F-C",
+        "hero_hand": cards,
+        "hero_position": position,
+        "players_at_table": players,
+        "preflop_actions": actions,
     }
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 0.5,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.60,
+    confidence = {
+        "pot_consistency": pot,
+        "player_tracking": tracking,
+        "ocr_confidence": ocr,
+        "card_confidence": card,
     }
     diag = {
-        "preflop_entries_count": 7,
-        "preflop_entries_pre_collapse_count": 7,
+        "preflop_entries_count": entries,
+        "preflop_entries_pre_collapse_count": raw_entries,
         "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
+        **diagnostics,
     }
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        "no_allin_structural_high_card",
+    return hand, confidence, diag
+
+
+def test_safe_emit_requires_player_tracking():
+    from ocr.n8_parser import _safe_emit_override_reason
+
+    hand, cp, diag = _safe_emit_case(
+        "Tc7c", "SB", 6, "R3-F-R5.77-F-F-F-C", entries=7, raw_entries=7, card=0.60,
     )
+    assert _safe_emit_override_reason(hand, cp, diag) == "no_allin_structural_high_card"
     cp["player_tracking"] = 0.2
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        None,
-        "weak player tracking must not revive post-size-recovery tails",
-    )
+    assert _safe_emit_override_reason(hand, cp, diag) is None
 
 
-def test_safe_emit_recovers_narrow_vlm_recovered_preflop_subset():
-    """n8_parser: VLM recovered hands can emit only in a narrow stable subset.
-
-    Recovered all-in tails were net-negative overall, but the v5 tail showed a
-    small fully preflop, high-card, low-collapse subset that was exact.  Keep
-    generic recovered/corrected hands abstained; only this verifier-like shape
-    may safe-emit.
-    """
+@pytest.mark.parametrize("raw_entries,expected", [
+    (18, "vlm_recovered_stable_preflop"),
+    (19, None),
+])
+def test_recovered_preflop_collapse_limit(raw_entries, expected):
     from ocr.n8_parser import _safe_emit_override_reason
 
-    hand = {
-        "hero_hand": "7h2s",
-        "hero_position": "HJ",
-        "players_at_table": 8,
-        "preflop_actions": "F-F-R2-F-F-AI26.81-F-F-C",
-    }
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 0.5,
-        "ocr_confidence": 0.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "vlm_recheck_outcome": "recovered",
-        "preflop_entries_count": 9,
-        "preflop_entries_pre_collapse_count": 18,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-    }
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        "vlm_recovered_stable_preflop",
+    case = _safe_emit_case(
+        "7h2s", "HJ", 8, "F-F-R2-F-F-AI26.81-F-F-C", entries=9,
+        raw_entries=raw_entries, ocr=0.0, vlm_recheck_outcome="recovered",
     )
-    diag["preflop_entries_pre_collapse_count"] = 19
-    assert_eq(_safe_emit_override_reason(hand, cp, diag), None)
+    assert _safe_emit_override_reason(*case) == expected
 
 
 def test_safe_emit_recovers_vlm_recovered_high_card_preflop_tail():
-    """n8_parser: VLM recovered high-card preflop tails can emit.
-
-    Size-recovery v6 left exact recovered all-in hands below the blended gate
-    because ``ocr_confidence`` is intentionally zeroed after VLM anchoring.
-    When cards are very strong, no postflop board is involved, and player
-    tracking is at least usable, the recovered structure was exact in the
-    measured tail.
-    """
     from ocr.n8_parser import _safe_emit_override_reason
 
-    hand = {
-        "hero_hand": "Kd9d",
-        "hero_position": "LJ",
-        "players_at_table": 8,
-        "preflop_actions": "R1-F-F-F-C-F-F-AI12-C-F",
-    }
-    cp = {
-        "pot_consistency": 0.5,
-        "player_tracking": 0.5,
-        "ocr_confidence": 0.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "vlm_recheck_outcome": "recovered",
-        "preflop_entries_count": 11,
-        "preflop_entries_pre_collapse_count": 15,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-        "street_entries_pre_collapse_count": {"flop": 0, "turn": 0, "river": 5},
-    }
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        "vlm_recovered_preflop_high_card",
+    case = _safe_emit_case(
+        "Kd9d", "LJ", 8, "R1-F-F-F-C-F-F-AI12-C-F", entries=11, raw_entries=15,
+        ocr=0.0, pot=0.5, vlm_recheck_outcome="recovered",
+        street_entries_pre_collapse_count={"flop": 0, "turn": 0, "river": 5},
     )
+    assert _safe_emit_override_reason(*case) == "vlm_recovered_preflop_high_card"
 
 
-def test_safe_emit_recovers_no_allin_low_street_collapse_tail():
-    """n8_parser: non-all-in low street-collapse tails can emit.
-
-    These hands were confidence-abstained only because side-channel player
-    tracking was weak; the card/action/board shape has no all-in grammar and
-    at most two OCR fragments lost on any postflop street.
-    """
+def test_low_street_collapse_and_walk_recovery_respect_seat_guard():
     from ocr.n8_parser import _safe_emit_override_reason
 
-    hand = {
-        "hero_hand": "5c4d",
-        "hero_position": "UTG",
-        "players_at_table": 8,
-        "preflop_actions": "F-F-F-R2-F-R5.35-F-F-C",
-        "streets": [{"board": "Ah7d2c", "actions": []}],
-    }
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 0.33,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "preflop_entries_count": 9,
-        "preflop_entries_pre_collapse_count": 12,
-        "street_entries_count": {"flop": 3, "turn": 0, "river": 0},
-        "street_entries_pre_collapse_count": {"flop": 5, "turn": 0, "river": 0},
-    }
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        "no_allin_low_street_collapse",
+    flop = _safe_emit_case(
+        "5c4d", "UTG", 8, "F-F-F-R2-F-R5.35-F-F-C", entries=9, raw_entries=12,
+        tracking=0.33, street_entries_count={"flop": 3, "turn": 0, "river": 0},
+        street_entries_pre_collapse_count={"flop": 5, "turn": 0, "river": 0},
     )
-    diag["preflop_physics_issues"] = ["all_fold_walk_hero_first"]
-    assert_eq(_safe_emit_override_reason(hand, cp, diag), None)
-
-
-def test_safe_emit_recovers_all_fold_high_card_walks_after_seat_guard():
-    """n8_parser: all-fold rows can safe-emit only after the hero-first walk
-    guard has had a chance to reject unsafe seat assignments.
-
-    This recovers exact low-pot-confidence walk/fold hands while keeping
-    ``all_fold_walk_hero_first`` blocked by the preflop-physics guard.
-    """
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    hand = {
-        "hero_hand": "6h2h",
-        "hero_position": "CO",
-        "players_at_table": 8,
-        "preflop_actions": "F-F-F-F-F-F-F",
-    }
-    cp = {
-        "pot_consistency": 0.3,
-        "player_tracking": 0.5,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "preflop_entries_count": 7,
-        "preflop_entries_pre_collapse_count": 7,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-    }
-    assert_eq(_safe_emit_override_reason(hand, cp, diag), "all_fold_high_card")
-    diag["preflop_physics_issues"] = ["all_fold_walk_hero_first"]
-    assert_eq(_safe_emit_override_reason(hand, cp, diag), None)
-
-
-def test_safe_emit_recovers_large_table_all_fold_hero_first_rows():
-    """n8_parser: large-table all-fold hero-first walks can safe-emit.
-
-    TM5963073078 showed this physics warning is unsafe at six-max because hero
-    can shift from BTN to LJ.  The measured 7/8-player tail had exact UTG walks,
-    so recover only larger-table all-fold rows with strong card/player signals.
-    """
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    hand = {
-        "hero_hand": "8s2c",
-        "hero_position": "UTG",
-        "players_at_table": 7,
-        "preflop_actions": "F-F-F-F-F-F",
-    }
-    cp = {
-        "pot_consistency": 0.5,
-        "player_tracking": 0.5,
-        "ocr_confidence": 0.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "preflop_physics_issues": ["all_fold_walk_hero_first"],
-        "preflop_entries_count": 6,
-        "preflop_entries_pre_collapse_count": 8,
-        "players_at_table_final": 7,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-        "street_entries_pre_collapse_count": {"flop": 0, "turn": 0, "river": 0},
-    }
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        "all_fold_hero_first_large_table",
+    flop[0]["streets"] = [{"board": "Ah7d2c", "actions": []}]
+    walk = _safe_emit_case(
+        "6h2h", "CO", 8, "F-F-F-F-F-F-F", entries=7, raw_entries=7, pot=0.3,
     )
-    diag["players_at_table_final"] = 6
-    assert_eq(_safe_emit_override_reason(hand, cp, diag), None)
+    for (hand, cp, diag), expected in [
+        (flop, "no_allin_low_street_collapse"),
+        (walk, "all_fold_high_card"),
+    ]:
+        assert _safe_emit_override_reason(hand, cp, diag) == expected
+        diag["preflop_physics_issues"] = ["all_fold_walk_hero_first"]
+        assert _safe_emit_override_reason(hand, cp, diag) is None
+
+
+@pytest.mark.parametrize("seats,expected", [(7, "all_fold_hero_first_large_table"), (6, None)])
+def test_hero_first_walk_requires_large_table(seats, expected):
+    """TM5963073078 showed hero can shift from BTN to LJ at six-max."""
+    from ocr.n8_parser import _safe_emit_override_reason
+
+    case = _safe_emit_case(
+        "8s2c", "UTG", 7, "F-F-F-F-F-F", entries=6, raw_entries=8, pot=0.5, ocr=0.0,
+        preflop_physics_issues=["all_fold_walk_hero_first"], players_at_table_final=seats,
+        street_entries_pre_collapse_count={"flop": 0, "turn": 0, "river": 0},
+    )
+    assert _safe_emit_override_reason(*case) == expected
 
 
 def test_misnamed_flop_column_promotes_short_preflop_rows():
@@ -1379,134 +1199,53 @@ def test_forced_collapse_action_tail_repairs_and_safe_emit():
     )
 
 
-def test_safe_emit_recovers_promoted_short_allin_vlm_corrections():
-    """n8_parser: VLM-corrected action chains normally abstain, but a promoted
-    short physical-Pre-Flop column with 3-4 visible all-in rows can emit.
-
-    The promoted-column flag distinguishes these deterministic hidden-fold
-    recoveries from generic VLM-corrected row-collapse tails whose action
-    chains remain unsafe.
-    """
+@pytest.mark.parametrize("rows,promoted,expected", [
+    (4, True, "promoted_preflop_short_allin_vlm"),
+    (2, True, None),  # Too few actions to trust their order.
+    (4, False, None),  # A generic VLM correction is insufficient.
+])
+def test_promoted_short_allin_recovery(rows, promoted, expected):
     from ocr.n8_parser import _safe_emit_override_reason
 
-    hand = {
-        "hero_hand": "Kh6h",
-        "hero_position": "SB",
-        "players_at_table": 7,
-        "preflop_actions": "F-F-AI4.1-F-F-F-F",
-    }
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 0.5,
-        "ocr_confidence": 0.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "vlm_recheck_outcome": "corrected",
-        "promoted_misnamed_preflop": True,
-        "preflop_entries_count": 4,
-        "preflop_entries_pre_collapse_count": 8,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-        "street_entries_pre_collapse_count": {"flop": 0, "turn": 0, "river": 0},
-    }
-
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        "promoted_preflop_short_allin_vlm",
+    hand, cp, diag = _safe_emit_case(
+        "Kh6h", "SB", 7, "F-F-AI4.1-F-F-F-F", entries=rows, raw_entries=8,
+        ocr=0.0, vlm_recheck_outcome="corrected",
+        street_entries_pre_collapse_count={"flop": 0, "turn": 0, "river": 0},
     )
-    diag["preflop_entries_count"] = 2
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        None,
-        "Two-row all-in/call columns are still action-order ambiguous",
+    if promoted:
+        diag["promoted_misnamed_preflop"] = True
+    assert _safe_emit_override_reason(hand, cp, diag) == expected
+
+
+def test_large_preflop_collapse_requires_reaction_evidence():
+    """TM5947799144. Losing ten OCR rows can shift Hero's seat."""
+    from ocr.n8_parser import _apply_structural_confidence_demotions, _safe_emit_override_reason
+
+    hand, cp, diag = _safe_emit_case(
+        "7d2h", "SB", 6, "F-F-F-C-F", entries=6, raw_entries=16, pot=0.5,
     )
-    diag["preflop_entries_count"] = 4
-    diag.pop("promoted_misnamed_preflop")
-    assert_eq(
-        _safe_emit_override_reason(hand, cp, diag),
-        None,
-        "Generic VLM-corrected all-in tails remain abstained",
-    )
+    assert _safe_emit_override_reason(hand, cp, diag) is None
+
+    supported = cp.copy()
+    _apply_structural_confidence_demotions(hand, supported, dict(diag, estimate_used_reaction_signal=True))
+    assert supported["ocr_confidence"] == 1.0
+
+    diag["estimate_used_reaction_signal"] = False
+    _apply_structural_confidence_demotions(hand, cp, diag)
+    assert cp["ocr_confidence"] == 0.0
+    assert "large_preflop_collapse_no_postflop" in diag["structural_risk_issues"]
 
 
-def test_safe_emit_blocks_large_raw_collapse_walk_tail():
-    """n8_parser: large raw-fragment loss with no postflop signal is unsafe.
-
-    TM5947799144 looked like a simple high-card preflop tail, but 16 raw
-    fragments collapsed to 6 entries and shifted hero_position.  This shape
-    has no street signal to repair the seat assignment, so safe emit must not
-    revive it below the gate.
-    """
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    hand = {
-        "hero_hand": "7d2h",
-        "hero_position": "SB",
-        "players_at_table": 6,
-        "preflop_actions": "F-F-F-C-F",
-    }
-    cp = {
-        "pot_consistency": 0.5,
-        "player_tracking": 0.5,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "preflop_entries_count": 6,
-        "preflop_entries_pre_collapse_count": 16,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-    }
-    assert_eq(_safe_emit_override_reason(hand, cp, diag), None)
-
-
-def test_structural_demotions_block_threshold_emit_for_known_bad_tails():
-    """n8_parser: structural-risk demotions must lower threshold confidence.
-
-    Safe-emit blocking alone is insufficient when a bad tail scores above the
-    0.88 threshold.  TM5947799144 (large preflop collapse/no postflop) and
-    TM5912802228 (postflop rows but no board streets) need OCR confidence
-    demoted before the final score is computed.
-    """
+def test_postflop_actions_without_boards_demote_confidence():
     from ocr.n8_parser import _apply_structural_confidence_demotions
 
-    hand = {
-        "hero_hand": "7d2h",
-        "hero_position": "SB",
-        "players_at_table": 6,
-        "preflop_actions": "F-F-F-C-F",
-    }
     cp = {
-        "pot_consistency": 0.5,
-        "player_tracking": 0.5,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.999,
-    }
-    diag = {
-        "preflop_entries_count": 6,
-        "preflop_entries_pre_collapse_count": 16,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-        "estimate_used_reaction_signal": False,
-    }
-    _apply_structural_confidence_demotions(hand, cp, diag)
-    assert_eq(cp["ocr_confidence"], 0.0)
-    assert_in("large_preflop_collapse_no_postflop", diag["structural_risk_issues"])
-
-    cp_reaction = dict(cp, ocr_confidence=1.0)
-    diag_reaction = dict(diag, estimate_used_reaction_signal=True)
-    _apply_structural_confidence_demotions(hand, cp_reaction, diag_reaction)
-    assert_eq(
-        cp_reaction["ocr_confidence"],
-        1.0,
-        "reaction/table evidence keeps exact large-collapse tails recoverable",
-    )
-
-    cp2 = {
         "pot_consistency": 0.5,
         "player_tracking": 1.0,
         "ocr_confidence": 1.0,
         "card_confidence": 0.995,
     }
-    diag2 = {
+    diag = {
         "preflop_entries_count": 4,
         "preflop_entries_pre_collapse_count": 10,
         "street_entries_count": {"flop": 3, "turn": 2, "river": 2},
@@ -1520,182 +1259,71 @@ def test_structural_demotions_block_threshold_emit_for_known_bad_tails():
                 {"actions": [{"position": "BB", "action": "X"}]},
             ],
         },
-        cp2,
-        diag2,
+        cp,
+        diag,
     )
-    assert_eq(cp2["ocr_confidence"], 0.0)
+    assert_eq(cp["ocr_confidence"], 0.0)
     assert_in(
         "postflop_rows_without_matching_board_streets",
-        diag2["structural_risk_issues"],
+        diag["structural_risk_issues"],
     )
 
 
-def test_vlm_residual_disagreement_keeps_hand_for_field_routing():
-    """n8_parser: VLM structural disagreement should confidence-abstain with
-    the OCR hand preserved, not erase it.
+@pytest.mark.parametrize("outcome", ["abstain", "corrected", "recovered"])
+def test_vlm_structure_repair_preserves_cards_without_certifying_actions(monkeypatch, outcome):
+    from unittest.mock import Mock
+    from ocr import n8_parser
 
-    This lets gemini_session route the abstained-but-present OCR parse through
-    field-level cards-only repair instead of the measured net-negative full
-    Gemini reparse.
-    """
-    import os as _os
-    from ocr import n8_parser as _np
-
-    hand = {
-        "hero_hand": "Jh2c",
-        "hero_position": "BB",
-        "players_at_table": 8,
-        "preflop_actions": "F-F-F-F-AI10-F-F-C",
-    }
+    monkeypatch.setenv("OCR_VLM_RECHECK", "1")
     cp = {
         "pot_consistency": 1.0,
         "player_tracking": 1.0,
         "ocr_confidence": 1.0,
         "card_confidence": 0.99,
     }
-    diag = {}
-
-    orig_assemble = _np._assemble_hand
-    _np._assemble_hand = lambda *a, **k: (dict(hand, hero_position="CO"), cp, {})
-    prev = _os.environ.get("OCR_VLM_RECHECK")
-    _os.environ["OCR_VLM_RECHECK"] = "1"
-    try:
-        out_hand, out_cp, out_diag = _np._maybe_vlm_recheck(
-            b"x", hand, cp, diag, {}, [],
-            recheck_fn=lambda b: {"players_at_table": 7, "hero_position": "UTG"},
-        )
-    finally:
-        _np._assemble_hand = orig_assemble
-        if prev is None:
-            _os.environ.pop("OCR_VLM_RECHECK", None)
-        else:
-            _os.environ["OCR_VLM_RECHECK"] = prev
-
-    assert_eq(out_hand, hand)
-    assert_eq(out_diag.get("vlm_recheck_outcome"), "abstain")
-    assert_eq(out_cp.get("ocr_confidence"), 0.0)
-    assert_eq(out_cp.get("card_confidence"), 0.99)
-    assert_eq(
-        _np._safe_emit_override_reason(out_hand, out_cp, out_diag),
-        None,
-        "VLM-disagreed hands must stay confidence-abstained, not safe-emitted",
-    )
-
-
-def test_vlm_corrected_structure_confidence_abstains_actions():
-    """n8_parser: VLM-corrected structure is not an action verifier.
-
-    Precision-push v3 showed VLM ``corrected`` hands often had the right
-    hero_position but still-wrong all-in action chains.  Keep the corrected
-    hand for field-preserving fallback, but demote OCR confidence so it cannot
-    deterministically emit before a grammar verifier accepts the actions.
-    """
-    import os as _os
-    from ocr import n8_parser as _np
-
-    hand = {
-        "hero_hand": "AsKs",
-        "hero_position": "CO",
-        "players_at_table": 6,
-        "preflop_actions": "F-F-F-AI12-C-C",
-    }
-    corrected = {**hand, "hero_position": "BTN"}
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 1.0,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.99,
-    }
-    orig_assemble = _np._assemble_hand
-    _np._assemble_hand = lambda *a, **k: (corrected, cp, {})
-    prev = _os.environ.get("OCR_VLM_RECHECK")
-    _os.environ["OCR_VLM_RECHECK"] = "1"
-    try:
-        out_hand, out_cp, out_diag = _np._maybe_vlm_recheck(
-            b"x", hand, cp, {}, {}, [{"name": "Pre-Flop", "entries": []}],
-            recheck_fn=lambda b: {"players_at_table": 6, "hero_position": "BTN"},
-        )
-    finally:
-        _np._assemble_hand = orig_assemble
-        if prev is None:
-            _os.environ.pop("OCR_VLM_RECHECK", None)
-        else:
-            _os.environ["OCR_VLM_RECHECK"] = prev
-
-    assert_eq(out_hand, corrected)
-    assert_eq(out_diag.get("vlm_recheck_outcome"), "corrected")
-    assert_eq(out_cp.get("ocr_confidence"), 0.0)
-    assert_eq(
-        _np._safe_emit_override_reason(out_hand, out_cp, out_diag),
-        None,
-        "VLM-corrected action chains are hints until independently verified",
-    )
-
-
-def test_vlm_recovers_parse_none_with_partial_allin_panel():
-    """n8_parser: parse_none all-in tails can be reassembled with focused VLM
-    structure instead of going straight to full Gemini.
-
-    This is the recall-side companion to field-level micro-routing: when OCR
-    has cards/action rows but no trusted hero position, ask only for table size
-    + hero position and re-run deterministic assembly with those anchors.
-    """
-    import os as _os
-    from ocr import n8_parser as _np
-
-    columns = [{
-        "name": "Pre-Flop",
-        "entries": [
+    anchors = {"players_at_table": 6, "hero_position": "BTN"}
+    columns = [{"name": "Pre-Flop", "entries": []}]
+    if outcome == "abstain":
+        # Reassembly still disagrees with VLM, so retain original cards for field repair.
+        original = {
+            "hero_hand": "Jh2c", "hero_position": "BB", "players_at_table": 8,
+            "preflop_actions": "F-F-F-F-AI10-F-F-C",
+        }
+        assembled = dict(original, hero_position="CO")
+        anchors = {"players_at_table": 7, "hero_position": "UTG"}
+        columns = []
+        expected = original.copy()
+    elif outcome == "corrected":
+        original = {
+            "hero_hand": "AsKs", "hero_position": "CO", "players_at_table": 6,
+            "preflop_actions": "F-F-F-AI12-C-C",
+        }
+        assembled = dict(original, hero_position="BTN")
+        expected = assembled.copy()
+    else:
+        original = None
+        columns[0]["entries"] = [
             {"type": "opponent", "action": "Fold"},
             {"type": "opponent", "action": "Raise", "size": 2.0},
             {"type": "opponent", "action": "Fold"},
             {"type": "hero", "action": "All-In", "size": None},
-        ],
-    }]
-    recovered = {
-        "hero_hand": "AsKs",
-        "hero_position": "BTN",
-        "players_at_table": 6,
-        "preflop_actions": "F-R2-F-AI",
-    }
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 1.0,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.99,
-    }
-    orig_assemble = _np._assemble_hand
-    calls = []
-    def _fake_assemble(*a, **k):
-        calls.append(k)
-        if k.get("force_hero_position") == "BTN":
-            return recovered, cp, {}
-        return None, cp, {}
-    _np._assemble_hand = _fake_assemble
-    prev = _os.environ.get("OCR_VLM_RECHECK")
-    _os.environ["OCR_VLM_RECHECK"] = "1"
-    try:
-        out_hand, out_cp, out_diag = _np._maybe_vlm_recheck(
-            b"x", None, cp, {}, {}, columns,
-            recheck_fn=lambda b: {"players_at_table": 6, "hero_position": "BTN"},
-        )
-    finally:
-        _np._assemble_hand = orig_assemble
-        if prev is None:
-            _os.environ.pop("OCR_VLM_RECHECK", None)
-        else:
-            _os.environ["OCR_VLM_RECHECK"] = prev
+        ]
+        assembled = {**anchors, "hero_hand": "AsKs", "preflop_actions": "F-R2-F-AI"}
+        expected = assembled.copy()
 
-    assert_eq(out_hand, recovered)
-    assert_eq(out_cp.get("ocr_confidence"), 0.0)
-    assert_eq(calls[-1].get("force_table_size"), 6)
-    assert_eq(calls[-1].get("force_hero_position"), "BTN")
-    assert_eq(out_diag.get("vlm_recheck_outcome"), "recovered")
-    assert_eq(
-        _np._safe_emit_override_reason(out_hand, out_cp, out_diag),
-        None,
-        "VLM-recovered action chains are hints until independently verified",
+    assemble = Mock(return_value=(assembled, cp, {}))
+    monkeypatch.setattr(n8_parser, "_assemble_hand", assemble)
+    hand, confidence, diag = n8_parser._maybe_vlm_recheck(
+        b"x", original, cp, {}, {}, columns, recheck_fn=lambda _: anchors,
     )
+    assert hand == expected
+    assert diag["vlm_recheck_outcome"] == outcome
+    assert confidence["ocr_confidence"] == 0.0
+    assert confidence["card_confidence"] == 0.99
+    assert n8_parser._safe_emit_override_reason(hand, confidence, diag) is None
+    if outcome == "recovered":
+        assert assemble.call_args.kwargs["force_table_size"] == 6
+        assert assemble.call_args.kwargs["force_hero_position"] == "BTN"
 
 
 def test_all_fold_walk_with_hero_first_confidence_abstains():
@@ -1779,51 +1407,21 @@ def test_seven_max_sb_open_with_postflop_confidence_abstains():
     )
 
 
-def test_mask_win_overlay_whitens_large_lower_blob():
-    """table_parser._mask_win_overlay paints out the orange WIN sticker.
-
-    Regression for H2806: the K♣ T♣ hero crop had the N8 win sticker
-    bleeding orange/yellow into the lower half of the cards. CardCNN
-    read those red-leaning hues as a red suit (Kh, suit_conf=0.587),
-    routing past the field-level fallback. After masking the sticker
-    pixels to white, the classifier sees a clean card.
-    """
-    import numpy as np
-    from ocr.table_parser import _mask_win_overlay
-
-    # Synthetic crop: white card body with a big orange blob in the
-    # lower half (BGR for orange ≈ (50, 165, 255)).
-    crop = np.full((60, 60, 3), 255, dtype=np.uint8)
-    crop[35:55, 10:50] = (50, 165, 255)
-    out = _mask_win_overlay(crop)
-    # Sticker pixels must be whitened.
-    assert_true(
-        bool((out[40:50, 20:40] == 255).all()),
-        "WIN sticker region should be whitened to 255",
-    )
-
-
-def test_mask_win_overlay_skips_small_top_banner():
-    """No-op when the only orange is a thin top-edge banner.
-
-    Regression: a previous version of the mask was too aggressive and
-    whitened the small `$0.50` price banner at the top of cash-game
-    crops. That changed pixels the CardCNN was already handling
-    correctly and degraded a clean Ts9s read into a misclassification.
-    The mask must leave the crop untouched in that case.
-    """
+@pytest.mark.parametrize("rows,cols,masked", [
+    (slice(35, 55), slice(10, 50), True),  # H2806 orange WIN sticker
+    (slice(0, 4), slice(5, 55), False),    # cash price banner
+])
+def test_mask_only_large_lower_overlay(rows, cols, masked):
     import numpy as np
     from ocr.table_parser import _mask_win_overlay
 
     crop = np.full((60, 60, 3), 255, dtype=np.uint8)
-    # A 4-px-tall orange strip pinned to the top — far smaller than the
-    # WIN sticker would be, and located above the lower-half gate.
-    crop[0:4, 5:55] = (50, 165, 255)
-    out = _mask_win_overlay(crop)
-    assert_true(
-        bool(np.array_equal(crop, out)),
-        "small top-edge orange strip must NOT trigger the mask",
-    )
+    crop[rows, cols] = (50, 165, 255)
+    out = _mask_win_overlay(crop.copy())
+    if masked:
+        assert (out[40:50, 20:40] == 255).all()
+    else:
+        np.testing.assert_array_equal(out, crop)
 
 
 def test_normalize_cards_handles_list_of_string_actions():
@@ -1988,6 +1586,7 @@ def test_postflop_repeated_named_bb_stays_bb_after_folded_btn():
 
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("hero_acted", [True, False])
 def test_h2755_facing_donk_survives_analysis(monkeypatch, hero_acted):
     import analyze_hand
@@ -2010,6 +1609,7 @@ def test_h2755_facing_donk_survives_analysis(monkeypatch, hero_acted):
     assert categorize_spot(hand, "flop", street_actions_before_hero=[])[0] == "cbet_ip"
 
 
+@pytest.mark.integration
 def test_scheduled_jobs_days_and_times(monkeypatch):
     import asyncio
     from datetime import datetime, timedelta

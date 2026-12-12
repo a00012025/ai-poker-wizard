@@ -1,11 +1,13 @@
 """Fold-through preflop columns keep the unseen BB seat for positions."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
 
 from ocr.n8_parser import parse_n8_screenshot  # noqa: E402
 
 
+@pytest.mark.integration
 def test_fold_through_keeps_full_table_size_without_phantom_bb_action():
     # Everyone before the big blind folds, so Natural8 shows seven fold rows
     # at an 8-max table and no BB decision row.  Counting visible rows as the

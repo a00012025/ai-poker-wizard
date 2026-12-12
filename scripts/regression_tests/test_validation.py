@@ -2,12 +2,11 @@
 
 import pytest
 import json
-import os
-import sys
+
+from hand_validator import validate_hand
 
 from regression_tests.harness import (
     REPO_ROOT,
-    SCRIPTS_DIR,
     assert_eq,
     assert_in,
     assert_not_in,
@@ -46,7 +45,6 @@ def _soft_codes(report):
 
 def test_validator_legal_check_bet_call_passes():
     """A clean single-raised pot replayed street-by-street must validate."""
-    from hand_validator import validate_hand
     h = _vhand(streets=[
         {"board": "Js6h5s", "actions": [
             {"position": "BB", "action": "X"},
@@ -60,118 +58,59 @@ def test_validator_legal_check_bet_call_passes():
     assert_true(r.ok, f"clean hand flagged: {_hard_codes(r)}")
 
 
-def test_validator_flags_orphan_call():
-    """A Call with no preceding bet this street is an orphan call (H2565/H3485)."""
-    from hand_validator import validate_hand
-    h = _vhand(
-        players_at_table=7, hero_position="BB", hero_hand="6d4h",
-        preflop_actions="F-F-R2-F-F-F-C",
-        streets=[{"board": "2dQh4c", "actions": [
-            {"position": "BB", "action": "X"},
-            {"position": "BB", "action": "C", "size": 1.8}]}])
-    r = validate_hand(h)
-    assert_in("ORPHAN_CALL", _hard_codes(r), "orphan call not flagged")
-    assert_true(not r.ok, "hand with orphan call must be invalid")
+@pytest.mark.parametrize("code,changes", [
+    ("HERO_POS_INVALID", {"hero_position": "UTG+2"}),
+    ("PREFLOP_LEN", {"preflop_actions": "F-F-R2-C"}),
+    ("EFFECTIVE_BB", {"effective_bb": 0}),
+    ("BAD_CARD", {"hero_hand": "ZxKd"}),
+    ("DUP_CARD", {"streets": [{"board": "AsQh3c", "actions": []}]}),
+    ("BOARD_COUNT", {"streets": [{"board": "JsQh", "actions": []}]}),
+])
+def test_invalid_hand_blocks_solver(code, changes):
+    report = validate_hand(_vhand(**changes))
+    assert not report.ok and code in _hard_codes(report)
 
 
-def test_validator_flags_act_after_fold():
-    """A player who folded pre-flop must not act post-flop (H2838)."""
-    from hand_validator import validate_hand
-    # 8-max: CO opens (R2), BB calls; SB folded pre-flop yet acts on the flop.
-    h = _vhand(
-        hero_position="BTN", hero_hand="Ac9s",
-        preflop_actions="F-F-F-F-F-R2-F-C",  # BTN opens, BB calls
-        streets=[{"board": "8c5d2h", "actions": [
-            {"position": "SB", "action": "X"},
-            {"position": "BB", "action": "X"}]}])
-    r = validate_hand(h)
-    assert_in("ACT_AFTER_FOLD", _hard_codes(r), "folded SB acting not flagged")
-
-
-def test_validator_recognizes_all_aggression_codes():
-    """AI<n>, RAI, bare R, and allin:true all close an orphan-call check (H2740)."""
-    from hand_validator import validate_hand
-    for aggr in (
-        {"position": "CO", "action": "AI14", "size": 14},
-        {"position": "CO", "action": "RAI", "size": 14},
-        {"position": "CO", "action": "R", "size": 14},
-        {"position": "CO", "action": "AllIn", "size": 14, "allin": True},
-    ):
-        h = _vhand(streets=[{"board": "Qd9h4s", "actions": [
-            {"position": "BB", "action": "X"},
-            dict(aggr),
-            {"position": "BB", "action": "C", "size": 14}]}])
-        r = validate_hand(h)
-        assert_not_in("ORPHAN_CALL", _hard_codes(r),
-                      f"{aggr['action']} not treated as aggression → false orphan call")
-
-
-def test_validator_flags_illegal_check_facing_bet():
-    """A check is illegal once someone has wagered this street."""
-    from hand_validator import validate_hand
-    h = _vhand(streets=[{"board": "Js6h5s", "actions": [
+@pytest.mark.parametrize("code,actions", [
+    ("ORPHAN_CALL", [
+        {"position": "BB", "action": "X"},
+        {"position": "BB", "action": "C", "size": 1.8},
+    ]),
+    ("ACT_AFTER_FOLD", [
+        {"position": "SB", "action": "X"},
+        {"position": "BB", "action": "X"},
+    ]),
+    ("ILLEGAL_CHECK", [
         {"position": "CO", "action": "R2", "size": 2.0},
-        {"position": "BB", "action": "X"}]}])
-    r = validate_hand(h)
-    assert_in("ILLEGAL_CHECK", _hard_codes(r), "check facing a bet not flagged")
-
-
-def test_validator_flags_non_monotonic_raise():
-    """A raise must exceed the standing bet."""
-    from hand_validator import validate_hand
-    h = _vhand(streets=[{"board": "Js6h5s", "actions": [
+        {"position": "BB", "action": "X"},
+    ]),
+    ("NON_MONOTONIC_RAISE", [
         {"position": "BB", "action": "R10", "size": 10.0},
-        {"position": "CO", "action": "R8", "size": 8.0}]}])
-    r = validate_hand(h)
-    assert_in("NON_MONOTONIC_RAISE", _hard_codes(r), "shrinking raise not flagged")
-
-
-def test_validator_flags_action_after_allin_called():
-    """Once an all-in is called the round closes; later actions are illegal."""
-    from hand_validator import validate_hand
-    h = _vhand(streets=[{"board": "Js6h5s", "actions": [
+        {"position": "CO", "action": "R8", "size": 8.0},
+    ]),
+    ("ACTION_AFTER_ALLIN_CALLED", [
         {"position": "CO", "action": "AI20", "size": 20.0, "allin": True},
         {"position": "BB", "action": "C", "size": 20.0, "allin": True},
-        {"position": "CO", "action": "R30", "size": 30.0}]}])
-    r = validate_hand(h)
-    assert_in("ACTION_AFTER_ALLIN_CALLED", _hard_codes(r),
-              "action after a called all-in not flagged")
+        {"position": "CO", "action": "R30", "size": 30.0},
+    ]),
+])
+def test_illegal_flop_action_blocks_solver(code, actions):
+    report = validate_hand(_vhand(streets=[{"board": "Js6h5s", "actions": actions}]))
+    assert not report.ok and code in _hard_codes(report)
 
 
-def test_validator_flags_duplicate_card():
-    """The same card cannot appear in hero's hand and on the board."""
-    from hand_validator import validate_hand
-    h = _vhand(hero_hand="AsKd", streets=[{"board": "AsQh3c", "actions": []}])
-    r = validate_hand(h)
-    assert_in("DUP_CARD", _hard_codes(r), "duplicate As not flagged")
-
-
-def test_validator_flags_bad_card_and_board_count():
-    """Illegal card faces and wrong board lengths are structural errors."""
-    from hand_validator import validate_hand
-    bad_face = validate_hand(_vhand(hero_hand="ZxKd"))
-    assert_in("BAD_CARD", _hard_codes(bad_face), "illegal rank not flagged")
-    short_flop = validate_hand(_vhand(streets=[{"board": "AsQh", "actions": []}]))
-    assert_in("BOARD_COUNT", _hard_codes(short_flop), "2-card flop not flagged")
-
-
-def test_validator_flags_hero_pos_and_preflop_len_and_effbb():
-    """Hero position, pre-flop length and effective_bb invariants."""
-    from hand_validator import validate_hand
-    assert_in("HERO_POS_INVALID",
-              _hard_codes(validate_hand(_vhand(hero_position="UTG+2"))),  # not in 8-max
-              "invalid hero position not flagged")
-    assert_in("PREFLOP_LEN",
-              _hard_codes(validate_hand(_vhand(preflop_actions="F-F-R2-C"))),
-              "short pre-flop line not flagged")
-    assert_in("EFFECTIVE_BB",
-              _hard_codes(validate_hand(_vhand(effective_bb=0))),
-              "non-positive effective_bb not flagged")
+@pytest.mark.parametrize("action", ["AI14", "RAI", "R", "AllIn"])
+def test_validator_recognizes_all_aggression_codes(action):
+    bet = {"position": "CO", "action": action, "size": 14}
+    if action == "AllIn":
+        bet["allin"] = True
+    actions = [{"position": "BB", "action": "X"}, bet, {"position": "BB", "action": "C", "size": 14}]
+    report = validate_hand(_vhand(streets=[{"board": "Qd9h4s", "actions": actions}]))
+    assert report.ok, report.hard
 
 
 def test_validator_legal_allin_called_runout_passes():
     """All-in + call + a dealt runout with NO decisions is legal."""
-    from hand_validator import validate_hand
     h = _vhand(streets=[
         {"board": "Js6h5s", "actions": [
             {"position": "CO", "action": "AI20", "size": 20.0, "allin": True},
@@ -188,7 +127,6 @@ def test_validator_multiway_hero_fold_reconcile_clean():
     The reconciled participant model must NOT flag the hero (or the other flop
     participants) as acting-after-fold — that was the prototype's false positive.
     """
-    from hand_validator import validate_hand
     h = _vhand(
         players_at_table=8, hero_position="BTN", hero_hand="6h7h",
         effective_bb=60,
@@ -209,18 +147,25 @@ def test_validator_multiway_hero_fold_reconcile_clean():
     assert_true(r.ok, f"reconciled multiway hand false-positived: {_hard_codes(r)}")
 
 
-def test_validator_soft_stacks_len_mismatch():
-    """player_stacks length ≠ players_at_table is a SOFT warning, not a block."""
-    from hand_validator import validate_hand
-    h = _vhand(players_at_table=8, player_stacks=[30, 25, 40])  # too few
-    r = validate_hand(h)
-    assert_in("STACKS_LEN", _soft_codes(r), "stacks length mismatch not warned")
-    assert_true(r.ok, "stacks length is SOFT — must not invalidate the hand")
+@pytest.mark.parametrize("code,changes", [
+    ("STACKS_LEN", {"player_stacks": [30, 25, 40]}),
+    ("ICM_UNCONFIRMED", {"possible_ft": True}),
+    ("SIZE_EXCEEDS_STACK", {"effective_bb": 25, "streets": [
+        {"board": "Js6h5s", "actions": [
+            {"position": "BB", "action": "X"},
+            {"position": "CO", "action": "R80", "size": 80},
+        ]},
+    ]}),
+])
+def test_uncertain_parse_warns_without_blocking_solver(code, changes):
+    report = validate_hand(_vhand(**changes))
+    assert report.ok and code in _soft_codes(report)
+    assert code not in _soft_codes(validate_hand(_vhand()))
 
 
 def test_validator_user_warning_messages():
     """user_warning picks the right zh-TW note for hard / soft / clean reports."""
-    from hand_validator import validate_hand, user_warning, HARD_WARNING, SOFT_WARNING
+    from hand_validator import user_warning, HARD_WARNING, SOFT_WARNING
     # Hard-invalid → exact contradiction plus the no-GTO stop condition.
     hard = validate_hand(_vhand(streets=[{"board": "2dQh4c", "actions": [
         {"position": "BB", "action": "X"}, {"position": "BB", "action": "C"}]}]))
@@ -237,7 +182,7 @@ def test_validator_user_warning_messages():
 
 def test_h3839_validator_warning_names_the_duplicate_card():
     """H3839: state the real card conflict, not an orphan-call example."""
-    from hand_validator import validate_hand, user_warning
+    from hand_validator import user_warning
 
     report = validate_hand(_vhand(
         hero_position="BB",
@@ -261,6 +206,7 @@ def test_h3839_validator_warning_names_the_duplicate_card():
     assert_in("不提供 GTO 判定", warning)
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_analyze_validation_runs_on_repaired_hand_not_raw_parse():
     """H3660: a raw parse missing effective_bb must NOT surface a HARD warning.
@@ -301,7 +247,7 @@ def test_analyze_validation_runs_on_repaired_hand_not_raw_parse():
 
 def test_validator_parser_feedback_localizes_the_spot():
     """to_parser_feedback renders the failing street + repair hint for re-parse."""
-    from hand_validator import validate_hand, to_parser_feedback
+    from hand_validator import to_parser_feedback
     r = validate_hand(_vhand(streets=[{"board": "2dQh4c", "actions": [
         {"position": "BB", "action": "X"}, {"position": "BB", "action": "C"}]}]))
     fb = to_parser_feedback(r)
@@ -316,7 +262,6 @@ def test_validator_hero_folded_but_plays_with_continuation_tokens_clean():
     tokens (len != table size), so the participant model must independently
     trust that a hero who acts post-flop did not fold (else false ACT_AFTER_FOLD).
     """
-    from hand_validator import validate_hand
     h = _vhand(
         players_at_table=7, hero_position="HJ", hero_hand="Ac4c",
         preflop_actions="F-F-F-R2.2-R7-F-F-F-C",  # raw folds HJ; has cont token
@@ -334,21 +279,9 @@ def test_validator_hero_folded_but_plays_with_continuation_tokens_clean():
 
 def test_validator_unknown_hero_hand_is_not_a_card_error():
     """An 'XX' placeholder (hero folded pre-flop, cards unknown) is not BAD_CARD."""
-    from hand_validator import validate_hand
     r = validate_hand(_vhand(hero_hand="XX", preflop_actions="F-F-F-F-F-R2.5-R12-F",
                              streets=[]))
     assert_not_in("BAD_CARD", _hard_codes(r), "unknown-hero placeholder wrongly flagged")
-
-
-def test_validator_soft_size_exceeds_stack():
-    """A bet larger than the effective stack is a SOFT warning (OCR noise)."""
-    from hand_validator import validate_hand
-    h = _vhand(effective_bb=25, streets=[{"board": "Js6h5s", "actions": [
-        {"position": "BB", "action": "X"},
-        {"position": "CO", "action": "R80", "size": 80.0}]}])  # 80 >> 25
-    r = validate_hand(h)
-    assert_in("SIZE_EXCEEDS_STACK", _soft_codes(r), "oversized bet not warned")
-    assert_true(r.ok, "size check is SOFT — must not invalidate")
 
 
 # Known triaged hands whose stored parse legitimately violates the rules — every
@@ -372,7 +305,6 @@ KNOWN_VALIDATOR_FLAGS = {
 
 def test_validator_corpus_no_new_false_positives():
     """Committed snapshots guard validator behavior without a mutable DB."""
-    from hand_validator import validate_hand
 
     snapshots = REPO_ROOT / "tests" / "snapshots"
     manifest = json.loads((snapshots / "manifest.json").read_text())
@@ -396,20 +328,8 @@ def test_validator_corpus_no_new_false_positives():
               "fix the participant model/aggression handling, do not just add them here")
 
 
-def test_validator_soft_icm_unconfirmed():
-    """possible_ft set without a confirmed ICM signal is a SOFT warning."""
-    from hand_validator import validate_hand
-    r = validate_hand(_vhand(possible_ft=True))
-    assert_in("ICM_UNCONFIRMED", _soft_codes(r), "possible_ft not surfaced as soft")
-    assert_true(r.ok, "ICM uncertainty is SOFT — must not invalidate")
-    # A normal chip-EV hand must stay quiet.
-    assert_not_in("ICM_UNCONFIRMED", _soft_codes(validate_hand(_vhand())),
-                  "chip-EV hand wrongly flagged ICM_UNCONFIRMED")
-
-
 def test_effbb_depth_bucket():
     """effbb_metrics: depth_bucket snaps to AVAILABLE_DEPTHS"""
-    sys.path.insert(0, os.path.join(str(SCRIPTS_DIR)))
     from effbb_metrics import depth_bucket
     assert_eq(depth_bucket(21.6), 20)
     assert_eq(depth_bucket(24.0), 25)   # |25-24|=1 < |20-24|=4
@@ -458,47 +378,24 @@ def test_effbb_classify_fault():
 
 # ── Phase A: per-node depth resolution (node_depth.py) ──
 
-def test_node_depth_open_uses_max_live_cover():
-    """D1: the open node plays vs the deepest live opponent, not the shortest
-    seat behind. CO 30bb opens, BTN 30bb behind, SB 17bb behind -> open node
-    is 30bb; the 17bb stack does NOT shallow the open."""
+@pytest.mark.parametrize("jam,bucket", [(17, 17), (29, 30)])
+def test_open_uses_max_cover_then_shove_uses_commitment(jam, bucket):
     from node_depth import resolve_preflop_nodes
-    nodes = resolve_preflop_nodes(
-        preflop_actions="F-F-R2.0-F-AI17.0-F",
+
+    opening, facing = resolve_preflop_nodes(
+        preflop_actions=f"F-F-R2.0-F-AI{jam}.0-F-C",
         hero_position="CO",
         position_order=["UTG", "HJ", "CO", "BTN", "SB", "BB"],
         hero_start=30.0,
-        # position -> starting stack where known (None = unknown)
-        stacks={"UTG": 42.0, "HJ": 25.0, "CO": 30.0, "BTN": 30.0,
-                "SB": 17.0, "BB": 51.0},
+        stacks={"UTG": 42, "HJ": 25, "CO": 30, "BTN": 30, "SB": jam, "BB": 51},
         is_icm=False,
     )
-    open_node = nodes[0]
-    assert_eq(open_node["node"], "open")
-    assert_eq(open_node["eff"], 30.0)
-    assert_eq(open_node["depth_bucket"], 30)
-
-
-def test_node_depth_facing_allin_uses_jammer_commitment():
-    """D1: the facing-all-in node queries min(hero, jam total). SB jams 17
-    over hero CO's 30bb open -> facing node is 17bb with a range-mismatch
-    caveat naming both depths."""
-    from node_depth import resolve_preflop_nodes
-    nodes = resolve_preflop_nodes(
-        preflop_actions="F-F-R2.0-F-AI17.0-F-C",
-        hero_position="CO",
-        position_order=["UTG", "HJ", "CO", "BTN", "SB", "BB"],
-        hero_start=30.0,
-        stacks={"CO": 30.0, "BTN": 30.0, "SB": 17.0},
-        is_icm=False,
-    )
-    facing = [n for n in nodes if n["node"] == "facing_allin"]
-    assert_eq(len(facing), 1)
-    assert_eq(facing[0]["eff"], 17.0)
-    assert_eq(facing[0]["depth_bucket"], 17)
-    assert_true(facing[0]["caveat"] is not None
-                and "17" in facing[0]["caveat"] and "30" in facing[0]["caveat"],
-                f"caveat must name both depths: {facing[0]['caveat']}")
+    assert (opening["node"], opening["eff"], opening["depth_bucket"]) == ("open", 30, 30)
+    assert (facing["node"], facing["eff"], facing["depth_bucket"]) == ("facing_allin", jam, bucket)
+    if bucket == 30:
+        assert facing["caveat"] is None
+    else:
+        assert str(jam) in facing["caveat"] and "30" in facing["caveat"]
 
 
 def test_node_depth_first_action_facing_allin_uses_jammer_commitment():
@@ -544,6 +441,7 @@ def test_node_depth_short_allin_sidepot_keeps_known_played_effective():
     assert_eq(nodes[0]["depth_bucket"], 17)
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor():
     """MTTHUGeneral has sub-8bb trees. A 4.34bb shove/call must stay on 4.125
@@ -562,6 +460,7 @@ def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor():
     assert_eq(preflop["params"]["preflop_actions"], "RAI")
 
 
+@pytest.mark.integration
 def test_h3834_two_player_mtt_auto_routes_to_heads_up_solution():
     """A physical two-player MTT is the HU format even when the parser emits
     its generic ``MTTGeneral`` default.  It must not be padded into an 8-max
@@ -608,6 +507,7 @@ def test_h3834_two_player_mtt_auto_routes_to_heads_up_solution():
     ))
 
 
+@pytest.mark.integration
 def test_multiplayer_table_bvb_stays_on_general_mtt_solution():
     """SB-vs-BB after folds at a multiplayer table is BvB, not HU format."""
     import analyze_hand
@@ -637,23 +537,6 @@ def test_multiplayer_table_bvb_stays_on_general_mtt_solution():
         spot["params"]["gametype"] == "MTTGeneral"
         for spot in result["hero_spots"]
     ))
-
-
-def test_node_depth_same_bucket_no_caveat():
-    """No caveat when consecutive nodes land in the SAME depth bucket —
-    don't spam the user with a meaningless warning."""
-    from node_depth import resolve_preflop_nodes
-    nodes = resolve_preflop_nodes(
-        preflop_actions="F-F-R2.0-F-AI29.0-F-C",
-        hero_position="CO",
-        position_order=["UTG", "HJ", "CO", "BTN", "SB", "BB"],
-        hero_start=30.0,
-        stacks={"CO": 30.0, "SB": 29.0},
-        is_icm=False,
-    )
-    facing = [n for n in nodes if n["node"] == "facing_allin"][0]
-    assert_eq(facing["depth_bucket"], 30)
-    assert_true(facing["caveat"] is None, "same-bucket node must carry no caveat")
 
 
 def test_node_depth_icm_returns_none():
@@ -865,7 +748,7 @@ def test_h3828_river_allin_uses_cumulative_investment_for_effective_bb():
     contested stack is the cumulative 11.7bb and must select the 12bb tree.
     """
     from analyze_hand import (
-        _nearest_depth_for_gametype,
+        nearest_depth,
         _postflop_allin_effective_bb,
         POSITION_ORDER,
     )
@@ -894,7 +777,7 @@ def test_h3828_river_allin_uses_cumulative_investment_for_effective_bb():
     }
     effective = _postflop_allin_effective_bb(hand, "BB")
     assert_eq(effective, 11.7)
-    assert_eq(_nearest_depth_for_gametype(effective, "MTTGeneral"), 12.125)
+    assert_eq(nearest_depth(effective), 12.125)
     # Production pads 7-max MTT hands onto the 8-max solver tree before this
     # helper runs; the explicitly supplied solver order must preserve the actor.
     padded = {**hand, "preflop_actions": "F-" + hand["preflop_actions"]}
@@ -911,7 +794,7 @@ def test_h3838_terminal_call_for_less_recovers_missing_effective_stack():
     contribution is the binding effective stack and selects the 60bb tree.
     """
     from analyze_hand import (
-        _nearest_depth_for_gametype,
+        nearest_depth,
         _postflop_allin_effective_bb,
         _resolve_missing_effective_bb,
     )
@@ -943,9 +826,10 @@ def test_h3838_terminal_call_for_less_recovers_missing_effective_stack():
     recovered = _postflop_allin_effective_bb(hand, "LJ")
     assert_eq(recovered, 68.6)
     assert_eq(_resolve_missing_effective_bb(hand), 68.6)
-    assert_eq(_nearest_depth_for_gametype(recovered, "MTTGeneral"), 60.125)
+    assert_eq(nearest_depth(recovered), 60.125)
 
 
+@pytest.mark.integration
 def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
     """Unknown postflop depth must stop rather than fabricate a solver tree."""
     from analyze_hand import (
@@ -980,6 +864,7 @@ def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
     assert_in("EFFECTIVE_BB", [i["code"] for i in blocked["validation"]["hard"]])
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
     """H3660 end-to-end: a flop shove hero calls solves at hero's ~35bb, not the
@@ -1008,6 +893,7 @@ def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
                   "every flop node must query the shove-depth tree")
 
 
+@pytest.mark.integration
 @pytest.mark.gtow
 def test_analyze_open_node_keeps_deep_depth_under_allin_override():
     """D1d: an all-in that reopens to hero no longer drags the OPEN node to jam

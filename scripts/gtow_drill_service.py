@@ -16,12 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import requests
 
-from gto_credentials import (
-    access_is_expired,
-    get_user_credentials,
-    invalidate_synced_credentials,
-    reload_synced_credentials_if_changed,
-)
+from gto_credentials import get_user_credentials, retry_after_unauthorized
 from gtow_trainer_url import ALL_TRAINER_GROUPS
 
 
@@ -163,12 +158,7 @@ class GTOWDrillClient:
                 **kwargs,
             )
             if response.status_code == 401 and attempt == 0:
-                if access_is_expired(access):
-                    invalidate_synced_credentials(self.user_id)
-                    continue
-                if reload_synced_credentials_if_changed(
-                    self.user_id, access
-                ):
+                if retry_after_unauthorized(self.user_id, access):
                     continue
             if response.status_code >= 400:
                 body = getattr(response, "text", "")[:300]

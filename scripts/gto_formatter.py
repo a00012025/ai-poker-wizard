@@ -17,10 +17,7 @@ for _j in range(1, 52):
 
 def _get_board_cards(board: str) -> set[str]:
     """Parse board string like 'KsKhQd7h' into a set of cards."""
-    cards = set()
-    for k in range(0, len(board), 2):
-        cards.add(board[k:k + 2])
-    return cards
+    return {board[k:k + 2] for k in range(0, len(board), 2)}
 
 
 def _combo_to_hand_name(c1: str, c2: str) -> str:
@@ -37,132 +34,56 @@ def _combo_to_hand_name(c1: str, c2: str) -> str:
     return r1 + r2 + suffix
 
 
-def combo_index_for_hand(hero_hand_raw: str) -> int | None:
-    """Find the 1326-combo index for a specific hero hand like 'Ah6h'.
+# A class contains at most 12 combos. Index once instead of scanning all 1,326
+# for every hero action, EV and comparison with the other suits.
+_CLASS_INDICES: dict[str, list[int]] = {}
+_CARD_INDEX = {card: i for i, card in enumerate(_COMBO_CARDS)}
+for _idx, _cards in enumerate(_COMBO_INDEX):
+    _CLASS_INDICES.setdefault(_combo_to_hand_name(*_cards), []).append(_idx)
 
-    Returns index into _COMBO_INDEX, or None if hand is not a 4-char specific combo.
-    """
+
+def combo_index_for_hand(hero_hand_raw: str) -> int | None:
     if not hero_hand_raw or len(hero_hand_raw) != 4:
         return None
-
-    card1 = hero_hand_raw[:2]  # e.g. "Ah"
-    card2 = hero_hand_raw[2:]  # e.g. "6h"
-
-    try:
-        idx1 = _COMBO_RANKS.index(card1[0]) * 4 + _COMBO_SUITS.index(card1[1])
-        idx2 = _COMBO_RANKS.index(card2[0]) * 4 + _COMBO_SUITS.index(card2[1])
-    except (ValueError, IndexError):
+    a = _CARD_INDEX.get(hero_hand_raw[:2])
+    b = _CARD_INDEX.get(hero_hand_raw[2:])
+    if a is None or b is None or a == b:
         return None
-
-    j = max(idx1, idx2)
-    i = min(idx1, idx2)
-    if j == i:
-        return None
+    i, j = sorted((a, b))
     return j * (j - 1) // 2 + i
 
 
-def _get_combo_strategies(spot_solution: dict, hand_name: str, position: str) -> list[dict] | None:
-    """Extract per-combo strategies from the 1326-length strategy arrays.
-
-    Returns list of {combo, range, ev, actions: {code: freq}} for each
-    non-blocked combo belonging to hand_name, or None if data unavailable.
-    """
-    if "action_solutions" not in spot_solution:
-        return None
-    action_solutions = spot_solution["action_solutions"]
-    if not action_solutions or "strategy" not in action_solutions[0]:
-        return None
-
-    # Find player range array
-    player_info = None
-    for pi in spot_solution["players_info"]:
-        if pi["player"]["position"] == position:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return None
-
-    range_arr = player_info["range"]
-    if len(range_arr) != 1326:
-        return None
-    ev_arr = player_info.get("hand_evs", [])
-    board_cards = _get_board_cards(spot_solution["game"]["board"])
-
-    results = []
-    for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-        if c1 in board_cards or c2 in board_cards:
-            continue
-        if _combo_to_hand_name(c1, c2) != hand_name:
-            continue
-        rng = range_arr[idx]
-        if rng < 0.005:
-            continue
-        actions = {}
-        for asol in action_solutions:
-            freq = asol["strategy"][idx]
-            if freq > 0.005:
-                actions[asol["action"]["code"]] = freq
-        results.append({
-            "combo": c1 + c2,
-            "range": rng,
-            "ev": ev_arr[idx] if idx < len(ev_arr) else 0,
-            "actions": actions,
-        })
-    return results or None
+def _player_info(solution, position):
+    return next((p for p in solution.get("players_info", [])
+                 if p.get("player", {}).get("position") == position), {})
 
 
-def _get_single_combo_strategy(
-    spot_solution: dict, target_combos: list[str], position: str
-) -> dict | None:
-    """Build one exact combo's strategy straight from the 1326 arrays.
+def _class_weights(solution, hand_name, player, exact_idx=None):
+    """Keep rare exact combos for display, but exclude them from class averages."""
+    ranges = player.get("range", [])
+    if len(ranges) != 1326:
+        return
+    board = _get_board_cards(solution["game"]["board"])
+    for idx in _CLASS_INDICES.get(hand_name, ()):
+        c1, c2 = _COMBO_INDEX[idx]
+        if c1 not in board and c2 not in board and ranges[idx] >= (1e-12 if idx == exact_idx else .005):
+            yield idx, ranges[idx]
 
-    ``_get_combo_strategies`` drops combos whose range at the node is below the
-    0.5% display threshold.  That hides hero's *actual* combo when it survives
-    to a node only rarely — e.g. the nut flush reaching the river after a
-    checked turn (range ~0.09%).  The coach must still see that exact-combo
-    verdict rather than the same-class aggregate, which averages in the
-    non-flush suits and can invert the advice (aggregate "Fold 95%" vs the nut
-    flush's "All-in").  Presence is gated the same way the compact line is
-    (range > ~0, not the 0.5% display cutoff).  Returns None if the combo is
-    board-blocked or has no range at this node.
-    """
-    if "action_solutions" not in spot_solution:
-        return None
-    action_solutions = spot_solution["action_solutions"]
-    if not action_solutions or "strategy" not in action_solutions[0]:
-        return None
-    player_info = None
-    for pi in spot_solution["players_info"]:
-        if pi["player"]["position"] == position:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return None
-    range_arr = player_info["range"]
-    if len(range_arr) != 1326:
-        return None
-    ev_arr = player_info.get("hand_evs", [])
-    board_cards = _get_board_cards(spot_solution["game"]["board"])
 
-    for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-        if (c1 + c2) not in target_combos and (c2 + c1) not in target_combos:
-            continue
-        if c1 in board_cards or c2 in board_cards:
-            return None
-        if range_arr[idx] < 1e-12:
-            return None
-        actions = {}
-        for asol in action_solutions:
-            freq = asol["strategy"][idx]
-            if freq > 0.005:
-                actions[asol["action"]["code"]] = freq
-        return {
-            "combo": c1 + c2,
-            "range": range_arr[idx],
-            "ev": ev_arr[idx] if idx < len(ev_arr) else 0,
-            "actions": actions,
-        }
-    return None
+def _visible_strategy(actions, idx):
+    return {a["action"]["code"]: a["strategy"][idx] for a in actions if a["strategy"][idx] > .005}
+
+
+def _get_combo_strategies(solution, hand_name, player, exact_idx):
+    actions = solution.get("action_solutions")
+    if not actions or "strategy" not in actions[0]:
+        return {}
+    evs = player.get("hand_evs", [])
+    return {
+        idx: {"combo": "".join(_COMBO_INDEX[idx]), "range": weight,
+              "ev": evs[idx] if idx < len(evs) else 0, "actions": _visible_strategy(actions, idx)}
+        for idx, weight in _class_weights(solution, hand_name, player, exact_idx)
+    }
 
 
 def _has_significant_suit_diff(combo_strats: list[dict]) -> bool:
@@ -318,13 +239,7 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
     """Format detailed strategy for a specific hand at a specific position."""
     original_hand = hand_name
     hand_name = normalize_hand_name(hand_name)
-    # Find the player info for the position
-    player_info = None
-    for pi in spot_solution["players_info"]:
-        if pi["player"]["position"] == position:
-            player_info = pi
-            break
-
+    player_info = _player_info(spot_solution, position)
     if not player_info:
         return f"找不到 {position} 的資料"
 
@@ -338,28 +253,12 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
     is_specific_combo = len(original_hand) == 4 and original_hand[1] in "cdhs" and original_hand[3] in "cdhs"
     preflop_class_lookup = is_specific_combo and len(player_info.get("range") or []) == 169
 
-    combo_strats = _get_combo_strategies(spot_solution, hand_name, position)
+    exact_idx = combo_index_for_hand(original_hand[0].upper() + original_hand[1] +
+                                     original_hand[2].upper() + original_hand[3]) if is_specific_combo else None
+    combo_strats = _get_combo_strategies(spot_solution, hand_name, player_info, exact_idx)
 
-    # If specific combo requested, show that combo's strategy first
     if is_specific_combo and not preflop_class_lookup:
-        # Normalize combo string to match format in combo_strats (e.g. "Ah8h")
-        r1, s1, r2, s2 = original_hand[0].upper(), original_hand[1].lower(), original_hand[2].upper(), original_hand[3].lower()
-        target_combos = [f"{r1}{s1}{r2}{s2}", f"{r2}{s2}{r1}{s1}"]
-        target_cs = None
-        for cs in (combo_strats or []):
-            if cs["combo"] in target_combos:
-                target_cs = cs
-                break
-
-        # Hero's exact combo can survive to a node with range < 0.5% (e.g. the
-        # nut flush reaching the river after a checked turn), which
-        # _get_combo_strategies filters out.  Pull it straight from the 1326
-        # arrays so the coach sees hero's real verdict — matching the compact
-        # line — instead of the same-class aggregate that averages in the
-        # non-flush suits and can invert the advice.
-        if target_cs is None:
-            target_cs = _get_single_combo_strategy(spot_solution, target_combos, position)
-
+        target_cs = combo_strats.pop(exact_idx, None)
         if target_cs:
             action_order = [asol["action"]["code"] for asol in spot_solution["action_solutions"]]
             lines = [f"【{position} {cards_to_emoji(target_cs['combo'])}（{hand_name}）】"]
@@ -372,7 +271,7 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
                 parts.append(f"{label} {freq*100:.0f}%")
             lines.append(f"  策略: {', '.join(parts)}（EV {target_cs['ev']:.2f}bb）")
             # Show all other combos for comparison (only those with displayable range)
-            other = [cs for cs in (combo_strats or []) if cs["combo"] not in target_combos]
+            other = list(combo_strats.values())
             if other:
                 lines.append(f"  {hand_name} 其他花色:")
                 lines.extend(_format_combo_breakdown(other, spot_solution))
@@ -412,7 +311,9 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
     # Per-action breakdown (with per-action EV if available)
     actions_freq = hand_data.get("actions_total_frequencies", {})
     actions_combos = hand_data.get("actions_total_combos", {})
-    action_evs = _get_per_action_evs(spot_solution, hand_name, position)
+    from hh_deviation_check import _get_action_evs_preflop, _get_action_evs_postflop
+    get_evs = _get_action_evs_preflop if len(player_info.get("range") or []) == 169 else _get_action_evs_postflop
+    action_evs = get_evs(spot_solution, hand_name, position)
     if actions_freq:
         lines.append("  策略:")
         for action_code, freq in sorted(actions_freq.items(), key=lambda x: -x[1]):
@@ -426,7 +327,8 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
             lines.append(f"    {action_label}: {freq*100:.1f}%（{combos:.1f} combos）{ev_str}")
 
     # Combo-level breakdown: always show when specific combo queried or when suits differ significantly
-    if combo_strats and (is_specific_combo or _has_significant_suit_diff(combo_strats)):
+    combo_strats = list(combo_strats.values())
+    if _has_significant_suit_diff(combo_strats):
         lines.append("  花色差異:")
         lines.extend(_format_combo_breakdown(combo_strats, spot_solution))
 
@@ -607,11 +509,7 @@ def _categorize_action_range(
         return {}, {}
 
     # Find player range
-    player_info = None
-    for pi in spot_solution["players_info"]:
-        if pi["player"]["position"] == position:
-            player_info = pi
-            break
+    player_info = _player_info(spot_solution, position)
     if not player_info or "range" not in player_info:
         return {}, {}
 
@@ -681,12 +579,7 @@ def format_range_by_action(spot_solution: dict, position: str) -> str:
     draws, etc.) using the solver's pre-computed hand classifications.
     Used for questions like "BB raise range 有哪些？"
     """
-    player_info = None
-    for pi in spot_solution["players_info"]:
-        if pi["player"]["position"] == position:
-            player_info = pi
-            break
-
+    player_info = _player_info(spot_solution, position)
     if not player_info:
         return f"找不到 {position} 的資料"
 
@@ -805,18 +698,25 @@ def _combo_idx_in_player_range(
     rare but non-zero combos still have meaningful exact-combo strategy rows
     and should be shown for later decision points.
     """
-    if combo_idx is None:
-        return False
-    for pi in spot_solution.get("players_info", []):
-        if pi.get("player", {}).get("position") != hero_position:
-            continue
-        range_arr = pi.get("range", [])
-        return (
-            len(range_arr) == 1326
-            and combo_idx < len(range_arr)
-            and range_arr[combo_idx] >= min_range
-        )
-    return False
+    ranges = _player_info(spot_solution, hero_position).get("range", [])
+    return (len(ranges) == 1326 and combo_idx is not None
+            and 0 <= combo_idx < 1326 and ranges[combo_idx] >= min_range)
+
+
+def _compact_frequencies(solution, hero_hand, hero_position, combo_idx):
+    """None denotes an unreachable hand, {} requests whole-range frequencies."""
+    actions = solution.get("action_solutions", [])
+    if combo_idx is not None and actions and "strategy" in actions[0]:
+        if not _combo_idx_in_player_range(solution, hero_position, combo_idx):
+            return None
+        frequencies = _visible_strategy(actions, combo_idx)
+        if frequencies:
+            return frequencies
+    player = _player_info(solution, hero_position)
+    if not player:
+        return None
+    data = player.get("simple_hand_counters", {}).get(normalize_hand_name(hero_hand), {})
+    return data.get("actions_total_frequencies", {})
 
 
 def format_spot_compact(spot_solution: dict, hero_hand: str, hero_position: str,
@@ -830,127 +730,15 @@ def format_spot_compact(spot_solution: dict, hero_hand: str, hero_position: str,
         GTO: Raise 68% / Call 32%
         GTO: Bet 20% pot 97%
     """
-    action_solutions = spot_solution.get("action_solutions", [])
-    actions_freq = None
-
-    # Postflop: use combo-specific frequencies from 1326-strategy arrays.
-    # If the exact combo has zero range at this node, do not fall back to
-    # same-hand aggregate counters. That node is unreachable for hero's
-    # actual line (often because an earlier bet size was off-grid/off-mix),
-    # so user-facing output should treat it as no solver data rather than
-    # borrowing advice from different combos.
-    if combo_idx is not None and action_solutions and "strategy" in action_solutions[0]:
-        if not _combo_idx_in_player_range(spot_solution, hero_position, combo_idx):
-            return ""
-        combo_freq = {}
-        for asol in action_solutions:
-            freq = asol["strategy"][combo_idx]
-            if freq > 0.005:
-                combo_freq[asol["action"]["code"]] = freq
-        if combo_freq:
-            actions_freq = combo_freq
-
-    # Fallback: aggregate hand-level frequencies
-    if actions_freq is None:
-        hand_name = normalize_hand_name(hero_hand)
-        player_info = None
-        for pi in spot_solution["players_info"]:
-            if pi["player"]["position"] == hero_position:
-                player_info = pi
-                break
-        if not player_info:
-            return ""
-        shc = player_info.get("simple_hand_counters", {})
-        hand_data = shc.get(hand_name)
-        if hand_data:
-            actions_freq = hand_data.get("actions_total_frequencies", {})
-
-    parts = []
-    if actions_freq:
-        sorted_actions = sorted(actions_freq.items(), key=lambda x: -x[1])
-        for code, freq in sorted_actions:
-            if freq < min_freq:
-                continue
-            label = _action_label(code, spot_solution)
-            parts.append(f"{label} {freq*100:.0f}%")
-    else:
-        for sol in sorted(action_solutions, key=lambda s: -s["total_frequency"]):
-            freq = sol["total_frequency"]
-            if freq < min_freq:
-                continue
-            code = sol["action"]["code"]
-            label = _action_label(code, spot_solution)
-            parts.append(f"{label} {freq*100:.0f}%")
-
-    if not parts:
+    frequencies = _compact_frequencies(spot_solution, hero_hand, hero_position, combo_idx)
+    if frequencies is None:
         return ""
-    return "GTO: " + " / ".join(parts)
-
-
-def _get_per_action_evs(spot_solution: dict, hand_name: str, position: str) -> dict[str, float] | None:
-    """Extract per-action EVs for a hand from action_solutions[i].evs arrays.
-
-    Works for both preflop (169-element) and postflop (1326-element, averaged across combos).
-    Returns {action_code: ev} or None if EV data unavailable.
-    """
-    if "action_solutions" not in spot_solution:
-        return None
-
-    player_info = None
-    for pi in spot_solution["players_info"]:
-        if pi["player"]["position"] == position:
-            player_info = pi
-            break
-    if not player_info or "range" not in player_info:
-        return None
-
-    range_arr = player_info["range"]
-    action_solutions = spot_solution["action_solutions"]
-
-    # Preflop: 169-element arrays
-    if len(range_arr) == 169:
-        from hh_deviation_check import HAND_TO_169
-        idx = HAND_TO_169.get(hand_name)
-        if idx is None or range_arr[idx] < 0.005:
-            return None
-        evs = {}
-        for asol in action_solutions:
-            ev_arr = asol.get("evs")
-            if not ev_arr or len(ev_arr) != 169:
-                return None
-            evs[asol["action"]["code"]] = ev_arr[idx]
-        return evs if evs else None
-
-    # Postflop: 1326-element arrays, average across combos
-    if len(range_arr) == 1326:
-        board_cards = _get_board_cards(spot_solution["game"]["board"])
-        total_weight = 0.0
-        action_evs: dict[str, float] = {}
-
-        for idx, (c1, c2) in enumerate(_COMBO_INDEX):
-            if c1 in board_cards or c2 in board_cards:
-                continue
-            if _combo_to_hand_name(c1, c2) != hand_name:
-                continue
-            rng = range_arr[idx]
-            if rng < 0.005:
-                continue
-            if total_weight == 0:
-                for asol in action_solutions:
-                    if not asol.get("evs") or len(asol["evs"]) != 1326:
-                        return None
-            total_weight += rng
-            for asol in action_solutions:
-                code = asol["action"]["code"]
-                action_evs[code] = action_evs.get(code, 0) + asol["evs"][idx] * rng
-
-        if total_weight < 0.005:
-            return None
-        for code in action_evs:
-            action_evs[code] /= total_weight
-        return action_evs if action_evs else None
-
-    return None
+    rows = frequencies.items() if frequencies else (
+        (a["action"]["code"], a["total_frequency"]) for a in spot_solution.get("action_solutions", [])
+    )
+    parts = [f"{_action_label(code, spot_solution)} {freq*100:.0f}%"
+             for code, freq in sorted(rows, key=lambda item: -item[1]) if freq >= min_freq]
+    return "GTO: " + " / ".join(parts) if parts else ""
 
 
 def _get_action_strategy_frequencies(
@@ -969,47 +757,25 @@ def _get_action_strategy_frequencies(
     if not spot_solution or "action_solutions" not in spot_solution:
         return None
 
-    player_info = None
-    for pi in spot_solution.get("players_info", []):
-        if pi.get("player", {}).get("position") == hero_pos:
-            player_info = pi
-            break
-    if not player_info:
-        return None
+    player = _player_info(spot_solution, hero_pos)
+    hand_name = normalize_hand_name(hero_hand)
+    idx = None
+    if is_preflop and len(player.get("range", [])) == 169:
+        from hh_deviation_check import HAND_TO_169
+        idx = HAND_TO_169.get(hand_name)
+        if idx is not None and player["range"][idx] <= 0:
+            idx = None
+    elif not is_preflop and _combo_idx_in_player_range(spot_solution, hero_pos, combo_idx):
+        idx = combo_idx
 
-    if is_preflop:
-        range_arr = player_info.get("range", [])
-        if len(range_arr) == 169:
-            from hh_deviation_check import HAND_TO_169
-            idx = HAND_TO_169.get(normalize_hand_name(hero_hand))
-            if idx is not None and idx < len(range_arr) and range_arr[idx] > 0:
-                freqs: dict[str, float] = {}
-                for asol in spot_solution["action_solutions"]:
-                    strat = asol.get("strategy")
-                    if strat and idx < len(strat):
-                        freqs[asol.get("action", {}).get("code")] = float(strat[idx])
-                return freqs or None
-
-    elif combo_idx is not None and _combo_idx_in_player_range(
-        spot_solution, hero_pos, combo_idx
-    ):
-        freqs = {}
-        for asol in spot_solution["action_solutions"]:
-            strat = asol.get("strategy")
-            if strat and combo_idx < len(strat):
-                freqs[asol.get("action", {}).get("code")] = float(strat[combo_idx])
-        return freqs or None
-
-    # Fallback to aggregate hand counters when exact strategy rows are not
-    # available (or when caller intentionally did not pass a combo index).
-    shc = player_info.get("simple_hand_counters", {})
-    hand_data = shc.get(normalize_hand_name(hero_hand))
-    if hand_data:
-        actions_freq = hand_data.get("actions_total_frequencies", {})
-        if actions_freq:
-            return {code: float(freq) for code, freq in actions_freq.items()}
-
-    return None
+    if idx is not None:
+        return {
+            row.get("action", {}).get("code"): float(row["strategy"][idx])
+            for row in spot_solution["action_solutions"]
+            if idx < len(row.get("strategy") or [])
+        } or None
+    data = player.get("simple_hand_counters", {}).get(hand_name) or {}
+    return {code: float(freq) for code, freq in data.get("actions_total_frequencies", {}).items()} or None
 
 
 def format_ev_comparison(spot_solution: dict, taken_code: str, hero_hand: str,

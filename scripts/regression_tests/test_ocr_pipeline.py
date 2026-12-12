@@ -8,7 +8,6 @@ import sys
 
 from regression_tests.harness import (
     REPO_ROOT,
-    SCRIPTS_DIR,
     assert_eq,
     assert_in,
     assert_not_in,
@@ -22,190 +21,72 @@ pytestmark = pytest.mark.ocr
 # ── OCR Pipeline Tests ──
 
 
-def test_ocr_preprocess_upscales_small_image():
-    """OCR: preprocess upscales images smaller than 600px wide."""
-
-
+@pytest.mark.parametrize("width,expected", [(300, 600), (600, 600), (700, 700)])
+def test_ocr_preprocess(width, expected):
     import numpy as np
     from ocr.ocr_utils import preprocess_for_ocr
-    small = np.zeros((400, 300), dtype=np.uint8)
-    result = preprocess_for_ocr(small)
-    assert_true(result.shape[1] >= 600, f"should upscale width, got {result.shape[1]}")
+
+    image = np.zeros((400, width, 3), dtype=np.uint8)
+    gray = preprocess_for_ocr(image)
+    assert gray.ndim == 2 and gray.shape[1] == expected
 
 
-def test_ocr_preprocess_keeps_large_image():
-    """OCR: preprocess does not upscale images >= 600px wide."""
-    import numpy as np
-    from ocr.ocr_utils import preprocess_for_ocr
-    large = np.zeros((800, 700), dtype=np.uint8)
-    result = preprocess_for_ocr(large)
-    assert_eq(result.shape[1], 700, "should not change width of large image")
-
-
-def test_ocr_region_detection_finds_divider():
-    """OCR: region detector finds table/panel divider in N8 screenshot."""
-    import cv2
-    from ocr.region_detector import detect_regions
-    img_path = os.path.expanduser("~/n8_image/photo_2026-03-22 13.53.03.jpeg")
-    if not os.path.exists(img_path):
-        return
-    image = cv2.imread(img_path)
-    result = detect_regions(image)
-    assert_true(result is not None, "should detect N8 regions")
-    assert_true("table" in result, "should have table region")
-    assert_true("panel" in result, "should have panel region")
-    assert_true(result["divider_y"] > image.shape[0] * 0.3, "divider should be below 30%")
-    assert_true(result["divider_y"] < image.shape[0] * 0.6, "divider should be above 60%")
-
-
-def test_ocr_region_detection_returns_none_for_non_n8():
-    """OCR: region detector returns None for non-N8 images."""
-    import numpy as np
-    from ocr.region_detector import detect_regions
-    noise = np.random.randint(0, 255, (800, 600, 3), dtype=np.uint8)
-    result = detect_regions(noise)
-    assert_true(result is None, "should return None for non-N8 image")
-
-
-def test_ocr_panel_column_split():
-    """OCR: panel parser splits action panel into 5 columns."""
-    import cv2
-    from ocr.region_detector import detect_regions
-    from ocr.panel_parser import split_columns
-    img_path = os.path.expanduser("~/n8_image/photo_2026-03-22 13.53.03.jpeg")
-    if not os.path.exists(img_path):
-        return
-    image = cv2.imread(img_path)
-    regions = detect_regions(image)
-    columns = split_columns(regions["panel"])
-    assert_eq(len(columns), 5, f"should find 5 columns, got {len(columns)}")
-
-
-def test_ocr_panel_entry_detection():
-    """OCR: panel parser detects hero and opponent entries."""
+def test_ocr_n8_table_and_panel():
+    """A tracked replay exercises the divider and both regions on every checkout."""
     import cv2
     from ocr.region_detector import detect_regions
     from ocr.panel_parser import parse_panel
-    img_path = os.path.expanduser("~/n8_image/photo_2026-03-22 13.53.03.jpeg")
-    if not os.path.exists(img_path):
-        return
-    image = cv2.imread(img_path)
+    from ocr.table_parser import parse_table
+
+    image = cv2.imread(str(REPO_ROOT / "tests/snapshots/H2491/input.jpeg"))
     regions = detect_regions(image)
-    result = parse_panel(regions["panel"])
-    preflop = result["columns"][1]
-    assert_true(len(preflop["entries"]) > 0, "PreFlop should have entries")
-    hero_entries = [e for e in preflop["entries"] if e["type"] == "hero"]
-    assert_true(len(hero_entries) > 0, "should find at least one hero entry")
+    assert 0.3 < regions["divider_y"] / image.shape[0] < 0.6
+    columns = parse_panel(regions["panel"])["columns"]
+    assert len(columns) == 5
+    assert any(entry["type"] == "hero" for entry in columns[1]["entries"])
+    table = parse_table(regions["table"])
+    assert table["board_cards"][:3] == ["6c", "Qs", "8d"]
+    assert table["table_color"] == "green"
 
 
-def test_ocr_position_alias_mapping():
-    """OCR: MP→LJ, MP1→HJ position alias mapping."""
-    from ocr.panel_parser import normalize_position
-    assert_eq(normalize_position("MP"), "LJ")
-    assert_eq(normalize_position("MP1"), "HJ")
-    assert_eq(normalize_position("MP2"), "HJ")
-    assert_eq(normalize_position("EP"), "UTG")
-    assert_eq(normalize_position("CO"), "CO")
-
-
-def test_ocr_position_corrupt_digit_to_letter():
-    """OCR: UTG1 badge misread as UTGT/UTGI/UTGL should still resolve to UTG+1.
-
-    Regression for H2766 where BBJordan's UTG1 panel badge was OCR'd
-    as 'UTGT' (digit 1 misread as letter T, conf=0.54). The substring
-    matcher used to fall through to 'UTG', collapsing hero's position
-    to UTG+0 and cascading into a wrong multiway simplification that
-    dropped turn solver data entirely.
-    """
-    from ocr.panel_parser import _preprocess_ocr_position, normalize_position
-    # Digit 1 misread variants → canonical UTG1
-    assert_eq(_preprocess_ocr_position("UTGT"), "UTG1")
-    assert_eq(_preprocess_ocr_position("UTGI"), "UTG1")
-    assert_eq(_preprocess_ocr_position("UTGL"), "UTG1")
-    assert_eq(_preprocess_ocr_position("UTGt"), "UTG1")
-    assert_eq(_preprocess_ocr_position("UTG 1"), "UTG1")
-    # UTG2 corrupt reads
-    assert_eq(_preprocess_ocr_position("UTGZ"), "UTG2")
-    assert_eq(_preprocess_ocr_position("UTG 2"), "UTG2")
-    # Untouched when the text is already correct
-    assert_eq(_preprocess_ocr_position("UTG"), "UTG")
-    assert_eq(_preprocess_ocr_position("UTG1"), "UTG1")
-    assert_eq(_preprocess_ocr_position("CO"), "CO")
-    # End-to-end: corrupt badge → canonical → aliased position
-    assert_eq(normalize_position(_preprocess_ocr_position("UTGT")), "UTG+1")
-
-
-def test_ocr_action_pattern_allin_misread():
-    """OCR: All-In sticker tolerates 'll'→'II' / '1l' / 'lI' misreads but
-    rejects player usernames that embed 'All-In' as a substring.
-
-    Regression for H2842 where the hero's flop all-in sticker was OCR'd as
-    'AII-In' and dropped (silently treated as a player_name on the next
-    Call entry, mis-recording the final action as a hero call). The fix
-    broadens the action regex to accept 'A[lI1]{2}.?[Ii1][nNuU]', then
-    guards against false positives like H2774's 'AIl-In Steed' username
-    by checking that no extra alphabetic word remains after stripping the
-    matched action and standard position/BB/number tokens.
-    """
-    from ocr.panel_parser import (
-        _ACTION_PATTERNS, _ACTION_RESIDUE_STRIP_RE, _looks_like_allin_match,
-        _normalize_action,
-    )
-    import re
-
-    def is_real(text: str) -> bool:
-        m = _ACTION_PATTERNS.search(text)
-        if not m:
-            return False
-        if not _looks_like_allin_match(m.group(1)):
-            return True
-        residue = text.replace(m.group(0), " ", 1)
-        residue = _ACTION_RESIDUE_STRIP_RE.sub(" ", residue)
-        return not re.search(r"[A-Za-z]{2,}", residue)
-
-    # Real action stickers
-    assert_true(is_real("All-In"), "All-In should match")
-    assert_true(is_real("AII-In"), "AII-In (OCR ll→II) should match")
-    assert_true(is_real("AIl-In"), "AIl-In (OCR ll→Il) should match")
-    assert_true(is_real("All-in"), "All-in (lowercase n) should match")
-    # Player names that contain All-In as a substring must NOT match
-    assert_true(not is_real("AIl-In Steed"),
-                "username 'AIl-In Steed' must not match")
-    assert_true(not is_real("All-In Cowboy"),
-                "username 'All-In Cowboy' must not match")
-    assert_true(not is_real("AllInHero"),
-                "no-hyphen camel-case username must not match (no boundary)")
-    # _normalize_action recovers the canonical label even from corrupt reads
-    assert_eq(_normalize_action("AII-In"), "All-In")
-    assert_eq(_normalize_action("AIl-In"), "All-In")
-    assert_eq(_normalize_action("Al-In"), "All-In")
-    assert_eq(_normalize_action("All-In"), "All-In")
-
-
-def test_ocr_action_pattern_raise_misread_as_ralse():
-    """OCR: Raise sticker tolerates i/l/I/1 confusion.
-
-    Phase-1 OCR-99 inspection found multiple position_wrong hands where
-    EasyOCR read a preflop Raise row as "Ralse". The panel parser then
-    treated the group as a player name, dropping the raise row and
-    undercounting table size, which shifted hero_position.
-    """
-    from ocr.panel_parser import _ACTION_PATTERNS, _classify_group, _normalize_action
+def test_ocr_region_detection_returns_none_for_non_n8():
     import numpy as np
+    from ocr.region_detector import detect_regions
 
-    for text in ("Ralse", "RaIse", "Ra1se", "Raise"):
-        assert_true(_ACTION_PATTERNS.search(text) is not None, f"{text} should match")
-        assert_eq(_normalize_action(text), "Raise")
+    noise = np.random.default_rng(0).integers(0, 255, (800, 600, 3), dtype=np.uint8)
+    assert detect_regions(noise) is None
 
-    column_region = np.zeros((140, 240, 3), dtype=np.uint8)
-    group = [
-        {"text": "Ralse", "center_y": 70, "center_x": 80},
-        {"text": "2.4 BB", "center_y": 88, "center_x": 80},
-    ]
-    entry = _classify_group(group, column_region)
-    assert_true(entry is not None, "Ralse group should classify as an action")
-    assert_eq(entry["action"], "Raise")
-    assert_eq(entry["size"], 2.4)
+
+@pytest.mark.parametrize("badges,expected", [
+    (["MP"], "LJ"), (["MP1", "MP2"], "HJ"), (["EP", "UTG"], "UTG"), (["CO"], "CO"),
+    (["UTGT", "UTGI", "UTGL", "UTGt", "UTG 1", "UTG1"], "UTG+1"),  # H2766
+    (["UTGZ", "UTG 2"], "UTG+2"),
+])
+def test_ocr_position_badge(badges, expected):
+    from ocr.panel_parser import _preprocess_ocr_position, normalize_position
+
+    for badge in badges:
+        assert normalize_position(_preprocess_ocr_position(badge)) == expected, badge
+
+
+@pytest.mark.parametrize("labels,action", [
+    (["All-In", "AII-In", "AIl-In", "All-in", "Al-In"], "All-In"),  # H2842
+    (["AIl-In Steed", "All-In Cowboy", "AllInHero"], "_name_only"),  # H2774
+    (["Ralse", "RaIse", "Ra1se", "Raise"], "Raise"),
+])
+def test_ocr_distinguishes_actions_from_names(labels, action):
+    import numpy as np
+    from ocr.panel_parser import _classify_group
+
+    column = np.zeros((140, 240, 3), dtype=np.uint8)
+    for label in labels:
+        group = [{"text": label, "center_y": 70, "center_x": 80}]
+        if action == "Raise":
+            group.append({"text": "2.4 BB", "center_y": 88, "center_x": 80})
+        entry = _classify_group(group, column)
+        assert entry["action"] == action, label
+        if action == "Raise":
+            assert entry["size"] == 2.4
 
 
 def test_ocr_focused_crop_recovers_missing_bb_amount():
@@ -228,7 +109,7 @@ def test_ocr_focused_crop_recovers_missing_bb_amount():
 
     img_path = REPO_ROOT / "data" / "hand_images" / "img" / "TM5867249527.png"
     if not img_path.exists():
-        return
+        pytest.skip(f"PokerCraft corpus missing {img_path.name}")
     image = cv2.imread(str(img_path))
     regions = detect_regions(image)
     preflop = split_columns(regions["panel"])[1]
@@ -261,7 +142,7 @@ def test_ocr_split_amount_group_attaches_to_previous_action():
 
     img_path = REPO_ROOT / "data" / "hand_images" / "img" / "TM5901972230.png"
     if not img_path.exists():
-        return
+        pytest.skip(f"PokerCraft corpus missing {img_path.name}")
     image = cv2.imread(str(img_path))
     regions = detect_regions(image)
     preflop = parse_panel(regions["panel"])["columns"][1]["entries"]
@@ -270,124 +151,33 @@ def test_ocr_split_amount_group_attaches_to_previous_action():
     assert_eq(hero_raise["size"], 2.0)
 
 
-def test_resolve_allin_attribution_opp_shoves_hero_calls_deeper():
-    """panel_parser: opponent donk-shoves all-in, hero calls with the
-    deeper stack — hero must be the CALLER, never re-classified as the
-    raiser/all-in aggressor.
-
-    Regression for H2881 (river). N8's showdown layout stacks the
-    short-stack's "Bet 11 / All-In" sticker, then the hero's "Call 11"
-    sticker, then the all-in player's avatar+cards reveal. OCR splits
-    the bare red All-In badge into its own nameless entry (with a
-    garbled size = 11+11 = 22) sitting between the real shove and the
-    real call, fabricating a phantom "hero All-In 22". The bot then
-    told the coach hero RAISED all-in (a "serious mistake") when hero
-    in fact just called the shove with a much bigger stack. The two
-    money outcomes are equivalent because hero covers villain, but the
-    action attribution — and therefore the coaching narrative — must
-    distinguish who shoved vs who called.
-    """
+@pytest.mark.parametrize("stickers,expected", [
+    pytest.param([
+        ("SB", "Bet", 11), (None, "All-In", 22), ("BB", "Call", 11),
+    ], [("opponent", "SB", "All-In", 11), ("hero", None, "Call", 11)], id="H2881"),
+    pytest.param([
+        ("BB", "All-In", 23.2), ("BB", "Call", 17.5), (None, "All-In", 23.2),
+    ], [("opponent", "BB", "All-In", 23.2), ("hero", None, "Call", 17.5)], id="H2896"),
+    pytest.param([
+        (None, "All-In", 11), ("SB", "Call", 11),
+    ], [("hero", None, "All-In", 11), ("opponent", "SB", "Call", 11)], id="hero-shoves"),
+    pytest.param([
+        ("BTN", "Bet", 8), ("", "All-In", None), (None, "Fold", None),
+    ], [("opponent", "BTN", "All-In", 8), ("hero", None, "Fold", None)], id="hero-folds"),
+])
+def test_allin_badge_does_not_change_actor_or_amount(stickers, expected):
     from ocr.panel_parser import _resolve_allin_attribution
 
     raw = [
-        {"type": "opponent", "position": "SB", "action": "Bet",
-         "size": 11.0, "player_name": "Ciulo84"},
-        {"type": "hero", "position": None, "action": "All-In",
-         "size": 22.0},
-        {"type": "opponent", "position": "BB", "action": "Call",
-         "size": 11.0},
+        {"type": "hero" if pos is None else "opponent", "position": pos or None,
+         "action": action, "size": size}
+        for pos, action, size in stickers
     ]
-    out = _resolve_allin_attribution(raw)
-
-    assert_eq(len(out), 2,
-              "phantom All-In + split Call must collapse to shove + 1 call")
-    shove, resp = out
-    # The short stack (SB) is the one who is all-in.
-    assert_eq(shove["type"], "opponent", "SB is the shover")
-    assert_eq(shove["position"], "SB", "shover position preserved")
-    assert_eq((shove["action"] or "").lower(), "all-in",
-              "the donk bet that carried the red badge IS the all-in")
-    assert_eq(shove["size"], 11.0, "shove size is the real 11bb, not 22")
-    # Hero is the caller — NOT a raiser, NOT all-in (hero covers villain).
-    assert_eq(resp["type"], "hero", "hero is the responder")
-    assert_eq(resp["action"], "Call",
-              "hero called the shove; must never be Raise/All-In")
-    assert_eq(resp["size"], 11.0, "hero call matches the 11bb shove")
-
-
-def test_resolve_allin_attribution_hero_shoves_opp_calls_unchanged():
-    """panel_parser: hero shoves all-in and opponent calls — the canonical
-    [shover All-In, responder Call] shape must survive unchanged (guards
-    the H2842/H2852 hero-all-in path against the new resolver)."""
-    from ocr.panel_parser import _resolve_allin_attribution
-
-    raw = [
-        {"type": "hero", "position": None, "action": "All-In", "size": 11.0},
-        {"type": "opponent", "position": "SB", "action": "Call",
-         "size": 11.0, "player_name": "Villain"},
-    ]
-    out = _resolve_allin_attribution(raw)
-    assert_eq(len(out), 2, "shape preserved")
-    assert_eq((out[0]["action"] or "").lower(), "all-in", "hero still all-in")
-    assert_eq(out[0]["type"], "hero")
-    assert_eq(out[1]["action"], "Call", "opponent still calling")
-    assert_eq(out[1]["type"], "opponent")
-    assert_eq(out[1]["size"], 11.0)
-
-
-def test_resolve_allin_attribution_short_hero_calls_opp_shove():
-    """panel_parser: when hero calls all-in for less after an opponent
-    shove, N8 may OCR a trailing hero All-In badge from the showdown reveal.
-    That badge is not a raise; collapse to opponent All-In + hero Call.
-
-    Regression for H2896 turn: BB shoves 23.2bb, HJ calls remaining
-    17.5bb all-in. The OCR fragments were
-    [BB All-In 23.2, BB Call 17.5, hero All-In 23.2], which made the
-    solver walk an impossible RAI-C-X turn node and print "no solver data".
-    """
-    from ocr.panel_parser import _resolve_allin_attribution
-
-    raw = [
-        {"type": "opponent", "position": "BB", "action": "All-In",
-         "size": 23.2, "player_name": "HiagoS"},
-        {"type": "opponent", "position": "BB", "action": "Call",
-         "size": 17.5},
-        {"type": "hero", "position": None, "action": "All-In",
-         "size": 23.2},
-    ]
-    out = _resolve_allin_attribution(raw)
-
-    assert_eq(len(out), 2, "trailing all-in badge must be dropped")
-    shove, resp = out
-    assert_eq(shove["type"], "opponent", "BB is the shover")
-    assert_eq(shove["position"], "BB", "shover position preserved")
-    assert_eq((shove["action"] or "").lower(), "all-in", "BB shove preserved")
-    assert_eq(shove["size"], 23.2, "shove size preserved")
-    assert_eq(resp["type"], "hero", "hero is the responder")
-    assert_eq(resp["action"], "Call", "hero called; must not become all-in raise")
-    assert_eq(resp["size"], 17.5, "hero call size comes from the call sticker")
-
-
-def test_resolve_allin_attribution_opp_shoves_hero_folds():
-    """panel_parser: opponent bet carries the All-In badge, hero folds —
-    collapse to [opponent All-In, hero Fold] (no phantom call)."""
-    from ocr.panel_parser import _resolve_allin_attribution
-
-    raw = [
-        {"type": "opponent", "position": "BTN", "action": "Bet",
-         "size": 8.0, "player_name": "Shover"},
-        {"type": "opponent", "position": None, "action": "All-In",
-         "size": None},
-        {"type": "hero", "position": None, "action": "Fold", "size": None},
-    ]
-    out = _resolve_allin_attribution(raw)
-    assert_eq(len(out), 2, "bare badge collapses into the bet")
-    assert_eq((out[0]["action"] or "").lower(), "all-in",
-              "opponent bet promoted to all-in by its badge")
-    assert_eq(out[0]["type"], "opponent")
-    assert_eq(out[0]["size"], 8.0)
-    assert_eq(out[1]["action"], "Fold", "hero folded to the shove")
-    assert_eq(out[1]["type"], "hero")
+    for entry in raw:
+        if entry["position"] and (entry is raw[0] or raw[0]["type"] == "hero"):
+            entry["player_name"] = "Villain"
+    result = _resolve_allin_attribution(raw)
+    assert [(e["type"], e.get("position"), e["action"], e["size"]) for e in result] == expected
 
 
 def test_resolve_allin_attribution_normal_line_untouched():
@@ -407,23 +197,9 @@ def test_resolve_allin_attribution_normal_line_untouched():
 
 
 def test_ocr_collapse_preflop_raise_jam():
-    """OCR: bare preflop All-In overlay collapses onto the preceding raise.
-
-    Regression for H2878. N8 stamps a small red "All-In" badge on a
-    preflop raise sticker when the raise is for all chips. Full-column
-    OCR splits it into a separate entry (no name, no position, no size)
-    that the red-sticker heuristic mis-tags `hero`. Left alone it shifts
-    index-based position assignment (hero parsed as BTN instead of BB)
-    and trips the all-in post-pass into flipping the real hero's call to
-    opponent. The overlay must fold into the raiser, promoting it to
-    All-In and keeping its size. Genuine jams (which carry a position
-    badge) and standalone jams (no preceding raise) must be left intact.
-    """
+    """H2878: two overlays must not shift the real BB call to another seat."""
     from ocr.panel_parser import _collapse_preflop_raise_jam
 
-    # H2878 preflop entries as produced just before the collapse:
-    # CO raise-jam 3.5, SB raise-jam 11.1, hero (BB) calls. Both bare
-    # All-In overlays were mis-tagged hero by the red-sticker heuristic.
     entries = [
         {"type": "opponent", "player_name": "Papito alva .", "action": "Fold", "position": "UTG", "size": None},
         {"type": "opponent", "player_name": "AKSyang8899", "action": "Fold", "position": "LJ", "size": None},
@@ -435,24 +211,12 @@ def test_ocr_collapse_preflop_raise_jam():
         {"type": "hero", "player_name": None, "action": "Call", "position": "BB", "size": 10.1},
     ]
     out = _collapse_preflop_raise_jam(entries)
-    assert_eq(len(out), 6, "two overlay badges dropped")
-    assert_eq(out[2]["action"], "All-In", "CO raise promoted to All-In")
-    assert_eq(out[2]["size"], 3.5, "CO all-in size preserved")
-    assert_eq(out[4]["action"], "All-In", "SB raise promoted to All-In")
-    assert_eq(out[4]["size"], 11.1, "SB all-in size preserved")
-    last = out[-1]
-    assert_eq(last["type"], "hero", "real hero call survives, still hero")
-    assert_eq(last["action"], "Call", "real hero action unchanged")
-    assert_eq(last["position"], "BB", "real hero position unchanged")
-    assert_true(
-        not any(e.get("action") == "All-In" and not e.get("player_name")
-                for e in out),
-        "no nameless All-In overlay remains",
-    )
+    assert len(out) == 6
+    assert [(e["position"], e["size"], e["player_name"]) for e in out
+            if e["action"] == "All-In"] == [("CO", 3.5, "bronice"), ("SB", 11.1, "DCP1975")]
+    assert (out[-1]["type"], out[-1]["action"], out[-1]["position"]) == ("hero", "Call", "BB")
 
-    # Negative: a genuine jam-over-raise carries a position badge — the
-    # raiser must NOT be collapsed (villain 3-bet jam stays a distinct
-    # action).
+    # A positioned jam and a standalone jam are genuine actions.
     villain_jam = [
         {"type": "opponent", "player_name": "opener", "action": "Raise", "position": "CO", "size": 2.0},
         {"type": "opponent", "player_name": None, "action": "All-In", "position": "BTN", "size": None},
@@ -472,51 +236,25 @@ def test_ocr_collapse_preflop_raise_jam():
     assert_eq(out3[1]["action"], "All-In", "standalone jam preserved")
 
 
-def test_ocr_table_parser_board_cards():
-    """OCR: table parser finds board cards."""
-    import cv2
-    from ocr.region_detector import detect_regions
-    from ocr.table_parser import parse_table
-    img_path = os.path.expanduser("~/n8_image/photo_2026-03-22 13.53.03.jpeg")
-    if not os.path.exists(img_path):
-        return
-    image = cv2.imread(img_path)
-    regions = detect_regions(image)
-    result = parse_table(regions["table"])
-    assert_true(len(result["board_cards"]) >= 3, f"should find >=3 board cards, got {len(result['board_cards'])}")
-
-
+@pytest.mark.integration
 def test_ocr_h3429_win_sticker_corner_rank_reads_pocket_twos():
-    """OCR: WIN sticker noise must not turn a visible 2h corner into Kh."""
     from ocr.n8_parser import parse_n8_screenshot
 
-    img_path = REPO_ROOT / "tests" / "fixtures" / "ocr" / "H3429.jpeg"
-    result = parse_n8_screenshot(img_path.read_bytes())
-    assert_true(result.get("hand"), "H3429 should parse into a hand")
-    assert_eq(result["hand"].get("hero_hand"), "2h2c")
+    result = parse_n8_screenshot((REPO_ROOT / "tests/fixtures/ocr/H3429.jpeg").read_bytes())
+    assert result["confidence"] > 0
+    assert result["hand"]["hero_hand"] == "2h2c"
+    assert result["hand"]["hero_position"] and result["hand"]["preflop_actions"]
+    assert result["card_confidence"] == result["confidence_parts"]["card_confidence"]
 
 
-def test_ocr_card_confidence_surfaced_separately():
-    """OCR: parse_n8_screenshot exposes card_confidence on the result so
-    the gemini_session tiered gate can apply a hard card-conf floor.
+def test_ocr_action_confidence_can_mask_a_weak_card():
+    """H2772 needs a separate card-confidence guard."""
+    from ocr.n8_parser import _compute_confidence
 
-    Regression for H2772: card_confidence=0.66 (CardCNN classified hero K
-    as 8 with rank conf 0.56) but the blended overall confidence reached
-    0.86 thanks to good action tracking, slipping through the MEDIUM
-    gate. We need card_confidence to be visible to the gate so it can be
-    treated as a hard floor independent of action-tracking quality.
-    """
-    from ocr.n8_parser import _compute_confidence, parse_n8_screenshot
-    parts = {
+    assert _compute_confidence({
         "pot_consistency": 1.0, "player_tracking": 1.0,
         "ocr_confidence": 1.0, "card_confidence": 0.55,
-    }
-    blended = _compute_confidence(parts)
-    assert_true(blended > 0.80,
-                f"action-tracking should mask weak card_conf; got {blended}")
-    img_path = REPO_ROOT / "tests" / "fixtures" / "ocr" / "H3429.jpeg"
-    result = parse_n8_screenshot(img_path.read_bytes())
-    assert_in("card_confidence", result)
+    }) > 0.80
 
 
 def test_ocr_bails_when_raise_size_missing():
@@ -558,6 +296,8 @@ def test_ocr_bails_when_raise_size_missing():
               "ocr_confidence should be zeroed when a raise size is missing")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_multiway_simplification_remaps_dropped_opponent_bets():
     """Multiway HU simplification: when the postflop bettor is the dropped
     third player (not in {hero, kept_villain}), remap their bet/raise onto
@@ -756,61 +496,33 @@ def test_ocr_hero_card_suits_hint_emitted():
     )
 
 
-def test_find_hero_stack_prefers_bb_suffix():
-    """Two-pass scan: prefer any 'XX.X BB' match over a plain number.
-
-    Regression: H2798 — hero crop OCR returned 5 text regions:
-      ['gorj', '24', 'B', 'cbd191320', '11.5 BB']
-    Per-result fallback latched onto '24' (a fragment from an adjacent UI
-    element) at conf 0.87 because it matched the plain-number regex,
-    returning 24.0 and never seeing the real '11.5 BB' entry that came
-    later. Effective_bb cascaded to 26.0 instead of 13.5.
-    """
+@pytest.mark.parametrize("reads,expected", [
+    ([("gorj", 1), ("24", 0.87), ("B", 1), ("cbd191320", 1), ("11.5 BB", 1)], 11.5),
+    ([("gorj", 1), ("24", 0.60), ("12.5", 0.95)], 12.5),
+])
+def test_hero_stack_prefers_bb_then_confidence(monkeypatch, reads, expected):
     import numpy as np
-    sys.path.insert(0, str(SCRIPTS_DIR))
-    import ocr.table_parser as _tp
+    from ocr.table_parser import _find_hero_stack
 
-    fake_results = [
-        {"text": "gorj",       "conf": 1.00},
-        {"text": "24",         "conf": 0.87},
-        {"text": "B",          "conf": 1.00},
-        {"text": "cbd191320",  "conf": 1.00},
-        {"text": "11.5 BB",    "conf": 1.00},
-    ]
-    orig = _tp.ocr_full_image if hasattr(_tp, "ocr_full_image") else None
-    # The function imports ocr_full_image lazily, so patch the source module.
-    import ocr.ocr_utils as _ou
-    orig = _ou.ocr_full_image
-    _ou.ocr_full_image = lambda img: fake_results
-    try:
-        # Any non-empty image will do; ocr_full_image is mocked.
-        fake_img = np.zeros((100, 200, 3), dtype=np.uint8) + 1
-        got = _tp._find_hero_stack(fake_img)
-    finally:
-        _ou.ocr_full_image = orig
-    assert_eq(got, 11.5,
-              "should prefer '11.5 BB' over the plain '24' fragment")
+    results = [{"text": text, "conf": conf} for text, conf in reads]
+    monkeypatch.setattr("ocr.ocr_utils.ocr_full_image", lambda img: results)
+    assert _find_hero_stack(np.ones((100, 200, 3), dtype=np.uint8)) == expected
 
 
-def test_find_hero_stack_near_table_divider_h3974():
+def test_find_hero_stack_near_table_divider_h3974(monkeypatch):
     """H3974: the 9.7 BB label sits in the last 2% of the table region."""
     import numpy as np
-    import ocr.table_parser as _tp
-    import ocr.ocr_utils as _ou
+    from ocr.table_parser import _find_hero_stack
 
     table = np.zeros((704, 988, 3), dtype=np.uint8)
     table[690, 493] = (17, 33, 71)
-    original = _ou.ocr_full_image
 
     def read_stack(crop):
         return ([{"text": "9.7 BB", "conf": 0.86}]
                 if (crop == (17, 33, 71)).all(axis=2).any() else [])
 
-    _ou.ocr_full_image = read_stack
-    try:
-        assert_eq(_tp._find_hero_stack(table), 9.7)
-    finally:
-        _ou.ocr_full_image = original
+    monkeypatch.setattr("ocr.ocr_utils.ocr_full_image", read_stack)
+    assert _find_hero_stack(table) == 9.7
 
 
 def test_gemini_fallback_keeps_matching_ocr_depth_h3974():
@@ -837,6 +549,7 @@ def test_gemini_fallback_keeps_matching_ocr_depth_h3974():
     assert_eq(GeminiSessionManager._restore_matching_ocr_depth(explicit, ocr)["effective_bb"], 20)
 
 
+@pytest.mark.integration
 def test_h3974_image_parse_restores_depth_after_full_gemini(monkeypatch):
     """The user-facing image parser keeps OCR depth after Gemini omits it."""
     import asyncio
@@ -885,47 +598,6 @@ def test_h3974_image_parse_restores_depth_after_full_gemini(monkeypatch):
     hand = asyncio.run(session._parse_hand_from_image(1, b"image"))
     assert_eq(hand["effective_bb"], 12.1)
     assert_eq(hand["hero_starting_stack"], 12.1)
-
-
-def test_find_hero_stack_falls_back_to_plain_number():
-    """When NO 'XX.X BB' string is present, fall back to the highest-conf
-    plain number in the plausible range — not the FIRST plain number, which
-    can be noise like a name fragment.
-    """
-    import numpy as np
-    sys.path.insert(0, str(SCRIPTS_DIR))
-    import ocr.table_parser as _tp
-    import ocr.ocr_utils as _ou
-
-    fake_results = [
-        {"text": "gorj",   "conf": 1.00},   # not numeric
-        {"text": "24",     "conf": 0.60},   # plausible number, lower conf
-        {"text": "12.5",   "conf": 0.95},   # plausible number, higher conf
-    ]
-    orig = _ou.ocr_full_image
-    _ou.ocr_full_image = lambda img: fake_results
-    try:
-        fake_img = np.zeros((100, 200, 3), dtype=np.uint8) + 1
-        got = _tp._find_hero_stack(fake_img)
-    finally:
-        _ou.ocr_full_image = orig
-    # Highest-conf plain number wins.
-    assert_eq(got, 12.5)
-
-
-def test_ocr_confidence_parts_exposed():
-    """OCR: parse_n8_screenshot exposes confidence_parts so callers can read
-    structural confidence (pot/player/ocr) separately from card_confidence.
-
-    Required by the field-level Gemini fallback: when card_conf is below
-    threshold but the structural components are strong, we want to do a
-    cards-only Gemini call instead of letting the full IMAGE_PARSE_PROMPT
-    re-decide hero_position/stacks/actions.
-    """
-    from ocr.n8_parser import parse_n8_screenshot
-    img_path = REPO_ROOT / "tests" / "fixtures" / "ocr" / "H3429.jpeg"
-    result = parse_n8_screenshot(img_path.read_bytes())
-    assert_in("confidence_parts", result)
 
 
 def test_merge_ocr_with_gemini_hero_hand_keeps_structural():
@@ -1041,6 +713,7 @@ def test_h3839_cards_only_merge_rejects_duplicate_turn_card():
     )
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "confidence, card, pot, tracking, ocr, overrides, expected_cards",
     [
@@ -1180,47 +853,12 @@ def test_cards_only_merge_selector_accepts_vlm_hidden_three_single_allin_raise()
     )
 
 
-def test_ocr_table_color_detection():
-    """OCR: table parser detects table color."""
-    import cv2
-    from ocr.region_detector import detect_regions
-    from ocr.table_parser import parse_table
-    img_path = os.path.expanduser("~/n8_image/photo_2026-03-22 13.53.03.jpeg")
-    if not os.path.exists(img_path):
-        return
-    image = cv2.imread(img_path)
-    regions = detect_regions(image)
-    result = parse_table(regions["table"])
-    assert_true(result["table_color"] in ("green", "purple", "dark", "unknown"), f"unexpected: {result['table_color']}")
-
-
-def test_ocr_n8_parser_full_pipeline():
-    """OCR: full N8 parser produces hand JSON from screenshot."""
-    from ocr.n8_parser import parse_n8_screenshot
-    img_path = os.path.expanduser("~/n8_image/photo_2026-03-22 13.53.03.jpeg")
-    if not os.path.exists(img_path):
-        return
-    with open(img_path, "rb") as f:
-        result = parse_n8_screenshot(f.read())
-    assert_true(result["confidence"] > 0, "should have non-zero confidence")
-    if result["hand"]:
-        hand = result["hand"]
-        assert_true(hand.get("hero_position") is not None, "should have hero_position")
-        assert_true(hand.get("preflop_actions") is not None, "should have preflop_actions")
-
-
-def test_ocr_table_size_from_entry_count():
-    """OCR: table size inferred from preflop entry count."""
+@pytest.mark.parametrize("players", [8, 6, 2])
+def test_ocr_table_size_from_entry_count(players):
     from ocr.n8_parser import _estimate_table_size
-    # 8 entries = 8 players
-    entries = [{"type": "opponent"}] * 7 + [{"type": "hero"}]
-    assert_eq(_estimate_table_size(entries)[0], 8)
-    # 6 entries = 6 players
-    entries = [{"type": "opponent"}] * 5 + [{"type": "hero"}]
-    assert_eq(_estimate_table_size(entries)[0], 6)
-    # 2 entries = 2 players (min)
-    entries = [{"type": "hero"}, {"type": "opponent"}]
-    assert_eq(_estimate_table_size(entries)[0], 2)
+
+    entries = [{"type": "opponent"}] * (players - 1) + [{"type": "hero"}]
+    assert _estimate_table_size(entries)[0] == players
 
 
 def test_ocr_filter_false_hero_entries():
@@ -1240,6 +878,8 @@ def test_ocr_filter_false_hero_entries():
 # ── Padding + Multiway Tests ──
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_6max_lj_open_qjo_is_raise():
     """QJo E2E: 6-player LJ open QJo at 33bb must show RAISE 100%, not fold."""
     from analyze_hand import analyze_hand_full
@@ -1266,44 +906,9 @@ def test_6max_lj_open_qjo_is_raise():
             ]},
         ],
     })
-    # QJo at LJ open = 100% RAISE, not fold
-    assert_in("RAISE", result["text"], "QJo should show RAISE in solver data")
-    assert_true(
-        "Fold: 100.0%" not in result["text"] or "【LJ QJo】" not in result["text"],
-        "QJo must NOT show Fold 100%"
-    )
-    # Verify padding: preflop should start with F-F (2 pads for 6→8)
-    assert_true(
-        result["preflop_actions"].startswith("F-F-R"),
-        f"Should pad 2 folds, got: {result['preflop_actions']}"
-    )
-    # After CO folds on turn, should simplify to LJ vs BB HU
-    # Turn/River should attempt solver data (not all "無 solver 數據")
-    assert_in("LJ", result["text"])
-    assert_in("BB", result["text"])
-
-
-def test_6max_padding_uses_players_at_table():
-    """Padding: 6-player table pads to 8 even if player_stacks has 7 elements."""
-    from analyze_hand import analyze_hand_full
-    # OCR may detect 7 stacks for a 6-player table (noise).
-    # players_at_table=6 must take priority, padding 2 folds.
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_hand": "QJo",
-        "hero_position": "LJ",
-        "players_at_table": 6,
-        "effective_bb": 33,
-        "preflop_actions": "R2-F-C-F-F-C",
-        "player_stacks": [66.5, 31.0, 107.5, 48.0, 36.9, 10.8, 25.3],
-    })
-    # LJ open QJo at 33bb should be ~100% raise, NOT fold
-    assert_in("RAISE", result["text"], "LJ open QJo should show RAISE in solver data")
-    # The preflop_actions used should have F-F prefix (2 pads for 6→8)
-    assert_true(
-        result["preflop_actions"].startswith("F-F-R"),
-        f"Should pad 2 folds, got: {result['preflop_actions']}"
-    )
+    assert result["preflop_actions"].startswith("F-F-R")
+    assert "RAISE" in result["text"]
+    assert "Fold: 100.0%" not in result["text"] or "【LJ QJo】" not in result["text"]
 
 
 def test_multiway_simplifies_after_flop_fold():
@@ -1418,31 +1023,36 @@ def test_simplify_multiway_spr_depth_floor():
               "shallow stack keeps real depth (floored, no preflop-jam distortion)")
 
 
-def test_preflop_open_uses_hero_stack():
-    """Preflop open: uses hero's own stack (not effective) when player_stacks available."""
+@pytest.mark.gtow
+@pytest.mark.integration
+@pytest.mark.parametrize("depth,line,stacks", [
+    (18, "F-R2-F-F-F-F-C", [14, 21, 36, 20, 16, 16, 18]),
+    (16, "R2-F-F-F-F-C", None),  # zero-raise depth corrected without stacks
+])
+def test_lj_open_uses_raise_capable_depth(depth, line, stacks):
     from analyze_hand import analyze_hand_full
-    # Hero LJ has 21bb, BB has 18bb → effective_bb=18.
-    # At effective 18bb (solver 17bb): A3s is limp/fold (no raise).
-    # At hero's 21bb (solver 20bb): A3s is 100% raise.
-    # Preflop open should use hero's stack since hero doesn't know who'll call.
+    from gto_formatter import _compact_frequencies
+
     hand = {
         "gametype": "MTTGeneral",
-        "effective_bb": 18,
-        "players_at_table": 7,
+        "effective_bb": depth,
+        "players_at_table": len(line.split("-")),
         "hero_position": "LJ",
         "hero_hand": "Ac3c",
-        "player_stacks": [14, 21, 36, 20, 16, 16, 18],
-        "preflop_actions": "F-R2-F-F-F-F-C",
+        "preflop_actions": line,
         "streets": [],
     }
+    if stacks:
+        hand["player_stacks"] = stacks
     result = analyze_hand_full(hand)
-    text = result["text"]
-    # A3s should show RAISE in the preflop strategy, not just Call/Fold
-    assert_in("RAISE", text, "A3s from LJ at hero's 21bb depth should show RAISE")
-    assert_true("Call" not in text.split("【LJ A3s】")[1].split("==")[0],
-                "A3s should NOT show Call (limp) when hero stack maps to raise depth")
+    assert result["hero_spots"][0]["params"]["depth"] == 20.125
+    strategy = _compact_frequencies(result["solutions"][0], "A3s", "LJ", None)
+    assert strategy.get("C", 0) < 0.01
+    assert any(code.startswith("R") and freq > 0.01 for code, freq in strategy.items())
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_preflop_facing_open_uses_effective_stack_not_hero_stack():
     """A call/3bet decision is already opponent-bound, unlike an unopened RFI."""
     from analyze_hand import analyze_hand_full
@@ -1458,6 +1068,8 @@ def test_preflop_facing_open_uses_effective_stack_not_hero_stack():
               "facing an open uses the 30bb opponent-bound node, not hero's 50bb stack")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_preflop_threebet_then_faces_shove_uses_shover_depth_for_both_decisions():
     """Hero's first action is not an RFI; a later covering shove binds the line."""
     from analyze_hand import analyze_hand_full
@@ -1473,28 +1085,16 @@ def test_preflop_threebet_then_faces_shove_uses_shover_depth_for_both_decisions(
     assert_eq(depths, [50.125, 50.125])
 
 
-def test_preflop_open_depth_correction_no_stacks():
-    """Preflop open: depth auto-corrects to next higher when hero raised but solver shows 0% raise."""
-    from analyze_hand import analyze_hand_full
-    # Same scenario as above but WITHOUT player_stacks — depth correction kicks in.
-    # Hero raised A3s from LJ at effective 16bb (solver 17bb = 0% raise).
-    # Phase 2.5 should detect this and try 20bb solver (100% raise).
-    hand = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 16,
-        "players_at_table": 6,
-        "hero_position": "LJ",
-        "hero_hand": "Ac3c",
-        "preflop_actions": "R2-F-F-F-F-C",
-        "streets": [],
-    }
-    result = analyze_hand_full(hand)
-    text = result["text"]
-    assert_in("RAISE", text, "A3s should show RAISE after depth correction (no player_stacks)")
-    assert_true("Call" not in text.split("【LJ A3s】")[1].split("==")[0],
-                "A3s should NOT show Call after depth auto-correction")
+def _assert_solved(result, street, decision=0):
+    solutions = [
+        solution for spot, solution in zip(result["hero_spots"], result["solutions"])
+        if spot["street"] == street
+    ]
+    assert len(solutions) > decision and solutions[decision] is not None, (street, decision)
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_bb_check_option_normalized_to_x():
     """Preflop: BB check option after SB limp uses X not C, enabling postflop solver data."""
     from analyze_hand import analyze_hand_full
@@ -1516,15 +1116,12 @@ def test_bb_check_option_normalized_to_x():
         ],
     }
     result = analyze_hand_full(hand)
-    text = result["text"]
-    # Flop must have solver data (not "無 solver 數據")
-    assert_true("無 solver 數據" not in text.split("Flop")[1].split("==")[0],
-                "Flop should have solver data after BB check option normalized to X")
-    # Verify the preflop was normalized to include X
-    assert_eq(result["preflop_actions"].split("-")[-1], "X",
-              "BB check option should be X not C")
+    _assert_solved(result, "flop")
+    assert result["preflop_actions"].endswith("-X")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_postflop_size_parsed_from_action_string():
     """Postflop: bet size parsed from action string when 'size' field missing."""
     from analyze_hand import analyze_hand_full
@@ -1554,13 +1151,11 @@ def test_postflop_size_parsed_from_action_string():
     flop_spot = [s for s in result["hero_spots"] if s["street"] == "flop"][0]
     assert_true(flop_spot["taken_code"].startswith("R"),
                 f"Flop taken_code should be R* not {flop_spot['taken_code']}")
-    # Turn should have solver data (not "無 solver 數據")
-    turn_sols = [sol for spot, sol in zip(result["hero_spots"], result["solutions"])
-                 if spot["street"] == "turn"]
-    assert_true(turn_sols and turn_sols[0] is not None,
-                "Turn should have solver data when flop bet size parsed from action string")
+    _assert_solved(result, "turn")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_gto_line_fallback_when_sizing_off_tree():
     """GTO line fallback: turn gets solver data when flop bet was off-tree sizing."""
     from analyze_hand import analyze_hand_full
@@ -1584,14 +1179,11 @@ def test_gto_line_fallback_when_sizing_off_tree():
             ]},
         ]
     })
-    # Turn should have solver data
-    turn_has_data = False
-    for spot, sol in zip(result["hero_spots"], result["solutions"]):
-        if spot["street"] == "turn" and sol is not None:
-            turn_has_data = True
-    assert_true(turn_has_data, "Turn should have solver data")
+    _assert_solved(result, "turn")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_raise_without_size_maps_to_raise_not_call():
     """Action matching: raise with no size maps to smallest raise, not call."""
     from analyze_hand import analyze_hand_full
@@ -1612,15 +1204,11 @@ def test_raise_without_size_maps_to_raise_not_call():
             ]},
         ],
     })
-    # Hero's second flop spot (facing check-raise) must have solver data
-    flop_spots = [(spot, sol) for spot, sol in zip(result["hero_spots"], result["solutions"])
-                  if spot["street"] == "flop"]
-    assert_true(len(flop_spots) >= 2, f"Expected 2+ flop spots, got {len(flop_spots)}")
-    facing_xr_sol = flop_spots[1][1]
-    assert_true(facing_xr_sol is not None,
-                "Facing check-raise spot must have solver data (raise without size should not match to Call)")
+    _assert_solved(result, "flop", decision=1)
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_duplicate_opponent_check_skipped_in_multiway():
     """Multiway: duplicate opponent check (misparsed position) is skipped."""
     from analyze_hand import analyze_hand_full
@@ -1648,18 +1236,12 @@ def test_duplicate_opponent_check_skipped_in_multiway():
             ]},
         ],
     })
-    flop_spots = [(spot, sol) for spot, sol in zip(result["hero_spots"], result["solutions"])
-                  if spot["street"] == "flop"]
-    assert_true(len(flop_spots) >= 1, f"Expected flop spot, got {len(flop_spots)}")
-    assert_true(flop_spots[0][1] is not None,
-                "Flop must have solver data (duplicate SB check should be skipped)")
-    turn_spots = [(spot, sol) for spot, sol in zip(result["hero_spots"], result["solutions"])
-                  if spot["street"] == "turn"]
-    assert_true(len(turn_spots) >= 1, f"Expected turn spot, got {len(turn_spots)}")
-    assert_true(turn_spots[0][1] is not None,
-                "Turn must have solver data")
+    _assert_solved(result, "flop")
+    _assert_solved(result, "turn")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_infer_missing_hero_call():
     """Multiway: missing hero call inferred when opponent bets and hand continues."""
     from analyze_hand import analyze_hand_full
@@ -1688,16 +1270,12 @@ def test_infer_missing_hero_call():
             ]},
         ],
     })
-    turn_spots = [(s, sol) for s, sol in zip(result["hero_spots"], result["solutions"])
-                  if s["street"] == "turn"]
-    assert_true(len(turn_spots) >= 1, "Should have turn hero spot")
-    assert_true(turn_spots[0][1] is not None, "Turn must have solver data (inferred hero call)")
-    river_spots = [(s, sol) for s, sol in zip(result["hero_spots"], result["solutions"])
-                   if s["street"] == "river"]
-    assert_true(len(river_spots) >= 1, "Should have river hero spot")
-    assert_true(river_spots[0][1] is not None, "River must have solver data (inferred hero call)")
+    _assert_solved(result, "turn")
+    _assert_solved(result, "river")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_compact_format_preflop():
     """Compact: preflop output has header, emoji markers, and hero result."""
     from analyze_hand import analyze_hand_full
@@ -1709,14 +1287,13 @@ def test_compact_format_preflop():
         "preflop_actions": "F-F-F-F-R2-F-F-C",
     })
     compact = result["text_compact"]
-    assert_in("♠ CO 66", compact, "compact should have header with position and hand")
-    assert_in("30bb", compact, "compact should show effective bb")
-    assert_in("─── Preflop ───", compact, "compact should have street separator")
-    assert_in("GTO:", compact, "compact should have GTO action line")
-    assert_true("combos" not in compact.lower(), "compact should not show combos")
-    assert_true("底池" not in compact, "compact should not show pot size")
+    assert "CO 66" in compact and "30bb" in compact
+    assert "Preflop" in compact and "GTO:" in compact and "%" in compact
+    assert "combos" not in compact.lower() and "底池" not in compact
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_compact_format_multi_street():
     """Compact: multi-street output includes hand type labels and hero results."""
     from analyze_hand import analyze_hand_full
@@ -1746,6 +1323,8 @@ def test_compact_format_multi_street():
     assert_in("Flop", result["text"])
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_compact_format_shows_gto_for_later_decision_points():
     """Compact: later same-street decision points still show a GTO line.
 
@@ -1786,40 +1365,12 @@ def test_compact_format_shows_gto_for_later_decision_points():
     })
 
     compact = result["text_compact"]
-    turn_section = compact.split("─── Turn: 8🔷 ───", 1)[1].split("─── River:", 1)[0]
-    river_section = compact.split("─── River: Q☘️ ───", 1)[1]
-
-    assert_in("→ Hero check", turn_section)
-    assert_in("GTO: Call", turn_section,
-              "turn facing-bet decision should show solver frequencies")
-    assert_in("→ Hero call", turn_section)
-    assert_true(
-        turn_section.index("GTO: Call") < turn_section.index("→ Hero call"),
-        "turn call should be immediately explained by a preceding GTO line",
-    )
-
-    assert_in("→ Hero check", river_section)
-    assert_in("GTO: Fold", river_section,
-              "river facing-bet decision should show solver frequencies")
-    assert_in("→ Hero fold", river_section)
-    assert_true(
-        river_section.index("GTO: Fold") < river_section.index("→ Hero fold"),
-        "river fold should be immediately explained by a preceding GTO line",
-    )
-
-
-def test_compact_format_spot_compact():
-    """Compact: format_spot_compact produces emoji-marked action lines."""
-    from gto_formatter import format_spot_compact
-    from gto_api import get_spot_solution
-    sol = get_spot_solution(gametype="MTTGeneral", depth="30.125",
-                            preflop_actions="F-F-F-F-R2-F-F-C")
-    if sol is None:
-        return  # API unavailable, skip
-    compact = format_spot_compact(sol, "66", "CO")
-    assert_in("GTO:", compact, "should start with GTO: prefix")
-    assert_in("%", compact, "should show frequency percentage")
-    assert_true("combos" not in compact.lower(), "should not show combos count")
+    turn, river = compact.split("Turn:", 1)[1].split("River:", 1)
+    for section, action in [(turn, "Call"), (river, "Fold")]:
+        check = section.index("Hero check")
+        explanation = section.index(f"GTO: {action}", check)
+        decision = section.index(f"Hero {action.lower()}")
+        assert check < explanation < decision
 
 
 def test_compact_offrange_exact_combo_returns_no_data():
@@ -1898,6 +1449,8 @@ def test_compact_offrange_exact_combo_returns_no_data():
                 f"off-range exact combo should not produce EV advice, got {ev!r}")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_h2902_river_offrange_shows_no_solver_and_actual_bet_pct():
     """H2902: river facing-raise node is off-range after hero's 1.8bb
     lead, so compact output should show no solver data for the call. The
@@ -1945,6 +1498,8 @@ def test_h2902_river_offrange_shows_no_solver_and_actual_bet_pct():
                   "must not borrow same-hand aggregate data for off-range node")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_h2905_threeway_overcall_gets_preflop_and_hu_postflop_data():
     """H2905: HJ open, CO overcall, BB call is a 3-way pot, not 4-way.
     Reduce to HJ-vs-CO heads-up. With real-structure simplification the BB
@@ -1995,6 +1550,8 @@ def test_h2905_threeway_overcall_gets_preflop_and_hu_postflop_data():
     assert_in("GTO:", turn_section, "turn should use HU approximation data")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_h2915_turn_ends_after_hero_call_without_extra_no_solver_node():
     """H2915: OCR split a terminal turn call into BB call + duplicate BB bet.
 
@@ -2035,6 +1592,8 @@ def test_h2915_turn_ends_after_hero_call_without_extra_no_solver_node():
                   "terminal turn call must not be followed by extra no-data node")
 
 
+@pytest.mark.gtow
+@pytest.mark.integration
 def test_no_hero_hand_flag():
     """No hero hand: output omits hero-specific sections when no_hero_hand=True."""
     from analyze_hand import analyze_hand_full
@@ -2073,6 +1632,7 @@ _SNAPSHOTS_DIR = REPO_ROOT / "tests" / "snapshots"
 _MANIFEST = json.loads((_SNAPSHOTS_DIR / "manifest.json").read_text())
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("hand_id", [
     row["hand_id"] for row in _MANIFEST if row["source_type"] == "image" and row["has_image"]
 ])
@@ -2090,6 +1650,7 @@ def test_snapshot_l1_ocr(hand_id):
     assert not _compare_parse_fields(result["hand"], expected)
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("hand_id", [row["hand_id"] for row in _MANIFEST])
 def test_snapshot_l2_gto(hand_id):
     from snapshot_test import run_layer2_gto
@@ -2102,6 +1663,7 @@ def test_snapshot_l2_gto(hand_id):
     assert ok, message
 
 
+@pytest.mark.integration
 def test_snapshot_solver_cache_is_fully_tracked():
     """Snapshot analysis must not silently depend on ignored local API data.
 

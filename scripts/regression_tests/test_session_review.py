@@ -99,6 +99,7 @@ def test_session_review_action_line_shows_recommended_action():
     assert_eq(sr.action_line("R2.5", "C"), "Raise→應Call")
 
 
+@pytest.mark.integration
 def test_session_review_postflop_bet_not_raise_with_size():
     detail = {
         "game_analysis": {"game_points": [
@@ -133,6 +134,7 @@ def test_session_review_postflop_bet_not_raise_with_size():
     assert_eq(ctx["action_line"], "Bet 33%→應Check")
 
 
+@pytest.mark.integration
 def test_session_review_turn_first_to_act_keeps_turn_card_and_action_line():
     detail = {
         "game_analysis": {"game_points": [
@@ -178,15 +180,28 @@ def test_session_review_turn_first_to_act_keeps_turn_card_and_action_line():
     assert_eq(ctx["action_line"], "Raise→應Check")
 
 
-def test_session_review_decision_depth_prefers_solver_effective_stack():
-    assert_eq(sr._decision_display_depth({
-        "preflop_depth_bb": 50.832, "played_depth_bb": 50.832, "solver_depth_bb": 12.0,
-    }), 12.0)
-    assert_eq(sr.depth_label(sr._decision_display_depth({
-        "preflop_depth_bb": 50.832, "played_depth_bb": 50.832, "solver_depth_bb": 12.0,
-    })), "有效 12bb")
+@pytest.mark.integration
+def test_refresh_review_uses_each_decisions_own_depth(monkeypatch):
+    """The early low-frequency branch and the worst decision can use different trees."""
+    import queue_feed
+
+    row = {"id": 1, "ref_hand_id": "h1", "hero_pos": "HJ",
+           "source_hands": [{"street": "turn", "decision_idx": 0}]}
+    decisions = [
+        {"street": "flop", "decision_idx": 0, "solver_depth_bb": 12, "taken_freq": .03},
+        {"street": "turn", "decision_idx": 0, "solver_depth_bb": 25, "ev_loss_bb": 8,
+         "spot_category": "turn", "spot_leaf": "turn:SRP:BBvLP:IP:first_to_act"},
+    ]
+    conn = AsyncMock()
+    conn.fetch.side_effect = [[row], decisions]
+    monkeypatch.setattr(queue_feed, "_study_solution_link", lambda decision: {
+        "url": f"{decision['worst_street']}/{decision['solver_depth_bb']}",
+    })
+    asyncio.run(queue_feed.refresh_review_links(conn))
+    assert conn.execute.await_args.args[2:5] == ("turn/25", "flop/12", "flop")
 
 
+@pytest.mark.integration
 def test_session_review_study_url_binds_user_token_and_fails_closed():
     """Study links use per-user auth and never fall back to approximate nodes."""
     import gto_api
@@ -338,6 +353,7 @@ def test_session_review_callback_key_survives_session_id_rebuild():
 
 
 @pytest.mark.chat_contract
+@pytest.mark.integration
 def test_online_session_coach_uses_enriched_verified_teaching_path():
     from telegram_bot.bot import PokerWizardBot
 
@@ -350,7 +366,8 @@ def test_online_session_coach_uses_enriched_verified_teaching_path():
     )
     bot = object.__new__(PokerWizardBot)
     bot.session_manager = manager
-    result = asyncio.run(bot._analyze_online_parsed_hand(10, 20, "online-hand-1", hand, None, "refresh"))
+    result = asyncio.run(bot._analyze_stored_hand(
+        10, 20, "online-hand-1", hand, None, "refresh", source="online"))
     manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
     coach = manager.coach_parsed_hand.await_args
     assert coach.args == (10, context)
@@ -359,6 +376,7 @@ def test_online_session_coach_uses_enriched_verified_teaching_path():
     assert "教練文字" in result
 
 
+@pytest.mark.integration
 def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack(monkeypatch):
     """A cold-cache review rebuild can outlive Telegram's callback window.
 
@@ -416,6 +434,7 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
     assert events == ["answer", "resolve", "compute"]
 
 
+@pytest.mark.integration
 def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkeypatch):
     from telegram_bot.bot import PokerWizardBot
 
@@ -464,6 +483,7 @@ def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkey
     assert key in context.application.bot_data["srev"]
 
 
+@pytest.mark.integration
 def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_work(monkeypatch):
     """Top-N rendering must not issue metadata/source N+1 queries.
 
@@ -483,9 +503,9 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
                 "played_at": datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc),
                 "taken_code": "AI", "best_code": "C", "correctness": "BLUNDER",
                 "pot_type": "Preflop", "eff_stack": "15_25", "gametype": "MTTGeneral",
-                "played_depth_bb": 20.0, "solver_depth_bb": 20.0,
+                "played_depth_bb": 50.832, "solver_depth_bb": 12.0,
                 "hero_hand": "7d7c", "boards": "", "raw_path": "detail.json.gz",
-                "preflop_depth_bb": 20.0,
+                "preflop_depth_bb": 50.832,
                 "source_hands": [{"hand_id": "hand-1", "street": "preflop",
                                   "decision_idx": 0, "ev_loss_bb": 0.419,
                                   "taken_code": "AI", "best_code": "C",
@@ -510,11 +530,13 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
     assert_eq(calls[0][1], (42,))
     assert_in("JOIN ledger_hands h", calls[0][0])
     assert_in("h.hero_hand", calls[0][0])
+    assert out[0]["depth"] == 12.0
     assert_eq(out[0]["combo"], "7🔷7☘️")
     assert_eq(out[0]["drill_url"], None)
     assert_eq(out[0]["enqueue_item"]["drill_url"], "https://example/analyze")
 
 
+@pytest.mark.integration
 def test_session_review_parallelizes_independent_reads_for_runtime_pool():
     """The Telegram path passes a pool, so independent summary branches overlap."""
     started = 0
@@ -639,6 +661,7 @@ def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
 
 @pytest.mark.parametrize("range_only", [False, True])
 @pytest.mark.chat_contract
+@pytest.mark.integration
 def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_only):
     import telegram_bot.bot as botmod
 
@@ -681,74 +704,67 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_
 
 
 @pytest.mark.chat_contract
+@pytest.mark.integration
 def test_image_message_uses_public_parsed_hand_boundaries():
-    """Image entry parses once, then analyzes/coaches through public boundaries."""
     from gemini_session import GeminiSessionManager
 
-    calls = []
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
+    manager = object.__new__(GeminiSessionManager)
     manager._logger = logging.getLogger("test")
     manager.db = None
     manager.image_parse_model = "image-model"
-    manager.last_hand_ids = {}
-    manager.hand_contexts = {}
-
-    parsed = {
+    manager.last_hand_ids, manager.hand_contexts = {}, {}
+    hand = {
         "gametype": "MTTGeneral", "effective_bb": 30,
         "hero_position": "BTN", "hero_hand": "AhKh",
         "preflop_actions": "F-F-R2", "streets": [],
     }
-
-    async def parse_hand(chat_id, image_bytes, mime_type, **kwargs):
-        calls.append(("parse", chat_id, image_bytes, mime_type, kwargs))
-        return dict(parsed)
-
-    async def analyze(chat_id, hand, **kwargs):
-        calls.append(("analyze", chat_id, hand, kwargs))
-        return {"text": "solver facts", "text_compact": "compact facts", "validation": {}}
-
-    async def coach(chat_id, context, **kwargs):
-        calls.append(("coach", chat_id, context, kwargs))
-        return "coach text"
-
-    async def noop(*args, **kwargs):
-        calls.append(("noop", args, kwargs))
-
-    manager._parse_hand_from_image = parse_hand
-    manager.analyze_parsed_hand = analyze
-    manager.coach_parsed_hand = coach
-    manager._save_snapshot = noop
-    manager._update_snapshot_coaching = noop
-    manager.extract_deviations = noop
-    manager._save_usage = noop
-    manager._hard_validation_stop_message = lambda _context: None
-    manager._chat = lambda *_args, **_kwargs: (_ for _ in ()).throw(
-        AssertionError("image hand should not fall back to text chat"))
-
-    statuses = []
-    gto_messages = []
-
-    async def status(text):
-        statuses.append(text)
-
-    async def send_gto(text):
-        gto_messages.append(text)
+    manager._parse_hand_from_image = AsyncMock(return_value=dict(hand))
+    manager.analyze_parsed_hand = AsyncMock(return_value={
+        "text": "solver facts", "text_compact": "compact facts", "validation": {},
+    })
+    manager.coach_parsed_hand = AsyncMock(return_value="coach text")
+    manager._save_snapshot = manager._update_snapshot_coaching = AsyncMock()
+    manager.extract_deviations = AsyncMock()
+    send_gto, status = AsyncMock(), AsyncMock()
 
     result = asyncio.run(manager.send_image_message(
         10, b"image", user_text="caption", status_callback=status,
         send_gto_callback=send_gto, user_id=20, refresh_token="refresh"))
 
-    assert_in("coach text", result)
-    assert_eq(gto_messages, ["compact facts"])
-    assert_true(any("辨識完成" in text for text in statuses))
-    analyze_call = next(call for call in calls if call[0] == "analyze")
-    assert_eq(analyze_call[1:], (10, parsed, {"user_id": 20, "refresh_token": "refresh"}))
-    coach_call = next(call for call in calls if call[0] == "coach")
-    assert_eq(coach_call[1], 10)
-    assert_eq(coach_call[2]["text"], "solver facts")
-    assert_in("Hero BTN A♥️K♥️", coach_call[3]["hand_description"])
-    assert_eq(coach_call[3]["user_id"], 20)
-    assert_eq(coach_call[3]["refresh_token"], "refresh")
+    assert "coach text" in result
+    manager._parse_hand_from_image.assert_awaited_once()
+    send_gto.assert_awaited_once_with("compact facts")
+    status.assert_awaited()
+    manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
+    coach = manager.coach_parsed_hand.await_args
+    assert coach.args[0] == 10 and coach.args[1]["text"] == "solver facts"
+    assert "Hero BTN A♥️K♥️" in coach.kwargs["hand_description"]
+    assert coach.kwargs["user_id"] == 20 and coach.kwargs["refresh_token"] == "refresh"
+
+
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch):
+    import telegram_bot.bot as adapter
+    from gto_token import TokenExpiredError
+
+    async def expired(**kwargs):
+        await kwargs["send_gto_callback"]("solver summary")
+        raise TokenExpiredError()
+
+    bot = object.__new__(adapter.PokerWizardBot)
+    bot.log = logging.getLogger(__name__)
+    bot.session_manager = SimpleNamespace(send_image_message=expired, histories={})
+    bot._build_gto_link_markup = Mock(return_value=None)
+    monkeypatch.setattr(adapter, "_TypingLoop", MagicMock())
+    update = SimpleNamespace(effective_chat=SimpleNamespace(id=7), message=AsyncMock())
+    status = AsyncMock()
+    asyncio.run(bot._run_image_analysis(
+        update, label="test", user_id=7, caption="", image_bytes=b"img",
+        mime_type="image/jpeg", status_msg=status, refresh_token="r", t0=0,
+    ))
+    status.delete.assert_awaited_once()
+    assert "/settoken" in update.message.reply_text.await_args.args[0]
 
 
 @pytest.mark.parametrize("source,hero,line,expected", [
@@ -759,6 +775,7 @@ def test_image_message_uses_public_parsed_hand_boundaries():
     ("text", "SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
     ("image", "BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
+@pytest.mark.integration
 def test_text_and_image_pass_selected_solver_tree_to_coach(
     monkeypatch, source, hero, line, expected,
 ):

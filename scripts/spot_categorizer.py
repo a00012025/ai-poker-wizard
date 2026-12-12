@@ -290,10 +290,6 @@ def compute_pot_type_from_preflop(preflop_actions: str,
                                   num_players: int = 8) -> str:
     """Classify pot type directly from the raw preflop_actions string.
 
-    Preferred over compute_pot_type(line_key) because it doesn't depend on
-    hero-exclusion semantics (when hero is the opener, their R is excluded
-    from line_key, which can make an SRP look like a limp pot).
-
     Returns one of: SRP, 3bet, 4bet, squeezed, iso, limp, unopened.
     """
     if not preflop_actions:
@@ -324,50 +320,6 @@ def compute_pot_type_from_preflop(preflop_actions: str,
     if max_level == 1:
         return "iso" if any_call_before_raise else "SRP"
     return "limp" if any_call_before_raise else "unopened"
-
-
-def compute_pot_type(preflop_line_key: str) -> str:
-    """Classify the pot type from a preflop line_key.
-
-    NOTE: Prefer compute_pot_type_from_preflop() at call sites that have
-    access to raw preflop_actions. This function is kept for cases where
-    only the line_key is available, but beware: when hero is the opener
-    the hero's raise is excluded from the line_key, which can cause
-    false "limp" / "unopened" classifications.
-
-    Returns one of: SRP, 3bet, 4bet, squeezed, iso, limp, unopened.
-    """
-    if not preflop_line_key:
-        return "unopened"
-    tokens = preflop_line_key.split("-")
-    # Extract just the action codes (every other token starting at index 1).
-    actions = [tokens[i] for i in range(1, len(tokens), 2)]
-
-    if "RRRR" in actions or "RRR" in actions:
-        return "4bet"
-
-    has_rr = "RR" in actions
-    has_r = "R" in actions
-    # Squeeze detection: a C appears before an RR.
-    if has_rr:
-        first_rr = actions.index("RR")
-        earlier = actions[:first_rr]
-        if "C" in earlier and "R" in earlier:
-            return "squeezed"
-        return "3bet"
-
-    if has_r:
-        # A completion or limp before the first raise creates an iso pot.
-        first_r = actions.index("R")
-        earlier = actions[:first_r]
-        if "C" in earlier:
-            return "iso"
-        return "SRP"
-
-    # No raise at all.
-    if "C" in actions:
-        return "limp"
-    return "unopened"
 
 
 def categorize_preflop(preflop_actions: str, hero_pos: str,

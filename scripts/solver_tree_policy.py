@@ -10,7 +10,16 @@ from __future__ import annotations
 from gtow_trainer_url import trainer_gametype_for_spot
 from position_constants import POSITION_ORDERS
 
-_MTT_DEPTHS = (100, 80, 60, 50, 40, 35, 30, 25, 20, 17, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
+AVAILABLE_DEPTHS = (100, 80, 60, 50, 40, 35, 30, 25, 20, 17, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
+
+
+def nearest_mtt_depth(bb: float) -> int:
+    return min(AVAILABLE_DEPTHS, key=lambda depth: abs(depth - bb))
+
+
+def higher_mtt_depths(bb: float) -> list[int]:
+    """Return candidate recovery depths, closest first."""
+    return [depth for depth in reversed(AVAILABLE_DEPTHS) if depth > bb]
 
 
 def select_mtt_analysis_gametype(
@@ -24,7 +33,7 @@ def select_mtt_analysis_gametype(
     """Resolve an MTT spot before replaying its actions in the provider tree."""
     if gametype not in {"MTTGeneral", "MTTMRonlyGeneral"}:
         return gametype
-    snapped = min(_MTT_DEPTHS, key=lambda depth: abs(depth - float(effective_bb)))
+    snapped = nearest_mtt_depth(float(effective_bb))
     if snapped < 8:
         return "MTTGeneral"
     positions = POSITION_ORDERS.get(players_at_table, POSITION_ORDERS[8])

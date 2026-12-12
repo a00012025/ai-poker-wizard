@@ -10,6 +10,7 @@ from solver_tree_policy import select_mtt_analysis_gametype
     (25, "F-F-F-F-F", "BTN", "MTTMRonlyGeneral"),
     (30, "F-F-F-F-F", "BTN", "MTTGeneral"),
     (20, "F-F-F-F-F-F", "SB", "MTTGeneral"),
+    (14, "F-F-F-F-F-F-C", None, "MTTGeneral"),
     (20, "F-F-F-F-F-F-R2", None, "MTTGeneral"),
     (20, "F-F-F-F-F-R2-F", None, "MTTMRonlyGeneral"),
     (7, "F-F-F-F-F", "BTN", "MTTGeneral"),
@@ -26,6 +27,7 @@ def test_other_solver_families_are_preserved():
         assert select_mtt_analysis_gametype(game, 20) == game
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("depth,position,line,expected", [
     (10, "BTN", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
     (20, "SB", "F-F-F-F-F-F-R2-F", "MTTGeneral"),
@@ -57,6 +59,7 @@ def test_live_review_link_uses_the_analysis_tree(
     assert seen == [expected]
 
 
+@pytest.mark.integration
 def test_full_analyzer_uses_no_limp_tree_for_button_at_20bb(monkeypatch):
     import analyze_hand as ah
 
@@ -70,6 +73,7 @@ def test_full_analyzer_uses_no_limp_tree_for_button_at_20bb(monkeypatch):
     assert result["hero_spots"][0]["params"]["gametype"] == "MTTMRonlyGeneral"
 
 
+@pytest.mark.integration
 def test_full_analyzer_switches_tree_for_each_preflop_node(monkeypatch):
     import analyze_hand as ah
 
@@ -88,6 +92,7 @@ def test_full_analyzer_switches_tree_for_each_preflop_node(monkeypatch):
     ]
 
 
+@pytest.mark.integration
 def test_icm_unavailable_uses_no_limp_chipev_without_icm_stacks(monkeypatch):
     import analyze_hand as ah
     import icm_modes
@@ -110,6 +115,7 @@ def test_icm_unavailable_uses_no_limp_chipev_without_icm_stacks(monkeypatch):
     assert "ICM 模式" in result["text_compact"]
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("position,line,expected", [
     ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
     ("BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),

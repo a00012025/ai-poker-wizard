@@ -3,26 +3,17 @@
 
 Pure HTTP calls — no browser needed.
 """
-import os
 import threading
 import time
 
 import requests
 
-# Allow importing gto_token from same directory
-from gto_token import TokenExpiredError
-from gto_credentials import (
-    access_is_expired,
-    invalidate_synced_credentials,
-    reload_synced_credentials_if_changed,
-    request_credentials,
-)
+from solver_tree_policy import AVAILABLE_DEPTHS as AVAILABLE_DEPTHS, nearest_mtt_depth
+from gto_credentials import request_credentials, retry_after_unauthorized
 from gto_cache import get as cache_get, put as cache_put, SENTINEL
 
 API_BASE = "https://api.gtowizard.com"
 ORIGIN = "https://app.gtowizard.com"
-AVAILABLE_DEPTHS = [100, 80, 60, 50, 40, 35, 30, 25, 20, 17, 14, 12, 10, 9,
-                    8, 7, 6, 5, 4, 3, 2, 1]
 AVAILABLE_CASH_DEPTHS = [300, 200, 100, 60, 50, 40, 30, 25, 20]
 _TIMEOUT = 15
 _MAX_RETRIES = 2
@@ -53,129 +44,36 @@ def clear_user_token():
     _thread_local.user_id = None
 
 
-# Per-request token mode: production subprocesses provide GTOW_USER_ID and load
-# the synchronized browser session from DB. GTOW_REFRESH_TOKEN remains only as
-# an explicit legacy CLI/test fallback. Bot requests use thread-local per-user
-# credentials and fail closed if a request forgot them.
-_ENV_TOKEN_USER = -1     # sentinel user id for the env-provided token
-
-
-def _get_token(force_remint: bool = False) -> str:
-    if os.environ.get("POKER_BOT_PROCESS") == "1":
-        raise TokenExpiredError(
-            "Bot solver request 缺少 per-user GTO token；拒絕改用 owner token。"
-        )
-    refresh = os.environ.get("GTOW_REFRESH_TOKEN")
-    if not refresh and not os.environ.get("GTOW_USER_ID"):
-        from gto_owner_token import bootstrap_owner_db_token
-        if not bootstrap_owner_db_token(verbose=False):
-            raise TokenExpiredError(
-                "找不到 owner DB GTO token；請先綁定 owner token，或設定 "
-                "GTOW_REFRESH_TOKEN。"
-            )
-        refresh = os.environ.get("GTOW_REFRESH_TOKEN")
-    return request_credentials(fallback_refresh=refresh).access_token
-
-
-def _ensure_auth():
-    credentials = request_credentials(
-        fallback_refresh=os.environ.get("GTOW_REFRESH_TOKEN"))
-    _session.headers["authorization"] = f"Bearer {credentials.access_token}"
-    if credentials.client_id:
-        _session.headers["gwclientid"] = credentials.client_id
-    else:
-        _session.headers.pop("gwclientid", None)
-
-
 def _get_with_retry(url: str, params: dict, timeout: int = _TIMEOUT) -> requests.Response:
-    """GET with automatic retry on timeout/connection errors.
-
-    Uses per-user token from thread-local if set, otherwise falls back to
-    global session token.
-    """
-    user_token = getattr(_thread_local, "access_token", None)
-    if user_token:
-        headers = {"authorization": f"Bearer {user_token}"}
+    """Use request-local headers so a shared HTTP session never retains an identity."""
+    token = getattr(_thread_local, "access_token", None)
+    scoped = bool(token)
+    if scoped:
+        user_id = getattr(_thread_local, "user_id", None)
         client_id = getattr(_thread_local, "client_id", None)
-        if client_id:
-            headers["gwclientid"] = client_id
     else:
-        _ensure_auth()
-        headers = None  # use session defaults
+        credentials = request_credentials()
+        token, client_id = credentials.access_token, credentials.client_id
+        user_id = credentials.user_id if credentials.user_id != -1 else None
 
     auth_retried = False
     for attempt in range(_MAX_RETRIES + 1):
+        headers = {"authorization": f"Bearer {token}"}
+        if client_id:
+            headers["gwclientid"] = client_id
         try:
-            response = _session.get(
-                url, params=params, timeout=timeout, headers=headers)
-            if response.status_code == 401 and not auth_retried:
-                token = (
-                    user_token
-                    or _session.headers.get(
-                        "authorization", "").removeprefix("Bearer ")
-                )
-                credential_user = (
-                    getattr(_thread_local, "user_id", None)
-                    if user_token
-                    else os.environ.get("GTOW_USER_ID")
-                )
-                if access_is_expired(token):
-                    auth_retried = True
-                    if credential_user is not None:
-                        invalidate_synced_credentials(int(credential_user))
-                    if user_token:
-                        if credential_user is None:
-                            return response
-                        replacement = request_credentials(
-                            user_id=int(credential_user)
-                        )
-                        user_token = replacement.access_token
-                        set_user_token(
-                            replacement.access_token,
-                            replacement.client_id,
-                            int(credential_user),
-                        )
-                        headers = {
-                            "authorization":
-                                f"Bearer {replacement.access_token}"
-                        }
-                        if replacement.client_id:
-                            headers["gwclientid"] = replacement.client_id
-                        continue
-                    _ensure_auth()
-                    continue
-                if credential_user is not None:
-                    replacement = reload_synced_credentials_if_changed(
-                        int(credential_user),
-                        token,
-                    )
-                    if replacement:
-                        auth_retried = True
-                        if user_token:
-                            user_token = replacement.access_token
-                            set_user_token(
-                                replacement.access_token,
-                                replacement.client_id,
-                                int(credential_user),
-                            )
-                            headers = {
-                                "authorization":
-                                    f"Bearer {replacement.access_token}"
-                            }
-                            if replacement.client_id:
-                                headers["gwclientid"] = replacement.client_id
-                        else:
-                            _session.headers["authorization"] = (
-                                f"Bearer {replacement.access_token}"
-                            )
-                            if replacement.client_id:
-                                _session.headers["gwclientid"] = (
-                                    replacement.client_id
-                                )
-                            else:
-                                _session.headers.pop("gwclientid", None)
-                        continue
-            return response
+            response = _session.get(url, params=params, timeout=timeout, headers=headers)
+            if response.status_code != 401 or auth_retried or attempt == _MAX_RETRIES:
+                return response
+            if scoped and user_id is None:
+                return response
+            if not retry_after_unauthorized(user_id, token):
+                return response
+            auth_retried = True
+            credentials = request_credentials(user_id=user_id)
+            token, client_id = credentials.access_token, credentials.client_id
+            if scoped:
+                set_user_token(token, client_id, user_id)
         except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
             if attempt == _MAX_RETRIES:
                 raise
@@ -184,8 +82,7 @@ def _get_with_retry(url: str, params: dict, timeout: int = _TIMEOUT) -> requests
 
 def nearest_depth(bb: float) -> float:
     """Find the nearest available depth and return as depth.125 format."""
-    best = min(AVAILABLE_DEPTHS, key=lambda d: abs(d - bb))
-    return best + 0.125
+    return nearest_mtt_depth(bb) + 0.125
 
 
 def nearest_cash_depth(bb: float) -> float:

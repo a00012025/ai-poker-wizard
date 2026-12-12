@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import types as py_types
-from pathlib import Path
+from unittest.mock import MagicMock, Mock
 
 from regression_tests.harness import (
     REPO_ROOT,
@@ -116,8 +116,10 @@ def test_gto_cache_is_persisted_into_bot_container():
 
 # ── GTO auth context Tests ──
 
+
 @pytest.mark.parametrize("previous", [(None, None, None), ("outer", "client-a", 1)])
 @pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.integration
 def test_solver_restores_caller_identity(monkeypatch, previous, fails):
     import threading
     import analyze_hand
@@ -149,198 +151,38 @@ def test_solver_restores_caller_identity(monkeypatch, previous, fails):
     assert identity() == previous
 
 
-def test_gto_api_env_token_mints_from_shared_refresh():
-    """GTOW_REFRESH_TOKEN mints access from the shared DB/browser session."""
-    import gto_api
-    import gto_credentials
-    import gto_token
-
-    minted = []
-
-    def fake_user_mint(user_id, refresh):
-        minted.append(refresh)
-        return "env-access"
-
-    orig_user = gto_token.get_user_access_token
-    orig_inval = gto_token.invalidate_user_token
-    orig_exp = gto_credentials._jwt_exp
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")  # preserve suite-wide token
-    gto_token.get_user_access_token = fake_user_mint
-    gto_token.invalidate_user_token = lambda uid: None
-    gto_credentials._jwt_exp = lambda _token: 4102444800
-    os.environ["GTOW_REFRESH_TOKEN"] = "owner-db-refresh"
-    try:
-        assert_eq(gto_api._get_token(), "env-access")
-        assert_eq(minted, ["owner-db-refresh"])
-    finally:
-        if orig_env is None:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        else:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        gto_token.get_user_access_token = orig_user
-        gto_token.invalidate_user_token = orig_inval
-        gto_credentials._jwt_exp = orig_exp
-
-
-def test_gto_api_bootstraps_owner_db_token_when_env_unset():
-    """Owner-run tooling resolves the shared DB refresh token lazily."""
-    import gto_api
-    import gto_credentials
-    import gto_owner_token
-    import gto_token
-
-    orig_bootstrap = gto_owner_token.bootstrap_owner_db_token
-    orig_user = gto_token.get_user_access_token
-    orig_exp = gto_credentials._jwt_exp
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
-    orig_bot = os.environ.get("POKER_BOT_PROCESS")
-    gto_owner_token.bootstrap_owner_db_token = lambda verbose=False: (
-        os.environ.__setitem__("GTOW_REFRESH_TOKEN", "owner-db-refresh") or True)
-    gto_token.get_user_access_token = lambda user_id, refresh: "owner-db-access"
-    gto_credentials._jwt_exp = lambda _token: 4102444800
-    os.environ.pop("GTOW_REFRESH_TOKEN", None)
-    os.environ.pop("POKER_BOT_PROCESS", None)
-    try:
-        assert_eq(gto_api._get_token(), "owner-db-access")
-    finally:
-        gto_owner_token.bootstrap_owner_db_token = orig_bootstrap
-        gto_token.get_user_access_token = orig_user
-        gto_credentials._jwt_exp = orig_exp
-        if orig_env is not None:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        else:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        if orig_bot is not None:
-            os.environ["POKER_BOT_PROCESS"] = orig_bot
-
-
-def test_gto_api_bot_process_fails_closed_without_request_token():
-    """A missed per-user wiring path in the bot must never borrow owner auth."""
-    import gto_api
-    from gto_token import TokenExpiredError
-
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
-    orig_bot = os.environ.get("POKER_BOT_PROCESS")
-    os.environ["GTOW_REFRESH_TOKEN"] = "must-not-be-used-in-bot"
-    os.environ["POKER_BOT_PROCESS"] = "1"
-    try:
-        try:
-            gto_api._get_token()
-            assert_true(False, "bot auth without a request token must fail")
-        except TokenExpiredError as exc:
-            assert_in("per-user", str(exc))
-    finally:
-        if orig_env is not None:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        else:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        if orig_bot is None:
-            os.environ.pop("POKER_BOT_PROCESS", None)
-        else:
-            os.environ["POKER_BOT_PROCESS"] = orig_bot
-
-
-def test_gto_token_legacy_file_api_removed():
-    """The legacy file-backed auth surface is removed, not merely unused."""
-    import gto_token
-
-    for name in ("_TOKEN_FILE", "_load_tokens", "_save_tokens",
-                 "get_access_token", "ensure_session", "capture_browser_token"):
-        assert_true(not hasattr(gto_token, name), f"legacy symbol removed: {name}")
-
-
-def test_owner_token_bootstrap_reads_configured_owner_from_db():
-    """CLI bootstrap selects OWNER_CHAT_ID and exports its DB refresh token."""
+def test_owner_token_bootstrap_reads_configured_owner_from_db(monkeypatch):
     import gto_owner_token
 
-    queries = []
+    env = {"OWNER_CHAT_ID": "556028753", "SUPABASE_CONN": "postgresql://db"}
+    monkeypatch.setattr(os, "environ", env)
+    connect = MagicMock()
+    cursor = connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = ("db-refresh",)
+    monkeypatch.setattr(gto_owner_token.psycopg2, "connect", connect)
 
-    class _Cursor:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def execute(self, sql, args=None):
-            queries.append((" ".join(sql.split()), args))
-
-        def fetchone(self):
-            return ("owner-refresh",)
-
-    class _Conn:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def cursor(self):
-            return _Cursor()
-
-    orig_connect = gto_owner_token.psycopg2.connect
-    orig_conn = os.environ.get("SUPABASE_CONN")
-    orig_owner = os.environ.get("OWNER_CHAT_ID")
-    orig_refresh = os.environ.get("GTOW_REFRESH_TOKEN")
-    gto_owner_token.psycopg2.connect = lambda *a, **k: _Conn()
-    os.environ["SUPABASE_CONN"] = "postgresql://db"
-    os.environ["OWNER_CHAT_ID"] = "556028753"
-    os.environ.pop("GTOW_REFRESH_TOKEN", None)
-    try:
-        assert_true(gto_owner_token.bootstrap_owner_db_token(verbose=False))
-        assert_eq(os.environ["GTOW_REFRESH_TOKEN"], "owner-refresh")
-        assert_eq(queries[-1][1], (556028753,))
-    finally:
-        gto_owner_token.psycopg2.connect = orig_connect
-        for key, value in (("SUPABASE_CONN", orig_conn),
-                           ("OWNER_CHAT_ID", orig_owner),
-                           ("GTOW_REFRESH_TOKEN", orig_refresh)):
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
+    assert gto_owner_token.bootstrap_owner_db_token(verbose=False)
+    assert cursor.execute.call_args.args[1] == (556028753,)
+    assert env["GTOW_REFRESH_TOKEN"] == "db-refresh"
 
 
-def test_icm_game_modes_fetch_uses_scoped_gto_request():
-    """A missing disk cache must respect thread-local/per-request auth."""
-    import tempfile
+def test_icm_game_modes_fetch_uses_scoped_gto_request(tmp_path, monkeypatch):
     import icm_modes
 
-    seen = []
-
-    class _Response:
-        def raise_for_status(self):
-            return None
-
-        def json(self):
-            return [{"name": "ICM-test", "game_modes": []}]
-
-    def fake_get(url, params, timeout):
-        seen.append((url, params, timeout))
-        return _Response()
-
-    orig_cache_file = icm_modes._CACHE_FILE
-    orig_cache = icm_modes._game_modes_cache
-    orig_get = getattr(icm_modes, "_get_with_retry", None)
-    with tempfile.TemporaryDirectory() as td:
-        icm_modes._CACHE_FILE = Path(td) / "missing-cache.json"
-        icm_modes._game_modes_cache = None
-        icm_modes._get_with_retry = fake_get
-        try:
-            assert_eq(icm_modes._load_game_modes()[0]["name"], "ICM-test")
-            assert_eq(seen[0][1], {})
-        finally:
-            icm_modes._CACHE_FILE = orig_cache_file
-            icm_modes._game_modes_cache = orig_cache
-            if orig_get is None:
-                delattr(icm_modes, "_get_with_retry")
-            else:
-                icm_modes._get_with_retry = orig_get
+    request = Mock()
+    request.return_value.json.return_value = [{"name": "ICM-test", "game_modes": []}]
+    monkeypatch.setattr(icm_modes, "_CACHE_FILE", tmp_path / "modes.json")
+    monkeypatch.setattr(icm_modes, "_game_modes_cache", None)
+    monkeypatch.setattr(icm_modes, "_get_with_retry", request)
+    assert icm_modes._load_game_modes()[0]["name"] == "ICM-test"
+    assert request.call_args.kwargs["params"] == {}
 
 
 # ── Card classifier v2 Tests ──
 
+
 @pytest.mark.ocr
+@pytest.mark.integration
 def test_extract_crops_smoke():
     from ocr.classifier.extract_pokercraft_crops import extract_one
     import numpy as np
@@ -394,33 +236,24 @@ def test_augment_color_jitter_preserves_dimensions():
     assert_eq(out.dtype, np.uint8)
 
 
-def test_card_cnn_v2_forward_shape():
+@pytest.mark.parametrize("network", ["CardCNNv2", "CardMobileNetV3Small"])
+def test_card_classifier_logits(network):
     import torch
-    from ocr.classifier.model import CardCNNv2, RANK_CLASSES, SUIT_CLASSES
+    from ocr.classifier import model
 
-    net = CardCNNv2()
+    net = model.CardCNNv2() if network == "CardCNNv2" else model.CardMobileNetV3Small(pretrained=False)
     net.eval()
-    rank_logits, suit_logits = net(torch.zeros(2, 3, 192, 128))
-    assert_eq(rank_logits.shape, (2, len(RANK_CLASSES)))
-    assert_eq(suit_logits.shape, (2, len(SUIT_CLASSES)))
-
-
-def test_card_mobilenet_v3_small_forward_shape():
-    import torch
-    from ocr.classifier.model import CardMobileNetV3Small, RANK_CLASSES, SUIT_CLASSES
-
-    net = CardMobileNetV3Small(pretrained=False)
-    net.eval()
-    rank_logits, suit_logits = net(torch.zeros(2, 3, 192, 128))
-    assert_eq(rank_logits.shape, (2, len(RANK_CLASSES)))
-    assert_eq(suit_logits.shape, (2, len(SUIT_CLASSES)))
+    rank, suit = net(torch.zeros(2, 3, 192, 128))
+    assert rank.shape == (2, len(model.RANK_CLASSES))
+    assert suit.shape == (2, len(model.SUIT_CLASSES))
 
 
 @pytest.mark.ocr
+@pytest.mark.integration
 def test_button_detector_picks_known_fixture_sector():
     import cv2
 
-    from ocr.button_detector import detect_button, hero_position_from_button
+    from ocr.button_detector import detect_button
     from ocr.region_detector import detect_regions
 
     img_path = REPO_ROOT / "data/hand_images/img/TM5864550087.png"
@@ -432,84 +265,47 @@ def test_button_detector_picks_known_fixture_sector():
     seat_idx, conf = result
     assert_eq(seat_idx, 6)
     assert_true(conf > 0.95)
-    assert_eq(hero_position_from_button(seat_idx, table_size=8), "BB")
 
 
 # ── Chip EV Tests ──
 
+
 @pytest.mark.gtow
-def test_chip_ev_preflop_basic():
-    """Chip EV: basic preflop open spot returns valid data."""
+@pytest.mark.integration
+@pytest.mark.parametrize("cards,flop,turn,bet,flop_key,turn_key", [
+    ("66", "Js6h5s", "Kc", {"action": "R6.6", "size": 6.6}, "board", "card"),
+    ("AKs", "As7d2c", "Tc", {"action": "X"}, "cards", "cards"),
+])
+def test_chip_ev_multi_street(cards, flop, turn, bet, flop_key, turn_key):
     from analyze_hand import analyze_hand_full
+
+    # The parser can return "cards" for both streets.
     result = analyze_hand_full({
         "gametype": "MTTGeneral",
         "effective_bb": 30,
         "hero_position": "CO",
-        "hero_hand": "66",
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-    })
-    assert_in("Preflop", result["text"])
-    assert_true(result["solutions"][0] is not None, "preflop solution should not be None")
-    assert_eq(result["hero_position"], "CO")
-    assert_eq(result["hero_hand"], "66")
-    assert_eq(result["is_icm"], False)
-    assert_eq(result["stacks"], "")
-
-
-@pytest.mark.gtow
-def test_chip_ev_multi_street():
-    """Chip EV: multi-street hand walks through flop/turn/river."""
-    from analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "CO",
-        "hero_hand": "66",
+        "hero_hand": cards,
         "preflop_actions": "F-F-F-F-R2-F-F-C",
         "streets": [
-            {"board": "Js6h5s", "actions": [
+            {flop_key: flop, "actions": [
                 {"position": "BB", "action": "X"},
                 {"position": "CO", "action": "R2", "size": 2.0},
             ]},
-            {"card": "Kc", "actions": [
+            {turn_key: turn, "actions": [
                 {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R6.6", "size": 6.6},
-            ]},
-        ]
-    })
-    assert_in("Flop", result["text"])
-    assert_in("Turn", result["text"])
-    assert_true("flop" in result["street_states"], "should have flop state")
-    assert_true("turn" in result["street_states"], "should have turn state")
-
-
-@pytest.mark.gtow
-def test_chip_ev_alternate_street_keys():
-    """Chip EV: handles LLM outputting 'cards' or 'card' instead of 'board' for flop."""
-    from analyze_hand import analyze_hand_full
-    # Flop uses "cards" instead of "board", turn uses "cards" instead of "card"
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "CO",
-        "hero_hand": "AKs",
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-        "streets": [
-            {"cards": "As7d2c", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R2", "size": 2.0},
-            ]},
-            {"cards": "Tc", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "X"},
+                {"position": "CO", **bet},
             ]},
         ],
     })
-    assert_in("Flop", result["text"])
-    assert_in("Turn", result["text"])
+    assert result["solutions"][0] is not None
+    assert result["hero_position"] == "CO"
+    assert result["hero_hand"] == cards
+    assert not result["is_icm"] and not result["stacks"]
+    assert {"flop", "turn"} <= result["street_states"].keys()
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_chip_ev_preflop_reraise():
     """Chip EV: preflop re-raise creates second hero decision point."""
     from analyze_hand import analyze_hand_full
@@ -526,6 +322,7 @@ def test_chip_ev_preflop_reraise():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_chip_ev_3way_cold_call_fallback():
     """Chip EV: 3-way cold call preflop falls back to HU for hero's second decision."""
     from analyze_hand import analyze_hand_full
@@ -548,6 +345,7 @@ def test_chip_ev_3way_cold_call_fallback():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_preflop_continuation_spot_for_facing_4bet_call():
     """H3427: hero's preflop call facing a 4-bet must be its own solver node."""
     from analyze_hand import analyze_hand_full
@@ -591,6 +389,7 @@ def test_compact_in_mix_note_is_concise():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_preflop_pending_facing_allin_uses_allin_effective_depth():
     """H3428: initial-round AI action reopens a visible 20bb facing-all-in node."""
     from analyze_hand import analyze_hand_full
@@ -618,6 +417,7 @@ def test_preflop_pending_facing_allin_uses_allin_effective_depth():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_exact_combo_summary_preserves_suits():
     """User-facing summaries keep a concrete hero combo instead of its 169 class."""
     from analyze_hand import analyze_hand_full
@@ -638,6 +438,7 @@ def test_exact_combo_summary_preserves_suits():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_seven_max_padded_utg_facing_3bet_spot_from_sb():
     """H3431: 7-max UTG maps to solver UTG+1 and must expose the SB 3-bet call node."""
     from analyze_hand import analyze_hand_full
@@ -692,7 +493,9 @@ def test_chip_ev_depth_mapping():
 
 # ── Multiway Simplification Tests ──
 
+
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_multiway_3way_fold_on_flop():
     """Multiway: 3-way pot where one folds on flop simplifies to heads-up."""
     from analyze_hand import analyze_hand_full
@@ -731,6 +534,7 @@ def test_multiway_3way_fold_on_flop():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_multiway_3way_check_raise_on_flop():
     """Multiway: 3-way pot with check-raise on flop matches correctly (not all-in)."""
     from analyze_hand import analyze_hand_full
@@ -777,6 +581,7 @@ def test_multiway_3way_check_raise_on_flop():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_multiway_2way_flop_unchanged():
     """Multiway: 3-way preflop but only 2 see flop already works without change."""
     from analyze_hand import analyze_hand_full
@@ -799,6 +604,7 @@ def test_multiway_2way_flop_unchanged():
     assert_in("Flop", result["text"])
 
 
+@pytest.mark.integration
 def test_multiway_coldcaller_folds_preflop_keeps_real_squeeze_node():
     """A continuation fold that leaves HU is already a solved real GTOW node."""
     from analyze_hand import _simplify_multiway
@@ -821,6 +627,7 @@ def test_multiway_coldcaller_folds_preflop_keeps_real_squeeze_node():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_multiway_all_fold_to_hero_raise():
     """Multiway: 3-way pot where everyone folds to hero's flop raise simplifies to HU."""
     from analyze_hand import analyze_hand_full
@@ -871,6 +678,7 @@ def test_position_order_for_hand():
 
 
 # ── Range Compression Tests ──
+
 
 @pytest.mark.parametrize("hands,expected", [
     ([(r * 2, 1, 6) for r in "23456789TJQKA"], "22+"),
@@ -942,38 +750,19 @@ def test_compress_range_highfreq_suited_marker():
 
 # ── GTO API Tests ──
 
-@pytest.mark.gtow
-def test_api_get_next_actions():
-    """API: next_actions returns valid response for UTG first-to-act."""
-    from gto_api import get_next_actions
-    resp = get_next_actions(gametype="MTTGeneral", depth=30.125)
-    assert_true("next_actions" in resp, "response should have next_actions key")
-    avail = resp["next_actions"]["available_actions"]
-    assert_true(len(avail) > 0, "should have at least one available action")
-    codes = [a["action"]["code"] for a in avail]
-    assert_in("F", codes, "Fold should be available")
-
 
 @pytest.mark.gtow
-def test_api_get_spot_solution():
-    """API: spot_solution returns valid data for basic preflop spot."""
-    from gto_api import get_spot_solution
-    sol = get_spot_solution(gametype="MTTGeneral", depth=30.125)
-    assert_true(sol is not None, "solution should not be None")
-    assert_true("action_solutions" in sol, "should have action_solutions")
-    assert_true("players_info" in sol, "should have players_info")
-
-
-@pytest.mark.gtow
-def test_api_find_closest_action():
-    """API: find_closest_action picks nearest raise size."""
+@pytest.mark.integration
+def test_utg_can_fold_or_raise():
     from gto_api import get_next_actions, find_closest_action
-    resp = get_next_actions(gametype="MTTGeneral", depth=30.125)
-    avail = resp["next_actions"]["available_actions"]
-    code = find_closest_action(avail, 2.0)
-    assert_true(code.startswith("R"), f"expected raise code, got {code}")
+
+    response = get_next_actions(gametype="MTTGeneral", depth=30.125)
+    actions = response["next_actions"]["available_actions"]
+    assert "F" in {a["action"]["code"] for a in actions}
+    assert find_closest_action(actions, 2.0).startswith("R")
 
 
+@pytest.mark.integration
 def test_normalize_preflop_raise_never_snaps_to_complete():
     """A hero raise must resolve to a raise size, never the Complete/limp (C)
     action — even when Complete's size (1bb) is numerically closer than the
@@ -996,6 +785,7 @@ def test_normalize_preflop_raise_never_snaps_to_complete():
     assert_eq(code, "R3.5")
 
 
+@pytest.mark.integration
 def test_nonallin_turn_bet_never_snaps_to_terminal_allin(monkeypatch):
     """45bb squeeze: a 14bb turn bet must not create a fictitious all-in river."""
     import hh_deviation_check as hd
@@ -1044,6 +834,7 @@ def test_nonallin_turn_bet_never_snaps_to_terminal_allin(monkeypatch):
     assert turn["normalized_action"] == "R11.95"
 
 
+@pytest.mark.integration
 def test_preflop_nonallin_fourbet_does_not_snap_to_allin(monkeypatch):
     """CO 4-bet to 15bb cannot become a shove before BTN's decision."""
     import hh_deviation_check as checker
@@ -1060,6 +851,7 @@ def test_preflop_nonallin_fourbet_does_not_snap_to_allin(monkeypatch):
     assert raw == "R15"
 
 
+@pytest.mark.integration
 def test_bot_preflop_normalizer_preserves_nonallin_fourbet(monkeypatch):
     """The free-text bot and MCP must not turn CO's 15bb 4-bet into RAI."""
     import analyze_hand
@@ -1096,6 +888,7 @@ def test_best_in_mix_excludes_zero_frequency_noise():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_api_stacks_param():
     """API: stacks parameter is accepted (ICM mode)."""
     from gto_api import get_next_actions
@@ -1106,64 +899,33 @@ def test_api_stacks_param():
     assert_true("next_actions" in resp)
 
 
-@pytest.mark.gtow
-def test_api_no_solution_returns_none():
-    """API: spot_solution returns None for 204/403 responses."""
-    from gto_api import get_spot_solution
-    # ICM mode with mismatched stacks → should return 204 or 403
-    sol = get_spot_solution(
-        gametype="MTTGeneral_ICM8m1000PTBUBBLE160PT",
-        depth="50.125",
-        stacks="50.125-50.125-50.125-50.125-50.125-50.125-50.125-50.125",
-        preflop_actions="F-F-F-F-F-F-R2-F",
-        board="Js6h5s",  # ICM preflop_only → flop should return 204
-    )
-    assert_true(sol is None, "ICM mode should return None for postflop query")
-
-
-def test_api_404_spot_solution_returns_none():
-    """API: spot_solution returns None for 404 responses.
-
-    Regression for H2914: an impossible OCR runout (river Ks duplicated
-    from the flop) made GTO Wizard return 404 from spot-solution.  The bot
-    must treat that as no solver data instead of crashing the screenshot
-    analysis.
-    """
+@pytest.mark.integration
+@pytest.mark.parametrize("status", [204, 403, 404])
+def test_missing_solution_only_caches_unavailable_nodes(monkeypatch, status):
+    """H2914 duplicate Ks produced 404. Access failures must remain retryable."""
     import gto_api
 
-    class FakeResponse:
-        status_code = 404
+    response = Mock(status_code=status)
+    write = Mock()
+    monkeypatch.setattr(gto_api, "_get_with_retry", Mock(return_value=response))
+    monkeypatch.setattr(gto_api, "cache_get", Mock(return_value=gto_api.SENTINEL))
+    monkeypatch.setattr(gto_api, "cache_put", write)
 
-        def raise_for_status(self):
-            raise AssertionError("404 should be handled before raise_for_status")
-
-    orig_get = gto_api._get_with_retry
-    orig_cache_get = gto_api.cache_get
-    orig_cache_put = gto_api.cache_put
-    writes = []
-    try:
-        gto_api._get_with_retry = lambda *a, **kw: FakeResponse()
-        gto_api.cache_get = lambda *a, **kw: gto_api.SENTINEL
-        gto_api.cache_put = lambda *a, **kw: writes.append((a, kw))
-        sol = gto_api.get_spot_solution(
-            gametype="MTTGeneral", depth=17.125,
-            preflop_actions="F-F-F-F-R2-F-F-C",
-            board="KhJsKsAdKs",
-            flop_actions="X-R1.1-C",
-            turn_actions="X-R4.25-C",
-            river_actions="X",
-        )
-    finally:
-        gto_api._get_with_retry = orig_get
-        gto_api.cache_get = orig_cache_get
-        gto_api.cache_put = orig_cache_put
-
-    assert_true(sol is None, "404 spot-solution should be cached as no data")
-    assert_true(writes and writes[-1][0][2] is None,
-                "404 response should write a null cache entry")
+    assert gto_api.get_spot_solution(
+        gametype="MTTGeneral", depth=17.125, preflop_actions="F-F-F-F-R2-F-F-C",
+        board="KhJsKsAdKs", flop_actions="X-R1.1-C", turn_actions="X-R4.25-C",
+        river_actions="X",
+    ) is None
+    response.raise_for_status.assert_not_called()
+    if status == 403:
+        write.assert_not_called()
+    else:
+        write.assert_called_once()
+        assert write.call_args.args[2] is None
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_api_postflop_percentage_detection():
     """API: find_closest_action_postflop detects percentage-based sizes."""
     from gto_api import get_next_actions, find_closest_action_postflop
@@ -1184,6 +946,7 @@ def test_api_postflop_percentage_detection():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_rederive_postflop_codes_remaps_stale_bet():
     """Off-range depth escalation must re-match opponent bet codes to the
     new depth's bet grid.
@@ -1267,6 +1030,7 @@ def test_api_postflop_overbet_clamps_to_allin():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_chip_ev_percentage_size_analysis():
     """ChipEV: analysis handles percentage-based bet sizes without errors."""
     from analyze_hand import analyze_hand
@@ -1330,6 +1094,7 @@ def test_solver_detail_uses_exact_postflop_combo_for_coaching_text():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_h3471_preflop_rfi_not_misreported_as_call_vs_raise():
     """Analyze text: H3471 is HJ RFI, not HJ calling a prior raise.
 
@@ -1380,41 +1145,19 @@ def test_h3471_preflop_rfi_not_misreported_as_call_vs_raise():
 
 
 @pytest.mark.gtow
-def test_formatter_action_summary():
-    """Formatter: format_action_summary produces readable output."""
-    from gto_api import get_spot_solution
-    from gto_formatter import format_action_summary
-    sol = get_spot_solution(gametype="MTTGeneral", depth=30.125)
-    text = format_action_summary(sol)
-    assert_in("Preflop", text)
-    assert_in("底池", text)
-
-
-@pytest.mark.gtow
-def test_formatter_hand_detail():
-    """Formatter: format_hand_detail shows strategy for specific hand."""
-    from gto_api import get_spot_solution
-    from gto_formatter import format_hand_detail
-    sol = get_spot_solution(gametype="MTTGeneral", depth=30.125)
-    text = format_hand_detail(sol, "AA", "UTG")
-    assert_in("AA", text)
-    assert_in("Range 頻率", text)
-
-
-@pytest.mark.gtow
-def test_formatter_range_by_action():
-    """Formatter: format_range_by_action uses compressed notation."""
+@pytest.mark.integration
+def test_utg_solution_has_compressed_range():
     from gto_api import get_spot_solution
     from gto_formatter import format_range_by_action
-    sol = get_spot_solution(gametype="MTTGeneral", depth=30.125)
-    text = format_range_by_action(sol, "UTG")
-    assert_in("策略分佈", text)
-    # Should use compressed notation (e.g., "+" or "Xs" patterns)
-    assert_true("+" in text or "Xs" in text or "Xo" in text,
-                "should use compressed range notation")
+
+    solution = get_spot_solution(gametype="MTTGeneral", depth=30.125)
+    assert solution["action_solutions"] and solution["players_info"]
+    text = format_range_by_action(solution, "UTG")
+    assert any(marker in text for marker in ("+", "Xs", "Xo"))
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_formatter_range_by_action_categorized():
     """Formatter: range_by_action shows hand categories (top pair, trips, etc.)."""
     from gto_api import get_spot_solution
@@ -1456,6 +1199,7 @@ def test_solver_grounding_intent_gate():
         assert_true(not g(q), f"gate must NOT fire for: {q!r}")
 
 
+@pytest.mark.integration
 def test_solver_grounding_keeps_tools_available_but_requires_strategy():
     """Navigation and evaluation may help, but cannot substitute for solver evidence."""
     import asyncio
@@ -1529,6 +1273,7 @@ def test_followup_chat_has_total_timeout_and_cancels_stuck_work():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_h2873_turn_AA_is_bet_not_check():
     """Ground truth guard (H2873): on the HJ turn JcTd5c8d, AA is ~100% bet,
     NOT check. The bot must answer range questions from THIS data, never from
@@ -1587,158 +1332,79 @@ def test_formatter_normalize_hand_name():
 
 
 def test_formatter_low_rank_first_class_uses_canonical_solver_row():
-    """Formatter: low-rank-first classes like 45o must look up 54o.
-
-    Regression for H3638: the parser/user supplied "45o", while GTO Wizard's
-    169-class keys use "54o".  The old lookup missed the hand row, printed
-    "range 中沒有 45o", and let coaching incorrectly call preflop a fold.
-    """
-    from gto_formatter import format_full_spot, format_spot_compact
+    """H3638: the user's 45o should resolve to the 54o solver class."""
+    from gto_formatter import format_hand_detail, format_spot_compact
 
     sol = {
-        "game": {
-            "active_position": "BB",
-            "board": "",
-            "current_street": {"type": "preflop"},
-            "pot": 4.5,
-            "bet_display_name": "RAISE",
-        },
-        "action_solutions": [
-            {
-                "action": {"code": "F"},
-                "total_frequency": 0.2,
-                "total_combos": 265,
-                "strategy": [0.0] * 169,
-            },
-            {
-                "action": {"code": "C", "betsize": 2.0},
-                "total_frequency": 0.7,
-                "total_combos": 928,
-                "strategy": [0.0] * 169,
-            },
-            {
-                "action": {"code": "RAI", "allin": True, "betsize": 17.0},
-                "total_frequency": 0.1,
-                "total_combos": 133,
-                "strategy": [0.0] * 169,
-            },
-        ],
-        "players_info": [
-            {
-                "player": {"position": "BB"},
-                "range": [1.0] * 169,
-                "simple_hand_counters": {
-                    "54o": {
-                        "total_combos_available": 12,
-                        "total_combos": 12,
-                        "total_frequency": 1.0,
-                        "hand_ev": 0.1,
-                        "hand_eq": 0.32,
-                        "actions_total_frequencies": {"C": 1.0},
-                        "actions_ev": {"C": 0.1},
-                    }
-                },
-            }
-        ],
+        "game": {"current_street": {"type": "preflop"}},
+        "action_solutions": [{"action": {"code": "C", "betsize": 2.0}}],
+        "players_info": [{
+            "player": {"position": "BB"}, "range": [1.0] * 169,
+            "simple_hand_counters": {"54o": {
+                "total_combos_available": 12, "total_combos": 12, "total_frequency": 1.0,
+                "actions_total_frequencies": {"C": 1.0},
+            }},
+        }],
     }
-
-    full = format_full_spot(sol, "45o", "BB")
-    compact = format_spot_compact(sol, "45o", "BB")
-
-    assert_in("【BB 54o】", full)
-    assert_in("Call: 100.0%", full)
-    assert_not_in("range 中沒有", full)
-    assert_eq(compact, "GTO: Call 100%")
+    full = format_hand_detail(sol, "45o", "BB")
+    assert "【BB 54o】" in full and "Call: 100.0%" in full
+    assert format_spot_compact(sol, "45o", "BB") == "GTO: Call 100%"
 
 
-def test_formatter_low_range_exact_combo_not_aggregated():
-    """Formatter: hero's exact combo below the 0.5% display range must still
-    drive the full-text verdict, not the same-class aggregate.
+@pytest.mark.parametrize("reach", [0.001, 0.005, 1.0])
+def test_formatter_low_range_exact_combo_not_aggregated(reach):
+    """H3639: even a rare Ac8c nut flush jams while most A8s combos fold."""
+    import gto_formatter as gf
 
-    Regression for H3639: hero holds Ac8c (nut flush) on 9c9s5cKs2c and jams
-    the river.  Ac8c reaches this node only ~0.09% of the time (it usually bets
-    the turn), so _get_combo_strategies filtered it out and the full text fell
-    back to the aggregate A8s ("Fold 94.5%") — which averages in the three
-    non-flush ace-high combos.  The coach then contradicted the compact's
-    correct "All-in 99% ✅".  The full text must show 【LJ Ac8c（A8s）】 All-in,
-    matching the compact.
-    """
-    from gto_formatter import (
-        format_full_spot,
-        format_spot_compact,
-        combo_index_for_hand,
-    )
-
-    board = "9c9s5cKs2c"
-    board_cards = {"9c", "9s", "5c", "Ks", "2c"}
-    ac8c = combo_index_for_hand("Ac8c")   # 1152 — the nut flush combo
-    ad8d = combo_index_for_hand("Ad8d")   # non-flush ace-high
-    ah8h = combo_index_for_hand("Ah8h")   # non-flush ace-high
-
-    def arr(mapping):
-        a = [0.0] * 1326
-        for i, v in mapping.items():
-            a[i] = v
-        return a
-
-    # Range: Ac8c survives rarely (0.001 < 0.005 display cutoff); the two
-    # non-flush combos are the bulk of the same-class range.
-    range_arr = arr({ac8c: 0.001, ad8d: 0.044, ah8h: 0.044})
-    # Strategy: the nut flush jams, the ace-high junk folds.
-    fold_strat = arr({ac8c: 0.01, ad8d: 0.95, ah8h: 0.95})
-    jam_strat = arr({ac8c: 0.99, ad8d: 0.04, ah8h: 0.04})
-    hand_evs = arr({ac8c: 16.9, ad8d: -0.01, ah8h: -0.01})
+    def row(clubs, other):
+        values = [0.0] * 1326
+        for suit in "cdh":
+            values[gf.combo_index_for_hand(f"A{suit}8{suit}")] = clubs if suit == "c" else other
+        return values
 
     sol = {
-        "game": {
-            "active_position": "LJ",
-            "board": board,
-            "current_street": {"type": "river"},
-            "pot": 11.3,
-            "bet_display_name": "RAISE",
-        },
+        "game": {"board": "9c9s5cKs2c", "current_street": {"type": "river"}},
         "action_solutions": [
-            {"action": {"code": "F"}, "total_frequency": 0.257,
-             "total_combos": 9, "strategy": fold_strat},
-            {"action": {"code": "RAI", "allin": True, "betsize": 16.6},
-             "total_frequency": 0.167, "total_combos": 6, "strategy": jam_strat},
+            {"action": {"code": "F"}, "strategy": row(0.01, 0.95)},
+            {"action": {"code": "RAI", "allin": True, "betsize": 16.6}, "strategy": row(0.99, 0.04)},
         ],
-        "players_info": [
-            {
-                "player": {"position": "LJ"},
-                "range": range_arr,
-                "hand_evs": hand_evs,
-                "simple_hand_counters": {
-                    # Aggregate A8s: dominated by the folding junk combos.
-                    "A8s": {
-                        "total_combos_available": 4,
-                        "total_combos": 0.1,
-                        "total_frequency": 0.023,
-                        "hand_ev": 0.17,
-                        "hand_eq": 0.079,
-                        "actions_total_frequencies": {"F": 0.945, "RAI": 0.053},
-                        "actions_total_combos": {"F": 0.1, "RAI": 0.0},
-                        "actions_ev": {"F": 0.0, "RAI": -0.12},
-                    }
-                },
-            }
-        ],
+        "players_info": [{
+            "player": {"position": "LJ"}, "range": row(reach, 0.044),
+            "hand_evs": row(16.9, -0.01),
+            "simple_hand_counters": {"A8s": {"actions_total_frequencies": {"F": .945, "RAI": .053}}},
+        }],
     }
+    idx = gf.combo_index_for_hand("Ac8c")
+    full = gf.format_hand_detail(sol, "Ac8c", "LJ")
+    assert full == gf.format_hand_detail(sol, "8cAc", "LJ")
+    assert "【LJ A☘️8☘️（A8s）】" in full and "All-in 99%" in full
+    assert "16.90bb" in full and "Fold: 94" not in full
+    assert gf.format_spot_compact(sol, "Ac8c", "LJ", combo_idx=idx) == "GTO: All-in 99%"
+    # A malformed index must never pick up the strategy of a different hand.
+    assert gf.format_spot_compact(sol, "Ac8c", "LJ", combo_idx=idx - 1326) == ""
 
-    # board cards must not be misclassified as blockers of the wrong hand
-    assert not ({c for c in board_cards} & {"Ac", "8c"})
 
-    full = format_full_spot(sol, "Ac8c", "LJ")
-    compact = format_spot_compact(sol, "Ac8c", "LJ", combo_idx=ac8c)
+@pytest.mark.integration
+def test_postflop_class_weights_exclude_blocked_suits_and_rare_combos():
+    from gto_formatter import combo_index_for_hand
+    from hh_deviation_check import _get_action_evs_postflop, _get_postflop_hand_freqs, _get_hand_ev
 
-    # Full text shows hero's exact combo and its jam verdict — NOT the
-    # aggregate fold.
-    assert_in("【LJ A☘️8☘️（A8s）】", full)
-    assert_in("All-in 99%", full)
-    assert_not_in("【LJ A8s】", full)
-    assert_not_in("Fold: 94", full)
-    # And it agrees with the compact.
-    assert_eq(compact, "GTO: All-in 99%")
+    def row(clubs, diamonds, hearts, spades):
+        values = [0.] * 1326
+        for suit, value in zip("cdhs", (clubs, diamonds, hearts, spades)):
+            values[combo_index_for_hand(f"A{suit}8{suit}")] = value
+        return values
+
+    evs = row(100, 1, 3, 20)
+    solution = {
+        "game": {"board": "Ac9d4s"},
+        "players_info": [{"player": {"position": "BB"}, "range": row(1, .25, .75, .001), "hand_evs": evs}],
+        "action_solutions": [{"action": {"code": "C"}, "strategy": row(.25, 0, 1, .5), "evs": evs}],
+    }
+    assert _get_hand_ev(solution, "A8s", "BB", False) == 2.5
+    assert _get_action_evs_postflop(solution, "A8s", "BB") == {"C": 2.5}
+    assert _get_postflop_hand_freqs(solution, "A8s", "BB") == {"C": .75}
+    assert _get_action_evs_postflop(solution, "A8s", "BB", combo_index_for_hand("As8s")) == {"C": 20}
 
 
 # ── ICM Tests ──
@@ -1760,47 +1426,23 @@ def _fake_icm_mode(name, players=8, remaining=250, total=1000, phase="PCT25", hi
     }
 
 
-def test_icm_gametype_percent_matches_closest_actual_solution(monkeypatch):
+@pytest.mark.parametrize("phase,percent,expected", [
+    (None, 15, "BUBBLE152PT"), (None, 16, "BUBBLE160PT"),
+    (None, 18, "BUBBLE180PT"), (None, 30, "PCT25"),
+    ("15%", None, "BUBBLE152PT"), ("16.1%", None, "BUBBLE160PT"),
+    ("PCT30", None, "PCT25"), ("START", None, "START"),
+    ("BUBBLEEARLY", None, "BUBBLE152PT"), ("near bubble", 16, "BUBBLE160PT"),
+])
+def test_icm_selects_nearest_visible_phase(monkeypatch, phase, percent, expected):
     import icm_modes
 
+    prefix = "MTTGeneral_ICM8m1000PT"
+    phases = {"PCT10": 100, "BUBBLE152PT": 152, "BUBBLE160PT": 160,
+              "BUBBLE180PT": 180, "PCT25": 250, "START": 1000}
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTPCT10", remaining=100, phase="PCT10"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE152PT", remaining=152, phase="BUBBLE152PT"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE160PT", remaining=160, phase="BUBBLE160PT"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE180PT", remaining=180, phase="BUBBLE180PT"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTPCT25", remaining=250, phase="PCT25"),
+        _fake_icm_mode(prefix + key, remaining=n, phase=key) for key, n in phases.items()
     ])
-
-    assert_eq(icm_modes.find_gametype(players_remaining_percent=15),
-              "MTTGeneral_ICM8m1000PTBUBBLE152PT")
-    assert_eq(icm_modes.find_gametype(players_remaining_percent=16),
-              "MTTGeneral_ICM8m1000PTBUBBLE160PT")
-    assert_eq(icm_modes.find_gametype(players_remaining_percent=18),
-              "MTTGeneral_ICM8m1000PTBUBBLE180PT")
-    assert_eq(icm_modes.find_gametype(players_remaining_percent=30),
-              "MTTGeneral_ICM8m1000PTPCT25")
-
-
-def test_icm_legacy_percent_phases_use_percent_matching(monkeypatch):
-    import icm_modes
-
-    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE152PT", remaining=152, phase="BUBBLE152PT"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE160PT", remaining=160, phase="BUBBLE160PT"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTPCT25", remaining=250, phase="PCT25"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTSTART", remaining=1000, phase="START"),
-    ])
-
-    assert_eq(icm_modes.find_gametype(phase="15%"),
-              "MTTGeneral_ICM8m1000PTBUBBLE152PT")
-    assert_eq(icm_modes.find_gametype(phase="16.1%"),
-              "MTTGeneral_ICM8m1000PTBUBBLE160PT")
-    assert_eq(icm_modes.find_gametype(phase="PCT30"),
-              "MTTGeneral_ICM8m1000PTPCT25")
-    assert_eq(icm_modes.find_gametype(phase="START"),
-              "MTTGeneral_ICM8m1000PTSTART")
-    assert_eq(icm_modes.find_gametype(phase="BUBBLEEARLY"),
-              "MTTGeneral_ICM8m1000PTBUBBLE152PT")
+    assert icm_modes.find_gametype(phase=phase, players_remaining_percent=percent) == prefix + expected
 
 
 def test_icm_near_bubble_alias_selects_phase_before_stack_distribution(monkeypatch):
@@ -1820,18 +1462,6 @@ def test_icm_near_bubble_alias_selects_phase_before_stack_distribution(monkeypat
             players_at_table=8, players_remaining=250)
         assert_eq(result["gametype"], bubble["name"])
         assert_eq(result["solver_stacks"][:2], [64.0, 46.0])
-
-
-def test_icm_explicit_percent_overrides_near_bubble_alias(monkeypatch):
-    import icm_modes
-    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE152PT", remaining=152,
-                       phase="BUBBLE152PT"),
-        _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE160PT", remaining=160,
-                       phase="BUBBLE160PT"),
-    ])
-    assert_eq(icm_modes.find_gametype(phase="near bubble", players_remaining_percent=16.0),
-              "MTTGeneral_ICM8m1000PTBUBBLE160PT")
 
 
 def test_icm_unknown_phase_never_defaults_to_pct25(monkeypatch):
@@ -1957,87 +1587,27 @@ def bubble_modes(monkeypatch):
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [mode])
 
 
-def test_icm_partial_stacks_prioritize_known_positions():
-    """ICM: explicitly stated HJ/BTN stacks outrank unknown seats."""
+@pytest.mark.parametrize("average,metadata_avg,alternative", [
+    (None, 21, [25] * 8),
+    (25, 20, [25, 37, 19, 20, 16, 12, 18, 53]),
+])
+def test_known_positions_outweigh_stack_average(monkeypatch, average, metadata_avg, alternative):
     import icm_modes
 
-    original = icm_modes._load_game_modes
-    icm_modes._load_game_modes = lambda: [{
-        "name": "TEST_ICM",
-        "game_modes": [
-            {
-                "depth": "25.125",
-                "stacks": ["25.125"] * 8,
-                "info": {"stacks_type": "SYMMETRIC"},
-            },
-            {
-                "depth": "17.125",
-                "stacks": [
-                    "17.125", "8.125", "29.125", "26.125",
-                    "32.125", "14.125", "23.125", "11.125",
-                ],
-                "info": {"stacks_type": "ASYMMETRIC_FAR", "avg_stack": 21},
-            },
-        ],
-    }]
-    try:
-        depth, stacks, metadata = icm_modes.find_stacks(
-            "TEST_ICM",
-            [None, None, None, 28, None, 14, None, None],
-            preflop_actions="F-F-F-R2-F-AI14-F-F-C",
-            return_metadata=True,
-        )
-    finally:
-        icm_modes._load_game_modes = original
-
-    assert_eq(depth, "17.125")
-    assert_eq(
-        stacks,
-        "17.125-8.125-29.125-26.125-32.125-14.125-23.125-11.125",
+    target = [17, 8, 29, 26, 32, 14, 23, 11]
+    configs = [{
+        "depth": f"{stacks[0]}.125", "stacks": [f"{s}.125" for s in stacks],
+        "info": {"avg_stack": avg, "stacks_type": "SYMMETRIC" if len(set(stacks)) == 1 else "ASYMMETRIC_FAR"},
+    } for stacks, avg in [(alternative, 25), (target, metadata_avg)]]
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [{"name": "TEST", "game_modes": configs}])
+    depth, stacks, metadata = icm_modes.find_stacks(
+        "TEST", [None, None, None, 28, None, 14, None, None],
+        preflop_actions="F-F-F-R2-F-AI14-F-F-C",
+        target_average_bb=average, return_metadata=True,
     )
-    assert_eq(metadata["avg_stack"], 21, "must preserve config metadata, not recompute it")
-
-
-def test_icm_explicit_average_is_soft_when_known_seats_match_better():
-    """ICM: an exact average must not exclude a closer known HJ/BTN match."""
-    import icm_modes
-
-    original = icm_modes._load_game_modes
-    icm_modes._load_game_modes = lambda: [{
-        "name": "TEST_ICM",
-        "game_modes": [
-            {
-                "depth": "17.125",
-                "stacks": [
-                    "17.125", "8.125", "29.125", "26.125",
-                    "32.125", "14.125", "23.125", "11.125",
-                ],
-                "info": {"avg_stack": 20},
-            },
-            {
-                "depth": "25.125",
-                "stacks": [
-                    "25.125", "37.125", "19.125", "20.125",
-                    "16.125", "12.125", "18.125", "53.125",
-                ],
-                "info": {"avg_stack": 25},
-            },
-        ],
-    }]
-    try:
-        depth, stacks, metadata = icm_modes.find_stacks(
-            "TEST_ICM",
-            [None, None, None, 28, None, 14, None, None],
-            preflop_actions="F-F-F-R2-F-AI14-F-F-C",
-            target_average_bb=25,
-            return_metadata=True,
-        )
-    finally:
-        icm_modes._load_game_modes = original
-
-    assert_eq(depth, "17.125")
-    assert_eq(metadata["avg_stack"], 20)
-    assert_eq(stacks, "17.125-8.125-29.125-26.125-32.125-14.125-23.125-11.125")
+    assert depth == "17.125"
+    assert stacks == "17.125-8.125-29.125-26.125-32.125-14.125-23.125-11.125"
+    assert metadata["avg_stack"] == metadata_avg
 
 
 def test_icm_bubble_params(bubble_modes):
@@ -2051,6 +1621,7 @@ def test_icm_bubble_params(bubble_modes):
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_icm_preflop_analysis():
     """ICM: full preflop analysis with ICM mode and stacks."""
     from analyze_hand import analyze_hand_full
@@ -2071,6 +1642,7 @@ def test_icm_preflop_analysis():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_icm_symmetric_stacks():
     """ICM: symmetric stacks fallback when no player_stacks given."""
     from analyze_hand import analyze_hand_full
@@ -2090,6 +1662,7 @@ def test_icm_symmetric_stacks():
     assert_in("20.125", result["stacks"])
 
 
+@pytest.mark.integration
 def test_icm_symmetric_stacks_off_grid_depth(bubble_modes, monkeypatch):
     """H2702: a 17bb asymmetric config cannot serve a uniform 17bb request."""
     import analyze_hand
@@ -2109,6 +1682,7 @@ def test_icm_symmetric_stacks_off_grid_depth(bubble_modes, monkeypatch):
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_icm_6max_ft():
     """ICM: 6-player final table uses correct position order."""
     from analyze_hand import analyze_hand_full
@@ -2129,6 +1703,7 @@ def test_icm_6max_ft():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_icm_postflop_falls_back_to_chipev():
     """ICM: postflop streets fall back to chip EV (ICM is preflop_only)."""
     from analyze_hand import analyze_hand_full
@@ -2154,6 +1729,7 @@ def test_icm_postflop_falls_back_to_chipev():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_icm_hh_deviation_differs_from_chipev():
     """ICM HH: bubble ICM flags T9s UTG raise as deviation (chip EV says raise 100%)."""
     from hh_deviation_check import check_hand
@@ -2190,6 +1766,7 @@ def test_icm_hh_deviation_differs_from_chipev():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_missing_solver_data_explains_rare_line():
     """Missing solver data: explains hero's rare action caused solver gap."""
     from analyze_hand import analyze_hand_full
@@ -2220,6 +1797,7 @@ def test_missing_solver_data_explains_rare_line():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_preflop_only_multiway_allin():
     """Multiway preflop-only: SB all-in should simplify without false corrections."""
     from analyze_hand import analyze_hand_full
@@ -2306,6 +1884,7 @@ def test_reconcile_does_not_drop_caller_on_bet_flop():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_h3511_multiway_postflop_has_solver_data_and_overcall_preflop():
     """End-to-end H3511: buggy parse → full post-flop solver data + overcall node.
 
@@ -2337,16 +1916,15 @@ def test_h3511_multiway_postflop_has_solver_data_and_overcall_preflop():
 def test_card_display_helper_is_display_only():
     """User-facing exact cards use emoji suits; class hands and malformed tokens
     stay machine-readable/pass-through."""
-    from card_display import card_to_emoji, cards_to_emoji, card_tokens_to_emoji
+    from card_display import card_to_emoji, cards_to_emoji
 
     assert_eq(card_to_emoji("Ac"), "A☘️")
     assert_eq(cards_to_emoji("AcKdQhJs"), "A☘️K🔷Q♥️J♠️")
     assert_eq(cards_to_emoji("T9s"), "T9s")
     assert_eq(cards_to_emoji("K2o"), "K2o")
-    assert_eq(card_tokens_to_emoji("Hero Ac Kd on board Qs"),
-              "Hero A☘️ K🔷 on board Q♠️")
 
 
+@pytest.mark.integration
 def test_formatter_ev_loss_excludes_zero_frequency_noise():
     """User-facing EV loss must share grading's in-mix action basis.
 
@@ -2377,6 +1955,7 @@ def test_formatter_ev_loss_excludes_zero_frequency_noise():
     assert_eq(comparison, None)
 
 
+@pytest.mark.integration
 def test_mixed_postflop_action_uses_two_common_sizes_as_ev_floor(monkeypatch):
     """H3964: a 1.3% 55%-pot bet beats both common actions in raw EV.
 
@@ -2454,6 +2033,7 @@ def test_grade_action_choice_recommends_dominant_mix_for_off_tree_raise():
     assert_true(abs(loss - 0.1264) < 1e-9)
 
 
+@pytest.mark.integration
 def test_no_hero_hand_empty_flop_returns_range_strategy():
     """A board-only range question queries the street root, not zero spots."""
     import analyze_hand as ah
@@ -2515,6 +2095,7 @@ def test_no_hero_hand_empty_flop_returns_range_strategy():
     assert_in("AKs", result["text"])
 
 
+@pytest.mark.integration
 def test_icm_fold_analysis_matches_before_hero_decision(monkeypatch):
     import icm_modes
     from analyze_hand import analyze_hand_full

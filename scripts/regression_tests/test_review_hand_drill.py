@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -26,17 +27,7 @@ def test_shared_hand_id_accepts_exact_url_or_uuid_only():
         assert parse_shared_hand_id(value) is None
 
 
-def test_shared_hand_uuid_has_callback_choices():
-    from review_hand_drill import review_drill_spots
-
-    options = review_drill_spots(H3959, GTOW_ID)
-    assert [o["callback_data"] for o in options] == [
-        f"hds:{GTOW_ID}:preflop:0", f"hds:{GTOW_ID}:flop:0",
-        f"hds:{GTOW_ID}:flop:1",
-    ]
-    assert all(len(o["callback_data"].encode()) <= 64 for o in options)
-
-
+@pytest.mark.integration
 def test_uningested_analyzer_detail_supplies_hand_metadata():
     from review_hand_drill import hand_row_from_analyze_detail
 
@@ -57,235 +48,86 @@ def test_uningested_analyzer_detail_supplies_hand_metadata():
     assert hand_row_from_analyze_detail(GTOW_ID, {**detail, "players": []}) is None
 
 
-@pytest.mark.telegram
-def test_drill_command_shows_shared_hand_decisions(monkeypatch):
+@pytest.fixture
+def review_bot():
     from telegram_bot.bot import PokerWizardBot
 
-    bot = PokerWizardBot.__new__(PokerWizardBot)
+    bot = object.__new__(PokerWizardBot)
     bot.admin_chat_id = 7
-    bot.db = SimpleNamespace(pool=object())
-    bot.log = logging.getLogger("test.shared.drill")
-    seen = []
-
-    async def load(hand_id, user_id):
-        seen.append((hand_id, user_id))
-        return {**H3959, "hand_id": hand_id}
-
-    bot._load_review_drill_hand = load
-    message = SimpleNamespace(
-        text="/drill " + GTOW_URL,
-        replies=[],
-    )
-
-    async def reply(text, **kw):
-        message.replies.append((text, kw))
-
-    message.reply_text = reply
-    update = SimpleNamespace(
-        message=message, effective_user=SimpleNamespace(id=7),
-        effective_chat=SimpleNamespace(id=7),
-    )
-    asyncio.run(bot.drill_command(update, SimpleNamespace()))
-
-    assert seen == [(GTOW_ID, 7)]
-    buttons = message.replies[0][1]["reply_markup"].inline_keyboard
-    assert [b[0].callback_data for b in buttons] == [
-        f"hds:{GTOW_ID}:preflop:0", f"hds:{GTOW_ID}:flop:0",
-        f"hds:{GTOW_ID}:flop:1",
-    ]
+    bot.db = SimpleNamespace(pool=AsyncMock())
+    bot.log = logging.getLogger(__name__)
+    bot._get_user_refresh_token = AsyncMock(return_value="refresh")
+    return bot
 
 
 @pytest.mark.telegram
-def test_shared_hand_loader_uses_online_ledger_and_archived_detail(monkeypatch):
-    from telegram_bot.bot import PokerWizardBot
-    import session_review
-    import analysis_fidelity_check
-
-    seen = []
-
-    class Pool:
-        async def fetchrow(self, sql, hand_id):
-            seen.append((sql, hand_id))
-            return {
-                "gtow_hand_id": hand_id, "position": "BB", "hero_hand": "Tc9d",
-                "total_players": 7, "preflop_depth_bb": 35.125,
-                "raw_path": "archived.json.gz",
-            }
-
-    def load_detail(path):
-        seen.append(path)
-        return {"game_analysis": {"game_points": []}}
-
-    def reconstruct(row, detail):
-        seen.append((row["hero_hand"], detail))
-        return {**H3959, "hand_id": row["gtow_hand_id"]}
-
-    monkeypatch.setattr(session_review, "_load_detail", load_detail)
-    monkeypatch.setattr(analysis_fidelity_check, "reconstruct_analyze_hand", reconstruct)
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.db = SimpleNamespace(pool=Pool())
-
-    hand = asyncio.run(bot._load_review_drill_hand(GTOW_ID, 7))
-
-    assert hand["hand_id"] == GTOW_ID
-    assert "source='online'" in seen[0][0]
-    assert seen[1] == "archived.json.gz"
-    assert seen[2][0] == "Tc9d"
-
-
-@pytest.mark.telegram
-def test_regraded_online_icm_hand_keeps_ledger_gametype(monkeypatch):
-    from telegram_bot.bot import PokerWizardBot
-    import session_review
-    import analysis_fidelity_check
-
-    class Pool:
-        async def fetchrow(self, _sql, hand_id):
-            return {
-                "gtow_hand_id": hand_id, "position": "BTN", "hero_hand": "Ts4c",
-                "total_players": 3, "preflop_depth_bb": 25.375,
-                "raw_path": "icm_archive.json.gz",
-                "icm_gametype": "MTTGeneral_ICM3m1000PTFT",
-            }
-
-    monkeypatch.setattr(session_review, "_load_detail", lambda _path: {"id": GTOW_ID})
-    monkeypatch.setattr(
-        analysis_fidelity_check, "reconstruct_analyze_hand",
-        lambda row, _detail: {"hand_id": row["gtow_hand_id"], "gametype": "MTTGeneral"},
-    )
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.db = SimpleNamespace(pool=Pool())
-
-    hand = asyncio.run(bot._load_review_drill_hand(GTOW_ID, 7))
-
-    assert hand["gametype"] == "MTTGeneral_ICM3m1000PTFT"
-
-
-@pytest.mark.telegram
-def test_shared_hand_decision_callback_reloads_analyzer_hand():
-    from telegram_bot.bot import PokerWizardBot
-
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.admin_chat_id = 7
-    bot.db = SimpleNamespace(pool=object())
-    bot.log = logging.getLogger("test.shared.callback")
-    seen = []
-
-    async def load(hand_id, user_id):
-        seen.append((hand_id, user_id))
-        return {**H3959, "hand_id": hand_id}
-
-    bot._load_review_drill_hand = load
+@pytest.mark.parametrize("entry", ["command", "paste", "callback"])
+@pytest.mark.integration
+def test_shared_hand_opens_owner_drill_picker(review_bot, entry):
+    review_bot._load_review_drill_hand = AsyncMock(return_value={**H3959, "hand_id": GTOW_ID})
     update = _update(f"hdm:{GTOW_ID}")
-    tg = _Telegram()
-
-    asyncio.run(bot.handle_review_drill_button(update, SimpleNamespace(bot=tg)))
-
-    assert seen == [(GTOW_ID, 7)]
-    assert tg.messages[0][2]["reply_markup"].inline_keyboard[0][0].callback_data == (
-        f"hds:{GTOW_ID}:preflop:0"
-    )
+    context = SimpleNamespace(bot=AsyncMock())
+    if entry == "callback":
+        asyncio.run(review_bot.handle_review_drill_button(update, context))
+        reply = context.bot.send_message
+    else:
+        text = GTOW_URL if entry == "paste" else "/drill " + GTOW_URL
+        update.message = SimpleNamespace(text=text, reply_text=AsyncMock())
+        command = review_bot.drill_command if entry == "command" else review_bot.handle_message
+        asyncio.run(command(update, context))
+        reply = update.message.reply_text
+    review_bot._load_review_drill_hand.assert_awaited_once_with(GTOW_ID, 7)
+    buttons = reply.await_args.kwargs["reply_markup"].inline_keyboard
+    assert [row[0].callback_data for row in buttons] == [
+        f"hds:{GTOW_ID}:preflop:0", f"hds:{GTOW_ID}:flop:0", f"hds:{GTOW_ID}:flop:1",
+    ]
+    assert all(len(row[0].callback_data.encode()) <= 64 for row in buttons)
 
 
 @pytest.mark.telegram
-def test_shared_hand_loader_fetches_analyzer_detail_when_archive_missing(monkeypatch):
-    from telegram_bot.bot import PokerWizardBot
+@pytest.mark.parametrize("archived,ingested,icm", [
+    (True, True, None),
+    (True, True, "MTTGeneral_ICM3m1000PTFT"),
+    (False, True, None),
+    (False, False, None),
+])
+@pytest.mark.integration
+def test_shared_hand_prefers_archive_then_owners_history(review_bot, monkeypatch, archived, ingested, icm):
+    import analysis_fidelity_check
+    import queue_feed
     import session_review
-    import queue_feed
-    import analysis_fidelity_check
-
-    class Pool:
-        async def fetchrow(self, _sql, hand_id):
-            return {
-                "gtow_hand_id": hand_id, "position": "BB", "hero_hand": "Tc9d",
-                "total_players": 7, "preflop_depth_bb": 35.125,
-                "raw_path": "missing.json.gz",
-            }
-
-    seen = []
-    monkeypatch.setattr(session_review, "_load_detail", lambda _path: None)
-
-    def detail_loader(user_id, refresh_token):
-        seen.append((user_id, refresh_token))
-        return lambda hand_id: {"hand_id": hand_id}
-
-    monkeypatch.setattr(queue_feed, "_user_detail_loader", detail_loader)
-    monkeypatch.setattr(
-        analysis_fidelity_check, "reconstruct_analyze_hand",
-        lambda row, detail: {**H3959, "hand_id": detail["hand_id"]},
-    )
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.db = SimpleNamespace(pool=Pool())
-
-    async def token(_user_id):
-        return "refresh"
-
-    bot._get_user_refresh_token = token
-    hand = asyncio.run(bot._load_review_drill_hand(GTOW_ID, 7))
-
-    assert hand["hand_id"] == GTOW_ID
-    assert seen == [(7, "refresh")]
-
-
-@pytest.mark.telegram
-def test_uningested_shared_hand_fetches_owners_history_by_id(monkeypatch):
-    from telegram_bot.bot import PokerWizardBot
-    import queue_feed
-    import analysis_fidelity_check
-
-    class Pool:
-        async def fetchrow(self, sql, hand_id):
-            assert "source='online'" in sql
-            assert hand_id == GTOW_ID
-            return None
 
     detail = {
         "id": GTOW_ID, "players_dealt": 7,
-        "players": [{"position": "BB", "hand": "Tc9d", "stack": "34.46",
-                     "is_hero": True}],
+        "players": [{"position": "BB", "hand": "Tc9d", "stack": "34.46", "is_hero": True}],
     }
-    seen = []
-
-    def loader(user_id, refresh_token):
-        seen.append((user_id, refresh_token))
-        return lambda hand_id: detail if hand_id == GTOW_ID else None
-
-    def reconstruct(row, raw):
-        seen.append((row, raw))
-        return {**H3959, "hand_id": row["gtow_hand_id"]}
-
-    monkeypatch.setattr(queue_feed, "_user_detail_loader", loader)
+    row = {
+        "gtow_hand_id": GTOW_ID, "position": "BB", "hero_hand": "Tc9d",
+        "total_players": 7, "preflop_depth_bb": 35.125,
+        "raw_path": "archived.json.gz", "icm_gametype": icm,
+    }
+    fetch = review_bot.db.pool.fetchrow
+    fetch.return_value = row if ingested else None
+    archive = Mock(return_value=detail if archived else None)
+    remote = Mock(return_value=Mock(return_value=detail))
+    reconstruct = Mock(return_value={**H3959, "hand_id": GTOW_ID})
+    monkeypatch.setattr(session_review, "_load_detail", archive)
+    monkeypatch.setattr(queue_feed, "_user_detail_loader", remote)
     monkeypatch.setattr(analysis_fidelity_check, "reconstruct_analyze_hand", reconstruct)
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.db = SimpleNamespace(pool=Pool())
 
-    async def token(_user_id):
-        return "refresh"
-
-    bot._get_user_refresh_token = token
-    hand = asyncio.run(bot._load_review_drill_hand(GTOW_ID, 7))
-
-    assert hand["hand_id"] == GTOW_ID
-    assert seen[0] == (7, "refresh")
-    assert seen[1][0]["hero_hand"] == "Tc9d"
-    assert seen[1][0]["position"] == "BB"
-
-
-@pytest.mark.telegram
-def test_pasting_shared_hand_link_opens_drill_picker_directly():
-    from telegram_bot.bot import PokerWizardBot
-
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    seen = []
-
-    async def drill(update, _context):
-        seen.append(update.message.text)
-
-    bot.drill_command = drill
-    update = SimpleNamespace(message=SimpleNamespace(text=GTOW_URL))
-    asyncio.run(bot.handle_message(update, SimpleNamespace()))
-
-    assert seen == [GTOW_URL]
+    hand = asyncio.run(review_bot._load_review_drill_hand(GTOW_ID, 7))
+    sql, hand_id = fetch.await_args.args
+    assert "source='online'" in sql and hand_id == GTOW_ID
+    if ingested:
+        archive.assert_called_once_with(row["raw_path"])
+    if archived:
+        remote.assert_not_called()
+    else:
+        remote.assert_called_once_with(7, "refresh")
+        remote.return_value.assert_called_once_with(GTOW_ID)
+    metadata, raw = reconstruct.call_args.args
+    assert raw == detail and metadata["hero_hand"] == "Tc9d" and metadata["position"] == "BB"
+    assert hand["hand_id"] == GTOW_ID and hand["gametype"] == (icm or "MTTGeneral")
 
 
 H3959 = {
@@ -308,6 +150,7 @@ H3959 = {
 }
 
 
+@pytest.mark.integration
 def test_h3959_review_menu_has_each_hero_decision():
     from review_hand_drill import review_drill_spots
 
@@ -322,6 +165,7 @@ def test_h3959_review_menu_has_each_hero_decision():
     assert len({o["label"] for o in options}) == 3
 
 
+@pytest.mark.integration
 def test_review_drill_choices_use_live_flow_compact_names():
     from review_hand_drill import review_drill_spots
     from live_flow import spot_label_zh
@@ -339,6 +183,7 @@ def test_review_drill_choices_use_live_flow_compact_names():
     ]
 
 
+@pytest.mark.integration
 def test_review_drill_choices_disambiguate_identical_short_names(monkeypatch):
     from review_hand_drill import review_drill_spots
     import spot_naming
@@ -354,6 +199,7 @@ def test_review_drill_choices_disambiguate_identical_short_names(monkeypatch):
     assert len({option["callback_data"] for option in options}) == 3
 
 
+@pytest.mark.integration
 def test_review_spot_uses_existing_url_policy_with_exact_index():
     from review_hand_drill import build_review_drill_url, review_drill_spots
 
@@ -374,6 +220,7 @@ def test_review_spot_uses_existing_url_policy_with_exact_index():
     assert seen[0]["_hand"] is H3959
 
 
+@pytest.mark.integration
 def test_599255dd_large_preflop_drill_uses_real_deep_trees_and_position_scope():
     from review_hand_drill import build_review_drill_url, review_drill_spots
 
@@ -394,6 +241,7 @@ def test_599255dd_large_preflop_drill_uses_real_deep_trees_and_position_scope():
     assert params["depth"] == ["80.125"]
 
 
+@pytest.mark.integration
 def test_legacy_40bb_preflop_drill_is_not_named_over_50bb():
     from gtow_trainer_url import build_drill_url
     from spot_naming import compact_spot_name
@@ -407,6 +255,7 @@ def test_legacy_40bb_preflop_drill_is_not_named_over_50bb():
     assert label == "BB vs EP Open (30~50bb)"
 
 
+@pytest.mark.integration
 def test_analyze_icm_preflop_review_uses_exact_custom_spot(monkeypatch):
     from review_hand_drill import build_review_drill_url, review_drill_spots
     import gtow_custom_url
@@ -427,6 +276,7 @@ def test_analyze_icm_preflop_review_uses_exact_custom_spot(monkeypatch):
     assert calls[0][0][1:3] == ("preflop", 0)
 
 
+@pytest.mark.integration
 def test_cash_review_without_cash_solver_mode_does_not_offer_mtt_drill():
     from review_hand_drill import build_review_drill_url, review_drill_spots
 
@@ -436,6 +286,7 @@ def test_cash_review_without_cash_solver_mode_does_not_offer_mtt_drill():
     assert build_review_drill_url(hand, option) is None
 
 
+@pytest.mark.integration
 def test_standard_preflop_drill_can_span_positions_and_stack_band():
     from live_flow import drill_url_for
 
@@ -541,6 +392,7 @@ def _update(data):
 
 
 @pytest.mark.telegram
+@pytest.mark.e2e
 def test_drill_picker_loads_saved_hand_after_restart():
     from telegram_bot.bot import PokerWizardBot
 
@@ -571,6 +423,7 @@ def test_drill_picker_loads_saved_hand_after_restart():
 
 
 @pytest.mark.telegram
+@pytest.mark.e2e
 def test_other_user_cannot_open_saved_hand_drill_menu():
     from telegram_bot.bot import PokerWizardBot
 
@@ -589,6 +442,7 @@ def test_other_user_cannot_open_saved_hand_drill_menu():
 
 @pytest.mark.telegram
 @pytest.mark.parametrize("created", [True, False])
+@pytest.mark.integration
 def test_select_review_spot_creates_gtow_drill_and_returns_trainer_link(monkeypatch, created):
     from telegram_bot.bot import PokerWizardBot
     import gtow_drill_service
@@ -670,6 +524,7 @@ def test_select_review_spot_creates_gtow_drill_and_returns_trainer_link(monkeypa
 
 
 @pytest.mark.telegram
+@pytest.mark.integration
 def test_unsupported_review_spot_reports_no_exact_drill(monkeypatch):
     from telegram_bot.bot import PokerWizardBot
     import review_hand_drill

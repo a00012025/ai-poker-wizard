@@ -1,5 +1,6 @@
 """Dynamic preflop Trainer hand-range regression tests."""
 
+import pytest
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from regression_tests.harness import assert_eq, assert_true
@@ -92,6 +93,7 @@ def test_selected_groups_survive_global_url_default_upgrade():
     assert_eq(set(default_groups.split(",")), set(ALL_TRAINER_GROUPS.split(",")))
 
 
+@pytest.mark.integration
 def test_queue_merge_rebuilds_range_from_all_merged_source_hands():
     import asyncio
     import queue_feed as qf
@@ -156,6 +158,7 @@ def test_queue_merge_rebuilds_range_from_all_merged_source_hands():
     assert_true("fh_groups=AA%2CKK%2CQQ%2CAKs%2CJJ" in conn.execs[0][1][4])
 
 
+@pytest.mark.integration
 def test_queue_insert_persists_the_dynamic_source_range():
     import asyncio
     import queue_feed as qf

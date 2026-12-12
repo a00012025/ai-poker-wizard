@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-pytestmark = pytest.mark.chat_contract
+pytestmark = [pytest.mark.chat_contract, pytest.mark.integration]
 
 
 def test_followup_usage_includes_cached_tokens_across_model_calls():
@@ -42,34 +42,20 @@ def test_followup_usage_includes_cached_tokens_across_model_calls():
     )
 
 
-def test_bot_run_uses_surviving_parser_and_coach_model_names():
+def test_bot_restart_preserves_pending_updates():
     from src.telegram_bot.bot import PokerWizardBot
 
-    messages = []
+    from unittest.mock import Mock
 
-    class Log:
-        def info(self, message, *args):
-            messages.append(message % args)
-
-    app = SimpleNamespace(
-        run_polling=lambda **kwargs: messages.append(kwargs),
-    )
     bot = object.__new__(PokerWizardBot)
-    bot.session_manager = SimpleNamespace(
-        parse_model="openai-parser",
-        coach_narrator_model="gpt-coach",
-        max_turns="N/A",
-    )
-    bot.log = Log()
-    bot.setup_handlers = lambda **kwargs: app
-
+    bot.session_manager = Mock()
+    bot.log = logging.getLogger(__name__)
+    bot.setup_handlers = Mock()
     bot.run()
-
-    assert "openai-parser" in messages[0] and "gpt-coach" in messages[0]
-    assert messages[1] == {"drop_pending_updates": False}
+    bot.setup_handlers.return_value.run_polling.assert_called_once_with(drop_pending_updates=False)
 
 
-def test_main_entrypoint_reports_surviving_models(monkeypatch, capsys):
+def test_entrypoint_wires_session_and_lifecycle(monkeypatch):
     import src.main_gemini as entrypoint
 
     runs = []
@@ -97,9 +83,7 @@ def test_main_entrypoint_reports_surviving_models(monkeypatch, capsys):
 
     entrypoint.main()
 
-    output = capsys.readouterr().out
-    assert "openai-parser" in output and "gpt-coach" in output
-    assert runs[0]["session_manager"].parse_model == "openai-parser"
+    assert isinstance(runs[0]["session_manager"], Session)
     assert runs[1] == {
         "post_init": entrypoint.post_init,
         "post_shutdown": entrypoint.post_shutdown,

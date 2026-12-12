@@ -1,5 +1,6 @@
 """Follow-up solver queries retain the selected tournament solution family."""
 
+import pytest
 import logging
 
 from gemini_session import GeminiSessionManager
@@ -18,6 +19,9 @@ def _context(game, depth, preflop="F-F-F-F-F-R2-F-C"):
         "preflop_actions": preflop, "hero_spots": [], "solutions": [],
         "street_states": {}, "final_actions": {},
     }
+
+
+pytestmark = pytest.mark.integration
 
 
 def test_standalone_followup_uses_no_limp_tree_and_sb_exception():

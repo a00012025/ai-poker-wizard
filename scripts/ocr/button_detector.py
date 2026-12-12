@@ -7,8 +7,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from position_constants import BUTTON_FIRST_POSITION_ORDERS
-
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "dealer_button.png"
 
 SEAT_ANCHORS = {
@@ -95,16 +93,3 @@ def detect_button(
     y = max_loc[1] + template.shape[0] / 2
     seat_idx = _nearest_seat(x, y, gray.shape[:2], table_size)
     return seat_idx, float(max_val)
-
-
-def hero_position_from_button(
-    button_seat_idx: int,
-    *,
-    table_size: int,
-    hero_seat_idx: int = 0,
-) -> str | None:
-    order = BUTTON_FIRST_POSITION_ORDERS.get(table_size)
-    if not order:
-        return None
-    offset = (hero_seat_idx - button_seat_idx) % len(order)
-    return order[offset]

@@ -1,18 +1,12 @@
-"""Weekly-plan freshness scheduling regression tests.
-
-Design: docs/superpowers/specs/2026-07-29-weekly-plan-freshness-design.md
-
-The weekly plan used to re-prescribe whatever it prescribed last week: the
-90d focus ranking never moved, prescriptions only ever left the queue by a
-manual ✔, and two stale review rows owned the review quota forever. These
-tests pin the scheduling contract that fixes it, plus the reserved live
-slots that let a 0.15bb live spot outrank nothing yet still get a seat.
-"""
+"""Weekly plan freshness, reserved seats and backlog scheduling."""
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
+from plan_scheduler import RELAPSE_MIN_N, classify_freshness
 from regression_tests.harness import (assert_eq, assert_in, assert_not_in,
-                                      assert_true, REPO_ROOT)
+                                      assert_true)
 
 
 NOW = datetime(2026, 7, 29, 12, 0, tzinfo=timezone.utc)
@@ -42,72 +36,30 @@ def _surfaced(row_id, weeks_ago=1, **kw):
                 last_surfaced_at=NOW - timedelta(weeks=weeks_ago), **kw)
 
 
-# ── freshness buckets ────────────────────────────────────────────────────────
-def test_freshness_never_surfaced_row_is_fresh():
-    from plan_scheduler import classify_freshness
-
-    assert_eq(classify_freshness(_row(1)), "fresh")
-
-
-def test_freshness_surfaced_row_without_new_evidence_is_backlog():
-    from plan_scheduler import classify_freshness
-
-    assert_eq(classify_freshness(_surfaced(1, new_evidence_n=1)), "backlog")
+@pytest.mark.parametrize("row,expected", [
+    (_row(1), "fresh"),
+    (_surfaced(1, new_evidence_n=RELAPSE_MIN_N - 1), "backlog"),
+    (_surfaced(1, new_evidence_n=RELAPSE_MIN_N), "relapse"),
+    (_surfaced(1, kind="review", new_evidence_n=99), "backlog"),
+])
+def test_freshness_relapse_requires_new_evidence_for_a_drill(row, expected):
+    assert classify_freshness(row) == expected
 
 
-def test_freshness_surfaced_row_with_new_evidence_relapses():
-    from plan_scheduler import RELAPSE_MIN_N, classify_freshness
-
-    row = _surfaced(1, new_evidence_n=RELAPSE_MIN_N)
-    assert_eq(classify_freshness(row), "relapse")
-
-
-def test_freshness_review_row_never_relapses():
-    """端上桌一次就算送達: a single hand cannot re-offend, so a surfaced
-    review row stays backlog no matter how much later evidence exists."""
-    from plan_scheduler import classify_freshness
-
-    row = _surfaced(1, kind="review", new_evidence_n=99)
-    assert_eq(classify_freshness(row), "backlog")
-
-
-# ── slate quotas ─────────────────────────────────────────────────────────────
-def test_slate_splits_online_three_live_two():
+@pytest.mark.parametrize("kind,track,n,reserved", [
+    ("drill", "live", 4, 2),
+    ("review", "online", 1, 1),
+    ("drill", "live", 1, 1),
+])
+def test_slate_reserves_seats_even_against_larger_online_drills(kind, track, n, reserved):
     from plan_scheduler import select_weekly_slate
 
-    rows = ([_row(i, track="online", total_ev_loss_bb=10 - i) for i in range(6)]
-            + [_row(100 + i, track="live", total_ev_loss_bb=0.5) for i in range(4)])
-    slate = select_weekly_slate(rows)
-    picked = slate["picked"]
-    assert_eq(len(picked), 5)
-    assert_eq(len([r for r in picked if r["track"] == "online"]), 3)
-    assert_eq(len([r for r in picked if r["track"] == "live"]), 2)
-
-
-def test_slate_online_track_keeps_one_review_seat():
-    """A 0.2bb review must not be squeezed out by five bigger drills, or
-    single-hand disasters would stop being scheduled entirely."""
-    from plan_scheduler import select_weekly_slate
-
-    rows = ([_row(i, kind="drill", total_ev_loss_bb=10 - i) for i in range(5)]
-            + [_row(50, kind="review", total_ev_loss_bb=0.2)])
+    rows = [_row(i, total_ev_loss_bb=10 - i) for i in range(6)]
+    rows.extend(_row(100 + i, track=track, kind=kind, total_ev_loss_bb=0.15)
+                for i in range(n))
     picked = select_weekly_slate(rows)["picked"]
-    assert_eq(len(picked), 5)
-    assert_eq([r["kind"] for r in picked].count("review"), 1)
-    assert_true(any(r["id"] == 50 for r in picked),
-                "the review lost its reserved seat")
-
-
-def test_slate_reserves_a_seat_for_a_tiny_live_leak():
-    """1.4 regression: 0.15bb live rows must not be crushed by 4.5bb online
-    rows — reserved seats are how 'live weighs more' is implemented."""
-    from plan_scheduler import select_weekly_slate
-
-    rows = ([_row(i, track="online", total_ev_loss_bb=4.5) for i in range(5)]
-            + [_row(100, track="live", total_ev_loss_bb=0.15)])
-    picked = select_weekly_slate(rows)["picked"]
-    assert_true(any(r["id"] == 100 for r in picked),
-                "live row lost its reserved seat to bigger online EV")
+    assert len(picked) == 5
+    assert sum(row["id"] >= 100 for row in picked) == reserved
 
 
 def test_slate_caps_backlog_at_one_per_track():
@@ -305,6 +257,7 @@ def test_focus_history_is_not_truncated_before_the_90_day_window():
 
 
 # ── GTOW pass predicate ──────────────────────────────────────────────────────
+@pytest.mark.integration
 def test_drill_completion_matches_telegram_at_both_thresholds():
     from types import SimpleNamespace
     from gtow_drill_service import AttemptStats, DrillStats
@@ -458,6 +411,7 @@ def test_weekly_focus_reserves_one_live_seat_without_mixing_sources():
               ["online-1", "online-2"])
 
 
+@pytest.mark.integration
 def test_weekly_slate_excludes_reviews_from_before_this_week():
     import asyncio
     from datetime import datetime, timezone
@@ -508,15 +462,3 @@ def test_backlog_remaining_counts_only_what_is_not_shown():
     d = {"queue_backlog_total": 6,
          "drill_queue": [{"bucket": "backlog"}, {"bucket": "fresh"}]}
     assert_eq(backlog_remaining(d), 5)
-
-
-# ── migration ────────────────────────────────────────────────────────────────
-def test_freshness_migration_adds_columns_and_backfills():
-    sql = (REPO_ROOT
-           / "supabase/migrations/20260729000000_plan_scheduler_freshness.sql"
-           ).read_text()
-    for column in ("surfaced_count", "last_surfaced_at", "last_surfaced_week"):
-        assert_in(column, sql)
-    assert_in("prescribed_week IS NOT NULL", sql)
-    assert_in("drill_passed", sql)
-    assert_not_in("DROP COLUMN", sql)

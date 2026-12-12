@@ -105,21 +105,3 @@ class CardDataset(Dataset):
             img = self.augment_fn(img) if self.augment_fn else _apply_aug(img)
         _, _, r_idx, s_idx = self.samples[idx]
         return _to_tensor(img), r_idx, s_idx
-
-
-def split_by_hand_id(
-    samples: list[tuple], val_frac: float = 0.2, seed: int = 0
-) -> tuple[list[tuple], list[tuple]]:
-    """Split samples into train/val by hand_id (first element of each tuple)."""
-    by_hand: dict[str, list[tuple]] = {}
-    for s in samples:
-        by_hand.setdefault(s[0], []).append(s)
-    hands = sorted(by_hand.keys())
-    rng = random.Random(seed)
-    rng.shuffle(hands)
-    n_val = max(1, int(len(hands) * val_frac))
-    val_hands = set(hands[:n_val])
-    train, val = [], []
-    for h, rows in by_hand.items():
-        (val if h in val_hands else train).extend(rows)
-    return train, val

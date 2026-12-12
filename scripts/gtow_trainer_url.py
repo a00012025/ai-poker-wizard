@@ -32,25 +32,6 @@ from __future__ import annotations
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 
-# Available practice depths observed in GTOW trainer (verified empirically
-# where possible). If a user's effective_bb doesn't match exactly, snap_depth
-# rounds to the nearest.
-AVAILABLE_DEPTHS_BB: tuple[int, ...] = (10, 12, 14, 17, 20, 25, 30, 35, 40, 50, 60, 80, 100)
-
-# Spot category → GTOW shortcut type (preflop)
-# Matches the /available-shortcuts?gametypes=MTTGeneral API taxonomy.
-_PREFLOP_SPOT_TO_FH_ACTIONS: dict[str, str] = {
-    "open_raise":       "RFI",
-    "facing_open":      "vsSRP",
-    "hero_3bet":        "3bet",
-    "facing_3bet":      "vs3bet",
-    "facing_4bet":      "vs4bet",
-    "squeeze":          "Squeeze",
-    "vs_squeeze":       "vsSqueeze",
-    "possible_squeeze": "possibleSqueeze",
-    "limp_pot":         "vsLimp",
-}
-
 # Baseline trainer UI flags (copied from reference URL). Preserved as
 # constants so every URL we build lands with the same UI affordances
 # (ranges visible, equity chart, etc.).
@@ -274,115 +255,13 @@ def build_drill_url(
 
 
 def snap_depth(effective_bb: float) -> int:
-    """Snap to nearest available GTOW trainer depth.
-
-    Clamps below min (10) to 10 and above max (100) to 100.
-    For values between snap points, rounds to the nearest.
-    Ties (equidistant) round DOWN (favoring the shallower stack which is
-    usually more common in MTT late stages).
-
-    Examples:
-        snap_depth(22.4) -> 20
-        snap_depth(22.6) -> 25
-        snap_depth(15.5) -> 14  (tie rounds down)
-        snap_depth(5)    -> 10  (clamped)
-        snap_depth(150)  -> 100 (clamped)
-        snap_depth(30.125) -> 30
-    """
-    lo = AVAILABLE_DEPTHS_BB[0]
-    hi = AVAILABLE_DEPTHS_BB[-1]
-    if effective_bb <= lo:
-        return lo
-    if effective_bb >= hi:
-        return hi
-
-    best = AVAILABLE_DEPTHS_BB[0]
-    best_dist = abs(effective_bb - best)
-    for d in AVAILABLE_DEPTHS_BB[1:]:
-        dist = abs(effective_bb - d)
-        # Strictly less → update. Ties (equal distance) do NOT update,
-        # so we keep the earlier (shallower) candidate. This implements
-        # "ties round down".
-        if dist < best_dist:
-            best = d
-            best_dist = dist
-    return best
+    """Trainer depths ascend, so ties favor the shallower stack."""
+    return min(MTT_DEPTHS, key=lambda depth: abs(effective_bb - depth))
 
 
 def _format_depth(bb: int) -> str:
     """Format depth as GTOW's bb+0.125 string (e.g. 20 -> "20.125")."""
     return f"{bb}.125"
-
-
-def build_trainer_url(
-    spot_category: str,
-    street: str,
-    effective_bb: float,
-    pot_type: str | None = None,
-    gametype: str = "MTTGeneral",
-) -> str:
-    """Build a GTOW trainer deep-link URL.
-
-    Args:
-        spot_category: Preflop leak bucket mapped via
-            _PREFLOP_SPOT_TO_FH_ACTIONS (open_raise, facing_3bet, ...).
-        street: "preflop" | "flop" | "turn" | "river".
-        effective_bb: Stack depth in bb; will be snapped to nearest
-            GTOW-supported depth.
-        pot_type: Retained for call compatibility; postflop shortcuts are no
-            longer emitted because they do not identify an action line.
-        gametype: GTOW gametype code, default MTTGeneral.
-
-    Returns:
-        Fully-formed URL string.
-
-    Raises:
-        SpotNotSupportedError: if the preflop category cannot be mapped or a
-            postflop caller has not supplied an exact source-hand custom spot.
-        ValueError: if street is not one of the four valid streets.
-
-    Postflop links belong in ``gtow_custom_url.build_custom_spot_url``.
-    """
-    if street not in _VALID_STREETS:
-        raise ValueError(
-            f"street must be one of {_VALID_STREETS}, got {street!r}"
-        )
-
-    if street == "preflop":
-        fh_actions = _PREFLOP_SPOT_TO_FH_ACTIONS.get(spot_category)
-        if fh_actions is None:
-            raise SpotNotSupportedError(
-                f"preflop spot_category {spot_category!r} has no GTOW shortcut"
-            )
-    else:
-        raise SpotNotSupportedError(
-            "postflop action-line drills require an exact custom_spot source hand")
-
-    depth_bb = snap_depth(effective_bb)
-    gametype = trainer_gametype_for_spot(gametype, [depth_bb])
-    depth_str = _format_depth(depth_bb)
-
-    # Stable parameter order: solution_type, gametype, depth, depth_list,
-    # trainer UI flags (in defaults dict order), fh_start_spot, fh_actions,
-    # dialogs. Deterministic output aids testing + caching.
-    params: list[tuple[str, str]] = []
-    params.append(("solution_type", _TRAINER_UI_DEFAULTS["solution_type"]))
-    params.append(("gametype", gametype))
-    params.append(("depth", depth_str))
-    params.append(("depth_list", depth_str))
-    params.extend(trainer_solution_defaults(gametype).items())
-
-    # Trainer UI flags (skip solution_type + dialogs which bookend the URL).
-    for k, v in _TRAINER_UI_DEFAULTS.items():
-        if k in ("solution_type", "dialogs"):
-            continue
-        params.append((k, v))
-
-    params.append(("fh_start_spot", street))
-    params.append(("fh_actions", fh_actions))
-    params.append(("dialogs", _TRAINER_UI_DEFAULTS["dialogs"]))
-
-    return f"{_BASE_URL}?{urlencode(params, quote_via=quote)}"
 
 
 # ── shared spot→drill-URL policy ─────────────────────────────────────────────

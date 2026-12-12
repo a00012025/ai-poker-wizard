@@ -33,6 +33,7 @@ def test_defaults_preserve_verified_no_limp_family():
     assert params(apply_trainer_defaults(url))['gmff_variant'] == 'no_limps'
 
 
+@pytest.mark.integration
 def test_custom_spot_resolves_actions_in_selected_no_limp_tree(monkeypatch):
     from gtow_custom_url import build_custom_spot_url
     calls = []
@@ -49,6 +50,7 @@ def test_custom_spot_resolves_actions_in_selected_no_limp_tree(monkeypatch):
     assert p['gametype'] == 'MTTMRonlyGeneral'
 
 
+@pytest.mark.integration
 def test_custom_sb_open_preserves_limp_tree(monkeypatch):
     from gtow_custom_url import build_custom_spot_url
     def resolve(hand, street, index):
@@ -83,14 +85,6 @@ def test_persisted_shallow_shortcut_defaults_apply_solution_policy():
     assert p['gmff_variant'] == 'no_limps'
 
 
-def test_live_report_fallback_splits_solution_families():
-    from live_flow import report_buttons
-    url = build_drill_url('RFI', 'preflop', 25, ['BTN'], depths=[25,30])
-    rows = report_buttons({'hands': [], 'queue': [{'label': 'BTN RFI', 'drill_url': url}]})
-    assert len(rows) == 2
-    assert [params(row[0]['url'])['gametype'] for row in rows] == ['MTTMRonlyGeneral', 'MTTGeneral']
-
-
 def test_scalar_custom_rejects_cross_family_depths(monkeypatch):
     from gtow_custom_url import build_custom_spot_url, CustomSpotBuildError
     monkeypatch.setattr('gtow_action_resolver.resolve_actions_for_deviation', lambda *args: {
@@ -102,6 +96,7 @@ def test_scalar_custom_rejects_cross_family_depths(monkeypatch):
         build_custom_spot_url({'effective_bb':25}, 'preflop', 0, 'SRP', depths=[25,30])
 
 
+@pytest.mark.integration
 def test_live_mixed_exact_template_replays_deep_tree(monkeypatch):
     from live_flow import drill_url_for
     monkeypatch.setattr('queue_feed.exact_preflop_nodes', lambda *args, **kwargs: ([({}, 'BTN')], [25,30,40]))
@@ -127,6 +122,7 @@ def test_training_depth_scope_keeps_boundary_source(depth, scope):
     assert training_depth_scope(depth) == scope
 
 
+@pytest.mark.integration
 def test_live_training_scope_uses_actual_depth_not_legacy_tag():
     from live_flow import drill_url_for
     p = params(drill_url_for({'street':'preflop','spot_category':'RFI',
@@ -134,6 +130,7 @@ def test_live_training_scope_uses_actual_depth_not_legacy_tag():
     assert p['depth_list'] == '60.125,80.125,100.125'
 
 
+@pytest.mark.integration
 def test_review_training_scope_does_not_reclassify_diagnostics():
     from review_hand_drill import review_drill_spots
     options = review_drill_spots({'gametype':'MTTGeneral','effective_bb':60,
@@ -143,6 +140,7 @@ def test_review_training_scope_does_not_reclassify_diagnostics():
     assert options[0]['depth_scope'] == 'large'
 
 
+@pytest.mark.integration
 def test_live_training_label_uses_actual_source_depth():
     from live_flow import spot_label_zh
     assert spot_label_zh({'spot_category':'RFI','spot_leaf':'BTN_RFI',

@@ -40,40 +40,21 @@ def _detect_table_color(table_region: np.ndarray) -> str:
     """
     h, w = table_region.shape[:2]
 
-    # Sample the felt from a ring around center, avoiding the board cards
-    # Use left-center and right-center strips
+    # Side strips and lower felt avoid avatars and community cards.
     samples = []
-    for (y1f, y2f, x1f, x2f) in [
-        (0.30, 0.50, 0.02, 0.15),  # left of board
-        (0.30, 0.50, 0.85, 0.98),  # right of board
-        (0.55, 0.70, 0.30, 0.70),  # below board
+    for y1, y2, x1, x2 in [
+        (0.30, 0.50, 0.02, 0.15),
+        (0.30, 0.50, 0.85, 0.98),
+        (0.55, 0.70, 0.30, 0.70),
     ]:
-        y1, y2 = int(h * y1f), int(h * y2f)
-        x1, x2 = int(w * x1f), int(w * x2f)
-        if y2 > y1 and x2 > x1:
-            samples.append(table_region[y1:y2, x1:x2])
-
+        strip = table_region[int(y1 * h):int(y2 * h), int(x1 * w):int(x2 * w)]
+        if strip.size:
+            samples.append(cv2.cvtColor(strip, cv2.COLOR_BGR2HSV).reshape(-1, 3))
     if not samples:
         return "unknown"
 
-    # Collect all HSV pixels from all samples (can't vstack different widths)
-    all_h, all_s, all_v = [], [], []
-    for s in samples:
-        hsv_s = cv2.cvtColor(s, cv2.COLOR_BGR2HSV)
-        all_h.append(hsv_s[:, :, 0].ravel())
-        all_s.append(hsv_s[:, :, 1].ravel())
-        all_v.append(hsv_s[:, :, 2].ravel())
-
-    # Compute median HSV values
-    median_h = np.median(np.concatenate(all_h))
-    median_s = np.median(np.concatenate(all_s))
-    median_v = np.median(np.concatenate(all_v))
-
-    # Classify based on hue
-    if median_v < 40:
-        return "dark"
-    if median_s < 30:
-        # Low saturation = gray/dark theme
+    median_h, median_s, median_v = np.median(np.concatenate(samples), axis=0)
+    if median_v < 40 or median_s < 30:
         return "dark"
 
     # Green felt: H roughly 35-85 in OpenCV's 0-180 range
@@ -580,7 +561,6 @@ def _mask_win_overlay(crop: np.ndarray) -> np.ndarray:
         blob_area = int(stats[lab, cv2.CC_STAT_AREA])
         blob_top = int(stats[lab, cv2.CC_STAT_TOP])
         blob_height = int(stats[lab, cv2.CC_STAT_HEIGHT])
-        blob_bottom = blob_top + blob_height
         if blob_area / crop_area < 0.04:
             continue
         center_y = blob_top + blob_height / 2
@@ -680,7 +660,7 @@ def _rank_from_corner_ocr(crop: np.ndarray) -> tuple[str | None, float]:
         if corner.size == 0:
             continue
         for image in (corner, preprocess_for_ocr(corner, min_width=160)):
-            text, conf = ocr_text(image, whitelist="23456789TJQKA10", psm=10)
+            text, conf = ocr_text(image)
             rank = normalize_rank_token(text)
             if rank and conf >= 70:
                 candidates.append((rank, float(conf) / 100.0))
@@ -1017,68 +997,6 @@ def _classify_hero_crops(
              if d["rank"] and d["suit"]]
     conf = min((d["conf"] for d in details), default=0.0)
     return cards, conf, details, ensemble_used
-
-
-def _find_player_stacks(table_region: np.ndarray) -> list[float]:
-    """Best-effort OCR of player stack values (XX.X BB text).
-
-    Not critical — returns whatever we can find.
-    """
-    from .ocr_utils import ocr_text, preprocess_for_ocr
-
-    h, w = table_region.shape[:2]
-    stacks = []
-
-    # Player stacks appear as colored text (green/yellow) near avatars
-    # Convert to HSV and look for green/yellow text regions
-    hsv = cv2.cvtColor(table_region, cv2.COLOR_BGR2HSV)
-
-    # Green text: H 35-85, S > 80, V > 100
-    green_mask = cv2.inRange(hsv, np.array([35, 80, 100]), np.array([85, 255, 255]))
-    # Yellow/gold text: H 15-35, S > 80, V > 100
-    yellow_mask = cv2.inRange(hsv, np.array([15, 80, 100]), np.array([35, 255, 255]))
-
-    combined = cv2.bitwise_or(green_mask, yellow_mask)
-
-    # Dilate to connect text fragments
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (8, 3))
-    dilated = cv2.dilate(combined, kernel, iterations=2)
-
-    contours, _ = cv2.findContours(dilated, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-    for c in contours:
-        x, y, bw, bh = cv2.boundingRect(c)
-        # Stack text boxes are smallish and wide
-        if bw < 30 or bh < 8 or bh > 40 or bw > 200:
-            continue
-        if bw / bh < 1.5:
-            continue
-
-        roi = table_region[y:y + bh, x:x + bw]
-        prep = preprocess_for_ocr(roi)
-        text, conf = ocr_text(prep, whitelist="0123456789.BBLR ", psm=7)
-        if not text:
-            inv = cv2.bitwise_not(prep)
-            text, conf = ocr_text(inv, whitelist="0123456789.BBLR ", psm=7)
-
-        if text and conf > 30:
-            # Try to extract numeric BB value
-            text_clean = text.upper().replace("BB", "").replace("B", "").strip()
-            # Remove non-numeric except dot
-            num_str = ""
-            for ch in text_clean:
-                if ch.isdigit() or ch == ".":
-                    num_str += ch
-                elif num_str:
-                    break
-            try:
-                val = float(num_str)
-                if 0 < val < 1000:
-                    stacks.append(val)
-            except (ValueError, TypeError):
-                pass
-
-    return stacks
 
 
 def parse_table(

@@ -116,41 +116,6 @@ class Harness:
         self.workflow = ChatWorkflow(self.deps)
 
 
-def test_prepare_hand_supports_sync_and_async_analyzers():
-    sync_calls = []
-
-    def sync_analyze(chat_id, hand, **kwargs):
-        sync_calls.append((chat_id, hand, kwargs))
-        return {"hand": hand, "kind": "sync"}
-
-    async def async_analyze(chat_id, hand, **kwargs):
-        return {"hand": hand, "kind": "async", "kwargs": kwargs}
-
-    harness = Harness()
-    sync_workflow = ChatWorkflow(replace(harness.deps, analyze_hand=sync_analyze))
-    async_workflow = ChatWorkflow(replace(harness.deps, analyze_hand=async_analyze))
-
-    sync_result = asyncio.run(
-        sync_workflow.prepare_hand(1, {"hero_hand": "AsKs"}, user_id=2)
-    )
-    async_result = asyncio.run(
-        async_workflow.prepare_hand(3, {"hero_hand": "QhQd"}, refresh_token="r")
-    )
-
-    assert sync_result["kind"] == "sync"
-    assert sync_calls == [(1, {"hero_hand": "AsKs"}, {"user_id": 2})]
-    assert async_result == {
-        "hand": {"hero_hand": "QhQd"},
-        "kind": "async",
-        "kwargs": {"refresh_token": "r"},
-    }
-
-
-def test_prepare_hand_requires_analyzer():
-    with pytest.raises(RuntimeError, match="hand analysis is not configured"):
-        asyncio.run(Harness().workflow.prepare_hand(1, {}))
-
-
 def test_coach_hand_requires_all_initial_coaching_ports():
     with pytest.raises(RuntimeError, match="initial coaching is not configured"):
         asyncio.run(

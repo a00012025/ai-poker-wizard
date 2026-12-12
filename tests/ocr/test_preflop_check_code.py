@@ -1,7 +1,10 @@
 """Preflop BB option is encoded as X, not C."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
+
+pytestmark = pytest.mark.integration
 
 from ocr.n8_parser import parse_n8_screenshot  # noqa: E402
 

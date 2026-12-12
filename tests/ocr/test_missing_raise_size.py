@@ -1,11 +1,13 @@
 """Missing raise sizes lower confidence without discarding action structure."""
 from __future__ import annotations
 
+import pytest
 from pathlib import Path
 
 from ocr.n8_parser import parse_n8_screenshot  # noqa: E402
 
 
+@pytest.mark.integration
 def test_missing_raise_size_returns_low_confidence_hand_for_fallback_context():
     # The SB raise text is OCR'd without a numeric size.  This should not make
     # the whole deterministic parse disappear: hand_exact only needs the action

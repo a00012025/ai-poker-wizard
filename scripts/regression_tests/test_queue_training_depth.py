@@ -1,4 +1,5 @@
 """Training bands use source depths without changing historical diagnostics."""
+import pytest
 import asyncio
 
 
@@ -21,6 +22,7 @@ def test_source_scope_filter_uses_numeric_training_depth():
     assert source_entries_for_depth_scope(entries, "large") == entries[2:]
 
 
+@pytest.mark.integration
 def test_queue_scope_from_sources_preserves_cross_band_evidence(monkeypatch):
     import queue_feed as q
     async def sources(conn, entries):
@@ -53,6 +55,7 @@ def test_queue_shortcut_range_covers_every_requested_depth_and_seat():
     assert all(item[2] == "MTTMRonlyGeneral" for item in seen)
 
 
+@pytest.mark.integration
 def test_refresh_reclassifies_old_medium_25bb_before_rebuild(monkeypatch):
     import queue_feed as q
     calls = []
@@ -75,6 +78,7 @@ def test_refresh_reclassifies_old_medium_25bb_before_rebuild(monkeypatch):
     assert calls == [[10, 12, 14, 17, 20, 25]]
 
 
+@pytest.mark.integration
 def test_enqueue_moves_old_25bb_medium_before_adding_30bb_medium(monkeypatch):
     import queue_feed as q
     from contextlib import asynccontextmanager
@@ -109,6 +113,7 @@ def test_enqueue_moves_old_25bb_medium_before_adding_30bb_medium(monkeypatch):
 
 
 
+@pytest.mark.integration
 def test_reclassification_collision_preserves_both_sources_in_all_parent(monkeypatch):
     import queue_feed as q
     from contextlib import asynccontextmanager

@@ -135,9 +135,6 @@ def _decision_upsert_sql() -> str:
     )
 
 
-async def upsert_hand(conn, h: dict):
-    await conn.execute(_hand_upsert_sql(), *_hand_vals(h))
-
 
 async def upsert_hands_batch(conn, rows: list[dict]):
     if rows:

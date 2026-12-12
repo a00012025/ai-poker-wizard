@@ -14,56 +14,20 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass, asdict, fields
-from datetime import datetime, timezone
+from dataclasses import dataclass, asdict
+from datetime import datetime
 
 import asyncpg
 
 logger = logging.getLogger("poker_bot")
 
 
-# ── Shared zh-TW labels (single source of truth for LLM tools + reports) ──
-
-SPOT_DESCRIPTIONS_ZH: dict[str, str] = {
-    # Preflop
-    "open_raise":       "開局加注範圍",
-    "facing_open":      "面對加注時的應對",
-    "hero_3bet":        "主動 3-bet 時機",
-    "facing_3bet":      "面對 3-bet 的防禦",
-    "facing_4bet":      "面對 4-bet 的應對",
-    "squeeze":          "擠壓加注時機",
-    "vs_squeeze":       "被 squeeze 後的應對",
-    "possible_squeeze": "錯過 squeeze 機會",
-    "limp_pot":         "跛入底池策略",
-    # Postflop
-    "cbet_ip":          "位置內 C-bet",
-    "cbet_oop":         "位置外 C-bet",
-    "facing_cbet_ip":   "位置內面對 C-bet",
-    "facing_cbet_oop":  "位置外面對 C-bet",
-    "probe":            "探測性下注",
-    "facing_probe":     "面對探測性下注",
-    "donk":             "Donk bet",
-    "check_raise":      "Check-raise",
-}
-
-AGGRESSION_DIRECTION_ZH: dict[str, str] = {
-    "too_passive":    "太 passive（應更主動）",
-    "too_aggressive": "太 aggressive（應更收斂）",
-    "mixed":          "混合方向",
-    "aligned":        "頻率大致正確但 EV 有落差",
-}
-
-
-
-# ── DeviationMeta (typed JSONB access) ──
-
 @dataclass
 class DeviationMeta:
     """Typed view of the `deviations.meta` JSONB column.
 
     All fields are optional; `to_jsonb()` drops None entries so we only
-    store what we actually know. `from_jsonb()` tolerates extra/unknown
-    keys for forward-compat.
+    store what we actually know.
     """
     villain_pos: str | None = None
     preflop_line_key: str | None = None
@@ -78,13 +42,6 @@ class DeviationMeta:
 
     def to_jsonb(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None}
-
-    @classmethod
-    def from_jsonb(cls, d: dict | None) -> "DeviationMeta":
-        if not d:
-            return cls()
-        valid_keys = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in d.items() if k in valid_keys})
 
 
 # ── EV loss + aggression helpers ──

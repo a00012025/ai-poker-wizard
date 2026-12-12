@@ -79,6 +79,7 @@ def _load_fix(name):
     return json.loads((SCRIPTS_DIR / "fixtures" / "gtow" / name).read_text())
 
 
+@pytest.mark.integration
 def test_distill_river_blunder_hand():
     from ledger_distill import distill_hand
     rows = _load_fix("list_rows.json")
@@ -122,6 +123,7 @@ def test_distill_river_blunder_hand():
               round(hand["total_ev_loss_bb"], 4))
 
 
+@pytest.mark.integration
 def test_distill_preflop_fold_hand():
     from ledger_distill import distill_hand
     rows = _load_fix("list_rows.json")
@@ -136,6 +138,7 @@ def test_distill_preflop_fold_hand():
     assert_eq(hand["total_ev_loss_bb"], 0.0)
 
 
+@pytest.mark.integration
 def test_distill_marks_icm_as_a_dimension_not_a_new_taxonomy():
     from ledger_distill import distill_hand
     rows = _load_fix("list_rows.json")
@@ -170,6 +173,7 @@ def _list_only_row(**overrides):
     return row
 
 
+@pytest.mark.integration
 def test_list_only_distill_preflop_fold_is_complete_and_provenanced():
     from ledger_distill import distill_hand_from_list
     rows = _load_fix("list_rows.json")
@@ -189,6 +193,7 @@ def test_list_only_distill_preflop_fold_is_complete_and_provenanced():
     assert_eq(d["pot_type"], "unopened")
 
 
+@pytest.mark.integration
 def test_list_only_distill_preflop_3bet_line():
     from ledger_distill import distill_hand_from_list
     row = _list_only_row(
@@ -206,6 +211,7 @@ def test_list_only_distill_preflop_3bet_line():
     assert_in("vs3bet", decs[0]["spot_leaf"])
 
 
+@pytest.mark.integration
 def test_list_only_distill_hu_postflop_reconstructs_positions_and_taxonomy():
     from ledger_distill import distill_hand_from_list
     row = _list_only_row(
@@ -234,6 +240,7 @@ def test_list_only_distill_hu_postflop_reconstructs_positions_and_taxonomy():
     assert_eq(decs[3]["facing"], "vs_bet")
 
 
+@pytest.mark.integration
 def test_list_only_distill_falls_back_on_multiway_postflop_and_lossy_hand():
     from ledger_distill import ListOnlyReconstructionError, distill_hand_from_list
     multiway = _list_only_row(
@@ -335,6 +342,7 @@ def test_hand_detail_forwards_throttle_flag(monkeypatch):
     throttle.assert_called_once()
 
 
+@pytest.mark.integration
 def test_distill_honesty_rules():
     """Synthetic mutations of the fixture exercise every honesty rule (pure fn)."""
     import copy
@@ -362,6 +370,7 @@ def test_distill_honesty_rules():
     assert_true(all("solution:NO_SOLUTION" in d["approx_flags"] for d in decs))
 
 
+@pytest.mark.integration
 def test_distill_excludes_only_the_unsolved_hero_node_in_a_partial_hand():
     """Hand-level NO_GTO_SOLUTION is compatible with partial, usable nodes.
 
@@ -401,6 +410,7 @@ def test_distill_excludes_only_the_unsolved_hero_node_in_a_partial_hand():
                 "an unsolved node must not poison later solved hero nodes")
 
 
+@pytest.mark.integration
 def test_distill_uses_decision_solver_depth_not_list_depth():
     """The list-row depth is audit metadata; taxonomy and drills must use the
     GTOW game-point depth that actually graded this hero decision."""
@@ -431,6 +441,7 @@ def test_distill_uses_decision_solver_depth_not_list_depth():
     assert_eq(spots[0]["parent"], "SB_RFI")
 
 
+@pytest.mark.integration
 def test_gtow_canonical_depth_encoding_boundaries():
     """GTOW encodes canonical tree depths as bb+0.125; stack categories and
     stored solver depth use human bb, especially at 20/50 boundaries."""
@@ -446,6 +457,7 @@ def test_gtow_canonical_depth_encoding_boundaries():
               "non-canonical decision-local depths remain exact")
 
 
+@pytest.mark.integration
 def test_distill_confidence_is_not_hardcoded():
     """Missing decision depth is a real low-confidence fallback and must be
     distinguishable from authoritative GTOW game-point grading."""
@@ -463,6 +475,7 @@ def test_distill_confidence_is_not_hardcoded():
 
 # ── GTOW Analyzer vs analyze_hand fidelity ──
 
+@pytest.mark.integration
 def test_fidelity_reconstructs_exact_real_action_stream_and_suits():
     """The comparator must start from GTOW real actions, not ledger summaries."""
     from analysis_fidelity_check import reconstruct_analyze_hand
@@ -503,6 +516,7 @@ def test_fidelity_reconstructs_variable_gtow_ante_from_initial_pot():
     assert_eq(hand["ante_per_player"], 0.15)
 
 
+@pytest.mark.integration
 def test_fidelity_reconstruction_stops_when_hero_folds():
     """Villain action after hero exits must not be replayed into invalid solver nodes."""
     from analysis_fidelity_check import reconstruct_analyze_hand
@@ -537,6 +551,7 @@ def test_fidelity_reconstruction_stops_when_hero_folds():
 
 
 @pytest.mark.gtow
+@pytest.mark.integration
 def test_analyze_unopened_fold_keeps_effective_depth_not_hero_stack():
     """Only an actual RFI uses hero's own open depth. Folding in an unopened
     pot stays on the imported/effective decision tree (1d2180ab et al.)."""
@@ -641,6 +656,7 @@ def test_fidelity_skips_unrepresentable_numeric_vs_allin_tree_drift():
               "action semantic drift must not hide an independent depth mismatch")
 
 
+@pytest.mark.integration
 def test_fidelity_preserves_rare_nine_max_squeeze_truth():
     """Frozen real case: physical UTG+2 and hero's BTN squeeze must survive ingestion."""
     from analysis_fidelity_check import reconstruct_analyze_hand, gtow_decisions
@@ -690,6 +706,7 @@ def test_analyze_maps_safe_nine_max_hand_to_mtt_tree_without_losing_display_seat
     assert_eq(unsafe_meta, None, "a voluntary physical-UTG action cannot be erased")
 
 
+@pytest.mark.integration
 def test_fidelity_gtow_unknown_is_skipped_not_failed():
     import copy
     from analysis_fidelity_check import compare_decisions, compare_hand, gtow_decisions
@@ -797,6 +814,7 @@ def test_fidelity_compare_requires_same_node_before_ev_parity():
     assert_eq(compare_decisions([base], [own])[0]["status"], "match")
 
 
+@pytest.mark.integration
 def test_fidelity_own_metrics_read_preflop_strategy_arrays():
     from analysis_fidelity_check import own_decisions
     from hh_deviation_check import HAND_TO_169
@@ -851,6 +869,7 @@ def test_fidelity_sample_is_deterministic_and_rare_first():
                 <= {r["sample_reason"] for r in a})
 
 
+@pytest.mark.integration
 def test_fidelity_resume_and_report_exclude_noncomparable_from_denominator():
     import tempfile
     from pathlib import Path
@@ -970,6 +989,7 @@ def _minimal_gtow_list_row(hand_id="known-h1", played_at="2026-07-22T19:35:19Z")
     }
 
 
+@pytest.mark.integration
 def test_sweep_list_rehydrates_known_hand_missing_archive_without_db_duplicate():
     """A DB-known hand seen again in GTOW list pages must repair its missing raw
     list archive row, but remain a known hand and not get upserted as new."""
@@ -1022,6 +1042,7 @@ def test_sweep_list_rehydrates_known_hand_missing_archive_without_db_duplicate()
               "archive row is rehydrated exactly once")
 
 
+@pytest.mark.integration
 def test_sweep_detail_does_not_raw_crash_when_monthly_list_archive_missing():
     """Detail prep should tolerate a DB-known pending hand whose monthly raw
     list gzip was lost; the ingest run must not die before detail progress."""
@@ -1136,6 +1157,7 @@ def test_session_clustering():
 
 # ── Phase 1 Ledger: scorecard ──
 
+@pytest.mark.integration
 def test_training_plan_focus_and_readback():
     """Scorecard v2 = training plan: focus spot + precise drill link +
     self-contained HTML + next-cycle EV-loss readback."""
@@ -1250,6 +1272,7 @@ def test_training_plan_focus_and_readback():
     assert_true(any(text.startswith("🔍 解法") for text in review_texts))
 
 
+@pytest.mark.integration
 def test_weekly_focus_only_binds_drills_admitted_by_queue_gates():
     """A weekly focus may reuse an admitted row, but never create one itself."""
     import asyncio
@@ -1287,6 +1310,7 @@ def test_weekly_focus_only_binds_drills_admitted_by_queue_gates():
                              ("online-below-threshold", "all")])
 
 
+@pytest.mark.integration
 def test_scorecard_html_analyze_links_filter_exact_hand_ids():
     """Regression: date-range links opened an empty GTOW Analyze table.
     Weekly HTML must use the same exact hand_id__in filter as the queue source
@@ -1347,6 +1371,7 @@ def test_action_bias_only_surfaces_a_robust_dominant_direction():
     assert_eq(dominant_action_bias(outlier), None)
 
 
+@pytest.mark.integration
 def test_scorecard_bias_label_is_compact_and_omitted_when_absent():
     from scorecard import compute_training_plan, render_html, weekly_tg_html
 
@@ -1465,6 +1490,7 @@ def test_build_drill_url_pins_position():
         pass
 
 
+@pytest.mark.integration
 def test_postflop_leaderboard_uses_exact_source_hand_custom_trainer():
     """River/turn/flop focus can open a faithful GTOW Custom Trainer URL."""
     from spot_leaderboard import drill_url_for_item, sample_sql
@@ -1485,41 +1511,53 @@ def test_postflop_leaderboard_uses_exact_source_hand_custom_trainer():
     assert_in("d.solver_depth_bb", sql)
 
 
-def test_ledger_service_summary_sql():
-    from ledger_service import _summary_sql, _top_spots_sql
-    sql, args = _summary_sql(None, None, None)
-    assert_in("NOT excluded", sql); assert_in("NOT discarded", sql); assert_eq(args, [])
-    assert_in("confidence >= 0.8", sql)
-    sql, args = _summary_sql("vs3bet", "MP", 30)
-    assert_in("spot_category = $1", sql); assert_in("hero_cat = $2", sql)
-    assert_in("make_interval(days => $3)", sql); assert_eq(args, ["vs3bet", "MP", 30])
-    tsql, targs = _top_spots_sql("vs3bet", None, None, 10)
-    assert_in("GROUP BY spot_parent", tsql); assert_in("ORDER BY sum(ev_loss_bb) DESC", tsql)
-    assert_in("confidence >= 0.8", tsql)
-    assert_eq(targs, ["vs3bet", 10])
+@pytest.mark.integration
+def test_summary_and_exclusions_cover_the_same_online_player_group():
+    import sqlite3
+    from contextlib import closing
+    from ledger_service import query_ledger_summary
+
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("""CREATE TABLE ledger_decisions (
+            source, strategy_context, hero_cat, excluded, discarded, confidence,
+            spot_category DEFAULT 'vs3bet', spot_leaf DEFAULT 'MP_vs3bet_IP',
+            spot_parent DEFAULT 'MP_vs3bet', ev_loss_bb DEFAULT 0.5)""")
+        valid = ("online", "chipev", "MP", 0, 0, 0.8)
+        db.executemany("""INSERT INTO ledger_decisions
+            (source, strategy_context, hero_cat, excluded, discarded, confidence)
+            VALUES (?, ?, ?, ?, ?, ?)""", [valid] * 25 + [
+                ("live", "chipev", "MP", 0, 0, 1),
+                ("online", "icm", "MP", 0, 0, 1),
+                ("online", "chipev", "MP", 0, 0, 0.79),
+                ("online", "chipev", "MP", 1, 0, 1),
+                ("online", "chipev", "MP", 0, 1, 1),
+                ("online", "chipev", "EP", 1, 0, 1),
+            ])
+        def execute(sql, *args):
+            return db.execute(sql, {str(i): value for i, value in enumerate(args, 1)})
+
+        pool = MagicMock()
+        conn = pool.acquire.return_value.__aenter__.return_value
+        conn.fetchrow = AsyncMock(side_effect=lambda *args: execute(*args).fetchone())
+        conn.fetch = AsyncMock(side_effect=lambda *args: execute(*args).fetchall())
+        conn.fetchval = AsyncMock(side_effect=lambda *args: execute(*args).fetchone()[0])
+        summary = asyncio.run(query_ledger_summary(pool, "vs3bet", "MP"))
+    assert summary["excluded_n"] == 2
+    assert summary["n"] == 25 and summary["per100"] == 50
+    assert summary["top_spots"] == [{"spot": "MP_vs3bet", "n": 25, "total_bb": 12.5, "per100": 50}]
 
 
-def test_ledger_service_source_isolation():
-    """§5.2: EVERY ledger stats/listing query is online-only — live hands are a
-    biased sample and must only surface via the drill queue / 線下 sections."""
-    from ledger_service import _summary_sql, _top_spots_sql, _hands_sql, _excluded_count_sql
-    for sql, _ in (_summary_sql(None, None, None), _top_spots_sql(None, None, None, 10)):
-        assert_in("source='online'", sql)
-    hsql, hargs = _hands_sql(None, None, 0.5, 90, 5)
-    assert_in("d.source='online'", hsql)
-    assert_in("d.confidence >= 0.8", hsql)
-    assert_eq(hargs, [0.5, 90, 5])
-    hsql2, hargs2 = _hands_sql("vs3bet", "MP_vs3bet_IP", 1.0, None, 20)
-    assert_in("d.source='online'", hsql2)
-    assert_eq(hargs2, [1.0, "vs3bet", "MP_vs3bet_IP", 10])
-    # excluded_n caveat count carries the SAME scope as the stats beside it
-    esql, eargs = _excluded_count_sql("vs3bet", 30)
-    assert_in("source='online'", esql)
-    assert_in("spot_category = $1", esql)
-    assert_in("make_interval(days => $2)", esql)
-    assert_eq(eargs, ["vs3bet", 30])
+def test_hand_filters_cap_results_and_bind_the_requested_window():
+    from ledger_service import _hands_sql
+
+    sql, args = _hands_sql("vs3bet", "MP_vs3bet_IP", 1.0, 90, 20)
+    assert args == [1.0, "vs3bet", "MP_vs3bet_IP", 90, 10]
+    assert "d.source='online'" in sql and "d.confidence >= 0.8" in sql
+    assert "make_interval(days => $4)" in sql
 
 
+@pytest.mark.integration
 def test_leaderboard_sql_time_window():
     """§2.2: the leaderboard SQL takes an optional window — an unwindowed
     (cumulative) board cannot show recent form or the treatment effect."""
@@ -1559,16 +1597,9 @@ def test_ledger_tool_declarations_wired():
     """Training-loop tools are exposed only through provider-neutral specs."""
     from coach_tools import coach_tool_specs
 
-    specs = {spec.name: spec for spec in coach_tool_specs(True)}
-    assert_eq(specs["query_ledger_summary"].name, "query_ledger_summary")
-    assert_eq(specs["query_ledger_hands"].name, "query_ledger_hands")
-    assert_eq(specs["get_training_plan"].name, "get_training_plan")
-    assert_eq(specs["get_progress"].name, "get_progress")
-    assert_true("query_my_leaks" not in specs)
-    assert_true("query_my_stats" not in specs)
-    assert_true(all(spec.requires_db for name, spec in specs.items()
-                    if name in {"query_ledger_summary", "query_ledger_hands",
-                                "get_training_plan", "get_progress"}))
+    restricted = {"query_ledger_summary", "query_ledger_hands", "get_training_plan", "get_progress"}
+    assert restricted <= {s.name for s in coach_tool_specs(True) if s.requires_db}
+    assert restricted.isdisjoint(s.name for s in coach_tool_specs(False))
 
 
 def test_progress_sql_ev_weighted():
@@ -1589,6 +1620,7 @@ def test_progress_sql_ev_weighted():
     assert_true("deviation" not in sql)
 
 
+@pytest.mark.integration
 def test_training_tool_renderers():
     """Renderers for the ledger-backed coach tools: plan shows focus + drill
     link + queue; progress shows per-week EV with n and the month-scale note,
@@ -1622,7 +1654,7 @@ def test_training_tool_renderers():
 
 
 def test_analyze_table_url_shape():
-    from scorecard import analyze_table_url
+    from spot_leaderboard import analyze_table_url
     url = analyze_table_url("2026-05-30", "2026-05-30")
     assert_in("app.gtowizard.com/analyze/v4/hands/table?filters=", url)
     assert_in("preselectGamemode=TOURNAMENT", url)
@@ -1699,6 +1731,7 @@ def test_spot_taxonomy_ip_oop_uses_global_position_order():
                           f"{npl}-max {hero} vs {villain}")
 
 
+@pytest.mark.integration
 def test_spot_taxonomy_7max_utg1_vs_sb_repro():
     """Production 5/27 QsTs: 7-max UTG+1 opens, SB 3bets, hero calls;
     SB acts first on flop/turn, so hero is IP on every affected leaf."""
@@ -1730,6 +1763,7 @@ def test_spot_taxonomy_7max_utg1_vs_sb_repro():
     assert_eq(spots[3]["leaf"], "turn:3bet:EPvSB:IP:[b-c]:vs_bet")
 
 
+@pytest.mark.integration
 def test_spot_taxonomy_walk_fixture():
     import json
     from spot_taxonomy import walk_spots
@@ -1747,44 +1781,6 @@ def test_spot_taxonomy_walk_fixture():
     assert_eq(riv["tags"]["board_suit"], "monotone")
 
 # ── Extension-triggered ingest: per-request token mode ──
-
-@pytest.fixture
-def mint_access(monkeypatch):
-    import time
-    import gto_credentials
-    import gto_token
-
-    mint = Mock(return_value="acc-1")
-    monkeypatch.delenv("GTOW_USER_ID", raising=False)
-    monkeypatch.delenv("POKER_BOT_PROCESS", raising=False)
-    monkeypatch.setenv("GTOW_REFRESH_TOKEN", "refresh-abc")
-    monkeypatch.setattr(gto_token, "_refresh_access", mint)
-    for module in (gto_token, gto_credentials):
-        monkeypatch.setattr(module, "_jwt_exp", lambda _: time.time() + 3600)
-    gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
-    yield mint
-    gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
-
-
-def test_analyze_api_env_token_override_mints_access(mint_access):
-    assert gapi._get_token() == gapi._get_token() == "acc-1"
-    assert gapi._get_token(force_remint=True) == "acc-1"
-    mint_access.assert_called_once()
-    assert mint_access.call_args.args[0] == "refresh-abc"
-
-
-def test_analyze_api_env_token_override_invalid_refresh_raises(mint_access):
-    mint_access.return_value = None
-    with pytest.raises(gapi.TokenExpiredError):
-        gapi._get_token()
-
-
-def test_analyze_api_bot_process_fails_closed_without_request_token(monkeypatch, mint_access):
-    monkeypatch.setenv("POKER_BOT_PROCESS", "1")
-    with pytest.raises(gapi.TokenExpiredError, match="per-user"):
-        gapi._get_token()
-    mint_access.assert_not_called()
-
 
 def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard(monkeypatch):
     from src import ingest_runner
@@ -1822,7 +1818,7 @@ def _pipeline(monkeypatch, *, verify=(0,), allow_full_sweep=True, fail_stage=Non
 
     monkeypatch.setenv("GTOW_REFRESH_TOKEN", "must-not-leak")
     monkeypatch.setattr(ingest_runner, "_run_script", run)
-    result = asyncio.run(ingest_runner.run_pipeline(
+    (result, _) = asyncio.run(ingest_runner.run_pipeline(
         42, AsyncMock(), mode=mode, allow_full_sweep=allow_full_sweep,
     ))
     return result, calls
@@ -1832,6 +1828,7 @@ def _pipeline(monkeypatch, *, verify=(0,), allow_full_sweep=True, fail_stage=Non
     ("INGEST list=413 detail=241 decisions=490 skipped=170", "新增手牌：413"),
     ("INGEST list=0 detail=0 decisions=0 skipped=413", "歷史手牌都已在資料庫"),
 ])
+@pytest.mark.integration
 def test_full_import_goes_straight_to_backfill(monkeypatch, summary, message):
     result, calls = _pipeline(monkeypatch, mode="full", summary=summary)
     assert any("--backfill" in args for args in calls)
@@ -1843,6 +1840,7 @@ def test_full_import_goes_straight_to_backfill(monkeypatch, summary, message):
 @pytest.mark.parametrize("verify,allow_sweep", [
     ((0,), True), ((2, 0), True), ((2, 2), True), ((2,), False),
 ])
+@pytest.mark.integration
 def test_ingest_pipeline_reconciles_verify_mismatch(monkeypatch, verify, allow_sweep):
     result, calls = _pipeline(monkeypatch, verify=verify, allow_full_sweep=allow_sweep)
     assert sum("--verify" in args for args in calls) == len(verify)
@@ -1865,29 +1863,21 @@ def test_ingest_pipeline_reconciles_verify_mismatch(monkeypatch, verify, allow_s
     ("scripts/backfill_spots.py", "補 spot 分類失敗"),
     ("--verify", "對數檢查失敗"),
 ])
+@pytest.mark.integration
 def test_ingest_runner_pipeline_stage_failures_are_loud(monkeypatch, stage, reason):
     with pytest.raises(RuntimeError, match=reason) as exc:
         _pipeline(monkeypatch, fail_stage=stage)
     assert "rc=1" in str(exc.value)
 
 
-@pytest.mark.parametrize("ok,count,icon", [(True, 0, None), (True, 3, "✅"), (False, 0, "❌")])
-def test_ingest_runner_silences_only_empty_success(monkeypatch, ok, count, icon):
+def test_failed_ingest_always_notifies_even_in_silent_mode(monkeypatch):
     from src import ingest_runner
 
-    write = AsyncMock()
-    bot = SimpleNamespace(send_message=AsyncMock())
-    monkeypatch.setattr(ingest_runner, "_set", write)
-    text = f"本次同步結果：\n• 新增手牌：{count}\n• 完整分析：{count}"
-    asyncio.run(ingest_runner._finish(object(), bot, 7, 42, ok=ok, text=text))
-    if icon:
-        bot.send_message.assert_awaited_once()
-        assert icon in bot.send_message.await_args.args[1]
-    else:
-        bot.send_message.assert_not_awaited()
-        assert write.await_args.args[1] == 7
-        assert write.await_args.kwargs["status"] == "done"
-        assert "新增手牌：0" in write.await_args.kwargs["result"]
+    bot = AsyncMock()
+    monkeypatch.setattr(ingest_runner, "_set", AsyncMock())
+    asyncio.run(ingest_runner._finish(object(), bot, 7, 42, ok=False, text="error", notify=False))
+    bot.send_message.assert_awaited_once()
+    assert ingest_runner._set.await_args.kwargs["status"] == "error"
 
 
 def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers():
@@ -1903,6 +1893,7 @@ def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers():
         assert all(s in sql for s in ("status='done'", "24 hours", "全量補齊", "對數仍不符"))
 
 
+@pytest.mark.integration
 def test_ingest_runner_surfaces_only_useful_summary_counts(monkeypatch):
     result, _ = _pipeline(monkeypatch, summary=(
         "INGEST list=12 detail=1 decisions=14 known=8 "
@@ -1916,14 +1907,8 @@ def test_ingest_runner_surfaces_only_useful_summary_counts(monkeypatch):
     assert_not_in("摘要不足", result)
 
 
-def test_ingest_runner_omits_legacy_skipped_from_user_summary():
-    """Legacy `skipped` input remains accepted but is not user-facing noise."""
-    from src import ingest_runner
-
-    result = ingest_runner._format_summary(
-        "INGEST list=512 detail=512 decisions=582 skipped=1884")
-    assert_in("新增手牌：512", result)
-    assert_in("完整分析：512", result)
-    assert_in("決策紀錄：582", result)
-    assert_not_in("已在資料庫", result)
-    assert_not_in("skipped", result)
+@pytest.mark.integration
+def test_ingest_runner_omits_legacy_skipped_from_user_summary(monkeypatch):
+    result, _ = _pipeline(monkeypatch, summary="INGEST list=512 detail=512 decisions=582 skipped=1884")
+    assert "512" in result and "582" in result
+    assert "skipped" not in result and "1884" not in result

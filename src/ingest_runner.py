@@ -256,13 +256,12 @@ def _summary_line(out: str) -> str | None:
     return next((l for l in out.splitlines() if l.startswith("INGEST")), None)
 
 
-def _format_summary(summary: str) -> str:
+def _format_summary(summary: str, counts: dict[str, int]) -> str:
     """Turn the ingest CLI's machine summary into a user-facing explanation.
 
     Extra counters remain machine-readable in the stored CLI output, while the
     Telegram summary only includes counts that are useful to the user.
     """
-    counts = {key: int(value) for key, value in re.findall(r"(\w+)=(\d+)", summary)}
     required = ("list", "detail", "decisions")
     if not all(key in counts for key in required):
         return summary
@@ -326,7 +325,7 @@ async def _pass(env: dict, progress, ingest_args: tuple, label: str):
 
 
 async def run_pipeline(user_id: int, progress, *, mode: str = "incremental",
-                       allow_full_sweep: bool = True) -> str:
+                       allow_full_sweep: bool = True) -> tuple[str, bool]:
     """incremental ingest → verify; on mismatch escalate to a full sweep.
 
     mode='full' skips the incremental-first pass and backfills the whole history
@@ -337,7 +336,7 @@ async def run_pipeline(user_id: int, progress, *, mode: str = "incremental",
     allow_full_sweep is False (a recent full sweep already proved the mismatch
     is unfixable — GTOW-side deletions / pre-epoch hands), the escalation is
     skipped so we don't re-run the ~350-request sweep every day for nothing.
-    Returns the final result text; raises RuntimeError with a user-facing
+    Returns the final text and whether the sync should notify; raises RuntimeError with a user-facing
     message on failure.
     """
     pipeline_started = time.monotonic()
@@ -365,7 +364,8 @@ async def run_pipeline(user_id: int, progress, *, mode: str = "incremental",
                     env, progress, ("--backfill",), "窗外手牌全量補齊中")
             else:
                 guard_skipped = True
-    result = _format_summary(summary)
+    counts = {key: int(value) for key, value in re.findall(r"(\w+)=(\d+)", summary)}
+    result = _format_summary(summary, counts)
     if full_import:
         result += "\n• 範圍：全量匯入（自 ledger epoch）"
     elif escalated:
@@ -376,14 +376,14 @@ async def run_pipeline(user_id: int, progress, *, mode: str = "incremental",
         result += f"\n⚠️ 對數仍不符（{verify_tail}）— 可能有 GTOW 端刪除或 epoch 前的手牌"
         if guard_skipped:
             result += "（24h 內已全量補齊仍不符，本次略過全量 sweep）"
-    if re.search(r"\blist=0 detail=0\b", summary):
+    if counts.get("list") == counts.get("detail") == 0:
         result += ("\n（歷史手牌都已在資料庫，沒有新增）" if full_import
                    else "\n（沒有新手牌 — 若剛上傳，GTOW 可能還在處理，稍後再點一次）")
     logger.info(
         f"[ingest-perf] pipeline done mode={mode} elapsed={time.monotonic() - pipeline_started:.1f}s "
         f"full_import={full_import} escalated={escalated} guard_skipped={guard_skipped}"
     )
-    return result
+    return result, counts.get("list") != 0
 
 
 async def enqueue_request(pool, user_id: int, mode: str = "incremental") -> bool:
@@ -454,23 +454,17 @@ async def _expire_stale(pool, bot):
             logger.warning(f"Ingest expiry notify failed for user {r['user_id']}: {e}")
 
 
-async def _finish(pool, bot, req_id, user_id, *, ok: bool, text: str) -> bool:
-    """Record the terminal state; send a fresh notification unless idle.
-
-    Returns True if a Telegram message was sent (so the caller can settle the
-    live progress bar to a matching terminal state)."""
+async def _finish(pool, bot, req_id, user_id, *, ok: bool, text: str, notify: bool = True) -> None:
+    """Always persist the result, including silent successful syncs."""
     await _set(pool, req_id, status="done" if ok else "error", result=text,
                progress=None, finished_at=datetime.now(timezone.utc))
-    # An idle sync is still recorded as successfully completed, but does not
-    # need a Telegram notification. Errors must always remain visible.
-    if ok and re.search(r"(?m)^• 新增手牌：0$", text):
-        return False
+    if ok and not notify:
+        return
     try:
         icon = "✅" if ok else "❌"
         await bot.send_message(user_id, f"{icon} GTOW 手牌同步\n{text}")
     except Exception as e:
         logger.warning(f"Ingest notify failed for user {user_id}: {e}")
-    return True
 
 
 async def _send_session_review(pool, bot, user_id, application=None):
@@ -539,17 +533,15 @@ async def process_next(pool, bot, db, application=None) -> bool:
     allow_full_sweep = (mode == "full"
                         or not await _recent_permanent_mismatch(pool, user_id))
     try:
-        result = await run_pipeline(user_id, progress, mode=mode,
-                                    allow_full_sweep=allow_full_sweep)
-        notified = await _finish(pool, bot, req_id, user_id, ok=True, text=result)
+        result, notify = await run_pipeline(user_id, progress, mode=mode,
+                                            allow_full_sweep=allow_full_sweep)
+        await _finish(pool, bot, req_id, user_id, ok=True, text=result, notify=notify)
         if live is not None:
-            if notified:
+            if notify:
                 await live.settle("✅ 同步完成 · 結果見下方 ↓")
             else:
                 await live.dismiss()
-        # Skip the auto-review when the sync added nothing new — re-pushing the
-        # same session's digest on every idle sync tap is noise (§7-11 依從).
-        if "沒有新手牌" not in result:
+        if notify:
             await _send_session_review(pool, bot, user_id, application)
     except RuntimeError as e:
         await _finish(pool, bot, req_id, user_id, ok=False, text=str(e))

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("path", ["draft", "repair", "fallback", "deterministic"])
 @pytest.mark.parametrize("already_present", [False, True])
 @pytest.mark.parametrize("warning_prefix", ["", "⚠ "])

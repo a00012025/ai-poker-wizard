@@ -246,6 +246,7 @@ def test_text_combo_repair_does_not_guess_hero_cards(text, extra):
     assert hand["hero_hand"] == "A8s"
 
 
+@pytest.mark.integration
 def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx):
     """A range follow-up may include ``hand`` without losing range text/image."""
     from gemini_session import GeminiSessionManager
@@ -306,6 +307,7 @@ def test_expand_range_tokens():
     assert_eq(cf._expand_range_tokens("下注 2-3 bb 都可以"), set())
 
 
+@pytest.mark.integration
 def test_initial_coaching_does_not_block_heuristic_combo_examples():
     """H3689: initial coaching no longer runs the coarse combo whitelist.
 
@@ -343,40 +345,21 @@ def test_coach_facts_canonical_forms():
     assert_in("KT", cf.canonical_forms("TK"))  # rank order normalized
 
 
-def test_coach_facts_digest_helpers(hctx, hero):
-    """coach_facts: acting_position + category_action_table from a real node."""
-    assert_eq(cf._acting_position(hero), hctx["hero_position"], "hero acts at hero node")
-    table = cf._category_action_table(hero, top_n=4)
-    assert_true(len(table) >= 1, "at least one category")
-    name, freq, actions = table[0]
-    assert_true(0.0 <= freq <= 1.0, "category freq is a fraction")
-    assert_true(abs(sum(actions.values()) - 1.0) < 0.05, "per-category actions sum ~1")
-
-
-def test_coach_facts_rep_classes(hero):
-    """coach_facts: rep_classes_for_category returns in-range classes of that category."""
-    table = cf._category_action_table(hero, top_n=6)
-    reps = cf._rep_classes_for_category(hero, table[0][0], top_k=2)
-    assert_true(len(reps) >= 1, "at least one representative class")
-    cls, freq, actions = reps[0]
-    assert_in(cls, cf._class_to_combo_indices(), "rep is a real 169 class")
+def test_category_frequencies_are_normalized(hero):
+    table = cf._category_action_table(hero)
+    assert table
+    for _, weight, actions in table:
+        assert 0 < weight <= 1
+        assert sum(actions.values()) == pytest.approx(1, abs=0.05)
 
 
 def test_coach_facts_fetch_why_action(hctx):
     """coach_facts: fetch_why_action builds grounded card with hero combo facts."""
     facts = cf.fetch_why_action(cf.Ctx(question="為什麼這手牌要下注？", hand_context=hctx))
     assert_true(facts is not None, "B fetch returns facts")
-    assert_eq(facts.intent, "why_action")
-    assert_in(hctx["hero_hand"], facts.allowed_claims)
+    assert facts.node_street == "flop"
+    assert hctx["hero_hand"] in facts.render()
     assert_true(any("%" in ln for ln in facts.lines), "card has numbers")
-
-
-def test_coach_facts_target_hand():
-    """coach_facts: a named hand in the question overrides hero's hand."""
-    assert_eq(cf._target_hand_from_question(cf.Ctx("為什麼 KTo 也要下注", {})), "KTo")
-    # earliest token wins, lowercase normalized to uppercase
-    assert_eq(cf._target_hand_from_question(cf.Ctx("但為什麼 jj call 66 all in", {})), "JJ")
-    assert_true(cf._target_hand_from_question(cf.Ctx("我這手牌算強嗎", {})) is None)
 
 
 def test_coach_facts_prefer_first_street():
@@ -392,34 +375,27 @@ def test_coach_facts_why_named_hand(hctx):
     """coach_facts: fetch_why_action answers about a named hand from the acting range."""
     facts = cf.fetch_why_action(cf.Ctx(question="為什麼 55 也要下注？", hand_context=hctx))
     assert_true(facts is not None, "named-hand why returns facts")
-    assert_in("55", facts.meta.get("hands", []))
-    assert_in("55", facts.allowed_claims)
-    assert facts.numbers and any("%" in line for line in facts.lines)
+    assert "55" in facts.render() and "%" in facts.render()
 
 
 def test_h3914_preflop_why_uses_limp_labels_without_fake_equity():
     """H3914: unopened preflop C is Limp and zero equity is not real evidence."""
     import gto_formatter as gf
 
+    def pair(ev, frequencies):
+        return {
+            "total_combos_available": 6,
+            "total_combos": 6,
+            "total_frequency": 1.0,
+            "hand_ev": ev,
+            "hand_eq": 0.0,
+            "actions_total_frequencies": frequencies,
+            "actions_total_combos": {code: 6 * freq for code, freq in frequencies.items()},
+        }
+
     counters = {
-        "AA": {
-            "total_combos_available": 6,
-            "total_combos": 6,
-            "total_frequency": 1.0,
-            "hand_ev": 5.85,
-            "hand_eq": 0.0,
-            "actions_total_frequencies": {"C": 1.0},
-            "actions_total_combos": {"C": 6.0},
-        },
-        "KK": {
-            "total_combos_available": 6,
-            "total_combos": 6,
-            "total_frequency": 1.0,
-            "hand_ev": 4.49,
-            "hand_eq": 0.0,
-            "actions_total_frequencies": {"C": 0.555, "RAI": 0.445},
-            "actions_total_combos": {"C": 3.33, "RAI": 2.67},
-        },
+        "AA": pair(5.85, {"C": 1.0}),
+        "KK": pair(4.49, {"C": 0.555, "RAI": 0.445}),
     }
     solution = {
         "game": {
@@ -563,34 +539,21 @@ def test_coach_facts_low_weight_node_sentinel():
                 "degenerate node -> no misleading equity")
 
 
-def test_coach_facts_sizing_allows_size_numbers(hctx, hero):
-    """coach_facts: numeric audit must not flag legit pot-size %s in a sizing card."""
-    facts = cf._fetch_sizing_from(hero, hctx)
-    assert_true(facts is not None, "sizing facts")
-    # every percentage printed in the card is registered as a fact number
-    import re as _re
-    for ln in facts.lines:
-        for m in _re.finditer(r"(\d{1,3})\s*%", ln):
-            assert_in(int(m.group(1)), facts.numbers, f"{m.group(1)}% must be a fact number")
-
-
 def test_coach_facts_fetch_hand_strength(hctx):
     """coach_facts: fetch_hand_strength reports equity + percentile."""
     facts = cf.fetch_hand_strength(cf.Ctx(question="我這手牌算強嗎？", hand_context=hctx))
     assert_true(facts is not None, "E fetch returns facts")
-    assert_eq(facts.intent, "hand_strength")
-    assert_true(len(facts.numbers) >= 1, "numbers captured for audit")
+    assert "equity" in facts.render() and "percentile" in facts.render()
 
 
 def test_coach_facts_fetch_fold_equity(hctx, villain):
     """coach_facts: fold-equity uses villain response node, all examples grounded."""
     facts = cf._fetch_fold_equity_from(villain, hctx)
     assert_true(facts is not None, "C fetch returns facts")
-    assert_eq(facts.intent, "fold_equity")
     assert_true(any("棄牌" in ln for ln in facts.lines), "shows fold split")
-    for ln in facts.lines:
-        for tok in cf.extract_combo_tokens(ln):
-            assert_in(tok, facts.allowed_claims, f"{tok} must be grounded")
+    actor = cf._acting_position(villain)
+    assert facts.chart == (villain, actor)
+    _assert_examples_from_range(facts, villain, actor, hctx)
     assert_true(
         any("加注至" in ln for ln in facts.lines),
         "an opponent responding aggressively to Hero's bet is raising, not betting",
@@ -634,11 +597,17 @@ def test_coach_facts_fetch_villain_range(hctx, hero):
     """coach_facts: villain-range composes range composition + hero equity."""
     facts = cf._fetch_villain_range_from(hero, hctx)
     assert_true(facts is not None, "D fetch returns facts")
-    assert_eq(facts.intent, "villain_range")
-    assert_true(facts.meta.get("action_conditioned"))
-    for ln in facts.lines:
-        for tok in cf.extract_combo_tokens(ln):
-            assert_in(tok, facts.allowed_claims, f"{tok} must be grounded")
+    # Only actors have action frequencies. A non-actor chart would be blank.
+    assert facts.chart is None
+    actor = next(pos for pos in cf._players(hero) if pos != hctx["hero_position"])
+    _assert_examples_from_range(facts, hero, actor, hctx)
+
+
+def _assert_examples_from_range(facts, solution, position, hctx):
+    counters = cf._players(solution)[position]["simple_hand_counters"]
+    examples = cf.extract_combo_tokens("\n".join(facts.lines)) - cf.canonical_forms(cf._hero_hand(hctx))
+    assert examples
+    assert all(counters[name]["total_frequency"] > 0.01 for name in examples)
 
 
 def test_villain_range_ignores_wrong_decision_index_and_selects_facing_node():
@@ -692,17 +661,18 @@ def test_coach_facts_combo_parser_ignores_bare_labeled_percentile():
     assert_in("94", cf.extract_combo_tokens("94 應該 fold"))
 
 
-def test_coach_facts_verifier():
-    """coach_facts: verifier passes grounded prose, flags ungrounded combos."""
-    facts = cf.Facts(intent="fold_equity", title="t",
-                     lines=["A高 棄牌 80%，例：AJo"],
-                     allowed_claims=cf.canonical_forms("AJo") | cf.canonical_forms("KsJh"))
-    board = "Ks9s2h"
-    assert_true(cf.verify_claims("對手 A高如 AJo 會棄牌，你的 KsJh 領先。", facts, board).ok,
-                "grounded prose passes")
-    bad = cf.verify_claims("對手 AQo 和 KTs 會棄牌。", facts, board)
-    assert_true(not bad.ok, "ungrounded AQo/KTs flagged")
-    assert_in("AQo", bad.violations)
+@pytest.mark.parametrize("evidence,board,prose,violations", [
+    ("AJo KsJh", "Ks9s2h", "對手 A高如 AJo 會棄牌，你的 KsJh 領先。", set()),
+    ("KsJh", "Ks9s2h", "KsJh 在 Ks9s2h 上是頂對。", set()),
+    ("AJo KsJh", "Ks9s2h", "對手 AQo 和 KTs 會棄牌。", {"AQo", "KTs"}),
+    ("AJo KdTc", "9h8s2s", "BB 範圍裡有大量 AJo、AQo、ATo 會棄牌。", {"AQo", "ATo"}),
+    ("Q9s", "Kc7h2d", "對手 KJs、KTs、QJs、JTs 有 6 outs。", {"KJs", "KTs", "QJs", "JTs"}),
+])
+def test_coach_flags_only_ungrounded_combos(evidence, board, prose, violations):
+    facts = cf.initial_verdict_facts([evidence], {})
+    verdict = cf.verify_claims(prose, facts, board)
+    assert verdict.ok == (not violations)
+    assert set(verdict.violations) == violations
 
 
 # ── H3639: villain calling-range facing hero's (hypothetical) bet ──────────
@@ -730,17 +700,6 @@ def test_coach_facts_closest_bet_code():
     # 0.6 target snaps to the 0.5 node (within tol); a far target is off-tree.
     assert_eq(cf._closest_bet_code(sol, 0.6), "R4.15")
     assert_true(cf._closest_bet_code(sol, 3.0) is None, "no bet within tolerance")
-
-
-def test_coach_facts_attach_chart_rejects_nonactor():
-    """coach_facts: never chart a position that isn't the node's actor (blank grid)."""
-    sol = {"game": {"active_position": "BB"}, "players_info": []}
-    f1 = cf.Facts(intent="x", title="t")
-    cf._attach_chart(f1, sol, "LJ")          # LJ is not acting → refused
-    assert_true("chart" not in f1.meta, "non-actor chart refused")
-    f2 = cf.Facts(intent="x", title="t")
-    cf._attach_chart(f2, sol, "BB")          # BB acts → attached
-    assert_eq(f2.meta.get("chart", {}).get("position"), "BB")
 
 
 def test_coach_facts_villain_calling_range_hypothetical_node():
@@ -814,56 +773,20 @@ def test_coach_facts_villain_calling_range_hypothetical_node():
     # Fetched the hypothetical hero-bet node, not hero's check node.
     assert_eq(captured.get("turn_actions"), "X-R4.15", "half-pot hero bet appended")
     assert_true(facts is not None, "fold_equity facts produced")
-    assert_eq(facts.intent, "fold_equity")
     assert_true(any("跟注" in ln or "棄牌" in ln for ln in facts.lines),
                 "shows the villain's call/fold split")
     # Chart is for the villain, who acts at the response node → will render.
-    chart = facts.meta.get("chart")
-    assert_true(chart is not None and chart["position"] == "BB",
-                "villain chart attached at the response node")
-
-
-def test_coach_facts_verifier_board():
-    """coach_facts: verifier whitelists board cards + hero hand + board pairs."""
-    facts = cf.Facts(intent="hand_strength", title="t", lines=["equity 37%"],
-                     allowed_claims=cf.canonical_forms("KsJh"))
-    assert_true(cf.verify_claims("KsJh 在 Ks9s2h 上是頂對。", facts, "Ks9s2h").ok,
-                "board cards + hero combo allowed")
+    assert facts.chart[1] == "BB"
 
 
 def test_unknown_intent_falls_back_without_facts():
     assert cf.fetch_followup_facts(cf.Ctx("天氣如何", {}), "other") is None
 
 
-def test_coach_facts_golden_invented():
-    """coach_facts golden: invented combos flagged unless grounded (KTo-bet case)."""
-    facts = cf.Facts(intent="fold_equity", title="對手 BB 面對下注：",
-                     lines=["  A高 佔 29% — 棄牌 80% | 跟注 20%   例：AJo(棄牌 84%)"],
-                     allowed_claims=cf.canonical_forms("AJo") | cf.canonical_forms("KdTc"),
-                     meta={"board": "9h8s2s"})
-    board = "9h8s2s"
-    invented = "BB 範圍裡有大量 AJo、AQo、ATo 會棄牌。"
-    v = cf.verify_claims(invented, facts, board)
-    assert_true(not v.ok, "ungrounded AQo/ATo flagged")
-    assert_in("AQo", v.violations)
-    assert_in("ATo", v.violations)
-    assert_true("AJo" not in v.violations, "grounded AJo allowed")
-    good = "對手 A高（例如 AJo）大多會棄牌，整體棄牌率約 80%。"
-    assert_true(cf.verify_claims(good, facts, board).ok, "category + grounded example passes")
-
-
-def test_coach_facts_golden_outs():
-    """coach_facts golden: A3-vs-Q9 invented draw combos flagged."""
-    facts = cf.Facts(intent="hand_strength", title="t", lines=["equity 41%"],
-                     allowed_claims=cf.canonical_forms("Q9s"), meta={"board": "Kc7h2d"})
-    v = cf.verify_claims("對手 KJs、KTs、QJs、JTs 有 6 outs。", facts, "Kc7h2d")
-    assert_true(not v.ok and "KJs" in v.violations, "invented draws flagged")
-
-
 def test_coach_facts_sizing(hctx, hero):
     """coach_facts P1: fetch_sizing lists solver bet sizes + frequencies."""
     facts = cf._fetch_sizing_from(hero, hctx)
-    assert_true(facts is not None and facts.intent == "sizing")
+    assert facts.chart == (hero, hctx["hero_position"])
     assert_true(any("%" in ln for ln in facts.lines), "sizes have freqs")
 
 
@@ -873,11 +796,11 @@ def test_coach_facts_range_shift(hctx):
     assert out is None
 
 
-def test_coach_facts_hypothetical(hctx, hero):
+def test_coach_facts_hypothetical(hero):
     """coach_facts P1: hypothetical maps requested size to on-tree, rejects off-tree."""
-    facts = cf._fetch_hypothetical_size_from(hero, hctx, target_pot_ratio=0.5)
-    assert_true(facts is not None and facts.intent == "hypothetical")
-    far = cf._fetch_hypothetical_size_from(hero, hctx, target_pot_ratio=9.9)
+    facts = cf._fetch_hypothetical_size_from(hero, target_pot_ratio=0.5)
+    assert facts and not facts.note
+    far = cf._fetch_hypothetical_size_from(hero, target_pot_ratio=9.9)
     assert_true(far is None or far.note, "off-tree flagged")
 
 
@@ -979,17 +902,6 @@ def test_coach_facts_node_url():
     assert_eq(p["flop_actions"], "X-R1.4")
 
 
-def test_coach_facts_numeric_audit():
-    """coach_facts P1: numeric audit flags grossly wrong percentages."""
-    facts = cf.Facts(intent="fold_equity", title="t", lines=["A高 棄牌 80%"],
-                     allowed_claims=cf.canonical_forms("KsJh"),
-                     numbers={80, 20}, meta={"board": "Ks9s2h"})
-    assert_true(cf.verify_claims("對手約 80% 會棄牌。", facts, "Ks9s2h",
-                                 audit_numbers=True).ok, "matching number passes")
-    bad = cf.verify_claims("對手約 35% 會棄牌。", facts, "Ks9s2h", audit_numbers=True)
-    assert_true(not bad.ok and 35 in bad.number_violations, "gross-mismatch flagged")
-
-
 @pytest.fixture
 def coach_session():
     from gemini_session import GeminiSessionManager
@@ -1002,6 +914,7 @@ def coach_session():
     return manager
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("intent,question,street", [
     ("why_action", "我 turn 下注範圍應該長怎樣", "turn"),
     ("hand_strength", "我這手牌算強嗎", None),
@@ -1009,7 +922,7 @@ def coach_session():
 def test_session_routes_grounded_facts(coach_session, monkeypatch, intent, question, street):
     from unittest.mock import Mock
 
-    facts = cf.Facts(intent=intent, title="t", lines=["ANSWER"], meta={"node_street": street})
+    facts = cf.Facts(title="t", lines=["ANSWER"], node_street=street)
     fetch = Mock(return_value=facts)
     monkeypatch.setattr(cf, "fetch_followup_facts", fetch)
     assert coach_session._execute_query_coach_facts(1, question, {"intent": intent}) == facts.render()
@@ -1019,6 +932,7 @@ def test_session_routes_grounded_facts(coach_session, monkeypatch, intent, quest
     assert not coach_session.pending_images.get(1)
 
 
+@pytest.mark.integration
 def test_session_coach_facts_no_ctx():
     """gemini_session: query_coach_facts fails honestly without cached hand."""
     from gemini_session import GeminiSessionManager
@@ -1111,262 +1025,113 @@ def test_format_ev_magnitude_splits_preflop_and_postflop():
     assert_in("0.30bb", post, "postflop magnitude includes the bb figure")
 
 
-def test_ensure_hand_context_rehydrates_from_db_after_restart():
-    """Follow-up after a bot restart rebuilds the lost in-memory hand context.
-
-    Regression for H3515: ``hand_contexts`` lives only in process memory, so a
-    deploy/restart wipes the "last analyzed hand".  A follow-up like
-    「那我 turn 下注範圍應該長怎樣」 then hit query_gto with no context and the
-    coach replied "I need to know which hand".  _ensure_hand_context must pull
-    the most recent snapshot from the DB and re-run analyze_hand_full to
-    restore the context (and last_hand_ids) so the follow-up resolves.
-    """
-    import asyncio as _asyncio
+@pytest.mark.integration
+def test_rehydrate_once_in_a_single_worker(coach_session, monkeypatch):
+    """H3515. A restarted bot must restore the hand and use the token off-loop."""
+    import asyncio
     import threading
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
     import analyze_hand
-    from gemini_session import GeminiSessionManager
 
-    class _FakeDB:
-        def __init__(self):
-            self.calls = 0
-
-        async def get_last_hand(self, chat_id):
-            self.calls += 1
-            return {"hand": {"hero_position": "BB", "hero_hand": "T9s",
-                             "preflop_actions": "F-F-F-F-R2-F-F-C"},
-                    "hand_id": "H3515"}
-
-    sentinel_ctx = {"hero_position": "BB", "hero_hand": "T9s",
-                    "solutions": [{"ok": True}]}
-    calls = []
-    orig = analyze_hand.analyze_hand_full
-
-    def fake_analyze(hand):
-        calls.append(("analyze", threading.get_ident()))
-        return sentinel_ctx
-
-    analyze_hand.analyze_hand_full = fake_analyze
-    try:
-        s = GeminiSessionManager.__new__(GeminiSessionManager)
-        s.hand_contexts = {}
-        s.pending_images = {}
-        s.last_hand_ids = {}
-        s.db = _FakeDB()
-        s._setup_user_token = lambda *a, **k: calls.append(
-            ("setup", threading.get_ident()))
-        s._clear_user_token = lambda *a, **k: calls.append(
-            ("clear", threading.get_ident()))
-        s._logger = logging.getLogger("regression-rehydrate")
-
-        event_loop_thread = threading.get_ident()
-        ok = _asyncio.run(s._ensure_hand_context(
-            42, user_id=1, refresh_token="tok"))
-
-        assert_true(ok, "rehydrate reports success")
-        assert_true(s.hand_contexts.get(42) is sentinel_ctx,
-                    "context rebuilt from DB snapshot")
-        assert_eq(s.last_hand_ids.get(42), "H3515",
-                  "last_hand_ids restored for tool-call tagging")
-        assert_eq(s.db.calls, 1, "DB queried exactly once")
-        assert_eq([name for name, _ in calls], ["setup", "analyze", "clear"],
-                  "worker sets, uses, then clears the request token")
-        worker_threads = {thread_id for _, thread_id in calls}
-        assert_eq(len(worker_threads), 1,
-                  "setup/analyze/clear all run in the same worker thread")
-        assert_true(event_loop_thread not in worker_threads,
-                    "token setup must not happen on the event-loop thread")
-
-        # Idempotent: a second call with context present must not re-query.
-        ok2 = _asyncio.run(s._ensure_hand_context(
-            42, user_id=1, refresh_token="tok"))
-        assert_true(ok2, "second call still reports a context")
-        assert_eq(s.db.calls, 1, "no redundant DB query when context cached")
-    finally:
-        analyze_hand.analyze_hand_full = orig
-
-
-def test_empty_parse_rehydrates_ambiguous_followup_after_restart():
-    """A hand-like follow-up gets a second recovery chance after parse=null.
-
-    After a deploy, 「哪些牌是純跟注，不像 K6s 這樣混合 3-bet？」 looks
-    hand-like because it contains K6s + 跟注.  Flash correctly returns no new
-    hand; the follow-up must then restore H3815 instead of querying a default
-    40bb context.
-    """
-    import asyncio as _asyncio
-    import types as _types
-    from gemini_session import GeminiSessionManager
-
-    s = GeminiSessionManager.__new__(GeminiSessionManager)
-    s.hand_contexts = {}
-    s.model = "test-model"
-    s.coach_narrator_model = "test-coach"
-    s._logger = logging.getLogger("regression-rehydrate-after-empty-parse")
+    session = coach_session
+    hand = {"hero_position": "BB", "hero_hand": "T9s", "preflop_actions": "F-F-F-F-R2-F-F-C"}
+    context = {**hand, "solutions": [{"ok": True}]}
+    snapshot = {"hand": hand, "hand_id": "H3515"}
+    session.db = SimpleNamespace(get_last_hand=AsyncMock(return_value=snapshot))
+    session.last_hand_ids = {}
     calls = []
 
-    s._text_looks_like_hand = lambda _text: True
+    def record(stage):
+        calls.append((stage, threading.get_ident()))
 
-    async def fake_parse(self, *args, **kwargs):
+    def analyze(parsed):
+        assert parsed == hand
+        record("analyze")
+        return context
+
+    monkeypatch.setattr(analyze_hand, "analyze_hand_full", analyze)
+    session._setup_user_token = lambda *a, **kw: record("setup")
+    session._clear_user_token = lambda *a, **kw: record("clear")
+    for _ in range(2):
+        assert asyncio.run(session._ensure_hand_context(42, user_id=1, refresh_token="tok"))
+        assert session.hand_contexts[42] is context
+        assert session.last_hand_ids[42] == "H3515"
+    session.db.get_last_hand.assert_awaited_once()
+    assert [stage for stage, _ in calls] == ["setup", "analyze", "clear"]
+    threads = {thread for _, thread in calls}
+    assert len(threads) == 1 and threading.get_ident() not in threads
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("button,question,depth", [
+    (False, "哪些牌是純跟注，不像 K6s 這樣混合 3-bet？", 50),
+    (True, "HJ ATo 採取 Limp 後，面對 BTN all-in 的 exact combo 策略是什麼？", 14),
+])
+def test_hand_like_followup_uses_original_depth(coach_session, button, question, depth):
+    """H3815/H3865. Only free text needs parsing and recovery after restart."""
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    session = coach_session
+    session.model = session.coach_narrator_model = "test"
+    session._text_looks_like_hand = lambda _: True
+    session._save_usage = AsyncMock()
+    calls = []
+
+    async def parse(*args, **kwargs):
         calls.append("parse")
-        return None
 
-    async def fake_ensure(self, chat_id, user_id, refresh_token):
-        calls.append("rehydrate")
-        self.hand_contexts[chat_id] = {"hand": {"effective_bb": 50}}
+    async def restore(chat_id, user_id, refresh_token):
+        calls.append("restore")
+        session.hand_contexts[chat_id] = {"hand": {"effective_bb": 50}}
         return True
 
-    async def fake_followup(self, chat_id, *args, **kwargs):
-        calls.append("followup")
-        assert_eq(self.hand_contexts[chat_id]["hand"]["effective_bb"], 50)
-        return "grounded next answer"
+    async def answer(chat_id, *args, **kwargs):
+        calls.append("answer")
+        assert session.hand_contexts[chat_id]["hand"]["effective_bb"] == depth
+        return "grounded"
 
-    async def fake_usage(self, *args, **kwargs):
-        return None
+    session._parse_hand = parse
+    session._run_followup_chat = answer
+    if button:
+        session.hand_contexts[42] = {"hand": {"effective_bb": 14}}
+    else:
+        session._ensure_hand_context = restore
 
-    s._parse_hand = _types.MethodType(fake_parse, s)
-    s._ensure_hand_context = _types.MethodType(fake_ensure, s)
-    s._run_followup_chat = _types.MethodType(fake_followup, s)
-    s._save_usage = _types.MethodType(fake_usage, s)
-
-    result = _asyncio.run(s.send_message(
-        42, "哪些牌是純跟注，不像 K6s 這樣混合 3-bet？",
-        user_id=42, refresh_token="token"))
-
-    assert_eq(result, "grounded next answer")
-    assert_eq(calls, ["parse", "rehydrate", "followup"])
+    assert asyncio.run(session.send_message(
+        42, question, user_id=42, refresh_token="token", force_followup=button,
+    )) == "grounded"
+    assert calls == (["answer"] if button else ["parse", "restore", "answer"])
 
 
-def test_explicit_followup_bypasses_hand_parser_for_hand_like_question():
-    """H3865: a generated button is follow-up intent, even if its text looks
-    like a complete hand description (ATo + limp + all-in).
+@pytest.mark.integration
+def test_rehydrate_needs_both_token_and_database(coach_session):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
 
-    The button boundary must not ask Flash to classify that text again: it can
-    hallucinate a new 40bb hand and send an invalid action line to GTOW.
-    """
-    import asyncio as _asyncio
-    import types as _types
-    from gemini_session import GeminiSessionManager
-
-    s = GeminiSessionManager.__new__(GeminiSessionManager)
-    s.hand_contexts = {42: {"hand": {"effective_bb": 14}}}
-    s.model = "test-model"
-    s.coach_narrator_model = "test-coach"
-    s._logger = logging.getLogger("regression-h3865-explicit-followup")
-    calls = []
-
-    async def forbidden_parse(self, *args, **kwargs):
-        calls.append("parse")
-        raise AssertionError("explicit follow-up must bypass hand parsing")
-
-    async def fake_followup(self, chat_id, *args, **kwargs):
-        calls.append("followup")
-        assert_eq(self.hand_contexts[chat_id]["hand"]["effective_bb"], 14)
-        return "ATo limp 後面對 BTN all-in 的已驗證策略"
-
-    async def fake_usage(self, *args, **kwargs):
-        return None
-
-    s._parse_hand = _types.MethodType(forbidden_parse, s)
-    s._run_followup_chat = _types.MethodType(fake_followup, s)
-    s._save_usage = _types.MethodType(fake_usage, s)
-
-    result = _asyncio.run(s.send_message(
-        42,
-        "HJ ATo 採取 Limp 後，面對 BTN all-in 的 exact combo 策略是什麼？",
-        user_id=42,
-        refresh_token="token",
-        force_followup=True,
-    ))
-
-    assert_eq(result, "ATo limp 後面對 BTN all-in 的已驗證策略")
-    assert_eq(calls, ["followup"])
-
-
-def test_ensure_hand_context_noop_without_token_or_db():
-    """Rehydrate is best-effort: no token or no DB → leave context empty."""
-    import asyncio as _asyncio
-    from gemini_session import GeminiSessionManager
-
-    class _FakeDB:
-        async def get_last_hand(self, chat_id):
-            raise AssertionError("get_last_hand must not run without a token")
-
-    s = GeminiSessionManager.__new__(GeminiSessionManager)
-    s.hand_contexts = {}
-    s.last_hand_ids = {}
-    s.db = _FakeDB()
-    s._logger = logging.getLogger("regression-rehydrate-noop")
-
-    # No refresh_token → cannot set up the solver, so don't even query.
-    assert_true(not _asyncio.run(s._ensure_hand_context(7, user_id=1,
-                                                        refresh_token=None)),
-                "no token → returns False")
-    assert_true(7 not in s.hand_contexts, "context stays empty without token")
-
-    # No DB at all → also a no-op.
-    s.db = None
-    assert_true(not _asyncio.run(s._ensure_hand_context(7, user_id=1,
-                                                        refresh_token="tok")),
-                "no DB → returns False")
-
-
-def test_attach_chart_only_when_solution_and_position():
-    """coach_facts._attach_chart records (solution, position) only for the ACTOR."""
-    f = cf.Facts(intent="why_action", title="t")
-    cf._attach_chart(f, None, "CO")
-    assert_true("chart" not in f.meta, "no chart without a solution")
-    cf._attach_chart(f, {"game": {"active_position": "CO"}}, None)
-    assert_true("chart" not in f.meta, "no chart without a position")
-    # position must be the node's acting player, else the grid is blank (H3639)
-    cf._attach_chart(f, {"game": {"active_position": "BB"}}, "CO")
-    assert_true("chart" not in f.meta, "non-acting position refused")
-    sol = {"game": {"active_position": "CO"}}
-    cf._attach_chart(f, sol, "CO")
-    assert_eq(f.meta["chart"]["position"], "CO", "position recorded")
-    assert_true(f.meta["chart"]["solution"] is sol, "solution recorded")
-
-
-def test_coach_facts_fetchers_attach_chart_meta(hctx, hero, villain):
-    """Range/strategy fetchers carry chart meta so the caller can draw the grid.
-
-    Regression for the H3515 follow-up: a range question answered by the
-    deterministic coach_facts path produced prose but no 13x13 range chart,
-    because that path bypasses the tool loop that queues the image.
-    """
-    actor = hero["game"]["active_position"]
-
-    sizing = cf._fetch_sizing_from(hero, hctx)
-    assert_true(sizing and sizing.meta.get("chart"), "sizing carries chart meta")
-    assert_eq(sizing.meta["chart"]["position"], actor,
-              "sizing charts the acting position")
-    assert_true(sizing.meta["chart"]["solution"] is hero,
-                "sizing chart points at the node solution")
-
-    vr = cf._fetch_villain_range_from(hero, hctx)
-    assert_true(vr is not None, "villain_range still produces facts")
-    # The villain isn't the actor at hero's node, so a strategy grid would be
-    # blank — it must NOT be attached (H3639: the BB Turn chart came back empty).
-    assert_true(not vr.meta.get("chart"),
-                "villain_range does not attach a non-actor chart")
-
-    fe = cf._fetch_fold_equity_from(villain, hctx)
-    assert_true(fe and fe.meta.get("chart"), "fold_equity carries chart meta")
-    assert_eq(fe.meta["chart"]["position"], cf._acting_position(villain),
-              "fold_equity charts the acting villain")
+    session = coach_session
+    session.last_hand_ids = {}
+    session.db = SimpleNamespace(get_last_hand=AsyncMock())
+    assert not asyncio.run(session._ensure_hand_context(7, user_id=1, refresh_token=None))
+    session.db.get_last_hand.assert_not_called()
+    session.db = None
+    assert not asyncio.run(session._ensure_hand_context(7, user_id=1, refresh_token="tok"))
+    assert 7 not in session.hand_contexts
 
 
 def test_followup_sizing_returns_chart_for_requested_street(hctx):
     ctx = cf.Ctx("我這條線下注尺寸要多大", hctx)
     facts = cf.fetch_followup_facts(ctx, "sizing", street="flop")
-    assert facts.intent == "sizing"
-    assert facts.meta["node_street"] == "flop"
-    assert facts.meta["chart"]["position"] == hctx["hero_position"]
+    assert facts.node_street == "flop"
+    assert facts.chart[1] == hctx["hero_position"]
 
 
+@pytest.mark.integration
 def test_session_queues_grounded_range_chart_once(coach_session, monkeypatch, hero):
     actor = hero["game"]["active_position"]
-    facts = cf.Facts(intent="sizing", title="t", lines=["x"],
-                     meta={"chart": {"solution": hero, "position": actor}})
+    facts = cf.Facts(title="t", lines=["x"], chart=(hero, actor))
     monkeypatch.setattr(cf, "fetch_followup_facts", lambda *args, **kwargs: facts)
 
     for question in ("下注尺寸要多大", "同一個 node 再查一次"):
@@ -1374,30 +1139,6 @@ def test_session_queues_grounded_range_chart_once(coach_session, monkeypatch, he
         (image, caption), = coach_session.pending_images[1]
         assert image.startswith(b"\x89PNG\r\n\x1a\n")
         assert actor in caption
-
-
-def test_attach_node_records_street():
-    """coach_facts._attach_node records the grounded street, skips empties."""
-    f = cf.Facts(intent="why_action", title="t")
-    cf._attach_node(f, None)
-    assert_true("node_street" not in f.meta, "no street -> nothing recorded")
-    cf._attach_node(f, "turn")
-    assert_eq(f.meta["node_street"], "turn", "street recorded")
-
-
-def test_coach_facts_hero_intents_attach_node_street(hctx):
-    """Hero-decision intents tag the street so the link can match the prose.
-
-    Regression for H3515: 'turn betting range' answer (turn check 89%) carried
-    a played-line GTO Wizard link to the river node (check 23%). The answer now
-    records its node street so the caller deep-links to the matching node.
-    """
-    wa = cf.fetch_why_action(cf.Ctx(question="為什麼這手在 flop 下注", hand_context=hctx))
-    assert_true(wa and wa.meta.get("node_street") == "flop",
-                "why_action tags the flop node")
-    sz = cf.fetch_sizing(cf.Ctx(question="flop 下注尺寸多大", hand_context=hctx))
-    assert_true(sz and sz.meta.get("node_street") == "flop",
-                "sizing tags the flop node")
 
 
 def test_build_node_url_for_street_targets_the_named_street():
@@ -1619,16 +1360,3 @@ def test_coach_facts_facing_bet_labels_raise_not_bet():
     )
     assert_in("加注至6.8 54%", rendered)
     assert_not_in("下注6.8", rendered)
-
-
-def test_query_gto_cached_decision_index_selects_nth_same_street_node():
-    """query_gto cache lookup exposes strict same-street decision identity."""
-    from gemini_session import GeminiSessionManager
-
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
-    context = {
-        "hero_spots": [{"street": "flop"}, {"street": "flop"}],
-        "solutions": [{"node": 1}, {"node": 2}],
-    }
-    assert_eq(manager._find_cached_solution(context, "flop", 2)["node"], 2)
-    assert_eq(manager._find_cached_spot(context, "flop", 2), {"street": "flop"})

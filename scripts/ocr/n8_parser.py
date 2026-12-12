@@ -57,6 +57,7 @@ _ENGINE_OPP_OVERRIDE_DISABLED = not bool(os.getenv("OCR_EFFBB_ENGINE_OPP"))
 _EFFBB_STRUCTURAL_GATE = os.getenv("OCR_EFFBB_STRUCTURAL_GATE", "1") != "0"
 
 from position_constants import POSITION_ORDERS
+from solver_tree_policy import AVAILABLE_DEPTHS
 
 
 def _promote_misnamed_preflop_column(
@@ -348,16 +349,7 @@ def parse_n8_screenshot(image_bytes: bytes) -> dict:
     # Decode image
     arr = np.frombuffer(image_bytes, dtype=np.uint8)
     image = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-    if image is None:
-        return {
-            "hand": None,
-            "hints": None,
-            "confidence": 0.0,
-            "diagnostics": _build_diagnostics({}, []),
-        }
-
-    # Step 1: detect regions
-    regions = detect_regions(image)
+    regions = detect_regions(image) if image is not None else None
     if regions is None:
         return {
             "hand": None,
@@ -997,41 +989,6 @@ def _panel_distinct_positions(columns: list[dict]) -> set:
     return out
 
 
-def _reconcile_ring_to_count(ring: list[dict], target: int) -> list[dict]:
-    """Trim phantom (bet/chip-sticker) seats so the ring matches ``target``.
-
-    Extra rows are unnamed chip-amount stickers that sit INWARD of the true
-    seat circle. When the ring is longer than the expected player count, drop
-    the innermost name-less seats (closest to the table centre) first — those
-    are the bet/pot stickers, never real chairs.
-    """
-    import math as _math
-
-    if target is None or len(ring) <= target or target < 2:
-        return ring
-    xs = [s["x"] for s in ring]
-    ys = [s["y"] for s in ring]
-    cx = (min(xs) + max(xs)) / 2.0
-    cy = (min(ys) + max(ys)) / 2.0
-    hx = (max(xs) - min(xs)) or 1.0
-    hy = (max(ys) - min(ys)) or 1.0
-
-    def centrality(s):
-        return _math.hypot((s["x"] - cx) / hx, (s["y"] - cy) / hy)
-
-    extra = len(ring) - target
-    # Candidate phantoms: name-less seats, most central first.
-    nameless = sorted(
-        [s for s in ring if not (s.get("name") or "").strip()],
-        key=centrality,
-    )
-    drop = set(id(s) for s in nameless[:extra])
-    trimmed = [s for s in ring if id(s) not in drop]
-    if len(trimmed) == target:
-        return trimmed
-    return ring  # couldn't cleanly reconcile — leave as-is for caller to reject
-
-
 def _candidate_rings(named_stacks: list[dict] | None, target: int) -> list[list[dict]]:
     """Enumerate the plausible cleaned seat-rings of length ``target``.
 
@@ -1150,36 +1107,6 @@ def _enumerate_layouts(
     return kept
 
 
-def _map_positions_to_seats(
-    named_stacks: list[dict] | None,
-    panel_position_names: dict,
-    hero_position: str | None,
-    num_players: int | None,
-) -> dict | None:
-    """Map each table POSITION to its physical seat (a named_stacks dict).
-
-    Builds a seat ring from geometry (``_seat_ring``), anchors hero at
-    ``hero_position``, then walks the position-action order in BOTH angular
-    directions, scoring each candidate by agreement with the panel's
-    position→player-name evidence (folders carry a reliable position+name). The
-    higher-scoring direction wins. Returns ``None`` when the seat count does not
-    match the table size (ambiguous — caller should fall back / abstain).
-
-    ``panel_position_names``: {position_str -> player_name} for NON-hero seats
-    whose position the panel reported (folders, callers, raisers).
-
-    Thin wrapper over ``_enumerate_layouts`` returning the single best layout;
-    kept for the walkover / dead-code call sites. The consensus path in
-    ``_compute_effective_bb`` calls ``_enumerate_layouts`` directly to reason
-    over the top-K.
-    """
-    layouts = _enumerate_layouts(
-        named_stacks, panel_position_names, hero_position, num_players,
-        margin=0, max_k=1,
-    )
-    return layouts[0] if layouts else None
-
-
 def _panel_position_names(columns: list[dict]) -> dict:
     """Extract {position -> player_name} for non-hero seats from the panel."""
     out = {}
@@ -1216,105 +1143,33 @@ def _engine_streets(columns: list[dict]) -> tuple:
     return streets, pot
 
 
-def _effective_bb_for_layout(
-    columns: list[dict],
-    hero_stack_displayed: float | None,
-    hero_position: str | None,
-    all_stacks: list[float] | None,
-    named_stacks: list[dict] | None = None,
-    num_players: int | None = None,
-    _seat_map: dict | None = None,
-    _disable_floors: bool = False,
-) -> tuple:
-    """Compute effective_bb under ONE fixed position→seat layout.
-
-    Returns a 3-tuple ``(effective_bb, hero_starting_stack, confidence)``.
-    ``effective_bb`` is ``None`` when we abstain (low confidence / no data);
-    downstream degrades a ``None`` to a safe solver-depth fallback, so
-    abstaining is cheap and correct.
-
-    ``_seat_map`` (Phase 2): a fixed ``{position: seat_dict}`` layout to use for
-    every geometry attribution in this call. When ``None`` the function derives
-    the single best layout internally (legacy behaviour). The consensus
-    orchestrator ``_compute_effective_bb`` calls this once per plausible layout
-    and gates on whether the resulting depth buckets agree.
-
-    In N8 replays, displayed stacks = starting - permanently_invested.
-    The pot is shown separately in the table centre, so this equation
-    holds for BOTH the winner and the loser(s).
-
-    effective_bb = min(hero_starting, shortest_active_villain_starting),
-    computed over ALL villains that entered preflop and did not fold
-    preflop (so a folded short stack can't undershoot, and a deep seat
-    can't mask the binding short villain).
-    """
-    if hero_stack_displayed is None:
-        return None, None, 0.0
-
-    # ---- Physical table size (for position/geometry seat attribution) ----
-    # Prefer the caller's count; otherwise infer from the panel's distinct
-    # position set (every acting seat — incl. folders — gets a position, so
-    # this counts players far more reliably than seat stickers, which include
-    # bet/pot chip phantoms). The BB is sometimes omitted on a fold-through, so
-    # also consider the cleaned seat-ring length and take the larger plausible.
-    if num_players is None:
-        _panel_pos = _panel_distinct_positions(columns)
-        if _panel_pos:
-            # Smallest table size whose position set COVERS every observed
-            # panel position. The panel omits some seats (a fold-through BB is
-            # often not shown), so a raw distinct count under-counts; but the
-            # SET of positions pins the table size because position names are
-            # table-size-specific (e.g. an LJ rules out 5-max). This is far
-            # more robust than counting seat stickers (bet/pot phantoms) or the
-            # raw panel count. (TM5863068088: panel {LJ,HJ,CO,BTN,SB} → 6-max,
-            # not 5; the unshown BB is the binding seat behind a HJ open.)
-            for _sz in range(2, 10):
-                _order = POSITION_ORDERS.get(_sz)
-                if _order and _panel_pos.issubset(set(_order)):
-                    num_players = _sz
-                    break
-        if num_players is None:
-            _ring_seats = _seat_ring(named_stacks)
-            if _ring_seats:
-                num_players = min(max(len(_ring_seats), 2), 9)
-                if num_players not in POSITION_ORDERS:
-                    num_players = None
-
-    # ---- Locate columns ----
-    # ---- Betting-state engine (Phase 1) ----
-    # Replay the panel as a real betting game to choose the RIGHT relevant
-    # position(s) by action order, independent of name/geometry. The engine is
-    # advisory: the legacy reconstruction below stays the safety net; when the
-    # engine resolves a clean decision we let it pick the binding position(s),
-    # then read those seats' stacks via name/geometry attribution.
-    engine_result = None
-    if hero_position and num_players and not globals().get("_DISABLE_ENGINE"):
-        try:
-            from . import effbb_engine as _eng
-            _eng_streets, _eng_pot = _engine_streets(columns)
-            engine_result = _eng.analyze(
-                _eng_streets, num_players, hero_position,
-                _eng_pot.get("preflop"),
-            )
-        except Exception:  # pragma: no cover - engine must never crash parsing
-            engine_result = None
-
-    blinds_col = None
-    preflop_col = None
-    street_cols = []
-
+def _panel_columns(columns):
+    """Locate physical streets, recovering a mislabelled preflop header."""
+    blinds = preflop = None
+    streets = []
     for col in columns:
-        name_lower = col["name"].lower()
-        if "blind" in name_lower:
-            blinds_col = col
-        elif "pre" in name_lower:
-            preflop_col = col
-        elif name_lower in ("flop", "turn", "river"):
-            street_cols.append(col)
+        name = col["name"].lower()
+        if "blind" in name:
+            blinds = col
+        elif "pre" in name:
+            preflop = col
+        elif name in ("flop", "turn", "river"):
+            streets.append(col)
+    had_preflop = preflop is not None
+    preflop, streets = _promote_misnamed_preflop_column(preflop, streets)
+    return blinds, preflop, streets, not had_preflop and preflop is not None
 
-    preflop_col, street_cols = _promote_misnamed_preflop_column(
-        preflop_col, street_cols
-    )
+
+def _effective_bb_for_layout(
+    columns, hero_stack_displayed, hero_position, all_stacks, named_stacks,
+    num_players, seat_map, engine_result, panel_names, panel_columns,
+) -> tuple:
+    """Return paired (effective, hero starting, confidence) estimates.
+
+    The two estimates share the entire investment walk and seat mapping.
+    Only the first applies the panel shove bounds at the final decision.
+    """
+    blinds_col, preflop_col, street_cols, _ = panel_columns
 
     # ---- Determine hero blind ----
     hero_blind = 0.0
@@ -1348,8 +1203,6 @@ def _effective_bb_for_layout(
 
     preflop_pot = pot_by_street.get("pre-flop") or pot_by_street.get("preflop")
     flop_pot = pot_by_street.get("flop")
-    turn_pot = pot_by_street.get("turn")
-    river_pot = pot_by_street.get("river")
 
     # ---- Walk preflop entries ----
     hero_perm = 0.0
@@ -1794,7 +1647,7 @@ def _effective_bb_for_layout(
                     elif ea2 == "call":
                         _lvl_run[k2] = _lvl_run.get(k2, 0.0) + es2
 
-                def _covering_folder_after(jam_idx, jam_key, jam_size):
+                def _covering_folder_after(jam_idx, jam_size):
                     for fk, fe in _fold_rows:
                         if fk <= jam_idx:
                             continue
@@ -1815,7 +1668,7 @@ def _effective_bb_for_layout(
                     return False
 
                 if es <= (max(_lvl_run.values()) if _lvl_run else 0.0) + 0.25 \
-                        and _covering_folder_after(i, key, es):
+                        and _covering_folder_after(i, es):
                     continue
                 # Was this shove matched by another player to >= its size?
                 shove = es
@@ -1913,7 +1766,6 @@ def _effective_bb_for_layout(
     # TM5874977534 hero shows a partial 1.24 shove sticker for a true 11.2 stack
     # — neither read recovers it). ``hero_allin_recon_disagree`` is surfaced via
     # a confidence cap so the consensus gate drops the unrecoverable ones.
-    hero_allin_recon = None
     hero_allin_recon_disagree = False
     if (hero_stack_displayed is not None and hero_stack_displayed <= 0.6
             and hero_uncalled_shove is None
@@ -1936,7 +1788,6 @@ def _effective_bb_for_layout(
             if _depth_bucket(eng_hero_contrib) == _depth_bucket(hero_starting):
                 # Both reconstructions agree on the bucket → trust the engine's
                 # exact contribution (less noisy than displayed≈0 + walk).
-                hero_allin_recon = eng_hero_contrib
                 hero_starting = eng_hero_contrib
             else:
                 # The legacy walk and the engine disagree on hero's committed
@@ -2003,15 +1854,11 @@ def _effective_bb_for_layout(
             matched_allin_floor is not None
             and matched_allin_floor <= (pot_bound or 0) + 0.5
         ):
-            return (None, hero_start_rounded, 0.0)
+            return ((None, hero_start_rounded, 0.0),) * 2
 
         walkover_eff = hero_start_rounded
         walkover_conf = 0.55  # hero-own-stack fallback is usually too deep
         if hero_position and num_players:
-            seat_map = _seat_map if _seat_map is not None else _map_positions_to_seats(
-                named_stacks, _panel_position_names(columns),
-                hero_position, num_players,
-            )
             order = POSITION_ORDERS.get(num_players)
             if seat_map and order and hero_position in order:
                 behind = order[order.index(hero_position):]  # hero + later seats
@@ -2031,11 +1878,9 @@ def _effective_bb_for_layout(
                     )
 
         if matched_allin_floor is not None and walkover_eff:
-            return (round(min(walkover_eff, matched_allin_floor), 1),
-                    hero_start_rounded, max(walkover_conf, 1.0))
-        if walkover_eff:
-            return (walkover_eff, hero_start_rounded, walkover_conf)
-        return (hero_start_rounded, hero_start_rounded, 0.55)
+            walkover_eff = round(min(walkover_eff, matched_allin_floor), 1)
+            walkover_conf = 1.0
+        return ((walkover_eff, hero_start_rounded, walkover_conf),) * 2
 
     # ---- Determine opponent starting stack: min over ALL active villains ----
     # An "active villain" entered preflop (call/raise/bet/all-in) and did not
@@ -2085,13 +1930,12 @@ def _effective_bb_for_layout(
         # override the broad multiway value reconstruction (its tuned heuristics
         # beat a geometry-read seat — that is Phase 2's job). (TM5863067607:
         # relevant={SB}, the limper, name-resolved — not the wrong seat.)
-        ppn = _panel_position_names(columns)
         if (engine_result is not None
                 and engine_result.hero_folded
                 and len(engine_result.relevant_opponents) == 1
                 and not over_compute and not _ENGINE_OPP_OVERRIDE_DISABLED):
             pos = engine_result.relevant_opponents[0]
-            nm = ppn.get(pos)
+            nm = panel_names.get(pos)
             seat = None
             if nm and named_stacks:
                 for ns in named_stacks:
@@ -2106,19 +1950,15 @@ def _effective_bb_for_layout(
                 engine_opp_candidate = seat + contrib
 
         villain_starts = []
-        matched_names = set()
-        if not engine_pinned and active_opp_names and named_stacks:
+        if active_opp_names and named_stacks:
             for opp_name in active_opp_names:
                 for ns in named_stacks:
                     nm = ns.get("name")
                     if nm and _fuzzy_name_match(opp_name, nm):
                         villain_starts.append(ns["stack"] + capped_invest)
-                        matched_names.add(nm)
                         break
 
-        if engine_pinned:
-            pass
-        elif villain_starts:
+        if villain_starts:
             opp_starting = min(villain_starts)
             name_matched_villain = True
         else:
@@ -2139,10 +1979,6 @@ def _effective_bb_for_layout(
             geo_positions = active_positions
             geo_starts = []
             if geo_positions and num_players and hero_position:
-                seat_map = _seat_map if _seat_map is not None else _map_positions_to_seats(
-                    named_stacks, _panel_position_names(columns),
-                    hero_position, num_players,
-                )
                 if seat_map:
                     for p in set(geo_positions):
                         seat = seat_map.get(p)
@@ -2200,26 +2036,22 @@ def _effective_bb_for_layout(
     # An UNCALLED villain jam likewise blocks the bound: the M1 ceiling is an
     # authoritative panel read that a noisy behind-seat read must not undercut
     # (TM5896105025: jam 10.0 is GT; a misattributed 6.2 seat read is not).
-    import os as _os_bb
     _any_pf_allin = any(
         (e.get("action") or "").lower() == "all-in"
         for e in (preflop_col.get("entries", []) if preflop_col else [])
     )
     if (not _has_postflop and hero_uncalled_shove is None
             and matched_allin_floor is None and not _any_pf_allin
-            and _os_bb.getenv("OCR_EFFBB_BEHIND_BOUND", "1") != "0"
+            and os.getenv("OCR_EFFBB_BEHIND_BOUND", "1") != "0"
             and engine_result is not None
             and not engine_result.hero_folded
             and engine_result.relevant_opponents
             and hero_position and num_players):
-        _smb = _seat_map if _seat_map is not None else _map_positions_to_seats(
-            named_stacks, _panel_position_names(columns),
-            hero_position, num_players)
         _panel_pos_set = _panel_distinct_positions(columns)
-        if _smb:
+        if seat_map:
             _behind_cand = []
             for _p in engine_result.relevant_opponents:
-                _seat = _smb.get(_p)
+                _seat = seat_map.get(_p)
                 # Only trust a REAL chair: a named seat, or a position the
                 # panel itself shows acting. A nameless seat at a position the
                 # panel never mentions is a chip-sticker phantom whose tiny
@@ -2246,20 +2078,17 @@ def _effective_bb_for_layout(
     # golden (TM5866594919, stays green): NAMED seats only. Measured
     # +1.36pp precision / −0.8pp coverage (6 fixed, 15 wrong→abstain,
     # 1 correct→abstain).
-    if (_os_bb.getenv("OCR_EFFBB_BEHIND_BOUND_HEROJAM", "1") == "1"
+    if (os.getenv("OCR_EFFBB_BEHIND_BOUND_HEROJAM", "1") == "1"
             and hero_uncalled_shove is not None and not _has_postflop
             and hero_position and num_players):
-        _smj = _seat_map if _seat_map is not None else _map_positions_to_seats(
-            named_stacks, _panel_position_names(columns),
-            hero_position, num_players)
         _orderj = POSITION_ORDERS.get(num_players) or []
-        if _smj and hero_position in _orderj:
+        if seat_map and hero_position in _orderj:
             _hj = _orderj.index(hero_position)
             _relj = set(_orderj[_hj + 1:]) | {
                 p for p in opp_entered_positions if p in _orderj[:_hj]}
             _cands = []
             for _p in _relj:
-                _seat = _smj.get(_p)
+                _seat = seat_map.get(_p)
                 if (_seat and _seat.get("stack")
                         and (_seat.get("name") or "").strip()):
                     _inv = (engine_result.contribution.get(_p, 0.0) or 0.0
@@ -2285,167 +2114,65 @@ def _effective_bb_for_layout(
         engine_pinned = True
         name_matched_villain = True
 
-    if _disable_floors:
-        # Stack-only reconstruction cross-check (no panel-shove floors / M1
-        # ceiling). The orchestrator compares this against the floor-inclusive
-        # estimate: agreement on the depth bucket is the cross-method consensus
-        # signal; disagreement means the all-in size / ceiling is misread or
-        # mis-attributed → abstain.
-        matched_allin_floor = None
-        uncalled_shove_ceiling = None
-    all_starting = [hero_starting, opp_starting]
-    if matched_allin_floor is not None:
-        # A matched all-in caps the effective stack of the confrontation.
-        all_starting.append(matched_allin_floor)
-    if uncalled_shove_ceiling is not None:
-        # An uncalled villain jam hero folded to: the jam size is the villain's
-        # whole (starting) stack and bounds the effective stack.
-        all_starting.append(uncalled_shove_ceiling)
-    # Engine M1: an uncalled-shove ceiling read straight off the panel. It is an
-    # UPPER bound (the shover's whole stack), so it can only lower effective —
-    # safe to add even when the legacy ceilings already fired. Suppress when
-    # hero's own reconstruction over-computed (then the ceiling could be the
-    # only sane value, handled by the over_compute recovery below).
-    engine_m1_ceiling = (
-        engine_result.rule_ceiling
-        if (engine_result is not None and engine_result.rule == "M1")
-        else None
+    # One evaluation per seat layout. A stack-only estimate tests whether
+    # the panel's all-in sizes change the chosen solver bucket.
+    active = set(opp_entered_positions) - opp_folded_positions
+    single_villain = len(active) == 1 or n_opp_preflop == 1
+    hero_folded = any(
+        entry.get("type") == "hero" and (entry.get("action") or "").lower() == "fold"
+        for col in [preflop_col, *street_cols] if col
+        for entry in col.get("entries", [])
     )
-    if _disable_floors:
-        engine_m1_ceiling = None
-    if engine_m1_ceiling is not None and not over_compute:
-        all_starting.append(engine_m1_ceiling)
-    effective_bb = round(min(all_starting), 1)
-
-    # Which source produced the binding (minimum) starting stack? Confidence is
-    # driven by the CERTAINTY of that attribution, not by a second estimator
-    # that eats the same inputs.
-    _bind = round(min(all_starting), 1)
-    binding_from_allin = (
-        (matched_allin_floor is not None
-         and round(matched_allin_floor, 1) <= _bind + 0.05)
-        or (uncalled_shove_ceiling is not None
-            and round(uncalled_shove_ceiling, 1) <= _bind + 0.05)
-        or (engine_m1_ceiling is not None
-            and round(engine_m1_ceiling, 1) <= _bind + 0.05)
+    # TM5863941844: a tiny displayed stack with little investment and a
+    # much deeper live seat can be an OCR error on a hero fold.
+    suspect_fold = (
+        hero_folded and hero_starting > 0 and hero_starting - hero_stack_displayed < 3
+        and any(stack >= 3 * hero_starting for stack in all_stacks or []
+                if stack != hero_stack_displayed)
     )
-    binding_from_hero = round(hero_starting, 1) <= _bind + 0.05
-    binding_from_opp = round(opp_starting, 1) <= _bind + 0.05
+    hero = round(hero_starting, 1)
+    opponent = round(opp_starting, 1)
 
-    # If hero's reconstruction over-computed, a hard physical ceiling (matched
-    # all-in OR an uncalled-jam size, both bounded by real shove sizes) may
-    # still be trustworthy and lower than the bogus hero/opp starts. Otherwise
-    # we have no consistent estimate.
-    _physical_floor = None
-    for _f in (matched_allin_floor, uncalled_shove_ceiling):
-        if _f is not None and (_physical_floor is None or _f < _physical_floor):
-            _physical_floor = _f
-    if over_compute:
-        if (_physical_floor is not None
-                and _physical_floor <= (pot_bound or 0) + 0.5
-                and _physical_floor < hero_starting):
-            effective_bb = round(_physical_floor, 1)
-            over_compute = False  # recovered a physical estimate
+    def estimate(bounds):
+        effective = round(min(hero_starting, opp_starting, *bounds), 1)
+        hero_binds = hero <= effective + 0.05
+        opp_binds = opponent <= effective + 0.05
+        shove_binds = any(round(size, 1) <= effective + 0.05 for size in bounds)
+        if over_compute:
+            # Only a real shove within the pot can rescue an impossible stack.
+            floor = min(bounds, default=None)
+            if floor is None or floor > (pot_bound or 0) + 0.5 or floor >= hero_starting:
+                return None, hero_start_rounded, 0.0
+            effective = round(floor, 1)
+        if effective < 1.0:
+            if all_stacks:
+                return round(min(all_stacks), 1), hero, 0.6
+            return None, hero_start_rounded, 0.0
+
+        if shove_binds or (hero_uncalled_shove is not None and hero_binds):
+            confidence = 1.0
+        elif (hero_binds and not opp_binds) or (opp_binds and name_matched_villain):
+            confidence = 0.95
+        elif opp_binds and engine_pinned:
+            confidence = 0.85
+        elif opp_binds and (geometry_pinned or single_villain):
+            confidence = 0.8
         else:
-            # Abstain: hero_starting is physically impossible and nothing else
-            # constrains the effective stack.
-            return (None, round(hero_starting, 1) if hero_starting >= 1.0 else None, 0.0)
+            confidence = 0.5 if nameless_fallback else 0.85
+        if hero_allin_recon_disagree or (suspect_fold and abs(effective - hero) < 0.6):
+            confidence = min(confidence, 0.3)
+        return effective if confidence >= _EFFBB_CONF_FLOOR else None, hero, confidence
 
-    if effective_bb < 1.0:
-        if all_stacks:
-            return round(min(all_stacks), 1), round(hero_starting, 1), 0.6
-        return (None,
-                round(hero_starting, 1) if hero_starting >= 1.0 else None,
-                0.0)
-
-    # ---- Attribution-certainty confidence ----
-    # Confidence reflects how firmly we identified the seat/size that BINDS the
-    # effective stack — not a second estimator that eats the same OCR inputs
-    # (those agree-or-disagree but don't track correctness). High when:
-    #   * the binding came from an explicit panel all-in size (matched floor or
-    #     uncalled-jam ceiling) — read directly off the screen;
-    #   * the binding villain was pinned by a NAME match;
-    #   * hero himself is the (shortest) binding stack — no villain attribution
-    #     needed (hero's own displayed stack is the most reliable read);
-    #   * there is a single unambiguous active villain (heads-up).
-    # Medium when a villain was pinned only by POSITION/GEOMETRY (right seat,
-    # no name confirmation). LOW (abstain) when the binding came from the
-    # nameless shortest-seat GUESS — that's where attribution is genuinely
-    # ambiguous and the input-bound residual lives.
-    distinct_active = {p for p in opp_entered_positions
-                       if p not in opp_folded_positions}
-    single_active_villain = len(distinct_active) == 1 or n_opp_preflop == 1
-
-    if binding_from_allin or (
-        hero_uncalled_shove is not None and binding_from_hero
-    ):
-        confidence = 1.0          # explicit shove size off the panel
-    elif binding_from_hero and not binding_from_opp:
-        confidence = 0.95         # hero's own displayed stack binds
-    elif binding_from_opp and engine_pinned and name_matched_villain:
-        confidence = 0.95         # engine-chosen seat, name-confirmed
-    elif binding_from_opp and engine_pinned:
-        # The betting engine froze the live set and chose this position by
-        # action order; the seat stack was read by geometry/name. Right
-        # position, possibly geometry-read stack — solid but not name-certain.
-        confidence = 0.85
-    elif binding_from_opp and name_matched_villain:
-        confidence = 0.95         # villain pinned by name
-    elif binding_from_opp and geometry_pinned:
-        confidence = 0.8          # villain pinned by position/geometry only
-    elif binding_from_opp and single_active_villain:
-        confidence = 0.8          # one obvious villain, even if unnamed
-    elif nameless_fallback:
-        confidence = 0.5          # shortest-seat guess — ambiguous, abstain
-    else:
-        confidence = 0.85
-
-    # Internal-consistency abstain (narrow, NOT a precision lever): hero is the
-    # BINDING (shortest) stack, hero barely invested (<3bb total), hero folded,
-    # yet a still-live villain is >=3x deeper than hero's reconstructed start.
-    # A folding player that short cannot define a deep spot — this is an
-    # upstream hero-stack OCR corruption (displayed read far too small), which
-    # both reconstruction estimators inherit (so the dual-estimator divergence
-    # can't see it). Requiring hero_invest<3 avoids the deep-invested-hero
-    # class (hero displayed tiny only because they invested a lot — a real,
-    # correct binding). (TM5863941844: hero displayed 4.0, really ~20bb.)
-    hero_invest = hero_starting - hero_stack_displayed
-    hero_binds = abs(effective_bb - round(hero_starting, 1)) < 0.6
-    hero_folded_anywhere = any(
-        e.get("type") == "hero" and (e.get("action") or "").lower() == "fold"
-        for c in (([preflop_col] if preflop_col else []) + list(street_cols))
-        for e in (c.get("entries", []) if c else [])
-    )
-    live_villain_3x = any(
-        s >= 3 * hero_starting for s in (all_stacks or [])
-        if s != hero_stack_displayed
-    )
-    if (hero_binds and hero_invest < 3.0 and hero_folded_anywhere
-            and live_villain_3x and hero_starting > 0):
-        confidence = min(confidence, 0.3)
-
-    # NOTE on the old "physical floor": the legacy gate nulled effective_bb when
-    # it fell below the largest preflop raise. That is INVALID here — when hero
-    # opens and a short stack calls all-in for less, the effective stack is
-    # legitimately below the open size. Folding that into confidence
-    # false-abstains a large, correct short-stack population, so it is dropped.
-    # The only physically sound abstention is the pot-bounded over-compute guard
-    # above (an UPPER bound, which has a valid physical basis).
-
-    # Hero displayed ~0 (all-in / called-all-in) but the two independent
-    # reconstructions of hero's committed amount disagree on the bucket — the
-    # single-frame input does not determine hero's starting stack (the shove
-    # sticker is partial/misread). Abstain. (TM5874977534: 1.24 shown vs 11.2.)
-    if hero_allin_recon_disagree:
-        confidence = min(confidence, 0.3)
-
-    if confidence < _EFFBB_CONF_FLOOR:
-        return None, round(hero_starting, 1), confidence
-    return effective_bb, round(hero_starting, 1), confidence
+    bounds = [size for size in (matched_allin_floor, uncalled_shove_ceiling) if size is not None]
+    if (not over_compute and engine_result is not None and engine_result.rule == "M1"
+            and engine_result.rule_ceiling is not None):
+        bounds.append(engine_result.rule_ceiling)
+    stack_only = estimate([])
+    return estimate(bounds) if bounds else stack_only, stack_only
 
 
-# Solver depth buckets (must match gto_api.AVAILABLE_DEPTHS / effbb_metrics).
-_DEPTH_BUCKETS = [100, 80, 60, 50, 40, 35, 30, 25, 20, 17, 14, 12, 10, 9, 8]
+# The OCR calibration features use an 8bb floor even for shorter stacks.
+_DEPTH_BUCKETS = [d for d in AVAILABLE_DEPTHS if d >= 8]
 
 
 def _depth_bucket(bb) -> int | None:
@@ -2498,32 +2225,9 @@ def _effbb_last_features() -> dict:
     return dict(_LAST_EFFBB_FEATURES)
 
 
-def _engine_relevant_bucket(
-    columns, hero_position, num_players, named_stacks, hero_start, seat_map,
-):
-    """Depth bucket of the engine's decision-local relevant-opponent estimate.
-
-    The betting engine froze the live contestant set at hero's decision by
-    action order (independent of geometry/names). We map those positions to
-    seats through ``seat_map``, read ``start = displayed + engine_contribution``,
-    min with hero_start (and an M1 ceiling), and return that estimate's depth
-    bucket — an INDEPENDENT second opinion on the binding stack. The orchestrator
-    compares it to the legacy reconstruction's bucket: agreement is a strong
-    correctness signal (corpus: 76% vs 52% on disagreement), so disagreement is
-    a confidence penalty (abstain-eligible). Returns ``(bucket, is_singleton)``;
-    ``is_singleton`` flags a single-opponent relevant set (the cleanest engine
-    signal). Returns ``(None, False)`` when the engine has no usable seat.
-    """
-    if not (hero_position and num_players and hero_start and seat_map):
-        return None, False
-    try:
-        from . import effbb_engine as _eng
-        e_streets, e_pot = _engine_streets(columns)
-        er = _eng.analyze(e_streets, num_players, hero_position,
-                          e_pot.get("preflop"))
-    except Exception:
-        return None, False
-    if er is None or not er.relevant_opponents:
+def _engine_relevant_bucket(columns, er, hero_start, seat_map):
+    """Cross-check the seat estimate using opponents live at hero's decision."""
+    if not (er and er.relevant_opponents and hero_start and seat_map):
         return None, False
     pot_vals = [c.get("pot") for c in columns
                 if isinstance(c.get("pot"), (int, float)) and c.get("pot") > 0]
@@ -2591,33 +2295,7 @@ def _compute_effective_bb(
     named_stacks: list[dict] | None = None,
     num_players: int | None = None,
 ) -> tuple:
-    """Bucket-consensus orchestrator over the top-K position→seat layouts.
-
-    Phase 2. The single-layout reconstruction (``_effective_bb_for_layout``) is
-    run once per *plausible* layout (top-K by weak name agreement, within a
-    score margin, over both ring-walk directions and phantom-trim alternatives).
-    The emitted depth bucket is the CONSENSUS signal:
-
-      * All plausible layouts land in the SAME solver-depth bucket  → emit
-        (confidence = consensus strength: 1.0 unanimous, lower with abstainers).
-      * They straddle buckets                                       → abstain
-        (return ``None`` — the attribution is genuinely ambiguous; Phase 3's
-        re-read is what resolves the underlying misread seat).
-
-    Layouts only change the GEOMETRY attribution branch, so for name-pinned /
-    hero-binds / explicit-all-in hands every layout returns the identical value
-    and consensus holds trivially at full confidence — the gate bites only where
-    seat attribution is actually ambiguous, which is precisely the 78% of
-    recoverable hands with ≥2 same-bucket candidate seats.
-
-    Pot conservation is enforced inside the core as a hard reject (the
-    over-compute guard nulls a layout whose investment exceeds the pot bound).
-    Returns the legacy 3-tuple ``(effective_bb, hero_starting, confidence)``.
-    """
-    # --- Phase 4 feature capture (debug/calibration only; prod ignores it) ---
-    # Accumulate the candidate abstain signals as we compute them, and flush to
-    # the module-level store at every return via _finish(). No GT here.
-    global _LAST_EFFBB_FEATURES
+    """Estimate depth across plausible seat layouts, abstaining on weak evidence."""
     feat: dict = {
         "hero_stack_displayed": hero_stack_displayed,
         "hero_position": hero_position,
@@ -2669,46 +2347,33 @@ def _compute_effective_bb(
         num_players = _infer_num_players(columns, named_stacks)
     feat["num_players"] = num_players
 
-    import os as _os
-    _margin = int(_os.getenv("OCR_EFFBB_LAYOUT_MARGIN", "1"))
-    layouts = []
-    if hero_position and num_players:
-        layouts = _enumerate_layouts(
-            named_stacks, _panel_position_names(columns),
-            hero_position, num_players, margin=_margin, max_k=8,
-        )
+    # Action order and player identities are independent of seat geometry.
+    try:
+        from . import effbb_engine
+        streets, pots = _engine_streets(columns)
+        engine = effbb_engine.analyze(streets, num_players, hero_position, pots.get("preflop"))
+    except Exception:
+        engine = None
 
-    # Even with no geometric ambiguity (0 or 1 layout) we still run the
-    # cross-method consensus (floors-on vs stack-only), so a single fixed seat
-    # map gets the same abstain discipline. ``[None]`` = "let the core derive
-    # its own seat map".
-    if not layouts:
-        layouts = [None]
-
-    # Run the reconstruction under each plausible layout, BOTH with the panel
-    # all-in floors / M1 ceiling on (the default estimate) and off (a stack-only
-    # cross-check). Two independent consensus axes:
-    #   * layout consensus   — does the geometric seat-direction matter?
-    #   * cross-method consensus — does the panel-shove-size estimate agree with
-    #     the pure stack reconstruction? (A misread/mis-attributed all-in size
-    #     diverges here — the dominant residual error, NOT seat direction.)
-    # Emit iff EVERY (layout × method) hypothesis lands in the same depth bucket.
-    results = []          # floor-inclusive (default) per layout
-    stack_only = []       # floors-off cross-check per layout
-    for sm in layouts:
+    panel_names = _panel_position_names(columns)
+    panel_columns = _panel_columns(columns)
+    layouts = _enumerate_layouts(
+        named_stacks, panel_names, hero_position, num_players,
+        margin=max(0, int(os.getenv("OCR_EFFBB_LAYOUT_MARGIN", "1"))), max_k=8,
+    ) or [None]
+    results, stack_only, scored_layouts = [], [], []
+    for layout in layouts:
         try:
-            r1 = _effective_bb_for_layout(
-                columns, hero_stack_displayed, hero_position, all_stacks,
-                named_stacks, num_players, _seat_map=sm,
+            full, simple = _effective_bb_for_layout(
+                columns, hero_stack_displayed, hero_position, all_stacks, named_stacks,
+                num_players, layout, engine if hero_position and num_players else None,
+                panel_names, panel_columns,
             )
-            r2 = _effective_bb_for_layout(
-                columns, hero_stack_displayed, hero_position, all_stacks,
-                named_stacks, num_players, _seat_map=sm, _disable_floors=True,
-            )
-        except Exception:  # pragma: no cover - core must never crash parsing
+        except Exception:
             continue
-        results.append(r1)
-        stack_only.append(r2)
+        results.append(full)
+        stack_only.append(simple)
+        scored_layouts.append(layout)
 
     feat["n_layouts"] = len(layouts)
     feat["layout_buckets"] = sorted(
@@ -2737,45 +2402,26 @@ def _compute_effective_bb(
     base_conf = emitted[0][1]
     emit_frac = n_emit / n_total
 
-    # --- Engine-vs-legacy consensus (the strongest discriminator) ---
-    # The betting engine's decision-local relevant seat gives an INDEPENDENT
-    # bucket (action-order logic, not geometry). On the corpus it agrees with a
-    # correct legacy value 76% of the time but only 52% when it disagrees — the
-    # single best abstain/tiebreak signal Phase 2 has. Read through the rep
-    # layout (falling back to the single best map when rep is the [None] slot).
-    best_idx = results.index(max(results, key=lambda r: r[2] if r[0] is not None else -1))
-    rep_seat_map = layouts[best_idx]
-    if rep_seat_map is None:
-        rep_seat_map = _map_positions_to_seats(
-            named_stacks, _panel_position_names(columns),
-            hero_position, num_players)
+    best_idx = max(range(len(results)), key=lambda i: results[i][2] if results[i][0] is not None else -1)
     eng_bucket, eng_singleton = _engine_relevant_bucket(
-        columns, hero_position, num_players, named_stacks, hero_start,
-        rep_seat_map)
+        columns, engine, hero_start, scored_layouts[best_idx])
     feat["base_conf"] = base_conf
     feat["emit_frac"] = emit_frac
     feat["eng_bucket"] = eng_bucket
     feat["eng_singleton"] = eng_singleton
 
-    # --- Engine decision class / pot-conservation residual (Phase-4 features) ---
-    # One extra engine read for the calibration features (decision class M1/M2/M3
-    # or standard, relevant-opponent count, M1 ceiling, and the preflop
-    # pot-conservation residual: |inferred contributions − pot header|). Wrapped
-    # so a feature-only failure never affects emission.
+    # Calibration uses the same replay and recorded street headers.
     try:
-        from . import effbb_engine as _eng_f
-        _es, _ep = _engine_streets(columns)
-        _er = _eng_f.analyze(_es, num_players, hero_position, _ep.get("preflop"))
-        if _er is not None:
-            feat["decision_class"] = _er.rule or "standard"
-            feat["n_relevant_opp"] = len(_er.relevant_opponents or [])
-            feat["rule_ceiling"] = _er.rule_ceiling
-            pot_hdr = _ep.get("preflop")
-            if pot_hdr and _er.contribution:
-                recon = sum(_er.contribution.values()) + (_er.ante_total or 0.0)
+        if engine is not None:
+            feat["decision_class"] = engine.rule or "standard"
+            feat["n_relevant_opp"] = len(engine.relevant_opponents or [])
+            feat["rule_ceiling"] = engine.rule_ceiling
+            pot_hdr = pots.get("preflop")
+            if pot_hdr and engine.contribution:
+                recon = sum(engine.contribution.values()) + (engine.ante_total or 0.0)
                 feat["pot_residual"] = abs(recon - pot_hdr) / pot_hdr \
                     if pot_hdr > 0 else None
-            feat["blinds_ok"] = bool(_er.blinds_ok)
+            feat["blinds_ok"] = bool(engine.blinds_ok)
             # D3 chip-conservation check (independent of the engine bucket — it
             # consumes the pot header the bucket logic ignores). Feature-only in
             # this phase: never changes the emitted value (Task B6 gates it).
@@ -2784,16 +2430,16 @@ def _compute_effective_bb(
             # across all streets, so a postflop pot would dwarf the preflop
             # header (same caveat the existing pot_residual carries). Gate to
             # preflop-only hands so chip_consistent is a real signal, not noise.
-            _preflop_only = not (_ep.get("flop") or _ep.get("turn")
-                                 or _ep.get("river"))
-            if pot_hdr and _er.contribution and _preflop_only:
+            _preflop_only = not (pots.get("flop") or pots.get("turn")
+                                 or pots.get("river"))
+            if pot_hdr and engine.contribution and _preflop_only:
                 try:
                     from .chip_solver import check_chips as _check_chips
                     _chk = _check_chips(
-                        contributions=_er.contribution,
-                        sb=_er.sb, bb=_er.bb, ante_total=_er.ante_total or 0.0,
+                        contributions=engine.contribution,
+                        sb=engine.sb, bb=engine.bb, ante_total=engine.ante_total or 0.0,
                         pot_headers={"preflop": pot_hdr},
-                        candidates={p: [v] for p, v in _er.contribution.items()},
+                        candidates={p: [v] for p, v in engine.contribution.items()},
                     )
                     feat["chip_consistent"] = _chk.consistent
                     feat["chip_repair_found"] = _chk.repair is not None
@@ -2887,42 +2533,14 @@ def _compute_effective_bb(
     if consensus_conf < _EFFBB_CONF_FLOOR:
         return _finish(None, hero_start, consensus_conf)
 
-    # --- Phase 4: calibrated structural abstain (precision-maximizing) ---
-    # The conf floor catches AMBIGUITY; these catch internally-consistent VALUE
-    # errors the consensus signal is blind to. Any firing → abstain (cap conf so
-    # downstream sees a None). Calibrated on the 1,805-hand hero-active cache
-    # (scripts/effbb_calibrate.py, 5-fold pooled CV). The broad engine-disagree /
-    # method-straddle signals are SCOPED OFF the strong panel-read bindings
-    # (M1 uncalled-shove ceiling / M2 walkover at base_conf>=0.95) — on those
-    # the engine reads a noisy seat and falsely dissents, so applying them there
-    # is net-negative AND would abstain correct M1/M2 emits. Held-out: lifts
-    # emitted precision ~70.9%→~73-75% at the cost of ~25pp coverage (cheap:
-    # None → safe generic solver depth). 99.5% is NOT reachable on single-frame
-    # inputs (the wrong residual is internally-consistent stack misreads no
-    # feature separates — ceiling ~86% @ ~10% cov; see the plan Phase-4).
+    # Explicit shove bounds and clean M1/M2 reads outweigh noisy geometry.
     if _EFFBB_STRUCTURAL_GATE:
-        hero_near_zero = (hero_stack_displayed is not None
-                          and hero_stack_displayed <= 1.5)
         strong_panel_read = (
             (feat.get("decision_class") in ("M1", "M2") and base_conf >= 0.95)
-            # base_conf 1.0 = the binding value is an explicit panel all-in
-            # size (matched-shove floor / uncalled-jam ceiling) — read straight
-            # off the screen, same trust tier as M1/M2. The stack-only
-            # cross-check legitimately diverges there (it can't see the shove),
-            # so method-straddle must not abstain it. (TM5875127705: BB calls
-            # a 9.51 jam — floor 9.51 vs stack-only 18.4.)
-            or base_conf >= 0.999)
-        # NOTE: the original Phase-4 gate also abstained
-        # ``hero_near_zero and not engine_agrees`` — after the matched-floor
-        # keying/blind-credit fixes that slice measures 81% marginally precise
-        # (ABOVE the emitted average), so suppressing it costs ~4pp coverage
-        # for negative precision value. Dropped (scripts/_tmp_gate.py audit).
-        structural_abstain = (
-            (engine_eligible and not engine_agrees)      # geometry binding unconfirmed
-            or (engine_disagrees and not strong_panel_read)   # independent engine dissents
-            or (feat["method_straddle"] and not strong_panel_read)  # floors↔stack straddle
+            or base_conf >= 0.999
         )
-        if structural_abstain:
+        if ((engine_eligible and not engine_agrees)
+                or (not strong_panel_read and (engine_disagrees or feat["method_straddle"]))):
             return _finish(None, hero_start, min(consensus_conf, 0.69))
 
     return _finish(round(rep_eff, 1), hero_start, consensus_conf)
@@ -2996,33 +2614,11 @@ def _assemble_hand(
     hero_cards = table_result.get("hero_cards", [])
     table_color = table_result.get("table_color", "unknown")
     diagnostics = _build_diagnostics(table_result, columns)
-    promoted_misnamed_preflop = False
     forced_structure_reassembly = (
         force_table_size is not None or force_hero_position is not None
     )
 
-    # Find the PreFlop and Blinds columns
-    blinds_col = None
-    preflop_col = None
-    street_cols = []  # Flop, Turn, River
-
-    for col in columns:
-        name_lower = col["name"].lower()
-        if "blind" in name_lower:
-            blinds_col = col
-        elif "pre" in name_lower:
-            preflop_col = col
-        elif name_lower in ("flop", "turn", "river"):
-            street_cols.append(col)
-
-    # Fixup: if PreFlop wasn't found but the second physical column was named
-    # Flop, it is a header OCR error.  Promote it even for short 2-4 row shove
-    # sequences so focused structure re-check can recover the hidden folds.
-    had_preflop_col = preflop_col is not None
-    preflop_col, street_cols = _promote_misnamed_preflop_column(
-        preflop_col, street_cols
-    )
-    promoted_misnamed_preflop = (not had_preflop_col and preflop_col is not None)
+    blinds_col, preflop_col, street_cols, promoted_misnamed_preflop = _panel_columns(columns)
     if promoted_misnamed_preflop:
         diagnostics["promoted_misnamed_preflop"] = True
     if forced_structure_reassembly:
@@ -3494,12 +3090,6 @@ def _assemble_hand(
     return hand, conf_parts, diagnostics
 
 
-def _extract_hero_hand_from_stack_text(table_result: dict) -> str:
-    """Fallback: hero_hand might already be set by EasyOCR-based table parser."""
-    # This is handled by table_parser._find_hero_cards now
-    return ""
-
-
 def _build_preflop_actions_from_order(
     action_entries: list[dict], pos_order: list[str],
     hero_position: str | None, table_size: int,
@@ -3782,7 +3372,6 @@ def _build_streets(street_cols: list[dict], board_cards: list[str],
     # Track who folds across streets
     folded_in_streets = set()
 
-    runout_after_allin_call = False
     allin_closed = False
     for col in street_cols:
         # Once a postflop all-in resolves a street, every later street is a
@@ -3903,8 +3492,6 @@ def _build_streets(street_cols: list[dict], board_cards: list[str],
                 folded_in_streets.add(pos)
             if action_text == "all-in":
                 pending_all_in = True
-            elif pending_all_in and action_text == "call":
-                runout_after_allin_call = True
 
         street["actions"] = actions
         if actions:
