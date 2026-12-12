@@ -100,3 +100,23 @@ def test_icm_followup_keeps_icm_solution_family(monkeypatch):
     manager = _manager(_context("MTTGeneral_ICM8m1000PTFT", "20.125"))
     manager._execute_query_next_actions(1, {"street": "preflop", "effective_bb": 30})
     assert captured[-1]["gametype"] == "MTTGeneral_ICM8m1000PTFT"
+
+
+def test_h4061_depth_followup_uses_sb_decision_before_placeholder_folds(monkeypatch):
+    import gto_api
+
+    captured = []
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **params: captured.append(params))
+    monkeypatch.setattr(gto_api, "get_next_actions", lambda **params: (
+        captured.append(params) or {"next_actions": {"available_actions": []}}
+    ))
+    context = _context("MTTGeneral", 14.125, "F-F-F-F-F-F-F-F")
+    context["hero_position"] = "SB"
+    manager = _manager(context)
+    args = {"street": "preflop", "effective_bb": 20}
+    manager._execute_query_gto(1, args)
+    manager._execute_query_next_actions(1, args)
+    assert [(p["gametype"], p["preflop_actions"]) for p in captured] == [
+        ("MTTGeneral", "F-F-F-F-F-F"),
+        ("MTTGeneral", "F-F-F-F-F-F"),
+    ]

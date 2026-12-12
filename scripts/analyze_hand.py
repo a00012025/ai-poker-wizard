@@ -1893,6 +1893,7 @@ def _run_analysis(hand: dict) -> dict:
     if not is_cash and not is_icm:
         gametype = select_mtt_analysis_gametype(
             gametype, float(depth) - 0.125,
+            first_in_position=solver_hero_pos,
             preflop_actions=hand["preflop_actions"], players_at_table=num_players,
         )
 
@@ -1975,6 +1976,7 @@ def _run_analysis(hand: dict) -> dict:
             hand["effective_bb"], chipev_gametype)
         chipev_gametype = select_mtt_analysis_gametype(
             chipev_gametype, float(chipev_depth) - 0.125,
+            first_in_position=solver_hero_pos,
             preflop_actions=hand["preflop_actions"], players_at_table=num_players,
         )
         if is_icm and gametype == "MTTGeneral":
@@ -2164,6 +2166,7 @@ def _run_analysis(hand: dict) -> dict:
     if not is_icm and not is_cash:
         preflop_spot_gametype = select_mtt_analysis_gametype(
             gametype, float(preflop_depth) - 0.125,
+            first_in_position=solver_hero_pos,
             preflop_actions=hand["preflop_actions"], players_at_table=num_players,
         )
         if preflop_spot_gametype != gametype:
@@ -2450,6 +2453,7 @@ def _run_analysis(hand: dict) -> dict:
                     try_depth = try_bb + 0.125
                     try_gametype = select_mtt_analysis_gametype(
                         post_gametype, try_bb,
+                        first_in_position=solver_hero_pos,
                         preflop_actions=hand["preflop_actions"], players_at_table=num_players,
                     )
                     try_pf = _normalize_preflop_actions(
@@ -3107,6 +3111,7 @@ def _run_analysis(hand: dict) -> dict:
                 try_depth = try_bb + 0.125
                 try_gametype = select_mtt_analysis_gametype(
                     gametype, try_bb,
+                    first_in_position=solver_hero_pos,
                     preflop_actions=hand["preflop_actions"], players_at_table=num_players,
                 )
                 # Re-normalize the simplified preflop for higher depth

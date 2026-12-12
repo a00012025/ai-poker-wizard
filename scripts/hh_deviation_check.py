@@ -634,6 +634,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     gametype = select_mtt_analysis_gametype(
         gametype, hand["effective_bb"],
         preflop_actions=hand["preflop_actions"],
+        first_in_position=hero_pos,
         players_at_table=num_players,
     )
 

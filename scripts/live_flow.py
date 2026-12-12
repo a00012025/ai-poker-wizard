@@ -2871,6 +2871,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
                 rescue_depth if key in escalated_keys and rescue_depth
                 else solver_hand.get("effective_bb") or depth),
             preflop_actions=solver_hand.get("preflop_actions") or "",
+            first_in_position=solver_hand.get("hero_position"),
             players_at_table=int(solver_hand.get("players_at_table") or npl),
         )
         dec_rows.append({

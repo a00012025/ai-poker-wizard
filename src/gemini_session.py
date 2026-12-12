@@ -4169,6 +4169,16 @@ class GeminiSessionManager:
 
         return True
 
+    @staticmethod
+    def _context_preflop_actions(ctx: dict, street: str) -> str:
+        """Strip placeholder folds after the queried seat in first-in range requests."""
+        line = ctx["preflop_actions"]
+        if (street == "preflop" and ctx.get("hero_position") == "SB"
+                and ctx["gametype"] in {"MTTGeneral", "MTTMRonlyGeneral"}
+                and line == "-".join(["F"] * len(POSITION_ORDER))):
+            return "-".join(["F"] * POSITION_ORDER.index("SB"))
+        return line
+
     def _build_query_params(
         self,
         ctx: dict,
@@ -4182,7 +4192,7 @@ class GeminiSessionManager:
         """Build API params for a query, using context + optional overrides."""
         states = ctx.get("street_states", {})
         base = states.get(street)
-        preflop_actions = preflop_override or ctx["preflop_actions"]
+        preflop_actions = preflop_override or self._context_preflop_actions(ctx, street)
 
         stacks = ctx.get("stacks", "")
         if street == "preflop":
@@ -4459,7 +4469,7 @@ class GeminiSessionManager:
             gametype=ctx["gametype"],
             depth=depth,
             stacks=ctx.get("stacks", ""),
-            preflop_actions=preflop_override or ctx["preflop_actions"],
+            preflop_actions=preflop_override or self._context_preflop_actions(ctx, street),
         )
 
         if street != "preflop":

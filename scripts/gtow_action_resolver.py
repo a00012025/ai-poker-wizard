@@ -498,6 +498,7 @@ def resolve_actions_for_deviation(
         from solver_tree_policy import select_mtt_analysis_gametype
         gametype = select_mtt_analysis_gametype(
             gametype, effective_bb, preflop_actions=raw_preflop,
+            first_in_position=hero_pos_raw,
             players_at_table=players,
         )
 

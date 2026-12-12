@@ -29,6 +29,7 @@ def test_other_solver_families_are_preserved():
 @pytest.mark.parametrize("depth,position,line,expected", [
     (10, "BTN", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
     (20, "SB", "F-F-F-F-F-F-R2-F", "MTTGeneral"),
+    (14, "SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
     (30, "BTN", "F-F-F-F-F-R2-F-F", "MTTGeneral"),
 ])
 def test_live_review_link_uses_the_analysis_tree(
@@ -107,3 +108,24 @@ def test_icm_unavailable_uses_no_limp_chipev_without_icm_stacks(monkeypatch):
     assert params["gametype"] == "MTTMRonlyGeneral"
     assert params["stacks"] == ""
     assert "ICM 模式" in result["text_compact"]
+
+
+@pytest.mark.parametrize("position,line,expected", [
+    ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
+    ("BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),
+    ("BB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
+    ("SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+    ("BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
+    ("BTN", "F-F-F-F-F-F-F-F", "MTTMRonlyGeneral"),
+])
+def test_h4061_range_query_tree(monkeypatch, position, line, expected):
+    import analyze_hand as ah
+
+    monkeypatch.setattr(ah, "get_next_actions", lambda **kw: {"next_actions": {"available_actions": []}})
+    monkeypatch.setattr(ah, "get_spot_solution", lambda **kw: None)
+    result = ah.analyze_hand_full({
+        "gametype": "MTTGeneral", "hero_hand": "AA", "effective_bb": 14,
+        "no_hero_hand": True, "hero_position": position, "preflop_events": [],
+        "preflop_actions": line, "players_at_table": 8,
+    })
+    assert result["hero_spots"][0]["params"]["gametype"] == expected
