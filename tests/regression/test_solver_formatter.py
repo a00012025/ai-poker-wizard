@@ -160,8 +160,12 @@ def test_formatter_low_range_exact_combo_not_aggregated(reach):
 
 @pytest.mark.integration
 def test_postflop_class_weights_exclude_blocked_suits_and_rare_combos():
+    from src.hands.hh_deviation_check import (
+        _get_action_evs_postflop,
+        _get_hand_ev,
+        _get_postflop_hand_freqs,
+    )
     from src.solver.gto_formatter import combo_index_for_hand
-    from src.hands.hh_deviation_check import _get_action_evs_postflop, _get_postflop_hand_freqs, _get_hand_ev
 
     def row(clubs, diamonds, hearts, spades):
         values = [0.] * 1326
@@ -262,3 +266,54 @@ def test_deviation_capture_uses_exact_rows_only_with_reach(size, reach, expected
         ],
     }
     assert decision_frequencies(solution, "BB", "AJo", "F", size == 169, 94) == expected
+
+
+def _solution(position, board, street, combos, counters=None, *, allin=False):
+    from src.solver.gto_formatter import combo_index_for_hand
+
+    def vector(column):
+        values = [0.0] * 1326
+        for combo, row in combos.items():
+            values[combo_index_for_hand(combo)] = row[column]
+        return values
+
+    call = {"code": "C", "type": "CALL"}
+    if allin:
+        call.update(allin=True, betsize="12.000")
+    return {
+        "game": {"board": board, "current_street": {"type": street}},
+        "players_info": [{"player": {"position": position}, "range": vector("weight"),
+                          "simple_hand_counters": counters or {}}],
+        "action_solutions": [
+            {"action": {"code": "F", "type": "FOLD"}, "strategy": vector("fold"), "evs": [0.0] * 1326},
+            {"action": call,
+             "strategy": vector("call"), "evs": vector("call_ev")},
+        ],
+    }
+
+
+def test_compact_offrange_exact_combo_returns_no_data():
+    """H2902: neither a zero-weight Call 100% nor aggregate Q9o counts give advice."""
+    from src.solver.gto_formatter import (
+        combo_index_for_hand,
+        format_ev_comparison,
+        format_spot_compact,
+    )
+
+    sol = _solution("BB", "Jd7d4dTd4c", "river", {
+        "Qh9d": dict(weight=0, fold=0, call=1, call_ev=9.9),
+        "Qs9d": dict(weight=1, fold=0.991, call=0.004, call_ev=-3.5),
+    }, {"Q9o": {"actions_total_frequencies": {"F": 0.991, "C": 0.004}}})
+    idx = combo_index_for_hand("Qh9d")
+    assert format_spot_compact(sol, "Q9o", "BB", combo_idx=combo_index_for_hand("Qs9d"))
+    assert format_spot_compact(sol, "Q9o", "BB", combo_idx=idx) == ""
+    assert format_ev_comparison(sol, "C", "Q9o", "BB", is_preflop=False, combo_idx=idx) is None
+
+
+def test_ev_comparison_suppresses_gto_mixed_taken_action():
+    """H3441: a 93% fold must not incur a loss despite high raw call EV."""
+    from src.solver.gto_formatter import combo_index_for_hand, format_ev_comparison
+
+    sol = _solution("LJ", "2c8sJs", "flop", {"6d6h": dict(weight=0.1056, fold=0.933, call=0.067, call_ev=5.65)}, allin=True)
+    idx = combo_index_for_hand("6d6h")
+    assert format_ev_comparison(sol, "F", "66", "LJ", is_preflop=False, combo_idx=idx) is None

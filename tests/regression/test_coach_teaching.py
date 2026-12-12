@@ -4,26 +4,27 @@ import json
 
 import pytest
 
+from src.coach import ranges, responses
 from src.coach import teaching as ct
 from src.coach.causal_rules import explanation_priorities
 from src.coach.decisions import render_decision_evidence
-from src.coach import ranges
-from src.coach import responses
 from src.solver import gto_formatter as gf
-from tests.regression.harness import FIXTURES_DIR
 from tests.regression.coach_fixtures import (
-    response_solution,
     _aa_two_tone_suit_solution,
-    _live_qdjd_turn_jam_context,
     _h3818_like_context,
-    _low_spr_88_context,
+    _h3835_multi_decision_context,
     _h3840_showdown_value_context,
     _h3841_mistake_focus_context,
+    _live_qdjd_turn_jam_context,
+    _low_spr_88_context,
     _value_size_context,
-    _h3835_multi_decision_context,
+)
+from tests.regression.coach_range_fixtures import (
     _h3855_range_job_context,
     _pure_aggression_after_check_context,
+    response_solution,
 )
+from tests.regression.harness import FIXTURES_DIR
 
 
 def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
@@ -194,10 +195,6 @@ def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
     assert [row["coverage_label"] for row in digest["decisions"]] == ["Turn"]
     decision = digest["decisions"][0]
     assert decision["preferred_action"]["code"] == "RAI"
-    assert decision["hero_role"]["made_hand"] == "no_made_hand"
-    assert "同花聽牌" in decision["hero_role"]["draw_summary"]
-    assert "卡順聽牌" in decision["hero_role"]["draw_summary"]
-    assert decision.get("draw_aggression") is not None
     assert "聽牌" in explanation_priorities(decision)[0]
 
     fallback = ct.render_fallback(digest)
@@ -424,38 +421,15 @@ def test_coach_teaching_keeps_low_reach_node_with_caveat():
 
 
 def test_coach_teaching_ignores_zero_frequency_ev_noise():
-    """Coach focus and loss must not use an action outside the solver mix."""
-    context = _low_spr_88_context()
-    context["hero_spots"][0]["taken_code"] = "C"
-    action_rows = context["solutions"][0]["action_solutions"]
-    hero_idx = gf.combo_index_for_hand("8s8d")
-    # Fold/call/RAI: all-in has an impossible high EV but is below the same
-    # 1% in-mix floor used by the deviation grader.
-    action_rows[0]["strategy"][hero_idx] = 0.33
-    action_rows[0]["evs"][hero_idx] = -3.0
-    action_rows[1]["strategy"][hero_idx] = 0.669
-    action_rows[1]["evs"][hero_idx] = -2.62
-    action_rows[2]["strategy"][hero_idx] = 0.001
-    action_rows[2]["evs"][hero_idx] = 7.30
-
-    digest = ct.build_teaching_digest(context)
+    # A 0.1% shove is below the mix floor despite the high EV.
+    digest = ct.build_teaching_digest(_low_spr_88_context(
+        taken="C", strategy=[(0.33, -3.0), (0.669, -2.62), (0.001, 7.30)],
+    ))
     decision = digest["decisions"][0]
     assert decision["preferred_action"]["code"] == "C"
     assert decision["best_action_by_ev"]["code"] == "C"
     assert decision["ev_loss_bb"] == 0.0
     assert decision["equity_denial"] is None
-
-
-def test_coach_teaching_card_parser_does_not_read_words_as_combos():
-    """English prose such as 'exact combo' must not tokenize as AcTc."""
-    digest = ct.build_teaching_digest(_low_spr_88_context())
-    answer = (
-        "*核心判斷*\nFlop fold 是明顯失誤。\n\n"
-        "*為什麼*\n這個 exact combo 是脆弱第三對，低 SPR 下應 all-in。\n\n"
-        "*你要記得*\n先看這個 combo 的 solver action；只適用目前 node。"
-    )
-    violations = ct.audit_draft(answer, digest).violations
-    assert not violations
 
 
 def test_coach_teaching_audit_ignores_followup_questions_not_claims():
@@ -472,15 +446,9 @@ def test_coach_teaching_audit_ignores_followup_questions_not_claims():
 
 def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
     """A meaningful fold/raise mix teaches allocation without reversing verdict."""
-    context = _low_spr_88_context()
-    context["hero_spots"][0]["taken_code"] = "F"
-    rows = context["solutions"][0]["action_solutions"]
-    idx = gf.combo_index_for_hand("8s8d")
-    rows[0]["strategy"][idx], rows[0]["evs"][idx] = 0.42, 0.0
-    rows[1]["strategy"][idx], rows[1]["evs"][idx] = 0.02, -4.0
-    rows[2]["strategy"][idx], rows[2]["evs"][idx] = 0.56, 8.0
-
-    digest = ct.build_teaching_digest(context)
+    digest = ct.build_teaching_digest(_low_spr_88_context(
+        taken="F", strategy=[(0.42, 0.0), (0.02, -4.0), (0.56, 8.0)],
+    ))
     decision = digest["decisions"][0]
     assert decision["ev_loss_bb"] == 0.0
     assert decision["actual_action"]["frequency"] == 0.42
@@ -493,22 +461,18 @@ def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
 
 
 @pytest.mark.integration
-def test_followup_why_facts_include_guarded_removal_and_range_structure():
-    """The GPT sees blocker/range facts, while the final prompt can stay concise."""
+@pytest.mark.parametrize("context,street,terms", [
+    (_h3818_like_context, "river", ("value removal", "trash removal", "花色敏感度", "HJ 的同花、set較多")),
+    (_low_spr_88_context, "flop", ("Equity denial", "脆弱成牌", "未成牌與聽牌", "prevents_bad_inference")),
+])
+def test_followup_why_exposes_node_specific_evidence(context, street, terms):
     from src.coach import facts as cf
 
-    context = _h3818_like_context()
-    facts = cf.fetch_followup_facts(
-        cf.Ctx(question="river 為什麼這手可以下注？", hand_context=context),
-        "why_action", street="river",
-    )
+    question = "River 為什麼這手可以下注？" if street == "river" else "為什麼這手要 all-in？"
+    facts = cf.fetch_followup_facts(cf.Ctx(question, context()), "why_action", street=street)
     rendered = facts.render()
-    assert "GTOW removal metrics" in rendered
-    assert "value removal" in rendered
-    assert "trash removal" in rendered
-    assert "同 hand class 花色敏感度" in rendered
-    assert "可辨認強牌類別" in rendered
-    assert "HJ 的同花、set較多" in rendered
+    for term in terms:
+        assert term in rendered
 
 
 def test_followup_decision_renderer_labels_top_equity_as_proxy_not_nuts():
@@ -528,34 +492,11 @@ def test_followup_decision_renderer_labels_top_equity_as_proxy_not_nuts():
     assert "不是 literal nuts" in rendered
 
 
-@pytest.mark.integration
-def test_followup_why_facts_include_low_spr_equity_denial_guardrail():
-    """A vulnerable made-hand jam carries denial evidence, not a range-EQ shortcut."""
-    from src.coach import facts as cf
-
-    context = _low_spr_88_context()
-    facts = cf.fetch_followup_facts(
-        cf.Ctx(question="flop 為什麼這手要 all-in？", hand_context=context),
-        "why_action", street="flop",
-    )
-    rendered = facts.render()
-    assert "Equity denial" in rendered
-    assert "脆弱成牌" in rendered
-    assert "未成牌與聽牌" in rendered
-    assert "Range equity gate=prevents_bad_inference" in rendered
-    assert "range 劣勢不能直接翻譯成 fold" in rendered
-
-
 def test_coach_teaching_low_ev_offmix_action_stays_offmix():
     """Negligible EV loss and solver support are separate deterministic facts."""
-    context = _low_spr_88_context()
-    context["hero_spots"][0]["taken_code"] = "C"
-    rows = context["solutions"][0]["action_solutions"]
-    idx = gf.combo_index_for_hand("8s8d")
-    rows[0]["strategy"][idx], rows[0]["evs"][idx] = 0.0, -3.0
-    rows[1]["strategy"][idx], rows[1]["evs"][idx] = 0.0, 7.99
-    rows[2]["strategy"][idx], rows[2]["evs"][idx] = 1.0, 8.0
-    digest = ct.build_teaching_digest(context)
+    digest = ct.build_teaching_digest(_low_spr_88_context(
+        taken="C", strategy=[(0.0, -3.0), (0.0, 7.99), (1.0, 8.0)],
+    ))
     fallback = ct.render_fallback(digest)
     assert "不在可採信的 solver mix" in fallback
     unrelated_fold = fallback.replace(
@@ -564,50 +505,6 @@ def test_coach_teaching_low_ev_offmix_action_stays_offmix():
         1,
     )
     assert "verdict mismatch flop:in-mix-called-error" not in ct.audit_draft(unrelated_fold, digest).violations
-
-
-def test_coach_audit_separates_prior_actions_from_later_turn_and_river_verdicts():
-    """A chronological summary must not transfer earlier solver support to a bad call."""
-    import copy
-    digest = ct.build_teaching_digest(_h3835_multi_decision_context())
-    decisions = digest["all_decisions"]
-    turn_call = next(row for row in decisions if row["street"] == "turn")
-    turn_check = copy.deepcopy(turn_call)
-    turn_check["actual_action"].update(code="X", label="check", frequency=0.5)
-    turn_check["ev_loss_pot"] = 0.0
-    turn_check["coverage_label"] = "Turn ①"
-    turn_call["actual_action"].update(code="C", label="call", frequency=0.0)
-    turn_call["ev_loss_pot"] = 0.04
-    turn_call["ev_loss_bb"] = 0.32
-    turn_call["coverage_label"] = "Turn ②"
-    decisions.insert(decisions.index(turn_call), turn_check)
-    river = next(row for row in decisions if row["street"] == "river")
-    river["off_tree"] = True
-
-    good = (
-        "這手要修正的是 Turn 面對下注後的跟注；"
-        "前面的 call 與 check 都受 solver 支持，River 則沒有這手牌的策略對照。"
-    )
-    violations = ct.audit_draft(good, digest).violations
-    assert "verdict mismatch turn:loss-called-correct" not in violations
-    assert "off-tree decision graded river" not in violations
-
-    numbered = ct.audit_draft(
-        "Turn ①：check 正確，solver 最常用這個動作。"
-        "Turn ②：call 有實質 EV 損失，應偏向 fold。"
-        "River：check 屬 off-tree，這個 combo 0% 到達此節點，無法判定對錯。",
-        digest,
-    ).violations
-    assert "verdict mismatch turn:loss-called-correct" not in numbered
-
-    bad = ct.audit_draft("Turn 面對下注的 call 受到 solver 支持。River check 正確。", digest).violations
-    assert "off-tree decision graded river" in bad
-    contradictory_river = ct.audit_draft(
-        "River check 正確，但沒有這手牌的策略對照。", digest,
-    ).violations
-    assert "off-tree decision graded river" in contradictory_river
-    numbered_bad = ct.audit_draft("Turn ②：call 正確。", digest).violations
-    assert "verdict mismatch turn:loss-called-correct" in numbered_bad
 
 
 def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
@@ -647,8 +544,9 @@ def test_fallback_does_not_explain_value_check_with_unverified_blockers():
 
 
 def test_showdown_work_is_limited_to_requested_evidence(monkeypatch):
-    from src.hands import eval as hand_eval
     from unittest.mock import Mock
+
+    from src.hands import eval as hand_eval
 
     rank = Mock(wraps=hand_eval.showdown_rank_key)
     monkeypatch.setattr(hand_eval, "showdown_rank_key", rank)

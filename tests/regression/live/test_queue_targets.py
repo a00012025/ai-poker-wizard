@@ -1,7 +1,6 @@
 import asyncio
 import json
-from datetime import datetime, timezone
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -9,15 +8,14 @@ import pytest
 from src.gtow import action_resolver as gtow_action_resolver
 from src.gtow import api as gto_api
 from src.live import flow as live_flow
-from src.live.decisions import build_hand_rows
-from src.live.flow import drill_url_for, select_queue_items
+from src.live.flow import drill_url_for
 from src.live.grading import project_multiway_postflop
 from src.training import custom_url as gtow_custom_url
 from src.training import queue_solver
 from src.training.queue_solver import queue_drill_url_for_decision
 from src.training.queue_sources import resolve_sources
 
-from .examples import _street
+from .examples import _street, ledger_rows, parsed_hand
 
 
 @pytest.mark.integration
@@ -52,19 +50,33 @@ def test_exact_drill_keeps_source_decision_or_omits_link(
     assert build(decision) is None
 
 
-@pytest.mark.integration
-def test_live_open_uses_standard_enum(monkeypatch):
+@pytest.mark.parametrize("build,category,hero,group,villain,actions,opponents", [
+    (drill_url_for, "vsOpen", "BB", "BB", "EP", "vsSRP", "UTG,UTG+1"),
+    (queue_drill_url_for_decision, "vsOpen", "SB", "SB", "LP", "vsSRP", "CO,BTN"),
+    (queue_drill_url_for_decision, "vsRaiseCall", "SB", "SB", "MP", "possibleSqueeze", "LJ,HJ"),
+    (queue_drill_url_for_decision, "vsRaiseCall", "CO", "LP", None, "possibleSqueeze", None),
+])
+def test_standard_drill_scope(monkeypatch, build, category, hero, group, villain, actions, opponents):
     custom = Mock()
-    monkeypatch.setattr("src.training.custom_url.build_custom_spot_url", custom)
-    url = live_flow.drill_url_for({
-        "street": "preflop", "spot_category": "vsOpen", "spot_leaf": "BB_vsOpen_EP",
-        "position": "BB", "hero_cat": "BB", "villain_cat": "EP", "pot_type": "SRP",
-        "eff_stack": "short", "_hand": {"hero_position": "BB"},
+    monkeypatch.setattr(gtow_custom_url, "build_custom_spot_url", custom)
+    leaf = f"{hero}_{category}_{villain}" if villain else None
+    if villain == "MP":
+        leaf = "SB_vsRaiseCall_vMP_OOP"
+    url = build({
+        "street": "preflop", "spot_category": category, "spot_leaf": leaf,
+        "position": hero, "hero_cat": group, "villain_cat": villain,
+        "eff_stack": "short", "_hand": {"hero_position": hero},
+        "ip_oop": "OOP" if villain == "MP" else None,
     })
     custom.assert_not_called()
     params = parse_qs(urlparse(url).query)
     assert params["fh_start_spot"] == ["preflop"]
-    assert params["fh_actions"] == ["vsSRP"]
+    assert params["fh_actions"] == [actions]
+    assert params["fh_hero"] == ["CO,BTN" if group == "LP" else hero]
+    if opponents:
+        assert params["fh_opponent"] == [opponents]
+    if villain == "MP":
+        assert params["fh_rel_positions"] == ["OOP"]
 
 
 @pytest.mark.integration
@@ -101,93 +113,14 @@ def test_live_exact_preflop_drill_uses_only_solved_depths_in_its_band(monkeypatc
 
 
 @pytest.mark.integration
-def test_live_queue_uses_later_valid_source_when_first_custom_spot_fails():
-    """A bad first source must not suppress a valid shared-leaf drill button."""
-    old = gtow_custom_url.build_custom_spot_url
-    def fake(hand, *_args):
-        if not hand.get("valid"):
-            raise ValueError("generic action")
-        return "https://app.gtowizard.com/practice/trainer?fh_start_spot=custom_spot"
-    gtow_custom_url.build_custom_spot_url = fake
-    base = {
-        "street": "turn", "decision_idx": 0, "spot_category": "turn",
-        "spot_leaf": "turn:SRP:BBvEP:OOP:[x-x]:first_to_act",
-        "position": "BB", "hero_cat": "BB", "villain_cat": "EP",
-        "ip_oop": "OOP", "pot_type": "SRP", "eff_stack": "medium",
-        "excluded": False, "discarded": False, "limp_origin": False,
-    }
-    try:
-        items = select_queue_items([
-            dict(base, gtow_hand_id="bad", ev_loss_bb=0.2, _hand={"valid": False}),
-            dict(base, gtow_hand_id="good", ev_loss_bb=0.3, _hand={"valid": True}),
-        ])
-    finally:
-        gtow_custom_url.build_custom_spot_url = old
-    assert "fh_start_spot=custom_spot" in items[0]["drill_url"]
-
-
-@pytest.mark.integration
-def test_queue_decision_url_uses_scoped_enum_for_raise_call():
-    """Standard enums retain the queue leaf's opponent and position scope."""
-
-    from src.training import queue_solver as qf
-
-    old_builder = gtow_custom_url.build_custom_spot_url
-    gtow_custom_url.build_custom_spot_url = lambda *_args, **_kwargs: (_ for _ in ()).throw(
-        AssertionError("standard GTOW enum must be preferred"))
-    try:
-        url = qf.queue_drill_url_for_decision({
-            "spot_category": "vsRaiseCall",
-            "spot_leaf": "SB_vsRaiseCall_vMP_OOP",
-            "street": "preflop", "decision_idx": 0,
-            "position": "SB", "hero_cat": "SB", "villain_cat": "MP",
-            "ip_oop": "OOP", "eff_stack": "short", "pot_type": "SRP",
-        })
-    finally:
-        gtow_custom_url.build_custom_spot_url = old_builder
-
-    params = parse_qs(urlparse(url).query)
-    assert params["fh_start_spot"] == ["preflop"]
-    assert params["fh_actions"] == ["possibleSqueeze"]
-    assert params["fh_hero"] == ["SB"]
-    assert params["fh_opponent"] == ["LJ,HJ"]
-    assert params["fh_rel_positions"] == ["OOP"]
-
-    lp = parse_qs(urlparse(qf.queue_drill_url_for_decision({
-        "spot_category": "vsRaiseCall", "street": "preflop",
-        "position": "CO", "hero_cat": "LP", "eff_stack": "short",
-    })).query)
-    assert lp["fh_hero"] == ["CO,BTN"]
-
-
-@pytest.mark.integration
-def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
-    """The exact reported queue leaf must not train SB vs every open seat."""
-    url = queue_drill_url_for_decision({
-        "spot_category": "vsOpen", "spot_leaf": "SB_vsOpen_LP",
-        "street": "preflop", "position": "SB", "hero_cat": "SB",
-        "villain_cat": "LP", "eff_stack": "short",
-    })
-
-    params = parse_qs(urlparse(url).query)
-    assert params["fh_actions"] == ["vsSRP"]
-    assert params["fh_hero"] == ["SB"]
-    assert params["fh_opponent"] == ["CO,BTN"]
-
-
-@pytest.mark.integration
 def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
     """Queue 127 rebuilt the HJ-vs-BB drill from all three players and lost the villain."""
-    hand = {
-        "players_at_table": 8, "effective_bb": 60,
-        "hero_position": "BB", "hero_hand": "Ac5d",
-        "preflop_actions": "F-F-F-R2.5-F-F-C-C",
-        "streets": [
-            _street("6h4c7s", ("SB", "X"), ("BB", "X"), ("HJ", "X")),
-            _street("9h", ("SB", "X"), ("BB", "R5"), ("HJ", "C"), ("SB", "F")),
-            _street("4s", ("BB", "R10"), ("HJ", "F")),
-        ],
-    }
+    hand = parsed_hand(
+        60, "BB", "Ac5d", "F-F-F-R2.5-F-F-C-C",
+        _street("6h4c7s", ("SB", "X"), ("BB", "X"), ("HJ", "X")),
+        _street("9h", ("SB", "X"), ("BB", "R5"), ("HJ", "C"), ("SB", "F")),
+        _street("4s", ("BB", "R10"), ("HJ", "F")),
+    )
     projected, meta, reason = project_multiway_postflop(hand)
     assert projected is not None and reason is None
     hand["_multiway_projection"] = meta
@@ -199,10 +132,7 @@ def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
         "all_freqs": {}, "ev_loss": 0.6714,
     }}
 
-    hand_row, decisions = build_hand_rows(
-        hand, "live:multiway", datetime(2026, 7, 31, tzinfo=timezone.utc),
-        "raw", devmap,
-    )
+    hand_row, decisions = ledger_rows(hand, devmap)
     river = next(d for d in decisions
                  if d["street"] == "river" and d["decision_idx"] == 0)
     assert river["spot_leaf"] == "river:SRP:BBvMP:OOP:[x-x|b-c]:first_to_act"
@@ -226,18 +156,14 @@ def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
 @pytest.mark.integration
 def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
     """0819 Hand 14: 3-bettor/cold-call pot cannot become CO-open vs BB SRP."""
-    hand = {
-        "players_at_table": 8, "effective_bb": 35,
-        "hero_position": "CO", "hero_hand": "AQo",
-        "preflop_actions": "F-R2-F-F-R6-F-F-C-C",
-        "streets": [
-            _street("AcKd8h",
+    hand = parsed_hand(
+        35, "CO", "AQo", "F-R2-F-F-R6-F-F-C-C",
+        _street("AcKd8h",
                 ("BB", "X"), ("UTG+1", "X"), ("CO", "R5"), ("BB", "C"),
                 ("UTG+1", "F")),
-            _street("Js", ("BB", "X"), ("CO", "R6"), ("BB", "C")),
-            _street("Qc", ("BB", "AI15"), ("CO", "C")),
-        ],
-    }
+        _street("Js", ("BB", "X"), ("CO", "R6"), ("BB", "C")),
+        _street("Qc", ("BB", "AI15"), ("CO", "C")),
+    )
     projected, meta, reason = project_multiway_postflop(hand)
     assert projected is not None and reason is None
     assert projected["preflop_actions"].count("R") == 1
@@ -254,10 +180,7 @@ def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
                         "hero_freq": 1.0, "ev_loss": 0.0},
     }
 
-    hand_row, decisions = build_hand_rows(
-        hand, "live:0819:h14", datetime(2026, 8, 19, tzinfo=timezone.utc),
-        "raw", devmap,
-    )
+    hand_row, decisions = ledger_rows(hand, devmap)
 
     postflop = [row for row in decisions if row["street"] != "preflop"]
     assert postflop
@@ -285,32 +208,13 @@ def test_queue_source_normalization_repairs_legacy_missing_decision_index():
     assert fixed["src"] == "live"
 
 
-@pytest.mark.integration
-def test_shared_queue_drill_prefers_newest_valid_source_sizing():
-    """Link refresh must not revert a newly-added 17bb line to the oldest
-    30bb source's unrelated bet sizes; persisted sources are chronological.
-    """
-    from src.training import queue_solver as qf
-
-    old_source = qf._source_decisions
-    old_load = qf._load_source_hand
-    old_builder = gtow_custom_url.build_custom_spot_url
-
-    async def fake_source(_conn, _entries):
-        return [
-            {"gtow_hand_id": "old-30bb", "spot_category": "turn"},
-            {"gtow_hand_id": "new-17bb", "spot_category": "turn"},
-        ]
-
-    qf._source_decisions = fake_source
-    qf._load_source_hand = lambda dec, **_kwargs: {"id": dec["gtow_hand_id"]}
-    gtow_custom_url.build_custom_spot_url = (
-        lambda hand, *_args, **_kwargs: f"https://trainer/{hand['id']}")
-    try:
-        url = asyncio.run(qf.queue_drill_url_from_sources(None, []))
-    finally:
-        qf._source_decisions = old_source
-        qf._load_source_hand = old_load
-        gtow_custom_url.build_custom_spot_url = old_builder
-
-    assert url == "https://trainer/new-17bb"
+def test_shared_queue_drill_prefers_newest_valid_source_sizing(monkeypatch):
+    rows = [
+        {"gtow_hand_id": source, "spot_category": "turn"}
+        for source in ("old-30bb", "new-17bb")
+    ]
+    monkeypatch.setattr(queue_solver, "_source_decisions", AsyncMock(return_value=rows))
+    monkeypatch.setattr(queue_solver, "_load_source_hand", lambda dec, **_: dec)
+    monkeypatch.setattr(gtow_custom_url, "build_custom_spot_url",
+                        lambda hand, *_, **kw: f"https://trainer/{hand['gtow_hand_id']}")
+    assert asyncio.run(queue_solver.queue_drill_url_from_sources(None, [])) == "https://trainer/new-17bb"

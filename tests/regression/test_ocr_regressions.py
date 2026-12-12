@@ -114,116 +114,28 @@ def test_centered_allin_badge_owner(above, owner):
     assert (entry["action"], entry["type"]) == ("All-In", owner)
 
 
-def test_build_streets_tags_sized_allin():
-    """OCR: a sized villain all-in keeps R{size} but is tagged ``allin``.
-
-    The action code must stay ``R17.1`` so solver action-matching and golden
-    snapshots are unchanged, while the explicit flag tells analyze_hand the
-    bettor is committed (so a caller is calling an all-in, not facing a
-    raisable bet). H3459 turn.
-    """
-    from src.ocr.n8_actions import _build_streets
-
-    street_cols = [{
-        "name": "Turn",
-        "entries": [
-            {"type": "opponent", "position": "SB", "action": "All-In", "size": 17.1},
-            {"type": "hero", "position": None, "action": "Call", "size": 17.1},
-        ],
-    }]
-    streets = _build_streets(
-        street_cols, board_cards=["Qs", "Qd", "5d", "3c"],
-        pos_order=["SB", "BTN"], hero_position="BTN",
-        active_positions=["SB", "BTN"],
-    )
-    turn = streets[0]["actions"]
-    assert turn[0]["action"] == "R17.1", "sized all-in keeps absolute raise code"
-    assert turn[0]["allin"] == True, "villain all-in must be tagged"
-    assert turn[1]["action"] == "C", "hero call code unchanged"
-    assert "allin" not in turn[1], "a plain call is not an all-in"
-
-
-def test_build_streets_multiway_fold_not_attributed_to_the_bettor():
-    """OCR: a multiway cold-caller's fold must not land on the bettor's seat.
-
-    H3531 (3-way flop, hero CO vs SB vs BB): SB bets, BB folds, hero calls.
-    N8's per-row reconciliation/order-inference tagged BB's fold to SB (the
-    bettor), giving the impossible 'SB bet then SB fold'. That broke the
-    multiway→HU collapse (flop_actions became R2-F instead of R2-C) and dropped
-    every post-flop solver node. A fold can never belong to a seat that already
-    acted this street; it must be reassigned to the first un-acted opponent.
-    """
-    from src.ocr.n8_actions import _build_streets
-
-    street_cols = [{
-        "name": "Flop",
-        "entries": [
-            {"type": "opponent", "position": "SB", "action": "Bet", "size": 3.6},
-            # BB's fold whose badge was misread onto the bettor's SB seat.
-            {"type": "opponent", "position": "SB", "action": "Fold"},
-            {"type": "hero", "position": None, "action": "Call", "size": 3.6},
-        ],
-    }]
-    streets = _build_streets(
-        street_cols, board_cards=["Th", "2c", "6h"],
-        pos_order=["UTG", "UTG+1", "MP", "MP1", "CO", "BTN", "SB", "BB"],
-        hero_position="CO", active_positions=["CO", "SB", "BB"],
-    )
-    flop = streets[0]["actions"]
-    assert flop[0]["position"] == "SB", "the bettor stays SB"
-    assert flop[1]["action"] == "F", "second action is the fold"
-    assert flop[1]["position"] == "BB", "fold reassigned off the bettor to BB"
-    assert flop[2]["position"] == "CO", "hero call stays CO"
-
-
-def test_effective_bb_opp_shove_called_uses_investment_not_misread_stack():
-    """Opp shoves all-in, hero calls in full → eff_bb = opp's investment.
-
-    H3514: BB (Gao zU) shoved 5.8bb on the river and hero (BTN) called. The
-    BB's tiny remaining stack (~0) was OCR-misread as the 18.9bb pot chips,
-    so the name/heuristic branch produced effective_bb ≈ 27-29bb. When the
-    last action is hero's call covering an explicit opponent all-in, the
-    opponent is committed (display ≈ 0) so their starting stack must come
-    from their total investment (opp_perm), giving the real ~8.8bb effective.
-    """
+def test_called_shove_uses_investment_instead_of_misread_stack():
+    """H3514: the 18.9bb pot was misread as BB's remaining stack after shoving."""
     from src.ocr.effbb import _compute_effective_bb
 
+    def actor(name, action, size=None):
+        return {"type": "hero" if name == "cbd191320" else "opp", "action": action, "size": size, "player_name": name}
+
     columns = [
-        {"name": "Blinds (Ante)", "pot": None, "entries": [
-            {"type": "opp", "action": "sb", "size": 0.5, "player_name": "LetmeinAA"},
-            {"type": "opp", "action": "bb", "size": 1.0, "player_name": "Gao zU"},
-        ]},
+        {"name": "Blinds (Ante)", "pot": None, "entries": [actor("LetmeinAA", "sb", 0.5), actor("Gao zU", "bb", 1)]},
         {"name": "Pre-Flop", "pot": 2.3, "entries": [
-            {"type": "opp", "action": "fold", "player_name": "BboySheep"},
-            {"type": "opp", "action": "fold", "player_name": "alpaca"},
-            {"type": "opp", "action": "fold", "player_name": "Luv2crush"},
-            {"type": "opp", "action": "fold", "player_name": "JYNY"},
-            {"type": "hero", "action": "raise", "size": 2.0, "player_name": "cbd191320"},
-            {"type": "opp", "action": "fold", "player_name": "LetmeinAA"},
-            {"type": "opp", "action": "call", "size": 1.0, "player_name": "Gao zU"},
+            *[actor(name, "fold") for name in ("BboySheep", "alpaca", "Luv2crush", "JYNY")],
+            actor("cbd191320", "raise", 2), actor("LetmeinAA", "fold"), actor("Gao zU", "call", 1),
         ]},
-        {"name": "Flop", "pot": 5.3, "entries": [
-            {"type": "opp", "action": "check", "player_name": "Gao zU"},
-            {"type": "hero", "action": "check", "player_name": "cbd191320"},
-        ]},
-        {"name": "Turn", "pot": 5.3, "entries": [
-            {"type": "opp", "action": "bet", "size": 1.0, "player_name": "Gao zU"},
-            {"type": "hero", "action": "call", "size": 1.0, "player_name": "cbd191320"},
-        ]},
-        {"name": "River", "pot": 7.3, "entries": [
-            {"type": "opp", "action": "all-in", "size": 5.8, "player_name": "Gao zU"},
-            {"type": "hero", "action": "call", "size": 5.8, "player_name": "cbd191320"},
-        ]},
+        {"name": "Flop", "pot": 5.3, "entries": [actor("Gao zU", "check"), actor("cbd191320", "check")]},
+        {"name": "Turn", "pot": 5.3, "entries": [actor("Gao zU", "bet", 1), actor("cbd191320", "call", 1)]},
+        {"name": "River", "pot": 7.3, "entries": [actor("Gao zU", "all-in", 5.8), actor("cbd191320", "call", 5.8)]},
     ]
-    named_stacks = [
-        {"name": "Gao zU", "stack": 18.9},   # MISREAD: pot chips, really ~0
-        {"name": "cbd191320", "stack": 25.9},
-    ]
-    eff, hero_start, _conf = _compute_effective_bb(
-        columns, 25.9, "BTN",
-        [20.2, 15.4, 18.9, 18.8, 19.1, 55.4, 25.9], named_stacks)
-    assert hero_start == 34.7, "hero starting stack = display 25.9 + invested 8.8"
-    assert eff == 8.8, "eff_bb = BB's full investment (all-in), not misread stack"
+    stacks = [{"name": "Gao zU", "stack": 18.9}, {"name": "cbd191320", "stack": 25.9}]
+    eff, hero_start, _ = _compute_effective_bb(
+        columns, 25.9, "BTN", [20.2, 15.4, 18.9, 18.8, 19.1, 55.4, 25.9], stacks)
+    assert hero_start == 34.7
+    assert eff == 8.8
 
 
 @pytest.fixture(scope="module")
@@ -487,27 +399,15 @@ def test_pot_fraction_matching_preserves_near_shove(size, pot, expected):
     assert _find_action_by_pot_pct(available, bet_size=size, actual_pot=pot) == expected
 
 
-def _hsv_strip(h, s, v, rows, cols):
-    """Build a solid BGR strip from one HSV color (test fixture helper)."""
+def _region_with_band_above(badge_bbox, band_hsv):
     import cv2
     import numpy as np
-    hsv = np.full((rows, cols, 3), (h, s, v), np.uint8)
+
+    left, top, right, bottom = badge_bbox
+    hsv = np.zeros((360, 174, 3), np.uint8)
+    hsv[top - 24:top - 2, left:right] = band_hsv
+    hsv[top:bottom, left:right] = (0, 220, 200)
     return cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
-
-
-def _region_with_band_above(badge_bbox, band_hsv, region_shape=(360, 174)):
-    """Synthetic column region: dark everywhere, a colored sticker band just
-    above the All-In badge, and a red badge in the badge bbox itself."""
-    import numpy as np
-    x_min, y_min, x_max, y_max = badge_bbox
-    region = np.zeros((region_shape[0], region_shape[1], 3), np.uint8)
-    # Sticker band above the badge top (the helper samples y_min-22 .. y_min-4).
-    by1, by2 = max(0, y_min - 24), max(0, y_min - 2)
-    if by2 > by1:
-        region[by1:by2, x_min:x_max] = _hsv_strip(*band_hsv, by2 - by1, x_max - x_min)
-    # Red badge in the badge's own row.
-    region[y_min:y_max, x_min:x_max] = _hsv_strip(0, 220, 200, y_max - y_min, x_max - x_min)
-    return region
 
 
 _HERO_BAND = (30, 200, 220)       # gold/yellow hero sticker
@@ -536,7 +436,7 @@ def test_visual_allin_owner_requires_bbox_metadata():
     from src.ocr.panel_parser import _infer_allin_badge_owner
     region = np.zeros((360, 174, 3), np.uint8)
     owner, conf, evidence = _infer_allin_badge_owner({"action": "All-In"}, region)
-    assert owner == None
+    assert owner is None
 
 
 @pytest.mark.parametrize("bet,raise_to,jam,band,hero_jams", [
@@ -585,44 +485,3 @@ def test_gto_text_compare(expected, actual, matches):
 
     ok, message = gto_text_matches(expected, actual)
     assert ok == matches, message
-
-
-def test_ev_comparison_suppresses_gto_mixed_taken_action():
-    """Formatter: do not show EV loss for a solver-approved mixed action.
-
-    Regression for H3441: exact-combo terminal call EV was numerically high,
-    but solver strategy folded the combo 93%.  A fold at 93% frequency is not
-    an EV-loss punt and must not produce "EV 損失 -5.7bb".
-    """
-    from src.solver.gto_formatter import combo_index_for_hand, format_ev_comparison
-
-    combo_idx = combo_index_for_hand("6d6h")
-    range_arr = [0.0] * 1326
-    range_arr[combo_idx] = 0.1056
-    fold_strategy = [0.0] * 1326
-    call_strategy = [0.0] * 1326
-    fold_evs = [0.0] * 1326
-    call_evs = [0.0] * 1326
-    fold_strategy[combo_idx] = 0.933
-    call_strategy[combo_idx] = 0.067
-    call_evs[combo_idx] = 5.65
-
-    solution = {
-        "game": {"board": "2c8sJs", "current_street": {"type": "flop"}},
-        "players_info": [{
-            "player": {"position": "LJ"},
-            "range": range_arr,
-            "simple_hand_counters": {},
-        }],
-        "action_solutions": [
-            {"action": {"code": "F", "allin": False, "type": "FOLD"},
-             "strategy": fold_strategy, "evs": fold_evs},
-            {"action": {"code": "C", "allin": True, "type": "CALL", "betsize": "12.000"},
-             "strategy": call_strategy, "evs": call_evs},
-        ],
-    }
-
-    note = format_ev_comparison(
-        solution, "F", "66", "LJ", is_preflop=False, combo_idx=combo_idx
-    )
-    assert note is None, f"GTO-approved fold should not show EV loss: {note}"

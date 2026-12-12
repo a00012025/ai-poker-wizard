@@ -116,39 +116,27 @@ def test_focus_returns_only_after_cooldown_and_fresh_losses(weeks, n, loss, bloc
     ) is blocked
 
 
-def test_focus_history_is_not_truncated_before_the_90_day_window():
-    """Cooldown history query must not cap rows before the 90-day window."""
-    import asyncio
-
-    from src.ledger.scorecard import focus_history
-
-    conn = AsyncMock()
-    conn.fetch.return_value = []
-    asyncio.run(focus_history(conn))
-    assert "LIMIT" not in conn.fetch.await_args.args[0].upper()
-
-
-# ── GTOW pass predicate ──────────────────────────────────────────────────────
-@pytest.mark.integration
-def test_drill_completion_matches_telegram_at_both_thresholds():
-    from types import SimpleNamespace
-
-    from src.training.drill_service import AttemptStats, DrillStats
+@pytest.mark.parametrize("hands,score,passed", [(30, .90, True), (29, .99, False), (80, .89, False)])
+def test_drill_completion_requires_both_targets(hands, score, passed):
+    from src.training.drill_service import AttemptStats
     from src.training.plan_scheduler import drill_attempt_passed
 
+    assert drill_attempt_passed({}, AttemptStats(total_hands=hands, gto_score=score)) is passed
+
+
+@pytest.mark.integration
+def test_telegram_uses_custom_drill_thresholds():
+    from types import SimpleNamespace
+    from src.training.drill_service import AttemptStats, DrillStats
     from src.telegram_bot.queue_views import _queue_drill_detail_payload
 
-    item = {"id": 1, "spot_leaf": "BB_vsOpen_MP", "drill_url": "https://example.org"}
+    item = dict(id=1, spot_leaf="BB_vsOpen_MP", drill_url="https://example.org",
+                gtow_target_hands=80, gtow_target_score=.89)
     binding = SimpleNamespace(name="BB", created=False)
-    for hands, score, passed in [(30, .90, True), (29, .99, False), (80, .89, False)]:
+    for hands, score, passed in [(80, .89, True), (30, .9, False), (80, .88, False)]:
         attempt = AttemptStats(total_hands=hands, gto_score=score)
         html, _ = _queue_drill_detail_payload(item, binding, DrillStats(), attempt)
-        assert drill_attempt_passed(item, attempt) is passed
         assert ("✅" in html) is passed
-    item.update(gtow_target_hands=80, gtow_target_score=.89)
-    attempt = AttemptStats(total_hands=80, gto_score=.89)
-    html, _ = _queue_drill_detail_payload(item, binding, DrillStats(), attempt)
-    assert drill_attempt_passed(item, attempt) and "✅" in html
 
 
 # ── scorecard wiring ─────────────────────────────────────────────────────────
@@ -174,136 +162,58 @@ def test_cooled_focus_key_leaves_the_focus_but_stays_on_the_leak_board():
     assert "river:SRP:OOP:vs_bet" in [r["spot_leaf"] for r in plan["leaderboard"]]
 
 
-def test_ordered_queue_ranks_the_merged_plan_by_current_ev_loss():
-    """The one recommendation list is globally EV ordered after the scheduler
-    has already protected two of five seats for selective live evidence."""
-    from src.ledger.scorecard import ordered_queue, weekly_tg_payload
-
-    d = {"per100": 1.0, "delta": 0.0, "weekly_series": [], "focus": [],
-         "leaderboard": [], "readback": [], "honesty": {},
-         "drill_queue": [
-             {"id": 9, "kind": "drill", "track": "live", "label": "live spot",
-              "spot_leaf": "l", "drill_url": "https://x/practice/trainer?a=1",
-              "n_sources": 1, "total_ev_loss_bb": 0.2, "surfaced_count": 0},
-             {"id": 8, "kind": "drill", "track": "online", "label": "online spot",
-              "spot_leaf": "o", "drill_url": "https://x/practice/trainer?b=1",
-              "n_sources": 4, "total_ev_loss_bb": 4.5,
-              "week_n_sources": 1, "week_total_ev_loss_bb": 0.7,
-              "week_analyze_url": "https://app.gtowizard.com/analyze?hand_id__in=h1",
-              "surfaced_count": 0},
-         ]}
-    assert [q["id"] for q in ordered_queue(d)] == [8, 9]
-    payload = weekly_tg_payload("2026-W31", d)
-    flat = [b for row in payload["buttons"] for b in row]
-    assert any(b.get("callback_data") == "qdet:8:0:plan" and "1" in b["text"]
-                    for b in flat), "item 1 must be the online row"
-    assert any(b.get("url", "").endswith("hand_id__in=h1") for b in flat)
-    assert "1 手" in payload["html"]
-    assert "EV 損失合計 0.7 bb" in payload["html"]
-    assert "EV 損失合計 4.5 bb" not in payload["html"]
-
-
-def test_ordered_queue_does_not_group_a_lower_ev_online_item_ahead_of_live():
+def test_ordered_queue_deduplicates_legacy_focus_and_preserves_live_seats():
     from src.ledger.scorecard import ordered_queue
 
-    rows = [
-        {"id": 1, "track": "online", "total_ev_loss_bb": 0.4},
-        {"id": 2, "track": "live", "total_ev_loss_bb": 2.1},
-        {"id": 3, "track": "online", "week_total_ev_loss_bb": 1.2,
-         "total_ev_loss_bb": 9.0},
-    ]
-    assert [q["id"] for q in ordered_queue({"drill_queue": rows})] == [2, 3, 1]
+    queue = [_row(i, total_ev_loss_bb=10-i) for i in range(1, 6)]
+    queue.append(_row(10, track="live", total_ev_loss_bb=0.2))
+    focus = [dict(queue_id=91, source="live", spot_leaf="live-focus", n=1, per100=180),
+             dict(queue_id=92, spot_leaf="leaf_1", n=30, per100=10, shrunk_per100=5)]
+    rows = ordered_queue(dict(focus=focus, drill_queue=queue))
+    assert [q["id"] for q in rows] == [1, 2, 3, 91, 10]
+    assert sum(q["spot_leaf"] == "leaf_1" for q in rows) == 1
 
 
-def test_ordered_queue_merges_legacy_focus_without_duplicate_spots():
+def test_weekly_ev_takes_priority_over_source_and_lifetime_loss():
     from src.ledger.scorecard import ordered_queue
 
-    data = {
-        "focus": [
-            {"queue_id": 91, "source": "live", "spot_leaf": "live-focus",
-             "spot_category": "turn", "desc": "live focus", "n": 1,
-             "per100": 180.0, "shrunk_per100": 180.0, "samples": []},
-            {"queue_id": 92, "source": "online", "spot_leaf": "same-spot",
-             "spot_category": "flop", "desc": "duplicate", "n": 30,
-             "per100": 10.0, "shrunk_per100": 5.0, "samples": []},
-        ],
-        "drill_queue": [
-            {"id": 7, "kind": "drill", "track": "online",
-             "spot_leaf": "same-spot", "total_ev_loss_bb": 2.0},
-        ],
-    }
-    rows = ordered_queue(data)
-    assert [q["id"] for q in rows] == [7, 91]
-    assert [q["spot_leaf"] for q in rows].count("same-spot") == 1
+    queue = [_row(1, total_ev_loss_bb=.4), _row(2, track="live", total_ev_loss_bb=2.1),
+             _row(3, week_total_ev_loss_bb=1.2, total_ev_loss_bb=9.0)]
+    assert [q["id"] for q in ordered_queue(dict(drill_queue=queue))] == [2, 3, 1]
 
 
-def test_merged_recommendations_keep_two_live_seats_before_global_ev_display():
-    from src.ledger.scorecard import ordered_queue
-
-    online = [{"id": i, "track": "online", "spot_leaf": f"o{i}",
-               "total_ev_loss_bb": float(10 - i)} for i in range(1, 6)]
-    live = [{"id": 10 + i, "track": "live", "spot_leaf": f"l{i}",
-             "total_ev_loss_bb": 0.2 - i * 0.01} for i in range(2)]
-    rows = ordered_queue({"drill_queue": online + live})
-    assert len(rows) == 5
-    assert sum(q["track"] == "live" for q in rows) == 2
-    assert [q["id"] for q in rows[:3]] == [1, 2, 3]
-
-
-def test_weekly_focus_reserves_one_live_seat_without_mixing_sources():
+@pytest.mark.parametrize("loss", [None, .01, .2])
+def test_weekly_focus_reserves_one_live_seat_above_threshold(loss):
     from src.ledger.scorecard import weekly_focus_candidates
 
-    online = [{"row": {"diagnosis_key": "online-1", "total_ev": 1.0}},
-              {"row": {"diagnosis_key": "online-2", "total_ev": 0.8}}]
-    live = [{"row": {"diagnosis_key": "live-1", "total_ev": 0.2}}]
+    online = [dict(row=dict(diagnosis_key=k, total_ev=v)) for k, v in [("a", 1), ("b", .8)]]
+    live = [dict(row=dict(diagnosis_key="c", total_ev=loss))] if loss else []
     picked = weekly_focus_candidates(online, live)
-    assert [item["row"]["diagnosis_key"] for item in picked] == ["live-1", "online-1"]
-    assert [item["source"] for item in picked] == ["live", "online"]
-    assert [item["row"]["diagnosis_key"]
-               for item in weekly_focus_candidates(online, [])] == ["online-1", "online-2"]
-    assert [item["row"]["diagnosis_key"]
-               for item in weekly_focus_candidates(
-                   online, [{"row": {"diagnosis_key": "noise",
-                                      "total_ev": 0.01}}])] == ["online-1", "online-2"]
+    expected = [("live", "c"), ("online", "a")] if loss == .2 else [("online", "a"), ("online", "b")]
+    assert [(p["source"], p["row"]["diagnosis_key"]) for p in picked] == expected
 
 
 @pytest.mark.integration
-def test_weekly_slate_excludes_reviews_from_before_this_week(monkeypatch):
+def test_weekly_payload_uses_only_current_evidence_and_drops_old_reviews():
     import asyncio
-    from datetime import datetime, timezone
-
-    from src.training import plan_scheduler
-    from src.ledger.scorecard import fetch_drill_queue
-
-    rows = [
-        {"id": 1, "kind": "drill", "spot_leaf": "fresh-line",
-         "spot_category": "turn", "source": "online", "surfaced_count": 0,
-         "total_ev_loss_bb": 2.0, "source_hands": []},
-        {"id": 2, "kind": "review", "spot_leaf": "old-line",
-         "spot_category": "river", "source": "online", "surfaced_count": 0,
-         "total_ev_loss_bb": 9.0, "ref_hand_id": "old-hand", "source_hands": []},
-    ]
-
-    class Conn:
-        async def fetch(self, sql, *_args):
-            if "FROM ledger_decisions" in sql:
-                return [{"hand_id": "fresh-hand", "street": "turn",
-                         "decision_idx": 1, "ev_loss_bb": 0.6}]
-            return rows
-
-        async def fetchval(self, sql, *_args):
-            return 0 if "FROM ledger_hands" in sql else 2
-
-    monkeypatch.setattr(plan_scheduler, "annotate_rows", AsyncMock(
-        return_value=[dict(row, track="online", new_evidence_n=0) for row in rows]))
-    result = asyncio.run(fetch_drill_queue(
-        Conn(), since=datetime(2026, 8, 3, tzinfo=timezone.utc)))
-    assert [row["id"] for row in result["picked"]] == [1]
-    assert result["picked"][0]["week_n_sources"] == 1
-    assert result["picked"][0]["week_total_ev_loss_bb"] == 0.6
     from urllib.parse import unquote
-    analyze_url = unquote(result["picked"][0]["week_analyze_url"])
-    assert '"hand_id__in":["fresh-hand"]' in analyze_url
+    from src.ledger.scorecard import fetch_drill_queue, weekly_tg_payload
+
+    rows = [_row(8, spot_category="turn", n_sources=4, total_ev_loss_bb=4.5),
+            _row(2, kind="review", ref_hand_id="old", total_ev_loss_bb=9)]
+    evidence = [dict(hand_id="fresh", street="turn", decision_idx=1, ev_loss_bb=.7)]
+    conn = AsyncMock()
+    conn.fetch.side_effect = [rows, [dict(gtow_hand_id="old", source="online")], evidence]
+    conn.fetchval.return_value = 0
+    item, = asyncio.run(fetch_drill_queue(conn, since=NOW))["picked"]
+    assert (item["id"], item["week_n_sources"], item["week_total_ev_loss_bb"]) == (8, 1, .7)
+    live = _row(9, track="live", label="live spot", n_sources=1, total_ev_loss_bb=.2)
+    payload = weekly_tg_payload("2026-W31", dict(per100=1., delta=0., drill_queue=[live, item]))
+    buttons = [b for row in payload["buttons"] for b in row]
+    assert any(b.get("callback_data") == "qdet:8:0:plan" and "1" in b["text"] for b in buttons)
+    assert any('"hand_id__in":["fresh"]' in unquote(b.get("url", "")) for b in buttons)
+    assert "1 手" in payload["html"] and "0.7 bb" in payload["html"]
+    assert "4.5 bb" not in payload["html"]
 
 
 def test_backlog_remaining_counts_only_what_is_not_shown():

@@ -6,12 +6,15 @@ import sys
 import pytest
 
 
-@pytest.mark.integration
-def test_hand_cli_rejects_unknown_solution_size_outside_checkout(tmp_path):
-    script = Path(__file__).parents[1] / "scripts" / "analyze_hand.py"
-    run = subprocess.run([sys.executable, "-E", script, "--json", '{}', "--solution-size", "invalid"],
-                         cwd=tmp_path, text=True, capture_output=True)
-    assert run.returncode == 2 and "--solution-size" in run.stderr
+@pytest.mark.e2e
+@pytest.mark.parametrize("name,args,code,option", [
+    ("analyze_hand.py", ["--json", "{}", "--solution-size", "invalid"], 2, "--solution-size"),
+    ("e2e_test.py", ["--help"], 0, "--image"),
+])
+def test_cli_outside_checkout_without_provider_session(tmp_path, name, args, code, option):
+    script = Path(__file__).parents[1] / "scripts" / name
+    run = subprocess.run([sys.executable, "-E", script, *args], cwd=tmp_path, env={}, text=True, capture_output=True)
+    assert run.returncode == code and option in (run.stderr if code else run.stdout)
 
 
 @pytest.mark.integration
@@ -39,11 +42,3 @@ def test_ingest_backfill_reports_totals_without_rescanning_skipped_hands(monkeyp
     detail.assert_awaited_once_with(conn, 5, backfill_skipped=skipped)
     assert f"INGEST list={0 if skipped else 3} detail=5 decisions=10 known={0 if skipped else 2}" in capsys.readouterr().out
     conn.close.assert_awaited_once()
-
-
-@pytest.mark.integration
-def test_e2e_cli_help_needs_no_provider_session(tmp_path):
-    script = Path(__file__).parents[1] / "scripts" / "e2e_test.py"
-    run = subprocess.run([sys.executable, "-E", script, "--help"], cwd=tmp_path,
-                         env={}, text=True, capture_output=True)
-    assert run.returncode == 0 and "--image" in run.stdout

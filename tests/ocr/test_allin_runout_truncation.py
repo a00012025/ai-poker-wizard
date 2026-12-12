@@ -1,77 +1,52 @@
-"""Phase 11.D-c — the solver-relevant board stops at the all-in decision
-street. After a postflop all-in (called or not) there are no more decisions,
-so the physical turn/river runout shown in the screenshot must NOT contribute
-board cards. This was the dominant board_wrong cause (27/28 on the test set):
-the parser read the dealt flop perfectly, then appended the visible runout.
-"""
-from __future__ import annotations
+"""Only streets with decisions can contribute cards to the solver board."""
 
-
+import pytest
 
 from src.ocr.n8_actions import _build_streets
 
-POS = ["LJ", "HJ", "CO", "BTN", "SB", "BB"]
+
+def _hero(action, size=None):
+    return {"type": "hero", "action": action, "size": size}
 
 
-def _col(name, entries):
-    return {"name": name, "entries": entries}
+def _other(position, action, size=None):
+    return {"type": "opponent", "position": position, "action": action, "size": size}
 
 
-def test_flop_allin_drops_runout_turn_and_river():
-    # Flop all-in + call; turn/river ran out (board detector saw 5 cards) but
-    # there are no turn/river decisions → board must be flop only.
-    street_cols = [
-        _col("flop", [
-            {"type": "hero", "action": "all-in", "size": 7.3},
-            {"type": "opponent", "action": "call", "position": "BB"},
-        ]),
-        _col("turn", []),
-        _col("river", []),
-    ]
-    board = ["5s", "Q h".replace(" ", ""), "Th", "7h", "2d"]  # flop + runout
-    streets = _build_streets(street_cols, board, POS, hero_position="HJ",
-                             active_positions=["HJ", "BB"])
-    assert len(streets) == 1
-    assert streets[0].get("board") == "5sQhTh"
+@pytest.mark.parametrize("players,flop,turn,board,play_turn", [
+    (["HJ", "BB"], [_hero("all-in", 7.3), _other("BB", "call")], [], "5s Qh Th 7h 2d", False),
+    (["BTN", "SB"], [_other("SB", "all-in", 10), _hero("call")], [_hero("check")], "9s 6d 7s Kc", False),
+    (["HJ", "BB"], [_hero("check"), _other("BB", "bet", 2), _hero("call")],
+     [_hero("check"), _other("BB", "check")], "5s Qh Th 7h", True),
+])
+def test_flop_allin_closes_runout_even_with_phantom_turn(players, flop, turn, board, play_turn):
+    cards = board.split()
+    columns = [{"name": "flop", "entries": flop}, {"name": "turn", "entries": turn},
+               {"name": "river", "entries": []}]
+    streets = _build_streets(columns, cards, "LJ HJ CO BTN SB BB".split(),
+                             hero_position=players[0], active_positions=players)
+    assert streets[0]["board"] == "".join(cards[:3])
     assert "card" not in streets[0]
+    assert [street["card"] for street in streets[1:]] == (cards[3:] if play_turn else [])
 
 
-def test_runout_dropped_even_if_panel_has_phantom_turn_entries():
-    # Sometimes OCR finds spurious turn rows; an all-in on the flop still closes
-    # the tree, so the turn street must be dropped regardless.
-    street_cols = [
-        _col("flop", [
-            {"type": "opponent", "action": "all-in", "size": 10.0,
-             "position": "SB"},
-            {"type": "hero", "action": "call"},
-        ]),
-        _col("turn", [
-            {"type": "hero", "action": "check"},
-        ]),
+def test_sized_allin_keeps_solver_code_and_commitment():
+    """H3459: a call facing a shove has no raise option."""
+    entries = [_other("SB", "All-In", 17.1), _hero("Call", 17.1)]
+    players = ["SB", "BTN"]
+    turn, = _build_streets([{"name": "Turn", "entries": entries}], "Qs Qd 5d 3c".split(),
+                            players, hero_position="BTN", active_positions=players)
+    jam, call = turn["actions"]
+    assert jam["action"] == "R17.1" and jam["allin"] is True
+    assert call["action"] == "C" and "allin" not in call
+
+
+def test_cold_caller_fold_cannot_belong_to_bettor():
+    """H3531: BB's fold was misread as a second SB action."""
+    entries = [_other("SB", "Bet", 3.6), _other("SB", "Fold"), _hero("Call", 3.6)]
+    flop, = _build_streets([{"name": "Flop", "entries": entries}], "Th 2c 6h".split(),
+                            "UTG UTG+1 MP MP1 CO BTN SB BB".split(),
+                            hero_position="CO", active_positions=["CO", "SB", "BB"])
+    assert [(row["position"], row["action"]) for row in flop["actions"]] == [
+        ("SB", "R3.6"), ("BB", "F"), ("CO", "C"),
     ]
-    board = ["9s", "6d", "7s", "Kc"]
-    streets = _build_streets(street_cols, board, POS, hero_position="BTN",
-                             active_positions=["SB", "BTN"])
-    assert len(streets) == 1
-    assert streets[0]["board"] == "9s6d7s"
-
-
-def test_normal_multiway_streets_are_kept():
-    # No all-in: a legitimately-played turn with action must survive.
-    street_cols = [
-        _col("flop", [
-            {"type": "hero", "action": "check"},
-            {"type": "opponent", "action": "bet", "size": 2.0, "position": "BB"},
-            {"type": "hero", "action": "call"},
-        ]),
-        _col("turn", [
-            {"type": "hero", "action": "check"},
-            {"type": "opponent", "action": "check", "position": "BB"},
-        ]),
-    ]
-    board = ["5s", "Qh", "Th", "7h"]
-    streets = _build_streets(street_cols, board, POS, hero_position="HJ",
-                             active_positions=["HJ", "BB"])
-    assert len(streets) == 2
-    assert streets[0]["board"] == "5sQhTh"
-    assert streets[1]["card"] == "7h"

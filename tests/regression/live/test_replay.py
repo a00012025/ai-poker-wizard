@@ -5,7 +5,7 @@ from src.live.grading import find_ghost, hero_folded_postflop
 from src.live.parser import LiveReplayError, parse_block, replay_live_action_tokens
 from src.live.report import render_session_page
 
-from .examples import _mk_hand, _mk_result, _tokenizer, lexical_hand, move
+from .examples import _mk_hand, _mk_result, _tokenizer, lexical_hand, move, parsed_hand
 
 
 def test_live_token_replay_locks_named_preflop_size_to_raw_literal():
@@ -49,12 +49,7 @@ def test_live_preflop_grades_multi_caller_squeeze_with_one_caller_approximation(
     monkeypatch.setattr(checker, "_get_action_evs_preflop", lambda *_args: {"F": 0.0, "R10.9": -0.638})
     monkeypatch.setattr(checker, "_get_hand_ev", lambda *_args, **_kw: 0.0)
     monkeypatch.setattr(checker, "_get_action_label", lambda _solutions, code: code)
-    dev = checker.check_hand({
-        "players_at_table": 8, "num_players": 8,
-        "effective_bb": 55, "hero_position": "BB", "hero_hand": "Ad3s",
-        "preflop_actions": "R2-F-F-C-F-C-C-R10-F-C-F-F",
-        "streets": [],
-    }, emit_ungraded=True)[0]
+    dev = checker.check_hand(parsed_hand(55, "BB", "Ad3s", "R2-F-F-C-F-C-C-R10-F-C-F-F", num_players=8), emit_ungraded=True)[0]
 
     assert calls[:2] == ["R2.3-F-F-C-F-C-C", "R2.3-F-F-C-F-F-F"]
     assert dev["hero_action"] == "R10.9"
@@ -85,6 +80,7 @@ def test_live_token_replay_keeps_explicit_lj_fold_and_hj_call():
     )
     hand = replay_live_action_tokens(block, tokens)
     assert hand["preflop_actions"] == "F-F-R2-C-R7-F-F-F-F-C"
+    assert find_ghost(hand) is None
     assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == [("HJ", "X"), ("CO", "R10"), ("HJ", "F")]
 
 

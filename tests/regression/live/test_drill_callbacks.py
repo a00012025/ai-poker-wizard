@@ -80,7 +80,6 @@ def test_queue_drill_row_uses_compact_spot_and_keeps_bias_in_telegram_only():
     assert "棄牌過多" not in title_line
 
 
-@pytest.mark.integration
 def test_queue_drill_detail_completion_is_direct_and_not_threshold_gated():
     """Completion stays available without a redundant confirmation submenu."""
     item = {

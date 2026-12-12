@@ -10,30 +10,21 @@ from src.telegram_bot.bot import PokerWizardBot
 from src.telegram_bot.queue_views import QUEUE_SOURCE_PAGE_SIZE, _queue_source_payload
 from src.training import queue_sources
 
-from .examples import _street
+from .examples import _street, parsed_hand
 
 pytestmark = pytest.mark.telegram
 
 
-@pytest.mark.integration
-def test_queue_source_hands_resolve_ledger_source_and_exact_analyze_urls():
-    """Queue provenance is per unique hand, EV-desc, and ledger-backed.
-
-    ``src='manual'`` is an enqueue origin, not the hand's real source; the
-    ledger join must resolve it back to online before building exact GTOW
-    Analyze links.  Duplicate decision entries must not double-count EV.
-    """
-
+def test_queue_source_hands_use_ledger_source_and_deduplicate_loss():
     entries = [
-        {"hand_id": "online-low", "street": "flop", "decision_idx": 0,
-         "ev_loss_bb": 1.0, "src": "online"},
-        {"hand_id": "live-high", "street": "turn", "decision_idx": 0,
-         "ev_loss_bb": 4.0, "src": "live"},
-        {"hand_id": "manual-online", "street": "river", "decision_idx": 0,
-         "ev_loss_bb": 2.0, "src": "manual"},
-        {"hand_id": "live-high", "street": "turn", "decision_idx": 0,
-         "ev_loss_bb": 4.0, "src": "live"},              # duplicate
+        {"hand_id": key, "street": street, "decision_idx": 0, "ev_loss_bb": ev, "src": source}
+        for key, street, ev, source in [
+            ("online-low", "flop", 1.0, "online"),
+            ("live-high", "turn", 4.0, "live"),
+            ("manual-online", "river", 2.0, "manual"),
+        ]
     ]
+    entries.append(dict(entries[1]))
     ledger = [
         {"gtow_hand_id": "online-low", "source": "online"},
         {"gtow_hand_id": "live-high", "source": "live",
@@ -50,21 +41,20 @@ def test_queue_source_hands_resolve_ledger_source_and_exact_analyze_urls():
         ref_hand_id="review-only")
     assert [(s["hand_id"], s["source"]) for s in fallback] == [("review-only", "online")]
 
-    urls = queue_sources.gtow_analyze_hands_urls(
-        [f"hand-{i:02d}" for i in range(45)])
-    assert len(urls) == 3
-    assert [len(ids) for _url, ids in urls] == [20, 20, 5]
-    decoded = json.loads(parse_qs(urlparse(urls[0][0]).query)["filters"][0])
-    assert decoded == {"hand_id__in": [f"hand-{i:02d}" for i in range(20)]}
-    assert parse_qs(urlparse(urls[0][0]).query)["preselectGamemode"] == ["TOURNAMENT"]
-    assert "ordering" not in parse_qs(urlparse(urls[0][0]).query)
+
+def test_analyze_urls_restrict_every_page_to_exact_hands():
+    hands = [f"hand-{i:02d}" for i in range(45)]
+    pages = queue_sources.gtow_analyze_hands_urls(hands)
+    assert [len(ids) for _, ids in pages] == [20, 20, 5]
+    assert [key for _, ids in pages for key in ids] == hands
+    for url, ids in pages:
+        query = parse_qs(urlparse(url).query)
+        assert json.loads(query["filters"][0]) == {"hand_id__in": ids}
+        assert query["preselectGamemode"] == ["TOURNAMENT"]
+        assert "ordering" not in query
 
 
-@pytest.mark.integration
 def test_queue_source_menu_supports_mixed_sources_and_pagination():
-    """The source submenu keeps long provenance off the main /queue markup,
-    shows exact online links plus lightweight live raw-text callbacks, and
-    paginates without exceeding Telegram's 64-byte callback limit."""
     sources = [
         {"hand_id": f"online-{i:02d}", "source": "online",
          "ev_loss_bb": 20 - i}
@@ -75,54 +65,33 @@ def test_queue_source_menu_supports_mixed_sources_and_pagination():
          "hero_hand": "AsKd", "played_at": None}
         for i in range(1, 9)
     ]
-    html1, buttons1 = _queue_source_payload(
-        123, "混合來源", sources, page=0, queue_page=4)
-    flat1 = [button for row in buttons1 for button in row]
-    assert "線上 21 手、線下 8 手" in html1
-    assert any(button.get("url") and "線上" in button["text"]
-                    for button in flat1)
-    assert any((button.get("callback_data") or "").startswith("qraw:")
-                    for button in flat1)
-    assert any(button.get("callback_data") == "qsrc:123:1:4"
-                    for button in flat1)
-    assert any(button.get("callback_data") == "qdet:123:4"
-                    and button["text"] == "⬅ 返回練習詳情"
-                    for button in flat1)
-    assert all(len(button.get("callback_data", "").encode()) <= 64
-                    for button in flat1)
+    def menu(page, *, kind="drill"):
+        html, rows = _queue_source_payload(123, "BB 面對 LP 開池", sources, page=page, queue_page=4, kind=kind)
+        buttons = [button for row in rows for button in row]
+        callbacks = {b["callback_data"]: b["text"] for b in buttons if b.get("callback_data")}
+        assert all(len(key.encode()) <= 64 for key in callbacks)
+        return html, buttons, callbacks
+
+    html, buttons, callbacks = menu(0)
+    assert "線上 21 手、線下 8 手" in html
+    assert "qsrc:123:1:4" in callbacks and callbacks["qdet:123:4"] == "⬅ 返回練習詳情"
+    assert any(k.startswith("qraw:") for k in callbacks)
     assert QUEUE_SOURCE_PAGE_SIZE == 8
+    urls = [b["url"] for b in buttons if b.get("url")]
+    assert len(urls) == 2 and all("hand_id__in" in url for url in urls)
+    assert "線上實際牌局 1–20 / 21" in buttons[0]["text"]
+    assert "線上實際牌局 21–21 / 21" in buttons[1]["text"]
+    assert all("spot 損失" not in b["text"] for b in buttons)
+    assert "同 spot" not in html and "由高到低" not in html
 
-    # Regression: even exact-mappable RFI/vsOpen spots must stay on the queue
-    # item's exact source hand ids.  A broad spot filter sorted by whole-hand
-    # EV loss lets unrelated later-street losses dominate the list.
-    spot_html, spot_buttons = _queue_source_payload(
-        123, "BB 面對 LP 開池", sources, page=0)
-    spot_flat = [button for row in spot_buttons for button in row]
-    spot_urls = [button["url"] for button in spot_flat if button.get("url")]
-    assert len(spot_urls) == 2
-    assert all("hand_id__in" in url for url in spot_urls)
-    assert "線上實際牌局 1–20 / 21" in spot_flat[0]["text"]
-    assert "線上實際牌局 21–21 / 21" in spot_flat[1]["text"]
-    assert all("spot 損失" not in button["text"] for button in spot_flat)
-    assert "同 spot" not in spot_html
-    assert "由高到低" not in spot_html
+    html, _, callbacks = menu(99)
+    assert "第 2/2 頁" in html and "qsrc:123:0:4" in callbacks
+    assert any(k.startswith("qraw:123:1:4:") for k in callbacks)
+    assert menu(0, kind="review")[2]["qpg:4"] == "⬅ 返回 Queue"
 
-    html2, buttons2 = _queue_source_payload(
-        123, "混合來源", sources, page=99, queue_page=4)
-    flat2 = [button for row in buttons2 for button in row]
-    # A saved menu can point past the last remaining page. Back links must agree.
-    assert "第 2/2 頁" in html2
-    assert any(b.get("callback_data", "").startswith("qraw:123:1:4:") for b in flat2)
-    assert any(button.get("callback_data") == "qsrc:123:0:4"
-                    for button in flat2)
 
-    _review_html, review_buttons = _queue_source_payload(
-        124, "復盤來源", sources, kind="review", queue_page=2)
-    review_flat = [button for row in review_buttons for button in row]
-    assert any(button.get("callback_data") == "qpg:2"
-                    and button["text"] == "⬅ 返回 Queue"
-                    for button in review_flat)
-
+@pytest.mark.integration
+def test_exact_source_markup_fits_telegram_limit():
     stress = [
         {"hand_id": f"{i:08d}-1234-1234-1234-123456789012",
          "source": "online", "ev_loss_bb": 200 - i}
@@ -135,19 +104,9 @@ def test_queue_source_menu_supports_mixed_sources_and_pagination():
     )
 
 
-@pytest.mark.integration
 def test_live_raw_study_url_falls_back_to_last_queryable_hero_hand_spot():
-    """A failed final live node falls back to the prior graded hero decision."""
-    hand = {
-        "gametype": "MTTGeneral", "effective_bb": 17,
-        "players_at_table": 8, "hero_position": "BTN",
-        "hero_hand": "KQo", "preflop_actions": "F-R2-F-F-F-F-C-F",
-        "streets": [
-            {"board": "8c5d2h", "actions": []},
-            {"card": "4s", "actions": []},
-            {"card": "Tc", "actions": []},
-        ],
-    }
+    hand = parsed_hand(17, "BTN", "KQo", "F-R2-F-F-F-F-C-F",
+                       _street("8c5d2h"), _street("4s"), _street("Tc"), gametype="MTTGeneral")
     decisions = [
         {"street": "turn", "decision_idx": 0},
         {"street": "river", "decision_idx": 1},
@@ -174,26 +133,14 @@ def test_live_raw_study_url_falls_back_to_last_queryable_hero_hand_spot():
 
 @pytest.mark.integration
 def test_live_review_url_multiway_postflop_uses_hu_projection():
-    """A 3-way live hand's review link must resolve its POSTFLOP node against
-    the HU projection the grader solved (UTG+1 vs BB), not the raw multiway
-    line — GTOW's postflop tree is heads-up, so the raw 3-way line reaches no
-    solvable node and the button lands nowhere. Preflop stays on the exact
-    multiway node. (H1: Eff 70bb, +1 raise / SB call / BB(hero) Kh7h call.)"""
-    hand = {
-        "gametype": "MTTGeneral", "effective_bb": 70,
-        "players_at_table": 8, "hero_position": "BB", "hero_hand": "Kh7h",
-        "preflop_actions": "F-R2-F-F-F-F-C-C",
-        "streets": [
-            _street("Jh5h3s",
-                ("SB", "X"), ("BB", "X"), ("UTG+1", "R1.5"), ("SB", "C"),
+    # H1 retains the exact multiway preflop and the grader's HU projection after the flop.
+    hand = parsed_hand(
+        70, "BB", "Kh7h", "F-R2-F-F-F-F-C-C",
+        _street("Jh5h3s", ("SB", "X"), ("BB", "X"), ("UTG+1", "R1.5"), ("SB", "C"),
                 ("BB", "R7"), ("UTG+1", "C"), ("SB", "F")),
-            _street("6h", ("BB", "R8"), ("UTG+1", "C")),
-            {"card": "Tc", "actions": [
-                {"position": "BB", "action": "AI", "size": 55},
-                {"position": "UTG+1", "action": "C"},
-            ]},
-        ],
-    }
+        _street("6h", ("BB", "R8"), ("UTG+1", "C")),
+        _street("Tc", ("BB", "AI55"), ("UTG+1", "C")), gametype="MTTGeneral",
+    )
     seen = {}
 
     def resolver(node_hand, street, decision_idx):
@@ -205,17 +152,9 @@ def test_live_review_url_multiway_postflop_uses_hu_projection():
             "depth": 70.125, "gametype": "MTTGeneral",
         }
 
-    build_last_hero_hand_url(
-        hand, [{"street": "turn", "decision_idx": 0}], _resolver=resolver)
-    # The postflop node is resolved against the simplified HU line
-    # (SB folded → UTG+1 vs BB), never the raw 3-way "F-R2-F-F-F-F-C-C".
-    assert seen["turn"] == "F-R2-F-F-F-F-F-C"
-
-    # Preflop still resolves against the exact multiway node.
-    seen.clear()
-    build_last_hero_hand_url(
-        hand, [{"street": "preflop", "decision_idx": 0}], _resolver=resolver)
-    assert seen["preflop"] == "F-R2-F-F-F-F-C-C"
+    for street in ("preflop", "turn"):
+        build_last_hero_hand_url(hand, [{"street": street, "decision_idx": 0}], _resolver=resolver)
+    assert seen == {"turn": "F-R2-F-F-F-F-F-C", "preflop": "F-R2-F-F-F-F-C-C"}
 
 
 @pytest.mark.integration

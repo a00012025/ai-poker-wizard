@@ -1,13 +1,13 @@
 """Unit tests for src.ocr.classifier.*"""
 import json
-import tempfile
+import pytest
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 from src.ocr.classifier.dataset import (
-    CardDataset, _letterbox, _to_tensor, INPUT_H, INPUT_W,
+    CardDataset, INPUT_H, INPUT_W,
 )
 from src.ocr.classifier.infer import CardClassifier
 from src.ocr.classifier.model import RANK_CLASSES, SUIT_CLASSES
@@ -20,109 +20,58 @@ def _write_dummy_crop(path: Path, seed: int = 0):
     cv2.imwrite(str(path), img)
 
 
-def test_dataset_loads_labels_from_path():
-    with tempfile.TemporaryDirectory() as d:
-        root = Path(d)
-        _write_dummy_crop(root / "A" / "h" / "H100_hero_0.png", 1)
-        _write_dummy_crop(root / "2" / "c" / "H100_board_0.png", 2)
-        ds = CardDataset(root, augment=False)
-        assert len(ds) == 2
-        x, r, s = ds[0]
-        assert x.shape == (3, INPUT_H, INPUT_W)
-        assert 0 <= r < 13 and 0 <= s < 4
+def test_dataset_matches_valid_crops_to_exact_labels(tmp_path):
+    for path in ("A/h/H100_hero_0.png", "2/c/H100_board_0.png", "A/h/not_a_valid_name.png"):
+        _write_dummy_crop(tmp_path / path)
+    dataset = CardDataset(tmp_path, augment=False)
+    assert len(dataset) == 2
+    labels = set()
+    for image, rank, suit in dataset:
+        labels.add(RANK_CLASSES[rank] + SUIT_CLASSES[suit])
+        assert image.shape == (3, INPUT_H, INPUT_W)
+        assert 0 <= image.min() <= image.max() <= 1
+    assert labels == {"Ah", "2c"}
 
 
-def test_dataset_ignores_malformed_filenames():
-    with tempfile.TemporaryDirectory() as d:
-        root = Path(d)
-        _write_dummy_crop(root / "A" / "h" / "H100_hero_0.png", 1)
-        _write_dummy_crop(root / "A" / "h" / "not_a_valid_name.png", 2)
-        ds = CardDataset(root, augment=False)
-        assert len(ds) == 1
-
-
-def test_letterbox_preserves_aspect_and_fills_canvas():
-    img = np.ones((30, 60, 3), dtype=np.uint8) * 200  # wider than tall
-    out = _letterbox(img)
-    assert out.shape == (INPUT_H, INPUT_W, 3)
-
-
-def test_to_tensor_shape_and_range():
-    img = np.ones((40, 28, 3), dtype=np.uint8) * 128
-    img_resized = _letterbox(img)
-    t = _to_tensor(img_resized)
-    assert t.shape == (3, INPUT_H, INPUT_W)
-    assert 0.0 <= t.min().item() and t.max().item() <= 1.0
-
-
-# ── infer ──
-
-def test_missing_checkpoint_returns_none_tuple(tmp_path):
-    clf = CardClassifier(ckpt_path=tmp_path / "does_not_exist.pt")
+def test_missing_checkpoint_preserves_batch_slots(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr("src.ocr.classifier.infer._LOGGED_MISSING", False)
+    clf = CardClassifier(ckpt_path=tmp_path / "missing.pt")
     crop = np.zeros((40, 28, 3), dtype=np.uint8)
-    assert clf.classify(crop) == (None, None, 0.0)
-
-
-def test_missing_checkpoint_batch_returns_none_tuples(tmp_path):
-    clf = CardClassifier(ckpt_path=tmp_path / "does_not_exist.pt")
-    crops = [np.zeros((40, 28, 3), dtype=np.uint8) for _ in range(3)]
-    results = clf.classify_batch(crops)
-    assert results == [(None, None, 0.0)] * 3
-
-
-def test_empty_batch_returns_empty_list(tmp_path):
-    clf = CardClassifier(ckpt_path=tmp_path / "does_not_exist.pt")
+    unknown = (None, None, 0.0)
+    assert clf.classify(crop) == unknown
+    assert clf.classify_batch([crop] * 3) == [unknown] * 3
     assert clf.classify_batch([]) == []
+    assert CardClassifier(ckpt_path=tmp_path / "missing.pt").classify(crop) == unknown
+    assert caplog.text.count("CLASSIFIER_CHECKPOINT_UNAVAILABLE") == 1
 
 
 def test_tta_variants_include_contrast_and_translations():
-    crop = np.zeros((20, 16, 3), dtype=np.uint8) + 100
+    crop = np.full((20, 16, 3), 100, dtype=np.uint8)
     crop[:, 4:8] = 180
     variants = CardClassifier._tta_variants(crop)
-    assert len(variants) >= 4
-    assert np.array_equal(variants[0], crop)
-    assert not np.array_equal(variants[1], crop)  # contrast variant
-    assert variants[2].shape == crop.shape
-    assert variants[3].shape == crop.shape
+    assert all(v.shape == crop.shape for v in variants)
+    assert any(np.array_equal(v, crop) for v in variants)
+    assert any(v.max() > crop.max() for v in variants)
+    assert {2, 6} <= {int(v[0, :, 0].argmax()) for v in variants}
 
 
-def test_classify_returns_rank_suit_conf():
+@pytest.mark.integration
+def test_deployed_classifier_preserves_batch_order_and_labels():
     from src.ocr.classifier import DEFAULT_META
 
-    deployed = json.loads(DEFAULT_META.read_text())
-    assert deployed["class_map"] == {"rank": RANK_CLASSES, "suit": SUIT_CLASSES}
-    clf = CardClassifier()
-    crop = np.random.default_rng(0).integers(0, 255, (40, 28, 3), dtype=np.uint8)
-    rank, suit, conf = clf.classify(crop)
-    assert rank in RANK_CLASSES
-    assert suit in SUIT_CLASSES
-    assert 0.0 <= conf <= 1.0
-
-
-def test_classify_batch_preserves_order_and_is_deterministic():
+    assert json.loads(DEFAULT_META.read_text())["class_map"] == {"rank": RANK_CLASSES, "suit": SUIT_CLASSES}
     clf = CardClassifier()
     rng = np.random.default_rng(0)
-    crops = [rng.integers(0, 255, (40, 28, 3), dtype=np.uint8) for _ in range(5)]
-    r1 = clf.classify_batch(crops)
-    r2 = clf.classify_batch(crops)
-    assert len(r1) == 5
-    assert r1 == r2  # deterministic
-
-
-def test_classify_batch_accepts_variable_sizes():
-    clf = CardClassifier()
-    rng = np.random.default_rng(0)
-    crops = [
-        rng.integers(0, 255, (30, 20, 3), dtype=np.uint8),
-        rng.integers(0, 255, (50, 40, 3), dtype=np.uint8),
-        rng.integers(0, 255, (100, 75, 3), dtype=np.uint8),
-    ]
+    crops = [rng.integers(0, 255, (h, w, 3), dtype=np.uint8) for h, w in [(30, 20), (50, 40), (100, 75)]]
     results = clf.classify_batch(crops)
-    assert len(results) == 3
+    assert len(results) == len(crops)
+    assert results == clf.classify_batch(crops)
+    for crop, (rank, suit, confidence) in zip(crops, results):
+        assert (rank, suit) == clf.classify(crop)[:2]
+        assert rank in RANK_CLASSES and suit in SUIT_CLASSES and 0 <= confidence <= 1
 
 
-# ── train (smoke) ──
-
+@pytest.mark.integration
 def test_train_smoke(tmp_path, monkeypatch):
     """End-to-end: tiny synthetic dataset → 2 epochs → ckpt+meta exist."""
     from src.ocr.classifier.train import train as _train

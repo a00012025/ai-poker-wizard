@@ -1,22 +1,16 @@
-"""Regression tests extracted from the legacy monolithic suite."""
+"""Invalid hands block grading. Uncertain parses only warn."""
 
-import pytest
 import json
 
-from src.hands.validator import validate_hand
+import pytest
 
+from src.hands.validator import to_parser_feedback, user_warning, validate_hand
 from tests.regression.harness import REPO_ROOT
 
-# ──────────────────────────────────────────────────────────────────────────
-# Poker-rules structural validator (src/hands/validator.py)
-# Replays each parsed hand as a real Hold'em betting game; any rule the game
-# forbids is a parse bug that must never silently reach the solver.
-# See docs/handoffs/2026-06-08-poker-rules-validator.md
-# ──────────────────────────────────────────────────────────────────────────
 
 def _vhand(**over):
     """Build a minimal, structurally-valid hand dict for validator tests."""
-    h = {
+    return {
         "gametype": "MTTGeneral",
         "effective_bb": 30,
         "players_at_table": 8,
@@ -24,9 +18,8 @@ def _vhand(**over):
         "hero_hand": "AsKd",
         "preflop_actions": "F-F-F-F-R2-F-F-C",  # CO opens, BB calls
         "streets": [],
+        **over,
     }
-    h.update(over)
-    return h
 
 
 def _hard_codes(report):
@@ -157,27 +150,24 @@ def test_uncertain_parse_warns_without_blocking_solver(code, changes):
     assert code not in _soft_codes(validate_hand(_vhand()))
 
 
-def test_validator_user_warning_messages():
-    """user_warning picks the right zh-TW note for hard / soft / clean reports."""
-    from src.hands.validator import user_warning, HARD_WARNING, SOFT_WARNING
-    # Hard-invalid → exact contradiction plus the no-GTO stop condition.
-    hard = validate_hand(_vhand(streets=[{"board": "2dQh4c", "actions": [
+def test_orphan_call_explains_stop_to_user_and_localizes_retry_for_parser():
+    report = validate_hand(_vhand(streets=[{"board": "2dQh4c", "actions": [
         {"position": "BB", "action": "X"}, {"position": "BB", "action": "C"}]}]))
-    hard_warning = user_warning(hard)
-    assert hard_warning.startswith(HARD_WARNING), "hard report → hard warning"
-    assert "Call" in hard_warning
-    assert "不提供 GTO 判定" in hard_warning
-    # Soft-only → the low-confidence note; hand still ok.
-    soft = validate_hand(_vhand(possible_ft=True))
-    assert user_warning(soft) == SOFT_WARNING, "soft-only report → soft warning"
-    # Clean → no warning.
-    assert user_warning(validate_hand(_vhand())) == "", "clean report → no warning"
+    warning = user_warning(report)
+    feedback = to_parser_feedback(report)
+    assert "Call" in warning and "不提供 GTO 判定" in warning
+    assert "2dQh4c" in feedback and "Call" in feedback
+
+
+def test_soft_warning_only_for_uncertain_parse():
+    from src.hands.validator import SOFT_WARNING
+
+    assert user_warning(validate_hand(_vhand(possible_ft=True))) == SOFT_WARNING
+    assert user_warning(validate_hand(_vhand())) == ""
 
 
 def test_h3839_validator_warning_names_the_duplicate_card():
     """H3839: state the real card conflict, not an orphan-call example."""
-    from src.hands.validator import user_warning
-
     report = validate_hand(_vhand(
         hero_position="BB",
         hero_hand="Ks2s",
@@ -203,18 +193,9 @@ def test_h3839_validator_warning_names_the_duplicate_card():
 @pytest.mark.integration
 @pytest.mark.gtow
 def test_analyze_validation_runs_on_repaired_hand_not_raw_parse():
-    """H3660: a raw parse missing effective_bb must NOT surface a HARD warning.
-
-    The OpenAI parse of H3660 arrived with effective_bb=None (a HARD
-    EFFECTIVE_BB issue).  _run_analysis then computed the depth (70bb) and
-    graded every hero decision ✅✅ — flop cbet and a call-of-an-all-in.
-    analyze_hand_full must validate the hand AFTER that normalization so the
-    user-facing note reflects the analysed structure; validating the raw
-    pre-repair parse falsely told the user "動作解析有矛盾（沒有對象的 call）"
-    directly beneath the confident ✅ verdicts.
-    """
+    """H3660. Missing raw depth must not block a hand after stack repair."""
     from src.solver.analyze_hand import analyze_hand_full
-    from src.hands.validator import HARD_WARNING
+
     result = analyze_hand_full({
         "gametype": "MTTGeneral",
         "hero_hand": "JhJc",
@@ -229,25 +210,8 @@ def test_analyze_validation_runs_on_repaired_hand_not_raw_parse():
             {"position": "HJ", "action": "R42.8", "size": 42.8, "allin": True},
             {"position": "SB", "action": "C", "size": 20.9, "allin": True}]}],
     })
-    v = result.get("validation") or {}
-    assert v.get("ok"), (
-        f"repaired hand must validate clean, got hard={[h.get('code') for h in v.get('hard', [])]}"
-    )
-    assert ((v.get("user_warning")) == ("")), ("a hand graded ✅ after depth repair must not warn about a "
-              "'contradiction / orphan call'")
-    assert HARD_WARNING not in (v.get("user_warning") or ""), (
-        "H3660 must not surface the hard 'orphan call' warning"
-    )
-
-
-def test_validator_parser_feedback_localizes_the_spot():
-    """to_parser_feedback renders the failing street + repair hint for re-parse."""
-    from src.hands.validator import to_parser_feedback
-    r = validate_hand(_vhand(streets=[{"board": "2dQh4c", "actions": [
-        {"position": "BB", "action": "X"}, {"position": "BB", "action": "C"}]}]))
-    fb = to_parser_feedback(r)
-    assert "2dQh4c" in fb, "feedback must name the street"
-    assert "Call" in fb, "feedback must describe the orphan call"
+    validation = result["validation"]
+    assert validation["ok"] and validation["user_warning"] == ""
 
 
 def test_validator_hero_folded_but_plays_with_continuation_tokens_clean():
@@ -279,44 +243,11 @@ def test_validator_unknown_hero_hand_is_not_a_card_error():
     assert "BAD_CARD" not in _hard_codes(r), "unknown-hero placeholder wrongly flagged"
 
 
-# Known triaged hands whose stored parse legitimately violates the rules — every
-# one is a confirmed silent parse bug (position mislabel, duplicate card, orphan
-# call, or dropped pre-flop seat). The deterministic corpus gate below asserts
-# the validator flags nothing outside this set in committed snapshots. Live DB
-# findings belong in scripts/validation_report.py, not the offline test suite.
-KNOWN_VALIDATOR_FLAGS = {
-    # ACT_AFTER_FOLD — a live player's action mislabeled onto a folded seat:
-    "H2492", "H2496", "H2543", "H2548", "H2549", "H2630", "H2838",
-    # DUP_CARD — the same card parsed into hero's hand and the board (impossible):
-    "H2534", "H2551", "H2615", "H2626", "H2686", "H2849", "H3542",
-    # ILLEGAL_CHECK — parser emitted a check while facing an outstanding bet:
-    "H3544",
-    # ORPHAN_CALL — a Call with no preceding bet on that street:
-    "H2554", "H2565", "H2764", "H3485", "H3592",
-    # PREFLOP_LEN — a pre-flop seat dropped from the action line:
-    "H2527", "H2651", "H2835", "H3494", "H3623",
-}
-
-
-def test_validator_corpus_no_new_false_positives():
-    """Committed snapshots guard validator behavior without a mutable DB."""
-
+def test_committed_hands_validate_without_false_positives():
     snapshots = REPO_ROOT / "tests" / "snapshots"
     manifest = json.loads((snapshots / "manifest.json").read_text())
-    assert manifest, "snapshot corpus must not be empty"
-    flagged = {}
-    checked = 0
+    assert manifest
     for entry in manifest:
-        hand_id = entry["hand_id"]
-        path = snapshots / hand_id / "expected.json"
-        if not path.exists():
-            continue
-        checked += 1
+        path = snapshots / entry["hand_id"] / "expected.json"
         report = validate_hand(json.loads(path.read_text()))
-        if not report.ok:
-            flagged[hand_id] = sorted({issue.code for issue in report.hard})
-    assert checked > 0, "snapshot corpus has no expected hands to validate"
-
-    new_fps = {h: c for h, c in flagged.items() if h not in KNOWN_VALIDATOR_FLAGS}
-    assert ((new_fps) == ({})), ("validator produced NEW false positives outside the triaged set — "
-              "fix the participant model/aggression handling, do not just add them here")
+        assert report.ok, (entry["hand_id"], report.hard)
