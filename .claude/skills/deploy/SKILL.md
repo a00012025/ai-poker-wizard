@@ -24,7 +24,8 @@ docker compose ps
 docker compose logs --tail=50 bot
 ```
 
-The script pulls main, exports any legacy solver cache, runs `supabase db push`,
+
+The script pulls main, runs `supabase db push`,
 backfills spots, regrades archive ICM, repairs the drill queue, deploys and health-checks
 `gtow-sync`, then rebuilds and starts the bot. Check startup logs for database and
 polling errors. On failure inspect the failed stage before retrying. Rebuilding an old
@@ -48,3 +49,19 @@ Exit 0 means report no extension changes. Exit 1 means **any** tracked extension
 change requires `release-extension` after backend success. A deploy request covers the
 matching release. Resolve missing tags or comparison errors before declaring success.
 Report the verified tag and asset URL.
+
+## Build cache
+
+The deploy script reuses a local dependency image keyed by Dockerfile and both
+runtime requirements files. If absent, Compose builds normally with independent
+CUDA and pip caches. To prebuild on the deployment host before a rollout, run
+from the intended checkout without restarting the bot.
+
+```bash
+set -eo pipefail
+key=$(sha256sum Dockerfile requirements.txt requirements-mcp.txt | sha256sum)
+docker build --target dependencies -t "ai-poker-wizard-deps:${key%% *}" .
+```
+
+For a base-image security update, refresh the dependency tag with a fresh build
+using `--pull --no-cache`. Never tag a full bot image as a dependency image.

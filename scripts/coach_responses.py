@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
+from functools import cache
 
 import gto_formatter as gf
 from coach_causal_rules import select_causal_mechanisms
@@ -224,72 +226,45 @@ def allin_calling_math(facing_range: dict | None, node: dict,
     }
 
 
-def range_strength_targets(
-    solution: dict, player_info: dict, hero_hand: str,
-) -> dict | None:
-    """Locate Hero's current made hand against Villain's reachable range."""
+def _ranked_combos(board, hero_hand, weights, rank):
+    """Yield reachable villain combos, excluding Hero and the board."""
+    if len(weights) != len(gf._COMBO_INDEX):
+        return
     try:
-        from hand_eval import showdown_rank_key
-
-        board = (solution.get("game") or {}).get("board") or ""
-        hero_key = showdown_rank_key(hero_hand, board)
-    except (ImportError, TypeError, ValueError, IndexError):
-        return None
-    range_arr = player_info.get("range") or []
-    if len(range_arr) != len(gf._COMBO_INDEX):
-        return None
-    board_cards = gf._get_board_cards(board)
-    hero_cards = {hero_hand[:2], hero_hand[2:]}
-    category_indices = solution.get("hand_categories_range") or []
-    category_names = {
-        row.get("index"): ranges.normalize_category(row.get("name"))
-        for row in (player_info.get("hand_categories") or [])
-    }
-    buckets = {"ahead_of": {}, "behind": {}, "ties": {}}
-    classes = {"ahead_of": {}, "behind": {}, "ties": {}}
-    totals = {key: 0.0 for key in buckets}
+        hero_key = rank(hero_hand, board)
+    except (TypeError, ValueError, IndexError):
+        return
+    blocked = gf._get_board_cards(board) | {hero_hand[:2], hero_hand[2:]}
     for idx, (c1, c2) in enumerate(gf._COMBO_INDEX):
-        weight = ranges.as_float(range_arr[idx])
-        if (
-            weight <= 1e-9 or c1 in board_cards or c2 in board_cards
-            or c1 in hero_cards or c2 in hero_cards
-        ):
+        weight = ranges.as_float(weights[idx])
+        if weight <= 1e-9 or c1 in blocked or c2 in blocked:
             continue
         try:
-            villain_key = showdown_rank_key(c1 + c2, board)
+            villain_key = rank(c1 + c2, board)
         except ValueError:
             continue
-        target = "ahead_of" if hero_key > villain_key else ("behind" if hero_key < villain_key else "ties")
-        category = (
-            category_names.get(category_indices[idx])
-            if idx < len(category_indices) else None
-        ) or "unknown"
-        hand_class = gf._combo_to_hand_name(c1, c2)
-        buckets[target][category] = buckets[target].get(category, 0.0) + weight
-        classes[target][hand_class] = classes[target].get(hand_class, 0.0) + weight
-        totals[target] += weight
+        comparison = "worse" if villain_key < hero_key else ("better" if villain_key > hero_key else "tie")
+        yield idx, weight, comparison, gf._combo_to_hand_name(c1, c2)
+
+
+def _check_targets(decision, solution, rank):
+    """Compare the original opposing range before conditioning on a bet."""
+    villain = ranges.players(solution)[decision["villain"]]
+    classes = {"worse": Counter(), "better": Counter()}
+    totals = {"worse": 0.0, "better": 0.0, "tie": 0.0}
+    combos = _ranked_combos(decision["board"], decision["hero_hand"], villain.get("range") or [], rank)
+    for _, weight, comparison, name in combos:
+        totals[comparison] += weight
+        if comparison != "tie":
+            classes[comparison][name] += weight
     total = sum(totals.values())
-    if total <= 0:
-        return None
 
-    def summarize(target: str) -> dict:
-        return {
-            "share": totals[target] / total,
-            "categories": [
-                {"category": name, "label": ranges.MADE_ZH.get(name, name), "mass": mass}
-                for name, mass in sorted(
-                    buckets[target].items(), key=lambda item: -item[1],
-                )[:4]
-            ],
-            "classes": [
-                {"hand_class": name, "mass": mass}
-                for name, mass in sorted(
-                    classes[target].items(), key=lambda item: -item[1],
-                )[:5]
-            ],
-        }
+    def examples(side):
+        if not total or totals[side] / total < 0.005:
+            return []
+        return [name for name, _ in classes[side].most_common(3)]
 
-    return {target: summarize(target) for target in buckets}
+    return examples("worse"), examples("better")
 
 
 def _response_action_family(code: str) -> str:
@@ -303,7 +278,7 @@ def _response_action_family(code: str) -> str:
 
 
 def _opponent_response_profile(
-    response_solution: dict, hero_hand: str,
+    response_solution: dict, hero_hand: str, rank,
 ) -> dict | None:
     """Classify the opponent's solved response into value/bluff/protection targets."""
     actor = (response_solution.get("game") or {}).get("active_position")
@@ -311,15 +286,7 @@ def _opponent_response_profile(
     board = (response_solution.get("game") or {}).get("board") or ""
     if not actor_pi:
         return None
-    try:
-        from hand_eval import showdown_rank_key
-
-        hero_key = showdown_rank_key(hero_hand, board)
-    except (ImportError, TypeError, ValueError, IndexError):
-        return None
     range_arr = actor_pi.get("range") or []
-    if len(range_arr) != len(gf._COMBO_INDEX):
-        return None
     category_indices = response_solution.get("hand_categories_range") or []
     category_names = {
         row.get("index"): ranges.normalize_category(row.get("name"))
@@ -330,17 +297,18 @@ def _opponent_response_profile(
         row.get("index"): row.get("name")
         for row in (actor_pi.get("draw_categories") or [])
     }
-    action_rows = [
-        row for row in (response_solution.get("action_solutions") or [])
-        if (row.get("action") or {}).get("code")
-    ]
-    if not action_rows:
-        return None
+    action_rows = []
     overall = {"fold": 0.0, "continue": 0.0, "raise": 0.0}
-    for row in action_rows:
-        family = _response_action_family((row.get("action") or {}).get("code") or "")
+    for row in response_solution.get("action_solutions") or []:
+        code = (row.get("action") or {}).get("code")
+        if not code:
+            continue
+        family = _response_action_family(code)
+        action_rows.append((family, row.get("strategy") or []))
         if family in overall:
             overall[family] += ranges.as_float(row.get("total_frequency"))
+    if not action_rows:
+        return None
 
     target_names = (
         "continues_worse", "folds_better", "continues_better",
@@ -357,34 +325,45 @@ def _opponent_response_profile(
         "flush_draw": {"mass": 0.0, "fold": 0.0, "continue": 0.0, "raise": 0.0},
         "non_flush": {"mass": 0.0, "fold": 0.0, "continue": 0.0, "raise": 0.0},
     }
-    board_cards = gf._get_board_cards(board)
-    hero_cards = {hero_hand[:2], hero_hand[2:]}
-    for idx, (c1, c2) in enumerate(gf._COMBO_INDEX):
-        weight = ranges.as_float(range_arr[idx])
-        if (
-            weight <= 1e-9 or c1 in board_cards or c2 in board_cards
-            or c1 in hero_cards or c2 in hero_cards
-        ):
-            continue
-        try:
-            villain_key = showdown_rank_key(c1 + c2, board)
-        except ValueError:
-            continue
-        comparison = "worse" if villain_key < hero_key else ("better" if villain_key > hero_key else "tie")
+    for idx, weight, comparison, hand_class in _ranked_combos(board, hero_hand, range_arr, rank):
         category = (
             category_names.get(category_indices[idx])
             if idx < len(category_indices) else None
         ) or "unknown"
         draw = draw_names.get(draw_indices[idx]) if idx < len(draw_indices) else None
-        hand_class = gf._combo_to_hand_name(c1, c2)
         family_frequencies: dict[str, float] = {}
-        for action_row in action_rows:
-            code = (action_row.get("action") or {}).get("code") or ""
-            strategies = action_row.get("strategy") or []
+        for family, strategies in action_rows:
             frequency = ranges.as_float(strategies[idx]) if idx < len(strategies) else 0.0
-            family = _response_action_family(code)
-            if family in {"fold", "continue", "raise"}:
+            if family in overall:
                 family_frequencies[family] = family_frequencies.get(family, 0.0) + frequency
+            mass = weight * frequency
+            if mass <= 1e-9:
+                continue
+            if comparison == "tie":
+                target = "ties"
+            elif family == "fold" and comparison == "better":
+                target = "folds_better"
+            elif (
+                family == "fold" and comparison == "worse" and len(board) < 10
+                and (
+                    (draw and draw != "no_draw")
+                    or category in ranges.UNPAIRED_CATEGORIES
+                )
+            ):
+                target = "folds_worse_with_equity"
+            elif family == "fold":
+                target = "folds_worse"
+            elif comparison == "worse":
+                target = "continues_worse"
+            else:
+                target = "continues_better"
+            bucket = targets[target]
+            bucket["mass"] += mass
+            bucket["categories"][category] = bucket["categories"].get(category, 0.0) + mass
+            bucket["classes"][hand_class] = bucket["classes"].get(hand_class, 0.0) + mass
+            if draw and draw != "no_draw":
+                bucket["draws"][draw] = bucket["draws"].get(draw, 0.0) + mass
+
         if category in ranges.UNPAIRED_CATEGORIES:
             group = (
                 "flush_draw"
@@ -411,38 +390,6 @@ def _opponent_response_profile(
                     indifferent["action_families"].get(family, 0.0)
                     + weight * frequency
                 )
-        for action_row in action_rows:
-            code = (action_row.get("action") or {}).get("code") or ""
-            strategies = action_row.get("strategy") or []
-            frequency = ranges.as_float(strategies[idx]) if idx < len(strategies) else 0.0
-            mass = weight * frequency
-            if mass <= 1e-9:
-                continue
-            family = _response_action_family(code)
-            if comparison == "tie":
-                target = "ties"
-            elif family == "fold" and comparison == "better":
-                target = "folds_better"
-            elif (
-                family == "fold" and comparison == "worse" and len(board) < 10
-                and (
-                    (draw and draw != "no_draw")
-                    or category in ranges.UNPAIRED_CATEGORIES
-                )
-            ):
-                target = "folds_worse_with_equity"
-            elif family == "fold":
-                target = "folds_worse"
-            elif comparison == "worse":
-                target = "continues_worse"
-            else:
-                target = "continues_better"
-            bucket = targets[target]
-            bucket["mass"] += mass
-            bucket["categories"][category] = bucket["categories"].get(category, 0.0) + mass
-            bucket["classes"][hand_class] = bucket["classes"].get(hand_class, 0.0) + mass
-            if draw and draw != "no_draw":
-                bucket["draws"][draw] = bucket["draws"].get(draw, 0.0) + mass
 
     total_mass = sum(bucket["mass"] for bucket in targets.values())
     if total_mass <= 0:
@@ -670,7 +617,7 @@ def _aggression_job_story(decision: dict) -> dict | None:
     }
 
 
-def _check_story(decision: dict) -> dict | None:
+def _check_story(decision: dict, solution: dict, rank) -> dict | None:
     actual = decision.get("actual_action") or {}
     # Explain checks only when the exact combo is genuinely in solver's check
     # mix.  A zero-frequency check with a pure recommended bet is a mistake to
@@ -678,9 +625,7 @@ def _check_story(decision: dict) -> dict | None:
     # rationale.
     if actual.get("code") != "X" or ranges.as_float(actual.get("frequency")) < 0.01:
         return None
-    strength = decision.get("relative_strength") or {}
-    ahead = _target_names(strength.get("ahead_of"))
-    behind = _target_names(strength.get("behind"))
+    ahead, behind = _check_targets(decision, solution, rank)
     role = decision.get("hero_role") or {}
     node = decision.get("node_context") or {}
     branch_job = decision.get("aggression_job") or {}
@@ -709,28 +654,20 @@ def _check_story(decision: dict) -> dict | None:
         )
     if not reasons:
         return None
-    check_comp = decision.get("check_range_composition") or {}
-    protected = sum(
-        check_comp.get(name, 0.0)
-        for name in _ACTION_VALUE_CORE | {"overpair", "top_pair"}
-    )
     return {
         "ahead_of": ahead,
         "behind": behind,
         "free_card": bool(
             role.get("live_draws") and node.get("hero_relative_position") == "IP"
         ),
-        "alternative_action": (decision.get("action_range_profile") or {}).get("action_label"),
-        "alternative_job": branch_job,
-        "check_strong_share": protected,
         "interpretation": "；".join(reasons),
     }
 
 
-def enrich_action_job(decision: dict, response_loader) -> None:
+def enrich_action_job(decision: dict, spot: dict, solution: dict, response_loader) -> None:
     """Use the actual successor node to identify who calls, folds and raises."""
     code = (decision.get("aggressive_branch") or {}).get("code") or ""
-    params = dict(decision.get("_spot_params") or {})
+    params = dict(spot.get("params") or {})
     if not params or not code.startswith("R"):
         return
     key = f"{decision['street']}_actions"
@@ -742,11 +679,15 @@ def enrich_action_job(decision: dict, response_loader) -> None:
         return
     if not response_solution:
         return
+    from hand_eval import showdown_rank_key
+
+    # Only ranks are shared. Parent and response ranges and categories can differ.
+    rank = cache(showdown_rank_key)
     decision["opponent_response_profile"] = _opponent_response_profile(
-        response_solution, decision["hero_hand"],
+        response_solution, decision["hero_hand"], rank,
     )
     decision["aggression_job"] = _aggression_job_story(decision)
-    decision["check_story"] = _check_story(decision)
+    decision["check_story"] = _check_story(decision, solution, rank)
     set_drivers(decision)
 
 

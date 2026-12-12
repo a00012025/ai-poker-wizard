@@ -39,7 +39,7 @@ def test_scorecard_renders_all_solution_segments():
 
 
 def test_queue_ranges_resolve_in_the_selected_training_tree():
-    from queue_feed import resolve_training_node
+    from queue_solver import resolve_training_node
     calls = []
     def resolver(hand, street, index):
         calls.append(hand)
@@ -77,7 +77,7 @@ def test_split_parent_cannot_autoclose_from_one_old_child_binding():
 @pytest.mark.integration
 def test_custom_queue_children_replay_source_in_each_depth_family(monkeypatch):
     import asyncio
-    import queue_feed as q
+    import queue_solver as q
     seen = []
     async def sources(conn, entries):
         return [{"spot_category": "vsCold3bet", "street": "preflop"}]
@@ -156,7 +156,7 @@ def test_malformed_old_depth_is_skipped_without_aborting_scheduler():
 @pytest.mark.integration
 def test_postflop_queue_rebuild_keeps_actual_source_depth(monkeypatch):
     import asyncio
-    import queue_feed as q
+    import queue_solver as q
     seen = []
     async def sources(conn, entries):
         return [{"spot_category": "turn", "street": "turn"}]

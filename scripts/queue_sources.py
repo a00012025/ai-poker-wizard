@@ -186,3 +186,67 @@ def reopen_decision(open_exists: bool, cleared_at, played_ats: list) -> str:
         new_ev = [p for p in played_ats if p is not None and p > cleared_at]
         return "insert" if len(new_ev) >= REOPEN_MIN_NEW else "skip"
     return "insert"
+
+
+_QUEUE_DECISION_SQL = """
+SELECT d.id, d.gtow_hand_id, d.street, d.decision_idx, d.spot_category,
+       d.spot_leaf, d.hero_cat, d.villain_cat, d.ip_oop, d.position,
+       d.pot_type, d.eff_stack, d.ev_loss_bb, d.taken_code, d.best_code, d.gametype,
+       d.played_depth_bb, d.solver_depth_bb,
+       h.source hand_source, h.raw_path, h.raw_text, h.parsed_json,
+       h.position hand_position, h.hero_hand, h.preflop_depth_bb
+FROM ledger_decisions d
+JOIN ledger_hands h ON h.gtow_hand_id=d.gtow_hand_id
+WHERE d.gtow_hand_id = ANY($1::text[])
+ORDER BY d.decision_idx
+"""
+
+
+def _match(entry, candidates):
+    if entry.get("decision_idx") is not None:
+        index = int(entry["decision_idx"])
+        return next((d for d in candidates if d["decision_idx"] == index), None)
+    if len(candidates) == 1:
+        return candidates[0]
+    if candidates and entry.get("ev_loss_bb") is not None:
+        target = float(entry["ev_loss_bb"])
+        def gap(d):
+            return abs(float(d["ev_loss_bb"] or 0) - target)
+        nearest = min(candidates, key=gap)
+        if gap(nearest) <= 0.001:
+            return nearest
+
+
+async def resolve_sources(conn, entries):
+    """One batch read. Preserve duplicates, order and unresolved slots for audits."""
+    ids = queue_source_hand_ids(entries)
+    streets = {}
+    for row in await conn.fetch(_QUEUE_DECISION_SQL, ids) if ids else ():
+        streets.setdefault((row["gtow_hand_id"], row["street"]), []).append(dict(row))
+
+    pairs = []
+    for entry in entries:
+        candidates = streets.get((entry.get("hand_id"), entry.get("street")), ())
+        decision = _match(entry, candidates)
+        fixed = dict(entry)
+        if decision and any(entry.get(k) is None for k in ("decision_idx", "taken_code", "best_code")):
+            fixed.setdefault("src", decision.get("hand_source") or "online")
+            for key in ("decision_idx", "taken_code", "best_code"):
+                fixed[key] = decision.get(key)
+            for key in ("solver_depth_bb", "played_depth_bb", "preflop_depth_bb"):
+                if decision.get(key) is not None:
+                    fixed[key] = decision[key]
+        pairs.append((fixed, decision))
+    return pairs
+
+
+async def resolve_queue_rows(conn, rows):
+    """Share a ledger read across drills while keeping each source in its original slot."""
+    groups = [json_list(row.get("source_hands")) for row in rows]
+    resolved = iter(await resolve_sources(conn, [e for group in groups for e in group]))
+    return [[next(resolved) for _ in group] for group in groups]
+
+
+def training_scope(decisions):
+    scopes = {training_scope_for_decision(dec) for dec in decisions}
+    return next(iter(scopes)) if len(scopes) == 1 else "all"

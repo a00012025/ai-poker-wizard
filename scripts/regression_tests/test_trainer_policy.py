@@ -86,7 +86,7 @@ def test_scalar_custom_rejects_cross_family_depths(monkeypatch):
 @pytest.mark.integration
 def test_live_mixed_exact_template_replays_deep_tree(monkeypatch):
     from live_flow import drill_url_for
-    monkeypatch.setattr('queue_feed.exact_preflop_nodes', lambda *args, **kwargs: ([({}, 'BTN')], [25,30,40]))
+    monkeypatch.setattr('queue_solver.exact_preflop_nodes', lambda *args, **kwargs: ([({}, 'BTN')], [25,30,40]))
     seen = []
     def build(hand, *args, **kwargs):
         seen.append(hand['effective_bb'])

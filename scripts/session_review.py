@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import json
 import os
+from functools import cache
 from html import escape
 from pathlib import Path
 
@@ -36,8 +37,6 @@ TOP_SPOTS = 2
 TOP_DECISIONS = 10
 
 # ── session-scoped SQL ─────────────────────────────────────────────────────────
-# Membership by session_id (authoritative), honesty by queue_feed._HONEST on the
-# decisions table only — no ledger_hands JOIN, so `source` stays unambiguous.
 _IN_SESSION = ("gtow_hand_id IN (SELECT gtow_hand_id FROM ledger_hands "
                "WHERE session_id = $1)")
 
@@ -86,10 +85,12 @@ SELECT spot_leaf, spot_category,
            'hand_id', gtow_hand_id, 'street', street,
            'decision_idx', decision_idx, 'ev_loss_bb', ev_loss_bb,
            'taken_code', taken_code, 'best_code', best_code,
-           'eff_stack', eff_stack,
+           'eff_stack', eff_stack, 'raw_path', raw_path, 'hand_position', hand_position,
            'src', source) ORDER BY played_at) source_hands
 FROM ledger_decisions
-WHERE {qf._HONEST} AND ev_loss_bb >= {LOSSY_MIN_BB} AND {_IN_SESSION}
+JOIN (SELECT gtow_hand_id, raw_path, position AS hand_position
+      FROM ledger_hands WHERE session_id = $1 AND source='online') h USING (gtow_hand_id)
+WHERE {qf._HONEST} AND ev_loss_bb >= {LOSSY_MIN_BB}
 GROUP BY spot_leaf, spot_category, {qf._PRESCRIPTION_SCOPE_SQL}
 ORDER BY sum(ev_loss_bb) DESC
 LIMIT {TOP_SPOTS}
@@ -119,9 +120,6 @@ FROM top_decisions d
 JOIN ledger_hands h ON h.gtow_hand_id = d.gtow_hand_id
 ORDER BY d.ev_loss_bb DESC, d.played_at DESC
 """
-
-_HAND_META_SQL = ("SELECT hero_hand, boards, raw_path, position, preflop_depth_bb "
-                  "FROM ledger_hands WHERE gtow_hand_id = $1")
 
 STREET_LABELS = {"preflop": "翻前", "flop": "Flop", "turn": "Turn", "river": "River"}
 
@@ -191,7 +189,9 @@ async def _spot_items(conn, session_id: int,
     out = []
     for r in rows:
         row = dict(r)
-        entries = queue_sources.json_list(row["source_hands"])
+        evidence = queue_sources.json_list(row["source_hands"])
+        entries = [{k: v for k, v in e.items() if k not in {"raw_path", "hand_position"}}
+                   for e in evidence]
         bias = qf.dominant_action_bias(entries)
         # Broad preflop shortcuts can span all depths. Exact/custom Trainer
         # spots are grouped by stack band in SQL so their evidence matches the
@@ -199,9 +199,9 @@ async def _spot_items(conn, session_id: int,
         url = await qf.queue_drill_url_from_sources(
             conn, entries, depths=queue_sources.depths_for_scope(row["prescription_scope"]),
             solver_user_id=user_id)
-        desc = drill_desc(row, bias)
-        if await _entries_are_all_real_hu(conn, entries):
-            desc = _mark_hu_pot(desc)
+        postflop = bool(evidence) and all(e.get("street") != "preflop" for e in evidence)
+        is_hu = postflop and await asyncio.to_thread(_entries_are_all_real_hu, evidence)
+        desc = hand_desc(row, is_real_hu=is_hu) + bias_suffix(bias)
         out.append({
             "desc": desc,
             "total_ev": round(float(row["total_ev"]), 2),
@@ -223,18 +223,21 @@ async def _spot_items(conn, session_id: int,
 async def _decision_items(conn, session_id: int,
                           user_id: int | None = None) -> list[dict]:
     rows = await conn.fetch(_TOP_DECISIONS_SQL, session_id)
+    load = cache(_load_detail)
     out = []
     for r in rows:
         row = dict(r)
         entries = queue_sources.json_list(row["source_hands"])
         hand_urls = queue_sources.gtow_analyze_hands_urls([row["ref_hand_id"]])
         exact_url = hand_urls[0][0] if hand_urls else None
-        action_ctx = decision_action_context(row)
+        detail = await asyncio.to_thread(load, row.get("raw_path"))
+        action_ctx = decision_action_context(row, detail)
         is_real_hu = bool(action_ctx.get("is_real_hu"))
         row["max_ev"] = row.get("ev_loss_bb")
         row["worst_street"] = row.get("street")
         row["worst_idx"] = row.get("decision_idx")
-        study_link = await asyncio.to_thread(_decision_study_link, row, user_id)
+        study_link = (await asyncio.to_thread(_decision_study_link, row, user_id, detail)
+                      if detail else None)
         if study_link:
             row.update(
                 line_frequency=study_link.get("line_frequency"),
@@ -273,7 +276,7 @@ async def _decision_items(conn, session_id: int,
     return out
 
 
-def _decision_study_link(row: dict, user_id: int | None = None) -> dict | None:
+def _decision_study_link(row: dict, user_id: int | None, detail: dict) -> dict | None:
     """Build a validated real-action GTOW Study link for one Analyzer decision.
 
     The resolver needs the requesting user's GTOW session.  Bind and clear it
@@ -289,23 +292,13 @@ def _decision_study_link(row: dict, user_id: int | None = None) -> dict | None:
             credentials = get_user_credentials(user_id)
             set_user_token(credentials.access_token, credentials.client_id, user_id)
             token_bound = True
-        return qf._study_solution_link(row)
+        return qf._study_solution_link(row, detail=detail)
     except Exception:
         return None
     finally:
         if token_bound:
             from gto_api import clear_user_token
             clear_user_token()
-
-
-def drill_desc(row: dict, bias: dict | None) -> str:
-    """Short zh label for a session-leak spot (reuses scorecard.spot_desc_zh)."""
-    base = spot_desc_zh({
-        "spot_category": row.get("spot_category"), "spot_leaf": row.get("spot_leaf"),
-        "hero_cat": row.get("hero_cat"), "villain_cat": row.get("villain_cat"),
-        "ip_oop": row.get("ip_oop"), "hero_pos": row.get("hero_pos"),
-        "street": row.get("spot_category")})
-    return base + bias_suffix(bias)
 
 
 def hand_desc(row: dict, *, is_real_hu: bool = False) -> str:
@@ -340,43 +333,33 @@ def _gp_is_real_hu(gp: dict, street: str) -> bool:
     return street != "preflop" and _active_positions_at_gp(gp) == {"SB", "BB"}
 
 
-def _is_real_hu_decision(detail: dict | None, *, hero_pos: str, target_street: str,
-                         target_idx: int) -> bool:
-    if not detail or target_street == "preflop":
-        return False
-    gps = ((detail.get("game_analysis") or {}).get("game_points") or [])
-    hero_count: dict[str, int] = {s: 0 for s in ("preflop", "flop", "turn", "river")}
-    for gp in gps:
-        street = _street_of_gp(gp)
-        rga = gp.get("real_game_action") or {}
-        avail = (gp.get("analysis_solved") or {}).get("available_actions") or []
-        is_hero = rga.get("position", "") == hero_pos and any(a.get("selected") for a in avail)
-        if not is_hero:
-            continue
-        idx = hero_count[street]
-        if street == target_street and idx == target_idx:
-            return _gp_is_real_hu(gp, street)
-        hero_count[street] = idx + 1
-    return False
-
-
-async def _entries_are_all_real_hu(conn, entries: list[dict]) -> bool:
-    """True only when every source decision is provably a real two-player postflop pot."""
-    if not entries:
-        return False
-    for e in entries:
-        street = e.get("street") or ""
-        if street == "preflop":
+def _entries_are_all_real_hu(entries: list[dict]) -> bool:
+    load = cache(_load_detail)
+    for entry in entries:
+        detail = load(entry.get("raw_path"))
+        hero = entry.get("hand_position")
+        if not detail or not hero:
             return False
-        row = await conn.fetchrow(_HAND_META_SQL, e.get("hand_id"))
-        if not row:
-            return False
-        detail = _load_detail(row.get("raw_path"))
-        if not _is_real_hu_decision(
-            detail, hero_pos=row.get("position") or "", target_street=street,
-            target_idx=int(e.get("decision_idx") or 0)):
+        street = entry["street"]
+        idx = entry["decision_idx"]
+        for gp in (detail.get("game_analysis") or {}).get("game_points") or []:
+            if _street_of_gp(gp) != street or not _hero_actions(gp, hero):
+                continue
+            if idx == 0:
+                if not _gp_is_real_hu(gp, street):
+                    return False
+                break
+            idx -= 1
+        else:
             return False
     return True
+
+
+def _hero_actions(gp: dict, hero: str) -> list[dict]:
+    if (gp.get("real_game_action") or {}).get("position", "") != hero:
+        return []
+    actions = (gp.get("analysis_solved") or {}).get("available_actions") or []
+    return actions if any(a.get("selected") for a in actions) else []
 
 
 _ACTION_ZH = {
@@ -471,13 +454,12 @@ def _load_detail(raw_path: str | None) -> dict | None:
         return None
 
 
-def decision_action_context(row: dict) -> dict:
+def decision_action_context(row: dict, detail: dict | None) -> dict:
     """Return human-readable action history + taken/best action for one decision.
 
     Uses archived GTOW detail when present. Falls back to code-only labels when
     raw detail is unavailable, so rendering never depends on filesystem state.
     """
-    detail = _load_detail(row.get("raw_path"))
     if not detail:
         return {}
 
@@ -487,19 +469,11 @@ def decision_action_context(row: dict) -> dict:
     boards = row.get("boards") or ""
     gps = ((detail.get("game_analysis") or {}).get("game_points") or [])
     actions: dict[str, list[dict]] = {s: [] for s in ("preflop", "flop", "turn", "river")}
-    hero_count: dict[str, int] = {s: 0 for s in ("preflop", "flop", "turn", "river")}
-
     for gp in gps:
-        rga = gp.get("real_game_action") or {}
-        sga = gp.get("solved_game_action") or rga
+        sga = gp.get("solved_game_action") or gp.get("real_game_action") or {}
         street = _street_of_gp(gp)
-        pos = rga.get("position", "")
-        avail = (gp.get("analysis_solved") or {}).get("available_actions") or []
-        is_hero = pos == hero_pos and any(a.get("selected") for a in avail)
-
-        if is_hero:
-            idx = hero_count[street]
-            if street == target_street and idx == target_idx:
+        if street == target_street and (avail := _hero_actions(gp, hero_pos)):
+            if target_idx == 0:
                 sel = next((a for a in avail if a.get("selected")), None)
                 best = next((a for a in avail if a.get("correctness") == "BEST_MOVE"), None)
                 if best is None and avail:
@@ -508,12 +482,8 @@ def decision_action_context(row: dict) -> dict:
                 for s in ("preflop", "flop", "turn", "river"):
                     if s == "preflop" and street != "preflop":
                         continue
-                    if s not in actions:
-                        continue
                     acts = actions[s]
-                    if s == street:
-                        acts = list(acts)
-                    elif not acts:
+                    if s != street and not acts:
                         continue
                     line = _format_street_history(
                         s, acts, hero_pos, boards,
@@ -531,7 +501,7 @@ def decision_action_context(row: dict) -> dict:
                                    f"→應{_action_obj_zh(best_action, street)}",
                     "is_real_hu": _gp_is_real_hu(gp, street),
                 }
-            hero_count[street] = idx + 1
+            target_idx -= 1
 
         actions[street].append(sga)
     return {}

@@ -63,7 +63,6 @@ def test_live_queue_promotion_filters_one_off_noise_and_reopens_only_on_recurren
 def test_live_queue_uses_only_post_clear_evidence(loss, expected):
     from queue_feed import (
         _LIVE_EVIDENCE_SQL,
-        _QUEUE_DECISION_SQL,
         enqueue_live_candidates,
     )
 
@@ -80,9 +79,8 @@ def test_live_queue_uses_only_post_clear_evidence(loss, expected):
                     eff_stack="short", taken_code="F", best_code="R")
     conn = SimpleNamespace(
         fetchval=AsyncMock(side_effect=[0, cleared_at]),
-        fetchrow=AsyncMock(side_effect=lambda sql, *args: {
-            _LIVE_EVIDENCE_SQL: evidence, _QUEUE_DECISION_SQL: decision,
-        }.get(sql)),
+        fetch=AsyncMock(return_value=[decision]),
+        fetchrow=AsyncMock(side_effect=lambda sql, *args: evidence if sql == _LIVE_EVIDENCE_SQL else None),
         execute=AsyncMock(),
     )
     tally = asyncio.run(enqueue_live_candidates(conn, [item]))
@@ -186,7 +184,7 @@ def test_compact_drill_name_can_use_live_depth_band_before_url_persistence():
 
 @pytest.mark.integration
 def test_queue_depth_band_survives_grouping_insert_and_report_lookup():
-    from queue_feed import _OPEN_DRILL_SQL, _QUEUE_DECISION_SQL, enqueue_one
+    from queue_feed import _OPEN_DRILL_SQL, enqueue_one
 
     rows = [
         dict(_resend_dec_row(f"live:{band}", ev=0.5), spot_leaf="LJ_vsOpen_EP",
@@ -199,7 +197,7 @@ def test_queue_depth_band_survives_grouping_insert_and_report_lookup():
     conn = SimpleNamespace(fetchrow=AsyncMock(return_value=None), execute=AsyncMock(),
                            fetchval=AsyncMock(side_effect=[11, 22]))
     for row, item, queue_id in zip(rows, items, [11, 22], strict=True):
-        conn.fetchrow.side_effect = lambda sql, *args: row if sql == _QUEUE_DECISION_SQL else None
+        conn.fetch = AsyncMock(return_value=[row])
         assert asyncio.run(enqueue_one(conn, item)) == "inserted"
         assert asyncio.run(live_flow.open_drill_queue_id(conn, item)) == queue_id
         key = ("LJ_vsOpen_EP", item["depth_scope"])

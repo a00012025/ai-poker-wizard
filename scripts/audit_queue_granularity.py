@@ -23,19 +23,17 @@ from action_bias import dominant_action_bias
 from gto_owner_token import bootstrap_owner_db_token
 from queue_sources import (
     json_list,
+    resolve_queue_rows,
     dedupe_entries,
     depths_for_scope,
     entry_key,
     training_scope_for_decision,
 )
+from queue_solver import decision_requires_exact_scope, scoped_drill_url
 from queue_feed import (
     QUEUE_DRILL_MIN_N,
     QUEUE_DRILL_MIN_TOTAL_BB,
-    _source_decisions,
-    decision_requires_exact_scope,
     live_promotion_decision,
-    normalize_source_entries,
-    queue_drill_url_from_sources,
 )
 from spot_naming import compact_spot_name, drill_depth_scope
 
@@ -102,21 +100,12 @@ def _canonical_decision(decision: dict) -> dict:
     return fixed
 
 
-async def _resolved_pairs(conn, row: dict) -> tuple[list[tuple[dict, dict]], list[dict]]:
-    entries = await normalize_source_entries(conn, json_list(row.get("source_hands")))
-    decisions = [_canonical_decision(decision)
-                 for decision in await _source_decisions(conn, entries)]
-    return list(zip(entries, decisions)), entries
-
-
-async def _canonical_group(conn, key, group: dict, rows_by_id: dict,
-                           *, allow_missing_url: bool = False) -> dict:
+async def _canonical_group(key, group: dict, rows_by_id: dict, *, allow_missing_url=False):
     leaf, scope = key
     pairs = _dedupe_pairs(group["pairs"])
-    entries = dedupe_entries([entry for entry, _decision in pairs])
+    entries = [entry for entry, _ in pairs]
     decisions = [decision for _entry, decision in pairs]
-    url = await queue_drill_url_from_sources(
-        conn, entries, depths=depths_for_scope(scope))
+    url = await scoped_drill_url(decisions, depths_for_scope(scope))
     preserved_url = False
     if url is None:
         # Cleared online history can outlive its raw archive.  A previously
@@ -278,21 +267,22 @@ async def audit_and_repair(conn, *, fix: bool = False) -> dict:
     tx = conn.transaction()
     await tx.start()
     try:
-        for row in rows:
+        resolved = await resolve_queue_rows(conn, rows)
+        for row, batch in zip(rows, resolved, strict=True):
+            pairs = [(e, _canonical_decision(d)) for e, d in batch if d]
             is_open = row["status"] in {"pending", "prescribed"}
             summary["open_rows" if is_open else "cleared_rows"] += 1
-            pairs, entries = await _resolved_pairs(conn, row)
-            if not entries:
+            if not batch:
                 summary["empty_rows"] += 1
                 continue
-            if len(pairs) != len(entries):
+            if len(pairs) != len(batch):
                 if not is_open:
                     # Cleared history may outlive a resent/deleted ledger hand.
                     # It is no longer drillable and cannot pollute the visible
                     # queue, so keep the audit trail unchanged.
                     summary["orphaned_cleared_rows"] += 1
                     continue
-                issue = f"queue {row['id']}: resolved {len(pairs)}/{len(entries)} sources"
+                issue = f"queue {row['id']}: resolved {len(pairs)}/{len(batch)} sources"
                 summary["unresolved"].append(issue)
                 continue
             groups, rejected = partition_queue_sources(row, pairs)
@@ -368,7 +358,7 @@ async def audit_and_repair(conn, *, fix: bool = False) -> dict:
         for key, group in open_groups.items():
             assigned = assignments[key]
             template = _template_for(group, rows_by_id, assigned)
-            item = await _canonical_group(conn, key, group, rows_by_id)
+            item = await _canonical_group(key, group, rows_by_id)
             summary["exact_urls_preserved_without_archive"] += int(
                 item["preserved_url"])
             # Splitting one prescribed legacy row must not multiply this week's
@@ -390,7 +380,7 @@ async def audit_and_repair(conn, *, fix: bool = False) -> dict:
             for index, (key, pairs) in enumerate(ordered):
                 group = {"pairs": pairs, "origins": {row["id"]}}
                 item = await _canonical_group(
-                    conn, key, group, rows_by_id, allow_missing_url=True)
+                    key, group, rows_by_id, allow_missing_url=True)
                 summary["exact_urls_preserved_without_archive"] += int(
                     item["preserved_url"])
                 _queue_id, changed = await _write_group(

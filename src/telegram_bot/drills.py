@@ -13,7 +13,7 @@ def _build_review_training_url(hand: dict, option: dict):
     """Review preflop drills use the same solver-backed ranges as Queue."""
     if option.get("street") == "preflop":
         from queue_sources import depths_for_scope
-        from queue_feed import queue_drill_url_for_decisions
+        from queue_solver import queue_drill_url_for_decisions
         decision = {**option, "_hand": hand, "hero_hand": hand.get("hero_hand")}
         return queue_drill_url_for_decisions(
             [decision], depths_for_scope(option.get("depth_scope") or "all"),
@@ -175,7 +175,7 @@ async def _load_review_drill_hand(bot, hand_id: str, user_id: int) -> dict | Non
         refresh_token = await bot._get_user_refresh_token(user_id)
         if not refresh_token:
             return None
-        from queue_feed import _user_detail_loader
+        from queue_solver import _user_detail_loader
 
         detail = await asyncio.to_thread(
             _user_detail_loader(user_id, refresh_token), hand_id
