@@ -755,7 +755,7 @@ def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
             return SimpleNamespace(output_text=json.dumps({"hand": {
                 "gametype": "MTTGeneral", "players_at_table": 8,
                 "effective_bb": 60, "hero_position": "BB",
-                "hero_hand": "AA", "no_hero_hand": True,
+                "no_hero_hand": True,
                 "preflop_events": [
                     {"actor": "LJ", "action": "R2"},
                     {"actor": "CO", "action": "C"},
@@ -783,6 +783,7 @@ def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
         "lj fold co fold btn call\nKs9s2c hero c bet strategy?",
     ))
 
+    assert_eq(hand["hero_hand"], "")
     assert_eq(hand["streets"][0]["actions"], [])
 
 

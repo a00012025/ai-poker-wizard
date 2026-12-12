@@ -1747,6 +1747,8 @@ def _run_analysis(hand: dict) -> dict:
     for caching and follow-up queries.
     """
     t0 = time.time()
+    if hand.get("no_hero_hand"):
+        hand = {**hand, "hero_hand": ""}
     hand = _normalize_positions(hand)
     gametype = hand.get("gametype", "MTTGeneral")
     declared_players = int(
@@ -2926,7 +2928,7 @@ def _run_analysis(hand: dict) -> dict:
     # from the previous spot's solution, and retry.
     gto_line_note = ""
     for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
-        if sol is not None or spot["street"] == "preflop":
+        if no_hero_hand or sol is not None or spot["street"] == "preflop":
             continue
         # Find the previous hero spot on the same or earlier street that has a solution
         for j in range(i - 1, -1, -1):
@@ -2994,7 +2996,7 @@ def _run_analysis(hand: dict) -> dict:
     # current depth, try the next higher depth. This handles depth quantization
     # boundary issues where effective_bb < hero's actual stack (e.g. 16bb effective
     # maps to 17bb solver = limp/fold, but hero's 21bb stack maps to 20bb = 100% raise).
-    if not is_icm and solutions[0] is not None:
+    if not no_hero_hand and not is_icm and solutions[0] is not None:
         pf_parts = preflop_actions.split("-")
         hero_pf_idx = hero_preflop_idx
         hero_pf_action = pf_parts[hero_pf_idx] if hero_pf_idx < len(pf_parts) else ""

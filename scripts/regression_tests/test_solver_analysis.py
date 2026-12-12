@@ -1597,8 +1597,8 @@ def test_solver_grounding_intent_gate():
         assert_true(not g(q), f"gate must NOT fire for: {q!r}")
 
 
-def test_solver_grounding_forces_only_solver_navigation_tools():
-    """Strategy questions force solver strategy tools, not evaluate_hand."""
+def test_solver_grounding_keeps_tools_available_but_requires_strategy():
+    """Navigation and evaluation may help, but cannot substitute for solver evidence."""
     import asyncio
     import types as py_types
     from coach_runtime import ChatWorkflow, WorkflowDeps
@@ -1629,8 +1629,8 @@ def test_solver_grounding_forces_only_solver_navigation_tools():
                                       tool_specs=coach_tool_specs(False)))
     assert_in("沒有取得可驗證的 solver 資料", answer)
     forced_names = {tool["name"] for tool in calls[1]["tools"]}
-    assert_eq(forced_names, {"query_coach_facts", "query_gto"})
-    assert_not_in("evaluate_hand", forced_names)
+    assert_eq(forced_names, {tool["name"] for tool in calls[0]["tools"]})
+    assert_in("evaluate_hand", forced_names)
 
 
 def test_followup_chat_has_total_timeout_and_cancels_stuck_work():
@@ -2668,6 +2668,8 @@ def test_no_hero_hand_empty_flop_returns_range_strategy():
         for name, value in originals.items():
             setattr(ah, name, value)
 
+    assert_eq(result["hero_hand"], "")
+    assert_eq(result["hand"]["hero_hand"], "")
     flop = [spot for spot in result["hero_spots"] if spot["street"] == "flop"]
     assert_eq(len(flop), 1)
     assert_eq(flop[0]["params"]["board"], "Ks9s2c")

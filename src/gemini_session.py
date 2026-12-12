@@ -1282,7 +1282,7 @@ class GeminiSessionManager:
                     context,
                     hand_description=user_text,
                     user_text=user_text,
-                    source_instruction="請依已解析的實戰行動復盤。",
+                    source_instruction="",
                     on_status=on_status,
                     user_id=user_id,
                     refresh_token=refresh_token,
@@ -2189,13 +2189,17 @@ class GeminiSessionManager:
         ):
             action_line += "-C"
 
+        # A stack of 22 in a tournament distribution is not pocket deuces.
+        card_text = text
+        if stack_match:
+            card_text = text[:stack_match.start(1)] + " " + text[stack_match.end(1):]
         hand_match = re.search(
             r"\b(aa|kk|qq|jj|tt|99|88|77|66|55|44|33|22|"
             r"[akqjt2-9][akqjt2-9][so])\b",
-            low,
+            card_text,
             re.I,
         )
-        hero_hand = hand_match.group(1) if hand_match else "AA"
+        hero_hand = hand_match.group(1) if hand_match else ""
         if len(hero_hand) == 3:
             hero_hand = hero_hand[:2].upper() + hero_hand[2].lower()
         else:
@@ -2495,7 +2499,7 @@ class GeminiSessionManager:
         shape; discard those model-chosen positions, retain the action tokens,
         and run the existing positional parser for every street.
         """
-        hand["hero_hand"] = re.sub(r"10", "T", hand["hero_hand"])
+        hand["hero_hand"] = "" if hand.get("no_hero_hand") else re.sub(r"10", "T", hand["hero_hand"])
         from hh_parser import POSITION_ORDERS
 
         n = hand.get("players_at_table", 8)
@@ -2812,7 +2816,7 @@ class GeminiSessionManager:
                 hand
                 and hand.get("hero_position")
                 and (hand.get("preflop_events") or hand.get("preflop_actions"))
-                and hand.get("hero_hand")
+                and (hand.get("hero_hand") or hand.get("no_hero_hand"))
             ):
                 repaired_hand = self._repair_text_hero_hand_literal(hand, user_text)
                 if repaired_hand:
@@ -3355,8 +3359,9 @@ class GeminiSessionManager:
     ) -> str:
         """Verify the coach against preloaded nodes and requested tool results."""
         digest = context.get("_teaching_digest") or build_teaching_digest(context)
-        narrator_system = INITIAL_COACH_SYSTEM if context.get("hero_spots") or digest else COACH_SYSTEM
-        nodes = self._decision_evidence(context)
+        # Range queries already include solver data and have no played decision.
+        nodes = [] if context.get("no_hero_hand") else self._decision_evidence(context)
+        narrator_system = INITIAL_COACH_SYSTEM if nodes or digest else COACH_SYSTEM
         if nodes:
             coaching_prompt += "\nparsed_hand=" + json.dumps(context.get("hand") or {}, ensure_ascii=False)
             coaching_prompt += "\n" + "\n".join(nodes)

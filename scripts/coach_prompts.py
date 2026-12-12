@@ -81,9 +81,7 @@ ICM 支援：
   → player_stacks: [0, 0, 8, 0, 23, 10, 18, 23]（UTG=0, UTG+1=0, LJ=8, HJ=0, CO=23, BTN=10, SB=18, BB=23）
   只有用戶明確說了「X 人桌」（如「6人桌決賽桌」）時，才用 X 人格式。
 - 用戶說「ICM bubble 50bb」且沒提到個別籌碼 → 不需要 player_stacks，只需 tournament_type + players_remaining_percent: 15.2
-- 如果用戶問某個位置的「範圍」或「策略」而沒有指定具體手牌（如「CO 的 open 範圍如何」「LJ 整體下注頻率」），
-  仍然要提取手牌 JSON！hero_hand 設為 "AA"（佔位用），hero_position 設為用戶問的位置，
-  並加上 "no_hero_hand": true。系統會自動分析該位置的完整範圍，不會顯示 AA 的具體策略。
+- 只問位置範圍、未指定底牌時，hero_position 填該位置，設 "no_hero_hand": true，省略 hero_hand。
 - ICM 百分比規則：
   明確剩餘百分比原樣提取，禁止四捨五入成 PCT 桶；例如 30% → players_remaining_percent: 30，16.4% → 16.4
   near/stone/soft bubble 統一採用 owner 慣例 players_remaining_percent: 15.2，不分 early/mid/late；明確百分比優先
@@ -285,19 +283,14 @@ HERO_HAND_ONLY_PROMPT = """\
 
 不要回覆其他欄位，不要重新分析位置或行動。如果完全無法辨識 hero 的牌，回覆 {"hero_hand": null}。"""
 
-TELEGRAM_COACH_STYLE = """\
-像教練回短訊，先給結論。簡單決策用幾句話講清最值得學的差異與原因就收尾，複雜問題再展開。避免重述牌局、重複結論或延伸未問的假設。
-Telegram 手機閱讀，禁止表格。用短段落，必要時加粗或簡短條列。有範圍圖時只挑關鍵數據解釋，不自己畫圖或寫成分章報告。"""
-
 COACH_SYSTEM = f"""\
-你是賽後 MTT 教練，用繁體中文回答。只分析已結束的牌局。
-{CARD_DISPLAY_RULE}
-{TELEGRAM_COACH_STYLE}
-以 solver 資料為準，分清實戰、近似、整體範圍與特定組合。指出信心與資料缺口，無解或組合未到達時不替它下判斷。低頻不等於 EV 損失。
-解釋整體範圍如何分配動作與尺寸、哪些牌這樣打，以及背後原因。區分數據與你的牌理解讀，簡明扼要，講法自行決定。"""
+你是 MTT 賽後教練，只復盤已結束的牌局。像當面教學，用繁中短訊直答。避免重述牌局、重複結論。Telegram 禁止表格。
+預設用兩三句講清一個重點，問得深入再展開。問範圍時，直接給動作比例，用一組代表牌解釋取捨就停。
+以 solver 為準，分清數據與推論，說明會影響判斷的近似或缺口。以 EV 判斷損失，低頻不等於錯。
+{CARD_DISPLAY_RULE}"""
 
 INITIAL_COACH_SYSTEM = COACH_SYSTEM + """
-逐一對照每個 Hero 決策節點的 GTO 策略（含同街多次決策），評價實戰選擇、怎麼改進，並把這手牌放回該節點的整體範圍說明。各節點已預查，可自由使用工具補查。具體數字與花色組合只引用查到的資料。"""
+逐一對照 Hero 各決策的 GTO，說明實戰打得如何、怎麼改進和這手在範圍中的角色。節點已預查，可用工具補查。"""
 
 FOLLOWUP_REQUEST = "有值得延伸的問題可在文末每行以 FOLLOWUP: 列出，最多三題。"
 
@@ -362,12 +355,7 @@ def _normalize_terms(text: str) -> str:
 
 
 # ── Solver-grounding intent gate ──
-# When a follow-up question is about GTO strategy / range composition /
-# hypotheticals, we HARD-FORCE a solver tool call (Gemini tool_config
-# mode=ANY) so the model physically cannot answer from poker theory and
-# hallucinate a range (the AA-checks-for-pot-control failure mode). A miss
-# falls back to the hardened COACH_SYSTEM rule; a false positive only costs
-# one (usually cached) query_gto call, so the gate is intentionally broad.
+# Require strategy evidence for concrete decisions, not standalone vocabulary.
 _GROUNDING_PATTERNS = re.compile(
     r"(範圍|range|哪些(手)?牌|哪些 ?combo|怎麼打|怎麼玩|該怎麼|如何(決定|打|玩)|"
     r"下注|過牌|加注|棄牌|跟注|全下|all[- ]?in|\bbet\b|\bcheck\b|\braise\b|\bfold\b|\bcall\b|"
@@ -375,7 +363,7 @@ _GROUNDING_PATTERNS = re.compile(
     r"頻率|frequency|機率|策略|strategy|gto|solver|"
     r"如果|假設|假如|換成|改成|what ?if|"
     r"對手|villain|超對|頂對|中對|底對|聽牌|同花聽|順聽|overpair|top ?pair|\bdraw\b|"
-    r"equity|阻斷|blocker|\bev\b|"
+    r"equity|\bev\b|"
     r"\b(utg|lj|hj|co|btn|sb|bb)\b|preflop|flop|turn|river|翻牌|轉牌|河牌|"
     r"為什麼.*(check|bet|raise|fold|過牌|下注|加注|棄牌))",
     re.IGNORECASE,

@@ -17,6 +17,8 @@ def test_bot_exposes_every_http_tool_with_its_real_schema(monkeypatch):
         t.name: t.inputSchema for t in asyncio.run(http.list_tools())
     }
     assert len(tools) == 13
+    guide = next(t for t in tools if t["name"] == "get_coaching_guide")
+    assert "Call this first" not in guide["description"]
     assert all(t["type"] == "function" and not t["strict"] for t in tools)
 
 

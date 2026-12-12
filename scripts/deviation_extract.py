@@ -13,7 +13,7 @@ async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
     Reads hero_spots and solutions from the analysis context, categorizes
     each hero decision point, compares to GTO, and inserts into deviations table.
     """
-    if not db or not db.pool:
+    if hand_json.get("no_hero_hand") or not db or not db.pool:
         return
     try:
         from spot_categorizer import (

@@ -4478,3 +4478,38 @@ def test_initial_range_frequencies_verified_against_full_archived_node():
     answer = "Flop 整體策略：小注 56.5%，check 17.8%。"
     assert ct.audit_draft(answer, digest, nodes, facts_only=True).ok
     assert not ct.audit_draft(answer.replace("56.5%", "123.4%"), digest, nodes, facts_only=True).ok
+
+
+def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table():
+    import asyncio
+    import logging
+    from types import SimpleNamespace
+    from gemini_session import GeminiSessionManager
+
+    requests = []
+
+    async def respond(**kwargs):
+        requests.append(kwargs)
+        return SimpleNamespace(output=[], output_text="SB 以 Limp 為主。")
+
+    manager = GeminiSessionManager.__new__(GeminiSessionManager)
+    manager._logger = logging.getLogger("range-coach")
+    manager._openai_coach_client = object()
+    manager._openai_response = respond
+    manager.coach_narrator_model = "test"
+    manager.coach_narrator_reasoning = "medium"
+    manager.coach_narrator_max_output_tokens = 6000
+    context = {
+        "no_hero_hand": True, "hand": {"hero_hand": "AA", "no_hero_hand": True},
+        "hero_spots": [{"street": "preflop"}], "text": "SB Limp: 48.1%",
+    }
+    question = "有效14bb sb 入池範圍策略"
+    asyncio.run(manager.coach_parsed_hand(
+        1, context, hand_description=question, user_text=question,
+        source_instruction="",
+    ))
+    request = requests[0]
+    assert "逐一對照 Hero" not in request["instructions"]
+    assert "代表牌" in request["instructions"]
+    assert "parsed_hand=" not in request["input"]
+    assert request["input"].count("SB Limp: 48.1%") == 1

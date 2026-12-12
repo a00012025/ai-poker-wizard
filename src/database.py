@@ -31,6 +31,14 @@ _REQUIRED_TABLES = [
 ]
 
 
+def _read_hand(raw) -> dict:
+    hand = dict(raw) if isinstance(raw, dict) else json.loads(raw)
+    # Older range queries stored a dummy pair of aces.
+    if hand.get("no_hero_hand"):
+        hand["hero_hand"] = ""
+    return hand
+
+
 class Database:
     def __init__(self):
         self.pool: asyncpg.Pool | None = None
@@ -525,7 +533,7 @@ class Database:
                 f"%{hand_id_suffix}",
             )
             if row:
-                hand = json.loads(row["hand_data"])
+                hand = _read_hand(row["hand_data"])
                 hand.setdefault("hand_id", row["hand_id"])
                 return hand
 
@@ -543,7 +551,7 @@ class Database:
             )
             if row:
                 raw = row["expected_json"] or row["parsed_json"]
-                hand = raw if isinstance(raw, dict) else json.loads(raw)
+                hand = _read_hand(raw)
                 hand.setdefault("hand_id", row["hand_id"])
                 return hand
         return None
@@ -573,7 +581,7 @@ class Database:
         if not row:
             return None
         raw = row["expected_json"] or row["parsed_json"]
-        hand = raw if isinstance(raw, dict) else json.loads(raw)
+        hand = _read_hand(raw)
         return {"hand": hand, "hand_id": row["hand_id"]}
 
     async def save_snapshot(
