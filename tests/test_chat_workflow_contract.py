@@ -520,6 +520,7 @@ def test_followup_keeps_instructions_compact_with_solver_and_structured_answer()
     assert final["text"]["format"]["strict"] is True
     # Before simplification, a single planner + answer pair sent 3,500+ characters.
     assert len(planner["instructions"]) + len(final["instructions"]) <= 700
+    assert "c=☘️、d=🔷、h=♥️、s=♠️" in final["instructions"]
 
 
 def test_planner_can_chain_two_distinct_tool_rounds():

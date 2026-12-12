@@ -13,6 +13,11 @@ import re
 # to distinguish at the compact sizes used by reports. Shamrock and large blue
 # diamond preserve the familiar silhouettes while adding redundant colour.
 SUIT_EMOJI = {"c": "☘️", "d": "🔷", "h": "♥️", "s": "♠️"}
+CARD_DISPLAY_RULE = (
+    "回覆中具體手牌與公牌的花色使用 " + "、".join(
+        f"{code}={symbol}" for code, symbol in SUIT_EMOJI.items()
+    ) + "。工具參數維持原始牌碼，AKs 等牌類記法不變。"
+)
 _CARD_RE = re.compile(r"(?<![A-Za-z0-9])([2-9TJQKA])([cdhs])(?![A-Za-z0-9])", re.IGNORECASE)
 _CONCAT_CARDS_RE = re.compile(r"^(?:[2-9TJQKA][cdhs])+$", re.IGNORECASE)
 

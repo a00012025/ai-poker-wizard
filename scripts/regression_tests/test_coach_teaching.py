@@ -2272,6 +2272,7 @@ def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
         async def create(self, **kwargs):
             assert_eq(kwargs["model"], "gpt-5.6-terra")
             assert len(kwargs["instructions"]) < 800
+            assert "c=☘️、d=🔷、h=♥️、s=♠️" in kwargs["instructions"]
             details = py_types.SimpleNamespace(reasoning_tokens=7)
             usage = py_types.SimpleNamespace(
                 input_tokens=100,
