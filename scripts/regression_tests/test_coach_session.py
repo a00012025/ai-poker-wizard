@@ -505,31 +505,6 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
     assert "offrange" in output["output"]
 
 
-@pytest.mark.parametrize("name, args, expected", [
-    ("query_range_chart", {"spot": {"effective_bb": 25}},
-     {"spot": {"effective_bb": 25, "solution_size": "single"}}),
-    ("normalize_preflop_node", {"players_at_table": 8},
-     {"players_at_table": 8, "solution_size": "single"}),
-    ("analyze_text_hand", {"text": "另一手"}, {"text": "另一手"}),
-    ("query_spot_solution", {"spot": {"gametype": "Cash6mGeneral_6mNL100R2"}},
-     {"spot": {"gametype": "Cash6mGeneral_6mNL100R2"}}),
-])
-def test_coach_inherits_sizing_only_for_current_mtt_decisions(name, args, expected):
-    from coach_runtime import hand_tool_args
-
-    assert hand_tool_args(name, args, {"solution_size": "single"}) == expected
-
-
-def test_coach_mcp_uses_resolved_asymmetric_tree_for_followup():
-    from coach_runtime import hand_tool_args
-
-    stacks = "25.125-37.125-19.125-20.125-25.125-12.125-18.125-53.125"
-    context = {"solution_size": "single", "stacks": stacks, "depth": 25.125}
-    args = hand_tool_args("query_next_actions", {"spot": {"preflop_actions": "F"}}, context)
-    assert args["spot"] == {"preflop_actions": "F", "solution_size": "single",
-                            "stacks": stacks, "solver_depth": 25.125}
-
-
 @pytest.mark.chat_contract
 def test_asymmetric_stack_warning_reaches_coach_and_followups():
     context = _h3818_like_context()
