@@ -2273,6 +2273,8 @@ def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
             assert_eq(kwargs["model"], "gpt-5.6-terra")
             assert len(kwargs["instructions"]) < 800
             assert "c=☘️、d=🔷、h=♥️、s=♠️" in kwargs["instructions"]
+            assert "禁止表格" in kwargs["instructions"]
+            assert "避免重述牌局、重複結論" in kwargs["instructions"]
             details = py_types.SimpleNamespace(reasoning_tokens=7)
             usage = py_types.SimpleNamespace(
                 input_tokens=100,
