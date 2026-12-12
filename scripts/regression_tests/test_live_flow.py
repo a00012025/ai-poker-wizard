@@ -148,110 +148,32 @@ def test_live_batch_owner_credentials_and_persistence(live_bot, monkeypatch, suc
     live_flow.set_session_message.assert_awaited_once_with(ANY, 77, 102)
 
 
-def test_live_split_batch():
-    """Shorthand batches split on lines starting with 'Eff' — including the
-    no-space form 'Eff17' (no word boundary between f and 1)."""
-    from live_flow import split_batch
-    text = ("Eff 50bb u+1 open hero bb Qd7d call\nJd5d5h x x\n2s b3 c\n\n"
-            "Eff17 Hero co raise QhQd bb call\nAh9h5d x b1.5 c\n\n"
-            "eff 20bb Hero +1 open AcQh bb call\nAd7dKs x b1.5 call")
-    blocks = split_batch(text)
-    assert len(blocks) == 3
-    assert blocks[0].startswith("Eff 50bb") and blocks[0].endswith("2s b3 c")
-    assert blocks[1].startswith("Eff17")
-    assert blocks[2].startswith("eff 20bb")
+@pytest.mark.parametrize("blocks", [
+    ["Eff 50bb u+1 open hero bb Qd7d call\nJd5d5h x x\n2s b3 c",
+     "Eff17 Hero co raise QhQd bb call\nAh9h5d x b1.5 c",
+     "eff 20bb Hero +1 open AcQh bb call\nAd7dKs x b1.5 call"],
+    ["有效 40bb hero co open KK bb call\nKc2c6h x x", "有效25bb hero sb 3b AA"],
+    ["Eff 21bb\nUTG call sb call hero bb raise AsJh to 3bb utg call sb fold\n5c9cTs b2 call\n9d x b4 fold",
+     "Eff 11bb btn open hero bb call T9o\nTT8 rainbow x x"],
+    ["Eff 21bb", "Eff 11bb btn open hero bb call T9o"],
+    ["Icm 30% avg 25bb hero has 28bb hj open ATo btn has 14bb all in hero call",
+     "Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call"],
+], ids=["compact", "chinese", "stack-continuation", "new-stack", "distinct-icm"])
+def test_live_split_preserves_stack_and_street_boundaries(blocks):
+    assert live_flow.split_batch("\n".join(blocks)) == blocks
 
 
-def test_live_split_batch_header_variants():
-    """A new hand also starts on 'Hero …' / a seat ('UTG …', '+1 …'), not just
-    'Eff' — and result/annotation lines ('Hero wins', 'lose to TT', '7/3') are
-    dropped, never swallowed as a fake street. Streets always lead with a board
-    card so they stay attached."""
-    from live_flow import split_batch, _is_noise, _is_header
-    text = (
-        "Eff 15bb utg raise hero btn call ajo\n"      # hand: Eff header
-        "Hero co all in aqo 16bb\n"                    # hand: Hero header (was a fake street)
-        "UTG 10bb fold K9s\n"                          # hand: seat header
-        "Utg8 10bb hero all in a3s\n"                  # hand: live note UTG+N shorthand
-        "16bb u8 fold qjo\n"                           # hand: stack-first shorthand
-        "+1 open hero co has 10bb fold A6s\n"          # hand: +1 header
-        "7/3\n"                                         # noise: no letters
-        "Hero lj all in A6o 10bb\n"                    # hand
-        "Eff 30bb Lj raise hj call hero bb call 6s5d\n"  # hand w/ streets
-        "6c4c3 x lj bet 4bb hero raise 9bb lj call\n"  # street (board-led)
-        "Ad pot 25bb, x lj bet 10bb hero call\n"       # street (board-led, has 'bb')
-        "Jh x x\n"
-        "Hero wins\n"                                   # result: dropped
-        "Wins Q2\n"                                      # result: dropped even with shown hand
-        "Icm 25% lj 22bb fold k4s\n"                    # hand: ICM header
-        "Hero 50bb Lj open 44 bb call\n"               # NEXT hand (Hero header)
-        "4hQh2 bet 2.5 bb raise 8bb hero call")        # street
-    blocks = split_batch(text)
-    firsts = [b.splitlines()[0] for b in blocks]
-    assert len(blocks) == 10
-    assert firsts[1].startswith("Hero co all in")
-    assert firsts[2].startswith("UTG 10bb")
-    assert firsts[3].startswith("Utg8 10bb")
-    assert firsts[4].startswith("16bb u8")
-    assert firsts[5].startswith("+1 open")
-    assert firsts[6].startswith("Hero lj all in")
-    # the multi-street hand keeps its 4 board-led streets, drops the result line
-    multi = blocks[7]
-    assert len(multi.splitlines()) == 4
-    assert "Hero wins" not in multi and "7/3" not in multi
-    assert blocks[8].startswith("Icm 25%")
-    assert blocks[9].startswith("Hero 50bb")
-    # predicate units
-    assert _is_noise("7/3") and _is_noise("Hero wins") and _is_noise("Wins Q2") and _is_noise("lose to TT")
-    assert _is_noise("> Should double barrel small") and _is_noise("### TMT 前哨 Day 2")
-    assert not _is_noise("Hero lj all in A6o 10bb")
-    assert _is_header("Hero co all in aqo 16bb") and _is_header("+1 open ...")
-    assert _is_header("Icm 25% lj 22bb fold k4s")
-    assert _is_header("Utg8 10bb hero all in a3s") and _is_header("16bb u8 fold qjo")
-    assert not _is_header("Ad pot 25bb, x lj bet 10bb hero call")  # board-led street
-    # Chinese "有效" effective-stack header, spaced and glued
-    assert _is_header("有效 40bb hero co open KK") and _is_header("有效40bb hero co open KK")
-    zh = split_batch("有效 40bb hero co open KK bb call\nKc2c6h x x\n有效25bb hero sb 3b AA")
-    assert len(zh) == 2
-    assert zh[1].startswith("有效25bb")
-
-
-def test_live_split_batch_bare_eff_header_continues_to_seat_line():
-    """Regression for live batch: a stack-only line (``Eff 21bb``) is not a
-    complete hand.  The following seat-led preflop line belongs to it, even
-    though seat-led lines normally start new hands."""
-    from live_flow import split_batch
-    text = ("Eff 21bb\n"
-            "UTG call sb call hero bb raise AsJh to 3bb utg call sb fold\n"
-            "5c9cTs b2 call\n"
-            "9d x b4 fold\n"
-            "Eff 11bb btn open hero bb call T9o\n"
-            "TT8 rainbow x x")
-    blocks = split_batch(text)
-    assert len(blocks) == 2
-    assert blocks[0].startswith("Eff 21bb\nUTG call")
-    assert "5c9cTs" in blocks[0]
-    assert blocks[1].startswith("Eff 11bb")
-    # But a real stack-led next hand after a bare/incomplete header still
-    # starts a new hand; only seat/hero-led continuations are merged.
-    blocks2 = split_batch("Eff 21bb\nEff 11bb btn open hero bb call T9o")
-    assert len(blocks2) == 2
-    assert blocks2[0] == "Eff 21bb"
-    assert blocks2[1].startswith("Eff 11bb")
-
-
-def test_live_split_batch_keeps_each_explicit_icm_hand_separate():
-    """Multiple live ICM rows retain their own phase/average/stack context."""
-    from live_flow import split_batch
-
-    text = (
-        "Icm 30% avg 25bb hero has 28bb hj open ATo btn has 14bb all in hero call\n"
-        "Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call"
-    )
-    blocks = split_batch(text)
-    assert len(blocks) == 2
-    assert "avg 25bb" in blocks[0]
-    assert "avg 18bb" in blocks[1]
+def test_live_split_discards_annotations_without_splitting_streets():
+    blocks = [
+        "Eff 15bb utg raise hero btn call ajo", "Hero co all in aqo 16bb",
+        "UTG 10bb fold K9s", "Utg8 10bb hero all in a3s", "16bb u8 fold qjo",
+        "+1 open hero co has 10bb fold A6s", "Hero lj all in A6o 10bb",
+        "Eff 30bb Lj raise hj call hero bb call 6s5d\n6c4c3 x lj bet 4bb hero raise 9bb lj call"
+        "\nAd pot 25bb, x lj bet 10bb hero call\nJh x x",
+        "Icm 25% lj 22bb fold k4s", "Hero 50bb Lj open 44 bb call\n4hQh2 bet 2.5 bb raise 8bb hero call",
+    ]
+    notes = ["7/3", "Hero wins", "Wins Q2", "lose to TT", "> Should double barrel small", "### TMT 前哨 Day 2"]
+    assert live_flow.split_batch("\n".join(blocks[:8] + notes + blocks[8:])) == blocks
 
 
 @pytest.mark.integration
@@ -778,7 +700,7 @@ def test_live_openai_tokenizer_preserves_replay_and_uses_high_reasoning(monkeypa
 @pytest.mark.integration
 def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
     """Prose must not be shortcut into a fabricated BTN first-in node."""
-    from live_flow import parse_block, parse_simple_preflop_block
+    from live_flow import parse_block
     from hand_validator import validate_hand
 
     raw = ("有效籌碼 40bb 我在 btn 面對co open 拿 TT raise 到 6bb "
@@ -795,7 +717,7 @@ def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
         ], "streets": [],
     })
 
-    assert parse_simple_preflop_block(raw) is None
+    assert live_flow.parse_simple_preflop_block(raw) is None
     hand = parse_block(raw, client=client)
     client.responses.parse.assert_called_once()
     assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F-R15-AI40"
@@ -1261,11 +1183,8 @@ def test_live_token_replay_refuses_missing_metadata_and_actor_conflicts():
                             {"actor": "HERO", "action": "call"}],
         "streets": [],
     }
-    try:
+    with pytest.raises(LiveReplayError, match="effective_bb"):
         replay_live_action_tokens("Btn raise hero bb call Q9o", missing)
-        assert False, "missing effective stack must refuse"
-    except LiveReplayError as exc:
-        assert "effective_bb" in str(exc)
 
     conflict = {
         "effective_bb": 50, "hero_position": "LJ", "hero_hand": "44",
@@ -1276,13 +1195,10 @@ def test_live_token_replay_refuses_missing_metadata_and_actor_conflicts():
             {"actor": "BB", "action": "raise", "size_bb": 8},
             {"actor": "HERO", "action": "call"}]}],
     }
-    try:
+    with pytest.raises(LiveReplayError, match="expected"):
         replay_live_action_tokens(
             "Hero 50bb Lj open 44 bb call\n"
             "4hQh2c bet 2.5 bb raise 8bb hero call", conflict)
-        assert False, "same actor cannot bet and immediately raise"
-    except LiveReplayError as exc:
-        assert "expected" in str(exc)
 
 
 def test_live_token_replay_completes_forced_hu_call_before_flop():
@@ -1502,16 +1418,20 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     assert [hand["hand_id"] for hand in result["hands"]] == [hand["hand_id"] for hand in sequential["hands"]]
 
 
-def test_live_simple_preflop_fallback_parses_terse_fold_row():
-    """Single-line live rows like 'Co 15.5bb fold a5o' do not need LLM
-    inference; parse them deterministically if Gemini abstains/fails."""
-    from live_flow import parse_simple_preflop_block
-    hand = parse_simple_preflop_block("Co 15.5bb fold a5o")
-    assert hand is not None
-    assert hand["hero_position"] == "CO"
-    assert hand["effective_bb"] == 15.5
-    assert hand["hero_hand"] == "A5o"
-    assert hand["preflop_actions"] == "F-F-F-F-F-F-F-F"
+@pytest.mark.integration
+@pytest.mark.parametrize("raw,position,depth,cards,line", [
+    ("Co 15.5bb fold a5o", "CO", 15.5, "A5o", "F-F-F-F-F-F-F-F"),
+    ("Eff 14bb Hj raise hero co all in 55 hj fold", "CO", 14, "55", "F-F-F-R2-AI14-F-F-F-F"),
+    ("Eff 5 bb Lj all in hero bb fold q7o", "BB", 5, "Q7o", "F-F-AI5-F-F-F-F-F"),
+    ("Eff 5bb Lj raise 2 hero BB fold q7o", "BB", 5, "Q7o", "F-F-R2-F-F-F-F-F"),
+])
+def test_stack_unit_and_hole_cards_are_not_actions(raw, position, depth, cards, line):
+    from hand_validator import validate_hand
+
+    hand = live_flow.parse_simple_preflop_block(raw)
+    assert (hand["hero_position"], hand["effective_bb"], hand["hero_hand"]) == (position, depth, cards)
+    assert hand["preflop_actions"] == line
+    assert validate_hand(hand).ok
 
 
 @pytest.mark.integration
@@ -1519,7 +1439,7 @@ def test_live_simple_preflop_fallback_parses_multiaction_allin_row():
     """Regression for failed Hand 5: Gemini returned only six preflop tokens
     for ``hero HJ open / CO 3bet / hero jam``.  The deterministic fallback
     pads skipped seats and appends hero's continuation all-in."""
-    from live_flow import parse_block, parse_simple_preflop_block
+    from live_flow import parse_block
     from hand_validator import validate_hand
 
     hand = parse_block("Eff 25bb hero hj raise qq co raise 6bb hero all in", client=Mock())
@@ -1528,16 +1448,6 @@ def test_live_simple_preflop_fallback_parses_multiaction_allin_row():
     assert hand["hero_hand"] == "QQ"
     assert hand["preflop_actions"] == "F-F-F-R2-R6-F-F-F-AI25"
     assert validate_hand(hand).ok
-
-    # ``all in 55`` means hero has pocket fives, not a 55bb jam.
-    hand2 = parse_simple_preflop_block(
-        "Eff 14bb Hj raise hero co all in 55 hj fold")
-    assert hand2 is not None
-    assert hand2["hero_position"] == "CO"
-    assert hand2["hero_hand"] == "55"
-    assert hand2["preflop_actions"] == "F-F-F-R2-AI14-F-F-F-F"
-    assert validate_hand(hand2).ok
-
 
 @pytest.mark.parametrize('actor', ['hero', 'hefo'])
 @pytest.mark.integration
@@ -1649,31 +1559,6 @@ def test_reported_h5_allin_is_in_mix_without_next_actions(monkeypatch):
     assert 'Hand 1</b> · UTG+1 AKo · 50bb · 3B Pot · ✅' in html
     assert 'preflop 實際動作：RAISE 2bb → All-in 50bb' in html
     assert '此動作不在這手牌的 solver 策略中' not in html
-
-
-@pytest.mark.integration
-def test_live_simple_preflop_spaced_eff_bb_does_not_create_phantom_bb_action():
-    """Regression: the unit in ``Eff 5 bb`` is not a BB actor.
-
-    The phantom actor used to turn LJ shove / hero BB fold into
-    ``BB shove / LJ shove / BB fold``, which queried a nonexistent solver node.
-    """
-    from live_flow import parse_simple_preflop_block
-    from hand_validator import validate_hand
-
-    hand = parse_simple_preflop_block(
-        "Eff 5 bb Lj all in hero bb fold q7o")
-
-    assert hand is not None
-    assert hand["hero_position"] == "BB"
-    assert hand["effective_bb"] == 5.0
-    assert hand["hero_hand"] == "Q7o"
-    assert hand["preflop_actions"] == "F-F-AI5-F-F-F-F-F"
-    assert validate_hand(hand).ok
-
-    actor = parse_simple_preflop_block(
-        "Eff 5bb Lj raise 2 hero BB fold q7o")
-    assert actor["preflop_actions"] == "F-F-R2-F-F-F-F-F"
 
 
 @pytest.mark.integration

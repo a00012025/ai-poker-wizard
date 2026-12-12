@@ -247,11 +247,8 @@ def test_list_only_distill_falls_back_on_multiway_postflop_and_lossy_hand():
         ],
     )
     for row in (multiway, _list_only_row(total_ev_loss=0.01)):
-        try:
+        with pytest.raises(ListOnlyReconstructionError):
             distill_hand_from_list(row)
-            assert False, "expected conservative list-only fallback"
-        except ListOnlyReconstructionError:
-            pass
 
 
 def test_list_only_threshold_requires_solved_exact_zero():
@@ -977,128 +974,41 @@ def _minimal_gtow_list_row(hand_id="known-h1", played_at="2026-07-22T19:35:19Z")
 
 
 @pytest.mark.integration
-def test_sweep_list_rehydrates_known_hand_missing_archive_without_db_duplicate():
-    """A DB-known hand seen again in GTOW list pages must repair its missing raw
-    list archive row, but remain a known hand and not get upserted as new."""
-    import asyncio
+@pytest.mark.parametrize("sweep", ["list", "detail"])
+def test_known_hand_repairs_missing_archive_without_duplicate(tmp_path, monkeypatch, sweep):
     import gzip
-    import json
-    import tempfile
-    from pathlib import Path
-    import ledger_ingest as li
+    from datetime import datetime, timezone
+    import ledger_ingest as ledger
 
     row = _minimal_gtow_list_row()
+    hand_id = row["hand_id"]
+    conn = AsyncMock()
+    conn.transaction = MagicMock()
+    conn.fetch.return_value = [{
+        "gtow_hand_id": hand_id,
+        "played_at": datetime(2026, 7, 22, 11, 35, tzinfo=timezone.utc),
+    }]
+    monkeypatch.setattr(ledger, "RAW", tmp_path)
+    page = Mock(return_value={"items": [row], "total": 1})
+    monkeypatch.setattr(ledger.gapi, "list_hands", page)
 
-    class FakeConn:
-        def __init__(self):
-            self.upserts = 0
+    if sweep == "list":
+        for _ in range(2):
+            assert asyncio.run(ledger.sweep_list(conn, "2026-07-01T00:00:00.000Z")) == (0, 1)
+        conn.executemany.assert_not_awaited()
+    else:
+        page.side_effect = [
+            {"items": [{"hand_id": f"other-{i}"} for i in range(500)], "total": 501},
+            {"items": [row], "total": 501},
+        ]
+        monkeypatch.setattr(ledger, "_fetch_details_concurrent", AsyncMock(return_value={hand_id: None}))
+        assert asyncio.run(ledger.sweep_detail(conn, limit=None)) == (0, 0, 0, 0, 0)
+        assert [call.args[2] for call in page.call_args_list] == [0, 500]
 
-        async def fetch(self, sql):
-            assert "SELECT gtow_hand_id FROM ledger_hands" in sql
-            return [{"gtow_hand_id": row["hand_id"]}]
+    path, _ = ledger.raw_paths(hand_id, row["played_at"])
+    with gzip.open(path, "rt") as archive:
+        assert [json.loads(line)["hand_id"] for line in archive] == [hand_id]
 
-        async def executemany(self, sql, vals):
-            self.upserts += len(vals)
-
-    def fake_list_hands(since_iso, offset=0, limit=None):
-        if offset:
-            return {"items": [], "total": 1}
-        return {"items": [row], "total": 1}
-
-    with tempfile.TemporaryDirectory() as td:
-        orig_raw = li.RAW
-        orig_list_hands = li.gapi.list_hands
-        li.RAW = Path(td) / "gtow_raw"
-        li.gapi.list_hands = fake_list_hands
-        conn = FakeConn()
-        try:
-            first = asyncio.run(li.sweep_list(conn, "2026-07-01T00:00:00.000Z"))
-            second = asyncio.run(li.sweep_list(conn, "2026-07-01T00:00:00.000Z"))
-            lp, _ = li.raw_paths(row["hand_id"], row["played_at"])
-        finally:
-            li.RAW = orig_raw
-            li.gapi.list_hands = orig_list_hands
-
-        with gzip.open(lp, "rt") as f:
-            archived = [json.loads(line) for line in f]
-
-    assert first == (0, 1), "DB-known hand is counted known, not new"
-    assert second == (0, 1), "second sweep remains known"
-    assert conn.upserts == 0, "known-hand archive repair must not insert duplicate DB rows"
-    assert [r["hand_id"] for r in archived] == [row["hand_id"]], "archive row is rehydrated exactly once"
-
-
-@pytest.mark.integration
-def test_sweep_detail_does_not_raw_crash_when_monthly_list_archive_missing():
-    """Detail prep should tolerate a DB-known pending hand whose monthly raw
-    list gzip was lost; the ingest run must not die before detail progress."""
-    import asyncio
-    import tempfile
-    from datetime import datetime, timezone
-    from pathlib import Path
-    import ledger_ingest as li
-
-    class Tx:
-        async def __aenter__(self):
-            return self
-        async def __aexit__(self, *args):
-            return False
-
-    row = _minimal_gtow_list_row(
-        hand_id="archive-lost-h1", played_at="2026-07-22T19:35:19Z")
-
-    class FakeConn:
-        def transaction(self):
-            return Tx()
-
-        async def fetch(self, sql, *args):
-            assert "FROM ledger_hands" in sql
-            return [{
-                "gtow_hand_id": row["hand_id"],
-                "played_at": datetime(2026, 7, 22, 11, 35, tzinfo=timezone.utc),
-            }]
-
-        async def execute(self, *args):
-            return "OK"
-
-        async def executemany(self, *args):
-            return "OK"
-
-    with tempfile.TemporaryDirectory() as td:
-        orig_raw = li.RAW
-        orig_fetch_details = li._fetch_details_concurrent
-        orig_list_hands = li.gapi.list_hands
-        li.RAW = Path(td) / "gtow_raw"
-
-        async def fake_fetch_details(hids, **kwargs):
-            return {hid: None for hid in hids}
-
-        repair_offsets = []
-
-        def fake_list_hands(since, until=None, offset=0, limit=None):
-            repair_offsets.append(offset)
-            if offset == 0:
-                return {"items": [{"hand_id": f"other-{i}"} for i in range(500)],
-                        "total": 501}
-            return {"items": [row], "total": 501}
-
-        li._fetch_details_concurrent = fake_fetch_details
-        li.gapi.list_hands = fake_list_hands
-        try:
-            result = asyncio.run(li.sweep_detail(FakeConn(), limit=None))
-            lp, _ = li.raw_paths(row["hand_id"], row["played_at"])
-            archive_repaired = lp.exists()
-        finally:
-            li.RAW = orig_raw
-            li._fetch_details_concurrent = orig_fetch_details
-            li.gapi.list_hands = orig_list_hands
-
-    assert result == (0, 0, 0, 0, 0), "repaired hand with no detail remains retryable without crashing"
-    assert archive_repaired, "missing raw list archive is repaired from GTOW list"
-    assert repair_offsets == [0, 500], "targeted archive repair paginates when the hand is not on page one"
-
-
-# ── Phase 1 Ledger: session clustering ──
 
 def test_session_concurrency_sliding_window_matches_naive_semantics():
     from datetime import datetime, timedelta, timezone
@@ -1438,36 +1348,25 @@ def test_weekly_scorecard_does_not_duplicate_unprescribed_ev_nodes():
 def test_build_drill_url_pins_position():
     """Precise drill URL pins fh_hero/fh_opponent/fh_rel_positions/fh_actions
     (params verified live 2026-07-09; see skill gtow-trainer-drill)."""
-    from gtow_trainer_url import build_drill_url, SpotNotSupportedError
+    from gtow_trainer_url import build_drill_url
     # preflop vsOpen: exact hero + opener category positions
     u = build_drill_url("vsOpen", "preflop", 20, ["BTN"], opponent_positions=["UTG", "UTG+1"])
     assert "fh_actions=vsSRP" in u
     assert "fh_hero=BTN" in u
     assert "fh_opponent=UTG%2CUTG%2B1" in u
     assert "fh_start_spot=preflop" in u
-    # postflop action-line links require exact source-hand custom spots; a
-    # coarse pot-family shortcut is intentionally rejected.
-    try:
-        build_drill_url("flop", "flop", 30, ["BB"],
-                        opponent_positions=["SB"], rel_position="IP", pot_type="SRP")
-        assert False, "coarse postflop link must not be emitted"
-    except SpotNotSupportedError:
-        pass
-    # GTOW exposes raise+call as its own standard preflop enum.
     squeeze = build_drill_url("vsRaiseCall", "preflop", 20, ["BB"])
     assert "fh_actions=possibleSqueeze" in squeeze
-    # cold-facing 4bet has no GTOW shortcut and requires a source hand.
-    try:
-        build_drill_url("vsCold4bet", "preflop", 20, ["BB"])
-        assert False, "vsCold4bet must not alias a different shortcut"
-    except SpotNotSupportedError:
-        pass
-    # unmapped category raises
-    try:
-        build_drill_url("bogus", "preflop", 20, ["BTN"])
-        assert False, "should have raised"
-    except SpotNotSupportedError:
-        pass
+
+
+@pytest.mark.parametrize("category,street", [
+    ("flop", "flop"), ("vsCold4bet", "preflop"), ("bogus", "preflop"),
+])
+def test_no_approximate_shortcut_for_unsupported_drills(category, street):
+    from gtow_trainer_url import build_drill_url, SpotNotSupportedError
+    with pytest.raises(SpotNotSupportedError):
+        build_drill_url(category, street, 30, ["BB"], opponent_positions=["SB"],
+                        rel_position="IP", pot_type="SRP")
 
 
 @pytest.mark.integration

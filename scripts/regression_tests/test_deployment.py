@@ -1,74 +1,34 @@
-"""Deployment and local CLI integration regressions."""
+"""Exercise the actual Supabase shim resolver before a deployment."""
 
 import os
 import subprocess
-import tempfile
-from pathlib import Path
-
-from .harness import SCRIPTS_DIR
-
 
 import pytest
+
+from .harness import SCRIPTS_DIR
 
 pytestmark = pytest.mark.integration
 
 
-def test_deploy_resolves_supabase_shim_companion_and_rejects_version_drift():
-    """Deploys must not depend on a manually exported Supabase binary path.
+@pytest.mark.parametrize("companion,expected", [
+    ("2.109.1", None), ("2.108.0", "版本不一致"), (None, "找不到 supabase-go"),
+])
+def test_supabase_shim_requires_matching_companion(tmp_path, companion, expected):
+    shim = tmp_path / ".local/bin/supabase"
+    binary = tmp_path / ".local/share/supabase/supabase-go"
+    for path, version in [(shim, "2.109.1"), (binary, companion)]:
+        if version:
+            path.parent.mkdir(parents=True)
+            path.write_text(f"#!/bin/sh\n# supabase/legacy/LegacyGoProxy\necho {version}\n")
+            path.chmod(0o755)
 
-    Regression for the 2026-07-13 production deploy: the `supabase` shim was
-    installed in ~/.local/bin while `supabase-go` lived in
-    ~/.local/share/supabase, so `supabase db push` stopped before deployment.
-    """
-    helper = SCRIPTS_DIR / "supabase_cli.sh"
-    with tempfile.TemporaryDirectory() as td:
-        root = Path(td)
-        bin_dir = root / "bin"
-        shared_dir = root / "home" / ".local" / "share" / "supabase"
-        bin_dir.mkdir(parents=True)
-        shared_dir.mkdir(parents=True)
-
-        shim = bin_dir / "supabase"
-        go = shared_dir / "supabase-go"
-        shim.write_text("#!/bin/sh\necho 2.109.1\n")
-        go.write_text("#!/bin/sh\necho 2.109.1\n")
-        shim.chmod(0o755)
-        go.chmod(0o755)
-
-        env = {
-            **os.environ,
-            "HOME": str(root / "home"),
-            "PATH": f"{bin_dir}:/usr/bin:/bin",
-        }
-        env.pop("SUPABASE_GO_BINARY", None)
-        command = (
-            f'source "{helper}"; configure_supabase_cli || exit $?; '
-            'printf "%s" "$SUPABASE_GO_BINARY"'
-        )
-        ok = subprocess.run(
-            ["bash", "-c", command], env=env, text=True,
-            capture_output=True, check=False,
-        )
-        assert ok.returncode == 0, ok.stderr
-        assert ok.stdout == str(go), "shared fallback must be exported"
-
-        go.write_text("#!/bin/sh\necho 2.108.0\n")
-        mismatch = subprocess.run(
-            ["bash", "-c", command], env=env, text=True,
-            capture_output=True, check=False,
-        )
-        assert mismatch.returncode != 0, "version drift must fail closed"
-        assert "版本不一致" in mismatch.stderr
-
-        go.unlink()
-        shim.write_text(
-            "#!/bin/sh\n"
-            "# supabase/legacy/LegacyGoProxy\n"
-            "echo 2.109.1\n"
-        )
-        missing = subprocess.run(
-            ["bash", "-c", command], env=env, text=True,
-            capture_output=True, check=False,
-        )
-        assert missing.returncode != 0, "a companion-less shim must fail before deploy"
-        assert "找不到 supabase-go" in missing.stderr
+    env = {**os.environ, "HOME": str(tmp_path), "PATH": f"{shim.parent}:/usr/bin:/bin"}
+    env.pop("SUPABASE_GO_BINARY", None)
+    command = 'source "$1" && configure_supabase_cli && printf "%s" "$SUPABASE_GO_BINARY"'
+    run = subprocess.run(["bash", "-c", command, "test", SCRIPTS_DIR / "supabase_cli.sh"],
+                         env=env, text=True, capture_output=True)
+    if expected:
+        assert run.returncode != 0 and expected in run.stderr
+    else:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout == str(binary)

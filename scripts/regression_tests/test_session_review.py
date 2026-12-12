@@ -99,85 +99,43 @@ def test_session_review_action_line_shows_recommended_action():
     assert sr.action_line("R2.5", "C") == "Raise→應Call"
 
 
-@pytest.mark.integration
-def test_session_review_postflop_bet_not_raise_with_size():
-    detail = {
-        "game_analysis": {"game_points": [
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "solved_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "HJ", "code": "R1.8", "display_name": "BET",
-                                  "betsize_by_pot": "0.333"},
-             "solved_game_action": {"position": "HJ", "code": "R1.8", "display_name": "BET",
-                                    "betsize_by_pot": "0.333"},
-             "analysis_solved": {"available_actions": [
-                 {"selected": True, "action": {"position": "HJ", "code": "R1.8",
-                                               "display_name": "BET", "betsize_by_pot": "0.333"},
-                  "correctness": "WRONG_MOVE", "ev": "1"},
-                 {"selected": False, "action": {"position": "HJ", "code": "X",
-                                                "display_name": "CHECK"},
-                  "correctness": "BEST_MOVE", "ev": "2"},
-             ]}},
-        ]}
-    }
-    old_loader = sr._load_detail
-    try:
-        sr._load_detail = lambda _p: detail
-        ctx = sr.decision_action_context({
-            "raw_path": "unused", "street": "flop", "decision_idx": 0,
-            "hero_pos": "HJ", "boards": "Qs9s8c"})
-    finally:
-        sr._load_detail = old_loader
-    assert "Flop Q♠️9♠️8☘️: BB Check" in ctx["street_line"]
-    assert ctx["action_line"] == "Bet 33%→應Check"
+def _point(position, code, label, street="FLOP", **size):
+    action = {"position": position, "code": code, "display_name": label, **size}
+    return {"real_game": {"current_street": {"type": street}},
+            "real_game_action": action, "solved_game_action": action,
+            "analysis_solved": {"available_actions": []}}
 
 
 @pytest.mark.integration
-def test_session_review_turn_first_to_act_keeps_turn_card_and_action_line():
-    detail = {
-        "game_analysis": {"game_points": [
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "solved_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "LP", "code": "R1.1", "display_name": "BET",
-                                  "betsize_by_pot": "0.333"},
-             "solved_game_action": {"position": "LP", "code": "R1.1", "display_name": "BET",
-                                    "betsize_by_pot": "0.333"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "FLOP"}},
-             "real_game_action": {"position": "BB", "code": "C", "display_name": "CALL"},
-             "solved_game_action": {"position": "BB", "code": "C", "display_name": "CALL"},
-             "analysis_solved": {"available_actions": []}},
-            {"real_game": {"current_street": {"type": "TURN"}},
-             "real_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "solved_game_action": {"position": "BB", "code": "X", "display_name": "CHECK"},
-             "analysis_solved": {"available_actions": [
-                 {"selected": True, "action": {"position": "BB", "code": "R2.5",
-                                               "display_name": "RAISE"},
-                  "correctness": "WRONG_MOVE", "ev": "1"},
-                 {"selected": False, "action": {"position": "BB", "code": "X",
-                                                "display_name": "CHECK"},
-                  "correctness": "BEST_MOVE", "ev": "2"},
-             ]}},
-        ]}
-    }
-    old_loader = sr._load_detail
-    try:
-        sr._load_detail = lambda _p: detail
-        ctx = sr.decision_action_context({
-            "raw_path": "unused", "street": "turn", "decision_idx": 0,
-            "hero_pos": "BB", "boards": "6s5d4h5h"})
-    finally:
-        sr._load_detail = old_loader
-    assert ctx["street_lines"] == [
-        "Flop 6♠️5🔷4♥️: Hero Check, LP Bet 33%, Hero Call",
-        "Turn 5♥️: Hero 首動",
+@pytest.mark.parametrize("street,hero,boards,expected", [
+    ("flop", "HJ", "Qs9s8c", "Bet 33%→應Check"),
+    ("turn", "BB", "6s5d4h5h", "Raise→應Check"),
+])
+def test_decision_context_distinguishes_bet_from_raise(monkeypatch, street, hero, boards, expected):
+    points = [_point("BB", "X", "CHECK")]
+    if street == "flop":
+        points.append(_point("HJ", "R1.8", "BET", betsize_by_pot="0.333"))
+        taken = points[-1]["real_game_action"]
+    else:
+        points.extend([_point("LP", "R1.1", "BET", betsize_by_pot="0.333"),
+                       _point("BB", "C", "CALL"), _point("BB", "X", "CHECK", "TURN")])
+        taken = {"position": hero, "code": "R2.5", "display_name": "RAISE"}
+    points[-1]["analysis_solved"]["available_actions"] = [
+        {"selected": True, "action": taken, "correctness": "WRONG_MOVE", "ev": "1"},
+        {"selected": False, "action": {"position": hero, "code": "X", "display_name": "CHECK"},
+         "correctness": "BEST_MOVE", "ev": "2"},
     ]
-    assert ctx["action_line"] == "Raise→應Check"
+    monkeypatch.setattr(sr, "_load_detail", lambda _: {"game_analysis": {"game_points": points}})
+    ctx = sr.decision_action_context({"raw_path": "unused", "street": street, "decision_idx": 0,
+                                      "hero_pos": hero, "boards": boards})
+    assert ctx["action_line"] == expected
+    if street == "flop":
+        assert "Flop Q♠️9♠️8☘️: BB Check" in ctx["street_line"]
+    else:
+        assert ctx["street_lines"] == [
+            "Flop 6♠️5🔷4♥️: Hero Check, LP Bet 33%, Hero Call",
+            "Turn 5♥️: Hero 首動",
+        ]
 
 
 @pytest.mark.integration

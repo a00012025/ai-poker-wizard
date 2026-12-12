@@ -839,12 +839,8 @@ def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
             {"position": "BB", "action": "C", "size": 2.0},
         ]}],
     }
-    try:
+    with pytest.raises(EffectiveStackUnknownError):
         _resolve_missing_effective_bb(hand)
-    except EffectiveStackUnknownError:
-        pass
-    else:
-        assert False, "missing postflop depth silently fell back to open_size * 10"
 
     from analyze_hand import analyze_hand_full
     blocked = analyze_hand_full({
