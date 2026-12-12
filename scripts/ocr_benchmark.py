@@ -25,22 +25,24 @@ Usage:
       --out data/benchmark --limit 200 --concurrency 4
 """
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import asyncio
 import json
-import sys
-from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from ocr.comparison import compare
+from src.ocr.comparison import compare
 
 
 async def _parse(image_bytes: bytes):
-    from poker_session import PokerSession
+    from src.poker_session import PokerSession
     sess = PokerSession(db=None)
     acc = {}
     hand = await sess._parse_hand_from_image(

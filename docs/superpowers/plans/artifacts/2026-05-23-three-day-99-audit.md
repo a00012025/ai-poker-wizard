@@ -6,4 +6,4 @@
 - 翻前檢查重複全下、跟注後異常全下及多餘反應列。Hero 手牌另看單卡信心。
 - 用可泛化的特徵決定是否放行。調整時同時檢查應攔截與應保留的案例，避免靠全面拒答提高精確率。
 
-規則與正反例見 `scripts/ocr/confidence_gate.py` 和 `tests/ocr/test_confidence_gate.py`。另見[校準實驗](2026-05-23-three-day-99-handoff.md)。
+規則與正反例見 `src/ocr/confidence_gate.py` 和 `tests/ocr/test_confidence_gate.py`。另見[校準實驗](2026-05-23-three-day-99-handoff.md)。

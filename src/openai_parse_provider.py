@@ -1,16 +1,15 @@
 """OpenAI adapter for text and image hand extraction."""
 
+import asyncio
 import base64
+import json
+import re
 
 
 class OpenAIParseProvider:
     """Keep provider request shapes outside the deterministic parse logic."""
 
-    def __init__(self, client=None):
-        if client is None:
-            from openai import AsyncOpenAI
-
-            client = AsyncOpenAI()
+    def __init__(self, client):
         self.client = client
 
     async def generate_text(
@@ -54,3 +53,48 @@ def is_retryable_provider_error(error: Exception) -> bool:
         isinstance(error, APIStatusError)
         and error.status_code in (429, 500, 502, 503, 504)
     )
+
+
+def accumulate_usage(acc: dict, response):
+    """Record each API call, even if the provider omits usage."""
+    usage = getattr(response, "usage", None)
+    input_detail = getattr(usage, "input_tokens_details", None)
+    output_detail = getattr(usage, "output_tokens_details", None)
+    for key, value in (
+        ("prompt_tokens", getattr(usage, "input_tokens", 0)),
+        ("completion_tokens", getattr(usage, "output_tokens", 0)),
+        ("cached_tokens", getattr(input_detail, "cached_tokens", 0)),
+        ("thinking_tokens", getattr(output_detail, "reasoning_tokens", 0)),
+        ("total_tokens", getattr(usage, "total_tokens", 0)),
+        ("api_calls", 1),
+    ):
+        acc[key] = acc.get(key, 0) + (value or 0)
+
+
+async def read_image_json(generate_image, image, mime, prompt, *, logger, usage_acc=None, timeout=300, attempts=3):
+    for attempt in range(attempts):
+        try:
+            response = await asyncio.wait_for(
+                generate_image(image, mime, prompt),
+                timeout=timeout,
+            )
+            break
+        except Exception as exc:
+            if attempt + 1 == attempts or not is_retryable_provider_error(exc):
+                raise
+            logger.warning("Retrying image parse: %s", exc)
+            await asyncio.sleep(2**attempt)
+    if usage_acc is not None:
+        accumulate_usage(usage_acc, response)
+    return response_json(response, logger)
+
+
+def response_json(response, logger) -> dict:
+    text = response.output_text or ""
+    match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
+    try:
+        result = json.loads(match.group(1) if match else text)
+        return result if isinstance(result, dict) else {}
+    except json.JSONDecodeError as exc:
+        logger.warning("Invalid parser JSON: %s", exc)
+        return {}

@@ -78,17 +78,16 @@ class Database:
 
     async def check_tables(self):
         """Verify required tables exist. Schema is managed by Supabase CLI migrations."""
-        async with self.pool.acquire() as conn:
-            for table in _REQUIRED_TABLES:
-                exists = await conn.fetchval(
-                    "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = $1)",
-                    table,
+        rows = await self.pool.fetch(
+            "SELECT table_name FROM information_schema.tables WHERE table_name = ANY($1::text[])",
+            _REQUIRED_TABLES,
+        )
+        available = {row["table_name"] for row in rows}
+        for table in _REQUIRED_TABLES:
+            if table not in available:
+                raise RuntimeError(
+                    f"Table '{table}' not found. Run: supabase db push --db-url $SUPABASE_CONN"
                 )
-                if not exists:
-                    raise RuntimeError(
-                        f"Table '{table}' not found. "
-                        f"Run: supabase db push --db-url $SUPABASE_CONN"
-                    )
         logger.info("Database tables verified")
 
     async def save_hands(

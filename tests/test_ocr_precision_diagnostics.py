@@ -93,7 +93,7 @@ def test_ocr_precision_production_bucket(tmp_path):
 
 
 def test_all_in_alias_is_not_scored_as_a_raise():
-    from ocr_precision import compare
+    from scripts.ocr_precision import compare
 
     fields = compare({"preflop_actions": "F-RAI-C"}, {"preflop_actions": "F-AI-C"})
     assert fields["preflop_sized"] and fields["preflop_types"]

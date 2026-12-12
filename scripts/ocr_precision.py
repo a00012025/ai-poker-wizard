@@ -17,24 +17,27 @@ Usage:
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import json
 import multiprocessing as mp
 import os
-import sys
 import time
 import traceback
 from collections import Counter
-from pathlib import Path
 
 
-from ocr.calibration import (  # noqa: E402
+from src.ocr.calibration import (  # noqa: E402
     expected_calibration_error,
     precision_coverage_curve,
     reliability_bins,
 )
 
-from ocr.comparison import _streets, compare as compare_hand
+from src.ocr.comparison import _streets, compare as compare_hand
 
 
 def compare(parsed, gt):
@@ -133,7 +136,7 @@ def _run_one(img_path_str: str) -> dict:
     if gt is None:
         return {"hand_id": hand_id, "skipped": True}
     # Import inside worker so each process owns its own CNN / EasyOCR.
-    from ocr.n8_parser import parse_n8_screenshot
+    from src.ocr.n8_parser import parse_n8_screenshot
     t0 = time.time()
     try:
         result = parse_n8_screenshot(p.read_bytes())

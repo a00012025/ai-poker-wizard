@@ -14,16 +14,19 @@ Image mode (screenshot analysis):
 
 Environment: requires OPENAI_API_KEY (and valid GTO Wizard token).
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import asyncio
 import os
-import sys
 import time
 
 from dotenv import load_dotenv
 load_dotenv()
 
 # Allow imports from project
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from src.poker_session import PokerSession
 
@@ -136,7 +139,7 @@ async def run_message(session: PokerSession, chat_id: int, text: str,
 
 
 if __name__ == "__main__":
-    from gto_owner_token import bootstrap_owner_db_token
+    from src.gtow.owner_token import bootstrap_owner_db_token
     if not bootstrap_owner_db_token():
         raise SystemExit("ERROR: owner DB GTO token unavailable")
     asyncio.run(main())

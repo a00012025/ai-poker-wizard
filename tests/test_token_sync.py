@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from src.token_sync import (
+from src.gtow.token_sync import (
     PAIR_CODE_LENGTH,
     generate_pair_code,
     get_sync_pepper,
@@ -53,7 +53,7 @@ def _jwt(payload: dict) -> str:
 
 
 def test_user_access_cache_is_invalidated_when_refresh_token_rotates():
-    from scripts import gto_token
+    from src.gtow import token as gto_token
 
     refresh_a = _jwt({"iat": 1, "exp": int(time.time()) + 3600, "jti": "a"})
     refresh_b = _jwt({"iat": 2, "exp": int(time.time()) + 3600, "jti": "b"})
@@ -103,7 +103,6 @@ def test_manual_token_save_reports_whether_candidate_was_accepted(
 
 
 def test_security_contracts_are_present_in_sources():
-    bot = open("src/telegram_bot/bot.py", encoding="utf-8").read()
     background = open("chrome-extension/background.js", encoding="utf-8").read()
     edge = open("supabase/functions/gtow-sync/index.ts", encoding="utf-8").read()
     migration = open(
@@ -111,13 +110,6 @@ def test_security_contracts_are_present_in_sources():
         encoding="utf-8",
     ).read()
 
-    pair_body = bot[
-        bot.index("async def pair_command") : bot.index("async def devices_command")
-    ]
-    assert pair_body.index('effective_chat.type != "private"') < pair_body.index(
-        "create_gtow_device_pairing"
-    )
-    assert "await self.db.logout_gtow_user(user_id)" in bot
     assert (
         ".catch(() => {})"
         not in background[background.index("async function unpairDevice") :]

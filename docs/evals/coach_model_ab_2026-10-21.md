@@ -2,7 +2,7 @@
 
 ## Historical decision
 
-The experiment selected `gpt-6-astra` at low reasoning effort for initial coaching. See [the configuration test](../../scripts/regression_tests/test_coach_model_defaults.py) for current defaults.
+The experiment selected `gpt-6-astra` at low reasoning effort for initial coaching. See [the configuration test](../../tests/regression/test_coach_model_defaults.py) for current defaults.
 
 ## Method
 

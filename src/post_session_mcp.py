@@ -19,11 +19,11 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
-from solver_tree_policy import supports_single_size
-from src.mcp_live_gtow import LiveGTOW, SpotQuery
-from src.mcp_hand_analysis import HandAnalysisService
-from src.mcp_node_navigation import advance_node, normalize_preflop_prefix
-from src.mcp_range_ui import RANGE_UI_HTML, RANGE_UI_URI
+from src.solver.tree_policy import supports_single_size
+from src.post_session.live_gtow import LiveGTOW, SpotQuery
+from src.post_session.hand_analysis import HandAnalysisService
+from src.post_session.node_navigation import advance_node, normalize_preflop_prefix
+from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
 
 SCOPE = "review:read"
 USER = re.compile(r"[1-9][0-9]{0,18}")
@@ -380,7 +380,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         if first_in and preflop_actions:
             return {"status": "invalid_input", "reason": "first_in and preflop_actions conflict"}
         try:
-            from position_constants import POSITION_ORDERS
+            from src.hands.position_constants import POSITION_ORDERS
             if first_in:
                 prefix_len = POSITION_ORDERS[players_at_table].index(acting_position)
                 preflop_actions = "-".join("F" for _ in range(prefix_len))

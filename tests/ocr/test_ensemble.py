@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 
-from ocr.classifier.ensemble import predict_with_ensemble
+from src.ocr.classifier.ensemble import predict_with_ensemble
 
 
 class _StubClassifier:

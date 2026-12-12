@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 pytest.importorskip("mcp")
 
-from src.mcp_live_gtow import LiveGTOW, SpotQuery
+from src.post_session.live_gtow import LiveGTOW, SpotQuery
 
 
 pytestmark = pytest.mark.integration
@@ -110,7 +110,7 @@ def test_no_solution_reports_resolved_family_for_debugging():
 
 
 def test_strategy_marks_exact_postflop_combo_outside_solver_range(monkeypatch):
-    import gto_formatter
+    from src.solver import gto_formatter
 
     monkeypatch.setattr(gto_formatter, "format_action_summary", lambda _s: "node summary")
     monkeypatch.setattr(gto_formatter, "format_hand_detail", lambda *_a: "K8o strategy")
@@ -130,7 +130,7 @@ def test_strategy_marks_exact_postflop_combo_outside_solver_range(monkeypatch):
 
 
 def test_hand_strategy_also_returns_full_action_ranges_and_sizes(monkeypatch):
-    import gto_formatter
+    from src.solver import gto_formatter
 
     monkeypatch.setattr(gto_formatter, "format_action_summary", lambda _s: "BB strategy")
     monkeypatch.setattr(gto_formatter, "format_hand_detail", lambda *_a: "22: call 100%")
@@ -181,7 +181,7 @@ def test_icm_solver_depth_override_preserves_resolved_configuration():
 
 
 def test_icm_node_requires_requested_stage_and_rejects_wrong_phase(monkeypatch):
-    import icm_modes
+    from src.solver import icm_modes
     monkeypatch.setattr(icm_modes, "find_gametype", lambda **kwargs:
                         "MTTGeneral_ICM8m1000PTBUBBLE152PT")
     with pytest.raises(ValueError, match="icm_requested_percent"):
@@ -201,15 +201,15 @@ def test_icm_node_requires_requested_stage_and_rejects_wrong_phase(monkeypatch):
 
 
 def test_provider_boundary_uses_user_session_and_clears_it(monkeypatch):
-    from src.mcp_live_gtow import _fetch_for_user
+    from src.post_session.live_gtow import _fetch_for_user
 
     calls = []
     response = SimpleNamespace(status_code=200, raise_for_status=lambda: None,
                                json=lambda: {"next_actions": {"available_actions": []}})
-    monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "src.gtow.credentials", SimpleNamespace(
         get_synced_credentials=lambda uid: (calls.append(("credentials", uid)) or
                                              SimpleNamespace(access_token="private", client_id="client"))))
-    monkeypatch.setitem(sys.modules, "gto_api", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "src.gtow.api", SimpleNamespace(
         API_BASE="https://provider.test",
         set_user_token=lambda *args: calls.append(("set", *args)),
         _get_with_retry=lambda url, params: (calls.append(("get", url)) or response),
@@ -222,12 +222,12 @@ def test_provider_boundary_uses_user_session_and_clears_it(monkeypatch):
 
 
 def test_mismatched_process_user_cannot_override_verified_user(monkeypatch):
-    from src.mcp_live_gtow import _fetch_for_user
+    from src.post_session.live_gtow import _fetch_for_user
 
     monkeypatch.setenv("GTOW_USER_ID", "88")
-    monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "src.gtow.credentials", SimpleNamespace(
         get_synced_credentials=lambda *_: pytest.fail("credential read")))
-    monkeypatch.setitem(sys.modules, "gto_api", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "src.gtow.api", SimpleNamespace(
         API_BASE="https://provider.test",
         set_user_token=lambda *_: pytest.fail("token set"),
         _get_with_retry=lambda *_: pytest.fail("network request"),
@@ -238,7 +238,7 @@ def test_mismatched_process_user_cannot_override_verified_user(monkeypatch):
 
 
 def test_postflop_chart_labels_suit_aggregation_and_missing_node(monkeypatch):
-    monkeypatch.setattr("range_image.generate_range_grid", lambda *_args, **_kwargs: b"png")
+    monkeypatch.setattr("src.solver.range_image.generate_range_grid", lambda *_args, **_kwargs: b"png")
     spot = SpotQuery(effective_bb=30, preflop_actions="F-F-F-F-R2-F-F-C",
                      board="AsKd2h")
     data = {"game": {"active_position": "BB", "current_street": {"type": "flop"}},
@@ -331,7 +331,7 @@ def test_single_size_rejects_incompatible_spots_before_fetch(overrides):
 
 
 def test_exact_single_size_followup_preserves_depth_and_ordered_stacks():
-    from src.mcp_hand_analysis import HandAnalysisService
+    from src.post_session.hand_analysis import HandAnalysisService
 
     stacks = "26.125-58.125-18.125-66.125-34.125-82.125-42.125-74.125"
     params = {"gametype": "MTTGeneral_8m", "depth": 26.125,

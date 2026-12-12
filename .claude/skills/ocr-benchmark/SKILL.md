@@ -11,7 +11,7 @@ Use the same corpus in baseline and candidate worktrees.
 
 ## Hero localization
 
-The single-process benchmark isolates localization and CardCNN. Run the first
+The single-process benchmark isolates localization and MobileNet V3 Small. Run the first
 command on the baseline, then make its `data/_ocr_loc_eval/old.jsonl` available
 in the candidate worktree for comparison.
 

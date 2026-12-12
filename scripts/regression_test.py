@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def main() -> int:
     import pytest
 
-    args = sys.argv[1:] or ["scripts/regression_tests"]
+    args = sys.argv[1:] or ["tests/regression"]
     os.chdir(REPO_ROOT)
     return pytest.main(args)
 

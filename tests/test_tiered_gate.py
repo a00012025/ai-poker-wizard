@@ -6,23 +6,23 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from src import image_hand_reader, image_hand_rules
+from src.ocr import image_reader as image_hand_reader, image_rules as image_hand_rules
 
 
 @pytest.mark.parametrize("confidence,checks", [(0.80, 1), (0.95, 0)])
 def test_only_medium_confidence_triggers_background_check(monkeypatch, confidence, checks):
     hand = {"hero_position": "BB", "hero_hand": "AcKd", "preflop_actions": "F-F-F-F-F-R2-F-C"}
     result = {"hand": hand.copy(), "confidence": confidence, "card_confidence": 0.98}
-    monkeypatch.setattr("src.ocr_runtime.parse_n8_adaptive", lambda _: result)
+    monkeypatch.setattr("src.ocr.runtime.parse_n8_adaptive", lambda _: result)
     monkeypatch.setenv("OCR_ENABLED", "1")
     monkeypatch.setenv("OCR_MEDIUM_TIER_MIN", "0.80")
     monkeypatch.setenv("OCR_FAST_TIER_MIN", "0.95")
-    check = AsyncMock()
-    read = AsyncMock()
+    db = AsyncMock()
+    read = AsyncMock(return_value={"hand": {**hand, "hero_hand": "AcKh"}})
 
     async def parse():
         parsed = await image_hand_reader.parse_screenshot(
-            1, b"image", "", read_cards=read, read_full=read, cross_check=check,
+            1, b"image", "", mime_type="image/jpeg", read_json=read, db=db,
             logger=logging.getLogger(__name__),
         )
         await asyncio.sleep(0)
@@ -31,8 +31,11 @@ def test_only_medium_confidence_triggers_background_check(monkeypatch, confidenc
     parsed = asyncio.run(parse())
     assert hand.items() <= parsed.items()
     assert parsed["__ocr_conf__"] == confidence
-    assert check.await_count == checks
-    read.assert_not_called()
+    assert read.await_count == db.log_classifier_disagreement.await_count == checks
+    if checks:
+        record = db.log_classifier_disagreement.await_args.kwargs
+        assert record["ocr_hand"]["hero_hand"] == "AcKd"
+        assert record["vision_hand"]["hero_hand"] == "AcKh"
 
 
 def test_disagreement_returns_none_when_hero_and_boards_match():

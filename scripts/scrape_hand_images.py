@@ -24,16 +24,19 @@ Usage:
   python scripts/scrape_hand_images.py --tab t4 --out data/hand_images --limit-tourneys 1
 """
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import base64
 import json
 import re
 import subprocess
-import sys
 import time
-from pathlib import Path
 
-from title_ocr import read_title_id  # noqa: E402
+from src.ocr.title_ocr import read_title_id  # noqa: E402
 
 AB = "agent-browser"
 

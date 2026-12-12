@@ -2,6 +2,11 @@
 
 Offline by default. Use --fetch to populate missing local solver entries.
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 from itertools import product
 import time
@@ -9,10 +14,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-import gto_api
-import icm_modes as im
-from gto_cache import SENTINEL, get
-from hh_deviation_check import HANDS_169
+from src.gtow import api as gto_api
+from src.solver import icm_modes as im
+from src.gtow.cache import SENTINEL, get
+from src.hands.hh_deviation_check import HANDS_169
 
 COMBOS = np.array([6 if len(h) == 2 else 4 if h.endswith('s') else 12 for h in HANDS_169])
 # Hero, raiser, effective, average, behind, folded min, H/R, H/behind, R/behind.
@@ -158,7 +163,7 @@ def main():
     args = parser.parse_args()
     if args.fetch:
         from dotenv import load_dotenv
-        from gto_owner_token import bootstrap_owner_db_token
+        from src.gtow.owner_token import bootstrap_owner_db_token
         load_dotenv()
         bootstrap_owner_db_token()
     elif not im._CACHE_FILE.exists():

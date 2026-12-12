@@ -6,7 +6,7 @@ user_invocable: true
 
 # GTOW browser inspection
 
-For Analyze data use `scripts/gtow_analyze_api.py` first. The hands list gives
+For Analyze data use `src/gtow/analyze_api.py` first. The hands list gives
 per-hand EV loss. Fetch hand detail for individual decisions. For production
 session recovery use `refresh-gto-token`.
 

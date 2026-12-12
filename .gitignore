@@ -54,11 +54,11 @@ scripts/_tmp.py
 
 
 # OCR template raw crops
-scripts/ocr/templates/raw/
-!scripts/ocr/templates/dealer_button.png
+src/ocr/templates/raw/
+!src/ocr/templates/dealer_button.png
 .game_modes_cache.json
 
-# Card classifier training crops (rebuildable via extract_crops.py)
+# Card classifier training crops (rebuildable via extract_pokercraft_crops.py)
 data/cards/
 
 

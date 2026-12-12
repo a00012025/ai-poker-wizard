@@ -1,6 +1,6 @@
 """Image OCR chooses GPU when usable and completes on CPU under contention."""
 
-from src.ocr_runtime import (
+from src.ocr.runtime import (
     current_ocr_mode,
     parse_with_device_fallback,
     run_cpu_worker,
@@ -17,7 +17,7 @@ def test_select_ocr_mode_uses_gpu_only_with_enough_free_memory():
 def test_device_selection_rechecks_free_memory_for_each_image(monkeypatch):
     from types import SimpleNamespace
     import torch
-    from src import ocr_runtime
+    from src.ocr import runtime as ocr_runtime
 
     available_mib = iter((4096, 128, 4096))
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)

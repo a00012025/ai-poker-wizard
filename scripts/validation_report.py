@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validator backlog report — the parser-fix worklist.
 
-The rules validator (scripts/hand_validator.py) is a deterministic function of a
+The rules validator (src/hands/validator.py) is a deterministic function of a
 stored parse, so we don't persist its output: we recompute it on demand over
 every snapshot's parsed_json.  That makes this report **retroactive** (covers the
 whole existing corpus) and **self-updating** (a hand drops off the moment a
@@ -23,18 +23,21 @@ Usage:
 
 Requires: SUPABASE_CONN.
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import asyncio
 import json
 import os
-import sys
 from collections import defaultdict
-from pathlib import Path
 
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from hand_validator import validate_hand  # noqa: E402
+from src.hands.validator import validate_hand  # noqa: E402
 
 
 async def _scan() -> list[dict]:

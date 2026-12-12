@@ -4,7 +4,7 @@ import pytest
 import asyncio
 import json
 
-from src.mcp_live_gtow import LiveGTOW
+from src.post_session.live_gtow import LiveGTOW
 from src.post_session_mcp import build_server
 
 
@@ -12,7 +12,7 @@ pytestmark = pytest.mark.integration
 
 
 def test_bot_exposes_every_http_tool_with_its_real_schema(monkeypatch):
-    from src.coach_mcp import coach_tools
+    from src.coach.mcp import coach_tools
 
     monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
     http = build_server(LiveGTOW(), object(), "https://issuer.test", "https://review.test/mcp")
@@ -27,7 +27,7 @@ def test_bot_exposes_every_http_tool_with_its_real_schema(monkeypatch):
 
 
 def test_telegram_identity_is_bound_per_call(monkeypatch):
-    from src.coach_mcp import call_tool, coach_tools
+    from src.coach.mcp import call_tool, coach_tools
 
     monkeypatch.delenv("APW_ALLOWED_TELEGRAM_ID", raising=False)
 
@@ -50,7 +50,7 @@ def test_telegram_identity_is_bound_per_call(monkeypatch):
 
 
 def test_chart_returns_metadata_and_tool_failures_hide_secrets(monkeypatch):
-    from src.coach_mcp import call_tool
+    from src.coach.mcp import call_tool
 
     monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
     monkeypatch.setattr(LiveGTOW, "range_chart", lambda *_: {

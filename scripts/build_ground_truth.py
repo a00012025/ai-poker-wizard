@@ -18,16 +18,19 @@ Usage:
     python scripts/build_ground_truth.py ~/Downloads/0000019e-... -o data/gt
 """
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import json
 import os
 import re
-import sys
 import traceback
 from collections import Counter
-from pathlib import Path
 
-from hh_parser import parse_hand, _split_hands  # noqa: E402
+from src.hands.hh_parser import parse_hand, _split_hands  # noqa: E402
 
 HAND_ID_RE = re.compile(r"#(TM\d+)")
 
@@ -136,7 +139,6 @@ def main() -> int:
                                  "ok": f_ok, "skip": f_skip, "fail": f_fail}
 
     parsed = cat["ok"]
-    considered = total_hands - cat["dup"]
     legit_skip = sum(v for k, v in cat.items()
                      if k.startswith("skip_"))
     parser_fail = cat["fail_parse"] + cat["error"]

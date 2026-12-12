@@ -1,6 +1,6 @@
 ---
 name: verify-ocr-no-regression
-description: Required before committing or merging image-to-hand changes in scripts/ocr, card models, repair rules or confidence thresholds.
+description: Required before committing or merging image-to-hand changes in src/ocr, card models, repair rules or confidence thresholds.
 ---
 
 # OCR regression gate

@@ -6,19 +6,19 @@ import re
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
-from .queue import _gtow_drill_lifetime_html
+from .queue_views import _gtow_drill_lifetime_html
 
 
 def _build_review_training_url(hand: dict, option: dict):
     """Review preflop drills use the same solver-backed ranges as Queue."""
     if option.get("street") == "preflop":
-        from queue_sources import depths_for_scope
-        from queue_solver import queue_drill_url_for_decisions
+        from src.training.queue_sources import depths_for_scope
+        from src.training.queue_solver import queue_drill_url_for_decisions
         decision = {**option, "_hand": hand, "hero_hand": hand.get("hero_hand")}
         return queue_drill_url_for_decisions(
             [decision], depths_for_scope(option.get("depth_scope") or "all"),
             hand_loader=lambda _decision, **_kwargs: hand)
-    from review_hand_drill import build_review_drill_url
+    from src.training.review_hand_drill import build_review_drill_url
     return build_review_drill_url(hand, option)
 
 
@@ -36,7 +36,7 @@ async def handle_review_drill_button(
 
     data = query.data or ""
     hand_id = data[4:] if data.startswith("hdm:") else data.split(":", 2)[1]
-    from review_hand_drill import parse_shared_hand_id
+    from src.training.review_hand_drill import parse_shared_hand_id
 
     if not (re.fullmatch(r"[A-Za-z0-9_]+", hand_id)
             or parse_shared_hand_id(hand_id) == hand_id):
@@ -62,7 +62,7 @@ async def handle_review_drill_button(
         await context.bot.send_message(chat_id, "你的 GTOW Analyze 手牌紀錄中找不到這手牌的明細。")
         return
 
-    from review_hand_drill import review_drill_spots
+    from src.training.review_hand_drill import review_drill_spots
 
     options = review_drill_spots(hand, hand_id)
     if data.startswith("hdm:"):
@@ -82,12 +82,12 @@ async def handle_review_drill_button(
         return
 
     try:
-        from gtow_drill_service import (
+        from src.training.drill_service import (
             GTOWDrillClient,
             settings_from_trainer_url,
             settings_hash,
         )
-        from gtow_trainer_url import apply_trainer_defaults
+        from src.training.trainer_url import apply_trainer_defaults
 
         def build_url():
             bot._setup_user_token(user_id, refresh_token)
@@ -167,7 +167,7 @@ async def _load_review_drill_hand(bot, hand_id: str, user_id: int) -> dict | Non
         "WHERE h.gtow_hand_id=$1 AND h.source='online'",
         hand_id,
     )
-    from session_review import _load_detail
+    from src.ledger.session_review import _load_detail
 
     detail = (await asyncio.to_thread(_load_detail, row["raw_path"])
               if row else None)
@@ -175,7 +175,7 @@ async def _load_review_drill_hand(bot, hand_id: str, user_id: int) -> dict | Non
         refresh_token = await bot._get_user_refresh_token(user_id)
         if not refresh_token:
             return None
-        from queue_solver import _user_detail_loader
+        from src.training.queue_solver import _user_detail_loader
 
         detail = await asyncio.to_thread(
             _user_detail_loader(user_id, refresh_token), hand_id
@@ -183,12 +183,12 @@ async def _load_review_drill_hand(bot, hand_id: str, user_id: int) -> dict | Non
     if not detail:
         return None
     if not row:
-        from review_hand_drill import hand_row_from_analyze_detail
+        from src.training.review_hand_drill import hand_row_from_analyze_detail
 
         row = hand_row_from_analyze_detail(hand_id, detail)
         if not row:
             return None
-    from analysis_fidelity_check import reconstruct_analyze_hand
+    from src.gtow.reconstruct import reconstruct_analyze_hand
 
     row_data = dict(row)
     hand = reconstruct_analyze_hand(row_data, detail)
@@ -251,11 +251,11 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
             await context.bot.send_message(chat_id, "請先使用 /settoken 綁定 GTO Wizard 帳號。")
             return
         if query.data == "drills:rfi":
-            from rfi_drills import provision_rfi_drills
+            from src.training.rfi_drills import provision_rfi_drills
         else:
-            from bb_defend_drills import provision_bb_defend_drills
-        from gto_api import get_next_actions, get_spot_solution
-        from gtow_drill_service import GTOWDrillClient
+            from src.training.bb_defend_drills import provision_bb_defend_drills
+        from src.gtow.api import get_next_actions, get_spot_solution
+        from src.training.drill_service import GTOWDrillClient
         client = GTOWDrillClient(user_id, refresh_token)
 
         def provision():
@@ -313,7 +313,7 @@ async def drill_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("資料庫未連線。")
         return
-    from review_hand_drill import parse_shared_hand_id, review_drill_spots
+    from src.training.review_hand_drill import parse_shared_hand_id, review_drill_spots
 
     raw = (update.message.text or "").strip()
     value = raw.split(maxsplit=1)[1].strip() if raw.startswith("/drill ") else raw

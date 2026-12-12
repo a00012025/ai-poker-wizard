@@ -6,12 +6,16 @@ every source decision needed for a visible/open row can be resolved.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import asyncio
 import json
 import os
 from datetime import datetime, timezone
-from pathlib import Path
 
 import asyncpg
 from dotenv import load_dotenv
@@ -19,9 +23,9 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-from action_bias import dominant_action_bias
-from gto_owner_token import bootstrap_owner_db_token
-from queue_sources import (
+from src.ledger.action_bias import dominant_action_bias
+from src.gtow.owner_token import bootstrap_owner_db_token
+from src.training.queue_sources import (
     json_list,
     resolve_queue_rows,
     dedupe_entries,
@@ -29,13 +33,13 @@ from queue_sources import (
     entry_key,
     training_scope_for_decision,
 )
-from queue_solver import decision_requires_exact_scope, scoped_drill_url
-from queue_feed import (
+from src.training.queue_solver import decision_requires_exact_scope, scoped_drill_url
+from src.training.queue_feed import (
     QUEUE_DRILL_MIN_N,
     QUEUE_DRILL_MIN_TOTAL_BB,
     live_promotion_decision,
 )
-from spot_naming import compact_spot_name, drill_depth_scope
+from src.ledger.spot_naming import compact_spot_name, drill_depth_scope
 
 
 def partition_queue_sources(row: dict, resolved: list[tuple[dict, dict]]):

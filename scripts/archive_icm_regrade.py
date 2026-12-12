@@ -7,13 +7,17 @@ postflop grades remain chipEV and are labelled as such.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import asyncio
 import gzip
 import json
 import os
 from collections import defaultdict
-from pathlib import Path
 
 import asyncpg
 from dotenv import load_dotenv
@@ -21,15 +25,15 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-from gto_api import find_closest_action, get_next_actions, get_spot_solution
-from gto_formatter import normalize_hand_name
-from hh_deviation_check import (
+from src.gtow.api import find_closest_action, get_next_actions, get_spot_solution
+from src.solver.gto_formatter import normalize_hand_name
+from src.hands.hh_deviation_check import (
     _get_action_evs_preflop,
     _get_preflop_hand_freqs,
     _grade_action_choice,
 )
-from icm_modes import find_icm_params
-from ledger_distill import decode_gtow_depth
+from src.solver.icm_modes import find_icm_params
+from src.ledger.distill import decode_gtow_depth
 
 DEFAULT_MAX_STACK_GAP_BB = 5.0
 ICM_RAW = ROOT / "data" / "gtow_raw" / "icm_regrade"
@@ -127,7 +131,7 @@ def ensure_cli_credentials(env=os.environ, bootstrap=None) -> bool:
     if env.get("GTOW_USER_ID") or env.get("GTOW_REFRESH_TOKEN"):
         return True
     if bootstrap is None:
-        from gto_owner_token import bootstrap_owner_db_token
+        from src.gtow.owner_token import bootstrap_owner_db_token
         bootstrap = bootstrap_owner_db_token
     return bool(bootstrap(verbose=True))
 
@@ -147,7 +151,7 @@ async def fetch_missing_details(hand_ids: list[str], fetcher=None) -> dict:
     if not hand_ids:
         return {}
     if fetcher is None:
-        from ledger_ingest import _fetch_details_concurrent
+        from src.ledger.ingest import _fetch_details_concurrent
         fetcher = _fetch_details_concurrent
     return await fetcher(
         hand_ids,

@@ -1,49 +1,17 @@
-"""Unit tests for scripts.ocr.classifier.*"""
+"""Unit tests for src.ocr.classifier.*"""
 import json
 import tempfile
 from pathlib import Path
 
 import cv2
 import numpy as np
-import pytest
-import torch
 
-from scripts.ocr.classifier.dataset import (
+from src.ocr.classifier.dataset import (
     CardDataset, _letterbox, _to_tensor, INPUT_H, INPUT_W,
 )
-from scripts.ocr.classifier.infer import CardClassifier
-from scripts.ocr.classifier.model import CardCNN, RANK_CLASSES, SUIT_CLASSES
+from src.ocr.classifier.infer import CardClassifier
+from src.ocr.classifier.model import RANK_CLASSES, SUIT_CLASSES
 
-
-# ── model ──
-
-def test_rank_classes_are_13():
-    assert RANK_CLASSES == ["2", "3", "4", "5", "6", "7", "8", "9",
-                            "T", "J", "Q", "K", "A"]
-
-
-def test_suit_classes_are_4():
-    assert SUIT_CLASSES == ["c", "d", "h", "s"]
-
-
-def test_forward_shapes_match_heads():
-    net = CardCNN().eval()
-    x = torch.randn(3, 3, INPUT_H, INPUT_W)
-    rank_logits, suit_logits = net(x)
-    assert rank_logits.shape == (3, 13)
-    assert suit_logits.shape == (3, 4)
-
-
-def test_forward_is_deterministic_in_eval_mode():
-    net = CardCNN().eval()
-    x = torch.randn(2, 3, INPUT_H, INPUT_W)
-    with torch.no_grad():
-        a = net(x)
-        b = net(x)
-    assert torch.allclose(a[0], b[0]) and torch.allclose(a[1], b[1])
-
-
-# ── dataset ──
 
 def _write_dummy_crop(path: Path, seed: int = 0):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -118,13 +86,11 @@ def test_tta_variants_include_contrast_and_translations():
     assert variants[3].shape == crop.shape
 
 
-# Tests that need a real checkpoint — auto-skip if missing.
-REPO_ROOT = Path(__file__).resolve().parent.parent
-CKPT = REPO_ROOT / "scripts" / "ocr" / "models" / "card_cnn_v1.pt"
-
-
-@pytest.mark.skipif(not CKPT.exists(), reason="card_cnn_v1.pt not yet trained")
 def test_classify_returns_rank_suit_conf():
+    from src.ocr.classifier import DEFAULT_META
+
+    deployed = json.loads(DEFAULT_META.read_text())
+    assert deployed["class_map"] == {"rank": RANK_CLASSES, "suit": SUIT_CLASSES}
     clf = CardClassifier()
     crop = np.random.default_rng(0).integers(0, 255, (40, 28, 3), dtype=np.uint8)
     rank, suit, conf = clf.classify(crop)
@@ -133,7 +99,6 @@ def test_classify_returns_rank_suit_conf():
     assert 0.0 <= conf <= 1.0
 
 
-@pytest.mark.skipif(not CKPT.exists(), reason="card_cnn_v1.pt not yet trained")
 def test_classify_batch_preserves_order_and_is_deterministic():
     clf = CardClassifier()
     rng = np.random.default_rng(0)
@@ -144,7 +109,6 @@ def test_classify_batch_preserves_order_and_is_deterministic():
     assert r1 == r2  # deterministic
 
 
-@pytest.mark.skipif(not CKPT.exists(), reason="card_cnn_v1.pt not yet trained")
 def test_classify_batch_accepts_variable_sizes():
     clf = CardClassifier()
     rng = np.random.default_rng(0)
@@ -159,18 +123,13 @@ def test_classify_batch_accepts_variable_sizes():
 
 # ── train (smoke) ──
 
-def test_train_smoke(tmp_path):
+def test_train_smoke(tmp_path, monkeypatch):
     """End-to-end: tiny synthetic dataset → 2 epochs → ckpt+meta exist."""
-    from scripts.ocr.classifier.train import train as _train
-    # 13 ranks × 4 suits × 3 hands = 156 crops, 3 different hand_ids
-    for r in RANK_CLASSES:
-        for s in SUIT_CLASSES:
-            for hi in range(3):
-                p = tmp_path / r / s / f"H{hi}_hero_0.png"
-                p.parent.mkdir(parents=True, exist_ok=True)
-                img = np.random.default_rng(hash((r, s, hi)) & 0xFFFF).integers(
-                    0, 255, (48, 64, 3), dtype=np.uint8)
-                cv2.imwrite(str(p), img)
+    from src.ocr.classifier.train import train as _train
+    for ri, rank in enumerate(RANK_CLASSES):
+        for si, suit in enumerate(SUIT_CLASSES):
+            for hand in range(3):
+                _write_dummy_crop(tmp_path / rank / suit / f"H{hand}_hero_0.png", ri * 12 + si * 3 + hand)
     out_ckpt = tmp_path / "model.pt"
     out_meta = tmp_path / "model.json"
     split_path = tmp_path / "split.json"
@@ -187,9 +146,22 @@ def test_train_smoke(tmp_path):
     assert out_ckpt.exists()
     assert out_meta.exists()
     meta = json.loads(out_meta.read_text())
+    assert meta["version"] == "mobilenet_v3_small"
     assert "val_acc_rank" in meta
     assert "val_acc_suit" in meta
     assert "data_hash" in meta
     assert len(meta["data_hash"]) == 16
     assert meta["class_map"]["rank"] == RANK_CLASSES
     assert meta["class_map"]["suit"] == SUIT_CLASSES
+
+    from src.ocr.classifier import calibrate
+    monkeypatch.setattr("sys.argv", [
+        "calibrate", "--data", str(tmp_path), "--split", str(split_path),
+        "--ckpt", str(out_ckpt), "--meta", str(out_meta),
+    ])
+    assert calibrate.main() == 0
+    metrics = json.loads(out_meta.read_text())["calibration_ece"]
+    for head in ("rank", "suit"):
+        assert metrics[f"{head}_after"] <= metrics[f"{head}_before"]
+    rank, suit, _ = CardClassifier(out_ckpt).classify(np.zeros((40, 28, 3), dtype=np.uint8))
+    assert rank in RANK_CLASSES and suit in SUIT_CLASSES
