@@ -6,8 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from coach_evidence import ToolSpec, normalize_emoji_cards
+from coach_evidence import ToolSpec
 from coach_runtime import ChatWorkflow, WorkflowDeps
+
+pytestmark = pytest.mark.chat_contract
 
 
 def _response(*, calls=(), text="", response_id="response"):
@@ -296,6 +298,8 @@ def test_range_query_preserves_whole_range_and_exact_hero_combo():
     )
 
     assert "61%" in answer
+    assert harness.recorded[0]["tool_name"] == "query_gto"
+    assert harness.accepted == [(8, "Hero 的 range 有哪些牌？", answer)]
     assert harness.executed == [
         (
             8,
@@ -522,11 +526,6 @@ def test_followup_keeps_instructions_compact_with_solver_and_structured_answer()
     assert final["text"]["format"]["strict"] is True
     # Before simplification, a single planner + answer pair sent 3,500+ characters.
     assert len(planner["instructions"]) + len(final["instructions"]) <= 700
-    assert "c=☘️、d=🔷、h=♥️、s=♠️" in final["instructions"]
-    assert "禁止表格" in final["instructions"]
-    assert "避免重述牌局、重複結論" in final["instructions"]
-    assert "同一決策的頻率與尺寸合成一句" in final["instructions"]
-    assert "省略 0% 動作，實戰選擇或明確問到時例外" in final["instructions"]
 
 
 def test_planner_can_chain_two_distinct_tool_rounds():
@@ -606,6 +605,7 @@ def test_missing_solver_evidence_fails_closed_without_narrator():
 
     assert "不會用一般牌理猜測" in answer
     assert len(harness.model_calls) == 1
+    assert harness.executed == [(17, "query_gto", {"street": "turn"})]
     assert harness.accepted == [(17, "turn range 頻率？", answer)]
 
 

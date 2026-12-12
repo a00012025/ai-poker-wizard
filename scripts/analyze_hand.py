@@ -370,13 +370,6 @@ def _normalize_preflop_actions(preflop_actions: str, gametype: str, depth: float
     return "-".join(corrected)
 
 
-def _preflop_before_hero(preflop_actions: str, hero_position: str, position_order: list[str] | None = None) -> str:
-    """Get preflop action string up to (but not including) hero's action."""
-    pos_order = position_order or POSITION_ORDER
-    hero_idx = pos_order.index(hero_position)
-    return _preflop_before_index(preflop_actions, hero_idx)
-
-
 def _preflop_before_index(preflop_actions: str, hero_idx: int) -> str:
     """Get preflop action string up to (but not including) a seat index."""
     parts = preflop_actions.split("-")
@@ -718,7 +711,7 @@ def _get_hero_action_freq(solution: dict, action_code: str, hero_hand: str, hero
     if not solution or "action_solutions" not in solution:
         return None, ""
 
-    from gto_formatter import _get_combo_strategies, _COMBO_INDEX, _get_board_cards, _combo_to_hand_name
+    from gto_formatter import _COMBO_INDEX, _get_board_cards, _combo_to_hand_name
 
     action_solutions = solution["action_solutions"]
 
@@ -3063,21 +3056,6 @@ def _run_analysis(hand: dict) -> dict:
     # user useful postflop analysis despite the preflop deviation.
     offrange_note = ""
     if not is_icm and not no_hero_hand and hero_combo_idx is not None:
-        # Check if hero should have gone all-in preflop (≥80% all-in freq)
-        # AND hero combo has 0% postflop range as a result
-        pf_allin_freq = 0
-        if solutions[0]:
-            hn = normalize_hand_name(hero_hand)
-            for pi in solutions[0].get("players_info", []):
-                if pi["player"]["position"] != solver_hero_pos:
-                    continue
-                shc = pi.get("simple_hand_counters", {})
-                hd = shc.get(hn)
-                if hd:
-                    af = hd.get("actions_total_frequencies", {})
-                    pf_allin_freq = af.get("RAI", 0)
-                break
-
         has_offrange = False
         # Trigger when hero combo is 0% at the FIRST postflop spot (flop start).
         # This means the hand truly shouldn't be in the postflop range
@@ -3331,7 +3309,6 @@ def _run_analysis(hand: dict) -> dict:
     hero_label = (f"Hero: {display_hero_pos}" if no_hero_hand
                   else f"Hero: {display_hero_pos} {hero_hand_display}")
     if is_icm:
-        depth_display = depth if isinstance(depth, str) else f"{depth}"
         results.append(hero_label)
         if icm_note:
             results.append(icm_note)
@@ -3576,7 +3553,6 @@ def _run_analysis(hand: dict) -> dict:
             if taken_code and not no_hero_hand:
                 # Build hero action label with sizing
                 hero_action_short = taken_code
-                hero_sizing_pct = ""
                 for asol in display_sol.get("action_solutions", []):
                     if asol["action"]["code"] == taken_code:
                         act = asol["action"]
@@ -3617,7 +3593,6 @@ def _run_analysis(hand: dict) -> dict:
                             pct = _display_pot_pct(pct)
                             if pct > 0:
                                 hero_action_short = f"{verb} {pct:.0f}% pot"
-                                hero_sizing_pct = f"{pct:.0f}%"
                             else:
                                 hero_action_short = verb
                         break
@@ -3695,7 +3670,6 @@ def _run_analysis(hand: dict) -> dict:
                             combo_idx=None if is_pf else hero_combo_idx,
                         )
                     )
-                    ev_loss = ev_detail["ev_loss"] if ev_detail else 0.0
                     ev_negligible = ev_detail["negligible"] if ev_detail else True
                     sizing_hint = (
                         f" (GTO建議 {gto_top_label})" if gto_top_label else ""

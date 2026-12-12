@@ -93,37 +93,14 @@ class GeminiSessionManager:
         self.image_parse_reasoning = os.getenv(
             "OPENAI_IMAGE_PARSE_REASONING_EFFORT", "medium"
         )
-        self.coach_narrator_model = os.getenv(
-            "OPENAI_COACH_MODEL",
-            "gpt-6.3-astra",
-        )
-        self.coach_narrator_reasoning = os.getenv(
-            "OPENAI_COACH_REASONING_EFFORT",
-            "medium",
-        )
-        self.coach_narrator_max_output_tokens = int(
-            os.getenv(
-                "OPENAI_COACH_MAX_OUTPUT_TOKENS",
-                "6000",
-            )
-        )
-        self.coach_max_tool_calls = int(
-            os.getenv(
-                "OPENAI_COACH_MAX_TOOL_CALLS",
-                "4",
-            )
-        )
-        self.coach_max_evidence_rounds = int(
-            os.getenv(
-                "OPENAI_COACH_MAX_EVIDENCE_ROUNDS",
-                "2",
-            )
-        )
-        self._openai_coach_client = None
-        if openai_key:
-            from openai import AsyncOpenAI
+        self.coach_narrator_model = os.getenv("OPENAI_COACH_MODEL", "gpt-6.3-astra")
+        self.coach_narrator_reasoning = os.getenv("OPENAI_COACH_REASONING_EFFORT", "medium")
+        self.coach_narrator_max_output_tokens = int(os.getenv("OPENAI_COACH_MAX_OUTPUT_TOKENS", "6000"))
+        self.coach_max_tool_calls = int(os.getenv("OPENAI_COACH_MAX_TOOL_CALLS", "4"))
+        self.coach_max_evidence_rounds = int(os.getenv("OPENAI_COACH_MAX_EVIDENCE_ROUNDS", "2"))
+        from openai import AsyncOpenAI
 
-            self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
+        self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
         self.max_turns = "N/A"  # for bot.py compat
         self.histories: Dict[int, List[Any]] = {}
         self.hand_contexts: Dict[int, dict] = {}
@@ -195,7 +172,7 @@ class GeminiSessionManager:
         request_type: str,
         model: str,
         acc: dict,
-        latency_ms: int | None = None,
+        started_at: float,
     ):
         """Save accumulated token usage to DB."""
         if not self.db or not acc.get("api_calls"):
@@ -211,7 +188,7 @@ class GeminiSessionManager:
                 thinking_tokens=acc.get("thinking_tokens", 0),
                 total_tokens=acc.get("total_tokens", 0),
                 api_calls=acc.get("api_calls", 0),
-                latency_ms=latency_ms,
+                latency_ms=int((time.time() - started_at) * 1000),
             )
         except Exception as e:
             self._logger.warning(f"[chat={chat_id}] Failed to log token usage: {e}")
@@ -268,7 +245,7 @@ class GeminiSessionManager:
         hand_json = last["hand"]
         hand_id = last.get("hand_id")
         try:
-            context = await self.analyze_parsed_hand(
+            await self.analyze_parsed_hand(
                 chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
             )
         except Exception as e:
@@ -990,6 +967,30 @@ class GeminiSessionManager:
             self.db, self._logger, chat_id, hand_id, hand_json, context
         )
 
+    async def _send_gto_summary(self, chat_id, hand_id, context, callback, started_at):
+        """A failed early card must not interrupt the coaching reply."""
+        summary = context.get("text_compact", context["text"])
+        if hand_id:
+            summary = f"📋 `{hand_id}`\n\n{summary}"
+        try:
+            result = callback(summary)
+            if asyncio.iscoroutine(result):
+                await result
+            self._logger.info(
+                f"[chat={chat_id}] GTO summary sent at {time.time() - started_at:.1f}s"
+            )
+        except Exception:
+            self._logger.warning(f"[chat={chat_id}] Failed to send GTO summary (non-fatal)")
+
+    def _coaching_reply(self, chat_id, hand_id, context, result, note="") -> str:
+        """Persist just the coaching, then add Telegram-only details."""
+        prefix = f"📋 `{hand_id}`\n\n" if hand_id else ""
+        asyncio.create_task(
+            self._update_snapshot_coaching(hand_id, chat_id, result.removeprefix(prefix))
+        )
+        warning = (context.get("validation") or {}).get("user_warning")
+        return prefix + result + note + (f"\n\n{warning}" if warning else "")
+
     async def send_message(
         self,
         chat_id: int,
@@ -1037,13 +1038,7 @@ class GeminiSessionManager:
             )
             elapsed = time.time() - t0
             self._logger.info(f"[chat={chat_id}] Chat response in {elapsed:.1f}s")
-            await self._save_usage(
-                chat_id,
-                "follow_up",
-                self.coach_narrator_model,
-                usage_acc,
-                int(elapsed * 1000),
-            )
+            await self._save_usage(chat_id, "follow_up", self.coach_narrator_model, usage_acc, t0)
             return result
 
         try:
@@ -1101,14 +1096,7 @@ class GeminiSessionManager:
                         refresh_token=refresh_token,
                         usage_acc=usage_acc,
                     )
-                    elapsed = time.time() - t0
-                    await self._save_usage(
-                        chat_id,
-                        "hand_analysis",
-                        "openai",
-                        usage_acc,
-                        int(elapsed * 1000),
-                    )
+                    await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                     return result
 
             # Rehydrate the last analyzed hand from the DB when the in-memory
@@ -1178,9 +1166,7 @@ class GeminiSessionManager:
                     context["hand_id"] = hand_id
                     self.last_hand_ids[chat_id] = hand_id
                 # Save snapshot (fire-and-forget)
-                import asyncio as _aio
-
-                _aio.create_task(
+                asyncio.create_task(
                     self._save_snapshot(
                         hand_id, chat_id, "text", user_text, None, hand_json, context
                     )
@@ -1192,20 +1178,14 @@ class GeminiSessionManager:
                     # correction, but remove the bad context and stop before
                     # GTO summary, deviation capture, or the coaching model.
                     self.hand_contexts.pop(chat_id, None)
-                    _aio.create_task(
+                    asyncio.create_task(
                         self._update_snapshot_coaching(hand_id, chat_id, hard_stop)
                     )
                     result = f"📋 `{hand_id}`\n\n{hard_stop}" if hand_id else hard_stop
-                    await self._save_usage(
-                        chat_id,
-                        "hand_analysis",
-                        "openai",
-                        usage_acc,
-                        int((time.time() - t0) * 1000),
-                    )
+                    await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                     return result
                 # Extract deviations for leak detection (fire-and-forget)
-                _aio.create_task(
+                asyncio.create_task(
                     self.extract_deviations(chat_id, hand_id, hand_json, context)
                 )
 
@@ -1233,47 +1213,13 @@ class GeminiSessionManager:
                     context["followup_questions"] = self._build_icm_range_followups(
                         context
                     )
-                    _aio.create_task(
-                        self._update_snapshot_coaching(hand_id, chat_id, result)
-                    )
-                    if hand_id:
-                        result = f"📋 `{hand_id}`\n\n{result}"
-                    _vwarn = (context.get("validation") or {}).get("user_warning")
-                    if _vwarn:
-                        result += f"\n\n{_vwarn}"
-                    t_total = time.time()
-                    await self._save_usage(
-                        chat_id,
-                        "hand_analysis",
-                        "openai",
-                        usage_acc,
-                        int((t_total - t0) * 1000),
-                    )
+                    result = self._coaching_reply(chat_id, hand_id, context, result)
+                    await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                     return result
 
-                # Split response: send the structured per-street GTO summary
-                # card immediately, before the slow coaching call.  Only for a
-                # concrete hero hand (range-only questions have no per-hand
-                # verdict to show) — mirrors the image pipeline so text hands
-                # feel as responsive.  Non-fatal: a failed send just falls back
-                # to the single combined reply.
+                # Range-only text questions have no per-hand verdict to send.
                 if send_gto_callback and not context.get("no_hero_hand"):
-                    gto_summary = context.get("text_compact", gto_data)
-                    if hand_id:
-                        gto_summary = f"📋 `{hand_id}`\n\n{gto_summary}"
-                    try:
-                        r = send_gto_callback(gto_summary)
-                        if asyncio.iscoroutine(r):
-                            await r
-                        self._logger.info(
-                            f"[chat={chat_id}] GTO summary sent at "
-                            f"{time.time() - t0:.1f}s"
-                        )
-                    except Exception:
-                        self._logger.warning(
-                            f"[chat={chat_id}] Failed to send GTO summary "
-                            f"(non-fatal)"
-                        )
+                    await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, t0)
 
                 # Step 4: Coaching from LLM (with tools for follow-up queries)
                 await _status("分析回覆中...")
@@ -1288,18 +1234,7 @@ class GeminiSessionManager:
                     refresh_token=refresh_token,
                     usage_acc=usage_acc,
                 )
-                # Update snapshot with coaching text
-                _coaching_only = (
-                    result.removeprefix(f"📋 `{hand_id}`\n\n") if hand_id else result
-                )
-                _aio.create_task(
-                    self._update_snapshot_coaching(hand_id, chat_id, _coaching_only)
-                )
-                if hand_id:
-                    result = f"📋 `{hand_id}`\n\n{result}"
-                _vwarn = (context.get("validation") or {}).get("user_warning")
-                if _vwarn:
-                    result += f"\n\n{_vwarn}"
+                result = self._coaching_reply(chat_id, hand_id, context, result)
                 t_total = time.time()
                 self._logger.info(
                     f"[chat={chat_id}] Done: parse={t_parse - t0:.1f}s "
@@ -1307,13 +1242,7 @@ class GeminiSessionManager:
                     f"coach={t_total - t_analyze:.1f}s "
                     f"total={t_total - t0:.1f}s"
                 )
-                await self._save_usage(
-                    chat_id,
-                    "hand_analysis",
-                    "openai",
-                    usage_acc,
-                    int((t_total - t0) * 1000),
-                )
+                await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
                 return result
             else:
                 # Not a hand — chat (with tools if hand context exists)
@@ -1321,23 +1250,11 @@ class GeminiSessionManager:
 
         except asyncio.TimeoutError:
             self._logger.error(f"[chat={chat_id}] Model API timeout")
-            await self._save_usage(
-                chat_id,
-                "error",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "error", "openai", usage_acc, t0)
             raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
         except Exception as e:
             self._logger.error(f"[chat={chat_id}] Error: {e}", exc_info=True)
-            await self._save_usage(
-                chat_id,
-                "error",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "error", "openai", usage_acc, t0)
             raise
 
     async def send_image_message(
@@ -1395,21 +1312,9 @@ class GeminiSessionManager:
                         refresh_token=refresh_token,
                         usage_acc=usage_acc,
                     )
-                    await self._save_usage(
-                        chat_id,
-                        "image_analysis",
-                        self.image_parse_model,
-                        usage_acc,
-                        int((time.time() - t0) * 1000),
-                    )
+                    await self._save_usage(chat_id, "image_analysis", self.image_parse_model, usage_acc, t0)
                     return result
-                await self._save_usage(
-                    chat_id,
-                    "image_analysis",
-                    self.image_parse_model,
-                    usage_acc,
-                    int((time.time() - t0) * 1000),
-                )
+                await self._save_usage(chat_id, "image_analysis", self.image_parse_model, usage_acc, t0)
                 return "無法從截圖中辨識出撲克手牌。請確認截圖是手牌回放畫面（包含底部動作面板）。"
 
             self._logger.info(
@@ -1452,14 +1357,11 @@ class GeminiSessionManager:
             context = await self.analyze_parsed_hand(
                 chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
             )
-            gto_data = context["text"]
             if hand_id:
                 context["hand_id"] = hand_id
                 self.last_hand_ids[chat_id] = hand_id
             # Save snapshot with image bytes (fire-and-forget)
-            import asyncio as _aio
-
-            _aio.create_task(
+            asyncio.create_task(
                 self._save_snapshot(
                     hand_id,
                     chat_id,
@@ -1474,20 +1376,14 @@ class GeminiSessionManager:
             hard_stop = self._hard_validation_stop_message(context)
             if hard_stop:
                 self.hand_contexts.pop(chat_id, None)
-                _aio.create_task(
+                asyncio.create_task(
                     self._update_snapshot_coaching(hand_id, chat_id, hard_stop)
                 )
                 result = f"📋 `{hand_id}`\n\n{hard_stop}" if hand_id else hard_stop
-                await self._save_usage(
-                    chat_id,
-                    "image_analysis",
-                    "openai",
-                    usage_acc,
-                    int((time.time() - t0) * 1000),
-                )
+                await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
                 return result
             # Extract deviations for leak detection (fire-and-forget)
-            _aio.create_task(
+            asyncio.create_task(
                 self.extract_deviations(chat_id, hand_id, hand_json, context)
             )
 
@@ -1496,22 +1392,8 @@ class GeminiSessionManager:
                 f"[chat={chat_id}] Image GTO analysis in {t_analyze - t_parse:.1f}s"
             )
 
-            # Send GTO summary immediately (split response)
             if send_gto_callback:
-                gto_summary = context.get("text_compact", gto_data)
-                if hand_id:
-                    gto_summary = f"📋 `{hand_id}`\n\n{gto_summary}"
-                try:
-                    r = send_gto_callback(gto_summary)
-                    if asyncio.iscoroutine(r):
-                        await r
-                    self._logger.info(
-                        f"[chat={chat_id}] GTO summary sent at {t_analyze - t0:.1f}s"
-                    )
-                except Exception:
-                    self._logger.warning(
-                        f"[chat={chat_id}] Failed to send GTO summary (non-fatal)"
-                    )
+                await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, t0)
 
             # Step 4: Coaching with user's caption/question
             eff_bb2 = hand_json.get("effective_bb")
@@ -1530,7 +1412,7 @@ class GeminiSessionManager:
                     )
                     hand_desc += f"\n{cards_to_emoji(board)} → {acts}"
 
-            user_q = user_text.strip() if user_text.strip() else "請分析這手牌"
+            user_q = user_text.strip() or "請分析這手牌"
             result = await self.coach_parsed_hand(
                 chat_id,
                 context,
@@ -1543,61 +1425,29 @@ class GeminiSessionManager:
                 refresh_token=refresh_token,
                 usage_acc=usage_acc,
             )
-            # Update snapshot with coaching text
-            _coaching_only = (
-                result.removeprefix(f"📋 `{hand_id}`\n\n") if hand_id else result
-            )
-            _aio.create_task(
-                self._update_snapshot_coaching(hand_id, chat_id, _coaching_only)
-            )
-            if hand_id:
-                result = f"📋 `{hand_id}`\n\n{result}"
-
+            note = ""
             if possible_ft and hand_json.get("tournament_type") != "icm":
-                result += (
+                note = (
                     "\n\n💡 這看起來可能是決賽桌場景。"
                     "如果是的話，回覆「決賽桌分析」即可切換到 ICM 模式重新分析。"
                 )
-
-            # Rules-validator note (§5): the parse contained a poker-rules
-            # contradiction (e.g. an orphan call) or a low-confidence signal.
-            _vwarn = (context.get("validation") or {}).get("user_warning")
-            if _vwarn:
-                result += f"\n\n{_vwarn}"
+            result = self._coaching_reply(chat_id, hand_id, context, result, note)
 
             t_total = time.time()
             self._logger.info(
                 f"[chat={chat_id}] Image done: parse={t_parse - t0:.1f}s "
                 f"gto={t_analyze - t_parse:.1f}s total={t_total - t0:.1f}s"
             )
-            await self._save_usage(
-                chat_id,
-                "image_analysis",
-                "openai",
-                usage_acc,
-                int((t_total - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
             return result
 
         except asyncio.TimeoutError:
             self._logger.error(f"[chat={chat_id}] Image OpenAI API timeout")
-            await self._save_usage(
-                chat_id,
-                "image_analysis",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
             raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
         except Exception as e:
             self._logger.error(f"[chat={chat_id}] Image error: {e}", exc_info=True)
-            await self._save_usage(
-                chat_id,
-                "image_analysis",
-                "openai",
-                usage_acc,
-                int((time.time() - t0) * 1000),
-            )
+            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
             raise
 
     async def _parse_hand_from_image(
@@ -1833,9 +1683,7 @@ class GeminiSessionManager:
                     hand["__ocr_conf__"] = float(ocr_conf)
                     # Fire-and-forget cross-check — user sees OCR result
                     # immediately; disagreements become training data.
-                    import asyncio as _aio
-
-                    _aio.create_task(
+                    asyncio.create_task(
                         self._cross_check_ocr_vs_gemini(
                             chat_id=chat_id,
                             image_bytes=image_bytes,
@@ -1886,7 +1734,6 @@ class GeminiSessionManager:
 
         # Retry on transient Gemini server errors (503 UNAVAILABLE, 500 INTERNAL, 429)
         response = None
-        last_err: Exception | None = None
         for attempt in range(3):
             try:
                 response = await asyncio.wait_for(
@@ -1899,7 +1746,6 @@ class GeminiSessionManager:
                 )
                 break
             except Exception as e:
-                last_err = e
                 if attempt == 2 or not is_retryable_provider_error(e):
                     raise
                 backoff = 2**attempt
@@ -3060,21 +2906,6 @@ class GeminiSessionManager:
         )
         return "\n".join(rows)
 
-    def _accumulate_openai_usage(self, usage_acc: dict | None, response: Any) -> None:
-        usage = getattr(response, "usage", None)
-        if usage_acc is None or usage is None:
-            return
-        details = getattr(usage, "output_tokens_details", None)
-        self._accumulate_usage(
-            usage_acc,
-            {
-                "prompt_tokens": getattr(usage, "input_tokens", 0) or 0,
-                "completion_tokens": getattr(usage, "output_tokens", 0) or 0,
-                "thinking_tokens": getattr(details, "reasoning_tokens", 0) or 0,
-                "total_tokens": getattr(usage, "total_tokens", 0) or 0,
-            },
-        )
-
     async def _openai_response(self, *, usage_acc: dict | None = None, **kwargs):
         client = getattr(self, "_openai_coach_client", None)
         if client is None:
@@ -3086,7 +2917,8 @@ class GeminiSessionManager:
                     client.responses.create(**kwargs),
                     timeout=120,
                 )
-                self._accumulate_openai_usage(usage_acc, response)
+                if usage_acc is not None and getattr(response, "usage", None) is not None:
+                    self._accumulate_usage(usage_acc, self._extract_usage(response))
                 return response
             except Exception as exc:
                 last_error = exc
@@ -3544,7 +3376,8 @@ class GeminiSessionManager:
             rows.append(f"{street}#{index} {hand or ''} " + json.dumps(data, ensure_ascii=False))
         return rows
 
-    def _build_standalone_context(self, args: dict) -> dict | None:
+    @staticmethod
+    def _build_standalone_context(args: dict) -> dict | None:
         """Build a minimal hand context from tool args when no cached context exists.
 
         Requires effective_bb at minimum. preflop_actions_override defaults to ""
@@ -3557,9 +3390,7 @@ class GeminiSessionManager:
         if not effective_bb:
             return None
 
-        preflop_override = args.get("preflop_actions_override")
-        if preflop_override is None:
-            preflop_override = ""
+        preflop_override = args.get("preflop_actions_override") or ""
 
         # ICM support
         icm_phase = args.get("icm_phase")
@@ -3576,28 +3407,20 @@ class GeminiSessionManager:
                 player_stacks=player_stacks,
                 phase=icm_phase,
             )
-            return {
-                "gametype": icm["gametype"],
-                "depth": icm["depth"],
-                "stacks": icm["stacks"],
-                "preflop_actions": preflop_override,
-                "hero_position": "",
-                "hero_hand": "",
-                "hero_spots": [],
-                "solutions": [],
-                "street_states": {},
-                "final_actions": {},
-            }
-
-        return {
-            "gametype": select_mtt_analysis_gametype(
+            gametype, depth, stacks = icm["gametype"], icm["depth"], icm["stacks"]
+        else:
+            gametype = select_mtt_analysis_gametype(
                 "MTTGeneral", effective_bb,
                 preflop_actions=preflop_override,
                 first_in_position=args.get("position"),
                 players_at_table=int(args.get("num_players") or 8),
-            ),
-            "depth": _nearest_depth(effective_bb),
-            "stacks": "",
+            )
+            depth, stacks = _nearest_depth(effective_bb), ""
+
+        return {
+            "gametype": gametype,
+            "depth": depth,
+            "stacks": stacks,
             "preflop_actions": preflop_override,
             "hero_position": "",
             "hero_hand": "",
@@ -3625,7 +3448,7 @@ class GeminiSessionManager:
                             break
 
         if not board:
-            return f"無法判斷牌型：沒有指定牌面，且當前沒有手牌 context。請提供 board 參數。"
+            return "無法判斷牌型：沒有指定牌面，且當前沒有手牌 context。請提供 board 參數。"
 
         try:
             result = eval_hand(hand, board)
@@ -3789,12 +3612,7 @@ class GeminiSessionManager:
 
     def _execute_query_gto(self, chat_id: int, args: dict) -> str:
         """Execute a query_gto tool call. Returns formatted solver data."""
-        from gto_api import get_spot_solution, get_next_actions, find_closest_action
-        from gto_formatter import (
-            format_action_summary,
-            format_hand_detail,
-            format_range_overview,
-        )
+        from gto_api import get_spot_solution
 
         from gto_api import nearest_depth as _nearest_depth
         from gto_api import nearest_cash_depth as _nearest_cash_depth
@@ -4895,103 +4713,6 @@ class GeminiSessionManager:
             lines.extend(["", "Solver 原始摘要：", fallback_text])
 
         return "\n".join(lines).strip()
-
-    def _build_hand_summary(self, chat_id: int) -> str:
-        """Build a concise hand summary for the system prompt."""
-        ctx = self.hand_contexts.get(chat_id)
-        if not ctx:
-            return (
-                "目前沒有分析中的手牌。\n"
-                "你必須使用 query_gto 和 query_next_actions 工具查詢 GTO 策略數據。絕對不要在沒有工具數據的情況下回答策略問題！\n"
-                "必須提供 effective_bb。\n"
-                "\n"
-                "Preflop 動作編碼：每個位置一個動作，按 UTG(0)-UTG+1(1)-LJ(2)-HJ(3)-CO(4)-BTN(5)-SB(6)-BB(7) 順序，用 - 分隔。\n"
-                "F=Fold, C=Call, RX=Raise to X, AI=All-in。Raise size 不用精確，系統會自動校正。\n"
-                "重要：MTTGeneral 每人有 0.125bb ante（8人桌 = 1bb），計算底池大小時必須加上！\n"
-                "例：LJ open 2.1bb BTN call → pot = 0.5(SB) + 1(BB) + 1(antes) + 2.1 + 2.1 = 6.7bb\n"
-                "查詢某位置的策略時，preflop_actions_override 只需包含到該位置行動前的動作。\n"
-                "UTG 是第一個行動者，不需要 preflop_actions_override（留空即可）。\n"
-                "\n"
-                "例：查詢 60bb UTG open range → effective_bb=60, street='preflop', position='UTG'（不需要 preflop_actions_override）\n"
-                "例：查詢 30bb 下 LJ open 後 SB 的策略 → effective_bb=30, preflop_actions_override='F-F-R2-F-F-F', street='preflop', position='SB'\n"
-                "例：查詢 25bb 下 UTG+1 open 後 BB all-in 範圍 → effective_bb=25, preflop_actions_override='F-R2-F-F-F-F-F', street='preflop', position='BB'\n"
-                "\n"
-                "Postflop 查詢：\n"
-                "先用 preflop_actions_override 建構完整 preflop 動作（包含所有 8 個位置），再加 board_override 和 street='flop'。\n"
-                "例：40bb BTN open SB 3bet BTN call, flop Qs7h2d, SB 策略\n"
-                "  → effective_bb=40, preflop_actions_override='F-F-F-F-F-R2-R8-F-C', board_override='Qs7h2d', street='flop', position='SB'\n"
-                "\n"
-                "重要：查詢面對 re-raise 的決策（如 UTG+1 open 後 BTN 3bet，UTG+1 要 call/fold）時，\n"
-                "preflop_actions_override 必須包含完整 8 個位置（其他位置用 F），這樣才能查到該位置的第二次決策。\n"
-                "例：UTG+1 面對 BTN 3bet SB 4bet → preflop_actions_override='F-R2-F-F-F-AI10-AI30-F', position='UTG+1'\n"
-                "\n"
-                "ICM 查詢：用戶提到 ICM / 錦標賽壓力 / 泡沫期 / 決賽桌 / 剩多少%人 時，必須使用 icm_phase 參數。\n"
-                "同時指定 num_players（桌上人數）和 effective_bb。\n"
-                "例：ICM 30% 8人桌 20bb → icm_phase='30%', num_players=8, effective_bb=20\n"
-                "例：決賽桌 6人 30bb → icm_phase='FT', num_players=6, effective_bb=30"
-            )
-
-        lines = [
-            "目前分析的手牌：",
-            f"- Hero: {ctx['hero_position']}{'' if ctx.get('no_hero_hand') else ' ' + cards_to_emoji(ctx['hero_hand'])}, {float(ctx['depth']) - 0.125:.0f}bb depth",
-            f"- Preflop: {ctx['preflop_actions']}",
-        ]
-
-        states = ctx.get("street_states", {})
-        final = ctx.get("final_actions", {})
-        for street_name in ["flop", "turn", "river"]:
-            state = states.get(street_name)
-            if not state:
-                break
-            board = state["board"]
-            acts = final.get(f"{street_name}_actions", "")
-            lines.append(
-                f"- {street_name.capitalize()}: board={cards_to_emoji(board)} | actions={acts}"
-            )
-
-        # Include range breakdown from cached solutions to prevent hallucination.
-        # Gemini tends to fabricate range compositions instead of using tools.
-        from gto_formatter import format_range_by_action
-
-        hero_pos = ctx.get("hero_position", "")
-        for spot, sol in zip(ctx.get("hero_spots", []), ctx.get("solutions", [])):
-            if sol is None:
-                continue
-            street = spot.get("street", "")
-            try:
-                rb = format_range_by_action(sol, hero_pos)
-                if rb:
-                    lines.append(
-                        f"\n{street.capitalize()} 策略分佈（回答「哪些手牌下注/過牌/加注」"
-                        f"「某類牌怎麼打」類問題的唯一依據——必須照此分類回答，"
-                        f"不可用撲克理論覆蓋）："
-                    )
-                    lines.append(rb)
-            except Exception:
-                pass
-
-        lines.append("")
-        lines.append(
-            "工具使用指南：\n"
-            "1. query_next_actions — 查詢某個決策點的所有可用動作和正確的 action code\n"
-            "2. query_gto — 查詢完整策略數據（範圍、頻率、EV）\n"
-            "\n"
-            "重要規則：\n"
-            "• 當用戶問假設情境（例如「如果 flop 打滿池」），先用 query_next_actions 查出正確的 action code，再用 query_gto。\n"
-            "• Raise size 不需要精確（例如可以寫 R2），系統會自動校正到最近的 solver sizing（如 R2.1）。\n"
-            "• 當用戶指定不同的籌碼深度（如 '30bb effective'），必須傳入 effective_bb 參數。不同深度的 solver sizing 不同！\n"
-            "\n"
-            "Preflop 動作編碼：每個位置一個動作，按 UTG(0)-UTG+1(1)-LJ(2)-HJ(3)-CO(4)-BTN(5)-SB(6)-BB(7) 順序，用 - 分隔。\n"
-            "F=Fold, C=Call, RX=Raise to X, AI=All-in。\n"
-            "查詢某位置的策略時，preflop_actions_override 只需包含到該位置行動前的動作。\n"
-            "例：查詢 30bb 下 LJ open 後 BB 的策略 → effective_bb=30, preflop_actions_override='F-F-R2-F-F-F-F'\n"
-            "例：查詢 UTG+1 open 後 BTN 3bet 範圍 → preflop_actions_override='F-R2-F-F-F'\n"
-            "\n"
-            "ICM 查詢：用戶提到 ICM / 錦標賽壓力 / 泡沫期 / 決賽桌 時，使用 icm_phase 參數。\n"
-            "例：ICM 30% 8人桌 20bb → icm_phase='30%', num_players=8, effective_bb=20"
-        )
-
-        return "\n".join(lines)
 
     def clear_session(self, chat_id: int) -> None:
         """Clear conversation history and hand context for a chat."""

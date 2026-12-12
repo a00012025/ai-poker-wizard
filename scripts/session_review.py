@@ -297,12 +297,6 @@ def _decision_study_link(row: dict, user_id: int | None = None) -> dict | None:
             clear_user_token()
 
 
-def _decision_study_url(row: dict, user_id: int | None = None) -> str | None:
-    """Compatibility wrapper for URL-only callers and legacy test hooks."""
-    link = _decision_study_link(row, user_id)
-    return link["url"] if link else None
-
-
 def drill_desc(row: dict, bias: dict | None) -> str:
     """Short zh label for a session-leak spot (reuses scorecard.spot_desc_zh)."""
     base = spot_desc_zh({
@@ -657,7 +651,6 @@ def render_tg(d: dict) -> dict:
     Buttons: URL (現在練/手牌/Study 復盤) + callback (教練/排入).
     callback_data stays <64B via stable-session-key + index keys.
     """
-    sid = d["session_id"]
     skey = session_callback_key(d)
     span = _session_span(d["started_at"], d["ended_at"])
     L = [f"🔍 <b>這場復盤</b> · {escape(span)}", ""]

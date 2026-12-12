@@ -20,14 +20,18 @@ Choose the module that owns the behavior under test:
 - `test_ledger.py` — ledger ingestion, fidelity, taxonomy, and scorecards
 - `test_live_flow.py` — live import, queue, review, and drill workflows
 
-Use plain pytest test functions (`def test_*`) and import assertion helpers from
-`regression_tests.harness` when useful. New `test_*.py` modules are discovered
-automatically.
+Use plain pytest assertions on observable results. Group inputs that exercise
+the same rule with `pytest.mark.parametrize`. For concurrency, synchronize the
+fake workers with a barrier or event so that machine speed cannot decide the
+outcome. Use a timeout only to bound a stalled test.
 
-The existing commands are unchanged:
+Mark a test or module with `pytest.mark.chat_contract` to include it in the chat
+runner. Attach `pytest.mark.gtow`, `pytest.mark.ocr` or `pytest.mark.external`
+to cases that require those resources. Avoid lists of test names in runners.
+The snapshot tests read existing expectations and never write new ones.
 
 ```bash
-python scripts/regression_test.py
-python scripts/regression_test.py -v
-python scripts/regression_test.py -k chip
+uv run python scripts/regression_test.py
+uv run python scripts/regression_test.py -k chip
+uv run python scripts/run_chat_contracts.py
 ```

@@ -5,7 +5,6 @@ import logging
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 from regression_tests.harness import (
     REPO_ROOT,
@@ -218,7 +217,6 @@ def test_ocr_focused_crop_recovers_missing_bb_amount():
     parse-none/full-Gemini fallback.
     """
     import cv2
-    from pathlib import Path
     from ocr.region_detector import detect_regions
     from ocr.panel_parser import (
         _classify_group,
@@ -258,7 +256,6 @@ def test_ocr_split_amount_group_attaches_to_previous_action():
     raise sizeless and parse-none.
     """
     import cv2
-    from pathlib import Path
     from ocr.region_detector import detect_regions
     from ocr.panel_parser import parse_panel
 
@@ -1044,235 +1041,66 @@ def test_h3839_cards_only_merge_rejects_duplicate_turn_card():
     )
 
 
-def test_field_level_fallback_used_when_structural_high():
-    """When card_conf < MIN_CARD_CONF but structural_conf >= STRUCTURAL_MIN,
-    _parse_hand_from_image should call _gemini_hero_hand_only and merge the
-    result — never reaching the full Gemini parse path that would override
-    hero_position.
-    """
-    import asyncio as _aio
-    import logging as _l
-    sys.path.insert(0, str(REPO_ROOT / "src"))
+@pytest.mark.parametrize(
+    "confidence, card, pot, tracking, ocr, overrides, expected_cards",
+    [
+        pytest.param(0.72, 0.40, 1.0, 1.0, 0.95, {
+            "effective_bb": 63, "player_stacks": [71.5, 90.9, 77.1, 76.5, 62.9, 84.4],
+            "streets": [],
+        }, "Th2s", id="weak-cards"),
+        pytest.param(0.40, 0.30, 0.30, 0.40, 0.50, {}, None, id="weak-structure"),
+        pytest.param(0.79, 0.99, 0.50, 0.50, 1.0, {
+            "players_at_table": 7, "hero_hand": "8h7c",
+            "preflop_actions": "F-F-F-F-R500-F-AI485-F",
+        }, "8h7c", id="confidence-abstain"),
+    ],
+)
+def test_field_level_fallback(
+    monkeypatch, confidence, card, pot, tracking, ocr, overrides, expected_cards,
+):
+    """Reread only the cards if OCR can still supply a reliable action line."""
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
     from gemini_session import GeminiSessionManager
 
-    ocr_hand = {
-        "gametype": "MTTGeneral",
-        "players_at_table": 6,
-        "hero_position": "SB",
-        "hero_hand": "Th4s",
-        "effective_bb": 63,
-        "player_stacks": [71.5, 90.9, 77.1, 76.5, 62.9, 84.4],
-        "preflop_actions": "F-F-F-F-C-X",
-        "streets": [],
+    hand = {
+        "gametype": "MTTGeneral", "players_at_table": 6, "hero_position": "SB",
+        "hero_hand": "Th4s", "preflop_actions": "F-F-F-F-C-X",
     }
-    fake_ocr_result = {
-        "hand": ocr_hand,
-        "hints": None,
-        "confidence": 0.72,
-        "card_confidence": 0.40,
+    hand.update(overrides)
+    result = {
+        "hand": hand.copy(), "hints": None, "confidence": confidence, "card_confidence": card,
         "confidence_parts": {
-            "pot_consistency": 1.0,
-            "player_tracking": 1.0,
-            "ocr_confidence": 0.95,
-            "card_confidence": 0.40,
+            "pot_consistency": pot, "player_tracking": tracking,
+            "ocr_confidence": ocr, "card_confidence": card,
         },
     }
-
-    import ocr.n8_parser as _np
-    orig_parse = _np.parse_n8_screenshot
-    _np.parse_n8_screenshot = lambda b: fake_ocr_result
-
-    cards_only_calls = []
-    async def _fake_cards_only(self, *a, **k):
-        cards_only_calls.append(k)
-        return "Th2s"
-    orig_cards_only = GeminiSessionManager._gemini_hero_hand_only
-    GeminiSessionManager._gemini_hero_hand_only = _fake_cards_only
+    monkeypatch.setenv("OCR_ENABLED", "true")
+    monkeypatch.delenv("OCR_STRUCTURAL_MIN", raising=False)
+    monkeypatch.delenv("OCR_ABSTAIN_STRUCTURAL_MIN", raising=False)
+    monkeypatch.setattr("src.ocr_runtime.parse_n8_adaptive", lambda image: result)
 
     session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session._logger = _l.getLogger("test_field_level_fallback")
-    session._logger.setLevel(_l.WARNING)
-    # client=None makes any full-Gemini path explode — proves we never get there
-    session.client = None
-    session.image_parse_model = "fake-model"
-
-    prev_enabled = os.environ.get("OCR_ENABLED")
-    prev_struct = os.environ.get("OCR_STRUCTURAL_MIN")
-    os.environ["OCR_ENABLED"] = "true"
-    os.environ.pop("OCR_STRUCTURAL_MIN", None)
-    try:
-        result = _aio.run(session._parse_hand_from_image(
-            chat_id=1, image_bytes=b"\x00", mime_type="image/jpeg"
-        ))
-    finally:
-        _np.parse_n8_screenshot = orig_parse
-        GeminiSessionManager._gemini_hero_hand_only = orig_cards_only
-        if prev_enabled is None:
-            os.environ.pop("OCR_ENABLED", None)
-        else:
-            os.environ["OCR_ENABLED"] = prev_enabled
-        if prev_struct is not None:
-            os.environ["OCR_STRUCTURAL_MIN"] = prev_struct
-
-    assert_true(result is not None, "should return a merged hand, not None")
-    assert_eq(result["hero_position"], "SB")
-    assert_eq(result["hero_hand"], "Th2s")
-    assert_eq(result["effective_bb"], 63)
-    assert_eq(len(cards_only_calls), 1)
-
-
-def test_field_level_fallback_skipped_when_structural_low():
-    """When BOTH card_conf and structural_conf are below threshold,
-    _parse_hand_from_image must NOT take the cards-only branch (the
-    structural fields aren't trustworthy). Should fall through to the
-    existing full Gemini parse path.
-    """
-    import asyncio as _aio
-    import logging as _l
-    sys.path.insert(0, str(REPO_ROOT / "src"))
-    from gemini_session import GeminiSessionManager
-
-    ocr_hand = {
-        "gametype": "MTTGeneral",
-        "players_at_table": 6,
-        "hero_position": "SB",
-        "hero_hand": "Th4s",
-        "preflop_actions": "F-F-F-F-C-X",
-    }
-    fake_ocr_result = {
-        "hand": ocr_hand,
-        "hints": None,
-        "confidence": 0.40,
-        "card_confidence": 0.30,
-        "confidence_parts": {
-            "pot_consistency": 0.30,
-            "player_tracking": 0.40,
-            "ocr_confidence": 0.50,
-            "card_confidence": 0.30,
-        },
-    }
-
-    import ocr.n8_parser as _np
-    orig_parse = _np.parse_n8_screenshot
-    _np.parse_n8_screenshot = lambda b: fake_ocr_result
-
-    cards_only_calls = []
-    async def _fake_cards_only(self, *a, **k):
-        cards_only_calls.append(k)
-        return "Th2s"
-    orig_cards_only = GeminiSessionManager._gemini_hero_hand_only
-    GeminiSessionManager._gemini_hero_hand_only = _fake_cards_only
-
-    session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session._logger = _l.getLogger("test_field_level_skipped")
-    session._logger.setLevel(_l.CRITICAL)
-    # Patch the full vision path: client.generate_image must be
-    # reached. We make it raise a sentinel so the test knows the full path
-    # was hit instead of the cards-only branch.
-    class _Sentinel(Exception): pass
-    class _FakeClient:
-        async def generate_image(self, image, mime_type, prompt, **kw):
-            raise _Sentinel("full Gemini path reached as expected")
-    session.client = _FakeClient()
+    session._logger = logging.getLogger(__name__)
     session.image_parse_model = "fake-model"
     session.image_parse_reasoning = "low"
+    session._gemini_hero_hand_only = AsyncMock(return_value=expected_cards)
+    full_parse = AsyncMock(return_value=SimpleNamespace(output_text=json.dumps({"hand": hand})))
+    session.client = SimpleNamespace(generate_image=full_parse)
 
-    prev_enabled = os.environ.get("OCR_ENABLED")
-    os.environ["OCR_ENABLED"] = "true"
-    sentinel_hit = False
-    try:
-        try:
-            _aio.run(session._parse_hand_from_image(
-                chat_id=1, image_bytes=b"\x00", mime_type="image/jpeg"
-            ))
-        except _Sentinel:
-            sentinel_hit = True
-    finally:
-        _np.parse_n8_screenshot = orig_parse
-        GeminiSessionManager._gemini_hero_hand_only = orig_cards_only
-        if prev_enabled is None:
-            os.environ.pop("OCR_ENABLED", None)
-        else:
-            os.environ["OCR_ENABLED"] = prev_enabled
-
-    assert_eq(len(cards_only_calls), 0,
-              "cards-only fallback must NOT fire when structural_conf is low")
-    assert_true(sentinel_hit,
-                "full Gemini path should be reached when structural_conf is low")
-
-
-def test_field_level_fallback_used_for_confidence_abstain_with_ocr():
-    """gemini_session: confidence-abstained OCR hands with usable structure
-    should use the cards-only micro-route instead of full Gemini reparse.
-
-    The 718-hand precision study found full-image Gemini is net-negative on
-    confidence-abstained-but-present OCR parses: it often flips correct
-    structure.  This locks the intended routing: keep OCR structure and only
-    re-read hero cards.
-    """
-    import asyncio as _aio
-    import logging as _l
-    sys.path.insert(0, str(REPO_ROOT / "src"))
-    from gemini_session import GeminiSessionManager
-
-    ocr_hand = {
-        "gametype": "MTTGeneral",
-        "players_at_table": 7,
-        "hero_position": "SB",
-        "hero_hand": "8h7c",
-        "preflop_actions": "F-F-F-F-R500-F-AI485-F",
-    }
-    fake_ocr_result = {
-        "hand": ocr_hand,
-        "hints": None,
-        "confidence": 0.79,
-        "card_confidence": 0.99,
-        "confidence_parts": {
-            "pot_consistency": 0.5,
-            "player_tracking": 0.5,
-            "ocr_confidence": 1.0,
-            "card_confidence": 0.99,
-        },
-    }
-
-    import ocr.n8_parser as _np
-    orig_parse = _np.parse_n8_screenshot
-    _np.parse_n8_screenshot = lambda b: fake_ocr_result
-
-    cards_only_calls = []
-    async def _fake_cards_only(self, *a, **k):
-        cards_only_calls.append(k)
-        return "8h7c"
-    orig_cards_only = GeminiSessionManager._gemini_hero_hand_only
-    GeminiSessionManager._gemini_hero_hand_only = _fake_cards_only
-
-    session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session._logger = _l.getLogger("test_field_level_abstain")
-    session._logger.setLevel(_l.WARNING)
-    session.client = None
-    session.image_parse_model = "fake-model"
-
-    prev_enabled = os.environ.get("OCR_ENABLED")
-    prev_abstain_struct = os.environ.get("OCR_ABSTAIN_STRUCTURAL_MIN")
-    os.environ["OCR_ENABLED"] = "true"
-    os.environ.pop("OCR_ABSTAIN_STRUCTURAL_MIN", None)
-    try:
-        result = _aio.run(session._parse_hand_from_image(
-            chat_id=1, image_bytes=b"\x00", mime_type="image/jpeg"
-        ))
-    finally:
-        _np.parse_n8_screenshot = orig_parse
-        GeminiSessionManager._gemini_hero_hand_only = orig_cards_only
-        if prev_enabled is None:
-            os.environ.pop("OCR_ENABLED", None)
-        else:
-            os.environ["OCR_ENABLED"] = prev_enabled
-        if prev_abstain_struct is not None:
-            os.environ["OCR_ABSTAIN_STRUCTURAL_MIN"] = prev_abstain_struct
-
-    assert_eq(len(cards_only_calls), 1)
-    assert_eq(result["hero_position"], "SB")
-    assert_eq(result["preflop_actions"], "F-F-F-F-R500-F-AI485-F")
+    parsed = asyncio.run(session._parse_hand_from_image(1, b"image"))
+    if expected_cards is None:
+        session._gemini_hero_hand_only.assert_not_awaited()
+        full_parse.assert_awaited_once()
+    else:
+        session._gemini_hero_hand_only.assert_awaited_once()
+        full_parse.assert_not_awaited()
+        assert parsed["hero_hand"] == expected_cards
+        assert parsed["hero_position"] == hand["hero_position"]
+        assert parsed["preflop_actions"] == hand["preflop_actions"]
+        if "effective_bb" in hand:
+            assert parsed["effective_bb"] == hand["effective_bb"]
 
 
 def test_cards_only_merge_selector_rejects_low_conf_changed_hero():
@@ -1480,7 +1308,7 @@ def test_6max_padding_uses_players_at_table():
 
 def test_multiway_simplifies_after_flop_fold():
     """Multiway: 3-way pot where one folds on turn simplifies to HU."""
-    from analyze_hand import _simplify_multiway, POSITION_ORDER
+    from analyze_hand import _simplify_multiway
     from gto_api import nearest_depth
     hand = {
         "preflop_actions": "F-F-R2.2-F-C-F-F-C",
@@ -2241,158 +2069,37 @@ def test_no_hero_hand_flag():
 
 # ── Snapshot E2E tests (image → OCR parse → GTO analysis) ──
 
-def _load_snapshots():
-    """Load regression snapshots from tests/snapshots/ directory."""
-    snapshots_dir = REPO_ROOT / "tests" / "snapshots"
-    manifest_path = snapshots_dir / "manifest.json"
-    if not manifest_path.exists():
-        return []
-
-    manifest = json.loads(manifest_path.read_text())
-    snapshots = []
-    for entry in manifest:
-        hid = entry["hand_id"]
-        hand_dir = snapshots_dir / hid
-        if not hand_dir.exists():
-            continue
-        snap = {"hand_id": hid, "source_type": entry["source_type"]}
-
-        img_path = hand_dir / "input.jpeg"
-        if img_path.exists():
-            snap["image_data"] = img_path.read_bytes()
-
-        expected_path = hand_dir / "expected.json"
-        if expected_path.exists():
-            snap["expected_json"] = expected_path.read_text()
-
-        gto_path = hand_dir / "gto_text.txt"
-        if gto_path.exists():
-            snap["gto_text"] = gto_path.read_text()
-
-        gto_compact_path = hand_dir / "gto_compact.txt"
-        if gto_compact_path.exists():
-            snap["gto_compact"] = gto_compact_path.read_text()
-
-        snapshots.append(snap)
-    return snapshots
-
-
 _SNAPSHOTS_DIR = REPO_ROOT / "tests" / "snapshots"
+_MANIFEST = json.loads((_SNAPSHOTS_DIR / "manifest.json").read_text())
 
 
-def _register_snapshot_tests():
-    """Dynamically register snapshot E2E tests from files."""
-    import re as _re
+@pytest.mark.parametrize("hand_id", [
+    row["hand_id"] for row in _MANIFEST if row["source_type"] == "image" and row["has_image"]
+])
+def test_snapshot_l1_ocr(hand_id):
+    from ocr.n8_parser import parse_n8_screenshot
+    from snapshot_test import _compare_parse_fields
 
-    snapshots = _load_snapshots()
-    if not snapshots:
+    directory = _SNAPSHOTS_DIR / hand_id
+    expected = json.loads((directory / "expected.json").read_text())
+    result = parse_n8_screenshot((directory / "input.jpeg").read_bytes())
+    # Low-confidence parses go to vision instead of reaching the player.
+    if float(result.get("confidence", 0)) < float(os.getenv("OCR_MEDIUM_TIER_MIN", "0.80")):
         return
-
-    strip_timing = lambda s: _re.sub(r"⏱ Discovery:.*$", "", s, flags=_re.MULTILINE).rstrip()
-
-    for snap in snapshots:
-        hid = snap["hand_id"]
-        source = snap["source_type"]
-
-        # Layer 1: OCR parse test (image snapshots only)
-        if source == "image" and snap.get("image_data"):
-            def make_l1(s=snap, h=hid):
-                def _test():
-                    expected = json.loads(s["expected_json"]) if s.get("expected_json") else json.loads(s["parsed_json"])
-                    from ocr.n8_parser import parse_n8_screenshot
-                    result = parse_n8_screenshot(bytes(s["image_data"]))
-                    conf = float(result.get("confidence", 0.0))
-                    # Mirror production's tiered gate: anything under the
-                    # medium-tier floor (default 0.80) would fall back to
-                    # Gemini in the real bot. A low-conf wrong parse is not
-                    # a regression — it's the system correctly signalling
-                    # uncertainty. The medium-tier band (0.80..0.95) still
-                    # surfaces OCR to the user so mismatches there are real.
-                    MEDIUM_TIER_MIN = float(os.getenv("OCR_MEDIUM_TIER_MIN", "0.80"))
-                    if not result.get("hand"):
-                        if conf < MEDIUM_TIER_MIN:
-                            return  # low-conf no-hand → fallback territory, OK
-                        assert_true(False,
-                                    f"OCR returned no hand (confidence={conf:.2f})")
-                    parsed = result["hand"]
-                    try:
-                        for key in ["hero_hand", "hero_position", "preflop_actions",
-                                    "players_at_table", "tournament_type"]:
-                            p_val = parsed.get(key)
-                            e_val = expected.get(key)
-                            if e_val is not None:
-                                assert_eq(p_val, e_val, f"{key} mismatch")
-                        p_streets = parsed.get("streets") or []
-                        e_streets = expected.get("streets") or []
-                        assert_eq(len(p_streets), len(e_streets), "streets count mismatch")
-                        for i, (ps, es) in enumerate(zip(p_streets, e_streets)):
-                            p_board = ps.get("board", ps.get("card", ""))
-                            e_board = es.get("board", es.get("card", ""))
-                            assert_eq(p_board, e_board, f"street[{i}] board mismatch")
-                    except AssertionError:
-                        if conf < MEDIUM_TIER_MIN:
-                            return  # low-conf mismatch → fallback territory, OK
-                        raise
-                _test.__name__ = f"test_snapshot_l1_ocr_{h}"
-                _test.__doc__ = f"Snapshot L1-OCR: {h} image → OCR parse matches expected."
-                return _test
-            _test = make_l1()
-            globals()[_test.__name__] = _test
-
-        # Layer 2: GTO output test (all snapshots)
-        # Deterministic on same machine — uses local .gto_cache.
-        # On first run (no gto_text.txt), generates the golden file.
-        # Subsequent runs compare against it to catch formatting regressions.
-        def make_l2(s=snap, h=hid):
-            def _test():
-                expected_json_str = s.get("expected_json")
-                hand_json = json.loads(expected_json_str) if isinstance(expected_json_str, str) else expected_json_str
-                # Use an isolated cache dir for snapshot tests to avoid
-                # cross-contamination with non-snapshot regression tests.
-                # Golden files are generated on first run using this isolated
-                # cache; subsequent runs read from the same cache → deterministic.
-                import gto_cache
-                snapshot_cache = _SNAPSHOTS_DIR / ".gto_cache"
-                snapshot_cache.mkdir(exist_ok=True)
-                orig_cache_dir = gto_cache._CACHE_DIR
-                gto_cache._CACHE_DIR = snapshot_cache
-                gto_cache._mem.clear()
-                try:
-                    from analyze_hand import analyze_hand_full
-                    result = analyze_hand_full(hand_json)
-                finally:
-                    gto_cache._CACHE_DIR = orig_cache_dir
-                    gto_cache._mem.clear()
-                actual = strip_timing(result["text"])
-
-                gto_path = _SNAPSHOTS_DIR / h / "gto_text.txt"
-                if not gto_path.exists():
-                    # First run: generate golden file
-                    gto_path.write_text(result["text"])
-                    compact_path = _SNAPSHOTS_DIR / h / "gto_compact.txt"
-                    if result.get("text_compact"):
-                        compact_path.write_text(result["text_compact"])
-                    return  # pass on first run (nothing to compare yet)
-
-                expected = strip_timing(gto_path.read_text())
-                if actual != expected:
-                    # Tolerate tiny solver drift in EV (bb) / frequency (%);
-                    # combos counts, action sequences, ranges and line count
-                    # are still compared exactly. A fresh worktree that misses
-                    # the snapshot .gto_cache re-fetches live and wobbles the
-                    # last digit (±0.01bb / ±0.2pp); that is not a regression.
-                    from gto_text_compare import gto_text_matches
-                    ok, msg = gto_text_matches(expected, actual)
-                    if not ok:
-                        raise AssertionError(f"GTO text mismatch: {msg}")
-            _test.__name__ = f"test_snapshot_l2_gto_{h}"
-            _test.__doc__ = f"Snapshot L2-GTO: {h} analyze_hand_full() matches stored output."
-            return _test
-        _test = make_l2()
-        globals()[_test.__name__] = _test
+    assert result.get("hand")
+    assert not _compare_parse_fields(result["hand"], expected)
 
 
-_register_snapshot_tests()
+@pytest.mark.parametrize("hand_id", [row["hand_id"] for row in _MANIFEST])
+def test_snapshot_l2_gto(hand_id):
+    from snapshot_test import run_layer2_gto
+
+    directory = _SNAPSHOTS_DIR / hand_id
+    ok, message = run_layer2_gto({
+        "expected_json": (directory / "expected.json").read_text(),
+        "gto_text": (directory / "gto_text.txt").read_text(),
+    })
+    assert ok, message
 
 
 def test_snapshot_solver_cache_is_fully_tracked():

@@ -1,25 +1,11 @@
 #!/usr/bin/env python3
-"""Grounded coach follow-up answers.
-
-Routes a follow-up question + cached hand context through:
-  classify_intent -> registry[type].fetch -> narrate -> verify -> (regen|template).
-Unknown/other intents return None so the caller keeps the existing tool path.
-
-The whole point is anti-hallucination: every specific hand a narrator may name is
-whitelisted from the GTO Wizard spot-solution data that produced the fact card, and a
-hard verifier rejects (then regenerates, then templates) any draft that names a combo
-outside that whitelist. See docs/superpowers/specs/2026-06-07-coach-followup-grounding-design.md
-"""
+"""Build solver fact cards for the chat planner and verify claims against them."""
 from __future__ import annotations
 
-import os
 import re
 import logging
 import urllib.parse as _urlparse
-from dataclasses import dataclass, field
-from typing import Callable
-
-from openai import OpenAI
+from dataclasses import dataclass, field, replace
 
 import gto_formatter as gf
 from card_display import cards_to_emoji
@@ -43,8 +29,6 @@ _TOKEN_STOPWORDS = {"EV", "GTO", "EQ", "IP", "OOP", "AI", "VS", "OK"}
 class Ctx:
     question: str
     hand_context: dict
-    user_id: int | None = None
-    refresh_token: str | None = None
     decision_index: int | None = None
 
 
@@ -93,13 +77,6 @@ def _attach_node(facts: "Facts", street: str | None) -> None:
     """
     if street:
         facts.meta["node_street"] = street
-
-
-@dataclass
-class QuestionType:
-    id: str
-    matches: list[str]
-    fetch: Callable[["Ctx"], "Facts | None"]
 
 
 @dataclass
@@ -472,13 +449,6 @@ def _hero_spot_and_sol(ctx: Ctx, street: str | None, prefer: str = "last"):
     if post and prefer == "first":
         return post[0]
     return (post[-1] if post else pairs[-1])
-
-
-def _question_board(ctx: Ctx) -> str:
-    for sol in (ctx.hand_context.get("solutions") or []):
-        if sol and (sol.get("game") or {}).get("board"):
-            return sol["game"]["board"]
-    return ""
 
 
 # ── category display (Chinese) ──
@@ -1387,17 +1357,16 @@ def fetch_node_url(ctx: Ctx) -> Facts | None:
 
 
 # ── registry ─────────────────────────────────────────────────────────────
-REGISTRY: list[QuestionType] = [
-    QuestionType("why_action", ["why_action"], fetch_why_action),
-    QuestionType("fold_equity", ["fold_equity"], fetch_fold_equity),
-    QuestionType("villain_range", ["villain_range"], fetch_villain_range),
-    QuestionType("hand_strength", ["hand_strength"], fetch_hand_strength),
-    QuestionType("range_shift", ["range_shift"], fetch_range_shift),
-    QuestionType("sizing", ["sizing"], fetch_sizing),
-    QuestionType("hypothetical", ["hypothetical"], fetch_hypothetical),
-    QuestionType("node_url", ["node_url"], fetch_node_url),
-]
-_BY_INTENT = {qt.id: qt for qt in REGISTRY}
+_BY_INTENT = {
+    "why_action": fetch_why_action,
+    "fold_equity": fetch_fold_equity,
+    "villain_range": fetch_villain_range,
+    "hand_strength": fetch_hand_strength,
+    "range_shift": fetch_range_shift,
+    "sizing": fetch_sizing,
+    "hypothetical": fetch_hypothetical,
+    "node_url": fetch_node_url,
+}
 
 
 # ── hard verifier ──────────────────────────────────────────────────────────
@@ -1506,203 +1475,17 @@ def verify_claims(prose: str, facts: Facts, board: str,
                    violations=violations, number_violations=num_viol)
 
 
-# ── intent classifier ──────────────────────────────────────────────────────
-_CLASSIFIER = None  # injectable for tests
-
-
-def _set_intent_classifier(fn):
-    global _CLASSIFIER
-    _CLASSIFIER = fn
-
-
-_INTENT_PROMPT = (
-    "你是撲克教練問題分類器。讀使用者的 follow-up 問題，輸出『一個』分類標籤，"
-    "只能是下列其中之一（只輸出標籤本身，不要解釋）：\n"
-    "why_action: 問某手牌/某類牌『為什麼』採取某動作，或為什麼某些牌下注而某些牌過牌"
-    "（即使句子裡有『範圍』『策略』，只要核心是『為什麼』就選這個）\n"
-    "fold_equity: 問我方下注能讓對手棄掉/跟注哪些牌、棄牌率\n"
-    "villain_range: 問對手下注/加注/全下的範圍有哪些牌\n"
-    "hand_strength: 問我這手牌的牌力/強弱/equity\n"
-    "range_shift: 問某張牌（轉牌/河牌）出現後範圍或牌力如何變化\n"
-    "sizing: 問下注尺寸相關——為什麼用這個 size／為什麼 overbet／該下多大／為什麼下大下小\n"
-    "hypothetical: 問『如果…會怎樣』的假設情境（換一張牌、換一個尺寸、換一條線）\n"
-    "node_url: 訊息含 GTO Wizard 連結，要求解釋該節點\n"
-    "range_lookup: 『單純列舉』某位置某街要用哪些牌（哪些牌/範圍有哪些），句中沒有『為什麼』\n"
-    "other: 以上皆非。包含：結果論/情緒（『我打對了嗎』『哪裡打錯』『是不是 cooler』『衰不衰』）、"
-    "問虧了多少 EV、問剝削調整（『對手是 calling station/fish 怎麼調整』）、問下注頻率（多久 bluff 一次）、"
-    "純理論或定義（GTO 是什麼、blocker、MDF）、學習/心態/資金管理建議\n"
-    "\n判斷優先序（由上往下）：\n"
-    "1) 問尺寸/overbet → sizing（即使有『為什麼』，只要核心在問 size 就選 sizing，不要選 why_action）。\n"
-    "2) 句中有『為什麼/為何/why』且在問某手牌的動作/策略 → why_action（勝過 range_lookup）。\n"
-    "3) 結果論/情緒/剝削/EV數字/頻率/理論/學習 → other（不要硬塞到 hand_strength 或 hypothetical）。\n"
-    "範例：『為什麼 A3 check，Q9 bet』→ why_action；『為什麼 river 要 overbet』→ sizing；"
-    "『我這手打對了嗎』→ other；『虧了多少 EV』→ other；"
-    "『對手是 calling station 怎麼調整』→ other；『多久 bluff 一次』→ other；"
-    "『我在 BTN 跟注的範圍有哪些』→ range_lookup。\n"
-)
-
-
-def _deterministic_intent(q: str) -> str | None:
-    """Rules that beat the LLM classifier for unambiguous phrasings.
-
-    "villain's calling/folding range facing MY bet" is a fold_equity question
-    (the villain's response to hero's bet), not villain_range (the villain's own
-    betting range). The LLM mislabels it as villain_range because '跟注範圍'
-    reads like a range lookup — which then dumps the villain's whole range at
-    hero's decision node instead of the response node, and charts a non-acting
-    position (blank grid). H3639.
-    """
-    if not q:
-        return None
-    ql = q.lower()
-    faces_my_bet = (
-        ("面對我" in q or "面对我" in q or "面對你" in q or "面对你" in q
-         or "facing my" in ql or "facing your" in ql)
-        and ("下注" in q or "bet" in ql or "加注" in q or "cbet" in ql
-             or "c-bet" in ql or "開火" in q or "開槍" in q)
-    )
-    response = (
-        any(w in q for w in ("跟注", "會跟", "会跟", "棄牌", "弃牌", "會棄",
-                             "反應", "反应", "防守", "防禦", "續跟", "續打"))
-        or any(w in ql for w in ("call", "fold", "defend", "respond"))
-    )
-    if faces_my_bet and response:
-        return "fold_equity"
-    return None
-
-
-def classify_intent(question: str, hand_context: dict) -> str:
-    if _CLASSIFIER is not None:
-        return _CLASSIFIER(question, hand_context)
-    q = question or ""
-    if "gtowizard.com" in q or "gto wizard" in q.lower():
-        return "node_url"
-    forced = _deterministic_intent(q)
-    if forced:
-        return forced
-    try:
-        client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-        resp = client.responses.create(
-            model=os.getenv("OPENAI_FACT_MODEL", "gpt-6-luna"),
-            instructions=_INTENT_PROMPT,
-            input=q,
-            reasoning={"effort": "none"},
-            max_output_tokens=32,
-        )
-        label = (resp.output_text or "other").strip().split()[0].lower()
-        valid = {qt.id for qt in REGISTRY} | {"range_lookup", "other"}
-        return label if label in valid else "other"
-    except Exception as e:
-        logger.warning(f"coach_facts: intent classify failed: {e}")
-        return "other"
-
-
-# ── narrator ────────────────────────────────────────────────────────────────
-_NARRATOR_SYSTEM = (
-    "你是繁體中文撲克教練。只能根據下面提供的『事實卡』內容回答，"
-    "嚴禁提到事實卡與英雄手牌、公牌以外的任何具體牌（如 AJo、66、AhKh）。"
-    "可以用牌型類別（頂對、A高、同花聽）與通用概念（價值、詐唬、阻斷牌、equity）。"
-    "用 2-4 句白話、口語，不要列 JSON 或原始數據。"
-)
-
-
-def _narrate(facts: Facts, question: str, extra_vocab: str = "") -> str:
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    sys = _NARRATOR_SYSTEM + (f"\n允許提到的具體牌僅限：{extra_vocab}" if extra_vocab else "")
-    prompt = f"使用者問題：{question}\n\n事實卡：\n{facts.render()}"
-    resp = client.responses.create(
-        model=os.getenv("OPENAI_FACT_MODEL", "gpt-6-luna"),
-        instructions=sys,
-        input=prompt,
-        reasoning={"effort": "none"},
-        max_output_tokens=450,
-    )
-    return (resp.output_text or "").strip()
-
-
-def render_template(facts: Facts) -> str:
-    """Deterministic, fully-grounded prose built from the card (no model)."""
-    tail = f"\n（{facts.note}）" if facts.note else ""
-    return facts.title + "\n" + "\n".join(facts.lines) + tail
-
-
-def _finalize(text: str) -> str:
-    return text.strip()
-
-
-# ── public entry ────────────────────────────────────────────────────────────
-def answer_followup_ex(ctx: Ctx) -> tuple[str | None, "Facts | None"]:
-    """Like answer_followup, but also returns the Facts behind the answer.
-
-    The Facts carries ``meta["chart"]`` (solution + acting position) for
-    range/strategy intents so the caller can render a 13x13 range grid. Returns
-    ``(None, None)`` for 'other'/'range_lookup' and any failure (caller falls
-    back to the tool path, which queues its own chart).
-    """
-    intent = classify_intent(ctx.question, ctx.hand_context)
-    if intent in ("other", "range_lookup"):
-        return None, None
-    qt = _BY_INTENT.get(intent)
-    if not qt:
-        return None, None
-    try:
-        facts = qt.fetch(ctx)
-    except Exception as e:
-        logger.warning(f"coach_facts: fetch({intent}) failed: {e}")
-        return None, None
-    if not facts or not facts.lines:
-        return None, None
-    board = facts.meta.get("board", "") or _question_board(ctx)
-    try:
-        draft = _narrate(facts, ctx.question)
-    except Exception as e:
-        logger.warning(f"coach_facts: narrate failed: {e}")
-        return render_template(facts), facts
-    v = verify_claims(draft, facts, board, audit_numbers=True)
-    if v.ok:
-        return _finalize(draft), facts
-    vocab = "、".join(sorted(facts.allowed_claims))
-    try:
-        draft2 = _narrate(facts, ctx.question, extra_vocab=vocab)
-        if verify_claims(draft2, facts, board, audit_numbers=True).ok:
-            return _finalize(draft2), facts
-    except Exception:
-        pass
-    logger.info(f"coach_facts: verifier fallback to template (intent={intent}, "
-                f"violations={v.violations})")
-    return render_template(facts), facts
-
-
 def fetch_followup_facts(ctx: Ctx, intent: str, *, street: str | None = None) -> Facts | None:
-    """Fetch a deterministic fact card without invoking a classifier/narrator.
-
-    The provider-neutral evidence planner already selected ``intent``.  Keeping
-    this boundary free of any LLM call prevents the old Gemini Flash classifier
-    and narrator from leaking back into the GPT coaching path.  ``street`` is
-    appended to the question only when it is not already named, allowing the
-    existing node resolver to stay the single source of truth.
-    """
-    qt = _BY_INTENT.get(intent)
-    if qt is None:
+    """Resolve the planner's intent against the requested street without a model call."""
+    fetch = _BY_INTENT.get(intent)
+    if fetch is None:
         return None
     question = ctx.question or ""
     if street and street.lower() not in question.lower():
         question = f"{question}（指定 {street}）"
-    forced = Ctx(
-        question=question,
-        hand_context=ctx.hand_context,
-        user_id=ctx.user_id,
-        refresh_token=ctx.refresh_token,
-        decision_index=ctx.decision_index,
-    )
     try:
-        facts = qt.fetch(forced)
+        facts = fetch(replace(ctx, question=question))
     except Exception as exc:
         logger.warning("coach_facts: deterministic fetch(%s) failed: %s", intent, exc)
         return None
     return facts if facts and facts.lines else None
-
-
-def answer_followup(ctx: Ctx) -> str | None:
-    """Public entry. Returns a grounded answer, or None for 'other' (caller falls back)."""
-    return answer_followup_ex(ctx)[0]

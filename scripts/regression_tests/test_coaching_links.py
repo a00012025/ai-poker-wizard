@@ -1,15 +1,8 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
 import asyncio
-import json
-import logging
-import os
-import sys
-from pathlib import Path
 
 from regression_tests.harness import (
-    REPO_ROOT,
-    SCRIPTS_DIR,
     assert_eq,
     assert_in,
     assert_not_in,
@@ -18,559 +11,138 @@ from regression_tests.harness import (
 
 import pytest
 
-# ── Spot Categorizer Tests ──
-
-def test_spot_categorize_open_raise():
-    """Spot categorizer: first to raise = open_raise."""
-    from spot_categorizer import categorize_preflop
-    # CO opens, everyone folds before CO
-    cat = categorize_preflop("F-F-F-F-R2-F-F-C", "CO", 8, action_index=0)
-    assert_eq(cat, "open_raise")
-
-def test_spot_categorize_open_raise_utg():
-    """Spot categorizer: UTG first to act = open_raise."""
-    from spot_categorizer import categorize_preflop
-    cat = categorize_preflop("R2-F-F-F-F-F-F-F", "UTG", 8, action_index=0)
-    assert_eq(cat, "open_raise")
-
-def test_spot_categorize_facing_open():
-    """Spot categorizer: facing a single raise = facing_open."""
-    from spot_categorizer import categorize_preflop
-    # UTG opens, hero is CO (folds before, one raise = facing_open)
-    cat = categorize_preflop("R2-F-F-F-C-F-F-F", "CO", 8, action_index=0)
-    assert_eq(cat, "facing_open")
-
-def test_spot_categorize_facing_3bet():
-    """Spot categorizer: hero opened, facing re-raise = facing_3bet."""
-    from spot_categorizer import categorize_preflop
-    # CO opens R2, BB 3bets R8, CO faces the 3bet (action_index=1)
-    cat = categorize_preflop("F-F-F-F-R2-F-F-R8-C", "CO", 8, action_index=1)
-    assert_eq(cat, "facing_3bet")
-
-def test_spot_categorize_squeeze():
-    """Spot categorizer: open + call + hero raises = squeeze."""
-    from spot_categorizer import categorize_preflop
-    # UTG+1 opens R2, LJ calls, hero (CO) raises
-    cat = categorize_preflop("F-R2-C-F-R8-F-F-F", "CO", 8, action_index=0)
-    assert_eq(cat, "squeeze")
-
-def test_spot_categorize_facing_4bet():
-    """Spot categorizer: 3+ raises before hero's second decision = facing_4bet."""
-    from spot_categorizer import categorize_preflop
-    # CO open R2, BB 3bet R8, CO 4bet R20, BB faces 4bet (action_index=1 for BB)
-    # Total raises: R2, R8, R20, R50 = 4 raises
-    cat = categorize_preflop("F-F-F-F-R2-F-F-R8-R20-R50", "BB", 8, action_index=1)
-    assert_eq(cat, "facing_4bet")
-
-def test_spot_categorize_limp_pot():
-    """Spot categorizer: calls without prior raise = limp_pot."""
-    from spot_categorizer import categorize_preflop
-    # SB limps (calls), hero is BB
-    cat = categorize_preflop("F-F-F-F-F-F-C-X", "BB", 8, action_index=0)
-    assert_eq(cat, "limp_pot")
-
-def test_spot_categorize_6max_open():
-    """Spot categorizer: 6-max table open raise."""
-    from spot_categorizer import categorize_preflop
-    cat = categorize_preflop("F-F-R2-F-F-F", "CO", 6, action_index=0)
-    assert_eq(cat, "open_raise")
-
-def test_spot_categorize_cbet_ip():
-    """Spot categorizer: PF aggressor bets IP = cbet_ip."""
-    from spot_categorizer import categorize_postflop_action
-    # CO opened, BB called. Flop: BB checks, CO (hero, IP) acts.
-    cat = categorize_postflop_action(
-        street="flop",
-        hero_pos="CO",
-        street_actions_before_hero=[{"position": "BB", "action": "X"}],
-        preflop_actions="F-F-F-F-R2-F-F-C",
-        num_players=8,
-    )
-    assert_eq(cat, "cbet_ip")
-
-def test_spot_categorize_cbet_oop():
-    """Spot categorizer: PF aggressor bets OOP = cbet_oop."""
-    from spot_categorizer import categorize_postflop_action
-    # BB 3bet, CO called. Flop: BB (hero, OOP) first to act.
-    cat = categorize_postflop_action(
-        street="flop",
-        hero_pos="BB",
-        street_actions_before_hero=[],
-        preflop_actions="F-F-F-F-R2-F-F-R8-C",
-        num_players=8,
-    )
-    assert_eq(cat, "cbet_oop")
-
-def test_spot_categorize_facing_cbet_oop():
-    """Spot categorizer: facing c-bet when OOP = facing_cbet_oop."""
-    from spot_categorizer import categorize_postflop_action
-    # CO opened, BB called. Flop: BB checks, CO bets → BB (hero) faces cbet
-    # BB is OOP relative to CO
-    cat = categorize_postflop_action(
-        street="flop",
-        hero_pos="BB",
-        street_actions_before_hero=[{"position": "BB", "action": "X"}, {"position": "CO", "action": "R3"}],
-        preflop_actions="F-F-F-F-R2-F-F-C",
-        num_players=8,
-    )
-    # BB checked then CO bet — this is check-raise opportunity for BB
-    assert_eq(cat, "check_raise")
-
-def test_spot_categorize_facing_cbet_ip_btn():
-    """Spot categorizer: BTN facing BB c-bet = facing_cbet_ip."""
-    from spot_categorizer import categorize_postflop_action
-    # BB 3bet, BTN called. Flop: BB bets, BTN (hero, IP) faces it.
-    cat = categorize_postflop_action(
-        street="flop",
-        hero_pos="BTN",
-        street_actions_before_hero=[{"position": "BB", "action": "R3"}],
-        preflop_actions="F-F-F-F-F-R2-F-R8-C",
-        num_players=8,
-    )
-    assert_eq(cat, "facing_cbet_ip")
-
-def test_spot_categorize_probe():
-    """Spot categorizer: non-aggressor bets after check-through = probe."""
-    from spot_categorizer import categorize_postflop_action
-    # CO opened, BB called. Flop: x-x (check through). Turn: BB (hero) bets.
-    cat = categorize_postflop_action(
-        street="turn",
-        hero_pos="BB",
-        street_actions_before_hero=[],
-        preflop_actions="F-F-F-F-R2-F-F-C",
-        num_players=8,
-    )
-    # BB is not PF aggressor, no bets before, but BB has checks before? No, empty.
-    # No checks before hero on this street, BB is first to act and not aggressor
-    # This should be probe since PF aggressor (CO) will act after BB
-    assert_eq(cat, "probe")
-
-def test_spot_categorize_donk():
-    """Spot categorizer: non-aggressor bets into aggressor (donk is detected as probe)."""
-    from spot_categorizer import categorize_postflop_action
-    # CO opened, BB called. Flop: BB (hero) bets into CO = donk bet
-    # In our simplified categorization, this maps to "probe" when no checks before
-    cat = categorize_postflop_action(
-        street="flop",
-        hero_pos="BB",
-        street_actions_before_hero=[],
-        preflop_actions="F-F-F-F-R2-F-F-C",
-        num_players=8,
-    )
-    # BB is OOP, not aggressor, first to act = probe (donk is a form of probe)
-    assert_eq(cat, "probe")
-
-def test_spot_categorize_check_raise():
-    """Spot categorizer: hero checks then faces bet = check_raise."""
-    from spot_categorizer import categorize_postflop_action
-    cat = categorize_postflop_action(
-        street="flop",
-        hero_pos="BB",
-        street_actions_before_hero=[
-            {"position": "BB", "action": "X"},
-            {"position": "CO", "action": "R3"},
-        ],
-        preflop_actions="F-F-F-F-R2-F-F-C",
-        num_players=8,
-    )
-    assert_eq(cat, "check_raise")
+from spot_categorizer import (
+    categorize_postflop_action,
+    categorize_preflop,
+    categorize_spot,
+    classify_board_texture,
+    compute_pot_type,
+    compute_pot_type_from_preflop,
+    compute_preflop_line_key,
+    map_spot_to_gtow,
+)
 
 
-# ── Board Texture Tests ──
-
-def test_board_texture_paired():
-    """Board texture: paired board (any pair on board)."""
-    from spot_categorizer import classify_board_texture
-    assert_eq(classify_board_texture("Ks6h6s"), "paired")
-    assert_eq(classify_board_texture("AhAdKs"), "paired")
-
-def test_board_texture_monotone():
-    """Board texture: monotone (3+ same suit)."""
-    from spot_categorizer import classify_board_texture
-    assert_eq(classify_board_texture("Ks9s3s"), "monotone")
-    assert_eq(classify_board_texture("AhKhQh"), "monotone")
-
-def test_board_texture_wet():
-    """Board texture: wet (flush draw or connected)."""
-    from spot_categorizer import classify_board_texture
-    # Two spades = flush draw = wet
-    assert_eq(classify_board_texture("Ks9s3h"), "wet")
-    # Connected cards within 3 ranks
-    assert_eq(classify_board_texture("Jh9c8d"), "wet")
-
-def test_board_texture_dry():
-    """Board texture: dry (no pair, no flush draw, no straight draw).
-
-    Aligned with GTOW's flop_connectedness vocab: a board needs a gap of 1
-    between adjacent sorted ranks to count as having straight-draw potential
-    (so Q94 rainbow is dry, not wet — its smallest gap is 3).
-    """
-    from spot_categorizer import classify_board_texture
-    # All different suits, large gaps
-    assert_eq(classify_board_texture("Ah8c2d"), "dry")
-    # Q94 rainbow — smallest gap is 3 (Q-9). GTOW would call this
-    # 'disconnected'; we follow the same convention.
-    assert_eq(classify_board_texture("Qd9h4s"), "dry")
-    # K72 rainbow — gaps 5, 5. Disconnected.
-    assert_eq(classify_board_texture("Kd7h2s"), "dry")
+@pytest.mark.parametrize("actions,hero,seats,index,expected", [
+    ("F-F-F-F-R2-F-F-C", "CO", 8, 0, "open_raise"),
+    ("R2-F-F-F-F-F-F-F", "UTG", 8, 0, "open_raise"),
+    ("R2-F-F-F-C-F-F-F", "CO", 8, 0, "facing_open"),
+    ("F-F-F-F-R2-F-F-R8-C", "CO", 8, 1, "facing_3bet"),
+    ("F-R2-C-F-R8-F-F-F", "CO", 8, 0, "squeeze"),
+    ("F-F-F-F-R2-F-F-R8-R20-R50", "BB", 8, 1, "facing_4bet"),
+    ("F-F-F-F-F-F-C-X", "BB", 8, 0, "limp_pot"),
+    ("F-F-R2-F-F-F", "CO", 6, 0, "open_raise"),
+    ("", "UTG", 8, 0, "open_raise"),
+    ("F-F-F-F-R2-C-F-F", "BTN", 8, 0, "facing_open"),
+    ("F-F-F-F-R2-C-F-F", "BB", 8, 0, "possible_squeeze"),
+    ("F-F-R2-F-C-F-F-F", "SB", 8, 0, "possible_squeeze"),
+    ("F-F-R2-F-F-R8-F-F", "BTN", 8, 0, "hero_3bet"),
+    ("F-F-F-F-R2-F-F-R8", "BB", 8, 0, "hero_3bet"),
+    ("F-F-R2-F-C-R8-F-F", "LJ", 8, 1, "vs_squeeze"),
+    ("F-F-F-F-R2-C-F-R8", "CO", 8, 1, "vs_squeeze"),
+    ("R2-F-F-F-F-F-F-F", "UTG+1", 8, 0, "facing_open"),
+    ("F-F-R2-F-F-F-F-F", "HJ", 8, 0, "facing_open"),
+])
+def test_categorize_preflop(actions, hero, seats, index, expected):
+    assert categorize_preflop(actions, hero, seats, action_index=index) == expected
 
 
-def test_board_texture_wet_via_straight_draw():
-    """A flop with any gap of 1 in adjacent sorted ranks is wet (matches
-    GTOW's oesd_possible bucket). Boards previously over-tagged as wet
-    because the threshold was gap<=3 should now be 'dry'."""
-    from spot_categorizer import classify_board_texture
-    # 78T rainbow — gaps [1, 2]. oesd_possible → wet.
-    assert_eq(classify_board_texture("7h8c Td".replace(" ", "")), "wet")
-    # 234 rainbow — gaps [1, 1]. connected → wet.
-    assert_eq(classify_board_texture("2h3c4d"), "wet")
-    # 235 rainbow — gaps [1, 2]. wet.
-    assert_eq(classify_board_texture("2h3c5d"), "wet")
-    # 8h2c3d — gaps from sorted [2,3,8] are [1, 5]. wet (low end straight draws).
-    assert_eq(classify_board_texture("8h2c3d"), "wet")
+@pytest.mark.parametrize("street,hero,prior,preflop,expected", [
+    ("flop", "BB", [], "F-F-F-F-R2-F-F-R8-C", "cbet_oop"),
+    ("flop", "BB", [("BB", "X"), ("CO", "R3")], "F-F-F-F-R2-F-F-C", "check_raise"),
+    ("flop", "BTN", [("BB", "R3")], "F-F-F-F-F-R2-F-R8-C", "facing_cbet_ip"),
+    ("turn", "BB", [], "F-F-F-F-R2-F-F-C", "probe"),
+    ("flop", "BB", [], "F-F-F-F-R2-F-F-C", "probe"),
+])
+def test_categorize_postflop(street, hero, prior, preflop, expected):
+    actions = [{"position": pos, "action": act} for pos, act in prior]
+    assert categorize_postflop_action(street, hero, actions, preflop, 8) == expected
 
-def test_board_texture_empty():
-    """Board texture: empty or None returns None."""
-    from spot_categorizer import classify_board_texture
-    assert_eq(classify_board_texture(None), None)
-    assert_eq(classify_board_texture(""), None)
 
-def test_board_texture_priority():
-    """Board texture: paired takes priority over monotone."""
-    from spot_categorizer import classify_board_texture
-    # Paired AND monotone: AhAh... wait, paired + 3 same suit
-    assert_eq(classify_board_texture("AhKh6h6d"), "paired")  # paired > monotone
+@pytest.mark.parametrize("board,expected", [
+    ("Ks6h6s", "paired"), ("AhAdKs", "paired"), ("AhKh6h6d", "paired"),
+    ("Ks9s3s", "monotone"), ("AhKhQh", "monotone"),
+    ("Ks9s3h", "wet"), ("Jh9c8d", "wet"), ("7h8cTd", "wet"),
+    ("2h3c4d", "wet"), ("2h3c5d", "wet"), ("8h2c3d", "wet"),
+    ("Ah8c2d", "dry"), ("Qd9h4s", "dry"), ("Kd7h2s", "dry"),
+    (None, None), ("", None),
+])
+def test_board_texture(board, expected):
+    assert classify_board_texture(board) == expected
+
 
 def test_spot_categorize_full_hand():
-    """Spot categorizer: categorize_spot with full hand dict."""
-    from spot_categorizer import categorize_spot
+    check = {"position": "BB", "action": "X"}
     hand = {
-        "hero_position": "CO",
+        "hero_position": "CO", "players_at_table": 8,
         "preflop_actions": "F-F-F-F-R2-F-F-C",
-        "players_at_table": 8,
-        "streets": [
-            {"board": "Js6h5s", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R3"},
-            ]},
-        ],
+        "streets": [{"board": "Js6h5s", "actions": [check, {"position": "CO", "action": "R3"}]}],
     }
-    # Preflop: CO opens = open_raise
-    cat, tex = categorize_spot(hand, "preflop", action_index=0)
-    assert_eq(cat, "open_raise")
-    assert_eq(tex, None)
-
-    # Flop: CO is PF aggressor, BB checked, CO bets = cbet_ip
-    cat, tex = categorize_spot(
-        hand, "flop", action_index=0,
-        street_actions_before_hero=[{"position": "BB", "action": "X"}],
-    )
-    assert_eq(cat, "cbet_ip")
-    assert_eq(tex, "wet")  # Js6h5s = two spades = flush draw = wet
-
-def test_spot_edge_missing_actions():
-    """Spot categorizer: empty preflop actions defaults to open_raise."""
-    from spot_categorizer import categorize_preflop
-    cat = categorize_preflop("", "UTG", 8, action_index=0)
-    assert_eq(cat, "open_raise")
-
-def test_spot_edge_facing_open_caller():
-    """Spot categorizer: facing open when hero just calls."""
-    from spot_categorizer import categorize_preflop
-    # CO opens R2, hero is BTN, calls (facing_open, not squeeze since no callers in between)
-    cat = categorize_preflop("F-F-F-F-R2-C-F-F", "BTN", 8, action_index=0)
-    assert_eq(cat, "facing_open")
+    assert categorize_spot(hand, "preflop") == ("open_raise", None)
+    assert categorize_spot(hand, "flop", street_actions_before_hero=[check]) == ("cbet_ip", "wet")
 
 
-# ── New buckets: possible_squeeze, hero_3bet, vs_squeeze ──
-
-def test_spot_categorize_possible_squeeze():
-    """possible_squeeze: open + caller in front, hero does not raise."""
-    from spot_categorizer import categorize_preflop
-    # CO opens R2, BTN calls, hero is BB and flats/folds
-    cat = categorize_preflop("F-F-F-F-R2-C-F-F", "BB", 8, action_index=0)
-    assert_eq(cat, "possible_squeeze")
-
-def test_spot_categorize_possible_squeeze_sb():
-    """possible_squeeze: LJ opens, CO calls, hero SB does not raise."""
-    from spot_categorizer import categorize_preflop
-    cat = categorize_preflop("F-F-R2-F-C-F-F-F", "SB", 8, action_index=0)
-    assert_eq(cat, "possible_squeeze")
-
-def test_spot_categorize_hero_3bet():
-    """hero_3bet: hero 3bets facing an open with no callers in between."""
-    from spot_categorizer import categorize_preflop
-    # LJ opens R2, HJ/CO fold, hero is BTN 3bets
-    cat = categorize_preflop("F-F-R2-F-F-R8-F-F", "BTN", 8, action_index=0)
-    assert_eq(cat, "hero_3bet")
-
-def test_spot_categorize_hero_3bet_bb():
-    """hero_3bet: CO opens, hero BB 3bets, no callers."""
-    from spot_categorizer import categorize_preflop
-    cat = categorize_preflop("F-F-F-F-R2-F-F-R8", "BB", 8, action_index=0)
-    assert_eq(cat, "hero_3bet")
-
-def test_spot_categorize_vs_squeeze():
-    """vs_squeeze: hero opened, caller came in, then re-raise (squeeze)."""
-    from spot_categorizer import categorize_preflop
-    # Hero LJ opens, CO calls, BTN squeezes, LJ's second decision
-    cat = categorize_preflop("F-F-R2-F-C-R8-F-F", "LJ", 8, action_index=1)
-    assert_eq(cat, "vs_squeeze")
-
-def test_spot_categorize_vs_squeeze_co():
-    """vs_squeeze: CO opens, BTN calls, BB squeezes; CO faces squeeze."""
-    from spot_categorizer import categorize_preflop
-    cat = categorize_preflop("F-F-F-F-R2-C-F-R8", "CO", 8, action_index=1)
-    assert_eq(cat, "vs_squeeze")
-
-def test_spot_categorize_facing_3bet_no_squeeze_still_works():
-    """Regression: facing_3bet without caller between stays facing_3bet."""
-    from spot_categorizer import categorize_preflop
-    # CO opens, BB 3bets, CO faces 3bet (no caller between)
-    cat = categorize_preflop("F-F-F-F-R2-F-F-R8-C", "CO", 8, action_index=1)
-    assert_eq(cat, "facing_3bet")
-
-def test_spot_categorize_facing_open_regression():
-    """REGRESSION: facing_open must still classify when no callers in front
-    and hero does not raise. This is the critical split-safety guarantee."""
-    from spot_categorizer import categorize_preflop
-    # UTG opens, folds to CO (hero), one raise + no calls before = facing_open
-    cat = categorize_preflop("R2-F-F-F-F-F-F-F", "UTG+1", 8, action_index=0)
-    assert_eq(cat, "facing_open")
-    cat2 = categorize_preflop("F-F-R2-F-F-F-F-F", "HJ", 8, action_index=0)
-    assert_eq(cat2, "facing_open")
-
-def test_spot_categorize_squeeze_still_works():
-    """Regression: squeeze (hero IS the squeezer) unchanged."""
-    from spot_categorizer import categorize_preflop
-    # UTG+1 opens, LJ calls, hero CO squeezes
-    cat = categorize_preflop("F-R2-C-F-R8-F-F-F", "CO", 8, action_index=0)
-    assert_eq(cat, "squeeze")
+@pytest.mark.parametrize("actions,hero,seats,expected", [
+    ("F-F-F-R2-F-F-F-C", "BB", 8, "HJ-R"),
+    ("F-F-F-F-R2-F-F-F", "BTN", 8, "CO-R"),
+    ("F-F-R2-F-F-R8-F-F", "BB", 8, "LJ-R-BTN-RR-SB-F"),
+    ("F-F-R2-F-C-R8-F-F", "SB", 8, "LJ-R-CO-C-BTN-RR"),
+    ("C-C-F-F-F-R2-F-F", "SB", 8, "UTG-C-UTG+1-C-BTN-R"),
+    ("F-F-F-F-R2-F-F-F", "CO", 8, ""),
+    ("F-F-R2-F-R8-F-F-F", "BB", 8, "LJ-R-CO-RR-BTN-F-SB-F"),
+    ("F-F-R2-F-F-F-F-F", "BB", 8, "LJ-R"),
+    ("F-F-F-F-F-F-F-F", "BB", 8, ""),
+    ("F-F-R2-R8-F-F", "SB", 6, "CO-R-BTN-RR"),
+    ("F-R2-F", "BTN", 6, "HJ-R"),
+])
+def test_line_key_stops_before_hero(actions, hero, seats, expected):
+    assert compute_preflop_line_key(actions, hero, seats) == expected
 
 
-# ── compute_preflop_line_key tests ──
-
-def test_line_key_srp_open_call():
-    """HJ opens, hero BB calls → 'HJ-R' (hero action excluded, pre-raise folds elided)."""
-    from spot_categorizer import compute_preflop_line_key
-    key = compute_preflop_line_key("F-F-F-R2-F-F-F-C", "BB", 8)
-    assert_eq(key, "HJ-R")
-
-def test_line_key_simple_open_fold():
-    """CO opens, hero BTN folds (or acts) → 'CO-R'."""
-    from spot_categorizer import compute_preflop_line_key
-    key = compute_preflop_line_key("F-F-F-F-R2-F-F-F", "BTN", 8)
-    assert_eq(key, "CO-R")
-
-def test_line_key_3bet_pot():
-    """LJ opens, CO folds, BTN 3bets, SB folds, hero BB; BTN-F elided (pre-RR fold),
-    but SB-F is retained since it comes AFTER the 3bet."""
-    from spot_categorizer import compute_preflop_line_key
-    # LJ opens, HJ folds, CO folds, BTN 3bets, SB folds, hero BB
-    key = compute_preflop_line_key("F-F-R2-F-F-R8-F-F", "BB", 8)
-    # Folds before RR (HJ, CO) elided; SB-F comes after RR, kept.
-    assert_eq(key, "LJ-R-BTN-RR-SB-F")
-
-def test_line_key_squeeze_pot():
-    """LJ opens, HJ folds, CO calls, BTN squeezes, hero SB."""
-    from spot_categorizer import compute_preflop_line_key
-    key = compute_preflop_line_key("F-F-R2-F-C-R8-F-F", "SB", 8)
-    assert_eq(key, "LJ-R-CO-C-BTN-RR")
-
-def test_line_key_limp_iso():
-    """UTG limps, UTG+1 limps, BTN iso-raises, hero SB."""
-    from spot_categorizer import compute_preflop_line_key
-    key = compute_preflop_line_key("C-C-F-F-F-R2-F-F", "SB", 8)
-    assert_eq(key, "UTG-C-UTG+1-C-BTN-R")
-
-def test_line_key_hero_excluded():
-    """Hero's own token must not appear in the key."""
-    from spot_categorizer import compute_preflop_line_key
-    # Hero CO opens R2; key should be empty (nothing before hero, hero excluded)
-    key = compute_preflop_line_key("F-F-F-F-R2-F-F-F", "CO", 8)
-    assert_eq(key, "")
-
-def test_line_key_4bet_pot():
-    """CO opens, BB 3bets, CO 4bets (hero is BB, second decision) → captures
-    LJ-R ... wait: CO opens R2, hero BB 3bets, CO 4bets → hero BB acts second.
-    Key includes CO-R, then hero's 3bet excluded, then CO-RR (the 4bet)."""
-    from spot_categorizer import compute_preflop_line_key
-    # seats 0..7, CO idx4 R2, BB idx7 R8, CO (continuation) R20 ...
-    key = compute_preflop_line_key("F-F-F-F-R2-F-F-R8-R20", "BB", 8, action_index=1)
-    # Action order: F,F,F,F (elide), CO-R (level1), F,F (elide),
-    # BB=hero → excluded, raise_level becomes 2. Then continuation:
-    # active=[idx4 CO, idx7 BB], cont_idx=0 → CO. Token R20 → RRR (level3).
-    # But we stop at hero's second action (BB). CO-RRR comes before that.
-    assert_eq(key, "CO-R-CO-RRR")
-
-def test_line_key_fold_after_3bet_kept():
-    """Fold that follows a 3bet (RR) should be kept."""
-    from spot_categorizer import compute_preflop_line_key
-    # LJ opens, CO 3bets, BTN folds, SB folds, hero BB
-    key = compute_preflop_line_key("F-F-R2-F-R8-F-F-F", "BB", 8)
-    # HJ-F elided (pre-RR). BTN-F and SB-F kept (post-RR).
-    assert_eq(key, "LJ-R-CO-RR-BTN-F-SB-F")
-
-def test_line_key_fold_after_open_elided():
-    """Folds that only follow a single raise (R) are elided."""
-    from spot_categorizer import compute_preflop_line_key
-    # LJ opens, everyone folds to hero BB
-    key = compute_preflop_line_key("F-F-R2-F-F-F-F-F", "BB", 8)
-    assert_eq(key, "LJ-R")
-
-def test_line_key_unopened():
-    """All folds with no raise — hero BB walks."""
-    from spot_categorizer import compute_preflop_line_key
-    key = compute_preflop_line_key("F-F-F-F-F-F-F-F", "BB", 8)
-    assert_eq(key, "")
-
-def test_line_key_6max_3bet():
-    """6-max: CO opens, BTN 3bets, hero SB."""
-    from spot_categorizer import compute_preflop_line_key
-    # 6-max seats: LJ, HJ, CO, BTN, SB, BB
-    key = compute_preflop_line_key("F-F-R2-R8-F-F", "SB", 6)
-    assert_eq(key, "CO-R-BTN-RR")
+def test_line_key_later_decisions():
+    # Hero's own raise counts toward the raise level but is excluded from the key.
+    assert compute_preflop_line_key("F-F-F-F-R2-F-F-R8-R20", "BB", 8, 1) == "CO-R-CO-RRR"
+    # Postflop decisions include the full preflop line.
+    assert compute_preflop_line_key("F-R2-F-F-F-C", "HJ", 6, None) == "BB-C"
+    assert compute_preflop_line_key("F-R2-F-C-F-F", "BTN", 6, None) == "HJ-R"
+    assert "HJ-RR" in compute_preflop_line_key("R2-F-F-R8-F-F-F-F-C", "UTG", 8, None)
 
 
-def test_line_key_postflop_consumes_full_preflop():
-    """action_index=None: consume full preflop line, don't stop at hero."""
-    from spot_categorizer import compute_preflop_line_key
-    # 6-max: LJ, HJ, CO, BTN, SB, BB
-    # LJ folds, HJ opens, CO/BTN/SB fold, BB calls. Hero=HJ on flop.
-    key = compute_preflop_line_key("F-R2-F-F-F-C", "HJ", 6, action_index=None)
-    # Hero's own R2 is excluded. Pre-hero fold elided. Post-hero folds
-    # elided (no re-raise). BB's call is kept — this is the critical
-    # difference from action_index=0 (which would stop at HJ's R and
-    # never see BB's C).
-    assert_eq(key, "BB-C")
+@pytest.mark.parametrize("actions,seats,expected", [
+    ("F-R2-F-F-F-C", 6, "SRP"),
+    ("R2-F-F-F-F-F-C-C", 8, "SRP"),
+    ("F-F-F-F-F-AI7-F-C", 8, "SRP"),
+    ("F-F-R2-C-AI12-F-F-F-F-F", 8, "squeezed"),
+    ("R2-F-F-R8-F-F-F-F-C", 8, "3bet"),
+    ("F-F-R2-R8-F-F-F-F-R20", 8, "4bet"),
+    ("F-F-R2-F-C-R8-F-F", 8, "squeezed"),
+    ("C-F-F-R3-F-F-F-F", 8, "iso"),
+    ("F-F-F-F-F-F-F-F", 8, "unopened"),
+    ("", 8, "unopened"),
+])
+def test_pot_type_from_preflop(actions, seats, expected):
+    assert compute_pot_type_from_preflop(actions, seats) == expected
 
 
-def test_line_key_postflop_3bet_pot_full_preflop():
-    """Postflop line_key for a 3bet pot: full preflop consumed."""
-    from spot_categorizer import compute_preflop_line_key
-    # 8-max: UTG opens, HJ 3bets, UTG calls. Hero=UTG on flop.
-    key = compute_preflop_line_key(
-        "R2-F-F-R8-F-F-F-F-C", "UTG", 8, action_index=None,
-    )
-    # Hero's R2 excluded, hero's C excluded. Folds-to-open elided.
-    # HJ-RR kept. Post-RR folds kept (raise_level=2).
-    assert_in("HJ-RR", key)
-
-
-def test_line_key_postflop_srp_hero_is_caller():
-    """Postflop line_key when hero flatted preflop: full preflop kept."""
-    from spot_categorizer import compute_preflop_line_key
-    # 6-max: HJ opens, hero BTN calls, SB/BB fold.
-    key = compute_preflop_line_key("F-R2-F-C-F-F", "BTN", 6, action_index=None)
-    # Pre-hero: HJ-R kept (the open). Hero's own C excluded.
-    # Post-hero: SB/BB folds elided (no re-raise).
-    assert_eq(key, "HJ-R")
-
-
-# ── compute_pot_type_from_preflop tests (hero-independent) ──
-
-def test_pot_type_from_preflop_srp_hero_is_opener():
-    """Regression for the bug where hero-as-opener falsely showed as limp.
-    compute_pot_type_from_preflop works directly on raw actions."""
-    from spot_categorizer import compute_pot_type_from_preflop
-    # HJ opens, folds around to BB who calls
-    assert_eq(compute_pot_type_from_preflop("F-R2-F-F-F-C", 6), "SRP")
-    # UTG opens, hero=UTG (this was the empty-line_key case in backfill)
-    assert_eq(compute_pot_type_from_preflop("R2-F-F-F-F-F-C-C", 8), "SRP")
-
-
-def test_pot_type_from_preflop_short_stack_open_shove_is_srp():
-    """BTN open-shove is still an opened single-raised pot."""
-    from spot_categorizer import compute_pot_type_from_preflop
-    assert_eq(compute_pot_type_from_preflop("F-F-F-F-F-AI7-F-C", 8), "SRP")
-
-
-def test_pot_type_from_preflop_all_in_squeeze():
-    from spot_categorizer import compute_pot_type_from_preflop
-    assert_eq(compute_pot_type_from_preflop(
-        "F-F-R2-C-AI12-F-F-F-F-F", 8), "squeezed")
-
-
-def test_pot_type_from_preflop_3bet():
-    from spot_categorizer import compute_pot_type_from_preflop
-    # UTG opens, HJ 3bets, UTG calls
-    assert_eq(compute_pot_type_from_preflop("R2-F-F-R8-F-F-F-F-C", 8), "3bet")
-
-
-def test_pot_type_from_preflop_4bet():
-    from spot_categorizer import compute_pot_type_from_preflop
-    # CO opens, BTN 3bets, CO 4bets
-    assert_eq(compute_pot_type_from_preflop("F-F-R2-R8-F-F-F-F-R20", 8), "4bet")
-
-
-def test_pot_type_from_preflop_squeezed():
-    from spot_categorizer import compute_pot_type_from_preflop
-    # LJ opens, CO calls, BTN squeezes
-    assert_eq(compute_pot_type_from_preflop("F-F-R2-F-C-R8-F-F", 8), "squeezed")
-
-
-def test_pot_type_from_preflop_iso():
-    from spot_categorizer import compute_pot_type_from_preflop
-    # UTG limps, CO iso-raises
-    assert_eq(compute_pot_type_from_preflop("C-F-F-R3-F-F-F-F", 8), "iso")
-
-
-def test_pot_type_from_preflop_unopened():
-    from spot_categorizer import compute_pot_type_from_preflop
-    # All folds (hypothetical — shouldn't happen in practice)
-    assert_eq(compute_pot_type_from_preflop("F-F-F-F-F-F-F-F", 8), "unopened")
-    assert_eq(compute_pot_type_from_preflop("", 8), "unopened")
-
-
-def test_line_key_preflop_default_still_stops_at_hero():
-    """action_index=0 (default): preflop behavior unchanged — stop at hero."""
-    from spot_categorizer import compute_preflop_line_key
-    # 6-max: LJ-HJ-CO-BTN-SB-BB. HJ opens, hero=BTN about to act.
-    # Pre-hero: only HJ's open. Hero's own action not yet in the string,
-    # so everything we see goes into the key.
-    key = compute_preflop_line_key("F-R2-F", "BTN", 6)  # default action_index=0
-    assert_eq(key, "HJ-R")
-
-
-# ── compute_pot_type tests ──
-
-def test_pot_type_srp():
-    from spot_categorizer import compute_pot_type
-    assert_eq(compute_pot_type("CO-R"), "SRP")
-    assert_eq(compute_pot_type("HJ-R-BTN-F-SB-F"), "SRP")
-
-def test_pot_type_3bet():
-    from spot_categorizer import compute_pot_type
-    assert_eq(compute_pot_type("LJ-R-BTN-RR-SB-F"), "3bet")
-    assert_eq(compute_pot_type("CO-R-BB-RR"), "3bet")
-
-def test_pot_type_4bet():
-    from spot_categorizer import compute_pot_type
-    assert_eq(compute_pot_type("CO-R-BB-RR-CO-RRR"), "4bet")
-
-def test_pot_type_squeezed():
-    from spot_categorizer import compute_pot_type
-    assert_eq(compute_pot_type("LJ-R-CO-C-BTN-RR"), "squeezed")
-
-def test_pot_type_iso():
-    from spot_categorizer import compute_pot_type
-    assert_eq(compute_pot_type("UTG-C-UTG+1-C-BTN-R"), "iso")
-
-def test_pot_type_limp_pure():
-    from spot_categorizer import compute_pot_type
-    # pure limp pot with no iso raise
-    assert_eq(compute_pot_type("UTG-C-SB-C"), "limp")
-
-def test_pot_type_unopened():
-    from spot_categorizer import compute_pot_type
-    assert_eq(compute_pot_type(""), "unopened")
+@pytest.mark.parametrize("line,expected", [
+    ("CO-R", "SRP"),
+    ("HJ-R-BTN-F-SB-F", "SRP"),
+    ("LJ-R-BTN-RR-SB-F", "3bet"),
+    ("CO-R-BB-RR", "3bet"),
+    ("CO-R-BB-RR-CO-RRR", "4bet"),
+    ("LJ-R-CO-C-BTN-RR", "squeezed"),
+    ("UTG-C-UTG+1-C-BTN-R", "iso"),
+    ("UTG-C-SB-C", "limp"),
+    ("", "unopened"),
+])
+def test_pot_type_from_line_key(line, expected):
+    assert compute_pot_type(line) == expected
 
 
 # ── Follow-up Parse Guard Tests ──
 
 def test_followup_question_not_parsed_as_hand():
     """Follow-up questions should not be treated as new hands when context exists."""
-    sys.path.insert(0, str(REPO_ROOT / "src"))
     from gemini_session import GeminiSessionManager
     session = GeminiSessionManager.__new__(GeminiSessionManager)
     # Simulate existing hand context
@@ -615,7 +187,6 @@ def test_followup_question_not_parsed_as_hand():
 
 def test_real_hand_description_parsed():
     """Real hand descriptions should still be parsed even with existing context."""
-    sys.path.insert(0, str(REPO_ROOT / "src"))
     from gemini_session import GeminiSessionManager
     session = GeminiSessionManager.__new__(GeminiSessionManager)
     session.hand_contexts = {123: {"hero_position": "HJ", "hero_hand": "JTs"}}
@@ -787,6 +358,7 @@ def test_cbet_strategy_question_is_not_parsed_as_orphan_call():
     assert_eq(hand["streets"][0]["actions"], [])
 
 
+@pytest.mark.gtow
 def test_query_gto_h2643_redundant_overrides():
     """H2643 river follow-up: LLM sent redundant overrides (including a
     7-position preflop from a 7-max hand). The cached context has 8-position
@@ -794,7 +366,6 @@ def test_query_gto_h2643_redundant_overrides():
     (2) detect overrides match played line, (3) return cached river
     range — NOT hit the API with a malformed preflop and get no data.
     """
-    sys.path.insert(0, str(REPO_ROOT / "src"))
     from analyze_hand import analyze_hand_full
     from gemini_session import GeminiSessionManager
 
@@ -860,7 +431,6 @@ def test_query_gto_h2643_redundant_overrides():
 
 def test_overrides_match_played_line_helper():
     """Unit test for the _overrides_match_played_line helper used by Fix B."""
-    sys.path.insert(0, str(REPO_ROOT / "src"))
     from gemini_session import GeminiSessionManager
 
     mgr = GeminiSessionManager.__new__(GeminiSessionManager)
@@ -1106,6 +676,7 @@ def test_followup_markup_for_no_hero_uses_callback_ids():
 
 
 @pytest.mark.telegram
+@pytest.mark.chat_contract
 def test_followup_button_marks_question_as_authoritative_followup():
     """H3865: Telegram button questions must carry explicit follow-up intent
     into the session manager instead of being reclassified from their text.
@@ -1218,52 +789,26 @@ from leak_service import (  # noqa: E402
     pick_best_ev_action,
     classify_aggression_direction,
 )
-from spot_categorizer import map_spot_to_gtow  # noqa: E402
 
 
-def test_ev_loss_tied_best():
-    """Mixed bet/check with tied EVs → loss is 0 when hero bets."""
-    evs = {"R2": 10.5, "X": 10.5}
-    assert_eq(compute_ev_loss(evs, "R2"), 0.0)
-    assert_eq(compute_ev_loss(evs, "X"), 0.0)
-
-
-def test_ev_loss_small_delta():
-    """Hero picks the slightly worse line → loss equals delta."""
-    evs = {"R2": 10.5, "X": 10.3}
-    loss = compute_ev_loss(evs, "X")
-    assert_true(loss is not None and abs(loss - 0.2) < 1e-9, f"loss={loss}")
-
-
-def test_ev_loss_dominated_action():
-    """Dominated action: bet 10, call 9, fold 8 → hero folds → loss=2.0."""
-    evs = {"R2": 10.0, "C": 9.0, "F": 8.0}
-    loss = compute_ev_loss(evs, "F")
-    assert_true(loss is not None and abs(loss - 2.0) < 1e-9, f"loss={loss}")
-
-
-def test_ev_loss_one_legal_action():
-    """Only one legal action → loss is 0."""
-    evs = {"F": 0.0}
-    assert_eq(compute_ev_loss(evs, "F"), 0.0)
+@pytest.mark.parametrize("evs,action,expected", [
+    ({"R2": 10.5, "X": 10.5}, "R2", 0),
+    ({"R2": 10.5, "X": 10.5}, "X", 0),
+    ({"R2": 10.5, "X": 10.3}, "X", 0.2),
+    ({"R2": 10, "C": 9, "F": 8}, "F", 2),
+    ({"F": 0}, "F", 0),
+    ({"R2": 0.3, "X": 0.1 + 0.2}, "X", 0),
+])
+def test_ev_loss(evs, action, expected):
+    loss = compute_ev_loss(evs, action)
+    assert loss == (pytest.approx(expected, abs=1e-9) if expected else 0)
 
 
 def test_ev_loss_missing_inputs():
-    """Missing EVs or unknown code → returns None, no crash."""
-    assert_eq(compute_ev_loss(None, "R2"), None)
-    assert_eq(compute_ev_loss({}, "R2"), None)
-    assert_eq(compute_ev_loss({"R2": 10.0}, None), None)
-    assert_eq(compute_ev_loss({"R2": 10.0}, "X"), None)  # code not in dict
-
-
-def test_ev_loss_fp_edge_clamp():
-    """Floating-point: hero_ev marginally > max due to FP error → clamps to 0."""
-    # 0.1 + 0.2 == 0.30000000000000004 ≠ 0.3; construct a tiny negative delta.
-    a = 0.1 + 0.2  # 0.30000000000000004
-    b = 0.3
-    evs = {"R2": b, "X": a}
-    loss = compute_ev_loss(evs, "X")
-    assert_true(loss is not None and loss == 0.0, f"loss={loss}")
+    assert compute_ev_loss(None, "R2") is None
+    assert compute_ev_loss({}, "R2") is None
+    assert compute_ev_loss({"R2": 10.0}, None) is None
+    assert compute_ev_loss({"R2": 10.0}, "X") is None
 
 
 def test_pick_best_ev_action():
@@ -1391,61 +936,36 @@ from gtow_trainer_url import (
     build_trainer_url,
     snap_depth,
     SpotNotSupportedError,
-    AVAILABLE_DEPTHS_BB,
 )
 
 
-def test_snap_depth_exact_points():
-    """snap_depth: exact snap points round to themselves"""
-    for d in (10, 20, 30, 100):
-        assert_eq(snap_depth(d), d, f"exact {d}")
+@pytest.mark.parametrize("depth,expected", [
+    (10, 10), (20, 20), (30, 30), (100, 100), (22.4, 20), (22.6, 25),
+    (15.5, 14), (5, 10), (150, 100), (30.125, 30), (11, 10),
+])
+def test_snap_depth(depth, expected):
+    assert snap_depth(depth) == expected
 
 
-def test_snap_depth_round_down():
-    """snap_depth: 22.4 → 20 (nearer to 20 than 25)"""
-    assert_eq(snap_depth(22.4), 20)
-
-
-def test_snap_depth_round_up():
-    """snap_depth: 22.6 → 25"""
-    assert_eq(snap_depth(22.6), 25)
-
-
-def test_snap_depth_tie_rounds_down():
-    """snap_depth: 15.5 → 14 (tie rounds down)"""
-    assert_eq(snap_depth(15.5), 14)
-
-
-def test_snap_depth_clamp_min():
-    """snap_depth: 5 → 10 (clamped to min)"""
-    assert_eq(snap_depth(5), 10)
-
-
-def test_snap_depth_clamp_max():
-    """snap_depth: 150 → 100 (clamped to max)"""
-    assert_eq(snap_depth(150), 100)
-
-
-def test_snap_depth_gtow_float_format():
-    """snap_depth: 30.125 (GTOW internal format) → 30"""
-    assert_eq(snap_depth(30.125), 30)
-
-
-def test_snap_depth_boundary_tie_low():
-    """snap_depth: 11 → 10 (tie between 10 and 12 rounds down)"""
-    assert_eq(snap_depth(11), 10)
-
-
-def test_build_url_open_raise():
-    """Every trainer URL carries the owner's global session defaults."""
-    url = build_trainer_url("open_raise", "preflop", 20)
+@pytest.mark.parametrize("spot,action", [
+    ("open_raise", "RFI"),
+    ("facing_3bet", "vs3bet"),
+    ("possible_squeeze", "possibleSqueeze"),
+    ("hero_3bet", "3bet"),
+    ("vs_squeeze", "vsSqueeze"),
+])
+def test_preflop_trainer_url(spot, action):
+    url = build_trainer_url(spot, "preflop", 20)
+    assert url.startswith("https://app.gtowizard.com/practice/trainer?")
     qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["fh_actions"], ["RFI"])
-    assert_eq(qs["fh_start_spot"], ["preflop"])
-    assert_eq(qs["fh_trainer_game_speed"], ["turbo"])
-    assert_eq(qs["fh_trainer_learning_mode"], ["on"])
-    assert_eq(qs["fh_trainer_session"], ["100"])
-    assert_eq(qs["gmff_variant"], ["no_limps"])
+    assert qs["fh_actions"] == [action]
+    assert qs["fh_start_spot"] == ["preflop"]
+    assert qs["fh_trainer_game_speed"] == ["turbo"]
+    assert qs["fh_trainer_learning_mode"] == ["on"]
+    assert qs["fh_trainer_session"] == ["100"]
+    assert qs["fh_trainer_hero_range"] == ["on"]
+    assert qs["gmff_variant"] == ["no_limps"]
+    assert qs["solution_type"] == ["gwiz"]
 
 
 def test_apply_trainer_defaults_upgrades_existing_url():
@@ -1484,136 +1004,23 @@ def test_mtt_trainer_urls_replace_no_limp_filter_but_cash_does_not_get_one():
     assert_true("gmff_variant" not in cash)
 
 
-def test_build_url_facing_3bet():
-    """build_trainer_url: facing_3bet → fh_actions=vs3bet"""
-    url = build_trainer_url("facing_3bet", "preflop", 20)
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["fh_actions"], ["vs3bet"])
-
-
-def test_build_url_possible_squeeze():
-    """build_trainer_url: possible_squeeze → fh_actions=possibleSqueeze"""
-    url = build_trainer_url("possible_squeeze", "preflop", 20)
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["fh_actions"], ["possibleSqueeze"])
-
-
-def test_build_url_hero_3bet():
-    """build_trainer_url: hero_3bet → fh_actions=3bet"""
-    url = build_trainer_url("hero_3bet", "preflop", 20)
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["fh_actions"], ["3bet"])
-
-
-def test_build_url_vs_squeeze():
-    """build_trainer_url: vs_squeeze → fh_actions=vsSqueeze"""
-    url = build_trainer_url("vs_squeeze", "preflop", 20)
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["fh_actions"], ["vsSqueeze"])
-
-
 def test_build_url_depth_snapped():
-    """build_trainer_url: effective_bb=22.4 → depth=20.125"""
-    url = build_trainer_url("open_raise", "preflop", 22.4)
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["depth"], ["20.125"])
-    assert_eq(qs["depth_list"], ["20.125"])
+    qs = parse_qs(urlparse(build_trainer_url("open_raise", "preflop", 22.4)).query)
+    assert qs["depth"] == qs["depth_list"] == ["20.125"]
 
 
 def test_build_url_unknown_preflop_spot_raises():
-    """build_trainer_url: unknown preflop spot → SpotNotSupportedError"""
-    try:
+    with pytest.raises(SpotNotSupportedError):
         build_trainer_url("made_up_spot", "preflop", 20)
-    except SpotNotSupportedError:
-        return
-    raise AssertionError("expected SpotNotSupportedError")
 
 
-def test_build_url_is_parseable():
-    """build_trainer_url: result is a valid URL starting with base"""
-    url = build_trainer_url("open_raise", "preflop", 20)
-    assert_true(url.startswith("https://app.gtowizard.com/practice/trainer?"))
-    parsed = urlparse(url)
-    assert_eq(parsed.scheme, "https")
-    assert_eq(parsed.netloc, "app.gtowizard.com")
-    assert_eq(parsed.path, "/practice/trainer")
-
-
-def test_build_url_postflop_srp():
-    """build_trainer_url: coarse postflop links are rejected."""
-    try:
-        build_trainer_url("cbet_ip", "flop", 30, pot_type="SRP")
-        assert_true(False, "must require custom_spot")
-    except SpotNotSupportedError:
-        pass
-
-
-def test_build_url_postflop_3bet_pot():
-    """build_trainer_url: 3bet-pot flop also requires custom_spot."""
-    try:
-        build_trainer_url("cbet_ip", "flop", 30, pot_type="3bet")
-        assert_true(False, "must require custom_spot")
-    except SpotNotSupportedError:
-        pass
-
-
-def test_build_url_postflop_squeezed():
-    """build_trainer_url: squeezed-pot flop requires custom_spot."""
-    try:
-        build_trainer_url("cbet_ip", "flop", 30, pot_type="squeezed")
-        assert_true(False, "must require custom_spot")
-    except SpotNotSupportedError:
-        pass
-
-
-def test_build_url_postflop_4bet_falls_back_to_3bet():
-    """build_trainer_url: 4bet must never fall back to a 3bet-pot link."""
-    try:
-        build_trainer_url("cbet_ip", "flop", 30, pot_type="4bet")
-        assert_true(False, "must not alias 4bet to 3bet")
-    except SpotNotSupportedError:
-        pass
-
-
-def test_build_url_turn_srp_keeps_turn_start():
-    """build_trainer_url: GTOW rewrites turn starts, so reject them."""
-    try:
-        build_trainer_url("cbet_ip", "turn", 30, pot_type="SRP")
-        assert_true(False, "turn must use custom_spot")
-    except SpotNotSupportedError:
-        pass
-
-
-def test_build_url_postflop_missing_pot_type_raises():
-    """build_trainer_url: postflop without pot_type → SpotNotSupportedError"""
-    try:
-        build_trainer_url("cbet_ip", "flop", 30)
-    except SpotNotSupportedError:
-        return
-    raise AssertionError("expected SpotNotSupportedError")
-
-
-def test_build_url_postflop_unknown_pot_type_raises():
-    """build_trainer_url: unknown pot_type → SpotNotSupportedError"""
-    try:
-        build_trainer_url("cbet_ip", "flop", 30, pot_type="weirdpot")
-    except SpotNotSupportedError:
-        return
-    raise AssertionError("expected SpotNotSupportedError")
-
-
-def test_build_url_preserves_ui_flags():
-    """build_trainer_url: every URL contains fh_trainer_hero_range=on"""
-    url = build_trainer_url("open_raise", "preflop", 20)
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["fh_trainer_hero_range"], ["on"])
-
-
-def test_build_url_contains_solution_type():
-    """build_trainer_url: every URL contains solution_type=gwiz"""
-    url = build_trainer_url("facing_3bet", "preflop", 25)
-    qs = parse_qs(urlparse(url).query)
-    assert_eq(qs["solution_type"], ["gwiz"])
+@pytest.mark.parametrize("street,pot", [
+    ("flop", "SRP"), ("flop", "3bet"), ("flop", "squeezed"), ("flop", "4bet"),
+    ("turn", "SRP"), ("flop", None), ("flop", "weirdpot"),
+])
+def test_postflop_requires_custom_spot(street, pot):
+    with pytest.raises(SpotNotSupportedError):
+        build_trainer_url("cbet_ip", street, 30, pot_type=pot)
 
 
 # ── Lane B2: GTOW /solutions strategy URL builder tests ──
@@ -2101,6 +1508,7 @@ def _run_split_flow(fake_ctx, fake_hand, user_text):
     return sent, result
 
 
+@pytest.mark.chat_contract
 def test_text_split_flow_fires_gto_card_for_concrete_hand():
     """send_message pushes the structured per-street GTO card via
     send_gto_callback before the coaching reply when there's a concrete hero
@@ -2122,6 +1530,7 @@ def test_text_split_flow_fires_gto_card_for_concrete_hand():
     assert_in("COACHING REPLY", result, "coaching reply still returned after card")
 
 
+@pytest.mark.chat_contract
 def test_text_split_flow_skips_gto_card_for_range_only_query():
     """send_message must NOT push the GTO card for a range-only query
     (no_hero_hand) — there's no per-hand verdict to show, so the split would

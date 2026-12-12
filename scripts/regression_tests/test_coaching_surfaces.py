@@ -1,14 +1,6 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
-import json
-import logging
-import os
-import sys
-from pathlib import Path
-
 from regression_tests.harness import (
-    REPO_ROOT,
-    SCRIPTS_DIR,
     assert_eq,
     assert_in,
     assert_not_in,
@@ -18,7 +10,6 @@ from regression_tests.harness import (
 import pytest
 
 from urllib.parse import parse_qs, urlparse
-from gtow_solution_url import build_last_node_url
 
 # ── Unified leak tools (EV-ranked) Tests ──
 
@@ -55,110 +46,34 @@ def test_aggression_direction_zh_complete():
         assert_true(k in AGGRESSION_DIRECTION_ZH, f"missing {k}")
 
 
-def test_classify_board_flush_draw_disconnected():
-    """gtow_custom_url: 4c6h8h — flush_draw flop (2 hearts), not paired, disconnected (H2665 flop)."""
+@pytest.mark.parametrize("board,expected", [
+    ("4c6h8h", {"flop_paired": "not_paired", "flop_suits": "flush_draw",
+                "flop_connectedness": "disconnected", "turn_paired": None}),
+    ("7h8d9s", {"flop_connectedness": "connected"}),
+    ("7h8dJc", {"flop_connectedness": "oesd_possible"}),
+    ("4c6h8h4h", {"flop_paired": "not_paired", "turn_paired": "paired",
+                  "flop_suits": "flush_draw", "turn_suit": "flush"}),
+    ("4c6h8s2h", {"flop_suits": "rainbow", "turn_suit": "backdoor"}),
+    ("AhKh2c", {"flop_paired": "not_paired", "flop_suits": "flush_draw"}),
+    ("AhKhQh", {"flop_paired": "not_paired", "flop_suits": "monotone"}),
+    ("7h7d2c", {"flop_paired": "paired", "flop_suits": "rainbow"}),
+    ("7h7d7s", {"flop_paired": "tripled", "flop_suits": "rainbow"}),
+    ("4c6h8h4hKh", {"flop_paired": "not_paired", "turn_paired": "paired", "river_paired": "paired",
+                    "flop_suits": "flush_draw", "turn_suit": "flush", "river_suit": "flush"}),
+])
+def test_classify_board(board, expected):
     from gtow_custom_url import classify_board
-    r = classify_board("4c6h8h")
-    assert_eq(r["flop_paired"], "not_paired")
-    assert_eq(r["flop_suits"], "flush_draw")
-    assert_eq(r["flop_connectedness"], "disconnected")
-    assert_eq(r.get("turn_paired"), None)  # no turn card
+
+    actual = classify_board(board)
+    assert {key: actual.get(key) for key in expected} == expected
 
 
-def test_classify_board_connected_flop():
-    """gtow_custom_url: 7h8d9s — 3 consecutive ranks → connected."""
+def test_classify_board_invalid_input():
     from gtow_custom_url import classify_board
-    r = classify_board("7h8d9s")
-    assert_eq(r["flop_connectedness"], "connected")
 
-
-def test_classify_board_oesd_possible_flop():
-    """gtow_custom_url: 7h8dJc — two adjacent + one gap → oesd_possible."""
-    from gtow_custom_url import classify_board
-    r = classify_board("7h8dJc")
-    assert_eq(r["flop_connectedness"], "oesd_possible")
-
-
-def test_classify_board_turn_pairs_flop():
-    """gtow_custom_url: 4c6h8h4h — flush_draw flop, turn pairs the 4 AND completes 3 hearts."""
-    from gtow_custom_url import classify_board
-    r = classify_board("4c6h8h4h")
-    assert_eq(r["flop_paired"], "not_paired")
-    assert_eq(r["turn_paired"], "paired")
-    assert_eq(r["flop_suits"], "flush_draw")
-    # 4 cards suit counts: c=1, h=3, s=0 → max 3 → flush
-    assert_eq(r["turn_suit"], "flush")
-
-
-def test_classify_board_turn_backdoor():
-    """gtow_custom_url: 4c6h8s2h — flop rainbow, turn brings 2nd heart → backdoor."""
-    from gtow_custom_url import classify_board
-    r = classify_board("4c6h8s2h")
-    assert_eq(r["flop_suits"], "rainbow")
-    # c=1, h=2, s=1 → max 2 → backdoor
-    assert_eq(r["turn_suit"], "backdoor")
-
-
-def test_classify_board_flush_draw_flop():
-    """gtow_custom_url: AhKh2c — 2-tone flop → flush_draw."""
-    from gtow_custom_url import classify_board
-    r = classify_board("AhKh2c")
-    assert_eq(r["flop_paired"], "not_paired")
-    assert_eq(r["flop_suits"], "flush_draw")
-
-
-def test_classify_board_monotone_flop():
-    """gtow_custom_url: AhKhQh — all hearts → monotone."""
-    from gtow_custom_url import classify_board
-    r = classify_board("AhKhQh")
-    assert_eq(r["flop_paired"], "not_paired")
-    assert_eq(r["flop_suits"], "monotone")
-
-
-def test_classify_board_paired_flop():
-    """gtow_custom_url: 7h7d2c — paired flop."""
-    from gtow_custom_url import classify_board
-    r = classify_board("7h7d2c")
-    assert_eq(r["flop_paired"], "paired")
-    assert_eq(r["flop_suits"], "rainbow")
-
-
-def test_classify_board_river():
-    """gtow_custom_url: 4c6h8h4hKh — flush_draw flop, turn pairs the 4 AND completes flush, river keeps flush."""
-    from gtow_custom_url import classify_board
-    r = classify_board("4c6h8h4hKh")
-    # 5 cards: 4c 6h 8h 4h Kh → flop c=1, h=2 → flush_draw; turn c=1, h=3 → flush; river c=1, h=4 → flush
-    assert_eq(r["flop_suits"], "flush_draw")
-    assert_eq(r["turn_suit"], "flush")
-    assert_eq(r["river_suit"], "flush")
-    assert_eq(r["flop_paired"], "not_paired")
-    assert_eq(r["turn_paired"], "paired")
-    assert_eq(r["river_paired"], "paired")
-
-
-def test_classify_board_empty():
-    """gtow_custom_url: empty board → empty dict (no keys, not an error)."""
-    from gtow_custom_url import classify_board
-    assert_eq(classify_board(""), {})
-    assert_eq(classify_board(None), {})
-
-
-def test_classify_board_tripled_flop():
-    """gtow_custom_url: 7h7d7s — tripled flop (NOT 'paired')."""
-    from gtow_custom_url import classify_board
-    r = classify_board("7h7d7s")
-    assert_eq(r["flop_paired"], "tripled")
-    assert_eq(r["flop_suits"], "rainbow")
-
-
-def test_classify_board_odd_length_raises():
-    """gtow_custom_url: odd-length board string → ValueError (caller falls back)."""
-    from gtow_custom_url import classify_board
-    try:
-        classify_board("4c6h8")  # 5 chars — malformed
-        assert_true(False, "expected ValueError")
-    except ValueError:
-        pass
+    assert classify_board("") == classify_board(None) == {}
+    with pytest.raises(ValueError):
+        classify_board("4c6h8")
 
 
 def test_resolver_9max_drops_only_leading_utg_fold():
@@ -183,6 +98,7 @@ def test_resolver_9max_drops_only_leading_utg_fold():
         raise AssertionError("non-folding 9-max UTG must not be dropped")
 
 
+@pytest.mark.gtow
 def test_resolve_h2665_turn_decision():
     """gtow_action_resolver: H2665 turn fold resolves to R2.1 / R1.9-C / R5.2 at 30bb."""
     from gtow_action_resolver import resolve_actions_for_deviation
@@ -232,6 +148,7 @@ def test_resolve_h2665_turn_decision():
     assert_eq(result["gametype"], "MTTGeneral")
 
 
+@pytest.mark.gtow
 def test_resolve_3bet_pot_preflop():
     """gtow_action_resolver: 6-max CO open, BTN 3bet, CO call, flop check.
 
@@ -323,6 +240,7 @@ def test_resolve_cash_game_depth_has_no_125():
     )
 
 
+@pytest.mark.gtow
 def test_resolve_h3480_multiway_coldcall_and_pot_ratio():
     """gtow_action_resolver: H3480 turn fold — full deep-link resolution.
 
@@ -366,6 +284,7 @@ def test_resolve_h3480_multiway_coldcall_and_pot_ratio():
     assert_eq(result["villain_pos"], "SB")
 
 
+@pytest.mark.gtow
 def test_build_last_node_url_h3490_no_double_pad():
     """build_last_node_url: H3490 turn fold deep-links to the verified node.
 
@@ -459,6 +378,7 @@ def test_collapse_coldcall_preserves_raisers_and_flop_caller():
     assert_eq(_collapse_coldcall_folders(opener_folds, pos, "CO"), opener_folds)
 
 
+@pytest.mark.gtow
 def test_build_custom_spot_url_h2665():
     """gtow_custom_url: H2665 turn fold → URL with all expected params.
 
@@ -558,6 +478,7 @@ def test_build_custom_spot_url_preserves_icm_solver_context():
     assert_eq(qs["stacks"], [stacks])
 
 
+@pytest.mark.gtow
 def test_custom_turn_first_act_drill_uses_full_hand_mode():
     """Queue custom spots always continue as a Full hand exercise."""
     from urllib.parse import parse_qs, urlsplit
@@ -592,6 +513,7 @@ def test_custom_turn_first_act_drill_uses_full_hand_mode():
     assert_eq(query["fh_trainer_mode"], ["stop_end_of_street"])
 
 
+@pytest.mark.gtow
 def test_custom_spot_resolves_legacy_sized_bet_token():
     """Legacy live ``B`` + size rows must rebuild into valid GTOW R codes."""
     from urllib.parse import parse_qs, urlsplit
@@ -628,6 +550,7 @@ def test_custom_spot_resolves_legacy_sized_bet_token():
     assert_eq(query["fh_trainer_mode"], ["stop_end_of_street"])
 
 
+@pytest.mark.gtow
 def test_live_17bb_x_b15_r5_line_keeps_small_flop_sizing():
     """Production regression: the user's 17bb hand must not train an old
     30bb source whose LJ flop bet resolves to 83% pot.
@@ -2065,128 +1988,66 @@ def test_postflop_repeated_named_bb_stays_bb_after_folded_btn():
 
 
 
-def test_hero_spots_carry_street_actions_before_hero_for_facing_donk():
-    """Bug regression: H2755 was an LJ-opens / SB-calls / SB-donks-into-LJ
-    spot but every hero deviation got tagged spot_category='cbet_ip'. Root
-    cause was that hero_spots was built without `street_actions_before_hero`,
-    so the categorizer never saw the SB donk and defaulted to cbet_ip for
-    every postflop decision by the PF aggressor.
-
-    This test mimics H2755 in the small via the spot_categorizer directly:
-      preflop: F-R2.2-F-F-F-C-F   (7-max: LJ opens, SB calls)
-      flop:    SB R4.8 (donk) → LJ to act
-    The hero's flop spot must be categorized as 'facing_probe', not 'cbet_ip'.
-    """
+@pytest.mark.parametrize("hero_acted", [True, False])
+def test_h2755_facing_donk_survives_analysis(monkeypatch, hero_acted):
+    import analyze_hand
     from spot_categorizer import categorize_spot
 
+    monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {"next_actions": {"available_actions": []}})
+    monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: None)
+    lead = {"position": "SB", "action": "R4.8", "size": 4.8}
+    actions = [lead, {"position": "LJ", "action": "C"}] if hero_acted else [lead]
     hand = {
-        "players_at_table": 7,
-        "hero_position":    "LJ",
-        "preflop_actions":  "F-R2.2-F-F-F-C-F",
-        "streets": [{"street": "flop", "board": "JsAsQh", "actions": []}],
+        "players_at_table": 7, "hero_position": "LJ", "hero_hand": "KsKd",
+        "effective_bb": 40, "preflop_actions": "F-R2.2-F-F-F-C-F",
+        "streets": [{"board": "JsAsQh", "actions": actions}],
     }
-    cat, tex = categorize_spot(
-        hand, street="flop", action_index=0,
-        street_actions_before_hero=[
-            {"position": "SB", "action": "R4.8", "size": 4.8},
-        ],
-    )
-    assert_eq(cat, "facing_probe",
-              "LJ facing SB donk-lead must be facing_probe, not cbet_ip")
-    assert_eq(tex, "wet", "JsAsQh is a wet board")
-
-    # Sanity check the inverse: with NO actions before hero, the same hand
-    # is genuinely a c-bet decision and must be cbet_ip.
-    cat_cbet, _ = categorize_spot(
-        hand, street="flop", action_index=0,
-        street_actions_before_hero=[],
-    )
-    assert_eq(cat_cbet, "cbet_ip",
-              "PF aggressor first to act with no prior bet must be cbet_ip")
+    result = analyze_hand.analyze_hand_full(hand)
+    flop, = (s for s in result["hero_spots"] if s["street"] == "flop")
+    prior = flop["street_actions_before_hero"]
+    assert prior == [lead]
+    assert categorize_spot(hand, "flop", street_actions_before_hero=prior) == ("facing_probe", "wet")
+    assert categorize_spot(hand, "flop", street_actions_before_hero=[])[0] == "cbet_ip"
 
 
-def test_analyze_hand_attaches_street_actions_before_hero():
-    """The fix only works if analyze_hand.py actually populates the new key
-    on every hero_spot it builds. Static-check the source to guarantee that.
-    """
-    from pathlib import Path
-    src = SCRIPTS_DIR / "analyze_hand.py"
-    text = src.read_text()
-    assert_in("street_actions_before_hero", text,
-              "analyze_hand.py must populate street_actions_before_hero "
-              "on hero_spots so _extract_deviations can categorize correctly")
-    # And it must appear inside an hero_spots.append(...) literal — count the
-    # occurrences as a crude proxy. We expect at least 2 sites (one per
-    # spot-append path: in-loop postflop and Phase 1.5 'hero hasn't acted').
-    appends_with_key = text.count("\"street_actions_before_hero\"")
-    assert_true(appends_with_key >= 2,
-                f"expected ≥2 hero_spots appends to set street_actions_before_hero "
-                f"(found {appends_with_key})")
-
-
-def test_scheduled_jobs_days_and_times():
-    """Bug regression: PTB v20+ remapped run_daily day_of_week to cron-style
-    (0=Sun … 6=Sat) — a wrong `days` tuple silently fires on the wrong day.
-    Parses ALL run_daily calls in src/main_gemini.py and asserts the surviving
-    jobs after legacy-weekly-report retirement: daily ingest 05:00 (all days)
-    + weekly scorecard Sunday 21:00. Also asserts the legacy weekly leak
-    report job is GONE (§12: 週報由記分卡取代).
-    """
-    import ast
-    from datetime import datetime
-    from pathlib import Path
+def test_scheduled_jobs_days_and_times(monkeypatch):
+    import asyncio
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
     from zoneinfo import ZoneInfo
 
-    src_path = REPO_ROOT / "src" / "main_gemini.py"
-    src_text = src_path.read_text()
-    assert_true("weekly_report" not in src_text,
-                "legacy weekly_report must not be scheduled/imported in main_gemini.py")
-    tree = ast.parse(src_text)
+    from telegram.ext import JobQueue
+    from src import main_gemini
 
-    jobs = []  # (callback_name, days_tuple, hour, minute)
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "run_daily"):
-            cb = node.args[0].id if node.args and isinstance(node.args[0], ast.Name) else None
-            days_tuple = hour = minute = None
-            for kw in node.keywords:
-                if kw.arg == "days":
-                    if isinstance(kw.value, ast.Tuple):
-                        days_tuple = tuple(e.value for e in kw.value.elts
-                                           if isinstance(e, ast.Constant))
-                    else:  # days=tuple(range(7)) → daily
-                        days_tuple = tuple(range(7))
-                if kw.arg == "time" and isinstance(kw.value, ast.Call):
-                    for tkw in kw.value.keywords:
-                        if tkw.arg == "hour" and isinstance(tkw.value, ast.Constant):
-                            hour = tkw.value.value
-                        if tkw.arg == "minute" and isinstance(tkw.value, ast.Constant):
-                            minute = tkw.value.value
-            jobs.append((cb, days_tuple, hour, minute))
-
-    by_cb = {j[0]: j for j in jobs}
-    assert_eq(sorted(by_cb), ["_daily_ledger_ingest_job", "_weekly_scorecard_job"])
-    assert_eq(by_cb["_daily_ledger_ingest_job"][1:], (tuple(range(7)), 5, 0))
-    _, days_tuple, hour, minute = by_cb["_weekly_scorecard_job"]
-    assert_eq((hour, minute), (21, 0), "scorecard job must be 21:00")
-
-    from apscheduler.triggers.cron import CronTrigger
-    import telegram.ext._jobqueue as jq
-
-    cron_days = ",".join([jq.JobQueue._CRON_MAPPING[d] for d in days_tuple])
-    assert_eq(cron_days, "sun",
-              f"scorecard job must fire on Sunday (cron 'sun'); got {cron_days!r} "
-              f"from days={days_tuple!r}. Note: in PTB v20+, 0=Sun, 6=Sat.")
+    monkeypatch.delenv("SUPABASE_CONN", raising=False)
+    monkeypatch.setenv("OCR_ENABLED", "false")
+    monkeypatch.setattr(main_gemini, "db", SimpleNamespace(pool=object()))
+    queue = JobQueue()
+    monkeypatch.setenv("ADMIN_CHAT_ID", "42")
+    bot = AsyncMock()
+    asyncio.run(main_gemini.post_init(SimpleNamespace(job_queue=queue, bot=bot)))
+    public, owner = bot.set_my_commands.await_args_list
+    assert "lives" not in {cmd.command for cmd in public.args[0]}
+    assert "lives" in {cmd.command for cmd in owner.args[0]}
+    assert owner.kwargs["scope"].chat_id == 42
 
     tz = ZoneInfo("Asia/Taipei")
-    trigger = CronTrigger(
-        day_of_week=cron_days, hour=hour, minute=minute, second=0, timezone=tz,
-    )
-    now = datetime(2026, 5, 13, 12, 0, tzinfo=tz)  # Wednesday
-    next_fire = trigger.get_next_fire_time(None, now)
-    assert_eq(next_fire.weekday(), 6,
-              f"next fire must be Sunday (weekday=6); got {next_fire} (weekday={next_fire.weekday()})")
+    now = datetime(2026, 5, 13, 12, tzinfo=tz)  # Wednesday
+    daily = {j.name: j for j in queue.jobs() if j.name != "ingest_request_poller"}
+    assert set(daily) == {"daily_ledger_ingest", "weekly_scorecard"}
+    for name, callback, day, hour, interval in [
+        ("daily_ledger_ingest", main_gemini._daily_ledger_ingest_job, 14, 5, 1),
+        ("weekly_scorecard", main_gemini._weekly_scorecard_job, 17, 21, 7),
+    ]:
+        job = daily[name]
+        assert job.callback is callback
+        first = job.trigger.get_next_fire_time(None, now)
+        assert first == datetime(2026, 5, day, hour, tzinfo=tz)
+        for _ in range(7 // interval):
+            following = job.trigger.get_next_fire_time(first, first)
+            assert following == first + timedelta(days=interval)
+            first = following
 
 
 def test_normalize_terms_deterministic():

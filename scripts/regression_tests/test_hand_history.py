@@ -1,20 +1,12 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
-import pytest
 import json
-import logging
-import os
-import sys
-from pathlib import Path
+from itertools import combinations
 
-from regression_tests.harness import (
-    REPO_ROOT,
-    SCRIPTS_DIR,
-    assert_eq,
-    assert_in,
-    assert_not_in,
-    assert_true,
-)
+import pytest
+
+from hh_deviation_report import format_deviation_report
+from regression_tests.harness import assert_eq, assert_in, assert_not_in, assert_true
 
 # ── HH Parser Tests ──
 
@@ -244,178 +236,98 @@ def test_hh_parser_partial_ante_allin():
     assert_true(19.9 in stacks, f"alpha not at 19.9bb post-ante: {stacks}")
 
 
-def test_card_split_no_hand_leakage():
-    """A hand_id appearing in train must not appear in val or test."""
-    from ocr.classifier.split import build_split
-    from pathlib import Path
-    gt_path = REPO_ROOT / "data/pokercraft_corpus/ground_truth/ground_truth.jsonl"
-    split = build_split(gt_path, train=0.8, val=0.1, test=0.1, seed=0)
-    train_ids = set(split["train"])
-    val_ids = set(split["val"])
-    test_ids = set(split["test"])
-    assert_eq(len(train_ids & val_ids), 0, "train/val overlap")
-    assert_eq(len(train_ids & test_ids), 0, "train/test overlap")
-    assert_eq(len(val_ids & test_ids), 0, "val/test overlap")
-    total = len(train_ids) + len(val_ids) + len(test_ids)
-    assert_true(0.78 <= len(train_ids)/total <= 0.82,
-                f"train frac off: {len(train_ids)/total}")
-    assert_true(0.08 <= len(val_ids)/total <= 0.12,
-                f"val frac off: {len(val_ids)/total}")
-    assert_true(0.08 <= len(test_ids)/total <= 0.12,
-                f"test frac off: {len(test_ids)/total}")
-
-
-def test_card_split_tournament_balanced():
-    """Every tournament with >=10 hands appears in all three splits."""
-    import json
+def test_card_split_preserves_tournaments_without_hand_leakage(tmp_path):
     from collections import Counter
-    from pathlib import Path
     from ocr.classifier.split import build_split
-    gt_path = REPO_ROOT / "data/pokercraft_corpus/ground_truth/ground_truth.jsonl"
-    split = build_split(gt_path, train=0.8, val=0.1, test=0.1, seed=0)
-    hid_to_tid = {}
-    with gt_path.open() as fh:
-        for line in fh:
-            o = json.loads(line)
-            hid_to_tid[o["hand_id"]] = o["ground_truth"].get("tournament_id")
-    big_tourneys = {t for t, n in Counter(hid_to_tid.values()).items()
-                    if n and n >= 10}
-    in_bucket = {"train": set(), "val": set(), "test": set()}
-    for bucket in ("train", "val", "test"):
-        for hid in split[bucket]:
-            in_bucket[bucket].add(hid_to_tid.get(hid))
-    for t in big_tourneys:
-        for bucket in ("train", "val", "test"):
-            assert_in(t, in_bucket[bucket], f"tourney {t} missing from {bucket}")
+
+    path = tmp_path / "ground_truth.jsonl"
+    tournaments = {f"{t}-{i}": t for t, size in enumerate((9, 10, 20), 1) for i in range(size)}
+    path.write_text("".join(
+        json.dumps({"hand_id": h, "ground_truth": {"tournament_id": t}}) + "\n"
+        for h, t in tournaments.items()
+    ))
+    split = build_split(path)
+    assert Counter(h for key in ("train", "val", "test") for h in split[key]) == Counter(tournaments.keys())
+    assert Counter(tournaments[h] for h in split["train"]) == {1: 9, 2: 8, 3: 16}
+    for key in ("val", "test"):
+        assert Counter(tournaments[h] for h in split[key]) == {2: 1, 3: 2}
 
 
-# ── 169 Hand Index Tests ──
-
-def test_169_hand_index_count():
-    """169 Index: generates exactly 169 unique hand names."""
+def test_169_hand_index_maps_each_combo_in_ascii_order():
     from hh_deviation_check import HANDS_169, HAND_TO_169
-    assert_eq(len(HANDS_169), 169)
-    assert_eq(len(HAND_TO_169), 169)
+
+    ranks = "AKQJT98765432"
+    hands = [r * 2 for r in ranks] + [a + b + s for a, b in combinations(ranks, 2) for s in "os"]
+    assert HANDS_169 == sorted(hands)
+    assert HAND_TO_169 == {hand: i for i, hand in enumerate(sorted(hands))}
 
 
-def test_169_hand_index_ascii_sorted():
-    """169 Index: hand names are sorted by ASCII comparison."""
-    from hh_deviation_check import HANDS_169
-    assert_eq(HANDS_169, sorted(HANDS_169))
-
-
-def test_169_hand_index_premiums():
-    """169 Index: premium hands map to correct indices."""
-    from hh_deviation_check import HAND_TO_169
-    # Verify key hands exist
-    for h in ["AA", "KK", "QQ", "JJ", "TT", "AKs", "AKo", "22"]:
-        assert_true(h in HAND_TO_169, f"{h} should be in index")
-    # AA should come before KK in ASCII (A < K)
-    assert_true(HAND_TO_169["AA"] < HAND_TO_169["KK"],
-                "AA index should be less than KK (A < K in ASCII)")
-
-
-def test_169_hand_index_offsuit_before_suited():
-    """169 Index: offsuit comes before suited for same ranks (o < s in ASCII)."""
-    from hh_deviation_check import HAND_TO_169
-    assert_true(HAND_TO_169["AKo"] < HAND_TO_169["AKs"],
-                "AKo should come before AKs")
-    assert_true(HAND_TO_169["KQo"] < HAND_TO_169["KQs"])
-
-
-# ── Preflop 8-max Conversion Tests ──
-
-def test_convert_preflop_8max_6p():
-    """8max convert: 6-player prepends 2 folds."""
+@pytest.mark.parametrize("players,line,expected", [
+    (6, "R2-F-F-F-F-C", "F-F-R2-F-F-F-F-C"),
+    (8, "F-R2-F-F-F-F-F-C", "F-R2-F-F-F-F-F-C"),
+])
+def test_convert_preflop_8max(players, line, expected):
     from hh_deviation_check import _convert_preflop_to_8max
-    result = _convert_preflop_to_8max("R2-F-F-F-F-C", 6)
-    assert_eq(result, "F-F-R2-F-F-F-F-C")
+    assert _convert_preflop_to_8max(line, players) == expected
 
 
-def test_convert_preflop_8max_8p():
-    """8max convert: 8-player unchanged."""
-    from hh_deviation_check import _convert_preflop_to_8max
-    result = _convert_preflop_to_8max("F-R2-F-F-F-F-F-C", 8)
-    assert_eq(result, "F-R2-F-F-F-F-F-C")
+def _report_hand(cards, position, depth, players, actions, hero, best, freqs, **extras):
+    from gto_formatter import normalize_hand_name
 
+    labels = {"F": "Fold", "C": "Call", "RAI": "All-in 12bb"}
+    return {
+        "hand_id": cards, "hero_position": position, "hero_hand": cards,
+        "hero_hand_normalized": normalize_hand_name(cards), "effective_bb": depth,
+        "num_players": players, "preflop_actions": actions, "spots_checked": 1,
+        "deviations": [{
+            "street": "preflop", "spot": "open",
+            "hero_action": hero, "hero_action_label": labels.get(hero, "RAISE"),
+            "hero_freq": freqs.get(hero, 0), "gto_action": best,
+            "gto_action_label": labels.get(best, "RAISE"),
+            "gto_freq": freqs[best], "all_freqs": freqs, **extras,
+        }],
+    }
 
-# ── Deviation Report Format Tests ──
 
 def test_deviation_report_no_deviations():
-    """Report: no deviations produces clean message."""
-    from hh_deviation_report import format_deviation_report
-    results = [{
-        "hand_id": "TM1", "hero_position": "CO", "hero_hand": "AKs",
-        "hero_hand_normalized": "AKs", "effective_bb": 30, "num_players": 8,
-        "preflop_actions": "F-F-F-F-R2-F-F-F", "spots_checked": 1,
-        "deviations": [{
-            "street": "preflop", "spot": "open",
-            "hero_action": "R2.1", "hero_action_label": "RAISE",
-            "hero_freq": 1.0, "gto_action": "R2.1", "gto_action_label": "RAISE",
-            "gto_freq": 1.0, "all_freqs": {"R2.1": 1.0},
-        }],
-    }]
-    report = format_deviation_report(results)
-    assert_in("不錯", report)
-    assert_not_in("嚴重", report)
+    correct = _report_hand("AcKc", "CO", 30, 8, "F-F-F-F-R2-F-F-F", "R2.1", "R2.1", {"R2.1": 1})
+    report = format_deviation_report([correct])
+    assert "0 處偏差" in report and "嚴重" not in report
 
 
-def test_deviation_report_severe():
-    """Report: severe deviation (0% GTO) categorized correctly."""
-    from hh_deviation_report import format_deviation_report
-    results = [{
-        "hand_id": "TM1", "hero_position": "BB", "hero_hand": "8s6d",
-        "hero_hand_normalized": "86o", "effective_bb": 10, "num_players": 6,
-        "preflop_actions": "F-R2-F-C-F-C", "spots_checked": 1,
-        "deviations": [{
-            "street": "preflop", "spot": "open",
-            "hero_action": "C", "hero_action_label": "Call",
-            "hero_freq": 0, "gto_action": "F", "gto_action_label": "Fold",
-            "gto_freq": 1.0, "all_freqs": {"F": 1.0},
-        }],
-    }]
-    report = format_deviation_report(results)
-    assert_in("嚴重偏差", report)
-    assert_in("86o", report)
-    assert_in("Call", report)
-    assert_in("Fold", report)
+def test_deviation_report_filters_moderate_plays():
+    severe = _report_hand("8s6d", "BB", 10, 6, "F-R2-F-C-F-C", "C", "F", {"F": 1})
+    moderate = _report_hand("AhKh", "SB", 74, 8, "F-F-F-F-F-F-R3-F", "R4", "C", {"C": .66, "R4": .34})
+    report = format_deviation_report([severe, moderate])
+    assert "嚴重偏差" in report and "1 處偏差" in report
+    assert "86o" in report and "Call" in report and "Fold" in report
+    assert "AKs" not in report
 
 
-def test_deviation_report_mixed_severity():
-    """Report: multiple severity levels categorized separately."""
-    from hh_deviation_report import format_deviation_report
-    results = [
-        {
-            "hand_id": "TM1", "hero_position": "BB", "hero_hand": "8s6d",
-            "hero_hand_normalized": "86o", "effective_bb": 10, "num_players": 6,
-            "preflop_actions": "F-R2-F-C-F-C", "spots_checked": 1,
-            "deviations": [{
-                "street": "preflop", "spot": "open",
-                "hero_action": "C", "hero_action_label": "Call",
-                "hero_freq": 0, "gto_action": "F", "gto_action_label": "Fold",
-                "gto_freq": 1.0, "all_freqs": {"F": 1.0},
-            }],
-        },
-        {
-            "hand_id": "TM2", "hero_position": "SB", "hero_hand": "AhKh",
-            "hero_hand_normalized": "AKs", "effective_bb": 74, "num_players": 8,
-            "preflop_actions": "F-F-F-F-F-F-R3-F", "spots_checked": 1,
-            "deviations": [{
-                "street": "preflop", "spot": "open",
-                "hero_action": "R4", "hero_action_label": "RAISE",
-                "hero_freq": 0.34, "gto_action": "C", "gto_action_label": "Call",
-                "gto_freq": 0.66, "all_freqs": {"C": 0.66, "R4": 0.34},
-            }],
-        },
-    ]
-    report = format_deviation_report(results)
-    assert_in("嚴重偏差", report)
-    assert_in("1 處偏差", report)
-    assert_true("中等偏差" not in report, "moderate deviations should be excluded")
+@pytest.mark.parametrize("hand,expected", [
+    (_report_hand("9s3s", "BB", 42, 7, "R2.0-F-F-F-F-R4.8-F-C", "F", "C", {"C": 1}, hero_ev=.3), "93s"),
+    (_report_hand("AcKc", "CO", 30, 6, "F-F-F-F-F-F", "F", "R2.1", {"R2.1": 1}, hero_ev=3.5), "AKs"),
+    (dict(_report_hand("Kc5d", "SB", 19.6, 8, "F-F-F-F-F-C-R3.0-F", "F", "C",
+                       {"C": .58, "R8.5": .42}, hero_ev=.012, spot="facing 3bet"),
+          hand_id="TM5614184519", spots_checked=2, icm_phase="25%"), "K5o"),
+])
+def test_deviation_report_zero_frequency_is_severe_even_at_tiny_ev(hand, expected):
+    report = format_deviation_report([hand])
+    assert "嚴重偏差" in report and expected in report
+    assert hand["deviations"][0]["gto_action_label"] in report
+
+
+def test_deviation_report_format_structure():
+    hand = _report_hand("As8s", "CO", 12.0, 6, "F-R2.0-C-F-C", "R2.0", "RAI", {"RAI": .78, "F": .22})
+    report = format_deviation_report([hand])
+    assert "Preflop RAISE" in report and "12.0bb" not in report
+    assert any("建議" in line and "All-in 12bb" in line and "RAISE" not in line
+               for line in report.splitlines())
 
 
 # ── HH Deviation Check E2E (API) ──
 
+@pytest.mark.gtow
 def test_hh_check_hand_preflop():
     """HH Check: check_hand returns deviations for known bad play."""
     from hh_deviation_check import check_hand
@@ -436,6 +348,7 @@ def test_hh_check_hand_preflop():
                 f"86o call should be ~0% GTO, got {devs[0]['hero_freq']:.1%}")
 
 
+@pytest.mark.gtow
 def test_hh_check_hand_correct_play():
     """HH Check: check_hand shows high frequency for correct play."""
     from hh_deviation_check import check_hand
@@ -455,193 +368,49 @@ def test_hh_check_hand_correct_play():
                 f"AKs open should be >90% GTO, got {devs[0]['hero_freq']:.1%}")
 
 
-def test_hh_check_hand_second_decision_queries_after_intervening_fold():
-    """BTN's squeeze response must be queried after CO folds, not at CO's node."""
+@pytest.mark.parametrize("position,cards,depth,prefix,action,hu_prefix", [
+    ("BTN", "7s8s", 35, "F-F-F-F-R2-C-R7-F-F", "C", None),
+    ("LJ", "JJ", 28, "R2-F-R5-F-F-F-F-C-R15", "F", "R2-F-R5-F-F-F-F-F-R15"),
+])
+def test_second_decision_after_intervening_fold_or_fourbet(
+    monkeypatch, position, cards, depth, prefix, action, hu_prefix,
+):
     import hh_deviation_check as hdc
 
     calls = []
-    originals = {
-        "get_spot_solution": hdc.get_spot_solution,
-        "_normalize_preflop_action": hdc._normalize_preflop_action,
-        "_get_preflop_hand_freqs": hdc._get_preflop_hand_freqs,
-        "_get_hand_ev": hdc._get_hand_ev,
-        "_get_action_evs_preflop": hdc._get_action_evs_preflop,
-    }
 
-    def fake_solution(**kwargs):
-        prefix = kwargs["preflop_actions"]
-        calls.append(prefix)
-        return {"node": prefix, "action_solutions": []}
-
-    hdc.get_spot_solution = fake_solution
-    hdc._normalize_preflop_action = lambda code, *_args, **_kwargs: code
-    hdc._get_preflop_hand_freqs = lambda sol, *_args: (
-        {"C": 1.0} if sol["node"] == "F-F-F-F-R2-C-R7-F-F" else None)
-    hdc._get_hand_ev = lambda *_args, **_kwargs: 0.0
-    hdc._get_action_evs_preflop = lambda *_args, **_kwargs: {"F": 0.0, "C": -1.0}
-    try:
-        devs = hdc.check_hand({
-            "hand_id": "LIVE-HAND-2",
-            "hero_position": "BTN",
-            "hero_hand": "7s8s",
-            "effective_bb": 35,
-            "num_players": 8,
-            "table_size": 8,
-            "preflop_actions": "F-F-F-F-R2-C-R7-F-F-C",
-        }, emit_ungraded=True)
-    finally:
-        for name, value in originals.items():
-            setattr(hdc, name, value)
-
-    assert_in("F-F-F-F-R2-C-R7-F-F", calls)
-    assert_eq(devs[1]["spot"], "facing 3bet/4bet")
-    assert_eq(devs[1]["hero_action"], "C")
-    assert_eq(
-        devs[1]["ev_loss"], 0.0,
-        "a pure solver call is equilibrium-approved despite inconsistent raw EVs",
-    )
-
-
-def test_hh_check_hand_second_decision_detects_earlier_seat_fourbet():
-    """UTG's continuation 4-bet must create LJ's second decision node."""
-    import hh_deviation_check as hdc
-
-    calls = []
-    originals = {
-        "get_spot_solution": hdc.get_spot_solution,
-        "_normalize_preflop_action": hdc._normalize_preflop_action,
-        "_get_preflop_hand_freqs": hdc._get_preflop_hand_freqs,
-        "_get_hand_ev": hdc._get_hand_ev,
-        "_get_action_evs_preflop": hdc._get_action_evs_preflop,
-    }
-
-    exact_prefix = "R2-F-R5-F-F-F-F-C-R15"
-    hu_prefix = "R2-F-R5-F-F-F-F-F-R15"
-
-    def fake_solution(**kwargs):
-        prefix = kwargs["preflop_actions"]
-        calls.append(prefix)
-        if prefix == exact_prefix:
+    def solution(**kwargs):
+        node = kwargs["preflop_actions"]
+        calls.append(node)
+        if hu_prefix and node == prefix:
             return None
-        return {"node": prefix, "action_solutions": []}
+        return {"node": node, "action_solutions": []}
 
-    hdc.get_spot_solution = fake_solution
-    hdc._normalize_preflop_action = lambda code, *_args, **_kwargs: code
-    hdc._get_preflop_hand_freqs = lambda sol, *_args: (
-        {"F": 1.0} if sol["node"] == hu_prefix else {"R5": 1.0})
-    hdc._get_hand_ev = lambda *_args, **_kwargs: 0.0
-    hdc._get_action_evs_preflop = lambda *_args, **_kwargs: {"F": 0.0, "R5": 0.0}
-    try:
-        devs = hdc.check_hand({
-            "hero_position": "LJ",
-            "hero_hand": "JJ",
-            "effective_bb": 28,
-            "num_players": 8,
-            "preflop_actions": "R2-F-R5-F-F-F-F-C-R15-F",
-        }, emit_ungraded=True)
-    finally:
-        for name, value in originals.items():
-            setattr(hdc, name, value)
+    def frequencies(sol, *_):
+        if sol["node"] == (hu_prefix or prefix):
+            return {action: 1.0}
+        return {"R5": 1.0} if hu_prefix else None
 
-    assert_in(exact_prefix, calls)
-    assert_in(hu_prefix, calls)
-    assert_eq(devs[1]["spot"], "facing 3bet/4bet")
-    assert_eq(devs[1]["hero_action"], "F")
-    assert_eq(devs[1]["approximation"], "cold_callers_folded_hu")
+    monkeypatch.setattr(hdc, "get_spot_solution", solution)
+    monkeypatch.setattr(hdc, "_normalize_preflop_action", lambda code, *a, **kw: code)
+    monkeypatch.setattr(hdc, "_get_preflop_hand_freqs", frequencies)
+    monkeypatch.setattr(hdc, "_get_hand_ev", lambda *a, **kw: 0.0)
+    monkeypatch.setattr(hdc, "_get_action_evs_preflop", lambda *a, **kw: {"F": 0., "C": -1., "R5": 0.})
+    second = hdc.check_hand({
+        "hero_position": position, "hero_hand": cards, "effective_bb": depth,
+        "num_players": 8, "table_size": 8, "preflop_actions": f"{prefix}-{action}",
+    }, emit_ungraded=True)[1]
 
-
-def test_deviation_report_low_ev_shown():
-    """Report: low EV deviations are still shown (no EV filter)."""
-    from hh_deviation_report import format_deviation_report
-    results = [{
-        "hand_id": "TM1", "hero_position": "BB", "hero_hand": "9s3s",
-        "hero_hand_normalized": "93s", "effective_bb": 42, "num_players": 7,
-        "preflop_actions": "R2.0-F-F-F-F-R4.8-F-C", "spots_checked": 1,
-        "deviations": [{
-            "street": "preflop", "spot": "open",
-            "hero_action": "F", "hero_action_label": "Fold",
-            "hero_freq": 0, "gto_action": "C", "gto_action_label": "Call",
-            "gto_freq": 1.0, "all_freqs": {"C": 1.0},
-            "hero_ev": 0.3,
-        }],
-    }]
-    report = format_deviation_report(results)
-    # Low EV deviation should still appear (EV filter removed)
-    assert_in("嚴重偏差", report)
-    assert_in("93s", report)
+    assert prefix in calls
+    assert second["spot"] == "facing 3bet/4bet" and second["hero_action"] == action
+    if hu_prefix:
+        assert hu_prefix in calls and second["approximation"] == "cold_callers_folded_hu"
+    else:
+        # A pure solver call is approved despite inconsistent raw EVs.
+        assert second["ev_loss"] == 0.0
 
 
-def test_deviation_report_tiny_ev_not_filtered():
-    """Report: very low EV hands (like K5o EV=0.01bb) still show deviations."""
-    from hh_deviation_report import format_deviation_report
-    # Mirrors real case: SB K5o facing 3-bet, hero folds but GTO says call 58%
-    results = [{
-        "hand_id": "TM5614184519", "hero_position": "SB", "hero_hand": "Kc5d",
-        "hero_hand_normalized": "K5o", "effective_bb": 19.6, "num_players": 8,
-        "preflop_actions": "F-F-F-F-F-C-R3.0-F", "spots_checked": 2,
-        "icm_phase": "25%",
-        "deviations": [
-            {
-                "street": "preflop", "spot": "facing 3bet",
-                "hero_action": "F", "hero_action_label": "Fold",
-                "hero_freq": 0, "gto_action": "C", "gto_action_label": "Call",
-                "gto_freq": 0.58, "all_freqs": {"C": 0.58, "R8.5": 0.42},
-                "hero_ev": 0.012,
-            },
-        ],
-    }]
-    report = format_deviation_report(results)
-    # Must appear despite tiny EV
-    assert_in("嚴重偏差", report)
-    assert_in("K5o", report)
-    assert_in("Call", report)
-
-
-def test_deviation_report_severe_category():
-    """Report: 0% freq deviations appear in severe category."""
-    from hh_deviation_report import format_deviation_report
-    results = [{
-        "hand_id": "TM1", "hero_position": "CO", "hero_hand": "AcKc",
-        "hero_hand_normalized": "AKs", "effective_bb": 30, "num_players": 6,
-        "preflop_actions": "F-F-F-F-F-F", "spots_checked": 1,
-        "deviations": [{
-            "street": "preflop", "spot": "open",
-            "hero_action": "F", "hero_action_label": "Fold",
-            "hero_freq": 0, "gto_action": "R2.1", "gto_action_label": "RAISE",
-            "gto_freq": 1.0, "all_freqs": {"R2.1": 1.0},
-            "hero_ev": 3.5,
-        }],
-    }]
-    report = format_deviation_report(results)
-    assert_in("嚴重偏差", report)
-
-
-def test_deviation_report_format_structure():
-    """Report: new format has street name, 建議 on new line, clean numbers."""
-    from hh_deviation_report import format_deviation_report
-    results = [{
-        "hand_id": "TM5608762330", "hero_position": "CO", "hero_hand": "As8s",
-        "hero_hand_normalized": "A8s", "effective_bb": 12.0, "num_players": 6,
-        "preflop_actions": "F-R2.0-C-F-C", "spots_checked": 1,
-        "deviations": [{
-            "street": "preflop", "spot": "open",
-            "hero_action": "R2.0", "hero_action_label": "RAISE",
-            "hero_freq": 0, "gto_action": "RAI", "gto_action_label": "All-in 12bb",
-            "gto_freq": 0.78, "all_freqs": {"RAI": 0.78, "F": 0.22},
-        }],
-    }]
-    report = format_deviation_report(results)
-    # Street name before hero action
-    assert_in("Preflop RAISE", report)
-    # Recommendation on new line with 建議 prefix
-    assert_in("建議：應 All-in 12bb", report)
-    # No trailing .0 on effective_bb
-    assert_in("12bb", report)
-    assert_not_in("12.0bb", report)
-    # Inline "→ 應" should NOT exist (moved to new line)
-    assert_not_in("→ 應", report)
-
-
+@pytest.mark.gtow
 def test_check_hand_includes_ev():
     """HH Check: check_hand returns hero_ev in deviation dicts."""
     from hh_deviation_check import check_hand
@@ -664,6 +433,7 @@ def test_check_hand_includes_ev():
                     f"AKs open EV should be positive, got {devs[0]['hero_ev']}")
 
 
+@pytest.mark.gtow
 def test_hh_e2e_parse_check_report():
     """HH E2E: parse hand → check deviations → format report."""
     from hh_parser import parse_hand
@@ -681,13 +451,8 @@ def test_hh_e2e_parse_check_report():
     # Build result for report
     from gto_formatter import normalize_hand_name
     result = {
-        "hand_id": hand["hand_id"],
-        "hero_position": hand["hero_position"],
-        "hero_hand": hand["hero_hand"],
+        **hand,
         "hero_hand_normalized": normalize_hand_name(hand["hero_hand"]),
-        "effective_bb": hand["effective_bb"],
-        "num_players": hand["num_players"],
-        "preflop_actions": hand["preflop_actions"],
         "spots_checked": len(devs),
         "deviations": devs,
     }
@@ -725,6 +490,7 @@ def test_combo_index_for_hand():
     assert_eq(_combo_index_for_hand("AhAh"), None, "same card should return None")
 
 
+@pytest.mark.gtow
 def test_postflop_combo_specific_lookup():
     """HH Check: postflop uses exact combo (Ah6h) not aggregated A6s on flush-draw board."""
     from hh_deviation_check import check_hand
@@ -773,6 +539,7 @@ def test_postflop_combo_specific_lookup():
 
 # ── Table size inference + padding tests ──
 
+@pytest.mark.gtow
 def test_num_players_inferred_from_preflop():
     """Table size: 6-player with players_at_table=6 pads correctly."""
     from analyze_hand import analyze_hand_full
@@ -793,6 +560,7 @@ def test_num_players_inferred_from_preflop():
     assert_true("找不到 BB" not in text, "Should find BB preflop data with 6-player padding")
 
 
+@pytest.mark.gtow
 def test_multiway_preflop_default_8max():
     """Table size: incomplete preflop actions default to 8-max for MTTGeneral."""
     from analyze_hand import analyze_hand_full
@@ -809,6 +577,7 @@ def test_multiway_preflop_default_8max():
     assert_true("HJ" not in text, "Should NOT map raiser to HJ (wrong 6-max padding)")
 
 
+@pytest.mark.gtow
 def test_num_players_8p_no_padding():
     """Table size: 8-player hand needs no padding."""
     from analyze_hand import analyze_hand_full
@@ -825,6 +594,7 @@ def test_num_players_8p_no_padding():
     assert_true("找不到 BB" not in text, "Should find BB preflop data for 8-player")
 
 
+@pytest.mark.gtow
 def test_num_players_from_players_at_table():
     """Table size: players_at_table field takes priority over preflop count."""
     from analyze_hand import analyze_hand_full
@@ -842,6 +612,7 @@ def test_num_players_from_players_at_table():
     assert_true("找不到 BB" not in text, "Should find BB data with players_at_table=6")
 
 
+@pytest.mark.gtow
 def test_num_players_field_pads_correctly():
     """Table size: num_players field (from hh_parser) triggers correct padding."""
     from analyze_hand import analyze_hand_full

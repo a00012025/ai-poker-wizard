@@ -264,32 +264,6 @@ def get_spot_solution(
     return result
 
 
-def find_closest_action_from_solutions(action_solutions: list[dict], target_size: float) -> str:
-    """Find the closest action code from spot_solution's action_solutions.
-
-    This avoids an extra next_actions API call.
-    """
-    best_code = None
-    best_diff = float("inf")
-
-    for sol in action_solutions:
-        action = sol["action"]
-        code = action["code"]
-        if code == "X":
-            if target_size == 0:
-                return "X"
-            continue
-        if code in ("F", "C"):
-            continue
-        size = float(action["betsize"])
-        diff = abs(size - target_size)
-        if diff < best_diff:
-            best_diff = diff
-            best_code = code
-
-    return best_code or "X"
-
-
 def find_closest_action(available_actions: list[dict], target_size: float) -> str:
     """Find the action code closest to target bet size.
 

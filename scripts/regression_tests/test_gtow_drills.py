@@ -471,7 +471,6 @@ def test_open_queue_drill_uses_persisted_url_without_rebuilding():
     """Opening a saved prescription must not rerun slow solver URL discovery."""
     import asyncio
     import threading
-    import time
     import queue_feed
     import gtow_drill_service
     from telegram_bot.bot import PokerWizardBot
@@ -533,18 +532,12 @@ def test_open_queue_drill_uses_persisted_url_without_rebuilding():
         effective_user=SimpleNamespace(id=7),
     )
     context = SimpleNamespace(bot=SimpleNamespace())
-    active = 0
-    max_active = 0
-    lock = threading.Lock()
+    overlap = threading.Barrier(2, timeout=5)
+    reads = []
 
     def read_stats(value):
-        nonlocal active, max_active
-        with lock:
-            active += 1
-            max_active = max(max_active, active)
-        time.sleep(0.03)
-        with lock:
-            active -= 1
+        reads.append(value)
+        overlap.wait()
         return value
 
     class Client:
@@ -590,7 +583,7 @@ def test_open_queue_drill_uses_persisted_url_without_rebuilding():
 
     assert_eq(len(query.edits), 1)
     assert_in("BB vs MP Open", query.edits[0][0][0])
-    assert_eq(max_active, 2, "independent GTOW stats reads should overlap")
+    assert len(reads) == 2 and not overlap.broken
 
 
 def test_display_only_trainer_upgrade_does_not_reset_attempt():

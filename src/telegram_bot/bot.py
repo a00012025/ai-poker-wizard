@@ -367,14 +367,14 @@ def _queue_drill_detail_payload(
 ) -> tuple[str, list[list[dict]]]:
     """Render one queue prescription after its GTOW Drill is ensured."""
     from html import escape as _esc
+    from plan_scheduler import drill_attempt_passed, drill_targets
     from spot_naming import compact_spot_name, telegram_bias_summary
 
     label = compact_spot_name(item)
     bias = telegram_bias_summary(item)
     bias_line = f"• {_esc(bias)}\n" if bias else ""
-    target_hands = int(item.get("gtow_target_hands") or 30)
-    target_score = float(item.get("gtow_target_score") or 0.90)
-    passed = attempt.total_hands >= target_hands and attempt.gto_score >= target_score
+    target_hands, target_score = drill_targets(item)
+    passed = drill_attempt_passed(item, attempt)
     attempt_score = f"{attempt.gto_score * 100:.1f}%" if attempt.total_hands else "—"
     status = "✅ 本次 Drill 已達標" if passed else "⏳ 尚未達標"
     refresh_line = f"• 🔄 成績已更新：{_esc(refreshed_at)}\n" if refreshed_at else ""

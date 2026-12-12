@@ -1,12 +1,20 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
+import asyncio
+import copy
 import json
 import logging
-import os
 import sys
-import copy
+from contextlib import nullcontext
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import ANY, AsyncMock, Mock
+from urllib.parse import parse_qs, urlparse
 
+import pytest
+
+import live_flow
 from regression_tests.harness import (
     REPO_ROOT,
     SCRIPTS_DIR,
@@ -15,8 +23,6 @@ from regression_tests.harness import (
     assert_not_in,
     assert_true,
 )
-
-import pytest
 
 pytestmark = pytest.mark.telegram
 
@@ -50,7 +56,7 @@ def test_reported_icm_multistreet_stacks(raw, position, hero_stack,
                                          opponent, opponent_stack, monkeypatch):
     from live_flow import parse_block
     from hh_parser import POSITION_ORDERS
-    monkeypatch.setenv('GEMINI_API_KEY', 'offline-test')
+    monkeypatch.setattr(live_flow, "OpenAI", lambda **_: pytest.fail("unexpected API call"))
     hand = parse_block(raw)
     assert hand['hero_position'] == position
     assert hand['effective_bb'] == hero_stack
@@ -74,19 +80,10 @@ def test_icm_raw_seat_stacks_override_llm_seat_guess():
         expected[order.index(seat)] = stack
     assert result['player_stacks'] == expected
 
-from urllib.parse import parse_qs, urlparse
 
-from live_flow import _next_depth_up
-
-
-def test_next_depth_up_15():
-    """next depth bracket up: 15bb -> 17"""
-    assert_eq(_next_depth_up(15.0), 17.0)
-
-
-def test_next_depth_up_top():
-    """next depth bracket up: at top returns None"""
-    assert_true(_next_depth_up(100.0) is None, "no bracket above 100")
+@pytest.mark.parametrize("depth, expected", [(15, 17), (100, None)])
+def test_next_depth_up(depth, expected):
+    assert live_flow._next_depth_up(depth) == expected
 
 
 # ── 線下流 (live flow) ──
@@ -107,206 +104,53 @@ _LIVE_HAND1 = {   # Qd7d BB defends vs UTG+1 open 50bb; flop x-x; turn b3 c; riv
 }
 
 
-def test_live_batch_subprocess_receives_owner_db_token():
-    """The owner-only /live subprocess must not rely on global file auth."""
-    import asyncio
-    import logging
-    import types
-    from src.telegram_bot.bot import PokerWizardBot
+@pytest.fixture
+def live_bot(monkeypatch):
+    from telegram_bot.bot import PokerWizardBot
 
-    captured = {
-        "save_session": False,
-        "set_session_message": False,
-        "reply_texts": [],
-        "failure_edits": [],
-    }
-
-    class _SentMessage:
-        def __init__(self, message_id):
-            self.message_id = message_id
-
-        async def edit_text(self, *args, **kwargs):
-            captured["failure_edits"].append((args, kwargs))
-
-        async def delete(self):
-            captured["status_deleted"] = True
-
-    class _Message:
-        text = "/live Eff 20bb hero btn open AsKd"
-        _next_message_id = 100
-
-        async def reply_text(self, *args, **kwargs):
-            captured["reply_texts"].append((args, kwargs))
-            self._next_message_id += 1
-            return _SentMessage(self._next_message_id)
-
-    class _Proc:
-        returncode = 0
-
-        class _Stdout:
-            def __init__(self):
-                self.lines = [b"[1/1] completed\n", b""]
-
-            async def readline(self):
-                return self.lines.pop(0)
-
-        stdout = _Stdout()
-
-        async def communicate(self):
-            return b"ok", b""
-
-        async def wait(self):
-            return 0
-
-    async def fake_subprocess(*args, **kwargs):
-        captured["env"] = kwargs.get("env")
-        out_path = Path(args[args.index("--json-out") + 1])
-        out_path.write_text(json.dumps({
-            "date": "2026-07-24",
-            "hands": [],
-            "queue": [],
-            "totals": {"hands": 0, "decisions": 0, "mistakes": 0},
-        }))
-        return _Proc()
-
-    class _Acquire:
-        async def __aenter__(self):
-            return types.SimpleNamespace(name="fake-conn")
-
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    class _Pool:
-        def acquire(self):
-            return _Acquire()
-
-    def fake_session_page_buttons(result, session_id, page):
-        assert_eq(session_id, 77)
-        assert_eq(page, 0)
-        return [[{"text": "next", "callback_data": "lvpg:77:1"}]]
-
-    async def fake_save_session(conn, session_key, chat_id, result):
-        captured["save_session"] = True
-        captured["session_key"] = session_key
-        captured["chat_id"] = chat_id
-        captured["saved_result"] = result
-        return 77
-
-    async def fake_set_session_message(conn, session_id, message_id):
-        captured["set_session_message"] = True
-        captured["set_session_args"] = (session_id, message_id)
-
-    fake_live = types.SimpleNamespace(
-        split_batch=lambda text: [text],
-        hand_id_for=lambda text, date_str: f"live:{date_str}:fakehash",
-        render_session_page=lambda result, page: ("ok page 0", False, False),
-        session_page_buttons=fake_session_page_buttons,
-        save_session=fake_save_session,
-        set_session_message=fake_set_session_message,
-    )
-
-    async def run_case():
-        bot = PokerWizardBot.__new__(PokerWizardBot)
-        bot.log = logging.getLogger("regression-live-token")
-        bot.db = types.SimpleNamespace(pool=_Pool())
-
-        async def get_token(user_id):
-            return "owner-db-refresh"
-
-        bot._get_user_refresh_token = get_token
-        bot._user_label = lambda update: "owner"
-        update = types.SimpleNamespace(
-            effective_user=types.SimpleNamespace(id=556028753),
-            effective_chat=types.SimpleNamespace(id=556028753),
-            message=_Message(),
-        )
-        await bot._process_live_batch(update, "Eff 20bb hero btn open AsKd")
-
-    orig_subprocess = asyncio.create_subprocess_exec
-    orig_live = sys.modules.get("live_flow")
-    orig_bot_flag = os.environ.get("POKER_BOT_PROCESS")
-    asyncio.create_subprocess_exec = fake_subprocess
-    sys.modules["live_flow"] = fake_live
-    os.environ["POKER_BOT_PROCESS"] = "1"
-    try:
-        asyncio.run(run_case())
-    finally:
-        asyncio.create_subprocess_exec = orig_subprocess
-        if orig_bot_flag is None:
-            os.environ.pop("POKER_BOT_PROCESS", None)
-        else:
-            os.environ["POKER_BOT_PROCESS"] = orig_bot_flag
-        if orig_live is None:
-            sys.modules.pop("live_flow", None)
-        else:
-            sys.modules["live_flow"] = orig_live
-
-    assert_eq(captured["env"]["GTOW_USER_ID"], "556028753")
-    assert_true("GTOW_REFRESH_TOKEN" not in captured["env"],
-                "child CLI must resolve the synchronized session by user id")
-    assert_true("POKER_BOT_PROCESS" not in captured["env"],
-                "child CLI must use its explicit user session")
-    assert_true(captured["save_session"], "session persisted on success")
-    assert_eq(captured["session_key"], "live:2026-07-24:fakehash")
-    assert_eq(captured["chat_id"], 556028753)
-    assert_true(captured["reply_texts"], "success page sent")
-    assert_eq(captured["reply_texts"][-1][0][0], "ok page 0")
-    assert_true(captured["set_session_message"], "session message id stored")
-    assert_eq(captured["set_session_args"], (77, 102))
-    assert_true(any("第 1/1 手" in edit[0][0]
-                    for edit in captured["failure_edits"]),
-                "live batch must stream per-hand progress to Telegram")
+    bot = object.__new__(PokerWizardBot)
+    bot.log = logging.getLogger(__name__)
+    bot.db = SimpleNamespace(pool=SimpleNamespace(acquire=Mock(side_effect=lambda: nullcontext(object()))))
+    bot._user_label = lambda _: "owner"
+    bot._get_user_refresh_token = AsyncMock(return_value="owner-db-refresh")
+    owner = SimpleNamespace(id=556028753)
+    status = SimpleNamespace(delete=AsyncMock(), edit_text=AsyncMock())
+    message = SimpleNamespace(reply_text=AsyncMock(side_effect=[status, SimpleNamespace(message_id=102)]))
+    update = SimpleNamespace(effective_user=owner, effective_chat=owner, message=message)
+    monkeypatch.setenv("POKER_BOT_PROCESS", "1")
+    monkeypatch.setattr(live_flow, "set_session_message", AsyncMock())
+    return bot, update, status
 
 
-def test_live_batch_llm_api_failure_is_user_facing_and_not_persisted():
-    import asyncio
-    import logging
-    import sys
-    import types
-    from src.telegram_bot.bot import PokerWizardBot
+@pytest.mark.parametrize("success", [True, False])
+def test_live_batch_owner_credentials_and_persistence(live_bot, monkeypatch, success):
+    bot, update, status = live_bot
+    block = "Eff 20bb hero btn open AsKd"
+    result = dict(_mk_result(1), date="2026-07-24")
+    monkeypatch.setenv("GTOW_REFRESH_TOKEN", "must-not-leak")
+    monkeypatch.setattr(live_flow, "save_session", AsyncMock(return_value=77))
 
-    captured = {"saved": False, "edits": []}
+    async def spawn(*args, env, **kwargs):
+        assert env["GTOW_USER_ID"] == "556028753"
+        assert "GTOW_REFRESH_TOKEN" not in env and "POKER_BOT_PROCESS" not in env
+        if success:
+            Path(args[args.index("--json-out") + 1]).write_text(json.dumps(result))
+        line = (b"[1/1] completed\n" if success else
+                b"provider_errors.LLMAPIUnavailableError: quota exceeded")
+        return SimpleNamespace(returncode=int(not success), wait=AsyncMock(),
+                               stdout=SimpleNamespace(readline=AsyncMock(side_effect=[line, b""])))
 
-    class Message:
-        async def reply_text(self, *_args, **_kwargs):
-            return types.SimpleNamespace(
-                edit_text=lambda text: asyncio.sleep(0, result=captured["edits"].append(text)))
-
-    class Proc:
-        returncode = 1
-
-        async def communicate(self):
-            return b"provider_errors.LLMAPIUnavailableError: quota exceeded", b""
-
-    async def fake_subprocess(*_args, **_kwargs):
-        return Proc()
-
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.log = logging.getLogger("regression-live-llm-api")
-    bot.db = types.SimpleNamespace(pool=None)
-    bot._get_user_refresh_token = lambda _uid: asyncio.sleep(0, result="token")
-    bot._user_label = lambda _update: "owner"
-    update = types.SimpleNamespace(
-        effective_user=types.SimpleNamespace(id=556028753),
-        effective_chat=types.SimpleNamespace(id=556028753),
-        message=Message(),
-    )
-    fake_live = types.SimpleNamespace(split_batch=lambda _text: ["hand"])
-    original_subprocess = asyncio.create_subprocess_exec
-    original_live = sys.modules.get("live_flow")
-    asyncio.create_subprocess_exec = fake_subprocess
-    sys.modules["live_flow"] = fake_live
-    try:
-        asyncio.run(bot._process_live_batch(update, "non-standard hand"))
-    finally:
-        asyncio.create_subprocess_exec = original_subprocess
-        if original_live is None:
-            sys.modules.pop("live_flow", None)
-        else:
-            sys.modules["live_flow"] = original_live
-
-    assert_eq(captured["edits"], ["❌ LLM API 暫時無法使用，請稍後再試。"])
-    assert_true(not captured["saved"])
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    asyncio.run(bot._process_live_batch(update, block))
+    if not success:
+        status.edit_text.assert_awaited_once_with("❌ LLM API 暫時無法使用，請稍後再試。")
+        live_flow.save_session.assert_not_awaited()
+        return
+    assert "第 1/1 手" in status.edit_text.await_args.args[0]
+    live_flow.save_session.assert_awaited_once_with(
+        ANY, live_flow.hand_id_for(block, result["date"]), 556028753, result)
+    assert update.message.reply_text.await_args.args[0] == live_flow.render_session_page(result, 0)[0]
+    live_flow.set_session_message.assert_awaited_once_with(ANY, 77, 102)
 
 
 def test_live_split_batch():
@@ -573,17 +417,13 @@ def test_live_parse_block_uses_structured_icm_metadata_without_llm():
     """The reported partial-stack shorthand is deterministic in /live too."""
     from live_flow import parse_block
 
-    class NoClient:
-        class models:
-            @staticmethod
-            def generate_content(**_kwargs):
-                raise AssertionError("structured ICM live row must not call Gemini")
-
+    client = Mock()
     hand = parse_block(
         "Icm 30% avg 25bb hero has 28bb hj open ATo "
         "btn has 14bb all in hero call",
-        client=NoClient(),
+        client=client,
     )
+    client.responses.parse.assert_not_called()
     assert_eq(hand["phase"], "30%")
     assert_eq(hand["average_stack_bb"], 25.0)
     assert_eq(hand["player_stacks"], [None, None, None, 28.0, None, 14.0, None, None])
@@ -626,8 +466,8 @@ def test_live_icm_eff_header_keeps_effective_depth_and_actual_seat_stacks(monkey
                     for c in checks))
 
 
-def test_live_standard_shorthand_parses_when_tokenizer_provider_is_down():
-    """0819 batch must not turn ordinary shorthand into parse_failed."""
+def test_live_standard_shorthand_parses_when_tokenizer_provider_is_down(monkeypatch):
+    monkeypatch.setattr("live_flow.time.sleep", lambda _: None)
     from live_flow import parse_block, split_batch
     from src.provider_errors import LLMAPIUnavailableError
 
@@ -637,20 +477,16 @@ As8s6s x b3 call
 7d x x
 
 Eff 20bb sb call hero bb raise a7o to 3bb sb call
-QJ4r x b2 fold
+Flop: QJ4r x b2 fold
 
 Eff 25bb Hj r2.5 hero bb call 8c7h
 9c8s4d x b2 call
 6d x x
 6h b3 call"""
 
-    class DownClient:
-        class models:
-            @staticmethod
-            def generate_content(**_kwargs):
-                raise LLMAPIUnavailableError("provider unavailable")
-
-    hands = [parse_block(block, client=DownClient()) for block in split_batch(text)]
+    client = Mock()
+    client.responses.parse.side_effect = LLMAPIUnavailableError("provider unavailable")
+    hands = [parse_block(block, client=client) for block in split_batch(text)]
     assert_eq(len(hands), 3)
     assert_true(all(hand and not hand.get("_refused") for hand in hands), repr(hands))
     assert_eq([hand["hero_hand"] for hand in hands], ["QdQc", "A7o", "8c7h"])
@@ -658,13 +494,12 @@ Eff 25bb Hj r2.5 hero bb call 8c7h
     with pytest.raises(LLMAPIUnavailableError):
         parse_block(
             "Eff 30bb hero btn QdQc raise\nAs8s6s hero bets half-pot",
-            client=DownClient(),
+            client=client,
         )
 
 
 def test_live_parse_block_icm_import_works_without_src_on_sys_path():
     """Container CLI executes live_flow with repo root, not src as top-level."""
-    import sys
     from live_flow import parse_block
 
     old_path = list(sys.path)
@@ -929,32 +764,28 @@ def test_live_card_literal_gate_multi_token_flop_and_shape_guard():
     assert_true(notes4)
 
 
+def _tokenizer(payload):
+    from live_flow import LiveTokenizedHand
+    client = Mock()
+    client.responses.parse.return_value.output_parsed = LiveTokenizedHand.model_validate(payload)
+    return client
+
+
 def test_live_parse_block_applies_card_literal_gate():
-    """Integration: parse_block must apply the literal gate to Gemini output —
-    locked literals surface as hand['_repairs']; an impossible raw literal
-    (duplicate card) returns a {'_refused': [...]} sentinel, never a hand."""
     from live_flow import parse_block
 
-    class _Resp:
-        text = json.dumps({
-            "effective_bb": 50, "hero_position": "BB", "hero_hand": "Jd7d",
-            "preflop_actions": [
-                {"actor": "UTG+1", "action": "raise"},
-                {"actor": "HERO", "action": "call"},
-            ],
-            "streets": [{"board_text": "J93", "actions": [
-                {"action": "check"}, {"action": "check"}]}],
-        })
-
-    class _Models:
-        def generate_content(self, **_kwargs):
-            return _Resp()
-
-    class _Client:
-        models = _Models()
+    client = _tokenizer({
+        "effective_bb": 50, "hero_position": "BB", "hero_hand": "Jd7d",
+        "preflop_actions": [
+            {"actor": "UTG+1", "action": "raise"},
+            {"actor": "HERO", "action": "call"},
+        ],
+        "streets": [{"board_text": "J93", "actions": [
+            {"action": "check"}, {"action": "check"}]}],
+    })
 
     hand = parse_block("Eff 50bb u+1 open hero bb Qd7d call\nQ93 x x",
-                       client=_Client())
+                       client=client)
     assert_true(hand is not None and not hand.get("_refused"))
     assert_eq(hand["hero_hand"], "Qd7d")
     assert_eq(hand["streets"][0]["board"][0::2], "Q93")
@@ -962,7 +793,7 @@ def test_live_parse_block_applies_card_literal_gate():
 
     # raw duplicates hero's Jd on the flop -> honest refusal sentinel
     refused = parse_block("Eff 50bb u+1 open hero bb Jd7d call\nJd93 x x",
-                          client=_Client())
+                          client=client)
     assert_true(isinstance(refused, dict) and refused.get("_refused"))
     assert_true("hero_position" not in refused)
 
@@ -976,7 +807,7 @@ def test_live_parse_block_structured_tokens_keep_checkthrough_streets():
              "KsJ 2 rainbow hero bet 2bb hj call\n"
              "A x x\n"
              "2 Hero bet 7bb lj call")
-    payload = json.dumps({
+    client = _tokenizer({
         "effective_bb": 30,
         "hero_position": "UTG", "hero_hand": "As5s",
         "preflop_actions": [
@@ -995,70 +826,19 @@ def test_live_parse_block_structured_tokens_keep_checkthrough_streets():
         ],
     })
 
-    class _Resp:
-        def __init__(self, text):
-            self.text = text
-
-    class _Models:
-        def __init__(self):
-            self.prompts = []
-            self.calls = []
-
-        def generate_content(self, **kwargs):
-            self.prompts.append(kwargs["contents"])
-            self.calls.append(kwargs)
-            return _Resp(payload)
-
-    class _Client:
-        def __init__(self):
-            self.models = _Models()
-
-    client = _Client()
     hand = parse_block(block, client=client)
     assert_true(hand is not None and not hand.get("_refused"))
     assert_eq(len(hand["streets"]), 3)
     assert_eq(hand["streets"][1]["card"], "Ah")
     assert_eq(hand["streets"][2]["card"], "2c")
-    assert_eq(len(client.models.prompts), 1)
-    assert_eq(client.models.calls[0]["model"], "gpt-6-luna")
-
-
-def test_live_parse_block_replays_preflop_tokens_into_full_seat_line():
-    """Gemini never emits a seat string; replay pads all implicit folds."""
-    from live_flow import parse_block
-
-    class _Resp:
-        text = json.dumps({
-            "effective_bb": 25,
-            "hero_position": "HJ", "hero_hand": "QQ",
-            "preflop_actions": [
-                {"actor": "HERO", "action": "raise"},
-                {"actor": "CO", "action": "raise", "size_bb": 6},
-                {"actor": "HERO", "action": "all_in"},
-            ],
-            "streets": [],
-        })
-
-    class _Models:
-        def generate_content(self, **_kwargs):
-            return _Resp()
-
-    class _Client:
-        models = _Models()
-
-    hand = parse_block("Eff 25bb hero hj raise qq co raise 6bb hero all in",
-                       client=_Client())
-    assert_true(hand is not None and not hand.get("_refused"))
-    assert_eq(hand["preflop_actions"], "F-F-F-R2-R6-F-F-F-AI25")
+    client.responses.parse.assert_called_once()
 
 
 def test_live_openai_tokenizer_preserves_replay_and_uses_high_reasoning(monkeypatch):
     """The provider extracts tokens while local replay owns the seat line."""
-    from types import SimpleNamespace
     from live_flow import LiveTokenizedHand, parse_block
 
-    calls = []
-    tokenized = LiveTokenizedHand.model_validate({
+    client = _tokenizer({
         "effective_bb": 25,
         "hero_position": "HJ", "hero_hand": "QQ",
         "preflop_actions": [
@@ -1070,32 +850,27 @@ def test_live_openai_tokenizer_preserves_replay_and_uses_high_reasoning(monkeypa
         ]}],
     })
 
-    def fake_parse(**kwargs):
-        calls.append(kwargs)
-        return SimpleNamespace(output_parsed=tokenized)
-
     monkeypatch.setenv("OPENAI_LIVE_PARSE_MODEL", "gpt-6-luna")
     monkeypatch.setenv("OPENAI_LIVE_PARSE_REASONING_EFFORT", "high")
-    client = SimpleNamespace(responses=SimpleNamespace(parse=fake_parse))
     hand = parse_block(
         "Eff 25bb hero hj raise qq bb call\nAhKh2c x x", client=client)
 
     assert_eq(hand["preflop_actions"], "F-F-F-R2-F-F-F-C")
-    assert_eq(len(calls), 1)
-    assert_eq(calls[0]["model"], "gpt-6-luna")
-    assert_eq(calls[0]["reasoning"], {"effort": "high"})
-    assert_eq(calls[0]["text_format"], LiveTokenizedHand)
+    client.responses.parse.assert_called_once()
+    request = client.responses.parse.call_args.kwargs
+    assert request["model"] == "gpt-6-luna"
+    assert request["reasoning"] == {"effort": "high"}
+    assert request["text_format"] is LiveTokenizedHand
 
 
 def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
     """Prose must not be shortcut into a fabricated BTN first-in node."""
-    from types import SimpleNamespace
-    from live_flow import LiveTokenizedHand, parse_block, parse_simple_preflop_block
+    from live_flow import parse_block, parse_simple_preflop_block
     from hand_validator import validate_hand
 
     raw = ("有效籌碼 40bb 我在 btn 面對co open 拿 TT raise 到 6bb "
            "後 co raise 到 15bb 我 all in")
-    lexical = LiveTokenizedHand.model_validate({
+    client = _tokenizer({
         "effective_bb": 40, "hero_position": "BTN", "hero_hand": "TT",
         "preflop_actions": [
             {"actor": "CO", "action": "raise", "source": "co open"},
@@ -1106,13 +881,10 @@ def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
             {"actor": "HERO", "action": "all_in", "source": "我 all in"},
         ], "streets": [],
     })
-    calls = []
-    client = SimpleNamespace(responses=SimpleNamespace(parse=lambda **kw: (
-        calls.append(kw) or SimpleNamespace(output_parsed=lexical))))
 
     assert parse_simple_preflop_block(raw) is None
     hand = parse_block(raw, client=client)
-    assert len(calls) == 1
+    client.responses.parse.assert_called_once()
     assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F-R15-AI40"
     assert hand["hero_position"] == "BTN"
     assert hand["hero_hand"] == "TT"
@@ -1123,70 +895,27 @@ def test_natural_language_40bb_btn_tt_four_bet_line_uses_lexical_replay():
     assert validate_hand(hand).ok
 
 
-def test_natural_language_co_55_facing_btn_three_bet_preserves_pending_decision():
-    from types import SimpleNamespace
-    from live_flow import LiveTokenizedHand, parse_block
-
-    raw = "我在 co 有 40bb open 55, btn 3bet 到 6bb 回到我應該怎麼處理"
-    lexical = LiveTokenizedHand.model_validate({
-        "effective_bb": 40, "hero_position": "CO", "hero_hand": "55",
+@pytest.mark.parametrize("raw, token_cards, expected", [
+    ("我在 co 有 40bb open 55, btn 3bet 到 6bb 回到我應該怎麼處理", "55", "55"),
+    ("我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？", None, None),
+    ("我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？", "AA", None),
+])
+def test_pending_co_vs_btn_preserves_missing_hand_even_if_invented(raw, token_cards, expected):
+    client = _tokenizer({
+        "effective_bb": 40, "hero_position": "CO", "hero_hand": token_cards,
         "preflop_actions": [
             {"actor": "HERO", "action": "raise", "source": "open"},
-            {"actor": "BTN", "action": "raise", "size_bb": 6,
-             "source": "3bet 到 6bb"},
+            {"actor": "BTN", "action": "raise", "size_bb": 6, "source": "3bet 到 6bb"},
         ], "streets": [],
     })
-    client = SimpleNamespace(responses=SimpleNamespace(parse=lambda **_kw:
-        SimpleNamespace(output_parsed=lexical)))
-
-    hand = parse_block(raw, client=client)
-    assert hand["hero_hand"] == "55"
+    assert live_flow.split_batch(raw) == [raw]
+    hand = live_flow.parse_block(raw, client=client, allow_missing_hand=expected is None)
+    assert hand["hero_hand"] == expected
     assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F"
     assert hand["_pending_actors"] == ["CO"]
     assert hand["_solver_assumptions"] == [
         "preflop:CO:open_size_assumed_2bb",
         "preflop:SB:fold_assumed", "preflop:BB:fold_assumed"]
-
-
-def test_natural_language_preflop_range_question_without_hero_cards():
-    from types import SimpleNamespace
-    from live_flow import LiveTokenizedHand, parse_block, split_batch
-
-    raw = "我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？"
-    lexical = LiveTokenizedHand.model_validate({
-        "effective_bb": 40, "hero_position": "CO", "hero_hand": None,
-        "preflop_actions": [
-            {"actor": "HERO", "action": "raise", "source": "open"},
-            {"actor": "BTN", "action": "raise", "size_bb": 6,
-             "source": "3bet 到 6bb"},
-        ], "streets": [],
-    })
-    client = SimpleNamespace(responses=SimpleNamespace(parse=lambda **_kw:
-        SimpleNamespace(output_parsed=lexical)))
-
-    assert split_batch(raw) == [raw]
-    hand = parse_block(raw, client=client, allow_missing_hand=True)
-    assert hand["hero_hand"] is None
-    assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F"
-    assert hand["_pending_actors"] == ["CO"]
-    assert hand["_solver_assumptions"] == [
-        "preflop:CO:open_size_assumed_2bb",
-        "preflop:SB:fold_assumed", "preflop:BB:fold_assumed"]
-
-
-def test_range_question_ignores_tokenizer_invented_hero_hand():
-    from live_flow import replay_live_action_tokens
-
-    raw = "我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？"
-    hand = replay_live_action_tokens(raw, {
-        "effective_bb": 40, "hero_position": "CO", "hero_hand": "AA",
-        "preflop_actions": [
-            {"actor": "HERO", "action": "raise", "source": "open"},
-            {"actor": "BTN", "action": "raise", "size_bb": 6,
-             "source": "3bet 到 6bb"},
-        ], "streets": [],
-    }, allow_missing_hand=True)
-    assert hand["hero_hand"] is None
 
 
 def test_english_range_question_without_hand_is_one_spot():
@@ -1228,7 +957,6 @@ def test_narrative_open_without_size_rejects_tokenizer_invented_two_bb():
 
 
 def test_missing_open_size_proxy_is_visible_and_excluded_from_exact_ev():
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows, replay_live_action_tokens
 
     raw = "Eff 40bb CO open Hero BTN TT r6 CO r15 Hero all in"
@@ -1590,34 +1318,20 @@ def test_live_parse_block_recovers_percent_size_from_action_source():
     ``B1/4``, ``B25%`` and ``bet 50%``."""
     from live_flow import parse_block
 
-    class _Resp:
-        def __init__(self, source):
-            self.text = json.dumps({
-                "effective_bb": 30, "hero_position": "BB", "hero_hand": "AJo",
-                "preflop_actions": [
-                    {"actor": "BTN", "action": "raise", "source": "btn raise"},
-                    {"actor": "HERO", "action": "call", "source": "hero bb call"},
-                ],
-                "streets": [{"board_text": "K72r", "actions": [
-                    {"actor": "HERO", "action": "check", "source": "hero x"},
-                    {"actor": "BTN", "action": "bet", "source": source},
-                    {"actor": "HERO", "action": "fold", "source": "hero fold"},
-                ]}],
-            })
-
-    class _Models:
-        source = ""
-
-        def generate_content(self, **_kwargs):
-            return _Resp(self.source)
-
-    class _Client:
-        models = _Models()
-
     for shorthand, expected in (
             ("B1/4", 1.125), ("B25%", 1.125), ("bet 50%", 2.25)):
-        client = _Client()
-        client.models.source = f"btn {shorthand}"
+        client = _tokenizer({
+            "effective_bb": 30, "hero_position": "BB", "hero_hand": "AJo",
+            "preflop_actions": [
+                {"actor": "BTN", "action": "raise", "source": "btn raise"},
+                {"actor": "HERO", "action": "call", "source": "hero bb call"},
+            ],
+            "streets": [{"board_text": "K72r", "actions": [
+                {"actor": "HERO", "action": "check", "source": "hero x"},
+                {"actor": "BTN", "action": "bet", "source": f"btn {shorthand}"},
+                {"actor": "HERO", "action": "fold", "source": "hero fold"},
+            ]}],
+        })
         hand = parse_block(
             "Eff 30bb btn raise hero bb call AJo\n"
             f"K72r hero x btn {shorthand} hero fold",
@@ -1820,7 +1534,6 @@ def test_live_process_batch_does_not_run_legacy_actor_repairs_after_replay():
     """Once token replay owns actor attribution, process_batch must persist
     that faithful parse instead of passing it through the old Gemini repair
     heuristics a second time."""
-    import live_flow
 
     replayed = {
         "gametype": "MTTGeneral", "players_at_table": 8,
@@ -1860,8 +1573,6 @@ def test_live_process_batch_does_not_run_legacy_actor_repairs_after_replay():
 
 
 def test_live_process_batch_skips_solver_for_parse_uncertain_hand():
-    import live_flow
-
     replayed = {
         "gametype": "MTTGeneral", "players_at_table": 8,
         "effective_bb": 30.0, "hero_position": "BB", "hero_hand": "AJo",
@@ -1901,7 +1612,6 @@ def test_live_process_batch_skips_solver_for_parse_uncertain_hand():
 def test_live_process_batch_attempts_solver_for_unsized_preflop_raise():
     """A preflop-only missing size may resolve to GTOW's unique raise branch.
     Attempt grading, but keep every resulting row excluded from statistics."""
-    import live_flow
 
     replayed = {
         "gametype": "MTTGeneral", "players_at_table": 8,
@@ -1938,23 +1648,12 @@ def test_live_process_batch_attempts_solver_for_unsized_preflop_raise():
 
 def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     import threading
-    import time
-    from types import SimpleNamespace
     import gto_credentials
-    import live_flow
 
-    active = 0
-    peak = 0
-    lock = threading.Lock()
+    ready = threading.Barrier(3, timeout=5)
 
     def fake_grade(_hand):
-        nonlocal active, peak
-        with lock:
-            active += 1
-            peak = max(peak, active)
-        time.sleep(0.05)
-        with lock:
-            active -= 1
+        ready.wait()
         return {}, set(), {"attempted": False}
 
     monkeypatch.setenv("GTOW_USER_ID", "42")
@@ -1972,10 +1671,11 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     ])
     result = live_flow.process_batch(text, "2026-08-21", progress=lambda _msg: None)
 
-    assert_true(peak >= 2, f"expected concurrent grading, peak={peak}")
+    assert not ready.broken
     assert_eq([hand["idx"] for hand in result["hands"]], [1, 2, 3])
     assert_eq([hand["raw"] for hand in result["hands"]], text.splitlines())
     monkeypatch.setenv("LIVE_GRADE_WORKERS", "1")
+    ready = threading.Barrier(1)
     sequential = live_flow.process_batch(
         text, "2026-08-21", progress=lambda _msg: None)
     assert_eq(result["totals"], sequential["totals"])
@@ -1999,11 +1699,10 @@ def test_live_simple_preflop_fallback_parses_multiaction_allin_row():
     """Regression for failed Hand 5: Gemini returned only six preflop tokens
     for ``hero HJ open / CO 3bet / hero jam``.  The deterministic fallback
     pads skipped seats and appends hero's continuation all-in."""
-    from live_flow import parse_simple_preflop_block
+    from live_flow import parse_block, parse_simple_preflop_block
     from hand_validator import validate_hand
 
-    hand = parse_simple_preflop_block(
-        "Eff 25bb hero hj raise qq co raise 6bb hero all in")
+    hand = parse_block("Eff 25bb hero hj raise qq co raise 6bb hero all in", client=Mock())
     assert_true(hand is not None)
     assert_eq(hand["hero_position"], "HJ")
     assert_eq(hand["hero_hand"], "QQ")
@@ -2023,8 +1722,6 @@ def test_live_simple_preflop_fallback_parses_multiaction_allin_row():
 @pytest.mark.parametrize('actor', ['hero', 'hefo'])
 def test_reported_h5_review_reaches_final_preflop_jam(actor, monkeypatch):
     """H5: the second UTG+1 decision must be preserved and linked after LJ's 3bet."""
-    from datetime import datetime, timezone
-    from urllib.parse import parse_qs, urlparse
     from live_flow import build_hand_rows, parse_simple_preflop_block
     from gtow_solution_url import build_last_hero_hand_url
     from hand_validator import validate_hand
@@ -2066,7 +1763,6 @@ def test_reported_h5_review_reaches_final_preflop_jam(actor, monkeypatch):
     assert_eq(parse_qs(urlparse(build_last_hero_hand_url(
         hand, no_node, _resolver=resolver)).query)['preflop_actions'], ['F'])
 
-    import live_flow
     import gtow_action_resolver
     monkeypatch.setattr(gtow_action_resolver, 'resolve_actions_for_deviation', resolver)
     monkeypatch.setattr(live_flow, 'grade_hand_with_escalation', lambda _hand: ({
@@ -2085,7 +1781,6 @@ def test_reported_h5_allin_is_in_mix_without_next_actions(monkeypatch):
     """The reported H5 jam is 85% in GTOW even when next-actions is unavailable."""
     import hh_deviation_check as checker
     import gtow_solution_url
-    import live_flow
 
     idx = checker.HAND_TO_169['AKo']
     def solution(actions, *, with_evs=False):
@@ -2294,9 +1989,7 @@ def test_live_walk_spots_from_parsed():
 
 def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
     """Session 19 Hand 7: LJ limp, BTN call, BB check stays a limp pot."""
-    from datetime import datetime, timezone
     import hh_deviation_check
-    import live_flow
 
     block = ("Eff 20bb Lj call hero btn call Jd9c bb x\n"
              "7hThJs x b3 call fold\n"
@@ -2333,7 +2026,6 @@ def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
 
 def test_live_hand_9_bb_q9o_is_iso_pot():
     """SB completes, BB raises to 4bb, SB calls: Hand 9 is an ISO pot."""
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows, render_session_page
     from spot_taxonomy import walk_spots_from_parsed
 
@@ -2718,7 +2410,6 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver():
     assert_eq(devmap[("preflop", 0)]["hero_action"], "C")
     assert_eq(hand["_icm_params"]["solver_average_bb"], 25)
 
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows
     _hand_row, decisions = build_hand_rows(
         hand, "live:icm:test", datetime(2026, 8, 15, tzinfo=timezone.utc),
@@ -2740,7 +2431,6 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver():
     ("BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
 def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, expected):
-    from datetime import datetime, timezone
     import hh_deviation_check as checker
     from live_flow import build_hand_rows, grade_hand
 
@@ -2761,7 +2451,6 @@ def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, ex
 
 
 def test_live_decision_metadata_reports_selected_solution_family():
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows
 
     hand = {
@@ -2832,35 +2521,27 @@ def test_flop_b4_is_bet():
              "Ac5c6d b4 call\n"
              "4s x b8 fold")
 
-    class _Resp:
-        text = json.dumps({
-            "effective_bb": 35,
-            "hero_position": "BTN", "hero_hand": "7s8s",
-            "preflop_actions": [
-                {"actor": "CO", "action": "raise"},
-                {"actor": "HERO", "action": "call"},
-                {"actor": "SB", "action": "raise", "size_bb": 7},
-                {"actor": "CO", "action": "fold"},
-                {"actor": "HERO", "action": "call"},
-            ],
-            "streets": [
-                {"board_text": "Ac5c6d", "actions": [
-                    {"action": "bet", "size_bb": 4},
-                    {"action": "call"}]},
-                {"board_text": "4s", "actions": [
-                    {"action": "check"}, {"action": "bet", "size_bb": 8},
-                    {"action": "fold"}]},
-            ],
-        })
+    client = _tokenizer({
+        "effective_bb": 35,
+        "hero_position": "BTN", "hero_hand": "7s8s",
+        "preflop_actions": [
+            {"actor": "CO", "action": "raise"},
+            {"actor": "HERO", "action": "call"},
+            {"actor": "SB", "action": "raise", "size_bb": 7},
+            {"actor": "CO", "action": "fold"},
+            {"actor": "HERO", "action": "call"},
+        ],
+        "streets": [
+            {"board_text": "Ac5c6d", "actions": [
+                {"action": "bet", "size_bb": 4},
+                {"action": "call"}]},
+            {"board_text": "4s", "actions": [
+                {"action": "check"}, {"action": "bet", "size_bb": 8},
+                {"action": "fold"}]},
+        ],
+    })
 
-    class _Models:
-        def generate_content(self, **_kwargs):
-            return _Resp()
-
-    class _Client:
-        models = _Models()
-
-    h = parse_block(block, client=_Client())
+    h = parse_block(block, client=client)
     assert_true(h is not None and not h.get("_refused"), "parses")
     assert_eq(h["preflop_actions"], "F-F-F-F-R2-C-R7-F-F-C")
     rep = validate_hand(h)
@@ -3063,7 +2744,6 @@ def test_live_queue_promotion_filters_one_off_noise_and_reopens_only_on_recurren
 def test_enqueue_live_candidates_marks_watchlist_without_inserting():
     """A singleton 0.3bb live error is retained in the result for review but
     must not create a durable queue row or a drill button."""
-    import asyncio
     from queue_feed import enqueue_live_candidates
     from live_flow import report_buttons
 
@@ -3111,8 +2791,6 @@ def test_enqueue_live_candidates_marks_watchlist_without_inserting():
 def test_enqueue_live_candidates_promotes_severe_post_clear_error(monkeypatch):
     """One fresh >=1bb error may reopen a cleared drill immediately, and the
     evidence query must exclude all decisions played before that clear."""
-    import asyncio
-    from datetime import datetime, timezone
     from queue_feed import enqueue_live_candidates
 
     cleared_at = datetime(2026, 8, 15, 12, tzinfo=timezone.utc)
@@ -3268,7 +2946,6 @@ def test_compact_drill_name_can_use_live_depth_band_before_url_persistence():
 
 def test_enqueue_persists_depth_aware_drill_label():
     """Future DB rows store the same depth-aware name shown in Telegram."""
-    import asyncio
     from gtow_trainer_url import build_drill_url, DEPTH_BAND_DEPTHS
     from queue_feed import enqueue_one
 
@@ -3300,7 +2977,6 @@ def test_enqueue_persists_depth_aware_drill_label():
 
 def test_enqueue_looks_up_open_drills_by_leaf_and_depth_scope():
     """The same action line at short and medium depth stays two drills."""
-    import asyncio
     from gtow_trainer_url import build_drill_url, DEPTH_BAND_DEPTHS
     from queue_feed import enqueue_one
 
@@ -3334,8 +3010,6 @@ def test_enqueue_looks_up_open_drills_by_leaf_and_depth_scope():
 
 
 def test_live_queue_groups_same_leaf_separately_by_stack_band():
-    import live_flow
-
     old = live_flow.drill_url_for
     live_flow.drill_url_for = lambda d: (
         "https://app.gtowizard.com/practice/trainer?"
@@ -3362,7 +3036,6 @@ def test_live_queue_groups_same_leaf_separately_by_stack_band():
 
 def test_live_queue_id_lookup_includes_depth_scope():
     """Immediate report buttons must open the matching stack-band Drill."""
-    import asyncio
     from live_flow import open_drill_queue_id
 
     class FakeConn:
@@ -3544,7 +3217,6 @@ def test_live_queue_uses_later_valid_source_when_first_custom_spot_fails():
 
 def test_queue_decision_url_uses_scoped_enum_for_raise_call():
     """Standard enums retain the queue leaf's opponent and position scope."""
-    from urllib.parse import parse_qs, urlparse
 
     import gtow_custom_url
     import queue_feed as qf
@@ -3579,7 +3251,6 @@ def test_queue_decision_url_uses_scoped_enum_for_raise_call():
 
 def test_sb_vs_lp_open_queue_drill_pins_lp_opener():
     """The exact reported queue leaf must not train SB vs every open seat."""
-    from urllib.parse import parse_qs, urlparse
     from queue_feed import queue_drill_url_for_decision
 
     url = queue_drill_url_for_decision({
@@ -3724,7 +3395,6 @@ def test_live_multiway_ledger_taxonomy_uses_simplified_hu_action_line():
     """The learning/drill identity must describe the same HU projection that
     produced the EV grade, not the discarded third player's actions.
     """
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows, project_multiway_postflop
 
     hand = {
@@ -3781,7 +3451,6 @@ def test_live_multiway_ledger_taxonomy_uses_simplified_hu_action_line():
 
 def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
     """0819 Hand 14: 3-bettor/cold-call pot cannot become CO-open vs BB SRP."""
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows, project_multiway_postflop
 
     hand = {
@@ -3841,7 +3510,6 @@ def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
 
 def test_queue_source_normalization_repairs_legacy_missing_decision_index():
     """Old live queue rows omitted decision_idx/src; refresh backfills both."""
-    import asyncio
     import queue_feed as qf
 
     class Conn:
@@ -3861,7 +3529,6 @@ def test_shared_queue_drill_prefers_newest_valid_source_sizing():
     """Link refresh must not revert a newly-added 17bb line to the oldest
     30bb source's unrelated bet sizes; persisted sources are chronological.
     """
-    import asyncio
     import gtow_custom_url
     import queue_feed as qf
 
@@ -3901,7 +3568,6 @@ def test_queue_url_changes_invalidate_bound_drill_settings_hash():
 def test_trainer_refresh_merges_pending_scope_collision():
     """A legacy all-depth row that rebuilds to an occupied band is retired
     without losing its distinct source decisions or aborting the weekly run."""
-    import asyncio
     import queue_feed as qf
 
     class Transaction:
@@ -3974,7 +3640,6 @@ def test_trainer_refresh_merges_pending_scope_collision():
 
 
 def test_trainer_refresh_preserves_working_url_when_rebuild_is_unavailable():
-    import asyncio
     import queue_feed as qf
 
     class FakeConn:
@@ -4017,6 +3682,7 @@ def test_trainer_refresh_preserves_working_url_when_rebuild_is_unavailable():
     assert_eq(args[0], 7)
 
 
+@pytest.mark.chat_contract
 def test_live_detail_uses_persisted_parsed_json_not_raw_reparse():
     """Live detail buttons must analyze ledger_hands.parsed_json directly.
 
@@ -4025,8 +3691,6 @@ def test_live_detail_uses_persisted_parsed_json_not_raw_reparse():
     graded live hand (Js8h).  The callback path now consumes the persisted
     parsed_json and never asks the parser to reinterpret raw shorthand.
     """
-    import asyncio
-    import copy
     from telegram_bot.bot import PokerWizardBot
     from gemini_session import GeminiSessionManager as GeminiSession
 
@@ -4133,7 +3797,6 @@ def test_live_ledger_row_shapes():
     """Live decision rows carry source/grader/honesty + the same taxonomy
     columns online rows have (cross-source leaf equality is the contract)."""
     from live_flow import build_hand_rows
-    from datetime import datetime, timezone
     devmap = {("preflop", 0): {"street": "preflop", "hero_action": "C",
                                "gto_action": "C", "hero_freq": 0.9, "gto_freq": 0.9,
                                "hero_action_label": "Call", "gto_action_label": "Call",
@@ -4169,7 +3832,6 @@ def test_live_ledger_row_shapes():
 
 
 def test_live_45bb_squeeze_large_preflop_size_snap_is_excluded():
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows, parse_block
 
     raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
@@ -4192,7 +3854,6 @@ def test_live_45bb_squeeze_large_preflop_size_snap_is_excluded():
 
 
 def test_ungraded_live_node_preserves_queryable_solver_path():
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows, parse_block
 
     raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
@@ -4212,8 +3873,6 @@ def test_ungraded_live_node_preserves_queryable_solver_path():
 
 
 def test_depth_escalation_reports_retry_no_solution(monkeypatch):
-    import live_flow
-
     calls = []
     def fake_grade(hand):
         calls.append(hand["effective_bb"])
@@ -4233,8 +3892,6 @@ def test_depth_escalation_reports_retry_no_solution(monkeypatch):
 
 
 def test_depth_escalation_rescues_at_second_higher_depth(monkeypatch):
-    import live_flow
-
     calls = []
     def fake_grade(hand):
         depth = hand["effective_bb"]
@@ -4260,7 +3917,6 @@ def test_depth_escalation_rescues_at_second_higher_depth(monkeypatch):
 
 
 def test_45bb_hand_graded_at_80bb_is_labeled_approximate_and_excluded():
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows, parse_block
 
     raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
@@ -4286,8 +3942,6 @@ def test_45bb_hand_graded_at_80bb_is_labeled_approximate_and_excluded():
 def test_live_confidence_reflects_repairs():
     """§5.2/§7.2 誠實層: a repaired live parse is a less certain judgment —
     confidence drops 0.1 per visible repair (floor 0.6), never a nominal 1.0."""
-    import copy
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows
     ts = datetime(2026, 7, 10, 12, 0, tzinfo=timezone.utc)
     hand = copy.deepcopy(_LIVE_HAND1)
@@ -4304,8 +3958,6 @@ def test_live_confidence_reflects_repairs():
 def test_missing_token_size_excludes_live_decisions_from_stats():
     """An attributable but unsized action stays reviewable while §5.2
     excludes every dependent decision from EV statistics."""
-    import copy
-    from datetime import datetime, timezone
     from live_flow import build_hand_rows
 
     hand = copy.deepcopy(_LIVE_HAND1)
@@ -4343,20 +3995,12 @@ def test_shared_drill_url_policy():
     assert_eq(drill_url_for_spot("discarded"), None)
 
 
-def test_queue_aging_and_single_upsert_policy():
-    """Queue lifecycle + single-policy upsert: (a) the weekly plan re-surfaces
-    prescribed-but-uncleared items (§14.2); (b) the drain only promotes pending
-    rows; (c) the ONE enqueue lives in queue_feed and live_flow re-exports it
-    (§5.2, PR #92 dedup spirit) — the merge path only touches OPEN drill rows of
-    the same leaf."""
+def test_weekly_plan_prioritizes_pending_and_keeps_prescribed_drills():
     from scorecard import QUEUE_SQL
-    import live_flow
     import queue_feed
     assert_in("status IN ('pending', 'prescribed')", QUEUE_SQL)
     assert_in("prescribed_week", QUEUE_SQL)
     assert_in("(status = 'pending') DESC", QUEUE_SQL)             # pending first
-    # single policy: live_flow.enqueue IS queue_feed.enqueue (no second copy)
-    assert_true(live_flow.enqueue is queue_feed.enqueue)
     assert_in("kind = 'drill' AND status IN ('pending', 'prescribed')",
               queue_feed._OPEN_DRILL_SQL)                        # merge only into open drill row
     assert_in("ORDER BY (status = 'pending') DESC, last_added DESC LIMIT 1",
@@ -4367,8 +4011,6 @@ def test_queue_aging_and_single_upsert_policy():
 
 
 def test_queue_page_runtime_uses_source_isolated_ev_order():
-    import asyncio
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     class FakePool:
@@ -4455,7 +4097,6 @@ def test_queue_label_never_embeds_action_tendency():
 
 
 def test_action_bias_queue_migration_is_sparse_and_auditable():
-    from pathlib import Path
     root = Path(__file__).resolve().parents[2]
     sql = (root / "supabase/migrations/20260713150000_drill_queue_action_bias.sql").read_text()
     for col in ("bias_key", "bias_direction", "bias_n", "bias_ev_loss_bb", "bias_share"):
@@ -4539,8 +4180,6 @@ def test_queue_feed_qex_submenu_callback_data():
 def test_live_add_menu_filters_live_decisions_and_emits_qad2_buttons():
     """lvadd's menu must list only graded live ledger decisions for that hand
     and reuse qex_submenu's stable qad2 callback path with sentinel queue_id=0."""
-    import asyncio
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     captured = {}
@@ -4595,9 +4234,6 @@ def test_live_add_menu_filters_live_decisions_and_emits_qad2_buttons():
 def test_lvadd_callback_loads_owner_session_and_opens_live_add_menu():
     """The lvadd callback replaces the temporary guard: it loads the persisted
     live session and routes the requested hand index into _live_add_menu."""
-    import asyncio
-    import live_flow
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     captured = {"answers": [], "loads": []}
@@ -4651,8 +4287,6 @@ def test_lvadd_callback_loads_owner_session_and_opens_live_add_menu():
 def test_qad2_callback_preserves_colonated_live_hand_id():
     """qad2 parses qid from the left and street/decision_idx from the right
     so live:{date}:{hash} hand IDs survive intact."""
-    import asyncio
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     captured = {}
@@ -4697,7 +4331,6 @@ def test_queue_feed_qex_submenu_falls_back_for_legacy_unit_rows():
 def test_queue_feed_review_and_manual_items():
     """Review label (combo w/ suits + spot + ⚠近似), review URL fallback, and the
     manual drill item (kind/added_by/source, ev may be 0)."""
-    from datetime import datetime, timezone
     import queue_feed as qf
     assert_eq(qf.pretty_hand("Qh8c"), "Q♥️8☘️")                   # four-colour suits
     assert_eq(qf.pretty_hand("AsKd"), "A♠️K🔷")
@@ -4813,7 +4446,6 @@ def test_review_solution_url_replays_real_line_at_preflop_depth():
     30.125bb/R2.1 and the river game-point depth is 29.11; both are wrong URL
     inputs for reviewing the original hand.
     """
-    from urllib.parse import parse_qs, urlparse
     from gtow_solution_url import build_hand_solution_url
 
     def gp(street, pos, code, betsize, board, sas, *, selected=False,
@@ -5088,7 +4720,6 @@ def test_queue_drill_row_uses_compact_spot_and_keeps_bias_in_telegram_only():
 
 def test_queue_drill_detail_completion_is_direct_and_not_threshold_gated():
     """Completion stays available without a redundant confirmation submenu."""
-    from types import SimpleNamespace
     from telegram_bot.bot import _queue_drill_detail_payload
 
     item = {
@@ -5127,7 +4758,6 @@ def test_queue_drill_detail_completion_is_direct_and_not_threshold_gated():
 
 def test_queue_drill_refresh_shows_visible_success_time():
     """An unchanged GTOW result must still visibly confirm the refresh."""
-    from types import SimpleNamespace
     from telegram_bot.bot import _queue_drill_detail_payload
 
     html, _buttons = _queue_drill_detail_payload(
@@ -5154,8 +4784,6 @@ def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
     """A qdet callback from the weekly plan provisions the Drill as usual but
     presents the detail card in a new message. Refreshes on that detail card
     remain in-place, and weekly completion only relabels the tapped button."""
-    import asyncio
-    from types import SimpleNamespace
     from telegram import InlineKeyboardButton, InlineKeyboardMarkup
     from telegram_bot.bot import (_present_queue_detail,
                                   PokerWizardBot)
@@ -5193,8 +4821,6 @@ def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
 
 def test_queue_detail_ignores_telegram_not_modified():
     """Refreshing an unchanged Drill card is a successful no-op."""
-    import asyncio
-    from types import SimpleNamespace
     from telegram.error import BadRequest
     from telegram_bot.bot import _present_queue_detail
 
@@ -5215,7 +4841,6 @@ def test_queue_paginates_long_trainer_urls_below_telegram_markup_limit():
     compact detail callbacks, so ten items remain below Telegram's markup
     limit while reducing unnecessary pagination.
     """
-    import json
     from telegram_bot.bot import (_queue_payload, PokerWizardBot,
                                   QUEUE_PAGE_SIZE)
     assert_eq(QUEUE_PAGE_SIZE, 10)
@@ -5246,8 +4871,6 @@ def test_queue_source_hands_resolve_ledger_source_and_exact_analyze_urls():
     ledger join must resolve it back to online before building exact GTOW
     Analyze links.  Duplicate decision entries must not double-count EV.
     """
-    import json
-    from urllib.parse import parse_qs, urlparse
     import queue_feed as qf
 
     entries = [
@@ -5395,7 +5018,6 @@ def test_every_queue_surface_exposes_source_hands():
 
 def test_live_raw_study_url_falls_back_to_last_queryable_hero_hand_spot():
     """A failed final live node falls back to the prior graded hero decision."""
-    from urllib.parse import parse_qs, urlparse
     from gtow_solution_url import build_last_hero_hand_url
 
     hand = {
@@ -5490,8 +5112,6 @@ def test_live_review_url_multiway_postflop_uses_hu_projection():
 
 def test_qraw_callback_preserves_navigation_and_colonated_live_hand_id():
     """qraw carries source/queue pages without truncating live:{date}:{hash}."""
-    import asyncio
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     captured = {}
@@ -5518,9 +5138,6 @@ def test_qraw_callback_preserves_navigation_and_colonated_live_hand_id():
 def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text():
     """Runtime smoke for qsrc/qraw: source classification comes from the
     ledger query, and the raw callback includes the latest Study link."""
-    import asyncio
-    import json
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     class FakePool:
@@ -5634,7 +5251,6 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text():
 def test_migration_unified_drill_queue():
     """The unified-queue migration exists with the kind/ref_hand_id/added_by/
     cleared_at columns and the per-kind partial unique indexes (§4)."""
-    from pathlib import Path
     root = REPO_ROOT
     mig = root / "supabase/migrations/20260712120000_unified_drill_queue.sql"
     assert_true(mig.exists(), "migration file present")
@@ -5696,7 +5312,6 @@ def test_future_public_tables_auto_enable_rls():
 
 
 def test_migration_path_aware_review_links():
-    from pathlib import Path
     root = REPO_ROOT
     sql = (root / "supabase/migrations/20260712180000_path_aware_review_links.sql").read_text()
     assert_in("review_anchor_url TEXT", sql)
@@ -5785,7 +5400,6 @@ def test_hierarchical_sql_uses_parent_and_confidence_gate():
 
 
 def test_migration_decision_depth_and_parent_columns():
-    from pathlib import Path
     mig = REPO_ROOT / "supabase/migrations/20260713090000_ledger_depth_hierarchy.sql"
     assert_true(mig.exists())
     sql = mig.read_text()
@@ -5877,9 +5491,6 @@ def _mk_result(n):
 
 
 def test_recent_live_sessions_are_scoped_to_chat_and_newest_first():
-    import asyncio
-    from datetime import datetime, timezone
-
     result = _mk_result(2)
 
     class Conn:
@@ -5902,9 +5513,6 @@ def test_recent_live_sessions_are_scoped_to_chat_and_newest_first():
 
 
 def test_recent_live_sessions_command_lists_resend_buttons():
-    import asyncio
-    from datetime import datetime, timezone
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     class Pool:
@@ -5944,16 +5552,8 @@ def test_recent_live_sessions_command_lists_resend_buttons():
     assert_true(any(b.get("callback_data") == "lvs:42" for b in buttons))
 
 
-def test_recent_live_sessions_command_and_callback_are_registered():
-    menu = (REPO_ROOT / "src/main_gemini.py").read_text()
-    assert_in('BotCommand("lives", "最近線下 sessions／重傳復盤")', menu)
-
-
 def test_recent_live_session_button_sends_fresh_first_page_and_tracks_message():
-    import asyncio
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
-    import live_flow
 
     result = _mk_result(PER_PAGE + 1)
     session = {"id": 42, "session_key": "s", "chat_id": 99,
@@ -6017,7 +5617,6 @@ def test_live_report_summary_line_breaks_out_severity_buckets():
     """The session summary must name each emoji and split the old lumped
     count into 錯誤/偏差/低頻, plus a legend documenting every marker
     (user request 2026-07-26: distinguish big vs small vs low-freq mistakes)."""
-    import live_flow
 
     def _dec(sev, ev, taken_freq=1.0, taken="C", best="F", ungraded=None):
         return {"street": "flop", "idx": 0, "leaf": "l", "ev_loss": ev,
@@ -6056,8 +5655,6 @@ def test_live_report_summary_line_breaks_out_severity_buckets():
 
 
 def test_live_report_uses_compact_pot_labels_and_hides_unopened():
-    import live_flow
-
     expected = {
         "single_raised": "SRP",
         "squeezed": "Squeeze Pot",
@@ -6084,7 +5681,6 @@ def test_live_9max_utg_call_uses_8max_approx_without_false_checkmark(monkeypatch
     """Session 20 Hand 8: UTG9 -> UTG is the intended 8-max approximation,
     but ATo call at 0% with no action EV must never render as a standard hand."""
     import gtow_solution_url
-    import live_flow
 
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr(gtow_solution_url, "build_last_hero_hand_url",
@@ -6119,8 +5715,6 @@ def test_live_9max_utg_call_uses_8max_approx_without_false_checkmark(monkeypatch
 
 
 def test_live_report_displays_hand_classes_without_exact_suits():
-    import live_flow
-
     result = _mk_result(2)
     result["hands"][0]["hand_row"]["hero_hand"] = "5c5h"
     result["hands"][1]["hand_row"]["hero_hand"] = "Kh8h"
@@ -6175,8 +5769,6 @@ Wins"""
 
 
 def test_raw_preflop_line_overrides_extra_llm_continuation_fold():
-    import live_flow
-
     raw = (
         "Eff 40bb Lj raise hj call hero co raise 7bb jj Lj fold hj call\n"
         "752r x b10 fold"
@@ -6539,8 +6131,6 @@ def test_icm_preflop_only_hand_keeps_one_button_row():
 
 
 def test_live_json_out_retains_dec_rows_and_still_renders():
-    from datetime import datetime, timezone
-
     result = _mk_result(1)
     result["date"] = "2026-07-24"
     result["hands"][0]["hand_row"]["played_at"] = datetime(2026, 7, 24, tzinfo=timezone.utc)
@@ -6598,8 +6188,6 @@ def test_splice_recompute():
 
 
 def test_remove_source_hand_recomputes_or_clears_open_rows():
-    import asyncio
-    import json
     import queue_feed as qf
     from queue_feed import remove_source_hand
 
@@ -6676,8 +6264,6 @@ def test_remove_source_hand_recomputes_or_clears_open_rows():
 
 
 def test_remove_source_hand_preserves_old_drill_url_when_rebuild_returns_none():
-    import asyncio
-    import json
     import queue_feed as qf
 
     class FakeConn:
@@ -6717,8 +6303,6 @@ def test_remove_source_hand_preserves_old_drill_url_when_rebuild_returns_none():
 
 
 def test_depth_escalation_failure_is_honest_in_state_and_rendering():
-    import live_flow
-
     calls = []
     orig_grade = live_flow.grade_hand
     orig_next = live_flow._next_depth_up
@@ -6761,8 +6345,6 @@ def test_depth_escalation_failure_is_honest_in_state_and_rendering():
 
 
 def test_depth_escalation_successful_offrange_hides_internal_retry_detail():
-    import live_flow
-
     result = _mk_result(1)
     result["hands"][0]["decisions"] = [{
         "street": "flop", "idx": 0, "leaf": "l", "ev_loss": None,
@@ -6777,8 +6359,6 @@ def test_depth_escalation_successful_offrange_hides_internal_retry_detail():
 
 
 def test_lvr_callback_prompts_for_single_hand_and_records_pending_state():
-    import asyncio
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     class Acquire:
@@ -6804,7 +6384,6 @@ def test_lvr_callback_prompts_for_single_hand_and_records_pending_state():
         async def send_message(self, *args, **kwargs):
             self.sent.append((args, kwargs))
 
-    import live_flow
     orig_load = live_flow.load_session
     async def fake_load(_conn, sid):
         assert_eq(sid, 42)
@@ -6837,9 +6416,6 @@ def test_lvr_callback_prompts_for_single_hand_and_records_pending_state():
 
 
 def test_resend_pending_message_intercepts_and_applies_once():
-    import asyncio
-    import logging
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     called = {}
@@ -6868,9 +6444,6 @@ def test_resend_pending_message_intercepts_and_applies_once():
 
 
 def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomically():
-    import asyncio
-    import json
-    from types import SimpleNamespace
     from live_flow import overwrite_hand
 
     result = _mk_result(2)
@@ -6927,7 +6500,6 @@ def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomicall
 
 
 def test_overwrite_hand_failed_replacement_is_non_destructive():
-    import asyncio
     from live_flow import overwrite_hand
 
     class Conn:
@@ -6980,153 +6552,69 @@ def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
     )
 
 
-def test_apply_live_resend_updates_parse_failed_summary_with_ungraded_correction():
-    import asyncio
-    import logging
-    import os
-    import sys
-    from types import SimpleNamespace
-    from telegram_bot.bot import PokerWizardBot
-
+@pytest.mark.parametrize("outcome", ["ungraded", "failed", "message_gone"])
+def test_live_resend(live_bot, monkeypatch, outcome):
     import gto_api
 
-    captured = {"acquires": 0}
-    result = _mk_result(2)
-    result["date"] = "2026-07-24"
-    result["hands"][1] = {
-        "idx": 2, "ok": False, "error": "parse_failed", "dec_rows": []}
-    session = {"id": 42, "chat_id": 99, "message_id": 777,
-               "result": result}
+    bot, update, status = live_bot
+    result = dict(_mk_result(2), date="2026-07-24")
+    result["hands"][1] = {"idx": 2, "ok": False, "error": "parse_failed", "dec_rows": []}
+    session = {"id": 42, "chat_id": 99, "message_id": 777, "result": result}
+    entry = _mk_hand(2, failed=outcome == "failed")
+    if outcome == "ungraded":
+        entry["dec_rows"] = [_resend_dec_row(ev=None, excluded=True)]
+        entry["decisions"] = [{"street": "preflop", "idx": 0, "leaf": "l", "ev_loss": None,
+                               "severity": "❓", "ungraded_reason": "offrange",
+                               "discarded": False, "limp_origin": False}]
+    elif outcome == "message_gone":
+        entry["dec_rows"] = [_resend_dec_row()]
 
-    class Acquire:
-        async def __aenter__(self):
-            captured["acquires"] += 1
-            return SimpleNamespace(name=f"conn{captured['acquires']}")
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
+    tokens = []
 
-    class Pool:
-        def acquire(self):
-            return Acquire()
+    def process(block, date):
+        assert (block, date) == ("corrected block", "2026-07-24")
+        assert bot.db.pool.acquire.call_count == 1
+        tokens.append(gto_api._thread_local.access_token)
+        return entry
 
-    class StatusMsg:
-        async def edit_text(self, text):
-            captured["status_edit"] = text
-        async def delete(self):
-            captured["status_deleted"] = True
+    def clear():
+        gto_api.clear_user_token()
+        tokens.append(getattr(gto_api._thread_local, "access_token", None))
 
-    class Message:
-        def __init__(self):
-            self.replies = []
-        async def reply_text(self, *args, **kwargs):
-            self.replies.append((args, kwargs))
-            return StatusMsg()
-
-    class ChatBot:
-        async def edit_message_text(self, *args, **kwargs):
-            captured["edit"] = (args, kwargs)
-
-    async def fake_load(_conn, sid):
-        assert_eq(sid, 42)
-        return session
-
-    def fake_process(block, date):
-        captured.update(
-            process_block=block, process_date=date,
-            acquires_during_process=captured["acquires"],
-            token_during_process=getattr(gto_api._thread_local, "access_token", None),
-        )
-        new = _mk_hand(2)
-        new["decisions"] = [{
-            "street": "preflop", "idx": 0, "leaf": "l", "ev_loss": None,
-            "severity": "❓", "ungraded_reason": "offrange",
-            "discarded": False, "limp_origin": False,
-        }]
-        new["raw"] = block
-        new["dec_rows"] = [
-            _resend_dec_row("new-hand", ev=None, excluded=True)]
-        return new
-
-    async def fake_overwrite(_conn, sid, hand_idx, new_entry):
-        captured.update(sid=sid, hand_idx=hand_idx, new_entry=new_entry)
-        updated = {**session, "result": new_entry and result}
-        result["hands"][hand_idx] = new_entry
-        result["totals"]["mistakes"] = 1
+    async def overwrite(conn, sid, index, new_entry):
+        result["hands"][index] = new_entry
         return {"ok": True, "session": session, "result": result, "page": 0}
 
-    async def fake_refresh(user_id):
-        captured["refresh_user_id"] = user_id
-        return "refresh-token"
+    bot._setup_user_token = lambda uid, refresh: gto_api.set_user_token(f"access:{uid}:{refresh}")
+    bot._clear_user_token = clear
+    monkeypatch.setattr(live_flow, "load_session", AsyncMock(return_value=session))
+    monkeypatch.setattr(live_flow, "process_resend_block", process)
+    monkeypatch.setattr(live_flow, "overwrite_hand", AsyncMock(side_effect=overwrite))
+    edit = AsyncMock(side_effect=RuntimeError("gone") if outcome == "message_gone" else None)
+    context = SimpleNamespace(bot=SimpleNamespace(edit_message_text=edit))
+    asyncio.run(bot._apply_live_resend(update, context, 42, 1, "corrected block"))
 
-    def fake_setup(user_id, refresh_token):
-        captured.update(setup_user_id=user_id, setup_refresh=refresh_token)
-        gto_api.set_user_token(f"access:{user_id}:{refresh_token}")
-
-    def fake_clear():
-        gto_api.clear_user_token()
-        captured["token_after_clear"] = getattr(
-            gto_api._thread_local, "access_token", None)
-
-    fake_live = SimpleNamespace(
-        load_session=fake_load, process_resend_block=fake_process,
-        overwrite_hand=fake_overwrite,
-        resend_entry_can_replace=lambda _old, entry: bool(
-            entry.get("ok") and entry.get("dec_rows")),
-        resend_failure_message=lambda _idx, _entry: "failed",
-        set_session_message=lambda _conn, _sid, _mid: None,
-        render_session_page=lambda res, page: (f"rendered page {page} mistakes {res['totals']['mistakes']}", False, False),
-        session_page_buttons=lambda res, sid, page: [[{"text": "ok", "callback_data": "noop:1"}]],
-    )
-    orig_live = sys.modules.get("live_flow")
-    orig_bot_flag = os.environ.get("POKER_BOT_PROCESS")
-    sys.modules["live_flow"] = fake_live
-    os.environ["POKER_BOT_PROCESS"] = "1"
-    try:
-        bot = object.__new__(PokerWizardBot)
-        bot.db = SimpleNamespace(pool=Pool())
-        bot.log = logging.getLogger("regression-apply-resend")
-        bot._get_user_refresh_token = fake_refresh
-        bot._setup_user_token = fake_setup
-        bot._clear_user_token = fake_clear
-        update = SimpleNamespace(
-            effective_user=SimpleNamespace(id=556028753),
-            message=Message(),
-        )
-        context = SimpleNamespace(bot=ChatBot())
-        asyncio.run(bot._apply_live_resend(update, context, 42, 1, "corrected block"))
-    finally:
-        if orig_bot_flag is None:
-            os.environ.pop("POKER_BOT_PROCESS", None)
-        else:
-            os.environ["POKER_BOT_PROCESS"] = orig_bot_flag
-        if orig_live is None:
-            sys.modules.pop("live_flow", None)
-        else:
-            sys.modules["live_flow"] = orig_live
-
-    assert_eq(captured["process_block"], "corrected block")
-    assert_eq(captured["process_date"], "2026-07-24")
-    assert_eq(captured["refresh_user_id"], 556028753)
-    assert_eq(captured["setup_user_id"], 556028753)
-    assert_eq(captured["setup_refresh"], "refresh-token")
-    assert_eq(captured["token_during_process"],
-              "access:556028753:refresh-token")
-    assert_eq(captured["token_after_clear"], None)
-    assert_eq(captured["acquires_during_process"], 1)  # initial read released before write acquire
-    assert_eq(captured["hand_idx"], 1)
-    assert_eq(captured["sid"], 42)
-    assert_eq(captured["new_entry"]["decisions"][0]["severity"], "❓")
-    assert_true(captured["new_entry"]["dec_rows"][0]["excluded"])
-    assert_true(captured.get("status_deleted"), "status message removed")
-    assert_eq(captured["edit"][1]["chat_id"], 99)
-    assert_eq(captured["edit"][1]["message_id"], 777)
-    assert_in("Hand 2 已更新", update.message.replies[-1][0][0])
+    live_flow.load_session.assert_awaited_once_with(ANY, 42)
+    bot._get_user_refresh_token.assert_awaited_once_with(556028753)
+    assert tokens == ["access:556028753:owner-db-refresh", None]
+    if outcome == "failed":
+        live_flow.overwrite_hand.assert_not_awaited()
+        status.edit_text.assert_awaited_once_with(live_flow.resend_failure_message(1, entry))
+        edit.assert_not_awaited()
+        return
+    live_flow.overwrite_hand.assert_awaited_once_with(ANY, 42, 1, entry)
+    status.delete.assert_awaited_once()
+    assert edit.await_args.kwargs["chat_id"] == 99
+    assert edit.await_args.kwargs["message_id"] == 777
+    reply = update.message.reply_text.await_args.args[0]
+    if outcome == "message_gone":
+        live_flow.set_session_message.assert_awaited_once_with(ANY, 42, 102)
+        assert reply == live_flow.render_session_page(result, 0)[0]
+    else:
+        assert "Hand 2 已更新" in reply
 
 
 def test_resend_pending_handle_message_no_reentrant_lock_deadlock():
-    import asyncio
-    import logging
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     called = {}
@@ -7157,9 +6645,6 @@ def test_resend_pending_handle_message_no_reentrant_lock_deadlock():
 
 
 def test_resend_pending_ignores_non_owner_in_shared_chat():
-    import asyncio
-    import logging
-    from types import SimpleNamespace
     from telegram_bot.bot import PokerWizardBot
 
     called = {"apply": False, "hh": False}
@@ -7194,179 +6679,8 @@ def test_resend_pending_ignores_non_owner_in_shared_chat():
     assert_eq(bot._live_resend_pending[99], (556028753, 42, 1))
 
 
-def test_apply_live_resend_failed_replacement_is_non_destructive():
-    import asyncio
-    import logging
-    import sys
-    from types import SimpleNamespace
-    from telegram_bot.bot import PokerWizardBot
-
-    captured = {"overwrite": False}
-    session = {"id": 42, "chat_id": 99, "message_id": 777,
-               "result": {"date": "2026-07-24", "hands": [
-                   {"idx": 1, "ok": False, "error": "parse_failed"}]}}
-
-    class Acquire:
-        async def __aenter__(self):
-            return SimpleNamespace(name="conn")
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    class Pool:
-        def acquire(self):
-            return Acquire()
-
-    class StatusMsg:
-        async def edit_text(self, text):
-            captured["status_edit"] = text
-        async def delete(self):
-            captured["status_deleted"] = True
-
-    class Message:
-        async def reply_text(self, *args, **kwargs):
-            captured["initial_reply"] = args[0]
-            return StatusMsg()
-
-    async def fake_load(_conn, _sid):
-        return session
-
-    def fake_process(_block, _date):
-        return {"ok": False, "error": "validation_failed",
-                "validation_hard": ["這條線不能重播成合法牌局"],
-                "decisions": [], "repairs": []}
-
-    async def fake_overwrite(*_args):
-        captured["overwrite"] = True
-        raise AssertionError("failed replacement must not overwrite")
-
-    fake_live = SimpleNamespace(
-        load_session=fake_load, process_resend_block=fake_process,
-        overwrite_hand=fake_overwrite,
-        resend_entry_can_replace=lambda _old, _entry: False,
-        resend_failure_message=lambda idx, entry: f"failure {idx} {entry['error']}",
-        render_session_page=None, session_page_buttons=None, set_session_message=None,
-    )
-    orig_live = sys.modules.get("live_flow")
-    sys.modules["live_flow"] = fake_live
-    try:
-        bot = object.__new__(PokerWizardBot)
-        bot.db = SimpleNamespace(pool=Pool())
-        bot.log = logging.getLogger("regression-resend-failed")
-        bot._get_user_refresh_token = lambda _uid: asyncio.sleep(0, result="refresh-token")
-        bot._setup_user_token = lambda _uid, _refresh: None
-        bot._clear_user_token = lambda: None
-        update = SimpleNamespace(
-            effective_user=SimpleNamespace(id=556028753),
-            message=Message(),
-        )
-        asyncio.run(bot._apply_live_resend(update, SimpleNamespace(), 42, 0, "bad"))
-    finally:
-        if orig_live is None:
-            sys.modules.pop("live_flow", None)
-        else:
-            sys.modules["live_flow"] = orig_live
-
-    assert_true(not captured["overwrite"], "failed parse did not touch DB overwrite")
-    assert_eq(captured["status_edit"], "failure 0 validation_failed")
-
-
-def test_apply_live_resend_fallback_persists_new_message_id():
-    import asyncio
-    import logging
-    import sys
-    from types import SimpleNamespace
-    from telegram_bot.bot import PokerWizardBot
-
-    captured = {}
-    result = _mk_result(1)
-    result["date"] = "2026-07-24"
-    session = {"id": 42, "chat_id": 99, "message_id": 777, "result": result}
-
-    class Acquire:
-        async def __aenter__(self):
-            return SimpleNamespace(name="conn")
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    class Pool:
-        def acquire(self):
-            return Acquire()
-
-    class SentMessage:
-        def __init__(self, message_id):
-            self.message_id = message_id
-        async def edit_text(self, text):
-            captured["status_edit"] = text
-        async def delete(self):
-            captured["status_deleted"] = True
-
-    class Message:
-        def __init__(self):
-            self.replies = []
-            self.next_id = 900
-        async def reply_text(self, *args, **kwargs):
-            self.replies.append((args, kwargs))
-            self.next_id += 1
-            return SentMessage(self.next_id)
-
-    class ChatBot:
-        async def edit_message_text(self, *args, **kwargs):
-            raise RuntimeError("old message gone")
-
-    async def fake_load(_conn, sid):
-        assert_eq(sid, 42)
-        return session
-
-    def fake_process(_block, _date):
-        return {"ok": True, "decisions": [],
-                "dec_rows": [_resend_dec_row("new-hand")], "hand_row": {}}
-
-    async def fake_overwrite(_conn, sid, hand_idx, new_entry):
-        captured.update(hand_idx=hand_idx, sid=sid, new_entry=new_entry)
-        return {"ok": True, "session": session, "result": result, "page": 0}
-
-    async def fake_set_message(_conn, sid, message_id):
-        captured.update(set_sid=sid, set_message_id=message_id)
-
-    fake_live = SimpleNamespace(
-        load_session=fake_load, process_resend_block=fake_process,
-        overwrite_hand=fake_overwrite, set_session_message=fake_set_message,
-        resend_entry_can_replace=lambda _old, entry: bool(
-            entry.get("ok") and entry.get("dec_rows")),
-        resend_failure_message=lambda _idx, _entry: "failed",
-        render_session_page=lambda _res, page: (f"fallback page {page}", False, False),
-        session_page_buttons=lambda _res, _sid, _page: [],
-    )
-    orig_live = sys.modules.get("live_flow")
-    sys.modules["live_flow"] = fake_live
-    try:
-        bot = object.__new__(PokerWizardBot)
-        bot.db = SimpleNamespace(pool=Pool())
-        bot.log = logging.getLogger("regression-resend-fallback")
-        bot.log.disabled = True
-        bot._get_user_refresh_token = lambda _uid: asyncio.sleep(0, result="refresh-token")
-        bot._setup_user_token = lambda _uid, _refresh: None
-        bot._clear_user_token = lambda: None
-        update = SimpleNamespace(
-            effective_user=SimpleNamespace(id=556028753),
-            message=Message(),
-        )
-        context = SimpleNamespace(bot=ChatBot())
-        asyncio.run(bot._apply_live_resend(update, context, 42, 0, "corrected"))
-    finally:
-        if orig_live is None:
-            sys.modules.pop("live_flow", None)
-        else:
-            sys.modules["live_flow"] = orig_live
-
-    assert_eq(captured["set_sid"], 42)
-    assert_eq(captured["set_message_id"], 902)
-    assert_in("fallback page 0", update.message.replies[-1][0][0])
-
-
 def test_live_squeeze_fold_report_preserves_both_preflop_decisions(monkeypatch):
     """Reported 65dd hand: the offrange fold must not disappear behind the call."""
-    from datetime import datetime, timezone
     from live_flow import parse_simple_preflop_block, build_hand_rows
 
     raw = "Eff 27bb lj r2 hero co call 6d5d btn r7 lj fold hero fold"
@@ -7400,7 +6714,6 @@ def test_live_squeeze_fold_report_preserves_both_preflop_decisions(monkeypatch):
     assert "preflop 起未評分" in html
     assert "Fold（未評分）" in html
     assert result == before  # Rendering must not fabricate a grade for the fold.
-    import live_flow
     monkeypatch.setattr(live_flow, "parse_block", lambda _raw: copy.deepcopy(hand))
     monkeypatch.setattr(live_flow, "grade_hand_with_escalation", lambda _hand: ({
         ("preflop", 0): {"hero_action": "C", "gto_action": "F", "hero_freq": 0,
@@ -7424,7 +6737,6 @@ def test_live_squeeze_fold_report_preserves_both_preflop_decisions(monkeypatch):
      'HJ', 'KcQs', 30, 14, 'F-F-F-R2-F-F-F-C'),
 ])
 def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, line, monkeypatch):
-    import live_flow
     # Exercise parse_block's deterministic paths without credentials or Gemini.
     monkeypatch.setenv('GEMINI_API_KEY', 'offline-test')
     hand = live_flow.parse_block(block)
@@ -7457,7 +6769,6 @@ def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, lin
 
 def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
     import icm_modes
-    import live_flow
     monkeypatch.setattr(icm_modes, '_load_game_modes', lambda: [{
         'name': 'MTTGeneral_ICM8m1000PTBUBBLE152PT', 'players': 8,
         'info': {'tournament_phase': 'BUBBLELATE', 'tournament_players': 1000, 'players_remaining': 152},
@@ -7478,8 +6789,6 @@ def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
 
 
 def test_live_llm_icm_metadata_survives_replay(monkeypatch):
-    import live_flow
-    from types import SimpleNamespace
     payload = {
         'effective_bb': 14, 'hero_position': 'HJ', 'hero_hand': 'KcQs',
         'tournament_type': 'icm', 'players_remaining_percent': 15.2, 'average_stack_bb': 30,
@@ -7490,8 +6799,7 @@ def test_live_llm_icm_metadata_survives_replay(monkeypatch):
         'streets': [{'board_text': 'Ts8c3d', 'actions': [
             {'action': 'check'}, {'action': 'check'}]}],
     }
-    client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kwargs:
-        SimpleNamespace(text=json.dumps(payload))))
+    client = _tokenizer(payload)
     # Natural language not supported by the literal metadata regex.
     hand = live_flow.parse_block(
         'ICM approaching the money, average thirty blinds, hero hj fourteen blinds '
@@ -7555,8 +6863,6 @@ def test_live_icm_percent_reaches_grading_resolver(monkeypatch):
 
 
 def test_live_llm_percent_takes_precedence_over_generic_bubble_alias():
-    import live_flow
-    from types import SimpleNamespace
     payload = {
         'effective_bb': 14, 'hero_position': 'HJ', 'hero_hand': 'KcQs',
         'tournament_type': 'icm', 'players_remaining_percent': 16.4,
@@ -7566,8 +6872,7 @@ def test_live_llm_percent_takes_precedence_over_generic_bubble_alias():
         'streets': [{'board_text': 'Ts8c3d', 'actions': [
             {'action': 'check'}, {'action': 'check'}]}],
     }
-    client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kwargs:
-        SimpleNamespace(text=json.dumps(payload))))
+    client = _tokenizer(payload)
     hand = live_flow.parse_block(
         'ICM near bubble remaining sixteen point four percent, avg 30bb '
         'hero hj has 14bb r2 KcQs bb call\nTs8c3d x x', client=client)

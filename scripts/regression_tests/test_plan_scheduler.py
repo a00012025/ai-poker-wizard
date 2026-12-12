@@ -305,27 +305,23 @@ def test_focus_history_is_not_truncated_before_the_90_day_window():
 
 
 # ── GTOW pass predicate ──────────────────────────────────────────────────────
-class _Attempt:
-    def __init__(self, total_hands, gto_score):
-        self.total_hands = total_hands
-        self.gto_score = gto_score
-
-
-def test_drill_pass_needs_both_hands_and_score():
+def test_drill_completion_matches_telegram_at_both_thresholds():
+    from types import SimpleNamespace
+    from gtow_drill_service import AttemptStats, DrillStats
     from plan_scheduler import drill_attempt_passed
+    from telegram_bot.bot import _queue_drill_detail_payload
 
-    row = {"gtow_target_hands": 30, "gtow_target_score": 0.90}
-    assert_true(drill_attempt_passed(row, _Attempt(30, 0.90)))
-    assert_true(not drill_attempt_passed(row, _Attempt(29, 0.99)))
-    assert_true(not drill_attempt_passed(row, _Attempt(80, 0.89)))
-
-
-def test_drill_pass_matches_the_telegram_detail_thresholds():
-    """The auto-close rule must be the same predicate the drill card shows as
-    '✅ 本次 Drill 已達標', or the bot and the weekly job would disagree."""
-    bot_src = (REPO_ROOT / "src/telegram_bot/bot.py").read_text()
-    assert_in("attempt.total_hands >= target_hands", bot_src)
-    assert_in("attempt.gto_score >= target_score", bot_src)
+    item = {"id": 1, "spot_leaf": "BB_vsOpen_MP", "drill_url": "https://example.org"}
+    binding = SimpleNamespace(name="BB", created=False)
+    for hands, score, passed in [(30, .90, True), (29, .99, False), (80, .89, False)]:
+        attempt = AttemptStats(total_hands=hands, gto_score=score)
+        html, _ = _queue_drill_detail_payload(item, binding, DrillStats(), attempt)
+        assert drill_attempt_passed(item, attempt) is passed
+        assert ("✅" in html) is passed
+    item.update(gtow_target_hands=80, gtow_target_score=.89)
+    attempt = AttemptStats(total_hands=80, gto_score=.89)
+    html, _ = _queue_drill_detail_payload(item, binding, DrillStats(), attempt)
+    assert drill_attempt_passed(item, attempt) and "✅" in html
 
 
 # ── scorecard wiring ─────────────────────────────────────────────────────────

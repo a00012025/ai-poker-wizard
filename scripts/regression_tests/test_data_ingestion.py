@@ -1,17 +1,10 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
-import json
-import logging
-import os
-import sys
-from pathlib import Path
 
 from regression_tests.harness import (
     REPO_ROOT,
-    SCRIPTS_DIR,
     assert_eq,
     assert_in,
-    assert_not_in,
     assert_true,
 )
 
@@ -337,6 +330,7 @@ def test_document_image_routing():
     assert_true(not _is_image_document(None, "notes.txt"))
 
 
+@pytest.mark.gtow
 def test_first_bet_pot_pct_includes_ante():
     """H3432 regression: postflop first-bet matching must use a pot value that
     includes the MTT ante. analyze_hand previously computed actual_pot WITHOUT
@@ -389,8 +383,6 @@ def test_postflop_pre_collapse_in_diagnostics():
     villain's fold got orphaned. The hidden signal is large per-street
     raw-fragment → final-entry loss.
     """
-    import io
-    from pathlib import Path
     from ocr.n8_parser import parse_n8_screenshot
 
     img_path = REPO_ROOT / "tests" / "snapshots" / "H3433" / "input.jpeg"

@@ -16,10 +16,8 @@ from pathlib import Path
 
 def _sanitize_json(obj):
     """Recursively replace NaN/Inf floats so persisted JSON stays portable."""
-    if isinstance(obj, float):
-        if math.isnan(obj) or math.isinf(obj):
-            return None
-        return obj
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return None
     if isinstance(obj, dict):
         return {k: _sanitize_json(v) for k, v in obj.items()}
     if isinstance(obj, list):
@@ -32,8 +30,8 @@ logger = logging.getLogger("poker_bot")
 SENTINEL = object()  # distinguishes "not in cache" from "cached None"
 
 # L1: hot entries for this Python process.
-_mem: dict[str, dict | None] = {}
-_mem_negative_expires: dict[str, float] = {}
+# Both tiers use the same timestamp so a process restart never renews a miss.
+_mem: dict[str, dict] = {}
 _NEGATIVE_TTL_SECONDS = float(os.getenv("GTO_NEGATIVE_CACHE_TTL_SECONDS", "3600"))
 
 # L2: durable host storage.  An override is useful for tests and maintenance
@@ -55,14 +53,12 @@ def _cache_key(function: str, params: dict) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def _write_local(key: str, response: dict | None) -> bool:
+def _write_local(key: str, data: dict) -> None:
     """Atomically persist one sanitized response beside its destination."""
     temp_path: Path | None = None
     try:
         _CACHE_DIR.mkdir(parents=True, exist_ok=True)
         cache_file = _CACHE_DIR / f"{key}.json"
-        data = ({"is_null": True, "cached_at": time.time()} if response is None else
-                {"is_null": False, "response": response})
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", dir=_CACHE_DIR,
             prefix=f".{key}.", suffix=".tmp", delete=False,
@@ -72,7 +68,6 @@ def _write_local(key: str, response: dict | None) -> bool:
             f.flush()
             os.fsync(f.fileno())
         os.replace(temp_path, cache_file)
-        return True
     except Exception as e:
         logger.warning(f"gto_cache: local write failed: {e}")
         if temp_path is not None:
@@ -80,60 +75,39 @@ def _write_local(key: str, response: dict | None) -> bool:
                 temp_path.unlink(missing_ok=True)
             except OSError:
                 pass
-        return False
-
-
-def _read_local(key: str):
-    """Return a local cached value, or ``SENTINEL`` on miss/corruption."""
-    cache_file = _CACHE_DIR / f"{key}.json"
-    try:
-        if not cache_file.exists():
-            return SENTINEL
-        data = json.loads(cache_file.read_text())
-        if data["is_null"]:
-            cached_at = data.get("cached_at")
-            # Legacy null entries were permanent and could poison a node long
-            # after GTOW added it (or after a transient forbidden response).
-            if cached_at is None or time.time() - float(cached_at) >= _NEGATIVE_TTL_SECONDS:
-                return SENTINEL
-            return None
-        return data["response"]
-    except Exception as e:
-        # The caller will fetch the solver response again and atomically repair
-        # the file.  Keep the failure visible rather than silently trusting it.
-        logger.warning(f"gto_cache: local read failed: {e}")
-        return SENTINEL
 
 
 def get(function: str, params: dict):
-    """Look up a response. Returns ``SENTINEL`` on miss, including corruption."""
+    """Return the cached response, None for a recent negative, or SENTINEL on miss."""
     key = _cache_key(function, params)
-    if key in _mem:
-        if (_mem[key] is None
-                and time.time() >= _mem_negative_expires.get(key, 0)):
-            _mem.pop(key, None)
-            _mem_negative_expires.pop(key, None)
+    entry = _mem.get(key)
+    try:
+        if entry is None:
+            entry = json.loads((_CACHE_DIR / f"{key}.json").read_text())
+        if entry["is_null"]:
+            cached_at = entry.get("cached_at")
+            if cached_at is None or time.time() - float(cached_at) >= _NEGATIVE_TTL_SECONDS:
+                _mem.pop(key, None)
+                return SENTINEL
+            response = None
         else:
-            return _mem[key]
-
-    local = _read_local(key)
-    if local is not SENTINEL:
-        _mem[key] = local
-        if local is None:
-            _mem_negative_expires[key] = time.time() + _NEGATIVE_TTL_SECONDS
-    return local
+            response = entry["response"]
+    except FileNotFoundError:
+        return SENTINEL
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        logger.warning("gto_cache: local read failed: %s", exc)
+        return SENTINEL
+    _mem[key] = entry
+    return response
 
 
 def put(function: str, params: dict, response: dict | None):
-    """Store a response in memory and durable local storage."""
+    """Store the same sanitized entry in memory and durable local storage."""
     key = _cache_key(function, params)
-    sanitized = _sanitize_json(response) if response is not None else None
-    _mem[key] = sanitized
-    if sanitized is None:
-        _mem_negative_expires[key] = time.time() + _NEGATIVE_TTL_SECONDS
-    else:
-        _mem_negative_expires.pop(key, None)
-    _write_local(key, sanitized)
+    entry = ({"is_null": True, "cached_at": time.time()} if response is None else
+             {"is_null": False, "response": _sanitize_json(response)})
+    _mem[key] = entry
+    _write_local(key, entry)
 
 
 def entry_count() -> int:

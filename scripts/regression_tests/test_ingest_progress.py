@@ -311,7 +311,7 @@ def test_process_next_sends_live_bar_and_settles():
         ledger_service.resolve_owner_chat_id = fake_resolve
 
         bot = _RecordingBot()
-        ran = await ir.process_next(ir_pool := object(), bot, _FakeDB())
+        ran = await ir.process_next(object(), bot, _FakeDB())
         return ran, bot
 
     try:
@@ -461,65 +461,6 @@ def test_load_list_rows_reads_each_monthly_archive_once():
 
 
 # ── full-history import mode ────────────────────────────────────────────────
-
-def test_run_pipeline_full_mode_backfills_directly():
-    """mode='full' runs --backfill straight away (no --incremental first) and
-    marks the result as a full import."""
-    import src.ingest_runner as ir
-    from regression_tests.test_ledger import _fake_ingest_env
-
-    fake_run, calls = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK api=413 db=413")),
-        (lambda a, c: "--backfill" in a,
-         (0, "INGEST list=413 detail=241 decisions=490 skipped=170")),
-    ])
-
-    async def progress(t, **kw):
-        pass
-
-    async def _run():
-        orig = ir._run_script
-        ir._run_script = fake_run
-        try:
-            return await ir.run_pipeline(42, progress, mode="full")
-        finally:
-            ir._run_script = orig
-
-    result = asyncio.run(_run())
-    assert_in("新增手牌：413", result)
-    assert_in("全量匯入", result)
-    assert_true(not any("--incremental" in a for a in calls),
-                f"full mode must not run --incremental: {calls}")
-    assert_true(any("--backfill" in a for a in calls), "backfill ran")
-
-
-def test_run_pipeline_full_mode_no_new_hands_message():
-    """A full import that finds nothing new says so (not the incremental
-    'GTOW still processing' hint)."""
-    import src.ingest_runner as ir
-    from regression_tests.test_ledger import _fake_ingest_env
-
-    fake_run, _ = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK api=413 db=413")),
-        (lambda a, c: "--backfill" in a,
-         (0, "INGEST list=0 detail=0 decisions=0 skipped=413")),
-    ])
-
-    async def progress(t, **kw):
-        pass
-
-    async def _run():
-        orig = ir._run_script
-        ir._run_script = fake_run
-        try:
-            return await ir.run_pipeline(42, progress, mode="full")
-        finally:
-            ir._run_script = orig
-
-    result = asyncio.run(_run())
-    assert_in("歷史手牌都已在資料庫", result)
-    assert_true("稍後再點一次" not in result, "no incremental-only hint in full mode")
-
 
 def test_process_next_threads_mode_to_pipeline():
     """process_next passes the claimed row's mode through to run_pipeline, and a

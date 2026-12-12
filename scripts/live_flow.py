@@ -374,50 +374,30 @@ def _card_specs_from_street_token(tok: str) -> list[tuple[str, str | None]]:
     return out if 1 <= len(out) <= 3 else []
 
 
-def _street_specs_from_tokens(toks: list[str]) -> list[tuple[str, str | None]]:
-    """A street literal may span tokens ('KsJ 2 rainbow', 'Ks Jc 2d') — join
-    leading card tokens up to 3 cards; a rainbow marker ends the literal.
-    Only a flop (3) or a turn/river card (1) is a valid street literal; a
-    2-card result is a typo/annotation and gives no hint, letting the gate's
-    alignment checks refuse instead of mis-locking."""
-    specs: list[tuple[str, str | None]] = []
-    for tok in toks:
-        if specs and _clean_card_token(tok).lower() == "r":
-            break
-        part = _card_specs_from_street_token(tok)
-        if not part or len(specs) + len(part) > 3:
-            break
-        specs.extend(part)
-        if len(specs) == 3:
-            break
-    return specs if len(specs) in (1, 3) else []
+def _street_tokens(line: str) -> list[str]:
+    tokens = line.split()
+    if tokens and tokens[0].strip(":").lower() in {"flop", "turn", "river"}:
+        return tokens[1:]
+    return tokens
 
 
-def _street_literal_token_count(toks: list[str]) -> int:
-    """Return how many leading tokens belong to the street card literal.
-
-    Like _street_specs_from_tokens, but keeps the token count so action hints
-    can start after the board/card marker.  A following ``rainbow`` / ``r``
-    marker is part of the literal, not an action.
-    """
-    specs: list[tuple[str, str | None]] = []
+def _street_literal(tokens: list[str]) -> tuple[list[tuple[str, str | None]], int]:
+    """Read a flop or single turn/river card, consuming any rainbow marker."""
+    specs = []
     consumed = 0
-    for tok in toks:
-        clean = _clean_card_token(tok).lower()
-        if specs and clean in {"r", "rainbow"}:
-            consumed += 1
-            break
-        part = _card_specs_from_street_token(tok)
+    for token in tokens:
+        part = _card_specs_from_street_token(token)
         if not part or len(specs) + len(part) > 3:
             break
         specs.extend(part)
         consumed += 1
         if len(specs) == 3:
-            # Optional separate "rainbow" marker after a 3-card flop.
-            if consumed < len(toks) and _clean_card_token(toks[consumed]).lower() in {"r", "rainbow"}:
-                consumed += 1
             break
-    return consumed if len(specs) in (1, 3) else 0
+    if len(specs) not in (1, 3):
+        return [], 0
+    if consumed < len(tokens) and _clean_card_token(tokens[consumed]).lower() in {"r", "rainbow"}:
+        consumed += 1
+    return specs, consumed
 
 
 def _action_hint_codes_from_tokens(toks: list[str]) -> list[str]:
@@ -458,11 +438,9 @@ def _action_hint_codes_from_tokens(toks: list[str]) -> list[str]:
 def _extract_street_action_hints(block: str) -> list[list[str]]:
     """Action hints from each raw street line, aligned with street order."""
     hints: list[list[str]] = []
-    for ln in _raw_street_lines(block):
-        toks = re.split(r"\s+", ln.strip())
-        if toks and toks[0].strip(":").lower() in {"flop", "turn", "river"}:
-            toks = toks[1:]
-        n = _street_literal_token_count(toks)
+    for ln in _hand_lines(block)[1:]:
+        toks = _street_tokens(ln)
+        _, n = _street_literal(toks)
         hints.append(_action_hint_codes_from_tokens(toks[n:]) if n else [])
     return hints
 
@@ -524,8 +502,7 @@ def repair_street_actions_from_block(block: str, hand: dict) -> tuple[dict, list
         parsed postflop actors, because those actors may be exactly the corrupt
         LLM output being repaired.
         """
-        lines = [ln.strip() for ln in (block or "").splitlines()
-                 if ln.strip() and not _is_noise(ln)]
+        lines = _hand_lines(block)
         if lines:
             toks = re.split(r"\s+", lines[0])
             hero_pos = repaired.get("hero_position")
@@ -582,7 +559,7 @@ def _extract_literal_hints(block: str) -> tuple[str | None, list[list[tuple[str,
     but the note's card tokens are treated as source-of-truth for ranks/exact
     suits.  This prevents legal-but-wrong LLM drift such as Q93 -> J93.
     """
-    lines = [ln.strip() for ln in block.splitlines() if ln.strip() and not _is_noise(ln)]
+    lines = _hand_lines(block)
     if not lines:
         return None, []
 
@@ -611,42 +588,15 @@ def _extract_literal_hints(block: str) -> tuple[str | None, list[list[tuple[str,
 
     streets: list[list[tuple[str, str | None]]] = []
     for ln in lines[1:]:
-        toks = re.split(r"\s+", ln)
-        if toks and toks[0].strip(":").lower() in {"flop", "turn", "river"}:
-            toks = toks[1:]
-        specs = _street_specs_from_tokens(toks)
+        specs, _ = _street_literal(_street_tokens(ln))
         if specs:
             streets.append(specs)
     return hero_hand, streets
 
 
-def _raw_street_lines(block: str) -> list[str]:
-    """Street lines from the raw note (non-noise lines after the header)."""
-    lines = [ln.strip() for ln in block.splitlines() if ln.strip() and not _is_noise(ln)]
-    return lines[1:] if len(lines) > 1 else []
-
-
-def _street_alignment_retry_hint(block: str, reasons: list[str]) -> str:
-    """User-note-aware retry instruction when the model drops/merges a street."""
-    _hero, street_hints = _extract_literal_hints(block)
-    raw_streets = _raw_street_lines(block)
-    street_bits = []
-    for idx, (line, specs) in enumerate(zip(raw_streets, street_hints), 1):
-        ranks = "".join(r + (s or "") for r, s in specs)
-        street_bits.append(f"{idx}. {ranks}: {line}")
-    listed = "；".join(street_bits) if street_bits else "（無）"
-    return (
-        "上一次解析的街數與原文不一致："
-        f"{'；'.join(reasons)}。原文中每一行牌面都是一條獨立街，"
-        "尤其像「A x x」代表 turn 兩人 check，不能省略、不能跟下一行 river 合併。"
-        f"請輸出剛好 {len(street_hints)} 個 streets，逐行對齊：{listed}。"
-        "如果某一行的對手位置縮寫與 preflop 存活玩家不一致，但底池是 HU，"
-        "請保留該街並把動作歸給唯一對手，不要刪街。"
-    )
-
-
-def _is_street_count_refusal(notes: list[str]) -> bool:
-    return any("條街" in n and "解析出" in n for n in notes)
+def _hand_lines(block: str) -> list[str]:
+    return [line.strip() for line in (block or "").splitlines()
+            if line.strip() and not _is_noise(line)]
 
 
 def _split_cards(s: str) -> list[str]:
@@ -704,7 +654,7 @@ def _literal_change_note(label: str, old: str, fixed: str,
     """
     if old == fixed:
         return None
-    old_specs = _street_specs_from_tokens(re.split(r"\s+", old.strip()))
+    old_specs, _ = _street_literal(old.split())
     fixed_cards = _split_cards(fixed)
     if len(old_specs) != len(fixed_cards) or len(specs) != len(fixed_cards):
         return f"{label} {old or '?'}→{fixed}"
@@ -974,8 +924,7 @@ def preflop_actions_for_pot_from_raw(raw_text: str, hand: dict) -> str | None:
     This deterministic parser keeps those two representations separate and
     also lets existing live ledger rows be backfilled without another LLM call.
     """
-    lines = [ln.strip() for ln in (raw_text or "").splitlines()
-             if ln.strip() and not _is_noise(ln)]
+    lines = _hand_lines(raw_text)
     if not lines:
         return None
     toks = re.split(r"\s+", lines[0])
@@ -1018,7 +967,7 @@ def parse_simple_preflop_block(block: str) -> dict | None:
     preflop-only rows that are already unambiguous enough to grade.
     """
     from hh_parser import POSITION_ORDERS
-    lines = [ln.strip() for ln in block.splitlines() if ln.strip() and not _is_noise(ln)]
+    lines = _hand_lines(block)
     if len(lines) != 1:
         return None
     if _is_narrative_hand(lines[0]):
@@ -1026,7 +975,8 @@ def parse_simple_preflop_block(block: str) -> dict | None:
         # "facing CO open" from Hero's first action. Use lexical replay.
         return None
     toks = re.split(r"\s+", lines[0])
-    pos = _extract_live_metadata(block).get("hero_position")
+    metadata = _extract_live_metadata(block)
+    pos = metadata.get("hero_position")
     start = 0
     hero_idx = next((i for i, t in enumerate(toks) if _clean_word(t) == "hero"), None)
     if pos is None and hero_idx is not None and hero_idx + 1 < len(toks):
@@ -1044,12 +994,12 @@ def parse_simple_preflop_block(block: str) -> dict | None:
         start = 2
     if pos is None and toks and _clean_word(toks[0]) == "icm":
         pos = next((_norm_pos(tok) for tok in toks[1:] if _norm_pos(tok)), None)
-    players = int(_extract_live_metadata(block).get("players_at_table") or 8)
+    players = int(metadata.get("players_at_table") or 8)
     order = POSITION_ORDERS.get(players)
     if not pos or not order or pos not in order:
         return None
     eff = _effective_bb_from_preflop_tokens(toks, hero_idx)
-    hero_hand, _street_hints = _extract_literal_hints(block)
+    hero_hand = metadata.get("hero_hand")
     if not eff or not hero_hand:
         return None
     events = _live_preflop_events(toks, pos, eff)
@@ -1206,8 +1156,7 @@ def _actor_from_source(source: str | None, hero_position: str) -> str | None:
 
 def _extract_live_metadata(block: str) -> dict:
     """Extract metadata literals without requiring a complete action parse."""
-    lines = [line.strip() for line in block.splitlines()
-             if line.strip() and not _is_noise(line)]
+    lines = _hand_lines(block)
     if not lines:
         return {}
     toks = re.split(r"\s+", lines[0])
@@ -1776,7 +1725,7 @@ def replay_live_action_tokens(block: str, tokenized: dict, *,
     for key, value in raw_metadata.items():
         if value is not None:
             data[key] = value
-    hero_hint, _street_hints = _extract_literal_hints(block)
+    hero_hint = raw_metadata.get("hero_hand")
     if fallback:
         for key in ("effective_bb", "hero_position", "hero_hand"):
             if fallback.get(key) is not None:
@@ -1979,8 +1928,7 @@ def _lex_standard_street_actions(tokens: list[str]) -> list[dict] | None:
 
 def _tokenize_standard_live_block(block: str) -> dict | None:
     """Deterministic fast path for the documented live shorthand format."""
-    lines = [line.strip() for line in block.splitlines()
-             if line.strip() and not _is_noise(line)]
+    lines = _hand_lines(block)
     metadata = _extract_live_metadata(block)
     hero = metadata.get("hero_position")
     if not lines or not hero or not metadata.get("hero_hand"):
@@ -1992,8 +1940,8 @@ def _tokenize_standard_live_block(block: str) -> dict | None:
         return None
     streets = []
     for line in lines[1:]:
-        tokens = re.split(r"\s+", line)
-        literal_count = _street_literal_token_count(tokens)
+        tokens = _street_tokens(line)
+        _, literal_count = _street_literal(tokens)
         actions = (_lex_standard_street_actions(tokens[literal_count:])
                    if literal_count else None)
         if actions is None:
@@ -2052,7 +2000,7 @@ def parse_block(block: str, client=None, model: str | None = None,
     if len(raw_blocks) != 1:
         return {"_refused": [
             f"輸入包含 {len(raw_blocks)} 手，必須先分手再解析"]}
-    if not _raw_street_lines(block):
+    if not _hand_lines(block)[1:]:
         # ``live_flow.py`` is also executed directly inside the deployment
         # container. In that CLI shape repo root is importable but ``src`` is
         # not a top-level module directory, so the unqualified import crashed
@@ -2073,7 +2021,7 @@ def parse_block(block: str, client=None, model: str | None = None,
     if extra_hint:
         contents += f"\n\nTokenizer correction: {extra_hint}"
     fallback = parse_simple_preflop_block(block)
-    if fallback and not _raw_street_lines(block):
+    if fallback:
         fallback["_parse_trace"] = [{
             "street": "preflop", "resolution": "raw_deterministic",
         }]
@@ -2090,27 +2038,19 @@ def parse_block(block: str, client=None, model: str | None = None,
     client = client or OpenAI(api_key=os.environ["OPENAI_API_KEY"])
     for attempt in range(2):
         try:
-            if hasattr(client, "responses"):
-                resp = client.responses.parse(
-                    model=model,
-                    input=[
-                        {"role": "system", "content": LIVE_TOKEN_PROMPT},
-                        {"role": "user", "content": contents},
-                    ],
-                    text_format=LiveTokenizedHand,
-                    reasoning={"effort": reasoning_effort},
-                    max_output_tokens=6000,
-                )
-                if resp.output_parsed is None:
-                    raise ValueError("OpenAI live tokenizer returned no parsed hand")
-                tokenized = resp.output_parsed.model_dump(exclude_none=True)
-            else:
-                # Existing offline tests inject a minimal model transport. It
-                # exercises replay and repair without contacting a provider.
-                resp = client.models.generate_content(
-                    model=model, contents=contents, config=None)
-                tokenized = LiveTokenizedHand.model_validate_json(
-                    resp.text or "").model_dump(exclude_none=True)
+            resp = client.responses.parse(
+                model=model,
+                input=[
+                    {"role": "system", "content": LIVE_TOKEN_PROMPT},
+                    {"role": "user", "content": contents},
+                ],
+                text_format=LiveTokenizedHand,
+                reasoning={"effort": reasoning_effort},
+                max_output_tokens=6000,
+            )
+            if resp.output_parsed is None:
+                raise ValueError("OpenAI live tokenizer returned no parsed hand")
+            tokenized = resp.output_parsed.model_dump(exclude_none=True)
             return _replay_and_lock_live_tokens(
                 block, tokenized, allow_missing_hand=allow_missing_hand)
         except LiveReplayError as exc:
@@ -2119,10 +2059,6 @@ def parse_block(block: str, client=None, model: str | None = None,
             if attempt == 0:
                 time.sleep(1.0)
                 continue
-            # Deterministic fallback is safe only for preflop-only rows.
-            if fallback and not _raw_street_lines(block):
-                fallback["_repairs"] = ["LLM tokenizer 失敗，使用 preflop deterministic parse"]
-                return fallback
             if standard:
                 try:
                     return _replay_and_lock_live_tokens(
@@ -3035,7 +2971,7 @@ def spot_label_zh(dec: dict) -> str:
 # online scan, and manual adds share the same dedupe-aware implementation
 # (§5.2, PR #92 dedup spirit). A re-offending leaf merges into its OPEN row
 # (pending OR prescribed) without re-import inflation.
-from queue_feed import (enqueue, enqueue_live_candidates,
+from queue_feed import (enqueue_live_candidates,
                         remove_source_hand)  # noqa: E402,F401  (shared queue policy)
 
 

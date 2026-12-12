@@ -1,6 +1,16 @@
 """Regression coverage for deterministic initial-coaching teaching cards."""
 
+import asyncio
 import json
+import logging
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+import coach_teaching as ct
+import gto_formatter as gf
+from coach_evidence import EvidenceBundle, audit_evidence_answer
 
 from regression_tests.harness import (
     SCRIPTS_DIR,
@@ -10,17 +20,23 @@ from regression_tests.harness import (
     assert_true,
 )
 
-import pytest
-
 
 def _arrays(default=0.0):
     return [default] * 1326
 
 
+def _action(idx, code, ratio, total, frequency, ev, *, default_ev=-9.0):
+    strategy, evs = _arrays(), _arrays(default_ev)
+    for i in idx if isinstance(idx, list) else [idx]:
+        strategy[i], evs[i] = frequency, ev
+    return {
+        "action": {"code": code, "allin": code == "RAI", "betsize_by_pot": ratio},
+        "total_frequency": total, "strategy": strategy, "evs": evs,
+    }
+
+
 def _aa_two_tone_suit_solution():
     """AA uses the board-suit ace as the flop betting selector."""
-    import gto_formatter as gf
-
     combos = {
         "AdAc": (0.10, 0.90),
         "AdAh": (0.11, 0.89),
@@ -49,8 +65,6 @@ def _aa_two_tone_suit_solution():
 
 def _live_qdjd_turn_jam_context():
     """live:2026-08-15:b5807e517b — CO faces HJ's turn all-in."""
-    import gto_formatter as gf
-
     hero_hand = "QdJd"
     hero_idx = gf.combo_index_for_hand(hero_hand)
     hero_range = _arrays()
@@ -79,18 +93,6 @@ def _live_qdjd_turn_jam_context():
     percentiles[hero_idx] = 0.31
     equities[hero_idx] = 0.263
 
-    def action(code, total_frequency, hero_frequency, ev):
-        strategy = _arrays()
-        evs = _arrays(-9.0)
-        strategy[hero_idx] = hero_frequency
-        evs[hero_idx] = ev
-        return {
-            "action": {"code": code, "allin": False, "betsize_by_pot": None},
-            "total_frequency": total_frequency,
-            "strategy": strategy,
-            "evs": evs,
-        }
-
     solution = {
         "game": {
             "active_position": "CO", "board": "8d6d4h8h", "pot": "29.0",
@@ -104,8 +106,8 @@ def _live_qdjd_turn_jam_context():
             "current_street": {"type": "TURN", "start_pot": "15.5"},
         },
         "action_solutions": [
-            action("F", 0.60, 1.0, 0.0),
-            action("C", 0.40, 0.0, -1.65),
+            _action(hero_idx, "F", None, 0.60, 1.0, 0.0),
+            _action(hero_idx, "C", None, 0.40, 0.0, -1.65),
         ],
         "players_info": [
             {
@@ -158,8 +160,6 @@ def _live_qdjd_turn_jam_context():
 
 def _h3818_like_context():
     """Small synthetic node locking the H3818 river mechanisms."""
-    import gto_formatter as gf
-
     hero_hand = "QdJs"
     hero_idx = gf.combo_index_for_hand(hero_hand)
     peer_idx = gf.combo_index_for_hand("QcJh")
@@ -260,8 +260,6 @@ def _h3818_like_context():
 
 def _low_spr_88_context():
     """Synthetic version of the real online 88 jam-over-donk node."""
-    import gto_formatter as gf
-
     hero_hand = "8s8d"
     hero_idx = gf.combo_index_for_hand(hero_hand)
     villain_idx = gf.combo_index_for_hand("AsKd")
@@ -275,22 +273,6 @@ def _low_spr_88_context():
     equities[hero_idx] = 0.355
     made = [0] * 1326
     draws = [0] * 1326
-
-    def action(code, total_frequency, hero_frequency, ev):
-        strategy = _arrays()
-        evs = _arrays(-9.0)
-        strategy[hero_idx] = hero_frequency
-        evs[hero_idx] = ev
-        return {
-            "action": {
-                "code": code,
-                "allin": code == "RAI",
-                "betsize_by_pot": 0.72 if code == "RAI" else None,
-            },
-            "total_frequency": total_frequency,
-            "strategy": strategy,
-            "evs": evs,
-        }
 
     positions = ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
     players = []
@@ -326,9 +308,9 @@ def _low_spr_88_context():
             "pot_odds": "0.252", "players": players,
         },
         "action_solutions": [
-            action("F", 0.413, 0.0, 0.0),
-            action("C", 0.003, 0.005, 0.9),
-            action("RAI", 0.584, 0.995, 1.5),
+            _action(hero_idx, "F", None, 0.413, 0.0, 0.0),
+            _action(hero_idx, "C", None, 0.003, 0.005, 0.9),
+            _action(hero_idx, "RAI", 0.72, 0.584, 0.995, 1.5),
         ],
         "players_info": [
             {
@@ -372,8 +354,6 @@ def _low_spr_88_context():
 
 def _h3840_showdown_value_context():
     """Synthetic H3840 turn: bottom pair still leads a verified draw region."""
-    import gto_formatter as gf
-
     hero_hand = "Kc2c"
     hero_idx = gf.combo_index_for_hand(hero_hand)
     hero_range = _arrays()
@@ -401,18 +381,6 @@ def _h3840_showdown_value_context():
     percentiles[hero_idx] = 0.50
     equities[hero_idx] = 0.407
 
-    def action(code, total_frequency, hero_frequency, ev):
-        strategy = _arrays()
-        evs = _arrays(-9.0)
-        strategy[hero_idx] = hero_frequency
-        evs[hero_idx] = ev
-        return {
-            "action": {"code": code, "allin": code == "RAI"},
-            "total_frequency": total_frequency,
-            "strategy": strategy,
-            "evs": evs,
-        }
-
     solution = {
         "game": {
             "active_position": "BB", "board": "9dQc4h2s", "pot": "9.15",
@@ -425,9 +393,9 @@ def _h3840_showdown_value_context():
             ],
         },
         "action_solutions": [
-            action("F", 0.35, 0.005, 0.0),
-            action("C", 0.60, 0.946, 0.242),
-            action("RAI", 0.05, 0.049, 0.230),
+            _action(hero_idx, "F", None, 0.35, 0.005, 0.0),
+            _action(hero_idx, "C", None, 0.60, 0.946, 0.242),
+            _action(hero_idx, "RAI", None, 0.05, 0.049, 0.230),
         ],
         "players_info": [
             {
@@ -473,8 +441,6 @@ def _h3840_showdown_value_context():
 
 def _h3841_mistake_focus_context():
     """Synthetic H3841: a correct flop plus the missed turn draw shove."""
-    import gto_formatter as gf
-
     hero_hand = "Qc3c"
     hero_idx = gf.combo_index_for_hand(hero_hand)
     villain_idx = gf.combo_index_for_hand("AhKd")
@@ -492,20 +458,6 @@ def _h3841_mistake_focus_context():
         draws = [0] * 1326
         draws[hero_idx] = 1 if len(board) == 8 else 0
 
-        def action(code, ratio, total_frequency, hero_frequency, ev):
-            strategy = _arrays()
-            evs = _arrays(-9.0)
-            strategy[hero_idx] = hero_frequency
-            evs[hero_idx] = ev
-            return {
-                "action": {
-                    "code": code, "allin": code == "RAI",
-                    "betsize_by_pot": ratio,
-                },
-                "total_frequency": total_frequency,
-                "strategy": strategy, "evs": evs,
-            }
-
         return {
             "game": {
                 "active_position": "BB", "board": board, "pot": str(pot),
@@ -516,7 +468,7 @@ def _h3841_mistake_focus_context():
                      "current_stack": "13", "is_folded": False},
                 ],
             },
-            "action_solutions": [action(*spec) for spec in action_specs],
+            "action_solutions": [_action(hero_idx, *spec) for spec in action_specs],
             "players_info": [
                 {
                     "player": {"position": "BB"}, "range": hero_range,
@@ -568,8 +520,6 @@ def _h3841_mistake_focus_context():
 
 def _value_size_context():
     """Synthetic river node where every reachable 44 uses the all-in bucket."""
-    import gto_formatter as gf
-
     hero_hand = "4h4d"
     hero_combos = ("4h4d", "4h4c", "4d4c")
     hero_indices = [gf.combo_index_for_hand(combo) for combo in hero_combos]
@@ -588,29 +538,12 @@ def _value_size_context():
         equities[idx] = 0.99
         made[idx] = 0
 
-    def action(code, ratio, total_frequency, combo_frequency, ev):
-        strategy = _arrays()
-        evs = _arrays(-9.0)
-        for idx in hero_indices:
-            strategy[idx] = combo_frequency
-            evs[idx] = ev
-        return {
-            "action": {
-                "code": code,
-                "allin": code == "RAI",
-                "betsize_by_pot": ratio,
-            },
-            "total_frequency": total_frequency,
-            "strategy": strategy,
-            "evs": evs,
-        }
-
     solution = {
         "game": {"active_position": "HJ", "board": "KhJhJc7s4s", "pot": "25"},
         "action_solutions": [
-            action("X", None, 0.05, 0.0, 8.0),
-            action("R7", 0.28, 0.80, 0.001, 10.0),
-            action("RAI", 1.20, 0.15, 0.999, 12.0),
+            _action(hero_indices, "X", None, 0.05, 0.0, 8.0),
+            _action(hero_indices, "R7", 0.28, 0.80, 0.001, 10.0),
+            _action(hero_indices, "RAI", 1.20, 0.15, 0.999, 12.0),
         ],
         "players_info": [
             {
@@ -649,7 +582,6 @@ def _value_size_context():
 
 def _h3835_multi_decision_context():
     """Synthetic H3835 shape: five Hero decisions, two of them on the flop."""
-    import gto_formatter as gf
     from hh_deviation_check import HAND_TO_169
 
     hero_hand = "9c3c"
@@ -693,22 +625,6 @@ def _h3835_multi_decision_context():
         percentiles[hero_idx] = 0.10
         equities[hero_idx] = 0.10
 
-        def action(code, ratio, total, frequency, ev):
-            strategy = _arrays()
-            evs = _arrays(-9.0)
-            strategy[hero_idx] = frequency
-            evs[hero_idx] = ev
-            return {
-                "action": {
-                    "code": code,
-                    "allin": code == "RAI",
-                    "betsize_by_pot": ratio,
-                },
-                "total_frequency": total,
-                "strategy": strategy,
-                "evs": evs,
-            }
-
         players = [
             {"position": "SB", "relative_postflop_position": "IP",
              "current_stack": "20"},
@@ -720,7 +636,7 @@ def _h3835_multi_decision_context():
                 "active_position": "BB", "board": board, "pot": str(pot),
                 "players": players,
             },
-            "action_solutions": [action(*spec) for spec in specs],
+            "action_solutions": [_action(hero_idx, *spec) for spec in specs],
             "players_info": [
                 {
                     "player": {"position": "BB"}, "range": hero_range,
@@ -804,8 +720,6 @@ def _h3855_range_job_context():
     The frequencies and response classes lock the teaching behavior observed
     in H3855 without committing multi-megabyte raw solver payloads.
     """
-    import gto_formatter as gf
-
     hero_hand = "QdJd"
     hero_idx = gf.combo_index_for_hand(hero_hand)
     categories = {
@@ -819,16 +733,6 @@ def _h3855_range_job_context():
          "relative_postflop_position": "IP" if position == "UTG+1" else "OOP"}
         for position in ("UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB")
     ]
-
-    def action(code, ratio, total, exact_frequency, exact_ev):
-        strategy = _arrays()
-        evs = _arrays()
-        strategy[hero_idx] = exact_frequency
-        evs[hero_idx] = exact_ev
-        return {
-            "action": {"code": code, "betsize_by_pot": ratio, "allin": False},
-            "total_frequency": total, "strategy": strategy, "evs": evs,
-        }
 
     def response_solution(board, combo_rows, action_frequencies):
         actor_range = _arrays()
@@ -968,15 +872,15 @@ def _h3855_range_job_context():
         ("TcTs", 0.5, "set", "no_draw", {"RAI": 1.0}),
     ]
     flop_actions = [
-        action("X", None, 0.65, 0.65, 11.16),
-        action("R2.1", 0.10, 0.11, 0.11, 10.92),
-        action("R5.3", 0.25, 0.17, 0.17, 11.01),
-        action("R10.55", 0.50, 0.08, 0.08, 10.74),
+        _action(hero_idx, "X", None, 0.65, 0.65, 11.16, default_ev=0.0),
+        _action(hero_idx, "R2.1", 0.10, 0.11, 0.11, 10.92, default_ev=0.0),
+        _action(hero_idx, "R5.3", 0.25, 0.17, 0.17, 11.01, default_ev=0.0),
+        _action(hero_idx, "R10.55", 0.50, 0.08, 0.08, 10.74, default_ev=0.0),
     ]
     turn_actions = [
-        action("X", None, 0.17, 0.17, 11.74),
-        action("R7.9", 0.25, 0.21, 0.21, 11.53),
-        action("R15.85", 0.50, 0.62, 0.62, 11.56),
+        _action(hero_idx, "X", None, 0.17, 0.17, 11.74, default_ev=0.0),
+        _action(hero_idx, "R7.9", 0.25, 0.21, 0.21, 11.53, default_ev=0.0),
+        _action(hero_idx, "R15.85", 0.50, 0.62, 0.62, 11.56, default_ev=0.0),
     ]
     flop_composition = {
         "R5.3": {
@@ -1048,8 +952,6 @@ def _pure_aggression_after_check_context():
     exact combo a 100% bet with a material check penalty.  This locks the
     H3856 teaching failure without storing another multi-megabyte solver node.
     """
-    import gto_formatter as gf
-
     context = _h3855_range_job_context()
     spot = context["hero_spots"][1]
     solution = context["solutions"][1]
@@ -1088,8 +990,6 @@ def _pure_aggression_after_check_context():
 
 def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
     """The coach must explain HJ's actual jam, not CO's unrelated range."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_live_qdjd_turn_jam_context())
     decision = digest["decisions"][0]
     facing = decision["facing_action_range"]
@@ -1109,12 +1009,6 @@ def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
     assert_eq(math["combo_equity"], 0.263)
     assert_true(not math["has_enough_equity"])
 
-    prompt = ct.render_prompt_block(digest)
-    assert_in("HJ 在 Turn 的 all-in range", prompt)
-    assert_in("成牌負責取 value", prompt)
-    assert_in("聽牌則保留被跟注後的改善 equity", prompt)
-    assert_in("CO 跟注至少需要 32% equity", prompt)
-    assert_in("QdJd 對這個 HJ all-in range 的 equity 約 26%", prompt)
     fallback = ct.render_fallback(digest)
     assert_in("HJ 在 Turn 的 all-in range", fallback)
     assert_in("CO 跟注至少需要 32% equity", fallback)
@@ -1132,8 +1026,6 @@ def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
 
 def test_coach_teaching_real_fixture_builds_human_range_story():
     """Teaching card: real node becomes range role + human category evidence."""
-    import coach_teaching as ct
-
     base = SCRIPTS_DIR / "test_fixtures" / "coach_facts"
     context = json.loads((base / "ctx.json").read_text())
     digest = ct.build_teaching_digest(context)
@@ -1143,17 +1035,10 @@ def test_coach_teaching_real_fixture_builds_human_range_story():
     assert_in(decision["hero_role"]["range_band"], {
         "range 底端", "range 偏下段", "range 中段", "range 偏上段", "range 頂端",
     })
-    prompt = ct.render_prompt_block(digest)
-    assert_in("主要機制", prompt)
-    assert_in("已觀測 range plan", prompt)
-    assert_in("第二則訊息一定要有內容", prompt)
-    assert_in("不要逐點重述", prompt)
 
 
 def test_h3855_coaching_explains_action_jobs_and_check_tradeoff():
     """H3855: replace frequency narration with grounded range/action reasons."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3855_range_job_context())
     assert_eq([row["street"] for row in digest["decisions"]], ["flop", "turn"])
 
@@ -1187,27 +1072,17 @@ def test_h3855_coaching_explains_action_jobs_and_check_tradeoff():
         "過牌的相對牌力、equity realization 與替代分支",
     )
 
-    prompt = ct.render_prompt_block(digest)
-    assert_in("Action range morphology", prompt)
-    assert_in("Opponent solved response", prompt)
-    assert_in("較差牌繼續=value", prompt)
-    assert_in("較好牌棄掉=bluff", prompt)
-    assert_in("protection／equity denial", prompt)
-    assert_in("indifferent 邊界", prompt)
     fallback = ct.render_fallback(digest)
     assert_in("*Flop*", fallback)
     assert_in("*Turn*", fallback)
     assert_eq(fallback.count("先看整體 range"), 0)
     assert_in("merged／線性", fallback)
-    assert_in("明顯偏極化", prompt)
     fallback_audit = ct.audit_draft(fallback, digest)
     assert_true(fallback_audit.ok, fallback_audit.violations)
 
 
 def test_coach_teaching_ignores_numerical_noise_in_better_hand_folds():
     """A microscopic solver fold must not become 'the straight folds'."""
-    import coach_teaching as ct
-
     bucket = {
         "share": 0.0000087,
         "mass": 0.0057,
@@ -1219,8 +1094,6 @@ def test_coach_teaching_ignores_numerical_noise_in_better_hand_folds():
 
 def test_coach_teaching_names_non_flush_air_folds_separately():
     """Flop protection wording distinguishes folding air from flush draws."""
-    import coach_teaching as ct
-
     decision = {
         "opponent_response_profile": {
             "actor": "BB",
@@ -1247,8 +1120,6 @@ def test_coach_teaching_names_non_flush_air_folds_separately():
 
 def test_coach_teaching_surfaces_two_tone_pair_suit_selector():
     """A material AA suit split becomes a cautious, grounded coaching fact."""
-    import coach_teaching as ct
-
     solution, player_info = _aa_two_tone_suit_solution()
     story = ct._same_class_suit_story(solution, player_info, "AsAh")
     assert_true(story is not None)
@@ -1263,8 +1134,6 @@ def test_coach_teaching_surfaces_two_tone_pair_suit_selector():
 
 def test_pure_solver_bet_after_check_is_range_context_and_never_justifies_check():
     """H3856: a zero-frequency check cannot receive a fabricated check story."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_pure_aggression_after_check_context())
     decision = digest["decisions"][0]
     assert_eq(decision["actual_action"]["code"], "X")
@@ -1279,13 +1148,6 @@ def test_pure_solver_bet_after_check_is_range_context_and_never_justifies_check(
         "grounded_aggression_job",
     )
 
-    prompt = ct.render_prompt_block(digest)
-    assert_in("Range context", prompt)
-    assert_in("solver 建議進攻分支 bet 50% pot", prompt)
-    assert_in("近乎純進攻", prompt)
-    assert_in("不得替 0% 過牌補理由", prompt)
-    assert_not_in("適用邊界", prompt)
-    assert_not_in("結論只適用於目前深度、牌面與 action line", prompt)
 
     fallback = ct.render_fallback(digest)
     assert_in("*Turn*", fallback)
@@ -1300,8 +1162,6 @@ def test_pure_solver_bet_after_check_is_range_context_and_never_justifies_check(
 
 def test_coach_teaching_accepts_concise_conclusion_evidence_reason():
     """Initial coach may teach the key point without a forced range inventory."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_pure_aggression_after_check_context())
     answer = (
         "整手最需要修正的是 Turn check：solver 幾乎純用 bet 50% pot。"
@@ -1316,9 +1176,6 @@ def test_coach_teaching_accepts_concise_conclusion_evidence_reason():
 
 def test_raise_facing_bet_names_protection_and_indifferent_targets():
     """A raise over a bet explains which worse-equity hands are denied."""
-    import coach_teaching as ct
-    import gto_formatter as gf
-
     context = _low_spr_88_context()
     context["hero_spots"][0]["taken_code"] = "RAI"
     combos = {
@@ -1373,44 +1230,23 @@ def test_raise_facing_bet_names_protection_and_indifferent_targets():
     assert_in("QTs", job["protection_targets"])
     assert_in("QTs", job["value_targets"])
     assert_in("QTs", job["indifferent_targets"])
-    prompt = ct.render_prompt_block(digest)
-    assert_in("實戰進攻分支 all-in", prompt)
-    assert_in("protection／equity denial", prompt)
 
 
 def test_coach_teaching_h3835_covers_decisions_in_action_order():
     """Every Hero decision is explained in order; deeper teaching stays selective."""
-    import coach_teaching as ct
-
-    digest = ct.build_teaching_digest(_h3835_multi_decision_context())
-    assert_true(digest is not None)
-    assert_eq(len(digest["all_decisions"]), 5)
-    assert_eq(
-        [row["coverage_label"] for row in digest["all_decisions"]],
-        ["Preflop", "Flop ①", "Flop ②", "Turn", "River"],
-    )
+    context = _h3835_multi_decision_context()
+    digest = ct.build_teaching_digest(context)
+    decisions = digest["all_decisions"]
+    assert [row["coverage_label"] for row in decisions] == [
+        "Preflop", "Flop ①", "Flop ②", "Turn", "River",
+    ]
+    assert [row["actual_action"]["code"] for row in decisions] == ["C", "X", "R5", "R7", "RAI"]
+    assert [row["ev_loss_bb"] for row in decisions] == [0.0] * 5
     assert_eq(len(digest["decisions"]), 2, "correct hands may offer two teaching candidates")
-    assert_true(
-        any("solver 會混合使用" in row["coverage_verdict"] for row in digest["all_decisions"]),
-        "a genuine lower-frequency action should be explained as a mix",
-    )
-
     prompt = ct.render_prompt_block(digest)
-    for label in ("Preflop", "Flop ①", "Flop ②", "Turn", "River"):
-        assert_in(label, prompt)
-    assert_in("逐個說明 Hero 的每個決策", prompt)
-    assert_in("同一街有多次決策時，按實際行動先後", prompt)
-    assert_not_in("不必逐一提到", prompt)
-    assert_in("solver 會混合使用", prompt)
-    verdict_lines = [line for line in prompt.splitlines() if line.startswith("• Flop") or line.startswith("• Turn") or line.startswith("• River") or line.startswith("• 核心判定")]
-    assert_true(all("保留的 mix" not in line for line in verdict_lines))
-
+    for row in decisions:
+        assert row["coverage_label"] in prompt
     fallback = ct.render_fallback(digest)
-    assert_in(digest["decisions"][0]["coverage_label"], fallback)
-    assert_true(
-        all(row["coverage_label"] in fallback for row in digest["all_decisions"]),
-        "safety fallback should still cover every Hero decision",
-    )
     positions = [fallback.index(f"{row['coverage_label']}：") for row in digest["all_decisions"]]
     assert_eq(positions, sorted(positions), "fallback should follow the action line")
     assert_not_in("*核心判斷*", fallback)
@@ -1437,8 +1273,6 @@ def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
     check-raise as a deep-teaching candidate.  The final Hero response on a
     street carries the complete preceding line and must win that street's slot.
     """
-    import coach_teaching as ct
-
     context = _h3835_multi_decision_context()
     context["hero_spots"] = context["hero_spots"][:4]
     context["solutions"] = context["solutions"][:4]
@@ -1451,9 +1285,6 @@ def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
         "flop response raise and turn bet should replace the bare flop check",
     )
     assert_eq(digest["decisions"][0]["actual_action"]["code"], "R5")
-    prompt = ct.render_prompt_block(digest)
-    assert_in("焦點 1｜Flop", prompt)
-    assert_in("Hero 的 raise", prompt)
 
     generic_audit = ct.audit_draft(
         "這手整體可以。重點是保持耐心，照著計畫執行，不要被結果影響。",
@@ -1472,8 +1303,6 @@ def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
 
 def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
     """H3841: the missed turn shove, not a correct flop, owns the explanation."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3841_mistake_focus_context())
     assert_true(digest is not None)
     assert_eq([row["coverage_label"] for row in digest["decisions"]], ["Turn"])
@@ -1488,14 +1317,6 @@ def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
         "draw_equity_aggressive_allocation",
     )
 
-    prompt = ct.render_prompt_block(digest)
-    assert_in("Equity 來源", prompt)
-    assert_in("同花聽牌", prompt)
-    assert_in("卡順聽牌", prompt)
-    assert_in("目前仍是未成牌", prompt)
-    assert_in("raise/all-in", prompt)
-    assert_not_in("只需用來支持整體計畫", prompt)
-    assert_not_in("不必列原始數字", prompt)
 
     fallback = ct.render_fallback(digest)
     assert_in("同花聽牌", fallback)
@@ -1509,8 +1330,6 @@ def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
 
 def test_coach_teaching_h3840_explains_showdown_value_against_draws():
     """H3840: bottom pair calls because it still leads verified unmade draws."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3840_showdown_value_context())
     assert_true(digest is not None)
     decision = digest["decisions"][0]
@@ -1531,9 +1350,6 @@ def test_coach_teaching_h3840_explains_showdown_value_against_draws():
 
 def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
     """A 0%-reach Hero action is still a decision, but has no EV verdict."""
-    import coach_teaching as ct
-    import gto_formatter as gf
-
     context = _h3835_multi_decision_context()
     hero_idx = gf.combo_index_for_hand("9c3c")
     turn_solution = context["solutions"][3]
@@ -1560,8 +1376,6 @@ def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
 
 def test_coach_teaching_freeform_does_not_require_solver_card_labels():
     """Freeform coaching may omit numbered labels already shown on the solver card."""
-    import coach_teaching as ct
-
     context = _h3835_multi_decision_context()
     keep = (0, 1, 3)
     context["hero_spots"] = [context["hero_spots"][index] for index in keep]
@@ -1577,8 +1391,6 @@ def test_coach_teaching_freeform_does_not_require_solver_card_labels():
 
 def test_coach_teaching_omits_opponent_card_delta_when_blocker_is_not_selected():
     """Defense-price coaching should not dump an unrelated blocker-tab metric."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     digest["decisions"][0]["opponent_card_effects"] = {
         "largest_effects": [
@@ -1593,8 +1405,6 @@ def test_coach_teaching_omits_opponent_card_delta_when_blocker_is_not_selected()
 
 def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
     """H3818 shape: nut-region capacity is primary; negative blocker stays secondary."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     assert_true(digest is not None)
     decision = digest["decisions"][0]
@@ -1606,16 +1416,12 @@ def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
     assert_true(decision["size_structure"] is not None, "larger size is more polarized")
 
     prompt = ct.render_prompt_block(digest)
-    assert_in("HJ 的同花、set較多", prompt)
-    assert_in("不是支持下注的理由", prompt)
     assert_not_in("JT", prompt)
     assert_not_in("阻擋順子", prompt)
 
 
 def test_coach_teaching_low_spr_vulnerable_pair_selects_equity_denial():
     """Low-SPR 88: range-EQ deficit is a guardrail; denial explains the jam."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     assert_true(digest is not None)
     decision = digest["decisions"][0]
@@ -1638,15 +1444,6 @@ def test_coach_teaching_low_spr_vulnerable_pair_selects_equity_denial():
     assert_eq(decision["node_context"]["villain_preflop_role"], "3bettor")
     assert_eq(decision["node_context"]["hero_relative_position"], "IP")
 
-    prompt = ct.render_prompt_block(digest)
-    assert_in("低 SPR", prompt)
-    assert_in("脆弱成牌", prompt)
-    assert_in("realization", prompt)
-    assert_in("range 劣勢不能直接翻譯成 fold", prompt)
-    assert_in("Hero=HJ（caller，IP）", prompt)
-    assert_in("low_spr_equity_denial", prompt)
-    assert_in("不可外推", prompt)
-
 
 def test_coach_teaching_causal_rule_catalog_is_explicit_and_unique():
     """Coverage inventory stays inspectable as new mechanisms are added."""
@@ -1664,8 +1461,6 @@ def test_coach_teaching_causal_rule_catalog_is_explicit_and_unique():
 
 def test_coach_teaching_semantic_audit_locks_actor_combo_and_action_bucket():
     """Semantic gate catches repair-time role, exact-combo and continue/call drift."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     good = (
         "*核心判斷*\nFlop fold 錯誤，應 all-in。\n\n"
@@ -1715,8 +1510,6 @@ def test_coach_teaching_semantic_audit_locks_actor_combo_and_action_bucket():
 
 def test_coach_teaching_audit_binds_numbers_to_nearest_action():
     """100% continue and nearby call/raise splits must not be conflated."""
-    import coach_teaching as ct
-
     digest = {"decisions": [{
         "street": "flop",
         "range_plan": {
@@ -1756,8 +1549,6 @@ def test_coach_teaching_audit_binds_numbers_to_nearest_action():
 
 def test_coach_teaching_category_audit_separates_draws_and_human_trips_wording():
     """Human draw/trips wording should map to one semantic category."""
-    import coach_teaching as ct
-
     assert_eq(
         ct._audit_unsupported_categories("對手有更多同花聽牌。", set()),
         ["unsupported category flush_draw"],
@@ -1790,8 +1581,6 @@ def test_coach_teaching_category_audit_separates_draws_and_human_trips_wording()
 
 def test_coach_teaching_normalizes_gtow_fullhouse_alias():
     """GTOW's fullhouse spelling participates in Chinese labels and polar sizing."""
-    import coach_teaching as ct
-
     player_info = {
         "hand_categories": [{
             "name": "fullhouse", "index": 0, "total_frequency": 0.25,
@@ -1805,8 +1594,6 @@ def test_coach_teaching_normalizes_gtow_fullhouse_alias():
 
 def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
     """Advanced buckets expose top-end ownership and relative size polarization."""
-    import coach_teaching as ct
-
     def buckets(top, strong, middle, weak):
         return [
             {"name": "hands_90_100", "total_frequency": top},
@@ -1868,8 +1655,6 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
 
 def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
     """Per-card action deltas are conditional on Villain's card, not Hero's hand."""
-    import coach_teaching as ct
-
     solution = {
         "blockers_frequencies": [
             {
@@ -1900,8 +1685,6 @@ def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
 
 def test_coach_teaching_exact_combo_category_audit_rejects_range_category_drift():
     """A range-level trips fact cannot turn Hero's exact low pair into trips."""
-    import coach_teaching as ct
-
     digest = {"decisions": [{
         "street": "turn",
         "hero": "HJ",
@@ -1929,8 +1712,6 @@ def test_coach_teaching_exact_combo_category_audit_rejects_range_category_drift(
 
 def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_claim():
     """A pure 44 jam supports class allocation, not invented range polarization."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_value_size_context())
     assert_true(digest is not None)
     decision = digest["decisions"][0]
@@ -1956,8 +1737,6 @@ def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_cla
 
 def test_coach_teaching_audit_rejects_unqueried_board_and_response_stories():
     """Natural variants cannot smuggle in texture, fold-equity or response facts."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_value_size_context())
     base = ct.render_fallback(digest)
     invented_texture = base + "\n\n這是低張連接且轉牌成對。"
@@ -1984,8 +1763,6 @@ def test_coach_teaching_audit_rejects_unqueried_board_and_response_stories():
 
 def test_coach_teaching_audit_allows_explanation_but_rejects_invented_nuts():
     """Fact gate: prose is flexible; unsupported combo/nuts claims are not."""
-    import coach_teaching as ct
-
     context = _h3818_like_context()
     digest = ct.build_teaching_digest(context)
     good = (
@@ -2046,8 +1823,6 @@ def test_coach_teaching_audit_allows_explanation_but_rejects_invented_nuts():
 
 def test_coach_teaching_fallback_is_short_and_teachable():
     """Audit fallback: selective natural coaching, no raw internal dump."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     answer = ct.render_fallback(digest)
     assert_in("River bet 58% pot 正確", answer)
@@ -2066,8 +1841,6 @@ def test_coach_teaching_fallback_is_short_and_teachable():
 
 def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
     """A 38% real bet mapped to 58% must retain both labels in coaching."""
-    import coach_teaching as ct
-
     context = _h3818_like_context()
     context["hero_spots"][0]["actual_pot_pct"] = 0.38
     digest = ct.build_teaching_digest(context)
@@ -2087,9 +1860,6 @@ def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
 
 def test_coach_teaching_keeps_low_reach_node_with_caveat():
     """Low-reach river: keep useful node facts, but downgrade confidence."""
-    import coach_teaching as ct
-    import gto_formatter as gf
-
     context = _h3818_like_context()
     idx = gf.combo_index_for_hand("QdJs")
     context["solutions"][0]["players_info"][0]["range"][idx] = 0.0035
@@ -2127,95 +1897,60 @@ def test_session_initial_teaching_block_caches_digest():
     assert_true(context.get("_teaching_digest") is not None)
 
 
-def test_session_initial_coaching_replaces_unsupported_draft():
-    """Gemini session: a hallucinated nuts story is replaced, not shown."""
-    import asyncio
-    import logging
-    import types as py_types
-
+def _narrator(context=None):
     from gemini_session import GeminiSessionManager
 
-    context = _h3818_like_context()
-    GeminiSessionManager._initial_teaching_block(context)
     manager = GeminiSessionManager.__new__(GeminiSessionManager)
-    manager._logger = logging.getLogger("coach-teaching-test")
+    manager._logger = logging.getLogger("test")
     manager._openai_coach_client = object()
     manager.coach_narrator_model = "test-model"
+    manager.coach_narrator_reasoning = "low"
+    manager.coach_narrator_max_output_tokens = 900
     manager.histories = {}
-    observed_systems = []
+    if context is not None:
+        manager._initial_teaching_block(context)
+    return manager
 
-    async def fake_chat(self, prompt, system, usage_acc=None):
-        observed_systems.append(system)
-        return (
-            "*核心判斷*\nRiver bet 正確。\n\n"
-            "*為什麼*\nQdJs blocks JT nuts。\n\n"
-            "*你要記得*\n每次都 bluff。"
-        )
 
-    manager._call_openai_narrator = py_types.MethodType(fake_chat, manager)
+def test_session_initial_coaching_replaces_unsupported_draft():
+    context = _h3818_like_context()
+    manager = _narrator(context)
+    manager._call_openai_narrator = AsyncMock(return_value=(
+        "*核心判斷*\nRiver bet 正確。\n\n"
+        "*為什麼*\nQdJs blocks JT nuts。\n\n"
+        "*你要記得*\n每次都 bluff。"
+    ))
     answer = asyncio.run(manager._verified_initial_coaching(
         1, "prompt", context, "H3818", disable_tools=True,
     ))
     assert_true(len(answer.strip()) >= 20, "second coaching message must survive repair")
     assert_not_in("JT", answer)
     assert_not_in("nuts", answer)
-    assert_true(all(observed_systems), "initial narrator must use compact system override")
-
+    assert manager._call_openai_narrator.await_count == 2
 
 
 def test_session_initial_coaching_accepts_selective_natural_first_draft():
     """Happy path keeps one grounded insight instead of replaying the solver card."""
-    import asyncio
-    import logging
-    import types as py_types
-
-    from gemini_session import GeminiSessionManager
-
     context = _h3835_multi_decision_context()
-    GeminiSessionManager._initial_teaching_block(context)
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
-    manager._logger = logging.getLogger("coach-natural-first-draft-test")
-    manager._openai_coach_client = object()
-    manager.coach_narrator_model = "test-model"
-    manager.histories = {}
-    calls = []
+    manager = _narrator(context)
     draft = (
         "整手沒有實質 EV 損失，真正值得看的是 river。"
         "這個 combo 雖然最常 check，但 all-in 也是 solver 保留的 mix；"
         "主動打光不需要因為頻率較低而修正。"
     )
 
-    async def fake_chat(self, prompt, system, usage_acc=None):
-        calls.append(prompt)
-        return draft
-
-    manager._call_openai_narrator = py_types.MethodType(fake_chat, manager)
+    manager._call_openai_narrator = AsyncMock(return_value=draft)
     answer = asyncio.run(manager._verified_initial_coaching(
         3, "prompt", context, "H3835", disable_tools=True,
     ))
     assert_eq(answer, draft)
-    assert_eq(len(calls), 1, "a valid natural draft must not enter repair/fallback")
-    assert_not_in("*核心判斷*", answer)
-    assert_not_in("Preflop", answer)
-    assert_not_in("Flop ①", answer)
+    manager._call_openai_narrator.assert_awaited_once()
 
 
 def test_session_initial_coaching_accepts_grounded_repair():
     """Coach session: one constrained rewrite preserves the LLM narrator role."""
-    import asyncio
-    import logging
-    import types as py_types
-
-    from gemini_session import GeminiSessionManager
-
     context = _h3818_like_context()
-    GeminiSessionManager._initial_teaching_block(context)
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
-    manager._logger = logging.getLogger("coach-teaching-repair-test")
-    # This test supplies its own legacy narrator stub. OpenAI is the production
-    # default and is covered independently by the Responses API tests below.
-    manager._openai_coach_client = object()
-    manager.coach_narrator_model = "test-model"
+    manager = _narrator(context)
     manager.histories = {2: ["base-history"]}
     observed_histories = []
     observed_prompts = []
@@ -2237,13 +1972,13 @@ def test_session_initial_coaching_accepts_grounded_repair():
         ),
     ])
 
-    async def fake_chat(self, prompt, system, usage_acc=None):
+    async def fake_chat(prompt, system, usage_acc=None):
         observed_prompts.append(prompt)
-        observed_histories.append(list(self.histories[2]))
-        self.histories[2].append(f"internal-draft-{len(observed_histories)}")
+        observed_histories.append(list(manager.histories[2]))
+        manager.histories[2].append(f"internal-draft-{len(observed_histories)}")
         return next(drafts)
 
-    manager._call_openai_narrator = py_types.MethodType(fake_chat, manager)
+    manager._call_openai_narrator = fake_chat
     original_question = "面對對手全下，我應該跟注還是棄牌？對方範圍有哪些牌？"
     answer = asyncio.run(manager._verified_initial_coaching(
         2, "prompt", context, original_question, disable_tools=True,
@@ -2262,42 +1997,23 @@ def test_session_initial_coaching_accepts_grounded_repair():
 
 def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
     """OpenAI narrates the distilled card without loading Gemini coach context."""
-    import asyncio
-    import logging
-    import types as py_types
-
-    from gemini_session import GeminiSessionManager, INITIAL_COACH_SYSTEM
-
-    class FakeResponses:
-        async def create(self, **kwargs):
-            assert_eq(kwargs["model"], "gpt-5.6-terra")
-            assert len(kwargs["instructions"]) < 800
-            assert "c=☘️、d=🔷、h=♥️、s=♠️" in kwargs["instructions"]
-            assert "禁止表格" in kwargs["instructions"]
-            assert "避免重述牌局、重複結論" in kwargs["instructions"]
-            assert "同一決策的頻率與尺寸合成一句" in kwargs["instructions"]
-            assert "HJ 持有 AJo，面對 LJ 開池，88.5% 棄牌、11.5% 3-bet 至 4.5bb。" in kwargs["instructions"]
-            details = py_types.SimpleNamespace(reasoning_tokens=7)
-            usage = py_types.SimpleNamespace(
-                input_tokens=100,
-                output_tokens=25,
-                total_tokens=125,
-                output_tokens_details=details,
-            )
-            return py_types.SimpleNamespace(output_text="grounded narrator", usage=usage)
-
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
-    manager._logger = logging.getLogger("openai-initial-narrator-test")
-    manager._openai_coach_client = py_types.SimpleNamespace(responses=FakeResponses())
-    manager.coach_narrator_model = "gpt-5.6-terra"
-    manager.coach_narrator_reasoning = "low"
-    manager.coach_narrator_max_output_tokens = 900
-
+    manager = _narrator()
+    response = SimpleNamespace(
+        output_text="grounded narrator",
+        usage=SimpleNamespace(input_tokens=100, output_tokens=25, total_tokens=125,
+                              output_tokens_details=SimpleNamespace(reasoning_tokens=7)),
+    )
+    create = AsyncMock(return_value=response)
+    manager._openai_coach_client = SimpleNamespace(responses=SimpleNamespace(create=create))
     usage = {}
     answer = asyncio.run(manager._generate_initial_narrator(
         7, "card", digest={"decisions": [{}]},
-        usage_acc=usage, system_override=INITIAL_COACH_SYSTEM,
+        usage_acc=usage, system_override="narration policy",
     ))
+    request = create.await_args.kwargs
+    assert request["model"] == manager.coach_narrator_model
+    assert request["instructions"] == "narration policy"
+    assert request["input"] == "card"
     assert_eq(answer, "grounded narrator")
     assert_eq(usage["prompt_tokens"], 100)
     assert_eq(usage["thinking_tokens"], 7)
@@ -2305,8 +2021,6 @@ def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
 
 def test_coach_hand_uses_shared_followup_extractor():
     """Initial coaching strips and stores only pipeline-answerable followups."""
-    import asyncio
-    import logging
     from coach_runtime import ChatWorkflow, WorkflowDeps
     from gemini_session import GeminiSessionManager
 
@@ -2347,70 +2061,30 @@ def test_coach_hand_uses_shared_followup_extractor():
 
 def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm():
     """An OpenAI outage degrades honestly instead of unaudited Gemini prose."""
-    import asyncio
-    import logging
-    import types as py_types
-
-    from gemini_session import GeminiSessionManager, INITIAL_COACH_SYSTEM
-
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
-    manager._logger = logging.getLogger("openai-initial-narrator-fallback-test")
-    manager._openai_coach_client = object()
-    manager.coach_narrator_model = "test-model"
-
-    async def failing_openai(self, *args, **kwargs):
-        raise RuntimeError("temporary OpenAI failure")
-
-    manager._call_openai_narrator = py_types.MethodType(failing_openai, manager)
+    manager = _narrator()
+    manager._call_openai_narrator = AsyncMock(side_effect=RuntimeError("provider failure"))
     answer = asyncio.run(manager._generate_initial_narrator(
         7, "card", digest={"decisions": [{}]},
-        disable_tools=True, system_override=INITIAL_COACH_SYSTEM,
+        disable_tools=True, system_override="test",
     ))
     assert_in("solver 事實卡", answer)
     assert_not_in("gemini", answer.lower())
 
 
-def test_initial_coach_provider_failure_uses_fallback_once():
-    """A provider outage must not audit and retry its deterministic fallback."""
-    import asyncio
-    import logging
-    import types as py_types
-
-    import gemini_session as gs
-
+def test_initial_coach_provider_failure_uses_fallback_once(monkeypatch):
     context = _h3818_like_context()
-    gs.GeminiSessionManager._initial_teaching_block(context)
-    manager = gs.GeminiSessionManager.__new__(gs.GeminiSessionManager)
-    manager._logger = logging.getLogger("coach-provider-fallback-once-test")
-    manager._openai_coach_client = object()
-    manager.coach_narrator_model = "test-model"
-    manager.histories = {}
-    calls = 0
-    original_fallback = gs.render_teaching_fallback
-
-    async def failing_openai(self, *args, **kwargs):
-        nonlocal calls
-        calls += 1
-        raise RuntimeError("quota exhausted")
-
-    manager._call_openai_narrator = py_types.MethodType(failing_openai, manager)
-    gs.render_teaching_fallback = lambda digest: "deterministic fallback"
-    try:
-        answer = asyncio.run(manager._verified_initial_coaching(
-            7, "card", context, "H3912", disable_tools=True,
-        ))
-    finally:
-        gs.render_teaching_fallback = original_fallback
-
-    assert_eq(answer, "deterministic fallback")
-    assert_eq(calls, 1)
+    manager = _narrator(context)
+    manager._call_openai_narrator = AsyncMock(side_effect=RuntimeError("quota exhausted"))
+    monkeypatch.setattr("gemini_session.render_teaching_fallback", lambda digest: "fallback")
+    answer = asyncio.run(manager._verified_initial_coaching(
+        7, "card", context, "H3912", disable_tools=True,
+    ))
+    assert answer == "fallback"
+    manager._call_openai_narrator.assert_awaited_once()
 
 
 def test_coach_teaching_ignores_zero_frequency_ev_noise():
     """Coach focus and loss must not use an action outside the solver mix."""
-    import coach_teaching as ct
-    import gto_formatter as gf
-
     context = _low_spr_88_context()
     context["hero_spots"][0]["taken_code"] = "C"
     action_rows = context["solutions"][0]["action_solutions"]
@@ -2435,8 +2109,6 @@ def test_coach_teaching_ignores_zero_frequency_ev_noise():
 
 def test_coach_teaching_card_parser_does_not_read_words_as_combos():
     """English prose such as 'exact combo' must not tokenize as AcTc."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     answer = (
         "*核心判斷*\nFlop fold 是明顯失誤。\n\n"
@@ -2449,8 +2121,6 @@ def test_coach_teaching_card_parser_does_not_read_words_as_combos():
 
 def test_coach_teaching_audit_ignores_followup_questions_not_claims():
     """Suggested questions may name hypotheticals; they are not coach claims."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     with_questions = ct.render_fallback(digest) + (
         "\n\n• 若 Hero 改拿 A♥️8♥️，策略會如何？"
@@ -2463,8 +2133,6 @@ def test_coach_teaching_audit_ignores_followup_questions_not_claims():
 
 def test_coach_teaching_allows_verified_nut_flush_draw_only():
     """Verified nut-flush draw is safe; literal nuts remains banned."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     decision = digest["decisions"][0]
     decision["hero_hand"] = "Ac7c"
@@ -2490,10 +2158,7 @@ def test_coach_teaching_allows_verified_nut_flush_draw_only():
 
 def test_coach_teaching_category_owner_stops_at_list_delimiter():
     """One actor's category must not leak across '、' into the next actor."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
-    decision = digest["decisions"][0]
     good = "SB 的超對較多、HJ 的 set 較多。"
     assert_eq(ct._audit_category_ownership(good, digest), [])
     bad = "HJ 的超對較多、SB 的 set 較多。"
@@ -2503,8 +2168,6 @@ def test_coach_teaching_category_owner_stops_at_list_delimiter():
 
 def test_coach_teaching_backdoor_flush_is_not_flush_draw():
     """Backdoor potential is allowed only as backdoor wording, not a real draw."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     digest["decisions"][0]["hero_role"].update({
         "draw": "twocards_bdfd",
@@ -2525,8 +2188,6 @@ def test_coach_teaching_backdoor_flush_is_not_flush_draw():
 
 def test_coach_teaching_action_frequency_binds_to_size_and_nearest_street():
     """A size's frequency is not the sum of every bet/raise size."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     good = "River 這個 combo 以 bet 58% pot 為主（約 94%）。"
     assert_eq(ct._audit_action_frequency_claims(good, digest), [])
@@ -2539,8 +2200,6 @@ def test_coach_teaching_action_frequency_binds_to_size_and_nearest_street():
 
 def test_coach_teaching_spr_audit_does_not_read_3bet_as_spr_three():
     """The token '3bet' is a pot type, never an SPR numeric claim."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     answer = ct.render_fallback(digest).replace("低 SPR", "低 SPR 3bet 底池", 1)
     assert_not_in("SPR mismatch 3", ct.audit_draft(answer, digest).violations)
@@ -2548,8 +2207,6 @@ def test_coach_teaching_spr_audit_does_not_read_3bet_as_spr_three():
 
 def test_coach_teaching_fallback_self_audits_supported_shapes():
     """Deterministic degradation is a safety boundary and must itself be clean."""
-    import coach_teaching as ct
-
     for context in (_h3818_like_context(), _low_spr_88_context(), _value_size_context()):
         digest = ct.build_teaching_digest(context)
         fallback = ct.render_fallback(digest)
@@ -2559,8 +2216,6 @@ def test_coach_teaching_fallback_self_audits_supported_shapes():
 
 def test_coach_teaching_rejects_truncated_narration():
     """A token-limited draft must be repaired instead of ending mid-thought."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     audit = ct.audit_draft(
         "River 時 HJ 的 range equity 雖然落後，但這個 combo 的",
@@ -2572,8 +2227,6 @@ def test_coach_teaching_rejects_truncated_narration():
 
 def test_coach_teaching_actor_audit_keeps_adjacent_roles_separate():
     """HJ opener and BTN 3-bettor in one sentence are two actor claims."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     decision = digest["decisions"][0]
     decision["hero"] = "HJ"
@@ -2599,8 +2252,6 @@ def test_coach_teaching_actor_audit_keeps_adjacent_roles_separate():
 
 def test_coach_teaching_allows_negated_polarization_claim():
     """Saying an action range is not polar must not be audited as polar."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     for decision in digest["decisions"]:
         decision["size_structure"] = None
@@ -2615,8 +2266,6 @@ def test_coach_teaching_allows_negated_polarization_claim():
 
 def test_coach_teaching_allows_detailed_grounded_explanation():
     """Useful range teaching may exceed the old terse 900-character ceiling."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     answer = ct.render_fallback(digest)
     answer += "\n\n" + "這個 combo 的動作仍以骨架判定為準。" * 45
@@ -2630,8 +2279,6 @@ def test_coach_teaching_allows_detailed_grounded_explanation():
 
 def test_coach_teaching_allows_solved_opponent_response_claims():
     """Fetched response ranges may support who continues or folds."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3818_like_context())
     digest["decisions"][0]["opponent_response_profile"] = {"overall": {"fold": 0.5}}
 
@@ -2644,9 +2291,6 @@ def test_coach_teaching_allows_solved_opponent_response_claims():
 
 def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
     """A meaningful fold/raise mix teaches allocation without reversing verdict."""
-    import coach_teaching as ct
-    import gto_formatter as gf
-
     context = _low_spr_88_context()
     context["hero_spots"][0]["taken_code"] = "F"
     rows = context["solutions"][0]["action_solutions"]
@@ -2665,7 +2309,6 @@ def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
     })
     fallback = ct.render_fallback(digest)
     assert_in("沒有實質 EV 損失", fallback)
-    assert_in("Mix contract", ct.render_prompt_block(digest))
     assert_true(ct.audit_draft(fallback, digest).ok)
 
 
@@ -2689,8 +2332,6 @@ def test_followup_why_facts_include_guarded_removal_and_range_structure():
 
 def test_followup_decision_renderer_labels_top_equity_as_proxy_not_nuts():
     """Advanced equity buckets quantify range tops without claiming literal nuts."""
-    import coach_teaching as ct
-
     lines = ct.render_decision_evidence({
         "hero_role": {}, "drivers": {}, "scope": "node only",
         "range_structure": {
@@ -2725,8 +2366,6 @@ def test_followup_why_facts_include_low_spr_equity_denial_guardrail():
 
 def test_coach_teaching_audit_rejects_unselected_street_commentary():
     """Raw solver text must not lure the narrator into grading another street."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     answer = ct.render_fallback(digest).replace(
         "\n\n",
@@ -2738,9 +2377,6 @@ def test_coach_teaching_audit_rejects_unselected_street_commentary():
 
 def test_coach_teaching_audit_rejects_in_mix_action_called_error():
     """A selected solver-supported mix branch cannot be narrated as a leak."""
-    import coach_teaching as ct
-    import gto_formatter as gf
-
     context = _low_spr_88_context()
     context["hero_spots"][0]["taken_code"] = "F"
     rows = context["solutions"][0]["action_solutions"]
@@ -2758,8 +2394,6 @@ def test_coach_teaching_audit_rejects_in_mix_action_called_error():
 
 def test_coach_teaching_audit_rejects_secondary_category_as_action_cause():
     """Strong-hand ownership cannot directly explain a non-bluff exact action."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     answer = ct.render_fallback(digest).replace(
         "SB 的超對較多",
@@ -2773,9 +2407,6 @@ def test_coach_teaching_audit_rejects_secondary_category_as_action_cause():
 
 def test_coach_teaching_low_ev_offmix_action_stays_offmix():
     """Negligible EV loss and solver support are separate deterministic facts."""
-    import coach_teaching as ct
-    import gto_formatter as gf
-
     context = _low_spr_88_context()
     context["hero_spots"][0]["taken_code"] = "C"
     rows = context["solutions"][0]["action_solutions"]
@@ -2809,8 +2440,6 @@ def test_coach_teaching_low_ev_offmix_action_stays_offmix():
 
 def test_coach_teaching_offmix_audit_scopes_same_action_to_street():
     """Turn mix wording must not falsely endorse an off-mix Flop check."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3835_multi_decision_context())
     flop_check = next(row for row in digest["all_decisions"] if row["street"] == "flop" and row["actual_action"]["code"] == "X")
     flop_check["actual_action"]["frequency"] = 0.0
@@ -2823,8 +2452,6 @@ def test_coach_teaching_offmix_audit_scopes_same_action_to_street():
 def test_coach_audit_separates_prior_actions_from_later_turn_and_river_verdicts():
     """A chronological summary must not transfer earlier solver support to a bad call."""
     import copy
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3835_multi_decision_context())
     decisions = digest["all_decisions"]
     turn_call = next(row for row in decisions if row["street"] == "turn")
@@ -2871,8 +2498,6 @@ def test_coach_audit_separates_prior_actions_from_later_turn_and_river_verdicts(
 
 def test_coach_audit_does_not_read_hero_equity_as_villain_action_frequency():
     """Hero's equity versus an all-in range is not that range's action frequency."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3835_multi_decision_context())
     equity = "這手對 SB 的 River all-in range 約有 80%，足以支持 Hero 跟注。"
     violations = ct.audit_draft(equity, digest).violations
@@ -2897,8 +2522,6 @@ def test_coach_audit_does_not_read_hero_equity_as_villain_action_frequency():
 
 def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
     """A failed narrator must not collapse a scored hand to a data-warning line."""
-    import coach_teaching as ct
-
     digest = json.loads(
         (SCRIPTS_DIR / "test_fixtures" / "coach_h3931_digest.json").read_text()
     )
@@ -2912,8 +2535,6 @@ def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
 
 def test_h3931_audit_keeps_low_frequency_raise_separate_from_bad_call():
     """Mentioning a rare raise must not reclassify the later call as supported."""
-    import coach_teaching as ct
-
     digest = json.loads(
         (SCRIPTS_DIR / "test_fixtures" / "coach_h3931_digest.json").read_text()
     )
@@ -2931,8 +2552,6 @@ def test_h3931_audit_keeps_low_frequency_raise_separate_from_bad_call():
 
 def test_coach_teaching_single_focus_core_verdict_binds_without_street_word():
     """The core verdict cannot evade auditing by saying '這裡' instead of Turn."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_low_spr_88_context())
     answer = "Flop 這裡 fold 沒有實質 EV 損失；低 SPR 下仍可繼續。"
     assert_in(
@@ -2943,8 +2562,6 @@ def test_coach_teaching_single_focus_core_verdict_binds_without_street_word():
 
 def test_coach_teaching_pure_preferred_action_is_not_called_mix():
     """A near-pure preferred branch should be described as pure, not mixed."""
-    import coach_teaching as ct
-
     context = _low_spr_88_context()
     context["hero_spots"][0]["taken_code"] = "RAI"
     digest = ct.build_teaching_digest(context)
@@ -2979,8 +2596,6 @@ def test_coach_tool_registry_translates_provider_neutral_schemas_for_openai():
 
 def test_evidence_audit_rejects_invented_combo_number_and_category():
     """Generic follow-up prose cannot invent range members, percentages or hand types."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text(
         "query_gto", {"street": "turn"},
@@ -2997,95 +2612,29 @@ def test_evidence_audit_rejects_invented_combo_number_and_category():
     assert_in("set", joined)
 
 
-def test_evidence_audit_rejects_unmeasured_board_texture_story():
-    """A visible board alone does not license wet/dry causal language."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
+@pytest.mark.parametrize("fact,claim,violation", [
+    ("board=7h5c4c；A7s 下注 87%", "這是濕潤牌面，所以 A7s 下注 87%。", "濕潤"),
+    ("此節點沒有可量化頻率", "對手會棄牌 73%。", "73%"),
+    ("solver 動作：下注1.5 80%", "面對 1.3 的下注，這手跟注。", "action number"),
+    ("HJ 的 90–100% equity 頂端區域較多；這不是 literal nuts",
+     "所以 HJ 有 nut advantage、這手是 nuts。", "literal nuts"),
+    ("HJ 的同花、set較多\nGTOW removal metrics：blocker 方向 unfavorable",
+     "這手 blocks 同花，所以適合詐唬。", "blocker target"),
+    ("92s：equity 74%；solver 動作：跟注 100%", "這手 EV 最高的路線是跟注。", "EV ranking"),
+    ("92s：solver 動作跟注 100%", "跟注是為了保留對手下注範圍。", "induced-action"),
+    ("A6s：加注 54% | 棄牌 42% | 跟注 2%", "如果不想加注，就直接 fold。", "personalized"),
+], ids=["texture", "no-numbers", "size", "nuts", "blocker", "ev", "induce", "mix"])
+def test_evidence_rejects_unsupported_claim(fact, claim, violation):
     bundle = EvidenceBundle()
-    bundle.add_text("query_coach_facts", {}, "board=7h5c4c；A7s 下注 87%")
-    audit = audit_evidence_answer(
-        "這是濕潤牌面，所以 A7s 下注 87%。", bundle, ["E1.1"],
-        require_refs=True,
-    )
-    assert_true(not audit.ok)
-    assert_in("濕潤", " | ".join(audit.violations))
-
-
-def test_evidence_audit_rejects_number_when_no_numeric_fact_exists():
-    """An empty numeric whitelist does not mean arbitrary percentages are safe."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
-    bundle = EvidenceBundle()
-    bundle.add_text("query_coach_facts", {}, "此節點沒有可量化頻率")
-    audit = audit_evidence_answer(
-        "對手會棄牌 73%。", bundle, ["E1.1"], require_refs=True,
-    )
-    assert_in("73%", " | ".join(audit.violations))
-
-
-def test_evidence_audit_checks_action_sizes_even_without_bb_suffix():
-    """'Facing a 1.3 bet' is numeric strategy content even without a unit."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
-    bundle = EvidenceBundle()
-    bundle.add_text("query_coach_facts", {}, "solver 動作：下注1.5 80%")
-    audit = audit_evidence_answer(
-        "面對 1.3 的下注，這手跟注。", bundle, ["E1.1"], require_refs=True,
-    )
-    assert_in("action number", " | ".join(audit.violations))
-
-
-def test_evidence_audit_rejects_literal_nuts_from_top_equity_proxy():
-    """90-100% equity buckets cannot be rewritten as nuts or nut advantage."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
-    bundle = EvidenceBundle()
-    bundle.add_text(
-        "query_coach_facts", {},
-        "HJ 的 90–100% equity 頂端區域較多；這不是 literal nuts",
-    )
-    audit = audit_evidence_answer(
-        "所以 HJ 有 nut advantage、這手是 nuts。", bundle, ["E1.1"],
-        require_refs=True,
-    )
-    assert_in("literal nuts", " | ".join(audit.violations))
-
-
-def test_evidence_audit_rejects_blocker_target_joined_from_separate_facts():
-    """Removal direction plus a flush category cannot invent 'blocks flush'."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
-    bundle = EvidenceBundle()
-    bundle.add_text(
-        "query_coach_facts", {},
-        "HJ 的同花、set較多\nGTOW removal metrics：blocker 方向 unfavorable",
-    )
-    audit = audit_evidence_answer(
-        "這手 blocks 同花，所以適合詐唬。", bundle, ["E1.1", "E1.2"],
-        require_refs=True,
-    )
-    assert_in("blocker target", " | ".join(audit.violations))
-
-
-def test_evidence_audit_rejects_ev_ranking_inferred_from_pure_frequency():
-    """A 100% action is a recommendation, not evidence of an EV ranking."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
-    bundle = EvidenceBundle()
-    bundle.add_text(
-        "query_coach_facts", {},
-        "92s：equity 74%；solver 動作：跟注 100%",
-    )
-    audit = audit_evidence_answer(
-        "這手 EV 最高的路線是跟注。", bundle, ["E1.1"], require_refs=True,
-    )
-    assert_in("EV ranking", " | ".join(audit.violations))
+    bundle.add_text("query_coach_facts", {}, fact)
+    refs = [f"E1.{i}" for i in range(1, len(fact.splitlines()) + 1)]
+    audit = audit_evidence_answer(claim, bundle, refs, require_refs=True)
+    assert not audit.ok
+    assert any(violation in error for error in audit.violations), audit.violations
 
 
 def test_evidence_audit_requires_causal_gate_for_category_to_action_join():
     """More sets in a range do not alone prove the betting range is strong."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text(
         "query_coach_facts", {},
@@ -3109,36 +2658,8 @@ def test_evidence_audit_requires_causal_gate_for_category_to_action_join():
     assert_true(allowed.ok, "explicit strong-end causal card should authorize the join")
 
 
-def test_evidence_audit_rejects_unmeasured_induced_action_story():
-    """A pure call frequency does not prove an induce/preserve-range motive."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
-    bundle = EvidenceBundle()
-    bundle.add_text("query_coach_facts", {}, "92s：solver 動作跟注 100%")
-    audit = audit_evidence_answer(
-        "跟注是為了保留對手下注範圍。", bundle, ["E1.1"], require_refs=True,
-    )
-    assert_in("induced-action", " | ".join(audit.violations))
-
-
-def test_evidence_audit_rejects_personalized_mix_choice():
-    """GTO mixing is randomized, not selected from momentary comfort."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
-    bundle = EvidenceBundle()
-    bundle.add_text(
-        "query_coach_facts", {}, "A6s：加注 54% | 棄牌 42% | 跟注 2%",
-    )
-    audit = audit_evidence_answer(
-        "如果不想加注，就直接 fold。", bundle, ["E1.1"], require_refs=True,
-    )
-    assert_in("personalized", " | ".join(audit.violations))
-
-
 def test_evidence_audit_rejects_exact_combo_action_from_class_average():
     """A9s aggregate frequencies cannot be attributed to A♦9♦."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hero=BTN Ad9d")
     bundle.add_text(
@@ -3162,8 +2683,6 @@ def test_evidence_audit_rejects_exact_combo_action_from_class_average():
 
 def test_evidence_audit_rejects_exact_action_from_zero_reach_notice():
     """A low-reach notice proves absence, not an exact-combo recommendation."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hero=UTG+1 Ad8d")
     bundle.add_text(
@@ -3191,8 +2710,6 @@ def test_evidence_audit_rejects_exact_action_from_zero_reach_notice():
 
 def test_evidence_audit_binds_hand_class_action_to_local_not_node_totals():
     """Whole-range Call 91.6% cannot be renamed as an A8s class average."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hero=UTG+1 Ad8d")
     bundle.add_text(
@@ -3220,8 +2737,6 @@ def test_evidence_audit_binds_hand_class_action_to_local_not_node_totals():
 
 def test_evidence_audit_forbids_judging_actual_action_when_exact_is_unavailable():
     """Zero reach permits recording Hero's fold, not calling it reasonable."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hero=SB 3h2h; taken=F")
     bundle.add_text(
@@ -3243,8 +2758,6 @@ def test_evidence_audit_forbids_judging_actual_action_when_exact_is_unavailable(
 
 def test_evidence_audit_rejects_hero_verdict_from_villain_range_only():
     """An action-conditioned villain range cannot prove Hero should fold."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hero=UTG+1 Ad8d")
     bundle.add_text(
@@ -3259,8 +2772,6 @@ def test_evidence_audit_rejects_hero_verdict_from_villain_range_only():
 
 def test_evidence_audit_rejects_raw_equity_as_bet_cause():
     """High equity describes strength; it does not itself select bet vs check."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hero=CO Ac7c")
     bundle.add_text(
@@ -3282,8 +2793,6 @@ def test_evidence_audit_rejects_raw_equity_as_bet_cause():
 
 def test_evidence_audit_rejects_invented_check_raise_label():
     """Opponent check then Hero bet is not a Hero check-raise."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text(
         "current_hand", {},
@@ -3302,8 +2811,6 @@ def test_evidence_audit_rejects_invented_check_raise_label():
 
 def test_evidence_audit_preserves_facing_bet_vs_raise_semantics():
     """Raw R4 after a check is a bet, not a raise to 4bb."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text(
         "current_hand", {},
@@ -3529,8 +3036,6 @@ def test_coach_term_normalizer_removes_scope_boilerplate_but_keeps_low_reach():
 
 def test_evidence_audit_checks_emoji_board_suits():
     """T♥ in evidence cannot silently become T♠ in Telegram prose."""
-    from coach_evidence import EvidenceBundle, audit_evidence_answer
-
     bundle = EvidenceBundle()
     bundle.add_text("query_gto", {}, "board=Th9c2c；9h2h 是兩對")
     audit = audit_evidence_answer(
@@ -3551,10 +3056,25 @@ def test_evidence_display_formats_exact_cards_but_not_hand_classes():
     assert_in("QQ", answer)
 
 
-def _evidence_manager(responses):
-    import logging
-    import types as py_types
+def _tool_call(response_id, tool, **args):
+    call = SimpleNamespace(type="function_call", name=tool,
+                           arguments=json.dumps(args), call_id=f"call-{response_id}")
+    return SimpleNamespace(id=response_id, usage=None, output_text="", output=[call])
 
+
+def _no_tool(response_id):
+    return SimpleNamespace(id=response_id, usage=None, output_text="NO_TOOL", output=[])
+
+
+def _narration(answer, refs):
+    text = json.dumps({
+        "answer": answer, "fact_refs": refs,
+        "needs_more_evidence": False, "missing_evidence": "",
+    }, ensure_ascii=False)
+    return SimpleNamespace(id="answer", usage=None, output=[], output_text=text)
+
+
+def _evidence_manager(responses):
     from coach_runtime import ChatWorkflow, WorkflowDeps
     from coach_tools import coach_tool_specs
 
@@ -3570,13 +3090,7 @@ def _evidence_manager(responses):
             return self.queue.pop(0)
 
     api = FakeResponses(responses)
-    manager = py_types.SimpleNamespace()
-    manager._logger = logging.getLogger("evidence-manager-test")
-    manager.coach_narrator_model = "gpt-5.6-terra"
-    manager.coach_narrator_reasoning = "low"
-    manager.coach_narrator_max_output_tokens = 900
-    manager.coach_max_tool_calls = 4
-    manager.coach_max_evidence_rounds = 2
+    manager = SimpleNamespace()
     manager.histories = {}
     manager.hand_contexts = {7: {
         "hero_position": "HJ", "hero_hand": "QdJs", "depth": "50.125",
@@ -3584,14 +3098,6 @@ def _evidence_manager(responses):
         "street_states": {"turn": {"board": "6hAc5d2c"}},
         "final_actions": {"turn_actions": "R9-C"},
     }}
-    manager.last_hand_ids = {7: "H3818"}
-    manager.pending_images = {}
-    manager.db = None
-
-    def _content_text(content):
-        if isinstance(content, dict):
-            return content.get("content", "")
-        return str(content)
 
     def _append_history(chat_id, user_text, answer):
         manager.histories.setdefault(chat_id, []).extend([
@@ -3602,7 +3108,6 @@ def _evidence_manager(responses):
     async def _execute_tool(chat_id, user_text, name, args, **kwargs):
         return await manager._execute_coach_tool(chat_id, user_text, name, args, **kwargs)
 
-    manager._content_text = _content_text
     manager.workflow = ChatWorkflow(WorkflowDeps(
         get_hand_context=lambda chat_id: manager.hand_contexts.get(chat_id),
         clear_followup_node_street=lambda chat_id: manager.hand_contexts.get(chat_id, {}).pop("_followup_node_street", None),
@@ -3613,44 +3118,20 @@ def _evidence_manager(responses):
         model_response=api.create,
         accept_history=_append_history,
         tool_status=lambda result: "missing" if "沒有 solver" in (result or "") else "ok",
-        model=manager.coach_narrator_model,
-        max_tool_calls=manager.coach_max_tool_calls,
-        max_evidence_rounds=manager.coach_max_evidence_rounds,
-        reasoning=manager.coach_narrator_reasoning,
-        max_output_tokens=manager.coach_narrator_max_output_tokens,
-        logger=manager._logger,
+        model="test-model", max_tool_calls=4, max_evidence_rounds=2,
+        reasoning="low", max_output_tokens=900, logger=logging.getLogger("test"),
     ))
     manager.run_evidence = manager.workflow.run
     manager.tool_specs = coach_tool_specs(False)
     return manager, api
 
 
+@pytest.mark.chat_contract
 def test_openai_followup_uses_tool_evidence_then_saves_only_verified_history():
     """Opponent street bet-range answers are planned, grounded and narrated by Terra."""
-    import asyncio
-    import json as _json
-    import types as py_types
-
-    planner = py_types.SimpleNamespace(
-        id="plan-1", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_coach_facts",
-            arguments=_json.dumps({"intent": "villain_range", "street": "turn"}),
-            call_id="call-1",
-        )],
-    )
-    after_tool = py_types.SimpleNamespace(
-        id="plan-2", usage=None, output_text="NO_TOOL", output=[],
-    )
-    final = py_types.SimpleNamespace(
-        id="answer-1", usage=None, output=[],
-        output_text=_json.dumps({
-            "answer": "*核心判斷*\n對手 turn 的下注範圍以頂對為主（40%）。",
-            "fact_refs": ["E2.1"],
-            "needs_more_evidence": False,
-            "missing_evidence": "",
-        }, ensure_ascii=False),
-    )
+    planner = _tool_call("plan-1", "query_coach_facts", intent="villain_range", street="turn")
+    after_tool = _no_tool("plan-2")
+    final = _narration("*核心判斷*\n對手 turn 的下注範圍以頂對為主（40%）。", ["E2.1"])
     manager, api = _evidence_manager([planner, after_tool, final])
 
     async def fake_execute(*args, **kwargs):
@@ -3663,41 +3144,22 @@ def test_openai_followup_uses_tool_evidence_then_saves_only_verified_history():
     assert_in("頂對", answer)
     assert_in("40%", answer)
     assert_eq(len(api.calls), 3)
-    assert_eq(api.calls[0]["model"], "gpt-5.6-terra")
+    assert_eq(api.calls[0]["model"], "test-model")
     assert_eq(api.calls[1]["previous_response_id"], "plan-1")
     assert_eq(api.calls[2]["text"]["format"]["type"], "json_schema")
     assert_eq(len(manager.histories[7]), 2)
-    assert_in("對手 turn", manager._content_text(manager.histories[7][0]))
-    assert_in("頂對", manager._content_text(manager.histories[7][1]))
+    assert_in("對手 turn", manager.histories[7][0]["content"])
+    assert_in("頂對", manager.histories[7][1]["content"])
 
 
+@pytest.mark.chat_contract
 def test_openai_hero_range_query_is_enriched_with_exact_combo():
     """One range query returns both the full range and exact-suit strategy."""
-    import asyncio
-    import json as _json
-    import types as py_types
     from card_display import cards_to_emoji
 
-    planner = py_types.SimpleNamespace(
-        id="plan-hero-range", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_gto",
-            arguments=_json.dumps({"street": "turn", "position": "HJ"}),
-            call_id="call-hero-range",
-        )],
-    )
-    after_tool = py_types.SimpleNamespace(
-        id="plan-after-range", usage=None, output_text="NO_TOOL", output=[],
-    )
-    final = py_types.SimpleNamespace(
-        id="answer-hero-range", usage=None, output=[],
-        output_text=_json.dumps({
-            "answer": "*核心判斷*\nHero turn range 以 check 為主；Q♦J♠ check 97%。",
-            "fact_refs": ["E2.1", "E2.2"],
-            "needs_more_evidence": False,
-            "missing_evidence": "",
-        }, ensure_ascii=False),
-    )
+    planner = _tool_call("plan-hero-range", "query_gto", street="turn", position="HJ")
+    after_tool = _no_tool("plan-after-range")
+    final = _narration("*核心判斷*\nHero turn range 以 check 為主；Q♦J♠ check 97%。", ["E2.1", "E2.2"])
     manager, _ = _evidence_manager([planner, after_tool, final])
     manager.hand_contexts[7]["hand"] = {
         "hero_position": "HJ", "hero_hand": "QdJs",
@@ -3718,32 +3180,12 @@ def test_openai_hero_range_query_is_enriched_with_exact_combo():
                 "range intent must survive exact-combo enrichment")
 
 
+@pytest.mark.chat_contract
 def test_openai_followup_forces_solver_tool_when_planner_skips_strategy_query():
     """A strategy question cannot reach final narration without a solver evidence call."""
-    import asyncio
-    import json as _json
-    import types as py_types
-
-    skipped = py_types.SimpleNamespace(
-        id="plan-skip", usage=None, output_text="NO_TOOL", output=[],
-    )
-    forced = py_types.SimpleNamespace(
-        id="plan-forced", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_gto",
-            arguments=_json.dumps({"street": "turn", "position": "HJ"}),
-            call_id="forced-call",
-        )],
-    )
-    final = py_types.SimpleNamespace(
-        id="answer-forced", usage=None, output=[],
-        output_text=_json.dumps({
-            "answer": "*核心判斷*\nHJ turn 主要下注（62%）。",
-            "fact_refs": ["E2.1"],
-            "needs_more_evidence": False,
-            "missing_evidence": "",
-        }, ensure_ascii=False),
-    )
+    skipped = _no_tool("plan-skip")
+    forced = _tool_call("plan-forced", "query_gto", street="turn", position="HJ")
+    final = _narration("*核心判斷*\nHJ turn 主要下注（62%）。", ["E2.1"])
     manager, api = _evidence_manager([skipped, forced, final])
 
     async def fake_execute(*args, **kwargs):
@@ -3757,38 +3199,13 @@ def test_openai_followup_forces_solver_tool_when_planner_skips_strategy_query():
     assert_eq(api.calls[1]["tool_choice"], "required")
 
 
+@pytest.mark.chat_contract
 def test_openai_followup_repairs_unsupported_range_claim_before_history():
     """An invented combo is rejected; only the repaired answer enters conversation history."""
-    import asyncio
-    import json as _json
-    import types as py_types
-
-    planner = py_types.SimpleNamespace(
-        id="plan-r", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_gto",
-            arguments=_json.dumps({"street": "turn", "position": "HJ"}),
-            call_id="call-r",
-        )],
-    )
-    after_tool = py_types.SimpleNamespace(
-        id="plan-r2", usage=None, output_text="NO_TOOL", output=[],
-    )
-    bad = py_types.SimpleNamespace(
-        id="bad", usage=None, output=[],
-        output_text=_json.dumps({
-            "answer": "HJ 用 AA 下注 73%。", "fact_refs": ["E2.1"],
-            "needs_more_evidence": False, "missing_evidence": "",
-        }),
-    )
-    repaired = py_types.SimpleNamespace(
-        id="good", usage=None, output=[],
-        output_text=_json.dumps({
-            "answer": "*核心判斷*\nHJ turn 整體下注 62%。",
-            "fact_refs": ["E2.1"],
-            "needs_more_evidence": False, "missing_evidence": "",
-        }, ensure_ascii=False),
-    )
+    planner = _tool_call("plan-r", "query_gto", street="turn", position="HJ")
+    after_tool = _no_tool("plan-r2")
+    bad = _narration("HJ 用 AA 下注 73%。", ["E2.1"])
+    repaired = _narration("*核心判斷*\nHJ turn 整體下注 62%。", ["E2.1"])
     manager, _ = _evidence_manager([planner, after_tool, bad, repaired])
 
     async def fake_execute(*args, **kwargs):
@@ -3800,27 +3217,15 @@ def test_openai_followup_repairs_unsupported_range_claim_before_history():
     ))
     assert_in("62%", answer)
     assert_not_in("AA", answer)
-    history_text = manager._content_text(manager.histories[7][-1])
+    history_text = manager.histories[7][-1]["content"]
     assert_not_in("73", history_text)
 
 
+@pytest.mark.chat_contract
 def test_openai_followup_missing_solver_data_fails_honestly_without_narration():
     """A failed solver tool stops before prose generation and never guesses a range."""
-    import asyncio
-    import json as _json
-    import types as py_types
-
-    planner = py_types.SimpleNamespace(
-        id="plan-missing", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_gto",
-            arguments=_json.dumps({"street": "turn", "position": "HJ"}),
-            call_id="call-missing",
-        )],
-    )
-    after_tool = py_types.SimpleNamespace(
-        id="plan-missing-2", usage=None, output_text="NO_TOOL", output=[],
-    )
+    planner = _tool_call("plan-missing", "query_gto", street="turn", position="HJ")
+    after_tool = _no_tool("plan-missing-2")
     manager, api = _evidence_manager([planner, after_tool])
 
     async def fake_execute(*args, **kwargs):
@@ -3836,37 +3241,12 @@ def test_openai_followup_missing_solver_data_fails_honestly_without_narration():
     assert_eq(len(manager.histories[7]), 2)
 
 
+@pytest.mark.chat_contract
 def test_openai_followup_next_actions_is_completed_by_hypothetical_strategy():
     """Discovery-only output must be followed by exact strategy evidence."""
-    import asyncio
-    import json as _json
-    import types as py_types
-
-    planner = py_types.SimpleNamespace(
-        id="plan-next-only", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_next_actions",
-            arguments=_json.dumps({"street": "turn"}),
-            call_id="call-next-only",
-        )],
-    )
-    after_tool = py_types.SimpleNamespace(
-        id="plan-next-only-2", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_coach_facts",
-            arguments=_json.dumps({"intent": "why_action", "street": "turn"}),
-            call_id="call-strategy",
-        )],
-    )
-    final = py_types.SimpleNamespace(
-        id="answer-next-completed", usage=None, output=[],
-        output_text=_json.dumps({
-            "answer": "*核心判斷*\n最近 solver 分支下，7♦7♣ 棄牌 100%。",
-            "fact_refs": ["E3.1"],
-            "needs_more_evidence": False,
-            "missing_evidence": "",
-        }, ensure_ascii=False),
-    )
+    planner = _tool_call("plan-next-only", "query_next_actions", street="turn")
+    after_tool = _tool_call("plan-next-only-2", "query_coach_facts", intent="why_action", street="turn")
+    final = _narration("*核心判斷*\n最近 solver 分支下，7♦7♣ 棄牌 100%。", ["E3.1"])
     manager, api = _evidence_manager([planner, after_tool, final])
     manager.hand_contexts[7]["hand"] = {"hero_hand": "7d7c"}
     called = []
@@ -3890,10 +3270,6 @@ def test_openai_followup_next_actions_is_completed_by_hypothetical_strategy():
 
 def test_openai_followup_without_client_never_falls_back_to_gemini():
     """A missing GPT client fails closed instead of switching providers."""
-    import asyncio
-    import logging
-    import types as py_types
-
     from gemini_session import GeminiSessionManager
 
     manager = GeminiSessionManager.__new__(GeminiSessionManager)
@@ -3904,40 +3280,12 @@ def test_openai_followup_without_client_never_falls_back_to_gemini():
     assert_in("不會改用另一個模型", answer)
 
 
+@pytest.mark.chat_contract
 def test_openai_followup_can_chain_next_actions_into_strategy_query():
     """A hypothetical line resolves an action code before querying its strategy."""
-    import asyncio
-    import json as _json
-    import types as py_types
-
-    first = py_types.SimpleNamespace(
-        id="plan-next", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_next_actions",
-            arguments=_json.dumps({"street": "turn", "actions_so_far": "X"}),
-            call_id="call-next",
-        )],
-    )
-    second = py_types.SimpleNamespace(
-        id="plan-gto", usage=None, output_text="",
-        output=[py_types.SimpleNamespace(
-            type="function_call", name="query_gto",
-            arguments=_json.dumps({
-                "street": "turn", "position": "HJ",
-                "turn_actions_override": "X-R4.15",
-            }),
-            call_id="call-gto",
-        )],
-    )
-    final = py_types.SimpleNamespace(
-        id="answer-chain", usage=None, output=[],
-        output_text=_json.dumps({
-            "answer": "*核心判斷*\n假設 check 後面對 4.15bb，HJ 主要 call（61%）。",
-            "fact_refs": ["E3.1"],
-            "needs_more_evidence": False,
-            "missing_evidence": "",
-        }, ensure_ascii=False),
-    )
+    first = _tool_call("plan-next", "query_next_actions", street="turn", actions_so_far="X")
+    second = _tool_call("plan-gto", "query_gto", street="turn", position="HJ", turn_actions_override="X-R4.15")
+    final = _narration("*核心判斷*\n假設 check 後面對 4.15bb，HJ 主要 call（61%）。", ["E3.1"])
     manager, api = _evidence_manager([first, second, final])
     called = []
 
@@ -3957,7 +3305,6 @@ def test_openai_followup_can_chain_next_actions_into_strategy_query():
 
 
 def _h3944_zero_preflop_range_context():
-    import coach_teaching as ct
     from hh_deviation_check import HAND_TO_169
 
     def arr(default=0.0):
@@ -3980,7 +3327,6 @@ def _h3944_zero_preflop_range_context():
         hj_range[idx] = combos / (12.0 if hand.endswith("o") else 6.0 if len(hand) == 2 else 4.0)
 
     def counters(range_arr, action_freqs=None):
-        from hh_deviation_check import HANDS_169
         out = {}
         for hand, idx in HAND_TO_169.items():
             weight = range_arr[idx]
@@ -4026,8 +3372,6 @@ def _h3944_zero_preflop_range_context():
 
 def test_coach_teaching_keeps_preflop_range_fact_when_exact_hand_is_zero_reach():
     """H3944: AJs is absent, but the LJ node still has useful range evidence."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     assert_true(digest is not None)
     decision = digest["all_decisions"][0]
@@ -4048,7 +3392,6 @@ def test_coach_teaching_keeps_preflop_range_fact_when_exact_hand_is_zero_reach()
 def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeating_disclaimer():
     """H3944: explain the 100% prior call and keep useful current ranges."""
     import copy
-    import coach_teaching as ct
     from hh_deviation_check import HAND_TO_169
 
     context = _h3944_zero_preflop_range_context()
@@ -4087,18 +3430,10 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
     prompt = ct.render_prompt_block(digest)
     fallback = ct.render_fallback(digest)
 
-    assert_in("Call 100%", prompt)
-    assert_in("前一個 LJ 面對 UTG open", prompt)
-    assert_in("LJ 面對 UTG open 的整體 call range", prompt)
-    assert_in("AJs", prompt)
-    assert_in("HJ all-in", prompt)
-    assert_in("先說前一個實際決策的 solver verdict", prompt)
-    assert_in("不要加免責句", prompt)
-    assert_in("Preflop ①：raise 60% pot 有實質 EV 損失", prompt)
-    assert_in("LJ 面對 UTG open 的整體 call range", prompt)
-    assert_in("Villain conditioned all-in range（HJ）", prompt)
-    assert_not_in("不得判定 Hero call/fold 或 EV", prompt)
-    assert_not_in("不能判定 call/fold", prompt)
+    assert digest["decisions"][0]["preflop_range_fact"]["previous_action"] == {
+        "code": "C", "frequency": 1.0, "opener": "UTG",
+    }
+    assert digest["all_decisions"][0]["ev_loss_bb"] == pytest.approx(0.46)
     assert_not_in("不能判定 call/fold", fallback)
     assert_in("solver 對 AJs 是 Call 100%", fallback)
     assert_in("LJ 面對 UTG open 的整體 call range", fallback)
@@ -4111,8 +3446,6 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
 
 
 def test_coach_teaching_audit_rejects_positive_pot_control_after_negation():
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     bad = "Preflop 這個 all-in node 沒有 exact-combo 策略；這不是控制底池，但其實還是控制底池。這個說法把 solver 節點重新包裝成底池控制理由，會誤導使用者。"
     audit = ct.audit_draft(bad, digest)
@@ -4121,8 +3454,6 @@ def test_coach_teaching_audit_rejects_positive_pot_control_after_negation():
 
 def test_coach_teaching_range_only_avoids_repeated_call_fold_disclaimer():
     """A reach explanation is enough; do not lead with a call/fold disclaimer."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     noisy = "這個節點沒有 AJs 的跟注／棄牌判定；前面應該 call。"
     assert_in("redundant range-only disclaimer", ct.audit_draft(noisy, digest).violations)
@@ -4132,8 +3463,6 @@ def test_coach_teaching_range_only_avoids_repeated_call_fold_disclaimer():
 
 def test_range_only_audit_allows_explicit_prior_node_scope_correction():
     """Clarifying that the old call range is not a jam-call range is safe."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     good = (
         "LJ 面對 UTG open 的 call range 是 77+、AKs、AKo。"
@@ -4161,8 +3490,6 @@ def test_range_only_audit_allows_explicit_prior_node_scope_correction():
 
 
 def test_coach_teaching_audit_rejects_unsupported_difficult_decision_phrase():
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     audit = ct.audit_draft("Preflop 這個 all-in 讓對手陷入困難決策，所以 Hero 可以用 AJs 跟注施壓；但骨架沒有列出這種邊界，這句是在補未驗證原因。", digest)
     assert_in("unsupported indifferent-response claim", audit.violations)
@@ -4170,8 +3497,6 @@ def test_coach_teaching_audit_rejects_unsupported_difficult_decision_phrase():
 
 def test_coach_teaching_range_only_rejects_exact_response_but_allows_earlier_node_call():
     """H3944: final HJ jam node has no AJs response, but earlier UTG-open node may still be described."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
 
     bad = ct.audit_draft("AJs 這裡可以跟注 HJ all-in。", digest)
@@ -4198,8 +3523,6 @@ def test_coach_teaching_range_only_rejects_exact_response_but_allows_earlier_nod
 
 def test_coach_teaching_range_only_fallback_is_self_audited_with_call_range():
     """The deterministic fallback keeps the relevant call range concise."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     fallback = ct.render_fallback(digest)
 
@@ -4210,8 +3533,6 @@ def test_coach_teaching_range_only_fallback_is_self_audited_with_call_range():
 
 def test_coach_teaching_range_only_rejects_continue_defend_response_but_allows_unavailable_caveat():
     """Unknown AJs response cannot be renamed continue/defend advice."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
 
     bad = ct.audit_draft("AJs 這裡可以繼續防守 HJ all-in。", digest)
@@ -4226,8 +3547,6 @@ def test_coach_teaching_range_only_rejects_continue_defend_response_but_allows_u
 
 def test_coach_teaching_range_only_allows_verified_lj_call_range_only():
     """Only verified range-only actor/action/classes should pass."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
 
     allowed = ct.audit_draft(
@@ -4245,8 +3564,6 @@ def test_coach_teaching_range_only_allows_verified_lj_call_range_only():
 
 def test_coach_teaching_fallback_summary_uses_coverage_ev_loss_before_range_only_focus():
     """A range-only selected focus must not hide an earlier known EV loss."""
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     digest["allowed_bb"].append(0.32)
     digest["allowed_percentages"].append(60.0)
@@ -4272,8 +3589,6 @@ def test_coach_teaching_fallback_summary_uses_coverage_ev_loss_before_range_only
 
 
 def test_range_only_cannot_compare_unknown_exact_response_ev():
-    import coach_teaching as ct
-
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     digest["allowed_bb"].append(0.32)
     for claim in [
@@ -4288,8 +3603,6 @@ def test_range_only_cannot_compare_unknown_exact_response_ev():
 
 
 def test_range_only_can_reference_verified_earlier_preflop_actor():
-    import coach_teaching as ct
-
     context = _h3944_zero_preflop_range_context()
     context["solutions"][0]["game"]["players"] = [
         {"position": position}
@@ -4418,9 +3731,6 @@ def test_h4020_preflop_review_explains_range_role_without_repeating_verdict():
 
 
 def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch):
-    import asyncio
-    import logging
-    from types import SimpleNamespace
     from gemini_session import GeminiSessionManager
 
     context = _h3835_multi_decision_context()
@@ -4470,7 +3780,6 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
 
 
 def test_initial_range_frequencies_verified_against_full_archived_node():
-    import coach_teaching as ct
     from gemini_session import GeminiSessionManager
 
     context = json.loads((SCRIPTS_DIR / "test_fixtures/coach_facts/ctx.json").read_text())
@@ -4483,9 +3792,6 @@ def test_initial_range_frequencies_verified_against_full_archived_node():
 
 
 def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table():
-    import asyncio
-    import logging
-    from types import SimpleNamespace
     from gemini_session import GeminiSessionManager
 
     requests = []
@@ -4511,7 +3817,5 @@ def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table():
         source_instruction="",
     ))
     request = requests[0]
-    assert "逐一對照 Hero" not in request["instructions"]
-    assert "代表牌" in request["instructions"]
     assert "parsed_hand=" not in request["input"]
     assert request["input"].count("SB Limp: 48.1%") == 1

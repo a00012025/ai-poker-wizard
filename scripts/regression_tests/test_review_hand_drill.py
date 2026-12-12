@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+pytestmark = pytest.mark.chat_contract
+
 
 GTOW_ID = "f253acc2-5b44-464e-b4f5-1542d6fde9b6"
 GTOW_URL = (f"https://app.gtowizard.com/shared-hand/{GTOW_ID}"

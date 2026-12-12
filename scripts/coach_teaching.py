@@ -264,26 +264,12 @@ def _range_structure(hero: str, villain: str, hero_pi: dict,
     }
 
 
-def _category_name(solution: dict, player_info: dict, combo_idx: int) -> str | None:
-    categories = solution.get("hand_categories_range") or []
-    if combo_idx >= len(categories):
+def _combo_category(solution: dict, player: dict, idx: int, key: str) -> str | None:
+    categories = solution.get(f"{key}_range") or []
+    if idx >= len(categories):
         return None
-    names = {
-        row.get("index"): _normalize_category(row.get("name"))
-        for row in (player_info.get("hand_categories") or [])
-    }
-    return names.get(categories[combo_idx])
-
-
-def _draw_name(solution: dict, player_info: dict, combo_idx: int) -> str | None:
-    categories = solution.get("draw_categories_range") or []
-    if combo_idx >= len(categories):
-        return None
-    names = {
-        row.get("index"): row.get("name")
-        for row in (player_info.get("draw_categories") or [])
-    }
-    return names.get(categories[combo_idx])
+    names = {row.get("index"): row.get("name") for row in player.get(key) or []}
+    return names.get(categories[idx])
 
 
 def _deterministic_hand_truth(hero_hand: str, board: str) -> dict | None:
@@ -376,6 +362,23 @@ def _label_actual_size(actual: dict | None, spot: dict) -> dict | None:
     return row
 
 
+def _score_actions(actions: list[dict], actual_code: str | None, spot: dict, solution: dict):
+    """Credit any in-mix action on every street, even when its raw EV is lower."""
+    actual = _label_actual_size(
+        next((row for row in actions if row["code"] == actual_code), None),
+        spot,
+    )
+    best = (
+        actual
+        if actual and actual.get("frequency", 0.0) >= 0.01
+        else _best_in_mix_action(actions)
+    )
+    preferred = max(actions, key=lambda row: row["frequency"])
+    ev_loss = max(0.0, best["ev_bb"] - actual["ev_bb"]) if actual else 0.0
+    pot = _float((solution.get("game") or {}).get("pot"))
+    return actual, best, preferred, ev_loss, ev_loss / pot if pot > 0 else None
+
+
 def _preflop_decision(context: dict, spot: dict, solution: dict,
                       hero_hand: str) -> dict | None:
     """Build the exact-combo verdict needed to cover one preflop decision.
@@ -397,8 +400,10 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
     from hh_deviation_check import HAND_TO_169
 
     combo_idx = HAND_TO_169.get(gf.normalize_hand_name(hero_hand))
-    if combo_idx is None or _float(player_range[combo_idx]) <= 0:
+    if combo_idx is None:
         return None
+    if _float(player_range[combo_idx]) <= 0:
+        return _preflop_range_only_decision(hero, players, spot, solution, hero_hand)
     actions = _exact_actions(solution, combo_idx)
     if not actions:
         return None
@@ -414,18 +419,9 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
         prefix_tokens = [token for token in str(prefix).split("-") if token]
         if len(prefix_tokens) < len(full_tokens):
             actual_code = full_tokens[len(prefix_tokens)]
-    actual = _label_actual_size(
-        next((row for row in actions if row["code"] == actual_code), None),
-        spot,
+    actual, best, preferred, ev_loss, ev_loss_pot = _score_actions(
+        actions, actual_code, spot, solution,
     )
-    best = (
-        actual
-        if actual and actual.get("frequency", 0.0) >= 0.01
-        else _best_in_mix_action(actions)
-    )
-    preferred = max(actions, key=lambda row: row["frequency"])
-    ev_loss = max(0.0, best["ev_bb"] - actual["ev_bb"]) if actual else 0.0
-    pot = _float((solution.get("game") or {}).get("pot"))
     range_plan = _range_plan(solution)
     mixed_codes = {row["code"] for row in actions if row["frequency"] >= 0.01}
     mixed_evs = [
@@ -461,7 +457,7 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
         "close_preflop_mix_evs": close_mix_evs,
         "preflop_range_call_comparison": call_comparison,
         "ev_loss_bb": ev_loss,
-        "ev_loss_pot": ev_loss / pot if pot > 0 else None,
+        "ev_loss_pot": ev_loss_pot,
         "range_plan": range_plan,
         "action_contract": _action_contract(actions, range_plan),
         "confidence": "high",
@@ -470,36 +466,14 @@ def _preflop_decision(context: dict, spot: dict, solution: dict,
 
 
 def _preflop_range_only_decision(
-    context: dict, spot: dict, solution: dict, hero_hand: str,
-) -> dict | None:
+    hero: str, players: dict, spot: dict, solution: dict, hero_hand: str,
+) -> dict:
     """Coverage fact for a preflop node where the exact hand has 0% reach."""
-    if spot.get("street") != "preflop":
-        return None
-    hero = spot.get("solver_hero_pos") or context.get("hero_position")
-    if (solution.get("game") or {}).get("active_position") != hero:
-        return None
-    players = _players(solution)
-    hero_pi = players.get(hero)
-    if not hero_pi:
-        return None
-    player_range = hero_pi.get("range") or []
-    if len(player_range) != 169:
-        return None
-    from hh_deviation_check import HAND_TO_169
-
-    combo_idx = HAND_TO_169.get(gf.normalize_hand_name(hero_hand))
-    if combo_idx is None or _float(player_range[combo_idx]) > 0:
-        return None
-
     range_by_action = gf.format_range_by_action(solution, hero)
     range_lines = [
-        line.strip()
+        re.sub(r"^Limp", "Call", line.strip())
         for line in range_by_action.splitlines()
         if line.strip() and not line.startswith("【") and not line.startswith("(~")
-    ]
-    range_lines = [
-        re.sub(r"^Limp", "Call", line)
-        for line in range_lines
     ]
     call_start = next(
         (i for i, line in enumerate(range_lines) if re.match(r"Call\b|Call（", line, re.I)),
@@ -2399,22 +2373,12 @@ def _decision(context: dict, spot: dict, solution: dict, hero_hand: str) -> dict
     if not actions:
         return None
     actual_code = spot.get("taken_code")
-    actual = _label_actual_size(
-        next((row for row in actions if row["code"] == actual_code), None),
-        spot,
+    actual, best, preferred, ev_loss, ev_loss_pot = _score_actions(
+        actions, actual_code, spot, solution,
     )
-    best = (
-        actual
-        if actual and actual.get("frequency", 0.0) >= 0.01
-        else _best_in_mix_action(actions)
-    )
-    preferred = max(actions, key=lambda row: row["frequency"])
-    ev_loss = max(0.0, best["ev_bb"] - actual["ev_bb"]) if actual else 0.0
-    pot = _float((solution.get("game") or {}).get("pot"))
-    ev_loss_pot = ev_loss / pot if pot > 0 else None
     board = (solution.get("game") or {}).get("board") or ""
-    made_category = _category_name(solution, hero_pi, combo_idx)
-    draw_category = _draw_name(solution, hero_pi, combo_idx)
+    made_category = _normalize_category(_combo_category(solution, hero_pi, combo_idx, "hand_categories"))
+    draw_category = _combo_category(solution, hero_pi, combo_idx, "draw_categories")
     hand_truth = _deterministic_hand_truth(hero_hand, board)
     if hand_truth:
         truth_made = hand_truth.get("made_hand")
@@ -2611,8 +2575,6 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
             if spot.get("street") == "preflop"
             else _decision(context, spot, solution, hero_hand)
         )
-        if item is None and spot.get("street") == "preflop":
-            item = _preflop_range_only_decision(context, spot, solution, hero_hand)
         if item is None and spot.get("street") != "preflop":
             item = _off_tree_decision(context, spot, solution, hero_hand)
         if item:
@@ -2734,20 +2696,6 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
                 for value in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|％)", line):
                     allowed_percentages.add(float(value))
             continue
-        role = row["hero_role"]
-        if role.get("made_hand"):
-            allowed_categories.add(role["made_hand"])
-        live_draws = set(role.get("live_draws") or [])
-        if role.get("draw") in {"flush_draw", "nut_flush_draw"} or live_draws.intersection(
-            {"flush_draw", "nut_flush_draw", "combo_draw"}
-        ):
-            allowed_categories.add("flush_draw")
-        if role.get("draw") in {"onecard_bdfd", "twocards_bdfd"}:
-            allowed_categories.add("backdoor_flush")
-        if role.get("draw") in {"gutshot", "oesd"} or live_draws.intersection(
-            {"gutshot", "oesd", "combo_draw"}
-        ):
-            allowed_categories.add("straight_draw")
         showdown = row.get("showdown_value") or {}
         for draw in showdown.get("live_draws") or []:
             if draw in {"flush_draw", "nut_flush_draw", "combo_draw"}:
@@ -2760,15 +2708,6 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
                 round(100 * evidence["hero_share"], 1),
                 round(100 * evidence["villain_share"], 1),
             }
-        for action_key in ("actual_action", "preferred_action", "best_action_by_ev"):
-            action = row.get(action_key)
-            if action:
-                allowed_percentages.add(round(100 * action["frequency"], 1))
-                if action["pot_ratio"] >= 0:
-                    allowed_percentages.add(round(100 * action["pot_ratio"], 1))
-        for action in row.get("available_actions") or []:
-            if action.get("frequency", 0.0) >= 0.005 and action.get("pot_ratio", -1.0) >= 0:
-                allowed_percentages.add(round(100 * action["pot_ratio"], 1))
         allowed_percentages |= {
             round(100 * frequency, 1)
             for frequency in row["range_plan"]["frequencies"].values()
@@ -2797,10 +2736,6 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
                 round(100 * row["allin_calling_math"]["required_equity"], 1),
                 round(100 * row["allin_calling_math"]["combo_equity"], 1),
             }
-        if row.get("ev_loss_bb") is not None:
-            allowed_bb.add(round(row["ev_loss_bb"], 3))
-        if row.get("ev_loss_pot") is not None:
-            allowed_percentages.add(round(100 * row["ev_loss_pot"], 1))
         if row.get("size_structure"):
             allowed_categories |= {
                 item["category"] for item in row["size_structure"]["large_size_main_categories"]
@@ -2833,9 +2768,6 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
                 round(100 * row["suit_split"]["with_suit_aggression"], 1),
                 round(100 * row["suit_split"]["without_suit_aggression"], 1),
             }
-        for line in (row.get("preflop_range_fact") or {}).get("range_lines") or []:
-            for value in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|％)", line):
-                allowed_percentages.add(float(value))
 
     # Observed action sizes are facts even when they differ from the nearest
     # solver size, and live-detail requests carry no shorthand in user_text.
@@ -3997,7 +3929,6 @@ def _audit_action_frequency_claims(body: str, digest: dict) -> list[str]:
                 )
             ):
                 continue
-            window = sentence[max(0, number.start() - 28):number.end() + 28]
             family = _nearest_action_family(sentence, number.start(), number.end())
             prior_sizes = [
                 match for match in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:%|％)", sentence)

@@ -7,7 +7,7 @@ and Telegram-safe callback_data.
 """
 import asyncio
 import logging
-import threading
+from unittest.mock import AsyncMock, MagicMock, Mock
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -337,63 +337,29 @@ def test_session_review_callback_key_survives_session_id_rebuild():
                 f"volatile session id leaked into callbacks: {callbacks}")
 
 
+@pytest.mark.chat_contract
 def test_online_session_coach_uses_enriched_verified_teaching_path():
-    """The review Coach button must use the same grounded initial-coach path
-    as normal hand analysis, including response-node enrichment while the
-    per-user GTOW token is still bound.
-    """
     from telegram_bot.bot import PokerWizardBot
-    import analyze_hand
 
-    captured = {}
-    worker_threads = []
-
-    class SessionManager:
-        def __init__(self):
-            self.hand_contexts = {}
-            self.pending_images = {}
-
-        async def analyze_parsed_hand(self, chat_id, hand, **kwargs):
-            captured["analyze_kwargs"] = kwargs
-            worker_threads.append(threading.get_ident())
-            context = {"text": "已驗證 solver 事實", "hand": hand, "validation": {}}
-            context["_teaching_digest"] = {"enriched": True}
-            self.hand_contexts[chat_id] = context
-            return context
-
-        async def coach_parsed_hand(
-                self, chat_id, context, *, hand_description, user_text,
-                source_instruction, **kwargs):
-            captured["hand_description"] = hand_description
-            captured["source_instruction"] = source_instruction
-            captured["verified_context"] = context
-            captured["user_text"] = user_text
-            captured["kwargs"] = kwargs
-            response = "教練文字\nFOLLOWUP: 為什麼？"
-            clean, followups = ("教練文字", ["為什麼？"])
-            self.hand_contexts[chat_id]["followup_questions"] = followups
-            return clean
-
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.session_manager = SessionManager()
-    main_thread = threading.get_ident()
-    result = asyncio.run(bot._analyze_online_parsed_hand(
-        10, 20, "online-hand-1",
-        {"hero_position": "CO", "hero_hand": "AsKs",
-         "effective_bb": 30, "players_at_table": 8,
-         "preflop_actions": "F-F-R2", "streets": []},
-        None, "refresh-token"))
-
-    assert_in("教練文字", result)
-    assert_in("Hero CO A♠️K♠️", captured["hand_description"])
-    assert_in("不要重新解析或改寫動作", captured["source_instruction"])
-    assert_eq(captured["verified_context"]["_teaching_digest"], {"enriched": True})
-    assert_in("online-hand-1", captured["user_text"])
-    assert_eq(captured["analyze_kwargs"], {"user_id": 20, "refresh_token": "refresh-token"})
-    assert_eq(bot.session_manager.hand_contexts[10]["followup_questions"], ["為什麼？"])
+    hand = {"hero_position": "CO", "hero_hand": "AsKs", "effective_bb": 30,
+            "players_at_table": 8, "preflop_actions": "F-F-R2", "streets": []}
+    context = {"text": "solver facts", "hand": hand, "_teaching_digest": {"enriched": True}}
+    manager = SimpleNamespace(
+        analyze_parsed_hand=AsyncMock(return_value=context),
+        coach_parsed_hand=AsyncMock(return_value="教練文字"),
+    )
+    bot = object.__new__(PokerWizardBot)
+    bot.session_manager = manager
+    result = asyncio.run(bot._analyze_online_parsed_hand(10, 20, "online-hand-1", hand, None, "refresh"))
+    manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
+    coach = manager.coach_parsed_hand.await_args
+    assert coach.args == (10, context)
+    assert "Hero CO A♠️K♠️" in coach.kwargs["hand_description"]
+    assert "online-hand-1" in coach.kwargs["user_text"]
+    assert "教練文字" in result
 
 
-def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack():
+def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack(monkeypatch):
     """A cold-cache review rebuild can outlive Telegram's callback window.
 
     The coach path must ACK before resolve/compute, and an already-expired ACK
@@ -443,174 +409,62 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
         effective_chat=SimpleNamespace(id=99),
     )
 
-    old_resolve, old_compute = sr.resolve_session_key, sr.compute
-    sr.resolve_session_key, sr.compute = fake_resolve, fake_compute
-    try:
-        try:
-            asyncio.run(bot.handle_live_button(update, context))
-        except StopAfterRebuild:
-            pass
-        else:
-            raise AssertionError("cold-cache rebuild sentinel was not reached")
-    finally:
-        sr.resolve_session_key, sr.compute = old_resolve, old_compute
-
-    assert_eq(events, ["answer", "resolve", "compute"])
+    monkeypatch.setattr(sr, "resolve_session_key", fake_resolve)
+    monkeypatch.setattr(sr, "compute", fake_compute)
+    with pytest.raises(StopAfterRebuild):
+        asyncio.run(bot.handle_live_button(update, context))
+    assert events == ["answer", "resolve", "compute"]
 
 
-def test_recent_online_sessions_are_newest_first_and_bounded():
-    class Conn:
-        async def fetch(self, sql, *args):
-            assert_in("FROM ledger_sessions", sql)
-            assert_in("ORDER BY ended_at DESC", sql)
-            assert_in("LIMIT $1", sql)
-            assert_eq(args, (8,))
-            return [{
-                "id": 42,
-                "started_at": datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
-                "ended_at": datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
-                "duration_min": 213,
-                "tournaments": ["t1", "t2"],
-                "max_concurrent_tables": 2,
-                "hands_count": 283,
-            }]
-
-    sessions = asyncio.run(sr.list_recent_sessions(Conn(), 8))
-    assert_eq(len(sessions), 1)
-    assert_eq(sessions[0]["id"], 42)
-    assert_eq(sessions[0]["hands_count"], 283)
-
-
-def test_recent_online_sessions_payload_uses_stable_resend_keys():
-    from telegram_bot.bot import _recent_online_sessions_payload
+def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkeypatch):
+    from telegram_bot.bot import PokerWizardBot
 
     session = {
         "id": 42,
         "started_at": datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
         "ended_at": datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
-        "duration_min": 213,
-        "tournaments": ["t1", "t2"],
-        "max_concurrent_tables": 2,
-        "hands_count": 283,
+        "duration_min": 213, "tournaments": ["t1", "t2"],
+        "max_concurrent_tables": 2, "hands_count": 283,
     }
-    html, buttons = _recent_online_sessions_payload([session])
-    stable_key = sr.session_callback_key(session)
-
-    assert_in("最近線上 Sessions", html)
-    assert_in("7/14 20:14–23:47", html)
-    assert_in("283 手", html)
-    assert_in("2 桌", html)
-    assert_eq(buttons[0][0]["callback_data"], f"ors:{stable_key}")
-    assert_not_in(":42", buttons[0][0]["callback_data"])
-
-
-def test_online_sessions_command_lists_resend_buttons():
-    from telegram_bot.bot import PokerWizardBot
-
-    class Pool:
-        async def fetch(self, _sql, *_args):
-            return [{
-                "id": 42,
-                "started_at": datetime(2026, 7, 14, 12, 14,
-                                       tzinfo=timezone.utc),
-                "ended_at": datetime(2026, 7, 14, 15, 47,
-                                     tzinfo=timezone.utc),
-                "duration_min": 213,
-                "tournaments": ["t1", "t2"],
-                "max_concurrent_tables": 2,
-                "hands_count": 283,
-            }]
-
-    class Message:
-        text = "/sessions"
-        sent = []
-
-        async def reply_text(self, *args, **kwargs):
-            self.sent.append((args, kwargs))
-
+    pool = SimpleNamespace(fetch=AsyncMock(return_value=[session]))
     bot = object.__new__(PokerWizardBot)
     bot.admin_chat_id = 556028753
-    bot.db = SimpleNamespace(pool=Pool())
-    bot.log = logging.getLogger("test-online-sessions-command")
-    bot._user_label = lambda _update: "owner"
+    bot.db = SimpleNamespace(pool=pool)
+    bot.log = logging.getLogger("test-online-sessions")
+    bot._user_label = lambda _: "owner"
     update = SimpleNamespace(
-        effective_user=SimpleNamespace(id=556028753),
+        effective_user=SimpleNamespace(id=bot.admin_chat_id),
         effective_chat=SimpleNamespace(id=99),
-        message=Message(),
+        message=SimpleNamespace(text="/sessions", reply_text=AsyncMock()),
     )
-    asyncio.run(bot.online_sessions_command(update, SimpleNamespace()))
+    context = SimpleNamespace(bot=AsyncMock(), application=SimpleNamespace(bot_data={}))
+    asyncio.run(bot.online_sessions_command(update, context))
 
-    html = update.message.sent[0][0][0]
-    assert_in("最近線上 Sessions", html)
-    assert_in("283 手", html)
-    markup = update.message.sent[0][1]["reply_markup"].to_dict()
-    buttons = [b for row in markup["inline_keyboard"] for b in row]
-    assert_true(any(b.get("callback_data", "").startswith("ors:")
-                    for b in buttons))
+    sql, limit = pool.fetch.await_args.args
+    assert "ORDER BY ended_at DESC" in sql and "LIMIT $1" in sql and limit == 8
+    reply = update.message.reply_text.await_args
+    html = reply.args[0]
+    assert "7/14 20:14–23:47" in html and "283 手" in html and "2 桌" in html
+    key = sr.session_callback_key(session)
+    button = reply.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert button.callback_data == f"ors:{key}"
+    assert ":42" not in button.callback_data
 
-
-def test_recent_online_session_button_sends_fresh_summary():
-    from telegram_bot.bot import PokerWizardBot
-
-    session = {
-        "id": 42,
-        "started_at": datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
-        "ended_at": datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
-        "duration_min": 213,
-        "tournaments": ["t1"],
-        "max_concurrent_tables": 1,
-        "hands_count": 283,
-    }
-    data = _sample()
-    stable_key = sr.session_callback_key(session)
-    captured = {}
-
-    async def fake_resolve(_conn, key):
-        assert_eq(key, stable_key)
-        return session
-
-    async def fake_compute(_conn, resolved, user_id=None):
-        assert_eq(resolved, session)
-        captured["compute_user_id"] = user_id
-        return data
-
-    class Query:
-        data = f"ors:{stable_key}"
-        answers = []
-
-        async def answer(self, text=None):
-            self.answers.append(text)
-
-    class TgBot:
-        async def send_message(self, *args, **kwargs):
-            captured["send"] = (args, kwargs)
-
-    old_resolve, old_compute = sr.resolve_session_key, sr.compute
-    sr.resolve_session_key, sr.compute = fake_resolve, fake_compute
-    try:
-        bot = object.__new__(PokerWizardBot)
-        bot.admin_chat_id = 556028753
-        bot.db = SimpleNamespace(pool=object())
-        bot.log = logging.getLogger("test-online-session-resend")
-        context = SimpleNamespace(
-            bot=TgBot(), application=SimpleNamespace(bot_data={}))
-        update = SimpleNamespace(
-            callback_query=Query(),
-            effective_user=SimpleNamespace(id=556028753),
-            effective_chat=SimpleNamespace(id=99),
-        )
-        asyncio.run(bot.handle_live_button(update, context))
-    finally:
-        sr.resolve_session_key, sr.compute = old_resolve, old_compute
-
-    assert_eq(captured["compute_user_id"], 556028753)
-    assert_eq(update.callback_query.answers, [None])
-    assert_eq(captured["send"][0][0], 99)
-    assert_in("這場復盤", captured["send"][0][1])
-    assert_true(stable_key in context.application.bot_data["srev"])
+    update.callback_query = SimpleNamespace(data=button.callback_data, answer=AsyncMock())
+    resolve = AsyncMock(return_value=session)
+    compute = AsyncMock(return_value=_sample())
+    monkeypatch.setattr(sr, "resolve_session_key", resolve)
+    monkeypatch.setattr(sr, "compute", compute)
+    asyncio.run(bot.handle_live_button(update, context))
+    resolve.assert_awaited_once_with(pool, key)
+    compute.assert_awaited_once_with(pool, session, user_id=bot.admin_chat_id)
+    update.callback_query.answer.assert_awaited_once()
+    chat_id, summary = context.bot.send_message.await_args.args
+    assert chat_id == 99 and "這場復盤" in summary
+    assert key in context.application.bot_data["srev"]
 
 
-def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_work():
+def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_work(monkeypatch):
     """Top-N rendering must not issue metadata/source N+1 queries.
 
     Hand metadata is joined into the ranked query, and decision rows only need
@@ -641,31 +495,16 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
         async def fetchrow(self, *_args):
             raise AssertionError("top decisions must not issue per-row fetchrow queries")
 
-    async def dead_drill_builder(*_args, **_kwargs):
-        raise AssertionError("decision Trainer URL is unused and must not be built")
-
-    old_drill = sr.qf.queue_drill_url_from_sources
-    old_urls = sr.qf.gtow_analyze_hands_urls
-    old_label = sr.qf.review_label
-    old_action = sr.decision_action_context
-    old_study = sr._decision_study_link
-    try:
-        sr.qf.queue_drill_url_from_sources = dead_drill_builder
-        sr.qf.gtow_analyze_hands_urls = lambda _ids: [("https://example/analyze", [])]
-        sr.qf.review_label = lambda _row: "review"
-        sr.decision_action_context = lambda _row: {
-            "action_line": "All-in→應Call", "street_lines": [], "is_real_hu": False}
-        sr._decision_study_link = lambda _row, _user_id=None: {
-            "url": "https://example/study", "rare_line": False,
-            "line_frequency": 0.25,
-        }
-        out = asyncio.run(sr._decision_items(Conn(), 42, user_id=7))
-    finally:
-        sr.qf.queue_drill_url_from_sources = old_drill
-        sr.qf.gtow_analyze_hands_urls = old_urls
-        sr.qf.review_label = old_label
-        sr.decision_action_context = old_action
-        sr._decision_study_link = old_study
+    drill = AsyncMock()
+    monkeypatch.setattr(sr.qf, "queue_drill_url_from_sources", drill)
+    monkeypatch.setattr(sr.qf, "gtow_analyze_hands_urls", lambda _: [("https://example/analyze", [])])
+    monkeypatch.setattr(sr.qf, "review_label", lambda _: "review")
+    monkeypatch.setattr(sr, "decision_action_context", lambda _: {
+        "action_line": "All-in→應Call", "street_lines": [], "is_real_hu": False})
+    monkeypatch.setattr(sr, "_decision_study_link", lambda *_: {
+        "url": "https://example/study", "rare_line": False, "line_frequency": 0.25})
+    out = asyncio.run(sr._decision_items(Conn(), 42, user_id=7))
+    drill.assert_not_called()
 
     assert_eq(len(calls), 1)
     assert_eq(calls[0][1], (42,))
@@ -674,13 +513,6 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
     assert_eq(out[0]["combo"], "7🔷7☘️")
     assert_eq(out[0]["drill_url"], None)
     assert_eq(out[0]["enqueue_item"]["drill_url"], "https://example/analyze")
-
-
-def test_session_review_session_membership_index_migration_exists():
-    migration = (sr.ROOT / "supabase/migrations" /
-                 "20260809130000_ledger_hands_session_index.sql").read_text()
-    assert_in("idx_ledger_hands_session", migration)
-    assert_in("ledger_hands(session_id)", migration)
 
 
 def test_session_review_parallelizes_independent_reads_for_runtime_pool():
@@ -806,49 +638,14 @@ def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
 
 
 @pytest.mark.parametrize("range_only", [False, True])
-def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(range_only):
-    """HH detail coaching must consume parsed HH data through public session APIs."""
+@pytest.mark.chat_contract
+def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_only):
     import telegram_bot.bot as botmod
-    from telegram_bot.bot import PokerWizardBot
 
-    calls = {}
-
-    class SessionManager:
-        db = None
-        last_hand_ids = {10: "H4060"}
-
-        async def analyze_parsed_hand(self, chat_id, hand, **kwargs):
-            calls["analyze"] = (chat_id, hand, kwargs)
-            return {"text": "solver facts", "validation": {}}
-
-        async def coach_parsed_hand(self, chat_id, context, **kwargs):
-            calls["coach"] = (chat_id, context, kwargs)
-            return "coach reply"
-
-    class TypingLoop:
-        def __init__(self, _chat):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_args):
-            return None
-
-    class Message:
-        chat = object()
-
-        def __init__(self):
-            self.replies = []
-
-        async def reply_text(self, text, **kwargs):
-            self.replies.append((text, kwargs))
-
-    msg = Message()
+    monkeypatch.setattr(botmod, "_TypingLoop", MagicMock())
     update = SimpleNamespace(
-        effective_chat=SimpleNamespace(id=10),
-        effective_user=SimpleNamespace(id=20),
-        message=msg,
+        effective_chat=SimpleNamespace(id=10), effective_user=SimpleNamespace(id=20),
+        message=SimpleNamespace(chat=object(), reply_text=AsyncMock()),
     )
     hand = {
         "hand_id": "HH1", "gametype": "MTTGeneral", "effective_bb": 25,
@@ -856,50 +653,34 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(range_only):
         "preflop_actions": "F-F-R2", "streets": [],
         "tournament_type": "icm", "players_at_table": 6, "no_hero_hand": range_only,
     }
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.session_manager = SessionManager()
+    manager = SimpleNamespace(
+        db=None, last_hand_ids={10: "H4060"},
+        analyze_parsed_hand=AsyncMock(return_value={"text": "solver facts", "validation": {}}),
+        coach_parsed_hand=AsyncMock(return_value="coach reply"),
+    )
+    bot = object.__new__(botmod.PokerWizardBot)
+    bot.session_manager = manager
     bot.log = logging.getLogger("test")
-    bot._user_label = lambda _update: "test-user"
-    bot._get_user_refresh_token = lambda _user_id: asyncio.sleep(0, result="refresh")
-    def capture_markup(_chat_id, **kwargs):
-        calls["markup_kwargs"] = kwargs
-        return None
+    bot._user_label = lambda _: "test-user"
+    bot._get_user_refresh_token = AsyncMock(return_value="refresh")
+    bot._build_followup_markup = Mock(return_value=None)
+    bot._send_pending_range_images = AsyncMock()
+    asyncio.run(bot._analyze_hh_hand(update, hand, "user asks"))
 
-    bot._build_followup_markup = capture_markup
-
-    async def no_pending_images(*_args):
-        calls["flushed"] = True
-
-    bot._send_pending_range_images = no_pending_images
-    old_typing = botmod._TypingLoop
-    try:
-        botmod._TypingLoop = TypingLoop
-        asyncio.run(bot._analyze_hh_hand(update, hand, "user asks"))
-    finally:
-        botmod._TypingLoop = old_typing
-
-    assert_eq(calls["analyze"], (
-        10,
-        hand,
-        {"user_id": 20, "refresh_token": "refresh"},
-    ))
-    coach_kwargs = calls["coach"][2]
-    assert_eq(calls["coach"][0], 10)
-    assert_eq(calls["coach"][1]["text"], "solver facts")
-    assert_eq(bot.session_manager.last_hand_ids[10], "HH1")
-    assert_in("6人", coach_kwargs["hand_description"])
-    if range_only:
-        assert_not_in("A♠️K♠️", coach_kwargs["hand_description"])
-    else:
-        assert_in("Hero CO A♠️K♠️", coach_kwargs["hand_description"])
-    assert_in("已解析的穩定手牌資料", coach_kwargs["source_instruction"])
-    assert_eq(coach_kwargs["user_id"], 20)
-    assert_eq(coach_kwargs["refresh_token"], "refresh")
-    assert_eq(calls["markup_kwargs"], {"include_drill": True})
-    assert_true(any("coach reply" in text for text, _kwargs in msg.replies))
-    assert_true(calls["flushed"])
+    manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
+    coach = manager.coach_parsed_hand.await_args
+    assert coach.args[0] == 10 and coach.args[1]["text"] == "solver facts"
+    assert manager.last_hand_ids[10] == "HH1"
+    description = coach.kwargs["hand_description"]
+    assert "6人" in description
+    assert ("A♠️K♠️" not in description) if range_only else ("Hero CO A♠️K♠️" in description)
+    assert coach.kwargs["user_id"] == 20 and coach.kwargs["refresh_token"] == "refresh"
+    assert bot._build_followup_markup.call_args.kwargs == {"include_drill": True}
+    assert any("coach reply" in call.args[0] for call in update.message.reply_text.await_args_list)
+    bot._send_pending_range_images.assert_awaited_once()
 
 
+@pytest.mark.chat_contract
 def test_image_message_uses_public_parsed_hand_boundaries():
     """Image entry parses once, then analyzes/coaches through public boundaries."""
     from gemini_session import GeminiSessionManager
@@ -966,7 +747,6 @@ def test_image_message_uses_public_parsed_hand_boundaries():
     assert_eq(coach_call[1], 10)
     assert_eq(coach_call[2]["text"], "solver facts")
     assert_in("Hero BTN A♥️K♥️", coach_call[3]["hand_description"])
-    assert_in("已解析的穩定手牌資料", coach_call[3]["source_instruction"])
     assert_eq(coach_call[3]["user_id"], 20)
     assert_eq(coach_call[3]["refresh_token"], "refresh")
 

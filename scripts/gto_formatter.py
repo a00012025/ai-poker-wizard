@@ -433,59 +433,6 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
     return "\n".join(lines)
 
 
-def format_range_overview(spot_solution: dict, position: str) -> str:
-    """Format full range breakdown for a position at a spot.
-
-    Shows all hands sorted by combos, with EV and equity.
-    Used for follow-up questions like "what does BB have on the river?"
-    """
-    player_info = None
-    for pi in spot_solution["players_info"]:
-        if pi["player"]["position"] == position:
-            player_info = pi
-            break
-
-    if not player_info:
-        return f"找不到 {position} 的資料"
-
-    shc = player_info.get("simple_hand_counters", {})
-    if not shc:
-        return f"{position} 沒有 range 資料"
-
-    game = spot_solution["game"]
-    street = game["current_street"]["type"].capitalize()
-    board = cards_to_emoji(game["board"])
-
-    # Collect hands with combos > 0
-    hands = []
-    total_combos = 0
-    for hand_name, data in shc.items():
-        combos = data.get("total_combos", 0)
-        if combos < 0.01:
-            continue
-        hands.append({
-            "name": hand_name,
-            "combos": combos,
-            "freq": data.get("total_frequency", 0),
-            "ev": data.get("hand_ev", 0),
-            "eq": data.get("hand_eq", 0),
-        })
-        total_combos += combos
-
-    hands.sort(key=lambda h: -h["combos"])
-
-    lines = [f"【{position} 在 {street} {board} 的範圍】共 {total_combos:.1f} combos"]
-
-    for h in hands:
-        pct = (h["combos"] / total_combos * 100) if total_combos else 0
-        lines.append(
-            f"  {h['name']}: {h['combos']:.1f} combos（{pct:.1f}%）"
-            f" | EV {h['ev']:.2f}bb | Eq {h['eq']*100:.1f}%"
-        )
-
-    return "\n".join(lines)
-
-
 # Range-compression frequency thresholds.
 # Hands at or above _MERGE_FREQ are folded into the compact range notation
 # (22+, AXs, K3o+, ...) instead of being broken out with an inline "(NN%)".

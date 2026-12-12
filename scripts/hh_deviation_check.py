@@ -24,8 +24,7 @@ from gto_api import (
     find_unique_nonallin_raise, nearest_depth,
 )
 from gto_formatter import (
-    normalize_hand_name, _COMBO_INDEX, _COMBO_RANKS, _COMBO_SUITS, _RANK_ORDER,
-    _get_board_cards, _combo_to_hand_name, combo_index_for_hand as _combo_index_for_hand,
+    normalize_hand_name, _COMBO_INDEX, _get_board_cards, _combo_to_hand_name, combo_index_for_hand as _combo_index_for_hand,
 )
 from card_display import cards_to_emoji
 from solver_tree_policy import select_mtt_analysis_gametype
@@ -66,13 +65,6 @@ def _convert_preflop_to_8max(preflop_actions: str, num_players: int) -> str:
     prefix_folds = 8 - num_players
     parts = preflop_actions.split("-")
     return "-".join(["F"] * prefix_folds + parts)
-
-
-def _convert_hero_position_to_8max(hero_pos: str, num_players: int) -> str:
-    """Hero position is already in standard names (LJ, HJ, CO, etc.)
-    which are the same in both N-player and 8-max.
-    """
-    return hero_pos
 
 
 def _hero_continuation_context(pf_parts: list[str], num_players: int,

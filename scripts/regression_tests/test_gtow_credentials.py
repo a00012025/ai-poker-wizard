@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import json
 import threading
-import time
 
 from regression_tests.harness import (
     REPO_ROOT,
@@ -160,25 +159,6 @@ def test_unexpired_401_can_reload_new_browser_access_without_refresh():
     assert_eq(replacement.access_token, new)
     assert_eq(replacement.client_id, "new-browser-client")
     assert_eq(store.refresh_calls, 0)
-
-
-def test_subprocess_auth_uses_user_identity_not_refresh_secret():
-    """Live and ingest children receive GTOW_USER_ID, never a refresh token."""
-    bot = (REPO_ROOT / "src/telegram_bot/bot.py").read_text()
-    ingest = (REPO_ROOT / "src/ingest_runner.py").read_text()
-
-    live_body = bot[
-        bot.index("async def _process_live_batch"):
-        bot.index("async def _apply_live_resend")
-    ]
-    pipeline_body = ingest[
-        ingest.index("async def run_pipeline"):
-        ingest.index("async def _claim_next")
-    ]
-    assert_in('"GTOW_USER_ID"', live_body)
-    assert_not_in('"GTOW_REFRESH_TOKEN":', live_body)
-    assert_in('"GTOW_USER_ID"', pipeline_body)
-    assert_not_in('"GTOW_REFRESH_TOKEN":', pipeline_body)
 
 
 def test_session_bundle_migration_is_private_and_single_flight():

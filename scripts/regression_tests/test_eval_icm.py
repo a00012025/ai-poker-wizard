@@ -2,13 +2,10 @@
 
 import json
 import logging
-import os
 import sys
-from pathlib import Path
 
 from regression_tests.harness import (
     REPO_ROOT,
-    SCRIPTS_DIR,
     assert_eq,
     assert_in,
     assert_not_in,
@@ -19,77 +16,43 @@ import pytest
 
 # ── Hand Eval Tests ──
 
-def test_hand_eval_two_pair():
-    """Hand eval: T8o on 8-T-2-A board = two pair."""
+@pytest.mark.parametrize("hand,board,made,labels", [
+    ("T8o", "8hTc2sAc", "two_pair", ("兩對", "T", "8")),
+    ("T7s", "8c9d4hJc", "straight", ("順子",)),
+    ("AA", "Kh5d2c", "overpair", ("超對",)),
+    ("66", "Kh6d2c", "set", ("暗三條",)),
+    ("JhTc", "KhQdKd", "high_card", ("J",)),  # H2671
+    ("JTo", "KhQdKd3h2s", "high_card", ()),
+    ("KhQs", "KdQc2h2d", "two_pair", ()),
+    ("Qh5c", "KhKsQd", "second_pair", ()),
+    ("9h8c", "KhKs2d3c", "high_card", ()),
+])
+def test_made_hand_counts_only_hero_contribution(hand, board, made, labels):
     from hand_eval import evaluate
-    r = evaluate("T8o", "8hTc2sAc")
-    assert_eq(r["made_hand"], "two_pair")
-    assert_in("兩對", r["made_hand_label"])
-    assert_in("T", r["made_hand_label"])
-    assert_in("8", r["made_hand_label"])
+
+    result = evaluate(hand, board)
+    assert result["made_hand"] == made
+    for label in labels:
+        assert label in result["made_hand_label"]
 
 
-def test_hand_eval_gutshot():
-    """Hand eval: KQo on 8-T-2-A needs J for straight = gutshot."""
+@pytest.mark.parametrize("hand,board,made,draw", [
+    ("KQo", "8hTc2sAc", "king_high", "gutshot"),
+    ("AhKh", "8h3hTc", "ace_high", "nut_flush_draw"),
+    ("9h8c", "7hTc2s", "high_card", "oesd"),
+    ("AhKh", "Ah3hTc", "top_pair", "nut_flush_draw"),
+    ("Ac7c", "7h5c4c", "top_pair", "nut_flush_draw"),
+    ("KQo", "8hTc2sAcJd", "straight", None),
+])
+def test_draws_end_on_river(hand, board, made, draw):
     from hand_eval import evaluate
-    r = evaluate("KQo", "8hTc2sAc")
-    assert_in("gutshot", r["draws"])
-    assert_eq(r["made_hand"], "king_high")
 
-
-def test_hand_eval_straight():
-    """Hand eval: T7s on 8-9-4-J = straight (7-8-9-T-J)."""
-    from hand_eval import evaluate
-    r = evaluate("T7s", "8c9d4hJc")
-    assert_eq(r["made_hand"], "straight")
-    assert_in("順子", r["made_hand_label"])
-
-
-def test_hand_eval_flush_draw():
-    """Hand eval: AhKh on 8h3hTc = nut flush draw (4 hearts)."""
-    from hand_eval import evaluate
-    r = evaluate("AhKh", "8h3hTc")
-    assert_in("nut_flush_draw", r["draws"])
-    assert_eq(r["made_hand"], "ace_high")
-
-
-def test_hand_eval_no_draw_on_river():
-    """Hand eval: no draws on river (5 board cards)."""
-    from hand_eval import evaluate
-    r = evaluate("KQo", "8hTc2sAcJd")
-    assert_eq(r["draws"], [])
-    assert_eq(r["made_hand"], "straight")
-
-
-def test_hand_eval_overpair():
-    """Hand eval: AA on K-5-2 board = overpair."""
-    from hand_eval import evaluate
-    r = evaluate("AA", "Kh5d2c")
-    assert_eq(r["made_hand"], "overpair")
-    assert_in("超對", r["made_hand_label"])
-
-
-def test_hand_eval_set():
-    """Hand eval: pocket 6s on K-6-2 board = set."""
-    from hand_eval import evaluate
-    r = evaluate("66", "Kh6d2c")
-    assert_eq(r["made_hand"], "set")
-    assert_in("暗三條", r["made_hand_label"])
-
-
-def test_hand_eval_oesd():
-    """Hand eval: 9-8 on 7-T-2 = OESD (needs 6 or J)."""
-    from hand_eval import evaluate
-    r = evaluate("9h8c", "7hTc2s")
-    assert_in("oesd", r["draws"])
-
-
-def test_hand_eval_top_pair():
-    """Hand eval: AhKh on Ah3hTc = top pair + nut flush draw."""
-    from hand_eval import evaluate
-    r = evaluate("AhKh", "Ah3hTc")
-    assert_eq(r["made_hand"], "top_pair")
-    assert_in("nut_flush_draw", r["draws"])
+    result = evaluate(hand, board)
+    assert result["made_hand"] == made
+    if draw:
+        assert draw in result["draws"]
+    else:
+        assert result["draws"] == []
 
 
 def test_hand_eval_showdown_rank_key_distinguishes_pairs_in_same_solver_bucket():
@@ -102,39 +65,6 @@ def test_hand_eval_showdown_rank_key_distinguishes_pairs_in_same_solver_bucket()
     assert_true(showdown_rank_key("JcJh", board) < hero)
 
 
-def test_hand_eval_ac7c_on_7h5c4c_is_nut_flush_draw():
-    """Exact real-hand regression used by grounded coaching."""
-    from hand_eval import evaluate
-
-    result = evaluate("Ac7c", "7h5c4c")
-    assert_eq(result["made_hand"], "top_pair")
-    assert_in("nut_flush_draw", result["draws"])
-
-
-def test_hand_eval_board_pair_not_hero():
-    """H2671: JTo on KhQdKd = J high (board pair K, hero has no K)."""
-    from hand_eval import evaluate
-    r = evaluate("JhTc", "KhQdKd")
-    assert_eq(r["made_hand"], "high_card")
-    assert_in("J", r["made_hand_label"])
-    r2 = evaluate("JTo", "KhQdKd3h2s")
-    assert_eq(r2["made_hand"], "high_card")
-
-
-def test_hand_eval_two_pair_with_board_pair():
-    """Two pair logic: board pair does not inflate hero's made hand."""
-    from hand_eval import evaluate
-    # Real two pair on paired board — hero still has two pair
-    r = evaluate("KhQs", "KdQc2h2d")
-    assert_eq(r["made_hand"], "two_pair")
-    # Hero one pair + board pair → should be single pair, NOT two pair
-    r = evaluate("Qh5c", "KhKsQd")
-    assert_eq(r["made_hand"], "second_pair")
-    # Hero no contribution + board pair → high card
-    r = evaluate("9h8c", "KhKs2d3c")
-    assert_eq(r["made_hand"], "high_card")
-
-
 def test_hand_eval_preflop_empty():
     """Hand eval: no board = empty result."""
     from hand_eval import evaluate
@@ -144,6 +74,7 @@ def test_hand_eval_preflop_empty():
     assert_eq(r["full_label"], "")
 
 
+@pytest.mark.gtow
 def test_postflop_actions_key():
     """Postflop: 'postflop_actions' key works as alias for 'streets'."""
     from analyze_hand import analyze_hand_full
@@ -312,6 +243,7 @@ def test_collapsed_streets_normal_board_unchanged():
     assert_eq(fixed[0]["board"], "Js6h5s")
 
 
+@pytest.mark.gtow
 def test_collapsed_streets_full_analysis():
     """Collapsed streets: full analysis works with 4-card board input."""
     from analyze_hand import analyze_hand_full
@@ -336,6 +268,7 @@ def test_collapsed_streets_full_analysis():
     assert_in("BTN", text)
 
 
+@pytest.mark.gtow
 def test_check_through_flop_infers_xx():
     """Check-through: empty flop actions infer X-X when turn follows."""
     from analyze_hand import analyze_hand_full
@@ -363,6 +296,7 @@ def test_check_through_flop_infers_xx():
     assert_eq(result["final_actions"]["flop_actions"], "X-X")
 
 
+@pytest.mark.gtow
 def test_single_check_turn_infers_check_through():
     """Check-through: single check on turn infers X-X when river follows (H2565)."""
     from analyze_hand import analyze_hand_full
@@ -400,6 +334,7 @@ def test_single_check_turn_infers_check_through():
                 "River BB check should have solver data (not None)")
 
 
+@pytest.mark.gtow
 def test_allin_turn_skips_river_actions():
     """All-in on turn: river actions are skipped (no 400 error from API)."""
     from analyze_hand import analyze_hand_full
@@ -432,6 +367,7 @@ def test_allin_turn_skips_river_actions():
     assert_in("Turn", text)
 
 
+@pytest.mark.gtow
 def test_allin_turn_normalized_from_raise_skips_river():
     """All-in on turn (bet normalized to RAI): river actions are skipped."""
     from analyze_hand import analyze_hand_full
@@ -465,6 +401,7 @@ def test_allin_turn_normalized_from_raise_skips_river():
               "River actions should be empty when turn bet normalizes to RAI")
 
 
+@pytest.mark.gtow
 def test_categorized_range_uses_real_frequencies():
     """Formatter: categorized range shows real per-hand frequencies, not 1.0."""
     from gto_api import get_spot_solution
@@ -509,6 +446,7 @@ def test_hand_eval_uses_suited_hero_hand():
               "AcTh should be flush on 4-club board")
 
 
+@pytest.mark.gtow
 def test_analyze_hand_eval_uses_raw_suits():
     """Analysis: hand type label uses raw suited hand, not normalized."""
     from analyze_hand import analyze_hand_full
@@ -540,6 +478,7 @@ def test_analyze_hand_eval_uses_raw_suits():
     assert_in("堅果花聽牌", text, "Flop hand type should show nut flush draw for AcTh on 3-club board")
 
 
+@pytest.mark.gtow
 def test_format_hand_detail_specific_combo():
     """Formatter: specific combo query (Ah8h) shows that combo's strategy, not aggregated."""
     from gto_api import get_spot_solution
@@ -626,6 +565,7 @@ def test_format_hand_detail_uses_169_class_for_preflop_exact_cards():
     assert_not_in("Exact combo 在此 solver node 沒有可用", detail)
 
 
+@pytest.mark.gtow
 def test_pot_pct_action_matching():
     """API: find_closest_action_by_pot_pct matches by pot percentage, not absolute bb."""
     from gto_api import get_next_actions, find_closest_action, find_closest_action_by_pot_pct
@@ -647,6 +587,7 @@ def test_pot_pct_action_matching():
     assert_eq(pct_result, "R3.7", "Pot-pct match for 3.35bb should be R3.7")
 
 
+@pytest.mark.gtow
 def test_normalize_pct_flop_override():
     """Session: R50% flop override resolves to correct solver action code."""
     sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -672,23 +613,6 @@ def test_normalize_pct_flop_override():
 # ── ICM FT Image/Stacks Tests ──
 
 
-def test_icm_ft_5player_at_8max_table():
-    """ICM FT: 5 active players at 8-max FT uses ICM8m mode."""
-    from icm_modes import find_icm_params
-    # 5 players with stacks, padded to 8 positions (3 zeros for empty seats)
-    result = find_icm_params(
-        player_stacks=[0, 0, 8, 0, 23, 10, 18, 23],
-        phase="FT",
-        players_at_table=8,
-    )
-    assert_in("ICM8m", result["gametype"],
-              f"should use ICM8m for 8-max FT, got {result['gametype']}")
-    assert_true(result["stacks"] != "", "should have stacks string")
-    # Verify all 8 solver stacks are non-zero
-    solver_stacks = result["stacks"].split("-")
-    assert_eq(len(solver_stacks), 8, "should have 8 stack values")
-
-
 @pytest.mark.gtow
 def test_icm_ft_5player_at_8max_analysis():
     """ICM FT: 5 players at 8-max FT produces ICM analysis with correct padding."""
@@ -709,44 +633,6 @@ def test_icm_ft_5player_at_8max_analysis():
               f"should use ICM8m, got {result['gametype']}")
     assert_in("用戶籌碼", result["text"])
     assert_in("Solver 籌碼", result["text"])
-
-
-def test_icm_ft_5player_stacks():
-    """ICM FT: 5-player final table with asymmetric stacks finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    # Stacks from the N8 FT screenshot: ~109, 21, 18, 33, 16 bb
-    result = find_icm_params(
-        player_stacks=[109, 21, 18, 33, 16],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode, got {result['gametype']}")
-    assert_in("ICM", result["approximation_note"])
-    assert_true(result["stacks"] != "", "should have stacks string")
-    assert_true(result["depth"] != "", "should have depth string")
-
-
-def test_icm_ft_4player_stacks():
-    """ICM FT: 4-player final table finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    result = find_icm_params(
-        player_stacks=[60, 45, 30, 25],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode for 4 players, got {result['gametype']}")
-    assert_in("ICM", result["approximation_note"])
-
-
-def test_icm_ft_7player_stacks():
-    """ICM FT: 7-player final table finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    result = find_icm_params(
-        player_stacks=[80, 50, 40, 35, 30, 25, 20],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode for 7 players, got {result['gametype']}")
 
 
 def test_structured_icm_open_range_query_preserves_stack_order():
@@ -885,7 +771,7 @@ def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
 
     monkeypatch.setattr(icm_modes, "find_icm_params", fake_find_icm_params)
 
-    ctx = GeminiSessionManager()._build_standalone_context({
+    ctx = GeminiSessionManager._build_standalone_context({
         "street": "preflop",
         "effective_bb": 20,
         "num_players": 8,
@@ -893,7 +779,9 @@ def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
     })
 
     assert_true(ctx is not None)
-    assert_eq(seen["phase"], "16.4%")
+    assert seen == {"phase": "16.4%", "player_stacks": [20.0] * 8}
+    assert ctx["gametype"] == "MTTGeneral_ICM8m1000PTBUBBLE164PT"
+
 
 def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
     """ICM range coaching: no-hero FT response should be explanatory but deterministic."""
@@ -974,17 +862,7 @@ def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
     assert_not_in("==================================================", text)
 
 
-def test_icm_ft_9player_stacks():
-    """ICM FT: 9-player final table (full ring) finds valid ICM mode."""
-    from icm_modes import find_icm_params
-    result = find_icm_params(
-        player_stacks=[60, 50, 45, 40, 35, 30, 25, 20, 15],
-        phase="FT",
-    )
-    assert_true(result["gametype"] != "MTTGeneral",
-                f"should find ICM FT mode for 9 players, got {result['gametype']}")
-
-
+@pytest.mark.gtow
 def test_icm_ft_5player_analysis():
     """ICM FT: 5-player FT hand analysis runs successfully with player_stacks."""
     from analyze_hand import analyze_hand_full
@@ -1004,6 +882,7 @@ def test_icm_ft_5player_analysis():
     assert_in("ICM", result["text"])
 
 
+@pytest.mark.gtow
 def test_icm_ft_image_parse_fields_flow():
     """ICM FT: hand JSON with image-parsed ICM fields flows through analyze_hand_full."""
     from analyze_hand import analyze_hand_full

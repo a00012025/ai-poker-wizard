@@ -238,6 +238,10 @@ def focus_cooldown_blocked(diagnosis_key: str, prescribed_at, now,
     return float(post_per100 or 0.0) < float(global_per100 or 0.0)
 
 
+def drill_targets(row: dict) -> tuple[int, float]:
+    return int(row.get("gtow_target_hands") or 30), float(row.get("gtow_target_score") or 0.90)
+
+
 def drill_attempt_passed(row: dict, attempt) -> bool:
     """Did the bound GTOW Drill attempt clear both targets?
 
@@ -246,8 +250,7 @@ def drill_attempt_passed(row: dict, attempt) -> bool:
     """
     if attempt is None:
         return False
-    target_hands = int(row.get("gtow_target_hands") or 30)
-    target_score = float(row.get("gtow_target_score") or 0.90)
+    target_hands, target_score = drill_targets(row)
     return (int(getattr(attempt, "total_hands", 0) or 0) >= target_hands
             and float(getattr(attempt, "gto_score", 0.0) or 0.0) >= target_score)
 

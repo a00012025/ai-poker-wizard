@@ -1,10 +1,9 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
+import pytest
 import json
-import logging
 import os
 import sys
-from pathlib import Path
 
 from regression_tests.harness import (
     REPO_ROOT,
@@ -262,6 +261,7 @@ def test_h3839_validator_warning_names_the_duplicate_card():
     assert_in("不提供 GTO 判定", warning)
 
 
+@pytest.mark.gtow
 def test_analyze_validation_runs_on_repaired_hand_not_raw_parse():
     """H3660: a raw parse missing effective_bb must NOT surface a HARD warning.
 
@@ -544,6 +544,7 @@ def test_node_depth_short_allin_sidepot_keeps_known_played_effective():
     assert_eq(nodes[0]["depth_bucket"], 17)
 
 
+@pytest.mark.gtow
 def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor():
     """MTTHUGeneral has sub-8bb trees. A 4.34bb shove/call must stay on 4.125
     and normalize the SB shove to RAI (0495200d), not query 8.125/R2."""
@@ -979,6 +980,7 @@ def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
     assert_in("EFFECTIVE_BB", [i["code"] for i in blocked["validation"]["hard"]])
 
 
+@pytest.mark.gtow
 def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
     """H3660 end-to-end: a flop shove hero calls solves at hero's ~35bb, not the
     80bb tree the max_raise*10 effective_bb fallback leaves in place.
@@ -1006,6 +1008,7 @@ def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
                   "every flop node must query the shove-depth tree")
 
 
+@pytest.mark.gtow
 def test_analyze_open_node_keeps_deep_depth_under_allin_override():
     """D1d: an all-in that reopens to hero no longer drags the OPEN node to jam
     depth. Hero UTG opens (39bb stack), an early seat jams 19.9bb: the open spot

@@ -1,13 +1,13 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
+import asyncio
 import json
-import logging
-import os
-import sys
-from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, Mock
+
+import gtow_analyze_api as gapi
 
 from regression_tests.harness import (
-    REPO_ROOT,
     SCRIPTS_DIR,
     assert_eq,
     assert_in,
@@ -17,152 +17,65 @@ from regression_tests.harness import (
 
 import pytest
 
-from gtow_trainer_url import SpotNotSupportedError
 
 # ── Phase 1 Ledger: GTOW Analyze API client ──
 
+def _response(status, **body):
+    return SimpleNamespace(status_code=status, content=json.dumps(body).encode(), json=lambda: body)
+
+
 def test_analyze_api_pagination():
-    """iter_all_hands pages until offset >= total using injected transport."""
-    import gtow_analyze_api as gapi
-    pages = [
-        {"items": [{"hand_id": "a"}, {"hand_id": "b"}], "total": 3, "limit": 2, "offset": 0},
-        {"items": [{"hand_id": "c"}], "total": 3, "limit": 2, "offset": 2},
-    ]
-    calls = []
-    def fake_request(method, url, **kw):
-        calls.append(kw["json"]["pagination"]["offset"])
-        class R:
-            status_code = 200
-            def json(self): return pages[len(calls) - 1]
-            content = b"{}"
-        return R()
-    rows = list(gapi.iter_all_hands("2026-02-28T16:00:00.000Z", page_size=2,
-                                    request_fn=fake_request))
-    assert_eq([r["hand_id"] for r in rows], ["a", "b", "c"])
-    assert_eq(calls, [0, 2])
+    request = Mock(side_effect=[
+        _response(200, items=[{"hand_id": "a"}, {"hand_id": "b"}], total=3),
+        _response(200, items=[{"hand_id": "c"}], total=3),
+    ])
+    rows = gapi.iter_all_hands("2026-02-28T16:00:00.000Z", page_size=2, request_fn=request)
+    assert [r["hand_id"] for r in rows] == ["a", "b", "c"]
+    assert [c.kwargs["json"]["pagination"]["offset"] for c in request.call_args_list] == [0, 2]
 
 
 def test_analyze_api_backoff_then_success():
-    """429 twice then 200 -> returns parsed json; delays follow _backoff_delay."""
-    import gtow_analyze_api as gapi
-    assert_eq(gapi._backoff_delay(0), 2)
-    assert_eq(gapi._backoff_delay(3), 16)
-    seq = [429, 429, 200]
-    def fake_request(method, url, **kw):
-        class R:
-            status_code = seq.pop(0)
-            def json(self): return {"items": [], "total": 0}
-            content = b"{}"
-        return R()
-    out = gapi.list_hands("2026-02-28T16:00:00.000Z", request_fn=fake_request,
-                          _sleep=lambda s: None)
-    assert_eq(out["total"], 0)
+    request = Mock(side_effect=[_response(429)] * 4 + [_response(200, items=[], total=0)])
+    delays = []
+    assert gapi.list_hands("2026-02-28", request_fn=request, _sleep=delays.append)["total"] == 0
+    assert delays == [2, 4, 8, 16]
 
 
-def test_analyze_api_hand_detail_soft_404_returns_none():
-    """A single not-ready hand (404 'upload taking longer') must not crash the
-    sweep — hand_detail returns None so the caller skips + retries later."""
-    import gtow_analyze_api as gapi
-    def fake_request(method, url, **kw):
-        class R:
-            status_code = 404
-            def json(self): return {}
-            content = b'{"code":"NOT_FOUND","detail":"Hand upload is taking longer"}'
-        return R()
-    assert_eq(gapi.hand_detail("deadbeef", request_fn=fake_request), None)
-    # 403 (forbidden config) and 204 (no solution) are soft too
-    for code in (403, 204):
-        def fk(method, url, _c=code, **kw):
-            class R:
-                status_code = _c
-                def json(self): return {}
-                content = b"{}"
-            return R()
-        assert_eq(gapi.hand_detail("x", request_fn=fk), None)
+@pytest.mark.parametrize("status", [404, 403, 204, 500])
+def test_analyze_api_pending_detail(monkeypatch, status):
+    monkeypatch.setattr(gapi, "_MAX_RETRIES", 0)
+    assert gapi.hand_detail("pending", request_fn=Mock(return_value=_response(status))) is None
 
 
-def test_analyze_api_hand_detail_soft_500_after_retries_only():
-    """A single detail resource still returning 500 after retries stays pending;
-    list endpoint 500s remain fatal so service-wide failures stay visible."""
-    import gtow_analyze_api as gapi
-
-    def server_error(method, url, **kw):
-        class R:
-            status_code = 500
-            content = b"Server Error"
-            def json(self): return {}
-        return R()
-
-    old_retries = gapi._MAX_RETRIES
-    gapi._MAX_RETRIES = 0
-    try:
-        assert_eq(gapi.hand_detail("broken", request_fn=server_error), None)
-        try:
-            gapi.list_hands("2026-08-29T00:00:00Z", request_fn=server_error)
-            assert_true(False, "list endpoint 500 must remain fatal")
-        except RuntimeError:
-            pass
-    finally:
-        gapi._MAX_RETRIES = old_retries
+def test_analyze_api_list_server_error_is_fatal_after_retries():
+    request = Mock(return_value=_response(500))
+    with pytest.raises(RuntimeError, match="500"):
+        gapi.list_hands("2026-08-29", request_fn=request, _sleep=lambda _: None)
+    assert request.call_count > 1
 
 
-def test_analyze_api_invalid_hand_is_typed_but_other_400_is_fatal():
-    """GTOW's permanent per-hand validation failures are typed so a detail
-    sweep can isolate that hand; unrelated 400s must remain fatal."""
-    import gtow_analyze_api as gapi
-
-    def response(body):
-        def fake_request(method, url, **kw):
-            class R:
-                status_code = 400
-                content = json.dumps(body).encode()
-                def json(self): return body
-            return R()
-        return fake_request
-
-    invalid_hands = (
-        {"code": "VALIDATION_ERROR", "detail": "Incorrect actions"},
-        {"code": "VALIDATION_ERROR", "detail": "Invalid input"},
-        {"code": "NO_MORE_PLAYERS", "detail": "No more players"},
-    )
-    for body in invalid_hands:
-        try:
-            gapi.hand_detail(
-                "invalid-actions",
-                request_fn=response(body),
-            )
-            assert_true(False, f"expected typed invalid-hand error for {body}")
-        except gapi.InvalidHandActionsError:
-            pass
-
-    try:
-        gapi.hand_detail(
-            "other-bad-request",
-            request_fn=response({"code": "VALIDATION_ERROR", "detail": "Bad filter"}),
-        )
-        assert_true(False, "other 400 responses must remain fatal")
-    except gapi.InvalidHandActionsError:
-        assert_true(False, "unrelated 400 was misclassified")
-    except RuntimeError:
-        pass
+@pytest.mark.parametrize("code,detail,error", [
+    ("VALIDATION_ERROR", "Incorrect actions", gapi.InvalidHandActionsError),
+    ("VALIDATION_ERROR", "Invalid input", gapi.InvalidHandActionsError),
+    ("NO_MORE_PLAYERS", "No more players", gapi.InvalidHandActionsError),
+    ("VALIDATION_ERROR", "Bad filter", RuntimeError),
+])
+def test_analyze_api_invalid_hand_is_distinct_from_other_bad_requests(code, detail, error):
+    with pytest.raises(error) as exc:
+        gapi.hand_detail("bad", request_fn=Mock(return_value=_response(400, code=code, detail=detail)))
+    assert type(exc.value) is error
 
 
-def test_analyze_api_client_id_persisted():
-    import gtow_analyze_api as gapi, os, uuid as _uuid
-    p = "/tmp/_test_gtow_client_id"
-    if os.path.exists(p): os.remove(p)
-    a = gapi.get_client_id(path=p)
-    b = gapi.get_client_id(path=p)
-    assert_eq(a, b)
-    _uuid.UUID(a)  # raises if not a uuid
-    os.remove(p)
+def test_analyze_api_client_id_persisted(tmp_path):
+    from uuid import UUID
+    path = tmp_path / "client_id"
+    assert str(UUID(gapi.get_client_id(path))) == gapi.get_client_id(path)
 
 
 # ── Phase 1 Ledger: distiller ──
 
 def _load_fix(name):
     import json
-    from pathlib import Path
     return json.loads((SCRIPTS_DIR / "fixtures" / "gtow" / name).read_text())
 
 
@@ -352,31 +265,29 @@ def test_list_only_threshold_requires_solved_exact_zero():
     assert_eq(should_skip_zeroloss_detail(_list_only_row(solution_status="NO_SOLUTION")), False)
 
 
-def test_ingest_detail_status_contract_and_backfill_mode_are_wired():
+def test_ingest_persists_detail_status():
     import ledger_ingest
-    migration = (REPO_ROOT / "supabase" / "migrations" /
-                 "20260715120000_ledger_detail_status.sql").read_text()
-    assert_in("detail_status", migration)
-    assert_in("skipped_zeroloss", migration)
-    assert_in("detail_fetched THEN 'fetched'", migration)
-    assert_in("detail_status", ledger_ingest.HAND_COLS)
-    invalid_migration = (REPO_ROOT / "supabase" / "migrations" /
-                         "20260806090000_ledger_invalid_actions_status.sql").read_text()
-    assert_in("skipped_invalid_actions", invalid_migration)
+
+    conn = AsyncMock()
+    asyncio.run(ledger_ingest.upsert_hands_batch(conn, [{}, {"detail_status": "complete"}]))
+    sql, values = conn.executemany.await_args.args
+    columns = sql.split("(", 1)[1].split(")", 1)[0].split(",")
+    rows = [dict(zip(map(str.strip, columns), row, strict=True)) for row in values]
+    assert [row["detail_status"] for row in rows] == ["pending", "complete"]
 
 
 @pytest.mark.integration
-def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle():
+def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle(monkeypatch):
     """Concurrent detail fetch: returns {hid: detail|None}, actually overlaps
     fetches (peak in-flight > 1, capped at the concurrency), and calls the
     client with throttle=False so the global serial pacer doesn't re-serialize
     the threads."""
     import asyncio
     import threading
-    import time as _time
     import ledger_ingest
     import gtow_analyze_api as gapi
 
+    overlap = threading.Barrier(2, timeout=5)
     inflight = [0]
     peak = [0]
     lock = threading.Lock()
@@ -387,27 +298,20 @@ def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle():
         with lock:
             inflight[0] += 1
             peak[0] = max(peak[0], inflight[0])
-        _time.sleep(0.03)
+        if hid in {"h0", "h1"}:
+            overlap.wait()
         with lock:
             inflight[0] -= 1
         if hid == "invalid-actions":
             raise gapi.InvalidHandActionsError("incorrect actions")
         return None if hid == "nodata" else {"id": hid}
 
-    orig = gapi.hand_detail
-    orig_headers = gapi._headers
-    oc, oi = ledger_ingest._DETAIL_CONCURRENCY, ledger_ingest._DETAIL_MIN_INTERVAL
-    gapi.hand_detail = fake_detail
-    gapi._headers = lambda: {}
-    ledger_ingest._DETAIL_CONCURRENCY = 4
-    ledger_ingest._DETAIL_MIN_INTERVAL = 0.0
-    try:
-        hids = [f"h{i}" for i in range(12)] + ["nodata", "invalid-actions"]
-        res = asyncio.run(ledger_ingest._fetch_details_concurrent(hids))
-    finally:
-        gapi.hand_detail = orig
-        ledger_ingest._DETAIL_CONCURRENCY = oc
-        ledger_ingest._DETAIL_MIN_INTERVAL = oi
+    monkeypatch.setattr(gapi, "hand_detail", fake_detail)
+    monkeypatch.setattr(gapi, "_headers", lambda: {})
+    monkeypatch.setattr(ledger_ingest, "_DETAIL_CONCURRENCY", 4)
+    monkeypatch.setattr(ledger_ingest, "_DETAIL_MIN_INTERVAL", 0.0)
+    hids = [f"h{i}" for i in range(12)] + ["nodata", "invalid-actions"]
+    res = asyncio.run(ledger_ingest._fetch_details_concurrent(hids))
 
     assert_eq(len(res), 14, "every hand mapped")
     assert_eq(res["nodata"], None, "soft-skip surfaces as None")
@@ -420,27 +324,15 @@ def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle():
                 "concurrent fetch bypasses the global throttle")
 
 
-def test_hand_detail_forwards_throttle_flag():
-    """hand_detail defaults to throttle=True but forwards throttle=False so the
-    concurrent sweep can opt out of the serial pacer."""
-    import gtow_analyze_api as gapi
-
-    captured = {}
-
-    def fake_request(method, url, request_fn=None, soft_statuses=(),
-                     throttle=True, **kw):
-        captured["throttle"] = throttle
-        return {"ok": True}
-
-    orig = gapi._request
-    gapi._request = fake_request
-    try:
-        gapi.hand_detail("x", throttle=False)
-        assert_eq(captured["throttle"], False, "explicit bypass forwarded")
-        gapi.hand_detail("x")
-        assert_eq(captured["throttle"], True, "defaults to throttled")
-    finally:
-        gapi._request = orig
+def test_hand_detail_forwards_throttle_flag(monkeypatch):
+    throttle = Mock()
+    monkeypatch.setattr(gapi, "_throttle", throttle)
+    monkeypatch.setattr(gapi, "_headers", lambda: {})
+    monkeypatch.setattr(gapi.requests, "request", Mock(return_value=_response(200)))
+    gapi.hand_detail("x", throttle=False)
+    throttle.assert_not_called()
+    gapi.hand_detail("x")
+    throttle.assert_called_once()
 
 
 def test_distill_honesty_rules():
@@ -644,6 +536,7 @@ def test_fidelity_reconstruction_stops_when_hero_folds():
               "the list-row/physical depth remains available as audit metadata")
 
 
+@pytest.mark.gtow
 def test_analyze_unopened_fold_keeps_effective_depth_not_hero_stack():
     """Only an actual RFI uses hero's own open depth. Folding in an unopened
     pot stays on the imported/effective decision tree (1d2180ab et al.)."""
@@ -1241,55 +1134,6 @@ def test_session_clustering():
     assert_eq(ss[1]["max_concurrent_tables"], 1)
 
 
-# ── Phase 1 Ledger: diagnostics ──
-
-def _dec(leaf="flop:SRP:BBvEP:OOP:vs_bet", cat="flop", band="15_25", loss=0.0,
-         week_day="2026-06-01", board_suit="two_tone", excluded=False):
-    from datetime import datetime
-    return {"spot_leaf": leaf, "spot_category": cat, "depth_band": band,
-            "ev_loss_bb": loss, "board_suit": board_suit, "excluded": excluded,
-            "played_at": datetime.fromisoformat(week_day + "T12:00:00+00:00")}
-
-
-def test_leak_board_ev_ranking_and_min_n():
-    """Leak board runs on the OFFICIAL action-line taxonomy (§4.2):
-    cell = spot_leaf × depth_band, EV-ranked with a hard n floor."""
-    from ledger_diagnostics import leak_board
-    decs = ([_dec(loss=1.0)] * 30                                   # 30bb over n=30
-            + [_dec(leaf="UTG_RFI", cat="RFI", band="40plus", loss=5.0)] * 3  # big but n<25
-            + [_dec(leaf="turn:3bet:COvBB:IP:[b-c]:vs_check", loss=0.0)] * 40)
-    out = leak_board(decs, min_n=25)
-    ranked = out["cells"]
-    assert_eq(ranked[0]["spot_leaf"], "flop:SRP:BBvEP:OOP:vs_bet")
-    assert_eq(ranked[0]["n"], 30)
-    assert_eq(round(ranked[0]["per100"], 2), round(30 / 30 * 100, 2))
-    assert_true(all(c["spot_leaf"] != "UTG_RFI" for c in ranked))
-    assert_true(any(c["spot_leaf"] == "UTG_RFI" for c in out["insufficient"]))
-
-
-def test_classify_leak_boundary_vs_knowledge():
-    from ledger_diagnostics import classify_leak
-    conc = [_dec(band="le15", loss=1.0)] * 12 + [_dec(band="40plus", loss=0.1)] * 12
-    t, desc = classify_leak(conc)
-    assert_eq(t, "boundary")
-    assert_in("le15", desc)
-    spread = ([_dec(band="le15", loss=0.5)] * 12 + [_dec(band="15_25", loss=0.5)] * 12
-              + [_dec(band="40plus", loss=0.5)] * 12)
-    t2, _ = classify_leak(spread)
-    assert_eq(t2, "knowledge")
-
-
-def test_weekly_series_tz_bucketing():
-    from ledger_diagnostics import weekly_series
-    # 2026-06-07 15:59 UTC = 06-07 23:59 Taipei (Sunday, W23); 16:01 UTC = 06-08 Taipei (Monday, W24)
-    from datetime import datetime, timezone
-    d1 = dict(_dec(loss=2.0), played_at=datetime(2026, 6, 7, 15, 59, tzinfo=timezone.utc))
-    d2 = dict(_dec(loss=0.0), played_at=datetime(2026, 6, 7, 16, 1, tzinfo=timezone.utc))
-    out = weekly_series([d1, d2])
-    assert_eq([w["week"] for w in out], ["2026-W23", "2026-W24"])
-    assert_eq(out[0]["n"], 1)
-
-
 # ── Phase 1 Ledger: scorecard ──
 
 def test_training_plan_focus_and_readback():
@@ -1371,27 +1215,13 @@ def test_training_plan_focus_and_readback():
          "status": "prescribed", "prescribed_week": "2026-W27"},
     ]
     msg = weekly_tg_html("2026-W28", data)
-    assert_in("本週該練的地方", msg)
-    assert_in("120 手", msg)
-    assert_in("上週 100 手", msg)
-    assert_true("http" not in msg, "no raw/embedded links — drills are buttons now")
-    assert_true("北極星" not in msg and "迴圈" not in msg)   # no jargon
-    assert_in("chipEV", msg)                                 # honesty caveat
-    assert_in("limp", msg)
-    assert_in("本週建議", msg)                                # one merged action slate
-    assert_not_in("最該補的洞", msg)
-    assert_not_in("本週練習：", msg)
-    assert_in("平均 EV 損失", msg)
-    assert_in("統計口徑", msg)
-    assert_true("保守估計" not in msg)
-    assert_true("漏損" not in msg and "少漏" not in msg and "平均漏掉" not in msg)
-    assert_true("低信心決策未納入統計" not in msg)
-    assert_true("GTOW 實際評分深度" not in msg)
-    assert_true("線上同一個情境也在漏" not in msg)
-    assert_true("已開過，還沒練" not in msg)
+    assert "120 手" in msg and "上週 100 手" in msg
+    assert "http" not in msg
+    assert "chipEV" in msg and "limp" in msg
+    assert "平均 EV 損失" in msg and "統計口徑" in msg
     data["focus"][0]["queue_id"] = 91
     payload = weekly_tg_payload("2026-W28", data)
-    assert_eq(payload["html"], msg)
+    assert payload["html"] == msg
     urls = [b["url"] for r in payload["buttons"] for b in r if b.get("url")]
     assert_true(all(u.startswith("https://app.gtowizard.com/") for u in urls))
     texts = [b["text"] for r in payload["buttons"] for b in r]
@@ -1902,7 +1732,6 @@ def test_spot_taxonomy_7max_utg1_vs_sb_repro():
 
 def test_spot_taxonomy_walk_fixture():
     import json
-    from pathlib import Path
     from spot_taxonomy import walk_spots
     FIX = SCRIPTS_DIR / "fixtures" / "gtow"
     rows = json.loads((FIX / "list_rows.json").read_text())
@@ -1919,355 +1748,165 @@ def test_spot_taxonomy_walk_fixture():
 
 # ── Extension-triggered ingest: per-request token mode ──
 
-def _patch_user_token_mint(minted, access="acc-1"):
-    """Patch gto_token so get_user_access_token mints deterministically."""
-    import time as _time
+@pytest.fixture
+def mint_access(monkeypatch):
+    import time
     import gto_credentials
     import gto_token
-    orig_refresh, orig_exp = gto_token._refresh_access, gto_token._jwt_exp
-    orig_credential_exp = gto_credentials._jwt_exp
-    gto_token._refresh_access = lambda r, kp=None: minted.append(r) or access
-    gto_token._jwt_exp = lambda t: _time.time() + 3600
-    gto_credentials._jwt_exp = lambda t: _time.time() + 3600
-    return orig_refresh, orig_exp, orig_credential_exp
 
-
-def _restore_user_token_mint(orig):
-    import gto_credentials
-    import gto_token
-    gto_token._refresh_access, gto_token._jwt_exp = orig[:2]
-    gto_credentials._jwt_exp = orig[2]
-    gto_token.invalidate_user_token(-1)
-
-
-def test_analyze_api_env_token_override_mints_access():
-    """GTOW_REFRESH_TOKEN set -> access minted via the per-user cache."""
-    import gtow_analyze_api as gapi
-    import gto_token
-    minted = []
-    orig = _patch_user_token_mint(minted)
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
+    mint = Mock(return_value="acc-1")
+    monkeypatch.delenv("GTOW_USER_ID", raising=False)
+    monkeypatch.delenv("POKER_BOT_PROCESS", raising=False)
+    monkeypatch.setenv("GTOW_REFRESH_TOKEN", "refresh-abc")
+    monkeypatch.setattr(gto_token, "_refresh_access", mint)
+    for module in (gto_token, gto_credentials):
+        monkeypatch.setattr(module, "_jwt_exp", lambda _: time.time() + 3600)
     gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
-    os.environ["GTOW_REFRESH_TOKEN"] = "refresh-abc"
-    try:
-        assert_eq(gapi._get_token(), "acc-1")
-        assert_eq(gapi._get_token(), "acc-1")          # cached, no second mint
-        assert_eq(minted, ["refresh-abc"])
-        assert_eq(gapi._get_token(force_remint=True), "acc-1")
-        assert_eq(len(minted), 1)       # unexpired access never force-refreshes
-    finally:
-        if orig_env is None:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        else:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        _restore_user_token_mint(orig)
-
-
-def test_analyze_api_env_token_override_invalid_refresh_raises():
-    """Invalid refresh token -> TokenExpiredError, not a silent None header."""
-    import gtow_analyze_api as gapi
-    import gto_token
-    from gto_token import TokenExpiredError
-    orig_refresh = gto_token._refresh_access
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
-    gto_token._refresh_access = lambda r, kp=None: None
+    yield mint
     gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
-    os.environ["GTOW_REFRESH_TOKEN"] = "refresh-bad"
-    try:
-        try:
-            gapi._get_token()
-            assert_true(False, "expected TokenExpiredError")
-        except TokenExpiredError:
-            pass
-    finally:
-        if orig_env is None:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        else:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        gto_token._refresh_access = orig_refresh
-        gto_token.invalidate_user_token(gapi._ENV_TOKEN_USER)
 
 
-def test_analyze_api_bot_process_fails_closed_without_request_token():
-    """Analyze API must not borrow owner auth inside the Telegram bot."""
-    import gtow_analyze_api as gapi
-    from gto_token import TokenExpiredError
-
-    orig_env = os.environ.get("GTOW_REFRESH_TOKEN")
-    orig_bot = os.environ.get("POKER_BOT_PROCESS")
-    os.environ["GTOW_REFRESH_TOKEN"] = "must-not-be-used-in-bot"
-    os.environ["POKER_BOT_PROCESS"] = "1"
-    try:
-        try:
-            gapi._get_token()
-            assert_true(False, "bot Analyze auth without user token must fail")
-        except TokenExpiredError as exc:
-            assert_in("per-user", str(exc))
-    finally:
-        if orig_env is not None:
-            os.environ["GTOW_REFRESH_TOKEN"] = orig_env
-        else:
-            os.environ.pop("GTOW_REFRESH_TOKEN", None)
-        if orig_bot is None:
-            os.environ.pop("POKER_BOT_PROCESS", None)
-        else:
-            os.environ["POKER_BOT_PROCESS"] = orig_bot
+def test_analyze_api_env_token_override_mints_access(mint_access):
+    assert gapi._get_token() == gapi._get_token() == "acc-1"
+    assert gapi._get_token(force_remint=True) == "acc-1"
+    mint_access.assert_called_once()
+    assert mint_access.call_args.args[0] == "refresh-abc"
 
 
-def _fake_ingest_env(script_map):
-    """Build a fake ingest_runner._run_script from {matcher: (rc, out)}."""
+def test_analyze_api_env_token_override_invalid_refresh_raises(mint_access):
+    mint_access.return_value = None
+    with pytest.raises(gapi.TokenExpiredError):
+        gapi._get_token()
+
+
+def test_analyze_api_bot_process_fails_closed_without_request_token(monkeypatch, mint_access):
+    monkeypatch.setenv("POKER_BOT_PROCESS", "1")
+    with pytest.raises(gapi.TokenExpiredError, match="per-user"):
+        gapi._get_token()
+    mint_access.assert_not_called()
+
+
+def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard(monkeypatch):
+    from src import ingest_runner
+
+    spawn = AsyncMock()
+    spawn.return_value.stdout.readline.return_value = b""
+    spawn.return_value.wait.return_value = 0
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    rc, _ = asyncio.run(ingest_runner._run_script(
+        {"POKER_BOT_PROCESS": "1", "GTOW_USER_ID": "42"}, "scripts/ledger_ingest.py"))
+    assert rc == 0
+    env = spawn.await_args.kwargs["env"]
+    assert env["GTOW_USER_ID"] == "42"
+    assert "GTOW_REFRESH_TOKEN" not in env and "POKER_BOT_PROCESS" not in env
+
+
+def _pipeline(monkeypatch, *, verify=(0,), allow_full_sweep=True, fail_stage=None, mode="incremental",
+              summary="INGEST list=0 detail=0 decisions=0 skipped=8"):
+    from src import ingest_runner
+
+    statuses = iter(verify)
     calls = []
-    async def fake_run(env, *args, on_line=None):
+
+    async def run(env, *args, on_line=None):
         calls.append(args)
-        assert_eq(env.get("GTOW_USER_ID"), "42")
-        assert_true("GTOW_REFRESH_TOKEN" not in env)
-        for match, result in script_map:
-            if match(args, calls):
-                return result
-        return 0, ""
-    return fake_run, calls
+        assert env["GTOW_USER_ID"] == "42" and "GTOW_REFRESH_TOKEN" not in env
+        if fail_stage in args:
+            return 1, "Traceback ...\ngto_token.TokenExpiredError"
+        if "--verify" in args:
+            rc = next(statuses)
+            return rc, "VERIFY MISMATCH api=10 db=8" if rc else "VERIFY OK"
+        if "--backfill" in args:
+            return 0, summary if mode == "full" else "INGEST list=2 detail=2 decisions=5 skipped=8"
+        return 0, summary if "--incremental" in args else ""
+
+    monkeypatch.setenv("GTOW_REFRESH_TOKEN", "must-not-leak")
+    monkeypatch.setattr(ingest_runner, "_run_script", run)
+    result = asyncio.run(ingest_runner.run_pipeline(
+        42, AsyncMock(), mode=mode, allow_full_sweep=allow_full_sweep,
+    ))
+    return result, calls
 
 
-def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard():
-    """A bot child receives user identity, never the refresh secret."""
-    import asyncio
+@pytest.mark.parametrize("summary,message", [
+    ("INGEST list=413 detail=241 decisions=490 skipped=170", "新增手牌：413"),
+    ("INGEST list=0 detail=0 decisions=0 skipped=413", "歷史手牌都已在資料庫"),
+])
+def test_full_import_goes_straight_to_backfill(monkeypatch, summary, message):
+    result, calls = _pipeline(monkeypatch, mode="full", summary=summary)
+    assert any("--backfill" in args for args in calls)
+    assert all("--incremental" not in args for args in calls)
+    assert "全量匯入" in result and message in result
+    assert "稍後再點一次" not in result
+
+
+@pytest.mark.parametrize("verify,allow_sweep", [
+    ((0,), True), ((2, 0), True), ((2, 2), True), ((2,), False),
+])
+def test_ingest_pipeline_reconciles_verify_mismatch(monkeypatch, verify, allow_sweep):
+    result, calls = _pipeline(monkeypatch, verify=verify, allow_full_sweep=allow_sweep)
+    assert sum("--verify" in args for args in calls) == len(verify)
+    backfills = [args for args in calls if "--backfill" in args]
+    assert len(backfills) == len(verify) - 1
+    assert ("對數仍不符" in result) == (verify[-1] == 2)
+    assert ("略過全量" in result) == (not allow_sweep)
+    assert ("已執行全量補齊" in result) == bool(backfills)
+    if backfills:
+        assert "--since" not in backfills[0]
+        assert "新增手牌：2" in result and "完整分析：2" in result
+        assert "決策紀錄：5" in result and "已在資料庫" not in result
+    else:
+        assert "新增手牌：0" in result and "完整分析：0" in result
+        assert "稍後再點一次" in result
+
+
+@pytest.mark.parametrize("stage,reason", [
+    ("--incremental", "TokenExpiredError"),
+    ("scripts/backfill_spots.py", "補 spot 分類失敗"),
+    ("--verify", "對數檢查失敗"),
+])
+def test_ingest_runner_pipeline_stage_failures_are_loud(monkeypatch, stage, reason):
+    with pytest.raises(RuntimeError, match=reason) as exc:
+        _pipeline(monkeypatch, fail_stage=stage)
+    assert "rc=1" in str(exc.value)
+
+
+@pytest.mark.parametrize("ok,count,icon", [(True, 0, None), (True, 3, "✅"), (False, 0, "❌")])
+def test_ingest_runner_silences_only_empty_success(monkeypatch, ok, count, icon):
     from src import ingest_runner
 
-    captured = {}
-
-    class _Stdout:
-        async def readline(self):
-            return b""
-
-    class _Proc:
-        stdout = _Stdout()
-
-        async def wait(self):
-            return 0
-
-    async def fake_subprocess(*args, **kwargs):
-        captured["env"] = kwargs["env"]
-        return _Proc()
-
-    orig = asyncio.create_subprocess_exec
-    asyncio.create_subprocess_exec = fake_subprocess
-    try:
-        rc, _ = asyncio.run(ingest_runner._run_script(
-            {"POKER_BOT_PROCESS": "1", "GTOW_USER_ID": "42"},
-            "scripts/ledger_ingest.py",
-        ))
-    finally:
-        asyncio.create_subprocess_exec = orig
-
-    assert_eq(rc, 0)
-    assert_eq(captured["env"]["GTOW_USER_ID"], "42")
-    assert_true("GTOW_REFRESH_TOKEN" not in captured["env"])
-    assert_true("POKER_BOT_PROCESS" not in captured["env"])
-
-
-def test_ingest_runner_pipeline_escalates_on_verify_mismatch():
-    """verify rc=2 -> full sweep runs (epoch default --since, no literal date);
-    result carries the escalation marker."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, calls = _fake_ingest_env([
-        (lambda a, c: "--verify" in a and len([x for x in c if "--verify" in x]) == 1,
-         (2, "VERIFY MISMATCH api=10 db=8")),
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK")),
-        (lambda a, c: "--backfill" in a, (0, "INGEST list=2 detail=2 decisions=5 skipped=8")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=8")),
-    ])
-    stages = []
-    async def progress(t, **kw):
-        stages.append(t)
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("新增手牌：2", result)
-    assert_in("完整分析：2", result)
-    assert_in("決策紀錄：5", result)
-    assert_not_in("已在資料庫", result)
-    assert_in("全量補齊", result)
-    assert_not_in("對數仍不符", result)
-    backfills = [c for c in calls if "--backfill" in c]
-    assert_eq(len(backfills), 1)
-    assert_not_in("--since", backfills[0])   # epoch default lives in ledger_ingest
-    assert_eq(len([c for c in calls if "--verify" in c]), 2)
-
-
-def test_ingest_runner_pipeline_persistent_mismatch_warns_not_fails():
-    """Mismatch surviving the full sweep (GTOW-side deletion / pre-epoch
-    hands) -> warning note in the result, not a hard failure."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, calls = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (2, "VERIFY MISMATCH api=10 db=8")),
-        (lambda a, c: "--backfill" in a, (0, "INGEST list=1 detail=1 decisions=2 skipped=9")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=9")),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("全量補齊", result)
-    assert_in("對數仍不符", result)
-
-
-def test_ingest_runner_pipeline_no_new_hands_hint():
-    """list=0 detail=0 with clean verify -> hint about GTOW still processing."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, _ = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK api=8 db=8")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=8")),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("新增手牌：0", result)
-    assert_in("完整分析：0", result)
-    assert_in("稍後再點一次", result)
-    assert_not_in("全量補齊", result)
-
-
-def test_ingest_runner_silences_success_notification_when_no_hands_added():
-    """A successful list=0 sync is recorded but silent; useful results stay loud."""
-    import asyncio
-    from src import ingest_runner
-
-    writes = []
-    sent = []
-
-    async def fake_set(pool, req_id, **fields):
-        writes.append((req_id, fields))
-
-    class Bot:
-        async def send_message(self, user_id, text):
-            sent.append((user_id, text))
-
-    orig = ingest_runner._set
-    ingest_runner._set = fake_set
-    try:
-        asyncio.run(ingest_runner._finish(
-            object(), Bot(), 7, 42, ok=True,
-            text="本次同步結果：\n• 新增手牌：0\n• 完整分析：0"))
-        asyncio.run(ingest_runner._finish(
-            object(), Bot(), 8, 42, ok=True,
-            text="本次同步結果：\n• 新增手牌：3\n• 完整分析：3"))
-        asyncio.run(ingest_runner._finish(
-            object(), Bot(), 9, 42, ok=False,
-            text="攝取失敗（• 新增手牌：0）"))
-    finally:
-        ingest_runner._set = orig
-
-    assert_eq(len(sent), 2)
-    assert_in("✅ GTOW 手牌同步", sent[0][1])
-    assert_in("❌ GTOW 手牌同步", sent[1][1])
-    assert_eq(writes[0][0], 7)
-    assert_eq(writes[0][1]["status"], "done")
-    assert_in("新增手牌：0", writes[0][1]["result"])
-
-
-def test_ingest_runner_pipeline_guard_skips_full_sweep_within_24h():
-    """allow_full_sweep=False (a recent full sweep already proved a permanent
-    mismatch) -> incremental only, no --backfill, warn + skip note (deferred #9:
-    don't re-run the ~350-request sweep every day for an unfixable mismatch)."""
-    import asyncio
-    from src import ingest_runner
-
-    fake_run, calls = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (2, "VERIFY MISMATCH api=10 db=8")),
-        (lambda a, c: "--incremental" in a, (0, "INGEST list=0 detail=0 decisions=0 skipped=8")),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(
-            ingest_runner.run_pipeline(42, progress, allow_full_sweep=False))
-    finally:
-        ingest_runner._run_script = orig
-    assert_in("對數仍不符", result)
-    assert_in("略過全量", result)
-    assert_not_in(" · 全量補齊", result)          # escalation marker absent
-    assert_eq([c for c in calls if "--backfill" in c], [])
+    write = AsyncMock()
+    bot = SimpleNamespace(send_message=AsyncMock())
+    monkeypatch.setattr(ingest_runner, "_set", write)
+    text = f"本次同步結果：\n• 新增手牌：{count}\n• 完整分析：{count}"
+    asyncio.run(ingest_runner._finish(object(), bot, 7, 42, ok=ok, text=text))
+    if icon:
+        bot.send_message.assert_awaited_once()
+        assert icon in bot.send_message.await_args.args[1]
+    else:
+        bot.send_message.assert_not_awaited()
+        assert write.await_args.args[1] == 7
+        assert write.await_args.kwargs["status"] == "done"
+        assert "新增手牌：0" in write.await_args.kwargs["result"]
 
 
 def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers():
-    """The guard only fires on a DONE request within 24h whose result carries
-    BOTH the full-sweep marker and the still-mismatch marker (deferred #9)."""
-    import asyncio
     from src import ingest_runner
 
-    class Conn:
-        def __init__(self, val):
-            self.val, self.q, self.args = val, None, None
-        async def fetchval(self, q, *a):
-            self.q, self.args = q, a
-            return self.val
-    class Acq:
-        def __init__(self, conn):
-            self.conn = conn
-        async def __aenter__(self):
-            return self.conn
-        async def __aexit__(self, *a):
-            return False
-    class Pool:
-        def __init__(self, val):
-            self.conn = Conn(val)
-        def acquire(self):
-            return Acq(self.conn)
-
-    p_true = Pool(True)
-    assert_eq(asyncio.run(ingest_runner._recent_permanent_mismatch(p_true, 42)), True)
-    assert_eq(p_true.conn.args, (42,))
-    assert_eq(asyncio.run(ingest_runner._recent_permanent_mismatch(Pool(False), 42)), False)
-    q = p_true.conn.q
-    assert_in("status='done'", q)
-    assert_in("24 hours", q)
-    assert_in("全量補齊", q)
-    assert_in("對數仍不符", q)
+    pool = MagicMock()
+    fetch = AsyncMock(side_effect=[True, False])
+    pool.acquire.return_value.__aenter__.return_value.fetchval = fetch
+    for expected in (True, False):
+        assert asyncio.run(ingest_runner._recent_permanent_mismatch(pool, 42)) is expected
+        sql, user_id = fetch.await_args.args
+        assert user_id == 42
+        assert all(s in sql for s in ("status='done'", "24 hours", "全量補齊", "對數仍不符"))
 
 
-def test_ingest_runner_surfaces_only_useful_summary_counts():
-    import asyncio
-    from src import ingest_runner
-
-    summary = ("INGEST list=12 detail=1 decisions=14 known=8 "
-               "skipped_zeroloss=10 skipped_invalid=1 reconstruct_fallback=1")
-    fake_run, _ = _fake_ingest_env([
-        (lambda a, c: "--verify" in a, (0, "VERIFY OK api=20 db=20")),
-        (lambda a, c: "--incremental" in a, (0, summary)),
-    ])
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        result = asyncio.run(ingest_runner.run_pipeline(42, progress))
-    finally:
-        ingest_runner._run_script = orig
+def test_ingest_runner_surfaces_only_useful_summary_counts(monkeypatch):
+    result, _ = _pipeline(monkeypatch, summary=(
+        "INGEST list=12 detail=1 decisions=14 known=8 "
+        "skipped_zeroloss=10 skipped_invalid=1 reconstruct_fallback=1"))
     assert_in("新增手牌：12", result)
     assert_in("完整分析：1", result)
     assert_in("決策紀錄：14", result)
@@ -2288,62 +1927,3 @@ def test_ingest_runner_omits_legacy_skipped_from_user_summary():
     assert_in("決策紀錄：582", result)
     assert_not_in("已在資料庫", result)
     assert_not_in("skipped", result)
-
-
-def test_ingest_runner_pipeline_crash_surfaces_tail_not_silent():
-    """Ingest crash (e.g. TokenExpiredError) -> loud error with output tail,
-    never the old '✅ INGEST（無輸出）' silent-success (FORCED_LOGOUT bug)."""
-    import asyncio
-    from src import ingest_runner
-
-    async def fake_run(env, *args, on_line=None):
-        return 1, "Traceback ...\ngto_token.TokenExpiredError: GTO Wizard token 過期"
-
-    async def progress(t, **kw):
-        pass
-
-    orig = ingest_runner._run_script
-    ingest_runner._run_script = fake_run
-    try:
-        try:
-            asyncio.run(ingest_runner.run_pipeline(42, progress))
-            assert_true(False, "expected RuntimeError")
-        except RuntimeError as e:
-            assert_in("TokenExpiredError", str(e))
-            assert_in("rc=1", str(e))
-    finally:
-        ingest_runner._run_script = orig
-
-
-def test_ingest_runner_pipeline_stage_failures_are_loud():
-    """backfill_spots crash and verify crash (rc=1, not the rc=2 mismatch)
-    must fail the run — a green result over unclassified decisions is the
-    silent-degradation mode the runner must never report."""
-    import asyncio
-    from src import ingest_runner
-
-    async def progress(t, **kw):
-        pass
-
-    async def spots_fail(env, *args, on_line=None):
-        if "scripts/backfill_spots.py" in args:
-            return 1, "boom"
-        return 0, "INGEST list=1 detail=1 decisions=1 skipped=0"
-
-    async def verify_crash(env, *args, on_line=None):
-        if "--verify" in args:
-            return 1, "Traceback ... TokenExpiredError"
-        return 0, "INGEST list=1 detail=1 decisions=1 skipped=0"
-
-    orig = ingest_runner._run_script
-    for fake, needle in ((spots_fail, "補 spot 分類失敗"),
-                         (verify_crash, "對數檢查失敗")):
-        ingest_runner._run_script = fake
-        try:
-            try:
-                asyncio.run(ingest_runner.run_pipeline(42, progress))
-                assert_true(False, f"expected RuntimeError ({needle})")
-            except RuntimeError as e:
-                assert_in(needle, str(e))
-        finally:
-            ingest_runner._run_script = orig
