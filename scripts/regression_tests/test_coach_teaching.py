@@ -712,3 +712,23 @@ def test_fallback_does_not_explain_value_check_with_unverified_blockers():
     answer = ct.render_fallback(ct.build_teaching_digest(context))
     assert "blocker" not in answer.lower()
     assert "4.00bb" in answer and "all-in" in answer
+
+
+def test_showdown_work_is_limited_to_requested_evidence(monkeypatch):
+    import hand_eval
+    from unittest.mock import Mock
+
+    rank = Mock(wraps=hand_eval.showdown_rank_key)
+    monkeypatch.setattr(hand_eval, "showdown_rank_key", rank)
+    context = _h3855_range_job_context()
+    ct.build_teaching_digest(context)
+    rank.assert_not_called()
+
+    # The check explanation must use the original range, even if the response
+    # node no longer contains JJ. Shared combos need only one ranking per board.
+    response = context["responses"]["X-R15.85"]
+    response["players_info"][0]["range"][gf.combo_index_for_hand("JcJh")] = 0
+    turn = _digest_with_responses(context)["decisions"][1]
+    assert "JJ" in turn["check_story"]["ahead_of"]
+    assert "JJ" not in turn["aggression_job"]["value_targets"]
+    assert rank.call_count == len({call.args for call in rank.call_args_list})

@@ -75,7 +75,7 @@ _PREFLOP_ROLE_LABELS = {
 }
 
 
-def as_float(value, default: float = 0.0) -> float:
+def as_float(value, default: float | None = 0.0) -> float | None:
     try:
         return float(value)
     except (TypeError, ValueError):
@@ -594,7 +594,7 @@ def _villain_unpaired_story(solution: dict, villain_pi: dict) -> dict | None:
     """Join Villain's made/draw category arrays at the current solved node."""
     made_indices = solution.get("hand_categories_range") or []
     draw_indices = solution.get("draw_categories_range") or []
-    villain_range = villain_pi.get("range") or []
+    villain_range = [as_float(w) for w in villain_pi.get("range") or []]
     made_names = {
         row.get("index"): normalize_category(row.get("name"))
         for row in villain_pi.get("hand_categories") or []
@@ -603,14 +603,13 @@ def _villain_unpaired_story(solution: dict, villain_pi: dict) -> dict | None:
         row.get("index"): row.get("name")
         for row in villain_pi.get("draw_categories") or []
     }
-    total = sum(as_float(weight) for weight in villain_range)
+    total = sum(villain_range)
     if total <= 0:
         return None
     draw_mass = 0.0
     air_mass = 0.0
     live_draws: set[str] = set()
-    for index, raw_weight in enumerate(villain_range):
-        weight = as_float(raw_weight)
+    for index, weight in enumerate(villain_range):
         if (
             weight <= 0 or index >= len(made_indices)
             or index >= len(draw_indices)
@@ -926,43 +925,6 @@ def same_class_suit_story(solution: dict, player_info: dict,
     }
 
 
-def _same_class_action_plan(solution: dict, player_info: dict, hero_hand: str,
-                            preferred: dict) -> dict | None:
-    """Confirm that reachable suit combos share the same preferred action.
-
-    This is narrower than a polarization claim.  It supports wording such as
-    "the solver assigns this value hand class to the all-in bucket" without
-    pretending that average range equity explains why that size exists.
-    """
-    preferred_code = preferred.get("code") or ""
-    if not preferred_code:
-        return None
-    hero_class = gf.normalize_hand_name(hero_hand)
-    frequencies = []
-    weights = []
-    for _, weight, actions in _class_actions(solution, player_info, hero_class):
-        frequencies.append(actions.get(preferred_code, 0.0))
-        weights.append(weight)
-    if len(frequencies) < 2 or min(frequencies) < 0.85:
-        return None
-    weighted_frequency = sum(
-        frequency * weight for frequency, weight in zip(frequencies, weights)
-    ) / sum(weights)
-    return {
-        "hand_class": hero_class,
-        "action_code": preferred_code,
-        "action_label": preferred["label"],
-        "combo_count": len(frequencies),
-        "minimum_frequency": min(frequencies),
-        "weighted_frequency": weighted_frequency,
-        "interpretation": (
-            f"同一 {hero_class} hand class 的所有可達花色組合都一致偏好"
-            f" {preferred['label']}；這證明的是 class-level size allocation，"
-            "平均 range equity 不能解釋這個 size，也沒有足夠資料推廣到整體 range construction"
-        ),
-    }
-
-
 def size_choice_story(solution: dict, player_info: dict, hero_hand: str,
                        made_category: str | None, actual: dict | None,
                        preferred: dict) -> dict | None:
@@ -977,13 +939,31 @@ def size_choice_story(solution: dict, player_info: dict, hero_hand: str,
         or preferred.get("frequency", 0.0) < 0.70
     ):
         return None
-    plan = _same_class_action_plan(solution, player_info, hero_hand, preferred)
-    if not plan:
+    hero_class = gf.normalize_hand_name(hero_hand)
+    frequencies = []
+    weights = []
+    for _, weight, actions in _class_actions(solution, player_info, hero_class):
+        frequencies.append(actions.get(preferred_code, 0.0))
+        weights.append(weight)
+    if len(frequencies) < 2 or min(frequencies) < 0.85:
         return None
+    weighted_frequency = sum(
+        frequency * weight for frequency, weight in zip(frequencies, weights)
+    ) / sum(weights)
     return {
-        **plan,
+        "hand_class": hero_class,
         "actual_label": actual["label"],
         "preferred_label": preferred["label"],
+        "action_code": preferred_code,
+        "action_label": preferred["label"],
+        "combo_count": len(frequencies),
+        "minimum_frequency": min(frequencies),
+        "weighted_frequency": weighted_frequency,
+        "interpretation": (
+            f"同一 {hero_class} hand class 的所有可達花色組合都一致偏好"
+            f" {preferred['label']}；這證明的是 class-level size allocation，"
+            "平均 range equity 不能解釋這個 size，也沒有足夠資料推廣到整體 range construction"
+        ),
     }
 
 

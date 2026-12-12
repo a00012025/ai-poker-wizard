@@ -24,7 +24,7 @@ from gto_api import (
     find_unique_nonallin_raise,
 )
 from gto_formatter import (
-    normalize_hand_name, _class_weights, _player_info, _visible_strategy,
+    normalize_hand_name, _CLASS_INDICES, _class_weights, _player_info, _visible_strategy,
     combo_index_for_hand as _combo_index_for_hand,
 )
 from card_display import cards_to_emoji
@@ -34,25 +34,7 @@ from solver_tree_policy import (
 
 # ── 169-element preflop hand index (ASCII-sorted hand names) ──
 
-_RANKS_BY_VALUE = "23456789TJQKA"
-
-def _build_hands_169() -> list[str]:
-    """Build 169 hand names sorted by ASCII string comparison."""
-    hands = []
-    for i in range(13):
-        for j in range(13):
-            r1 = _RANKS_BY_VALUE[i]
-            r2 = _RANKS_BY_VALUE[j]
-            if i == j:
-                hands.append(r1 + r2)
-            elif i > j:
-                hands.append(r1 + r2 + "o")
-            else:
-                hands.append(r2 + r1 + "s")
-    hands.sort()
-    return hands
-
-HANDS_169 = _build_hands_169()
+HANDS_169 = sorted(_CLASS_INDICES)
 HAND_TO_169 = {h: i for i, h in enumerate(HANDS_169)}
 
 
@@ -216,7 +198,9 @@ def _get_preflop_hand_freqs(solution, hero_hand, hero_pos):
 
 def _get_postflop_hand_freqs(solution, hero_hand, hero_pos, combo_idx=None):
     freqs = _action_values(solution, hero_hand, hero_pos, "strategy", combo_idx=combo_idx)
-    return {code: freq for code, freq in (freqs or {}).items() if freq > .005} or None
+    if combo_idx is not None or not freqs:
+        return freqs
+    return {code: freq for code, freq in freqs.items() if freq > .005} or None
 
 
 IN_MIX_FREQ_FLOOR = 0.01
@@ -260,10 +244,9 @@ def _grade_action_choice(freqs: dict, action_evs: dict | None,
         return None, None, None, None
     action_evs = action_evs or {}
     hero_ev = action_evs.get(hero_code)
-    if freqs.get(hero_code, 0.0) >= floor:
-        recommendation = max(freqs, key=freqs.get)
-        return recommendation, hero_ev, hero_ev, 0.0 if hero_ev is not None else None
     recommendation = max(freqs, key=freqs.get)
+    if freqs.get(hero_code, 0.0) >= floor:
+        return recommendation, hero_ev, hero_ev, 0.0 if hero_ev is not None else None
     _, best_ev = _best_in_mix(freqs, action_evs, floor=floor)
     loss = (
         max(0.0, best_ev - hero_ev)
@@ -445,6 +428,46 @@ def check_hand(hand: dict, icm_params: dict | None = None,
 
     deviations = []
 
+    def record(solution, taken, params, street, spot, approximation=None):
+        preflop = street == "preflop"
+        freqs = None
+        if solution:
+            freqs = (_get_preflop_hand_freqs(solution, hero_hand, hero_pos) if preflop
+                     else _get_postflop_hand_freqs(solution, hero_hand, hero_pos, hero_combo_idx))
+        if not freqs:
+            if emit_ungraded:
+                deviations.append({
+                    "street": street, "ungraded": True,
+                    "reason": "offrange" if solution else "no_solution",
+                    "solver_params": params, "normalized_action": taken,
+                })
+            return
+
+        evs = (_get_action_evs_preflop(solution, hero_hand, hero_pos) if preflop
+               else _get_action_evs_postflop(solution, hero_hand, hero_pos, hero_combo_idx))
+        best, best_ev, taken_ev, loss = _grade_action_choice(freqs, evs, taken)
+        actions = solution["action_solutions"]
+        entry = {
+            "street": street,
+            "spot": spot,
+            "hero_action": taken,
+            "normalized_action": taken,
+            "hero_action_label": _get_action_label(actions, taken),
+            "hero_freq": freqs.get(taken, 0),
+            "gto_action": best,
+            "gto_action_label": _get_action_label(actions, best),
+            "gto_freq": freqs[best],
+            "all_freqs": freqs,
+            "hero_ev": _get_hand_ev(solution, hero_hand, hero_pos, preflop, hero_combo_idx),
+            "solver_params": params,
+        }
+        if approximation:
+            entry["approximation"] = approximation
+        if loss is not None:
+            entry.update(hero_action_ev=taken_ev, best_action_ev=best_ev,
+                         ev_loss=loss, action_evs=evs)
+        deviations.append(entry)
+
     # ── Preflop: hero's first decision ──
     hero_idx_n = pos_order_n.index(hero_pos)
     hero_idx_8 = POSITION_ORDER_8MAX.index(hero_pos)
@@ -532,56 +555,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
         if hero_pf_action_raw.startswith("R") and hero_pf_action_raw != "R":
             hero_pf_action = _match_raise_from_solution(
                 hero_pf_action, sol, hero_pf_action_raw[1:])
-        freqs = _get_preflop_hand_freqs(sol, hero_hand, hero_pos)
-        if freqs:
-            hero_freq = freqs.get(hero_pf_action, 0)
-            hand_ev = _get_hand_ev(sol, hero_hand, hero_pos, is_preflop=True)
-            action_evs = _get_action_evs_preflop(sol, hero_hand, hero_pos)
-            # Recommend the dominant mix action, but grade an in-mix Hero
-            # action against itself. Only an off-mix action is compared with
-            # the highest-EV supported branch, so 0%-frequency EV noise cannot
-            # fabricate a loss (H2).
-            best_action, best_act_ev, hero_act_ev, safe_loss = _grade_action_choice(
-                freqs, action_evs, hero_pf_action,
-            )
-            best_freq = freqs.get(best_action, 0)
-            ev_entry = {}
-            if (
-                hero_act_ev is not None
-                and best_act_ev is not None
-                and safe_loss is not None
-            ):
-                ev_entry = {
-                    "hero_action_ev": hero_act_ev,
-                    "best_action_ev": best_act_ev,
-                    "ev_loss": safe_loss,
-                    "action_evs": action_evs,
-                }
-            deviations.append({
-                "street": "preflop",
-                "spot": "open/first action",
-                "hero_action": hero_pf_action,
-                "normalized_action": hero_pf_action,
-                "hero_action_label": _get_action_label(sol["action_solutions"], hero_pf_action),
-                "hero_freq": hero_freq,
-                "gto_action": best_action,
-                "gto_action_label": _get_action_label(sol["action_solutions"], best_action),
-                "gto_freq": best_freq,
-                "all_freqs": freqs,
-                "hero_ev": hand_ev,
-                "solver_params": selected_pf_params,
-                **({"approximation": "cold_callers_reduced_one"}
-                   if used_one_caller_fallback else {}),
-                **ev_entry,
-            })
-        elif emit_ungraded:
-            deviations.append({"street": "preflop", "ungraded": True,
-                               "reason": "offrange", "solver_params": selected_pf_params,
-                               "normalized_action": hero_pf_action})
-    elif emit_ungraded:
-        deviations.append({"street": "preflop", "ungraded": True,
-                           "reason": "no_solution", "solver_params": selected_pf_params,
-                           "normalized_action": hero_pf_action})
+    record(sol, hero_pf_action, selected_pf_params, "preflop", "open/first action",
+           "cold_callers_reduced_one" if used_one_caller_fallback else None)
 
     # ── Preflop: hero's second decision (if facing re-raise) ──
     # The re-raiser can be later in the first pass (the common 3-bet case) or
@@ -662,49 +637,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                         hero_cont, sol2, hero_cont_raw[1:])
                 if not icm_gametype:
                     hero_cont_solution_code = hero_cont
-                freqs2 = _get_preflop_hand_freqs(sol2, hero_hand, hero_pos)
-                if freqs2:
-                    hero_freq2 = freqs2.get(hero_cont, 0)
-                    action_evs2 = _get_action_evs_preflop(sol2, hero_hand, hero_pos)
-                    best2, best_act_ev2, hero_act_ev2, safe_loss2 = _grade_action_choice(
-                        freqs2, action_evs2, hero_cont,
-                    )
-                    best_freq2 = freqs2[best2]
-
-                    hand_ev2 = _get_hand_ev(sol2, hero_hand, hero_pos, is_preflop=True)
-                    ev_entry2 = {}
-                    if hero_act_ev2 is not None and best_act_ev2 is not None and safe_loss2 is not None:
-                        ev_entry2 = {
-                            "hero_action_ev": hero_act_ev2,
-                            "best_action_ev": best_act_ev2,
-                            "ev_loss": safe_loss2,
-                            "action_evs": action_evs2,
-                        }
-                    deviations.append({
-                        "street": "preflop",
-                        "spot": "facing 3bet/4bet",
-                        "hero_action": hero_cont,
-                        "normalized_action": hero_cont,
-                        "hero_action_label": _get_action_label(sol2["action_solutions"], hero_cont),
-                        "hero_freq": hero_freq2,
-                        "gto_action": best2,
-                        "gto_action_label": _get_action_label(sol2["action_solutions"], best2),
-                        "gto_freq": best_freq2,
-                        "all_freqs": freqs2,
-                        "hero_ev": hand_ev2,
-                        "solver_params": selected_cont_params,
-                        **({"approximation": "cold_callers_folded_hu"}
-                           if used_hu_fallback else {}),
-                        **ev_entry2,
-                    })
-                elif emit_ungraded:
-                    deviations.append({"street": "preflop", "ungraded": True,
-                                       "reason": "offrange", "solver_params": selected_cont_params,
-                                       "normalized_action": hero_cont})
-            elif emit_ungraded:
-                deviations.append({"street": "preflop", "ungraded": True,
-                                   "reason": "no_solution", "solver_params": selected_cont_params,
-                                   "normalized_action": hero_cont})
+            record(sol2, hero_cont, selected_cont_params, "preflop", "facing 3bet/4bet",
+                   "cold_callers_folded_hu" if used_hu_fallback else None)
 
     # ── Postflop streets ──
     if not streets:
@@ -815,56 +749,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                             if allin_code:
                                 taken_code = allin_code
 
-                    freqs_post = _get_postflop_hand_freqs(sol_post, hero_hand, hero_pos,
-                                                          combo_idx=hero_combo_idx)
-                    if freqs_post:
-                        hero_freq_post = freqs_post.get(taken_code, 0)
-                        hand_ev_post = _get_hand_ev(sol_post, hero_hand, hero_pos,
-                                                    is_preflop=False, combo_idx=hero_combo_idx)
-                        action_evs_post = _get_action_evs_postflop(
-                            sol_post, hero_hand, hero_pos, combo_idx=hero_combo_idx)
-                        # Recommend the dominant mix action, while grading an
-                        # in-mix Hero action against itself. Off-mix actions use
-                        # the highest-EV supported branch (H2).
-                        best_post, best_act_ev_p, hero_act_ev_p, safe_loss_p = _grade_action_choice(
-                            freqs_post, action_evs_post, taken_code,
-                        )
-                        best_freq_post = freqs_post.get(best_post, 0)
-                        ev_entry_post = {}
-                        if (
-                            hero_act_ev_p is not None
-                            and best_act_ev_p is not None
-                            and safe_loss_p is not None
-                        ):
-                            ev_entry_post = {
-                                "hero_action_ev": hero_act_ev_p,
-                                "best_action_ev": best_act_ev_p,
-                                "ev_loss": safe_loss_p,
-                                "action_evs": action_evs_post,
-                            }
-                        deviations.append({
-                            "street": street_name,
-                            "spot": f"board {cards_to_emoji(board)}",
-                            "hero_action": taken_code,
-                            "normalized_action": taken_code,
-                            "hero_action_label": _get_action_label(sol_post["action_solutions"], taken_code),
-                            "hero_freq": hero_freq_post,
-                            "gto_action": best_post,
-                            "gto_action_label": _get_action_label(sol_post["action_solutions"], best_post),
-                            "gto_freq": best_freq_post,
-                            "all_freqs": freqs_post,
-                            "hero_ev": hand_ev_post,
-                            "solver_params": params,
-                            **ev_entry_post,
-                        })
-                    elif emit_ungraded:
-                        deviations.append({"street": street_name, "ungraded": True,
-                                           "reason": "offrange", "solver_params": params,
-                                           "normalized_action": taken_code})
-                elif emit_ungraded:
-                    deviations.append({"street": street_name, "ungraded": True,
-                                       "reason": "no_solution", "solver_params": params,
-                                       "normalized_action": taken_code})
+                record(sol_post, taken_code, params, street_name, f"board {cards_to_emoji(board)}")
 
             if street_idx == 0:
                 flop_acts = f"{flop_acts}-{taken}" if flop_acts else taken

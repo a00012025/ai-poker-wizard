@@ -395,7 +395,7 @@ async def _queue_child_drill_urls(conn, item, user_id, refresh_token):
     if isinstance(entries, str):
         entries = json.loads(entries)
     if scope in DEPTH_BAND_DEPTHS and entries:
-        from queue_feed import queue_training_scope_from_sources
+        from queue_solver import queue_training_scope_from_sources
         scope = await queue_training_scope_from_sources(conn, entries) or scope
         # This is a copied runtime row. Persisted queue identity/evidence
         # stay unchanged until the collision-aware queue refresh runs.
@@ -412,7 +412,7 @@ async def _queue_child_drill_urls(conn, item, user_id, refresh_token):
     mixed_exact = bool(exact and not postflop and standard_mtt
                        and any(d <= 25 for d in depths) and any(d > 25 for d in depths))
     if stale or stale_band or full_exact_scope or mixed_exact or scope_changed:
-        from queue_feed import queue_drill_urls_from_sources
+        from queue_solver import queue_drill_urls_from_sources
         urls = await queue_drill_urls_from_sources(
             conn, entries, depths=requested_depths if (stale_band or full_exact_scope or scope_changed) else depths,
             solver_user_id=user_id, solver_refresh_token=refresh_token)
@@ -931,7 +931,8 @@ async def _queue_add_manual(
     from html import escape as _esc
 
     from queue_sources import depths_for_scope
-    from queue_feed import enqueue, manual_drill_item, queue_drill_url_from_sources
+    from queue_feed import enqueue, manual_drill_item
+    from queue_solver import queue_drill_url_from_sources
 
     async with bot.db.pool.acquire() as conn:
         url = await queue_drill_url_from_sources(

@@ -26,8 +26,8 @@ def test_refresh_preserves_sources_and_existing_drill(monkeypatch, collision):
     )
     url = "https://trainer?depth_list=10.125,12.125,14.125,17.125,20.125,25.125"
     rebuild = AsyncMock(return_value=url if collision else None)
-    monkeypatch.setattr(qf, "normalize_source_entries", AsyncMock(return_value=[first]))
-    monkeypatch.setattr(qf, "queue_drill_url_from_sources", rebuild)
+    monkeypatch.setattr(qf, "resolve_queue_rows", AsyncMock(return_value=[[(first, {})]]))
+    monkeypatch.setattr(qf, "scoped_drill_url", rebuild)
     tally = asyncio.run(qf.refresh_trainer_links(conn))
     assert tally == {"checked": 1, "updated": 1, "unresolved": int(not collision)}
     assert rebuild.await_args.kwargs["depths"] == list(queue_sources.depths_for_scope("all"))

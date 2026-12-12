@@ -188,7 +188,7 @@ def _covered_nodes(context, hand):
         else:
             row = decisions_api.postflop_decision(context, spot, solution, hand, include_off_tree=True)
         if row:
-            yield row
+            yield row, spot, solution
 
 
 def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None:
@@ -196,7 +196,8 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
     if context.get("no_hero_hand"):
         return None
     hand = decisions_api.hero_hand_or_preflop_class(context)
-    all_decisions = list(_covered_nodes(context, hand)) if hand else []
+    nodes = list(_covered_nodes(context, hand)) if hand else []
+    all_decisions = [row for row, _, _ in nodes]
     if not all_decisions:
         return None
     if context.get("single_stack_note"):
@@ -205,7 +206,8 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
     selected = _teaching_focus(all_decisions)
     if response_loader:
         for row in selected:
-            responses.enrich_action_job(row, response_loader)
+            spot, solution = next((spot, sol) for node, spot, sol in nodes if node is row)
+            responses.enrich_action_job(row, spot, solution, response_loader)
     _label_all_decisions(all_decisions)
     if context.get("single_stack_note"):
         for row in all_decisions:

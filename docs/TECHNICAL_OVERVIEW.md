@@ -32,7 +32,7 @@ Live 與自由文字明示至少兩個不同的開局籌碼時，自動選 Singl
 1. [Chrome Extension](../chrome-extension/README.md) 用可撤銷的裝置憑證呼叫 `gtow-sync`。`/token` 同步到 `users.gto_*`，`/ingest`、Telegram 與每日排程共用 `gtow_ingest_requests`。憑證更新規則見 [AGENTS.md](../AGENTS.md)，owner CLI 入口是 `scripts/gto_owner_token.py`。
 2. `src/main.py` 以台北時間每日 05:00 排入增量攝取，每 5 秒由 `src/ingest_runner.py` 輪詢。`ledger_ingest.py` 保存原始資料，`ledger_distill.py` 產出決策，`backfill_spots.py` 回填分類，重評決賽桌 ICM，`ledger_sessions.py` 重建場次。驗證不符時依 24 小時重掃限制決定是否全量補齊。
 3. `session_review.py` 與 `spot_leaderboard.py` 從線上決策產生復盤與排名。`played_depth_bb` 記牌桌深度，`solver_depth_bb` 記實際評分深度。[核對評分差異](analysis-fidelity-runbook.md)。
-4. `live_shorthand.py` 與 `live_parser.py` 解析線下速記，`live_flow.py` 評分，`live_report.py` 產生報告，僅供線下復盤和練習。`queue_sources.py` 判定來源與去重，`queue_feed.py` 合併練習項目，`scorecard.py`、`plan_scheduler.py` 管理週日 21:00 課表與完成狀態。`gtow_trainer_url.py` 建立連結，`gtow_drill_service.py` 建立或重用練習並讀回成績。[驗收訓練迴圈](phase1-loop-runbook.md)。
+4. `live_shorthand.py` 與 `live_parser.py` 解析線下速記，`live_flow.py` 評分，`live_report.py` 產生報告，僅供線下復盤和練習。`queue_sources.py` 批次配對決策與去重，`queue_solver.py` 選取訓練節點與深度，`queue_feed.py` 合併練習項目，`scorecard.py`、`plan_scheduler.py` 管理週日 21:00 課表與完成狀態。`gtow_trainer_url.py` 建立連結，`gtow_drill_service.py` 建立或重用練習並讀回成績。[驗收訓練迴圈](phase1-loop-runbook.md)。
 
 ## 配置與部署
 

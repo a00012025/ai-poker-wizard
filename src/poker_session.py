@@ -28,10 +28,6 @@ request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
 )
 
 
-class _DeterministicCoachFallback(str):
-    """Marks safe local prose so the verifier does not retry a failed provider."""
-
-
 def new_request_id() -> str:
     """Generate a short request id (8 hex chars)."""
     return uuid.uuid4().hex[:8]
@@ -55,17 +51,10 @@ from coach_prompts import (
     HERO_HAND_ONLY_PROMPT,
     COACH_SYSTEM,
     INITIAL_COACH_SYSTEM,
-    _normalize_terms,
 )
 from card_display import cards_to_emoji
-from coach_teaching import (
-    audit_draft as audit_teaching_draft,
-    render_fallback as render_teaching_fallback,
-)
-from coach_evidence import (
-    display_exact_cards,
-    normalize_emoji_cards,
-)
+from coach_evidence import normalize_emoji_cards
+from src.initial_coaching import verified_answer
 from coach_runtime import ChatWorkflow, WorkflowDeps, hand_tool_args
 from coach_tools import coach_tool_specs
 from solver_tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
@@ -1301,69 +1290,6 @@ class PokerSession:
             request = {"input": outputs, "previous_response_id": response.id}
         return ""
 
-    async def _generate_initial_narrator(
-        self,
-        chat_id: int,
-        prompt: str,
-        *,
-        digest: dict | None,
-        on_status=None,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-        usage_acc: dict | None = None,
-        disable_tools: bool = False,
-        system_override: str | None = None,
-        evidence: list[str] | None = None,
-    ) -> str:
-        """Use GPT for coaching; degrade to deterministic facts, not another LLM."""
-        if getattr(self, "_openai_coach_client", None) is not None:
-            try:
-                result = await self._call_openai_narrator(
-                    prompt,
-                    system_override
-                    or (INITIAL_COACH_SYSTEM if digest else COACH_SYSTEM),
-                    usage_acc,
-                    **({"user_id": user_id, "evidence": evidence,
-                        "hand_context": getattr(self, "hand_contexts", {}).get(chat_id)}
-                       if user_id and not disable_tools else {}),
-                )
-                if result.strip():
-                    result = display_exact_cards(_normalize_terms(result))
-                    self._logger.debug(
-                        "[chat=%s] Initial narrator response (model=%s, %s chars)",
-                        chat_id,
-                        self.coach_narrator_model,
-                        len(result),
-                    )
-                    return result
-            except Exception as exc:
-                self._logger.warning(
-                    "[chat=%s] OpenAI narrator failed; using deterministic fallback: %s",
-                    chat_id,
-                    exc,
-                )
-            if digest:
-                try:
-                    return _DeterministicCoachFallback(
-                        render_teaching_fallback(digest)
-                    )
-                except Exception:
-                    return _DeterministicCoachFallback(
-                        "已有 solver 事實卡，但教練模型暫時無法完成解釋。"
-                    )
-            return (
-                "目前教練模型暫時無法完成解釋；已有 solver 數據仍會保留，"
-                "但我不會改用另一個模型猜測策略。"
-            )
-        if digest:
-            try:
-                return _DeterministicCoachFallback(render_teaching_fallback(digest))
-            except Exception:
-                return _DeterministicCoachFallback(
-                    "已有 solver 事實卡，但教練模型目前未設定。"
-                )
-        return "目前未設定 GPT 教練模型，無法產生教練解釋。"
-
     async def _verified_initial_coaching(
         self,
         chat_id: int,
@@ -1385,117 +1311,23 @@ class PokerSession:
         if nodes:
             coaching_prompt += "\nparsed_hand=" + json.dumps(context.get("hand") or {}, ensure_ascii=False)
             coaching_prompt += "\n" + "\n".join(nodes)
-        evidence = list(nodes)
-        for attempt in range(3):
+        checkpoint = self.history_checkpoint(chat_id)
+
+        async def generate(prompt: str, evidence: list[str]) -> str:
+            tools = {}
+            if user_id and not disable_tools:
+                tools = {"user_id": user_id, "evidence": evidence, "hand_context": context}
             try:
-                if not hasattr(self, "histories"):
-                    self.histories = {}
-                history_before_draft = list(self.histories.get(chat_id, []))
+                return await self._call_openai_narrator(prompt, narrator_system, usage_acc, **tools)
+            finally:
+                self.restore_history(chat_id, checkpoint)
 
-                def accept(answer: str) -> str:
-                    missing_caveats = [
-                        caveat for caveat in (digest or {}).get("caveats", [])
-                        if caveat and caveat not in answer
-                    ]
-                    if missing_caveats:
-                        visible = "\n".join(
-                            caveat if caveat.lstrip().startswith("⚠") else f"⚠ {caveat}"
-                            for caveat in missing_caveats
-                        ) + "\n\n" + answer
-                        answer = (
-                            _DeterministicCoachFallback(visible)
-                            if isinstance(answer, _DeterministicCoachFallback)
-                            else visible
-                        )
-                    self.histories[chat_id] = history_before_draft
-                    self._append_accepted_history(chat_id, user_text, answer)
-                    return answer
-
-                draft = await self._generate_initial_narrator(
-                    chat_id,
-                    coaching_prompt,
-                    digest=digest,
-                    on_status=on_status,
-                    user_id=user_id,
-                    refresh_token=refresh_token,
-                    usage_acc=usage_acc,
-                    disable_tools=disable_tools,
-                    system_override=narrator_system,
-                    evidence=evidence,
-                )
-                if isinstance(draft, _DeterministicCoachFallback):
-                    return accept(draft)
-                if not digest:
-                    return accept(draft)
-                audit = audit_teaching_draft(
-                    draft,
-                    digest,
-                    source_texts=[user_text, *evidence],
-                )
-                if audit.ok:
-                    return accept(draft)
-                self._logger.warning(
-                    f"[chat={chat_id}] Initial coaching fact audit failed: "
-                    f"{', '.join(audit.violations)}"
-                )
-                original_followups = [
-                    line
-                    for line in draft.splitlines()
-                    if line.strip().startswith("FOLLOWUP:")
-                ][:3]
-                repair_prompt = (
-                    f"{coaching_prompt}\n使用者原問題：{user_text}\n"
-                    f"請重新解釋，修正缺乏證據的主張：{', '.join(audit.violations)}。\n"
-                    + "\n".join(evidence[len(nodes):])
-                )
-                self.histories[chat_id] = history_before_draft
-                repaired = await self._generate_initial_narrator(
-                    chat_id,
-                    repair_prompt,
-                    digest=digest,
-                    on_status=on_status,
-                    user_id=user_id,
-                    refresh_token=refresh_token,
-                    usage_acc=usage_acc,
-                    disable_tools=disable_tools,
-                    system_override=narrator_system,
-                    evidence=evidence,
-                )
-                repaired_audit = audit_teaching_draft(
-                    repaired,
-                    digest,
-                    source_texts=[user_text, *evidence],
-                )
-                if repaired_audit.ok:
-                    repaired_followups = [
-                        line
-                        for line in repaired.splitlines()
-                        if line.strip().startswith("FOLLOWUP:")
-                    ]
-                    if original_followups and not repaired_followups:
-                        repaired += "\n\n" + "\n".join(original_followups)
-                    return accept(repaired)
-                self._logger.warning(
-                    f"[chat={chat_id}] Repaired coaching fact audit failed: "
-                    f"{', '.join(repaired_audit.violations)}"
-                )
-                fallback = render_teaching_fallback(digest)
-                followups = [
-                    line
-                    for line in repaired.splitlines()
-                    if line.strip().startswith("FOLLOWUP:")
-                ][:3] or original_followups
-                if followups:
-                    fallback += "\n\n" + "\n".join(followups)
-                return accept(fallback)
-            except Exception as e:
-                if attempt == 2 or not is_retryable_provider_error(e):
-                    raise
-                self._logger.warning(
-                    f"[chat={chat_id}] Coaching retry {attempt+1}/3: {e}"
-                )
-                await asyncio.sleep(2 * (attempt + 1))
-        raise RuntimeError("initial coaching failed without a result")
+        configured = getattr(self, "_openai_coach_client", None) is not None
+        answer = await verified_answer(
+            coaching_prompt, user_text, digest, nodes, generate if configured else None, self._logger,
+        )
+        self._append_accepted_history(chat_id, user_text, answer)
+        return answer
 
     def _execute_evaluate_hand(self, chat_id: int, args: dict) -> str:
         """Execute evaluate_hand tool call. Returns deterministic hand type."""

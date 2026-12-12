@@ -239,7 +239,7 @@ def test_open_queue_drill_uses_persisted_url_without_rebuilding(monkeypatch):
     """Opening a saved prescription must not rerun slow solver URL discovery."""
     import asyncio
     import threading
-    import queue_feed
+    import queue_solver
     import gtow_drill_service
     from telegram_bot.bot import PokerWizardBot
 
@@ -280,7 +280,7 @@ def test_open_queue_drill_uses_persisted_url_without_rebuilding(monkeypatch):
     client.drill_totals.side_effect = client.attempt_stats.side_effect = read_stats
     monkeypatch.setattr(gtow_drill_service, "GTOWDrillClient", Mock(return_value=client))
     rebuild = AsyncMock(side_effect=AssertionError("unexpected solver URL discovery"))
-    monkeypatch.setattr(queue_feed, "queue_drill_urls_from_sources", rebuild)
+    monkeypatch.setattr(queue_solver, "queue_drill_urls_from_sources", rebuild)
 
     bot = PokerWizardBot(session_manager=SimpleNamespace(), db=SimpleNamespace(pool=pool))
     bot._get_user_refresh_token = AsyncMock(return_value="refresh")

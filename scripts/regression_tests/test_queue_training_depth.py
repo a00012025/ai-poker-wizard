@@ -25,7 +25,7 @@ def test_source_scope_filter_uses_numeric_training_depth():
 
 @pytest.mark.integration
 def test_queue_scope_from_sources_preserves_cross_band_evidence(monkeypatch):
-    import queue_feed as q
+    import queue_solver as q
     async def sources(conn, entries):
         return [{"solver_depth_bb": x} for x in entries]
     monkeypatch.setattr(q, "_source_decisions", sources)
@@ -36,7 +36,7 @@ def test_queue_scope_from_sources_preserves_cross_band_evidence(monkeypatch):
 
 
 def test_queue_shortcut_range_covers_every_requested_depth_and_seat():
-    from queue_feed import queue_drill_url_for_decisions
+    from queue_solver import queue_drill_url_for_decisions
     from regression_tests.test_drill_hand_selector import _solution
     seen = []
     def solution(**params):
@@ -59,24 +59,19 @@ def test_queue_shortcut_range_covers_every_requested_depth_and_seat():
 @pytest.mark.integration
 def test_refresh_reclassifies_old_medium_25bb_before_rebuild(monkeypatch):
     import queue_feed as q
-    calls = []
-    class Conn:
-        async def fetch(self, *args):
-            return [{"id": 1, "spot_leaf": "BTN_RFI", "status": "prescribed",
-                     "depth_scope": "medium", "drill_url": "old",
-                     "source_hands": [{"hand_id": "h", "street": "preflop", "solver_depth_bb": 25.125}]}]
-        async def execute(self, *args):
-            pass
-    async def normalize(conn, entries): return entries
-    async def source(conn, entries): return [{"solver_depth_bb": 25.125}]
-    async def rebuild(conn, entries, depths):
-        calls.append(depths)
-        return "https://app.gtowizard.com/practice/trainer?depth_list=" + ",".join(f"{d}.125" for d in depths)
-    monkeypatch.setattr(q, "normalize_source_entries", normalize)
-    monkeypatch.setattr(q, "_source_decisions", source)
-    monkeypatch.setattr(q, "queue_drill_url_from_sources", rebuild)
-    asyncio.run(q.refresh_trainer_links(Conn()))
-    assert calls == [[10, 12, 14, 17, 20, 25]]
+    from unittest.mock import AsyncMock
+    conn = AsyncMock()
+    rows = [dict(id=i, spot_leaf="BTN_RFI", status="prescribed", depth_scope="medium",
+                 drill_url="old", source_hands=[dict(hand_id=h, street="preflop")])
+            for i, h in enumerate(("a", "b"))]
+    conn.fetch.side_effect = [rows, [dict(gtow_hand_id=h, street="preflop", decision_idx=0,
+                                        solver_depth_bb=25.125) for h in ("b", "a")]]
+    rebuild = AsyncMock(return_value=None)
+    monkeypatch.setattr(q, "scoped_drill_url", rebuild)
+    asyncio.run(q.refresh_trainer_links(conn))
+    assert conn.fetch.await_count == 2
+    assert [(call.args[0][0]["gtow_hand_id"], call.kwargs["depths"])
+            for call in rebuild.await_args_list] == [(h, [10, 12, 14, 17, 20, 25]) for h in ("a", "b")]
 
 
 @pytest.mark.integration
@@ -88,6 +83,9 @@ def test_enqueue_moves_old_25bb_medium_before_adding_30bb_medium(monkeypatch):
     class Conn:
         moved = False
         inserted_scope = None
+        async def fetch(self, sql, ids):
+            return [dict(gtow_hand_id=h, street="preflop", decision_idx=0, spot_leaf="BTN_RFI",
+                         spot_category="RFI", solver_depth_bb=25.125 if h=="old" else 30.125) for h in ids]
         async def fetchrow(self, sql, *args):
             if "id<>" in sql: return None
             if "FROM drill_queue" in sql:
@@ -99,13 +97,8 @@ def test_enqueue_moves_old_25bb_medium_before_adding_30bb_medium(monkeypatch):
             if "INSERT INTO" in sql: self.inserted_scope = args[-1]
         @asynccontextmanager
         async def transaction(self): yield
-    async def source(conn, entries):
-        return [{"spot_leaf": "BTN_RFI", "spot_category": "RFI", "solver_depth_bb": 25.125 if e["hand_id"] == "old" else 30.125} for e in entries]
-    async def normalize(conn, entries): return entries
     async def rebuild(conn, entries, depths):
         return "https://app.gtowizard.com/practice/trainer?depth_list=" + ",".join(f"{d}.125" for d in depths)
-    monkeypatch.setattr(q, "_source_decisions", source)
-    monkeypatch.setattr(q, "normalize_source_entries", normalize)
     monkeypatch.setattr(q, "queue_drill_url_from_sources", rebuild)
     conn = Conn()
     result = asyncio.run(q.enqueue_one(conn, {"spot_leaf": "BTN_RFI", "spot_category": "RFI", "depth_scope": "medium", "source_hands": [new]}))

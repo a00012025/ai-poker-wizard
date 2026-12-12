@@ -122,6 +122,9 @@ def test_session_initial_coaching_accepts_grounded_repair():
     assert observed_histories == [["base-history"], ["base-history"]], (
         "repair must not see the rejected draft in conversation history"
     )
+    history = manager.histories[2]
+    assert len(history) == 3
+    assert history[-1].parts[0].text == answer
     assert "FOLLOWUP: River 為什麼能下注？" in answer
     assert f"使用者原問題：{original_question}" in observed_prompts[1]
 
@@ -138,13 +141,13 @@ def test_session_grounded_initial_narrator_uses_openai():
     create = AsyncMock(return_value=response)
     manager._openai_coach_client = SimpleNamespace(responses=SimpleNamespace(create=create))
     usage = {}
-    answer = asyncio.run(manager._generate_initial_narrator(
-        7, "card", digest={"decisions": [{}]},
-        usage_acc=usage, system_override="narration policy",
+    answer = asyncio.run(manager._verified_initial_coaching(
+        7, "card", {"no_hero_hand": True}, "question", usage_acc=usage,
     ))
+    from coach_prompts import COACH_SYSTEM
     request = create.await_args.kwargs
+    assert request["instructions"] == COACH_SYSTEM
     assert request["model"] == manager.coach_narrator_model
-    assert request["instructions"] == "narration policy"
     assert request["input"] == "card"
     assert answer == "grounded narrator"
     assert usage["prompt_tokens"] == 100
@@ -196,9 +199,8 @@ def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm():
     """An OpenAI outage degrades honestly instead of unaudited prose."""
     manager = _narrator()
     manager._call_openai_narrator = AsyncMock(side_effect=RuntimeError("provider failure"))
-    answer = asyncio.run(manager._generate_initial_narrator(
-        7, "card", digest={"decisions": [{}]},
-        disable_tools=True, system_override="test",
+    answer = asyncio.run(manager._verified_initial_coaching(
+        7, "card", {"_teaching_digest": {"decisions": [{}]}}, "question", disable_tools=True,
     ))
     assert "solver 事實卡" in answer
 
@@ -208,7 +210,7 @@ def test_initial_coach_provider_failure_uses_fallback_once(monkeypatch):
     context = _h3818_like_context()
     manager = _narrator(context)
     manager._call_openai_narrator = AsyncMock(side_effect=RuntimeError("quota exhausted"))
-    monkeypatch.setattr("poker_session.render_teaching_fallback", lambda digest: "fallback")
+    monkeypatch.setattr("src.initial_coaching.render_fallback", lambda digest: "fallback")
     answer = asyncio.run(manager._verified_initial_coaching(
         7, "card", context, "H3912", disable_tools=True,
     ))
@@ -490,10 +492,12 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
         return SimpleNamespace(output=[], output_text="第二次決策可混合。")
 
     manager = _narrator()
-    manager.hand_contexts = {1: context}
+    manager.hand_contexts = {1: {"solution_size": "multi"}}  # Use the hand being narrated even if the chat has advanced.
     manager._openai_response = respond
     asyncio.run(manager._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
     assert len(requests) >= 2
+    from coach_prompts import INITIAL_COACH_SYSTEM
+    assert requests[0]["instructions"] == INITIAL_COACH_SYSTEM
     assert "query_hand_decision" in {tool["name"] for tool in requests[0]["tools"]}
     prompt = requests[0]["input"]
     for label in ("preflop#1", "flop#1", "flop#2", "turn#1", "river#1"):

@@ -112,7 +112,7 @@ def _point(position, code, label, street="FLOP", **size):
     ("flop", "HJ", "Qs9s8c", "Bet 33%→應Check"),
     ("turn", "BB", "6s5d4h5h", "Raise→應Check"),
 ])
-def test_decision_context_distinguishes_bet_from_raise(monkeypatch, street, hero, boards, expected):
+def test_decision_context_distinguishes_bet_from_raise(street, hero, boards, expected):
     points = [_point("BB", "X", "CHECK")]
     if street == "flop":
         points.append(_point("HJ", "R1.8", "BET", betsize_by_pot="0.333"))
@@ -126,9 +126,10 @@ def test_decision_context_distinguishes_bet_from_raise(monkeypatch, street, hero
         {"selected": False, "action": {"position": hero, "code": "X", "display_name": "CHECK"},
          "correctness": "BEST_MOVE", "ev": "2"},
     ]
-    monkeypatch.setattr(sr, "_load_detail", lambda _: {"game_analysis": {"game_points": points}})
-    ctx = sr.decision_action_context({"raw_path": "unused", "street": street, "decision_idx": 0,
-                                      "hero_pos": hero, "boards": boards})
+    ctx = sr.decision_action_context(
+        {"street": street, "decision_idx": 0, "hero_pos": hero, "boards": boards},
+        {"game_analysis": {"game_points": points}},
+    )
     assert ctx["action_line"] == expected
     if street == "flop":
         assert "Flop Q♠️9♠️8☘️: BB Check" in ctx["street_line"]
@@ -152,47 +153,33 @@ def test_refresh_review_uses_each_decisions_own_depth(monkeypatch):
          "spot_category": "turn", "spot_leaf": "turn:SRP:BBvLP:IP:first_to_act"},
     ]
     conn = AsyncMock()
-    conn.fetch.side_effect = [[row], decisions]
+    conn.fetch.side_effect = [[dict(row, ref_hand_id="other", id=2), row],
+                              [dict(d, gtow_hand_id="h1") for d in decisions]]
     monkeypatch.setattr(queue_feed, "_study_solution_link", lambda decision: {
         "url": f"{decision['worst_street']}/{decision['solver_depth_bb']}",
     })
-    asyncio.run(queue_feed.refresh_review_links(conn))
+    tally = asyncio.run(queue_feed.refresh_review_links(conn))
+    assert tally == {"checked": 2, "updated": 1, "unresolved": 1}
+    assert conn.fetch.await_count == 2
+    assert conn.execute.await_args.args[1] == 1
     assert conn.execute.await_args.args[2:5] == ("turn/25", "flop/12", "flop")
 
 
 @pytest.mark.integration
-def test_session_review_study_url_binds_user_token_and_fails_closed():
-    """Study links use per-user auth and never fall back to approximate nodes."""
+def test_session_review_study_url_binds_user_token_and_fails_closed(monkeypatch):
     import gto_api
     import gto_credentials
 
     calls = []
-    old_builder = sr.qf._study_solution_link
-    old_credentials = gto_credentials.get_user_credentials
-    old_set = gto_api.set_user_token
-    old_clear = gto_api.clear_user_token
-    try:
-        gto_credentials.get_user_credentials = lambda user_id: SimpleNamespace(
-            access_token="access", client_id="client")
-        gto_api.set_user_token = lambda token, client_id, user_id: calls.append(
-            ("set", token, client_id, user_id))
-        gto_api.clear_user_token = lambda: calls.append(("clear",))
-        sr.qf._study_solution_link = lambda _row: {
-            "url": "https://app.gtowizard.com/solutions?history_spot=3",
-            "line_frequency": 0.0087, "rare_line": True,
-        }
-        link = sr._decision_study_link({}, user_id=123)
-        sr.qf._study_solution_link = lambda _row: None
-        missing = sr._decision_study_link({}, user_id=None)
-    finally:
-        sr.qf._study_solution_link = old_builder
-        gto_credentials.get_user_credentials = old_credentials
-        gto_api.set_user_token = old_set
-        gto_api.clear_user_token = old_clear
-    assert "/solutions?" in link["url"]
-    assert link["rare_line"]
-    assert calls == [("set", "access", "client", 123), ("clear",)]
-    assert missing == None
+    monkeypatch.setattr(gto_credentials, "get_user_credentials",
+                        lambda _: SimpleNamespace(access_token="access", client_id="client"))
+    monkeypatch.setattr(gto_api, "set_user_token", lambda *args: calls.append(args))
+    monkeypatch.setattr(gto_api, "clear_user_token", lambda: calls.append("clear"))
+    link = {"url": "https://app.gtowizard.com/solutions?history_spot=3", "rare_line": True}
+    monkeypatch.setattr(sr.qf, "_study_solution_link", Mock(side_effect=[link, ValueError()]))
+    assert sr._decision_study_link({}, user_id=123, detail={}) == link
+    assert sr._decision_study_link({}, user_id=123, detail={}) is None
+    assert calls == [("access", "client", 123), "clear"] * 2
 
 
 def test_session_review_compacts_preflop_history():
@@ -442,48 +429,32 @@ def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkey
 
 @pytest.mark.integration
 def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_work(monkeypatch):
-    """Top-N rendering must not issue metadata/source N+1 queries.
+    import gtow_solution_url
 
-    Hand metadata is joined into the ranked query, and decision rows only need
-    Analyze/Study links; their queue payload already stores the Analyze URL.
-    """
-    calls = []
-
-    class Conn:
-        async def fetch(self, sql, *args):
-            calls.append((sql, args))
-            return [{
-                "ref_hand_id": "hand-1", "street": "preflop", "decision_idx": 0,
-                "spot_leaf": "BB_vsRaiseCall_OOP", "spot_category": "vsOpen",
-                "hero_cat": "BB", "villain_cat": "BTN", "ip_oop": "OOP",
-                "hero_pos": "BB", "ev_loss_bb": 0.419, "approx_flags": [],
-                "played_at": datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc),
-                "taken_code": "AI", "best_code": "C", "correctness": "BLUNDER",
-                "pot_type": "Preflop", "eff_stack": "15_25", "gametype": "MTTGeneral",
-                "played_depth_bb": 50.832, "solver_depth_bb": 12.0,
-                "hero_hand": "7d7c", "boards": "", "raw_path": "detail.json.gz",
-                "preflop_depth_bb": 50.832,
-                "source_hands": [{"hand_id": "hand-1", "street": "preflop",
-                                  "decision_idx": 0, "ev_loss_bb": 0.419,
-                                  "taken_code": "AI", "best_code": "C",
-                                  "src": "online"}],
-            }]
-
-        async def fetchrow(self, *_args):
-            raise AssertionError("top decisions must not issue per-row fetchrow queries")
-
+    row = {
+        "ref_hand_id": "hand-1", "street": "preflop", "decision_idx": 0,
+        "hero_pos": "BB", "ev_loss_bb": 0.419, "taken_code": "AI", "best_code": "C",
+        "played_depth_bb": 50.832, "solver_depth_bb": 12.0, "preflop_depth_bb": 50.832,
+        "hero_hand": "7d7c", "raw_path": "detail.json.gz", "source_hands": [],
+    }
+    conn = AsyncMock()
+    conn.fetch.return_value = [
+        row, dict(row, decision_idx=1), dict(row, ref_hand_id="hand-2", raw_path="missing"),
+    ]
     drill = AsyncMock()
     monkeypatch.setattr(sr.qf, "queue_drill_url_from_sources", drill)
     monkeypatch.setattr(sr.qf, "review_label", lambda _: "review")
-    monkeypatch.setattr(sr, "decision_action_context", lambda _: {
-        "action_line": "All-in→應Call", "street_lines": [], "is_real_hu": False})
-    monkeypatch.setattr(sr, "_decision_study_link", lambda *_: {
-        "url": "https://example/study", "rare_line": False, "line_frequency": 0.25})
-    out = asyncio.run(sr._decision_items(Conn(), 42, user_id=7))
+    archive = Mock(side_effect=[{"game_analysis": {"game_points": []}}, FileNotFoundError()])
+    monkeypatch.setattr(sr.qf, "load_archived_detail", archive)
+    monkeypatch.setattr(gtow_solution_url, "build_hand_solution_link",
+                        lambda _, pos, street, idx, **kw: {"url": f"{street}/{idx}"})
+    out = asyncio.run(sr._decision_items(conn, 42))
+    assert [d["study_url"] for d in out] == ["preflop/0", "preflop/1", None]
+    assert out[2]["action_line"] == "All-in→應Call"
+    assert [c.args[0] for c in archive.call_args_list] == ["detail.json.gz", "missing"]
     drill.assert_not_called()
-
-    assert len(calls) == 1
-    assert calls[0][1] == (42,)
+    conn.fetch.assert_awaited_once_with(sr._TOP_DECISIONS_SQL, 42)
+    conn.fetchrow.assert_not_called()
     assert out[0]["depth"] == 12.0
     assert out[0]["combo"] == "7🔷7☘️"
     assert out[0]["drill_url"] == None
@@ -553,50 +524,40 @@ def test_session_review_empty_session():
     # nothing to enqueue, no skip button → no buttons at all
     assert len(_all_buttons(out["buttons"])) == 0
 
-def test_session_review_marks_hu_only_for_real_sb_bb_heads_up_pots():
-    """HU means an actual SB-vs-BB heads-up spot, not merely two players left.
+@pytest.mark.parametrize("positions,expected_hu", [
+    (("SB", "BB"), True),
+    (("CO", "SB"), False),
+    (("BTN", "BB"), False),
+    (("CO", "BTN", "SB"), False),
+    ((), False),
+])
+def test_spots_require_all_hands_to_be_sb_bb(monkeypatch, positions, expected_hu):
+    def detail(active):
+        if not active:
+            return None
+        point = _point(active[0], "C", "CALL")
+        point["real_game"]["players"] = [
+            {"position": pos, "is_folded": pos not in active} for pos in ("CO", "BTN", "SB", "BB")
+        ]
+        point["analysis_solved"]["available_actions"] = [{"selected": True}]
+        return {"game_analysis": {"game_points": [point]}}
 
-    CO/SB or BTN/BB postflop pots can have exactly two un-folded players, but
-    they are still non-HU table spots and must keep the neutral label.
-    """
-    def gp(active_positions, hero_pos="SB"):
-        return {
-            "real_game_action": {"position": hero_pos, "code": "C"},
-            "solved_game_action": {"position": hero_pos, "code": "C"},
-            "analysis_solved": {"available_actions": [
-                {"selected": True, "action": {"code": "C"}},
-                {"correctness": "BEST_MOVE", "action": {"code": "F"}, "ev": 0},
-            ]},
-            "real_game": {
-                "current_street": {"type": "FLOP"},
-                "players": [
-                    {"position": p, "is_folded": p not in active_positions}
-                    for p in ["CO", "BTN", "SB", "BB"]
-                ],
-            },
-        }
-
-    sb_bb = {"game_analysis": {"game_points": [gp({"SB", "BB"}, "SB")]}}
-    co_sb = {"game_analysis": {"game_points": [gp({"CO", "SB"}, "CO")]}}
-    btn_bb = {"game_analysis": {"game_points": [gp({"BTN", "BB"}, "BTN")]}}
-    three_way = {"game_analysis": {"game_points": [gp({"CO", "BTN", "SB"}, "CO")]}}
-
-    assert sr._is_real_hu_decision(
-        sb_bb, hero_pos="SB", target_street="flop", target_idx=0)
-    assert not sr._is_real_hu_decision(
-        co_sb, hero_pos="CO", target_street="flop", target_idx=0)
-    assert not sr._is_real_hu_decision(
-        btn_bb, hero_pos="BTN", target_street="flop", target_idx=0)
-    assert not sr._is_real_hu_decision(
-        three_way, hero_pos="CO", target_street="flop", target_idx=0)
-    assert sr.hand_desc({
+    archives = {"a": detail(("SB", "BB")), "b": detail(positions)}
+    monkeypatch.setattr(sr.qf, "load_archived_detail", archives.get)
+    monkeypatch.setattr(sr.qf, "queue_drill_url_from_sources", AsyncMock(return_value=None))
+    entries = [{"hand_id": h, "street": "flop", "decision_idx": 0} for h in ("a", "b")]
+    conn = AsyncMock()
+    conn.fetch.return_value = [{
         "spot_category": "flop", "spot_leaf": "flop:SRP:SBvBB:IP:vs_raise",
         "hero_cat": "SB", "villain_cat": "BB", "ip_oop": "IP", "hero_pos": "SB",
-    }, is_real_hu=True) == "SRP（HU）｜Hero SB 對 BB，IP；翻牌 Hero 面對加注"
-    assert sr.hand_desc({
-        "spot_category": "flop", "spot_leaf": "flop:SRP:COvSB:IP:vs_raise",
-        "hero_cat": "CO", "villain_cat": "SB", "ip_oop": "IP", "hero_pos": "CO",
-    }, is_real_hu=False) == "SRP｜Hero CO 對 SB，IP；翻牌 Hero 面對加注"
+        "prescription_scope": "all", "n": 2, "total_ev": 4,
+        "source_hands": [dict(entries[0], raw_path="a", hand_position="SB"),
+                         dict(entries[1], raw_path="b", hand_position=positions[0] if positions else "")],
+    }]
+    spot, = asyncio.run(sr._spot_items(conn, 42))
+    conn.fetchrow.assert_not_called()
+    assert ("（HU）" in spot["desc"]) is expected_hu
+    assert spot["enqueue_item"]["source_hands"] == entries
 
 
 def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
