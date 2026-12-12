@@ -2,8 +2,8 @@
 
 The former `test_validator_corpus_no_new_false_positives` read the mutable
 `analysis_snapshots` table. On 2026-11-01 it found three unreviewed hands that
-were added after its triage list. These remain visible through
-`python scripts/validation_report.py --worklist`; the offline regression test
+were added after its triage list. Check current status with
+`uv run python scripts/validation_report.py --worklist`; the offline regression test
 now uses committed snapshots so an unrelated live upload cannot change CI.
 
 | Hand | Finding | Next action |

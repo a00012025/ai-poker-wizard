@@ -12,9 +12,9 @@ description: Use for every bug fix, feature, refactor, prompt, hook, skill, or p
 5. Run the smallest relevant test first, then:
 
 ```bash
-python scripts/agent_change_guard.py --base origin/main
-python scripts/run_chat_contracts.py  # when chat behavior changes
-python scripts/regression_test.py     # when a core analysis file changes
+uv run python scripts/agent_change_guard.py --base origin/main
+uv run python scripts/run_chat_contracts.py  # when chat behavior changes
+uv run python scripts/regression_test.py     # when a core analysis file changes
 ```
 
 Do not finish with failing checks or a production diff that has no test diff. Keep live-provider tests explicitly marked and separate from the offline suite.

@@ -111,11 +111,11 @@ GTOW Analyze / 線下手牌入帳
 ### 自行啟動 Bot
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-python -m src.main_gemini
+uv venv --python 3.12
+uv pip install -r requirements.txt
+cp -n .env.example .env
+# 填好 .env 再啟動
+uv run python -m src.main_gemini
 ```
 
 最小環境是 `BOT_TOKEN` 與 `OPENAI_API_KEY`。OpenAI 負責文字、圖片與線下速記解析，以及 initial coaching 和 follow-up。
@@ -197,7 +197,8 @@ Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call
 ## 文件
 
 - [`docs/NORTH_STAR.md`](docs/NORTH_STAR.md) — 願景、四層迴圈、指標與不變量
-- [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md) — 技術架構、主要模組、部署與驗證
+- [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md) — 模組、資料流與部署
+- [`docs/POST_SESSION_MCP.md`](docs/POST_SESSION_MCP.md) — 賽後 MCP 查詢與授權
 - [`docs/phase1-loop-runbook.md`](docs/phase1-loop-runbook.md) — Ledger 與週訓練迴圈驗收
 - [`docs/analysis-fidelity-runbook.md`](docs/analysis-fidelity-runbook.md) — Analyzer／grader 保真檢查
 - [`docs/GTOW_TOKEN_SYNC_DEPLOY.md`](docs/GTOW_TOKEN_SYNC_DEPLOY.md) — Extension／Edge Function 部署
