@@ -147,3 +147,22 @@ def test_live_training_label_uses_actual_source_depth():
     from live_flow import spot_label_zh
     assert spot_label_zh({'spot_category':'RFI','spot_leaf':'BTN_RFI',
         'position':'BTN','eff_stack':'large','_hand':{'effective_bb':60}}) == 'BTN RFI (≥60bb)'
+
+
+def test_bvb_shortcuts_retain_limp_tree_when_saved_or_split():
+    from gtow_trainer_url import split_trainer_url
+
+    url = build_drill_url("vsOpen", "preflop", 14, ["BB"], opponent_positions=["SB"])
+    for link in (url, apply_trainer_defaults(url), *split_trainer_url(url)):
+        assert params(link)["gametype"] == "MTTGeneral"
+        assert params(link)["gmff_variant"] == "with_limps"
+    other = build_drill_url("vsOpen", "preflop", 14, ["BB"], opponent_positions=["BTN"])
+    assert params(other)["gametype"] == "MTTMRonlyGeneral"
+
+
+def test_custom_source_uses_h4061_position_when_no_entry_recorded():
+    from gtow_custom_url import trainer_source_hand
+
+    hand = dict(effective_bb=14, players_at_table=8, hero_position="SB",
+                preflop_actions="F-F-F-F-F-F-F-F")
+    assert trainer_source_hand(hand)["gametype"] == "MTTGeneral"

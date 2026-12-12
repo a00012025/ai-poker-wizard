@@ -119,6 +119,13 @@ def trainer_solution_defaults(gametype: str | None) -> dict[str, str]:
     return {}
 
 
+def _sb_first_in(action: str | None, hero: str | None, opponent: str | None) -> bool:
+    """A shortcut names the opener through either the hero or the opponent."""
+    return (action == "RFI" and hero == "SB") or (
+        action == "vsSRP" and hero == "BB" and opponent == "SB"
+    )
+
+
 def apply_trainer_defaults(url: str | None) -> str | None:
     """Apply global session defaults to a previously persisted Trainer URL."""
     if not url:
@@ -133,7 +140,7 @@ def apply_trainer_defaults(url: str | None) -> str | None:
         if max(depths) <= 25 or min(depths) > 25:
             params["gametype"] = trainer_gametype_for_spot(
                 params.get("gametype", ""), depths,
-                sb_open=params.get("fh_actions") == "RFI" and params.get("fh_hero") == "SB")
+                sb_open=_sb_first_in(params.get("fh_actions"), params.get("fh_hero"), params.get("fh_opponent")))
     selected_groups = params.get("fh_groups")
     params.update(_TRAINER_UI_DEFAULTS)
     if selected_groups:
@@ -242,7 +249,8 @@ def build_drill_url(
     if max(selected_depths) <= 25 or min(selected_depths) > 25:
         gametype = trainer_gametype_for_spot(
             gametype, selected_depths,
-            sb_open=category == "RFI" and hero_positions == ["SB"])
+            sb_open=_sb_first_in(fh_actions, ",".join(hero_positions or []),
+                                 ",".join(opponent_positions or [])))
     depth_str, depth_list_str = _depth_params(depth_bb, depths)
     params: list[tuple[str, str]] = [
         ("solution_type", _TRAINER_UI_DEFAULTS["solution_type"]),
@@ -439,7 +447,7 @@ def split_trainer_url(url: str) -> list[str]:
     if not raw_depths:
         return [apply_trainer_defaults(url)]
     depths = [float(d) for d in raw_depths.split(",")]
-    sb_open = params.get("fh_actions") == "RFI" and params.get("fh_hero") == "SB"
+    sb_open = _sb_first_in(params.get("fh_actions"), params.get("fh_hero"), params.get("fh_opponent"))
     groups = [depths] if sb_open else [
         [d for d in depths if d < 26], [d for d in depths if d >= 26]]
     urls = []

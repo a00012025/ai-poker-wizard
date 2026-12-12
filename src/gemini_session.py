@@ -3818,6 +3818,9 @@ class GeminiSessionManager:
         turn_override = args.get("turn_actions_override")
         river_override = args.get("river_actions_override")
 
+        if preflop_override is not None:
+            preflop_override = self._query_preflop_line(ctx, args, preflop_override)
+
         # Truncate preflop_override to target position's decision point
         # LLM often pads with trailing F's (e.g. F-R2-F-F-F-F-F-F for LJ's spot)
         # which means everyone folded = no solution. Strip to just before target position.
@@ -3944,6 +3947,9 @@ class GeminiSessionManager:
         )
         if not params:
             return f"無法建構 {street} 的查詢參數。"
+
+        if street == "preflop" and not preflop_override:
+            params["preflop_actions"] = self._query_preflop_line(ctx, args, None)
 
         # Apply depth override
         if depth_override:
@@ -4170,12 +4176,21 @@ class GeminiSessionManager:
         return True
 
     @staticmethod
-    def _context_preflop_actions(ctx: dict, street: str) -> str:
-        """Strip placeholder folds after the queried seat in first-in range requests."""
-        line = ctx["preflop_actions"]
-        if (street == "preflop" and ctx.get("hero_position") == "SB"
-                and ctx["gametype"] in {"MTTGeneral", "MTTMRonlyGeneral"}
-                and line == "-".join(["F"] * len(POSITION_ORDER))):
+    def _query_preflop_line(ctx: dict, args: dict, line: str | None) -> str:
+        """Map physical seats to the eight-seat MTT tree before selecting a family."""
+        if ctx["gametype"] not in {"MTTGeneral", "MTTMRonlyGeneral"}:
+            return line if line is not None else ctx["preflop_actions"]
+        position = args.get("position")
+        if line is None:
+            position = position or ctx.get("hero_position")
+            line = ctx["preflop_actions"]
+        elif line:
+            players = int(args.get("num_players") or 8)
+            parts = line.split("-")
+            if 3 <= players < 8 and len(parts) <= players:
+                line = "-".join(["F"] * (8 - players) + parts)
+        if (args.get("street") == "preflop" and position == "SB"
+                and (not line or set(line.split("-")) == {"F"})):
             return "-".join(["F"] * POSITION_ORDER.index("SB"))
         return line
 
@@ -4192,7 +4207,7 @@ class GeminiSessionManager:
         """Build API params for a query, using context + optional overrides."""
         states = ctx.get("street_states", {})
         base = states.get(street)
-        preflop_actions = preflop_override or self._context_preflop_actions(ctx, street)
+        preflop_actions = preflop_override or ctx["preflop_actions"]
 
         stacks = ctx.get("stacks", "")
         if street == "preflop":
@@ -4461,6 +4476,11 @@ class GeminiSessionManager:
         else:
             depth = ctx["depth"]
 
+        if preflop_override is not None:
+            preflop_override = self._query_preflop_line(ctx, args, preflop_override)
+        if street == "preflop" and actions_so_far:
+            actions_so_far = self._query_preflop_line(ctx, args, actions_so_far)
+
         # Build params for the target street
         states = ctx.get("street_states", {})
         base = states.get(street, {})
@@ -4469,7 +4489,7 @@ class GeminiSessionManager:
             gametype=ctx["gametype"],
             depth=depth,
             stacks=ctx.get("stacks", ""),
-            preflop_actions=preflop_override or self._context_preflop_actions(ctx, street),
+            preflop_actions=preflop_override or self._query_preflop_line(ctx, args, None),
         )
 
         if street != "preflop":

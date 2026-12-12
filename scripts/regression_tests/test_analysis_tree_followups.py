@@ -120,3 +120,32 @@ def test_h4061_depth_followup_uses_sb_decision_before_placeholder_folds(monkeypa
         ("MTTGeneral", "F-F-F-F-F-F"),
         ("MTTGeneral", "F-F-F-F-F-F"),
     ]
+
+
+def test_coach_standalone_blind_queries_use_solver_seats(monkeypatch):
+    import gto_api
+
+    calls = []
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **p: calls.append(p))
+
+    def next_actions(**params):
+        calls.append(params)
+        return {"next_actions": {"available_actions": [
+            {"action": {"code": "R2", "betsize": 2}},
+        ]}}
+
+    monkeypatch.setattr(gto_api, "get_next_actions", next_actions)
+    manager = _manager()
+    for seat, line, expected, game in [
+        ("SB", "", "F-F-F-F-F-F", "MTTGeneral"),
+        ("SB", "F-F-F-F-F-F", "F-F-F-F-F-F", "MTTGeneral"),
+        ("BB", "F-F-F-F-C", "F-F-F-F-F-F-C", "MTTGeneral"),
+        ("BB", "F-F-F-R2-F", "F-F-F-F-F-R2-F", "MTTMRonlyGeneral"),
+    ]:
+        args = {"street": "preflop", "effective_bb": 14, "num_players": 6,
+                "position": seat, "preflop_actions_override": line}
+        for query in (manager._execute_query_gto, manager._execute_query_next_actions):
+            query(1, args)
+            assert calls[-1]["preflop_actions"] == expected
+            assert {p["gametype"] for p in calls} == {game}
+            calls.clear()
