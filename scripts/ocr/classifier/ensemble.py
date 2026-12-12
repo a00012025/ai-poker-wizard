@@ -2,7 +2,7 @@
 
 For a hero crop, run the classifier on three views (full / top 45% / bottom
 from 55%) and require ≥2/3 to agree on the same label. Disagreement →
-empty label, which forces the caller to fall back to Gemini or abstain.
+empty label, which forces the caller to fall back to OpenAI or abstain.
 
 Confidence-weighted voting was rejected by the H3433 case: the bottom
 crop's 0.27 wrong "3c" overrode the full crop's 0.16 correct "5d".

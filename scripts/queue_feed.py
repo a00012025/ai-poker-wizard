@@ -1,21 +1,8 @@
 #!/usr/bin/env python3
-"""Online-hand feed for the unified practice queue (North Star mid-loop:
-diagnose → focus → drill; the Phase 1 → Phase 2 bridge).
+"""Scan online leaks, promote live evidence, and merge practice-queue entries.
 
-Scans the rolling online-hand window and enqueues two shapes into
-``drill_queue`` (design spec docs/superpowers/specs/2026-07-12-unified-drill-queue-design.md):
-
-  kind='drill'  — a systematic leak (a spot_leaf with n>=3 lossy decisions
-                  summing to >=3bb) → a GTOW Trainer drill link.
-  kind='review' — a single-hand disaster (a decision >=5bb) aggregated per
-                  hand → a GTOW Analyze review link.
-
-This module also owns the SINGLE upsert policy for the whole queue: the
-dedupe-aware ``enqueue`` (idempotent under the weekly rolling re-scan) and the
-live promotion gate live here — no second copy (§5.2, PR #92 dedup spirit).
-
-CLI:
-  python scripts/queue_feed.py --scan [--window-days 60] [--dry-run]
+Drills accumulate evidence for one action line and stack band. Reviews group
+costly decisions from one hand. See --help for scan and refresh commands.
 """
 from __future__ import annotations
 
@@ -27,7 +14,6 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
@@ -36,10 +22,23 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 sys.path.insert(0, str(ROOT))
 
+from queue_sources import (
+    QueueGranularityError,
+    json_list,
+    dedupe_entries,
+    depths_for_scope,
+    diff_new_entries,
+    reopen_decision,
+    scope_for_depths,
+    source_entries_for_depth_scope,
+    training_scope_for_decision,
+    validate_queue_sources,
+)
 import spot_leaderboard as lb
-from action_bias import dominant_action_bias
+from action_bias import LOSSY_MIN_BB, dominant_action_bias
 from card_display import cards_to_emoji
 from spot_leaderboard import analyze_table_url
+from spot_naming import compact_spot_name
 
 TPE = ZoneInfo("Asia/Taipei")
 log = logging.getLogger(__name__)
@@ -51,11 +50,7 @@ QUEUE_DRILL_MIN_N = 3           # confidence floor: >=3 lossy decisions is a pat
                                 # (§2.1; n is only a gate, ranking stays pure EV §7.3)
 QUEUE_DRILL_MIN_TOTAL_BB = 3.0  # worth one <=20min Trainer session (北極星 §5.6)
 QUEUE_REVIEW_MIN_BB = 5.0       # single-decision disaster threshold
-LOSSY_MIN_BB = 0.10             # a decision counts as "lossy" at/above this (== live QUEUE_EV_MIN)
-REOPEN_MIN_NEW = 2              # cleared drill leaf revives only on >=this many post-clear lossy decisions
 LOW_FREQUENCY_BRANCH = 0.05     # path hint only; NEVER used for EV ordering (§7.3)
-QUEUE_SOURCE_HANDS_PER_LINK = 20
-GTOW_ANALYZE_HANDS_URL = "https://app.gtowizard.com/analyze/v4/hands/table"
 
 # Live sessions are selectively recorded and naturally noisy. Every honest
 # 0.1bb+ decision stays in the ledger/session report, but a durable drill needs
@@ -69,240 +64,12 @@ LIVE_QUEUE_PATTERN_MIN_TOTAL_BB = 0.5
 # The honest predicate — reused VERBATIM from spot_leaderboard so the queue and
 # the leak board see the same population (NOT discarded strips discarded:* buckets).
 _HONEST = ("NOT excluded AND NOT discarded AND spot_leaf IS NOT NULL "
-           "AND source='online' AND strategy_context='chipev' AND confidence >= 0.8")
+           f"AND source='online' AND strategy_context='chipev' AND confidence >= {lb.MIN_TRAINING_CONFIDENCE}")
 _APPROX_KEYS = ("sizing_snap", "missing_solver_depth", "analyzer_approximation")
 
 
-# ── pure helpers (unit-tested; no DB) ─────────────────────────────────────────
-def _as_list(v):
-    """asyncpg returns jsonb as a str unless a codec is set; normalize to list."""
-    if v is None:
-        return []
-    if isinstance(v, str):
-        try:
-            return json.loads(v)
-        except (ValueError, TypeError):
-            return []
-    return list(v)
-
-
-class QueueGranularityError(ValueError):
-    """A drill row contains evidence outside its declared prescription."""
-
-
-def training_scope_for_decision(row: dict) -> str:
-    """Map actual source depth to practice bands, retaining diagnostic fields."""
-    from gtow_trainer_url import training_depth_scope
-    for key in ("solver_depth_bb", "played_depth_bb", "preflop_depth_bb", "effective_bb"):
-        try:
-            depth = float(row.get(key))
-        except (TypeError, ValueError):
-            continue
-        if key == "solver_depth_bb" and abs(depth % 1 - 0.125) < 1e-6:
-            depth -= 0.125
-        scope = training_depth_scope(depth)
-        if scope != "all":
-            return scope
-    hand = row.get("_hand") or {}
-    if hand.get("effective_bb") is not None:
-        scope = training_depth_scope(hand["effective_bb"])
-        if scope != "all":
-            return scope
-    return row.get("eff_stack") if row.get("eff_stack") in {"short", "medium", "large"} else "all"
-
-
-def source_entries_for_depth_scope(entries: list[dict], scope: str) -> list[dict]:
-    """Return only evidence represented by a restricted stack prescription."""
-    if scope == "all":
-        return list(entries)
-    return [entry for entry in entries if training_scope_for_decision(entry) == scope]
-
-
-def depths_for_scope(scope: str) -> list[int]:
-    """GTOW depths for one persisted queue scope."""
-    from gtow_trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS
-
-    return list(DEPTH_BAND_DEPTHS.get(scope, MTT_DEPTHS))
-
-
-def scope_for_depths(depths: list[int] | None) -> str | None:
-    """Recognize the persisted queue scope represented by GTOW depths."""
-    if depths is None:
-        return None
-    from gtow_trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS
-
-    values = tuple(depths)
-    if values == tuple(MTT_DEPTHS):
-        return "all"
-    return next((band for band, band_depths in DEPTH_BAND_DEPTHS.items()
-                 if values == tuple(band_depths)), None)
-
-
-def validate_queue_sources(item: dict, decisions: list[dict]) -> None:
-    """Fail closed when source decisions do not match a drill row's identity."""
-    if not decisions:
-        return
-    from spot_naming import drill_depth_scope
-
-    leaf = item.get("spot_leaf")
-    wrong_leaf = sorted({str(dec.get("spot_leaf")) for dec in decisions
-                         if dec.get("spot_leaf") != leaf})
-    if wrong_leaf:
-        raise QueueGranularityError(
-            f"queue spot_leaf {leaf!r} has source spot_leaf {wrong_leaf!r}")
-
-    category = item.get("spot_category")
-    wrong_category = sorted({str(dec.get("spot_category")) for dec in decisions
-                             if dec.get("spot_category") != category})
-    if wrong_category:
-        raise QueueGranularityError(
-            f"queue spot_category {category!r} has source categories "
-            f"{wrong_category!r}")
-
-    scope = drill_depth_scope(item)
-    if scope != "all":
-        wrong_depth = sorted({training_scope_for_decision(dec) for dec in decisions
-                              if training_scope_for_decision(dec) != scope})
-        if wrong_depth:
-            raise QueueGranularityError(
-                f"queue depth_scope {scope!r} has source scopes {wrong_depth!r}")
-
-
-def entry_key(e: dict) -> tuple:
-    """Semantic identity of a queue source decision (§5.2).
-
-    ``src`` describes the transport that added an entry, not a new poker
-    decision. Likewise, a later re-grade changing EV does not create a second
-    sample. Modern rows therefore dedupe on hand/street/decision index. Legacy
-    rows without an index retain EV as a fallback so distinct same-street
-    decisions are not silently collapsed during cleanup.
-    """
-    ev = e.get("ev_loss_bb")
-    base = (e.get("hand_id"), e.get("street"), e.get("decision_idx"))
-    if e.get("decision_idx") is not None:
-        return base
-    return base + (round(float(ev), 4) if ev is not None else None,)
-
-
-def dedupe_entries(entries: list[dict]) -> list[dict]:
-    """Drop entries with a duplicate key, preserving order."""
-    seen, out = set(), []
-    for e in entries:
-        k = entry_key(e)
-        if k not in seen:
-            seen.add(k)
-            out.append(e)
-    return out
-
-
-def queue_source_hand_ids(entries: list[dict], ref_hand_id: str | None = None) -> list[str]:
-    """Unique source hand ids in their persisted order, plus review fallback."""
-    out = []
-    seen = set()
-    for entry in _as_list(entries):
-        hand_id = entry.get("hand_id")
-        if hand_id and hand_id not in seen:
-            seen.add(hand_id)
-            out.append(hand_id)
-    if ref_hand_id and ref_hand_id not in seen:
-        out.append(ref_hand_id)
-    return out
-
-
-def resolve_queue_source_hands(entries: list[dict], ledger_rows,
-                               ref_hand_id: str | None = None) -> list[dict]:
-    """Resolve queue provenance against ``ledger_hands`` and rank by EV loss.
-
-    ``source_hands.src`` records how a queue entry was added; it is not a
-    reliable hand-source discriminator (manual drills commonly point at online
-    hands).  Only ``ledger_hands.source`` decides whether a hand is online or
-    live.  Duplicate decision snapshots are ignored so a merged queue row
-    cannot inflate the displayed per-hand EV.
-    """
-    ids = queue_source_hand_ids(entries, ref_hand_id)
-    by_id = {dict(row).get("gtow_hand_id"): dict(row) for row in (ledger_rows or [])}
-    aggregates = {hand_id: {"ev_loss_bb": 0.0, "order": index}
-                  for index, hand_id in enumerate(ids)}
-    seen_decisions = set()
-    for entry in _as_list(entries):
-        hand_id = entry.get("hand_id")
-        if hand_id not in aggregates:
-            continue
-        ev = float(entry.get("ev_loss_bb") or 0.0)
-        decision_key = entry_key(entry)
-        if decision_key in seen_decisions:
-            continue
-        seen_decisions.add(decision_key)
-        aggregates[hand_id]["ev_loss_bb"] += ev
-
-    resolved = []
-    for hand_id in ids:
-        meta = by_id.get(hand_id, {})
-        source = meta.get("source")
-        if source not in {"online", "live"}:
-            source = "missing"
-        row = dict(meta)
-        row.update({
-            "hand_id": hand_id,
-            "source": source,
-            "ev_loss_bb": round(aggregates[hand_id]["ev_loss_bb"], 4),
-            "_source_order": aggregates[hand_id]["order"],
-        })
-        resolved.append(row)
-    resolved.sort(key=lambda row: (-row["ev_loss_bb"], row["_source_order"]))
-    for row in resolved:
-        row.pop("_source_order", None)
-    return resolved
-
-
-def gtow_analyze_hands_urls(hand_ids: list[str],
-                            chunk_size: int = QUEUE_SOURCE_HANDS_PER_LINK
-                            ) -> list[tuple[str, list[str]]]:
-    """Chunk ranked exact-hand filters into Telegram-safe URLs.
-
-    ``hand_ids`` already arrive ordered by this queue item's attributed EV
-    loss.  Do not ask GTOW to re-sort by whole-hand total EV: that would let
-    unrelated later-street losses override the queue item's spot ranking.
-    """
-    unique_ids = list(dict.fromkeys(hand_id for hand_id in hand_ids if hand_id))
-    urls = []
-    for start in range(0, len(unique_ids), chunk_size):
-        chunk = unique_ids[start:start + chunk_size]
-        filters = json.dumps({"hand_id__in": chunk}, separators=(",", ":"))
-        url = (f"{GTOW_ANALYZE_HANDS_URL}?filters={quote(filters)}"
-               "&preselectGamemode=TOURNAMENT")
-        urls.append((url, chunk))
-    return urls
-
-
-def diff_new_entries(existing: list[dict], incoming: list[dict]) -> tuple[list[dict], float]:
-    """Entries in ``incoming`` whose key is absent from ``existing``, plus the
-    EV those fresh entries add. Python-side diff — never a blind ``|| append``
-    (§5.2 idempotency: a rolling re-scan of overlapping windows must not
-    re-inflate a pending row's totals)."""
-    have = {entry_key(e) for e in existing}
-    fresh, add_ev = [], 0.0
-    for e in dedupe_entries(incoming):
-        if entry_key(e) not in have:
-            fresh.append(e)
-            add_ev += float(e.get("ev_loss_bb") or 0.0)
-    return fresh, round(add_ev, 4)
-
-
-def reopen_decision(open_exists: bool, cleared_at, played_ats: list) -> str:
-    """Route a scanned drill candidate: 'merge' into an open row, 'insert' a
-    fresh pending row, or 'skip'. A cleared leaf does NOT blindly revive — it
-    needs >=REOPEN_MIN_NEW lossy decisions played after the clear (§5.2)."""
-    if open_exists:
-        return "merge"
-    if cleared_at is not None:
-        new_ev = [p for p in played_ats if p is not None and p > cleared_at]
-        return "insert" if len(new_ev) >= REOPEN_MIN_NEW else "skip"
-    return "insert"
-
-
 def _has_approx(flags) -> bool:
-    return any(f in _APPROX_KEYS for f in _as_list(flags))
+    return any(f in _APPROX_KEYS for f in json_list(flags))
 
 
 _STREET_ORDER = {"preflop": 0, "flop": 1, "turn": 2, "river": 3}
@@ -327,13 +94,9 @@ def low_frequency_anchor(decisions: list[dict], worst_street: str,
     return None
 
 
-def pretty_hand(hero_hand: str | None) -> str:
-    """Display exact combos with emoji suits; class/odd inputs pass through."""
-    return cards_to_emoji(hero_hand)
-
-
-def _frequency_pct_label(freq: float) -> str:
-    return f"{float(freq) * 100:.3g}%"
+def _spot_fields(row):
+    return {key: row.get(key) for key in
+            ("spot_category", "spot_leaf", "hero_cat", "villain_cat", "ip_oop")}
 
 
 def review_label(row: dict) -> str:
@@ -345,29 +108,19 @@ def review_label(row: dict) -> str:
     from scorecard import spot_desc_zh
     played = row.get("played_at")
     md = played.astimezone(TPE).strftime("%-m/%-d") if played else "?"
-    desc = spot_desc_zh({
-        "spot_category": row.get("spot_category"), "spot_leaf": row.get("spot_leaf"),
-        "hero_cat": row.get("hero_cat"), "villain_cat": row.get("villain_cat"),
-        "ip_oop": row.get("ip_oop"), "hero_pos": row.get("hero_pos"),
-        "street": row.get("spot_category")})
-    hand = pretty_hand(row.get("hero_hand"))
+    desc = spot_desc_zh(dict(_spot_fields(row), hero_pos=row.get("hero_pos"), street=row.get("spot_category")))
+    hand = cards_to_emoji(row.get("hero_hand"))
     ev = float(row.get("max_ev") or 0.0)
     anchor_title = _STREET_TITLE.get(row.get("review_anchor_street"))
     hint = (f"（{anchor_title} 走了低頻分支，建議從 {anchor_title} 開始看）"
             if anchor_title else "")
     line_freq = row.get("line_frequency")
     rare = bool(row.get("rare_line"))
-    rare_hint = (f" ⚠GTO 低頻路線 {_frequency_pct_label(line_freq)}"
+    rare_hint = (f" ⚠GTO 低頻路線 {float(line_freq) * 100:.3g}%"
                  if rare and line_freq is not None else "")
     warn = " ⚠近似" if _has_approx(row.get("approx_flags")) else ""
     return (f"復盤 {md} {hand + ' ' if hand else ''}{desc} −{ev:.1f}bb"
             f"{hint}{rare_hint}{warn}")
-
-
-def drill_label(row: dict, action_bias: dict | None = None) -> str:
-    """Compact online Drill name; action bias stays in Telegram metadata."""
-    from spot_naming import compact_spot_name
-    return compact_spot_name(row)
 
 
 def _decision_effective_depth(row: dict) -> float | None:
@@ -451,65 +204,36 @@ def qex_submenu(decisions: list[dict], queue_id: int) -> list[dict]:
     64-byte limit.
     """
     from scorecard import spot_desc_zh
-    st_order = {"preflop": 0, "flop": 1, "turn": 2, "river": 3}
     rows = []
-    for d in sorted(decisions, key=lambda d: (st_order.get(d.get("street"), 9),
-                                              d.get("decision_idx") or 0)):
+    for d in sorted(decisions, key=lambda d: (_STREET_ORDER.get(d.get("street"), 9), d["decision_idx"])):
         ev = float(d.get("ev_loss_bb") or 0.0)
-        desc = spot_desc_zh({
-            "spot_category": d.get("spot_category"), "spot_leaf": d.get("spot_leaf"),
-            "hero_cat": d.get("hero_cat"), "villain_cat": d.get("villain_cat"),
-            "ip_oop": d.get("ip_oop"), "hero_pos": d.get("position"),
-            "street": d.get("spot_category")})
+        desc = spot_desc_zh(dict(_spot_fields(d), hero_pos=d.get("position"), street=d.get("spot_category")))
         prefix = f"➕ {d.get('street')} "
         suffix = f"｜損失 {ev:.1f}bb" if ev > 0 else ""
         # Preserve the only actionable annotation when a long action-line
         # description needs truncation. Frequency/BEST_MOVE details live in
         # GTOW Study; this picker only answers which line to add.
         desc_budget = max(0, 60 - len(prefix) - len(suffix))
-        hid = d.get("gtow_hand_id")
-        if hid and d.get("street") is not None and d.get("decision_idx") is not None:
-            callback_data = f"qad2:{queue_id}:{hid}:{d['street']}:{int(d['decision_idx'])}"
-        else:
-            # Backward-compatible fallback for unit/dry-run callers that have
-            # not supplied the stable identity.
-            callback_data = f"qad:{queue_id}:{d['id']}"
+        callback_data = f"qad2:{queue_id}:{d['gtow_hand_id']}:{d['street']}:{int(d['decision_idx'])}"
         rows.append({"text": prefix + desc[:desc_budget] + suffix,
                      "callback_data": callback_data})
     return rows
 
 
-_URL_UNSET = object()
-
-
-def manual_drill_item(dec: dict, drill_url=_URL_UNSET) -> dict:
-    """Build a manual drill queue item from a single ledger_decisions row (qad).
-
-    Reuses the ONE drill-URL + label policy (§5.3); ev may be 0 (owner wants to
-    drill a spot they played right but felt unsure about)."""
-    from gtow_trainer_url import MTT_DEPTHS, DEPTH_BAND_DEPTHS, drill_url_for_spot
-    depths = DEPTH_BAND_DEPTHS.get(training_scope_for_decision(dec), list(MTT_DEPTHS))
-    url = (drill_url_for_spot(
-        dec.get("spot_category"), hero_pos=dec.get("position"),
-        hero_cat=dec.get("hero_cat"), villain_cat=dec.get("villain_cat"),
-        ip_oop=dec.get("ip_oop"), pot_type=dec.get("pot_type"), depths=depths)
-        if drill_url is _URL_UNSET else drill_url)
-    ev = dec.get("ev_loss_bb")
+def manual_drill_item(dec: dict, *, drill_url: str | None) -> dict:
+    """Manual practice can include a correct zero-loss decision."""
+    ev = float(dec.get("ev_loss_bb") or 0)
+    hid = dec["gtow_hand_id"]
     return {
         "kind": "drill", "added_by": "manual", "source": "manual",
         "spot_leaf": dec.get("spot_leaf"), "spot_category": dec.get("spot_category"),
-        "label": drill_label({
-            "spot_category": dec.get("spot_category"), "spot_leaf": dec.get("spot_leaf"),
-            "hero_cat": dec.get("hero_cat"), "villain_cat": dec.get("villain_cat"),
-            "ip_oop": dec.get("ip_oop"), "hero_pos": dec.get("position")}),
-        "drill_url": url, "ref_hand_id": dec.get("gtow_hand_id"),
-        "total_ev_loss_bb": round(float(ev), 4) if ev is not None else 0.0,
-        "source_hands": [{"hand_id": dec.get("gtow_hand_id"), "street": dec.get("street"),
-                          "decision_idx": dec.get("decision_idx"),
-                          "ev_loss_bb": float(ev) if ev is not None else 0.0,
-                          "taken_code": dec.get("taken_code"),
-                          "best_code": dec.get("best_code"),
-                          "src": "manual"}],
+        "label": compact_spot_name(dict(_spot_fields(dec), hero_pos=dec.get("position"))),
+        "drill_url": drill_url, "ref_hand_id": hid, "total_ev_loss_bb": round(ev, 4),
+        "source_hands": [{
+            "hand_id": hid, "street": dec.get("street"), "decision_idx": dec.get("decision_idx"),
+            "ev_loss_bb": ev, "taken_code": dec.get("taken_code"),
+            "best_code": dec.get("best_code"), "src": "manual",
+        }],
     }
 
 
@@ -559,7 +283,7 @@ def _load_source_hand(dec: dict, detail_loader=None) -> dict:
             raise ValueError("live ledger hand has no parsed_json")
         parsed = dict(parsed)
         if not parsed.get("preflop_actions_for_pot") and dec.get("raw_text"):
-            from live_flow import preflop_actions_for_pot_from_raw
+            from live_shorthand import preflop_actions_for_pot_from_raw
             pot_line = preflop_actions_for_pot_from_raw(dec["raw_text"], parsed)
             if pot_line:
                 parsed["preflop_actions_for_pot"] = pot_line
@@ -620,36 +344,44 @@ def decision_requires_exact_scope(dec: dict) -> bool:
             or _decision_is_icm(dec))
 
 
+def _decision_target(dec, depths, load_hand, *, resolver=None, solution_loader=None):
+    """Build a standard or exact Trainer target and its verified preflop nodes."""
+    if not decision_requires_exact_scope(dec):
+        from gtow_trainer_url import drill_url_for_spot
+        url = drill_url_for_spot(
+            dec.get("spot_category"), hero_pos=dec.get("position"), hero_cat=dec.get("hero_cat"),
+            villain_cat=dec.get("villain_cat"), ip_oop=dec.get("ip_oop"), pot_type=dec.get("pot_type"),
+            depths=depths if depths is not None else depths_for_scope(training_scope_for_decision(dec)),
+        )
+        return url, []
+
+    try:
+        from gtow_custom_url import build_custom_spot_url
+
+        hand = load_hand(dec)
+        idx = int(dec.get("decision_idx") or 0)
+        street = dec.get("street") or "preflop"
+        options = {"opponent_role": "opener"} if dec.get("spot_category") == "vsRaiseCall" else {}
+        nodes = []
+        if resolver is not None and dec.get("street") == "preflop":
+            # Parent templates spanning the two tree families use the deep tree.
+            if depths and min(depths) <= 25 < max(depths):
+                hand = {**hand, "effective_bb": max(depths)}
+            nodes, options["depths"] = exact_preflop_nodes(
+                hand, idx, depths, resolver=resolver, solution_loader=solution_loader)
+            if not nodes:
+                return None, []
+        return build_custom_spot_url(hand, street, idx, _exact_pot_type(dec), **options), nodes
+    except Exception as exc:
+        log.warning("queue Trainer exact URL failed (%s %s[%s]): %s",
+                    dec.get("gtow_hand_id"), dec.get("street"), dec.get("decision_idx"), exc)
+        return None, []
+
+
 def queue_drill_url_for_decision(dec: dict, depths: list[int] | None = None) -> str | None:
-    """Faithful queue Trainer URL for one joined ledger decision.
-
-    Prefer GTOW's standard preflop enums; use an exact source only for spots
-    those enums cannot represent (postflop, cold raises, ICM, flat-vs-squeeze).
-    """
-    category = dec.get("spot_category")
-    if decision_requires_exact_scope(dec):
-        try:
-            from gtow_custom_url import build_custom_spot_url
-            hand = _load_source_hand(dec)
-            return build_custom_spot_url(
-                hand, dec.get("street") or "preflop",
-                int(dec.get("decision_idx") or 0), _exact_pot_type(dec),
-                **({"opponent_role": "opener"}
-                   if category == "vsRaiseCall" else {}))
-        except Exception as exc:
-            log.warning(
-                "queue Trainer exact URL failed (%s %s[%s]): %s",
-                dec.get("gtow_hand_id"), dec.get("street"),
-                dec.get("decision_idx"), exc)
-            return None
-
-    from gtow_trainer_url import MTT_DEPTHS, DEPTH_BAND_DEPTHS, drill_url_for_spot
-    if depths is None:
-        depths = DEPTH_BAND_DEPTHS.get(training_scope_for_decision(dec), list(MTT_DEPTHS))
-    return drill_url_for_spot(
-        category, hero_pos=dec.get("position"), hero_cat=dec.get("hero_cat"),
-        villain_cat=dec.get("villain_cat"), ip_oop=dec.get("ip_oop"),
-        pot_type=dec.get("pot_type"), depths=depths)
+    """Leaderboard preview without the queue's solver-based hand narrowing."""
+    url, _ = _decision_target(dec, depths, _load_source_hand)
+    return url
 
 
 def _user_detail_loader(user_id: int, refresh_token: str | None):
@@ -773,60 +505,18 @@ def queue_drill_url_for_decisions(
         return hands[key]
 
     try:
-        base_url = None
-        base_decision = None
-        base_nodes = None
-        for dec in reversed(decisions):
-            base_url = None
-            base_nodes = None
-            if decision_requires_exact_scope(dec):
-                try:
-                    from gtow_custom_url import build_custom_spot_url
-                    hand = load_hand(dec)
-                    # A mixed-family persisted URL is an internal parent
-                    # template. Runtime provisioning replays each child tree.
-                    # Resolve the template in the deep tree so no no-limp
-                    # URL ever claims unsupported >25bb depths.
-                    if (dec.get("street") == "preflop" and depths
-                            and min(depths) <= 25 < max(depths)):
-                        hand = {**hand, "effective_bb": max(depths)}
-                    valid_depths = None
-                    if dec.get("street") == "preflop":
-                        base_nodes, valid_depths = exact_preflop_nodes(
-                            hand, int(dec.get("decision_idx") or 0), depths,
-                            resolver=resolver, solution_loader=solution_loader,
-                        )
-                        if not base_nodes:
-                            continue
-                    base_url = build_custom_spot_url(
-                        hand, dec.get("street") or "preflop",
-                        int(dec.get("decision_idx") or 0), _exact_pot_type(dec),
-                        depths=valid_depths,
-                        **({"opponent_role": "opener"}
-                           if dec.get("spot_category") == "vsRaiseCall" else {}))
-                except Exception as exc:
-                    log.warning(
-                        "queue Trainer exact URL failed (%s %s[%s]): %s",
-                        dec.get("gtow_hand_id"), dec.get("street"),
-                        dec.get("decision_idx"), exc)
-                    continue
-            else:
-                base_url = queue_drill_url_for_decision(dec, depths)
+        for base_decision in reversed(decisions):
+            base_url, base_nodes = _decision_target(
+                base_decision, depths, load_hand, resolver=resolver, solution_loader=solution_loader)
             if base_url:
-                base_decision = dec
                 break
-        if not base_url:
+        else:
             return None
 
-        # Exact/custom drills keep one source action topology. ChipEV preflop
-        # may span every valid depth in its queue band, but it must not union
-        # unrelated source lines from the broader family.
-        preflop = (
-            [base_decision]
-            if (base_decision and base_decision.get("street") == "preflop"
-                and decision_requires_exact_scope(base_decision))
-            else [dec for dec in decisions if dec.get("street") == "preflop"]
-        )
+        # Exact targets retain only the verified source action line.
+        preflop = [base_decision] if base_nodes else [
+            dec for dec in decisions if dec.get("street") == "preflop"
+        ]
         if not preflop:
             return base_url
 
@@ -846,7 +536,7 @@ def queue_drill_url_for_decisions(
                 groups.update(parse_qs(urlsplit(restricted).query)["fh_groups"][0].split(","))
             return with_trainer_hand_groups(base_url, sorted(groups))
 
-        nodes = list(base_nodes or [])
+        nodes = list(base_nodes)
         required_hands = [
             base_decision.get("hero_hand")
             or load_hand(base_decision).get("hero_hand") or ""
@@ -872,7 +562,6 @@ def queue_drill_url_for_decisions(
             required_hands.append(dec.get("hero_hand") or hand.get("hero_hand") or "")
 
         from drill_hand_selector import select_preflop_hand_groups
-        from gtow_trainer_url import with_trainer_hand_groups
         groups = select_preflop_hand_groups(nodes, required_hands=required_hands)
         return with_trainer_hand_groups(base_url, groups) if groups else None
     except Exception as exc:
@@ -941,6 +630,15 @@ async def normalize_source_entries(conn, entries: list[dict]) -> list[dict]:
     return normalized
 
 
+async def _drill_sources(conn, entries):
+    decisions = await _source_decisions(conn, entries)
+    leaves = {decision.get("spot_leaf") for decision in decisions}
+    if len(leaves) > 1:
+        raise QueueGranularityError(
+            f"cannot build one drill from source spot_leaf values {sorted(leaves, key=str)!r}")
+    return decisions
+
+
 async def queue_drill_url_from_sources(conn, entries: list[dict],
                                        depths: list[int] | None = None,
                                        *, solver_user_id: int | None = None,
@@ -951,12 +649,8 @@ async def queue_drill_url_from_sources(conn, entries: list[dict],
     the representative depth and bet sizes; older hands are fallback only
     when the latest source cannot be reconstructed exactly.
     """
-    decisions = await _source_decisions(conn, entries)
+    decisions = await _drill_sources(conn, entries)
     if decisions:
-        leaves = {decision.get("spot_leaf") for decision in decisions}
-        if len(leaves) != 1:
-            raise QueueGranularityError(
-                f"cannot build one drill from source spot_leaf values {sorted(leaves)!r}")
         declared_scope = scope_for_depths(depths)
         if declared_scope not in {None, "all"}:
             source_scopes = {training_scope_for_decision(decision) for decision in decisions}
@@ -981,7 +675,7 @@ async def queue_drill_urls_from_sources(conn, entries: list[dict],
                                         solver_refresh_token: str | None = None) -> list[str]:
     """Resolve runtime child drills without changing the parent queue identity."""
     from gtow_trainer_url import MTT_DEPTHS, split_trainer_url
-    decisions = await _source_decisions(conn, entries)
+    decisions = await _drill_sources(conn, entries)
     if not decisions:
         return []
     selected = list(depths or MTT_DEPTHS)
@@ -1065,7 +759,7 @@ WHERE id=$1
 
 async def _reclassify_open_drill(conn, row: dict, scope: str) -> None:
     """Move legacy training identity without dropping colliding evidence."""
-    entries = _as_list(row["source_hands"])
+    entries = json_list(row["source_hands"])
     collision = await conn.fetchrow(
         "SELECT id, source_hands FROM drill_queue WHERE id<>$1 "
         "AND spot_leaf=$2 AND depth_scope=$3 AND kind='drill' "
@@ -1074,7 +768,7 @@ async def _reclassify_open_drill(conn, row: dict, scope: str) -> None:
     retiring = [row["id"]] if collision else []
     target_id = collision["id"] if collision else row["id"]
     if collision:
-        entries = dedupe_entries(_as_list(collision["source_hands"]) + entries)
+        entries = dedupe_entries(json_list(collision["source_hands"]) + entries)
         combined_scope = await queue_training_scope_from_sources(conn, entries)
         if combined_scope != scope:
             # Two stale identities can swap bands. Keep their complete
@@ -1086,7 +780,7 @@ async def _reclassify_open_drill(conn, row: dict, scope: str) -> None:
                 "AND status='pending' ORDER BY id LIMIT 1",
                 [row["id"], collision["id"]], row["spot_leaf"])
             if all_row:
-                entries = dedupe_entries(_as_list(all_row["source_hands"]) + entries)
+                entries = dedupe_entries(json_list(all_row["source_hands"]) + entries)
                 retiring.append(collision["id"])
                 target_id = all_row["id"]
     url = await queue_drill_url_from_sources(conn, entries, depths=depths_for_scope(scope))
@@ -1112,7 +806,7 @@ async def enqueue_one(conn, it: dict) -> str:
     review items always insert (the scan guards ref_hand_id uniqueness)."""
     kind = it.get("kind", "drill")
     if kind == "drill":
-        from spot_naming import compact_spot_name, drill_depth_scope
+        from spot_naming import drill_depth_scope
         it = {**it, "label": compact_spot_name(it),
               "depth_scope": drill_depth_scope(it)}
     incoming = dedupe_entries(list(it.get("source_hands") or []))
@@ -1138,13 +832,13 @@ async def enqueue_one(conn, it: dict) -> str:
             _OPEN_DRILL_SQL, it["spot_leaf"], it["depth_scope"])
         if open_row and open_row.get("depth_scope") not in (None, "all"):
             actual = await queue_training_scope_from_sources(
-                conn, _as_list(open_row["source_hands"]))
+                conn, json_list(open_row["source_hands"]))
             if actual != open_row["depth_scope"]:
                 await _reclassify_open_drill(conn, dict(open_row), actual)
                 open_row = await conn.fetchrow(
                     _OPEN_DRILL_SQL, it["spot_leaf"], it["depth_scope"])
         if open_row:
-            existing = _as_list(open_row["source_hands"])
+            existing = json_list(open_row["source_hands"])
             fresh, add_ev = diff_new_entries(existing, incoming)
             if not fresh:
                 if refresh_bias:
@@ -1154,10 +848,13 @@ async def enqueue_one(conn, it: dict) -> str:
                         bias.get("ev_loss_bb"), bias.get("share"))
                 return "noop"
             merged = existing + fresh
-            rebuilt_url = await queue_drill_url_from_sources(
-                conn, merged, depths=depths_for_scope(it["depth_scope"]))
-            if rebuilt_url:
-                it["drill_url"] = rebuilt_url
+        else:
+            merged = incoming
+        url = await queue_drill_url_from_sources(
+            conn, merged, depths=depths_for_scope(it["depth_scope"]))
+        if url:
+            it["drill_url"] = url
+        if open_row:
             await conn.execute(
                 _MERGE_SQL, open_row["id"], json.dumps(merged),
                 (open_row["n_sources"] or 0) + len(fresh), add_ev,
@@ -1165,10 +862,6 @@ async def enqueue_one(conn, it: dict) -> str:
                 it.get("bias_key"), bias.get("direction"), bias.get("n"),
                 bias.get("ev_loss_bb"), bias.get("share"))
             return "merged"
-        rebuilt_url = await queue_drill_url_from_sources(
-            conn, incoming, depths=depths_for_scope(it["depth_scope"]))
-        if rebuilt_url:
-            it["drill_url"] = rebuilt_url
     await conn.execute(
         _INSERT_SQL, it.get("spot_leaf"), it.get("spot_category"), it.get("label"),
         it.get("drill_url"), it.get("review_anchor_url"),
@@ -1277,7 +970,7 @@ async def remove_source_hand(conn, hand_id: str) -> None:
         "WHERE status IN ('pending','prescribed') "
         "AND source_hands::text LIKE '%' || $1 || '%'", hand_id)
     for r in rows:
-        srcs = _as_list(r["source_hands"])
+        srcs = json_list(r["source_hands"])
         kept = [s for s in srcs if s.get("hand_id") != hand_id]
         if len(kept) == len(srcs):
             continue
@@ -1420,7 +1113,7 @@ async def _build_drill_items(conn, since) -> list[dict]:
         else:
             restrict = prescription_scope
             depths = depths_for_scope(prescription_scope)
-        entries = _as_list(row["source_hands"])
+        entries = json_list(row["source_hands"])
         played_ats = list(r["played_ats"])
         if restrict:
             scoped = source_entries_for_depth_scope(entries, restrict)
@@ -1454,7 +1147,7 @@ async def _build_drill_items(conn, since) -> list[dict]:
         items.append({
             "kind": "drill", "added_by": "auto", "source": "online",
             "spot_leaf": leaf, "spot_category": row["spot_category"],
-            "label": drill_label(row, action_bias), "drill_url": url,
+            "label": compact_spot_name(row), "drill_url": url,
             "depth_scope": depth_scope,
             "action_bias": action_bias, "bias_key": bias_key,
             "source_hands": entries,
@@ -1513,7 +1206,7 @@ async def _build_review_items(conn, since) -> list[dict]:
             "ref_hand_id": row["ref_hand_id"], "spot_leaf": row["spot_leaf"],
             "spot_category": row["spot_category"],
             **review,
-            "source_hands": _as_list(row["source_hands"]),
+            "source_hands": json_list(row["source_hands"]),
             "total_ev_loss_bb": round(float(row["total_ev"]), 4),
         })
     return items
@@ -1542,7 +1235,7 @@ async def refresh_review_links(conn, include_all: bool = False) -> dict:
     tally = {"checked": len(rows), "updated": 0, "unresolved": 0}
     for raw in rows:
         row = dict(raw)
-        entries = _as_list(row.get("source_hands"))
+        entries = json_list(row.get("source_hands"))
         worst = entries[0] if entries else {}
         review = await _review_presentation(
             conn, row, worst.get("street"), worst.get("decision_idx"), refresh=True)
@@ -1572,7 +1265,7 @@ async def refresh_trainer_links(conn, include_all: bool = False) -> dict:
         f"{status} ORDER BY id")
     tally = {"checked": len(rows), "updated": 0, "unresolved": 0}
     for row in rows:
-        entries = _as_list(row["source_hands"])
+        entries = json_list(row["source_hands"])
         normalized = await normalize_source_entries(conn, entries)
         scope = row["depth_scope"]
         if scope != "all":
@@ -1605,7 +1298,7 @@ async def refresh_trainer_links(conn, include_all: bool = False) -> dict:
                 # existing canonical row and retire the duplicate before its
                 # depth update can violate idx_drill_queue_pending_leaf.
                 merged = dedupe_entries(
-                    _as_list(collision["source_hands"]) + normalized)
+                    json_list(collision["source_hands"]) + normalized)
                 total = round(sum(
                     float(entry.get("ev_loss_bb") or 0.0) for entry in merged
                 ), 4)
@@ -1648,7 +1341,7 @@ async def backfill_live_preflop_pot_lines(conn) -> dict:
     line from the raw live note so future queue URLs and GTOW Drill PATCHes
     remain correct even outside this process.
     """
-    from live_flow import preflop_actions_for_pot_from_raw
+    from live_shorthand import preflop_actions_for_pot_from_raw
 
     tally = {"scanned": 0, "updated": 0, "unresolved": 0}
     rows = await conn.fetch(

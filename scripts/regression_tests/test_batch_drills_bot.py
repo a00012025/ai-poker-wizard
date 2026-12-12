@@ -4,6 +4,8 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+from telegram_bot import queue as bot_queue
+from telegram_bot import drills as bot_drills
 import pytest
 
 pytestmark = [pytest.mark.telegram, pytest.mark.integration]
@@ -184,7 +186,7 @@ def test_split_queue_children_keep_parent_and_clear_stale_binding():
     )
     urls = ['https://app.gtowizard.com/practice/trainer?depth_list=25.125',
             'https://app.gtowizard.com/practice/trainer?depth_list=30.125,35.125,40.125,50.125']
-    html, buttons = asyncio.run(bot._split_queue_drill_detail(
+    html, buttons = asyncio.run(bot_queue._split_queue_drill_detail(bot,
         conn, {'id': 8, 'label': 'BB vs MP', 'spot_leaf': 'vsOpen',
                'spot_category': 'vsOpen', 'depth_scope': 'medium'}, client, urls, page=2))
     assert client.ensure_drill.call_count == 2
@@ -198,7 +200,6 @@ def test_split_queue_children_keep_parent_and_clear_stale_binding():
 def test_stale_exact_queue_rebuilds_from_sources_before_switching_tree(monkeypatch):
     import queue_feed
     from urllib.parse import urlencode
-    bot, _ = make_bot()
     rebuild = AsyncMock(return_value=['https://app.gtowizard.com/practice/trainer?gametype=MTTMRonlyGeneral'])
     monkeypatch.setattr(queue_feed, 'queue_drill_urls_from_sources', rebuild, raising=False)
     item = {'drill_url': 'https://app.gtowizard.com/practice/trainer?' + urlencode({
@@ -206,7 +207,7 @@ def test_stale_exact_queue_rebuilds_from_sources_before_switching_tree(monkeypat
         'depth': '25.125', 'depth_list': '25.125,30.125',
         'fh_hero': 'BB', 'preflop_actions': 'F-F-R2.1-C'}),
         'source_hands': [{'hand_id': 'source'}]}
-    urls = asyncio.run(bot._queue_child_drill_urls('connection', item, 7, 'fake'))
+    urls = asyncio.run(bot_queue._queue_child_drill_urls('connection', item, 7, 'fake'))
     assert len(urls) == 1
     assert rebuild.call_args.args == ('connection', item['source_hands'])
     assert rebuild.call_args.kwargs['depths'] == [25, 30]
@@ -216,13 +217,12 @@ def test_stale_exact_queue_rebuilds_from_sources_before_switching_tree(monkeypat
 def test_queue_rebuild_uses_current_band_instead_of_stale_depth_list(monkeypatch):
     import queue_feed
     import gtow_trainer_url
-    bot, _ = make_bot()
     rebuild = AsyncMock(return_value=['rebuilt'])
     monkeypatch.setattr(queue_feed, 'queue_drill_urls_from_sources', rebuild, raising=False)
     monkeypatch.setattr(gtow_trainer_url, 'DEPTH_BAND_DEPTHS', {'medium': [30,35,40,50,60]})
     item = {'depth_scope': 'medium', 'source_hands': [{'hand_id': 'source'}],
             'drill_url': 'https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral&depth_list=25.125,30.125,35.125,40.125,50.125'}
-    assert asyncio.run(bot._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt']
+    assert asyncio.run(bot_queue._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt']
     assert rebuild.call_args.kwargs['depths'] == [30,35,40,50,60]
 
 
@@ -230,36 +230,33 @@ def test_queue_rebuild_uses_current_band_instead_of_stale_depth_list(monkeypatch
 def test_exact_preflop_subset_rebuilds_full_prescription_scope(monkeypatch, scope):
     import queue_feed
     from gtow_trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS
-    bot, _ = make_bot()
     rebuild = AsyncMock(return_value=['rebuilt'])
     monkeypatch.setattr(queue_feed, 'queue_drill_urls_from_sources', rebuild)
     item = {'depth_scope': scope, 'spot_category': 'vsCold3bet', 'source_hands': [{'hand_id': 'source'}],
             'drill_url': 'https://app.gtowizard.com/practice/trainer?gametype=MTTMRonlyGeneral&fh_start_spot=custom_spot&depth_list=25.125'}
-    assert asyncio.run(bot._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt']
+    assert asyncio.run(bot_queue._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt']
     assert rebuild.call_args.kwargs['depths'] == (list(MTT_DEPTHS) if scope == 'all' else DEPTH_BAND_DEPTHS[scope])
 
 
 def test_exact_postflop_valid_single_depth_is_not_expanded(monkeypatch):
     import queue_feed
-    bot, _ = make_bot()
     rebuild = AsyncMock()
     monkeypatch.setattr(queue_feed, 'queue_drill_urls_from_sources', rebuild)
     item = {'depth_scope': 'all', 'spot_category': 'flop', 'source_hands': [],
             'drill_url': 'https://app.gtowizard.com/practice/trainer?gametype=MTTMRonlyGeneral&fh_start_spot=custom_spot&depth_list=25.125&flop_actions=X'}
-    asyncio.run(bot._queue_child_drill_urls('conn', item, 7, 'fake'))
+    asyncio.run(bot_queue._queue_child_drill_urls('conn', item, 7, 'fake'))
     rebuild.assert_not_called()
 
 
 def test_queue_uses_numeric_source_scope_without_mutating_persisted_identity(monkeypatch):
     import queue_feed
     from gtow_trainer_url import DEPTH_BAND_DEPTHS
-    bot, _ = make_bot()
     monkeypatch.setattr(queue_feed, 'queue_training_scope_from_sources', AsyncMock(return_value='short'), raising=False)
     rebuild = AsyncMock(return_value=['rebuilt'])
     monkeypatch.setattr(queue_feed, 'queue_drill_urls_from_sources', rebuild)
     item = {'depth_scope': 'medium', 'source_hands': [{'hand_id': 'source'}],
             'drill_url': 'https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral&depth_list=25.125,30.125,35.125,40.125,50.125'}
-    assert asyncio.run(bot._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt']
+    assert asyncio.run(bot_queue._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt']
     assert rebuild.call_args.kwargs['depths'] == DEPTH_BAND_DEPTHS['short']
     assert item['depth_scope'] == 'short'  # copied runtime item only; adapter does not UPDATE scope
 
@@ -267,12 +264,11 @@ def test_queue_uses_numeric_source_scope_without_mutating_persisted_identity(mon
 def test_shortcut_expands_legacy_short_subset_to_full_new_band(monkeypatch):
     import queue_feed
     from gtow_trainer_url import DEPTH_BAND_DEPTHS
-    bot, _ = make_bot()
     rebuild = AsyncMock(return_value=['rebuilt-short'])
     monkeypatch.setattr(queue_feed, 'queue_drill_urls_from_sources', rebuild)
     item = {'depth_scope': 'short', 'source_hands': [{'hand_id': 'source'}],
             'drill_url': 'https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral&fh_start_spot=preflop&depth_list=10.125,12.125,14.125,17.125,20.125'}
-    assert asyncio.run(bot._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt-short']
+    assert asyncio.run(bot_queue._queue_child_drill_urls('conn', item, 7, 'fake')) == ['rebuilt-short']
     assert rebuild.call_args.kwargs['depths'] == DEPTH_BAND_DEPTHS['short']
     assert 25 in rebuild.call_args.kwargs['depths']
 
@@ -280,7 +276,6 @@ def test_shortcut_expands_legacy_short_subset_to_full_new_band(monkeypatch):
 def test_review_preflop_url_preserves_shared_solver_selected_range(monkeypatch):
     import queue_feed
     from gtow_trainer_url import DEPTH_BAND_DEPTHS
-    bot, _ = make_bot()
     seen = []
     hand = {'hero_hand': 'Q7o', 'effective_bb': 40}
     option = {'street': 'preflop', 'depth_scope': 'medium', 'decision_idx': 0,
@@ -289,7 +284,7 @@ def test_review_preflop_url_preserves_shared_solver_selected_range(monkeypatch):
         seen.append((decisions, depths, hand_loader(decisions[0], detail_loader=None)))
         return 'https://app.gtowizard.com/practice/trainer?fh_groups=Q6o,Q7o,AA'
     monkeypatch.setattr(queue_feed, 'queue_drill_url_for_decisions', build)
-    url = bot._build_review_training_url(hand, option)
+    url = bot_drills._build_review_training_url(hand, option)
     assert 'fh_groups=Q6o,Q7o,AA' in url
     assert seen[0][1] == DEPTH_BAND_DEPTHS['medium']
     assert seen[0][2] == hand

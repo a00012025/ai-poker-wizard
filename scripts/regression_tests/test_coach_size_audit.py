@@ -3,7 +3,7 @@
 import pytest
 
 import coach_teaching as ct
-from regression_tests.test_coach_teaching import _low_spr_88_context
+from regression_tests.coach_fixtures import _low_spr_88_context
 
 
 @pytest.fixture

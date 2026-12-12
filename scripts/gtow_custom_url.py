@@ -261,7 +261,7 @@ def build_custom_spot_url(
     if (depths and resolved["gametype"] == "MTTMRonlyGeneral"
             and any(depth > 25 for depth in depths)):
         raise CustomSpotBuildError(
-            "custom spot crosses solution depth families; use build_custom_spot_urls")
+            "custom spot crosses solution depth families")
     if street == "preflop" and resolved["gametype"] in ("MTTGeneral", "MTTMRonlyGeneral") and depths:
         valid = [_format_depth(depth) for depth in depths]
         depth_list = ",".join(valid)
@@ -310,20 +310,3 @@ def build_custom_spot_url(
         params.append(("river_actions", resolved["river_actions"]))
 
     return f"{_BASE_URL}?{urlencode(params, quote_via=quote)}"
-
-
-def build_custom_spot_urls(hand_data: dict, street: str, action_index: int,
-                           pot_type: str, *, depths: list[int] | None = None,
-                           **kwargs) -> list[str]:
-    """Replay each depth family before constructing its custom practice URL."""
-    if (street != "preflop" or not depths
-            or (hand_data.get("gametype") or "MTTGeneral") not in
-            ("MTTGeneral", "MTTMRonlyGeneral")
-            or hand_data.get("tournament_type") == "icm"):
-        return [build_custom_spot_url(hand_data, street, action_index, pot_type,
-                                      depths=depths, **kwargs)]
-    groups = [[d for d in depths if d <= 25], [d for d in depths if d > 25]]
-    return [build_custom_spot_url(
-        {**hand_data, "effective_bb": group[len(group) // 2]},
-        street, action_index, pot_type, depths=group, **kwargs)
-        for group in groups if group]

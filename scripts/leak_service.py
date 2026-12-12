@@ -2,7 +2,7 @@
 """Deviation capture for the live coaching flow (screenshot/text analyses).
 
 Writes per-decision deviations extracted after each analysis
-(gemini_session._extract_deviations → insert_deviation). The frequency-era
+(poker_session._extract_deviations → insert_deviation). The frequency-era
 query/report layer that used to live here (query_leaks / query_stats /
 query_progress / weekly report helpers) was retired per North Star §7.3/§12 —
 all stats surfaces now read the EV-weighted ledger (ledger_service /

@@ -1,1566 +1,258 @@
-"""Regression tests extracted from the legacy monolithic suite."""
+"""Telegram follow-up controls, coaching delivery and scheduled jobs."""
 
-
+import asyncio
+import logging
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
-from urllib.parse import parse_qs, urlparse
 
-def test_hard_validation_stop_message_blocks_coaching_output():
-    """Hard-invalid image parses must return the validator message, not strategy."""
-    from gemini_session import GeminiSessionManager
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("image", [False, True])
+def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image):
+    from poker_session import PokerSession
 
-    message = GeminiSessionManager._hard_validation_stop_message({
-        "validation": {
-            "hard": [{"code": "DUP_CARD", "message": "重複的牌：2s"}],
-            "user_warning": (
-                "⚠️ 這手牌無法可靠分析：重複的牌：2s。"
-                "修正前不提供 GTO 判定。"
-            ),
-        }
-    })
-    assert "重複的牌：2s" in message
-    assert "不提供 GTO 判定" in message
+    manager = object.__new__(PokerSession)
+    manager._logger = logging.getLogger(__name__)
+    manager.db = AsyncMock()
+    manager.db.save_hand_returning_id.return_value = "H24"
+    hand = {"hero_hand": "2s2s", "hero_position": "BB", "preflop_actions": "F-R2-F-C"}
+    parsed = dict(hand, __ocr_conf__=0.87, possible_ft=True) if image else hand
+    manager._parse_hand = manager._parse_hand_from_image = AsyncMock(return_value=parsed)
+    manager._reparse_if_rules_invalid = AsyncMock(return_value=hand)
+    warning = "重複的牌：2s"
+    invalid = {"validation": {"hard": [{"code": "DUP_CARD"}], "user_warning": warning}}
+    manager.analyze_parsed_hand = AsyncMock(return_value=invalid)
+    manager.hand_contexts = {1: invalid}
+    manager.last_hand_ids = {}
+    manager.coach_parsed_hand = AsyncMock()
+    manager.extract_deviations = AsyncMock()
+    summary = AsyncMock()
+    send = manager.send_image_message if image else manager.send_message
+    result = asyncio.run(send(
+        1, b"image" if image else "BB 2s2s call", refresh_token="test", send_gto_callback=summary,
+    ))
+
+    assert warning in result and "H24" in result
+    assert 1 not in manager.hand_contexts
+    snapshot = manager.db.save_snapshot.await_args.kwargs
+    assert snapshot["parsed_json"] == hand
+    assert snapshot["classifier_conf"] == (0.87 if image else None)
+    assert snapshot["image_data"] == (b"image" if image else None)
+    summary.assert_not_called()
+    manager.coach_parsed_hand.assert_not_called()
+    manager.extract_deviations.assert_not_called()
 
 
-@pytest.mark.parametrize("board,expected", [
-    ("4c6h8h", {"flop_paired": "not_paired", "flop_suits": "flush_draw",
-                "flop_connectedness": "disconnected", "turn_paired": None}),
-    ("7h8d9s", {"flop_connectedness": "connected"}),
-    ("7h8dJc", {"flop_connectedness": "oesd_possible"}),
-    ("4c6h8h4h", {"flop_paired": "not_paired", "turn_paired": "paired",
-                  "flop_suits": "flush_draw", "turn_suit": "flush"}),
-    ("4c6h8s2h", {"flop_suits": "rainbow", "turn_suit": "backdoor"}),
-    ("AhKh2c", {"flop_paired": "not_paired", "flop_suits": "flush_draw"}),
-    ("AhKhQh", {"flop_paired": "not_paired", "flop_suits": "monotone"}),
-    ("7h7d2c", {"flop_paired": "paired", "flop_suits": "rainbow"}),
-    ("7h7d7s", {"flop_paired": "tripled", "flop_suits": "rainbow"}),
-    ("4c6h8h4hKh", {"flop_paired": "not_paired", "turn_paired": "paired", "river_paired": "paired",
-                    "flop_suits": "flush_draw", "turn_suit": "flush", "river_suit": "flush"}),
+@pytest.mark.parametrize("lines,expected", [
+    ([], []),
+    (["FOLLOWUP：全形冒號問題？"], ["全形冒號問題？"]),
+    (["- **FOLLOWUP:** 如果 CO 3-bet all-in 要跟哪些牌？"], ["如果 CO 3-bet all-in 要跟哪些牌？"]),
+    (["FOLLOWUP: Turn 上對手的範圍是什麼？",
+      "FOLLOWUP: 如果我在 turn 跟注，河牌來 K♣，BB 下注半池，該怎麼打？",
+      "FOLLOWUP: 這手牌的 EV 如何？"],
+     ["Turn 上對手的範圍是什麼？", "如果我在 turn 跟注，河牌來 K♣，BB 下注半池，該怎麼打？", "這手牌的 EV 如何？"]),
+    (["FOLLOWUP: 如果河牌是空白牌怎麼打？",
+      "FOLLOWUP: 77 混合 call/all-in，什麼情況選 all-in？"], []),
+    (["FOLLOWUP: 如果河牌是空白牌怎麼打？",
+      "FOLLOWUP: 77 為什麼混合 call/all-in，什麼情況選 all-in？",
+      "FOLLOWUP: BB 在 flop 的下注範圍有哪些？"], ["BB 在 flop 的下注範圍有哪些？"]),
 ])
-def test_classify_board(board, expected):
-    from gtow_custom_url import classify_board
+def test_followup_markers_never_leak(lines, expected):
+    from poker_session import PokerSession
 
-    actual = classify_board(board)
-    assert {key: actual.get(key) for key in expected} == expected
-
-
-def test_classify_board_invalid_input():
-    from gtow_custom_url import classify_board
-
-    assert classify_board("") == classify_board(None) == {}
-    with pytest.raises(ValueError):
-        classify_board("4c6h8")
+    assert PokerSession.extract_followups("\n".join(["分析內容", *lines])) == ("分析內容", expected)
 
 
-def test_resolver_9max_drops_only_leading_utg_fold():
-    """9-max MTTGeneral safely maps onto its 8-max solver tree only by
-    removing a leading physical-UTG fold; early-position hero names shift too.
-    A voluntary UTG action must fail closed rather than change the spot."""
-    from gtow_action_resolver import _pad_preflop_to_mtt_tree
+def _followup_bot_stub(contexts):
+    from telegram_bot.bot import PokerWizardBot
+    from poker_session import PokerSession
 
-    line = "F-R2-F-F-F-C-R5.5-F-F-C-F"
-    padded, hero, positions = _pad_preflop_to_mtt_tree(line, 9, "BTN")
-    assert padded == "R2-F-F-F-C-R5.5-F-F-C-F"
-    assert hero == "BTN"
-    assert len(positions) == 8
-    _line, early_hero, _positions = _pad_preflop_to_mtt_tree(
-        "F-R2-F-F-F-F-F-F-F", 9, "UTG+1")
-    assert early_hero == "UTG"
-    with pytest.raises(ValueError):
-        _pad_preflop_to_mtt_tree("R2-F-F-F-F-F-F-F-F", 9, "UTG")
-
-
-@pytest.fixture
-def h2665():
-    return {
-        "gametype": "MTTGeneral",
-        "effective_bb": 30.0,
-        "hero_position": "BTN",
-        "players_at_table": 5,
-        "preflop_actions": "F-F-R2.2-F-C",
-        "streets": [
-            {
-                "board": "4c6h8h",
-                "actions": [
-                    {"position": "BB",  "action": "R2.7", "size": 2.7},
-                    {"position": "BTN", "action": "C"},
-                ],
-            },
-            {
-                "card": "4h",
-                "actions": [
-                    {"position": "BB",  "action": "R5.4", "size": 5.4},
-                    {"position": "BTN", "action": "F"},
-                ],
-            },
-        ],
-    }
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_resolve_h2665_turn_decision(h2665):
-    """gtow_action_resolver: H2665 turn fold resolves to R2.1 / R1.9-C / R5.2 at 30bb."""
-    from gtow_action_resolver import resolve_actions_for_deviation
-
-    # NOTE: effective_bb=30.0 here (constructed), not H2665's real 36.7,
-    # so nearest_depth snaps to 30.125 where verified R2.1/R1.9/R5.2 codes apply.
-    # action_index=0 = hero's FIRST decision on the turn (BTN's fold).
-    # Raw stream: [BB donk @ idx 0, BTN fold @ idx 1]. Resolver must emit R5.2
-    # (BB's donk) as turn_actions, then stop before hero's fold.
-    result = resolve_actions_for_deviation(
-        h2665, street="turn", action_index=0,
+    bot = object.__new__(PokerWizardBot)
+    bot.session_manager = SimpleNamespace(
+        hand_contexts=contexts, extract_followups=PokerSession.extract_followups,
+        pending_images={}, send_message=AsyncMock(return_value=""),
     )
+    return bot
 
-    assert result["preflop_actions"] == "F-F-F-F-F-R2.1-F-C"
-    assert result["flop_actions"] == "R1.9-C"
-    assert result["turn_actions"] == "R5.2"
-    assert result["river_actions"] == ""
-    assert result["hero_pos"] == "BTN"
-    assert result["villain_pos"] == "BB"
-    assert result["opener_pos"] == "BTN"
-    assert result["history_spot"] == 11
-    assert result["depth"] == 30.125
-    assert result["gametype"] == "MTTGeneral"
+
+@pytest.mark.telegram
+def test_finalize_followups_recovers_leaked_lines():
+    """Leaked lines must replace an already sent question set."""
+    ctx = {
+        # Initial analysis already emitted its button set on this hand.
+        "hand": {"hero_position": "BB", "hero_hand": "JJ"},
+        "_followup_sent": True,
+    }
+    bot = _followup_bot_stub({5: ctx})
+
+    response = (
+        "JJ 在這裡用來抓詐唬，66 用來詐唬。\n\n"
+        "FOLLOWUP: BB 在 flop 面對這個 all-in 的跟注範圍是什麼？\n"
+        "FOLLOWUP: 如果 Hero 在 flop 跟注，turn 9s，BB 下注半池，該怎麼打？\n"
+        "FOLLOWUP: 為什麼像 KJs 這種頂對，跟注頻率遠高於 all-in？"
+    )
+    clean, markup = bot._finalize_followups(5, response)
+
+    assert "FOLLOWUP" not in clean, "leaked FOLLOWUP lines must be stripped from visible text"
+    assert markup is not None, "recovered followups should re-render as buttons"
+    assert len(markup.inline_keyboard) == 3, "three recovered questions → three buttons"
+    assert markup.inline_keyboard[0][0].callback_data == "fq:0", (
+        "buttons use short callback IDs, not Chinese text"
+    )
+    assert "flop" in markup.inline_keyboard[0][0].text, "button shows the recovered question text"
+
+
+@pytest.mark.telegram
+def test_finalize_followups_noop_when_already_clean():
+    """Already-extracted responses pass through unchanged, keeping prior followups."""
+    ctx = {
+        "hand": {"hero_position": "CO", "hero_hand": "AKs"},
+        "followup_questions": ["問題一？", "問題二？", "問題三？"],
+    }
+    bot = _followup_bot_stub({9: ctx})
+
+    response = "乾淨的分析文字，沒有任何 followup 標記。"
+    clean, markup = bot._finalize_followups(9, response)
+
+    assert clean == response, "clean text is unchanged"
+    assert markup is not None, "existing followups still render buttons"
+    assert len(markup.inline_keyboard) == 3, "three stored questions → three buttons"
 
 
 @pytest.mark.integration
-@pytest.mark.gtow
-def test_resolve_3bet_pot_preflop():
-    """gtow_action_resolver: 6-max CO open, BTN 3bet, CO call, flop check.
-
-    Ensures multi-raise preflop lines resolve correctly (each R token gets a
-    new next_actions lookup that sees the previously-resolved prefix).
-    """
-    from gtow_action_resolver import resolve_actions_for_deviation
-
-    hand_data = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 40.0,
-        "hero_position": "CO",
-        "players_at_table": 6,
-        # 6-max: UTG, HJ, CO, BTN, SB, BB.
-        # Here: UTG F, HJ F, CO R2.3, BTN R6.5, SB F, BB F, CO C.
-        "preflop_actions": "F-F-R2.3-R6.5-F-F-C",
-        "streets": [
-            {"board": "2c7dJh", "actions": [
-                {"position": "CO",  "action": "X"},
-                {"position": "BTN", "action": "X"},
-            ]},
-        ],
-    }
-    result = resolve_actions_for_deviation(
-        hand_data, street="flop", action_index=0,
-    )
-
-    # Padded to 8-max: 2 extra folds at front (6-max → 8-max = +2).
-    # Shape: F-F-F-F-<CO>-<BTN>-F-F-C (9 tokens; CO at slot 4, BTN at slot 5).
-    pf = result["preflop_actions"].split("-")
-    assert len(pf) == 9
-    assert pf[0:4] == ["F", "F", "F", "F"]
-    assert pf[4].startswith("R"), f"CO open must be R*, got {pf[4]}"
-    assert pf[5].startswith("R"), f"BTN 3bet must be R*, got {pf[5]}"
-    assert pf[6:9] == ["F", "F", "C"]
-    assert result["hero_pos"] == "CO"
-    assert result["villain_pos"] == "BTN"  # last non-hero aggressor
-    assert result["opener_pos"] == "CO"
-
-
-def test_resolve_second_preflop_decision_stops_after_threebet():
-    """A hero-scoped preflop index of 1 means the response to a 3bet.
-
-    Regression: the resolver used ``hero_slot + action_index`` and stopped
-    immediately after HJ's open, producing a Study link before SB's 3bet.
-    Replaying actors must keep the entire line through the 3bet and intervening
-    folds, stopping only before HJ's second action.
-    """
-    import gtow_action_resolver as resolver
-
-    hand_data = {
-        "gametype": "MTTGeneral", "effective_bb": 25.0,
-        "hero_position": "HJ", "players_at_table": 8,
-        # UTG F, UTG+1 F, LJ F, HJ open, CO F, BTN F, SB jam, BB F, HJ fold.
-        "preflop_actions": "F-F-F-R2.1-F-F-RAI-F-F", "streets": [],
-    }
-    old = resolver._resolve_preflop_codes
-    resolver._resolve_preflop_codes = lambda _g, _d, actions, _n: actions
-    try:
-        result = resolver.resolve_actions_for_deviation(
-            hand_data, street="preflop", action_index=1)
-    finally:
-        resolver._resolve_preflop_codes = old
-
-    assert result["preflop_actions"] == "F-F-F-R2.1-F-F-RAI-F"
-    assert result["history_spot"] == 8
-    assert result["villain_pos"] == "SB"
-
-
-def test_resolve_cash_game_depth_has_no_125():
-    """gtow_action_resolver: cash games use nearest_cash_depth without .125 suffix."""
-    from gtow_action_resolver import resolve_actions_for_deviation
-
-    hand_data = {
-        "gametype": "Cash6m100",
-        "effective_bb": 100.0,
-        "hero_position": "BTN",
-        "players_at_table": 6,
-        "preflop_actions": "F-F-F-R2.5-F-C",
-        "streets": [],
-    }
-    result = resolve_actions_for_deviation(
-        hand_data, street="preflop", action_index=0,
-    )
-    # Cash depth is a plain float, no .125 suffix
-    assert not str(result["depth"]).endswith(".125"), (
-        f"cash depth should not have .125 suffix, got {result['depth']}"
-    )
-
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_resolve_h3480_multiway_coldcall_and_pot_ratio():
-    """gtow_action_resolver: H3480 turn fold — full deep-link resolution.
-
-    Live end-to-end of the multiway → HU deep-link approximation, verified by
-    hand against GTOW:
-      - CO cold-calls then folds to the SB 3-bet → collapsed to a single fold
-        (preflop F-R2.3-C-F-F-F-R10.3-F-F-C; opener and hero preserved).
-      - Flop SB bet 10.6bb is ~1/3 of the REAL pot (~30bb incl. CO's dead call),
-        so it snaps to R6.2 (25% bucket) by pot ratio — NOT R12.45 (50%), which
-        is what absolute bb against the smaller solver pot would pick.
-      - Turn SB bet 40.6bb is ~93% of the 43.5bb stack → all-in (RAI), preserved
-        over the 75%-pot bucket the pot ratio alone would choose.
-    """
-    from gtow_action_resolver import resolve_actions_for_deviation
-
-    hand_data = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 62.1,
-        "hero_position": "LJ",
-        "players_at_table": 8,
-        "preflop_actions": "F-R2-C-F-C-F-R12-F-F-C-F",
-        "streets": [
-            {"board": "6h3cQc", "actions": [
-                {"position": "SB", "action": "R10.6", "size": 10.6},
-                {"position": "LJ", "action": "C"},
-            ]},
-            {"card": "8h", "actions": [
-                {"position": "SB", "action": "R40.6", "size": 40.6},
-                {"position": "LJ", "action": "F"},
-            ]},
-        ],
-    }
-    result = resolve_actions_for_deviation(hand_data, street="turn", action_index=0)
-
-    assert result["preflop_actions"] == "F-R2.3-C-F-F-F-R10.3-F-F-C"
-    assert result["flop_actions"] == "R6.2-C"
-    assert result["turn_actions"] == "RAI"
-    assert result["history_spot"] == 13
-    assert result["depth"] == 60.125
-    assert result["hero_pos"] == "LJ"
-    assert result["villain_pos"] == "SB"
-
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_build_last_node_url_h3490_no_double_pad():
-    """build_last_node_url: H3490 turn fold deep-links to the verified node.
-
-    Two bugs sat between the analysis and the GTOW button URL:
-
-    1. Double-pad: analyze_hand_full normalizes the 6-max preflop to the 8-max
-       MTT tree in ctx["hand"] (F-F-R2-... → F-F-F-F-R2-...) but leaves
-       players_at_table=6. The resolver pads to the tree itself from
-       players_at_table, so it padded the already-padded line AGAIN
-       (F-F-F-F-F-F-R2-..., 11 tokens), shifting every actor to the wrong seat.
-       Fixed by carrying the un-padded line through ctx["deeplink_raw_preflop"].
-
-    2. Undersized-3bet → Call: BB's 5bb 3-bet sits between Call (2.1) and the
-       solver's only 3-bet size (8.2), so absolute matching mis-snapped it to
-       Call, putting the line off-tree (...C-C → empty actions). Fixed by
-       restricting raise resolution to raise/all-in candidates.
-
-    Verified GTOW node: preflop F-F-F-F-R2.1-F-F-R8.2-C, flop R8.95-C, turn RAI,
-    board Kc5d3h2c, depth 30.125, history_spot 12.
-    """
-    from analyze_hand import analyze_hand_full
-    from gtow_solution_url import build_last_node_url
-
-    parsed = {
-        "gametype": "MTTGeneral", "hero_hand": "Ac3c", "effective_bb": 29,
-        "hero_position": "CO", "players_at_table": 6,
-        "player_stacks": [14.9, 30.6, 42.6, 14.5, 39.5, 29.1],
-        "preflop_actions": "F-F-R2-F-F-R5-C",  # raw 6-max: CO open, BB 3bet, CO call
-        "streets": [
-            {"board": "5dKc3h", "actions": [
-                {"position": "BB", "action": "R5.8", "size": 5.8},
-                {"position": "CO", "action": "C"}]},
-            {"card": "2c", "actions": [
-                {"position": "BB", "action": "R18.3", "size": 18.3},
-                {"position": "CO", "action": "F"}]},
-        ],
-    }
-
-    ctx = analyze_hand_full(parsed)
-    # analyze padded to the 8-max tree → must preserve the raw line for the resolver
-    assert ctx.get("deeplink_raw_preflop") == "F-F-R2-F-F-R5-C"
-    assert ctx.get("deeplink_raw_players") == 6
-
-    url = build_last_node_url(ctx)
-    assert url is not None, "H3490 turn node must build a URL"
-    qs = parse_qs(urlparse(url).query)
-    assert qs["preflop_actions"] == ["F-F-F-F-R2.1-F-F-R8.2-C"], (
-        "preflop padded once, BB 3bet kept as a raise"
-    )
-    assert qs["flop_actions"] == ["R8.95-C"], "flop bet snaps by pot ratio"
-    assert qs["turn_actions"] == ["RAI"], "turn shove is all-in"
-    assert qs["board"] == ["Kc5d3h2c"], "canonical board through the turn"
-    assert qs["depth"] == ["30.125"]
-    assert qs["history_spot"] == ["12"]
-
-
-def test_collapse_coldcall_folder_h3480():
-    """gtow_action_resolver: a cold-caller who folds before the flop collapses
-    to a single preflop fold so the HU postflop node stays on-tree (H3480).
-
-    Raw H3480 preflop (8-max): UTG+1 opens, hero LJ flat-calls, CO cold-calls,
-    SB 3-bets, UTG+1 and CO fold, hero calls. CO's cold-call-then-fold must
-    collapse to a fold at its first action; the opener (a raiser) and hero are
-    left intact. Result is the verified GTOW deep-link preflop line.
-    """
-    from gtow_action_resolver import _collapse_coldcall_folders, POSITION_ORDERS
-
-    pos = POSITION_ORDERS[8]
-    raw = "F-R2-C-F-C-F-R12-F-F-C-F"
-    assert _collapse_coldcall_folders(raw, pos, "LJ") == "F-R2-C-F-F-F-R12-F-F-C"
-
-
-def test_collapse_coldcall_preserves_raisers_and_flop_caller():
-    """gtow_action_resolver: collapse only rewrites cold-call-then-fold players.
-
-    - A flat-caller who SEES the flop (last action is a call, not a fold) is
-      untouched — it is the heads-up postflop villain.
-    - A raiser who later folds (opener facing a 3-bet) is untouched — its bet
-      defines the node.
-    """
-    from gtow_action_resolver import _collapse_coldcall_folders, POSITION_ORDERS
-
-    pos = POSITION_ORDERS[8]
-    # Hero BTN opens, BB flat-calls and reaches the flop → unchanged.
-    hu_call = "F-F-F-F-F-R2.3-F-C"
-    assert _collapse_coldcall_folders(hu_call, pos, "BTN") == hu_call
-
-    # UTG opens, hero CO 3-bets, blinds fold, UTG folds to the 3-bet.
-    # UTG raised (then folded) so it is NOT collapsed → unchanged.
-    opener_folds = "R2.3-F-F-F-R7-F-F-F-F"
-    assert _collapse_coldcall_folders(opener_folds, pos, "CO") == opener_folds
-
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_build_custom_spot_url_h2665(h2665):
-    from gtow_custom_url import build_custom_spot_url
-
-    url = build_custom_spot_url(h2665, street="turn", action_index=0, pot_type="SRP")
-
-    # Action line is always pinned.
-    assert "fh_start_spot=custom_spot" in url
-    assert "gmfs_solution_tab=ai_sols" in url
-    assert "preflop_actions=F-F-F-F-F-R2.1-F-C" in url
-    assert "flop_actions=R1.9-C" in url
-    assert "turn_actions=R5.2" in url
-    assert "history_spot=11" in url
-    assert "fh_hero=BTN" in url
-    assert "fh_opponent=BB" in url
-    assert "fh_actions=SRP" in url
-    assert "depth=30.125" in url
-    assert "depth_list=30.125" in url
-    assert "gametype=MTTGeneral" in url
-    assert "gmff_variant=with_limps" in url
-    assert "fh_trainer_mode=stop_end_of_street" in url
-    assert "fh_trainer_mode=stop_after_action" not in url, (
-        "every queue Trainer link must use GTOW Street mode"
-    )
-    assert "dialogs=trainer-advanced-filter-dialog" in url
-    # Bucket is texture-agnostic → NO board flags by default, so the Trainer
-    # deals all boards consistent with this action line.
-    for flag in ("flop_paired", "flop_suits", "flop_connectedness",
-                 "turn_paired", "turn_suit", "river_paired", "river_suit"):
-        assert flag not in url, f"{flag} must be omitted by default (drill all boards)"
-
-    # Opt-in (future texture focus-group) re-emits the real board's flags.
-    url_tex = build_custom_spot_url(
-        h2665, street="turn", action_index=0, pot_type="SRP",
-        include_board_texture=True,
-    )
-    # H2665's actual board 4c6h8h has 2 hearts → flush_draw (not rainbow).
-    # Turn 4h brings 3 hearts → flush + pairs the 4. No river flags (folded turn).
-    assert "flop_paired=not_paired" in url_tex
-    assert "flop_suits=flush_draw" in url_tex
-    assert "flop_connectedness=disconnected" in url_tex
-    assert "turn_paired=paired" in url_tex
-    assert "turn_suit=flush" in url_tex
-    assert "river_paired" not in url_tex, "river flags omitted when hand ended on turn"
-    assert "river_suit" not in url_tex, "river flags omitted when hand ended on turn"
-
-
-def test_build_custom_spot_url_preserves_icm_solver_context():
-    """Every custom Trainer URL must carry ICM gametype, depth, and stacks."""
-    from urllib.parse import parse_qs, urlsplit
-    import gtow_action_resolver
-    from gtow_custom_url import build_custom_spot_url
-
-    stacks = "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"
-    old = gtow_action_resolver.resolve_actions_for_deviation
-    gtow_action_resolver.resolve_actions_for_deviation = lambda *_args, **_kwargs: {
-        "preflop_actions": "F-F-F-R2-F-R12-F-F",
-        "flop_actions": "", "turn_actions": "", "river_actions": "",
-        "history_spot": 8, "depth": "25.125",
-        "gametype": "MTTGeneral_ICM8m1000PTPCT25", "stacks": stacks,
-        "hero_pos": "HJ", "villain_pos": "BTN",
-    }
-    try:
-        url = build_custom_spot_url(
-            {"hero_position": "HJ", "streets": []},
-            street="preflop", action_index=1, pot_type="3bet")
-    finally:
-        gtow_action_resolver.resolve_actions_for_deviation = old
-
-    qs = parse_qs(urlsplit(url).query)
-    assert qs["gametype"] == ["MTTGeneral_ICM8m1000PTPCT25"]
-    assert qs["depth"] == ["25.125"]
-    assert qs["depth_list"] == ["25.125"]
-    assert qs["stacks"] == [stacks]
-
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_custom_turn_first_act_drill_uses_full_hand_mode():
-    """Queue custom spots always continue as a Full hand exercise."""
-    from urllib.parse import parse_qs, urlsplit
-    from gtow_custom_url import build_custom_spot_url
-
-    hand_data = {
-        "gametype": "MTTGeneral", "effective_bb": 30.0,
-        "hero_position": "BB", "players_at_table": 8,
-        "preflop_actions": "F-F-R2-F-F-F-F-C",
-        "streets": [
-            {"board": "6c4c3d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R4", "size": 4.0},
-                {"position": "BB", "action": "R9", "size": 9.0},
-                {"position": "LJ", "action": "C"},
-            ]},
-            {"card": "Ad", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R10", "size": 10.0},
-                {"position": "BB", "action": "C"},
-            ]},
-        ],
-    }
-    query = parse_qs(urlsplit(build_custom_spot_url(
-        hand_data, street="turn", action_index=0, pot_type="SRP",
-    )).query, keep_blank_values=True)
-
-    assert query["history_spot"] == ["12"]
-    assert query["flop_actions"] == ["X-R4.75-R9.75-C"]
-    assert "turn_actions" not in query, "turn first act must stop before hero check and villain bet"
-    assert query["fh_trainer_mode"] == ["stop_end_of_street"]
-
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_custom_spot_resolves_legacy_sized_bet_token():
-    """Legacy live ``B`` + size rows must rebuild into valid GTOW R codes."""
-    from urllib.parse import parse_qs, urlsplit
-    from gtow_custom_url import build_custom_spot_url
-
-    hand_data = {
-        "gametype": "MTTGeneral", "effective_bb": 17.0,
-        "hero_position": "CO", "players_at_table": 8,
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-        "streets": [
-            {"board": "Ah9h5d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "B", "size": 1.5},
-                {"position": "BB", "action": "C"},
-            ]},
-            {"card": "6s", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "X"},
-            ]},
-            {"card": "3c", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "X"},
-            ]},
-        ],
-    }
-    query = parse_qs(urlsplit(build_custom_spot_url(
-        hand_data, street="river", action_index=0, pot_type="SRP",
-    )).query)
-
-    assert query["flop_actions"][0].startswith("X-R")
-    assert "B" not in query["flop_actions"][0]
-    assert query["turn_actions"] == ["X-X"]
-    assert query["river_actions"] == ["X"]
-    assert query["fh_trainer_mode"] == ["stop_end_of_street"]
-
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_live_17bb_x_b15_r5_line_keeps_small_flop_sizing():
-    """Production regression: the user's 17bb hand must not train an old
-    30bb source whose LJ flop bet resolves to 83% pot.
-    """
-    from urllib.parse import parse_qs, urlsplit
-    from gtow_custom_url import build_custom_spot_url
-
-    hand = {
-        "gametype": "MTTGeneral", "effective_bb": 17,
-        "hero_position": "BB", "players_at_table": 8,
-        "preflop_actions": "F-F-R2-F-F-F-F-C",
-        "streets": [
-            {"board": "8s3s2d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R", "size": 1.5},
-                {"position": "BB", "action": "R", "size": 5},
-                {"position": "LJ", "action": "C"},
-            ]},
-            {"card": "8d", "actions": [
-                {"position": "BB", "action": "AI", "size": 10},
-                {"position": "LJ", "action": "F"},
-            ]},
-        ],
-    }
-    query = parse_qs(urlsplit(build_custom_spot_url(
-        hand, street="turn", action_index=0, pot_type="SRP",
-    )).query)
-
-    assert query["depth"] == ["17.125"]
-    assert query["flop_actions"] == ["X-R1.8-R4.8-C"]
-
-
-def test_multiway_projection_matches_every_raise_by_real_pot_percentage():
-    """Both the opening bet and subsequent raise use real-pot percentages.
-
-    With a 7bb real pot: 4bb is 57%; after that bet, raising total-to 9bb is
-    a 5bb increment into the 15bb pot-after-call, i.e. 33%.
-    """
-    import gtow_action_resolver as resolver
-
-    seen = []
-    old = resolver._resolve_one_raise
-
-    def fake_resolve(**kwargs):
-        seen.append((kwargs["target_size"], kwargs["actual_pot"],
-                     kwargs["target_pct"]))
-        return f"R{kwargs['target_size']:g}"
-
-    resolver._resolve_one_raise = fake_resolve
-    try:
-        line, final_pot = resolver._resolve_street_codes(
-            gametype="MTTGeneral", depth=30.125,
-            preflop_actions="F-F-R2-F-F-F-F-C",
-            board_so_far="6c4c3d", street_key="flop",
-            raw_actions=[
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R", "size": 4},
-                {"position": "BB", "action": "R", "size": 9},
-                {"position": "LJ", "action": "C"},
-            ],
-            stop_after_n=4, prior_streets={}, actual_pot=7.0,
-        )
-    finally:
-        resolver._resolve_one_raise = old
-
-    assert line == "X-R4-R9-C"
-    assert abs(seen[0][2] - 4 / 7) < 1e-9
-    assert abs(seen[1][2] - 5 / 15) < 1e-9
-    assert final_pot == 25.0
-
-
-def test_live_hand_24_resolver_converts_sized_river_allin_to_solver_code():
-    """A live ``AI12.5`` token must never leak into a GTOW solutions URL."""
-    import gtow_action_resolver as resolver
-
-    seen = []
-    old = resolver._resolve_one_raise
-
-    def fake_resolve(**kwargs):
-        seen.append((kwargs["target_size"], kwargs["force_allin"]))
-        return "RAI"
-
-    resolver._resolve_one_raise = fake_resolve
-    try:
-        line, final_pot = resolver._resolve_street_codes(
-            gametype="MTTGeneral", depth=20.125,
-            preflop_actions="F-F-F-R2-F-F-F-C",
-            board_so_far="Ac3c8h5hTc", street_key="river",
-            raw_actions=[
-                {"position": "BB", "action": "X"},
-                {"position": "HJ", "action": "AI12.5", "size": 12.5},
-                {"position": "BB", "action": "F"},
-            ],
-            stop_after_n=2,
-            prior_streets={"flop": "X-R1.4-C", "turn": "X-R4.15-C"},
-            actual_pot=15.875,
-        )
-    finally:
-        resolver._resolve_one_raise = old
-
-    assert line == "X-RAI"
-    assert seen == [(12.5, True)]
-    assert final_pot == 28.375
-
-
-def test_custom_spot_resolver_uses_explicit_pot_fraction_without_bb_pot():
-    """A persisted ``pot_fraction`` is enough to resolve a custom solver line
-    even when no absolute size/pot can be reconstructed."""
-    import gtow_action_resolver as resolver
-
-    seen = []
-    old = resolver._resolve_one_raise
-
-    def fake_resolve(**kwargs):
-        seen.append(dict(kwargs))
-        return "R3.2"
-
-    resolver._resolve_one_raise = fake_resolve
-    try:
-        line, final_pot = resolver._resolve_street_codes(
-            gametype="MTTGeneral", depth=30.125,
-            preflop_actions="F-F-F-F-F-R2-F-C",
-            board_so_far="Kc7d2h", street_key="flop",
-            raw_actions=[
-                {"position": "BB", "action": "X"},
-                {"position": "BTN", "action": "R",
-                 "pot_fraction": 0.25},
-                {"position": "BB", "action": "F"},
-            ],
-            stop_after_n=3, prior_streets={}, actual_pot=0.0,
-        )
-    finally:
-        resolver._resolve_one_raise = old
-
-    assert line == "X-R3.2-F"
-    assert seen[0]["target_size"] == 0.0
-    assert seen[0]["target_pct"] == 0.25
-    assert seen[0]["target_pct_explicit"]
-    assert final_pot == 0.0
-
-
-def test_custom_spot_resolver_advances_unique_unsized_preflop_raise():
-    """A stored bare ``R`` reaches postflop only through a unique solver
-    preflop raise branch; it never selects arbitrarily among two sizes."""
-    import gtow_action_resolver as resolver
-
-    old = resolver.get_next_actions
-    one_raise = [
-        {"action": {"code": "C", "betsize": "2", "allin": False}},
-        {"action": {"code": "R10", "betsize": "10", "allin": False}},
-        {"action": {"code": "RAI", "betsize": "100", "allin": True}},
-    ]
-    try:
-        resolver.get_next_actions = lambda **kwargs: {
-            "next_actions": {"available_actions": (
-                [{"action": {"code": "R2", "betsize": "2",
-                             "allin": False}}]
-                if kwargs.get("preflop_actions") == "F-F-F-F"
-                else one_raise
-            )}}
-        assert resolver._resolve_preflop_codes(
-            "MTTGeneral", 100.125, "F-F-F-F-R2-C-R", 0) == "F-F-F-F-R2-C-R10"
-    finally:
-        resolver.get_next_actions = old
-
-
-def test_build_custom_spot_url_raises_on_multiway_postflop():
-    """gtow_custom_url: >2 distinct postflop actors → CustomSpotBuildError."""
-    from gtow_custom_url import build_custom_spot_url, CustomSpotBuildError
-
-    hand_data = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 30.0,
-        "hero_position": "BTN",
-        "players_at_table": 6,
-        # 3-way to flop: CO open, BTN call, BB call
-        "preflop_actions": "F-F-R2.5-C-F-C",
-        "streets": [
-            {"board": "2c7dJh", "actions": [
-                {"position": "BB",  "action": "X"},
-                {"position": "CO",  "action": "R1.8", "size": 1.8},
-                {"position": "BTN", "action": "C"},
-                {"position": "BB",  "action": "C"},
-            ]},
-        ],
-    }
-    with pytest.raises(CustomSpotBuildError):
-        build_custom_spot_url(hand_data, street="flop", action_index=0, pot_type="SRP")
-
-
-def test_build_custom_spot_url_raises_on_unmapped_pot_type():
-    """gtow_custom_url: unknown pot_type → CustomSpotBuildError (no wrong fallback)."""
-    from gtow_custom_url import build_custom_spot_url, CustomSpotBuildError
-
-    hand_data = {"gametype": "MTTGeneral", "effective_bb": 30.0,
-                 "hero_position": "BTN", "players_at_table": 5,
-                 "preflop_actions": "F-F-R2.2-F-C", "streets": []}
-    with pytest.raises(CustomSpotBuildError):
-        build_custom_spot_url(hand_data, street="flop", action_index=0, pot_type="straddled")
-
-
-def test_build_custom_spot_url_rejects_generic_action_tokens(monkeypatch):
-    """Queue 26. A generic B token silently clears the Trainer history."""
-    import gtow_action_resolver
-    from gtow_custom_url import build_custom_spot_url, CustomSpotBuildError
-
-    monkeypatch.setattr(gtow_action_resolver, "resolve_actions_for_deviation", lambda *_args: {
-        "villain_pos": "BB", "hero_pos": "BTN", "depth": 25,
-        "gametype": "MTTGeneral", "preflop_actions": "F-F-R2.3-F-C",
-        "flop_actions": "X-B-C", "turn_actions": "", "river_actions": "",
-        "history_spot": 8,
-    })
-    with pytest.raises(CustomSpotBuildError, match="unsupported Trainer action token 'B'"):
-        build_custom_spot_url({"streets": []}, "flop", 0, "SRP")
-
-
-def test_identify_villain_with_unplayed_river_street():
-    """gtow_action_resolver: empty river actions list (hand ended on turn) must
-    not disqualify villain identification. Regression for H2661-style hands
-    where streets[] includes a recorded-but-unplayed later street."""
-    from gtow_action_resolver import _identify_villain
-
-    hand_data = {
-        "streets": [
-            {"board": "7h9sJs", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "X"},
-            ]},
-            {"card": "Ah", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R4.2"},
-            ]},
-            # River present but not played — empty actions list must be skipped.
-            {"card": "Th", "actions": []},
-        ],
-    }
-    # Preflop codes: 8-max CO opens, BB calls. Hero=CO, villain=BB.
-    result = _identify_villain(
-        hand_data, hero_pos_8max="CO",
-        preflop_codes="F-F-F-F-R2.1-F-F-C", street="turn",
-    )
-    assert result == "BB"
-
-
-def test_resolve_hero_board_conflict_unresolvable_clears_hero():
-    """n8_parser: when hero duplicates a board card and no common-OCR
-    rank-swap resolves it, clear the hero side and keep the board.
-
-    Regression for H2758 where hero was OCR'd as AsQs (true hand Ac3s,
-    occluded by a WIN banner) duplicating the board's Qs.  Pre-fix:
-    whole board was cleared on conflict, breaking flop/turn solver
-    lookups.  Post-fix: hero side is cleared so confidence drops below
-    the 0.85 gate and the Gemini fallback re-reads hero with OCR's
-    board as a hint.
-    """
-    from ocr.n8_parser import _resolve_hero_board_conflict
-
-    board = ["Qs", "Qd", "2d", "Ah", "5c"]
-    hero = ["As", "Qs"]  # Qs unresolvable (no common OCR swap for Q)
-
-    new_board, new_hero = _resolve_hero_board_conflict(board, hero)
-    assert new_board == board, "board must be preserved"
-    assert new_hero == [], "hero must be cleared on unresolvable conflict"
-
-
-def test_duplicate_runout_detected_for_full_gemini_fallback():
-    """n8_parser: impossible exact-card duplicates are structural failures.
-
-    Regression for H2914: OCR read the river As as Ks, producing
-    KhJsKsAdKs with the exact Ks appearing twice.  That parse must not be
-    trusted or sent to solver; production should demote it to full Gemini
-    vision so the screenshot can be re-read as the correct river As.
-    """
-    from ocr.n8_parser import _duplicate_known_cards
-
-    hand = {
-        "hero_hand": "3s3h",
-        "streets": [
-            {"board": "KhJsKs", "actions": []},
-            {"card": "Ad", "actions": []},
-            {"card": "Ks", "actions": []},
-        ],
-    }
-    assert _duplicate_known_cards(hand) == ["Ks"], "duplicate Ks in board runout must be detected"
-
-    corrected = {
-        "hero_hand": "3s3h",
-        "streets": [
-            {"board": "KhJsKs", "actions": []},
-            {"card": "Ad", "actions": []},
-            {"card": "As", "actions": []},
-        ],
-    }
-    assert _duplicate_known_cards(corrected) == [], "valid KhJsKsAdAs runout must not be flagged"
-
-
-def test_preflop_physics_rejects_non_monotone_raise():
-    """n8_parser: impossible preflop raise sequences are precision rejects."""
-    from ocr.n8_parser import _validate_preflop_bet_physics
-
-    issues = _validate_preflop_bet_physics(
-        "F-F-R8-F-R6-F-F-C", 8, effective_bb=20
-    )
-    assert any("non_monotone_raise" in issue for issue in issues), (
-        "a later raise to less than the outstanding bet is impossible"
-    )
-
-
-def test_open_raise_one_bb_is_snapped_before_physics():
-    """n8_parser: impossible OCR ``R1`` opens are repaired to legal min-raises.
-
-    Precision-push tails include several exact hands where Natural8 displayed a
-    normal 2bb-ish open, but EasyOCR lost the leading digit and produced
-    ``Raise 1 BB``.  A real limp is rendered as ``Call 1 BB``, so pre-raise
-    ``R1`` is a size OCR failure; snap only that open-size case and keep true
-    post-raise non-monotone raises rejected.
-    """
-    from ocr.n8_parser import (
-        _repair_implausible_open_raise_sizes,
-        _validate_preflop_bet_physics,
-    )
-
-    repaired, repairs = _repair_implausible_open_raise_sizes(
-        "F-F-F-R1-C-F-F"
-    )
-    assert repaired == "F-F-F-R2-C-F-F"
-    assert repairs and repairs[0].startswith("open_raise_min_snap@3")
-    assert _validate_preflop_bet_physics(repaired, 7) == []
-
-    still_bad, repairs = _repair_implausible_open_raise_sizes(
-        "R2-F-F-R1-F-AI12.85-F-AI15.02-F-C"
-    )
-    assert still_bad == "R2-F-F-R1-F-AI12.85-F-AI15.02-F-C"
-    assert repairs == []
-    assert any(
-            "non_monotone_raise" in issue
-            for issue in _validate_preflop_bet_physics(still_bad, 8)
-        ), "post-raise R1 must remain a physics reject"
-
-
-def test_missing_allin_reaction_fold_repair_is_low_collapse_only():
-    """n8_parser: missing preflop all-in reaction folds are repaired narrowly.
-
-    TM5846884791/TM5866478558/TM5895757896 lost one final fold after an all-in
-    re-raise, which breaks action-type exactness.  Similar high-collapse
-    VLM-corrected tails can be exact already, so the repair is gated by raw
-    fragment loss and only inserts/appends one fold.
-    """
-    from ocr.n8_parser import _repair_missing_allin_reaction_folds
-
-    repaired, repairs = _repair_missing_allin_reaction_folds(
-        "F-F-R320-F-F-F-AI2-F",
-        8,
-        raw_loss=2,
-    )
-    assert repaired == "F-F-R320-F-F-F-AI2-F-F"
-    assert repairs == ["append_prior_fold_after_ai@6"]
-
-    repaired, repairs = _repair_missing_allin_reaction_folds(
-        "F-R3-F-F-F-AI12.25-C",
-        7,
-        raw_loss=7,
-    )
-    assert repaired == "F-R3-F-F-F-AI12.25-F-C"
-    assert repairs == ["insert_remaining_fold_after_ai@5"]
-
-    unchanged, repairs = _repair_missing_allin_reaction_folds(
-        "R2.1-F-F-AI27.7-F-C",
-        6,
-        raw_loss=12,
-    )
-    assert unchanged == "R2.1-F-F-AI27.7-F-C"
-    assert repairs == []
-
-
-def test_preflop_physics_allows_short_allin_call():
-    """n8_parser: short all-in calls are legal and must not be rejected."""
-    from ocr.n8_parser import _validate_preflop_bet_physics
-
-    issues = _validate_preflop_bet_physics(
-        "F-F-R8-F-AI5-F-F-C", 8, effective_bb=8
-    )
-    assert issues == []
-
-
-def test_duplicate_bare_allin_after_call_is_dropped():
-    """n8_parser: bare AI after C is a duplicated badge, not an action.
-
-    TM5901639322 parsed ``F-AI16.86-F-F-C-AI-F-F-F`` while the hand history is
-    ``F-AI16.9-F-F-C-F-F-F``.  The second bare AI has no amount and follows a
-    call, matching the N8 all-in badge split pattern; dropping only the bare
-    token preserves sized all-ins.
-    """
-    from ocr.n8_parser import _drop_duplicate_bare_allin_after_call
-
-    assert _drop_duplicate_bare_allin_after_call("F-AI16.86-F-F-C-AI-F-F-F") == "F-AI16.86-F-F-C-F-F-F"
-    assert _drop_duplicate_bare_allin_after_call("F-F-C-AI12-F") == "F-F-C-AI12-F"
-
-
-def _safe_emit_case(cards, position, players, actions, *, entries, raw_entries,
-                    tracking=0.5, pot=1.0, ocr=1.0, card=0.999, **diagnostics):
-    hand = {
-        "hero_hand": cards,
-        "hero_position": position,
-        "players_at_table": players,
-        "preflop_actions": actions,
-    }
-    confidence = {
-        "pot_consistency": pot,
-        "player_tracking": tracking,
-        "ocr_confidence": ocr,
-        "card_confidence": card,
-    }
-    diag = {
-        "preflop_entries_count": entries,
-        "preflop_entries_pre_collapse_count": raw_entries,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-        **diagnostics,
-    }
-    return hand, confidence, diag
-
-
-def test_safe_emit_requires_player_tracking():
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    hand, cp, diag = _safe_emit_case(
-        "Tc7c", "SB", 6, "R3-F-R5.77-F-F-F-C", entries=7, raw_entries=7, card=0.60,
-    )
-    assert _safe_emit_override_reason(hand, cp, diag) == "no_allin_structural_high_card"
-    cp["player_tracking"] = 0.2
-    assert _safe_emit_override_reason(hand, cp, diag) is None
-
-
-@pytest.mark.parametrize("raw_entries,expected", [
-    (18, "vlm_recovered_stable_preflop"),
-    (19, None),
-])
-def test_recovered_preflop_collapse_limit(raw_entries, expected):
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    case = _safe_emit_case(
-        "7h2s", "HJ", 8, "F-F-R2-F-F-AI26.81-F-F-C", entries=9,
-        raw_entries=raw_entries, ocr=0.0, vlm_recheck_outcome="recovered",
-    )
-    assert _safe_emit_override_reason(*case) == expected
-
-
-def test_safe_emit_recovers_vlm_recovered_high_card_preflop_tail():
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    case = _safe_emit_case(
-        "Kd9d", "LJ", 8, "R1-F-F-F-C-F-F-AI12-C-F", entries=11, raw_entries=15,
-        ocr=0.0, pot=0.5, vlm_recheck_outcome="recovered",
-        street_entries_pre_collapse_count={"flop": 0, "turn": 0, "river": 5},
-    )
-    assert _safe_emit_override_reason(*case) == "vlm_recovered_preflop_high_card"
-
-
-def test_low_street_collapse_and_walk_recovery_respect_seat_guard():
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    flop = _safe_emit_case(
-        "5c4d", "UTG", 8, "F-F-F-R2-F-R5.35-F-F-C", entries=9, raw_entries=12,
-        tracking=0.33, street_entries_count={"flop": 3, "turn": 0, "river": 0},
-        street_entries_pre_collapse_count={"flop": 5, "turn": 0, "river": 0},
-    )
-    flop[0]["streets"] = [{"board": "Ah7d2c", "actions": []}]
-    walk = _safe_emit_case(
-        "6h2h", "CO", 8, "F-F-F-F-F-F-F", entries=7, raw_entries=7, pot=0.3,
-    )
-    for (hand, cp, diag), expected in [
-        (flop, "no_allin_low_street_collapse"),
-        (walk, "all_fold_high_card"),
-    ]:
-        assert _safe_emit_override_reason(hand, cp, diag) == expected
-        diag["preflop_physics_issues"] = ["all_fold_walk_hero_first"]
-        assert _safe_emit_override_reason(hand, cp, diag) is None
-
-
-@pytest.mark.parametrize("seats,expected", [(7, "all_fold_hero_first_large_table"), (6, None)])
-def test_hero_first_walk_requires_large_table(seats, expected):
-    """TM5963073078 showed hero can shift from BTN to LJ at six-max."""
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    case = _safe_emit_case(
-        "8s2c", "UTG", 7, "F-F-F-F-F-F", entries=6, raw_entries=8, pot=0.5, ocr=0.0,
-        preflop_physics_issues=["all_fold_walk_hero_first"], players_at_table_final=seats,
-        street_entries_pre_collapse_count={"flop": 0, "turn": 0, "river": 0},
-    )
-    assert _safe_emit_override_reason(*case) == expected
-
-
-def test_misnamed_flop_column_promotes_short_preflop_rows():
-    """n8_parser: physical Pre-Flop columns mislabeled as Flop are promoted
-    even when only a short all-in/fold tail is visible.
-
-    TM5873874017-like screenshots had the second physical column header OCR'd
-    as Flop with only four preflop rows.  The old 5+ entry guard sent them to
-    full Gemini fallback instead of focused VLM structure recovery.
-    """
-    from ocr.n8_parser import _promote_misnamed_preflop_column
-
-    first = {
-        "name": "Flop",
-        "entries": [
-            {"action": "Fold"},
-            {"action": "Fold"},
-            {"action": "All-In", "size": 4.1},
-            {"action": "Fold"},
-        ],
-    }
-    preflop, streets = _promote_misnamed_preflop_column(None, [first])
-
-    assert preflop == first
-    assert streets == []
-
-
-def test_preflop_filter_drops_anonymous_sizeless_bet_fragments():
-    """n8_parser: nameless/positionless sizeless Bet fragments in Pre-Flop are
-    OCR chrome bleed, not real preflop actions.
-
-    TM5880331313/TM5920325572 parsed none because this fragment tripped the
-    missing-raise-size guard.  Dropping only the anonymous/sizeless form keeps
-    real named or sized rows available to later validation.
-    """
-    from ocr.n8_parser import _filter_action_entries
-
-    entries = [
-        {"type": "opponent", "action": "Fold", "position": "UTG"},
-        {"type": "hero", "action": "Raise", "size": 2.0},
-        {"type": "opponent", "action": "Bet", "size": None},
-        {"type": "opponent", "action": "Raise", "size": 5.0},
-    ]
-
-    filtered = _filter_action_entries(entries)
-    assert [e["action"] for e in filtered] == ["Fold", "Raise", "Raise"]
-
-    named = [
-        {"type": "opponent", "action": "Bet", "size": None,
-         "player_name": "real_name"},
-    ]
-    assert _filter_action_entries(named) == named
-
-
-def test_preflop_filter_drops_leading_anonymous_check_fragment():
-    """n8_parser: a nameless leading preflop Check is a duplicate blind-option
-    fragment and should not create an illegal X before UTG acts.
-    """
-    from ocr.n8_parser import _filter_action_entries
-
-    entries = [
-        {"type": "opponent", "action": "Check"},
-        {"type": "opponent", "action": "Fold", "position": "UTG"},
-        {"type": "hero", "action": "Check"},
-    ]
-    filtered = _filter_action_entries(entries)
-    assert [e["action"] for e in filtered] == ["Fold", "Check"]
-
-
-def test_terminal_fold_trim_safe_emit_single_allin_tail():
-    """n8_parser: the duplicate terminal-fold trimmer can safe-emit only the
-    single-sized-all-in tail; bare/multiple-AI chains stay abstained.
-    """
-    from ocr.n8_parser import (
-        _repair_terminal_fold_after_vlm_allin_call,
-        _safe_emit_override_reason,
-    )
-
-    diag = {
-        "forced_structure_reassembly": True,
-        "preflop_entries_count": 8,
-        "preflop_entries_pre_collapse_count": 13,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-        "street_entries_pre_collapse_count": {"flop": 0, "turn": 0, "river": 3},
-        "vlm_recheck_outcome": "corrected",
-    }
-    repaired, repairs = _repair_terminal_fold_after_vlm_allin_call(
-        "AI14.4-C-F-F-F-F-F-F", diag,
-    )
-    assert repaired == "AI14.4-C-F-F-F-F-F"
-    diag["preflop_terminal_fold_repairs"] = repairs
-
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 0.5,
-        "ocr_confidence": 0.0,
-        "card_confidence": 0.99,
-    }
-    assert _safe_emit_override_reason(
-            {"preflop_actions": repaired}, cp, diag,
-        ) == "terminal_fold_trimmed_single_allin"
-    assert _safe_emit_override_reason(
-            {"preflop_actions": "AI-AI16.4-F-C-F-F-F"}, cp, diag,
-        ) == None
-
-
-def test_preflop_builder_preserves_original_missing_position_flag():
-    """n8_parser: VLM reassembly must remember whether a hero all-in sticker
-    was originally positionless before order assignment mutated the row.
-
-    TM5867350464/TM5873208650 first parse assigned a position to the duplicate
-    bare All-In badge, then the forced VLM pass overwrote the real hero fold.
-    Keeping the original-missing marker prevents that bare sticker from
-    replacing a concrete fold.
-    """
-    from ocr.n8_parser import _build_preflop_actions_from_order
-
-    entries = [
-        {"type": "hero", "position": "UTG", "action": "Fold",
-         "_position_missing_before_order": True},
-        {"type": "opponent", "position": "LJ", "action": "All-In",
-         "size": 16.4},
-        {"type": "hero", "position": "SB", "action": "All-In",
-         "size": None, "_position_missing_before_order": True},
-        {"type": "opponent", "position": "BB", "action": "Fold"},
-    ]
-
-    assert _build_preflop_actions_from_order(
-            entries,
-            ["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-            "UTG",
-            7,
-            first_round_count=4,
-        ) == "F-AI16.4-F-F"
-
-
-def test_forced_collapse_action_tail_repairs_and_safe_emit():
-    """n8_parser: narrow VLM-forced collapse repairs recover exact action
-    tails and can pass the safe-emission gate.
-    """
-    from ocr.n8_parser import (
-        _repair_forced_collapse_action_tail,
-        _safe_emit_override_reason,
-    )
-
-    base_diag = {
-        "forced_structure_reassembly": True,
-        "vlm_recheck_outcome": "corrected",
-        "preflop_entries_count": 8,
-        "preflop_entries_pre_collapse_count": 20,
-        "street_entries_count": {"flop": 0, "turn": 0, "river": 0},
-        "street_entries_pre_collapse_count": {"flop": 0, "turn": 0, "river": 6},
-    }
-    repaired, repairs = _repair_forced_collapse_action_tail(
-        "R3.5-F-AI39.03-F-C-F-F-C",
-        dict(base_diag),
-    )
-    assert repaired == "R3.5-F-AI39.03-F-C-F-C"
-    assert repairs == ["drop_duplicate_fold_before_final_call"]
-
-    diag = dict(base_diag, preflop_forced_collapse_repairs=repairs)
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 0.5,
-        "ocr_confidence": 0.0,
-        "card_confidence": 0.999,
-    }
-    assert _safe_emit_override_reason({"preflop_actions": repaired}, cp, diag) == "forced_collapse_repaired_vlm"
-
-
-@pytest.mark.parametrize("rows,promoted,expected", [
-    (4, True, "promoted_preflop_short_allin_vlm"),
-    (2, True, None),  # Too few actions to trust their order.
-    (4, False, None),  # A generic VLM correction is insufficient.
-])
-def test_promoted_short_allin_recovery(rows, promoted, expected):
-    from ocr.n8_parser import _safe_emit_override_reason
-
-    hand, cp, diag = _safe_emit_case(
-        "Kh6h", "SB", 7, "F-F-AI4.1-F-F-F-F", entries=rows, raw_entries=8,
-        ocr=0.0, vlm_recheck_outcome="corrected",
-        street_entries_pre_collapse_count={"flop": 0, "turn": 0, "river": 0},
-    )
-    if promoted:
-        diag["promoted_misnamed_preflop"] = True
-    assert _safe_emit_override_reason(hand, cp, diag) == expected
-
-
-def test_large_preflop_collapse_requires_reaction_evidence():
-    """TM5947799144. Losing ten OCR rows can shift Hero's seat."""
-    from ocr.n8_parser import _apply_structural_confidence_demotions, _safe_emit_override_reason
-
-    hand, cp, diag = _safe_emit_case(
-        "7d2h", "SB", 6, "F-F-F-C-F", entries=6, raw_entries=16, pot=0.5,
-    )
-    assert _safe_emit_override_reason(hand, cp, diag) is None
-
-    supported = cp.copy()
-    _apply_structural_confidence_demotions(hand, supported, dict(diag, estimate_used_reaction_signal=True))
-    assert supported["ocr_confidence"] == 1.0
-
-    diag["estimate_used_reaction_signal"] = False
-    _apply_structural_confidence_demotions(hand, cp, diag)
-    assert cp["ocr_confidence"] == 0.0
-    assert "large_preflop_collapse_no_postflop" in diag["structural_risk_issues"]
-
-
-def test_postflop_actions_without_boards_demote_confidence():
-    from ocr.n8_parser import _apply_structural_confidence_demotions
-
-    cp = {
-        "pot_consistency": 0.5,
-        "player_tracking": 1.0,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.995,
-    }
-    diag = {
-        "preflop_entries_count": 4,
-        "preflop_entries_pre_collapse_count": 10,
-        "street_entries_count": {"flop": 3, "turn": 2, "river": 2},
-    }
-    _apply_structural_confidence_demotions(
-        {
-            "hero_hand": "AhKh",
-            "preflop_actions": "F-R2.2-F-C",
-            "streets": [
-                {"actions": [{"position": "BB", "action": "X"}]},
-                {"actions": [{"position": "BB", "action": "X"}]},
-            ],
+@pytest.mark.telegram
+def test_resilient_status_skips_duplicate_edits():
+    from telegram_bot.delivery import _ResilientStatus
+
+    message = AsyncMock()
+    status = _ResilientStatus(message)
+    for _ in range(2):
+        asyncio.run(status.edit_text("⏳ 判斷牌型..."))
+    message.edit_text.assert_awaited_once()
+
+
+@pytest.mark.telegram
+def test_followup_markup_for_no_hero_uses_callback_ids():
+    """Telegram follow-ups: no-hero range spots still get buttons without truncating callback data."""
+    long_q = "如果 CO 3-bet all-in，我們應該用哪些牌跟注，哪些牌改成 4-bet all-in？"
+    ctx = {
+        "hand": {
+            "hero_position": "HJ",
+            "hero_hand": "AA",
+            "no_hero_hand": True,
         },
-        cp,
-        diag,
-    )
-    assert cp["ocr_confidence"] == 0.0
-    assert "postflop_rows_without_matching_board_streets" in diag["structural_risk_issues"]
-
-
-@pytest.mark.parametrize("outcome", ["abstain", "corrected", "recovered"])
-def test_vlm_structure_repair_preserves_cards_without_certifying_actions(monkeypatch, outcome):
-    from unittest.mock import Mock
-    from ocr import n8_parser
-
-    monkeypatch.setenv("OCR_VLM_RECHECK", "1")
-    cp = {
-        "pot_consistency": 1.0,
-        "player_tracking": 1.0,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.99,
+        "followup_questions": [long_q],
     }
-    anchors = {"players_at_table": 6, "hero_position": "BTN"}
-    columns = [{"name": "Pre-Flop", "entries": []}]
-    if outcome == "abstain":
-        # Reassembly still disagrees with VLM, so retain original cards for field repair.
-        original = {
-            "hero_hand": "Jh2c", "hero_position": "BB", "players_at_table": 8,
-            "preflop_actions": "F-F-F-F-AI10-F-F-C",
-        }
-        assembled = dict(original, hero_position="CO")
-        anchors = {"players_at_table": 7, "hero_position": "UTG"}
-        columns = []
-        expected = original.copy()
-    elif outcome == "corrected":
-        original = {
-            "hero_hand": "AsKs", "hero_position": "CO", "players_at_table": 6,
-            "preflop_actions": "F-F-F-AI12-C-C",
-        }
-        assembled = dict(original, hero_position="BTN")
-        expected = assembled.copy()
+    bot = _followup_bot_stub({123: ctx})
+
+    markup = bot._build_followup_markup(123)
+
+    assert markup is not None, "no-hero range analysis should still render follow-up buttons"
+    button = markup.inline_keyboard[0][0]
+    assert button.text == long_q, "button text should show the full question"
+    assert button.callback_data == "fq:0", "callback_data should be an ID, not truncated Chinese text"
+    assert ctx["_followup_buttons"]["0"] == long_q, "full question should be stored in context"
+
+
+@pytest.mark.integration
+@pytest.mark.telegram
+@pytest.mark.chat_contract
+def test_followup_button_marks_question_as_authoritative_followup():
+    """H3865. An explicit button must bypass hand parsing."""
+    question = "HJ ATo 採取 Limp 後，面對 BTN all-in 的 exact combo 策略是什麼？"
+    bot = _followup_bot_stub({42: {"_followup_buttons": {"0": question}}})
+    bot.log = logging.getLogger(__name__)
+    bot._get_user_refresh_token = AsyncMock(return_value="token")
+    update = SimpleNamespace(
+        callback_query=AsyncMock(data="fq:0"), effective_chat=SimpleNamespace(id=42),
+        effective_user=SimpleNamespace(id=7),
+    )
+    asyncio.run(bot.handle_followup_button(update, SimpleNamespace(bot=AsyncMock())))
+    send = bot.session_manager.send_message
+    send.assert_awaited_once()
+    assert send.await_args.args[:2] == (42, question)
+    assert send.await_args.kwargs["force_followup"] is True
+
+
+@pytest.mark.telegram
+def test_gto_link_lives_on_summary_card_not_coaching():
+    """"Open in GTO Wizard" button rides the 📋 summary card, not the coaching reply."""
+    ctx = {
+        "hand": {"hero_position": "BB", "hero_hand": "85s"},
+        "followup_questions": ["BB 在 turn 的 check-raise 範圍是什麼？"],
+    }
+    bot = _followup_bot_stub({7: ctx})
+    # Avoid the network resolver — pin the deep-link URL.
+    bot._build_gto_solution_url = lambda c: "https://app.gtowizard.com/solutions?x=1"
+
+    # Summary card: a single GTO Wizard link button, no follow-up buttons.
+    link_markup = bot._build_gto_link_markup(7)
+    assert link_markup is not None, "summary card should carry the GTO link"
+    assert len(link_markup.inline_keyboard) == 1, "summary card has exactly one button row"
+    btn = link_markup.inline_keyboard[0][0]
+    assert "GTO Wizard" in btn.text
+    assert btn.url == "https://app.gtowizard.com/solutions?x=1"
+
+    # Coaching reply (image flow): follow-up buttons only, no GTO link.
+    coach_markup = bot._build_followup_markup(7, include_gto_link=False)
+    assert coach_markup is not None, "coaching reply still renders follow-up buttons"
+    texts = [b.text for row in coach_markup.inline_keyboard for b in row]
+    assert all("GTO Wizard" not in t for t in texts), "coaching reply must NOT carry the GTO Wizard link"
+
+
+@pytest.mark.telegram
+def test_gto_link_markup_none_without_url():
+    """No deep-link buildable → no summary-card button (graceful)."""
+    ctx = {"hand": {"hero_position": "BB", "hero_hand": "85s"}}
+    bot = _followup_bot_stub({9: ctx})
+    bot._build_gto_solution_url = lambda c: None
+    assert bot._build_gto_link_markup(9) is None, "no URL → no markup, never raises"
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("cards,actions,text", [
+    ("Ah7h", "R2-C-C", "Eff 25bb hj Ah7h ..."),
+    ("", "R2", "HJ 開牌範圍是什麼"),
+])
+def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, cards, actions, text):
+    from unittest.mock import AsyncMock
+    from poker_session import PokerSession
+
+    hand = {
+        "hero_position": "HJ", "hero_hand": cards, "no_hero_hand": not cards,
+        "preflop_actions": actions, "effective_bb": 25,
+        "streets": [{"board": "TdJhQc", "actions": [{"position": "HJ", "action": "X"}]}],
+    }
+    context = {
+        "text": "FULL GTO TEXT", "text_compact": "GTO CARD",
+        "no_hero_hand": not cards, "hand": hand,
+    }
+    monkeypatch.setattr("analyze_hand.analyze_hand_full", lambda _: context)
+    session = object.__new__(PokerSession)
+    session._logger = logging.getLogger(__name__)
+    session.hand_contexts = {}
+    session.histories = {}
+    session.last_hand_ids = {}
+    session.pending_images = {}
+    session.db = None
+    session.model = session.parse_model = "test"
+    session._parse_hand = AsyncMock(return_value=hand)
+    session.coach_parsed_hand = AsyncMock(return_value="COACHING REPLY")
+    for name in ("_save_usage", "_save_snapshot", "extract_deviations", "_update_snapshot_coaching"):
+        setattr(session, name, AsyncMock(return_value=None))
+    session._setup_user_token = session._clear_user_token = lambda *a, **k: None
+
+    send = AsyncMock()
+    result = asyncio.run(session.send_message(999, text, refresh_token="x", send_gto_callback=send))
+    assert "COACHING REPLY" in result
+    if cards:
+        send.assert_awaited_once()
+        assert context["text_compact"] in send.await_args.args[0]
     else:
-        original = None
-        columns[0]["entries"] = [
-            {"type": "opponent", "action": "Fold"},
-            {"type": "opponent", "action": "Raise", "size": 2.0},
-            {"type": "opponent", "action": "Fold"},
-            {"type": "hero", "action": "All-In", "size": None},
-        ]
-        assembled = {**anchors, "hero_hand": "AsKs", "preflop_actions": "F-R2-F-AI"}
-        expected = assembled.copy()
-
-    assemble = Mock(return_value=(assembled, cp, {}))
-    monkeypatch.setattr(n8_parser, "_assemble_hand", assemble)
-    hand, confidence, diag = n8_parser._maybe_vlm_recheck(
-        b"x", original, cp, {}, {}, columns, recheck_fn=lambda _: anchors,
-    )
-    assert hand == expected
-    assert diag["vlm_recheck_outcome"] == outcome
-    assert confidence["ocr_confidence"] == 0.0
-    assert confidence["card_confidence"] == 0.99
-    assert n8_parser._safe_emit_override_reason(hand, confidence, diag) is None
-    if outcome == "recovered":
-        assert assemble.call_args.kwargs["force_table_size"] == 6
-        assert assemble.call_args.kwargs["force_hero_position"] == "BTN"
-
-
-def test_all_fold_walk_with_hero_first_confidence_abstains():
-    """n8_parser: all-fold walk with hero at first row is unsafe to emit.
-
-    TM5963073078 showed a five-row all-fold walk at a six-handed table where
-    the first row was tagged hero, shifting hero_position to LJ instead of BTN.
-    This shape carries no betting signal to repair the seat assignment, so it
-    must stay available as a hint but confidence-abstain.
-    """
-    from ocr.n8_parser import _assemble_hand, _safe_emit_override_reason
-
-    columns = [{
-        "name": "Pre-Flop",
-        "entries": [
-            {"type": "hero", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-        ],
-    }]
-    table = {
-        "hero_cards": ["6s", "4h"],
-        "hero_card_conf": 0.99,
-        "board_cards": [],
-        "table_color": "green",
-    }
-    hand, cp, diag = _assemble_hand(table, columns, force_table_size=6)
-    assert hand is not None, "unsafe shape is preserved for fallback hints"
-    assert cp.get("ocr_confidence") == 0.0
-    assert "all_fold_walk_hero_first" in (diag.get("preflop_physics_issues") or [])
-    assert _safe_emit_override_reason(hand, cp, diag) == None, (
-        "preflop physics rejects must not be revived by safe emit"
-    )
-
-
-def test_seven_max_sb_open_with_postflop_confidence_abstains():
-    """n8_parser: 7-max SB open prefix with postflop is seat-count fragile.
-
-    TM5913201917 parsed as 7-max SB with preflop ``R2-...`` and postflop
-    action, but the correct structure was 8-max BTN; the missing leading seat
-    shifts the hero one position.  The same preflop-only shape can be exact, so
-    only postflop hands get confidence-abstained.
-    """
-    from ocr.n8_parser import _assemble_hand
-
-    columns = [
-        {
-            "name": "Pre-Flop",
-            "entries": [
-                {"type": "opponent", "action": "Raise", "size": 2.0},
-                {"type": "opponent", "action": "Call"},
-                {"type": "opponent", "action": "Call"},
-                {"type": "opponent", "action": "Fold"},
-                {"type": "opponent", "action": "Call"},
-                {"type": "hero", "action": "Fold"},
-                {"type": "opponent", "action": "Call"},
-            ],
-        },
-        {
-            "name": "Flop",
-            "entries": [{"type": "hero", "action": "Check"}],
-        },
-    ]
-    table = {
-        "hero_cards": ["Kh", "Jd"],
-        "hero_card_conf": 0.99,
-        "board_cards": ["2c", "3d", "4h"],
-        "table_color": "green",
-    }
-    hand, cp, diag = _assemble_hand(table, columns)
-    assert hand is not None, "unsafe structure is preserved for fallback"
-    assert hand.get("hero_position") == "SB"
-    assert cp.get("ocr_confidence") == 0.0
-    assert "seven_max_sb_open_postflop_ambiguous" in (diag.get("preflop_physics_issues") or [])
-
-
-@pytest.mark.parametrize("rows,cols,masked", [
-    (slice(35, 55), slice(10, 50), True),  # H2806 orange WIN sticker
-    (slice(0, 4), slice(5, 55), False),    # cash price banner
-])
-def test_mask_only_large_lower_overlay(rows, cols, masked):
-    import numpy as np
-    from ocr.table_parser import _mask_win_overlay
-
-    crop = np.full((60, 60, 3), 255, dtype=np.uint8)
-    crop[rows, cols] = (50, 165, 255)
-    out = _mask_win_overlay(crop.copy())
-    if masked:
-        assert (out[40:50, 20:40] == 255).all()
-    else:
-        np.testing.assert_array_equal(out, crop)
-
-
-def test_normalize_cards_handles_list_of_string_actions():
-    """gemini_session: _normalize_cards must convert a street whose
-    `actions` is a LIST OF BARE STRINGS into structured {position, action}
-    dicts — not just the flat-string case.
-
-    Regression: production screenshot (chat 556028753, hero 8h5h, BB,
-    board 5d6dQh). The full Gemini fallback returned
-    `"actions": ["X", "R1.4", "R5.2", "F"]` (list of strings) instead of
-    either structured dicts or the flat "X-R1.4-R5.2-F" string. The old
-    _normalize_cards only handled `isinstance(actions, str)`, so the list
-    passed through unconverted. _fix_folded_players then called
-    `a.get("position")` on the string "X" → `'str' object has no attribute
-    'get'`, the exception was swallowed, _parse_hand_from_image returned
-    None, and the bot wrongly told the user "無法從截圖中辨識出撲克手牌"
-    despite a fully valid parse.
-    """
-    from gemini_session import GeminiSessionManager
-    hand = {
-        "players_at_table": 8,
-        "hero_position": "BB",
-        "hero_hand": "8h5h",
-        "preflop_actions": "F-F-R2-F-F-F-F-C",
-        "streets": [{
-            "board": "5d6dQh",
-            "actions": ["X", "R1.4", "R5.2", "F"],
-        }],
-    }
-    # Must not raise, and must structure the actions.
-    GeminiSessionManager._normalize_cards(hand)
-    acts = hand["streets"][0]["actions"]
-    assert all(isinstance(a, dict) for a in acts), f"actions must be dicts after normalize, got {acts}"
-    # Positional assignment must match the OCR-detected structure:
-    # postflop order for active [LJ, BB] is [BB, LJ].
-    assert acts[0]["position"] == "BB"
-    assert acts[0]["action"] == "X"
-    assert acts[1]["position"] == "LJ"
-    assert acts[1]["action"] == "R1.4"
-    assert acts[2]["position"] == "BB"
-    assert acts[2]["action"] == "R5.2"
-    assert acts[3]["position"] == "LJ"
-    assert acts[3]["action"] == "F"
-    # And _fix_folded_players must run cleanly on the normalized result.
-    GeminiSessionManager._fix_folded_players(hand)
-
-
-def test_postflop_position_reconciliation_with_preflop_index():
-    """n8_parser: postflop entries inherit the preflop's index-assigned
-    canonical positions when player_name matches.
-
-    Regression for H2810 (7-max). N8's badges were UTG, UTG+1, MP, CO,
-    BTN, SB, BB but our 7-max pos_order is [UTG, LJ, HJ, CO, BTN, SB,
-    BB]. The MP-badged third entry (h3scar) got aliased to LJ in the
-    panel parser. Preflop reassigned by index pushed it to HJ, but the
-    flop entries kept LJ. preflop_actions then said LJ folded, so
-    _fix_folded_players stripped h3scar's flop bet/fold entries — leaving
-    only [BB X, BB R4.8] as the flop and producing analysis that showed
-    bet/check options for hero's second decision (open) instead of the
-    correct call/raise/fold (facing a bet).
-
-    This unit test exercises just the reconciliation block: a flop entry
-    keyed by the same player_name as a preflop entry must be rewritten
-    to the preflop's canonical position.
-    """
-    from ocr.n8_parser import _assemble_hand
-    columns = [
-        {"name": "Blinds", "pot": None, "entries": []},
-        {"name": "Pre-Flop", "pot": 2.0, "entries": [
-            {"type": "opponent", "position": "UTG", "action": "Fold",
-             "size": None, "player_name": "Kony"},
-            {"type": "opponent", "position": "UTG+1", "action": "Fold",
-             "size": None, "player_name": "lily"},
-            {"type": "opponent", "position": "LJ", "action": "Raise",
-             "size": 2.0, "player_name": "h3scar"},
-            {"type": "opponent", "position": "CO", "action": "Fold",
-             "size": None, "player_name": "L189"},
-            {"type": "opponent", "position": "BTN", "action": "Fold",
-             "size": None, "player_name": "yeying"},
-            {"type": "opponent", "position": "SB", "action": "Fold",
-             "size": None, "player_name": "Zy"},
-            {"type": "hero", "position": "BB", "action": "Call",
-             "size": None},
-        ]},
-        {"name": "Flop", "pot": 5.5, "entries": [
-            {"type": "hero", "position": None, "action": "Check",
-             "size": None},
-            {"type": "opponent", "position": "LJ", "action": "Bet",
-             "size": 1.3, "player_name": "h3scar"},
-            {"type": "hero", "position": "BB", "action": "Raise",
-             "size": 4.8},
-            {"type": "opponent", "position": "LJ", "action": "Fold",
-             "size": None, "player_name": "h3scar"},
-        ]},
-        {"name": "Turn", "pot": 8.0, "entries": []},
-        {"name": "River", "pot": 8.0, "entries": []},
-    ]
-    table_result = {
-        "board_cards": ["Th", "6c", "3c"],
-        "hero_cards": ["Qc", "Js"],
-        "hero_card_conf": 0.97,
-        "table_color": "green",
-        "named_stacks": [],
-    }
-    hand, _conf_parts, _diagnostics = _assemble_hand(table_result, columns)
-    assert hand is not None, "hand must be assembled"
-    flop_actions = hand["streets"][0]["actions"]
-    # The opponent's flop bet must be present and tagged with the same
-    # canonical position the preflop string uses.
-    opp_actions = [a for a in flop_actions if a.get("position") != "BB"]
-    assert len(opp_actions) == 2, "h3scar's flop bet AND fold must both survive reconciliation"
-    for a in opp_actions:
-        assert a["position"] != "LJ", f"flop opponent position must not stay LJ: got {a['position']}"
-    # Preflop_actions string places the raiser at index 2 → HJ for 7-max
-    # (pos_order [UTG, LJ, HJ, CO, BTN, SB, BB]). Reconciliation must
-    # propagate that exact position to the flop entries.
-    assert opp_actions[0]["position"] == "HJ", "h3scar's flop position must match preflop reassignment"
-
-
-def test_postflop_repeated_named_bb_stays_bb_after_folded_btn():
-    """n8_parser: a named BB who checks then raises must remain BB even
-    after another opponent folds on the same street.
-
-    Regression for H2896 flop: BB checked, HJ bet, BTN folded, then the
-    same named BB raised. Because BB badges are normally treated as noisy
-    defaults, the raise was inferred from rotating opponent order and
-    incorrectly assigned to the already-folded BTN.
-    """
-    from ocr.n8_parser import _build_streets
-
-    streets = _build_streets(
-        [{"name": "Flop", "entries": [
-            {"type": "opponent", "position": "BB", "action": "Check",
-             "size": None, "player_name": "HiagoS"},
-            {"type": "hero", "position": "BB", "action": "Bet",
-             "size": 2.4},
-            {"type": "opponent", "position": "BTN", "action": "Fold",
-             "size": None, "player_name": "rudevirus"},
-            {"type": "opponent", "position": "BB", "action": "Raise",
-             "size": 6.5, "player_name": "Hiagos"},
-            {"type": "hero", "position": "BB", "action": "Call",
-             "size": 4.1},
-        ]}],
-        ["8c", "4s", "3c"],
-        ["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        hero_position="HJ",
-        active_positions=["HJ", "BTN", "BB"],
-    )
-
-    actions = streets[0]["actions"]
-    assert actions[2]["position"] == "BTN", "BTN fold preserved"
-    assert actions[3]["position"] == "BB", "same named checker's raise must not move to folded BTN"
-    assert actions[3]["action"] == "R6.5"
-
-
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("hero_acted", [True, False])
-def test_h2755_facing_donk_survives_analysis(monkeypatch, hero_acted):
-    import analyze_hand
-    from spot_categorizer import categorize_spot
-
-    monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {"next_actions": {"available_actions": []}})
-    monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: None)
-    lead = {"position": "SB", "action": "R4.8", "size": 4.8}
-    actions = [lead, {"position": "LJ", "action": "C"}] if hero_acted else [lead]
-    hand = {
-        "players_at_table": 7, "hero_position": "LJ", "hero_hand": "KsKd",
-        "effective_bb": 40, "preflop_actions": "F-R2.2-F-F-F-C-F",
-        "streets": [{"board": "JsAsQh", "actions": actions}],
-    }
-    result = analyze_hand.analyze_hand_full(hand)
-    flop, = (s for s in result["hero_spots"] if s["street"] == "flop")
-    prior = flop["street_actions_before_hero"]
-    assert prior == [lead]
-    assert categorize_spot(hand, "flop", street_actions_before_hero=prior) == ("facing_probe", "wet")
-    assert categorize_spot(hand, "flop", street_actions_before_hero=[])[0] == "cbet_ip"
+        send.assert_not_called()
 
 
 @pytest.mark.integration
@@ -1572,15 +264,15 @@ def test_scheduled_jobs_days_and_times(monkeypatch):
     from zoneinfo import ZoneInfo
 
     from telegram.ext import JobQueue
-    from src import main_gemini
+    from src import main
 
     monkeypatch.delenv("SUPABASE_CONN", raising=False)
     monkeypatch.setenv("OCR_ENABLED", "false")
-    monkeypatch.setattr(main_gemini, "db", SimpleNamespace(pool=object()))
+    monkeypatch.setattr(main, "db", SimpleNamespace(pool=object()))
     queue = JobQueue()
     monkeypatch.setenv("ADMIN_CHAT_ID", "42")
     bot = AsyncMock()
-    asyncio.run(main_gemini.post_init(SimpleNamespace(job_queue=queue, bot=bot)))
+    asyncio.run(main.post_init(SimpleNamespace(job_queue=queue, bot=bot)))
     public, owner = bot.set_my_commands.await_args_list
     assert "lives" not in {cmd.command for cmd in public.args[0]}
     assert "lives" in {cmd.command for cmd in owner.args[0]}
@@ -1591,8 +283,8 @@ def test_scheduled_jobs_days_and_times(monkeypatch):
     daily = {j.name: j for j in queue.jobs() if j.name != "ingest_request_poller"}
     assert set(daily) == {"daily_ledger_ingest", "weekly_scorecard"}
     for name, callback, day, hour, interval in [
-        ("daily_ledger_ingest", main_gemini._daily_ledger_ingest_job, 14, 5, 1),
-        ("weekly_scorecard", main_gemini._weekly_scorecard_job, 17, 21, 7),
+        ("daily_ledger_ingest", main._daily_ledger_ingest_job, 14, 5, 1),
+        ("weekly_scorecard", main._weekly_scorecard_job, 17, 21, 7),
     ]:
         job = daily[name]
         assert job.callback is callback
@@ -1604,41 +296,29 @@ def test_scheduled_jobs_days_and_times(monkeypatch):
             first = following
 
 
-def test_normalize_terms_deterministic():
-    """Output-terminology safety net (_normalize_terms): the zero-false-
-    positive corrections must apply with correct ordering, be idempotent,
-    and must NOT touch ambiguous terms left to the prompt (看牌面, English
-    river/range/equity)."""
-    from gemini_session import _normalize_terms as n
+@pytest.mark.parametrize("raw,expected", [
+    ("這手要彩池控制", "這手要控制底池"),
+    ("建議控制彩池", "建議控制底池"),
+    ("彩池 12bb", "底池 12bb"),
+    ("池底 12bb", "底池 12bb"),
+    ("這是純唬牌", "這是純詐唬"),
+    ("用 c-bet 施壓", "用 cbet 施壓"),
+    ("C-Bet 30%", "cbet 30%"),
+    ("牌面 Ad♠️8h♥️2c☘️，手牌 Jh♥️Ts♠️", "牌面 A🔷8♥️2☘️，手牌 J♥️T♠️"),
+    ("彩池控制讓對手唬牌 c-bet", "控制底池讓對手詐唬 cbet"),
+])
+def test_normalization_preserves_suit_codes_and_is_idempotent(raw, expected):
+    from coach_prompts import _normalize_terms
 
-    # core corrections
-    assert n("這手要彩池控制") == "這手要控制底池"
-    assert n("建議控制彩池") == "建議控制底池"
-    assert n("彩池 12bb") == "底池 12bb"
-    assert n("池底 12bb") == "底池 12bb"
-    assert n("這是純唬牌") == "這是純詐唬"
-    assert n("用 c-bet 施壓") == "用 cbet 施壓"
-    assert n("C-Bet 30%") == "cbet 30%"
-    assert n("牌面 Ad♠️8h♥️2c☘️，手牌 Jh♥️Ts♠️") == "牌面 A🔷8♥️2☘️，手牌 J♥️T♠️", (
-        "text suit codes followed by an emoji must collapse to the coded suit"
-    )
+    assert _normalize_terms(raw) == _normalize_terms(expected) == expected
 
-    # ordering: compound forms replaced before the 彩池 substring
-    # (must not leave a 底池控制 artifact)
-    assert n("用彩池控制讓對手棄牌") == "用控制底池讓對手棄牌"
-    assert "彩池" not in n("彩池控制 彩池 控制彩池 池底"), "no 彩池 may survive"
-    assert "底池控制" not in n("彩池控制"), "compound must map to 控制底池, not 底池控制"
 
-    # idempotent — safe to apply more than once
-    once = n("彩池控制讓對手唬牌 c-bet")
-    assert n(once) == once, "normalize must be idempotent"
+def test_ambiguous_poker_terms_pass_through():
+    from coach_prompts import _normalize_terms
 
-    # zero false positives — these must pass through UNCHANGED
-    for s in ("放棄這條線", "精彩的一手", "底池 8bb", "看牌面很濕",
-              "river 很危險", "他的 range 很寬", "equity 不夠", "cbet 兩次"):
-        assert n(s) == s, f"must not alter {s!r}"
-
-    assert n("") == ""
+    for text in ("放棄這條線", "精彩的一手", "底池 8bb", "看牌面很濕",
+                 "river 很危險", "他的 range 很寬", "equity 不夠", "cbet 兩次", ""):
+        assert _normalize_terms(text) == text
 
 
 def _queue_drill_row(**over):
@@ -1661,7 +341,7 @@ def test_queue_payload_marks_manual_add():
     """A manually-added drill (added_by='manual', threshold-free) renders a
     「（手動加入）」 tag so a genuine 0.0bb non-leak spot isn't misread as a
     miscalculation; auto-detected leaks stay untagged."""
-    from telegram_bot.bot import _queue_payload
+    from telegram_bot.queue import _queue_payload
 
     manual = _queue_drill_row(id=77, added_by="manual", total_ev_loss_bb=0.0)
     auto = _queue_drill_row(id=39, added_by="auto",

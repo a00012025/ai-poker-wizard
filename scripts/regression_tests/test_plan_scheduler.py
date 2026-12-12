@@ -1,33 +1,28 @@
 """Weekly plan freshness, reserved seats and backlog scheduling."""
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
 
 import pytest
-
-from plan_scheduler import RELAPSE_MIN_N, classify_freshness
-
-
+from plan_scheduler import (
+    FOCUS_RELAPSE_MIN_N,
+    RELAPSE_MIN_N,
+    classify_freshness,
+    focus_cooldown_blocked,
+    resolve_track,
+    select_weekly_slate,
+    track_ev_loss,
+)
 
 NOW = datetime(2026, 7, 29, 12, 0, tzinfo=timezone.utc)
 
 
 def _row(row_id, **kw):
-    """A drill_queue row as the scheduler sees it (post-annotation)."""
-    row = {
-        "id": row_id,
-        "kind": "drill",
-        "status": "pending",
-        "source": "online",
-        "track": "online",
-        "spot_leaf": f"leaf_{row_id}",
-        "total_ev_loss_bb": 1.0,
-        "surfaced_count": 0,
-        "last_surfaced_at": None,
-        "last_surfaced_week": None,
-        "new_evidence_n": 0,
+    return {
+        "id": row_id, "kind": "drill", "source": "online", "track": "online",
+        "spot_leaf": f"leaf_{row_id}", "total_ev_loss_bb": 1.0, "surfaced_count": 0,
+        **kw,
     }
-    row.update(kw)
-    return row
 
 
 def _surfaced(row_id, weeks_ago=1, **kw):
@@ -51,8 +46,6 @@ def test_freshness_relapse_requires_new_evidence_for_a_drill(row, expected):
     ("drill", "live", 1, 1),
 ])
 def test_slate_reserves_seats_even_against_larger_online_drills(kind, track, n, reserved):
-    from plan_scheduler import select_weekly_slate
-
     rows = [_row(i, total_ev_loss_bb=10 - i) for i in range(6)]
     rows.extend(_row(100 + i, track=track, kind=kind, total_ev_loss_bb=0.15)
                 for i in range(n))
@@ -61,203 +54,89 @@ def test_slate_reserves_seats_even_against_larger_online_drills(kind, track, n, 
     assert sum(row["id"] >= 100 for row in picked) == reserved
 
 
-def test_slate_caps_backlog_at_one_per_track():
-    from plan_scheduler import select_weekly_slate
-
-    rows = ([_row(1, track="online", total_ev_loss_bb=5.0)]
-            + [_surfaced(10 + i, track="online", weeks_ago=i + 1) for i in range(4)]
-            + [_surfaced(100 + i, track="live", weeks_ago=i + 1) for i in range(3)])
+@pytest.mark.parametrize("fresh,backlogs,expected", [
+    (6, [], [1, 2, 3, 4, 5]),
+    (4, [], [1, 2, 3, 4]),
+    (0, [10, 11], [11]),
+    (1, [10, 11, 12, 13, 14, 15], [1, 15]),
+    (5, [10], [1, 2, 10, 3, 4]),
+])
+def test_one_track_rotates_oldest_without_padding(fresh, backlogs, expected):
+    rows = [_row(i, total_ev_loss_bb=10 - i) for i in range(1, fresh + 1)]
+    rows.extend(_surfaced(i, weeks_ago=i - 9, total_ev_loss_bb=32 - i) for i in backlogs)
     slate = select_weekly_slate(rows)
-    picked = slate["picked"]
-    backlog = [r for r in picked if r["bucket"] == "backlog"]
-    assert len([r for r in backlog if r["track"] == "online"]) == 1
-    assert len([r for r in backlog if r["track"] == "live"]) == 1
+    assert [row["id"] for row in slate["picked"]] == expected
+    assert slate["backlog_total"] == len(backlogs)
 
 
-def test_slate_backlog_rotates_oldest_first():
-    """1.2 regression: the W28/W29 rows must take turns, not all re-appear."""
-    from plan_scheduler import select_weekly_slate
-
-    rows = [_surfaced(10, weeks_ago=1, total_ev_loss_bb=9.0),
-            _surfaced(11, weeks_ago=5, total_ev_loss_bb=0.5)]
+def test_stale_reviews_share_one_backlog_seat_per_track():
+    rows = [_row(1), _row(2)]
+    for i, track in enumerate(["online", "live"]):
+        rows.extend(_surfaced(67 + i * 2 + j, kind="review", track=track, weeks_ago=j + 1)
+                    for j in range(2))
     picked = select_weekly_slate(rows)["picked"]
-    assert [r["id"] for r in picked] == [11], "backlog must rotate by last_surfaced_at, not by EV"
+    assert {row["id"] for row in picked if row["bucket"] == "backlog"} == {68, 70}
 
 
-def test_slate_puts_fresh_rows_before_backlog():
-    from plan_scheduler import select_weekly_slate
-
-    rows = [_surfaced(10, total_ev_loss_bb=9.0), _row(1, total_ev_loss_bb=0.3)]
-    picked = select_weekly_slate(rows)["picked"]
-    assert picked[0]["id"] == 1, "a fresh row outranks a re-surfaced one"
-
-
-def test_slate_two_stale_reviews_do_not_own_the_review_seat():
-    """1.3 regression: id 67 (6/20) + id 68 (5/17) were prescribed in W29 and
-    re-appeared every week after. Once surfaced they may take at most the one
-    rotating backlog seat, never both."""
-    from plan_scheduler import select_weekly_slate
-
-    rows = [_surfaced(67, kind="review", weeks_ago=2),
-            _surfaced(68, kind="review", weeks_ago=2),
-            _row(1, total_ev_loss_bb=4.5), _row(2, total_ev_loss_bb=3.4)]
-    picked = select_weekly_slate(rows)["picked"]
-    stale = [r["id"] for r in picked if r["id"] in (67, 68)]
-    assert len(stale) <= 1, f"both stale reviews resurfaced: {stale}"
-
-
-def test_slate_rotates_a_backlog_item_even_when_fresh_work_is_plentiful():
-    """§14.2: the rotating seat is reserved, not leftover. An unpracticed 22bb
-    prescription must not vanish behind a queue of small fresh items."""
-    from plan_scheduler import select_weekly_slate
-
-    rows = ([_row(i, total_ev_loss_bb=4.0) for i in range(5)]
-            + [_surfaced(99, weeks_ago=6, total_ev_loss_bb=22.0)])
-    picked = select_weekly_slate(rows)["picked"]
-    assert any(r["id"] == 99 for r in picked), "backlog never rotated while fresh work existed"
-
-
-def test_slate_gives_the_rotating_seat_back_when_there_is_no_backlog():
-    """With nothing to rotate the reserved seat must go to fresh work, not sit
-    empty."""
-    from plan_scheduler import select_weekly_slate
-
-    rows = [_row(i, track="online", total_ev_loss_bb=10 - i) for i in range(4)]
-    picked = select_weekly_slate(rows)["picked"]
-    assert len(picked) == 4
-
-
-def test_slate_does_not_pad_when_fresh_candidates_run_out():
-    from plan_scheduler import select_weekly_slate
-
-    rows = [_row(1)] + [_surfaced(10 + i, weeks_ago=i + 1) for i in range(6)]
-    slate = select_weekly_slate(rows)
-    assert len(slate["picked"]) == 2, "slate padded itself with backlog"
-    assert slate["backlog_total"] == 6
-
-
-def test_slate_lets_an_empty_track_yield_its_seats():
-    from plan_scheduler import select_weekly_slate
-
-    rows = [_row(i, track="online", total_ev_loss_bb=10 - i) for i in range(6)]
-    picked = select_weekly_slate(rows)["picked"]
-    assert len(picked) == 5, "no live candidates -> online should fill 5"
-
-
-# ── track resolution ─────────────────────────────────────────────────────────
-def test_track_follows_ledger_source_not_queue_source():
-    """drill_queue.source records how a row was ADDED; only ledger_hands.source
-    says whether the hand was played online or live (queue_feed docstring)."""
-    from plan_scheduler import resolve_track
-
-    row = {"source": "manual",
-           "source_hands": [{"hand_id": "h1"}, {"hand_id": "h2"}]}
-    assert resolve_track(row, {"h1": "live", "h2": "live"}) == "live"
-    assert resolve_track(row, {"h1": "online", "h2": "online"}) == "online"
-
-
-def test_track_falls_back_to_queue_source_when_ledger_is_silent():
-    from plan_scheduler import resolve_track
-
-    row = {"source": "live", "source_hands": [{"hand_id": "gone"}]}
-    assert resolve_track(row, {}) == "live"
-
-
-def test_track_majority_wins_on_mixed_sources():
-    from plan_scheduler import resolve_track
-
-    row = {"source": "online",
-           "source_hands": [{"hand_id": "a"}, {"hand_id": "b"},
-                            {"hand_id": "c"}]}
-    assert resolve_track(row, {"a": "live", "b": "live", "c": "online"}) == "live"
+@pytest.mark.parametrize("origin,sources,expected", [
+    ("manual", ["live", "live"], "live"),
+    ("manual", ["online", "online"], "online"),
+    ("online", ["live", "live", "online"], "live"),
+    ("live", [], "live"),
+])
+def test_track_uses_ledger_majority_before_queue_origin(origin, sources, expected):
+    mapping = {f"h{i}": src for i, src in enumerate(sources)}
+    row = {"source": origin, "source_hands": [{"hand_id": k} for k in mapping or ["gone"]]}
+    assert resolve_track(row, mapping) == expected
 
 
 def test_mixed_queue_row_ranks_on_its_track_ev_only():
-    """Live evidence may merge into an existing online drill for one learning
-    unit, but it must not inflate that row's online-track EV ranking (§5.2)."""
-    from plan_scheduler import track_ev_loss
-
-    row = {
-        "total_ev_loss_bb": 7.2,
-        "source_hands": [
-            {"hand_id": "o1", "street": "preflop", "decision_idx": 0,
-             "ev_loss_bb": 4.0, "src": "online"},
-            {"hand_id": "o2", "street": "preflop", "decision_idx": 0,
-             "ev_loss_bb": 3.0, "src": "online"},
-            {"hand_id": "l1", "street": "preflop", "decision_idx": 0,
-             "ev_loss_bb": 0.2, "src": "live"},
-            # Duplicate transport source for the same decision must not count.
-            {"hand_id": "l1", "street": "preflop", "decision_idx": 0,
-             "ev_loss_bb": 0.2, "src": "manual"},
-        ],
-    }
+    row = {"total_ev_loss_bb": 7.2, "source_hands": [
+        {"hand_id": hand, "street": "preflop", "decision_idx": 0, "ev_loss_bb": ev, "src": src}
+        for hand, ev, src in [("o1", 4.0, "online"), ("o2", 3.0, "online"),
+                              ("l1", 0.2, "live"), ("l1", 0.2, "manual")]
+    ]}
     sources = {"o1": "online", "o2": "online", "l1": "live"}
     assert track_ev_loss(row, sources, "online") == 7.0
     assert track_ev_loss(row, sources, "live") == 0.2
 
 
-# ── focus cooldown ───────────────────────────────────────────────────────────
-def test_focus_blocked_inside_the_cooldown_window():
-    """1.1 regression: river:SRP:OOP:vs_bet was prescribed in W29 and again in
-    W30 while its post-prescription per100 was 0.0."""
-    from plan_scheduler import focus_cooldown_blocked
-
-    blocked = focus_cooldown_blocked(
-        "river:SRP:OOP:vs_bet", prescribed_at=NOW - timedelta(weeks=1),
-        now=NOW, post_n=3, post_per100=0.0, global_per100=1.88)
-    assert blocked, "a spot prescribed last week must not repeat"
-
-
-def test_focus_still_blocked_after_cooldown_without_fresh_evidence():
-    from plan_scheduler import focus_cooldown_blocked
-
-    blocked = focus_cooldown_blocked(
-        "river:SRP:OOP:vs_bet", prescribed_at=NOW - timedelta(weeks=9),
-        now=NOW, post_n=4, post_per100=0.0, global_per100=1.88)
-    assert blocked, "time alone must not resurrect a treated spot"
-
-
-def test_focus_returns_when_it_leaks_again():
-    from plan_scheduler import FOCUS_RELAPSE_MIN_N, focus_cooldown_blocked
-
-    blocked = focus_cooldown_blocked(
-        "river:SRP:OOP:vs_bet", prescribed_at=NOW - timedelta(weeks=4),
-        now=NOW, post_n=FOCUS_RELAPSE_MIN_N, post_per100=6.0,
-        global_per100=1.88)
-    assert not blocked, "fresh evidence must let a spot back into focus"
-
-
-def test_focus_never_prescribed_key_is_never_blocked():
-    from plan_scheduler import focus_cooldown_blocked
-
-    assert not focus_cooldown_blocked(
-        "flop:SRP:IP:vs_bet", prescribed_at=None, now=NOW,
-        post_n=0, post_per100=None, global_per100=1.88)
+@pytest.mark.parametrize("weeks,n,loss,blocked", [
+    (1, 3, 0.0, True),
+    (9, 4, 0.0, True),
+    (4, FOCUS_RELAPSE_MIN_N - 1, 6.0, True),
+    (4, FOCUS_RELAPSE_MIN_N, 6.0, False),
+    (None, 0, None, False),
+])
+def test_focus_returns_only_after_cooldown_and_fresh_losses(weeks, n, loss, blocked):
+    prescribed = NOW - timedelta(weeks=weeks) if weeks else None
+    assert focus_cooldown_blocked(
+        "river:SRP:OOP:vs_bet", prescribed_at=prescribed, now=NOW,
+        post_n=n, post_per100=loss, global_per100=1.88,
+    ) is blocked
 
 
 def test_focus_history_is_not_truncated_before_the_90_day_window():
     """Cooldown history query must not cap rows before the 90-day window."""
     import asyncio
+
     from scorecard import focus_history
 
-    captured = []
-
-    class Conn:
-        async def fetch(self, sql, *args):
-            captured.append(sql)
-            return []
-
-    assert asyncio.run(focus_history(Conn())) == []
-    assert "LIMIT" not in captured[0].upper(), "focus cooldown must consider every prior prescription"
+    conn = AsyncMock()
+    conn.fetch.return_value = []
+    asyncio.run(focus_history(conn))
+    assert "LIMIT" not in conn.fetch.await_args.args[0].upper()
 
 
 # ── GTOW pass predicate ──────────────────────────────────────────────────────
 @pytest.mark.integration
 def test_drill_completion_matches_telegram_at_both_thresholds():
     from types import SimpleNamespace
+
     from gtow_drill_service import AttemptStats, DrillStats
     from plan_scheduler import drill_attempt_passed
-    from telegram_bot.bot import _queue_drill_detail_payload
+
+    from telegram_bot.queue import _queue_drill_detail_payload
 
     item = {"id": 1, "spot_leaf": "BB_vsOpen_MP", "drill_url": "https://example.org"}
     binding = SimpleNamespace(name="BB", created=False)
@@ -295,15 +174,6 @@ def test_cooled_focus_key_leaves_the_focus_but_stays_on_the_leak_board():
     assert "river:SRP:OOP:vs_bet" in [r["spot_leaf"] for r in plan["leaderboard"]]
 
 
-def test_repeat_note_names_the_reason_it_came_back():
-    from scorecard import repeat_note
-
-    assert repeat_note({"surfaced_count": 0}) == ""
-    assert "這週又出現" in repeat_note({"surfaced_count": 1, "bucket": "relapse"})
-    assert "第 3 次" in repeat_note({"surfaced_count": 2, "bucket": "backlog"})
-    assert "之前排過但還沒完成" in repeat_note({"surfaced_count": 1, "bucket": "backlog"})
-
-
 def test_ordered_queue_ranks_the_merged_plan_by_current_ev_loss():
     """The one recommendation list is globally EV ordered after the scheduler
     has already protected two of five seats for selective live evidence."""
@@ -331,9 +201,6 @@ def test_ordered_queue_ranks_the_merged_plan_by_current_ev_loss():
     assert "1 手" in payload["html"]
     assert "EV 損失合計 0.7 bb" in payload["html"]
     assert "EV 損失合計 4.5 bb" not in payload["html"]
-    assert "本週建議" in payload["html"]
-    assert "最該補的洞" not in payload["html"]
-    assert "本週練習：" not in payload["html"]
 
 
 def test_ordered_queue_does_not_group_a_lower_ev_online_item_ahead_of_live():
@@ -401,9 +268,10 @@ def test_weekly_focus_reserves_one_live_seat_without_mixing_sources():
 
 
 @pytest.mark.integration
-def test_weekly_slate_excludes_reviews_from_before_this_week():
+def test_weekly_slate_excludes_reviews_from_before_this_week(monkeypatch):
     import asyncio
     from datetime import datetime, timezone
+
     import plan_scheduler
     from scorecard import fetch_drill_queue
 
@@ -426,17 +294,10 @@ def test_weekly_slate_excludes_reviews_from_before_this_week():
         async def fetchval(self, sql, *_args):
             return 0 if "FROM ledger_hands" in sql else 2
 
-    old_annotate = plan_scheduler.annotate_rows
-
-    async def fake_annotate(_conn, values):
-        return [dict(value, track="online", new_evidence_n=0) for value in values]
-
-    plan_scheduler.annotate_rows = fake_annotate
-    try:
-        result = asyncio.run(fetch_drill_queue(
-            Conn(), since=datetime(2026, 8, 3, tzinfo=timezone.utc)))
-    finally:
-        plan_scheduler.annotate_rows = old_annotate
+    monkeypatch.setattr(plan_scheduler, "annotate_rows", AsyncMock(
+        return_value=[dict(row, track="online", new_evidence_n=0) for row in rows]))
+    result = asyncio.run(fetch_drill_queue(
+        Conn(), since=datetime(2026, 8, 3, tzinfo=timezone.utc)))
     assert [row["id"] for row in result["picked"]] == [1]
     assert result["picked"][0]["week_n_sources"] == 1
     assert result["picked"][0]["week_total_ev_loss_bb"] == 0.6

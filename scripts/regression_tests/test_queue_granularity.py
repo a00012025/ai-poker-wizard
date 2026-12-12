@@ -1,3 +1,4 @@
+import queue_sources
 import asyncio
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def test_vs_raise_call_leaf_keeps_opener_category():
 
 
 def test_restricted_drill_only_keeps_sources_from_its_stack_band():
-    from queue_feed import source_entries_for_depth_scope
+    from queue_sources import source_entries_for_depth_scope
 
     entries = [
         {"hand_id": "short-1", "eff_stack": "short", "ev_loss_bb": 2.0},
@@ -34,7 +35,8 @@ def test_restricted_drill_only_keeps_sources_from_its_stack_band():
 
 @pytest.mark.integration
 def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
-    from queue_feed import QueueGranularityError, enqueue_one
+    from queue_sources import QueueGranularityError
+    from queue_feed import enqueue_one
 
     decisions = {
         "ep-short": {
@@ -87,7 +89,8 @@ def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
             **base, "source_hands": [source("ep-short"), source("ep-medium")],
         }))
 
-    from queue_feed import depths_for_scope, queue_drill_url_from_sources
+    from queue_sources import depths_for_scope
+    from queue_feed import queue_drill_url_from_sources
 
     with pytest.raises(QueueGranularityError, match="short"):
         asyncio.run(queue_drill_url_from_sources(
@@ -361,3 +364,24 @@ def test_queue_audit_accepts_new_scope_and_rejects_actual_unrelated_scope():
                                                [migrated, unrelated])
     assert groups == {(leaf, 'short'): [migrated]}
     assert rejected == [unrelated[0]]
+
+
+@pytest.mark.parametrize("runtime", [False, True])
+@pytest.mark.integration
+def test_queue_urls_reject_mixed_action_lines_before_solver(monkeypatch, runtime):
+    from unittest.mock import AsyncMock, Mock
+    import queue_feed as queue
+
+    conn = AsyncMock()
+    conn.fetchrow.side_effect = [
+        {"spot_leaf": "BB_vsOpen_EP", "street": "preflop"},
+        {"spot_leaf": "BB_vsOpen_MP", "street": "preflop"},
+    ]
+    entries = [{"hand_id": hand, "street": "preflop", "decision_idx": 0}
+               for hand in ("h1", "h2")]
+    solver = Mock(return_value="https://example.com")
+    monkeypatch.setattr(queue, "queue_drill_url_for_decisions", solver)
+    build = queue.queue_drill_urls_from_sources if runtime else queue.queue_drill_url_from_sources
+    with pytest.raises(queue_sources.QueueGranularityError, match="spot_leaf"):
+        asyncio.run(build(conn, entries))
+    solver.assert_not_called()

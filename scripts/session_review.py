@@ -15,6 +15,7 @@ North Star §7 不變量 11（回饋延遲預算：session 復盤「能過夜不
 """
 from __future__ import annotations
 
+import queue_sources
 import argparse
 import asyncio
 import json
@@ -26,7 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 import queue_feed as qf  # noqa: E402  (reuse URL/label/enqueue helpers + _HONEST)
 from action_bias import bias_suffix  # noqa: E402
-from queue_feed import TPE, LOSSY_MIN_BB, pretty_hand  # noqa: E402
+from action_bias import LOSSY_MIN_BB
+from queue_feed import TPE  # noqa: E402
 from scorecard import spot_desc_zh  # noqa: E402
 from card_display import cards_to_emoji  # noqa: E402
 
@@ -189,13 +191,13 @@ async def _spot_items(conn, session_id: int,
     out = []
     for r in rows:
         row = dict(r)
-        entries = qf._as_list(row["source_hands"])
+        entries = queue_sources.json_list(row["source_hands"])
         bias = qf.dominant_action_bias(entries)
         # Broad preflop shortcuts can span all depths. Exact/custom Trainer
         # spots are grouped by stack band in SQL so their evidence matches the
         # representative source URL.
         url = await qf.queue_drill_url_from_sources(
-            conn, entries, depths=qf.depths_for_scope(row["prescription_scope"]),
+            conn, entries, depths=queue_sources.depths_for_scope(row["prescription_scope"]),
             solver_user_id=user_id)
         desc = drill_desc(row, bias)
         if await _entries_are_all_real_hu(conn, entries):
@@ -224,8 +226,8 @@ async def _decision_items(conn, session_id: int,
     out = []
     for r in rows:
         row = dict(r)
-        entries = qf._as_list(row["source_hands"])
-        hand_urls = qf.gtow_analyze_hands_urls([row["ref_hand_id"]])
+        entries = queue_sources.json_list(row["source_hands"])
+        hand_urls = queue_sources.gtow_analyze_hands_urls([row["ref_hand_id"]])
         exact_url = hand_urls[0][0] if hand_urls else None
         action_ctx = decision_action_context(row)
         is_real_hu = bool(action_ctx.get("is_real_hu"))
@@ -240,7 +242,7 @@ async def _decision_items(conn, session_id: int,
             )
         out.append({
             "ref_hand_id": row["ref_hand_id"],
-            "combo": pretty_hand(row.get("hero_hand")),
+            "combo": cards_to_emoji(row.get("hero_hand")),
             "position": row.get("hero_pos"),
             "depth": qf._decision_effective_depth(row),
             "boards": row.get("boards") or "",

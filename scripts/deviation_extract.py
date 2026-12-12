@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deviation capture for the live coaching flow (fire-and-forget after
-each analysis). Extracted from src/gemini_session.py (god-file split).
+each analysis). Extracted from src/poker_session.py (god-file split).
 This is also the module where honesty fields (is_icm / validation /
 multiway notes) get threaded into deviations rows in a later phase."""
 from __future__ import annotations
@@ -25,7 +25,7 @@ async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
             map_spot_to_gtow,
             _identify_preflop_aggressor,
         )
-        from gto_formatter import combo_index_for_hand, _COMBO_INDEX, _get_board_cards, _combo_to_hand_name
+        from gto_formatter import combo_index_for_hand
         from hh_deviation_check import (
             _get_action_evs_preflop,
             _get_action_evs_postflop,

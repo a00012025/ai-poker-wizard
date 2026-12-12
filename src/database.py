@@ -379,7 +379,7 @@ class Database:
         api_calls: int = 1,
         latency_ms: int | None = None,
     ):
-        """Log Gemini API token usage for cost tracking."""
+        """Log LLM API token usage for cost tracking."""
         async with self.pool.acquire() as conn:
             await conn.execute(
                 """
@@ -508,7 +508,7 @@ class Database:
         """Return the most recently analyzed hand for a chat.
 
         Used to rehydrate the in-memory follow-up context after a bot
-        restart/deploy (which wipes ``GeminiSessionManager.hand_contexts``)
+        restart/deploy (which wipes ``PokerSession.hand_contexts``)
         so follow-up questions about "the last hand" still resolve.
 
         Returns ``{"hand": <parsed dict>, "hand_id": <str>}`` (expected_json
@@ -571,13 +571,13 @@ class Database:
         self,
         chat_id: int,
         ocr_hand: dict,
-        gemini_hand: dict,
+        vision_hand: dict,
         ocr_conf: float,
         diff: dict,
     ):
         """Insert one row into classifier_disagreement_log.
 
-        These rows feed the future relabel audit: where OCR and Gemini both
+        These rows feed the future relabel audit: where OCR and OpenAI both
         looked at the same screenshot and gave different card reads, one of
         them is wrong and the snapshot is a candidate for human review +
         expected_json override.
@@ -591,7 +591,7 @@ class Database:
                 """,
                 chat_id,
                 json.dumps(ocr_hand, ensure_ascii=False),
-                json.dumps(gemini_hand, ensure_ascii=False),
+                json.dumps(vision_hand, ensure_ascii=False),
                 float(ocr_conf),
                 json.dumps(diff, ensure_ascii=False),
             )

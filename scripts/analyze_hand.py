@@ -22,51 +22,38 @@ Output: Natural language analysis for each street.
 """
 import argparse
 import json
-import os
-import re
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
+from itertools import product
 
 from gto_api import (
     get_spot_solution, get_next_actions,
     find_closest_action, find_closest_nonallin_preflop_action,
-    find_closest_action_postflop, find_closest_nonallin_postflop_action,
+    find_closest_action_postflop,
     find_unique_nonallin_raise, nearest_depth,
     nearest_cash_depth,
 )
 from gto_formatter import (
-    format_full_spot,
-    format_ev_comparison,
-    ev_loss_detail,
-    format_ev_magnitude,
-    normalize_hand_name,
-    combo_index_for_hand,
-    _combo_idx_in_player_range, _compact_frequencies, _player_info,
+    normalize_hand_name, combo_index_for_hand, _combo_idx_in_player_range, _player_info,
 )
+from hand_betting import (
+    _compute_preflop_pot, _solver_action_pot_pct, resolve_postflop_raise,
+)
+from hand_depth import (
+    EffectiveStackUnknownError, _build_hero_spot_depths, _preflop_allin_effective_bb,
+    _postflop_allin_effective_bb, _resolve_missing_effective_bb, resolve_icm_stacks,
+)
+from hand_input import (
+    _get_position_order, _map_9max_mtt_to_solver_tree, _normalize_positions,
+    _canonicalize_hand_board_cards,
+)
+from hand_multiway import (
+    MULTIWAY_REAL_STRUCTURE_MARKER, _reconcile_preflop_with_streets,
+    _simplify_multiway, heads_up_streets,
+)
+from hand_report import format_analysis
 from card_display import cards_to_emoji
 
-from position_constants import POSITION_ORDER, POSITION_ORDERS
-
-
-class EffectiveStackUnknownError(ValueError):
-    """Raised when a post-flop hand has no trustworthy solver depth."""
-
-# ── Multiway SPR-depth tuning (real-structure simplification) ──
-# When a multiway pot collapses to a HU node, the dropped cold-callers' dead
-# money makes the solver's pot smaller than reality, so its flop SPR runs too
-# deep. We compress the effective stack by the pot ratio to match SPR, but:
-#   - never below FLOOR bb of adjusted depth (shallower → preflop turns
-#     jam/fold, distorting the range that reaches the flop more than the SPR
-#     error it would fix), and
-#   - never more than MAX_REDUCTION of the real stack (ratio clamp).
-# Both are env-overridable for tuning without a code change.
-MULTIWAY_SPR_DEPTH_FLOOR = float(os.getenv("MULTIWAY_SPR_DEPTH_FLOOR", "20"))
-MULTIWAY_SPR_MAX_REDUCTION = float(os.getenv("MULTIWAY_SPR_MAX_REDUCTION", "0.75"))
-# Marker embedded in the multiway note when the *real betting structure* HU
-# branch is used (hero keeps its true role). Distinguishes it from the recast
-# fallback (hero recast as opener). The preflop real-node override only applies
-# to the real-structure branch, where preflop and postflop stay consistent.
-MULTIWAY_REAL_STRUCTURE_MARKER = "保留真實下注結構"
 
 def _is_preflop_allin_code(code: str) -> bool:
     return code == "RAI" or code.startswith("AI")
@@ -104,29 +91,6 @@ def _preflop_omitted_response_prefix(
     if active[cont_idx] != hero_idx:
         return None
     return "-".join(prefix_parts)
-
-
-def _hero_hand_for_solver_detail(
-    hero_hand: str,
-    hero_hand_raw: str,
-    street: str,
-    hero_combo_idx: int | None,
-) -> str:
-    """Return the hand token to show in detailed solver text.
-
-    Preflop solver data is keyed by the 169 hand classes (ATo, AKs, etc.),
-    but postflop strategy/EV rows are combo-specific.  The compact summary
-    already uses the exact 1326-combo row; the full text fed to the coaching
-    LLM must do the same so it does not mix aggregate ATo frequencies with an
-    exact-combo verdict like AdTh.
-    """
-    if (
-        street != "preflop"
-        and hero_combo_idx is not None
-        and len(hero_hand_raw or "") == 4
-    ):
-        return hero_hand_raw
-    return hero_hand
 
 
 def _run_with_gto_token(
@@ -175,194 +139,43 @@ CASH_GAMETYPES = {
 }
 
 
-def _get_position_order(num_players: int = 8) -> list[str]:
-    """Get position order for given table size."""
-    return POSITION_ORDERS.get(num_players, POSITION_ORDER)
-
-
-def _map_9max_mtt_to_solver_tree(hand: dict, streets: list) -> tuple[dict, list, dict | None]:
-    """Map a safely representable physical 9-max hand onto MTTGeneral's 8-max tree.
-
-    GTOW uses the same mapping in Analyze/deep-links: only a leading physical
-    UTG fold may be removed; UTG+1/UTG+2 then become solver UTG/UTG+1.  A
-    voluntary UTG action is left untouched so the caller fails loudly instead
-    of silently changing the spot.
-    """
-    players = int(hand.get("players_at_table") or hand.get("num_players") or 0)
-    if players != 9 or hand.get("gametype", "MTTGeneral") != "MTTGeneral":
-        return hand, streets, None
-    from gtow_action_resolver import _pad_preflop_to_mtt_tree
-    physical_hero = hand.get("hero_position", "")
-    raw_preflop = hand.get("preflop_actions", "")
-    try:
-        mapped_pf, mapped_hero, _ = _pad_preflop_to_mtt_tree(
-            raw_preflop, 9, physical_hero)
-    except ValueError:
-        return hand, streets, None
-
-    pos_map = {"UTG+1": "UTG", "UTG+2": "UTG+1"}
-    mapped_streets = []
-    for street in streets:
-        mapped_streets.append({
-            **street,
-            "actions": [
-                {**action, "position": pos_map.get(action.get("position"), action.get("position"))}
-                for action in street.get("actions", [])
-            ],
-        })
-    mapped = dict(hand)
-    mapped["preflop_actions"] = mapped_pf
-    mapped["hero_position"] = mapped_hero
-    mapped["players_at_table"] = 8
-    mapped["num_players"] = 8
-    if "streets" in mapped:
-        mapped["streets"] = mapped_streets
-    if "postflop_actions" in mapped:
-        mapped["postflop_actions"] = mapped_streets
-    if len(mapped.get("player_stacks") or []) == 9:
-        mapped["player_stacks"] = list(mapped["player_stacks"])[1:]
-    meta = {
-        "physical_hero": physical_hero,
-        "solver_hero": mapped_hero,
-        "raw_preflop": raw_preflop,
-        "raw_players": 9,
-    }
-    return mapped, mapped_streets, meta
-
-
-# Position alias mapping: common poker client names → GTO Wizard names
-# MP (Middle Position) maps to LJ in most table sizes
-POSITION_ALIASES = {
-    "MP": "LJ",
-    "MP1": "LJ",
-    "MP2": "HJ",
-    "EP": "UTG",
-    "EP1": "UTG",
-    "EP2": "UTG+1",
-}
-
-
-def _normalize_positions(hand: dict) -> dict:
-    """Normalize position aliases (MP, EP, etc.) to GTO Wizard names."""
-    aliases = POSITION_ALIASES
-    hero_pos = hand.get("hero_position", "")
-    if hero_pos in aliases:
-        hand = dict(hand)
-        hand["hero_position"] = aliases[hero_pos]
-    # Normalize positions in street actions
-    streets = hand.get("streets") or hand.get("postflop_actions", [])
-    needs_fix = any(
-        a.get("position") in aliases
-        for st in streets
-        for a in st.get("actions", [])
-    )
-    if needs_fix:
-        hand = dict(hand)
-        new_streets = []
-        for st in streets:
-            new_actions = []
-            for a in st.get("actions", []):
-                if a.get("position") in aliases:
-                    a = dict(a, position=aliases[a["position"]])
-                new_actions.append(a)
-            new_streets.append(dict(st, actions=new_actions))
-        if "streets" in hand:
-            hand["streets"] = new_streets
-        else:
-            hand["postflop_actions"] = new_streets
-    return hand
-
-
 def _normalize_preflop_actions(preflop_actions: str, gametype: str, depth: float, stacks: str = "") -> str:
-    """Validate and correct preflop action codes against the solver.
-
-    LLM may output R2 but solver expects R2.1. Walk through each action,
-    and for raises, discover the correct code via next-actions API.
-    """
+    """Resolve only raises, shoves and the possible closing BB check."""
     parts = preflop_actions.split("-")
-    corrected = []
     for i, code in enumerate(parts):
-        if code == "F":
-            corrected.append(code)
-        elif code == "C":
-            # BB checking option after SB limp requires "X", not "C".
-            # Only check the LAST "C" in the sequence (BB's position) to avoid
-            # unnecessary API calls — earlier C's are always genuine calls.
-            is_last_c = all(p != "C" for p in parts[i + 1:])
-            if is_last_c and i > 0:
-                actions_so_far = "-".join(corrected) if corrected else ""
-                try:
-                    resp = get_next_actions(
-                        gametype=gametype, depth=depth, stacks=stacks,
-                        preflop_actions=actions_so_far,
-                    )
-                    avail = resp["next_actions"]["available_actions"]
-                    avail_codes = {a["action"]["code"] for a in avail} if avail else set()
-                    if "X" in avail_codes and "C" not in avail_codes:
-                        corrected.append("X")
-                    else:
-                        corrected.append("C")
-                except Exception:
-                    corrected.append(code)
-            else:
-                corrected.append("C")
-        elif code == "AI" or code.startswith("AI"):
-            # AI = all-in (no size), AI10 = all-in for 10bb (treat as raise)
-            actions_so_far = "-".join(corrected) if corrected else ""
-            try:
-                resp = get_next_actions(
-                    gametype=gametype, depth=depth, stacks=stacks,
-                    preflop_actions=actions_so_far,
-                )
-                avail = resp["next_actions"]["available_actions"]
-                if not avail:
-                    # No solver data (e.g. multiway) — use RAI for all-in
-                    corrected.append("RAI")
+        closing_call = code == "C" and i > 0 and "C" not in parts[i + 1:]
+        if not closing_call and not code.startswith(("AI", "R")):
+            continue
+        try:
+            response = get_next_actions(
+                gametype=gametype, depth=depth, stacks=stacks,
+                preflop_actions="-".join(parts[:i]),
+            )
+            options = response["next_actions"]["available_actions"] or []
+            if closing_call:
+                codes = {row["action"]["code"] for row in options}
+                if "X" in codes and "C" not in codes:
+                    parts[i] = "X"
+            elif code.startswith("AI"):
+                if not options:
+                    parts[i] = "RAI"
                 elif code == "AI":
-                    allin_code = next(
-                        (a["action"]["code"] for a in avail if a["action"].get("allin")),
+                    parts[i] = next(
+                        (row["action"]["code"] for row in options if row["action"].get("allin")),
                         code,
                     )
-                    corrected.append(allin_code)
                 else:
-                    target = float(code[2:])  # AI10 → 10.0
-                    # A sized AI remains an aggressive action. Searching every
-                    # option can map a short all-in raise to C merely because
-                    # the call amount is numerically closer (cd23771b).
-                    raise_avail = [
-                        a for a in avail
-                        if a["action"]["code"].startswith("R")
-                        or a["action"].get("allin")
-                    ]
-                    correct_code = find_closest_action(
-                        raise_avail if raise_avail else avail, target)
-                    corrected.append(correct_code)
-            except Exception:
-                corrected.append(code)
-        elif code.startswith("R"):
-            # Raise — discover correct code from solver
-            actions_so_far = "-".join(corrected) if corrected else ""
-            try:
-                resp = get_next_actions(
-                    gametype=gametype, depth=depth, stacks=stacks,
-                    preflop_actions=actions_so_far,
-                )
-                avail = resp["next_actions"]["available_actions"]
-                if not avail:
-                    corrected.append(code)
-                elif code == "R":
-                    corrected.append(
-                        find_unique_nonallin_raise(avail) or code)
-                else:
-                    target = float(code[1:])  # R2 → 2.0, R2.1 → 2.1
-                    corrected.append(
-                        find_closest_nonallin_preflop_action(avail, target)
-                        or code)
-            except Exception:
-                corrected.append(code)  # fallback to original
-        else:
-            corrected.append(code)
-    return "-".join(corrected)
+                    # A short shove must not become a call just because it is closer.
+                    raises = [row for row in options if row["action"]["code"].startswith("R")
+                              or row["action"].get("allin")]
+                    parts[i] = find_closest_action(raises or options, float(code[2:]))
+            elif options:
+                parts[i] = (find_unique_nonallin_raise(options) if code == "R" else
+                            find_closest_nonallin_preflop_action(options, float(code[1:]))) or code
+        except Exception:
+            # Preserve the input code when a node is unavailable or not numeric.
+            continue
+    return "-".join(parts)
 
 
 def _preflop_before_index(preflop_actions: str, hero_idx: int) -> str:
@@ -372,1238 +185,7 @@ def _preflop_before_index(preflop_actions: str, hero_idx: int) -> str:
     return "-".join(before) if before else ""
 
 
-def _preflop_allin_effective_bb(hand: dict, hero_position: str, position_order: list[str]) -> float | None:
-    """Infer effective stack from a preflop all-in that reopens action to hero.
-
-    OCR/parser output can preserve the all-in size (e.g. ``AI19.9``) while
-    leaving ``effective_bb`` at the hero's full stack.  For the facing-all-in
-    decision the solver depth should be the all-in stack, capped by hero's
-    stack when available.
-    """
-    parts = (hand.get("preflop_actions") or "").split("-")
-    if not parts or hero_position not in position_order:
-        return None
-    hero_idx = position_order.index(hero_position)
-    if hero_idx >= len(parts) or parts[hero_idx] in ("", "F"):
-        return None
-    hero_stack = hand.get("hero_starting_stack") or hand.get("effective_bb")
-    best: float | None = None
-    for code in parts[hero_idx + 1:]:
-        if not code.startswith("AI"):
-            continue
-        raw_size = code[2:]
-        try:
-            allin_size = float(raw_size) if raw_size else float(hero_stack or 0)
-        except (TypeError, ValueError):
-            continue
-        if allin_size <= 0:
-            continue
-        eff = min(float(hero_stack), allin_size) if hero_stack else allin_size
-        best = eff if best is None else min(best, eff)
-    return best
-
-
-def _postflop_allin_effective_bb(
-    hand: dict,
-    hero_position: str,
-    position_order: list[str] | None = None,
-) -> float | None:
-    """Infer effective stack from a POST-flop all-in that hero contests.
-
-    The pre-flop cap (:func:`_preflop_allin_effective_bb`) only inspects the
-    pre-flop line, so a shove that lands on the flop/turn/river never pulls the
-    depth down — the raw ``effective_bb`` (often the ``max_raise * 10`` fallback)
-    reaches the solver unchanged.  That solved H3660 at 80bb although hero was
-    ~35bb and all-in: in the deep tree the villain's 42.8 flop shove is a normal
-    raise, so the solver offered hero a re-jam vs flat-call and the coach read
-    hero's forced call as "you should have gone all-in".
-
-    When hero jams, calls a jam, or faces a jam on a street where hero is a live
-    participant, the hand's effective depth is bounded by hero's own stack
-    (effective ≤ hero_start by definition) and by the shover's *cumulative*
-    investment.  Post-flop action sizes are street-local: a 6.4bb river shove
-    after investing 2bb pre-flop, 1.3bb on the flop, and 2bb on the turn is an
-    11.7bb stack, not a 6.4bb stack (H3828).  Returns that bound, or ``None``
-    when no such all-in is present.  Scoped to all-in spots, so non-all-in
-    hands are untouched.
-    """
-    hero_stack = hand.get("hero_starting_stack") or hand.get("effective_bb")
-    try:
-        hero_stack = float(hero_stack) if hero_stack else None
-    except (TypeError, ValueError):
-        hero_stack = None
-    def _is_aggression(code: str | None) -> bool:
-        # A raise/bet "to" amount is a commitment total (a valid stack proxy);
-        # a Call's size is only the amount called on that street, so it must NOT
-        # bound the effective stack (H3660: hero's 20.9 flop call-for-less is not
-        # a 20.9bb stack).
-        if not code:
-            return False
-        c = code.upper()
-        return c[0] in ("R", "B") or c.startswith("AI") or c.startswith("ALL")
-
-    positions = position_order
-    if positions is None:
-        players = int(hand.get("players_at_table") or hand.get("num_players") or 0)
-        positions = _get_position_order(players) if players else POSITION_ORDER
-
-    # Replay pre-flop commitments by actor so a later street-local shove can be
-    # converted back to the shover's starting-stack investment.
-    committed: dict[str, float] = {p: 0.0 for p in positions}
-    if len(positions) >= 2:
-        committed[positions[-2]] = 0.5
-        committed[positions[-1]] = 1.0
-    tokens = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
-    if tokens:
-        from gtow_action_resolver import _replay_preflop_actors
-        actors = _replay_preflop_actors(tokens, positions)
-        current_bet = 1.0
-        for actor, code in zip(actors, tokens):
-            if code == "C":
-                committed[actor] = current_bet
-                continue
-            raw_size = None
-            if code.startswith("AI"):
-                raw_size = code[2:]
-            elif code.startswith(("R", "B")):
-                raw_size = code[1:]
-            if raw_size is None:
-                continue
-            try:
-                size = float(raw_size) if raw_size else float(
-                    hand.get("effective_bb") or hero_stack or 0)
-            except (TypeError, ValueError):
-                continue
-            if size > 0:
-                committed[actor] = size
-                current_bet = max(current_bet, size)
-
-    best: float | None = None
-    for st in hand.get("streets") or []:
-        actions = st.get("actions") or []
-        street_investments: dict[str, float] = {}
-        for a in actions:
-            try:
-                size = float(a.get("size")) if a.get("size") is not None else None
-            except (TypeError, ValueError):
-                size = None
-            if size and size > 0:
-                pos = a.get("position")
-                if pos:
-                    street_investments[pos] = max(street_investments.get(pos, 0.0), size)
-
-        # A shove only bounds hero's effective stack on a street hero actually
-        # contests — an all-in between others that hero folded to does not.
-        hero_contests = any(a.get("position") == hero_position for a in actions)
-        allin_aggressions = [
-            (idx, a)
-            for idx, a in enumerate(actions)
-            if a.get("allin") and _is_aggression(a.get("action"))
-        ]
-        if hero_contests and allin_aggressions:
-            # Hero's own stack and each all-in aggressor's total contribution
-            # independently upper-bound the effective stack.
-            candidates = [hero_stack] if hero_stack else []
-            for _, a in allin_aggressions:
-                pos = a.get("position")
-                size = street_investments.get(pos, 0.0)
-                if size > 0:
-                    candidates.append(committed.get(pos, 0.0) + size)
-
-            # A call for less than a flagged all-in wager is itself terminal:
-            # the caller has put in every chip they can, even when OCR kept the
-            # action as a plain Call and lost the separate All-In badge.  Its
-            # cumulative contribution can therefore be the tighter effective
-            # bound.  H3838: hero jams 53.2, BB calls all-in for 52.1 after
-            # investing 16.5 earlier, so BB's 68.6bb — not hero's 69.7bb — is
-            # the binding stack.  Equal-size calls only bind when explicitly
-            # tagged all-in; a covering caller may have chips behind.
-            for aggression_idx, aggression in allin_aggressions:
-                try:
-                    wager = float(aggression.get("size"))
-                except (TypeError, ValueError):
-                    continue
-                if wager <= 0:
-                    continue
-                for caller in actions[aggression_idx + 1:]:
-                    code = str(caller.get("action") or "").upper()
-                    if not (code == "C" or code.startswith("CALL")):
-                        continue
-                    try:
-                        call_size = float(caller.get("size"))
-                    except (TypeError, ValueError):
-                        continue
-                    if call_size <= 0:
-                        continue
-                    if not caller.get("allin") and call_size >= wager - 0.05:
-                        continue
-                    pos = caller.get("position")
-                    if not pos:
-                        continue
-                    # Calls are incremental amounts.  They equal the caller's
-                    # whole street contribution only when that player had not
-                    # already put chips in earlier on the street.  H3660's hero
-                    # bet 7.9 then called 20.9 more; treating 20.9 as the whole
-                    # flop investment fabricated a 21.4bb stack.  H3838's BB
-                    # only checked before calling, so 52.1 is complete.
-                    prior_sized = False
-                    for prev in actions[:aggression_idx]:
-                        if prev.get("position") != pos:
-                            continue
-                        try:
-                            prior_sized = float(prev.get("size") or 0) > 0
-                        except (TypeError, ValueError):
-                            prior_sized = False
-                        if prior_sized:
-                            break
-                    if not prior_sized:
-                        candidates.append(committed.get(pos, 0.0) + call_size)
-            candidates = [v for v in candidates if v and v > 0]
-            if candidates:
-                eff = min(candidates)
-                best = eff if best is None else min(best, eff)
-
-        for pos, size in street_investments.items():
-            committed[pos] = committed.get(pos, 0.0) + size
-    return round(best, 1) if best is not None else None
-
-
-def _resolve_missing_effective_bb(hand: dict) -> float:
-    """Resolve a missing effective stack without inventing a post-flop tree.
-
-    A terminal contested all-in is action-complete enough to reconstruct a
-    trustworthy stack from cumulative commitments.  Post-flop hands with no
-    independent starting-stack evidence then fail closed: the historical
-    ``largest preflop raise * 10`` heuristic has no relationship to the actual
-    stack and confidently queried the wrong tree for H3838.
-
-    A hand carrying ``hero_starting_stack`` retains the legacy approximation
-    as a last compatibility path.  Some shallow real lines are intentionally
-    represented in a deeper GTOW tree (H3427); removing that approximation is
-    a separate solver-modeling change, not part of this OCR abstain fix.
-    """
-    existing = hand.get("effective_bb")
-    try:
-        if existing is not None and float(existing) > 0:
-            return float(existing)
-    except (TypeError, ValueError):
-        pass
-
-    recovered = _postflop_allin_effective_bb(
-        hand,
-        hand.get("hero_position", ""),
-    )
-    if recovered is not None:
-        hand["effective_bb_source"] = "terminal_allin_recovery"
-        return recovered
-
-    hero_start = hand.get("hero_starting_stack")
-    try:
-        hero_start = float(hero_start) if hero_start is not None else None
-    except (TypeError, ValueError):
-        hero_start = None
-    if hand.get("streets") and not hero_start:
-        raise EffectiveStackUnknownError(
-            "post-flop effective stack is missing and cannot be reconstructed "
-            "from a contested terminal all-in"
-        )
-
-    parts = (hand.get("preflop_actions") or "").split("-")
-    max_raise = 0.0
-    for part in parts:
-        if not part.startswith(("R", "AI")):
-            continue
-        try:
-            max_raise = max(max_raise, float(part.lstrip("RAI")))
-        except ValueError:
-            continue
-    hand["effective_bb_source"] = (
-        "postflop_preflop_raise_fallback"
-        if hand.get("streets") else "preflop_raise_fallback"
-    )
-    return max(max_raise * 10, 20) if max_raise > 0 else 20
-
-
-def _build_hero_spot_depths(hand: dict, *, is_icm: bool, is_cash: bool,
-                            num_players: int | None = None) -> dict | None:
-    """D1 per-hero-decision-node solver depths (chip-EV only).
-
-    Maps a parsed ``hand`` to ``node_depth.resolve_preflop_nodes`` and returns
-    ::
-
-        {"nodes": [<entry>, ...],          # every hero preflop decision node
-         "open":   <entry>,                # first open node (if any)
-         "facing": <entry>}                # first facing node (if any)
-
-    where each ``<entry>`` is ``{"node", "depth", "bucket", "eff", "caveat"}``
-    and ``depth`` is the API depth string (``"30.125"`` for MTT, the cash depth
-    for cash).  Returns ``None`` when the resolver opts out — ICM hands, an
-    unknown hero seat, or hero never voluntarily acts (D1c).
-    """
-    if is_icm:
-        return None
-    n = num_players or hand.get("players_at_table") or hand.get("num_players")
-    if not n:
-        return None
-    pos_order = _get_position_order(n)
-    hero_pos = hand.get("hero_position")
-    if hero_pos not in pos_order:
-        return None
-    hero_start = hand.get("hero_starting_stack") or hand.get("effective_bb")
-    stacks = {}
-    ps = hand.get("player_stacks")
-    if ps and len(ps) == len(pos_order):
-        stacks = {pos_order[i]: ps[i]
-                  for i in range(len(pos_order)) if ps[i]}
-    from node_depth import resolve_preflop_nodes
-    nodes = resolve_preflop_nodes(
-        preflop_actions=hand.get("preflop_actions", ""),
-        hero_position=hero_pos, position_order=pos_order,
-        hero_start=hero_start, stacks=stacks, is_icm=is_icm,
-        default_effective=hand.get("effective_bb"),
-    )
-    if not nodes:
-        return None
-
-    def _depth_str(eff: float, bucket: int) -> str:
-        if is_cash:
-            return f"{nearest_cash_depth(eff):.3f}"
-        return f"{int(nearest_depth(eff) - 0.125)}.125"
-
-    out: dict = {"nodes": []}
-    for nd in nodes:
-        entry = {
-            "node": nd["node"],
-            "depth": _depth_str(nd["eff"], nd["depth_bucket"]),
-            "bucket": nd["depth_bucket"], "eff": nd["eff"],
-            "caveat": nd.get("caveat"),
-        }
-        out["nodes"].append(entry)
-        if nd["node"] == "open" and "open" not in out:
-            out["open"] = entry
-        elif nd["node"].startswith("facing") and "facing" not in out:
-            out["facing"] = entry
-    return out
-
-
 STREET_NAMES = ["flop", "turn", "river"]
-
-# Action display names for explanatory messages
-_ACTION_LABELS = {
-    "X": "Check", "C": "Call", "F": "Fold", "RAI": "All-in",
-}
-
-
-def _get_hero_action_freq(solution: dict, action_code: str, hero_hand: str, hero_pos: str,
-                          combo_idx: int | None = None) -> tuple[float | None, str]:
-    """Explain missing later nodes using the prior action's solver frequency."""
-    from hh_deviation_check import _action_values
-
-    actions = {row["action"]["code"]: row for row in (solution or {}).get("action_solutions", [])}
-    if action_code not in actions:
-        return None, ""
-    freqs = _action_values(solution, hero_hand, hero_pos, "strategy", combo_idx=combo_idx)
-    if not freqs:
-        return actions[action_code].get("total_frequency"), ""
-    best = max(freqs, key=freqs.get)
-    action = actions[best]["action"]
-    label = "All-in" if action.get("allin") else _ACTION_LABELS.get(best, action.get("display_name", best))
-    return freqs.get(action_code, 0), f"GTO 建議 {freqs[best]*100:.0f}% {label}"
-
-
-def _compute_preflop_pot(
-    preflop_actions: str,
-    effective_bb: float,
-    num_players: int = 8,
-    ante_per_player: float = 0.0,
-) -> float:
-    """Compute the pot at the start of the flop from original preflop actions."""
-    parts = preflop_actions.split("-")
-
-    # Initial: SB posts 0.5, BB posts 1.0
-    seat_count = max(num_players, len(parts), 2)
-    investments = [0.0] * seat_count
-    sb_idx = max(0, num_players - 2)
-    bb_idx = max(1, num_players - 1)
-    investments[sb_idx] = 0.5  # SB
-    investments[bb_idx] = 1.0  # BB
-    current_bet = 1.0  # BB is the initial bet to match
-
-    for i in range(min(len(parts), num_players)):
-        code = parts[i]
-        if code in ("F", ""):
-            pass
-        elif code == "C":
-            investments[i] = current_bet
-        elif code.startswith("R"):
-            try:
-                investments[i] = float(code[1:])
-                current_bet = investments[i]
-            except ValueError:
-                pass
-        elif code == "AI":
-            investments[i] = effective_bb
-            current_bet = effective_bb
-
-    # Continuation actions (re-raises after initial 8 positions)
-    if len(parts) > num_players:
-        active = [i for i in range(num_players) if parts[i] not in ("F", "")]
-        cont_idx = 0
-        for j in range(num_players, len(parts)):
-            if cont_idx >= len(active):
-                cont_idx = 0
-            pos = active[cont_idx]
-            code = parts[j]
-            if code == "C":
-                investments[pos] = current_bet
-            elif code.startswith("R"):
-                try:
-                    investments[pos] = float(code[1:])
-                    current_bet = investments[pos]
-                except ValueError:
-                    pass
-            elif code == "AI":
-                investments[pos] = effective_bb
-                current_bet = effective_bb
-            cont_idx += 1
-
-    return sum(investments) + (ante_per_player * num_players)
-
-
-def _find_action_by_pot_pct(available_actions: list, bet_size: float,
-                            actual_pot: float, *, target_pct: float | None = None,
-                            allow_allin_snap: bool = True) -> str:
-    """Find closest action by pot percentage rather than absolute size.
-
-    Computes the hero/villain bet as a fraction of the actual pot, then
-    converts to the solver's pot context for matching. Guarded against
-    bet_size values that are actually percentages (LLM sometimes emits
-    "R size=40" meaning 40% pot): if bet_size/actual_pot exceeds 2.0
-    the value is almost certainly not raw bb, so defer to
-    find_closest_action_postflop which has percentage-detection logic.
-
-    All-in protection: a near-shove must snap to the all-in node, not to a
-    pot-fraction bucket. ``find_closest_action_postflop`` keeps the all-in only
-    when the bet is genuinely close to the stack (e.g. a 40bb shove into a 43.5bb
-    stack); otherwise it returns a real raise and pot-ratio matching proceeds.
-    This guard is shared by the deep-link resolver (gtow_action_resolver) so the
-    two pipelines snap shoves identically (H3480).
-    """
-    if allow_allin_snap:
-        postflop_code = find_closest_action_postflop(available_actions, bet_size)
-        allin_codes = {
-            a["action"]["code"]
-            for a in available_actions
-            if a.get("action", {}).get("allin")
-        }
-        if postflop_code in allin_codes:
-            return postflop_code
-    target_pct = target_pct if target_pct is not None else bet_size / actual_pot
-
-    # Guard: bet_size that looks like a percentage rather than raw bb.
-    # Real raw-bb bets top out around 100%-200% pot (overbets); anything
-    # above 200% of actual_pot is overwhelmingly a percentage the parser
-    # forgot to convert. find_closest_action_postflop already handles
-    # this case by auto-detecting and converting.
-    if target_pct > 2.0:
-        return find_closest_action_postflop(available_actions, bet_size)
-
-    # Compute solver pot from any available raise action's betsize_by_pot
-    solver_pot = None
-    for entry in available_actions:
-        action = entry["action"]
-        pct = action.get("betsize_by_pot")
-        if pct and float(pct) > 0:
-            solver_pot = float(action["betsize"]) / float(pct)
-            break
-
-    # Exact-match shortcut: if target equals one of the available betsizes
-    # closely, use it directly. Pot-pct conversion is only needed when the
-    # solver's pot context drifts from actual_pot (e.g. preflop R2→R2.2
-    # normalization). When hero's bb amount lands on an available bucket
-    # exactly, that's the answer regardless of pot accounting — and it
-    # avoids midpoint ties caused by missing antes (regression H2797:
-    # actual_pot=2.0 missing ante → target_pct=0.5 → tie between R1/R2,
-    # float tips to R2 even though hero bet exactly the R1 betsize).
-    #
-    # BUT only when the solver's pot matches the real pot. In a multiway
-    # dead-money pot the solver models a much SMALLER pot than reality, so a raw
-    # bb that coincidentally equals a bucket's ABSOLUTE size is not that bucket's
-    # pot FRACTION (a 2.7bb bet that is 1/3 of the real 8bb pot must not snap to
-    # the solver's 2.75bb half-pot bucket). Skip the shortcut once the real pot
-    # exceeds the solver pot by >15% (dead money present) and let pot ratio decide
-    # — H2797 is unaffected there actual_pot ≤ solver_pot.
-    if not solver_pot or actual_pot <= solver_pot * 1.15:
-        for entry in available_actions:
-            action = entry["action"]
-            code = action["code"]
-            if code in ("X", "F"):
-                continue
-            if not allow_allin_snap and action.get("allin"):
-                continue
-            size = float(action.get("betsize") or 0)
-            action_pct_raw = action.get("betsize_by_pot")
-            action_pct = (
-                float(action_pct_raw)
-                if action_pct_raw not in (None, "") else None
-            )
-            pct_is_compatible = (
-                action_pct is None or abs(action_pct - target_pct) <= 0.20
-            )
-            if (size > 0 and pct_is_compatible
-                    and abs(size - bet_size) / max(size, bet_size) < 0.05):
-                return code
-
-    if solver_pot:
-        # Compare the same dimension GTOW Analyze records: betsize_by_pot.
-        # This is especially important for raises, where the raw target is a
-        # total-to amount but the percentage is raise increment / pot after
-        # calling. Absolute-bb matching picks the wrong branch after earlier
-        # off-tree sizing drift (d8622ce7).
-        pct_actions = [
-            a for a in available_actions
-            if a.get("action", {}).get("betsize_by_pot") not in (None, "")
-            and a.get("action", {}).get("code") not in ("X", "C", "F")
-        ]
-        if pct_actions:
-            return min(
-                pct_actions,
-                # GTOW resolves exact percentage midpoints upward (real 50%
-                # between 37.5% and 62.5% -> 62.5%, b3734adc). Stable explicit
-                # tie-break avoids list-order/float-dependent lower snapping.
-                key=lambda a: (
-                    round(abs(float(a["action"]["betsize_by_pot"]) - target_pct), 12),
-                    -float(a["action"]["betsize_by_pot"]),
-                ),
-            )["action"]["code"]
-        solver_bet = target_pct * solver_pot
-        return find_closest_action(available_actions, solver_bet)
-
-    # Fallback to absolute matching
-    return find_closest_action(available_actions, bet_size)
-
-
-def _find_postflop_allin_action(
-    available_actions: list[dict], target_size: float | int | None,
-) -> str:
-    """Resolve an explicit shove without ever mapping an unsized AI to check.
-
-    Passing an unsized ``AI`` (target zero) to ``find_closest_action`` returns
-    ``X`` immediately.  H3870 then analyzed Hero's river fold as though SB had
-    checked.  Use the solver's all-in branch when the amount is unknown.  When
-    an amount exists, keep the deeper-avatar nearest-size behavior but limit
-    candidates to aggressive actions so a shove cannot become check/call.
-    """
-    try:
-        size = float(target_size or 0)
-    except (TypeError, ValueError):
-        size = 0.0
-    aggressive = [
-        entry for entry in available_actions
-        if entry.get("action", {}).get("code") not in ("X", "C", "F")
-    ]
-    if size > 0 and aggressive:
-        return find_closest_action(aggressive, size)
-    allin = next(
-        (
-            entry.get("action", {}).get("code")
-            for entry in aggressive
-            if entry.get("action", {}).get("allin")
-        ),
-        None,
-    )
-    if allin:
-        return allin
-    if aggressive:
-        return max(
-            aggressive,
-            key=lambda entry: float(entry.get("action", {}).get("betsize") or 0),
-        )["action"]["code"]
-    return "RAI"
-
-
-def _taken_action_label(code, solution, spot):
-    from gto_formatter import _action_label_short
-
-    actions = {row["action"]["code"]: row["action"] for row in solution.get("action_solutions", [])}
-    if code not in actions:
-        return code
-    if code in ("X", "F", "C"):
-        return _action_label_short(code, solution, spot["street"])
-    action = actions[code]
-    if action.get("allin"):
-        return "all-in"
-    preflop = spot["street"] == "preflop"
-    prefix = str(spot.get("params", {}).get("preflop_actions", "")).split("-")
-    if preflop and all(p in ("", "F") for p in prefix):
-        verb = "open raise"
-    else:
-        verb = "raise" if preflop or "F" in actions or "C" in actions else "bet"
-    ratio = spot.get("actual_pot_pct") or action.get("betsize_by_pot", 0)
-    pct = _display_pot_pct(float(ratio) * 100)
-    return f"{verb} {pct:.0f}% pot" if pct > 0 else verb
-
-
-def _display_pot_pct(pct: float) -> float:
-    """Snap noisy actual pot percentages to familiar poker bet labels."""
-    for target in (20, 25, 33, 50, 55, 66, 75, 100, 125, 150, 200):
-        if abs(pct - target) <= 2:
-            return target
-    return pct
-
-
-def _collapse_allin_into_call(af: dict, display_sol: dict) -> dict:
-    """Fold all-in frequency into Call for facing-an-all-in spots.
-
-    When hero is facing a villain all-in, calling commits every chip to a
-    showdown — the same real outcome as the solver's "All-in" line.  The solver
-    models a deeper stack where villain's bet could still be raised (so it
-    offers Fold / Call / All-in as distinct options), but once villain is
-    committed, Call and All-in collapse into one real action.  Summing the
-    all-in frequency into Call lets the deviation check treat a call as
-    matching the GTO commit, instead of flagging it against a raise that
-    cannot happen. H3459.
-    """
-    allin_codes = {
-        a["action"]["code"]
-        for a in display_sol.get("action_solutions", [])
-        if a["action"].get("allin")
-    }
-    if not allin_codes:
-        return af
-    merged: dict[str, float] = {}
-    for code, freq in af.items():
-        key = "C" if code in allin_codes else code
-        merged[key] = merged.get(key, 0.0) + freq
-    return merged
-
-
-def _solver_action_pot_pct(solution: dict, action_code: str | None) -> float | None:
-    """Return the solver bucket's pot percentage for an action code."""
-    if not solution or not action_code:
-        return None
-    for asol in solution.get("action_solutions", []):
-        if asol.get("action", {}).get("code") != action_code:
-            continue
-        pct = asol.get("action", {}).get("betsize_by_pot")
-        if pct is None:
-            return None
-        try:
-            return float(pct)
-        except (TypeError, ValueError):
-            return None
-    return None
-
-
-def _collapse_multiway_to_hu(preflop: str, hero_pos: str, villain_pos: str) -> str:
-    """Fold every non-hero, non-villain *pure cold-caller* into a single pre-flop
-    fold, keeping hero, the villain, and all raisers.
-
-    Reduces a multiway line to the real heads-up structure hero actually
-    navigated (flat-caller / 3-bettor / squeezer) WITHOUT recasting hero as the
-    opener. A raiser is kept because hero faced their raise; a pure cold-caller
-    (only calls/folds, never raises) is collapsed to one fold at its first action.
-    """
-    from gtow_action_resolver import _replay_preflop_actors
-
-    tokens = [t for t in (preflop or "").split("-") if t]
-    if not tokens:
-        return preflop
-    actors = _replay_preflop_actors(tokens, POSITION_ORDER)
-    by_actor: dict[str, list[int]] = {}
-    for i, pos in enumerate(actors):
-        by_actor.setdefault(pos, []).append(i)
-
-    drop: set[int] = set()
-    fold_in_place: set[int] = set()
-    for pos, idxs in by_actor.items():
-        if pos in (hero_pos, villain_pos):
-            continue
-        toks = [tokens[i] for i in idxs]
-        if any(t.startswith("R") or t == "AI" for t in toks):
-            continue  # keep raisers — hero faced their raise
-        if "C" not in toks:
-            continue  # already only folds, nothing to collapse
-        fold_in_place.add(idxs[0])
-        drop.update(idxs[1:])
-
-    if not drop and not fold_in_place:
-        return preflop
-    return "-".join(
-        "F" if i in fold_in_place else tok
-        for i, tok in enumerate(tokens) if i not in drop
-    )
-
-
-def _reaches_flop(preflop: str) -> set[str]:
-    """Positions whose last pre-flop action is not a fold (they see the flop)."""
-    from gtow_action_resolver import _replay_preflop_actors
-
-    tokens = [t for t in (preflop or "").split("-") if t]
-    actors = _replay_preflop_actors(tokens, POSITION_ORDER)
-    last: dict[str, str] = {}
-    for pos, tok in zip(actors, tokens):
-        last[pos] = tok
-    return {p for p, t in last.items() if t not in ("F", "")}
-
-
-def _reconcile_preflop_with_streets(
-    preflop: str, streets: list, hero_pos: str, pos_order: list[str],
-) -> tuple[str, bool]:
-    """Repair a preflop line that folds the hero even though hero plays postflop.
-
-    Text parses (and occasionally OCR) sometimes mis-seat preflop callers —
-    packing them next to the raiser — and fold the hero. H3511:
-    ``lj raise, co call, hero btn call, bb call`` parsed to ``F-F-R2-C-C-F-F-C``
-    (HJ & CO call, **BTN folded**) instead of ``F-F-R2-F-C-C-F-C``. The multiway
-    collapse then folded hero pre-flop, leaving no post-flop node, so every street
-    printed "（無 solver 數據）".
-
-    The repair is deliberately narrow — it only fires when the **hero** is folded
-    pre-flop yet appears in the flop (an unambiguous contradiction; a player who
-    saw the flop cannot have folded pre-flop). It leaves non-hero label
-    mismatches alone so faithfully-parsed hands (and accepted snapshots) are never
-    rewritten. When it fires, the first post-flop street's participants define who
-    saw the flop: every flop participant calls (or keeps its single raise) and
-    everyone else folds — but a pre-flop caller absent from the flop is only
-    dropped when the flop is a pure check-around (so the participant list is known
-    to be complete; a flop with a bet may omit players who folded to it). Returns
-    ``(preflop, changed)``. 3-bet+/continuation lines are left untouched.
-    """
-    tokens = [t for t in (preflop or "").split("-") if t]
-    n = len(pos_order)
-    # Only the first N positional tokens are seats; anything beyond is a 3-bet
-    # continuation action whose reconstruction we don't attempt.
-    if len(tokens) != n or n == 0 or not streets:
-        return preflop, False
-    if hero_pos not in pos_order:
-        return preflop, False
-    hero_idx = pos_order.index(hero_pos)
-
-    # Earliest street that actually has actions = the flop (or first played
-    # street). Its participants saw the flop = did NOT fold pre-flop.
-    flop_acts: list = []
-    for street in streets:
-        if street.get("actions"):
-            flop_acts = street["actions"]
-            break
-    flop_positions = {a["position"] for a in flop_acts if a.get("position") in pos_order}
-
-    # Narrow trigger: only repair when the hero is the contradiction — folded
-    # pre-flop yet present on the flop.
-    if hero_pos not in flop_positions or tokens[hero_idx] not in ("F", ""):
-        return preflop, False
-
-    raise_idxs = [
-        i for i, t in enumerate(tokens)
-        if t.startswith("R") or t.startswith("AI") or t == "AI"
-    ]
-    if len(raise_idxs) > 1:
-        return preflop, False  # 3-bet+ pot — too complex to safely rebuild
-    raiser_idx = raise_idxs[0] if raise_idxs else None
-
-    expected = {pos_order.index(p) for p in flop_positions}
-    if raiser_idx is not None:
-        expected.add(raiser_idx)
-    current = {i for i, t in enumerate(tokens) if t not in ("F", "")}
-
-    check_around = bool(flop_acts) and all(
-        (a.get("action") or "") == "X" for a in flop_acts
-    )
-    # ADD is always safe (a flop participant didn't fold pre-flop). DROP a
-    # pre-flop caller absent from the flop only when the flop is a complete
-    # check-around; otherwise keep them (a stray cold-caller gets collapsed to a
-    # fold downstream anyway).
-    keep = expected | (set() if check_around else (current - expected))
-
-    rebuilt = [
-        tokens[raiser_idx] if i == raiser_idx
-        else ("C" if i in keep else "F")
-        for i in range(n)
-    ]
-    new = "-".join(rebuilt)
-    return (new, True) if new != preflop else (preflop, False)
-
-
-def _recast_hero_as_opener(
-    hand: dict, hero_pos: str, villain_pos: str,
-    gametype: str, depth: float, parts: list[str], non_fold: list[int],
-) -> tuple[str, float, str, set[str]]:
-    """Fallback HU approximation when the pot stays multiway to the flop.
-
-    Recasts the two surviving players as opener vs 3-bettor/caller and synthesizes
-    a clean HU preflop line the solver always has data for, subtracting estimated
-    dead money from the effective stack. Less faithful than the real structure but
-    guarantees a solvable node (used only when `_collapse_multiway_to_hu` can't
-    reduce the flop to {hero, villain}).
-    """
-    hero_idx = POSITION_ORDER.index(hero_pos)
-    villain_idx = POSITION_ORDER.index(villain_pos)
-
-    # Determine open/3bet structure by preflop position order
-    if villain_idx < hero_idx:
-        first_pos, first_idx = villain_pos, villain_idx
-        second_pos, second_idx = hero_pos, hero_idx
-    else:
-        first_pos, first_idx = hero_pos, hero_idx
-        second_pos, second_idx = villain_pos, villain_idx
-
-    # Check pot type from original preflop
-    second_action = parts[second_idx] if second_idx < len(parts) else "C"
-    is_3bet = second_action.startswith("R") or second_action.startswith("AI")
-
-    # Check for 4bet+ in continuation actions (parts[8:])
-    fourbet_size = None
-    if is_3bet:
-        for p in parts[8:]:
-            if p.startswith("R"):
-                try:
-                    fourbet_size = float(p[1:])
-                except ValueError:
-                    pass
-                break
-
-    # Estimate dead money from extra callers to adjust effective BB.
-    open_size = 2.0  # default
-    for p in parts[:8]:
-        if p.startswith("R"):
-            try:
-                open_size = float(p[1:])
-            except ValueError:
-                pass
-            break
-    extra_callers = len(non_fold) - 2  # hero + villain = 2
-    # In 3bet/4bet pots, dead money is amplified: callers' money inflates the pot,
-    # causing larger sizing and calls, roughly 3x the raw dead money.
-    amplifier = 3.0 if is_3bet else 1.0
-    dead_money = extra_callers * open_size * amplifier
-    adjusted_eff = hand["effective_bb"] - dead_money
-    adjusted_depth = nearest_depth(adjusted_eff)
-
-    # Build simplified preflop via API walk-through
-    simplified = ["F"] * 8
-
-    # First actor opens
-    prefix = "-".join(simplified[:first_idx])
-    try:
-        resp = get_next_actions(gametype=gametype, depth=adjusted_depth,
-                                preflop_actions=prefix if prefix else "")
-        avail = resp["next_actions"]["available_actions"]
-        raises = [a for a in avail
-                  if a["action"]["code"].startswith("R") and not a["action"].get("allin")]
-        first_code = raises[0]["action"]["code"] if raises else "R2"
-    except Exception:
-        first_code = "R2"
-    simplified[first_idx] = first_code
-
-    if is_3bet:
-        # Second actor raised/all-in → 3bet pot
-        prefix = "-".join(simplified[:second_idx])
-        try:
-            resp = get_next_actions(gametype=gametype, depth=adjusted_depth,
-                                    preflop_actions=prefix)
-            avail = resp["next_actions"]["available_actions"]
-            if second_action.startswith("AI"):
-                # All-in: find solver's all-in code, or closest raise to the size
-                allin_code = next(
-                    (a["action"]["code"] for a in avail if a["action"].get("allin")),
-                    None,
-                )
-                if allin_code:
-                    second_code = allin_code
-                elif second_action != "AI":
-                    second_code = find_closest_action(avail, float(second_action[2:]))
-                else:
-                    second_code = find_closest_action(avail, adjusted_depth - 0.125)
-            else:
-                second_size = float(second_action[1:])
-                second_code = (find_closest_nonallin_preflop_action(
-                    avail, second_size) or second_action)
-        except Exception:
-            second_code = second_action
-        simplified[second_idx] = second_code
-
-        if fourbet_size is not None:
-            # 4bet pot: first actor re-raises, second calls
-            base = "-".join(simplified)
-            try:
-                resp = get_next_actions(gametype=gametype, depth=adjusted_depth,
-                                        preflop_actions=base)
-                avail = resp["next_actions"]["available_actions"]
-                fourbet_code = (find_closest_nonallin_preflop_action(
-                    avail, fourbet_size) or f"R{fourbet_size}")
-            except Exception:
-                fourbet_code = f"R{fourbet_size}"
-            full = base + f"-{fourbet_code}-C"
-            pot_type = "4bet"
-        else:
-            # 3bet pot: first actor calls
-            full = "-".join(simplified) + "-C"
-            pot_type = "3bet"
-    else:
-        # Single raised pot
-        simplified[second_idx] = "C"
-        full = "-".join(simplified)
-        pot_type = "call"
-
-    note_parts = [
-        f"⚠ 多人底池，簡化為 {first_pos} open vs {second_pos} {pot_type} 單挑分析",
-    ]
-    if adjusted_depth != depth:
-        note_parts.append(
-            f"有效籌碼調整: {hand['effective_bb']}bb → {adjusted_eff:.0f}bb"
-            f"（扣除底池死錢 ~{dead_money:.0f}bb）"
-        )
-
-    return full, adjusted_depth, "\n".join(note_parts), {first_pos, second_pos}
-
-
-def _simplify_multiway(hand: dict, hero_pos: str, gametype: str, depth: float) -> tuple[str, float, str, set[str] | None]:
-    """Detect multiway pot and simplify to heads-up if needed.
-
-    Returns (preflop_actions, adjusted_depth, simplification_note, active_positions).
-    active_positions is the set of 2 positions in the simplified HU, or None if no simplification.
-    If not multiway, returns (original_preflop, original_depth, "", None).
-    """
-    preflop = hand["preflop_actions"]
-    streets = hand.get("streets") or hand.get("postflop_actions", [])
-    parts = preflop.split("-")
-
-    # Count non-fold actions in first 8 positions
-    non_fold = [i for i in range(min(len(parts), 8)) if parts[i] not in ("F", "")]
-    if len(non_fold) <= 2:
-        return preflop, depth, "", None
-    # More than two players entered initially, but continuation folds may have
-    # already left a genuine HU flop. GTOW's tree supports that full preflop
-    # history (e.g. open + cold-call + squeeze, cold-caller folds), so keep the
-    # real node instead of collapsing/recasting and changing ranges/depth.
-    flop_reachers = _reaches_flop(preflop)
-    if streets and hero_pos in flop_reachers and len(flop_reachers) == 2:
-        return preflop, depth, "", None
-
-    # Multiway — find earliest point where hand becomes HU involving hero.
-    # Walk street by street: track who's still in. As soon as it drops to
-    # 2 players including hero, simplify to that HU.
-    if streets:
-        active = set()
-        folded = set()
-        # Collect all positions that appear in any street
-        for street in streets:
-            for act in street.get("actions", []):
-                active.add(act["position"])
-
-        # Walk action-by-action to find the earliest point the pot becomes
-        # heads-up *with hero still in it*. Folds must be evaluated one at a
-        # time, NOT batched per street: when BTN bets the turn and BB folds
-        # BEFORE hero folds, the pot is momentarily HJ-vs-BTN with hero still
-        # in — that is the real HU node hero faced and folded at. Batching the
-        # whole turn's folds (BB and hero together) collapsed it straight to
-        # {BTN}, dropped hero, and skipped simplification entirely (H3506).
-        villain_pos = None
-        for street in streets:
-            # Already heads-up coming into this street — either only two seats
-            # ever act postflop (a cold-caller folded pre-flop and never appears
-            # in the streets, e.g. H2915), or a prior street's folds already left
-            # {hero, villain}. Settle the villain before walking this street.
-            remaining = [p for p in active if p not in folded]
-            if len(remaining) == 2 and hero_pos in remaining:
-                villain_pos = next(p for p in remaining if p != hero_pos)
-                break
-            for act in street.get("actions", []):
-                if act["action"] != "F":
-                    continue
-                folded.add(act["position"])
-                remaining = [p for p in active if p not in folded]
-                if len(remaining) == 2 and hero_pos in remaining:
-                    villain_pos = next(p for p in remaining if p != hero_pos)
-                    break
-                if len(remaining) == 1 and hero_pos in remaining:
-                    # Only hero remains — everyone else folded. Pick the last
-                    # non-hero opponent who put money/action in this street.
-                    for prev in reversed(street.get("actions", [])):
-                        if prev["position"] != hero_pos and prev["action"] != "X":
-                            villain_pos = prev["position"]
-                            break
-                    if villain_pos:
-                        break
-            if villain_pos:
-                break
-
-        if not villain_pos:
-            # Still multiway at end of all streets, or no villain found
-            return preflop, depth, "", None
-    else:
-        # Preflop-only: solver handles multiway preflop natively, no simplification needed
-        return preflop, depth, "", None
-    # ── Simplify to heads-up ──
-    # Prefer the REAL betting structure: fold every non-hero, non-villain pure
-    # cold-caller into a single pre-flop fold, keeping hero, the villain, and
-    # every raiser hero faced. When that leaves only {hero, villain} reaching the
-    # flop, it solves the exact node the hand reached (H3480: hero LJ flat-called
-    # UTG+1's open then called the SB squeeze — NOT opened), mirroring the GTOW
-    # deep-link so analysis == deep-link == reality.
-    real = _collapse_multiway_to_hu(preflop, hero_pos, villain_pos)
-    if _reaches_flop(real) <= {hero_pos, villain_pos}:
-        # SPR-matched depth. The collapsed HU line drops the cold-callers' dead
-        # money, so the solver models a SMALLER pot than reality and its flop SPR
-        # would run too deep. Gently compress the effective stack by the pot ratio
-        # (solver_pot / real_pot) so SPR_solver ≈ SPR_real. This is far milder
-        # than the old `effective_bb - dead_money` hack, which over-reduced and
-        # tipped the preflop node into all-ins — distorting the very range that
-        # reaches the flop. Clamp the reduction to 25% to keep preflop off that
-        # all-in shelf even when several cold-callers inflate the pot. Bet sizing
-        # is still pot-ratio'd against the REAL pot in the action loop.
-        is_cash = (gametype or "").startswith("Cash")
-        ante = 0.0 if is_cash else 0.125
-        pot_players = int(hand.get("players_at_table") or 8) if is_cash else 8
-        eff = hand["effective_bb"]
-        real_pot = _compute_preflop_pot(preflop, eff, num_players=pot_players,
-                                        ante_per_player=ante)
-        hu_pot = _compute_preflop_pot(real, eff, num_players=pot_players,
-                                      ante_per_player=ante)
-        ratio = (max(hu_pot / real_pot, MULTIWAY_SPR_MAX_REDUCTION)
-                 if real_pot > 0 else 1.0)
-        spr_eff = eff * ratio
-        # Floor: stop compressing once it would drop into all-in-preflop
-        # territory — keep the real depth there (item-2 behaviour) rather than
-        # corrupt the preflop range. Skip compression entirely if the real stack
-        # is already at/below the floor.
-        if spr_eff < MULTIWAY_SPR_DEPTH_FLOOR:
-            spr_eff = eff
-        spr_depth = (nearest_cash_depth(spr_eff) if is_cash
-                     else nearest_depth(spr_eff))
-        note = (
-            f"⚠ 多人底池：{MULTIWAY_REAL_STRUCTURE_MARKER}，棄牌的 cold caller 簡化為單一棄牌"
-            f"（翻後單挑 {hero_pos} vs {villain_pos}）"
-        )
-        if spr_depth != depth:
-            note += (
-                f"\n有效籌碼微調: {eff:.0f}bb → {spr_eff:.0f}bb"
-                f"（維持多人底池 SPR，死錢 ~{real_pot - hu_pot:.0f}bb）"
-            )
-        return real, spr_depth, note, {hero_pos, villain_pos}
-
-    # Still multiway to the flop — a non-hero, non-villain raiser also reaches the
-    # flop, so no faithful HU node exists. Fall back to recasting hero/villain as
-    # opener/3-bettor: less faithful preflop, but the solver always has data.
-    return _recast_hero_as_opener(
-        hand, hero_pos, villain_pos, gametype, depth, parts, non_fold
-    )
-
-
-def _explain_missing_solution(
-    spot_idx: int, hero_spots: list, solutions: list,
-    hero_hand: str, hero_pos: str, combo_idx: int | None = None,
-) -> str | None:
-    """Explain why a spot has no solver data by checking previous hero actions.
-
-    When the solver doesn't have a solution, it's often because a previous
-    hero action had very low GTO frequency (e.g., calling when should all-in).
-    """
-    # Search backwards for the most recent hero spot with a solution and a taken action
-    for j in range(spot_idx - 1, -1, -1):
-        prev_sol = solutions[j]
-        prev_spot = hero_spots[j]
-        taken_code = prev_spot.get("taken_code")
-        if not prev_sol or not taken_code:
-            continue
-
-        freq, gto_rec = _get_hero_action_freq(prev_sol, taken_code, hero_hand, hero_pos,
-                                                combo_idx=combo_idx)
-        if freq is not None and freq < 0.10:
-            # Hero's action was rare — explain it
-            taken_label = _ACTION_LABELS.get(taken_code, taken_code)
-            street_label = prev_spot["street"].capitalize()
-            pct = freq * 100
-            return (
-                f"（{street_label} hero {taken_label} 頻率僅 {pct:.1f}%"
-                f"（{gto_rec}），此後續節點 solver 未計算）"
-            )
-    return None
-
-
-def _fix_collapsed_streets(streets: list) -> list:
-    """Fix streets where LLM collapsed a check-check flop into the turn.
-
-    Detects when the first street has a 4+ card board (e.g. "5s5h6c6d") and
-    splits it into a proper flop (first 3 cards) + turn (4th card).
-    Also handles a 5-card first street (flop+turn+river collapsed).
-    """
-    if not streets:
-        return streets
-
-    first = streets[0]
-    board = first.get("board") or first.get("cards") or first.get("card", "")
-    # Each card is 2 chars (rank+suit), so 4 cards = 8 chars, 3 cards = 6 chars
-    if len(board) <= 6:
-        return streets
-
-    result = []
-    flop_board = board[:6]  # first 3 cards
-    turn_card = board[6:8]  # 4th card
-
-    # Flop: both players checked (which is why LLM collapsed it)
-    # Empty actions list — the check-through is inferred by _run_analysis
-    result.append({"board": flop_board, "actions": []})
-
-    # Turn: original actions belong here
-    turn_entry = {"card": turn_card, "actions": first.get("actions", [])}
-    result.append(turn_entry)
-
-    # If board had 5 cards (10 chars), split river too
-    if len(board) >= 10:
-        river_card = board[8:10]
-        # The turn entry gets no actions; move actions to river
-        turn_entry["actions"] = []
-        result.append({"card": river_card, "actions": first.get("actions", [])})
-
-    # Append remaining streets (shift them forward)
-    for s in streets[1:]:
-        result.append(s)
-
-    return result
-
-
-_RANK_CHARS = set("23456789TJQKA")
-_SUIT_CHARS = set("cdhs")
-_SUIT_SYMBOLS = str.maketrans({
-    "♣": "c", "♧": "c",
-    "♦": "d", "♢": "d",
-    "♥": "h", "♡": "h",
-    "♠": "s", "♤": "s",
-})
-
-
-def _canonicalize_board_streets(streets: list) -> tuple[list, list[str]]:
-    """Replace rank-only/``x`` board cards with legal concrete suits.
-
-    GTO Wizard requires exact cards in ``[2-9TJQKA][cdhs]`` form.  Text parses
-    often contain texture shorthand (``579r``) or unknown suits (``5x``), which
-    otherwise reaches the API as an invalid board (422).  When suits are
-    omitted, choose a deterministic legal representative: rainbow for bare
-    flops, then prefer unused suits on turn/river while never duplicating an
-    exact card already on board.
-    """
-    if not streets:
-        return streets, []
-
-    used_cards: set[str] = set()
-    used_suits: set[str] = set()
-    notes: list[str] = []
-    out: list[dict] = []
-
-    def _clean(raw: str) -> str:
-        s = str(raw or "").translate(_SUIT_SYMBOLS)
-        s = re.sub(r"10", "T", s, flags=re.IGNORECASE)
-        # Keep only compact card/texture characters.  Drop spaces, commas,
-        # brackets, and UI punctuation the LLM may have copied from text.
-        return "".join(ch for ch in s if ch.upper() in _RANK_CHARS or ch.lower() in _SUIT_CHARS or ch.lower() in {"x", "?", "r", "m"})
-
-    def _choose_suit(rank: str, preferred: str | None = None) -> str:
-        prefs: list[str] = []
-        if preferred in _SUIT_CHARS:
-            prefs.append(preferred)
-        # Prefer preserving rainbow/no-flush texture when possible.
-        prefs.extend([s for s in "cdhs" if s not in used_suits])
-        prefs.extend(list("cdhs"))
-        for suit in prefs:
-            if f"{rank}{suit}" not in used_cards:
-                return suit
-        # Impossible in a real deck (all four suits already used for this rank);
-        # still return a syntactically valid card instead of leaking "x".
-        return "c"
-
-    def _parse_field(raw: str, expected_cards: int, *, is_flop: bool) -> str:
-        cleaned = _clean(raw)
-        if not cleaned:
-            return ""
-
-        parsed: list[tuple[str, str | None, bool]] = []
-        texture = cleaned.lower()
-        i = 0
-        while i < len(cleaned) and len(parsed) < expected_cards:
-            ch = cleaned[i]
-            rank = ch.upper()
-            if rank not in _RANK_CHARS:
-                i += 1
-                continue
-            suit = None
-            had_unknown = False
-            if i + 1 < len(cleaned):
-                nxt = cleaned[i + 1].lower()
-                if nxt in _SUIT_CHARS:
-                    suit = nxt
-                    i += 2
-                elif nxt in {"x", "?"}:
-                    had_unknown = True
-                    i += 2
-                else:
-                    i += 1
-            else:
-                i += 1
-            parsed.append((rank, suit, had_unknown))
-
-        # ``579r``/``579`` should become a concrete rainbow flop.  If the LLM
-        # already supplied exact suits, keep them.
-        flop_defaults = ["c", "d", "h"]
-        if is_flop and "m" in texture and all(s is None for _, s, _ in parsed):
-            flop_defaults = ["c", "c", "c"]
-
-        cards: list[str] = []
-        approximated = cleaned != str(raw or "").translate(_SUIT_SYMBOLS).replace("10", "T")
-        for idx, (rank, suit, had_unknown) in enumerate(parsed):
-            chosen = suit
-            if chosen not in _SUIT_CHARS or f"{rank}{chosen}" in used_cards:
-                preferred = flop_defaults[idx] if is_flop and idx < len(flop_defaults) else None
-                chosen = _choose_suit(rank, preferred)
-                approximated = True
-            if had_unknown or suit is None:
-                approximated = True
-            card = f"{rank}{chosen}"
-            cards.append(card)
-            used_cards.add(card)
-            used_suits.add(chosen)
-
-        if approximated and cards:
-            notes.append(f"{raw} → {cards_to_emoji(''.join(cards))}")
-        return "".join(cards)
-
-    for idx, street in enumerate(streets):
-        s = dict(street)
-        if idx == 0:
-            key = "board" if "board" in s else ("cards" if "cards" in s else "card")
-            raw = s.get(key, "")
-            fixed = _parse_field(raw, 3, is_flop=True)
-            if fixed:
-                s["board"] = fixed
-                if key != "board":
-                    s.pop(key, None)
-        else:
-            key = "card" if "card" in s else "cards"
-            raw = s.get(key, "")
-            fixed = _parse_field(raw, 1, is_flop=False)
-            if fixed:
-                s["card"] = fixed
-                if key != "card":
-                    s.pop(key, None)
-        out.append(s)
-
-    return out, notes
-
-
-def _canonicalize_hand_board_cards(hand: dict) -> tuple[dict, list, list[str]]:
-    """Return a copy of ``hand`` with postflop board cards solver-valid."""
-    streets = hand.get("streets") or hand.get("postflop_actions", [])
-    if not streets:
-        return hand, streets, []
-    streets = _fix_collapsed_streets(streets)
-    streets, notes = _canonicalize_board_streets(streets)
-    new_hand = dict(hand)
-    if "postflop_actions" in hand and "streets" not in hand:
-        new_hand["postflop_actions"] = streets
-    else:
-        new_hand["streets"] = streets
-    return new_hand, streets, notes
 
 
 def _rederive_postflop_codes(
@@ -1665,6 +247,88 @@ def _rederive_postflop_codes(
     return new_flop, new_turn, new_river
 
 
+def _preflop_continuations(
+    pf_parts, num_players, hero_idx, solver_hero_pos, display_hero_pos, gametype, depth, icm_stacks,
+):
+    """Replay explicit continuations, then check for an omitted hero response."""
+    if len(pf_parts) < num_players:
+        return [], False
+
+    spots = []
+    base = dict(gametype=gametype, depth=depth, stacks=icm_stacks)
+    active = [i for i, token in enumerate(pf_parts[:num_players]) if token not in ("F", "")]
+    cursor = 0
+    for index in range(num_players, len(pf_parts)):
+        if not active:
+            break
+        cursor %= len(active)
+        code = pf_parts[index]
+        if active[cursor] == hero_idx:
+            prefix = pf_parts[:index]
+            raises = [i for i, token in enumerate(prefix) if token.startswith(("R", "AI"))]
+            label = "Continuation"
+            if len(raises) >= 2:
+                label = "Facing 4-bet" if len(raises) >= 3 else "Facing 3-bet"
+
+            # Keep the real line first. Retry without cold callers only if unavailable.
+            fallback = None
+            if raises:
+                callers = set(active) - {hero_idx, raises[-1]}
+                if callers:
+                    reduced = ["F" if i in callers else token for i, token in enumerate(prefix)]
+                    fallback = dict(base, preflop_actions="-".join(reduced))
+            spots.append({
+                "street": "preflop", "header": f"【Preflop — {label}】",
+                "params": dict(base, preflop_actions="-".join(prefix)),
+                "solver_hero_pos": solver_hero_pos,
+                "action_desc": f"  → 實際行動: {display_hero_pos} {code}（solver code: {code}）",
+                "taken_code": code, "depth_caveat": None, "hu_fallback_params": fallback,
+            })
+        if code == "F":
+            active.pop(cursor)
+        else:
+            cursor += 1
+
+    if spots:
+        return spots, True
+    # H3428: replay all-in actors before assuming a missing response belongs to hero.
+    prefix = _preflop_omitted_response_prefix(pf_parts, num_players, hero_idx)
+    raises = [i for i, token in enumerate(pf_parts) if token.startswith(("R", "AI"))]
+    if prefix and raises and raises[-1] > hero_idx:
+        label = "Facing 4-bet" if len(raises) >= 3 else "Facing 3-bet"
+        if _is_preflop_allin_code(pf_parts[raises[-1]]):
+            label = "Facing all-in"
+        spots.append({
+            "street": "preflop", "header": f"【Preflop — {label}】",
+            "params": dict(base, preflop_actions=prefix),
+            "solver_hero_pos": solver_hero_pos, "action_desc": None, "depth_caveat": None,
+        })
+    return spots, False
+
+
+def _retry_rare_bet(params, previous, solution, position, hand):
+    """Replace only the hero token at the exact prefix already solved."""
+    code = previous.get("taken_code")
+    if not solution or not code or code in ("X", "C", "F"):
+        return None
+    counters = _player_info(solution, position).get("simple_hand_counters", {})
+    freqs = (counters.get(hand) or {}).get("actions_total_frequencies", {})
+    if not freqs or freqs.get(code, 0) >= 0.10:
+        return None
+    best = max(freqs, key=freqs.get)
+    if best == code or freqs[best] <= 0:
+        return None
+
+    key = f"{previous['street']}_actions"
+    prefix = previous["params"].get(key, "")
+    expected = f"{prefix}-{code}" if prefix else code
+    line = params.get(key, "")
+    if line != expected and not line.startswith(expected + "-"):
+        return None
+    replacement = f"{prefix}-{best}" if prefix else best
+    return {**params, key: replacement + line[len(expected):]}, best
+
+
 def _run_analysis(hand: dict) -> dict:
     """Core analysis: walk hand, discover bet codes, fetch spot solutions.
 
@@ -1703,7 +367,6 @@ def _run_analysis(hand: dict) -> dict:
     hero_pos = hand["hero_position"]
     hero_hand_raw = hand["hero_hand"]
     hero_hand = normalize_hand_name(hero_hand_raw)
-    hero_hand_display = cards_to_emoji(hero_hand_raw)
     no_hero_hand = hand.get("no_hero_hand", False)
     # Compute 1326-combo index for exact postflop lookup (e.g. Ah6h vs generic A6s)
     hero_combo_idx = combo_index_for_hand(hero_hand_raw)
@@ -1829,66 +492,12 @@ def _run_analysis(hand: dict) -> dict:
     icm_note = ""
     icm_solver_average_bb = None
     if is_icm:
-        from icm_modes import find_icm_params
-        player_stacks = hand.get("player_stacks")
-        if player_stacks:
-            icm_params = find_icm_params(
-                hero_index=hero_preflop_idx,
-                player_stacks=player_stacks,
-                pko=hand.get("pko", False),
-                tournament_size=hand.get("tournament_size", 1000),
-                players_remaining=hand.get("players_remaining"),
-                players_remaining_percent=hand.get("players_remaining_percent"),
-                phase=hand.get("phase"),
-                players_at_table=num_players,
-                # Match stacks before hero acts, even when the recorded action is fold.
-                preflop_actions="-".join(hand.get("preflop_actions", "").split("-")[:hero_preflop_idx]),
-                average_stack_bb=hand.get("average_stack_bb"),
-            )
-            gametype = icm_params["gametype"]
-            depth = icm_params["depth"]
-            icm_stacks = icm_params["stacks"]
-            icm_note = icm_params["approximation_note"]
-            icm_solver_average_bb = icm_params.get("solver_average_bb")
-        else:
-            # No per-position stacks — synthesize symmetric stacks and route
-            # through find_stacks() so the solver gets an actually-available
-            # config (SYMMETRIC configs only exist at discrete depths, e.g.
-            # 20/25/30/35/40/50bb for 8-max 1000 BUBBLE — a naive 17bb
-            # symmetric request returns 204 and forces Chip EV fallback).
-            from icm_modes import find_gametype, find_stacks
-            gametype = find_gametype(
-                players_at_table=num_players,
-                pko=hand.get("pko", False),
-                tournament_size=hand.get("tournament_size", 1000),
-                players_remaining=hand.get("players_remaining"),
-                players_remaining_percent=hand.get("players_remaining_percent"),
-                phase=hand.get("phase"),
-            )
-            eff = hand["effective_bb"]
-            if gametype == "MTTGeneral":
-                depth = f"{eff + 0.125:.3f}"
-                icm_stacks = "-".join(f"{eff + 0.125:.3f}" for _ in range(num_players))
-                icm_note = f"ICM 模式: {gametype}\n對稱籌碼: {eff:.0f}bb"
-            else:
-                synth_stacks = [float(eff)] * num_players
-                depth, icm_stacks, stack_metadata = find_stacks(
-                    gametype, synth_stacks,
-                    preflop_actions=hand.get("preflop_actions", ""),
-                    return_metadata=True,
-                )
-                solver_eff = float(icm_stacks.split("-")[0]) - 0.125
-                note_lines = [f"ICM 模式: {gametype}",
-                              f"用戶籌碼: {eff:.0f}bb (對稱)",
-                              f"Solver 籌碼: {solver_eff:.0f}bb (對稱)"]
-                icm_solver_average_bb = stack_metadata.get("avg_stack")
-                if icm_solver_average_bb is not None:
-                    note_lines.append(
-                        f"Solver metadata 均碼: {float(icm_solver_average_bb):g}bb"
-                    )
-                if abs(eff - solver_eff) > 1:
-                    note_lines.append(f"差異: {abs(eff - solver_eff):.0f}bb")
-                icm_note = "\n".join(note_lines)
+        params = resolve_icm_stacks(hand, hero_preflop_idx, num_players)
+        gametype = params["gametype"]
+        depth = params["depth"]
+        icm_stacks = params["stacks"]
+        icm_note = params["approximation_note"]
+        icm_solver_average_bb = params.get("solver_average_bb")
 
     # For ICM preflop_only modes, postflop falls back to chip EV
     # For cash, use the same cash gametype throughout
@@ -1927,46 +536,8 @@ def _run_analysis(hand: dict) -> dict:
             depth = adjusted_depth
         chipev_depth = adjusted_depth
 
-    # Preprocess streets when multiway is simplified to HU. The action
-    # loop below skips actions from positions outside multiway_positions,
-    # but that's wrong when the dropped player was the postflop bettor —
-    # hero ends up "calling" a non-existent bet, the params snapshot
-    # captures e.g. flop_actions=X-X with action_type=C, the API has no
-    # solution for it, and the spot prints "（無 solver 數據）".
-    # Regression: H2830 — 3-way SB/BB/HJ flop, HJ bets, SB calls; the
-    # simplifier kept SB+BB and dropped HJ entirely, so every postflop
-    # hero spot from the call onward had no solver data.
-    # Fix: remap any non-tracked opponent's bet/raise onto the kept
-    # villain (the simplified game only has hero + one opponent), drop
-    # non-tracked checks/folds (no signal in the HU sim), then collapse
-    # an immediately-preceding villain X — checking and then betting on
-    # the same street is invalid HU, the X is a remnant of the original
-    # multiway action order.
     if multiway_positions:
-        villain = next(iter(multiway_positions - {hero_pos}))
-        new_streets = []
-        for s in streets:
-            new_acts: list[dict] = []
-            for act in s.get("actions", []):
-                pos = act.get("position")
-                atype = act.get("action") or ""
-                if pos in multiway_positions:
-                    new_acts.append(dict(act))
-                elif atype.startswith(("R", "AI", "B")):
-                    remapped = dict(act)
-                    remapped["position"] = villain
-                    new_acts.append(remapped)
-            cleaned: list[dict] = []
-            for a in new_acts:
-                if (a["position"] == villain
-                        and (a.get("action") or "").startswith(("R", "AI", "B"))
-                        and cleaned
-                        and cleaned[-1]["position"] == villain
-                        and cleaned[-1].get("action") == "X"):
-                    cleaned.pop()
-                cleaned.append(a)
-            new_streets.append({**s, "actions": cleaned})
-        streets = new_streets
+        streets = heads_up_streets(streets, multiway_positions, hero_pos)
 
     # Compute actual pot from original preflop for pot-percentage bet matching.
     # Used anywhere the solver normalizes raise sizes differently from the
@@ -2023,43 +594,22 @@ def _run_analysis(hand: dict) -> dict:
         # The first hero action may face an open/jam rather than be an RFI.
         # Use its resolved aggressor-bound depth as well as continuation depths.
         preflop_depth = float(node_depths["nodes"][0]["depth"])
-    # D1: a preflop all-in that reopens to hero no longer drags the OPEN node to
-    # jam depth. The global `allin_effective` override still caps the hand-wide
-    # `depth`/`effective_bb` (so the FACING node + header read the jam stack), but
-    # the open decision is its own node played at the hero/cover depth. Example:
-    # CO opens 30bb, SB jams 17bb — the open is a 30bb decision, the call a 17bb
-    # one. (Non-multiway only; multiway keeps its own depth machinery.)
-    if (hero_opened_unopened and not is_icm and allin_effective and node_depths
-            and not multiway_note and node_depths.get("open")):
-        open_depth = float(node_depths["open"]["depth"])
-        if open_depth != preflop_depth:
-            try:
-                renorm = _normalize_preflop_actions(
-                    hand["preflop_actions"], gametype, open_depth)
-                preflop_before = _preflop_before_index(renorm, hero_preflop_idx)
-            except Exception:
-                pass  # fall back to original preflop_before
-            preflop_depth = open_depth
-    elif not is_icm and not allin_effective and not node_depths:
-        hero_stack_bb = hand.get("hero_starting_stack")
-        if not hero_stack_bb and hand.get("player_stacks"):
-            stacks = hand["player_stacks"]
-            # Only use if stacks length matches padded table size (validates correct mapping)
-            if len(stacks) == num_players:
-                if hero_preflop_idx < len(stacks) and stacks[hero_preflop_idx] > 0:
-                    hero_stack_bb = stacks[hero_preflop_idx]
-        if hero_opened_unopened and hero_stack_bb and hero_stack_bb > hand.get("effective_bb", 0):
-            hero_depth = nearest_depth(hero_stack_bb)
-            if hero_depth != preflop_depth:
-                # Re-normalize preflop actions for the new depth — raise sizes
-                # differ by depth (e.g., R2 at 20bb → R2.1 at 25bb).
-                try:
-                    renorm = _normalize_preflop_actions(
-                        hand["preflop_actions"], gametype, hero_depth)
-                    preflop_before = _preflop_before_index(renorm, hero_preflop_idx)
-                except Exception:
-                    pass  # fall back to original preflop_before
-                preflop_depth = hero_depth
+    # A later jam caps the call depth, not the earlier opening decision.
+    opening_depth = preflop_depth
+    if hero_opened_unopened and not is_icm:
+        if allin_effective and node_depths and not multiway_note and node_depths.get("open"):
+            opening_depth = float(node_depths["open"]["depth"])
+        elif not allin_effective and not node_depths:
+            hero_stack = hand.get("hero_starting_stack")
+            stacks = hand.get("player_stacks") or []
+            if not hero_stack and len(stacks) == num_players and hero_idx < len(stacks):
+                hero_stack = stacks[hero_idx]
+            if hero_stack and hero_stack > hand.get("effective_bb", 0):
+                opening_depth = nearest_depth(hero_stack)
+    if opening_depth != preflop_depth:
+        renorm = _normalize_preflop_actions(hand["preflop_actions"], gametype, opening_depth)
+        preflop_before = _preflop_before_index(renorm, hero_idx)
+        preflop_depth = opening_depth
 
     # Multiway (real-structure branch only): query the REAL pre-flop node
     # (cold-callers preserved) for hero's range, not the HU-collapsed line.
@@ -2112,120 +662,13 @@ def _run_analysis(hand: dict) -> dict:
         "hu_fallback_params": preflop_hu_fallback,
     })
 
-    # Check if hero acts again preflop (e.g. opens then faces a 3-bet, or
-    # 3-bets then faces a 4-bet).  Every continuation action by hero is its
-    # own decision node so compact output can show solver data for each one.
-    hero_continuation_seen = False
-    if len(pf_parts) > num_players:
-        active = [i for i in range(num_players) if pf_parts[i] not in ("F", "")]
-        prefix_parts = list(pf_parts[:num_players])
-        cont_idx = 0
-        for j in range(num_players, len(pf_parts)):
-            if not active:
-                break
-            cont_idx %= len(active)
-            actor_idx = active[cont_idx]
-            code = pf_parts[j]
-            prefix = "-".join(prefix_parts)
-
-            if actor_idx == hero_idx:
-                hero_continuation_seen = True
-                n_raises = sum(
-                    1 for p in prefix_parts
-                    if p.startswith("R") or p.startswith("AI")
-                )
-                if n_raises >= 3:
-                    reraise_label = "Facing 4-bet"
-                elif n_raises >= 2:
-                    reraise_label = "Facing 3-bet"
-                else:
-                    reraise_label = "Continuation"
-
-                # Build HU fallback by keeping hero plus the most recent
-                # aggressor before this decision.  Solver often lacks 3-way
-                # cold-call continuations; HU is a reasonable approximation.
-                aggressor_idx = None
-                for k in range(len(prefix_parts) - 1, -1, -1):
-                    if prefix_parts[k].startswith("R") or prefix_parts[k].startswith("AI"):
-                        aggressor_idx = k
-                        break
-                hu_fallback_n = None
-                if aggressor_idx is not None:
-                    cold_callers = [
-                        i for i in active
-                        if i not in (hero_idx, aggressor_idx)
-                    ]
-                    if cold_callers:
-                        hu_parts = list(prefix_parts)
-                        for ci in cold_callers:
-                            hu_parts[ci] = "F"
-                        hu_fallback_n = "-".join(hu_parts)
-
-                hero_spots.append({
-                    "street": "preflop",
-                    "header": f"【Preflop — {reraise_label}】",
-                    "params": dict(gametype=gametype, depth=depth, stacks=icm_stacks,
-                                   preflop_actions=prefix),
-                    "solver_hero_pos": solver_hero_pos,
-                    "action_desc": f"  → 實際行動: {display_hero_pos} {code}（solver code: {code}）",
-                    "taken_code": code,
-                    "depth_caveat": None,
-                    "hu_fallback_params": dict(
-                        gametype=gametype, depth=depth, stacks=icm_stacks,
-                        preflop_actions=hu_fallback_n,
-                    ) if hu_fallback_n else None,
-                })
-
-            prefix_parts.append(code)
-            if code == "F":
-                active.pop(cont_idx)
-            else:
-                cont_idx += 1
-
-    # Some parsers encode a preflop all-in/raise in the initial N-position
-    # pass but omit the final hero response.  Still surface the facing
-    # decision node so the compact output never hides a solver spot (H3428).
-    if not hero_continuation_seen and len(pf_parts) >= num_players:
-        first_round = pf_parts[:num_players]
-        if hero_idx < len(first_round) and first_round[hero_idx] not in ("", "F"):
-            aggressor_code = None
-            omitted_prefix = _preflop_omitted_response_prefix(
-                pf_parts, num_players, hero_idx,
-            )
-            if omitted_prefix:
-                omitted_parts = omitted_prefix.split("-")
-            else:
-                omitted_parts = []
-            for code in omitted_parts[hero_idx + 1:]:
-                if code.startswith("R") or code.startswith("AI"):
-                    aggressor_code = code
-            if aggressor_code and omitted_prefix:
-                n_raises = sum(
-                    1 for p in omitted_parts
-                    if p.startswith("R") or p.startswith("AI")
-                )
-                if aggressor_code == "RAI" or aggressor_code.startswith("AI"):
-                    reraise_label = "Facing all-in"
-                elif n_raises >= 3:
-                    reraise_label = "Facing 4-bet"
-                else:
-                    reraise_label = "Facing 3-bet"
-                hero_spots.append({
-                    "street": "preflop",
-                    "header": f"【Preflop — {reraise_label}】",
-                    "params": dict(
-                        gametype=gametype, depth=depth, stacks=icm_stacks,
-                        preflop_actions=omitted_prefix,
-                    ),
-                    "solver_hero_pos": solver_hero_pos,
-                    "action_desc": None,
-                    "depth_caveat": None,
-                })
+    continuations, hero_continuation_seen = _preflop_continuations(
+        pf_parts, num_players, hero_idx, solver_hero_pos, display_hero_pos, gametype, depth, icm_stacks,
+    )
+    hero_spots.extend(continuations)
 
     board = ""
-    flop_acts = ""
-    turn_acts = ""
-    river_acts = ""
+    actions = {f"{street}_actions": "" for street in STREET_NAMES}
     chipev_preflop = preflop_actions  # default; overridden for ICM on flop
     all_in_resolved = False  # True after an all-in is called — no further betting
 
@@ -2241,88 +684,49 @@ def _run_analysis(hand: dict) -> dict:
 
     for street_idx, street in enumerate(streets):
         street_name = STREET_NAMES[street_idx]
-
-        # Always accumulate board cards, even for streets with no actions
+        action_key = f"{street_name}_actions"
+        if all_in_resolved:
+            break
         if street_idx == 0:
             board = street.get("board") or street.get("cards") or street.get("card", "")
             street_header = f"【Flop: {cards_to_emoji(board)}】"
-        elif street_idx == 1:
+        else:
             card = street.get("card") or street.get("cards", "")
             board += card
-            street_header = f"【Turn: {cards_to_emoji(card)}（Board: {cards_to_emoji(board)}）】"
-        elif street_idx == 2:
-            card = street.get("card") or street.get("cards", "")
-            board += card
-            street_header = f"【River: {cards_to_emoji(card)}（Board: {cards_to_emoji(board)}）】"
+            street_header = f"【{street_name.capitalize()}: {cards_to_emoji(card)}（Board: {cards_to_emoji(board)}）】"
 
-        # Skip streets after all-in is resolved (no further betting possible)
-        if all_in_resolved:
+        acts = street.get("actions")
+        has_later = any(s.get("actions") for s in streets[street_idx + 1:])
+        if not acts and has_later:
+            actions[action_key] = "X-X"
+            continue
+        if not acts and not no_hero_hand:
             continue
 
-        # Skip streets with no actions (e.g. preflop all-in, board dealt but no play)
-        # But if a later street has actions, infer check-through
-        if not street.get("actions"):
-            # If this is flop/turn with no actions but later streets exist,
-            # both players checked through — record X-X for the API
-            has_later = any(s.get("actions") for s in streets[street_idx + 1:])
-            if no_hero_hand and not has_later:
-                post_gametype = chipev_gametype if is_icm else gametype
-                post_depth = chipev_depth if is_icm else depth
-                if is_icm and street_idx == 0:
-                    chipev_preflop = _normalize_preflop_actions(
-                        hand["preflop_actions"], chipev_gametype, chipev_depth,
-                    )
-                street_states[street_name] = {
-                    "board": board, "flop_actions": flop_acts,
-                    "turn_actions": turn_acts, "river_actions": river_acts,
-                }
-                hero_spots.append({
-                    "street": street_name, "header": street_header,
-                    "params": {
-                        "gametype": post_gametype, "depth": post_depth,
-                        "preflop_actions": (
-                            chipev_preflop if is_icm else preflop_actions),
-                        "board": board, "flop_actions": flop_acts,
-                        "turn_actions": turn_acts, "river_actions": river_acts,
-                    },
-                    "solver_hero_pos": solver_hero_pos,
-                    "action_desc": None,
-                })
-            if has_later:
-                if street_idx == 0:
-                    flop_acts = "X-X"
-                elif street_idx == 1:
-                    turn_acts = "X-X"
+        street_states[street_name] = {"board": board, **actions}
+        # Postflop uses chip EV for ICM modes (preflop_only)
+        post_gametype = chipev_gametype if is_icm else gametype
+        post_depth = chipev_depth if is_icm else depth
+        # Normalize preflop for chip EV context (only once on flop)
+        if is_icm and street_idx == 0:
+            chipev_preflop = _normalize_preflop_actions(
+                hand["preflop_actions"], chipev_gametype, chipev_depth,
+            )
+        if not acts:
+            hero_spots.append({
+                "street": street_name, "header": street_header,
+                "params": {
+                    "gametype": post_gametype, "depth": post_depth,
+                    "preflop_actions": chipev_preflop if is_icm else preflop_actions,
+                    **street_states[street_name],
+                },
+                "solver_hero_pos": solver_hero_pos, "action_desc": None,
+            })
             continue
 
-        # Infer missing hero call: if an opponent bet/raised but hero didn't
-        # respond, hero must have called (LLM sometimes omits hero's calls).
-        # On non-final streets: hand continues → hero called.
-        # On final street: opponent bet and hero is still in → assume call
-        # to show GTO data for the decision point.
-        acts = street["actions"]
-        if acts:
-            last_act = acts[-1]
-            last_pos = last_act["position"]
-            last_type = last_act["action"]
-            hero_acted = any(a["position"] == hero_pos for a in acts)
-            if (last_pos != hero_pos
-                    and last_type not in ("X", "F")
-                    and not hero_acted):
-                inferred_size = last_act.get("size", 0)
-                acts.append({
-                    "position": hero_pos,
-                    "action": "C",
-                    "size": inferred_size,
-                })
-
-        # Snapshot state at start of this street (before actions)
-        street_states[street_name] = {
-            "board": board,
-            "flop_actions": flop_acts,
-            "turn_actions": turn_acts,
-            "river_actions": river_acts,
-        }
+        # A parser may omit hero's only response to the last bet.
+        if acts[-1]["action"] not in ("X", "F") and not any(a["position"] == hero_pos for a in acts):
+            acts.append({"position": hero_pos, "action": "C", "size": acts[-1].get("size", 0)})
 
         street_first_hero = True
         outstanding_bet = 0
@@ -2333,20 +737,8 @@ def _run_analysis(hand: dict) -> dict:
         # to distinguish cbet vs facing-donk/probe vs facing-check-raise.
         _street_actions_so_far: list[dict] = []
 
-        # Postflop uses chip EV for ICM modes (preflop_only)
-        post_gametype = chipev_gametype if is_icm else gametype
-        post_depth = chipev_depth if is_icm else depth
-        # Normalize preflop for chip EV context (only once on flop)
-        if is_icm and street_idx == 0:
-            chipev_preflop = _normalize_preflop_actions(
-                hand["preflop_actions"], chipev_gametype, chipev_depth,
-            )
-
-        # ── Postflop depth escalation ──
-        # At very shallow depths (e.g. 8-9bb) the solver may not have
-        # postflop solutions.  Detect this on the flop and bump up to the
-        # next available depth that has data.
-        if street_idx == 0 and street.get("actions"):
+        # Probe the flop once. Some shallow trees have no postflop solutions.
+        if street_idx == 0:
             post_preflop_check = chipev_preflop if is_icm else preflop_actions
             _probe = get_next_actions(
                 gametype=post_gametype, depth=post_depth,
@@ -2355,26 +747,13 @@ def _run_analysis(hand: dict) -> dict:
             if _probe and not _probe["next_actions"].get("available_actions"):
                 cur_bb = float(post_depth) - 0.125
                 higher = higher_mtt_depths(cur_bb)
-                candidate_bbs: list[float] = []
-                if multiway_positions:
-                    hero_stack_bb = hand.get("hero_starting_stack")
-                    if hero_stack_bb:
-                        hero_try_depth = nearest_depth(hero_stack_bb)
-                        hero_try_bb = float(hero_try_depth) - 0.125
-                        if hero_try_bb > cur_bb:
-                            candidate_bbs.append(hero_try_bb)
-                        candidate_bbs.extend(higher)
-                    else:
-                        candidate_bbs.extend(higher[:3])
-                else:
-                    candidate_bbs.extend(higher[:3])
-                # Preserve order while removing duplicates.
-                seen_bbs: set[float] = set()
-                candidate_bbs = [
-                    d for d in candidate_bbs
-                    if not (d in seen_bbs or seen_bbs.add(d))
-                ]
-                for try_bb in candidate_bbs:
+                hero_stack = hand.get("hero_starting_stack") if multiway_positions else None
+                candidates = higher if hero_stack else higher[:3]
+                if hero_stack:
+                    hero_bb = float(nearest_depth(hero_stack)) - 0.125
+                    if hero_bb > cur_bb:
+                        candidates = [hero_bb, *higher]
+                for try_bb in dict.fromkeys(candidates):
                     try_depth = try_bb + 0.125
                     try_gametype = select_mtt_analysis_gametype(
                         post_gametype, try_bb,
@@ -2423,15 +802,10 @@ def _run_analysis(hand: dict) -> dict:
             action_type = act["action"]
             target_size = act.get("size", 0)
             pot_fraction = act.get("pot_fraction")
-            # Parse size from action string if not provided separately
-            if not target_size and action_type.startswith("R"):
+            if not target_size and action_type.startswith(("R", "AI")):
+                suffix = action_type[2:] if action_type.startswith("AI") else action_type[1:]
                 try:
-                    target_size = float(action_type[1:])
-                except (ValueError, IndexError):
-                    pass
-            if not target_size and action_type.startswith("AI"):
-                try:
-                    target_size = float(action_type[2:]) if len(action_type) > 2 else 0
+                    target_size = float(suffix or 0)
                 except ValueError:
                     pass
 
@@ -2455,23 +829,6 @@ def _run_analysis(hand: dict) -> dict:
                 ):
                     continue
 
-            # Skip actions from positions not in simplified heads-up
-            if multiway_positions and pos not in multiway_positions:
-                # Still track pot changes from folded players
-                if actual_pot > 0:
-                    if action_type == "C":
-                        prev = street_investments.get(pos, 0)
-                        actual_pot += outstanding_bet - prev
-                        display_pot += outstanding_bet - prev
-                        street_investments[pos] = outstanding_bet
-                    elif action_type not in ("X", "F"):
-                        prev = street_investments.get(pos, 0)
-                        actual_pot += target_size - prev
-                        display_pot += target_size - prev
-                        street_investments[pos] = target_size
-                        outstanding_bet = target_size
-                continue
-
             # Skip duplicate simple actions from the same position on the
             # same street (e.g., two SB checks).  In multiway pots the LLM
             # sometimes assigns another player's action to the wrong position;
@@ -2482,56 +839,20 @@ def _run_analysis(hand: dict) -> dict:
 
             post_preflop = chipev_preflop if is_icm else preflop_actions
 
-            if pos == hero_pos:
-                params = dict(
-                    gametype=post_gametype, depth=post_depth,
-                    preflop_actions=post_preflop, board=board,
-                    flop_actions=flop_acts, turn_actions=turn_acts,
-                    river_actions=river_acts,
+            params = dict(
+                gametype=post_gametype, depth=post_depth,
+                preflop_actions=post_preflop, board=board,
+                **actions,
+            )
+            taken_code = action_type
+            if action_type not in ("X", "C", "F"):
+                available = get_next_actions(**params)["next_actions"]["available_actions"]
+                taken_code = resolve_postflop_raise(
+                    available, action_type, target_size, pot_fraction, allin=act.get("allin"),
+                    pot=actual_pot, outstanding=outstanding_bet, invested=street_investments.get(pos, 0),
                 )
 
-                if action_type in ("X", "C", "F"):
-                    taken_code = action_type
-                else:
-                    next_resp = get_next_actions(**params)
-                    avail = next_resp["next_actions"]["available_actions"]
-                    if bool(act.get("allin")) or action_type.startswith("AI"):
-                        # A real short-stack shove can map to a numeric raise
-                        # in a deeper solver avatar (GTOW does this rather than
-                        # forcing the tree's larger RAI; c1e29db3). Keep the
-                        # explicit all-in flag separately for response logic.
-                        # Explicit all-in is an absolute bb amount, never an
-                        # LLM percentage token; bypass percentage auto-detect.
-                        taken_code = _find_postflop_allin_action(avail, target_size)
-                    elif pot_fraction is not None:
-                        taken_code = (find_closest_nonallin_postflop_action(
-                            avail, target_size, pot_fraction) or action_type)
-                    elif actual_pot > 0:
-                        # GTOW sizes both bets and raises by pot fraction. For
-                        # raises the fraction is increment / pot after calling,
-                        # not the raw total-to amount / current pot.
-                        actor_prev = street_investments.get(pos, 0)
-                        call_needed = max(0.0, outstanding_bet - actor_prev)
-                        pct = (
-                            max(0.0, target_size - outstanding_bet)
-                            / max(actual_pot + call_needed, 1e-9)
-                            if outstanding_bet > 0
-                            else target_size / actual_pot
-                        )
-                        taken_code = _find_action_by_pot_pct(
-                            avail, target_size, actual_pot, target_pct=pct,
-                            allow_allin_snap=False)
-                    else:
-                        # When action is a raise/bet but size is unknown (0), restrict
-                        # matching to raise actions only — otherwise C/X wins by proximity
-                        match_avail = avail
-                        if not target_size and action_type.startswith(("R", "AI")):
-                            raise_only = [a for a in avail if a["action"]["code"] not in ("X", "C", "F")]
-                            if raise_only:
-                                match_avail = raise_only
-                        taken_code = (find_closest_nonallin_postflop_action(
-                            match_avail, target_size) or action_type)
-
+            if pos == hero_pos:
                 size_str = (
                     f" {target_size}bb" if target_size
                     else (f" {float(pot_fraction):.0%} pot"
@@ -2583,76 +904,21 @@ def _run_analysis(hand: dict) -> dict:
                     "street_actions_before_hero": list(_street_actions_so_far),
                 })
                 street_first_hero = False
-            else:
-                if action_type in ("X", "C", "F"):
-                    taken_code = action_type
+
+            if actual_pot > 0 and action_type not in ("X", "F"):
+                if action_type != "C" and pot_fraction is not None and not target_size:
+                    # A percentage alone does not establish a new absolute pot.
+                    actual_pot = display_pot = outstanding_bet = 0
                 else:
-                    params = dict(
-                        gametype=post_gametype, depth=post_depth,
-                        preflop_actions=post_preflop, board=board,
-                        flop_actions=flop_acts, turn_actions=turn_acts,
-                        river_actions=river_acts,
-                    )
-                    next_resp = get_next_actions(**params)
-                    avail = next_resp["next_actions"]["available_actions"]
-                    if bool(act.get("allin")) or action_type.startswith("AI"):
-                        taken_code = _find_postflop_allin_action(avail, target_size)
-                    elif pot_fraction is not None:
-                        taken_code = (find_closest_nonallin_postflop_action(
-                            avail, target_size, pot_fraction) or action_type)
-                    elif actual_pot > 0:
-                        actor_prev = street_investments.get(pos, 0)
-                        call_needed = max(0.0, outstanding_bet - actor_prev)
-                        pct = (
-                            max(0.0, target_size - outstanding_bet)
-                            / max(actual_pot + call_needed, 1e-9)
-                            if outstanding_bet > 0
-                            else target_size / actual_pot
-                        )
-                        taken_code = _find_action_by_pot_pct(
-                            avail, target_size, actual_pot, target_pct=pct,
-                            allow_allin_snap=False)
-                    else:
-                        # When action is a raise/bet but size is unknown (0), restrict
-                        # matching to raise actions only — otherwise C/X wins by proximity
-                        match_avail = avail
-                        if not target_size and action_type.startswith(("R", "AI")):
-                            raise_only = [a for a in avail if a["action"]["code"] not in ("X", "C", "F")]
-                            if raise_only:
-                                match_avail = raise_only
-                        taken_code = (find_closest_nonallin_postflop_action(
-                            match_avail, target_size) or action_type)
-
-            # Track actual pot through postflop (for multiway percentage matching)
-            if actual_pot > 0:
-                if action_type in ("X", "F"):
-                    pass
-                elif action_type == "C":
-                    prev = street_investments.get(pos, 0)
-                    actual_pot += outstanding_bet - prev
-                    display_pot += outstanding_bet - prev
+                    if action_type != "C":
+                        outstanding_bet = target_size
+                    increment = outstanding_bet - street_investments.get(pos, 0)
+                    actual_pot += increment
+                    display_pot += increment
                     street_investments[pos] = outstanding_bet
-                elif pot_fraction is not None and not target_size:
-                    # The solver line is exact in percentage space, but the
-                    # real BB pot remains unknown. Do not fabricate later
-                    # absolute-pot accounting from a zero placeholder.
-                    actual_pot = 0
-                    display_pot = 0
-                    outstanding_bet = 0
-                else:  # bet/raise
-                    prev = street_investments.get(pos, 0)
-                    actual_pot += target_size - prev
-                    display_pot += target_size - prev
-                    street_investments[pos] = target_size
-                    outstanding_bet = target_size
 
-            # Advance action string (only for positions in the simplified pair)
-            if street_idx == 0:
-                flop_acts = f"{flop_acts}-{taken_code}" if flop_acts else taken_code
-            elif street_idx == 1:
-                turn_acts = f"{turn_acts}-{taken_code}" if turn_acts else taken_code
-            elif street_idx == 2:
-                river_acts = f"{river_acts}-{taken_code}" if river_acts else taken_code
+            prior = actions[action_key]
+            actions[action_key] = f"{prior}-{taken_code}" if prior else taken_code
 
             # Record this action for later hero spots on the same street.
             # Use the raw action_type (X/C/F/R<size>/AI*) so the categorizer
@@ -2676,82 +942,35 @@ def _run_analysis(hand: dict) -> dict:
                 or bool(act.get("allin"))
             )
 
-        # After processing all actions on this street, check for incomplete
-        # check-throughs.  When the parsed JSON only records one player's
-        # check (e.g., only "BB X" on the turn with no "HJ X"), but later
-        # streets have actions, both players must have checked through.
-        # Append an implied opponent check so the action string becomes
-        # "X-X" instead of just "X".
-        if not all_in_resolved:
-            cur_acts = (flop_acts if street_idx == 0
-                        else turn_acts if street_idx == 1
-                        else river_acts)
-            # Only a single check was recorded and the street has later action
-            if cur_acts == "X":
-                has_later = any(s.get("actions") for s in streets[street_idx + 1:])
-                if has_later:
-                    if street_idx == 0:
-                        flop_acts = "X-X"
-                    elif street_idx == 1:
-                        turn_acts = "X-X"
-                    elif street_idx == 2:
-                        river_acts = "X-X"
+        if has_later and not all_in_resolved and actions[action_key] == "X":
+            actions[action_key] = "X-X"
 
-    # ── Phase 1.5: Create hero spot at current decision point ──
-    # When the hand ends with opponent action and it's hero's turn to act
-    # (e.g., BB checks on turn, hero hasn't acted yet), create a hero spot
-    # so the user sees GTO strategy for the current decision.
-    if streets and not all_in_resolved:
-        last_street = streets[-1]
-        last_acts = last_street.get("actions", [])
-        if last_acts:
-            last_pos = last_acts[-1]["position"]
-            hero_acted_last_street = any(
-                a["position"] == hero_pos for a in last_acts)
-            if last_pos != hero_pos and not hero_acted_last_street:
-                # Hero hasn't acted — create spot at current decision
-                last_street_idx = len(streets) - 1
-                street_name = (["flop", "turn", "river"]
-                               [last_street_idx] if last_street_idx < 3
-                               else f"street{last_street_idx}")
-                post_gametype = chipev_gametype if is_icm else gametype
-                post_depth = chipev_depth if is_icm else depth
-                post_preflop = chipev_preflop if is_icm else preflop_actions
-                params = dict(gametype=post_gametype, depth=post_depth,
-                              preflop_actions=post_preflop)
-                # Build full board: flop board + turn card + river card
-                full_board = streets[0].get("board", "")
-                for si in range(1, last_street_idx + 1):
-                    full_board += streets[si].get("card", "")
-                params["board"] = full_board
-                params["flop_actions"] = flop_acts
-                if last_street_idx >= 1:
-                    params["turn_actions"] = turn_acts
-                if last_street_idx >= 2:
-                    params["river_actions"] = river_acts
-
-                # Build display card for turn/river
-                display_card = last_street.get("card", "")
-                street_label = (f"{street_name.capitalize()}: "
-                                f"{cards_to_emoji(display_card)}" if display_card
-                                else f"{street_name.capitalize()}: {cards_to_emoji(full_board)}")
-                # Hero hasn't acted on this final street — every recorded
-                # action on it is "before hero" for categorization purposes.
-                actions_before_hero = [
-                    {"position": a.get("position"),
-                     "action":   a.get("action"),
-                     "size":     a.get("size", 0)}
-                    for a in last_acts
-                ]
-                hero_spots.append({
-                    "street": street_name,
-                    "header": street_label,
-                    "params": params,
-                    "solver_hero_pos": solver_hero_pos,
-                    "action_desc": f"→ Hero 的決策點",
-                    "taken_code": None,  # hero hasn't acted
-                    "street_actions_before_hero": actions_before_hero,
-                })
+    # A final check can leave a pending hero decision without an action token.
+    last_actions = streets[-1].get("actions", []) if streets else []
+    if (last_actions and not all_in_resolved
+            and not any(a["position"] == hero_pos for a in last_actions)):
+        params = dict(
+            gametype=chipev_gametype if is_icm else gametype,
+            depth=chipev_depth if is_icm else depth,
+            preflop_actions=chipev_preflop if is_icm else preflop_actions,
+            board=board,
+        )
+        for street in STREET_NAMES[:len(streets)]:
+            key = f"{street}_actions"
+            params[key] = actions[key]
+        card = streets[-1].get("card") or board
+        hero_spots.append({
+            "street": street_name,
+            "header": f"{street_name.capitalize()}: {cards_to_emoji(card)}",
+            "params": params,
+            "solver_hero_pos": solver_hero_pos,
+            "action_desc": "→ Hero 的決策點",
+            "taken_code": None,
+            "street_actions_before_hero": [
+                {"position": a.get("position"), "action": a.get("action"), "size": a.get("size", 0)}
+                for a in last_actions
+            ],
+        })
 
     t_phase1 = time.time()
 
@@ -2772,15 +991,8 @@ def _run_analysis(hand: dict) -> dict:
             bypass_cache=bypass_cache,
         )
 
-    solutions = [None] * len(hero_spots)
     with ThreadPoolExecutor(max_workers=len(hero_spots)) as executor:
-        future_to_idx = {
-            executor.submit(_fetch_with_token, spot["params"]): i
-            for i, spot in enumerate(hero_spots)
-        }
-        for future in as_completed(future_to_idx):
-            idx = future_to_idx[future]
-            solutions[idx] = future.result()
+        solutions = list(executor.map(_fetch_with_token, (spot["params"] for spot in hero_spots)))
 
     # Retry preflop hero spots after any postflop depth escalation.  In
     # shallow multiway-overcall hands the postflop approximation may move to
@@ -2789,31 +1001,19 @@ def _run_analysis(hand: dict) -> dict:
     for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
         if sol is not None or spot["street"] != "preflop" or spot.get("hu_fallback_params"):
             continue
-        retry_depths = []
-        for d in (
-            spot["params"].get("depth"),
-            depth if not is_icm else chipev_depth,
-            nearest_depth(hand.get("hero_starting_stack")) if hand.get("hero_starting_stack") else None,
-        ):
-            if d is not None and d not in retry_depths:
-                retry_depths.append(d)
-        retry_pfs = []
-        for pf in (
-            spot["params"].get("preflop_actions"),
-            _preflop_before_index(preflop_actions, hero_preflop_idx),
-        ):
-            if pf is not None and pf not in retry_pfs:
-                retry_pfs.append(pf)
-        for retry_depth in retry_depths:
-            for retry_pf in retry_pfs:
-                retry_params = dict(spot["params"], depth=retry_depth,
-                                    preflop_actions=retry_pf)
-                retry_sol = _fetch_with_token(retry_params, bypass_cache=True)
-                if retry_sol:
-                    solutions[i] = retry_sol
-                    hero_spots[i]["params"] = retry_params
-                    break
-            if solutions[i]:
+        params = spot["params"]
+        depths = [params.get("depth"), chipev_depth if is_icm else depth]
+        if hand.get("hero_starting_stack"):
+            depths.append(nearest_depth(hand["hero_starting_stack"]))
+        lines = (params.get("preflop_actions"), _preflop_before_index(preflop_actions, hero_preflop_idx))
+        for retry_depth, line in product(dict.fromkeys(depths), dict.fromkeys(lines)):
+            if retry_depth is None or line is None:
+                continue
+            retry = dict(params, depth=retry_depth, preflop_actions=line)
+            candidate = _fetch_with_token(retry, bypass_cache=True)
+            if candidate:
+                solutions[i] = candidate
+                spot["params"] = retry
                 break
 
     # Retry with HU fallback for spots that returned no solution
@@ -2844,74 +1044,30 @@ def _run_analysis(hand: dict) -> dict:
                     hero_spots[i]["solution_params"] = chipev_params
                     icm_fallback_note = "⚠ ICM 模式不可用（可能需要更高等級的 GTO Wizard 訂閱），已自動改用 Chip EV"
 
-    # Retry postflop spots with GTO-recommended action substitution.
-    # When hero's actual bet maps to a low-frequency solver action (e.g. 33% pot
-    # when GTO says 20% pot), the solver may not expand that line for later streets.
-    # Fix: substitute hero's action with the GTO-recommended (highest freq) action
-    # from the previous spot's solution, and retry.
+    # A rare sizing can leave a later decision unsolved. Disclose the replacement.
     gto_line_note = ""
     for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
         if no_hero_hand or sol is not None or spot["street"] == "preflop":
             continue
-        # Find the previous hero spot on the same or earlier street that has a solution
         for j in range(i - 1, -1, -1):
-            prev_spot = hero_spots[j]
-            prev_sol = solutions[j]
-            prev_taken = prev_spot.get("taken_code")
-            if not prev_sol or not prev_taken or prev_taken in ("X", "C", "F"):
+            previous = hero_spots[j]
+            substitution = _retry_rare_bet(spot["params"], previous, solutions[j], solver_hero_pos, hero_hand)
+            if not substitution:
                 continue
-            # Find the best action for hero's hand at that spot
-            best_code = None
-            best_freq = 0
-            hn = normalize_hand_name(hero_hand)
-            for pi in prev_sol.get("players_info", []):
-                if pi["player"]["position"] != solver_hero_pos:
-                    continue
-                shc = pi.get("simple_hand_counters", {})
-                hd = shc.get(hn)
-                if not hd:
-                    break
-                for code, freq in hd.get("actions_total_frequencies", {}).items():
-                    if freq > best_freq:
-                        best_freq = freq
-                        best_code = code
-                break
-            if not best_code or best_code == prev_taken:
-                continue
-            # Only substitute when hero's action had very low frequency (<10%)
-            hn2 = normalize_hand_name(hero_hand)
-            hero_taken_freq = 0
-            for pi in prev_sol.get("players_info", []):
-                if pi["player"]["position"] != solver_hero_pos:
-                    continue
-                shc2 = pi.get("simple_hand_counters", {})
-                hd2 = shc2.get(hn2)
-                if hd2:
-                    hero_taken_freq = hd2.get("actions_total_frequencies", {}).get(prev_taken, 0)
-                break
-            if hero_taken_freq >= 0.10:
-                continue
-            # Substitute hero's action in the params
-            retry_params = dict(spot["params"])
-            prev_street = prev_spot["street"]
-            action_key = f"{prev_street}_actions"
-            if action_key in retry_params and prev_taken in retry_params[action_key]:
-                retry_params[action_key] = retry_params[action_key].replace(
-                    prev_taken, best_code, 1)
-                retry_sol = _fetch_with_token(retry_params)
-                if retry_sol:
-                    solutions[i] = retry_sol
-                    # Build descriptive labels for the note
-                    from gto_formatter import _action_label
-                    taken_label = _action_label(prev_taken, prev_sol)
-                    best_label = _action_label(best_code, prev_sol)
-                    prev_street_name = prev_street.capitalize()
-                    gto_line_note = (
-                        f"⚠ Hero 在 {prev_street_name} 的下注（{taken_label}）偏離 GTO 建議（{best_label}），"
-                        f"{spot['street'].capitalize()} 的分析假設走 GTO 建議路線（{best_label}）作為參考"
-                    )
-                    # Update the spot params for display
-                    hero_spots[i]["params"] = retry_params
+            retry, best_code = substitution
+            candidate = _fetch_with_token(retry)
+            if candidate:
+                from gto_formatter import _action_label
+
+                solutions[i] = candidate
+                spot["params"] = retry
+                street = previous["street"]
+                taken = _action_label(previous["taken_code"], solutions[j])
+                best = _action_label(best_code, solutions[j])
+                gto_line_note = (
+                    f"⚠ Hero 在 {street.capitalize()} 的下注（{taken}）偏離 GTO 建議（{best}），"
+                    f"{spot['street'].capitalize()} 的分析假設走 GTO 建議路線（{best}）作為參考"
+                )
             break
 
     # ── Phase 2.5: Preflop open depth correction ──
@@ -2953,7 +1109,6 @@ def _run_analysis(hand: dict) -> dict:
                 if can_open(candidate):
                     solutions[0] = candidate
                     hero_spots[0]["params"] = retry
-                    preflop_depth = retry["depth"]
 
     # ── Phase 2.6: Postflop depth upgrade for off-range hero ──
     # When hero's preflop action (e.g., raise 2bb) differs from GTO (e.g.,
@@ -2961,33 +1116,17 @@ def _run_analysis(hand: dict) -> dict:
     # higher depths where the combo IS in the raise range.  This gives the
     # user useful postflop analysis despite the preflop deviation.
     offrange_note = ""
+    empty_actions = dict.fromkeys(actions, "")
     if not is_icm and not no_hero_hand and hero_combo_idx is not None:
+        # Only a missing combo at the first postflop root warrants a depth retry.
+        first_spot = next((spot for spot, sol in zip(hero_spots, solutions)
+                           if spot["street"] != "preflop" and sol is not None), None)
         has_offrange = False
-        # Trigger when hero combo is 0% at the FIRST postflop spot (flop start).
-        # This means the hand truly shouldn't be in the postflop range
-        # (e.g., GTO says all-in preflop but hero called).
-        # Don't trigger for hands that are just 0% at a later node after
-        # specific actions — those are legitimate range reductions.
-        first_postflop = None
-        for spot, sol in zip(hero_spots, solutions):
-            if spot["street"] != "preflop" and sol is not None:
-                first_postflop = (spot, sol)
-                break
-        if first_postflop:
-            fp_spot, fp_sol = first_postflop
-            # Check range at flop start (no actions = before any bets)
-            flop_start_params = dict(fp_spot["params"])
-            flop_start_params["flop_actions"] = ""
-            flop_start_params["turn_actions"] = ""
-            flop_start_params["river_actions"] = ""
-            flop_start_sol = _fetch_with_token(flop_start_params)
-            if flop_start_sol:
-                for pi in flop_start_sol["players_info"]:
-                    if pi["player"]["position"] == spot.get("solver_hero_pos", solver_hero_pos):
-                        rng = pi.get("range", [])
-                        if len(rng) == 1326 and rng[hero_combo_idx] < 0.005:
-                            has_offrange = True
-                        break
+        if first_spot:
+            root = _fetch_with_token({**first_spot["params"], **empty_actions})
+            position = first_spot.get("solver_hero_pos", solver_hero_pos)
+            reach = _player_info(root or {}, position).get("range", [])
+            has_offrange = len(reach) == 1326 and reach[hero_combo_idx] < .005
 
         if has_offrange:
             current_bb = float(depth) - 0.125 if isinstance(depth, (int, float)) else 0
@@ -3013,133 +1152,62 @@ def _run_analysis(hand: dict) -> dict:
                                     preflop_actions=renorm_pf, board=first_board,
                                     flop_actions="")
                 check_sol = _fetch_with_token(check_params)
-                found = False
-                if check_sol:
-                    for pi in check_sol["players_info"]:
-                        if pi["player"]["position"] == solver_hero_pos:
-                            rng = pi.get("range", [])
-                            if len(rng) == 1326 and rng[hero_combo_idx] >= 0.005:
-                                found = True
-                            break
-                if found:
-                    # Re-run at higher depth.  Action codes may differ
-                    # (e.g., at 14bb BB can only F/C/RAI but at 17bb
-                    # there's R9.35).  For each hero spot, update depth
-                    # and preflop, then re-match any raise/bet actions.
-                    import re as _re_mod
-                    _fb = streets[0].get("board", "") if streets else ""
-                    _tb = _fb + (streets[1].get("card", "")
-                                 if len(streets) > 1 else "")
-                    _rb = _tb + (streets[2].get("card", "")
-                                 if len(streets) > 2 else "")
-                    for i, (spot, _) in enumerate(zip(hero_spots, solutions)):
-                        if spot["street"] == "preflop":
-                            continue
-                        old_code = spot.get("taken_code", "")
-                        retry_params = dict(spot["params"],
-                                            gametype=try_gametype,
-                                            depth=try_depth,
-                                            preflop_actions=renorm_pf)
-                        # Opponent bet/raise codes in the spot's postflop
-                        # action strings were matched against the OLD depth's
-                        # bet grid.  At the new depth those codes may not
-                        # exist; an unmatched action string silently collapses
-                        # the API to the street-root node (wrong player to
-                        # act).  Re-derive them against the new depth.
-                        _nf, _nt, _nr = _rederive_postflop_codes(
-                            retry_params, _fb, _tb, _rb,
-                            retry_params.get("flop_actions", ""),
-                            retry_params.get("turn_actions", ""),
-                            retry_params.get("river_actions", ""),
-                        )
-                        retry_params["flop_actions"] = _nf
-                        retry_params["turn_actions"] = _nt
-                        retry_params["river_actions"] = _nr
-                        # Check if old action code needs re-matching
-                        _desc = spot.get("action_desc", "")
-                        _orig_is_raise = (" R" in _desc and "bb" in _desc)
-                        if _orig_is_raise and old_code in ("C", "X"):
-                            # Mis-matched raise→call/check. Re-match
-                            # at new depth.  Spot params already
-                            # represent state BEFORE hero's action.
-                            _re_probe = get_next_actions(**retry_params)
-                            if _re_probe:
-                                _avail = _re_probe["next_actions"].get(
-                                    "available_actions", [])
-                                if _avail:
-                                    _m = _re_mod.search(
-                                        r'([\d.]+)bb', _desc)
-                                    _tgt = float(_m.group(1)) if _m else 0
-                                    new_code = find_closest_action_postflop(
-                                        _avail, _tgt)
-                                    old_code = new_code
-                                    # Spot params are BEFORE hero's
-                                    # action; don't modify them.
-                                    spot["taken_code"] = new_code
-                                    spot["action_desc"] = (
-                                        _desc.rsplit("solver code:", 1)[0]
-                                        + f"solver code: {new_code}）")
-                        else:
-                            # Simple action (X/C/F) — keep as-is
-                            pass
-                        retry_sol = _fetch_with_token(retry_params)
-                        if not retry_sol:
-                            # Fallback: query without postflop actions
-                            retry_params2 = dict(retry_params)
-                            retry_params2["flop_actions"] = ""
-                            retry_params2["turn_actions"] = ""
-                            retry_params2["river_actions"] = ""
-                            retry_sol = _fetch_with_token(retry_params2)
-                        if retry_sol:
-                            solutions[i] = retry_sol
-                            hero_spots[i]["params"] = retry_params
-                    offrange_note = (
-                        f"⚠ 此深度 {hero_hand} 不在 postflop range，"
-                        f"postflop 使用 {try_bb:.0f}bb solver 近似（僅供參考）"
+                if not check_sol or not _combo_idx_in_player_range(
+                    check_sol, solver_hero_pos, hero_combo_idx, min_range=.005,
+                ):
+                    continue
+                # H2890: stale bet codes silently query the wrong player at a new depth.
+                turn_board = first_board + (streets[1].get("card", "") if len(streets) > 1 else "")
+                river_board = turn_board + (streets[2].get("card", "") if len(streets) > 2 else "")
+                for i, spot in enumerate(hero_spots):
+                    if spot["street"] == "preflop":
+                        continue
+                    retry = dict(spot["params"], gametype=try_gametype,
+                                 depth=try_depth, preflop_actions=renorm_pf)
+                    codes = _rederive_postflop_codes(
+                        retry, first_board, turn_board, river_board,
+                        *(retry.get(key, "") for key in empty_actions),
                     )
-                    break
-
-    # Exact-combo postflop guard for off-size branches: when a prior hero bet
-    # on the same street had to be mapped to a solver bucket that differs
-    # materially from the actual pot %, the next node may be unreachable for
-    # hero's exact combo even though GTO Wizard still returns aggregate data.
-    # Hide that next node as "no solver data" rather than borrowing advice
-    # from different combos/lines (H2902 river).
-    offrange_no_solver_idxs: set[int] = set()
-    if not no_hero_hand and hero_combo_idx is not None:
-        for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
-            if not (sol and spot["street"] != "preflop" and sol.get("action_solutions")):
-                continue
-            combo_range = 0.0
-            spot_hero_pos = spot.get("solver_hero_pos", solver_hero_pos)
-            for pi in sol.get("players_info", []):
-                if pi.get("player", {}).get("position") != spot_hero_pos:
-                    continue
-                rng = pi.get("range", [])
-                if len(rng) == 1326 and hero_combo_idx < len(rng):
-                    combo_range = float(rng[hero_combo_idx] or 0.0)
+                    retry.update(zip(empty_actions, codes))
+                    # A raise snapped to a call at shallow depth may now be legal.
+                    desc = spot.get("action_desc") or ""
+                    if spot.get("taken_code") in ("C", "X") and " R" in desc and "bb" in desc:
+                        import re
+                        probe = get_next_actions(**retry) or {}
+                        available = probe.get("next_actions", {}).get("available_actions", [])
+                        if available:
+                            match = re.search(r"([\d.]+)bb", desc)
+                            size = float(match.group(1)) if match else 0
+                            code = find_closest_action_postflop(available, size)
+                            spot["taken_code"] = code
+                            spot["action_desc"] = desc.rsplit("solver code:", 1)[0] + f"solver code: {code}）"
+                    candidate = _fetch_with_token(retry) or _fetch_with_token({**retry, **empty_actions})
+                    if candidate:
+                        solutions[i] = candidate
+                        spot["params"] = retry
+                offrange_note = (
+                    f"⚠ 此深度 {hero_hand} 不在 postflop range，"
+                    f"postflop 使用 {try_bb:.0f}bb solver 近似（僅供參考）"
+                )
                 break
-            if combo_range >= 0.005:
+
+    # H2902: an off-size bet can leave the exact combo unreachable later on this street.
+    offrange_no_solver_idxs = set()
+    if not no_hero_hand and hero_combo_idx is not None:
+        mismatched = set()
+        for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
+            street = spot["street"]
+            if not sol or street == "preflop":
                 continue
-            previous_same_street_size_mismatch = False
-            for j in range(i - 1, -1, -1):
-                prev_spot = hero_spots[j]
-                prev_sol = solutions[j]
-                prev_taken = prev_spot.get("taken_code")
-                if not prev_sol or not prev_taken:
-                    continue
-                if prev_spot["street"] == spot["street"]:
-                    actual_pct = prev_spot.get("actual_pot_pct")
-                    solver_pct = _solver_action_pot_pct(prev_sol, prev_taken)
-                    if (
-                        actual_pct
-                        and solver_pct is not None
-                        and abs(float(actual_pct) - solver_pct) >= 0.10
-                    ):
-                        previous_same_street_size_mismatch = True
-                        break
-            if previous_same_street_size_mismatch:
-                offrange_no_solver_idxs.add(i)
+            if street in mismatched and sol.get("action_solutions"):
+                position = spot.get("solver_hero_pos", solver_hero_pos)
+                if not _combo_idx_in_player_range(sol, position, hero_combo_idx, min_range=.005):
+                    offrange_no_solver_idxs.add(i)
+            actual_pct = spot.get("actual_pot_pct")
+            if actual_pct:
+                solver_pct = _solver_action_pot_pct(sol, spot.get("taken_code"))
+                if solver_pct is not None and abs(float(actual_pct) - solver_pct) >= .10:
+                    mismatched.add(street)
 
     # Explicitly grade an open misrepresented as a limp (H3471) and a
     # terminal re-raise where the hero has no continuation decision (H3510).
@@ -3162,313 +1230,7 @@ def _run_analysis(hand: dict) -> dict:
 
     t_phase2 = time.time()
 
-    # ── Phase 3: Format results ──
-    results = []
-    results.append("=" * 50)
-    hero_label = (f"Hero: {display_hero_pos}" if no_hero_hand
-                  else f"Hero: {display_hero_pos} {hero_hand_display}")
-    if is_icm:
-        results.append(hero_label)
-        if icm_note:
-            results.append(icm_note)
-        if streets:
-            results.append(f"Postflop 使用 Chip EV {chipev_depth - 0.125:.0f}bb solver（ICM 僅支援 preflop）")
-    elif is_cash:
-        results.append(f"Cash Game {num_players}-max")
-        results.append(f"籌碼深度: {hand['effective_bb']}bb（使用 {depth:.0f}bb solver）")
-        results.append(hero_label)
-    else:
-        results.append(f"籌碼深度: {hand['effective_bb']}bb（使用 {depth - 0.125:.0f}bb solver）")
-        results.append(hero_label)
-    if solver_hero_pos != display_hero_pos:
-        reason = "9-max → 8-max solver tree" if nine_max_meta else f"{num_players}-max solver padding"
-        results.append(
-            f"座位映射: 使用者顯示 {display_hero_pos} = solver {solver_hero_pos}（因 {reason}）")
-    solver_notes = [note for note in (depth_escalation_note, gto_line_note, offrange_note) if note]
-    results.extend(note for note in (icm_fallback_note, multiway_note, *solver_notes) if note)
-    if board_approx_notes:
-        results.append(f"⚠ Board 花色未完整指定，已用合法代表牌面近似: {'; '.join(board_approx_notes)}")
-    if raw_preflop != preflop_actions:
-        # Generate detailed approximation notes for each corrected action
-        raw_parts = raw_preflop.split("-")
-        norm_parts = preflop_actions.split("-")
-        corrections = []
-        for idx, (raw_code, norm_code) in enumerate(zip(raw_parts, norm_parts)):
-            if raw_code == norm_code:
-                continue
-            pos_name = (display_hero_pos if idx == hero_preflop_idx
-                        else (pos_order[idx] if idx < len(pos_order) else f"pos{idx}"))
-            if raw_code.startswith("AI") and norm_code == "RAI":
-                # Any all-in → solver all-in is the same thing, not a real correction
-                continue
-            if raw_code == "C" and norm_code == "X":
-                # BB call closing preflop = check in solver — same thing
-                continue
-            elif raw_code.startswith("AI") and raw_code != "AI":
-                size = raw_code[2:]
-                corrections.append(f"{pos_name} all-in {size}bb → 近似為 raise {norm_code}")
-            elif raw_code == "AI":
-                corrections.append(f"{pos_name} all-in → {norm_code}")
-            elif raw_code.startswith("R") and norm_code.startswith("R"):
-                corrections.append(f"{pos_name} raise {raw_code[1:]}bb → 校正為 {norm_code}")
-            else:
-                corrections.append(f"{pos_name} {raw_code} → {norm_code}")
-        if corrections:
-            results.append(f"Preflop actions 校正: {raw_preflop} → {preflop_actions}")
-            results.append(f"⚠ 近似說明: {'; '.join(corrections)}")
-            results.append("  此場景無法被 solver 完全模擬，使用最接近的 solver 解作為參考")
-    results.append("")
-
-    from hand_eval import evaluate as _eval_hand
-
-    hand_labels = {}
-    for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
-        display_sol = None if i in offrange_no_solver_idxs else sol
-        spot_hero_pos = spot.get("solver_hero_pos", solver_hero_pos)
-        if spot["header"]:
-            results.append("")
-            results.append("=" * 50)
-            results.append(spot["header"])
-
-            # Add deterministic hand type label for postflop streets
-            # Use hero_hand_raw (with suits, e.g. "AcTh") so flush/flush-draw detection works
-            if not no_hero_hand:
-                spot_street = spot["street"]
-                if spot_street != "preflop" and spot_street in street_states:
-                    spot_board = street_states[spot_street].get("board", "")
-                    if spot_board:
-                        eval_input = hero_hand_raw if len(hero_hand_raw) == 4 else hero_hand
-                        eval_result = _eval_hand(eval_input, spot_board)
-                        if eval_result["full_label"]:
-                            hand_labels[i] = eval_result["full_label"]
-                            results.append(f"Hero {hero_hand_display} 牌型: {hand_labels[i]}")
-
-        if display_sol:
-            # When no hero hand specified, show only range-level summary (no hero-specific detail).
-            # For postflop hero hands, pass the exact combo (e.g. AdTh) so the
-            # detailed text used by the coach matches the compact verdict.
-            detail_hand = None if no_hero_hand else _hero_hand_for_solver_detail(
-                hero_hand, hero_hand_raw, spot["street"], hero_combo_idx
-            )
-            spot_text = format_full_spot(display_sol, detail_hand, spot_hero_pos)
-            results.append(spot_text)
-
-            # Include full range breakdown when no hero hand specified or ICM
-            # preflop — prevents Gemini from fabricating range compositions
-            if (is_icm and spot["street"] == "preflop") or no_hero_hand:
-                from gto_formatter import format_range_by_action
-                range_text = format_range_by_action(display_sol, spot_hero_pos)
-                if range_text:
-                    results.append("")
-                    results.append(range_text)
-
-            # Show EV loss if hero took a suboptimal action (skip when no hero hand)
-            taken_code = spot.get("taken_code")
-            if taken_code and not no_hero_hand:
-                is_pf = spot["street"] == "preflop"
-                ev_note = format_ev_comparison(
-                    display_sol, taken_code, hero_hand, spot_hero_pos,
-                    is_preflop=is_pf, combo_idx=None if is_pf else hero_combo_idx,
-                )
-                if ev_note:
-                    results.append(ev_note)
-        else:
-            # Check if a previous hero action explains the missing data.
-            # For exact-combo off-range nodes, intentionally suppress this
-            # explanation: the user-facing fix is simply "no solver data",
-            # not a low-frequency recommendation borrowed from the prior node.
-            explanation = None
-            if i not in offrange_no_solver_idxs:
-                explanation = _explain_missing_solution(i, hero_spots, solutions, hero_hand, hero_pos,
-                                                        combo_idx=hero_combo_idx)
-            if explanation:
-                results.append(explanation)
-            else:
-                results.append("（無 solver 數據）")
-
-        if spot["action_desc"]:
-            results.append(spot["action_desc"])
-            results.append("")
-
-    results.append(f"⏱ Discovery: {t_phase1 - t0:.1f}s | Analysis: {t_phase2 - t_phase1:.1f}s | Total: {t_phase2 - t0:.1f}s")
-
-    # Solver retries can change a spot's depth after it was constructed.
-    # Generate the warning only now, from the final queried depths, so the
-    # compact text cannot claim a 25bb tree when the request used 80bb.
-    if not is_icm:
-        from node_depth import depth_transition_caveat
-        previous_preflop_bucket = None
-        for spot in hero_spots:
-            if spot["street"] != "preflop" or not spot.get("header"):
-                continue
-            try:
-                bucket = int(float(spot["params"]["depth"]))
-            except (KeyError, TypeError, ValueError):
-                continue
-            spot["depth_caveat"] = (
-                depth_transition_caveat(previous_preflop_bucket, bucket)
-                if previous_preflop_bucket is not None else None
-            )
-            previous_preflop_bucket = bucket
-
-    # ── Phase 3b: Build compact output for user-facing GTO summary ──
-    from gto_formatter import format_spot_compact, _action_label, _action_label_short
-
-    # Compact header
-    eff = hand.get("effective_bb", "")
-    eff_str = f"{eff:.0f}bb" if isinstance(eff, (int, float)) else f"{eff}bb"
-    if is_icm:
-        mode_str = "ICM"
-    elif is_cash:
-        mode_str = f"Cash {num_players}-max"
-    else:
-        mode_str = "MTT"
-    compact_hero = (f"♠ {display_hero_pos} | {eff_str} {mode_str}" if no_hero_hand
-                    else f"♠ {display_hero_pos} {hero_hand_display} | {eff_str} {mode_str}")
-    compact = [compact_hero]
-    if is_icm:
-        if icm_fallback_note:
-            compact.append(icm_fallback_note)
-        icm_params_used = None
-        for spot, sol in zip(hero_spots, solutions):
-            if spot["street"] != "preflop" or sol is None:
-                continue
-            params_used = spot.get("solution_params") or spot["params"]
-            if params_used.get("gametype", "").startswith("MTTGeneral_ICM"):
-                icm_params_used = params_used
-                break
-        if icm_params_used:
-            from icm_compact import format_icm_compact_context
-            compact.extend(format_icm_compact_context(
-                gametype=icm_params_used["gametype"],
-                stacks=icm_params_used.get("stacks") or "",
-                positions=pos_order,
-                user_stacks=hand.get("player_stacks"),
-            ))
-        elif gametype in {"MTTGeneral", "MTTMRonlyGeneral"} and not icm_fallback_note:
-            compact.append("⚠ 未找到匹配的 ICM 模式，已改用 Chip EV")
-    if multiway_note:
-        # multiway_note already starts with ⚠ — don't double it
-        compact.append(multiway_note if multiway_note.startswith("⚠") else f"⚠ {multiway_note}")
-    compact.extend(solver_notes)
-    if board_approx_notes:
-        compact.append(f"⚠ Board 花色近似: {'; '.join(board_approx_notes)}")
-
-    for i, (spot, sol) in enumerate(zip(hero_spots, solutions)):
-        display_sol = None if i in offrange_no_solver_idxs else sol
-        spot_hero_pos = spot.get("solver_hero_pos", solver_hero_pos)
-        if spot["header"]:
-            # Convert 【Preflop】 → ─── Preflop ───
-            # Simplify 【Turn: Kc（Board: Js6h5sKc）】 → Turn: Kc
-            raw_hdr = spot["header"].strip("【】")
-            paren_idx = raw_hdr.find("（")
-            if paren_idx > 0:
-                raw_hdr = raw_hdr[:paren_idx].rstrip()
-            compact.append(f"\n─── {raw_hdr} ───")
-
-            # D1a: range-mismatch caveat when this node's solver depth bucket
-            # differs from the preceding hero decision (per-node depth analysis).
-            if spot.get("depth_caveat"):
-                compact.append(spot["depth_caveat"])
-
-            if i in hand_labels:
-                compact.append(f"🎯 {hand_labels[i]}")
-
-        zero_reach = False
-        if display_sol:
-            # When no hero hand, use sentinel to force range-level frequencies
-            # For postflop, pass combo_idx for combo-specific frequencies
-            pf_spot = spot["street"] == "preflop"
-            cidx = None if (pf_spot or no_hero_hand) else hero_combo_idx
-            spot_compact = format_spot_compact(display_sol, "__RANGE__" if no_hero_hand else hero_hand, spot_hero_pos,
-                                               combo_idx=cidx)
-            if spot_compact:
-                compact.append(spot_compact)
-            elif not no_hero_hand:
-                compact.append("GTO: 此手牌 0% 到達此節點")
-                zero_reach = True
-
-            # Hero result line — skip when no hero hand
-            taken_code = spot.get("taken_code")
-            if taken_code and not no_hero_hand:
-                hero_action_short = _taken_action_label(taken_code, display_sol, spot)
-                gto_top_label = ""
-                gto_top_freq = 0.0
-                af = _compact_frequencies(display_sol, hero_hand, spot_hero_pos, cidx)
-                # H3459: calling an all-in and shoving both end in showdown.
-                facing_allin_call = bool(spot.get("facing_allin")) and taken_code == "C"
-                if af and facing_allin_call:
-                    af = _collapse_allin_into_call(af, display_sol)
-                if af:
-                    top_code = max(af, key=af.get)
-                    gto_top_freq = af[top_code]
-                    if top_code != taken_code:
-                        gto_top_label = _action_label_short(
-                            top_code, display_sol, spot["street"])
-
-                if zero_reach:
-                    # Off-tree: this combo never reaches this node (an earlier
-                    # street already left the solver line), so there is no GTO
-                    # baseline to grade against. Mark neutral ⚪ — neither
-                    # correct play nor a mistake at this node. The coach is told
-                    # to point the user back to the earlier decision.
-                    compact.append(
-                        f"→ Hero {hero_action_short} ⚪"
-                        f"（off-tree:此線無 solver 對照,非對錯判定）"
-                    )
-                else:
-                    # Structured EV loss vs the solver's supported mix.
-                    # Magnitude is judged per-street: preflop in absolute bb,
-                    # postflop relative to the pot. Frequency alone never turns
-                    # a solver-supported branch into an EV error.
-                    is_pf = spot["street"] == "preflop"
-                    ev_detail = (
-                        None if facing_allin_call
-                        else ev_loss_detail(
-                            display_sol, taken_code, hero_hand, spot_hero_pos,
-                            is_preflop=is_pf,
-                            combo_idx=None if is_pf else hero_combo_idx,
-                        )
-                    )
-                    ev_negligible = ev_detail["negligible"] if ev_detail else True
-                    sizing_hint = (
-                        f" (GTO建議 {gto_top_label})" if gto_top_label else ""
-                    )
-                    # ✅/❌ is EV-weighted, never frequency-weighted. A 3%
-                    # equilibrium branch is still correct; an off-mix action
-                    # with negligible regret is reported as low impact rather
-                    # than fabricated into a mistake by a 97% frequency gap.
-                    is_bad = bool(ev_detail and not ev_negligible)
-                    if is_pf and not is_bad:
-                        sizing_hint = ""
-
-                    if is_bad:
-                        ev_part = f" EV損失 -{format_ev_magnitude(ev_detail)}"
-                        compact.append(
-                            f"→ Hero {hero_action_short} ❌{ev_part}{sizing_hint}"
-                        )
-                    elif (
-                        gto_top_label
-                        and ev_detail
-                        and ev_negligible
-                        and gto_top_freq >= 0.80
-                    ):
-                        compact.append(
-                            f"→ Hero {hero_action_short} ✅"
-                            + _compact_negligible_frequency_note(
-                                gto_top_label,
-                                gto_top_freq,
-                                taken_in_mix=ev_detail.get("taken_in_mix", False),
-                            )
-                        )
-                    else:
-                        compact.append(f"→ Hero {hero_action_short} ✅{sizing_hint}")
-        else:
-            compact.append("（無 solver 數據）")
-
-    return {
-        "text": "\n".join(results),
-        "text_compact": "\n".join(compact),
+    result = {
         "hand": hand,
         "gametype": gametype,
         "depth": depth,
@@ -3481,11 +1243,7 @@ def _run_analysis(hand: dict) -> dict:
         "no_hero_hand": no_hero_hand,
         "preflop_actions": preflop_actions,
         "street_states": street_states,
-        "final_actions": {
-            "flop_actions": flop_acts,
-            "turn_actions": turn_acts,
-            "river_actions": river_acts,
-        },
+        "final_actions": actions,
         "hero_spots": hero_spots,
         "solutions": solutions,
         # Un-padded preflop + physical table size for the GTOW deep-link
@@ -3493,22 +1251,22 @@ def _run_analysis(hand: dict) -> dict:
         "deeplink_raw_preflop": deeplink_raw_preflop,
         "deeplink_raw_players": deeplink_raw_players,
     }
+    result["text"], result["text_compact"] = format_analysis(
+        result, solver_hero_pos=solver_hero_pos, pos_order=pos_order,
+        hero_preflop_idx=hero_preflop_idx, raw_preflop=raw_preflop,
+        is_cash=is_cash, num_players=num_players, nine_max_meta=nine_max_meta,
+        chipev_depth=chipev_depth, icm_note=icm_note, icm_fallback_note=icm_fallback_note,
+        board_approx_notes=board_approx_notes, offrange=offrange_no_solver_idxs,
+        solver_notes=[n for n in (depth_escalation_note, gto_line_note, offrange_note) if n],
+        timing=(f"⏱ Discovery: {t_phase1 - t0:.1f}s | Analysis: {t_phase2 - t_phase1:.1f}s"
+                f" | Total: {t_phase2 - t0:.1f}s"),
+    )
+    return result
 
 
 def analyze_hand(hand: dict) -> str:
     """Run full multi-street analysis and return natural language summary."""
     return _run_analysis(hand)["text"]
-
-
-def _compact_negligible_frequency_note(
-    gto_top_label: str, gto_top_freq: float, *, taken_in_mix: bool,
-) -> str:
-    """Explain a negligible high-frequency deviation without audit jargon."""
-    if taken_in_mix:
-        note = "但此動作也在 mix 內"
-    else:
-        note = "不在可採信 mix，但 EV 影響小"
-    return f"（GTO 主要 {gto_top_label} {gto_top_freq * 100:.0f}%，{note}）"
 
 
 def analyze_hand_full(hand: dict) -> dict:

@@ -14,7 +14,7 @@ import pytest
 def test_coaching_delivers_known_caveat_and_records_visible_answer(
     monkeypatch, path, already_present, warning_prefix,
 ):
-    import gemini_session as gs
+    import poker_session as gs
 
     caveat = warning_prefix + "多人底池簡化為單挑，這裡只能作近似參考。"
     digest = {"caveats": [caveat]}
@@ -25,7 +25,7 @@ def test_coaching_delivers_known_caveat_and_records_visible_answer(
         accepted = gs._DeterministicCoachFallback(accepted)
     drafts = iter(["unsupported draft", accepted] if path in {"repair", "fallback"} else [accepted])
     outcomes = iter([False, path == "repair"] if path in {"repair", "fallback"} else [True])
-    manager = gs.GeminiSessionManager.__new__(gs.GeminiSessionManager)
+    manager = gs.PokerSession.__new__(gs.PokerSession)
     manager.histories = {}
     manager._logger = logging.getLogger(__name__)
 

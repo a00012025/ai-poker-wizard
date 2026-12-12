@@ -2,8 +2,8 @@
 """Fast hero-card LOCALIZATION benchmark — single-process, deterministic, local.
 
 Isolates `_locate_hero_cards` + CardCNN (skips the slow panel EasyOCR and the
-Gemini fallback), so it iterates in minutes where the full ocr_benchmark.py
-(production parse incl. Gemini) takes far longer. Use it to tune hero detection
+OpenAI fallback), so it iterates in minutes where the full ocr_benchmark.py
+(production parse incl. OpenAI) takes far longer. Use it to tune hero detection
 and prove a change is net-positive against authoritative pokercraft labels
 *before* running the full no-regression gate (see the verify-ocr-no-regression
 skill, which remains the hard commit gate).
@@ -21,7 +21,7 @@ Modes
   # Diff two saved runs (run the baseline on `main`, your change on the branch):
   python scripts/ocr_hero_loc_bench.py cmp <labelA> <labelB>
 
-  # Label-free speed metric on real Telegram traffic (DB blocking-Gemini rate):
+  # Label-free speed metric on real Telegram traffic (DB blocking-OpenAI rate):
   python scripts/ocr_hero_loc_bench.py live [N]
 
 Decision rule: a change ships only with REGRESS == 0 and FIXED > 0 in `cmp`.
@@ -132,7 +132,7 @@ def run(label: str, n: int) -> None:
     print(f"\n[{label}] n={tot}")
     print(f"  hero_hand correct:                 {correct} ({100*correct/tot:.1f}%)")
     print(f"  correct & conf>={RELOCATE_CONF} (local emit): {correct_emit} ({100*correct_emit/tot:.1f}%)")
-    print(f"  conf<{RELOCATE_CONF} (blocking Gemini):       {low} ({100*low/tot:.1f}%)")
+    print(f"  conf<{RELOCATE_CONF} (blocking OpenAI):       {low} ({100*low/tot:.1f}%)")
     print(f"  no crop located:                   {nocrop} ({100*nocrop/tot:.1f}%)")
 
 
@@ -140,7 +140,7 @@ def runf(label: str, n: int) -> None:
     """Like run(), but uses the REAL production hero path _find_hero_cards
     (corner-OCR rank rescue + top-2 repairs + ensemble + all 3 localizer
     stages). Slower (EasyOCR corner read per card) but the true production-local
-    hero accuracy — still no Gemini fallback."""
+    hero accuracy — still no OpenAI fallback."""
     from ocr.region_detector import detect_regions
     from ocr import table_parser as TP
     EVAL.mkdir(parents=True, exist_ok=True)
@@ -175,7 +175,7 @@ def runf(label: str, n: int) -> None:
     print(f"\n[{label}] n={tot}  (full production hero path, corner-OCR on)")
     print(f"  hero_hand correct:                 {correct} ({100*correct/tot:.2f}%)")
     print(f"  correct & conf>={RELOCATE_CONF} (local emit): {correct_emit} ({100*correct_emit/tot:.2f}%)")
-    print(f"  conf<{RELOCATE_CONF} (blocking Gemini):       {low} ({100*low/tot:.2f}%)")
+    print(f"  conf<{RELOCATE_CONF} (blocking OpenAI):       {low} ({100*low/tot:.2f}%)")
 
 
 def cmp(a: str, b: str) -> None:
@@ -236,8 +236,8 @@ def live(n: int) -> None:
         if nc < RELOCATE_CONF:
             new_block += 1
     print(f"\nLIVE Telegram traffic (n={tot})")
-    print(f"  OLD blocking-Gemini (conf<{RELOCATE_CONF}): {old_block} ({100*old_block/tot:.1f}%)")
-    print(f"  NEW blocking-Gemini (conf<{RELOCATE_CONF}): {new_block} ({100*new_block/tot:.1f}%)")
+    print(f"  OLD blocking-OpenAI (conf<{RELOCATE_CONF}): {old_block} ({100*old_block/tot:.1f}%)")
+    print(f"  NEW blocking-OpenAI (conf<{RELOCATE_CONF}): {new_block} ({100*new_block/tot:.1f}%)")
     print(f"  recovered to local emit: {recovered} ({100*recovered/max(1,old_block):.1f}% of old blocks)")
 
 

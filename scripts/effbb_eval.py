@@ -11,8 +11,8 @@ import argparse
 import json
 
 
-from effbb_metrics import bucket_match, hero_folded_preflop, classify_fault, depth_bucket
-from ocr.n8_parser import _compute_effective_bb
+from effbb_metrics import bucket_match, hero_folded_preflop, classify_fault
+from ocr.effbb import _compute_effective_bb
 
 
 def recompute(inp):
@@ -48,7 +48,7 @@ def _per_node_eval(cache_path, gt_path):
     """
     from gto_api import nearest_depth
     from node_depth import resolve_preflop_nodes
-    from analyze_hand import _get_position_order
+    from hand_input import _get_position_order
 
     gt_by_id = {}
     for line in open(gt_path, encoding="utf-8"):
@@ -111,7 +111,7 @@ def _per_node_eval(cache_path, gt_path):
         ok, n = stats[k]
         return f"{(100*ok/n if n else 0):.1f}% ({ok}/{n})"
 
-    print(f"\n=== PER-NODE DEPTH ACCURACY (hero-active, GT node_effective_bb) ===")
+    print("\n=== PER-NODE DEPTH ACCURACY (hero-active, GT node_effective_bb) ===")
     print(f"hands scored: {hands}")
     print(f"  OPEN node   — single-depth: {pct('single_open')}   "
           f"per-node: {pct('pernode_open')}")

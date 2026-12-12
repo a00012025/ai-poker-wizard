@@ -3,7 +3,7 @@
 Confidence-weighted voting was rejected in May 28's H3433 case: the bottom
 crop's high-confidence wrong label (3c @ 0.27) overrode the full crop's
 correct low-confidence label (5d @ 0.16). Hard majority disagreement →
-empty label, force the caller to fall back to Gemini or abstain.
+empty label, force the caller to fall back to OpenAI or abstain.
 """
 from __future__ import annotations
 

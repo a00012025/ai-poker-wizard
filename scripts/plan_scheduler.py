@@ -1,32 +1,12 @@
 #!/usr/bin/env python3
-"""Weekly-plan scheduling: what actually gets put in front of the owner.
-
-Design: docs/superpowers/specs/2026-07-29-weekly-plan-freshness-design.md
-
-The weekly plan used to replay itself. The 90d focus ranking barely moved
-week to week, a prescription only left the queue via a manual ✔, and two
-stale review rows owned the review quota indefinitely. This module owns the
-one policy that decides the weekly slate:
-
-  * freshness buckets  — fresh / relapse / backlog, backlog rotates
-  * reserved tracks    — online 3 seats, live 2 seats
-  * focus cooldown     — a treated spot returns only on fresh evidence
-  * GTOW auto-close    — a drill whose bound attempt hit both targets retires
-
-Two invariants shape it. §5.2 source isolation: live hands are a selectively
-recorded (biased) sample, so live never enters an aggregate ranked against
-online — "live weighs more" is implemented as reserved seats, never as a
-multiplier. §7.3: ranking inside a bucket stays EV-weighted; freshness only
-decides which bucket a row is in (the backlog's rotation order is scheduling
-fairness, not an importance claim).
-
-The pure functions carry the policy and are unit-tested without a DB; the
-async helpers only fetch what those functions need.
-"""
+"""Schedule weekly practice by freshness and EV loss within each source track."""
 from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
+
+from action_bias import LOSSY_MIN_BB
+from queue_sources import json_list, dedupe_entries
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +19,6 @@ BACKLOG_SLOTS_PER_TRACK = 1
 # A re-surfaced drill earns its way back to a prime seat with this many new
 # lossy decisions played after it was last put in front of the owner.
 RELAPSE_MIN_N = 2
-LOSSY_MIN_BB = 0.10  # == queue_feed.LOSSY_MIN_BB / live QUEUE_EV_MIN
 
 # Focus (the 1-2 headline spots) is stickier than the queue: it is a whole
 # week's training theme, so it needs both a cooldown and fresh evidence.
@@ -58,17 +37,13 @@ def _ev(row: dict) -> float:
         return 0.0
 
 
-def _as_entries(value):
-    from queue_feed import _as_list
-
-    return _as_list(value)
 
 
 def resolve_track(row: dict, hand_sources: dict[str, str]) -> str:
     """Which track a queue row belongs to: 'online' or 'live'.
 
     ``drill_queue.source`` records how a row was ADDED, not where the hand was
-    played (``queue_feed.resolve_queue_source_hands`` documents this: manual
+    played (``queue_sources.resolve_queue_source_hands`` documents this: manual
     drills commonly point at online hands, and a line the owner added off a
     live hand is stored as 'manual'). Only ``ledger_hands.source`` is
     authoritative, so decide by majority over the row's source hands and fall
@@ -78,7 +53,7 @@ def resolve_track(row: dict, hand_sources: dict[str, str]) -> str:
     evidence is scarce, and a tie means live evidence is present.
     """
     votes = {"online": 0, "live": 0}
-    for entry in _as_entries(row.get("source_hands")):
+    for entry in json_list(row.get("source_hands")):
         source = hand_sources.get(entry.get("hand_id"))
         if source in votes:
             votes[source] += 1
@@ -98,20 +73,15 @@ def track_ev_loss(row: dict, hand_sources: dict[str, str], track: str) -> float:
     EV inflate online rankings (or the reverse). If ledger provenance is
     unavailable, retain the stored total as an honest legacy fallback.
     """
-    from queue_feed import entry_key
-
     total = 0.0
-    seen = set()
     authoritative = False
-    for entry in _as_entries(row.get("source_hands")):
+    for entry in dedupe_entries(json_list(row.get("source_hands"))):
         source = hand_sources.get(entry.get("hand_id"))
         if source not in _TRACKS:
             continue
         authoritative = True
-        key = entry_key(entry)
-        if source != track or key in seen:
+        if source != track:
             continue
-        seen.add(key)
         total += float(entry.get("ev_loss_bb") or 0.0)
     if authoritative:
         return round(total, 4)
@@ -274,7 +244,7 @@ async def annotate_rows(conn, rows: list[dict]) -> list[dict]:
     """Attach ``track`` and ``new_evidence_n`` to open queue rows."""
     hand_ids = set()
     for row in rows:
-        for entry in _as_entries(row.get("source_hands")):
+        for entry in json_list(row.get("source_hands")):
             if entry.get("hand_id"):
                 hand_ids.add(entry["hand_id"])
         if row.get("ref_hand_id"):

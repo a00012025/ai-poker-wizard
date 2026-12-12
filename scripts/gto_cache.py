@@ -86,7 +86,9 @@ def get(function: str, params: dict):
             entry = json.loads((_CACHE_DIR / f"{key}.json").read_text())
         if entry["is_null"]:
             cached_at = entry.get("cached_at")
-            if cached_at is None or time.time() - float(cached_at) >= _NEGATIVE_TTL_SECONDS:
+            if _NEGATIVE_TTL_SECONDS is not None and (
+                cached_at is None or time.time() - float(cached_at) >= _NEGATIVE_TTL_SECONDS
+            ):
                 _mem.pop(key, None)
                 return SENTINEL
             response = None

@@ -9,9 +9,9 @@ pytestmark = [pytest.mark.chat_contract, pytest.mark.integration]
 
 
 def test_followup_usage_includes_cached_tokens_across_model_calls():
-    from src.gemini_session import GeminiSessionManager
+    from src.poker_session import PokerSession
 
-    session = object.__new__(GeminiSessionManager)
+    session = object.__new__(PokerSession)
     session.db = SimpleNamespace(log_token_usage=AsyncMock())
     session._logger = logging.getLogger(__name__)
     session.hand_contexts, session.histories = {42: {}}, {}
@@ -56,7 +56,7 @@ def test_bot_restart_preserves_pending_updates():
 
 
 def test_entrypoint_wires_session_and_lifecycle(monkeypatch):
-    import src.main_gemini as entrypoint
+    import src.main as entrypoint
 
     runs = []
 
@@ -75,10 +75,9 @@ def test_entrypoint_wires_session_and_lifecycle(monkeypatch):
             runs.append(kwargs)
 
     monkeypatch.setenv("BOT_TOKEN", "bot-token")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
     monkeypatch.setenv("POKER_BOT_PROCESS", "0")
-    monkeypatch.setattr(entrypoint, "GeminiSessionManager", Session)
+    monkeypatch.setattr(entrypoint, "PokerSession", Session)
     monkeypatch.setattr(entrypoint, "PokerWizardBot", Bot)
 
     entrypoint.main()

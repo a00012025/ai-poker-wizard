@@ -21,7 +21,7 @@ import os
 import re
 from base64 import b64encode
 
-# Canonical position labels (matches IMAGE_PARSE_PROMPT in gemini_session).
+# Canonical position labels (matches IMAGE_PARSE_PROMPT in poker_session).
 VALID_POSITIONS = {
     "UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN", "SB", "BB",
 }

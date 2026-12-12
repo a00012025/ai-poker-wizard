@@ -42,9 +42,9 @@ def _bot(session_manager):
 
 
 def test_history_checkpoint_restores_only_user_visible_turns():
-    from src.gemini_session import GeminiSessionManager
+    from src.poker_session import PokerSession
 
-    session = object.__new__(GeminiSessionManager)
+    session = object.__new__(PokerSession)
     session.histories = {42: ["visible"]}
     checkpoint = session.history_checkpoint(42)
     session.histories[42].append("not delivered")
@@ -55,23 +55,14 @@ def test_history_checkpoint_restores_only_user_visible_turns():
 
 
 def test_reply_timeout_propagates_after_retries(monkeypatch):
-    import src.telegram_bot.bot as bot_module
+    from telegram.error import TimedOut
+    from src.telegram_bot.delivery import _send_reply
 
-    class Message:
-        async def reply_text(self, *args, **kwargs):
-            raise bot_module.telegram.error.TimedOut("telegram unavailable")
-
-    async def no_sleep(delay):
-        return None
-
-    monkeypatch.setattr(bot_module.asyncio, "sleep", no_sleep)
-
-    with pytest.raises(bot_module.telegram.error.TimedOut):
-        asyncio.run(
-            bot_module._send_reply(
-                Message(), "answer", logging.getLogger("test"), "test"
-            )
-        )
+    send = AsyncMock(side_effect=TimedOut("telegram unavailable"))
+    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
+    with pytest.raises(TimedOut):
+        asyncio.run(_send_reply(send, "answer", logging.getLogger("test"), "test"))
+    assert send.await_count == 4
 
 
 def test_same_chat_is_serialized_while_different_chats_can_progress():
@@ -110,9 +101,9 @@ def test_same_chat_is_serialized_while_different_chats_can_progress():
 
 
 def _followup(send, deliver=None):
-    from src.gemini_session import GeminiSessionManager
+    from src.poker_session import PokerSession
 
-    session = object.__new__(GeminiSessionManager)
+    session = object.__new__(PokerSession)
     session.histories = {42: ["old"]}
     session.hand_contexts = {42: {"_followup_buttons": {"0": "question"}}}
     session.send_message = send
@@ -247,9 +238,9 @@ def test_failed_range_image_remains_queued_for_retry():
 @pytest.fixture
 def chat(monkeypatch):
     import src.telegram_bot.bot as bot_module
-    from src.gemini_session import GeminiSessionManager
+    from src.poker_session import PokerSession
 
-    session = object.__new__(GeminiSessionManager)
+    session = object.__new__(PokerSession)
     session.db = None
     session.last_hand_ids = {}
     session.hand_contexts = {}
@@ -297,11 +288,11 @@ def test_delivery_failure_restores_history(chat, monkeypatch, source):
     if source == "image":
         session.send_image_message = send
         asyncio.run(
-            bot._run_image_analysis(
+            bot._run_analysis_reply(
                 update,
                 label="test",
                 user_id=7,
-                caption="",
+                user_text="",
                 image_bytes=b"image",
                 mime_type="image/jpeg",
                 status_msg=status,
@@ -349,12 +340,13 @@ def test_followup_delivery_failure_restores_history():
 
 @pytest.mark.integration
 def test_text_parse_llm_api_failure_gets_stable_user_message(chat):
-    from google.genai import errors as genai_errors
+    from openai import RateLimitError
+    from httpx import Request, Response
 
     bot, update, status = chat
     update.message.text = "Eff 30bb hero btn QdQc"
     bot.session_manager.send_message = AsyncMock(
-        side_effect=genai_errors.ClientError(429, {"error": {"message": "quota"}})
+        side_effect=RateLimitError("quota", response=Response(429, request=Request("POST", "https://test.invalid")), body=None)
     )
     asyncio.run(bot._handle_message_inner(update, SimpleNamespace()))
 
@@ -412,3 +404,45 @@ def test_preflop_only_hand_sends_open_and_three_bet_range_images(monkeypatch):
         (b"open", "📊 UTG+1 Preflop"),
         (b"versus-three-bet", "📊 UTG+1 Preflop — Facing 3-bet"),
     ]
+
+
+@pytest.mark.integration
+def test_long_history_answer_places_actions_only_on_last_chunk(chat):
+    bot, update, _ = chat
+    markup = object()
+    bot._build_followup_markup = lambda *args, **kwargs: markup
+    bot.session_manager.analyze_parsed_hand = AsyncMock(return_value={})
+    bot.session_manager.coach_parsed_hand = AsyncMock(return_value="A" * 4096 + "\nB")
+    hand = {"hand_id": "TM1", "effective_bb": 50, "hero_position": "BTN",
+            "hero_hand": "AsKs", "preflop_actions": []}
+
+    asyncio.run(bot._analyze_hh_hand(update, hand, "question"))
+
+    replies = update.message.reply_text.await_args_list
+    assert [call.kwargs["reply_markup"] for call in replies] == [None, markup]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("source", ["photo", "document", "unpaired"])
+def test_upload_checks_token_before_downloading_and_preserves_image(chat, source):
+    bot, update, _ = chat
+    bot.db = AsyncMock()
+    bot.db.get_user_gto_token.return_value = None if source == "unpaired" else "token"
+    bot.session_manager.send_image_message = AsyncMock(return_value="answer")
+    image = SimpleNamespace(file_name="hand.heic", mime_type="image/heic", get_file=AsyncMock())
+    image.get_file.return_value.download_as_bytearray.return_value = b"image"
+    update.message.caption = "hand"
+    update.message.document = image if source == "document" else None
+    update.message.photo = [] if source == "document" else [object(), image]
+
+    asyncio.run(bot.handle_upload(update, SimpleNamespace()))
+
+    if source == "unpaired":
+        image.get_file.assert_not_awaited()
+        bot.session_manager.send_image_message.assert_not_awaited()
+        return
+    sent = bot.session_manager.send_image_message.await_args.kwargs
+    assert sent["image_bytes"] == b"image"
+    assert sent["mime_type"] == ("image/jpeg" if source == "photo" else "image/heic")
+    assert sent["user_text"] == "hand"
+    assert update.message.reply_text.await_args.args[0] == "answer"

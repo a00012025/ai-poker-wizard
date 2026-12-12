@@ -32,7 +32,8 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-from analyze_hand import POSITION_ORDERS, analyze_hand_full
+from analyze_hand import analyze_hand_full
+from position_constants import POSITION_ORDERS
 from gto_formatter import (
     _combo_idx_in_player_range,
     _get_action_strategy_frequencies,
@@ -251,7 +252,6 @@ def _attach_real_stacks_and_effective(hand: dict, detail: dict,
 
     folded: set[str] = set()
     live_at_hero: set[str] | None = None
-    reached_flop = False
     hero_folded_preflop = False
     for gp in gps:
         rg = gp.get("real_game") or {}
@@ -260,7 +260,6 @@ def _attach_real_stacks_and_effective(hand: dict, detail: dict,
         action = gp.get("real_game_action") or {}
         pos, code = action.get("position"), action.get("code")
         if street != "preflop":
-            reached_flop = True
             break
         if pos == hero_pos and live_at_hero is None:
             live_at_hero = set(stacks) - folded - {hero_pos}

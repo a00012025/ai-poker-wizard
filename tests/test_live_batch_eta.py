@@ -1,4 +1,4 @@
-from src.telegram_bot.bot import _estimate_live_batch_minutes
+from src.telegram_bot.live import _estimate_live_batch_minutes
 
 
 def test_live_batch_eta_matches_observed_12_hand_runtime():

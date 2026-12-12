@@ -18,7 +18,7 @@ from .button_detector import detect_button
 ENSEMBLE_FLOOR = float(os.getenv("OCR_ENSEMBLE_FLOOR", "0.50"))
 # Below this hero card_conf the bright-blob localization is treated as failed
 # (WIN-sticker fragment / window-clipped sliver / merged flag-badge), and the
-# whiteness localizer is retried. Matches the MIN_CARD_CONF Gemini-fallback
+# whiteness localizer is retried. Matches the MIN_CARD_CONF OpenAI-fallback
 # gate: anything under it already pays a network round-trip, so a cheap local
 # retry is strictly worth attempting.
 HERO_RELOCATE_CONF = float(os.getenv("OCR_HERO_RELOCATE_CONF", "0.70"))
@@ -349,7 +349,7 @@ def _hero_pair_healthy(crops: list[np.ndarray]) -> bool:
     Degenerate blobs (a ~40px-tall sliver left by a WIN sticker / clipped
     by the window bottom, or a >2.5 aspect blob with an adjacent flag/badge
     merged in) produce junk crops that CardCNN reads as ~0.13 noise → the
-    Gemini cards-only fallback. A healthy hero pair is ~120px tall with the
+    OpenAI cards-only fallback. A healthy hero pair is ~120px tall with the
     pair wider than one card but not absurdly wide.
     """
     if len(crops) != 2:
@@ -805,7 +805,7 @@ def _find_hero_cards(
     Returns (cards, confidence, details) where confidence is min over all
     card predictions, and details is a list of per-card dicts with rank,
     rank_conf, suit, suit_conf, conf. Low confidence naturally triggers
-    the Gemini fallback in gemini_session.
+    the OpenAI fallback in poker_session.
 
     Strategy with the WIN sticker mask: classify both the raw and the
     masked crop, then take RANK from the raw prediction (the rank corner

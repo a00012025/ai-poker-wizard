@@ -115,7 +115,7 @@ uv venv --python 3.12
 uv pip install -r requirements.txt
 cp -n .env.example .env
 # 填好 .env 再啟動
-uv run python -m src.main_gemini
+uv run python -m src.main
 ```
 
 最小環境是 `BOT_TOKEN` 與 `OPENAI_API_KEY`。OpenAI 負責文字、圖片與線下速記解析，以及 initial coaching 和 follow-up。

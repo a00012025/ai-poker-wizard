@@ -560,7 +560,7 @@ def build_hand_solution_link(detail: dict, hero_pos: str, street: str,
 def enumerate_hero_decisions(context: dict) -> list[tuple[str, int]]:
     """List hero decision points as (street, action_index), in play order.
 
-    action_index semantics match src/gemini_session._extract_deviations and
+    action_index semantics match src/poker_session._extract_deviations and
     gtow_action_resolver (preflop = hero's Nth preflop decision; postflop =
     hero's Nth decision on that street). Only spots with a real solution are
     included, so we never deep-link to a node the solver has no data for.

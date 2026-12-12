@@ -26,6 +26,7 @@ from gto_api import (
     find_unique_nonallin_raise,
 )
 
+from hand_betting import _compute_preflop_pot, _find_action_by_pot_pct
 from position_constants import CASH_POSITION_ORDERS as POSITION_ORDERS
 
 MTT_TREE_SIZE = 8  # MTTGeneral preflop tree
@@ -204,7 +205,6 @@ def _resolve_one_raise(
         # keeps a near-shove on the all-in node and otherwise drives the bucket by
         # pot ratio (the guard used to live here; now shared so the two pipelines
         # can't drift apart — H3480).
-        from analyze_hand import _find_action_by_pot_pct
         code = _find_action_by_pot_pct(
             raises, target_size, actual_pot, target_pct=target_pct)
     else:
@@ -288,7 +288,7 @@ def _hero_action_to_raw_index(
     to a raw stream index (how many actions on the street precede it).
 
     action_index semantic: counts occurrences of hero_pos in raw_actions
-    (hero-scoped, same convention as gemini_session._extract_deviations).
+    (hero-scoped, same convention as poker_session._extract_deviations).
 
     Returns the RAW index of hero's (hero_action_index)-th occurrence.
     If hero has fewer actions on the street than requested, returns len(raw_actions)
@@ -556,7 +556,6 @@ def resolve_actions_for_deviation(
         # Real pot at the flop, from the ORIGINAL (un-collapsed) preflop line so
         # dead money from folded cold-callers is counted. Postflop opening bets
         # are snapped against this pot by ratio (see _resolve_street_codes).
-        from analyze_hand import _compute_preflop_pot
         ante = 0.0 if _is_cash(gametype) else 0.125
         pot_players = players if _is_cash(gametype) else MTT_TREE_SIZE
         actual_pot = _compute_preflop_pot(

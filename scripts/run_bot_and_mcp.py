@@ -23,7 +23,7 @@ REQUIRED_MCP_ENV = (
 
 def service_commands(env: Mapping[str, str], *, executable: str = sys.executable) -> tuple[tuple[str, ...], ...]:
     """Leave the existing bot available until the complete MCP config is supplied."""
-    bot = (executable, "-m", "src.main_gemini")
+    bot = (executable, "-m", "src.main")
     if not any(name in env for name in REQUIRED_MCP_ENV):
         return (bot,)
     missing = [name for name in REQUIRED_MCP_ENV if not env.get(name, "").strip()]

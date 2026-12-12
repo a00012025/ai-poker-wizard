@@ -21,19 +21,21 @@ load_dotenv(ROOT / ".env")
 
 from action_bias import dominant_action_bias
 from gto_owner_token import bootstrap_owner_db_token
+from queue_sources import (
+    json_list,
+    dedupe_entries,
+    depths_for_scope,
+    entry_key,
+    training_scope_for_decision,
+)
 from queue_feed import (
     QUEUE_DRILL_MIN_N,
     QUEUE_DRILL_MIN_TOTAL_BB,
-    _as_list,
     _source_decisions,
-    dedupe_entries,
     decision_requires_exact_scope,
-    depths_for_scope,
-    entry_key,
     live_promotion_decision,
     normalize_source_entries,
     queue_drill_url_from_sources,
-    training_scope_for_decision,
 )
 from spot_naming import compact_spot_name, drill_depth_scope
 
@@ -101,7 +103,7 @@ def _canonical_decision(decision: dict) -> dict:
 
 
 async def _resolved_pairs(conn, row: dict) -> tuple[list[tuple[dict, dict]], list[dict]]:
-    entries = await normalize_source_entries(conn, _as_list(row.get("source_hands")))
+    entries = await normalize_source_entries(conn, json_list(row.get("source_hands")))
     decisions = [_canonical_decision(decision)
                  for decision in await _source_decisions(conn, entries)]
     return list(zip(entries, decisions)), entries
@@ -210,7 +212,7 @@ async def _write_group(conn, queue_id: int | None, item: dict,
         bias.get("ev_loss_bb"), bias.get("share"), item["depth_scope"],
     )
     if queue_id is not None:
-        current_sources = dedupe_entries(_as_list(template.get("source_hands")))
+        current_sources = dedupe_entries(json_list(template.get("source_hands")))
         identity_changed = (
             template.get("spot_leaf") != item["spot_leaf"]
             or template.get("spot_category") != item["spot_category"]

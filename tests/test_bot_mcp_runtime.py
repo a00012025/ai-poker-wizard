@@ -50,7 +50,7 @@ def test_unconfigured_mcp_launches_bot_only():
 
     commands = service_commands({}, executable="python")
 
-    assert commands == (("python", "-m", "src.main_gemini"),)
+    assert commands == (("python", "-m", "src.main"),)
 
 
 def test_partial_mcp_configuration_fails_loudly():
@@ -68,6 +68,6 @@ def test_complete_mcp_configuration_launches_both_services():
                                 executable="python")
 
     assert commands == (
-        ("python", "-m", "src.main_gemini"),
+        ("python", "-m", "src.main"),
         ("python", "-m", "src.post_session_mcp"),
     )

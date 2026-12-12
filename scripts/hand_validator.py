@@ -116,7 +116,7 @@ def derive_participants(hand: dict) -> tuple[set[str], list[str], list[str]] | N
 
     # Reuse the analyzer's narrow hero-fold reconcile (pure function).
     try:
-        from analyze_hand import _reconcile_preflop_with_streets
+        from hand_multiway import _reconcile_preflop_with_streets
         reconciled, _ = _reconcile_preflop_with_streets(
             preflop, streets, hero_pos, pos_order)
     except Exception:
@@ -274,7 +274,6 @@ def _replay_streets(hand: dict, folded: set[str]) -> list[Issue]:
     """
     issues: list[Issue] = []
     folded = set(folded)
-    prev_closed_live = True  # did the previous street legally leave ≥2 live?
     runout = False           # a called all-in turned the rest into a no-decision runout
 
     for st in hand.get("streets") or []:
@@ -343,11 +342,8 @@ def _replay_streets(hand: dict, folded: set[str]) -> list[Issue]:
                     folded.add(pos)
 
         # Street-existence bookkeeping for the next iteration.
-        live_now = [p for p in (POSITION_ORDERS.get(hand.get("players_at_table")) or [])
-                    if p not in folded]
         if allin_called:
             runout = True
-        prev_closed_live = len(live_now) >= 2
 
     return issues
 
