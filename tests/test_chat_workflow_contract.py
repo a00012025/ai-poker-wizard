@@ -146,12 +146,9 @@ def test_plain_followup_never_calls_tools_and_commits_only_final_answer():
 @pytest.mark.integration
 @pytest.mark.parametrize("invalid", [False, True], ids=["verified", "fallback"])
 def test_h3914_preflop_explanation_reaches_narrator_and_fallback(invalid):
-    from src.coach import facts
-    from tests.regression.coach_fixtures import h3914_preflop
-
     question = "為什麼 HJ 10bb 的 AA 是 100% Limp，而 KK 只以 44% all-in？"
-    evidence = facts.fetch_why_action(facts.Ctx(question, h3914_preflop())).render()
     answer = "AA 保護 limp range，KK 還要處理高牌 A 改善。"
+    evidence = f"AA solver 動作：Limp 100%\n教練解讀：{answer}"
     drafts = [_response(text="invalid")] * 3 if invalid else [_answer(answer, ["E2.1"])]
     harness = Harness([
         _response(calls=[
@@ -161,9 +158,9 @@ def test_h3914_preflop_explanation_reaches_narrator_and_fallback(invalid):
         *drafts,
     ], tool_result=lambda name, _: evidence if name == "query_coach_facts" else "整體 Fold 72%")
     reply = asyncio.run(harness.workflow.run(7, question))
-    assert "保護 limp range" in harness.model_calls[1]["input"]
+    assert answer in harness.model_calls[1]["input"]
     if invalid:
-        assert "保護 limp range" in reply and "高牌 A 改善" in reply
+        assert answer in reply
         assert "72%" not in reply
     else:
         assert reply == answer

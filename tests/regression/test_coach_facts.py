@@ -109,6 +109,7 @@ def test_h3914_open_limp_preserves_mixed_strategy_without_fake_equity():
     context = h3914_preflop()
     text = cf.fetch_why_action(cf.Ctx("為什麼 AA 和 KK 不一樣？", context)).render()
     assert "Limp 100%" in text and "Limp 56% | 全下 44%" in text
+    assert "保護 limp range" in text and "高牌 A 改善" in text
     assert "equity 0%" not in text
 
 
