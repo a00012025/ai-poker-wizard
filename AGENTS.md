@@ -12,9 +12,16 @@ Codex 與 Claude Code 共用此檔。`CLAUDE.md` 指向本檔，`.codex/skills` 
 
 ## 依任務找入口
 
-- [技術總覽](docs/TECHNICAL_OVERVIEW.md) 收錄模組、資料流與操作文件。Telegram 入口在 `src/main_gemini.py`，`src/gemini_session.py` 保留舊檔名，解析與教練使用 OpenAI。
+- [技術總覽](docs/TECHNICAL_OVERVIEW.md) 收錄模組、資料流與操作文件。Telegram 入口在 `src/main.py`，`src/poker_session.py` 協調 OpenAI 解析與教練流程。
 - [手牌分析](.claude/skills/ai-poker-wizard/SKILL.md) 涵蓋輸入與 E2E。[賽後 MCP](docs/POST_SESSION_MCP.md) 說明獨立的授權與查詢邊界。
 - [資料庫](.claude/skills/db-query/SKILL.md) schema 變更寫入 `supabase/migrations/`，只用 `supabase db push` 套用，禁止直接用 psql 改 schema。[部署](.claude/skills/deploy/SKILL.md) 入口為 `bash scripts/deploy.sh`。
+
+## 精簡與模組邊界
+
+- 預設刪除。保留行為要能指出產品入口、現役排程、維運操作，或能抓出具體錯誤的獨立驗證。追到註冊表、動態載入、CLI、部署及外部資料契約。只有舊測試、歷史文件或未來可能用到，連同專用依賴一起刪。一次性實驗放在暫存檔。
+- 同一條規則只維護一份。依變更原因拆分解析、領域計算、資料存取與呈現，讓入口負責串接。共用函式收斂到擁有規則的模組，呼叫方直接引用。刪掉只轉呼的包裝、相容別名與循環依賴。
+- 單檔超過 600 行、函式超過 100 行或開始混合不同職責時，先檢查能刪掉和提取的行為。這是審查提示，禁止靠壓行、切成編號檔案或搬到通用雜物模組達標。PR 計入所有拆出的檔案，分列實作與測試淨增減。
+- 每個測試要說得出會攔下的錯誤。單元測試涵蓋規則邊界，整合測試驗證模組間的資料與狀態，端到端測試從公開入口驗證使用者結果。每個錯誤放到能抓到它的最低層，矩陣只跑一次。比較決策、數值、權限與副作用，避開 prompt 全句、SQL 空白、內部呼叫順序和浮動模型信心值。
 
 ## Worktree 與 PR
 
@@ -37,7 +44,7 @@ ln -s ~/ai-poker-wizard/.env .env
 1. 所有改變行為的修復、功能、重構、prompt、hook、skill 或 provider 整合先載入 [testable-change](.claude/skills/testable-change/SKILL.md)。先寫可重現失敗的離線行為測試，再改實作。每個 bug 都要加回歸測試。Telegram、LLM、DB、GTOW 留在 adapter，以注入或 fake 測核心，外部測試另標記。
 2. 先跑相關測試。聊天行為變更必跑 `uv run python scripts/run_chat_contracts.py`。改到下列任一檔案，提交前必跑 `uv run python scripts/regression_test.py` 並全部通過。新增核心案例放入 [對應 pytest 模組](scripts/regression_tests/README.md)，保留 CLI 入口。
    - `scripts/analyze_hand.py`、`scripts/gto_api.py`、`scripts/gto_formatter.py`、`scripts/icm_modes.py`
-   - `src/gemini_session.py`
+   - `src/poker_session.py` 及以上核心檔案拆出的解析、求解與教練模組
 3. [手牌修復](.claude/skills/fix-hand/SKILL.md) 必須逐欄符合使用者提供的期望值，含點數、花色、牌面、行動、位置與人數。用 `scripts/snapshot_test.py` 查原始資料、修正 expected、驗證解析與 solver 輸出，跑指定手牌及完整 snapshot suite。不得放寬預期或略過錯誤。
 4. 收尾必跑 `uv run python scripts/agent_change_guard.py --base origin/main`。
 

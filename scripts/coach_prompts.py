@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Coach text layer: parse/coach prompts, terminology normalizer, and the
-solver-grounding gate. Extracted from src/gemini_session.py (god-file
-split); gemini_session re-exports every name so existing importers keep
-working unchanged."""
+"""Hand parsing prompts, coaching instructions and solver grounding rules."""
 from __future__ import annotations
 
 import re
@@ -390,6 +387,3 @@ def _needs_solver_grounding(text: str) -> bool:
     if _LEAK_ONLY_PATTERNS.search(t) and not _GROUNDING_PATTERNS.search(t):
         return False
     return bool(_GROUNDING_PATTERNS.search(t))
-
-
-# ── Gemini tool schema for GTO queries ──

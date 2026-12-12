@@ -298,7 +298,7 @@ def _trend(v):
 
 def exact_analyze_url(hand_ids) -> str | None:
     """One GTOW Analyze table link filtered to the exact source hands."""
-    from queue_feed import gtow_analyze_hands_urls
+    from queue_sources import gtow_analyze_hands_urls
     urls = gtow_analyze_hands_urls([hand_id for hand_id in hand_ids if hand_id])
     return urls[0][0] if urls else None
 
@@ -643,7 +643,7 @@ def weekly_tg_payload(week: str, d: dict) -> dict:
 
 def preview_summary_md(d: dict) -> str:
     L = [f"# 訓練計畫預覽（{d['window']}）", "",
-         f"## 主指標", f"- 平均 EV 損失：**{d['per100']:.2f} bb/100**"
+         "## 主指標", f"- 平均 EV 損失：**{d['per100']:.2f} bb/100**"
          f"（共 {d.get('hands', d.get('n', 0))} 手；週變化 {d['delta']:+.2f}）",
          f"- 已累積：{len(d['weekly_series'])} 週資料", "", "## 本週最該練的情境",
          "優先順序已考慮樣本數；下方顯示原始平均 EV 損失。"]

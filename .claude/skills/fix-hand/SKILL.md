@@ -16,10 +16,10 @@ deterministic test before editing production code.
 
 | Symptom | Evidence to trace |
 | --- | --- |
-| OCR or text parse | Card rank and suit, board, seats and actions in `scripts/ocr/` or `src/gemini_session.py` |
+| OCR or text parse | Card rank and suit, board, seats and actions in `scripts/ocr/` or `src/poker_session.py` |
 | Missing or wrong strategy | Physical seats, solver padding, game tree, stack depth, each available branch and accumulated street actions in `scripts/analyze_hand.py`, `gto_api.py`, `icm_modes.py` |
 | Range or suit display | Raw solution vs `scripts/gto_formatter.py` output |
-| Follow-up | Actual `tool_calls.tool_args`, result and resolved params, then `GeminiSessionManager._execute_query_gto` when applicable |
+| Follow-up | Actual `tool_calls.tool_args`, result and resolved params, then `src/solver_queries.py → query_gto` when applicable |
 
 For follow-ups, locate `request_id` by hand or chat/time and inspect the complete
 request in order. Filter logs by `req=<request_id>` to separate concurrent requests.

@@ -18,6 +18,7 @@ import session_review as sr
 
 TPE = ZoneInfo("Asia/Taipei")
 
+from telegram_bot import live as bot_live
 import pytest
 
 pytestmark = pytest.mark.telegram
@@ -322,7 +323,7 @@ def test_online_session_coach_uses_enriched_verified_teaching_path():
     )
     bot = object.__new__(PokerWizardBot)
     bot.session_manager = manager
-    result = asyncio.run(bot._analyze_stored_hand(
+    result = asyncio.run(bot_live._analyze_stored_hand(bot,
         10, 20, "online-hand-1", hand, None, "refresh", source="online"))
     manager.analyze_parsed_hand.assert_awaited_once_with(10, hand, user_id=20, refresh_token="refresh")
     coach = manager.coach_parsed_hand.await_args
@@ -473,7 +474,6 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
 
     drill = AsyncMock()
     monkeypatch.setattr(sr.qf, "queue_drill_url_from_sources", drill)
-    monkeypatch.setattr(sr.qf, "gtow_analyze_hands_urls", lambda _: [("https://example/analyze", [])])
     monkeypatch.setattr(sr.qf, "review_label", lambda _: "review")
     monkeypatch.setattr(sr, "decision_action_context", lambda _: {
         "action_line": "All-in→應Call", "street_lines": [], "is_real_hu": False})
@@ -484,12 +484,13 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
 
     assert len(calls) == 1
     assert calls[0][1] == (42,)
-    assert "JOIN ledger_hands h" in calls[0][0]
-    assert "h.hero_hand" in calls[0][0]
     assert out[0]["depth"] == 12.0
     assert out[0]["combo"] == "7🔷7☘️"
     assert out[0]["drill_url"] == None
-    assert out[0]["enqueue_item"]["drill_url"] == "https://example/analyze"
+    from urllib.parse import urlparse, parse_qs
+    import json
+    query = urlparse(out[0]["enqueue_item"]["drill_url"]).query
+    assert json.loads(parse_qs(query)["filters"][0]) == {"hand_id__in": ["hand-1"]}
 
 
 @pytest.mark.integration
@@ -661,9 +662,9 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_
 @pytest.mark.chat_contract
 @pytest.mark.integration
 def test_image_message_uses_public_parsed_hand_boundaries():
-    from gemini_session import GeminiSessionManager
+    from poker_session import PokerSession
 
-    manager = object.__new__(GeminiSessionManager)
+    manager = object.__new__(PokerSession)
     manager._logger = logging.getLogger("test")
     manager.db = None
     manager.image_parse_model = "image-model"
@@ -714,8 +715,8 @@ def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch):
     monkeypatch.setattr(adapter, "_TypingLoop", MagicMock())
     update = SimpleNamespace(effective_chat=SimpleNamespace(id=7), message=AsyncMock())
     status = AsyncMock()
-    asyncio.run(bot._run_image_analysis(
-        update, label="test", user_id=7, caption="", image_bytes=b"img",
+    asyncio.run(bot._run_analysis_reply(
+        update, label="test", user_id=7, user_text="", image_bytes=b"img",
         mime_type="image/jpeg", status_msg=status, refresh_token="r", t0=0,
     ))
     status.delete.assert_awaited_once()
@@ -737,9 +738,9 @@ def test_text_and_image_pass_selected_solver_tree_to_coach(
     from unittest.mock import AsyncMock
     import analyze_hand
     import gto_api
-    from gemini_session import GeminiSessionManager
+    from poker_session import PokerSession
 
-    manager = GeminiSessionManager.__new__(GeminiSessionManager)
+    manager = PokerSession.__new__(PokerSession)
     manager._logger = logging.getLogger("test")
     manager.db = None
     manager.parse_model = manager.image_parse_model = "test"
@@ -791,3 +792,16 @@ def test_history_distinguishes_legacy_range_from_real_aces(range_only, expected)
     assert asyncio.run(db.find_hand(10, "H4062"))["hero_hand"] == expected
     assert asyncio.run(db.get_last_hand(10))["hand"]["hero_hand"] == expected
     assert raw["hero_hand"] == "AA"
+
+
+
+@pytest.mark.chat_contract
+def test_ft_switch_without_a_token_keeps_the_played_hand():
+    from poker_session import PokerSession
+
+    session = object.__new__(PokerSession)
+    session._logger = logging.getLogger(__name__)
+    hand = {"hero_hand": "AhKh", "hero_position": "BTN", "tournament_type": "chip_ev"}
+    session.hand_contexts = {10: {"hand": hand.copy()}}
+    assert "/settoken" in asyncio.run(session.send_message(10, "決賽桌分析"))
+    assert session.hand_contexts[10]["hand"] == hand

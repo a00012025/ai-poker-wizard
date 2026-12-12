@@ -25,7 +25,7 @@ load_dotenv()
 # Allow imports from project
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from src.gemini_session import GeminiSessionManager
+from src.poker_session import PokerSession
 
 
 async def main():
@@ -37,7 +37,7 @@ async def main():
         print("ERROR: OPENAI_API_KEY not set", file=sys.stderr)
         sys.exit(1)
 
-    session = GeminiSessionManager()
+    session = PokerSession()
     chat_id = 99999  # fake chat id
 
     # The CLI bootstrap below resolves the owner DB token before asyncio starts.
@@ -75,7 +75,7 @@ async def main():
             await run_message(session, chat_id, text, refresh_token=_refresh_token)
 
 
-async def run_image(session: GeminiSessionManager, chat_id: int,
+async def run_image(session: PokerSession, chat_id: int,
                     image_path: str, caption: str = "",
                     refresh_token: str | None = None):
     print(f"\n{'='*60}")
@@ -115,7 +115,7 @@ async def run_image(session: GeminiSessionManager, chat_id: int,
     print(response)
 
 
-async def run_message(session: GeminiSessionManager, chat_id: int, text: str,
+async def run_message(session: PokerSession, chat_id: int, text: str,
                       refresh_token: str | None = None):
     print(f"\n{'='*60}")
     print(f"USER: {text}")

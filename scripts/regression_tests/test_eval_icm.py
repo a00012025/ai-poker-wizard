@@ -1,5 +1,7 @@
 """Regression tests extracted from the legacy monolithic suite."""
 
+from src import hand_parsing, image_hand_rules, icm_range, solver_queries
+
 import json
 import logging
 import sys
@@ -100,9 +102,6 @@ def test_postflop_actions_key():
 
 def test_standalone_board_override():
     """Standalone query: board_override builds params when no street_states."""
-    from src.gemini_session import GeminiSessionManager
-    mgr = GeminiSessionManager.__new__(GeminiSessionManager)
-    mgr.hand_contexts = {}
     ctx = {
         "gametype": "MTTGeneral",
         "depth": 30.125,
@@ -115,7 +114,7 @@ def test_standalone_board_override():
         "street_states": {},
         "final_actions": {},
     }
-    params = mgr._build_query_params(
+    params = solver_queries.build_query_params(
         ctx, "turn",
         board_override="QhTd3c3s",
         flop_override="X-R1.15-C",
@@ -131,12 +130,11 @@ def test_standalone_board_override():
 
 @pytest.mark.parametrize("confidence,cards,low", [(.4307, ["Ah", "As"], True), (.92, ["Kh", "Jc"], False)])
 def test_h3473_ocr_hints_preserve_structure_without_anchoring_uncertain_cards(confidence, cards, low):
-    from src.gemini_session import GeminiSessionManager
 
     structure = {"gametype": "MTTGeneral", "hero_position": "BTN", "preflop_actions": "F-F-R2-F-F-C-F-F"}
     hand = dict(structure, hero_hand="".join(cards))
     board = ["7s", "Td", "7d", "Qh", "9d"]
-    hints, partial, uncertain = GeminiSessionManager._gemini_ocr_context({
+    hints, partial, uncertain = image_hand_rules.vision_ocr_context({
         "card_confidence": confidence,
         "hand": hand,
         "hints": {"board_cards": board, "hero_cards": cards, "partial_hand": hand.copy()},
@@ -145,9 +143,9 @@ def test_h3473_ocr_hints_preserve_structure_without_anchoring_uncertain_cards(co
     assert hints["board_cards"] == board
     assert structure.items() <= partial.items()
     if low:
-        assert not GeminiSessionManager._can_keep_ocr_abstain_after_cards_only(
+        assert not image_hand_rules.can_keep_ocr_abstain_after_cards_only(
             confidence_abstain_with_ocr=True, hero_hand_present=True, cards_need_fallback=True,
-            original_hero_hand="AhAs", gemini_hero_hand=None,
+            original_hero_hand="AhAs", vision_hero_hand=None,
         )
         assert "hero_cards" not in hints and "hero_cards_low_confidence" in hints
         for candidate in (partial, hints["partial_hand"]):
@@ -159,7 +157,7 @@ def test_h3473_ocr_hints_preserve_structure_without_anchoring_uncertain_cards(co
 
 def test_collapsed_streets_4card_board():
     """Collapsed streets: 4-card board split into flop + turn."""
-    from analyze_hand import _fix_collapsed_streets
+    from hand_input import _fix_collapsed_streets
     streets = [{"street": "turn", "board": "5s5h6c6d", "actions": [
         {"position": "BB", "action": "X"},
         {"position": "BTN", "action": "R2", "size": 2.0},
@@ -175,7 +173,7 @@ def test_collapsed_streets_4card_board():
 
 def test_collapsed_streets_normal_board_unchanged():
     """Collapsed streets: normal 3-card flop is not modified."""
-    from analyze_hand import _fix_collapsed_streets
+    from hand_input import _fix_collapsed_streets
     streets = [{"board": "Js6h5s", "actions": [
         {"position": "BB", "action": "X"},
         {"position": "BTN", "action": "R2", "size": 2.0},
@@ -526,17 +524,15 @@ def test_pot_pct_action_matching():
 def test_normalize_pct_flop_override():
     """Session: R50% flop override resolves to correct solver action code."""
     sys.path.insert(0, str(REPO_ROOT / "src"))
-    from gemini_session import GeminiSessionManager
 
-    mgr = GeminiSessionManager.__new__(GeminiSessionManager)
     params = {
         "gametype": "MTTGeneral",
         "depth": 25.125,
         "preflop_actions": "F-F-R2.1-F-F-C-F-F",
         "board": "JcTs6dAh",
     }
-    result = mgr._normalize_override_actions(
-        dict(params), "turn",
+    result = solver_queries.normalize_override_actions(
+        dict(params),
         flop_override="R50%-C",
         turn_override=None,
         river_override=None,
@@ -577,9 +573,8 @@ def test_icm_ft_5player_at_8max_analysis():
      [12, 14, 37, 15, 42, 11, 7], "CO", 15),
 ])
 def test_final_table_range_query_maps_hero_to_seat(query, stacks, hero, depth):
-    from gemini_session import GeminiSessionManager
 
-    hand = GeminiSessionManager._parse_structured_icm_range_query(query)
+    hand = hand_parsing.parse_structured_icm_range_query(query)
     assert hand["player_stacks"] == stacks
     assert hand["players_at_table"] == 7
     assert hand["hero_position"] == hero
@@ -591,9 +586,8 @@ def test_final_table_range_query_maps_hero_to_seat(query, stacks, hero, depth):
 
 @pytest.mark.parametrize("average", ["", "avg 25bb, "])
 def test_icm_tournament_average_is_not_a_player_stack(average):
-    from gemini_session import GeminiSessionManager
 
-    hand = GeminiSessionManager._parse_structured_icm_range_query(
+    hand = hand_parsing.parse_structured_icm_range_query(
         f"Icm 30% {average}hero has 28bb hj open ATo btn has 14bb all in hero call"
     )
     assert hand["players_at_table"] == 8
@@ -608,9 +602,8 @@ def test_icm_tournament_average_is_not_a_player_stack(average):
 
 @pytest.mark.parametrize("stage", ["16.4%", "15.2%", "FT2", "FT3"])
 def test_icm_range_query_preserves_exact_stage(stage):
-    from gemini_session import GeminiSessionManager
 
-    hand = GeminiSessionManager._parse_structured_icm_range_query(
+    hand = hand_parsing.parse_structured_icm_range_query(
         f"ICM {stage} stack size 20/18/22/30/25/16/14/12 hero hj open range"
     )
     assert hand["phase"] == stage
@@ -625,7 +618,6 @@ def test_icm_range_query_preserves_exact_stage(stage):
 def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
     """Tool-built standalone ICM contexts pass exact percentage phase into icm_modes."""
     import icm_modes
-    from gemini_session import GeminiSessionManager
 
     seen = {}
 
@@ -639,7 +631,7 @@ def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
 
     monkeypatch.setattr(icm_modes, "find_icm_params", fake_find_icm_params)
 
-    ctx = GeminiSessionManager._build_standalone_context({
+    ctx = solver_queries.build_standalone_context({
         "street": "preflop",
         "effective_bb": 20,
         "num_players": 8,
@@ -653,7 +645,6 @@ def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
 
 def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
     """ICM range coaching: no-hero FT response should be explanatory but deterministic."""
-    from gemini_session import GeminiSessionManager
 
     raise_hands = {
         "AA": 6, "KK": 6, "QQ": 6, "JJ": 6, "TT": 6, "99": 6, "88": 6,
@@ -713,7 +704,7 @@ def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
         "solutions": [solution],
     }
 
-    text = GeminiSessionManager._format_icm_range_coach_response(context)
+    text = icm_range.format_icm_range_coach_response(context)
 
     assert "15 / 68 / 35 / 50 / 18 / 10 / 26" in text
     assert "15 / 20 / 30 / 45 / 40 / 10 / 50" in text
@@ -750,7 +741,7 @@ def test_icm_ft_5player_analysis(cards):
 def test_primary_llm_hand_parser_preserves_literal_percent_over_legacy_bucket():
     import asyncio
     from types import SimpleNamespace
-    from gemini_session import GeminiSessionManager
+    from poker_session import PokerSession
 
     calls = []
     class Client:
@@ -763,7 +754,7 @@ def test_primary_llm_hand_parser_preserves_literal_percent_over_legacy_bucket():
                 'preflop_actions': 'F-F-F-R2-F-F-F-C',
                 'streets': [{'board': 'Ts8c3d', 'actions': 'X-X'}],
             }}))
-    session = GeminiSessionManager.__new__(GeminiSessionManager)
+    session = PokerSession.__new__(PokerSession)
     session.client = Client()
     session.parse_model = 'gpt-6-luna'
     session.parse_reasoning = 'high'

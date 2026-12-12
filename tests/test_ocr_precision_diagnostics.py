@@ -13,6 +13,7 @@ def test_ocr_precision_writes_diagnostics(tmp_path):
         [
             "python",
             "scripts/ocr_precision.py",
+            "--dump-all",
             "--limit",
             "5",
             "--workers",
@@ -23,18 +24,18 @@ def test_ocr_precision_writes_diagnostics(tmp_path):
         check=True,
     )
 
-    diffs_path = out / "diffs.jsonl"
+    records_path = out / "all_records.jsonl"
     summary_path = out / "summary.json"
     diag_summary_path = out / "diagnostics_summary.json"
     calib_path = out / "calibration_summary.json"
 
-    assert diffs_path.exists(), "diffs.jsonl missing"
+    assert records_path.exists(), "all_records.jsonl missing"
     assert summary_path.exists(), "summary.json missing"
     assert diag_summary_path.exists(), "diagnostics_summary.json missing"
     assert calib_path.exists(), "calibration_summary.json missing"
 
     found_diag = False
-    for line in diffs_path.read_text().splitlines():
+    for line in records_path.read_text().splitlines():
         rec = json.loads(line)
         if rec.get("skipped") or rec.get("error"):
             continue
@@ -74,6 +75,7 @@ def test_ocr_precision_production_bucket(tmp_path):
             "scripts/ocr_precision.py",
             "--bucket",
             "production_test",
+            "--dump-all",
             "--limit",
             "3",
             "--workers",
@@ -88,3 +90,10 @@ def test_ocr_precision_production_bucket(tmp_path):
         f"production_test bucket should produce at least one paired hand; "
         f"got summary={summary}"
     )
+
+
+def test_all_in_alias_is_not_scored_as_a_raise():
+    from ocr_precision import compare
+
+    fields = compare({"preflop_actions": "F-RAI-C"}, {"preflop_actions": "F-AI-C"})
+    assert fields["preflop_sized"] and fields["preflop_types"]

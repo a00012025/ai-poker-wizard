@@ -117,3 +117,15 @@ def test_open_retry_crosses_no_limp_depth_ceiling(solver_replay):
     result = analyze_hand_full({**hand, "hero_hand": "3d3c", "streets": []})
     params = result["hero_spots"][0]["params"]
     assert (params["gametype"], params["depth"]) == ("MTTGeneral", 30.125)
+
+
+def test_snapshot_replays_frozen_204_without_live_refresh(tmp_path, monkeypatch):
+    import analyze_hand
+    import gto_cache
+    import snapshot_test
+
+    monkeypatch.setattr(snapshot_test, "SNAPSHOT_CACHE_DIR", tmp_path)
+    key = gto_cache._cache_key("spot_solution", {})
+    (tmp_path / f"{key}.json").write_text('{"is_null": true}')
+    monkeypatch.setattr(analyze_hand, "analyze_hand_full", lambda hand: gto_cache.get("spot_solution", hand))
+    assert snapshot_test._analyze_snapshot_hand({}) is None

@@ -12,4 +12,4 @@ def is_llm_api_error(error: BaseException | str) -> bool:
         return "LLMAPIUnavailableError" in error
     if isinstance(error, LLMAPIUnavailableError):
         return True
-    return type(error).__module__.startswith(("google.genai", "openai"))
+    return type(error).__module__.startswith("openai")

@@ -520,7 +520,7 @@ def _append_decision_evidence(facts: Facts, hand_context: dict,
     if not spot or not sol:
         return
     try:
-        from coach_teaching import build_decision_evidence, render_decision_evidence
+        from coach_decisions import build_decision_evidence, render_decision_evidence
 
         decision = build_decision_evidence(hand_context, spot, sol)
         facts.lines.extend(render_decision_evidence(decision))

@@ -1,6 +1,6 @@
 """Observed hand facts remain available when solver coverage is partial."""
 from coach_teaching import build_teaching_digest, audit_draft, render_fallback
-from regression_tests.test_coach_teaching import _h3944_zero_preflop_range_context, _h3818_like_context
+from regression_tests.coach_fixtures import _h3944_zero_preflop_range_context, _h3818_like_context
 
 
 def test_multistreet_hand_with_partial_solver_coverage_is_not_preflop_only():

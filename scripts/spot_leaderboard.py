@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 from gtow_trainer_url import (MTT_DEPTHS, DEPTH_BAND_DEPTHS,
-                              PREFLOP_CATS, drill_url_for_spot)  # noqa: F401 — PREFLOP_CATS re-exported
+                              drill_url_for_spot)
 from action_bias import LOSSY_MIN_BB, dominant_action_bias
 
 TPE = ZoneInfo("Asia/Taipei")

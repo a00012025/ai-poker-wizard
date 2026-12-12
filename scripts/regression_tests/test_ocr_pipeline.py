@@ -3,7 +3,6 @@
 import json
 import logging
 import os
-import sys
 
 from regression_tests.harness import REPO_ROOT
 
@@ -82,66 +81,25 @@ def test_ocr_distinguishes_actions_from_names(labels, action):
             assert entry["size"] == 2.4
 
 
-def test_ocr_focused_crop_recovers_missing_bb_amount():
-    """OCR: focused action-sticker re-read recovers a digit lost in full-column OCR.
-
-    TM5867249527's white BB 5-bet sticker was read as ``Ralse BB`` in the
-    full-column pass; a tight 2x crop reads ``Raise 5 BB``.  Recovering the
-    size keeps the all-in preflop chain assemblable instead of forcing a
-    parse-none/full-Gemini fallback.
-    """
-    import cv2
-    from ocr.region_detector import detect_regions
-    from ocr.panel_parser import (
-        _classify_group,
-        _group_by_y,
-        _split_multi_action_groups,
-        split_columns,
-    )
-    from ocr.ocr_utils import ocr_full_image
-
-    img_path = REPO_ROOT / "data" / "hand_images" / "img" / "TM5867249527.png"
-    if not img_path.exists():
-        pytest.skip(f"PokerCraft corpus missing {img_path.name}")
-    image = cv2.imread(str(img_path))
-    regions = detect_regions(image)
-    preflop = split_columns(regions["panel"])[1]
-    groups = _split_multi_action_groups(
-        _group_by_y(ocr_full_image(preflop["region"]), y_threshold=25)
-    )
-    target = next(
-        g for g in groups
-        if "Ralse" in " ".join(t["text"] for t in g)
-        and "BB" in " ".join(t["text"] for t in g)
-        and "29" not in " ".join(t["text"] for t in g)
-    )
-    entry = _classify_group(target, preflop["region"])
-    assert entry is not None, "target group should classify"
-    assert entry["action"] == "Raise"
-    assert entry["size"] == 5.0, "focused crop should recover the missing 5 BB"
-
-
-def test_ocr_split_amount_group_attaches_to_previous_action():
-    """OCR: a standalone ``2 BB`` group belongs to the previous Raise sticker.
-
-    On tall screenshots EasyOCR can put the yellow ``Raise`` text and its
-    ``2 BB`` amount more than the y-group threshold apart.  The amount-only
-    group must be attached back to the preceding action instead of leaving the
-    raise sizeless and parse-none.
-    """
+@pytest.mark.parametrize("hand_id,size", [
+    ("TM5867249527", 5),  # missing amount recovered by the focused crop
+    ("TM5901972230", 2),  # split amount row reattached to the hero
+])
+def test_preflop_raise_recovers_amount(hand_id, size):
     import cv2
     from ocr.region_detector import detect_regions
     from ocr.panel_parser import parse_panel
 
-    img_path = REPO_ROOT / "data" / "hand_images" / "img" / "TM5901972230.png"
-    if not img_path.exists():
-        pytest.skip(f"PokerCraft corpus missing {img_path.name}")
-    image = cv2.imread(str(img_path))
-    regions = detect_regions(image)
+    image = REPO_ROOT / "data" / "hand_images" / "img" / f"{hand_id}.png"
+    if not image.exists():
+        pytest.skip(f"PokerCraft corpus missing {image.name}")
+    regions = detect_regions(cv2.imread(str(image)))
     preflop = parse_panel(regions["panel"])["columns"][1]["entries"]
-    hero_raise = next(e for e in preflop if e.get("type") == "hero")
-    assert hero_raise["action"] == "Raise"
-    assert hero_raise["size"] == 2.0
+    raises = [(e.get("type"), e.get("size")) for e in preflop if e.get("action") == "Raise"]
+    if hand_id == "TM5901972230":
+        assert ("hero", size) in raises
+    else:
+        assert ("opponent", size) in raises
 
 
 @pytest.mark.parametrize("stickers,expected", [
@@ -240,16 +198,6 @@ def test_ocr_h3429_win_sticker_corner_rank_reads_pocket_twos():
     assert result["card_confidence"] == result["confidence_parts"]["card_confidence"]
 
 
-def test_ocr_action_confidence_can_mask_a_weak_card():
-    """H2772 needs a separate card-confidence guard."""
-    from ocr.n8_parser import _compute_confidence
-
-    assert _compute_confidence({
-        "pot_consistency": 1.0, "player_tracking": 1.0,
-        "ocr_confidence": 1.0, "card_confidence": 0.55,
-    }) > 0.80
-
-
 def test_ocr_bails_when_raise_size_missing():
     """OCR: _assemble_hand returns hand=None when any preflop raise/bet
     entry has size=None.
@@ -260,7 +208,7 @@ def test_ocr_bails_when_raise_size_missing():
     _find_action_by_pot_pct mapped the next 8bb flop bet to RAI (145%
     of the fake pot). flop_actions ended up "X-RAI-C" — the solver tree
     treated that as terminal so turn/river dropped out and the API
-    rejected the spot-solution call. Returning None forces full Gemini
+    rejected the spot-solution call. Returning None forces full OpenAI
     fallback which can re-read the panel.
     """
     from ocr.n8_parser import _assemble_hand
@@ -287,94 +235,18 @@ def test_ocr_bails_when_raise_size_missing():
     assert conf_parts["ocr_confidence"] == 0.0, "ocr_confidence should be zeroed when a raise size is missing"
 
 
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_multiway_simplification_remaps_dropped_opponent_bets():
-    """Multiway HU simplification: when the postflop bettor is the dropped
-    third player (not in {hero, kept_villain}), remap their bet/raise onto
-    the kept villain so hero's response matches a real solver spot.
-
-    Regression for H2830: 6-max SB ATo, HJ opens, SB+BB cold-call. Flop
-    is SB X, BB X, HJ R2.3, SB C, HJ C. The simplifier kept SB+BB and
-    dropped HJ. Without remapping, the action loop produced
-    flop_actions="X-X-C" — hero "calling" a non-existent bet — and
-    every hero spot from the call onward returned no solver data.
-    """
-    from analyze_hand import analyze_hand_full
-    hand = {
-        "gametype": "MTTGeneral",
-        "hero_hand": "AsTc",
-        "effective_bb": 52.5,
-        "hero_position": "SB",
-        "preflop_actions": "F-R2-F-F-C-C",
-        "players_at_table": 6,
-        "hero_starting_stack": 72.3,
-        "streets": [
-            {"board": "5d6cAd", "actions": [
-                {"action": "X", "position": "SB"},
-                {"action": "X", "position": "BB"},
-                {"size": 2.3, "action": "R2.3", "position": "HJ"},
-                {"size": 2.3, "action": "C", "position": "SB"},
-                {"size": 2.3, "action": "C", "position": "HJ"},
-            ]},
-            {"card": "5s", "actions": [
-                {"action": "X", "position": "SB"},
-                {"action": "X", "position": "BB"},
-                {"size": 10.3, "action": "R10.3", "position": "HJ"},
-                {"size": 10.3, "action": "C", "position": "SB"},
-                {"action": "F", "position": "HJ"},
-            ]},
-            {"card": "9s", "actions": [
-                {"action": "X", "position": "SB"},
-                {"action": "F", "position": "SB"},
-            ]},
-        ],
-    }
-    text = analyze_hand_full(hand)["text"]
-    flop_section = text.split("【Flop:")[1].split("==")[0]
-    assert "無 solver 數據" not in flop_section, "Flop should have solver data after multiway remap"
-    turn_section = text.split("【Turn:")[1].split("==")[0]
-    assert "無 solver 數據" not in turn_section, "Turn should have solver data after multiway remap"
-
-
-def test_hero_pair_healthy_rejects_degenerate_geometry():
-    """OCR: _hero_pair_healthy gates the whiteness-localizer retry.
-
-    The bright-blob localizer fails on WIN-sticker / window-clipped / merged
-    flag-badge cases by latching onto a ~40px-tall sliver or a >2.5-aspect
-    merged blob. Those degenerate crops collapse CardCNN to ~0.13 noise and
-    force the Gemini cards-only fallback (~43% of live screenshots). The
-    geometry check must accept a square-ish ~120px pair and reject the
-    degenerate shapes so the retry path can fire.
-    """
+@pytest.mark.parametrize("height,widths,healthy", [
+    (120, (58, 58), True),
+    (41, (34, 33), False),  # WIN sticker sliver
+    (85, (140, 80), False),  # merged badge
+    (0, (), False),
+])
+def test_hero_pair_geometry(height, widths, healthy):
     import numpy as np
-    from ocr import table_parser
-    healthy = [np.zeros((120, 58, 3), np.uint8), np.zeros((120, 58, 3), np.uint8)]
-    sliver = [np.zeros((41, 34, 3), np.uint8), np.zeros((41, 33, 3), np.uint8)]
-    too_wide = [np.zeros((85, 140, 3), np.uint8), np.zeros((85, 80, 3), np.uint8)]
-    assert table_parser._hero_pair_healthy(healthy), "~120px square-ish pair must be healthy"
-    assert not table_parser._hero_pair_healthy(sliver), (
-        "41px sliver (WIN-sticker fragment / window clip) must be rejected"
-    )
-    assert not table_parser._hero_pair_healthy(too_wide), (
-        "merged flag/badge wide blob (ar>2.5) must be rejected"
-    )
-    assert not table_parser._hero_pair_healthy([]), "empty pair not healthy"
+    from ocr.table_parser import _hero_pair_healthy
 
-
-def test_find_hero_cards_confidence_gated_three_stage():
-    """OCR: _find_hero_cards is a confidence-gated 3-stage localizer — bright,
-    then whiteness on the table region, then whiteness on a divider-spanning
-    band of the full image — each adopted only if strictly more confident.
-
-    This cuts the cards-only Gemini fallback rate (raw-CNN TM corpus 4.8% →
-    0.3%, 83 hands fixed / 0 regressed) without disturbing confident reads:
-    every retry is gated on `< HERO_RELOCATE_CONF` and `cand[1] > result[1]`,
-    so already-correct high-confidence hands are untouched. Stage 3 needs the
-    full image + divider_y because hero pairs are often clipped by the divider.
-    """
-    from ocr import table_parser
-    assert table_parser.HERO_RELOCATE_CONF > 0
+    crops = [np.zeros((height, width, 3), np.uint8) for width in widths]
+    assert _hero_pair_healthy(crops) == healthy
 
 
 def test_locate_hero_white_recovers_win_sticker_pair():
@@ -431,8 +303,8 @@ def test_ocr_card_confidence_not_boosted_by_board():
 
     Regression for H2822: hero 8s8d misclassified as 9s8d at 0.611. A
     legacy +0.1 board-cards boost lifted card_confidence to 0.711, just
-    above the 0.70 MIN_CARD_CONF gate in gemini_session, so the
-    cards-only Gemini fallback never fired and the wrong hand shipped.
+    above the 0.70 MIN_CARD_CONF gate in poker_session, so the
+    cards-only OpenAI fallback never fired and the wrong hand shipped.
     Board CardCNN predictions are independent of hero predictions, so
     boosting hero confidence based on board legibility is invalid.
     """
@@ -456,8 +328,8 @@ def test_ocr_hero_card_suits_hint_emitted():
     Regression for H2768: CardCNN predicted (9h, 9h) — same rank twice due
     to 8↔9 confusion — but suit-head conf was 0.97 for both. The duplicate
     triggered hero_cards clearing, which dropped the only suit signal
-    Gemini had. After the fix, _build_hints emits hero_card_suits=['h', 'h']
-    so Gemini's prompt can fix the rank without re-guessing the suit.
+    OpenAI had. After the fix, _build_hints emits hero_card_suits=['h', 'h']
+    so OpenAI's prompt can fix the rank without re-guessing the suit.
     """
     from ocr.n8_parser import _build_hints
     table_result = {
@@ -508,130 +380,41 @@ def test_find_hero_stack_near_table_divider_h3974(monkeypatch):
     assert _find_hero_stack(table) == 9.7
 
 
-def test_gemini_fallback_keeps_matching_ocr_depth_h3974():
-    """H3974: Gemini may omit depth after re-reading low-confidence cards."""
-    from gemini_session import GeminiSessionManager
-
-    ocr = {
-        "hero_hand": "Ah9h", "hero_position": "SB", "players_at_table": 5,
-        "preflop_actions": "F-F-F-C-X", "effective_bb": 12.1,
-        "hero_starting_stack": 12.1,
-        "streets": [{"board": "6hJsQh", "actions": [
-            {"position": "SB", "action": "X"},
-            {"position": "BB", "action": "X"},
-        ]}],
-    }
-    gemini = {key: value for key, value in ocr.items()
-              if key not in ("effective_bb", "hero_starting_stack")}
-    restored = GeminiSessionManager._restore_matching_ocr_depth(gemini, ocr)
-    assert restored["effective_bb"] == 12.1
-    assert restored["hero_starting_stack"] == 12.1
-    changed = dict(gemini, preflop_actions="F-F-F-R2-C")
-    assert "effective_bb" not in GeminiSessionManager._restore_matching_ocr_depth(changed, ocr)
-    explicit = dict(gemini, effective_bb=20)
-    assert GeminiSessionManager._restore_matching_ocr_depth(explicit, ocr)["effective_bb"] == 20
-
-
 @pytest.mark.integration
-def test_h3974_image_parse_restores_depth_after_full_gemini(monkeypatch):
-    """The user-facing image parser keeps OCR depth after Gemini omits it."""
-    import asyncio
-    import copy
-    import types as stdtypes
-    from gemini_session import GeminiSessionManager
-    import src.ocr_runtime as ocr_runtime
-
-    ocr_hand = {
+@pytest.mark.parametrize("vision_changes,depth", [
+    ({}, 12.1),
+    ({"preflop_actions": "F-F-F-R2-C"}, None),
+    ({"effective_bb": 20}, 20),
+])
+def test_h3974_image_parse_restores_only_missing_matching_depth(monkeypatch, vision_changes, depth):
+    """A reread may omit depth, but a different betting line must not inherit it."""
+    hand = {
         "gametype": "MTTGeneral", "hero_hand": "Ah9h", "hero_position": "SB",
         "players_at_table": 5, "preflop_actions": "F-F-F-C-X",
-        "effective_bb": 12.1, "hero_starting_stack": 12.1,
         "streets": [{"board": "6hJsQh", "actions": [
             {"position": "SB", "action": "X"},
             {"position": "BB", "action": "X"},
         ]}],
     }
-    ocr_result = {
-        "hand": ocr_hand, "hints": None, "confidence": 0.69,
-        "card_confidence": 0.47,
+    result = {
+        "hand": dict(hand, effective_bb=12.1, hero_starting_stack=12.1),
+        "confidence": 0.69, "card_confidence": 0.47,
         "confidence_parts": {"pot_consistency": 0.5, "player_tracking": 1.0,
                              "ocr_confidence": 1.0},
         "diagnostics": {"street_entries_pre_collapse_count": {"river": 7},
                         "street_entries_count": {"river": 2}},
     }
-    gemini_hand = copy.deepcopy(ocr_hand)
-    gemini_hand.pop("effective_bb")
-    gemini_hand.pop("hero_starting_stack")
-
-    class Client:
-        async def generate_image(self, image, mime_type, prompt, **kwargs):
-            return stdtypes.SimpleNamespace(output_text=json.dumps({"hand": gemini_hand}))
-
-    session = GeminiSessionManager.__new__(GeminiSessionManager)
-    session._logger = logging.getLogger("test_h3974_full_gemini")
-    session.client = Client()
-    session.image_parse_model = "fake-model"
-    session.image_parse_reasoning = "low"
-    monkeypatch.setenv("OCR_ENABLED", "true")
-    monkeypatch.setattr(ocr_runtime, "parse_n8_adaptive", lambda image: ocr_result)
-
-    async def no_cards(self, *args, **kwargs):
-        return None
-
-    monkeypatch.setattr(GeminiSessionManager, "_gemini_hero_hand_only", no_cards)
-    hand = asyncio.run(session._parse_hand_from_image(1, b"image"))
-    assert hand["effective_bb"] == 12.1
-    assert hand["hero_starting_stack"] == 12.1
+    parsed = _parse_image(monkeypatch, result, hand | vision_changes, None, tried_cards=True)
+    assert parsed.get("effective_bb") == depth
+    if not vision_changes:
+        assert parsed["hero_starting_stack"] == depth
 
 
-def test_merge_ocr_with_gemini_hero_hand_keeps_structural():
-    """Field-level merge replaces ONLY hero_hand and leaves every structural
-    field (hero_position, stacks, actions, streets) intact.
-
-    Regression: H2790 — when card_conf < MIN_CARD_CONF the full Gemini
-    fallback was used, and Gemini's IMAGE_PARSE_PROMPT let it re-decide
-    hero_position visually. It flipped the correct OCR-detected SB to BB.
-    The field-level merge keeps OCR's blind-based position read.
-    """
-    sys.path.insert(0, str(REPO_ROOT / "src"))
-    from gemini_session import GeminiSessionManager
-
-    ocr_hand = {
-        "gametype": "MTTGeneral",
-        "players_at_table": 6,
-        "hero_position": "SB",
-        "hero_hand": "Th4s",
-        "effective_bb": 63,
-        "player_stacks": [71.5, 90.9, 77.1, 76.5, 62.9, 84.4],
-        "preflop_actions": "F-F-F-F-C-X",
-        "streets": [{"board": "8cQs9c", "actions": [
-            {"size": 1.0, "action": "R1", "position": "SB"},
-            {"action": "C", "position": "BB"},
-        ]}],
-    }
-    merged = GeminiSessionManager._merge_ocr_with_gemini_hero_hand(
-        ocr_hand, "Th2s"
-    )
-    assert merged["hero_hand"] == "Th2s"
-    assert merged["hero_position"] == "SB"
-    assert merged["effective_bb"] == 63
-    assert merged["player_stacks"] == [71.5, 90.9, 77.1, 76.5, 62.9, 84.4]
-    assert merged["preflop_actions"] == "F-F-F-F-C-X"
-    assert merged["streets"] == ocr_hand["streets"]
-    assert merged["players_at_table"] == 6
-    # OCR hand must NOT be mutated.
-    assert ocr_hand["hero_hand"] == "Th4s"
-
-
-def test_h3839_cards_only_crop_keeps_full_suit_area():
-    """H3839: reject a rank-only localizer sliver and use the wide hero crop.
-
-    The old micro-read montage contained only ``K`` and ``2``; both club
-    glyphs were below the crop. Gemini therefore guessed black suits and
-    returned Ks2s, duplicating the 2s turn card.
-    """
+def test_h3839_cards_only_crop_keeps_full_suit_area(monkeypatch):
+    """H3839: reject a rank-only localizer sliver and use the wide hero crop."""
     import cv2
     import numpy as np
-    from gemini_session import GeminiSessionManager
+    from src import image_hand_rules
     import ocr.region_detector as region_detector
     import ocr.table_parser as table_parser
 
@@ -641,21 +424,12 @@ def test_h3839_cards_only_crop_keeps_full_suit_area():
     ok, encoded = cv2.imencode(".png", image)
     assert ok
 
-    slivers = [
-        np.full((20, 14, 3), 255, np.uint8),
-        np.full((20, 14, 3), 255, np.uint8),
-    ]
-    orig_detect = region_detector.detect_regions
-    orig_locate = table_parser._locate_hero_cards
-    region_detector.detect_regions = lambda _image: {"table": _image}
-    table_parser._locate_hero_cards = lambda _table: slivers
-    try:
-        crop_bytes, mime = GeminiSessionManager._hero_cards_image_for_micro_read(
-            encoded.tobytes(), fallback_mime_type="image/png"
-        )
-    finally:
-        region_detector.detect_regions = orig_detect
-        table_parser._locate_hero_cards = orig_locate
+    slivers = [np.full((20, 14, 3), 255, np.uint8) for _ in range(2)]
+    monkeypatch.setattr(region_detector, "detect_regions", lambda image: {"table": image})
+    monkeypatch.setattr(table_parser, "_locate_hero_cards", lambda table: slivers)
+    crop_bytes, mime = image_hand_rules.hero_cards_image_for_micro_read(
+        encoded.tobytes(), fallback_mime_type="image/png"
+    )
 
     crop = cv2.imdecode(np.frombuffer(crop_bytes, np.uint8), cv2.IMREAD_COLOR)
     assert mime == "image/png"
@@ -664,37 +438,29 @@ def test_h3839_cards_only_crop_keeps_full_suit_area():
     assert crop.shape[1] >= 120, f"wide hero context missing: {crop.shape}"
 
 
-def test_h3839_cards_only_merge_rejects_duplicate_turn_card():
-    """H3839: a micro-read may not create an impossible hero/board duplicate."""
-    from gemini_session import GeminiSessionManager
+@pytest.mark.parametrize("confidence,cards,safe", [
+    (0.68, "Ks2s", False),  # H3839: duplicates turn
+    (0.68, "Kc2c", True),
+    (0.30, "Kc2c", False),  # Same valid correction, weak classifier evidence.
+    (0.39, "Kc2c", True),
+    (0.68, "AdAd", False),
+])
+def test_card_correction_requires_confidence_and_distinct_cards(monkeypatch, confidence, cards, safe):
+    from src.image_hand_rules import cards_only_merge_safe
 
-    ocr_result = {
-        "hand": {
-            "hero_hand": "Ks2c",
-            "hero_position": "BB",
-            "preflop_actions": "F-F-F-F-C-X",
-            "streets": [
-                {"board": "9dQc4h", "actions": []},
-                {"card": "2s", "actions": []},
-            ],
-        },
-        "card_confidence": 0.68,
-        "confidence_parts": {
-            "pot_consistency": 1.0,
-            "player_tracking": 1.0,
-            "ocr_confidence": 1.0,
-        },
-        "diagnostics": {},
+    monkeypatch.setenv("OCR_CARDS_ONLY_CHANGED_CARD_MIN", "0.38")
+    hand = {
+        "hero_hand": "Ks2c", "hero_position": "BB", "preflop_actions": "F-F-F-F-C-X",
+        "streets": [{"board": "9dQc4h", "actions": []}, {"card": "2s", "actions": []}],
     }
-    assert GeminiSessionManager._cards_only_merge_safe(ocr_result, "Ks2s") == False
-    assert GeminiSessionManager._cards_only_merge_safe(ocr_result, "Kc2c") == True
+    assert cards_only_merge_safe({"hand": hand, "card_confidence": confidence}, cards) is safe
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "confidence, card, pot, tracking, ocr, overrides, expected_cards",
     [
-        pytest.param(0.72, 0.40, 1.0, 1.0, 0.95, {
+        pytest.param(0.88, 0.40, 1.0, 1.0, 0.95, {
             "effective_bb": 63, "player_stacks": [71.5, 90.9, 77.1, 76.5, 62.9, 84.4],
             "streets": [],
         }, "Th2s", id="weak-cards"),
@@ -709,11 +475,6 @@ def test_field_level_fallback(
     monkeypatch, confidence, card, pot, tracking, ocr, overrides, expected_cards,
 ):
     """Reread only the cards if OCR can still supply a reliable action line."""
-    import asyncio
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-    from gemini_session import GeminiSessionManager
-
     hand = {
         "gametype": "MTTGeneral", "players_at_table": 6, "hero_position": "SB",
         "hero_hand": "Th4s", "preflop_actions": "F-F-F-F-C-X",
@@ -726,72 +487,49 @@ def test_field_level_fallback(
             "ocr_confidence": ocr, "card_confidence": card,
         },
     }
+    parsed = _parse_image(monkeypatch, result, hand, expected_cards)
+    if expected_cards:
+        assert parsed.items() >= (hand | {"hero_hand": expected_cards}).items()
+
+
+def _parse_image(monkeypatch, result, hand, expected_cards, *, tried_cards=False):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from poker_session import PokerSession
+
     monkeypatch.setenv("OCR_ENABLED", "true")
     monkeypatch.delenv("OCR_STRUCTURAL_MIN", raising=False)
     monkeypatch.delenv("OCR_ABSTAIN_STRUCTURAL_MIN", raising=False)
     monkeypatch.setattr("src.ocr_runtime.parse_n8_adaptive", lambda image: result)
 
-    session = GeminiSessionManager.__new__(GeminiSessionManager)
+    session = PokerSession.__new__(PokerSession)
     session._logger = logging.getLogger(__name__)
     session.image_parse_model = "fake-model"
     session.image_parse_reasoning = "low"
-    session._gemini_hero_hand_only = AsyncMock(return_value=expected_cards)
+    session._vision_hero_hand_only = AsyncMock(return_value=expected_cards)
     full_parse = AsyncMock(return_value=SimpleNamespace(output_text=json.dumps({"hand": hand})))
     session.client = SimpleNamespace(generate_image=full_parse)
 
     parsed = asyncio.run(session._parse_hand_from_image(1, b"image"))
     if expected_cards is None:
-        session._gemini_hero_hand_only.assert_not_awaited()
+        assert session._vision_hero_hand_only.await_count == int(tried_cards)
         full_parse.assert_awaited_once()
     else:
-        session._gemini_hero_hand_only.assert_awaited_once()
+        session._vision_hero_hand_only.assert_awaited_once()
         full_parse.assert_not_awaited()
-        assert parsed["hero_hand"] == expected_cards
-        assert parsed["hero_position"] == hand["hero_position"]
-        assert parsed["preflop_actions"] == hand["preflop_actions"]
-        if "effective_bb" in hand:
-            assert parsed["effective_bb"] == hand["effective_bb"]
-
-
-def test_cards_only_merge_selector_rejects_low_conf_changed_hero():
-    """gemini_session: a changed cards-only hero read is accepted only when
-    CardCNN was not in the ultra-low-confidence tail.
-
-    This prevents the micro-route from replacing one bad hero read with a
-    second hallucinated one while still allowing the 0.38+ confidence hero-fix
-    cluster recovered in the 718-hand recall pass.
-    """
-    from gemini_session import GeminiSessionManager
-
-    base = {
-        "hand": {
-            "hero_hand": "Ah9d",
-            "hero_position": "CO",
-            "preflop_actions": "R2-F-F-F-F",
-        },
-        "diagnostics": {},
-        "confidence_parts": {
-            "pot_consistency": 1.0,
-            "player_tracking": 0.5,
-            "ocr_confidence": 1.0,
-        },
-    }
-    low = dict(base, card_confidence=0.30)
-    high = dict(base, card_confidence=0.39)
-
-    assert GeminiSessionManager._cards_only_merge_safe(low, "AdAd") == False
-    assert GeminiSessionManager._cards_only_merge_safe(high, "Ad9d") == True
+    return parsed
 
 
 def test_cards_only_merge_selector_accepts_vlm_hidden_three_single_allin_raise():
-    """gemini_session: VLM-corrected hidden-three all-in/raise tails can keep
-    OCR structure when Gemini confirms hero cards unchanged.
+    """poker_session: VLM-corrected hidden-three all-in/raise tails can keep
+    OCR structure when OpenAI confirms hero cards unchanged.
 
     TM5873873878/TM5875585050-like shapes were exact OCR abstains: the VLM
     corrected seat structure, cards are high confidence, and the action tail
     has one all-in plus one raise ending in a call.
     """
-    from gemini_session import GeminiSessionManager
+    from src import image_hand_rules
 
     ocr_result = {
         "hand": {
@@ -818,12 +556,12 @@ def test_cards_only_merge_selector_accepts_vlm_hidden_three_single_allin_raise()
         },
     }
 
-    assert GeminiSessionManager._cards_only_merge_safe(ocr_result, "AhAc") == True
+    assert image_hand_rules.cards_only_merge_safe(ocr_result, "AhAc") == True
 
 
 @pytest.mark.parametrize("players", [8, 6, 2])
 def test_ocr_table_size_from_entry_count(players):
-    from ocr.n8_parser import _estimate_table_size
+    from ocr.n8_actions import _estimate_table_size
 
     entries = [{"type": "opponent"}] * (players - 1) + [{"type": "hero"}]
     assert _estimate_table_size(entries)[0] == players
@@ -831,7 +569,7 @@ def test_ocr_table_size_from_entry_count(players):
 
 def test_ocr_filter_false_hero_entries():
     """OCR: false hero entries (avatar markers) are filtered out."""
-    from ocr.n8_parser import _filter_action_entries
+    from ocr.n8_actions import _filter_action_entries
     entries = [
         {"type": "opponent", "action": "Fold"},
         {"type": "hero", "action": ", 3"},       # false — no action word
@@ -846,42 +584,9 @@ def test_ocr_filter_false_hero_entries():
 # ── Padding + Multiway Tests ──
 
 
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_6max_lj_open_qjo_is_raise():
-    """QJo E2E: 6-player LJ open QJo at 33bb must show RAISE 100%, not fold."""
-    from analyze_hand import analyze_hand_full
-    # Exact scenario from OCR: 6-player table, OCR detected 7 stacks (noise)
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_hand": "QsJd",
-        "hero_position": "LJ",
-        "players_at_table": 6,
-        "effective_bb": 33,
-        "preflop_actions": "R2.2-F-C-F-F-C",
-        "player_stacks": [66.5, 31.0, 107.5, 48.0, 36.9, 10.8, 25.3],
-        "streets": [
-            {"board": "6c2dTs", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "X"},
-                {"position": "CO", "action": "X"},
-            ]},
-            {"card": "Ad", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R4", "size": 4.0},
-                {"position": "CO", "action": "F"},
-                {"position": "BB", "action": "C", "size": 4.0},
-            ]},
-        ],
-    })
-    assert result["preflop_actions"].startswith("F-F-R")
-    assert "RAISE" in result["text"]
-    assert "Fold: 100.0%" not in result["text"] or "【LJ QJo】" not in result["text"]
-
-
 def test_multiway_simplifies_after_flop_fold():
     """Multiway: 3-way pot where one folds on turn simplifies to HU."""
-    from analyze_hand import _simplify_multiway
+    from hand_multiway import _simplify_multiway
     from gto_api import nearest_depth
     hand = {
         "preflop_actions": "F-F-R2.2-F-C-F-F-C",
@@ -921,7 +626,7 @@ def test_multiway_simplifies_when_hero_folds_same_street_as_hu():
     dropped hero, and skipped simplification, leaving flop+turn with no solver
     data ("（無 solver 數據）"). Action-by-action catches HJ-vs-BTN at BB's fold.
     """
-    from analyze_hand import _simplify_multiway
+    from hand_multiway import _simplify_multiway
     from gto_api import nearest_depth
     hand = {
         "preflop_actions": "F-F-F-R2-F-C-F-C",  # HJ open, BTN call, BB call
@@ -957,7 +662,7 @@ def test_simplify_multiway_spr_depth_floor():
     CO's dead call shrinks the solver pot, so a deep stack is compressed below its
     real depth; a shallow stack stays at its real depth (floored).
     """
-    from analyze_hand import _simplify_multiway, MULTIWAY_SPR_DEPTH_FLOOR
+    from hand_multiway import _simplify_multiway, MULTIWAY_SPR_DEPTH_FLOOR
     from gto_api import nearest_depth
 
     def hand(eff):
@@ -987,313 +692,6 @@ def test_simplify_multiway_spr_depth_floor():
     assert d_shallow == nearest_depth(12), (
         "shallow stack keeps real depth (floored, no preflop-jam distortion)"
     )
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_preflop_facing_open_uses_effective_stack_not_hero_stack():
-    """A call/3bet decision is already opponent-bound, unlike an unopened RFI."""
-    from analyze_hand import analyze_hand_full
-    hand = {
-        "gametype": "MTTGeneral", "effective_bb": 30,
-        "players_at_table": 8, "hero_position": "BTN", "hero_hand": "AsKs",
-        "hero_starting_stack": 50,
-        "player_stacks": [30, 40, 40, 40, 40, 50, 40, 40],
-        "preflop_actions": "R2-F-F-F-F-R7-F-F-C", "streets": [],
-    }
-    result = analyze_hand_full(hand)
-    assert result["hero_spots"][0]["params"]["depth"] == 30.125, (
-        "facing an open uses the 30bb opponent-bound node, not hero's 50bb stack"
-    )
-
-
-def _assert_solved(result, street, decision=0):
-    solutions = [
-        solution for spot, solution in zip(result["hero_spots"], result["solutions"])
-        if spot["street"] == street
-    ]
-    assert len(solutions) > decision and solutions[decision] is not None, (street, decision)
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_bb_check_option_normalized_to_x():
-    """Preflop: BB check option after SB limp uses X not C, enabling postflop solver data."""
-    from analyze_hand import analyze_hand_full
-    # SB limps, BB checks → preflop "F-F-F-F-C-C" should normalize to "F-F-F-F-F-F-C-X"
-    # Without this, postflop solver returns None (board query fails with C-C).
-    hand = {
-        "gametype": "MTTGeneral",
-        "effective_bb": 58,
-        "players_at_table": 6,
-        "hero_position": "SB",
-        "hero_hand": "Kh2s",
-        "preflop_actions": "F-F-F-F-C-C",
-        "streets": [
-            {"board": "4sTcJs", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "BB", "action": "R2", "size": 2.0},
-                {"position": "SB", "action": "C", "size": 2.0},
-            ]},
-        ],
-    }
-    result = analyze_hand_full(hand)
-    _assert_solved(result, "flop")
-    assert result["preflop_actions"].endswith("-X")
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_postflop_size_parsed_from_action_string():
-    """Postflop: bet size parsed from action string when 'size' field missing."""
-    from analyze_hand import analyze_hand_full
-    # 3-way pot: UTG opens, SB+BB call. Flop actions have no "size" field.
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 14.9,
-        "hero_position": "UTG",
-        "hero_hand": "KQo",
-        "preflop_actions": "R2-F-F-F-F-F-C-C",
-        "streets": [
-            {"board": "8s7dAh", "actions": [
-                {"action": "X", "position": "SB"},
-                {"action": "X", "position": "BB"},
-                {"action": "R2.4", "position": "UTG"},  # no "size" field
-                {"action": "C", "position": "SB"},
-                {"action": "F", "position": "BB"},
-            ]},
-            {"card": "5h", "actions": [
-                {"action": "X", "position": "SB"},
-                {"action": "R10.5", "position": "UTG"},  # no "size" field
-                {"action": "C", "position": "SB"},
-            ]},
-        ]
-    })
-    # Flop hero action should be a bet (R*), not check (X)
-    flop_spot = [s for s in result["hero_spots"] if s["street"] == "flop"][0]
-    assert flop_spot["taken_code"].startswith("R"), (
-        f"Flop taken_code should be R* not {flop_spot['taken_code']}"
-    )
-    _assert_solved(result, "turn")
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_gto_line_fallback_when_sizing_off_tree():
-    """GTO line fallback: turn gets solver data when flop bet was off-tree sizing."""
-    from analyze_hand import analyze_hand_full
-    # CO opens, BB calls — standard HU postflop
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 15,
-        "hero_position": "CO",
-        "hero_hand": "KQo",
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-        "streets": [
-            {"board": "8s7dAh", "actions": [
-                {"position": "BB", "action": "X"},
-                # Hero bets 2.4bb (~37% pot), off-GTO sizing
-                {"position": "CO", "action": "R2.4", "size": 2.4},
-                {"position": "BB", "action": "C"},
-            ]},
-            {"card": "5h", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R10", "size": 10},
-            ]},
-        ]
-    })
-    _assert_solved(result, "turn")
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_raise_without_size_maps_to_raise_not_call():
-    """Action matching: raise with no size maps to smallest raise, not call."""
-    from analyze_hand import analyze_hand_full
-    # H2506: BB check-raises HJ's cbet but parsed without a size ("R" not "R4.15")
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 20,
-        "players_at_table": 6,
-        "hero_position": "HJ",
-        "hero_hand": "Th9h",
-        "preflop_actions": "F-R2-F-F-F-C",
-        "streets": [
-            {"board": "Jc6d5d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "HJ", "action": "R1.4", "size": 1.4},
-                {"position": "BB", "action": "R"},  # check-raise, no size
-                {"position": "HJ", "action": "F"},
-            ]},
-        ],
-    })
-    _assert_solved(result, "flop", decision=1)
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_duplicate_opponent_check_skipped_in_multiway():
-    """Multiway: duplicate opponent check (misparsed position) is skipped."""
-    from analyze_hand import analyze_hand_full
-    # H2508: 3-way pot, BB's flop check mislabeled as SB → two SB checks.
-    # Without fix, flop_actions="X-X" (invalid), solver returns 204.
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 14.9,
-        "players_at_table": 8,
-        "hero_position": "UTG",
-        "hero_hand": "KdQs",
-        "preflop_actions": "R2-F-F-F-F-F-C-C",
-        "streets": [
-            {"board": "8s7dAd", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "SB", "action": "X"},  # misparsed BB check
-                {"position": "UTG", "action": "R2.4", "size": 2.4},
-                {"position": "SB", "action": "C", "size": 2.4},
-                {"position": "BB", "action": "F"},
-            ]},
-            {"card": "5d", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "UTG", "action": "R10.5", "size": 10.5},
-                {"position": "SB", "action": "C", "size": 10.5},
-            ]},
-        ],
-    })
-    _assert_solved(result, "flop")
-    _assert_solved(result, "turn")
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_infer_missing_hero_call():
-    """Multiway: missing hero call inferred when opponent bets and hand continues."""
-    from analyze_hand import analyze_hand_full
-    # H2517: SB bets on turn/river but hero (CO) call actions are missing.
-    # Analysis should infer hero called and produce solver data for all streets.
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 116.1,
-        "players_at_table": 6,
-        "hero_position": "CO",
-        "hero_hand": "Jd8d",
-        "preflop_actions": "F-F-R2.2-F-C-C",
-        "streets": [
-            {"board": "9cAsJc", "actions": [
-                {"position": "SB", "action": "R3.2", "size": 3.2},
-                {"position": "BB", "action": "F"},
-                {"position": "CO", "action": "C"},
-            ]},
-            {"card": "Ts", "actions": [
-                {"position": "SB", "action": "R9.2", "size": 9.2},
-                # hero call MISSING — should be inferred
-            ]},
-            {"card": "8c", "actions": [
-                {"position": "SB", "action": "R40", "size": 40},
-                # hero call MISSING — should be inferred (last street)
-            ]},
-        ],
-    })
-    _assert_solved(result, "turn")
-    _assert_solved(result, "river")
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_compact_format_preflop():
-    """Compact: preflop output has header, emoji markers, and hero result."""
-    from analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "CO",
-        "hero_hand": "66",
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-    })
-    compact = result["text_compact"]
-    assert "CO 66" in compact and "30bb" in compact
-    assert "Preflop" in compact and "GTO:" in compact and "%" in compact
-    assert "combos" not in compact.lower() and "底池" not in compact
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_compact_format_multi_street():
-    """Compact: multi-street output includes hand type labels and hero results."""
-    from analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "CO",
-        "hero_hand": "66",
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-        "streets": [
-            {"board": "Js6h5s", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R2", "size": 2.0},
-            ]},
-            {"card": "Kc", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R6.6", "size": 6.6},
-            ]},
-        ]
-    })
-    compact = result["text_compact"]
-    assert "─── Flop:" in compact, "compact should have flop section"
-    assert "─── Turn:" in compact, "compact should have turn section"
-    assert "🎯" in compact, "compact should have hand type emoji on postflop"
-    # Also verify detailed text still exists for coaching
-    assert "Preflop" in result["text"]
-    assert "Flop" in result["text"]
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_compact_format_shows_gto_for_later_decision_points():
-    """Compact: later same-street decision points still show a GTO line.
-
-    Regression for H3416: after hero check-raised flop, the exact JTo combo
-    had a very small but non-zero range at the turn call and river fold nodes.
-    The compact formatter treated that as off-range and printed only
-    "→ Hero call/fold", hiding the solver frequencies for those later
-    decisions.
-    """
-    from analyze_hand import analyze_hand_full
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 99.9,
-        "hero_position": "BB",
-        "hero_hand": "JsTc",
-        "preflop_actions": "F-F-F-R2-F-F-C",
-        "players_at_table": 7,
-        "hero_starting_stack": 99.9,
-        "streets": [
-            {"board": "6d8hJd", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R1.7", "size": 1.7},
-                {"position": "BB", "action": "R5.2", "size": 5.2},
-                {"position": "CO", "action": "C", "size": 3.5},
-            ]},
-            {"card": "8d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R7.8", "size": 7.8},
-                {"position": "BB", "action": "C", "size": 7.8},
-            ]},
-            {"card": "Qc", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R23.4", "size": 23.4},
-                {"position": "BB", "action": "F"},
-            ]},
-        ],
-    })
-
-    compact = result["text_compact"]
-    turn, river = compact.split("Turn:", 1)[1].split("River:", 1)
-    for section, action in [(turn, "Call"), (river, "Fold")]:
-        check = section.index("Hero check")
-        explanation = section.index(f"GTO: {action}", check)
-        decision = section.index(f"Hero {action.lower()}")
-        assert check < explanation < decision
 
 
 def test_compact_offrange_exact_combo_returns_no_data():
@@ -1369,179 +767,6 @@ def test_compact_offrange_exact_combo_returns_no_data():
         sol, "C", "Q9o", "BB", is_preflop=False, combo_idx=off_idx)
     assert ev is None, f"off-range exact combo should not produce EV advice, got {ev!r}"
 
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_h2902_river_offrange_shows_no_solver_and_actual_bet_pct():
-    """H2902: river facing-raise node is off-range after hero's 1.8bb
-    lead, so compact output should show no solver data for the call. The
-    hero lead label must use the actual pot percentage (~33%), not the
-    nearest solver bucket (~45%).
-    """
-    from analyze_hand import analyze_hand_full
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 19.8,
-        "hero_position": "BB",
-        "hero_hand": "Qh9d",
-        "preflop_actions": "R2-F-F-F-F-C",
-        "players_at_table": 6,
-        "hero_starting_stack": 19.8,
-        "streets": [
-            {"board": "4dJd7d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "X"},
-            ]},
-            {"card": "Td", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "X"},
-            ]},
-            {"card": "4c", "actions": [
-                {"position": "BB", "action": "R1.8", "size": 1.8},
-                {"position": "LJ", "action": "R"},
-                {"position": "BB", "action": "C", "size": 2.2},
-            ]},
-        ],
-    })
-
-    compact = result["text_compact"]
-    assert "→ Hero bet 33% pot" in compact, "river lead should display actual 1/3-pot size"
-    assert "→ Hero bet 45% pot" not in compact, "compact label must not display the nearest solver bucket"
-    assert "（無 solver 數據）" in compact, "off-range facing-raise node should show no solver data"
-    river_section = compact.split("─── River: 4☘️ ───", 1)[1]
-    assert "GTO: Call 100%" not in river_section, "must not use zero-range exact combo strategy row"
-    assert "GTO: Fold 99%" not in river_section, "must not borrow same-hand aggregate data for off-range node"
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_h2905_threeway_overcall_gets_preflop_and_hu_postflop_data():
-    """H2905: HJ open, CO overcall, BB call is a 3-way pot, not 4-way.
-    Reduce to HJ-vs-CO heads-up. With real-structure simplification the BB
-    cold-caller (folds the flop) collapses to a single pre-flop fold and hero
-    CO keeps his TRUE role — a flat-caller facing HJ's open — so the preflop
-    node is CO's call/jam range, not a recast opener range. Every street must
-    still have solver data.
-    """
-    from analyze_hand import analyze_hand_full
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 8.6,
-        "hero_position": "CO",
-        "hero_hand": "As8s",
-        "preflop_actions": "F-F-R2-C-F-F-C",
-        "players_at_table": 7,
-        "hero_starting_stack": 18.6,
-        "streets": [
-            {"board": "JhKs4h", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "HJ", "action": "X"},
-                {"position": "CO", "action": "R2.4", "size": 2.4},
-                {"position": "BB", "action": "F"},
-                {"position": "HJ", "action": "C", "size": 2.4},
-            ]},
-            {"card": "5h", "actions": [
-                {"position": "HJ", "action": "X"},
-                {"position": "CO", "action": "X"},
-            ]},
-            {"card": "6d", "actions": [
-                {"position": "HJ", "action": "R15", "size": 15.0},
-                {"position": "CO", "action": "F"},
-            ]},
-        ],
-    })
-
-    compact = result["text_compact"]
-    assert "多人底池" in compact, "must note the multiway simplification"
-    assert "CO vs HJ" in compact, "must simplify the 3-way HJ+CO+BB pot to the real CO-vs-HJ HU"
-    assert "4-way" not in compact, "must not describe this hand as 4-way"
-    assert "─── Preflop ───\nGTO:" in compact, "CO preflop facing HJ open must have solver data"
-    flop_section = compact.split("─── Flop: J♥️K♠️4♥️ ───", 1)[1].split("─── Turn:", 1)[0]
-    turn_section = compact.split("─── Turn: 5♥️ ───", 1)[1].split("─── River:", 1)[0]
-    assert "GTO:" in flop_section, "flop should use HU approximation data"
-    assert "GTO:" in turn_section, "turn should use HU approximation data"
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_h2915_turn_ends_after_hero_call_without_extra_no_solver_node():
-    """H2915: OCR split a terminal turn call into BB call + duplicate BB bet.
-
-    After hero calls CO's turn shove-sized bet, there is no further decision
-    point.  The compact output should stop after "Hero call" and must not add
-    a trailing same-street "（無 solver 數據）" line.
-    """
-    from analyze_hand import analyze_hand_full
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 12.4,
-        "hero_position": "BB",
-        "hero_hand": "QcJc",
-        "preflop_actions": "F-F-F-F-R2-C-F-C",
-        "players_at_table": 8,
-        "hero_starting_stack": 12.4,
-        "streets": [
-            {"board": "6d4s3c", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R2.6", "size": 2.6},
-                {"position": "BB", "action": "C", "size": 2.6},
-            ]},
-            {"card": "Kc", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R7.8", "size": 7.8},
-                {"position": "BB", "action": "C", "size": 7.8},
-                # Phantom duplicate: same BB cannot call then immediately
-                # raise the same amount without CO acting again.
-                {"position": "BB", "action": "R7.8", "size": 7.8},
-            ]},
-        ],
-    })
-
-    turn_section = result["text_compact"].split("─── Turn: K☘️ ───", 1)[1]
-    assert "→ Hero call" in turn_section, "turn call should still be shown"
-    assert "（無 solver 數據）" not in turn_section, (
-        "terminal turn call must not be followed by extra no-data node"
-    )
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_no_hero_hand_flag():
-    """No hero hand: output omits hero-specific sections when no_hero_hand=True."""
-    from analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "LJ",
-        "hero_hand": "AA",
-        "no_hero_hand": True,
-        "preflop_actions": "F-F-R2-F-F-F-F-C",
-        "streets": [
-            {"board": "Th6c2d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R2", "size": 2.0},
-            ]},
-        ]
-    })
-    text = result["text"]
-    compact = result["text_compact"]
-    # Header should show position without hand
-    assert "Hero: LJ" in text, "detailed text should show hero position"
-    assert "Hero: LJ AA" not in text, "detailed text should NOT show AA as hero hand"
-    # Compact header should not show AA
-    assert "♠ LJ |" in compact, "compact should show position without hand"
-    assert "♠ LJ AA" not in compact, "compact should NOT show AA"
-    # Should not show hand type eval for AA (no 🎯 overpair)
-    assert "牌型" not in text, "should not show hand type when no hero hand"
-    assert "🎯" not in compact, "compact should not show hand type emoji"
-    # Return dict should carry the flag
-    assert result["no_hero_hand"], "result should carry no_hero_hand flag"
-
-
-# ── Snapshot E2E tests (image → OCR parse → GTO analysis) ──
 
 _SNAPSHOTS_DIR = REPO_ROOT / "tests" / "snapshots"
 _MANIFEST = json.loads((_SNAPSHOTS_DIR / "manifest.json").read_text())

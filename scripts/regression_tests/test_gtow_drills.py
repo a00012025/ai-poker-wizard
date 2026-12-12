@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, Mock
 
+from telegram_bot import queue as bot_queue
 import pytest
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -223,7 +224,7 @@ def test_gtow_attempt_stats_only_count_bound_drill_after_menu_open(drill_service
 
 def test_prescription_attempt_starts_when_prescription_was_surfaced():
     """Opening details after a 100-hand session must not move the baseline."""
-    from telegram_bot.bot import _prescription_attempt_started_at
+    from telegram_bot.queue import _prescription_attempt_started_at
 
     surfaced = datetime(2026, 8, 9, 13, 1, tzinfo=timezone.utc)
     detail_opened = datetime(2026, 8, 18, 12, 40, tzinfo=timezone.utc)
@@ -283,7 +284,7 @@ def test_open_queue_drill_uses_persisted_url_without_rebuilding(monkeypatch):
 
     bot = PokerWizardBot(session_manager=SimpleNamespace(), db=SimpleNamespace(pool=pool))
     bot._get_user_refresh_token = AsyncMock(return_value="refresh")
-    asyncio.run(bot._queue_drill_detail(update, SimpleNamespace(), item["id"]))
+    asyncio.run(bot_queue._queue_drill_detail(bot, update, SimpleNamespace(), item["id"]))
 
     rebuild.assert_not_awaited()
     query.edit_message_text.assert_awaited_once()
@@ -296,7 +297,7 @@ def test_open_queue_drill_uses_persisted_url_without_rebuilding(monkeypatch):
 @pytest.mark.integration
 def test_display_only_trainer_upgrade_does_not_reset_attempt():
     """GTOW's dialogs state changes on every open but is not drill identity."""
-    from telegram_bot.bot import _trainer_upgrade_resets_attempt
+    from telegram_bot.queue import _trainer_upgrade_resets_attempt
 
     current = _trainer_url(dialogs="trainer-advanced-filter-dialog_namespace-x")
     upgraded = _trainer_url(dialogs="")

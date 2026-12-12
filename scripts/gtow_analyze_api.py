@@ -14,7 +14,6 @@ import random
 import time
 import uuid
 from pathlib import Path
-from typing import Iterator
 
 import requests
 
@@ -145,19 +144,6 @@ def list_hands(since_iso: str, until_iso: str | None = None, offset: int = 0,
     }
     return _request("POST", f"{API_BASE}/v4/hand-history/hands/",
                     request_fn=request_fn, _sleep=_sleep, json=body)
-
-
-def iter_all_hands(since_iso: str, until_iso: str | None = None,
-                   page_size: int = 100, request_fn=None) -> Iterator[dict]:
-    offset = 0
-    while True:
-        page = list_hands(since_iso, until_iso, offset=offset, limit=page_size,
-                          request_fn=request_fn)
-        items = page.get("items", [])
-        yield from items
-        offset += len(items)
-        if offset >= page.get("total", 0) or not items:
-            return
 
 
 def hand_detail(gtow_hand_id: str, request_fn=None, throttle: bool = True) -> dict | None:

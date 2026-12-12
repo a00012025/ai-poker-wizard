@@ -1,10 +1,11 @@
 """Training bands use source depths without changing historical diagnostics."""
+import queue_sources
 import pytest
 import asyncio
 
 
 def test_source_numeric_depth_overrides_historical_band():
-    from queue_feed import training_scope_for_decision
+    from queue_sources import training_scope_for_decision
     assert training_scope_for_decision({"solver_depth_bb": 25.125, "eff_stack": "medium"}) == "short"
     assert training_scope_for_decision({"played_depth_bb": 50, "eff_stack": "large"}) == "medium"
     assert training_scope_for_decision({"played_depth_bb": 60, "eff_stack": "medium"}) == "large"
@@ -13,7 +14,7 @@ def test_source_numeric_depth_overrides_historical_band():
 
 
 def test_source_scope_filter_uses_numeric_training_depth():
-    from queue_feed import source_entries_for_depth_scope
+    from queue_sources import source_entries_for_depth_scope
     entries = [{"solver_depth_bb": 25.125, "eff_stack": "medium"},
                    {"solver_depth_bb": 50.125, "eff_stack": "large"},
                    {"solver_depth_bb": 60.125, "eff_stack": "medium"}]
@@ -130,7 +131,7 @@ def test_reclassification_collision_preserves_both_sources_in_all_parent(monkeyp
     async def scope(conn, entries): return "all"
     async def rebuild(conn, entries, depths):
         assert {e["hand_id"] for e in entries} == {"25", "60"}
-        assert depths == q.depths_for_scope("all")
+        assert depths == queue_sources.depths_for_scope("all")
         return "all-url"
     monkeypatch.setattr(q, "queue_training_scope_from_sources", scope)
     monkeypatch.setattr(q, "queue_drill_url_from_sources", rebuild)

@@ -1,7 +1,6 @@
 -r requirements-mcp.txt
 # Core dependencies
 python-telegram-bot[job-queue]>=20.0
-google-genai>=1.63.0
 openai>=2.14.0
 
 # Data validation

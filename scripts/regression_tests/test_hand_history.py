@@ -576,7 +576,7 @@ def test_find_action_by_pot_pct_maps_real_50pct_to_solver_61pct():
     Pot-pct matching with actual_pot=9.1: target_pct=50.5% → closest
     solver pct is 61% → correctly picks R6.
     """
-    from analyze_hand import _find_action_by_pot_pct
+    from hand_betting import _find_action_by_pot_pct
 
     # H2767-exact available actions on the river with solver pot 9.8
     available = [
@@ -805,7 +805,7 @@ def test_find_action_by_pot_pct_exact_betsize_wins_over_pot_pct():
     the tie to R2, falsely flagging hero's standard 33% c-bet as a 67%
     bet. The exact-betsize shortcut returns R1 directly.
     """
-    from analyze_hand import _find_action_by_pot_pct
+    from hand_betting import _find_action_by_pot_pct
 
     # H2797 flop: 12bb solver, SB cbets 1bb into pot 3.0
     available = [
@@ -838,7 +838,7 @@ def test_find_action_by_pot_pct_dead_money_pot_ignores_exact_betsize():
     matches the real pot, so it is skipped once the real pot exceeds the solver
     pot by >15% — pot ratio then drives the bucket.
     """
-    from analyze_hand import _find_action_by_pot_pct
+    from hand_betting import _find_action_by_pot_pct
 
     avail = [
         {"action": {"code": "X",     "betsize": 0,     "betsize_by_pot": 0}},

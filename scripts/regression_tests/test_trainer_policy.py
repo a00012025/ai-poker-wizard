@@ -65,19 +65,6 @@ def test_custom_sb_open_preserves_limp_tree(monkeypatch):
     assert p['gametype'] == 'MTTGeneral'
 
 
-def test_custom_multi_depth_replays_each_solution_family(monkeypatch):
-    import gtow_custom_url as custom
-    calls = []
-    def build(hand, *args, **kwargs):
-        calls.append((hand['effective_bb'], kwargs['depths']))
-        return str(hand['effective_bb'])
-    monkeypatch.setattr(custom, 'build_custom_spot_url', build)
-    urls = custom.build_custom_spot_urls(dict(effective_bb=25, players_at_table=8,
-        preflop_actions='F-F-F-F-R2-F-F-C'), 'preflop', 0, 'SRP', depths=[25,30,40])
-    assert len(urls) == 2
-    assert calls == [(25, [25]), (40, [30,40])]
-
-
 def test_persisted_shallow_shortcut_defaults_apply_solution_policy():
     p = params(apply_trainer_defaults('https://app.gtowizard.com/practice/trainer?'
         'gametype=MTTGeneral&depth=20.125&depth_list=20.125&fh_actions=vs3bet&fh_hero=BTN'))

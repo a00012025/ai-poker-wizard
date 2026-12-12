@@ -296,7 +296,7 @@ def test_document_image_routing():
     `請上傳手牌歷史檔案（.txt 或 .zip）`. _is_image_document must classify
     common image documents so they get routed to the photo-analysis pipeline.
     """
-    from telegram_bot.bot import _is_image_document
+    from telegram_bot.uploads import _is_image_document
 
     # Screenshots uploaded as file (with mime + extension)
     assert _is_image_document("image/png", "screenshot.png")
@@ -370,7 +370,7 @@ def test_first_bet_pot_pct_includes_ante():
 @pytest.mark.integration
 def test_postflop_pre_collapse_in_diagnostics():
     """H3433 regression: per-street pre_collapse counts must be exposed in
-    diagnostics so the fallback gate can demote to full-Gemini when an
+    diagnostics so the fallback gate can demote to full-OpenAI when an
     All-In re-action box silently disappears in the collapse step.
 
     structural_conf alone (pot/player/ocr consistency) cannot detect this

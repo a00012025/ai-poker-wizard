@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 
-from ocr.n8_parser import _filter_action_entries  # noqa: E402
+from ocr.n8_actions import _filter_action_entries  # noqa: E402
 
 
 def test_named_hero_markers_become_opponents_when_anonymous_hero_exists():

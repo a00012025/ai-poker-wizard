@@ -14,7 +14,7 @@ Usage:
     python scripts/snapshot_test.py --set-expected H2489 '{"hero_hand":"T9s",...}'
                                                       # Set corrected expected_json
 
-Requires: SUPABASE_CONN and a valid owner ``users.gto_refresh_token`` row.
+Requires SUPABASE_CONN. Set GTOW_USER_ID to the synced owner for uncached requests.
 """
 import asyncio
 import json
@@ -27,7 +27,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-# Layer-1 text re-parse imports gemini_session, which lives in src/.
+# Layer-1 text re-parse imports poker_session, which lives in src/.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import asyncpg
@@ -45,7 +45,7 @@ def _run(coro):
 async def _connect():
     dsn = os.environ.get("SUPABASE_CONN")
     if not dsn:
-        print("ERROR: SUPABASE_CONN not set. Run: set -a && source .env && set +a")
+        print("ERROR: Set SUPABASE_CONN in .env")
         sys.exit(1)
     return await asyncpg.connect(dsn, statement_cache_size=0)
 
@@ -94,14 +94,18 @@ def _analyze_snapshot_hand(hand_json: dict) -> dict:
     from analyze_hand import analyze_hand_full
 
     SNAPSHOT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    original_dir = gto_cache._CACHE_DIR
-    gto_cache._CACHE_DIR = SNAPSHOT_CACHE_DIR
-    gto_cache._mem.clear()
+    # A recorded 204 is part of the fixture. Only live misses expire.
+    original = gto_cache._CACHE_DIR, gto_cache._NEGATIVE_TTL_SECONDS, gto_cache._mem
+    gto_cache._CACHE_DIR, gto_cache._NEGATIVE_TTL_SECONDS, gto_cache._mem = SNAPSHOT_CACHE_DIR, None, {}
     try:
         return analyze_hand_full(hand_json)
     finally:
-        gto_cache._CACHE_DIR = original_dir
-        gto_cache._mem.clear()
+        gto_cache._CACHE_DIR, gto_cache._NEGATIVE_TTL_SECONDS, gto_cache._mem = original
+
+
+def _expected_hand(snapshot: dict) -> dict:
+    hand = snapshot.get("expected_json") or snapshot["parsed_json"]
+    return json.loads(hand) if isinstance(hand, str) else hand
 
 
 def _compare_parse_fields(parsed: dict, expected: dict) -> list[str]:
@@ -157,7 +161,7 @@ def _compare_parse_fields(parsed: dict, expected: dict) -> list[str]:
 def run_layer1_ocr(snapshot: dict) -> tuple[bool, str]:
     """Layer 1: Re-parse image with OCR and compare to expected_json.
 
-    Mirrors the production tiered gate in gemini_session.py. A parse is
+    Mirrors the production tiered gate in poker_session.py. A parse is
     only surfaced to the user when OCR confidence is >= OCR_MEDIUM_TIER_MIN
     (default 0.80). Below that, production falls back to OpenAI vision —
     a wrong OCR parse in that band is not user-visible and therefore not
@@ -169,7 +173,7 @@ def run_layer1_ocr(snapshot: dict) -> tuple[bool, str]:
     if not image_data:
         return True, "SKIP (no image data)"
 
-    expected = json.loads(snapshot["expected_json"]) if snapshot.get("expected_json") else json.loads(snapshot["parsed_json"])
+    expected = _expected_hand(snapshot)
 
     try:
         from ocr.n8_parser import parse_n8_screenshot
@@ -213,13 +217,13 @@ def run_layer1_text(snapshot: dict) -> tuple[bool, str]:
     if not os.environ.get("OPENAI_API_KEY"):
         return True, "SKIP (no OPENAI_API_KEY)"
 
-    expected = json.loads(snapshot["expected_json"]) if snapshot.get("expected_json") else json.loads(snapshot["parsed_json"])
+    expected = _expected_hand(snapshot)
 
     try:
-        from gemini_session import GeminiSessionManager
+        from poker_session import PokerSession
 
         # Exercise the production parser, including deterministic repair gates.
-        parsed = _run(GeminiSessionManager()._parse_hand(-1, user_input))
+        parsed = _run(PokerSession()._parse_hand(-1, user_input))
     except Exception as e:
         return False, f"Parse error: {e}"
 
@@ -228,16 +232,14 @@ def run_layer1_text(snapshot: dict) -> tuple[bool, str]:
 
     errors = _compare_parse_fields(parsed, expected)
     if errors:
-        return False, f"Parse mismatch:\n" + "\n".join(errors)
+        return False, "Parse mismatch:\n" + "\n".join(errors)
 
     return True, "OK"
 
 
 def run_layer2_gto(snapshot: dict) -> tuple[bool, str]:
     """Layer 2: Run analyze_hand_full() and compare GTO output exactly."""
-    expected_json = snapshot.get("expected_json") or snapshot.get("parsed_json")
-    hand_json = json.loads(expected_json) if isinstance(expected_json, str) else expected_json
-
+    hand_json = _expected_hand(snapshot)
     expected_text = snapshot["gto_text"]
     expected_compact = snapshot.get("gto_compact")
 
@@ -293,58 +295,24 @@ def cmd_list():
         print(f"{s['hand_id']:<10} {s['source_type']:<6} {has_expected:<10} {user_input}")
 
 
-def cmd_add(hand_id: str):
-    """Flag a snapshot for regression testing and store current GTO output as expected."""
+def _stored_hand(hand_id: str) -> dict:
     snapshots = _run(_fetch_regression_snapshots(hand_id))
     if not snapshots:
-        print(f"ERROR: Snapshot {hand_id} not found in DB.")
-        sys.exit(1)
-
-    s = snapshots[0]
-    hand_json = json.loads(s["expected_json"]) if s.get("expected_json") else json.loads(s["parsed_json"])
-
-    # Re-run analysis to get fresh GTO output
-    print(f"Re-running analyze_hand_full() for {hand_id}...")
-    result = _analyze_snapshot_hand(hand_json)
-
-    _run(_update_snapshot(hand_id,
-        gto_text=result["text"],
-        gto_compact=result.get("text_compact"),
-        is_regression=True,
-    ))
-    print(f"✅ {hand_id} flagged as regression test. GTO output updated ({len(result['text'])} chars).")
+        sys.exit(f"Snapshot {hand_id} not found in DB.")
+    return _expected_hand(snapshots[0])
 
 
-def cmd_update(hand_id: str):
-    """Re-run analysis and update stored GTO output (after code fix)."""
-    snapshots = _run(_fetch_regression_snapshots(hand_id))
-    if not snapshots:
-        print(f"ERROR: Snapshot {hand_id} not found in DB.")
-        sys.exit(1)
-
-    s = snapshots[0]
-    hand_json = json.loads(s["expected_json"]) if s.get("expected_json") else json.loads(s["parsed_json"])
-
-    print(f"Re-running analyze_hand_full() for {hand_id}...")
-    result = _analyze_snapshot_hand(hand_json)
-
-    _run(_update_snapshot(hand_id,
-        gto_text=result["text"],
-        gto_compact=result.get("text_compact"),
-    ))
-    print(f"✅ {hand_id} GTO output updated ({len(result['text'])} chars).")
+def cmd_update(hand_id: str, *, flag: bool):
+    result = _analyze_snapshot_hand(_stored_hand(hand_id))
+    fields = {"gto_text": result["text"], "gto_compact": result.get("text_compact")}
+    if flag:
+        fields["is_regression"] = True
+    _run(_update_snapshot(hand_id, **fields))
+    print(f"{hand_id} GTO output updated ({len(result['text'])} chars).")
 
 
 def cmd_set_expected(hand_id: str, json_patch: str):
-    """Set corrected expected_json for a snapshot (merge patch into parsed_json)."""
-    snapshots = _run(_fetch_regression_snapshots(hand_id))
-    if not snapshots:
-        print(f"ERROR: Snapshot {hand_id} not found in DB.")
-        sys.exit(1)
-
-    s = snapshots[0]
-    base = json.loads(s["expected_json"]) if s.get("expected_json") else json.loads(s["parsed_json"])
-
+    base = _stored_hand(hand_id)
     patch = json.loads(json_patch)
     base.update(patch)
 
@@ -414,10 +382,8 @@ if __name__ == "__main__":
 
     if args[0] == "--list":
         cmd_list()
-    elif args[0] == "--add" and len(args) >= 2:
-        cmd_add(args[1])
-    elif args[0] == "--update" and len(args) >= 2:
-        cmd_update(args[1])
+    elif args[0] in ("--add", "--update") and len(args) >= 2:
+        cmd_update(args[1], flag=args[0] == "--add")
     elif args[0] == "--set-expected" and len(args) >= 3:
         cmd_set_expected(args[1], args[2])
     elif args[0].startswith("H"):

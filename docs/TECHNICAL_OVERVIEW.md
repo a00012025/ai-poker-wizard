@@ -6,12 +6,14 @@
 
 | 要查的行為 | 程式入口 |
 |---|---|
-| Telegram 指令、上傳、追問上下文與工具執行 | `src/telegram_bot/bot.py`、`src/gemini_session.py` |
-| 文字與圖片解析、OCR 低信心回退 | `src/openai_parse_provider.py`、`src/ocr_runtime.py` 與 session manager |
+| Telegram 指令、訊息與按鈕 | `src/telegram_bot/bot.py` 註冊處理器，同目錄的 `delivery`、`uploads`、`live`、`queue`、`drills` 分工處理 |
+| 文字與圖片解析、OCR 低信心回退 | `src/hand_parsing.py`、`image_hand_reader.py`、`image_hand_rules.py` 與 `openai_parse_provider.py` |
+| OCR 牌局重建 | `scripts/ocr/n8_parser.py` 組裝牌局，`n8_actions` 重播動作，`n8_investments` 計算投入，`effbb` 估計有效籌碼 |
+| 對話與工具 | `src/poker_session.py` 管理上下文，`solver_queries.py`、`icm_range.py`、`coach_data_tools.py` 執行查詢 |
 | GGPoker 手牌歷史批次評分 | `scripts/hh_parser.py`、`hh_deviation_check.py`、`hh_deviation_report.py` |
-| 下注規則重播、多街求解與格式化 | `scripts/hand_validator.py`、`analyze_hand.py`、`gto_api.py`、`gto_formatter.py` |
+| 下注規則重播、多街求解與格式化 | `scripts/analyze_hand.py` 串接 `hand_input`、`hand_betting`、`hand_depth`、`hand_multiway`、`hand_report` |
 | 初次復盤與追問共用的提示、四花色顯示與 MCP 工具 | `scripts/coach_prompts.py`、`scripts/card_display.py`、`src/coach_mcp.py` |
-| 首次教練回覆、事實檢查與失敗時的固定教學卡 | `scripts/coach_teaching.py`、`coach_facts.py`、`src/gemini_session.py` |
+| 首次教練回覆、事實檢查與失敗時的固定教學卡 | `scripts/coach_teaching.py` 組合 `coach_decisions`、`coach_ranges`、`coach_responses`，由 `coach_audit` 稽核 |
 | 追問的證據規劃、工具次數上限、回答驗證與修正 | `scripts/coach_runtime.py`、`coach_evidence.py` |
 | [Model Context Protocol（MCP）](POST_SESSION_MCP.md) 的獨立身分驗證、查詢、節點導覽與手牌分析 | `src/post_session_mcp.py`、`src/mcp_*.py` |
 
@@ -24,9 +26,9 @@
 ## 從同步到訓練
 
 1. [Chrome Extension](../chrome-extension/README.md) 用可撤銷的裝置憑證呼叫 `gtow-sync`。`/token` 同步到 `users.gto_*`，`/ingest`、Telegram 與每日排程共用 `gtow_ingest_requests`。憑證更新規則見 [AGENTS.md](../AGENTS.md)，owner CLI 入口是 `scripts/gto_owner_token.py`。
-2. `src/main_gemini.py` 以台北時間每日 05:00 排入增量攝取，每 5 秒由 `src/ingest_runner.py` 輪詢。`ledger_ingest.py` 保存原始資料，`ledger_distill.py` 產出決策，`backfill_spots.py` 回填分類，重評決賽桌 ICM，`ledger_sessions.py` 重建場次。驗證不符時依 24 小時重掃限制決定是否全量補齊。
+2. `src/main.py` 以台北時間每日 05:00 排入增量攝取，每 5 秒由 `src/ingest_runner.py` 輪詢。`ledger_ingest.py` 保存原始資料，`ledger_distill.py` 產出決策，`backfill_spots.py` 回填分類，重評決賽桌 ICM，`ledger_sessions.py` 重建場次。驗證不符時依 24 小時重掃限制決定是否全量補齊。
 3. `session_review.py` 與 `spot_leaderboard.py` 從線上決策產生復盤與排名。`played_depth_bb` 記牌桌深度，`solver_depth_bb` 記實際評分深度。[核對評分差異](analysis-fidelity-runbook.md)。
-4. `live_flow.py` 處理線下速記與評分，僅供線下復盤和練習。`queue_feed.py` 追蹤來源，`scorecard.py`、`plan_scheduler.py` 管理週日 21:00 課表與完成狀態。`gtow_trainer_url.py` 建立連結，`gtow_drill_service.py` 建立或重用練習並讀回成績。[驗收訓練迴圈](phase1-loop-runbook.md)。
+4. `live_shorthand.py` 與 `live_parser.py` 解析線下速記，`live_flow.py` 評分，`live_report.py` 產生報告，僅供線下復盤和練習。`queue_sources.py` 判定來源與去重，`queue_feed.py` 合併練習項目，`scorecard.py`、`plan_scheduler.py` 管理週日 21:00 課表與完成狀態。`gtow_trainer_url.py` 建立連結，`gtow_drill_service.py` 建立或重用練習並讀回成績。[驗收訓練迴圈](phase1-loop-runbook.md)。
 
 ## 配置與部署
 

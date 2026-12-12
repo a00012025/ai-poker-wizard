@@ -26,6 +26,9 @@ _OCR_MODULE_FILES = [
     "ocr/panel_parser.py",
     "ocr/table_parser.py",
     "ocr/n8_parser.py",
+    "ocr/n8_actions.py",
+    "ocr/n8_investments.py",
+    "ocr/effbb.py",
 ]
 
 
