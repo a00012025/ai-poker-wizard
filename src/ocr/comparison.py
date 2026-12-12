@@ -55,6 +55,8 @@ def _streets(hand: dict) -> list[tuple]:
 def compare(parsed: dict, gt: dict) -> dict:
     """Return per-field booleans + the canonical values for diffing."""
     f = {}
+    players = gt.get("num_players") or gt.get("table_size")
+    f["table_size"] = bool(players and parsed.get("players_at_table") == players)
     f["hero_hand"] = _canon_cardset(parsed.get("hero_hand", "")) == \
         _canon_cardset(gt.get("hero_hand", ""))
     f["hero_position"] = (str(parsed.get("hero_position", "")).upper()

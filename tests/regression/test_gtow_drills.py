@@ -21,53 +21,30 @@ class _Response:
         return self._payload
 
 
-def test_batch_drill_tags_create_and_update_without_erasing_existing_tags(monkeypatch):
-    from src.training import drill_service as svc
-
-    monkeypatch.setattr(svc, 'get_user_credentials', lambda *_a, **_k:
-                        SimpleNamespace(access_token='access', client_id=None))
-    settings = svc.settings_from_trainer_url(_trainer_url())
-    existing = {'id': 'old', 'name': 'old name', 'settings': settings,
-                'tags': [{'id': 'weekly-id', 'name': 'weekly'}]}
-    calls = []
+@pytest.mark.parametrize("existing,label", [(True, "BB Defend"), (False, "RFI")])
+def test_batch_drill_tags_are_created_or_merged(drill_service, existing, label):
+    settings = drill_service.settings_from_trainer_url(_trainer_url())
+    saved = dict(id="old", name="old name", settings=settings,
+                 tags=[dict(id="weekly-id", name="weekly")])
+    tag = dict(id="new-tag", name=label)
+    writes = []
 
     def request(method, url, **kwargs):
-        calls.append((method, url, kwargs.get('json')))
-        if url.endswith('/tags/'):
-            return _Response([{'id': 'defend-id', 'name': 'BB Defend'}])
-        if method == 'GET':
-            return _Response([existing])
-        return _Response({'id': 'old', **kwargs['json']})
+        tags = url.endswith("/tags/")
+        if method == "GET":
+            return _Response([tag if tags else saved] if existing else [])
+        writes.append((method, kwargs["json"]))
+        return _Response(tag if tags else {"id": "old" if existing else "new", **kwargs["json"]})
 
-    client = svc.GTOWDrillClient(7, 'refresh', request)
-    binding = client.ensure_drill(_trainer_url(), 'BB Defend', tags=('BB Defend',))
-    assert not binding.created
-    assert [method for method, _, _ in calls] == ['GET', 'GET', 'PATCH']
-    assert calls[2][2]['tags'] == ['weekly-id', 'defend-id']
-    assert calls[2][2]['settings'] == settings
-
-
-def test_batch_drill_tag_is_sent_on_create(monkeypatch):
-    from src.training import drill_service as svc
-
-    monkeypatch.setattr(svc, 'get_user_credentials', lambda *_a, **_k:
-                        SimpleNamespace(access_token='access', client_id=None))
-    calls = []
-
-    def request(method, url, **kwargs):
-        calls.append((method, url, kwargs.get('json')))
-        if url.endswith('/tags/'):
-            if method == 'GET':
-                return _Response([])
-            return _Response({'id': 'rfi-id', 'name': 'RFI'})
-        return _Response([] if method == 'GET' else {'id': 'new', **kwargs['json']})
-
-    client = svc.GTOWDrillClient(7, 'refresh', request)
-    binding = client.ensure_drill(_trainer_url(), 'RFI', tags=('RFI',))
-    assert binding.created
-    assert [method for method, _, _ in calls] == ['GET', 'GET', 'POST', 'POST']
-    assert calls[2][2]['name'] == 'RFI'
-    assert calls[3][2]['tags'] == ['rfi-id']
+    client = drill_service.GTOWDrillClient(7, "refresh", request)
+    binding = client.ensure_drill(_trainer_url(), label, tags=(label,))
+    assert binding.created is not existing
+    assert [verb for verb, _ in writes] == (["PATCH"] if existing else ["POST", "POST"])
+    if not existing:
+        assert writes[0][1]["name"] == label
+    payload = writes[-1][1]
+    assert payload["tags"] == (["weekly-id", "new-tag"] if existing else ["new-tag"])
+    assert payload["settings"] == settings
 
 
 def _trainer_url(**overrides):

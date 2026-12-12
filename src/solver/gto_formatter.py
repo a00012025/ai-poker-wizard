@@ -7,11 +7,8 @@ _COMBO_RANKS = "23456789TJQKA"
 _COMBO_SUITS = "cdhs"
 _COMBO_CARDS = [r + s for r in _COMBO_RANKS for s in _COMBO_SUITS]
 
-# Build 1326 combo index: outer j=1..51, inner i=0..j-1, combo=(cards[j], cards[i])
-_COMBO_INDEX: list[tuple[str, str]] = []
-for _j in range(1, 52):
-    for _i in range(_j):
-        _COMBO_INDEX.append((_COMBO_CARDS[_j], _COMBO_CARDS[_i]))
+# GTOW indexes the higher card first, then every lower card.
+_COMBO_INDEX = [(high, low) for j, high in enumerate(_COMBO_CARDS) for low in _COMBO_CARDS[:j]]
 
 
 def _get_board_cards(board: str) -> set[str]:
@@ -19,18 +16,28 @@ def _get_board_cards(board: str) -> set[str]:
     return {board[k:k + 2] for k in range(0, len(board), 2)}
 
 
+def normalize_hand_name(hand: str) -> str:
+    """Canonicalize a poker class or two specific cards to high rank first."""
+    if not hand:
+        return ""
+    if len(hand) == 4:
+        ranks = hand[::2].upper()
+        if any(rank not in _RANK_ORDER for rank in ranks):
+            return hand
+        suffix = "s" if hand[1].lower() == hand[3].lower() else "o"
+    elif len(hand) in (2, 3):
+        ranks, suffix = hand[:2].upper(), hand[2:].lower()
+        if suffix not in ("", "s", "o") or any(rank not in _RANK_ORDER for rank in ranks):
+            return ranks + suffix
+    else:
+        return hand
+    if ranks[0] == ranks[1]:
+        return ranks
+    return "".join(sorted(ranks, key=_RANK_ORDER.index)) + suffix
+
+
 def _combo_to_hand_name(c1: str, c2: str) -> str:
-    """Convert combo pair to simplified hand name (e.g. ATo, ATs, AA)."""
-    r1, s1 = c1[0], c1[1]
-    r2, s2 = c2[0], c2[1]
-    i1 = _RANK_ORDER.index(r1)
-    i2 = _RANK_ORDER.index(r2)
-    if i1 > i2:
-        r1, r2 = r2, r1
-    if r1 == r2:
-        return r1 + r2
-    suffix = "s" if s1 == s2 else "o"
-    return r1 + r2 + suffix
+    return normalize_hand_name(c1 + c2)
 
 
 # A class contains at most 12 combos. Index once instead of scanning all 1,326
@@ -88,113 +95,36 @@ def _get_combo_strategies(solution, hand_name, player, exact_idx):
     }
 
 
-def _has_significant_suit_diff(combo_strats: list[dict]) -> bool:
-    """Check if combo strategies differ enough to be worth reporting.
-
-    Returns True when BOTH conditions are met:
-    1. The dominant action differs between at least two combos
-    2. Some action's frequency varies by more than 35pp across combos
-    """
-    if len(combo_strats) < 2:
+def _has_significant_suit_diff(combos):
+    """Require different dominant actions and a spread above 35 percentage points."""
+    strategies = [combo["actions"] for combo in combos]
+    if len({max(s, key=s.get) for s in strategies if s}) < 2:
         return False
-
-    # Check if dominant action differs
-    dominants = set()
-    for cs in combo_strats:
-        if cs["actions"]:
-            dominants.add(max(cs["actions"], key=cs["actions"].get))
-    if len(dominants) <= 1:
-        return False
-
-    # Check max spread per action
-    all_codes = set()
-    for cs in combo_strats:
-        all_codes.update(cs["actions"].keys())
-
-    for code in all_codes:
-        freqs = [cs["actions"].get(code, 0) for cs in combo_strats]
-        if max(freqs) - min(freqs) > 0.35:
+    for code in set().union(*strategies):
+        freqs = [s.get(code, 0) for s in strategies]
+        if max(freqs) - min(freqs) > .35:
             return True
-
     return False
 
 
-def _format_combo_breakdown(combo_strats: list[dict], spot_solution: dict) -> list[str]:
-    """Format combo-level strategy lines, sorted by most aggressive first."""
-    # Determine action ordering from action_solutions (skip check/fold)
-    action_order = [asol["action"]["code"] for asol in spot_solution["action_solutions"]]
-
-    def aggression_score(cs):
-        """Higher score = more aggressive (weighted toward later actions)."""
-        score = 0
-        for i, code in enumerate(action_order):
-            score += cs["actions"].get(code, 0) * i
-        return score
-
-    combo_strats.sort(key=lambda cs: -aggression_score(cs))
-
-    lines = []
-    for cs in combo_strats:
-        parts = []
-        for code in action_order:
-            freq = cs["actions"].get(code, 0)
-            if freq < 0.005:
-                continue
-            label = _action_label(code, spot_solution)
-            parts.append(f"{label} {freq*100:.0f}%")
-        actions_str = ", ".join(parts)
-        lines.append(f"    {cards_to_emoji(cs['combo'])}: {actions_str}（EV {cs['ev']:.1f}bb）")
-    return lines
+def _combo_strategy(combo, solution):
+    return ", ".join(
+        f"{_action_label(code, solution)} {freq*100:.0f}%"
+        for code, freq in combo["actions"].items()
+    )
 
 
-def normalize_hand_name(hand: str) -> str:
-    """Convert specific combo/class input to a canonical 169 hand name.
+def _format_combo_breakdown(combos, solution):
+    """GTOW lists actions in increasing order of aggression."""
+    order = [row["action"]["code"] for row in solution["action_solutions"]]
 
-    GTO Wizard keys preflop strategy by the standard high-rank-first 169
-    classes: ``66``, ``AKs``, ``Q6o``.  Users and parsers sometimes provide
-    low-rank-first classes (``45o``) or specific combos (``Qs6d``); both must
-    resolve to the same canonical key before looking up solver rows.
-    """
-    if not hand:
-        return ""
+    def score(combo):
+        return sum(combo["actions"].get(code, 0) * i for i, code in enumerate(order))
 
-    ranks = set(_RANK_ORDER)
-
-    if len(hand) <= 3:
-        # Fix case: "Kk" → "KK", "Aks" → "AKs", and canonicalize
-        # low-rank-first non-pairs such as "45o" → "54o".
-        if len(hand) == 2:
-            r1, r2 = hand[0].upper(), hand[1].upper()
-            if r1 in ranks and r2 in ranks:
-                if r1 == r2:
-                    return r1 + r2
-                if _RANK_ORDER.index(r1) > _RANK_ORDER.index(r2):
-                    r1, r2 = r2, r1
-                return r1 + r2
-            return r1 + r2
-        if len(hand) == 3:
-            r1, r2, suffix = hand[0].upper(), hand[1].upper(), hand[2].lower()
-            if r1 in ranks and r2 in ranks and suffix in ("s", "o"):
-                if r1 == r2:
-                    return r1 + r2
-                if _RANK_ORDER.index(r1) > _RANK_ORDER.index(r2):
-                    r1, r2 = r2, r1
-                return r1 + r2 + suffix
-            return r1 + r2 + suffix
-        return hand
-
-    if len(hand) == 4:
-        r1, s1, r2, s2 = hand[0].upper(), hand[1].lower(), hand[2].upper(), hand[3].lower()
-        if r1 not in ranks or r2 not in ranks:
-            return hand
-        # Higher rank first
-        if _RANK_ORDER.index(r1) > _RANK_ORDER.index(r2):
-            r1, s1, r2, s2 = r2, s2, r1, s1
-        if r1 == r2:
-            return r1 + r2  # Pair: "66"
-        suffix = "s" if s1 == s2 else "o"
-        return r1 + r2 + suffix
-    return hand
+    return [
+        f"    {cards_to_emoji(c['combo'])}: {_combo_strategy(c, solution)}（EV {c['ev']:.1f}bb）"
+        for c in sorted(combos, key=score, reverse=True)
+    ]
 
 
 def format_action_summary(spot_solution: dict) -> str:
@@ -262,16 +192,9 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
     if is_specific_combo and not preflop_class_lookup:
         target_cs = combo_strats.pop(exact_idx, None)
         if target_cs:
-            action_order = [asol["action"]["code"] for asol in spot_solution["action_solutions"]]
             lines = [f"【{position} {cards_to_emoji(target_cs['combo'])}（{hand_name}）】"]
-            parts = []
-            for code in action_order:
-                freq = target_cs["actions"].get(code, 0)
-                if freq < 0.005:
-                    continue
-                label = _action_label(code, spot_solution)
-                parts.append(f"{label} {freq*100:.0f}%")
-            lines.append(f"  策略: {', '.join(parts)}（EV {target_cs['ev']:.2f}bb）")
+            strategy = _combo_strategy(target_cs, spot_solution)
+            lines.append(f"  策略: {strategy}（EV {target_cs['ev']:.2f}bb）")
             # Show all other combos for comparison (only those with displayable range)
             other = list(combo_strats.values())
             if other:
@@ -351,122 +274,40 @@ def _compress_range(
     hands: list[tuple[str, float, float]],
     merge_threshold: float = _MERGE_FREQ,
 ) -> str:
-    """Compress hand list into standard poker notation.
-
-    Input: [(hand_name, freq, combos), ...]
-    Output: "22+, AXo, AXs, K3o+, K2s+, Q8o+, Q5s+, J9o+, J7s+, T9o, T8s+"
-
-    Hands with freq >= ``merge_threshold`` are merged into the compact notation.
-    Those that merge while still below ``_PURE_FREQ`` carry a trailing "~"
-    marker, e.g. "22+~" (the run includes a high-but-not-pure pair like JJ@99%).
-    """
-    # Separate by type: pairs, suited, offsuit
-    pairs = {}  # rank_idx -> (freq, combos)
-    suited = {}  # (high_idx, low_idx) -> (freq, combos)
-    offsuit = {}  # (high_idx, low_idx) -> (freq, combos)
-
-    for hand_name, freq, combos in hands:
-        if len(hand_name) == 2:
-            # Pair: AA, KK, etc.
-            idx = _RANK_ORDER.index(hand_name[0])
-            pairs[idx] = (freq, combos)
-        elif hand_name.endswith("s"):
-            h, l = _RANK_ORDER.index(hand_name[0]), _RANK_ORDER.index(hand_name[1])
-            suited[(h, l)] = (freq, combos)
-        elif hand_name.endswith("o"):
-            h, l = _RANK_ORDER.index(hand_name[0]), _RANK_ORDER.index(hand_name[1])
-            offsuit[(h, l)] = (freq, combos)
+    """Merge only contiguous ranks. A tilde marks high but imperfect frequencies."""
+    groups = {}
+    for hand, freq, _ in hands:
+        high = _RANK_ORDER.index(hand[0])
+        if len(hand) == 2:
+            key, rank = (0, -1), high
+        elif hand.endswith(("s", "o")):
+            key = (1 if hand.endswith("s") else 2, high)
+            rank = _RANK_ORDER.index(hand[1])
+        else:
+            continue
+        groups.setdefault(key, {})[rank] = freq
 
     parts = []
+    for (kind, high), frequencies in sorted(groups.items()):
+        def label(rank):
+            if not kind:
+                return _RANK_ORDER[rank] * 2
+            return _RANK_ORDER[high] + _RANK_ORDER[rank] + ("s" if kind == 1 else "o")
 
-    # Pairs: find consecutive runs (22+ means 22 through AA)
-    if pairs:
-        pair_ranks = sorted(pairs.keys())  # ascending by rank index (A=0, K=1, ..., 2=12)
-        pure_pairs = [r for r in pair_ranks if pairs[r][0] >= merge_threshold]
-        mixed_pairs = [(r, pairs[r][0]) for r in pair_ranks if pairs[r][0] < merge_threshold]
-        # Ranks that merged but are below _PURE_FREQ → token needs "~" marker.
-        soft_pairs = {r for r in pure_pairs if pairs[r][0] < _PURE_FREQ}
-
-        if pure_pairs:
-            # Check if consecutive from some rank down to 22 (index 12)
-            # In notation: "55+" means 55, 66, 77, ..., AA (from 55 upward)
-            lowest_pure = max(pure_pairs)  # highest index = lowest rank (e.g., 12=22)
-            highest_pure = min(pure_pairs)  # lowest index = highest rank (e.g., 0=AA)
-            expected = set(range(highest_pure, lowest_pure + 1))
-            if set(pure_pairs) == expected and len(pure_pairs) > 1:
-                mark = "~" if soft_pairs else ""
-                low_pair = _RANK_ORDER[lowest_pure] * 2
-                if highest_pure == 0:
-                    parts.append(f"{low_pair}+{mark}")
-                else:
-                    high_pair = _RANK_ORDER[highest_pure] * 2
-                    parts.append(f"{low_pair}-{high_pair}{mark}")
-            elif len(pure_pairs) == 1:
-                r = pure_pairs[0]
-                mark = "~" if r in soft_pairs else ""
-                parts.append(f"{_RANK_ORDER[r]}{_RANK_ORDER[r]}{mark}")
-            else:
-                for r in pure_pairs:
-                    mark = "~" if r in soft_pairs else ""
-                    parts.append(f"{_RANK_ORDER[r]}{_RANK_ORDER[r]}{mark}")
-
-        for r, freq in mixed_pairs:
-            parts.append(f"{_RANK_ORDER[r]}{_RANK_ORDER[r]}({freq*100:.0f}%)")
-
-    # Suited and offsuit: group by high card, find kicker ranges
-    for category, label in [(suited, "s"), (offsuit, "o")]:
-        if not category:
-            continue
-        by_high: dict[int, list] = {}
-        for (h, l), (freq, combos) in category.items():
-            if h not in by_high:
-                by_high[h] = []
-            by_high[h].append((l, freq, combos))
-
-        for h in sorted(by_high.keys()):
-            kickers = by_high[h]
-            high_rank = _RANK_ORDER[h]
-
-            pure = [(l, f, c) for l, f, c in kickers if f >= merge_threshold]
-            mixed = [(l, f, c) for l, f, c in kickers if f < merge_threshold]
-            # Kickers that merged but are below _PURE_FREQ → token needs "~".
-            soft_lows = {l for l, f, _ in pure if f < _PURE_FREQ}
-
-            if pure:
-                pure_lows = sorted([l for l, _, _ in pure])
-                # Check if "all kickers" (h+1 to 12)
-                all_kickers = list(range(h + 1, 13))
-                if set(pure_lows) == set(all_kickers):
-                    mark = "~" if soft_lows else ""
-                    parts.append(f"{high_rank}X{label}{mark}")
-                elif len(pure) == 1:
-                    l = pure[0][0]
-                    mark = "~" if l in soft_lows else ""
-                    parts.append(f"{high_rank}{_RANK_ORDER[l]}{label}{mark}")
-                else:
-                    lowest = max(pure_lows)  # highest index = lowest rank
-                    highest = min(pure_lows)  # lowest index = highest rank
-                    expected = set(range(highest, lowest + 1))
-                    if set(pure_lows) == expected:
-                        mark = "~" if soft_lows else ""
-                        # "+" notation only valid if range reaches the top kicker
-                        if highest == h + 1:
-                            # Range goes all the way up: "K3o+" = K3o through KQo
-                            parts.append(f"{high_rank}{_RANK_ORDER[lowest]}{label}+{mark}")
-                        else:
-                            # Range doesn't reach top: "Q2s-Q4s" not "Q2s+"
-                            parts.append(
-                                f"{high_rank}{_RANK_ORDER[lowest]}{label}"
-                                f"-{high_rank}{_RANK_ORDER[highest]}{label}{mark}"
-                            )
-                    else:
-                        for l in sorted(pure_lows):
-                            mark = "~" if l in soft_lows else ""
-                            parts.append(f"{high_rank}{_RANK_ORDER[l]}{label}{mark}")
-
-            for l, f, c in sorted(mixed, key=lambda x: x[0]):
-                parts.append(f"{high_rank}{_RANK_ORDER[l]}{label}({f*100:.0f}%)")
-
+        ranks = sorted(frequencies)
+        pure = [r for r in ranks if frequencies[r] >= merge_threshold]
+        mark = "~" if any(frequencies[r] < _PURE_FREQ for r in pure) else ""
+        if kind and pure and pure == list(range(high + 1, 13)):
+            parts.append(_RANK_ORDER[high] + "X" + ("s" if kind == 1 else "o") + mark)
+        elif len(pure) > 1 and pure[-1] - pure[0] + 1 == len(pure):
+            end = "+" if pure[0] == high + 1 else "-" + label(pure[0])
+            parts.append(label(pure[-1]) + end + mark)
+        else:
+            for rank in pure:
+                parts.append(label(rank) + ("~" if frequencies[rank] < _PURE_FREQ else ""))
+        for rank in ranks:
+            if frequencies[rank] < merge_threshold:
+                parts.append(f"{label(rank)}({frequencies[rank]*100:.0f}%)")
     return ", ".join(parts)
 
 
@@ -482,16 +323,6 @@ _DRAW_CATEGORY_LABELS = {
     "combo_draw": "組合聽牌", "nut_flush_draw": "堅果花聽牌",
     "flush_draw": "花聽牌", "oesd": "兩頭順聽牌", "gutshot": "卡順聽牌",
 }
-# Display order: strongest made hand first
-_HAND_CATEGORY_ORDER = [
-    "straight_flush", "quads", "fullhouse", "flush", "straight",
-    "set", "trips", "two_pair", "overpair", "top_pair", "second_pair",
-    "underpair", "third_pair", "low_pair", "ace_high", "king_high",
-    "no_made_hand",
-]
-_DRAW_CATEGORY_ORDER = [
-    "combo_draw", "nut_flush_draw", "flush_draw", "oesd", "gutshot",
-]
 
 
 def _categorize_ranges(solution, player, codes):
@@ -606,7 +437,7 @@ def format_range_by_action(spot_solution: dict, position: str) -> str:
             lines.append(f"  {_compress_range(group)}")
             continue
 
-        for cat_name in _HAND_CATEGORY_ORDER:
+        for cat_name in _HAND_CATEGORY_LABELS:
             if cat_name not in cat_hands:
                 continue
             hands = cat_hands[cat_name]
@@ -620,7 +451,7 @@ def format_range_by_action(spot_solution: dict, position: str) -> str:
 
         # Draw summary (one line)
         draw_parts = []
-        for dn in _DRAW_CATEGORY_ORDER:
+        for dn in _DRAW_CATEGORY_LABELS:
             if dn in draw_summary and draw_summary[dn] > 0.5:
                 dl = _DRAW_CATEGORY_LABELS[dn]
                 draw_parts.append(f"{dl} {draw_summary[dn]:.0f}")
@@ -910,92 +741,29 @@ def format_ev_magnitude(detail: dict) -> str:
     return s
 
 
-def _action_label(code: str, spot_solution: dict) -> str:
-    """Convert action code to readable label."""
-    if code == "X":
-        return "Check"
-    if code == "F":
-        return "Fold"
-    if code == "C":
-        if _is_preflop_limp_call(code, spot_solution):
-            return "Limp"
-        return "Call"
-    if code == "RAI":
-        return "All-in"
-
-    # Determine verb: "raise" if facing a bet (fold/call available), else "bet"
-    street = spot_solution.get("game", {}).get("current_street", {}).get("type", "")
-    is_preflop = street.lower() == "preflop"
-    has_fold_or_call = any(
-        s["action"]["code"] in ("F", "C")
-        for s in spot_solution.get("action_solutions", []))
-    is_raise = is_preflop or has_fold_or_call
-
-    # Look up betsize from action_solutions
-    for sol in spot_solution["action_solutions"]:
-        if sol["action"]["code"] == code:
-            act = sol["action"]
-            if act.get("allin"):
-                return f"All-in {act['betsize']}"
-            pct = float(act.get("betsize_by_pot", 0)) * 100
-            verb = "RAISE" if is_raise else "Bet"
-            return f"{verb} {act['betsize']}（{pct:.0f}% pot）"
-
-    return code
-
-
-def _action_label_short(code: str, spot_solution: dict, street: str = "") -> str:
-    """Short action label for compact hints, e.g. 'bet 20% pot', 'raise 55% pot'."""
-    if code == "X":
-        return "check"
-    if code == "F":
-        return "fold"
-    if code == "C":
-        if _is_preflop_limp_call(code, spot_solution):
-            return "limp"
-        return "call"
-    if code == "RAI":
-        return "all-in"
-    # "raise" if preflop or facing a bet (fold/call available)
-    has_fold_or_call = any(
-        s["action"]["code"] in ("F", "C")
-        for s in spot_solution.get("action_solutions", []))
-    is_raise = street == "preflop" or has_fold_or_call
-    for sol in spot_solution.get("action_solutions", []):
-        if sol["action"]["code"] == code:
-            act = sol["action"]
-            if act.get("allin"):
-                return "all-in"
-            pct = float(act.get("betsize_by_pot", 0)) * 100
-            verb = "raise" if is_raise else "bet"
-            if pct > 0:
-                return f"{verb} {pct:.0f}% pot"
-            return verb
-    return code
-
-
-def _is_preflop_limp_call(code: str, spot_solution: dict) -> bool:
-    """Return True when solver code C means an unopened preflop limp.
-
-    GTO Wizard represents open-limps/completions with the same ``C`` code used
-    for calling a raise.  In unopened preflop spots that "call" amount is the
-    blind price (1bb total), so label it as Limp to keep the coaching layer
-    from inventing a previous raiser.
-    """
-    if code != "C":
-        return False
-    street = spot_solution.get("game", {}).get("current_street", {}).get("type", "")
-    if str(street).lower() != "preflop":
-        return False
-    call_action = next(
-        (
-            sol.get("action", {})
-            for sol in spot_solution.get("action_solutions", [])
-            if sol.get("action", {}).get("code") == "C"
-        ),
-        {},
-    )
-    try:
-        return float(call_action.get("betsize", 0)) <= 1.0001
-    except (TypeError, ValueError):
-        return False
+def _action_label(code: str, spot_solution: dict, *, compact_street=None) -> str:
+    """An unopened blind-price call means limp. Facing a bet changes bet to raise."""
+    compact = compact_street is not None
+    street = str(spot_solution.get("game", {}).get("current_street", {}).get("type", "")).lower()
+    actions = [row["action"] for row in spot_solution.get("action_solutions", [])]
+    act = next((a for a in actions if a["code"] == code), {})
+    label = {"X": "Check", "F": "Fold", "C": "Call", "RAI": "All-in"}.get(code)
+    if code == "C" and street == "preflop":
+        try:
+            if float(act.get("betsize", 0)) <= 1.0001:
+                label = "Limp"
+        except (TypeError, ValueError):
+            pass
+    if label:
+        return label.lower() if compact else label
+    if not act:
+        return code
+    if act.get("allin"):
+        return "all-in" if compact else f"All-in {act['betsize']}"
+    facing = any(a["code"] in ("F", "C") for a in actions)
+    raise_bet = (compact_street if compact else street) == "preflop" or facing
+    verb = "RAISE" if raise_bet else "Bet"
+    pct = float(act.get("betsize_by_pot", 0)) * 100
+    if compact:
+        return f"{verb.lower()} {pct:.0f}% pot" if pct > 0 else verb.lower()
+    return f"{verb} {act['betsize']}（{pct:.0f}% pot）"

@@ -1,42 +1,33 @@
-"""線下流 v1 (Live flow, North Star §5.1 stream 3).
+"""Orchestrate Live imports, grading, drill selection and session persistence."""
 
-Shorthand live-hand batches ("Eff 50bb u+1 open hero bb Qd7d call\n..." blocks)
-→ OpenAI tokenization → hand_validator → per-decision solver grading
-(hh_deviation_check.check_hand, grader=own_pipeline) → spot taxonomy →
-ledger (source='live') + drill_queue for deviated action lines.
-
-Honesty (§5.2): live grading defaults to chipEV when tournament phase is
-unknown. Explicit ICM headers use the nearest built-in ICM preflop config;
-postflop remains chipEV because GTOW ICM modes are preflop-only. Every
-decision carries approximation flags; ungraded nodes are excluded, never guessed.
-Hand ids are content-hashed (live:{date}:{hash}) so re-imports are idempotent.
-
-CLI:
-  python scripts/live_flow.py --file hands.txt [--date 2026-07-10]
-                              [--json-out out.json] [--dry-run]
-"""
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import logging
 import os
 from datetime import datetime, timezone
 
-from src.hands.position_constants import POSITION_ORDERS
+from src.hands.card_display import cards_to_emoji
+from src.ledger.action_bias import LOSSY_MIN_BB
+from src.live.parser import parse_block
+from src.live.report import (
+    PER_PAGE,
+    _display_taken_label,
+    _failure_help,
+    _repair_explanation,
+    severity,
+)
+from src.live.shorthand import split_batch
 from src.solver.tree_policy import (
-    SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, match_single_stacks, resolve_mtt_tree,
+    SINGLE_SIZE_GAMETYPE,
+    UnsupportedSolutionSize,
     select_hand_size,
 )
-from src.hands.card_display import cards_to_emoji
-from src.live.parser import parse_block
-from src.live.shorthand import split_batch
-from src.ledger.action_bias import LOSSY_MIN_BB
-from src.live.report import (
-    PER_PAGE, _display_taken_label, _failure_help, _repair_explanation, severity,
-)
 from src.training.queue_feed import enqueue_live_candidates, remove_source_hand
+
+from .decisions import _boards_str, build_hand_rows
+from .grading import find_ghost, grade_hand_with_escalation, hero_folded_postflop
 
 log = logging.getLogger(__name__)
 
@@ -58,589 +49,15 @@ LIVE_DEC_COLS = [
 ]
 
 
-def find_ghost(hand: dict) -> str | None:
-    """A seat the preflop string leaves live who never acts postflop, while the
-    pot plays out heads-up — the parse mis-seated someone (e.g. the 3bet
-    continuation call put on a cold-caller). Returns the ghost position."""
-    from src.ledger.spot_taxonomy import _preflop_seat_tokens
-    npl = hand.get("players_at_table") or 8
-    order = POSITION_ORDERS.get(npl)
-    streets = hand.get("streets") or []
-    tokens = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
-    if not order or not streets or len(tokens) < npl:
-        return None
-    actors = {a.get("position") for st in streets for a in (st.get("actions") or [])}
-    if len(actors) != 2:
-        return None
-    last: dict[str, str] = {}
-    for p, c in _preflop_seat_tokens(tokens, npl):
-        if c:
-            last[p] = c
-    live_final = {p for p, c in last.items() if c != "F"}
-    ghosts = live_final - actors
-    return next(iter(sorted(ghosts)), None)
-
-
-def hero_folded_postflop(hand: dict) -> bool:
-    """Whether the recorded hand intentionally ends at Hero's postflop fold.
-
-    Live notes are Hero-decision centric. Once Hero folds, opponents' remaining
-    calls/folds are irrelevant to grading and are commonly omitted.
-    """
-    hero = hand.get("hero_position")
-    hero_actions = [
-        action.get("action") or ""
-        for street in hand.get("streets") or []
-        for action in street.get("actions") or []
-        if action.get("position") == hero
-    ]
-    return bool(hero_actions and hero_actions[-1] == "F")
-
-
-# ── grading (reuse the HH deviation engine; grader=own_pipeline) ─────────────
-def _annotate_real_pot_fractions(hand: dict) -> None:
-    """Attach real multiway pot fractions before actors are projected away."""
-    from src.hands.betting import _compute_preflop_pot
-
-    players = int(hand.get("players_at_table") or 8)
-    real_preflop = (
-        hand.get("preflop_actions_for_pot")
-        or hand.get("preflop_actions")
-        or "")
-    ante = 0.0 if str(hand.get("gametype") or "").startswith("Cash") else 0.125
-    pot = _compute_preflop_pot(
-        real_preflop, float(hand.get("effective_bb") or 0),
-        num_players=players, ante_per_player=ante)
-
-    for street in hand.get("streets") or []:
-        outstanding = 0.0
-        invested: dict[str, float] = {}
-        for action in street.get("actions") or []:
-            code = str(action.get("action") or "")
-            pos = action.get("position") or ""
-            previous = invested.get(pos, 0.0)
-            if code in ("", "X", "F"):
-                continue
-            if code == "C":
-                paid = max(0.0, outstanding - previous)
-                pot += paid
-                invested[pos] = outstanding
-                continue
-            try:
-                target = float(
-                    action.get("size")
-                    or (code[2:] if code.startswith("AI") else code[1:]))
-            except (TypeError, ValueError):
-                continue
-            call_needed = max(0.0, outstanding - previous)
-            if action.get("pot_fraction") is None:
-                if outstanding > 0:
-                    raise_increment = max(0.0, target - outstanding)
-                    denominator = pot + call_needed
-                    if denominator > 0:
-                        action["pot_fraction"] = raise_increment / denominator
-                elif pot > 0:
-                    action["pot_fraction"] = target / pot
-            pot += max(0.0, target - previous)
-            invested[pos] = target
-            outstanding = max(outstanding, target)
-
-
-def _multiway_hero_fold_aggressor(streets: list[dict], hero: str) -> str | None:
-    """A hero fold identifies a villain only after a visible same-street bet."""
-    for street in streets:
-        aggressor: str | None = None
-        for action in street.get("actions") or []:
-            position = action.get("position")
-            code = action.get("action")
-            if code == "AI" or str(code or "").startswith("R"):
-                aggressor = position
-            if position == hero and code == "F":
-                if aggressor and aggressor != hero:
-                    return aggressor
-                break
-    return None
-
-
-def project_multiway_postflop(
-        hand: dict) -> tuple[dict | None, dict | None, str | None]:
-    """Select one heads-up tree while retaining the real players' pot contributions."""
-    streets = hand.get("streets") or []
-    if not streets:
-        return None, None, None
-
-    from src.hands.multiway import (
-        MULTIWAY_REAL_STRUCTURE_MARKER,
-        _collapse_multiway_to_hu,
-        _reaches_flop,
-        _simplify_multiway,
-    )
-    from src.gtow.api import nearest_depth
-    from src.ledger.spot_categorizer import compute_pot_type_from_preflop
-
-    preflop = hand.get("preflop_actions") or ""
-    if len(_reaches_flop(preflop)) <= 2:
-        return None, None, None
-    if hand.get("_single_stack_note"):
-        # The multiway projection chooses a new symmetric stack depth.
-        return None, None, "multiway_unresolved"
-    if compute_pot_type_from_preflop(
-            preflop, int(hand.get("players_at_table") or 8)) in ("limp", "iso"):
-        return None, None, "multiway_unresolved"
-
-    hero = hand.get("hero_position")
-    try:
-        simplified, solver_depth, note, active = _simplify_multiway(
-            hand, hero, SINGLE_SIZE_GAMETYPE if hand.get("solution_size") == "single"
-            else hand.get("gametype") or "MTTGeneral",
-            nearest_depth(float(hand.get("effective_bb") or 0)),
-        )
-    except Exception:
-        log.warning("live multiway projection failed", exc_info=True)
-        return None, None, "multiway_unresolved"
-    structure_preserved = MULTIWAY_REAL_STRUCTURE_MARKER in (note or "")
-
-    if not active or hero not in active or len(active) != 2:
-        villain = _multiway_hero_fold_aggressor(streets, hero)
-        fallback = (
-            _collapse_multiway_to_hu(preflop, hero, villain)
-            if villain else None
-        )
-        if not fallback or _reaches_flop(fallback) != {hero, villain}:
-            return None, None, "multiway_unresolved"
-        simplified = fallback
-        solver_depth = nearest_depth(float(hand.get("effective_bb") or 0))
-        active = {hero, villain}
-        note = (
-            f"⚠ 多人底池：{hero} 面對 {villain} 的下注棄牌，"
-            f"以 {villain} vs {hero} HU 節點近似；"
-            "其他仍存活玩家只保留已投入籌碼，不視為精確三人解"
-        )
-        structure_preserved = True
-
-    projected = copy.deepcopy(hand)
-    projected["preflop_actions_for_pot"] = (
-        hand.get("preflop_actions_for_pot") or preflop)
-    projected["preflop_actions"] = simplified
-    # MTT depths are encoded as bb + .125. check_hand accepts real bb and
-    # applies nearest_depth itself, so decode before handing the projection in.
-    projected["effective_bb"] = (
-        float(solver_depth) - 0.125
-        if abs(float(solver_depth) % 1 - 0.125) < 1e-9
-        else float(solver_depth)
-    )
-    _annotate_real_pot_fractions(projected)
-    for street in projected["streets"]:
-        street["actions"] = [
-            action for action in (street.get("actions") or [])
-            if action.get("position") in active
-        ]
-
-    order = POSITION_ORDERS.get(
-        int(hand.get("players_at_table") or 8), POSITION_ORDERS[8])
-    positions = sorted(active, key=lambda pos: order.index(pos))
-    meta = {
-        "positions": positions,
-        "label": " vs ".join(positions),
-        "solver_depth_bb": projected["effective_bb"],
-        "note": note,
-        "fidelity": (
-            "structure_preserved" if structure_preserved
-            else "structure_recast"),
-    }
-    return projected, meta, None
-
-
-def training_hand_for_postflop(hand: dict) -> dict:
-    """Use the graded heads-up line for both taxonomy and practice links."""
-    projected = hand.get("_multiway_projected_hand")
-    if isinstance(projected, dict):
-        return projected
-    if not hand.get("_multiway_projection"):
-        return hand
-    projected, _meta, reason = project_multiway_postflop(hand)
-    if projected is None:
-        raise ValueError(
-            f"persisted multiway projection cannot be reconstructed: {reason}"
-        )
-    return projected
-
-
-def _resolve_live_icm_params(hand: dict) -> dict | None:
-    """Resolve an explicit live ICM header to one built-in preflop config."""
-    if hand.get("tournament_type") != "icm":
-        return None
-    from src.solver.icm_modes import find_icm_params
-
-    players = int(hand.get("players_at_table") or 8)
-    stacks = hand.get("player_stacks")
-    if not stacks:
-        stacks = [float(hand.get("effective_bb") or 20)] * players
-    hero_idx = POSITION_ORDERS[players].index(hand["hero_position"])
-    return find_icm_params(
-        hero_index=hero_idx if hand.get("player_stacks") else None,
-        player_stacks=stacks,
-        pko=hand.get("pko", False),
-        tournament_size=hand.get("tournament_size", 1000),
-        players_remaining=hand.get("players_remaining"),
-        players_remaining_percent=hand.get("players_remaining_percent"),
-        phase=hand.get("phase"),
-        players_at_table=players,
-        # Match the decision node, not the recorded hero fold/result.
-        preflop_actions="-".join(hand.get("preflop_actions", "").split("-")[:hero_idx]),
-        average_stack_bb=hand.get("average_stack_bb"),
-    )
-
-
-def grade_hand(hand: dict) -> dict[tuple[str, int], dict]:
-    """Run check_hand and index graded nodes by (street, per-street idx)."""
-    from src.hands.hh_deviation_check import check_hand
-    h = copy.deepcopy(hand)
-    h.setdefault("num_players", h.get("players_at_table", 8))
-    _annotate_real_pot_fractions(h)
-    icm_params = _resolve_live_icm_params(h)
-    single_tree = match_single_stacks(h)
-    if single_tree:
-        hand["_single_stack_note"] = h["_single_stack_note"] = single_tree.note
-    if icm_params:
-        hand["_icm_params"] = copy.deepcopy(icm_params)
-    else:
-        hand.pop("_icm_params", None)
-
-    # Ungraded placeholders keep later decision indices aligned with taxonomy.
-    def _check(candidate: dict) -> list[dict]:
-        if single_tree:
-            return check_hand(candidate, single_tree=single_tree, emit_ungraded=True)
-        if icm_params:
-            return check_hand(
-                candidate, icm_params=icm_params, emit_ungraded=True)
-        return check_hand(candidate, emit_ungraded=True)
-
-    projected, projection_meta, projection_failure = project_multiway_postflop(h)
-    if projected is not None:
-        # A heads-up projection changes the actual preflop action line.
-        devs = [d for d in _check(dict(h, streets=[])) if d.get("street") == "preflop"]
-        devs.extend(d for d in _check(projected) if d.get("street") != "preflop")
-        hand["_multiway_projection"] = projection_meta
-        hand["_multiway_projected_hand"] = projected
-        hand.pop("_multiway_unresolved", None)
-    else:
-        devs = _check(h)
-        if projection_failure:
-            hand["_multiway_unresolved"] = True
-            hand.pop("_multiway_projection", None)
-            devs = [
-                d if d.get("street") == "preflop" else
-                {"street": d.get("street", "flop"), "ungraded": True,
-                 "reason": "multiway_unresolved"}
-                for d in devs
-            ]
-    out: dict[tuple[str, int], dict] = {}
-    counters: dict[str, int] = {}
-    for d in devs:
-        s = d["street"]
-        out[(s, counters.get(s, 0))] = d
-        counters[s] = counters.get(s, 0) + 1
-    return out
-
-
-def _next_depth_up(effective_bb: float) -> float | None:
-    """Next AVAILABLE_DEPTHS integer strictly above the base bracket, else None."""
-    from src.solver.tree_policy import higher_mtt_depths, nearest_mtt_depth
-    higher = higher_mtt_depths(nearest_mtt_depth(effective_bb))
-    return float(higher[0]) if higher else None
-
-
-def grade_hand_with_escalation(hand: dict) -> tuple[dict, set, dict]:
-    """Grade at the hand's depth and try at most two higher solver depths.
-
-    Returns ``(devmap, escalated_keys, escalation_state)``. The state records
-    each attempted depth and per-node outcome so callers can distinguish a
-    solved approximation from offrange, no_solution, and provider failure.
-    """
-    base = grade_hand(hand)
-    pending = {k for k, d in base.items()
-               if d.get("ungraded") and d.get("reason") in {"offrange", "no_solution"}
-               and (hand.get("tournament_type") != "icm" or k[0] != "preflop")}
-    state = {
-        "attempted": False, "failed": False, "depth": None,
-        "failed_keys": set(), "offrange_after_attempt_keys": set(),
-        "no_solution_after_attempt_keys": set(),
-        "attempted_depths_bb": [], "rescued_depths": {}, "retry_trace": {},
-    }
-    if not pending or hand.get("_single_stack_note"):
-        return base, set(), state
-    rescued: set = set()
-    current_depth = float(hand.get("effective_bb") or 0)
-    for _ in range(2):
-        if not pending:
-            break
-        up = _next_depth_up(current_depth)
-        if up is None:
-            break
-        state["attempted"] = True
-        state["depth"] = int(up)
-        state["attempted_depths_bb"].append(float(up))
-        h2 = {**hand, "effective_bb": up}
-        try:
-            esc = grade_hand(h2)
-        except Exception as exc:
-            log.warning("live depth escalation failed at %sbb: %s", up, exc,
-                        exc_info=True)
-            state["failed"] = True
-            state["failed_keys"] = set(pending)
-            for key in pending:
-                state["retry_trace"].setdefault(key, []).append(
-                    {"depth_bb": float(up), "status": "failed"})
-            break
-        next_pending = set()
-        for key in pending:
-            retry = esc.get(key)
-            if retry is not None and not retry.get("ungraded"):
-                base[key] = retry
-                rescued.add(key)
-                state["rescued_depths"][key] = float(up)
-                status = "solved"
-            else:
-                status = (retry or {}).get("reason", "missing")
-                if status in {"offrange", "no_solution"}:
-                    next_pending.add(key)
-            state["retry_trace"].setdefault(key, []).append(
-                {"depth_bb": float(up), "status": status})
-        pending = next_pending
-        current_depth = float(up)
-    for key in pending:
-        trace = state["retry_trace"].get(key) or []
-        if trace and trace[-1]["status"] == "offrange":
-            state["offrange_after_attempt_keys"].add(key)
-        elif trace and trace[-1]["status"] == "no_solution":
-            state["no_solution_after_attempt_keys"].add(key)
-    return base, rescued, state
-
-
-def _boards_str(hand: dict) -> str:
-    return "".join(st.get("board") or st.get("cards") or st.get("card") or ""
-                   for st in hand.get("streets") or [])
-
-
-def _sizing_snap(taken_code: str, requested) -> bool:
-    try:
-        req = float(requested)
-        snap = float(taken_code[1:])
-        return req > 0 and abs(req - snap) / req > 0.25
-    except (TypeError, ValueError, IndexError):
-        return False
-
-
-def _recorded_size(spot: dict, effective_bb: float | None = None) -> float | None:
-    value = spot.get("hero_size")
-    if value is None:
-        code = spot.get("hero_action_raw") or ""
-        if code.startswith("R"):
-            value = code[1:]
-        elif code.startswith("AI"):
-            value = code[2:] or effective_bb
-    try:
-        return float(value) if value is not None else None
-    except (TypeError, ValueError):
-        return None
-
-
-def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
-                    raw_text: str, devmap: dict,
-                    escalated_keys=frozenset(),
-                    escalation_state: dict | None = None) -> tuple[dict, list[dict]]:
-    """Assemble the ledger_hands row + ledger_decisions rows (graded + honest)."""
-    from src.ledger.spot_categorizer import compute_pot_type_from_preflop
-    from src.ledger.spot_taxonomy import walk_spots_from_parsed
-    from src.gtow.api import nearest_depth
-
-    npl = hand.get("players_at_table") or 8
-    depth = float(hand.get("effective_bb") or 0)
-    dec_rows: list[dict] = []
-    total_loss = 0.0
-    pot_type = compute_pot_type_from_preflop(hand.get("preflop_actions") or "", npl)
-    n_repairs = len(hand.get("_repairs") or [])
-    parse_flags = list(hand.get("_parse_flags") or [])
-    solver_assumptions = list(hand.get("_solver_assumptions") or [])
-    if hand.get("_single_stack_note"):
-        solver_assumptions.append("single_stack_approximation")
-    parse_conf = (0.5 if parse_flags
-                  else round(max(0.6, 1.0 - 0.1 * n_repairs), 2))
-    escalation_state = escalation_state or {}
-    escalation_depth = escalation_state.get("depth")
-    rescued_depths = escalation_state.get("rescued_depths") or {}
-    retry_traces = escalation_state.get("retry_trace") or {}
-    escalation_failed_keys = escalation_state.get("failed_keys") or set()
-    escalation_offrange_keys = escalation_state.get("offrange_after_attempt_keys") or set()
-    escalation_no_solution_keys = escalation_state.get("no_solution_after_attempt_keys") or set()
-    icm_params = hand.get("_icm_params") if hand.get("tournament_type") == "icm" else None
-    icm_active = bool(icm_params and icm_params.get("gametype") not in
-                      {"MTTGeneral", "MTTMRonlyGeneral"})
-
-    training_hand = training_hand_for_postflop(hand)
-    original_spots = list(walk_spots_from_parsed(hand))
-    if training_hand is hand:
-        spots = original_spots
-    else:
-        spots = [s for s in original_spots if s["street"] == "preflop"]
-        spots.extend(
-            s for s in walk_spots_from_parsed(training_hand)
-            if s["street"] != "preflop"
-        )
-
-    for spot in spots:
-        key = (spot["street"], spot["decision_idx"])
-        rescue_depth = rescued_depths.get(key, escalation_depth)
-        large_depth_gap = bool(
-            key in escalated_keys and depth > 0 and rescue_depth
-            and abs(float(rescue_depth) - depth) / depth > 0.25)
-        dev = devmap.get(key)
-        forced_unsolved_reason = None
-        if icm_active and spot["street"] == "preflop":
-            flags = ["icm_grading", "icm_stack_approximation"]
-            if any(stack is None for stack in (hand.get("player_stacks") or [])):
-                flags.append("icm_partial_stack_distribution")
-        elif icm_active:
-            flags = ["chipev_postflop_icm_preflop_only"]
-        elif icm_params:
-            flags = ["chipev_grading", "icm_unavailable_chipev"]
-        else:
-            flags = ["chipev_grading", "live_phase_unknown"]
-        flags.extend(f"parse:{flag}" for flag in parse_flags)
-        flags.extend(solver_assumptions)
-        if key in escalated_keys:
-            flags.append(f"depth_escalated:{int(rescue_depth or _next_depth_up(float(hand.get('effective_bb') or 0)) or 0)}")
-            if large_depth_gap:
-                flags.append("depth_escalation_large_gap")
-        elif key in escalation_failed_keys:
-            flags.append("depth_escalation_failed")
-        elif key in escalation_offrange_keys:
-            flags.append(f"depth_escalation_offrange:{int(escalation_depth or 0)}")
-        elif key in escalation_no_solution_keys:
-            flags.append(f"depth_escalation_no_solution:{int(escalation_depth or 0)}")
-        excluded = bool(parse_flags or solver_assumptions) or large_depth_gap
-        ev_loss = taken = best = taken_freq = None
-        if abs(depth - nearest_depth(depth)) > 3.0:
-            flags.append("depth_snap_gap")
-        if spot["limp_origin"]:
-            flags.append("limp_origin")
-        # 3+ 人非 limp 翻後底池被以 HU 方式評分 — 這正是線下 solver 覆蓋最弱
-        # 的區域（§0），必須掛旗（§5.2 誠實層）
-        if (spot["street"] != "preflop"
-                and (spot.get("villain_cat") == "multi"
-                     or hand.get("_multiway_projection"))):
-            flags.append("multiway_recast")
-        if (spot["street"] != "preflop"
-                and (hand.get("_multiway_projection") or {}).get("fidelity")
-                == "structure_recast"):
-            flags.append("multiway_structure_recast")
-            forced_unsolved_reason = "multiway_structure_recast"
-            dev = None
-            excluded = True
-        solver_params = (dev or {}).get("solver_params")
-        solver_action = ((dev or {}).get("normalized_action")
-                         or (dev or {}).get("hero_action"))
-        if spot["street"] != "preflop" and hand.get("_multiway_unresolved"):
-            flags.append("multiway_unresolved")
-        if parse_flags:
-            flags.append("parse_uncertain")
-            taken = spot.get("hero_action_raw")
-            dev = None
-        elif dev is None or dev.get("ungraded"):
-            reason = forced_unsolved_reason or (dev or {}).get(
-                "reason", "not_graded")
-            flags.append(f"unsolved:{reason}")
-            excluded = True
-            taken = spot.get("hero_action_raw")
-            dev = None
-        else:
-            taken, best = dev["hero_action"], dev["gto_action"]
-            if dev.get("approximation"):
-                flags.append(dev["approximation"])
-            taken_freq = dev.get("hero_freq")
-            if "ev_loss" in dev:
-                ev_loss = round(float(dev["ev_loss"]), 4)
-            else:
-                flags.append("no_ev")
-                excluded = True
-                if taken_freq is not None and taken_freq <= 0:
-                    flags.append("off_tree_action")
-        recorded_size = _recorded_size(spot, depth)
-        if not parse_flags and solver_action and _sizing_snap(solver_action, recorded_size):
-            flags.append("sizing_snap")
-            excluded = True
-
-        if ev_loss is not None and not excluded:
-            total_loss += max(ev_loss, 0.0)
-
-        solver_hand = training_hand if spot["street"] != "preflop" else hand
-        chip_tree = resolve_mtt_tree(
-            "MTTGeneral", float(
-                rescue_depth if key in escalated_keys and rescue_depth
-                else solver_hand.get("effective_bb") or depth),
-            solution_size=solver_hand.get("solution_size", "multi"),
-            preflop_actions=solver_hand.get("preflop_actions") or "",
-            first_in_position=solver_hand.get("hero_position"),
-            players_at_table=int(solver_hand.get("players_at_table") or npl),
-        )
-        dec_rows.append({
-            "gtow_hand_id": hand_id, "street": spot["street"],
-            "decision_idx": spot["decision_idx"],
-            "source": "live", "grader": "own_pipeline",
-            "depth_band": spot["tags"]["depth_band"], "position": spot["hero_pos"],
-            "pot_type": pot_type,
-            "facing": spot["facing"], "taken_code": taken, "best_code": best,
-            "ev_loss_bb": ev_loss, "taken_freq": taken_freq,
-            "gametype": (
-                icm_params.get("gametype", "MTTGeneral")
-                if icm_active and spot["street"] == "preflop"
-                else chip_tree.gametype
-            ),
-            "strategy_context": (
-                "icm" if icm_active and spot["street"] == "preflop"
-                else "icm_postflop_chipev" if icm_active else "chipev"
-            ),
-            "confidence": parse_conf,
-            "approx_flags": flags, "excluded": excluded, "played_at": played_at,
-            "recorded_action": spot.get("hero_action_raw"),
-            "recorded_size_bb": recorded_size,
-            "solver_action": solver_action,
-            "solver_params": solver_params,
-            "depth_retry_trace": retry_traces.get(key) or [],
-            "spot_category": spot["category"], "spot_leaf": spot["leaf"],
-            "spot_keys": spot["keys"], "hero_cat": spot["hero_cat"],
-            "villain_cat": spot["villain_cat"], "ip_oop": spot["ip_oop"],
-            "flop_seq": spot["flop_seq"], "turn_seq": spot["turn_seq"],
-            "eff_stack": spot["tags"]["eff_stack"],
-            "board_suit": spot["tags"]["board_suit"],
-            "discarded": spot["discarded"], "limp_origin": spot["limp_origin"],
-            # display-only extras (dropped before DB write)
-            "_dev": dev, "_spot": spot,
-            "_hand": solver_hand,
-        })
-
-    persisted_hand = {k: v for k, v in hand.items()
-                      if k not in {"_multiway_projected_hand", "_icm_params"}}
-    hand_row = {
-        "gtow_hand_id": hand_id, "played_at": played_at, "site": "live",
-        "position": hand.get("hero_position"), "hero_hand": hand.get("hero_hand"),
-        "boards": _boards_str(hand),
-        "pot_type": pot_type,
-        "total_players": npl, "preflop_depth_bb": depth,
-        "total_ev_loss_bb": round(total_loss, 4),
-        "source": "live", "raw_text": raw_text,
-        "parsed_json": json.dumps(persisted_hand, ensure_ascii=False),
-        "intent_tag": "uncertain",   # 線下選擇性記錄的預設意圖（§5.1）
-    }
-    return hand_row, dec_rows
-
-
 # ── drill queue ──────────────────────────────────────────────────────────────
 def drill_url_for(dec: dict) -> str | None:
-    from src.training.trainer_url import MTT_DEPTHS, DEPTH_BAND_DEPTHS, drill_url_for_spot
-    from src.training.queue_sources import training_scope_for_decision
     from src.training.queue_solver import _exact_pot_type, decision_requires_exact_scope
+    from src.training.queue_sources import training_scope_for_decision
+    from src.training.trainer_url import (
+        DEPTH_BAND_DEPTHS,
+        MTT_DEPTHS,
+        drill_url_for_spot,
+    )
 
     hand = dec.get("_hand")
     training_scope = training_scope_for_decision(dec)
@@ -657,8 +74,8 @@ def drill_url_for(dec: dict) -> str | None:
             kwargs = ({"opponent_role": "opener"}
                       if category == "vsRaiseCall" else {})
             if dec.get("street") == "preflop" and gametype == "MTTGeneral":
-                from src.gtow.api import get_spot_solution
                 from src.gtow.action_resolver import resolve_actions_for_deviation
+                from src.gtow.api import get_spot_solution
                 from src.training.queue_solver import exact_preflop_nodes
 
                 depths = DEPTH_BAND_DEPTHS.get(training_scope)
@@ -763,19 +180,18 @@ def _upsert_sql(table: str, cols: list[str], conflict: str) -> str:
             f"ON CONFLICT ({conflict}) DO UPDATE SET {upd}")
 
 
+_HAND_UPSERT = _upsert_sql("ledger_hands", LIVE_HAND_COLS, "gtow_hand_id")
+_DECISION_UPSERT = _upsert_sql("ledger_decisions", LIVE_DEC_COLS, "gtow_hand_id, street, decision_idx")
+
+
 async def write_hand(conn, hand_row: dict, dec_rows: list[dict]):
-    await conn.execute(_upsert_sql("ledger_hands", LIVE_HAND_COLS, "gtow_hand_id"),
-                       *[hand_row.get(c) for c in LIVE_HAND_COLS])
-    sql = _upsert_sql("ledger_decisions", LIVE_DEC_COLS,
-                      "gtow_hand_id, street, decision_idx")
-    for d in dec_rows:
-        vals = [d.get(c) for c in LIVE_DEC_COLS]
-        vals[LIVE_DEC_COLS.index("approx_flags")] = json.dumps(d["approx_flags"])
-        vals[LIVE_DEC_COLS.index("spot_keys")] = json.dumps(d["spot_keys"])
-        await conn.execute(sql, *vals)
+    await conn.execute(_HAND_UPSERT, *(hand_row.get(c) for c in LIVE_HAND_COLS))
+    if dec_rows:
+        values = [[json.dumps(row[c]) if c in {"spot_keys", "approx_flags"} else row.get(c)
+                   for c in LIVE_DEC_COLS] for row in dec_rows]
+        await conn.executemany(_DECISION_UPSERT, values)
 
 
-# ── orchestration ────────────────────────────────────────────────────────────
 def hand_id_for(block: str, date_str: str) -> str:
     return f"live:{date_str}:{hashlib.sha1(block.strip().encode()).hexdigest()[:10]}"
 
@@ -791,6 +207,7 @@ def process_batch(text: str, date_str: str | None = None,
     total = len(blocks)
     if _allow_parallel and user_id and total > 1 and workers > 1:
         from concurrent.futures import ThreadPoolExecutor, as_completed
+
         from src.gtow.api import clear_user_token, set_user_token
         from src.gtow.credentials import request_credentials
 
@@ -861,12 +278,10 @@ def _process_hand(block, i, total, date_str, base_dt, progress, solution_size):
     # Only omitted preflop sizing has a solver proxy. Keep other uncertain lines ungraded.
     if any(not (flag.startswith("preflop:") and flag.endswith(":size_missing"))
            for flag in hand.get("_parse_flags") or []):
-        devmap, escalated_keys = {}, set()
-        escalation_state = {"attempted": False}
+        devmap, traces = {}, {}
     else:
         try:
-            devmap, escalated_keys, escalation_state = (
-                grade_hand_with_escalation(hand))
+            devmap, traces = grade_hand_with_escalation(hand)
         except UnsupportedSolutionSize as exc:
             entry["error"] = "unsupported_solution"
             entry["validation_hard"] = [str(exc)]
@@ -878,11 +293,12 @@ def _process_hand(block, i, total, date_str, base_dt, progress, solution_size):
         hand["_repairs"] = repairs   # audit trail into ledger parsed_json
     if hand.get("_multiway_projection"):
         entry["multiway_projection"] = hand["_multiway_projection"]
+    attempts = max(traces.values(), key=len, default=[])
     entry["depth_escalation"] = {
-        "attempted": bool(escalation_state.get("attempted")),
-        "depth_bb": escalation_state.get("depth"),
-        "attempted_depths_bb": escalation_state.get("attempted_depths_bb") or [],
-        "failed": bool(escalation_state.get("failed")),
+        "attempted": bool(attempts),
+        "depth_bb": int(attempts[-1]["depth_bb"]) if attempts else None,
+        "attempted_depths_bb": [step["depth_bb"] for step in attempts],
+        "failed": any(trace[-1]["status"] == "failed" for trace in traces.values()),
     }
     if hand.get("_icm_params"):
         icm = hand["_icm_params"]
@@ -890,8 +306,7 @@ def _process_hand(block, i, total, date_str, base_dt, progress, solution_size):
             "gametype", "depth", "stacks", "approximation_note",
             "user_stacks", "solver_stacks", "solver_average_bb",
         )}
-    hand_row, dec_rows = build_hand_rows(hand, hand_id, played_at, block, devmap,
-                                         escalated_keys, escalation_state)
+    hand_row, dec_rows = build_hand_rows(hand, hand_id, played_at, block, devmap, traces)
     entry["ok"] = True
     entry["hand_row"] = hand_row
     for d in dec_rows:

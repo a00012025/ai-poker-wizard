@@ -153,21 +153,24 @@ class ProviderAccessDenied(Exception):
     pass
 
 
-def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | None:
-    """Use only this authenticated user's synchronized session, without shared cache."""
-    process_user = os.environ.get("GTOW_USER_ID")
-    if process_user is not None and process_user != str(user_id):
-        raise PermissionError("GTOW_USER_ID conflicts with the verified Telegram identity")
-    from src.gtow.api import API_BASE, _get_with_retry, clear_user_token, set_user_token
+def owner_session(owner: str):
+    from src.gtow.api import token_scope
     from src.gtow.credentials import get_synced_credentials
 
+    if not _USER_ID.fullmatch(owner) or os.getenv("GTOW_USER_ID", owner) != owner:
+        raise PermissionError("verified identity missing or conflicts with GTOW_USER_ID")
+    user_id = int(owner)
     credentials = get_synced_credentials(user_id)
-    set_user_token(credentials.access_token, credentials.client_id, user_id)
-    try:
-        path = {
-            "next-actions": "/v4/game-points/next-actions/",
-            "spot-solution": "/v4/solutions/spot-solution/",
-        }[endpoint]
+    return token_scope(credentials.access_token, credentials.client_id, user_id)
+
+
+def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | None:
+    """Bypass shared cache for direct queries on the verified user's session."""
+    from src.gtow.api import API_BASE, _get_with_retry
+
+    path = {"next-actions": "/v4/game-points/next-actions/",
+            "spot-solution": "/v4/solutions/spot-solution/"}[endpoint]
+    with owner_session(str(user_id)):
         response = _get_with_retry(API_BASE + path, params)
         if response.status_code == 403:
             raise ProviderAccessDenied()
@@ -175,8 +178,57 @@ def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | None:
             return None
         response.raise_for_status()
         return response.json()
-    finally:
-        clear_user_token()
+
+
+def _solver_actions(solution: dict) -> list[dict]:
+    """Expose advertised sizes and aggregate frequencies without prose parsing."""
+    actions = []
+    for row in solution.get("action_solutions") or []:
+        action = row.get("action") or {}
+        try:
+            betsize = float(action["betsize"]) if action.get("betsize") is not None else None
+            fraction = (float(action["betsize_by_pot"])
+                        if action.get("betsize_by_pot") is not None else None)
+        except (TypeError, ValueError):
+            betsize, fraction = None, None
+        actions.append({"code": action.get("code"), "betsize_bb": betsize,
+                        "pot_fraction": fraction,
+                        "display_name": action.get("display_name"),
+                        "frequency": row.get("total_frequency"),
+                        "combos": row.get("total_combos")})
+    return actions
+
+
+def _format_solution(solution: dict, position: str, hand: str | None) -> dict:
+    from src.solver.gto_formatter import format_action_summary, format_hand_detail, format_range_by_action
+
+    answer = {"summary": format_action_summary(solution),
+              "range": format_range_by_action(solution, position),
+              "actions": _solver_actions(solution)}
+    if hand:
+        answer["hand_strategy"] = format_hand_detail(solution, hand, position)
+    return answer
+
+
+def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool:
+    """Check exact combo occupancy before presenting a node as hand evidence."""
+    from src.solver.gto_formatter import (combo_index_for_hand, normalize_hand_name,
+                               _combo_idx_in_player_range)
+
+    player = next((item for item in solution.get("players_info", [])
+                   if item.get("player", {}).get("position") == position), None)
+    if not player:
+        return False
+    range_weights = player.get("range") or []
+    combo_index = combo_index_for_hand(hand)
+    if len(range_weights) == 1326 and combo_index is not None:
+        return not _combo_idx_in_player_range(solution, position, combo_index)
+    if len(range_weights) == 169:
+        hand_row = (player.get("simple_hand_counters") or {}).get(
+            normalize_hand_name(hand))
+        if hand_row is not None:
+            return float(hand_row.get("total_frequency") or 0) < 1e-12
+    return False
 
 
 class LiveGTOW:
@@ -235,25 +287,15 @@ class LiveGTOW:
         result = self._query(owner, spot, "spot-solution")
         if result["status"] != "ok":
             return result
-        from src.solver.gto_formatter import (format_action_summary, format_hand_detail,
-                                   format_range_by_action)
-        from src.post_session.hand_analysis import (_hand_outside_solver_range,
-                                           _solver_actions)
-
         data = result["data"]
         position = data["game"]["active_position"]
-        response = {"status": "ok", "spot": result["spot"], "position": position,
-                    "resolved_depth_bb": result["resolved_depth_bb"],
+        offrange = hand and _hand_outside_solver_range(data, position, hand)
+        response = {"status": "offrange" if offrange else "ok", "spot": result["spot"],
+                    "position": position, "resolved_depth_bb": result["resolved_depth_bb"],
                     "depth_approximation": result["depth_approximation"],
-                    "summary": format_action_summary(data),
-                    "actions": _solver_actions(data),
-                    "range": format_range_by_action(data, position)}
-        if hand:
-            if _hand_outside_solver_range(data, position, hand):
-                response["status"] = "offrange"
-                response["reason"] = "exact_hand_outside_node_range"
-            else:
-                response["hand_strategy"] = format_hand_detail(data, hand, position)
+                    **_format_solution(data, position, None if offrange else hand)}
+        if offrange:
+            response["reason"] = "exact_hand_outside_node_range"
         player_info = next((pi for pi in data["players_info"]
                             if pi["player"]["position"] == position), None)
         action_ranges: dict[str, list[dict]] = {}

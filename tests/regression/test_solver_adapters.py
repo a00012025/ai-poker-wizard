@@ -2,7 +2,7 @@
 
 import json
 import os
-from unittest.mock import MagicMock, Mock
+from unittest.mock import Mock
 
 import pytest
 
@@ -59,15 +59,16 @@ def test_gto_cache_put_is_atomic_and_json_safe(cache_file, monkeypatch):
     assert list(cache_file.parent.iterdir()) == [cache_file]
 
 
-def test_gto_cache_is_persisted_into_bot_container():
-    """Deploys must reuse the host cache instead of baking it into images."""
-    compose = (REPO_ROOT / "docker-compose.yml").read_text()
-    dockerignore = (REPO_ROOT / ".dockerignore").read_text().splitlines()
-    assert "./.gto_cache:/app/.gto_cache" in compose
-    assert ".gto_cache/" in dockerignore
+@pytest.mark.integration
+def test_container_reuses_solver_and_ocr_data():
+    import yaml
 
-
-# ── GTO auth context Tests ──
+    config = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text())
+    mounts = {target: source for source, target in
+              (mount.split(":") for mount in config["services"]["bot"]["volumes"])}
+    assert mounts["/app/.gto_cache"] == "./.gto_cache"
+    assert mounts["/root/.EasyOCR/model"] in config["volumes"]
+    assert ".gto_cache/" in (REPO_ROOT / ".dockerignore").read_text().splitlines()
 
 
 @pytest.mark.parametrize("previous", [(None, None, None), ("outer", "client-a", 1)])
@@ -75,48 +76,30 @@ def test_gto_cache_is_persisted_into_bot_container():
 @pytest.mark.integration
 def test_solver_restores_caller_identity(monkeypatch, previous, fails):
     import threading
-    from src.solver import analyze_hand
-    from src.gtow import api as gto_api
+    from contextlib import nullcontext
+    from src.gtow import api
 
-    monkeypatch.setattr(gto_api, "_thread_local", threading.local())
-    gto_api.set_user_token(*previous)
-
-    def identity():
-        local = gto_api._thread_local
-        return local.access_token, local.client_id, local.user_id
-
-    def solver():
-        assert identity() == ("inner", "client-b", 2)
-        if fails:
-            raise TimeoutError
-        return "ok"
-
-    def call():
-        return analyze_hand._run_with_gto_token(
-            "inner", solver, parent_client_id="client-b", parent_user_id=2,
-        )
-
-    if fails:
-        with pytest.raises(TimeoutError):
-            call()
-    else:
-        assert call() == "ok"
-    assert identity() == previous
+    monkeypatch.setattr(api, "_thread_local", threading.local())
+    api.set_user_token(*previous)
+    with pytest.raises(TimeoutError) if fails else nullcontext():
+        with api.token_scope("inner", "client-b", 2):
+            assert api.current_identity() == ("inner", "client-b", 2)
+            if fails:
+                raise TimeoutError
+    assert api.current_identity() == previous
 
 
-def test_owner_token_bootstrap_reads_configured_owner_from_db(monkeypatch):
-    from src.gtow import owner_token as gto_owner_token
+@pytest.mark.parametrize("explicit,expected", [(None, "42"), ("7", "7")])
+def test_owner_cli_passes_identity_without_exporting_secrets(monkeypatch, explicit, expected):
+    from src.gtow.owner_token import bootstrap_owner_db_token
 
-    env = {"OWNER_CHAT_ID": "556028753", "SUPABASE_CONN": "postgresql://db"}
+    env = {"OWNER_CHAT_ID": "42", "SUPABASE_CONN": "postgresql://db"}
+    if explicit:
+        env["GTOW_USER_ID"] = explicit
     monkeypatch.setattr(os, "environ", env)
-    connect = MagicMock()
-    cursor = connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
-    cursor.fetchone.return_value = ("db-refresh",)
-    monkeypatch.setattr(gto_owner_token.psycopg2, "connect", connect)
-
-    assert gto_owner_token.bootstrap_owner_db_token(verbose=False)
-    assert cursor.execute.call_args.args[1] == (556028753,)
-    assert env["GTOW_REFRESH_TOKEN"] == "db-refresh"
+    monkeypatch.setattr("psycopg2.connect", lambda *a, **kw: pytest.fail("unneeded owner lookup"))
+    assert bootstrap_owner_db_token()
+    assert env["GTOW_USER_ID"] == expected and "GTOW_REFRESH_TOKEN" not in env
 
 
 def test_icm_game_modes_fetch_uses_scoped_gto_request(tmp_path, monkeypatch):

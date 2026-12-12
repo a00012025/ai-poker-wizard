@@ -135,9 +135,6 @@ class PokerWizardBot:
         except Exception:
             pass
 
-    async def _has_gto_token(self, user_id: int) -> bool:
-        return await self._get_user_refresh_token(user_id) is not None
-
     async def _get_user_refresh_token(self, user_id: int) -> str | None:
         """Look up user's GTO Wizard refresh token from DB."""
         if not self.db:
@@ -191,16 +188,15 @@ class PokerWizardBot:
 
     async def _handle_authenticated(self, update, context, handle):
         await self._touch_user(update)
-        if not await self._has_gto_token(update.effective_user.id):
+        refresh_token = await self._get_user_refresh_token(update.effective_user.id)
+        if not refresh_token:
             message = update.message or update.callback_query.message
             await message.reply_text(commands.BINDING_GUIDE)
             return
         async with self._user_lock(update.effective_chat.id):
-            await handle(update, context)
+            await handle(update, context, refresh_token=refresh_token)
 
-    async def _handle_message_inner(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def _handle_message_inner(self, update, context, *, refresh_token=None):
         chat_id = update.effective_chat.id
         user_id = update.effective_user.id
         user_text = update.message.text
@@ -219,7 +215,7 @@ class PokerWizardBot:
             return
 
         # /live capture mode: this message is the live-hand batch
-        if chat_id in self._live_pending:
+        if chat_id in self._live_pending and self._is_owner(update):
             self._live_pending.discard(chat_id)
             await self._process_live_batch(update, user_text)
             return
@@ -237,14 +233,14 @@ class PokerWizardBot:
                 f"[{label}] HH follow-up: {hh_hand['hand_id']} "
                 f"{hh_hand['hero_position']} {hh_hand.get('hero_hand')}"
             )
-            await self._analyze_hh_hand(update, hh_hand, user_text)
+            await self._analyze_hh_hand(update, hh_hand, user_text, refresh_token=refresh_token)
             return
 
         raw_status = await _send_status(update.message, "🔍 分析中...")
         status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
 
         await self._run_analysis_reply(
-            update, label, status_msg, await self._get_user_refresh_token(user_id),
+            update, label, status_msg, refresh_token,
             time.time(), user_text, user_id,
         )
 
@@ -315,88 +311,48 @@ class PokerWizardBot:
             send = update.message.reply_text if gto_sent else status_msg.edit_text
             await send(error)
 
-    async def _analyze_hh_hand(self, update: Update, hand: dict, user_text: str):
+    async def _analyze_hh_hand(self, update, hand, user_text, *, refresh_token=None):
         """Run full GTO analysis on a specific HH hand and coach via LLM."""
         chat_id = update.effective_chat.id
         user_id = update.effective_user.id
         label = self._user_label(update)
         hand_id = hand["hand_id"]
 
-        # Require user's GTO token
-        refresh_token = await self._get_user_refresh_token(user_id)
+        from src.gtow.token import TokenExpiredError
+
+        refresh_token = refresh_token or await self._get_user_refresh_token(user_id)
         if not refresh_token:
-            await update.message.reply_text(
-                "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
-            )
-            return
+            return await update.message.reply_text("請先使用 /settoken 綁定你的 GTO Wizard 帳號。")
 
-        t0 = time.time()
-        history_checkpoint = self._history_checkpoint(chat_id)
+        session = self.session_manager
+        auth = dict(user_id=user_id, refresh_token=refresh_token)
+        checkpoint = self._history_checkpoint(chat_id)
         delivered = False
-        _typing = _TypingLoop(update.message.chat)
-        await _typing.__aenter__()
         try:
-            analysis_input = new_review_hand(hand, user_text)
-
-            context = await self.session_manager.analyze_parsed_hand(
-                chat_id, analysis_input, user_id=user_id, refresh_token=refresh_token
-            )
-            context["hand_id"] = hand_id
-            self.session_manager.last_hand_ids[chat_id] = hand_id
-
-            # Extract deviations for leak detection (fire-and-forget)
-            if self.session_manager.db and self.session_manager.db.pool:
-                asyncio.create_task(
-                    self.session_manager.extract_deviations(
-                        chat_id, hand_id, analysis_input, context
-                    )
+            async with _TypingLoop(update.message.chat):
+                parsed = new_review_hand(hand, user_text)
+                context = await session.analyze_parsed_hand(chat_id, parsed, **auth)
+                context["hand_id"] = session.last_hand_ids[chat_id] = hand_id
+                if session.db and session.db.pool:
+                    asyncio.create_task(session.extract_deviations(chat_id, hand_id, parsed, context))
+                response = await session.coach_parsed_hand(
+                    chat_id, context, hand_description=describe_hand(hand, hand_id=hand_id),
+                    user_text=user_text or f"請分析 {hand_id}",
+                    source_instruction="請使用已解析的穩定手牌資料。", **auth,
                 )
-
-            t_analyze = time.time()
-            self.log.info(
-                f"[{label}] HH hand {hand_id} analyzed in {t_analyze - t0:.1f}s"
-            )
-
-            response = await self.session_manager.coach_parsed_hand(
-                chat_id,
-                context,
-                hand_description=describe_hand(hand, hand_id=hand_id),
-                user_text=user_text or f"請分析 {hand_id}",
-                source_instruction="請使用已解析的穩定手牌資料。",
-                user_id=user_id,
-                refresh_token=refresh_token,
-            )
-
-            elapsed = time.time() - t0
-            self.log.info(f"[{label}] HH follow-up done ({elapsed:.1f}s)")
-
-            markup = self._build_followup_markup(chat_id, include_drill=True)
-            if response and response.strip():
-                await _send_reply(update.message.reply_text, response, self.log, label, reply_markup=markup)
-                delivered = True
-
-            if not delivered:
-                self._restore_history(chat_id, history_checkpoint)
-
-            # Flush any range images queued by tool calls during this turn.
-            await self._send_pending_range_images(update, chat_id, label)
-
-        except Exception as e:
-            if not delivered:
-                self._restore_history(chat_id, history_checkpoint)
-            elapsed = time.time() - t0
-            from src.gtow.token import TokenExpiredError
-
-            if isinstance(e, TokenExpiredError):
-                self.log.warning(f"[{label}] Token expired during HH follow-up")
-                await update.message.reply_text(
-                    "你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。"
-                )
-                return
-            self.log.error(f"[{label}] HH follow-up error: {e}", exc_info=True)
-            await update.message.reply_text(f"❌ 分析 {hand_id} 時發生錯誤：{e}")
+                if response and response.strip():
+                    markup = self._build_followup_markup(chat_id, include_drill=True)
+                    await _send_reply(update.message.reply_text, response, self.log, label, reply_markup=markup)
+                    delivered = True
+                await self._send_pending_range_images(update, chat_id, label)
+        except TokenExpiredError:
+            await update.message.reply_text("你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。")
+        except Exception as exc:
+            self.log.exception("[%s] HH follow-up error", label)
+            await update.message.reply_text(f"❌ 分析 {hand_id} 時發生錯誤：{exc}")
         finally:
-            await _typing.__aexit__(None, None, None)
+            if not delivered:
+                self._restore_history(chat_id, checkpoint)
 
     async def _send_pending_range_images(
         self, update: Update, chat_id: int, label: str

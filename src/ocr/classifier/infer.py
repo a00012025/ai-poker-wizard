@@ -125,9 +125,6 @@ class CardClassifier:
                 continue
             tta_detail = self._classify_one_tta(crops[i])
             if tta_detail.get("conf", 0.0) >= conf:
-                tta_detail["tta_used"] = True
-                tta_detail["base_rank_top2"] = detail.get("rank_top2", [])
-                tta_detail["base_suit_top2"] = detail.get("suit_top2", [])
                 out[i] = tta_detail
         return out
 

@@ -77,47 +77,24 @@ def _followup_bot_stub(contexts):
 
 
 @pytest.mark.telegram
-def test_finalize_followups_recovers_leaked_lines():
-    """Leaked lines must replace an already sent question set."""
+@pytest.mark.parametrize("leaked", [False, True])
+def test_followups_recover_or_reuse_full_questions(leaked):
+    questions = ["如果 CO 3-bet all-in，我們應該用哪些牌跟注，哪些牌改成 4-bet all-in？",
+                 "BB 在 flop 面對這個 all-in 的跟注範圍是什麼？", "沒有成牌怎麼辦？"]
     ctx = {
-        # Initial analysis already emitted its button set on this hand.
-        "hand": {"hero_position": "BB", "hero_hand": "JJ"},
-        "_followup_sent": True,
+        "hand": {"hero_position": "HJ", "no_hero_hand": not leaked},
+        "followup_questions": ["stale"] if leaked else questions,
+        "_followup_sent": leaked,
     }
-    bot = _followup_bot_stub({5: ctx})
-
-    response = (
-        "JJ 在這裡用來抓詐唬，66 用來詐唬。\n\n"
-        "FOLLOWUP: BB 在 flop 面對這個 all-in 的跟注範圍是什麼？\n"
-        "FOLLOWUP: 如果 Hero 在 flop 跟注，turn 9s，BB 下注半池，該怎麼打？\n"
-        "FOLLOWUP: 為什麼像 KJs 這種頂對，跟注頻率遠高於 all-in？"
-    )
-    clean, markup = bot._finalize_followups(5, response)
-
-    assert "FOLLOWUP" not in clean, "leaked FOLLOWUP lines must be stripped from visible text"
-    assert markup is not None, "recovered followups should re-render as buttons"
-    assert len(markup.inline_keyboard) == 3, "three recovered questions → three buttons"
-    assert markup.inline_keyboard[0][0].callback_data == "fq:0", (
-        "buttons use short callback IDs, not Chinese text"
-    )
-    assert "flop" in markup.inline_keyboard[0][0].text, "button shows the recovered question text"
-
-
-@pytest.mark.telegram
-def test_finalize_followups_noop_when_already_clean():
-    """Already-extracted responses pass through unchanged, keeping prior followups."""
-    ctx = {
-        "hand": {"hero_position": "CO", "hero_hand": "AKs"},
-        "followup_questions": ["問題一？", "問題二？", "問題三？"],
-    }
-    bot = _followup_bot_stub({9: ctx})
-
-    response = "乾淨的分析文字，沒有任何 followup 標記。"
-    clean, markup = bot._finalize_followups(9, response)
-
-    assert clean == response, "clean text is unchanged"
-    assert markup is not None, "existing followups still render buttons"
-    assert len(markup.inline_keyboard) == 3, "three stored questions → three buttons"
+    response = "分析文字"
+    if leaked:
+        response += "".join(f"\nFOLLOWUP: {q}" for q in questions)
+    clean, markup = _followup_bot_stub({5: ctx})._finalize_followups(5, response)
+    assert clean == "分析文字"
+    assert [(button.callback_data, button.text) for button, in markup.inline_keyboard] == [
+        (f"fq:{i}", question) for i, question in enumerate(questions)
+    ]
+    assert ctx["_followup_buttons"]["0"] == questions[0]
 
 
 @pytest.mark.integration
@@ -130,29 +107,6 @@ def test_resilient_status_skips_duplicate_edits():
     for _ in range(2):
         asyncio.run(status.edit_text("⏳ 判斷牌型..."))
     message.edit_text.assert_awaited_once()
-
-
-@pytest.mark.telegram
-def test_followup_markup_for_no_hero_uses_callback_ids():
-    """Telegram follow-ups: no-hero range spots still get buttons without truncating callback data."""
-    long_q = "如果 CO 3-bet all-in，我們應該用哪些牌跟注，哪些牌改成 4-bet all-in？"
-    ctx = {
-        "hand": {
-            "hero_position": "HJ",
-            "hero_hand": "AA",
-            "no_hero_hand": True,
-        },
-        "followup_questions": [long_q],
-    }
-    bot = _followup_bot_stub({123: ctx})
-
-    markup = bot._build_followup_markup(123)
-
-    assert markup is not None, "no-hero range analysis should still render follow-up buttons"
-    button = markup.inline_keyboard[0][0]
-    assert button.text == long_q, "button text should show the full question"
-    assert button.callback_data == "fq:0", "callback_data should be an ID, not truncated Chinese text"
-    assert ctx["_followup_buttons"]["0"] == long_q, "full question should be stored in context"
 
 
 @pytest.mark.integration
@@ -176,38 +130,19 @@ def test_followup_button_marks_question_as_authoritative_followup():
 
 
 @pytest.mark.telegram
-def test_gto_link_lives_on_summary_card_not_coaching():
-    """"Open in GTO Wizard" button rides the 📋 summary card, not the coaching reply."""
-    ctx = {
-        "hand": {"hero_position": "BB", "hero_hand": "85s"},
-        "followup_questions": ["BB 在 turn 的 check-raise 範圍是什麼？"],
-    }
+@pytest.mark.parametrize("url", ["https://app.gtowizard.com/solutions?x=1", None])
+def test_gto_link_lives_on_summary_card_not_coaching(url):
+    ctx = {"hand": {"hero_position": "BB", "hero_hand": "85s"},
+           "followup_questions": ["BB 在 turn 的 check-raise 範圍是什麼？"]}
     bot = _followup_bot_stub({7: ctx})
-    # Avoid the network resolver — pin the deep-link URL.
-    bot._build_gto_solution_url = lambda c: "https://app.gtowizard.com/solutions?x=1"
-
-    # Summary card: a single GTO Wizard link button, no follow-up buttons.
-    link_markup = bot._build_gto_link_markup(7)
-    assert link_markup is not None, "summary card should carry the GTO link"
-    assert len(link_markup.inline_keyboard) == 1, "summary card has exactly one button row"
-    btn = link_markup.inline_keyboard[0][0]
-    assert "GTO Wizard" in btn.text
-    assert btn.url == "https://app.gtowizard.com/solutions?x=1"
-
-    # Coaching reply (image flow): follow-up buttons only, no GTO link.
-    coach_markup = bot._build_followup_markup(7, include_gto_link=False)
-    assert coach_markup is not None, "coaching reply still renders follow-up buttons"
-    texts = [b.text for row in coach_markup.inline_keyboard for b in row]
-    assert all("GTO Wizard" not in t for t in texts), "coaching reply must NOT carry the GTO Wizard link"
-
-
-@pytest.mark.telegram
-def test_gto_link_markup_none_without_url():
-    """No deep-link buildable → no summary-card button (graceful)."""
-    ctx = {"hand": {"hero_position": "BB", "hero_hand": "85s"}}
-    bot = _followup_bot_stub({9: ctx})
-    bot._build_gto_solution_url = lambda c: None
-    assert bot._build_gto_link_markup(9) is None, "no URL → no markup, never raises"
+    bot._build_gto_solution_url = lambda _: url
+    summary = bot._build_gto_link_markup(7)
+    if url:
+        assert [button.url for button, in summary.inline_keyboard] == [url]
+    else:
+        assert summary is None
+    coach = bot._build_followup_markup(7)
+    assert all(button.url is None for row in coach.inline_keyboard for button in row)
 
 
 @pytest.mark.integration
@@ -320,37 +255,15 @@ def test_ambiguous_poker_terms_pass_through():
         assert _normalize_terms(text) == text
 
 
-def _queue_drill_row(**over):
-    """A minimal pending drill-queue Record-shaped dict for _queue_payload."""
-    base = dict(
-        kind="drill", id=1, label=None,
-        spot_leaf="flop:3bet:EPvSB:IP:vs_bet",
-        spot_category="flop:3bet:EPvSB:IP",
-        status="pending", n_sources=1, added_by="auto",
-        total_ev_loss_bb=0.0, ref_hand_id="h", drill_url=None,
-        review_anchor_url=None, review_anchor_street=None,
-        hero_cat=None, villain_cat=None, ip_oop="IP", hero_pos="EP",
-        bias_direction=None, bias_n=None, bias_ev_loss_bb=None, bias_share=None)
-    base.update(over)
-    return base
-
-
 @pytest.mark.telegram
-def test_queue_payload_marks_manual_add():
-    """A manually-added drill (added_by='manual', threshold-free) renders a
-    「（手動加入）」 tag so a genuine 0.0bb non-leak spot isn't misread as a
-    miscalculation; auto-detected leaks stay untagged."""
+@pytest.mark.parametrize("added,loss", [("manual", 0.0), ("auto", 9.9)])
+def test_queue_payload_marks_manual_add(added, loss):
     from src.telegram_bot.queue_views import _queue_payload
 
-    manual = _queue_drill_row(id=77, added_by="manual", total_ev_loss_bb=0.0)
-    auto = _queue_drill_row(id=39, added_by="auto",
-                            total_ev_loss_bb=9.9, n_sources=5)
-    html, _ = _queue_payload([manual, auto], total=2)
-    lines = html.split("\n")
-    manual_line = next(l for l in lines if "累計損失 0.0bb" in l)
-    auto_line = next(l for l in lines if "累計損失 9.9bb" in l)
-    assert "（手動加入）" in manual_line, "manual add must be tagged"
-    assert "（手動加入）" not in auto_line, "auto leak must stay untagged"
+    row = dict(kind="drill", id=77, label=None, spot_leaf="flop:3bet:EPvSB:IP:vs_bet",
+               status="pending", n_sources=1, added_by=added, total_ev_loss_bb=loss)
+    html, _ = _queue_payload([row])
+    assert f"{loss:.1f}bb" in html and ("手動加入" in html) == (added == "manual")
 
 
 @pytest.mark.integration
@@ -481,3 +394,12 @@ def test_unbound_size_button_has_callback_message_for_token_gate():
     asyncio.run(bot._handle_authenticated(update, None, handle))
     handle.assert_not_awaited()
     assert "/pair" in message.reply_text.await_args.args[0]
+
+
+@pytest.mark.integration
+def test_icm_range_ignores_impossible_off_table_shove():
+    from src.hands.parsing import parse_structured_icm_range_query
+
+    assert parse_structured_icm_range_query(
+        "ICM FT stack 30/10/8 hero BTN open range, UTG all-in"
+    ) is None

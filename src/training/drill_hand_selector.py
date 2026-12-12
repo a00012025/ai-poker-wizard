@@ -6,7 +6,7 @@ import math
 
 from src.solver.gto_formatter import normalize_hand_name
 from src.training.trainer_url import ALL_TRAINER_GROUPS
-from src.hands.hh_deviation_check import HANDS_169
+from src.hands.hh_deviation_check import HANDS_169, HAND_TO_169
 
 
 CONTINUE_MIN_FREQUENCY = 0.01
@@ -27,13 +27,17 @@ def _grid_point(hand: str) -> tuple[int, int, int]:
     return hi, lo, shape
 
 
-def _grid_distance(hand: str, continues: set[str]) -> int:
-    point = _grid_point(hand)
-    return min(
-        abs(point[0] - other[0]) + abs(point[1] - other[1])
-        + (0 if point[2] == other[2] else 1)
-        for other in map(_grid_point, continues)
-    )
+# Rank/shape distances are fixed across every solution and hero.
+_POINTS = {hand: _grid_point(hand) for hand in HANDS_169}
+_DISTANCES = {
+    hand: {other: abs(x - a) + abs(y - b) + (shape != kind)
+           for other, (a, b, kind) in _POINTS.items()}
+    for hand, (x, y, shape) in _POINTS.items()
+}
+
+
+def required_groups(raw_hands):
+    return {hand for raw in raw_hands if (hand := normalize_hand_name(raw)) in HAND_TO_169}
 
 
 def _node_selection(solution: dict, hero_position: str) -> set[str] | None:
@@ -87,7 +91,7 @@ def _node_selection(solution: dict, hero_position: str) -> set[str] | None:
     fold_evs = fold.get("evs") or []
 
     def boundary_key(hand: str):
-        index = HANDS_169.index(hand)
+        index = HAND_TO_169[hand]
         regret = math.inf
         if len(fold_evs) == 169:
             candidates = [action.get("evs") or [] for action in continues]
@@ -96,7 +100,7 @@ def _node_selection(solution: dict, hero_position: str) -> set[str] | None:
                                                        for values in candidates)
                 if math.isfinite(gap) and gap >= -1e-6:
                     regret = max(0.0, gap)
-        return regret, _grid_distance(hand, mandatory), hand
+        return regret, min(map(_DISTANCES[hand].__getitem__, mandatory)), hand
 
     candidates = sorted((hand for hand in weights if hand not in selected),
                          key=boundary_key)
@@ -126,8 +130,5 @@ def select_preflop_hand_groups(
         if node is None:
             return None
         selected.update(node)
-    selected.update(
-        hand for raw in required_hands
-        if (hand := normalize_hand_name(raw)) in HANDS_169
-    )
+    selected.update(required_groups(required_hands))
     return [hand for hand in _TRAINER_ORDER if hand in selected]

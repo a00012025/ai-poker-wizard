@@ -296,12 +296,12 @@ def _find_hero_cards(
     table_region: np.ndarray,
     full_image: np.ndarray | None = None,
     divider_y: int | None = None,
-) -> tuple[list[str], float, list[dict], bool]:
+) -> tuple[list[str], float, list[dict]]:
     """Try white-card localization only on uncertain pairs, then across the divider."""
     from .classifier.infer import CardClassifier
 
     clf = CardClassifier()
-    result = ([], 0.0, [], False)
+    result = ([], 0.0, [])
     for index, crops in enumerate(hero_crop_candidates(table_region, full_image, divider_y)):
         if crops:
             candidate = _classify_hero_crops(crops, clf)
@@ -333,8 +333,8 @@ def _hero_suit(rank, crop, raw, masked, has_sticker):
 
 def _classify_hero_crops(
     located: list[np.ndarray], clf
-) -> tuple[list[str], float, list[dict], bool]:
-    """Classify a located hero pair → (cards, conf, details, ensemble_used).
+) -> tuple[list[str], float, list[dict]]:
+    """Classify a located hero pair → (cards, conf, details).
 
     Shared by both localizer passes in _find_hero_cards. Trimming, WIN
     masking, corner-OCR rank rescue, top-2 repairs and the ensemble floor all
@@ -352,7 +352,6 @@ def _classify_hero_crops(
         crop = crops[i]
         rank_conf = raw["rank_conf"]
         rank = _repair_rank_from_top2(raw["rank"], rank_conf, raw.get("rank_top2", []))
-        rank_source = "classifier"
         # WIN covers the lower half of the card but leaves the printed rank.
         if has_sticker[i] and rank_conf < 0.90:
             top = crop[:int(crop.shape[0] * 0.55), :int(crop.shape[1] * 0.82)]
@@ -360,7 +359,6 @@ def _classify_hero_crops(
             if top_rank["rank"] != rank and top_rank["rank_conf"] >= 0.995:
                 rank = top_rank["rank"]
                 rank_conf = top_rank["rank_conf"]
-                rank_source = "sticker_free_top"
         # A WIN sticker can make the full right card look like K even though
         # its printed 2 is unobstructed (H3985). Read a slightly taller top
         # slice only for this uncertain K/2 case; the existing short slice
@@ -374,7 +372,6 @@ def _classify_hero_crops(
             if upper_rank["rank"] == "2" and upper_rank["rank_conf"] >= 0.75:
                 rank = "2"
                 rank_conf = upper_rank["rank_conf"]
-                rank_source = "sticker_free_upper"
         corner_rank, corner_conf = _rank_from_corner_ocr(crops[i])
         if _corner_rank_can_override(
             cnn_rank=rank,
@@ -385,42 +382,21 @@ def _classify_hero_crops(
         ):
             rank = corner_rank
             rank_conf = corner_conf
-            rank_source = "corner_ocr"
         suit, suit_conf = _hero_suit(rank, crop, raw, masked, has_sticker[i])
         details.append({
             "rank": rank, "rank_conf": rank_conf,
             "suit": suit, "suit_conf": suit_conf,
             "rank_top2": raw.get("rank_top2", []),
             "suit_top2": masked.get("suit_top2", []),
-            "rank_source": rank_source,
-            "rank_tta_used": bool(raw.get("tta_used")),
-            "raw_suit": raw["suit"],
-            "raw_suit_conf": raw["suit_conf"],
-            "masked_suit": masked["suit"],
-            "masked_suit_conf": masked.get("suit_conf", 0.0),
-            "suit_tta_used": bool(masked.get("tta_used")),
             "conf": min(rank_conf, suit_conf),
         })
-    ensemble_used = False
-    for i, d in enumerate(details):
-        if d["conf"] >= ENSEMBLE_FLOOR:
-            continue
-        ens = predict_with_ensemble(crops[i], classifier=clf)
-        d["ensemble_label"] = ens["label"]
-        d["ensemble_conf"] = ens["card_conf"]
-        d["ensemble_votes"] = ens["votes"]
-        if ens["label"] and ens["card_conf"] > d["conf"]:
-            ens_rank, ens_suit = ens["label"][0], ens["label"][1]
-            d["rank"] = ens_rank
-            d["suit"] = ens_suit
-            d["rank_conf"] = ens["card_conf"]
-            d["suit_conf"] = ens["card_conf"]
-            d["conf"] = ens["card_conf"]
-            d["ensemble_used"] = True
-            ensemble_used = True
-        else:
-            d["ensemble_used"] = False
+    for crop, detail in zip(crops, details):
+        if detail["conf"] < ENSEMBLE_FLOOR:
+            label, confidence = predict_with_ensemble(crop, classifier=clf)
+            if label and confidence > detail["conf"]:
+                detail.update(rank=label[0], suit=label[1], rank_conf=confidence,
+                              suit_conf=confidence, conf=confidence)
     cards = [f"{d['rank']}{d['suit']}" for d in details
              if d["rank"] and d["suit"]]
     conf = min((d["conf"] for d in details), default=0.0)
-    return cards, conf, details, ensemble_used
+    return cards, conf, details

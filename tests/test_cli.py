@@ -39,3 +39,11 @@ def test_ingest_backfill_reports_totals_without_rescanning_skipped_hands(monkeyp
     detail.assert_awaited_once_with(conn, 5, backfill_skipped=skipped)
     assert f"INGEST list={0 if skipped else 3} detail=5 decisions=10 known={0 if skipped else 2}" in capsys.readouterr().out
     conn.close.assert_awaited_once()
+
+
+@pytest.mark.integration
+def test_e2e_cli_help_needs_no_provider_session(tmp_path):
+    script = Path(__file__).parents[1] / "scripts" / "e2e_test.py"
+    run = subprocess.run([sys.executable, "-E", script, "--help"], cwd=tmp_path,
+                         env={}, text=True, capture_output=True)
+    assert run.returncode == 0 and "--image" in run.stdout

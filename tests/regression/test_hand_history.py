@@ -143,13 +143,13 @@ Poker Hand #TM5600281000: Tournament #264809938, ¥220 Hold'em No Limit - Level1
 Table '3' 8-max Seat #1 is the button
 Seat 1: alpha (20000 in chips)
 Seat 2: bravo (15000 in chips)
-Seat 3: charlie (30 in chips)
+Seat 3: charlie ({amount} in chips)
 Seat 4: Hero (12000 in chips)
 Seat 5: echo (8000 in chips)
 Seat 6: foxtrot (10000 in chips)
 alpha: posts the ante 100
 bravo: posts the ante 100
-charlie: posts the ante 30 and is all-in
+charlie: posts the ante {amount} and is all-in
 Hero: posts the ante 100
 echo: posts the ante 100
 foxtrot: posts the ante 100
@@ -163,12 +163,16 @@ foxtrot: folds
 alpha: folds
 bravo: folds
 *** SUMMARY ***
-Total pot 530 | Rake 0"""
+Total pot {pot} | Rake 0"""
 
 
-def test_hh_parser_partial_ante_allin():
-    hand = parse_hand(_SAMPLE_HH_PARTIAL_ANTE, include_folds=True)
-    assert {0., 19.9} <= set(hand["stacks_bb"])
+@pytest.mark.parametrize("amount", [30, 80])
+def test_hh_parser_partial_ante_allin(amount):
+    history = _SAMPLE_HH_PARTIAL_ANTE.format(amount=amount, pot=500 + amount)
+    hand = parse_hand(history, include_folds=True)
+    assert hand["stacks_bb"][-1] == 0.
+    assert 19.9 in hand["stacks_bb"]
+    assert hand["avg_stack_chips"] == round((20000 + 15000 + 12000 + 8000 + 10000 - 500) / 6, 1)
 
 
 def test_card_split_preserves_tournaments_without_hand_leakage(tmp_path):
@@ -412,30 +416,14 @@ def test_icm_report_labels_bubble_solutions_as_percent(gametype, label):
     assert _extract_icm_phase_label(gametype) == label
 
 
-def test_preflop_omitted_response_replays_continuations_to_next_hero_actor():
-    """H3944: an omitted Hero response uses provided continuation tokens first."""
+@pytest.mark.parametrize("opener_folded", [True, False])
+def test_preflop_omitted_response_requires_hero_next(opener_folded):
+    """H3944: Hero only faces the shove after the earlier opener responds."""
     from src.solver.analyze_hand import _preflop_omitted_response_prefix
 
-    prefix = _preflop_omitted_response_prefix(
-        "R2.1-F-R6.1-RAI-F-F-F-F-F".split("-"),
-        num_players=8,
-        hero_idx=2,
-    )
-
-    assert prefix == "R2.1-F-R6.1-RAI-F-F-F-F-F"
-
-
-def test_preflop_omitted_response_rejects_actor_mismatch():
-    """Do not invent folds to force the next actor to be Hero."""
-    from src.solver.analyze_hand import _preflop_omitted_response_prefix
-
-    prefix = _preflop_omitted_response_prefix(
-        "R2.1-F-R6.1-RAI-F-F-F-F".split("-"),
-        num_players=8,
-        hero_idx=2,
-    )
-
-    assert prefix == None
+    line = "R2.1-F-R6.1-RAI-F-F-F-F" + ("-F" if opener_folded else "")
+    prefix = _preflop_omitted_response_prefix(line.split("-"), num_players=8, hero_idx=2)
+    assert prefix == (line if opener_folded else None)
 
 
 def test_best_in_mix_excludes_zero_frequency_noise():

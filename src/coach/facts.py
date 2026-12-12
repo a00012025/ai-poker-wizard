@@ -9,9 +9,7 @@ from dataclasses import dataclass, field, replace
 from src.solver import gto_formatter as gf
 from src.hands.card_display import cards_to_emoji
 from src.coach.claims import (
-    CLASS_PATTERN, COMBO_PATTERN, Verdict as Verdict,
-    canonical_forms as canonical_forms, extract_combo_tokens, hero_hand as _hero_hand,
-    initial_verdict_facts as initial_verdict_facts, verify_claims as verify_claims,
+    CLASS_PATTERN, COMBO_PATTERN, extract_combo_tokens, hero_hand as _hero_hand,
 )
 from src.coach.ranges import as_float, pct, players as _players
 from src.coach.evidence import normalize_emoji_cards

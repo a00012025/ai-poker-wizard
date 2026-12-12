@@ -89,24 +89,9 @@ def _live_qdjd_turn_jam_context():
     """live:2026-08-15:b5807e517b — CO faces HJ's turn all-in."""
     hero_hand = "QdJd"
     hero_idx = gf.combo_index_for_hand(hero_hand)
-    villain_range = _arrays()
-    villain_classes = {
-        "77": ("7c7s", 0.47, 0),
-        "99": ("9c9s", 0.35, 1),
-        "A8s": ("As8s", 0.21, 2),
-        "A2s": ("Ad2d", 0.16, 3),
-    }
-    made = [-1] * 1326
-    draws = [-1] * 1326
-    made[hero_idx] = 0
+    villain_classes = {"77": 0.47, "99": 0.35, "A8s": 0.21, "A2s": 0.16}
+    draws = _arrays(-1)
     draws[hero_idx] = 1
-    counters = {}
-    for hand_class, (combo, weight, made_idx) in villain_classes.items():
-        idx = gf.combo_index_for_hand(combo)
-        villain_range[idx] = weight
-        made[idx] = made_idx
-        draws[idx] = 2 if hand_class == "A2s" else 0
-        counters[hand_class] = {"total_combos": weight}
 
     solution = {
         "game": {
@@ -130,22 +115,23 @@ def _live_qdjd_turn_jam_context():
                 draws={"no_draw": 0, "flush_draw": 1, "nut_flush_draw": 0},
             ),
             {
-                "player": {"position": "HJ"}, "range": villain_range,
-                "total_eq": 0.55, "simple_hand_counters": counters,
-                "hand_categories": [
-                    {"name": "underpair", "index": 0, "total_combos": 0.47},
-                    {"name": "overpair", "index": 1, "total_combos": 0.35},
-                    {"name": "trips", "index": 2, "total_combos": 0.21},
-                    {"name": "ace_high", "index": 3, "total_combos": 0.16},
-                ],
+                "player": {"position": "HJ"}, "total_eq": 0.55,
                 "draw_categories": [
                     {"name": "no_draw", "index": 0, "total_combos": 1.03},
-                    {"name": "flush_draw", "index": 1, "total_combos": 0.0},
                     {"name": "nut_flush_draw", "index": 2, "total_combos": 0.16},
+                ],
+                "simple_hand_counters": {
+                    name: {"total_combos": weight} for name, weight in villain_classes.items()
+                },
+                "hand_categories": [
+                    {"name": name, "index": index, "total_combos": weight}
+                    for index, (name, weight) in enumerate(zip(
+                        ("underpair", "overpair", "trips", "ace_high"), villain_classes.values(),
+                    ))
                 ],
             },
         ],
-        "hand_categories_range": made,
+        "hand_categories_range": _arrays(0),
         "draw_categories_range": draws,
     }
     return _single_node(
@@ -206,20 +192,10 @@ def _low_spr_88_context():
     hero_hand = "8s8d"
     hero_idx = gf.combo_index_for_hand(hero_hand)
     villain_idx = gf.combo_index_for_hand("AsKd")
-    positions = ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
-    players = []
-    for position in positions:
-        active = position in {"HJ", "SB"}
-        players.append({
-            "position": position,
-            "is_folded": not active,
-            "current_stack": "21.900" if position == "HJ" else (
-                "11.750" if position == "SB" else "30.000"
-            ),
-            "relative_postflop_position": (
-                "IP" if position == "HJ" else ("OOP" if position == "SB" else None)
-            ),
-        })
+    players = [
+        {"position": "HJ", "current_stack": 21.9, "relative_postflop_position": "IP"},
+        {"position": "SB", "current_stack": 11.75, "relative_postflop_position": "OOP"},
+    ]
 
     hero = _player(
         "HJ", 0.413, combos=[(hero_idx, 0.573, 0.355)],
@@ -542,7 +518,7 @@ def _h3855_range_job_context():
     game_players = [
         {"position": position, "current_stack": 39.0,
          "relative_postflop_position": "IP" if position == "UTG+1" else "OOP"}
-        for position in ("UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB")
+        for position in ("UTG+1", "BB")
     ]
 
     def hero_solution(board, street, category, percentile, action_rows,
@@ -661,28 +637,9 @@ def _h3855_range_job_context():
     return {
         "hand": {"hero_hand": hero_hand}, "hero_hand": "QJs",
         "hero_position": "UTG+1",
-        "preflop_actions": "F-R2.3-F-F-F-F-F-R9.8-C",
         "hero_spots": [
-            {
-                "street": "flop", "taken_code": "R5.3",
-                "solver_hero_pos": "UTG+1",
-                "params": {
-                    "gametype": "MTTGeneral", "depth": 50.125,
-                    "preflop_actions": "F-R2.3-F-F-F-F-F-R9.8-C",
-                    "board": "AsTh9d", "flop_actions": "X",
-                    "turn_actions": "", "river_actions": "", "stacks": "",
-                },
-            },
-            {
-                "street": "turn", "taken_code": "X",
-                "solver_hero_pos": "UTG+1",
-                "params": {
-                    "gametype": "MTTGeneral", "depth": 50.125,
-                    "preflop_actions": "F-R2.3-F-F-F-F-F-R9.8-C",
-                    "board": "AsTh9dQc", "flop_actions": "X-R5.3-C",
-                    "turn_actions": "X", "river_actions": "", "stacks": "",
-                },
-            },
+            {"street": "flop", "taken_code": "R5.3", "params": {"flop_actions": "X"}},
+            {"street": "turn", "taken_code": "X", "params": {"turn_actions": "X"}},
         ],
         "solutions": [flop_solution, turn_solution],
         "responses": {

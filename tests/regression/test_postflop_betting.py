@@ -91,90 +91,50 @@ def test_postflop_allin_caps_effective_bb_by_hero_stack():
     )
 
 
-def test_h3828_river_allin_uses_cumulative_investment_for_effective_bb():
-    """H3828: a river shove size is street-local, not the starting stack.
+def _check_bet_call(card, bettor, bet, *, shove=False, call=None):
+    return {
+        "board" if len(card) == 6 else "card": card,
+        "actions": [
+            {"position": "BB", "action": "X"},
+            {"position": bettor, "action": f"R{bet}", "size": bet, "allin": shove},
+            {"position": "BB", "action": "C", "size": call or bet},
+        ],
+    }
 
-    HJ invested 2bb pre-flop, 1.3bb on the flop, 2bb on the turn, then shoved
-    6.4bb on the river.  Treating only the final 6.4bb as the whole effective
-    stack selected the 6bb tree, whose post-flop node has no solution.  The
-    contested stack is the cumulative 11.7bb and must select the 12bb tree.
-    """
-    from src.hands.depth import (
-        nearest_depth,
-        _postflop_allin_effective_bb,
-        POSITION_ORDER,
-    )
+
+def test_h3828_river_allin_uses_cumulative_investment_for_effective_bb():
+    from src.hands.depth import nearest_depth, _postflop_allin_effective_bb, POSITION_ORDER
+
     hand = {
         "hero_position": "BB", "hero_starting_stack": 39.5,
         "effective_bb": 11.7, "players_at_table": 7,
         "preflop_actions": "F-F-R2-F-F-F-C",
         "streets": [
-            {"board": "TdJs6h", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "HJ", "action": "R1.3", "size": 1.3},
-                {"position": "BB", "action": "C", "size": 1.3},
-            ]},
-            {"card": "Ts", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "HJ", "action": "R2", "size": 2.0},
-                {"position": "BB", "action": "C", "size": 2.0},
-            ]},
-            {"card": "7c", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "HJ", "action": "R6.4", "size": 6.4,
-                 "allin": True},
-                {"position": "BB", "action": "C", "size": 6.4},
-            ]},
+            _check_bet_call("TdJs6h", "HJ", 1.3),
+            _check_bet_call("Ts", "HJ", 2),
+            _check_bet_call("7c", "HJ", 6.4, shove=True),
         ],
     }
     effective = _postflop_allin_effective_bb(hand, "BB")
     assert effective == 11.7
     assert nearest_depth(effective) == 12.125
-    # Production pads 7-max MTT hands onto the 8-max solver tree before this
-    # helper runs; the explicitly supplied solver order must preserve the actor.
     padded = {**hand, "preflop_actions": "F-" + hand["preflop_actions"]}
     assert _postflop_allin_effective_bb(padded, "BB", POSITION_ORDER) == 11.7
 
 
 def test_h3838_terminal_call_for_less_recovers_missing_effective_stack():
-    """H3838: do not turn a missing OCR stack into ``open_size * 10``.
-
-    The WIN overlay hid hero's displayed 1.1bb, so OCR correctly abstained from
-    emitting ``effective_bb``.  The terminal river action is still decisive:
-    hero shoved 53.2 and BB called all-in for 52.1 after both had already put
-    2.5 pre-flop, 2 on the flop, and 12 on the turn.  BB's cumulative 68.6bb
-    contribution is the binding effective stack and selects the 60bb tree.
-    """
-    from src.hands.depth import (
-        nearest_depth,
-        _postflop_allin_effective_bb,
-        _resolve_missing_effective_bb,
-    )
+    from src.hands.depth import nearest_depth, _postflop_allin_effective_bb, _resolve_missing_effective_bb
 
     hand = {
         "gametype": "MTTGeneral", "hero_hand": "4d4c",
         "hero_position": "LJ", "players_at_table": 8,
         "preflop_actions": "F-F-R2.5-F-F-F-F-C",
         "streets": [
-            {"board": "Qh3h4s", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R2", "size": 2.0},
-                {"position": "BB", "action": "C", "size": 2.0},
-            ]},
-            {"card": "9s", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R12", "size": 12.0},
-                {"position": "BB", "action": "C", "size": 12.0},
-            ]},
-            {"card": "3d", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "LJ", "action": "R53.2", "size": 53.2,
-                 "allin": True},
-                {"position": "BB", "action": "C", "size": 52.1},
-            ]},
+            _check_bet_call("Qh3h4s", "LJ", 2),
+            _check_bet_call("9s", "LJ", 12),
+            _check_bet_call("3d", "LJ", 53.2, shove=True, call=52.1),
         ],
     }
-
     recovered = _postflop_allin_effective_bb(hand, "LJ")
     assert recovered == 68.6
     assert _resolve_missing_effective_bb(hand) == 68.6
@@ -192,11 +152,7 @@ def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
     hand = {
         "hero_position": "CO", "players_at_table": 8,
         "preflop_actions": "F-F-F-F-R2.5-F-F-C",
-        "streets": [{"board": "Qs7h2d", "actions": [
-            {"position": "BB", "action": "X"},
-            {"position": "CO", "action": "R2", "size": 2.0},
-            {"position": "BB", "action": "C", "size": 2.0},
-        ]}],
+        "streets": [_check_bet_call("Qs7h2d", "CO", 2)],
     }
     with pytest.raises(EffectiveStackUnknownError):
         _resolve_missing_effective_bb(hand)
@@ -237,38 +193,3 @@ def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
     assert result["depth"] == 35.125, f"flop shove must solve at hero's stack depth, got {result['depth']}"
     for s in (s for s in result["hero_spots"] if s["street"] == "flop"):
         assert float(s["params"]["depth"]) == 35.125, "every flop node must query the shove-depth tree"
-
-
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_analyze_open_node_keeps_deep_depth_under_allin_override():
-    """D1d: an all-in that reopens to hero no longer drags the OPEN node to jam
-    depth. Hero UTG opens (39bb stack), an early seat jams 19.9bb: the open spot
-    queries the deep (40bb) tree, the facing spot the 20bb jam tree, and the
-    facing section carries a range-mismatch caveat naming both depths."""
-    from src.solver.analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_hand": "6s6c",
-        "effective_bb": 37.8,
-        "hero_position": "UTG",
-        "player_stacks": [17.9, 30.8, 6.4, 10.9, 9.1, 25.7, 71.9, 37.3],
-        "preflop_actions": "R2-F-F-AI19.9-F-F-F-F",
-        "players_at_table": 8,
-        "hero_starting_stack": 39.3,
-    })
-    preflop_spots = [s for s in result["hero_spots"] if s["street"] == "preflop"]
-    # open node now plays the deep tree (hero's own stack), NOT the 20bb jam
-    assert preflop_spots[0]["params"]["depth"] == 40.125
-    assert preflop_spots[0]["params"]["gametype"] == "MTTGeneral"
-    # facing node still queries the jam-depth tree
-    assert preflop_spots[1]["params"]["depth"] == 20.125
-    assert preflop_spots[1]["params"]["gametype"] == "MTTMRonlyGeneral"
-    # facing spot carries the range-mismatch caveat naming both depths
-    assert preflop_spots[1].get("depth_caveat"), (
-        f"expected caveat, got {preflop_spots[1].get('depth_caveat')}"
-    )
-    assert "20bb" in preflop_spots[1]["depth_caveat"]
-    assert "40bb" in preflop_spots[1]["depth_caveat"]
-    # and it reaches the user-facing compact output
-    assert "此節點以 20bb 樹查詢" in result["text_compact"]

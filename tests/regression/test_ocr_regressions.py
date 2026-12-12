@@ -20,7 +20,7 @@ def test_hero_card_with_overlay(fixture, expected):
     from src.ocr.hero_cards import _classify_hero_crops
 
     crop = cv2.imread(str(FIXTURES_DIR / f"{fixture}_hero_{expected.lower()}.png"))
-    cards, confidence, _, _ = _classify_hero_crops([crop], CardClassifier())
+    cards, confidence, _ = _classify_hero_crops([crop], CardClassifier())
     assert cards == [expected]
     assert confidence >= 0.70
 
@@ -585,31 +585,6 @@ def test_gto_text_compare(expected, actual, matches):
 
     ok, message = gto_text_matches(expected, actual)
     assert ok == matches, message
-
-
-def test_snapshot_cli_uses_the_same_hermetic_cache_as_regressions():
-    """H2494 regression: snapshot golden updates used the root ``.gto_cache``
-    while the regression harness read ``tests/snapshots/.gto_cache``. The two
-    caches held different solver responses (57% vs 68%), so a freshly updated
-    golden failed deterministically in the full suite."""
-    from src.solver import analyze_hand
-    from src.gtow import cache as gto_cache
-    from scripts import snapshot_test
-
-    original = analyze_hand.analyze_hand_full
-    original_dir = gto_cache._CACHE_DIR
-    try:
-        analyze_hand.analyze_hand_full = lambda _hand: {
-            "cache_dir": str(gto_cache._CACHE_DIR)
-        }
-        result = snapshot_test._analyze_snapshot_hand({})
-        expected = REPO_ROOT / "tests" / "snapshots" / ".gto_cache"
-        assert result["cache_dir"] == str(expected)
-        assert gto_cache._CACHE_DIR == original_dir, "snapshot cache override must be restored"
-    finally:
-        analyze_hand.analyze_hand_full = original
-        gto_cache._CACHE_DIR = original_dir
-        gto_cache._mem.clear()
 
 
 def test_ev_comparison_suppresses_gto_mixed_taken_action():

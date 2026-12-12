@@ -112,14 +112,13 @@ def _label_all_decisions(decisions: list[dict], approximate: bool) -> None:
     """Assign stable labels that distinguish multiple decisions on one street."""
     totals = Counter(row["street"] for row in decisions)
     seen = Counter()
-    for index, decision in enumerate(decisions, 1):
+    for decision in decisions:
         street = decision["street"]
         seen[street] += 1
         label = street.capitalize()
         if totals[street] > 1:
             number = seen[street]
             label += " " + ("①②③④⑤⑥"[number - 1] if number <= 6 else str(number))
-        decision["decision_id"] = f"D{index}"
         decision["coverage_label"] = label
         decision["coverage_verdict"] = (
             "不等籌碼近似，僅參考解中策略" if approximate else _decision_verdict(decision)
@@ -239,7 +238,6 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
         "decisions": selected,
         **numeric_evidence(context, all_decisions, selected),
         "caveats": caveats,
-        "ungraded_streets": missing_streets,
     }
 
 

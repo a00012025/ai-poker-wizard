@@ -1,8 +1,12 @@
+import gzip
 import json
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+from src.gtow import solution_url as gtow_solution_url
+from src.gtow.solution_url import build_hand_solution_link, build_hand_solution_url
 
 
 @pytest.mark.integration
@@ -12,8 +16,6 @@ def test_build_hand_solution_url_from_archive():
     refuses (None) when the node is absent or un-solved (caller falls back), and
     for a first-to-act RFI (empty action line) emits the bare gametype+depth
     ROOT node (the opening range) rather than falling back."""
-    from src.gtow.solution_url import build_hand_solution_url
-
     def gp(street, pos, sas, has_solution=True, selected=True):
         return {"real_game_action": {"position": pos},
                 "real_game": {"current_street": {"type": street.upper()},
@@ -63,8 +65,6 @@ def test_review_solution_url_replays_real_line_at_preflop_depth():
     30.125bb/R2.1 and the river game-point depth is 29.11; both are wrong URL
     inputs for reviewing the original hand.
     """
-    from src.gtow.solution_url import build_hand_solution_url
-
     def gp(street, pos, code, betsize, board, sas, *, selected=False,
            has_solution=False, depth="30.125"):
         return {
@@ -130,8 +130,6 @@ def test_review_solution_link_repairs_next_actions_rounding_and_marks_rare_line(
     link must validate the destination, repair to the solution action code,
     and expose the branch frequency instead of opening a no-solution page.
     """
-    from src.gtow.solution_url import build_hand_solution_link
-
     sas = {"preflop_actions": ["F", "R2.3", "F", "F", "F", "F", "F", "R9.8", "C"],
            "flop_actions": ["X", "R5.3", "C"], "turn_actions": ["X", "X"],
            "river_actions": ["R18.5"]}
@@ -191,9 +189,6 @@ def test_review_solution_link_repairs_next_actions_rounding_and_marks_rare_line(
     (11, 37.5, 11), (None, 37.5, 37.5), (None, None, 50),
 ])
 def test_queue_review_uses_effective_depth(tmp_path, monkeypatch, solver, played, expected):
-    import gzip
-
-    from src.gtow import solution_url as gtow_solution_url
     from src.training import queue_feed as qf
 
     raw = tmp_path / "hand.json.gz"

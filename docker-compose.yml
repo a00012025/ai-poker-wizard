@@ -11,6 +11,7 @@ services:
       - "127.0.0.1:8078:8000"
     init: true
     volumes:
+      - easyocr-models:/root/.EasyOCR/model
       - ./logs:/app/logs
       # The personal solver library is local-only. Keep it outside the image so
       # deploys/restarts reuse cached JSON without consuming Supabase storage.
@@ -36,3 +37,6 @@ services:
       timeout: 15s
       retries: 3
       start_period: 60s
+
+volumes:
+  easyocr-models:

@@ -152,3 +152,28 @@ def test_snapshot_cli_reports_failed_hands_and_uses_synced_identity(monkeypatch,
     monkeypatch.setattr(cli, "run_layer2_gto", check_solver)
     assert not cli.main([])
     assert "0 passed, 2 failed" in capsys.readouterr().out
+
+
+def test_live_snapshot_nodes_survive_worktree_removal_without_overwriting_fixtures(tmp_path, monkeypatch):
+    from scripts import snapshot_test as snapshots
+    from src.gtow import cache
+    from src.solver import analyze_hand
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    # H2494: a live solver result must neither shadow nor absorb a snapshot.
+    monkeypatch.setattr(cache, "_mem", {})
+    monkeypatch.setattr(cache, "_CACHE_DIR", tmp_path / "live")
+    cache.put("spot_solution", {}, {"id": 2})
+    fixtures = tmp_path / "worktree"
+    monkeypatch.setattr(snapshots, "SNAPSHOT_CACHE_DIR", fixtures)
+    monkeypatch.setattr(analyze_hand, "analyze_hand_full", lambda hand: cache.put("spot_solution", hand, {"id": 1}))
+    snapshots._analyze_snapshot_hand({})
+    assert not list(fixtures.glob("*.json"))
+
+    monkeypatch.setattr(analyze_hand, "analyze_hand_full", lambda hand: cache.get("spot_solution", hand))
+    assert snapshots._analyze_snapshot_hand({}) == {"id": 1}
+    fixtures.mkdir(exist_ok=True)
+    key = cache._cache_key("spot_solution", {})
+    (fixtures / f"{key}.json").write_text('{"is_null":true}')
+    assert snapshots._analyze_snapshot_hand({}) is None
+    assert cache.get("spot_solution", {}) == {"id": 2}

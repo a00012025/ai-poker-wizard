@@ -1,5 +1,8 @@
 """RFI batches cover every grouped position × depth and retry safely."""
 import logging
+import pytest
+from unittest.mock import Mock
+from src.training.batch_drills import build_specs, provision_drills
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
@@ -15,9 +18,9 @@ def _node(params, continues=None):
     return solution
 
 
-def test_matrix_groups_positions_with_exact_depth_bands():
-    from src.training.rfi_drills import build_rfi_specs
-    specs = build_rfi_specs()
+@pytest.mark.parametrize("batch,prefix", [("RFI", "RFI｜"), ("BB Defend", "BB Defend｜vs ")])
+def test_matrix_groups_positions_with_exact_depth_bands(batch, prefix):
+    specs = build_specs(batch)
     assert len(specs) == 12
     positions = {'EP': ('UTG','UTG+1'), 'MP': ('LJ','HJ'), 'LP': ('CO','BTN'), 'SB': ('SB',)}
     for category, seats in positions.items():
@@ -26,36 +29,48 @@ def test_matrix_groups_positions_with_exact_depth_bands():
         assert {s.band: s.depths for s in rows} == {
             'short': (8,9,10,12,14,17,20,25), 'medium': (30,35,40,50), 'large': (60,80,100)}
         assert {s.band: s.name for s in rows} == {
-            'short': f'RFI｜{category}｜≤25bb',
-            'medium': f'RFI｜{category}｜30~50bb',
-            'large': f'RFI｜{category}｜≥60bb',
+            'short': f'{prefix}{category}｜≤25bb',
+            'medium': f'{prefix}{category}｜30~50bb',
+            'large': f'{prefix}{category}｜≥60bb',
         }
 
 
-def test_batch_preserves_partial_success_on_retry():
-    from src.training.rfi_drills import build_rfi_specs, provision_rfi_drills
-    specs = [s for s in build_rfi_specs() if s.category in ('EP','LP') and s.band == 'large']
-    saved, calls = {}, []
-    unavailable = {''}
+@pytest.mark.parametrize("batch", ["RFI", "BB Defend"])
+def test_batch_preserves_partial_success_on_retry(batch):
+    specs = [s for s in build_specs(batch) if s.category in ('EP','LP') and s.band == 'large']
+    saved = set()
+    unavailable = True
+
     def loader(**params):
-        calls.append(params)
-        return None if params['preflop_actions'] in unavailable else _node(params)
+        if unavailable and not params["preflop_actions"].startswith("F"):
+            return None
+        return _node(params)
+
     def ensure(url, name):
         created = url not in saved
-        saved[url] = name
+        saved.add(url)
         return SimpleNamespace(created=created)
-    result = provision_rfi_drills(solution_loader=loader, ensure_drill=ensure, specs=specs)
-    assert (result.created,result.reused,result.failed) == (1,0,1)
-    assert len(calls) == 7  # EP fails first node; LP loads both seats × three depths
-    unavailable.clear()
-    result = provision_rfi_drills(solution_loader=loader, ensure_drill=ensure, specs=specs)
-    assert (result.created,result.reused,result.failed) == (1,1,0)
+
+    actions = Mock(return_value={"next_actions": {"available_actions": [{"action": {"code": "R2"}}]}})
+    solve = Mock(side_effect=loader)
+    for unavailable, expected in [(True, (1, 0, 1)), (False, (1, 1, 0))]:
+        result = provision_drills(batch, solution_loader=solve, next_actions_loader=actions,
+                                  ensure_drill=ensure, specs=specs)
+        assert (result.created, result.reused, result.failed) == expected
+        assert solve.call_count == (7 if unavailable else 12)
+        solve.reset_mock()
+    query = parse_qs(urlsplit(result.items[0].url).query)
+    groups = set(query["fh_groups"][0].split(","))
+    assert "AA" in groups and not {"Q7o", "Q6o", "72o"} & groups
+    if batch == "BB Defend":
+        assert query["fh_hero"] == ["BB"]
+        assert query["fh_opponent"] == ["UTG,UTG+1"]
+        assert query["fh_actions"] == ["vsSRP"]
 
 
 def test_all_position_depth_nodes_contribute_continues_and_boundary_folds():
-    from src.training.rfi_drills import build_rfi_specs, provision_rfi_drills
     from src.hands.hh_deviation_check import HANDS_169
-    specs = [s for s in build_rfi_specs() if s.category == 'LP' and s.band == 'large']
+    specs = [s for s in build_specs("RFI") if s.category == 'LP' and s.band == 'large']
     contributions = {('F-F-F-F',60.125): ('62o','73o'),
                      ('F-F-F-F',80.125): ('72o','82o'),
                      ('F-F-F-F',100.125): ('92o','T2o'),
@@ -71,7 +86,7 @@ def test_all_position_depth_nodes_contribute_continues_and_boundary_folds():
         solution['action_solutions'][1]['action']['code'] = 'R2'
         solution['action_solutions'][1]['evs'][HANDS_169.index(boundary)] = -.001
         return solution
-    result = provision_rfi_drills(solution_loader=loader,
+    result = provision_drills("RFI", solution_loader=loader,
                                  ensure_drill=lambda *a: SimpleNamespace(created=True), specs=specs)
     assert result.created == 1
     assert set(seen) == set(contributions)
@@ -81,34 +96,30 @@ def test_all_position_depth_nodes_contribute_continues_and_boundary_folds():
     assert {h for pair in contributions.values() for h in pair} <= selected
 
 
-def test_ep_distant_trash_excluded():
-    from src.training.rfi_drills import build_rfi_specs, provision_rfi_drills
-    result = provision_rfi_drills(solution_loader=lambda **p: _node(p),
-                                 ensure_drill=lambda *a: SimpleNamespace(created=True),
-                                 specs=build_rfi_specs()[:1])
-    assert result.created == 1
-    selected = set(parse_qs(urlsplit(result.items[0].url).query)['fh_groups'][0].split(','))
-    assert not {'Q7o','Q6o','72o'} & selected
+@pytest.mark.parametrize("batch", ["RFI", "BB Defend"])
+def test_missing_last_node_never_saves_partial_drill(batch):
+    spec = next(s for s in build_specs(batch) if s.category == 'LP' and s.band == 'large')
+    save = Mock()
+    actions = Mock(return_value={"next_actions": {"available_actions": [{"action": {"code": "R2"}}]}})
 
-
-def test_missing_any_cartesian_node_does_not_create_partial_range():
-    from src.training.rfi_drills import build_rfi_specs, provision_rfi_drills
-    specs = [s for s in build_rfi_specs() if s.category == 'LP' and s.band == 'large']
     def loader(**params):
-        return None if params['preflop_actions'] == 'F-F-F-F-F' and params['depth'] == 100.125 else _node(params)
-    result = provision_rfi_drills(solution_loader=loader,
-                                 ensure_drill=lambda *a: (_ for _ in ()).throw(AssertionError('must not create')), specs=specs)
-    assert result.failed == 1
+        if params["depth"] == 100.125 and params["preflop_actions"].startswith("F-F-F-F-F"):
+            return None
+        return _node(params)
+
+    result = provision_drills(batch, solution_loader=loader, next_actions_loader=actions,
+                              ensure_drill=save, specs=[spec])
+    assert result.failed == 1 and result.items[0].name == spec.name
+    save.assert_not_called()
 
 
 def test_shallow_solution_family_and_sb_exception():
-    from src.training.rfi_drills import build_rfi_specs, provision_rfi_drills
-    specs = [s for s in build_rfi_specs() if s.band == 'short']
+    specs = [s for s in build_specs("RFI") if s.band == 'short']
     calls = []
     def loader(**params):
         calls.append(params)
         return _node(params)
-    result = provision_rfi_drills(solution_loader=loader,
+    result = provision_drills("RFI", solution_loader=loader,
                                  ensure_drill=lambda *a: SimpleNamespace(created=True), specs=specs)
     assert result.created == 4
     for item in result.items:
@@ -120,11 +131,10 @@ def test_shallow_solution_family_and_sb_exception():
 
 
 def test_failure_logs_stage_and_type_without_credentials(caplog):
-    from src.training.rfi_drills import build_rfi_specs, provision_rfi_drills
     def loader(**params):
         raise RuntimeError('secret-token https://provider/?token=private')
-    with caplog.at_level(logging.WARNING, logger='rfi_drills'):
-        result = provision_rfi_drills(solution_loader=loader, ensure_drill=lambda *a: None, specs=build_rfi_specs()[:1])
+    with caplog.at_level(logging.WARNING, logger='src.training.batch_drills'):
+        result = provision_drills("RFI", solution_loader=loader, ensure_drill=lambda *a: None, specs=build_specs("RFI")[:1])
     assert result.failed == 1
     assert 'load_solver' in caplog.text and 'RuntimeError' in caplog.text
     assert 'secret-token' not in caplog.text and 'private' not in caplog.text

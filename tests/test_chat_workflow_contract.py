@@ -68,8 +68,6 @@ class Harness:
 
         async def model_response(**kwargs):
             self.model_calls.append(kwargs)
-            if callable(self.responses):
-                return await self.responses(**kwargs)
             return self.responses.pop(0)
 
         async def execute_tool(chat_id, user_text, name, args, **kwargs):
@@ -118,85 +116,34 @@ class Harness:
 
 def test_coach_hand_requires_all_initial_coaching_ports():
     with pytest.raises(RuntimeError, match="initial coaching is not configured"):
-        asyncio.run(
-            Harness().workflow.coach_hand(
-                1,
-                {},
-                hand_description="hand",
-                user_text="analyze",
-                source_instruction="source",
-            )
-        )
+        asyncio.run(Harness().workflow.coach_hand(
+            1, {}, hand_description="hand", user_text="analyze", source_instruction="source",
+        ))
 
 
-def test_coach_hand_uses_verified_context_and_replaces_stale_followups():
+@pytest.mark.parametrize("digest,expected_followups", [("teaching digest", []), ("", ["next"])])
+def test_initial_coach_replaces_stale_followups_and_prefers_verified_digest(digest, expected_followups):
+    from src.coach.followups import extract_followups
+
     prompts = []
 
-    async def generate_initial(chat_id, prompt, context, user_text, **kwargs):
-        prompts.append((chat_id, prompt, context, user_text, kwargs))
-        return "verified answer"
+    async def generate(chat_id, prompt, context, user_text, **kwargs):
+        prompts.append(prompt)
+        assert kwargs["user_id"] == 9
+        return "answer" if digest else "answer\nFOLLOWUP: next"
 
-    context = {
-        "text": "raw solver facts",
-        "followup_questions": ["stale question"],
-    }
-    harness = Harness()
-    workflow = ChatWorkflow(
-        replace(
-            harness.deps,
-            build_teaching_block=lambda value: "teaching digest",
-            generate_initial=generate_initial,
-            extract_followups=lambda text: (text, []),
-        )
-    )
-
-    answer = asyncio.run(
-        workflow.coach_hand(
-            4,
-            context,
-            hand_description="Hero AsKs",
-            user_text="請分析",
-            source_instruction="使用已解析手牌",
-            user_id=9,
-        )
-    )
-
-    assert answer == "verified answer"
-    assert context["followup_questions"] == []
-    assert "Hero AsKs" in prompts[0][1]
-    assert "teaching digest" in prompts[0][1]
-    assert "raw solver facts" not in prompts[0][1]
-    assert prompts[0][4]["user_id"] == 9
-
-
-def test_coach_hand_without_teaching_block_uses_solver_text():
-    prompts = []
-    harness = Harness()
-    workflow = ChatWorkflow(
-        replace(
-            harness.deps,
-            build_teaching_block=lambda context: "",
-            generate_initial=lambda chat_id, prompt, context, user_text, **kwargs: (
-                prompts.append(prompt) or "answer\nFOLLOWUP: next"
-            ),
-            extract_followups=lambda text: ("answer", ["next"]),
-        )
-    )
-    context = {"text": "solver facts"}
-
-    answer = asyncio.run(
-        workflow.coach_hand(
-            5,
-            context,
-            hand_description="hand",
-            user_text="question",
-            source_instruction="source",
-        )
-    )
-
-    assert answer == "answer"
-    assert "solver facts" in prompts[0]
-    assert context["followup_questions"] == ["next"]
+    workflow = ChatWorkflow(replace(
+        Harness().deps, build_teaching_block=lambda _: digest,
+        generate_initial=generate, extract_followups=extract_followups,
+    ))
+    context = {"text": "raw solver facts", "followup_questions": ["stale"]}
+    answer = asyncio.run(workflow.coach_hand(
+        4, context, hand_description="Hero AsKs", user_text="請分析",
+        source_instruction="使用已解析手牌", user_id=9,
+    ))
+    assert answer == "answer" and context["followup_questions"] == expected_followups
+    assert "Hero AsKs" in prompts[0] and (digest or context["text"]) in prompts[0]
+    assert (context["text"] in prompts[0]) == (not digest)
 
 
 def test_plain_followup_never_calls_tools_and_commits_only_final_answer():
@@ -260,48 +207,22 @@ def test_range_query_includes_exact_combo_only_for_hero(street, position, questi
     assert harness.executed == [(8, "query_gto", {**args, "include_range": True, **expected_hand})]
 
 
-def test_hand_strength_is_preloaded_from_local_evaluator():
+@pytest.mark.parametrize("question,expected_board", [
+    ("為什麼 Hero turn 要 check？", "6hAc5d2c"),
+    ("Hero 為什麼是高牌？", "6hAc5d2c9s"),
+])
+def test_local_evaluation_uses_requested_or_latest_board(question, expected_board):
     context = {
         "hand": {"hero_position": "HJ", "hero_hand": "QdJs"},
-        "street_states": {"turn": {"board": "6hAc5d2c"}},
+        "street_states": {"turn": {"board": "6hAc5d2c"}, "river": {"board": "6hAc5d2c9s"}},
     }
-    harness = Harness(
-        [
-            _response(calls=[_call("query_coach_facts", {"intent": "why_action"})]),
-            _answer("Hero QdJs 是高牌；solver 建議過牌。", ["E2.1", "E3.1"]),
-        ],
-        contexts={9: context},
-        tool_result="QdJs solver 建議過牌",
-    )
-
-    answer = asyncio.run(
-        harness.workflow.run(
-            9,
-            "為什麼 Hero turn 要 check？",
-            tool_specs=[_tool("query_coach_facts")],
-        )
-    )
-
+    harness = Harness([
+        _response(calls=[_call("query_coach_facts", {"intent": "why_action"})]),
+        _answer("Hero QdJs 是高牌；solver 建議過牌。", ["E2.1", "E3.1"]),
+    ], contexts={9: context}, tool_result="QdJs solver 建議過牌")
+    answer = asyncio.run(harness.workflow.run(9, question, tool_specs=[_tool("query_coach_facts")]))
     assert "高牌" in answer
-    assert harness.evaluated == [(9, {"hand": "QdJs", "board": "6hAc5d2c"})]
-
-
-def test_hand_strength_uses_latest_board_when_question_omits_street():
-    context = {
-        "hand": {"hero_position": "HJ", "hero_hand": "QdJs"},
-        "street_states": {
-            "flop": {"board": "6hAc5d"},
-            "river": {"board": "6hAc5d2c9s"},
-        },
-    }
-    harness = Harness(
-        [_response(), _answer("Hero QdJs 是高牌。", ["E2.1"])],
-        contexts={9: context},
-    )
-
-    asyncio.run(harness.workflow.run(9, "Hero 為什麼是高牌？"))
-
-    assert harness.evaluated == [(9, {"hand": "QdJs", "board": "6hAc5d2c9s"})]
+    assert harness.evaluated == [(9, {"hand": "QdJs", "board": expected_board})]
 
 
 def _local_tool_run(answer, *, arguments="{}", result="solver fact", recorder=None):
@@ -334,159 +255,59 @@ def test_tool_recording_failure_is_non_fatal():
     _local_tool_run("已取得資料。", recorder=broken_recorder)
 
 
-def test_duplicate_tool_calls_execute_only_once():
-    duplicate = {"street": "turn", "position": "HJ"}
-    harness = Harness(
-        [
-            _response(
-                calls=[
-                    _call("query_gto", duplicate, "call-1"),
-                    _call("query_gto", duplicate, "call-2"),
-                ]
-            ),
-            _answer("HJ turn 下注 62%。", ["E2.1"]),
-        ],
-        tool_result="HJ turn 下注 62%",
-    )
-
-    asyncio.run(harness.workflow.run(13, "HJ turn 下注頻率？", tool_specs=[_tool()]))
-
-    assert len(harness.executed) == 1
-    assert len(harness.recorded) == 1
+@pytest.mark.parametrize("streets,expected", [
+    (["turn", "turn"], ["turn"]),
+    (["flop", "turn", "river"], ["flop", "turn"]),
+])
+def test_parallel_lookups_deduplicate_and_respect_budget(streets, expected):
+    calls = [_call("query_gto", {"street": street}, f"call-{i}") for i, street in enumerate(streets)]
+    harness = Harness([_response(calls=calls), _answer("已取得資料。", ["E2.1"])], max_tool_calls=2)
+    asyncio.run(harness.workflow.run(13, "取得策略資料", tool_specs=[_tool()]))
+    assert [args["street"] for _, _, args in harness.executed] == expected
+    assert len(harness.recorded) == len(expected)
 
 
-def test_parallel_calls_respect_total_tool_budget():
-    harness = Harness(
-        [
-            _response(
-                calls=[
-                    _call("query_gto", {"street": "flop"}, "call-1"),
-                    _call("query_gto", {"street": "turn"}, "call-2"),
-                    _call("query_gto", {"street": "river"}, "call-3"),
-                ]
-            ),
-            _answer("已取得 flop 資料。", ["E2.1"]),
-        ],
-        max_tool_calls=2,
-    )
-
-    asyncio.run(harness.workflow.run(14, "flop 怎麼打？", tool_specs=[_tool()]))
-
-    assert [args["street"] for _, _, args in harness.executed] == ["flop", "turn"]
-
-
-def test_strategy_question_forces_solver_tool_on_second_round():
-    harness = Harness(
-        [
-            _response(response_id="planner-skipped"),
-            _response(
-                calls=[_call("query_gto", {"street": "turn"})],
-                response_id="planner-forced",
-            ),
-            _answer("HJ turn 下注 62%。", ["E2.1"]),
-        ],
-        tool_result="HJ turn 下注 62%",
-        max_evidence_rounds=2,
-    )
-
-    asyncio.run(
-        harness.workflow.run(
-            15,
-            "HJ turn 應該用哪些牌下注？",
-            tool_specs=[_tool(), _tool("local_tool")],
-        )
-    )
-
-    forced = harness.model_calls[1]
-    assert forced["tool_choice"] == "required"
-    assert forced["tools"] == harness.model_calls[0]["tools"]
-
-
-def test_followup_keeps_instructions_compact_with_solver_and_structured_answer():
-    harness = Harness(
-        [
-            _response(calls=[_call("query_gto", {"street": "turn"})]),
-            _answer("HJ turn 下注 62%。", ["E2.1"]),
-        ],
-        tool_result="HJ turn 下注 62%",
-    )
-    answer = asyncio.run(
-        harness.workflow.run(15, "HJ turn 下注頻率？", tool_specs=[_tool()])
-    )
-    planner, final = harness.model_calls
-    assert "62%" in answer
+@pytest.mark.parametrize("skip", [True, False])
+def test_solver_required_before_structured_strategy_answer(skip):
+    responses = [
+        _response(calls=[_call("query_gto", {"street": "turn"})]),
+        _answer("HJ turn 下注 62%。", ["E2.1"]),
+    ]
+    if skip:
+        responses.insert(0, _response())
+    harness = Harness(responses, tool_result="HJ turn 下注 62%", max_evidence_rounds=len(responses)-1)
+    answer = asyncio.run(harness.workflow.run(
+        15, "HJ turn 應該用哪些牌下注？", tool_specs=[_tool(), _tool("local_tool")],
+    ))
+    planner, *retry, final = harness.model_calls
+    assert "62%" in answer and final["text"]["format"]["strict"]
     assert planner["tools"][0]["name"] == "query_gto"
-    for request in (planner, final):
-        assert request["input"].count("hero=") == 1
-    assert final["text"]["format"]["strict"] is True
-    # Before simplification, a single planner + answer pair sent 3,500+ characters.
-    assert len(planner["instructions"]) + len(final["instructions"]) <= 700
+    if skip:
+        assert retry[0]["tool_choice"] == "required" and retry[0]["tools"] == planner["tools"]
+    else:
+        assert all(req["input"].count("hero=") == 1 for req in (planner, final))
+        assert len(planner["instructions"]) + len(final["instructions"]) <= 700
 
 
-def test_planner_can_chain_two_distinct_tool_rounds():
+@pytest.mark.parametrize("question,strategy", [
+    ("Hero turn range 怎麼打？", "query_gto"),
+    ("如果 turn 對手下注 4bb，我該怎麼打？", "query_coach_facts"),
+])
+def test_discovery_requires_strategy_evidence(question, strategy):
+    discovery = "query_next_actions"
+    plan = [_response(calls=[_call(discovery, {"street": "turn"})])]
+    if strategy == "query_gto":
+        plan.append(_response(calls=[_call(strategy, {"street": "turn"})]))
     harness = Harness(
-        [
-            _response(
-                calls=[_call("query_next_actions", {"street": "turn"})],
-                response_id="discover",
-            ),
-            _response(
-                calls=[_call("query_gto", {"street": "turn"})],
-                response_id="strategy",
-            ),
-            _answer("Hero turn 跟注 61%。", ["E3.1"]),
-        ],
-        tool_result=lambda name, args: (
-            "turn 可用動作：下注 4bb"
-            if name == "query_next_actions"
-            else "Hero turn 跟注 61%"
-        ),
-        max_evidence_rounds=2,
+        [*plan, _answer("Hero turn 跟注 61%。", ["E3.1"])],
+        tool_result=lambda name, _: "turn 可用動作：下注 4bb" if name == discovery else "Hero turn 跟注 61%",
+        max_evidence_rounds=len(plan),
     )
-
-    answer = asyncio.run(
-        harness.workflow.run(
-            15,
-            "Hero turn range 怎麼打？",
-            tool_specs=[_tool("query_next_actions"), _tool("query_gto")],
-        )
-    )
-
+    answer = asyncio.run(harness.workflow.run(16, question, tool_specs=[_tool(discovery), _tool(strategy)]))
     assert "61%" in answer
-    assert [name for _, name, _ in harness.executed] == [
-        "query_next_actions",
-        "query_gto",
-    ]
-
-
-def test_hypothetical_discovery_is_completed_with_strategy_evidence():
-    def tool_result(name, args):
-        if name == "query_next_actions":
-            return "turn 可用動作：下注 4bb"
-        return "Hero turn 面對下注 4bb：跟注 61%"
-
-    harness = Harness(
-        [
-            _response(calls=[_call("query_next_actions", {"street": "turn"})]),
-            _answer("Hero turn 面對下注 4bb，跟注 61%。", ["E3.1"]),
-        ],
-        tool_result=tool_result,
-    )
-
-    answer = asyncio.run(
-        harness.workflow.run(
-            16,
-            "如果 turn 對手下注 4bb，我該怎麼打？",
-            tool_specs=[_tool("query_next_actions"), _tool("query_coach_facts")],
-        )
-    )
-
-    assert "61%" in answer
-    assert [name for _, name, _ in harness.executed] == [
-        "query_next_actions",
-        "query_coach_facts",
-    ]
-    assert harness.executed[1][2] == {"intent": "hypothetical", "street": "turn"}
+    assert [name for _, name, _ in harness.executed] == [discovery, strategy]
+    if strategy == "query_coach_facts":
+        assert harness.executed[1][2] == {"intent": "hypothetical", "street": "turn"}
 
 
 def test_missing_solver_evidence_fails_closed_without_narrator():
@@ -552,8 +373,6 @@ def test_verified_answer_need_not_repeat_exact_combo():
 
 
 def test_concurrent_chats_keep_history_and_answers_isolated():
-    accepted = []
-
     async def model_response(**kwargs):
         await asyncio.sleep(0)
         if "tools" in kwargs:
@@ -562,15 +381,7 @@ def test_concurrent_chats_keep_history_and_answers_isolated():
         return _answer(f"answer-{chat}")
 
     harness = Harness()
-    workflow = ChatWorkflow(
-        replace(
-            harness.deps,
-            model_response=model_response,
-            accept_history=lambda chat_id, question, answer: accepted.append(
-                (chat_id, question, answer)
-            ),
-        )
-    )
+    workflow = ChatWorkflow(replace(harness.deps, model_response=model_response))
 
     async def run_both():
         return await asyncio.gather(
@@ -581,7 +392,7 @@ def test_concurrent_chats_keep_history_and_answers_isolated():
     answers = asyncio.run(run_both())
 
     assert answers == ["answer-chat-a", "answer-chat-b"]
-    assert sorted(accepted) == [
+    assert sorted(harness.accepted) == [
         (101, "question-a", "answer-chat-a"),
         (202, "question-b", "answer-chat-b"),
     ]

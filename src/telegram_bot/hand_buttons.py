@@ -102,7 +102,7 @@ def _build_gto_solution_url(bot, ctx: dict) -> str | None:
 
 
 async def handle_followup_button(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE
+    bot, update: Update, context: ContextTypes.DEFAULT_TYPE, *, refresh_token=None
 ):
     query = update.callback_query
     await query.answer()
@@ -143,7 +143,7 @@ async def handle_followup_button(
         async def _on_status(msg: str):
             await status_msg.edit_text(f"⏳ {msg}")
 
-        refresh_token = await bot._get_user_refresh_token(user_id)
+        refresh_token = refresh_token or await bot._get_user_refresh_token(user_id)
         response = await bot.session_manager.send_message(
             chat_id,
             question,

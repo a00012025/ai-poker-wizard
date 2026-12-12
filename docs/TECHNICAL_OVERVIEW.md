@@ -2,7 +2,7 @@
 
 [啟動與 Bot 指令](../README.md) · [產品不變量](NORTH_STAR.md) · [開發與測試](../AGENTS.md)
 
-業務模組集中在 `src/`。CLI 和維運入口在 `scripts/`，命令列檔名維持不變。Python 呼叫端直接匯入領域模組，例如 `from src.solver.analyze_hand import analyze_hand_full`。執行回歸測試見 [測試分層與案例索引](../tests/regression/README.md)。
+業務模組集中在 `src/`。CLI 和維運入口在 `scripts/`，OCR 離線評估使用 `scripts/ocr_benchmark.py --local`。Python 呼叫端直接匯入領域模組，例如 `from src.solver.analyze_hand import analyze_hand_full`。執行回歸測試見 [測試分層與案例索引](../tests/regression/README.md)。
 
 ## 賽後單手分析
 
@@ -11,9 +11,9 @@
 | Telegram 指令、訊息與按鈕 | `src/telegram_bot/bot.py` 註冊處理器，同目錄的 `delivery`、`uploads`、`live`、`queue`、`drills` 分工處理 |
 | 文字與圖片解析、OCR 低信心回退 | `src/hands/parsing.py`、`src/ocr/image_reader.py`、`src/ocr/image_rules.py` 與 `openai_parse_provider.py` |
 | OCR 牌局重建 | `src/ocr/n8_parser.py` 組裝牌局，`panel_entries` 對應座位，`n8_actions` 重播動作，`n8_investments` 計算投入，`effbb` 估計有效籌碼 |
-| 對話與工具 | `src/poker_session.py` 管理上下文，`src/solver/queries.py`、`src/solver/icm_range.py`、`src/coach/data_tools.py` 執行查詢 |
+| 對話與工具 | `src/poker_session.py` 管理上下文，`src/coach/session_tools.py` 分派工具，`src/solver/queries.py`、`src/solver/icm_range.py`、`src/coach/data_tools.py` 執行查詢 |
 | GGPoker 手牌歷史批次評分 | `src/hands/hh_parser.py`、`src/hands/hh_deviation_check.py`、`src/hands/hh_deviation_report.py` |
-| 下注規則重播、多街求解與格式化 | `src/solver/analyze_hand.py` 串接 `src/hands/` 的 `input`、`betting`、`depth`、`multiway`、`report` |
+| 下注規則重播、多街求解與格式化 | `src/solver/analyze_hand.py` 協調單街重播（`street`）和缺解重試（`recovery`），串接 `src/hands/` 的 `input`、`betting`、`depth`、`multiway`、`report` |
 | 初次復盤與追問共用的提示、四花色顯示與 MCP 工具 | `src/coach/prompts.py`、`src/hands/card_display.py`、`src/coach/mcp.py` |
 | 首次教練回覆、事實檢查與失敗時的固定教學卡 | `src/coach/teaching.py` 組合 `decisions`、`ranges`、`responses`，由 `audit` 稽核 |
 | 追問的證據規劃、工具次數上限、回答驗證與修正 | `src/coach/runtime.py`、`src/coach/evidence.py` |
@@ -34,9 +34,12 @@ Live 與自由文字明示至少兩個不同的開局籌碼時，自動選 Singl
 1. [Chrome Extension](../chrome-extension/README.md) 用可撤銷的裝置憑證呼叫 `gtow-sync`。`/token` 同步到 `users.gto_*`，`/ingest`、Telegram 與每日排程共用 `gtow_ingest_requests`。憑證更新規則見 [AGENTS.md](../AGENTS.md)，owner CLI 入口是 `src/gtow/owner_token.py`。
 2. `src/main.py` 以台北時間每日 05:00 排入增量攝取，每 5 秒由 `src/ledger/ingest_runner.py` 輪詢。`src/ledger/ingest.py` 保存原始資料，`src/ledger/distill.py` 產出決策，`backfill_spots.py` 回填分類，重評決賽桌 ICM，`src/ledger/sessions.py` 重建場次。驗證不符時依 24 小時重掃限制決定是否全量補齊。
 3. `src/ledger/session_review.py` 與 `src/ledger/spot_leaderboard.py` 從線上決策產生復盤與排名。`played_depth_bb` 記牌桌深度，`solver_depth_bb` 記實際評分深度。[核對評分差異](analysis-fidelity-runbook.md)。
-4. `src/live/shorthand.py` 與 `src/live/parser.py` 解析線下速記，`src/live/flow.py` 評分，`src/live/report.py` 產生報告，僅供線下復盤和練習。`src/training/queue_sources.py` 批次配對決策與去重，`src/training/queue_solver.py` 選取訓練節點與深度，`src/training/queue_feed.py` 合併練習項目，`src/ledger/scorecard.py`、`src/training/plan_scheduler.py` 管理週日 21:00 課表與完成狀態。`src/training/trainer_url.py` 建立連結，`src/training/drill_service.py` 建立或重用練習並讀回成績。[驗收訓練迴圈](phase1-loop-runbook.md)。
+4. `src/live/shorthand.py` 與 `src/live/parser.py` 解析線下速記，`src/live/replay.py` 重播動作，`src/live/grading.py` 評分，`src/live/decisions.py` 組裝決策資料，`src/live/report.py` 產生報告，僅供線下復盤和練習。`src/training/queue_sources.py` 批次配對決策與去重，`src/training/queue_solver.py` 選取訓練節點與深度，`src/training/queue_feed.py` 合併練習項目，`src/training/queue_audit.py` 驗證與修復，`src/ledger/scorecard.py`、`src/training/plan_scheduler.py` 管理週日 21:00 課表與完成狀態。`src/training/trainer_url.py` 建立連結，`src/training/drill_service.py` 建立或重用練習並讀回成績。[驗收訓練迴圈](phase1-loop-runbook.md)。
 
 ## 配置與部署
+
+- EasyOCR 模型使用 Compose 的 `easyocr-models` volume，首次啟動需下載。重建容器時保留該 volume。
+- DB 快照先讀 Git 的固定 solver 節點。缺少的回應存放在 `${XDG_CACHE_HOME:-~/.cache}/ai-poker-wizard/snapshots`，與線上快取隔離。跨機器比對請使用同一份快取，重新求解可能造成組合數或頻率變化。
 
 - [.env.example](../.env.example) 列出可覆寫的模型與工具上限。範例的 `OPENAI_COACH_MODEL` 會覆寫程式預設，未設定時的預期值見 [模型設定測試](../tests/regression/test_coach_model_defaults.py)。
 - 配對、攝取與訓練需要 `SUPABASE_CONN`。裝置同步的 `GTOW_SYNC_PEPPER` 須與 Edge Function 相同且至少 32 字元。`OWNER_CHAT_ID` 可指定帳本使用者。

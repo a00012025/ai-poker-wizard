@@ -1,41 +1,11 @@
 import pytest
+
+from src.hands import hh_deviation_check as checker
+from src.live.grading import find_ghost, hero_folded_postflop
 from src.live.parser import LiveReplayError, parse_block, replay_live_action_tokens
 from src.live.report import render_session_page
 
-from .examples import _mk_result, _tokenizer
-
-
-def test_live_token_replay_assigns_continuation_actors_without_position_shift():
-    """The model supplies lexical facts only; deterministic replay owns seats.
-
-    Regression for Hand 2: CO folds after SB's 3bet, then BTN calls.  Omitting
-    BB's implicit fold must not shift CO's fold or BTN's continuation call.
-    """
-
-    block = ("Eff 35bb Co raise hero btn call 7s8s sb raise 7bb co fold hero call\n"
-             "Ac5c6d b4 call\n"
-             "4s x b8 fold")
-    tokens = {
-        "effective_bb": 35, "hero_position": "BTN", "hero_hand": "7s8s",
-        "preflop_actions": [
-            {"actor": "CO", "action": "raise"},
-            {"actor": "HERO", "action": "call"},
-            {"actor": "SB", "action": "raise", "size_bb": 7},
-            {"actor": "CO", "action": "fold"},
-            {"actor": "HERO", "action": "call"},
-        ],
-        "streets": [
-            {"board_text": "Ac5c6d", "actions": [
-                {"action": "bet", "size_bb": 4}, {"action": "call"}]},
-            {"board_text": "4s", "actions": [
-                {"action": "check"}, {"action": "bet", "size_bb": 8},
-                {"action": "fold"}]},
-        ],
-    }
-    hand = replay_live_action_tokens(block, tokens)
-    assert hand["preflop_actions"] == "F-F-F-F-R2-C-R7-F-F-C"
-    assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == [("SB", "R4"), ("BTN", "C")]
-    assert [(a["position"], a["action"]) for a in hand["streets"][1]["actions"]] == [("SB", "X"), ("BTN", "R8"), ("SB", "F")]
+from .examples import _mk_hand, _mk_result, _tokenizer, lexical_hand, move
 
 
 def test_live_token_replay_locks_named_preflop_size_to_raw_literal():
@@ -48,29 +18,16 @@ def test_live_token_replay_locks_named_preflop_size_to_raw_literal():
         "6h b15 call\n"
         "6c all in 28bb call"
     )
-    tokens = {
-        "effective_bb": 55, "hero_position": "BB", "hero_hand": "Ad3s",
-        "preflop_actions": [
-            {"actor": "UTG", "action": "raise", "source": "UTG raise"},
-            {"actor": "HJ", "action": "call", "source": "hj call"},
-            {"actor": "BTN", "action": "call", "source": "btn call"},
-            {"actor": "SB", "action": "call", "source": "sb call"},
-            {"actor": "HERO", "action": "raise",
-             "source": "Hero bb Ad3s r10"},
-            {"action": "fold", "source": "fold"},
-            {"action": "call", "source": "call"},
-            {"action": "fold", "source": "fold"},
-            {"action": "fold", "source": "fold"},
-        ],
-        "streets": [
-            {"board_text": "Ks9s2c", "actions": [
-                {"action": "bet", "size_bb": 5}, {"action": "call"}]},
-            {"board_text": "6h", "actions": [
-                {"action": "bet", "size_bb": 15}, {"action": "call"}]},
-            {"board_text": "6c", "actions": [
-                {"action": "all_in", "size_bb": 28}, {"action": "call"}]},
-        ],
-    }
+    tokens = lexical_hand(
+        55, 'BB', 'Ad3s',
+        [move('raise', 'UTG', source='UTG raise'), move('call', 'HJ', source='hj call'),
+         move('call', 'BTN', source='btn call'), move('call', 'SB', source='sb call'),
+         move('raise', 'HERO', source='Hero bb Ad3s r10'), move('fold', source='fold'),
+         move('call', source='call'), move('fold', source='fold'), move('fold', source='fold')],
+        ('Ks9s2c', [move('bet', size_bb=5), move('call')]),
+        ('6h', [move('bet', size_bb=15), move('call')]),
+        ('6c', [move('all_in', size_bb=28), move('call')]),
+    )
     hand = replay_live_action_tokens(block, tokens)
     assert hand["preflop_actions"] == "R2-F-F-C-F-C-C-R10-F-C-F-F"
     assert hand["_parse_flags"] == []
@@ -78,38 +35,26 @@ def test_live_token_replay_locks_named_preflop_size_to_raw_literal():
 
 
 @pytest.mark.integration
-def test_live_preflop_grades_multi_caller_squeeze_with_one_caller_approximation():
+def test_live_preflop_grades_multi_caller_squeeze_with_one_caller_approximation(monkeypatch):
     """GTOW lacks the exact 3-cold-caller node but supports one caller."""
-    from src.hands import hh_deviation_check as checker
-
     calls = []
-    originals = (
-        checker.get_spot_solution, checker._normalize_preflop_action,
-        checker._get_preflop_hand_freqs, checker._get_action_evs_preflop,
-        checker._get_hand_ev, checker._get_action_label,
-    )
-    checker.get_spot_solution = lambda **kw: (
+    monkeypatch.setattr(checker, "get_spot_solution", lambda **kw: (
         calls.append(kw["preflop_actions"])
         or ({"action_solutions": []}
             if kw["preflop_actions"] == "R2.3-F-F-C-F-F-F" else None)
-    )
-    checker._normalize_preflop_action = lambda code, *_args, **_kw: {
-        "R2": "R2.3", "R10": "R10.9"}.get(code, code)
-    checker._get_preflop_hand_freqs = lambda *_args: {"F": 1.0, "R10.9": 0.0}
-    checker._get_action_evs_preflop = lambda *_args: {"F": 0.0, "R10.9": -0.638}
-    checker._get_hand_ev = lambda *_args, **_kw: 0.0
-    checker._get_action_label = lambda _solutions, code: code
-    try:
-        dev = checker.check_hand({
-            "players_at_table": 8, "num_players": 8,
-            "effective_bb": 55, "hero_position": "BB", "hero_hand": "Ad3s",
-            "preflop_actions": "R2-F-F-C-F-C-C-R10-F-C-F-F",
-            "streets": [],
-        }, emit_ungraded=True)[0]
-    finally:
-        (checker.get_spot_solution, checker._normalize_preflop_action,
-         checker._get_preflop_hand_freqs, checker._get_action_evs_preflop,
-         checker._get_hand_ev, checker._get_action_label) = originals
+    ))
+    monkeypatch.setattr(checker, "_normalize_preflop_action", lambda code, *_args, **_kw: {
+        "R2": "R2.3", "R10": "R10.9"}.get(code, code))
+    monkeypatch.setattr(checker, "_get_preflop_hand_freqs", lambda *_args: {"F": 1.0, "R10.9": 0.0})
+    monkeypatch.setattr(checker, "_get_action_evs_preflop", lambda *_args: {"F": 0.0, "R10.9": -0.638})
+    monkeypatch.setattr(checker, "_get_hand_ev", lambda *_args, **_kw: 0.0)
+    monkeypatch.setattr(checker, "_get_action_label", lambda _solutions, code: code)
+    dev = checker.check_hand({
+        "players_at_table": 8, "num_players": 8,
+        "effective_bb": 55, "hero_position": "BB", "hero_hand": "Ad3s",
+        "preflop_actions": "R2-F-F-C-F-C-C-R10-F-C-F-F",
+        "streets": [],
+    }, emit_ungraded=True)[0]
 
     assert calls[:2] == ["R2.3-F-F-C-F-C-C", "R2.3-F-F-C-F-F-F"]
     assert dev["hero_action"] == "R10.9"
@@ -118,9 +63,6 @@ def test_live_preflop_grades_multi_caller_squeeze_with_one_caller_approximation(
 
 
 def test_live_report_labels_one_caller_preflop_approximation():
-
-    from .examples import _mk_hand
-
     result = _mk_result(1)
     hand = _mk_hand(1, sev="❌")
     hand["decisions"][0].update(street="preflop", ev_loss=0.638, one_caller_approx=True,
@@ -135,73 +77,47 @@ def test_live_token_replay_keeps_explicit_lj_fold_and_hj_call():
 
     block = ("Eff 40bb Lj raise hj call hero co raise 7bb jj Lj fold hj call\n"
              "752r x b10 fold")
-    tokens = {
-        "effective_bb": 40, "hero_position": "CO", "hero_hand": "JJ",
-        "preflop_actions": [
-            {"actor": "LJ", "action": "raise"},
-            {"actor": "HJ", "action": "call"},
-            {"actor": "HERO", "action": "raise", "size_bb": 7},
-            {"actor": "LJ", "action": "fold"},
-            {"actor": "HJ", "action": "call"},
-        ],
-        "streets": [{"board_text": "752r", "actions": [
-            {"action": "check"}, {"action": "bet", "size_bb": 10},
-            {"action": "fold"}]}],
-    }
+    tokens = lexical_hand(
+        40, 'CO', 'JJ',
+        [move('raise', 'LJ'), move('call', 'HJ'), move('raise', 'HERO', size_bb=7),
+         move('fold', 'LJ'), move('call', 'HJ')],
+        ('752r', [move('check'), move('bet', size_bb=10), move('fold')]),
+    )
     hand = replay_live_action_tokens(block, tokens)
     assert hand["preflop_actions"] == "F-F-R2-C-R7-F-F-F-F-C"
     assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == [("HJ", "X"), ("CO", "R10"), ("HJ", "F")]
 
 
 def test_live_token_replay_btn_shove_bb_call_is_not_unopened():
-
-    tokens = {
-        "effective_bb": 7, "hero_position": "BB", "hero_hand": "Q9o",
-        "preflop_actions": [
-            {"actor": "BTN", "action": "all_in", "size_bb": 7},
-            {"actor": "HERO", "action": "call"},
-        ],
-        "streets": [],
-    }
+    tokens = lexical_hand(
+        7, 'BB', 'Q9o',
+        [move('all_in', 'BTN', size_bb=7), move('call', 'HERO')],
+    )
     hand = replay_live_action_tokens("Btn all in 7bb hero bb call Q9o", tokens)
     assert hand["preflop_actions"] == "F-F-F-F-F-AI7-F-C"
 
 
 def test_live_token_replay_expands_check_around_over_live_players():
-
     block = ("Eff 14bb Hero hj raise AQo sb call bb call\n"
              "K82r x around\n"
              "7 sb bet 3bb fold fold")
-    tokens = {
-        "effective_bb": 14, "hero_position": "HJ", "hero_hand": "AQo",
-        "preflop_actions": [
-            {"actor": "HERO", "action": "raise"},
-            {"actor": "SB", "action": "call"},
-            {"actor": "BB", "action": "call"},
-        ],
-        "streets": [
-            {"board_text": "K82r", "actions": [{"action": "check_around"}]},
-            {"board_text": "7", "actions": [
-                {"actor": "SB", "action": "bet", "size_bb": 3},
-                {"action": "fold"}, {"action": "fold"}]},
-        ],
-    }
+    tokens = lexical_hand(
+        14, 'HJ', 'AQo',
+        [move('raise', 'HERO'), move('call', 'SB'), move('call', 'BB')],
+        ('K82r', [move('check_around')]),
+        ('7', [move('bet', 'SB', size_bb=3), move('fold'), move('fold')]),
+    )
     hand = replay_live_action_tokens(block, tokens)
     assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == [("SB", "X"), ("BB", "X"), ("HJ", "X")]
     assert [(a["position"], a["action"]) for a in hand["streets"][1]["actions"]] == [("SB", "R3"), ("BB", "F"), ("HJ", "F")]
 
 
 def test_live_token_replay_preserves_limp():
-
-    limp = {
-        "effective_bb": 50, "hero_position": "SB", "hero_hand": "76o",
-        "preflop_actions": [
-            {"actor": "HERO", "action": "limp"},
-            {"actor": "BB", "action": "check"},
-        ],
-        "streets": [{"board_text": "Q72r", "actions": [
-            {"action": "check"}, {"action": "check"}]}],
-    }
+    limp = lexical_hand(
+        50, 'SB', '76o',
+        [move('limp', 'HERO'), move('check', 'BB')],
+        ('Q72r', [move('check'), move('check')]),
+    )
     hand = replay_live_action_tokens(
         "Eff 50bb Hero sb call 76o bb x\nQ72r x x", limp)
     assert hand["preflop_actions"] == "F-F-F-F-F-F-C-X"
@@ -215,27 +131,14 @@ def test_raw_fraction_prevents_confusing_quarter_pot_with_quarter_bb(size):
     block = ("Eff 100bb co raise btn call hero sb 3b Ah6h co fold btn call\n"
              "Kc2cJs hero b 1/4 btn call\n"
              "7d hero b 50% btn fold")
-    tokens = {
-        "effective_bb": 100, "hero_position": "SB", "hero_hand": "Ah6h",
-        "preflop_actions": [
-            {"actor": "CO", "action": "raise"},
-            {"actor": "BTN", "action": "call"},
-            {"actor": "HERO", "action": "raise", "size_bb": 10},
-            {"actor": "CO", "action": "fold"},
-            {"actor": "BTN", "action": "call"},
-        ],
-        "streets": [
-            {"board_text": "Kc2cJs", "actions": [
-                {"actor": "HERO", "action": "bet", **size},
-                {"actor": "BTN", "action": "call", "source": "btn call"},
-            ]},
-            {"board_text": "7d", "actions": [
-                {"actor": "HERO", "action": "bet", "pot_fraction": 50,
-                 "source": "hero b 50%"},
-                {"actor": "BTN", "action": "fold", "source": "btn fold"},
-            ]},
-        ],
-    }
+    tokens = lexical_hand(
+        100, 'SB', 'Ah6h',
+        [move('raise', 'CO'), move('call', 'BTN'), move('raise', 'HERO', size_bb=10),
+         move('fold', 'CO'), move('call', 'BTN')],
+        ('Kc2cJs', [move('bet', 'HERO', **size), move('call', 'BTN', source='btn call')]),
+        ('7d', [move('bet', 'HERO', pot_fraction=50, source='hero b 50%'),
+                move('fold', 'BTN', source='btn fold')]),
+    )
     hand = replay_live_action_tokens(block, tokens)
     flop = hand["streets"][0]["actions"]
     turn = hand["streets"][1]["actions"]
@@ -256,29 +159,17 @@ def test_live_token_replay_preserves_fraction_when_bb_size_is_unresolved():
         "Kc2cJs hero bet 1/4 btn call\n"
         "7d hero x btn bet 50% hero fold"
     )
-    tokens = {
-        "effective_bb": 100, "hero_position": "SB", "hero_hand": "Ah6h",
-        "preflop_actions": [
-            {"actor": "CO", "action": "raise", "source": "co raise"},
-            {"actor": "BTN", "action": "call", "source": "btn call"},
-            {"actor": "HERO", "action": "raise", "source": "hero sb 3b"},
-            {"actor": "CO", "action": "fold", "source": "co fold"},
-            {"actor": "BTN", "action": "call", "source": "btn call"},
-        ],
-        "streets": [
-            {"board_text": "Kc2cJs", "actions": [
-                {"actor": "HERO", "action": "bet",
-                 "source": "hero bet 1/4"},
-                {"actor": "BTN", "action": "call", "source": "btn call"},
-            ]},
-            {"board_text": "7d", "actions": [
-                {"actor": "HERO", "action": "check", "source": "hero x"},
-                {"actor": "BTN", "action": "bet",
-                 "source": "btn bet 50%"},
-                {"actor": "HERO", "action": "fold", "source": "hero fold"},
-            ]},
-        ],
-    }
+    tokens = lexical_hand(
+        100, 'SB', 'Ah6h',
+        [move('raise', 'CO', source='co raise'), move('call', 'BTN', source='btn call'),
+         move('raise', 'HERO', source='hero sb 3b'), move('fold', 'CO', source='co fold'),
+         move('call', 'BTN', source='btn call')],
+        ('Kc2cJs', [move('bet', 'HERO', source='hero bet 1/4'),
+                    move('call', 'BTN', source='btn call')]),
+        ('7d', [move('check', 'HERO', source='hero x'),
+                move('bet', 'BTN', source='btn bet 50%'),
+                move('fold', 'HERO', source='hero fold')]),
+    )
     hand = replay_live_action_tokens(block, tokens)
     flop_bet = hand["streets"][0]["actions"][0]
     turn_bet = hand["streets"][1]["actions"][1]
@@ -298,18 +189,14 @@ def test_live_parse_block_recovers_percent_size_from_action_source():
 
     for shorthand, expected in (
             ("B1/4", 1.125), ("B25%", 1.125), ("bet 50%", 2.25)):
-        client = _tokenizer({
-            "effective_bb": 30, "hero_position": "BB", "hero_hand": "AJo",
-            "preflop_actions": [
-                {"actor": "BTN", "action": "raise", "source": "btn raise"},
-                {"actor": "HERO", "action": "call", "source": "hero bb call"},
-            ],
-            "streets": [{"board_text": "K72r", "actions": [
-                {"actor": "HERO", "action": "check", "source": "hero x"},
-                {"actor": "BTN", "action": "bet", "source": f"btn {shorthand}"},
-                {"actor": "HERO", "action": "fold", "source": "hero fold"},
-            ]}],
-        })
+        client = _tokenizer(lexical_hand(
+            30, 'BB', 'AJo',
+            [move('raise', 'BTN', source='btn raise'),
+             move('call', 'HERO', source='hero bb call')],
+            ('K72r', [move('check', 'HERO', source='hero x'),
+                      move('bet', 'BTN', source=f'btn {shorthand}'),
+                      move('fold', 'HERO', source='hero fold')]),
+        ))
         hand = parse_block(
             "Eff 30bb btn raise hero bb call AJo\n"
             f"K72r hero x btn {shorthand} hero fold",
@@ -322,25 +209,19 @@ def test_live_parse_block_recovers_percent_size_from_action_source():
 
 
 def test_live_token_replay_refuses_missing_metadata_and_actor_conflicts():
-
-    missing = {
-        "effective_bb": None, "hero_position": "BB", "hero_hand": "Q9o",
-        "preflop_actions": [{"actor": "BTN", "action": "raise"},
-                            {"actor": "HERO", "action": "call"}],
-        "streets": [],
-    }
+    missing = lexical_hand(
+        None, 'BB', 'Q9o',
+        [move('raise', 'BTN'), move('call', 'HERO')],
+    )
     with pytest.raises(LiveReplayError, match="effective_bb"):
         replay_live_action_tokens("Btn raise hero bb call Q9o", missing)
 
-    conflict = {
-        "effective_bb": 50, "hero_position": "LJ", "hero_hand": "44",
-        "preflop_actions": [{"actor": "HERO", "action": "raise"},
-                            {"actor": "BB", "action": "call"}],
-        "streets": [{"board_text": "4hQh2c", "actions": [
-            {"action": "bet", "size_bb": 2.5},
-            {"actor": "BB", "action": "raise", "size_bb": 8},
-            {"actor": "HERO", "action": "call"}]}],
-    }
+    conflict = lexical_hand(
+        50, 'LJ', '44',
+        [move('raise', 'HERO'), move('call', 'BB')],
+        ('4hQh2c', [move('bet', size_bb=2.5), move('raise', 'BB', size_bb=8),
+                    move('call', 'HERO')]),
+    )
     with pytest.raises(LiveReplayError, match="expected"):
         replay_live_action_tokens(
             "Hero 50bb Lj open 44 bb call\n"
@@ -348,29 +229,19 @@ def test_live_token_replay_refuses_missing_metadata_and_actor_conflicts():
 
 
 def test_live_token_replay_completes_forced_hu_call_before_flop():
-
     raw = (
         "Eff 20bb Sb call hero bb r2.5 32o\n"
         "3d8d6h x x\n"
         "3s b4.5 call\n"
         "5s b6 all in fold"
     )
-    tokenized = {
-        "effective_bb": 20, "hero_position": "BB", "hero_hand": "32o",
-        "preflop_actions": [
-            {"actor": "SB", "action": "call"},
-            {"actor": "HERO", "action": "raise", "size_bb": 2.5},
-        ],
-        "streets": [
-            {"board_text": "3d8d6h", "actions": [
-                {"action": "check"}, {"action": "check"}]},
-            {"board_text": "3s", "actions": [
-                {"action": "bet", "size_bb": 4.5}, {"action": "call"}]},
-            {"board_text": "5s", "actions": [
-                {"action": "bet", "size_bb": 6},
-                {"action": "all_in"}, {"action": "fold"}]},
-        ],
-    }
+    tokenized = lexical_hand(
+        20, 'BB', '32o',
+        [move('call', 'SB'), move('raise', 'HERO', size_bb=2.5)],
+        ('3d8d6h', [move('check'), move('check')]),
+        ('3s', [move('bet', size_bb=4.5), move('call')]),
+        ('5s', [move('bet', size_bb=6), move('all_in'), move('fold')]),
+    )
 
     hand = replay_live_action_tokens(raw, tokenized)
     assert hand["preflop_actions"] == "F-F-F-F-F-F-C-R2.5-C"
@@ -383,7 +254,6 @@ def test_live_token_replay_completes_forced_hu_call_before_flop():
 
 
 def test_live_token_replay_drops_only_uniquely_embedded_extra_flop():
-
     raw = (
         "Eff 70bb +1 raise sb call hero bb call Kh7h\n\n"
         "Jh5h7d x x b1.5 call r7 call foldJh6h3s "
@@ -391,34 +261,17 @@ def test_live_token_replay_drops_only_uniquely_embedded_extra_flop():
         "6h pot 23bb, b8 call\n\n"
         "Tc pot 39bb, All in call\n\nWins JJ"
     )
-    tokenized = {
-        "effective_bb": 70, "hero_position": "BB", "hero_hand": "Kh7h",
-        "preflop_actions": [
-            {"actor": "UTG+1", "action": "raise", "source": "+1 raise"},
-            {"actor": "SB", "action": "call", "source": "sb call"},
-            {"actor": "HERO", "action": "call", "source": "hero bb call"},
-        ],
-        "streets": [
-            {"board_text": "Jh5h7d", "actions": [
-                {"action": "check"}, {"action": "check"},
-                {"action": "bet", "size_bb": 1.5}, {"action": "call"},
-                {"action": "raise", "size_bb": 7}, {"action": "call"},
-                {"action": "fold"},
-            ]},
-            {"board_text": "Jh6h3s", "actions": [
-                {"action": "check"}, {"action": "check"},
-                {"action": "bet", "size_bb": 2}, {"action": "call"},
-                {"action": "raise", "size_bb": 7}, {"action": "call"},
-                {"action": "fold"},
-            ]},
-            {"board_text": "6h", "actions": [
-                {"action": "bet", "size_bb": 8}, {"action": "call"},
-            ]},
-            {"board_text": "Tc", "actions": [
-                {"action": "all_in"}, {"action": "call"},
-            ]},
-        ],
-    }
+    tokenized = lexical_hand(
+        70, 'BB', 'Kh7h',
+        [move('raise', 'UTG+1', source='+1 raise'), move('call', 'SB', source='sb call'),
+         move('call', 'HERO', source='hero bb call')],
+        ('Jh5h7d', [move('check'), move('check'), move('bet', size_bb=1.5), move('call'),
+                    move('raise', size_bb=7), move('call'), move('fold')]),
+        ('Jh6h3s', [move('check'), move('check'), move('bet', size_bb=2), move('call'),
+                    move('raise', size_bb=7), move('call'), move('fold')]),
+        ('6h', [move('bet', size_bb=8), move('call')]),
+        ('Tc', [move('all_in'), move('call')]),
+    )
 
     hand = replay_live_action_tokens(raw, tokenized)
     assert [street.get("board") or street.get("card")
@@ -427,24 +280,15 @@ def test_live_token_replay_drops_only_uniquely_embedded_extra_flop():
 
 
 def test_live_partial_multiway_street_is_valid_once_hero_folds():
-    from src.live.flow import find_ghost, hero_folded_postflop
-
     raw = (
         "Eff 70bb UTG raise hero +1 call Ah9h btn call\n\n"
         "KdQd3c b3 fold"
     )
-    tokenized = {
-        "effective_bb": 70, "hero_position": "UTG+1", "hero_hand": "Ah9h",
-        "preflop_actions": [
-            {"actor": "UTG", "action": "raise"},
-            {"actor": "HERO", "action": "call"},
-            {"actor": "BTN", "action": "call"},
-        ],
-        "streets": [{"board_text": "KdQd3c", "actions": [
-            {"action": "bet", "size_bb": 3},
-            {"action": "fold"},
-        ]}],
-    }
+    tokenized = lexical_hand(
+        70, 'UTG+1', 'Ah9h',
+        [move('raise', 'UTG'), move('call', 'HERO'), move('call', 'BTN')],
+        ('KdQd3c', [move('bet', size_bb=3), move('fold')]),
+    )
 
     hand = replay_live_action_tokens(raw, tokenized)
     assert hand["streets"][0]["actions"] == [
@@ -456,15 +300,18 @@ def test_live_partial_multiway_street_is_valid_once_hero_folds():
 
 
 def test_live_token_replay_missing_postflop_size_is_flagged_not_invented():
-
-    tokens = {
-        "effective_bb": 30, "hero_position": "BB", "hero_hand": "AJo",
-        "preflop_actions": [{"actor": "BTN", "action": "raise"},
-                            {"actor": "HERO", "action": "call"}],
-        "streets": [{"board_text": "K72r", "actions": [
-            {"action": "check"}, {"action": "bet"}, {"action": "fold"}]}],
-    }
+    tokens = lexical_hand(
+        30, 'BB', 'AJo',
+        [move('raise', 'BTN'), move('call', 'HERO')],
+        ('K72r', [move('check'), move('bet'), move('fold')]),
+    )
     hand = replay_live_action_tokens(
         "Eff 30bb btn raise hero bb call AJo\nK72r x bet fold", tokens)
     assert hand["streets"][0]["actions"][1]["action"] == "R"
     assert any("size_missing" in flag for flag in hand["_parse_flags"])
+
+
+def test_missing_call_before_flop_ignores_unmentioned_blinds():
+    hand = parse_block("Eff 25bb CO r2 hero BTN r7 AQo\nKd9c2s x x")
+    assert hand["preflop_actions"] == "F-F-F-F-R2-R7-F-F-C"
+    assert not hand.get("_pending_actors")

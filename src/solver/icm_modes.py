@@ -5,6 +5,7 @@ ICM gametype and stack configuration for a given tournament scenario.
 """
 import json
 import math
+import re
 from pathlib import Path
 
 from src.gtow.api import _get_with_retry, API_BASE
@@ -85,159 +86,62 @@ def find_gametype(
     phase: str | None = None,
     players_remaining_percent: float | int | None = None,
 ) -> str:
-    """Find the best matching ICM gametype.
-
-    Args:
-        players_at_table: Players at table (2-9), determines FT/T2/T3 modes
-        pko: True for PKO (progressive knockout) tournaments
-        tournament_size: 1000 or 200
-        players_remaining: Approximate players remaining (optional if phase given)
-        phase: Direct phase name override (START, PCT75, BUBBLE, FT, etc.)
-        players_remaining_percent: Percent of the tournament field remaining.
-
-    Returns:
-        Gametype string like 'MTTGeneral_ICM8m1000PTPCT25'
-    """
-    if players_remaining_percent is not None:
-        players_remaining_percent = _validate_remaining_percent(players_remaining_percent)
-
-    modes = _load_game_modes()
-    pko_str = "PKO" if pko else ""
-
-    # Filter to relevant ICM modes (MTTGeneral only, skip Test/SimpleTest)
+    """Prefer matching field sizes, falling back across sizes only for known phases or counts."""
+    percent = players_remaining_percent
+    if percent is not None:
+        percent = _validate_remaining_percent(percent)
     candidates = []
-    for mode in modes:
+    for mode in _load_game_modes():
         name = mode["name"]
-        if not name.startswith("MTTGeneral_ICM"):
+        prefix = "MTTGeneral_ICMPKO" if pko else "MTTGeneral_ICM"
+        if not name.startswith(prefix) or ("PKO" in name) != pko:
             continue
-        if f"ICM{pko_str}" not in name:
+        if mode.get("players") != players_at_table:
             continue
-        if pko and "PKO" not in name:
-            continue
-        if not pko and "PKO" in name:
-            continue
+        if any(not gm.get("info", {}).get("hidden") for gm in mode["game_modes"]):
+            candidates.append({**mode.get("info", {}), "name": name})
 
-        info = mode.get("info", {})
-        mp = mode.get("players", 0)
+    def same_size(modes):
+        return [m for m in modes if m.get("tournament_players") == tournament_size]
 
-        # Must have visible configs
-        visible = sum(
-            1 for gm in mode["game_modes"]
-            if not gm.get("info", {}).get("hidden", False)
-        )
-        if visible == 0:
-            continue
+    fallback = "MTTGeneral"
+    key = re.sub(r"[ _-]", "", (phase or "").strip().upper())
+    finals = {"FT": "FT", "FINALTABLE": "FT", "FT2": "T2", "FT3": "T3", "T2": "T2", "T3": "T3"}
+    if key in finals:
+        matches = [m for m in candidates if m.get("tournament_phase") == finals[key]]
+        return (same_size(matches) or matches)[0]["name"] if matches else fallback
 
-        candidates.append({
-            "name": name,
-            "players": mp,
-            "remaining": info.get("players_remaining", 0),
-            "phase": info.get("tournament_phase", ""),
-            "tournament_players": info.get("tournament_players", 0),
-        })
-
-    if not candidates:
-        return "MTTGeneral"  # fallback to chip EV
-
-    phase_upper = (phase.strip().upper().replace(" ", "").replace("_", "").replace("-", "")
-                   if phase else "")
-    explicit_phase_map = {
-        "FT": "FT", "FINALTABLE": "FT",
-        "FT2": "T2", "FT3": "T3",
-        "T2": "T2", "T3": "T3",
-    }
-
-    # Final-table phases are different solution families; keep them explicit.
-    if phase_upper in explicit_phase_map:
-        target_phase = explicit_phase_map[phase_upper]
-        phase_matches = [
-            c for c in candidates
-            if c["phase"] == target_phase
-            and c["players"] == players_at_table
-            and c["tournament_players"] == tournament_size
+    if percent is None and key:
+        percent = _percent_from_phase(key)
+    if percent is not None:
+        matches = [
+            m for m in candidates if m.get("tournament_phase") not in finals.values()
+            and m.get("players_remaining") and m.get("tournament_players")
         ]
-        if not phase_matches:
-            phase_matches = [
-                c for c in candidates
-                if c["phase"] == target_phase
-                and c["players"] == players_at_table
-            ]
-        return phase_matches[0]["name"] if phase_matches else "MTTGeneral"
+        if not matches:
+            return fallback
+        return min(
+            same_size(matches) or matches,
+            key=lambda m: abs(m["players_remaining"] / m["tournament_players"] * 100 - percent),
+        )["name"]
 
-    if players_remaining_percent is None and phase_upper:
-        players_remaining_percent = _percent_from_phase(phase_upper)
-
-    if players_remaining_percent is not None:
-        percent_matches = [
-            c for c in candidates
-            if c["players"] == players_at_table
-            and c["tournament_players"] == tournament_size
-            and c["phase"] not in {"FT", "T2", "T3"}
-            and c["remaining"]
-            and c["tournament_players"]
-        ]
-        if not percent_matches:
-            percent_matches = [
-                c for c in candidates
-                if c["players"] == players_at_table
-                and c["phase"] not in {"FT", "T2", "T3"}
-                and c["remaining"]
-                and c["tournament_players"]
-            ]
-        if percent_matches:
-            return min(
-                percent_matches,
-                key=lambda c: abs(c["remaining"] / c["tournament_players"] * 100 - players_remaining_percent),
-            )["name"]
-        return "MTTGeneral"
-
-    # Phase-based matching for non-percent legacy names.
-    if phase_upper:
-        target_phase = phase_upper
-        phase_matches = [
-            c for c in candidates
-            if c["phase"] == target_phase
-            and c["players"] == players_at_table
-            and c["tournament_players"] == tournament_size
-        ]
-        if phase_matches:
-            return phase_matches[0]["name"]
+    matches = same_size(candidates)
+    if key:
+        for mode in matches:
+            if mode.get("tournament_phase") == key:
+                return mode["name"]
         if players_remaining is None:
-            return "MTTGeneral"
-
-    # Remaining-based matching: find the mode with closest players_remaining
-    if players_remaining is not None:
-        # Filter by table size and tournament size
-        size_matches = [
-            c for c in candidates
-            if c["players"] == players_at_table
-            and c["tournament_players"] == tournament_size
-        ]
-        if not size_matches:
-            # Try other tournament size
-            size_matches = [
-                c for c in candidates
-                if c["players"] == players_at_table
-            ]
-        if size_matches:
-            best = min(size_matches, key=lambda c: abs(c["remaining"] - players_remaining))
-            return best["name"]
-
-    # Default: match by table players only
-    table_matches = [
-        c for c in candidates
-        if c["players"] == players_at_table
-        and c["tournament_players"] == tournament_size
-    ]
-    if table_matches:
-        # Default to a middle phase
-        for preferred_phase in ["PCT25", "PCT50", "BUBBLEMID", "FT"]:
-            for c in table_matches:
-                if c["phase"] == preferred_phase:
-                    return c["name"]
-        return table_matches[0]["name"]
-
-    return "MTTGeneral"
+            return fallback
+    if players_remaining is not None and candidates:
+        return min(
+            matches or candidates,
+            key=lambda m: abs(m.get("players_remaining", 0) - players_remaining),
+        )["name"]
+    for preferred in ("PCT25", "PCT50", "BUBBLEMID", "FT"):
+        for mode in matches:
+            if mode.get("tournament_phase") == preferred:
+                return mode["name"]
+    return matches[0]["name"] if matches else fallback
 
 
 BUBBLE_MODES = {f"MTTGeneral_ICM8m1000PTBUBBLE{p}PT" for p in (152, 160, 180)}
@@ -322,30 +226,11 @@ def find_stacks(
         not math.isfinite(target_average_bb) or target_average_bb <= 0
     ):
         raise ValueError("target_average_bb must be finite and positive")
-    modes = _load_game_modes()
-
-    # Find the mode
-    mode = None
-    for m in modes:
-        if m["name"] == gametype:
-            mode = m
-            break
+    mode = next((m for m in _load_game_modes() if m["name"] == gametype), None)
     if not mode and unequal_only:
         raise ValueError("Missing asymmetric stack catalog")
-    if not mode:
-        # Fallback: symmetric stacks at average depth
-        known = [s for s in player_stacks if s is not None and s > 0]
-        avg = sum(known) / len(known) if known else 20.0
-        depth_str = f"{avg:.3f}"
-        stacks_str = "-".join(
-            f"{(s if s is not None and s > 0 else avg) + 0.125:.3f}"
-            for s in player_stacks
-        )
-        return (depth_str, stacks_str, {}) if return_metadata else (depth_str, stacks_str)
-
-    # Get visible configs
     configs = []
-    for gm in mode["game_modes"]:
+    for gm in mode["game_modes"] if mode else ():
         info = gm.get("info", {})
         if info.get("hidden", False):
             continue
@@ -369,7 +254,7 @@ def find_stacks(
     if not configs:
         known = [s for s in player_stacks if s is not None and s > 0]
         avg = sum(known) / len(known) if known else 20.0
-        depth_str = f"{avg + 0.125:.3f}"
+        depth_str = f"{avg + (0.125 if mode else 0):.3f}"
         stacks_str = "-".join(
             f"{(s if s is not None and s > 0 else avg) + 0.125:.3f}"
             for s in player_stacks
@@ -379,94 +264,34 @@ def find_stacks(
     if target_average_bb is not None and not any(s is not None and s > 0 for s in player_stacks):
         configs = [c for c in configs if c["metadata"].get("avg_stack") is not None] or configs
 
-    # --- Identify folded positions from preflop_actions ---
-    # "F-F-F-F-F-RAI" → first 5 positions folded
+    # Only folds before the first active player count as folded seats here.
     folded = set()
-    if preflop_actions:
-        parts = preflop_actions.split("-")
-        for i, p in enumerate(parts):
-            if i >= len(player_stacks):
-                break
-            if p.upper() == "F":
-                folded.add(i)
-            else:
-                break  # first non-fold ends the fold prefix
+    for i, action in enumerate((preflop_actions or "").split("-")[:len(player_stacks)]):
+        if action.upper() != "F":
+            break
+        folded.add(i)
+    empty_seats = empty_seats or set()
+    known = {i: s for i, s in enumerate(player_stacks) if s is not None and s > 0}
+    active_idx = [i for i in known if i not in folded]
+    covered = [(i, j) for i in active_idx for j in active_idx if known[i] > known[j]]
+    shortest_fold = min((known[i] for i in folded - empty_seats if i in known), default=None)
+    shortest_active = min((known[i] for i in active_idx), default=None)
 
-    active_weight = 3.0
-    min_stack_weight = 3.0
+    def _rank_mismatches(stacks):
+        # Ties violate a strict cover relationship.
+        return sum(stacks[i] <= stacks[j] for i, j in covered)
 
-    if empty_seats is None:
-        empty_seats = set()
+    def error(actual, candidate):
+        if not actual or not candidate or candidate <= 0:
+            return 0.
+        return 3. * abs(math.log(actual) - math.log(candidate))
 
-    # The shortest REAL folded stack creates ICM pressure regardless
-    # of which seat it's in.  Match it position-independently against
-    # the shortest non-active stack in the config.
-    folded_min_stack: float | None = None
-    real_folded = [player_stacks[i] for i in folded
-                   if player_stacks[i] is not None
-                   and player_stacks[i] > 0 and i not in empty_seats]
-    if real_folded:
-        folded_min_stack = min(real_folded)
-
-    active_idx = [i for i in range(len(player_stacks))
-                  if i not in folded
-                  and player_stacks[i] is not None
-                  and player_stacks[i] > 0]
-
-    def _rank_mismatches(config_stacks: list[float]) -> int:
-        """Cover relationships are a hard priority, including false ties."""
-        mismatches = 0
-        for ii in range(len(active_idx)):
-            for jj in range(ii + 1, len(active_idx)):
-                ai, aj = active_idx[ii], active_idx[jj]
-                actual_cmp = (player_stacks[ai] > player_stacks[aj]) \
-                    - (player_stacks[ai] < player_stacks[aj])
-                config_cmp = (config_stacks[ai] > config_stacks[aj]) \
-                    - (config_stacks[ai] < config_stacks[aj])
-                if actual_cmp != 0 and actual_cmp != config_cmp:
-                    mismatches += 1
-        return mismatches
-
-    def _icm_distance(config_stacks: list[float]) -> float:
-        n = len(player_stacks)
-
-        # --- ① Log-ratio distance (active positions only) ---
-        log_dist = 0.0
-        for i in range(n):
-            a, c = player_stacks[i], config_stacks[i]
-            if a is None or a <= 0 or c <= 0:
-                continue
-            if i in folded or i in empty_seats:
-                continue  # folded/empty handled by ③ instead
-            log_dist += active_weight * abs(
-                math.log(a) - math.log(c))
-
-        # --- ② Short stack penalties (position-independent) ---
-        # a) Folded shortest stack: match against the smallest
-        #    non-active config stack.  The ICM pressure comes from
-        #    *having* a short stack, not which seat it occupies.
-        short_penalty = 0.0
-        if folded_min_stack is not None:
-            non_active_cfg = [config_stacks[i] for i in range(n)
-                              if i not in active_idx
-                              and config_stacks[i] > 0]
-            if non_active_cfg:
-                cfg_min = min(non_active_cfg)
-                short_penalty = abs(
-                    math.log(folded_min_stack) - math.log(cfg_min))
-
-        # b) Active shortest stack: depth drives push/fold ranges.
-        min_penalty = 0.0
-        if active_idx:
-            min_actual = min(player_stacks[i] for i in active_idx)
-            min_config = min(config_stacks[i] for i in active_idx)
-            if min_actual > 0 and min_config > 0:
-                min_penalty = abs(
-                    math.log(min_actual) - math.log(min_config))
-
-        return (log_dist
-                + min_stack_weight * short_penalty
-                + min_stack_weight * min_penalty)
+    def _icm_distance(stacks):
+        # A short folded stack creates pressure regardless of seat.
+        active_error = sum(error(known[i], stacks[i]) for i in active_idx if i not in empty_seats)
+        folded_min = min((s for i, s in enumerate(stacks) if i not in active_idx and s > 0), default=None)
+        active_min = min((stacks[i] for i in active_idx), default=None)
+        return active_error + error(shortest_fold, folded_min) + error(shortest_active, active_min)
 
     # The legacy fallback prioritizes cover order, then stack and average errors.
     def _average_distance(config: dict) -> float:

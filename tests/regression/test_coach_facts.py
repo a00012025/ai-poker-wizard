@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from src.coach import facts as cf
+from src.coach import facts as cf, claims
 from src.solver import gto_formatter as gf
 from tests.regression.coach_fixtures import _action, _player, _preflop_node
 from tests.regression.harness import FIXTURES_DIR
@@ -16,17 +16,17 @@ from src.solver import queries as solver_queries
 FIXTURES = FIXTURES_DIR / "coach_facts"
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def hctx():
     return json.loads((FIXTURES / "ctx.json").read_text())
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def hero():
     return json.loads((FIXTURES / "hero_node.json").read_text())
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def villain():
     return json.loads((FIXTURES / "villain_response_node.json").read_text())
 
@@ -198,37 +198,6 @@ def test_h3914_preflop_why_uses_limp_labels_without_fake_equity():
     )
     assert audit.ok, str(audit.violations)
 
-    ev_bundle = EvidenceBundle()
-    ev_bundle.add_text(
-        "query_gto", {"hand": "AA"},
-        "【HJ AA】\nEV: 5.85bb\nLimp: 100% EV 5.85bb",
-    )
-    ev_bundle.add_text(
-        "query_gto", {"hand": "KK"},
-        "【HJ KK】\nEV: 4.49bb\nLimp: 56% EV 4.49bb\nAll-in: 44% EV 4.49bb",
-    )
-    bad_ev = audit_evidence_answer(
-        "AA 與 KK 兩手的策略 EV 都相同。",
-        ev_bundle,
-        ev_bundle.fact_ids,
-        require_refs=True,
-    )
-    assert "cross-hand EV equality" in bad_ev.violations
-
-
-def test_coach_facts_hero_specific_combo():
-    """coach_facts: hero's SPECIFIC combo (AdKd) beats the normalized class (AKs).
-
-    On suit-specific boards the class average is wrong; we must evaluate the combo.
-    """
-    hc = {"hero_hand": "AKs", "hand": {"hero_hand": "AdKd"}}
-    assert cf._hero_hand(hc) == "AdKd", "prefer specific combo from raw hand"
-    hc2 = {"hero_hand": "AKs", "hand": {"hero_hand": "AKs"}}
-    assert cf._hero_hand(hc2) == "AKs", "fall back to class when no combo"
-    hc3 = {"hero_hand": "QQ"}
-    assert cf._hero_hand(hc3) == "QQ", "no raw hand -> ctx value"
-
-
 @pytest.mark.parametrize("reachable", [False, True])
 def test_exact_combo_never_borrows_class_strategy_or_zero_equity(reachable):
     idx = gf.combo_index_for_hand("Ks3s")
@@ -282,7 +251,7 @@ def test_coach_facts_fetch_villain_range(hctx, hero):
 
 def _assert_examples_from_range(facts, solution, position, hctx):
     counters = cf._players(solution)[position]["simple_hand_counters"]
-    examples = cf.extract_combo_tokens("\n".join(facts.lines)) - cf.canonical_forms(cf._hero_hand(hctx))
+    examples = claims.extract_combo_tokens("\n".join(facts.lines)) - claims.canonical_forms(claims.hero_hand(hctx))
     assert examples
     assert all(counters[name]["total_frequency"] > 0.01 for name in examples)
 

@@ -3,16 +3,26 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from src.live import flow as live_flow
 import pytest
-from src.live.report import render_session_page, severity
 
-from .examples import _resend_dec_row
+from src.ledger.spot_naming import compact_spot_name
+from src.live import flow as live_flow
+from src.live.flow import select_queue_items, spot_label_zh
+from src.live.report import render_session_page, severity
+from src.training.queue_feed import (
+    _LIVE_EVIDENCE_SQL,
+    _OPEN_DRILL_SQL,
+    enqueue_live_candidates,
+    enqueue_one,
+    live_promotion_decision,
+)
+from src.training.trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS, build_drill_url
+
+from .examples import _mk_hand, _mk_result, _resend_dec_row
 
 
 @pytest.mark.integration
 def test_live_queue_selection_and_report(monkeypatch):
-    from src.live.flow import select_queue_items
     assert [severity(loss) for loss in (None, 0.05, 0.1, 0.3)] == ["❓", "✅", "⚠️", "❌"]
     base = {"spot_category": "turn", "hero_cat": "BB", "villain_cat": "EP",
             "ip_oop": "OOP", "position": "BB", "eff_stack": "medium",
@@ -38,7 +48,6 @@ def test_live_queue_selection_and_report(monkeypatch):
     assert items[0]["drill_url"] and "fh_hero=BB" in items[0]["drill_url"]
     assert items[0]["label"]
     assert "翻牌 x-x" in items[0]["label"]
-    from .examples import _mk_hand, _mk_result
     result = _mk_result(2)
     result["queue"] = items
     result["hands"][0] = _mk_hand(1, sev="⚠️")
@@ -50,8 +59,6 @@ def test_live_queue_selection_and_report(monkeypatch):
 
 
 def test_live_queue_promotion_filters_one_off_noise_and_reopens_only_on_recurrence():
-    from src.training.queue_feed import live_promotion_decision
-
     assert live_promotion_decision(True, 1, 0.11, 0.11) == "merge"
     assert live_promotion_decision(False, 1, 0.99, 0.99) == "watchlist"
     assert live_promotion_decision(False, 1, 1.0, 1.0) == "insert"
@@ -62,11 +69,6 @@ def test_live_queue_promotion_filters_one_off_noise_and_reopens_only_on_recurren
 @pytest.mark.integration
 @pytest.mark.parametrize("loss, expected", [(0.3, "watchlist"), (1.2, "inserted")])
 def test_live_queue_uses_only_post_clear_evidence(loss, expected):
-    from src.training.queue_feed import (
-        _LIVE_EVIDENCE_SQL,
-        enqueue_live_candidates,
-    )
-
     cleared_at = datetime.now(timezone.utc)
     source = {"hand_id": "live:1", "street": "preflop", "decision_idx": 0,
               "ev_loss_bb": loss, "src": "live"}
@@ -95,8 +97,6 @@ def test_live_queue_uses_only_post_clear_evidence(loss, expected):
 def test_live_queue_labels_include_prior_street_actions():
     """Queue labels should tell the player which action line to drill:
     turn spots show the flop line; river spots show flop + turn."""
-    from src.live.flow import spot_label_zh
-
     turn = {
         "spot_category": "turn", "street": "turn",
         "spot_leaf": "turn:SRP:BBvLP:OOP:[x-b-c]:vs_bet",
@@ -116,8 +116,6 @@ def test_live_queue_labels_include_prior_street_actions():
 
 def test_compact_drill_names_cover_postflop_and_preflop_special_cases():
     """One compact grammar names queue rows, detail titles, and GTOW Drills."""
-    from src.ledger.spot_naming import compact_spot_name
-
     cases = [
         ({"spot_category": "flop",
           "spot_leaf": "flop:3bet:LPvSB:IP:vs_raise"},
@@ -157,9 +155,6 @@ def test_compact_drill_names_cover_postflop_and_preflop_special_cases():
 @pytest.mark.integration
 def test_compact_drill_names_append_only_restricted_stack_band():
     """Depth-restricted drills say so; the all-depth default stays terse."""
-    from src.training.trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS, build_drill_url
-    from src.ledger.spot_naming import compact_spot_name
-
     base = {"spot_category": "vsOpen", "spot_leaf": "LJ_vsOpen_EP"}
     cases = [
         (DEPTH_BAND_DEPTHS["short"], "LJ vs EP Open (≤25bb)"),
@@ -175,8 +170,6 @@ def test_compact_drill_names_append_only_restricted_stack_band():
 
 
 def test_compact_drill_name_can_use_live_depth_band_before_url_persistence():
-    from src.ledger.spot_naming import compact_spot_name
-
     assert compact_spot_name({
         "spot_category": "vsOpen", "spot_leaf": "LJ_vsOpen_EP",
         "eff_stack": "short",
@@ -185,8 +178,6 @@ def test_compact_drill_name_can_use_live_depth_band_before_url_persistence():
 
 @pytest.mark.integration
 def test_queue_depth_band_survives_grouping_insert_and_report_lookup():
-    from src.training.queue_feed import _OPEN_DRILL_SQL, enqueue_one
-
     rows = [
         dict(_resend_dec_row(f"live:{band}", ev=0.5), spot_leaf="LJ_vsOpen_EP",
              street="preflop", spot_category="vsOpen", eff_stack=band, position="LJ",

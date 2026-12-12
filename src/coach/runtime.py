@@ -490,7 +490,7 @@ async def run_evidence_chat(
             draft,
             bundle,
             refs,
-            require_refs=grounding_required, facts_only=True,
+            require_refs=grounding_required,
         )
         violations = list(audit.violations)
         if grounding_required:

@@ -1,30 +1,5 @@
 #!/usr/bin/env python3
-"""OCR accuracy benchmark: scraped replay images vs HH ground truth.
-
-Pairs each <hand_id>.png with its ground_truth.jsonl entry (HH-derived, the
-authoritative label), runs the *production* image parse, canonicalizes both
-sides, and reports field-level + hand-level accuracy plus a critical-error
-breakdown.
-
-Why canonicalize: the OCR and HH express the same fact differently —
-"9cTh" vs "Th9c", "R2" vs "R2.0", effective_bb 10 vs 10.1. Those are not
-OCR errors, so the metric must compare normalized forms or it will report
-false failures (verified on TM5963540471, which OCR'd correctly yet diffed
-on raw strings).
-
-Precision definition (headline number):
-  hand-level exact match on the critical fields
-  {hero_hand, hero_position, board-per-street, preflop action *types*}.
-  Target: >= 99.9%. Also reported: per-field accuracy, a lenient variant
-  (raise sizes within tolerance), and a critical-error rate
-  (hero_hand or any board card wrong — the errors that most distort GTO).
-
-Usage:
-  python scripts/ocr_benchmark.py --images data/hand_images/img \\
-      --ground-truth data/pokercraft_corpus/ground_truth/ground_truth.jsonl \\
-      --out data/benchmark --limit 200 --concurrency 4
-"""
-
+"""Score PokerCraft hands against production parsing or raw local OCR (--local)."""
 import sys
 from pathlib import Path
 
@@ -33,12 +8,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 import asyncio
 import json
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
+from multiprocessing import get_context
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from src.ocr.comparison import compare
+
+
+def _local(path):
+    from src.ocr.n8_parser import parse_n8_screenshot
+    result = parse_n8_screenshot(path.read_bytes())
+    return result.get("hand"), result.get("confidence", 0), result.get("card_confidence", 0)
 
 
 async def _parse(image_bytes: bytes):
@@ -55,21 +39,33 @@ async def _parse(image_bytes: bytes):
 
 async def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--images", required=True)
-    ap.add_argument("--ground-truth", required=True)
+    ap.add_argument("--images")
+    ap.add_argument("--ground-truth")
+    ap.add_argument("--local", action="store_true", help="Score raw OCR without external calls")
+    ap.add_argument("--split", type=Path)
+    ap.add_argument("--bucket", default="test")
     ap.add_argument("--out", default="data/benchmark")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--concurrency", type=int, default=4)
     args = ap.parse_args()
+    if not args.local and not (args.images and args.ground_truth):
+        ap.error("Production scoring requires --images and --ground-truth")
+    if args.concurrency < 1:
+        ap.error("--concurrency must be positive")
+    if args.bucket.startswith("production_"):
+        args.images = args.images or "data/cards_v2/production_v1/images"
+        args.ground_truth = args.ground_truth or "data/cards_v2/production_v1/gt.jsonl"
+        args.split = args.split or Path("data/splits/production_v1.json")
+    ids = set(json.loads(args.split.read_text())[args.bucket]) if args.split else None
 
     gt = {}
-    with open(args.ground_truth, encoding="utf-8") as fh:
+    with open(args.ground_truth or "data/pokercraft_corpus/ground_truth/ground_truth.jsonl", encoding="utf-8") as fh:
         for line in fh:
             o = json.loads(line)
             gt[o["hand_id"]] = o["ground_truth"]
 
-    imgs = sorted(Path(args.images).glob("*.png"))
-    pairs = [(p, gt[p.stem]) for p in imgs if p.stem in gt]
+    imgs = sorted(Path(args.images or "data/hand_images/img").glob("*.png"))
+    pairs = [(p, gt[p.stem]) for p in imgs if p.stem in gt and (ids is None or p.stem in ids)]
     if args.limit:
         pairs = pairs[: args.limit]
     if not pairs:
@@ -79,19 +75,28 @@ async def main() -> int:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    diffs = (out / "diffs.jsonl").open("w", encoding="utf-8")
+    pool = (ProcessPoolExecutor(args.concurrency, mp_context=get_context("spawn"))
+            if args.local and args.concurrency > 1 else nullcontext())
 
     sem = asyncio.Semaphore(args.concurrency)
-    agg = {k: 0 for k in ("hero_hand", "hero_position", "board",
+    agg = {k: 0 for k in ("hero_hand", "hero_position", "table_size", "board",
                            "preflop_types", "preflop_sized", "effective_bb_tol",
                            "hand_exact", "hand_exact_sized", "critical_error")}
     n = parse_fail = 0
+    local_confidences = []
 
     async def work(path: Path, g: dict):
         nonlocal n, parse_fail
         async with sem:
             try:
-                parsed = await _parse(path.read_bytes())
+                if args.local:
+                    if workers is None:
+                        parsed, conf, card = _local(path)
+                    else:
+                        parsed, conf, card = await asyncio.get_running_loop().run_in_executor(workers, _local, path)
+                    local_confidences.append((conf, card))
+                else:
+                    parsed = await _parse(path.read_bytes())
             except Exception as e:  # noqa: BLE001
                 parsed = None
                 err = f"{type(e).__name__}: {e}"
@@ -112,7 +117,7 @@ async def main() -> int:
             diffs.write(json.dumps({
                 "hand_id": path.stem,
                 "fields": {k: f[k] for k in
-                           ("hero_hand", "hero_position", "board",
+                           ("hero_hand", "hero_position", "table_size", "board",
                             "preflop_types", "preflop_sized")},
                 "ocr": {k: parsed.get(k) for k in
                         ("hero_hand", "hero_position", "preflop_actions")},
@@ -123,8 +128,8 @@ async def main() -> int:
             print(f"  {n}/{len(pairs)}  exact={agg['hand_exact']}  "
                   f"crit_err={agg['critical_error']}  pfail={parse_fail}")
 
-    await asyncio.gather(*(work(p, g) for p, g in pairs))
-    diffs.close()
+    with pool as workers, (out / "diffs.jsonl").open("w", encoding="utf-8") as diffs:
+        await asyncio.gather(*(work(p, g) for p, g in pairs))
 
     scored = n - parse_fail
     def pct(x):
@@ -137,10 +142,13 @@ async def main() -> int:
         "critical_error": agg["critical_error"],
         "critical_error_rate": pct(agg["critical_error"]),
         "field_accuracy": {k: pct(agg[k]) for k in
-                           ("hero_hand", "hero_position", "board",
+                           ("hero_hand", "hero_position", "table_size", "board",
                             "preflop_types", "preflop_sized",
                             "effective_bb_tol")},
     }
+    if local_confidences:
+        summary["mean_confidence"] = sum(c for c, _ in local_confidences) / len(local_confidences)
+        summary["mean_card_confidence"] = sum(c for _, c in local_confidences) / len(local_confidences)
     (out / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False))
     print("=" * 60)

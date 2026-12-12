@@ -1,9 +1,13 @@
 """Dynamic preflop Trainer hand-range regression tests."""
 
 import pytest
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, urlparse
+from types import SimpleNamespace
+from unittest.mock import Mock
 
-
+from src.gtow import action_resolver, api, credentials
+from src.training.drill_hand_selector import select_preflop_hand_groups
+from src.training.queue_solver import queue_drill_url_for_decisions
 
 
 def _solution(continues: dict[str, float], *, reachable=None, hero_position="BB"):
@@ -35,7 +39,6 @@ def _solution(continues: dict[str, float], *, reachable=None, hero_position="BB"
 
 
 def test_narrow_continue_range_keeps_all_continues_and_adds_boundary_halo():
-    from src.training.drill_hand_selector import select_preflop_hand_groups
 
     continues = {"AA": 1.0, "KK": 1.0, "QQ": 1.0, "AKs": 1.0}
     selected = select_preflop_hand_groups(
@@ -48,7 +51,6 @@ def test_narrow_continue_range_keeps_all_continues_and_adds_boundary_halo():
 
 
 def test_multiple_source_nodes_use_union_without_dropping_any_continue_hand():
-    from src.training.drill_hand_selector import select_preflop_hand_groups
 
     first = _solution({"AA": 1.0, "KK": 1.0, "AKs": 0.5})
     second = _solution({"AA": 1.0, "QQ": 1.0, "AQs": 0.5})
@@ -59,7 +61,6 @@ def test_multiple_source_nodes_use_union_without_dropping_any_continue_hand():
 
 
 def test_broad_continue_range_still_adds_pure_fold_boundary_hands():
-    from src.training.drill_hand_selector import select_preflop_hand_groups
     from src.hands.hh_deviation_check import HANDS_169
 
     continues = {hand: 1.0 for hand in HANDS_169[:120]}
@@ -70,10 +71,9 @@ def test_broad_continue_range_still_adds_pure_fold_boundary_hands():
 
 
 def test_invalid_or_actionless_solution_fails_open_to_full_range():
-    from src.training.drill_hand_selector import select_preflop_hand_groups
 
-    assert select_preflop_hand_groups([({}, "BB")]) == None
-    assert select_preflop_hand_groups([(_solution({}), "BB")]) == None
+    assert select_preflop_hand_groups([({}, "BB")]) is None
+    assert select_preflop_hand_groups([(_solution({}), "BB")]) is None
 
 
 def test_selected_groups_survive_global_url_default_upgrade():
@@ -121,258 +121,91 @@ def test_queue_persists_range_from_all_sources(monkeypatch, existing):
     assert conn.execute.await_args.args[5 if existing else 4] == rebuild.return_value
 
 
-def test_queue_url_applies_solver_selected_groups_and_source_mistake():
-    from src.training.queue_solver import queue_drill_url_for_decisions
-
-    decision = {
-        "gtow_hand_id": "h1", "street": "preflop", "decision_idx": 0,
-        "spot_category": "RFI", "spot_leaf": "BTN_RFI",
-        "position": "BTN", "hero_cat": "BTN", "villain_cat": "EP",
-        "ip_oop": "OOP", "hero_hand": "72o",
-    }
-    url = queue_drill_url_for_decisions(
-        [decision], depths=[10, 12, 14, 17, 20],
-        hand_loader=lambda _dec, **_kwargs: {"hero_hand": "72o"},
-        resolver=lambda *_args: {
-            "gametype": "MTTGeneral", "depth": 20.125, "stacks": "",
-            "preflop_actions": "F-F-R2-F-C-F-F", "hero_pos": "BTN",
-        },
-        solution_loader=lambda **_params: _solution({
-            "AA": 1.0, "KK": 1.0, "QQ": 1.0, "AKs": 1.0,
-        }, hero_position="BTN"),
-    )
+@pytest.mark.integration
+@pytest.mark.parametrize("failure", [None, "credentials", "solver"])
+def test_queue_range_keeps_source_mistake_and_clears_user_token(monkeypatch, failure):
+    events = []
+    auth = Mock(return_value=SimpleNamespace(access_token="access", client_id="client"))
+    loader = Mock(return_value=_solution(dict.fromkeys(["AA", "KK", "QQ", "AKs"], 1.0),
+                                         hero_position="BTN"))
+    if failure:
+        (auth if failure == "credentials" else loader).side_effect = RuntimeError(failure)
+    monkeypatch.setattr(credentials, "get_user_credentials", auth)
+    monkeypatch.setattr(api, "set_user_token", lambda *args: events.append(args))
+    monkeypatch.setattr(api, "clear_user_token", lambda: events.append("clear"))
+    decision = dict(street="preflop", spot_category="RFI", position="BTN", hero_hand="72o")
+    url = queue_drill_url_for_decisions([decision], depths=[10, 12, 14, 17, 20, 25],
+                                       solution_loader=loader, solver_user_id=7,
+                                       solver_refresh_token="refresh")
+    assert events == ([] if failure == "credentials" else [("access", "client", 7), "clear"])
+    if failure:
+        assert url is None
+        if failure == "credentials":
+            loader.assert_not_called()
+        else:
+            loader.assert_called_once()
+        return
+    assert {call.kwargs["depth"] for call in loader.call_args_list} == {10.125, 12.125, 14.125, 17.125, 20.125, 25.125}
+    assert all(call.kwargs["gametype"] == "MTTMRonlyGeneral" for call in loader.call_args_list)
     groups = parse_qs(urlparse(url).query)["fh_groups"][0].split(",")
-
     assert {"AA", "KK", "QQ", "AKs", "72o"}.issubset(groups)
     assert len(groups) < 169
 
 
-def test_unexpected_dynamic_range_error_does_not_publish_full_range_url():
-    from src.training.queue_solver import queue_drill_url_for_decisions
-
-    url = queue_drill_url_for_decisions(
-        [{
-            "gtow_hand_id": "h1", "street": "preflop", "decision_idx": 0,
-            "spot_category": "RFI", "spot_leaf": "BB_RFI",
-            "position": "BB", "hero_cat": "BB", "hero_hand": "72o",
-        }],
-        hand_loader=lambda _dec, **_kwargs: {"hero_hand": "72o"},
-        resolver=lambda *_args: (_ for _ in ()).throw(RuntimeError("boom")),
-    )
-
-    assert url == None
+@pytest.fixture
+def resolved(monkeypatch):
+    node = dict(gametype="MTTGeneral", depth=14.125, stacks="", history_spot=7,
+                preflop_actions="F-R2-F-F-C-F-F", flop_actions="", turn_actions="", river_actions="",
+                hero_pos="BB", villain_pos="CO", opener_pos="UTG+1")
+    monkeypatch.setattr(action_resolver, "resolve_actions_for_deviation", Mock(return_value=node))
+    return node
 
 
-def test_user_bound_solver_credentials_are_always_cleared():
-    from types import SimpleNamespace
-    from src.gtow import api as gto_api
-    from src.gtow import credentials as gto_credentials
-    from src.training.queue_solver import queue_drill_url_for_decisions
-
-    events = []
-    old_get = gto_credentials.get_user_credentials
-    old_set = gto_api.set_user_token
-    old_clear = gto_api.clear_user_token
-    gto_credentials.get_user_credentials = lambda *_args, **_kwargs: SimpleNamespace(
-        access_token="access", client_id="client")
-    gto_api.set_user_token = lambda token, client, user: events.append(
-        ("set", token, client, user))
-    gto_api.clear_user_token = lambda: events.append(("clear",))
-    try:
-        queue_drill_url_for_decisions(
-            [{"gtow_hand_id": "h", "street": "preflop", "decision_idx": 0,
-              "spot_category": "RFI", "spot_leaf": "BB_RFI", "position": "BB",
-              "hero_cat": "BB", "hero_hand": "AA"}],
-            hand_loader=lambda _dec, **_kwargs: {"hero_hand": "AA"},
-            resolver=lambda *_args: {
-                "gametype": "MTTGeneral", "depth": 20.125, "stacks": "",
-                "preflop_actions": "F-F-F-F-F-F-F", "hero_pos": "BB",
-            },
-            solution_loader=lambda **_params: _solution({"AA": 1.0}),
-            solver_user_id=7, solver_refresh_token="refresh",
-        )
-    finally:
-        gto_credentials.get_user_credentials = old_get
-        gto_api.set_user_token = old_set
-        gto_api.clear_user_token = old_clear
-
-    assert events == [("set", "access", "client", 7), ("clear",)]
-
-
-def test_user_credential_failure_does_not_replace_a_working_drill():
-    from src.gtow import credentials as gto_credentials
-    from src.training.queue_solver import queue_drill_url_for_decisions
-
-    old_get = gto_credentials.get_user_credentials
-    gto_credentials.get_user_credentials = lambda *_args, **_kwargs: (
-        _ for _ in ()).throw(RuntimeError("expired"))
-    try:
-        url = queue_drill_url_for_decisions(
-            [{"spot_category": "RFI", "street": "preflop"}],
-            solver_user_id=7,
-        )
-    finally:
-        gto_credentials.get_user_credentials = old_get
-
-    assert url == None
-
-
-def test_exact_raise_call_drill_filters_opener_not_the_last_caller():
-    from src.gtow import action_resolver as gtow_action_resolver
+def test_exact_raise_call_drill_pins_opener_and_band(resolved):
     from src.training.custom_url import build_custom_spot_url
 
-    old = gtow_action_resolver.resolve_actions_for_deviation
-    gtow_action_resolver.resolve_actions_for_deviation = lambda *_args: {
-        "gametype": "MTTGeneral", "depth": 14.125, "stacks": "",
-        "preflop_actions": "F-R2-F-F-C-F-F", "flop_actions": "",
-        "turn_actions": "", "river_actions": "", "history_spot": 7,
-        "hero_pos": "BB", "villain_pos": "CO", "opener_pos": "UTG+1",
-    }
-    try:
-        url = build_custom_spot_url(
-            {}, "preflop", 0, "SRP", opponent_role="opener")
-    finally:
-        gtow_action_resolver.resolve_actions_for_deviation = old
-
+    url = build_custom_spot_url({"streets": [{"board": "4c6h8"}]}, "preflop", 0, "SRP", opponent_role="opener",
+                                depths=[10, 12, 14, 17, 20])
     params = parse_qs(urlparse(url).query)
     assert params["fh_opponent"] == ["UTG+1"]
     assert params["preflop_actions"] == ["F-R2-F-F-C-F-F"]
-
-
-def test_custom_preflop_url_can_cover_the_full_stack_band():
-    from src.gtow import action_resolver as gtow_action_resolver
-    from src.training.custom_url import build_custom_spot_url
-
-    old = gtow_action_resolver.resolve_actions_for_deviation
-    gtow_action_resolver.resolve_actions_for_deviation = lambda *_args: {
-        "gametype": "MTTGeneral", "depth": 14.125, "stacks": "",
-        "preflop_actions": "F-R2-F-F-C-F-F", "flop_actions": "",
-        "turn_actions": "", "river_actions": "", "history_spot": 7,
-        "hero_pos": "BB", "villain_pos": "CO", "opener_pos": "UTG+1",
-    }
-    try:
-        url = build_custom_spot_url(
-            {}, "preflop", 0, "SRP", opponent_role="opener",
-            depths=[10, 12, 14, 17, 20])
-    finally:
-        gtow_action_resolver.resolve_actions_for_deviation = old
-
-    params = parse_qs(urlparse(url).query)
     assert params["depth"] == ["14.125"]
     assert params["depth_list"] == ["10.125,12.125,14.125,17.125,20.125"]
 
 
-def test_custom_preflop_queue_uses_every_valid_depth_in_the_band():
-    from src.training import custom_url as gtow_custom_url
-    from src.training.queue_solver import queue_drill_url_for_decisions
-
-    seen_depths = []
-    built_depths = []
-    old_builder = gtow_custom_url.build_custom_spot_url
-
-    def build(_hand, _street, _idx, _pot, *, depths=None, **_kwargs):
-        built_depths.append(depths)
-        return "https://app.gtowizard.com/practice/trainer?" + urlencode({
-            "fh_start_spot": "custom_spot",
-            "depth": "14.125",
-            "depth_list": ",".join(f"{depth}.125" for depth in depths),
-            "fh_groups_selection": "manual",
-            "fh_groups": "all",
-        })
+@pytest.mark.integration
+@pytest.mark.parametrize("icm", [False, True])
+def test_custom_preflop_url_only_includes_verified_depths(resolved, icm):
+    if icm:
+        resolved.update(gametype="MTTGeneral_ICM8m1000PTPCT25", depth="25.125",
+                        stacks="25.125-30.125", preflop_actions="R2-F-R5", hero_pos="HJ")
+    available = {"25.125": "AA"} if icm else {
+        10.125: "AA", 14.125: "KK", 17.125: "QQ", 20.125: "AKs",
+    }
+    calls = []
 
     def solution(**params):
-        seen_depths.append(params["depth"])
-        if params["depth"] == 12.125:  # this exact line is unavailable here
-            return None
-        hands = {
-            10.125: {"AA": 1.0}, 14.125: {"KK": 1.0},
-            17.125: {"QQ": 1.0}, 20.125: {"AKs": 1.0},
-        }
-        return _solution(hands[params["depth"]])
+        depth = params["depth"]
+        calls.append(depth)
+        if depth in available:
+            return _solution({available[depth]: 1.0}, hero_position=resolved["hero_pos"])
 
-    gtow_custom_url.build_custom_spot_url = build
-    try:
-        url = queue_drill_url_for_decisions(
-            [{
-                "gtow_hand_id": "h1", "street": "preflop", "decision_idx": 0,
-                "spot_category": "vsCold3bet",
-                "spot_leaf": "BB_vsCold3bet_vEP_OOP",
-                "position": "BB", "hero_hand": "72o",
-            }],
-            depths=[10, 12, 14, 17, 20],
-            hand_loader=lambda *_args, **_kwargs: {"hero_hand": "72o"},
-            resolver=lambda *_args: {
-                "gametype": "MTTGeneral", "depth": 14.125, "stacks": "",
-                "preflop_actions": "F-R2-F-F-C-F-F", "hero_pos": "BB",
-            },
-            solution_loader=solution,
-        )
-    finally:
-        gtow_custom_url.build_custom_spot_url = old_builder
-
+    decision = dict(street="preflop", spot_category="vs3bet" if icm else "vsCold3bet",
+                    pot_type="3bet", gametype=resolved["gametype"], hero_hand="72o")
+    url = queue_drill_url_for_decisions(
+        [decision], depths=[10, 12, 14, 17, 20], hand_loader=Mock(return_value={}),
+        solution_loader=solution)
+    assert calls == (["25.125"] if icm else [10.125, 12.125, 14.125, 17.125, 20.125])
     params = parse_qs(urlparse(url).query)
-    groups = set(params["fh_groups"][0].split(","))
-    assert seen_depths == [10.125, 12.125, 14.125, 17.125, 20.125]
-    assert built_depths == [[10, 14, 17, 20]]
-    assert params["depth_list"] == ["10.125,14.125,17.125,20.125"]
-    assert {"AA", "KK", "QQ", "AKs", "72o"}.issubset(groups)
+    assert params["depth_list"] == [",".join(map(str, available))]
+    assert {*available.values(), "72o"}.issubset(params["fh_groups"][0].split(","))
 
 
-def test_icm_exact_preflop_queue_remains_single_depth():
-    from src.training import custom_url as gtow_custom_url
-    from src.training.queue_solver import queue_drill_url_for_decisions
+@pytest.mark.integration
+def test_postflop_custom_drill_keeps_full_starting_hand_range(resolved):
+    from src.training.trainer_url import ALL_TRAINER_GROUPS
 
-    seen_depths = []
-    built_depths = []
-    old_builder = gtow_custom_url.build_custom_spot_url
-
-    def build(*_args, depths=None, **_kwargs):
-        built_depths.append(depths)
-        return ("https://app.gtowizard.com/practice/trainer?"
-                "fh_start_spot=custom_spot&depth=25.125&depth_list=25.125&"
-                "fh_groups_selection=manual&fh_groups=all")
-
-    gtow_custom_url.build_custom_spot_url = build
-    try:
-        queue_drill_url_for_decisions(
-            [{
-                "gtow_hand_id": "icm", "street": "preflop", "decision_idx": 0,
-                "spot_category": "vs3bet", "spot_leaf": "HJ_vs3bet_vLP_OOP",
-                "position": "HJ", "hero_hand": "AA",
-                "gametype": "MTTGeneral_ICM8m1000PTPCT25",
-            }],
-            depths=[10, 12, 14, 17, 20],
-            hand_loader=lambda *_args, **_kwargs: {"hero_hand": "AA"},
-            resolver=lambda *_args: {
-                "gametype": "MTTGeneral_ICM8m1000PTPCT25", "depth": "25.125",
-                "stacks": "25.125-30.125", "preflop_actions": "R2-F-R5",
-                "hero_pos": "HJ",
-            },
-            solution_loader=lambda **params: (
-                seen_depths.append(params["depth"]) or _solution({"AA": 1.0})),
-        )
-    finally:
-        gtow_custom_url.build_custom_spot_url = old_builder
-
-    assert seen_depths == ["25.125"]
-    assert built_depths == [None]
-
-
-def test_postflop_custom_drill_keeps_full_starting_hand_range():
-    from src.training import custom_url as gtow_custom_url
-    from src.training import queue_solver as qf
-    from src.training.trainer_url import ALL_TRAINER_GROUPS, build_drill_url
-
-    old_builder = gtow_custom_url.build_custom_spot_url
-    gtow_custom_url.build_custom_spot_url = lambda *_args, **_kwargs: build_drill_url(
-        "vsOpen", "preflop", 20, ["BB"])
-    try:
-        url = qf.queue_drill_url_for_decisions([{
-            "gtow_hand_id": "h", "street": "turn", "decision_idx": 0,
-            "spot_category": "turn", "spot_leaf": "turn:test",
-        }], hand_loader=lambda *_args, **_kwargs: {})
-    finally:
-        gtow_custom_url.build_custom_spot_url = old_builder
-
+    url = queue_drill_url_for_decisions(
+        [dict(street="turn", spot_category="turn", pot_type="SRP")], hand_loader=Mock(return_value={}))
     params = parse_qs(urlparse(url).query)
     assert set(params["fh_groups"][0].split(",")) == set(ALL_TRAINER_GROUPS.split(","))

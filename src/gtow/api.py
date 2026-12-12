@@ -2,6 +2,7 @@
 
 Pure HTTP calls — no browser needed.
 """
+from contextlib import contextmanager
 import threading
 import time
 
@@ -26,7 +27,7 @@ _thread_local = threading.local()
 
 
 def set_user_token(
-    token: str,
+    token: str | None,
     client_id: str | None = None,
     user_id: int | None = None,
 ):
@@ -38,19 +39,33 @@ def set_user_token(
 
 def clear_user_token():
     """Clear the per-user access token for the current thread."""
-    _thread_local.access_token = None
-    _thread_local.client_id = None
-    _thread_local.user_id = None
+    set_user_token(None)
+
+
+def current_identity():
+    return (getattr(_thread_local, "access_token", None),
+            getattr(_thread_local, "client_id", None),
+            getattr(_thread_local, "user_id", None))
+
+
+@contextmanager
+def token_scope(access_token, client_id=None, user_id=None):
+    """Bind GTOW credentials until the call returns, including nested requests."""
+    previous = current_identity()
+
+    if access_token:
+        set_user_token(access_token, client_id, user_id)
+    try:
+        yield
+    finally:
+        set_user_token(*previous)
 
 
 def _get_with_retry(url: str, params: dict, timeout: int = _TIMEOUT) -> requests.Response:
     """Use request-local headers so a shared HTTP session never retains an identity."""
-    token = getattr(_thread_local, "access_token", None)
+    token, client_id, user_id = current_identity()
     scoped = bool(token)
-    if scoped:
-        user_id = getattr(_thread_local, "user_id", None)
-        client_id = getattr(_thread_local, "client_id", None)
-    else:
+    if not scoped:
         credentials = request_credentials()
         token, client_id = credentials.access_token, credentials.client_id
         user_id = credentials.user_id if credentials.user_id != -1 else None

@@ -244,3 +244,21 @@ def test_mixed_bet_uses_reliable_common_actions_as_ev_floor(taken_ev, common_ev,
     if loss:
         assert detail["best_code"] == "X"
         assert "1.32bb" in gf.format_ev_comparison(solution, "R3.25", *hero)
+
+
+@pytest.mark.parametrize("size,reach,expected", [
+    (169, 1., (.003, "C", .997)),
+    (1326, 1., (0., "C", .997)),
+    (1326, .001, (.44, "C", .56)),
+])
+def test_deviation_capture_uses_exact_rows_only_with_reach(size, reach, expected):
+    from src.hands.deviation_extract import decision_frequencies
+
+    solution = {
+        "players_info": [{"player": {"position": "BB"}, "range": [reach] * size}],
+        "action_solutions": [
+            {"action": {"code": code}, "strategy": [freq] * size, "total_frequency": total}
+            for code, freq, total in [("F", .003, .44), ("C", .997, .56)]
+        ],
+    }
+    assert decision_frequencies(solution, "BB", "AJo", "F", size == 169, 94) == expected

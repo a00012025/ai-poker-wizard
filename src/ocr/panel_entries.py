@@ -39,9 +39,8 @@ def _panel_columns(columns):
             preflop = col
         elif name in ("flop", "turn", "river"):
             streets.append(col)
-    had_preflop = preflop is not None
     preflop, streets = _promote_misnamed_preflop_column(preflop, streets)
-    return blinds, preflop, streets, not had_preflop and preflop is not None
+    return blinds, preflop, streets
 
 
 def _action(entry: dict) -> str:

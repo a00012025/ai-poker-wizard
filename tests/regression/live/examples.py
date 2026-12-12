@@ -1,7 +1,7 @@
 from unittest.mock import Mock
 
+from src.live.cards import repair_card_literals_from_block
 from src.live.parser import LiveTokenizedHand
-from src.live.shorthand import repair_card_literals_from_block
 
 
 def _street(cards, *actions):
@@ -72,4 +72,19 @@ def _resend_dec_row(hand_id="new-hand", ev=0.0, excluded=False):
         "spot_category": "flop", "spot_leaf": "flop:test",
         "ev_loss_bb": ev, "excluded": excluded, "discarded": False,
         "limp_origin": False, "approx_flags": [], "spot_keys": [],
+    }
+
+
+def move(action, actor=None, **details):
+    """One tokenizer result, keeping an omitted actor distinct from HERO."""
+    if actor is not None:
+        details["actor"] = actor
+    return {"action": action, **details}
+
+
+def lexical_hand(depth, position, cards, preflop, *streets):
+    return {
+        "effective_bb": depth, "hero_position": position, "hero_hand": cards,
+        "preflop_actions": preflop,
+        "streets": [{"board_text": board, "actions": moves} for board, moves in streets],
     }

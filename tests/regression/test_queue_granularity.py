@@ -1,7 +1,21 @@
-from src.training import queue_sources
 import asyncio
+from unittest.mock import AsyncMock, Mock
 
 import pytest
+
+from src.training import queue_audit as audit, queue_sources
+from src.training.queue_audit import partition_queue_sources
+
+
+def _decision(seat, scope="short"):
+    return dict(gtow_hand_id=seat, street="preflop", decision_idx=0,
+                spot_leaf=f"BB_vsRaiseCall_v{seat}_OOP", spot_category="vsRaiseCall",
+                position="BB", hero_cat="BB", villain_cat=seat, ip_oop="OOP", eff_stack=scope)
+
+
+def _source(seat, loss=0.5):
+    return dict(hand_id=seat, street="preflop", decision_idx=0, ev_loss_bb=loss,
+                src="online", taken_code="F", best_code="R")
 
 
 def test_vs_raise_call_leaf_keeps_opener_category():
@@ -30,261 +44,83 @@ def test_restricted_drill_only_keeps_sources_from_its_stack_band():
 
 
 @pytest.mark.integration
-def test_enqueue_rejects_sources_from_another_leaf_or_depth_scope():
-    from src.training.queue_sources import QueueGranularityError
+@pytest.mark.parametrize("error", ["spot_leaf", "depth_scope"])
+def test_enqueue_rejects_unrelated_evidence(error):
     from src.training.queue_feed import enqueue_one
-
-    decisions = {
-        "ep-short": {
-            "gtow_hand_id": "ep-short", "street": "preflop", "decision_idx": 0,
-            "spot_leaf": "BB_vsRaiseCall_vEP_OOP", "spot_category": "vsRaiseCall",
-            "position": "BB", "hero_cat": "BB", "villain_cat": "EP",
-            "ip_oop": "OOP", "eff_stack": "short",
-        },
-        "mp-short": {
-            "gtow_hand_id": "mp-short", "street": "preflop", "decision_idx": 0,
-            "spot_leaf": "BB_vsRaiseCall_vMP_OOP", "spot_category": "vsRaiseCall",
-            "position": "BB", "hero_cat": "BB", "villain_cat": "MP",
-            "ip_oop": "OOP", "eff_stack": "short",
-        },
-        "ep-medium": {
-            "gtow_hand_id": "ep-medium", "street": "preflop", "decision_idx": 0,
-            "spot_leaf": "BB_vsRaiseCall_vEP_OOP", "spot_category": "vsRaiseCall",
-            "position": "BB", "hero_cat": "BB", "villain_cat": "EP",
-            "ip_oop": "OOP", "eff_stack": "medium",
-        },
-    }
-
-    class FakeConn:
-        async def fetch(self, sql, ids):
-            return [decisions[hid] for hid in ids]
-
-        async def execute(self, *_args):
-            raise AssertionError("invalid queue item must not write")
-
-    base = {
-        "kind": "drill", "spot_leaf": "BB_vsRaiseCall_vEP_OOP",
-        "spot_category": "vsRaiseCall", "depth_scope": "short",
-        "source_hands": [], "total_ev_loss_bb": 1.0,
-    }
-
-    def source(hand_id):
-        return {
-            "hand_id": hand_id, "street": "preflop", "decision_idx": 0,
-            "ev_loss_bb": 0.5, "taken_code": "F", "best_code": "R",
-        }
-
-    with pytest.raises(QueueGranularityError, match="spot_leaf"):
-        asyncio.run(enqueue_one(FakeConn(), {
-            **base, "source_hands": [source("ep-short"), source("mp-short")],
-        }))
-    with pytest.raises(QueueGranularityError, match="depth_scope"):
-        asyncio.run(enqueue_one(FakeConn(), {
-            **base, "source_hands": [source("ep-short"), source("ep-medium")],
-        }))
-
-    from src.training.queue_sources import depths_for_scope
     from src.training.queue_solver import queue_drill_url_from_sources
 
-    with pytest.raises(QueueGranularityError, match="short"):
-        asyncio.run(queue_drill_url_from_sources(
-            FakeConn(),
-            [source("ep-short"), source("ep-medium")],
-            depths=depths_for_scope("short"),
-        ))
+    bad = _decision("MP") if error == "spot_leaf" else dict(_decision("EP", "medium"), gtow_hand_id="MP")
+    conn = AsyncMock()
+    conn.fetch.return_value = [_decision("EP"), bad]
+    entries = [_source("EP"), _source("MP")]
+    item = dict(spot_leaf="BB_vsRaiseCall_vEP_OOP", spot_category="vsRaiseCall",
+                depth_scope="short", source_hands=entries)
+    with pytest.raises(queue_sources.QueueGranularityError, match=error):
+        asyncio.run(enqueue_one(conn, item))
+    conn.execute.assert_not_awaited()
+    if error == "depth_scope":
+        with pytest.raises(queue_sources.QueueGranularityError, match="short"):
+            asyncio.run(queue_drill_url_from_sources(conn, entries, queue_sources.depths_for_scope("short")))
 
 
 @pytest.mark.integration
 def test_session_review_grouped_drill_explicitly_uses_all_depths(monkeypatch):
-    from src.training import queue_feed as qf
-    from src.ledger import session_review as sr
+    from src.training import queue_feed
+    from src.ledger import session_review
     from src.training.trainer_url import MTT_DEPTHS
 
-    captured = []
-
-    class FakeConn:
-        async def fetch(self, sql, *_args):
-            assert sql == sr._TOP_SPOTS_SQL
-            return [{
-                "spot_leaf": "BB_vsRaiseCall_vEP_OOP",
-                "spot_category": "vsRaiseCall", "hero_cat": "BB",
-                "villain_cat": "EP", "ip_oop": "OOP", "hero_pos": "BB",
-                "prescription_scope": "all",
-                "n": 2, "total_ev": 1.0, "avg_ev": 0.5,
-                "source_hands": [{
-                    "hand_id": "h1", "street": "preflop", "decision_idx": 0,
-                    "ev_loss_bb": 0.5, "taken_code": "F", "best_code": "R",
-                    "src": "online",
-                }],
-            }]
-
-    async def fake_url(_conn, _entries, depths=None, solver_user_id=None):
-        captured.append(depths)
-        assert solver_user_id == 7
-        return "https://app.gtowizard.com/practice/trainer?depth_list=10.125"
-
-    monkeypatch.setattr(qf, "queue_drill_url_from_sources", fake_url)
-    asyncio.run(sr._spot_items(FakeConn(), 7, user_id=7))
-
-    assert captured == [list(MTT_DEPTHS)]
-
-
-def test_queue_audit_partitions_villain_category_and_drops_wrong_depth_sources():
-    from scripts.audit_queue_granularity import partition_queue_sources
-
-    row = {
-        "id": 107, "spot_leaf": "BB_vsRaiseCall_OOP",
-        "spot_category": "vsRaiseCall", "depth_scope": "short",
-    }
-    resolved = [
-        ({"hand_id": "ep-s", "ev_loss_bb": 2.0},
-         {"spot_leaf": "BB_vsRaiseCall_vEP_OOP", "spot_category": "vsRaiseCall",
-          "eff_stack": "short"}),
-        ({"hand_id": "mp-s", "ev_loss_bb": 1.0},
-         {"spot_leaf": "BB_vsRaiseCall_vMP_OOP", "spot_category": "vsRaiseCall",
-          "eff_stack": "short"}),
-        ({"hand_id": "ep-m", "ev_loss_bb": 4.0},
-         {"spot_leaf": "BB_vsRaiseCall_vEP_OOP", "spot_category": "vsRaiseCall",
-          "eff_stack": "medium"}),
-    ]
-
-    groups, rejected = partition_queue_sources(row, resolved)
-
-    assert sorted(groups) == [
-        ("BB_vsRaiseCall_vEP_OOP", "short"),
-        ("BB_vsRaiseCall_vMP_OOP", "short"),
-    ]
-    assert [entry["hand_id"] for entry in rejected] == ["ep-m"]
+    conn = AsyncMock()
+    conn.fetch.return_value = [dict(_decision("EP"), hero_pos="BB", prescription_scope="all",
+                                    n=2, total_ev=1.0, avg_ev=0.5, source_hands=[_source("EP")])]
+    builder = AsyncMock(return_value="https://app.gtowizard.com/practice/trainer?depth_list=10.125")
+    monkeypatch.setattr(queue_feed, "queue_drill_url_from_sources", builder)
+    asyncio.run(session_review._spot_items(conn, 7, user_id=7))
+    assert builder.await_args.kwargs == dict(depths=list(MTT_DEPTHS), solver_user_id=7)
 
 
 def test_queue_audit_splits_exact_custom_spots_by_stack_band():
-    from scripts.audit_queue_granularity import partition_queue_sources
-
     leaf = "flop:SRP:LPvBB:IP:vs_check"
-    groups, rejected = partition_queue_sources(
-        {"id": 9, "spot_leaf": leaf, "depth_scope": "all"},
-        [
-            ({"hand_id": "short"}, {
-                "spot_leaf": leaf, "spot_category": "flop",
-                "eff_stack": "short",
-            }),
-            ({"hand_id": "medium"}, {
-                "spot_leaf": leaf, "spot_category": "flop",
-                "eff_stack": "medium",
-            }),
-        ],
-    )
-
+    pairs = [(_source(band), dict(spot_leaf=leaf, spot_category="flop", eff_stack=band))
+             for band in ("short", "medium")]
+    groups, rejected = partition_queue_sources({"depth_scope": "all"}, pairs)
     assert sorted(groups) == [(leaf, "medium"), (leaf, "short")]
-    assert rejected == []
+    assert not rejected
 
 
-def test_queue_audit_does_not_create_tiny_auto_split_items():
-    from scripts.audit_queue_granularity import repair_group_is_admissible
-
-    def group(*entries, origin=1):
-        return {
-            "origins": {origin},
-            "pairs": [(entry, {}) for entry in entries],
-        }
-
-    rows = {
-        1: {"added_by": "auto"},
-        2: {"added_by": "manual"},
-    }
-    tiny_online = group({"src": "online", "ev_loss_bb": 0.9})
-    enough_online = group(*[
-        {"hand_id": f"h{i}", "src": "online", "ev_loss_bb": 1.0}
-        for i in range(3)
-    ])
-    severe_live = group({"src": "live", "ev_loss_bb": 1.2})
-    explicit = group({"src": "online", "ev_loss_bb": 0.1}, origin=2)
-
-    assert repair_group_is_admissible(tiny_online, rows) is False
-    assert repair_group_is_admissible(enough_online, rows) is True
-    assert repair_group_is_admissible(severe_live, rows) is True
-    assert repair_group_is_admissible(explicit, rows) is True
+@pytest.mark.parametrize("origin,source,count,loss,expected", [
+    ("auto", "online", 1, 0.9, False), ("auto", "online", 3, 1, True),
+    ("auto", "live", 1, 1.2, True), ("manual", "online", 1, 0.1, True),
+])
+def test_queue_audit_reapplies_promotion_rules(origin, source, count, loss, expected):
+    pairs = [(dict(_source(str(i), loss), src=source), {}) for i in range(count)]
+    group = {"origins": {1}, "pairs": pairs}
+    assert audit.repair_group_is_admissible(group, {1: {"added_by": origin}}) is expected
 
 
 @pytest.mark.integration
-def test_queue_audit_canonicalizes_retired_open_row_in_same_transaction(monkeypatch):
-    from scripts import audit_queue_granularity as audit
-
-    row = {
-        "id": 7, "kind": "drill", "status": "prescribed",
-        "spot_leaf": "BB_vsRaiseCall_OOP", "spot_category": "vsRaiseCall",
-        "depth_scope": "short", "added_by": "auto",
-        "source_hands": [{"hand_id": "ep"}, {"hand_id": "mp"}],
-    }
-    entries = [
-        {"hand_id": "ep", "src": "online", "ev_loss_bb": 0.5},
-        {"hand_id": "mp", "src": "online", "ev_loss_bb": 0.4},
-    ]
-    decisions = [
-        {"spot_leaf": "BB_vsRaiseCall_vEP_OOP",
-         "spot_category": "vsRaiseCall", "eff_stack": "short"},
-        {"spot_leaf": "BB_vsRaiseCall_vMP_OOP",
-         "spot_category": "vsRaiseCall", "eff_stack": "short"},
-    ]
-    writes = []
-
-    async def fake_resolved(_conn, _row):
-        return [list(zip(entries, decisions))]
-
-    async def fake_group(key, group, _rows, **_kwargs):
-        return {
-            "spot_leaf": key[0], "spot_category": "vsRaiseCall",
-            "label": key[0], "drill_url": "https://trainer",
-            "depth_scope": key[1],
-            "source_hands": [entry for entry, _decision in group["pairs"]],
-            "n_sources": len(group["pairs"]), "total_ev_loss_bb": 0.5,
-            "bias": None, "preserved_url": False,
-        }
-
-    async def fake_write(_conn, queue_id, item, template, status):
-        writes.append((queue_id, item["spot_leaf"], status,
-                       template.get("clear_reason"), template.get("cleared_at")))
-        return queue_id or 100 + len(writes), True
-
-    class Tx:
-        _state = "started"
-
-        async def start(self):
-            pass
-
-        async def rollback(self):
-            self._state = "rolledback"
-
-        async def commit(self):
-            self._state = "committed"
-
-    class Conn:
-        def transaction(self):
-            return Tx()
-
-        async def fetch(self, _sql):
-            return [row]
-
-        async def execute(self, *_args):
-            pass
-
-    monkeypatch.setattr(audit, "resolve_queue_rows", fake_resolved)
-    monkeypatch.setattr(audit, "_canonical_group", fake_group)
-    monkeypatch.setattr(audit, "_write_group", fake_write)
-
-    summary = asyncio.run(audit.audit_and_repair(Conn(), fix=False))
-
-    assert summary["rows_retired"] == 1
-    assert [(queue_id, leaf, status) for queue_id, leaf, status, *_ in writes] == [
-        (7, "BB_vsRaiseCall_vEP_OOP", "cleared"),
-        (None, "BB_vsRaiseCall_vMP_OOP", "cleared"),
-    ]
-    assert all(reason == "scope_dedupe" and cleared_at is not None
-               for *_prefix, reason, cleared_at in writes)
+def test_queue_audit_retires_underqualified_split_and_preserves_history(monkeypatch):
+    evidence = [_source("EP"), _source("MP", 0.4), _source("LP", 4)]
+    row = dict(id=7, status="prescribed", added_by="auto", depth_scope="short",
+               spot_leaf="BB_vsRaiseCall_OOP", spot_category="vsRaiseCall", source_hands=evidence)
+    ledger = [_decision("EP"), _decision("MP"), _decision("LP", "medium")]
+    tx = AsyncMock()
+    conn = Mock(transaction=Mock(return_value=tx), execute=AsyncMock(), fetchval=AsyncMock(),
+                fetch=AsyncMock(side_effect=[[row], ledger, [row]]))
+    monkeypatch.setattr(audit, "scoped_drill_url", AsyncMock(return_value="https://trainer"))
+    result = asyncio.run(audit.audit_and_repair(conn))
+    assert not result["unresolved"] and result["rows_retired"] == 1
+    assert result["out_of_scope_sources_removed"] == 1
+    first = conn.execute.await_args.args
+    second = conn.fetchval.await_args.args
+    assert first[1:3] == (7, "BB_vsRaiseCall_vEP_OOP")
+    assert second[1] == "BB_vsRaiseCall_vMP_OOP"
+    assert first[9] == second[5] == "cleared"
+    assert first[11] == second[14] and first[11] is not None
+    assert first[12] == second[22] == "scope_dedupe"
+    tx.rollback.assert_awaited_once()
 
 
 def test_queue_audit_migrates_legacy_numeric_depths_without_losing_sources():
-    from scripts.audit_queue_granularity import partition_queue_sources
 
     leaf = 'EP_RFI'
     for old_scope, depth, new_scope in [('medium', 25.125, 'short'),
@@ -300,7 +136,6 @@ def test_queue_audit_migrates_legacy_numeric_depths_without_losing_sources():
 
 
 def test_queue_audit_accepts_new_scope_and_rejects_actual_unrelated_scope():
-    from scripts.audit_queue_granularity import partition_queue_sources
 
     leaf = 'EP_RFI'
     migrated = ({'hand_id': '25'}, {'spot_leaf': leaf, 'spot_category': 'RFI',
@@ -316,7 +151,6 @@ def test_queue_audit_accepts_new_scope_and_rejects_actual_unrelated_scope():
 @pytest.mark.parametrize("runtime", [False, True])
 @pytest.mark.integration
 def test_queue_urls_reject_mixed_action_lines_before_solver(monkeypatch, runtime):
-    from unittest.mock import AsyncMock, Mock
     from src.training import queue_solver as queue
 
     conn = AsyncMock()
@@ -335,7 +169,6 @@ def test_queue_urls_reject_mixed_action_lines_before_solver(monkeypatch, runtime
 
 @pytest.mark.integration
 def test_audit_reads_once_without_shifting_a_missing_decision_to_another_hand():
-    from unittest.mock import AsyncMock
     from src.training.queue_sources import resolve_queue_rows
 
     conn = AsyncMock()
@@ -354,3 +187,41 @@ def test_audit_reads_once_without_shifting_a_missing_decision_to_another_hand():
     assert [e["decision_idx"] for e, _ in other] == [0, 1]
     assert pairs[1][0]["src"] == "live"
     conn.fetch.assert_awaited_once()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("concurrent_edit", [False, True])
+def test_audit_reuses_shortcuts_before_transaction_and_rejects_stale_rows(monkeypatch, concurrent_edit):
+    from urllib.parse import parse_qs, urlsplit
+    from src.gtow import api
+    from tests.regression.test_drill_hand_selector import _solution
+
+    rows = [dict(id=i, status="cleared", spot_leaf="CO_RFI", depth_scope="short",
+                 source_hands=[dict(hand_id=str(i), street="preflop")]) for i in range(2)]
+    ledger = [dict(gtow_hand_id=str(i), street="preflop", decision_idx=0, spot_leaf="CO_RFI",
+                   position="CO", hero_hand=cards, spot_category="RFI", eff_stack="short")
+              for i, cards in enumerate(("7h2d", "8h3d"))]
+    tx = AsyncMock()
+    snapshot = [dict(rows[0], status="pending"), rows[1]] if concurrent_edit else rows
+    conn = Mock(transaction=Mock(return_value=tx), execute=AsyncMock(),
+                fetch=AsyncMock(side_effect=[rows, ledger, snapshot]))
+    calls = []
+
+    def solution(**params):
+        calls.append((tx.start.await_count, params["depth"]))
+        return _solution({"AA": 1.0}, hero_position="CO")
+
+    monkeypatch.setattr(api, "get_spot_solution", solution)
+    summary = asyncio.run(audit.audit_and_repair(conn, fix=True))
+    assert calls and all(started == 0 for started, _ in calls)
+    assert len(calls) == len(set(calls)) == len(queue_sources.depths_for_scope("short"))
+    if concurrent_edit:
+        assert summary["unresolved"] and not summary["committed"]
+        conn.execute.assert_not_awaited()
+        tx.rollback.assert_awaited_once()
+    else:
+        assert summary["committed"] and summary["rows_updated"] == 2
+        ranges = [parse_qs(urlsplit(call.args[5]).query)["fh_groups"][0].split(",")
+                  for call in conn.execute.await_args_list]
+        assert "72o" in ranges[0] and "83o" not in ranges[0]
+        assert "83o" in ranges[1] and "72o" not in ranges[1]

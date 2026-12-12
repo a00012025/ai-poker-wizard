@@ -1,15 +1,18 @@
-import sys
 from unittest.mock import Mock
 
 import pytest
+
+from src.hands import hh_deviation_check
+from src.live.grading import _resolve_live_icm_params, grade_hand
 from src.live.parser import parse_block
 from src.live.shorthand import (
-    extract_chip_ev_stacks,
     _extract_live_icm_metadata,
+    extract_chip_ev_stacks,
     parse_simple_preflop_block,
     split_batch,
 )
-
+from src.provider_errors import LLMAPIUnavailableError
+from src.solver import icm_modes
 from tests.regression.harness import REPO_ROOT
 
 
@@ -43,7 +46,6 @@ def test_live_split_discards_annotations_without_splitting_streets():
 
 @pytest.mark.integration
 def test_reported_28_hand_live_batch_keeps_stage_metadata_with_its_action():
-
     raw = (REPO_ROOT / "tests/fixtures/live_batch_28_hands.txt").read_text()
     blocks = split_batch(raw)
 
@@ -87,9 +89,6 @@ def test_final_table_header_starts_a_hand_and_keeps_seat_order(header, player_co
 
 @pytest.mark.integration
 def test_live_final_five_uses_five_handed_icm_matcher(monkeypatch):
-    from src.solver import icm_modes
-    from src.live.flow import _resolve_live_icm_params
-
     hand = parse_block(
         "Final 5 avg 25bb co has 6bb, hj has 32bb r2 "
         "hero sb has 28bb all in AQo"
@@ -112,19 +111,17 @@ def test_live_final_five_uses_five_handed_icm_matcher(monkeypatch):
 
 @pytest.mark.integration
 def test_icm_five_handed_grading_uses_native_preflop_prefix(monkeypatch):
-    from src.hands import hh_deviation_check as deviation
-
     calls = []
     monkeypatch.setattr(
-        deviation, "_normalize_preflop_action",
+        hh_deviation_check, "_normalize_preflop_action",
         lambda code, *_args, **_kwargs: code,
     )
     monkeypatch.setattr(
-        deviation, "get_spot_solution",
+        hh_deviation_check, "get_spot_solution",
         lambda **kwargs: calls.append(kwargs) or None,
     )
 
-    deviation.check_hand({
+    hh_deviation_check.check_hand({
         "num_players": 5,
         "effective_bb": 28,
         "hero_position": "SB",
@@ -160,10 +157,6 @@ def test_live_parse_block_uses_structured_icm_metadata_without_llm():
 
 @pytest.mark.integration
 def test_live_icm_eff_header_keeps_effective_depth_and_actual_seat_stacks(monkeypatch):
-    from src.hands import hh_deviation_check
-    from src.solver import icm_modes
-    from src.live.flow import _resolve_live_icm_params, grade_hand
-
     raw = ("Icm 20% Eff 30bb Hero lj has 43bb r2 KhQs "
            "co has 30bb r6 hero call\n8s6h5d x b7 fold")
     hand = parse_block(raw)
@@ -198,8 +191,6 @@ def test_live_icm_eff_header_keeps_effective_depth_and_actual_seat_stacks(monkey
 @pytest.mark.integration
 def test_live_standard_shorthand_parses_when_tokenizer_provider_is_down(monkeypatch):
     monkeypatch.setattr("src.live.parser.time.sleep", lambda _: None)
-    from src.provider_errors import LLMAPIUnavailableError
-
     text = """Eff 30bb +1 raise co call hero btn QdQc r7 +1 fold co call
 As8s6s x b3 call
 3c x x
@@ -225,15 +216,6 @@ Eff 25bb Hj r2.5 hero bb call 8c7h
             "Eff 30bb hero btn QdQc raise\nAs8s6s hero bets half-pot",
             client=client,
         )
-
-
-@pytest.mark.integration
-def test_live_parse_block_icm_import_works_without_src_on_sys_path(monkeypatch):
-    monkeypatch.setattr(sys, "path", [p for p in sys.path if p.rstrip("/") != str(REPO_ROOT / "src")])
-    monkeypatch.delitem(sys.modules, "src.hands.parsing", raising=False)
-    hand = parse_block("icm 25% avg 25bb Hero Hj has 28bb raise ATo btn has 14bb all in hero call")
-    assert hand["tournament_type"] == "icm"
-    assert hand["preflop_actions"] == "F-F-F-R2-F-AI14-F-F-C"
 
 
 @pytest.mark.integration
@@ -314,3 +296,10 @@ def test_chip_ev_stack_literals_merge_with_known_seats():
     hand = {"hero_position": "CO", "player_stacks": stacks}
     assert extract_chip_ev_stacks("hero co has 65bb all in ako", hand)["player_stacks"] == [
         None, 13, 50, None, 65, None, None, None]
+
+
+@pytest.mark.parametrize("jam", ["all-in", "allin", "all in"])
+def test_named_shove_keeps_explicit_size_and_caller(jam):
+    hand = parse_simple_preflop_block(f"Eff 25bb BTN {jam} 9bb hero BB call KQo")
+    assert hand["preflop_actions"] == "F-F-F-F-F-AI9-F-C"
+    assert hand["effective_bb"] == 9

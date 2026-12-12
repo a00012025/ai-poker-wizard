@@ -1,7 +1,6 @@
 """Offline behavior checks for the Telegram-scoped live solver adapter."""
 
 import pytest
-import sys
 from types import SimpleNamespace
 
 pytest.importorskip("mcp")
@@ -200,41 +199,21 @@ def test_icm_node_requires_requested_stage_and_rejects_wrong_phase(monkeypatch):
     assert "icm_requested_percent" not in params
 
 
-def test_provider_boundary_uses_user_session_and_clears_it(monkeypatch):
+def test_live_node_request_scopes_and_releases_identity(monkeypatch):
+    from src.gtow import api, credentials
     from src.post_session.live_gtow import _fetch_for_user
 
-    calls = []
-    response = SimpleNamespace(status_code=200, raise_for_status=lambda: None,
-                               json=lambda: {"next_actions": {"available_actions": []}})
-    monkeypatch.setitem(sys.modules, "src.gtow.credentials", SimpleNamespace(
-        get_synced_credentials=lambda uid: (calls.append(("credentials", uid)) or
-                                             SimpleNamespace(access_token="private", client_id="client"))))
-    monkeypatch.setitem(sys.modules, "src.gtow.api", SimpleNamespace(
-        API_BASE="https://provider.test",
-        set_user_token=lambda *args: calls.append(("set", *args)),
-        _get_with_retry=lambda url, params: (calls.append(("get", url)) or response),
-        clear_user_token=lambda: calls.append(("clear",)),
-    ))
-    assert _fetch_for_user(42, "next-actions", SpotQuery().model_dump()) == response.json()
-    assert calls[0] == ("credentials", 42)
-    assert calls[1] == ("set", "private", "client", 42)
-    assert calls[-1] == ("clear",)
+    def request(url, params):
+        assert api._thread_local.user_id == 42
+        assert url.endswith("/next-actions/")
+        return SimpleNamespace(status_code=204)
 
-
-def test_mismatched_process_user_cannot_override_verified_user(monkeypatch):
-    from src.post_session.live_gtow import _fetch_for_user
-
-    monkeypatch.setenv("GTOW_USER_ID", "88")
-    monkeypatch.setitem(sys.modules, "src.gtow.credentials", SimpleNamespace(
-        get_synced_credentials=lambda *_: pytest.fail("credential read")))
-    monkeypatch.setitem(sys.modules, "src.gtow.api", SimpleNamespace(
-        API_BASE="https://provider.test",
-        set_user_token=lambda *_: pytest.fail("token set"),
-        _get_with_retry=lambda *_: pytest.fail("network request"),
-        clear_user_token=lambda: None,
-    ))
-    with pytest.raises(PermissionError, match="GTOW_USER_ID"):
-        _fetch_for_user(42, "next-actions", SpotQuery().model_dump())
+    monkeypatch.delenv("GTOW_USER_ID", raising=False)
+    monkeypatch.setattr(credentials, "get_synced_credentials", lambda uid:
+                        SimpleNamespace(access_token="private", client_id="client"))
+    monkeypatch.setattr(api, "_get_with_retry", request)
+    assert _fetch_for_user(42, "next-actions", {}) is None
+    assert api._thread_local.user_id is None
 
 
 def test_postflop_chart_labels_suit_aggregation_and_missing_node(monkeypatch):

@@ -1,12 +1,12 @@
-from src.training import queue_sources
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import ANY, AsyncMock
 
-from src.live import flow as live_flow
 import pytest
 
+from src.live import flow as live_flow
 from src.telegram_bot import queue as bot_queue
+from src.training import queue_sources
 
 from .examples import _mk_result
 
@@ -40,8 +40,6 @@ def test_queue_page_runtime_uses_source_isolated_ev_order(live_bot):
 def test_queue_feed_dedupe_and_reopen():
     """§5.2 idempotency primitives: entry_key identity, Python-side diff that
     only adds fresh entries' EV, and the re-open route (merge / insert / skip)."""
-    from datetime import datetime, timedelta, timezone
-
     e = {"hand_id": "h1", "street": "flop", "decision_idx": 0,
          "ev_loss_bb": 0.5, "src": "online"}
     assert queue_sources.entry_key(e) == ("h1", "flop", 0)

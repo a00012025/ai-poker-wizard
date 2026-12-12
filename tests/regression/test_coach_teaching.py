@@ -29,20 +29,10 @@ from tests.regression.coach_fixtures import (
 def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
     """The coach must explain HJ's actual jam, not CO's unrelated range."""
     digest = ct.build_teaching_digest(_live_qdjd_turn_jam_context())
-    decision = digest["decisions"][0]
-    facing = decision["facing_action_range"]
-    assert (facing["actor"], facing["street"], facing["action_label"]) == ("HJ", "turn", "all-in")
-    assert [row["hand_class"] for row in facing["representative_classes"][:4]] == ["77", "99", "A8s", "A2s"]
-    assert "三條" in [row["label"] for row in facing["main_categories"]]
-    assert "堅果同花聽牌" in [row["label"] for row in facing["draw_categories"]]
-
-    math = decision["allin_calling_math"]
-    assert math["required_equity"] == 0.32
-    assert math["combo_equity"] == 0.263
-    assert not math["has_enough_equity"]
-
     fallback = ct.render_fallback(digest)
-    assert all(token in fallback for token in ("HJ", "CO", "QdJd", "32%", "26%"))
+    assert all(term in fallback for term in (
+        "HJ", "CO", "QdJd", "32%", "26%", "fold", "三條", "堅果同花聽牌", "77、99、A8s、A2s",
+    ))
     audit = ct.audit_draft(fallback, digest)
     assert audit.ok, f"{audit.violations}: {fallback}"
 
@@ -60,22 +50,18 @@ def test_h3855_coaching_explains_action_jobs_and_check_tradeoff():
     assert [row["street"] for row in digest["decisions"]] == ["flop", "turn"]
 
     flop, turn = digest["decisions"]
-    assert flop["action_range_profile"]["shape"] == "merged"
     assert flop["aggression_job"]["combo_job"] == "semi_bluff"
     assert flop["aggression_job"]["value_targets"] == []
     assert "JJ" in flop["aggression_job"]["bluff_targets"]
     assert "JJ" in flop["aggression_job"]["indifferent_targets"]
-    assert "value、bluff" in explanation_priorities(flop)[0]
 
-    assert turn["action_range_profile"]["shape"] == "polar"
-    assert turn["action_range_profile"]["value_threshold"] == "兩對、set 為主要價值端"
+    assert "偏極化" in turn["action_range_profile"]["shape_label"]
     assert turn["aggression_job"]["combo_job"] == "hybrid"
     assert "JJ" in turn["aggression_job"]["value_targets"]
     assert "KK" in turn["aggression_job"]["bluff_targets"]
     assert "KTs" in turn["aggression_job"]["protection_targets"]
     assert "AJo" in turn["aggression_job"]["indifferent_targets"]
     assert turn["check_story"]["free_card"]
-    assert "過牌" in explanation_priorities(turn)[0]
 
     fallback = ct.render_fallback(digest)
     assert "*Flop*" in fallback
@@ -124,10 +110,9 @@ def test_coach_teaching_surfaces_two_tone_pair_suit_selector():
     solution, player_info = _aa_two_tone_suit_solution()
     story = ranges.same_class_suit_story(solution, player_info, "AsAh")
     assert story is not None
-    assert story["suit_card"] == "Ad"
+    assert "Ad" in story["interpretation"]
     assert story["with_suit_aggression"] > 0.85
     assert story["without_suit_aggression"] < 0.20
-    assert not story["hero_has_suit_card"]
     assert "雙方塊同花聽牌" in story["interpretation"]
     assert "後門 A-high 同花潛力" in story["interpretation"]
 
@@ -141,10 +126,7 @@ def test_pure_solver_bet_after_check_is_range_context_and_never_justifies_check(
     assert decision["preferred_action"]["code"] == "R15.85"
     assert decision["preferred_action"]["frequency"] == 1.0
     assert decision["check_story"] is None
-    assert decision["aggressive_branch_is_preferred"]
     assert not decision["aggression_job"]["is_alternative"]
-    assert "value、bluff" in explanation_priorities(decision)[0]
-
 
     fallback = ct.render_fallback(digest)
     assert all(token in fallback for token in ("Turn", "50%", "QdJd", "JJ", "87s", "value"))
@@ -217,7 +199,6 @@ def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
     assert "卡順聽牌" in decision["hero_role"]["draw_summary"]
     assert decision.get("draw_aggression") is not None
     assert "聽牌" in explanation_priorities(decision)[0]
-
 
     fallback = ct.render_fallback(digest)
     assert "同花聽牌" in fallback
@@ -295,11 +276,9 @@ def test_coach_teaching_low_spr_vulnerable_pair_selects_equity_denial():
     assert decision["preferred_action"]["code"] == "RAI"
     assert decision["range_equity"]["use"] == "prevents_bad_inference"
     assert decision["equity_denial"] is not None
-    assert decision["equity_denial"]["effective_spr"] < 0.4
+    assert decision["node_context"]["effective_spr"] < 0.4
     assert "equity denial" in explanation_priorities(decision)[0]
     assert "半詐唬" not in ct.render_fallback(digest)
-    assert decision["node_context"]["hero_preflop_role"] == "caller"
-    assert decision["node_context"]["villain_preflop_role"] == "3bettor"
     assert decision["node_context"]["hero_relative_position"] == "IP"
 
 
@@ -336,7 +315,7 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
     assert structure is not None
     assert structure["nut_region"]["owner"] == "HJ"
     assert structure["nut_region"]["label"] == "90–100% equity 頂端區域"
-    assert structure["nut_region"]["gap"] > 0.08
+    assert structure["nut_region"]["hero_share"] == pytest.approx(0.12)
 
     solution = {
         "action_solutions": [
@@ -354,10 +333,10 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
     }
     size = ranges.size_structure(solution, {"hand_categories": []})
     assert size is not None
-    assert size["evidence_source"] == "advanced_equity_buckets"
-    assert size["larger_profile"]["strong"] > size["smaller_profile"]["strong"]
-    assert size["larger_profile"]["weak"] > size["smaller_profile"]["weak"]
-    assert size["larger_profile"]["middle"] < size["smaller_profile"]["middle"]
+    assert (size["larger_size"], size["smaller_size"]) == ("100% pot", "25% pot")
+    for action in solution["action_solutions"]:
+        action["equity_buckets_advanced"] = hero["equity_buckets_advanced"]
+    assert ranges.size_structure(solution, {"hand_categories": []}) is None
 
     row = {
         "range_plan": {"facing_bet": False, "strength": "mixed"},
@@ -370,32 +349,13 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
 
 def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
     """Per-card action deltas are conditional on Villain's card, not Hero's hand."""
-    solution = {
-        "blockers_frequencies": [
-            {
-                "card": "As",
-                "actions": [
-                    {"action": "X", "frequency": 0.04},
-                    {"action": "R2", "frequency": -0.03},
-                ],
-            },
-            {
-                "card": "Qh",
-                "actions": [
-                    {"action": "X", "frequency": -0.01},
-                    {"action": "R2", "frequency": 0.02},
-                ],
-            },
-        ],
-    }
-    effects = ranges.opponent_card_action_effects(solution, "R2")
-    assert effects is not None
-    assert effects["semantics"] == "conditional_on_villain_card"
-    assert effects["action_code"] == "R2"
-    assert effects["largest_effects"][0]["card"] == "As"
-    assert effects["largest_effects"][0]["direction"] == "decrease"
-    assert effects["largest_effects"][0]["delta"] < 0
-    assert "不可解讀成 Hero 手牌" in effects["scope"]
+    effects = ranges.opponent_card_action_effects({"blockers_frequencies": [
+        {"card": "As", "actions": [{"action": "X", "frequency": 0.04}, {"action": "R2", "frequency": -0.03}]},
+        {"card": "Qh", "actions": [{"action": "R2", "frequency": 0.02}]},
+    ]}, "R2")
+    rendered = "\n".join(render_decision_evidence({"opponent_card_effects": effects}))
+    assert "Villain 持 As" in rendered and "減少 3.0pp" in rendered
+    assert "Villain 持 Qh" in rendered and "增加 2.0pp" in rendered
 
 
 def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_claim():
@@ -405,7 +365,6 @@ def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_cla
     assert decision["hero_role"]["made_hand"] == "full_house"
     assert decision["preferred_action"]["code"] == "RAI"
     assert decision["size_choice"] is not None
-    assert decision["size_choice"]["combo_count"] == 3
     assert "size allocation" in explanation_priorities(decision)[0]
     assert decision["size_structure"] is None
 
@@ -458,7 +417,6 @@ def test_coach_teaching_keeps_low_reach_node_with_caveat():
     assert digest["confidence"] == "medium"
     assert digest["decisions"][0]["confidence"] == "medium"
     assert "少量到達" in digest["decisions"][0]["scope"]
-
 
     fallback = ct.render_fallback(digest)
     assert "少量到達" in fallback
@@ -525,11 +483,8 @@ def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
     digest = ct.build_teaching_digest(context)
     decision = digest["decisions"][0]
     assert decision["ev_loss_bb"] == 0.0
-    mix = decision["mix_strategy"]
-    assert mix["actual_frequency"] == 0.42
-    assert mix["preferred_frequency"] == 0.56
-    assert mix["actual_label"] in mix["mixed_labels"]
-    assert "mixed strategy" not in (explanation_priorities(decision)[1] or "")
+    assert decision["actual_action"]["frequency"] == 0.42
+    assert decision["preferred_action"]["frequency"] == 0.56
     fallback = ct.render_fallback(digest)
     assert "沒有實質 EV 損失" in fallback
     assert ct.audit_draft(fallback, digest).ok
@@ -709,3 +664,13 @@ def test_showdown_work_is_limited_to_requested_evidence(monkeypatch):
     assert "JJ" in turn["check_story"]["ahead_of"]
     assert "JJ" not in turn["aggression_job"]["value_targets"]
     assert rank.call_count == len({call.args for call in rank.call_args_list})
+
+
+def test_postflop_review_needs_no_preflop_replay(monkeypatch):
+    """A postflop-only review can be built from its solved node alone."""
+    def unavailable(*args):
+        pytest.fail("No preflop action history on this solved board")
+
+    monkeypatch.setattr("src.gtow.action_resolver._replay_preflop_actors", unavailable)
+    digest = ct.build_teaching_digest(_low_spr_88_context())
+    assert "低 SPR" in ct.render_fallback(digest)

@@ -1,11 +1,16 @@
-from src.live import flow as live_flow
 import pytest
+from pydantic import ValidationError
+
+from src.hands.hh_parser import POSITION_ORDERS
+from src.live import grading
+from src.live.grading import _resolve_live_icm_params
 from src.live.parser import LiveTokenizedHand, parse_block
 from src.live.shorthand import (
     _extract_live_icm_metadata,
     parse_simple_preflop_block,
     split_batch,
 )
+from src.solver import icm_modes
 
 from .examples import _tokenizer
 
@@ -19,7 +24,6 @@ from .examples import _tokenizer
     ('Icm 5% avg 27bb, Hero has 16bb, lj has 30bb, hero utg r2 99 lj r6 hero fold', 'UTG', 16, {'UTG': 16, 'LJ': 30}),
 ])
 def test_reported_icm_seat_stacks(raw, position, hero_stack, seat_stacks):
-    from src.hands.hh_parser import POSITION_ORDERS
     hand = parse_simple_preflop_block(raw)
     assert hand is not None
     assert hand['hero_position'] == position
@@ -37,7 +41,6 @@ def test_reported_icm_seat_stacks(raw, position, hero_stack, seat_stacks):
 @pytest.mark.integration
 def test_reported_icm_multistreet_stacks(raw, position, hero_stack,
                                          opponent, opponent_stack, monkeypatch):
-    from src.hands.hh_parser import POSITION_ORDERS
     monkeypatch.setattr("src.live.parser.OpenAI", lambda **_: pytest.fail("unexpected API call"))
     hand = parse_block(raw)
     assert hand['hero_position'] == position
@@ -48,7 +51,6 @@ def test_reported_icm_multistreet_stacks(raw, position, hero_stack,
 
 
 def test_icm_raw_seat_stacks_override_llm_seat_guess():
-    from src.hands.hh_parser import POSITION_ORDERS
     order = POSITION_ORDERS[8]
     guessed = [None] * 8
     guessed[order.index('SB')] = 37
@@ -60,11 +62,6 @@ def test_icm_raw_seat_stacks_override_llm_seat_guess():
     for seat, stack in {'LJ': 37, 'SB': 60, 'UTG+1': 20}.items():
         expected[order.index(seat)] = stack
     assert result['player_stacks'] == expected
-
-
-@pytest.mark.parametrize("depth, expected", [(15, 17), (100, None)])
-def test_next_depth_up(depth, expected):
-    assert live_flow._next_depth_up(depth) == expected
 
 
 @pytest.mark.parametrize(('block', 'hero', 'cards', 'average', 'stack', 'line'), [
@@ -88,7 +85,6 @@ def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, lin
     assert hand['effective_bb'] == stack
     assert hand['average_stack_bb'] == average
     assert hand['preflop_actions'] == line
-    from src.hands.hh_parser import POSITION_ORDERS
     order = POSITION_ORDERS[8]
     expected = [None] * 8
     expected[order.index(hero)] = stack
@@ -109,7 +105,6 @@ def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, lin
 
 @pytest.mark.integration
 def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
-    from src.solver import icm_modes
     monkeypatch.setattr(icm_modes, '_load_game_modes', lambda: [{
         'name': 'MTTGeneral_ICM8m1000PTBUBBLE152PT', 'players': 8,
         'info': {'tournament_phase': 'BUBBLELATE', 'tournament_players': 1000, 'players_remaining': 152},
@@ -123,7 +118,7 @@ def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
     hand = parse_simple_preflop_block(
         'Icm near bubble avg 30bb bb has 80bb, hero lj has 16bb fold 88')
     hand['phase'] = '15.2%'
-    result = live_flow._resolve_live_icm_params(hand)
+    result = grading._resolve_live_icm_params(hand)
     assert result['solver_stacks'][2] == 16
     assert result['solver_stacks'][7] == 80
     assert result['solver_average_bb'] == 30
@@ -156,7 +151,6 @@ def test_live_llm_icm_metadata_survives_replay(monkeypatch):
                                         ('phase', 'not-a-phase'), ('players_remaining_percent', 0),
                                         ('players_remaining_percent', 101), ('players_remaining_percent', float('nan'))])
 def test_live_llm_icm_metadata_rejects_invalid_values(field, value):
-    from pydantic import ValidationError
     with pytest.raises(ValidationError):
         LiveTokenizedHand.model_validate({field: value})
 
@@ -188,8 +182,6 @@ def test_live_final_tables_are_not_percent_matched(stage):
 
 @pytest.mark.integration
 def test_live_icm_percent_reaches_grading_resolver(monkeypatch):
-    from src.solver import icm_modes
-    from src.live.flow import _resolve_live_icm_params
     seen = {}
     monkeypatch.setattr(icm_modes, 'find_icm_params', lambda **kwargs: seen.update(kwargs) or {})
     _resolve_live_icm_params({

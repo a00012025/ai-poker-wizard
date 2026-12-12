@@ -23,7 +23,6 @@ data/
 tests/
 docs/
 *.png
-!src/ocr/templates/dealer_button.png
 **/__pycache__/
 **/*.pyc
 .pytest_cache/

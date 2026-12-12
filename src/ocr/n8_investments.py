@@ -212,7 +212,7 @@ def _uncalled_shoves(entries, postflop):
 
 
 def read_investment(columns, hero_position, hero_stack, all_stacks):
-    blinds_col, preflop_col, street_cols, _ = _panel_columns(columns)
+    blinds_col, preflop_col, street_cols = _panel_columns(columns)
     # ---- Determine hero blind ----
     hero_blind = 0.0
 

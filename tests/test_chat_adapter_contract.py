@@ -20,17 +20,6 @@ class FakeStatus:
         self.deleted = True
 
 
-class NoopTyping:
-    def __init__(self, chat):
-        self.chat = chat
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *args):
-        return None
-
-
 def _bot(session_manager):
     from src.telegram_bot.bot import PokerWizardBot
 
@@ -39,19 +28,6 @@ def _bot(session_manager):
     bot.log = logging.getLogger("test_chat_adapter_contract")
     bot._user_locks = {}
     return bot
-
-
-def test_history_checkpoint_restores_only_user_visible_turns():
-    from src.poker_session import PokerSession
-
-    session = object.__new__(PokerSession)
-    session.histories = {42: ["visible"]}
-    checkpoint = session.history_checkpoint(42)
-    session.histories[42].append("not delivered")
-
-    session.restore_history(42, checkpoint)
-
-    assert session.histories[42] == ["visible"]
 
 
 def test_reply_timeout_propagates_after_retries(monkeypatch):
@@ -170,68 +146,53 @@ def test_failed_followup_callback_can_be_retried():
 
 
 @pytest.mark.integration
-def test_range_images_send_initial_then_latest_tool_image_once(monkeypatch):
+@pytest.mark.parametrize("flow", ["range", "preflop", "pending"])
+def test_range_images_retry_only_missing_charts(monkeypatch, flow):
     from src.solver import range_image
 
+    pending = {}
+    context = {}
+    if flow == "preflop":
+        context = {
+            "hand": {"hero_position": "UTG+1", "hero_hand": "AKo"},
+            "hero_spots": [{"street": "preflop", "header": f"【{name}】"}
+                           for name in ("Preflop", "Preflop — Facing 3-bet")],
+            "solutions": [b"open", b"versus-three-bet"],
+        }
+        expected = [(b"open", "📊 UTG+1 Preflop"), (b"versus-three-bet", "📊 UTG+1 Preflop — Facing 3-bet")]
+    elif flow == "range":
+        context = {
+            "hand": {"hero_position": "HJ", "no_hero_hand": True},
+            "hero_spots": [{"street": "flop"}, {"street": "turn"}],
+            "solutions": [None, b"auto"],
+        }
+        pending[42] = [(b"old", "old"), (b"new", "new")]
+        expected = [(b"auto", "📊 HJ Turn"), (b"new", "new")]
+    else:
+        pending[42] = [(b"range", "caption")]
+        expected = list(pending[42])
+
     sent = []
+    fail_once = True
 
-    class Chat:
-        async def send_photo(self, *, photo, caption):
-            sent.append((photo, caption))
+    async def send_photo(*, photo, caption):
+        nonlocal fail_once
+        if fail_once and photo == expected[-1][0]:
+            fail_once = False
+            raise RuntimeError("telegram unavailable")
+        sent.append((photo, caption))
 
-    context = {
-        "hand": {"hero_position": "HJ", "no_hero_hand": True},
-        "hero_spots": [
-            {"street": "flop", "solver_hero_pos": "HJ", "params": {}},
-            {"street": "turn", "solver_hero_pos": "HJ", "params": {}},
-        ],
-        "solutions": [None, {"solution": True}],
-    }
-    session = SimpleNamespace(
-        hand_contexts={42: context},
-        pending_images={42: [(b"old", "old"), (b"new", "new")]},
-    )
-    bot = _bot(session)
-    monkeypatch.setattr(
-        range_image, "generate_range_grid", lambda *args, **kwargs: b"auto"
-    )
-    update = SimpleNamespace(effective_chat=Chat())
+    def render(solution, position, *, title):
+        assert position == context["hand"]["hero_position"]
+        return solution
 
-    asyncio.run(bot._send_pending_range_images(update, 42, "test"))
-    asyncio.run(bot._send_pending_range_images(update, 42, "test"))
-
-    assert sent == [(b"auto", "📊 HJ Turn"), (b"new", "new")]
-    assert context["_range_img_sent"] is True
-    assert 42 not in session.pending_images
-
-
-@pytest.mark.integration
-def test_failed_range_image_remains_queued_for_retry():
-    class Chat:
-        def __init__(self):
-            self.calls = 0
-            self.sent = []
-
-        async def send_photo(self, *, photo, caption):
-            self.calls += 1
-            if self.calls == 1:
-                raise RuntimeError("telegram unavailable")
-            self.sent.append((photo, caption))
-
-    chat = Chat()
-    session = SimpleNamespace(
-        hand_contexts={42: {"hand": {}}},
-        pending_images={42: [(b"range", "caption")]},
-    )
-    bot = _bot(session)
-    update = SimpleNamespace(effective_chat=chat)
-
-    asyncio.run(bot._send_pending_range_images(update, 42, "test"))
-    assert session.pending_images[42] == [(b"range", "caption")]
-
-    asyncio.run(bot._send_pending_range_images(update, 42, "test"))
-    assert chat.sent == [(b"range", "caption")]
-    assert 42 not in session.pending_images
+    monkeypatch.setattr(range_image, "generate_range_grid", render)
+    bot = _bot(SimpleNamespace(hand_contexts={42: context}, pending_images=pending))
+    update = SimpleNamespace(effective_chat=SimpleNamespace(send_photo=send_photo))
+    for attempt in range(3):
+        asyncio.run(bot._send_pending_range_images(update, 42, "test"))
+        assert sent == (expected if attempt else expected[:-1])
+    assert 42 not in pending
 
 
 @pytest.fixture
@@ -259,7 +220,8 @@ def chat(monkeypatch):
         message=SimpleNamespace(text="question", chat=object(), reply_text=AsyncMock()),
     )
     status = FakeStatus()
-    monkeypatch.setattr(bot_module, "_TypingLoop", NoopTyping)
+    from contextlib import nullcontext
+    monkeypatch.setattr(bot_module, "_TypingLoop", lambda _: nullcontext())
     monkeypatch.setattr(bot_module, "_send_status", AsyncMock(return_value=status))
     return bot, update, status
 
@@ -275,10 +237,6 @@ def test_delivery_failure_restores_history(chat, monkeypatch, source):
     async def answer(*args, **kwargs):
         session.histories[42].append("invisible answer")
         return "answer"
-
-    async def deliver(text, **kwargs):
-        if text == "answer":
-            raise RuntimeError("telegram send failed")
 
     send = AsyncMock(side_effect=answer)
     failure = AsyncMock(side_effect=RuntimeError("telegram send failed"))
@@ -306,7 +264,6 @@ def test_delivery_failure_restores_history(chat, monkeypatch, source):
     else:
         session.analyze_parsed_hand = AsyncMock(return_value={})
         session.coach_parsed_hand = send
-        update.message.reply_text = deliver
         hand = {
             "hand_id": "TM1",
             "effective_bb": 50,
@@ -346,62 +303,9 @@ def test_text_parse_llm_api_failure_gets_stable_user_message(chat):
     bot.session_manager.send_message = AsyncMock(
         side_effect=RateLimitError("quota", response=Response(429, request=Request("POST", "https://test.invalid")), body=None)
     )
-    asyncio.run(bot._handle_message_inner(update, SimpleNamespace()))
-
+    asyncio.run(bot.handle_message(update, SimpleNamespace()))
+    bot.db.get_user_gto_token.assert_awaited_once_with(7)
     assert status.edits[-1] == "❌ LLM API 暫時無法使用，請稍後再試。"
-
-
-@pytest.mark.integration
-def test_preflop_only_hand_sends_open_and_three_bet_range_images(monkeypatch):
-    from src.solver import range_image
-
-    class Chat:
-        def __init__(self):
-            self.sent = []
-            self.fail_once = True
-
-        async def send_photo(self, *, photo, caption):
-            if self.fail_once and photo == b"versus-three-bet":
-                self.fail_once = False
-                raise RuntimeError("telegram unavailable")
-            self.sent.append((photo, caption))
-
-    context = {
-        "hand": {"hero_position": "UTG+1", "hero_hand": "AKo"},
-        "is_icm": False,
-        "hero_spots": [
-            {"street": "preflop", "header": "【Preflop】", "solver_hero_pos": "UTG+1"},
-            {
-                "street": "preflop",
-                "header": "【Preflop — Facing 3-bet】",
-                "solver_hero_pos": "UTG+1",
-            },
-        ],
-        "solutions": [{"png": b"open"}, {"png": b"versus-three-bet"}],
-    }
-    session = SimpleNamespace(hand_contexts={42: context}, pending_images={})
-    bot = _bot(session)
-    chat = Chat()
-    update = SimpleNamespace(effective_chat=chat)
-
-    def render(solution, position, *, title):
-        assert position == "UTG+1"
-        return solution["png"]
-
-    monkeypatch.setattr(range_image, "generate_range_grid", render)
-
-    async def deliver():
-        await bot._send_pending_range_images(update, 42, "test")
-        assert chat.sent == [(b"open", "📊 UTG+1 Preflop")]
-        await bot._send_pending_range_images(update, 42, "test")
-        await bot._send_pending_range_images(update, 42, "test")
-
-    asyncio.run(deliver())
-
-    assert chat.sent == [
-        (b"open", "📊 UTG+1 Preflop"),
-        (b"versus-three-bet", "📊 UTG+1 Preflop — Facing 3-bet"),
-    ]
 
 
 @pytest.mark.integration
@@ -434,6 +338,7 @@ def test_upload_checks_token_before_downloading_and_preserves_image(chat, source
 
     asyncio.run(bot.handle_upload(update, SimpleNamespace()))
 
+    bot.db.get_user_gto_token.assert_awaited_once_with(7)
     if source == "unpaired":
         image.get_file.assert_not_awaited()
         bot.session_manager.send_image_message.assert_not_awaited()
@@ -501,3 +406,24 @@ def test_logout_revokes_only_callers_credentials(chat):
     bot, update, _ = chat
     asyncio.run(bot.logout_command(update, SimpleNamespace()))
     bot.db.logout_gtow_user.assert_awaited_once_with(update.effective_user.id)
+
+
+@pytest.mark.integration
+def test_shared_chat_cannot_consume_owners_pending_live_upload(chat):
+    bot, update, _ = chat
+    bot.admin_chat_id = 99
+    bot._live_pending.add(42)
+    bot._process_live_batch = AsyncMock()
+    bot.session_manager.send_message = AsyncMock(return_value="answer")
+    asyncio.run(bot.handle_message(update, SimpleNamespace()))
+    bot._process_live_batch.assert_not_awaited()
+    assert 42 in bot._live_pending
+
+
+def test_clear_discards_pending_hand_artifacts(chat):
+    bot, _, _ = chat
+    session = bot.session_manager
+    session.pending_images = {42: [("old", "caption")], 77: [("other", "caption")]}
+    session.last_hand_ids = {42: "old", 77: "other"}
+    session.clear_session(42)
+    assert set(session.pending_images) == set(session.last_hand_ids) == {77}

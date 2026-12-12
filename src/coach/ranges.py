@@ -63,17 +63,6 @@ UNPAIRED_CATEGORIES = {"no_made_hand", "king_high", "ace_high"}
 _LIVE_DRAW_CATEGORIES = {
     "gutshot", "oesd", "flush_draw", "nut_flush_draw", "combo_draw",
 }
-_PREFLOP_ROLE_LABELS = {
-    "opener": "opener",
-    "3bettor": "3-bettor",
-    "4bettor": "4-bettor",
-    "5bettor": "5-bettor",
-    "caller": "caller",
-    "limper": "limper",
-    "checker": "checker",
-    "unknown": "角色不明",
-}
-
 
 def as_float(value, default: float | None = 0.0) -> float | None:
     try:
@@ -110,73 +99,36 @@ def _category_shares(player_info: dict) -> dict[str, float]:
 
 
 def _advanced_equity_profile(container: dict) -> dict | None:
-    """Collapse GTOW's advanced buckets into stable teaching regions.
-
-    The 90–100 bucket is a *top-equity region*, not proof of literal nuts.  The
-    broader strong/middle/weak split is used only to compare two ranges or two
-    action buckets at the same solved node.
-    """
+    """Use comparable equity regions, without treating 90–100 as literal nuts."""
     rows = container.get("equity_buckets_advanced") or []
     shares = {
         row.get("name"): as_float(row.get("total_frequency"), -1.0)
         for row in rows
         if row.get("name") and as_float(row.get("total_frequency"), -1.0) >= 0
     }
-    if not shares:
-        return None
     total = sum(shares.values())
     if total <= 0:
         return None
-    normalized = {name: value / total for name, value in shares.items()}
-    top = normalized.get("hands_90_100", 0.0)
-    strong = sum(
-        value for name, value in normalized.items()
-        if name in {"hands_70_80", "hands_80_90", "hands_90_100"}
-    )
-    middle = sum(
-        value for name, value in normalized.items()
-        if name in {"hands_50_60", "hands_60_70"}
-    )
-    weak = max(0.0, 1.0 - strong - middle)
-    return {
-        "top_90_100": top,
-        "strong": strong,
-        "middle": middle,
-        "weak": weak,
-        "extremes": strong + weak,
-        "buckets": normalized,
-    }
+    weights = {name: value / total for name, value in shares.items()}
+    strong = sum(v for k, v in weights.items() if k in {"hands_70_80", "hands_80_90", "hands_90_100"})
+    middle = sum(v for k, v in weights.items() if k in {"hands_50_60", "hands_60_70"})
+    return {"top": weights.get("hands_90_100", 0), "strong": strong,
+            "middle": middle, "weak": max(0.0, 1 - strong - middle)}
 
 
-def range_structure(hero: str, villain: str, hero_pi: dict,
-                     villain_pi: dict) -> dict | None:
-    """Quantify average/top-end range structure without claiming causality."""
-    hero_profile = _advanced_equity_profile(hero_pi)
-    villain_profile = _advanced_equity_profile(villain_pi)
-    if not hero_profile or not villain_profile:
+def range_structure(hero: str, villain: str, hero_pi: dict, villain_pi: dict) -> dict | None:
+    ours, theirs = _advanced_equity_profile(hero_pi), _advanced_equity_profile(villain_pi)
+    if not ours or not theirs:
         return None
-    top_gap = hero_profile["top_90_100"] - villain_profile["top_90_100"]
-    strong_gap = hero_profile["strong"] - villain_profile["strong"]
-    top_owner = hero if top_gap >= 0.02 else (villain if top_gap <= -0.02 else None)
-    strong_owner = hero if strong_gap >= 0.05 else (villain if strong_gap <= -0.05 else None)
+
+    def region(key, label, threshold):
+        gap = ours[key] - theirs[key]
+        owner = hero if gap >= threshold else (villain if gap <= -threshold else None)
+        return {"label": label, "hero_share": ours[key], "villain_share": theirs[key], "owner": owner}
+
     return {
-        "hero": hero_profile,
-        "villain": villain_profile,
-        "nut_region": {
-            "label": "90–100% equity 頂端區域",
-            "hero_share": hero_profile["top_90_100"],
-            "villain_share": villain_profile["top_90_100"],
-            "gap": top_gap,
-            "owner": top_owner,
-            "scope": "頂端 equity proxy，不等於 literal nuts，也不能單獨決定 size",
-        },
-        "strong_region": {
-            "label": "70–100% equity 強端區域",
-            "hero_share": hero_profile["strong"],
-            "villain_share": villain_profile["strong"],
-            "gap": strong_gap,
-            "owner": strong_owner,
-        },
+        "nut_region": region("top", "90–100% equity 頂端區域", 0.02),
+        "strong_region": region("strong", "70–100% equity 強端區域", 0.05),
     }
 
 
@@ -273,7 +225,6 @@ def label_actual_size(actual: dict | None, spot: dict) -> dict | None:
             f"（映射 solver bucket：{solver_label}）"
         ),
         "actual_pot_ratio": actual_ratio,
-        "solver_label": solver_label,
     })
     return row
 
@@ -369,11 +320,8 @@ def action_contract(actions: list[dict], range_plan: dict) -> dict:
         labels = "、".join(row["label"] for row in mixed)
         summary = f"這個 combo 在 {labels} 之間混合，以 {preferred['label']} 為主"
     return {
-        "mode": "facing_bet" if facing_bet else "unopened_action",
         "frequencies": frequencies,
         "continue_frequency": continue_frequency,
-        "preferred_code": preferred["code"],
-        "preferred_label": preferred["label"],
         "summary": summary,
     }
 
@@ -411,40 +359,15 @@ def preflop_roles(solution: dict, spot: dict) -> dict[str, str]:
     return roles
 
 
-def node_context(solution: dict, spot: dict, hero: str, villain: str) -> dict:
+def node_context(solution: dict, hero: str, villain: str) -> dict:
     game = solution.get("game") or {}
-    players = {
-        row.get("position"): row
-        for row in game.get("players") or [] if row.get("position")
-    }
-    roles = preflop_roles(solution, spot)
-    hero_player = players.get(hero) or {}
-    villain_player = players.get(villain) or {}
+    players = {row.get("position"): row for row in game.get("players") or []}
     pot = as_float(game.get("pot"))
-    current_stacks = [
-        as_float(player.get("current_stack"), -1.0)
-        for player in (hero_player, villain_player)
-    ]
-    effective_remaining = (
-        min(current_stacks) if pot > 0 and all(stack >= 0 for stack in current_stacks)
-        else None
-    )
-    effective_spr = effective_remaining / pot if effective_remaining is not None else None
-    hero_role = roles.get(hero, "unknown")
-    villain_role = roles.get(villain, "unknown")
-    hero_relative = hero_player.get("relative_postflop_position") or "unknown"
-    villain_relative = villain_player.get("relative_postflop_position") or "unknown"
+    stack = min(as_float(players.get(pos, {}).get("current_stack"), -1.0) for pos in (hero, villain))
     return {
-        "hero_preflop_role": hero_role,
-        "villain_preflop_role": villain_role,
-        "hero_relative_position": hero_relative,
-        "villain_relative_position": villain_relative,
+        "hero_relative_position": players.get(hero, {}).get("relative_postflop_position"),
         "pot_odds": as_float(game.get("pot_odds"), -1.0),
-        "effective_spr": effective_spr,
-        "actor_lock": (
-            f"Hero={hero}（{_PREFLOP_ROLE_LABELS[hero_role]}，{hero_relative}）；"
-            f"Villain={villain}（{_PREFLOP_ROLE_LABELS[villain_role]}，{villain_relative}）"
-        ),
+        "effective_spr": stack / pot if stack >= 0 and pot > 0 else None,
     }
 
 
@@ -507,7 +430,6 @@ def range_equity_story(hero: str, villain: str, hero_pi: dict, villain_pi: dict,
         "villain": villain,
         "hero_equity": hero_eq if hero_eq >= 0 else None,
         "villain_equity": villain_eq if villain_eq >= 0 else None,
-        "gap": gap,
         "interpretation": interpretation,
     }
 
@@ -526,7 +448,6 @@ def defense_price_story(node: dict, combo_equity: float | None,
         return None
     return {
         "pot_odds": pot_odds,
-        "combo_equity": combo_equity,
         "interpretation": (
             "這個 combo 的 raw equity 明顯高於面對此 size 的直接 pot odds，"
             "而且 solver 讓它高頻繼續；下注價格與防守門檻比平均 range equity 更直接"
@@ -543,20 +464,10 @@ def verified_live_draws(hand_truth: dict | None) -> list[str]:
 
 
 def draw_aggression_story(made_category: str | None,
-                           hand_truth: dict | None,
+                           live_draws: list[str],
                            combo_equity: float | None,
                            preferred: dict,
                            action_contract: dict) -> dict | None:
-    """Explain where an unmade aggressive draw gets its equity.
-
-    The current node proves the exact combo's raw equity and action
-    allocation.  It does not expose Villain's response to the raise, so fold
-    pressure may be described qualitatively but never assigned a percentage.
-    """
-    live_draws = verified_live_draws(hand_truth)
-    has_multiple_sources = (
-        len(live_draws) >= 2 or "combo_draw" in live_draws
-    )
     frequencies = action_contract.get("frequencies") or {}
     aggressive_frequency = sum(
         frequency for code, frequency in frequencies.items()
@@ -565,7 +476,7 @@ def draw_aggression_story(made_category: str | None,
     call_frequency = frequencies.get("C", 0.0)
     if (
         made_category not in UNPAIRED_CATEGORIES
-        or not has_multiple_sources
+        or (len(live_draws) < 2 and "combo_draw" not in live_draws)
         or combo_equity is None
         or not (preferred.get("code") or "").startswith("R")
         or aggressive_frequency < 0.90
@@ -574,13 +485,7 @@ def draw_aggression_story(made_category: str | None,
         return None
     draw_labels = [DRAW_ZH.get(draw, draw) for draw in live_draws]
     return {
-        "live_draws": live_draws,
         "draw_labels": draw_labels,
-        "draw_summary": "＋".join(draw_labels),
-        "combo_equity": combo_equity,
-        "aggressive_frequency": aggressive_frequency,
-        "call_frequency": call_frequency,
-        "preferred_label": preferred["label"],
         "interpretation": (
             f"Hero 仍是未成牌，改善 equity 來自{'與'.join(draw_labels)}。"
             f"Solver 幾乎不 call，而把它分到 raise/all-in、以 {preferred['label']} 為主；"
@@ -607,7 +512,6 @@ def _villain_unpaired_story(solution: dict, villain_pi: dict) -> dict | None:
     if total <= 0:
         return None
     draw_mass = 0.0
-    air_mass = 0.0
     live_draws: set[str] = set()
     for index, weight in enumerate(villain_range):
         if (
@@ -622,11 +526,8 @@ def _villain_unpaired_story(solution: dict, villain_pi: dict) -> dict | None:
         if draw in _LIVE_DRAW_CATEGORIES:
             draw_mass += weight
             live_draws.add(draw)
-        elif draw == "no_draw":
-            air_mass += weight
     return {
         "unpaired_draw_share": draw_mass / total,
-        "unpaired_air_share": air_mass / total,
         "live_draws": sorted(live_draws),
     }
 
@@ -658,7 +559,7 @@ def showdown_value_story(solution: dict, villain: str, villain_pi: dict,
     }
 
 
-def equity_denial_story(solution: dict, villain_pi: dict, node: dict,
+def equity_denial_story(villain_pi: dict, node: dict,
                          made_category: str | None, preferred: dict) -> dict | None:
     spr = node.get("effective_spr")
     if (
@@ -678,9 +579,6 @@ def equity_denial_story(solution: dict, villain_pi: dict, node: dict,
     if max(unpaired_share, draw_share) < 0.15:
         return None
     return {
-        "effective_spr": spr,
-        "unpaired_share": unpaired_share,
-        "draw_share": draw_share,
         "interpretation": (
             f"低 SPR 下，Hero 的{MADE_ZH.get(made_category, made_category)}是脆弱成牌；"
             "all-in 向對手範圍中的未成牌與聽牌收取完整 realization 代價，"
@@ -723,11 +621,6 @@ def mix_strategy_story(actions: list[dict], actual: dict | None,
         return None
     labels = [row["label"] for row in sorted(mixed, key=lambda row: -row["frequency"])]
     return {
-        "actual_label": actual["label"],
-        "actual_frequency": actual["frequency"],
-        "preferred_label": preferred["label"],
-        "preferred_frequency": preferred["frequency"],
-        "mixed_labels": labels,
         "interpretation": (
             f"這個 combo 明確在 {'、'.join(labels)}之間混合；"
             "實戰動作是 solver 保留的分支，"
@@ -828,13 +721,6 @@ def size_structure(solution: dict, player_info: dict) -> dict | None:
     return {
         "larger_size": f"{pct(largest['ratio'])}% pot",
         "smaller_size": f"{pct(common_smaller['ratio'])}% pot",
-        "evidence_source": (
-            "categories_and_advanced_equity_buckets"
-            if category_support and equity_support
-            else ("advanced_equity_buckets" if equity_support else "hand_categories")
-        ),
-        "larger_profile": large_profile,
-        "smaller_profile": small_profile,
         "large_size_main_categories": [
             {"category": name, "label": MADE_ZH.get(name, name), "share": share}
             for name, share in large_top
@@ -909,10 +795,7 @@ def same_class_suit_story(solution: dict, player_info: dict,
         return None
     suit_card = hero_class[0] + board_suit
     suit_name = {"c": "梅花", "d": "方塊", "h": "紅心", "s": "黑桃"}[board_suit]
-    hero_cards = {hero_hand[:2], hero_hand[2:]}
     return {
-        "suit_card": suit_card,
-        "hero_has_suit_card": suit_card in hero_cards,
         "with_suit_aggression": with_suit,
         "without_suit_aggression": without_suit,
         "interpretation": (
@@ -940,25 +823,15 @@ def size_choice_story(solution: dict, player_info: dict, hero_hand: str,
     ):
         return None
     hero_class = gf.normalize_hand_name(hero_hand)
-    frequencies = []
-    weights = []
-    for _, weight, actions in _class_actions(solution, player_info, hero_class):
-        frequencies.append(actions.get(preferred_code, 0.0))
-        weights.append(weight)
+    frequencies = [
+        actions.get(preferred_code, 0.0)
+        for _, _, actions in _class_actions(solution, player_info, hero_class)
+    ]
     if len(frequencies) < 2 or min(frequencies) < 0.85:
         return None
-    weighted_frequency = sum(
-        frequency * weight for frequency, weight in zip(frequencies, weights)
-    ) / sum(weights)
     return {
         "hand_class": hero_class,
-        "actual_label": actual["label"],
         "preferred_label": preferred["label"],
-        "action_code": preferred_code,
-        "action_label": preferred["label"],
-        "combo_count": len(frequencies),
-        "minimum_frequency": min(frequencies),
-        "weighted_frequency": weighted_frequency,
         "interpretation": (
             f"同一 {hero_class} hand class 的所有可達花色組合都一致偏好"
             f" {preferred['label']}；這證明的是 class-level size allocation，"
@@ -1036,11 +909,5 @@ def opponent_card_action_effects(solution: dict, action_code: str | None) -> dic
         return None
     effects.sort(key=lambda row: abs(row["delta"]), reverse=True)
     return {
-        "semantics": "conditional_on_villain_card",
-        "action_code": action_code,
         "largest_effects": effects[:3],
-        "scope": (
-            "只表示 Villain 持有該單卡時 Hero action frequency 的條件差；"
-            "不可解讀成 Hero 手牌 blocker，亦不可命名被移除的具體 combo"
-        ),
     }

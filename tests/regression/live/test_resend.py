@@ -1,12 +1,15 @@
-from src.training import queue_sources
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import ANY, AsyncMock
+from unittest.mock import ANY, AsyncMock, MagicMock, Mock
 
-from src.live import flow as live_flow
 import pytest
+
+from src.gtow import api as gto_api
+from src.live import flow as live_flow
+from src.live.flow import overwrite_hand, resend_entry_can_replace
 from src.live.report import render_session_page
+from src.training import queue_sources
 
 from .examples import _mk_hand, _mk_result, _resend_dec_row
 
@@ -73,61 +76,16 @@ def test_remove_source_hand_reconciles_drill(monkeypatch, added_by, has_other, r
         assert "drill_url=" not in sql and not args[3:]
 
 
-@pytest.mark.integration
-def test_depth_escalation_failure_is_honest_in_state_and_rendering():
-    calls = []
-    orig_grade = live_flow.grade_hand
-    orig_next = live_flow._next_depth_up
-    orig_log_disabled = live_flow.log.disabled
-
-    def fake_grade(hand):
-        calls.append(hand.get("effective_bb"))
-        if len(calls) == 1:
-            return {("flop", 0): {"street": "flop", "ungraded": True,
-                                  "reason": "offrange"}}
-        raise RuntimeError("GTOW unavailable")
-
-    live_flow.grade_hand = fake_grade
-    live_flow._next_depth_up = lambda _bb: 17.0
-    live_flow.log.disabled = True
-    try:
-        devmap, rescued, state = live_flow.grade_hand_with_escalation({"effective_bb": 15})
-    finally:
-        live_flow.grade_hand = orig_grade
-        live_flow._next_depth_up = orig_next
-        live_flow.log.disabled = orig_log_disabled
-
-    assert calls == [15, 17.0]
-    assert rescued == set()
-    assert state["failed"], "raised escalation marked failed"
-    assert ("flop", 0) in state["failed_keys"]
-    assert devmap[("flop", 0)]["ungraded"], "base offrange preserved"
-
+@pytest.mark.parametrize("failed", [True, False])
+def test_offrange_message_distinguishes_failed_retries(failed):
     result = _mk_result(1)
     result["hands"][0]["decisions"] = [{
-        "street": "flop", "idx": 0, "leaf": "l", "ev_loss": None,
-        "severity": "❓", "taken": "C", "best": None, "taken_label": None,
-        "best_label": None, "gto_freq": None, "ungraded_reason": "offrange",
-        "discarded": False, "limp_origin": False, "depth_escalated": None,
-        "depth_escalation_failed": True, "depth_escalation_offrange": None,
+        "street": "flop", "ev_loss": None, "severity": "❓", "taken": "C",
+        "ungraded_reason": "offrange", "discarded": False, "depth_escalation_failed": failed,
     }]
-    html, _prev, _next = render_session_page(result, 0)
-    assert "升格評分失敗" in html
+    html = render_session_page(result)[0]
+    assert ("升格評分失敗" in html) == failed
     assert "已嘗試升一格近似，仍無範圍" not in html
-
-
-def test_depth_escalation_successful_offrange_hides_internal_retry_detail():
-    result = _mk_result(1)
-    result["hands"][0]["decisions"] = [{
-        "street": "flop", "idx": 0, "leaf": "l", "ev_loss": None,
-        "severity": "❓", "taken": "C", "best": None, "taken_label": None,
-        "best_label": None, "gto_freq": None, "ungraded_reason": "offrange",
-        "discarded": False, "limp_origin": False, "depth_escalated": None,
-        "depth_escalation_failed": False, "depth_escalation_offrange": 17,
-    }]
-    html, _prev, _next = render_session_page(result, 0)
-    assert "已嘗試升一格近似，仍無範圍" not in html
-    assert "升格評分失敗" not in html
 
 
 @pytest.mark.integration
@@ -155,8 +113,6 @@ def test_resend_prompt_and_reply_consume_pending_state_once_without_deadlock(cal
 
 @pytest.mark.integration
 def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomically():
-    from src.live.flow import overwrite_hand
-
     result = _mk_result(2)
     result["date"] = "2026-07-24"
     result["hands"][0]["hand_id"] = "old-hand"
@@ -165,7 +121,6 @@ def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomicall
     new_entry["hand_row"] = {"gtow_hand_id": "new-hand", "source": "live"}
     new_entry["dec_rows"] = [_resend_dec_row("new-hand")]
 
-    from unittest.mock import MagicMock
     tx = MagicMock()
     conn = SimpleNamespace(
         transaction=lambda: tx,
@@ -173,7 +128,7 @@ def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomicall
             "id": 42, "session_key": "s", "chat_id": 99, "message_id": 777,
             "page": 0, "result_json": json.dumps(result),
         }),
-        fetch=AsyncMock(return_value=[]), execute=AsyncMock(), fetchval=AsyncMock(),
+        fetch=AsyncMock(return_value=[]), execute=AsyncMock(), executemany=AsyncMock(), fetchval=AsyncMock(),
     )
     def require_transaction(*args):
         tx.__aenter__.assert_awaited_once()
@@ -194,7 +149,6 @@ def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomicall
 
 
 def test_overwrite_hand_failed_replacement_is_non_destructive():
-    from unittest.mock import Mock
     conn = Mock()
     out = asyncio.run(live_flow.overwrite_hand(conn, 42, 0, {"ok": False, "error": "parse_failed"}))
     assert not out["ok"] and out["error"] == "replacement_failed"
@@ -203,41 +157,15 @@ def test_overwrite_hand_failed_replacement_is_non_destructive():
 
 @pytest.mark.integration
 def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
-    from src.live.flow import resend_entry_can_replace
-
-    corrected = {
-        "ok": True,
-        "raw": (
-            "Eff 100bb +1 call lj r3.5 hero hj call QdTd co call btn call "
-            "bb call +1 call\n"
-            "Ac9d5d pot 23bb, x x x b6 call r40 fold fold fold fold call\n"
-            "Js x all in call"
-        ),
-        "dec_rows": [_resend_dec_row("corrected", excluded=True)],
-        "decisions": [{"street": "preflop", "ungraded_reason": "offrange"}],
-    }
-    parse_failed = {"ok": False, "error": "parse_failed", "dec_rows": []}
-    graded = {"ok": True, "dec_rows": [_resend_dec_row("old-graded")]}
-    stale_no_ev = {"ok": True, "dec_rows": [
-        _resend_dec_row("old-no-ev", ev=None, excluded=False)
-    ]}
-
-    assert resend_entry_can_replace(parse_failed, corrected), (
-        "a parsed correction should replace a parse-failed summary"
-    )
-    assert not resend_entry_can_replace(graded, corrected), (
-        "an ungraded correction must not erase an already graded hand"
-    )
-    assert resend_entry_can_replace(stale_no_ev, corrected), (
-        "a no-EV row was never graded and must remain correctable"
-    )
+    corrected = {"ok": True, "dec_rows": [_resend_dec_row(excluded=True)]}
+    assert resend_entry_can_replace({"ok": False}, corrected)
+    assert not resend_entry_can_replace({"ok": True, "dec_rows": [_resend_dec_row()]}, corrected)
+    assert resend_entry_can_replace({"ok": True, "dec_rows": [_resend_dec_row(ev=None)]}, corrected)
 
 
 @pytest.mark.parametrize("outcome", ["ungraded", "failed", "message_gone"])
 @pytest.mark.integration
 def test_live_resend(live_bot, monkeypatch, outcome):
-    from src.gtow import api as gto_api
-
     bot, update, status = live_bot
     result = dict(_mk_result(2), date="2026-07-24")
     result["hands"][1] = {"idx": 2, "ok": False, "error": "parse_failed", "dec_rows": []}

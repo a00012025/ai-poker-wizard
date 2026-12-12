@@ -254,35 +254,22 @@ def test_build_last_node_url_uses_resolved_spot_params_h3639():
 
 @pytest.mark.integration
 def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
-    """H3868: an ICM button must open the exact asymmetric ICM solution.
-
-    ICM spot params carry depth as a string plus the solver's complete stack
-    distribution.  The old URL builder rejected the string depth, fell back
-    to the generic resolver, and emitted MTTGeneral 14bb without ``stacks``.
-    """
+    """H3868 must open the resolved asymmetric ICM tree without querying GTOW."""
+    params = {
+        "gametype": "MTTGeneral_ICM8m1000PTPCT25", "depth": "25.125",
+        "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
+    }
     ctx = {
         "hand": {
-            "gametype": "MTTGeneral", "effective_bb": 14,
-            "players_at_table": 8, "hero_position": "HJ",
-            "hero_hand": "ATo",
+            "gametype": "MTTGeneral", "effective_bb": 14, "players_at_table": 8,
+            "hero_position": "HJ", "hero_hand": "ATo", "streets": [],
             "preflop_actions": "F-F-F-R2-F-AI14-F-F-C",
-            "streets": [],
         },
         "hero_spots": [
-            {"street": "preflop", "params": {
-                "gametype": "MTTGeneral_ICM8m1000PTPCT25",
-                "depth": "25.125",
-                "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
-                "preflop_actions": "F-F-F",
-            }},
-            {"street": "preflop", "params": {
-                "gametype": "MTTGeneral_ICM8m1000PTPCT25",
-                "depth": "25.125",
-                "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
-                "preflop_actions": "F-F-F-R2-F-R12-F-F",
-            }},
+            {"street": "preflop", "params": dict(params, preflop_actions=prefix)}
+            for prefix in ("F-F-F", "F-F-F-R2-F-R12-F-F")
         ],
-        "solutions": [{"action_solutions": []}, {"action_solutions": []}],
+        "solutions": [{"action_solutions": []}] * 2,
     }
 
     def boom(*_args, **_kwargs):
@@ -295,19 +282,13 @@ def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
     assert qs["stacks"] == ["25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"]
     assert qs["preflop_actions"] == ["F-F-F-R2-F-R12-F-F"]
 
-    from src.gtow.solution_url import build_solution_url
-    try:
+    with pytest.raises(ValueError):
         build_solution_url({
-            "gametype": "MTTGeneral_ICM8m1000PTPCT25",
-            "depth": "25.125", "preflop_actions": "F-F-F",
+            "gametype": params["gametype"], "depth": "25.125", "preflop_actions": "F-F-F",
         }, "")
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("ICM URLs without stacks must be refused, not downgraded")
 
 
-def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand():
+def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand(monkeypatch):
     """Persisted live hands must also rebuild the exact ICM review URL."""
     from src.gtow import action_resolver as resolver_module
     from src.solver import icm_modes
@@ -315,8 +296,6 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand():
 
     stacks = "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"
     seen_stacks = []
-    old_next = resolver_module.get_next_actions
-    old_find = icm_modes.find_icm_params
 
     def fake_next(**kwargs):
         seen_stacks.append(kwargs.get("stacks"))
@@ -330,11 +309,11 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand():
             actions = []
         return {"next_actions": {"available_actions": actions}}
 
-    resolver_module.get_next_actions = fake_next
-    icm_modes.find_icm_params = lambda **_kwargs: {
+    monkeypatch.setattr(resolver_module, "get_next_actions", fake_next)
+    monkeypatch.setattr(icm_modes, "find_icm_params", lambda **_kwargs: {
         "gametype": "MTTGeneral_ICM8m1000PTPCT25",
         "depth": "25.125", "stacks": stacks,
-    }
+    })
     hand = {
         "gametype": "MTTGeneral", "tournament_type": "icm",
         "phase": "PCT25", "average_stack_bb": 25,
@@ -343,12 +322,7 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand():
         "hero_position": "HJ", "hero_hand": "ATo",
         "preflop_actions": "F-F-F-R2-F-AI14-F-F-C", "streets": [],
     }
-    try:
-        url = build_last_hero_hand_url(
-            hand, [{"street": "preflop", "decision_idx": 1}])
-    finally:
-        resolver_module.get_next_actions = old_next
-        icm_modes.find_icm_params = old_find
+    url = build_last_hero_hand_url(hand, [{"street": "preflop", "decision_idx": 1}])
 
     qs = parse_qs(urlparse(url).query)
     assert seen_stacks and all(value == stacks for value in seen_stacks)

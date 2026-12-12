@@ -4,8 +4,9 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from src.live import flow as live_flow
 import pytest
+
+from src.live import flow as live_flow
 
 
 @pytest.fixture

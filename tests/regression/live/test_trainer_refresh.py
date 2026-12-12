@@ -1,11 +1,12 @@
-from src.training import queue_sources
 import asyncio
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+
 from src.training import queue_feed as qf
+from src.training import queue_sources
 
 
 @pytest.mark.integration

@@ -4,6 +4,7 @@ The cache is deliberately independent of Supabase: solver responses are large,
 immutable by cache key, and are part of the owner's portable personal solve
 library.  Docker bind-mounts ``.gto_cache`` so entries survive deploys.
 """
+from contextlib import contextmanager
 import hashlib
 import json
 import logging
@@ -39,6 +40,22 @@ _NEGATIVE_TTL_SECONDS = float(os.getenv("GTO_NEGATIVE_CACHE_TTL_SECONDS", "3600"
 _CACHE_DIR = Path(
     os.getenv("GTO_CACHE_DIR", Path(__file__).resolve().parents[2] / ".gto_cache")
 )
+
+_FIXTURE_DIR: Path | None = None
+
+
+@contextmanager
+def snapshot_replay(fixtures: Path):
+    """CLI only. Solver threads share frozen fixtures and a separate local cache."""
+    global _CACHE_DIR, _FIXTURE_DIR, _mem
+    original = _CACHE_DIR, _FIXTURE_DIR, _mem
+    home = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    _CACHE_DIR, _FIXTURE_DIR, _mem = home / "ai-poker-wizard" / "snapshots", fixtures, {}
+    try:
+        yield
+    finally:
+        _CACHE_DIR, _FIXTURE_DIR, _mem = original
+
 
 _PARAM_KEYS = [
     "gametype", "depth", "stacks", "preflop_actions",
@@ -80,16 +97,19 @@ def _write_local(key: str, data: dict) -> None:
 def get(function: str, params: dict, bypass_cache: bool = False):
     """Return the cached response, None for a recent negative, or SENTINEL on miss."""
     # Forced retries may refresh live responses, never immutable replay fixtures.
-    if bypass_cache and _NEGATIVE_TTL_SECONDS is not None:
+    if bypass_cache and _FIXTURE_DIR is None:
         return SENTINEL
     key = _cache_key(function, params)
     entry = _mem.get(key)
     try:
         if entry is None:
-            entry = json.loads((_CACHE_DIR / f"{key}.json").read_text())
+            path = _CACHE_DIR / f"{key}.json"
+            if _FIXTURE_DIR is not None and (fixture := _FIXTURE_DIR / path.name).is_file():
+                path = fixture
+            entry = json.loads(path.read_text())
         if entry["is_null"]:
             cached_at = entry.get("cached_at")
-            if _NEGATIVE_TTL_SECONDS is not None and (
+            if _FIXTURE_DIR is None and (
                 cached_at is None or time.time() - float(cached_at) >= _NEGATIVE_TTL_SECONDS
             ):
                 _mem.pop(key, None)
