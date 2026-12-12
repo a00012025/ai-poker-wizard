@@ -19,23 +19,16 @@ GeminiSessionManager（session／parse boundary）
   │     ├── hand_validator.py
   │     └── icm_modes.py
   └── coach
-        ├── initial：deterministic 教學骨架 → GPT-5.6 Terra → fact audit
-        └── follow-up：coach_runtime evidence plan → bounded solver/ledger tools
-                       → structured GPT-5.6 Terra answer → generic fact audit
+        ├── initial：逐節點手牌與範圍策略 → GPT-6.3 Astra + MCP → fact audit
+        └── follow-up：coach_runtime evidence plan → bounded MCP/solver/ledger tools
+                       → structured GPT-6.3 Astra answer → generic fact audit
 ```
 
-GPT 教練的工具 schema 與證據格式定義在 `coach_evidence.py`；執行迴圈在
-`coach_runtime.py`。`gemini_session.py` 保留解析、每個 chat 的手牌 context、
-credential boundary、具體 tool executor、usage 與歷史紀錄。正常路徑不會在
-OpenAI 教練失敗時使用 deterministic 教學卡呈現安全
-fallback，缺 solver 證據則明確說無法驗證。
+初次復盤與追問使用同一個 GPT-6.3 Astra medium。初次復盤從已分析的手牌逐節點讀取 MCP 的策略與範圍，保留同街決策序號。模型可另外查詢工具。初稿與修訂會檢查決策、組合、數字和近似條件，教學切入點和解釋由模型決定。查核失敗時以已驗證的教學卡回覆。
 
-Follow-up 的 deterministic boundary 另外鎖住四種容易被 LLM 混用的語義：
-exact combo 不可回退成 169 hand-class 平均；zero-reach combo 不得借用整體
-range 的 Fold／Call 比例；對手自己的 action-conditioned bet/raise range 不得與
-「面對 Hero 下注後的 response range」混用；實戰尺寸與 solver 近似 bucket
-不同時必須同時標示。Verifier 失敗會帶具體 repair guidance 重寫，仍失敗才顯示
-不含危險 range totals 的 deterministic fallback。
+Telegram 透過 `src/coach_mcp.py` 在程序內使用 `post_session_mcp.register_tools` 的完整清單。使用者身分由 Telegram 提供，HTTP MCP 繼續使用 OAuth。追問另有 session 和 ledger 工具，同名的既有工具加上 `session_` 前綴。範圍圖工具回傳格狀資料給教練，MCP Apps 的圖片留在 HTTP 端。
+
+線上驗證採用 `facts_only=True`，主要檢查證據引用、手牌組合、數字及 EV 判斷。舊版針對措辭與因果推論的完整檢查保留給離線診斷。數值比對只能檢查資料中是否出現相近的值，無法保證每個數字都歸屬於正確的動作與節點。
 
 ### GTOW session 與 Ledger 攝取
 
@@ -75,7 +68,7 @@ practice sessions / totals readback
 |---|---|
 | `src/gemini_session.py` | OpenAI parse、chat state、credential/tool execution boundary（檔名保留相容性） |
 | `scripts/coach_evidence.py` | provider-neutral tool schema、編號證據、回答 contract 與 fact audit |
-| `scripts/coach_runtime.py` | GPT-5.6 evidence planning、bounded tool loop、verified history commit |
+| `scripts/coach_runtime.py` | GPT-6.3 evidence planning、bounded tool loop、verified history commit |
 | `scripts/coach_facts.py` | 精確 solver node → deterministic range／combo／blocker 教練事實 |
 | `src/telegram_bot/bot.py` | Telegram handlers 與 live/review/queue/plan UI |
 | `src/ingest_runner.py` | ingest request poller、進度、single-flight pipeline |
@@ -164,7 +157,7 @@ incremental/full ingest
 | `OPENAI_PARSE_MODEL` / `OPENAI_PARSE_REASONING_EFFORT` | 文字手牌解析模型與推理等級 |
 | `OPENAI_LIVE_PARSE_MODEL` / `OPENAI_LIVE_PARSE_REASONING_EFFORT` | `/live` lexical parser 模型與推理等級 |
 | `OPENAI_IMAGE_PARSE_MODEL` / `OPENAI_IMAGE_PARSE_REASONING_EFFORT` | OCR 低信心時的視覺解析模型與推理等級 |
-| `OPENAI_COACH_MODEL` | OpenAI 教練模型（預設 `gpt-5.6-terra`） |
+| `OPENAI_COACH_MODEL` / `OPENAI_COACH_REASONING_EFFORT` | 初次復盤與追問共用的教練模型及推理等級（預設 `gpt-6.3-astra`、`medium`） |
 | `OPENAI_COACH_MAX_TOOL_CALLS` / `OPENAI_COACH_MAX_EVIDENCE_ROUNDS` | 每輪 follow-up 的 tool-call 與依賴查詢上限 |
 | `SUPABASE_CONN` | PostgreSQL transaction-pooler DSN |
 | `SUPABASE_ACCESS_TOKEN` | Supabase CLI deploy token |

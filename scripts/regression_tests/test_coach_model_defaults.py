@@ -11,8 +11,8 @@ def test_initial_coach_defaults_to_selected_narrator(monkeypatch):
 
     manager = gs.GeminiSessionManager(db=None)
 
-    assert manager.coach_narrator_model == "gpt-6-astra"
-    assert manager.coach_narrator_reasoning == "low"
+    assert manager.coach_narrator_model == "gpt-6.3-astra"
+    assert manager.coach_narrator_reasoning == "medium"
     assert manager.parse_model == "gpt-6.1-terra"
     assert manager.parse_reasoning == "medium"
     assert manager.image_parse_model == "gpt-6.2-sol"

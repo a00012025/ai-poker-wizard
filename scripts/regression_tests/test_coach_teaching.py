@@ -2118,12 +2118,12 @@ def test_coach_teaching_keeps_low_reach_node_with_caveat():
 
 
 def test_session_initial_teaching_block_caches_digest():
-    """Gemini session: initial prompt carries and caches deterministic skeleton."""
+    """The prompt summarizes decisions while the digest stays available for auditing."""
     from gemini_session import GeminiSessionManager
 
     context = _h3818_like_context()
     block = GeminiSessionManager._initial_teaching_block(context)
-    assert_in("Deterministic 教學骨架", block)
+    assert_in("River", block)
     assert_true(context.get("_teaching_digest") is not None)
 
 
@@ -2160,7 +2160,7 @@ def test_session_initial_coaching_replaces_unsupported_draft():
     assert_not_in("JT", answer)
     assert_not_in("nuts", answer)
     assert_true(all(observed_systems), "initial narrator must use compact system override")
-    assert_true(all("Deterministic 教學骨架" in item for item in observed_systems))
+
 
 
 def test_session_initial_coaching_accepts_selective_natural_first_draft():
@@ -2271,13 +2271,7 @@ def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
     class FakeResponses:
         async def create(self, **kwargs):
             assert_eq(kwargs["model"], "gpt-5.6-terra")
-            assert_in("Deterministic 教學骨架", kwargs["instructions"])
-            assert_in("結論 → 關鍵 solver 證據 → 具體原因", kwargs["instructions"])
-            assert_in("range 結構只有在真的有助於理解時才引用", kwargs["instructions"])
-            assert_in("使用者問特定決策或範圍時，開頭先用一句話直接回答", kwargs["instructions"])
-            assert_in("特殊情況：使用者問後續 0% reach 節點時", kwargs["instructions"])
-            assert_in("不要寫 call/fold 或 equity 免責句", kwargs["instructions"])
-            assert_not_in("可帶到下一手", kwargs["instructions"])
+            assert len(kwargs["instructions"]) < 800
             details = py_types.SimpleNamespace(reasoning_tokens=7)
             usage = py_types.SimpleNamespace(
                 input_tokens=100,
@@ -2302,37 +2296,6 @@ def test_session_grounded_initial_narrator_uses_openai_without_gemini_context():
     assert_eq(answer, "grounded narrator")
     assert_eq(usage["prompt_tokens"], 100)
     assert_eq(usage["thinking_tokens"], 7)
-
-
-def test_initial_coach_followups_are_constrained_to_pipeline_answerability():
-    """Generated buttons must carry the inputs the hypothetical resolver needs."""
-    from gemini_session import INITIAL_COACH_SYSTEM
-
-    assert_in("最多前進一街", INITIAL_COACH_SYSTEM)
-    assert_in("下一張 exact card", INITIAL_COACH_SYSTEM)
-    assert_in("對手 actor", INITIAL_COACH_SYSTEM)
-    assert_in("不可問「什麼情況選某個 mix 分支」", INITIAL_COACH_SYSTEM)
-
-
-def test_initial_coach_contract_is_conclusion_first_and_range_optional():
-    """Initial narrator contract favors useful narration over range inventory."""
-    from gemini_session import INITIAL_COACH_SYSTEM
-
-    assert_in("結論 → 關鍵 solver 證據 → 具體原因", INITIAL_COACH_SYSTEM)
-    assert_in("range 結構只有在真的有助於理解時才引用", INITIAL_COACH_SYSTEM)
-    assert_in("特殊情況：使用者問後續 0% reach 節點時", INITIAL_COACH_SYSTEM)
-    assert_in("接著列 Hero 在前一節點的 call range 和對手在後續節點的 all-in range", INITIAL_COACH_SYSTEM)
-    assert_in("第一句直接講前一節點的 solver 行動與頻率", INITIAL_COACH_SYSTEM)
-    assert_in("exact combo", INITIAL_COACH_SYSTEM)
-    assert_not_in("可帶到下一手", INITIAL_COACH_SYSTEM)
-
-
-def test_initial_coach_contract_covers_each_decision_chronologically():
-    from gemini_session import INITIAL_COACH_SYSTEM
-
-    assert_in("逐個說明 Hero 的每個決策", INITIAL_COACH_SYSTEM)
-    assert_in("Preflop → Flop → Turn → River", INITIAL_COACH_SYSTEM)
-    assert_not_in("不必逐一提到所有決策", INITIAL_COACH_SYSTEM)
 
 
 def test_coach_hand_uses_shared_followup_extractor():
@@ -2372,7 +2335,7 @@ def test_coach_hand_uses_shared_followup_extractor():
         source_instruction="instruction",
     ))
     assert_eq(answer, "回答本文")
-    assert_in("先回答用戶問的決策或範圍", captured_prompts[0])
+    assert_in("骨架", captured_prompts[0])
     assert_eq(context["followup_questions"],
               ["Turn 對手下注 50% pot，Hero AhKh 要怎麼打？"])
 
@@ -3496,16 +3459,6 @@ def test_evidence_repair_guidance_explains_frequency_is_not_ev_rank():
     assert_in("高頻 raise 不代表", guidance)
 
 
-def test_h3914_exhaustive_list_repair_keeps_the_questioned_hands_only():
-    """H3914: a why-answer repair must not repeat another long range dump."""
-    from coach_evidence import repair_guidance_for_violations
-
-    guidance = repair_guidance_for_violations(["exhaustive hand list"])
-
-    assert_in("只保留使用者問的手牌", guidance)
-    assert_in("最多 3 個 hand class", guidance)
-
-
 def test_evidence_safe_fallback_prioritizes_causal_facts_over_titles():
     """Even a failed narrator leaves a compact learnable evidence card."""
     from coach_evidence import EvidenceBundle, render_safe_fallback
@@ -3793,7 +3746,7 @@ def test_openai_followup_forces_solver_tool_when_planner_skips_strategy_query():
 
     manager._execute_coach_tool = fake_execute
     answer = asyncio.run(manager.run_evidence(
-        7, "HJ turn 應該用哪些牌下注？",
+        7, "HJ turn 應該用哪些牌下注？", tool_specs=manager.tool_specs,
     ))
     assert_in("62%", answer)
     assert_eq(api.calls[1]["tool_choice"], "required")
@@ -4457,3 +4410,68 @@ def test_h4020_preflop_review_explains_range_role_without_repeating_verdict():
     assert "call 正確" not in answer
     assert "預設" in answer
     assert audit_draft(answer, digest).ok
+
+
+def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch):
+    import asyncio
+    import logging
+    from types import SimpleNamespace
+    from gemini_session import GeminiSessionManager
+
+    context = _h3835_multi_decision_context()
+    from src import coach_mcp
+    monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
+
+    async def lookup(user_id, name, args):
+        assert user_id == 42 and name == "query_hand_decision"
+        assert args["decision_index"] == 2 and args["hand"] == "Ks8h"
+        return '{"status":"offrange"}'
+
+    monkeypatch.setattr(coach_mcp, "call_tool", lookup)
+    # Real archived node payload for the second decision after a missing first node.
+    archive = json.loads((SCRIPTS_DIR / "test_fixtures/coach_facts/ctx.json").read_text())
+    context["solutions"][1] = None
+    context["solutions"][2] = archive["solutions"][1]
+    context["hero_spots"][2]["solver_hero_pos"] = "CO"
+    requests = []
+
+    async def respond(**kwargs):
+        requests.append(kwargs)
+        if len(requests) == 1:
+            call = SimpleNamespace(type="function_call", name="query_hand_decision",
+                arguments='{"parsed_hand":{},"street":"flop","decision_index":2,"hand":"Ks8h"}',
+                call_id="second")
+            return SimpleNamespace(id="r1", output=[call], output_text="")
+        return SimpleNamespace(output=[], output_text="第二次決策可混合。")
+
+    manager = GeminiSessionManager.__new__(GeminiSessionManager)
+    manager._logger = logging.getLogger("node-coach")
+    manager._openai_coach_client = object()
+    manager._openai_response = respond
+    manager.coach_narrator_model = "test"
+    manager.coach_narrator_reasoning = "medium"
+    manager.coach_narrator_max_output_tokens = 5000
+    asyncio.run(manager._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
+    assert len(requests) >= 2
+    assert "query_hand_decision" in {tool["name"] for tool in requests[0]["tools"]}
+    prompt = requests[0]["input"]
+    for label in ("preflop#1", "flop#1", "flop#2", "turn#1", "river#1"):
+        assert label in prompt
+    assert "no_solution" in prompt and "9c3c" in prompt
+    assert "R5" in prompt and "range" in prompt and "56.5%" in prompt
+    output = requests[1]["input"][-1]
+    assert output["call_id"] == "second"
+    assert "offrange" in output["output"]
+
+
+def test_initial_range_frequencies_verified_against_full_archived_node():
+    import coach_teaching as ct
+    from gemini_session import GeminiSessionManager
+
+    context = json.loads((SCRIPTS_DIR / "test_fixtures/coach_facts/ctx.json").read_text())
+    digest = ct.build_teaching_digest(context)
+    nodes = GeminiSessionManager._decision_evidence(context)
+    assert "56.5%" in nodes[1] and "17.8%" in nodes[1]
+    answer = "Flop 整體策略：小注 56.5%，check 17.8%。"
+    assert ct.audit_draft(answer, digest, nodes, facts_only=True).ok
+    assert not ct.audit_draft(answer.replace("56.5%", "123.4%"), digest, nodes, facts_only=True).ok

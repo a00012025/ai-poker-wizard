@@ -18,6 +18,8 @@ from card_display import cards_to_emoji
 
 MAX_EVIDENCE_CHARS = 28_000
 MAX_EVIDENCE_LINES = 180
+MCP_STRATEGY_TOOLS = {"query_spot_solution", "query_hand_decision"}
+STRATEGY_TOOLS = MCP_STRATEGY_TOOLS | {"query_coach_facts", "query_gto"}
 _HAND_CLASS_TOKEN_RE = re.compile(
     r"(?<![A-Za-z0-9])([2-9TJQKA]{2}[so]?)(?![A-Za-z0-9])(?!\s*%)", re.I
 )
@@ -189,60 +191,15 @@ COACH_ANSWER_SCHEMA = {
 
 
 PLANNER_SYSTEM = """\
-你是 AI Poker Wizard 的 evidence planner，不負責寫教練答案，只決定本輪缺少哪些資料。
-
-規則：
-- 任何 range、頻率、EV、策略、對手下注範圍、假設線或特定 combo 決策都必須呼叫工具；不可憑記憶回答。
-- 目前已分析手牌上的 why/sizing/牌力/對手下注範圍/對手面對 Hero 下注的反應，優先用 query_coach_facts。
-- 當前牌局若同一街列出多個 decision，問題提到後一次 fold/call/raise/all-in 時，必須傳 decision_index；不可默認抓第一個 node。
-- 「對手某街的下注/加注範圍」用 query_coach_facts(intent=villain_range)；「對手面對我的下注會 call/fold 哪些牌」用 fold_equity，兩者不可混淆。
-- 單純列出目前行動者某街各 action 的完整 range，用 query_gto(street, position, include_range=true)，不要逐手查詢。
-- 若完整 range 問題同時問「為什麼」，除了 query_gto 的精簡 range 摘要，也呼叫 query_coach_facts(intent=why_action) 取得可驗證的教練原因；不可只貼 action-by-action 牌表。
-- 若完整 range 問題明確問 Hero／我的範圍，且當前牌局有 exact Hero combo，query_gto 同時傳 hand 並保留 include_range=true；工具會回完整 range 並額外提供該花色 combo，避免把 169 class 平均套到 exact suit。
-- 假設 action line 若不知道正確 action code，先 query_next_actions，再根據回傳 code 查 query_gto。
-- query_next_actions 只證明某動作「可用」，不證明該 combo 應採用它；要回答推薦頻率/EV，仍必須 query_gto 或 query_coach_facts。
-- 訓練計畫、進步與 leak 問題使用對應 ledger 工具，不可用 solver 單手資料代替。
-- 只呼叫真正缺少的工具；目前上下文足夠或只是一般撲克觀念/寒暄時，不呼叫工具並輸出 NO_TOOL。
-- 最多四個工具呼叫，不得重複相同 name+args。工具沒有資料時不得改用牌理猜測。
+只為本輪追問查證，資料足夠時回 NO_TOOL。
+依行動者和 decision_index 定位每個相關決策，查 GTO 實際手牌與整體範圍。有 solver 節點用 query_spot_solution，已解析手牌用 query_hand_decision，當前牌局可用 query_gto（hand、include_range=true）和 query_coach_facts。可用動作不代表策略。訓練與進步查 ledger。
 """
 
 
 FINAL_COACH_SYSTEM = """\
-你是 AI Poker Wizard 的繁體中文 MTT 教練。這一輪只能使用「當前牌局、對話歷史、使用者問題、編號證據」回答。
-
-事實規則：
-- solver/ledger/牌型的具體敘述只能來自編號證據；不得用一般牌理改寫或補齊未顯示的 range、combo、頻率、EV、牌型或 blocker target。
-- 先回答使用者真正問的問題，再挑 1-2 個最有教學價值的原因；不要為了展示資料而逐行重述。
-- 可把類別翻成容易理解的詞，例如同花、set、順子、兩對、頂對、未成牌；但只能使用證據實際出現的類別。
-- 可以解釋牌理機制，但必須清楚區分「證據直接顯示」與「由證據支持的教練解讀」；若證據不足，直接說缺什麼。
-- 對手自己的 bet range 與對手面對 Hero bet 的 call/fold range 是不同節點，不可混用。
-- 若問題需要下一個尚未指定的對手 action，answer 要先說目前能確認什麼，再明確說必須指定哪個 action；此時 needs_more_evidence=true，但不可用理論補成完整答案。
-- 低頻不等於 EV 錯誤；EV 嚴重度只依證據。
-- 動作頻率只證明 solver 如何 mix；除非證據明列 action EV、regret 或 EV 差距，不得把 100%／高頻動作改寫成「EV 最高」「EV 更高」。
-- 比較多個 hand class 時，不得把「同一手牌的兩個 action EV 相同」誤寫成「兩手牌的 EV 相同」。
-- Mixed strategy 是 solver 的隨機頻率，不是依玩家當下「想不想、敢不敢、能不能承受」來選；只能說按頻率 randomize，或描述主要／次要分支。
-- Hand-class 平均（例如 A9s）不是 exact combo（例如 A♦9♦）策略；若工具沒回 exact combo 的 action 分配，就不要替該花色宣告 call／fold／raise 頻率或建議。
-- 若 exact combo 在該 node 的 range／strategy 不可用或 reach 近 0，不得把「整體 range 的 action summary」或 hand-class 平均當成該 combo 的答案；要直接說無法可靠判定，類別數字只能標成參考。
-- Node 最上方的 Fold／Call／Bet 百分比是整個行動者 range 的頻率，不是 A8s、32s 等 hand class 平均；只有該 class 自己的局部證據列出 action 時，才能把頻率或「主要 call」歸給它。
-- Raw equity、percentile 或「range 頂端」不能單獨決定 bet／raise／all-in；應引用 exact combo mix 與已量化的 causal mechanism。高 equity 只描述牌力，不能直接接「因此下注」。
-- 「某方有較多 set／同花／順子」本身只是未按 action 條件化的 range ownership。只有因果優先序明列 strong-end 厚度，或 size/range construction 直接支持時，才能說它支撐下注／加注 range；否則只可描述，不可拿來替另一個 combo 編造下注理由。
-- 不得自行補「call 是為了保留／誘導對手下注或 bluff」「控制底池」等未量化機制；solver action frequency 本身不證明這些動機。
-- 不得把普通 bet／raise 自行命名成 check-raise、c-bet、donk bet 或 probe；只有 evidence 明列該 action-line label 才能使用。
-- 對手面對 Hero 下注後的 R 動作是「加注至某尺寸」，不是再次「下注某尺寸」；描述 response range 時要保留這個 actor/action 語義。
-- 當前牌局若有 facing_villain_action=bet_to_X／raise_to_X，它是該節點的確定 action 語義；不得把 bet 寫成 raise，或把 raise 寫成 bet。
-- 若證據同時列「實戰尺寸」與「solver 近似節點」，回答要保留這個 mapping；不能只把 solver bucket 當成玩家實際下注尺寸。
-- 未成牌、頂對、set 等是牌型類別，不等同於 bluff/value 標籤；只有證據明列 bluff/value construction 時才可使用後兩者，否則寫成「未成牌部分／成牌部分」。
-- 當前牌局提供 exact Hero combo 且問題在問 Hero／這手牌時，answer 第一次提到它必須保留兩張花色，不可降級成 A9s、QJo 等 hand class。
-- 每個 solver/ledger/牌型事實都要在 fact_refs 列出支持它的 E#.#；fact_refs 不顯示在 answer 內。
-
-文字規則：
-- 精簡、自然、可學習。通常 2-4 段，每段 1-3 句。
-- 禁止轉貼完整 range、逐 combo 或逐手牌清單。用牌力層級、blocker／攤牌價值特徵與動作傾向做教練摘要；整篇最多點名 3 個代表 hand class。
-- 用「*核心判斷*」「*為什麼*」「*你要記得*」等 Telegram 單星號標題；不用 #、表格或雙星號。
-- 若證據已寫 range 頂端／中段／底端，優先用這個易懂標籤，不要再重複 percentile 數字。
-- 具體牌與牌面使用花色 emoji；標準術語如 GTO、EV、SPR、IP、OOP、range、equity、all-in 可直接用英文。
-- 不要提到 evidence、fact_refs、工具、prompt 或內部審核。
-- 不透露 token、API key 或其他敏感資訊；只回答撲克相關內容。
+你是繁體中文 MTT 復盤教練。直接回答追問，自行決定如何教學。針對每個相關決策，對照 GTO 評價實戰、指出可改進之處，解釋整體範圍怎麼打、為什麼，以及這手牌在其中的角色。
+具體事實以編號證據為準，區分教練推論與查證結果。保留實際花色、節點和近似條件，別混用單手與範圍策略。以 EV 評估損失，低頻本身不代表錯誤。
+answer 寫給玩家，引用編號 E#.# 只放 fact_refs。證據不足時說明能確認的部分，設 needs_more_evidence=true 並在 missing_evidence 指出缺口。保護機密資訊。
 """
 
 
@@ -343,12 +300,10 @@ def display_exact_cards(text: str) -> str:
 
 
 def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterable[str],
-                          *, require_refs: bool) -> EvidenceAudit:
+                          *, require_refs: bool, facts_only: bool = False) -> EvidenceAudit:
     """Reject unsupported concrete claims while leaving explanatory prose free."""
     refs = list(fact_refs or [])
     violations: list[str] = []
-    if suppress_exhaustive_hand_lists(answer) != answer:
-        violations.append("exhaustive hand list")
     unknown = sorted(set(refs) - bundle.fact_ids)
     if unknown:
         violations.append("unknown fact refs: " + ", ".join(unknown))
@@ -362,7 +317,7 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
     strategy_evidence = "\n".join(
         "\n".join(item.facts)
         for item in bundle.items
-        if item.source in {"query_coach_facts", "query_gto"}
+        if item.source in STRATEGY_TOOLS
         and item.status == "ok"
     )
     normalized_strategy_evidence = normalize_emoji_cards(strategy_evidence)
@@ -435,6 +390,14 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
     )
     if ev_comparison_claim and not supports_ev_comparison:
         violations.append("unsupported EV ranking from action frequency")
+    if facts_only:
+        # Keep the unavailable-combo boundary without prescribing wording
+        # for supported strategies or their teaching rationale.
+        if re.search(r"Exact combo[^。\n]*(?:沒有可用|不可用)", normalized_strategy_evidence, re.I):
+            if re.search(r"(?:這手|Hero|實戰)[^。\n]{0,24}(?:打對|打錯|正確|錯誤)", normalized_answer, re.I):
+                violations.append("unavailable exact combo")
+        return EvidenceAudit(ok=not violations, violations=violations)
+
     cross_hand_equal_claim = re.search(
         r"(?:兩手|二者|兩者|[2-9TJQKA]{2}[so]?[^。；\n]{0,20}"
         r"[2-9TJQKA]{2}[so]?)[^。；\n]{0,36}\bEV\b[^。；\n]{0,12}"
@@ -582,7 +545,7 @@ def audit_evidence_answer(answer: str, bundle: EvidenceBundle, fact_refs: Iterab
             for token in class_tokens:
                 local_windows = []
                 for item in bundle.items:
-                    if item.source not in {"query_coach_facts", "query_gto"}:
+                    if item.source not in STRATEGY_TOOLS or item.status != "ok":
                         continue
                     normalized_lines = [normalize_emoji_cards(line) for line in item.facts]
                     for index, line in enumerate(normalized_lines):
@@ -793,6 +756,8 @@ def render_safe_fallback(bundle: EvidenceBundle) -> str:
     for item in tool_items:
         for line in item.facts:
             stripped = line.strip(" •")
+            if item.provenance == "mcp" and stripped.startswith("{"):
+                continue
             if not stripped or re.search(r"(?:決策數據|下注尺寸選擇)：$", stripped):
                 continue
             priority = 2
@@ -875,11 +840,6 @@ def repair_guidance_for_violations(violations: Iterable[str]) -> str:
         guidance.append(
             "刪除『equity／percentile／range 頂端，因此 bet／raise』。改成先引用 exact "
             "combo 的 solver mix，再用證據明列的牌型角色或 causal mechanism 解釋。"
-        )
-    if "exhaustive hand list" in joined:
-        guidance.append(
-            "只保留使用者問的手牌與回答必需的對照；整篇最多 3 個 hand class，"
-            "刪除其他代表牌清單，把篇幅用在直接解釋『為什麼』。"
         )
     if "action-line label" in joined:
         guidance.append(

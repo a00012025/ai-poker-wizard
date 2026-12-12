@@ -487,6 +487,15 @@ class HandAnalysisService:
             return {"status": "access_denied"}
         except Exception as exc:
             return {"status": "analysis_failed", "error_type": type(exc).__name__}
+        return self.cached_decision(result, parsed_hand, street, decision_index, hand, validation)
+
+    def cached_decision(
+        self, result: dict, parsed_hand: dict, street: str,
+        decision_index: int, hand: str | None, validation: dict,
+    ) -> dict:
+        """Read the same decision from an already analyzed, user-scoped hand."""
+        if street not in {"preflop", "flop", "turn", "river"} or decision_index < 1:
+            return {"status": "invalid_input"}
         spots = result.get("hero_spots") or []
         solutions = result.get("solutions") or []
         indexes = [i for i, spot in enumerate(spots) if spot.get("street") == street]
