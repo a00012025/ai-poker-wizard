@@ -17,7 +17,7 @@ def test_leaderboard_exact_fallback_remains_one_link():
     from src.ledger.spot_leaderboard import drill_urls_for_item
     row = {"spot_leaf": "river:SRP:SBvBB", "spot_category": "river"}
     assert drill_urls_for_item(row, [40], [{"decision_idx": 3}],
-                               exact_builder=lambda row: "exact") == ["exact"]
+                               exact_builder=lambda source: f"exact/{source['decision_idx']}") == ["exact/3"]
 
 
 def test_scorecard_renders_all_solution_segments():
@@ -54,119 +54,69 @@ def test_queue_ranges_resolve_in_the_selected_training_tree():
 
 
 @pytest.mark.integration
-def test_split_parent_cannot_autoclose_from_one_old_child_binding():
+def test_autoclose_only_uses_current_single_street_binding():
     import asyncio
-    from src.training.plan_scheduler import autoclose_passed_drills
-    class Conn:
-        async def fetch(self, sql):
-            return [{"id": 7, "gtow_drill_id": "old", "gtow_training_started_at": "then",
-                     "drill_url": "https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral&depth_list=25.125,30.125&fh_actions=RFI&fh_hero=BTN"}]
-        async def execute(self, *args):
-            raise AssertionError("must not retire a split parent")
-    class Client:
-        called = False
-        def attempts_by_drill(self, *args):
-            self.called = True
-            raise AssertionError("old single binding is not the split prescription")
-    client = Client()
-    result = asyncio.run(autoclose_passed_drills(Conn(), client))
-    assert not client.called
-    assert result == {"checked": 1, "closed": 0, "skipped": 1}
-
-
-@pytest.mark.integration
-def test_custom_queue_children_replay_source_in_each_depth_family(monkeypatch):
-    import asyncio
-    from src.training import queue_solver as q
-    seen = []
-    async def sources(conn, entries):
-        return [{"spot_category": "vsCold3bet", "street": "preflop"}]
-    monkeypatch.setattr(q, "_source_decisions", sources)
-    monkeypatch.setattr(q, "_load_source_hand", lambda *args, **kwargs: {"effective_bb": 20})
-    def builder(decisions, depths, **kwargs):
-        hand = kwargs["hand_loader"](decisions[0])
-        seen.append((depths, hand["effective_bb"]))
-        return "https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral&fh_start_spot=custom_spot&depth_list=" + ",".join(f"{d}.125" for d in depths)
-    monkeypatch.setattr(q, "queue_drill_url_for_decisions", builder)
-    urls = asyncio.run(q.queue_drill_urls_from_sources(None, [], [20, 25, 30, 40]))
-    assert len(urls) == 2
-    assert seen == [([20, 25], 25), ([30, 40], 40)]
-
-
-@pytest.mark.integration
-def test_old_full_hand_binding_cannot_autoclose_new_street_prescription():
-    import asyncio
-    from src.training.drill_service import settings_from_trainer_url, settings_hash
-    from src.training.plan_scheduler import autoclose_passed_drills
-    old = ("https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral"
-           "&depth_list=20.125&depth=20.125&fh_start_spot=preflop"
-           "&fh_actions=RFI&fh_hero=BTN&fh_trainer_mode=stop_end_of_hand")
-    class Conn:
-        async def fetch(self, sql):
-            return [{"id": 1, "drill_url": old, "gtow_drill_id": "old",
-                     "gtow_training_started_at": "then",
-                     "gtow_settings_hash": settings_hash(settings_from_trainer_url(old))}]
-    class Client:
-        called = False
-        def attempts_by_drill(self, *args):
-            self.called = True
-            return {}
-    client = Client()
-    result = asyncio.run(autoclose_passed_drills(Conn(), client))
-    assert not client.called
-    assert result["skipped"] == 1
-
-
-@pytest.mark.integration
-def test_current_street_binding_remains_eligible_for_auto_close():
-    import asyncio
-    from src.training.drill_service import settings_from_trainer_url, settings_hash
+    from unittest.mock import AsyncMock, Mock
+    from src.training.drill_service import AttemptStats, settings_from_trainer_url, settings_hash
     from src.training.trainer_url import build_drill_url
     from src.training.plan_scheduler import autoclose_passed_drills
-    url = build_drill_url("RFI", "preflop", 20, ["BTN"])
-    class Conn:
-        async def fetch(self, sql):
-            return [{"id": 1, "drill_url": url, "gtow_drill_id": "current",
-                     "gtow_training_started_at": "now",
-                     "gtow_settings_hash": settings_hash(settings_from_trainer_url(url))}]
-    class Client:
-        called = False
-        def attempts_by_drill(self, started):
-            self.called = True
-            assert started == {"current": "now"}
-            return {}
-    client = Client()
-    result = asyncio.run(autoclose_passed_drills(Conn(), client))
-    assert client.called
-    assert result["skipped"] == 0
+
+    current = build_drill_url("RFI", "preflop", 20, ["BTN"])
+    prefix = "https://app.gtowizard.com/practice/trainer?"
+    urls = {
+        "split": prefix + "gametype=MTTGeneral&depth_list=25.125,30.125&fh_actions=RFI&fh_hero=BTN",
+        "old": current.replace("stop_end_of_street", "stop_end_of_hand"),
+        "malformed": prefix + "depth_list=bad",
+        "current": current,
+        "unplayed": current,
+    }
+    conn = AsyncMock()
+    conn.fetch.return_value = [
+        dict(id=i, gtow_drill_id=key, gtow_training_started_at="now", drill_url=url,
+             gtow_settings_hash=None if key == "malformed" else settings_hash(settings_from_trainer_url(url)))
+        for i, (key, url) in enumerate(urls.items())]
+    client = Mock()
+    client.attempts_by_drill.return_value = {"current": AttemptStats(total_hands=30, gto_score=.90)}
+    result = asyncio.run(autoclose_passed_drills(conn, client))
+    client.attempts_by_drill.assert_called_once_with({"current": "now", "unplayed": "now"})
+    assert result == {"checked": 5, "closed": 1, "skipped": 3}
+    conn.execute.assert_awaited_once()
+    assert conn.execute.await_args.args[1] == 3
 
 
 @pytest.mark.integration
-def test_malformed_old_depth_is_skipped_without_aborting_scheduler():
+@pytest.mark.parametrize("street,category,depth,expected", [
+    ("preflop", "vsCold3bet", 20, [([20, 25], 25), ([30, 40], 40)]),
+    ("turn", "turn", 35, [(None, 35)]),
+])
+def test_custom_queue_children_replay_the_correct_depth(monkeypatch, street, category, depth, expected):
     import asyncio
-    from src.training.plan_scheduler import autoclose_passed_drills
-    class Conn:
-        async def fetch(self, sql):
-            return [{"id": 1, "drill_url": "https://app.gtowizard.com/practice/trainer?depth_list=bad",
-                     "gtow_drill_id": "old", "gtow_training_started_at": "then"}]
-    result = asyncio.run(autoclose_passed_drills(Conn(), object()))
-    assert result == {"checked": 1, "closed": 0, "skipped": 1}
-
-
-@pytest.mark.integration
-def test_postflop_queue_rebuild_keeps_actual_source_depth(monkeypatch):
-    import asyncio
+    from unittest.mock import AsyncMock, Mock
     from src.training import queue_solver as q
+
     seen = []
-    async def sources(conn, entries):
-        return [{"spot_category": "turn", "street": "turn"}]
-    monkeypatch.setattr(q, "_source_decisions", sources)
-    monkeypatch.setattr(q, "_load_source_hand", lambda *args, **kwargs: {"effective_bb": 35})
     def builder(decisions, depths, **kwargs):
-        hand = kwargs["hand_loader"](decisions[0])
-        seen.append((depths, hand["effective_bb"]))
-        return "https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral&fh_start_spot=custom_spot&depth_list=35.125"
+        effective = kwargs["hand_loader"](decisions[0])["effective_bb"]
+        seen.append((depths, effective))
+        return f"https://app.gtowizard.com/practice/trainer?fh_start_spot=custom_spot&depth_list={effective}.125"
+
+    conn = AsyncMock()
+    conn.fetch.return_value = [dict(spot_category=category, street=street, gtow_hand_id="h", decision_idx=0)]
+    monkeypatch.setattr(q, "_load_source_hand", Mock(return_value={"effective_bb": depth}))
     monkeypatch.setattr(q, "queue_drill_url_for_decisions", builder)
-    urls = asyncio.run(q.queue_drill_urls_from_sources(None, [], [20, 25, 30, 40]))
-    assert len(urls) == 1
-    assert seen == [(None, 35)]
+    urls = asyncio.run(q.queue_drill_urls_from_sources(conn, [dict(hand_id="h", street=street)], [20, 25, 30, 40]))
+    assert len(urls) == len(expected) and seen == expected
+
+
+@pytest.mark.integration
+def test_no_eligible_drill_spends_no_gtow_query():
+    import asyncio
+    from unittest.mock import AsyncMock, Mock
+    from src.training.plan_scheduler import autoclose_passed_drills
+
+    conn, client = AsyncMock(), Mock()
+    conn.fetch.return_value = [{"drill_url": None}]
+    result = asyncio.run(autoclose_passed_drills(conn, client))
+    assert result == {"checked": 1, "closed": 0, "skipped": 1}
+    client.attempts_by_drill.assert_not_called()
+    conn.execute.assert_not_awaited()

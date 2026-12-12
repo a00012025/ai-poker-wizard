@@ -3,33 +3,26 @@
 import pytest
 
 from src.solver.analyze_hand import analyze_hand_full
+from tests.regression.solver_hands import hand, offline_analyzer, street
+
+
+def _analyze(seat, cards, depth, line, *streets, players=None, **extra):
+    return analyze_hand_full(hand(seat, depth, line, *streets, hero_hand=cards, players=players, **extra))
+
 
 
 @pytest.mark.gtow
 @pytest.mark.integration
-@pytest.mark.parametrize("cards,flop,turn,bet,flop_key,turn_key", [
-    ("66", "Js6h5s", "Kc", {"action": "R6.6", "size": 6.6}, "board", "card"),
-    ("AKs", "As7d2c", "Tc", {"action": "X"}, "cards", "cards"),
+@pytest.mark.parametrize("cards,flop,turn,bet,key", [
+    ("66", "Js6h5s", "Kc", ("CO", "R6.6", 6.6), None),
+    ("AKs", "As7d2c", "Tc", ("CO", "X"), "cards"),
 ])
-def test_chip_ev_multi_street(cards, flop, turn, bet, flop_key, turn_key):
-    # The parser can return "cards" for both streets.
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "CO",
-        "hero_hand": cards,
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-        "streets": [
-            {flop_key: flop, "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R2", "size": 2.0},
-            ]},
-            {turn_key: turn, "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", **bet},
-            ]},
-        ],
-    })
+def test_chip_ev_multi_street(cards, flop, turn, bet, key):
+    result = _analyze(
+        "CO", cards, 30, "F-F-F-F-R2-F-F-C",
+        street(flop, ("BB", "X"), ("CO", "R2", 2.), key=key),
+        street(turn, ("BB", "X"), bet, key=key),
+    )
     assert result["solutions"][0] is not None
     assert result["hero_position"] == "CO"
     assert result["hero_hand"] == cards
@@ -40,119 +33,65 @@ def test_chip_ev_multi_street(cards, flop, turn, bet, flop_key, turn_key):
 @pytest.mark.gtow
 @pytest.mark.integration
 def test_chip_ev_3way_cold_call_fallback():
-    """Chip EV: 3-way cold call preflop falls back to HU for hero's second decision."""
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "players_at_table": 8,
-        "effective_bb": 100,
-        "hero_position": "HJ",
-        "hero_hand": "K9s",
-        "preflop_actions": "F-F-F-R2-R6-F-F-C-C",
-        "streets": [],
-    })
-    preflop_spots = [s for s in result["hero_spots"] if s["street"] == "preflop"]
-    assert len(preflop_spots) >= 2, f"expected 2 preflop spots, got {len(preflop_spots)}"
-    # Second spot should have a solution (HU fallback)
-    second_sol = result["solutions"][1]
-    assert second_sol is not None, "second preflop spot should have HU fallback solution"
-    # Should mention multiway approximation
+    result = _analyze("HJ", "K9s", 100, "F-F-F-R2-R6-F-F-C-C", players=8)
+    assert result["hero_spots"][1]["street"] == "preflop"
+    assert result["solutions"][1] is not None
     assert "cold caller" in result["text"].lower()
 
 
 @pytest.mark.gtow
 @pytest.mark.integration
-def test_preflop_continuation_spot_for_facing_4bet_call():
-    """H3427: hero's preflop call facing a 4-bet must be its own solver node."""
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_hand": "TsTc",
-        "hero_position": "SB",
-        "preflop_actions": "F-F-F-F-R2.1-R7-F-R18-C",
-        "players_at_table": 7,
-        "hero_starting_stack": 20.4,
-        "streets": [
-            {"board": "4dKc9h", "actions": [
-                {"action": "X", "position": "SB"},
-                {"size": 12.0, "action": "R12", "position": "BTN"},
-                {"action": "F", "position": "SB"},
-            ]},
-        ],
-    })
+@pytest.mark.parametrize("case,header", [
+    pytest.param(hand(
+        "SB", None, "F-F-F-F-R2.1-R7-F-R18-C",
+        street("4dKc9h", ("SB", "X"), ("BTN", "R12", 12.), ("SB", "F")),
+        players=7, hero_hand="TsTc", hero_starting_stack=20.4,
+    ), "Facing 4-bet", id="H3427"),
+    pytest.param(hand(
+        "UTG", 23.4, "R2-F-F-F-F-R5-F-C",
+        street("5dTc9d", ("SB", "R3.5", 3.5), ("UTG", "C", 3.5)),
+        street("4d", ("SB", "R18.9", 18.9), ("UTG", "F")),
+        players=7, hero_hand="QsTs", hero_starting_stack=23.4,
+        player_stacks=[41.9, 6.7, 57.7, 18.9, 28.7, 16.4, 14.9],
+    ), "Facing 3-bet", id="H3431"),
+])
+def test_seven_max_reraise_uses_hero_call_node(case, header):
+    result = analyze_hand_full(case)
     facing = result["hero_spots"][1]
-    assert facing["street"] == "preflop"
-    assert facing["taken_code"] == "C"
+    assert facing["street"] == "preflop" and facing["taken_code"] == "C"
     assert result["solutions"][1] is not None
-    assert "Facing 4-bet" in result["text_compact"]
-    assert "Hero call" in result["text_compact"]
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_preflop_pending_facing_allin_uses_allin_effective_depth():
-    """H3428: initial-round AI action reopens a visible 20bb facing-all-in node."""
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_hand": "6s6c",
-        "effective_bb": 37.8,
-        "hero_position": "UTG",
-        "player_stacks": [17.9, 30.8, 6.4, 10.9, 9.1, 25.7, 71.9, 37.3],
-        "preflop_actions": "R2-F-F-AI19.9-F-F-F-F",
-        "players_at_table": 8,
-        "hero_starting_stack": 39.3,
-    })
-
     compact = result["text_compact"]
+    assert header in compact and "Hero call" in compact
+    if case["hero_position"] == "UTG":
+        assert facing["solver_hero_pos"] == "UTG+1"
+        prefix = facing["params"]["preflop_actions"]
+        assert "R7.1" in prefix and not prefix.endswith("-C")
+        assert "此手牌 0% 到達此節點" not in compact
+        assert "cold call" not in result["text"].lower()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("live", [False, pytest.param(True, marks=pytest.mark.gtow)])
+def test_preflop_pending_facing_allin_uses_allin_effective_depth(monkeypatch, live):
+    analyze = analyze_hand_full if live else offline_analyzer(monkeypatch)
+    result = analyze(hand(
+        "UTG", 37.8, "R2-F-F-AI19.9-F-F-F-F", hero_hand="6s6c", hero_starting_stack=39.3,
+        player_stacks=[17.9, 30.8, 6.4, 10.9, 9.1, 25.7, 71.9, 37.3],
+    ))
     preflop_spots = result["hero_spots"]
+    assert preflop_spots[0]["params"]["gametype"] == "MTTGeneral"
+    assert preflop_spots[1]["params"]["gametype"] == "MTTMRonlyGeneral"
+    if not live:
+        return
+    compact = result["text_compact"]
     assert "6♠️6☘️" in compact and "6♠️6☘️" in result["text"]
     assert "20bb" in compact and "Facing all-in" in compact
     assert result["solutions"][1] is not None
     assert preflop_spots[0]["params"]["depth"] == 40.125
-    assert preflop_spots[0]["params"]["gametype"] == "MTTGeneral"
     assert preflop_spots[1]["params"]["depth"] == 20.125
-    assert preflop_spots[1]["params"]["gametype"] == "MTTMRonlyGeneral"
     caveat = preflop_spots[1]["depth_caveat"]
     assert "20bb" in caveat and "40bb" in caveat and caveat in compact
     assert "RAI" in preflop_spots[1]["params"]["preflop_actions"]
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_seven_max_padded_utg_facing_3bet_spot_from_sb():
-    """H3431: 7-max UTG maps to solver UTG+1 and must expose the SB 3-bet call node."""
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_hand": "QsTs",
-        "effective_bb": 23.4,
-        "hero_position": "UTG",
-        "player_stacks": [41.9, 6.7, 57.7, 18.9, 28.7, 16.4, 14.9],
-        "preflop_actions": "R2-F-F-F-F-R5-F-C",
-        "players_at_table": 7,
-        "hero_starting_stack": 23.4,
-        "streets": [
-            {"board": "5dTc9d", "actions": [
-                {"size": 3.5, "action": "R3.5", "position": "SB"},
-                {"size": 3.5, "action": "C", "position": "UTG"},
-            ]},
-            {"card": "4d", "actions": [
-                {"size": 18.9, "action": "R18.9", "position": "SB"},
-                {"action": "F", "position": "UTG"},
-            ]},
-        ],
-    })
-
-    facing = result["hero_spots"][1]
-    assert facing["street"] == "preflop" and facing["taken_code"] == "C"
-    assert facing["solver_hero_pos"] == "UTG+1"
-    prefix = facing["params"]["preflop_actions"]
-    assert "R7.1" in prefix and not prefix.endswith("-C")
-    assert result["solutions"][1] is not None
-    compact = result["text_compact"]
-    assert "Facing 3-bet" in compact and "Hero call" in compact
-    assert "此手牌 0% 到達此節點" not in compact
-    assert "cold call" not in result["text"].lower()
 
 
 @pytest.mark.parametrize("stack,expected", [
@@ -168,84 +107,36 @@ def test_chip_ev_depth_mapping(stack, expected):
 @pytest.mark.integration
 @pytest.mark.parametrize("position,cards,line,villain,streets", [
     ("BB", "ATo", "R2-F-F-F-F-F-C-C", "UTG", [
-        {"board": "JsTc3h", "actions": [
-            {"position": "SB", "action": "X"},
-            {"position": "BB", "action": "X"},
-            {"position": "UTG", "action": "R2", "size": 2.0},
-            {"position": "SB", "action": "F"},
-            {"position": "BB", "action": "C"},
-        ]},
-        {"card": "6c", "actions": [
-            {"position": "BB", "action": "X"},
-            {"position": "UTG", "action": "R5", "size": 5.0},
-            {"position": "BB", "action": "F"},
-        ]},
+        street("JsTc3h", ("SB", "X"), ("BB", "X"), ("UTG", "R2", 2.), ("SB", "F"), ("BB", "C")),
+        street("6c", ("BB", "X"), ("UTG", "R5", 5.), ("BB", "F")),
     ]),
     ("SB", "AcTc", "F-F-F-R2-F-F-C-C", "HJ", [
-        {"board": "Td4h4c", "actions": [
-            {"position": "SB", "action": "X"},
-            {"position": "BB", "action": "X"},
-            {"position": "HJ", "action": "R2", "size": 2.0},
-            {"position": "SB", "action": "R6", "size": 6.0},
-            {"position": "BB", "action": "F"},
-            {"position": "HJ", "action": "F"},
-        ]},
+        street("Td4h4c", ("SB", "X"), ("BB", "X"), ("HJ", "R2", 2.),
+               ("SB", "R6", 6.), ("BB", "F"), ("HJ", "F")),
     ]),
 ])
 def test_three_way_flop_keeps_solver_after_fold(position, cards, line, villain, streets):
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral", "effective_bb": 30,
-        "hero_position": position, "hero_hand": cards,
-        "preflop_actions": line, "streets": streets,
-    })
+    result = _analyze(position, cards, 30, line, *streets)
     assert "多人底池" in result["text"] and villain in result["text"]
     assert "Flop" in result["text"]
-    assert any(sol is not None for spot, sol in zip(result["hero_spots"], result["solutions"])
-               if spot["street"] == "flop")
+    assert any(sol for spot, sol in zip(result["hero_spots"], result["solutions"]) if spot["street"] == "flop")
 
 
 @pytest.mark.gtow
 @pytest.mark.integration
-def test_multiway_3way_check_raise_on_flop():
-    """Multiway: 3-way pot with check-raise on flop matches correctly (not all-in)."""
-    # UTG+1 raise, BTN call, BB call → 3-way
-    # Flop: BB checks, UTG+1 bets 2.5, BTN folds, BB raises 8.7, UTG+1 calls
-    # Turn: BB all-in, UTG+1 calls
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 20,
-        "hero_position": "UTG+1",
-        "hero_hand": "9h9c",
-        "preflop_actions": "F-R2-F-F-F-C-F-C",
-        "streets": [
-            {"board": "6s7h6h", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "UTG+1", "action": "R", "size": 2.5},
-                {"position": "BTN", "action": "F"},
-                {"position": "BB", "action": "R", "size": 8.7},
-                {"position": "UTG+1", "action": "C"},
-            ]},
-            {"card": "3c", "actions": [
-                {"position": "BB", "action": "AI"},
-                {"position": "UTG+1", "action": "C"},
-            ]},
-        ],
-    })
+def test_multiway_check_raise_then_unsized_shove():
+    result = _analyze(
+        "UTG+1", "9h9c", 20, "F-R2-F-F-F-C-F-C",
+        street("6s7h6h", ("BB", "X"), ("UTG+1", "R", 2.5), ("BTN", "F"),
+               ("BB", "R", 8.7), ("UTG+1", "C")),
+        street("3c", ("BB", "AI"), ("UTG+1", "C")),
+    )
     assert "多人底池" in result["text"]
-    # BB's raise should NOT match all-in (RAI) — 8.7bb is a raise, not an all-in
-    assert "solver code: RAI" not in result["text"], "BB's 8.7bb raise should not match all-in"
-    # Flop should have solver data.  The turn shove is a legal terminal node,
-    # but GTOW exposes only next-actions (F/C with no frequencies) there and
-    # spot-solution returns 204.  Preserve the real RAI line rather than the
-    # old false-positive test behavior where unsized AI became X and happened
-    # to fetch an unrelated check node.
-    flop_solutions = [s for s, spot in zip(result["solutions"], result["hero_spots"])
-                      if spot["street"] == "flop" and s is not None]
-    assert len(flop_solutions) > 0, "flop should have solver data"
-    turn_spots = [spot for spot in result["hero_spots"]
-                  if spot["street"] == "turn"]
-    assert turn_spots, "turn call decision should still be represented"
-    assert turn_spots[-1]["params"]["turn_actions"] == "RAI"
+    assert "RAI" not in result["final_actions"]["flop_actions"]
+    assert any(sol for spot, sol in zip(result["hero_spots"], result["solutions"]) if spot["street"] == "flop")
+    # GTOW can return 204 on this terminal node. Never replace the shove with a check.
+    turn = next(spot for spot in result["hero_spots"] if spot["street"] == "turn")
+    assert turn["params"]["turn_actions"] == "RAI"
     assert result["final_actions"]["turn_actions"] == "RAI-C"
 
 
@@ -253,22 +144,9 @@ def test_multiway_3way_check_raise_on_flop():
 def test_multiway_coldcaller_folds_preflop_keeps_real_squeeze_node():
     """A continuation fold that leaves HU is already a solved real GTOW node."""
     from src.hands.multiway import _simplify_multiway
-    from src.gtow.api import nearest_depth
-    hand = {
-        # UTG opens, CO calls, BTN squeezes, UTG calls, CO folds -> UTG/BTN HU.
-        "preflop_actions": "R2-F-F-F-C-R5.5-F-F-C-F",
-        "effective_bb": 30, "players_at_table": 8,
-        "streets": [{"board": "7d5d4s", "actions": [
-            {"position": "UTG", "action": "X"},
-            {"position": "BTN", "action": "X"},
-        ]}],
-    }
-    pf, depth, note, positions = _simplify_multiway(
-        hand, "BTN", "MTTGeneral", nearest_depth(30))
-    assert pf == hand["preflop_actions"]
-    assert depth == nearest_depth(30)
-    assert note == ""
-    assert positions is None
+    line = "R2-F-F-F-C-R5.5-F-F-C-F"
+    case = hand("BTN", 30, line, street("7d5d4s", ("UTG", "X"), ("BTN", "X")))
+    assert _simplify_multiway(case, "BTN", "MTTGeneral", 30.125) == (line, 30.125, "", None)
 
 
 @pytest.mark.gtow
@@ -295,36 +173,15 @@ def test_rederive_postflop_codes_remaps_stale_bet():
 @pytest.mark.gtow
 @pytest.mark.integration
 def test_chip_ev_percentage_size_analysis():
-    """ChipEV: analysis handles percentage-based bet sizes without errors."""
-    from src.solver.analyze_hand import analyze_hand
-    result = analyze_hand({
-        "gametype": "MTTGeneral",
-        "effective_bb": 30,
-        "hero_position": "BB",
-        "hero_hand": "J9o",
-        "preflop_actions": "F-R2-F-F-F-F-F-C",
-        "streets": [
-            {"board": "2h8cTc", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "UTG+1", "action": "R", "size": 40},
-                {"position": "BB", "action": "C"},
-            ]},
-            {"card": "7s", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "UTG+1", "action": "R", "size": 50},
-                {"position": "BB", "action": "C"},
-            ]},
-            {"card": "9h", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "UTG+1", "action": "X"},
-            ]},
-        ],
-    })
-    assert "Flop" in result
-    assert "Turn" in result
-    assert "River" in result
-    # Solver code lines should not show RAI for the 40%/50% bets
-    assert "solver code: RAI" not in result, "Percentage bets should not match all-in"
+    result = _analyze(
+        "BB", "J9o", 30, "F-R2-F-F-F-F-F-C",
+        street("2h8cTc", ("BB", "X"), ("UTG+1", "R", 40), ("BB", "C")),
+        street("7s", ("BB", "X"), ("UTG+1", "R", 50), ("BB", "C")),
+        street("9h", ("BB", "X"), ("UTG+1", "X")),
+    )
+    assert {"flop", "turn", "river"} <= result["street_states"].keys()
+    for key in ("flop_actions", "turn_actions"):
+        assert "RAI" not in result["final_actions"][key]
 
 
 @pytest.mark.parametrize("price, label", [(1, "Limp"), (2, "Call")])
@@ -348,26 +205,12 @@ def test_h3471_preflop_labels_distinguish_limp_from_call_and_actual_open(price, 
 @pytest.mark.gtow
 @pytest.mark.integration
 def test_h2873_turn_AA_is_bet_not_check():
-    """Ground truth guard (H2873): on the HJ turn JcTd5c8d, AA is ~100% bet,
-    NOT check. The bot must answer range questions from THIS data, never from
-    'overpair → pot control' theory. Guards solver wiring + categorization so
-    the data feeding the LLM (system-prompt range breakdown) stays correct.
-    """
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral", "hero_hand": "Kd4d", "effective_bb": 30,
-        "hero_position": "HJ", "preflop_actions": "F-F-F-R2-F-F-F-C",
-        "players_at_table": 8,
-        "streets": [
-            {"board": "5cJcTd", "street": "flop", "actions": [
-                {"action": "X", "position": "BB"},
-                {"size": 2.5, "action": "R2.5", "position": "HJ"},
-                {"action": "C", "position": "BB"}]},
-            {"card": "8d", "street": "turn", "actions": [
-                {"action": "X", "position": "BB"},
-                {"size": 8.5, "action": "R8.5", "position": "HJ"},
-                {"action": "F", "position": "BB"}]},
-        ],
-    })
+    result = _analyze(
+        "HJ", "Kd4d", 30, "F-F-F-R2-F-F-F-C",
+        street("5cJcTd", ("BB", "X"), ("HJ", "R2.5", 2.5), ("BB", "C")),
+        street("8d", ("BB", "X"), ("HJ", "R8.5", 8.5), ("BB", "F")),
+        players=8,
+    )
     turn = next(solution for spot, solution in zip(result["hero_spots"], result["solutions"])
                 if spot["street"] == "turn" and solution)
     hj = next(p for p in turn["players_info"] if p["player"]["position"] == "HJ")
@@ -379,26 +222,11 @@ def test_h2873_turn_AA_is_bet_not_check():
 @pytest.mark.gtow
 @pytest.mark.integration
 def test_missing_solver_data_explains_rare_line():
-    """Missing solver data: explains hero's rare action caused solver gap."""
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 22,
-        "hero_position": "UTG+1",
-        "hero_hand": "9h9c",
-        "preflop_actions": "F-R2-F-F-F-C-F-C",
-        "streets": [
-            {"board": "6s7h6h", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "UTG+1", "action": "R2.5", "size": 2.5},
-                {"position": "BB", "action": "R8.7", "size": 8.7},
-                {"position": "UTG+1", "action": "C"},
-            ]},
-            {"card": "3c", "actions": [
-                {"position": "BB", "action": "AI", "size": 9.3},
-                {"position": "UTG+1", "action": "C"},
-            ]},
-        ],
-    })
+    result = _analyze(
+        "UTG+1", "9h9c", 22, "F-R2-F-F-F-C-F-C",
+        street("6s7h6h", ("BB", "X"), ("UTG+1", "R2.5", 2.5), ("BB", "R8.7", 8.7), ("UTG+1", "C")),
+        street("3c", ("BB", "AI", 9.3), ("UTG+1", "C")),
+    )
     text = result["text"]
     # Turn should explain why no solver data (hero's rare flop call)
     assert "無 solver 數據" not in text, "Should explain instead of generic message"
@@ -409,39 +237,15 @@ def test_missing_solver_data_explains_rare_line():
 @pytest.mark.gtow
 @pytest.mark.integration
 def test_preflop_only_multiway_allin():
-    """Multiway preflop-only: SB all-in should simplify without false corrections."""
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "effective_bb": 10,
-        "hero_position": "SB",
-        "hero_hand": "A8s",
-        "preflop_actions": "F-R2-C-F-F-F-AI10-F",
-        "streets": [],
-    })
-    text = result["text"]
-    # Should NOT contain correction notes for AI→RAI
-    assert "近似說明" not in text, "Should not show false correction note for AI→RAI"
-    # Should have some analysis output
-    assert len(text) > 10, "Should produce analysis text"
+    result = _analyze("SB", "A8s", 10, "F-R2-C-F-F-F-AI10-F")
+    assert "近似說明" not in result["text"]
+    assert result["hero_spots"][0]["street"] == "preflop"
 
-
-# ── Multiway preflop reconciliation + real-node preflop (H3511) ──
-
-# H3511: "lj raise, co call, hero btn call, bb call" parsed to F-F-R2-C-C-F-F-C
-# — the LLM packed callers next to the raiser (HJ & CO call) and FOLDED hero BTN,
-# despite BTN checking the flop. The multiway collapse then folded hero pre-flop,
-# leaving no post-flop node, so every street printed "（無 solver 數據）".
 
 _H3511_STREETS = [
-    {"board": "9sJcQh", "actions": [
-        {"position": "BB", "action": "X"}, {"position": "LJ", "action": "X"},
-        {"position": "CO", "action": "X"}, {"position": "BTN", "action": "X"}]},
-    {"card": "Th", "actions": [
-        {"position": "LJ", "action": "R", "size": 2.6},
-        {"position": "CO", "action": "F"}, {"position": "BTN", "action": "C"},
-        {"position": "BB", "action": "F"}]},
-    {"card": "Ac", "actions": [
-        {"position": "LJ", "action": "X"}, {"position": "BTN", "action": "X"}]},
+    street("9sJcQh", ("BB", "X"), ("LJ", "X"), ("CO", "X"), ("BTN", "X")),
+    street("Th", ("LJ", "R", 2.6), ("CO", "F"), ("BTN", "C"), ("BB", "F")),
+    street("Ac", ("LJ", "X"), ("BTN", "X")),
 ]
 
 
@@ -449,11 +253,9 @@ _H3511_STREETS = [
     ("F-F-R2-C-C-F-F-C", "BTN", _H3511_STREETS, "F-F-R2-F-C-C-F-C"),
     ("F-F-R2-F-C-C-F-C", "BTN", _H3511_STREETS, "F-F-R2-F-C-C-F-C"),
     # A bet can hide folds. Keep BTN even though only BB and UTG+1 appear.
-    ("F-F-F-F-F-C-F-C", "UTG+1", [{"board": "6s7h6h", "actions": [
-        {"position": "BB", "action": "X"},
-        {"position": "UTG+1", "action": "R", "size": 2.5},
-        {"position": "BB", "action": "R", "size": 8.7},
-    ]}], "F-C-F-F-F-C-F-C"),
+    ("F-F-F-F-F-C-F-C", "UTG+1", [
+        street("6s7h6h", ("BB", "X"), ("UTG+1", "R", 2.5), ("BB", "R", 8.7)),
+    ], "F-C-F-F-F-C-F-C"),
 ])
 def test_reconcile_flop_participants(line, hero, streets, expected):
     from src.hands.multiway import _reconcile_preflop_with_streets
@@ -465,13 +267,7 @@ def test_reconcile_flop_participants(line, hero, streets, expected):
 @pytest.mark.gtow
 @pytest.mark.integration
 def test_h3511_multiway_postflop_has_solver_data_and_overcall_preflop():
-    """H3511: restore BTN's missing overcall before collapsing the postflop line."""
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral", "players_at_table": 8, "effective_bb": 60,
-        "hero_position": "BTN", "hero_hand": "6h7h",
-        "preflop_actions": "F-F-R2-C-C-F-F-C",  # the buggy LLM parse
-        "streets": _H3511_STREETS,
-    })
+    result = _analyze("BTN", "6h7h", 60, "F-F-R2-C-C-F-F-C", *_H3511_STREETS, players=8)
     assert all(result["solutions"])
     spots = result["hero_spots"]
     assert {spot["street"] for spot in spots} == {"preflop", "flop", "turn", "river"}
@@ -486,10 +282,7 @@ def test_h3511_multiway_postflop_has_solver_data_and_overcall_preflop():
     ({}, "F-F-F-F-F-R2-F-C", 30, "AKs"),
 ])
 def test_bb_defends_against_btn_in_eight_seat_tree(table, line, depth, cards):
-    result = analyze_hand_full({
-        **table, "gametype": "MTTGeneral", "effective_bb": depth,
-        "hero_position": "BB", "hero_hand": cards, "preflop_actions": line,
-    })
+    result = _analyze("BB", cards, depth, line, **table)
     # Missing padding previously queried a CO open for a seven-handed BTN open.
     prefix = result["hero_spots"][0]["params"]["preflop_actions"].split("-")
     assert prefix[:5] == ["F"] * 5
@@ -500,11 +293,7 @@ def test_bb_defends_against_btn_in_eight_seat_tree(table, line, depth, cards):
 @pytest.mark.gtow
 @pytest.mark.integration
 def test_incomplete_preflop_defaults_to_eight_seats():
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral", "effective_bb": 25,
-        "hero_position": "SB", "hero_hand": "88",
-        "preflop_actions": "F-R2-F-F-C-F",
-    })
+    result = _analyze("SB", "88", 25, "F-R2-F-F-C-F")
     assert "UTG+1" in result["text"]
     assert "HJ" not in result["text"]
 

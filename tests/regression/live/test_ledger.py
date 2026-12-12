@@ -1,7 +1,5 @@
 import asyncio
-import copy
 import json
-from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -9,13 +7,12 @@ import pytest
 
 from src.ledger.spot_leaderboard import _drill_url
 from src.live import grading
-from src.live.decisions import build_hand_rows
 from src.live.flow import LIVE_DEC_COLS, drill_url_for, write_hand
 from src.live.parser import parse_block
 from src.telegram_bot import live as bot_live
 from src.training.trainer_url import drill_url_for_spot
 
-from .examples import _LIVE_HAND1
+from .examples import _LIVE_HAND1, ledger_rows
 
 pytestmark = pytest.mark.telegram
 
@@ -50,40 +47,25 @@ def test_live_detail_uses_persisted_parsed_json_not_raw_reparse(live_bot):
 
 @pytest.mark.integration
 def test_live_ledger_row_shapes():
-    """Live decision rows carry source/grader/honesty + the same taxonomy
-    columns online rows have (cross-source leaf equality is the contract)."""
-    devmap = {("preflop", 0): {"street": "preflop", "hero_action": "C",
-                               "gto_action": "C", "hero_freq": 0.9, "gto_freq": 0.9,
-                               "hero_action_label": "Call", "gto_action_label": "Call",
-                               "all_freqs": {"C": 0.9}, "ev_loss": 0.0},
-              ("turn", 0): {"street": "turn", "hero_action": "R3.35",
-                            "gto_action": "R12.2", "hero_freq": 0.1, "gto_freq": 0.5,
-                            "hero_action_label": "Bet 3.35bb",
-                            "gto_action_label": "Bet 12.2bb",
-                            "all_freqs": {}, "ev_loss": 0.14},
-              ("river", 0): {"street": "river", "ungraded": True, "reason": "offrange"}}
-    ts = datetime(2026, 7, 10, 12, 0, tzinfo=timezone.utc)
-    hand_row, decs = build_hand_rows(_LIVE_HAND1, "live:2026-07-10:abc", ts,
-                                     "raw text", devmap)
+    devmap = {
+        ("preflop", 0): {"hero_action": "C", "gto_action": "C", "hero_freq": 0.9, "ev_loss": 0},
+        ("turn", 0): {"hero_action": "R3.35", "gto_action": "R12.2", "hero_freq": 0.1, "ev_loss": 0.14},
+        ("river", 0): {"ungraded": True, "reason": "offrange"},
+    }
+    hand_row, decs = ledger_rows(_LIVE_HAND1, devmap, raw="raw text")
     assert hand_row["source"] == "live"
     assert hand_row["intent_tag"] == "uncertain"
     assert hand_row["boards"] == "Jd5d5h2s9h"
     assert round(hand_row["total_ev_loss_bb"], 2) == 0.14
     by_key = {(d["street"], d["decision_idx"]): d for d in decs}
     t = by_key[("turn", 0)]
-    assert t["source"] == "live"; assert t["grader"] == "own_pipeline"
+    assert (t["source"], t["grader"]) == ("live", "own_pipeline")
     assert t["spot_leaf"] == "turn:SRP:BBvEP:OOP:[x-x]:first_to_act"
-    assert "chipev_grading" in t["approx_flags"]
-    assert "live_phase_unknown" in t["approx_flags"]
-    assert not t["excluded"]
-    r0 = by_key[("river", 0)]
-    assert r0["excluded"]                       # ungraded -> out of stats
-    assert "unsolved:offrange" in r0["approx_flags"]
-    r1 = by_key[("river", 1)]                         # no dev at all
-    assert r1["excluded"]
-    assert "unsolved:not_graded" in r1["approx_flags"]
-    # confidence is REAL (§7.2): unrepaired parse -> 1.0
-    assert t["confidence"] == 1.0
+    assert {"chipev_grading", "live_phase_unknown"} <= set(t["approx_flags"])
+    assert not t["excluded"] and t["confidence"] == 1.0
+    for index, reason in enumerate(["offrange", "not_graded"]):
+        row = by_key["river", index]
+        assert row["excluded"] and f"unsolved:{reason}" in row["approx_flags"]
 
 
 @pytest.mark.integration
@@ -93,36 +75,21 @@ def test_live_45bb_squeeze_large_preflop_size_snap_is_excluded():
     hand = parse_block(raw)
     assert hand.get("tournament_type") is None
     assert hand["preflop_actions"] == "F-F-F-F-F-R2-C-R7-F-C"
-    assert [a["action"] for a in hand["streets"][0]["actions"]] == ["X", "R8", "C"]
-    assert [a["action"] for a in hand["streets"][1]["actions"]] == ["X", "R14", "C"]
-    assert [a["action"] for a in hand["streets"][2]["actions"]] == ["X", "X"]
-    _row, decisions = build_hand_rows(
-        hand, "live:45bb-squeeze", datetime(2026, 12, 6, tzinfo=timezone.utc),
-        raw, {("preflop", 0): {"hero_action": "R10.3", "gto_action": "C",
-                               "hero_freq": 0, "gto_freq": 1, "ev_loss": 0.071}})
-    preflop = next(d for d in decisions if d["street"] == "preflop")
-    assert "sizing_snap" in preflop["approx_flags"]
-    assert preflop["excluded"] is True
-    assert preflop["recorded_action"] == "R7"
-    assert preflop["recorded_size_bb"] == 7.0
-
-
-@pytest.mark.integration
-def test_ungraded_live_node_preserves_queryable_solver_path():
-    raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
-           "5s8c2c x b8 call")
-    hand = parse_block(raw)
-    params = {"gametype": "MTTGeneral", "depth": 50.125,
-              "preflop_actions": "F-F-F-F-F-R2.3-C-R10.3-F-C",
-              "board": "5s8c2c", "flop_actions": "X"}
-    _row, decisions = build_hand_rows(
-        hand, "live:45bb-offrange", datetime(2026, 12, 6, tzinfo=timezone.utc),
-        raw, {("flop", 0): {"ungraded": True, "reason": "offrange",
-                             "solver_params": params}})
-    flop = next(d for d in decisions if d["street"] == "flop")
-    assert flop["excluded"] is True
+    assert [[a["action"] for a in st["actions"]] for st in hand["streets"]] == [
+        ["X", "R8", "C"], ["X", "R14", "C"], ["X", "X"],
+    ]
+    params = {"gametype": "MTTGeneral", "depth": 50.125, "board": "5s8c2c",
+              "preflop_actions": "F-F-F-F-F-R2.3-C-R10.3-F-C", "flop_actions": "X"}
+    _, decisions = ledger_rows(hand, {
+        ("preflop", 0): {"hero_action": "R10.3", "gto_action": "C",
+                         "hero_freq": 0, "gto_freq": 1, "ev_loss": 0.071},
+        ("flop", 0): {"ungraded": True, "reason": "offrange", "solver_params": params},
+    }, raw=raw)
+    preflop, flop = decisions[:2]
+    assert "sizing_snap" in preflop["approx_flags"] and preflop["excluded"]
+    assert (preflop["recorded_action"], preflop["recorded_size_bb"]) == ("R7", 7.0)
+    assert flop["excluded"] and flop["recorded_size_bb"] == 8.0
     assert flop["solver_params"] == params
-    assert flop["recorded_size_bb"] == 8.0
 
 
 @pytest.mark.parametrize("depth, outcomes", [
@@ -156,13 +123,10 @@ def test_45bb_hand_graded_at_80bb_is_labeled_approximate_and_excluded():
     raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
            "5s8c2c x b8 call")
     hand = parse_block(raw)
-    row, decisions = build_hand_rows(
-        hand, "live:depth80", datetime(2026, 12, 6, tzinfo=timezone.utc), raw,
-        {("flop", 0): {"hero_action": "R8", "gto_action": "X",
-                        "hero_freq": 0.2, "gto_freq": 0.8, "ev_loss": 0.5}},
-        {("flop", 0): [
-             {"depth_bb": 60, "status": "no_solution"},
-             {"depth_bb": 80, "status": "solved"}]})
+    history = {("flop", 0): [{"depth_bb": 60, "status": "no_solution"},
+                              {"depth_bb": 80, "status": "solved"}]}
+    dev = {"hero_action": "R8", "gto_action": "X", "hero_freq": 0.2, "gto_freq": 0.8, "ev_loss": 0.5}
+    row, decisions = ledger_rows(hand, {("flop", 0): dev}, raw=raw, history=history)
     flop = next(d for d in decisions if d["street"] == "flop")
     assert "depth_escalated:80" in flop["approx_flags"]
     assert "depth_escalation_large_gap" in flop["approx_flags"]
@@ -171,33 +135,17 @@ def test_45bb_hand_graded_at_80bb_is_labeled_approximate_and_excluded():
     assert row["total_ev_loss_bb"] == 0
 
 
-def test_live_confidence_reflects_repairs():
-    """§5.2/§7.2 誠實層: a repaired live parse is a less certain judgment —
-    confidence drops 0.1 per visible repair (floor 0.6), never a nominal 1.0."""
-    ts = datetime(2026, 7, 10, 12, 0, tzinfo=timezone.utc)
-    hand = copy.deepcopy(_LIVE_HAND1)
-    hand["_repairs"] = ["HU pot 動作歸屬修補", "花色補全（rainbow）"]
-    _, decs = build_hand_rows(hand, "live:x", ts, "raw", {})
-    assert decs, "expected decision rows"
-    assert all(d["confidence"] == 0.8 for d in decs), f"2 repairs -> 0.8, got {decs[0]['confidence']}"
-    hand["_repairs"] = ["r"] * 9
-    _, decs = build_hand_rows(hand, "live:x", ts, "raw", {})
-    assert all(d["confidence"] == 0.6 for d in decs), "floor at 0.6"
+@pytest.mark.parametrize("repairs,expected", [(2, 0.8), (9, 0.6)])
+def test_repair_confidence_has_a_floor(repairs, expected):
+    _, decs = ledger_rows(dict(_LIVE_HAND1, _repairs=["r"] * repairs))
+    assert {row["confidence"] for row in decs} == {expected}
 
 
-@pytest.mark.integration
 def test_missing_token_size_excludes_live_decisions_from_stats():
-    """An attributable but unsized action stays reviewable while §5.2
-    excludes every dependent decision from EV statistics."""
-    hand = copy.deepcopy(_LIVE_HAND1)
-    hand["_parse_flags"] = ["preflop:UTG+1:size_missing"]
-    _, decs = build_hand_rows(
-        hand, "live:unsized", datetime(2026, 7, 10, tzinfo=timezone.utc),
-        "raw", {})
-    assert decs
-    assert all(d["excluded"] for d in decs)
-    assert all(d["confidence"] == 0.5 for d in decs)
-    assert all("parse_uncertain" in d["approx_flags"] for d in decs)
+    hand = dict(_LIVE_HAND1, _parse_flags=["preflop:UTG+1:size_missing"])
+    _, decs = ledger_rows(hand)
+    assert {row["confidence"] for row in decs} == {0.5}
+    assert all(d["excluded"] and "parse_uncertain" in d["approx_flags"] for d in decs)
 
 
 @pytest.mark.integration
@@ -222,7 +170,6 @@ def test_shared_drill_url_policy():
     assert drill_url_for_spot("discarded") == None
 
 
-@pytest.mark.integration
 def test_decision_batch_preserves_order_and_json():
     conn = AsyncMock()
     rows = [

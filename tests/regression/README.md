@@ -15,24 +15,31 @@ only when deliberately selecting solver-dependent cases.
 - `@pytest.mark.e2e` follows a public journey, such as advancing a node over
   HTTP and submitting its result to the next tool. Fake only external services.
 
-Keep edge-case matrices at the lowest layer that can expose the bug.
+Keep input combinations at the lowest layer that can expose the bug. For example,
+exercise malformed action lines directly in the hand parser. Use one simulated
+provider response to check the session passes parsed fields to the same repair
+path. Add another integration case only for a distinct handoff or failure mode.
+Keep real images and archived solver replies where the original artifact exposes
+a defect a synthetic input cannot reproduce.
 
 Choose the module that owns the behavior under test:
 
 - `test_ocr_regressions.py` — focused OCR and all-in attribution regressions
 - `test_solver_*.py` — solver API, formatter, chip EV, ICM, and action walking
-- `test_hand_history.py` — hand-history parsing and deviation checks
+- `test_solver_noisy_hands.py` — parsed inputs requiring GTOW. Select with `-m gtow` even when the original hand came from an image.
+- `test_solver_fidelity.py` — compare reconstructed actions and archived decisions.
+- `test_hh_parser.py`, `test_hand_history.py` — hand-history parsing and deviation checks
 - `test_eval_icm.py` — hand evaluation and ICM image/stack behavior
-- `test_ocr_pipeline.py`, `test_ocr_solver.py` — image parsing and OCR snapshots
+- `test_ocr_pipeline.py` — image parsing and OCR snapshots
 - `test_solver_snapshots.py` — offline replay of tracked solver responses, checking full and compact output. Verify changed expectations against the original hand and an independent baseline. A missing response must fail without making an HTTP request.
 - `test_coaching_links.py`, `test_gtow_resolver.py` — Study and Trainer links and action resolution
 - `test_coaching_surfaces.py` — Telegram delivery
 - `test_spot_categories.py`, `test_query_parsing.py`, `test_screenshot_parsing.py`, `test_screenshot_actions.py` — spot classification, question parsing, and image repair
-- `test_data_ingestion.py` — ground-truth hand-history and title-OCR ingestion
+- `test_data_ingestion.py` — title OCR, image diagnostics and classifier calibration
 - `test_coach_*.py` — grounded coaching facts and range explanations
 - `test_validation.py` — poker-rules validation and parser feedback
-- `test_depth_selection.py`, `test_postflop_betting.py`, `test_seat_detection.py` — effective depths, action mapping, and seat geometry
-- `test_ledger*.py` — ledger ingestion, fidelity, taxonomy, and scorecards
+- `test_depth_selection.py`, `test_postflop_betting.py` — effective depths, action mapping, and betting
+- `test_ledger*.py`, `test_spot_taxonomy.py` — ledger ingestion, taxonomy and scorecards
 - `live/` — live import, queue, review, and drill workflows
 
 Use plain pytest assertions on observable results. Group inputs that exercise

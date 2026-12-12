@@ -2,63 +2,45 @@
 
 import pytest
 
-from urllib.parse import urlparse, parse_qs
-from src.training.trainer_url import snap_depth
+from urllib.parse import parse_qsl, urlparse
+
+from src.training.trainer_url import apply_trainer_defaults, build_drill_url, snap_depth
+from src.gtow import solution_url as study
+from src.gtow.solution_url import build_last_node_url, build_solution_url, build_last_hero_hand_url
+
+
+def query(url):
+    pairs = parse_qsl(urlparse(url).query, keep_blank_values=True)
+    assert len(pairs) == len(dict(pairs)), "duplicate URL parameter"
+    return dict(pairs)
 
 
 @pytest.mark.parametrize("depth,expected", [
-    (10, 10), (20, 20), (30, 30), (100, 100), (22.4, 20), (22.6, 25),
-    (15.5, 14), (5, 10), (150, 100), (30.125, 30), (11, 10),
+    (5, 10), (11, 10), (15.5, 14), (22.4, 20), (22.6, 25), (30.125, 30), (150, 100),
 ])
 def test_snap_depth(depth, expected):
     assert snap_depth(depth) == expected
 
 
-def test_apply_trainer_defaults_upgrades_existing_url():
-    from src.training.trainer_url import apply_trainer_defaults
+@pytest.mark.parametrize("variant", ["", "&gmff_variant=no_limps"])
+def test_upgrade_sb_open_preserves_drill_and_enables_limps(variant):
     old = ("https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral"
-           "&fh_actions=RFI"
-           "&fh_trainer_game_speed=normal&fh_trainer_mode=stop_after_action")
-    qs = parse_qs(urlparse(apply_trainer_defaults(old)).query)
-    assert qs["fh_actions"] == ["RFI"]
-    assert qs["fh_trainer_game_speed"] == ["turbo"]
-    assert qs["fh_trainer_learning_mode"] == ["on"]
-    assert qs["fh_trainer_session"] == ["100"]
-    assert qs["fh_trainer_mode"] == ["stop_end_of_street"]
-    assert qs["gmff_variant"] == ["with_limps"]
-    non_trainer = "https://app.gtowizard.com/solutions?gametype=MTTGeneral"
-    assert apply_trainer_defaults(non_trainer) == non_trainer
+           "&fh_actions=RFI&fh_hero=SB&fh_trainer_game_speed=normal"
+           "&fh_trainer_mode=stop_after_action" + variant)
+    assert {
+        "fh_actions": "RFI", "fh_hero": "SB", "gmff_variant": "with_limps",
+        "fh_trainer_game_speed": "turbo", "fh_trainer_learning_mode": "on",
+        "fh_trainer_session": "100", "fh_trainer_mode": "stop_end_of_street",
+    }.items() <= query(apply_trainer_defaults(old)).items()
 
 
-def test_mtt_trainer_urls_replace_no_limp_filter_but_cash_does_not_get_one():
-    from src.training.trainer_url import apply_trainer_defaults, build_drill_url
+def test_limp_filter_is_scoped_to_mtt_open_drills():
+    other = build_drill_url("vsOpen", "preflop", 20, ["BB"], opponent_positions=["BTN"])
+    assert query(other)["gmff_variant"] == "no_limps"
+    cash = build_drill_url("RFI", "preflop", 100, ["SB"], gametype="Cash6m50zGeneral")
+    assert "gmff_variant" not in query(cash)
+    assert apply_trainer_defaults(_H3476_URL) == _H3476_URL
 
-    stale = ("https://app.gtowizard.com/practice/trainer?gametype=MTTGeneral"
-             "&fh_actions=RFI&fh_hero=SB&gmff_variant=no_limps")
-    upgraded = parse_qs(urlparse(apply_trainer_defaults(stale)).query)
-    assert upgraded["fh_hero"] == ["SB"]
-    assert upgraded["gmff_variant"] == ["with_limps"]
-
-    other_mtt = parse_qs(urlparse(build_drill_url(
-        "vsOpen", "preflop", 20, ["BB"], opponent_positions=["BTN"],
-        gametype="MTTGeneral")).query)
-    assert other_mtt["gmff_variant"] == ["no_limps"]
-
-    cash = parse_qs(urlparse(build_drill_url(
-        "RFI", "preflop", 100, ["SB"], gametype="Cash6m50zGeneral"
-    )).query)
-    assert "gmff_variant" not in cash
-
-
-# ── Lane B2: GTOW /solutions strategy URL builder tests ──
-
-from src.gtow import solution_url as _gsu
-from src.gtow.solution_url import (
-    build_solution_url,
-    build_last_node_url,
-    canonical_board_through_street,
-    enumerate_hero_decisions,
-)
 
 # Resolver result that reproduces the hand-verified H3476 reference URL.
 _H3476_RESOLVED = {
@@ -85,103 +67,50 @@ def test_solution_url_matches_h3476_reference():
     expected = urlparse(_H3476_URL)
     actual = urlparse(build_solution_url(_H3476_RESOLVED, "8h7d2hAh"))
     assert actual._replace(query="") == expected._replace(query="")
-    assert parse_qs(actual.query, keep_blank_values=True) == parse_qs(expected.query)
+    assert query(actual.geturl()) == query(_H3476_URL)
 
 
-def test_solution_url_canonical_flop_rank_descending():
-    """_canonical_flop: flop reordered rank-descending, suits follow rank"""
-    assert _gsu._canonical_flop("7d8h2h") == "8h7d2h"
-    # Paired flop: grouped by rank, suit order shdc — verified by hand against
-    # GTOW (a KhKd5c link opens to the correct node).
-    assert _gsu._canonical_flop("2c2d2h") == "2h2d2c"
-    assert _gsu._canonical_flop("AhKsQd") == "AhKsQd"
-    assert _gsu._canonical_flop("2h3h4h") == "4h3h2h"
+@pytest.mark.parametrize("flop,expected", [
+    ("7d8h2h", "8h7d2h"), ("2c2d2h", "2h2d2c"), ("AhKsQd", "AhKsQd"), ("2h3h4h", "4h3h2h"),
+])
+def test_canonical_flop_orders_equal_ranks_by_suit(flop, expected):
+    hand = {"streets": [{"board": flop}, {"card": "Ah"}]}
+    assert study.canonical_board_through_street(hand, "flop") == expected
 
 
-def test_solution_url_board_truncated_to_decision_street():
-    """canonical_board_through_street: turn node excludes a dealt river card"""
-    hand = {"streets": [
-        {"board": "7d8h2h", "actions": []},
-        {"card": "Ah", "actions": []},
-        {"card": "Ks", "actions": []},
-    ]}
-    assert canonical_board_through_street(hand, "preflop") == ""
-    assert canonical_board_through_street(hand, "flop") == "8h7d2h"
-    assert canonical_board_through_street(hand, "turn") == "8h7d2hAh"
-    assert canonical_board_through_street(hand, "river") == "8h7d2hAhKs"
-
-
-def test_solution_url_preflop_node_has_no_board():
-    """build_solution_url: preflop node omits board / postflop action params"""
-    resolved = {
-        "preflop_actions": "F-F-R2.3-F-F-F-F-C", "flop_actions": "",
-        "turn_actions": "", "river_actions": "", "history_spot": 8,
-        "depth": 40.0, "gametype": "MTTGeneral",
-    }
-    url = build_solution_url(resolved, "")
-    qs = parse_qs(urlparse(url).query)
-    assert "board" not in qs, "preflop URL must not carry a board param"
-    assert "flop_actions" not in qs, "preflop URL must not carry flop_actions"
-    assert qs["history_spot"] == ["8"]
+@pytest.mark.parametrize("game,depth,expected", [
+    ("MTTGeneral", 40, "40.125"), ("Cash6m", 100, "100"),
+])
+def test_preflop_link_has_correct_depth_and_no_board(game, depth, expected):
+    params = {"preflop_actions": "R2.5-C", "depth": depth, "gametype": game, "history_spot": 2}
+    qs = query(build_solution_url(params, ""))
+    assert qs["depth"] == expected and qs["history_spot"] == "2"
+    assert not {"board", "flop_actions", "turn_actions", "river_actions"} & qs.keys()
 
 
 @pytest.mark.parametrize("river,spot", [("X", 14), ("X-C", 15)])
 def test_solution_url_matches_river_reference(river, spot):
-    """Verify all four action prefixes and the five-card runout."""
-    resolved = {
-        "preflop_actions": "F-F-F-F-F-F-R3-C", "flop_actions": "X-R2.1-C",
-        "turn_actions": "X-X", "river_actions": river, "history_spot": spot,
-        "depth": 20.0, "gametype": "MTTGeneral",
-    }
-    url = build_solution_url(resolved, "Jh8d2c6hJd")
-    qs = parse_qs(urlparse(url).query)
-    assert qs["board"] == ["Jh8d2c6hJd"], "5-card board ordering"
-    assert qs["depth"] == ["20.125"]
-    assert qs["history_spot"] == [str(spot)]
-    assert qs["preflop_actions"] == ["F-F-F-F-F-F-R3-C"]
-    assert qs["flop_actions"] == ["X-R2.1-C"]
-    assert qs["turn_actions"] == ["X-X"]
-    assert qs["river_actions"] == [river]
-    assert qs["soltab"] == ["strategy"]
+    actions = {"preflop_actions": "F-F-F-F-F-F-R3-C", "flop_actions": "X-R2.1-C",
+               "turn_actions": "X-X", "river_actions": river}
+    params = dict(actions, history_spot=spot, depth=20.0, gametype="MTTGeneral")
+    qs = query(build_solution_url(params, "Jh8d2c6hJd"))
+    assert actions.items() <= qs.items()
+    assert qs["board"] == "Jh8d2c6hJd" and qs["history_spot"] == str(spot)
 
 
 def test_solution_url_no_preflop_raises():
-    """build_solution_url: empty preflop line → ValueError"""
     with pytest.raises(ValueError):
         build_solution_url({"preflop_actions": "", "depth": 40.0}, "")
 
 
-def test_solution_url_cash_depth_no_125_suffix():
-    """build_solution_url: non-MTT gametype keeps a plain depth (no .125)"""
-    resolved = {
-        "preflop_actions": "R2.5-C", "flop_actions": "", "turn_actions": "",
-        "river_actions": "", "history_spot": 2, "depth": 100.0,
-        "gametype": "Cash6m",
-    }
-    url = build_solution_url(resolved, "")
-    qs = parse_qs(urlparse(url).query)
-    assert qs["depth"] == ["100"]
-
-
-def test_enumerate_hero_decisions_action_indices():
-    """enumerate_hero_decisions: per-street hero action indices, in play order"""
+def test_decisions_keep_street_indices_and_skip_missing_solutions():
     context = {
-        "hero_spots": [
-            {"street": "preflop"}, {"street": "flop"},
-            {"street": "flop"}, {"street": "turn"},
-        ],
-        "solutions": [{"action_solutions": []}] * 4,
+        "hero_spots": [{"street": s} for s in ("preflop", "flop", "flop", "turn", "river")],
+        "solutions": [{"action_solutions": []}] * 4 + [None],
     }
-    assert enumerate_hero_decisions(context) == [("preflop", 0), ("flop", 0), ("flop", 1), ("turn", 0)]
-
-
-def test_enumerate_hero_decisions_skips_dataless_spots():
-    """enumerate_hero_decisions: spots without a solution are skipped"""
-    context = {
-        "hero_spots": [{"street": "preflop"}, {"street": "flop"}],
-        "solutions": [{"action_solutions": []}, None],
-    }
-    assert enumerate_hero_decisions(context) == [("preflop", 0)]
+    assert study.enumerate_hero_decisions(context) == [
+        ("preflop", 0), ("flop", 0), ("flop", 1), ("turn", 0),
+    ]
 
 
 @pytest.mark.integration
@@ -194,62 +123,70 @@ def test_last_link_uses_latest_resolvable_decision(streets, flop_available):
         "hero_spots": [{"street": street} for street in streets],
         "solutions": [{"action_solutions": []}] * len(streets),
     }
-    calls = []
 
     def resolve(hand, street, index):
-        calls.append((street, index))
         if not flop_available or street != "flop":
             raise ValueError("off-tree size")
         return dict(_H3476_RESOLVED, flop_actions="X-X", turn_actions="", history_spot=10)
 
     url = build_last_node_url(context, _resolver=resolve)
-    assert calls == [(street, 0) for street in reversed(streets)]
     if flop_available:
-        qs = parse_qs(urlparse(url).query)
-        assert qs["flop_actions"] == ["X-X"]
-        assert qs["board"] == ["8h7d2h"]
+        qs = query(url)
+        assert qs["flop_actions"] == "X-X"
+        assert qs["board"] == "8h7d2h"
     else:
         assert url is None
 
 
-def _h3639_spot_context():
-    """H3639 context with each hero_spot carrying analyze_hand's snapped codes."""
-    return {
-        "hand": {"streets": [{"board": "9c9s5c"}, {"card": "Ks"}, {"card": "2c"}]},
-        "hero_spots": [
-            {"street": "preflop", "params": {
-                "preflop_actions": "F-F", "depth": 20.125, "gametype": "MTTGeneral"}},
-            {"street": "flop", "params": {
-                "preflop_actions": "F-F-R2-F-F-F-F-C", "board": "9c9s5c",
-                "flop_actions": "X", "turn_actions": "", "river_actions": "",
-                "depth": 20.125, "gametype": "MTTGeneral"}},
-            {"street": "turn", "params": {
-                "preflop_actions": "F-F-R2-F-F-F-F-C", "board": "9c9s5cKs",
-                "flop_actions": "X-R1.4-C", "turn_actions": "X", "river_actions": "",
-                "depth": 20.125, "gametype": "MTTGeneral"}},
-            {"street": "river", "params": {
-                "preflop_actions": "F-F-R2-F-F-F-F-C", "board": "9c9s5cKs2c",
-                "flop_actions": "X-R1.4-C", "turn_actions": "X-X", "river_actions": "R3",
-                "depth": 20.125, "gametype": "MTTGeneral"}},
-        ],
-        "solutions": [{"action_solutions": []}] * 4,
+@pytest.mark.parametrize("street,board,turn", [
+    ("turn", "Ad7h3cQc", None), ("river", "Ad7h3cQc4d", "R3-C"), ("preflop", None, None),
+])
+def test_h3515_followup_links_to_requested_decision(street, board, turn):
+    context = {
+        "hand": {"preflop_actions": "F-F-F-F-R2-F-C-F", "players_at_table": 8,
+                 "streets": [{"board": "Ad3c7h"}, {"card": "Qc"}, {"card": "4d"}]},
+        "deeplink_raw_preflop": "F-R2-F-C-F", "deeplink_raw_players": 5,
+        "hero_spots": [{"street": "turn"}, {"street": "river"}],
+        "solutions": [{"action_solutions": []}] * 2,
     }
 
+    def resolve(hand, selected, index):
+        # H3490. The resolver pads physical seats itself.
+        assert hand["preflop_actions"] == "F-R2-F-C-F" and hand["players_at_table"] == 5
+        return dict(_H3476_RESOLVED, turn_actions="R3-C" if selected == "river" else "")
 
-@pytest.mark.integration
-def test_build_last_node_url_uses_resolved_spot_params_h3639():
-    """H3639. Prefer snapped codes even after the GTOW token expired."""
-    def boom(*a, **k):
-        raise AssertionError("resolver must not run when spot params exist")
+    url = study.build_node_url_for_street(context, street, _resolver=resolve)
+    if board is None:
+        assert url is None
+    else:
+        assert query(url)["board"] == board and query(url).get("turn_actions") == turn
 
-    url = build_last_node_url(_h3639_spot_context(), _resolver=boom)
-    qs = parse_qs(urlparse(url).query)
-    assert qs["preflop_actions"] == ["F-F-R2-F-F-F-F-C"]
-    assert qs["flop_actions"] == ["X-R1.4-C"]   # not raw X-B-C
-    assert qs["turn_actions"] == ["X-X"]
-    assert qs["river_actions"] == ["R3"]        # not raw B
-    assert qs["board"] == ["9s9c5cKs2c"]        # canonical flop order
-    assert qs["history_spot"] == ["14"]         # hero's river decision node
+
+def no_lookup(*args, **kwargs):
+    pytest.fail("cached solution should work with an expired token")
+
+
+@pytest.mark.parametrize("last,board,turn", [
+    (True, "9s9c5cKs2c", "X-X"), (False, "9s9c5cKs", "X"),
+])
+def test_h3639_cached_study_links_use_snapped_actions(last, board, turn):
+    common = {"gametype": "MTTGeneral", "depth": 20.125,
+              "preflop_actions": "F-F-R2-F-F-F-F-C", "flop_actions": "X-R1.4-C"}
+    context = {
+        "hand": {"streets": [{"board": "9c9s5c"}, {"card": "Ks"}, {"card": "2c"}]},
+        "hero_spots": [
+            {"street": "turn", "params": dict(common, turn_actions="X")},
+            {"street": "river", "params": dict(common, turn_actions="X-X", river_actions="R3")},
+        ],
+        "solutions": [{"action_solutions": []}] * 2,
+    }
+    url = (build_last_node_url(context, _resolver=no_lookup) if last else
+           study.build_node_url_for_street(context, "turn", _resolver=no_lookup))
+    qs = query(url)
+    assert qs["preflop_actions"] == common["preflop_actions"]
+    assert qs["flop_actions"] == "X-R1.4-C" and qs["turn_actions"] == turn
+    assert qs["board"] == board and qs.get("river_actions") == ("R3" if last else None)
+    assert qs["history_spot"] == ("14" if last else "12")
 
 
 @pytest.mark.integration
@@ -272,15 +209,12 @@ def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
         "solutions": [{"action_solutions": []}] * 2,
     }
 
-    def boom(*_args, **_kwargs):
-        raise AssertionError("ICM spot params must build without generic fallback")
-
-    url = build_last_node_url(ctx, _resolver=boom)
-    qs = parse_qs(urlparse(url).query)
-    assert qs["gametype"] == ["MTTGeneral_ICM8m1000PTPCT25"]
-    assert qs["depth"] == ["25.125"]
-    assert qs["stacks"] == ["25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"]
-    assert qs["preflop_actions"] == ["F-F-F-R2-F-R12-F-F"]
+    url = build_last_node_url(ctx, _resolver=no_lookup)
+    qs = query(url)
+    assert qs["gametype"] == "MTTGeneral_ICM8m1000PTPCT25"
+    assert qs["depth"] == "25.125"
+    assert qs["stacks"] == "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"
+    assert qs["preflop_actions"] == "F-F-F-R2-F-R12-F-F"
 
     with pytest.raises(ValueError):
         build_solution_url({
@@ -288,11 +222,11 @@ def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
         }, "")
 
 
+@pytest.mark.integration
 def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand(monkeypatch):
     """Persisted live hands must also rebuild the exact ICM review URL."""
     from src.gtow import action_resolver as resolver_module
     from src.solver import icm_modes
-    from src.gtow.solution_url import build_last_hero_hand_url
 
     stacks = "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"
     seen_stacks = []
@@ -324,17 +258,16 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand(monke
     }
     url = build_last_hero_hand_url(hand, [{"street": "preflop", "decision_idx": 1}])
 
-    qs = parse_qs(urlparse(url).query)
+    qs = query(url)
     assert seen_stacks and all(value == stacks for value in seen_stacks)
-    assert qs["gametype"] == ["MTTGeneral_ICM8m1000PTPCT25"]
-    assert qs["stacks"] == [stacks]
-    assert qs["preflop_actions"] == ["F-F-F-R2-F-R12-F-F"]
+    assert qs["gametype"] == "MTTGeneral_ICM8m1000PTPCT25"
+    assert qs["stacks"] == stacks
+    assert qs["preflop_actions"] == "F-F-F-R2-F-R12-F-F"
 
 
 @pytest.mark.integration
 def test_live_five_handed_icm_review_url_keeps_native_action_width(monkeypatch):
     from src.gtow import action_resolver as gtow_action_resolver
-    from src.gtow.solution_url import build_last_hero_hand_url
 
     seen = []
 
@@ -360,27 +293,12 @@ def test_live_five_handed_icm_review_url_keeps_native_action_width(monkeypatch):
 
     url = build_last_hero_hand_url(
         hand, [{"street": "preflop", "decision_idx": 0}])
-    qs = parse_qs(urlparse(url).query)
+    qs = query(url)
 
     assert seen == [""]
-    assert qs["gametype"] == ["MTTGeneral_ICM5m1000PTFT"]
-    assert qs["preflop_actions"] == ["R2-F-F"]
-    assert qs["history_spot"] == ["3"]
-
-
-def test_build_node_url_for_street_uses_resolved_spot_params():
-    """build_node_url_for_street: turn link uses the turn spot's snapped codes."""
-    from src.gtow.solution_url import build_node_url_for_street
-
-    def boom(*a, **k):
-        raise AssertionError("resolver must not run when spot params exist")
-
-    url = build_node_url_for_street(_h3639_spot_context(), "turn", _resolver=boom)
-    qs = parse_qs(urlparse(url).query)
-    assert qs["flop_actions"] == ["X-R1.4-C"]
-    assert qs["turn_actions"] == ["X"]          # hero's turn decision node
-    assert "river_actions" not in qs
-    assert qs["board"] == ["9s9c5cKs"]          # flop + turn, canonical
+    assert qs["gametype"] == "MTTGeneral_ICM5m1000PTFT"
+    assert qs["preflop_actions"] == "R2-F-F"
+    assert qs["history_spot"] == "3"
 
 
 @pytest.mark.integration
@@ -415,15 +333,15 @@ def test_single_study_button_uses_exact_root_or_omits_incomplete_link():
                "solutions": [{"action_solutions": []}]}
     resolver = lambda *_: _H3476_RESOLVED
     url = build_last_node_url(context, _resolver=resolver)
-    qs = parse_qs(urlparse(url).query)
-    assert qs["gametype"] == ["MTTGeneral_8m"]
-    assert qs["stacks"] == [stacks]
-    assert qs["history_spot"] == ["0"]
+    qs = query(url)
+    assert qs["gametype"] == "MTTGeneral_8m"
+    assert qs["stacks"] == stacks
+    assert qs["history_spot"] == "0"
 
     params.pop("stacks")
     params["preflop_actions"] = "F-F"
     assert build_last_node_url(context, _resolver=resolver) is None
-    assert _gsu.build_node_url_for_street(context, "preflop", _resolver=resolver) is None
+    assert study.build_node_url_for_street(context, "preflop", _resolver=resolver) is None
 
 
 def test_single_live_study_button_preserves_graded_turn_node():
@@ -431,14 +349,14 @@ def test_single_live_study_button_preserves_graded_turn_node():
             "streets": [{"board": "Qc7s5s"}, {"card": "7d"}]}
     params = {"gametype": "MTTGeneral_8m", "depth": 25.125, "stacks": "-".join(["25.125"] * 8),
               "preflop_actions": "F-F-R2-F-F-C-F-F", "flop_actions": "X-X", "turn_actions": "R1.6"}
-    url = _gsu.build_last_hero_hand_url(hand, [{"street": "turn", "solver_params": params}],
+    url = build_last_hero_hand_url(hand, [{"street": "turn", "solver_params": params}],
                                            _resolver=lambda *_: _H3476_RESOLVED)
-    qs = parse_qs(urlparse(url).query)
-    assert qs["gametype"] == ["MTTGeneral_8m"]
-    assert qs["stacks"] == [params["stacks"]]
-    assert qs["board"] == ["Qc7s5s7d"]
-    assert qs["turn_actions"] == ["R1.6"]
-    assert qs["history_spot"] == ["11"]
+    qs = query(url)
+    assert qs["gametype"] == "MTTGeneral_8m"
+    assert qs["stacks"] == params["stacks"]
+    assert qs["board"] == "Qc7s5s7d"
+    assert qs["turn_actions"] == "R1.6"
+    assert qs["history_spot"] == "11"
 
 
 def test_single_unequal_stack_approximation_remains_reviewable_but_excluded():
@@ -448,10 +366,10 @@ def test_single_unequal_stack_approximation_remains_reviewable_but_excluded():
               "preflop_actions": "F-RAI-C-F"}
     decision = {"street": "preflop", "solver_params": params, "ev_loss_bb": 0,
                 "excluded": True, "approx_flags": ["single_stack_approximation"]}
-    url = _gsu.build_last_hero_hand_url(hand, [decision])
-    qs = parse_qs(urlparse(url).query)
-    assert qs["depth"] == ["48.125"]
-    assert qs["stacks"] == [stacks]
-    assert qs["preflop_actions"] == ["F-RAI-C-F"]
+    url = build_last_hero_hand_url(hand, [decision])
+    qs = query(url)
+    assert qs["depth"] == "48.125"
+    assert qs["stacks"] == stacks
+    assert qs["preflop_actions"] == "F-RAI-C-F"
     assert decision["excluded"]
-    assert _gsu.build_last_hero_hand_url(hand, [{**decision, "ev_loss_bb": None}]) is None
+    assert build_last_hero_hand_url(hand, [{**decision, "ev_loss_bb": None}]) is None

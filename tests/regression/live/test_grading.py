@@ -1,6 +1,5 @@
 import copy
 import json
-from datetime import datetime, timezone
 from unittest.mock import Mock
 
 import pytest
@@ -11,7 +10,6 @@ from src.hands import hh_deviation_check as checker
 from src.hands.validator import validate_hand
 from src.live import flow as live_flow
 from src.live import grading
-from src.live.decisions import build_hand_rows
 from src.live.grading import _resolve_live_icm_params, grade_hand
 from src.live.parser import parse_block
 from src.live.report import render_session_page
@@ -19,23 +17,19 @@ from src.solver import icm_modes
 from src.solver.analyze_hand import analyze_hand_full
 from src.solver.tree_policy import UnsupportedSolutionSize
 
-from .examples import _street, _tokenizer, lexical_hand, move
+from .examples import _street, _tokenizer, ledger_rows, lexical_hand, move, parsed_hand
 
 
 @pytest.mark.integration
 def test_live_hu_grading_uses_real_pot_fraction_like_review_link(monkeypatch):
     """Session 19 Hand 9: grader and GTOW review URL must snap the river bet
     from the same 2/7-pot signal instead of absolute bb on different trees."""
-    hand = {
-        "players_at_table": 8, "effective_bb": 25,
-        "hero_position": "BB", "hero_hand": "Ts9h",
-        "preflop_actions": "F-F-F-F-F-F-R2-C",
-        "streets": [
-            _street("Qc9cJs", ("SB", "R1"), ("BB", "C")),
-            _street("6d", ("SB", "X"), ("BB", "X")),
-            _street("9s", ("SB", "R2"), ("BB", "R5"), ("SB", "F")),
-        ],
-    }
+    hand = parsed_hand(
+        25, "BB", "Ts9h", "F-F-F-F-F-F-R2-C",
+        _street("Qc9cJs", ("SB", "R1"), ("BB", "C")),
+        _street("6d", ("SB", "X"), ("BB", "X")),
+        _street("9s", ("SB", "R2"), ("BB", "R5"), ("SB", "F")),
+    )
     check = Mock(return_value=[])
     monkeypatch.setattr(checker, "check_hand", check)
     grade_hand(hand)
@@ -47,41 +41,27 @@ def test_live_hu_grading_uses_real_pot_fraction_like_review_link(monkeypatch):
 @pytest.mark.integration
 def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch):
     """Explicit live ICM metadata reaches check_hand instead of Chip EV."""
-    hand = {
-        "gametype": "MTTGeneral", "tournament_type": "icm",
-        "phase": "PCT25", "average_stack_bb": 25,
-        "players_at_table": 8,
-        "player_stacks": [None, None, None, 28, None, 14, None, None],
-        "effective_bb": 14, "hero_position": "HJ", "hero_hand": "ATo",
-        "preflop_actions": "F-F-F-R2-F-AI14-F-F-C", "streets": [],
-    }
-    captured = {}
-    def fake_find(**kwargs):
-        captured["find"] = kwargs
-        return {
-            "gametype": "MTTGeneral_ICM8m1000PTPCT25",
-            "depth": "25.125", "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
-            "solver_average_bb": 25, "approximation_note": "metadata avg 25",
-        }
-
-    def fake_check(candidate, icm_params=None, emit_ungraded=False):
-        captured["check"] = icm_params
-        return [{"street": "preflop", "hero_action": "C"}]
-
-    monkeypatch.setattr(icm_modes, "find_icm_params", fake_find)
-    monkeypatch.setattr(checker, "check_hand", fake_check)
+    hand = parsed_hand(
+        14, "HJ", "ATo", "F-F-F-R2-F-AI14-F-F-C", gametype="MTTGeneral",
+        tournament_type="icm", phase="PCT25", average_stack_bb=25,
+        player_stacks=[None, None, None, 28, None, 14, None, None],
+    )
+    find = Mock(return_value={
+        "gametype": "MTTGeneral_ICM8m1000PTPCT25",
+        "depth": "25.125", "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
+        "solver_average_bb": 25, "approximation_note": "metadata avg 25",
+    })
+    check = Mock(return_value=[{"street": "preflop", "hero_action": "C"}])
+    monkeypatch.setattr(icm_modes, "find_icm_params", find)
+    monkeypatch.setattr(checker, "check_hand", check)
     devmap = grade_hand(hand)
-    assert captured["find"]["average_stack_bb"] == 25
-    assert captured["find"]["player_stacks"][3] == 28
-    assert captured["find"]["player_stacks"][5] == 14
-    assert captured["check"]["solver_average_bb"] == 25
+    assert find.call_args.kwargs["average_stack_bb"] == 25
+    assert find.call_args.kwargs["player_stacks"] == hand["player_stacks"]
+    assert check.call_args.kwargs["icm_params"]["solver_average_bb"] == 25
     assert devmap[("preflop", 0)]["hero_action"] == "C"
     assert hand["_icm_params"]["solver_average_bb"] == 25
 
-    _hand_row, decisions = build_hand_rows(
-        hand, "live:icm:test", datetime(2026, 8, 15, tzinfo=timezone.utc),
-        "raw", {},
-    )
+    _hand_row, decisions = ledger_rows(hand)
     preflop = [decision for decision in decisions if decision["street"] == "preflop"]
     assert preflop
     assert "icm_grading" in preflop[0]["approx_flags"]
@@ -102,42 +82,26 @@ def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, ex
     calls = []
     monkeypatch.setattr(checker, "_normalize_preflop_action", lambda code, *_: code)
     monkeypatch.setattr(checker, "get_spot_solution", lambda **params: calls.append(params))
-    hand = {
-        "gametype": "MTTGeneral", "players_at_table": 8, "effective_bb": 14,
-        "hero_position": hero, "hero_hand": "AsKh", "preflop_actions": line,
-        "streets": [],
-    }
-    _, decisions = build_hand_rows(
-        hand, "live:tree:blinds", datetime(2026, 12, 6, tzinfo=timezone.utc),
-        "raw", grade_hand(hand),
-    )
+    hand = parsed_hand(14, hero, "AsKh", line, gametype="MTTGeneral")
+    _, decisions = ledger_rows(hand, grade_hand(hand))
     assert calls[0]["gametype"] == expected
     assert decisions[0]["gametype"] == expected
 
 
 def test_live_decision_metadata_reports_selected_solution_family():
-    hand = {
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "effective_bb": 20, "hero_position": "BB", "hero_hand": "AsKh",
-        "preflop_actions": "F-F-F-F-F-R2-F-C",
-        "streets": [{"board": "Ts8s2c", "actions": [
-            {"position": "BB", "action": "X"},
-        ]}],
-    }
-    _row, decisions = build_hand_rows(
-        hand, "live:tree:test", datetime(2026, 12, 6, tzinfo=timezone.utc),
-        "raw", {},
+    hand = parsed_hand(
+        20, "BB", "AsKh", "F-F-F-F-F-R2-F-C",
+        _street("Ts8s2c", ("BB", "X")),
+        gametype="MTTGeneral",
     )
+    _row, decisions = ledger_rows(hand)
     assert decisions
     assert all(d["gametype"] == "MTTMRonlyGeneral" for d in decisions)
 
     hand["tournament_type"] = "icm"
     hand["_icm_params"] = {"gametype": "MTTGeneral", "depth": 20.125,
                            "stacks": ""}
-    _row, fallback = build_hand_rows(
-        hand, "live:tree:icm-fallback", datetime(2026, 12, 6, tzinfo=timezone.utc),
-        "raw", {},
-    )
+    _row, fallback = ledger_rows(hand)
     assert all(d["gametype"] == "MTTMRonlyGeneral" for d in fallback)
     assert all(d["strategy_context"] == "chipev" for d in fallback)
     assert all("icm_unavailable_chipev" in d["approx_flags"] for d in fallback)
@@ -244,15 +208,11 @@ def test_live_c15e5dccf5_matches_same_hj_decision_across_surfaces(monkeypatch, s
 
 @pytest.mark.integration
 def test_single_size_text_grading_keeps_tree_through_turn_and_retries(monkeypatch):
-    hand = {
-        "players_at_table": 8, "effective_bb": 25,
-        "hero_position": "BTN", "hero_hand": "AsKh",
-        "preflop_actions": "F-F-R2-F-F-C-F-F",
-        "streets": [
-            _street("Qc7s5s", ("LJ", "X"), ("BTN", "X")),
-            _street("7d", ("LJ", "R1.6"), ("BTN", "C")),
-        ],
-    }
+    hand = parsed_hand(
+        25, "BTN", "AsKh", "F-F-R2-F-F-C-F-F",
+        _street("Qc7s5s", ("LJ", "X"), ("BTN", "X")),
+        _street("7d", ("LJ", "R1.6"), ("BTN", "C")),
+    )
     calls = []
 
     def branches(**params):
@@ -276,11 +236,7 @@ def test_single_size_text_grading_keeps_tree_through_turn_and_retries(monkeypatc
 
 @pytest.mark.integration
 def test_text_grading_rejects_unknown_solution_before_solver(monkeypatch):
-    hand = {
-        "players_at_table": 8, "effective_bb": 25,
-        "hero_position": "BTN", "hero_hand": "AsKh",
-        "preflop_actions": "F-F-R2-F-F-C-F-F", "streets": [],
-    }
+    hand = parsed_hand(25, "BTN", "AsKh", "F-F-R2-F-F-C-F-F")
     monkeypatch.setattr(live_flow, "parse_block", lambda _: hand)
     monkeypatch.setattr(grading, "grade_hand", lambda _: pytest.fail("queried a different tree"))
     with pytest.raises(UnsupportedSolutionSize):

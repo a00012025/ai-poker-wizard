@@ -155,7 +155,6 @@ def test_overwrite_hand_failed_replacement_is_non_destructive():
     conn.transaction.assert_not_called()
 
 
-@pytest.mark.integration
 def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
     corrected = {"ok": True, "dec_rows": [_resend_dec_row(excluded=True)]}
     assert resend_entry_can_replace({"ok": False}, corrected)

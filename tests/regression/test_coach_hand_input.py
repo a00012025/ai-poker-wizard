@@ -6,11 +6,7 @@ from src.hands import parsing as hand_parsing
 
 
 def test_h3817_text_hu_unlabelled_actions_follow_postflop_order():
-    """H3817: in HJ-vs-BTN HU, bare postflop actions are written in action
-    order. HJ is OOP, so ``2c b9 call / Kc b12 fold`` means Hero leads both
-    streets; a legal-but-wrong LLM parse must not flip every action to BTN.
-    """
-
+    """H3817. Repair legal but reversed HJ-vs-BTN action ownership."""
     hand = {
         "gametype": "MTTGeneral", "players_at_table": 8,
         "effective_bb": 50, "hero_position": "HJ", "hero_hand": "QdJs",
@@ -57,44 +53,22 @@ def test_h4048_both_icm_parsers_keep_co_open():
     assert hand["preflop_actions"] == "F-F-F-F-R2-AI17-F-F"
 
 
-def test_text_action_tokens_track_folds_across_streets():
-    """Text action replay removes a folded seat before the next street."""
-
-    hand = {
-        "players_at_table": 8, "hero_position": "CO", "hero_hand": "AsKs",
-        "preflop_actions": "F-F-F-F-R2-C-F-C",
-        "streets": [
-            {"board": "Qc7d2h", "actions": "X-X-R3-F-C"},
-            {"card": "4s", "actions": "X-R8-C"},
-        ],
-    }
-
+@pytest.mark.parametrize("players,hero,line,flop,expected", [
+    (2, "SB", "R2-C", "X-R2-C", [["BB", "SB", "BB"]]),
+    (8, "CO", "F-F-F-F-R2-C-F-C", "X-X-R3-F-C", [["BB", "CO", "BTN", "BB", "CO"], ["CO", "BTN", "CO"]]),
+])
+def test_postflop_order_starts_with_bb_and_omits_folded_seats(players, hero, line, flop, expected):
+    streets = [{"board": "Qc7d2h", "actions": flop}]
+    if players == 8:
+        streets.append({"card": "4s", "actions": "X-R8-C"})
+    hand = {"players_at_table": players, "hero_position": hero, "hero_hand": "AsKs",
+            "preflop_actions": line, "streets": streets}
     hand_parsing.normalize_text_action_tokens(hand)
-
-    assert [[a["position"] for a in street["actions"]]
-         for street in hand["streets"]] == [["BB", "CO", "BTN", "BB", "CO"], ["CO", "BTN", "CO"]]
-
-
-def test_text_action_tokens_heads_up_bb_acts_first_postflop():
-    """At a true two-player table, BB is OOP and acts before SB/BTN."""
-
-    hand = {
-        "players_at_table": 2, "hero_position": "SB", "hero_hand": "AhKd",
-        "preflop_actions": "R2-C",
-        "streets": [{"board": "Qs7h2d", "actions": "X-R2-C"}],
-    }
-
-    hand_parsing.normalize_text_action_tokens(hand)
-
-    assert [a["position"] for a in hand["streets"][0]["actions"]] == ["BB", "SB", "BB"]
+    assert [[a["position"] for a in street["actions"]] for street in hand["streets"]] == expected
 
 
 def test_h3870_text_replays_events_and_restores_missing_flop_check():
-    """H3870: semantic events survive a shifted model-authored action string.
-    The BB hero must remain in the hand; otherwise analysis appends a ghost
-    call and sends illegal ``RAI-F-C-C`` to GTOW.
-    """
-
+    """H3870. Restore the missing check without inventing a ghost BB call."""
     user_text = """Eff 14bb utg raise sb call hero bb call JhTd
 Ad7dJc x b2.5 fold call
 8d x x
@@ -130,33 +104,16 @@ Jd all in fold"""
         ]
 
 
-def test_h3874_text_repairs_explicit_suited_class_suffix():
-    """H3874: an explicit ``kts`` literal must beat Flash's ``KTo`` drift."""
-
-    hand = {
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "effective_bb": 12, "hero_position": "UTG", "hero_hand": "KTo",
-        "preflop_actions": "AI-F-F-F-F-F-F-F",
-    }
-
-    repaired = hand_parsing.repair_text_hero_hand_literal(
-        hand, "Eff 12bb utg kts 要 all in 嗎",
-    )
-
-    assert repaired == "KTs"
-    assert hand["hero_hand"] == "KTs"
-
-
-@pytest.mark.parametrize("literal", ["Ac8c", "Ac 8c"])
-def test_h3945_text_preserves_explicit_hero_combo(literal):
-
-    hand = {"hero_position": "BB", "hero_hand": "A8s"}
-    text = (
-        f"Eff 23bb utg r2 hj call btn call hero bb call {literal}\n"
-        "6c7d5s x x b6 fold call fold\nJs x x\n7c all in call"
-    )
-    assert hand_parsing.repair_text_hero_hand_literal(hand, text) == "Ac8c"
-    assert hand["hero_hand"] == "Ac8c"
+@pytest.mark.parametrize("position,parsed,text,expected", [
+    pytest.param("UTG", "KTo", "Eff 12bb utg kts 要 all in 嗎", "KTs", id="H3874-suited"),
+    *[pytest.param("BB", "A8s", f"Eff 23bb utg r2 hj call btn call hero bb call {literal}\n"
+                  "6c7d5s x x b6 fold call fold\nJs x x\n7c all in call", "Ac8c", id=f"H3945-{literal}")
+      for literal in ("Ac8c", "Ac 8c")],
+])
+def test_explicit_hero_hand_overrides_parsed_class(position, parsed, text, expected):
+    hand = {"hero_position": position, "hero_hand": parsed}
+    assert hand_parsing.repair_text_hero_hand_literal(hand, text) == expected
+    assert hand["hero_hand"] == expected
 
 
 @pytest.mark.parametrize("text,extra", [
@@ -176,13 +133,7 @@ def test_text_combo_repair_does_not_guess_hero_cards(text, extra):
 
 
 def test_build_streets_sole_villain_overrides_position_mislabel():
-    """Heads-up: the lone live opponent owns every opponent action (H3517).
-
-    N8 tagged a BB 3-bettor's flop bet + turn shove as LJ (a preflop-folded
-    seat). _build_streets must attribute them to the only non-hero active
-    player (BB), not the noisy per-row label — otherwise _fix_folded_players
-    strips them and the turn loses its solver node.
-    """
+    """H3517. A folded LJ cannot own the lone BB’s flop bet and turn shove."""
     from src.ocr.n8_actions import _build_streets
     street_cols = [
         {"name": "Flop", "entries": [
@@ -242,26 +193,19 @@ def test_folded_seat_drops_a_ghost_check_but_keeps_the_bet_that_was_called(actio
     assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == expected
 
 
-def test_flag_possible_ft_purple_asks_not_assumes():
-    """Purple felt flags possible_ft (ask the user); it must not auto-set ICM/FT.
-
-    Regression for H3518: an 8-handed purple table was auto-judged icm/FT.
-    """
+@pytest.mark.parametrize("felt", ["purple", "green", "dark", "unknown", None])
+def test_h3518_only_purple_suggests_a_final_table(felt):
     from src.ocr.n8_parser import _flag_possible_ft
 
-    h = {"hero_position": "BTN"}
-    _flag_possible_ft(h, "purple")
-    assert h.get("possible_ft") is True, "purple → possible_ft hint"
-    assert "tournament_type" not in h, "purple must NOT auto-set ICM"
-    assert "phase" not in h, "purple must NOT auto-set FT phase"
+    hand = {"hero_position": "BTN"}
+    _flag_possible_ft(hand, felt)
+    assert hand.get("possible_ft") is (True if felt == "purple" else None)
+    assert not {"phase", "tournament_type"} & hand.keys()
 
-    # Green/dark/unknown felt → no FT hint at all.
-    for color in ("green", "dark", "unknown", None):
-        g = {"hero_position": "BTN"}
-        _flag_possible_ft(g, color)
-        assert "possible_ft" not in g, f"{color} felt → no FT hint"
 
-    # A stronger signal already resolved ICM (user said "FT") → don't override.
-    icm = {"hero_position": "BTN", "tournament_type": "icm", "phase": "FT"}
-    _flag_possible_ft(icm, "purple")
-    assert "possible_ft" not in icm, "explicit ICM not downgraded to a hint"
+def test_explicit_final_table_needs_no_hint():
+    from src.ocr.n8_parser import _flag_possible_ft
+
+    hand = {"hero_position": "BTN", "tournament_type": "icm", "phase": "FT"}
+    _flag_possible_ft(hand, "purple")
+    assert "possible_ft" not in hand

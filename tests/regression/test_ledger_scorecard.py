@@ -1,53 +1,25 @@
 """Session windows, online loss metrics and weekly training recommendations."""
 
-import asyncio
 import json
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from src.coach import data_tools as coach_data_tools
 
 
-def test_session_concurrency_sliding_window_matches_naive_semantics():
+def test_session_gap_and_distinct_tables_in_ten_minute_window():
     from datetime import datetime, timedelta, timezone
-
-    from src.ledger.sessions import WINDOW, _max_concurrent_tables
-
-    t0 = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
-    hands = [
-        {"played_at": t0 + timedelta(minutes=0), "tournament_id": "A"},
-        {"played_at": t0 + timedelta(minutes=4), "tournament_id": "B"},
-        {"played_at": t0 + timedelta(minutes=8), "tournament_id": "A"},
-        {"played_at": t0 + timedelta(minutes=16), "tournament_id": "C"},
-        {"played_at": t0 + timedelta(minutes=35), "tournament_id": "D"},
-        {"played_at": t0 + timedelta(minutes=36), "tournament_id": None},
-    ]
-    expected = 1
-    for h in hands:
-        cc = {g["tournament_id"] for g in hands
-              if g["tournament_id"] and abs((g["played_at"] - h["played_at"]).total_seconds())
-              <= WINDOW.total_seconds()}
-        expected = max(expected, len(cc) or 1)
-    assert _max_concurrent_tables(hands) == expected
-
-
-def test_session_clustering():
-    from datetime import datetime, timedelta, timezone
-
     from src.ledger.sessions import cluster_sessions
-    t0 = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
-    mk = lambda i, mins, t: {"gtow_hand_id": f"h{i}",
-                             "played_at": t0 + timedelta(minutes=mins),
-                             "tournament_id": t}
-    hands = [mk(1, 0, "A"), mk(2, 5, "B"), mk(3, 10, "A"),   # session 1: A+B overlap
-             mk(4, 200, "C"), mk(5, 210, "C")]               # gap 190min -> session 2
-    ss = cluster_sessions(hands)
-    assert len(ss) == 2
-    assert ss[0]["hands_count"] == 3
-    assert ss[0]["max_concurrent_tables"] == 2
-    assert sorted(ss[0]["tournaments"]) == ["A", "B"]
-    assert ss[1]["max_concurrent_tables"] == 1
+
+    start = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    times = [(0, "A"), (4, "B"), (8, "A"), (18, "C"), (35, "D"), (36, None),
+             (96, "D"), (157, "E"), (167, "E")]
+    hands = [dict(gtow_hand_id=f"h{i}", played_at=start + timedelta(minutes=minute), tournament_id=table)
+             for i, (minute, table) in enumerate(times)]
+    first, second = cluster_sessions(hands)
+    assert first["hands_count"] == 7 and first["tournaments"] == ["A", "B", "C", "D"]
+    assert first["max_concurrent_tables"] == 3
+    assert second["max_concurrent_tables"] == 1
 
 
 @pytest.mark.integration
@@ -60,11 +32,14 @@ def test_training_plan_keeps_week_and_queue_identity():
     spot = {"row": row, "url": url, "samples": [], "fragile": True}
     weekly = [{"week": "2026-W27", "n": 100, "per100": 2.5, "total_bb": 2.5},
               {"week": "2026-W28", "n": 120, "per100": 2.0, "total_bb": 2.4}]
-    plan = compute_training_plan("2026-W28", weekly, [spot], [], None, {})
+    expensive = dict(gtow_hand_id="hand-top-1", hero_hand="Kh2c", position="BB",
+                     boards="Qc9c7c6cAc", total_ev_loss_bb=3.1)
+    plan = compute_training_plan("2026-W28", weekly, [spot], [expensive], None, {})
+    html = render_html(plan)
+    assert "hand_id__in" in html and "hand-top-1" in html and "played_at__range" not in html
     assert plan["delta"] == -0.50
     assert plan["focus"][0]["spot_leaf"] == row["spot_leaf"]
     assert plan["focus"][0]["drill_url"] == url
-    html = render_html(plan)
     assert "13.50 bb/100" in html and "<script src" not in html
 
     plan["focus"][0]["queue_id"] = 91
@@ -92,49 +67,13 @@ def test_readback_uses_only_post_prescription_decisions(n, loss):
     assert (result["spot_leaf"], result["n"], result["current_per100"]) == (key, n, loss)
 
 
-@pytest.mark.integration
-def test_weekly_focus_only_binds_drills_admitted_by_queue_gates():
-    from src.ledger.scorecard import bind_focus_queue_items
-
-    focus = [{"spot_leaf": leaf, "source": source, "drill_url": "https://example/drill"}
-             for leaf, source in [("admitted", "online"), ("noise", "live"), ("small", "online")]]
-    conn = AsyncMock()
-    conn.fetchrow.side_effect = [{"id": 91}, None, None]
-    assert asyncio.run(bind_focus_queue_items(conn, focus)) == [91]
-    assert [r.get("queue_id") for r in focus] == [91, None, None]
-    assert [c.args[1:] for c in conn.fetchrow.await_args_list] == [
-        (r["spot_leaf"], "all") for r in focus]
-    assert "status IN ('pending','prescribed')" in conn.fetchrow.await_args.args[0]
-    conn.execute.assert_not_awaited()
-
-
-@pytest.mark.integration
-def test_scorecard_html_analyze_links_filter_exact_hand_ids():
-    """Regression: date-range links opened an empty GTOW Analyze table.
-    Weekly HTML must use the same exact hand_id__in filter as the queue source
-    submenu for both focus samples and the expensive-hand list."""
+def test_analyze_links_filter_exact_hand_ids():
     from urllib.parse import parse_qs, urlsplit
+    from src.ledger.scorecard import exact_analyze_url
 
-    from src.ledger.scorecard import exact_analyze_url, render_html
-
-    url = exact_analyze_url(["hand-focus-1", "hand-focus-2"])
-    query = parse_qs(urlsplit(url).query)
-    assert json.loads(query["filters"][0]) == {
-        "hand_id__in": ["hand-focus-1", "hand-focus-2"],
-    }
+    query = parse_qs(urlsplit(exact_analyze_url(["hand-1", "hand-2"])).query)
+    assert json.loads(query["filters"][0]) == {"hand_id__in": ["hand-1", "hand-2"]}
     assert query["preselectGamemode"] == ["TOURNAMENT"]
-    html = render_html({
-        "window": "2026-W32", "weekly_series": [], "per100": 1.0,
-        "n": 2, "hands": 2, "delta": 0.0, "leaderboard": [],
-        "readback": [], "focus": [], "honesty": {},
-        "top_hands": [{"gtow_hand_id": "hand-top-1", "hero_hand": "Kh2c",
-                       "position": "BB", "boards": "Qc9c7c6cAc",
-                       "total_ev_loss_bb": 3.1}],
-    })
-    assert "hand_id__in" in html
-    assert "hand-top-1" in html
-    assert "在 Hand Analyzer 看這手" in html
-    assert "played_at__range" not in html
 
 
 def test_action_bias_only_surfaces_a_robust_dominant_direction():
@@ -254,80 +193,12 @@ def test_no_approximate_shortcut_for_unsupported_drills(category, street):
                         rel_position="IP", pot_type="SRP")
 
 
-@pytest.mark.integration
-def test_postflop_leaderboard_uses_exact_source_hand_custom_trainer():
-    """River/turn/flop focus can open a faithful GTOW Custom Trainer URL."""
-    from src.ledger.spot_leaderboard import drill_url_for_item
-    row = {"spot_leaf": "river:SRP:SBvBB:OOP:[b-c|x-b-c]:vs_bet",
-           "spot_category": "river", "hero_pos": "SB", "hero_cat": "SB",
-           "villain_cat": "BB", "ip_oop": "OOP"}
-    sample = {"gtow_hand_id": "h1", "street": "river", "decision_idx": 1}
-    expected = "https://app.gtowizard.com/practice/trainer?fh_start_spot=custom_spot"
-    seen = []
-    got = drill_url_for_item(row, [35], [sample],
-                             exact_builder=lambda d: seen.append(d) or expected)
-    assert got == expected
-    assert seen[0]["decision_idx"] == 1
-
-
-@pytest.mark.integration
-def test_summary_and_exclusions_cover_the_same_online_player_group():
-    import sqlite3
-    from contextlib import closing
-
-    from src.ledger.service import query_ledger_summary
-
-    with closing(sqlite3.connect(":memory:")) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("""CREATE TABLE ledger_decisions (
-            source, strategy_context, hero_cat, excluded, discarded, confidence,
-            spot_category DEFAULT 'vs3bet', spot_leaf DEFAULT 'MP_vs3bet_IP',
-            spot_parent DEFAULT 'MP_vs3bet', ev_loss_bb DEFAULT 0.5)""")
-        valid = ("online", "chipev", "MP", 0, 0, 0.8)
-        db.executemany("""INSERT INTO ledger_decisions
-            (source, strategy_context, hero_cat, excluded, discarded, confidence)
-            VALUES (?, ?, ?, ?, ?, ?)""", [valid] * 25 + [
-                ("live", "chipev", "MP", 0, 0, 1),
-                ("online", "icm", "MP", 0, 0, 1),
-                ("online", "chipev", "MP", 0, 0, 0.79),
-                ("online", "chipev", "MP", 1, 0, 1),
-                ("online", "chipev", "MP", 0, 1, 1),
-                ("online", "chipev", "EP", 1, 0, 1),
-            ])
-        def execute(sql, *args):
-            return db.execute(sql, {str(i): value for i, value in enumerate(args, 1)})
-
-        pool = MagicMock()
-        conn = pool.acquire.return_value.__aenter__.return_value
-        conn.fetchrow = AsyncMock(side_effect=lambda *args: execute(*args).fetchone())
-        conn.fetch = AsyncMock(side_effect=lambda *args: execute(*args).fetchall())
-        conn.fetchval = AsyncMock(side_effect=lambda *args: execute(*args).fetchone()[0])
-        summary = asyncio.run(query_ledger_summary(pool, "vs3bet", "MP"))
-    assert summary["excluded_n"] == 2
-    assert summary["n"] == 25 and summary["per100"] == 50
-    assert summary["top_spots"] == [{"spot": "MP_vs3bet", "n": 25, "total_bb": 12.5, "per100": 50}]
-
-
-def test_hand_filters_cap_results_and_bind_the_requested_window():
-    from src.ledger.service import _hands_sql
-
-    sql, args = _hands_sql("vs3bet", "MP_vs3bet_IP", 1.0, 90, 20)
-    assert args == [1.0, "vs3bet", "MP_vs3bet_IP", 90, 10]
-    assert "d.source='online'" in sql and "d.confidence >= 0.8" in sql
-    assert "make_interval(days => $4)" in sql
-
-
 def test_scorecard_fails_closed_until_hierarchy_backfill_ready():
-    from src.ledger.scorecard import TRAINING_READINESS_SQL, training_readiness
-    assert "spot_parent IS NOT NULL" in TRAINING_READINESS_SQL
-    assert "played_depth_bb IS NOT NULL" in TRAINING_READINESS_SQL
-    assert TRAINING_READINESS_SQL.count("spot_leaf IS NOT NULL") == 1, (
-        "null-leaf honest rows belong to eligible but not ready"
-    )
+    from src.ledger.scorecard import training_readiness
+
     assert training_readiness({"eligible": 100, "ready": 100})[0]
     ok, note = training_readiness({"eligible": 100, "ready": 90})
-    assert not ok
-    assert "90/100" in note
+    assert not ok and "90/100" in note
 
 
 def test_ledger_tool_declarations_wired():

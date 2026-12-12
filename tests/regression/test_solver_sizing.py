@@ -2,6 +2,7 @@
 
 import pytest
 
+from tests.regression.solver_hands import hand as _hand, street
 from src.gtow.api import find_closest_action_postflop, find_closest_action_by_pot_fraction
 from src.hands.betting import _find_action_by_pot_pct, _find_postflop_allin_action
 
@@ -142,23 +143,11 @@ def test_explicit_live_fraction_advances_solver_line(grading_solver):
 def test_hh_check_hand_advances_sized_allin_as_solver_allin(grading_solver):
     """A parser-preserved ``AI19.5`` is semantic all-in, not a 19.5bb bet."""
     available = _options(("R19.5", 19.5, None), ("RAI", 22.45, None))
-    solution, _, _ = grading_solver(available, {
-        "hero_position": "CO", "hero_hand": "AsKh", "effective_bb": 28,
-        "num_players": 8, "table_size": 8,
-        "preflop_actions": "F-F-F-F-R2-F-C-F",
-        "streets": [
-            {"board": "Ts8s2c", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "CO", "action": "R2", "size": 2},
-                {"position": "SB", "action": "R6.5", "size": 6.5},
-                {"position": "CO", "action": "C"},
-            ]},
-            {"card": "3d", "actions": [
-                {"position": "SB", "action": "AI19.5", "size": 19.5},
-                {"position": "CO", "action": "F"},
-            ]},
-        ],
-    })
+    solution, _, _ = grading_solver(available, _hand(
+        "CO", 28, "F-F-F-F-R2-F-C-F",
+        street("Ts8s2c", ("SB", "X"), ("CO", "R2", 2), ("SB", "R6.5", 6.5), ("CO", "C")),
+        street("3d", ("SB", "AI19.5", 19.5), ("CO", "F")), hero_hand="AsKh",
+    ))
     assert any(call.kwargs.get("turn_actions") == "RAI" for call in solution.call_args_list)
 
 
@@ -166,15 +155,9 @@ def test_hh_check_hand_advances_sized_allin_as_solver_allin(grading_solver):
 def test_hh_check_hand_reuses_hero_bet_resolution_when_advancing(grading_solver):
     """One hero bet needs one next-actions lookup, not the same lookup twice."""
     available = _options(("R2", 2, None))
-    _, next_actions, _ = grading_solver(available, {
-        "hero_position": "BB", "hero_hand": "AJo", "effective_bb": 30,
-        "num_players": 8, "table_size": 8,
-        "preflop_actions": "F-F-F-F-F-R2-F-C",
-        "streets": [{"board": "Kc7d2h", "actions": [
-            {"position": "BB", "action": "R2", "size": 2},
-            {"position": "BTN", "action": "F"},
-        ]}],
-    })
+    _, next_actions, _ = grading_solver(available, _hand(
+        "BB", 30, "F-F-F-F-F-R2-F-C", street("Kc7d2h", ("BB", "R2", 2), ("BTN", "F")), hero_hand="AJo",
+    ))
     next_actions.assert_called_once()
 
 
@@ -182,26 +165,15 @@ def test_hh_check_hand_reuses_hero_bet_resolution_when_advancing(grading_solver)
 def test_nonallin_turn_bet_never_snaps_to_terminal_allin(grading_solver):
     """45bb squeeze: a 14bb turn bet must not create a fictitious all-in river."""
 
-    hand = {
-        "players_at_table": 8, "effective_bb": 45,
-        "hero_position": "BB", "hero_hand": "Kh8s",
-        "preflop_actions": "F-F-F-F-F-R2-C-R7-F-C",
-        "streets": [
-            {"board": "5s8c2c", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "BB", "action": "R8", "size": 8,
-                 "pot_fraction": 0.5},
-                {"position": "SB", "action": "C"}]},
-            {"card": "7s", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "BB", "action": "R14", "size": 14,
-                 "pot_fraction": 0.42},
-                {"position": "SB", "action": "C"}]},
-            {"card": "Td", "actions": [
-                {"position": "SB", "action": "X"},
-                {"position": "BB", "action": "X"}]},
-        ],
-    }
+    def bet_call(cards, size, fraction):
+        result = street(cards, ("SB", "X"), ("BB", f"R{size}", size), ("SB", "C"))
+        result["actions"][1]["pot_fraction"] = fraction
+        return result
+
+    hand = _hand(
+        "BB", 45, "F-F-F-F-F-R2-C-R7-F-C", bet_call("5s8c2c", 8, .5), bet_call("7s", 14, .42),
+        street("Td", ("SB", "X"), ("BB", "X")), hero_hand="Kh8s",
+    )
     available = _options(_CHECK, ("R11.95", 11.95, .25), ("RAI", 27.75, .58))
     _, _, deviations = grading_solver(available, hand)
     river = next(d for d in deviations if d["street"] == "river")

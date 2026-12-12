@@ -1,46 +1,24 @@
 """Offline behavior checks for the Telegram-scoped live solver adapter."""
 
-import pytest
 from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
 
 pytest.importorskip("mcp")
 
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 
 
-pytestmark = pytest.mark.integration
-
-
-def test_live_queries_use_verified_user_for_each_call_without_shared_cache():
-    calls = []
-
-    def fetch(user_id, endpoint, params):
-        calls.append((user_id, endpoint, dict(params)))
-        if endpoint == "next-actions":
-            return {"next_actions": {"available_actions": [
-                {"action": {"code": "F"}}, {"action": {"code": "R2.1"}},
-            ]}}
-        return {"game": {"active_position": "BTN", "board": "",
-                         "current_street": {"type": "preflop"}, "pot": 2.5,
-                         "bet_display_name": "Raise"},
-                "action_solutions": [{"action": {"code": "R2.1", "betsize": 2.1},
-                                      "total_frequency": .6, "total_combos": 100}],
-                "players_info": []}
-
+@pytest.mark.integration
+def test_verified_players_never_share_solver_queries():
+    fetch = Mock(return_value={"next_actions": {"available_actions": [{"action": {"code": "F"}}]}})
     source = LiveGTOW(fetch=fetch)
-    spot = SpotQuery(gametype="MTTGeneral", effective_bb=20,
-                     preflop_actions="F-F-F-F-F")
-    first = source.next_actions("42", spot)
-    second = source.next_actions("88", spot)
-    assert [a["code"] for a in first["actions"]] == ["F", "R2.1"]
-    assert second["status"] == "ok"
-    strategy = source.strategy("42", spot)
-    assert strategy["status"] == "ok"
-    assert strategy["actions"][0]["code"] == "R2.1"
-    assert "60.0%" in strategy["summary"]
-    assert [call[0] for call in calls] == [42, 88, 42]
-    assert all(call[2]["depth"] == 20.125 for call in calls)
-    assert strategy["spot"]["effective_bb"] == 20
+    spot = SpotQuery(effective_bb=20, first_in_position="BTN")
+    for owner in ("42", "88", "42"):
+        result = source.next_actions(owner, spot)
+        assert result["status"] == "ok" and result["actions"] == [{"code": "F"}]
+    assert [call.args[0] for call in fetch.call_args_list] == [42, 88, 42]
 
 
 def test_invalid_telegram_identity_never_calls_provider():
@@ -59,55 +37,34 @@ def test_invalid_node_or_hand_never_calls_provider():
     assert source.strategy("42", SpotQuery(), hand="QcQc")["status"] == "invalid_hand"
 
 
-def test_btn_first_in_resolves_to_five_folds_and_queries_strategy():
-    seen = []
+@pytest.mark.integration
+def test_btn_first_in_maps_to_five_folds_and_returns_action_ranges():
+    fetch = Mock(return_value={
+        "game": {"active_position": "BTN", "board": "", "current_street": {"type": "preflop"},
+                 "pot": 2.5, "bet_display_name": "Raise"},
+        "action_solutions": [{"action": {"code": "RAI", "betsize": 20},
+                              "total_frequency": .6, "total_combos": 6}],
+        "players_info": [{"player": {"position": "BTN"}, "simple_hand_counters": {"22": {
+            "total_combos": 6, "total_frequency": 1.0,
+            "actions_total_frequencies": {"RAI": 1.0}, "actions_total_combos": {"RAI": 6},
+        }}}],
+    })
+    result = LiveGTOW(fetch=fetch).strategy("42", SpotQuery(effective_bb=20, first_in_position="BTN"))
+    assert result["status"] == "ok" and result["position"] == "BTN"
+    assert result["action_ranges"]["RAI"] == [{"hand": "22", "frequency": 1.0, "combos": 6}]
+    assert result["actions"][0]["code"] == "RAI" and "60.0%" in result["summary"]
+    user, endpoint, params = fetch.call_args.args
+    assert (user, endpoint, params["preflop_actions"]) == (42, "spot-solution", "F-F-F-F-F")
+    assert params["depth"] == 20.125 and result["spot"]["effective_bb"] == 20
+    assert params["gametype"] == result["spot"]["gametype"] == "MTTMRonlyGeneral"
 
-    def fetch(user_id, endpoint, params):
-        seen.append((user_id, endpoint, params))
-        return {"game": {"active_position": "BTN", "board": "",
-                         "current_street": {"type": "preflop"}, "pot": 2.5,
-                         "bet_display_name": "Raise"},
-                "action_solutions": [{"action": {"code": "RAI", "betsize": 20},
-                                      "total_frequency": 1.0, "total_combos": 6}],
-                "players_info": [{"player": {"position": "BTN"},
-                                  "simple_hand_counters": {"22": {
-                                      "total_combos": 6, "total_frequency": 1.0,
-                                      "actions_total_frequencies": {"RAI": 1.0},
-                                      "actions_total_combos": {"RAI": 6}}}}]}
-
-    spot = SpotQuery(effective_bb=20, first_in_position="BTN")
-    result = LiveGTOW(fetch=fetch).strategy("42", spot)
-    assert result["status"] == "ok"
-    assert result["position"] == "BTN"
-    assert result["action_ranges"]["RAI"] == [
-        {"hand": "22", "frequency": 1.0, "combos": 6}
-    ]
-    assert seen[0][0:2] == (42, "spot-solution")
-    assert seen[0][2]["preflop_actions"] == "F-F-F-F-F"
-    assert seen[0][2]["depth"] == 20.125
-    assert seen[0][2]["gametype"] == "MTTMRonlyGeneral"
-    assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
+    # A node can have aggregate strategy without any player-specific counters.
+    fetch.return_value["players_info"] = []
+    aggregate = LiveGTOW(fetch=fetch).strategy("42", SpotQuery(effective_bb=20, first_in_position="BTN"))
+    assert aggregate["action_ranges"] == {} and aggregate["actions"] == result["actions"]
 
 
-def test_postflop_query_preserves_preflop_family_in_request_and_result():
-    spot = SpotQuery(effective_bb=20, preflop_actions="F-F-F-F-F-R2-F-C", board="AsKd2h")
-    expected = "MTTMRonlyGeneral"
-    calls = []
-    source = LiveGTOW(fetch=lambda _uid, _endpoint, params: (
-        calls.append(params) or {"next_actions": {"available_actions": []}}))
-    result = source.next_actions("42", spot)
-    assert result["status"] == "ok"
-    assert calls[0]["gametype"] == expected
-    assert result["spot"]["gametype"] == expected
-
-
-def test_no_solution_reports_resolved_family_for_debugging():
-    result = LiveGTOW(fetch=lambda *_: None).next_actions(
-        "42", SpotQuery(effective_bb=20, first_in_position="BTN"))
-    assert result["status"] == "no_solution"
-    assert result["spot"]["gametype"] == "MTTMRonlyGeneral"
-
-
+@pytest.mark.integration
 def test_strategy_marks_exact_postflop_combo_outside_solver_range(monkeypatch):
     from src.solver import gto_formatter
 
@@ -128,6 +85,7 @@ def test_strategy_marks_exact_postflop_combo_outside_solver_range(monkeypatch):
     assert "hand_strategy" not in result
 
 
+@pytest.mark.integration
 def test_hand_strategy_also_returns_full_action_ranges_and_sizes(monkeypatch):
     from src.solver import gto_formatter
 
@@ -152,33 +110,35 @@ def test_hand_strategy_also_returns_full_action_ranges_and_sizes(monkeypatch):
     assert result["hand_strategy"] == "22: call 100%"
     assert result["range"] == "compressed BB range"
     assert result["action_ranges"]["R10.3"][0]["hand"] == "22"
-    assert result["actions"][0]["betsize_bb"] == 10.3
-    assert result["actions"][0]["pot_fraction"] == 1.56
+    assert result["summary"] == "BB strategy"
+    assert result["actions"] == [{
+        "code": "R10.3", "betsize_bb": 10.3, "pot_fraction": 1.56,
+        "frequency": 0.1, "combos": 13, "display_name": "RAISE",
+    }]
 
 
-def test_effective_depth_mapping_is_explicit_in_result():
-    seen = []
-    source = LiveGTOW(fetch=lambda uid, endpoint, params: (
-        seen.append(params["depth"]) or {"next_actions": {"available_actions": []}}))
-    result = source.next_actions("42", SpotQuery(effective_bb=31))
-    assert seen == [30.125]
-    assert result["resolved_depth_bb"] == 30
-    assert result["depth_approximation"] is True
-
-
-def test_icm_solver_depth_override_preserves_resolved_configuration():
-    seen = []
-    source = LiveGTOW(fetch=lambda uid, endpoint, params: (
-        seen.append(params) or {"next_actions": {"available_actions": []}}))
-    spot = SpotQuery(gametype="MTT1000PCT10", effective_bb=21,
-                     solver_depth=25.125, stacks="30.125-25.125-20.125")
+@pytest.mark.parametrize("options,tree,depth", [
+    ({"effective_bb": 20, "preflop_actions": "F-F-F-F-F-R2-F-C", "board": "AsKd2h"}, "MTTMRonlyGeneral", 20),
+    ({"effective_bb": 31}, "MTTGeneral", 30),
+    ({"effective_bb": 21, "gametype": "MTT1000PCT10", "solver_depth": 25.125,
+      "stacks": "30.125-25.125-20.125"}, "MTT1000PCT10", 25),
+])
+def test_solver_response_preserves_resolved_configuration(options, tree, depth):
+    fetch = Mock(return_value={})
+    source = LiveGTOW(fetch=fetch)
+    spot = SpotQuery(**options)
     result = source.next_actions("42", spot)
-    assert result["status"] == "ok"
-    assert seen[0]["depth"] == 25.125
-    assert seen[0]["stacks"] == "30.125-25.125-20.125"
-    assert result["depth_approximation"] is True
+    params = fetch.call_args.args[2]
+    assert result["status"] == "ok" and params["gametype"] == result["spot"]["gametype"] == tree
+    assert params["depth"] == depth + .125 and result["resolved_depth_bb"] == depth
+    assert result["depth_approximation"] == (depth != options["effective_bb"])
+    assert params["stacks"] == options.get("stacks", "")
+    fetch.return_value = None
+    missing = source.next_actions("42", spot)
+    assert missing["status"] == "no_solution" and missing["spot"] == result["spot"]
 
 
+@pytest.mark.integration
 def test_icm_node_requires_requested_stage_and_rejects_wrong_phase(monkeypatch):
     from src.solver import icm_modes
     monkeypatch.setattr(icm_modes, "find_gametype", lambda **kwargs:
@@ -199,6 +159,7 @@ def test_icm_node_requires_requested_stage_and_rejects_wrong_phase(monkeypatch):
     assert "icm_requested_percent" not in params
 
 
+@pytest.mark.integration
 def test_live_node_request_scopes_and_releases_identity(monkeypatch):
     from src.gtow import api, credentials
     from src.post_session.live_gtow import _fetch_for_user
@@ -216,6 +177,7 @@ def test_live_node_request_scopes_and_releases_identity(monkeypatch):
     assert api._thread_local.user_id is None
 
 
+@pytest.mark.integration
 def test_postflop_chart_labels_suit_aggregation_and_missing_node(monkeypatch):
     monkeypatch.setattr("src.solver.range_image.generate_range_grid", lambda *_args, **_kwargs: b"png")
     spot = SpotQuery(effective_bb=30, preflop_actions="F-F-F-F-R2-F-F-C",
@@ -232,66 +194,51 @@ def test_postflop_chart_labels_suit_aggregation_and_missing_node(monkeypatch):
     assert absent["status"] == "no_solution"
 
 
-@pytest.mark.parametrize("scenario", ("valid", "second_client", "expired", "issuer", "audience", "scope",
-                                      "id_token", "bad_signature", "client", "bad_actor", "other_user",
-                                      "missing_actor"))
-def test_broker_verifies_signature_and_claims(scenario, monkeypatch, caplog):
-    from datetime import datetime, timezone
-    from types import SimpleNamespace
-
-    import jwt
+@pytest.fixture(scope="module")
+def signing_keys():
     from cryptography.hazmat.primitives.asymmetric import rsa
 
+    return [rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(2)]
+
+
+@pytest.mark.parametrize("field,value,rejection", [
+    ("client_id", "chatgpt", None), ("client_id", "claude", None),
+    ("exp", 1, "expired"), ("iss", "https://other.test", "issuer"),
+    ("aud", "https://other.test/mcp", "audience"), ("scope", "openid", "scope"),
+    ("typ", "JWT", "header"), ("signature", "other", "signature"),
+    ("client_id", "unapproved", "client"), ("actor", "../../88", "actor_mismatch"),
+    ("actor", "88", "actor_mismatch"), ("actor", None, "actor_missing"),
+    ("actor", 42, "actor_type"),
+])
+def test_broker_verifies_signature_and_claims(field, value, rejection, signing_keys, monkeypatch, caplog):
+    import time
+    import jwt
     from src.post_session_mcp import BrokerVerifier
 
-    issuer = "https://issuer.test"
-    resource = "https://review.test/mcp"
-    claim = "https://review.test/telegram_user_id"
-    verifier = BrokerVerifier(issuer, issuer + "/jwks", resource, claim,
-                              frozenset({"chatgpt", "claude"}), allowed_telegram_id="42")
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    monkeypatch.setattr(verifier.keys, "get_signing_key_from_jwt",
-                        lambda _, public=key.public_key(): SimpleNamespace(key=public))
-    now = int(datetime.now(timezone.utc).timestamp())
-    claims = {"iss": issuer, "aud": resource, "sub": "idp|42", "client_id": "chatgpt",
-              claim: "42", "scope": "review:read", "iat": now - 100, "exp": now + 30}
+    issuer, resource = "https://issuer.test", "https://review.test/mcp"
+    verifier = BrokerVerifier(issuer, issuer + "/jwks", resource, "actor", frozenset({"chatgpt", "claude"}), "42")
+    key, other = signing_keys
+    public = SimpleNamespace(key=key.public_key())
+    monkeypatch.setattr(verifier.keys, "get_signing_key_from_jwt", lambda _: public)
+    now = int(time.time())
+    claims = dict(iss=issuer, aud=resource, sub="idp|42", client_id="chatgpt",
+                  actor="42", scope="review:read", iat=now-100, exp=now+300)
     headers = {"typ": "at+jwt", "kid": "key-1"}
-    if scenario == "expired":
-        claims["exp"] = now - 1
-    elif scenario == "second_client":
-        claims["client_id"] = "claude"
-    elif scenario == "issuer":
-        claims["iss"] = "https://other.test"
-    elif scenario == "audience":
-        claims["aud"] = "https://other.test/mcp"
-    elif scenario == "scope":
-        claims["scope"] = "openid"
-    elif scenario == "id_token":
-        headers["typ"] = "JWT"
-    elif scenario == "bad_signature":
-        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    elif scenario == "client":
-        claims["client_id"] = "unapproved"
-    elif scenario == "other_user":
-        claims[claim] = "88"
-    elif scenario == "bad_actor":
-        claims[claim] = "../../88"
-    elif scenario == "missing_actor":
-        del claims[claim]
+    if field == "signature":
+        key = other
+    elif field == "typ":
+        headers[field] = value
+    elif value is None:
+        del claims[field]
+    else:
+        claims[field] = value
     token = jwt.encode(claims, key, "RS256", headers=headers)
     result = verifier._verify(token)
-    if scenario in ("valid", "second_client"):
-        assert result.subject == "42"
+    if rejection:
+        assert result is None and f"mcp_auth_rejected reason={rejection}" in caplog.text
     else:
-        assert result is None
-        assert "mcp_auth_rejected reason=" in caplog.text
-        assert token not in caplog.text
-        if scenario == "missing_actor":
-            assert "mcp_auth_rejected reason=actor_missing" in caplog.text
-        elif scenario == "other_user":
-            assert "mcp_auth_rejected reason=actor_mismatch" in caplog.text
-
-
+        assert result.subject == "42"
+    assert token not in caplog.text
 
 
 @pytest.mark.parametrize("overrides", [
@@ -309,6 +256,7 @@ def test_single_size_rejects_incompatible_spots_before_fetch(overrides):
     assert source.next_actions("42", spot)["status"] == "unsupported_solution"
 
 
+@pytest.mark.integration
 def test_exact_single_size_followup_preserves_depth_and_ordered_stacks():
     from src.post_session.hand_analysis import HandAnalysisService
 

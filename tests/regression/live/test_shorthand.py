@@ -3,7 +3,7 @@ from unittest.mock import Mock
 import pytest
 
 from src.hands import hh_deviation_check
-from src.live.grading import _resolve_live_icm_params, grade_hand
+from src.live.grading import grade_hand
 from src.live.parser import parse_block
 from src.live.shorthand import (
     _extract_live_icm_metadata,
@@ -93,49 +93,21 @@ def test_live_final_five_uses_five_handed_icm_matcher(monkeypatch):
         "Final 5 avg 25bb co has 6bb, hj has 32bb r2 "
         "hero sb has 28bb all in AQo"
     )
-    captured = {}
-
-    def fake_find(**kwargs):
-        captured.update(kwargs)
-        return {"gametype": "MTTGeneral_ICM5m1000PTFT"}
-
-    monkeypatch.setattr(icm_modes, "find_icm_params", fake_find)
-    result = _resolve_live_icm_params(hand)
-
-    assert hand["players_at_table"] == 5
-    assert hand["preflop_actions"] == "R2-F-F-AI28-F"
-    assert captured["players_at_table"] == 5
-    assert captured["player_stacks"] == [32.0, 6.0, None, 28.0, None]
-    assert result["gametype"] == "MTTGeneral_ICM5m1000PTFT"
-
-
-@pytest.mark.integration
-def test_icm_five_handed_grading_uses_native_preflop_prefix(monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        hh_deviation_check, "_normalize_preflop_action",
-        lambda code, *_args, **_kwargs: code,
-    )
-    monkeypatch.setattr(
-        hh_deviation_check, "get_spot_solution",
-        lambda **kwargs: calls.append(kwargs) or None,
-    )
-
-    hh_deviation_check.check_hand({
-        "num_players": 5,
-        "effective_bb": 28,
-        "hero_position": "SB",
-        "hero_hand": "AQo",
-        "preflop_actions": "R2-F-F-AI28-F",
-        "streets": [],
-    }, icm_params={
-        "gametype": "MTTGeneral_ICM5m1000PTFT",
-        "depth": "40.125",
+    finder = Mock(return_value={
+        "gametype": "MTTGeneral_ICM5m1000PTFT", "depth": "40.125",
         "stacks": "40.125-10.125-25.125-30.125-20.125",
     })
-
-    assert calls[0]["gametype"] == "MTTGeneral_ICM5m1000PTFT"
-    assert calls[0]["preflop_actions"] == "R2-F-F"
+    monkeypatch.setattr(icm_modes, "find_icm_params", finder)
+    lookup = Mock(return_value=None)
+    monkeypatch.setattr(hh_deviation_check, "_normalize_preflop_action", lambda code, *_: code)
+    monkeypatch.setattr(hh_deviation_check, "get_spot_solution", lookup)
+    grade_hand(hand)
+    assert hand["players_at_table"] == 5
+    assert hand["preflop_actions"] == "R2-F-F-AI28-F"
+    assert finder.call_args.kwargs["players_at_table"] == 5
+    assert finder.call_args.kwargs["player_stacks"] == [32, 6, None, 28, None]
+    assert any(call.kwargs["gametype"] == "MTTGeneral_ICM5m1000PTFT"
+               and call.kwargs["preflop_actions"] == "R2-F-F" for call in lookup.call_args_list)
 
 
 @pytest.mark.integration
@@ -167,25 +139,14 @@ def test_live_icm_eff_header_keeps_effective_depth_and_actual_seat_stacks(monkey
     assert hand["players_remaining_percent"] == 20.0
     assert hand["streets"][0]["board"] == "8s6h5d"
 
-    captured = {}
-
-    def fake_find(**kwargs):
-        captured.update(kwargs)
-        return {"gametype": "MTTGeneral_ICM8m1000PTBUBBLE180PT"}
-
-    monkeypatch.setattr(icm_modes, "find_icm_params", fake_find)
-    params = _resolve_live_icm_params(hand)
-    assert captured["player_stacks"] == hand["player_stacks"]
-    assert captured["players_remaining_percent"] == 20.0
-    assert params["gametype"] == "MTTGeneral_ICM8m1000PTBUBBLE180PT"
-
-    checks = []
-    monkeypatch.setattr(hh_deviation_check, "check_hand",
-                        lambda candidate, **kwargs: checks.append(kwargs) or [])
+    finder = Mock(return_value={"gametype": "MTTGeneral_ICM8m1000PTBUBBLE180PT"})
+    check = Mock(return_value=[])
+    monkeypatch.setattr(icm_modes, "find_icm_params", finder)
+    monkeypatch.setattr(hh_deviation_check, "check_hand", check)
     grade_hand(hand)
-    assert checks
-    assert all(c["icm_params"]["gametype"] == params["gametype"]
-                    for c in checks)
+    assert finder.call_args.kwargs["player_stacks"] == hand["player_stacks"]
+    assert finder.call_args.kwargs["players_remaining_percent"] == 20.0
+    assert check.call_args.kwargs["icm_params"]["gametype"] == "MTTGeneral_ICM8m1000PTBUBBLE180PT"
 
 
 @pytest.mark.integration
@@ -218,36 +179,19 @@ Eff 25bb Hj r2.5 hero bb call 8c7h
         )
 
 
-@pytest.mark.integration
-def test_live_icm_multiraise_line_preserves_hero_fourbet_fold_node():
-    """A sparse-stack ICM line must retain every raise/call continuation."""
-
-    hand = parse_block(
-        "icm 18%, utg has 45bb raise, hero lj has 28bb raise JJ to 5bb, "
-        "bb has 20bb call, utg raise to 15bb, hero fold"
-    )
-
-    assert hand["phase"] == "18%"
-    assert hand["hero_position"] == "LJ"
-    assert hand["hero_hand"] == "JJ"
-    assert hand["player_stacks"] == [45.0, None, 28.0, None, None, None, None, 20.0]
-    assert hand["preflop_actions"] == "R2-F-R5-F-F-F-F-C-R15-F"
-
-
-@pytest.mark.integration
-def test_live_icm_multiway_bubble_line_preserves_final_hero_fold_node():
-    """Named short-stack shove, cold raise/call, and hero fold all survive."""
-
-    hand = parse_block(
-        "icm near bubble, Hero has 34bb Lj open A5s, hj has 4bb all in, "
-        "co has 40bb raise to 9bb, btn has 40bb call, hero fold"
-    )
-
-    assert hand["phase"] == "15.2%"
-    assert hand["hero_position"] == "LJ"
-    assert hand["hero_hand"] == "A5s"
-    assert hand["player_stacks"] == [None, None, 34.0, 4.0, 40.0, 40.0, None, None]
-    assert hand["preflop_actions"] == "F-F-R2-AI4-R9-C-F-F-F"
+@pytest.mark.parametrize("raw,phase,cards,stacks,line", [
+    ("icm 18%, utg has 45bb raise, hero lj has 28bb raise JJ to 5bb, "
+     "bb has 20bb call, utg raise to 15bb, hero fold",
+     "18%", "JJ", [45, None, 28, None, None, None, None, 20], "R2-F-R5-F-F-F-F-C-R15-F"),
+    ("icm near bubble, Hero has 34bb Lj open A5s, hj has 4bb all in, "
+     "co has 40bb raise to 9bb, btn has 40bb call, hero fold",
+     "15.2%", "A5s", [None, None, 34, 4, 40, 40, None, None], "F-F-R2-AI4-R9-C-F-F-F"),
+])
+def test_icm_multiraise_preserves_final_fold(raw, phase, cards, stacks, line):
+    hand = parse_simple_preflop_block(raw)
+    assert (hand["phase"], hand["hero_position"], hand["hero_hand"]) == (phase, "LJ", cards)
+    assert hand["player_stacks"] == stacks
+    assert hand["preflop_actions"] == line
 
 
 def test_live_split_batch_near_bubble_prefix_starts_each_hand():
