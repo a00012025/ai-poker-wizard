@@ -1,3 +1,4 @@
+-r requirements-mcp.txt
 # Core dependencies
 python-telegram-bot[job-queue]>=20.0
 google-genai>=1.63.0

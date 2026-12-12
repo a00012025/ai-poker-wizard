@@ -35,7 +35,6 @@ def test_coaching_delivers_known_caveat_and_records_visible_answer(
     monkeypatch.setattr(gs, "audit_teaching_draft", lambda *args, **kwargs: SimpleNamespace(
         ok=next(outcomes), violations=["unsupported fact"],
     ))
-    monkeypatch.setattr(gs, "render_teaching_prompt_block", lambda digest: "facts")
     monkeypatch.setattr(gs, "render_teaching_fallback", lambda digest: accepted)
 
     answer = asyncio.run(manager._verified_initial_coaching(

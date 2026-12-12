@@ -4661,7 +4661,8 @@ def _audit_unsupported_categories(body: str, allowed: set[str]) -> list[str]:
     return violations
 
 
-def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) -> AuditResult:
+def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None, *,
+                facts_only: bool = False) -> AuditResult:
     """Reject unsupported combo/category/blocker claims in an initial reply.
 
     This deliberately audits factual nouns rather than prose style.  The LLM
@@ -4694,11 +4695,18 @@ def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) 
         # The category/blocker gates below remain active even if the legacy
         # whitelist helper is unavailable during a partial deployment.
         pass
+    # The live coach sees complete MCP ranges. The stricter teaching-card
+    # diagnostics below assume a smaller universe of selected examples.
+    violations.extend(_audit_off_tree_verdicts(body, digest))
+    violations.extend(_audit_action_verdicts(body, digest))
+    violations.extend(_audit_range_only_exact_response(body, digest))
+    if facts_only:
+        return _audit_numbers(body, digest, source_texts, violations)
+
     violations.extend(_audit_exact_combos(body, digest))
     violations.extend(_audit_actor_contract(body, digest))
     violations.extend(_audit_action_range_scope(body))
     violations.extend(_audit_action_frequency_claims(body, digest))
-    violations.extend(_audit_range_only_exact_response(body, digest))
     violations.extend(_audit_range_only_verified_ranges(body, digest))
     if any(row.get("preflop_range_only") for row in _covered_decisions(digest)) and re.search(
         r"(?:沒有|缺少|無法|不能)[^。；\n]{0,40}"
@@ -4711,10 +4719,6 @@ def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) 
     violations.extend(_audit_category_ownership(body, digest))
     violations.extend(_audit_exact_hand_categories(body, digest))
     violations.extend(_audit_selected_streets(body, digest))
-    # The deterministic card covers every decision; factual claims in the
-    # narrator's chronological explanation are still checked below.
-    violations.extend(_audit_off_tree_verdicts(body, digest))
-    violations.extend(_audit_action_verdicts(body, digest))
     violations.extend(_audit_actual_mix_status(body, digest))
     violations.extend(_audit_range_structure_causality(body, digest))
 
@@ -5083,6 +5087,10 @@ def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) 
         if not re.search(r"低頻|少量到達|條件式|rare|low[- ]frequency", lowered, re.I):
             violations.append("missing low-reach caveat")
 
+    return _audit_numbers(body, digest, source_texts, violations)
+
+
+def _audit_numbers(body, digest, source_texts, violations) -> AuditResult:
     numeric_claims = re.findall(
         r"(?<![A-Za-z0-9])(\d+(?:\.\d+)?)\s*(%|％|bb)", body, re.I,
     )

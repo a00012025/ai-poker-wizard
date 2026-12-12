@@ -10,9 +10,12 @@
 | 文字與圖片解析、OCR 低信心回退 | `src/openai_parse_provider.py`、`src/ocr_runtime.py` 與 session manager |
 | GGPoker 手牌歷史批次評分 | `scripts/hh_parser.py`、`hh_deviation_check.py`、`hh_deviation_report.py` |
 | 下注規則重播、多街求解與格式化 | `scripts/hand_validator.py`、`analyze_hand.py`、`gto_api.py`、`gto_formatter.py` |
+| 初次復盤與追問共用的提示、四花色顯示與 MCP 工具 | `scripts/coach_prompts.py`、`scripts/card_display.py`、`src/coach_mcp.py` |
 | 首次教練回覆、事實檢查與失敗時的固定教學卡 | `scripts/coach_teaching.py`、`coach_facts.py`、`src/gemini_session.py` |
 | 追問的證據規劃、工具次數上限、回答驗證與修正 | `scripts/coach_runtime.py`、`coach_evidence.py` |
 | [Model Context Protocol（MCP）](POST_SESSION_MCP.md) 的獨立身分驗證、查詢、節點導覽與手牌分析 | `src/post_session_mcp.py`、`src/mcp_*.py` |
+
+教練預設使用 `gpt-6.3-astra`，推理等級為 `medium`。初次復盤依序讀取每個 Hero 決策的手牌與範圍策略，同街多次決策分開編號。初次復盤與追問均可透過 Telegram 使用者身分呼叫 MCP 共用工具，HTTP 端沿用 OAuth。線上採用 `facts_only=True` 檢查組合、數字與判斷，完整教學檢查留供離線診斷。數字比對無法保證每個頻率都對應正確的動作與節點。
 
 位置順序依桌型讀 `scripts/position_constants.py`。ICM（獨立籌碼模型）由 `icm_modes.py` 配對賽事階段與籌碼，限翻牌前的配置在翻牌後改用 chip EV。依當前節點的 next-actions 選尺寸，回覆區分實戰尺寸與 solver 近似值。
 

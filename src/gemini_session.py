@@ -1,8 +1,8 @@
 # src/gemini_session.py
 """Poker session orchestration with OpenAI parsing and coaching.
 
-Flow: user message → OpenAI parse → deterministic GTO analysis → GPT-5.6 coach
-Follow-ups: evidence plan → bounded tool calls → verified GPT-5.6 explanation
+Flow: user message → OpenAI parse → deterministic GTO analysis → GPT-6.3 coach
+Follow-ups: evidence plan → bounded tool calls → verified GPT-6.3 explanation
 """
 
 import asyncio
@@ -65,7 +65,6 @@ from coach_teaching import (
     audit_draft as audit_teaching_draft,
     build_teaching_digest,
     render_fallback as render_teaching_fallback,
-    render_prompt_block as render_teaching_prompt_block,
 )
 from coach_evidence import (
     display_exact_cards,
@@ -73,6 +72,8 @@ from coach_evidence import (
 )
 from coach_runtime import ChatWorkflow, WorkflowDeps
 from coach_tools import coach_tool_specs
+from src import coach_mcp
+from src.mcp_hand_analysis import HandAnalysisService
 from src.openai_parse_provider import OpenAIParseProvider, is_retryable_provider_error
 from position_constants import POSITION_ORDER, POSITION_ORDERS
 
@@ -94,16 +95,16 @@ class GeminiSessionManager:
         )
         self.coach_narrator_model = os.getenv(
             "OPENAI_COACH_MODEL",
-            "gpt-6-astra",
+            "gpt-6.3-astra",
         )
         self.coach_narrator_reasoning = os.getenv(
             "OPENAI_COACH_REASONING_EFFORT",
-            "low",
+            "medium",
         )
         self.coach_narrator_max_output_tokens = int(
             os.getenv(
                 "OPENAI_COACH_MAX_OUTPUT_TOKENS",
-                "1800",
+                "6000",
             )
         )
         self.coach_max_tool_calls = int(
@@ -1276,28 +1277,12 @@ class GeminiSessionManager:
 
                 # Step 4: Coaching from LLM (with tools for follow-up queries)
                 await _status("分析回覆中...")
-                if context.get("no_hero_hand"):
-                    coaching_instruction = (
-                        "GTO 數據是該位置的整體範圍策略。"
-                        "如果用戶問到特定手牌（如 Ks8s, AQs），你必須先用 query_gto 工具查詢該手牌的策略數據，"
-                        "再用 evaluate_hand 工具確認該手牌的牌型和聽牌，然後根據工具回傳的數據回答。"
-                        "絕對不要在沒有查詢的情況下自行編造特定手牌的頻率或聽牌描述！"
-                    )
-                else:
-                    coaching_instruction = (
-                        "逐街 GTO summary 已由系統另外顯示。教練段不要重抄數據；"
-                        "先用一句話回答用戶問題，再依實際行動順序簡短說明每個 Hero 決策，"
-                        "對最有教學價值的節點多解釋。若用戶另問假設情境，"
-                        "再用工具取得該情境資料。"
-                    )
-                # Verified generation (retries transient 503/500 internally;
-                # routes the verdict through the coach_facts claim verifier)
                 result = await self.coach_parsed_hand(
                     chat_id,
                     context,
                     hand_description=user_text,
                     user_text=user_text,
-                    source_instruction=coaching_instruction,
+                    source_instruction="請依已解析的實戰行動復盤。",
                     on_status=on_status,
                     user_id=user_id,
                     refresh_token=refresh_token,
@@ -1546,19 +1531,6 @@ class GeminiSessionManager:
                     hand_desc += f"\n{cards_to_emoji(board)} → {acts}"
 
             user_q = user_text.strip() if user_text.strip() else "請分析這手牌"
-            if context.get("no_hero_hand"):
-                img_coaching_instruction = (
-                    "用戶沒有指定具體手牌，請根據 GTO 數據分析該位置的整體範圍策略。"
-                    "不要提及或分析任何特定手牌（如 AA）的策略。"
-                )
-            else:
-                img_coaching_instruction = (
-                    "逐街 GTO summary 已由系統另外顯示。教練段不要重抄數據；"
-                    "先用一句話回答用戶問題，再依實際行動順序簡短說明每個 Hero 決策，"
-                    "對最有教學價值的節點多解釋。"
-                )
-            # Verified generation (retries transient 503/500 internally;
-            # routes the verdict through the coach_facts claim verifier)
             result = await self.coach_parsed_hand(
                 chat_id,
                 context,
@@ -1566,12 +1538,10 @@ class GeminiSessionManager:
                 user_text=user_q,
                 source_instruction=(
                     "用戶上傳了撲克截圖，請使用已解析的穩定手牌資料。"
-                    + img_coaching_instruction
                 ),
                 user_id=user_id,
                 refresh_token=refresh_token,
                 usage_acc=usage_acc,
-                disable_tools=True,
             )
             # Update snapshot with coaching text
             _coaching_only = (
@@ -3245,15 +3215,17 @@ class GeminiSessionManager:
                     evaluate_hand=self._execute_evaluate_hand,
                     execute_tool=self._execute_coach_tool,
                     model_response=self._openai_response,
+                    mcp_tools=coach_mcp.coach_tools,
+                    mcp_call=coach_mcp.call_tool,
                     accept_history=self._append_accepted_history,
                     record_tool_call=self._record_coach_tool_call,
                     tool_status=self._tool_status,
-                    model=getattr(self, "coach_narrator_model", "gpt-6-astra"),
+                    model=getattr(self, "coach_narrator_model", "gpt-6.3-astra"),
                     max_tool_calls=getattr(self, "coach_max_tool_calls", 4),
                     max_evidence_rounds=getattr(self, "coach_max_evidence_rounds", 2),
                     reasoning=getattr(self, "coach_narrator_reasoning", "medium"),
                     max_output_tokens=getattr(
-                        self, "coach_narrator_max_output_tokens", 1800
+                        self, "coach_narrator_max_output_tokens", 6000
                     ),
                     logger=getattr(self, "_logger", logging.getLogger(__name__)),
                     analyze_hand=self._analyze_parsed_hand_context,
@@ -3266,19 +3238,45 @@ class GeminiSessionManager:
         return workflow
 
     async def _call_openai_narrator(
-        self, prompt: str, system: str, usage_acc: dict | None = None
+        self, prompt: str, system: str, usage_acc: dict | None = None,
+        *, user_id: int | None = None, evidence: list[str] | None = None,
     ) -> str:
-        """Call the low-cost OpenAI narrator on an already grounded card."""
-        response = await self._openai_response(
-            model=self.coach_narrator_model,
-            instructions=system,
-            input=prompt,
-            reasoning={"effort": self.coach_narrator_reasoning},
-            text={"verbosity": "low"},
-            max_output_tokens=self.coach_narrator_max_output_tokens,
-            usage_acc=usage_acc,
-        )
-        return response.output_text or ""
+        """Let the coach choose additional MCP evidence within this user's session."""
+        tools = await coach_mcp.coach_tools(user_id) if user_id else []
+        request = {"input": prompt}
+        remaining = getattr(self, "coach_max_tool_calls", 4)
+        rounds = getattr(self, "coach_max_evidence_rounds", 2)
+        for step in range(rounds + 1):
+            available = tools if step < rounds and remaining > 0 else []
+            response = await self._openai_response(
+                model=self.coach_narrator_model, instructions=system,
+                text={"verbosity": "low"},
+                reasoning={"effort": self.coach_narrator_reasoning},
+                max_output_tokens=self.coach_narrator_max_output_tokens,
+                usage_acc=usage_acc, **request,
+                **({"tools": available} if available else {}),
+            )
+            calls = [item for item in getattr(response, "output", [])
+                     if item.type == "function_call"]
+            if not calls:
+                return response.output_text or ""
+            outputs = []
+            for call in calls:
+                result = '{"status":"unavailable"}'
+                if remaining > 0 and any(t["name"] == call.name for t in available):
+                    remaining -= 1
+                    try:
+                        args = json.loads(call.arguments)
+                    except ValueError:
+                        args = None
+                    if isinstance(args, dict):
+                        result = await coach_mcp.call_tool(user_id, call.name, args)
+                        if evidence is not None:
+                            evidence.append(result)
+                outputs.append({"type": "function_call_output", "call_id": call.call_id,
+                                "output": result})
+            request = {"input": outputs, "previous_response_id": response.id}
+        return ""
 
     async def _generate_initial_narrator(
         self,
@@ -3292,6 +3290,7 @@ class GeminiSessionManager:
         usage_acc: dict | None = None,
         disable_tools: bool = False,
         system_override: str | None = None,
+        evidence: list[str] | None = None,
     ) -> str:
         """Use GPT for coaching; degrade to deterministic facts, not another LLM."""
         if getattr(self, "_openai_coach_client", None) is not None:
@@ -3301,6 +3300,8 @@ class GeminiSessionManager:
                     system_override
                     or (INITIAL_COACH_SYSTEM if digest else COACH_SYSTEM),
                     usage_acc,
+                    **({"user_id": user_id, "evidence": evidence}
+                       if user_id and not disable_tools else {}),
                 )
                 if result.strip():
                     result = display_exact_cards(_normalize_terms(result))
@@ -3352,16 +3353,14 @@ class GeminiSessionManager:
         usage_acc: dict | None = None,
         disable_tools: bool = False,
     ) -> str:
-        """Generate and fact-audit the initial coaching verdict.
-
-        The audit is scoped to the deterministic teaching skeleton.  It leaves
-        focus, wording, and causal explanation to the LLM, while rejecting
-        unsupported combo lists, hand categories, blocker targets, nuts claims,
-        and invented polarization.  The deterministic answer is only the final
-        safety net after both a natural draft and a constrained rewrite fail.
-        """
+        """Verify the coach against preloaded nodes and requested tool results."""
         digest = context.get("_teaching_digest") or build_teaching_digest(context)
-        narrator_system = INITIAL_COACH_SYSTEM if digest else None
+        narrator_system = INITIAL_COACH_SYSTEM if context.get("hero_spots") or digest else COACH_SYSTEM
+        nodes = self._decision_evidence(context)
+        if nodes:
+            coaching_prompt += "\nparsed_hand=" + json.dumps(context.get("hand") or {}, ensure_ascii=False)
+            coaching_prompt += "\n" + "\n".join(nodes)
+        evidence = list(nodes)
         for attempt in range(3):
             try:
                 if not hasattr(self, "histories"):
@@ -3397,6 +3396,7 @@ class GeminiSessionManager:
                     usage_acc=usage_acc,
                     disable_tools=disable_tools,
                     system_override=narrator_system,
+                    evidence=evidence,
                 )
                 if isinstance(draft, _DeterministicCoachFallback):
                     return accept(draft)
@@ -3405,13 +3405,7 @@ class GeminiSessionManager:
                 audit = audit_teaching_draft(
                     draft,
                     digest,
-                    # The raw solver text contains same-class suit tables and
-                    # other details that were intentionally *not* selected as
-                    # teaching mechanisms.  Whitelist only the user's own
-                    # named cards plus the deterministic teaching card (added
-                    # inside audit_draft), otherwise the model can smuggle an
-                    # unselected combo example into the explanation.
-                    source_texts=[user_text],
+                    source_texts=[user_text, *evidence], facts_only=True,
                 )
                 if audit.ok:
                     return accept(draft)
@@ -3425,20 +3419,10 @@ class GeminiSessionManager:
                     if line.strip().startswith("FOLLOWUP:")
                 ][:3]
                 repair_prompt = (
-                    "上一版教練回覆引用了 deterministic 骨架未支持的事實："
-                    f"{', '.join(audit.violations)}。請完全重寫，不要辯解或提及審核。\n\n"
-                    "保留原本的行動順序、每個 Hero 決策與自然語氣；重要焦點多解釋，"
-                    "只移除或改寫沒有證據的主張。不要改成 action table 或固定三段模板，"
-                    "也不要重述第一則 solver 卡片。"
-                    "只可使用下列骨架中的因果材料，不得從一般牌理補出未列出的聽牌、"
-                    "blocker target、牌型、combo 或數字。\n\n"
-                    f"使用者原問題：{user_text}\n\n"
-                    f"{render_teaching_prompt_block(digest)}"
+                    f"{coaching_prompt}\n使用者原問題：{user_text}\n"
+                    f"請重新解釋，修正缺乏證據的主張：{', '.join(audit.violations)}。\n"
+                    + "\n".join(evidence[len(nodes):])
                 )
-                # The rejected prose must not become context for its own
-                # repair.  Starting from the pre-draft history reduces
-                # anchoring on the exact hallucinations and numeric clutter
-                # the audit just rejected.
                 self.histories[chat_id] = history_before_draft
                 repaired = await self._generate_initial_narrator(
                     chat_id,
@@ -3450,11 +3434,12 @@ class GeminiSessionManager:
                     usage_acc=usage_acc,
                     disable_tools=disable_tools,
                     system_override=narrator_system,
+                    evidence=evidence,
                 )
                 repaired_audit = audit_teaching_draft(
                     repaired,
                     digest,
-                    source_texts=[user_text],
+                    source_texts=[user_text, *evidence], facts_only=True,
                 )
                 if repaired_audit.ok:
                     repaired_followups = [
@@ -3512,7 +3497,7 @@ class GeminiSessionManager:
 
     @staticmethod
     def _initial_teaching_block(context: dict) -> str:
-        """Cache and render the deterministic coaching card for this hand."""
+        """Cache the full digest and send only verdicts and caveats."""
         try:
             digest = context.get("_teaching_digest") or build_teaching_digest(context)
         except Exception as exc:
@@ -3523,7 +3508,36 @@ class GeminiSessionManager:
         if not digest:
             return ""
         context["_teaching_digest"] = digest
-        return render_teaching_prompt_block(digest)
+        return "\n".join([
+            f"信心 {digest.get('confidence', '未知')}",
+            *digest.get("caveats", []),
+            *(f"{row['coverage_label']} {row['coverage_verdict']}"
+              for row in digest.get("all_decisions") or digest.get("decisions", [])),
+        ])
+
+    @staticmethod
+    def _decision_evidence(context: dict) -> list[str]:
+        """Preload every played decision with the MCP handler, without re-solving."""
+        service = HandAnalysisService()
+        parsed = context.get("hand") or {}
+        hand = None if context.get("no_hero_hand") else (
+            parsed.get("hero_hand") or context.get("hero_hand")
+        )
+        rows = []
+        counts = {}
+        for spot in context.get("hero_spots") or []:
+            street = spot.get("street")
+            counts[street] = index = counts.get(street, 0) + 1
+            node = service.cached_decision(context, parsed, street, index, hand, {})
+            data = {key: node[key] for key in (
+                "status", "position", "followup_spot", "summary", "range",
+                "hand_strategy", "solver_context_warning", "multiway_note",
+            ) if node.get(key) is not None}
+            if parsed.get("effective_bb"):
+                data["stack"] = f"{parsed['effective_bb']}bb"
+            data["taken"] = spot.get("taken_code") or spot.get("action_desc")
+            rows.append(f"{street}#{index} {hand or ''} " + json.dumps(data, ensure_ascii=False))
+        return rows
 
     def _build_standalone_context(self, args: dict) -> dict | None:
         """Build a minimal hand context from tool args when no cached context exists.

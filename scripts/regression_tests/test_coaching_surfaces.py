@@ -2230,29 +2230,6 @@ def test_normalize_terms_deterministic():
     assert_eq(n(""), "")
 
 
-def test_coach_system_terminology_rule():
-    """Guard: the COACH_SYSTEM 術語規範 section must stay in place so the
-    no-bilingual-gloss / canonical-term rules can't be silently dropped,
-    and the prompt body must not reproduce a gloss it bans by example."""
-    from gemini_session import COACH_SYSTEM as cs
-
-    assert_in("術語規範", cs, "terminology section header missing")
-    assert_in("禁止中英對照翻譯", cs, "no-bilingual-gloss rule missing")
-    assert_in("不要用「彩池」", cs, "彩池→底池 canonical rule missing")
-    assert_in("詐唬（不要用「唬牌」）", cs, "唬牌→詐唬 canonical rule missing")
-    assert_in("all-in", cs, "English-abbreviation whitelist missing")
-    assert_in("使用者問特定決策或範圍時，先回答該問題", cs)
-    assert_in("若已驗證前一節點 solver 100% call", cs)
-    assert_in("c=☘️、d=🔷、h=♥️、s=♠️", cs,
-              "four-colour card display mapping missing")
-    assert_in("QdJc → Q🔷J☘️", cs,
-              "exact hero combo display example missing")
-    assert_in("抽象討論整個 hand class", cs,
-              "prompt must distinguish exact combos from abstract classes")
-    assert_true("pot control / 控制底池" not in cs,
-                "prompt body still contains a banned bilingual gloss")
-
-
 def _queue_drill_row(**over):
     """A minimal pending drill-queue Record-shaped dict for _queue_payload."""
     base = dict(

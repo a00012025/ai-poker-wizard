@@ -243,7 +243,7 @@ def test_plain_followup_never_calls_tools_and_commits_only_final_answer():
     assert harness.accepted == [(7, "你好", answer)]
 
 
-def test_grounded_preflop_explanation_skips_narrator_retries():
+def test_grounded_preflop_explanation_is_available_to_narrator():
     harness = Harness(
         [
             _response(
@@ -253,6 +253,7 @@ def test_grounded_preflop_explanation_skips_narrator_retries():
                 )],
                 response_id="plan-h3914",
             ),
+            _answer("AA 保護 limp range，KK 還要處理高牌 A 改善。", ["E2.4"]),
         ],
         tool_result=(
             "HJ 在 Preflop 的 solver 決策數據：\n"
@@ -268,7 +269,8 @@ def test_grounded_preflop_explanation_skips_narrator_retries():
     ))
 
     assert "AA 保護 limp range" in answer
-    assert len(harness.model_calls) == 1
+    assert len(harness.model_calls) == 2
+    assert "AA 保護 limp range" in harness.model_calls[1]["input"]
 
 
 def test_range_query_preserves_whole_range_and_exact_hero_combo():
@@ -501,6 +503,26 @@ def test_strategy_question_forces_solver_tool_on_second_round():
     assert {tool["name"] for tool in forced["tools"]} == {"query_gto"}
 
 
+def test_followup_keeps_instructions_compact_with_solver_and_structured_answer():
+    harness = Harness(
+        [
+            _response(calls=[_call("query_gto", {"street": "turn"})]),
+            _answer("HJ turn 下注 62%。", ["E2.1"]),
+        ],
+        tool_result="HJ turn 下注 62%",
+    )
+    answer = asyncio.run(
+        harness.workflow.run(15, "HJ turn 下注頻率？", tool_specs=[_tool()])
+    )
+    planner, final = harness.model_calls
+    assert "62%" in answer
+    assert planner["tools"][0]["name"] == "query_gto"
+    assert final["text"]["format"]["strict"] is True
+    # Before simplification, a single planner + answer pair sent 3,500+ characters.
+    assert len(planner["instructions"]) + len(final["instructions"]) <= 700
+    assert "c=☘️、d=🔷、h=♥️、s=♠️" in final["instructions"]
+
+
 def test_planner_can_chain_two_distinct_tool_rounds():
     harness = Harness(
         [
@@ -599,7 +621,7 @@ def test_unsupported_number_is_repaired_before_history_commit():
     assert harness.accepted == [(18, "HJ turn 下注頻率？", answer)]
 
 
-def test_missing_exact_combo_is_repaired_before_history_commit():
+def test_verified_answer_need_not_repeat_exact_combo():
     context = {"hand": {"hero_position": "HJ", "hero_hand": "QdJs"}}
     harness = Harness(
         [
@@ -612,7 +634,6 @@ def test_missing_exact_combo_is_repaired_before_history_commit():
                 ]
             ),
             _answer("Hero 主要跟注 61%。", ["E2.1"]),
-            _answer("Hero QdJs 跟注 61%。", ["E2.1"]),
         ],
         contexts={19: context},
         tool_result="QdJs\nsolver 動作：跟注 61%",
@@ -622,7 +643,7 @@ def test_missing_exact_combo_is_repaired_before_history_commit():
         harness.workflow.run(19, "Hero 這手 turn 怎麼打？", tool_specs=[_tool()])
     )
 
-    assert "QdJs" in normalize_emoji_cards(answer)
+    assert answer == "Hero 主要跟注 61%。"
     assert harness.accepted == [(19, "Hero 這手 turn 怎麼打？", answer)]
 
 
@@ -671,7 +692,7 @@ def test_concurrent_chats_keep_history_and_answers_isolated():
 
     async def model_response(**kwargs):
         await asyncio.sleep(0)
-        if kwargs["instructions"].startswith("You are the evidence planner"):
+        if "tools" in kwargs:
             return _response()
         chat = "chat-a" if "question-a" in str(kwargs["input"]) else "chat-b"
         return _answer(f"answer-{chat}")
@@ -700,3 +721,108 @@ def test_concurrent_chats_keep_history_and_answers_isolated():
         (101, "question-a", "answer-chat-a"),
         (202, "question-b", "answer-chat-b"),
     ]
+
+
+def _mcp_workflow(harness, tools, payload):
+    async def discover(user_id):
+        assert user_id == 42
+        return [_tool(name).as_openai_tool() for name in tools]
+
+    async def call(user_id, name, args):
+        assert user_id == 42
+        assert name in tools
+        return json.dumps(payload, ensure_ascii=False)
+
+    return ChatWorkflow(replace(harness.deps, mcp_tools=discover, mcp_call=call))
+
+
+@pytest.mark.parametrize("name", ["query_hand_decision", "query_spot_solution"])
+def test_mcp_solver_followup_forces_strategy_and_audits_result(name):
+    harness = Harness(
+        [
+            _response(),
+            _response(calls=[_call(name, {"hand": "AsKs"})]),
+            _answer("HJ turn 下注 62%。", ["E2.1"]),
+        ],
+        max_evidence_rounds=2,
+    )
+    workflow = _mcp_workflow(
+        harness, [name, "query_next_actions", "evaluate_hand"],
+        {"status": "ok", "summary": "HJ turn 下注 62%"},
+    )
+    answer = asyncio.run(workflow.run(
+        1, "HJ turn 下注頻率？", user_id=42,
+        tool_specs=[_tool("query_next_actions"), _tool("evaluate_hand"), _tool()],
+    ))
+    assert answer == "HJ turn 下注 62%。"
+    assert not harness.executed
+    planner, forced, final = harness.model_calls
+    names = [tool["name"] for tool in planner["tools"]]
+    assert len(set(names)) == len(names) == 6
+    assert {tool["name"] for tool in forced["tools"]} == {name, "query_gto"}
+    assert "HJ turn 下注 62%" in final["input"]
+    assert harness.recorded[0]["tool_name"] == name
+
+
+@pytest.mark.parametrize("name,payload", [
+    ("query_spot_solution", {"status": "no_solution"}),
+    ("query_spot_solution", {"status": "ok"}),
+    ("query_hand_decision", {"status": "tool_error"}),
+    ("analyze_text_hand", {"status": "ok", "grading_status": "ungraded"}),
+    ("query_next_actions", {"status": "ok", "actions": ["X", "R2"]}),
+])
+def test_mcp_missing_or_non_strategy_data_does_not_unlock_strategy(name, payload):
+    harness = Harness([_response(calls=[_call(name, {})])])
+    workflow = _mcp_workflow(harness, [name], payload)
+    answer = asyncio.run(workflow.run(1, "HJ turn 下注頻率？", user_id=42))
+    assert "沒有取得可驗證" in answer
+    assert not harness.executed
+
+
+def test_cached_tool_with_mcp_name_remains_callable_through_alias():
+    harness = Harness([
+        _response(calls=[_call("session_query_next_actions", {"street": "turn"})]),
+        _answer("已取得動作。", ["E2.1"]),
+    ])
+    workflow = _mcp_workflow(harness, ["query_next_actions"], {})
+    asyncio.run(workflow.run(
+        1, "整理工具結果", user_id=42, tool_specs=[_tool("query_next_actions")],
+    ))
+    assert harness.executed == [(1, "query_next_actions", {"street": "turn"})]
+
+
+def test_mcp_audit_fallback_excludes_raw_solver_json():
+    harness = Harness([
+        _response(calls=[_call("query_spot_solution", {})]),
+        *[_answer("下注 99%。", ["E2.1"]) for _ in range(3)],
+    ])
+    workflow = _mcp_workflow(
+        harness, ["query_spot_solution"],
+        {"status": "ok", "summary": "HJ turn 下注 62%", "spot": {"effective_bb": 25}},
+    )
+    answer = asyncio.run(workflow.run(1, "HJ turn 下注頻率？", user_id=42))
+    assert "62%" in answer and "99%" not in answer
+    assert "effective_bb" not in answer
+
+
+def test_mcp_verified_range_explanation_can_use_more_than_three_classes():
+    answer = "這段範圍包含 AA、KK、QQ、JJ。"
+    harness = Harness([
+        _response(calls=[_call("query_spot_solution", {})]),
+        _answer(answer, ["E2.1"]),
+    ])
+    workflow = _mcp_workflow(harness, ["query_spot_solution"],
+                             {"status": "ok", "range": "AA、KK、QQ、JJ"})
+    assert asyncio.run(workflow.run(1, "HJ 的範圍？", user_id=42)) == answer
+
+
+def test_mcp_offrange_preserves_range_but_not_a_hero_verdict():
+    harness = Harness([
+        _response(calls=[_call("query_hand_decision", {})]),
+        _answer("Hero 打錯。", ["E2.1"]),
+        _answer("這手無法判定，整體範圍下注 62%。", ["E2.1", "E2.2"]),
+    ])
+    workflow = _mcp_workflow(harness, ["query_hand_decision"],
+                             {"status": "offrange", "summary": "下注 62%"})
+    answer = asyncio.run(workflow.run(1, "HJ 下注頻率？", user_id=42))
+    assert "無法判定" in answer and "62%" in answer
