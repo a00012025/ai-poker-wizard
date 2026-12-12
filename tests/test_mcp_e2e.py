@@ -107,3 +107,43 @@ def test_range_chart_delivers_discoverable_widget_and_png(server):
                    arguments={"spot": {"effective_bb": 20, "first_in_position": "BTN"}})
     png = next(item for item in response["content"] if item["type"] == "image")
     assert png["mimeType"] == "image/png" and b64decode(png["data"]).startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_single_size_navigation_preserves_tree_without_changing_next_hand(server):
+    rpc, fetch = server
+    fetch.return_value = {"next_actions": {"available_actions": [
+        {"action": {"code": "R2", "betsize": 2}},
+    ]}}
+    node = rpc("tools/call", name="normalize_preflop_node", arguments={
+        "effective_bb": 25, "players_at_table": 8, "acting_position": "LJ",
+        "first_in": True, "solution_size": "single",
+    })["structuredContent"]["spot"]
+    assert node["gametype"] == "MTTGeneral_8m"
+    advanced = rpc("tools/call", name="advance_solver_node", arguments={
+        "spot": node, "street": "preflop", "action_code": "R2",
+    })["structuredContent"]["spot"]
+    assert advanced["solution_size"] == "single"
+    assert advanced["preflop_actions"] == "F-F-R2"
+    turn = dict(advanced, preflop_actions="F-F-R2-F-F-C-F-F", board="Qc7s5s7d",
+                flop_actions="X-X", turn_actions="R1.6")
+    rpc("tools/call", name="query_next_actions", arguments={"spot": turn})
+    assert fetch.call_args.args == (42, "next-actions", {
+        "gametype": "MTTGeneral_8m", "depth": 25.125, "stacks": "-".join(["25.125"] * 8),
+        "preflop_actions": "F-F-R2-F-F-C-F-F", "board": "Qc7s5s7d",
+        "flop_actions": "X-X", "turn_actions": "R1.6", "river_actions": "",
+    })
+    rpc("tools/call", name="query_next_actions", arguments={
+        "spot": {"effective_bb": 25, "first_in_position": "LJ"},
+    })
+    assert fetch.call_args.args[2]["gametype"] == "MTTMRonlyGeneral"
+    assert fetch.call_args.args[2]["stacks"] == ""
+
+
+def test_single_size_hu_normalization_cannot_hide_physical_table_size(server):
+    rpc, fetch = server
+    result = rpc("tools/call", name="normalize_preflop_node", arguments={
+        "effective_bb": 25, "players_at_table": 2, "acting_position": "SB",
+        "first_in": True, "solution_size": "single",
+    })["structuredContent"]
+    assert result["status"] == "unsupported_solution"
+    fetch.assert_not_called()

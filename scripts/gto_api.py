@@ -8,7 +8,7 @@ import time
 
 import requests
 
-from solver_tree_policy import AVAILABLE_DEPTHS as AVAILABLE_DEPTHS, nearest_mtt_depth
+from solver_tree_policy import AVAILABLE_DEPTHS as AVAILABLE_DEPTHS, SINGLE_SIZE_GAMETYPE, nearest_mtt_depth
 from gto_credentials import request_credentials, retry_after_unauthorized
 from gto_cache import get as cache_get, put as cache_put, SENTINEL
 
@@ -139,10 +139,15 @@ def get_spot_solution(
         "flop_actions": flop_actions, "turn_actions": turn_actions,
         "river_actions": river_actions,
     }
+    def usable(solution):
+        if gametype == SINGLE_SIZE_GAMETYPE and solution and solution.get("warning") == "ZERO_RANGE":
+            return None
+        return solution
+
     if not bypass_cache:
         cached = cache_get("spot_solution", params)
         if cached is not SENTINEL:
-            return cached
+            return usable(cached)
     r = _get_with_retry(
         f"{API_BASE}/v4/solutions/spot-solution/",
         params=params,
@@ -156,7 +161,7 @@ def get_spot_solution(
         cache_put("spot_solution", params, None)
         return None
     r.raise_for_status()
-    result = r.json()
+    result = usable(r.json())
     cache_put("spot_solution", params, result)
     return result
 

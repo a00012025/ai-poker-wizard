@@ -21,14 +21,16 @@ from gto_api import (
     get_spot_solution, get_next_actions,
     find_closest_action, find_closest_nonallin_preflop_action,
     find_closest_action_postflop, find_closest_nonallin_postflop_action,
-    find_unique_nonallin_raise, nearest_depth,
+    find_unique_nonallin_raise,
 )
 from gto_formatter import (
     normalize_hand_name, _CLASS_INDICES, _class_weights, _player_info, _visible_strategy,
     combo_index_for_hand as _combo_index_for_hand,
 )
 from card_display import cards_to_emoji
-from solver_tree_policy import select_mtt_analysis_gametype
+from solver_tree_policy import (
+    SINGLE_SIZE_GAMETYPE, SolverTree, UnsupportedSolutionSize, resolve_mtt_tree, single_allin_code,
+)
 
 # ── 169-element preflop hand index (ASCII-sorted hand names) ──
 
@@ -294,12 +296,12 @@ def _normalize_preflop_action(code: str, gametype: str, depth: float,
         # and the whole hand grades against the wrong (limped-pot) tree (H4).
         raises = [a for a in avail
                   if str(a.get("action", {}).get("code", "")).startswith("R")]
-        if code == "AI" or (code.startswith("AI") and code == "AI"):
+        if code == "AI":
             allin = next((a["action"]["code"] for a in avail if a["action"].get("allin")), code)
             return allin
         if code.startswith("AI"):
             target = float(code[2:])
-            return find_closest_action(raises or avail, target)
+            return single_allin_code(gametype, avail) or find_closest_action(raises or avail, target)
         if code.startswith("R"):
             if code == "R":
                 return find_unique_nonallin_raise(avail) or code
@@ -365,13 +367,14 @@ def _match_raise_from_solution(normalized_code: str, solution: dict,
 
 
 def check_hand(hand: dict, icm_params: dict | None = None,
-               emit_ungraded: bool = False) -> list[dict]:
+               emit_ungraded: bool = False, *, single_tree: SolverTree | None = None) -> list[dict]:
     """Check a single hand for GTO deviations.
 
     Args:
         hand: parsed hand dict from hh_parser
         icm_params: optional ICM params dict with gametype, depth, stacks
                     (from icm_modes.find_icm_params). None = chip EV only.
+        single_tree: fixed asymmetric ChipEV distribution for this hand.
         emit_ungraded: also emit stub dicts {"street", "ungraded": True,
                     "reason": "offrange"|"no_solution"} for hero decisions the
                     solver could not grade. Keeps per-street node ordering
@@ -381,7 +384,6 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     Returns list of deviation dicts, each containing:
         street, hero_action, hero_freq, gto_action, gto_freq, actions_detail
     """
-    gametype = "MTTGeneral"
     icm_gametype = None
     icm_depth = None
     icm_stacks = None
@@ -391,17 +393,18 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     hero_hand = normalize_hand_name(hero_hand_raw)
     hero_combo_idx = _combo_index_for_hand(hero_hand_raw)
     num_players = hand.get("num_players", hand.get("table_size", 8))
-    depth = nearest_depth(hand["effective_bb"])
     streets = hand.get("streets", [])
     # Select the same chip-EV family as drills before normalizing any action.
     # This choice must carry through the full preflop line and every postflop
     # node; action codes and bet sizes are tree-specific.
-    gametype = select_mtt_analysis_gametype(
-        gametype, hand["effective_bb"],
+    tree = single_tree or resolve_mtt_tree(
+        "MTTGeneral", hand["effective_bb"], hand.get("solution_size", "multi"),
         preflop_actions=hand["preflop_actions"],
         first_in_position=hero_pos,
         players_at_table=num_players,
     )
+
+    gametype, depth = tree.gametype, tree.depth
 
     # Use provided ICM params for preflop
     if icm_params and icm_params.get("gametype", "MTTGeneral") != "MTTGeneral":
@@ -409,10 +412,19 @@ def check_hand(hand: dict, icm_params: dict | None = None,
         icm_depth = icm_params["depth"]
         icm_stacks = icm_params.get("stacks", "")
 
-    # Convert to 8-max
-    pf_8max = _convert_preflop_to_8max(hand["preflop_actions"], num_players)
-
+    # A named stack and its action must move to the same solver seat.
     pos_order_n = POSITION_ORDERS.get(num_players, POSITION_ORDER_8MAX)
+    physical_hero = hero_pos
+    preflop = hand["preflop_actions"]
+    if gametype == SINGLE_SIZE_GAMETYPE and num_players != 8:
+        from gtow_action_resolver import _pad_preflop_to_mtt_tree
+        solver_index = pos_order_n.index(hero_pos) + 8 - num_players
+        if solver_index < 0:
+            raise UnsupportedSolutionSize("無法將九人桌 UTG 決策映射到八人桌。")
+        preflop, _, pos_order_n = _pad_preflop_to_mtt_tree(preflop, num_players, hero_pos)
+        hero_pos = pos_order_n[solver_index]
+        num_players = 8
+    pf_8max = _convert_preflop_to_8max(preflop, num_players)
 
     deviations = []
 
@@ -459,7 +471,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     # ── Preflop: hero's first decision ──
     hero_idx_n = pos_order_n.index(hero_pos)
     hero_idx_8 = POSITION_ORDER_8MAX.index(hero_pos)
-    pf_parts_n = hand["preflop_actions"].split("-")
+    pf_parts_n = preflop.split("-")
     pf_parts_8 = pf_8max.split("-")
     pf_parts_solver = pf_parts_n if icm_gametype else pf_parts_8
     hero_idx_solver = hero_idx_n if icm_gametype else hero_idx_8
@@ -467,7 +479,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     # Choose preflop gametype/depth/stacks (ICM if available, else chip EV)
     pf_gametype = icm_gametype or gametype
     pf_depth = icm_depth or depth
-    pf_stacks = icm_stacks or ""
+    pf_stacks = icm_stacks or tree.stacks
 
     def _normalized_prefix(parts, mode, mode_depth, mode_stacks=""):
         normalized = []
@@ -646,7 +658,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
         if i >= 8 and code == "C":
             try:
                 response = get_next_actions(
-                    gametype=gametype, depth=depth,
+                    gametype=gametype, depth=depth, stacks=tree.stacks,
                     preflop_actions=so_far)
                 available = response["next_actions"]["available_actions"]
                 codes = {a["action"]["code"] for a in available}
@@ -654,7 +666,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     if emit_ungraded:
                         for street_idx, street in enumerate(streets):
                             for action in street.get("actions") or []:
-                                if action.get("position") == hero_pos:
+                                if action.get("position") == physical_hero:
                                     deviations.append({
                                         "street": ["flop", "turn", "river"][street_idx],
                                         "ungraded": True,
@@ -663,7 +675,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                     return deviations
             except Exception:
                 pass
-        norm_code = _normalize_preflop_action(code, gametype, depth, so_far)
+        norm_code = _normalize_preflop_action(code, gametype, depth, so_far, tree.stacks)
         all_norm.append(norm_code)
     full_preflop_norm = "-".join(all_norm)
 
@@ -688,38 +700,28 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                         or str(action_type).upper().startswith(("AI", "ALL")))
             target_size = act.get("size", 0)
             pot_fraction = act.get("pot_fraction")
-            resolved_hero_action = None
-
-            if pos == hero_pos:
-                # Query solver at this point
-                params = dict(
-                    gametype=gametype, depth=depth,
-                    preflop_actions=full_preflop_norm, board=board,
-                    flop_actions=flop_acts, turn_actions=turn_acts,
-                    river_actions=river_acts,
-                )
-
-                # Determine hero's taken action code
-                if action_type in ("X", "C", "F"):
-                    taken_code = action_type
-                elif is_allin:
-                    try:
-                        next_resp = get_next_actions(**params)
-                        avail = next_resp["next_actions"]["available_actions"]
+            params = dict(
+                gametype=gametype, depth=depth, stacks=tree.stacks,
+                preflop_actions=full_preflop_norm, board=board,
+                flop_actions=flop_acts, turn_actions=turn_acts,
+                river_actions=river_acts,
+            )
+            # Both players advance through the same tree with its own sizing grid.
+            taken = action_type
+            if action_type not in ("X", "C", "F"):
+                try:
+                    avail = get_next_actions(**params)["next_actions"]["available_actions"]
+                    if is_allin:
                         allin = next((a["action"]["code"] for a in avail if a["action"].get("allin")), None)
-                        taken_code = allin or find_closest_action_postflop(avail, target_size)
-                    except Exception:
-                        taken_code = action_type
-                else:
-                    try:
-                        next_resp = get_next_actions(**params)
-                        avail = next_resp["next_actions"]["available_actions"]
-                        taken_code = (find_closest_nonallin_postflop_action(
-                            avail, target_size, pot_fraction) or action_type)
-                    except Exception:
-                        taken_code = action_type
-                resolved_hero_action = taken_code
+                        taken = allin or find_closest_action_postflop(avail, target_size)
+                    else:
+                        taken = find_closest_nonallin_postflop_action(
+                            avail, target_size, pot_fraction) or action_type
+                except Exception:
+                    taken = action_type
 
+            if pos == physical_hero:
+                taken_code = taken
                 try:
                     sol_post = get_spot_solution(**params)
                 except Exception:
@@ -730,7 +732,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                         taken_code = _match_raise_from_solution(
                             taken_code, sol_post, target_size,
                             postflop=True, pot_fraction=pot_fraction)
-                        resolved_hero_action = taken_code
+                        taken = taken_code
                     # Remap "C" → all-in when solver has no Call but has all-in
                     # (happens when hero calls an all-in and is effectively all-in)
                     if taken_code == "C":
@@ -748,40 +750,6 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                                 taken_code = allin_code
 
                 record(sol_post, taken_code, params, street_name, f"board {cards_to_emoji(board)}")
-
-            # Advance action strings
-            if action_type in ("X", "C", "F"):
-                taken = action_type
-            elif resolved_hero_action is not None:
-                taken = resolved_hero_action
-            elif is_allin:
-                try:
-                    params_adv = dict(
-                        gametype=gametype, depth=depth,
-                        preflop_actions=full_preflop_norm, board=board,
-                        flop_actions=flop_acts, turn_actions=turn_acts,
-                        river_actions=river_acts,
-                    )
-                    next_resp = get_next_actions(**params_adv)
-                    avail = next_resp["next_actions"]["available_actions"]
-                    allin = next((a["action"]["code"] for a in avail if a["action"].get("allin")), None)
-                    taken = allin or find_closest_action_postflop(avail, target_size)
-                except Exception:
-                    taken = action_type
-            else:
-                try:
-                    params_adv = dict(
-                        gametype=gametype, depth=depth,
-                        preflop_actions=full_preflop_norm, board=board,
-                        flop_actions=flop_acts, turn_actions=turn_acts,
-                        river_actions=river_acts,
-                    )
-                    next_resp = get_next_actions(**params_adv)
-                    avail = next_resp["next_actions"]["available_actions"]
-                    taken = (find_closest_nonallin_postflop_action(
-                        avail, target_size, pot_fraction) or action_type)
-                except Exception:
-                    taken = action_type
 
             if street_idx == 0:
                 flop_acts = f"{flop_acts}-{taken}" if flop_acts else taken

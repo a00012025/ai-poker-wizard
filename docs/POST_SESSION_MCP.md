@@ -2,6 +2,30 @@
 
 Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，僅供賽後研究，禁止對局中使用。每次 solver 查詢都用已驗證 Telegram ID 對應的 `users.gto_*`。不得借用 owner 憑證、跨使用者快取結果或把 token 傳給客戶端。
 
+## 單手選擇下注尺寸
+
+新手牌通常使用 Multi。呼叫 `analyze_text_hand` 時，使用者沒有指定模式就省略 `solution_size`。非單挑的 MTT ChipEV 手牌若明確描述多名玩家的不同籌碼量，系統可自動改用 Single 配對不等籌碼解。例如 `+1 all in 13bb lj has 50bb call hero co has 65bb all in ako`。回覆時請說明 `solution_size` 和 `stack_context.approximation_note` 的籌碼近似，並保留各決策的覆蓋狀態。
+
+使用者明確指定時，在 `analyze_text_hand`、`analyze_structured_hand`、`query_hand_decision` 或 `normalize_preflop_node` 的頂層傳入 `"solution_size": "single"` 或 `"solution_size": "multi"`。重查同一手時傳入原本的 `parsed_hand`，結構化分析與決策查詢會沿用其中的模式。要切回 Multi，明確傳入 `"solution_size": "multi"`，由整手分析重新對應各街尺寸。
+
+節點工具 `query_next_actions`、`query_spot_solution`、`query_range_chart` 和 `advance_solver_node` 在 `spot` 內接收模式。例如查詢 25bb、LJ open、BTN call 後的翻牌節點可傳入下列參數。
+
+```json
+{
+  "spot": {
+    "solution_size": "single",
+    "effective_bb": 25,
+    "preflop_actions": "F-F-R2-F-F-C-F-F",
+    "board": "Qc7s5s",
+    "flop_actions": "X"
+  }
+}
+```
+
+不等籌碼時，請依座位讀取 `stack_context.solver_stacks_bb`。`resolved_depth_bb` 標示解庫深度，可能與 Hero 或有效籌碼不同。
+
+接續查詢時原樣傳回 `solver_coverage[].solver_spot`、`followup_spot` 或上一步的 `spot`。不等籌碼解必須保留同組 `solver_depth` 和依座位排列的 `stacks`。切換模式時請重跑原手牌或從翻前逐步重建節點，因為同一位置的開池尺寸就可能不同。收到 `unsupported_solution` 或 `no_solution` 時說明限制。若 `reason` 為 `ZERO_RANGE`，該行動線在這套解中不可達。
+
 ## 部署
 
 1. 在 BotFather 註冊 OAuth broker 的 Telegram 登入 callback。broker 須驗證 Telegram OIDC 身分，將固定數字 ID **以字串**寫入指定 claim。僅允許一位使用者，不能採用 username 或可編輯欄位。先[同步該帳號的 GTOW session](GTOW_TOKEN_SYNC_DEPLOY.md)。

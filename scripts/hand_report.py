@@ -238,7 +238,7 @@ def _append_spots(results, compact, analysis, solver_pos, offrange):
             )
             if summary or not range_only:
                 compact.append(summary or "GTO: 此手牌 0% 到達此節點")
-            if spot.get("taken_code") and not range_only:
+            if spot.get("taken_code") and not range_only and not analysis.get("single_stack_note"):
                 note = format_ev_comparison(
                     solution, spot["taken_code"], hero, position, is_preflop=preflop, combo_idx=combo,
                 )

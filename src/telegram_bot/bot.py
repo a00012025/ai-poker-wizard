@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
 from functools import partial
 
 from card_display import cards_to_emoji
+from solver_tree_policy import supports_single_size
+from src.hand_parsing import new_review_hand
 
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
@@ -147,7 +150,7 @@ class PokerWizardBot:
             "手動備援：登入 app.gtowizard.com → F12 Console → "
             "copy(localStorage.getItem('user_refresh')) → /settoken <貼上>"
         )
-        await update.message.reply_text(msg)
+        await (update.message or update.callback_query.message).reply_text(msg)
 
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /start command"""
@@ -639,7 +642,7 @@ class PokerWizardBot:
         _typing = _TypingLoop(update.message.chat)
         await _typing.__aenter__()
         try:
-            analysis_input = dict(hand)
+            analysis_input = new_review_hand(hand, user_text)
             range_only = hand.get("no_hero_hand")
 
             context = await self.session_manager.analyze_parsed_hand(
@@ -881,6 +884,11 @@ class PokerWizardBot:
                 [InlineKeyboardButton(q, callback_data=f"fq:{i}")]
                 for i, q in button_map.items()
             ]
+            if ctx.get("solution_size") and supports_single_size(ctx.get("original_hand") or hand):
+                target = "Multi" if ctx["solution_size"] == "single" else "Single"
+                key = "size-" + uuid.uuid4().hex
+                button_map[key] = f"切換到 {target} Size"
+                keyboard.append([InlineKeyboardButton(button_map[key], callback_data=f"fq:{key}")])
 
             if include_gto_link:
                 gto_url = self._build_gto_solution_url(ctx)
@@ -971,7 +979,10 @@ class PokerWizardBot:
             return
         chat_id = update.effective_chat.id
         key_or_question = data[3:]
-        ctx = self.session_manager.hand_contexts.setdefault(chat_id, {})
+        ctx = self.session_manager.hand_contexts.get(chat_id, {})
+        if key_or_question.startswith("size-") and key_or_question not in ctx.get("_followup_buttons", {}):
+            await context.bot.send_message(chat_id, "這個按鈕已過期，請在目前手牌下切換解。")
+            return
         question = (ctx.get("_followup_buttons", {}) or {}).get(
             key_or_question, key_or_question
         )
@@ -1025,7 +1036,10 @@ class PokerWizardBot:
                 # Follow-up answers can carry their own fresh FOLLOWUP: lines;
                 # strip them from the text and re-render them as buttons so a
                 # button press leads to more buttons, never raw FOLLOWUP text.
-                response, markup = self._finalize_followups(chat_id, response)
+                if key_or_question.startswith("size-"):
+                    response, markup = self._finalize_followups(chat_id, response, include_gto_link=True)
+                else:
+                    response, markup = self._finalize_followups(chat_id, response)
                 await _send_reply(partial(context.bot.send_message, chat_id), response, self.log, label, markup)
                 delivered = True
                 answered.add(key_or_question)
@@ -1225,6 +1239,7 @@ class PokerWizardBot:
             (r"^(hdm|hds):", self.handle_review_drill_button),
             (r"^fullingest:", partial(uploads.handle_fullingest_button, self)),
             (r"^drills:", self.handle_drills_button),
+            (r"^fq:size-", partial(self._handle_authenticated, handle=self.handle_followup_button)),
             (None, self.handle_followup_button),
         ]
         for pattern, handler in callbacks:

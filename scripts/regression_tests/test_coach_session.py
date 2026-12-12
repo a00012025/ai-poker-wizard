@@ -464,12 +464,14 @@ def test_openai_followup_can_chain_next_actions_into_strategy_query():
 def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch):
 
     context = _h3835_multi_decision_context()
+    context["solution_size"] = "single"
     from src import coach_mcp
     monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
 
     async def lookup(user_id, name, args):
         assert user_id == 42 and name == "query_hand_decision"
         assert args["decision_index"] == 2 and args["hand"] == "Ks8h"
+        assert args["solution_size"] == "single"
         return '{"status":"offrange"}'
 
     monkeypatch.setattr(coach_mcp, "call_tool", lookup)
@@ -490,6 +492,7 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
         return SimpleNamespace(output=[], output_text="第二次決策可混合。")
 
     manager = _narrator()
+    manager.hand_contexts = {1: {"solution_size": "multi"}}  # Use the hand being narrated even if the chat has advanced.
     manager._openai_response = respond
     asyncio.run(manager._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
     assert len(requests) >= 2
@@ -504,6 +507,17 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
     output = requests[1]["input"][-1]
     assert output["call_id"] == "second"
     assert "offrange" in output["output"]
+
+
+@pytest.mark.chat_contract
+def test_asymmetric_stack_warning_reaches_coach_and_followups():
+    context = _h3818_like_context()
+    note = "⚠ Single Size 不等籌碼近似（實際→解）CO 65→60bb"
+    context.update(solution_size="single", single_stack_note=note)
+    digest = ct.build_teaching_digest(context)
+    assert note in digest["caveats"]
+    assert all(row["ev_loss_bb"] is None and row["ev_loss_pot"] is None for row in digest["all_decisions"])
+    assert note in coach_context.compact_evidence(context, "H25")
 
 
 @pytest.mark.integration

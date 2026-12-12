@@ -87,6 +87,8 @@ def compact_evidence(ctx: dict | None, hand_id: str) -> str:
         f"hero={hero}{(' ' + combo) if combo and not ctx.get('no_hero_hand') else ''}",
         f"preflop={ctx.get('preflop_actions') or hand.get('preflop_actions') or ''}",
     ]
+    if ctx.get("single_stack_note"):
+        rows.append(ctx["single_stack_note"])
     states = ctx.get("street_states") or {}
     final = ctx.get("final_actions") or {}
     for street in ("flop", "turn", "river"):

@@ -352,3 +352,128 @@ def test_queue_payload_marks_manual_add():
     auto_line = next(l for l in lines if "累計損失 9.9bb" in l)
     assert "（手動加入）" in manual_line, "manual add must be tagged"
     assert "（手動加入）" not in auto_line, "auto leak must stay untagged"
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypatch):
+    from poker_session import PokerSession
+
+    hand = {"hero_position": "BTN", "hero_hand": "Ah7h", "effective_bb": 25,
+            "preflop_actions": "F-F-R2-F-F-C-F-F", "players_at_table": 8}
+    seen = []
+
+    def solve(parsed):
+        mode = parsed.get("solution_size", "multi")
+        seen.append((mode, parsed["preflop_actions"]))
+        return {"hand": dict(parsed, preflop_actions="F-F-R2.1-F-F-C-F-F"),
+                "solution_size": mode, "text": "GTO", "text_compact": "GTO"}
+
+    monkeypatch.setattr("analyze_hand.analyze_hand_full", solve)
+    session = object.__new__(PokerSession)
+    session._logger = logging.getLogger(__name__)
+    session.hand_contexts, session.pending_images, session.last_hand_ids = {}, {}, {}
+    session.coach_narrator_model = "test"
+    session._run_followup_chat = AsyncMock(return_value="追問")
+    session._setup_user_token = session._clear_user_token = lambda *_: None
+    session._parse_hand = AsyncMock(return_value=None)
+    session._parse_hand_from_image = AsyncMock(return_value=hand.copy())
+    session.coach_parsed_hand = AsyncMock(return_value="分析")
+    session._save_usage = AsyncMock()
+    extract = AsyncMock()
+    monkeypatch.setattr("deviation_extract.extract_deviations", extract)
+    session.db = AsyncMock()
+    session.db.save_hand_returning_id.return_value = "H25"
+
+    async def review():
+        await session.send_image_message(1, b"image", user_text="用 single size 分析", refresh_token="test")
+        await asyncio.sleep(0)
+        extract.assert_not_awaited()
+        await session.send_message(1, "改回 multi size", refresh_token="test")
+        await session.send_message(1, "這手換成 single size 看看", refresh_token="test")
+        assert session.hand_contexts[1]["hand_id"] == "H25"
+        assert session.hand_contexts[1]["solution_size"] == "single"
+        session.db.save_hand_returning_id.assert_awaited_once()
+        session.db.save_snapshot.assert_awaited_once()
+        session.db.update_snapshot_coaching.assert_awaited_once()
+        session._parse_hand_from_image.assert_awaited_once()
+        session._parse_hand.return_value = hand.copy()
+        session._reparse_if_rules_invalid = AsyncMock(return_value=hand.copy())
+        await session.send_message(1, "25bb LJ open 2 BTN Ah7h call", refresh_token="test")
+        session._parse_hand.assert_awaited_once()
+
+    asyncio.run(review())
+    assert seen == [(mode, hand["preflop_actions"]) for mode in ("single", "multi", "single", "multi")]
+
+
+@pytest.mark.telegram
+@pytest.mark.chat_contract
+def test_solution_button_belongs_to_one_analysis():
+    hand = {"hero_position": "BTN", "hero_hand": "Ah7h", "players_at_table": 8}
+    ctx = {"hand": hand, "original_hand": hand, "solution_size": "multi"}
+    bot = _followup_bot_stub({42: ctx})
+    bot.log = logging.getLogger(__name__)
+    bot._get_user_refresh_token = AsyncMock(return_value="token")
+    keyboard = bot._build_followup_markup(42).inline_keyboard
+    button = next(b for row in keyboard for b in row if "Single Size" in b.text)
+    update = SimpleNamespace(callback_query=AsyncMock(data=button.callback_data),
+                             effective_chat=SimpleNamespace(id=42), effective_user=SimpleNamespace(id=7))
+    context = SimpleNamespace(bot=AsyncMock())
+    asyncio.run(bot.handle_followup_button(update, context))
+    send = bot.session_manager.send_message
+    assert "Single Size" in send.await_args.args[1]
+    bot.session_manager.hand_contexts[42] = {"hand": hand, "solution_size": "multi"}
+    asyncio.run(bot.handle_followup_button(update, context))
+    send.assert_awaited_once()
+
+
+@pytest.mark.parametrize("request_text, expected", [
+    ("25bb LJ open 2 BTN call，用 Single Size 解", "single"),
+    ("用 single 分析這手", "single"),
+    ("改回 multi size", "multi"),
+    ("這手換成單一尺寸", "single"),
+    ("single raised pot 怎麼打？", None),
+    ("single size 和 multi size 的差別？", None),
+])
+def test_requested_solution_size(request_text, expected):
+    from src.hand_parsing import requested_solution_size
+
+    assert requested_solution_size(request_text) == expected
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("source,request_text,expected", [
+    ("text", "25bb BTN has 25bb BB has 50bb", "single"),
+    ("text", "25bb BTN has 25bb BB has 50bb 用 Multi Size", "multi"),
+    ("image", "", "multi"),
+])
+def test_only_free_text_selects_single_automatically(source, request_text, expected):
+    from poker_session import PokerSession
+
+    session = object.__new__(PokerSession)
+    session._logger = logging.getLogger(__name__)
+    session.hand_contexts = {}
+    session.db = None
+    session._save_usage = session._save_snapshot = session.extract_deviations = AsyncMock()
+    hand = {"hero_position": "BTN", "hero_hand": "Ah7h", "effective_bb": 25,
+            "preflop_actions": "F-F-F-F-F-R2-F-C", "players_at_table": 8,
+            "player_stacks": [None, None, None, None, None, 25, None, 50]}
+    session._parse_hand = session._parse_hand_from_image = AsyncMock(return_value=hand)
+    session._reparse_if_rules_invalid = AsyncMock(return_value=hand)
+    session.analyze_parsed_hand = AsyncMock(return_value={"hand": hand})
+    session.coach_parsed_hand = AsyncMock(return_value="分析")
+    if source == "text":
+        asyncio.run(session.send_message(1, request_text, refresh_token="test"))
+    else:
+        asyncio.run(session.send_image_message(1, b"image", user_text=request_text, refresh_token="test"))
+    assert session.analyze_parsed_hand.await_args.args[1].get("solution_size", "multi") == expected
+
+
+@pytest.mark.telegram
+def test_unbound_size_button_has_callback_message_for_token_gate():
+    bot = _followup_bot_stub({})
+    message = AsyncMock()
+    update = SimpleNamespace(message=None, callback_query=SimpleNamespace(message=message))
+    asyncio.run(bot._send_token_gate(update))
+    assert "/pair" in message.reply_text.await_args.args[0]

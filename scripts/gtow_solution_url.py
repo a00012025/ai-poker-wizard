@@ -34,6 +34,8 @@ import json
 import logging
 from urllib.parse import quote, urlencode
 
+from solver_tree_policy import SINGLE_SIZE_GAMETYPE
+
 _log = logging.getLogger(__name__)
 
 _BASE_URL = "https://app.gtowizard.com/solutions"
@@ -602,60 +604,25 @@ def _deeplink_hand(context: dict) -> dict:
     return hand
 
 
-def _resolved_from_spot(spot: dict) -> dict | None:
-    """Resolver-shaped dict from a hero_spot's already-snapped params.
-
-    ``analyze_hand_full`` snaps every action to its GTOW code while walking the
-    hand and stores the exact line it queried the solver with in
-    ``spot['params']`` — a node the API demonstrably returned data for.
-    Reusing it makes the deep-link exact and API-free, instead of re-snapping
-    via ``next_actions`` (which needs a live token; on failure that path falls
-    back to raw ``'B'``/``'X'`` tokens GTOW can't parse, yielding a "something
-    went wrong" page — H3639).
-
-    Returns None if the spot has no usable params (e.g. a context rehydrated
-    from the DB without them), so the caller can fall back to the resolver.
-    """
-    p = spot.get("params") or {}
-    preflop = p.get("preflop_actions") or ""
-    depth = p.get("depth")
-    if not preflop or depth is None:
+def _url_from_spot(hand: dict, street: str, params: dict, *, single: bool) -> str | None:
+    """Reuse the exact solver line for Study without re-snapping its actions (H3639)."""
+    if single and (params.get("gametype") != SINGLE_SIZE_GAMETYPE or not params.get("stacks")):
         return None
-
-    flop = p.get("flop_actions") or ""
-    turn = p.get("turn_actions") or ""
-    river = p.get("river_actions") or ""
-
-    def _count(s: str) -> int:
-        return len([t for t in s.split("-") if t]) if s else 0
-
-    return {
-        "preflop_actions": preflop,
-        "flop_actions": flop,
-        "turn_actions": turn,
-        "river_actions": river,
-        "history_spot": _count(preflop) + _count(flop) + _count(turn) + _count(river),
-        "depth": depth,
-        "gametype": p.get("gametype") or "MTTGeneral",
-        "stacks": p.get("stacks") or "",
-    }
-
-
-def _url_from_spot(context: dict, spot: dict) -> str | None:
-    """Build a /solutions URL straight from a hero_spot's resolved params.
-
-    The board is re-derived canonically (flop rank-descending) from the hand so
-    the ordering matches GTOW, but the action codes come verbatim from the spot
-    — no API call. Returns None if the spot lacks params.
-    """
-    resolved = _resolved_from_spot(spot)
-    if resolved is None:
+    if params.get("depth") is None:
         return None
     try:
-        board = canonical_board_through_street(_deeplink_hand(context), spot.get("street", ""))
-        return build_solution_url(resolved, board)
+        if single and street == "preflop" and params.get("preflop_actions") == "":
+            return _root_solution_url(params["depth"], params["gametype"], params["stacks"])
+        if not params.get("preflop_actions"):
+            return None
+        history = sum(
+            1 for stage in _STREET_ORDER
+            for action in (params.get(f"{stage}_actions") or "").split("-") if action
+        )
+        board = canonical_board_through_street(hand, street)
+        return build_solution_url({**params, "history_spot": history}, board)
     except Exception as e:  # noqa: BLE001 — fall back to the resolver path
-        _log.debug("spot-params URL build failed at %s: %s", spot.get("street"), e)
+        _log.debug("spot-params URL build failed at %s: %s", street, e)
         return None
 
 
@@ -695,10 +662,13 @@ def build_last_node_url(context: dict, *, _resolver=None) -> str | None:
     # decisions and solution-bearing spots are both derived by filtering
     # solution-bearing spots in play order, so they align 1:1.
     spots = _solution_bearing_spots(context)
+    single = context.get("solution_size") == "single"
     for spot in reversed(spots):
-        url = _url_from_spot(context, spot)
+        url = _url_from_spot(hand, spot.get("street"), spot.get("params") or {}, single=single)
         if url:
             return url
+    if single:
+        return None  # The legacy action resolver would replay this hand on Multi.
 
     # Fallback: re-resolve via the next_actions API (needs a live token).
     for street, action_index in reversed(decisions):
@@ -719,8 +689,8 @@ def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
 
     A no-EV action can still have a valid decision node: the solver knows the
     situation but cannot price the action Hero took.  Include that node for
-    review while keeping it excluded from EV statistics. Other excluded rows
-    have no established solution and are skipped. Candidates are tried
+    review while keeping it excluded from EV statistics. A graded Single
+    approximation likewise has an exact Study node. Candidates are tried
     latest-first; an off-tree final node falls back to an earlier node.
     """
     if not hand or not hand.get("hero_hand"):
@@ -756,7 +726,10 @@ def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
                 flags = json.loads(flags)
             except ValueError:
                 return False
-        return "no_ev" in flags
+        return "no_ev" in flags or (
+            hand.get("solution_size") == "single" and "single_stack_approximation" in flags
+            and decision.get("ev_loss_bb") is not None and bool(decision.get("solver_params"))
+        )
 
     candidates = sorted(
         (d for d in decisions or [] if reviewable(d)),
@@ -770,6 +743,11 @@ def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
             continue
         action_index = int(decision.get("decision_idx") or 0)
         node_hand = hand if street == "preflop" else postflop_hand
+        if hand.get("solution_size") == "single":
+            url = _url_from_spot(node_hand, street, decision.get("solver_params") or {}, single=True)
+            if url:
+                return url
+            continue
         try:
             resolved = resolver(node_hand, street, action_index)
             if not resolved.get("preflop_actions"):
@@ -809,13 +787,16 @@ def build_node_url_for_street(context: dict, street: str,
 
     # Prefer the already-resolved codes on hero's first solution-bearing spot
     # for this street (exact + API-free).
+    single = context.get("solution_size") == "single"
     for spot in _solution_bearing_spots(context):
         if spot.get("street") != street:
             continue
-        url = _url_from_spot(context, spot)
+        url = _url_from_spot(hand, street, spot.get("params") or {}, single=single)
         if url:
             return url
         break  # spot lacked params — fall through to the resolver below
+    if single:
+        return None
 
     # Fallback: re-resolve via the next_actions API (needs a live token).
     for s, action_index in enumerate_hero_decisions(context):

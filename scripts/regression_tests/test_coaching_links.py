@@ -430,3 +430,54 @@ def test_persisted_icm_fold_review_matches_before_hero_decision(monkeypatch):
             'player_stacks': [None, None, 16, None, None, None, None, 80],
             'preflop_actions': 'F-F-F-F-F-F-F-F',
         }, 'preflop', 0)
+
+
+def test_single_study_button_uses_exact_root_or_omits_incomplete_link():
+    stacks = "-".join(["25.125"] * 8)
+    params = {"gametype": "MTTGeneral_8m", "depth": 25.125, "stacks": stacks,
+              "preflop_actions": ""}
+    context = {"solution_size": "single", "gametype": "MTTGeneral_8m",
+               "hero_spots": [{"street": "preflop", "params": params}],
+               "solutions": [{"action_solutions": []}]}
+    resolver = lambda *_: _H3476_RESOLVED
+    url = build_last_node_url(context, _resolver=resolver)
+    qs = parse_qs(urlparse(url).query)
+    assert qs["gametype"] == ["MTTGeneral_8m"]
+    assert qs["stacks"] == [stacks]
+    assert qs["history_spot"] == ["0"]
+
+    params.pop("stacks")
+    params["preflop_actions"] = "F-F"
+    assert build_last_node_url(context, _resolver=resolver) is None
+    assert _gsu.build_node_url_for_street(context, "preflop", _resolver=resolver) is None
+
+
+def test_single_live_study_button_preserves_graded_turn_node():
+    hand = {"solution_size": "single", "hero_hand": "AsKs",
+            "streets": [{"board": "Qc7s5s"}, {"card": "7d"}]}
+    params = {"gametype": "MTTGeneral_8m", "depth": 25.125, "stacks": "-".join(["25.125"] * 8),
+              "preflop_actions": "F-F-R2-F-F-C-F-F", "flop_actions": "X-X", "turn_actions": "R1.6"}
+    url = _gsu.build_last_hero_hand_url(hand, [{"street": "turn", "solver_params": params}],
+                                           _resolver=lambda *_: _H3476_RESOLVED)
+    qs = parse_qs(urlparse(url).query)
+    assert qs["gametype"] == ["MTTGeneral_8m"]
+    assert qs["stacks"] == [params["stacks"]]
+    assert qs["board"] == ["Qc7s5s7d"]
+    assert qs["turn_actions"] == ["R1.6"]
+    assert qs["history_spot"] == ["11"]
+
+
+def test_single_unequal_stack_approximation_remains_reviewable_but_excluded():
+    hand = {"solution_size": "single", "hero_hand": "AKo", "hero_position": "CO"}
+    stacks = "48.125-16.125-18.125-28.125-63.125-71.125-33.125-83.125"
+    params = {"gametype": "MTTGeneral_8m", "depth": 48.125, "stacks": stacks,
+              "preflop_actions": "F-RAI-C-F"}
+    decision = {"street": "preflop", "solver_params": params, "ev_loss_bb": 0,
+                "excluded": True, "approx_flags": ["single_stack_approximation"]}
+    url = _gsu.build_last_hero_hand_url(hand, [decision])
+    qs = parse_qs(urlparse(url).query)
+    assert qs["depth"] == ["48.125"]
+    assert qs["stacks"] == [stacks]
+    assert qs["preflop_actions"] == ["F-RAI-C-F"]
+    assert decision["excluded"]
+    assert _gsu.build_last_hero_hand_url(hand, [{**decision, "ev_loss_bb": None}]) is None

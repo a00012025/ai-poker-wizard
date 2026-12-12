@@ -14,6 +14,7 @@ import re
 import sys
 import time
 import uuid
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List
@@ -54,8 +55,9 @@ from coach_prompts import (
 from card_display import cards_to_emoji
 from coach_evidence import normalize_emoji_cards
 from src.initial_coaching import verified_answer
-from coach_runtime import ChatWorkflow, WorkflowDeps
+from coach_runtime import ChatWorkflow, WorkflowDeps, hand_tool_args
 from coach_tools import coach_tool_specs
+from solver_tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
 from src import coach_context, coach_mcp, coach_data_tools, hand_parsing, icm_range, image_hand_rules, solver_queries
 from src.openai_parse_provider import OpenAIParseProvider, is_retryable_provider_error
 
@@ -214,7 +216,7 @@ class PokerSession:
         hand_json = last["hand"]
         hand_id = last.get("hand_id")
         try:
-            await self.analyze_parsed_hand(
+            context = await self.analyze_parsed_hand(
                 chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
             )
         except Exception as e:
@@ -224,7 +226,7 @@ class PokerSession:
             )
             return False
         if hand_id:
-            self.last_hand_ids[chat_id] = hand_id
+            context["hand_id"] = self.last_hand_ids[chat_id] = hand_id
         self._logger.info(
             f"[chat={chat_id}] Rehydrated hand context from DB "
             f"({hand_id}) after missing in-memory state"
@@ -246,7 +248,9 @@ class PokerSession:
             try:
                 from analyze_hand import analyze_hand_full
 
-                context = analyze_hand_full(hand)
+                # Keep the physical seats and played sizes for a later tree switch.
+                context = analyze_hand_full(deepcopy(hand))
+                context["original_hand"] = hand
                 try:
                     from gto_api import get_spot_solution
 
@@ -278,7 +282,7 @@ class PokerSession:
         usage_acc: dict | None = None,
         disable_tools: bool = False,
     ) -> str:
-        return await self._evidence_workflow().coach_hand(
+        answer = await self._evidence_workflow().coach_hand(
             chat_id,
             context,
             hand_description=hand_description,
@@ -290,6 +294,13 @@ class PokerSession:
             usage_acc=usage_acc,
             disable_tools=disable_tools,
         )
+        hand = context.get("original_hand") or context.get("hand") or {}
+        if answer and context.get("solution_size") and supports_single_size(hand):
+            note = context.get("single_stack_note")
+            if note and note not in answer:
+                answer = f"{note}\n\n{answer}"
+            return f"{context['solution_size'].title()} Size\n\n{answer}"
+        return answer
 
     async def _save_snapshot(
         self,
@@ -488,6 +499,8 @@ class PokerSession:
     ):
         """Fire-and-forget deviation capture — delegates to
         scripts/deviation_extract.extract_deviations (god-file split)."""
+        if context.get("solution_size") == "single":
+            return
         from deviation_extract import extract_deviations
 
         await extract_deviations(
@@ -533,6 +546,7 @@ class PokerSession:
         t0 = time.time()
         self._logger.info(f"[chat={chat_id}] User: {user_text[:300]}")
         usage_acc = {}
+        solution_size = hand_parsing.requested_solution_size(user_text)
 
         async def _status(msg: str):
             if on_status:
@@ -543,6 +557,8 @@ class PokerSession:
         async def _answer_followup() -> str:
             if chat_id not in self.hand_contexts:
                 await self._ensure_hand_context(chat_id, user_id, refresh_token)
+            if solution_size:
+                return await _replay(solution_size)
             await _status("查詢中...")
             result = await self._run_followup_chat(
                 chat_id,
@@ -557,31 +573,48 @@ class PokerSession:
             await self._save_usage(chat_id, "follow_up", self.coach_narrator_model, usage_acc, t0)
             return result
 
+        async def _replay(mode: str) -> str:
+            """Re-solve the original hand without replacing its stored grade or snapshot."""
+            ctx = self.hand_contexts.get(chat_id)
+            if not ctx:
+                return "請先傳送一手要分析的手牌。"
+            if not refresh_token:
+                return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
+            hand = dict(ctx.get("original_hand") or ctx["hand"])
+            if mode == "icm":
+                await _status("切換到 ICM 決賽桌模式，重新查詢 GTO 策略...")
+                hand.update(tournament_type="icm", phase="FT", solution_size="multi")
+                instruction = "切換到 ICM 決賽桌模式重新分析，並與之前的 Chip EV 分析比較。"
+            else:
+                await _status(f"重新查詢 {mode.title()} Size...")
+                hand["solution_size"] = mode
+                instruction = f"請只依本次 {mode.title()} Size 的求解結果重新分析這手。"
+            context = await self.analyze_parsed_hand(
+                chat_id, hand, user_id=user_id, refresh_token=refresh_token,
+            )
+            if hand_id := ctx.get("hand_id"):
+                context["hand_id"] = hand_id
+            if stop := self._hard_validation_stop_message(context):
+                self.hand_contexts[chat_id] = ctx
+                return stop
+            if send_gto_callback and not context.get("no_hero_hand"):
+                await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, t0)
+            result = await self.coach_parsed_hand(
+                chat_id, context, hand_description=self._image_description(hand), user_text=user_text,
+                source_instruction=instruction, on_status=on_status, user_id=user_id,
+                refresh_token=refresh_token, usage_acc=usage_acc,
+            )
+            await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
+            return result
+
         try:
-            if force_followup:
+            if force_followup or (solution_size and not hand_parsing.text_looks_like_hand(user_text)):
                 return await _answer_followup()
 
             ctx = self.hand_contexts.get(chat_id)
             switches = ("決賽桌分析", "ft分析", "用icm", "切換決賽桌", "final table分析")
             if ctx and not ctx.get("is_icm") and any(kw in user_text.lower() for kw in switches):
-                if not refresh_token:
-                    return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
-                await _status("切換到 ICM 決賽桌模式，重新查詢 GTO 策略...")
-                hand = dict(ctx["hand"], tournament_type="icm", phase="FT")
-                context = await self.analyze_parsed_hand(
-                    chat_id, hand, user_id=user_id, refresh_token=refresh_token
-                )
-                result = await self.coach_parsed_hand(
-                    chat_id, context, hand_description=user_text, user_text=user_text,
-                    source_instruction=(
-                        "用戶要求切換到 ICM 決賽桌模式重新分析；請分析 Hero "
-                        "在 ICM 下的最佳策略，並與之前的 Chip EV 分析比較。"
-                    ),
-                    on_status=on_status, user_id=user_id, refresh_token=refresh_token,
-                    usage_acc=usage_acc,
-                )
-                await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
-                return result
+                return await _replay("icm")
 
             # Restore context before the parser can misclassify a follow-up after restart.
             if chat_id not in self.hand_contexts and not hand_parsing.text_looks_like_hand(user_text):
@@ -606,6 +639,8 @@ class PokerSession:
                 usage_acc=usage_acc, started_at=t0,
             )
 
+        except UnsupportedSolutionSize as exc:
+            return str(exc)
         except asyncio.TimeoutError:
             self._logger.error(f"[chat={chat_id}] Model API timeout")
             await self._save_usage(chat_id, "error", "openai", usage_acc, t0)
@@ -682,6 +717,11 @@ class PokerSession:
     ) -> str:
         """Persist a parsed hand, then publish only validated solver and coaching results."""
         image = image_bytes is not None
+        hand = hand_parsing.new_review_hand(hand, user_text, auto=not image)
+        try:
+            validate_solution_size(hand, hand.get("solution_size", "multi"))
+        except UnsupportedSolutionSize as exc:
+            return str(exc)
         source = "image" if image else "text"
         user_input = user_text or ("[screenshot]" if image else "")
         possible_ft = hand.pop("possible_ft", False) if image else False
@@ -883,8 +923,7 @@ class PokerSession:
                     )
                 if not hand.get("preflop_actions"):
                     return None
-                from live_shorthand import _extract_live_icm_metadata
-                hand.update(_extract_live_icm_metadata(user_text, hand))
+                hand_parsing.restore_text_stacks(hand, user_text)
                 hand_parsing.fix_folded_players_guarded(hand, chat_id, self._logger)
                 return hand
         except (json.JSONDecodeError, AttributeError) as e:
@@ -1211,6 +1250,7 @@ class PokerSession:
     async def _call_openai_narrator(
         self, prompt: str, system: str, usage_acc: dict | None = None,
         *, user_id: int | None = None, evidence: list[str] | None = None,
+        hand_context: dict | None = None,
     ) -> str:
         """Let the coach choose additional MCP evidence within this user's session."""
         tools = await coach_mcp.coach_tools(user_id) if user_id else []
@@ -1241,6 +1281,7 @@ class PokerSession:
                     except ValueError:
                         args = None
                     if isinstance(args, dict):
+                        args = hand_tool_args(call.name, args, hand_context)
                         result = await coach_mcp.call_tool(user_id, call.name, args)
                         if evidence is not None:
                             evidence.append(result)
@@ -1273,7 +1314,9 @@ class PokerSession:
         checkpoint = self.history_checkpoint(chat_id)
 
         async def generate(prompt: str, evidence: list[str]) -> str:
-            tools = {"user_id": user_id, "evidence": evidence} if user_id and not disable_tools else {}
+            tools = {}
+            if user_id and not disable_tools:
+                tools = {"user_id": user_id, "evidence": evidence, "hand_context": context}
             try:
                 return await self._call_openai_narrator(prompt, narrator_system, usage_acc, **tools)
             finally:

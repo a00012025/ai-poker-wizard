@@ -7,6 +7,9 @@ import re
 from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from solver_tree_policy import (
+    CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, resolve_mtt_tree,
+)
 
 _USER_ID = re.compile(r"[1-9][0-9]{0,18}")
 _LINE = r"^[A-Za-z0-9.%+_-]{0,256}$"
@@ -17,6 +20,10 @@ class SpotQuery(BaseModel):
     """A poker solver node. Use first_in_position for an unopened preflop spot."""
 
     model_config = ConfigDict(extra="forbid")
+    solution_size: Literal["multi", "single"] = Field(
+        default="multi",
+        description="MTT chip-EV sizing for this hand. Use single only on request. Replay from preflop when switching, since action codes differ.",
+    )
     gametype: str = Field(
         default="MTTGeneral", pattern=r"^[A-Za-z0-9_]{1,64}$",
         description="Solver configuration. The default is an 8-handed tournament chip-EV tree with BB ante; it does not model ICM. Eligible tournament nodes automatically use the depth-appropriate solution family.",
@@ -27,7 +34,7 @@ class SpotQuery(BaseModel):
     )
     solver_depth: float | None = Field(
         default=None, gt=0, le=10000, allow_inf_nan=False,
-        description="Exact provider depth returned by resolve_icm_spot. Set together with its gametype and stacks to preserve the selected unequal-stack ICM configuration; otherwise leave unset for nearest-depth matching.",
+        description="Exact solver depth from a returned spot or resolve_icm_spot. Keep its gametype and ordered stacks together for unequal-stack single size or ICM. Otherwise leave unset for nearest-depth matching.",
     )
     icm_requested_percent: float | None = Field(
         default=None, gt=0, le=100, allow_inf_nan=False,
@@ -54,12 +61,14 @@ class SpotQuery(BaseModel):
 
     @model_validator(mode="after")
     def valid_board_and_lines(self):
+        if self.gametype == SINGLE_SIZE_GAMETYPE and "solution_size" not in self.model_fields_set:
+            self.solution_size = "single"
         if ("_ICM" in self.gametype
                 and not re.search(r"(?:FT|T2|T3)$", self.gametype)
                 and self.icm_requested_percent is None):
             raise ValueError("icm_requested_percent is required for non-final-table ICM nodes; call resolve_icm_spot first")
         if self.first_in_position is not None:
-            if self.gametype not in {"MTTGeneral", "MTTMRonlyGeneral"} or self.preflop_actions or self.board:
+            if self.gametype not in CHIPEV_TREES or self.preflop_actions or self.board:
                 raise ValueError("first_in_position requires a tournament chip-EV preflop node with no action history or board")
         cards = re.findall(r"[2-9TJQKA][cdhs]", self.board)
         count = len(cards)
@@ -70,17 +79,47 @@ class SpotQuery(BaseModel):
             raise ValueError("action prefix extends beyond the board")
         return self
 
-    def navigation_spot(self) -> dict:
+    def navigation_spot(self, params: dict | None = None) -> dict:
         """Report the destination tree after padding seats or advancing a branch."""
         spot = self.model_dump()
-        if self.gametype in {"MTTGeneral", "MTTMRonlyGeneral"}:
-            params, _ = self.provider_params()
+        if self.gametype in CHIPEV_TREES:
+            if params is None:
+                params, _ = self.provider_params()
             spot["gametype"] = params["gametype"]
+            if self.solution_size == "single":
+                spot.update(stacks=params["stacks"], solver_depth=params["depth"])
         return spot
 
     def provider_params(self) -> tuple[dict, float]:
         from gto_api import nearest_cash_depth, nearest_depth
         from solver_tree_policy import select_mtt_analysis_gametype
+
+        params = self.model_dump(exclude={"effective_bb", "solver_depth", "first_in_position",
+                                          "icm_requested_percent", "solution_size"})
+        if self.first_in_position is not None:
+            params["preflop_actions"] = "-".join("F" for _ in range(_FIRST_IN_POSITIONS.index(self.first_in_position)))
+        if self.solution_size == "single":
+            if self.icm_requested_percent is not None:
+                raise UnsupportedSolutionSize("Single size is unavailable for ICM.")
+            bb = self.solver_depth - 0.125 if self.solver_depth else self.effective_bb
+            tree = resolve_mtt_tree(self.gametype, bb, "single")
+            if self.stacks and self.solver_depth is not None:
+                # An unequal-stack tree's depth can lie outside the symmetric grid.
+                stacks = self.stacks.split("-")
+                if len(stacks) != 8 or not all(
+                    re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", stack) and float(stack) > 0
+                    for stack in stacks
+                ):
+                    raise UnsupportedSolutionSize("Expected eight positive ordered stacks.")
+                params.update(gametype=tree.gametype, depth=self.solver_depth)
+                return params, bb
+            if ((self.stacks and self.stacks != tree.stacks)
+                    or (self.solver_depth and self.solver_depth != tree.depth)):
+                raise UnsupportedSolutionSize("Copy solver_depth and stacks together from the resolved spot.")
+            params.update(gametype=tree.gametype, stacks=tree.stacks, depth=tree.depth)
+            return params, tree.depth - 0.125
+        if self.gametype == SINGLE_SIZE_GAMETYPE:
+            raise UnsupportedSolutionSize("Replay the hand from preflop to switch to multi.")
 
         if "_ICM" in self.gametype and self.icm_requested_percent is not None:
             from icm_modes import find_gametype
@@ -99,10 +138,6 @@ class SpotQuery(BaseModel):
         depth = (self.solver_depth if self.solver_depth is not None else
                  nearest_cash_depth(self.effective_bb) if is_cash else
                  nearest_depth(self.effective_bb))
-        params = self.model_dump(exclude={"effective_bb", "solver_depth", "first_in_position",
-                                          "icm_requested_percent"})
-        if self.first_in_position is not None:
-            params["preflop_actions"] = "-".join("F" for _ in range(_FIRST_IN_POSITIONS.index(self.first_in_position)))
         params["gametype"] = select_mtt_analysis_gametype(
             self.gametype,
             depth - 0.125 if not is_cash else depth,
@@ -158,15 +193,20 @@ class LiveGTOW:
             return {"status": "invalid_identity"}
         try:
             params, resolved_depth_bb = spot.provider_params()
+        except UnsupportedSolutionSize as exc:
+            return {"status": "unsupported_solution", "reason": str(exc)}
         except ValueError as exc:
             return {"status": "invalid_icm_stage", "reason": str(exc)}
-        resolved_spot = spot.model_copy(update={"gametype": params["gametype"]}).model_dump()
+        resolved_spot = spot.navigation_spot(params)
         try:
             data = self.fetch(user_id, endpoint, params)
         except ProviderAccessDenied:
             return {"status": "access_denied", "spot": resolved_spot}
         if data is None:
             return {"status": "no_solution", "spot": resolved_spot,
+                    "resolved_depth_bb": resolved_depth_bb}
+        if spot.solution_size == "single" and data.get("warning") == "ZERO_RANGE":
+            return {"status": "no_solution", "reason": "ZERO_RANGE", "spot": resolved_spot,
                     "resolved_depth_bb": resolved_depth_bb}
         return {"status": "ok", "data": data, "spot": resolved_spot,
                 "resolved_depth_bb": resolved_depth_bb,

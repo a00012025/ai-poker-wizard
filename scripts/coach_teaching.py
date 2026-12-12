@@ -200,12 +200,18 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
     all_decisions = [row for row, _, _ in nodes]
     if not all_decisions:
         return None
+    if context.get("single_stack_note"):
+        for row in all_decisions:
+            row["ev_loss_bb"] = row["ev_loss_pot"] = None
     selected = _teaching_focus(all_decisions)
     if response_loader:
         for row in selected:
             spot, solution = next((spot, sol) for node, spot, sol in nodes if node is row)
             responses.enrich_action_job(row, spot, solution, response_loader)
     _label_all_decisions(all_decisions)
+    if context.get("single_stack_note"):
+        for row in all_decisions:
+            row["coverage_verdict"] = "不等籌碼近似，僅參考解中策略"
 
     hand = context.get("hand") or {}
     observed_streets = [
@@ -216,9 +222,7 @@ def build_teaching_digest(context: dict, *, response_loader=None) -> dict | None
         name for name in observed_streets
         if not any(row["street"] == name for row in all_decisions)
     ]
-    caveats = []
-    if context.get("multiway_note"):
-        caveats.append(context["multiway_note"])
+    caveats = [context[key] for key in ("single_stack_note", "multiway_note") if context.get(key)]
     if missing_streets:
         caveats.append("、".join(name.capitalize() for name in missing_streets) + " 未評分：缺少可用的精確手牌 solver 對照")
     validation_warning = (context.get("validation") or {}).get("user_warning")

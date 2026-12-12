@@ -529,29 +529,42 @@ def _action_code_from_tokens(toks: list[str], start: int, default_stack: str | N
     return None
 
 
-def _named_stacks_from_tokens(toks: list[str]) -> dict[str, str]:
-    """Return explicit seat stacks from a preflop shorthand line."""
+def _named_stacks_from_tokens(toks: list[str], hero_pos: str) -> dict[str, str]:
+    """Only bind a stack or sized shove to its own seat, never the next actor."""
     stacks: dict[str, str] = {}
     for i, tok in enumerate(toks):
-        pos = _norm_pos(tok)
-        if not pos:
+        pos = hero_pos if _clean_word(tok) == "hero" else _norm_pos(tok)
+        if not pos or i + 1 >= len(toks):
             continue
-        candidates = []
-        if i + 1 < len(toks):
-            candidates.append(toks[i + 1])
-        if i + 2 < len(toks) and _clean_word(toks[i + 1]) in {
-                "has", "stack", "eff", "effective", "有"}:
-            candidates.insert(0, toks[i + 2])
-        if i > 0:
-            candidates.append(toks[i - 1])
-        stack = next(
-            (_bb_number_with_unit(candidate) for candidate in candidates
-             if _bb_number_with_unit(candidate) is not None),
-            None,
-        )
+        word = _clean_word(toks[i + 1])
+        if word in {"all", "all-in", "allin", "ai", "jam", "shove"}:
+            stack = _allin_size_from_tokens(toks, i + 2)
+        elif word in {"has", "stack", "eff", "effective", "有"} and i + 2 < len(toks):
+            stack = _bb_number_with_unit(toks[i + 2])
+        else:
+            stack = _bb_number_with_unit(toks[i + 1])
+            if stack is None and i == 1:
+                stack = _bb_number_with_unit(toks[0])
         if stack is not None:
             stacks[pos] = stack
     return stacks
+
+
+def extract_chip_ev_stacks(text: str, hand: dict) -> dict:
+    """Preserve sparse physical seat stacks for ChipEV solver selection."""
+    lines = _hand_lines(text)
+    if not lines or hand.get("tournament_type") == "icm" or hand.get("game_format") == "cash":
+        return {}
+    known = hand.get("player_stacks") or []
+    order = POSITION_ORDERS.get(int(hand.get("players_at_table") or hand.get("num_players") or len(known) or 8))
+    if not order:
+        return {}
+    named = _named_stacks_from_tokens(lines[0].split(), hand.get("hero_position") or "")
+    stacks = list(known) if len(known) == len(order) else [None] * len(order)
+    for pos, stack in named.items():
+        if pos in order:
+            stacks[order.index(pos)] = float(stack)
+    return {"player_stacks": stacks} if named else {}
 
 
 def _live_preflop_events(toks: list[str], hero_pos: str,
@@ -562,7 +575,7 @@ def _live_preflop_events(toks: list[str], hero_pos: str,
     # action phrase (LJ r6), then records hero's continuation shove.
     toks = ["hero" if _clean_word(tok) == "hefo" else tok for tok in toks]
     events: list[tuple[str, str]] = []
-    named_stacks = _named_stacks_from_tokens(toks)
+    named_stacks = _named_stacks_from_tokens(toks, hero_pos)
     i = 0
     while i < len(toks):
         pos = None
@@ -716,6 +729,7 @@ def parse_simple_preflop_block(block: str) -> dict | None:
         "preflop_actions": preflop,
     }
     hand.update(_extract_live_icm_metadata(block, hand))
+    hand.update(extract_chip_ev_stacks(block, hand))
     return hand
 
 

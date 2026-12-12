@@ -143,3 +143,65 @@ def test_coach_standalone_blind_queries_use_solver_seats(monkeypatch):
             assert calls[-1]["preflop_actions"] == expected
             assert {p["gametype"] for p in calls} == {game}
             calls.clear()
+
+
+@pytest.mark.parametrize("query", [solver_queries.query_gto, solver_queries.query_next_actions])
+def test_single_depth_followup_rebuilds_stacks_and_pads_seats(monkeypatch, query):
+    import gto_api
+
+    context = _context("MTTGeneral_8m", 25.125)
+    context.update(solution_size="single", stacks="-".join(["25.125"] * 8))
+    seen = []
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **p: seen.append(p))
+    monkeypatch.setattr(gto_api, "get_next_actions", lambda **p: (
+        seen.append(p) or {"next_actions": {"available_actions": []}}
+    ))
+    query(context, {"street": "preflop", "effective_bb": 30, "num_players": 6,
+                    "preflop_actions_override": "R2-F-F"})
+    assert seen[-1]["preflop_actions"] == "F-F-R2-F-F"
+    assert {(p["gametype"], p["depth"], p["stacks"]) for p in seen} == {
+        ("MTTGeneral_8m", 30.125, "-".join(["30.125"] * 8))
+    }
+
+
+@pytest.mark.parametrize("cached_params", [
+    {"gametype": "MTTMRonlyGeneral"},
+    {"gametype": "MTTGeneral_8m", "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"},
+])
+def test_single_followup_rejects_chart_from_different_tree(monkeypatch, cached_params):
+    import gto_api
+
+    context = _context("MTTGeneral_8m", 25.125, "F-F-R2-F-F-C-F-F")
+    context.update(solution_size="single", stacks="-".join(["25.125"] * 8),
+                   street_states={"flop": {"board": "Qc7s5s", "flop_actions": "X"}},
+                   hero_spots=[{"street": "flop", "params": cached_params}],
+                   solutions=[{"size": "multi"}])
+    charts = []
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **p: {"size": p["gametype"]})
+    monkeypatch.setattr(solver_queries, "format_solution", lambda sol, *a, **kw: sol["size"])
+    solver_queries.query_gto(context, {"street": "flop", "position": "BTN"},
+                             queue_chart=lambda sol, pos: charts.append((sol["size"], pos)))
+    assert charts == [("MTTGeneral_8m", "BTN")]
+
+
+@pytest.mark.parametrize("query", [solver_queries.query_gto, solver_queries.query_next_actions])
+def test_single_unequal_stacks_followup_keeps_exact_node_and_rejects_depth_change(monkeypatch, query):
+    import gto_api
+
+    stacks = "48.125-16.125-18.125-28.125-63.125-71.125-33.125-83.125"
+    ctx = _context("MTTGeneral_8m", 48.125, "F-RAI-C-F")
+    ctx.update(solution_size="single", stacks=stacks, hand={"effective_bb": 13})
+    seen = []
+    monkeypatch.setattr(gto_api, "get_spot_solution", lambda **p: seen.append(p))
+    monkeypatch.setattr(gto_api, "get_next_actions", lambda **p: (
+        seen.append(p) or {"next_actions": {"available_actions": []}}
+    ))
+    for args in ({}, {"effective_bb": 48}, {"effective_bb": 13}):
+        seen.clear()
+        query(ctx, {"street": "preflop", **args})
+        assert (seen[-1]["depth"], seen[-1]["stacks"]) == (48.125, stacks)
+
+    seen.clear()
+    message = query(ctx, {"street": "preflop", "effective_bb": 30})
+    assert not seen
+    assert "籌碼" in message

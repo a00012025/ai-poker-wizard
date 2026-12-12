@@ -3,6 +3,7 @@
 import logging
 import json
 from position_constants import POSITION_ORDER
+from solver_tree_policy import CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, tree_params, unequal_stacks
 
 logger = logging.getLogger(__name__)
 
@@ -63,28 +64,34 @@ def build_standalone_context(args: dict) -> dict | None:
 
 def _solver_context(context, args):
     """ICM requests always select their own tree, even with a cached hand."""
+    from gto_api import nearest_cash_depth, nearest_depth
+
     ctx = None if args.get("icm_phase") else context
     ctx = ctx or build_standalone_context(args)
     if not ctx:
         if args.get("icm_phase"):
-            return None, "錯誤：ICM 查詢需要提供 effective_bb。"
-        return None, "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
-    return ctx, None
-
-
-def _query_depth(ctx, args):
-    from gto_api import nearest_cash_depth, nearest_depth
-
+            return None, None, "錯誤：ICM 查詢需要提供 effective_bb。"
+        return None, None, "錯誤：沒有手牌 context 且未提供 effective_bb + preflop_actions_override。請先發送手牌描述，或同時指定 effective_bb 和 preflop_actions_override。"
     effective = args.get("effective_bb")
-    if effective and not args.get("icm_phase"):
-        snap = nearest_cash_depth if ctx["gametype"].startswith("Cash") else nearest_depth
-        return snap(effective)
-    return None
+    if ctx.get("gametype") == SINGLE_SIZE_GAMETYPE and unequal_stacks(ctx.get("stacks", "")):
+        # An asymmetric solution's provider depth identifies the whole distribution.
+        original = (ctx.get("hand") or {}).get("effective_bb")
+        if effective and effective not in (original, float(ctx["depth"]) - 0.125):
+            return None, None, "錯誤：不等籌碼解無法只更改有效深度。請提供新的各位置籌碼並重新分析。"
+        return ctx, ctx["depth"], None
+    if not effective or args.get("icm_phase"):
+        return ctx, None, None
+    snap = nearest_cash_depth if ctx["gametype"].startswith("Cash") else nearest_depth
+    return ctx, snap(effective), None
 
 
 def _select_query_tree(params, args, street, actions_so_far=""):
     from solver_tree_policy import select_mtt_analysis_gametype
 
+    if params["gametype"] == SINGLE_SIZE_GAMETYPE:
+        if not unequal_stacks(params.get("stacks", "")):
+            params.update(tree_params(SINGLE_SIZE_GAMETYPE, params["depth"]))
+        return
     if args.get("icm_phase") or params.get("stacks"):
         return
     preflop = street == "preflop"
@@ -98,7 +105,7 @@ def _select_query_tree(params, args, street, actions_so_far=""):
 def query_gto(context: dict | None, args: dict, *, queue_chart=None) -> str:
     from gto_api import get_spot_solution
 
-    ctx, error = _solver_context(context, args)
+    ctx, depth_override, error = _solver_context(context, args)
     if error:
         return error
     street = args.get("street", "flop")
@@ -126,8 +133,6 @@ def query_gto(context: dict | None, args: dict, *, queue_chart=None) -> str:
             parts = list(filter(None, parts))
             if 0 < len(parts) < width:
                 preflop_override = "-".join(["F"] * (width - len(parts)) + parts)
-
-    depth_override = _query_depth(ctx, args)
 
     def render(solution):
         text = format_solution(solution, position, hand, include_range=include_range)
@@ -240,6 +245,14 @@ def _cached_query(ctx, street, decision_index, depth, board, *overrides):
         return None
     spot, solution = matches[index]
     params = spot.get("params") or {}
+    single = ctx.get("gametype") == SINGLE_SIZE_GAMETYPE
+    if (params.get("gametype") == SINGLE_SIZE_GAMETYPE) != single:
+        return None
+    # Symmetric preflop decisions may intentionally use different opening and call depths.
+    if single and params.get("stacks") != ctx.get("stacks") and (
+        unequal_stacks(params.get("stacks", "")) or unequal_stacks(ctx.get("stacks", ""))
+    ):
+        return None
     if depth is not None:
         try:
             if float(depth) != float(params.get("depth", 0)):
@@ -260,7 +273,7 @@ def _cached_query(ctx, street, decision_index, depth, board, *overrides):
 
 def _query_preflop_line(ctx: dict, args: dict, line: str | None) -> str:
     """Map physical seats to the eight-seat MTT tree before selecting a family."""
-    if ctx["gametype"] not in {"MTTGeneral", "MTTMRonlyGeneral"}:
+    if ctx["gametype"] not in CHIPEV_TREES:
         return line if line is not None else ctx["preflop_actions"]
     position = args.get("position")
     if line is None:
@@ -388,7 +401,7 @@ def format_solution(
 def query_next_actions(context: dict | None, args: dict) -> str:
     from gto_api import get_next_actions
 
-    ctx, error = _solver_context(context, args)
+    ctx, depth_override, error = _solver_context(context, args)
     if error:
         return error
     street = args.get("street", "flop")
@@ -397,7 +410,6 @@ def query_next_actions(context: dict | None, args: dict) -> str:
     board_override = args.get("board_override")
     flop_override = args.get("flop_actions_override")
     turn_override = args.get("turn_actions_override")
-    depth = _query_depth(ctx, args) or ctx["depth"]
 
     line = _query_preflop_line(ctx, args, preflop_override)
     if street == "preflop" and actions_so_far:
@@ -407,7 +419,7 @@ def query_next_actions(context: dict | None, args: dict) -> str:
         ctx, street, board_override, flop_override, turn_override,
         river_override="", preflop_override=line, allow_missing_board=True,
     )
-    params["depth"] = depth
+    params["depth"] = depth_override or ctx["depth"]
     _select_query_tree(params, args, street, actions_so_far)
 
     # Normalize raise codes (R2 → R2.1, AI → correct code)

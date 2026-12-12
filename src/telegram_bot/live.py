@@ -799,9 +799,14 @@ async def _analyze_stored_hand(
     }[source]
     if on_status:
         await on_status("查詢 GTO 策略中...")
+    if source == "live":
+        from solver_tree_policy import select_hand_size
+        if select_hand_size(hand_json) == "single":
+            hand_json = dict(hand_json, solution_size="single")
     context = await bot.session_manager.analyze_parsed_hand(
         chat_id, hand_json, user_id=user_id, refresh_token=refresh_token
     )
+    context["hand_id"] = hand_id
     if on_status:
         await on_status("分析回覆中...")
     response = await bot.session_manager.coach_parsed_hand(

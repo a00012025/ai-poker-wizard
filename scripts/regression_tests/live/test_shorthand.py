@@ -4,6 +4,7 @@ from unittest.mock import Mock
 import pytest
 from live_parser import parse_block
 from live_shorthand import (
+    extract_chip_ev_stacks,
     _extract_live_icm_metadata,
     parse_simple_preflop_block,
     split_batch,
@@ -286,3 +287,30 @@ def test_live_split_batch_near_bubble_prefix_starts_each_hand():
 def test_bubble_alias_starts_a_new_hand(stage):
     blocks = ["Eff 18bb hero bb fold Q5o", f"{stage} hero co 13bb fold K9o"]
     assert split_batch("\n".join(blocks)) == blocks
+
+
+@pytest.mark.parametrize("text,expected_stacks", [
+    ("+1 all in 13bb lj has 50bb call hero co has 65bb all in ako",
+     [None, 13, 50, None, 65, None, None, None]),
+    ("+1 all in 13bb lj call hero co has 65bb all in ako",
+     [None, 13, None, None, 65, None, None, None]),
+])
+def test_live_shorthand_keeps_named_stacks_and_distinguishes_shove_from_call(text, expected_stacks):
+    hand = parse_block(text)
+    assert hand["player_stacks"] == expected_stacks
+    assert hand["effective_bb"] == 13
+    assert hand["preflop_actions"] == "F-AI13-C-F-AI65-F-F-F"
+    assert (hand["hero_position"], hand["hero_hand"]) == ("CO", "AKo")
+    assert hand.get("tournament_type") != "icm"
+
+
+def test_live_effective_and_bet_sizes_do_not_fill_opponent_stacks():
+    hand = parse_block("Eff 25bb LJ open 2bb hero CO has 40bb call AsKh\nQc7s5s x x")
+    assert hand["player_stacks"] == [None, None, None, None, 40, None, None, None]
+
+
+def test_chip_ev_stack_literals_merge_with_known_seats():
+    stacks = [None, 13, 50, None, 40, None, None, None]
+    hand = {"hero_position": "CO", "player_stacks": stacks}
+    assert extract_chip_ev_stacks("hero co has 65bb all in ako", hand)["player_stacks"] == [
+        None, 13, 50, None, 65, None, None, None]

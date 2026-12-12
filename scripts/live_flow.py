@@ -36,6 +36,10 @@ load_dotenv(ROOT / ".env")
 sys.path.insert(0, str(ROOT))
 
 from position_constants import POSITION_ORDERS
+from solver_tree_policy import (
+    SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, match_single_stacks, resolve_mtt_tree,
+    select_hand_size,
+)
 from card_display import cards_to_emoji
 from live_parser import parse_block
 from live_shorthand import split_batch
@@ -188,6 +192,9 @@ def project_multiway_postflop(
     preflop = hand.get("preflop_actions") or ""
     if len(_reaches_flop(preflop)) <= 2:
         return None, None, None
+    if hand.get("_single_stack_note"):
+        # The multiway projection chooses a new symmetric stack depth.
+        return None, None, "multiway_unresolved"
     if compute_pot_type_from_preflop(
             preflop, int(hand.get("players_at_table") or 8)) in ("limp", "iso"):
         return None, None, "multiway_unresolved"
@@ -195,7 +202,8 @@ def project_multiway_postflop(
     hero = hand.get("hero_position")
     try:
         simplified, solver_depth, note, active = _simplify_multiway(
-            hand, hero, hand.get("gametype") or "MTTGeneral",
+            hand, hero, SINGLE_SIZE_GAMETYPE if hand.get("solution_size") == "single"
+            else hand.get("gametype") or "MTTGeneral",
             nearest_depth(float(hand.get("effective_bb") or 0)),
         )
     except Exception:
@@ -302,6 +310,9 @@ def grade_hand(hand: dict) -> dict[tuple[str, int], dict]:
     h.setdefault("num_players", h.get("players_at_table", 8))
     _annotate_real_pot_fractions(h)
     icm_params = _resolve_live_icm_params(h)
+    single_tree = match_single_stacks(h)
+    if single_tree:
+        hand["_single_stack_note"] = h["_single_stack_note"] = single_tree.note
     if icm_params:
         hand["_icm_params"] = copy.deepcopy(icm_params)
     else:
@@ -309,6 +320,8 @@ def grade_hand(hand: dict) -> dict[tuple[str, int], dict]:
 
     # Ungraded placeholders keep later decision indices aligned with taxonomy.
     def _check(candidate: dict) -> list[dict]:
+        if single_tree:
+            return check_hand(candidate, single_tree=single_tree, emit_ungraded=True)
         if icm_params:
             return check_hand(
                 candidate, icm_params=icm_params, emit_ungraded=True)
@@ -366,7 +379,7 @@ def grade_hand_with_escalation(hand: dict) -> tuple[dict, set, dict]:
         "no_solution_after_attempt_keys": set(),
         "attempted_depths_bb": [], "rescued_depths": {}, "retry_trace": {},
     }
-    if not pending:
+    if not pending or hand.get("_single_stack_note"):
         return base, set(), state
     rescued: set = set()
     current_depth = float(hand.get("effective_bb") or 0)
@@ -461,6 +474,8 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
     n_repairs = len(hand.get("_repairs") or [])
     parse_flags = list(hand.get("_parse_flags") or [])
     solver_assumptions = list(hand.get("_solver_assumptions") or [])
+    if hand.get("_single_stack_note"):
+        solver_assumptions.append("single_stack_approximation")
     parse_conf = (0.5 if parse_flags
                   else round(max(0.6, 1.0 - 0.1 * n_repairs), 2))
     escalation_state = escalation_state or {}
@@ -570,12 +585,12 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
         if ev_loss is not None and not excluded:
             total_loss += max(ev_loss, 0.0)
 
-        from solver_tree_policy import select_mtt_analysis_gametype
         solver_hand = training_hand if spot["street"] != "preflop" else hand
-        chip_gametype = select_mtt_analysis_gametype(
+        chip_tree = resolve_mtt_tree(
             "MTTGeneral", float(
                 rescue_depth if key in escalated_keys and rescue_depth
                 else solver_hand.get("effective_bb") or depth),
+            solution_size=solver_hand.get("solution_size", "multi"),
             preflop_actions=solver_hand.get("preflop_actions") or "",
             first_in_position=solver_hand.get("hero_position"),
             players_at_table=int(solver_hand.get("players_at_table") or npl),
@@ -591,7 +606,7 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             "gametype": (
                 icm_params.get("gametype", "MTTGeneral")
                 if icm_active and spot["street"] == "preflop"
-                else chip_gametype
+                else chip_tree.gametype
             ),
             "strategy_context": (
                 "icm" if icm_active and spot["street"] == "preflop"
@@ -697,6 +712,8 @@ def select_queue_items(all_dec_rows: list[dict]) -> list[dict]:
 
     by_leaf: dict[tuple[str, str], dict] = {}
     for d in all_dec_rows:
+        if d.get("gametype") == SINGLE_SIZE_GAMETYPE:
+            continue  # One-off MCP analysis has no matching Trainer queue.
         ev = d.get("ev_loss_bb")
         if (ev is None or ev < LOSSY_MIN_BB or d["excluded"]
                 or d["discarded"] or d["limp_origin"]):
@@ -775,7 +792,7 @@ def hand_id_for(block: str, date_str: str) -> str:
 
 
 def process_batch(text: str, date_str: str | None = None,
-                  progress=print, *, _allow_parallel: bool = True) -> dict:
+                  progress=print, *, solution_size: str | None = None, _allow_parallel: bool = True) -> dict:
     """Parse + validate + grade a batch. Pure of DB — returns the full result."""
     date_str = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     base_dt = datetime.fromisoformat(f"{date_str}T12:00:00+00:00")
@@ -794,7 +811,7 @@ def process_batch(text: str, date_str: str | None = None,
             set_user_token(credentials.access_token, credentials.client_id,
                            credentials.user_id)
             try:
-                return _process_hand(block, index, total, date_str, base_dt, lambda _: None)
+                return _process_hand(block, index, total, date_str, base_dt, lambda _: None, solution_size)
             finally:
                 clear_user_token()
 
@@ -805,12 +822,12 @@ def process_batch(text: str, date_str: str | None = None,
                 progress(f"[{count}/{total}] completed")
             hands = [job.result() for job in jobs]
     else:
-        hands = [_process_hand(block, i, total, date_str, base_dt, progress)
+        hands = [_process_hand(block, i, total, date_str, base_dt, progress, solution_size)
                  for i, block in enumerate(blocks, 1)]
     return _summarize_session({"date": date_str, "hands": hands})
 
 
-def _process_hand(block, i, total, date_str, base_dt, progress):
+def _process_hand(block, i, total, date_str, base_dt, progress, solution_size):
     """Grade one hand. Only the owning session builds queue candidates."""
     from hand_validator import validate_hand
 
@@ -823,6 +840,10 @@ def _process_hand(block, i, total, date_str, base_dt, progress):
         entry["error"] = "parse_failed" if hand is None else "parse_refused"
         entry["refusal"] = list((hand or {}).get("_refused") or [])
         return entry
+    if solution_size is not None:
+        hand = {**hand, "solution_size": solution_size}
+    if select_hand_size(hand) == "single":
+        hand["solution_size"] = "single"
     repairs = list(hand.pop("_repairs", []))
     ghost = find_ghost(hand)
     if ghost and not hero_folded_postflop(hand):
@@ -857,6 +878,10 @@ def _process_hand(block, i, total, date_str, base_dt, progress):
         try:
             devmap, escalated_keys, escalation_state = (
                 grade_hand_with_escalation(hand))
+        except UnsupportedSolutionSize as exc:
+            entry["error"] = "unsupported_solution"
+            entry["validation_hard"] = [str(exc)]
+            return entry
         except Exception as e:
             entry["error"] = f"grading_failed: {e}"
             return entry
@@ -889,7 +914,8 @@ def _process_hand(block, i, total, date_str, base_dt, progress):
         reason = details.get("unsolved") or next(
             (r for r in ("parse_uncertain", "off_tree_action", "no_ev") if r in flags), None)
         disp = {"street": d["street"], "idx": d["decision_idx"],
-                "leaf": d["spot_leaf"], "ev_loss": d["ev_loss_bb"],
+                "leaf": d["spot_leaf"],
+                "ev_loss": None if "single_stack_approximation" in flags else d["ev_loss_bb"],
                 "severity": ("❌" if reason == "off_tree_action" else
                              severity(d["ev_loss_bb"] if not d["excluded"] else None)),
                 "taken": d["taken_code"], "best": d["best_code"],
@@ -966,7 +992,8 @@ def _summarize_session(result: dict) -> dict:
     result["totals"] = {
         "hands": len(hands), "decisions": decisions, "graded": graded,
         "mistakes": mistakes,
-        "parse_failed": sum(not h.get("ok") and not str(h.get("error")).startswith("grading_failed")
+        "parse_failed": sum(not h.get("ok") and h.get("error") != "unsupported_solution"
+                            and not str(h.get("error")).startswith("grading_failed")
                             for h in hands),
     }
     result["queue"] = select_queue_items(rows)

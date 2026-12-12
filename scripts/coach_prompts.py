@@ -58,10 +58,12 @@ PARSE_PROMPT = """\
 - streets：flop 用 "board"（3張牌），turn/river 用 "card"（1張牌）。board 只能放 3 張牌！
 - hero_hand：如果用戶說 "66" 就用 "66"，如果說 "Ah Ks" 就用 "AhKs"
 - effective_bb：取整數
+- Chip EV 與 ICM 都要保留原文明示的各位置開局籌碼到 player_stacks，未知位置填 null。不同籌碼本身不代表 ICM。
+  例如「+1 all in 13bb lj has 50bb call hero co has 65bb all in ako」為 Chip EV，player_stacks 為 [null, 13, 50, null, 65, null, null, null]。
 - 翻牌後 size：必須是絕對 bb 值！如果用戶說 "bet 40%" 或 "bet 1/3"，請根據底池大小估算 bb 值。例如底池 5bb，bet 40% → size: 2.0（不是 40 或 0.4）
 
 ICM 支援：
-- 如果用戶提到 ICM、bubble、final table、決賽桌、FT、錦標賽階段、不同位置有不同籌碼量，加入以下欄位：
+- 如果用戶提到 ICM、bubble、final table、決賽桌、FT 或錦標賽階段，加入以下欄位：
   "tournament_type": "icm"（預設不寫 = chip EV）
   "pko": true/false（是否 PKO/bounty 錦標賽，預設 false）
   "tournament_size": 1000 或 200（錦標賽人數，預設 1000）
