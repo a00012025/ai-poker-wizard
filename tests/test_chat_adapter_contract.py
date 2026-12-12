@@ -109,7 +109,6 @@ def _followup(send, deliver=None):
     session.send_message = send
     bot = _bot(session)
     bot._get_user_refresh_token = AsyncMock(return_value="r")
-    bot._finalize_followups = lambda chat_id, response: (response, None)
     bot._send_pending_range_images = AsyncMock()
     query = SimpleNamespace(
         data="fq:0", answer=AsyncMock(), edit_message_reply_markup=AsyncMock()
@@ -172,7 +171,7 @@ def test_failed_followup_callback_can_be_retried():
 
 @pytest.mark.integration
 def test_range_images_send_initial_then_latest_tool_image_once(monkeypatch):
-    import range_image
+    from src.solver import range_image
 
     sent = []
 
@@ -246,12 +245,11 @@ def chat(monkeypatch):
     session.hand_contexts = {}
     session.histories = {42: ["old"]}
     bot = _bot(session)
-    bot.db = None
     bot._live_resend_pending = {}
     bot._live_pending = set()
     bot._find_hh_hand = AsyncMock(return_value=None)
-    bot._get_user_refresh_token = AsyncMock(return_value="r")
-    bot._finalize_followups = lambda chat_id, response, **kwargs: (response, None)
+    bot.db = AsyncMock()
+    bot.db.get_user_gto_token.return_value = "r"
     bot._build_gto_link_markup = lambda *args: None
     bot._build_followup_markup = lambda *args, **kwargs: None
     bot._send_pending_range_images = AsyncMock()
@@ -355,7 +353,7 @@ def test_text_parse_llm_api_failure_gets_stable_user_message(chat):
 
 @pytest.mark.integration
 def test_preflop_only_hand_sends_open_and_three_bet_range_images(monkeypatch):
-    import range_image
+    from src.solver import range_image
 
     class Chat:
         def __init__(self):
@@ -426,7 +424,6 @@ def test_long_history_answer_places_actions_only_on_last_chunk(chat):
 @pytest.mark.parametrize("source", ["photo", "document", "unpaired"])
 def test_upload_checks_token_before_downloading_and_preserves_image(chat, source):
     bot, update, _ = chat
-    bot.db = AsyncMock()
     bot.db.get_user_gto_token.return_value = None if source == "unpaired" else "token"
     bot.session_manager.send_image_message = AsyncMock(return_value="answer")
     image = SimpleNamespace(file_name="hand.heic", mime_type="image/heic", get_file=AsyncMock())
@@ -446,3 +443,61 @@ def test_upload_checks_token_before_downloading_and_preserves_image(chat, source
     assert sent["mime_type"] == ("image/jpeg" if source == "photo" else "image/heic")
     assert sent["user_text"] == "hand"
     assert update.message.reply_text.await_args.args[0] == "answer"
+
+
+@pytest.mark.integration
+def test_malformed_token_never_reaches_logs(chat, caplog):
+    bot, update, _ = chat
+    update.effective_chat.type = "private"
+    token = "invalid-private-credential"
+    update.message.text = f"/settoken {token}"
+    asyncio.run(bot.settoken_command(update, SimpleNamespace(args=[token])))
+    update.message.reply_text.assert_awaited_once()
+    assert token not in caplog.text
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("code", ["FORCED_LOGOUT", "INVALID_TOKEN", None])
+def test_binding_uses_one_exchange_and_keeps_provider_details_private(chat, monkeypatch, caplog, code):
+    from unittest.mock import Mock
+    from src.gtow import token as gto_token
+    from src.gtow import signing as gto_signing
+
+    bot, update, _ = chat
+    bot.db = AsyncMock()
+    update.effective_chat.type = "private"
+    token = "eyJprivate-refresh"
+    monkeypatch.setattr(gto_token, "_jwt_exp", lambda _: 10**10)
+    monkeypatch.setattr(gto_signing, "sign_refresh_request", lambda *_: {})
+    reply = Mock(ok=not code, status_code=401, text=token, headers={"content-type": "application/json"})
+    reply.json.return_value = {"code": code, "error": token} if code else {"access": "access"}
+    post = Mock(return_value=reply)
+    monkeypatch.setattr(gto_token.requests, "post", post)
+
+    asyncio.run(bot.settoken_command(update, SimpleNamespace(args=[token])))
+    post.assert_called_once()
+    assert bot.db.save_user_gto_token.await_count == int(not code)
+    message = update.message.reply_text.await_args.args[0]
+    assert ("強制登出" in message) == (code == "FORCED_LOGOUT")
+    assert token not in caplog.text + message
+
+
+@pytest.mark.integration
+def test_binding_unavailable_without_database(chat, monkeypatch):
+    from src.gtow import token
+
+    bot, update, _ = chat
+    bot.db = None
+    update.effective_chat.type = "private"
+    monkeypatch.setattr(token, "_jwt_exp", lambda _: 10**10)
+    monkeypatch.setattr(token, "exchange_access", lambda *_: pytest.fail("cannot save credentials"))
+    asyncio.run(bot.settoken_command(update, SimpleNamespace(args=["eyJrefresh"])))
+    assert "不可用" in update.message.reply_text.await_args.args[0]
+
+
+
+@pytest.mark.integration
+def test_logout_revokes_only_callers_credentials(chat):
+    bot, update, _ = chat
+    asyncio.run(bot.logout_command(update, SimpleNamespace()))
+    bot.db.logout_gtow_user.assert_awaited_once_with(update.effective_user.id)

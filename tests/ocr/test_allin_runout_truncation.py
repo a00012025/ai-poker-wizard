@@ -8,7 +8,7 @@ from __future__ import annotations
 
 
 
-from ocr.n8_actions import _build_streets
+from src.ocr.n8_actions import _build_streets
 
 POS = ["LJ", "HJ", "CO", "BTN", "SB", "BB"]
 

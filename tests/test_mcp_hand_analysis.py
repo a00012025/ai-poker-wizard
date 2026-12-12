@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.mcp_hand_analysis import HandAnalysisService, _format_solution, _run_with_owner_session
+from src.post_session.hand_analysis import HandAnalysisService, _format_solution, _run_with_owner_session
 
 
 @pytest.mark.integration
@@ -54,7 +54,7 @@ def test_text_analysis_refuses_multiple_hands_before_solver_call():
 
 @pytest.mark.integration
 def test_parse_text_hand_returns_legal_line_and_open_size_assumption_without_solver():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     raw = ("有效籌碼 40bb 我在 btn 面對co open 拿 TT raise 到 6bb "
            "後 co raise 到 15bb 我 all in")
@@ -78,7 +78,7 @@ def test_parse_text_hand_returns_legal_line_and_open_size_assumption_without_sol
 
 @pytest.mark.integration
 def test_parse_text_exposes_pending_preflop_spot_without_cards_or_solver():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     raw = "我在 CO 有 40bb open，BTN 3bet 到 6bb，CO 整體防守範圍是什麼？"
     parsed = {"hero_position": "CO", "hero_hand": None, "effective_bb": 40,
@@ -103,7 +103,7 @@ def test_parse_text_exposes_pending_preflop_spot_without_cards_or_solver():
 
 @pytest.mark.integration
 def test_parse_text_exposes_icm_stage_before_solver_lookup():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     parsed = {
         "tournament_type": "icm", "phase": "15.2%",
@@ -127,7 +127,7 @@ def test_parse_text_exposes_icm_stage_before_solver_lookup():
 
 @pytest.mark.integration
 def test_text_analysis_accepts_question_preamble_before_one_hand():
-    from live_flow import split_batch
+    from src.live.flow import split_batch
 
     full_message = ("那這手大盲 3b pot 打的如何？\n\n"
                     "Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n\n"
@@ -257,7 +257,7 @@ def test_text_analysis_distinguishes_parsed_hand_from_street_solver_coverage():
 
 
 def test_format_solution_returns_range_and_exact_hand_together(monkeypatch):
-    import gto_formatter
+    from src.solver import gto_formatter
 
     monkeypatch.setattr(gto_formatter, "format_action_summary", lambda _s: "Raise 10.3bb")
     monkeypatch.setattr(gto_formatter, "format_hand_detail", lambda _s, _h, _p: "K8o: Call 100%")
@@ -287,7 +287,7 @@ def test_text_analysis_does_not_expose_provider_exception_text():
 
 @pytest.mark.integration
 def test_structured_analysis_hard_validation_stops_solver():
-    from hand_validator import Issue, Report
+    from src.hands.validator import Issue, Report
 
     service = HandAnalysisService(
         validator=lambda hand: Report(ok=False, hard=[Issue("bad", "hard", message="invalid")]),
@@ -301,7 +301,7 @@ def test_structured_analysis_hard_validation_stops_solver():
 
 @pytest.mark.integration
 def test_structured_analysis_keeps_node_params_but_not_raw_solution():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     seen = []
     service = HandAnalysisService(
@@ -323,7 +323,7 @@ def test_structured_analysis_keeps_node_params_but_not_raw_solution():
 
 @pytest.mark.integration
 def test_structured_analysis_unknown_depth_is_not_reported_as_solved():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     service = HandAnalysisService(
         validator=lambda _hand: Report(ok=True),
@@ -339,7 +339,7 @@ def test_structured_analysis_unknown_depth_is_not_reported_as_solved():
 
 @pytest.mark.integration
 def test_query_decision_selects_exact_played_node_for_followup():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     spots = [
         {"street": "flop", "params": {"gametype": "MTTGeneral", "depth": 20.125,
@@ -376,7 +376,7 @@ def test_query_decision_selects_exact_played_node_for_followup():
 
 @pytest.mark.integration
 def test_query_decision_missing_solution_is_not_invented():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     service = HandAnalysisService(
         validator=lambda _hand: Report(ok=True),
@@ -395,7 +395,7 @@ def test_query_decision_missing_solution_is_not_invented():
 
 @pytest.mark.integration
 def test_query_decision_marks_exact_combo_offrange_even_when_node_exists():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     solution = {"players_info": [{"player": {"position": "BB"},
                                   "range": [0.0] * 1326}],
@@ -422,7 +422,7 @@ def test_query_decision_marks_exact_combo_offrange_even_when_node_exists():
 
 @pytest.mark.integration
 def test_query_decision_labels_icm_postflop_chip_ev_context():
-    from hand_validator import Report
+    from src.hands.validator import Report
 
     service = HandAnalysisService(
         validator=lambda _hand: Report(ok=True),
@@ -516,11 +516,11 @@ def test_icm_resolver_error_is_structured_without_leaking_message():
 @pytest.mark.integration
 def test_owner_session_uses_verified_id_and_always_clears(monkeypatch):
     calls = []
-    monkeypatch.setitem(sys.modules, "gto_credentials", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "src.gtow.credentials", SimpleNamespace(
         get_synced_credentials=lambda uid: (calls.append(("credentials", uid)) or
                                              SimpleNamespace(access_token="secret",
                                                              client_id="provider"))))
-    monkeypatch.setitem(sys.modules, "gto_api", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "src.gtow.api", SimpleNamespace(
         set_user_token=lambda *args: calls.append(("set", *args)),
         clear_user_token=lambda: calls.append(("clear",)),
     ))
@@ -573,8 +573,8 @@ def test_icm_resolution_targets_first_orbit_actor_only(prefix, expected):
     ("SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
 def test_mcp_structured_and_followup_share_preflop_tree(monkeypatch, position, line, tree):
-    import analyze_hand
-    from src.mcp_live_gtow import SpotQuery
+    from src.solver import analyze_hand
+    from src.post_session.live_gtow import SpotQuery
 
     monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {
         "next_actions": {"available_actions": []},
@@ -598,9 +598,9 @@ def test_mcp_structured_and_followup_share_preflop_tree(monkeypatch, position, l
 def test_single_size_text_to_decision_and_explicit_multi_override(monkeypatch):
     import asyncio
 
-    import analyze_hand
+    from src.solver import analyze_hand
     from mcp.server.fastmcp import FastMCP
-    from src.mcp_live_gtow import LiveGTOW, SpotQuery
+    from src.post_session.live_gtow import LiveGTOW, SpotQuery
     from src.post_session_mcp import register_tools
 
     def analyze_text(text, *, solution_size="multi", **kwargs):
@@ -641,7 +641,7 @@ def test_single_size_text_to_decision_and_explicit_multi_override(monkeypatch):
 def test_text_tool_preserves_auto_selection_and_reports_unequal_stack_proxy():
     import asyncio
     from mcp.server.fastmcp import FastMCP
-    from src.mcp_live_gtow import LiveGTOW
+    from src.post_session.live_gtow import LiveGTOW
     from src.post_session_mcp import register_tools
 
     def analyze(text, *, solution_size, **kwargs):

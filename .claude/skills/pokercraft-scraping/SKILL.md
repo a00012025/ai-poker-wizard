@@ -21,7 +21,7 @@ uv run python scripts/build_ground_truth.py "$CORPUS/hh" --out "$CORPUS/ground_t
 ```
 
 Inspect parse failures before scraping. Fix non-walk parser omissions in
-`scripts/hh_parser.py`. Match by hand ID and tournament ID. GG filename prefixes can
+`src/hands/hh_parser.py`. Match by hand ID and tournament ID. GG filename prefixes can
 span several tournaments.
 
 ```bash
@@ -41,7 +41,7 @@ unreadable title before using `ocr-benchmark`.
 - Expired session → stop only this run, renew login, repin the tab, restore filters
   and rerun. Keep manifests and existing PNGs. Use `--only-date "May 03"` for
   targeted backfill and `--ignore-done-tours` for stale tournament completion flags.
-- Trust the replay title read by `scripts/title_ocr.py` over arrow order. When a
+- Trust the replay title read by `src/ocr/title_ocr.py` over arrow order. When a
   long tournament name truncates the ID, use `--by-row-match "name fragment"`.
   Verify each selected row loads a changed, settled `#hand-scene.src`. Audit these
   unreadable titles against the by-row manifest.

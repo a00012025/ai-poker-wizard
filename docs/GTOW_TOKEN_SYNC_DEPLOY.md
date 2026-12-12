@@ -12,6 +12,6 @@ Chrome Extension 以 HTTPS 連 Supabase Edge Function `gtow-sync`，Docker host 
 ## 驗收與回滾
 
 1. 查看 `docker compose logs --tail=80 bot`。私訊 `/pair`，於 Extension popup 配對，登入 GTOW，確認同步成功及 `/devices` 顯示最後同步時間。
-2. 透過 bot 做一次 solver 查詢。同步回 409 表示 session 過舊或衝突，請從最新登入的瀏覽器重新同步。未過期的 access 收到 401 不得強制 refresh，詳見 `scripts/gto_credentials.py`。
+2. 透過 bot 做一次 solver 查詢。同步回 409 表示 session 過舊或衝突，請從最新登入的瀏覽器重新同步。未過期的 access 收到 401 不得強制 refresh，詳見 `src/gtow/credentials.py`。
 3. Function 驗收成功後才依 [release-extension](../.claude/skills/release-extension/SKILL.md) 發布套件。
 4. 事故時私訊 `/revoke 裝置ID`，或以 `/logout` 清除帳號憑證及撤銷全部裝置。回滾至相容的 Function 與 bot 版本，保留資料表。手動備援 `/settoken` 僅限私訊，會覆寫既有憑證。

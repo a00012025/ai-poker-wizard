@@ -13,21 +13,24 @@ untouched either way.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import asyncio
 import glob
 import gzip
 import json
 import os
-import sys
-from pathlib import Path
 
 import asyncpg
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
-from ledger_distill import distill_hand
-from spot_taxonomy import walk_spots
+from src.ledger.distill import distill_hand
+from src.ledger.spot_taxonomy import walk_spots
 
 RAW = ROOT / "data" / "gtow_raw"
 

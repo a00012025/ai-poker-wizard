@@ -10,5 +10,5 @@ RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
 FROM ${DEPS}
 COPY . .
-ENV PYTHONPATH=/app/scripts:/app
+ENV PYTHONPATH=/app
 CMD ["python", "-m", "scripts.run_bot_and_mcp"]

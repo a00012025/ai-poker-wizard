@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 from pathlib import Path
 
-from ocr.n8_parser import parse_n8_screenshot
+from src.ocr.n8_parser import parse_n8_screenshot
 
 
 SAMPLE = Path("data/hand_images/img/TM5846885824.png")

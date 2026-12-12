@@ -6,8 +6,6 @@ import logging
 import os
 import re
 import time
-import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -29,13 +27,13 @@ if TYPE_CHECKING:
 
 from functools import partial
 
-from card_display import cards_to_emoji
-from solver_tree_policy import supports_single_size
-from src.hand_parsing import new_review_hand
+from src.hands.card_display import cards_to_emoji
+from src.hands.parsing import new_review_hand
+from src.hands.description import describe_hand
 
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
-from . import drills, live, queue, uploads
+from . import accounts, commands, hand_buttons, drills, live, queue, uploads
 from .delivery import _ResilientStatus, _send_reply, _send_status, _TypingLoop
 
 _LOG_DIR = Path(__file__).resolve().parent.parent.parent / "logs"
@@ -45,22 +43,27 @@ def _setup_logger() -> logging.Logger:
     _LOG_DIR.mkdir(exist_ok=True)
     logger = logging.getLogger("poker_bot")
     if not logger.handlers:
-        handler = logging.FileHandler(_LOG_DIR / "bot.log", encoding="utf-8")
-        handler.setFormatter(
-            logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-        )
-        logger.addHandler(handler)
-        # Also log to console
-        console = logging.StreamHandler()
-        console.setFormatter(
-            logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-        )
-        logger.addHandler(console)
+        formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
+        for handler in (logging.FileHandler(_LOG_DIR / "bot.log", encoding="utf-8"), logging.StreamHandler()):
+            handler.setFormatter(formatter)
+            logger.addHandler(handler)
         logger.setLevel(logging.DEBUG)
     return logger
 
 
 class PokerWizardBot:
+    pair_command = accounts.pair_command
+    devices_command = accounts.devices_command
+    revoke_command = accounts.revoke_command
+    settoken_command = accounts.settoken_command
+    logout_command = accounts.logout_command
+
+    _finalize_followups = hand_buttons._finalize_followups
+    _build_followup_markup = hand_buttons._build_followup_markup
+    _build_gto_link_markup = hand_buttons._build_gto_link_markup
+    _build_gto_solution_url = hand_buttons._build_gto_solution_url
+    handle_followup_button = hand_buttons.handle_followup_button
+
     handle_live_button = live.handle_live_button
     live_sessions_command = live.live_sessions_command
     online_sessions_command = live.online_sessions_command
@@ -133,316 +136,7 @@ class PokerWizardBot:
             pass
 
     async def _has_gto_token(self, user_id: int) -> bool:
-        """Check if user has a GTO Wizard token stored."""
-        if not self.db:
-            return False
-        token = await self.db.get_user_gto_token(user_id)
-        return token is not None
-
-    async def _send_token_gate(self, update: Update):
-        """Reply with setup instructions when user has no GTO token."""
-        msg = (
-            "請先綁定 GTO Wizard 帳號才能使用。\n\n"
-            "推薦：安裝 Chrome Extension 自動同步。\n"
-            "1. 下載最新版：github.com/a00012025/ai-poker-wizard/releases\n"
-            "2. 回到 Telegram 輸入 /pair 取得五分鐘配對碼\n"
-            "3. 在 Extension popup 輸入配對碼並登入 GTOW\n\n"
-            "手動備援：登入 app.gtowizard.com → F12 Console → "
-            "copy(localStorage.getItem('user_refresh')) → /settoken <貼上>"
-        )
-        await (update.message or update.callback_query.message).reply_text(msg)
-
-    async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handle /start command"""
-        await self._touch_user(update)
-        self.log.info(f"[{self._user_label(update)}] /start")
-        welcome_msg = (
-            "🃏 歡迎使用 AI Poker Wizard！\n\n"
-            "GTO 撲克教練，可以幫你分析手牌、比對 GTO 策略。\n\n"
-            "⚡ 開始前，請先綁定 GTO Wizard 帳號：\n\n"
-            "方法一：安裝 Chrome Extension（推薦）\n"
-            "→ github.com/a00012025/ai-poker-wizard/releases\n"
-            "安裝後輸入 /pair，把配對碼貼到 Extension popup。\n"
-            "之後每次登入 GTO Wizard 都會自動同步，不必再貼 token。\n\n"
-            "方法二：手動取得\n"
-            "1. 登入 app.gtowizard.com\n"
-            "2. F12 開啟 Console\n"
-            "3. 貼上: copy(localStorage.getItem('user_refresh'))\n"
-            "4. 回到這裡輸入: /settoken <貼上>\n\n"
-            "📝 使用方式：\n"
-            "• 發送手牌描述或截圖，自動 GTO 分析\n"
-            "• 上傳 GGPoker .txt/.zip，批次比對偏差\n\n"
-            "🎯 遊戲格式判斷：\n"
-            "• 預設 = MTT（錦標賽）\n"
-            "• 提到「cash」「現金桌」「ring game」= 現金桌分析\n"
-            "• 例：cash 6max 100bb, CO raise 2.5bb, BTN 3bet 8bb AKs\n\n"
-            "/pair — 配對 Chrome Extension\n"
-            "/devices — 查看已配對裝置\n"
-            "/revoke — 撤銷指定裝置\n"
-            "/settoken — 手動綁定 token（備援）\n"
-            "/logout — 解除 token 並撤銷所有裝置\n"
-            "/clear — 清除對話紀錄"
-        )
-        await update.message.reply_text(welcome_msg)
-
-    async def help_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handle /help command"""
-        self.log.info(f"[{self._user_label(update)}] /help")
-        help_msg = """🆘 **使用說明**
-
-**指令：**
-/start - 開始使用
-/help - 顯示說明
-/pair - 產生 Chrome Extension 配對碼
-/devices - 查看已配對裝置
-/revoke 裝置ID - 撤銷裝置
-/settoken - 手動 token 備援
-/logout - 解除 token 並撤銷同步裝置
-/clear - 清除對話紀錄
-/drill GTOW連結 - 選擇決策點並建立練習 Drill
-/drills - 批次建立訓練 drills
-
-**手牌分析：**
-直接描述手牌情況，自動 GTO 分析。支援多輪追問。
-
-**MTT（預設）：**
-`Hero 17bb, UTG raise, Hero SB all-in A9s`
-
-**現金桌：**
-`cash 6max 100bb, CO raise 2.5bb, BTN 3bet 8bb AKs`
-提到「cash」「現金桌」「ring game」會自動切換
-
-有問題隨時問我！"""
-
-        await update.message.reply_text(help_msg, parse_mode="Markdown")
-
-    async def clear_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handle /clear command — reset the chat session."""
-        chat_id = update.effective_chat.id
-        self.log.info(f"[{self._user_label(update)}] /clear")
-        self.session_manager.clear_session(chat_id)
-        await update.message.reply_text("🔄 對話紀錄已清除，開始新的對話！")
-
-    async def pair_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Create a short-lived code that pairs the Chrome Extension."""
-        from datetime import timedelta
-
-        from src.token_sync import (
-            PAIR_TTL_MINUTES,
-            generate_pair_code,
-            hash_pair_code,
-        )
-
-        if update.effective_chat.type != "private":
-            await update.message.reply_text("為保護配對碼，請私訊 Bot 後再輸入 /pair。")
-            return
-        await self._touch_user(update)
-        if not self.db:
-            await update.message.reply_text("配對服務目前不可用，請稍後再試。")
-            return
-        try:
-            code = generate_pair_code()
-            expires_at = datetime.now(timezone.utc) + timedelta(
-                minutes=PAIR_TTL_MINUTES
-            )
-            await self.db.create_gtow_device_pairing(
-                update.effective_user.id,
-                hash_pair_code(code),
-                expires_at,
-            )
-        except Exception:
-            self.log.exception("Failed to create GTOW device pairing")
-            await update.message.reply_text("配對服務設定尚未完成，請聯絡管理員。")
-            return
-        await update.message.reply_text(
-            "🔗 Chrome Extension 配對碼\n\n"
-            f"`{code}`\n\n"
-            f"請在 {PAIR_TTL_MINUTES} 分鐘內貼到 Extension popup。"
-            "配對碼只能使用一次；之後 GTOW token 會自動同步。",
-            parse_mode="Markdown",
-        )
-
-    async def devices_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """List active Chrome Extension pairings."""
-        from telegram.helpers import escape_markdown
-
-        from src.token_sync import short_device_id
-
-        if update.effective_chat.type != "private":
-            await update.message.reply_text("裝置管理僅限私訊 Bot 使用。")
-            return
-
-        if not self.db:
-            await update.message.reply_text("裝置服務目前不可用。")
-            return
-        rows = await self.db.list_gtow_sync_devices(update.effective_user.id)
-        if not rows:
-            await update.message.reply_text(
-                "目前沒有已配對的 Chrome Extension。輸入 /pair 開始配對。"
-            )
-            return
-        lines = ["🧩 已配對裝置", ""]
-        for row in rows:
-            last_sync = row["last_sync_at"]
-            sync_text = (
-                last_sync.strftime("%Y-%m-%d %H:%M UTC") if last_sync else "尚未同步"
-            )
-            lines.append(
-                f"• {escape_markdown(row['name'], version=1)}\n"
-                f"  ID: `{short_device_id(row['id'])}` · {sync_text}"
-            )
-        lines.append("\n撤銷：`/revoke 裝置ID`")
-        await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
-
-    async def revoke_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Revoke one Chrome Extension device by its displayed UUID prefix."""
-        if update.effective_chat.type != "private":
-            await update.message.reply_text("裝置管理僅限私訊 Bot 使用。")
-            return
-        if not self.db:
-            await update.message.reply_text("裝置服務目前不可用。")
-            return
-        prefix = "".join(context.args).strip().lower()
-        if not re.fullmatch(r"[0-9a-f]{8,32}", prefix):
-            await update.message.reply_text(
-                "請使用 `/revoke 裝置ID`。裝置 ID 可從 /devices 查看。",
-                parse_mode="Markdown",
-            )
-            return
-        row = await self.db.revoke_gtow_sync_device(update.effective_user.id, prefix)
-        if not row:
-            await update.message.reply_text(
-                "找不到唯一對應的有效裝置，請重新查看 /devices。"
-            )
-            return
-        await update.message.reply_text(f"已撤銷裝置：{row['name']}")
-
-    async def settoken_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
-        """Handle /settoken <token> — validate and store user's GTO Wizard token."""
-        if update.effective_chat.type != "private":
-            await update.message.reply_text(
-                "Token 綁定僅限私訊 Bot 使用，請勿在群組貼上 token。"
-            )
-            return
-        label = self._user_label(update)
-        user_id = update.effective_user.id
-        self.log.info(f"[{label}] /settoken")
-
-        # Extract token from command args
-        raw_text = update.message.text or ""
-        token = " ".join(context.args) if context.args else ""
-        self.log.info(
-            f"[{label}] /settoken raw len={len(raw_text)}, token len={len(token)}"
-        )
-        if not token or not token.startswith("eyJ"):
-            self.log.warning(
-                f"[{label}] /settoken bad format: token_empty={not token}, raw='{raw_text[:60]}'"
-            )
-            await update.message.reply_text(
-                "格式錯誤。請使用書籤工具複製指令，或手動輸入：\n"
-                "`/settoken eyJhbG...`",
-                parse_mode="Markdown",
-            )
-            return
-
-        # Validate: try refreshing the token
-        from gto_signing import generate_keypair_jwk
-        from gto_token import _jwt_exp, _refresh_access
-
-        try:
-            exp = _jwt_exp(token)
-            remaining = exp - time.time()
-            self.log.info(f"[{label}] /settoken JWT exp in {remaining:.0f}s")
-            if exp < time.time():
-                self.log.warning(
-                    f"[{label}] /settoken token expired {-remaining:.0f}s ago"
-                )
-                await update.message.reply_text(
-                    "Token 已過期，請重新登入 GTO Wizard 後再試。"
-                )
-                return
-        except Exception as e:
-            self.log.warning(f"[{label}] /settoken JWT decode failed: {e}")
-            await update.message.reply_text("Token 格式無效。")
-            return
-
-        signing_keypair = generate_keypair_jwk()
-        access = _refresh_access(token, signing_keypair)
-        if not access:
-            # Fetch error detail for user-facing message
-            reason = ""
-            code = ""
-            try:
-                import requests as _req
-                from gto_token import API_BASE, ORIGIN
-
-                r = _req.post(
-                    f"{API_BASE}/v1/token/refresh/",
-                    json={"refresh": token},
-                    headers={"origin": ORIGIN, "content-type": "application/json"},
-                    timeout=10,
-                )
-                if r.headers.get("content-type", "").startswith("application/json"):
-                    body = r.json()
-                    reason = body.get("error", "")
-                    code = body.get("code", "")
-            except Exception:
-                pass
-            self.log.warning(
-                f"[{label}] /settoken refresh failed code={code} reason={reason}"
-            )
-
-            ERROR_HINTS = {
-                "FORCED_LOGOUT": (
-                    "GTO Wizard 回報「同時登入裝置過多」，你的 token 已被強制登出。\n\n"
-                    "請在 GTO Wizard 網站重新登入，取得新的 token 後再試一次。"
-                ),
-            }
-            hint = ERROR_HINTS.get(code)
-            if hint:
-                await update.message.reply_text(hint)
-            else:
-                msg = "Token 無法刷新，請確認你已登入 GTO Wizard 且 token 有效。"
-                if reason:
-                    msg += f"\n\n原因：{reason}"
-                await update.message.reply_text(msg)
-            return
-
-        # Store in DB (manual /settoken force-overrides any stored token —
-        # it was just validated against GTOW above)
-        if self.db:
-            await self.db.save_user_gto_token(
-                user_id,
-                token,
-                access_token=access,
-                signing_keypair=signing_keypair,
-            )
-
-        self.log.info(f"[{label}] GTO token bound successfully")
-        await update.message.reply_text(
-            "GTO Wizard 帳號綁定成功！之後的查詢會使用你的帳號。"
-        )
-
-    async def logout_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handle /logout — remove user's GTO Wizard token."""
-        label = self._user_label(update)
-        user_id = update.effective_user.id
-        self.log.info(f"[{label}] /logout")
-
-        if self.db:
-            await self.db.logout_gtow_user(user_id)
-
-        from gto_credentials import invalidate_synced_credentials
-        from gto_token import invalidate_user_token
-
-        invalidate_user_token(user_id)
-        invalidate_synced_credentials(user_id)
-
-        await update.message.reply_text(
-            "已解除 GTO Wizard token，並撤銷所有 Extension 同步裝置。"
-        )
+        return await self._get_user_refresh_token(user_id) is not None
 
     async def _get_user_refresh_token(self, user_id: int) -> str | None:
         """Look up user's GTO Wizard refresh token from DB."""
@@ -453,8 +147,8 @@ class PokerWizardBot:
     @staticmethod
     def _setup_user_token(user_id: int, refresh_token: str):
         """Set thread-local GTO token for the current thread."""
-        from gto_api import set_user_token
-        from gto_credentials import get_user_credentials
+        from src.gtow.api import set_user_token
+        from src.gtow.credentials import get_user_credentials
 
         credentials = get_user_credentials(user_id, fallback_refresh=refresh_token)
         set_user_token(
@@ -466,13 +160,12 @@ class PokerWizardBot:
     @staticmethod
     def _clear_user_token():
         """Clear thread-local GTO token."""
-        from gto_api import clear_user_token
+        from src.gtow.api import clear_user_token
 
         clear_user_token()
 
     async def _find_hh_hand(self, chat_id: int, text: str) -> dict | None:
         """Try to find a referenced hand from uploaded HH by hand_id suffix."""
-        import re
 
         # Explicit IDs take priority over numeric HH suffixes, even next to Chinese.
         match = re.search(r"(?<![A-Za-z0-9])(?:TM\d+|H\d{4,})(?![A-Za-z0-9])", text, re.I)
@@ -489,7 +182,7 @@ class PokerWizardBot:
 
     async def handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle text messages through the injected chat workflow."""
-        from review_hand_drill import parse_shared_hand_id
+        from src.training.review_hand_drill import parse_shared_hand_id
 
         if parse_shared_hand_id(update.message.text or ""):
             await self.drill_command(update, context)
@@ -499,7 +192,8 @@ class PokerWizardBot:
     async def _handle_authenticated(self, update, context, handle):
         await self._touch_user(update)
         if not await self._has_gto_token(update.effective_user.id):
-            await self._send_token_gate(update)
+            message = update.message or update.callback_query.message
+            await message.reply_text(commands.BINDING_GUIDE)
             return
         async with self._user_lock(update.effective_chat.id):
             await handle(update, context)
@@ -559,7 +253,7 @@ class PokerWizardBot:
         *, image_bytes=None, mime_type=None,
     ):
         """Send the early solver card and commit chat history only after delivery."""
-        from gto_token import TokenExpiredError
+        from src.gtow.token import TokenExpiredError
 
         chat_id = update.effective_chat.id
         image = image_bytes is not None
@@ -643,7 +337,6 @@ class PokerWizardBot:
         await _typing.__aenter__()
         try:
             analysis_input = new_review_hand(hand, user_text)
-            range_only = hand.get("no_hero_hand")
 
             context = await self.session_manager.analyze_parsed_hand(
                 chat_id, analysis_input, user_id=user_id, refresh_token=refresh_token
@@ -664,27 +357,10 @@ class PokerWizardBot:
                 f"[{label}] HH hand {hand_id} analyzed in {t_analyze - t0:.1f}s"
             )
 
-            # Coach with LLM
-            players = hand.get("players_at_table") or hand.get("num_players") or 8
-            cards = "範圍" if range_only else cards_to_emoji(hand["hero_hand"])
-            hand_desc = (
-                f"Hand ID: {hand_id}\n"
-                f"Hero {hand['hero_position']} {cards} "
-                f"({hand['effective_bb']:.0f}bb, {players}人)\n"
-                f"Preflop: {hand['preflop_actions']}"
-            )
-            if hand.get("streets"):
-                for s in hand["streets"]:
-                    board = s.get("board", s.get("card", ""))
-                    acts = " ".join(
-                        f"{a['position']}:{a['action']}" for a in s["actions"]
-                    )
-                    hand_desc += f"\n{cards_to_emoji(board)} → {acts}"
-
             response = await self.session_manager.coach_parsed_hand(
                 chat_id,
                 context,
-                hand_description=hand_desc,
+                hand_description=describe_hand(hand, hand_id=hand_id),
                 user_text=user_text or f"請分析 {hand_id}",
                 source_instruction="請使用已解析的穩定手牌資料。",
                 user_id=user_id,
@@ -709,7 +385,7 @@ class PokerWizardBot:
             if not delivered:
                 self._restore_history(chat_id, history_checkpoint)
             elapsed = time.time() - t0
-            from gto_token import TokenExpiredError
+            from src.gtow.token import TokenExpiredError
 
             if isinstance(e, TokenExpiredError):
                 self.log.warning(f"[{label}] Token expired during HH follow-up")
@@ -749,7 +425,7 @@ class PokerWizardBot:
                 elif not preflop_only:
                     solved = []
                 if solved:
-                    from range_image import generate_range_grid
+                    from src.solver.range_image import generate_range_grid
 
                     hero_pos = hand.get("hero_position", "")
                     sent_count = ctx.get("_range_imgs_sent_count", 0)
@@ -780,290 +456,6 @@ class PokerWizardBot:
                 self.session_manager.pending_images.pop(chat_id, None)
         except Exception as e:
             self.log.warning(f"[{label}] Range image failed: {e}")
-
-    def _finalize_followups(
-        self, chat_id: int, response: str, include_gto_link: bool = False
-    ) -> tuple[str, InlineKeyboardMarkup | None]:
-        """Strip any leaked FOLLOWUP lines from a reply and turn them into buttons.
-
-        Safety net for the plain-chat follow-up path (_chat), which never ran
-        extract_followups — so the LLM's FOLLOWUP: lines surfaced as raw text
-        instead of inline buttons. Re-extract here right before sending: strip
-        the lines from the visible text and, when fresh questions are found,
-        register them and rebuild the button set (clearing _followup_sent so the
-        new questions render even after an earlier batch was already shown).
-
-        On the initial-analysis paths the response is already clean (extraction
-        happened upstream), so this is a no-op that just builds the markup.
-        """
-        clean, recovered = self.session_manager.extract_followups(response)
-        if recovered:
-            ctx = self.session_manager.hand_contexts.get(chat_id)
-            if ctx is not None:
-                ctx["followup_questions"] = recovered
-                ctx["_followup_sent"] = False
-        markup = self._build_followup_markup(chat_id, include_gto_link=include_gto_link)
-        return clean, markup
-
-    def _build_followup_markup(
-        self, chat_id: int, include_gto_link: bool = False,
-        include_drill: bool = False,
-    ) -> InlineKeyboardMarkup | None:
-        """Build follow-up question buttons from hand analysis context.
-
-        When include_gto_link is True (image/text analysis flow only — not HH
-        batch follow-ups), append a URL button deep-linking to hero's last
-        decision node in GTO Wizard's /solutions strategy view.
-        HH hand reviews use include_drill to expose the same Drill picker on
-        their coaching reply, which has no separate compact summary card.
-        """
-        try:
-            ctx = self.session_manager.hand_contexts.get(chat_id)
-            if not ctx or ctx.get("_followup_sent"):
-                return None
-            hand = ctx.get("hand", {})
-            hero_hand = hand.get("hero_hand", "")
-            hero_pos = hand.get("hero_position", "")
-            if not hero_pos:
-                return None
-
-            # Use LLM-generated follow-up questions if available
-            followups = ctx.get("followup_questions")
-            if followups and isinstance(followups, list):
-                questions = [q for q in followups if isinstance(q, str)][:3]
-            else:
-                # Fallback: build from context
-                streets = hand.get("streets", [])
-                is_icm = ctx.get("is_icm", False)
-                questions = []
-
-                opp_pos = None
-                for s in streets:
-                    for a in s.get("actions", []):
-                        if a["position"] != hero_pos:
-                            opp_pos = a["position"]
-                if opp_pos:
-                    if len(streets) > 0:
-                        last_street = ["flop", "turn", "river"][
-                            min(len(streets) - 1, 2)
-                        ]
-                        questions.append(f"{opp_pos} 在 {last_street} 的範圍是什麼？")
-                    else:
-                        questions.append(f"{opp_pos} 的範圍是什麼？")
-
-                if hand.get("no_hero_hand"):
-                    questions.append(f"{hero_pos} 這個 range 面對 3-bet 要怎麼防守？")
-                elif len(streets) > 1:
-                    questions.append(
-                        f"{cards_to_emoji(hero_hand)} 在這裡應該用什麼 size？"
-                    )
-                elif is_icm:
-                    questions.append("這個位置的 push 範圍有多寬？")
-                else:
-                    questions.append(
-                        f"{cards_to_emoji(hero_hand)} 的 EV 跟其他手牌比如何？"
-                    )
-
-                if is_icm:
-                    questions.append("如果對手更短碼，策略會怎麼變？")
-                elif len(streets) >= 2:
-                    questions.append("對手 raise 的話應該怎麼打？")
-                else:
-                    questions.append("這手牌有哪些常見的錯誤打法？")
-
-            questions = questions[:3]
-
-            # Store full questions in context and use short callback IDs.
-            # callback_data has a 64-byte limit; Chinese strategy questions
-            # often exceed it and used to be truncated before execution.
-            button_map = {str(i): q for i, q in enumerate(questions)}
-            ctx["_followup_buttons"] = button_map
-            ctx["_followup_answered"] = set()
-
-            keyboard = [
-                [InlineKeyboardButton(q, callback_data=f"fq:{i}")]
-                for i, q in button_map.items()
-            ]
-            if ctx.get("solution_size") and supports_single_size(ctx.get("original_hand") or hand):
-                target = "Multi" if ctx["solution_size"] == "single" else "Single"
-                key = "size-" + uuid.uuid4().hex
-                button_map[key] = f"切換到 {target} Size"
-                keyboard.append([InlineKeyboardButton(button_map[key], callback_data=f"fq:{key}")])
-
-            if include_gto_link:
-                gto_url = self._build_gto_solution_url(ctx)
-                if gto_url:
-                    keyboard.append(
-                        [InlineKeyboardButton("🧙 在 GTO Wizard 開啟", url=gto_url)]
-                    )
-            if include_gto_link or include_drill:
-                drill_button = self._review_drill_button(ctx)
-                if drill_button:
-                    keyboard.append([drill_button])
-
-            if not keyboard:
-                return None
-
-            ctx["_followup_sent"] = True
-            return InlineKeyboardMarkup(keyboard)
-
-        except Exception:
-            return None
-
-    def _review_drill_button(self, ctx: dict):
-        """Return a persistent hand-ID callback for the reviewed hand."""
-        hand_id = ctx.get("hand_id")
-        if (not ctx.get("hand") or not isinstance(hand_id, str)
-                or not re.fullmatch(r"[A-Za-z0-9_]+", hand_id)
-                or len(f"hdm:{hand_id}".encode("utf-8")) > 64):
-            return None
-        return InlineKeyboardButton("🎯 建立 Drill", callback_data=f"hdm:{hand_id}")
-
-    def _build_gto_link_markup(self, chat_id: int) -> InlineKeyboardMarkup | None:
-        """Build the summary-card Study link and per-hand Drill picker.
-
-        Attached to the compact GTO summary (📋) message in the image flow so
-        the link sits on the analysis card, not the coaching reply.
-        """
-        try:
-            ctx = self.session_manager.hand_contexts.get(chat_id)
-            if not ctx:
-                return None
-            gto_url = self._build_gto_solution_url(ctx)
-            rows = []
-            if gto_url:
-                rows.append([InlineKeyboardButton("🧙 在 GTO Wizard 開啟", url=gto_url)])
-            drill_button = self._review_drill_button(ctx)
-            if drill_button:
-                rows.append([drill_button])
-            return InlineKeyboardMarkup(rows) if rows else None
-        except Exception:
-            return None
-
-    def _build_gto_solution_url(self, ctx: dict) -> str | None:
-        """Deep-link to the GTOW /solutions node behind the current reply.
-
-        When a follow-up answer was grounded on a specific street's hero
-        decision (``_followup_node_street``), link to that exact node so the
-        button's frequencies match the prose (turn 89% vs river 23%, H3515).
-        Otherwise fall back to hero's last decision node (the played line).
-
-        Never raises — a failed build just means no button.
-        """
-        try:
-            from gtow_solution_url import build_last_node_url, build_node_url_for_street
-
-            node_street = ctx.get("_followup_node_street")
-            if node_street:
-                url = build_node_url_for_street(ctx, node_street)
-                if url:
-                    return url
-            return build_last_node_url(ctx)
-        except Exception:
-            self.log.debug("GTOW solution URL build failed", exc_info=True)
-            return None
-
-    async def handle_followup_button(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
-        """Handle inline keyboard button press.
-
-        1. Remove buttons from the original message
-        2. Send the question as a visible user message (for history)
-        3. Process the question and send the response
-        """
-        query = update.callback_query
-        await query.answer()
-        data = query.data or ""
-        if not data.startswith("fq:"):
-            return
-        chat_id = update.effective_chat.id
-        key_or_question = data[3:]
-        ctx = self.session_manager.hand_contexts.get(chat_id, {})
-        if key_or_question.startswith("size-") and key_or_question not in ctx.get("_followup_buttons", {}):
-            await context.bot.send_message(chat_id, "這個按鈕已過期，請在目前手牌下切換解。")
-            return
-        question = (ctx.get("_followup_buttons", {}) or {}).get(
-            key_or_question, key_or_question
-        )
-        inflight = ctx.setdefault("_followup_inflight", set())
-        answered = ctx.setdefault("_followup_answered", set())
-        if key_or_question in inflight or key_or_question in answered:
-            return
-        inflight.add(key_or_question)
-        user_id = update.effective_user.id
-        label = f"followup-{chat_id}"
-        self.log.info(f"[{label}] Button: {question}")
-        history_checkpoint = self._history_checkpoint(chat_id)
-        delivered = False
-        status_msg = None
-        try:
-            try:
-                await query.edit_message_reply_markup(reply_markup=None)
-            except Exception:
-                pass
-
-            await context.bot.send_message(
-                chat_id,
-                f"💬 {question}",
-                read_timeout=10,
-                write_timeout=10,
-                connect_timeout=10,
-            )
-            raw_status = await context.bot.send_message(
-                chat_id,
-                "⏳ 查詢中...",
-                read_timeout=10,
-                write_timeout=10,
-                connect_timeout=10,
-            )
-            status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
-
-            async def _on_status(msg: str):
-                await status_msg.edit_text(f"⏳ {msg}")
-
-            refresh_token = await self._get_user_refresh_token(user_id)
-            response = await self.session_manager.send_message(
-                chat_id,
-                question,
-                on_status=_on_status,
-                user_id=user_id,
-                refresh_token=refresh_token,
-                force_followup=True,
-            )
-            await status_msg.delete()
-            if response and response.strip():
-                # Follow-up answers can carry their own fresh FOLLOWUP: lines;
-                # strip them from the text and re-render them as buttons so a
-                # button press leads to more buttons, never raw FOLLOWUP text.
-                if key_or_question.startswith("size-"):
-                    response, markup = self._finalize_followups(chat_id, response, include_gto_link=True)
-                else:
-                    response, markup = self._finalize_followups(chat_id, response)
-                await _send_reply(partial(context.bot.send_message, chat_id), response, self.log, label, markup)
-                delivered = True
-                answered.add(key_or_question)
-            else:
-                self._restore_history(chat_id, history_checkpoint)
-
-            # Flush any range images queued by tool calls during this turn.
-            # Without this, images get stranded and bleed into the next message.
-            await self._send_pending_range_images(update, chat_id, label)
-        except Exception as e:
-            if not delivered:
-                self._restore_history(chat_id, history_checkpoint)
-            self.log.error(f"[{label}] Error: {e}", exc_info=True)
-            try:
-                if status_msg:
-                    await status_msg.delete()
-            except Exception:
-                pass
-            try:
-                await context.bot.send_message(chat_id, "抱歉，處理問題時出錯了。")
-            except Exception:
-                pass
-        finally:
-            inflight.discard(key_or_question)
 
     async def handle_upload(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         await self._handle_authenticated(update, context, partial(uploads.handle_upload, self))
@@ -1127,64 +519,6 @@ class PokerWizardBot:
                 return False
             raise
 
-    async def report_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handle /report — admin-only analytics report."""
-        user_id = update.effective_user.id
-        if not self.admin_chat_id or user_id != self.admin_chat_id:
-            return
-        self.log.info(f"[{self._user_label(update)}] /report")
-        if not self.db:
-            await update.message.reply_text("Database not connected.")
-            return
-        try:
-            m = await self.db.get_analytics_metrics()
-            from gto_cache import entry_count as gto_cache_entry_count
-
-            m["cache_total"] = gto_cache_entry_count()
-
-            def _fmt_tokens(n):
-                """Format token count: 1234567 → 1.2M, 12345 → 12.3K."""
-                if n >= 1_000_000:
-                    return f"{n / 1_000_000:.1f}M"
-                if n >= 1_000:
-                    return f"{n / 1_000:.1f}K"
-                return str(n)
-
-            text = (
-                "📊 *數據報告*\n"
-                "\n"
-                f"*用戶*：共 {m['users_total']} 人，"
-                f"{m['users_with_token']} 人已綁定 token\n"
-                f"  新增：今日 {m['users_new_today']}，"
-                f"本週 {m['users_new_week']}\n"
-                "\n"
-                f"*活躍*：今日 {m['active_today']}，"
-                f"本週 {m['active_week']}\n"
-                "\n"
-                f"*對話*：今日 {m['messages_today']}，"
-                f"本週 {m['messages_week']}，"
-                f"累計 {m['messages_total']}\n"
-                "\n"
-                f"*手牌*：今日 {m['hands_today']}，"
-                f"本週 {m['hands_week']}，"
-                f"累計 {m['hands_total']}\n"
-                "\n"
-                f"*LLM Token*：今日 {_fmt_tokens(m['tokens_today'])}，"
-                f"本週 {_fmt_tokens(m['tokens_week'])}\n"
-                f"  API 呼叫：今日 {m['api_calls_today']}，"
-                f"本週 {m['api_calls_week']}\n"
-                f"  輸入 {_fmt_tokens(m['prompt_tokens_today'])} / "
-                f"輸出 {_fmt_tokens(m['completion_tokens_today'])} / "
-                f"快取 {_fmt_tokens(m['cached_tokens_today'])} / "
-                f"思考 {_fmt_tokens(m['thinking_tokens_today'])}\n"
-                "\n"
-                f"*GTO 快取*：{m['cache_total']} 筆"
-            )
-            await update.message.reply_text(text, parse_mode="Markdown")
-        except Exception as e:
-            self.log.error(f"Failed to generate report: {e}", exc_info=True)
-            await update.message.reply_text(f"❌ 報告產生失敗：{e}")
-
     def setup_handlers(self, post_init=None, post_shutdown=None):
         """Setup bot handlers"""
         if not self.application:
@@ -1206,16 +540,16 @@ class PokerWizardBot:
                 builder = builder.post_shutdown(post_shutdown)
             self.application = builder.build()
 
-        commands = [
-            ("start", self.start_command),
-            ("help", self.help_command),
-            ("clear", self.clear_command),
+        registrations = [
+            ("start", partial(commands.start_command, self)),
+            ("help", partial(commands.help_command, self)),
+            ("clear", partial(commands.clear_command, self)),
             ("pair", self.pair_command),
             ("devices", self.devices_command),
             ("revoke", self.revoke_command),
             ("settoken", self.settoken_command),
             ("logout", self.logout_command),
-            ("report", self.report_command),
+            ("report", partial(commands.report_command, self)),
             ("ingest", partial(uploads.ingest_command, self)),
             ("fullingest", partial(uploads.fullingest_command, self)),
             ("live", partial(live.live_command, self)),
@@ -1228,7 +562,7 @@ class PokerWizardBot:
             ("drills", self.drills_command),
         ]
         add = self.application.add_handler
-        for command, handler in commands:
+        for command, handler in registrations:
             add(CommandHandler(command, handler))
         add(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
         add(MessageHandler(filters.PHOTO | filters.Document.ALL, self.handle_upload))
@@ -1250,9 +584,8 @@ class PokerWizardBot:
         """Run the bot (blocking — manages its own event loop)."""
         app = self.setup_handlers(post_init=post_init, post_shutdown=post_shutdown)
         self.log.info(
-            "Bot starting — parser=%s, coach=%s, max_turns=%s",
+            "Bot starting — parser=%s, coach=%s",
             self.session_manager.parse_model,
             self.session_manager.coach_narrator_model,
-            self.session_manager.max_turns,
         )
         app.run_polling(drop_pending_updates=False)

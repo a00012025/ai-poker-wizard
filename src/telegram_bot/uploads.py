@@ -151,7 +151,7 @@ async def handle_upload(bot, update: Update, context: ContextTypes.DEFAULT_TYPE)
             # Parse hands
             await status_msg.edit_text(f"📂 解析 {len(txt_files)} 個檔案...")
 
-            from hh_parser import parse_file
+            from src.hands.hh_parser import parse_file
 
             all_hands = []
             for tf in sorted(txt_files):
@@ -197,7 +197,7 @@ async def handle_upload(bot, update: Update, context: ContextTypes.DEFAULT_TYPE)
                     except Exception:
                         pass  # Telegram rate limit
 
-            from hh_deviation_report import analyze_hands, format_deviation_report
+            from src.hands.hh_deviation_report import analyze_hands, format_deviation_report
 
             # Run blocking analysis in executor with async progress
             loop = asyncio.get_event_loop()
@@ -292,7 +292,7 @@ async def handle_upload(bot, update: Update, context: ContextTypes.DEFAULT_TYPE)
     except Exception as e:
         elapsed = time.time() - t0
         # Handle token expiry gracefully
-        from gto_token import TokenExpiredError
+        from src.gtow.token import TokenExpiredError
 
         if isinstance(e, TokenExpiredError):
             bot.log.warning(f"[{label}] Token expired during HH upload")
@@ -321,7 +321,7 @@ async def ingest_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
     if not bot.db or not bot.db.pool:
         await update.message.reply_text("⚠️ 資料庫未連線，無法排入攝取佇列")
         return
-    from src.ingest_runner import enqueue_request, register_status_message
+    from src.ledger.ingest_runner import enqueue_request, register_status_message
 
     reused = await enqueue_request(bot.db.pool, user_id)
     msg = await update.message.reply_text(
@@ -388,7 +388,7 @@ async def handle_fullingest_button(
     if not bot.db or not bot.db.pool:
         await query.edit_message_text("⚠️ 資料庫未連線，無法排入攝取佇列")
         return
-    from src.ingest_runner import enqueue_request, register_status_message
+    from src.ledger.ingest_runner import enqueue_request, register_status_message
 
     user_id = query.from_user.id
     reused = await enqueue_request(bot.db.pool, user_id, mode="full")

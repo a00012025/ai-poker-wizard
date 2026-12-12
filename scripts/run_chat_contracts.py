@@ -10,5 +10,5 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parents[1]
     raise SystemExit(pytest.main([
         "-q", "-m", "chat_contract and not external and not gtow and not ocr",
-        str(root / "tests"), str(root / "scripts/regression_tests"),
+        str(root / "tests"),
     ]))

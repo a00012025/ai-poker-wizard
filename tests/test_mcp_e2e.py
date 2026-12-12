@@ -10,7 +10,7 @@ pytest.importorskip("mcp")
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from starlette.testclient import TestClient
 
-from src.mcp_live_gtow import LiveGTOW
+from src.post_session.live_gtow import LiveGTOW
 from src.post_session_mcp import build_server
 
 pytestmark = pytest.mark.e2e

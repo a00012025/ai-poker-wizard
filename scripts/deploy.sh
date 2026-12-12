@@ -1,5 +1,16 @@
 #!/bin/bash
-set -e
+set -eo pipefail
+
+if (( $# )); then
+  [[ $# == 1 && $1 == --dependency-tag ]] || { echo "Usage: $0 [--dependency-tag]" >&2; exit 2; }
+  cd "$(dirname "$0")/.."
+  # Dependencies are the first stage. Ignore the runtime image and application files.
+  key=$(awk 'toupper($1) == "FROM" && ++stage == 2 {exit} {print}' Dockerfile |
+        sha256sum - requirements.txt requirements-mcp.txt | sha256sum)
+  echo "ai-poker-wizard-deps:${key%% *}"
+  exit 0
+fi
+
 cd /home/harry/ai-poker-wizard
 
 python -m dotenv run -- bash -ec '
@@ -31,9 +42,7 @@ curl -fsS "https://${PROJECT_REF}.supabase.co/functions/v1/gtow-sync/health"
 echo
 
 # Only a locally prebuilt image for this exact dependency recipe may bypass installation.
-set -o pipefail
-key=$(sha256sum Dockerfile requirements.txt requirements-mcp.txt | sha256sum)
-deps="ai-poker-wizard-deps:${key%% *}"
+deps=$(bash scripts/deploy.sh --dependency-tag)
 if docker image inspect "$deps" >/dev/null 2>&1; then
   docker compose build --build-arg "DEPS=$deps"
 else

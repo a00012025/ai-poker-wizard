@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Fidelity check: 20 random lossy hands — ledger vs re-fetched API detail."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import asyncio
 import os
-import random
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import asyncpg
@@ -11,7 +14,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
-from gtow_analyze_api import hand_detail
+from src.gtow.analyze_api import hand_detail
 
 TPE = ZoneInfo("Asia/Taipei")
 

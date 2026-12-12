@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from coach_evidence import ToolSpec
-from coach_runtime import ChatWorkflow, WorkflowDeps
+from src.coach.evidence import ToolSpec
+from src.coach.runtime import ChatWorkflow, WorkflowDeps
 
 pytestmark = pytest.mark.chat_contract
 
@@ -240,70 +240,24 @@ def test_grounded_preflop_explanation_is_available_to_narrator():
     assert "AA 保護 limp range" in harness.model_calls[1]["input"]
 
 
-def test_range_query_preserves_whole_range_and_exact_hero_combo():
-    context = {"hand": {"hero_position": "BTN", "hero_hand": "AhKh"}}
+@pytest.mark.parametrize("street,position,question,expected_hand", [
+    ("preflop", "BTN", "Hero 的 range 有哪些牌？", {"hand": "AhKh"}),
+    ("turn", "BB", "對手 BB turn range？", {}),
+])
+def test_range_query_includes_exact_combo_only_for_hero(street, position, question, expected_hand):
+    args = {"street": street, "position": position}
+    fact = "Hero AhKh Call 61%" if expected_hand else "BB turn range 已取得"
     harness = Harness(
-        [
-            _response(
-                calls=[
-                    _call(
-                        "query_gto",
-                        {"street": "preflop", "position": "BTN"},
-                    )
-                ]
-            ),
-            _answer("Hero AhKh Call 61%。", ["E2.1"]),
-        ],
-        contexts={8: context},
-        tool_result="AhKh\nsolver 動作：Call 61%",
+        [_response(calls=[_call("query_gto", args)]), _answer(fact, ["E2.1"])],
+        contexts={8: {"hand": {"hero_position": "BTN", "hero_hand": "AhKh"}}},
+        tool_result=fact,
     )
+    answer = asyncio.run(harness.workflow.run(8, question, tool_specs=[_tool()]))
 
-    answer = asyncio.run(
-        harness.workflow.run(8, "Hero 的 range 有哪些牌？", tool_specs=[_tool()])
-    )
-
-    assert "61%" in answer
+    assert ("61%" if expected_hand else "BB turn") in answer
     assert harness.recorded[0]["tool_name"] == "query_gto"
-    assert harness.accepted == [(8, "Hero 的 range 有哪些牌？", answer)]
-    assert harness.executed == [
-        (
-            8,
-            "query_gto",
-            {
-                "street": "preflop",
-                "position": "BTN",
-                "include_range": True,
-                "hand": "AhKh",
-            },
-        )
-    ]
-
-
-def test_exact_combo_is_not_injected_for_opponent_position():
-    context = {"hand": {"hero_position": "BTN", "hero_hand": "AhKh"}}
-    harness = Harness(
-        [
-            _response(
-                calls=[
-                    _call(
-                        "query_gto",
-                        {"street": "turn", "position": "BB"},
-                    )
-                ]
-            ),
-            _answer("BB turn range 已取得。", ["E2.1"]),
-        ],
-        contexts={8: context},
-        tool_result="BB turn range 已取得",
-    )
-
-    asyncio.run(harness.workflow.run(8, "對手 BB turn range？", tool_specs=[_tool()]))
-
-    assert harness.executed[0][2] == {
-        "street": "turn",
-        "position": "BB",
-        "include_range": True,
-    }
+    assert harness.accepted == [(8, question, answer)]
+    assert harness.executed == [(8, "query_gto", {**args, "include_range": True, **expected_hand})]
 
 
 def test_hand_strength_is_preloaded_from_local_evaluator():
@@ -350,58 +304,34 @@ def test_hand_strength_uses_latest_board_when_question_omits_street():
     assert harness.evaluated == [(9, {"hand": "QdJs", "board": "6hAc5d2c9s"})]
 
 
+def _local_tool_run(answer, *, arguments="{}", result="solver fact", recorder=None):
+    harness = Harness([
+        _response(calls=[_call("local_tool", arguments, encode=False)]),
+        _answer(answer, ["E2.1"]),
+    ], tool_result=result)
+    workflow = (ChatWorkflow(replace(harness.deps, record_tool_call=recorder))
+                if recorder else harness.workflow)
+    reply = asyncio.run(workflow.run(10, "整理工具結果", tool_specs=[_tool("local_tool")]))
+    assert reply == answer
+    return harness
+
+
 @pytest.mark.parametrize("arguments", ["{bad json", json.dumps(["not", "object"])])
 def test_malformed_tool_arguments_are_evidence_not_exceptions(arguments):
-    harness = Harness(
-        [
-            _response(calls=[_call("local_tool", arguments, encode=False)]),
-            _answer("工具參數無法解析。", ["E2.1"]),
-        ]
-    )
-
-    answer = asyncio.run(
-        harness.workflow.run(10, "整理工具結果", tool_specs=[_tool("local_tool")])
-    )
-
-    assert "無法解析" in answer
-    assert harness.executed == []
-    assert harness.recorded == []
+    harness = _local_tool_run("工具參數無法解析。", arguments=arguments)
+    assert not harness.executed and not harness.recorded
 
 
 def test_tool_exception_is_recorded_and_does_not_escape():
-    harness = Harness(
-        [
-            _response(calls=[_call("local_tool", {})]),
-            _answer("工具查詢失敗。", ["E2.1"]),
-        ],
-        tool_result=RuntimeError("boom"),
-    )
-
-    answer = asyncio.run(
-        harness.workflow.run(11, "整理工具結果", tool_specs=[_tool("local_tool")])
-    )
-
-    assert answer == "工具查詢失敗。"
+    harness = _local_tool_run("工具查詢失敗。", result=RuntimeError("boom"))
     assert harness.recorded[0]["tool_result"] == "工具查詢失敗：boom"
 
 
 def test_tool_recording_failure_is_non_fatal():
-    harness = Harness(
-        [
-            _response(calls=[_call("local_tool", {})]),
-            _answer("已取得資料。", ["E2.1"]),
-        ]
-    )
-
     async def broken_recorder(**kwargs):
         raise RuntimeError("database unavailable")
 
-    workflow = ChatWorkflow(replace(harness.deps, record_tool_call=broken_recorder))
-
-    assert (
-        asyncio.run(workflow.run(12, "整理工具結果", tool_specs=[_tool("local_tool")]))
-        == "已取得資料。"
-    )
+    _local_tool_run("已取得資料。", recorder=broken_recorder)
 
 
 def test_duplicate_tool_calls_execute_only_once():
@@ -574,22 +504,25 @@ def test_missing_solver_evidence_fails_closed_without_narrator():
     assert harness.accepted == [(17, "turn range 頻率？", answer)]
 
 
-def test_unsupported_number_is_repaired_before_history_commit():
+@pytest.mark.parametrize("drafts,expected", [
+    pytest.param([_answer("HJ turn 下注 99%。", ["E2.1"]), _answer("HJ turn 下注 62%。", ["E2.1"])],
+                 "62%", id="repair-unsupported-frequency"),
+    pytest.param([_response(text="invalid") for _ in range(3)],
+                 "HJ turn 下注 62%", id="fallback-to-tool-evidence"),
+    pytest.param([_answer("目前只能確認 HJ turn 下注 62%。", ["E2.1"], needs_more_evidence=True)],
+                 "只能確認", id="accept-honest-partial-answer"),
+])
+def test_only_verified_final_answer_reaches_history(drafts, expected):
+    question = "HJ turn 下注頻率？"
     harness = Harness(
-        [
-            _response(calls=[_call("query_gto", {"street": "turn"})]),
-            _answer("HJ turn 下注 99%。", ["E2.1"]),
-            _answer("HJ turn 下注 62%。", ["E2.1"]),
-        ],
+        [_response(calls=[_call("query_gto", {"street": "turn"})]), *drafts],
         tool_result="HJ turn 下注 62%",
     )
+    answer = asyncio.run(harness.workflow.run(18, question, tool_specs=[_tool()]))
 
-    answer = asyncio.run(
-        harness.workflow.run(18, "HJ turn 下注頻率？", tool_specs=[_tool()])
-    )
-
-    assert "62%" in answer and "99%" not in answer
-    assert harness.accepted == [(18, "HJ turn 下注頻率？", answer)]
+    assert expected in answer and "99%" not in answer and "invalid" not in answer
+    assert not harness.responses
+    assert harness.accepted == [(18, question, answer)]
 
 
 def test_verified_answer_need_not_repeat_exact_combo():
@@ -616,46 +549,6 @@ def test_verified_answer_need_not_repeat_exact_combo():
 
     assert answer == "Hero 主要跟注 61%。"
     assert harness.accepted == [(19, "Hero 這手 turn 怎麼打？", answer)]
-
-
-def test_three_invalid_narrations_fall_back_to_deterministic_evidence():
-    harness = Harness(
-        [
-            _response(calls=[_call("query_gto", {"street": "turn"})]),
-            _response(text="not json"),
-            _response(text="still not json"),
-            _response(text="invalid again"),
-        ],
-        tool_result="HJ turn 下注 62%",
-    )
-
-    answer = asyncio.run(
-        harness.workflow.run(20, "HJ turn 下注頻率？", tool_specs=[_tool()])
-    )
-
-    assert answer == "*核心資料*\n• HJ turn 下注 62%"
-    assert harness.accepted == [(20, "HJ turn 下注頻率？", answer)]
-
-
-def test_honest_partial_answer_can_be_accepted():
-    harness = Harness(
-        [
-            _response(calls=[_call("query_gto", {"street": "turn"})]),
-            _answer(
-                "目前只能確認 HJ turn 下注 62%。",
-                ["E2.1"],
-                needs_more_evidence=True,
-            ),
-        ],
-        tool_result="HJ turn 下注 62%",
-    )
-
-    answer = asyncio.run(
-        harness.workflow.run(21, "HJ turn 下注頻率？", tool_specs=[_tool()])
-    )
-
-    assert "只能確認" in answer
-    assert harness.accepted == [(21, "HJ turn 下注頻率？", answer)]
 
 
 def test_concurrent_chats_keep_history_and_answers_isolated():
@@ -848,13 +741,13 @@ def test_followup_coach_can_answer_immediately_or_after_an_mcp_call():
      {"spot": {"gametype": "Cash6mGeneral_6mNL100R2"}}),
 ])
 def test_coach_inherits_sizing_only_for_current_mtt_decisions(name, args, expected):
-    from coach_runtime import hand_tool_args
+    from src.coach.runtime import hand_tool_args
 
     assert hand_tool_args(name, args, {"solution_size": "single"}) == expected
 
 
 def test_coach_mcp_uses_resolved_asymmetric_tree_for_followup():
-    from coach_runtime import hand_tool_args
+    from src.coach.runtime import hand_tool_args
 
     stacks = "25.125-37.125-19.125-20.125-25.125-12.125-18.125-53.125"
     context = {"solution_size": "single", "stacks": stacks, "depth": 25.125}

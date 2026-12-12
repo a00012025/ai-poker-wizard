@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 from pathlib import Path
 
-from ocr.n8_parser import parse_n8_screenshot  # noqa: E402
+from src.ocr.n8_parser import parse_n8_screenshot  # noqa: E402
 
 
 @pytest.mark.integration

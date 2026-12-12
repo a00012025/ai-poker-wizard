@@ -15,7 +15,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 
-from ocr.n8_parser import parse_n8_screenshot
+from src.ocr.n8_parser import parse_n8_screenshot
 
 
 def test_h3433_triggers_ensemble_and_bubbles_diagnostic():

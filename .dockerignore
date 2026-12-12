@@ -23,7 +23,7 @@ data/
 tests/
 docs/
 *.png
-!scripts/ocr/templates/dealer_button.png
+!src/ocr/templates/dealer_button.png
 **/__pycache__/
 **/*.pyc
 .pytest_cache/
@@ -31,7 +31,6 @@ docs/
 .coverage*
 .github/
 chrome-extension/
-scripts/regression_tests/
 scripts/_tmp.py
 AGENTS.md
 CLAUDE.md

@@ -21,11 +21,11 @@ def test_python_feature_requires_a_test_change():
 
 def test_regression_test_satisfies_python_change():
     production, tests = classify_changes(
-        ["scripts/coach_runtime.py", "scripts/regression_tests/test_coach_teaching.py"]
+        ["src/coach/runtime.py", "tests/regression/test_coach_teaching.py"]
     )
 
-    assert production == ["scripts/coach_runtime.py"]
-    assert tests == ["scripts/regression_tests/test_coach_teaching.py"]
+    assert production == ["src/coach/runtime.py"]
+    assert tests == ["tests/regression/test_coach_teaching.py"]
     assert validation_error(production, tests) is None
 
 

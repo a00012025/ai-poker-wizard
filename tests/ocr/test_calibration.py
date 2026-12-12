@@ -6,7 +6,7 @@ import random
 import pytest
 
 
-from ocr.calibration import (
+from src.ocr.calibration import (
     expected_calibration_error,
     precision_coverage_curve,
     reliability_bins,

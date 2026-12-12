@@ -18,13 +18,13 @@ uv run python scripts/validation_report.py --source image --code DUP_CARD --work
    missed bets for `ORPHAN_CALL` and missing seats for `PREFLOP_LEN`. Use `fix-hand`
    for parser errors and require `hand_validator.validate_hand(corrected).ok`.
    For a correct parse flagged in error, add a failing case and fix
-   `scripts/hand_validator.py`. Never silence a new flag by adding it to
+   `src/hands/validator.py`. Never silence a new flag by adding it to
    `KNOWN_VALIDATOR_FLAGS`.
 3. Run the corpus test and repeat the report. Confirm the hand also passes live
    re-parsing via the snapshot suite. A corrected stored answer alone can clear
    the report.
 
 ```bash
-uv run python scripts/regression_test.py scripts/regression_tests/test_validation.py
+uv run python scripts/regression_test.py tests/regression/test_validation.py
 uv run python scripts/validation_report.py
 ```

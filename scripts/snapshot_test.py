@@ -14,21 +14,22 @@ Usage:
     python scripts/snapshot_test.py --set-expected H2489 '{"hero_hand":"T9s",...}'
                                                       # Set corrected expected_json
 
-Requires SUPABASE_CONN. Set GTOW_USER_ID to the synced owner for uncached requests.
+Requires SUPABASE_CONN. Uncached requests use GTOW_USER_ID or OWNER_CHAT_ID.
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import asyncio
+from contextlib import aclosing
 import json
 import os
-import sys
 import time
-from pathlib import Path
 
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-# Layer-1 text re-parse imports poker_session, which lives in src/.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import asyncpg
 
@@ -90,8 +91,8 @@ def _analyze_snapshot_hand(hand_json: dict) -> dict:
     golden produced from the owner's mutable root ``.gto_cache`` can disagree
     with the committed snapshot cache even when the code has not changed.
     """
-    import gto_cache
-    from analyze_hand import analyze_hand_full
+    from src.gtow import cache as gto_cache
+    from src.solver.analyze_hand import analyze_hand_full
 
     SNAPSHOT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     # A recorded 204 is part of the fixture. Only live misses expire.
@@ -176,7 +177,7 @@ def run_layer1_ocr(snapshot: dict) -> tuple[bool, str]:
     expected = _expected_hand(snapshot)
 
     try:
-        from ocr.n8_parser import parse_n8_screenshot
+        from src.ocr.n8_parser import parse_n8_screenshot
         result = parse_n8_screenshot(bytes(image_data))
     except Exception as e:
         return False, f"OCR error: {e}"
@@ -219,11 +220,14 @@ def run_layer1_text(snapshot: dict) -> tuple[bool, str]:
 
     expected = _expected_hand(snapshot)
 
-    try:
-        from poker_session import PokerSession
+    async def parse():
+        from src.poker_session import PokerSession
 
-        # Exercise the production parser, including deterministic repair gates.
-        parsed = _run(PokerSession()._parse_hand(-1, user_input))
+        async with aclosing(PokerSession()) as session:
+            return await session._parse_hand(-1, user_input)
+
+    try:
+        parsed = _run(parse())
     except Exception as e:
         return False, f"Parse error: {e}"
 
@@ -262,7 +266,7 @@ def run_layer2_gto(snapshot: dict) -> tuple[bool, str]:
     # counts, action sequences, ranges and line count are still exact. Without
     # the snapshot .gto_cache (e.g. a fresh worktree) the live re-fetch wobbles
     # the last digit (±0.01bb / ±0.2pp), which is not a regression.
-    from gto_text_compare import gto_text_matches
+    from src.solver.gto_text_compare import gto_text_matches
     ok, msg = gto_text_matches(expected_stripped, actual_stripped)
     if not ok:
         return False, f"GTO text mismatch: {msg}"
@@ -321,7 +325,7 @@ def cmd_set_expected(hand_id: str, json_patch: str):
 
 
 def cmd_test(hand_id_filter: str | None = None):
-    """Run regression tests."""
+    """Count a hand as passed only when both layers pass."""
     snapshots = _run(_fetch_regression_snapshots(hand_id_filter))
     if hand_id_filter and not snapshots:
         print(f"ERROR: Snapshot {hand_id_filter} not found.")
@@ -331,7 +335,6 @@ def cmd_test(hand_id_filter: str | None = None):
         return True
 
     passed = 0
-    failed = 0
     t0 = time.time()
 
     for s in snapshots:
@@ -349,21 +352,13 @@ def cmd_test(hand_id_filter: str | None = None):
             ok, msg = run_layer1_text(s)
             label = "L1-Parse"
 
-        if ok:
-            print(f"  \033[32mPASS\033[0m {label}: {msg}")
-        else:
-            print(f"  \033[31mFAIL\033[0m {label}: {msg}")
-            failed += 1
-
-        # Layer 2: GTO output test
         ok2, msg2 = run_layer2_gto(s)
-        if ok2:
-            print(f"  \033[32mPASS\033[0m L2-GTO: {msg2}")
-            passed += 1
-        else:
-            print(f"  \033[31mFAIL\033[0m L2-GTO: {msg2}")
-            failed += 1
+        for success, layer, detail in ((ok, label, msg), (ok2, "L2-GTO", msg2)):
+            status = "\033[32mPASS" if success else "\033[31mFAIL"
+            print(f"  {status}\033[0m {layer}: {detail}")
+        passed += ok and ok2
 
+    failed = len(snapshots) - passed
     total = time.time() - t0
     print(f"\n{'='*60}")
     print(f"Snapshot tests: {passed} passed, {failed} failed ({total:.1f}s)")
@@ -371,24 +366,25 @@ def cmd_test(hand_id_filter: str | None = None):
     return failed == 0
 
 
-# ── Main ──
+def main(args):
+    if owner := os.getenv("OWNER_CHAT_ID"):
+        os.environ.setdefault("GTOW_USER_ID", owner)
+    match args:
+        case []:
+            return cmd_test()
+        case [hid] if hid.startswith("H"):
+            return cmd_test(hid)
+        case ["--list"]:
+            cmd_list()
+        case ["--add" | "--update" as command, hid]:
+            cmd_update(hid, flag=command == "--add")
+        case ["--set-expected", hid, patch]:
+            cmd_set_expected(hid, patch)
+        case _:
+            print(__doc__)
+            return False
+    return True
+
 
 if __name__ == "__main__":
-    args = sys.argv[1:]
-
-    if not args:
-        success = cmd_test()
-        sys.exit(0 if success else 1)
-
-    if args[0] == "--list":
-        cmd_list()
-    elif args[0] in ("--add", "--update") and len(args) >= 2:
-        cmd_update(args[1], flag=args[0] == "--add")
-    elif args[0] == "--set-expected" and len(args) >= 3:
-        cmd_set_expected(args[1], args[2])
-    elif args[0].startswith("H"):
-        success = cmd_test(args[0])
-        sys.exit(0 if success else 1)
-    else:
-        print(__doc__)
-        sys.exit(1)
+    sys.exit(0 if main(sys.argv[1:]) else 1)

@@ -1,43 +1,14 @@
 """N8 preflop hero-marker cleanup avoids adjacent opponent bleed."""
-from __future__ import annotations
+
+import pytest
+
+from src.ocr.panel_entries import _filter_action_entries
 
 
-from ocr.n8_actions import _filter_action_entries  # noqa: E402
-
-
-def test_named_hero_markers_become_opponents_when_anonymous_hero_exists():
-    entries = [
-        {"type": "opponent", "position": "UTG", "action": "Fold", "size": None},
-        {
-            "type": "hero",
-            "position": "UTG+1",
-            "action": "Fold",
-            "size": None,
-            "player_name": "adjacent villain",
-        },
-        {"type": "hero", "position": None, "action": "Fold", "size": None},
+@pytest.mark.parametrize("named,anonymous", [("Fold", "Fold"), ("Raise", "Call")])
+def test_anonymous_hero_takes_precedence_over_yellow_opponent(named, anonymous):
+    rows = [
+        {"type": "hero", "action": named, "player_name": "adjacent villain"},
+        {"type": "hero", "action": anonymous},
     ]
-
-    filtered = _filter_action_entries(entries)
-
-    assert filtered[1]["type"] == "opponent"
-    assert filtered[2]["type"] == "hero"
-
-
-def test_named_non_fold_hero_bleed_does_not_hide_anonymous_real_hero_action():
-    entries = [
-        {
-            "type": "hero",
-            "position": "UTG",
-            "action": "Raise",
-            "size": 2.0,
-            "player_name": "false yellow villain",
-        },
-        {"type": "opponent", "position": "BTN", "action": "Fold", "size": None},
-        {"type": "hero", "position": "BB", "action": "Call", "size": 1.0},
-    ]
-
-    filtered = _filter_action_entries(entries)
-
-    assert filtered[0]["type"] == "opponent"
-    assert filtered[2]["type"] == "hero"
+    assert _filter_action_entries(rows) == [dict(rows[0], type="opponent"), rows[1]]

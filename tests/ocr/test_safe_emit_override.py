@@ -1,7 +1,7 @@
 """Verify emitted hands against history, independent of model confidence drift."""
 import pytest
 
-import ocr_precision
+from scripts import ocr_precision
 
 
 @pytest.mark.integration

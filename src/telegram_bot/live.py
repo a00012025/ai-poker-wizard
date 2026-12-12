@@ -10,7 +10,7 @@ from functools import partial
 from pathlib import Path
 
 import telegram
-from card_display import cards_to_emoji
+from src.hands.description import describe_hand
 from telegram import Update
 from telegram.ext import ContextTypes
 
@@ -19,8 +19,27 @@ from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 from .delivery import _ResilientStatus, _send_reply
 from .queue import handle_queue_button
 
-LIVE_SESSION_LIST_LIMIT = 8
-ONLINE_SESSION_LIST_LIMIT = 8
+
+def _report_options(bot, buttons):
+    return {
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+        "reply_markup": bot._rows_to_markup(buttons),
+    }
+
+
+def _live_page(bot, session_id, result, page=0):
+    from src.live.report import render_session_page, session_page_buttons
+
+    html, _, _ = render_session_page(result, page)
+    return html, _report_options(bot, session_page_buttons(result, session_id, page))
+
+
+async def _send_live_page(bot, send, session_id, html, options):
+    from src.live.flow import set_session_message
+
+    sent = await send(html, **options)
+    await set_session_message(bot.db.pool, session_id, sent.message_id)
 
 
 def _estimate_live_batch_minutes(hand_count: int) -> tuple[int, int]:
@@ -46,10 +65,8 @@ def _recent_live_sessions_payload(sessions: list[dict]) -> tuple[str, list[list[
     lines = ["🃏 <b>最近線下 Sessions</b>", "點按鈕可重新傳送該場復盤列表。", ""]
     buttons: list[list[dict]] = []
     for i, session in enumerate(sessions, 1):
-        result = session.get("result") or {}
-        totals = result.get("totals") or {}
-        hands = int(totals.get("hands") or len(result.get("hands") or []))
-        mistakes = int(totals.get("mistakes") or 0)
+        hands = session["hands"]
+        mistakes = session["mistakes"]
         created_at = session.get("created_at")
         created_label = ""
         if created_at:
@@ -57,7 +74,7 @@ def _recent_live_sessions_payload(sessions: list[dict]) -> tuple[str, list[list[
 
             local_created = created_at.astimezone(ZoneInfo("Asia/Taipei"))
             created_label = local_created.strftime("%H:%M")
-        raw_date = str(result.get("date") or "")
+        raw_date = str(session.get("date") or "")
         date_match = re.fullmatch(r"\d{4}-(\d{1,2})-(\d{1,2})", raw_date)
         if date_match:
             date_label = f"{int(date_match.group(1))}/{int(date_match.group(2))}"
@@ -89,7 +106,7 @@ def _recent_online_sessions_payload(
 
     from html import escape as _esc
 
-    from session_review import _session_span, session_callback_key
+    from src.ledger.session_review import _session_span, session_callback_key
 
     lines = [
         "♠️ <b>最近線上 Sessions</b>",
@@ -133,58 +150,37 @@ async def live_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
 
-async def live_sessions_command(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE
-):
-    """/lives — owner-only: list recent persisted live-session reports."""
+async def live_sessions_command(bot, update, context):
+    await _list_sessions(bot, update, live=True)
+
+
+async def online_sessions_command(bot, update, context):
+    await _list_sessions(bot, update, live=False)
+
+
+async def _list_sessions(bot, update, *, live):
     if not bot._is_owner(update):
         return
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("Database not connected.")
         return
-    bot.log.info(f"[{bot._user_label(update)}] /lives")
-    from live_flow import list_recent_sessions
+    bot.log.info("[%s] /%s", bot._user_label(update), "lives" if live else "sessions")
+    if live:
+        from src.live.flow import list_recent_sessions
 
-    sessions = await list_recent_sessions(
-        bot.db.pool, update.effective_chat.id, LIVE_SESSION_LIST_LIMIT
-    )
-    html, buttons = _recent_live_sessions_payload(sessions)
-    await update.message.reply_text(
-        html,
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-        reply_markup=bot._rows_to_markup(buttons),
-    )
+        sessions = await list_recent_sessions(bot.db.pool, update.effective_chat.id)
+        html, buttons = _recent_live_sessions_payload(sessions)
+    else:
+        from src.ledger.session_review import list_recent_sessions
 
-
-async def online_sessions_command(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE
-):
-    """/sessions — owner-only: list recent online sessions for review resend."""
-    if not bot._is_owner(update):
-        return
-    if not (bot.db and bot.db.pool):
-        await update.message.reply_text("Database not connected.")
-        return
-    bot.log.info(f"[{bot._user_label(update)}] /sessions")
-    from session_review import list_recent_sessions
-
-    sessions = await list_recent_sessions(bot.db.pool, ONLINE_SESSION_LIST_LIMIT)
-    html, buttons = _recent_online_sessions_payload(sessions)
-    await update.message.reply_text(
-        html,
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-        reply_markup=bot._rows_to_markup(buttons),
-    )
+        html, buttons = _recent_online_sessions_payload(await list_recent_sessions(bot.db.pool))
+    await update.message.reply_text(html, **_report_options(bot, buttons))
 
 
 async def _process_live_batch(bot, update: Update, text: str):
     """Run scripts/live_flow.py on the batch, reply with the deviation
     report + [Hand N 詳細] callbacks + 🎯 drill URL buttons."""
-    import json as _json
-
-    from live_shorthand import split_batch
+    from src.live.shorthand import split_batch
 
     label = bot._user_label(update)
     n = len(split_batch(text))
@@ -226,57 +222,34 @@ async def _process_live_batch(bot, update: Update, text: str):
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
         )
-        if getattr(proc, "stdout", None) is None:  # unit-test/process fallback
-            out, _ = await proc.communicate()
-        else:
-            output = bytearray()
-            while line := await proc.stdout.readline():
-                output.extend(line)
-                match = re.match(
-                    rb"\[(\d+)/(\d+)\] (?:grading|completed)", line)
-                if match:
-                    current, total = map(int, match.groups())
-                    try:
-                        await msg.edit_text(
-                            f"🃏 評分中：第 {current}/{total} 手…")
-                    except Exception:
-                        pass
-            await proc.wait()
-            out = bytes(output)
+        tail = ""
+        while line := await proc.stdout.readline():
+            tail = (tail + line.decode(errors="replace"))[-500:]
+            match = re.match(rb"\[(\d+)/(\d+)\] (?:grading|completed)", line)
+            if match:
+                current, total = map(int, match.groups())
+                try:
+                    await msg.edit_text(f"🃏 評分中：第 {current}/{total} 手…")
+                except Exception:
+                    pass
+        await proc.wait()
         if proc.returncode != 0 or not Path(tmp_out).exists():
-            tail = out.decode(errors="replace")[-500:]
             await msg.edit_text(
                 LLM_API_ERROR_MESSAGE if is_llm_api_error(tail)
                 else f"⚠️ 匯入失敗：\n{tail}")
             return
-        result = _json.loads(Path(tmp_out).read_text())
-        from live_flow import (
-            hand_id_for,
-            save_session,
-            set_session_message,
-        )
-        from live_report import render_session_page, session_page_buttons
+        from src.live.flow import hand_id_for, save_session
 
-        date_str = result.get("date")
-        session_key = hand_id_for(text, date_str)
-        async with bot.db.pool.acquire() as conn:
-            session_id = await save_session(
-                conn, session_key, update.effective_chat.id, result
-            )
-        html, _prev, _next = render_session_page(result, 0)
-        markup = bot._rows_to_markup(session_page_buttons(result, session_id, 0))
+        result = json.loads(Path(tmp_out).read_text())
+        session_id = await save_session(
+            bot.db.pool, hand_id_for(text, result.get("date")), update.effective_chat.id, result
+        )
+        report = _live_page(bot, session_id, result)
         try:
             await msg.delete()
         except Exception:
             pass
-        sent = await update.message.reply_text(
-            html,
-            parse_mode="HTML",
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
-        async with bot.db.pool.acquire() as conn:
-            await set_session_message(conn, session_id, sent.message_id)
+        await _send_live_page(bot, update.message.reply_text, session_id, *report)
         bot.log.info(f"[{label}] /live done: {result['totals']}")
     except Exception as e:
         bot.log.error(f"[{label}] /live failed: {e}", exc_info=True)
@@ -295,19 +268,16 @@ async def _process_live_batch(bot, update: Update, text: str):
 async def _apply_live_resend(
     bot, update, context, session_id: int, hand_idx: int, block: str
 ):
-    from live_flow import (
+    from src.live.flow import (
         load_session,
         overwrite_hand,
         process_resend_block,
         resend_entry_can_replace,
         resend_failure_message,
-        set_session_message,
     )
-    from live_report import render_session_page, session_page_buttons
 
     msg = await update.message.reply_text("🔁 重新解析並覆蓋中…")
-    async with bot.db.pool.acquire() as conn:
-        session_hint = await load_session(conn, session_id)
+    session_hint = await load_session(bot.db.pool, session_id)
     if not session_hint:
         await msg.edit_text("這個線下 session 已過期，請重跑 /live。")
         return
@@ -320,18 +290,15 @@ async def _apply_live_resend(
     # Parsing and solver grading is synchronous; do it off the event loop and
     # before acquiring the write transaction/connection.  The worker thread
     # must receive the requesting user's GTO token and clear it afterward.
-    _user_id = update.effective_user.id
-    _refresh_token = refresh_token
-    _setup = bot._setup_user_token
-    _clear = bot._clear_user_token
-    _date = session_hint["result"].get("date")
+    user_id = update.effective_user.id
+    date = session_hint["result"].get("date")
 
     def _process_with_token():
-        _setup(_user_id, _refresh_token)
+        bot._setup_user_token(user_id, refresh_token)
         try:
-            return process_resend_block(block, _date)
+            return process_resend_block(block, date)
         finally:
-            _clear()
+            bot._clear_user_token()
 
     new_entry = await asyncio.to_thread(_process_with_token)
     old_entry = session_hint["result"]["hands"][hand_idx]
@@ -351,10 +318,7 @@ async def _apply_live_resend(
         return
 
     session = applied["session"]
-    result = applied["result"]
-    page = applied["page"]
-    html, _prev, _next = render_session_page(result, page)
-    markup = bot._rows_to_markup(session_page_buttons(result, session_id, page))
+    html, options = _live_page(bot, session_id, applied["result"], applied["page"])
     try:
         await msg.delete()
     except Exception:
@@ -365,40 +329,22 @@ async def _apply_live_resend(
                 html,
                 chat_id=session["chat_id"],
                 message_id=session["message_id"],
-                parse_mode="HTML",
-                disable_web_page_preview=True,
-                reply_markup=markup,
+                **options,
             )
             await update.message.reply_text(f"✅ Hand {hand_idx + 1} 已更新。")
             return
         except Exception:
             bot.log.warning("live resend edit_message_text failed", exc_info=True)
-    sent = await update.message.reply_text(
-        html, parse_mode="HTML", disable_web_page_preview=True, reply_markup=markup
-    )
-    async with bot.db.pool.acquire() as conn:
-        await set_session_message(conn, session_id, sent.message_id)
+    await _send_live_page(bot, update.message.reply_text, session_id, html, options)
 
 
 async def _send_or_edit_session_page(bot, query, session: dict, page: int):
-    """Re-render one live session page and edit the report message in place."""
-    from live_flow import (
-        update_session_result,
-    )
-    from live_report import render_session_page, session_page_buttons
+    from src.live.flow import set_session_page
 
-    result = session["result"]
-    html, _prev, _next = render_session_page(result, page)
-    markup = bot._rows_to_markup(session_page_buttons(result, session["id"], page))
-    async with bot.db.pool.acquire() as conn:
-        await update_session_result(conn, session["id"], result, page)
+    html, options = _live_page(bot, session["id"], session["result"], page)
+    await set_session_page(bot.db.pool, session["id"], page)
     try:
-        await query.edit_message_text(
-            html,
-            parse_mode="HTML",
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await query.edit_message_text(html, **options)
     except telegram.error.BadRequest as exc:
         if "Message is not modified" not in str(exc):
             raise
@@ -414,7 +360,7 @@ async def review_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
         return
     parts = (update.message.text or "").split()
     sid = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
-    from session_review import resolve_session
+    from src.ledger.session_review import resolve_session
 
     session = await resolve_session(bot.db.pool, sid)
     if not session:
@@ -422,19 +368,14 @@ async def review_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
             "還沒有可復盤的 session — 先用 ♠ 同步手牌或 /ingest。"
         )
         return
-    from session_review import render_tg
+    from src.ledger.session_review import render_tg
     out = render_tg(await _compute_review(bot.db.pool, context, session, update.effective_user.id))
-    await update.message.reply_text(
-        out["html"],
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-        reply_markup=bot._rows_to_markup(out["buttons"]),
-    )
+    await update.message.reply_text(out["html"], **_report_options(bot, out["buttons"]))
 
 
 async def _compute_review(pool, context, session, user_id):
     """Explicit requests refresh both the stable and legacy callback keys."""
-    from session_review import compute, session_callback_key
+    from src.ledger.session_review import compute, session_callback_key
 
     data = await compute(pool, session, user_id=user_id)
     cache = context.application.bot_data.setdefault("srev", {})
@@ -443,7 +384,7 @@ async def _compute_review(pool, context, session, user_id):
 
 
 async def _cached_review(pool, context, key: str | int, user_id):
-    from session_review import resolve_session, resolve_session_key
+    from src.ledger.session_review import resolve_session, resolve_session_key
 
     cached = context.application.bot_data.get("srev", {}).get(key)
     if cached is not None:
@@ -479,7 +420,7 @@ async def _session_review_enqueue(
     if i >= len(items):
         await query.answer("這個項目已不在清單上。")
         return
-    from queue_feed import enqueue_one
+    from src.training.queue_feed import enqueue_one
 
     result = await enqueue_one(bot.db.pool, items[i]["enqueue_item"])
     await query.answer(
@@ -500,7 +441,7 @@ async def _session_review_enqueue(
 
 async def _live_add_menu(bot, context, chat_id, session, hand_idx: int):
     """Expand a live hand's graded decisions as ➕ manual-add buttons."""
-    from queue_feed import qex_submenu
+    from src.training.queue_feed import qex_submenu
 
     hands = session["result"]["hands"]
     if hand_idx < 0 or hand_idx >= len(hands) or not hands[hand_idx].get("ok"):
@@ -557,36 +498,19 @@ async def handle_live_button(
         return
 
     if data.startswith("lvs:"):
-        from live_flow import (
-            load_session,
-            set_session_message,
-        )
-        from live_report import render_session_page, session_page_buttons
+        from src.live.flow import load_session
 
-        _, sid = data.split(":")
-        async with bot.db.pool.acquire() as conn:
-            session = await load_session(conn, int(sid))
+        session = await load_session(bot.db.pool, int(data.split(":")[1]))
         if not session or session["chat_id"] != chat_id:
             await query.answer("找不到這個線下 session。")
             return
         await query.answer()
-        html, _prev, _next = render_session_page(session["result"], 0)
-        markup = bot._rows_to_markup(
-            session_page_buttons(session["result"], session["id"], 0)
-        )
-        sent = await context.bot.send_message(
-            chat_id,
-            html,
-            parse_mode="HTML",
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
-        async with bot.db.pool.acquire() as conn:
-            await set_session_message(conn, session["id"], sent.message_id)
+        report = _live_page(bot, session["id"], session["result"])
+        await _send_live_page(bot, partial(context.bot.send_message, chat_id), session["id"], *report)
         return
 
     if data.startswith("ors:"):
-        from session_review import resolve_session_key
+        from src.ledger.session_review import resolve_session_key
 
         _, stable_key = data.split(":", 1)
         session = await resolve_session_key(bot.db.pool, stable_key)
@@ -594,26 +518,19 @@ async def handle_live_button(
             await query.answer("找不到這個線上 session，可能已被重建。")
             return
         await query.answer()
-        from session_review import render_tg
+        from src.ledger.session_review import render_tg
         out = render_tg(await _compute_review(bot.db.pool, context, session, user_id))
-        await context.bot.send_message(
-            chat_id,
-            out["html"],
-            parse_mode="HTML",
-            disable_web_page_preview=True,
-            reply_markup=bot._rows_to_markup(out["buttons"]),
-        )
+        await context.bot.send_message(chat_id, out["html"], **_report_options(bot, out["buttons"]))
         return
 
     if data.startswith(("lvpg:", "lvadd:", "lvr:")):
         from html import escape as _esc
 
-        from live_flow import load_session
-        from live_report import _repair_explanation
+        from src.live.flow import load_session
+        from src.live.report import _repair_explanation
 
         action, sid, index = data.split(":")
-        async with bot.db.pool.acquire() as conn:
-            session = await load_session(conn, int(sid))
+        session = await load_session(bot.db.pool, int(sid))
         if not session:
             await query.answer("這個線下 session 已過期，請重跑 /live。")
             return
@@ -648,7 +565,7 @@ async def handle_live_button(
 
     if data.startswith("src2:"):
         _, stable_key, i_s = data.split(":")
-        from session_review import _load_detail
+        from src.ledger.session_review import _load_detail
 
         # A cache miss can trigger multiple solver requests.
         await bot._answer_callback_safely(query, "⏳ 正在準備教練分析…")
@@ -675,7 +592,7 @@ async def handle_live_button(
             )
             return
         try:
-            from analysis_fidelity_check import reconstruct_analyze_hand
+            from src.gtow.reconstruct import reconstruct_analyze_hand
 
             hand_json = reconstruct_analyze_hand(dict(row), detail)
         except Exception:
@@ -755,30 +672,6 @@ def _decode_live_parsed_json(value) -> dict | None:
     return None
 
 
-def _live_hand_desc(hand_id: str, hand: dict) -> str:
-    """Deterministic hand description for live deep-dive coaching."""
-    desc = [
-        f"Hand ID: {hand_id}",
-        f"Hero {hand.get('hero_position')} {cards_to_emoji(hand.get('hero_hand'))} "
-        f"({hand.get('effective_bb')}bb, {hand.get('players_at_table') or hand.get('num_players') or 8}人)",
-        f"Preflop: {hand.get('preflop_actions')}",
-    ]
-    for street in hand.get("streets") or []:
-        board = (
-            street.get("board") or street.get("card") or street.get("cards") or ""
-        )
-        acts = " ".join(
-            f"{a.get('position')}:{a.get('action')}"
-            + (f"({a.get('size')}bb)" if a.get("size") is not None else "")
-            for a in (street.get("actions") or [])
-        )
-        desc.append(f"{cards_to_emoji(board)} → {acts}".rstrip())
-    repairs = hand.get("_repairs") or []
-    if repairs:
-        desc.append("Live parse repairs: " + "；".join(str(r) for r in repairs))
-    return "\n".join(desc)
-
-
 async def _analyze_stored_hand(
     bot, chat_id, user_id, hand_id, hand_json, on_status, refresh_token, *, source,
 ) -> str:
@@ -800,7 +693,7 @@ async def _analyze_stored_hand(
     if on_status:
         await on_status("查詢 GTO 策略中...")
     if source == "live":
-        from solver_tree_policy import select_hand_size
+        from src.solver.tree_policy import select_hand_size
         if select_hand_size(hand_json) == "single":
             hand_json = dict(hand_json, solution_size="single")
     context = await bot.session_manager.analyze_parsed_hand(
@@ -811,7 +704,7 @@ async def _analyze_stored_hand(
         await on_status("分析回覆中...")
     response = await bot.session_manager.coach_parsed_hand(
         chat_id, context,
-        hand_description=_live_hand_desc(hand_id, hand_json),
+        hand_description=describe_hand(hand_json, hand_id=hand_id, live=True),
         user_text=f"請深入分析 {source} hand {hand_id}",
         source_instruction=instruction, on_status=on_status,
         user_id=user_id, refresh_token=refresh_token,

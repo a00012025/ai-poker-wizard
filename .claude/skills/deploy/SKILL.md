@@ -52,15 +52,16 @@ Report the verified tag and asset URL.
 
 ## Build cache
 
-The deploy script reuses a local dependency image keyed by Dockerfile and both
-runtime requirements files. If absent, Compose builds normally with independent
-CUDA and pip caches. To prebuild on the deployment host before a rollout, run
+The deploy script keys its local image on the first Dockerfile stage
+(`dependencies`) and both runtime requirements files. Keep that stage first.
+Changes to the runtime stage or application code reuse the image. If absent,
+Compose builds normally with independent CUDA and pip caches. To prebuild on the deployment host before a rollout, run
 from the intended checkout without restarting the bot.
 
 ```bash
-set -eo pipefail
-key=$(sha256sum Dockerfile requirements.txt requirements-mcp.txt | sha256sum)
-docker build --target dependencies -t "ai-poker-wizard-deps:${key%% *}" .
+set -e
+deps=$(bash scripts/deploy.sh --dependency-tag)
+docker build --target dependencies -t "$deps" .
 ```
 
 For a base-image security update, refresh the dependency tag with a fresh build

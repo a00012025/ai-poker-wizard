@@ -10,7 +10,6 @@ import contextvars
 import json
 import logging
 import os
-import re
 import sys
 import time
 import uuid
@@ -45,21 +44,22 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _LOG_DIR = _PROJECT_ROOT / "logs"
 _FOLLOWUP_TIMEOUT_SECONDS = 180
 
-from coach_prompts import (
+from src.coach.prompts import (
     PARSE_PROMPT,
-    IMAGE_PARSE_PROMPT,
-    HERO_HAND_ONLY_PROMPT,
     COACH_SYSTEM,
     INITIAL_COACH_SYSTEM,
 )
-from card_display import cards_to_emoji
-from coach_evidence import normalize_emoji_cards
-from src.initial_coaching import verified_answer
-from coach_runtime import ChatWorkflow, WorkflowDeps, hand_tool_args
-from coach_tools import coach_tool_specs
-from solver_tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
-from src import coach_context, coach_mcp, coach_data_tools, hand_parsing, icm_range, image_hand_rules, solver_queries
-from src.openai_parse_provider import OpenAIParseProvider, is_retryable_provider_error
+from src.hands.card_display import cards_to_emoji
+from src.hands.description import describe_hand
+from src.coach.followups import extract_followups
+from src.coach.initial import verified_answer
+from src.coach.runtime import ChatWorkflow, WorkflowDeps, hand_tool_args
+from src.coach.tools import coach_tool_specs
+from src.solver.tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
+from src.coach import context as coach_context, mcp as coach_mcp, data_tools as coach_data_tools
+from src.hands import parsing as hand_parsing
+from src.solver import icm_range, queries as solver_queries
+from src.openai_parse_provider import OpenAIParseProvider, accumulate_usage, read_image_json, response_json
 
 
 class PokerSession:
@@ -68,7 +68,6 @@ class PokerSession:
         if not openai_key:
             raise ValueError("OPENAI_API_KEY 環境變數未設定")
 
-        self.client = OpenAIParseProvider()
         self.parse_model = os.getenv("OPENAI_PARSE_MODEL", "gpt-6.1-terra")
         self.parse_reasoning = os.getenv("OPENAI_PARSE_REASONING_EFFORT", "medium")
         self.image_parse_model = os.getenv(
@@ -85,7 +84,7 @@ class PokerSession:
         from openai import AsyncOpenAI
 
         self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
-        self.max_turns = "N/A"  # for bot.py compat
+        self.client = OpenAIParseProvider(self._openai_coach_client)
         self.histories: Dict[int, List[Any]] = {}
         self.hand_contexts: Dict[int, dict] = {}
         self.pending_images: Dict[int, list] = {}  # chat_id → [(bytes, title)]
@@ -121,21 +120,9 @@ class PokerSession:
             # Don't propagate to root (avoid duplicate lines via bot.py's handler)
             self._logger.propagate = False
 
-    @staticmethod
-    def _accumulate_usage(acc: dict, response):
-        """Record each API call, even if the provider omits usage."""
-        usage = getattr(response, "usage", None)
-        input_detail = getattr(usage, "input_tokens_details", None)
-        output_detail = getattr(usage, "output_tokens_details", None)
-        for key, value in (
-            ("prompt_tokens", getattr(usage, "input_tokens", 0)),
-            ("completion_tokens", getattr(usage, "output_tokens", 0)),
-            ("cached_tokens", getattr(input_detail, "cached_tokens", 0)),
-            ("thinking_tokens", getattr(output_detail, "reasoning_tokens", 0)),
-            ("total_tokens", getattr(usage, "total_tokens", 0)),
-            ("api_calls", 1),
-        ):
-            acc[key] = acc.get(key, 0) + (value or 0)
+    async def aclose(self):
+        """Release the HTTP pool shared by parsing and coaching."""
+        await self._openai_coach_client.close()
 
     async def _save_usage(
         self,
@@ -167,8 +154,8 @@ class PokerSession:
     def _setup_user_token(self, user_id: int | None, refresh_token: str | None):
         """Set thread-local GTO token if user has one."""
         if user_id and refresh_token:
-            from gto_credentials import get_user_credentials
-            from gto_api import set_user_token
+            from src.gtow.credentials import get_user_credentials
+            from src.gtow.api import set_user_token
 
             credentials = get_user_credentials(user_id, fallback_refresh=refresh_token)
             set_user_token(
@@ -180,7 +167,7 @@ class PokerSession:
     @staticmethod
     def _clear_user_token():
         """Clear thread-local GTO token."""
-        from gto_api import clear_user_token
+        from src.gtow.api import clear_user_token
 
         clear_user_token()
 
@@ -246,13 +233,13 @@ class PokerSession:
         def analyze():
             self._setup_user_token(user_id, refresh_token)
             try:
-                from analyze_hand import analyze_hand_full
+                from src.solver.analyze_hand import analyze_hand_full
 
                 # Keep the physical seats and played sizes for a later tree switch.
                 context = analyze_hand_full(deepcopy(hand))
                 context["original_hand"] = hand
                 try:
-                    from gto_api import get_spot_solution
+                    from src.gtow.api import get_spot_solution
 
                     coach_context.teaching_digest(
                         context, response_loader=lambda params: get_spot_solution(**params),
@@ -345,135 +332,6 @@ class PokerSession:
                 f"[chat={chat_id}] Failed to update snapshot coaching: {e}"
             )
 
-    async def _cross_check_ocr_vs_vision(
-        self,
-        chat_id: int,
-        image_bytes: bytes,
-        mime_type: str,
-        user_text: str,
-        ocr_hand: dict,
-        ocr_conf: float,
-    ):
-        """Medium-tier safety net: call OpenAI on the same image, compare
-        hero/board cards, and log any disagreement as a labeled example for
-        future classifier retraining. Fire-and-forget; never raises.
-
-        The user-facing flow has already returned the OCR hand by the time
-        this runs. We are not fixing this analysis — we are building the
-        corpus that will fix the NEXT analysis after a retrain.
-        """
-        try:
-            prompt_text = IMAGE_PARSE_PROMPT
-            if user_text.strip():
-                prompt_text += f"\n\n用戶留言：{user_text.strip()}"
-            result = await self._read_image_json(
-                image_bytes, mime_type, prompt_text, usage_acc=None, attempts=1,
-            )
-            vision_hand = result.get("hand")
-            if not vision_hand:
-                return
-            hand_parsing.normalize_cards(vision_hand)
-        except Exception as e:
-            self._logger.warning(
-                f"[chat={chat_id}] cross-check OpenAI call failed: {e}"
-            )
-            return
-
-        disagreement = image_hand_rules.cards_disagreement(ocr_hand, vision_hand)
-        if not disagreement:
-            self._logger.info(f"[chat={chat_id}] cross-check OK (OCR==OpenAI)")
-            return
-
-        self._logger.info(
-            f"[chat={chat_id}] cross-check DISAGREEMENT "
-            f"(conf={ocr_conf:.2f}): {disagreement}"
-        )
-        if not self.db:
-            return
-        try:
-            await self.db.log_classifier_disagreement(
-                chat_id=chat_id,
-                ocr_hand=ocr_hand,
-                vision_hand=vision_hand,
-                ocr_conf=ocr_conf,
-                diff=disagreement,
-            )
-        except Exception as e:
-            self._logger.warning(
-                f"[chat={chat_id}] Failed to log classifier disagreement: {e}"
-            )
-
-    async def _vision_hero_hand_only(
-        self,
-        chat_id: int,
-        image_bytes: bytes,
-        mime_type: str,
-        ocr_hand: dict,
-        hints: dict | None = None,
-        usage_acc: dict | None = None,
-    ) -> str | None:
-        """Cards-only OpenAI call: returns hero_hand string or None.
-
-        Used when OCR's structural fields (position, stacks, actions) look
-        reliable but the card classifier's hero prediction was below
-        threshold. Avoids the full IMAGE_PARSE_PROMPT, so OpenAI cannot
-        override OCR's hero_position / stacks / actions.
-        """
-        prompt_text = HERO_HAND_ONLY_PROMPT
-        ctx = {
-            "hero_position": ocr_hand.get("hero_position"),
-            "players_at_table": ocr_hand.get("players_at_table"),
-        }
-        prompt_text += (
-            f"\n\nOCR 已確定的上下文（請僅作為定位 hero 的參考，不要重新判斷）："
-            f"{json.dumps(ctx, ensure_ascii=False)}"
-        )
-        if hints and hints.get("hero_card_suits"):
-            suits = hints["hero_card_suits"]
-            prompt_text += (
-                f"\n\nCardCNN suit 分類器對 hero 兩張牌花色高信心，"
-                f"由左至右為 {suits}（hero_hand 須以 rank 大者排前）。"
-            )
-
-        hero_image_bytes, hero_mime_type = image_hand_rules.hero_cards_image_for_micro_read(
-            image_bytes, fallback_mime_type=mime_type
-        )
-
-        result = await self._read_image_json(
-            hero_image_bytes, hero_mime_type, prompt_text, usage_acc=usage_acc, timeout=180,
-        )
-        cards = result.get("hero_hand")
-        if isinstance(cards, str) and re.fullmatch(r"(?:[2-9TJQKA][cdhs]){2}", cards):
-            return cards
-        return None
-
-    async def _read_image_json(self, image, mime, prompt, *, usage_acc, timeout=300, attempts=3):
-        for attempt in range(attempts):
-            try:
-                response = await asyncio.wait_for(
-                    self.client.generate_image(
-                        image, mime, prompt, model=self.image_parse_model,
-                        reasoning_effort=self.image_parse_reasoning,
-                    ),
-                    timeout=timeout,
-                )
-                break
-            except Exception as exc:
-                if attempt + 1 == attempts or not is_retryable_provider_error(exc):
-                    raise
-                self._logger.warning("Retrying image parse: %s", exc)
-                await asyncio.sleep(2**attempt)
-        if usage_acc is not None:
-            self._accumulate_usage(usage_acc, response)
-        text = response.output_text or ""
-        match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
-        try:
-            result = json.loads(match.group(1) if match else text)
-            return result if isinstance(result, dict) else {}
-        except json.JSONDecodeError as exc:
-            self._logger.warning("Invalid image JSON: %s", exc)
-            return {}
-
     @staticmethod
     def _hard_validation_stop_message(context: dict) -> str | None:
         """Return the exact user-facing reason a parsed hand cannot be coached."""
@@ -498,10 +356,10 @@ class PokerSession:
         self, chat_id: int, hand_id: str | None, hand_json: dict, context: dict
     ):
         """Fire-and-forget deviation capture — delegates to
-        scripts/deviation_extract.extract_deviations (god-file split)."""
+        src.hands.deviation_extract.extract_deviations."""
         if context.get("solution_size") == "single":
             return
-        from deviation_extract import extract_deviations
+        from src.hands.deviation_extract import extract_deviations
 
         await extract_deviations(
             self.db, self._logger, chat_id, hand_id, hand_json, context
@@ -600,7 +458,7 @@ class PokerSession:
             if send_gto_callback and not context.get("no_hero_hand"):
                 await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, t0)
             result = await self.coach_parsed_hand(
-                chat_id, context, hand_description=self._image_description(hand), user_text=user_text,
+                chat_id, context, hand_description=describe_hand(hand), user_text=user_text,
                 source_instruction=instruction, on_status=on_status, user_id=user_id,
                 refresh_token=refresh_token, usage_acc=usage_acc,
             )
@@ -775,7 +633,7 @@ class PokerSession:
                     await status("分析回覆中...")
                 result = await self.coach_parsed_hand(
                     chat_id, context,
-                    hand_description=self._image_description(hand) if image else user_text,
+                    hand_description=describe_hand(hand) if image else user_text,
                     user_text=(user_text.strip() or "請分析這手牌") if image else user_text,
                     source_instruction="用戶上傳了撲克截圖，請使用已解析的穩定手牌資料。" if image else "",
                     on_status=on_status, user_id=user_id, refresh_token=refresh_token,
@@ -794,25 +652,6 @@ class PokerSession:
         )
         return reply
 
-    @staticmethod
-    def _image_description(hand_json: dict) -> str:
-        eff_bb = hand_json.get("effective_bb")
-        eff_str = f"({eff_bb:.0f}bb)" if eff_bb else ""
-        hand_desc = (
-            f"Hero {hand_json['hero_position']}"
-            f"{'' if hand_json.get('no_hero_hand') else ' ' + cards_to_emoji(hand_json['hero_hand'])} "
-            f"{eff_str}\n"
-            f"Preflop: {hand_json['preflop_actions']}"
-        )
-        if hand_json.get("streets"):
-            for s in hand_json["streets"]:
-                board = s.get("board", s.get("card", ""))
-                acts = " ".join(
-                    f"{a['position']}:{a['action']}" for a in s["actions"]
-                )
-                hand_desc += f"\n{cards_to_emoji(board)} → {acts}"
-        return hand_desc
-
     async def _parse_hand_from_image(
         self,
         chat_id: int,
@@ -822,18 +661,16 @@ class PokerSession:
         usage_acc: dict | None = None,
     ) -> dict | None:
         from functools import partial
-        from src.image_hand_reader import parse_screenshot
+        from src.ocr.image_reader import parse_screenshot
 
+        generate = partial(
+            self.client.generate_image, model=self.image_parse_model,
+            reasoning_effort=self.image_parse_reasoning,
+        )
         return await parse_screenshot(
-            chat_id, image_bytes, user_text,
-            read_cards=partial(
-                self._vision_hero_hand_only, chat_id, image_bytes, mime_type, usage_acc=usage_acc,
-            ),
-            read_full=partial(self._read_image_json, image_bytes, mime_type, usage_acc=usage_acc),
-            cross_check=partial(
-                self._cross_check_ocr_vs_vision, chat_id, image_bytes, mime_type, user_text,
-            ),
-            logger=self._logger,
+            chat_id, image_bytes, user_text, mime_type=mime_type, db=self.db,
+            read_json=partial(read_image_json, generate, logger=self._logger),
+            usage_acc=usage_acc, logger=self._logger,
         )
 
     async def _parse_hand(
@@ -843,7 +680,7 @@ class PokerSession:
         usage_acc: dict | None = None,
         feedback_hint: str = "",
     ) -> dict | None:
-        """Parse user's natural language into hand JSON. Uses Flash for speed.
+        """Parse user's natural language into hand JSON.
 
         ``feedback_hint`` (rules-validator Channel B) appends a precise
         correction note when re-parsing a hand whose first parse broke the rules.
@@ -880,58 +717,17 @@ class PokerSession:
             timeout=60,
         )
         if usage_acc is not None:
-            self._accumulate_usage(usage_acc, response)
+            accumulate_usage(usage_acc, response)
 
         text = response.output_text or ""
         self._logger.debug(f"[chat={chat_id}] Parse response:\n{text}")
 
-        json_match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
-        json_str = json_match.group(1) if json_match else text.strip()
-
         try:
-            result = json.loads(json_str)
-            hand = result.get("hand")
-            if (
-                hand
-                and hand.get("hero_position")
-                and (hand.get("preflop_events") or hand.get("preflop_actions"))
-                and (hand.get("hero_hand") or hand.get("no_hero_hand"))
-            ):
-                repaired_hand = hand_parsing.repair_text_hero_hand_literal(hand, user_text)
-                if repaired_hand:
-                    self._logger.warning(
-                        f"[chat={chat_id}] Restored explicit Hero hand "
-                        f"from source text: {repaired_hand}"
-                    )
-                # Text Flash extracts ordered action tokens; actor ownership is
-                # always assigned by poker order in deterministic code.  Ignore
-                # any legacy model-provided position labels.
-                hand_parsing.normalize_text_action_tokens(hand, user_text)
-                streets = hand.get("streets") or []
-                last_actions = (streets[-1].get("actions") or []) if streets else []
-                # H3882. The c in "c bet strategy" is not a call at an unopened street.
-                if (
-                    re.search(r"\bc[\s-]?bet\s+(?:strategy|range)\b", user_text, re.I)
-                    and len(last_actions) == 1
-                    and last_actions[0].get("position") == hand.get("hero_position")
-                    and last_actions[0].get("action") == "C"
-                ):
-                    streets[-1]["actions"] = []
-                    self._logger.info(
-                        f"[chat={chat_id}] Interpreted c-bet strategy as a "
-                        "street-root range query"
-                    )
-                if not hand.get("preflop_actions"):
-                    return None
-                hand_parsing.restore_text_stacks(hand, user_text)
-                hand_parsing.fix_folded_players_guarded(hand, chat_id, self._logger)
-                return hand
-        except (json.JSONDecodeError, AttributeError) as e:
-            self._logger.warning(
-                f"[chat={chat_id}] JSON parse failed: {e}\nRaw: {json_str[:300]}"
-            )
-
-        return None
+            hand = response_json(response, self._logger).get("hand")
+            return hand_parsing.restore_text_hand(hand, user_text, chat_id, self._logger)
+        except AttributeError as exc:
+            self._logger.warning("[chat=%s] Malformed hand: %s", chat_id, exc)
+            return None
 
     async def _reparse_if_rules_invalid(
         self, chat_id: int, user_text: str, hand_json: dict, usage_acc: dict | None
@@ -943,7 +739,7 @@ class PokerSession:
         accept; falls back to the original if the retry doesn't improve.
         """
         try:
-            from hand_validator import validate_hand, to_parser_feedback
+            from src.hands.validator import validate_hand, to_parser_feedback
         except Exception:
             return hand_json
         report = validate_hand(hand_json)
@@ -1087,7 +883,7 @@ class PokerSession:
                     timeout=120,
                 )
                 if usage_acc is not None and getattr(response, "usage", None) is not None:
-                    self._accumulate_usage(usage_acc, response)
+                    accumulate_usage(usage_acc, response)
                 return response
             except Exception as exc:
                 last_error = exc
@@ -1102,7 +898,7 @@ class PokerSession:
         ctx = self.hand_contexts.get(chat_id)
         if not ctx:
             return "此對話沒有已分析手牌，無法定位 solver node。"
-        import coach_facts
+        from src.coach import facts as coach_facts
 
         facts = coach_facts.fetch_followup_facts(
             coach_facts.Ctx(
@@ -1146,7 +942,9 @@ class PokerSession:
             return await coach_data_tools.lookup_hand(self.db, chat_id, args)
         if name == "evaluate_hand":
             await _status("判斷牌型...")
-            return await asyncio.to_thread(self._execute_evaluate_hand, chat_id, args)
+            return await asyncio.to_thread(
+                coach_data_tools.evaluate_hand, self.hand_contexts.get(chat_id), args,
+            )
         if name in ("get_training_plan", "get_progress"):
             await _status("查詢訓練數據...")
             return await coach_data_tools.query_training(self.db, chat_id, name, args)
@@ -1177,24 +975,6 @@ class PokerSession:
 
         return await asyncio.to_thread(_run_solver_tool)
 
-    @staticmethod
-    def _tool_status(result: str) -> str:
-        lowered = (result or "").lower()
-        missing_markers = (
-            "找不到",
-            "沒有 solver",
-            "沒有已分析",
-            "無法定位",
-            "無法查詢",
-            "查詢失敗",
-            "error",
-            "no solution",
-            "沒有可用資料",
-        )
-        return (
-            "missing" if any(marker in lowered for marker in missing_markers) else "ok"
-        )
-
     def _clear_followup_node_street(self, chat_id: int) -> None:
         context = self.hand_contexts.get(chat_id)
         if context is not None:
@@ -1223,14 +1003,16 @@ class PokerSession:
                         self.hand_contexts.get(chat_id), getattr(self, "last_hand_ids", {}).get(chat_id, "unknown"),
                     ),
                     history_for_evidence=self._history_for_evidence,
-                    evaluate_hand=self._execute_evaluate_hand,
+                    evaluate_hand=lambda chat_id, args: coach_data_tools.evaluate_hand(
+                        self.hand_contexts.get(chat_id), args,
+                    ),
                     execute_tool=self._execute_coach_tool,
                     model_response=self._openai_response,
                     mcp_tools=coach_mcp.coach_tools,
                     mcp_call=coach_mcp.call_tool,
                     accept_history=self._append_accepted_history,
                     record_tool_call=self._record_coach_tool_call,
-                    tool_status=self._tool_status,
+                    tool_status=coach_data_tools.tool_status,
                     model=getattr(self, "coach_narrator_model", "gpt-6.3-astra"),
                     max_tool_calls=getattr(self, "coach_max_tool_calls", 4),
                     max_evidence_rounds=getattr(self, "coach_max_evidence_rounds", 2),
@@ -1241,7 +1023,7 @@ class PokerSession:
                     logger=getattr(self, "_logger", logging.getLogger(__name__)),
                     build_teaching_block=coach_context.initial_teaching_block,
                     generate_initial=self._verified_initial_coaching,
-                    extract_followups=self.extract_followups,
+                    extract_followups=extract_followups,
                 )
             )
             self._chat_workflow = workflow
@@ -1329,40 +1111,12 @@ class PokerSession:
         self._append_accepted_history(chat_id, user_text, answer)
         return answer
 
-    def _execute_evaluate_hand(self, chat_id: int, args: dict) -> str:
-        """Execute evaluate_hand tool call. Returns deterministic hand type."""
-        from hand_eval import evaluate as eval_hand
-
-        hand = args.get("hand", "")
-        board = args.get("board", "")
-
-        # Auto-fill board from cached context if not provided
-        if not board:
-            ctx = self.hand_contexts.get(chat_id)
-            if ctx:
-                for street in ("river", "turn", "flop"):
-                    if street in ctx.get("street_states", {}):
-                        board = ctx["street_states"][street].get("board", "")
-                        if board:
-                            break
-
-        if not board:
-            return "無法判斷牌型：沒有指定牌面，且當前沒有手牌 context。請提供 board 參數。"
-
-        try:
-            result = eval_hand(hand, board)
-        except (ValueError, KeyError) as e:
-            return f"無法判斷牌型：{e}。請確認 hand 格式（如 AKo, Th8c）。"
-        return (
-            f"{cards_to_emoji(hand)} 在 {cards_to_emoji(board)}: {result['full_label']}"
-        )
-
     def _queue_query_range_chart(
         self, chat_id: int, solution: dict, position: str, *, raw_board=False
     ) -> None:
         """Queue the query_gto range grid for cached and freshly fetched nodes."""
         try:
-            from range_image import generate_range_grid
+            from src.solver.range_image import generate_range_grid
 
             game = solution.get("game", {})
             st = game.get("current_street", {}).get("type", "").capitalize()
@@ -1384,99 +1138,6 @@ class PokerSession:
             self._logger.warning(
                 f"[chat={chat_id}] Failed to render {position} range chart: {exc}"
             )
-
-    @staticmethod
-    def _followup_is_pipeline_answerable(question: str) -> bool:
-        """Reject generated buttons whose required solver inputs are absent."""
-        q = question or ""
-        ql = q.lower()
-        action_terms = re.findall(
-            r"call|fold|check|bet|raise|all[- ]?in|跟注|棄牌|弃牌|過牌|过牌|"
-            r"下注|加注|全下",
-            ql,
-        )
-        if any(term in q for term in ("什麼情況", "什么情况", "何時", "何时")) and (
-            "mix" in ql or "混合" in q or len(set(action_terms)) >= 2
-        ):
-            return False
-
-        hypothetical = re.search(r"如果|假設|假如|what\s*if|\bif\b", q, re.I)
-        future_street = any(
-            token in ql for token in ("turn", "river", "轉牌", "转牌", "河牌")
-        )
-        if not hypothetical or not future_street:
-            return True
-
-        normalized = normalize_emoji_cards(q)
-        has_exact_card = bool(
-            re.search(
-                r"(?:turn|river|轉牌|转牌|河牌)[^，,。；;]{0,18}"
-                r"(?<![A-Za-z0-9])[2-9TJQKA][cdhs](?![A-Za-z0-9])",
-                normalized,
-                re.I,
-            )
-        )
-        has_hero_action = bool(
-            re.search(
-                r"(?:我|hero|i\b)[^，,。；;]{0,18}" r"(?:跟注|call|過牌|过牌|check)",
-                ql,
-                re.I,
-            )
-        )
-        has_actor_bet = bool(
-            re.search(
-                r"\b(?:utg(?:\+?[12])?|lj|hj|co|btn|sb|bb)\b"
-                r"[^，,。；;]{0,18}(?:下注|加注|bet|raise|all[- ]?in|全下)",
-                ql,
-                re.I,
-            )
-        )
-        has_size = bool(
-            re.search(r"\d{1,3}\s*%|\d+(?:\.\d+)?\s*bb", ql, re.I)
-            or any(
-                token in q
-                for token in (
-                    "四分之一",
-                    "三分之一",
-                    "半池",
-                    "半個底池",
-                    "半个底池",
-                    "三分之二",
-                    "四分之三",
-                    "滿池",
-                    "满池",
-                    "全池",
-                    "超池",
-                )
-            )
-            or bool(re.search(r"all[- ]?in|全下", ql, re.I))
-        )
-        return all((has_exact_card, has_hero_action, has_actor_bet, has_size))
-
-    @staticmethod
-    def extract_followups(text: str) -> tuple[str, list[str]]:
-        """Strip FOLLOWUP: lines from response, return (clean_text, questions)."""
-        followups: list[str] = []
-        clean_lines: list[str] = []
-        matched_followup = False
-        followup_re = re.compile(
-            r"^\s*(?:[-*•]\s*)?(?:\d+[.)]\s*)?(?:\*\*)?"
-            r"FOLLOW[\s_-]*UP(?:\*\*)?\s*[:：](?:\*\*)?\s*(.+?)\s*$",
-            re.I,
-        )
-        for line in text.split("\n"):
-            stripped = line.strip()
-            m = followup_re.match(stripped)
-            if m:
-                matched_followup = True
-                q = m.group(1).strip()
-                if q and PokerSession._followup_is_pipeline_answerable(q):
-                    followups.append(q)
-            else:
-                clean_lines.append(line)
-        if matched_followup:
-            return "\n".join(clean_lines).rstrip(), followups
-        return text, []
 
     def clear_session(self, chat_id: int) -> None:
         """Clear conversation history and hand context for a chat."""

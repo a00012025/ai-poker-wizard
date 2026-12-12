@@ -5,11 +5,11 @@ description: Build and verify precise GTO Wizard Trainer drill URLs, action filt
 
 # Trainer drill links
 
-Use `scripts/gtow_trainer_url.py` for standard preflop spots. Its plural helper
+Use `src/training/trainer_url.py` for standard preflop spots. Its plural helper
 returns one compatible link per solution family or an empty list if unsupported.
 
 ```python
-from gtow_trainer_url import drill_urls_for_spot
+from src.training.trainer_url import drill_urls_for_spot
 urls = drill_urls_for_spot("vsOpen", hero_pos="BB", villain_cat="LP",
                            ip_oop="OOP", depths=[20, 30])
 ```
@@ -21,7 +21,7 @@ urls = drill_urls_for_spot("vsOpen", hero_pos="BB", villain_cat="LP",
   `MTTGeneral`. SB RFI stays on `MTTGeneral`. Split mixed templates with
   `split_trainer_url` before presentation. Pass whole bb to the builder.
 - Postflop and cold raises need the source decision and `fh_start_spot=custom_spot`.
-  Use `scripts/gtow_custom_url.py` (`build_custom_spot_urls`) to resolve action
+  Use `src/training/custom_url.py` (`build_custom_spot_urls`) to resolve action
   codes within each tree. Preserve the resolved tree and action history. ICM
   and postflop remain single-node. Never substitute a broader drill silently.
 

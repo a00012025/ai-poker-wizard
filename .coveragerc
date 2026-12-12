@@ -1,6 +1,6 @@
 [run]
 branch = True
-source = coach_runtime
+source = src.coach.runtime
 
 [report]
 fail_under = 95

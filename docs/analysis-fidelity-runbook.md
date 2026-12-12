@@ -9,7 +9,7 @@
 ```bash
 uv run --no-project python scripts/analysis_fidelity_check.py --sample-size 30 --dry-run
 uv run --no-project python scripts/analysis_fidelity_check.py --sample-size 300 --seed 20260714
-uv run --no-project python scripts/regression_test.py scripts/regression_tests/test_ledger.py -k fidelity -q
+uv run --no-project python scripts/regression_test.py tests/regression/test_ledger.py -k fidelity -q
 ```
 
 可重複傳入 `--hand-id` 固定手牌。預設在 `data/analysis_fidelity/` 續寫 `results.jsonl`，`report.md` 彙總整份檔案。不同版本或樣本應分開指定 `--output-dir`，`--no-resume` 會刪除原檔重跑。不要提交原始牌局。退出碼 0 仍可能有 mismatch，請檢查報告中的樣本數、手牌錯誤和各項差異。

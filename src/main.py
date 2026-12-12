@@ -2,7 +2,6 @@
 """Telegram entry point for OpenAI parsing and coaching."""
 import logging
 import os
-import sys
 from datetime import time as dt_time
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -10,8 +9,6 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 load_dotenv()
 
-# Allow importing from scripts/
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from src.database import Database
 from src.poker_session import PokerSession
@@ -27,7 +24,7 @@ TZ_TAIPEI = ZoneInfo("Asia/Taipei")
 
 async def _run_script(*script_args) -> tuple[int, str]:
     """Run a repo script as a subprocess from the repo root; return (rc, tail)."""
-    from src.ingest_runner import _run_script as _run
+    from src.ledger.ingest_runner import _run_script as _run
     env = dict(os.environ)
     env.pop("POKER_BOT_PROCESS", None)  # child is owner-run tooling, not a request
     return await _run(env, *script_args)
@@ -40,8 +37,8 @@ async def _daily_ledger_ingest_job(context):
     (users.gto_refresh_token) — same single-flight path as the extension
     button and /ingest, so it can't race a user-triggered ingest.
     """
-    from ledger_service import resolve_owner_chat_id
-    from src.ingest_runner import enqueue_request
+    from src.ledger.service import resolve_owner_chat_id
+    from src.ledger.ingest_runner import enqueue_request
     try:
         owner = await resolve_owner_chat_id(db.pool) if db.pool else None
         if not owner:
@@ -61,7 +58,7 @@ async def _daily_ledger_ingest_job(context):
 async def _weekly_scorecard_job(context):
     """Sunday 21:00 Taipei: build training-plan scorecard + push to owner."""
     import json
-    from ledger_service import resolve_owner_chat_id
+    from src.ledger.service import resolve_owner_chat_id
     try:
         rc, out = await _run_script("scripts/scorecard.py", "--weekly")
         if rc != 0:
@@ -75,7 +72,7 @@ async def _weekly_scorecard_job(context):
             row = await conn.fetchrow(
                 "SELECT week, data_json FROM scorecards ORDER BY created_at DESC LIMIT 1")
         data = json.loads(row["data_json"]) if isinstance(row["data_json"], str) else row["data_json"]
-        from scorecard import weekly_tg_payload
+        from src.ledger.scorecard import weekly_tg_payload
         from telegram import InlineKeyboardButton, InlineKeyboardMarkup
         payload = weekly_tg_payload(row["week"], data)
         markup = None
@@ -112,9 +109,9 @@ async def post_init(application):
     # Preload EasyOCR model + CardClassifier to avoid cold start on first image
     if os.getenv("OCR_ENABLED", "false").lower() in ("true", "1", "yes"):
         try:
-            from src.ocr_runtime import current_ocr_mode
+            from src.ocr.runtime import current_ocr_mode
             if current_ocr_mode() == "gpu":
-                from ocr.ocr_utils import _get_reader
+                from src.ocr.ocr_utils import _get_reader
                 _get_reader()
                 logger.info("GPU OCR model preloaded")
             else:
@@ -122,7 +119,7 @@ async def post_init(application):
         except Exception as e:
             logger.warning(f"OCR model preload failed: {e}")
         try:
-            from ocr.classifier.infer import CardClassifier
+            from src.ocr.classifier.infer import CardClassifier
             CardClassifier()._warm()
             logger.info("CardClassifier preloaded")
         except Exception as e:
@@ -142,7 +139,7 @@ async def post_init(application):
             time=dt_time(hour=21, minute=0, tzinfo=TZ_TAIPEI),
             days=(0,), name="weekly_scorecard")
         # Extension-triggered ingest queue (gtow_ingest_requests via gtow-sync).
-        from src.ingest_runner import poll_job
+        from src.ledger.ingest_runner import poll_job
         application.job_queue.run_repeating(
             lambda ctx: poll_job(ctx, db), interval=5, first=10,
             name="ingest_request_poller")

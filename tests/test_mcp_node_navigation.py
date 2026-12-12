@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.mcp_node_navigation import advance_node, normalize_preflop_prefix
+from src.post_session.node_navigation import advance_node, normalize_preflop_prefix
 
 
 def _available(*actions):

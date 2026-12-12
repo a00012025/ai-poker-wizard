@@ -8,14 +8,17 @@ fallbacks and do not weaken the 100% fidelity gate.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import asyncio
 import glob
 import gzip
 import json
 import os
-import sys
-from pathlib import Path
 
 import asyncpg
 from dotenv import load_dotenv
@@ -23,13 +26,13 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-from ledger_distill import (  # noqa: E402
+from src.ledger.distill import (  # noqa: E402
     ListOnlyReconstructionError,
     _norm_code,
     distill_hand,
     distill_hand_from_list,
 )
-from spot_taxonomy import walk_spots  # noqa: E402
+from src.ledger.spot_taxonomy import walk_spots  # noqa: E402
 
 RAW = ROOT / "data" / "gtow_raw"
 

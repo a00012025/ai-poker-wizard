@@ -9,24 +9,30 @@ Usage:
       --ground-truth data/pokercraft_corpus/ground_truth/ground_truth.jsonl \
       --out data/effbb_cache/cache.jsonl [--limit N]
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import hashlib
 import json
 import os
-import sys
-from pathlib import Path
 
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from ocr.n8_parser import parse_n8_screenshot
+from src.ocr.n8_parser import parse_n8_screenshot
 
 # Modules whose changes invalidate the cache (see spec staleness contract).
 _OCR_MODULE_FILES = [
     "ocr/panel_parser.py",
     "ocr/table_parser.py",
+    "ocr/card_rank.py",
+    "ocr/hero_cards.py",
     "ocr/n8_parser.py",
     "ocr/n8_actions.py",
+    "ocr/panel_entries.py",
     "ocr/n8_investments.py",
     "ocr/effbb.py",
 ]
@@ -34,7 +40,7 @@ _OCR_MODULE_FILES = [
 
 def ocr_modules_hash() -> str:
     h = hashlib.sha256()
-    base = Path(__file__).resolve().parent
+    base = Path(__file__).resolve().parents[1] / "src"
     for rel in _OCR_MODULE_FILES:
         h.update((base / rel).read_bytes())
     return h.hexdigest()[:16]

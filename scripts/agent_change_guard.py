@@ -26,7 +26,6 @@ def _is_test(path: PurePosixPath) -> bool:
     name = path.name.lower()
     return (
         "tests" in path.parts
-        or "regression_tests" in path.parts
         or name.startswith("test_")
         or name.endswith("_test.py")
         or ".test." in name
