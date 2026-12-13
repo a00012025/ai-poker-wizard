@@ -6,6 +6,7 @@ import json
 import logging
 import re
 from html import escape
+from urllib.parse import parse_qs, urlsplit
 
 from src.ledger.action_bias import LOSSY_MIN_BB
 from src.live.shorthand import _fmt_bb
@@ -355,6 +356,48 @@ def render_session_page(result: dict, page: int = 0,
     return "\n".join(L), page > 0, page < pages - 1
 
 
+def _review_buttons(entry: dict, hand: dict, icm: bool) -> list[dict]:
+    """Refresh archived links from solver evidence without any provider calls."""
+    from src.gtow.solution_url import is_approximate_review, review_candidates, saved_review_url
+
+    stored = entry.get("review_urls") or {}
+    post = stored.get("postflop") or {}
+    candidates = review_candidates(hand, entry.get("dec_rows") or [])
+    links = []
+    for group in (("preflop", "postflop") if icm else ("all",)):
+        url, street = None, None
+        if group == "all":
+            url = entry.get("review_url")
+        elif group == "preflop":
+            url = stored.get("preflop")
+        else:
+            url, street = post.get("url"), post.get("street")
+        prefix = ""
+        for decision in candidates:
+            pre = decision["street"] == "preflop"
+            if icm and pre != (group == "preflop"):
+                continue
+            saved = saved_review_url(hand, decision)
+            if saved:
+                url, street = saved, decision["street"]
+                if is_approximate_review(decision):
+                    prefix = "≈ "
+                break
+            if url and not decision.get("excluded"):
+                break  # Preserve a later legacy link when its params are missing.
+        if not url:
+            continue
+        if group == "preflop":
+            tree = parse_qs(urlsplit(url).query).get("gametype", [""])[0]
+            label = "翻前 chipEV" if tree and "ICM" not in tree else "翻前 ICM"
+        elif group == "postflop":
+            label = f"翻後 chipEV · {(street or 'flop').capitalize()}"
+        else:
+            label = "復盤"
+        links.append({"text": f"{prefix}{label} H{entry['idx']}", "url": url})
+    return links
+
+
 def session_page_buttons(result: dict, session_id: int, page: int,
                          per_page: int = PER_PAGE) -> list[list[dict]]:
     """Per-hand button rows for one page + prev/next nav."""
@@ -362,31 +405,23 @@ def session_page_buttons(result: dict, session_id: int, page: int,
     rows: list[list[dict]] = []
     for h in visible:
         idx0 = h["idx"] - 1
+        resend = {"text": "🔁 重傳", "callback_data": f"lvr:{session_id}:{idx0}"}
         if not h.get("ok"):
-            rows.append([{"text": "🔁 重傳",
-                          "callback_data": f"lvr:{session_id}:{idx0}"}])
+            rows.append([{**resend, "text": f"🔁 重傳 H{h['idx']}"}])
             continue
-        row: list[dict] = []
-        icm = decode_parsed_hand((h.get("hand_row") or {}).get("parsed_json")).get("tournament_type") == "icm"
-        review_urls = h.get("review_urls") or {}
-        if icm and review_urls:
-            links = []
-            if review_urls.get("preflop"):
-                links.append({"text": f"翻前 ICM H{h['idx']}",
-                              "url": review_urls["preflop"]})
-            postflop = review_urls.get("postflop") or {}
-            if postflop.get("url"):
-                street = str(postflop.get("street") or "flop").capitalize()
-                links.append({"text": f"翻後 chipEV · {street} H{h['idx']}",
-                              "url": postflop["url"]})
-            if links:
-                rows.append(links)
-        elif h.get("review_url"):
-            row.append({"text": f"復盤 H{h['idx']}", "url": h["review_url"]})
+        hand = decode_parsed_hand((h.get("hand_row") or {}).get("parsed_json"))
+        icm = hand.get("tournament_type") == "icm"
+        row = _review_buttons(h, hand, icm)
+        if not row:
+            row.append({"text": f"❓ H{h['idx']} 無解", "callback_data": f"lvwhy:{session_id}:{idx0}"})
+        elif icm:
+            rows.append(row)
+            row = []
         row.append({"text": "💬 教練", "callback_data": f"lvd:{h['hand_id']}"})
-        row.append({"text": "➕ 加練", "callback_data": f"lvadd:{session_id}:{idx0}"})
-        row.append({"text": "🔁 重傳", "callback_data": f"lvr:{session_id}:{idx0}"})
-        rows.append(row)
+        decisions = h.get("dec_rows")
+        if decisions is None or any(not d.get("excluded") and not d.get("discarded") for d in decisions):
+            row.append({"text": "➕ 加練", "callback_data": f"lvadd:{session_id}:{idx0}"})
+        rows.append([*row, resend])
     nav: list[dict] = []
     if page > 0:
         nav.append({"text": "◀ 上一頁", "callback_data": f"lvpg:{session_id}:{page-1}"})

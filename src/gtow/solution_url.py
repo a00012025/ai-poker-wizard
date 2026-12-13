@@ -149,8 +149,8 @@ def _url_from_spot(hand: dict, street: str, params: dict, *, single: bool) -> st
     if params.get("depth") is None:
         return None
     try:
-        if single and street == "preflop" and params.get("preflop_actions") == "":
-            return _root_solution_url(params["depth"], params["gametype"], params["stacks"])
+        if street == "preflop" and params.get("preflop_actions") == "":
+            return _root_solution_url(params["depth"], params.get("gametype"), params.get("stacks", ""))
         if not params.get("preflop_actions"):
             return None
         history = sum(
@@ -213,6 +213,56 @@ def build_node_url_for_street(context: dict, street: str, *, _resolver=None) -> 
     return _node_url(context, street, _resolver)
 
 
+def _review_flags(decision: dict) -> list:
+    flags = decision.get("approx_flags") or []
+    if isinstance(flags, str):
+        try:
+            flags = json.loads(flags)
+        except ValueError:
+            return []
+    return flags if isinstance(flags, list) else []
+
+
+def is_approximate_review(decision: dict) -> bool:
+    return any(flag in ("sizing_snap", "depth_escalation_large_gap", "single_stack_approximation")
+               for flag in _review_flags(decision))
+
+
+def review_candidates(hand: dict, decisions: list[dict]) -> list[dict]:
+    """Keep solved approximations reviewable independently of EV eligibility."""
+    def eligible(d):
+        if d.get("street") not in _STREET_ORDER:
+            return False
+        flags = _review_flags(d)
+        if "parse_uncertain" in flags or any(f.startswith("unsolved:") for f in flags):
+            return False
+        if not d.get("excluded") or "no_ev" in flags:
+            return True
+        if "single_stack_approximation" in flags and hand.get("solution_size") != "single":
+            return False
+        return (is_approximate_review(d) and d.get("ev_loss_bb") is not None
+                and bool(d.get("solver_params")))
+
+    return sorted((d for d in decisions or [] if eligible(d)),
+                  key=lambda d: (_STREET_ORDER.index(d["street"]), int(d.get("decision_idx") or 0)),
+                  reverse=True)
+
+
+def saved_review_url(hand: dict, decision: dict) -> str | None:
+    """Reopen a recorded node offline, including when paging archived reports."""
+    params = decision.get("solver_params")
+    if not hand.get("hero_hand") or not isinstance(params, dict):
+        return None
+    street = decision["street"]
+    single = hand.get("solution_size") == "single"
+    if street != "preflop":
+        if len(hand.get("streets") or []) < _STREET_BOARD_DEPTH[street]:
+            return None
+        if (params.get("gametype") or "").startswith("MTTGeneral_ICM"):
+            return None
+    return _url_from_spot(hand, street, params, single=single)
+
+
 def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
                              _resolver=None) -> str | None:
     """Build the latest Study URL among hero-hand-bearing ledger decisions.
@@ -245,38 +295,15 @@ def build_last_hero_hand_url(hand: dict, decisions: list[dict], *,
     except Exception as exc:  # noqa: BLE001 — fall back to the raw hand
         _log.debug("live review-URL multiway projection failed: %s", exc)
 
-    order = {street: i for i, street in enumerate(
-        ("preflop", "flop", "turn", "river"))}
-    def reviewable(decision: dict) -> bool:
-        if not decision.get("excluded"):
-            return True
-        flags = decision.get("approx_flags") or []
-        if isinstance(flags, str):
-            try:
-                flags = json.loads(flags)
-            except ValueError:
-                return False
-        return "no_ev" in flags or (
-            hand.get("solution_size") == "single" and "single_stack_approximation" in flags
-            and decision.get("ev_loss_bb") is not None and bool(decision.get("solver_params"))
-        )
-
-    candidates = sorted(
-        (d for d in decisions or [] if reviewable(d)),
-        key=lambda d: (order.get(d.get("street"), -1),
-                       int(d.get("decision_idx") or 0)),
-        reverse=True,
-    )
-    for decision in candidates:
-        street = decision.get("street")
-        if street not in order:
-            continue
+    for decision in review_candidates(hand, decisions):
+        street = decision["street"]
         action_index = int(decision.get("decision_idx") or 0)
         node_hand = hand if street == "preflop" else postflop_hand
-        if hand.get("solution_size") == "single":
-            url = _url_from_spot(node_hand, street, decision.get("solver_params") or {}, single=True)
-            if url:
-                return url
+        url = saved_review_url(node_hand, decision)
+        if url:
+            return url
+        # Re-resolving an excluded approximation can silently change the tree.
+        if hand.get("solution_size") == "single" or is_approximate_review(decision):
             continue
         try:
             resolved = resolver(node_hand, street, action_index)

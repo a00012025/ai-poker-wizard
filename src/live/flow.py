@@ -312,20 +312,17 @@ def build_icm_review_urls(hand: dict, decisions: list[dict], *,
     if _builder is None:
         from src.gtow.solution_url import build_last_hero_hand_url
         _builder = build_last_hero_hand_url
-    graded = [d for d in decisions if not d.get("excluded")]
+    from src.gtow.solution_url import review_candidates
+    candidates = review_candidates(hand, decisions)
     urls: dict = {}
-    preflop = [d for d in graded if d.get("street") == "preflop"]
+    preflop = [d for d in candidates if d["street"] == "preflop"]
     if preflop:
         url = _builder(hand, preflop)
         if url:
             urls["preflop"] = url
-    street_order = {"flop": 0, "turn": 1, "river": 2}
-    postflop = sorted(
-        (d for d in graded if d.get("street") in street_order),
-        key=lambda d: (street_order[d["street"]], int(d.get("decision_idx") or 0)),
-        reverse=True,
-    )
-    for decision in postflop:
+    for decision in candidates:
+        if decision["street"] == "preflop":
+            continue
         url = _builder(hand, [decision])
         if url:
             urls["postflop"] = {"street": decision["street"], "url": url}
