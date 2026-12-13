@@ -19,7 +19,7 @@
 | 追問的上下文、工具呼叫與次數上限 | `src/coach/runtime.py`、`src/coach/evidence.py` |
 | [Model Context Protocol（MCP）](POST_SESSION_MCP.md) 的獨立身分驗證、查詢、節點導覽與手牌分析 | `src/post_session_mcp.py`、`src/post_session/` |
 
-教練預設使用 `gpt-6.3-astra`，推理等級為 `medium`。初次復盤依序讀取每個 Hero 決策的手牌與範圍策略，同街多次決策分開編號。初次復盤與追問均可透過 Telegram 使用者身分呼叫 MCP 共用工具，HTTP 端沿用 OAuth。教練自行決定是否補查。系統直接採用模型回答，處理牌面顯示與追問按鈕。模型失敗或沒有產生回答時，由入口處理錯誤，對話歷史保持不變。
+教練預設使用 `gpt-6.3-astra`，推理等級為 `medium`。初次復盤依序讀取每個 Hero 決策的手牌與範圍策略，同街多次決策分開編號。初次復盤與追問均可透過 Telegram 使用者身分呼叫 MCP 共用工具，HTTP 端沿用 OAuth。教練自行決定是否補查，每次回答預設最多 12 輪、共 24 次工具呼叫。追問附上每個已解決策的 `followup_spot`，沿用行動線換牌面時可直接替換 `board`，用 `query_spot_solution` 查該手牌的策略。系統直接採用模型回答，處理牌面顯示與追問按鈕。模型失敗或沒有產生回答時，由入口處理錯誤，對話歷史保持不變。
 
 MTT ChipEV 的下注尺寸由 `src/solver/tree_policy.py` 選擇。一般手牌預設 Multi。Telegram 可用「這手換成 Single Size」、分析結果下的切換按鈕或截圖說明指定，CLI 使用 `scripts/analyze_hand.py --solution-size single --json '…'`。切換會從原始手牌重播，後續查詢與 Study 連結沿用該手的解，新手牌重新選擇。MCP 參數見[單手選擇下注尺寸](POST_SESSION_MCP.md#單手選擇下注尺寸)。
 

@@ -166,3 +166,36 @@ def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table(offli
     prompt = offline_session._openai_response.await_args.kwargs["input"]
     assert "parsed_hand=" not in prompt and "實戰行動" not in prompt
     assert prompt.count(question) == prompt.count("SB Limp: 48.1%") == 1
+
+
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_live_flop_followup_can_reuse_played_node_on_new_board(offline_session, monkeypatch):
+    from src.post_session.live_gtow import SpotQuery
+
+    monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
+    stacks = "-".join(["20.125"] * 8)
+    params = dict(gametype="MTTGeneral_8m", depth=20.125, stacks=stacks,
+                  preflop_actions="F-F-F-F-R2-F-F-C", board="Jd4dTh", flop_actions="X")
+    offline_session.hand_contexts[42] = {
+        "hand": {"effective_bb": 22, "hero_position": "CO", "hero_hand": "AsJs"},
+        "solution_size": "single", "depth": 20.125,
+        "hero_spots": [{"street": "flop", "params": params, "taken_code": "R1.1"}],
+        "solutions": [{"game": {"active_position": "CO"}}],
+        "street_states": {"flop": {"board": "Jd4dTh"}},
+        "final_actions": {"flop_actions": "X-R1.1-F"},
+    }
+    offline_session._openai_response = AsyncMock(return_value=SimpleNamespace(output_text="收到"))
+    question = "那為什麼 Jd7h4d 的翻牌 AsJs 就可以打 3bb?"
+    asyncio.run(offline_session._chat(42, question, user_id=42))
+    request = offline_session._openai_response.await_args.kwargs
+    assert "頂對" not in request["input"]
+    assert "query_spot_solution" in {tool["name"] for tool in request["tools"]}
+    node = next(line for line in request["input"].splitlines() if "decision flop#1" in line)
+    spot = json.loads(node.split("followup_spot=")[1])
+    assert spot["board"] == "Jd4dTh" and spot["effective_bb"] == 22
+    assert spot["solution_size"] == "single"
+    spot["board"] = "Jd7h4d"
+    provider, depth = SpotQuery(**spot).provider_params()
+    assert depth == 20
+    assert provider == dict(params, board="Jd7h4d", turn_actions="", river_actions="")

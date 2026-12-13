@@ -134,9 +134,6 @@ def workflow_deps(session) -> WorkflowDeps:
             session.hand_contexts.get(chat_id), getattr(session, "last_hand_ids", {}).get(chat_id, "unknown"),
         ),
         history_for_evidence=session._history_for_evidence,
-        evaluate_hand=lambda chat_id, args: data_tools.evaluate_hand(
-            session.hand_contexts.get(chat_id), args,
-        ),
         execute_tool=partial(_execute_coach_tool, session),
         model_response=session._openai_response,
         mcp_tools=mcp.coach_tools,
@@ -145,8 +142,8 @@ def workflow_deps(session) -> WorkflowDeps:
         record_tool_call=record,
         tool_status=data_tools.tool_status,
         model=getattr(session, "coach_narrator_model", "gpt-6.3-astra"),
-        max_tool_calls=getattr(session, "coach_max_tool_calls", 4),
-        max_evidence_rounds=getattr(session, "coach_max_evidence_rounds", 2),
+        max_tool_calls=session.coach_max_tool_calls,
+        max_evidence_rounds=session.coach_max_evidence_rounds,
         reasoning=getattr(session, "coach_narrator_reasoning", "medium"),
         max_output_tokens=getattr(
             session, "coach_narrator_max_output_tokens", 6000
