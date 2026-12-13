@@ -39,6 +39,7 @@ def decision_evidence(context: dict) -> list[str]:
 def compact_evidence(ctx: dict | None, hand_id: str) -> str:
     """Strict node identity without the old giant range/system prompt."""
     from src.coach.nodes import villain_aggression_marker
+    from src.post_session.hand_analysis import solver_spot_from_params
 
     if not ctx:
         return "目前沒有已分析手牌。"
@@ -81,16 +82,13 @@ def compact_evidence(ctx: dict | None, hand_id: str) -> str:
         if not solution:
             continue
         params = spot.get("params") or {}
-        node_actions = params.get(f"{street}_actions", "")
+        followup_spot = solver_spot_from_params(params, hand)
         facing = villain_aggression_marker(spot, hero)
         facing_marker = f"; facing_villain_action={facing}" if facing else ""
         rows.append(
             f"decision {street}#{index}: "
             f"taken={spot.get('taken_code') or '?'}; "
-            f"description={spot.get('action_desc') or ''}; "
-            f"actions_before={node_actions}{facing_marker}"
+            f"description={spot.get('action_desc') or ''}{facing_marker}; "
+            f"followup_spot={json.dumps(followup_spot, separators=(',', ':'))}"
         )
-    rows.append(
-        "node contract: 上述 depth/board/action line 必須完整一致；不同節點的 range 不可混用。"
-    )
     return "\n".join(rows)

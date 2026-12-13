@@ -26,7 +26,7 @@ _TOOLS = (
     COACH_FACTS_TOOL,
     ToolSpec(
         name="query_next_actions",
-        description="查詢某個決策點的所有可用動作及其 code。在建構假設情境（override actions）之前必須先呼叫此工具，以獲取正確的 action code（如 R3.6 而非猜測的 R1.2）。回傳每個可用動作的 code、betsize 和 betsize_by_pot。",
+        description="查詢某個決策點的所有可用動作及其 code。可用來確認未知分支的 action code。回傳每個可用動作的 code、betsize 和 betsize_by_pot。",
         parameters={
             "properties": {
                 "street": {
@@ -70,7 +70,7 @@ _TOOLS = (
     ),
     ToolSpec(
         name="query_gto",
-        description="查詢 GTO solver 策略數據。可以查詢目前手牌中任何位置在任何街的完整範圍或特定手牌策略。也可以修改 board 或 actions 來查詢假設情境。重要：使用 override actions 時，必須先用 query_next_actions 取得正確的 action code。查詢不同位置的 preflop 策略時，用 preflop_actions_override 指定到該位置行動前的動作序列。Raise size 不需要精確，系統會自動校正到最接近的 solver sizing（例如 R2 會自動校正為 R2.1）。\n\n用戶描述獨立情境（不基於已有手牌）時，必須同時提供：effective_bb、preflop_actions_override、board_override，以及 flop/turn/river_actions_override。Board 必須帶花色（例如 QhTd3c），如果用戶沒指定花色就用 rainbow（不同花色）。Action 格式：X=check, C=call, F=fold, R{pot%}=bet/raise（如 R1.15 = ~33% pot bet）。查詢 turn 時，board_override 必須包含 turn 牌（4 張牌，例如 QhTd3c3s）。",
+        description="查詢 GTO solver 策略數據。可以查詢目前手牌中任何位置在任何街的完整範圍或特定手牌策略。也可以修改 board 或 actions 來查詢假設情境。已知行動可直接沿用，未知的 action code 可用 query_next_actions 查詢。查詢不同位置的 preflop 策略時，用 preflop_actions_override 指定到該位置行動前的動作序列。Raise size 不需要精確，系統會自動校正到最接近的 solver sizing（例如 R2 會自動校正為 R2.1）。\n\n用戶描述獨立情境（不基於已有手牌）時，必須同時提供：effective_bb、preflop_actions_override、board_override，以及 flop/turn/river_actions_override。Board 必須帶花色（例如 QhTd3c），如果用戶沒指定花色就用 rainbow（不同花色）。Action 格式：X=check, C=call, F=fold, R{pot%}=bet/raise（如 R1.15 = ~33% pot bet）。查詢 turn 時，board_override 必須包含 turn 牌（4 張牌，例如 QhTd3c3s）。",
         parameters={
             "properties": {
                 "street": {
@@ -155,7 +155,7 @@ _TOOLS = (
     ),
     ToolSpec(
         name="evaluate_hand",
-        description="判斷手牌在牌面上的確切牌型（成手牌 + 聽牌）。牌型判斷是 100% 確定性的，必須用此工具驗證，絕對不要自行推算。board 可省略，會自動使用當前最新牌面。",
+        description="判斷手牌在牌面上的確切牌型（成手牌 + 聽牌）。board 可省略，會自動使用當前最新牌面。",
         parameters={
             "properties": {
                 "hand": {

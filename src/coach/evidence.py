@@ -125,6 +125,7 @@ def bounded_context(text: str) -> str:
 
 FINAL_COACH_SYSTEM = COACH_SYSTEM + """
 自行選用工具查證追問。策略要對準行動者和決策節點，分清整體範圍與實際手牌頻率。可用動作不代表策略。
+每個 decision 的 followup_spot 是該次行動前的完整 solver 節點，可直接作為 query_spot_solution 的 spot。
 保護機密資訊。
 """
 

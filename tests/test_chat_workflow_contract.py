@@ -46,7 +46,6 @@ class Harness:
         self.executed = []
         self.recorded = []
         self.model_calls = []
-        self.evaluated = []
 
         async def model_response(**kwargs):
             self.model_calls.append(kwargs)
@@ -63,10 +62,6 @@ class Harness:
         async def record_tool_call(**kwargs):
             self.recorded.append(kwargs)
 
-        def evaluate_hand(chat_id, args):
-            self.evaluated.append((chat_id, dict(args)))
-            return "QdJs：高牌"
-
         def context_text(chat_id):
             context = self.contexts.get(chat_id) or {}
             hand = context.get("hand") or {}
@@ -77,7 +72,6 @@ class Harness:
             get_hand_context=self.contexts.get,
             build_evidence_context=context_text,
             history_for_evidence=lambda chat_id: f"history-{chat_id}",
-            evaluate_hand=evaluate_hand,
             execute_tool=execute_tool,
             model_response=model_response,
             accept_history=lambda chat_id, question, answer: self.accepted.append(
@@ -132,30 +126,6 @@ def test_range_query_includes_exact_combo_only_for_hero(street, position, questi
     assert harness.recorded[0]["tool_name"] == "query_gto"
     assert harness.accepted == [(8, question, answer)]
     assert harness.executed == [(8, "query_gto", {**args, "include_range": True, **expected_hand})]
-
-
-@pytest.mark.parametrize("question,expected_board", [
-    ("為什麼 Hero turn 要 check？", "6hAc5d2c"),
-    ("Hero 為什麼是高牌？", "6hAc5d2c9s"),
-    ("為什麼翻牌前要過牌？", None),
-    ("為什麼 flop 要過牌？", None),
-])
-def test_local_evaluation_uses_requested_or_latest_board(question, expected_board):
-    context = {
-        "hand": {"hero_position": "HJ", "hero_hand": "QdJs"},
-        "street_states": {"turn": {"board": "6hAc5d2c"}, "river": {"board": "6hAc5d2c9s"}},
-    }
-    harness = Harness([
-        _response(calls=[_call("query_coach_facts", {"intent": "why_action"})]),
-        (_response(text="Hero QdJs 是高牌；solver 建議過牌。")
-         if expected_board else _response(text="QdJs solver 建議過牌")),
-    ], contexts={9: context}, tool_result="QdJs solver 建議過牌")
-    answer = asyncio.run(run_evidence_chat(harness.deps, 9, question, tool_specs=[_tool("query_coach_facts")]))
-    if expected_board is None:
-        assert not harness.evaluated
-        return
-    assert "高牌" in answer
-    assert harness.evaluated == [(9, {"hand": "QdJs", "board": expected_board})]
 
 
 def _local_tool_run(answer, *, arguments="{}", result="solver fact", recorder=None):

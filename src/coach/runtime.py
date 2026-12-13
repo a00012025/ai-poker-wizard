@@ -10,7 +10,6 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from src.coach.nodes import street_from_question
 from src.coach.evidence import (
     FINAL_COACH_SYSTEM,
     MCP_STRATEGY_TOOLS,
@@ -31,7 +30,6 @@ class WorkflowDeps:
     get_hand_context: Callable[[int], dict | None]
     build_evidence_context: Callable[[int], str]
     history_for_evidence: Callable[[int], str]
-    evaluate_hand: Callable[[int, dict], str]
     execute_tool: Callable[..., Any]
     model_response: Callable[..., Any]
     accept_history: Callable[[int, str, str], None]
@@ -117,29 +115,11 @@ async def run_evidence_chat(
 
     hand_context = deps.build_evidence_context(chat_id)
     history_text = deps.history_for_evidence(chat_id)
-    # Hand type is deterministic and local. Preload it for causal/action
-    # questions so the narrator never has to count outs or infer draws, even
-    # if the coach forgets to request evaluate_hand.
-    requested_street = street_from_question(user_text)
     raw_hand = (ctx or {}).get("hand") or {}
     raw_hero = raw_hand.get("hero_hand") or (ctx or {}).get("hero_hand", "")
     hero_position = (
         (ctx or {}).get("hero_position") or raw_hand.get("hero_position") or ""
     )
-    if re.fullmatch(r"[2-9TJQKA][cdhs][2-9TJQKA][cdhs]", raw_hero, re.I) and re.search(
-        r"(為什麼|为何|why|牌型|牌力|聽牌|听牌|draw|blocker|阻斷|all[- ]?in|全下)",
-        user_text,
-        re.I,
-    ):
-        states = (ctx or {}).get("street_states") or {}
-        street = requested_street or next((s for s in ("river", "turn", "flop") if states.get(s)), None)
-        board = (states.get(street) or {}).get("board", "")
-        if board:
-            evaluated = deps.evaluate_hand(
-                chat_id,
-                {"hand": raw_hero, "board": board},
-            )
-            hand_context += f"\n牌力：{evaluated}"
 
     specs = tool_specs or []
     mcp_tools = (

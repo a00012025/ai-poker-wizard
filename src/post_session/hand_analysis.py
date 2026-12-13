@@ -46,7 +46,7 @@ def _icm_requested_percent(hand: dict) -> float | None:
     return None
 
 
-def _solver_spot(params: dict, parsed_hand: dict) -> dict:
+def solver_spot_from_params(params: dict, parsed_hand: dict) -> dict:
     """Keep the exact solved tree when a client navigates from a played hand."""
     spot = {key: params.get(key, "") for key in (
         "gametype", "stacks", "preflop_actions", "board",
@@ -114,7 +114,7 @@ def _solver_coverage(rows: list[dict], parsed_hand: dict,
                             "depth_escalation_no_solution:")
                         else "failed" if "depth_escalation_failed" in flags else None)
         params = row.get("solver_params") or {}
-        solver_spot = _solver_spot(params, parsed_hand) if params else None
+        solver_spot = solver_spot_from_params(params, parsed_hand) if params else None
         recorded_action = row.get("recorded_action") or spot.get("hero_action_raw")
         recorded_size = row.get("recorded_size_bb")
         if recorded_size is None:
@@ -424,7 +424,7 @@ class HandAnalysisService:
             "decision_index": decision_index,
             "position": position,
             "solver_params": params,
-            "followup_spot": _solver_spot(params, parsed_hand),
+            "followup_spot": solver_spot_from_params(params, parsed_hand),
             "multiway_note": result.get("multiway_note"),
             "is_icm": result.get("is_icm"),
             "validation": validation,

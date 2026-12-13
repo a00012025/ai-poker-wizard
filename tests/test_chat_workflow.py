@@ -16,6 +16,7 @@ def test_followup_usage_includes_cached_tokens_across_model_calls():
     session._logger = logging.getLogger(__name__)
     session.hand_contexts, session.histories = {42: {}}, {}
     session.coach_narrator_model = "coach"
+    session.coach_max_tool_calls = session.coach_max_evidence_rounds = 1
     usage = SimpleNamespace(
         input_tokens=10, input_tokens_details=SimpleNamespace(cached_tokens=4)
     )
