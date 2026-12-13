@@ -25,6 +25,7 @@ from src.post_session.aggregate_report import FlopFilters, Group
 from src.post_session.live_gtow import LiveGTOW, ReportSpot, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.node_navigation import advance_node, normalize_preflop_prefix
+from src.post_session.study_tools import STUDY_WORKFLOWS, register_study_tools
 from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
 
 SCOPE = "review:read"
@@ -149,6 +150,7 @@ def _coaching_guide() -> dict[str, Any]:
             {"name": "match_solver", "rule": "Normalize legal actions to available solver branches without changing a non-all-in into all-in. Record every depth, stack and size proxy; exclude dependent proxy EV loss from exact statistics."},
         ],
         "workflows": {
+            **STUDY_WORKFLOWS,
             "board_comparison": [
                 {"tool": "query_aggregate_report",
                  "input": "Keep the normalized tree and preflop line. For all flops omit board and use e.g. flop_actions=X. For turns fix board=Jd7h4d and flop_actions=X-R1.8-C. Clear later actions. Pass cards to compare specific flops or turn cards.",
@@ -168,7 +170,7 @@ def _coaching_guide() -> dict[str, Any]:
                 {"tool": "resolve_icm_spot", "when": "If tournament_context is ICM, before any node query or chip-EV fallback.",
                  "input": "Pass the parsed phase or players_remaining_percent, tournament_size, ordered player_stacks with null for unknown seats, and action prefix. Near bubble means 15.2% unless the user gave a more precise percent.",
                  "read": "The tournament phase is selected before stack distribution. Copy solver_gametype, solver_depth, solver_stacks and icm_requested_percent into the spot; stop on needs_tournament_stage or no_icm_config."},
-                {"tool": "query_next_actions", "input": "For chip EV, start at the unopened position with first_in_position and effective_bb. For ICM, start with the resolved gametype, solver_depth, solver_stacks, icm_requested_percent and the folded-seat action prefix.",
+                {"tool": "query_next_actions", "input": "For native seat counts follow native_table_and_tournament. For default eight-handed chip EV, start at the unopened position with first_in_position and effective_bb. For ICM, start with the resolved gametype, solver_depth, solver_stacks, icm_requested_percent and the folded-seat action prefix.",
                  "read": "For ICM use the resolved gametype, depth, stacks, and icm_requested_percent from resolve_icm_spot; first_in_position is chip EV only. Discover actual solver open size instead of sending raw R2 or R6 as provider codes."},
                 {"tool": "advance_solver_node", "input": "Replay each stated action and provisionally assumed blind fold in order, selecting each numeric size from the provider's advertised branches; preserve every sizing_approximation.",
                  "read": "Stop exactly before pending_decision.actor acts; the returned spot is the range decision node."},
@@ -187,7 +189,7 @@ def _coaching_guide() -> dict[str, Any]:
                  "input": "Pass the same solver_spot. Postflop grid cells aggregate suits; use query_spot_solution for exact combo strategy."},
             ],
             "isolated_range_or_strategy": [
-                {"tool": "query_spot_solution", "input": "Set effective_bb and first_in_position for first-in preflop; otherwise pass a normalized spot.",
+                {"tool": "query_spot_solution", "input": "Use search_solver_solutions for native seat counts. Set effective_bb and first_in_position for default eight-handed first-in preflop; otherwise pass a normalized spot.",
                  "read": "Use actions and action_ranges for frequencies and hand membership. A shove range is the all-in action's hand list."},
                 {"tool": "query_range_chart", "when": "A grid is requested.",
                  "input": "Use the same spot; report its resolved depth and any approximation."},
@@ -249,9 +251,11 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
         "Poker Solver Review",
         instructions=("Before any other tool in each new conversation, call get_coaching_guide "
                       "once and follow its workflow for hands, ranges, ICM spots, and followup nodes. "
+                      "For native HU and 3–9 seat study, use search_solver_solutions and preserve mode_id without seat padding. "
+                      "For decision research use compare_action_ev, query_range_breakdown, query_icm_pressure and compare_solver_spots. "
                       "Use parse_hand_text to inspect an ambiguous free-form hand or preflop range spot before solver analysis. "
-                      "If ICM is stated, resolve tournament phase before matching stack distribution and before any solver node lookup. "
-                      "Near bubble means 15.2 percent unless a precise percentage was given. Call resolve_icm_spot "
+                      "For played ICM hands, resolve tournament phase before matching stacks and querying nodes. "
+                      "Near bubble means 15.2 percent unless a precise percentage was given. For played hands call resolve_icm_spot "
                       "with the parsed phase and ordered seat stacks, using null for unknown seats; copy its "
                       "icm_requested_percent, solver_gametype, solver_depth and solver_stacks into all ICM spots. "
                       "If the phase is missing, ask for it; never silently use PCT25 or chip EV. "
@@ -275,7 +279,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
                       "frequencies in action_ranges and call query_range_chart when a visual "
                       "range is requested. Its MCP Apps view displays the compact grid; do not "
                       "replace it with one frequency bar per hand. For hypothetical bet sizes, use advance_solver_node "
-                      "to follow an available solver branch. For ICM use resolve_icm_spot "
+                      "to follow an available solver branch. For played ICM hands use resolve_icm_spot "
                       "with ordered seat stacks. Never invent a range when the solver "
                       "returns no_solution or substitute public charts without a request. "
                       "Never use during a live game."),
@@ -296,6 +300,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                 idempotentHint=True, openWorldHint=False)
     hand_service = hand_service or HandAnalysisService()
+    register_study_tools(server, source, owner, read_only)
 
     @server.resource(RANGE_UI_URI, name="Poker solver range",
                      mime_type="text/html;profile=mcp-app")
@@ -305,7 +310,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
 
     @server.tool(annotations=read_only, structured_output=True)
     async def get_coaching_guide() -> dict[str, Any]:
-        """Call this first in each new conversation before any other poker solver tool. Returns the workflow for hands, ranges, ICM spots, followups, and approximate or missing solver evidence."""
+        """Call this first in each new conversation. Routes played hands, native HU to 9-handed study, ICM pressure, range breakdowns, EV comparisons, reports and followups. Check evidence rules before explaining results."""
         owner()
         result = _coaching_guide()
         logger.warning("mcp_tool_result tool=get_coaching_guide status=%s", result["status"])
@@ -315,7 +320,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
     async def query_next_actions(
         spot: SpotQuery,
     ) -> dict[str, Any]:
-        """List available actions at a poker solver node. For ICM, call resolve_icm_spot first and copy its selected gametype, depth, stacks and icm_requested_percent. For chip-EV BTN 20bb first-in, set effective_bb=20 and first_in_position=BTN. This lists actions, not hand ranges; use query_spot_solution for ranges."""
+        """List available actions at a poker solver node. For an exact native table pass search_solver_solutions spot unchanged. For played ICM hands call resolve_icm_spot and copy its selected gametype, depth, stacks and icm_requested_percent. For chip-EV BTN 20bb first-in, set effective_bb=20 and first_in_position=BTN. This lists actions, not hand ranges; use query_spot_solution for ranges."""
         result = await anyio.to_thread.run_sync(source.next_actions, owner(), spot)
         _log_tool_result("query_next_actions", spot, result)
         return result
@@ -354,7 +359,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
             description="Optional hand class (22, A2s, A7o) or exact two cards (Kh8s). Full action-by-hand range is returned either way; exact cards select combo strategy when available.",
         )] | None = None,
     ) -> dict[str, Any]:
-        """Get all action sizes, overall frequencies, compressed ranges, action_ranges, and optional hand strategy at a solver node. For a played hand, pass solver_coverage.solver_spot and hand: raw bet sizes differ from provider codes and cause false no_solution. Keep the coverage node's depth and sizing approximation when explaining this result. For BTN 20bb first-in open-shove range, set spot.effective_bb=20 and spot.first_in_position=BTN. status=offrange means this exact combo has no strategy at this node; the overall range remains available."""
+        """Get native HU to 9-handed strategy using search_solver_solutions spot unchanged. Get all action sizes, overall frequencies, compressed ranges, action_ranges, and optional hand strategy at a solver node. For a played hand, pass solver_coverage.solver_spot and hand: raw bet sizes differ from provider codes and cause false no_solution. Keep the coverage node's depth and sizing approximation when explaining this result. For BTN 20bb first-in open-shove range, set spot.effective_bb=20 and spot.first_in_position=BTN. status=offrange means this exact combo has no strategy at this node; the overall range remains available."""
         result = await anyio.to_thread.run_sync(source.strategy, owner(), spot, hand)
         _log_tool_result("query_spot_solution", spot, result)
         return result

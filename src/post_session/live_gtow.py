@@ -8,6 +8,8 @@ from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.post_session.aggregate_report import FlopFilters, Group, report_view, valid_selection
+from src.post_session.solution_search import SolutionSearch, find_mode, mode_spot, search_solver_solutions
+from src.post_session.pressure import icm_pressure
 from src.solver.tree_policy import (
     CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, resolve_mtt_tree,
 )
@@ -21,6 +23,10 @@ class SpotQuery(BaseModel):
     """A poker solver node. Use first_in_position for an unopened preflop spot."""
 
     model_config = ConfigDict(extra="forbid")
+    mode_id: int | None = Field(None, gt=0, description=(
+        "Exact native configuration from search_solver_solutions. Preserve all returned fields. "
+        "Use native preflop_actions, no padding or first_in_position."
+    ))
     solution_size: Literal["multi", "single"] = Field(
         default="multi",
         description="MTT chip-EV sizing for this hand. Use single only on request. Replay from preflop when switching, since action codes differ.",
@@ -69,7 +75,7 @@ class SpotQuery(BaseModel):
                 and self.icm_requested_percent is None):
             raise ValueError("icm_requested_percent is required for non-final-table ICM nodes; call resolve_icm_spot first")
         if self.first_in_position is not None:
-            if self.gametype not in CHIPEV_TREES or self.preflop_actions or self.board:
+            if self.mode_id or self.gametype not in CHIPEV_TREES or self.preflop_actions or self.board:
                 raise ValueError("first_in_position requires a tournament chip-EV preflop node with no action history or board")
         cards = re.findall(r"[2-9TJQKA][cdhs]", self.board)
         count = len(cards)
@@ -86,7 +92,7 @@ class SpotQuery(BaseModel):
     def navigation_spot(self, params: dict | None = None) -> dict:
         """Report the destination tree after padding seats or advancing a branch."""
         spot = self.model_dump()
-        if self.gametype in CHIPEV_TREES:
+        if self.mode_id is None and self.gametype in CHIPEV_TREES:
             if params is None:
                 params, _ = self.provider_params()
             spot["gametype"] = params["gametype"]
@@ -99,7 +105,11 @@ class SpotQuery(BaseModel):
         from src.solver.tree_policy import select_mtt_analysis_gametype
 
         params = self.model_dump(exclude={"effective_bb", "solver_depth", "first_in_position",
-                                          "icm_requested_percent", "solution_size"})
+                                          "icm_requested_percent", "solution_size", "mode_id"})
+        if self.mode_id is not None:
+            # The verified catalogue binds this exact depth, sizing, family and seat order.
+            params["depth"] = self.solver_depth
+            return params, self.effective_bb
         if self.first_in_position is not None:
             params["preflop_actions"] = "-".join("F" for _ in range(_FIRST_IN_POSITIONS.index(self.first_in_position)))
         if self.solution_size == "single":
@@ -182,11 +192,13 @@ def owner_session(owner: str):
     return token_scope(credentials.access_token, credentials.client_id, user_id)
 
 
-def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | None:
+def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | list[dict] | None:
     """Bypass shared cache for direct queries on the verified user's session."""
     from src.gtow.api import API_BASE, _get_with_retry
 
-    path = {"aggregated-report": "/v4/aggregated-report/",
+    path = {"game-modes": "/v4/game-modes/",
+            "bubble-factors": "/v4/bubble-factors/",
+            "aggregated-report": "/v4/aggregated-report/",
             "next-actions": "/v4/game-points/next-actions/",
             "spot-solution": "/v4/solutions/spot-solution/"}[endpoint]
     with owner_session(str(user_id)):
@@ -254,12 +266,73 @@ def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool
 
 
 class LiveGTOW:
-    def __init__(self, fetch: Callable[[int, str, dict], dict | None] = _fetch_for_user):
+    def __init__(self, fetch: Callable[[int, str, dict], dict | list[dict] | None] = _fetch_for_user):
         self.fetch = fetch
 
     @staticmethod
     def _user_id(owner: str) -> int | None:
         return int(owner) if _USER_ID.fullmatch(owner) else None
+
+    def _catalog(self, user_id: int, gametype: str | None = None) -> list[dict]:
+        params = {"variant_in": "NLHOLDEM"}
+        params.update({"name_in": gametype} if gametype else {"format_in": "MTT"})
+        return self.fetch(user_id, "game-modes", params) or []
+
+    def search(self, owner: str, query: SolutionSearch) -> dict:
+        user_id = self._user_id(owner)
+        if not user_id:
+            return {"status": "invalid_identity"}
+        try:
+            return search_solver_solutions(self._catalog(user_id), query)
+        except ProviderAccessDenied:
+            return {"status": "access_denied"}
+
+    def _mode(self, user_id: int, spot: SpotQuery):
+        catalog = self._catalog(user_id, spot.gametype)
+        if spot.mode_id is not None:
+            match = find_mode(catalog, spot.mode_id)
+            if match:
+                expected = mode_spot(*match)
+                if all(getattr(spot, key) == value for key, value in expected.items()):
+                    return match
+        else:
+            # resolve_icm_spot returns an ordered configuration without a catalogue id.
+            for family in catalog:
+                if family["name"] != spot.gametype:
+                    continue
+                for mode in family["game_modes"]:
+                    if (float(mode["depth"]) == spot.solver_depth
+                            and "-".join(mode.get("stacks") or []) == spot.stacks):
+                        return find_mode([family], mode["id"])
+        return None
+
+    def pressure(self, owner: str, spot: SpotQuery, hero: str | None, villain: str | None) -> dict:
+        user_id = self._user_id(owner)
+        if not user_id:
+            return {"status": "invalid_identity"}
+        if "_ICM" not in spot.gametype or not spot.stacks or not spot.solver_depth:
+            return {"status": "invalid_solution", "reason": "Use a resolved ICM or PKO spot."}
+        try:
+            params, _ = spot.provider_params()
+            match = self._mode(user_id, spot)
+            if not match:
+                return {"status": "mode_mismatch"}
+            data = self.fetch(user_id, "bubble-factors",
+                              {key: params[key] for key in ("gametype", "depth", "stacks")})
+        except ProviderAccessDenied:
+            return {"status": "access_denied"}
+        except ValueError:
+            return {"status": "invalid_solution"}
+        if not data:
+            return {"status": "no_solution"}
+        return {"spot": spot.model_dump(), **icm_pressure(data, *match, hero, villain)}
+
+    def study(self, owner: str, spot: SpotQuery, analyze: Callable, **options) -> dict:
+        result = self._query(owner, spot, "spot-solution")
+        if result["status"] != "ok":
+            return result
+        data = result.pop("data")
+        return result | analyze(data, **options)
 
     def _query(self, owner: str, spot: SpotQuery, endpoint: str,
                report_params: dict | None = None) -> dict:
@@ -278,13 +351,19 @@ class LiveGTOW:
             if not spot.board:
                 params.pop("board")
         try:
+            if spot.mode_id is not None:
+                match = self._mode(user_id, spot)
+                if not match:
+                    return {"status": "mode_mismatch", "spot": resolved_spot}
+                if spot.board and match[0]["info"].get("spots") == "preflop_only":
+                    return {"status": "unsupported_solution", "reason": "preflop_only", "spot": resolved_spot}
             data = self.fetch(user_id, endpoint, params)
         except ProviderAccessDenied:
             return {"status": "access_denied", "spot": resolved_spot}
         if data is None:
             return {"status": "no_solution", "spot": resolved_spot,
                     "resolved_depth_bb": resolved_depth_bb}
-        if spot.solution_size == "single" and data.get("warning") == "ZERO_RANGE":
+        if (spot.mode_id or spot.solution_size == "single") and data.get("warning") == "ZERO_RANGE":
             return {"status": "no_solution", "reason": "ZERO_RANGE", "spot": resolved_spot,
                     "resolved_depth_bb": resolved_depth_bb}
         return {"status": "ok", "data": data, "spot": resolved_spot,

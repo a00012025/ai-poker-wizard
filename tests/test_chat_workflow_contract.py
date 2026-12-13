@@ -359,3 +359,11 @@ def test_no_tool_execution_after_final_round():
     with pytest.raises(RuntimeError):
         asyncio.run(run_evidence_chat(harness.deps, 3, "turn range", tool_specs=[_tool()]))
     assert not harness.executed and not harness.accepted
+
+
+def test_coach_honors_explicit_catalog_tree_over_review_context():
+    from src.coach.runtime import hand_tool_args
+
+    args = {"spot": {"mode_id": 265, "gametype": "MTTGeneral", "solution_size": "multi"}}
+    context = {"solution_size": "single", "stacks": "50-40-20-30-20-30-10-20", "depth": 50}
+    assert hand_tool_args("query_spot_solution", args, context) == args

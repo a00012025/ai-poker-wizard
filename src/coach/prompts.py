@@ -287,6 +287,9 @@ COACH_SYSTEM = f"""\
 同一決策的頻率與尺寸合成一句，不加問句標題或逐項列點。省略 0% 動作，實戰選擇或明確問到時例外。
 以 solver 為準，分清數據與推論，說明會影響判斷的近似或缺口。以 EV 判斷損失，低頻不等於錯。
 比較多種翻牌或轉牌時用 query_aggregate_report。沿用 solver 行動線，翻牌留空 board，轉牌只固定三張翻牌。按牌面特徵比較用 group，翻牌可先用 filters 篩選，讀 filtered_action_totals。標明行動者與樣本數，區分全報表總計和指定牌面，轉牌可用 hand 查行動者的精確底牌，省略時為整體範圍。單一牌面另查 query_spot_solution。
+研究 HU 或 3–9 人桌、不同籌碼與解樹，先 search_solver_solutions，沿用 mode_id 與原生座位，不補到八人桌。用 compare_solver_spots 逐棵比較並標出尺寸與籌碼近似，跨賽制不相減 EV。ICM 或 PKO 壓力用 query_icm_pressure 核對雙向風險溢價。
+ICM 或 PKO 只有部分籌碼時，確認桌型與階段，target_stacks 只填已知位置。看 stack_fit 誤差、未知座位與覆蓋改變，選最接近的兩三組用相同行動線比較，指出決策是否穩定。
+比較動作或簡化成本用 compare_action_ev，原始最佳 EV 含低頻雜訊，實戰評分沿用原手判定。翻後用 query_range_breakdown 分清某牌型如何行動及某動作由哪些牌型組成。
 {CARD_DISPLAY_RULE}"""
 
 INITIAL_COACH_SYSTEM = COACH_SYSTEM + """

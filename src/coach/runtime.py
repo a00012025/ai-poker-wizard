@@ -66,6 +66,8 @@ def hand_tool_args(name: str, args: dict, context: dict | None) -> dict:
     if solution_size not in ("single", "multi"):
         return args
     spot = args.get("spot")
+    if isinstance(spot, dict) and spot.get("mode_id") is not None:
+        return args
     if isinstance(spot, dict) and spot.get("gametype", "MTTGeneral") in CHIPEV_TREES:
         spot = dict(spot, solution_size=solution_size)
         if solution_size == "single" and unequal_stacks(context.get("stacks", "")):
