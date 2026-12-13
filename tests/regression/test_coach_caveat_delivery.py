@@ -7,8 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from src.coach.initial import verified_answer, _with_caveats
-from src.coach.teaching import build_teaching_digest, render_fallback
-from tests.regression.coach_fixtures import _h3835_multi_decision_context
+from src.coach.teaching import render_fallback
 
 
 @pytest.mark.parametrize("prefix", ["", "⚠ "])
@@ -27,12 +26,11 @@ def test_caveat_is_displayed_once(prefix, present):
     ([], False),
 ], ids=["draft", "repair", "failed-repair", "provider-outage", "offline"])
 def test_initial_answer_preserves_caveats_and_only_retries_bad_claims(drafts, accepted):
-    context = _h3835_multi_decision_context()
-    context["multiway_note"] = "多人底池簡化為單挑"
-    digest = build_teaching_digest(context)
+    warning = "多人底池簡化為單挑"
+    digest = {"decisions": [], "caveats": [warning]}
     generate = AsyncMock(side_effect=drafts) if drafts else None
     answer = asyncio.run(verified_answer("card", "H3835", digest, [], generate, logging.getLogger()))
-    assert answer.count(context["multiway_note"]) == 1
+    assert answer.count(warning) == 1
     assert "JT" not in answer
     if generate:
         assert generate.await_count == len(drafts)

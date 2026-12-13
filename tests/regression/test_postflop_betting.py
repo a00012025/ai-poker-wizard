@@ -1,5 +1,7 @@
 import pytest
 
+from tests.regression.solver_hands import hand as solver_hand, offline_analyzer, options as available_actions, street
+
 
 def test_sized_allin_raise_never_normalizes_to_call(monkeypatch):
     from src.solver import analyze_hand
@@ -24,8 +26,7 @@ def test_sized_allin_raise_never_normalizes_to_call(monkeypatch):
 ])
 def test_size_mapping_preserves_pot_fraction(actions, bet, pot, options, expected):
     from src.hands.betting import _find_action_by_pot_pct
-    available = [{"action": {"code": code, "betsize": size, "betsize_by_pot": ratio,
-                             "allin": code == "RAI"}} for code, size, ratio in actions]
+    available = available_actions(*actions)
     assert _find_action_by_pot_pct(available, bet, pot, **options) == expected
 
 
@@ -57,38 +58,22 @@ def test_postflop_exact_combo_evs_keep_rare_nonzero_range():
     assert _get_action_evs_postflop(solution, "AJo", "SB", combo_idx=idx) == {"F": 0.0, "C": 15.315}
 
 
-def test_postflop_allin_caps_effective_bb_by_hero_stack():
-    """H3660: a flop shove hero contests bounds the effective stack.
+def _h3660():
+    flop = street("Td5c7c", ("SB", "R7.9", 7.9), ("HJ", "R42.8", 42.8), ("SB", "C", 20.9))
+    flop["actions"][1]["allin"] = True
+    return solver_hand("SB", 70, "F-F-R2-F-F-R7-F-C", flop, players=7, hero_hand="JhJc",
+                       hero_starting_stack=35.8, player_stacks=[13.9, 94.5, 42.1, 44.6, 73.6, 78.7, 102.8])
 
-    The pre-flop all-in cap ignores post-flop streets, so the raw effective_bb
-    (here the max_raise*10 = 70 fallback) survived and solved hero's ~35bb spot
-    at 80bb.  The post-flop cap bounds it by hero's stack (35.8) and the shove
-    size — but only on a street hero actually contests."""
+
+def test_h3660_only_a_contested_shove_caps_depth_even_without_call_flag():
     from src.hands.depth import _postflop_allin_effective_bb
-    hand = {
-        "hero_position": "SB", "hero_starting_stack": 35.8, "effective_bb": 70.0,
-        "streets": [{"board": "Td5c7c", "actions": [
-            {"position": "SB", "action": "R7.9", "size": 7.9},
-            {"position": "HJ", "action": "R42.8", "size": 42.8, "allin": True},
-            {"position": "SB", "action": "C", "size": 20.9}]}],
-    }
-    # min(hero_stack 35.8, shove 42.8) = 35.8 — even though hero's own call lost
-    # its all-in flag, the villain's flagged shove still bounds the depth.
+
+    hand = _h3660()
     assert _postflop_allin_effective_bb(hand, "SB") == 35.8
-    # No post-flop all-in → no cap (non-all-in hands untouched).
-    calm = {**hand, "streets": [{"board": "Td5c7c", "actions": [
-        {"position": "SB", "action": "R7.9", "size": 7.9},
-        {"position": "HJ", "action": "C", "size": 7.9}]}]}
-    assert _postflop_allin_effective_bb(calm, "SB") is None, (
-        "a hand with no post-flop shove must not be capped"
-    )
-    # A shove between others on a street hero folded out of must not bind hero.
-    not_heros = {**hand, "streets": [{"board": "Td5c7c", "actions": [
-        {"position": "HJ", "action": "R42.8", "size": 42.8, "allin": True},
-        {"position": "CO", "action": "C", "size": 42.8, "allin": True}]}]}
-    assert _postflop_allin_effective_bb(not_heros, "SB") is None, (
-        "an all-in hero didn't contest must not bound hero's depth"
-    )
+    hand["streets"] = [street("Td5c7c", ("SB", "R7.9", 7.9), ("HJ", "C", 7.9))]
+    assert _postflop_allin_effective_bb(hand, "SB") is None
+    hand["streets"] = [_check_bet_call("Td5c7c", "HJ", 42.8, shove=True)]
+    assert _postflop_allin_effective_bb(hand, "SB") is None
 
 
 def _check_bet_call(card, bettor, bet, *, shove=False, call=None):
@@ -169,58 +154,27 @@ def test_missing_postflop_effective_stack_has_no_raise_times_ten_fallback():
 
 
 @pytest.mark.integration
-@pytest.mark.gtow
-def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
-    """H3660 end-to-end: a flop shove hero calls solves at hero's ~35bb, not the
-    80bb tree the max_raise*10 effective_bb fallback leaves in place.
-
-    In the 80bb tree the villain's 42.8 flop shove looks like a normal raise, so
-    the solver offered hero a re-jam (87%) vs flat-call (12%) and the coach read
-    hero's forced call as '最關鍵的錯誤是跟注而非 all-in'.  At hero's real depth
-    facing the all-in is a pure Call/Fold — no phantom shove option to regret."""
-    from src.solver.analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral", "hero_hand": "JhJc",
-        "effective_bb": 70.0, "hero_position": "SB", "players_at_table": 7,
-        "hero_starting_stack": 35.8,
-        "player_stacks": [13.9, 94.5, 42.1, 44.6, 73.6, 78.7, 102.8],
-        "preflop_actions": "F-F-R2-F-F-R7-F-C",
-        "streets": [{"board": "Td5c7c", "actions": [
-            {"position": "SB", "action": "R7.9", "size": 7.9},
-            {"position": "HJ", "action": "R42.8", "size": 42.8, "allin": True},
-            {"position": "SB", "action": "C", "size": 20.9, "allin": True}]}],
-    })
-    assert result["depth"] == 35.125, f"flop shove must solve at hero's stack depth, got {result['depth']}"
-    for s in (s for s in result["hero_spots"] if s["street"] == "flop"):
-        assert float(s["params"]["depth"]) == 35.125, "every flop node must query the shove-depth tree"
+@pytest.mark.parametrize("raw_depth", [None, 70], ids=["missing-depth", "overestimated-depth"])
+def test_h3660_repairs_depth_before_validation_and_flop_lookup(monkeypatch, raw_depth):
+    case = _h3660()
+    case["effective_bb"] = raw_depth
+    case["streets"][0]["actions"][-1]["allin"] = True
+    result = offline_analyzer(monkeypatch)(case)
+    assert result["validation"]["ok"] and not result["validation"]["user_warning"]
+    assert result["depth"] == 35.125
+    assert {spot["params"]["depth"] for spot in result["hero_spots"] if spot["street"] == "flop"} == {35.125}
 
 
 @pytest.mark.integration
 @pytest.mark.gtow
 def test_first_bet_pot_pct_includes_ante():
-    """H3432 計入 ante 後，3.6 / 5.4 最接近 55% 底池，As6d 應以跟注為主。"""
+    """H3432. With seven antes, 3.6 into 5.4 maps to R3 and As6d calls."""
     from src.solver.fidelity import own_decisions
     from src.solver.analyze_hand import analyze_hand_full
 
-    hand = {
-        "gametype": "MTTGeneral",
-        "hero_hand": "As6d",
-        "hero_position": "BB",
-        "effective_bb": 15.1,
-        "hero_starting_stack": 15.1,
-        "players_at_table": 7,
-        "preflop_actions": "F-F-F-F-R2-F-C",
-        "streets": [
-            {"board": "3c5d7c", "actions": [
-                {"action": "X", "position": "BB"},
-                {"size": 3.6, "action": "R3.6", "position": "BTN"},
-                {"size": 3.6, "action": "C", "position": "BB"},
-            ]},
-        ],
-    }
-
+    hand = solver_hand("BB", 15.1, "F-F-F-F-R2-F-C", _check_bet_call("3c5d7c", "BTN", 3.6),
+                       players=7, hero_hand="As6d", hero_starting_stack=15.1)
     r = analyze_hand_full(hand)
-
     facing, = [node for node in own_decisions(r, hand["hero_hand"])
                if node["street"] == "flop" and node["taken_code"] == "C"]
     assert facing["flop_actions"] == "X-R3"

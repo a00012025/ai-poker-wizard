@@ -88,22 +88,28 @@ def test_coaching_uses_exact_combo_only_postflop(raw, street, index, expected):
     assert _hero_hand_for_solver_detail("ATo", raw, street, index) == expected
 
 
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_formatter_range_by_action_categorized():
-    """Formatter: range_by_action shows hand categories (top pair, trips, etc.)."""
-    from src.gtow.api import get_spot_solution
-    from src.solver.gto_formatter import format_range_by_action
-    sol = get_spot_solution(gametype="MTTGeneral", depth=20.125,
-        preflop_actions="F-R2-F-F-F-F-F-C",
-        board="6s7h6h", flop_actions="X-R1.8")
-    text = format_range_by_action(sol, "BB")
-    # A7s/A7o should be under 頂對 (top pair), not 聽牌
-    assert "頂對" in text, "Should categorize top pair hands"
-    assert "三條" in text, "Should categorize trips"
-    # Draw summary should appear
-    assert "聽牌" in text, "Should include draw summary"
-    assert "花聽牌" in text, "Should mention flush draws"
+def test_pair_and_trips_stay_in_made_hand_rows_alongside_a_draw():
+    # 6s7h6h. Categories come from the solver data, not the class name.
+    combos = {"A7s": "Ac7c", "A6s": "Ad6d", "KQs": "KhQh"}
+    pair, trips, draw = (gf.combo_index_for_hand(combo) for combo in combos.values())
+    made, draws, reach = [0] * 1326, [0] * 1326, [0.] * 1326
+    reach[pair] = reach[trips] = reach[draw] = 1.
+    made[pair], made[trips], draws[draw] = 1, 2, 1
+    counters = {name: {"actions_total_frequencies": {"C": 1}, "actions_total_combos": {"C": 1}}
+                for name in combos}
+    solution = {
+        "game": {"board": "6s7h6h", "current_street": {"type": "flop"}},
+        "players_info": [{"player": {"position": "BB"}, "range": reach, "simple_hand_counters": counters}],
+        "hand_categories_range": made, "draw_categories_range": draws,
+        "action_solutions": [{
+            "action": {"code": "C"}, "strategy": reach,
+            "hand_categories": [{"index": 1, "name": "top_pair"}, {"index": 2, "name": "trips"}],
+            "draw_categories": [{"index": 1, "name": "flush_draw"}],
+        }],
+    }
+    rows = gf.format_range_by_action(solution, "BB").splitlines()
+    for label, value in [("頂對", "A7s"), ("三條", "A6s"), ("聽牌", "花聽牌")]:
+        assert any(label in row and value in row for row in rows)
 
 
 def test_formatter_low_rank_first_class_uses_canonical_solver_row():

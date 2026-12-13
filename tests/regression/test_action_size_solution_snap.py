@@ -79,3 +79,10 @@ def test_open_bet_and_raise_use_solution_size(monkeypatch, seat, line, flop, gri
     streets = [street("4d3s5h", *flop)] if flop else []
     decision = checker.check_hand(hand(seat, 200, line, *streets, hero_hand="AsAd"), emit_ungraded=True)[-1]
     assert (decision["hero_action"], decision["hero_freq"], decision["ev_loss"]) == (expected, 1., 0.)
+
+
+def test_call_or_shove_menu_cannot_replace_an_ordinary_raise():
+    solution = {"action_solutions": [
+        {"action": {"code": "C"}}, {"action": {"code": "RAI", "allin": True, "betsize": 5}},
+    ]}
+    assert checker._match_raise_from_solution("R4.8", solution, 4.8) == "R4.8"

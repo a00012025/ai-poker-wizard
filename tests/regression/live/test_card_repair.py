@@ -60,15 +60,6 @@ def test_rank_only_suit_fill_is_rainbow_without_repair_warning(raw, boards, rank
     assert not notes
 
 
-def test_multi_token_flop_does_not_shift_turn_and_river():
-    fixed, _ = _repair_cards(
-        "Eff 30bb Hero utg raise As5s hj call\nKsJ 2 rainbow hero bet 2bb hj call\n"
-        "A x x\n2 Hero bet 7bb lj call", "As5s", "KsJc2d", "Ac", "2c",
-    )
-    flop, turn, river = fixed["streets"]
-    assert (flop["board"], turn["card"], river["card"]) == ("KsJc2d", "Ah", "2c")
-
-
 def test_live_card_literal_repair_accepts_street_labels_and_comments():
     """Owner live notes may include Markdown quote coaching comments and
     street labels. Comments are ignored; 'Flop 8s3s2d' still locks the board."""

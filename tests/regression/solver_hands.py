@@ -24,3 +24,15 @@ def offline_analyzer(monkeypatch):
     monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {"next_actions": {"available_actions": []}})
     monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: None)
     return analyze_hand.analyze_hand_full
+
+
+def options(*rows):
+    return [{"action": {"code": code, "betsize": str(size), "allin": code == "RAI",
+                        "betsize_by_pot": str(ratio) if ratio is not None else None}}
+            for code, size, ratio in rows]
+
+
+def analyze(seat, cards, depth, line, *streets, players=None, **extra):
+    from src.solver.analyze_hand import analyze_hand_full
+
+    return analyze_hand_full(hand(seat, depth, line, *streets, hero_hand=cards, players=players, **extra))

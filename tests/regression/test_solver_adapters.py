@@ -137,3 +137,17 @@ def test_missing_solution_only_caches_unavailable_nodes(monkeypatch, status):
     else:
         write.assert_called_once()
         assert write.call_args.args[2] is None
+
+
+@pytest.mark.integration
+def test_next_actions_survive_a_cold_memory_cache(monkeypatch, cache_file):
+    from src.gtow import api
+
+    menu = {"next_actions": {"available_actions": [{"action": {"code": "X"}}]}}
+    fetch = Mock()
+    fetch.return_value.json.return_value = menu
+    monkeypatch.setattr(api, "_get_with_retry", fetch)
+    assert api.get_next_actions(board="6s7h6h") == menu
+    gto_cache._mem.clear()
+    assert api.get_next_actions(board="6s7h6h") == menu
+    fetch.assert_called_once()

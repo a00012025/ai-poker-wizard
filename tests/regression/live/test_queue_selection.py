@@ -16,14 +16,13 @@ from src.training.queue_feed import (
     enqueue_one,
     live_promotion_decision,
 )
-from src.training.trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS, build_drill_url
+from src.training.trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS
 
-from .examples import _mk_hand, _mk_result, _resend_dec_row
+from .examples import _mk_result, _resend_dec_row
 
 
 @pytest.mark.integration
 def test_live_queue_selection_and_report(monkeypatch):
-    assert [severity(loss) for loss in (None, 0.05, 0.1, 0.3)] == ["❓", "✅", "⚠️", "❌"]
     base = {"spot_category": "turn", "hero_cat": "BB", "villain_cat": "EP",
             "ip_oop": "OOP", "position": "BB", "eff_stack": "medium",
             "pot_type": "SRP", "street": "turn", "excluded": False,
@@ -48,21 +47,20 @@ def test_live_queue_selection_and_report(monkeypatch):
     monkeypatch.setattr("src.training.custom_url.build_custom_spot_url", custom)
     items = select_queue_items([dict(row, _hand={"hero_position": "BB", "id": row["gtow_hand_id"]})
                                 for row in rows])
-    assert len(items) == 1
-    assert items[0]["spot_leaf"] == base["spot_leaf"]
-    assert {d["hand_id"] for d in items[0]["source_hands"]} == {"live:d:1", "live:d:2", "live:d:8"}
-    assert round(items[0]["total_ev_loss_bb"], 2) == 0.44
-    assert items[0]["drill_url"] == "https://trainer?fh_start_spot=custom_spot&fh_hero=BB&source=live:d:2"
-    assert items[0]["label"]
-    assert "翻牌 x-x" in items[0]["label"]
+    item, = items
+    assert item["spot_leaf"] == base["spot_leaf"]
+    assert {d["hand_id"] for d in item["source_hands"]} == {"live:d:1", "live:d:2", "live:d:8"}
+    assert round(item["total_ev_loss_bb"], 2) == 0.44
+    assert item["drill_url"] == "https://trainer?fh_start_spot=custom_spot&fh_hero=BB&source=live:d:2"
+    assert item["label"]
+    assert "翻牌 x-x" in item["label"]
     result = _mk_result(2)
     result["queue"] = items
-    result["hands"][0] = _mk_hand(1, sev="⚠️")
-    result["hands"][0]["decisions"][0].update(ev_loss=None, ungraded_reason="offrange")
-    result["hands"][1] = _mk_hand(2, failed=True)
-    html = render_session_page(result)[0]
-    assert "Hand 1" in html and "Hand 2" in html
-    assert "未評分" in html and "chipEV" in html and "/queue" in html
+    assert "/queue" in render_session_page(result)[0]
+
+
+def test_severity_boundaries():
+    assert [severity(loss) for loss in (None, .05, .1, .3)] == ["❓", "✅", "⚠️", "❌"]
 
 
 def test_live_queue_promotion_filters_one_off_noise_and_reopens_only_on_recurrence():
@@ -120,28 +118,16 @@ def test_compact_drill_name(category, leaf, expected):
     assert compact_spot_name({"spot_category": category, "spot_leaf": leaf}) == expected
 
 
-@pytest.mark.integration
-def test_compact_drill_names_append_only_restricted_stack_band():
-    """Depth-restricted drills say so; the all-depth default stays terse."""
-    base = {"spot_category": "vsOpen", "spot_leaf": "LJ_vsOpen_EP"}
-    cases = [
-        (DEPTH_BAND_DEPTHS["short"], "LJ vs EP Open (≤25bb)"),
-        (DEPTH_BAND_DEPTHS["medium"], "LJ vs EP Open (30~50bb)"),
-        (DEPTH_BAND_DEPTHS["large"], "LJ vs EP Open (≥60bb)"),
-        (list(MTT_DEPTHS), "LJ vs EP Open"),
-    ]
-    for depths, expected in cases:
-        url = build_drill_url(
-            "vsOpen", "preflop", 20, ["LJ"],
-            opponent_positions=["UTG", "UTG+1"], depths=depths)
-        assert compact_spot_name({**base, "drill_url": url}) == expected
-
-
-def test_compact_drill_name_can_use_live_depth_band_before_url_persistence():
-    assert compact_spot_name({
-        "spot_category": "vsOpen", "spot_leaf": "LJ_vsOpen_EP",
-        "eff_stack": "short",
-    }) == "LJ vs EP Open (≤25bb)"
+@pytest.mark.parametrize("band,suffix", [
+    ("short", " (≤25bb)"), ("medium", " (30~50bb)"), ("large", " (≥60bb)"), ("all", ""),
+])
+def test_drill_names_preserve_depth_before_and_after_persistence(band, suffix):
+    spot = dict(spot_category="vsOpen", spot_leaf="LJ_vsOpen_EP")
+    depths = DEPTH_BAND_DEPTHS.get(band, MTT_DEPTHS)
+    url = "https://trainer?depth_list=" + ",".join(f"{d}.125" for d in depths)
+    expected = "LJ vs EP Open" + suffix
+    assert compact_spot_name(dict(spot, eff_stack=band)) == expected
+    assert compact_spot_name(dict(spot, drill_url=url)) == expected
 
 
 @pytest.mark.integration

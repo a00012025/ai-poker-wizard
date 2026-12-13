@@ -3,17 +3,22 @@
 import pytest
 
 from src.solver import icm_modes
-from tests.regression.solver_hands import hand, street, offline_analyzer
-
+from tests.regression.solver_hands import hand, offline_analyzer, street
 
 _BUBBLE = [50, 30, 45, 20, 35, 25, 15, 40]
+
+
+def _profile(stacks, average=None, *, depth=None, **info):
+    if average is not None:
+        info["avg_stack"] = average
+    return dict(depth=depth or f"{stacks[0]}.125", stacks=[f"{bb}.125" for bb in stacks], info=info)
 
 
 def _fake_icm_mode(name, players=8, remaining=250, total=1000, phase="PCT25", hidden=False):
     return dict(
         name=name, players=players,
         info=dict(players_remaining=remaining, tournament_players=total, tournament_phase=phase),
-        game_modes=[dict(depth="25.125", stacks=["25.125"] * players, info=dict(hidden=hidden, avg_stack=25))],
+        game_modes=[_profile([25] * players, 25, hidden=hidden)],
     )
 
 
@@ -126,12 +131,9 @@ def test_final_table_preserves_solver_seat_count(monkeypatch, stacks):
 def bubble_modes(monkeypatch):
     mode = _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE160PT", remaining=160, phase="BUBBLE160PT")
     mode["game_modes"] = [
-        {"depth": "32.625", "stacks": [f"{n}.125" for n in (50, 30, 45, 20, 35, 25, 15, 40)],
-         "info": {"stacks_type": "ASYMMETRIC_FAR", "avg_stack": 32.5}},
-        {"depth": "17.125", "stacks": ["12.125", "22.125"] * 4,
-         "info": {"stacks_type": "ASYMMETRIC_FAR", "avg_stack": 17}},
-        {"depth": "20.125", "stacks": ["20.125"] * 8,
-         "info": {"stacks_type": "SYMMETRIC", "avg_stack": 20}},
+        _profile(_BUBBLE, 32.5, depth="32.625", stacks_type="ASYMMETRIC_FAR"),
+        _profile([12, 22] * 4, 17, depth="17.125", stacks_type="ASYMMETRIC_FAR"),
+        _profile([20] * 8, 20, stacks_type="SYMMETRIC"),
     ]
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [mode])
 
@@ -142,10 +144,8 @@ def bubble_modes(monkeypatch):
 ])
 def test_known_positions_outweigh_stack_average(monkeypatch, average, metadata_avg, alternative):
     target = [17, 8, 29, 26, 32, 14, 23, 11]
-    configs = [{
-        "depth": f"{stacks[0]}.125", "stacks": [f"{s}.125" for s in stacks],
-        "info": {"avg_stack": avg, "stacks_type": "SYMMETRIC" if len(set(stacks)) == 1 else "ASYMMETRIC_FAR"},
-    } for stacks, avg in [(alternative, 25), (target, metadata_avg)]]
+    configs = [_profile(alternative, 25, stacks_type="SYMMETRIC" if len(set(alternative)) == 1 else "ASYMMETRIC_FAR"),
+               _profile(target, metadata_avg, stacks_type="ASYMMETRIC_FAR")]
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [{"name": "TEST", "game_modes": configs}])
     depth, stacks, metadata = icm_modes.find_stacks(
         "TEST", [None, None, None, 28, None, 14, None, None],
@@ -167,27 +167,29 @@ def test_icm_bubble_params(bubble_modes):
 
 @pytest.mark.gtow
 @pytest.mark.integration
-@pytest.mark.parametrize("phase,stacks,hero,cards,depth,line,players", [
-    ("BUBBLE", _BUBBLE, "SB", "A5s", 50, "F-F-F-F-F-F-R2-F", None),
-    ("FT", [30, 25, 50, 40, 15, 20], "BTN", "TT", 40, "F-F-R2-F-F-F", None),
-    ("FT", [8, 23, 10, 18, 23], "CO", "AKs", 23, "F-R2-F-F-F", 8),
-    ("FT", [109, 21, 18, 33, 16], "BB", "52o", 16, "F-R2-F-F-F", 5),
-    ("FT", [109, 21, 18, 33, 16], "BB", "5s2c", 16, "F-R2-F-F-F", 5),
+@pytest.mark.parametrize("stacks,hero,cards,depth,line,players", [
+    ([30, 25, 50, 40, 15, 20], "BTN", "TT", 40, "F-F-R2-F-F-F", None),
+    ([109, 21, 18, 33, 16], "BB", "5s2c", 16, "F-R2-F-F-F", 5),
 ])
-def test_icm_preflop_analysis(phase, stacks, hero, cards, depth, line, players):
-    from src.solver.analyze_hand import analyze_hand_full
+def test_short_final_table_uses_solved_preflop_node(stacks, hero, cards, depth, line, players):
+    from tests.regression.solver_hands import analyze
 
-    result = analyze_hand_full(hand(
-        hero, depth, line, players=players, hero_hand=cards, tournament_type="icm", phase=phase, player_stacks=stacks,
+    result = analyze(hero, cards, depth, line, players=players, tournament_type="icm", phase="FT", player_stacks=stacks)
+    assert result["is_icm"] and result["stacks"] and result["solutions"][0]
+    assert result["gametype"].startswith(f"MTTGeneral_ICM{len(stacks)}m")
+    assert result["hero_position"] == hero
+
+
+@pytest.mark.integration
+def test_incomplete_final_table_keeps_explicit_table_size(monkeypatch):
+    mode = _fake_icm_mode("MTTGeneral_ICM8m1000PTFT", remaining=8, phase="FT")
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [mode])
+    result = offline_analyzer(monkeypatch)(hand(
+        "CO", 23, "F-R2-F-F-F", hero_hand="AKs", tournament_type="icm", phase="FT", player_stacks=[8, 23, 10, 18, 23],
     ))
-    assert result["is_icm"] and result["stacks"]
-    assert result["gametype"].startswith("MTTGeneral_ICM")
-    if players == 8:
-        assert "ICM8m" in result["gametype"]
-        assert "用戶籌碼" in result["text"] and "Solver 籌碼" in result["text"]
-    else:
-        assert result["solutions"][0] is not None
-        assert result["hero_position"] == hero
+    assert result["is_icm"] and result["gametype"] == mode["name"]
+    assert result["stacks"]
+    assert "用戶籌碼" in result["text"] and "Solver 籌碼" in result["text"]
 
 
 @pytest.mark.integration
@@ -213,7 +215,10 @@ def test_icm_postflop_falls_back_to_chipev():
         "CO", 50, "F-F-F-F-R2-F-F-C", street("Ks7d2c", ("BB", "X"), ("CO", "R2", 2.)),
         hero_hand="AKs", tournament_type="icm", phase="BUBBLE", player_stacks=_BUBBLE,
     ))
-    assert result["is_icm"]
+    assert result["is_icm"] and result["stacks"] and result["solutions"][0]
+    preflop, flop = result["hero_spots"]
+    assert preflop["params"]["gametype"].startswith("MTTGeneral_ICM")
+    assert flop["params"]["gametype"] == "MTTGeneral"
     assert "Chip EV" in result["text"]
     assert "Flop" in result["text"]
 
@@ -236,6 +241,7 @@ def test_icm_hh_deviation_differs_from_chipev():
 @pytest.mark.integration
 def test_icm_fold_analysis_matches_before_hero_decision(monkeypatch):
     from unittest.mock import Mock
+
     from src.hands.depth import resolve_icm_stacks
 
     stacks = [None, None, 16, None, None, None, None, 80]
@@ -264,14 +270,10 @@ def test_icm_reported_stacks_outweigh_average_pool(known, prefix, average, expec
         (35, [20, 33, 51, 15, 50, 45, 25, 41]),
         (20, [24, 27, 16, 14, 22, 26, 13, 18]),
     ]
-    gametype = 'MTTGeneral_ICM8m1000PTBUBBLE152PT'
-    monkeypatch.setattr(icm_modes, '_load_game_modes', lambda: [{
-        'name': gametype, 'players': 8,
-        'info': {'players_remaining': 152, 'tournament_players': 1000, 'tournament_phase': 'BUBBLELATE'},
-        'game_modes': [{'depth': str(stacks[0] + .125),
-                        'stacks': [str(s + .125) for s in stacks],
-                        'info': {'avg_stack': avg}} for avg, stacks in profiles],
-    }])
+    gametype = "MTTGeneral_ICM8m1000PTBUBBLE152PT"
+    mode = _fake_icm_mode(gametype, remaining=152, phase="BUBBLELATE")
+    mode["game_modes"] = [_profile(stacks, avg) for avg, stacks in profiles]
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [mode])
     params = icm_modes.find_icm_params(
         player_stacks=known, preflop_actions=prefix,
         players_remaining_percent=15.2, average_stack_bb=average)
@@ -284,10 +286,7 @@ def test_icm_reported_stacks_outweigh_average_pool(known, prefix, average, expec
 @pytest.fixture
 def average_profiles(monkeypatch):
     # Identical seats tie on stack fit. Only the second profile has the target average.
-    modes = [
-        {"depth": "15.125", "stacks": ["15.125", "80.125"], "info": {"avg_stack": avg}}
-        for avg in (50, 30)
-    ]
+    modes = [_profile([15, 80], avg) for avg in (50, 30)]
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [{"name": "TEST", "game_modes": modes}])
     return modes
 
@@ -307,18 +306,13 @@ def test_average_breaks_ties_and_ignores_missing_metadata(average_profiles, know
 
 
 def test_icm_missing_average_metadata_is_not_fabricated(monkeypatch):
-    gametype='MTTGeneral_ICM8m1000PTBUBBLE152PT'
-    monkeypatch.setattr(icm_modes, '_load_game_modes', lambda: [{
-        'name': gametype, 'players': 8,
-        'info': {'players_remaining': 152, 'tournament_players': 1000},
-        'game_modes': [
-            {'depth': '16.125', 'stacks': ['20.125','20.125','16.125','20.125','20.125','20.125','20.125','80.125'], 'info': {}},
-            {'depth': '28.125', 'stacks': ['30.125']*8, 'info': {'avg_stack': 30}},
-        ],
-    }])
-    result=icm_modes.find_icm_params(
-        [None,None,16,None,None,None,None,80], players_remaining_percent=15.2,
-        preflop_actions='F-F', average_stack_bb=30)
-    assert result['solver_stacks'][2:3] == [16]
-    assert result['solver_average_bb'] is None
-    assert 'Solver metadata 均碼: 未提供' in result['approximation_note']
+    mode = _fake_icm_mode("MTTGeneral_ICM8m1000PTBUBBLE152PT", remaining=152, phase="BUBBLE152PT")
+    mode["game_modes"] = [_profile([20, 20, 16, 20, 20, 20, 20, 80], depth="16.125"),
+                          _profile([30] * 8, 30, depth="28.125")]
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [mode])
+    result = icm_modes.find_icm_params(
+        [None, None, 16, None, None, None, None, 80], players_remaining_percent=15.2,
+        preflop_actions="F-F", average_stack_bb=30,
+    )
+    assert result["solver_stacks"][2] == 16 and result["solver_average_bb"] is None
+    assert "Solver metadata 均碼: 未提供" in result["approximation_note"]

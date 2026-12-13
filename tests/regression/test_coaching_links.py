@@ -189,36 +189,35 @@ def test_h3639_cached_study_links_use_snapped_actions(last, board, turn):
     assert qs["history_spot"] == ("14" if last else "12")
 
 
-@pytest.mark.integration
+_ICM_TREE = {
+    "gametype": "MTTGeneral_ICM8m1000PTPCT25", "depth": "25.125",
+    "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
+}
+_ICM_HAND = {
+    "gametype": "MTTGeneral", "effective_bb": 14, "players_at_table": 8,
+    "hero_position": "HJ", "hero_hand": "ATo", "streets": [],
+    "preflop_actions": "F-F-F-R2-F-AI14-F-F-C",
+}
+
+
 def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
     """H3868 must open the resolved asymmetric ICM tree without querying GTOW."""
-    params = {
-        "gametype": "MTTGeneral_ICM8m1000PTPCT25", "depth": "25.125",
-        "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
-    }
     ctx = {
-        "hand": {
-            "gametype": "MTTGeneral", "effective_bb": 14, "players_at_table": 8,
-            "hero_position": "HJ", "hero_hand": "ATo", "streets": [],
-            "preflop_actions": "F-F-F-R2-F-AI14-F-F-C",
-        },
+        "hand": _ICM_HAND.copy(),
         "hero_spots": [
-            {"street": "preflop", "params": dict(params, preflop_actions=prefix)}
+            {"street": "preflop", "params": dict(_ICM_TREE, preflop_actions=prefix)}
             for prefix in ("F-F-F", "F-F-F-R2-F-R12-F-F")
         ],
         "solutions": [{"action_solutions": []}] * 2,
     }
 
-    url = build_last_node_url(ctx, _resolver=no_lookup)
-    qs = query(url)
-    assert qs["gametype"] == "MTTGeneral_ICM8m1000PTPCT25"
-    assert qs["depth"] == "25.125"
-    assert qs["stacks"] == "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"
+    qs = query(build_last_node_url(ctx, _resolver=no_lookup))
+    assert _ICM_TREE.items() <= qs.items()
     assert qs["preflop_actions"] == "F-F-F-R2-F-R12-F-F"
 
     with pytest.raises(ValueError):
         build_solution_url({
-            "gametype": params["gametype"], "depth": "25.125", "preflop_actions": "F-F-F",
+            "gametype": _ICM_TREE["gametype"], "depth": "25.125", "preflop_actions": "F-F-F",
         }, "")
 
 
@@ -228,7 +227,6 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand(monke
     from src.gtow import action_resolver as resolver_module
     from src.solver import icm_modes
 
-    stacks = "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"
     seen_stacks = []
 
     def fake_next(**kwargs):
@@ -244,24 +242,14 @@ def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand(monke
         return {"next_actions": {"available_actions": actions}}
 
     monkeypatch.setattr(resolver_module, "get_next_actions", fake_next)
-    monkeypatch.setattr(icm_modes, "find_icm_params", lambda **_kwargs: {
-        "gametype": "MTTGeneral_ICM8m1000PTPCT25",
-        "depth": "25.125", "stacks": stacks,
-    })
-    hand = {
-        "gametype": "MTTGeneral", "tournament_type": "icm",
-        "phase": "PCT25", "average_stack_bb": 25,
-        "players_at_table": 8, "effective_bb": 14,
-        "player_stacks": [None, None, None, 28, None, 14, None, None],
-        "hero_position": "HJ", "hero_hand": "ATo",
-        "preflop_actions": "F-F-F-R2-F-AI14-F-F-C", "streets": [],
-    }
+    monkeypatch.setattr(icm_modes, "find_icm_params", lambda **_: _ICM_TREE.copy())
+    hand = dict(_ICM_HAND, tournament_type="icm", phase="PCT25", average_stack_bb=25,
+                player_stacks=[None, None, None, 28, None, 14, None, None])
     url = build_last_hero_hand_url(hand, [{"street": "preflop", "decision_idx": 1}])
 
     qs = query(url)
-    assert seen_stacks and all(value == stacks for value in seen_stacks)
-    assert qs["gametype"] == "MTTGeneral_ICM8m1000PTPCT25"
-    assert qs["stacks"] == stacks
+    assert set(seen_stacks) == {_ICM_TREE["stacks"]}
+    assert _ICM_TREE.items() <= qs.items()
     assert qs["preflop_actions"] == "F-F-F-R2-F-R12-F-F"
 
 

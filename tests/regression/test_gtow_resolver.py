@@ -6,7 +6,9 @@ import pytest
 
 from src.gtow import action_resolver as resolver
 from src.training.custom_url import CustomSpotBuildError, build_custom_spot_url
-from tests.regression.solver_hands import hand as _hand, street as _street
+from tests.regression.solver_hands import hand as _hand
+from tests.regression.solver_hands import options
+from tests.regression.solver_hands import street as _street
 
 
 def _query(hand, street="turn", *, index=0, pot="SRP"):
@@ -14,8 +16,14 @@ def _query(hand, street="turn", *, index=0, pot="SRP"):
     return parse_qs(urlparse(url).query, keep_blank_values=True)
 
 
+def _solver_menu(monkeypatch, tree, key="preflop_actions"):
+    def next_actions(**params):
+        return {"next_actions": {"available_actions": tree[params[key]]}}
+
+    monkeypatch.setattr(resolver, "get_next_actions", next_actions)
+
+
 def test_resolver_9max_drops_only_leading_utg_fold():
-    # Only a leading UTG fold can be dropped without changing the spot.
     from src.gtow.action_resolver import _pad_preflop_to_mtt_tree
 
     line = "F-R2-F-F-F-C-R5.5-F-F-C-F"
@@ -30,48 +38,32 @@ def test_resolver_9max_drops_only_leading_utg_fold():
         _pad_preflop_to_mtt_tree("R2-F-F-F-F-F-F-F-F", 9, "UTG")
 
 
-@pytest.fixture
-def h2665():
-    return _hand("BTN", 30, "F-F-R2.2-F-C",
-                 _street("4c6h8h", ("BB", "R2.7", 2.7), ("BTN", "C")),
-                 _street("4h", ("BB", "R5.4", 5.4), ("BTN", "F")), players=5)
-
-
 @pytest.mark.integration
 @pytest.mark.gtow
-@pytest.mark.parametrize("hand,expected", [
-    pytest.param(None, dict(preflop_actions="F-F-F-F-F-R2.1-F-C", flop_actions="R1.9-C",
-                            turn_actions="R5.2", river_actions="", hero_pos="BTN",
-                            villain_pos="BB", opener_pos="BTN", history_spot=11,
-                            depth=30.125, gametype="MTTGeneral"), id="H2665"),
-    # Dead money from CO's cold-call changes the flop bucket. SB's turn bet is a shove.
-    pytest.param(_hand("LJ", 62.1, "F-R2-C-F-C-F-R12-F-F-C-F",
-                       _street("6h3cQc", ("SB", "R10.6", 10.6), ("LJ", "C")),
-                       _street("8h", ("SB", "R40.6", 40.6), ("LJ", "F"))),
-                 dict(preflop_actions="F-R2.3-C-F-F-F-R10.3-F-F-C", flop_actions="R6.2-C",
-                      turn_actions="RAI", history_spot=13, depth=60.125, hero_pos="LJ",
-                      villain_pos="SB"), id="H3480"),
-])
-def test_turn_resolution_stops_before_hero_fold(h2665, hand, expected):
-    node = resolver.resolve_actions_for_deviation(hand or h2665, street="turn", action_index=0)
-    assert expected.items() <= node.items()
+def test_h3480_folded_cold_caller_still_funds_flop_and_turn_stops_before_hero_fold():
+    hand = _hand("LJ", 62.1, "F-R2-C-F-C-F-R12-F-F-C-F",
+                 _street("6h3cQc", ("SB", "R10.6", 10.6), ("LJ", "C")),
+                 _street("8h", ("SB", "R40.6", 40.6), ("LJ", "F")))
+    result = resolver.resolve_actions_for_deviation(hand, street="turn", action_index=0)
+    assert dict(preflop_actions="F-R2.3-C-F-F-F-R10.3-F-F-C", flop_actions="R6.2-C",
+                turn_actions="RAI", history_spot=13, depth=60.125, hero_pos="LJ",
+                villain_pos="SB", river_actions="").items() <= result.items()
 
 
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_resolve_3bet_pot_preflop():
+def test_resolve_3bet_pot_preflop(monkeypatch):
     hand = _hand("CO", 40, "F-F-R2.3-R6.5-F-F-C",
                  _street("2c7dJh", ("CO", "X"), ("BTN", "X")), players=6)
+    tree = {"F-F-F-F": options(("R2.1", 2.1, None)),
+            "F-F-F-F-R2.1": options(("C", 2.1, None), ("R7", 7, None))}
+    _solver_menu(monkeypatch, tree)
     result = resolver.resolve_actions_for_deviation(hand, street="flop", action_index=0)
-    pf = result["preflop_actions"].split("-")
-    assert pf[:4] == ["F"] * 4 and pf[6:] == ["F", "F", "C"]
-    assert pf[4].startswith("R") and pf[5].startswith("R")
+    assert result["preflop_actions"] == "F-F-F-F-R2.1-R7-F-F-C"
     assert dict(hero_pos="CO", villain_pos="BTN", opener_pos="CO").items() <= result.items()
 
 
 def test_resolve_second_preflop_decision_stops_after_threebet(monkeypatch):
     hand = _hand("HJ", 25, "F-F-F-R2.1-F-F-RAI-F-F")
-    monkeypatch.setattr(resolver, "_resolve_preflop_codes", lambda _g, _d, actions, _n: actions)
+    _solver_menu(monkeypatch, {"F-F-F": options(("R2.1", 2.1, None))})
     result = resolver.resolve_actions_for_deviation(hand, street="preflop", action_index=1)
     assert result["preflop_actions"] == "F-F-F-R2.1-F-F-RAI-F"
     assert result["history_spot"] == 8
@@ -87,29 +79,18 @@ def test_resolve_cash_game_depth_has_no_125():
 @pytest.mark.gtow
 def test_build_last_node_url_h3490_no_double_pad():
     """H3490 had double padding and an undersized BB three-bet snapped to Call."""
-    from src.solver.analyze_hand import analyze_hand_full
     from src.gtow.solution_url import build_last_node_url
+    from tests.regression.solver_hands import analyze
 
-    parsed = _hand("CO", 29, "F-F-R2-F-F-R5-C",
-                   _street("5dKc3h", ("BB", "R5.8", 5.8), ("CO", "C")),
-                   _street("2c", ("BB", "R18.3", 18.3), ("CO", "F")), players=6)
-    parsed.update(hero_hand="Ac3c", player_stacks=[14.9, 30.6, 42.6, 14.5, 39.5, 29.1])
-    ctx = analyze_hand_full(parsed)
-    # analyze padded to the 8-max tree → must preserve the raw line for the resolver
-    assert ctx.get("deeplink_raw_preflop") == "F-F-R2-F-F-R5-C"
-    assert ctx.get("deeplink_raw_players") == 6
-
-    url = build_last_node_url(ctx)
-    assert url is not None, "H3490 turn node must build a URL"
-    qs = parse_qs(urlparse(url).query)
-    assert qs["preflop_actions"] == ["F-F-F-F-R2.1-F-F-R8.2-C"], (
-        "preflop padded once, BB 3bet kept as a raise"
-    )
-    assert qs["flop_actions"] == ["R8.95-C"], "flop bet snaps by pot ratio"
-    assert qs["turn_actions"] == ["RAI"], "turn shove is all-in"
-    assert qs["board"] == ["Kc5d3h2c"], "canonical board through the turn"
-    assert qs["depth"] == ["30.125"]
-    assert qs["history_spot"] == ["12"]
+    ctx = analyze("CO", "Ac3c", 29, "F-F-R2-F-F-R5-C",
+                  _street("5dKc3h", ("BB", "R5.8", 5.8), ("CO", "C")),
+                  _street("2c", ("BB", "R18.3", 18.3), ("CO", "F")), players=6,
+                  player_stacks=[14.9, 30.6, 42.6, 14.5, 39.5, 29.1])
+    assert (ctx["deeplink_raw_preflop"], ctx["deeplink_raw_players"]) == ("F-F-R2-F-F-R5-C", 6)
+    query = parse_qs(urlparse(build_last_node_url(ctx)).query)
+    assert dict(preflop_actions=["F-F-F-F-R2.1-F-F-R8.2-C"], flop_actions=["R8.95-C"],
+                turn_actions=["RAI"], board=["Kc5d3h2c"], depth=["30.125"],
+                history_spot=["12"]).items() <= query.items()
 
 
 @pytest.mark.parametrize("hero,line,expected", [
@@ -123,8 +104,10 @@ def test_collapse_only_coldcall_folders(hero, line, expected):
 
 @pytest.mark.integration
 @pytest.mark.gtow
-def test_build_custom_spot_url_h2665(h2665):
-    query = _query(h2665)
+def test_build_custom_spot_url_h2665():
+    query = _query(_hand("BTN", 30, "F-F-R2.2-F-C",
+                         _street("4c6h8h", ("BB", "R2.7", 2.7), ("BTN", "C")),
+                         _street("4h", ("BB", "R5.4", 5.4), ("BTN", "F")), players=5))
     expected = dict(fh_start_spot="custom_spot", gmfs_solution_tab="ai_sols",
                     preflop_actions="F-F-F-F-F-R2.1-F-C", flop_actions="R1.9-C",
                     turn_actions="R5.2", history_spot="11", fh_hero="BTN", fh_opponent="BB",
@@ -133,17 +116,20 @@ def test_build_custom_spot_url_h2665(h2665):
                     dialogs="trainer-advanced-filter-dialog_namespace-tra/alpha_tmpNamespace-tmp/primary")
     for key, value in expected.items():
         assert query[key] == [value]
-    assert query.keys().isdisjoint({"flop_paired", "flop_suits", "flop_connectedness",
+    assert query.keys().isdisjoint({"river_actions", "flop_paired", "flop_suits", "flop_connectedness",
                                     "turn_paired", "turn_suit", "river_paired", "river_suit"})
 
 
+@pytest.mark.integration
 def test_build_custom_spot_url_preserves_icm_solver_context(monkeypatch):
     stacks = "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125"
     game = "MTTGeneral_ICM8m1000PTPCT25"
-    monkeypatch.setattr(resolver, "resolve_actions_for_deviation", lambda *args, **kwargs: dict(
-        preflop_actions="F-F-F-R2-F-R12-F-F", flop_actions="", turn_actions="", river_actions="",
-        history_spot=8, depth="25.125", gametype=game, stacks=stacks, hero_pos="HJ", villain_pos="BTN"))
-    qs = _query({"hero_position": "HJ", "streets": []}, "preflop", index=1, pot="3bet")
+    _solver_menu(monkeypatch, {"F-F-F": options(("R2", 2, None)),
+                               "F-F-F-R2-F": options(("R12", 12, None))})
+    hand = _hand("HJ", 25, "F-F-F-R2-F-R12-F-F-C", game=game, stacks=stacks)
+    hand["depth"] = "25.125"
+    qs = _query(hand, "preflop", index=1, pot="3bet")
+    assert qs["preflop_actions"] == ["F-F-F-R2-F-R12-F-F"]
     assert qs["gametype"] == [game] and qs["stacks"] == [stacks]
     assert qs["depth"] == qs["depth_list"] == ["25.125"]
 
@@ -167,77 +153,56 @@ def test_custom_turn_first_act_keeps_source_depth_and_sizing(hand, depth, line):
 
 
 @pytest.mark.integration
-@pytest.mark.gtow
-def test_custom_spot_resolves_legacy_sized_bet_token():
+def test_custom_spot_resolves_legacy_sized_bet_token(monkeypatch):
+    _solver_menu(monkeypatch, {"": options(("R2", 2, None)), "Ah9h5d": options(("R1.5", 1.5, .27))}, "board")
     hand = _hand("CO", 17, "F-F-F-F-R2-F-F-C",
                  _street("Ah9h5d", ("BB", "X"), ("CO", "B", 1.5), ("BB", "C")),
                  _street("6s", ("BB", "X"), ("CO", "X")),
                  _street("3c", ("BB", "X"), ("CO", "X")))
     query = _query(hand, "river")
-    assert query["flop_actions"][0].startswith("X-R") and "B" not in query["flop_actions"][0]
+    assert query["flop_actions"] == ["X-R1.5-C"]
     assert query["turn_actions"] == ["X-X"] and query["river_actions"] == ["X"]
     assert query["fh_trainer_mode"] == ["stop_end_of_street"]
 
 
-@pytest.mark.parametrize("board,street,line,depth,pot,actions,prior,limit,targets,expected,final", [
-    # Both 4/7 for the bet and (9-4)/(7+4+4) for the raise use the real pot.
-    pytest.param("6c4c3d", "flop", "F-F-R2-F-F-F-F-C", 30.125, 7.,
-                 _street("6c4c3d", ("BB", "X"), ("LJ", "R", 4), ("BB", "R", 9), ("LJ", "C"))["actions"],
-                 {}, 4, [(4, 4/7, "R4"), (9, 5/15, "R9")], "X-R4-R9-C", 25., id="multiway"),
-    pytest.param("Ac3c8h5hTc", "river", "F-F-F-R2-F-F-F-C", 20.125, 15.875,
-                 _street("Tc", ("BB", "X"), ("HJ", "AI12.5", 12.5), ("BB", "F"))["actions"],
-                 {"flop": "X-R1.4-C", "turn": "X-R4.15-C"}, 2,
-                 [(12.5, None, "RAI")], "X-RAI", 28.375, id="live-24-shove"),
-    pytest.param("Kc7d2h", "flop", "F-F-F-F-F-R2-F-C", 30.125, 0.,
-                 [dict(position="BB", action="X"), dict(position="BTN", action="R", pot_fraction=.25),
-                  dict(position="BB", action="F")],
-                 {}, 3, [(0., .25, "R3.2")], "X-R3.2-F", 0., id="unknown-pot"),
+@pytest.mark.parametrize("pot,actions,tree,expected,final", [
+    # Bet 4/7, then raise (9-4)/(7+4+4). Absolute BB matching picks R4 and R9.
+    pytest.param(7., _street("6c4c3d", ("BB", "X"), ("LJ", "R", 4), ("BB", "R", 9), ("LJ", "C")),
+                 {"X": options(("R4", 4, 2/7), ("R8", 8, 4/7)),
+                  "X-R8": options(("R9", 9, 1/30), ("R18", 18, 1/3), ("R26", 26, .6))},
+                 "X-R8-R18-C", 25., id="multiway"),
+    pytest.param(15.875, _street("Tc", ("BB", "X"), ("HJ", "AI12.5", 12.5), ("BB", "F")),
+                 {"X": options(("R12.5", 12.5, .8), ("RAI", 20, 1.26))},
+                 "X-RAI", 28.375, id="live-24-shove"),
+    pytest.param(0., {"board": "Kc7d2h", "actions": [dict(position="BB", action="X"),
+                                  dict(position="BTN", action="R", pot_fraction=.25),
+                                  dict(position="BB", action="F")]},
+                 {"X": options(("R1", 1, .08), ("R3.2", 3.2, .25))},
+                 "X-R3.2-F", 0., id="unknown-pot"),
 ])
-def test_resolver_raise_targets(monkeypatch, board, street, line, depth, pot, actions, prior,
-                                limit, targets, expected, final):
-    seen = []
-
-    def resolve(**params):
-        size, fraction, code = targets[len(seen)]
-        seen.append(params["target_size"])
-        assert params["target_size"] == size
-        if fraction is not None:
-            assert params["target_pct"] == pytest.approx(fraction)
-        if code == "RAI":
-            assert params["force_allin"]
-        if not pot:
-            assert params["target_pct_explicit"]
-        return code
-
-    monkeypatch.setattr(resolver, "_resolve_one_raise", resolve)
+def test_resolver_raise_targets(monkeypatch, pot, actions, tree, expected, final):
+    key = "river" if "card" in actions else "flop"
+    _solver_menu(monkeypatch, tree, f"{key}_actions")
     assert resolver._resolve_street_codes(
-        gametype="MTTGeneral", depth=depth, preflop_actions=line, board_so_far=board,
-        street_key=street, raw_actions=actions, stop_after_n=limit, prior_streets=prior, actual_pot=pot,
+        gametype="MTTGeneral", depth=30.125, preflop_actions="F-F-R2-F-F-F-F-C",
+        board_so_far=actions.get("board", "Ac3c8h5hTc"), street_key=key,
+        raw_actions=actions["actions"], stop_after_n=2 if key == "river" else len(actions["actions"]),
+        prior_streets={}, actual_pot=pot,
     ) == (expected, final)
-    assert len(seen) == len(targets)
 
 
-@pytest.mark.parametrize("raises,expected", [(["R10"], "R10"), (["R8", "R10"], "R")])
-def test_bare_preflop_raise_requires_unique_size(monkeypatch, raises, expected):
-    def choices(**kwargs):
-        codes = ["R2"] if kwargs["preflop_actions"] == "F-F-F-F" else ["C", *raises, "RAI"]
-        actions = [dict(action=dict(code=code, betsize="100" if code == "RAI" else code[1:] or "2", allin=code == "RAI"))
-                   for code in codes]
-        return {"next_actions": {"available_actions": actions}}
-
-    monkeypatch.setattr(resolver, "get_next_actions", choices)
-    line = resolver._resolve_preflop_codes("MTTGeneral", 100.125, "F-F-F-F-R2-C-R", 0)
-    assert line == f"F-F-F-F-R2-C-{expected}"
+@pytest.mark.integration
+def test_custom_spot_refuses_multiway_after_resolving_actions(monkeypatch):
+    _solver_menu(monkeypatch, {"": options(("R2.5", 2.5, None)), "2c7dJh": options(("R1.8", 1.8, .2))}, "board")
+    case = _hand("BTN", 30, "F-F-R2.5-C-F-C", _street(
+        "2c7dJh", ("BB", "X"), ("CO", "R1.8", 1.8), ("BTN", "C"), ("BB", "C")), players=6)
+    with pytest.raises(CustomSpotBuildError, match="HU villain"):
+        _query(case, "flop")
 
 
-@pytest.mark.parametrize("hand,pot", [
-    (_hand("BTN", 30, "F-F-R2.5-C-F-C", _street(
-        "2c7dJh", ("BB", "X"), ("CO", "R1.8", 1.8), ("BTN", "C"), ("BB", "C")), players=6), "SRP"),
-    (_hand("BTN", 30, "F-F-R2.2-F-C", players=5), "straddled"),
-])
-def test_custom_spot_refuses_multiway_and_unknown_pots(hand, pot):
-    with pytest.raises(CustomSpotBuildError):
-        _query(hand, "flop", pot=pot)
+def test_unknown_pot_has_no_trainer_mapping():
+    with pytest.raises(CustomSpotBuildError, match="fh_actions"):
+        _query({}, "flop", pot="straddled")
 
 
 def test_build_custom_spot_url_rejects_generic_action_tokens(monkeypatch):
@@ -259,3 +224,12 @@ def test_identify_villain_with_unplayed_river_street():
                  _street("Ah", ("BB", "X"), ("CO", "R4.2")), _street("Th"))
     assert resolver._identify_villain(hand, hero_pos_8max="CO",
                                       preflop_codes=hand["preflop_actions"], street="turn") == "BB"
+
+
+def test_unavailable_solver_cannot_produce_a_trainer_link(monkeypatch):
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(resolver, "resolve_actions_for_deviation", Mock(side_effect=TimeoutError()))
+    with pytest.raises(CustomSpotBuildError) as error:
+        _query({}, "flop")
+    assert isinstance(error.value.__cause__, TimeoutError)

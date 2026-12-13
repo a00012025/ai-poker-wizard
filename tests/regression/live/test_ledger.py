@@ -120,13 +120,11 @@ def test_escalation_replaces_only_solved_nodes(monkeypatch, depth, outcomes):
 
 @pytest.mark.integration
 def test_45bb_hand_graded_at_80bb_is_labeled_approximate_and_excluded():
-    raw = ("Eff 45bb btn r2 sb call Hero bb r7 Kh8s btn fold sb call\n"
-           "5s8c2c x b8 call")
-    hand = parse_block(raw)
+    hand = dict(_LIVE_HAND1, effective_bb=45)
     history = {("flop", 0): [{"depth_bb": 60, "status": "no_solution"},
                               {"depth_bb": 80, "status": "solved"}]}
     dev = {"hero_action": "R8", "gto_action": "X", "hero_freq": 0.2, "gto_freq": 0.8, "ev_loss": 0.5}
-    row, decisions = ledger_rows(hand, {("flop", 0): dev}, raw=raw, history=history)
+    row, decisions = ledger_rows(hand, {("flop", 0): dev}, history=history)
     flop = next(d for d in decisions if d["street"] == "flop")
     assert "depth_escalated:80" in flop["approx_flags"]
     assert "depth_escalation_large_gap" in flop["approx_flags"]
@@ -151,23 +149,15 @@ def test_missing_token_size_excludes_live_decisions_from_stats():
 @pytest.mark.integration
 def test_shared_drill_url_policy():
     """Standard preflop families share GTOW enum shortcuts."""
-    # a leaderboard row and a live decision describing the SAME spot
-    row = {"spot_category": "RFI", "spot_leaf": "BTN_RFI", "hero_pos": "BTN",
-           "hero_cat": "LP", "villain_cat": None, "ip_oop": None}
-    dec = {"spot_category": "RFI", "position": "BTN", "hero_cat": "LP",
-           "villain_cat": None, "ip_oop": None, "pot_type": None, "eff_stack": None}
-    u_row = _drill_url(row, None)
-    u_dec = drill_url_for(dec)
-    assert u_row and u_dec
-    assert u_row == u_dec
-    assert "fh_hero=BTN" in u_row
-    assert "fh_actions=vsSRP" in drill_url_for({**dec, "spot_category": "vsOpen"})
-    # postflop/cold spots require a source hand; unsupported category -> None
-    u_pf = drill_url_for_spot("flop", hero_cat="BB", villain_cat="LP",
-                              ip_oop="OOP", pot_type="SRP")
-    assert u_pf == None
-    assert drill_url_for_spot("vs3bet", hero_cat="BB")
-    assert drill_url_for_spot("discarded") == None
+    spot = dict(spot_category="RFI", spot_leaf="BTN_RFI", hero_cat="LP")
+    url = drill_url_for(dict(spot, position="BTN"))
+    assert url == _drill_url(dict(spot, hero_pos="BTN"), None)
+    assert "fh_hero=BTN" in url
+
+
+@pytest.mark.parametrize("category,supported", [("flop", False), ("vs3bet", True), ("discarded", False)])
+def test_trainer_shortcuts_require_supported_preflop_category(category, supported):
+    assert bool(drill_url_for_spot(category, hero_cat="BB")) is supported
 
 
 def test_decision_batch_preserves_order_and_json():

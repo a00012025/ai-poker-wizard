@@ -17,20 +17,14 @@ pytestmark = pytest.mark.telegram
 
 def test_queue_source_hands_use_ledger_source_and_deduplicate_loss():
     entries = [
-        {"hand_id": key, "street": street, "decision_idx": 0, "ev_loss_bb": ev, "src": source}
-        for key, street, ev, source in [
-            ("online-low", "flop", 1.0, "online"),
-            ("live-high", "turn", 4.0, "live"),
-            ("manual-online", "river", 2.0, "manual"),
-        ]
+        dict(hand_id="online-low", street="flop", decision_idx=0, ev_loss_bb=1, src="online"),
+        dict(hand_id="live-high", street="turn", decision_idx=0, ev_loss_bb=4, src="live"),
+        dict(hand_id="manual-online", street="river", decision_idx=0, ev_loss_bb=2, src="manual"),
     ]
+    ledger = [dict(gtow_hand_id="online-low", source="online"),
+              dict(gtow_hand_id="live-high", source="live", raw_text="Eff 30bb ..."),
+              dict(gtow_hand_id="manual-online", source="online")]
     entries.append(dict(entries[1]))
-    ledger = [
-        {"gtow_hand_id": "online-low", "source": "online"},
-        {"gtow_hand_id": "live-high", "source": "live",
-         "raw_text": "Eff 30bb ..."},
-        {"gtow_hand_id": "manual-online", "source": "online"},
-    ]
     sources = queue_sources.resolve_queue_source_hands(entries, ledger)
     assert [s["hand_id"] for s in sources] == ["live-high", "manual-online", "online-low"]
     assert sources[0]["ev_loss_bb"] == 4.0                  # duplicate ignored
@@ -159,50 +153,22 @@ def test_live_review_url_multiway_postflop_uses_hu_projection():
 
 @pytest.mark.integration
 def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, monkeypatch):
-    class FakePool:
-        async def fetchrow(self, sql, *args):
-            if "FROM drill_queue" in sql:
-                return {
-                    "label": "mixed",
-                    "kind": "drill",
-                    "spot_leaf": "BB_vsOpen_LP",
-                    "spot_category": "vsOpen",
-                    "ref_hand_id": None,
-                    "source_hands": json.dumps([
-                        {"hand_id": "online-1", "street": "flop",
-                         "decision_idx": 0, "ev_loss_bb": 2.0, "src": "manual"},
-                        {"hand_id": "live:2026-07-14:abc", "street": "turn",
-                         "decision_idx": 0, "ev_loss_bb": 1.0, "src": "live"},
-                    ]),
-                }
-            if "source='live'" in sql:
-                assert args[0] == "live:2026-07-14:abc"
-                return {
-                    "raw_text": "Eff 30bb 原始文字",
-                    "parsed_json": json.dumps({
-                        "hero_hand": "Qh8c", "hero_position": "BB",
-                    }),
-                }
-            raise AssertionError(sql)
-
-        async def fetch(self, sql, *args):
-            if "FROM ledger_decisions" in sql:
-                assert "excluded, approx_flags" in sql
-                return [{"street": "turn", "decision_idx": 0,
-                         "excluded": False, "approx_flags": []}]
-            assert "FROM ledger_hands" in sql
-            assert args[0] == ["online-1", "live:2026-07-14:abc"]
-            return [
-                {"gtow_hand_id": "online-1", "source": "online",
-                 "raw_text": None, "played_at": None, "position": "CO",
-                 "hero_hand": "AsKd"},
-                {"gtow_hand_id": "live:2026-07-14:abc", "source": "live",
-                 "raw_text": "Eff 30bb 原始文字", "played_at": None,
-                 "position": "BB", "hero_hand": "Qh8c"},
-            ]
-
     bot, update, context, click = callback
-    bot.db.pool = FakePool()
+    hand_id = "live:2026-07-14:abc"
+    entries = [dict(hand_id="online-1", street="flop", decision_idx=0, ev_loss_bb=2, src="manual"),
+               dict(hand_id=hand_id, street="turn", decision_idx=0, ev_loss_bb=1, src="live")]
+    raw_hand = dict(raw_text="Eff 30bb 原始文字", parsed_json=json.dumps(dict(hero_hand="Qh8c", hero_position="BB")))
+    pool = bot.db.pool
+    pool.fetchrow = AsyncMock(side_effect=[
+        dict(label="mixed", kind="drill", spot_leaf="BB_vsOpen_LP", spot_category="vsOpen",
+             ref_hand_id=None, source_hands=json.dumps(entries)),
+        raw_hand,
+    ])
+    pool.fetch = AsyncMock(side_effect=[
+        [dict(gtow_hand_id="online-1", source="online", position="CO", hero_hand="AsKd"),
+         dict(gtow_hand_id=hand_id, source="live", raw_text=raw_hand["raw_text"], position="BB", hero_hand="Qh8c")],
+        [dict(street="turn", decision_idx=0, excluded=False, approx_flags=[])],
+    ])
     bot._setup_user_token = Mock()
     bot._clear_user_token = Mock()
     query = update.callback_query
@@ -218,6 +184,9 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, mon
     raw = next(b.callback_data for b in buttons if (b.callback_data or "").startswith("qraw:"))
     assert raw == "qraw:7:0:0:live:2026-07-14:abc"
     click(raw.replace("qraw:7:0:0:", "qraw:7:1:4:"))
+    assert pool.fetch.await_args_list[0].args[1] == ["online-1", hand_id]
+    assert pool.fetchrow.await_args.args[1] == hand_id
+    assert "source='live'" in pool.fetchrow.await_args.args[0]
     query.edit_message_text.assert_awaited_once()
     edit = query.edit_message_text.await_args
     assert "Eff 30bb 原始文字" in edit.args[0]

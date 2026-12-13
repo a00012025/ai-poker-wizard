@@ -2,16 +2,14 @@
 
 import pytest
 
-from tests.regression.solver_hands import hand as _hand, street
-from src.gtow.api import find_closest_action_postflop, find_closest_action_by_pot_fraction
+from src.gtow.api import (
+    find_closest_action_by_pot_fraction,
+    find_closest_action_postflop,
+)
 from src.hands.betting import _find_action_by_pot_pct, _find_postflop_allin_action
-
-
-def _options(*rows):
-    return [{"action": {"code": code, "betsize": str(size), "allin": code == "RAI",
-                        "betsize_by_pot": str(ratio) if ratio is not None else None}}
-            for code, size, ratio in rows]
-
+from tests.regression.solver_hands import hand as _hand
+from tests.regression.solver_hands import options as _options
+from tests.regression.solver_hands import street
 
 _CHECK = ("X", 0, None)
 _LIVE = _options(_CHECK, ("R1.2", 1.2, .125), ("R3.2", 3.2, .33), ("R4.8", 4.8, .5))
@@ -65,32 +63,41 @@ def test_find_closest_action_by_explicit_pot_fraction():
     assert find_closest_action_by_pot_fraction(available, .50) == "R4.8"
 
 
+@pytest.mark.parametrize("raises,expected", [([], None), ([10], "R10"), ([10, 12], None)])
+def test_bare_raise_requires_one_non_shove_size(raises, expected):
+    from src.gtow.api import find_unique_nonallin_raise
+
+    grid = _options(("C", 2, None), ("RAI", 100, None), *[(f"R{x}", x, None) for x in raises])
+    assert find_unique_nonallin_raise(grid) == expected
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("prefix,raw,depth,raises,expected", [
-    ("F-F-F-F-F-F", "R2", 40.125, [3.5], "R3.5"),  # H4: Complete is closer, but never a raise.
+    ("F-F-F-F-F-F", "R2", 40.125, [3.5], "R3.5"),  # H4. Complete is closer, but never a raise.
     ("F-F-F-F-R2.3-R6.9-F-F", "R15", 40.125, [], "R15"),
     ("F-F-F-F-R2-C", "R", 100.125, [10], "R10"),
     ("F-F-F-F-R2-C", "R", 100.125, [10, 12], "R"),
 ])
-def test_only_unambiguous_nonallin_raises_snap(monkeypatch, prefix, raw, depth, raises, expected):
-    from src.solver import analyze_hand as ah
+def test_replay_and_grading_agree_on_nonallin_raises(monkeypatch, prefix, raw, depth, raises, expected):
+    from src.gtow import action_resolver
     from src.hands import hh_deviation_check as hh
+    from src.solver import analyze_hand as ah
 
-    def next_actions(**kwargs):
-        line = kwargs["preflop_actions"]
-        if line == prefix:
-            call = {"R2": 1, "R15": 6.9, "R": 2}[raw]
-            available = _options(("F", 0, None), ("C", call, None), ("RAI", int(depth), None))
-            available.extend(_options(*[(f"R{x}", x, None) for x in raises]))
-        else:
-            code = prefix.split("-")[len(line.split("-")) if line else 0]
-            available = _options((code, code[1:], None))
-        return {"next_actions": {"available_actions": available}}
+    def next_actions(**params):
+        if params["preflop_actions"] != prefix:
+            code = prefix.split("-")[params["preflop_actions"].count("-") + 1]
+            return {"next_actions": {"available_actions": _options((code, code[1:], None))}}
+        grid = _options(("C", {"R2": 1, "R15": 6.9, "R": 2}[raw], None), ("RAI", int(depth), None),
+                        *[(f"R{x}", x, None) for x in raises])
+        return {"next_actions": {"available_actions": grid}}
 
-    for module in (ah, hh):
+    for module in (ah, hh, action_resolver):
         monkeypatch.setattr(module, "get_next_actions", next_actions)
-    assert ah._normalize_preflop_actions(f"{prefix}-{raw}", "MTTGeneral", depth) == f"{prefix}-{expected}"
+    line = f"{prefix}-{raw}"
+    assert ah._normalize_preflop_actions(line, "MTTGeneral", depth) == f"{prefix}-{expected}"
     assert hh._normalize_preflop_action(raw, "MTTGeneral", depth, prefix) == expected
+    if raw == "R":  # Study links resolve bare raises but may snap an explicit size to a shove.
+        assert action_resolver._resolve_preflop_codes("MTTGeneral", depth, line, 0) == f"{prefix}-{expected}"
 
 
 @pytest.mark.parametrize("action,size,pot_fraction,expected", [
@@ -112,6 +119,7 @@ def test_postflop_raise_uses_increment_after_call(action, size, pot_fraction, ex
 @pytest.fixture
 def grading_solver(monkeypatch):
     from unittest.mock import Mock
+
     from src.hands import hh_deviation_check as hdc
 
     def grade(available, hand):
@@ -200,3 +208,24 @@ def test_street_replay_counts_only_new_chips_and_ignores_duplicate_call_badge():
     assert check["street_actions_before_hero"] == []
     assert call["params"]["turn_actions"] == "X-RAI" and call["facing_allin"]
     assert call["street_actions_before_hero"][-1]["size"] == 8
+
+
+@pytest.mark.parametrize("checks,amount", [
+    (["SB", "BB"], None),  # The raise size is present only in the action code.
+    (["SB", "SB"], 2.4),  # An OCR duplicate must not advance the solver twice.
+])
+def test_multiway_bet_keeps_real_size_and_distinct_checks(checks, amount):
+    from src.solver.street import replay_street
+
+    actions = [dict(position=seat, action="X") for seat in checks]
+    actions.extend([dict(position="UTG", action="R2.4", size=amount), dict(position="SB", action="C")])
+    grid = _options(_CHECK, ("R2.5", 2.5, .33), ("R5", 5, .66))
+    spots, line, pot, _ = replay_street(
+        actions, street="flop", header="Flop", params={"flop_actions": ""}, hero="UTG",
+        solver_position="UTG", display_position="UTG", pot=7,
+        next_actions=lambda **kw: {"next_actions": {"available_actions": grid}},
+    )
+    bet, = spots
+    assert bet["taken_code"] == "R2.5" and bet["actual_pot_pct"] == pytest.approx(2.4 / 7)
+    assert line == ("X-X-R2.5-C" if checks[1] == "BB" else "X-R2.5-C")
+    assert pot == pytest.approx(11.8)

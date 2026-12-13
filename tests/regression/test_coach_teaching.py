@@ -68,8 +68,7 @@ def test_h3855_coaching_explains_action_jobs_and_check_tradeoff():
     assert "*Flop*" in fallback
     assert "*Turn*" in fallback
     assert "merged／線性" in fallback
-    fallback_audit = ct.audit_draft(fallback, digest)
-    assert fallback_audit.ok, fallback_audit.violations
+    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_ignores_numerical_noise_in_better_hand_folds():
@@ -171,8 +170,7 @@ def test_coach_teaching_h3835_covers_decisions_in_action_order():
     fallback = ct.render_fallback(digest)
     positions = [fallback.index(f"{row['coverage_label']}：") for row in digest["all_decisions"]]
     assert positions == sorted(positions), "fallback should follow the action line"
-    fallback_audit = ct.audit_draft(fallback, digest)
-    assert fallback_audit.ok, str(fallback_audit.violations)
+    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
@@ -203,8 +201,7 @@ def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
     assert "未成牌" in fallback
     assert "all-in" in fallback
     assert "Flop：check 正確" in fallback
-    fallback_audit = ct.audit_draft(fallback, digest)
-    assert fallback_audit.ok, str(fallback_audit.violations)
+    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_h3840_explains_showdown_value_against_draws():
@@ -263,10 +260,19 @@ def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
     assert decision["size_structure"] is not None, "larger size is more polarized"
 
     assert not ct.audit_draft("QdJs blocks JT nuts。", digest).ok
+    answer = ct.render_fallback(digest)
+    assert "River bet 58% pot 正確" in answer and "同花" in answer
+    assert not any(term in answer for term in ("*核心判斷*", "*你要記得*", "percentile", "removal", "JT"))
+    decision["blocker"] = None
+    assert "blocker" not in ct.render_fallback(digest)
 
 
-def test_coach_teaching_low_spr_vulnerable_pair_selects_equity_denial():
-    """Low-SPR 88: range-EQ deficit is a guardrail; denial explains the jam."""
+def test_low_spr_pair_selects_equity_denial_without_preflop_replay(monkeypatch):
+    # The postflop board is solved without any preflop action history.
+    def unavailable(*args):
+        pytest.fail("Unexpected replay")
+
+    monkeypatch.setattr("src.gtow.action_resolver._replay_preflop_actors", unavailable)
     digest = ct.build_teaching_digest(_low_spr_88_context())
     decision = digest["decisions"][0]
     assert decision["hero_role"]["made_hand"] == "third_pair"
@@ -275,7 +281,8 @@ def test_coach_teaching_low_spr_vulnerable_pair_selects_equity_denial():
     assert decision["equity_denial"] is not None
     assert decision["node_context"]["effective_spr"] < 0.4
     assert "equity denial" in explanation_priorities(decision)[0]
-    assert "半詐唬" not in ct.render_fallback(digest)
+    fallback = ct.render_fallback(digest)
+    assert "低 SPR" in fallback and "半詐唬" not in fallback
     assert decision["node_context"]["hero_relative_position"] == "IP"
 
 
@@ -296,15 +303,10 @@ def test_coach_teaching_normalizes_gtow_fullhouse_alias():
 def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
     """Advanced buckets expose top-end ownership and relative size polarization."""
     def buckets(top, strong, middle, weak):
-        return [
-            {"name": "hands_90_100", "total_frequency": top},
-            {"name": "hands_80_90", "total_frequency": strong},
-            {"name": "hands_70_80", "total_frequency": 0.0},
-            {"name": "hands_60_70", "total_frequency": middle / 2},
-            {"name": "hands_50_60", "total_frequency": middle / 2},
-            {"name": "hands_25_50", "total_frequency": weak / 2},
-            {"name": "hands_0_25", "total_frequency": weak / 2},
-        ]
+        bands = ("90_100", "80_90", "70_80", "60_70", "50_60", "25_50", "0_25")
+        shares = (top, strong, 0, middle / 2, middle / 2, weak / 2, weak / 2)
+        return [{"name": f"hands_{band}", "total_frequency": share}
+                for band, share in zip(bands, shares, strict=True)]
 
     hero = {"equity_buckets_advanced": buckets(0.12, 0.28, 0.30, 0.30)}
     villain = {"equity_buckets_advanced": buckets(0.03, 0.17, 0.40, 0.40)}
@@ -313,21 +315,17 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
     assert structure["nut_region"]["owner"] == "HJ"
     assert structure["nut_region"]["label"] == "90–100% equity 頂端區域"
     assert structure["nut_region"]["hero_share"] == pytest.approx(0.12)
+    rendered = "\n".join(render_decision_evidence({"hero_role": {}, "scope": "node only", "range_structure": structure}))
+    assert "Range 強端 proxy" in rendered and "不是 literal nuts" in rendered
 
-    solution = {
-        "action_solutions": [
-            {
-                "action": {"code": "R2", "betsize_by_pot": 0.25},
-                "total_frequency": 0.60,
-                "equity_buckets_advanced": buckets(0.05, 0.20, 0.50, 0.25),
-            },
-            {
-                "action": {"code": "R8", "betsize_by_pot": 1.00},
-                "total_frequency": 0.20,
-                "equity_buckets_advanced": buckets(0.20, 0.20, 0.15, 0.45),
-            },
-        ],
-    }
+    solution = {"action_solutions": [
+        {"action": {"code": code, "betsize_by_pot": ratio},
+         "total_frequency": frequency, "equity_buckets_advanced": buckets(*shares)}
+        for code, ratio, frequency, shares in [
+            ("R2", .25, .60, (.05, .20, .50, .25)),
+            ("R8", 1., .20, (.20, .20, .15, .45)),
+        ]
+    ]}
     size = ranges.size_structure(solution, {"hand_categories": []})
     assert size is not None
     assert (size["larger_size"], size["smaller_size"]) == ("100% pot", "25% pot")
@@ -368,25 +366,7 @@ def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_cla
     fallback = ct.render_fallback(digest)
     assert "同類手牌的尺寸分配" in fallback
     assert "更極化" not in fallback
-    fallback_audit = ct.audit_draft(fallback, digest)
-    assert fallback_audit.ok, str(fallback_audit.violations)
-
-
-def test_coach_teaching_fallback_is_short_and_teachable():
-    """Audit fallback: selective natural coaching, no raw internal dump."""
-    digest = ct.build_teaching_digest(_h3818_like_context())
-    answer = ct.render_fallback(digest)
-    assert "River bet 58% pot 正確" in answer
-    assert "*核心判斷*" not in answer
-    assert "*你要記得*" not in answer
-    assert "同花" in answer
-    assert "percentile" not in answer
-    assert "removal" not in answer
-    assert "JT" not in answer
-
-    digest["decisions"][0]["blocker"] = None
-    no_blocker_answer = ct.render_fallback(digest)
-    assert "blocker" not in no_blocker_answer
+    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
@@ -434,14 +414,9 @@ def test_coach_teaching_ignores_zero_frequency_ev_noise():
 
 def test_coach_teaching_audit_ignores_followup_questions_not_claims():
     """Suggested questions may name hypotheticals; they are not coach claims."""
-    digest = ct.build_teaching_digest(_low_spr_88_context())
-    with_questions = ct.render_fallback(digest) + (
-        "\n\n• 若 Hero 改拿 A♥️8♥️，策略會如何？"
-        "\n• SB 哪些牌會面對 all-in 繼續？"
-        "\n• 如果 turn 是 K☘️，range 會怎麼調整？"
-    )
-    audit = ct.audit_draft(with_questions, digest)
-    assert audit.ok, str(audit.violations)
+    hypothetical = "若 Hero 改拿 A♥️8♥️，下注 75% pot 的策略會如何？"
+    assert not ct.audit_draft(hypothetical, {}).ok
+    assert ct.audit_draft("已核對。\n• " + hypothetical, {}).ok
 
 
 def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
@@ -475,23 +450,6 @@ def test_followup_why_exposes_node_specific_evidence(context, street, terms):
         assert term in rendered
 
 
-def test_followup_decision_renderer_labels_top_equity_as_proxy_not_nuts():
-    """Advanced equity buckets quantify range tops without claiming literal nuts."""
-    lines = render_decision_evidence({
-        "hero_role": {}, "scope": "node only",
-        "range_structure": {
-            "nut_region": {
-                "owner": "HJ", "label": "90–100% equity 頂端區域",
-                "hero_share": 0.20, "villain_share": 0.10,
-            },
-            "strong_region": {},
-        },
-    })
-    rendered = "\n".join(lines)
-    assert "Range 強端 proxy" in rendered
-    assert "不是 literal nuts" in rendered
-
-
 def test_coach_teaching_low_ev_offmix_action_stays_offmix():
     """Negligible EV loss and solver support are separate deterministic facts."""
     digest = ct.build_teaching_digest(_low_spr_88_context(
@@ -522,13 +480,14 @@ def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
 
 def test_coach_teaching_single_focus_core_verdict_binds_without_street_word():
     """The core verdict cannot evade auditing by saying '這裡' instead of Turn."""
-    digest = ct.build_teaching_digest(_low_spr_88_context())
+    digest = {"all_decisions": [{"street": "flop", "actual_action": {"code": "F"},
+                                  "range_plan": {"facing_bet": True}, "ev_loss_pot": .04}]}
     answer = "這裡 fold 沒有實質 EV 損失；低 SPR 下仍可繼續。"
     assert "verdict mismatch flop:loss-called-correct" in ct.audit_draft(answer, digest).violations
 
 
 def test_mcp_evidence_accepts_combos_outside_digest_examples():
-    digest = ct.build_teaching_digest(_low_spr_88_context())
+    digest = {}
     answer = "AcKs 的下注頻率為 38%。"
     assert ct.audit_draft(answer, digest, [answer]).ok
     assert not ct.audit_draft(answer, digest, ["38%"]).ok
@@ -562,13 +521,3 @@ def test_showdown_work_is_limited_to_requested_evidence(monkeypatch):
     assert "JJ" in turn["check_story"]["ahead_of"]
     assert "JJ" not in turn["aggression_job"]["value_targets"]
     assert rank.call_count == len({call.args for call in rank.call_args_list})
-
-
-def test_postflop_review_needs_no_preflop_replay(monkeypatch):
-    """A postflop-only review can be built from its solved node alone."""
-    def unavailable(*args):
-        pytest.fail("No preflop action history on this solved board")
-
-    monkeypatch.setattr("src.gtow.action_resolver._replay_preflop_actors", unavailable)
-    digest = ct.build_teaching_digest(_low_spr_88_context())
-    assert "低 SPR" in ct.render_fallback(digest)

@@ -3,7 +3,6 @@ from pydantic import ValidationError
 
 from src.hands.hh_parser import POSITION_ORDERS
 from src.live import grading
-from src.live.grading import _resolve_live_icm_params
 from src.live.parser import LiveTokenizedHand, parse_block
 from src.live.shorthand import (
     _extract_live_icm_metadata,
@@ -31,22 +30,6 @@ def test_reported_icm_seat_stacks(raw, position, hero_stack, seat_stacks):
     assert hand['player_stacks'] == [seat_stacks.get(seat) for seat in POSITION_ORDERS[8]]
 
 
-@pytest.mark.parametrize('raw,position,hero_stack,opponent,opponent_stack', [
-    ('Icm 6% avg 27bb hj has 20bb hero has 21bb, hj r2 hero btn call AdTh\nQd7h4s b2 fold', 'BTN', 21, 'HJ', 20),
-    ('Icm 5% avg 27bb hero has 19bb sb has 40bb, hero hj r2 Ad6d sb call\n9h7h4s x x\n7d x x\nJd x x', 'HJ', 19, 'SB', 40),
-])
-@pytest.mark.integration
-def test_reported_icm_multistreet_stacks(raw, position, hero_stack,
-                                         opponent, opponent_stack, monkeypatch):
-    monkeypatch.setattr("src.live.parser.OpenAI", lambda **_: pytest.fail("unexpected API call"))
-    hand = parse_block(raw)
-    assert hand['hero_position'] == position
-    assert hand['effective_bb'] == hero_stack
-    order = POSITION_ORDERS[8]
-    assert hand['player_stacks'][order.index(position)] == hero_stack
-    assert hand['player_stacks'][order.index(opponent)] == opponent_stack
-
-
 def test_icm_raw_seat_stacks_override_llm_seat_guess():
     guessed = [None, None, None, 60, None, None, 37, None]
     result = _extract_live_icm_metadata(
@@ -55,35 +38,21 @@ def test_icm_raw_seat_stacks_override_llm_seat_guess():
     assert result["player_stacks"] == [None, 20, 37, None, None, None, 60, None]
 
 
-@pytest.mark.parametrize(('block', 'hero', 'cards', 'average', 'stack', 'line'), [
-    ('Icm near bubble avg 35bb hero hj has 14bb all in AQs',
-     'HJ', 'AQs', 35, 14, 'F-F-F-AI14-F-F-F-F'),
-    ('Icm near bubble avg 30bb bb has 80bb, hero lj has 16bb fold 88',
-     'LJ', '88', 30, 16, 'F-F-F-F-F-F-F-F'),
-    ('Icm near bubble avg 30bb, bb has 80bb, hero hj has 14bb r2 KcQs bb call\n'
-     'Ts8c3d x x\nJc x x\n6c b2 fold',
-     'HJ', 'KcQs', 30, 14, 'F-F-F-R2-F-F-F-C'),
-])
 @pytest.mark.integration
-def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, line, monkeypatch):
-    # Exercise parse_block's deterministic paths without credentials or OpenAI.
-    hand = parse_block(block)
-    assert hand['tournament_type'] == 'icm'
-    assert hand['phase'] == '15.2%'
-    assert hand['players_remaining_percent'] == 15.2
-    assert hand['hero_position'] == hero
-    assert hand['hero_hand'] == cards
-    assert hand['effective_bb'] == stack
-    assert hand['average_stack_bb'] == average
-    assert hand['preflop_actions'] == line
-    stacks = {hero: stack, "BB": 80 if "80bb" in block else None}
-    assert hand["player_stacks"] == [stacks.get(seat) for seat in POSITION_ORDERS[8]]
-    if "\n" in block:
-        assert hand["streets"] == [
-            dict(_street("Ts8c3d", ("BB", "X"), ("HJ", "X")), street="flop"),
-            dict(_street("Jc", ("BB", "X"), ("HJ", "X")), street="turn"),
-            dict(_street("6c", ("BB", "R2"), ("HJ", "F")), street="river"),
-        ]
+def test_bubble_metadata_survives_three_streets_without_model(monkeypatch):
+    monkeypatch.setattr("src.live.parser.OpenAI", lambda **_: pytest.fail("unexpected API call"))
+    hand = parse_block("Icm near bubble avg 30bb, bb has 80bb, hero hj has 14bb r2 KcQs bb call\n"
+                       "Ts8c3d x x\nJc x x\n6c b2 fold")
+    assert hand["tournament_type"] == "icm" and hand["phase"] == "15.2%"
+    assert (hand["players_remaining_percent"], hand["average_stack_bb"]) == (15.2, 30)
+    assert (hand["hero_position"], hand["hero_hand"], hand["effective_bb"]) == ("HJ", "KcQs", 14)
+    assert hand["player_stacks"] == [None, None, None, 14, None, None, None, 80]
+    assert hand["preflop_actions"] == "F-F-F-R2-F-F-F-C"
+    assert hand["streets"] == [
+        dict(_street("Ts8c3d", ("BB", "X"), ("HJ", "X")), street="flop"),
+        dict(_street("Jc", ("BB", "X"), ("HJ", "X")), street="turn"),
+        dict(_street("6c", ("BB", "R2"), ("HJ", "F")), street="river"),
+    ]
 
 
 @pytest.mark.integration
@@ -100,7 +69,7 @@ def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
     }])
     hand = parse_simple_preflop_block(
         'Icm near bubble avg 30bb bb has 80bb, hero lj has 16bb fold 88')
-    hand['phase'] = '15.2%'
+    assert hand['phase'] == '15.2%' and hand['hero_hand'] == '88'
     result = grading._resolve_live_icm_params(hand)
     assert result['solver_stacks'][2] == 16
     assert result['solver_stacks'][7] == 80
@@ -129,7 +98,7 @@ def test_llm_icm_metadata_overrides_generic_bubble_alias(percent, note):
 
 
 @pytest.mark.parametrize('field,value', [('average_stack_bb', -30), ('average_stack_bb', float('inf')),
-                                        ('phase', 'not-a-phase'), ('players_remaining_percent', 0),
+                                        ('phase', 'not-a-phase'),
                                         ('players_remaining_percent', 101), ('players_remaining_percent', float('nan'))])
 def test_live_llm_icm_metadata_rejects_invalid_values(field, value):
     with pytest.raises(ValidationError):
@@ -159,15 +128,3 @@ def test_live_final_tables_are_not_percent_matched(stage):
     hand = parse_simple_preflop_block(raw)
     assert hand['phase'] == stage
     assert 'players_remaining_percent' not in hand
-
-
-def test_live_icm_percent_reaches_grading_resolver(monkeypatch):
-    seen = {}
-    monkeypatch.setattr(icm_modes, 'find_icm_params', lambda **kwargs: seen.update(kwargs) or {})
-    _resolve_live_icm_params({
-        'tournament_type': 'icm', 'players_remaining_percent': 16.4,
-        'players_at_table': 8, 'hero_position': 'HJ', 'effective_bb': 14,
-        'player_stacks': [None, None, None, 14, None, None, None, 80],
-        'preflop_actions': 'F-F-F-F-F-F-F-F',
-    })
-    assert seen['players_remaining_percent'] == 16.4

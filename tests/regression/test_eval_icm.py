@@ -1,17 +1,16 @@
 """Hand evaluation, street reconstruction and ICM stack selection."""
 
-import json
-import logging
-
 import pytest
 
 from src.hands import parsing as hand_parsing
 from src.hands.eval import evaluate
 from src.ocr import image_rules as image_hand_rules
-from src.solver import icm_range, queries as solver_queries
+from src.solver import icm_range
+from src.solver import queries as solver_queries
 from src.solver.analyze_hand import analyze_hand_full
 from src.solver.gto_formatter import format_hand_detail
-from tests.regression.solver_hands import hand as _hand, street
+from tests.regression.solver_hands import hand as _hand
+from tests.regression.solver_hands import offline_analyzer, options, street
 
 
 @pytest.mark.parametrize("hand,board,made,labels", [
@@ -28,7 +27,6 @@ from tests.regression.solver_hands import hand as _hand, street
     ("9h8c", "KhKs2d3c", "high_card", ()),
 ])
 def test_made_hand_counts_only_hero_contribution(hand, board, made, labels):
-
     result = evaluate(hand, board)
     assert result["made_hand"] == made
     for label in labels:
@@ -44,7 +42,6 @@ def test_made_hand_counts_only_hero_contribution(hand, board, made, labels):
     ("KQo", "8hTc2sAcJd", "straight", None),
 ])
 def test_draws_end_on_river(hand, board, made, draw):
-
     result = evaluate(hand, board)
     assert result["made_hand"] == made
     if draw:
@@ -83,7 +80,6 @@ def test_standalone_board_override():
 
 @pytest.mark.parametrize("confidence,cards,low", [(.4307, ["Ah", "As"], True), (.92, ["Kh", "Jc"], False)])
 def test_h3473_ocr_hints_preserve_structure_without_anchoring_uncertain_cards(confidence, cards, low):
-
     structure = {"gametype": "MTTGeneral", "hero_position": "BTN", "preflop_actions": "F-F-R2-F-F-C-F-F"}
     hand = dict(structure, hero_hand="".join(cards))
     board = ["7s", "Td", "7d", "Qh", "9d"]
@@ -108,42 +104,26 @@ def test_h3473_ocr_hints_preserve_structure_without_anchoring_uncertain_cards(co
         assert partial["hero_hand"] == hints["partial_hand"]["hero_hand"] == "KhJc"
 
 
-def _turn(code="R2"):
-    return street("6d", ("BB", "X"), ("BTN", code, 2), ("BB", "F"))
-
-
-def _collapsed():
-    return dict(street="turn", board="5s5h6c6d", actions=_turn()["actions"])
-
-
-def test_split_turn_preserves_actions_and_leaves_normal_flop_intact():
+def test_collapsed_board_preserves_last_actions_and_does_not_touch_a_normal_flop():
     from src.hands.input import _fix_collapsed_streets
 
-    normal = street("Js6h5s", ("BB", "X"), ("BTN", "R2", 2))
-    assert _fix_collapsed_streets([normal]) == [normal]
-    flop, turn = _fix_collapsed_streets([_collapsed()])
-    assert flop["board"] == "5s5h6c" and not flop["actions"]
-    assert turn["card"] == "6d" and turn["actions"] == _turn()["actions"]
+    flop = street("Js6h5s", ("BB", "X"), ("BTN", "R2", 2))
+    assert _fix_collapsed_streets([flop]) == [flop]
+    actions = [("BB", "X"), ("BTN", "R2", 2), ("BB", "F")]
+    assert _fix_collapsed_streets([street("5s5h6c6d", *actions, key="board")]) == [
+        street("5s5h6c"), street("6d", *actions)]
+    assert _fix_collapsed_streets([street("5s5h6c6dAc", *actions, key="cards")]) == [
+        street("5s5h6c"), street("6d"), street("Ac", *actions)]
 
 
 @pytest.mark.gtow
 @pytest.mark.integration
-@pytest.mark.parametrize("key,preflop,streets", [
-    ("postflop_actions", "F-F-F-F-F-R2-F-C", [street("5s5h6c", ("BB", "X"), ("BTN", "X")), _turn("R")]),
-    ("streets", "F-F-F-F-F-R2.1-F-C", [_collapsed()]),
-    ("streets", "F-F-F-F-F-R2.1-F-C", [street("5s5h6c"), _turn()]),
-])
-def test_turn_after_checked_or_omitted_flop(key, preflop, streets):
-    hand = dict(gametype="MTTGeneral", effective_bb=60, hero_position="BTN",
-                hero_hand="J8o", preflop_actions=preflop)
-    hand[key] = streets
-    result = analyze_hand_full(hand)
+def test_collapsed_turn_reaches_solver_after_inferred_flop_checks():
+    turn = street("5s5h6c6d", ("BB", "X"), ("BTN", "R2", 2), ("BB", "F"), key="board")
+    result = analyze_hand_full(_hand("BTN", 60, "F-F-F-F-F-R2.1-F-C", turn, hero_hand="J8o"))
+    assert result["final_actions"]["flop_actions"] == "X-X"
     assert "Turn" in result["text"] and "BTN" in result["text"]
-    if key == "postflop_actions":
-        assert "Flop" in result["text"]
-    else:
-        assert "無 solver 數據" not in result["text"]
-        assert result["final_actions"]["flop_actions"] == "X-X"
+    assert "無 solver 數據" not in result["text"]
 
 
 @pytest.mark.gtow
@@ -160,16 +140,15 @@ def test_single_check_turn_infers_check_through():
     assert result["solutions"][river] is not None
 
 
-@pytest.mark.gtow
 @pytest.mark.integration
 @pytest.mark.parametrize("turn,terminal", [("AI", True), ("R7", False)])
-def test_only_called_shoves_end_turn_replay(turn, terminal):
+def test_only_called_shoves_end_turn_replay(monkeypatch, turn, terminal):
     # 13.9 - 2 - 4 leaves 7.9bb. Betting 7bb leaves a real river decision.
     hand = _hand("CO", 13.9, "F-F-R2-F-F-C",
                  street("Qh9hAc", ("BB", "R4", 4), ("CO", "C")),
                  street("7h", ("BB", turn, 7.9 if terminal else 7), ("CO", "C")),
                  street("4s", ("BB", "X"), ("CO", "X")), players=6)
-    result = analyze_hand_full(dict(hand, hero_hand="QdJh"))
+    result = offline_analyzer(monkeypatch)(dict(hand, hero_hand="QdJh"))
     actions = result["final_actions"]
     assert actions["turn_actions"].endswith("-C")
     assert actions["river_actions"] == ("" if terminal else "X-X")
@@ -194,14 +173,15 @@ def test_categorized_range_preserves_mixed_aa_frequency():
     assert aces == [(0.04, pytest.approx(6 * 0.04))]
 
 
-@pytest.mark.gtow
 @pytest.mark.integration
-def test_analyze_hand_eval_uses_raw_suits():
+def test_analyze_hand_eval_uses_raw_suits(monkeypatch):
     hand = _hand("BB", 42, "F-F-R2-F-F-F-F-C",
                  street("Jc7cQc", ("BB", "X"), ("LJ", "R2.5", 2.5), ("BB", "C")),
                  street("Js", ("BB", "X"), ("LJ", "R4.8", 4.8), ("BB", "C")),
                  street("9c", ("BB", "X"), ("LJ", "X")))
-    text = analyze_hand_full(dict(hand, hero_hand="AcTh"))["text"]
+    hand["postflop_actions"] = hand.pop("streets")
+    text = offline_analyzer(monkeypatch)(dict(hand, hero_hand="AcTh"))["text"]
+    assert all(label in text for label in ("Flop", "Turn", "River", "BB"))
     assert "同花" in text and "堅果花聽牌" in text
 
 
@@ -232,18 +212,16 @@ def test_exact_combo_advice_respects_street_and_reach(cards, seat, board, klass,
         assert "Call: 100.0%" in detail and "Exact combo" not in detail
 
 
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_half_pot_override_matches_gtow_grid():
-    from src.gtow.api import get_next_actions, find_closest_action, find_closest_action_by_pot_pct
+def test_half_pot_override_includes_antes(monkeypatch):
+    from src.gtow import api
 
-    params = dict(gametype="MTTGeneral", depth=25.125, preflop_actions="F-F-R2.1-F-F-C-F-F")
-    actions = get_next_actions(**params, board="JcTs6d")["next_actions"]["available_actions"]
-    # Ignoring antes gives 2.85bb instead of 3.35bb and the wrong bucket.
-    assert find_closest_action(actions, 2.85) == "R2.2"
-    assert find_closest_action_by_pot_pct(actions, 3.35) == "R3.7"
+    # A 6.7bb pot makes 50% closer to R3.7. Omitting the 1bb antes gives R2.2.
+    actions = options(("R2.2", 2.2, 2.2/6.7), ("R3.7", 3.7, 3.7/6.7), ("R6.7", 6.7, 1))
+    assert api.find_closest_action(actions, 2.85) == "R2.2"
+    node = {"game": {"pot": "6.7"}, "available_actions": actions}
+    monkeypatch.setattr(api, "get_next_actions", lambda **kw: {"next_actions": node})
     result = solver_queries.normalize_override_actions(
-        dict(params, board="JcTs6dAh"), flop_override="R50%-C", turn_override=None, river_override=None,
+        {"board": "JcTs6dAh"}, flop_override="R50%-C", turn_override=None, river_override=None,
     )
     assert result["flop_actions"] == "R3.7-C"
 
@@ -297,9 +275,9 @@ def test_icm_range_query_preserves_exact_stage(stage):
 @pytest.mark.integration
 def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
     """Tool-built standalone ICM contexts pass exact percentage phase into icm_modes."""
-    from src.solver import icm_modes
-
     from unittest.mock import Mock
+
+    from src.solver import icm_modes
 
     game = "MTTGeneral_ICM8m1000PTBUBBLE164PT"
     resolve = Mock(return_value=dict(gametype=game, depth="20.125", stacks="-".join(["20.125"] * 8)))
@@ -311,37 +289,27 @@ def test_standalone_icm_tool_routes_percent_phase_to_resolver(monkeypatch):
 
 
 def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
-    """ICM range coaching: no-hero FT response should be explanatory but deterministic."""
-
     counters = {
         "AA": dict(actions_total_frequencies={"R2": 1}, actions_total_combos={"R2": 6}),
         "55": dict(actions_total_frequencies={"R2": .32, "F": .68},
                    actions_total_combos={"R2": 1.92, "F": 4.08}),
         "22": dict(actions_total_frequencies={"F": 1}, actions_total_combos={"F": 6}),
     }
-    solution = {
-        "game": dict(active_position="HJ", board="", current_street={"type": "preflop"},
-                     pot=2.375, bet_display_name="RAISE"),
-        "action_solutions": [
-            dict(action={"code": "F"}, total_frequency=.827, total_combos=1096),
-            dict(action={"code": "R2", "betsize": "2", "betsize_by_pot": .30},
-                 total_frequency=.173, total_combos=230),
-        ],
-        "players_info": [{"player": {"position": "HJ"}, "simple_hand_counters": counters}],
-    }
     context = {
-        "hand": {
-            "players_at_table": 7,
-            "player_stacks": [15.0, 68.0, 35.0, 50.0, 18.0, 10.0, 26.0],
-            "hero_position": "HJ",
-        },
+        "hand": {"player_stacks": [15, 68, 35, 50, 18, 10, 26], "hero_position": "HJ"},
         "gametype": "MTTGeneral_ICM7m1000PTFT",
         "icm_solver_average_bb": 30,
         "stacks": "15.125-20.125-30.125-45.125-40.125-10.125-50.125",
-        "hero_spots": [{"street": "preflop", "solver_hero_pos": "HJ"}],
-        "solutions": [solution],
+        "hero_spots": [{"street": "preflop"}],
+        "solutions": [{
+            "game": {"bet_display_name": "RAISE"},
+            "action_solutions": [
+                dict(action={"code": "F"}, total_frequency=.827, total_combos=1096),
+                dict(action={"code": "R2", "betsize": "2"}, total_frequency=.173, total_combos=230),
+            ],
+            "players_info": [{"player": {"position": "HJ"}, "simple_hand_counters": counters}],
+        }],
     }
-
     text = icm_range.format_icm_range_coach_response(context)
 
     assert "15 / 68 / 35 / 50 / 18 / 10 / 26" in text
@@ -349,37 +317,18 @@ def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
     for label, value in [("均碼", "30bb"), ("差異", "48bb"), ("HJ", "35bb"),
                          ("Fold", "82.7%"), ("RAISE 2", "17.3%")]:
         assert any(label in line and value in line for line in text.splitlines())
+    playable = next(line for line in text.splitlines() if "AA" in line)
+    assert "55" in playable and "22" not in playable
     assert "近似" in text
     assert "Discovery:" not in text
 
 
-@pytest.mark.integration
-def test_primary_llm_hand_parser_preserves_literal_percent_over_legacy_bucket():
-    import asyncio
-    from types import SimpleNamespace
-    from src.poker_session import PokerSession
+def test_literal_icm_percent_overrides_legacy_model_bucket():
+    import logging
 
-    calls = []
-    class Client:
-        async def generate_text(self, prompt, **kwargs):
-            calls.append(kwargs)
-            return SimpleNamespace(output_text=json.dumps({'hand': {
-                'gametype': 'MTTGeneral', 'tournament_type': 'icm', 'phase': 'PCT25',
-                'players_at_table': 8, 'effective_bb': 14,
-                'hero_position': 'HJ', 'hero_hand': 'KcQs',
-                'preflop_actions': 'F-F-F-R2-F-F-F-C',
-                'streets': [{'board': 'Ts8c3d', 'actions': 'X-X'}],
-            }}))
-    session = PokerSession.__new__(PokerSession)
-    session.client = Client()
-    session.parse_model = 'gpt-6-luna'
-    session.parse_reasoning = 'high'
-    session.hand_contexts = {}
-    session._logger = logging.getLogger('icm-exact-percent-parse')
-    hand = asyncio.run(session._parse_hand(
-        1, 'ICM 16.4% avg 30bb bb has 80bb hero hj has 14bb r2 KcQs bb call\nTs8c3d x x'))
-    assert len(calls) == 1
-    assert hand['players_remaining_percent'] == 16.4
-    assert hand['phase'] == '16.4%'
-    assert hand['average_stack_bb'] == 30
-    assert hand['player_stacks'] == [None, None, None, 14, None, None, None, 80]
+    text = "ICM 16.4% avg 30bb bb has 80bb hero hj has 14bb r2 KcQs bb call\nTs8c3d x x"
+    raw = _hand("HJ", 14, "F-F-F-R2-F-F-F-C", {"board": "Ts8c3d", "actions": "X-X"},
+                hero_hand="KcQs", tournament_type="icm", phase="PCT25")
+    hand = hand_parsing.restore_text_hand(raw, text, 1, logging.getLogger(__name__))
+    assert (hand["players_remaining_percent"], hand["phase"], hand["average_stack_bb"]) == (16.4, "16.4%", 30)
+    assert hand["player_stacks"] == [None, None, None, 14, None, None, None, 80]

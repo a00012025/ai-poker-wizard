@@ -9,11 +9,18 @@ from tests.regression.coach_fixtures import (
 )
 
 
-def test_coach_teaching_keeps_preflop_range_fact_when_exact_hand_is_zero_reach():
+def _eight_seats():
+    return [{"position": pos} for pos in ("UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB")]
+
+
+def test_h3944_zero_reach_keeps_only_grounded_range_in_fallback():
     """H3944: AJs is absent, but the LJ node still has useful range evidence."""
     digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
     decision = digest["all_decisions"][0]
-    assert decision.get("preflop_range_only")
+    assert decision["preflop_range_only"]
+    fallback = ct.render_fallback(digest)
+    assert "77+~" in fallback and "Fold（21 combos）" not in fallback
+    assert ct.audit_draft(fallback, digest).ok
     assert ct.audit_draft("LJ call range 包含 88。HJ all-in range 包含 AKo、AQs。", digest).ok
 
 
@@ -23,10 +30,7 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
     previous_solution = _preflop_node("LJ", "AJs", 35.7, [
         ("F", 0, 0, 0.34, 0), ("C", 0, 1, 0.46, 0), ("R6.1", 0.6, 0, 0, 0.035),
     ])
-    previous_solution["game"]["players"] = [
-        {"position": position}
-        for position in ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
-    ]
+    previous_solution["game"]["players"] = _eight_seats()
     context["hero_spots"].insert(0, {
         "street": "preflop", "solver_hero_pos": "LJ", "taken_code": "R6.1",
         "params": {"preflop_actions": "R2.1-F"},
@@ -54,6 +58,11 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
 
 @pytest.mark.parametrize("claim,unsupported", [
     ("AJs 這裡可以跟注 HJ all-in。", True),
+    ("AJs 這裡跟注 EV 比 fold 好，而且這是面對 HJ all-in 的回答；"
+     "目前雖然標成沒有 exact-combo 策略，但我仍然判定跟注比較賺。", True),
+    ("UTG open 後，AJs 面對 HJ all-in 跟注 EV 比 fold 好。", True),
+    ("AJs 沒有個別策略；這裡跟注 EV 比較好。", True),
+    ("AJs 面對 HJ all-in 這裡跟注 EV 是 0.32bb，這個回應已由 solver 評分。", True),
     ("這手 AJs 應該棄牌：更根本的是，LJ 對 UTG open 本來就該 100% 跟注。", True),
     ("AJs 這裡可以繼續防守 HJ all-in。", True),
     ("接著你面對 HJ all-in、UTG 棄牌，可以參考兩個不同決策點的範圍。", False),
@@ -61,43 +70,18 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
     ("AJs 這裡沒有 exact-combo 策略，不能判定是否繼續防守 HJ all-in。", False),
 ])
 def test_zero_reach_blocks_advice_but_allows_observations_and_prior_actions(claim, unsupported):
-    digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
-    audit = ct.audit_draft(claim, digest)
+    # H3944. An allowed number alone cannot justify assigning an EV to this hand.
+    decision = {"hero_hand": "AJs", "hero": "LJ", "street": "preflop",
+                "preflop_range_only": True, "range_plan": {"facing_bet": True}}
+    audit = ct.audit_draft(claim, {"all_decisions": [decision], "allowed_bb": [.32]})
     assert ("range-only exact response claim" in audit.violations) == unsupported
     if "不能判定" in claim:
         assert audit.ok
 
 
-def test_coach_teaching_range_only_fallback_is_self_audited_with_call_range():
-    """The deterministic fallback keeps the relevant call range concise."""
-    digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
-    fallback = ct.render_fallback(digest)
-
-    assert "77+~" in fallback
-    assert "Fold（21 combos）" not in fallback
-    assert ct.audit_draft(fallback, digest).ok, fallback
-
-
-def test_range_only_cannot_compare_unknown_exact_response_ev():
-    digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
-    digest["allowed_bb"].append(0.32)
-    for claim in [
-        "AJs 這裡跟注 EV 比 fold 好，而且這是面對 HJ all-in 的回答；"
-        "目前雖然標成沒有 exact-combo 策略，但我仍然判定跟注比較賺。",
-        "UTG open 後，AJs 面對 HJ all-in 跟注 EV 比 fold 好。",
-        "AJs 沒有個別策略；這裡跟注 EV 比較好。",
-        "AJs 面對 HJ all-in 這裡跟注 EV 是 0.32bb，這個回應已由 solver 評分。",
-    ]:
-        audit = ct.audit_draft(claim, digest)
-        assert "range-only exact response claim" in audit.violations
-
-
 def test_range_only_can_reference_verified_earlier_preflop_actor():
     context = _h3944_zero_preflop_range_context()
-    context["solutions"][0]["game"]["players"] = [
-        {"position": position}
-        for position in ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
-    ]
+    context["solutions"][0]["game"]["players"] = _eight_seats()
     digest = ct.build_teaching_digest(context)
     audit = ct.audit_draft(
         "UTG 開池、LJ 3bet 後，HJ 的 Preflop all-in range 包含 AKs、AKo。",
@@ -131,11 +115,8 @@ def test_h4018_fallback_keeps_both_solved_preflop_decisions():
 
     answer = ct.render_fallback(digest)
 
-    assert "Preflop ①" in answer
-    assert "Preflop ②" in answer
-    assert "AKo" in answer
-    assert "85%" in answer
-    assert "15%" in answer
+    assert answer.index("Preflop ①") < answer.index("Preflop ②")
+    assert all(term in answer for term in ("AKo", "85%", "15%"))
     assert "缺少可用" not in answer
     assert ct.audit_draft(answer, digest).ok
 
@@ -149,9 +130,7 @@ def test_h4020_preflop_review_explains_range_role_without_repeating_verdict():
     ]
     prefix = "F-F-F-F-F-R2.1"
     node = _preflop_node("SB", "QJo", 4.6, actions, reach=0.998)
-    node["game"]["players"] = [
-        {"position": pos} for pos in ("UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB")
-    ]
+    node["game"]["players"] = _eight_seats()
     digest = ct.build_teaching_digest({
         "hero_position": "SB",
         "hero_hand": "QJo",
@@ -162,11 +141,6 @@ def test_h4020_preflop_review_explains_range_role_without_repeating_verdict():
 
     answer = ct.render_fallback(digest)
 
-    assert "73.7%" in answer
-    assert "8.8%" in answer
-    assert "EV 接近" in answer
-    assert "BTN" in answer
-    assert "QJo" in answer
+    assert all(term in answer for term in ("73.7%", "8.8%", "EV 接近", "BTN", "QJo", "預設"))
     assert "call 正確" not in answer
-    assert "預設" in answer
     assert ct.audit_draft(answer, digest).ok

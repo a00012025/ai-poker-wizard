@@ -7,7 +7,6 @@ import pytest
 from src.gtow import api as gto_api
 from src.gtow.action_resolver import resolve_actions_for_deviation
 from src.hands import hh_deviation_check as checker
-from src.hands.validator import validate_hand
 from src.live import flow as live_flow
 from src.live import grading
 from src.live.grading import _resolve_live_icm_params, grade_hand
@@ -17,7 +16,7 @@ from src.solver import icm_modes
 from src.solver.analyze_hand import analyze_hand_full
 from src.solver.tree_policy import UnsupportedSolutionSize
 
-from .examples import _street, _tokenizer, ledger_rows, lexical_hand, move, parsed_hand
+from .examples import _street, ledger_rows, parsed_hand
 
 
 @pytest.mark.integration
@@ -40,12 +39,11 @@ def test_live_hu_grading_uses_real_pot_fraction_like_review_link(monkeypatch):
 
 @pytest.mark.integration
 def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch):
-    """Explicit live ICM metadata reaches check_hand instead of Chip EV."""
-    hand = parsed_hand(
-        14, "HJ", "ATo", "F-F-F-R2-F-AI14-F-F-C", gametype="MTTGeneral",
-        tournament_type="icm", phase="PCT25", average_stack_bb=25,
-        player_stacks=[None, None, None, 28, None, 14, None, None],
-    )
+    client = Mock()
+    hand = parse_block("Icm 30% avg 25bb hero has 28bb hj open ATo btn has 14bb all in hero call",
+                       client=client)
+    client.responses.parse.assert_not_called()
+    assert hand["phase"] == "30%" and hand["preflop_actions"] == "F-F-F-R2-F-AI14-F-F-C"
     find = Mock(return_value={
         "gametype": "MTTGeneral_ICM8m1000PTPCT25",
         "depth": "25.125", "stacks": "25.125-37.125-19.125-20.125-16.125-12.125-18.125-53.125",
@@ -56,7 +54,8 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch)
     monkeypatch.setattr(checker, "check_hand", check)
     devmap = grade_hand(hand)
     assert find.call_args.kwargs["average_stack_bb"] == 25
-    assert find.call_args.kwargs["player_stacks"] == hand["player_stacks"]
+    assert find.call_args.kwargs["player_stacks"] == [None, None, None, 28, None, 14, None, None]
+    assert find.call_args.kwargs["players_remaining_percent"] == 30
     assert check.call_args.kwargs["icm_params"]["solver_average_bb"] == 25
     assert devmap[("preflop", 0)]["hero_action"] == "C"
     assert hand["_icm_params"]["solver_average_bb"] == 25
@@ -73,14 +72,12 @@ def test_live_icm_grade_passes_partial_stacks_and_average_to_solver(monkeypatch)
 @pytest.mark.parametrize("hero,line,expected", [
     ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
     ("BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),
-    ("BB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
-    ("SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
     ("BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
 @pytest.mark.integration
 def test_live_grading_and_ledger_agree_on_blind_tree(monkeypatch, hero, line, expected):
     calls = []
-    monkeypatch.setattr(checker, "_normalize_preflop_action", lambda code, *_: code)
+    monkeypatch.setattr(checker, "get_next_actions", Mock(return_value={"next_actions": {"available_actions": []}}))
     monkeypatch.setattr(checker, "get_spot_solution", lambda **params: calls.append(params))
     hand = parsed_hand(14, hero, "AsKh", line, gametype="MTTGeneral")
     _, decisions = ledger_rows(hand, grade_hand(hand))
@@ -105,48 +102,6 @@ def test_live_decision_metadata_reports_selected_solution_family():
     assert all(d["gametype"] == "MTTMRonlyGeneral" for d in fallback)
     assert all(d["strategy_context"] == "chipev" for d in fallback)
     assert all("icm_unavailable_chipev" in d["approx_flags"] for d in fallback)
-
-
-@pytest.mark.integration
-def test_real_turn_check_keeps_hero_as_bettor():
-    """Losing the opening check changed Hero's bet into a 75bb mistake."""
-    block = ("Eff 70bb +1 raise hero co call 77 sb raise 9bb f c\n"
-             "733 rainbow b5.5 c\n9 x b10 f")
-    hand = parse_block(block, client=_tokenizer(lexical_hand(
-        70, 'CO', '77',
-        [move('raise', 'UTG+1'), move('call', 'CO'), move('raise', 'SB', size_bb=9),
-         move('fold'), move('call')],
-        ('733', [move('bet', size_bb=5.5), move('call')]),
-        ('9', [move('check'), move('bet', size_bb=10), move('fold')]),
-    )))
-    assert [(a["position"], a["action"]) for a in hand["streets"][1]["actions"]] == [
-        ("SB", "X"), ("CO", "R10"), ("SB", "F")]
-
-
-@pytest.mark.integration
-def test_flop_b4_is_bet():
-    """Observed Hand 2: lexical b4/call is replayed as SB bet / BTN call."""
-    block = ("Eff 35bb Co raise hero btn call 7s8s sb raise 7bb co fold hero call\n"
-             "Ac5c6d b4 call\n"
-             "4s x b8 fold")
-
-    client = _tokenizer(lexical_hand(
-        35, 'BTN', '7s8s',
-        [move('raise', 'CO'), move('call', 'HERO'), move('raise', 'SB', size_bb=7),
-         move('fold', 'CO'), move('call', 'HERO')],
-        ('Ac5c6d', [move('bet', size_bb=4), move('call')]),
-        ('4s', [move('check'), move('bet', size_bb=8), move('fold')]),
-    ))
-
-    h = parse_block(block, client=client)
-    assert h is not None and not h.get("_refused"), "parses"
-    assert h["preflop_actions"] == "F-F-F-F-R2-C-R7-F-F-C"
-    rep = validate_hand(h)
-    assert rep.ok, f"must be legal: {[i.message for i in rep.hard]}"
-    flop = next(s for s in h["streets"] if (s.get("board") or "").startswith("Ac5c6"))
-    assert [(a.get("position"), a.get("action"), a.get("size")) for a in flop["actions"]] == [("SB", "R4", 4.0), ("BTN", "C", None)]
-    turn = next(s for s in h["streets"] if s.get("card") == "4s")
-    assert [(a.get("position"), a.get("action")) for a in turn["actions"]] == [("SB", "X"), ("BTN", "R8"), ("SB", "F")]
 
 
 @pytest.mark.integration

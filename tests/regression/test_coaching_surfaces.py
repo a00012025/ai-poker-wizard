@@ -8,13 +8,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 
+
 @pytest.mark.chat_contract
 @pytest.mark.parametrize("image", [False, True])
-def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image):
-    from src.poker_session import PokerSession
-
-    manager = object.__new__(PokerSession)
-    manager._logger = logging.getLogger(__name__)
+def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image, offline_session):
+    manager = offline_session
     manager.db = AsyncMock()
     manager.db.save_hand_returning_id.return_value = "H24"
     hand = {"hero_hand": "2s2s", "hero_position": "BB", "preflop_actions": "F-R2-F-C"}
@@ -25,7 +23,6 @@ def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image):
     invalid = {"validation": {"hard": [{"code": "DUP_CARD"}], "user_warning": warning}}
     manager.analyze_parsed_hand = AsyncMock(return_value=invalid)
     manager.hand_contexts = {1: invalid}
-    manager.last_hand_ids = {}
     manager.coach_parsed_hand = AsyncMock()
     manager.extract_deviations = AsyncMock()
     summary = AsyncMock()
@@ -151,9 +148,8 @@ def test_gto_link_lives_on_summary_card_not_coaching(url):
     ("Ah7h", "R2-C-C", "Eff 25bb hj Ah7h ..."),
     ("", "R2", "HJ 開牌範圍是什麼"),
 ])
-def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, cards, actions, text):
+def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, offline_session, cards, actions, text):
     from unittest.mock import AsyncMock
-    from src.poker_session import PokerSession
 
     hand = {
         "hero_position": "HJ", "hero_hand": cards, "no_hero_hand": not cards,
@@ -165,22 +161,14 @@ def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, cards, 
         "no_hero_hand": not cards, "hand": hand,
     }
     monkeypatch.setattr("src.solver.analyze_hand.analyze_hand_full", lambda _: context)
-    session = object.__new__(PokerSession)
-    session._logger = logging.getLogger(__name__)
-    session.hand_contexts = {}
-    session.histories = {}
-    session.last_hand_ids = {}
-    session.pending_images = {}
-    session.db = None
-    session.model = session.parse_model = "test"
-    session._parse_hand = AsyncMock(return_value=hand)
-    session.coach_parsed_hand = AsyncMock(return_value="COACHING REPLY")
+    offline_session._parse_hand = AsyncMock(return_value=hand)
+    offline_session.coach_parsed_hand = AsyncMock(return_value="COACHING REPLY")
     for name in ("_save_usage", "_save_snapshot", "extract_deviations", "_update_snapshot_coaching"):
-        setattr(session, name, AsyncMock(return_value=None))
-    session._setup_user_token = session._clear_user_token = lambda *a, **k: None
+        setattr(offline_session, name, AsyncMock(return_value=None))
+    offline_session._setup_user_token = offline_session._clear_user_token = lambda *a, **k: None
 
     send = AsyncMock()
-    result = asyncio.run(session.send_message(999, text, refresh_token="x", send_gto_callback=send))
+    result = asyncio.run(offline_session.send_message(999, text, refresh_token="x", send_gto_callback=send))
     assert "COACHING REPLY" in result
     if cards:
         send.assert_awaited_once()
@@ -268,8 +256,7 @@ def test_queue_payload_marks_manual_add(added, loss):
 
 @pytest.mark.integration
 @pytest.mark.chat_contract
-def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypatch):
-    from src.poker_session import PokerSession
+def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypatch, offline_session):
 
     hand = {"hero_position": "BTN", "hero_hand": "Ah7h", "effective_bb": 25,
             "preflop_actions": "F-F-R2-F-F-C-F-F", "players_at_table": 8}
@@ -282,37 +269,33 @@ def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypat
                 "solution_size": mode, "text": "GTO", "text_compact": "GTO"}
 
     monkeypatch.setattr("src.solver.analyze_hand.analyze_hand_full", solve)
-    session = object.__new__(PokerSession)
-    session._logger = logging.getLogger(__name__)
-    session.hand_contexts, session.pending_images, session.last_hand_ids = {}, {}, {}
-    session.coach_narrator_model = "test"
-    session._run_followup_chat = AsyncMock(return_value="追問")
-    session._setup_user_token = session._clear_user_token = lambda *_: None
-    session._parse_hand = AsyncMock(return_value=None)
-    session._parse_hand_from_image = AsyncMock(return_value=hand.copy())
-    session.coach_parsed_hand = AsyncMock(return_value="分析")
-    session._save_usage = AsyncMock()
+    offline_session._run_followup_chat = AsyncMock(return_value="追問")
+    offline_session._setup_user_token = offline_session._clear_user_token = lambda *_: None
+    offline_session._parse_hand = AsyncMock(return_value=None)
+    offline_session._parse_hand_from_image = AsyncMock(return_value=hand.copy())
+    offline_session.coach_parsed_hand = AsyncMock(return_value="分析")
+    offline_session._save_usage = AsyncMock()
     extract = AsyncMock()
     monkeypatch.setattr("src.hands.deviation_extract.extract_deviations", extract)
-    session.db = AsyncMock()
-    session.db.save_hand_returning_id.return_value = "H25"
+    offline_session.db = AsyncMock()
+    offline_session.db.save_hand_returning_id.return_value = "H25"
 
     async def review():
-        await session.send_image_message(1, b"image", user_text="用 single size 分析", refresh_token="test")
+        await offline_session.send_image_message(1, b"image", user_text="用 single size 分析", refresh_token="test")
         await asyncio.sleep(0)
         extract.assert_not_awaited()
-        await session.send_message(1, "改回 multi size", refresh_token="test")
-        await session.send_message(1, "這手換成 single size 看看", refresh_token="test")
-        assert session.hand_contexts[1]["hand_id"] == "H25"
-        assert session.hand_contexts[1]["solution_size"] == "single"
-        session.db.save_hand_returning_id.assert_awaited_once()
-        session.db.save_snapshot.assert_awaited_once()
-        session.db.update_snapshot_coaching.assert_awaited_once()
-        session._parse_hand_from_image.assert_awaited_once()
-        session._parse_hand.return_value = hand.copy()
-        session._reparse_if_rules_invalid = AsyncMock(return_value=hand.copy())
-        await session.send_message(1, "25bb LJ open 2 BTN Ah7h call", refresh_token="test")
-        session._parse_hand.assert_awaited_once()
+        await offline_session.send_message(1, "改回 multi size", refresh_token="test")
+        await offline_session.send_message(1, "這手換成 single size 看看", refresh_token="test")
+        assert offline_session.hand_contexts[1]["hand_id"] == "H25"
+        assert offline_session.hand_contexts[1]["solution_size"] == "single"
+        offline_session.db.save_hand_returning_id.assert_awaited_once()
+        offline_session.db.save_snapshot.assert_awaited_once()
+        offline_session.db.update_snapshot_coaching.assert_awaited_once()
+        offline_session._parse_hand_from_image.assert_awaited_once()
+        offline_session._parse_hand.return_value = hand.copy()
+        offline_session._reparse_if_rules_invalid = AsyncMock(return_value=hand.copy())
+        await offline_session.send_message(1, "25bb LJ open 2 BTN Ah7h call", refresh_token="test")
+        offline_session._parse_hand.assert_awaited_once()
 
     asyncio.run(review())
     assert seen == [(mode, hand["preflop_actions"]) for mode in ("single", "multi", "single", "multi")]
@@ -360,26 +343,21 @@ def test_requested_solution_size(request_text, expected):
     ("text", "25bb BTN has 25bb BB has 50bb 用 Multi Size", "multi"),
     ("image", "", "multi"),
 ])
-def test_only_free_text_selects_single_automatically(source, request_text, expected):
-    from src.poker_session import PokerSession
+def test_only_free_text_selects_single_automatically(offline_session, source, request_text, expected):
 
-    session = object.__new__(PokerSession)
-    session._logger = logging.getLogger(__name__)
-    session.hand_contexts = {}
-    session.db = None
-    session._save_usage = session._save_snapshot = session.extract_deviations = AsyncMock()
+    offline_session._save_usage = offline_session._save_snapshot = offline_session.extract_deviations = AsyncMock()
     hand = {"hero_position": "BTN", "hero_hand": "Ah7h", "effective_bb": 25,
             "preflop_actions": "F-F-F-F-F-R2-F-C", "players_at_table": 8,
             "player_stacks": [None, None, None, None, None, 25, None, 50]}
-    session._parse_hand = session._parse_hand_from_image = AsyncMock(return_value=hand)
-    session._reparse_if_rules_invalid = AsyncMock(return_value=hand)
-    session.analyze_parsed_hand = AsyncMock(return_value={"hand": hand})
-    session.coach_parsed_hand = AsyncMock(return_value="分析")
+    offline_session._parse_hand = offline_session._parse_hand_from_image = AsyncMock(return_value=hand)
+    offline_session._reparse_if_rules_invalid = AsyncMock(return_value=hand)
+    offline_session.analyze_parsed_hand = AsyncMock(return_value={"hand": hand})
+    offline_session.coach_parsed_hand = AsyncMock(return_value="分析")
     if source == "text":
-        asyncio.run(session.send_message(1, request_text, refresh_token="test"))
+        asyncio.run(offline_session.send_message(1, request_text, refresh_token="test"))
     else:
-        asyncio.run(session.send_image_message(1, b"image", user_text=request_text, refresh_token="test"))
-    assert session.analyze_parsed_hand.await_args.args[1].get("solution_size", "multi") == expected
+        asyncio.run(offline_session.send_image_message(1, b"image", user_text=request_text, refresh_token="test"))
+    assert offline_session.analyze_parsed_hand.await_args.args[1].get("solution_size", "multi") == expected
 
 
 @pytest.mark.telegram
