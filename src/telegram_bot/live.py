@@ -293,6 +293,23 @@ async def _live_add_menu(bot, send, session, hand_idx: int):
     )
 
 
+def _review_reason(hand: dict) -> str:
+    from html import unescape
+
+    from src.live.report import _failure_help, _ungraded_line
+
+    if not hand.get("ok"):
+        return _failure_help(hand)[0]
+    for decision in hand.get("decisions") or []:
+        reason = decision.get("ungraded_reason")
+        if not reason or decision.get("discarded"):
+            continue
+        if reason == "offrange":
+            return f"{decision['street']} 起，手牌已在該行動線的範圍外。"
+        return unescape(_ungraded_line(decision)).strip()
+    return "這手沒有可開啟的 GTO Wizard 復盤連結。"
+
+
 async def handle_live_button(
     bot, update: Update, context: ContextTypes.DEFAULT_TYPE
 ):
@@ -321,7 +338,7 @@ async def handle_live_button(
         await query.answer()
         return await send_review(bot, update, context, session, send)
 
-    if data.startswith(("lvs:", "lvpg:", "lvadd:", "lvr:")):
+    if data.startswith(("lvs:", "lvpg:", "lvadd:", "lvwhy:", "lvr:")):
         from html import escape as _esc
 
         from src.live.flow import load_session
@@ -334,6 +351,13 @@ async def handle_live_button(
             await query.answer("找不到這個線下 session。" if action == "lvs" else
                                "這個線下 session 已過期，請重跑 /live。")
             return
+        if action == "lvwhy":
+            hands = session["result"]["hands"]
+            index = int(args[0])
+            if not 0 <= index < len(hands):
+                return await query.answer("找不到這手牌。")
+            text = f"H{index + 1} · {_review_reason(hands[index])}"
+            return await query.answer(text[:200], show_alert=True)
         await query.answer()
         if action == "lvs":
             report = _live_page(bot, session_id, session["result"])
