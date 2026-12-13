@@ -93,23 +93,23 @@ def _exact_pot_type(dec: dict) -> str:
     return dec.get("pot_type") or ""
 
 
-def _decision_is_icm(dec: dict) -> bool:
-    parsed = dec.get("parsed_json")
+def decision_requires_exact_scope(dec: dict) -> bool:
+    """Only ordinary ChipEV preflop decisions can use a category shortcut."""
+    parsed = dec.get("_hand") or dec.get("parsed_json")
     if isinstance(parsed, str):
         try:
             parsed = json.loads(parsed)
-        except (TypeError, ValueError):
+        except ValueError:
             parsed = None
+    hand = parsed if isinstance(parsed, dict) else {}
     return (
-        isinstance(parsed, dict) and parsed.get("tournament_type") == "icm"
-    ) or str(dec.get("gametype") or "").startswith("MTTGeneral_ICM")
-
-
-def decision_requires_exact_scope(dec: dict) -> bool:
-    """Whether one representative source URL forces a stack-band identity."""
-    return (dec.get("spot_category") in _EXACT_SOURCE_CATEGORIES
-            or _is_flat_vs_squeeze(dec)
-            or _decision_is_icm(dec))
+        dec.get("spot_category") in _EXACT_SOURCE_CATEGORIES
+        or _is_flat_vs_squeeze(dec)
+        or hand.get("tournament_type") == "icm"
+        or hand.get("game_format") == "cash"
+        or any(str(row.get("gametype")).startswith(("MTTGeneral_ICM", "Cash"))
+               for row in (hand, dec))
+    )
 
 
 def _decision_target(dec, depths, load_hand, *, resolver=None, solution_loader=None):
@@ -124,9 +124,12 @@ def _decision_target(dec, depths, load_hand, *, resolver=None, solution_loader=N
         return url, []
 
     try:
-        from src.training.custom_url import build_custom_spot_url
+        from src.training.custom_url import build_custom_spot_url, trainer_source_hand
 
         hand = load_hand(dec)
+        if hand is None or (hand.get("game_format") == "cash" and not
+                            str(hand.get("gametype") or dec.get("gametype")).startswith("Cash")):
+            return None, []
         idx = int(dec.get("decision_idx") or 0)
         street = dec.get("street") or "preflop"
         options = {"opponent_role": "opener"} if dec.get("spot_category") == "vsRaiseCall" else {}
@@ -135,15 +138,32 @@ def _decision_target(dec, depths, load_hand, *, resolver=None, solution_loader=N
             # Parent templates spanning the two tree families use the deep tree.
             if depths and min(depths) <= 25 < max(depths):
                 hand = {**hand, "effective_bb": max(depths)}
-            nodes, options["depths"] = exact_preflop_nodes(
-                hand, idx, depths, resolver=resolver, solution_loader=solution_loader)
+            resolved = resolver(trainer_source_hand(hand), street, idx)
+            nodes, options["depths"] = _verified_nodes(resolved, depths, solution_loader)
             if not nodes:
                 return None, []
+            options["resolved"] = resolved
         return build_custom_spot_url(hand, street, idx, _exact_pot_type(dec), **options), nodes
     except Exception as exc:
         log.warning("queue Trainer exact URL failed (%s %s[%s]): %s",
                     dec.get("gtow_hand_id"), dec.get("street"), dec.get("decision_idx"), exc)
         return None, []
+
+
+def drill_url_for(dec: dict) -> str | None:
+    """For in-memory Live and review hands, verify exact MTT preflop depths."""
+    from src.training.trainer_url import DEPTH_BAND_DEPTHS
+    from src.gtow.action_resolver import resolve_actions_for_deviation
+    from src.gtow.api import get_spot_solution
+
+    hand = dec.get("_hand")
+    game = (hand or {}).get("gametype") or dec.get("gametype")
+    url, _ = _decision_target(
+        dec, DEPTH_BAND_DEPTHS.get(training_scope_for_decision(dec)), lambda _: hand,
+        resolver=resolve_actions_for_deviation if game == "MTTGeneral" else None,
+        solution_loader=get_spot_solution,
+    )
+    return url
 
 
 def queue_drill_url_for_decision(dec: dict, depths: list[int] | None = None) -> str | None:
@@ -177,14 +197,8 @@ def _user_detail_loader(user_id: int, refresh_token: str | None):
     return load
 
 
-def exact_preflop_nodes(
-    hand: dict, decision_idx: int, depths: list[int] | None,
-    *, resolver, solution_loader,
-) -> tuple[list[tuple[dict, str]], list[int] | None]:
-    """Keep only solver-supported depths for one exact preflop action line."""
-    from src.training.custom_url import trainer_source_hand
-    hand = trainer_source_hand(hand)
-    resolved = resolver(hand, "preflop", decision_idx)
+def _verified_nodes(resolved, depths, solution_loader):
+    """Verify the same action line that will be embedded in the custom URL."""
     multi_depth = resolved.get("gametype") in ("MTTGeneral", "MTTMRonlyGeneral") and bool(depths)
     candidates = list(depths) if multi_depth else [resolved["depth"]]
     nodes = []

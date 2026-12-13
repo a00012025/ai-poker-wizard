@@ -151,3 +151,11 @@ def test_queue_depth_band_survives_grouping_insert_and_report_lookup():
         assert conn.fetchval.await_args.args[1:] == key
         assert conn.execute.await_args.args[19] == item["depth_scope"]
     assert conn.execute.await_args_list[0].args[3] == "LJ vs EP Open (≤25bb)"
+
+
+def test_repeated_hand_counts_each_decision_once():
+    first = _resend_dec_row("live:same", ev=.3)
+    second = dict(first, decision_idx=1, ev_loss_bb=.2)
+    item, = select_queue_items([first, dict(first, ev_loss_bb=.4), second])
+    assert [s["decision_idx"] for s in item["source_hands"]] == [0, 1]
+    assert item["total_ev_loss_bb"] == .5

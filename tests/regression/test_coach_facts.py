@@ -115,7 +115,7 @@ def test_requested_unsolved_node_never_borrows_a_different_solution(street):
 
 def test_h3914_open_limp_preserves_mixed_strategy_without_fake_equity():
     context = h3914_preflop()
-    text = cf.fetch_why_action(cf.Ctx("為什麼 AA 和 KK 不一樣？", context)).render()
+    text = cf.fetch_why_action(cf.Ctx("翻牌前為什麼 AA 和 KK 不一樣？", context)).render()
     assert "Limp 100%" in text and "Limp 56% | 全下 44%" in text
     assert "保護 limp range" in text and "高牌 A 改善" in text
     assert "equity 0%" not in text
@@ -357,7 +357,7 @@ def test_format_ev_magnitude_splits_preflop_and_postflop():
 
 
 @pytest.mark.integration
-def test_rehydrate_once_in_a_single_worker(offline_session, monkeypatch):
+def test_rehydrate_once_in_a_single_worker(offline_session, monkeypatch, offline_credentials):
     """H3515. A restarted bot must restore the hand and use the token off-loop."""
     import threading
     from types import SimpleNamespace
@@ -368,27 +368,20 @@ def test_rehydrate_once_in_a_single_worker(offline_session, monkeypatch):
     context = {**hand, "solutions": [{"ok": True}]}
     snapshot = {"hand": hand, "hand_id": "H3515"}
     session.db = SimpleNamespace(get_last_hand=AsyncMock(return_value=snapshot))
-    calls = []
-
-    def record(stage):
-        calls.append((stage, threading.get_ident()))
+    from src.gtow.api import current_identity
 
     def analyze(parsed):
         assert parsed == hand
-        record("analyze")
+        assert current_identity() == ("access:1:tok", "offline", 1)
+        assert threading.current_thread() is not threading.main_thread()
         return context
 
     monkeypatch.setattr(analyze_hand, "analyze_hand_full", analyze)
-    session._setup_user_token = lambda *a, **kw: record("setup")
-    session._clear_user_token = lambda *a, **kw: record("clear")
     for _ in range(2):
         assert asyncio.run(session._ensure_hand_context(42, user_id=1, refresh_token="tok"))
         assert session.hand_contexts[42] is context
         assert session.last_hand_ids[42] == "H3515"
     session.db.get_last_hand.assert_awaited_once()
-    assert [stage for stage, _ in calls] == ["setup", "analyze", "clear"]
-    threads = {thread for _, thread in calls}
-    assert len(threads) == 1 and threading.get_ident() not in threads
 
 
 @pytest.mark.integration
@@ -400,13 +393,13 @@ def test_hand_like_followup_uses_original_depth(offline_session, button, questio
     """H3815/H3865. Only free text needs parsing and recovery after restart."""
 
     session = offline_session
-    session._save_usage = AsyncMock()
-    async def restore(chat_id, user_id, refresh_token):
-        session.hand_contexts[chat_id] = {"hand": {"effective_bb": 50}}
-        return True
-
+    session.db = SimpleNamespace(get_last_hand=AsyncMock(return_value={"hand": {"effective_bb": 50}}))
     session._parse_hand = AsyncMock(return_value=None)
-    session._ensure_hand_context = AsyncMock(side_effect=restore)
+    async def analyze(chat_id, hand, **kwargs):
+        session.hand_contexts[chat_id] = {"hand": hand}
+        return session.hand_contexts[chat_id]
+
+    session.analyze_parsed_hand = analyze
     session._run_followup_chat = AsyncMock(return_value="grounded")
     if button:
         session.hand_contexts[42] = {"hand": {"effective_bb": 14}}
@@ -415,7 +408,7 @@ def test_hand_like_followup_uses_original_depth(offline_session, button, questio
         42, question, user_id=42, refresh_token="token", force_followup=button,
     )) == "grounded"
     assert session.hand_contexts[42]["hand"]["effective_bb"] == depth
-    assert session._parse_hand.await_count == session._ensure_hand_context.await_count == int(not button)
+    assert session._parse_hand.await_count == session.db.get_last_hand.await_count == int(not button)
     session._run_followup_chat.assert_awaited_once()
 
 

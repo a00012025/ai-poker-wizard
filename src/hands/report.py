@@ -152,7 +152,7 @@ def _compact_negligible_frequency_note(
     return f"（GTO 主要 {gto_top_label} {gto_top_freq * 100:.0f}%，{note}）"
 
 
-def _verdict(spot, solution, hand, position, combo_idx, zero_reach):
+def _verdict(spot, solution, freqs, detail, zero_reach):
     code = spot["taken_code"]
     hero = f"→ Hero {_taken_action_label(code, solution, spot)}"
     if zero_reach:
@@ -160,16 +160,15 @@ def _verdict(spot, solution, hand, position, combo_idx, zero_reach):
 
     # H3459: calling a shove and shoving both end in showdown.
     facing_jam = spot.get("facing_allin") and code == "C"
-    freqs = _compact_frequencies(solution, hand, position, combo_idx) or {}
+    freqs = freqs or {}
     if facing_jam:
         freqs = _collapse_allin_into_call(freqs, solution)
     top = max(freqs, key=freqs.get, default=None)
     label = _action_label(top, solution, compact_street=spot["street"]) if top and top != code else ""
     hint = f" (GTO建議 {label})" if label else ""
     preflop = spot["street"] == "preflop"
-    detail = None if facing_jam else ev_loss_detail(
-        solution, code, hand, position, is_preflop=preflop, combo_idx=combo_idx,
-    )
+    if facing_jam:
+        detail = None
     if detail and not detail["negligible"]:
         return f"{hero} ❌ EV損失 -{format_ev_magnitude(detail)}{hint}"
     if label and detail and freqs[top] >= 0.80:
@@ -233,18 +232,18 @@ def _append_spots(results, compact, analysis, solver_pos, offrange):
                 ranges = format_range_by_action(solution, position)
                 if ranges:
                     results.extend(["", ranges])
-            summary = format_spot_compact(
-                solution, "__RANGE__" if range_only else hero, position, combo_idx=combo,
+            frequencies = _compact_frequencies(
+                solution, "__RANGE__" if range_only else hero, position, combo,
             )
+            summary = format_spot_compact(solution, frequencies)
             if summary or not range_only:
                 compact.append(summary or "GTO: 此手牌 0% 到達此節點")
             if spot.get("taken_code") and not range_only and not analysis.get("single_stack_note"):
-                note = format_ev_comparison(
-                    solution, spot["taken_code"], hero, position, is_preflop=preflop, combo_idx=combo,
-                )
+                loss = ev_loss_detail(solution, spot["taken_code"], hero, position, preflop, combo)
+                note = format_ev_comparison(solution, spot["taken_code"], loss)
                 if note:
                     results.append(note)
-                compact.append(_verdict(spot, solution, hero, position, combo, not summary))
+                compact.append(_verdict(spot, solution, frequencies, loss, not summary))
         if spot["action_desc"]:
             results.extend([spot["action_desc"], ""])
 

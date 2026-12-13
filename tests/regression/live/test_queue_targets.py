@@ -7,7 +7,7 @@ import pytest
 
 from src.gtow import action_resolver as gtow_action_resolver
 from src.gtow import api as gto_api
-from src.live.flow import drill_url_for
+from src.training.queue_solver import drill_url_for
 from src.live.grading import project_multiway_postflop
 from src.training import custom_url as gtow_custom_url
 from src.training import queue_solver
@@ -202,3 +202,9 @@ def test_shared_queue_drill_prefers_newest_valid_source_sizing(monkeypatch):
     monkeypatch.setattr(gtow_custom_url, "build_custom_spot_url",
                         lambda hand, *_, **kw: f"https://trainer/{hand['gtow_hand_id']}")
     assert asyncio.run(queue_solver.queue_drill_url_from_sources(None, [])) == "https://trainer/new-17bb"
+
+
+def test_persisted_cash_without_solver_mode_cannot_rebuild_as_mtt_shortcut():
+    decision = dict(spot_category="RFI", street="preflop", position="BTN", hand_source="live",
+                    parsed_json=json.dumps(dict(game_format="cash", gametype="MTTGeneral")))
+    assert queue_drill_url_for_decision(decision) is None

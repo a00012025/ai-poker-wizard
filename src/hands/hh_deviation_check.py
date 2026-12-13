@@ -8,18 +8,18 @@ arrays, and flags deviations.
 from src.hands.position_constants import POSITION_ORDER_8MAX, POSITION_ORDERS
 from src.gtow.api import (
     get_spot_solution, get_next_actions,
-    find_closest_action, find_closest_nonallin_preflop_action,
+    find_closest_nonallin_preflop_action,
     find_closest_action_postflop, find_closest_nonallin_postflop_action,
-    find_unique_nonallin_raise,
 )
 from src.hands.preflop import continuation_turns
+from src.solver.preflop import preflop_code
 from src.solver.strategy import (
     IN_MIX_FREQ_FLOOR, _best_in_mix, _get_hand_ev, action_values,
     combo_index_for_hand, normalize_hand_name,
 )
 from src.hands.card_display import cards_to_emoji
 from src.solver.tree_policy import (
-    SINGLE_SIZE_GAMETYPE, SolverTree, UnsupportedSolutionSize, resolve_mtt_tree, single_allin_code,
+    SINGLE_SIZE_GAMETYPE, SolverTree, UnsupportedSolutionSize, resolve_mtt_tree,
 )
 
 
@@ -142,30 +142,9 @@ def _normalize_preflop_action(code: str, gametype: str, depth: float,
     try:
         resp = get_next_actions(gametype=gametype, depth=depth,
                                 stacks=stacks, preflop_actions=preflop_so_far)
-        avail = resp["next_actions"]["available_actions"]
-        if not avail:
-            return code
-        # A raise/all-in must resolve to a raise (or all-in) candidate, never
-        # to Complete/limp (C) — even when C's size (1bb) is numerically closer
-        # than the only raise. Restricting candidates mirrors the deep-link
-        # resolver's invariant (H3490); without it a small open snaps to a limp
-        # and the whole hand grades against the wrong (limped-pot) tree (H4).
-        raises = [a for a in avail
-                  if str(a.get("action", {}).get("code", "")).startswith("R")]
-        if code == "AI":
-            allin = next((a["action"]["code"] for a in avail if a["action"].get("allin")), code)
-            return allin
-        if code.startswith("AI"):
-            target = float(code[2:])
-            return single_allin_code(gametype, avail) or find_closest_action(raises or avail, target)
-        if code.startswith("R"):
-            if code == "R":
-                return find_unique_nonallin_raise(avail) or code
-            target = float(code[1:])
-            return find_closest_nonallin_preflop_action(avail, target) or code
+        return preflop_code(code, gametype, resp["next_actions"]["available_actions"])
     except Exception:
-        pass
-    return code
+        return code
 
 
 def _match_allin_from_solution(raw_code: str, normalized_code: str,

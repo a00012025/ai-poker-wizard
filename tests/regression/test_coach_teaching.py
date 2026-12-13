@@ -6,6 +6,7 @@ import pytest
 
 from src.coach import explanations, ranges, responses
 from src.coach import teaching as ct
+from src.coach.audit import audit_draft
 from src.coach.causal_rules import explanation_priorities
 from src.coach.decisions import build_decision_evidence, render_decision_evidence
 from src.solver import strategy as solver_strategy
@@ -27,15 +28,20 @@ from tests.regression.coach_range_fixtures import (
 from tests.regression.harness import FIXTURES_DIR
 
 
+def _verified_fallback(digest):
+    answer = ct.render_fallback(digest)
+    audit = audit_draft(answer, digest)
+    assert audit.ok, audit.violations
+    return answer
+
+
 def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
     """The coach must explain HJ's actual jam, not CO's unrelated range."""
     digest = ct.build_teaching_digest(_live_qdjd_turn_jam_context())
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert all(term in fallback for term in (
         "HJ", "CO", "QdJd", "32%", "26%", "fold", "三條", "堅果同花聽牌", "77、99、A8s、A2s",
     ))
-    audit = ct.audit_draft(fallback, digest)
-    assert audit.ok, f"{audit.violations}: {fallback}"
 
 
 def _digest_with_responses(context):
@@ -64,11 +70,10 @@ def test_h3855_coaching_explains_action_jobs_and_check_tradeoff():
     assert "AJo" in turn["aggression_job"]["indifferent_targets"]
     assert turn["check_story"]["free_card"]
 
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "*Flop*" in fallback
     assert "*Turn*" in fallback
     assert "merged／線性" in fallback
-    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_ignores_numerical_noise_in_better_hand_folds():
@@ -128,12 +133,11 @@ def test_pure_solver_bet_after_check_is_range_context_and_never_justifies_check(
     assert decision["check_story"] is None
     assert not decision["aggression_job"]["is_alternative"]
 
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert all(token in fallback for token in ("Turn", "50%", "QdJd", "JJ", "87s", "value"))
     assert {"JJ", "87s"} <= set(decision["aggression_job"]["value_targets"])
     assert "過牌的理由" not in fallback
     assert "免費保留" not in fallback
-    assert ct.audit_draft(fallback, digest).ok, fallback
 
 
 def test_raise_facing_bet_names_protection_and_indifferent_targets():
@@ -167,10 +171,9 @@ def test_coach_teaching_h3835_covers_decisions_in_action_order():
     assert [row["actual_action"]["code"] for row in decisions] == ["C", "X", "R5", "R7", "RAI"]
     assert [row["ev_loss_bb"] for row in decisions] == [0.0] * 5
     assert len(digest["decisions"]) == 2, "correct hands may offer two teaching candidates"
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     positions = [fallback.index(f"{row['coverage_label']}：") for row in digest["all_decisions"]]
     assert positions == sorted(positions), "fallback should follow the action line"
-    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
@@ -195,13 +198,12 @@ def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
     assert decision["preferred_action"]["code"] == "RAI"
     assert "聽牌" in explanation_priorities(decision)[0]
 
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "同花聽牌" in fallback
     assert "卡順聽牌" in fallback
     assert "未成牌" in fallback
     assert "all-in" in fallback
     assert "Flop：check 正確" in fallback
-    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_h3840_explains_showdown_value_against_draws():
@@ -215,12 +217,11 @@ def test_coach_teaching_h3840_explains_showdown_value_against_draws():
     assert "兩頭順子聽牌" in showdown["draw_labels"]
     assert "攤牌價值" in explanation_priorities(decision)[0]
 
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "仍領先" in fallback
     assert "未成牌" in fallback
     assert "順" in fallback
     assert "不需要領先整個下注 range" in fallback
-    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
@@ -237,14 +238,13 @@ def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
     assert turn.get("off_tree"), "Turn must be represented as off-tree"
     assert "無法判定對錯" in turn["coverage_verdict"]
 
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "Turn" in fallback
     assert "off-tree" in fallback
     assert "無法判定對錯" in fallback
-    assert ct.audit_draft(fallback, digest).ok
 
     freeform_misgrade = "轉牌 all-in 正確，整手打得很好；river 的混合策略也可以接受。"
-    misgrade_audit = ct.audit_draft(freeform_misgrade, digest)
+    misgrade_audit = audit_draft(freeform_misgrade, digest)
     assert "off-tree decision graded turn" in misgrade_audit.violations
 
 
@@ -261,7 +261,7 @@ def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
     assert "強牌結構" in explanation_priorities(decision)[0]
     assert decision["size_structure"] is not None, "larger size is more polarized"
 
-    assert not ct.audit_draft("QdJs blocks JT nuts。", digest).ok
+    assert not audit_draft("QdJs blocks JT nuts。", digest).ok
     answer = ct.render_fallback(digest)
     assert "River bet 58% pot 正確" in answer and "同花" in answer
     assert not any(term in answer for term in ("*核心判斷*", "*你要記得*", "percentile", "removal", "JT"))
@@ -274,7 +274,7 @@ def test_low_spr_pair_selects_equity_denial_without_preflop_replay(monkeypatch):
     def unavailable(*args):
         pytest.fail("Unexpected replay")
 
-    monkeypatch.setattr("src.gtow.action_resolver._replay_preflop_actors", unavailable)
+    monkeypatch.setattr("src.hands.preflop.replay_actors", unavailable)
     digest = ct.build_teaching_digest(_low_spr_88_context())
     decision = digest["decisions"][0]
     assert decision["hero_role"]["made_hand"] == "third_pair"
@@ -283,7 +283,7 @@ def test_low_spr_pair_selects_equity_denial_without_preflop_replay(monkeypatch):
     assert decision["equity_denial"] is not None
     assert decision["node_context"]["effective_spr"] < 0.4
     assert "equity denial" in explanation_priorities(decision)[0]
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "低 SPR" in fallback and "半詐唬" not in fallback
     assert decision["node_context"]["hero_relative_position"] == "IP"
 
@@ -365,10 +365,9 @@ def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_cla
     assert "size allocation" in explanation_priorities(decision)[0]
     assert decision["size_structure"] is None
 
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "同類手牌的尺寸分配" in fallback
     assert "更極化" not in fallback
-    assert ct.audit_draft(fallback, digest).ok
 
 
 def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
@@ -381,10 +380,8 @@ def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
     action = decision["actual_action"]
     assert action["actual_pot_ratio"] == pytest.approx(0.38)
     assert round(action["pot_ratio"] * 100) == 58
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert fallback.index("38%") < fallback.index("58%")
-    audit = ct.audit_draft(fallback, digest)
-    assert audit.ok, str(audit.violations)
 
 
 def test_coach_teaching_keeps_low_reach_node_with_caveat():
@@ -397,7 +394,7 @@ def test_coach_teaching_keeps_low_reach_node_with_caveat():
     assert digest["decisions"][0]["confidence"] == "medium"
     assert "少量到達" in digest["decisions"][0]["scope"]
 
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "少量到達" in fallback
     assert "River 是前街低頻線" not in fallback
 
@@ -417,8 +414,8 @@ def test_coach_teaching_ignores_zero_frequency_ev_noise():
 def test_coach_teaching_audit_ignores_followup_questions_not_claims():
     """Suggested questions may name hypotheticals; they are not coach claims."""
     hypothetical = "若 Hero 改拿 A♥️8♥️，下注 75% pot 的策略會如何？"
-    assert not ct.audit_draft(hypothetical, {}).ok
-    assert ct.audit_draft("已核對。\n• " + hypothetical, {}).ok
+    assert not audit_draft(hypothetical, {}).ok
+    assert audit_draft("已核對。\n• " + hypothetical, {}).ok
 
 
 def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
@@ -430,11 +427,10 @@ def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
     assert decision["ev_loss_bb"] == 0.0
     assert decision["actual_action"]["frequency"] == 0.42
     assert decision["preferred_action"]["frequency"] == 0.56
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "沒有實質 EV 損失" in fallback
-    assert ct.audit_draft(fallback, digest).ok
     answer = "Flop fold 是小錯誤；這個 combo 應該改用 all-in。"
-    assert "verdict mismatch flop:in-mix-called-error" in ct.audit_draft(answer, digest).violations
+    assert "verdict mismatch flop:in-mix-called-error" in audit_draft(answer, digest).violations
 
 
 @pytest.mark.integration
@@ -457,14 +453,14 @@ def test_coach_teaching_low_ev_offmix_action_stays_offmix():
     digest = ct.build_teaching_digest(_low_spr_88_context(
         taken="C", strategy=[(0.0, -3.0), (0.0, 7.99), (1.0, 8.0)],
     ))
-    fallback = ct.render_fallback(digest)
+    fallback = _verified_fallback(digest)
     assert "不在可採信的 solver mix" in fallback
     unrelated_fold = fallback.replace(
         "\n\n",
         "\n\n這手第二對不該 fold。",
         1,
     )
-    assert "verdict mismatch flop:in-mix-called-error" not in ct.audit_draft(unrelated_fold, digest).violations
+    assert "verdict mismatch flop:in-mix-called-error" not in audit_draft(unrelated_fold, digest).violations
 
 
 def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
@@ -477,7 +473,7 @@ def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
     assert answer.count("*Turn*") == 1
     assert "0.32bb" in answer
     assert "fourth_pair" not in answer
-    assert ct.audit_draft(answer, digest).ok, answer
+    assert audit_draft(answer, digest).ok, answer
 
 
 def test_coach_teaching_single_focus_core_verdict_binds_without_street_word():
@@ -485,15 +481,15 @@ def test_coach_teaching_single_focus_core_verdict_binds_without_street_word():
     digest = {"all_decisions": [{"street": "flop", "actual_action": {"code": "F"},
                                   "range_plan": {"facing_bet": True}, "ev_loss_pot": .04}]}
     answer = "這裡 fold 沒有實質 EV 損失；低 SPR 下仍可繼續。"
-    assert "verdict mismatch flop:loss-called-correct" in ct.audit_draft(answer, digest).violations
+    assert "verdict mismatch flop:loss-called-correct" in audit_draft(answer, digest).violations
 
 
 def test_mcp_evidence_accepts_combos_outside_digest_examples():
     digest = {}
     answer = "AcKs 的下注頻率為 38%。"
-    assert ct.audit_draft(answer, digest, [answer]).ok
-    assert not ct.audit_draft(answer, digest, ["38%"]).ok
-    assert not ct.audit_draft(answer, digest, ["AcKs"]).ok
+    assert audit_draft(answer, digest, [answer]).ok
+    assert not audit_draft(answer, digest, ["38%"]).ok
+    assert not audit_draft(answer, digest, ["AcKs"]).ok
 
 
 def test_fallback_does_not_explain_value_check_with_unverified_blockers():

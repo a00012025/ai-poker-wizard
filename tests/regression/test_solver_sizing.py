@@ -63,41 +63,39 @@ def test_find_closest_action_by_explicit_pot_fraction():
     assert find_closest_action_by_pot_fraction(available, .50) == "R4.8"
 
 
-@pytest.mark.parametrize("raises,expected", [([], None), ([10], "R10"), ([10, 12], None)])
-def test_bare_raise_requires_one_non_shove_size(raises, expected):
-    from src.gtow.api import find_unique_nonallin_raise
+@pytest.mark.parametrize("raw,menu,expected", [
+    ("R2", [("C", 1), ("R3.5", 3.5)], "R3.5"),  # H4: never snap an open to complete.
+    ("R15", [("C", 6.9), ("RAI", 40)], "R15"),
+    ("R", [("RAI", 100)], "R"),
+    ("R", [("C", 2), ("R10", 10), ("RAI", 100)], "R10"),
+    ("R", [("R10", 10), ("R12", 12)], "R"),
+    ("AI2", [("C", 2), ("F", 0)], "AI2"),
+    ("AI2", [("X", 0)], "AI2"),
+])
+def test_preflop_wager_preserves_action_family(raw, menu, expected):
+    from src.solver.preflop import preflop_code
 
-    grid = _options(("C", 2, None), ("RAI", 100, None), *[(f"R{x}", x, None) for x in raises])
-    assert find_unique_nonallin_raise(grid) == expected
+    options = _options(*[(code, size, None) for code, size in menu])
+    assert preflop_code(raw, "MTTGeneral", options) == expected
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("prefix,raw,depth,raises,expected", [
-    ("F-F-F-F-F-F", "R2", 40.125, [3.5], "R3.5"),  # H4. Complete is closer, but never a raise.
-    ("F-F-F-F-R2.3-R6.9-F-F", "R15", 40.125, [], "R15"),
-    ("F-F-F-F-R2-C", "R", 100.125, [10], "R10"),
-    ("F-F-F-F-R2-C", "R", 100.125, [10, 12], "R"),
-])
-def test_replay_and_grading_agree_on_nonallin_raises(monkeypatch, prefix, raw, depth, raises, expected):
+def test_bare_raise_uses_the_same_menu_for_grading_and_study(monkeypatch):
     from src.gtow import action_resolver
     from src.hands import hh_deviation_check as hh
-    from src.solver import analyze_hand as ah
+    from src.solver import analyze_hand as analysis
 
-    def next_actions(**params):
-        if params["preflop_actions"] != prefix:
-            code = prefix.split("-")[params["preflop_actions"].count("-") + 1]
-            return {"next_actions": {"available_actions": _options((code, code[1:], None))}}
-        grid = _options(("C", {"R2": 1, "R15": 6.9, "R": 2}[raw], None), ("RAI", int(depth), None),
-                        *[(f"R{x}", x, None) for x in raises])
-        return {"next_actions": {"available_actions": grid}}
+    def lookup(**params):
+        menu = _options(("R2", 2, None)) if params["preflop_actions"] == "F-F-F-F" else _options(
+            ("C", 2, None), ("R10", 10, None), ("RAI", 100, None))
+        return {"next_actions": {"available_actions": menu}}
 
-    for module in (ah, hh, action_resolver):
-        monkeypatch.setattr(module, "get_next_actions", next_actions)
-    line = f"{prefix}-{raw}"
-    assert ah._normalize_preflop_actions(line, "MTTGeneral", depth) == f"{prefix}-{expected}"
-    assert hh._normalize_preflop_action(raw, "MTTGeneral", depth, prefix) == expected
-    if raw == "R":  # Study links resolve bare raises but may snap an explicit size to a shove.
-        assert action_resolver._resolve_preflop_codes("MTTGeneral", depth, line) == f"{prefix}-{expected}"
+    for module in (analysis, hh, action_resolver):
+        monkeypatch.setattr(module, "get_next_actions", lookup)
+    prefix = "F-F-F-F-R2-C"
+    assert analysis._normalize_preflop_actions(prefix + "-R", "MTTGeneral", 100.125) == prefix + "-R10"
+    assert hh._normalize_preflop_action("R", "MTTGeneral", 100.125, prefix) == "R10"
+    assert action_resolver._resolve_preflop_codes("MTTGeneral", 100.125, prefix + "-R") == prefix + "-R10"
 
 
 @pytest.mark.parametrize("action,size,pot_fraction,expected", [
@@ -127,7 +125,6 @@ def grading_solver(monkeypatch):
         next_actions = Mock(return_value={"next_actions": {"available_actions": available}})
         monkeypatch.setattr(hdc, "get_spot_solution", solution)
         monkeypatch.setattr(hdc, "get_next_actions", next_actions)
-        monkeypatch.setattr(hdc, "_normalize_preflop_action", lambda code, *args, **kwargs: code)
         return solution, next_actions, hdc.check_hand(hand, emit_ungraded=True)
 
     return grade
@@ -166,7 +163,7 @@ def test_hh_check_hand_reuses_hero_bet_resolution_when_advancing(grading_solver)
     _, next_actions, _ = grading_solver(available, _hand(
         "BB", 30, "F-F-F-F-F-R2-F-C", street("Kc7d2h", ("BB", "R2", 2), ("BTN", "F")), hero_hand="AJo",
     ))
-    next_actions.assert_called_once()
+    assert sum(bool(c.kwargs.get("board")) for c in next_actions.call_args_list) == 1
 
 
 @pytest.mark.integration

@@ -197,6 +197,7 @@ def test_custom_preflop_url_only_includes_verified_depths(resolved, icm):
         [decision], depths=[10, 12, 14, 17, 20], hand_loader=Mock(return_value={}),
         solution_loader=solution)
     assert calls == (["25.125"] if icm else [10.125, 12.125, 14.125, 17.125, 20.125])
+    assert action_resolver.resolve_actions_for_deviation.call_count == 1
     params = parse_qs(urlparse(url).query)
     assert params["depth_list"] == [",".join(map(str, available))]
     assert {*available.values(), "72o"}.issubset(params["fh_groups"][0].split(","))

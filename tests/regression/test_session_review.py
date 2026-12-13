@@ -415,7 +415,7 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_
     description = coach.kwargs["hand_description"]
     assert "6人" in description
     assert ("A♠️K♠️" not in description) if range_only else ("Hero CO A♠️K♠️" in description)
-    assert coach.kwargs["user_id"] == 20 and coach.kwargs["refresh_token"] == "refresh"
+    assert coach.kwargs["user_id"] == 20 and "refresh_token" not in coach.kwargs
     assert bot._build_followup_markup.call_args.kwargs == {"include_drill": True}
     assert any("coach reply" in call.args[0] for call in update.message.reply_text.await_args_list)
     bot._send_pending_range_images.assert_awaited_once()
@@ -423,25 +423,14 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_
 
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_image_message_uses_public_parsed_hand_boundaries():
-    from src.poker_session import PokerSession
-
-    manager = object.__new__(PokerSession)
-    manager._logger = logging.getLogger("test")
-    manager.db = None
-    manager.image_parse_model = "image-model"
-    manager.last_hand_ids, manager.hand_contexts = {}, {}
-    hand = {
-        "gametype": "MTTGeneral", "effective_bb": 30,
-        "hero_position": "BTN", "hero_hand": "AhKh",
-        "preflop_actions": "F-F-R2", "streets": [],
-    }
+def test_image_message_uses_public_parsed_hand_boundaries(offline_session):
+    manager = offline_session
+    hand = dict(parsed_hand("BTN", 30, "F-F-R2"), hero_hand="AhKh")
     manager._parse_hand_from_image = AsyncMock(return_value=dict(hand))
     manager.analyze_parsed_hand = AsyncMock(return_value={
         "text": "solver facts", "text_compact": "compact facts", "validation": {},
     })
     manager.coach_parsed_hand = AsyncMock(return_value="coach text")
-    manager._save_snapshot = manager._update_snapshot_coaching = AsyncMock()
     manager.extract_deviations = AsyncMock()
     send_gto, status = AsyncMock(), AsyncMock()
 
@@ -457,7 +446,7 @@ def test_image_message_uses_public_parsed_hand_boundaries():
     coach = manager.coach_parsed_hand.await_args
     assert coach.args[0] == 10 and coach.args[1]["text"] == "solver facts"
     assert "Hero BTN A♥️K♥️" in coach.kwargs["hand_description"]
-    assert coach.kwargs["user_id"] == 20 and coach.kwargs["refresh_token"] == "refresh"
+    assert coach.kwargs["user_id"] == 20 and "refresh_token" not in coach.kwargs
 
 
 @pytest.mark.chat_contract
@@ -489,21 +478,13 @@ def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch, bot):
 ])
 @pytest.mark.integration
 def test_text_and_image_pass_selected_solver_tree_to_coach(
-    monkeypatch, source, hero, line, expected,
+    monkeypatch, source, hero, line, expected, offline_session,
 ):
     from src.solver import analyze_hand
     from src.gtow import api as gto_api
-    from src.poker_session import PokerSession
 
-    manager = PokerSession.__new__(PokerSession)
-    manager._logger = logging.getLogger("test")
-    manager.db = None
-    manager.parse_model = manager.image_parse_model = "test"
-    manager.hand_contexts = {}
-    manager.pending_images = {}
-    manager._setup_user_token = lambda *_: None
-    manager._save_snapshot = manager._update_snapshot_coaching = AsyncMock()
-    manager.extract_deviations = manager._save_usage = AsyncMock()
+    manager = offline_session
+    manager.extract_deviations = AsyncMock()
     manager.coach_parsed_hand = AsyncMock(return_value="coach")
     is_range = source == "text"
     hand = dict(parsed_hand(hero, 14, line), hero_hand="AA" if is_range else "AsKh",

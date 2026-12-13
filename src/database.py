@@ -542,6 +542,7 @@ class Database:
         gto_text: str,
         gto_compact: str | None = None,
         classifier_conf: float | None = None,
+        coaching_text: str | None = None,
     ):
         """Save analysis snapshot. Upsert by hand_id (idempotent)."""
         async with self.pool.acquire() as conn:
@@ -549,11 +550,12 @@ class Database:
                 """
                 INSERT INTO analysis_snapshots
                     (hand_id, chat_id, source_type, user_input, image_data,
-                     parsed_json, gto_text, gto_compact, classifier_conf)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                     parsed_json, gto_text, gto_compact, classifier_conf, coaching_text)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                 ON CONFLICT (hand_id) DO UPDATE SET
                     parsed_json = $6, gto_text = $7, gto_compact = $8,
-                    classifier_conf = COALESCE($9, analysis_snapshots.classifier_conf)
+                    classifier_conf = COALESCE($9, analysis_snapshots.classifier_conf),
+                    coaching_text = COALESCE($10, analysis_snapshots.coaching_text)
                 """,
                 hand_id,
                 chat_id,
@@ -564,6 +566,7 @@ class Database:
                 gto_text,
                 gto_compact,
                 classifier_conf,
+                coaching_text,
             )
 
     async def log_classifier_disagreement(
@@ -593,15 +596,6 @@ class Database:
                 json.dumps(vision_hand, ensure_ascii=False),
                 float(ocr_conf),
                 json.dumps(diff, ensure_ascii=False),
-            )
-
-    async def update_snapshot_coaching(self, hand_id: str, coaching_text: str):
-        """Update coaching text for an existing snapshot."""
-        async with self.pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE analysis_snapshots SET coaching_text = $1 WHERE hand_id = $2",
-                coaching_text,
-                hand_id,
             )
 
     async def save_tool_call(

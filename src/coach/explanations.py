@@ -242,7 +242,7 @@ def mix_strategy_story(actions: list[dict], actual: dict | None,
     """Explain an equilibrium mix without turning frequency into correctness."""
     if (
         not actual
-        or actual.get("frequency", 0.0) < 0.01
+        or actual.get("frequency", 0.0) < strategy.IN_MIX_FREQ_FLOOR
         or actual.get("code") == preferred.get("code")
         or ev_loss > 1e-9
     ):

@@ -29,7 +29,7 @@ TPE = ZoneInfo("Asia/Taipei")
 LIVE_FOCUS_MIN_TOTAL_BB = 0.10
 
 _SOURCED_DECISIONS = """(SELECT d.* FROM ledger_decisions d
-    JOIN ledger_hands h USING (gtow_hand_id, source)) AS decisions"""
+    JOIN ledger_hands h USING (gtow_hand_id, source))"""
 
 TRAINING_READINESS_SQL = f"""
 SELECT count(*) FILTER (
@@ -38,7 +38,7 @@ SELECT count(*) FILTER (
          WHERE NOT excluded AND NOT discarded AND spot_leaf IS NOT NULL
            AND confidence >= 0.8 AND spot_parent IS NOT NULL
            AND played_depth_bb IS NOT NULL) ready
-FROM {_SOURCED_DECISIONS} WHERE source='online'
+FROM {_SOURCED_DECISIONS} AS decisions WHERE source='online'
 """
 
 
@@ -58,7 +58,7 @@ async def ensure_training_ready(conn) -> None:
 
 # ── pure assembly ──────────────────────────────────────────────────────────
 def compute_training_plan(window_label, weekly_series, spots, top_hands,
-                          readback, honesty, focus_k=2, focus_exclude=None) -> dict:
+                          readback, honesty, focus_k=2, focus_exclude=None, *, live=()) -> dict:
     """Assemble the weekly plan.
 
     ``focus_exclude`` holds diagnosis keys under focus cooldown (see
@@ -83,12 +83,8 @@ def compute_training_plan(window_label, weekly_series, spots, top_hands,
              if current and previous else 0.0)
     change = (f"本週觀察值較上週少 {abs(delta):.2f}" if delta < 0 else
               (f"本週觀察值較上週多 {delta:.2f}" if delta > 0 else "與上週相同"))
-    blocked = set(focus_exclude or ())
-    focus_pool = [it for it in spots
-                  if (it["row"].get("diagnosis_key")
-                      or it["row"].get("spot_leaf")) not in blocked]
     focus = []
-    for it in focus_pool[:focus_k]:
+    for it in weekly_focus_candidates(spots, live, focus_k, focus_exclude):
         r = it["row"]
         focus.append({
             "spot_leaf": r["spot_leaf"], "spot_category": r["spot_category"],
@@ -120,26 +116,6 @@ def compute_training_plan(window_label, weekly_series, spots, top_hands,
     }
 
 
-def prev_focus_readback(prev_focus, current_by_leaf):
-    """Given last cycle's focus spot_leafs and their POST-PRESCRIPTION window
-    stats ({leaf: {n, per100}}), build the readback rows. Never fed cumulative
-    averages: adding one week of play to months of history dilutes any change
-    to invisibility, which would blind the §2.2 attribution loop."""
-    if not prev_focus:
-        return None
-    out = []
-    for f in prev_focus:
-        leaf = f.get("spot_leaf")
-        cur = (current_by_leaf or {}).get(leaf)
-        has_data = bool(cur and cur.get("n"))
-        out.append({"spot_leaf": leaf, "label": f.get("desc") or f.get("label") or leaf,
-                    "prescribed_per100": f.get("per100"),
-                    "current_per100": cur["per100"] if has_data else None,
-                    "n": cur["n"] if cur else 0,
-                    "note": "列入練習後的實戰讀數"})
-    return out
-
-
 # ── async fetch + build + CLI ──────────────────────────────────────────────
 # All stats queries are source='online' only (§5.2 source isolation): live
 # hands are selectively recorded — their averages are biased by design and
@@ -148,33 +124,26 @@ WEEKLY_SQL = f"""
 SELECT to_char((played_at AT TIME ZONE 'Asia/Taipei'), 'IYYY-"W"IW') week,
        count(*) n, count(DISTINCT gtow_hand_id) hands,
        avg(ev_loss_bb)*100 per100, sum(ev_loss_bb) total_bb
-FROM {_SOURCED_DECISIONS}
+FROM {_SOURCED_DECISIONS} AS decisions
 WHERE NOT excluded AND NOT discarded AND spot_leaf IS NOT NULL AND source='online'
   AND confidence >= 0.8
 GROUP BY 1 ORDER BY 1
 """
+
+
 def top_hands_sql(since=None) -> str:
-    win = " AND played_at >= $1" if since else ""
+    win = " AND h.played_at >= $1" if since else ""
     return f"""
 SELECT h.gtow_hand_id, h.played_at, h.hero_hand, h.position, h.boards,
        sum(d.ev_loss_bb) total_ev_loss_bb
 FROM ledger_hands h JOIN ledger_decisions d ON d.gtow_hand_id=h.gtow_hand_id
 WHERE h.source='online' AND d.source='online' AND NOT d.excluded AND NOT d.discarded
-  AND d.confidence >= 0.8{win.replace('played_at', 'h.played_at')}
+  AND d.confidence >= 0.8{win}
 GROUP BY h.gtow_hand_id, h.played_at, h.hero_hand, h.position, h.boards
 HAVING sum(d.ev_loss_bb) > 0
 ORDER BY sum(d.ev_loss_bb) DESC LIMIT 3
 """
 
-
-# post-prescription window stats for last cycle's focus leaf (§2.2 readback)
-READBACK_WINDOW_SQL = f"""
-SELECT count(*) n, avg(ev_loss_bb)*100 per100
-FROM {_SOURCED_DECISIONS}
-WHERE spot_leaf=$1 AND NOT excluded AND NOT discarded AND source=$3
-  AND confidence >= 0.8 AND played_at >= $2
-"""
-READBACK_WINDOW_SQL_PARENT = READBACK_WINDOW_SQL.replace("spot_leaf=$1", "spot_parent=$1")
 
 # Prescribed-but-uncleared items are never DELETED (§14.2: silently dropping an
 # unpracticed prescription degrades the coaching signal) — they stay in /queue
@@ -197,7 +166,7 @@ async def _honesty(conn) -> dict:
     row = await conn.fetchrow(f"""
         WITH decisions AS (
           SELECT *, NOT excluded AND NOT discarded AS graded
-          FROM {_SOURCED_DECISIONS} WHERE source='online'
+          FROM {_SOURCED_DECISIONS} AS decisions WHERE source='online'
         )
         SELECT count(*) total,
                count(*) FILTER (WHERE excluded) excluded_n,
@@ -218,7 +187,7 @@ WITH requests AS (
         AS q(leaf, track, review_id, slot)
 )
 SELECT q.slot, decisions.gtow_hand_id hand_id, decisions.street, decisions.decision_idx, decisions.ev_loss_bb
-FROM requests q JOIN {_SOURCED_DECISIONS}
+FROM requests q JOIN {_SOURCED_DECISIONS} AS decisions
     ON decisions.spot_leaf=q.leaf AND decisions.source=q.track
 WHERE decisions.played_at >= $4 AND decisions.ev_loss_bb >= 0.10
   AND NOT decisions.excluded AND NOT decisions.discarded AND decisions.confidence >= 0.8
@@ -259,7 +228,7 @@ async def _weekly_evidence(conn, rows, since):
     return current
 
 
-async def fetch_drill_queue(conn, exclude_ids=None, since=None) -> dict:
+async def fetch_drill_queue(conn, since=None) -> dict:
     """This week's practice slate: ``{"picked": [...], "backlog_total": int}``.
 
     Freshness and the reserved online/live seats are decided by
@@ -268,8 +237,6 @@ async def fetch_drill_queue(conn, exclude_ids=None, since=None) -> dict:
     """
     from src.training.plan_scheduler import annotate_rows, select_weekly_slate
     rows = [dict(r) for r in await conn.fetch(QUEUE_SQL)]
-    excluded = {int(i) for i in (exclude_ids or [])}
-    rows = [row for row in rows if int(row["id"]) not in excluded]
     from src.ledger.spot_naming import compact_spot_name
     for row in rows:
         if row.get("kind") == "drill":
@@ -280,40 +247,46 @@ async def fetch_drill_queue(conn, exclude_ids=None, since=None) -> dict:
     return select_weekly_slate(rows)
 
 
-async def bind_focus_queue_items(conn, focus: list[dict]) -> list[int]:
+async def bind_focus_queue_items(conn, focus: list[dict]) -> None:
     """Bind focuses already admitted by the queue's scan/promotion gates."""
     from src.ledger.spot_naming import drill_depth_scope
 
-    ids = []
-    for prescription in focus:
-        if not prescription.get("spot_leaf"):
-            continue
-        row = await conn.fetchrow(
-            "SELECT id FROM drill_queue WHERE spot_leaf=$1 AND depth_scope=$2 "
-            "AND kind='drill' "
-            "AND status IN ('pending','prescribed') "
-            "ORDER BY (status='pending') DESC, last_added DESC LIMIT 1",
-            prescription["spot_leaf"], drill_depth_scope(prescription))
-        if row:
-            queue_id = int(row["id"])
-            prescription["queue_id"] = queue_id
-            ids.append(queue_id)
-    return ids
+    if not focus:
+        return
+    rows = await conn.fetch("""
+        SELECT DISTINCT ON (q.slot) q.slot, d.id
+        FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS q(leaf, scope, slot)
+        JOIN drill_queue d ON d.spot_leaf=q.leaf AND d.depth_scope=q.scope
+        WHERE d.kind='drill' AND d.status IN ('pending','prescribed')
+        ORDER BY q.slot, (d.status='pending') DESC, d.last_added DESC, d.id
+    """, [f.get("spot_leaf") or None for f in focus], [drill_depth_scope(f) for f in focus])
+    for row in rows:
+        focus[row["slot"] - 1]["queue_id"] = int(row["id"])
 
 
-async def fetch_readback(conn, prev_focus, prev_at) -> dict:
-    """{leaf: {n, per100}} over the post-prescription window (played_at >= prev_at)."""
-    out = {}
-    for f in prev_focus or []:
-        key = f.get("diagnosis_key") or f.get("spot_leaf")
-        if not key:
-            continue
-        sql = (READBACK_WINDOW_SQL_PARENT
-               if f.get("diagnosis_level") == "parent" else READBACK_WINDOW_SQL)
-        r = await conn.fetchrow(sql, key, prev_at, f.get("source", "online"))
-        out[f.get("spot_leaf") or key] = {"n": r["n"] or 0,
-                     "per100": float(r["per100"]) if r["per100"] is not None else None}
-    return out
+async def fetch_readback(conn, prev_focus, prev_at) -> list[dict] | None:
+    """Keep prescriptions distinct even when live and online share a representative leaf."""
+    if not prev_focus or not prev_at:
+        return None
+    rows = await conn.fetch(f"""
+        SELECT q.slot, count(d.gtow_hand_id) n, avg(d.ev_loss_bb)*100 per100
+        FROM unnest($1::text[], $2::boolean[], $3::text[]) WITH ORDINALITY
+             AS q(key, parent, source, slot)
+        LEFT JOIN {_SOURCED_DECISIONS} AS d
+          ON d.source=q.source AND d.played_at >= $4
+         AND NOT d.excluded AND NOT d.discarded AND d.confidence >= 0.8
+         AND CASE WHEN q.parent THEN d.spot_parent ELSE d.spot_leaf END=q.key
+        GROUP BY q.slot ORDER BY q.slot
+    """, [f.get("diagnosis_key") or f.get("spot_leaf") for f in prev_focus],
+        [f.get("diagnosis_level") == "parent" for f in prev_focus],
+        [f.get("source", "online") for f in prev_focus], prev_at)
+    return [{
+        "spot_leaf": f.get("spot_leaf"),
+        "label": f.get("desc") or f.get("label") or f.get("spot_leaf"),
+        "prescribed_per100": f.get("per100"), "n": row["n"],
+        "current_per100": float(row["per100"]) if row["per100"] is not None else None,
+        "note": "列入練習後的實戰讀數",
+    } for f, row in zip(prev_focus, rows, strict=True)]
 
 
 async def focus_history(conn) -> list[dict]:
@@ -342,84 +315,50 @@ async def focus_history(conn) -> list[dict]:
     return out
 
 
-def weekly_focus_candidates(online: list[dict], live: list[dict],
-                            focus_k: int = 2) -> list[dict]:
-    """Reserve one headline seat for selective live evidence.
-
-    Sources remain statistically isolated: this composes already-ranked lists
-    and never creates a mixed live/online average.  A live candidate gets the
-    first seat because scarce live evidence deserves explicit coaching
-    attention; online fills every unused seat.
-    """
-    picked = []
-    seen = set()
-    material_live = [item for item in live
-                     if float(item["row"].get("total_ev") or 0.0)
-                     >= LIVE_FOCUS_MIN_TOTAL_BB]
-    if material_live:
-        item = dict(material_live[0], source="live")
-        picked.append(item)
-        seen.add(item["row"].get("diagnosis_key") or item["row"].get("spot_leaf"))
+def weekly_focus_candidates(online, live, focus_k=2, focus_exclude=None) -> list[dict]:
+    """Reserve one seat for material live loss. Cooldown applies only to online data."""
+    picked = {}
+    for item in live:
+        row = item["row"]
+        if float(row.get("total_ev") or 0.0) >= LIVE_FOCUS_MIN_TOTAL_BB:
+            picked[row.get("diagnosis_key") or row.get("spot_leaf")] = dict(item, source="live")
+            break
     for item in online:
         if len(picked) >= focus_k:
             break
-        key = item["row"].get("diagnosis_key") or item["row"].get("spot_leaf")
-        if key in seen:
-            continue
-        picked.append(dict(item, source="online"))
-        seen.add(key)
-    return picked[:focus_k]
+        row = item["row"]
+        key = row.get("diagnosis_key") or row.get("spot_leaf")
+        if key not in picked and key not in (focus_exclude or ()):
+            picked[key] = dict(item, source="online")
+    return list(picked.values())[:focus_k]
 
 
-async def build(conn, window_label, prev_focus, min_n=50, top=8,
-                since=None, prev_at=None, provision_focus=False,
-                focus_exclude=None, solution_loader=None,
-                next_actions_loader=None, exact_loader=None):
-    range_loaders = {key: value for key, value in {
-        "solution_loader": solution_loader,
-        "next_actions_loader": next_actions_loader,
-        "exact_loader": exact_loader}.items() if value is not None}
+async def build(conn, window_label, prev_focus, min_n=50, *, since=None,
+                prev_at=None, provision_focus=False):
+    from src.training.plan_scheduler import focus_exclusions
+
     weekly = [dict(r) for r in await conn.fetch(WEEKLY_SQL)]
-    online_spots = await lb.hierarchical_leaderboard(
-        conn, min_n=max(25, min_n // 2), top=top, since=since,
-        source="online", **range_loaders)
-    # Live capture is sparse and some older imported decisions predate the
-    # parent-family backfill. Rank exact action lines so every graded hand from
-    # this week remains eligible; the material-loss floor below keeps tiny
-    # solver noise from taking the reserved live focus seat.
-    live_spots = await lb.leaderboard(
-        conn, min_n=1, top=top, since=since, source="live", **range_loaders)
-    blocked = set(focus_exclude or ())
-    eligible_online = [it for it in online_spots
-                       if (it["row"].get("diagnosis_key")
-                           or it["row"].get("spot_leaf")) not in blocked]
-    spots = weekly_focus_candidates(eligible_online, live_spots)
+    # Rank and apply the cooldown against the same global mean.
+    avg = await conn.fetchval(lb.global_avg_sql(since), *([since] if since else []))
+    global_avg = float(avg or 0)
+    excluded = await focus_exclusions(conn, await focus_history(conn), global_per100=global_avg * 100)
+    online = await lb.leaderboard(
+        conn, min_n=max(25, min_n // 2), top=8, since=since, family_mean=global_avg)
+    live = await lb.leaderboard(conn, min_n=1, top=8, since=since, source="live")
     top_hands = [dict(r) for r in await conn.fetch(
         top_hands_sql(since), *([since] if since else []))]
     honesty = await _honesty(conn)
-    readback = None
-    if prev_focus and prev_at:
-        readback = prev_focus_readback(prev_focus, await fetch_readback(conn, prev_focus, prev_at))
-    data = compute_training_plan(window_label, weekly, spots, top_hands,
-                                 readback, honesty)
-    # The rest of the public leak board remains online-only.  Live is a
-    # selectively recorded sample and must not be mixed into aggregate ranks.
-    data["leaderboard"] = [dict(it["row"], drill_url=it["url"],
-                                restrict=it.get("restrict"))
-                           for it in online_spots]
-    data["focus_excluded"] = sorted(focus_exclude or ())
-    focus_queue_ids = (await bind_focus_queue_items(conn, data["focus"])
-                       if provision_focus else [])
-    # Focus is a diagnosis input, not a second user-facing list. Its queue rows
-    # compete in the same five-seat slate as reviews and existing drills.
+    readback = await fetch_readback(conn, prev_focus, prev_at)
+    data = compute_training_plan(window_label, weekly, online, top_hands, readback, honesty,
+                                 focus_exclude=excluded, live=live)
+    data["focus_excluded"] = sorted(excluded)
     slate = await fetch_drill_queue(conn, since=since)
     data["drill_queue"] = slate["picked"]
-    selected_ids = {int(q["id"]) for q in slate["picked"]}
     if provision_focus:
-        data["focus"] = [f for f in data["focus"]
-                         if int(f.get("queue_id") or -1) in selected_ids]
-        focus_queue_ids = [qid for qid in focus_queue_ids if qid in selected_ids]
-    data["focus_queue_ids"] = focus_queue_ids
+        await bind_focus_queue_items(conn, data["focus"])
+        selected_ids = {int(q["id"]) for q in slate["picked"]}
+        data["focus"] = [f for f in data["focus"] if f.get("queue_id") in selected_ids]
+    data["focus_queue_ids"] = [f["queue_id"] for f in data["focus"] if "queue_id" in f]
     data["queue_backlog_total"] = slate["backlog_total"]
     return data
 
@@ -443,21 +382,9 @@ async def _autoclose(conn) -> dict:
     return await autoclose_passed_drills(conn, client)
 
 
-async def _focus_exclusions(conn, since) -> set[str]:
-    """Diagnosis keys held back from the focus slot by the cooldown."""
-    from src.training.plan_scheduler import focus_exclusions
-    extra = [since] if since else []
-    global_avg = await conn.fetchval(lb.global_avg_sql(since), *extra)
-    return await focus_exclusions(
-        conn, await focus_history(conn),
-        now=datetime.now(timezone.utc),
-        global_per100=float(global_avg or 0.0) * 100)
-
-
 async def preview(conn, min_n: int) -> dict:
     await ensure_training_ready(conn)
-    return await build(conn, "歷史全部資料（預覽）", None, min_n=min_n,
-                       focus_exclude=await _focus_exclusions(conn, None))
+    return await build(conn, "歷史全部資料（預覽）", None, min_n=min_n)
 
 
 async def publish_week(conn, min_n: int) -> tuple[str, str, dict, int]:
@@ -488,23 +415,13 @@ async def publish_week(conn, min_n: int) -> tuple[str, str, dict, int]:
     week_start_tpe = now.replace(hour=0, minute=0, second=0, microsecond=0)
     week_start_tpe -= timedelta(days=now.weekday())
     since = week_start_tpe.astimezone(timezone.utc)
-    excluded = await _focus_exclusions(conn, since)
-    if excluded:
-        progress.info(f"focus cooldown holds back: {sorted(excluded)}")
     data = await build(conn, week, prev_focus, min_n=min_n, since=since,
-                       prev_at=prev_at, provision_focus=True,
-                       focus_exclude=excluded)
+                       prev_at=prev_at, provision_focus=True)
     html = render_html(data)
-    fam_payload = [{"spot_leaf": f["spot_leaf"],
-                    "diagnosis_key": f.get("diagnosis_key"),
-                    "diagnosis_level": f.get("diagnosis_level"),
-                    "source": f.get("source", "online"),
-                    "desc": f.get("desc"),
-                    "per100": f["per100"], "n": f["n"],
-                    "drill_url": f["drill_url"],
-                    "drill_urls": f.get("drill_urls", [])} for f in data["focus"]]
-    presc = [{"label": f["desc"], "url": url} for f in data["focus"]
-             for url in f.get("drill_urls") or ([f["drill_url"]] if f.get("drill_url") else [])]
+    fields = ("spot_leaf", "diagnosis_key", "diagnosis_level", "source", "desc",
+              "per100", "n", "drill_url", "drill_urls")
+    fam_payload = [{key: f[key] for key in fields} for f in data["focus"]]
+    presc = [{"label": f["desc"], "url": url} for f in fam_payload for url in f["drill_urls"]]
     await conn.execute(
         "INSERT INTO scorecards (week, html, data_json) VALUES ($1,$2,$3) "
         "ON CONFLICT (week) DO UPDATE SET html=EXCLUDED.html, data_json=EXCLUDED.data_json",

@@ -6,7 +6,7 @@ import re
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
-from .accounts import run_with_user_token
+from src.gtow.api import run_with_user_token
 from .queue_views import _gtow_drill_lifetime_html
 
 
@@ -91,7 +91,7 @@ async def handle_review_drill_button(
         from src.training.trainer_url import apply_trainer_defaults
 
         url = await run_with_user_token(
-            bot, user_id, refresh_token, _build_review_training_url, hand, option
+            user_id, refresh_token, _build_review_training_url, hand, option
         )
         if not url:
             await context.bot.send_message(
@@ -258,7 +258,7 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
                     return
                 await context.bot.send_message(chat_id, "正在取得各位置與深度的 solver 範圍並建立 drills，可能需要幾分鐘。")
                 result = await run_with_user_token(
-                    bot, user_id, refresh_token, provision_drills, label,
+                    user_id, refresh_token, provision_drills, label,
                     solution_loader=get_spot_solution, next_actions_loader=get_next_actions,
                     ensure_drill=lambda url, name: client.ensure_drill(url, name, tags=(label,)),
                 )

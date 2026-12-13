@@ -50,3 +50,13 @@ def postgres():
         yield lambda scenario: asyncio.run(check(scenario))
     finally:
         subprocess.run(["docker", "rm", "-f", name], check=True, capture_output=True)
+
+
+@pytest.fixture
+def offline_credentials(monkeypatch):
+    from types import SimpleNamespace
+
+    def lookup(user_id, *, fallback_refresh):
+        return SimpleNamespace(access_token=f"access:{user_id}:{fallback_refresh}", client_id="offline")
+
+    monkeypatch.setattr("src.gtow.credentials.get_user_credentials", lookup)

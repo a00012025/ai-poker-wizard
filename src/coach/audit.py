@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
+from src.coach.nodes import mentioned_streets
+from src.coach.followups import extract_followups
+from src.solver.strategy import IN_MIX_FREQ_FLOOR
 from src.coach.claims import Verdict, initial_verdict_facts, verify_claims
 
 from src.coach import decisions as decisions_api
@@ -39,51 +43,27 @@ def _covered_decisions(digest: dict) -> list[dict]:
 
 
 def _body_without_followups(text: str) -> str:
-    kept = []
-    followup_block = False
-    for line in (text or "").splitlines():
-        stripped = line.strip()
-        if re.match(
-            r"^(?:[*#_\s-]*follow[ -]?up|[*#_\s-]*你可以問|[*#_\s-]*提問建議)",
-            stripped,
-            re.I,
-        ):
-            followup_block = True
-            continue
-        if followup_block or re.match(r"^FOLLOWUP\s*[:：]", stripped, re.I):
-            continue
-        if (
-            re.match(r"^(?:[•*+-]|\d+[.)、])\s*", stripped)
-            and ("？" in stripped or "?" in stripped)
-        ):
-            continue
-        kept.append(line)
-    return "\n".join(kept)
+    clean, _ = extract_followups(text or "")
+    body = re.split(r"^[*#_\s-]*(?:follow[ -]?up|你可以問|提問建議)", clean, 1, flags=re.I | re.M)[0]
+    return "\n".join(
+        line for line in body.splitlines()
+        if not re.match(r"^\s*(?:[•*+-]|\d+[.)、]).*[？?]", line)
+    )
 
 
-_ACTION_TEXT_PATTERNS = {
-    "allin": r"(?:all[- ]?in|全下|打光)",
-    "call": r"(?:call|跟注)",
-    "fold": r"(?:fold|棄牌)",
-    "check": r"(?:check|過牌)",
-    "raise": r"(?:raise|加注)",
-    "bet": r"(?:bet|下注)",
-    "continue": r"(?:continue|繼續|防守)",
+_ACTION_PATTERNS = {
+    "RAI": r"all[- ]?in|全下|打光",
+    "C": r"call|跟注",
+    "F": r"fold|棄牌",
+    "X": r"check|過牌",
 }
 
 
-def _action_family(code: str, facing_bet: bool) -> str:
-    if code == "F":
-        return "fold"
-    if code == "C":
-        return "call"
-    if code == "X":
-        return "check"
-    if code == "RAI":
-        return "allin"
-    if code.startswith("R"):
-        return "raise" if facing_bet else "bet"
-    return "other"
+def _action_pattern(decision):
+    code = (decision.get("actual_action") or {}).get("code") or ""
+    if code.startswith("R") and code != "RAI":
+        return r"raise|加注" if decision["range_plan"]["facing_bet"] else r"bet|下注"
+    return _ACTION_PATTERNS.get(code)
 
 
 def _audit_range_only_exact_response(body: str, digest: dict) -> list[str]:
@@ -152,35 +132,8 @@ def _audit_range_only_exact_response(body: str, digest: dict) -> list[str]:
     return violations
 
 
-_STREET_ALIASES = {
-    "preflop": "preflop", "翻牌前": "preflop",
-    "flop": "flop", "翻牌": "flop",
-    "turn": "turn", "轉牌": "turn",
-    "river": "river", "河牌": "river",
-}
-
-
-def _mentioned_streets(body: str) -> set[str]:
-    """Return explicit streets without reading 翻牌 inside 翻牌前."""
-    mentions = set()
-    for match in re.finditer(
-        r"preflop|翻牌前|flop|翻牌|turn|轉牌|river|河牌",
-        body or "",
-        re.I,
-    ):
-        mentions.add(_STREET_ALIASES[match.group(0).lower()])
-    return mentions
-
-
-def _audit_off_tree_verdicts(body: str, digest: dict) -> list[str]:
-    """An unreachable exact combo must stay ungraded in freeform prose."""
-    violations = []
-    street_terms = {
-        "preflop": r"(?:preflop|翻牌前)",
-        "flop": r"(?:flop|翻牌)",
-        "turn": r"(?:turn|轉牌)",
-        "river": r"(?:river|河牌)",
-    }
+def _audit_action_verdicts(body: str, digest: dict) -> list[str]:
+    """Scope each verdict to the matching decision, including off-tree actions."""
     verdict_terms = re.compile(
         r"(?:正確|錯誤|失誤|漏洞|打對|打錯|可接受|合理|"
         r"EV\s*(?:loss|損失)|solver\s*(?:保留|支持)|mix\s*分支)",
@@ -193,46 +146,10 @@ def _audit_off_tree_verdicts(body: str, digest: dict) -> list[str]:
         r"無法[^。；\n]{0,12}判定|不能[^。；\n]{0,12}判定",
         re.I,
     )
-    for decision in _covered_decisions(digest):
-        if not decision.get("off_tree"):
-            continue
-        actual = decision.get("actual_action") or {}
-        family = _action_family(
-            actual.get("code") or "", decision["range_plan"]["facing_bet"],
-        )
-        action_pattern = _ACTION_TEXT_PATTERNS.get(family)
-        same_street_count = sum(
-            row.get("street") == decision.get("street")
-            for row in _covered_decisions(digest)
-        )
-        for sentence in re.split(r"[。！？；\n]", body or ""):
-            if not re.search(street_terms[decision["street"]], sentence, re.I):
-                continue
-            if (
-                same_street_count > 1
-                and action_pattern
-                and not re.search(action_pattern, sentence, re.I)
-            ):
-                continue
-            contradictory = bool(
-                ungraded_terms.search(sentence)
-                and re.search(
-                    r"(?:正確|錯誤|失誤|可接受|合理|有實質\s*EV\s*損失)"
-                    r"[^。；\n]{0,24}(?:但|可是|不過|然而)",
-                    sentence, re.I,
-                )
-            )
-            if verdict_terms.search(sentence) and (
-                not ungraded_terms.search(sentence) or contradictory
-            ):
-                violations.append(f"off-tree decision graded {decision.get('street')}")
-                break
-    return violations
-
-
-def _audit_action_verdicts(body: str, digest: dict) -> list[str]:
-    """Prevent frequency preferences from being rewritten as EV mistakes."""
-    violations = []
+    contradictory = re.compile(
+        r"(?:正確|錯誤|失誤|可接受|合理|有實質\s*EV\s*損失)"
+        r"[^。；\n]{0,24}(?:但|可是|不過|然而)", re.I,
+    )
     negative = re.compile(
         r"(?:錯誤|失誤|漏洞|打錯|不正確|不應該|不該|偏離|"
         r"(?:有|造成|產生|損失)[^。；\n]{0,8}EV\s*(?:loss|損失))",
@@ -251,57 +168,38 @@ def _audit_action_verdicts(body: str, digest: dict) -> list[str]:
         re.I,
     )
 
-    def names_actual(sentence: str, decision: dict) -> bool:
-        numbered = re.search(
-            r"(?:Preflop|Flop|Turn|River)\s*([①②③④])",
-            sentence, re.I,
-        )
-        if numbered and numbered.group(1) not in (decision.get("coverage_label") or ""):
-            return False
-        actual = decision.get("actual_action") or {}
-        family = _action_family(
-            actual.get("code") or "", decision["range_plan"]["facing_bet"],
-        )
-        pattern = _ACTION_TEXT_PATTERNS.get(family)
-        generic_reference = bool(re.search(
-            r"(?:這個|這次|實戰)(?:動作|選擇|打法)|Hero 的行動",
-            sentence, re.I,
-        ))
-        if sum(
-            row.get("street") == decision.get("street")
-            for row in _covered_decisions(digest)
-        ) > 1 and not numbered:
-            generic_reference = False
-        return bool(
-            (pattern and re.search(pattern, sentence, re.I))
-            or generic_reference
-        )
-
     decisions = _covered_decisions(digest)
-    sentences = set(re.split(r"[。！？；\n]", body))
-    # A single decision also binds unlabelled sentences in the core verdict.
-    core = set()
-    if len(decisions) == 1:
-        core.update(re.split(r"[。！？；\n]", body.partition("*為什麼*")[0]))
-    for sentence in sentences | core:
+    counts = Counter(row.get("street") for row in decisions)
+    violations = []
+    core = body.partition("*為什麼*")[0] if len(decisions) == 1 else ""
+    for sentence in re.split(r"[。！？；\n]", body):
         if not sentence.strip():
             continue
-        streets = _mentioned_streets(sentence)
-        if sentence in core:
-            streets.add(decisions[0]["street"])
-        for decision in decisions:
-            street = decision.get("street")
-            if decision.get("off_tree") or not street:
+        streets = mentioned_streets(sentence)
+        numbered = re.search(r"(?:Preflop|Flop|Turn|River)\s*([①②③④⑤⑥])", sentence, re.I)
+        generic = re.search(r"(?:這個|這次|實戰)(?:動作|選擇|打法)|Hero 的行動", sentence)
+        for row in decisions:
+            street = row.get("street")
+            if not street or (numbered and numbered[1] not in (row.get("coverage_label") or "")):
                 continue
-            if street not in streets:
+            explicit = street in streets
+            if not explicit and (streets or sentence not in core):
                 continue
-            if not names_actual(sentence, decision):
-                continue
-            has_material_loss = (decision.get("ev_loss_pot") or 0.0) >= 0.003
-            if not has_material_loss and negative.search(sentence) and not negation.search(sentence):
-                violations.append(f"verdict mismatch {street}:in-mix-called-error")
-            if has_material_loss and positive.search(sentence):
-                violations.append(f"verdict mismatch {street}:loss-called-correct")
+            pattern = _action_pattern(row)
+            named = pattern and re.search(pattern, sentence, re.I)
+            if row.get("off_tree"):
+                if not explicit or (counts[street] > 1 and pattern and not named):
+                    continue
+                if verdict_terms.search(sentence) and (
+                    not ungraded_terms.search(sentence) or contradictory.search(sentence)
+                ):
+                    violations.append(f"off-tree decision graded {street}")
+            elif named or (generic and (counts[street] == 1 or numbered)):
+                if decisions_api.has_material_loss(row):
+                    if positive.search(sentence):
+                        violations.append(f"verdict mismatch {street}:loss-called-correct")
+                elif negative.search(sentence) and not negation.search(sentence):
+                    violations.append(f"verdict mismatch {street}:in-mix-called-error")
     return violations
 
 
@@ -327,7 +225,6 @@ def audit_draft(text: str, digest: dict, source_texts: list[str] | None = None) 
         body, re.I,
     ):
         violations.append("EV verdict on approximate stacks")
-    violations.extend(_audit_off_tree_verdicts(body, digest))
     violations.extend(_audit_action_verdicts(body, digest))
     violations.extend(_audit_range_only_exact_response(body, digest))
 
@@ -367,7 +264,7 @@ def numeric_evidence(context: dict, decisions: list[dict], selected: list[dict])
                 if action["pot_ratio"] >= 0:
                     percent(action["pot_ratio"])
         for action in row.get("available_actions") or []:
-            if row["street"] == "preflop" and action["frequency"] >= 0.01:
+            if row["street"] == "preflop" and action["frequency"] >= IN_MIX_FREQ_FLOOR:
                 percent(action["frequency"])
             if action.get("frequency", 0) >= 0.005 and action.get("pot_ratio", -1) >= 0:
                 percent(action["pot_ratio"])

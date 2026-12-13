@@ -9,8 +9,7 @@ from __future__ import annotations
 from typing import Literal
 from urllib.parse import quote, urlencode
 
-from src.training.trainer_url import (_TRAINER_UI_DEFAULTS, _BASE_URL,
-                              _format_depth, trainer_solution_defaults)
+from src.training.trainer_url import _BASE_URL, _format_depth, trainer_params
 
 _CUSTOM_DIALOGS = "trainer-advanced-filter-dialog_namespace-tra/alpha_tmpNamespace-tmp/primary"
 
@@ -74,6 +73,7 @@ def build_custom_spot_url(
     *,
     opponent_role: Literal["villain", "opener"] = "villain",
     depths: list[int] | None = None,
+    resolved: dict | None = None,
 ) -> str:
     """Build a GTOW custom-spot practice URL for a specific hand decision.
 
@@ -93,10 +93,11 @@ def build_custom_spot_url(
     if not fh_actions:
         raise CustomSpotBuildError(f"pot_type {pot_type!r} has no fh_actions mapping")
 
-    try:
-        resolved = resolve_actions_for_deviation(trainer_source_hand(hand_data), street, action_index)
-    except Exception as e:
-        raise CustomSpotBuildError(f"resolver failed: {e}") from e
+    if resolved is None:
+        try:
+            resolved = resolve_actions_for_deviation(trainer_source_hand(hand_data), street, action_index)
+        except Exception as e:
+            raise CustomSpotBuildError(f"resolver failed: {e}") from e
 
     opponent_pos = (resolved.get("opener_pos") if opponent_role == "opener"
                     else resolved.get("villain_pos"))
@@ -112,7 +113,7 @@ def build_custom_spot_url(
             "ICM Trainer URL requires the solver stack distribution")
     depth_str = f"{float(resolved['depth']):g}"
     if resolved["gametype"] in ("MTTGeneral", "MTTMRonlyGeneral") and not depth_str.endswith(".125"):
-        depth_str = f"{int(resolved['depth'])}.125"
+        depth_str = f"{int(float(resolved['depth']))}.125"
     depth_list = depth_str
     if (depths and resolved["gametype"] == "MTTMRonlyGeneral"
             and any(depth > 25 for depth in depths)):
@@ -124,35 +125,14 @@ def build_custom_spot_url(
         if depth_str not in valid:
             depth_str = valid[len(valid) // 2]
 
-    params: list[tuple[str, str]] = []
-    params.append(("solution_type", _TRAINER_UI_DEFAULTS["solution_type"]))
-    params.append(("gametype", resolved["gametype"]))
-    params.append(("depth", depth_str))
-    params.append(("depth_list", depth_list))
-    if stacks:
-        params.append(("stacks", str(stacks)))
-    params.extend(trainer_solution_defaults(resolved["gametype"]).items())
-    # Trainer UI flags — skip solution_type (already emitted) and dialogs
-    # (we set a custom value below).  All practice links intentionally use
-    # GTOW Street mode (fh_trainer_mode=stop_end_of_street), including custom
-    # spots, so one exercise stops at the end of its starting street.
-    for k, v in _TRAINER_UI_DEFAULTS.items():
-        if k in ("solution_type", "dialogs"):
-            continue
-        params.append((k, v))
-    params.append(("fh_start_spot", "custom_spot"))
-    params.append(("gmfs_solution_tab", "ai_sols"))
-    params.append(("preflop_actions", resolved["preflop_actions"]))
-    params.append(("history_spot", str(resolved["history_spot"])))
-    params.append(("fh_actions", fh_actions))
-    params.append(("dialogs", _CUSTOM_DIALOGS))
-    params.append(("fh_hero", resolved["hero_pos"]))
-    params.append(("fh_opponent", opponent_pos))
-    if resolved["flop_actions"]:
-        params.append(("flop_actions", resolved["flop_actions"]))
-    if resolved["turn_actions"]:
-        params.append(("turn_actions", resolved["turn_actions"]))
-    if resolved["river_actions"]:
-        params.append(("river_actions", resolved["river_actions"]))
-
+    params = trainer_params(resolved["gametype"], depth_str, depth_list, stacks)
+    params.update(
+        fh_start_spot="custom_spot", gmfs_solution_tab="ai_sols",
+        preflop_actions=resolved["preflop_actions"], history_spot=str(resolved["history_spot"]),
+        fh_actions=fh_actions, dialogs=_CUSTOM_DIALOGS,
+        fh_hero=resolved["hero_pos"], fh_opponent=opponent_pos,
+    )
+    for key in ("flop_actions", "turn_actions", "river_actions"):
+        if resolved[key]:
+            params[key] = resolved[key]
     return f"{_BASE_URL}?{urlencode(params, quote_via=quote)}"

@@ -44,28 +44,21 @@ def test_training_plan_keeps_week_and_queue_identity():
     assert "13.50 bb/100" in html and "<script src" not in html
 
     plan["focus"][0]["queue_id"] = 91
+    plan["focus"].append(dict(queue_id=92, spot_leaf="unselected"))
     plan["drill_queue"] = [dict(row, id=1, drill_url=url, n_sources=2, total_ev_loss_bb=2.4)]
     payload = weekly_tg_payload("2026-W28", plan)
     callbacks = {b.get("callback_data") for buttons in payload["buttons"] for b in buttons}
     assert {"qdet:1:0:plan", "qsrc:1"} <= callbacks
-    assert not {"qdet:91:0:plan", "qsrc:91"} & callbacks
+    assert not {"qdet:91:0:plan", "qsrc:91", "qdet:92:0:plan", "qsrc:92"} & callbacks
     assert "120 手" in payload["html"] and "100 手" in payload["html"]
     assert "http" not in payload["html"]
 
     # A live prescription cannot make last week's online volume current.
-    empty = compute_training_plan("2026-W29", weekly, [dict(spot, source="live")], [], None, {})
+    empty = compute_training_plan("2026-W29", weekly, [], [], None, {},
+                                  live=[dict(spot, row=dict(row, total_ev=1.5))])
+    assert empty["focus"][0]["source"] == "live" and not empty["leaderboard"]
     assert not empty["has_current_week_data"]
     assert (empty["hands"], empty["previous_hands"]) == (0, 120)
-
-
-@pytest.mark.parametrize("n,loss", [(0, None), (12, 13.5)])
-def test_readback_uses_only_post_prescription_decisions(n, loss):
-    from src.ledger.scorecard import prev_focus_readback
-
-    key = "MP_vs3bet_IP"
-    result, = prev_focus_readback([{"spot_leaf": key, "per100": 20.0}],
-                                  {key: {"n": n, "per100": loss}})
-    assert (result["spot_leaf"], result["n"], result["current_per100"]) == (key, n, loss)
 
 
 def test_analyze_links_filter_exact_hand_ids():

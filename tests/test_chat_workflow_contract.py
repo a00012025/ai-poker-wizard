@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.coach.evidence import ToolSpec
-from src.coach.runtime import ChatWorkflow, WorkflowDeps
+from src.coach.runtime import WorkflowDeps, run_evidence_chat
 
 pytestmark = pytest.mark.chat_contract
 
@@ -79,7 +79,6 @@ class Harness:
 
         self.deps = WorkflowDeps(
             get_hand_context=self.contexts.get,
-            clear_followup_node_street=lambda chat_id: None,
             build_evidence_context=context_text,
             history_for_evidence=lambda chat_id: f"history-{chat_id}",
             evaluate_hand=evaluate_hand,
@@ -97,7 +96,6 @@ class Harness:
             max_output_tokens=900,
             logger=logging.getLogger("test_chat_workflow_contract"),
         )
-        self.workflow = ChatWorkflow(self.deps)
 
 
 @pytest.mark.parametrize("digest,expected_followups", [("teaching digest", []), ("", ["next"])])
@@ -120,12 +118,27 @@ def test_initial_coach_replaces_stale_followups_and_prefers_verified_digest(monk
     assert (context["text"] in prompt) == (not digest)
 
 
-def test_plain_followup_never_calls_tools_and_commits_only_final_answer():
-    harness = Harness([_response(), _answer("請指定決策點。")])
+@pytest.mark.integration
+def test_forced_lookup_keeps_navigation_but_requires_strategy():
+    from src.coach.tools import coach_tool_specs
 
-    answer = asyncio.run(harness.workflow.run(7, "你好"))
+    harness = Harness([_response(), _response()], max_evidence_rounds=2)
+    answer = asyncio.run(run_evidence_chat(
+        harness.deps, 1, "HJ turn 應該用哪些牌下注？", tool_specs=coach_tool_specs(False),
+    ))
+    assert "沒有取得可驗證的 solver 資料" in answer
+    menus = [{tool["name"] for tool in call["tools"]} for call in harness.model_calls]
+    assert menus[0] == menus[1] and "evaluate_hand" in menus[1]
+
+
+def test_plain_followup_never_calls_tools_and_commits_only_final_answer():
+    context = {"_followup_node_street": "river"}
+    harness = Harness([_response(), _answer("請指定決策點。")], contexts={7: context})
+
+    answer = asyncio.run(run_evidence_chat(harness.deps, 7, "你好"))
 
     assert answer == "請指定決策點。"
+    assert "_followup_node_street" not in context
     assert harness.executed == []
     assert harness.recorded == []
     assert harness.accepted == [(7, "你好", answer)]
@@ -145,7 +158,7 @@ def test_h3914_preflop_explanation_reaches_narrator_and_fallback(invalid):
         ]),
         *drafts,
     ], tool_result=lambda name, _: evidence if name == "query_coach_facts" else "整體 Fold 72%")
-    reply = asyncio.run(harness.workflow.run(7, question))
+    reply = asyncio.run(run_evidence_chat(harness.deps, 7, question))
     assert answer in harness.model_calls[1]["input"]
     if invalid:
         assert answer in reply
@@ -166,7 +179,7 @@ def test_range_query_includes_exact_combo_only_for_hero(street, position, questi
         contexts={8: {"hand": {"hero_position": "BTN", "hero_hand": "AhKh"}}},
         tool_result=fact,
     )
-    answer = asyncio.run(harness.workflow.run(8, question, tool_specs=[_tool()]))
+    answer = asyncio.run(run_evidence_chat(harness.deps, 8, question, tool_specs=[_tool()]))
 
     assert answer == fact.replace("AhKh ", "")
     assert harness.recorded[0]["tool_name"] == "query_gto"
@@ -177,6 +190,8 @@ def test_range_query_includes_exact_combo_only_for_hero(street, position, questi
 @pytest.mark.parametrize("question,expected_board", [
     ("為什麼 Hero turn 要 check？", "6hAc5d2c"),
     ("Hero 為什麼是高牌？", "6hAc5d2c9s"),
+    ("為什麼翻牌前要過牌？", None),
+    ("為什麼 flop 要過牌？", None),
 ])
 def test_local_evaluation_uses_requested_or_latest_board(question, expected_board):
     context = {
@@ -185,9 +200,13 @@ def test_local_evaluation_uses_requested_or_latest_board(question, expected_boar
     }
     harness = Harness([
         _response(calls=[_call("query_coach_facts", {"intent": "why_action"})]),
-        _answer("Hero QdJs 是高牌；solver 建議過牌。", ["E2.1", "E3.1"]),
+        (_answer("Hero QdJs 是高牌；solver 建議過牌。", ["E2.1", "E3.1"])
+         if expected_board else _answer("QdJs solver 建議過牌", ["E2.1"])),
     ], contexts={9: context}, tool_result="QdJs solver 建議過牌")
-    answer = asyncio.run(harness.workflow.run(9, question, tool_specs=[_tool("query_coach_facts")]))
+    answer = asyncio.run(run_evidence_chat(harness.deps, 9, question, tool_specs=[_tool("query_coach_facts")]))
+    if expected_board is None:
+        assert not harness.evaluated
+        return
     assert "高牌" in answer
     assert harness.evaluated == [(9, {"hand": "QdJs", "board": expected_board})]
 
@@ -197,9 +216,9 @@ def _local_tool_run(answer, *, arguments="{}", result="solver fact", recorder=No
         _response(calls=[_call("local_tool", arguments, encode=False)]),
         _answer(answer, ["E2.1"]),
     ], tool_result=result)
-    workflow = (ChatWorkflow(replace(harness.deps, record_tool_call=recorder))
-                if recorder else harness.workflow)
-    reply = asyncio.run(workflow.run(10, "整理工具結果", tool_specs=[_tool("local_tool")]))
+    workflow = (replace(harness.deps, record_tool_call=recorder)
+                if recorder else harness.deps)
+    reply = asyncio.run(run_evidence_chat(workflow, 10, "整理工具結果", tool_specs=[_tool("local_tool")]))
     assert reply == answer
     return harness
 
@@ -229,7 +248,7 @@ def test_tool_recording_failure_is_non_fatal():
 def test_parallel_lookups_deduplicate_and_respect_budget(streets, expected):
     calls = [_call("query_gto", {"street": street}, f"call-{i}") for i, street in enumerate(streets)]
     harness = Harness([_response(calls=calls), _answer("已取得資料。", ["E2.1"])], max_tool_calls=2)
-    asyncio.run(harness.workflow.run(13, "取得策略資料", tool_specs=[_tool()]))
+    asyncio.run(run_evidence_chat(harness.deps, 13, "取得策略資料", tool_specs=[_tool()]))
     assert [args["street"] for _, _, args in harness.executed] == expected
     assert len(harness.recorded) == len(expected)
 
@@ -243,7 +262,7 @@ def test_solver_required_before_structured_strategy_answer(skip):
     if skip:
         responses.insert(0, _response())
     harness = Harness(responses, tool_result="HJ turn 下注 62%", max_evidence_rounds=len(responses)-1)
-    answer = asyncio.run(harness.workflow.run(
+    answer = asyncio.run(run_evidence_chat(harness.deps,
         15, "HJ turn 應該用哪些牌下注？", tool_specs=[_tool(), _tool("local_tool")],
     ))
     planner, *retry, final = harness.model_calls
@@ -269,7 +288,7 @@ def test_discovery_requires_strategy_evidence(question, strategy):
         tool_result=lambda name, _: "turn 可用動作：下注 4bb" if name == discovery else "Hero turn 跟注 61%",
         max_evidence_rounds=len(plan),
     )
-    answer = asyncio.run(harness.workflow.run(16, question, tool_specs=[_tool(discovery), _tool(strategy)]))
+    answer = asyncio.run(run_evidence_chat(harness.deps, 16, question, tool_specs=[_tool(discovery), _tool(strategy)]))
     assert "61%" in answer
     assert [name for _, name, _ in harness.executed] == [discovery, strategy]
     if strategy == "query_coach_facts":
@@ -281,9 +300,9 @@ def test_missing_solver_evidence_fails_closed_without_narrator():
         [_response(calls=[_call("query_gto", {"street": "turn"})])],
         tool_result="API 查詢失敗：timeout",
     )
-    workflow = ChatWorkflow(replace(harness.deps, tool_status=lambda result: "error"))
+    workflow = replace(harness.deps, tool_status=lambda result: "error")
 
-    answer = asyncio.run(workflow.run(17, "turn range 頻率？", tool_specs=[_tool()]))
+    answer = asyncio.run(run_evidence_chat(workflow, 17, "turn range 頻率？", tool_specs=[_tool()]))
 
     assert "不會用一般牌理猜測" in answer
     assert len(harness.model_calls) == 1
@@ -305,7 +324,7 @@ def test_only_verified_final_answer_reaches_history(drafts, expected):
         [_response(calls=[_call("query_gto", {"street": "turn"})]), *drafts],
         tool_result="HJ turn 下注 62%",
     )
-    answer = asyncio.run(harness.workflow.run(18, question, tool_specs=[_tool()]))
+    answer = asyncio.run(run_evidence_chat(harness.deps, 18, question, tool_specs=[_tool()]))
 
     assert expected in answer and "99%" not in answer and "invalid" not in answer
     assert not harness.responses
@@ -321,12 +340,12 @@ def test_concurrent_chats_keep_history_and_answers_isolated():
         return _answer(f"answer-{chat}")
 
     harness = Harness()
-    workflow = ChatWorkflow(replace(harness.deps, model_response=model_response))
+    workflow = replace(harness.deps, model_response=model_response)
 
     async def run_both():
         return await asyncio.gather(
-            workflow.run(101, "question-a"),
-            workflow.run(202, "question-b"),
+            run_evidence_chat(workflow, 101, "question-a"),
+            run_evidence_chat(workflow, 202, "question-b"),
         )
 
     answers = asyncio.run(run_both())
@@ -348,7 +367,7 @@ def _mcp_workflow(harness, tools, payload):
         assert name in tools
         return json.dumps(payload, ensure_ascii=False)
 
-    return ChatWorkflow(replace(harness.deps, mcp_tools=discover, mcp_call=call))
+    return replace(harness.deps, mcp_tools=discover, mcp_call=call)
 
 
 @pytest.mark.parametrize("name", ["query_hand_decision", "query_spot_solution"])
@@ -365,7 +384,7 @@ def test_mcp_solver_followup_forces_strategy_and_audits_result(name):
         harness, [name, "query_next_actions", "evaluate_hand"],
         {"status": "ok", "summary": "HJ turn 下注 62%"},
     )
-    answer = asyncio.run(workflow.run(
+    answer = asyncio.run(run_evidence_chat(workflow,
         1, "HJ turn 下注頻率？", user_id=42,
         tool_specs=[_tool("query_next_actions"), _tool("evaluate_hand"), _tool()],
     ))
@@ -389,7 +408,7 @@ def test_mcp_solver_followup_forces_strategy_and_audits_result(name):
 def test_mcp_missing_or_non_strategy_data_does_not_unlock_strategy(name, payload):
     harness = Harness([_response(calls=[_call(name, {})])])
     workflow = _mcp_workflow(harness, [name], payload)
-    answer = asyncio.run(workflow.run(1, "HJ turn 下注頻率？", user_id=42))
+    answer = asyncio.run(run_evidence_chat(workflow, 1, "HJ turn 下注頻率？", user_id=42))
     assert "沒有取得可驗證" in answer
     assert not harness.executed
 
@@ -400,7 +419,7 @@ def test_cached_tool_with_mcp_name_remains_callable_through_alias():
         _answer("已取得動作。", ["E2.1"]),
     ])
     workflow = _mcp_workflow(harness, ["query_next_actions"], {})
-    asyncio.run(workflow.run(
+    asyncio.run(run_evidence_chat(workflow,
         1, "整理工具結果", user_id=42, tool_specs=[_tool("query_next_actions")],
     ))
     assert harness.executed == [(1, "query_next_actions", {"street": "turn"})]
@@ -415,7 +434,7 @@ def test_mcp_audit_fallback_excludes_raw_solver_json():
         harness, ["query_spot_solution"],
         {"status": "ok", "summary": "HJ turn 下注 62%", "spot": {"effective_bb": 25}},
     )
-    answer = asyncio.run(workflow.run(1, "HJ turn 下注頻率？", user_id=42))
+    answer = asyncio.run(run_evidence_chat(workflow, 1, "HJ turn 下注頻率？", user_id=42))
     assert "62%" in answer and "99%" not in answer
     assert "effective_bb" not in answer
 
@@ -428,7 +447,7 @@ def test_mcp_verified_range_explanation_can_use_more_than_three_classes():
     ])
     workflow = _mcp_workflow(harness, ["query_spot_solution"],
                              {"status": "ok", "range": "AA、KK、QQ、JJ"})
-    assert asyncio.run(workflow.run(1, "HJ 的範圍？", user_id=42)) == answer
+    assert asyncio.run(run_evidence_chat(workflow, 1, "HJ 的範圍？", user_id=42)) == answer
 
 
 def test_mcp_offrange_preserves_range_but_not_a_hero_verdict():
@@ -439,13 +458,13 @@ def test_mcp_offrange_preserves_range_but_not_a_hero_verdict():
     ])
     workflow = _mcp_workflow(harness, ["query_hand_decision"],
                              {"status": "offrange", "summary": "下注 62%"})
-    answer = asyncio.run(workflow.run(1, "HJ 下注頻率？", user_id=42))
+    answer = asyncio.run(run_evidence_chat(workflow, 1, "HJ 下注頻率？", user_id=42))
     assert "無法判定" in answer and "62%" in answer
 
 
 def test_followup_coach_can_answer_immediately_or_after_an_mcp_call():
     plain = Harness([_answer("拿著 A 會減少對手持有 AA 或 AK 的組合。")])
-    assert asyncio.run(plain.workflow.run(7, "用一句話告訴我什麼是 blocker")) == "拿著 A 會減少對手持有 AA 或 AK 的組合。"
+    assert asyncio.run(run_evidence_chat(plain.deps, 7, "用一句話告訴我什麼是 blocker")) == "拿著 A 會減少對手持有 AA 或 AK 的組合。"
     assert len(plain.model_calls) == 1
 
     grounded = Harness([
@@ -455,7 +474,7 @@ def test_followup_coach_can_answer_immediately_or_after_an_mcp_call():
     workflow = _mcp_workflow(grounded, ["query_spot_solution"], {
         "status": "ok", "summary": "HJ 下注 62%",
     })
-    assert "62%" in asyncio.run(workflow.run(8, "HJ turn 下注頻率？", user_id=42))
+    assert "62%" in asyncio.run(run_evidence_chat(workflow, 8, "HJ turn 下注頻率？", user_id=42))
     assert len(grounded.model_calls) == 2
     first, second = grounded.model_calls
     assert first["instructions"] == second["instructions"]

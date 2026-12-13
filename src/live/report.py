@@ -333,11 +333,7 @@ def render_session_page(result: dict, page: int = 0,
     n_major = sum(d.get("severity") == "❌" for d in decisions)
     n_minor = sum(d.get("severity") == "⚠️" for d in decisions)
     n_cold = sum(map(_zero_frequency_low_loss, decisions))
-    n_offrange = sum(
-        1 for h in hands if h.get("ok")
-        and any(d.get("ungraded_reason") for d in h["decisions"])
-        and not any(d["ev_loss"] is not None and d["ev_loss"] >= LOSSY_MIN_BB
-                    and not d["discarded"] for d in h["decisions"]))
+    n_offrange = sum(_hand_severity(h) == "❓" for h in hands if h.get("ok"))
     L = [f"🃏 <b>線下入帳：{t['hands']} 手 / {t['decisions']} 決策</b>　(第 {page+1}/{pages} 頁)"]
     counts = (("❌ 錯誤", n_major), ("⚠️ 偏差", n_minor),
               ("☑️ 低頻", n_cold), ("❓ 無法評分", n_offrange))

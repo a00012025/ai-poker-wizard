@@ -182,10 +182,3 @@ def match_single_stacks(hand: dict) -> SolverTree | None:
             note += "已略過無解或 ZERO_RANGE 的較近配置。"
         return SolverTree(SINGLE_SIZE_GAMETYPE, float(depth), provider_stacks, note)
     raise UnsupportedSolutionSize("鄰近的 Single Size 配置無解或 ZERO_RANGE，無法判定這手。")
-
-
-def single_allin_code(gametype: str, options: list[dict]) -> str | None:
-    """An explicit shove stays a shove after remapping a seat's starting stack."""
-    if gametype == SINGLE_SIZE_GAMETYPE:
-        return next((row["action"]["code"] for row in options if row["action"].get("allin")), None)
-    return None

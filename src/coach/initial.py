@@ -10,7 +10,8 @@ from src.coach.runtime import hand_tool_args
 
 from src.coach.evidence import display_exact_cards
 from src.coach.prompts import _normalize_terms, COACH_SYSTEM, INITIAL_COACH_SYSTEM, FOLLOWUP_REQUEST
-from src.coach.teaching import audit_draft, render_fallback
+from src.coach.audit import audit_draft
+from src.coach.teaching import render_fallback
 
 
 def _with_caveats(answer: str, digest: dict | None) -> str:
@@ -128,7 +129,6 @@ async def _generate_draft(
 async def coach_hand(
     session, chat_id: int, context: dict, *, hand_description: str,
     user_text: str, source_instruction: str, user_id=None, usage_acc=None,
-    on_status=None, refresh_token=None,
 ) -> str:
     facts = coach_context.initial_teaching_block(context) or context.get("text", "")
     prompt = "\n".join(filter(None, (

@@ -366,3 +366,17 @@ def test_facing_open_uses_opponent_bound_stack():
                 player_stacks=[30, 40, 40, 40, 40, 50, 40, 40])
     depths = _build_hero_spot_depths(case, is_icm=False, is_cash=False)
     assert depths["facing"]["depth"] == "30.125"
+
+
+@pytest.mark.integration
+def test_opponent_node_cannot_grade_hero(monkeypatch):
+    """H2759, H2766, H2830: a shortened multiway line can end on the opponent."""
+    analyze = offline_analyzer(monkeypatch)
+    opponent = {"game": {"active_position": "BB", "board": "Js6h5s", "pot": "5", "bet_display_name": "BET",
+                         "current_street": {"type": "FLOP"}}, "action_solutions": [], "players_info": []}
+    monkeypatch.setattr("src.solver.analyze_hand.get_spot_solution",
+                        lambda **p: opponent if p.get("board") else None)
+    result = analyze(hand("CO", 30, "F-F-F-F-R2-F-F-C",
+                          street("Js6h5s", ("BB", "X"), ("CO", "X")), hero_hand="AcJh"))
+    assert result["hero_spots"][-1]["street"] == "flop"
+    assert result["solutions"][-1] is None

@@ -5,7 +5,6 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from src.gtow import action_resolver as gtow_action_resolver
-from src.gtow import solution_url as gtow_solution_url
 from src.gtow.solution_url import build_last_hero_hand_url
 from src.hands import hh_deviation_check as checker
 from src.hands.validator import validate_hand
@@ -35,36 +34,17 @@ def test_stack_unit_and_hole_cards_are_not_actions(raw, position, depth, cards, 
     assert validate_hand(hand).ok
 
 
-@pytest.mark.integration
-def test_reported_h5_review_reaches_final_preflop_jam(monkeypatch):
-    raw = 'Eff 50bb hero +1 r2 AKo lj r6 hefo all in'
-    hand = parse_simple_preflop_block(raw)
-    assert hand['preflop_actions'] == 'F-R2-R6-F-F-F-F-F-AI50'
-    assert validate_hand(hand).ok
+def test_h5_review_can_open_ungraded_jam_only_if_the_node_exists():
+    hand = parsed_hand(50, "UTG+1", "AKo", "F-R2-R6-F-F-F-F-F-AI50")
+    first = dict(street="preflop", decision_idx=0)
+    for flags, expected in [(json.dumps(["no_ev"]), "F-R2-R6-F-F-F-F-F"), (["unsolved:no_solution"], "F")]:
+        jam = dict(first, decision_idx=1, excluded=True, approx_flags=flags)
+        url = build_last_hero_hand_url(hand, [first, jam], _resolver=_resolve_h5)
+        assert parse_qs(urlparse(url).query)["preflop_actions"] == [expected]
 
-    def resolver(_hand, _street, index):
-        return {'preflop_actions': ('F' if index == 0 else
-                                    'F-R2-R6-F-F-F-F-F'),
-                'history_spot': 1 if index == 0 else 8,
-                'depth': 50.125, 'gametype': 'MTTGeneral'}
 
-    monkeypatch.setattr(gtow_action_resolver, 'resolve_actions_for_deviation', resolver)
-    monkeypatch.setattr(live_flow, 'grade_hand_with_escalation', lambda _hand: ({
-        ('preflop', 0): {'hero_action': 'R2', 'gto_action': 'R2',
-                         'hero_freq': 1, 'gto_freq': 1, 'ev_loss': 0},
-        ('preflop', 1): {'hero_action': 'AI50', 'gto_action': 'C',
-                         'hero_freq': 0, 'gto_freq': 1},
-    }, {}))
-    entry = live_flow.process_batch(raw, '2026-11-28', progress=lambda _msg: None)['hands'][0]
-    assert [d['idx'] for d in entry['decisions']] == [0, 1]
-    assert parse_qs(urlparse(entry['review_url']).query)['preflop_actions'] == ['F-R2-R6-F-F-F-F-F']
-    first, jam = entry["dec_rows"]
-    assert (first["decision_idx"], jam["decision_idx"]) == (0, 1)
-    assert jam["excluded"] and "no_ev" in jam["approx_flags"]
-    for flags, expected in [(json.dumps(jam["approx_flags"]), 'F-R2-R6-F-F-F-F-F'),
-                            (["unsolved:no_solution"], 'F')]:
-        url = build_last_hero_hand_url(hand, [first, dict(jam, approx_flags=flags)], _resolver=resolver)
-        assert parse_qs(urlparse(url).query)['preflop_actions'] == [expected]
+def _resolve_h5(_hand, _street, index):
+    return {"preflop_actions": ("F", "F-R2-R6-F-F-F-F-F")[index], "depth": 50.125}
 
 
 @pytest.mark.integration
@@ -88,13 +68,17 @@ def test_reported_h5_allin_is_in_mix_without_next_actions(monkeypatch):
 
     monkeypatch.setattr(checker, "get_next_actions", Mock(side_effect=RuntimeError("unavailable")))
     monkeypatch.setattr(checker, 'get_spot_solution', get_solution)
-    monkeypatch.setattr(gtow_solution_url, 'build_last_hero_hand_url',
-                        lambda *_args, **_kwargs: 'https://example.com/h5')
+    monkeypatch.setattr(gtow_action_resolver, "resolve_actions_for_deviation", _resolve_h5)
     result = live_flow.process_batch(
         'Eff 50bb hero +1 r2 AKo lj r6 hefo all in', '2026-11-28',
         progress=lambda _message: None)
     hand = result['hands'][0]
-    assert hand['ok']
+    assert [d["idx"] for d in hand["decisions"]] == [0, 1]
+    assert [row["decision_idx"] for row in hand["dec_rows"]] == [0, 1]
+    assert parse_qs(urlparse(hand["review_url"]).query)["preflop_actions"] == ["F-R2-R6-F-F-F-F-F"]
+    parsed = json.loads(hand["hand_row"]["parsed_json"])
+    assert parsed["preflop_actions"] == "F-R2-R6-F-F-F-F-F-AI50"
+    assert validate_hand(parsed).ok
     assert hand['dec_rows'][1]['taken_code'] == 'RAI'
     assert hand['dec_rows'][1]['taken_freq'] == 0.85
     assert hand['dec_rows'][1]['ev_loss_bb'] == 0.0

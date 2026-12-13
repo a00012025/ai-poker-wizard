@@ -48,7 +48,7 @@ def test_compact_evidence_context_labels_facing_villain_action():
         "hero_position": "SB",
         "hero_hand": "32s",
         "hand": {"hero_position": "SB", "hero_hand": "3h2h", "effective_bb": 30},
-        "hero_spots": [{
+        "hero_spots": [{"street": "river"}, {
             "street": "river", "taken_code": "F", "action_desc": "fold",
             "params": {"river_actions": "X-R4"},
             "street_actions_before_hero": [
@@ -56,11 +56,12 @@ def test_compact_evidence_context_labels_facing_villain_action():
                 {"position": "BB", "action": "R", "size": 4},
             ],
         }],
-        "solutions": [{"game": {"board": "9c7h4c2sKh"}}],
+        "solutions": [None, {"game": {"board": "9c7h4c2sKh"}}],
         "street_states": {"river": {"board": "9c7h4c2sKh"}},
         "final_actions": {"river_actions": "X-R4-F"},
     }
     text = compact_evidence(context, "H-test")
+    assert "decision river#2" in text and "decision river#1" not in text
     assert "facing_villain_action=bet_to_4bb" in text
 
 

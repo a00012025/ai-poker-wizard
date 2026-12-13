@@ -33,6 +33,15 @@ def initial_teaching_block(context: dict) -> str:
     ])
 
 
+def _numbered_spots(context):
+    """Unsolved decisions still count toward the MCP decision index."""
+    counts = {}
+    for spot in context.get("hero_spots") or []:
+        street = spot.get("street")
+        counts[street] = counts.get(street, 0) + 1
+        yield street, counts[street], spot
+
+
 def decision_evidence(context: dict) -> list[str]:
     """Preload every played decision with the MCP handler, without re-solving."""
     from src.post_session.hand_analysis import HandAnalysisService
@@ -43,10 +52,7 @@ def decision_evidence(context: dict) -> list[str]:
         parsed.get("hero_hand") or context.get("hero_hand")
     )
     rows = []
-    counts = {}
-    for spot in context.get("hero_spots") or []:
-        street = spot.get("street")
-        counts[street] = index = counts.get(street, 0) + 1
+    for street, index, spot in _numbered_spots(context):
         node = service.cached_decision(context, parsed, street, index, hand, {})
         data = {key: node[key] for key in (
             "status", "position", "followup_spot", "summary", "range",
@@ -100,20 +106,15 @@ def compact_evidence(ctx: dict | None, hand_id: str) -> str:
             f"{street}: board={state.get('board', '')}; "
             f"actions={final.get(f'{street}_actions', '')}"
         )
-    street_counts: dict[str, int] = {}
-    for spot, solution in zip(
-        ctx.get("hero_spots") or [], ctx.get("solutions") or []
-    ):
+    for (street, index, spot), solution in zip(_numbered_spots(ctx), ctx.get("solutions") or []):
         if not solution:
             continue
-        street = spot.get("street") or "unknown"
-        street_counts[street] = street_counts.get(street, 0) + 1
         params = spot.get("params") or {}
         node_actions = params.get(f"{street}_actions", "")
         facing = villain_aggression_marker(spot, hero)
         facing_marker = f"; facing_villain_action={facing}" if facing else ""
         rows.append(
-            f"decision {street}#{street_counts[street]}: "
+            f"decision {street}#{index}: "
             f"taken={spot.get('taken_code') or '?'}; "
             f"description={spot.get('action_desc') or ''}; "
             f"actions_before={node_actions}{facing_marker}"

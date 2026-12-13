@@ -1,9 +1,8 @@
 import pytest
 
-from src.live.cards import repair_card_literals_from_block
 from src.live.shorthand import split_batch
 
-from .examples import _repair_cards, parsed_hand
+from .examples import _repair_cards
 
 
 def test_live_card_literal_repair_locks_raw_ranks():
@@ -88,15 +87,7 @@ def test_live_card_literal_repair_accepts_mixed_suited_flop_token():
              "6c4c3 x lj bet 4bb hero raise 9bb lj call\n"
              "Ad pot 25bb, x lj bet 10bb hero call\n"
              "Jh x x")
-    parsed = parsed_hand(
-        30, "BB", "6s5d", "F-F-R2-C-F-F-F-C",
-        {"card": "Ad", "actions": []},
-        {"card": "Jh", "actions": []},
-        {"card": "Jh", "actions": []},
-    )
-    fixed, _ = repair_card_literals_from_block(block, parsed)
-    assert fixed is not None
-    assert fixed["streets"][0]["board"][0:4] == "6c4c"
-    assert fixed["streets"][0]["board"][4] == "3"
+    fixed, _ = _repair_cards(block, "6s5d", "Ad", "Jh", "Jh")
+    assert fixed["streets"][0]["board"].startswith("6c4c3")
     assert fixed["streets"][1]["card"] == "Ad"
     assert fixed["streets"][2]["card"] == "Jh"

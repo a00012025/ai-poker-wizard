@@ -1,6 +1,8 @@
 """Range distributions, action scoring and exact-combo evidence."""
 from __future__ import annotations
 
+from src.solver.strategy import IN_MIX_FREQ_FLOOR, _best_in_mix
+
 
 MADE_ZH = {
     "no_made_hand": "未成牌",
@@ -223,7 +225,7 @@ def score_actions(actions: list[dict], actual_code: str | None, spot: dict, solu
     )
     best = (
         actual
-        if actual and actual.get("frequency", 0.0) >= 0.01
+        if actual and actual.get("frequency", 0.0) >= IN_MIX_FREQ_FLOOR
         else _best_in_mix_action(actions)
     )
     preferred = max(actions, key=lambda row: row["frequency"])
@@ -234,7 +236,6 @@ def score_actions(actions: list[dict], actual_code: str | None, spot: dict, solu
 
 def _best_in_mix_action(actions: list[dict]) -> dict:
     """Use the same 1% in-mix EV basis as the canonical deviation grader."""
-    from src.solver.strategy import _best_in_mix
 
     frequencies = {row["code"]: row["frequency"] for row in actions if row.get("code")}
     evs = {row["code"]: row["ev_bb"] for row in actions if row.get("code")}
@@ -279,7 +280,7 @@ def range_plan(solution: dict) -> dict:
     }
 
 
-def action_contract(actions: list[dict], range_plan: dict) -> dict:
+def action_contract(actions: list[dict], range_plan: dict, preferred: dict) -> dict:
     """Keep continue frequency distinct from its call/raise components."""
     frequencies = {row["code"]: row["frequency"] for row in actions if row.get("code")}
     facing_bet = range_plan["facing_bet"]
@@ -287,8 +288,7 @@ def action_contract(actions: list[dict], range_plan: dict) -> dict:
         sum(freq for code, freq in frequencies.items() if code != "F")
         if facing_bet else None
     )
-    preferred = max(actions, key=lambda row: row["frequency"])
-    mixed = [row for row in actions if row["frequency"] >= 0.01]
+    mixed = [row for row in actions if row["frequency"] >= IN_MIX_FREQ_FLOOR]
     if facing_bet and continue_frequency is not None and continue_frequency >= 0.995:
         if preferred["frequency"] >= 0.97:
             summary = f"這個 combo 不棄牌，幾乎純 {preferred['label']}"
@@ -320,12 +320,13 @@ def preflop_roles(solution: dict, spot: dict) -> dict[str, str]:
     ]
     game_players = (solution.get("game") or {}).get("players") or []
     try:
-        from src.gtow.action_resolver import POSITION_ORDERS, _replay_preflop_actors
+        from src.hands.position_constants import CASH_POSITION_ORDERS as POSITION_ORDERS
+        from src.hands.preflop import replay_actors
 
         positions = POSITION_ORDERS.get(len(game_players))
         if not positions:
             return {}
-        actors = _replay_preflop_actors(tokens, positions)
+        actors = replay_actors(tokens, positions)
     except (ImportError, ValueError, IndexError):
         return {}
 

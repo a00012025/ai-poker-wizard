@@ -8,18 +8,6 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 
-async def run_with_user_token(bot, user_id, refresh_token, operation, *args, **kwargs):
-    """Set and clear thread-local credentials on the solver worker itself."""
-    def run():
-        bot._setup_user_token(user_id, refresh_token)
-        try:
-            return operation(*args, **kwargs)
-        finally:
-            bot._clear_user_token()
-
-    return await asyncio.to_thread(run)
-
-
 async def _private_account(bot, update, warning="裝置管理僅限私訊 Bot 使用。"):
     if update.effective_chat.type != "private":
         await update.message.reply_text(warning)

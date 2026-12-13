@@ -1,5 +1,5 @@
 import json
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -152,7 +152,7 @@ def test_live_review_url_multiway_postflop_uses_hu_projection():
 
 
 @pytest.mark.integration
-def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, monkeypatch):
+def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, monkeypatch, offline_credentials):
     bot, update, context, click = callback
     hand_id = "live:2026-07-14:abc"
     entries = [dict(hand_id="online-1", street="flop", decision_idx=0, ev_loss_bb=2, src="manual"),
@@ -169,8 +169,6 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, mon
          dict(gtow_hand_id=hand_id, source="live", raw_text=raw_hand["raw_text"], position="BB", hero_hand="Qh8c")],
         [dict(street="turn", decision_idx=0, excluded=False, approx_flags=[])],
     ])
-    bot._setup_user_token = Mock()
-    bot._clear_user_token = Mock()
     query = update.callback_query
     query.edit_message_text = AsyncMock()
     monkeypatch.setattr(gtow_solution_url, "build_last_hero_hand_url",

@@ -74,3 +74,22 @@ def test_enqueue_moves_old_25bb_medium_before_adding_30bb_medium(monkeypatch, co
         assert retired[0].args[1:] == (1,)
         assert [e["hand_id"] for e in json.loads(move.args[2])] == ["other", "old"]
         assert move.args[3:5] == (2, 3.0)
+
+
+@pytest.mark.integration
+def test_live_evidence_matches_trainer_bands_at_solver_boundaries(postgres):
+    from datetime import datetime, timezone
+
+    async def exercise(conn):
+        await conn.execute("""
+            CREATE TEMP TABLE ledger_decisions AS
+            SELECT 'A'::text spot_leaf, 'live'::text source, now() played_at,
+                   1 ev_loss_bb, false excluded, false discarded, false limp_origin,
+                   1 confidence, 'short'::text eff_stack, depth solver_depth_bb, 20 played_depth_bb
+            FROM (VALUES (25.125), (50.125), (60.125), (80.125)) depths(depth)
+        """)
+        for band, expected in (("short", 1), ("medium", 1), ("large", 2)):
+            row = await conn.fetchrow(q._LIVE_EVIDENCE_SQL, "A", datetime(2026, 1, 1, tzinfo=timezone.utc), band, .1)
+            assert row["n"] == expected
+
+    postgres(exercise)

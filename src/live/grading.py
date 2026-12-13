@@ -4,6 +4,7 @@ import copy
 import logging
 
 from src.hands.position_constants import POSITION_ORDERS
+from src.hands.preflop import collapse_callers
 from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE, match_single_stacks
 
 log = logging.getLogger(__name__)
@@ -123,7 +124,6 @@ def project_multiway_postflop(
     from src.gtow.api import nearest_depth
     from src.hands.multiway import (
         MULTIWAY_REAL_STRUCTURE_MARKER,
-        _collapse_multiway_to_hu,
         _reaches_flop,
         _simplify_multiway,
     )
@@ -154,7 +154,7 @@ def project_multiway_postflop(
     if not active or hero not in active or len(active) != 2:
         villain = _multiway_hero_fold_aggressor(streets, hero)
         fallback = (
-            _collapse_multiway_to_hu(preflop, hero, villain)
+            collapse_callers(preflop, POSITION_ORDERS[8], hero, villain=villain)
             if villain else None
         )
         if not fallback or _reaches_flop(fallback) != {hero, villain}:

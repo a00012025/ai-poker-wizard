@@ -12,8 +12,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from src.training.trainer_url import (MTT_DEPTHS, DEPTH_BAND_DEPTHS,
-                              drill_url_for_spot)
+from src.training.trainer_url import (
+    MTT_DEPTHS, DEPTH_BAND_DEPTHS, drill_url_for_spot, split_trainer_url,
+)
 from src.ledger.action_bias import LOSSY_MIN_BB, dominant_action_bias
 
 TPE = ZoneInfo("Asia/Taipei")
@@ -32,6 +33,15 @@ def analyze_table_url(day_start_taipei: str, day_end_taipei: str) -> str:
 BAND_ZH = {"short": "短籌(≤20)", "medium": "中籌(20-50)", "large": "深籌(>50)"}
 MIN_TRAINING_CONFIDENCE = 0.8
 FAMILY_PRIOR_N = 100
+
+_LEAF_MODES = """
+       mode() WITHIN GROUP (ORDER BY hero_cat) hero_cat,
+       mode() WITHIN GROUP (ORDER BY villain_cat) villain_cat,
+       mode() WITHIN GROUP (ORDER BY ip_oop) ip_oop,
+       mode() WITHIN GROUP (ORDER BY position) hero_pos,
+       mode() WITHIN GROUP (ORDER BY depth_band) depth_band,
+       mode() WITHIN GROUP (ORDER BY street) street"""
+
 
 def _source(source: str) -> str:
     if source not in {"online", "live"}:
@@ -58,12 +68,7 @@ SELECT spot_leaf, spot_category,
        count(*) n, sum(ev_loss_bb) total_ev, avg(ev_loss_bb) avg_ev,
        count(*) FILTER (WHERE NOT (approx_flags ?| array['sizing_snap','missing_solver_depth','analyzer_approximation'])) n_clean,
        avg(ev_loss_bb) FILTER (WHERE NOT (approx_flags ?| array['sizing_snap','missing_solver_depth','analyzer_approximation'])) avg_ev_clean,
-       mode() WITHIN GROUP (ORDER BY hero_cat)   hero_cat,
-       mode() WITHIN GROUP (ORDER BY villain_cat) villain_cat,
-       mode() WITHIN GROUP (ORDER BY ip_oop)     ip_oop,
-       mode() WITHIN GROUP (ORDER BY position)   hero_pos,
-       mode() WITHIN GROUP (ORDER BY depth_band) depth_band,
-       mode() WITHIN GROUP (ORDER BY street)     street
+       {_LEAF_MODES}
 FROM ledger_decisions
 WHERE {eligible(source)} AND spot_leaf IS NOT NULL{win}
 GROUP BY spot_leaf, spot_category
@@ -138,12 +143,7 @@ WITH base AS (
 ), leaf_stats AS (
   SELECT spot_parent, spot_leaf representative_leaf, sum(ev_loss_bb) leaf_total_ev,
          count(*) leaf_n,
-         mode() WITHIN GROUP (ORDER BY hero_cat) hero_cat,
-         mode() WITHIN GROUP (ORDER BY villain_cat) villain_cat,
-         mode() WITHIN GROUP (ORDER BY ip_oop) ip_oop,
-         mode() WITHIN GROUP (ORDER BY position) hero_pos,
-         mode() WITHIN GROUP (ORDER BY depth_band) depth_band,
-         mode() WITHIN GROUP (ORDER BY street) street,
+         {_LEAF_MODES},
          row_number() OVER (PARTITION BY spot_parent
                             ORDER BY sum(ev_loss_bb) DESC, count(*) DESC, spot_leaf) rn
   FROM base GROUP BY spot_parent, spot_leaf
@@ -203,42 +203,24 @@ def _drill_url(r, depths) -> str | None:
         pot_type=parts[1] if len(parts) > 1 else None, depths=depths)
 
 
-def drill_url_for_item(row: dict, depths: list[int], samples,
-                       exact_builder=None) -> str | None:
-    """Build the safest available Trainer link for one ranked item.
-
-    Preflop families use the verified multi-depth shortcuts.  Postflop has no
-    faithful shortcut, so use the highest-loss source hand from the exact
-    representative action line to build a GTOW Custom Trainer URL.  Failure is
-    still honest ``None``; never substitute a nearby but different spot.
-    """
-    url = _drill_url(row, depths)
-    if url or not samples:
-        return url
-    if exact_builder is None:
-        from src.training.queue_solver import queue_drill_url_for_decision
-        exact_builder = queue_drill_url_for_decision
-    try:
-        return exact_builder(dict(samples[0]))
-    except Exception:
-        return None
-
-
 def drill_urls_for_item(row: dict, depths: list[int], samples,
                         exact_builder=None) -> list[str]:
-    """Keep each solution segment of one prescription visible."""
-    from src.training.trainer_url import drill_urls_for_spot
-    if "flat_vsSqueeze" not in str(row.get("spot_leaf") or ""):
-        parts = row["spot_leaf"].split(":")
-        urls = drill_urls_for_spot(
-            row["spot_category"], hero_pos=row.get("hero_pos"),
-            hero_cat=row.get("hero_cat"), villain_cat=row.get("villain_cat"),
-            ip_oop=row.get("ip_oop"),
-            pot_type=parts[1] if len(parts) > 1 else None, depths=depths)
-        if urls:
-            return urls
-    url = drill_url_for_item(row, depths, samples, exact_builder=exact_builder)
-    return [url] if url else []
+    """Split supported shortcuts by solution. Only postflop needs a single-hand fallback.
+
+    Unsupported preflop lines go directly to the source range loader in enrich_drill_ranges.
+    """
+    url = _drill_url(row, depths)
+    if url:
+        return split_trainer_url(url)
+    if not samples or row.get("spot_category") not in {"flop", "turn", "river"}:
+        return []
+    if exact_builder is None:
+        from src.training.queue_solver import queue_drill_url_for_decision as exact_builder
+    try:
+        url = exact_builder(dict(samples[0]))
+        return [url] if url else []
+    except Exception:
+        return []
 
 
 def is_fragile(row: dict, rel_threshold: float = 0.30, min_clean_n: int = 10) -> bool:
@@ -312,35 +294,18 @@ async def enrich_drill_ranges(items: list[dict], *, conn=None,
     return items
 
 
-async def leaderboard(conn, min_n=50, top=5, since=None, source="online", *,
-                      solution_loader=None, next_actions_loader=None, exact_loader=None):
-    """since=None → all-history (CLI/preview); a datetime restricts every
-    aggregate (ranking, bands, samples) to that window."""
+async def leaderboard(conn, min_n=50, top=5, since=None, source="online", *, family_mean=None):
+    """Rank exact leaves, or pool parent families toward the given global mean."""
     extra = [since] if since else []
-    rows = await conn.fetch(leader_sql(since, source), min_n, top, *extra)
-    items = await _evidence_items(conn, [dict(r) for r in rows], since, source)
-    return await enrich_drill_ranges(
-        items, conn=conn, solution_loader=solution_loader,
-        next_actions_loader=next_actions_loader, exact_loader=exact_loader)
+    family = family_mean is not None
+    if family:
+        raw = await conn.fetch(family_sql(since, source), min_n, *extra)
+        rows = rank_hierarchical_rows(raw, family_mean)[:top]
+        for row in rows:
+            row.update(spot_leaf=row["representative_leaf"], diagnosis_level="parent")
+    else:
+        rows = [dict(row) for row in await conn.fetch(leader_sql(since, source), min_n, top, *extra)]
 
-
-async def hierarchical_leaderboard(conn, min_n=25, top=5, since=None,
-                                   source="online", prior_n=FAMILY_PRIOR_N, *,
-                                   solution_loader=None, next_actions_loader=None, exact_loader=None):
-    """Parent-family focus ranking + exact representative evidence."""
-    extra = [since] if since else []
-    rows = await conn.fetch(family_sql(since, source), min_n, *extra)
-    global_avg = await conn.fetchval(global_avg_sql(since, source), *extra)
-    ranked = rank_hierarchical_rows(rows, float(global_avg or 0), prior_n=prior_n)[:top]
-    for row in ranked:
-        row.update(spot_leaf=row["representative_leaf"], diagnosis_level="parent")
-    items = await _evidence_items(conn, ranked, since, source, family=True)
-    return await enrich_drill_ranges(
-        items, conn=conn, solution_loader=solution_loader,
-        next_actions_loader=next_actions_loader, exact_loader=exact_loader)
-
-
-async def _evidence_items(conn, rows, since, source, *, family=False):
     leaves = [r["spot_leaf"] for r in rows]
     keys = [r["diagnosis_key"] for r in rows] if family else leaves
     samples = await grouped_evidence(conn, sample_sql(since, source), leaves, since)
@@ -360,4 +325,4 @@ async def _evidence_items(conn, rows, since, source, *, family=False):
         if family:
             item["prescription_bands"] = bands[leaf]
         out.append(item)
-    return out
+    return await enrich_drill_ranges(out, conn=conn)

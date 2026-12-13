@@ -12,7 +12,7 @@ import telegram
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
-from .accounts import run_with_user_token
+from src.gtow.api import run_with_user_token
 from .delivery import _ResilientStatus, _send_reply, _send_status, _tg_retry
 
 # Upload analysis timeout (seconds)
@@ -81,7 +81,7 @@ async def _analyze_history(bot, hands, caption, user_id, refresh_token, status, 
 
     async with asyncio.timeout(ANALYSIS_TIMEOUT):
         task = asyncio.create_task(run_with_user_token(
-            bot, user_id, refresh_token, analyze_hands, hands, delay=0.3, on_progress=notify,
+            user_id, refresh_token, analyze_hands, hands, delay=0.3, on_progress=notify,
             starting_stack=stack, tournament_size=size,
         ))
         task.add_done_callback(lambda _: progress.put_nowait(None))

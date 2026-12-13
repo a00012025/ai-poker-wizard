@@ -40,19 +40,11 @@ def _depth_band_from_url(url: str) -> tuple[bool, str | None]:
     if not depths:
         return False, None
 
-    from src.training.trainer_url import DEPTH_BAND_DEPTHS, MTT_DEPTHS
+    from src.training.queue_sources import scope_for_depths
+    from src.training.trainer_url import training_depth_scope
 
-    if depths == tuple(MTT_DEPTHS):
-        return True, None
-    for band in ("short", "medium", "large"):
-        if depths == tuple(DEPTH_BAND_DEPTHS[band]):
-            return True, band
-
-    # Exact custom spots use one solver depth rather than a band list.
-    if len(depths) == 1:
-        depth = depths[0]
-        return True, "short" if depth <= 25 else ("medium" if depth <= 50 else "large")
-    return False, None
+    scope = training_depth_scope(depths[0]) if len(depths) == 1 else scope_for_depths(depths)
+    return scope is not None, None if scope == "all" else scope
 
 
 def drill_depth_scope(row: Mapping) -> str:

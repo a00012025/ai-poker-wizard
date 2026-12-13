@@ -130,7 +130,7 @@ def test_formatter_low_rank_first_class_uses_canonical_solver_row():
     }
     full = format_hand_detail(sol, "45o", "BB")
     assert "【BB 54o】" in full and "Call: 100.0%" in full
-    assert format_spot_compact(sol, "45o", "BB") == "GTO: Call 100%"
+    assert format_spot_compact(sol, gf._compact_frequencies(sol, "45o", "BB", None)) == "GTO: Call 100%"
 
 
 @pytest.mark.parametrize("reach", [0.001, 0.005, 1.0])
@@ -160,9 +160,9 @@ def test_formatter_low_range_exact_combo_not_aggregated(reach):
     assert full == gf.format_hand_detail(sol, "8cAc", "LJ")
     assert "【LJ A☘️8☘️（A8s）】" in full and "All-in 99%" in full
     assert "16.90bb" in full and "Fold: 94" not in full
-    assert gf.format_spot_compact(sol, "Ac8c", "LJ", combo_idx=idx) == "GTO: All-in 99%"
+    assert gf.format_spot_compact(sol, gf._compact_frequencies(sol, "Ac8c", "LJ", idx)) == "GTO: All-in 99%"
     # A malformed index must never pick up the strategy of a different hand.
-    assert gf.format_spot_compact(sol, "Ac8c", "LJ", combo_idx=idx - 1326) == ""
+    assert gf._compact_frequencies(sol, "Ac8c", "LJ", idx - 1326) is None
 
 
 @pytest.mark.integration
@@ -230,7 +230,7 @@ def test_formatter_ev_loss_excludes_zero_frequency_noise():
     ])
     detail = gf.ev_loss_detail(solution, "C", *hero)
     assert detail["best_code"] == "C" and detail["ev_loss"] == 0.
-    assert gf.format_ev_comparison(solution, "C", *hero) is None
+    assert gf.format_ev_comparison(solution, "C", detail) is None
 
 
 @pytest.mark.integration
@@ -249,7 +249,7 @@ def test_mixed_bet_uses_reliable_common_actions_as_ev_floor(taken_ev, common_ev,
     assert detail["taken_in_mix"] and detail["negligible"] == (loss == 0.)
     if loss:
         assert detail["best_code"] == "X"
-        assert "1.32bb" in gf.format_ev_comparison(solution, "R3.25", *hero)
+        assert "1.32bb" in gf.format_ev_comparison(solution, "R3.25", detail)
 
 
 @pytest.mark.parametrize("size,reach,expected", [
@@ -280,8 +280,8 @@ def test_compact_offrange_exact_combo_returns_no_data():
     player["simple_hand_counters"] = {hand: {"actions_total_frequencies": {"F": .991, "C": .004}}}
     fold, call = sol["action_solutions"]
     fold["strategy"][idx], call["strategy"][idx], call["evs"][idx] = 0, 1, 9.9
-    assert gf.format_spot_compact(sol, hand, position, combo_idx=solver_strategy.combo_index_for_hand("Qs9d"))
-    assert gf.format_spot_compact(sol, hand, position, combo_idx=idx) == ""
+    assert gf._compact_frequencies(sol, hand, position, solver_strategy.combo_index_for_hand("Qs9d"))
+    assert gf._compact_frequencies(sol, hand, position, idx) is None
     assert gf.ev_loss_detail(sol, "C", hand, position, False, idx) is None
 
 
@@ -297,3 +297,12 @@ def test_missing_pot_cannot_establish_a_mixed_action_loss():
     ])
     detail = gf.ev_loss_detail(solution, "R2", *hero)
     assert detail["ev_loss"] == 0. and detail["pot_bb"] is None
+
+
+def test_missing_exact_strategy_cannot_use_other_suits_as_evidence():
+    solution, hand, position, _, idx = _decision("AdTh", "BB", 5, [("X", 1., 0)])
+    solution["players_info"][0]["simple_hand_counters"] = {
+        hand: {"actions_total_frequencies": {"X": 1.}},
+    }
+    solution["action_solutions"][0].pop("strategy")
+    assert gf._compact_frequencies(solution, hand, position, idx) is None

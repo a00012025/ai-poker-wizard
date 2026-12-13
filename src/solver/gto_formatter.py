@@ -403,13 +403,12 @@ def format_full_spot(spot_solution: dict, hero_hand: str = None, hero_position: 
 
 def _compact_frequencies(solution, hero_hand, hero_position, combo_idx):
     """None denotes an unreachable hand, {} requests whole-range frequencies."""
-    actions = solution.get("action_solutions", [])
-    if combo_idx is not None and actions and "strategy" in actions[0]:
-        if not _combo_idx_in_player_range(solution, hero_position, combo_idx):
+    if combo_idx is not None:
+        actions = solution.get("action_solutions") or []
+        if (not _combo_idx_in_player_range(solution, hero_position, combo_idx)
+                or any(len(a.get("strategy") or []) != 1326 for a in actions)):
             return None
-        frequencies = _visible_strategy(actions, combo_idx)
-        if frequencies:
-            return frequencies
+        return _visible_strategy(actions, combo_idx) or None
     player = _player_info(solution, hero_position)
     if not player:
         return None
@@ -417,18 +416,8 @@ def _compact_frequencies(solution, hero_hand, hero_position, combo_idx):
     return data.get("actions_total_frequencies", {})
 
 
-def format_spot_compact(spot_solution: dict, hero_hand: str, hero_position: str,
-                        min_freq: float = 0.05, combo_idx: int | None = None) -> str:
-    """Format compact GTO line: one line with actions ≥ min_freq.
-
-    For postflop, pass combo_idx to get combo-specific frequencies instead of
-    aggregate hand frequencies (e.g., Ks9s vs K9s average which includes Kc9c).
-
-    Output example:
-        GTO: Raise 68% / Call 32%
-        GTO: Bet 20% pot 97%
-    """
-    frequencies = _compact_frequencies(spot_solution, hero_hand, hero_position, combo_idx)
+def format_spot_compact(spot_solution, frequencies, min_freq=0.05) -> str:
+    """Format the same reachable strategy used by the action verdict."""
     if frequencies is None:
         return ""
     rows = frequencies.items() if frequencies else (
@@ -439,15 +428,8 @@ def format_spot_compact(spot_solution: dict, hero_hand: str, hero_position: str,
     return "GTO: " + " / ".join(parts) if parts else ""
 
 
-def format_ev_comparison(spot_solution: dict, taken_code: str, hero_hand: str,
-                         hero_pos: str, is_preflop: bool, combo_idx: int | None = None) -> str | None:
-    """Format EV comparison between hero's action and the best action.
-
-    Returns e.g.: "⚠ EV 損失 3.71bb（All-in 7.04bb vs Raise 10.75bb）" or None if no loss or data unavailable.
-    """
-    detail = ev_loss_detail(
-        spot_solution, taken_code, hero_hand, hero_pos, is_preflop, combo_idx
-    )
+def format_ev_comparison(spot_solution, taken_code, detail) -> str | None:
+    """Use the same EV comparison for the full and compact reports."""
     if not detail or detail["ev_loss"] < 0.005:
         return None  # No significant loss
 

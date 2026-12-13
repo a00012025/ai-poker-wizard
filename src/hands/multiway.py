@@ -8,6 +8,7 @@ from src.gtow.api import (
 )
 from src.hands.betting import _compute_preflop_pot
 from src.hands.position_constants import POSITION_ORDER
+from src.hands.preflop import collapse_callers, seat_actions
 from src.solver.tree_policy import tree_params
 
 
@@ -18,35 +19,9 @@ MULTIWAY_SPR_MAX_REDUCTION = float(os.getenv("MULTIWAY_SPR_MAX_REDUCTION", "0.75
 MULTIWAY_REAL_STRUCTURE_MARKER = "保留真實下注結構"
 
 
-def _seat_actions(preflop):
-    from src.gtow.action_resolver import _replay_preflop_actors
-
-    tokens = [t for t in (preflop or "").split("-") if t]
-    return list(zip(_replay_preflop_actors(tokens, POSITION_ORDER), tokens))
-
-
-def _collapse_multiway_to_hu(preflop: str, hero_pos: str, villain_pos: str) -> str:
-    """Replace each pure cold caller with a single fold. Preserve all raises faced."""
-    actions = _seat_actions(preflop)
-    callers = {p for p, code in actions if code == "C"}
-    raisers = {p for p, code in actions if code.startswith("R") or code == "AI"}
-    dropped = callers - raisers - {hero_pos, villain_pos}
-    if not dropped:
-        return preflop
-    seen = set()
-    result = []
-    for pos, code in actions:
-        if pos not in dropped:
-            result.append(code)
-        elif pos not in seen:
-            seen.add(pos)
-            result.append("F")
-    return "-".join(result)
-
-
 def _reaches_flop(preflop: str) -> set[str]:
     """The last action for each seat determines who sees the flop."""
-    return {p for p, code in dict(_seat_actions(preflop)).items() if code != "F"}
+    return {p for p, code in dict(seat_actions(preflop.split("-"), 8)).items() if code != "F"}
 
 
 def _reconcile_preflop_with_streets(
@@ -175,7 +150,7 @@ def _simplify_multiway(hand: dict, hero_pos: str, gametype: str, depth: float) -
     if not villain_pos:
         return original
 
-    real = _collapse_multiway_to_hu(preflop, hero_pos, villain_pos)
+    real = collapse_callers(preflop, POSITION_ORDER, hero_pos, villain=villain_pos)
     if _reaches_flop(real) <= {hero_pos, villain_pos}:
         # Match the flop stack-to-pot ratio after dropping the callers' dead money.
         is_cash = (gametype or "").startswith("Cash")

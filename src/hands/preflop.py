@@ -1,28 +1,8 @@
 """Replay position-ordered preflop tokens after the first orbit."""
 
 from collections.abc import Iterator
-from itertools import cycle
 
 from src.hands.position_constants import POSITION_ORDERS
-
-
-def seat_actions(tokens: list[str], npl: int) -> Iterator[tuple[str, str]]:
-    """Continuation tokens cycle over first-round non-folders in seat order.
-
-    Empty placeholders consume a seat without emitting an action.
-    """
-    order = POSITION_ORDERS.get(npl, POSITION_ORDERS[8])
-    active = []
-    for i, token in enumerate(tokens[:npl]):
-        if not token:
-            continue
-        pos = order[i] if i < len(order) else f"P{i}"
-        yield pos, token
-        if token != "F":
-            active.append(pos)
-    for pos, token in zip(cycle(active), tokens[npl:]):
-        if token:
-            yield pos, token
 
 
 def is_all_in(code):
@@ -54,3 +34,39 @@ def continuation_turns(parts, players, *, skip_shoves=False):
             seats.pop(cursor)
         else:
             cursor += 1
+
+
+def replay_actors(tokens: list[str], positions: list[str]) -> list[str]:
+    """Attribute the opening orbit and later rounds to seats still in the pot."""
+    actors = positions[:len(tokens)]
+    for index, seat, _ in continuation_turns(tokens, len(positions)):
+        if index == len(tokens):
+            break
+        actors.append(positions[seat])
+    return actors
+
+
+def seat_actions(tokens: list[str], npl: int) -> Iterator[tuple[str, str]]:
+    """Empty placeholders consume a seat without emitting an action."""
+    order = POSITION_ORDERS.get(npl, POSITION_ORDERS[8])
+    for actor, token in zip(replay_actors(tokens, order), tokens):
+        if token:
+            yield actor, token
+
+
+def collapse_callers(line, positions, hero, *, villain=None):
+    """Keep both heads-up players and all raisers, including short shoves.
+
+    With no designated villain, collapse only callers who later folded (H3480).
+    """
+    tokens = [t for t in (line or "").split("-") if t]
+    actions = list(zip(replay_actors(tokens, positions), tokens))
+    callers = {p for p, code in actions if code == "C"}
+    raisers = {p for p, code in actions if code.startswith(("R", "AI"))}
+    dropped = callers - raisers - {hero, villain}
+    if villain is None:
+        dropped &= {p for p, last in dict(actions).items() if last == "F"}
+    if not dropped:
+        return line
+    return "-".join("F" if p in dropped else code for i, (p, code) in enumerate(actions)
+                    if i < len(positions) or p not in dropped)

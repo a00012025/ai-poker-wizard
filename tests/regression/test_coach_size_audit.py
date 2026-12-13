@@ -55,3 +55,14 @@ def test_prior_check_does_not_justify_losing_call_or_off_tree_river(claim, error
         _decision("river", "X", off_tree=True),
     ]}
     assert set(audit_draft(claim, digest).violations) == set(errors)
+
+
+@pytest.mark.parametrize("street", ["Preflop", "翻牌前"])
+def test_preflop_verdict_does_not_grade_unreachable_flop(street):
+    digest = {"all_decisions": [_decision("preflop", "C"), _decision("flop", "C", off_tree=True)]}
+    assert audit_draft(f"{street} 跟注正確。", digest).ok
+    assert not audit_draft("翻牌 跟注正確。", digest).ok
+
+
+def test_followup_marker_cannot_hide_a_later_unsupported_claim():
+    assert not audit_draft("FOLLOWUP: 還能怎麼打？\n實戰損失 123bb。", {}).ok

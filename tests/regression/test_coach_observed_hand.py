@@ -1,5 +1,6 @@
 """Observed hand facts remain available when solver coverage is partial."""
-from src.coach.teaching import build_teaching_digest, audit_draft, render_fallback
+from src.coach.audit import audit_draft
+from src.coach.teaching import build_teaching_digest, render_fallback
 from tests.regression.coach_fixtures import _h3944_zero_preflop_range_context, _h3818_like_context
 
 
