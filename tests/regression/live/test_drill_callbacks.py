@@ -6,7 +6,7 @@ import pytest
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest
 
-from src.ledger.scorecard import weekly_tg_payload
+from src.ledger.scorecard_render import weekly_tg_payload
 from src.telegram_bot.bot import PokerWizardBot
 from src.telegram_bot.queue import _present_queue_detail
 from src.telegram_bot.queue_views import (

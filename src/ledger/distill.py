@@ -7,12 +7,14 @@ this module can always be re-run over the archive when taxonomy evolves.
 from __future__ import annotations
 
 
-# Single official taxonomy (§4.2): action-line spot columns come from
-# spot_taxonomy via backfill_spots; the legacy ~15-bucket family/texture is
-# no longer written. Only the shared pot-type helper remains imported.
+from src.hands.position_constants import POSITION_ORDERS
+from src.ledger.game_points import (
+    STREET_ORDER, _norm_code, best_action, decode_gtow_depth, depth_band, selected_action, street_of,
+)
 from src.ledger.spot_categorizer import compute_pot_type_from_preflop
+from src.ledger.spot_positions import postflop_rank
+from src.ledger.spot_taxonomy import _preflop_seat_tokens, norm_pot_type, walk_spots_from_parsed
 
-STREET_ORDER = ["preflop", "flop", "turn", "river"]
 CHIPEV_FLAG = "chipev_grading"
 DEPTH_GAP_BB = 3.0
 SIZING_SNAP_REL = 0.25
@@ -23,46 +25,6 @@ ZERO_LOSS_THRESHOLD_BB = 0.0
 
 class ListOnlyReconstructionError(ValueError):
     """The list row is not rich enough to reconstruct decisions faithfully."""
-
-
-def depth_band(bb: float) -> str:
-    if bb < 15: return "le15"
-    if bb < 25: return "15_25"
-    if bb < 40: return "25_40"
-    return "40plus"
-
-
-def decode_gtow_depth(value) -> float | None:
-    """Decode GTOW's canonical ``bb + 0.125`` tree identifier to human bb.
-
-    Decision-local effective depths can also be non-canonical decimals (for
-    example 34.692); those are already real bb and must remain untouched.
-    """
-    try:
-        depth = float(value) if value not in (None, "") else None
-    except (TypeError, ValueError):
-        return None
-    if depth is None:
-        return None
-    whole = round(depth - 0.125)
-    if abs(depth - (whole + 0.125)) < 1e-6:
-        return float(whole)
-    return depth
-
-
-def _street_of(gp: dict) -> str:
-    t = (gp.get("real_game") or {}).get("current_street", {}).get("type", "")
-    t = (t or "").lower()
-    return t if t in STREET_ORDER else "preflop"
-
-
-def _norm_code(code: str) -> str:
-    """Normalize GTOW action code to spot_categorizer token vocabulary."""
-    if not code: return ""
-    if code == "RAI": return "AI"
-    if code.startswith("B"):          # defensive: bets appear as R{n} in solved codes
-        return "R" + code[1:] if len(code) > 1 else "R2"
-    return code                        # F / C / X / R{n} pass through
 
 
 def _facing(street_actions: list[dict]) -> str:
@@ -191,11 +153,9 @@ def _hero_code_is_exact(action_code: str) -> bool:
 
 def _list_row_to_parsed(list_row: dict) -> tuple[dict, dict[tuple[str, int], dict]]:
     """Build walk_spots_from_parsed input and keyed hero-grade metadata."""
-    from src.ledger.spot_taxonomy import _PREFLOP_ORDER, _postflop_rank, _preflop_seat_tokens
-
     hero = list_row.get("player_position") or ""
     npl = list_row.get("total_players")
-    if npl not in _PREFLOP_ORDER or hero not in _PREFLOP_ORDER[npl]:
+    if npl not in POSITION_ORDERS or hero not in POSITION_ORDERS[npl]:
         raise ListOnlyReconstructionError("invalid table size or hero position")
 
     preflop = _list_actions(list_row, "preflop", required=True)
@@ -229,7 +189,7 @@ def _list_row_to_parsed(list_row: dict) -> tuple[dict, dict[tuple[str, int], dic
 
     check_attribution("preflop", list(zip((p for p, _ in seat_tokens), preflop)))
 
-    order = _PREFLOP_ORDER[npl]
+    order = POSITION_ORDERS[npl]
     active = set(order)
     saw_preflop_allin = False
     for pos, code in seat_tokens:
@@ -255,7 +215,7 @@ def _list_row_to_parsed(list_row: dict) -> tuple[dict, dict[tuple[str, int], dic
         if npl == 2 and active == {"SB", "BB"}:
             street_order = ["BB", "SB"]
         else:
-            ranked = [(p, _postflop_rank(p)) for p in active]
+            ranked = [(p, postflop_rank(p)) for p in active]
             if any(rank is None for _, rank in ranked):
                 raise ListOnlyReconstructionError("unknown postflop position")
             street_order = [p for p, _ in sorted(ranked, key=lambda item: item[1])]
@@ -296,9 +256,6 @@ def distill_hand_from_list(list_row: dict) -> tuple[dict, list[dict]]:
     """
     if not should_skip_zeroloss_detail(list_row):
         raise ListOnlyReconstructionError("hand is not solved exact-zero-loss")
-
-    from src.ledger.spot_categorizer import compute_pot_type_from_preflop
-    from src.ledger.spot_taxonomy import norm_pot_type, walk_spots_from_parsed
 
     parsed, hero_meta = _list_row_to_parsed(list_row)
     if parsed["streets"]:
@@ -388,18 +345,12 @@ def distill_hand(list_row: dict, detail: dict) -> tuple[dict, list[dict]]:
         rga = gp.get("real_game_action") or {}
         sga = gp.get("solved_game_action") or rga
         pos = rga.get("position", "")
-        street = _street_of(gp)
+        street = street_of(gp)
         code = _norm_code(sga.get("code") or rga.get("code") or "")
 
-        sol = gp.get("analysis_solved") or {}
-        avail = sol.get("available_actions") or []
-        is_hero_decision = pos == hero_pos and any(a.get("selected") for a in avail)
-
-        if is_hero_decision:
-            sel = next(a for a in avail if a.get("selected"))
-            best = next((a for a in avail if a.get("correctness") == "BEST_MOVE"), None)
-            if best is None:
-                best = max(avail, key=lambda a: float(a.get("ev") or 0))
+        if sel := selected_action(gp, hero_pos):
+            sol = gp["analysis_solved"]
+            best = best_action(gp)
             idx = hero_count[street]
 
             flags = list(hand_flags)

@@ -11,27 +11,28 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from src.training.queue_sources import (
-    QueueGranularityError,
-    resolve_sources,
+    backfill_live_preflop_pot_lines as backfill_live_preflop_pot_lines,
     resolve_queue_rows, training_scope,
     json_list,
     dedupe_entries,
     depths_for_scope,
-    diff_new_entries,
     reopen_decision,
     source_entries_for_depth_scope,
-    validate_queue_sources,
 )
 from src.gtow.reconstruct import load_archived_detail
 from src.training.queue_solver import (
     _decision_effective_depth, queue_drill_url_from_sources,
-    queue_training_scope_from_sources, scoped_drill_url,
+    scoped_drill_url,
 )
 from src.ledger import spot_leaderboard as lb
 from src.ledger.action_bias import LOSSY_MIN_BB, dominant_action_bias
 from src.hands.card_display import cards_to_emoji
 from src.ledger.spot_leaderboard import analyze_table_url
-from src.ledger.spot_naming import compact_spot_name
+from src.ledger.spot_naming import compact_spot_name, drill_depth_scope
+from src.training.queue_store import (
+    _OPEN_DRILL_SQL as _OPEN_DRILL_SQL, QueueBatch, enqueue, enqueue_one,
+    move_drill, pending_collision, replace_sources, reset_if_changed,
+)
 
 TPE = ZoneInfo("Asia/Taipei")
 log = logging.getLogger(__name__)
@@ -58,30 +59,20 @@ _HONEST = f"{lb.eligible()} AND spot_leaf IS NOT NULL"
 _APPROX_KEYS = ("sizing_snap", "missing_solver_depth", "analyzer_approximation")
 
 
-def _has_approx(flags) -> bool:
-    return any(f in _APPROX_KEYS for f in json_list(flags))
-
-
 _STREET_ORDER = {"preflop": 0, "flop": 1, "turn": 2, "river": 3}
-_STREET_TITLE = {"preflop": "Preflop", "flop": "Flop", "turn": "Turn", "river": "River"}
+
+
+def _decision_order(row):
+    return _STREET_ORDER.get(row.get("street"), 9), int(row.get("decision_idx") or 0)
 
 
 def low_frequency_anchor(decisions: list[dict], worst_street: str,
                          worst_idx: int) -> dict | None:
-    """Earliest prior hero decision whose chosen action is <=5% in GTO.
-
-    This is a review-order hint, not an EV severity score: the queue remains
-    ranked by realized EV loss.  All ledger_decisions are hero decisions.
-    """
+    """Earliest low-frequency choice before the worst decision. Does not affect EV ranking."""
     worst_key = (_STREET_ORDER.get(worst_street, 9), int(worst_idx or 0))
-    ordered = sorted(decisions, key=lambda d: (
-        _STREET_ORDER.get(d.get("street"), 9), int(d.get("decision_idx") or 0)))
-    for dec in ordered:
-        key = (_STREET_ORDER.get(dec.get("street"), 9), int(dec.get("decision_idx") or 0))
-        freq = dec.get("taken_freq")
-        if key < worst_key and freq is not None and float(freq) <= LOW_FREQUENCY_BRANCH:
-            return dec
-    return None
+    eligible = (d for d in decisions if d.get("taken_freq") is not None
+                and float(d["taken_freq"]) <= LOW_FREQUENCY_BRANCH and _decision_order(d) < worst_key)
+    return min(eligible, key=_decision_order, default=None)
 
 
 def _spot_fields(row):
@@ -90,25 +81,21 @@ def _spot_fields(row):
 
 
 def review_label(row: dict) -> str:
-    """`復盤 {M/D} {hero combo w/ suits} {spot_desc_zh(worst decision)} −{ev:.1f}bb`
-    (+⚠近似 when the worst decision leans on an off-tree approximation, §5.2).
-
-    The exact combo is included so the owner knows which hand to read in the
-    Study solution the link opens to."""
-    from src.ledger.scorecard import spot_desc_zh
+    """Identify the exact hand in Study and flag approximations on its worst decision."""
+    from src.ledger.spot_naming import spot_desc_zh
     played = row.get("played_at")
     md = played.astimezone(TPE).strftime("%-m/%-d") if played else "?"
     desc = spot_desc_zh(dict(_spot_fields(row), hero_pos=row.get("hero_pos"), street=row.get("spot_category")))
     hand = cards_to_emoji(row.get("hero_hand"))
     ev = float(row.get("max_ev") or 0.0)
-    anchor_title = _STREET_TITLE.get(row.get("review_anchor_street"))
+    street = row.get("review_anchor_street")
+    anchor_title = street.title() if street in _STREET_ORDER else None
     hint = (f"（{anchor_title} 走了低頻分支，建議從 {anchor_title} 開始看）"
             if anchor_title else "")
     line_freq = row.get("line_frequency")
-    rare = bool(row.get("rare_line"))
     rare_hint = (f" ⚠GTO 低頻路線 {float(line_freq) * 100:.3g}%"
-                 if rare and line_freq is not None else "")
-    warn = " ⚠近似" if _has_approx(row.get("approx_flags")) else ""
+                 if row.get("rare_line") and line_freq is not None else "")
+    warn = " ⚠近似" if any(f in _APPROX_KEYS for f in json_list(row.get("approx_flags"))) else ""
     return (f"復盤 {md} {hand + ' ' if hand else ''}{desc} −{ev:.1f}bb"
             f"{hint}{rare_hint}{warn}")
 
@@ -130,7 +117,7 @@ def _study_solution_link(row: dict, *, detail: dict | None = None) -> dict | Non
     if not (raw_path and hero_pos and street and idx is not None):
         return None
     try:
-        from src.gtow.solution_url import build_hand_solution_link
+        from src.gtow.review_link import build_hand_solution_link
         if detail is None:
             detail = load_archived_detail(raw_path)
         if not detail:
@@ -150,24 +137,14 @@ def _study_solution_url(row: dict) -> str | None:
 
 
 def qex_submenu(decisions: list[dict], queue_id: int) -> list[dict]:
-    """Sub-menu rows for a review item's decisions (§6.2).
-
-    New rows carry the stable ledger decision identity
-    ``gtow_hand_id/street/decision_idx``.  ``ledger_decisions.id`` is volatile
-    because re-ingesting a hand deletes and re-inserts that hand's decisions.
-    NEVER put the spot_leaf string in callback_data; it blows Telegram's
-    64-byte limit.
-    """
-    from src.ledger.scorecard import spot_desc_zh
+    """Use stable hand/street/index keys. Row IDs change on re-ingest."""
+    from src.ledger.spot_naming import spot_desc_zh
     rows = []
-    for d in sorted(decisions, key=lambda d: (_STREET_ORDER.get(d.get("street"), 9), d["decision_idx"])):
+    for d in sorted(decisions, key=_decision_order):
         ev = float(d.get("ev_loss_bb") or 0.0)
         desc = spot_desc_zh(dict(_spot_fields(d), hero_pos=d.get("position"), street=d.get("spot_category")))
         prefix = f"➕ {d.get('street')} "
         suffix = f"｜損失 {ev:.1f}bb" if ev > 0 else ""
-        # Preserve the only actionable annotation when a long action-line
-        # description needs truncation. Frequency/BEST_MOVE details live in
-        # GTOW Study; this picker only answers which line to add.
         desc_budget = max(0, 60 - len(prefix) - len(suffix))
         callback_data = f"qad2:{queue_id}:{d['gtow_hand_id']}:{d['street']}:{int(d['decision_idx'])}"
         rows.append({"text": prefix + desc[:desc_budget] + suffix,
@@ -209,185 +186,6 @@ _PRESCRIPTION_SCOPE_SQL = f"""CASE
   THEN {_TRAINING_SCOPE_SQL} ELSE 'all' END"""
 
 
-
-# ── shared upsert policy (the ONE enqueue; live_flow imports this) ────────────
-_OPEN_DRILL_SQL = """
-SELECT id, source_hands, n_sources, total_ev_loss_bb, depth_scope, status, spot_leaf
-FROM drill_queue
-WHERE spot_leaf = $1 AND depth_scope = $2
-  AND kind = 'drill' AND status IN ('pending', 'prescribed')
-ORDER BY (status = 'pending') DESC, last_added DESC LIMIT 1
-"""
-
-_MERGE_SQL = """
-UPDATE drill_queue SET
-  source_hands = $2::jsonb,
-  n_sources = $3,
-  total_ev_loss_bb = COALESCE(total_ev_loss_bb, 0) + $4,
-  gtow_settings_hash = CASE
-    WHEN $5::text IS NOT NULL AND drill_url IS DISTINCT FROM $5::text
-      THEN NULL ELSE gtow_settings_hash END,
-  gtow_drill_synced_at = CASE
-    WHEN $5::text IS NOT NULL AND drill_url IS DISTINCT FROM $5::text
-      THEN NULL ELSE gtow_drill_synced_at END,
-  gtow_training_started_at = CASE
-    WHEN $5::text IS NOT NULL AND drill_url IS DISTINCT FROM $5::text
-      THEN NULL ELSE gtow_training_started_at END,
-  gtow_baseline_totals = CASE
-    WHEN $5::text IS NOT NULL AND drill_url IS DISTINCT FROM $5::text
-      THEN NULL ELSE gtow_baseline_totals END,
-  drill_url = COALESCE($5::text, drill_url),
-  label = COALESCE($6, label),
-  bias_key = CASE WHEN $7 THEN $8 ELSE bias_key END,
-  bias_direction = CASE WHEN $7 THEN $9 ELSE bias_direction END,
-  bias_n = CASE WHEN $7 THEN $10 ELSE bias_n END,
-  bias_ev_loss_bb = CASE WHEN $7 THEN $11 ELSE bias_ev_loss_bb END,
-  bias_share = CASE WHEN $7 THEN $12 ELSE bias_share END,
-  last_added = NOW()
-WHERE id = $1
-"""
-
-_INSERT_SQL = """
-INSERT INTO drill_queue (spot_leaf, spot_category, label, drill_url,
-                         review_anchor_url, review_anchor_street, source_hands,
-                         n_sources, total_ev_loss_bb, kind, added_by, source,
-                         ref_hand_id, bias_direction, bias_n, bias_ev_loss_bb,
-                         bias_share, bias_key, depth_scope)
-VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13,
-        $14, $15, $16, $17, $18, $19)
-"""
-
-_REFRESH_BIAS_SQL = """
-UPDATE drill_queue SET label=$2, bias_key=$3, bias_direction=$4, bias_n=$5,
-  bias_ev_loss_bb=$6, bias_share=$7, last_added=NOW()
-WHERE id=$1
-"""
-
-
-async def _reclassify_open_drill(conn, row: dict, scope: str) -> None:
-    """Move legacy training identity without dropping colliding evidence."""
-    entries = json_list(row["source_hands"])
-    collision = await conn.fetchrow(
-        "SELECT id, source_hands FROM drill_queue WHERE id<>$1 "
-        "AND spot_leaf=$2 AND depth_scope=$3 AND kind='drill' "
-        "AND status='pending' ORDER BY id LIMIT 1",
-        row["id"], row["spot_leaf"], scope)
-    retiring = [row["id"]] if collision else []
-    target_id = collision["id"] if collision else row["id"]
-    if collision:
-        entries = dedupe_entries(json_list(collision["source_hands"]) + entries)
-        combined_scope = await queue_training_scope_from_sources(conn, entries)
-        if combined_scope != scope:
-            # Two stale identities can swap bands. Keep their complete
-            # evidence in an all-depth parent instead of recursive moves.
-            scope = "all"
-            all_row = await conn.fetchrow(
-                "SELECT id, source_hands FROM drill_queue WHERE id<>ALL($1::bigint[]) "
-                "AND spot_leaf=$2 AND depth_scope='all' AND kind='drill' "
-                "AND status='pending' ORDER BY id LIMIT 1",
-                [row["id"], collision["id"]], row["spot_leaf"])
-            if all_row:
-                entries = dedupe_entries(json_list(all_row["source_hands"]) + entries)
-                retiring.append(collision["id"])
-                target_id = all_row["id"]
-    url = await queue_drill_url_from_sources(conn, entries, depths=depths_for_scope(scope))
-    if not url:
-        raise QueueGranularityError("Cannot reclassify a legacy drill without a faithful URL")
-    async with conn.transaction():
-        for retired_id in retiring:
-            await conn.execute(
-                "UPDATE drill_queue SET status='cleared', cleared_at=NOW(), "
-                "clear_reason='scope_dedupe' WHERE id=$1", retired_id)
-        await conn.execute(
-            "UPDATE drill_queue SET depth_scope=$2, drill_url=$3, source_hands=$4::jsonb, "
-            "n_sources=$5, total_ev_loss_bb=$6, gtow_settings_hash=NULL, "
-            "gtow_drill_synced_at=NULL, gtow_training_started_at=NULL, "
-            "gtow_baseline_totals=NULL WHERE id=$1", target_id, scope, url,
-            json.dumps(entries), len(entries),
-            sum(float(entry.get("ev_loss_bb") or 0) for entry in entries))
-
-
-async def enqueue_one(conn, it: dict) -> str:
-    """Idempotent upsert of one queue item. Returns 'merged' | 'inserted' |
-    'noop'. Drill items merge into an OPEN row of the same leaf (dedupe-aware);
-    review items always insert (the scan guards ref_hand_id uniqueness)."""
-    kind = it.get("kind", "drill")
-    if kind == "drill":
-        from src.ledger.spot_naming import drill_depth_scope
-        it = {**it, "label": compact_spot_name(it),
-              "depth_scope": drill_depth_scope(it)}
-    incoming = dedupe_entries(list(it.get("source_hands") or []))
-    if kind == "drill" and incoming:
-        pairs = await resolve_sources(conn, incoming)
-        incoming = [entry for entry, _ in pairs]
-        decisions = [decision for _, decision in pairs if decision]
-        if len(decisions) != len(incoming):
-            raise QueueGranularityError(
-                f"resolved {len(decisions)}/{len(incoming)} queue source decisions")
-        actual_scope = training_scope(decisions)
-        numeric_sources = all(any(dec.get(key) is not None for key in
-            ("solver_depth_bb", "played_depth_bb", "preflop_depth_bb", "effective_bb"))
-            or (dec.get("_hand") or {}).get("effective_bb") is not None for dec in decisions)
-        if numeric_sources and it["depth_scope"] != "all" and actual_scope != it["depth_scope"]:
-            it = {**it, "depth_scope": actual_scope, "drill_url": None}
-            it["label"] = compact_spot_name(it)
-        validate_queue_sources(it, decisions)
-    refresh_bias = "action_bias" in it
-    bias = it.get("action_bias") or {}
-    if kind == "drill":
-        open_row = await conn.fetchrow(
-            _OPEN_DRILL_SQL, it["spot_leaf"], it["depth_scope"])
-        if open_row and open_row.get("depth_scope") not in (None, "all"):
-            actual = await queue_training_scope_from_sources(
-                conn, json_list(open_row["source_hands"]))
-            if actual != open_row["depth_scope"]:
-                await _reclassify_open_drill(conn, dict(open_row), actual)
-                open_row = await conn.fetchrow(
-                    _OPEN_DRILL_SQL, it["spot_leaf"], it["depth_scope"])
-        if open_row:
-            existing = json_list(open_row["source_hands"])
-            fresh, add_ev = diff_new_entries(existing, incoming)
-            if not fresh:
-                if refresh_bias:
-                    await conn.execute(
-                        _REFRESH_BIAS_SQL, open_row["id"], it.get("label"),
-                        it.get("bias_key"), bias.get("direction"), bias.get("n"),
-                        bias.get("ev_loss_bb"), bias.get("share"))
-                return "noop"
-            merged = existing + fresh
-        else:
-            merged = incoming
-        url = await queue_drill_url_from_sources(
-            conn, merged, depths=depths_for_scope(it["depth_scope"]))
-        if url:
-            it["drill_url"] = url
-        if open_row:
-            await conn.execute(
-                _MERGE_SQL, open_row["id"], json.dumps(merged),
-                (open_row["n_sources"] or 0) + len(fresh), add_ev,
-                it.get("drill_url"), it.get("label"), refresh_bias,
-                it.get("bias_key"), bias.get("direction"), bias.get("n"),
-                bias.get("ev_loss_bb"), bias.get("share"))
-            return "merged"
-    await conn.execute(
-        _INSERT_SQL, it.get("spot_leaf"), it.get("spot_category"), it.get("label"),
-        it.get("drill_url"), it.get("review_anchor_url"),
-        it.get("review_anchor_street"), json.dumps(incoming), len(incoming),
-        it.get("total_ev_loss_bb"), kind, it.get("added_by", "auto"),
-        it.get("source", "online"), it.get("ref_hand_id"),
-        bias.get("direction"), bias.get("n"), bias.get("ev_loss_bb"),
-        bias.get("share"), it.get("bias_key"), it.get("depth_scope", "all"))
-    return "inserted"
-
-
-async def enqueue(conn, items: list[dict]) -> dict:
-    """Upsert every item; returns a small {merged,inserted,noop} tally."""
-    tally = {"merged": 0, "inserted": 0, "noop": 0}
-    for it in items:
-        tally[await enqueue_one(conn, it)] += 1
-    return tally
-
-
 _LIVE_EVIDENCE_SQL = f"""
 SELECT count(*)::int n,
        COALESCE(sum(ev_loss_bb), 0)::float total_ev,
@@ -419,26 +217,17 @@ def live_promotion_decision(open_exists: bool, evidence_n: int,
 
 
 async def enqueue_live_candidates(conn, items: list[dict]) -> dict:
-    """Promote honest live candidates into the durable queue.
-
-    Items that fail the promotion gate are annotated as ``watchlist`` and stay
-    in the live-session JSON/ledger, but no ``drill_queue`` row is written.
-    This is intentionally separate from :func:`enqueue`: online scan thresholds
-    and explicit/manual inserts already have their own admission decisions.
-    """
-    from src.ledger.spot_naming import drill_depth_scope
+    """Keep watchlist items in the session report without persisting a queue row."""
 
     tally = {"merged": 0, "inserted": 0, "noop": 0, "watchlist": 0}
     window_start = datetime.now(timezone.utc) - timedelta(
         days=LIVE_QUEUE_WINDOW_DAYS)
+    batch = QueueBatch(scoped_drill_url)
     for item in items:
         item["depth_scope"] = drill_depth_scope(item)
         leaf, scope = item["spot_leaf"], item["depth_scope"]
-        open_exists = bool(await conn.fetchval(
-            _OPEN_EXISTS_SQL, leaf, scope))
-        if open_exists:
-            route = "merge"
-        else:
+        route = "merge"
+        if not await conn.fetchval(_OPEN_EXISTS_SQL, leaf, scope):
             cleared_at = await conn.fetchval(_CLEARED_SQL, leaf, scope)
             since = window_start
             if cleared_at is not None:
@@ -451,26 +240,16 @@ async def enqueue_live_candidates(conn, items: list[dict]) -> dict:
                 False, evidence["n"], evidence["total_ev"], evidence["max_ev"])
 
         if route == "watchlist":
-            item["promotion"] = route
-            item["promoted"] = False
             item["queue_id"] = None
-            tally[route] += 1
-            continue
-
-        outcome = await enqueue_one(conn, item)
-        item["promotion"] = outcome
-        item["promoted"] = True
-        tally[outcome] += 1
+        else:
+            route = await enqueue_one(conn, item, batch=batch)
+        item.update(promotion=route, promoted=route != "watchlist")
+        tally[route] += 1
     return tally
 
 
 async def remove_source_hand(conn, hand_id: str) -> None:
-    """Strip a hand's contributions from every open drill queue row.
-
-    For pending/prescribed rows whose ``source_hands`` includes ``hand_id``,
-    drop those source entries, recompute EV/n, and clear empty auto/live drill
-    rows as resend fallout.
-    """
+    """Resends remove prior evidence and clear auto or live drills that become empty."""
     rows = await conn.fetch(
         "SELECT id, source_hands, added_by, kind, drill_url, depth_scope "
         "FROM drill_queue "
@@ -492,8 +271,6 @@ async def remove_source_hand(conn, hand_id: str) -> None:
                 "gtow_training_started_at=NULL, gtow_baseline_totals=NULL "
                 "WHERE id=$1", r["id"])
             continue
-        total = round(sum(float(s.get("ev_loss_bb") or 0) for s in kept), 4)
-        old_url = r.get("drill_url") if hasattr(r, "get") else r["drill_url"]
         try:
             rebuilt_url = await queue_drill_url_from_sources(
                 conn, kept, depths=depths_for_scope(r["depth_scope"]))
@@ -501,28 +278,7 @@ async def remove_source_hand(conn, hand_id: str) -> None:
             log.warning("queue source URL rebuild failed for row %s: %s",
                         r["id"], exc, exc_info=True)
             rebuilt_url = None
-        if rebuilt_url is None:
-            await conn.execute(
-                "UPDATE drill_queue SET source_hands=$2::jsonb, "
-                "total_ev_loss_bb=$3, n_sources=$4 WHERE id=$1",
-                r["id"], json.dumps(kept), total, len(kept))
-        elif rebuilt_url == old_url:
-            await conn.execute(
-                "UPDATE drill_queue SET source_hands=$2::jsonb, "
-                "total_ev_loss_bb=$3, n_sources=$4, drill_url=$5 WHERE id=$1",
-                r["id"], json.dumps(kept), total, len(kept), rebuilt_url)
-        else:
-            from src.ledger.spot_naming import drill_depth_scope
-            rebuilt_scope = drill_depth_scope({"drill_url": rebuilt_url})
-            await conn.execute(
-                "UPDATE drill_queue SET source_hands=$2::jsonb, "
-                "total_ev_loss_bb=$3, n_sources=$4, drill_url=$5, "
-                "depth_scope=$6, "
-                "gtow_settings_hash=NULL, gtow_drill_synced_at=NULL, "
-                "gtow_training_started_at=NULL, gtow_baseline_totals=NULL "
-                "WHERE id=$1",
-                r["id"], json.dumps(kept), total, len(kept), rebuilt_url,
-                rebuilt_scope)
+        await replace_sources(conn, r, kept, rebuilt_url)
 
 
 # ── online scan ──────────────────────────────────────────────────────────────
@@ -588,7 +344,7 @@ _OPEN_EXISTS_SQL = ("SELECT count(*) FROM drill_queue WHERE spot_leaf = $1 "
                     "AND status IN ('pending', 'prescribed')")
 
 
-async def _build_drill_items(conn, since) -> list[dict]:
+async def _build_drill_items(conn, since, *, batch=None) -> list[dict]:
     rows = await conn.fetch(_DRILL_SCAN_SQL, since, LOSSY_MIN_BB,
                             QUEUE_DRILL_MIN_N, QUEUE_DRILL_MIN_TOTAL_BB)
     if not rows:
@@ -606,17 +362,15 @@ async def _build_drill_items(conn, since) -> list[dict]:
     """, list(leaves))
     current = {(s["spot_leaf"], s["depth_scope"]): (s["is_open"], s["cleared"]) for s in states}
     candidates = []
-    for r in rows:
-        leaf = r["spot_leaf"]
-        row = dict(r)
-        prescription_scope = row.get("prescription_scope") or "all"
-        if prescription_scope == "all":
+    for row in rows:
+        leaf = row["spot_leaf"]
+        restrict = row.get("prescription_scope") or "all"
+        if restrict == "all":
             restrict, depths = lb.choose_depths(bands[leaf])
         else:
-            restrict = prescription_scope
-            depths = depths_for_scope(prescription_scope)
+            depths = depths_for_scope(restrict)
         entries = json_list(row["source_hands"])
-        played_ats = list(r["played_ats"])
+        played_ats = list(row["played_ats"])
         if restrict:
             scoped = source_entries_for_depth_scope(entries, restrict)
             scoped_total = sum(float(entry.get("ev_loss_bb") or 0.0)
@@ -625,7 +379,7 @@ async def _build_drill_items(conn, since) -> list[dict]:
                     and scoped_total >= QUEUE_DRILL_MIN_TOTAL_BB):
                 entries = scoped
                 played_ats = [played for played, scope in zip(
-                    r["played_ats"], r["source_scopes"]) if scope == restrict]
+                    row["played_ats"], row["source_scopes"]) if scope == restrict]
             else:
                 depths = depths_for_scope("all")
         bias_key = row.get("spot_parent") or leaf
@@ -639,13 +393,13 @@ async def _build_drill_items(conn, since) -> list[dict]:
             "total_ev_loss_bb": round(sum(
                 float(entry.get("ev_loss_bb") or 0.0) for entry in entries), 4),
         })
-    from src.ledger.spot_naming import drill_depth_scope
 
     items = []
-    batches = await resolve_queue_rows(conn, candidates)
-    for item, batch in zip(candidates, batches, strict=True):
-        decisions = [d for _, d in batch if d]
-        item["drill_url"] = await scoped_drill_url(decisions, item.pop("depths"))
+    batch = batch or QueueBatch(scoped_drill_url)
+    batches = await resolve_queue_rows(conn, candidates, hands=batch.hands)
+    for item, pairs in zip(candidates, batches, strict=True):
+        decisions = [d for _, d in pairs if d]
+        item["drill_url"] = await batch.url(decisions, item.pop("depths"))
         scope = item["depth_scope"] = drill_depth_scope(item)
         state = current.get((item["spot_leaf"], scope), (False, None))
         if reopen_decision(*state, item.pop("played_ats")) != "skip":
@@ -720,11 +474,7 @@ ORDER BY q.id
 
 
 async def refresh_review_links(conn, include_all: bool = False) -> dict:
-    """Rebuild persisted review URLs, path hints, and normalized labels.
-
-    Weekly scans refresh open rows so old approximate links cannot remain in
-    the visible queue.  The maintenance CLI can include cleared history too.
-    """
+    """Refresh open reviews in weekly scans and optionally cleared history from the CLI."""
     tally = {"checked": 0, "updated": 0, "unresolved": 0}
     async for row, decisions in _review_rows(conn, _REVIEW_REFRESH_SQL, include_all):
         tally["checked"] += 1
@@ -748,7 +498,7 @@ async def refresh_review_links(conn, include_all: bool = False) -> dict:
     return tally
 
 
-async def refresh_trainer_links(conn, include_all: bool = False) -> dict:
+async def refresh_trainer_links(conn, include_all: bool = False, *, batch=None) -> dict:
     """Semantically rebuild persisted links from their ledger source decisions."""
     status = "" if include_all else "AND status IN ('pending', 'prescribed')"
     rows = await conn.fetch(
@@ -757,13 +507,14 @@ async def refresh_trainer_links(conn, include_all: bool = False) -> dict:
         f"WHERE kind='drill' "
         f"{status} ORDER BY id")
     tally = {"checked": len(rows), "updated": 0, "unresolved": 0}
-    resolved = await resolve_queue_rows(conn, rows)
-    for row, batch in zip(rows, resolved, strict=True):
+    batch = batch or QueueBatch(scoped_drill_url)
+    resolved = await resolve_queue_rows(conn, rows, hands=batch.hands)
+    for row, pairs in zip(rows, resolved, strict=True):
         entries = json_list(row["source_hands"])
-        normalized = [e for e, _ in batch]
-        decisions = [d for _, d in batch if d]
+        normalized = [e for e, _ in pairs]
+        decisions = [d for _, d in pairs if d]
         scope = "all" if row["depth_scope"] == "all" else training_scope(decisions)
-        rebuilt = await scoped_drill_url(decisions, depths=depths_for_scope(scope))
+        rebuilt = await batch.url(decisions, depths_for_scope(scope))
         if not rebuilt:
             tally["unresolved"] += 1
             if normalized != entries:
@@ -773,111 +524,41 @@ async def refresh_trainer_links(conn, include_all: bool = False) -> dict:
                     row["id"], json.dumps(normalized), len(normalized))
                 tally["updated"] += 1
             continue
-        from src.ledger.spot_naming import drill_depth_scope
         rebuilt_scope = drill_depth_scope({"drill_url": rebuilt})
-        if (rebuilt != row["drill_url"] or normalized != entries
-                or rebuilt_scope != row["depth_scope"]):
-            collision = None
-            if row["status"] == "pending" and rebuilt_scope != row["depth_scope"]:
-                collision = await conn.fetchrow(
-                    "SELECT id, source_hands FROM drill_queue "
-                    "WHERE id<>$1 AND spot_leaf=$2 AND depth_scope=$3 "
-                    "AND kind='drill' AND status='pending' ORDER BY id LIMIT 1",
-                    row["id"], row["spot_leaf"], rebuilt_scope)
-            if collision:
-                # A legacy/wide-depth row can normalize into a band that
-                # already has a pending row.  Preserve all provenance on the
-                # existing canonical row and retire the duplicate before its
-                # depth update can violate idx_drill_queue_pending_leaf.
-                merged = dedupe_entries(
-                    json_list(collision["source_hands"]) + normalized)
-                total = round(sum(
-                    float(entry.get("ev_loss_bb") or 0.0) for entry in merged
-                ), 4)
-                async with conn.transaction():
-                    await conn.execute(
-                        "UPDATE drill_queue SET status='cleared', "
-                        "cleared_at=NOW(), clear_reason='scope_dedupe' "
-                        "WHERE id=$1 AND status='pending'",
-                        row["id"])
-                    await conn.execute(
-                        "UPDATE drill_queue SET source_hands=$2::jsonb, "
-                        "n_sources=$3, total_ev_loss_bb=$4, drill_url=$5, "
-                        "gtow_settings_hash=NULL, gtow_drill_synced_at=NULL, "
-                        "gtow_training_started_at=NULL, gtow_baseline_totals=NULL "
-                        "WHERE id=$1",
-                        collision["id"], json.dumps(merged), len(merged),
-                        total, rebuilt)
-                tally["updated"] += 1
-                continue
+        if rebuilt == row["drill_url"] and normalized == entries and rebuilt_scope == row["depth_scope"]:
+            continue
+        collision = None
+        if row["status"] == "pending" and rebuilt_scope != row["depth_scope"]:
+            collision = await pending_collision(conn, row, rebuilt_scope)
+        if collision:
+            merged = dedupe_entries(json_list(collision["source_hands"]) + normalized)
+            await move_drill(conn, collision["id"], merged, rebuilt, rebuilt_scope,
+                             [row["id"]], pending_only=True)
+        else:
             await conn.execute(
                 "UPDATE drill_queue SET "
-                "gtow_settings_hash=CASE WHEN drill_url IS DISTINCT FROM $2 THEN NULL "
-                "ELSE gtow_settings_hash END, "
-                "gtow_drill_synced_at=CASE WHEN drill_url IS DISTINCT FROM $2 THEN NULL "
-                "ELSE gtow_drill_synced_at END, "
-                "gtow_training_started_at=CASE WHEN drill_url IS DISTINCT FROM $2 "
-                "THEN NULL ELSE gtow_training_started_at END, "
-                "gtow_baseline_totals=CASE WHEN drill_url IS DISTINCT FROM $2 THEN NULL "
-                "ELSE gtow_baseline_totals END, "
+                f"{reset_if_changed('drill_url IS DISTINCT FROM $2')}, "
                 "drill_url=$2, source_hands=$3::jsonb, depth_scope=$4 WHERE id=$1",
                 row["id"], rebuilt, json.dumps(normalized), rebuilt_scope)
-            tally["updated"] += 1
-    return tally
-
-
-async def backfill_live_preflop_pot_lines(conn) -> dict:
-    """Persist real multiway preflop contributions into live parsed_json.
-
-    Older rows only retained the HU-repaired solver line.  Rebuild the pot
-    line from the raw live note so future queue URLs and GTOW Drill PATCHes
-    remain correct even outside this process.
-    """
-    from src.live.shorthand import preflop_actions_for_pot_from_raw
-
-    tally = {"scanned": 0, "updated": 0, "unresolved": 0}
-    rows = await conn.fetch(
-        "SELECT gtow_hand_id, raw_text, parsed_json FROM ledger_hands "
-        "WHERE source='live' AND raw_text IS NOT NULL")
-    for row in rows:
-        tally["scanned"] += 1
-        parsed = row["parsed_json"]
-        if isinstance(parsed, str):
-            parsed = json.loads(parsed)
-        if not isinstance(parsed, dict):
-            tally["unresolved"] += 1
-            continue
-        pot_line = preflop_actions_for_pot_from_raw(row["raw_text"], parsed)
-        if not pot_line:
-            tally["unresolved"] += 1
-            continue
-        if parsed.get("preflop_actions_for_pot") == pot_line:
-            continue
-        parsed["preflop_actions_for_pot"] = pot_line
-        await conn.execute(
-            "UPDATE ledger_hands SET parsed_json=$2::jsonb WHERE gtow_hand_id=$1",
-            row["gtow_hand_id"], json.dumps(parsed, ensure_ascii=False))
         tally["updated"] += 1
     return tally
 
 
 async def scan_online(conn, window_days: int = QUEUE_SCAN_WINDOW_DAYS,
                       dry_run: bool = False) -> dict:
-    """Scan the rolling online window; enqueue drill + review items (idempotent).
-
-    Called by scorecard's weekly job BEFORE it drains the queue (§5.4), and by
-    the CLI's first run (which IS the owner's "past two months" backfill)."""
+    """Scan and enqueue the rolling online window before weekly scheduling."""
     since = datetime.now(timezone.utc) - timedelta(days=window_days)
     refresh = {"checked": 0, "updated": 0, "unresolved": 0}
     trainer_refresh = {"checked": 0, "updated": 0}
+    batch = QueueBatch(scoped_drill_url)
     if not dry_run:
         refresh = await refresh_review_links(conn)
-        trainer_refresh = await refresh_trainer_links(conn)
-    drill_items = await _build_drill_items(conn, since)
+        trainer_refresh = await refresh_trainer_links(conn, batch=batch)
+    drill_items = await _build_drill_items(conn, since, batch=batch)
     review_items = await _build_review_items(conn, since)
     tally = {"merged": 0, "inserted": 0, "noop": 0}
     if not dry_run:
-        tally = await enqueue(conn, drill_items + review_items)
+        tally = await enqueue(conn, drill_items + review_items, batch=batch)
     return {"since": since, "drill": drill_items, "review": review_items,
             "tally": tally, "refresh": refresh,
             "trainer_refresh": trainer_refresh}

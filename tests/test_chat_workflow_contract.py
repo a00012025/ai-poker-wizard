@@ -100,36 +100,24 @@ class Harness:
         self.workflow = ChatWorkflow(self.deps)
 
 
-def test_coach_hand_requires_all_initial_coaching_ports():
-    with pytest.raises(RuntimeError, match="initial coaching is not configured"):
-        asyncio.run(Harness().workflow.coach_hand(
-            1, {}, hand_description="hand", user_text="analyze", source_instruction="source",
-        ))
-
-
 @pytest.mark.parametrize("digest,expected_followups", [("teaching digest", []), ("", ["next"])])
-def test_initial_coach_replaces_stale_followups_and_prefers_verified_digest(digest, expected_followups):
-    from src.coach.followups import extract_followups
+def test_initial_coach_replaces_stale_followups_and_prefers_verified_digest(monkeypatch, digest, expected_followups):
+    from unittest.mock import AsyncMock
+    from src.coach import initial
 
-    prompts = []
-
-    async def generate(chat_id, prompt, context, user_text, **kwargs):
-        prompts.append(prompt)
-        assert kwargs["user_id"] == 9
-        return "answer" if digest else "answer\nFOLLOWUP: next"
-
-    workflow = ChatWorkflow(replace(
-        Harness().deps, build_teaching_block=lambda _: digest,
-        generate_initial=generate, extract_followups=extract_followups,
-    ))
+    monkeypatch.setattr(initial.coach_context, "initial_teaching_block", lambda _: digest)
+    generate = AsyncMock(return_value="answer" if digest else "answer\nFOLLOWUP: next")
+    monkeypatch.setattr(initial, "narrate", generate)
     context = {"text": "raw solver facts", "followup_questions": ["stale"]}
-    answer = asyncio.run(workflow.coach_hand(
-        4, context, hand_description="Hero AsKs", user_text="請分析",
+    answer = asyncio.run(initial.coach_hand(
+        object(), 4, context, hand_description="Hero AsKs", user_text="請分析",
         source_instruction="使用已解析手牌", user_id=9,
     ))
+    prompt = generate.await_args.args[2]
+    assert generate.await_args.kwargs["user_id"] == 9
     assert answer == "answer" and context["followup_questions"] == expected_followups
-    assert "Hero AsKs" in prompts[0] and (digest or context["text"]) in prompts[0]
-    assert (context["text"] in prompts[0]) == (not digest)
+    assert "Hero AsKs" in prompt and (digest or context["text"]) in prompt
+    assert (context["text"] in prompt) == (not digest)
 
 
 def test_plain_followup_never_calls_tools_and_commits_only_final_answer():

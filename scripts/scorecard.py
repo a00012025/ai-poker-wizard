@@ -11,7 +11,7 @@ else:
 if __name__ == "__main__":
     cli.configure()
 
-from src.ledger import scorecard
+from src.ledger import scorecard, scorecard_render
 
 
 async def main():
@@ -29,8 +29,8 @@ async def main():
     async with cli.connection() as conn:
         if mode == "preview":
             data = await scorecard.preview(conn, a.min_n)
-            (outdir / "preview.html").write_text(scorecard.render_html(data))
-            (outdir / "preview_summary.md").write_text(scorecard.preview_summary_md(data))
+            (outdir / "preview.html").write_text(scorecard_render.render_html(data))
+            (outdir / "preview_summary.md").write_text(scorecard_render.preview_summary_md(data))
             (outdir / "preview_data.json").write_text(json.dumps(data, default=str, ensure_ascii=False, indent=1))
             print(f"PREVIEW per100={data['per100']:.2f} focus={len(data['focus'])} "
                   f"leaderboard={len(data['leaderboard'])}")

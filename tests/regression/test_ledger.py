@@ -59,6 +59,16 @@ def test_preflop_fold_keeps_grade_separate_from_strategy_context(icm):
         assert "chipev_grading" not in decision["approx_flags"]
 
 
+@pytest.mark.integration
+def test_null_street_keeps_preflop_decision_in_grade_and_taxonomy():
+    row, detail = _archive("bed8860a")
+    for point in detail["game_analysis"]["game_points"]:
+        point["real_game"]["current_street"] = None
+    _, (grade,) = distill_hand(row, detail)
+    spot, = walk_spots(row, detail)
+    assert grade["street"] == spot["street"] == "preflop"
+
+
 def _actions(*codes, hero):
     return [dict(action_code=code, correctness="BEST_MOVE" if i in hero else None)
             for i, code in enumerate(codes)]

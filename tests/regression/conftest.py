@@ -1,4 +1,4 @@
-"""Initialize real coaching sessions with a disconnected provider."""
+"""Offline sessions and disposable local PostgreSQL scenarios."""
 
 from unittest.mock import Mock
 
@@ -12,3 +12,41 @@ def offline_session(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "offline")
     monkeypatch.setattr("openai.AsyncOpenAI", Mock(return_value=object()))
     return PokerSession()
+
+
+@pytest.fixture(scope="session")
+def postgres():
+    """Share one local server, with a new connection per scenario and temporary tables."""
+    import asyncio
+    import shutil
+    import subprocess
+    import uuid
+
+    import asyncpg
+
+    if not shutil.which('docker') or subprocess.run(
+            ['docker', 'image', 'inspect', 'postgres:12'], capture_output=True).returncode:
+        pytest.skip('local postgres:12 Docker image unavailable')
+    name = 'ledger-test-' + uuid.uuid4().hex[:12]
+    subprocess.run(['docker','run','-d','--rm','--name',name,
+                    '-e','POSTGRES_HOST_AUTH_METHOD=trust','-p','127.0.0.1::5432','postgres:12'],
+                   check=True,capture_output=True)
+    async def check(scenario):
+        port = subprocess.check_output(['docker','port',name,'5432'],text=True).strip().rsplit(':',1)[1]
+        for attempt in range(60):
+            try:
+                conn = await asyncpg.connect(host='127.0.0.1',port=int(port),user='postgres',database='postgres')
+                break
+            except (OSError, asyncpg.PostgresError):
+                if attempt == 59:
+                    raise
+                await asyncio.sleep(.25)
+        try:
+            await scenario(conn)
+        finally:
+            await conn.close()
+
+    try:
+        yield lambda scenario: asyncio.run(check(scenario))
+    finally:
+        subprocess.run(["docker", "rm", "-f", name], check=True, capture_output=True)

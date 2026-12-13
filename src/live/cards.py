@@ -16,17 +16,12 @@ def _is_noise(line: str) -> bool:
     return not re.search(r"[A-Za-z]", s)
 
 
-_RANKS = "23456789TJQKA"
 _SUITS = "cdhs"
 _CARD_RE = re.compile(r"^[2-9TJQKA][cdhs]$", re.IGNORECASE)
 _COMBO_RE = re.compile(
     r"^(?:[2-9TJQKA][cdhs]){2}$|^[2-9TJQKA]{2}[so]?$", re.IGNORECASE)
-_STREET_CARD_TOKEN_RE = re.compile(
-    r"^(?:[2-9TJQKA](?:[cdhs])?){1,3}r?$",
-    re.IGNORECASE,
-)
-def _canon_rank(r: str) -> str:
-    return "T" if r == "10" else r.upper()
+_BOARD_CARD = r"([2-9TJQKA])([cdhs]?)"
+_STREET_CARD_TOKEN_RE = re.compile(rf"(?:{_BOARD_CARD}){{1,3}}r?", re.IGNORECASE)
 
 
 def _clean_card_token(tok: str) -> str:
@@ -39,49 +34,18 @@ def _canon_hand_token(tok: str) -> str | None:
     t = _clean_card_token(tok)
     if not _COMBO_RE.match(t):
         return None
-    if len(t) == 4 and _CARD_RE.match(t[:2]) and _CARD_RE.match(t[2:]):
-        c1 = _canon_rank(t[0]) + t[1].lower()
-        c2 = _canon_rank(t[2]) + t[3].lower()
-        return c1 + c2
-    if len(t) in (2, 3):
-        r1, r2 = _canon_rank(t[0]), _canon_rank(t[1])
-        if r1 not in _RANKS or r2 not in _RANKS:
-            return None
-        if len(t) == 2:
-            return r1 + r2
-        suf = t[2].lower()
-        if suf not in ("s", "o"):
-            return None
-        return r1 + r2 + suf
-    return None
+    if len(t) == 4:
+        return t[0].upper() + t[1].lower() + t[2].upper() + t[3].lower()
+    return t[:2].upper() + t[2:].lower()
 
 
 def _card_specs_from_street_token(tok: str) -> list[tuple[str, str | None]]:
-    """Parse a street-leading board token into (rank, optional suit) specs.
-
-    Handles exact cards (Jd5d5h), rank-only shorthand (Q93/Q72r), and mixed
-    shorthand (6c4c3).  The token is only accepted if all chars are consumed;
-    this keeps action words/sizes out of the literal gate.
-    """
-    raw = _clean_card_token(tok)
-    t = raw
-    if t.lower().endswith("r"):
-        t = t[:-1]
-    if not t or not _STREET_CARD_TOKEN_RE.match(raw):
+    """Accept only complete one-to-three-card tokens, with optional suits/rainbow."""
+    text = _clean_card_token(tok)
+    if not _STREET_CARD_TOKEN_RE.fullmatch(text):
         return []
-    out: list[tuple[str, str | None]] = []
-    i = 0
-    while i < len(t):
-        r = _canon_rank(t[i])
-        if r not in _RANKS:
-            return []
-        suit = None
-        if i + 1 < len(t) and t[i + 1].lower() in _SUITS:
-            suit = t[i + 1].lower()
-            i += 1
-        out.append((r, suit))
-        i += 1
-    return out if 1 <= len(out) <= 3 else []
+    return [(rank.upper(), suit.lower() or None)
+            for rank, suit in re.findall(_BOARD_CARD, text, re.IGNORECASE)]
 
 
 def _street_tokens(line: str) -> list[str]:
@@ -213,7 +177,7 @@ def repair_card_literals_from_block(block: str, hand: dict) -> tuple[dict | None
         if old != hero_hint:
             notes.append(f"hero_hand {old or '?'}→{hero_hint}")
         repaired["hero_hand"] = hero_hint
-        if len(hero_hint) == 4 and _CARD_RE.match(hero_hint[:2]) and _CARD_RE.match(hero_hint[2:]):
+        if len(hero_hint) == 4:
             hero_cards = _split_cards(hero_hint)
             if len(set(hero_cards)) != 2:
                 return None, [f"hero 手牌重複牌：{hero_hint}"]

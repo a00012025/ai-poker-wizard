@@ -1,8 +1,4 @@
 """Exercise ledger queries and migrations in a disposable local PostgreSQL container."""
-import asyncio
-import shutil
-import subprocess
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,36 +9,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def postgres():
-    if not shutil.which('docker') or subprocess.run(
-            ['docker', 'image', 'inspect', 'postgres:12'], capture_output=True).returncode:
-        pytest.skip('local postgres:12 Docker image unavailable')
-    name = 'ledger-test-' + uuid.uuid4().hex[:12]
-    subprocess.run(['docker','run','-d','--rm','--name',name,
-                    '-e','POSTGRES_HOST_AUTH_METHOD=trust','-p','127.0.0.1::5432','postgres:12'],
-                   check=True,capture_output=True)
-    async def check(scenario):
-        port = subprocess.check_output(['docker','port',name,'5432'],text=True).strip().rsplit(':',1)[1]
-        for attempt in range(60):
-            try:
-                conn = await asyncpg.connect(host='127.0.0.1',port=int(port),user='postgres',database='postgres')
-                break
-            except (OSError, asyncpg.PostgresError):
-                if attempt == 59:
-                    raise
-                await asyncio.sleep(.25)
-        try:
-            await scenario(conn)
-        finally:
-            await conn.close()
-
-    try:
-        yield lambda scenario: asyncio.run(check(scenario))
-    finally:
-        subprocess.run(["docker", "rm", "-f", name], check=True, capture_output=True)
 
 
 def test_street_migration_upgrades_identity_and_accepts_new_urls(postgres):
@@ -130,7 +96,7 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
         from unittest.mock import AsyncMock
         from src.ledger import spot_leaderboard as lb
         from src.ledger.scorecard import (
-            TRAINING_READINESS_SQL, WEEKLY_SQL, _WEEK_DRILL_EVIDENCE_SQL,
+            TRAINING_READINESS_SQL, WEEKLY_SQL, _WEEK_EVIDENCE_SQL,
             _honesty, fetch_readback, top_hands_sql,
         )
 
@@ -161,7 +127,7 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
             UPDATE ledger_decisions SET spot_leaf='small' WHERE gtow_hand_id='a';
             UPDATE ledger_decisions SET spot_parent='family' WHERE gtow_hand_id='g';
         """)
-        evidence = await conn.fetch(_WEEK_DRILL_EVIDENCE_SQL, "big", "online", since)
+        evidence = await conn.fetch(_WEEK_EVIDENCE_SQL, ["big"], ["online"], [None], since)
         assert {e["hand_id"] for e in evidence} == {"b", "g"}
         assert (await fetch_readback(conn, [{"spot_leaf": "big"}], since))["big"]["n"] == 2
         later = since.replace(month=9)
@@ -297,5 +263,52 @@ def test_ledger_queries_exclude_unrelated_samples_and_cap_results(postgres):
         hands = await query_ledger_hands(pool, "vs3bet", "MP_vs3bet_IP", .5, 90, 20)
         assert len(hands) == 10 and all(h["ev_loss_bb"] == .5 for h in hands)
         assert not await query_ledger_hands(pool, "vs3bet", "MP_vs3bet_IP", 1, 90, 20)
+
+    postgres(exercise)
+
+
+def test_weekly_queue_batches_evidence_without_merging_tracks_or_repeated_leaves(postgres):
+    from unittest.mock import Mock
+    from src.ledger.scorecard import fetch_drill_queue
+
+    async def exercise(conn):
+        await conn.execute("""
+            CREATE TEMP TABLE ledger_hands (gtow_hand_id text, source text, played_at timestamptz);
+            INSERT INTO ledger_hands VALUES
+                ('new','online','2026-08-03'), ('old','online','2026-08-01'),
+                ('table','live','2026-08-04');
+            CREATE TEMP TABLE ledger_decisions (
+                gtow_hand_id text, source text, spot_leaf text, ev_loss_bb numeric,
+                played_at timestamptz DEFAULT '2026-08-03', street text DEFAULT 'turn',
+                decision_idx int DEFAULT 0, excluded boolean DEFAULT false,
+                discarded boolean DEFAULT false, confidence real DEFAULT 1);
+            INSERT INTO ledger_decisions VALUES
+                ('new','online','A',0.1,DEFAULT,DEFAULT,DEFAULT), ('new','online','A',0.7,'2026-08-04','turn',1),
+                ('old','online','A',3,'2026-08-01',DEFAULT,DEFAULT), ('table','live','A',5,DEFAULT,DEFAULT,DEFAULT);
+            CREATE TEMP TABLE drill_queue (
+                id int, kind text, source text, total_ev_loss_bb numeric, ref_hand_id text,
+                spot_leaf text DEFAULT 'A', status text DEFAULT 'pending', spot_category text,
+                label text, drill_url text, review_anchor_url text, review_anchor_street text,
+                n_sources int, prescribed_week text, bias_direction text, bias_n int,
+                bias_ev_loss_bb numeric, bias_share real, source_hands jsonb, surfaced_count int,
+                last_surfaced_at timestamptz, last_surfaced_week text, depth_scope text);
+            INSERT INTO drill_queue VALUES
+                (1,'review','online',10,'old',NULL), (2,'drill','online',4,NULL,'A'),
+                (3,'drill','live',9,NULL,'A'), (4,'drill','online',6,NULL,'A'),
+                (5,'review','online',1,'new',NULL), (6,'drill','online',8,NULL,'absent');
+        """)
+        db = Mock(wraps=conn)
+        result = await fetch_drill_queue(db, since=datetime(2026, 8, 3, tzinfo=timezone.utc))
+        first, second, review, live = result["picked"]
+        assert [r["id"] for r in result["picked"]] == [4, 2, 5, 3]
+        assert review["week_evidence_n"] == 1
+        from urllib.parse import unquote
+        assert '"hand_id__in":["new"]' in unquote(first["week_analyze_url"])
+        assert first["week_source_hands"] == second["week_source_hands"]
+        assert [s["decision_idx"] for s in first["week_source_hands"]] == [1, 0]
+        assert (first["week_total_ev_loss_bb"], first["week_n_sources"]) == (.8, 1)
+        assert live["week_total_ev_loss_bb"] == 5 and "week_analyze_url" not in live
+        # Queue, source resolution, and one evidence query irrespective of queue length.
+        assert db.fetch.call_count + db.fetchval.call_count == 3
 
     postgres(exercise)

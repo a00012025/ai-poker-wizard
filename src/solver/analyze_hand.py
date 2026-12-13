@@ -7,15 +7,17 @@ from functools import partial
 from src.gtow.api import (
     current_identity, token_scope, get_spot_solution, get_next_actions,
     find_closest_action, find_closest_nonallin_preflop_action,
-    find_closest_action_postflop,
     find_unique_nonallin_raise, nearest_depth,
     nearest_cash_depth,
 )
-from src.solver.gto_formatter import (
-    normalize_hand_name, combo_index_for_hand, _combo_idx_in_player_range, _player_info,
+from src.solver.strategy import (
+    normalize_hand_name, combo_index_for_hand,
 )
 from src.hands.betting import _compute_preflop_pot
-from src.solver.recovery import recover_preflop, recover_rare_bets, offrange_after_snap, retry_open
+from src.solver.recovery import (
+    playable_flop, recover_postflop,
+    recover_preflop, recover_rare_bets, offrange_after_snap, retry_open,
+)
 from src.hands.depth import (
     EffectiveStackUnknownError, _build_hero_spot_depths, _preflop_allin_effective_bb,
     _postflop_allin_effective_bb, _resolve_missing_effective_bb, resolve_icm_stacks,
@@ -29,48 +31,12 @@ from src.hands.multiway import (
     _simplify_multiway, heads_up_streets,
 )
 from src.solver.tree_policy import (
-    higher_mtt_depths, match_single_stacks, resolve_mtt_tree,
+    match_single_stacks, resolve_mtt_tree,
     select_mtt_analysis_gametype, single_allin_code, tree_params, validate_solution_size,
 )
 from src.hands.report import format_analysis
-from src.solver.street import replay_street
-from src.hands.card_display import cards_to_emoji
-
-
-def _is_preflop_allin_code(code: str) -> bool:
-    return code == "RAI" or code.startswith("AI")
-
-
-def _preflop_omitted_response_prefix(
-    pf_parts: list[str], num_players: int, hero_idx: int,
-) -> str | None:
-    """Return the provided prefix only when the next unresolved actor is Hero.
-
-    Parser output sometimes omits Hero's final response to an all-in.  We may
-    surface that missing decision, but only after replaying the continuation
-    tokens the parser did provide; otherwise we query the wrong actor's node.
-    """
-    if len(pf_parts) < num_players:
-        return None
-    active = [
-        i for i in range(num_players)
-        if pf_parts[i] not in ("F", "") and not _is_preflop_allin_code(pf_parts[i])
-    ]
-    cont_idx = 0
-    for code in pf_parts[num_players:]:
-        if not active:
-            return None
-        cont_idx %= len(active)
-        if code == "F" or _is_preflop_allin_code(code):
-            active.pop(cont_idx)
-        else:
-            cont_idx += 1
-    if not active:
-        return None
-    cont_idx %= len(active)
-    if active[cont_idx] != hero_idx:
-        return None
-    return "-".join(pf_parts)
+from src.solver.preflop import grade_first_raise, preflop_continuations
+from src.solver.street import replay_postflop
 
 
 CASH_GAMETYPES = {
@@ -129,254 +95,7 @@ def _normalize_preflop_actions(preflop_actions: str, gametype: str, depth: float
 
 def _preflop_before_index(preflop_actions: str, hero_idx: int) -> str:
     """Get preflop action string up to (but not including) a seat index."""
-    parts = preflop_actions.split("-")
-    before = parts[:hero_idx]
-    return "-".join(before) if before else ""
-
-
-STREET_NAMES = ["flop", "turn", "river"]
-
-
-def _rederive_postflop_codes(
-    params: dict,
-    flop_board: str, turn_board: str, river_board: str,
-    old_flop: str, old_turn: str, old_river: str,
-) -> tuple[str, str, str]:
-    """Re-match opponent bet/raise codes against the solver bet grid at
-    ``params``' depth.
-
-    Used by the off-range depth-escalation retry: a code like ``R4.25``
-    valid at the original depth may not exist at the escalated depth.  The
-    GTO API silently collapses an unmatched action string to the street
-    *root* node — so a hero-facing-bet spot turns into the opponent's
-    first-action node (wrong player to act, wrong strategy shown).
-
-    Each street's codes are re-walked segment by segment so the accumulated
-    (re-matched) prefix is the context for the next segment.  Simple codes
-    (X/C/F) and all-in (RAI) are depth-stable and pass through unchanged.
-    """
-    base = dict(**tree_params(params.get("gametype"), params.get("depth")),
-                preflop_actions=params.get("preflop_actions", ""))
-
-    def _rematch(board: str, prefix_kw: dict, street_key: str, old_str: str) -> str:
-        if not old_str:
-            return ""
-        new_codes: list[str] = []
-        for code in old_str.split("-"):
-            if code in ("X", "C", "F", "RAI") or not code.startswith("R"):
-                new_codes.append(code)
-                continue
-            try:
-                target = float(code[1:])
-            except ValueError:
-                new_codes.append(code)
-                continue
-            kw = dict(base, board=board, **prefix_kw)
-            kw[street_key] = "-".join(new_codes)
-            resp = get_next_actions(**kw)
-            avail = ((resp or {}).get("next_actions") or {}).get(
-                "available_actions", [])
-            if avail:
-                new_codes.append(find_closest_action_postflop(avail, target))
-            else:
-                new_codes.append(code)
-        return "-".join(new_codes)
-
-    new_flop = _rematch(
-        flop_board, {"turn_actions": "", "river_actions": ""},
-        "flop_actions", old_flop)
-    new_turn = _rematch(
-        turn_board or flop_board,
-        {"flop_actions": new_flop, "river_actions": ""},
-        "turn_actions", old_turn)
-    new_river = _rematch(
-        river_board or turn_board or flop_board,
-        {"flop_actions": new_flop, "turn_actions": new_turn},
-        "river_actions", old_river)
-    return new_flop, new_turn, new_river
-
-
-def _preflop_continuations(
-    pf_parts, num_players, hero_idx, solver_hero_pos, display_hero_pos, gametype, depth, solver_stacks,
-):
-    """Replay explicit continuations, then check for an omitted hero response."""
-    if len(pf_parts) < num_players:
-        return [], False
-
-    spots = []
-    base = {"stacks": solver_stacks, **tree_params(gametype, depth, solver_stacks)}
-    active = [i for i, token in enumerate(pf_parts[:num_players]) if token not in ("F", "")]
-    cursor = 0
-    for index in range(num_players, len(pf_parts)):
-        if not active:
-            break
-        cursor %= len(active)
-        code = pf_parts[index]
-        if active[cursor] == hero_idx:
-            prefix = pf_parts[:index]
-            raises = [i for i, token in enumerate(prefix) if token.startswith(("R", "AI"))]
-            label = "Continuation"
-            if len(raises) >= 2:
-                label = "Facing 4-bet" if len(raises) >= 3 else "Facing 3-bet"
-
-            # Keep the real line first. Retry without cold callers only if unavailable.
-            fallback = None
-            if raises:
-                callers = set(active) - {hero_idx, raises[-1]}
-                if callers:
-                    reduced = ["F" if i in callers else token for i, token in enumerate(prefix)]
-                    fallback = dict(base, preflop_actions="-".join(reduced))
-            spots.append({
-                "street": "preflop", "header": f"【Preflop — {label}】",
-                "params": dict(base, preflop_actions="-".join(prefix)),
-                "solver_hero_pos": solver_hero_pos,
-                "action_desc": f"  → 實際行動: {display_hero_pos} {code}（solver code: {code}）",
-                "taken_code": code, "depth_caveat": None, "hu_fallback_params": fallback,
-            })
-        if code == "F":
-            active.pop(cursor)
-        else:
-            cursor += 1
-
-    if spots:
-        return spots, True
-    # H3428: replay all-in actors before assuming a missing response belongs to hero.
-    prefix = _preflop_omitted_response_prefix(pf_parts, num_players, hero_idx)
-    raises = [i for i, token in enumerate(pf_parts) if token.startswith(("R", "AI"))]
-    if prefix and raises and raises[-1] > hero_idx:
-        label = "Facing 4-bet" if len(raises) >= 3 else "Facing 3-bet"
-        if _is_preflop_allin_code(pf_parts[raises[-1]]):
-            label = "Facing all-in"
-        spots.append({
-            "street": "preflop", "header": f"【Preflop — {label}】",
-            "params": dict(base, preflop_actions=prefix),
-            "solver_hero_pos": solver_hero_pos, "action_desc": None, "depth_caveat": None,
-        })
-    return spots, False
-
-
-def _playable_flop(game, depth, stacks, line, board, *, fixed, hero_stack,
-                   hero_combo, position, select_tree):
-    """Try deeper trees only when the current flop has no actions."""
-    probe = get_next_actions(**tree_params(game, depth, stacks), preflop_actions=line, board=board)
-    if fixed or not probe or probe["next_actions"].get("available_actions"):
-        return None
-    current_bb = float(depth) - .125
-    candidates = higher_mtt_depths(current_bb)
-    if hero_stack:
-        hero_bb = float(nearest_depth(hero_stack)) - .125
-        if hero_bb > current_bb:
-            candidates = [hero_bb, *candidates]
-    else:
-        candidates = candidates[:3]
-
-    for bb in dict.fromkeys(candidates):
-        tree = select_tree(game, bb)
-        new_depth = bb + .125
-        normalized = _normalize_preflop_actions(line, tree, new_depth)
-        params = dict(**tree_params(tree, new_depth), preflop_actions=normalized, board=board)
-        probe = get_next_actions(**params)
-        if not probe or not probe["next_actions"].get("available_actions"):
-            continue
-        if hero_combo is not None:
-            root = get_spot_solution(**params)
-            if root and not _combo_idx_in_player_range(root, position, hero_combo):
-                continue
-        return tree, new_depth, normalized
-    return None
-
-
-def _grade_first_raise(first, solution, verdict_pf_parts, hero_idx, hero_hand,
-                       solver_hero_pos, display_hero_pos, hero_continuation_seen):
-    # Explicitly grade an open misrepresented as a limp (H3471) and a
-    # terminal re-raise where the hero has no continuation decision (H3510).
-    actual = verdict_pf_parts[hero_idx] if hero_idx < len(verdict_pf_parts) else ""
-    code = "RAI" if actual.startswith("AI") else actual
-    prior = verdict_pf_parts[:hero_idx]
-    counters = _player_info(solution, solver_hero_pos).get("simple_hand_counters", {})
-    hand_data = counters.get(normalize_hand_name(hero_hand)) or {}
-    freqs = hand_data.get("actions_total_frequencies", {})
-    open_vs_limp = (all(p == "F" for p in prior) and freqs
-                    and max(freqs, key=freqs.get) == "C" and float(freqs["C"] or 0) >= .80)
-    terminal_raise = ("taken_code" not in first and not hero_continuation_seen
-                      and any(p.startswith(("R", "AI")) for p in prior))
-    if (actual.startswith(("R", "AI")) and (open_vs_limp or terminal_raise)
-            and any(a.get("action", {}).get("code") == code for a in solution.get("action_solutions", []))):
-        first["taken_code"] = code
-        first["action_desc"] = f"  → 實際行動: {display_hero_pos} {actual}（solver code: {code}）"
-
-
-def _recover_postflop(hero_spots, solutions, fetch, select_tree, hero_hand, hero_combo_idx,
-                      gametype, depth, preflop_actions, streets):
-    """Retry at most two depths, only if the combo is absent at the street root."""
-    first = next((spot for spot, sol in zip(hero_spots, solutions)
-                  if spot["street"] != "preflop" and sol is not None), None)
-    if not first:
-        return ""
-    solver_hero_pos = first["solver_hero_pos"]
-    empty_actions = {f"{street}_actions": "" for street in STREET_NAMES}
-    root = fetch({**first["params"], **empty_actions})
-    reach = _player_info(root or {}, solver_hero_pos).get("range", [])
-    if len(reach) != 1326 or reach[hero_combo_idx] >= .005:
-        return ""
-
-    current_bb = float(depth) - 0.125 if isinstance(depth, (int, float)) else 0
-    higher = higher_mtt_depths(current_bb)[:2]
-    for try_bb in higher:
-        try_depth = try_bb + 0.125
-        try_gametype = select_tree(gametype, try_bb)
-        # Re-normalize the simplified preflop for higher depth
-        # (raise sizes differ — e.g., R2 at 20bb → R2.1 at 25bb)
-        try:
-            renorm_pf = _normalize_preflop_actions(
-                preflop_actions, try_gametype, try_depth)
-        except Exception:
-            renorm_pf = preflop_actions
-        # Check if hero combo IS in range at higher depth.
-        # Query flop start (no actions) to avoid action-code mismatch.
-        first_board = streets[0].get("board", "") if streets else ""
-        check_params = dict(**tree_params(try_gametype, try_depth),
-                            preflop_actions=renorm_pf, board=first_board,
-                            flop_actions="")
-        check_sol = fetch(check_params)
-        if not check_sol or not _combo_idx_in_player_range(
-            check_sol, solver_hero_pos, hero_combo_idx, min_range=.005,
-        ):
-            continue
-        # H2890: stale bet codes silently query the wrong player at a new depth.
-        turn_board = first_board + (streets[1].get("card", "") if len(streets) > 1 else "")
-        river_board = turn_board + (streets[2].get("card", "") if len(streets) > 2 else "")
-        for i, spot in enumerate(hero_spots):
-            if spot["street"] == "preflop":
-                continue
-            retry = dict(spot["params"], **tree_params(try_gametype, try_depth),
-                         preflop_actions=renorm_pf)
-            codes = _rederive_postflop_codes(
-                retry, first_board, turn_board, river_board,
-                *(retry.get(key, "") for key in empty_actions),
-            )
-            retry.update(zip(empty_actions, codes))
-            # A raise snapped to a call at shallow depth may now be legal.
-            desc = spot.get("action_desc") or ""
-            if spot.get("taken_code") in ("C", "X") and " R" in desc and "bb" in desc:
-                import re
-                probe = get_next_actions(**retry) or {}
-                available = probe.get("next_actions", {}).get("available_actions", [])
-                if available:
-                    match = re.search(r"([\d.]+)bb", desc)
-                    size = float(match.group(1)) if match else 0
-                    code = find_closest_action_postflop(available, size)
-                    spot["taken_code"] = code
-                    spot["action_desc"] = desc.rsplit("solver code:", 1)[0] + f"solver code: {code}）"
-            candidate = fetch(retry) or fetch({**retry, **empty_actions})
-            if candidate:
-                solutions[i] = candidate
-                spot["params"] = retry
-        return (
-            f"⚠ 此深度 {hero_hand} 不在 postflop range，"
-            f"postflop 使用 {try_bb:.0f}bb solver 近似（僅供參考）"
-        )
-    return ""
+    return "-".join(preflop_actions.split("-")[:hero_idx])
 
 
 def _run_analysis(hand: dict) -> dict:
@@ -682,128 +401,48 @@ def _run_analysis(hand: dict) -> dict:
         "hu_fallback_params": preflop_hu_fallback,
     })
 
-    continuations, hero_continuation_seen = _preflop_continuations(
+    continuations, hero_continuation_seen = preflop_continuations(
         pf_parts, num_players, hero_idx, solver_hero_pos, display_hero_pos, gametype, depth, solver_stacks,
     )
     hero_spots.extend(continuations)
 
-    board = ""
-    actions = {f"{street}_actions": "" for street in STREET_NAMES}
-    chipev_preflop = preflop_actions  # default; overridden for ICM on flop
-    all_in_resolved = False  # True after an all-in is called — no further betting
+    post_game, post_depth = (chipev_gametype, chipev_depth) if is_icm else (gametype, depth)
+    post_tree = tree_params(post_game, post_depth, solver_stacks)
+    post_tree["preflop_actions"] = preflop_actions
 
-    # Check if preflop ended with all-in called
-    _raw_pf_parts = hand["preflop_actions"].split("-")
-    if len(_raw_pf_parts) >= 2 and _raw_pf_parts[-1] == "C":
-        prev = _raw_pf_parts[-2]
-        if prev == "AI" or prev.startswith("AI") and prev[2:].replace(".", "", 1).isdigit():
-            all_in_resolved = True
-
-    # Track action strings at each street boundary (for hypothetical queries)
-    street_states = {}
-
-    for street_idx, street in enumerate(streets):
-        street_name = STREET_NAMES[street_idx]
-        action_key = f"{street_name}_actions"
-        if all_in_resolved:
-            break
-        if street_idx == 0:
-            board = street.get("board") or street.get("cards") or street.get("card", "")
-            street_header = f"【Flop: {cards_to_emoji(board)}】"
-        else:
-            card = street.get("card") or street.get("cards", "")
-            board += card
-            street_header = f"【{street_name.capitalize()}: {cards_to_emoji(card)}（Board: {cards_to_emoji(board)}）】"
-
-        acts = street.get("actions")
-        has_later = any(s.get("actions") for s in streets[street_idx + 1:])
-        if not acts and has_later:
-            actions[action_key] = "X-X"
-            continue
-        if not acts and not no_hero_hand:
-            continue
-
-        street_states[street_name] = {"board": board, **actions}
-        # Postflop uses chip EV for ICM modes (preflop_only)
-        post_gametype = chipev_gametype if is_icm else gametype
-        post_depth = chipev_depth if is_icm else depth
-        # Normalize preflop for chip EV context (only once on flop)
-        if is_icm and street_idx == 0:
-            chipev_preflop = _normalize_preflop_actions(
-                hand["preflop_actions"], chipev_gametype, chipev_depth,
-            )
-        if not acts:
-            hero_spots.append({
-                "street": street_name, "header": street_header,
-                "params": {
-                    **tree_params(post_gametype, post_depth, solver_stacks),
-                    "preflop_actions": chipev_preflop if is_icm else preflop_actions,
-                    **street_states[street_name],
-                },
-                "solver_hero_pos": solver_hero_pos, "action_desc": None,
-            })
-            continue
-
-        # A parser may omit hero's only response to the last bet.
-        if acts[-1]["action"] not in ("X", "F") and not any(a["position"] == hero_pos for a in acts):
-            acts.append({"position": hero_pos, "action": "C", "size": acts[-1].get("size", 0)})
-
-        post_preflop = chipev_preflop if is_icm else preflop_actions
-        if street_idx == 0:
-            selected = _playable_flop(
-                post_gametype, post_depth, solver_stacks, post_preflop, board,
+    def flop_tree(board, has_actions):
+        line = post_tree["preflop_actions"]
+        if is_icm:
+            line = _normalize_preflop_actions(hand["preflop_actions"], post_game, post_depth)
+        selected = None
+        if has_actions:
+            selected = playable_flop(
+                post_game, post_depth, solver_stacks, line, board,
                 fixed=bool(matched), hero_stack=hand.get("hero_starting_stack") if multiway_positions else None,
                 hero_combo=None if no_hero_hand else hero_combo_idx,
                 position=solver_hero_pos, select_tree=select_tree,
+                normalize=_normalize_preflop_actions, next_actions=get_next_actions, fetch=get_spot_solution,
             )
-            if selected:
-                current_bb = float(post_depth) - .125
-                post_gametype, post_depth, post_preflop = selected
-                depth_escalation_note = (
-                    f"⚠ Postflop 深度升級: {current_bb:.0f}bb 無翻後解，"
-                    f"已改用 {post_depth - .125:.0f}bb solver（深度近似，SPR 相關結論請保守解讀）"
-                )
-                if is_icm:
-                    chipev_gametype, chipev_depth, chipev_preflop = selected
-                else:
-                    gametype, depth, preflop_actions = selected
+        if not selected:
+            return {**post_tree, "preflop_actions": line}, None
+        game, bucket, line = selected
+        return {**tree_params(game, bucket, solver_stacks), "preflop_actions": line}, selected
 
-        spots, actions[action_key], actual_pot, all_in_resolved = replay_street(
-            acts, street=street_name, header=street_header,
-            params={**tree_params(post_gametype, post_depth, solver_stacks),
-                    "preflop_actions": post_preflop, **street_states[street_name]},
-            hero=hero_pos, solver_position=solver_hero_pos, display_position=display_hero_pos,
-            pot=actual_pot, next_actions=get_next_actions,
+    post_spots, actions, street_states, selected = replay_postflop(
+        streets, hand["preflop_actions"], hero=hero_pos, solver_position=solver_hero_pos,
+        display_position=display_hero_pos, no_hero_hand=no_hero_hand, pot=actual_pot,
+        tree=post_tree, flop_tree=flop_tree, next_actions=get_next_actions,
+    )
+    hero_spots.extend(post_spots)
+    if selected:
+        depth_escalation_note = (
+            f"⚠ Postflop 深度升級: {float(post_depth) - .125:.0f}bb 無翻後解，"
+            f"已改用 {selected[1] - .125:.0f}bb solver（深度近似，SPR 相關結論請保守解讀）"
         )
-        hero_spots.extend(spots)
-        if has_later and not all_in_resolved and actions[action_key] == "X":
-            actions[action_key] = "X-X"
-
-    # A final check can leave a pending hero decision without an action token.
-    last_actions = streets[-1].get("actions", []) if streets else []
-    if (last_actions and not all_in_resolved
-            and not any(a["position"] == hero_pos for a in last_actions)):
-        params = dict(
-            **tree_params(chipev_gametype if is_icm else gametype, chipev_depth if is_icm else depth, solver_stacks),
-            preflop_actions=chipev_preflop if is_icm else preflop_actions,
-            board=board,
-        )
-        for street in STREET_NAMES[:len(streets)]:
-            key = f"{street}_actions"
-            params[key] = actions[key]
-        card = streets[-1].get("card") or board
-        hero_spots.append({
-            "street": street_name,
-            "header": f"{street_name.capitalize()}: {cards_to_emoji(card)}",
-            "params": params,
-            "solver_hero_pos": solver_hero_pos,
-            "action_desc": "→ Hero 的決策點",
-            "taken_code": None,
-            "street_actions_before_hero": [
-                {"position": a.get("position"), "action": a.get("action"), "size": a.get("size", 0)}
-                for a in last_actions
-            ],
-        })
+        if is_icm:
+            chipev_gametype, chipev_depth, _ = selected
+        else:
+            gametype, depth, preflop_actions = selected
 
     t_phase1 = time.time()
 
@@ -836,16 +475,17 @@ def _run_analysis(hand: dict) -> dict:
                 preflop_actions, hero_idx, preflop_spot_gametype, preflop_depth,
             )
         if hero_combo_idx is not None:
-            offrange_note = _recover_postflop(
+            offrange_note = recover_postflop(
                 hero_spots, solutions, _fetch_with_token, select_tree, hero_hand, hero_combo_idx,
                 gametype, depth, preflop_actions, streets,
+                normalize=_normalize_preflop_actions, next_actions=get_next_actions,
             )
 
     offrange_no_solver_idxs = offrange_after_snap(
         hero_spots, solutions, solver_hero_pos, hero_combo_idx,
     )
     if not no_hero_hand and solutions[0]:
-        _grade_first_raise(
+        grade_first_raise(
             hero_spots[0], solutions[0], verdict_pf_parts, hero_idx, hero_hand,
             solver_hero_pos, display_hero_pos, hero_continuation_seen,
         )

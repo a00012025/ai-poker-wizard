@@ -155,8 +155,8 @@ def test_multiway_without_a_multiway_flop_keeps_real_node(hero, depth, line, str
     assert _simplify_multiway(case, hero, "MTTGeneral", depth + .125) == (line, depth + .125, "", None)
 
 
-def test_h2890_rematch_stale_bet_before_next_street(monkeypatch):
-    from src.solver import analyze_hand
+def test_h2890_rematch_stale_bet_before_next_street():
+    from src.solver.recovery import rematch_actions
 
     def lookup(**params):
         assert params["depth"] == 35.125
@@ -168,11 +168,11 @@ def test_h2890_rematch_stale_bet_before_next_street(monkeypatch):
             grid = options(("R8", 8, .25))
         return {"next_actions": {"available_actions": grid}}
 
-    monkeypatch.setattr(analyze_hand, "get_next_actions", lookup)
-    params = dict(gametype="MTTGeneral", depth=35.125, preflop_actions="F-F-F-R2.2-F-F-R8.3-F-C")
-    assert analyze_hand._rederive_postflop_codes(
-        params, "Ts8d8h", "Ts8d8hAs", "", "R4.25-C", "R7", "",
-    ) == ("R5-C", "R8", "")
+    params = dict(gametype="MTTGeneral", depth=35.125, preflop_actions="F-F-F-R2.2-F-F-R8.3-F-C",
+                  flop_actions="R4.25-C", turn_actions="R7")
+    assert rematch_actions(params, ["Ts8d8h", "Ts8d8hAs"], lookup) == {
+        "flop_actions": "R5-C", "turn_actions": "R8", "river_actions": "",
+    }
 
 
 @pytest.mark.gtow
@@ -319,7 +319,9 @@ def test_no_hero_hand_empty_flop_returns_range_strategy(monkeypatch):
     assert "♠ BB |" in result["text_compact"] and "🎯" not in result["text_compact"]
     assert "牌型" not in result["text"]
     assert result["hand"]["hero_hand"] == ""
-    flop, = [spot["params"] for spot in result["hero_spots"] if spot["street"] == "flop"]
+    flop_spot, = [spot for spot in result["hero_spots"] if spot["street"] == "flop"]
+    assert flop_spot["solver_hero_pos"] == "BB"
+    flop = flop_spot["params"]
     assert flop["board"] == "Ks9s2c" and flop["flop_actions"] == ""
     bet_line = next(line for line in result["text"].splitlines() if "BET 7.3" in line)
     assert "25% pot" in bet_line and "56.6%" in bet_line

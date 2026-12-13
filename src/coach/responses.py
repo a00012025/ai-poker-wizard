@@ -5,7 +5,7 @@ import logging
 from collections import Counter
 from functools import cache
 
-from src.solver import gto_formatter as gf
+from src.solver import strategy as solver_strategy
 from src.coach import ranges
 
 
@@ -160,14 +160,14 @@ def allin_calling_math(facing_range: dict | None, node: dict,
 
 def _ranked_combos(board, hero_hand, weights, rank):
     """Yield reachable villain combos, excluding Hero and the board."""
-    if len(weights) != len(gf._COMBO_INDEX):
+    if len(weights) != len(solver_strategy._COMBO_INDEX):
         return
     try:
         hero_key = rank(hero_hand, board)
     except (TypeError, ValueError, IndexError):
         return
-    blocked = gf._get_board_cards(board) | {hero_hand[:2], hero_hand[2:]}
-    for idx, (c1, c2) in enumerate(gf._COMBO_INDEX):
+    blocked = solver_strategy._get_board_cards(board) | {hero_hand[:2], hero_hand[2:]}
+    for idx, (c1, c2) in enumerate(solver_strategy._COMBO_INDEX):
         weight = ranges.as_float(weights[idx])
         if weight <= 1e-9 or c1 in blocked or c2 in blocked:
             continue
@@ -176,7 +176,7 @@ def _ranked_combos(board, hero_hand, weights, rank):
         except ValueError:
             continue
         comparison = "worse" if villain_key < hero_key else ("better" if villain_key > hero_key else "tie")
-        yield idx, weight, comparison, gf._combo_to_hand_name(c1, c2)
+        yield idx, weight, comparison, solver_strategy._combo_to_hand_name(c1, c2)
 
 
 def _check_targets(decision, solution, rank):

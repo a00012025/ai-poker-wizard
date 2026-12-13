@@ -1,6 +1,6 @@
 """Paired hero and villain ranges for H3855 and H3856."""
 
-from src.solver import gto_formatter as gf
+from src.solver import strategy as solver_strategy
 from tests.regression.coach_fixtures import (
     _action,
     _append_node,
@@ -23,7 +23,7 @@ def response_solution(position, board, combo_rows, action_frequencies):
         for code, total in action_frequencies.items()
     }
     for combo, weight, made, draw, frequencies in combo_rows:
-        idx = gf.combo_index_for_hand(combo)
+        idx = solver_strategy.combo_index_for_hand(combo)
         actor_range[idx] = weight
         made_range[idx] = categories[made]
         draw_range[idx] = draws[draw]
@@ -48,7 +48,7 @@ def _range_pair(board, pot, *, made, percentile, equity, actions, masses, branch
     categories = ("no_made_hand", "king_high", "low_pair", "underpair", "third_pair",
                   "second_pair", "top_pair", "two_pair", "set", "straight")
     draws = {"no_draw": 0.1, "oesd": 0.1, "gutshot": 0.1}
-    idx = gf.combo_index_for_hand("QdJd")
+    idx = solver_strategy.combo_index_for_hand("QdJd")
     hero = _player("UTG+1", 0.48, combos=[(idx, percentile, equity)], draws=draws)
     hero["simple_hand_counters"] = {
         name: {"actions_total_combos": {branch: mass}} for name, mass in classes.items()
@@ -64,7 +64,7 @@ def _range_pair(board, pot, *, made, percentile, equity, actions, masses, branch
     made_range = _arrays(0)
     made_range[idx] = categories.index(made)
     for combo, weight, category, _, _ in villain_rows:
-        made_range[gf.combo_index_for_hand(combo)] = categories.index(category)
+        made_range[solver_strategy.combo_index_for_hand(combo)] = categories.index(category)
         totals[category] += weight
     villain = _player("BB", 0.52, weights=reply["players_info"][0]["range"].copy(), hands=totals, draws=draws)
     rows = [_action(idx, code, ratio, total, freq, ev, default_ev=0.0)

@@ -39,7 +39,6 @@ COLOR_BG = (25, 25, 25)         # background
 COLOR_TEXT = (255, 255, 255)     # white text
 COLOR_TEXT_DIM = (180, 180, 180) # dimmed text for fold
 COLOR_HEADER = (200, 200, 200)  # header text
-COLOR_GRID = (50, 50, 50)       # grid lines
 
 
 def _classify_actions(actions_freq: dict, action_solutions: list | None = None

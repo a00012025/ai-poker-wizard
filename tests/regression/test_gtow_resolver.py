@@ -233,3 +233,12 @@ def test_unavailable_solver_cannot_produce_a_trainer_link(monkeypatch):
     with pytest.raises(CustomSpotBuildError) as error:
         _query({}, "flop")
     assert isinstance(error.value.__cause__, TimeoutError)
+
+
+def test_sized_shove_without_allin_option_reuses_node(monkeypatch):
+    from unittest.mock import Mock
+
+    lookup = Mock(return_value={"next_actions": {"available_actions": options(("R7", 7, None))}})
+    monkeypatch.setattr(resolver, "get_next_actions", lookup)
+    assert resolver._resolve_preflop_codes("MTTGeneral", 20.125, "F-AI8") == "F-R7"
+    assert lookup.call_count == 1

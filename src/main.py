@@ -72,7 +72,7 @@ async def _weekly_scorecard_job(context):
             row = await conn.fetchrow(
                 "SELECT week, data_json FROM scorecards ORDER BY created_at DESC LIMIT 1")
         data = json.loads(row["data_json"]) if isinstance(row["data_json"], str) else row["data_json"]
-        from src.ledger.scorecard import weekly_tg_payload
+        from src.ledger.scorecard_render import weekly_tg_payload
         from telegram import InlineKeyboardButton, InlineKeyboardMarkup
         payload = weekly_tg_payload(row["week"], data)
         markup = None

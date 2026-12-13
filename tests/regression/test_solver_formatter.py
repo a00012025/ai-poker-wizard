@@ -3,6 +3,7 @@
 import pytest
 
 from src.solver import gto_formatter as gf
+from src.solver import strategy as solver_strategy
 
 
 def test_solver_combo_index_round_trips_both_card_orders():
@@ -12,9 +13,9 @@ def test_solver_combo_index_round_trips_both_card_orders():
     ordered = sorted(combinations(range(52), 2), key=lambda pair: pair[1])
     for index, (i, j) in enumerate(ordered):
         a, b = deck[i], deck[j]
-        assert gf.combo_index_for_hand(a + b) == gf.combo_index_for_hand(b + a) == index
+        assert solver_strategy.combo_index_for_hand(a + b) == solver_strategy.combo_index_for_hand(b + a) == index
     for invalid in ("A6s", "", "AhAh"):
-        assert gf.combo_index_for_hand(invalid) is None
+        assert solver_strategy.combo_index_for_hand(invalid) is None
 
 
 @pytest.mark.parametrize("cards,expected", [
@@ -23,7 +24,7 @@ def test_solver_combo_index_round_trips_both_card_orders():
     ("45s", "54s"), ("66", "66"),
 ])
 def test_canonical_hand_class(cards, expected):
-    assert gf.normalize_hand_name(cards) == expected
+    assert solver_strategy.normalize_hand_name(cards) == expected
 
 
 @pytest.mark.parametrize("hands,expected", [
@@ -91,7 +92,7 @@ def test_coaching_uses_exact_combo_only_postflop(raw, street, index, expected):
 def test_pair_and_trips_stay_in_made_hand_rows_alongside_a_draw():
     # 6s7h6h. Categories come from the solver data, not the class name.
     combos = {"A7s": "Ac7c", "A6s": "Ad6d", "KQs": "KhQh"}
-    pair, trips, draw = (gf.combo_index_for_hand(combo) for combo in combos.values())
+    pair, trips, draw = (solver_strategy.combo_index_for_hand(combo) for combo in combos.values())
     made, draws, reach = [0] * 1326, [0] * 1326, [0.] * 1326
     reach[pair] = reach[trips] = reach[draw] = 1.
     made[pair], made[trips], draws[draw] = 1, 2, 1
@@ -139,7 +140,7 @@ def test_formatter_low_range_exact_combo_not_aggregated(reach):
     def row(clubs, other):
         values = [0.0] * 1326
         for suit in "cdh":
-            values[gf.combo_index_for_hand(f"A{suit}8{suit}")] = clubs if suit == "c" else other
+            values[solver_strategy.combo_index_for_hand(f"A{suit}8{suit}")] = clubs if suit == "c" else other
         return values
 
     sol = {
@@ -154,7 +155,7 @@ def test_formatter_low_range_exact_combo_not_aggregated(reach):
             "simple_hand_counters": {"A8s": {"actions_total_frequencies": {"F": .945, "RAI": .053}}},
         }],
     }
-    idx = gf.combo_index_for_hand("Ac8c")
+    idx = solver_strategy.combo_index_for_hand("Ac8c")
     full = gf.format_hand_detail(sol, "Ac8c", "LJ")
     assert full == gf.format_hand_detail(sol, "8cAc", "LJ")
     assert "【LJ A☘️8☘️（A8s）】" in full and "All-in 99%" in full
@@ -166,12 +167,7 @@ def test_formatter_low_range_exact_combo_not_aggregated(reach):
 
 @pytest.mark.integration
 def test_postflop_class_weights_exclude_blocked_suits_and_rare_combos():
-    from src.hands.hh_deviation_check import (
-        _get_action_evs_postflop,
-        _get_hand_ev,
-        _get_postflop_hand_freqs,
-    )
-    from src.solver.gto_formatter import combo_index_for_hand
+    from src.solver.strategy import _get_hand_ev, action_values, combo_index_for_hand
 
     def row(clubs, diamonds, hearts, spades):
         values = [0.] * 1326
@@ -186,10 +182,10 @@ def test_postflop_class_weights_exclude_blocked_suits_and_rare_combos():
         "action_solutions": [{"action": {"code": "C"}, "strategy": row(.25, 0, 1, .5), "evs": evs}],
     }
     assert _get_hand_ev(solution, "A8s", "BB", False) == 2.5
-    assert _get_action_evs_postflop(solution, "A8s", "BB") == {"C": 2.5}
-    assert _get_postflop_hand_freqs(solution, "A8s", "BB") == {"C": .75}
-    assert _get_action_evs_postflop(solution, "A8s", "BB", combo_index_for_hand("As8s")) == {"C": 20}
-    assert _get_postflop_hand_freqs(solution, "A8s", "BB", combo_index_for_hand("As8s")) is None
+    assert action_values(solution, "A8s", "BB", "evs") == {"C": 2.5}
+    assert action_values(solution, "A8s", "BB", "strategy") == {"C": .75}
+    assert action_values(solution, "A8s", "BB", "evs", combo_idx=combo_index_for_hand("As8s")) == {"C": 20}
+    assert action_values(solution, "A8s", "BB", "strategy", combo_idx=combo_index_for_hand("As8s")) is None
 
     from src.solver.gto_formatter import _categorize_ranges
     solution["hand_categories_range"] = [0] * 1326
@@ -213,7 +209,7 @@ def test_card_display_helper_is_display_only():
 
 
 def _decision(combo, position, pot, rows):
-    idx = gf.combo_index_for_hand(combo)
+    idx = solver_strategy.combo_index_for_hand(combo)
     solution = {
         "game": {"pot": str(pot)},
         "players_info": [{"player": {"position": position}, "range": [1.] * 1326}],
@@ -223,7 +219,7 @@ def _decision(combo, position, pot, rows):
             for code, freq, ev in rows
         ],
     }
-    return solution, gf.normalize_hand_name(combo), position, False, idx
+    return solution, solver_strategy.normalize_hand_name(combo), position, False, idx
 
 
 @pytest.mark.integration
@@ -274,52 +270,30 @@ def test_deviation_capture_uses_exact_rows_only_with_reach(size, reach, expected
     assert decision_frequencies(solution, "BB", "AJo", "F", size == 169, 94) == expected
 
 
-def _solution(position, board, street, combos, counters=None, *, allin=False):
-    from src.solver.gto_formatter import combo_index_for_hand
-
-    def vector(column):
-        values = [0.0] * 1326
-        for combo, row in combos.items():
-            values[combo_index_for_hand(combo)] = row[column]
-        return values
-
-    call = {"code": "C", "type": "CALL"}
-    if allin:
-        call.update(allin=True, betsize="12.000")
-    return {
-        "game": {"board": board, "current_street": {"type": street}},
-        "players_info": [{"player": {"position": position}, "range": vector("weight"),
-                          "simple_hand_counters": counters or {}}],
-        "action_solutions": [
-            {"action": {"code": "F", "type": "FOLD"}, "strategy": vector("fold"), "evs": [0.0] * 1326},
-            {"action": call,
-             "strategy": vector("call"), "evs": vector("call_ev")},
-        ],
-    }
-
-
 def test_compact_offrange_exact_combo_returns_no_data():
     """H2902: neither a zero-weight Call 100% nor aggregate Q9o counts give advice."""
-    from src.solver.gto_formatter import (
-        combo_index_for_hand,
-        format_ev_comparison,
-        format_spot_compact,
-    )
-
-    sol = _solution("BB", "Jd7d4dTd4c", "river", {
-        "Qh9d": dict(weight=0, fold=0, call=1, call_ev=9.9),
-        "Qs9d": dict(weight=1, fold=0.991, call=0.004, call_ev=-3.5),
-    }, {"Q9o": {"actions_total_frequencies": {"F": 0.991, "C": 0.004}}})
-    idx = combo_index_for_hand("Qh9d")
-    assert format_spot_compact(sol, "Q9o", "BB", combo_idx=combo_index_for_hand("Qs9d"))
-    assert format_spot_compact(sol, "Q9o", "BB", combo_idx=idx) == ""
-    assert format_ev_comparison(sol, "C", "Q9o", "BB", is_preflop=False, combo_idx=idx) is None
+    sol, hand, position, _, idx = _decision("Qh9d", "BB", 12, [
+        ("F", .991, 0), ("C", .004, -3.5),
+    ])
+    player = sol["players_info"][0]
+    player["range"][idx] = 0
+    player["simple_hand_counters"] = {hand: {"actions_total_frequencies": {"F": .991, "C": .004}}}
+    fold, call = sol["action_solutions"]
+    fold["strategy"][idx], call["strategy"][idx], call["evs"][idx] = 0, 1, 9.9
+    assert gf.format_spot_compact(sol, hand, position, combo_idx=solver_strategy.combo_index_for_hand("Qs9d"))
+    assert gf.format_spot_compact(sol, hand, position, combo_idx=idx) == ""
+    assert gf.ev_loss_detail(sol, "C", hand, position, False, idx) is None
 
 
 def test_ev_comparison_suppresses_gto_mixed_taken_action():
     """H3441: a 93% fold must not incur a loss despite high raw call EV."""
-    from src.solver.gto_formatter import combo_index_for_hand, format_ev_comparison
+    sol, *hero = _decision("6d6h", "LJ", 12, [("F", .933, 0), ("C", .067, 5.65)])
+    assert gf.ev_loss_detail(sol, "F", *hero) is None
 
-    sol = _solution("LJ", "2c8sJs", "flop", {"6d6h": dict(weight=0.1056, fold=0.933, call=0.067, call_ev=5.65)}, allin=True)
-    idx = combo_index_for_hand("6d6h")
-    assert format_ev_comparison(sol, "F", "66", "LJ", is_preflop=False, combo_idx=idx) is None
+
+def test_missing_pot_cannot_establish_a_mixed_action_loss():
+    solution, *hero = _decision("Th9c", "BB", "unknown", [
+        ("X", .7, 3.), ("R1", .28, 3.), ("R2", .02, 1.),
+    ])
+    detail = gf.ev_loss_detail(solution, "R2", *hero)
+    assert detail["ev_loss"] == 0. and detail["pot_bb"] is None

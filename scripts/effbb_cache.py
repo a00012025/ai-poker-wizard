@@ -24,26 +24,15 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from src.ocr.n8_parser import parse_n8_screenshot
 
-# Modules whose changes invalidate the cache (see spec staleness contract).
-_OCR_MODULE_FILES = [
-    "ocr/panel_parser.py",
-    "ocr/table_parser.py",
-    "ocr/card_rank.py",
-    "ocr/hero_cards.py",
-    "ocr/n8_parser.py",
-    "ocr/n8_actions.py",
-    "ocr/panel_entries.py",
-    "ocr/n8_investments.py",
-    "ocr/effbb.py",
-]
-
 
 def ocr_modules_hash() -> str:
-    h = hashlib.sha256()
-    base = Path(__file__).resolve().parents[1] / "src"
-    for rel in _OCR_MODULE_FILES:
-        h.update((base / rel).read_bytes())
-    return h.hexdigest()[:16]
+    """Include new parser modules automatically, ignoring local cache files."""
+    digest = hashlib.sha256()
+    root = Path(__file__).resolve().parents[1] / "src" / "ocr"
+    for module in sorted(root.rglob("*.py")):
+        digest.update(module.relative_to(root).as_posix().encode())
+        digest.update(module.read_bytes())
+    return digest.hexdigest()[:16]
 
 
 def main() -> int:

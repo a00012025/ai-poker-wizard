@@ -1,6 +1,9 @@
 """Replay a postflop street using raw stakes for pots and solver codes for queries."""
 
 from src.hands.betting import resolve_postflop_raise
+from src.hands.card_display import cards_to_emoji
+
+STREET_NAMES = ("flop", "turn", "river")
 
 
 def _size(action, amount):
@@ -99,3 +102,93 @@ def replay_street(acts, *, street, header, params, hero, solver_position,
         terminal |= code == "C" and facing_allin
         facing_allin = code == "RAI" or action.startswith("AI") or bool(act.get("allin"))
     return spots, line, pot, terminal
+
+
+def replay_postflop(streets, raw_line, *, hero, solver_position, display_position,
+                    no_hero_hand, pot, tree, flop_tree, next_actions):
+    """Replay the raw line, using one selected solver tree for every postflop node."""
+    hero_spots = []
+    board = ""
+    actions = {f"{street}_actions": "" for street in STREET_NAMES}
+    all_in_resolved = False  # True after an all-in is called — no further betting
+
+    # Check if preflop ended with all-in called
+    _raw_pf_parts = raw_line.split("-")
+    if len(_raw_pf_parts) >= 2 and _raw_pf_parts[-1] == "C":
+        prev = _raw_pf_parts[-2]
+        if prev == "AI" or prev.startswith("AI") and prev[2:].replace(".", "", 1).isdigit():
+            all_in_resolved = True
+
+    # Track action strings at each street boundary (for hypothetical queries)
+    street_states = {}
+    selected = None
+
+    for street_idx, street in enumerate(streets):
+        street_name = STREET_NAMES[street_idx]
+        action_key = f"{street_name}_actions"
+        if all_in_resolved:
+            break
+        if street_idx == 0:
+            board = street.get("board") or street.get("cards") or street.get("card", "")
+            street_header = f"【Flop: {cards_to_emoji(board)}】"
+        else:
+            card = street.get("card") or street.get("cards", "")
+            board += card
+            street_header = f"【{street_name.capitalize()}: {cards_to_emoji(card)}（Board: {cards_to_emoji(board)}）】"
+
+        acts = street.get("actions")
+        has_later = any(s.get("actions") for s in streets[street_idx + 1:])
+        if not acts and has_later:
+            actions[action_key] = "X-X"
+            continue
+        if not acts and not no_hero_hand:
+            continue
+
+        street_states[street_name] = {"board": board, **actions}
+        if street_idx == 0:
+            tree, selected = flop_tree(board, bool(acts))
+        params = {**tree, **street_states[street_name]}
+        if not acts:
+            hero_spots.append({
+                "street": street_name, "header": street_header,
+                "params": params,
+                "solver_hero_pos": solver_position, "action_desc": None,
+            })
+            continue
+
+        # A parser may omit hero's only response to the last bet.
+        if acts[-1]["action"] not in ("X", "F") and not any(a["position"] == hero for a in acts):
+            acts.append({"position": hero, "action": "C", "size": acts[-1].get("size", 0)})
+
+        spots, actions[action_key], pot, all_in_resolved = replay_street(
+            acts, street=street_name, header=street_header,
+            params=params, hero=hero, solver_position=solver_position, display_position=display_position,
+            pot=pot, next_actions=next_actions,
+        )
+        hero_spots.extend(spots)
+        if has_later and not all_in_resolved and actions[action_key] == "X":
+            actions[action_key] = "X-X"
+
+    # A final check can leave a pending hero decision without an action token.
+    last_actions = streets[-1].get("actions", []) if streets else []
+    if (last_actions and not all_in_resolved
+            and not any(a["position"] == hero for a in last_actions)):
+        params = dict(tree, board=board)
+        for street in STREET_NAMES[:len(streets)]:
+            key = f"{street}_actions"
+            params[key] = actions[key]
+        card = streets[-1].get("card") or board
+        hero_spots.append({
+            "street": street_name,
+            "header": f"{street_name.capitalize()}: {cards_to_emoji(card)}",
+            "params": params,
+            "solver_hero_pos": solver_position,
+            "action_desc": "→ Hero 的決策點",
+            "taken_code": None,
+            "street_actions_before_hero": [
+                {"position": a.get("position"), "action": a.get("action"), "size": a.get("size", 0)}
+                for a in last_actions
+            ],
+        })
+
+    return hero_spots, actions, street_states, selected

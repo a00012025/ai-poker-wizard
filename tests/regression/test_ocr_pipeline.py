@@ -123,7 +123,7 @@ def test_preflop_raise_recovers_amount(hand_id, size):
     ], [("opponent", "BTN", "All-In", 8), ("hero", None, "Fold", None)], id="hero-folds"),
 ])
 def test_allin_badge_does_not_change_actor_or_amount(stickers, expected):
-    from src.ocr.panel_parser import _resolve_allin_attribution
+    from src.ocr.panel_allin import _resolve_allin_attribution
 
     raw = [
         {"type": "hero" if pos is None else "opponent", "position": pos or None,
@@ -140,7 +140,7 @@ def test_allin_badge_does_not_change_actor_or_amount(stickers, expected):
 def test_resolve_allin_attribution_normal_line_untouched():
     """panel_parser: a normal bet/call line with no all-in must pass
     through the resolver completely unchanged (no over-collapsing)."""
-    from src.ocr.panel_parser import _resolve_allin_attribution
+    from src.ocr.panel_allin import _resolve_allin_attribution
 
     raw = [
         {"type": "opponent", "position": "SB", "action": "Check",
@@ -149,13 +149,13 @@ def test_resolve_allin_attribution_normal_line_untouched():
         {"type": "opponent", "position": "SB", "action": "Call",
          "size": 5.0, "player_name": "V"},
     ]
-    out = _resolve_allin_attribution(raw)
-    assert out == raw, "no all-in → resolver is a no-op"
+    out = _resolve_allin_attribution([dict(row) for row in raw])
+    assert out == raw
 
 
 def test_ocr_collapse_preflop_raise_jam():
     """H2878: two overlays must not shift the real BB call to another seat."""
-    from src.ocr.panel_parser import _collapse_preflop_raise_jam
+    from src.ocr.panel_allin import _collapse_preflop_raise_jam
 
     entries = [
         {"type": "opponent", "player_name": "Papito alva .", "action": "Fold", "position": "UTG", "size": None},
@@ -176,7 +176,7 @@ def test_ocr_collapse_preflop_raise_jam():
 
 @pytest.mark.parametrize("prior,position", [("Raise", "BTN"), ("Fold", None)])
 def test_standalone_or_positioned_jam_is_a_real_action(prior, position):
-    from src.ocr.panel_parser import _collapse_preflop_raise_jam
+    from src.ocr.panel_allin import _collapse_preflop_raise_jam
 
     rows = [
         {"type": "opponent", "player_name": "opener", "action": prior, "position": "CO",
@@ -423,10 +423,12 @@ def _parse_image(monkeypatch, result, hand, expected_cards, *, tried_cards=False
 
 @pytest.mark.parametrize("players", [8, 6, 2])
 def test_ocr_table_size_from_entry_count(players):
-    from src.ocr.panel_entries import _estimate_table_size
+    from src.ocr.n8_preflop import assign_seats
 
-    entries = [{"type": "opponent"}] * (players - 1) + [{"type": "hero"}]
-    assert _estimate_table_size(entries)[0] == players
+    entries = [{"type": "opponent", "action": "Fold"} for _ in range(players - 1)]
+    entries.append({"type": "hero", "action": "Check"})
+    order, count, hero, index = assign_seats(entries, None, {})
+    assert (len(order), count, hero, index) == (players, players, "BB", players - 1)
 
 
 @pytest.mark.integration

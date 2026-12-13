@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 
-from src.solver.gto_formatter import normalize_hand_name
+from src.solver.strategy import normalize_hand_name
 from src.training.trainer_url import ALL_TRAINER_GROUPS
-from src.hands.hh_deviation_check import HANDS_169, HAND_TO_169
+from src.solver.strategy import HANDS_169, HAND_TO_169
 
 
 CONTINUE_MIN_FREQUENCY = 0.01

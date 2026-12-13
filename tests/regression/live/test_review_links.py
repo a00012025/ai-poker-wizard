@@ -5,8 +5,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from src.gtow import solution_url as gtow_solution_url
-from src.gtow.solution_url import build_hand_solution_link, build_hand_solution_url
+from src.gtow import review_link
+from src.gtow.review_link import build_hand_solution_link
 
 
 def gp(street, pos, sas, *, board="Kh6h4hQs8s", selected=True, has_solution=True,
@@ -23,7 +23,7 @@ def gp(street, pos, sas, *, board="Kh6h4hQs8s", selected=True, has_solution=True
     }
 
 
-def test_build_hand_solution_url_from_archive():
+def test_build_hand_solution_link_from_archive():
     sas = {"preflop_actions": ["F", "F", "F", "F", "F", "F", "R3.5", "C"],
            "flop_actions": ["R2", "C"], "turn_actions": ["X", "R9", "C"],
            "river_actions": ["X", "R16.65"]}
@@ -32,20 +32,20 @@ def test_build_hand_solution_url_from_archive():
                              "turn_actions": [], "river_actions": []}, selected=False),
         gp("river", "SB", sas)]}}
 
-    url = build_hand_solution_url(detail, "SB", "river", 0)
+    url = build_hand_solution_link(detail, "SB", "river", 0)["url"]
     assert url and url.startswith("https://app.gtowizard.com/solutions?")
     assert "soltab=strategy" in url
     assert "preflop_actions=F-F-F-F-F-F-R3.5-C" in url
     assert "river_actions=X-R16.65" in url                    # exact node: hero faces the bet
     assert "board=Kh6h4hQs8s" in url
     assert "history_spot=15" in url                           # 8+2+3+2 actions into the node
-    assert build_hand_solution_url(detail, "BB", "river", 0) is None   # wrong hero
-    assert build_hand_solution_url(detail, "SB", "turn", 0) is None    # no such decision
+    assert build_hand_solution_link(detail, "BB", "river", 0) is None   # wrong hero
+    assert build_hand_solution_link(detail, "SB", "turn", 0) is None    # no such decision
     nosol = {"game_analysis": {"game_points": [gp("river", "SB", sas, has_solution=False)]}}
-    assert build_hand_solution_url(nosol, "SB", "river", 0) is None    # unsolved node
+    assert build_hand_solution_link(nosol, "SB", "river", 0) is None    # unsolved node
     rfi = {"game_analysis": {"game_points": [gp("preflop", "UTG",
         {"preflop_actions": [], "flop_actions": [], "turn_actions": [], "river_actions": []})]}}
-    rfi_url = build_hand_solution_url(rfi, "UTG", "preflop", 0)              # first-in RFI: ROOT node
+    rfi_url = build_hand_solution_link(rfi, "UTG", "preflop", 0)["url"]
     assert rfi_url and rfi_url.startswith("https://app.gtowizard.com/solutions?")
     assert "gametype=MTTGeneral" in rfi_url
     assert "depth=34.125" in rfi_url                                       # 34.692 → 34.125 (MTT .125 suffix)
@@ -84,7 +84,11 @@ def test_review_solution_url_replays_real_line_at_preflop_depth():
         "turn_actions": "X-X", "river_actions": "RAI", "history_spot": 14,
         "depth": 40.125, "gametype": "MTTGeneral",
     })
-    url = build_hand_solution_url(detail, "CO", "river", 0, preflop_depth_bb=37.513, resolver=resolve)
+    def replay():
+        return build_hand_solution_link(detail, "CO", "river", 0, preflop_depth_bb=37.513,
+                                        resolver=resolve, spot_solution_getter=lambda **_: {"ok": True})
+
+    url = replay()["url"]
     hand, street, idx = resolve.call_args.args
     assert (street, idx) == ("river", 0)
     qs = parse_qs(urlparse(url).query)
@@ -94,7 +98,7 @@ def test_review_solution_url_replays_real_line_at_preflop_depth():
     assert hand["effective_bb"] == 37.513
     assert hand["streets"][2]["actions"][0]["action"] == "R23.71"
     resolve.side_effect = RuntimeError("cache miss")
-    assert build_hand_solution_url(detail, "CO", "river", 0, preflop_depth_bb=37.513, resolver=resolve) is None
+    assert replay() is None
 
 
 @pytest.mark.integration
@@ -155,7 +159,7 @@ def test_archived_review_passes_decision_depth_to_solver(tmp_path, monkeypatch):
     detail = {"game_analysis": {"game_points": []}}
     raw.write_bytes(gzip.compress(json.dumps(detail).encode()))
     build = Mock(return_value={"url": "https://app.gtowizard.com/solutions"})
-    monkeypatch.setattr(gtow_solution_url, "build_hand_solution_link", build)
+    monkeypatch.setattr(review_link, "build_hand_solution_link", build)
     url = qf._study_solution_url({
         "raw_path": str(raw), "hero_pos": "CO", "worst_street": "river",
         "worst_idx": 0, "preflop_depth_bb": 50,

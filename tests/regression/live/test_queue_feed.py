@@ -85,7 +85,7 @@ def test_live_add_menu_round_trip_preserves_colonated_hand_id(callback):
     hand_id = "live:2026-07-24:abc"
     session = _mk_result(3)
     session["hands"][2]["hand_id"] = hand_id
-    live_flow.load_session.return_value = {"result": session}
+    live_flow.load_session.return_value = {"chat_id": 99, "result": session}
     bot.db.pool.fetch = AsyncMock(return_value=[{
         "id": 70, "gtow_hand_id": hand_id, "street": "flop", "decision_idx": 0,
         "spot_category": "flop", "spot_leaf": "flop:SRP:BBvBTN:OOP:[x-b-c]:vs_bet",

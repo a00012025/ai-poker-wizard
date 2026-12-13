@@ -11,7 +11,7 @@ from src.training.queue_solver import queue_drill_url_for_decisions
 
 
 def _solution(continues: dict[str, float], *, reachable=None, hero_position="BB"):
-    from src.hands.hh_deviation_check import HANDS_169
+    from src.solver.strategy import HANDS_169
 
     reachable = set(reachable or HANDS_169)
     fold_strategy = []
@@ -61,7 +61,7 @@ def test_multiple_source_nodes_use_union_without_dropping_any_continue_hand():
 
 
 def test_broad_continue_range_still_adds_pure_fold_boundary_hands():
-    from src.hands.hh_deviation_check import HANDS_169
+    from src.solver.strategy import HANDS_169
 
     continues = {hand: 1.0 for hand in HANDS_169[:120]}
     selected = select_preflop_hand_groups([(_solution(continues), "BB")])
@@ -104,20 +104,21 @@ def test_queue_persists_range_from_all_sources(monkeypatch, existing):
         return dict(hand_id=hand, street="preflop", decision_idx=0, ev_loss_bb=1.0)
 
     conn = AsyncMock()
-    conn.fetch.return_value = [dict(gtow_hand_id="new", street="preflop", decision_idx=0,
-                                    spot_leaf="BB_RFI", spot_category="RFI", eff_stack="short")]
+    conn.fetch.side_effect = lambda sql, ids: [
+        dict(gtow_hand_id=h, street="preflop", decision_idx=0,
+             spot_leaf="BB_RFI", spot_category="RFI", eff_stack="short") for h in ids]
     conn.fetchrow.return_value = (dict(id=7, source_hands=[source("old")], n_sources=1)
                                   if existing else None)
-    rebuild = AsyncMock(return_value="https://trainer/?fh_groups=AA%2CKK")
-    monkeypatch.setattr(qf, "queue_drill_url_from_sources", rebuild)
+    rebuild = Mock(return_value="https://trainer/?fh_groups=AA%2CKK")
+    monkeypatch.setattr("src.training.queue_solver.queue_drill_url_for_decisions", rebuild)
     result = asyncio.run(qf.enqueue_one(conn, dict(
         spot_leaf="BB_RFI", spot_category="RFI", depth_scope="short",
         source_hands=[source("new")], total_ev_loss_bb=1.0,
     )))
     assert result == ("merged" if existing else "inserted")
-    expected = [source("old"), source("new")] if existing else [source("new")]
-    assert [e["hand_id"] for e in rebuild.await_args.args[1]] == [e["hand_id"] for e in expected]
-    assert rebuild.await_args.kwargs["depths"] == [10, 12, 14, 17, 20, 25]
+    decisions, depths = rebuild.call_args.args
+    assert [d["gtow_hand_id"] for d in decisions] == (["old", "new"] if existing else ["new"])
+    assert depths == [10, 12, 14, 17, 20, 25]
     assert conn.execute.await_args.args[5 if existing else 4] == rebuild.return_value
 
 

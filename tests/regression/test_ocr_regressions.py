@@ -82,7 +82,7 @@ def test_corner_rank_override(board, top2, corner, confidence, override):
     ("Bet", 15.5, "All-In"),  # H2852: badge promotes the sized bet
 ])
 def test_dup_allin_badge_preserves_commitment(action, size, expected):
-    from src.ocr.panel_parser import _collapse_dup_allin_badge
+    from src.ocr.panel_allin import _collapse_dup_allin_badge
 
     previous = [
         {"type": "hero", "position": None, "action": "Check", "size": None},
@@ -282,45 +282,30 @@ def test_effbb_layouts_cover_every_position(effbb_hands):
         assert set(layout) == set(parser.POSITION_ORDERS[players])
 
 
-def test_engine_infer_blinds():
-    """Engine infers SB=0.5/BB=1.0 and a BB-ante from the preflop pot."""
-    from src.ocr import effbb_engine as eng
-    sb, bb, ante, ok = eng.infer_blinds(1.5, 6)   # no ante
-    assert (sb, bb) == (0.5, 1.0); assert ok and ante == 0.0
-    sb, bb, ante, ok = eng.infer_blinds(2.4, 6)   # 0.9 BB-ante
-    assert ok and abs(ante - 0.9) < 0.01, f"ante={ante}"
-    _sb, _bb, _ante, ok2 = eng.infer_blinds(99.0, 6)  # absurd → not ok
-    assert not ok2, "absurd preflop pot should not reconcile"
+@pytest.mark.parametrize("players, hero, first", [(2, "SB", "BB"), (6, "HJ", "SB")])
+def test_engine_blinds_and_postflop_action_order(players, hero, first):
+    from src.ocr.effbb_engine import analyze
 
-
-def test_engine_action_order_assignment_preflop():
-    """Engine assigns positions by legal action order, not player_name."""
-    from src.ocr import effbb_engine as eng
-    # 6-max, hero HJ opens, folds through. Rows are in UTG-first order.
-    streets = {"preflop": [
-        {"type": "opponent", "action": "Fold", "player_name": "x", "position": "LJ"},
-        {"type": "hero", "action": "Raise", "size": 2.0, "position": "HJ"},
-        {"type": "opponent", "action": "Fold", "player_name": "y", "position": "CO"},
-        {"type": "opponent", "action": "Fold", "player_name": "z", "position": "BTN"},
-        {"type": "opponent", "action": "Fold", "player_name": "w", "position": "SB"},
-    ]}
-    assigned = eng.assign_positions(
-        eng.normalize_streets(streets, "HJ"), 6, "HJ")
-    by = {(a.position, a.action) for a in assigned}
-    assert ("HJ", "raise") in by
-    assert ("LJ", "fold") in by
-    assert ("SB", "fold") in by
+    result = analyze([
+        {"name": "Pre-Flop", "entries": [
+            {"type": "hero", "action": "Raise", "size": 3},
+            {"type": "hero", "action": "Fold"},  # duplicate reaction sticker
+        ]},
+        {"name": "Flop", "entries": [
+            {"type": "opponent", "action": "Bet", "size": 4},
+            {"type": "hero", "action": "Call", "size": 4},
+        ]},
+    ], players, hero)
+    assert result.contribution == {hero: 7, first: 4 + (1 if first == "BB" else 0.5)}
+    assert result.relevant_opponents == [first]
+    assert not result.hero_folded
 
 
 def _engine_result(hand):
-    from src.ocr import effbb_engine
-    from src.ocr.effbb import _engine_streets
+    from src.ocr.effbb_engine import analyze
 
     inputs = hand["inputs"]
-    streets, pot = _engine_streets(inputs["columns"])
-    return effbb_engine.analyze(
-        streets, hand["gt"]["num_players"], inputs["hero_position"], pot.get("preflop")
-    )
+    return analyze(inputs["columns"], hand["gt"]["num_players"], inputs["hero_position"])
 
 
 @pytest.mark.parametrize("hid", ["TM5863067496", "TM5880480237"])
@@ -355,15 +340,6 @@ def test_engine_multiway_live_set(effbb_hands):
     opponents = _engine_result(effbb_hands["TM5873208532"]).relevant_opponents
     assert "CO" in opponents
     assert set(opponents).isdisjoint({"UTG", "HJ", "BTN", "SB", "BB"})
-
-
-def test_engine_hu_postflop_order_bb_first():
-    """HU (2-handed) postflop the BB acts FIRST (carry-over fix). Preflop the
-    SB/BTN acts first; postflop the order flips to ['BB','SB']."""
-    from src.ocr import effbb_engine as eng
-    assert eng._postflop_order(["SB", "BB"], 2) == ["BB", "SB"]
-    # 3+ handed is unchanged: blinds (SB) lead postflop.
-    assert eng._postflop_order(["LJ", "HJ", "CO", "BTN", "SB", "BB"], 6)[0] == "SB"
 
 
 @pytest.mark.parametrize("allin,expected", [
@@ -414,29 +390,22 @@ _HERO_BAND = (30, 200, 220)       # gold/yellow hero sticker
 _OPP_BAND = (0, 12, 235)          # near-white opponent sticker
 
 
-@pytest.mark.parametrize("band,expected", [
-    (_HERO_BAND, "hero"),
-    (_OPP_BAND, "opponent"),
-    ((0, 0, 0), None),
+@pytest.mark.parametrize("band,width,expected", [
+    (_HERO_BAND, 55, "hero"),
+    (_OPP_BAND, 55, "opponent"),
+    (_OPP_BAND, 54, None),  # insufficient coverage to override sequence rules
+    ((0, 0, 0), 100, None),
+    (_HERO_BAND, None, None),  # no bounding box
 ])
-def test_visual_allin_owner(band, expected):
-    from src.ocr.panel_parser import _infer_allin_badge_owner
+def test_visual_allin_owner(band, width, expected):
+    from src.ocr.panel_allin import _infer_allin_badge_owner
 
-    bbox = (75, 280, 125, 300)
-    entry = {"action": "All-In", "size": None, "_bbox": bbox}
-    owner, conf, evidence = _infer_allin_badge_owner(entry, _region_with_band_above(bbox, band))
-    assert owner == expected, evidence
-    if owner:
-        assert conf >= 0.55
-
-
-def test_visual_allin_owner_requires_bbox_metadata():
-    """Without _bbox metadata the helper abstains (backward-compatible)."""
-    import numpy as np
-    from src.ocr.panel_parser import _infer_allin_badge_owner
-    region = np.zeros((360, 174, 3), np.uint8)
-    owner, conf, evidence = _infer_allin_badge_owner({"action": "All-In"}, region)
-    assert owner is None
+    bbox = (30, 280, 130, 300)
+    region = _region_with_band_above(bbox, band)
+    if width is not None:
+        region[:, 30 + width:] = 0
+    entry = {"action": "All-In", "_bbox": bbox if width is not None else None}
+    assert _infer_allin_badge_owner(entry, region) == expected
 
 
 @pytest.mark.parametrize("bet,raise_to,jam,band,hero_jams", [
@@ -446,7 +415,7 @@ def test_visual_allin_owner_requires_bbox_metadata():
     (1.3, 12.5, None, _OPP_BAND, False),
 ])
 def test_postflop_allin_attribution(bet, raise_to, jam, band, hero_jams):
-    from src.ocr.panel_parser import _resolve_allin_attribution
+    from src.ocr.panel_allin import _resolve_allin_attribution
 
     bbox = (60, 290, 130, 312)
     region = _region_with_band_above(bbox, band) if band else None

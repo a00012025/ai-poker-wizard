@@ -2,12 +2,15 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from src.coach import facts as cf, claims
+from src.coach import initial, session_tools
+from src.coach import claims, fact_cards as cards, facts as cf, nodes
 from src.solver import gto_formatter as gf
+from src.solver import strategy as solver_strategy
 from tests.regression.coach_fixtures import _action, _player, _preflop_node, h3914_preflop, _single_node
 from tests.regression.harness import FIXTURES_DIR
 from src.solver import queries as solver_queries
@@ -31,7 +34,7 @@ def villain():
 
 
 def test_examples_weight_categories_by_combo_mass():
-    indices = gf._CLASS_INDICES["AKs"]
+    indices = solver_strategy._CLASS_INDICES["AKs"]
     categories = [0] * 1326
     categories[indices[0]] = 1
     weights = [0.1] * 1326
@@ -43,7 +46,7 @@ def test_examples_weight_categories_by_combo_mass():
         "simple_hand_counters": {"AKs": {"total_frequency": 1.2}},
     }
     node = {"players_info": [player], "hand_categories_range": categories}
-    assert cf._category_examples(node, "CO") == {"Flush": [("AKs", {})]}
+    assert cards._category_examples(node, "CO") == {"Flush": [("AKs", {})]}
 
 
 @pytest.mark.integration
@@ -53,7 +56,7 @@ def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx, offline
         "position": "CO",
         "hand": "KdJh",
         "include_range": True,
-    }, queue_chart=lambda sol, pos: offline_session._queue_query_range_chart(3874, sol, pos))
+    }, queue_chart=lambda sol, pos: session_tools.queue_range_chart(offline_session, 3874, sol, pos))
 
     assert "策略分佈" in result, "full action ranges must remain in tool output"
     assert "K🔷J♥️" in result, "exact combo detail must remain alongside the range"
@@ -64,14 +67,14 @@ def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx, offline
 @pytest.mark.integration
 def test_initial_coaching_without_digest_keeps_heuristic_examples(offline_session):
     draft = "Flop 上 JJ 很難讓比你好的牌（Kx、TT）棄牌，所以 check back 較好。"
-    offline_session._call_openai_narrator = AsyncMock(return_value=draft)
-    assert asyncio.run(offline_session._verified_initial_coaching(
+    offline_session._openai_response = AsyncMock(return_value=SimpleNamespace(output_text=draft))
+    assert asyncio.run(initial.narrate(offline_session,
         1, "prompt", {"text_compact": "♠ BTN JJ | 40bb MTT"}, "H3689",
     )) == draft
 
 
 def test_category_frequencies_are_normalized(hero):
-    table = cf._category_action_table(hero, cf._acting_position(hero))
+    table = cards._category_action_table(hero, cards.acting_position(hero))
     assert table
     for _, weight, actions in table:
         assert 0 < weight <= 1
@@ -95,8 +98,19 @@ def test_coach_facts_prefer_first_street():
     ctx = cf.Ctx(question="x", hand_context={
         "hero_spots": [{"street": "flop"}, {"street": "turn"}],
         "solutions": [{"game": {"board": "FLOP"}}, {"game": {"board": "TURN"}}]})
-    assert cf._hero_spot_and_sol(ctx, None, prefer="first")[1]["game"]["board"] == "FLOP"
-    assert cf._hero_spot_and_sol(ctx, None, prefer="last")[1]["game"]["board"] == "TURN"
+    assert nodes.hero_node(ctx, None, prefer="first")[1]["game"]["board"] == "FLOP"
+    assert nodes.hero_node(ctx, None, prefer="last")[1]["game"]["board"] == "TURN"
+
+
+@pytest.mark.parametrize("street", ["turn", "flop"])
+def test_requested_unsolved_node_never_borrows_a_different_solution(street):
+    context = {
+        "hero_spots": [{"street": "flop"}, {"street": "flop"}],
+        "solutions": [None, {"game": {"board": "Ks9s2h"}}],
+    }
+    assert cf.fetch_followup_facts(
+        cf.Ctx("50%", context, decision_index=1), "hypothetical", street=street,
+    ) is None
 
 
 def test_h3914_open_limp_preserves_mixed_strategy_without_fake_equity():
@@ -114,7 +128,7 @@ def test_h3914_preflop_detail_distinguishes_ev_from_missing_equity():
 
 @pytest.mark.parametrize("reachable", [False, True])
 def test_exact_combo_never_borrows_class_strategy_or_zero_equity(reachable):
-    idx = gf.combo_index_for_hand("Ks3s")
+    idx = solver_strategy.combo_index_for_hand("Ks3s")
     player = _player("BB", 0.45, combos=[(idx, 0.55, 0.45)])
     player["simple_hand_counters"] = {
         "K3s": {"actions_total_frequencies": {"C": 0.93, "R4.3": 0.07}, "hand_eq": 0.45}
@@ -130,13 +144,13 @@ def test_exact_combo_never_borrows_class_strategy_or_zero_equity(reachable):
             _action(idx, "R4.3", 0.6, 0.07, 0.21 if reachable else 0, 0),
         ],
     }
-    assert cf._hero_combo_facts(sol, "BB", "K3s")["actions"]["C"] == 0.93
-    exact = cf._hero_combo_facts(sol, "BB", "Ks3s")
+    assert cards.hero_combo_facts(sol, "BB", "K3s")["actions"]["C"] == 0.93
+    exact = cards.hero_combo_facts(sol, "BB", "Ks3s")
     if reachable:
         assert exact["actions"] == pytest.approx({"C": 0.79, "R4.3": 0.21})
     else:
         assert exact["low_weight"] and not exact.get("actions")
-        assert cf._hero_eq_vs_range(sol, "BB", "Ks3s") is None
+        assert cards.hero_eq_vs_range(sol, "BB", "Ks3s") is None
 
 
 def test_coach_facts_fetch_hand_strength(hctx):
@@ -148,7 +162,7 @@ def test_coach_facts_fetch_hand_strength(hctx):
 def test_coach_facts_fetch_fold_equity(hctx, villain):
     facts = cf._fetch_fold_equity_from(villain, hctx)
     assert any("棄牌" in ln for ln in facts.lines), "shows fold split"
-    actor = cf._acting_position(villain)
+    actor = cards.acting_position(villain)
     assert facts.chart == (villain, actor)
     _assert_examples_from_range(facts, villain, actor, hctx)
     assert any("加注至" in ln for ln in facts.lines), (
@@ -183,17 +197,17 @@ def test_villain_range_ignores_wrong_decision_index_and_selects_facing_node():
         "solutions": [{"game": {"active_position": "SB"}}, facing],
     }
     ctx = cf.Ctx("對手 river 的下注範圍是什麼？", context, decision_index=1)
-    spot, solution = cf._hero_spot_facing_villain_aggression(ctx, "river")
+    spot, solution = nodes.facing_node(ctx, "river")
     assert solution is facing
     assert spot["street_actions_before_hero"][-1]["position"] == "BB"
-    assert cf._villain_aggression_label(spot) == "下注至 4bb"
+    assert nodes.villain_aggression_label(spot) == "下注至 4bb"
 
     raised = {"street_actions_before_hero": [
         {"position": "SB", "action": "R", "size": 2},
         {"position": "BB", "action": "R", "size": 6.1},
     ]}
-    assert cf._villain_aggression_label(raised) == "加注至 6.1bb"
-    assert cf._villain_aggression_label(raised, "SB 加注到 3.75bb 的範圍？") == "加注至實戰 3.75bb（solver 近似節點 6.1bb）"
+    assert nodes.villain_aggression_label(raised) == "加注至 6.1bb"
+    assert nodes.villain_aggression_label(raised, "SB 加注到 3.75bb 的範圍？") == "加注至實戰 3.75bb（solver 近似節點 6.1bb）"
 
 
 @pytest.mark.parametrize("question,ratio", [
@@ -256,7 +270,7 @@ def test_coach_facts_hypothetical(hero):
 
 def test_future_turn_discovers_size_then_exact_strategy(monkeypatch):
     hero_hand = "7d7c"
-    hero_idx = gf.combo_index_for_hand(hero_hand)
+    hero_idx = solver_strategy.combo_index_for_hand(hero_hand)
     flop_solution = {
         "game": {"active_position": "BTN", "board": "Qd9h3s"},
         "action_solutions": [{"action": {"code": code}} for code in ("F", "C")],
@@ -306,26 +320,8 @@ def test_coach_facts_node_url():
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("intent,question,street", [
-    ("why_action", "我 turn 下注範圍應該長怎樣", "turn"),
-    ("hand_strength", "我這手牌算強嗎", None),
-])
-def test_session_routes_grounded_facts(offline_session, monkeypatch, intent, question, street):
-
-    offline_session.hand_contexts[1] = {"hero_position": "CO"}
-    facts = cf.Facts(title="t", lines=["ANSWER"], node_street=street)
-    fetch = Mock(return_value=facts)
-    monkeypatch.setattr(cf, "fetch_followup_facts", fetch)
-    assert offline_session._execute_query_coach_facts(1, question, {"intent": intent}) == facts.render()
-    ctx, requested_intent = fetch.call_args.args
-    assert (ctx.question, requested_intent) == (question, intent)
-    assert offline_session.hand_contexts[1].get("_followup_node_street") == street
-    assert not offline_session.pending_images.get(1)
-
-
-@pytest.mark.integration
 def test_session_coach_facts_no_ctx(offline_session):
-    out = offline_session._execute_query_coach_facts(999, "為什麼下注", {"intent": "why_action"})
+    out = session_tools.query_coach_facts(offline_session, 999, "為什麼下注", {"intent": "why_action"})
     assert "沒有已分析手牌" in out
 
 
@@ -443,7 +439,7 @@ def test_session_queues_requested_street_chart_only_once(offline_session, hctx):
     session = offline_session
     session.hand_contexts[1] = dict(hctx)
     for question in ("我這條線下注尺寸要多大", "同一個 node 再查一次"):
-        reply = session._execute_query_coach_facts(1, question, {"intent": "sizing", "street": "flop"})
+        reply = session_tools.query_coach_facts(session, 1, question, {"intent": "sizing", "street": "flop"})
         assert "%" in reply and session.hand_contexts[1]["_followup_node_street"] == "flop"
     (image, caption), = session.pending_images[1]
     assert image.startswith(b"\x89PNG\r\n\x1a\n")
@@ -460,7 +456,7 @@ def test_same_street_back_jam_respects_explicit_node_id(question, index, expecte
         "hero_spots": [{"street": "flop", "taken_code": code} for code in ("R1", "RAI")],
         "solutions": [{"node": "first"}, {"node": "second"}],
     }
-    spot, solution = cf._hero_spot_and_sol(cf.Ctx(question, context, decision_index=index), "flop", prefer="first")
+    spot, solution = nodes.hero_node(cf.Ctx(question, context, decision_index=index), "flop", prefer="first")
     if expected is None:
         assert spot is solution is None
     else:
@@ -470,7 +466,7 @@ def test_same_street_back_jam_respects_explicit_node_id(question, index, expecte
 def test_coach_facts_facing_bet_labels_raise_not_bet():
     """R6.8 at a fold/call/raise node is 'raise to', never an opening bet."""
 
-    rendered = cf._fmt_actions(
+    rendered = cards.fmt_actions(
         {"R6.8": 0.54, "F": 0.42, "C": 0.02}, facing_bet=True,
     )
     assert "加注至6.8 54%" in rendered

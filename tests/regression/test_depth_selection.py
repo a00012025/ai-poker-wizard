@@ -142,3 +142,14 @@ def test_h3956_compact_depth_warning_agrees_with_solver_query(monkeypatch):
     assert facing["params"]["depth"] == 80.125
     assert facing.get("depth_caveat") is None
     assert "25bb 樹查詢" not in result["text_compact"]
+
+
+def test_each_reraise_binds_only_the_next_response_after_a_fold():
+    nodes = resolve_preflop_nodes(
+        preflop_actions="R2-C-R6-F-R12-F-AI25-C", hero_position="CO",
+        position_order=["CO", "BTN", "SB", "BB"], hero_start=40,
+        stacks={"SB": 35, "BB": 55}, is_icm=False,
+    )
+    assert [(node["aggressor_code"], node["eff"]) for node in nodes] == [
+        (None, 40), ("R6", 35), ("AI25", 25),
+    ]

@@ -7,7 +7,6 @@ Follow-ups: evidence plan → bounded tool calls → verified GPT-6.3 explanatio
 
 import asyncio
 import contextvars
-import json
 import logging
 import os
 import sys
@@ -15,8 +14,7 @@ import time
 import uuid
 from copy import deepcopy
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable
 
 request_id_var = contextvars.ContextVar("request_id", default="-")
 
@@ -33,19 +31,13 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _LOG_DIR = _PROJECT_ROOT / "logs"
 _FOLLOWUP_TIMEOUT_SECONDS = 180
 
-from src.coach.prompts import (
-    PARSE_PROMPT,
-    COACH_SYSTEM,
-    INITIAL_COACH_SYSTEM,
-)
+from src.coach.prompts import PARSE_PROMPT
 from src.hands.card_display import cards_to_emoji
 from src.hands.description import describe_hand
 from src.coach.session_tools import build_workflow, _notify
-from src.coach.initial import verified_answer
-from src.coach.runtime import hand_tool_args
 from src.coach.tools import coach_tool_specs
 from src.solver.tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
-from src.coach import context as coach_context, mcp as coach_mcp
+from src.coach import context as coach_context, initial
 from src.hands import parsing as hand_parsing
 from src.solver import icm_range
 from src.openai_parse_provider import OpenAIParseProvider, accumulate_usage, read_image_json, response_json
@@ -74,12 +66,12 @@ class PokerSession:
 
         self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
         self.client = OpenAIParseProvider(self._openai_coach_client)
-        self.histories: Dict[int, List[Any]] = {}
-        self.hand_contexts: Dict[int, dict] = {}
-        self.pending_images: Dict[int, list] = {}  # chat_id → [(bytes, title)]
+        self.histories: dict[int, list[tuple[str, str]]] = {}
+        self.hand_contexts: dict[int, dict] = {}
+        self.pending_images: dict[int, list] = {}  # chat_id → [(bytes, title)]
         # Last hand_id analyzed per chat — used to correlate follow-up
         # tool calls back to the hand they're asking about.
-        self.last_hand_ids: Dict[int, str] = {}
+        self.last_hand_ids: dict[int, str] = {}
         self.db = db
 
         # Logging. File + stdout, both carry request_id from ContextVar.
@@ -206,7 +198,7 @@ class PokerSession:
         return context
 
     async def coach_parsed_hand(self, chat_id: int, context: dict, **options) -> str:
-        answer = await self._evidence_workflow().coach_hand(chat_id, context, **options)
+        answer = await initial.coach_hand(self, chat_id, context, **options)
         hand = context.get("original_hand") or context.get("hand") or {}
         if answer and context.get("solution_size") and supports_single_size(hand):
             note = context.get("single_stack_note")
@@ -668,7 +660,7 @@ class PokerSession:
                 "range、頻率或 EV。"
             )
         try:
-            return await self._evidence_workflow().run(
+            return await build_workflow(self).run(
                 chat_id, user_text, **options, request_id=request_id_var.get(),
                 tool_specs=coach_tool_specs(bool(getattr(self, "db", None))),
             )
@@ -679,45 +671,30 @@ class PokerSession:
                 "range、頻率或 EV，請稍後再試。"
             )
 
-    @staticmethod
-    def _content_text(content: Any) -> str:
-        if isinstance(content, str):
-            return content
-        parts = getattr(content, "parts", None) or []
-        return "\n".join(part.text for part in parts if getattr(part, "text", None))
-
     def _append_accepted_history(
         self, chat_id: int, user_text: str, answer: str
     ) -> None:
         """Persist only verified user-visible turns, never drafts/tool chatter."""
-        if not hasattr(self, "histories"):
-            self.histories = {}
         history = self.histories.setdefault(chat_id, [])
-        for role, text in (("user", user_text), ("model", answer)):
-            history.append(SimpleNamespace(role=role, parts=[SimpleNamespace(text=text)]))
+        history.extend((("user", user_text), ("model", answer)))
         del history[:-20]
 
     def history_checkpoint(self, chat_id: int) -> tuple[Any, ...]:
         """Snapshot accepted history before an adapter starts delivery."""
-        return tuple(getattr(self, "histories", {}).get(chat_id, ()))
+        return tuple(self.histories.get(chat_id, ()))
 
     def restore_history(self, chat_id: int, checkpoint: tuple[Any, ...]) -> None:
         """Discard a turn that never reached the user."""
-        if not hasattr(self, "histories"):
-            self.histories = {}
         if checkpoint:
             self.histories[chat_id] = list(checkpoint)
         else:
             self.histories.pop(chat_id, None)
 
     def _history_for_evidence(self, chat_id: int) -> str:
-        rows = []
-        for content in self.histories.get(chat_id, [])[-10:]:
-            role = getattr(content, "role", "context")
-            value = self._content_text(content).strip()
-            if value:
-                rows.append(f"{role}: {value[:1800]}")
-        return "\n".join(rows) or "（沒有先前對話）"
+        return "\n".join(
+            f"{role}: {text.strip()[:1800]}"
+            for role, text in self.histories.get(chat_id, [])[-10:] if text.strip()
+        ) or "（沒有先前對話）"
 
     async def _openai_response(self, *, usage_acc: dict | None = None, **kwargs):
         client = getattr(self, "_openai_coach_client", None)
@@ -739,147 +716,6 @@ class PokerSession:
                     break
                 await asyncio.sleep(2 * (attempt + 1))
         raise last_error or RuntimeError("OpenAI response failed")
-
-    def _execute_query_coach_facts(
-        self, chat_id: int, user_text: str, args: dict
-    ) -> str:
-        ctx = self.hand_contexts.get(chat_id)
-        if not ctx:
-            return "此對話沒有已分析手牌，無法定位 solver node。"
-        from src.coach import facts as coach_facts
-
-        facts = coach_facts.fetch_followup_facts(
-            coach_facts.Ctx(
-                question=user_text,
-                hand_context=ctx,
-                decision_index=args.get("decision_index"),
-            ),
-            str(args.get("intent") or ""),
-            street=args.get("street"),
-        )
-        if not facts:
-            return "這個問題在目前 action line 找不到可驗證的 solver 事實。"
-        if facts.chart:
-            self._queue_query_range_chart(chat_id, *facts.chart, raw_board=True)
-        node_street = facts.node_street
-        if node_street:
-            ctx["_followup_node_street"] = node_street
-        return facts.render()
-
-    def _evidence_workflow(self):
-        if not hasattr(self, "_chat_workflow"):
-            self._chat_workflow = build_workflow(self)
-        return self._chat_workflow
-
-    async def _call_openai_narrator(
-        self, prompt: str, system: str, usage_acc: dict | None = None,
-        *, user_id: int | None = None, evidence: list[str] | None = None,
-        hand_context: dict | None = None,
-    ) -> str:
-        """Let the coach choose additional MCP evidence within this user's session."""
-        tools = await coach_mcp.coach_tools(user_id) if user_id else []
-        request = {"input": prompt}
-        remaining = getattr(self, "coach_max_tool_calls", 4)
-        rounds = getattr(self, "coach_max_evidence_rounds", 2)
-        for step in range(rounds + 1):
-            available = tools if step < rounds and remaining > 0 else []
-            response = await self._openai_response(
-                model=self.coach_narrator_model, instructions=system,
-                text={"verbosity": "low"},
-                reasoning={"effort": self.coach_narrator_reasoning},
-                max_output_tokens=self.coach_narrator_max_output_tokens,
-                usage_acc=usage_acc, **request,
-                **({"tools": available} if available else {}),
-            )
-            calls = [item for item in getattr(response, "output", [])
-                     if item.type == "function_call"]
-            if not calls:
-                return response.output_text or ""
-            outputs = []
-            for call in calls:
-                result = '{"status":"unavailable"}'
-                if remaining > 0 and any(t["name"] == call.name for t in available):
-                    remaining -= 1
-                    try:
-                        args = json.loads(call.arguments)
-                    except ValueError:
-                        args = None
-                    if isinstance(args, dict):
-                        args = hand_tool_args(call.name, args, hand_context)
-                        result = await coach_mcp.call_tool(user_id, call.name, args)
-                        if evidence is not None:
-                            evidence.append(result)
-                outputs.append({"type": "function_call_output", "call_id": call.call_id,
-                                "output": result})
-            request = {"input": outputs, "previous_response_id": response.id}
-        return ""
-
-    async def _verified_initial_coaching(
-        self,
-        chat_id: int,
-        coaching_prompt: str,
-        context: dict,
-        user_text: str,
-        *,
-        on_status=None,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-        usage_acc: dict | None = None,
-        disable_tools: bool = False,
-    ) -> str:
-        """Verify the coach against preloaded nodes and requested tool results."""
-        digest = coach_context.teaching_digest(context)
-        # Range queries already include solver data and have no played decision.
-        nodes = [] if context.get("no_hero_hand") else coach_context.decision_evidence(context)
-        narrator_system = INITIAL_COACH_SYSTEM if nodes or digest else COACH_SYSTEM
-        if nodes:
-            coaching_prompt += "\nparsed_hand=" + json.dumps(context.get("hand") or {}, ensure_ascii=False)
-            coaching_prompt += "\n" + "\n".join(nodes)
-        checkpoint = self.history_checkpoint(chat_id)
-
-        async def generate(prompt: str, evidence: list[str]) -> str:
-            tools = {}
-            if user_id and not disable_tools:
-                tools = {"user_id": user_id, "evidence": evidence, "hand_context": context}
-            try:
-                return await self._call_openai_narrator(prompt, narrator_system, usage_acc, **tools)
-            finally:
-                self.restore_history(chat_id, checkpoint)
-
-        configured = getattr(self, "_openai_coach_client", None) is not None
-        answer = await verified_answer(
-            coaching_prompt, user_text, digest, nodes, generate if configured else None, self._logger,
-        )
-        self._append_accepted_history(chat_id, user_text, answer)
-        return answer
-
-    def _queue_query_range_chart(
-        self, chat_id: int, solution: dict, position: str, *, raw_board=False
-    ) -> None:
-        """Queue the query_gto range grid for cached and freshly fetched nodes."""
-        try:
-            from src.solver.range_image import generate_range_grid
-
-            game = solution.get("game", {})
-            st = game.get("current_street", {}).get("type", "").capitalize()
-            board = game.get("board", "")
-            title = f"{position} {st}"
-            if raw_board:
-                title = title.strip()
-            if board:
-                title += f" | {board if raw_board else cards_to_emoji(board)}"
-            caption = f"📊 {title}"
-            if any(
-                existing_caption == caption
-                for _, existing_caption in self.pending_images.get(chat_id, [])
-            ):
-                return
-            img = generate_range_grid(solution, position, title=title)
-            self.pending_images.setdefault(chat_id, []).append((img, caption))
-        except Exception as exc:
-            self._logger.warning(
-                f"[chat={chat_id}] Failed to render {position} range chart: {exc}"
-            )
 
     def clear_session(self, chat_id: int) -> None:
         """Clear conversation history and hand context for a chat."""

@@ -1,6 +1,8 @@
 """Infer Natural8 effective stacks and abstain when seat layouts disagree."""
 
+import math
 import os
+from itertools import combinations
 
 from src.hands.position_constants import POSITION_ORDERS
 from src.solver.tree_policy import AVAILABLE_DEPTHS
@@ -12,17 +14,24 @@ from .n8_investments import Investment, read_investment
 _EFFBB_CONF_FLOOR = float(os.getenv("OCR_EFFBB_CONF_FLOOR", "0.7"))
 
 
-def _clean_seat_geometry(named_stacks: list[dict] | None) -> list[dict]:
-    """Drop center-region (pot/street-header) phantom rows from named_stacks.
+def _bounds(seats):
+    def axis(key):
+        values = [s[key] for s in seats]
+        low, high = min(values), max(values)
+        return (low + high) / 2.0, (high - low) or 1.0
 
-    N8 sometimes OCRs the central pot chip stack and the Pre-Flop/Flop/Turn/River
-    column headers as ``named_stacks`` entries (e.g. ``{name:'Flop', stack:67.0}``
-    sitting near the table centre, or a small pot value at mid-table). Real seats
-    sit on the table perimeter. We keep only seats whose normalised distance from
-    the bounding-box centre exceeds a threshold — those are the actual chairs.
-    """
-    import math as _math
+    cx, width = axis("x")
+    cy, height = axis("y")
+    return cx, cy, width, height
 
+
+def _centrality(seat, bounds):
+    cx, cy, width, height = bounds
+    return math.hypot((seat["x"] - cx) / width, (seat["y"] - cy) / height)
+
+
+def _seat_ring(named_stacks: list[dict] | None) -> list[dict]:
+    """Remove OCR headers and central pot chips, then walk clockwise from hero."""
     _HEADER_NAMES = {"blinds", "blind", "pre-flop", "preflop", "pre", "flop",
                      "turn", "river"}
     ns = [
@@ -33,120 +42,55 @@ def _clean_seat_geometry(named_stacks: list[dict] | None) -> list[dict]:
         # named_stacks as a bottom row; drop them by name.
         and (s.get("name") or "").strip().lower() not in _HEADER_NAMES
     ]
-    if len(ns) <= 2:
-        return ns
-    xs = [s["x"] for s in ns]
-    ys = [s["y"] for s in ns]
-    cx = (min(xs) + max(xs)) / 2.0
-    cy = (min(ys) + max(ys)) / 2.0
-    hx = (max(xs) - min(xs)) or 1.0
-    hy = (max(ys) - min(ys)) or 1.0
-    # Hero is the bottom-centre seat. The street-header phantom row (and the
-    # central pot stack) sit near the centre OR below hero; drop both.
-    hero_y = max(s["y"] for s in ns)
-    kept = [
-        s for s in ns
-        if _math.hypot((s["x"] - cx) / hx, (s["y"] - cy) / hy) > 0.18
-        and s["y"] <= hero_y + 1
-    ]
-    return kept or ns
-
-
-def _seat_ring(named_stacks: list[dict] | None) -> list[dict]:
-    """Order the physical seats clockwise starting at the hero seat.
-
-    Hero is the bottom-centre seat (largest y in N8 layout). Seats are returned
-    starting at hero and proceeding around the table by polar angle about the
-    table centre. The caller resolves which angular direction matches the
-    position-action order using the panel folder positions.
-    """
-    import math as _math
-
-    seats = _clean_seat_geometry(named_stacks)
-    if not seats:
+    if not ns:
         return []
-    hero = max(seats, key=lambda s: s["y"])
-    xs = [s["x"] for s in seats]
-    ys = [s["y"] for s in seats]
-    cx = (min(xs) + max(xs)) / 2.0
-    cy = (min(ys) + max(ys)) / 2.0
-    ordered = sorted(seats, key=lambda s: _math.atan2(s["y"] - cy, s["x"] - cx))
+    if len(ns) > 2:
+        bounds = _bounds(ns)
+        ns = [s for s in ns if _centrality(s, bounds) > 0.18] or ns
+
+    hero = max(ns, key=lambda s: s["y"])
+    cx, cy, _, _ = _bounds(ns)
+    ordered = sorted(ns, key=lambda s: math.atan2(s["y"] - cy, s["x"] - cx))
     hi = ordered.index(hero)
     return ordered[hi:] + ordered[:hi]
 
 
 def _panel_distinct_positions(columns: list[dict]) -> set:
-    """Set of distinct table positions that appear anywhere in the panel.
-
-    N8 assigns every acting seat (incl. folders) a position, so the count of
-    distinct positions is a reliable estimate of the physical player count —
-    far more robust than counting OCR'd seat stickers (which include bet/pot
-    chip phantoms). The BB is occasionally omitted when the open folds through.
-    """
-    out = set()
-    for col in columns:
-        for e in col.get("entries", []):
-            if e.get("position"):
-                out.add(e["position"])
-    return out
+    return {
+        entry["position"]
+        for col in columns for entry in col.get("entries", [])
+        if entry.get("position")
+    }
 
 
 def _candidate_rings(named_stacks: list[dict] | None, target: int) -> list[list[dict]]:
-    """Enumerate the plausible cleaned seat-rings of length ``target``.
-
-    Phantom-trimming is not unique: when the ring is one or two seats too long,
-    several name-less central stickers are equally plausible drops. We enumerate
-    the small set of plausible trims (the canonical innermost-first trim plus a
-    couple of near-tie alternatives) so the top-K layout search can reason about
-    them. Each returned ring is hero-anchored (``_seat_ring`` order) and exactly
-    ``target`` long; an empty list means we could not reconcile.
-    """
-    import math as _math
+    """Try up to four trims of excess stickers, preferring nameless inner chips."""
     ring = _seat_ring(named_stacks)
-    if not ring or target is None or target < 2:
-        return []
-    if len(ring) == target:
-        return [ring]
-    if len(ring) < target:
-        return []  # can't invent seats
-    xs = [s["x"] for s in ring]; ys = [s["y"] for s in ring]
-    cx = (min(xs) + max(xs)) / 2.0; cy = (min(ys) + max(ys)) / 2.0
-    hx = (max(xs) - min(xs)) or 1.0; hy = (max(ys) - min(ys)) or 1.0
-
-    def centrality(s):
-        return _math.hypot((s["x"] - cx) / hx, (s["y"] - cy) / hy)
-
     extra = len(ring) - target
-    hero = max(ring, key=lambda s: s["y"])
-    # Drop pool: name-less seats first (chip-stickers), then innermost named.
-    nameless = [s for s in ring if not (s.get("name") or "").strip() and s is not hero]
-    named_inner = [s for s in ring if (s.get("name") or "").strip() and s is not hero]
-    pool = sorted(nameless, key=centrality) + sorted(named_inner, key=centrality)
-    if len(pool) < extra:
+    if extra < 0:
         return []
-    out: list[list[dict]] = []
-    seen: set = set()
-    # Canonical: drop the ``extra`` most central pool seats.
-    # Alternatives: substitute the (extra)-th drop with the next 1-2 candidates,
-    # capturing the near-tie ambiguity in which central sticker is the phantom.
-    import itertools
-    horizon = min(len(pool), extra + 2)
-    for combo in itertools.combinations(range(horizon), extra):
-        drop = set(id(pool[i]) for i in combo)
-        trimmed = [s for s in ring if id(s) not in drop]
-        if len(trimmed) != target:
+    if not extra:
+        return [ring]
+
+    bounds = _bounds(ring)
+    pool = sorted(
+        (s for s in ring if s is not ring[0]),
+        key=lambda s: (bool((s.get("name") or "").strip()), _centrality(s, bounds)),
+    )
+    rings = []
+    seen = set()
+    for combo in combinations(pool[:extra + 2], extra):
+        drop = {id(s) for s in combo}
+        candidate = [s for s in ring if id(s) not in drop]
+        if len(candidate) != target:
             continue
-        # re-anchor at hero (largest y) preserving angular order
-        hi = trimmed.index(hero) if hero in trimmed else 0
-        cand = trimmed[hi:] + trimmed[:hi]
-        key = tuple(round(s["x"], 1) for s in cand) + tuple(round(s["y"], 1) for s in cand)
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(cand)
-        if len(out) >= 4:
-            break
-    return out
+        key = tuple((round(s["x"], 1), round(s["y"], 1)) for s in candidate)
+        if key not in seen:
+            seen.add(key)
+            rings.append(candidate)
+            if len(rings) == 4:
+                break
+    return rings
 
 
 def _enumerate_layouts(
@@ -158,15 +102,7 @@ def _enumerate_layouts(
     margin: int = 1,
     max_k: int = 6,
 ) -> list[dict]:
-    """Top-K position→seat layouts, scored by panel-name agreement (weak).
-
-    Enumerates over (candidate ring trim) × (both angular walk directions),
-    scores each by confusable-normalized name agreement against the panel's
-    position→name evidence, and returns the layouts within ``margin`` of the
-    best score (capped at ``max_k``), best first. Names are WEAK evidence — the
-    margin keeps near-tie layouts so the consensus gate can abstain when they
-    straddle buckets. Each layout is ``{position: seat_dict}``.
-    """
+    """Keep near-tied layouts in both directions for the depth consensus check."""
     order = POSITION_ORDERS.get(num_players)
     if not order or hero_position not in order:
         return []
@@ -177,8 +113,6 @@ def _enumerate_layouts(
     scored: list = []
     seen_maps: set = set()
     for ring in rings:
-        if len(ring) != len(order):
-            continue
         for direction in (1, -1):
             mapping = {
                 order[(hi + direction * k) % len(order)]: ring[k]
@@ -192,15 +126,12 @@ def _enumerate_layouts(
             if sig in seen_maps:
                 continue
             seen_maps.add(sig)
-            matches = mismatches = 0
-            for pos, nm in (panel_position_names or {}).items():
+            score = 0
+            for pos, name in panel_position_names.items():
                 seat = mapping.get(pos)
                 if seat and seat.get("name"):
-                    if _fuzzy_name_match(nm, seat["name"]):
-                        matches += 1
-                    else:
-                        mismatches += 1
-            scored.append((matches - mismatches, mapping))
+                    score += 1 if _fuzzy_name_match(name, seat["name"]) else -1
+            scored.append((score, mapping))
     if not scored:
         return []
     scored.sort(key=lambda t: -t[0])
@@ -219,30 +150,6 @@ def _panel_position_names(columns: list[dict]) -> dict:
             if pos and e.get("type") != "hero" and nm:
                 out.setdefault(pos, nm)
     return out
-
-
-def _engine_streets(columns: list[dict]) -> tuple:
-    """Split panel columns into the engine's {street: entries} dict + pot map."""
-    streets: dict = {}
-    pot: dict = {}
-    for col in columns:
-        nm = (col.get("name") or "").lower()
-        key = None
-        if "blind" in nm:
-            continue
-        if "pre" in nm:
-            key = "preflop"
-        elif nm in ("flop", "turn", "river"):
-            key = nm
-        if key:
-            streets[key] = col.get("entries", [])
-            pot[key] = col.get("pot")
-    # Recover a Pre-Flop column misnamed "Flop" (mirror of the main locator).
-    if "preflop" not in streets and "flop" in streets:
-        streets = {("preflop" if k == "flop" else k): v
-                   for k, v in streets.items()}
-        pot = {("preflop" if k == "flop" else k): v for k, v in pot.items()}
-    return streets, pot
 
 
 def _effective_bb_for_layout(
@@ -536,8 +443,7 @@ def _compute_effective_bb(
     # Action order and player identities are independent of seat geometry.
     try:
         from . import effbb_engine
-        streets, pots = _engine_streets(columns)
-        engine = effbb_engine.analyze(streets, num_players, hero_position, pots.get("preflop"))
+        engine = effbb_engine.analyze(columns, num_players, hero_position)
     except Exception:
         engine = None
 

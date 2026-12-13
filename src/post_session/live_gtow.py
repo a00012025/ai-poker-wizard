@@ -212,7 +212,7 @@ def _format_solution(solution: dict, position: str, hand: str | None) -> dict:
 
 def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool:
     """Check exact combo occupancy before presenting a node as hand evidence."""
-    from src.solver.gto_formatter import (combo_index_for_hand, normalize_hand_name,
+    from src.solver.strategy import (combo_index_for_hand, normalize_hand_name,
                                _combo_idx_in_player_range)
 
     player = next((item for item in solution.get("players_info", [])

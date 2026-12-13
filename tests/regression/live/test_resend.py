@@ -93,7 +93,7 @@ def test_resend_prompt_and_reply_consume_pending_state_once_without_deadlock(cal
     bot, update, context, click = callback
     result = _mk_result(2)
     result["hands"][1].update(echo="CO A7s", repairs=["HU pot 動作歸屬修補"])
-    live_flow.load_session.return_value = {"result": result}
+    live_flow.load_session.return_value = {"chat_id": 99, "result": result}
     bot._live_resend_pending = {}
     click("lvr:42:1")
     live_flow.load_session.assert_awaited_once_with(ANY, 42)
@@ -238,3 +238,14 @@ def test_resend_pending_ignores_non_owner_in_shared_chat(callback):
     bot._apply_live_resend.assert_not_awaited()
     bot._analyze_hh_hand.assert_awaited_once()
     assert bot._live_resend_pending[99] == (556028753, 42, 1)
+
+
+@pytest.mark.integration
+def test_forwarded_resend_button_cannot_edit_another_chat(callback):
+    bot, update, context, click = callback
+    live_flow.load_session.return_value = {"chat_id": 100, "result": _mk_result(1)}
+    bot._live_resend_pending = {}
+    click("lvr:42:0")
+    update.callback_query.answer.assert_awaited_once()
+    context.bot.send_message.assert_not_awaited()
+    assert not bot._live_resend_pending

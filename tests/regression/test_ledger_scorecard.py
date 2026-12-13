@@ -24,7 +24,8 @@ def test_session_gap_and_distinct_tables_in_ten_minute_window():
 
 @pytest.mark.integration
 def test_training_plan_keeps_week_and_queue_identity():
-    from src.ledger.scorecard import compute_training_plan, render_html, weekly_tg_payload
+    from src.ledger.scorecard import compute_training_plan
+    from src.ledger.scorecard_render import render_html, weekly_tg_payload
 
     row = {"spot_leaf": "MP_vs3bet_IP", "spot_category": "vs3bet", "avg_ev": 0.135,
            "n": 67, "hero_cat": "MP", "villain_cat": "SB", "ip_oop": "IP", "hero_pos": "HJ"}
@@ -69,7 +70,7 @@ def test_readback_uses_only_post_prescription_decisions(n, loss):
 
 def test_analyze_links_filter_exact_hand_ids():
     from urllib.parse import parse_qs, urlsplit
-    from src.ledger.scorecard import exact_analyze_url
+    from src.ledger.scorecard_render import exact_analyze_url
 
     query = parse_qs(urlsplit(exact_analyze_url(["hand-1", "hand-2"])).query)
     assert json.loads(query["filters"][0]) == {"hand_id__in": ["hand-1", "hand-2"]}
@@ -110,7 +111,8 @@ def test_action_bias_only_surfaces_a_robust_dominant_direction():
 
 @pytest.mark.integration
 def test_scorecard_bias_label_is_compact_and_omitted_when_absent():
-    from src.ledger.scorecard import compute_training_plan, render_html, weekly_tg_html
+    from src.ledger.scorecard import compute_training_plan
+    from src.ledger.scorecard_render import render_html, weekly_tg_html
 
     row = {"spot_leaf": "MP_vs3bet_IP", "spot_category": "vs3bet",
            "diagnosis_key": "MP_vs3bet", "diagnosis_level": "parent",
@@ -150,7 +152,7 @@ def test_scorecard_bias_label_is_compact_and_omitted_when_absent():
 def test_weekly_scorecard_progress_is_sample_aware_without_one_week_verdicts():
     """Readback hides noise below 10 decisions, then gives an early direction
     without claiming the spot is learned (§14)."""
-    from src.ledger.scorecard import weekly_tg_html
+    from src.ledger.scorecard_render import weekly_tg_html
 
     base = {"per100": 0.95, "delta": -1.36, "focus": [], "leaderboard": [],
             "drill_queue": [],
@@ -240,3 +242,16 @@ def test_training_tool_renderers():
     assert "月尺度" in prog
     for banned in ("偏離率", "✅", "⚠️ 偏離率"):
         assert banned not in prog, f"{banned!r} must not appear in progress output"
+
+
+def test_weekly_recommendation_uses_same_ev_for_ranking_and_display():
+    from src.ledger.scorecard_render import weekly_tg_payload
+
+    # A missing weekly total falls back to the stored total. A real zero stays zero.
+    queue = [dict(id=i, kind="drill", spot_leaf=f"leaf-{i}", total_ev_loss_bb=2.7,
+                  week_total_ev_loss_bb=weekly)
+             for i, weekly in enumerate((0, None, 1.3), 1)]
+    payload = weekly_tg_payload("2026-W28", {"drill_queue": queue})
+    assert [row[0]["callback_data"] for row in payload["buttons"]] == [
+        "qdet:2:0:plan", "qdet:3:0:plan", "qdet:1:0:plan"]
+    assert "2.7 bb" in payload["html"] and "0.0 bb" in payload["html"]

@@ -6,12 +6,68 @@ from collections import defaultdict
 from typing import Any
 
 from src.hands.position_constants import POSITION_ORDERS
-from src.gtow.solution_url import _parsed_hand_from_analyze
 
 STREETS = ("preflop", "flop", "turn", "river")
 STREET_FROM_GTOW = {
     "PREFLOP": "preflop", "FLOP": "flop", "TURN": "turn", "RIVER": "river",
 }
+
+
+def _real_action_code(action: dict) -> str:
+    """Action code suitable for gtow_action_resolver's parsed-hand input.
+
+    Analyze represents all-ins as ``RAI``.  The resolver needs the real numeric
+    target so it can map that shove onto the destination tree's all-in code.
+    """
+    code = action.get("code") or ""
+    if code == "RAI":
+        size = action.get("betsize")
+        if size in (None, ""):
+            raise ValueError("Analyze all-in action has no betsize")
+        return f"R{float(size):g}"
+    return code
+
+
+def parsed_hand_from_analyze(detail: dict, hero_pos: str,
+                              preflop_depth_bb: float, gametype: str) -> dict:
+    """Reconstruct the parsed-hand shape from Analyze's real action stream."""
+    gps = ((detail.get("game_analysis") or {}).get("game_points")) or []
+    by_street: dict[str, list[dict]] = {s: [] for s in STREETS}
+    for gp in gps:
+        real_game = gp.get("real_game") or {}
+        st = STREET_FROM_GTOW.get(
+            ((real_game.get("current_street") or {}).get("type")) or "")
+        action = gp.get("real_game_action") or {}
+        if not st or not action.get("position") or not action.get("code"):
+            continue
+        code = _real_action_code(action)
+        by_street[st].append({
+            "position": action["position"], "action": code,
+            "size": float(action.get("betsize") or 0.0),
+        })
+
+    preflop = "-".join(a["action"] for a in by_street["preflop"])
+    if not preflop:
+        raise ValueError("Analyze detail has no real preflop action stream")
+
+    boards = detail.get("boards") or []
+    board = boards[0] if boards else ""
+    streets: list[dict] = []
+    if by_street["flop"] or len(board) >= 6:
+        streets.append({"board": board[:6], "actions": by_street["flop"]})
+    if by_street["turn"] or len(board) >= 8:
+        streets.append({"card": board[6:8], "actions": by_street["turn"]})
+    if by_street["river"] or len(board) >= 10:
+        streets.append({"card": board[8:10], "actions": by_street["river"]})
+
+    return {
+        "gametype": gametype or "MTTGeneral",
+        "effective_bb": float(preflop_depth_bb),
+        "hero_position": hero_pos,
+        "players_at_table": int(detail.get("players_dealt") or 8),
+        "preflop_actions": preflop,
+        "streets": streets,
+    }
 
 
 def load_archived_detail(raw_path: str | None) -> dict | None:
@@ -44,7 +100,7 @@ def reconstruct_analyze_hand(hand_row: dict, detail: dict) -> dict:
         if gp.get("gametype"):
             gametype = gp["gametype"]
             break
-    hand = _parsed_hand_from_analyze(detail, hero_pos, float(depth or 0), gametype)
+    hand = parsed_hand_from_analyze(detail, hero_pos, float(depth or 0), gametype)
     players = int(
         hand_row.get("total_players")
         or detail.get("players_dealt")
@@ -83,7 +139,7 @@ def reconstruct_analyze_hand(hand_row: dict, detail: dict) -> dict:
 def _restore_analyze_allins(hand: dict, detail: dict) -> None:
     """Translate GTOW ``RAI`` into analyze_hand's explicit ``AI`` contract.
 
-    ``_parsed_hand_from_analyze`` intentionally turns RAI into a numeric raise
+    ``parsed_hand_from_analyze`` intentionally turns RAI into a numeric raise
     for the deep-link resolver. The analysis engine needs the opposite: an AI
     token/flag so effective-stack and terminal-action logic can recognize it.
     """

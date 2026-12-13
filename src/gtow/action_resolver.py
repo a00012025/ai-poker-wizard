@@ -151,42 +151,20 @@ def _collapse_coldcall_folders(
     return "-".join(out)
 
 
+def _available_actions(**node):
+    return get_next_actions(**node).get("next_actions", {}).get("available_actions") or []
+
+
 def _resolve_one_raise(
-    gametype: str,
-    depth: float,
-    preflop_actions: str,
-    board: str,
-    flop_actions: str,
-    turn_actions: str,
-    river_actions: str,
+    available: list[dict],
     target_size: float,
     actual_pot: float = 0.0,
     target_pct: float | None = None,
     target_pct_explicit: bool = False,
     force_allin: bool = False,
-    stacks: str = "",
 ) -> str:
-    """Call next_actions at the current node and snap target_size to R* code.
-
-    When ``actual_pot`` is given (>0), the opening bet of a postflop street is
-    snapped by *pot ratio* rather than absolute bb — matching the analysis
-    pipeline's ``_find_action_by_pot_pct``. This matters in multiway pots where
-    the deep-link's preflop line drops dead money (folded cold-callers), so the
-    solver's modeled pot is smaller than the real pot and a bet that was e.g.
-    ~1/3 of the real pot would otherwise snap to the 1/2-pot bucket (H3480).
-    """
-    resp = get_next_actions(
-        gametype=gametype, depth=depth, stacks=stacks,
-        preflop_actions=preflop_actions, board=board,
-        flop_actions=flop_actions, turn_actions=turn_actions,
-        river_actions=river_actions,
-    )
-    available = resp.get("next_actions", {}).get("available_actions", []) or []
-    # This only ever resolves a raise/bet token, so the answer must be a raise or
-    # all-in (code "R*"/"RAI") — never Call/Check/Fold. The solver may offer a
-    # single 3-bet size, so an undersized 3-bet (e.g. 5bb that sits between Call
-    # at 2.1 and the solver's R8.2) would otherwise mis-snap to Call and put the
-    # line off-tree (H3490). Restrict candidates to raises before matching.
+    """Snap to a raise code, preserving pot ratio in projected multiway pots (H3480)."""
+    # H3490: an undersized 3-bet may be closer to Call than the smallest raise.
     raises = [a for a in available
               if str(a.get("action", {}).get("code", "")).startswith("R")]
     if not raises:
@@ -216,67 +194,37 @@ def _resolve_preflop_codes(
     gametype: str,
     depth: float,
     raw_preflop: str,
-    hero_pad: int,  # unused but kept for call-site clarity
     stacks: str = "",
 ) -> str:
     """Walk preflop action-by-action, replacing each R-size with the GTOW code."""
     if not raw_preflop:
         return ""
-
-    tokens = raw_preflop.split("-")
-    out_tokens: list[str] = []
-    prefix_history = ""
-
-    for tok in tokens:
-        if not tok:
+    out = []
+    for token in filter(None, raw_preflop.split("-")):
+        if not token.startswith(("R", "AI")):
+            out.append(token)
             continue
-        if tok.startswith(("R", "AI")):
-            if tok.startswith("AI"):
-                resp = get_next_actions(
-                    gametype=gametype, depth=depth, stacks=stacks,
-                    preflop_actions=prefix_history,
-                )
-                available = resp.get(
-                    "next_actions", {}).get("available_actions", []) or []
-                allin = next(
-                    (a.get("action", {}).get("code") for a in available
-                     if a.get("action", {}).get("allin")),
-                    None,
-                )
-                if allin:
-                    out_tokens.append(allin)
-                    prefix_history = "-".join(out_tokens)
-                    continue
-            if tok == "R":
-                resp = get_next_actions(
-                    gametype=gametype, depth=depth, stacks=stacks,
-                    preflop_actions=prefix_history,
-                )
-                available = resp.get(
-                    "next_actions", {}).get("available_actions", []) or []
-                out_tokens.append(
-                    find_unique_nonallin_raise(available) or tok)
-                prefix_history = "-".join(out_tokens)
-                continue
-            try:
-                target = float(tok[2:] if tok.startswith("AI") else tok[1:])
-            except ValueError:
-                out_tokens.append(tok)
-                prefix_history = "-".join(out_tokens)
-                continue
-            code = _resolve_one_raise(
-                gametype=gametype, depth=depth,
-                preflop_actions=prefix_history,
-                board="", flop_actions="", turn_actions="", river_actions="",
-                target_size=target,
-                stacks=stacks,
-            )
-            out_tokens.append(code)
-        else:
-            out_tokens.append(tok)
-        prefix_history = "-".join(out_tokens)
-
-    return "-".join(out_tokens)
+        shove = token.startswith("AI")
+        try:
+            size = float(token[2:] if shove else token[1:])
+        except ValueError:
+            size = None
+        if size is None and not shove and token != "R":
+            out.append(token)
+            continue
+        available = _available_actions(
+            gametype=gametype, depth=depth, stacks=stacks, preflop_actions="-".join(out),
+            board="", flop_actions="", turn_actions="", river_actions="",
+        )
+        if token == "R":
+            token = find_unique_nonallin_raise(available) or token
+        elif shove and (allin := next((a["action"].get("code") for a in available
+                                      if a.get("action", {}).get("allin")), None)):
+            token = allin
+        elif size is not None:
+            token = _resolve_one_raise(available, size)
+        out.append(token)
+    return "-".join(out)
 
 
 def _hero_action_to_raw_index(
@@ -351,13 +299,14 @@ def _resolve_street_codes(
                     if outstanding_bet > 0
                     else target / actual_pot
                 )
+            lines = {**prior_streets, street_key: "-".join(out_tokens)}
+            available = _available_actions(
+                gametype=gametype, depth=depth, preflop_actions=preflop_actions,
+                board=board_so_far, stacks="",
+                **{f"{stage}_actions": lines.get(stage, "") for stage in STREET_ORDER[1:]},
+            )
             code = _resolve_one_raise(
-                gametype=gametype, depth=depth,
-                preflop_actions=preflop_actions,
-                board=board_so_far,
-                flop_actions=prior_streets.get("flop", "") if street_key != "flop" else "-".join(out_tokens),
-                turn_actions=prior_streets.get("turn", "") if street_key != "turn" else "-".join(out_tokens),
-                river_actions=prior_streets.get("river", "") if street_key != "river" else "-".join(out_tokens),
+                available,
                 target_size=target,
                 actual_pot=actual_pot,
                 target_pct=target_pct,
@@ -530,12 +479,7 @@ def resolve_actions_for_deviation(
         # 3bet/4bet is not adjacent to their opening seat in the token stream;
         # locate it by replaying the betting order instead of hero_slot + N.
         truncated = "-".join(tokens[:hero_actions[action_index]])
-        if stacks:
-            preflop_codes = _resolve_preflop_codes(
-                gametype, depth, truncated, 0, stacks=stacks)
-        else:
-            preflop_codes = _resolve_preflop_codes(
-                gametype, depth, truncated, 0)
+        preflop_codes = _resolve_preflop_codes(gametype, depth, truncated, stacks=stacks)
         flop_codes = turn_codes = river_codes = ""
     else:
         # Collapse extra cold-callers who folded before the flop into folds so
@@ -545,12 +489,7 @@ def resolve_actions_for_deviation(
             POSITION_ORDERS[players] if _is_cash(gametype) else POSITION_ORDERS[MTT_TREE_SIZE]
         )
         hu_preflop = _collapse_coldcall_folders(padded_preflop, collapse_positions, hero_pos_8)
-        if stacks:
-            preflop_codes = _resolve_preflop_codes(
-                gametype, depth, hu_preflop, 0, stacks=stacks)
-        else:
-            preflop_codes = _resolve_preflop_codes(
-                gametype, depth, hu_preflop, 0)
+        preflop_codes = _resolve_preflop_codes(gametype, depth, hu_preflop, stacks=stacks)
         flop_codes = turn_codes = river_codes = ""
 
         # Real pot at the flop, from the ORIGINAL (un-collapsed) preflop line so

@@ -27,7 +27,7 @@ from src.coach.evidence import (
     parse_structured_answer,
     render_safe_fallback,
 )
-from src.coach.prompts import FOLLOWUP_REQUEST, _needs_solver_grounding, _normalize_terms
+from src.coach.prompts import _needs_solver_grounding, _normalize_terms
 from src.solver.tree_policy import CHIPEV_TREES, unequal_stacks
 
 _FULL_RANGE_REQUEST_RE = re.compile(
@@ -56,9 +56,6 @@ class WorkflowDeps:
     mcp_tools: Callable[..., Any] | None = None
     mcp_call: Callable[..., Any] | None = None
     record_tool_call: Callable[..., Any] | None = None
-    build_teaching_block: Callable[[dict], str] | None = None
-    generate_initial: Callable[..., Any] | None = None
-    extract_followups: Callable[[str], tuple[str, list[str]]] | None = None
 
 
 class ChatWorkflow:
@@ -69,49 +66,6 @@ class ChatWorkflow:
 
     async def run(self, chat_id: int, user_text: str, **kwargs) -> str:
         return await run_evidence_chat(self.deps, chat_id, user_text, **kwargs)
-
-    async def coach_hand(
-        self,
-        chat_id: int,
-        context: dict,
-        *,
-        hand_description: str,
-        user_text: str,
-        source_instruction: str,
-        on_status=None,
-        user_id: int | None = None,
-        refresh_token: str | None = None,
-        usage_acc: dict | None = None,
-        disable_tools: bool = False,
-    ) -> str:
-        if not all(
-            (
-                self.deps.build_teaching_block,
-                self.deps.generate_initial,
-                self.deps.extract_followups,
-            )
-        ):
-            raise RuntimeError("initial coaching is not configured")
-        facts = self.deps.build_teaching_block(context) or context.get("text", "")
-        prompt = "\n".join(filter(None, (
-            source_instruction, hand_description if hand_description != user_text else "",
-            f"用戶要求：{user_text}", facts, FOLLOWUP_REQUEST,
-        )))
-        result = self.deps.generate_initial(
-            chat_id,
-            prompt,
-            context,
-            user_text,
-            on_status=on_status,
-            user_id=user_id,
-            refresh_token=refresh_token,
-            usage_acc=usage_acc,
-            disable_tools=disable_tools,
-        )
-        response = await result if inspect.isawaitable(result) else result
-        answer, followups = self.deps.extract_followups(response)
-        context["followup_questions"] = followups
-        return answer
 
 
 async def _record_tool_call(deps: WorkflowDeps, **payload) -> None:

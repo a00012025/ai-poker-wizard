@@ -97,7 +97,7 @@ def test_replay_and_grading_agree_on_nonallin_raises(monkeypatch, prefix, raw, d
     assert ah._normalize_preflop_actions(line, "MTTGeneral", depth) == f"{prefix}-{expected}"
     assert hh._normalize_preflop_action(raw, "MTTGeneral", depth, prefix) == expected
     if raw == "R":  # Study links resolve bare raises but may snap an explicit size to a shove.
-        assert action_resolver._resolve_preflop_codes("MTTGeneral", depth, line, 0) == f"{prefix}-{expected}"
+        assert action_resolver._resolve_preflop_codes("MTTGeneral", depth, line) == f"{prefix}-{expected}"
 
 
 @pytest.mark.parametrize("action,size,pot_fraction,expected", [
