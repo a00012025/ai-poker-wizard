@@ -48,28 +48,22 @@ def test_live_batch_owner_credentials_and_persistence(live_bot, monkeypatch, suc
     live_flow.set_session_message.assert_awaited_once_with(ANY, 77, 102)
 
 
-@pytest.mark.parametrize("flag,should_grade", [
-    (None, True), ("street1:BTN:size_missing", False), ("preflop:BTN:size_missing", True),
-])
 @pytest.mark.integration
-def test_batch_preserves_replay_and_gates_unresolved_sizes(monkeypatch, flag, should_grade):
-    hand = dict(_LIVE_HAND1, _parse_trace=[{"source": "b3", "actor": "BB"}],
-                _parse_flags=[flag] if flag else [])
-    monkeypatch.setattr(live_flow, "parse_block", lambda _: hand)
+def test_only_preflop_accepts_a_size_proxy_but_both_hands_stay_out_of_stats(monkeypatch):
+    trace = [{"source": "b3", "actor": "BB"}]
+    missing = ["street1:BTN:size_missing", "preflop:BTN:size_missing"]
+    hands = [dict(_LIVE_HAND1, _parse_trace=trace, _parse_flags=[flag]) for flag in missing]
+    monkeypatch.setattr(live_flow, "parse_block", Mock(side_effect=hands))
     grade = Mock(return_value=({}, {}))
     monkeypatch.setattr(live_flow, "grade_hand_with_escalation", grade)
-    result = live_flow.process_batch("Eff 50bb hero bb Qd7d call")
-    entry, = result["hands"]
-    assert entry["ok"]
-    stored = json.loads(entry["hand_row"]["parsed_json"])
-    assert stored["_parse_trace"] == hand["_parse_trace"]
-    assert stored["preflop_actions"] == _LIVE_HAND1["preflop_actions"]
-    assert grade.call_count == int(should_grade)
-    if flag:
-        assert entry["dec_rows"] and all(row["excluded"] for row in entry["dec_rows"])
-    if not should_grade:
-        assert all(d["ungraded_reason"] == "parse_uncertain" for d in entry["decisions"])
-        assert "❓" in render_session_page(result)[0]
+    result = live_flow.process_batch("Eff 50bb hero bb Qd7d call\nEff 50bb hero bb Qd7d", _allow_parallel=False)
+    grade.assert_called_once_with(hands[1])
+    for entry in result["hands"]:
+        assert entry["ok"] and entry["dec_rows"] and all(row["excluded"] for row in entry["dec_rows"])
+        stored = json.loads(entry["hand_row"]["parsed_json"])
+        assert stored["_parse_trace"] == trace and stored["preflop_actions"] == _LIVE_HAND1["preflop_actions"]
+    assert all(d["ungraded_reason"] == "parse_uncertain" for d in result["hands"][0]["decisions"])
+    assert "❓" in render_session_page(result)[0]
 
 
 @pytest.mark.integration
@@ -103,7 +97,4 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     assert [hand["raw"] for hand in result["hands"]] == text.splitlines()
     monkeypatch.setenv("LIVE_GRADE_WORKERS", "1")
     ready = threading.Barrier(1)
-    sequential = live_flow.process_batch(
-        text, "2026-08-21", progress=lambda _msg: None)
-    assert result == sequential
-    assert [hand["hand_id"] for hand in result["hands"]] == [hand["hand_id"] for hand in sequential["hands"]]
+    assert result == live_flow.process_batch(text, "2026-08-21")

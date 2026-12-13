@@ -2,6 +2,7 @@ import pytest
 
 from src.solver import analyze_hand
 from src.solver import tree_policy as policy
+from tests.regression.solver_hands import hand, options, street
 
 
 @pytest.mark.parametrize("extra", [
@@ -21,28 +22,18 @@ def test_single_replays_original_line_and_rebuilds_stacks(monkeypatch, empty_flo
 
     def actions(**params):
         calls.append(params)
-        codes = ["F", "C", "R2"]
         if params.get("board"):
-            codes = ["X", "R1.6"]
-            if empty_flop and params["depth"] == 25.125:
-                codes = []
-        return {"next_actions": {"available_actions": [
-            {"action": {"code": code, "betsize": code[1:] or "0", "allin": False}}
-            for code in codes
-        ]}}
+            grid = [] if empty_flop and params["depth"] == 25.125 else options(("X", 0, None), ("R1.6", 1.6, None))
+        else:
+            grid = options(("F", 0, None), ("C", 0, None), ("R2", 2, None))
+        return {"next_actions": {"available_actions": grid}}
 
     monkeypatch.setattr(analyze_hand, "get_next_actions", actions)
     monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: calls.append(kw))
-    result = analyze_hand.analyze_hand_full({
-        "solution_size": "single", "players_at_table": 8, "effective_bb": 25,
-        "hero_position": "BTN", "hero_hand": "AQs", "preflop_actions": "F-F-R2-F-F-C-F-F",
-        "streets": [
-            {"board": "Qc7s5s", "actions": [{"position": "LJ", "action": "X"},
-                                              {"position": "BTN", "action": "X"}]},
-            {"card": "7d", "actions": [{"position": "LJ", "action": "R1.6", "size": 1.6},
-                                         {"position": "BTN", "action": "C"}]},
-        ],
-    })
+    result = analyze_hand.analyze_hand_full(hand(
+        "BTN", 25, "F-F-R2-F-F-C-F-F", street("Qc7s5s", ("LJ", "X"), ("BTN", "X")),
+        street("7d", ("LJ", "R1.6", 1.6), ("BTN", "C")), hero_hand="AQs", solution_size="single",
+    ))
     assert result["solution_size"] == "single"
     assert result["depth"] == depth
     assert result["stacks"] == "-".join([str(depth)] * 8)
@@ -58,12 +49,8 @@ def test_single_replays_original_line_and_rebuilds_stacks(monkeypatch, empty_flo
 
 
 def _shove_call():
-    return {
-        "effective_bb": 13, "players_at_table": 8, "hero_position": "CO",
-        "hero_hand": "AKo", "preflop_actions": "F-AI13-C-F-AI65-F-F-F",
-        "player_stacks": [None, 13, 50, None, 65, None, None, None],
-        "streets": [],
-    }
+    return hand("CO", 13, "F-AI13-C-F-AI65-F-F-F", hero_hand="AKo",
+                player_stacks=[None, 13, 50, None, 65, None, None, None])
 
 
 @pytest.mark.parametrize("extra,expected", [
@@ -100,11 +87,8 @@ def test_shove_call_uses_reachable_unequal_stacks_without_depth_retry(monkeypatc
     calls = []
     def actions(**params):
         calls.append(params)
-        return {"next_actions": {"available_actions": [
-            {"action": {"code": "R12", "allin": False, "betsize": "12"}},
-            {"action": {"code": "RAI", "allin": True, "betsize": "16"}},
-            {"action": {"code": "C", "allin": False, "betsize": "16"}},
-        ]}}
+        grid = options(("R12", 12, None), ("RAI", 16, None), ("C", 16, None))
+        return {"next_actions": {"available_actions": grid}}
 
     monkeypatch.setattr(analyze_hand, "get_next_actions", actions)
     monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: calls.append(kw))
@@ -124,8 +108,9 @@ def test_shove_call_uses_reachable_unequal_stacks_without_depth_retry(monkeypatc
 
 @pytest.mark.parametrize("cached", [False, True])
 def test_single_zero_range_is_not_a_strategy(monkeypatch, cached):
-    from src.gtow import api as gto_api
     from types import SimpleNamespace
+
+    from src.gtow import api as gto_api
 
     zero = {"warning": "ZERO_RANGE", "action_solutions": [{"action": {"code": "F"}}]}
     monkeypatch.setattr(gto_api, "cache_get", lambda *args: zero if cached else gto_api.SENTINEL)

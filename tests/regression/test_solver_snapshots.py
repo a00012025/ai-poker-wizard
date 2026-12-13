@@ -2,40 +2,39 @@
 
 import json
 import subprocess
-from unittest.mock import Mock
 
 import pytest
 
 from tests.regression.harness import REPO_ROOT
+from tests.regression.solver_hands import hand
 
 ROOT = REPO_ROOT / "tests/snapshots"
 HANDS = [row["hand_id"] for row in json.loads((ROOT / "manifest.json").read_text())]
 
 
 @pytest.fixture(scope="module")
-def tracked_responses():
-    return set(subprocess.check_output(
-        ["git", "ls-files", "--", ".gto_cache/*.json"], cwd=ROOT, text=True,
-    ).splitlines())
+def tracked_responses(tmp_path_factory):
+    """Ignore untracked nodes even if a previous local replay populated them."""
+    fixtures = tmp_path_factory.mktemp("solver")
+    paths = subprocess.check_output(["git", "ls-files", "--", ".gto_cache/*.json"], cwd=ROOT, text=True)
+    for path in paths.splitlines():
+        (fixtures / path.split("/")[-1]).symlink_to(ROOT / path)
+    return fixtures
 
 
 @pytest.fixture
-def solver_replay(monkeypatch, tracked_responses):
-    from src.gtow import api as gto_api
-    from src.gtow import cache as gto_cache
+def solver_replay(monkeypatch, tmp_path, tracked_responses):
+    from scripts import snapshot_test
+    from src.gtow import api, cache
 
-    def replay(url, params):
-        operation = {"next-actions": "next_actions", "spot-solution": "spot_solution"}[url.rstrip("/").split("/")[-1]]
-        path = f".gto_cache/{gto_cache._cache_key(operation, params)}.json"
-        if path not in tracked_responses:
-            pytest.fail(f"Missing {operation} fixture {path} for {params}")
-        data = json.loads((ROOT / path).read_text())
-        return Mock(status_code=204 if data["is_null"] else 200, json=lambda: data["response"])
+    def missing(url, params):
+        pytest.fail(f"Missing tracked response for {url} {params}")
 
-    # Replaying at HTTP level freezes 204 responses independently of the live negative TTL.
-    monkeypatch.setattr(gto_api, "_get_with_retry", replay)
-    monkeypatch.setattr(gto_api, "cache_get", lambda *_: gto_cache.SENTINEL)
-    monkeypatch.setattr(gto_api, "cache_put", lambda *_: None)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setattr(api, "_get_with_retry", missing)
+    monkeypatch.setattr(snapshot_test, "SNAPSHOT_CACHE_DIR", tracked_responses)
+    with cache.snapshot_replay(tracked_responses):
+        yield
 
 
 @pytest.mark.integration
@@ -72,18 +71,10 @@ def test_lj_open_stays_at_raise_capable_depth(solver_replay, depth, line, stacks
     from src.solver.analyze_hand import analyze_hand_full
     from src.solver.gto_formatter import _compact_frequencies
 
-    hand = {
-        "gametype": "MTTGeneral",
-        "effective_bb": depth,
-        "players_at_table": len(line.split("-")),
-        "hero_position": "LJ",
-        "hero_hand": "Ac3c",
-        "preflop_actions": line,
-        "streets": [],
-    }
+    case = hand("LJ", depth, line, hero_hand="Ac3c", players=len(line.split("-")))
     if stacks:
-        hand["player_stacks"] = stacks
-    result = analyze_hand_full(hand)
+        case["player_stacks"] = stacks
+    result = analyze_hand_full(case)
     # The no-limp 17bb tree already raises A3s, so do not escalate to 20bb.
     params = result["hero_spots"][0]["params"]
     assert (params["gametype"], params["depth"]) == ("MTTMRonlyGeneral", 17.125)
@@ -96,14 +87,10 @@ def test_lj_open_stays_at_raise_capable_depth(solver_replay, depth, line, stacks
 def test_threebet_faces_short_opener_then_deep_shove(solver_replay):
     """UTG+1 covers 8.805bb at the first decision. The later BTN jam binds only the call."""
     from src.solver.analyze_hand import analyze_hand_full
-    hand = {
-        "gametype": "MTTGeneral", "effective_bb": 59.357,
-        "players_at_table": 8, "hero_position": "LJ", "hero_hand": "AsKd",
-        "hero_starting_stack": 59.357,
-        "player_stacks": [11.862, 8.805, 59.357, 72.083, 8.91, 50.824, 31.346, 66.13],
-        "preflop_actions": "F-R2-R6-F-F-AI50.681-F-F-C-C", "streets": [],
-    }
-    result = analyze_hand_full(hand)
+    result = analyze_hand_full(hand(
+        "LJ", 59.357, "F-R2-R6-F-F-AI50.681-F-F-C-C", hero_hand="AsKd", hero_starting_stack=59.357,
+        player_stacks=[11.862, 8.805, 59.357, 72.083, 8.91, 50.824, 31.346, 66.13],
+    ))
     depths = [s["params"]["depth"] for s in result["hero_spots"] if s["street"] == "preflop"]
     assert depths == [9.125, 50.125]
 
@@ -112,9 +99,9 @@ def test_threebet_faces_short_opener_then_deep_shove(solver_replay):
 def test_open_retry_crosses_no_limp_depth_ceiling(solver_replay):
     from src.solver.analyze_hand import analyze_hand_full
 
-    hand = json.loads((ROOT / "H2505/expected.json").read_text())
+    case = json.loads((ROOT / "H2505/expected.json").read_text())
     # At this LJ node 33 has no raise at 25bb but can open at 30bb.
-    result = analyze_hand_full({**hand, "hero_hand": "3d3c", "streets": []})
+    result = analyze_hand_full({**case, "hero_hand": "3d3c", "streets": []})
     params = result["hero_spots"][0]["params"]
     assert (params["gametype"], params["depth"]) == ("MTTGeneral", 30.125)
 

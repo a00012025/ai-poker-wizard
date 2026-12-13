@@ -52,6 +52,13 @@ runner. Attach `pytest.mark.gtow`, `pytest.mark.ocr` or `pytest.mark.external`
 to cases that require those resources. Avoid lists of test names in runners.
 The snapshot tests read existing expectations and never write new ones.
 
+Prefer a few explicit combos for a single rule. Keep full distributions for
+range arithmetic, charts and recorded solver replay. Reference a node already
+in the hand context instead of exporting it twice. Before removing recorded
+responses, trace the keys used by both the offline suite and the database
+regression set. Compare full and compact results before and after cleanup,
+including retries and frozen 204 responses.
+
 ```bash
 uv run python scripts/regression_test.py
 uv run python scripts/regression_test.py -k chip

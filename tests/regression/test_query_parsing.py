@@ -39,24 +39,6 @@ def _parse(text, **fields):
     return hand_parsing.restore_text_hand(raw, text, 1, logging.getLogger(__name__))
 
 
-def _parse_with_session(text, **fields):
-    from src.poker_session import PokerSession
-
-    raw = {"gametype": "MTTGeneral", "players_at_table": 8, "streets": [], **fields}
-    response = SimpleNamespace(output_text=json.dumps({"hand": raw}))
-    generate = AsyncMock(return_value=response)
-    session = object.__new__(PokerSession)
-    session.client = SimpleNamespace(generate_text=generate)
-    session.parse_model = "test-model"
-    session.parse_reasoning = "high"
-    session.hand_contexts = {}
-    session._logger = logging.getLogger(__name__)
-    hand = asyncio.run(session._parse_hand(1, text))
-    assert generate.await_args.kwargs["model"] == session.parse_model
-    assert generate.await_args.kwargs["reasoning_effort"] == session.parse_reasoning
-    return hand
-
-
 def test_h3876_parse_repairs_seat_shift():
     hand = _parse(
         "Eff 14bb +1 raise hero btn all in 77",
@@ -152,52 +134,30 @@ def test_query_gto_h2643_redundant_overrides():
     """H2643. Seven physical seats map onto the eight-seat solver tree."""
     from src.solver.analyze_hand import analyze_hand_full
 
-    hand_json = {
-        "streets": [
-            {"board": "3d3sJd", "actions": [
-                {"action": "X", "position": "BB"},
-                {"size": 1.1, "action": "R1.1", "position": "LJ"},
-                {"size": 1.1, "action": "C", "position": "BB"}]},
-            {"card": "7c", "actions": [
-                {"action": "X", "position": "BB"},
-                {"size": 3.8, "action": "R3.8", "position": "LJ"},
-                {"size": 3.8, "action": "C", "position": "BB"}]},
-            {"card": "Ks", "actions": [
-                {"action": "X", "position": "BB"},
-                {"action": "X", "position": "LJ"}]},
-        ],
-        "gametype": "MTTGeneral",
-        "hero_hand": "AdQd",
-        "effective_bb": 15.9,
-        "hero_position": "LJ",
-        "preflop_actions": "F-R2-F-F-F-F-C",  # 7-max (will be padded to 8)
-        "players_at_table": 7,
-        "hero_starting_stack": 31.9,
-    }
+    from tests.regression.solver_hands import hand, street
 
-    ctx = analyze_hand_full(hand_json)
+    ctx = analyze_hand_full(hand(
+        "LJ", 15.9, "F-R2-F-F-F-F-C",
+        street("3d3sJd", ("BB", "X"), ("LJ", "R1.1", 1.1), ("BB", "C", 1.1)),
+        street("7c", ("BB", "X"), ("LJ", "R3.8", 3.8), ("BB", "C", 3.8)),
+        street("Ks", ("BB", "X"), ("LJ", "X")),
+        hero_hand="AdQd", players=7, hero_starting_stack=31.9,
+    ))
     assert ctx["preflop_actions"] == "F-F-R2-F-F-F-F-C"
-
-    args = {
-        "street": "river",
-        "position": "LJ",
-        "board_override": "3d3sJd7cKs",
-        "flop_actions_override": "X-R1.1-C",
-        "turn_actions_override": "X-R4.25-C",
-        "river_actions_override": "X",
-        "preflop_actions_override": "F-R2-F-F-F-F-C",  # 7 positions
-    }
-
-    result = solver_queries.query_gto(ctx, args)
-
+    result = solver_queries.query_gto(ctx, {"street": "river", "position": "LJ", **H2643_OVERRIDES})
     assert "All-in" in result and "Check" in result
+
+
+H2643_OVERRIDES = {
+    "preflop_actions_override": "F-R2-F-F-F-F-C", "board_override": "3d3sJd7cKs",
+    "flop_actions_override": "X-R1.1-C", "turn_actions_override": "X-R4.25-C",
+    "river_actions_override": "X",
+}
 
 
 @pytest.mark.parametrize("override,cached", [
     ({}, True),
-    ({"preflop_actions_override": "F-R2-F-F-F-F-C", "board_override": "3d3sJd7cKs",
-      "flop_actions_override": "X-R1.1-C", "turn_actions_override": "X-R4.25-C",
-      "river_actions_override": "X"}, True),  # H2643, 7-max
+    (H2643_OVERRIDES, True),
     ({"preflop_actions_override": "F-F-R2-F-F-F-F-C", "board_override": "3d3sJd7cKs"}, True),
     ({"board_override": "AhKhQh"}, False),
     ({"flop_actions_override": "X-X"}, False),
@@ -237,15 +197,17 @@ def test_preflop_rewind_uses_first_seat_instead_of_played_line(monkeypatch, tool
 
 @pytest.mark.integration
 @pytest.mark.chat_contract
-def test_free_text_shove_keeps_distinct_stacks_without_inventing_icm():
-    hand = _parse_with_session(
-        "+1 all in 13bb lj has 50bb call hero co has 65bb all in ako",
-        effective_bb=13, hero_position="CO", hero_hand="AKo",
-        tournament_type="icm",
-        preflop_events=[{"actor": "UTG+1", "action": "AI13"},
-                        {"actor": "LJ", "action": "C"},
-                        {"actor": "CO", "action": "AI65"}],
-    )
+def test_free_text_shove_keeps_distinct_stacks_without_inventing_icm(offline_session):
+    text = "+1 all in 13bb lj has 50bb call hero co has 65bb all in ako"
+    raw = dict(gametype="MTTGeneral", players_at_table=8, streets=[], effective_bb=13,
+               hero_position="CO", hero_hand="AKo", tournament_type="icm",
+               preflop_events=[{"actor": "UTG+1", "action": "AI13"},
+                               {"actor": "LJ", "action": "C"}, {"actor": "CO", "action": "AI65"}])
+    response = SimpleNamespace(output_text=json.dumps({"hand": raw}))
+    generate = offline_session.client.generate_text = AsyncMock(return_value=response)
+    hand = asyncio.run(offline_session._parse_hand(1, text))
+    assert generate.await_args.kwargs["model"] == offline_session.parse_model
+    assert generate.await_args.kwargs["reasoning_effort"] == offline_session.parse_reasoning
     assert hand.get("tournament_type") != "icm"
     assert hand["player_stacks"] == [None, 13, 50, None, 65, None, None, None]
     assert hand["preflop_actions"] == "F-AI13-C-F-AI65-F-F-F"

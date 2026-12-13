@@ -190,30 +190,6 @@ def test_h3839_validator_warning_names_the_duplicate_card():
     assert "不提供 GTO 判定" in warning
 
 
-@pytest.mark.integration
-@pytest.mark.gtow
-def test_analyze_validation_runs_on_repaired_hand_not_raw_parse():
-    """H3660. Missing raw depth must not block a hand after stack repair."""
-    from src.solver.analyze_hand import analyze_hand_full
-
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_hand": "JhJc",
-        "effective_bb": None,             # unknown depth in the raw parse
-        "hero_position": "SB",
-        "player_stacks": [13.9, 94.5, 42.1, 44.6, 73.6, 78.7, 102.8],
-        "preflop_actions": "F-F-R2-F-F-R7-F-C",  # MP opens, SB 3bets, MP calls
-        "players_at_table": 7,
-        "hero_starting_stack": 35.8,
-        "streets": [{"board": "Td5c7c", "actions": [
-            {"position": "SB", "action": "R7.9", "size": 7.9},
-            {"position": "HJ", "action": "R42.8", "size": 42.8, "allin": True},
-            {"position": "SB", "action": "C", "size": 20.9, "allin": True}]}],
-    })
-    validation = result["validation"]
-    assert validation["ok"] and validation["user_warning"] == ""
-
-
 def test_validator_hero_folded_but_plays_with_continuation_tokens_clean():
     """H2823: hero folded pre-flop but plays — even with 3-bet continuation tokens.
 

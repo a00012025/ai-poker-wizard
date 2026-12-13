@@ -1,4 +1,6 @@
 """ICM stack selection against known GTOW bubble configurations."""
+import pytest
+
 from src.solver import icm_modes
 
 MODE = "MTTGeneral_ICM8m1000PTBUBBLE152PT"
@@ -12,11 +14,15 @@ def config(seats):
             "info": {"avg_stack": 20}}
 
 
-def test_live_c15e5dccf5_hj_vs_lj_open(monkeypatch):
-    """14bb AJo faces LJ 2bb. Preserve Hero's depth over LJ vs CO ordering."""
+@pytest.fixture
+def bubble_modes(monkeypatch):
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
         {"name": MODE, "game_modes": [config(OLD), config(CLOSE)]}])
     monkeypatch.setattr(icm_modes, "find_gametype", lambda **kw: MODE)
+
+
+def test_live_c15e5dccf5_hj_vs_lj_open(bubble_modes):
+    """14bb AJo faces LJ 2bb. Preserve Hero's depth over LJ vs CO ordering."""
     result = icm_modes.find_icm_params(
         LIVE, preflop_actions="F-F-R2", average_stack_bb=17,
         players_remaining_percent=15.2, hero_index=3)
@@ -34,7 +40,6 @@ def test_unknown_hero_and_unvalidated_formats_keep_cover_priority(monkeypatch):
 
 
 def test_cv_counts_all_in_separately_and_weights_card_combinations():
-    import pytest
     from scripts.icm_match_cv import errors, strategy
     from src.hands.hh_deviation_check import HAND_TO_169
 
@@ -53,13 +58,15 @@ def test_cv_counts_all_in_separately_and_weights_card_combinations():
 
 
 def test_cv_excludes_held_out_stack_layout():
-    from scripts.icm_match_cv import cases
-
     import numpy as np
+
+    from scripts.icm_match_cv import cases
     dummy = (np.zeros((169, 4)), np.zeros(169))
     nodes = {tuple(k): (config(k), dummy) for k in (OLD, CLOSE)}
-    for target, candidates, *_ in cases({"name": MODE}, "F-F-R2", nodes):
-        assert target not in candidates
+    results = list(cases({"name": MODE}, "F-F-R2", nodes))
+    assert {target for target, *_ in results} == set(nodes)
+    for target, candidates, *_ in results:
+        assert set(candidates) == set(nodes) - {target}
 
 
 def test_button_keeps_cover_first_after_out_of_position_validation(monkeypatch):
@@ -74,9 +81,7 @@ def test_button_keeps_cover_first_after_out_of_position_validation(monkeypatch):
     assert stacks == "-".join(config(old)["stacks"])
 
 
-def test_bubble_exact_solution_wins_and_no_weights_for_other_actions(monkeypatch):
-    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
-        {"name": MODE, "game_modes": [config(OLD), config(CLOSE)]}])
+def test_bubble_exact_solution_wins_and_no_weights_for_other_actions(bubble_modes):
     _, stacks = icm_modes.find_stacks(
         MODE, CLOSE, "F-F-R2", target_average_bb=20, hero_index=3)
     assert stacks == "-".join(config(CLOSE)["stacks"])

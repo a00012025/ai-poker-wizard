@@ -91,14 +91,12 @@ def test_page_navigation_does_not_overwrite_a_concurrent_hand_correction(callbac
 
 
 def test_live_report_summary_line_breaks_out_severity_buckets():
-    hands = [_mk_hand(i, sev) for i, sev in enumerate(["❌", "⚠️", "⚠️", "⚠️", "⚠️"], 1)]
-    hands[2]["decisions"][0].update(severity="✅", ev_loss=0.03, taken_freq=0.0)
+    result = _mk_result(5)
+    hands = result["hands"] = [_mk_hand(1, "❌"), *(_mk_hand(i, "⚠️") for i in range(2, 6))]
+    hands[2]["decisions"][0].update(severity="✅", ev_loss=.03, taken_freq=0.)
     hands[3]["decisions"][0].update(severity="❓", ev_loss=None, ungraded_reason="offrange")
-    hands[4]["decisions"][0].update(severity="✅", ev_loss=0.0, best="C", taken_freq=1.0)
-    result = {"totals": {"hands": 5, "decisions": 5, "graded": 4,
-                         "mistakes": 2, "parse_failed": 0},
-              "queue": [], "hands": hands}
-    html, _p, _n = render_session_page(result, 0)
+    hands[4]["decisions"][0].update(severity="✅", ev_loss=0., best="C", taken_freq=1.)
+    html = render_session_page(result)[0]
     counts = next(line for line in html.splitlines() if "❌ 錯誤" in line)
     for label in ("❌ 錯誤 1", "⚠️ 偏差 1", "☑️ 低頻 1", "❓ 無法評分 1", "✅"):
         assert label in counts
@@ -227,23 +225,21 @@ def test_live_report_shows_first_low_frequency_branch_before_offrange():
     assert "❓ river 起未評分" in html
 
 
-def test_live_report_marks_zero_frequency_low_loss_choice_with_checked_box():
+@pytest.mark.parametrize("idx,decision,frequency,shown", [
+    (1, _decision("preflop", "F", "Fold", "RAI", "All-in 17bb", .052, .95), 0., "0%"),
+    (11, _decision("flop", "X", "Check", "R1.5", "BET 1.5bb", 0., .922000050545), .0110000008717, "1.1%"),
+])
+def test_low_loss_rare_action_reports_frequency_without_claiming_mistake(idx, decision, frequency, shown):
     result = _mk_result(1)
-    result["hands"][0]["hand_row"].update({
-        "hero_hand": "T9s", "position": "SB", "preflop_depth_bb": 17.0,
-    })
-    result["hands"][0]["decisions"] = [
-        _decision("preflop", "F", "Fold", "RAI", "All-in 17bb", 0.052, 0.95),
-    ]
-    result["hands"][0]["dec_rows"] = [
-        {"street": "preflop", "decision_idx": 0, "taken_freq": 0.0},
-    ]
-    html, _p, _n = render_session_page(result, 0)
-    title = next(line for line in html.splitlines() if "Hand 1" in line)
-    assert "SB T9s" in title and "17bb" in title and "☑️" in title
-    action = next(line for line in html.splitlines() if "☑️ preflop" in line)
-    for value in ("Fold", "0%", "All-in 17bb", "95%", "0.05bb"):
-        assert value in action
+    hand = result["hands"][0]
+    hand.update(idx=idx, decisions=[dict(decision, taken_freq=frequency)])
+    html = render_session_page(result)[0]
+    assert "☑️ 低頻 1" in html
+    assert "☑️" in next(line for line in html.splitlines() if f"Hand {idx}" in line)
+    line = next(line for line in html.splitlines() if f"☑️ {decision['street']}" in line)
+    for value in (decision["taken_label"], shown, decision["best_label"],
+                  f"{decision['gto_freq']:.0%}", f"{decision['ev_loss']:.2f}bb"):
+        assert value in line
 
 
 @pytest.mark.parametrize("reason, taken, detail", [
@@ -268,21 +264,6 @@ def test_report_identifies_projected_opponent():
     assert "UTG+1 vs BB" in render_session_page(result)[0]
 
 
-def test_live_hand_11_marks_one_percent_flop_check_as_low_frequency():
-    result = _mk_result(1)
-    hand = result["hands"][0]
-    hand["idx"] = 11
-    hand["decisions"] = [
-        _decision("flop", "X", "Check", "R1.5", "BET 1.5bb", 0.0, 0.922000050545,
-                  taken_freq=0.0110000008717),
-    ]
-    html, _prev, _next = render_session_page(result)
-    assert 'Hand 11</b> · CO A7s · 30bb · SRP · ☑️' in html
-    assert '☑️ 低頻 1' in html
-    assert 'flop Check（GTO 1.1%）' in html
-    assert 'EV 差 0.00bb' in html
-
-
 @pytest.mark.parametrize('raw,phase,percent,expected', [
     ('Icm 9% avg 29bb hero lj AQo', '9%', 9, 'ICM 9%'),
     ('Icm near bubble avg 30bb hero lj AQo', '15.2%', 15.2, 'ICM near bubble (15.2%)'),
@@ -303,29 +284,18 @@ def test_live_hand_title_shows_icm_stage(raw, phase, percent, expected):
 
 @pytest.mark.integration
 def test_live_json_out_retains_dec_rows_and_still_renders(tmp_path, monkeypatch):
-    result = _mk_result(1)
-    result["date"] = "2026-07-24"
-    result["hands"][0]["hand_row"]["played_at"] = datetime(2026, 7, 24, tzinfo=timezone.utc)
-    result["hands"][0]["dec_rows"] = [{
-        "gtow_hand_id": "live:2026-07-24:abc",
-        "street": "flop",
-        "decision_idx": 0,
-        "spot_leaf": "SRP::BB::x-facing-bet",
-        "ev_loss_bb": 0.25,
-        "created_at": datetime(2026, 7, 24, 12, 0, tzinfo=timezone.utc),
-    }]
-
+    result = dict(_mk_result(1), date="2026-07-24")
+    played = datetime(2026, 7, 24, tzinfo=timezone.utc)
+    result["hands"][0]["hand_row"]["played_at"] = played
+    result["hands"][0]["dec_rows"] = [dict(ev_loss_bb=.25, created_at=played)]
     path = tmp_path / "report.json"
     monkeypatch.setattr(live_flow, "process_batch", lambda *_: result)
     monkeypatch.setattr("sys.argv", ["live_flow", "--text", "hand", "--dry-run", "--json-out", str(path)])
     asyncio.run(cli.main())
     payload = json.loads(path.read_text())
 
-    assert payload["hands"][0].get("hand_row"), "hand_row retained"
-    assert payload["hands"][0].get("dec_rows"), "dec_rows retained"
-    assert payload["hands"][0]["dec_rows"][0]["ev_loss_bb"] == 0.25
-    assert isinstance(payload["hands"][0]["dec_rows"][0]["created_at"], str), (
-        "datetime normalized for JSON/session storage"
-    )
-    html, _prev, _next = render_session_page(payload, 0)
-    assert "Hand 1" in html
+    hand = payload["hands"][0]
+    assert datetime.fromisoformat(hand["hand_row"]["played_at"]) == played
+    row, = hand["dec_rows"]
+    assert row["ev_loss_bb"] == .25 and datetime.fromisoformat(row["created_at"]) == played
+    assert "Hand 1" in render_session_page(payload)[0]

@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -17,28 +16,14 @@ from tests.regression.coach_fixtures import (
 )
 
 
-def _narrator():
-    from src.poker_session import PokerSession
-
-    manager = PokerSession.__new__(PokerSession)
-    manager._logger = logging.getLogger("test")
-    manager._openai_coach_client = object()
-    manager.coach_narrator_model = "test-model"
-    manager.coach_narrator_reasoning = "low"
-    manager.coach_narrator_max_output_tokens = 900
-    manager.histories = {}
-    return manager
-
-
 @pytest.mark.integration
-def test_session_initial_coaching_accepts_grounded_repair():
+def test_session_initial_coaching_accepts_grounded_repair(offline_session):
     """Coach session: one constrained rewrite preserves the LLM narrator role."""
     context = _h3818_like_context()
-    manager = _narrator()
     context["multiway_note"] = "多人底池簡化為單挑"
     assert "River" in coach_context.initial_teaching_block(context)
     assert context.get("_teaching_digest")
-    manager.histories = {2: ["base-history"]}
+    offline_session.histories = {2: ["base-history"]}
     observed_histories = []
     observed_prompts = []
     followup = "FOLLOWUP: River 為什麼能下注？"
@@ -47,13 +32,13 @@ def test_session_initial_coaching_accepts_grounded_repair():
 
     async def fake_chat(prompt, system, usage_acc=None):
         observed_prompts.append(prompt)
-        observed_histories.append(list(manager.histories[2]))
-        manager.histories[2].append(f"internal-draft-{len(observed_histories)}")
+        observed_histories.append(list(offline_session.histories[2]))
+        offline_session.histories[2].append(f"internal-draft-{len(observed_histories)}")
         return next(drafts)
 
-    manager._call_openai_narrator = fake_chat
+    offline_session._call_openai_narrator = fake_chat
     original_question = "面對對手全下，我應該跟注還是棄牌？對方範圍有哪些牌？"
-    answer = asyncio.run(manager._verified_initial_coaching(
+    answer = asyncio.run(offline_session._verified_initial_coaching(
         2, "prompt", context, original_question, disable_tools=True,
     ))
     assert answer.count(context["multiway_note"]) == 1
@@ -61,29 +46,28 @@ def test_session_initial_coaching_accepts_grounded_repair():
     assert observed_histories == [["base-history"], ["base-history"]], (
         "repair must not see the rejected draft in conversation history"
     )
-    history = manager.histories[2]
+    history = offline_session.histories[2]
     assert len(history) == 3
     assert history[-1].parts[0].text == answer
     assert original_question in observed_prompts[1]
 
 
 @pytest.mark.integration
-def test_session_grounded_initial_narrator_uses_openai():
+def test_session_grounded_initial_narrator_uses_openai(offline_session):
     """OpenAI narrates the distilled card without loading extra coach context."""
-    manager = _narrator()
     response = SimpleNamespace(
         output_text="grounded narrator",
         usage=SimpleNamespace(input_tokens=100, output_tokens=25, total_tokens=125,
                               output_tokens_details=SimpleNamespace(reasoning_tokens=7)),
     )
     create = AsyncMock(return_value=response)
-    manager._openai_coach_client = SimpleNamespace(responses=SimpleNamespace(create=create))
+    offline_session._openai_coach_client = SimpleNamespace(responses=SimpleNamespace(create=create))
     usage = {}
-    answer = asyncio.run(manager._verified_initial_coaching(
+    answer = asyncio.run(offline_session._verified_initial_coaching(
         7, "card", {"no_hero_hand": True}, "question", usage_acc=usage,
     ))
     request = create.await_args.kwargs
-    assert request["model"] == manager.coach_narrator_model
+    assert request["model"] == offline_session.coach_narrator_model
     assert request["input"] == "card"
     assert answer == "grounded narrator"
     assert usage["prompt_tokens"] == 100
@@ -91,29 +75,27 @@ def test_session_grounded_initial_narrator_uses_openai():
 
 
 @pytest.mark.integration
-def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm():
+def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm(offline_session):
     """An OpenAI outage degrades honestly instead of unaudited prose."""
-    manager = _narrator()
-    manager._call_openai_narrator = AsyncMock(side_effect=RuntimeError("provider failure"))
-    answer = asyncio.run(manager._verified_initial_coaching(
+    offline_session._call_openai_narrator = AsyncMock(side_effect=RuntimeError("provider failure"))
+    answer = asyncio.run(offline_session._verified_initial_coaching(
         7, "card", {"_teaching_digest": {"decisions": [{}]}}, "question", disable_tools=True,
     ))
     assert "solver 事實卡" in answer
-    manager._call_openai_narrator.assert_awaited_once()
+    offline_session._call_openai_narrator.assert_awaited_once()
 
 
 @pytest.mark.integration
-def test_openai_followup_without_client_fails_closed():
+def test_openai_followup_without_client_fails_closed(offline_session):
     """A missing GPT client fails closed instead of switching providers."""
-    manager = _narrator()
-    manager._openai_coach_client = None
-    answer = asyncio.run(manager._chat(7, "turn 怎麼打？"))
+    offline_session._openai_coach_client = None
+    answer = asyncio.run(offline_session._chat(7, "turn 怎麼打？"))
     assert "未設定 GPT 教練模型" in answer
     assert "不會改用另一個模型" in answer
 
 
 @pytest.mark.integration
-def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch):
+def test_initial_coach_reads_every_node_and_can_query_another_combo(offline_session, monkeypatch):
 
     context = _h3835_multi_decision_context()
     context["solution_size"] = "single"
@@ -143,10 +125,9 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(monkeypatch)
             return SimpleNamespace(id="r1", output=[call], output_text="")
         return SimpleNamespace(output=[], output_text="第二次決策可混合。")
 
-    manager = _narrator()
-    manager.hand_contexts = {1: {"solution_size": "multi"}}  # Use the hand being narrated even if the chat has advanced.
-    manager._openai_response = respond
-    asyncio.run(manager._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
+    offline_session.hand_contexts = {1: {"solution_size": "multi"}}  # Use the hand being narrated even if the chat has advanced.
+    offline_session._openai_response = respond
+    asyncio.run(offline_session._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
     assert len(requests) >= 2
     assert "query_hand_decision" in {tool["name"] for tool in requests[0]["tools"]}
     prompt = requests[0]["input"]
@@ -191,19 +172,18 @@ def test_initial_range_frequencies_verified_against_full_archived_node():
 
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table():
+def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table(offline_session):
 
-    manager = _narrator()
-    manager._openai_response = AsyncMock(return_value=SimpleNamespace(output=[], output_text="SB 以 Limp 為主。"))
+    offline_session._openai_response = AsyncMock(return_value=SimpleNamespace(output=[], output_text="SB 以 Limp 為主。"))
     context = {
         "no_hero_hand": True, "hand": {"hero_hand": "AA", "no_hero_hand": True},
         "hero_spots": [{"street": "preflop"}], "text": "SB Limp: 48.1%",
     }
     question = "有效14bb sb 入池範圍策略"
-    asyncio.run(manager.coach_parsed_hand(
+    asyncio.run(offline_session.coach_parsed_hand(
         1, context, hand_description=question, user_text=question,
         source_instruction="",
     ))
-    prompt = manager._openai_response.await_args.kwargs["input"]
+    prompt = offline_session._openai_response.await_args.kwargs["input"]
     assert "parsed_hand=" not in prompt and "實戰行動" not in prompt
     assert prompt.count(question) == prompt.count("SB Limp: 48.1%") == 1

@@ -7,7 +7,6 @@ import pytest
 
 from src.gtow import action_resolver as gtow_action_resolver
 from src.gtow import api as gto_api
-from src.live import flow as live_flow
 from src.live.flow import drill_url_for
 from src.live.grading import project_multiway_postflop
 from src.training import custom_url as gtow_custom_url
@@ -18,34 +17,31 @@ from src.training.queue_sources import resolve_sources
 from .examples import _street, ledger_rows, parsed_hand
 
 
-@pytest.mark.integration
-@pytest.mark.parametrize("stored", [False, True], ids=["live", "queue"])
-@pytest.mark.parametrize("category, leaf, street, idx, hero, pot, expected", [
-    ("turn", None, "turn", 0, "CO", "squeezed", "squeezed"),
-    ("turn", None, "turn", 1, "UTG+1", "3bet", "3bet"),
-    ("vsSqueeze", "BBflat_vsSqueeze_vSB_OOP", "preflop", 0, "BB", "Preflop", "squeezed"),
-    ("vs3bet", "HJ_vs3bet_BTN", "preflop", 1, "HJ", "3bet", "3bet"),
+@pytest.mark.parametrize("category,leaf,pot,expected", [
+    ("turn", None, "3bet", "3bet"),
+    ("vsSqueeze", "BBflat_vsSqueeze_vSB_OOP", "Preflop", "squeezed"),
+    ("vsCold3bet", None, None, "3bet"),
+    ("vsCold4bet", None, None, "4bet"),
 ])
-def test_exact_drill_keeps_source_decision_or_omits_link(
-    monkeypatch, stored, category, leaf, street, idx, hero, pot, expected,
-):
-    hand = {"hero_position": hero}
-    if category == "vs3bet":
-        hand["tournament_type"] = "icm"
-    decision = {
-        "spot_category": category, "spot_leaf": leaf, "street": street,
-        "decision_idx": idx, "position": hero, "pot_type": pot, "eff_stack": "short",
-    }
-    if stored:
-        decision.update(hand_source="live", parsed_json=json.dumps(hand))
-        build = queue_solver.queue_drill_url_for_decision
-    else:
+def test_exact_drill_uses_specific_pot_class(category, leaf, pot, expected):
+    row = dict(spot_category=category, spot_leaf=leaf, pot_type=pot)
+    assert queue_solver.decision_requires_exact_scope(row)
+    assert queue_solver._exact_pot_type(row) == expected
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("build", [drill_url_for, queue_drill_url_for_decision])
+def test_live_and_persisted_icm_preserve_exact_decision_or_omit_link(monkeypatch, build):
+    hand = dict(hero_position="HJ", tournament_type="icm")
+    decision = dict(spot_category="vs3bet", street="preflop", decision_idx=1, pot_type="3bet")
+    if build == drill_url_for:
         decision["_hand"] = hand
-        build = live_flow.drill_url_for
+    else:
+        decision.update(hand_source="live", parsed_json=json.dumps(hand))
     exact = Mock(return_value="https://trainer?fh_start_spot=custom_spot")
-    monkeypatch.setattr("src.training.custom_url.build_custom_spot_url", exact)
+    monkeypatch.setattr(gtow_custom_url, "build_custom_spot_url", exact)
     assert build(decision) == exact.return_value
-    exact.assert_called_once_with(hand, street, idx, expected)
+    exact.assert_called_once_with(hand, "preflop", 1, "3bet")
     exact.side_effect = ValueError("off tree")
     assert build(decision) is None
 
@@ -125,14 +121,9 @@ def test_river_queue_rebuild_preserves_graded_heads_up_projection(monkeypatch):
     assert projected is not None and reason is None
     hand["_multiway_projection"] = meta
     hand["_multiway_projected_hand"] = projected
-    devmap = {("river", 0): {
-        "street": "river", "hero_action": "R7.5", "gto_action": "X",
-        "hero_freq": 0.0, "gto_freq": 1.0,
-        "hero_action_label": "Bet 7.5bb", "gto_action_label": "Check",
-        "all_freqs": {}, "ev_loss": 0.6714,
-    }}
-
-    hand_row, decisions = ledger_rows(hand, devmap)
+    hand_row, decisions = ledger_rows(hand, {
+        ("river", 0): {"hero_action": "R7.5", "gto_action": "X", "hero_freq": 0., "ev_loss": .6714},
+    })
     river = next(d for d in decisions
                  if d["street"] == "river" and d["decision_idx"] == 0)
     assert river["spot_leaf"] == "river:SRP:BBvMP:OOP:[x-x|b-c]:first_to_act"
@@ -170,26 +161,19 @@ def test_live_multiway_structure_recast_c_is_excluded_from_postflop_stats():
     hand["_multiway_projection"] = meta
     hand["_multiway_projected_hand"] = projected
     devmap = {
-        ("preflop", 0): {"hero_action": "R6", "gto_action": "R6",
-                          "hero_freq": 1.0, "ev_loss": 0.0},
-        ("flop", 0): {"hero_action": "R4.9", "gto_action": "R4.9",
-                       "hero_freq": 0.01, "ev_loss": 0.01},
-        ("turn", 0): {"hero_action": "R6", "gto_action": "R10.4",
-                       "hero_freq": 0.0, "ev_loss": 0.54},
-        ("river", 0): {"hero_action": "C", "gto_action": "C",
-                        "hero_freq": 1.0, "ev_loss": 0.0},
+        (street, 0): dict(hero_action=taken, gto_action=best, hero_freq=freq, ev_loss=loss)
+        for street, taken, best, freq, loss in [
+            ("preflop", "R6", "R6", 1, 0), ("flop", "R4.9", "R4.9", .01, .01),
+            ("turn", "R6", "R10.4", 0, .54), ("river", "C", "C", 1, 0),
+        ]
     }
-
     hand_row, decisions = ledger_rows(hand, devmap)
-
-    postflop = [row for row in decisions if row["street"] != "preflop"]
-    assert postflop
-    assert all(row["excluded"] for row in postflop)
-    assert all(row["ev_loss_bb"] is None for row in postflop)
-    assert all("multiway_structure_recast" in row["approx_flags"]
-                    for row in postflop)
-    assert any(not row["excluded"] for row in decisions
-                    if row["street"] == "preflop")
+    assert any(not d["excluded"] for d in decisions if d["street"] == "preflop")
+    postflop = [d for d in decisions if d["street"] != "preflop"]
+    assert {d["street"] for d in postflop} == {"flop", "turn", "river"}
+    for row in postflop:
+        assert row["excluded"] and row["ev_loss_bb"] is None
+        assert "multiway_structure_recast" in row["approx_flags"]
     assert hand_row["total_ev_loss_bb"] == 0.0
 
 

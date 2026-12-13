@@ -5,7 +5,7 @@ from src.live.grading import find_ghost, hero_folded_postflop
 from src.live.parser import LiveReplayError, parse_block, replay_live_action_tokens
 from src.live.report import render_session_page
 
-from .examples import _mk_hand, _mk_result, _tokenizer, lexical_hand, move, parsed_hand
+from .examples import _mk_hand, _mk_result, lexical_hand, move, parsed_hand
 
 
 def test_live_token_replay_locks_named_preflop_size_to_raw_literal():
@@ -38,17 +38,26 @@ def test_live_token_replay_locks_named_preflop_size_to_raw_literal():
 def test_live_preflop_grades_multi_caller_squeeze_with_one_caller_approximation(monkeypatch):
     """GTOW lacks the exact 3-cold-caller node but supports one caller."""
     calls = []
-    monkeypatch.setattr(checker, "get_spot_solution", lambda **kw: (
-        calls.append(kw["preflop_actions"])
-        or ({"action_solutions": []}
-            if kw["preflop_actions"] == "R2.3-F-F-C-F-F-F" else None)
-    ))
-    monkeypatch.setattr(checker, "_normalize_preflop_action", lambda code, *_args, **_kw: {
-        "R2": "R2.3", "R10": "R10.9"}.get(code, code))
-    monkeypatch.setattr(checker, "_get_preflop_hand_freqs", lambda *_args: {"F": 1.0, "R10.9": 0.0})
-    monkeypatch.setattr(checker, "_get_action_evs_preflop", lambda *_args: {"F": 0.0, "R10.9": -0.638})
-    monkeypatch.setattr(checker, "_get_hand_ev", lambda *_args, **_kw: 0.0)
-    monkeypatch.setattr(checker, "_get_action_label", lambda _solutions, code: code)
+
+    def solution(**params):
+        line = params["preflop_actions"]
+        calls.append(line)
+        if line == "R2.3-F-F-C-F-F-F":
+            return {
+                "players_info": [{"player": {"position": "BB"}, "range": [1.] * 169}],
+                "action_solutions": [
+                    {"action": {"code": "F"}, "strategy": [1.] * 169, "evs": [0.] * 169},
+                    {"action": {"code": "R10.9", "betsize": 10.9}, "strategy": [0.] * 169, "evs": [-.638] * 169},
+                ],
+            }
+
+    def next_actions(**params):
+        size = 10.9 if params["preflop_actions"] else 2.3
+        action = {"code": f"R{size}", "betsize": size, "allin": False}
+        return {"next_actions": {"available_actions": [{"action": action}]}}
+
+    monkeypatch.setattr(checker, "get_spot_solution", solution)
+    monkeypatch.setattr(checker, "get_next_actions", next_actions)
     dev = checker.check_hand(parsed_hand(55, "BB", "Ad3s", "R2-F-F-C-F-C-C-R10-F-C-F-F", num_players=8), emit_ungraded=True)[0]
 
     assert calls[:2] == ["R2.3-F-F-C-F-C-C", "R2.3-F-F-C-F-F-F"]
@@ -178,30 +187,18 @@ def test_live_token_replay_preserves_fraction_when_bb_size_is_unresolved():
                         for flag in hand["_parse_flags"])
 
 
-@pytest.mark.integration
-def test_live_parse_block_recovers_percent_size_from_action_source():
-    """All requested shorthand forms survive the structured-token boundary:
-    ``B1/4``, ``B25%`` and ``bet 50%``."""
-
-    for shorthand, expected in (
-            ("B1/4", 1.125), ("B25%", 1.125), ("bet 50%", 2.25)):
-        client = _tokenizer(lexical_hand(
-            30, 'BB', 'AJo',
-            [move('raise', 'BTN', source='btn raise'),
-             move('call', 'HERO', source='hero bb call')],
-            ('K72r', [move('check', 'HERO', source='hero x'),
-                      move('bet', 'BTN', source=f'btn {shorthand}'),
-                      move('fold', 'HERO', source='hero fold')]),
-        ))
-        hand = parse_block(
-            "Eff 30bb btn raise hero bb call AJo\n"
-            f"K72r hero x btn {shorthand} hero fold",
-            client=client)
-        assert hand is not None and not hand.get("_refused"), shorthand
-        bet = hand["streets"][0]["actions"][1]
-        assert bet["action"] == "R" + f"{expected:g}", shorthand
-        assert bet["size"] == expected, shorthand
-        assert hand["_parse_flags"] == [], shorthand
+@pytest.mark.parametrize("literal,expected", [("B1/4", 1.125), ("B25%", 1.125), ("bet 50%", 2.25), ("bet", None)])
+def test_unpriced_bet_only_uses_fraction_when_present(literal, expected):
+    tokens = lexical_hand(30, "BB", "AJo", [move("raise", "BTN"), move("call", "HERO")],
+                          ("K72r", [move("check"), move("bet", source=f"btn {literal}"), move("fold")]))
+    hand = replay_live_action_tokens(f"Eff 30bb btn raise hero bb call AJo\nK72r x btn {literal} fold", tokens)
+    bet = hand["streets"][0]["actions"][1]
+    assert bet["action"] == ("R" if expected is None else f"R{expected:g}")
+    assert bet.get("size") == expected
+    if expected is None:
+        assert any("size_missing" in flag for flag in hand["_parse_flags"])
+    else:
+        assert not hand["_parse_flags"]
 
 
 def test_live_token_replay_refuses_missing_metadata_and_actor_conflicts():
@@ -295,19 +292,37 @@ def test_live_partial_multiway_street_is_valid_once_hero_folds():
     assert hero_folded_postflop(hand), "opponents' omitted action after Hero folds is irrelevant"
 
 
-def test_live_token_replay_missing_postflop_size_is_flagged_not_invented():
-    tokens = lexical_hand(
-        30, 'BB', 'AJo',
-        [move('raise', 'BTN'), move('call', 'HERO')],
-        ('K72r', [move('check'), move('bet'), move('fold')]),
-    )
-    hand = replay_live_action_tokens(
-        "Eff 30bb btn raise hero bb call AJo\nK72r x bet fold", tokens)
-    assert hand["streets"][0]["actions"][1]["action"] == "R"
-    assert any("size_missing" in flag for flag in hand["_parse_flags"])
-
-
 def test_missing_call_before_flop_ignores_unmentioned_blinds():
     hand = parse_block("Eff 25bb CO r2 hero BTN r7 AQo\nKd9c2s x x")
     assert hand["preflop_actions"] == "F-F-F-F-R2-R7-F-F-C"
     assert not hand.get("_pending_actors")
+
+
+def test_check_before_hero_bet_is_not_dropped():
+    """Omitting the turn check turned a real Hero bet into a 75bb mistake."""
+    hand = replay_live_action_tokens(
+        "Eff 70bb +1 raise hero co call 77 sb raise 9bb f c\n733 rainbow b5.5 c\n9 x b10 f",
+        lexical_hand(70, "CO", "77", [
+            move("raise", "UTG+1"), move("call", "CO"), move("raise", "SB", size_bb=9),
+            move("fold"), move("call")],
+            ("733", [move("bet", size_bb=5.5), move("call")]),
+            ("9", [move("check"), move("bet", size_bb=10), move("fold")])),
+    )
+    assert [(a["position"], a["action"]) for a in hand["streets"][1]["actions"]] == [
+        ("SB", "X"), ("CO", "R10"), ("SB", "F")]
+
+
+@pytest.mark.integration
+def test_b4_records_the_sb_bet_and_turn_passes_to_btn():
+    from src.hands.validator import validate_hand
+
+    from .examples import _street
+
+    hand = parse_block("Eff 35bb Co raise hero btn call 7s8s sb raise 7bb co fold hero call\n"
+                       "Ac5c6d b4 call\n4s x b8 fold")
+    assert hand["preflop_actions"] == "F-F-F-F-R2-C-R7-F-F-C"
+    assert validate_hand(hand).ok
+    assert hand["streets"] == [
+        dict(_street("Ac5c6d", ("SB", "R4"), ("BTN", "C")), street="flop"),
+        dict(_street("4s", ("SB", "X"), ("BTN", "R8"), ("SB", "F")), street="turn"),
+    ]

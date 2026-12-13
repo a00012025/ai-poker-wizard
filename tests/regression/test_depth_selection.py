@@ -1,7 +1,8 @@
 import pytest
 
 from src.solver.node_depth import resolve_preflop_nodes
-from tests.regression.solver_hands import hand as _hand, offline_analyzer, street
+from tests.regression.solver_hands import hand as _hand
+from tests.regression.solver_hands import offline_analyzer, street
 
 
 @pytest.mark.parametrize("bb,bucket", [(21.6, 20), (24, 25), (29.3, 30), (None, None), ("x", None)])
@@ -65,11 +66,8 @@ def test_bb_first_decision_depth(line, hero_stack, effective, expected):
 
 
 @pytest.mark.integration
-@pytest.mark.gtow
-def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor():
-    from src.solver.analyze_hand import analyze_hand_full
-
-    result = analyze_hand_full(_hand(
+def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor(monkeypatch):
+    result = offline_analyzer(monkeypatch)(_hand(
         "BB", 4.343, "AI4.243-C", street("QdJh2d"), game="MTTHUGeneral", players=2,
         hero_hand="Qh8c", hero_starting_stack=4.343, player_stacks=[11.707, 4.343],
     ))

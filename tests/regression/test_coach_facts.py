@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import logging
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -22,8 +21,8 @@ def hctx():
 
 
 @pytest.fixture(scope="module")
-def hero():
-    return json.loads((FIXTURES / "hero_node.json").read_text())
+def hero(hctx):
+    return hctx["solutions"][1]
 
 
 @pytest.fixture(scope="module")
@@ -48,30 +47,25 @@ def test_examples_weight_categories_by_combo_mass():
 
 
 @pytest.mark.integration
-def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx, coach_session):
-    manager = coach_session
-    manager.hand_contexts[3874] = hctx
+def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx, offline_session):
     result = solver_queries.query_gto(hctx, {
         "street": "flop",
         "position": "CO",
         "hand": "KdJh",
         "include_range": True,
-    }, queue_chart=lambda sol, pos: manager._queue_query_range_chart(3874, sol, pos))
+    }, queue_chart=lambda sol, pos: offline_session._queue_query_range_chart(3874, sol, pos))
 
     assert "策略分佈" in result, "full action ranges must remain in tool output"
     assert "K🔷J♥️" in result, "exact combo detail must remain alongside the range"
-    (image, _), = manager.pending_images[3874]
+    (image, _), = offline_session.pending_images[3874]
     assert image.startswith(b"\x89PNG\r\n\x1a\n")
 
 
 @pytest.mark.integration
-def test_initial_coaching_without_digest_keeps_heuristic_examples(coach_session):
-    coach_session._openai_coach_client = object()
-    coach_session.coach_narrator_model = "test-model"
-    coach_session.histories = {}
+def test_initial_coaching_without_digest_keeps_heuristic_examples(offline_session):
     draft = "Flop 上 JJ 很難讓比你好的牌（Kx、TT）棄牌，所以 check back 較好。"
-    coach_session._call_openai_narrator = AsyncMock(return_value=draft)
-    assert asyncio.run(coach_session._verified_initial_coaching(
+    offline_session._call_openai_narrator = AsyncMock(return_value=draft)
+    assert asyncio.run(offline_session._verified_initial_coaching(
         1, "prompt", {"text_compact": "♠ BTN JJ | 40bb MTT"}, "H3689",
     )) == draft
 
@@ -148,6 +142,7 @@ def test_exact_combo_never_borrows_class_strategy_or_zero_equity(reachable):
 def test_coach_facts_fetch_hand_strength(hctx):
     facts = cf.fetch_hand_strength(cf.Ctx(question="我這手牌算強嗎？", hand_context=hctx))
     assert "equity" in facts.render() and "percentile" in facts.render()
+    assert "best_hands" in facts.render()
 
 
 def test_coach_facts_fetch_fold_equity(hctx, villain):
@@ -179,27 +174,16 @@ def _assert_examples_from_range(facts, solution, position, hctx):
 def test_villain_range_ignores_wrong_decision_index_and_selects_facing_node():
     """A planner cannot relabel Hero's earlier node as villain's bet range."""
 
-    first = {"game": {"active_position": "SB"}}
     facing = {"game": {"active_position": "SB"}}
     context = {
         "hero_position": "SB",
-        "hero_spots": [
-            {"street": "river", "street_actions_before_hero": []},
-            {"street": "river", "street_actions_before_hero": [
-                {"position": "SB", "action": "X"},
-                {"position": "BB", "action": "R", "size": 4},
-            ]},
-        ],
-        "solutions": [first, facing],
+        "hero_spots": [{"street": "river", "street_actions_before_hero": actions} for actions in (
+            [], [{"position": "SB", "action": "X"}, {"position": "BB", "action": "R", "size": 4}],
+        )],
+        "solutions": [{"game": {"active_position": "SB"}}, facing],
     }
-    spot, solution = cf._hero_spot_facing_villain_aggression(
-        cf.Ctx(
-            question="對手 river 的下注範圍是什麼？",
-            hand_context=context,
-            decision_index=1,
-        ),
-        "river",
-    )
+    ctx = cf.Ctx("對手 river 的下注範圍是什麼？", context, decision_index=1)
+    spot, solution = cf._hero_spot_facing_villain_aggression(ctx, "river")
     assert solution is facing
     assert spot["street_actions_before_hero"][-1]["position"] == "BB"
     assert cf._villain_aggression_label(spot) == "下注至 4bb"
@@ -212,14 +196,16 @@ def test_villain_range_ignores_wrong_decision_index_and_selects_facing_node():
     assert cf._villain_aggression_label(raised, "SB 加注到 3.75bb 的範圍？") == "加注至實戰 3.75bb（solver 近似節點 6.1bb）"
 
 
-# ── H3639: villain calling-range facing hero's (hypothetical) bet ──────────
+@pytest.mark.parametrize("question,ratio", [
+    ("面對我的半池下注他會跟嗎", .5), ("如果我下 75% 底池", .75),
+    ("我下三分之一", 1 / 3), ("他的範圍是什麼", None),
+])
+def test_hero_bet_size_from_question(question, ratio):
+    assert cf._hero_bet_pot_ratio_from_question(question) == ratio
 
-def test_coach_facts_hero_bet_size_from_question():
-    assert cf._hero_bet_pot_ratio_from_question("面對我的半池下注他會跟嗎") == 0.5
-    assert cf._hero_bet_pot_ratio_from_question("如果我下 75% 底池") == 0.75
-    assert cf._hero_bet_pot_ratio_from_question("我下三分之一") == 1 / 3
-    assert cf._hero_bet_pot_ratio_from_question("超池下注") > 1.0, "overbet > pot"
-    assert cf._hero_bet_pot_ratio_from_question("他的範圍是什麼") is None, "no size named → None"
+
+def test_overbet_exceeds_pot():
+    assert cf._hero_bet_pot_ratio_from_question("超池下注") > 1
 
 
 @pytest.mark.parametrize("size,expected", [
@@ -256,12 +242,6 @@ def test_unknown_intent_falls_back_without_facts():
     assert cf.fetch_followup_facts(cf.Ctx("天氣如何", {}), "other") is None
 
 
-def test_coach_facts_sizing(hctx, hero):
-    facts = cf._fetch_sizing_from(hero, hctx)
-    assert facts.chart == (hero, hctx["hero_position"])
-    assert any("%" in ln for ln in facts.lines), "sizes have freqs"
-
-
 def test_coach_facts_range_shift(hctx):
     out = cf.fetch_range_shift(cf.Ctx(question="轉牌之後牌力怎麼變", hand_context=hctx))
     assert out is None
@@ -293,31 +273,23 @@ def test_future_turn_discovers_size_then_exact_strategy(monkeypatch):
         hero_hand, "flop", "F", flop_solution, board="Qd9h3s", flop_actions="R10.55",
         gametype="MTTGeneral", depth=50.125, preflop_actions="F-F-F-F-F-R2.3-F-R9.8-C",
     )
-    captured = {}
-
-    def fake_next(**params):
-        captured["next"] = params
-        return {"next_actions": {"available_actions": [
-            {"action": {"code": "X"}},
-            {"action": {"code": "R4.2", "betsize_by_pot": 0.10}},
-            {"action": {"code": "R10.55", "betsize_by_pot": 0.25}},
-            {"action": {"code": "RAI", "betsize_by_pot": 0.70,
-                        "allin": True}},
-        ]}}
-
-    def fake_solution(**params):
-        captured["solution"] = params
-        return turn_solution
-    monkeypatch.setattr(cf, "get_next_actions", fake_next)
-    monkeypatch.setattr(cf, "get_spot_solution", fake_solution)
+    next_actions = Mock(return_value={"next_actions": {"available_actions": [
+        {"action": {"code": "X"}},
+        {"action": {"code": "R4.2", "betsize_by_pot": 0.10}},
+        {"action": {"code": "R10.55", "betsize_by_pot": 0.25}},
+        {"action": {"code": "RAI", "betsize_by_pot": 0.70, "allin": True}},
+    ]}})
+    solve = Mock(return_value=turn_solution)
+    monkeypatch.setattr(cf, "get_next_actions", next_actions)
+    monkeypatch.setattr(cf, "get_spot_solution", solve)
     facts = cf.fetch_hypothetical(cf.Ctx(
         question="如果我跟注了 flop，轉牌來一張 8♥️，BB 繼續下注半池，"
                  "7♦7♣ 該如何應對？",
         hand_context=context,
     ))
-    assert captured["next"]["board"] == "Qd9h3s8h"
-    assert captured["next"]["flop_actions"] == "R10.55-C"
-    assert captured["solution"]["turn_actions"] == "RAI"
+    assert next_actions.call_args.kwargs["board"] == "Qd9h3s8h"
+    assert next_actions.call_args.kwargs["flop_actions"] == "R10.55-C"
+    assert solve.call_args.kwargs["turn_actions"] == "RAI"
     rendered = facts.render()
     assert "50% pot 不在 solver 樹中" in rendered
     assert "70% pot all-in" in rendered
@@ -333,38 +305,27 @@ def test_coach_facts_node_url():
     assert p["flop_actions"] == "X-R1.4"
 
 
-@pytest.fixture
-def coach_session():
-    from src.poker_session import PokerSession
-
-    manager = PokerSession.__new__(PokerSession)
-    manager.hand_contexts = {1: {"hero_position": "CO", "hero_hand": "KsJh",
-                                 "solutions": [{"x": 1}], "hero_spots": []}}
-    manager.pending_images = {}
-    manager._logger = logging.getLogger("coach-facts-test")
-    return manager
-
-
 @pytest.mark.integration
 @pytest.mark.parametrize("intent,question,street", [
     ("why_action", "我 turn 下注範圍應該長怎樣", "turn"),
     ("hand_strength", "我這手牌算強嗎", None),
 ])
-def test_session_routes_grounded_facts(coach_session, monkeypatch, intent, question, street):
+def test_session_routes_grounded_facts(offline_session, monkeypatch, intent, question, street):
 
+    offline_session.hand_contexts[1] = {"hero_position": "CO"}
     facts = cf.Facts(title="t", lines=["ANSWER"], node_street=street)
     fetch = Mock(return_value=facts)
     monkeypatch.setattr(cf, "fetch_followup_facts", fetch)
-    assert coach_session._execute_query_coach_facts(1, question, {"intent": intent}) == facts.render()
+    assert offline_session._execute_query_coach_facts(1, question, {"intent": intent}) == facts.render()
     ctx, requested_intent = fetch.call_args.args
     assert (ctx.question, requested_intent) == (question, intent)
-    assert coach_session.hand_contexts[1].get("_followup_node_street") == street
-    assert not coach_session.pending_images.get(1)
+    assert offline_session.hand_contexts[1].get("_followup_node_street") == street
+    assert not offline_session.pending_images.get(1)
 
 
 @pytest.mark.integration
-def test_session_coach_facts_no_ctx(coach_session):
-    out = coach_session._execute_query_coach_facts(999, "為什麼下注", {"intent": "why_action"})
+def test_session_coach_facts_no_ctx(offline_session):
+    out = offline_session._execute_query_coach_facts(999, "為什麼下注", {"intent": "why_action"})
     assert "沒有已分析手牌" in out
 
 
@@ -400,18 +361,17 @@ def test_format_ev_magnitude_splits_preflop_and_postflop():
 
 
 @pytest.mark.integration
-def test_rehydrate_once_in_a_single_worker(coach_session, monkeypatch):
+def test_rehydrate_once_in_a_single_worker(offline_session, monkeypatch):
     """H3515. A restarted bot must restore the hand and use the token off-loop."""
     import threading
     from types import SimpleNamespace
     from src.solver import analyze_hand
 
-    session = coach_session
+    session = offline_session
     hand = {"hero_position": "BB", "hero_hand": "T9s", "preflop_actions": "F-F-F-F-R2-F-F-C"}
     context = {**hand, "solutions": [{"ok": True}]}
     snapshot = {"hand": hand, "hand_id": "H3515"}
     session.db = SimpleNamespace(get_last_hand=AsyncMock(return_value=snapshot))
-    session.last_hand_ids = {}
     calls = []
 
     def record(stage):
@@ -440,45 +400,34 @@ def test_rehydrate_once_in_a_single_worker(coach_session, monkeypatch):
     (False, "哪些牌是純跟注，不像 K6s 這樣混合 3-bet？", 50),
     (True, "HJ ATo 採取 Limp 後，面對 BTN all-in 的 exact combo 策略是什麼？", 14),
 ])
-def test_hand_like_followup_uses_original_depth(coach_session, button, question, depth):
+def test_hand_like_followup_uses_original_depth(offline_session, button, question, depth):
     """H3815/H3865. Only free text needs parsing and recovery after restart."""
 
-    session = coach_session
-    session.model = session.coach_narrator_model = "test"
+    session = offline_session
     session._save_usage = AsyncMock()
-    calls = []
-
-    async def parse(*args, **kwargs):
-        calls.append("parse")
-
     async def restore(chat_id, user_id, refresh_token):
-        calls.append("restore")
         session.hand_contexts[chat_id] = {"hand": {"effective_bb": 50}}
         return True
 
-    async def answer(chat_id, *args, **kwargs):
-        calls.append("answer")
-        assert session.hand_contexts[chat_id]["hand"]["effective_bb"] == depth
-        return "grounded"
-
-    session._parse_hand = parse
-    session._run_followup_chat = answer
+    session._parse_hand = AsyncMock(return_value=None)
+    session._ensure_hand_context = AsyncMock(side_effect=restore)
+    session._run_followup_chat = AsyncMock(return_value="grounded")
     if button:
         session.hand_contexts[42] = {"hand": {"effective_bb": 14}}
-    else:
-        session._ensure_hand_context = restore
 
     assert asyncio.run(session.send_message(
         42, question, user_id=42, refresh_token="token", force_followup=button,
     )) == "grounded"
-    assert calls == (["answer"] if button else ["parse", "restore", "answer"])
+    assert session.hand_contexts[42]["hand"]["effective_bb"] == depth
+    assert session._parse_hand.await_count == session._ensure_hand_context.await_count == int(not button)
+    session._run_followup_chat.assert_awaited_once()
 
 
 @pytest.mark.integration
-def test_rehydrate_needs_both_token_and_database(coach_session):
+def test_rehydrate_needs_both_token_and_database(offline_session):
     from types import SimpleNamespace
 
-    session = coach_session
+    session = offline_session
     session.last_hand_ids = {}
     session.db = SimpleNamespace(get_last_hand=AsyncMock())
     assert not asyncio.run(session._ensure_hand_context(7, user_id=1, refresh_token=None))
@@ -488,50 +437,34 @@ def test_rehydrate_needs_both_token_and_database(coach_session):
     assert 7 not in session.hand_contexts
 
 
-def test_followup_sizing_returns_chart_for_requested_street(hctx):
-    ctx = cf.Ctx("我這條線下注尺寸要多大", hctx)
-    facts = cf.fetch_followup_facts(ctx, "sizing", street="flop")
-    assert facts.node_street == "flop"
-    assert facts.chart[1] == hctx["hero_position"]
-
-
 @pytest.mark.integration
-def test_session_queues_grounded_range_chart_once(coach_session, monkeypatch, hero):
-    actor = hero["game"]["active_position"]
-    facts = cf.Facts(title="t", lines=["x"], chart=(hero, actor))
-    monkeypatch.setattr(cf, "fetch_followup_facts", lambda *args, **kwargs: facts)
+def test_session_queues_requested_street_chart_only_once(offline_session, hctx):
+    # A repeated sizing question for the same cached node reuses its chart.
+    session = offline_session
+    session.hand_contexts[1] = dict(hctx)
+    for question in ("我這條線下注尺寸要多大", "同一個 node 再查一次"):
+        reply = session._execute_query_coach_facts(1, question, {"intent": "sizing", "street": "flop"})
+        assert "%" in reply and session.hand_contexts[1]["_followup_node_street"] == "flop"
+    (image, caption), = session.pending_images[1]
+    assert image.startswith(b"\x89PNG\r\n\x1a\n")
+    assert hctx["hero_position"] in caption and hctx["solutions"][1]["game"]["board"] in caption
 
-    for question in ("下注尺寸要多大", "同一個 node 再查一次"):
-        assert coach_session._execute_query_coach_facts(1, question, {"intent": "sizing"}) == facts.render()
-        (image, caption), = coach_session.pending_images[1]
-        assert image.startswith(b"\x89PNG\r\n\x1a\n")
-        assert actor in caption
 
-
-def test_coach_facts_same_street_selects_actual_later_allin_decision():
-    """A flop back-jam question must not read Hero's earlier cbet node."""
-
+@pytest.mark.parametrize("question,index,expected", [
+    ("為什麼 flop 用 all-in？", None, "second"),
+    ("flop strategy", 1, "first"),
+    ("flop strategy", 3, None),
+])
+def test_same_street_back_jam_respects_explicit_node_id(question, index, expected):
     context = {
-        "hero_spots": [
-            {"street": "flop", "taken_code": "R1"},
-            {"street": "flop", "taken_code": "RAI"},
-        ],
+        "hero_spots": [{"street": "flop", "taken_code": code} for code in ("R1", "RAI")],
         "solutions": [{"node": "first"}, {"node": "second"}],
     }
-    _, selected = cf._hero_spot_and_sol(cf.Ctx(
-        question="為什麼 flop 用 all-in？", hand_context=context,
-    ), "flop", prefer="first")
-    assert selected["node"] == "second"
-    _, explicit = cf._hero_spot_and_sol(cf.Ctx(
-        question="flop strategy", hand_context=context, decision_index=1,
-    ), "flop")
-    assert explicit["node"] == "first"
-    invalid_spot, invalid_sol = cf._hero_spot_and_sol(cf.Ctx(
-        question="flop strategy", hand_context=context, decision_index=3,
-    ), "flop")
-    assert invalid_spot is None and invalid_sol is None, (
-        "invalid explicit node identity must not fall back to another decision"
-    )
+    spot, solution = cf._hero_spot_and_sol(cf.Ctx(question, context, decision_index=index), "flop", prefer="first")
+    if expected is None:
+        assert spot is solution is None
+    else:
+        assert solution["node"] == expected
 
 
 def test_coach_facts_facing_bet_labels_raise_not_bet():

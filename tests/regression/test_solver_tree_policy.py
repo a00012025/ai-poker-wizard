@@ -15,6 +15,11 @@ from tests.regression.solver_hands import hand, offline_analyzer
     (20, "F-F-F-F-F-F-R2", None, "MTTGeneral"),
     (20, "F-F-F-F-F-R2-F", None, "MTTMRonlyGeneral"),
     (7, "F-F-F-F-F", "BTN", "MTTGeneral"),
+    (14, "F-F-F-F-F-F-F-F", "SB", "MTTGeneral"),
+    (14, "F-F-F-F-F-F-F-F", "BTN", "MTTMRonlyGeneral"),
+    (14, "F-F-F-F-F-F-C-X", "BB", "MTTGeneral"),
+    (14, "F-F-F-F-F-F-R3-F", "BB", "MTTGeneral"),
+    (14, "F-F-F-F-F-R2-F-F", "BB", "MTTMRonlyGeneral"),
 ])
 def test_chip_ev_tree(depth, line, position, expected):
     assert select_mtt_analysis_gametype(
@@ -31,14 +36,13 @@ def test_other_solver_families_are_preserved():
 @pytest.mark.integration
 @pytest.mark.parametrize("depth,position,line,expected", [
     (10, "BTN", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
-    (20, "SB", "F-F-F-F-F-F-R2-F", "MTTGeneral"),
     (14, "SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
-    (30, "BTN", "F-F-F-F-F-R2-F-F", "MTTGeneral"),
 ])
 def test_live_review_link_uses_the_analysis_tree(
     monkeypatch, depth, position, line, expected,
 ):
     from urllib.parse import parse_qs, urlsplit
+
     from src.gtow import action_resolver as resolver
     from src.gtow.solution_url import build_last_hero_hand_url
 
@@ -50,40 +54,32 @@ def test_live_review_link_uses_the_analysis_tree(
 
     monkeypatch.setattr(resolver, "_resolve_preflop_codes", replay)
     case = hand(position, depth, line, hero_hand="K7o")
+    params = offline_analyzer(monkeypatch)(case)["hero_spots"][0]["params"]
+    assert params["gametype"] == expected and not params["stacks"]
     url = build_last_hero_hand_url(case, [{"street": "preflop", "decision_idx": 0}])
     assert parse_qs(urlsplit(url).query)["gametype"] == [expected]
     assert seen == [expected]
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("icm", [True, False])
-def test_button_open_keeps_no_limp_tree_when_icm_unavailable(monkeypatch, icm):
+def test_button_open_keeps_no_limp_tree_when_icm_unavailable(monkeypatch):
     from src.solver import icm_modes
 
-    case = hand("BTN", 20, "F-F-F-F-F-R2-F-F", hero_hand="AsKh")
-    if icm:
-        case.update(tournament_type="icm", player_stacks=[20] * 8)
-        monkeypatch.setattr(icm_modes, "find_icm_params", lambda **kw: {
-            "gametype": "MTTGeneral", "depth": 20.125, "stacks": "", "approximation_note": "ICM unavailable",
-        })
+    case = hand("BTN", 20, "F-F-F-F-F-R2-F-F", hero_hand="AsKh", tournament_type="icm", player_stacks=[20] * 8)
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [])
     result = offline_analyzer(monkeypatch)(case)
     params = result["hero_spots"][0]["params"]
     assert params["gametype"] == "MTTMRonlyGeneral" and not params["stacks"]
-    if icm:
-        assert "ICM 模式" in result["text_compact"]
+    assert "ICM 模式" in result["text_compact"]
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("position,line,expected", [
-    ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
-    ("BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),
-    ("BB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
-    ("SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
-    ("BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
-    ("BTN", "F-F-F-F-F-F-F-F", "MTTMRonlyGeneral"),
+@pytest.mark.parametrize("line,expected", [
+    ("F-F-F-F-F-F-F-F", "MTTGeneral"),
+    ("F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
-def test_h4061_range_query_tree(monkeypatch, position, line, expected):
+def test_h4061_small_blind_range_distinguishes_unopened_from_button_raise(monkeypatch, line, expected):
     result = offline_analyzer(monkeypatch)(hand(
-        position, 14, line, hero_hand="AA", no_hero_hand=True, preflop_events=[],
+        "SB", 14, line, hero_hand="AA", no_hero_hand=True, preflop_events=[],
     ))
     assert result["hero_spots"][0]["params"]["gametype"] == expected

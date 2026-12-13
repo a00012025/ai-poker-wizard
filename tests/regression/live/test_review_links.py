@@ -79,28 +79,22 @@ def test_review_solution_url_replays_real_line_at_preflop_depth():
     detail = {"players_dealt": 8, "boards": ["7c5c3hJd2d"],
               "game_analysis": {"game_points": gps}}
 
-    captured = {}
-    def fake_resolver(hand, street, idx):
-        captured.update(hand=hand, street=street, idx=idx)
-        return {"preflop_actions": "F-F-F-F-R2.3-F-F-C",
-                "flop_actions": "X-R3.3-C", "turn_actions": "X-X",
-                "river_actions": "RAI", "history_spot": 14,
-                "depth": 40.125, "gametype": "MTTGeneral"}
-
-    url = build_hand_solution_url(
-        detail, "CO", "river", 0, preflop_depth_bb=37.513,
-        resolver=fake_resolver)
+    resolve = Mock(return_value={
+        "preflop_actions": "F-F-F-F-R2.3-F-F-C", "flop_actions": "X-R3.3-C",
+        "turn_actions": "X-X", "river_actions": "RAI", "history_spot": 14,
+        "depth": 40.125, "gametype": "MTTGeneral",
+    })
+    url = build_hand_solution_url(detail, "CO", "river", 0, preflop_depth_bb=37.513, resolver=resolve)
+    hand, street, idx = resolve.call_args.args
+    assert (street, idx) == ("river", 0)
     qs = parse_qs(urlparse(url).query)
     assert qs["depth"] == ["40.125"]
     assert qs["preflop_actions"] == ["F-F-F-F-R2.3-F-F-C"]
-    assert captured["hand"]["preflop_actions"] == "F-F-F-F-R2.2-F-F-C"
-    assert captured["hand"]["effective_bb"] == 37.513
-    assert captured["hand"]["streets"][2]["actions"][0]["action"] == "R23.71"
-    assert build_hand_solution_url(
-        detail, "CO", "river", 0, preflop_depth_bb=37.513,
-        resolver=lambda *_: (_ for _ in ()).throw(RuntimeError("cache miss"))) is None, (
-        "strict queue path must not fall back to the known-wrong archived line"
-    )
+    assert hand["preflop_actions"] == "F-F-F-F-R2.2-F-F-C"
+    assert hand["effective_bb"] == 37.513
+    assert hand["streets"][2]["actions"][0]["action"] == "R23.71"
+    resolve.side_effect = RuntimeError("cache miss")
+    assert build_hand_solution_url(detail, "CO", "river", 0, preflop_depth_bb=37.513, resolver=resolve) is None
 
 
 @pytest.mark.integration
@@ -120,26 +114,20 @@ def test_review_solution_link_repairs_next_actions_rounding_and_marks_rare_line(
         "river_actions": "R19", "history_spot": 15,
         "depth": 50.125, "gametype": "MTTGeneral",
     }
-    calls = []
-
     def fake_getter(**params):
-        calls.append(params.get("river_actions", ""))
         if params.get("river_actions") == "":
             return {"action_solutions": [
-                {"action": {"code": "X", "betsize": "0"},
-                 "total_frequency": 0.721},
-                {"action": {"code": "R11", "betsize": "11"},
-                 "total_frequency": 0.0087},
-                {"action": {"code": "R18.5", "betsize": "18.5"},
-                 "total_frequency": 0.000005},
+                {"action": {"code": code, "betsize": size}, "total_frequency": freq}
+                for code, size, freq in [("X", "0", .721), ("R11", "11", .0087), ("R18.5", "18.5", .000005)]
             ]}
         if params.get("river_actions") == "R18.5":
             return {"action_solutions": [{"action": {"code": "C"}}]}
-        return None
 
+    probes = Mock(side_effect=fake_getter)
     link = build_hand_solution_link(
         detail, "UTG+1", "river", 0, preflop_depth_bb=47.72,
-        resolver=lambda *_: resolved, spot_solution_getter=fake_getter)
+        resolver=lambda *_: resolved, spot_solution_getter=probes)
+    assert any(call.kwargs.get("river_actions") == "R18.5" for call in probes.call_args_list)
     assert link is not None
     assert "river_actions=R18.5" in link["url"]
     assert "river_actions=R19" not in link["url"]
@@ -147,14 +135,20 @@ def test_review_solution_link_repairs_next_actions_rounding_and_marks_rare_line(
     assert link["resolved_action_code"] == "R18.5"
     assert link["line_frequency"] == 0.000005
     assert link["rare_line"]
-    assert "R18.5" in calls
+
+
+@pytest.mark.parametrize("solver,played,expected", [
+    (11, 37.5, 11), (0, 37.5, 37.5), (None, None, 50), ("bad", -1, 50),
+])
+def test_review_depth_prefers_valid_solver_then_played_then_list(solver, played, expected):
+    from src.training.queue_solver import _decision_effective_depth
+
+    row = dict(solver_depth_bb=solver, played_depth_bb=played, preflop_depth_bb=50)
+    assert _decision_effective_depth(row) == expected
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("solver,played,expected", [
-    (11, 37.5, 11), (None, 37.5, 37.5), (None, None, 50),
-])
-def test_queue_review_uses_effective_depth(tmp_path, monkeypatch, solver, played, expected):
+def test_archived_review_passes_decision_depth_to_solver(tmp_path, monkeypatch):
     from src.training import queue_feed as qf
 
     raw = tmp_path / "hand.json.gz"
@@ -165,7 +159,7 @@ def test_queue_review_uses_effective_depth(tmp_path, monkeypatch, solver, played
     url = qf._study_solution_url({
         "raw_path": str(raw), "hero_pos": "CO", "worst_street": "river",
         "worst_idx": 0, "preflop_depth_bb": 50,
-        "played_depth_bb": played, "solver_depth_bb": solver,
+        "played_depth_bb": 37.5, "solver_depth_bb": 11,
     })
     assert url == build.return_value["url"]
-    build.assert_called_once_with(detail, "CO", "river", 0, preflop_depth_bb=expected)
+    build.assert_called_once_with(detail, "CO", "river", 0, preflop_depth_bb=11)

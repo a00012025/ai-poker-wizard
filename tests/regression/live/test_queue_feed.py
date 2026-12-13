@@ -37,47 +37,36 @@ def test_queue_page_runtime_uses_source_isolated_ev_order(live_bot):
     assert (total, page) == (3, 0)
 
 
-def test_queue_feed_dedupe_and_reopen():
-    """§5.2 idempotency primitives: entry_key identity, Python-side diff that
-    only adds fresh entries' EV, and the re-open route (merge / insert / skip)."""
-    e = {"hand_id": "h1", "street": "flop", "decision_idx": 0,
-         "ev_loss_bb": 0.5, "src": "online"}
-    assert queue_sources.entry_key(e) == ("h1", "flop", 0)
-    assert queue_sources.entry_key({**e, "src": "live", "ev_loss_bb": 0.7}) == queue_sources.entry_key(e)  # same semantic decision, not two EV samples
-    existing = [e]
-    incoming = [dict(e), {"hand_id": "h2", "street": "turn", "decision_idx": 1,
-                          "ev_loss_bb": 0.3, "src": "online"}]
-    fresh, add_ev = queue_sources.diff_new_entries(existing, incoming)
-    assert len(fresh) == 1                                    # h1 deduped
-    assert fresh[0]["hand_id"] == "h2"
-    assert add_ev == 0.3                                      # only NEW ev added
-    assert queue_sources.diff_new_entries(existing, [dict(e)]) == ([], 0.0)  # nothing new -> noop
-    # dedupe within a single incoming batch
-    assert len(queue_sources.dedupe_entries([dict(e), dict(e)])) == 1
-    assert len(queue_sources.dedupe_entries([dict(e), {**e, "src": "live"}])) == 1
-    # re-open routing
-    c = datetime(2026, 7, 1, tzinfo=timezone.utc)
-    assert queue_sources.reopen_decision(True, None, []) == "merge"     # open row exists
-    assert queue_sources.reopen_decision(False, None, []) == "insert"   # never seen
-    assert queue_sources.reopen_decision(False, c, [c + timedelta(days=1)]) == "skip"   # 1 new < 2
-    assert queue_sources.reopen_decision(False, c, [c + timedelta(days=1),
-                                            c + timedelta(days=2)]) == "insert"  # >=2 new
-    assert queue_sources.reopen_decision(False, c, [c - timedelta(days=1)]) == "skip"   # pre-clear only
+def test_same_decision_is_counted_once_across_sources():
+    first = dict(hand_id="h1", street="flop", decision_idx=0, ev_loss_bb=.5, src="online")
+    replay = dict(first, src="live", ev_loss_bb=.7)
+    later = dict(first, decision_idx=1, ev_loss_bb=.3)
+    assert queue_sources.entry_key(first) == ("h1", "flop", 0)
+    assert queue_sources.diff_new_entries([first], [replay]) == ([], 0.)
+    assert queue_sources.diff_new_entries([first], [first, later]) == ([later], .3)
+    assert len(queue_sources.dedupe_entries([first, first, replay])) == 1
+
+
+@pytest.mark.parametrize("opened,days,expected", [
+    (True, None, "merge"), (False, None, "insert"),
+    (False, [-1, 1], "skip"), (False, [1, 2], "insert"), (False, [-1], "skip"),
+])
+def test_reopen_needs_two_fresh_hands(opened, days, expected):
+    cleared = datetime(2026, 7, 1, tzinfo=timezone.utc) if days else None
+    played = [cleared + timedelta(days=d) for d in days or []]
+    assert queue_sources.reopen_decision(opened, cleared, played) == expected
 
 
 def test_queue_feed_qex_submenu_callback_data():
-    """qex sub-menu: stable decision keys in callback_data (never the spot_leaf
-    string — 64-byte limit), street order, and only material EV loss appears.
-    Solver frequency / BEST_MOVE metadata belongs in Study, not this picker."""
     from src.training import queue_feed as qf
+
+    base = dict(decision_idx=0, hero_cat="SB", villain_cat="BB", ip_oop="OOP", position="SB")
     decs = [
-        {"id": 71, "gtow_hand_id": "TM586000071", "street": "river", "decision_idx": 0, "spot_category": "river",
-         "spot_leaf": "river:SRP:SBvBB:OOP:[b-c|x-b-c]:vs_bet", "hero_cat": "SB",
-         "villain_cat": "BB", "ip_oop": "OOP", "position": "SB", "ev_loss_bb": 22.7},
-        {"id": 70, "gtow_hand_id": "TM586000070", "street": "flop", "decision_idx": 0, "spot_category": "flop",
-         "spot_leaf": "flop:SRP:SBvBB:OOP:[b-c]:first_to_act", "hero_cat": "SB",
-         "villain_cat": "BB", "ip_oop": "OOP", "position": "SB", "ev_loss_bb": 0.0,
-         "taken_freq": 0.023, "correctness": "INACCURACY"},
+        dict(base, id=71, gtow_hand_id="TM586000071", street="river", spot_category="river",
+             spot_leaf="river:SRP:SBvBB:OOP:[b-c|x-b-c]:vs_bet", ev_loss_bb=22.7),
+        dict(base, id=70, gtow_hand_id="TM586000070", street="flop", spot_category="flop",
+             spot_leaf="flop:SRP:SBvBB:OOP:[b-c]:first_to_act", ev_loss_bb=0.,
+             taken_freq=.023, correctness="INACCURACY"),
     ]
     rows = qf.qex_submenu(decs, 123456)
     assert rows[0]["callback_data"] == "qad2:123456:TM586000070:flop:0"  # flop first
@@ -119,8 +108,6 @@ def test_live_add_menu_round_trip_preserves_colonated_hand_id(callback):
 
 
 def test_queue_feed_review_and_manual_items():
-    """Review label (combo w/ suits + spot + ⚠近似), review URL fallback, and the
-    manual drill item (kind/added_by/source, ev may be 0)."""
     from src.training import queue_feed as qf
     row = {"spot_category": "river", "spot_leaf": "river:SRP:SBvBB:OOP:[b-c|x-b-c]:vs_bet",
            "hero_cat": "SB", "villain_cat": "BB", "ip_oop": "OOP", "hero_pos": "SB",
@@ -163,12 +150,8 @@ def test_queue_feed_low_frequency_review_anchor():
     """A review starts at the earliest prior <=5% hero branch, never at the
     lossy decision itself or a later bottleneck."""
     from src.training import queue_feed as qf
-    decisions = [
-        {"street": "preflop", "decision_idx": 0, "taken_freq": 1.0},
-        {"street": "flop", "decision_idx": 0, "taken_freq": 0.023},
-        {"street": "turn", "decision_idx": 0, "taken_freq": 0.01},
-        {"street": "river", "decision_idx": 0, "taken_freq": 0.0},
-    ]
+    decisions = [dict(street=street, decision_idx=0, taken_freq=freq)
+                 for street, freq in [("preflop", 1.), ("flop", .023), ("turn", .01), ("river", 0.)]]
     anchor = qf.low_frequency_anchor(decisions, "river", 0)
     assert (anchor["street"], anchor["decision_idx"]) == ("flop", 0)
     assert qf.low_frequency_anchor(decisions[:1], "preflop", 0) is None

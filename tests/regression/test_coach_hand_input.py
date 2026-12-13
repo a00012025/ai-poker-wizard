@@ -3,27 +3,17 @@
 import pytest
 
 from src.hands import parsing as hand_parsing
+from tests.regression.solver_hands import hand as solver_hand, street as betting_round
 
 
 def test_h3817_text_hu_unlabelled_actions_follow_postflop_order():
     """H3817. Repair legal but reversed HJ-vs-BTN action ownership."""
-    hand = {
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "effective_bb": 50, "hero_position": "HJ", "hero_hand": "QdJs",
-        "preflop_actions": "F-F-F-R2-F-C-F-F",
-        "streets": [
-            {"board": "6hAc5d", "actions": [
-                {"position": "BTN", "action": "X"},
-                {"position": "HJ", "action": "X"}]},
-            {"card": "2c", "actions": [
-                {"position": "BTN", "action": "R", "size": 9},
-                {"position": "HJ", "action": "C"}]},
-            {"card": "Kc", "actions": [
-                {"position": "BTN", "action": "R", "size": 12},
-                {"position": "HJ", "action": "F"}]},
-        ],
-    }
-
+    hand = solver_hand(
+        "HJ", 50, "F-F-F-R2-F-C-F-F",
+        betting_round("6hAc5d", ("BTN", "X"), ("HJ", "X")),
+        betting_round("2c", ("BTN", "R", 9), ("HJ", "C")),
+        betting_round("Kc", ("BTN", "R", 12), ("HJ", "F")), hero_hand="QdJs",
+    )
     hand_parsing.normalize_text_action_tokens(hand)
 
     assert [[(a["position"], a["action"]) for a in street["actions"]]
@@ -42,13 +32,8 @@ def test_h4048_both_icm_parsers_keep_co_open():
     assert hand["preflop_actions"] == "F-F-F-F-R2-AI17-F-F"
 
     # Independently model the parser omission without borrowing repaired events.
-    hand = {
-        "gametype": "MTTGeneral", "tournament_type": "icm",
-        "players_at_table": 8, "effective_bb": 17,
-        "hero_position": "BTN", "hero_hand": "AQo",
-        "player_stacks": [None, None, None, None, 24, 17, None, None],
-        "preflop_actions": "F-F-F-F-F-AI17-F-F",
-    }
+    hand = solver_hand("BTN", 17, "F-F-F-F-F-AI17-F-F", tournament_type="icm", hero_hand="AQo",
+                       player_stacks=[None, None, None, None, 24, 17, None, None])
     hand_parsing.normalize_text_action_tokens(hand, raw)
     assert hand["preflop_actions"] == "F-F-F-F-R2-AI17-F-F"
 
@@ -73,26 +58,14 @@ def test_h3870_text_replays_events_and_restores_missing_flop_check():
 Ad7dJc x b2.5 fold call
 8d x x
 Jd all in fold"""
-    hand = {
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "effective_bb": 14, "hero_position": "BB", "hero_hand": "JhTd",
-        "preflop_actions": "R2-F-F-F-F-C-C",
-        "preflop_events": [
-            {"actor": "UTG", "action": "R2"},
-            {"actor": "SB", "action": "C"},
-            {"actor": "BB", "action": "C"},
+    hand = solver_hand(
+        "BB", 14, "R2-F-F-F-F-C-C",
+        betting_round("Ad7dJc", ("SB", "R2.5", 2.5), ("UTG", "F"), ("BTN", "C")),
+        {"card": "8d", "actions": "X-X"}, {"card": "Jd", "actions": "AI-F"},
+        hero_hand="JhTd", preflop_events=[
+            {"actor": actor, "action": code} for actor, code in [("UTG", "R2"), ("SB", "C"), ("BB", "C")]
         ],
-        "streets": [
-            {"board": "Ad7dJc", "actions": [
-                {"position": "SB", "action": "R2.5", "size": 2.5},
-                {"position": "UTG", "action": "F"},
-                {"position": "BTN", "action": "C"},
-            ]},
-            {"card": "8d", "actions": "X-X"},
-            {"card": "Jd", "actions": "AI-F"},
-        ],
-    }
-
+    )
     hand_parsing.normalize_text_action_tokens(hand, user_text)
 
     assert hand["preflop_actions"] == "R2-F-F-F-F-F-C-C"
@@ -136,14 +109,10 @@ def test_build_streets_sole_villain_overrides_position_mislabel():
     """H3517. A folded LJ cannot own the lone BB’s flop bet and turn shove."""
     from src.ocr.n8_actions import _build_streets
     street_cols = [
-        {"name": "Flop", "entries": [
-            {"type": "opponent", "position": "LJ", "player_name": "jch_",
-             "action": "Bet", "size": 4.5},
-            {"type": "hero", "action": "Call", "size": 4.5}]},
-        {"name": "Turn", "entries": [
-            {"type": "opponent", "position": "LJ", "player_name": "jch_",
-             "action": "All-In", "size": 14.3},
-            {"type": "hero", "action": "Call", "size": 14.3}]},
+        {"name": name, "entries": [
+            {"type": "opponent", "position": "LJ", "player_name": "jch_", "action": action, "size": size},
+            {"type": "hero", "action": "Call", "size": size},
+        ]} for name, action, size in [("Flop", "Bet", 4.5), ("Turn", "All-In", 14.3)]
     ]
     pos_order = ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
     streets = _build_streets(street_cols, ["Ts", "Th", "9h", "4d"], pos_order,
@@ -209,3 +178,10 @@ def test_explicit_final_table_needs_no_hint():
     hand = {"hero_position": "BTN", "tournament_type": "icm", "phase": "FT"}
     _flag_possible_ft(hand, "purple")
     assert "possible_ft" not in hand
+
+
+def test_repeated_exact_cards_need_no_repair_or_icm_range_inference():
+    text = "FT hero BB Ac8c"
+    hand = {"hero_position": "BB", "hero_hand": "Ac8c"}
+    assert hand_parsing.repair_text_hero_hand_literal(hand, text) is None
+    assert hand_parsing.parse_structured_icm_range_query(text) is None

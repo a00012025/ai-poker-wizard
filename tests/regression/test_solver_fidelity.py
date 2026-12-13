@@ -77,20 +77,13 @@ def test_fidelity_reconstruction_stops_when_hero_folds():
     )
 
 
-@pytest.mark.gtow
 @pytest.mark.integration
-def test_analyze_unopened_fold_keeps_effective_depth_not_hero_stack():
-    """Only an actual RFI uses hero's own open depth. Folding in an unopened
-    pot stays on the imported/effective decision tree (1d2180ab et al.)."""
-    from src.solver.analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral", "players_at_table": 8,
-        "hero_position": "SB", "hero_hand": "72o",
-        "effective_bb": 25.0, "hero_starting_stack": 58.0,
-        "preflop_actions": "F-F-F-F-F-F-F", "streets": [],
-    })
-    preflop = next(s for s in result["hero_spots"] if s["street"] == "preflop")
-    assert preflop["params"]["depth"] == 25.125
+def test_analyze_unopened_fold_keeps_effective_depth_not_hero_stack(monkeypatch):
+    from tests.regression.solver_hands import hand, offline_analyzer
+
+    case = hand("SB", 25, "F-F-F-F-F-F-F", hero_hand="72o", hero_starting_stack=58)
+    result = offline_analyzer(monkeypatch)(case)
+    assert result["hero_spots"][0]["params"]["depth"] == 25.125
 
 
 def test_fidelity_reconstruction_preserves_allin_semantics_for_analyze():

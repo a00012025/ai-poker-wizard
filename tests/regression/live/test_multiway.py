@@ -1,10 +1,11 @@
 import copy
+import json
 
 import pytest
 
 from src.hands import hh_deviation_check
 from src.ledger.spot_taxonomy import walk_spots_from_parsed
-from src.live import grading
+from src.live import flow, grading
 from src.live.grading import project_multiway_postflop
 from src.live.parser import parse_block
 from src.live.report import render_session_page
@@ -44,54 +45,31 @@ def test_live_multiway_limp_pot_is_not_recast_as_srp(monkeypatch):
              "7hThJs x b3 call fold\n"
              "2s x b3 call\n"
              "8s x all in fold")
-    hand = parse_block(block)
-    assert hand["preflop_actions"] == "F-F-C-F-F-C-F-X"
-
-    monkeypatch.setattr(hh_deviation_check, "check_hand", lambda *_a, **_k: [])
-    devmap = grading.grade_hand(hand)
-    assert hand.get("_multiway_unresolved")
-    assert not hand.get("_multiway_projection")
-
-    hand_row, decisions = ledger_rows(hand, devmap, raw=block)
-    assert hand_row["pot_type"] == "limp"
-    postflop = [row for row in decisions if row["street"] != "preflop"]
-    assert postflop
-    assert all(row["limp_origin"] for row in postflop)
-    assert all(row["pot_type"] == "limp" for row in postflop)
-
-    result = {"totals": {"hands": 1, "decisions": len(decisions)}, "queue": [],
-              "hands": [{"idx": 7, "ok": True, "hand_row": hand_row,
-                         "decisions": [{"street": "flop", "idx": 0,
-                                        "ev_loss": None, "severity": "❓",
-                                        "discarded": False,
-                                        "ungraded_reason": "multiway_unresolved"}]}]}
-    html, _prev, _next = render_session_page(result, 0)
-    assert "limp" in html
-    assert "翻後簡化" not in html
+    monkeypatch.setattr(hh_deviation_check, "check_hand", lambda *args, **kwargs: [])
+    monkeypatch.setattr("src.gtow.solution_url.build_last_hero_hand_url", lambda *_: None)
+    batch = flow.process_batch(block)
+    entry, = batch["hands"]
+    assert entry["hand_row"]["pot_type"] == "limp"
+    assert "multiway_projection" not in entry
+    assert json.loads(entry["hand_row"]["parsed_json"])["preflop_actions"] == "F-F-C-F-F-C-F-X"
+    postflop = [d for d in entry["dec_rows"] if d["street"] != "preflop"]
+    assert postflop and all(d["limp_origin"] and d["pot_type"] == "limp" for d in postflop)
+    assert all("multiway_unresolved" in d["approx_flags"] for d in postflop)
+    html = render_session_page(batch)[0]
+    assert "limp" in html and "翻後簡化" not in html
 
 
 @pytest.mark.integration
 def test_live_hand_9_bb_q9o_is_iso_pot():
-    """SB completes, BB raises to 4bb, SB calls: Hand 9 is an ISO pot."""
-    raw = "Eff 100bb Sb call hero bb Qh9c r4 sb call\n7d3s4h b5 fold"
-    hand = parsed_hand(
-        100, "BB", "Qh9c", "F-F-F-F-F-F-C-R4-C",
-        _street("7d3s4h", ("SB", "R5"), ("BB", "F")),
-    )
-    spots = list(walk_spots_from_parsed(hand))
-    flop = next(spot for spot in spots if spot["street"] == "flop")
-    assert flop["pot_type"] == "iso"
-    assert flop["leaf"] == "flop:iso:BBvSB:IP:vs_bet"
-    assert flop["limp_origin"]
-
-    hand_row, decisions = ledger_rows(hand, raw=raw)
-    assert hand_row["pot_type"] == "iso"
-    assert next(d for d in decisions if d["street"] == "flop")["pot_type"] == "iso"
-    result = {"totals": {"hands": 1, "decisions": len(decisions)},
-              "queue": [], "hands": [{"idx": 9, "ok": True,
-                                      "hand_row": hand_row, "decisions": []}]}
-    html, _prev, _next = render_session_page(result, 0)
-    assert "Hand 9</b> · BB Q9o · 100bb · ISO pot" in html
+    hand = parse_block("Eff 100bb Sb call hero bb Qh9c r4 sb call\n7d3s4h b5 fold")
+    row, decisions = ledger_rows(hand)
+    flop = next(d for d in decisions if d["street"] == "flop")
+    assert row["pot_type"] == flop["pot_type"] == "iso"
+    assert flop["spot_leaf"] == "flop:iso:BBvSB:IP:vs_bet" and flop["limp_origin"]
+    result = {"totals": {"hands": 1, "decisions": len(decisions)}, "queue": [],
+              "hands": [{"idx": 9, "ok": True, "hand_row": row, "decisions": []}]}
+    html = render_session_page(result)[0]
+    assert "BB Q9o" in html and "ISO pot" in html
 
 
 def test_absent_preflop_raiser_is_a_ghost():
@@ -152,11 +130,7 @@ def test_live_multiway_postflop_projects_to_deterministic_hu_pair():
 
 
 def test_live_multiway_hero_fold_facing_bet_projects_to_aggressor():
-    """Hand 18: after a three-way flop checks around, SB checks the turn,
-    BB bets and hero BTN folds.  The exact node is multiway, but hero's
-    decision is attributable to BB's bet and can be honestly recast as
-    BB-vs-BTN while preserving the real three-way pot for sizing.
-    """
+    """Hand 18. Only BB bet into BTN, but SB still contributed to the real pot."""
     hand = parsed_hand(
         40, "BTN", "Ah2c", "F-F-F-F-F-R2-C-C",
         _street("9s6s7h", ("SB", "X"), ("BB", "X"), ("BTN", "X")),
@@ -165,20 +139,16 @@ def test_live_multiway_hero_fold_facing_bet_projects_to_aggressor():
 
     projected, meta, reason = project_multiway_postflop(hand)
 
-    assert projected is not None
     assert reason is None
     assert projected["preflop_actions"] == "F-F-F-F-F-R2-F-C"
     assert projected["preflop_actions_for_pot"] == "F-F-F-F-F-R2-C-C"
     assert meta["positions"] == ["BTN", "BB"]
     assert "多人底池" in meta["note"]
-    assert projected["streets"] == [
-            _street("9s6s7h", ("BB", "X"), ("BTN", "X")),
-            {"card": "3h", "actions": [
-                {"position": "BB", "action": "R4", "size": 4,
-                 "pot_fraction": 4 / 7},
-                {"position": "BTN", "action": "F"},
-            ]},
-        ]
+    flop, turn = projected["streets"]
+    assert flop == _street("9s6s7h", ("BB", "X"), ("BTN", "X"))
+    expected = _street("3h", ("BB", "R4"), ("BTN", "F"))
+    expected["actions"][0]["pot_fraction"] = 4 / 7
+    assert turn == expected
 
 
 def _bb_raise():
