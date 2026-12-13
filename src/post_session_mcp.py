@@ -6,6 +6,7 @@ import re
 import logging
 import base64
 import json
+from functools import partial
 from typing import Annotated, Any, Callable, Literal
 from urllib.parse import urlsplit
 
@@ -20,7 +21,8 @@ from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
 from src.solver.tree_policy import supports_single_size
-from src.post_session.live_gtow import LiveGTOW, SpotQuery
+from src.post_session.aggregate_report import FlopFilters, Group
+from src.post_session.live_gtow import LiveGTOW, ReportSpot, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.node_navigation import advance_node, normalize_preflop_prefix
 from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
@@ -147,6 +149,13 @@ def _coaching_guide() -> dict[str, Any]:
             {"name": "match_solver", "rule": "Normalize legal actions to available solver branches without changing a non-all-in into all-in. Record every depth, stack and size proxy; exclude dependent proxy EV loss from exact statistics."},
         ],
         "workflows": {
+            "board_comparison": [
+                {"tool": "query_aggregate_report",
+                 "input": "Keep the normalized tree and preflop line. For all flops omit board and use e.g. flop_actions=X. For turns fix board=Jd7h4d and flop_actions=X-R1.8-C. Clear later actions. Pass cards to compare specific flops or turn cards.",
+                 "read": "Use group=HIGH_CARD or PAIRING for texture comparisons, filters.flop_paired=['paired'] for paired flops only. Cite position, solved_action_count per action and depth approximation. Use filtered_action_totals for filters. Group ratio is a fraction within the subset when present. Rows are range strategies, never hero EV loss. Respect missing_cards and next_offset."},
+                {"tool": "query_spot_solution", "when": "Checking a particular hand on one board.",
+                 "input": "Use the original exact suits and normalized actions for that board."},
+            ],
             "natural_language_debug": [
                 {"tool": "parse_hand_text", "input": "Pass one completed free-form hand narrative verbatim.",
                  "read": "Confirm hero cards, effective stack, seat order, each preflop/street action, parse_trace, validation, and assumptions before a solver claim."},
@@ -309,6 +318,30 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         """List available actions at a poker solver node. For ICM, call resolve_icm_spot first and copy its selected gametype, depth, stacks and icm_requested_percent. For chip-EV BTN 20bb first-in, set effective_bb=20 and first_in_position=BTN. This lists actions, not hand ranges; use query_spot_solution for ranges."""
         result = await anyio.to_thread.run_sync(source.next_actions, owner(), spot)
         _log_tool_result("query_next_actions", spot, result)
+        return result
+
+    @server.tool(annotations=read_only, structured_output=True)
+    async def query_aggregate_report(
+        spot: ReportSpot,
+        group: Group | None = None,
+        filters: FlopFilters | None = None,
+        group_values: Annotated[list[str], Field(min_length=1, max_length=13)] | None = None,
+        cards: Annotated[list[str], Field(min_length=1, max_length=50)] | None = None,
+        sort_action: Annotated[str, Field(min_length=1, max_length=32)] | None = None,
+        descending: bool = True,
+        offset: Annotated[int, Field(ge=0)] = 0,
+        limit: Annotated[int, Field(ge=1, le=50)] = 50,
+    ) -> dict[str, Any]:
+        """Compare range strategies across flops or turns after a normalized preflop line. For flops omit spot.board, set flop_actions to the prefix (e.g. X), optional cards=["Jd7h4d","AsKsQs"] match suit-equivalent representatives. For turns set spot.board="Jd7h4d", flop_actions="X-R1.8-C", optional turn_actions prefix and cards=["2c","Ah"]. Omit cards for all.
+        Flop group: HIGH_CARD, SUITS, PAIRING or CONNECTEDNESS. Optional filters (e.g. {"flop_paired":["paired"],"flop_high_card":["A","K"]}) apply before grouping.
+        Turn group: SUITS (clubs/diamonds/hearts/spades), PAIRING or CARD_RANKS. With group use group_values instead of cards to display named groups.
+        action_totals and player_totals cover all boards. Use filtered_* for the filtered subset. Display selections never change totals. Frequencies and eq are fractions. Sort by sort_action (e.g. X) before paging via next_offset. Missing sizes are last. Never infer individual hand EV loss."""
+        result = await anyio.to_thread.run_sync(
+            partial(source.aggregate_report, owner(), spot, cards=cards, group=group,
+                    filters=filters, group_values=group_values, sort_action=sort_action,
+                    descending=descending, offset=offset, limit=limit),
+        )
+        _log_tool_result("query_aggregate_report", spot, result)
         return result
 
     @server.tool(annotations=read_only, structured_output=True)

@@ -26,6 +26,47 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 
 接續查詢時原樣傳回 `solver_coverage[].solver_spot`、`followup_spot` 或上一步的 `spot`。不等籌碼解必須保留同組 `solver_depth` 和依座位排列的 `stacks`。切換模式時請重跑原手牌或從翻前逐步重建節點，因為同一位置的開池尺寸就可能不同。收到 `unsupported_solution` 或 `no_solution` 時說明限制。若 `reason` 為 `ZERO_RANGE`，該行動線在這套解中不可達。
 
+## 跨牌面研究
+
+教練與 MCP agent 都可呼叫 `query_aggregate_report`。沿用同一棵解樹、籌碼和 solver 行動代碼。研究翻牌時省略 `board`，保留翻牌決策前的行動。以下範例比較 CO 開池、BB 跟注並過牌後，K 高、彩虹、成對且不連接的翻牌。移除 `filters` 可比較所有最高牌，移除 `group` 可查看逐個牌面。
+
+```json
+{
+  "spot": {"effective_bb": 20, "preflop_actions": "F-F-F-F-R2-F-F-C", "flop_actions": "X"},
+  "filters": {
+    "flop_high_card": ["K"], "flop_suits": ["rainbow"],
+    "flop_paired": ["paired"], "flop_connectedness": ["disconnected"]
+  },
+  "group": "HIGH_CARD"
+}
+```
+
+研究轉牌時固定三張翻牌和完整翻牌行動。以下按轉牌點數比較 BB 策略。要看 BB 過牌後的節點，在 `spot` 加上 `"turn_actions": "X"`。
+
+```json
+{
+  "spot": {
+    "effective_bb": 20, "preflop_actions": "F-F-F-F-R2-F-F-C",
+    "board": "Jd7h4d", "flop_actions": "X-R1.8-C"
+  },
+  "group": "CARD_RANKS"
+}
+```
+
+| 街 | group | 可選群組名稱 |
+| --- | --- | --- |
+| 翻牌 | HIGH_CARD | 2 至 A，十用 T |
+| 翻牌 | SUITS | rainbow、flush_draw、monotone |
+| 翻牌 | PAIRING | tripled、paired、not_paired |
+| 翻牌 | CONNECTEDNESS | disconnected、oesd_possible、connected |
+| 轉牌 | CARD_RANKS | 2 至 A，十用 T |
+| 轉牌 | SUITS | clubs、diamonds、hearts、spades |
+| 轉牌 | PAIRING | 依報表回傳，例如 paired、not_paired |
+
+翻牌 `filters` 在分組前生效，同欄多選取聯集，跨欄取交集。篩選後讀 `filtered_action_totals`、`filtered_player_totals` 和 `filtered_ratio`。原始 `action_totals` 和 `player_totals` 涵蓋整份報表。引用各行動的 `solved_action_count`、行動位置與深度近似。群組列的 `ratio` 是該群組在篩選範圍內的占比，空值代表未提供。頻率和權益 `eq` 以小數表示，`eqr` 是權益實現率。整體範圍資料無法判定個別手牌的 EV 損失。
+
+`group_values` 只挑選顯示的群組，例如 `["A","K"]`。無分組時可用 `cards` 比較翻牌 `["Jd7h4d","AsKsQs"]` 或轉牌 `["2c","Ah"]`。翻牌依花色等價配對，`requested` 保留輸入，`board` 顯示代表牌面。核對單手請用原始花色查 `query_spot_solution`。查看 `missing_cards` 或 `missing_groups` 確認缺漏。可用 `sort_action` 指定動作代碼、`descending` 指定方向，預設每頁最多 50 列。下頁保留條件，將 `next_offset` 傳入 `offset`。選列、排序和分頁都不改變總計。
+
 ## 部署
 
 1. 在 BotFather 註冊 OAuth broker 的 Telegram 登入 callback。broker 須驗證 Telegram OIDC 身分，將固定數字 ID **以字串**寫入指定 claim。僅允許一位使用者，不能採用 username 或可編輯欄位。先[同步該帳號的 GTOW session](GTOW_TOKEN_SYNC_DEPLOY.md)。

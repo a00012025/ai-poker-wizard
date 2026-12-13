@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("mcp")
 
-from src.post_session.live_gtow import LiveGTOW, SpotQuery
+from src.post_session.live_gtow import LiveGTOW, ReportSpot, SpotQuery
 
 
 @pytest.mark.integration
@@ -293,3 +293,86 @@ def test_single_size_zero_range_never_exposes_strategy_for_unreachable_node():
     result = source.strategy("42", spot)
     assert result["status"] == "no_solution" and result["reason"] == "ZERO_RANGE"
     assert "range" not in result and "actions" not in result
+
+
+@pytest.mark.integration
+def test_flop_report_matches_suit_equivalent_flops_and_reports_missing():
+    fetch = Mock(return_value={
+        "status": "done", "game_point": {"game": {"active_position": "CO"}},
+        "action_totals": [{"action_code": "X", "frequency": .4, "solved_action_count": 2}],
+        "player_totals": [],
+        "solutions": [
+            {"name": board, "action_solutions": [{"action_code": "X", "frequency": freq}],
+             "player_solutions": []}
+            for board, freq in [("Jh7d4h", .3), ("Jh7h4d", .5)]
+        ],
+    })
+    spot = ReportSpot(effective_bb=20, preflop_actions="F-F-F-F-R2-F-F-C", flop_actions="X")
+    result = LiveGTOW(fetch).aggregate_report("42", spot, cards=["Jd7h4d", "AsKsQs"])
+    assert result["street"] == "flop" and result["missing_cards"] == ["AsKsQs"]
+    assert [row["board"] for row in result["rows"]] == ["Jh7d4h"]
+    assert result["rows"][0]["requested"] == "Jd7h4d"
+    assert "board" not in fetch.call_args.args[2]
+    assert fetch.call_args.args[2]["flop_actions"] == "X"
+
+
+@pytest.mark.parametrize("kwargs", [
+    {}, {"board": "Jd7h4dAh"}, {"board": "Jd7h4d"}, {"turn_actions": "X"},
+    {"river_actions": "X"}, {"board": "Jd7h7h", "flop_actions": "X-X"},
+])
+def test_report_rejects_wrong_street(kwargs):
+    with pytest.raises(ValueError):
+        ReportSpot(**({"preflop_actions": "F-F-F-F-R2-F-F-C"} | kwargs if kwargs else {}))
+    with pytest.raises(ValueError):
+        SpotQuery(flop_actions="X")
+
+
+@pytest.mark.parametrize("board,group,label,ratio", [
+    ("", "HIGH_CARD", "A", .22), ("", "SUITS", "rainbow", .4),
+    ("", "PAIRING", "paired", .17), ("", "CONNECTEDNESS", "oesd_possible", .35),
+    ("Jd7h4d", "SUITS", "diamonds", None), ("Jd7h4d", "PAIRING", "paired", None),
+    ("Jd7h4d", "CARD_RANKS", "J", None),
+])
+def test_native_report_groups_are_not_individual_boards(board, group, label, ratio):
+    spot = ReportSpot(preflop_actions="F-F-F-F-R2-F-F-C", effective_bb=20, board=board,
+                      flop_actions="X-R1.8-C" if board else "X")
+    fetch = Mock(return_value={
+        "status": "done", "game_point": {"game": {"active_position": "BB" if board else "CO"}},
+        "action_totals": [{"action_code": "X", "frequency": .4, "solved_action_count": 49}],
+        "player_totals": [],
+        "solutions": [
+            {"name": name, "ratio": ratio, "player_solutions": [],
+             "action_solutions": [{"action_code": "X", "frequency": freq}]}
+            for name, freq in [(label, .25), ("other", .6)]
+        ],
+    })
+    result = LiveGTOW(fetch).aggregate_report("42", spot, group=group, group_values=[label])
+    assert fetch.call_args.args[2]["group"] == group
+    assert result["group"] == group and result["group_count"] == 2
+    assert result["rows"] == [{"name": label, "ratio": ratio, "players": [], "frequencies": {"X": .25}}]
+    assert result["action_totals"][0]["frequency"] == .4
+    assert result.get("board_count") is None
+
+
+@pytest.mark.parametrize("board,options", [
+    ("", {"group": "CARD_RANKS"}), ("Jd7h4d", {"group": "HIGH_CARD"}),
+    ("", {"group_values": ["paired"]}), ("", {"group": "PAIRING", "cards": ["AsKsQs"]}),
+    ("Jd7h4d", {"cards": ["Jd"]}),
+])
+def test_incompatible_report_requests_never_reach_solver(board, options):
+    spot = ReportSpot(preflop_actions="F-F-F-F-R2-F-F-C", board=board, flop_actions="X-X" if board else "X")
+    result = LiveGTOW(lambda *_: pytest.fail("provider called")).aggregate_report("42", spot, **options)
+    assert result["status"].startswith("invalid_")
+
+
+def test_no_unfiltered_substitute_when_report_has_no_filtered_totals():
+    from src.post_session.aggregate_report import FlopFilters
+
+    data = {"status": "done", "solutions": [{"name": "Kh2d2c"}], "action_totals": []}
+    source = LiveGTOW(lambda *_: data)
+    filters = FlopFilters(flop_high_card=["K"])
+    spot = ReportSpot(preflop_actions="F-F-F-F-R2-F-F-C", flop_actions="X")
+    result = source.aggregate_report("42", spot, filters=filters)
+    assert result["status"] == "filters_unavailable" and "rows" not in result
+    with pytest.raises(ValueError):
+        FlopFilters(flop_pairing=["paired"])
