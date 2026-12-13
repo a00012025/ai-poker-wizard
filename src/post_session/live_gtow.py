@@ -291,7 +291,7 @@ class LiveGTOW:
                 "resolved_depth_bb": resolved_depth_bb,
                 "depth_approximation": abs(resolved_depth_bb - spot.effective_bb) > 1e-8}
 
-    def aggregate_report(self, owner: str, spot: ReportSpot, *,
+    def aggregate_report(self, owner: str, spot: ReportSpot, *, hand: str | None = None,
                          group: Group | None = None, filters: FlopFilters | None = None,
                          cards: list[str] | None = None, group_values: list[str] | None = None,
                          sort_action: str | None = None, descending: bool = True,
@@ -304,16 +304,22 @@ class LiveGTOW:
         applied = filters.model_dump(exclude_none=True) if filters else {}
         if spot.board and applied:
             return {"status": "invalid_filters"}
-        if not valid_selection(spot.board, cards):
+        if hand is not None:
+            if (not spot.board or not re.fullmatch(r"(?:[2-9TJQKA][cdhs]){2}", hand)
+                    or hand[:2] == hand[2:] or hand[:2] in spot.board or hand[2:] in spot.board):
+                return {"status": "invalid_hand"}
+        if not valid_selection(spot.board + (hand or ""), cards):
             return {"status": "invalid_cards"}
         params = applied | ({"group": group} if group else {})
+        if hand:
+            params["hand"] = hand
         result = self._query(owner, spot, "aggregated-report", params)
         if result["status"] != "ok":
             return result
         data = result.pop("data")
         try:
             return result | report_view(data, spot.board, group, group_values or cards,
-                                        applied, sort_action, descending, offset, limit)
+                                        applied, hand, sort_action, descending, offset, limit)
         except (KeyError, TypeError, AttributeError):
             return result | {"status": "invalid_report"}
 

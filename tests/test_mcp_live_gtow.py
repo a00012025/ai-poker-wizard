@@ -358,6 +358,8 @@ def test_native_report_groups_are_not_individual_boards(board, group, label, rat
     ("", {"group": "CARD_RANKS"}), ("Jd7h4d", {"group": "HIGH_CARD"}),
     ("", {"group_values": ["paired"]}), ("", {"group": "PAIRING", "cards": ["AsKsQs"]}),
     ("Jd7h4d", {"cards": ["Jd"]}),
+    ("", {"hand": "KsQh"}), ("Jd7h4d", {"hand": "KsKs"}),
+    ("Jd7h4d", {"hand": "JdQh"}), ("Jd7h4d", {"hand": "KsQh", "cards": ["Qh"]}),
 ])
 def test_incompatible_report_requests_never_reach_solver(board, options):
     spot = ReportSpot(preflop_actions="F-F-F-F-R2-F-F-C", board=board, flop_actions="X-X" if board else "X")
@@ -376,3 +378,15 @@ def test_no_unfiltered_substitute_when_report_has_no_filtered_totals():
     assert result["status"] == "filters_unavailable" and "rows" not in result
     with pytest.raises(ValueError):
         FlopFilters(flop_pairing=["paired"])
+
+
+@pytest.mark.parametrize("size", [25, 49, 85, 184])
+def test_flop_subset_and_rank_filters_are_forwarded_together(size):
+    from src.post_session.aggregate_report import FlopFilters
+
+    filters = FlopFilters(flop_mid_card=["7"], flop_low_card=["4"], flop_subset=size)
+    fetch = Mock(return_value=None)
+    spot = ReportSpot(preflop_actions="F-F-F-F-R2-F-F-C", flop_actions="X")
+    LiveGTOW(fetch).aggregate_report("42", spot, filters=filters)
+    params = fetch.call_args.args[2]
+    assert (params["flop_mid_card"], params["flop_low_card"], params["flop_subset"]) == (["7"], ["4"], size)

@@ -202,3 +202,25 @@ def test_flop_filters_apply_before_grouping_and_preserve_both_totals(server):
     assert result["filtered_ratio"] == .008687782805429865
     assert result["action_totals"][0]["solved_action_count"] == 1755
     assert result["rows"][0]["ratio"] == 1
+
+
+def test_turn_hand_report_scopes_frequencies_and_player_stats_to_actor(server):
+    rpc, fetch = server
+    actor = {"position": "CO", "eq": .346369, "ev": 2.77139, "eqr": .776718}
+    fetch.return_value = {
+        "status": "done", "game_point": {"game": {"active_position": "CO"}},
+        "action_totals": [{"action_code": "X", "frequency": .6, "solved_action_count": 47}],
+        "player_totals": [actor, {"position": "BB", "eq": 0, "ev": 0, "eqr": 0}],
+        "solutions": [{"name": "2c", "action_solutions": [{"action_code": "X", "frequency": .993}],
+                       "player_solutions": [actor]}],
+    }
+    arguments = {"spot": {"effective_bb": 20, "preflop_actions": "F-F-F-F-R2-F-F-C",
+                          "board": "Jd7h4d", "flop_actions": "X-R1.8-C", "turn_actions": "X"},
+                 "hand": "KsQh"}
+    result = rpc("tools/call", name="query_aggregate_report", arguments=arguments)["structuredContent"]
+    assert fetch.call_args.args[2]["hand"] == result["hand"] == "KsQh"
+    assert result["position"] == "CO" and result["player_totals"] == [actor]
+    assert result["rows"][0]["frequencies"]["X"] == .993
+    fetch.return_value["action_totals"][0]["solved_action_count"] = 49
+    result = rpc("tools/call", name="query_aggregate_report", arguments=arguments)["structuredContent"]
+    assert result["status"] == "hand_unavailable" and "rows" not in result

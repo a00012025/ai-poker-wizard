@@ -41,7 +41,7 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 }
 ```
 
-研究轉牌時固定三張翻牌和完整翻牌行動。以下按轉牌點數比較 BB 策略。要看 BB 過牌後的節點，在 `spot` 加上 `"turn_actions": "X"`。
+研究轉牌時固定三張翻牌和完整翻牌行動。以下按轉牌點數比較 BB 策略。要看 BB 過牌後的節點，在 `spot` 加上 `"turn_actions": "X"`。此時可在頂層加上 `"hand": "KsQh"` 查 CO 這組底牌的 47 張合法轉牌，亦可分組。請核對回傳的 `position`。省略 `hand` 則查整體範圍，最多 49 張。翻牌報表只支援整體範圍。
 
 ```json
 {
@@ -55,7 +55,7 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 
 | 街 | group | 可選群組名稱 |
 | --- | --- | --- |
-| 翻牌 | HIGH_CARD | 2 至 A，十用 T |
+| 翻牌 | HIGH_CARD、MID_CARD、LOW_CARD | 2 至 A，十用 T |
 | 翻牌 | SUITS | rainbow、flush_draw、monotone |
 | 翻牌 | PAIRING | tripled、paired、not_paired |
 | 翻牌 | CONNECTEDNESS | disconnected、oesd_possible、connected |
@@ -63,7 +63,7 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 | 轉牌 | SUITS | clubs、diamonds、hearts、spades |
 | 轉牌 | PAIRING | 依報表回傳，例如 paired、not_paired |
 
-翻牌 `filters` 在分組前生效，同欄多選取聯集，跨欄取交集。篩選後讀 `filtered_action_totals`、`filtered_player_totals` 和 `filtered_ratio`。原始 `action_totals` 和 `player_totals` 涵蓋整份報表。引用各行動的 `solved_action_count`、行動位置與深度近似。群組列的 `ratio` 是該群組在篩選範圍內的占比，空值代表未提供。頻率和權益 `eq` 以小數表示，`eqr` 是權益實現率。整體範圍資料無法判定個別手牌的 EV 損失。
+翻牌 `filters` 省略欄位代表 Any。最高、中間和最低牌依序用 `flop_high_card`、`flop_mid_card`、`flop_low_card`。另可用 `flop_subset` 指定 25、49、85 或 184 的預選牌面集。篩選在分組前生效，同欄多選取聯集，跨欄取交集。篩選後讀 `filtered_action_totals`、`filtered_player_totals` 和 `filtered_ratio`。原始 `action_totals` 和 `player_totals` 涵蓋整份報表。引用各行動的 `solved_action_count`、行動位置與深度近似。群組列的 `ratio` 是該群組在篩選範圍內的占比，空值代表未提供。頻率和權益 `eq` 以小數表示，`eqr` 是權益實現率。整體範圍資料無法判定個別手牌的 EV 損失。
 
 `group_values` 只挑選顯示的群組，例如 `["A","K"]`。無分組時可用 `cards` 比較翻牌 `["Jd7h4d","AsKsQs"]` 或轉牌 `["2c","Ah"]`。翻牌依花色等價配對，`requested` 保留輸入，`board` 顯示代表牌面。核對單手請用原始花色查 `query_spot_solution`。查看 `missing_cards` 或 `missing_groups` 確認缺漏。可用 `sort_action` 指定動作代碼、`descending` 指定方向，預設每頁最多 50 列。下頁保留條件，將 `next_offset` 傳入 `offset`。選列、排序和分頁都不改變總計。
 

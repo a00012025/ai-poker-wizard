@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Group = Literal["HIGH_CARD", "SUITS", "PAIRING", "CONNECTEDNESS", "CARD_RANKS"]
+Group = Literal["HIGH_CARD", "MID_CARD", "LOW_CARD", "SUITS", "PAIRING", "CONNECTEDNESS", "CARD_RANKS"]
 Rank = Annotated[str, Field(pattern=r"^[2-9TJQKA]$")]
 
 
@@ -15,6 +15,9 @@ class FlopFilters(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     flop_high_card: list[Rank] | None = Field(None, min_length=1, max_length=13)
+    flop_mid_card: list[Rank] | None = Field(None, min_length=1, max_length=13)
+    flop_low_card: list[Rank] | None = Field(None, min_length=1, max_length=13)
+    flop_subset: Literal[25, 49, 85, 184] | None = None
     flop_suits: list[Literal["rainbow", "flush_draw", "monotone"]] | None = Field(
         None, min_length=1, max_length=3
     )
@@ -44,8 +47,13 @@ def valid_selection(board: str, cards: list[str] | None) -> bool:
     return True
 
 
-def _players(players: list) -> list:
-    return [{key: player[key] for key in ("position", "ev", "eq", "eqr")} for player in players]
+def _players(players: list, actor: str | None = None) -> list:
+    # Combo reports can carry zero-filled or null placeholders for opponents.
+    return [
+        {key: player[key] for key in ("position", "ev", "eq", "eqr")}
+        for player in players
+        if actor is None or player["position"] == actor
+    ]
 
 
 def _totals(actions: list) -> list:
@@ -61,6 +69,7 @@ def report_view(
     group: Group | None,
     selection: list[str] | None,
     filters: dict,
+    hand: str | None,
     sort_action: str | None,
     descending: bool,
     offset: int,
@@ -77,6 +86,18 @@ def report_view(
         return {"status": "filters_unavailable"}
     if sort_action and not any(a["action_code"] == sort_action for a in totals):
         return {"status": "invalid_action", "available_actions": [a["action_code"] for a in totals]}
+
+    position = data["game_point"]["game"]["active_position"]
+    actor = position if hand else None
+    if hand:
+        # A range response has 49 turns. Two known hole cards leave at most 47.
+        if (
+            not actor
+            or not totals
+            or any(a["solved_action_count"] > 47 for a in totals)
+            or (not group and any(row["name"] in (hand[:2], hand[2:]) for row in solutions))
+        ):
+            return {"status": "hand_unavailable"}
 
     missing = []
     selected = []
@@ -102,7 +123,7 @@ def report_view(
             if requested:
                 identity["requested"] = requested
         rows.append(
-            {**identity, "frequencies": frequencies, "players": _players(row["player_solutions"])}
+            {**identity, "frequencies": frequencies, "players": _players(row["player_solutions"], actor)}
         )
     if sort_action:
         # A sizing can be absent on some boards. Missing is never zero frequency.
@@ -126,12 +147,13 @@ def report_view(
     return {
         "status": "ok",
         "street": "turn" if board else "flop",
-        "position": data["game_point"]["game"]["active_position"],
+        "position": position,
+        "hand": hand,
         **scope,
         "solved_board_count": data.get("solved_board_count"),
         "total_board_count": data.get("total_board_count"),
         "action_totals": totals,
-        "player_totals": _players(data["player_totals"]),
+        "player_totals": _players(data["player_totals"], actor),
         "matched_count": len(rows),
         "rows": rows[offset:end],
         "next_offset": end if end < len(rows) else None,
