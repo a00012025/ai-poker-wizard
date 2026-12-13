@@ -7,7 +7,7 @@ import pytest
 
 from src.ledger.spot_naming import compact_spot_name
 from src.live import flow as live_flow
-from src.live.flow import select_queue_items, spot_label_zh
+from src.live.flow import select_queue_items
 from src.live.report import render_session_page, severity
 from src.training.queue_feed import (
     _LIVE_EVIDENCE_SQL,
@@ -31,21 +31,28 @@ def test_live_queue_selection_and_report(monkeypatch):
             "spot_leaf": "turn:SRP:BBvEP:OOP:[x-x]:first_to_act"}
     rows = [
         dict(base, gtow_hand_id="live:d:1", ev_loss_bb=0.14),
-        dict(base, gtow_hand_id="live:d:2", ev_loss_bb=0.30),        # same leaf -> merged
+        dict(base, gtow_hand_id="live:d:2", ev_loss_bb=0.20),        # first valid link
+        dict(base, gtow_hand_id="live:d:8", ev_loss_bb=0.10),        # preserve the existing link
         dict(base, gtow_hand_id="live:d:3", ev_loss_bb=0.05),        # below threshold
         dict(base, gtow_hand_id="live:d:4", ev_loss_bb=0.50, limp_origin=True),  # limp -> out
         dict(base, gtow_hand_id="live:d:5", ev_loss_bb=None, excluded=True),     # ungraded -> out
         dict(base, gtow_hand_id="live:d:6", ev_loss_bb=0.60, confidence=0.7),    # low confidence -> out
         dict(base, gtow_hand_id="live:d:7", ev_loss_bb=0.60, gametype="MTTGeneral_8m"),
     ]
-    monkeypatch.setattr("src.training.custom_url.build_custom_spot_url",
-                        lambda *_: "https://trainer?fh_start_spot=custom_spot&fh_hero=BB")
-    items = select_queue_items([dict(row, _hand={"hero_position": "BB"}) for row in rows])
+
+    def custom(hand, *_):
+        if hand["id"] == "live:d:1":
+            raise ValueError("first hand is off tree")
+        return f"https://trainer?fh_start_spot=custom_spot&fh_hero=BB&source={hand['id']}"
+
+    monkeypatch.setattr("src.training.custom_url.build_custom_spot_url", custom)
+    items = select_queue_items([dict(row, _hand={"hero_position": "BB", "id": row["gtow_hand_id"]})
+                                for row in rows])
     assert len(items) == 1
     assert items[0]["spot_leaf"] == base["spot_leaf"]
-    assert len(items[0]["source_hands"]) == 2
+    assert {d["hand_id"] for d in items[0]["source_hands"]} == {"live:d:1", "live:d:2", "live:d:8"}
     assert round(items[0]["total_ev_loss_bb"], 2) == 0.44
-    assert items[0]["drill_url"] and "fh_hero=BB" in items[0]["drill_url"]
+    assert items[0]["drill_url"] == "https://trainer?fh_start_spot=custom_spot&fh_hero=BB&source=live:d:2"
     assert items[0]["label"]
     assert "翻牌 x-x" in items[0]["label"]
     result = _mk_result(2)
@@ -94,62 +101,23 @@ def test_live_queue_uses_only_post_clear_evidence(loss, expected):
     assert conn.execute.await_count == tally["inserted"]
 
 
-def test_live_queue_labels_include_prior_street_actions():
-    """Queue labels should tell the player which action line to drill:
-    turn spots show the flop line; river spots show flop + turn."""
-    turn = {
-        "spot_category": "turn", "street": "turn",
-        "spot_leaf": "turn:SRP:BBvLP:OOP:[x-b-c]:vs_bet",
-        "hero_cat": "BB", "villain_cat": "LP", "ip_oop": "OOP",
-        "position": "BB", "flop_seq": "x-b-c", "turn_seq": None,
-    }
-    assert spot_label_zh(turn) == "SRP｜BB OOP｜轉牌 vs Bet｜翻牌 x-b-c"
-
-    river = {
-        "spot_category": "river", "street": "river",
-        "spot_leaf": "river:SRP:LPvEP:IP:[x-x|x-b-c]:vs_check",
-        "hero_cat": "LP", "villain_cat": "EP", "ip_oop": "IP",
-        "position": "BTN", "flop_seq": None, "turn_seq": None,
-    }
-    assert spot_label_zh(river) == "SRP｜LP IP｜河牌 vs X｜翻牌 x-x／轉牌 x-b-c"
-
-
-def test_compact_drill_names_cover_postflop_and_preflop_special_cases():
-    """One compact grammar names queue rows, detail titles, and GTOW Drills."""
-    cases = [
-        ({"spot_category": "flop",
-          "spot_leaf": "flop:3bet:LPvSB:IP:vs_raise"},
-         "3bet｜LP IP｜翻牌 vs XR"),
-        ({"spot_category": "turn",
-          "spot_leaf": "turn:SRP:BBvLP:OOP:[x-b-r-c]:first_to_act"},
-         "SRP｜BB OOP｜轉牌 首動｜翻牌 x-b-r-c"),
-        ({"spot_category": "river",
-          "spot_leaf": "river:4bet:EPvBB:IP:[x-x|x-b-c]:vs_check"},
-         "4bet｜EP IP｜河牌 vs X｜翻牌 x-x／轉牌 x-b-c"),
-        ({"spot_category": "RFI", "spot_leaf": "HJ_RFI"}, "HJ RFI"),
-        ({"spot_category": "vsOpen", "spot_leaf": "SB_vsOpen_LP"},
-         "SB vs LP Open"),
-        ({"spot_category": "vsRaiseCall",
-          "spot_leaf": "BB_vsRaiseCall_OOP"},
-         "BB OOP vs Open+Call"),
-        ({"spot_category": "vsSqueeze",
-          "spot_leaf": "LP_vsSqueeze_vSB_OOP"},
-         "LP OOP vs SB Squeeze"),
-        ({"spot_category": "vs3bet",
-          "spot_leaf": "LP_vs3bet_vLP_OOP"},
-         "LP OOP vs LP 3bet"),
-        ({"spot_category": "vsSqueeze",
-          "spot_leaf": "LPflat_vsSqueeze_vSB_IP"},
-         "LP IP flat vs SB Squeeze"),
-        ({"spot_category": "vs4bet",
-          "spot_leaf": "EP_vs4bet_vBB_OOP"},
-         "EP OOP vs BB 4bet"),
-        ({"spot_category": "vsCold4bet",
-          "spot_leaf": "EP_vsCold4bet_vBB_OOP"},
-         "EP OOP｜Cold vs BB 4bet"),
-    ]
-    for row, expected in cases:
-        assert compact_spot_name(row) == expected
+@pytest.mark.parametrize("category,leaf,expected", [
+    ("flop", "flop:3bet:LPvSB:IP:vs_raise", "3bet｜LP IP｜翻牌 vs XR"),
+    ("turn", "turn:SRP:BBvLP:OOP:[x-b-r-c]:first_to_act", "SRP｜BB OOP｜轉牌 首動｜翻牌 x-b-r-c"),
+    ("turn", "turn:SRP:BBvLP:OOP:[x-b-c]:vs_bet", "SRP｜BB OOP｜轉牌 vs Bet｜翻牌 x-b-c"),
+    ("river", "river:4bet:EPvBB:IP:[x-x|x-b-c]:vs_check", "4bet｜EP IP｜河牌 vs X｜翻牌 x-x／轉牌 x-b-c"),
+    ("river", "river:SRP:LPvEP:IP:[x-x|x-b-c]:vs_check", "SRP｜LP IP｜河牌 vs X｜翻牌 x-x／轉牌 x-b-c"),
+    ("RFI", "HJ_RFI", "HJ RFI"),
+    ("vsOpen", "SB_vsOpen_LP", "SB vs LP Open"),
+    ("vsRaiseCall", "BB_vsRaiseCall_OOP", "BB OOP vs Open+Call"),
+    ("vsSqueeze", "LP_vsSqueeze_vSB_OOP", "LP OOP vs SB Squeeze"),
+    ("vsSqueeze", "LPflat_vsSqueeze_vSB_IP", "LP IP flat vs SB Squeeze"),
+    ("vs3bet", "LP_vs3bet_vLP_OOP", "LP OOP vs LP 3bet"),
+    ("vs4bet", "EP_vs4bet_vBB_OOP", "EP OOP vs BB 4bet"),
+    ("vsCold4bet", "EP_vsCold4bet_vBB_OOP", "EP OOP｜Cold vs BB 4bet"),
+])
+def test_compact_drill_name(category, leaf, expected):
+    assert compact_spot_name({"spot_category": category, "spot_leaf": leaf}) == expected
 
 
 @pytest.mark.integration

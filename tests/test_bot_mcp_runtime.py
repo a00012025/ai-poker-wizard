@@ -1,73 +1,36 @@
-"""The combined container must supervise both long-running services."""
-
+"""Both processes must terminate when one service exits or fails to launch."""
 from unittest.mock import Mock
 
 import pytest
 
-
-pytestmark = pytest.mark.integration
-
-
-def test_mcp_failure_stops_bot_and_fails_container():
-    from scripts.run_bot_and_mcp import run
-
-    bot = Mock()
-    bot.poll.return_value = None
-    bot.wait.return_value = 0
-    mcp = Mock()
-    mcp.poll.return_value = 2
-    mcp.wait.return_value = 2
-    launch = Mock(side_effect=[bot, mcp])
-
-    status = run(
-        commands=(("bot",), ("mcp",)), launch=launch,
-        stop=lambda child: child.terminate(), delay=lambda _: None,
-    )
-
-    assert status != 0
-    bot.terminate.assert_called_once()
-    bot.wait.assert_called_once()
-    mcp.wait.assert_called_once()
+from scripts.run_bot_and_mcp import REQUIRED_MCP_ENV, run, service_commands
 
 
-def test_second_service_launch_failure_stops_first():
-    from scripts.run_bot_and_mcp import run
+@pytest.mark.integration
+@pytest.mark.parametrize("failure", ["launch", "exit"])
+def test_mcp_failure_reaps_children(failure):
+    bot = Mock(**{"poll.return_value": None})
+    mcp = Mock(**{"poll.return_value": 2})
+    second = OSError("MCP failed to launch") if failure == "launch" else mcp
+    launch = Mock(side_effect=[bot, second])
 
-    bot = Mock()
-    bot.poll.return_value = None
-    launch = Mock(side_effect=[bot, OSError("MCP failed to launch")])
+    def supervise():
+        return run((("bot",), ("mcp",)), launch=launch, stop=lambda child: child.terminate())
 
-    with pytest.raises(OSError, match="MCP failed to launch"):
-        run(commands=(("bot",), ("mcp",)), launch=launch,
-            stop=lambda child: child.terminate())
-
+    if failure == "launch":
+        with pytest.raises(OSError, match="MCP failed to launch"):
+            supervise()
+    else:
+        assert supervise() == 2
+        mcp.wait.assert_called_once()
     bot.terminate.assert_called_once()
     bot.wait.assert_called_once()
 
 
-def test_unconfigured_mcp_launches_bot_only():
-    from scripts.run_bot_and_mcp import service_commands
-
-    commands = service_commands({}, executable="python")
-
-    assert commands == (("python", "-m", "src.main"),)
-
-
-def test_partial_mcp_configuration_fails_loudly():
-    from scripts.run_bot_and_mcp import service_commands
-
+def test_mcp_only_launches_with_complete_configuration():
+    bot = ("python", "-m", "src.main")
+    assert service_commands({}, executable="python") == (bot,)
     with pytest.raises(ValueError, match="APW_OAUTH_JWKS_URL"):
-        service_commands({"APW_MCP_RESOURCE": "https://review.example.com/mcp"},
-                         executable="python")
-
-
-def test_complete_mcp_configuration_launches_both_services():
-    from scripts.run_bot_and_mcp import REQUIRED_MCP_ENV, service_commands
-
-    commands = service_commands({name: "configured" for name in REQUIRED_MCP_ENV},
-                                executable="python")
-
-    assert commands == (
-        ("python", "-m", "src.main"),
-        ("python", "-m", "src.post_session_mcp"),
-    )
+        service_commands({"APW_MCP_RESOURCE": "https://review.example.com/mcp"})
+    env = dict.fromkeys(REQUIRED_MCP_ENV, "configured")
+    assert service_commands(env, executable="python") == (bot, ("python", "-m", "src.post_session_mcp"))

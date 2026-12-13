@@ -179,98 +179,42 @@ def test_custom_spot_resolves_legacy_sized_bet_token():
     assert query["fh_trainer_mode"] == ["stop_end_of_street"]
 
 
-def test_multiway_projection_matches_every_raise_by_real_pot_percentage(monkeypatch):
-    """Both the opening bet and subsequent raise use real-pot percentages.
-
-    With a 7bb real pot: 4bb is 57%; after that bet, raising total-to 9bb is
-    a 5bb increment into the 15bb pot-after-call, i.e. 33%.
-    """
-
+@pytest.mark.parametrize("board,street,line,depth,pot,actions,prior,limit,targets,expected,final", [
+    # Both 4/7 for the bet and (9-4)/(7+4+4) for the raise use the real pot.
+    pytest.param("6c4c3d", "flop", "F-F-R2-F-F-F-F-C", 30.125, 7.,
+                 _street("6c4c3d", ("BB", "X"), ("LJ", "R", 4), ("BB", "R", 9), ("LJ", "C"))["actions"],
+                 {}, 4, [(4, 4/7, "R4"), (9, 5/15, "R9")], "X-R4-R9-C", 25., id="multiway"),
+    pytest.param("Ac3c8h5hTc", "river", "F-F-F-R2-F-F-F-C", 20.125, 15.875,
+                 _street("Tc", ("BB", "X"), ("HJ", "AI12.5", 12.5), ("BB", "F"))["actions"],
+                 {"flop": "X-R1.4-C", "turn": "X-R4.15-C"}, 2,
+                 [(12.5, None, "RAI")], "X-RAI", 28.375, id="live-24-shove"),
+    pytest.param("Kc7d2h", "flop", "F-F-F-F-F-R2-F-C", 30.125, 0.,
+                 [dict(position="BB", action="X"), dict(position="BTN", action="R", pot_fraction=.25),
+                  dict(position="BB", action="F")],
+                 {}, 3, [(0., .25, "R3.2")], "X-R3.2-F", 0., id="unknown-pot"),
+])
+def test_resolver_raise_targets(monkeypatch, board, street, line, depth, pot, actions, prior,
+                                limit, targets, expected, final):
     seen = []
 
-    def fake_resolve(**kwargs):
-        seen.append((kwargs["target_size"], kwargs["actual_pot"],
-                     kwargs["target_pct"]))
-        return f"R{kwargs['target_size']:g}"
+    def resolve(**params):
+        size, fraction, code = targets[len(seen)]
+        seen.append(params["target_size"])
+        assert params["target_size"] == size
+        if fraction is not None:
+            assert params["target_pct"] == pytest.approx(fraction)
+        if code == "RAI":
+            assert params["force_allin"]
+        if not pot:
+            assert params["target_pct_explicit"]
+        return code
 
-    monkeypatch.setattr(resolver, "_resolve_one_raise", fake_resolve)
-    line, final_pot = resolver._resolve_street_codes(
-        gametype="MTTGeneral", depth=30.125,
-        preflop_actions="F-F-R2-F-F-F-F-C",
-        board_so_far="6c4c3d", street_key="flop",
-        raw_actions=[
-            {"position": "BB", "action": "X"},
-            {"position": "LJ", "action": "R", "size": 4},
-            {"position": "BB", "action": "R", "size": 9},
-            {"position": "LJ", "action": "C"},
-        ],
-        stop_after_n=4, prior_streets={}, actual_pot=7.0,
-    )
-
-    assert line == "X-R4-R9-C"
-    assert abs(seen[0][2] - 4 / 7) < 1e-9
-    assert abs(seen[1][2] - 5 / 15) < 1e-9
-    assert final_pot == 25.0
-
-
-def test_live_hand_24_resolver_converts_sized_river_allin_to_solver_code(monkeypatch):
-    """A live ``AI12.5`` token must never leak into a GTOW solutions URL."""
-
-    seen = []
-
-    def fake_resolve(**kwargs):
-        seen.append((kwargs["target_size"], kwargs["force_allin"]))
-        return "RAI"
-
-    monkeypatch.setattr(resolver, "_resolve_one_raise", fake_resolve)
-    line, final_pot = resolver._resolve_street_codes(
-        gametype="MTTGeneral", depth=20.125,
-        preflop_actions="F-F-F-R2-F-F-F-C",
-        board_so_far="Ac3c8h5hTc", street_key="river",
-        raw_actions=[
-            {"position": "BB", "action": "X"},
-            {"position": "HJ", "action": "AI12.5", "size": 12.5},
-            {"position": "BB", "action": "F"},
-        ],
-        stop_after_n=2,
-        prior_streets={"flop": "X-R1.4-C", "turn": "X-R4.15-C"},
-        actual_pot=15.875,
-    )
-
-    assert line == "X-RAI"
-    assert seen == [(12.5, True)]
-    assert final_pot == 28.375
-
-
-def test_custom_spot_resolver_uses_explicit_pot_fraction_without_bb_pot(monkeypatch):
-    """A persisted ``pot_fraction`` is enough to resolve a custom solver line
-    even when no absolute size/pot can be reconstructed."""
-
-    seen = []
-
-    def fake_resolve(**kwargs):
-        seen.append(dict(kwargs))
-        return "R3.2"
-
-    monkeypatch.setattr(resolver, "_resolve_one_raise", fake_resolve)
-    line, final_pot = resolver._resolve_street_codes(
-        gametype="MTTGeneral", depth=30.125,
-        preflop_actions="F-F-F-F-F-R2-F-C",
-        board_so_far="Kc7d2h", street_key="flop",
-        raw_actions=[
-            {"position": "BB", "action": "X"},
-            {"position": "BTN", "action": "R",
-             "pot_fraction": 0.25},
-            {"position": "BB", "action": "F"},
-        ],
-        stop_after_n=3, prior_streets={}, actual_pot=0.0,
-    )
-
-    assert line == "X-R3.2-F"
-    assert seen[0]["target_size"] == 0.0
-    assert seen[0]["target_pct"] == 0.25
-    assert seen[0]["target_pct_explicit"]
-    assert final_pot == 0.0
+    monkeypatch.setattr(resolver, "_resolve_one_raise", resolve)
+    assert resolver._resolve_street_codes(
+        gametype="MTTGeneral", depth=depth, preflop_actions=line, board_so_far=board,
+        street_key=street, raw_actions=actions, stop_after_n=limit, prior_streets=prior, actual_pot=pot,
+    ) == (expected, final)
+    assert len(seen) == len(targets)
 
 
 @pytest.mark.parametrize("raises,expected", [(["R10"], "R10"), (["R8", "R10"], "R")])

@@ -81,3 +81,21 @@ def test_h2842_called_flop_shove_includes_preflop_open_when_name_ocr_drifts():
     assert hand["effective_bb"] == 21.1
     assert hand["hero_starting_stack"] == 25.9
     assert [street.get("board") for street in hand["streets"]] == ["7hJc5s"]
+
+
+@pytest.mark.parametrize("entries,board,issue", [
+    ([_hero("Fold"), *[_other(None) for _ in range(4)]], [], "all_fold_walk_hero_first"),  # TM5963073078
+    ([_other(None, "Raise", 2), _other(None, "Call"), _other(None, "Call"), _other(None),
+      _other(None, "Call"), _hero("Fold"), _other(None, "Call")],
+     ["2c", "3d", "4h"], "seven_max_sb_open_postflop_ambiguous"),  # TM5913201917
+])
+def test_ambiguous_seats_preserved_only_as_hints(entries, board, issue):
+    columns = [{"name": "Pre-Flop", "entries": entries}]
+    if board:
+        columns.append({"name": "Flop", "entries": [_hero("Check")]})
+    table = {"hero_cards": ["Kh", "Jd"], "hero_card_conf": 0.99, "board_cards": board}
+    hand, parts, diag = _assemble_hand(table, columns)
+    assert hand is not None and parts["ocr_confidence"] == 0
+    if board:
+        assert hand["hero_position"] == "SB"
+    assert issue in diag["preflop_physics_issues"]

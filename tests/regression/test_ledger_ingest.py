@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 from src.gtow import analyze_api as gapi
+from src.ledger import ingest as ledger, ingest_runner
 import pytest
 
 
@@ -53,10 +54,8 @@ def test_analyze_api_client_id_persisted(tmp_path):
 
 
 def test_ingest_persists_detail_status():
-    from src.ledger import ingest as ledger_ingest
-
     conn = AsyncMock()
-    asyncio.run(ledger_ingest.upsert_hands_batch(conn, [{}, {"detail_status": "complete"}]))
+    asyncio.run(ledger.upsert_hands_batch(conn, [{}, {"detail_status": "complete"}]))
     sql, values = conn.executemany.await_args.args
     columns = sql.split("(", 1)[1].split(")", 1)[0].split(",")
     rows = [dict(zip(map(str.strip, columns), row, strict=True)) for row in values]
@@ -65,51 +64,37 @@ def test_ingest_persists_detail_status():
 
 @pytest.mark.integration
 def test_fetch_details_concurrent_maps_parallelizes_and_bypasses_throttle(monkeypatch):
-    """Concurrent detail fetch: returns {hid: detail|None}, actually overlaps
-    fetches (peak in-flight > 1, capped at the concurrency), and calls the
-    client with throttle=False so the global serial pacer doesn't re-serialize
-    the threads."""
-    import asyncio
     import threading
 
-    from src.gtow import analyze_api as gapi
-    from src.ledger import ingest as ledger_ingest
-
     overlap = threading.Barrier(2, timeout=5)
-    inflight = [0]
-    peak = [0]
+    inflight = peak = 0
     lock = threading.Lock()
-    seen_throttle = []
 
     def fake_detail(hid, throttle=True):
-        seen_throttle.append(throttle)
+        nonlocal inflight, peak
+        assert not throttle
         with lock:
-            inflight[0] += 1
-            peak[0] = max(peak[0], inflight[0])
+            inflight += 1
+            peak = max(peak, inflight)
         if hid in {"h0", "h1"}:
             overlap.wait()
         with lock:
-            inflight[0] -= 1
+            inflight -= 1
         if hid == "invalid-actions":
             raise gapi.InvalidHandActionsError("incorrect actions")
         return None if hid == "nodata" else {"id": hid}
 
     monkeypatch.setattr(gapi, "hand_detail", fake_detail)
     monkeypatch.setattr(gapi, "_headers", lambda: {})
-    monkeypatch.setattr(ledger_ingest, "_DETAIL_CONCURRENCY", 4)
-    monkeypatch.setattr(ledger_ingest, "_DETAIL_MIN_INTERVAL", 0.0)
+    monkeypatch.setattr(ledger, "_DETAIL_CONCURRENCY", 4)
+    monkeypatch.setattr(ledger, "_DETAIL_MIN_INTERVAL", 0.0)
     hids = [f"h{i}" for i in range(12)] + ["nodata", "invalid-actions"]
-    res = asyncio.run(ledger_ingest._fetch_details_concurrent(hids))
+    res = asyncio.run(ledger._fetch_details_concurrent(hids))
 
-    assert len(res) == 14, "every hand mapped"
-    assert res["nodata"] is None, "soft-skip surfaces as None"
-    assert res["invalid-actions"] is ledger_ingest._INVALID_ACTIONS, (
-        "permanent invalid hand is isolated without cancelling the batch"
-    )
-    assert res["h0"] == {"id": "h0"}, "detail mapped by hid"
-    assert peak[0] > 1, f"fetches overlapped (peak={peak[0]})"
-    assert peak[0] <= 4, f"capped at concurrency (peak={peak[0]})"
-    assert all(t is False for t in seen_throttle), "concurrent fetch bypasses the global throttle"
+    assert 1 < peak <= 4
+    assert res.pop("nodata") is None
+    assert res.pop("invalid-actions") is ledger._INVALID_ACTIONS
+    assert res == {hid: {"id": hid} for hid in hids[:12]}
 
 
 def test_hand_detail_forwards_throttle_flag(monkeypatch):
@@ -126,12 +111,11 @@ def test_hand_detail_forwards_throttle_flag(monkeypatch):
 def test_incremental_since_uses_watermark_overlap(monkeypatch):
     from datetime import datetime, timezone
 
-    from src.ledger import ingest as li
 
     conn = AsyncMock()
     conn.fetchval.return_value = datetime(2026, 7, 22, 11, 35, 19, tzinfo=timezone.utc)
-    monkeypatch.setattr(li, "_INCREMENTAL_OVERLAP_HOURS", 12)
-    assert asyncio.run(li.incremental_since(conn)) == "2026-07-22T07:35:19.000Z"
+    monkeypatch.setattr(ledger, "_INCREMENTAL_OVERLAP_HOURS", 12)
+    assert asyncio.run(ledger.incremental_since(conn)) == "2026-07-22T07:35:19.000Z"
 
 
 def test_gtow_wall_clock_z_stores_utc_but_archives_by_taipei_month():
@@ -152,7 +136,6 @@ def test_known_hand_repairs_missing_archive_without_duplicate(tmp_path, monkeypa
     import gzip
     from datetime import datetime, timezone
 
-    from src.ledger import ingest as ledger
 
     row = {"hand_id": "known-h1", "played_at": "2026-07-22T19:35:19Z",
            "player_position": "BB", "total_players": 6, "preflop_game_depth": 30.125,
@@ -190,8 +173,6 @@ def test_known_hand_repairs_missing_archive_without_duplicate(tmp_path, monkeypa
 # ── Extension-triggered ingest: per-request token mode ──
 
 def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard(monkeypatch):
-    from src.ledger import ingest_runner
-
     spawn = AsyncMock()
     spawn.return_value.stdout.readline.return_value = b""
     spawn.return_value.wait.return_value = 0
@@ -206,8 +187,6 @@ def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard(monkeypatch)
 
 def _pipeline(monkeypatch, *, verify=(0,), allow_full_sweep=True, fail_stage=None, mode="incremental",
               summary="INGEST list=0 detail=0 decisions=0 skipped=8"):
-    from src.ledger import ingest_runner
-
     statuses = iter(verify)
     calls = []
 
@@ -278,8 +257,6 @@ def test_ingest_runner_pipeline_stage_failures_are_loud(monkeypatch, stage, reas
 
 
 def test_failed_ingest_always_notifies_even_in_silent_mode(monkeypatch):
-    from src.ledger import ingest_runner
-
     bot = AsyncMock()
     monkeypatch.setattr(ingest_runner, "_set", AsyncMock())
     asyncio.run(ingest_runner._finish(object(), bot, 7, 42, ok=False, text="error", notify=False))
@@ -288,8 +265,6 @@ def test_failed_ingest_always_notifies_even_in_silent_mode(monkeypatch):
 
 
 def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers():
-    from src.ledger import ingest_runner
-
     pool = MagicMock()
     fetch = AsyncMock(side_effect=[True, False])
     pool.acquire.return_value.__aenter__.return_value.fetchval = fetch
@@ -300,22 +275,11 @@ def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers():
         assert all(s in sql for s in ("status='done'", "24 hours", "全量補齊", "對數仍不符"))
 
 
-@pytest.mark.integration
-def test_ingest_runner_surfaces_only_useful_summary_counts(monkeypatch):
-    result, _ = _pipeline(monkeypatch, summary=(
-        "INGEST list=12 detail=1 decisions=14 known=8 "
-        "skipped_zeroloss=10 skipped_invalid=1 reconstruct_fallback=1"))
-    assert "新增手牌：12" in result
-    assert "完整分析：1" in result
-    assert "決策紀錄：14" in result
-    assert "已在資料庫" not in result
-    assert "零損失摘要建檔：10" in result
-    assert "GTOW 動作資料異常，已隔離：1" in result
-    assert "摘要不足" not in result
-
-
-@pytest.mark.integration
-def test_ingest_runner_omits_legacy_skipped_from_user_summary(monkeypatch):
-    result, _ = _pipeline(monkeypatch, summary="INGEST list=512 detail=512 decisions=582 skipped=1884")
-    assert "512" in result and "582" in result
-    assert "skipped" not in result and "1884" not in result
+def test_ingest_summary_reports_recovered_and_invalid_hands_without_internal_counts():
+    counts = dict(list=12, detail=1, decisions=14, known=8, skipped=1884,
+                  skipped_zeroloss=10, skipped_invalid=1, reconstruct_fallback=1)
+    result = ingest_runner._format_summary("INGEST", counts)
+    for expected in ("新增手牌：12", "完整分析：1", "決策紀錄：14", "零損失摘要建檔：10", "已隔離：1"):
+        assert expected in result
+    for hidden in ("已在資料庫", "摘要不足", "skipped", "1884"):
+        assert hidden not in result

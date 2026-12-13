@@ -193,3 +193,89 @@ def test_analyze_flop_allin_solved_at_hero_stack_not_deep_fallback():
     assert result["depth"] == 35.125, f"flop shove must solve at hero's stack depth, got {result['depth']}"
     for s in (s for s in result["hero_spots"] if s["street"] == "flop"):
         assert float(s["params"]["depth"]) == 35.125, "every flop node must query the shove-depth tree"
+
+
+@pytest.mark.integration
+@pytest.mark.gtow
+def test_first_bet_pot_pct_includes_ante():
+    """H3432 計入 ante 後，3.6 / 5.4 最接近 55% 底池，As6d 應以跟注為主。"""
+    from src.solver.fidelity import own_decisions
+    from src.solver.analyze_hand import analyze_hand_full
+
+    hand = {
+        "gametype": "MTTGeneral",
+        "hero_hand": "As6d",
+        "hero_position": "BB",
+        "effective_bb": 15.1,
+        "hero_starting_stack": 15.1,
+        "players_at_table": 7,
+        "preflop_actions": "F-F-F-F-R2-F-C",
+        "streets": [
+            {"board": "3c5d7c", "actions": [
+                {"action": "X", "position": "BB"},
+                {"size": 3.6, "action": "R3.6", "position": "BTN"},
+                {"size": 3.6, "action": "C", "position": "BB"},
+            ]},
+        ],
+    }
+
+    r = analyze_hand_full(hand)
+
+    facing, = [node for node in own_decisions(r, hand["hero_hand"])
+               if node["street"] == "flop" and node["taken_code"] == "C"]
+    assert facing["flop_actions"] == "X-R3"
+    assert facing["best_code"] == "C"
+
+
+def _simplify(hero, depth, preflop, flop, turn=()):
+    from src.hands.multiway import _simplify_multiway
+    from src.gtow.api import nearest_depth
+
+    def actions(rows):
+        return [{"position": pos, "action": code, "size": size} for pos, code, size in rows]
+
+    streets = [{"board": "TdJhQc", "actions": actions(flop)}]
+    if turn:
+        streets.append({"card": "7c", "actions": actions(turn)})
+    hand = {"preflop_actions": preflop, "effective_bb": depth, "players_at_table": 8, "streets": streets}
+    return _simplify_multiway(hand, hero, "MTTGeneral", nearest_depth(depth))
+
+
+@pytest.mark.parametrize("hero,caller,depth,preflop,turn,expected,remaining", [
+    ("LJ", "CO", 33, "F-F-R2.2-F-C-F-F-C",
+     [("BB", "X", None), ("LJ", "R4", 4), ("CO", "F", None), ("BB", "C", 4)],
+     "F-F-R2.2-F-F-F-F-C", "BB"),
+    # H3506: the HU decision exists between BB's fold and hero's fold.
+    ("HJ", "BTN", 25, "F-F-F-R2-F-C-F-C",
+     [("BB", "X", None), ("HJ", "X", None), ("BTN", "R", 2.5), ("BB", "F", None), ("HJ", "F", None)],
+     "F-F-F-R2-F-C-F-F", "BTN"),
+])
+def test_multiway_reaches_heads_up_mid_turn(hero, caller, depth, preflop, turn, expected, remaining):
+    flop = [(pos, "X", None) for pos in ("BB", hero, caller)]
+    line, _, note, positions = _simplify(hero, depth, preflop, flop, turn)
+    assert note and positions == {hero, remaining}
+    assert line == expected
+
+
+@pytest.mark.parametrize("depth", [12, 40])
+def test_simplify_multiway_spr_depth_floor(depth):
+    from src.hands.multiway import MULTIWAY_SPR_DEPTH_FLOOR
+    from src.gtow.api import nearest_depth
+
+    flop = [("LJ", "R2", 2), ("HJ", "C", None), ("CO", "F", None)]
+    line, adjusted, _, positions = _simplify("LJ", depth, "F-F-R2-C-C-F-F-F", flop)
+    assert positions == {"LJ", "HJ"} and line == "F-F-R2-C-F-F-F-F"
+    if depth == 12:
+        assert adjusted == nearest_depth(depth)
+    else:
+        assert MULTIWAY_SPR_DEPTH_FLOOR <= adjusted < nearest_depth(depth)
+
+
+def test_missing_solver_node_preserves_raise_and_still_maps_reraise(monkeypatch):
+    from unittest.mock import Mock
+    from src.solver import analyze_hand
+
+    reraise = {"next_actions": {"available_actions": [{"action": {"code": "R7", "betsize": 7}}]}}
+    monkeypatch.setattr(analyze_hand, "get_next_actions", Mock(side_effect=[TimeoutError(), reraise]))
+    line = analyze_hand._normalize_preflop_actions("F-F-F-F-F-R2.5-F-R6.8", "MTTGeneral", 20.125)
+    assert line == "F-F-F-F-F-R2.5-F-R7"

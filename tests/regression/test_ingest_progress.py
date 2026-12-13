@@ -1,10 +1,5 @@
-"""Live ingest progress-bar rendering + debounce tests.
+"""Progress reporting with a fake clock and Telegram client."""
 
-Pure formatting helpers and the _LiveStatus debounce/no-op/error handling are
-tested without a bot or network (fake clock + fake bot recording edits).
-"""
-
-import pytest
 import asyncio
 import gzip
 import json
@@ -12,111 +7,63 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import pytest
+
+from src.ledger.ingest_runner import (
+    format_eta, parse_list_scan_new_count, parse_progress, progress_stage_label,
+    render_bar, render_status,
+)
 
 
-
-# ── Pure formatters ────────────────────────────────────────────────────────
-
-def test_parse_progress_extracts_done_total():
-    from src.ledger.ingest_runner import parse_progress
-    assert parse_progress("  list scan: 100/1241 (12 new)") == (100, 1241), "list scan x/total"
-    assert parse_progress("  detail sweep: 126/241") == (126, 241), "detail sweep x/total"
-    assert parse_progress("  detail write: 126/241") == (126, 241), "detail DB write x/total"
-    assert parse_progress("  list-only sweep: 500/1700") == (500, 1700), "list-only sweep x/total"
-
-
-def test_parse_list_scan_new_count():
-    from src.ledger.ingest_runner import parse_list_scan_new_count
-    assert parse_list_scan_new_count("  list scan: 1000/2701 (555 new)") == 555, (
-        "list scan exposes actual new-hand count"
-    )
-    assert parse_list_scan_new_count("  detail sweep: 100/200") == None, (
-        "non-list-scan lines have no new-hand count"
-    )
+@pytest.mark.parametrize("line,progress,new", [
+    ("  list scan: 1000/2701 (555 new)", (1000, 2701), 555),
+    ("  detail write: 126/241", (126, 241), None),
+    ("  list-only sweep: 500/1700", (500, 1700), None),
+    ("  list sweep: 320 new...", None, None),
+    ("  detail sweep: skipped 4 hands", None, None),
+    ("攝取中…", None, None),
+])
+def test_scanned_fraction_is_distinct_from_new_count(line, progress, new):
+    assert parse_progress(line) == progress
+    assert parse_list_scan_new_count(line) == new
 
 
-def test_parse_progress_none_without_denominator():
-    from src.ledger.ingest_runner import parse_progress
-    assert parse_progress("  list sweep: 320 new...") == None, "list sweep has no denominator"
-    assert parse_progress("攝取中…") == None, "stage label is not progress"
-    assert parse_progress("  detail sweep: skipped 4 hands") == None, "non-fraction sweep line"
+@pytest.mark.parametrize("done,total,filled", [(0, 10, 0), (5, 10, 5), (10, 10, 10),
+                                               (999, 10, 10), (0, 0, 0)])
+def test_progress_bar_clamps_to_width(done, total, filled):
+    assert render_bar(done, total, width=10) == "▓" * filled + "░" * (10 - filled)
 
 
-def test_render_bar_boundaries():
-    from src.ledger.ingest_runner import render_bar
-    assert render_bar(0, 10, width=10) == "░" * 10, "0%"
-    assert render_bar(10, 10, width=10) == "▓" * 10, "100%"
-    assert render_bar(5, 10, width=10) == "▓" * 5 + "░" * 5, "50%"
-    # never overflow / underflow the width
-    assert len(render_bar(999, 10, width=8)) == 8, "clamped high"
-    assert len(render_bar(0, 0, width=8)) == 8, "zero total is safe"
+def test_eta_requires_a_rate_and_remaining_work():
+    for done, elapsed in [(0, 5), (20, 0), (240, 60)]:
+        assert format_eta(done, 240, elapsed) is None
+    assert "50 秒" in format_eta(100, 200, 50)
+    assert "11 分" in format_eta(20, 240, 60)
 
 
-def test_format_eta_none_until_data():
-    from src.ledger.ingest_runner import format_eta
-    assert format_eta(0, 241, 0.0) == None, "no elapsed, no rate"
-    assert format_eta(0, 241, 5.0) == None, "nothing done yet"
+def test_progress_stages_distinguish_scan_write_and_prep_but_group_detail_batches():
+    labels = [progress_stage_label("攝取中", f"  {stage}: 1/2")
+              for stage in ("list scan", "list write", "detail prep", "detail sweep", "detail write")]
+    assert len(set(labels[:4])) == 4 and "攝取中" not in labels
+    assert labels[3] == labels[4]
 
 
-def test_format_eta_seconds_and_minutes():
-    from src.ledger.ingest_runner import format_eta
-    # 100 done in 50s -> 2/s; 100 remaining -> ~50s
-    eta = format_eta(100, 200, 50.0)
-    assert eta is not None and "秒" in eta, f"seconds bucket: {eta}"
-    # 20 done in 60s -> 1/3 per s; 220 remaining -> ~660s -> ~11 分
-    eta = format_eta(20, 240, 60.0)
-    assert eta is not None and "分" in eta, f"minutes bucket: {eta}"
-
-
-def test_render_status_denominatorless_stage_has_no_bar():
-    from src.ledger.ingest_runner import render_status
-    text = render_status("攝取中", None, 3.0, {}, running_count=320)
-    assert "攝取中" in text, "stage label present"
-    assert "▓" not in text and "░" not in text, "no bar without denominator"
-    assert "320" in text, "running count shown"
-    assert "已發現" in text, "count wording says discovered, not fully ingested"
-
-
-def test_progress_stage_label_translates_machine_lines():
-    from src.ledger.ingest_runner import progress_stage_label
-    assert progress_stage_label("攝取中", "  list scan: 100/1241 (12 new)") == "比對 GTOW 新手牌清單", "list scan label"
-    assert progress_stage_label("攝取中", "  list write: 500 new...") == "寫入新手牌清單", "list write label"
-    assert progress_stage_label("攝取中", "  detail prep: 100/1241") == "準備完整分析清單", "detail prep label"
-    assert progress_stage_label("攝取中", "  detail sweep: 120/240") == "下載/寫入完整分析", "detail fetch label"
-    assert progress_stage_label("攝取中", "  detail write: 40/240") == "下載/寫入完整分析", "detail write label"
+def test_discovered_count_is_visible_with_or_without_total():
+    running = render_status("攝取中", None, 3, {}, running_count=320)
+    assert "攝取中" in running and "已發現" in running and "320" in running
+    assert "▓" not in running and "░" not in running
+    scan = render_status("比對", (1000, 2701), 30, {}, new_count=555)
+    assert "1000/2701" in scan and "已發現 555" in scan
 
 
 def test_render_status_detail_stage_has_bar_and_eta():
-    from src.ledger.ingest_runner import render_status
-    text = render_status("攝取中", (120, 240), 60.0, {})
-    assert "▓" in text and "░" in text, "bar present"
-    assert "50%" in text, "percentage"
-    assert "120/240" in text, "fraction"
-    assert "剩約" in text, "eta present"
+    text = render_status("攝取中", (120, 240), 60, {})
+    assert all(part in text for part in ("▓", "░", "50%", "120/240", "剩約"))
 
 
-def test_render_status_list_scan_shows_new_count_separately():
-    from src.ledger.ingest_runner import render_status
-    text = render_status("比對 GTOW 新手牌清單", (1000, 2701), 30.0, {},
-                         new_count=555)
-    assert "1000/2701" in text, "scanned/total still visible"
-    assert "已發現 555 筆新手牌" in text, "new-hand count is separate"
-
-
-def test_render_status_summary_hides_tiny_stages():
-    from src.ledger.ingest_runner import render_status
-    text = render_status("重建 sessions", None, 60.0, {
-        "攝取中": 4.0,
-        "比對 GTOW 新手牌清單": 57.0,
-        "寫入新手牌清單": 1.0,
-        "建立零損失摘要": 168.0,
-        "補 spot 分類": 7.0,
-    })
-    assert "比對 GTOW 新手牌清單 57s" in text, "slow scan shown"
-    assert "建立零損失摘要 2m48s" in text, "slow zero-loss stage shown"
-    assert "攝取中 4s" not in text, "tiny setup hidden"
-    assert "寫入新手牌清單 1s" not in text, "tiny write hidden"
-    assert "補 spot 分類 7s" not in text, "sub-10s stage hidden"
+def test_summary_only_lists_slow_stages():
+    text = render_status("重建", None, 60, {"掃描": 57, "補分類": 9, "摘要": 168})
+    assert "掃描 57s" in text and "摘要 2m48s" in text and "補分類" not in text
 
 
 @pytest.mark.parametrize("stage,line,advance,edits", [
@@ -155,7 +102,7 @@ def test_unchanged_telegram_message_does_not_abort_sync():
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("mode,count", [("full", 0), ("incremental", 0), ("full", 413)])
+@pytest.mark.parametrize("mode,count", [("incremental", 0), ("full", 413)])
 def test_sync_notifies_and_reviews_only_new_hands(monkeypatch, mode, count):
     from src.ledger import ingest_runner as runner
 

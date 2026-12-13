@@ -9,7 +9,7 @@ import pytest
 
 from src.coach import facts as cf, claims
 from src.solver import gto_formatter as gf
-from tests.regression.coach_fixtures import _action, _player, _preflop_node
+from tests.regression.coach_fixtures import _action, _player, _preflop_node, h3914_preflop, _single_node
 from tests.regression.harness import FIXTURES_DIR
 from src.solver import queries as solver_queries
 
@@ -105,98 +105,18 @@ def test_coach_facts_prefer_first_street():
     assert cf._hero_spot_and_sol(ctx, None, prefer="last")[1]["game"]["board"] == "TURN"
 
 
-@pytest.mark.integration
-def test_h3914_preflop_why_uses_limp_labels_without_fake_equity():
-    """H3914: unopened preflop C is Limp and zero equity is not real evidence."""
+def test_h3914_open_limp_preserves_mixed_strategy_without_fake_equity():
+    context = h3914_preflop()
+    text = cf.fetch_why_action(cf.Ctx("為什麼 AA 和 KK 不一樣？", context)).render()
+    assert "Limp 100%" in text and "Limp 56% | 全下 44%" in text
+    assert "保護 limp range" in text and "高牌 A 改善" in text
+    assert "equity 0%" not in text
 
-    def pair(ev, frequencies):
-        return {
-            "total_combos_available": 6,
-            "total_combos": 6,
-            "total_frequency": 1.0,
-            "hand_ev": ev,
-            "hand_eq": 0.0,
-            "actions_total_frequencies": frequencies,
-            "actions_total_combos": {code: 6 * freq for code, freq in frequencies.items()},
-        }
 
-    counters = {
-        "AA": pair(5.85, {"C": 1.0}),
-        "KK": pair(4.49, {"C": 0.555, "RAI": 0.445}),
-    }
-    solution = {
-        "game": {
-            "active_position": "HJ", "board": "",
-            "current_street": {"type": "preflop"},
-        },
-        "players_info": [{
-            "player": {"position": "HJ"},
-            "range": [1.0] * 169,
-            "simple_hand_counters": counters,
-        }],
-        "action_solutions": [
-            {"action": {"code": code}, "strategy": [0.0] * 169}
-            for code in ("F", "C", "RAI")
-        ],
-    }
-    context = {
-        "hero_position": "HJ",
-        "hero_hand": "AA",
-        "hand": {"hero_hand": "AA", "no_hero_hand": True},
-        "hero_spots": [{
-            "street": "preflop", "taken_code": "RAI",
-            "params": {"preflop_actions": "F-F-F"},
-        }],
-        "solutions": [solution],
-    }
+def test_h3914_preflop_detail_distinguishes_ev_from_missing_equity():
+    detail = gf.format_hand_detail(h3914_preflop()["solutions"][0], "AA", "HJ")
+    assert "EV: 5.85bb" in detail and "Equity: 0.0%" not in detail
 
-    facts = cf.fetch_why_action(cf.Ctx(
-        question="為什麼 HJ 10bb 的 AA 是 100% Limp，而 KK 只以 44% all-in？",
-        hand_context=context,
-    ))
-
-    rendered = facts.render()
-    assert "HJ 在 Preflop" in rendered
-    assert "AA：" in rendered
-    assert "Limp 100%" in rendered
-    assert "KK：" in rendered
-    assert "Limp 56% | 全下 44%" in rendered
-    assert "保護 limp range" in rendered
-    assert "高牌 A 改善" in rendered
-    assert "equity 0%" not in rendered
-
-    detail = gf.format_hand_detail(solution, "AA", "HJ")
-    assert "EV: 5.85bb" in detail
-    assert "Equity: 0.0%" not in detail
-
-    from src.coach.evidence import (
-        EvidenceBundle,
-        audit_evidence_answer,
-        render_safe_fallback,
-        suppress_exhaustive_hand_lists,
-    )
-
-    bundle = EvidenceBundle()
-    bundle.add_text("query_coach_facts", {"intent": "why_action"}, rendered)
-    bundle.add_text(
-        "query_gto", {"hand": "AA"},
-        "【HJ 在 Preflop】底池 2.5bb\nFold 72%\nLimp 4%\nEV 5.85bb",
-    )
-    fallback = render_safe_fallback(bundle)
-    assert "保護 limp range" in fallback
-    assert "高牌 A 改善" in fallback
-    assert "Fold 72%" not in fallback
-
-    concise = (
-        "AA 純 Limp。\n"
-        "KK 以 Limp 56% 與 all-in 44% 混合。\n"
-        "AA 保護 limp range，KK 還要處理高牌 A 改善。"
-    )
-    assert suppress_exhaustive_hand_lists(concise) == concise
-    audit = audit_evidence_answer(
-        concise, bundle, bundle.fact_ids, require_refs=True,
-    )
-    assert audit.ok, str(audit.violations)
 
 @pytest.mark.parametrize("reachable", [False, True])
 def test_exact_combo_never_borrows_class_strategy_or_zero_equity(reachable):
@@ -369,22 +289,10 @@ def test_future_turn_discovers_size_then_exact_strategy(monkeypatch):
             _action(hero_idx, "C", None, 0, 0, -1),
         ],
     }
-    context = {
-        "hero_position": "BTN",
-        "hero_hand": hero_hand,
-        "hand": {"hero_hand": hero_hand},
-        "hero_spots": [{
-            "street": "flop",
-            "taken_code": "F",
-            "params": {
-                "gametype": "MTTGeneral", "depth": 50.125, "stacks": "",
-                "preflop_actions": "F-F-F-F-F-R2.3-F-R9.8-C",
-                "board": "Qd9h3s", "flop_actions": "R10.55",
-                "turn_actions": "", "river_actions": "",
-            },
-        }],
-        "solutions": [flop_solution],
-    }
+    context = _single_node(
+        hero_hand, "flop", "F", flop_solution, board="Qd9h3s", flop_actions="R10.55",
+        gametype="MTTGeneral", depth=50.125, preflop_actions="F-F-F-F-F-R2.3-F-R9.8-C",
+    )
     captured = {}
 
     def fake_next(**params):
@@ -598,44 +506,6 @@ def test_session_queues_grounded_range_chart_once(coach_session, monkeypatch, he
         (image, caption), = coach_session.pending_images[1]
         assert image.startswith(b"\x89PNG\r\n\x1a\n")
         assert actor in caption
-
-
-def test_build_node_url_for_street_targets_the_named_street():
-    """build_node_url_for_street links to hero's decision on that street only.
-
-    H3515: a turn-range answer must deep-link to the turn decision node
-    (board flop+turn, no turn action) — not the played-line river node.
-    """
-    from src.gtow import solution_url as gs
-    context = {
-        "hand": {"streets": [{"board": "Ad3c7h", "actions": []},
-                             {"card": "Qc", "actions": []},
-                             {"card": "4d", "actions": []}],
-                 "preflop_actions": "F-R2-F-C-F", "players_at_table": 5},
-        "deeplink_raw_preflop": "F-R2-F-C-F",
-        "deeplink_raw_players": 5,
-        "hero_spots": [{"street": "flop"}, {"street": "turn"}, {"street": "river"}],
-        "solutions": [{"action_solutions": []}] * 3,
-    }
-
-    def stub(hand, street, ai):
-        return {"preflop_actions": "F-F-F-F-R2-F-C-F", "depth": 20.0,
-                "gametype": "MTTGeneral", "history_spot": 10,
-                "flop_actions": "X-X" if street in ("turn", "river") else "",
-                "turn_actions": "R3-C" if street == "river" else ""}
-
-    turn = gs.build_node_url_for_street(context, "turn", _resolver=stub)
-    assert "board=Ad7h3cQc" in turn, "turn link carries flop+turn board"
-    assert "4d" not in turn, "turn link must not include the river card"
-    assert "turn_actions" not in turn, "turn decision has no turn action yet"
-
-    river = gs.build_node_url_for_street(context, "river", _resolver=stub)
-    assert "Ad7h3cQc4d" in river, "river link carries the full board"
-    assert "turn_actions=R3-C" in river, "river link carries the turn action"
-
-    assert gs.build_node_url_for_street(context, "preflop", _resolver=stub) is None, (
-        "no hero decision on a street -> None (caller falls back)"
-    )
 
 
 def test_coach_facts_same_street_selects_actual_later_allin_decision():

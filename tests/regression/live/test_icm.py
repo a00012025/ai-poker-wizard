@@ -12,7 +12,7 @@ from src.live.shorthand import (
 )
 from src.solver import icm_modes
 
-from .examples import _tokenizer
+from .examples import _street, _tokenizer, lexical_hand, move
 
 
 @pytest.mark.parametrize('raw,position,hero_stack,seat_stacks', [
@@ -28,10 +28,7 @@ def test_reported_icm_seat_stacks(raw, position, hero_stack, seat_stacks):
     assert hand is not None
     assert hand['hero_position'] == position
     assert hand['effective_bb'] == hero_stack
-    expected = [None] * 8
-    for seat, stack in seat_stacks.items():
-        expected[POSITION_ORDERS[8].index(seat)] = stack
-    assert hand['player_stacks'] == expected
+    assert hand['player_stacks'] == [seat_stacks.get(seat) for seat in POSITION_ORDERS[8]]
 
 
 @pytest.mark.parametrize('raw,position,hero_stack,opponent,opponent_stack', [
@@ -51,17 +48,11 @@ def test_reported_icm_multistreet_stacks(raw, position, hero_stack,
 
 
 def test_icm_raw_seat_stacks_override_llm_seat_guess():
-    order = POSITION_ORDERS[8]
-    guessed = [None] * 8
-    guessed[order.index('SB')] = 37
-    guessed[order.index('HJ')] = 60
+    guessed = [None, None, None, 60, None, None, 37, None]
     result = _extract_live_icm_metadata(
         'Icm 9% avg 29bb hero has 37bb, sb has 60bb, +1 has 20bb, +1 r2 hero lj r5 AQo',
         {'hero_position': 'LJ', 'effective_bb': 37, 'player_stacks': guessed})
-    expected = [None] * 8
-    for seat, stack in {'LJ': 37, 'SB': 60, 'UTG+1': 20}.items():
-        expected[order.index(seat)] = stack
-    assert result['player_stacks'] == expected
+    assert result["player_stacks"] == [None, 20, 37, None, None, None, 60, None]
 
 
 @pytest.mark.parametrize(('block', 'hero', 'cards', 'average', 'stack', 'line'), [
@@ -85,21 +76,13 @@ def test_live_reported_near_bubble_hands(block, hero, cards, average, stack, lin
     assert hand['effective_bb'] == stack
     assert hand['average_stack_bb'] == average
     assert hand['preflop_actions'] == line
-    order = POSITION_ORDERS[8]
-    expected = [None] * 8
-    expected[order.index(hero)] = stack
-    if '80bb' in block:
-        expected[-1] = 80
-    assert hand['player_stacks'] == expected
-    if '\n' in block:
-        assert hand['streets'] == [
-            {'street': 'flop', 'board': 'Ts8c3d', 'actions': [
-                {'position': 'BB', 'action': 'X'}, {'position': 'HJ', 'action': 'X'}]},
-            {'street': 'turn', 'card': 'Jc', 'actions': [
-                {'position': 'BB', 'action': 'X'}, {'position': 'HJ', 'action': 'X'}]},
-            {'street': 'river', 'card': '6c', 'actions': [
-                {'position': 'BB', 'action': 'R2', 'size': 2.0},
-                {'position': 'HJ', 'action': 'F'}]},
+    stacks = {hero: stack, "BB": 80 if "80bb" in block else None}
+    assert hand["player_stacks"] == [stacks.get(seat) for seat in POSITION_ORDERS[8]]
+    if "\n" in block:
+        assert hand["streets"] == [
+            dict(_street("Ts8c3d", ("BB", "X"), ("HJ", "X")), street="flop"),
+            dict(_street("Jc", ("BB", "X"), ("HJ", "X")), street="turn"),
+            dict(_street("6c", ("BB", "R2"), ("HJ", "F")), street="river"),
         ]
 
 
@@ -125,26 +108,24 @@ def test_live_icm_fold_matches_stacks_before_hero_decision(monkeypatch):
 
 
 @pytest.mark.integration
-def test_live_llm_icm_metadata_survives_replay(monkeypatch):
-    payload = {
-        'effective_bb': 14, 'hero_position': 'HJ', 'hero_hand': 'KcQs',
-        'tournament_type': 'icm', 'players_remaining_percent': 15.2, 'average_stack_bb': 30,
-        'player_stacks': [ {'position': 'HJ', 'stack_bb': 14},
-                           {'position': 'BB', 'stack_bb': 80}],
-        'preflop_actions': [{'actor': 'HJ', 'action': 'raise', 'size_bb': 2},
-                            {'actor': 'BB', 'action': 'call'}],
-        'streets': [{'board_text': 'Ts8c3d', 'actions': [
-            {'action': 'check'}, {'action': 'check'}]}],
-    }
-    client = _tokenizer(payload)
-    # Natural language not supported by the literal metadata regex.
-    hand = parse_block(
-        'ICM approaching the money, average thirty blinds, hero hj fourteen blinds '
-        'r2 KcQs, big blind eighty blinds call\nTs8c3d x x', client=client)
-    assert hand['phase'] == '15.2%'
-    assert hand['players_remaining_percent'] == 15.2
-    assert hand['average_stack_bb'] == 30
-    assert hand['player_stacks'] == [None, None, None, 14, None, None, None, 80]
+@pytest.mark.parametrize("percent,note", [
+    (15.2, "approaching the money, average thirty blinds, hero hj fourteen blinds r2 KcQs, big blind eighty blinds call"),
+    (16.4, "near bubble remaining sixteen point four percent, avg 30bb hero hj has 14bb r2 KcQs bb call"),
+])
+def test_llm_icm_metadata_overrides_generic_bubble_alias(percent, note):
+    payload = lexical_hand(
+        14, "HJ", "KcQs", [move("raise", "HJ", size_bb=2), move("call", "BB")],
+        ("Ts8c3d", [move("check"), move("check")]),
+    )
+    payload.update(tournament_type="icm", players_remaining_percent=percent, average_stack_bb=30)
+    if percent == 15.2:
+        payload["player_stacks"] = [{"position": "HJ", "stack_bb": 14}, {"position": "BB", "stack_bb": 80}]
+    hand = parse_block(f"ICM {note}\nTs8c3d x x", client=_tokenizer(payload))
+    assert hand["phase"] == f"{percent}%"
+    assert hand["players_remaining_percent"] == percent
+    assert hand["average_stack_bb"] == 30
+    if percent == 15.2:
+        assert hand["player_stacks"] == [None, None, None, 14, None, None, None, 80]
 
 
 @pytest.mark.parametrize('field,value', [('average_stack_bb', -30), ('average_stack_bb', float('inf')),
@@ -180,7 +161,6 @@ def test_live_final_tables_are_not_percent_matched(stage):
     assert 'players_remaining_percent' not in hand
 
 
-@pytest.mark.integration
 def test_live_icm_percent_reaches_grading_resolver(monkeypatch):
     seen = {}
     monkeypatch.setattr(icm_modes, 'find_icm_params', lambda **kwargs: seen.update(kwargs) or {})
@@ -191,22 +171,3 @@ def test_live_icm_percent_reaches_grading_resolver(monkeypatch):
         'preflop_actions': 'F-F-F-F-F-F-F-F',
     })
     assert seen['players_remaining_percent'] == 16.4
-
-
-@pytest.mark.integration
-def test_live_llm_percent_takes_precedence_over_generic_bubble_alias():
-    payload = {
-        'effective_bb': 14, 'hero_position': 'HJ', 'hero_hand': 'KcQs',
-        'tournament_type': 'icm', 'players_remaining_percent': 16.4,
-        'average_stack_bb': 30,
-        'preflop_actions': [{'actor': 'HJ', 'action': 'raise', 'size_bb': 2},
-                            {'actor': 'BB', 'action': 'call'}],
-        'streets': [{'board_text': 'Ts8c3d', 'actions': [
-            {'action': 'check'}, {'action': 'check'}]}],
-    }
-    client = _tokenizer(payload)
-    hand = parse_block(
-        'ICM near bubble remaining sixteen point four percent, avg 30bb '
-        'hero hj has 14bb r2 KcQs bb call\nTs8c3d x x', client=client)
-    assert hand['players_remaining_percent'] == 16.4
-    assert hand['phase'] == '16.4%'

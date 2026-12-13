@@ -3,29 +3,25 @@
 import pytest
 
 from src.solver import icm_modes
+from tests.regression.solver_hands import hand, street, offline_analyzer
+
+
+_BUBBLE = [50, 30, 45, 20, 35, 25, 15, 40]
 
 
 def _fake_icm_mode(name, players=8, remaining=250, total=1000, phase="PCT25", hidden=False):
-    return {
-        "name": name,
-        "players": players,
-        "info": {
-            "players_remaining": remaining,
-            "tournament_players": total,
-            "tournament_phase": phase,
-        },
-        "game_modes": [{
-            "depth": "25.125",
-            "stacks": ["25.125"] * players,
-            "info": {"hidden": hidden, "avg_stack": 25},
-        }],
-    }
+    return dict(
+        name=name, players=players,
+        info=dict(players_remaining=remaining, tournament_players=total, tournament_phase=phase),
+        game_modes=[dict(depth="25.125", stacks=["25.125"] * players, info=dict(hidden=hidden, avg_stack=25))],
+    )
 
 
 @pytest.mark.parametrize("phase,percent,expected", [
     (None, 15, "BUBBLE152PT"), (None, 16, "BUBBLE160PT"),
     (None, 18, "BUBBLE180PT"), (None, 30, "PCT25"),
     ("15%", None, "BUBBLE152PT"), ("16.1%", None, "BUBBLE160PT"),
+    *[(phase, None, "BUBBLE152PT") for phase in ("stone bubble", "soft bubble", "泡沫期", "接近錢圈")],
     ("PCT30", None, "PCT25"), ("START", None, "START"),
     ("BUBBLEEARLY", None, "BUBBLE152PT"), ("near bubble", 16, "BUBBLE160PT"),
 ])
@@ -48,12 +44,11 @@ def test_icm_near_bubble_alias_selects_phase_before_stack_distribution(monkeypat
     pct25["game_modes"][0]["stacks"] = ["80.125", "46.125"] + ["25.125"] * 6
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [pct25, bubble])
 
-    for phase in ("near bubble", "stone bubble", "soft bubble", "泡沫期", "接近錢圈"):
-        result = icm_modes.find_icm_params(
-            player_stacks=[80, 46] + [None] * 6, phase=phase,
-            players_at_table=8, players_remaining=250)
-        assert result["gametype"] == bubble["name"]
-        assert result["solver_stacks"][:2] == [64.0, 46.0]
+    result = icm_modes.find_icm_params(
+        player_stacks=[80, 46] + [None] * 6, phase="near bubble", players_at_table=8, players_remaining=250,
+    )
+    assert result["gametype"] == bubble["name"]
+    assert result["solver_stacks"][:2] == [64.0, 46.0]
 
 
 @pytest.mark.parametrize("phase,percent,modes,expected", [
@@ -172,36 +167,36 @@ def test_icm_bubble_params(bubble_modes):
 
 @pytest.mark.gtow
 @pytest.mark.integration
-@pytest.mark.parametrize("phase,stacks,hero,cards,depth,line", [
-    ("BUBBLE", [50, 30, 45, 20, 35, 25, 15, 40], "SB", "A5s", 50, "F-F-F-F-F-F-R2-F"),
-    ("FT", [30, 25, 50, 40, 15, 20], "BTN", "TT", 40, "F-F-R2-F-F-F"),
+@pytest.mark.parametrize("phase,stacks,hero,cards,depth,line,players", [
+    ("BUBBLE", _BUBBLE, "SB", "A5s", 50, "F-F-F-F-F-F-R2-F", None),
+    ("FT", [30, 25, 50, 40, 15, 20], "BTN", "TT", 40, "F-F-R2-F-F-F", None),
+    ("FT", [8, 23, 10, 18, 23], "CO", "AKs", 23, "F-R2-F-F-F", 8),
+    ("FT", [109, 21, 18, 33, 16], "BB", "52o", 16, "F-R2-F-F-F", 5),
+    ("FT", [109, 21, 18, 33, 16], "BB", "5s2c", 16, "F-R2-F-F-F", 5),
 ])
-def test_icm_preflop_analysis(phase, stacks, hero, cards, depth, line):
+def test_icm_preflop_analysis(phase, stacks, hero, cards, depth, line, players):
     from src.solver.analyze_hand import analyze_hand_full
 
-    result = analyze_hand_full({
-        "tournament_type": "icm", "phase": phase, "player_stacks": stacks,
-        "effective_bb": depth, "hero_position": hero, "hero_hand": cards,
-        "preflop_actions": line,
-    })
+    result = analyze_hand_full(hand(
+        hero, depth, line, players=players, hero_hand=cards, tournament_type="icm", phase=phase, player_stacks=stacks,
+    ))
     assert result["is_icm"] and result["stacks"]
     assert result["gametype"].startswith("MTTGeneral_ICM")
-    assert result["solutions"][0] is not None
+    if players == 8:
+        assert "ICM8m" in result["gametype"]
+        assert "用戶籌碼" in result["text"] and "Solver 籌碼" in result["text"]
+    else:
+        assert result["solutions"][0] is not None
+        assert result["hero_position"] == hero
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("depth", [17, 20])
 def test_symmetric_stacks_require_supported_depth(bubble_modes, monkeypatch, depth):
     """H2702: a 17bb asymmetric config cannot serve a uniform 17bb request."""
-    from src.solver import analyze_hand
-
-    monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {"actions": []})
-    monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: None)
-    result = analyze_hand.analyze_hand_full({
-        "gametype": "MTTGeneral", "tournament_type": "icm", "phase": "BUBBLE",
-        "effective_bb": depth, "hero_position": "CO", "hero_hand": "QQ",
-        "preflop_actions": "F-R2-F-F-R5-F-F-F", "players_at_table": 8,
-    })
+    result = offline_analyzer(monkeypatch)(hand(
+        "CO", depth, "F-R2-F-F-R5-F-F-F", tournament_type="icm", phase="BUBBLE", hero_hand="QQ",
+    ))
     assert result["is_icm"]
     assert result["stacks"].split("-") == ["20.125"] * 8
     assert result["depth"] == "20.125"
@@ -214,23 +209,11 @@ def test_symmetric_stacks_require_supported_depth(bubble_modes, monkeypatch, dep
 def test_icm_postflop_falls_back_to_chipev():
     """ICM: postflop streets fall back to chip EV (ICM is preflop_only)."""
     from src.solver.analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "tournament_type": "icm",
-        "phase": "BUBBLE",
-        "player_stacks": [50, 30, 45, 20, 35, 25, 15, 40],
-        "effective_bb": 50,
-        "hero_position": "CO",
-        "hero_hand": "AKs",
-        "preflop_actions": "F-F-F-F-R2-F-F-C",
-        "streets": [
-            {"board": "Ks7d2c", "actions": [
-                {"position": "BB", "action": "X"},
-                {"position": "CO", "action": "R2", "size": 2.0},
-            ]},
-        ],
-    })
-    assert result["is_icm"] == True
+    result = analyze_hand_full(hand(
+        "CO", 50, "F-F-F-F-R2-F-F-C", street("Ks7d2c", ("BB", "X"), ("CO", "R2", 2.)),
+        hero_hand="AKs", tournament_type="icm", phase="BUBBLE", player_stacks=_BUBBLE,
+    ))
+    assert result["is_icm"]
     assert "Chip EV" in result["text"]
     assert "Flop" in result["text"]
 
@@ -242,24 +225,10 @@ def test_icm_hh_deviation_differs_from_chipev():
     from src.hands.hh_deviation_check import check_hand
     from src.solver.icm_modes import find_icm_params
 
-    # T9s UTG 20bb: chip EV = Raise 100%, ICM bubble = Fold 100%
-    hand = {
-        "hand_id": "TEST_ICM_HH",
-        "tournament_id": "999",
-        "table_size": 8,
-        "num_players": 8,
-        "gametype": "MTTGeneral",
-        "effective_bb": 20,
-        "hero_position": "UTG",
-        "hero_hand": "Ts9s",
-        "preflop_actions": "R2-F-F-F-F-F-F-F",
-        "stacks_bb": [20, 20, 20, 20, 20, 20, 20, 20],
-        "avg_stack_chips": 20000,
-    }
-
-    chip = check_hand(hand, icm_params=None)[0]
+    case = hand("UTG", 20, "R2-F-F-F-F-F-F-F", hero_hand="Ts9s")
+    chip = check_hand(case)[0]
     bubble = find_icm_params(player_stacks=[20] * 8, phase="BUBBLE")
-    icm = check_hand(hand, icm_params=bubble)[0]
+    icm = check_hand(case, icm_params=bubble)[0]
     assert chip["hero_action"] == chip["gto_action"]
     assert icm["hero_action"] != icm["gto_action"] == "F"
 

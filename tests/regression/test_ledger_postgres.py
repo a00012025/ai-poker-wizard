@@ -150,7 +150,17 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
         # A stale decision source cannot override the hand's actual capture channel.
         weekly, = await conn.fetch(WEEKLY_SQL)
         assert (weekly["n"], weekly["total_bb"]) == (3, 38)
-        assert (await conn.fetchrow(TRAINING_READINESS_SQL))["eligible"] == 3
+        assert dict(await conn.fetchrow(TRAINING_READINESS_SQL)) == {"eligible": 3, "ready": 0}
+        await conn.execute("""
+            UPDATE ledger_decisions SET played_depth_bb=50;
+            UPDATE ledger_decisions SET spot_leaf=NULL WHERE gtow_hand_id='a';
+            UPDATE ledger_decisions SET spot_parent=NULL WHERE gtow_hand_id='g';
+        """)
+        assert dict(await conn.fetchrow(TRAINING_READINESS_SQL)) == {"eligible": 3, "ready": 1}
+        await conn.execute("""
+            UPDATE ledger_decisions SET spot_leaf='small' WHERE gtow_hand_id='a';
+            UPDATE ledger_decisions SET spot_parent='family' WHERE gtow_hand_id='g';
+        """)
         evidence = await conn.fetch(_WEEK_DRILL_EVIDENCE_SQL, "big", "online", since)
         assert {e["hand_id"] for e in evidence} == {"b", "g"}
         assert (await fetch_readback(conn, [{"spot_leaf": "big"}], since))["big"]["n"] == 2
@@ -229,4 +239,63 @@ def test_queue_url_repair_resets_training_but_retains_remote_binding(postgres):
         assert (row["gtow_drill_id"], row["gtow_drill_name"], row["drill_url"]) == ("remote", "BTN", "new")
         assert all(row[key] is None for key in ("gtow_settings_hash", "gtow_training_started_at",
                                                "gtow_drill_synced_at", "gtow_baseline_totals"))
+    postgres(exercise)
+
+
+def test_focus_preserves_old_prescriptions_and_only_binds_open_drills(postgres):
+    from src.ledger.scorecard import bind_focus_queue_items, focus_history
+
+    async def exercise(conn):
+        await conn.execute("""
+            CREATE TEMP TABLE coach_focus AS SELECT i AS week, now() - i * interval '1 week' created_at,
+                jsonb_build_array(jsonb_build_object('spot_leaf', 'leaf-' || i)) families
+                FROM generate_series(0,12) i;
+            CREATE TEMP TABLE drill_queue (id int, kind text, status text, spot_leaf text,
+                                           depth_scope text DEFAULT 'all', last_added date);
+            INSERT INTO drill_queue VALUES (91,'drill','pending','admitted'), (92,'drill','cleared','noise'),
+                (93,'review','pending','small'), (94,'drill','prescribed','older'); INSERT INTO drill_queue VALUES
+                (95,'drill','pending','older','short');
+        """)
+        assert [r["diagnosis_key"] for r in await focus_history(conn)] == [f"leaf-{i}" for i in range(13)]
+        focus = [dict(spot_leaf=k) for k in ("admitted", "noise", "small", "older")]
+        assert await bind_focus_queue_items(conn, focus) == [91, 94]
+        assert [r.get("queue_id") for r in focus] == [91, None, None, 94]
+        assert await conn.fetchval("SELECT count(*) FROM drill_queue") == 5
+
+    postgres(exercise)
+
+
+def test_ledger_queries_exclude_unrelated_samples_and_cap_results(postgres):
+    from unittest.mock import MagicMock
+    from src.ledger.service import query_ledger_summary, query_ledger_hands
+
+    async def exercise(conn):
+        await conn.execute("""
+            CREATE TEMP TABLE ledger_decisions (
+                source text, strategy_context text, hero_cat text, excluded bool, discarded bool,
+                confidence numeric, spot_category text DEFAULT 'vs3bet', spot_leaf text DEFAULT 'MP_vs3bet_IP',
+                spot_parent text DEFAULT 'MP_vs3bet', ev_loss_bb numeric DEFAULT 0.5, correctness text,
+                gtow_hand_id serial, played_at timestamptz DEFAULT now());
+            INSERT INTO ledger_decisions SELECT 'online','chipev','MP',false,false,0.8 FROM generate_series(1,25);
+            INSERT INTO ledger_decisions VALUES
+                ('live','chipev','MP',false,false,1), ('online','icm','MP',false,false,1),
+                ('online','chipev','MP',false,false,0.79), ('online','chipev','MP',true,false,1),
+                ('online','chipev','MP',false,true,1), ('online','chipev','EP',true,false,1);
+            ALTER TABLE ledger_decisions ALTER COLUMN gtow_hand_id TYPE text;
+            CREATE TEMP TABLE ledger_hands AS SELECT gtow_hand_id, played_at, 'AKs' hero_hand,
+                'HJ' AS position, '' boards FROM ledger_decisions;
+        """)
+        pool = MagicMock()
+        pool.acquire.return_value.__aenter__.return_value = conn
+        summary = await query_ledger_summary(pool, "vs3bet", "MP")
+        assert (summary["excluded_n"], summary["n"], summary["per100"]) == (2, 25, 50)
+        assert summary["top_spots"] == [dict(spot="MP_vs3bet", n=25, total_bb=12.5, per100=50)]
+        await conn.execute("""
+            UPDATE ledger_decisions SET ev_loss_bb=10 WHERE gtow_hand_id::int > 25;
+            UPDATE ledger_decisions SET ev_loss_bb=5, played_at=now()-interval '91 days' WHERE gtow_hand_id='1';
+        """)
+        hands = await query_ledger_hands(pool, "vs3bet", "MP_vs3bet_IP", .5, 90, 20)
+        assert len(hands) == 10 and all(h["ev_loss_bb"] == .5 for h in hands)
+        assert not await query_ledger_hands(pool, "vs3bet", "MP_vs3bet_IP", 1, 90, 20)
+
     postgres(exercise)

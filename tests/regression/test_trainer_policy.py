@@ -33,36 +33,17 @@ def test_defaults_preserve_verified_no_limp_family():
     assert params(apply_trainer_defaults(url))['gmff_variant'] == 'no_limps'
 
 
-@pytest.mark.integration
-def test_custom_spot_resolves_actions_in_selected_no_limp_tree(monkeypatch):
-    from src.training.custom_url import build_custom_spot_url
-    calls = []
-    def resolve(hand, street, index):
-        calls.append(hand.get('gametype'))
-        return dict(gametype=hand.get('gametype', 'MTTGeneral'), depth=20.125,
-                    hero_pos='BTN', villain_pos='BB', history_spot=8,
-                    preflop_actions='F-F-F-F-F-R2-F-C',
-                    flop_actions='', turn_actions='', river_actions='')
-    monkeypatch.setattr('src.gtow.action_resolver.resolve_actions_for_deviation', resolve)
-    p = params(build_custom_spot_url(dict(effective_bb=20, players_at_table=8,
-        hero_position='BTN', preflop_actions='F-F-F-F-F-R2-F-C'), 'flop', 0, 'SRP'))
-    assert calls == ['MTTMRonlyGeneral']
-    assert p['gametype'] == 'MTTMRonlyGeneral'
+@pytest.mark.parametrize("hero,line,expected", [
+    ("BTN", "F-F-F-F-F-R2-F-C", "MTTMRonlyGeneral"),
+    ("BB", "F-F-F-F-F-F-R2-C", "MTTGeneral"),
+    ("SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),  # H4061
+])
+def test_custom_source_selects_the_correct_tree(hero, line, expected):
+    from src.training.custom_url import trainer_source_hand
 
-
-@pytest.mark.integration
-def test_custom_sb_open_preserves_limp_tree(monkeypatch):
-    from src.training.custom_url import build_custom_spot_url
-    def resolve(hand, street, index):
-        assert hand.get('gametype', 'MTTGeneral') == 'MTTGeneral'
-        return dict(gametype='MTTGeneral', depth=20.125, hero_pos='BB',
-                    villain_pos='SB', history_spot=8,
-                    preflop_actions='F-F-F-F-F-F-R2-C',
-                    flop_actions='', turn_actions='', river_actions='')
-    monkeypatch.setattr('src.gtow.action_resolver.resolve_actions_for_deviation', resolve)
-    p = params(build_custom_spot_url(dict(effective_bb=20, players_at_table=8,
-        hero_position='BB', preflop_actions='F-F-F-F-F-F-R2-C'), 'flop', 0, 'SRP'))
-    assert p['gametype'] == 'MTTGeneral'
+    hand = dict(effective_bb=20 if hero != "SB" else 14, players_at_table=8,
+                hero_position=hero, preflop_actions=line)
+    assert trainer_source_hand(hand)["gametype"] == expected
 
 
 def test_persisted_shallow_shortcut_defaults_apply_solution_policy():
@@ -72,15 +53,17 @@ def test_persisted_shallow_shortcut_defaults_apply_solution_policy():
     assert p['gmff_variant'] == 'no_limps'
 
 
+@pytest.mark.integration
 def test_scalar_custom_rejects_cross_family_depths(monkeypatch):
     from src.training.custom_url import build_custom_spot_url, CustomSpotBuildError
-    monkeypatch.setattr('src.gtow.action_resolver.resolve_actions_for_deviation', lambda *args: {
-        'gametype': 'MTTMRonlyGeneral', 'depth': 25.125, 'hero_pos': 'BTN',
+    monkeypatch.setattr('src.gtow.action_resolver.resolve_actions_for_deviation', lambda hand, *_: {
+        'gametype': hand.get('gametype'), 'depth': 25.125, 'hero_pos': 'BTN',
         'villain_pos': 'BB', 'history_spot': 7,
         'preflop_actions': 'F-F-F-F-F-R2-F', 'flop_actions': '',
         'turn_actions': '', 'river_actions': ''})
     with pytest.raises(CustomSpotBuildError, match='depth families'):
-        build_custom_spot_url({'effective_bb':25}, 'preflop', 0, 'SRP', depths=[25,30])
+        hand = dict(effective_bb=25, players_at_table=8, hero_position="BTN", preflop_actions="F-F-F-F-F-R2-F-C")
+        build_custom_spot_url(hand, "preflop", 0, "SRP", depths=[25, 30])
 
 
 @pytest.mark.integration
@@ -110,28 +93,17 @@ def test_training_depth_scope_keeps_boundary_source(depth, scope):
 
 
 @pytest.mark.integration
-def test_live_training_scope_uses_actual_depth_not_legacy_tag():
-    from src.live.flow import drill_url_for
-    p = params(drill_url_for({'street':'preflop','spot_category':'RFI',
-        'position':'BTN','eff_stack':'large','_hand':{'effective_bb':60}}))
-    assert p['depth_list'] == '60.125,80.125,100.125'
-
-
-@pytest.mark.integration
-def test_review_training_scope_does_not_reclassify_diagnostics():
+def test_live_training_scope_and_label_share_the_review_depth():
+    from src.live.flow import drill_url_for, spot_label_zh
     from src.training.review_hand_drill import review_drill_spots
-    options = review_drill_spots({'gametype':'MTTGeneral','effective_bb':60,
-        'players_at_table':8,'hero_position':'BTN','hero_hand':'AsKs',
-        'preflop_actions':'F-F-F-F-F-R2-F-F','streets':[]}, 'H9999')
-    assert options[0]['eff_stack'] == 'large'
-    assert options[0]['depth_scope'] == 'large'
+    from tests.regression.solver_hands import hand
 
-
-@pytest.mark.integration
-def test_live_training_label_uses_actual_source_depth():
-    from src.live.flow import spot_label_zh
-    assert spot_label_zh({'spot_category':'RFI','spot_leaf':'BTN_RFI',
-        'position':'BTN','eff_stack':'large','_hand':{'effective_bb':60}}) == 'BTN RFI (≥60bb)'
+    source = dict(hand("BTN", 60, "F-F-F-F-F-R2-F-F"), hero_hand="AsKs")
+    option = review_drill_spots(source, "H9999")[0]
+    assert option["eff_stack"] == option["depth_scope"] == "large"
+    legacy = dict(option, _hand=source, eff_stack="medium")
+    assert params(drill_url_for(legacy))["depth_list"] == "60.125,80.125,100.125"
+    assert spot_label_zh(legacy) == "BTN RFI (≥60bb)"
 
 
 def test_bvb_shortcuts_retain_limp_tree_when_saved_or_split():
@@ -143,11 +115,3 @@ def test_bvb_shortcuts_retain_limp_tree_when_saved_or_split():
         assert params(link)["gmff_variant"] == "with_limps"
     other = build_drill_url("vsOpen", "preflop", 14, ["BB"], opponent_positions=["BTN"])
     assert params(other)["gametype"] == "MTTMRonlyGeneral"
-
-
-def test_custom_source_uses_h4061_position_when_no_entry_recorded():
-    from src.training.custom_url import trainer_source_hand
-
-    hand = dict(effective_bb=14, players_at_table=8, hero_position="SB",
-                preflop_actions="F-F-F-F-F-F-F-F")
-    assert trainer_source_hand(hand)["gametype"] == "MTTGeneral"

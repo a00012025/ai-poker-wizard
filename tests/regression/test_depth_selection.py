@@ -1,5 +1,8 @@
 import pytest
 
+from src.solver.node_depth import resolve_preflop_nodes
+from tests.regression.solver_hands import hand as _hand, offline_analyzer, street
+
 
 @pytest.mark.parametrize("bb,bucket", [(21.6, 20), (24, 25), (29.3, 30), (None, None), ("x", None)])
 def test_effbb_depth_bucket(bb, bucket):
@@ -21,9 +24,9 @@ def test_fold_detection_uses_the_hero_seat():
     assert hero_folded_preflop(dict(hand, hero_position="UTG"))
     assert hero_folded_preflop(dict(hand, hero_position="UTG+1")) is False
 
+
 @pytest.mark.parametrize("jam,bucket", [(17, 17), (29, 30)])
 def test_open_uses_max_cover_then_shove_uses_commitment(jam, bucket):
-    from src.solver.node_depth import resolve_preflop_nodes
 
     opening, facing = resolve_preflop_nodes(
         preflop_actions=f"F-F-R2.0-F-AI{jam}.0-F-C",
@@ -41,63 +44,35 @@ def test_open_uses_max_cover_then_shove_uses_commitment(jam, bucket):
         assert str(jam) in facing["caveat"] and "30" in facing["caveat"]
 
 
-def test_node_depth_first_action_facing_allin_uses_jammer_commitment():
-    """A first hero decision can already face a shove. BB calling a 31.8bb
-    HJ jam must query the 30bb tree, not BB/list-row 40bb (a622f880)."""
-    from src.solver.node_depth import resolve_preflop_nodes
+@pytest.mark.parametrize("line,hero_stack,effective,expected", [
+    # a622f880: the jammer caps the first decision.
+    ("F-F-AI31.779-C-F-F-C", 43.346, None, {"node": "facing_allin", "eff": 31.8, "depth_bucket": 30}),
+    ("R2-F-F-F-F-F-C", 91.255, 52.405, {"node": "facing_raise", "depth_bucket": 50}),
+    # cd23771b: a short all-in cannot cap a squeeze against a covering caller.
+    ("F-F-F-R2-AI2.521-F-C-AI16.403-F-C", 16.559, 17., {"depth_bucket": 17}),
+])
+def test_bb_first_decision_depth(line, hero_stack, effective, expected):
+    positions = ["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
+    if len(line.split("-")) > 7:
+        positions.insert(1, "UTG+1")
     nodes = resolve_preflop_nodes(
-        preflop_actions="F-F-AI31.779-C-F-F-C",
-        hero_position="BB",
-        position_order=["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        hero_start=43.346, stacks={}, is_icm=False,
+        preflop_actions=line, hero_position="BB", position_order=positions,
+        hero_start=hero_stack, stacks={}, is_icm=False, default_effective=effective,
     )
-    assert len(nodes) == 1
-    assert nodes[0]["node"] == "facing_allin"
-    assert nodes[0]["eff"] == 31.8
-    assert nodes[0]["depth_bucket"] == 30
-
-
-def test_node_depth_first_facing_raise_without_stacks_uses_known_effective():
-    """If the opener's physical stack is absent, retain the already-known
-    effective depth rather than silently substituting hero's deeper stack."""
-    from src.solver.node_depth import resolve_preflop_nodes
-    nodes = resolve_preflop_nodes(
-        preflop_actions="R2-F-F-F-F-F-C",
-        hero_position="BB",
-        position_order=["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        hero_start=91.255, stacks={}, is_icm=False, default_effective=52.405,
-    )
-    assert nodes[0]["node"] == "facing_raise"
-    assert nodes[0]["depth_bucket"] == 50
-
-
-def test_node_depth_short_allin_sidepot_keeps_known_played_effective():
-    """A short all-in plus another caller before hero must not collapse hero's
-    squeeze node onto the short stack (cd23771b: 17bb tree, not 3bb)."""
-    from src.solver.node_depth import resolve_preflop_nodes
-    nodes = resolve_preflop_nodes(
-        preflop_actions="F-F-F-R2-AI2.521-F-C-AI16.403-F-C",
-        hero_position="BB",
-        position_order=["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-        hero_start=16.559, stacks={}, is_icm=False, default_effective=17.0,
-    )
-    assert nodes[0]["depth_bucket"] == 17
+    assert expected.items() <= nodes[0].items()
+    if expected.get("node") == "facing_allin":
+        assert len(nodes) == 1
 
 
 @pytest.mark.integration
 @pytest.mark.gtow
 def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor():
-    """MTTHUGeneral has sub-8bb trees. A 4.34bb shove/call must stay on 4.125
-    and normalize the SB shove to RAI (0495200d), not query 8.125/R2."""
     from src.solver.analyze_hand import analyze_hand_full
-    result = analyze_hand_full({
-        "gametype": "MTTHUGeneral", "players_at_table": 2,
-        "hero_position": "BB", "hero_hand": "Qh8c",
-        "effective_bb": 4.343, "hero_starting_stack": 4.343,
-        "player_stacks": [11.707, 4.343],
-        "preflop_actions": "AI4.243-C",
-        "streets": [{"board": "QdJh2d", "actions": []}],
-    })
+
+    result = analyze_hand_full(_hand(
+        "BB", 4.343, "AI4.243-C", street("QdJh2d"), game="MTTHUGeneral", players=2,
+        hero_hand="Qh8c", hero_starting_stack=4.343, player_stacks=[11.707, 4.343],
+    ))
     preflop = next(s for s in result["hero_spots"] if s["street"] == "preflop")
     assert preflop["params"]["depth"] == 4.125
     assert preflop["params"]["preflop_actions"] == "RAI"
@@ -109,21 +84,11 @@ def test_mtt_hu_depth_below_eight_bb_is_not_clamped_to_general_floor():
     (8, "F-F-F-F-F-F-R2-C", "MTTGeneral"),
 ])
 def test_h3834_only_physical_heads_up_uses_hu_tree(monkeypatch, players, line, tree):
-    from src.solver import analyze_hand
-
-    monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: {"next_actions": {"available_actions": []}})
-    monkeypatch.setattr(analyze_hand, "get_spot_solution", lambda **kw: None)
-    flop = {"board": "4cAh2s", "actions": [
-        {"position": "BB", "action": "X"},
-        {"position": "SB", "action": "R2", "size": 2.0},
-        {"position": "BB", "action": "R4.9", "size": 4.9},
-        {"position": "SB", "action": "C", "size": 2.9},
-    ]}
-    result = analyze_hand.analyze_hand_full({
-        "gametype": "MTTGeneral", "players_at_table": players,
-        "hero_position": "BB", "hero_hand": "9c3c", "effective_bb": 14.2,
-        "preflop_actions": line, "streets": [flop] if players == 2 else [],
-    })
+    flop = street("4cAh2s", ("BB", "X"), ("SB", "R2", 2.), ("BB", "R4.9", 4.9), ("SB", "C", 2.9))
+    case = _hand("BB", 14.2, line, players=players, hero_hand="9c3c")
+    if players == 2:
+        case["streets"].append(flop)
+    result = offline_analyzer(monkeypatch)(case)
     assert result["gametype"] == tree
     assert result["preflop_actions"] == line
     assert {spot["params"]["gametype"] for spot in result["hero_spots"]} == {tree}
@@ -134,7 +99,6 @@ def test_h3834_only_physical_heads_up_uses_hu_tree(monkeypatch, players, line, t
 
 def test_node_depth_icm_returns_none():
     """D1c: ICM hands keep the single find_icm_params depth — resolver opts out."""
-    from src.solver.node_depth import resolve_preflop_nodes
     nodes = resolve_preflop_nodes(
         preflop_actions="F-F-R2.0-F-AI17.0-F-C",
         hero_position="CO",
@@ -145,10 +109,7 @@ def test_node_depth_icm_returns_none():
 
 
 def test_hh_node_effectives_open_vs_facing():
-    """D2: hh_parser.node_effectives derives per-node effectives from exact HH
-    chips. Build a synthetic HH where hero CO (9000 chips, bb=300 -> 30bb)
-    opens, BTN (9000) folds, SB (5100 -> 17bb) jams, hero calls: open node
-    30bb, facing node 17bb."""
+    """Compare exact chips with the solver-depth convention."""
     from src.hands.hh_parser import node_effectives
     nodes = node_effectives(
         positions=["UTG", "HJ", "CO", "BTN", "SB", "BB"],
@@ -164,19 +125,22 @@ def test_hh_node_effectives_open_vs_facing():
     facing = [n for n in nodes if n["node"].startswith("facing")][0]
     assert facing["eff"] == 17.0
 
-
-def test_analyze_per_node_depths_split():
-    """The open spot queries the deep tree; the facing-all-in spot queries the
-    jam-depth tree with a range-mismatch caveat — replacing the old global
-    allin_effective override that dragged the WHOLE hand to jam depth."""
     from src.hands.depth import _build_hero_spot_depths
-    hand = {
-        "effective_bb": 30.0, "hero_starting_stack": 30.0,
-        "hero_position": "CO", "players_at_table": 6,
-        "preflop_actions": "F-F-R2.0-F-AI17.0-F-C",
-        "player_stacks": [42.0, 25.0, 30.0, 30.0, 17.0, 51.0],
-    }
-    spots = _build_hero_spot_depths(hand, is_icm=False, is_cash=False)
-    assert spots["open"]["depth"] == "30.125"
-    assert spots["facing"]["depth"] == "17.125"
-    assert spots["facing"]["caveat"] is not None
+    case = _hand("CO", 30, "F-F-R2.0-F-AI17.0-F-C", players=6, hero_starting_stack=30.,
+                 player_stacks=[42., 25., 30., 30., 17., 51.])
+    spots = _build_hero_spot_depths(case, is_icm=False, is_cash=False)
+    assert (spots["open"]["depth"], spots["facing"]["depth"]) == ("30.125", "17.125")
+    assert spots["facing"]["caveat"]
+
+
+@pytest.mark.integration
+def test_h3956_compact_depth_warning_agrees_with_solver_query(monkeypatch):
+    """Noisy stack estimates must not invent a 25bb warning."""
+    result = offline_analyzer(monkeypatch)(_hand(
+        "HJ", 72.3, "F-F-F-R2.2-F-R8.4-F-F-C", hero_hand="3s3h", hero_starting_stack=83.6,
+        player_stacks=[45.3, 56.5, 18.8, 20.2, 147.2, 22.5, 25.2, 11.2],
+    ))
+    facing = result["hero_spots"][1]
+    assert facing["params"]["depth"] == 80.125
+    assert facing.get("depth_caveat") is None
+    assert "25bb 樹查詢" not in result["text_compact"]

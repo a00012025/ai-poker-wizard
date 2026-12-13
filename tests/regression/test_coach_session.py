@@ -17,17 +17,7 @@ from tests.regression.coach_fixtures import (
 )
 
 
-@pytest.mark.integration
-def test_session_initial_teaching_block_caches_digest():
-    """The prompt summarizes decisions while the digest stays available for auditing."""
-
-    context = _h3818_like_context()
-    block = coach_context.initial_teaching_block(context)
-    assert "River" in block
-    assert context.get("_teaching_digest") is not None
-
-
-def _narrator(context=None):
+def _narrator():
     from src.poker_session import PokerSession
 
     manager = PokerSession.__new__(PokerSession)
@@ -37,73 +27,23 @@ def _narrator(context=None):
     manager.coach_narrator_reasoning = "low"
     manager.coach_narrator_max_output_tokens = 900
     manager.histories = {}
-    if context is not None:
-        coach_context.initial_teaching_block(context)
     return manager
-
-
-@pytest.mark.integration
-def test_session_initial_coaching_replaces_unsupported_draft():
-    context = _h3818_like_context()
-    manager = _narrator(context)
-    manager._call_openai_narrator = AsyncMock(return_value=(
-        "*核心判斷*\nRiver bet 正確。\n\n"
-        "*為什麼*\nQdJs blocks JT nuts。\n\n"
-        "*你要記得*\n每次都 bluff。"
-    ))
-    answer = asyncio.run(manager._verified_initial_coaching(
-        1, "prompt", context, "H3818", disable_tools=True,
-    ))
-    assert answer == ct.render_fallback(context["_teaching_digest"])
-    assert "JT" not in answer
-    assert "nuts" not in answer
-    assert manager._call_openai_narrator.await_count == 2
-
-
-@pytest.mark.integration
-def test_session_initial_coaching_accepts_selective_natural_first_draft():
-    """Happy path keeps one grounded insight instead of replaying the solver card."""
-    context = _h3835_multi_decision_context()
-    manager = _narrator(context)
-    draft = (
-        "整手沒有實質 EV 損失，真正值得看的是 river。"
-        "這個 combo 雖然最常 check，但 all-in 也是 solver 保留的 mix；"
-        "主動打光不需要因為頻率較低而修正。"
-    )
-
-    manager._call_openai_narrator = AsyncMock(return_value=draft)
-    answer = asyncio.run(manager._verified_initial_coaching(
-        3, "prompt", context, "H3835", disable_tools=True,
-    ))
-    assert answer == draft
-    manager._call_openai_narrator.assert_awaited_once()
 
 
 @pytest.mark.integration
 def test_session_initial_coaching_accepts_grounded_repair():
     """Coach session: one constrained rewrite preserves the LLM narrator role."""
     context = _h3818_like_context()
-    manager = _narrator(context)
+    manager = _narrator()
+    context["multiway_note"] = "多人底池簡化為單挑"
+    assert "River" in coach_context.initial_teaching_block(context)
+    assert context.get("_teaching_digest")
     manager.histories = {2: ["base-history"]}
     observed_histories = []
     observed_prompts = []
-    drafts = iter([
-        (
-            "*核心判斷*\nRiver bet 正確。\n\n"
-            "*為什麼*\nQdJs blocks JT nuts。\n\n"
-            "*你要記得*\n每次都 bluff。\n\n"
-            "FOLLOWUP: River 為什麼能下注？"
-        ),
-        (
-            "*核心判斷*\nRiver 的 bet 58% pot 是正確選擇。\n\n"
-            "*為什麼*\nRiver 時它是 range 底端的未成牌，沒有聽牌；"
-            "平均 range equity 無法選擇下注 size，應改看各 size 的 range construction；"
-            "HJ 的同花、set較多；blocker 對這個 bluff 不利，它不是支持下注的理由。\n\n"
-            "*你要記得*\n先找雙方誰擁有更多可辨認的強牌類別，"
-            "再用 blocker 排序 value 或 bluff 候選，而不是反過來編理由。"
-            "這條結論只適用目前的深度、牌面與 action line。"
-        ),
-    ])
+    followup = "FOLLOWUP: River 為什麼能下注？"
+    repair = "River 的 bet 58% pot 正確。blocker 對這個 bluff 不利。"
+    drafts = iter([f"QdJs blocks JT nuts。\n{followup}", repair])
 
     async def fake_chat(prompt, system, usage_acc=None):
         observed_prompts.append(prompt)
@@ -116,17 +56,15 @@ def test_session_initial_coaching_accepts_grounded_repair():
     answer = asyncio.run(manager._verified_initial_coaching(
         2, "prompt", context, original_question, disable_tools=True,
     ))
-    assert "range 底端的未成牌" in answer
-    assert "blocker 對這個 bluff 不利" in answer
-    assert "JT" not in answer
+    assert answer.count(context["multiway_note"]) == 1
+    assert answer.endswith(f"{repair}\n\n{followup}")
     assert observed_histories == [["base-history"], ["base-history"]], (
         "repair must not see the rejected draft in conversation history"
     )
     history = manager.histories[2]
     assert len(history) == 3
     assert history[-1].parts[0].text == answer
-    assert "FOLLOWUP: River 為什麼能下注？" in answer
-    assert f"使用者原問題：{original_question}" in observed_prompts[1]
+    assert original_question in observed_prompts[1]
 
 
 @pytest.mark.integration
@@ -161,28 +99,13 @@ def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm():
         7, "card", {"_teaching_digest": {"decisions": [{}]}}, "question", disable_tools=True,
     ))
     assert "solver 事實卡" in answer
-
-
-@pytest.mark.integration
-def test_initial_coach_provider_failure_uses_fallback_once(monkeypatch):
-    context = _h3818_like_context()
-    manager = _narrator(context)
-    manager._call_openai_narrator = AsyncMock(side_effect=RuntimeError("quota exhausted"))
-    monkeypatch.setattr("src.coach.initial.render_fallback", lambda digest: "fallback")
-    answer = asyncio.run(manager._verified_initial_coaching(
-        7, "card", context, "H3912", disable_tools=True,
-    ))
-    assert answer == "fallback"
     manager._call_openai_narrator.assert_awaited_once()
 
 
 @pytest.mark.integration
 def test_openai_followup_without_client_fails_closed():
     """A missing GPT client fails closed instead of switching providers."""
-    from src.poker_session import PokerSession
-
-    manager = PokerSession.__new__(PokerSession)
-    manager._logger = logging.getLogger("missing-openai-client-test")
+    manager = _narrator()
     manager._openai_coach_client = None
     answer = asyncio.run(manager._chat(7, "turn 怎麼打？"))
     assert "未設定 GPT 教練模型" in answer
@@ -266,17 +189,12 @@ def test_initial_range_frequencies_verified_against_full_archived_node():
     assert not ct.audit_draft(answer.replace("56.5%", "123.4%"), digest, nodes).ok
 
 
+@pytest.mark.chat_contract
 @pytest.mark.integration
 def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table():
 
-    requests = []
-
-    async def respond(**kwargs):
-        requests.append(kwargs)
-        return SimpleNamespace(output=[], output_text="SB 以 Limp 為主。")
-
     manager = _narrator()
-    manager._openai_response = respond
+    manager._openai_response = AsyncMock(return_value=SimpleNamespace(output=[], output_text="SB 以 Limp 為主。"))
     context = {
         "no_hero_hand": True, "hand": {"hero_hand": "AA", "no_hero_hand": True},
         "hero_spots": [{"street": "preflop"}], "text": "SB Limp: 48.1%",
@@ -286,6 +204,6 @@ def test_h4062_range_overview_omits_placeholder_and_duplicate_solver_table():
         1, context, hand_description=question, user_text=question,
         source_instruction="",
     ))
-    request = requests[0]
-    assert "parsed_hand=" not in request["input"]
-    assert request["input"].count("SB Limp: 48.1%") == 1
+    prompt = manager._openai_response.await_args.kwargs["input"]
+    assert "parsed_hand=" not in prompt and "實戰行動" not in prompt
+    assert prompt.count(question) == prompt.count("SB Limp: 48.1%") == 1

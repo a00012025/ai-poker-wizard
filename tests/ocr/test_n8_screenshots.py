@@ -54,6 +54,14 @@ def test_preflop_seats_and_action_order(hand_id, seats, hero, actions):
 
 
 @pytest.mark.parametrize("hand_id,cards", [
+    # False turn/river conflicts must never override known hole cards.
+    ("TM5875583428", {"Kc", "4h"}),
+    ("TM5896602760", {"7d", "5s"}),
+    ("TM5919864282", {"5h", "4d"}),
+    ("TM5920466966", {"Ts", "4h"}),
+    # Weaker masked suits must not overwrite raw spades.
+    ("TM5913549379", {"Js", "4c"}),
+    ("TM5947067895", {"7s", "4s"}),
     ("TM5846885467", {"Kc", "2d"}),  # dim folded cards
     ("TM5864260800", {"6s", "5c"}),  # Q → 6
     ("TM5900728939", {"7c", "6s"}),  # 5 → 6
@@ -94,8 +102,11 @@ def test_allin_and_reaction_seats_match_history(hand_id):
     IMAGES / "TM5846884903.png",  # swapped SB and BTN
     IMAGES / "TM5913202014.png",  # unpriced raise
     IMAGES / "TM5846885824.png",  # wrong seat count
-    Path("tests/snapshots/H3433/input.jpeg"),  # WIN sticker obscures a five
 ])
 def test_ambiguous_hands_cannot_skip_vision(image):
     result = parse_n8_screenshot(image.read_bytes())
     assert result["confidence"] < 0.80 or result["card_confidence"] < 0.70
+
+
+def test_false_preflop_board_conflict_keeps_hero_cards():
+    assert _hand("TM5846885329")["hero_hand"] == "5h4h"

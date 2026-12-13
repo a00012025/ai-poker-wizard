@@ -1,6 +1,8 @@
+from datetime import datetime, timezone
 from unittest.mock import Mock
 
 from src.live.cards import repair_card_literals_from_block
+from src.live.decisions import build_hand_rows
 from src.live.parser import LiveTokenizedHand
 
 
@@ -88,3 +90,15 @@ def lexical_hand(depth, position, cards, preflop, *streets):
         "preflop_actions": preflop,
         "streets": [{"board_text": board, "actions": moves} for board, moves in streets],
     }
+
+
+def parsed_hand(depth, hero, cards, line, *streets, **extra):
+    return {
+        "players_at_table": 8, "effective_bb": depth, "hero_position": hero,
+        "hero_hand": cards, "preflop_actions": line, "streets": list(streets), **extra,
+    }
+
+
+def ledger_rows(hand, deviations=None, *, raw="raw", history=None):
+    played = datetime(2026, 7, 10, 12, tzinfo=timezone.utc)
+    return build_hand_rows(hand, "live:example", played, raw, deviations or {}, history)

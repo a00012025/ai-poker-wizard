@@ -40,6 +40,8 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
         "code": "C", "frequency": 1.0, "opener": "UTG",
     }
     assert digest["all_decisions"][0]["ev_loss_bb"] == pytest.approx(0.46)
+    assert "Preflop ①" in fallback and "0.46bb" in fallback
+    assert "整手沒有實質 EV 損失" not in fallback
     assert "不能判定 call/fold" not in fallback
     assert "solver 對 AJs 是 Call 100%" in fallback
     assert "LJ 面對 UTG open 的整體 call range" in fallback
@@ -74,32 +76,6 @@ def test_coach_teaching_range_only_fallback_is_self_audited_with_call_range():
     assert "77+~" in fallback
     assert "Fold（21 combos）" not in fallback
     assert ct.audit_draft(fallback, digest).ok, fallback
-
-
-def test_coach_teaching_fallback_summary_uses_coverage_ev_loss_before_range_only_focus():
-    """A range-only selected focus must not hide an earlier known EV loss."""
-    digest = ct.build_teaching_digest(_h3944_zero_preflop_range_context())
-    digest["allowed_bb"].append(0.32)
-    digest["allowed_percentages"].append(60.0)
-    digest["all_decisions"].insert(0, {
-        "street": "preflop",
-        "coverage_label": "Preflop ①",
-        "coverage_verdict": "raise 60% pot 有實質 EV 損失，應偏向 call",
-        "coverage_reason": "這個 hand class 在目前 preflop node 幾乎純用 call",
-        "ev_loss_bb": 0.32,
-        "ev_loss_pot": 0.01,
-        "actual_action": {"code": "R6.1", "frequency": 0.0},
-        "preferred_action": {"code": "C", "frequency": 1.0, "label": "call"},
-        "best_action_by_ev": {"code": "C", "frequency": 1.0, "label": "call"},
-        "action_contract": {"frequencies": {"R6.1": 0.0, "C": 1.0}},
-        "range_plan": {"facing_bet": False},
-    })
-
-    fallback = ct.render_fallback(digest)
-
-    assert "Preflop ①" in fallback
-    assert "0.32bb" in fallback
-    assert "整手沒有實質 EV 損失" not in fallback
 
 
 def test_range_only_cannot_compare_unknown_exact_response_ev():

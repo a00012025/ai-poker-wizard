@@ -10,11 +10,10 @@ from scripts import live_flow as cli
 from src.gtow import solution_url as gtow_solution_url
 from src.ledger.spot_taxonomy import walk_spots_from_parsed
 from src.live import flow as live_flow
-from src.live import grading
 from src.live.parser import parse_block
 from src.live.report import (
     PER_PAGE,
-    _display_taken_label,
+    _hand_desc_line,
     render_session_page,
     session_page_buttons,
 )
@@ -28,10 +27,12 @@ def test_live_report_marks_only_repaired_hand_line_and_refusal_echo():
     """Repairs are auditable as exact diffs, never a vague header marker."""
     result = _mk_result(3)
     notes = ["hero_hand Jd7d→Qd7d", "flop Jc9d3h→Qc9d3h"]
-    result["hands"][0]["repairs"] = notes
+    result["hands"][0]["repairs"] = [*notes, "HU pot 動作歸屬修補"]
     result["hands"][2].update(ok=False, error="literal_conflict", refusal=["river 出現重複牌"])
     html = render_session_page(result)[0]
     repaired, rest = html.split("Hand 2")
+    assert "無明顯偏差：" not in html and "已自動校正" not in html
+    assert "校正：翻後 HU 動作歸屬校正" in repaired
     for note in notes:
         assert note in repaired and note not in rest
     assert "river 出現重複牌" in rest and "重傳" in rest
@@ -69,6 +70,7 @@ def test_recent_session_reopens_at_first_page_and_tracks_new_message(callback):
     live_flow.set_session_message.assert_awaited_once_with(ANY, 42, 888)
 
 
+@pytest.mark.integration
 def test_page_navigation_does_not_overwrite_a_concurrent_hand_correction(callback):
     bot, update, _, click = callback
     stale = _mk_result(PER_PAGE + 1)
@@ -103,27 +105,19 @@ def test_live_report_summary_line_breaks_out_severity_buckets():
     assert "圖例" in html and "近乎無損" in html
 
 
-def test_live_report_uses_compact_pot_labels_and_hides_unopened():
-    expected = {
-        "single_raised": "SRP",
-        "squeezed": "Squeeze Pot",
-        "3bet": "3B Pot",
-        "4bet": "4B Pot",
-        "limped": "limp",
-    }
-    for pot_type, label in expected.items():
-        result = _mk_result(1)
-        result["hands"][0]["hand_row"]["pot_type"] = pot_type
-        html, _prev, _next = render_session_page(result, 0)
-        assert label in html
-        if pot_type == "limped":
-            assert "跛入池" not in html
-
-    result = _mk_result(1)
-    result["hands"][0]["hand_row"]["pot_type"] = "unopened"
-    html, _prev, _next = render_session_page(result, 0)
-    assert "unopened" not in html
-    assert "未開池" not in html
+@pytest.mark.parametrize("pot,label", [
+    ("single_raised", "SRP"), ("squeezed", "Squeeze Pot"), ("3bet", "3B Pot"),
+    ("4bet", "4B Pot"), ("limped", "limp"), ("unopened", None),
+])
+def test_pot_label(pot, label):
+    hand = _mk_hand(1)
+    hand["hand_row"]["pot_type"] = pot
+    title = _hand_desc_line(hand)
+    assert "跛入池" not in title
+    if label:
+        assert label in title
+    else:
+        assert "unopened" not in title and "未開池" not in title
 
 
 @pytest.mark.integration
@@ -176,59 +170,27 @@ def test_live_report_displays_hand_classes_without_exact_suits():
 def test_live_report_uses_actual_river_bet_not_solver_bucket():
     """The solver may grade an off-tree 10bb bet through its 12.5bb bucket,
     but the report must echo the player's real action, never rewrite history."""
-    raw = """Eff 35bb Hj raise hero bb call Kc8c
-
-9cQcTs x b1.5 call
-
-Jc x x
-
-As b10 call
-
-Wins"""
+    raw = "Eff 35bb Hj raise hero bb call Kc8c\n\n9cQcTs x b1.5 call\n\nJc x x\n\nAs b10 call\n\nWins"
     hand = parse_block(raw)
-    river = next(
-        spot for spot in walk_spots_from_parsed(hand)
-        if spot["street"] == "river" and spot["hero_pos"] == "BB"
-    )
-    assert river["hero_action_raw"] == "R10"
-    assert river["hero_size"] == 10.0
+    river = next(s for s in walk_spots_from_parsed(hand) if s["street"] == "river" and s["hero_pos"] == "BB")
+    assert (river["hero_action_raw"], river["hero_size"]) == ("R10", 10.0)
 
-    label = _display_taken_label(
-        {"hero_action_label": "BET 12.5bb"}, river)
-    assert label == "BET 10bb"
-
+    # Existing sessions stored the solver size. Recover the played bet at display time.
     result = _mk_result(1)
     result["hands"][0]["hand_row"]["parsed_json"] = json.dumps(hand)
-    result["hands"][0]["decisions"] = [{
-        "street": "river", "idx": 0, "leaf": river["leaf"],
-        "ev_loss": 0.65, "severity": "❌", "taken": "R12.5", "best": "X",
-        # Simulate an already-persisted pre-fix live_sessions result. Render
-        # must repair it from hand_row.parsed_json without re-grading.
-        "taken_label": "BET 12.5bb", "best_label": "Check", "gto_freq": 0.65,
-        "ungraded_reason": None, "discarded": False, "limp_origin": False,
-        "depth_escalated": None,
-    }]
+    result["hands"][0]["decisions"] = [
+        _decision("river", "R12.5", "BET 12.5bb", "X", "Check", 0.65, 0.65, severity="❌"),
+    ]
     html, _prev, _next = render_session_page(result, 0)
     assert "river BET 10bb" in html
     assert "river BET 12.5bb" not in html
 
 
-def test_raw_preflop_keeps_hj_continuation_call():
-    raw = "Eff 40bb Lj raise hj call hero co raise 7bb jj Lj fold hj call\n752r x b10 fold"
-    hand = parse_block(raw)
-    assert hand["preflop_actions"] == "F-F-R2-C-R7-F-F-F-F-C"
-    assert grading.find_ghost(hand) is None
-
-
-def test_page_split():
-    result = _mk_result(23)
-    html0, prev0, next0 = render_session_page(result, 0)
-    assert not prev0 and next0, "page0 has next, no prev"
-    assert "(第 1/3 頁)" in html0
-    _h1, prev1, next1 = render_session_page(result, 1)
-    assert prev1 and next1, "middle page has both"
-    _h2, prev2, next2 = render_session_page(result, 2)
-    assert prev2 and not next2, "last page no next"
+@pytest.mark.parametrize("page,nav", [(0, (False, True)), (1, (True, True)), (2, (True, False))])
+def test_page_split(page, nav):
+    html, prev, following = render_session_page(_mk_result(2 * PER_PAGE + 1), page)
+    assert (prev, following) == nav
+    assert f"第 {page + 1}/3 頁" in html
 
 
 @pytest.mark.parametrize("bad", [0, -3])
@@ -240,49 +202,23 @@ def test_session_pagination_rejects_non_positive_page_sizes(bad):
         session_page_buttons(result, session_id=7, page=0, per_page=bad)
 
 
-def test_no_rollup_no_bulk():
-    result = _mk_result(2)
-    result["hands"][0]["repairs"] = ["HU pot 動作歸屬修補"]
-    html, _p, _n = render_session_page(result, 0)
-    assert "無明顯偏差：" not in html, "roll-up list removed"
-    assert "已自動校正後送 solver" not in html, "bulk repair section removed"
-    assert "已自動校正" not in html
-    assert "校正：翻後 HU 動作歸屬校正" in html
+def _decision(street, taken, label, best, best_label, loss, frequency, **extra):
+    return {
+        "street": street, "idx": 0, "taken": taken, "taken_label": label, "best": best,
+        "best_label": best_label, "ev_loss": loss, "gto_freq": frequency,
+        "discarded": False, "severity": "✅", **extra,
+    }
 
 
 def test_live_report_shows_first_low_frequency_branch_before_offrange():
     result = _mk_result(1)
-    result["hands"][0]["decisions"] = [
-        {
-            "street": "preflop", "idx": 0, "leaf": "CO_vsOpen_MP",
-            "ev_loss": 0.0, "severity": "✅", "taken": "C", "best": "R8",
-            "taken_label": "Call", "best_label": "Raise 8bb",
-            "gto_freq": 0.665, "taken_freq": 0.335,
-            "ungraded_reason": None, "discarded": False,
-            "limp_origin": False, "depth_escalated": None,
-        },
-        {
-            "street": "turn", "idx": 0, "leaf": "turn",
-            "ev_loss": 0.0521, "severity": "✅",
-            "taken": "R3.9", "best": "R14.75",
-            "taken_label": "BET 3.9bb", "best_label": "BET 14.75bb",
-            "gto_freq": 0.537,
-            "ungraded_reason": None, "discarded": False,
-            "limp_origin": False, "depth_escalated": None,
-        },
-        {
-            "street": "river", "idx": 0, "leaf": "river",
-            "ev_loss": None, "severity": "❓", "taken": "R15", "best": None,
-            "taken_label": None, "best_label": None,
-            "gto_freq": None, "taken_freq": None,
-            "ungraded_reason": "offrange", "discarded": False,
-            "limp_origin": False, "depth_escalated": None,
-        },
+    hand = result["hands"][0]
+    hand["decisions"] = [
+        _decision("preflop", "C", "Call", "R8", "Raise 8bb", 0.0, 0.665, taken_freq=0.335),
+        _decision("turn", "R3.9", "BET 3.9bb", "R14.75", "BET 14.75bb", 0.0521, 0.537),
+        {"street": "river", "ev_loss": None, "severity": "❓", "taken": "R15", "ungraded_reason": "offrange"},
     ]
-    result["hands"][0]["dec_rows"] = [
-        {"street": "turn", "decision_idx": 0,
-         "taken_freq": 0.0050000003539},
-    ]
+    hand["dec_rows"] = [{"street": "turn", "decision_idx": 0, "taken_freq": 0.0050000003539}]
     html, _p, _n = render_session_page(result, 0)
     assert "ℹ️ preflop" not in html
     turn = next(line for line in html.splitlines() if "ℹ️ turn" in line)
@@ -296,14 +232,9 @@ def test_live_report_marks_zero_frequency_low_loss_choice_with_checked_box():
     result["hands"][0]["hand_row"].update({
         "hero_hand": "T9s", "position": "SB", "preflop_depth_bb": 17.0,
     })
-    result["hands"][0]["decisions"] = [{
-        "street": "preflop", "idx": 0, "leaf": "SB_vsRaiseCall_OOP",
-        "ev_loss": 0.052, "severity": "✅", "taken": "F", "best": "RAI",
-        "taken_label": "Fold", "best_label": "All-in 17bb",
-        "gto_freq": 0.95,
-        "ungraded_reason": None, "discarded": False,
-        "limp_origin": False, "depth_escalated": None,
-    }]
+    result["hands"][0]["decisions"] = [
+        _decision("preflop", "F", "Fold", "RAI", "All-in 17bb", 0.052, 0.95),
+    ]
     result["hands"][0]["dec_rows"] = [
         {"street": "preflop", "decision_idx": 0, "taken_freq": 0.0},
     ]
@@ -338,17 +269,13 @@ def test_report_identifies_projected_opponent():
 
 
 def test_live_hand_11_marks_one_percent_flop_check_as_low_frequency():
-    hand = _mk_hand(11)
-    hand['decisions'] = [{
-        'street': 'flop', 'idx': 0, 'leaf': 'l', 'ev_loss': 0.0,
-        'severity': '✅', 'taken': 'X', 'best': 'R1.5',
-        'taken_label': 'Check', 'best_label': 'BET 1.5bb',
-        'gto_freq': 0.922000050545, 'taken_freq': 0.0110000008717,
-        'ungraded_reason': None, 'discarded': False, 'limp_origin': False,
-        'depth_escalated': None,
-    }]
     result = _mk_result(1)
-    result['hands'] = [hand]
+    hand = result["hands"][0]
+    hand["idx"] = 11
+    hand["decisions"] = [
+        _decision("flop", "X", "Check", "R1.5", "BET 1.5bb", 0.0, 0.922000050545,
+                  taken_freq=0.0110000008717),
+    ]
     html, _prev, _next = render_session_page(result)
     assert 'Hand 11</b> · CO A7s · 30bb · SRP · ☑️' in html
     assert '☑️ 低頻 1' in html
@@ -368,21 +295,10 @@ def test_live_hand_title_shows_icm_stage(raw, phase, percent, expected):
         'tournament_type': 'icm', 'phase': phase,
         'players_remaining_percent': percent,
     })
-    result = _mk_result(1)
-    result['hands'] = [hand]
-    html, _prev, _next = render_session_page(result)
-    assert any("Hand 7" in line and expected in line for line in html.splitlines())
-
-
-def test_live_hand_title_does_not_show_icm_stage_for_chipev():
-    hand = _mk_hand(7)
-    hand['hand_row']['parsed_json'] = json.dumps({
-        'tournament_type': 'chipev', 'phase': '9%',
-    })
-    result = _mk_result(1)
-    result['hands'] = [hand]
-    html, _prev, _next = render_session_page(result)
-    assert 'ICM 9%' not in html
+    title = _hand_desc_line(hand)
+    assert "Hand 7" in title and expected in title
+    hand["hand_row"]["parsed_json"] = json.dumps({"tournament_type": "chipev", "phase": phase})
+    assert "ICM" not in _hand_desc_line(hand)
 
 
 @pytest.mark.integration

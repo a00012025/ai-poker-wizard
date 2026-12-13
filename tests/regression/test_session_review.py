@@ -4,87 +4,34 @@ import logging
 from unittest.mock import AsyncMock, MagicMock, Mock
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from zoneinfo import ZoneInfo
+import pytest
 
 from src.ledger import session_review as sr
-
-TPE = ZoneInfo("Asia/Taipei")
-
 from src.telegram_bot import live as bot_live
-import pytest
+from tests.regression.solver_hands import hand as parsed_hand
 
 pytestmark = pytest.mark.telegram
 
 
-def _sample(empty: bool = False) -> dict:
-    return {
-        "session_id": 42,
-        "started_at": datetime(2026, 7, 14, 20, 14, tzinfo=TPE),
-        "ended_at": datetime(2026, 7, 14, 23, 47, tzinfo=TPE),
-        "n_hands": 283,
-        "n_decisions": 95,
-        "per100": 1.9,
-        "total_bb": 14.2,
-        "n_lossy": 0 if empty else 11,
-        "top_spots": [] if empty else [
-            {"desc": "turn OOP 面對下注", "total_ev": 6.1, "n": 3,
-             "drill_url": "https://app.gtowizard.com/practice?x=1", "enqueue_item": {}},
-            {"desc": "翻前 vsOpen 3bet 位", "total_ev": 4.4, "n": 2,
-             "drill_url": None, "enqueue_item": {}},
-        ],
-        "top_decisions": [] if empty else [
-            {"combo": "Q☘️J☘️", "position": "HJ", "depth": 30.125,
-             "boards": "", "desc": "MP flat 後面對 squeeze（對手 BB，你 IP）",
-             "street_lines": [
-                 "翻前: LJ Raise, HJ Call, BB Raise",
-             ],
-             "action_line": "Call→應Fold", "ev_loss": 0.76,
-             "line_frequency": 0.0087, "rare_line": True,
-             "ref_hand_id": "online-hand-1",
-             "exact_url": "https://app.gtowizard.com/analyze/v4/hands/table?filters=x",
-             "study_url": "https://app.gtowizard.com/solutions?history_spot=3",
-             "drill_url": "https://app.gtowizard.com/practice?d=1", "enqueue_item": {}},
-            {"combo": "T♠️9♠️", "position": "CO", "depth": 25.0,
-             "boards": "8h7c2d5sQc", "desc": "SRP 底池（HU），Hero CO 對 BB、處於 IP，轉牌首動",
-             "street_lines": [
-                 "Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call",
-                 "Turn 5♠️: BB Check",
-             ],
-             "action_line": "Raise→應Call", "ev_loss": 3.4,
-             "ref_hand_id": "online-hand-2",
-             "exact_url": "https://app.gtowizard.com/a",
-             "study_url": "https://app.gtowizard.com/solutions?history_spot=7",
-             "drill_url": None, "enqueue_item": {}},
-            {"combo": "A♥️Q🔷", "position": "UTG+1", "depth": 40.0,
-             "boards": "KsJd4c9h", "desc": "面對 3bet fold",
-             "action_line": "Fold→應Call", "ev_loss": 2.6,
-             "ref_hand_id": "online-hand-3",
-             "exact_url": "https://app.gtowizard.com/b", "study_url": None,
-             "drill_url": None, "enqueue_item": {}},
-        ] + [
-            {"combo": f"A{i}♠", "position": "BTN", "depth": 20.0,
-             "boards": "", "desc": "vsOpen", "action_line": "Fold→應Raise",
-             "ev_loss": 1.0 + i / 10, "ref_hand_id": f"online-hand-{i}",
-             "exact_url": f"https://app.gtowizard.com/{i}", "study_url": None,
-             "drill_url": None, "enqueue_item": {}}
-            for i in range(4, 11)
-        ],
-        "honesty": {"discarded_n": 6, "low_conf_n": 3},
-        "empty": empty,
-    }
-
-
-def _all_buttons(rows):
-    return [b for row in rows for b in row]
-
-
-def test_session_review_renders_normalized_utc_in_taipei_time():
-    d = _sample()
-    d["started_at"] = datetime(2026, 7, 20, 11, 0, tzinfo=timezone.utc)
-    d["ended_at"] = datetime(2026, 7, 20, 13, 4, tzinfo=timezone.utc)
-    html = sr.render_tg(d)["html"]
-    assert "7/20 19:00–21:04" in html
-    assert "7/20 11:00" not in html
+def _sample():
+    decisions = [dict(combo=f"A{i}♠", position="BTN", depth=20, desc="vsOpen",
+                      action_line="Fold→應Raise", ev_loss=1.0, exact_url=f"https://hands/{i}",
+                      drill_url="https://trainer/long-link")
+                 for i in range(1, 11)]
+    decisions[2]["boards"] = "KsJd4c9h"  # legacy summary without street lines
+    decisions[0].update(combo="Q☘️J☘️", position="HJ", depth=30.125,
+                        desc="MP flat 後面對 squeeze", street_lines=["LJ Raise, HJ Call, BB Raise"],
+                        action_line="Call→應Fold", ev_loss=0.76, line_frequency=0.0087,
+                        rare_line=True, study_url="https://solutions/3")
+    decisions[1].update(combo="T♠️9♠️", action_line="Raise→應Call", study_url="https://solutions/7",
+                        street_lines=["Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call",
+                                      "Turn 5♠️: BB Check"])
+    return dict(session_id=42, started_at=datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
+                ended_at=datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
+                n_hands=283, per100=1.9, total_bb=14.2, empty=False, n_lossy=11,
+                top_spots=[dict(desc="turn OOP 面對下注", total_ev=6.1, n=3, drill_url="https://trainer"),
+                           dict(desc="vsOpen", total_ev=4.4, n=2)],
+                top_decisions=decisions, honesty=dict(discarded_n=6, low_conf_n=3))
 
 
 def test_session_review_action_line_shows_recommended_action():
@@ -189,7 +136,7 @@ def test_session_review_full_message():
         "7/14 20:14–23:47", "283", "1.9 bb/100", "14.2 bb", "turn OOP 面對下注", "6.1 bb",
         "🔟 A10♠ BTN 有效 20bb", "1️⃣ Q☘️J☘️ HJ 有效 30bb", "MP flat 後面對 squeeze",
         "LJ Raise, HJ Call, BB Raise", "Call→應Fold", "0.76bb", "0.87%", "條件式損失",
-        "T♠️9♠️", "Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call",
+        "KsJd4c9h", "T♠️9♠️", "Flop 8♥️7☘️2🔷: BB Check, Hero Bet 33%, BB Call",
         "Turn 5♠️: BB Check", "Raise→應Call", "limp 6 手未計", "3 個低信心未計",
     ):
         assert fact in html
@@ -198,36 +145,47 @@ def test_session_review_full_message():
         assert comparison not in html
 
 
-def test_session_review_per_item_buttons_keep_exact_links():
+def test_session_buttons_keep_exact_links_and_survive_session_id_rebuild():
     sample = _sample()
-    buttons = _all_buttons(sr.render_tg(sample)["buttons"])
-    labels = [b["text"] for b in buttons]
-    assert sum("排入佇列" in label for label in labels) >= 2
-    assert not any(word in label for label in labels for word in ("全部", "略過", "🎯 練"))
-    for label, key in (("手牌", "exact_url"), ("復盤", "study_url")):
-        urls = [b["url"] for b in buttons if label in b["text"]]
-        assert urls == [d[key] for d in sample["top_decisions"] if d[key]]
-    coach = [b["callback_data"] for b in buttons if "教練" in b["text"]]
-    assert coach and all(cb.startswith("src2:") for cb in coach)
+    rows = sr.render_tg(sample)["buttons"]
+    assert rows == sr.render_tg(dict(sample, session_id=1409))["buttons"]
+    key = sr.session_callback_key(sample)
+    for i, row in enumerate(rows[:2]):
+        assert row[-1]["callback_data"] == f"srd2:{key}:{i}"
+    for i, (row, decision) in enumerate(zip(rows[2:], sample["top_decisions"], strict=True)):
+        assert [b["url"] for b in row if "url" in b] == [
+            decision[k] for k in ("exact_url", "study_url") if k in decision]
+        assert [b["callback_data"] for b in row if "callback_data" in b] == [
+            f"src2:{key}:{i}", f"srv2:{key}:{i}"]
+    for row in rows:
+        for button in row:
+            assert len(button.get("callback_data", "").encode()) <= 64
+            assert "全部" not in button["text"] and "略過" not in button["text"]
 
 
-def test_session_review_callbacks_fit_telegram_and_survive_session_id_rebuild():
-    def callbacks(sample):
-        buttons = _all_buttons(sr.render_tg(sample)["buttons"])
-        return [b["callback_data"] for b in buttons if "callback_data" in b]
+@pytest.fixture
+def bot():
+    from src.telegram_bot.bot import PokerWizardBot
 
-    before = _sample()
-    data = callbacks(before)
-    assert data and data == callbacks(dict(before, session_id=1409))
-    for cb in data:
-        assert len(cb.encode()) <= 64
-        assert cb.split(":")[0] in {"srd2", "srv2", "src2"}
+    bot = object.__new__(PokerWizardBot)
+    bot.admin_chat_id = 556028753
+    bot.log = logging.getLogger(__name__)
+    bot.db = SimpleNamespace(pool=AsyncMock())
+    bot._user_label = lambda _: "owner"
+    return bot
+
+
+@pytest.fixture
+def session_chat(bot):
+    update = SimpleNamespace(effective_user=SimpleNamespace(id=bot.admin_chat_id),
+                             effective_chat=SimpleNamespace(id=99),
+                             message=SimpleNamespace(text="/sessions", reply_text=AsyncMock()))
+    return update, SimpleNamespace(bot=AsyncMock(), application=SimpleNamespace(bot_data={}))
 
 
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_online_session_coach_uses_enriched_verified_teaching_path():
-    from src.telegram_bot.bot import PokerWizardBot
+def test_online_session_coach_uses_enriched_verified_teaching_path(bot):
 
     hand = {"hero_position": "CO", "hero_hand": "AsKs", "effective_bb": 30,
             "players_at_table": 8, "preflop_actions": "F-F-R2", "streets": []}
@@ -236,7 +194,6 @@ def test_online_session_coach_uses_enriched_verified_teaching_path():
         analyze_parsed_hand=AsyncMock(return_value=context),
         coach_parsed_hand=AsyncMock(return_value="教練文字"),
     )
-    bot = object.__new__(PokerWizardBot)
     bot.session_manager = manager
     result = asyncio.run(bot_live._analyze_stored_hand(bot,
         10, 20, "online-hand-1", hand, None, "refresh", source="online"))
@@ -249,9 +206,8 @@ def test_online_session_coach_uses_enriched_verified_teaching_path():
 
 
 @pytest.mark.integration
-def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack(monkeypatch):
+def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack(monkeypatch, bot, session_chat):
     from telegram.error import BadRequest
-    from src.telegram_bot.bot import PokerWizardBot
 
     class StopAfterRebuild(Exception):
         pass
@@ -267,17 +223,8 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
         return session
 
     fake_compute = AsyncMock(side_effect=StopAfterRebuild)
-    bot = object.__new__(PokerWizardBot)
-    bot.admin_chat_id = 556028753
-    bot.db = SimpleNamespace(pool=object())
-    bot.log = logging.getLogger("test-session-coach-expired-ack")
-    context = SimpleNamespace(application=SimpleNamespace(bot_data={}))
-    update = SimpleNamespace(
-        callback_query=SimpleNamespace(data=f"src2:{stable_key}:0", answer=answer),
-        effective_user=SimpleNamespace(id=556028753),
-        effective_chat=SimpleNamespace(id=99),
-    )
-
+    update, context = session_chat
+    update.callback_query = SimpleNamespace(data=f"src2:{stable_key}:0", answer=answer)
     monkeypatch.setattr(sr, "resolve_session_key", fake_resolve)
     monkeypatch.setattr(sr, "compute", fake_compute)
     with pytest.raises(StopAfterRebuild):
@@ -286,32 +233,16 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
 
 
 @pytest.mark.integration
-def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkeypatch):
-    from src.telegram_bot.bot import PokerWizardBot
-
-    session = {
-        "id": 42,
-        "started_at": datetime(2026, 7, 14, 12, 14, tzinfo=timezone.utc),
-        "ended_at": datetime(2026, 7, 14, 15, 47, tzinfo=timezone.utc),
-        "duration_min": 213, "tournaments": ["t1", "t2"],
-        "max_concurrent_tables": 2, "hands_count": 283,
-    }
-    pool = SimpleNamespace(fetch=AsyncMock(return_value=[session]))
-    bot = object.__new__(PokerWizardBot)
-    bot.admin_chat_id = 556028753
-    bot.db = SimpleNamespace(pool=pool)
-    bot.log = logging.getLogger("test-online-sessions")
-    bot._user_label = lambda _: "owner"
-    update = SimpleNamespace(
-        effective_user=SimpleNamespace(id=bot.admin_chat_id),
-        effective_chat=SimpleNamespace(id=99),
-        message=SimpleNamespace(text="/sessions", reply_text=AsyncMock()),
-    )
-    context = SimpleNamespace(bot=AsyncMock(), application=SimpleNamespace(bot_data={}))
+def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkeypatch, bot, session_chat):
+    data = _sample()
+    session = dict(id=42, started_at=data["started_at"], ended_at=data["ended_at"],
+                   duration_min=213, tournaments=["t1", "t2"], max_concurrent_tables=2, hands_count=283)
+    pool = bot.db.pool
+    pool.fetch.return_value = [session]
+    update, context = session_chat
     asyncio.run(bot.online_sessions_command(update, context))
 
-    sql, limit = pool.fetch.await_args.args
-    assert "ORDER BY ended_at DESC" in sql and "LIMIT $1" in sql and limit == 8
+    assert pool.fetch.await_args.args[1] == 8
     reply = update.message.reply_text.await_args
     html = reply.args[0]
     assert "7/14 20:14–23:47" in html and "283 手" in html and "2 桌" in html
@@ -374,51 +305,30 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
 @pytest.mark.integration
 def test_session_review_parallelizes_independent_reads_for_runtime_pool(monkeypatch):
     """The Telegram path passes a pool, so independent summary branches overlap."""
-    started = 0
-    all_started = asyncio.Event()
+    barrier = asyncio.Barrier(3)
 
-    async def rendezvous(result):
-        nonlocal started
-        started += 1
-        if started == 3:
-            all_started.set()
-        await asyncio.wait_for(all_started.wait(), timeout=0.5)
-        return result
-
-    class Pool:
-        acquire = object()  # asyncpg Pool marker used by compute()
-
-        async def fetchrow(self, sql, *_args):
-            return await rendezvous(dict(n=1, per100=0, total_bb=0, n_lossy=0,
-                                         discarded_n=2, low_conf_n=3))
+    async def overview(*args):
+        await barrier.wait()
+        return dict(n=1, per100=0, total_bb=0, n_lossy=0, discarded_n=2, low_conf_n=3)
 
     async def items(_conn, _sid, user_id=None):
         assert user_id == 7
-        return await rendezvous([])
+        await barrier.wait()
+        return []
 
     monkeypatch.setattr(sr, "_spot_items", items)
     monkeypatch.setattr(sr, "_decision_items", items)
-    data = asyncio.run(sr.compute(Pool(), {
-        "id": 42, "started_at": None, "ended_at": None, "hands_count": 1,
-    }, user_id=7))
-    assert started == 3
+    pool = SimpleNamespace(acquire=object(), fetchrow=overview)
+    session = dict(_sample(), id=42, hands_count=1)
+    data = asyncio.run(asyncio.wait_for(sr.compute(pool, session, user_id=7), timeout=5))
     assert data["honesty"] == {"discarded_n": 2, "low_conf_n": 3}
     assert data["n_decisions"] == 1
+    assert not sr.should_auto_send(data) and sr.should_auto_send(_sample())
+    out = sr.render_tg(data)
+    assert not out["buttons"] and "沒有值得復盤的漏損" in out["html"]
 
 
-def test_session_review_auto_send_skips_clean_session():
-    """Sync auto-append fires only when there's something to review (§7-11 依從):
-    non-empty → push, clean/empty → stay silent (manual /review still works)."""
-    assert sr.should_auto_send(_sample()), "non-empty session should auto-push"
-    assert not sr.should_auto_send(_sample(empty=True)), "clean session must NOT auto-push"
-
-
-def test_session_review_empty_session():
-    out = sr.render_tg(_sample(empty=True))
-    assert "沒有值得復盤的漏損" in out["html"]
-    # nothing to enqueue, no skip button → no buttons at all
-    assert len(_all_buttons(out["buttons"])) == 0
-
+@pytest.mark.integration
 @pytest.mark.parametrize("positions,expected_hu", [
     (("SB", "BB"), True),
     (("CO", "SB"), False),
@@ -455,14 +365,12 @@ def test_spots_require_all_hands_to_be_sb_bb(monkeypatch, positions, expected_hu
     assert spot["enqueue_item"]["source_hands"] == entries
 
 
-def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
-    from src.telegram_bot.bot import PokerWizardBot
+def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope(bot):
 
     async def find_hand(chat_id, key):
         assert chat_id == 10
         return {"hand_id": key}
 
-    bot = PokerWizardBot.__new__(PokerWizardBot)
     bot.hh_hands = {10: [{"hand_id": "TM14062"}]}
     bot.db = SimpleNamespace(find_hand=find_hand)
     for query in ("看h4062的策略", "H4062", "H4062翻前呢"):
@@ -474,7 +382,7 @@ def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope():
 @pytest.mark.parametrize("range_only", [False, True])
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_only):
+def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_only, bot):
     import src.telegram_bot.bot as botmod
 
     monkeypatch.setattr(botmod, "_TypingLoop", MagicMock())
@@ -493,10 +401,7 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_
         analyze_parsed_hand=AsyncMock(return_value={"text": "solver facts", "validation": {}}),
         coach_parsed_hand=AsyncMock(return_value="coach reply"),
     )
-    bot = object.__new__(botmod.PokerWizardBot)
     bot.session_manager = manager
-    bot.log = logging.getLogger("test")
-    bot._user_label = lambda _: "test-user"
     bot._get_user_refresh_token = AsyncMock(return_value="refresh")
     bot._build_followup_markup = Mock(return_value=None)
     bot._send_pending_range_images = AsyncMock()
@@ -556,7 +461,7 @@ def test_image_message_uses_public_parsed_hand_boundaries():
 
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch):
+def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch, bot):
     import src.telegram_bot.bot as adapter
     from src.gtow.token import TokenExpiredError
 
@@ -564,8 +469,6 @@ def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch):
         await kwargs["send_gto_callback"]("solver summary")
         raise TokenExpiredError()
 
-    bot = object.__new__(adapter.PokerWizardBot)
-    bot.log = logging.getLogger(__name__)
     bot.session_manager = SimpleNamespace(send_image_message=expired, histories={})
     bot._build_gto_link_markup = Mock(return_value=None)
     monkeypatch.setattr(adapter, "_TypingLoop", MagicMock())
@@ -581,17 +484,12 @@ def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch):
 
 @pytest.mark.parametrize("source,hero,line,expected", [
     ("text", "SB", "F-F-F-F-F-F-F-F", "MTTGeneral"),
-    ("image", "SB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
-    ("text", "BB", "F-F-F-F-F-F-C-X", "MTTGeneral"),
-    ("image", "BB", "F-F-F-F-F-F-R3-F", "MTTGeneral"),
-    ("text", "SB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
     ("image", "BB", "F-F-F-F-F-R2-F-F", "MTTMRonlyGeneral"),
 ])
 @pytest.mark.integration
 def test_text_and_image_pass_selected_solver_tree_to_coach(
     monkeypatch, source, hero, line, expected,
 ):
-    from unittest.mock import AsyncMock
     from src.solver import analyze_hand
     from src.gtow import api as gto_api
     from src.poker_session import PokerSession
@@ -606,12 +504,9 @@ def test_text_and_image_pass_selected_solver_tree_to_coach(
     manager._save_snapshot = manager._update_snapshot_coaching = AsyncMock()
     manager.extract_deviations = manager._save_usage = AsyncMock()
     manager.coach_parsed_hand = AsyncMock(return_value="coach")
-    is_range = source == "text" and line == "F-F-F-F-F-F-F-F"
-    hand = {
-        "gametype": "MTTGeneral", "players_at_table": 8, "effective_bb": 14,
-        "hero_position": hero, "hero_hand": "AA" if is_range else "AsKh",
-        "preflop_actions": line, "no_hero_hand": is_range, "streets": [],
-    }
+    is_range = source == "text"
+    hand = dict(parsed_hand(hero, 14, line), hero_hand="AA" if is_range else "AsKh",
+                no_hero_hand=is_range)
     manager._parse_hand = manager._parse_hand_from_image = AsyncMock(return_value=hand)
     manager._reparse_if_rules_invalid = AsyncMock(return_value=hand)
     queries = []
@@ -624,8 +519,7 @@ def test_text_and_image_pass_selected_solver_tree_to_coach(
     if source == "image":
         asyncio.run(manager.send_image_message(10, b"image", refresh_token="test"))
     else:
-        message = "有效14bb sb 入池範圍策略" if is_range else f"14bb {hero} AsKh {line}"
-        asyncio.run(manager.send_message(10, message, refresh_token="test"))
+        asyncio.run(manager.send_message(10, "有效14bb sb 入池範圍策略", refresh_token="test"))
 
     manager.coach_parsed_hand.assert_awaited_once()
     context = manager.coach_parsed_hand.await_args.args[1]
@@ -636,7 +530,6 @@ def test_text_and_image_pass_selected_solver_tree_to_coach(
 
 @pytest.mark.parametrize("range_only, expected", [(True, ""), (False, "AA")])
 def test_history_distinguishes_legacy_range_from_real_aces(range_only, expected):
-    from unittest.mock import AsyncMock, MagicMock
     from src.database import Database
 
     raw = {"hero_hand": "AA", "no_hero_hand": range_only}

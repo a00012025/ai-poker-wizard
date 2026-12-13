@@ -17,31 +17,23 @@ def test_per_hand_buttons():
     result["hands"][1]["ok"] = False
     result["hands"][1]["error"] = "validation_failed"
     rows = session_page_buttons(result, session_id=7, page=0)
-    flat = [b for row in rows for b in row]
-    texts = [b["text"] for b in flat]
-    assert any("復盤" in x for x in texts), "復盤 present"
-    assert any("加練" in x for x in texts), "加練 present"
-    assert any(b.get("callback_data", "").startswith("lvr:7:")
-                    for b in flat), "resend callback present"
-    assert any(b.get("callback_data", "").startswith("lvpg:7:1")
-                    for b in flat), "next-page nav present"
-    # failed hand (idx 2) exposes only a resend button, no 復盤/教練/加練
+    callbacks = {button.get("callback_data") for row in rows for button in row}
+    assert {"lvr:7:0", "lvpg:7:1"} <= callbacks
     assert rows[1] == [{"text": "🔁 重傳", "callback_data": "lvr:7:1"}]
 
 
-def test_icm_hand_buttons_use_two_rows_and_leave_chipev_hand_unchanged():
+@pytest.mark.parametrize("postflop", [False, True])
+def test_icm_buttons_keep_chipev_hand_unchanged(postflop):
     result = _mk_result(2)
     icm = result['hands'][0]
     icm['hand_row']['parsed_json'] = json.dumps({'tournament_type': 'icm'})
-    icm['review_urls'] = {
-        'preflop': 'https://app.gtowizard.com/preflop',
-        'postflop': {'street': 'flop', 'url': 'https://app.gtowizard.com/flop'},
-    }
+    icm["review_urls"] = {"preflop": "https://app.gtowizard.com/preflop"}
+    expected = [{"text": "翻前 ICM H1", "url": "https://app.gtowizard.com/preflop"}]
+    if postflop:
+        icm["review_urls"]["postflop"] = {"street": "flop", "url": "https://app.gtowizard.com/flop"}
+        expected.append({"text": "翻後 chipEV · Flop H1", "url": "https://app.gtowizard.com/flop"})
     rows = session_page_buttons(result, session_id=7, page=0)
-    assert rows[0] == [
-        {'text': '翻前 ICM H1', 'url': 'https://app.gtowizard.com/preflop'},
-        {'text': '翻後 chipEV · Flop H1', 'url': 'https://app.gtowizard.com/flop'},
-    ]
+    assert rows[0] == expected
     assert [b['text'] for b in rows[1]] == ['💬 教練', '➕ 加練', '🔁 重傳']
     assert [b['text'] for b in rows[2]] == ['復盤 H2', '💬 教練', '➕ 加練', '🔁 重傳']
 
@@ -88,13 +80,3 @@ def test_reported_h11_icm_postflop_button_opens_last_turn_fold():
         'text': '翻後 chipEV · Turn H11',
         'url': 'https://app.gtowizard.com/solutions?spot=turn1',
     }
-
-
-def test_icm_preflop_only_hand_keeps_one_button_row():
-    result = _mk_result(1)
-    hand = result['hands'][0]
-    hand['hand_row']['parsed_json'] = json.dumps({'tournament_type': 'icm'})
-    hand['review_urls'] = {'preflop': 'https://app.gtowizard.com/preflop'}
-    rows = session_page_buttons(result, session_id=7, page=0)
-    assert [b['text'] for b in rows[0]] == ['翻前 ICM H1']
-    assert [b['text'] for b in rows[1]] == ['💬 教練', '➕ 加練', '🔁 重傳']

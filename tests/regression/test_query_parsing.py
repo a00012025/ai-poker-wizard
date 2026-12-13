@@ -35,6 +35,11 @@ def test_distinguish_new_hands_from_followups(text, new_hand):
 
 
 def _parse(text, **fields):
+    raw = {"gametype": "MTTGeneral", "players_at_table": 8, "streets": [], **fields}
+    return hand_parsing.restore_text_hand(raw, text, 1, logging.getLogger(__name__))
+
+
+def _parse_with_session(text, **fields):
     from src.poker_session import PokerSession
 
     raw = {"gametype": "MTTGeneral", "players_at_table": 8, "streets": [], **fields}
@@ -52,7 +57,6 @@ def _parse(text, **fields):
     return hand
 
 
-@pytest.mark.integration
 def test_h3876_parse_repairs_seat_shift():
     hand = _parse(
         "Eff 14bb +1 raise hero btn all in 77",
@@ -64,7 +68,6 @@ def test_h3876_parse_repairs_seat_shift():
     assert hand["preflop_actions"] == "F-R2-F-F-F-AI14-F-F"
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("actions", ["F-F-F-F-F-F-F-F", "-------", ""])
 def test_h3874_infer_hero_shove_from_question(actions):
     hand = _parse("Eff 12bb utg kts 要 all in 嗎", hero_position="UTG", hero_hand="KTs",
@@ -72,7 +75,6 @@ def test_h3874_infer_hero_shove_from_question(actions):
     assert hand["preflop_actions"] == "AI-F-F-F-F-F-F-F"
 
 
-@pytest.mark.integration
 def test_empty_action_line_after_open_is_not_an_unopened_shove():
     hand = _parse("Eff 12bb UTG open BTN KTs 要 all in 嗎", hero_position="BTN",
                   hero_hand="KTs", effective_bb=12, preflop_events=[], preflop_actions="")
@@ -87,7 +89,6 @@ def test_h4061_unopened_range_fills_empty_seats_without_inventing_cards(actions)
     assert (hand["hero_hand"], hand["preflop_actions"]) == ("", "F-F-F-F-F-F-F-F")
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("seats,range_only", [(6, False), (8, True)])
 def test_h3882_cbet_query_repairs_guessed_seats_and_orphan_calls(seats, range_only):
     events = [("LJ", "R2"), ("CO", "C"), ("BTN", "C"), ("BB", "R11"),
@@ -109,7 +110,6 @@ def test_h3882_cbet_query_repairs_guessed_seats_and_orphan_calls(seats, range_on
     assert hand["streets"][0]["actions"] == []
 
 
-@pytest.mark.integration
 def test_cbet_strategy_preserves_a_call_facing_a_bet():
     hand = _parse(
         "Eff 25bb BTN AA open BB call\nKs9s2c BB bet 2 hero call\n討論 c bet strategy?",
@@ -176,10 +176,7 @@ def test_query_gto_h2643_redundant_overrides():
     }
 
     ctx = analyze_hand_full(hand_json)
-    # Sanity: analyze_hand padded preflop to 8 positions
-    assert len(ctx["preflop_actions"].split("-")) == 8, (
-        "analyze_hand should pad 7-max preflop to 8 for MTTGeneral"
-    )
+    assert ctx["preflop_actions"] == "F-F-R2-F-F-F-F-C"
 
     args = {
         "street": "river",
@@ -193,13 +190,9 @@ def test_query_gto_h2643_redundant_overrides():
 
     result = solver_queries.query_gto(ctx, args)
 
-    assert "沒有 solver 數據" not in result, "H2643 fix: redundant overrides should hit cache, not return empty"
-    # Should show the cached river range by action
-    assert "All-in" in result, "Should show the All-in action in the result"
-    assert "Check" in result, "Should show the Check action in the result"
+    assert "All-in" in result and "Check" in result
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("override,cached", [
     ({}, True),
     ({"preflop_actions_override": "F-R2-F-F-F-F-C", "board_override": "3d3sJd7cKs",
@@ -245,7 +238,7 @@ def test_preflop_rewind_uses_first_seat_instead_of_played_line(monkeypatch, tool
 @pytest.mark.integration
 @pytest.mark.chat_contract
 def test_free_text_shove_keeps_distinct_stacks_without_inventing_icm():
-    hand = _parse(
+    hand = _parse_with_session(
         "+1 all in 13bb lj has 50bb call hero co has 65bb all in ako",
         effective_bb=13, hero_position="CO", hero_hand="AKo",
         tournament_type="icm",

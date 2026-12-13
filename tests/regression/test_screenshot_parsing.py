@@ -83,221 +83,72 @@ def test_duplicate_bare_allin_after_call_is_dropped():
 
 
 def test_misnamed_flop_column_promotes_short_preflop_rows():
-    """n8_parser: physical Pre-Flop columns mislabeled as Flop are promoted
-    even when only a short all-in/fold tail is visible.
-
-    TM5873874017-like screenshots had the second physical column header OCR'd
-    as Flop with only four preflop rows.  The old 5+ entry guard sent them to
-    full OpenAI fallback instead of focused VLM structure recovery.
-    """
+    """TM5873874017: a four-row preflop tail was misread as Flop."""
     from src.ocr.panel_entries import _promote_misnamed_preflop_column
 
-    first = {
-        "name": "Flop",
-        "entries": [
-            {"action": "Fold"},
-            {"action": "Fold"},
-            {"action": "All-In", "size": 4.1},
-            {"action": "Fold"},
-        ],
-    }
-    preflop, streets = _promote_misnamed_preflop_column(None, [first])
-
-    assert preflop == first
-    assert streets == []
+    fold = {"action": "Fold"}
+    first = {"name": "Flop", "entries": [fold, fold, {"action": "All-In", "size": 4.1}, fold]}
+    assert _promote_misnamed_preflop_column(None, [first]) == (first, [])
 
 
-def test_preflop_filter_drops_anonymous_sizeless_bet_fragments():
-    """n8_parser: nameless/positionless sizeless Bet fragments in Pre-Flop are
-    OCR chrome bleed, not real preflop actions.
-
-    TM5880331313/TM5920325572 parsed none because this fragment tripped the
-    missing-raise-size guard.  Dropping only the anonymous/sizeless form keeps
-    real named or sized rows available to later validation.
-    """
+@pytest.mark.parametrize("fragment,index", [
+    ({"type": "opponent", "action": "Bet", "size": None}, 2),  # TM5880331313/TM5920325572
+    ({"type": "opponent", "action": "Check"}, 0),
+    ({"type": "hero", "action": ", 3"}, 1),  # avatar
+])
+def test_preflop_filter_discards_anonymous_noise(fragment, index):
     from src.ocr.panel_entries import _filter_action_entries
 
-    entries = [
+    rows = [
         {"type": "opponent", "action": "Fold", "position": "UTG"},
-        {"type": "hero", "action": "Raise", "size": 2.0},
-        {"type": "opponent", "action": "Bet", "size": None},
+        {"type": "hero", "action": "Check" if index == 0 else "Raise"},
         {"type": "opponent", "action": "Raise", "size": 5.0},
     ]
+    assert _filter_action_entries(rows[:index] + [fragment] + rows[index:]) == rows
 
-    filtered = _filter_action_entries(entries)
-    assert [e["action"] for e in filtered] == ["Fold", "Raise", "Raise"]
 
-    named = [
-        {"type": "opponent", "action": "Bet", "size": None,
-         "player_name": "real_name"},
-    ]
+def test_named_sizeless_bet_survives_for_validation():
+    from src.ocr.panel_entries import _filter_action_entries
+
+    named = [{"type": "opponent", "action": "Bet", "size": None, "player_name": "real_name"}]
     assert _filter_action_entries(named) == named
 
 
-def test_preflop_filter_drops_leading_anonymous_check_fragment():
-    """n8_parser: a nameless leading preflop Check is a duplicate blind-option
-    fragment and should not create an illegal X before UTG acts.
-    """
-    from src.ocr.panel_entries import _filter_action_entries
-
-    entries = [
-        {"type": "opponent", "action": "Check"},
-        {"type": "opponent", "action": "Fold", "position": "UTG"},
-        {"type": "hero", "action": "Check"},
-    ]
-    filtered = _filter_action_entries(entries)
-    assert [e["action"] for e in filtered] == ["Fold", "Check"]
-
-
 def test_preflop_builder_preserves_original_missing_position_flag():
-    """n8_parser: VLM reassembly must remember whether a hero all-in sticker
-    was originally positionless before order assignment mutated the row.
-
-    TM5867350464/TM5873208650 first parse assigned a position to the duplicate
-    bare All-In badge, then the forced VLM pass overwrote the real hero fold.
-    Keeping the original-missing marker prevents that bare sticker from
-    replacing a concrete fold.
-    """
+    """TM5867350464/TM5873208650: a repositioned badge cannot replace a fold."""
     from src.ocr.n8_actions import _build_preflop_actions_from_order
 
+    hero = {"type": "hero", "_position_missing_before_order": True}
     entries = [
-        {"type": "hero", "position": "UTG", "action": "Fold",
-         "_position_missing_before_order": True},
-        {"type": "opponent", "position": "LJ", "action": "All-In",
-         "size": 16.4},
-        {"type": "hero", "position": "SB", "action": "All-In",
-         "size": None, "_position_missing_before_order": True},
+        dict(hero, position="UTG", action="Fold"),
+        {"type": "opponent", "position": "LJ", "action": "All-In", "size": 16.4},
+        dict(hero, position="SB", action="All-In", size=None),
         {"type": "opponent", "position": "BB", "action": "Fold"},
     ]
-
-    assert _build_preflop_actions_from_order(
-            entries,
-            ["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
-            "UTG",
-            7,
-            first_round_count=4,
-        ) == "F-AI16.4-F-F"
+    positions = "UTG LJ HJ CO BTN SB BB".split()
+    assert _build_preflop_actions_from_order(entries, positions, "UTG", 7, first_round_count=4) == "F-AI16.4-F-F"
 
 
-def test_large_preflop_collapse_requires_reaction_evidence():
-    """TM5947799144. Losing ten OCR rows can shift Hero's seat."""
+@pytest.mark.parametrize("reaction,issue", [
+    (True, None),
+    (False, "large_preflop_collapse_no_postflop"),  # TM5947799144
+    (None, "postflop_rows_without_matching_board_streets"),
+])
+def test_unsupported_action_rows_demote_confidence(reaction, issue):
     from src.ocr.n8_parser import _apply_structural_confidence_demotions
-
 
     hand = {"hero_hand": "7d2h", "hero_position": "SB", "players_at_table": 6, "preflop_actions": "F-F-F-C-F"}
-    cp = {"ocr_confidence": 1.0}
-    diag = {"preflop_entries_count": 6, "preflop_entries_pre_collapse_count": 16}
-    supported = cp.copy()
-    _apply_structural_confidence_demotions(hand, supported, dict(diag, estimate_used_reaction_signal=True))
-    assert supported["ocr_confidence"] == 1.0
-
-    diag["estimate_used_reaction_signal"] = False
-    _apply_structural_confidence_demotions(hand, cp, diag)
-    assert cp["ocr_confidence"] == 0.0
-    assert "large_preflop_collapse_no_postflop" in diag["structural_risk_issues"]
-
-
-def test_postflop_actions_without_boards_demote_confidence():
-    from src.ocr.n8_parser import _apply_structural_confidence_demotions
-
-    cp = {
-        "pot_consistency": 0.5,
-        "player_tracking": 1.0,
-        "ocr_confidence": 1.0,
-        "card_confidence": 0.995,
-    }
-    diag = {
-        "preflop_entries_count": 4,
-        "preflop_entries_pre_collapse_count": 10,
-        "street_entries_count": {"flop": 3, "turn": 2, "river": 2},
-    }
-    _apply_structural_confidence_demotions(
-        {
-            "hero_hand": "AhKh",
-            "preflop_actions": "F-R2.2-F-C",
-            "streets": [
-                {"actions": [{"position": "BB", "action": "X"}]},
-                {"actions": [{"position": "BB", "action": "X"}]},
-            ],
-        },
-        cp,
-        diag,
-    )
-    assert cp["ocr_confidence"] == 0.0
-    assert "postflop_rows_without_matching_board_streets" in diag["structural_risk_issues"]
-
-
-def test_all_fold_walk_with_hero_first_confidence_abstains():
-    """n8_parser: all-fold walk with hero at first row is unsafe to emit.
-
-    TM5963073078 showed a five-row all-fold walk at a six-handed table where
-    the first row was tagged hero, shifting hero_position to LJ instead of BTN.
-    This shape carries no betting signal to repair the seat assignment, so it
-    must stay available as a hint but confidence-abstain.
-    """
-    from src.ocr.n8_parser import _assemble_hand
-
-    columns = [{
-        "name": "Pre-Flop",
-        "entries": [
-            {"type": "hero", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-            {"type": "opponent", "action": "Fold"},
-        ],
-    }]
-    table = {
-        "hero_cards": ["6s", "4h"],
-        "hero_card_conf": 0.99,
-        "board_cards": [],
-        "table_color": "green",
-    }
-    hand, cp, diag = _assemble_hand(table, columns)
-    assert hand is not None, "unsafe shape is preserved for fallback hints"
-    assert cp.get("ocr_confidence") == 0.0
-    assert "all_fold_walk_hero_first" in (diag.get("preflop_physics_issues") or [])
-
-
-def test_seven_max_sb_open_with_postflop_confidence_abstains():
-    """n8_parser: 7-max SB open prefix with postflop is seat-count fragile.
-
-    TM5913201917 parsed as 7-max SB with preflop ``R2-...`` and postflop
-    action, but the correct structure was 8-max BTN; the missing leading seat
-    shifts the hero one position.  The same preflop-only shape can be exact, so
-    only postflop hands get confidence-abstained.
-    """
-    from src.ocr.n8_parser import _assemble_hand
-
-    columns = [
-        {
-            "name": "Pre-Flop",
-            "entries": [
-                {"type": "opponent", "action": "Raise", "size": 2.0},
-                {"type": "opponent", "action": "Call"},
-                {"type": "opponent", "action": "Call"},
-                {"type": "opponent", "action": "Fold"},
-                {"type": "opponent", "action": "Call"},
-                {"type": "hero", "action": "Fold"},
-                {"type": "opponent", "action": "Call"},
-            ],
-        },
-        {
-            "name": "Flop",
-            "entries": [{"type": "hero", "action": "Check"}],
-        },
-    ]
-    table = {
-        "hero_cards": ["Kh", "Jd"],
-        "hero_card_conf": 0.99,
-        "board_cards": ["2c", "3d", "4h"],
-        "table_color": "green",
-    }
-    hand, cp, diag = _assemble_hand(table, columns)
-    assert hand is not None, "unsafe structure is preserved for fallback"
-    assert hand.get("hero_position") == "SB"
-    assert cp.get("ocr_confidence") == 0.0
-    assert "seven_max_sb_open_postflop_ambiguous" in (diag.get("preflop_physics_issues") or [])
+    parts = {"ocr_confidence": 1.0}
+    if reaction is None:
+        hand["streets"] = [{"actions": [{"position": "BB", "action": "X"}]} for _ in range(2)]
+        diag = {"street_entries_count": {"flop": 3, "turn": 2, "river": 2}}
+    else:
+        diag = {"preflop_entries_count": 6, "preflop_entries_pre_collapse_count": 16,
+                "estimate_used_reaction_signal": reaction}
+    _apply_structural_confidence_demotions(hand, parts, diag)
+    assert parts["ocr_confidence"] == (1.0 if issue is None else 0.0)
+    if issue:
+        assert issue in diag["structural_risk_issues"]
 
 
 @pytest.mark.parametrize("rows,cols,masked", [

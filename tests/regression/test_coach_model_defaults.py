@@ -4,9 +4,9 @@ def test_initial_coach_defaults_to_selected_narrator(monkeypatch):
     from src import poker_session as gs
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
-    monkeypatch.delenv("OPENAI_COACH_MODEL", raising=False)
-    monkeypatch.delenv("OPENAI_COACH_REASONING_EFFORT", raising=False)
-    monkeypatch.delenv("OPENAI_PARSE_MODEL", raising=False)
+    for role in ("PARSE", "IMAGE_PARSE", "COACH"):
+        for suffix in ("MODEL", "REASONING_EFFORT"):
+            monkeypatch.delenv(f"OPENAI_{role}_{suffix}", raising=False)
 
     manager = gs.PokerSession(db=None)
 

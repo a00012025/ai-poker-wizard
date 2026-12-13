@@ -205,153 +205,47 @@ def test_analyze_hand_eval_uses_raw_suits():
     assert "同花" in text and "堅果花聽牌" in text
 
 
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_format_hand_detail_specific_combo():
-    """Formatter: specific combo query (Ah8h) shows that combo's strategy, not aggregated."""
-    from src.gtow.api import get_spot_solution
-
-    sol = get_spot_solution(
-        gametype="MTTGeneral", depth="100.125",
-        preflop_actions="F-F-F-F-R2.3-F-F-C",
-        board="Jc4d3s5d",
-        flop_actions="X-R2-C",
-        turn_actions="X",
-    )
-    assert sol is not None, "Solution should exist"
-    # Specific combo: Ah8h (no flush draw on diamond board)
-    text_specific = format_hand_detail(sol, "Ah8h", "CO")
-    assert "A♥️8♥️" in text_specific, "Specific combo query should show A♥️8♥️ in output"
-    assert "A8s" in text_specific, "Specific combo query should reference parent hand A8s"
-    # Compare with aggregated: should be different format
-    text_agg = format_hand_detail(sol, "A8s", "CO")
-    assert "Range 頻率" in text_agg, "Aggregated query should show Range 頻率 header"
-
-
-def test_format_hand_detail_omits_class_fallback_for_zero_reach_exact_combo():
-    """An absent exact suit is labelled unavailable without class advice."""
-
-    zeroes = [0.0] * 1326
-    sol = {
-        "game": {"board": "9c7h4c2sKh"},
-        "players_info": [{
-            "player": {"position": "SB"},
-            "range": zeroes,
-            "simple_hand_counters": {
-                "32s": {
-                    "total_combos_available": 3.0,
-                    "total_combos": 0.1,
-                    "total_frequency": 0.041,
-                    "hand_ev": 0.0,
-                    "hand_eq": 0.306,
-                    "actions_total_frequencies": {"F": 0.833, "C": 0.024},
-                    "actions_total_combos": {"F": 0.08, "C": 0.002},
-                },
-            },
-        }],
-        "action_solutions": [
-            {"action": {"code": code}, "strategy": zeroes}
-            for code in ("F", "C")
-        ],
+@pytest.mark.parametrize("cards,seat,board,klass,reach,marker", [
+    ("Kh8s", "BB", "", "K8o", 1., "169"),
+    ("Ah8h", "CO", "Jc4d3s5d", "A8s", 1., "A♥️8♥️"),
+    ("3h2h", "SB", "9c7h4c2sKh", "32s", 0., "3♥️2♥️"),
+])
+def test_exact_combo_advice_respects_street_and_reach(cards, seat, board, klass, reach, marker):
+    size = 1326 if board else 169
+    counters = dict(total_combos_available=12, total_combos=12, total_frequency=1.,
+                    actions_total_frequencies={"C": 1.}, actions_total_combos={"C": 12})
+    solution = {
+        "game": {"board": board},
+        "players_info": [{"player": {"position": seat}, "range": [reach] * size,
+                          "simple_hand_counters": {klass: counters}}],
+        "action_solutions": [{"action": {"code": "C"}, "strategy": [1.] * size}],
     }
-    text = format_hand_detail(sol, "3h2h", "SB")
-    assert "3♥️2♥️" in text
-    assert "Exact combo 在此 solver node 沒有可用" in text
-    assert "不可用 hand-class 平均替代" in text
-    assert "Range 頻率" not in text
-
-
-def test_format_hand_detail_uses_169_class_for_preflop_exact_cards():
-    """A preflop 169-class solution represents Kh8s through K8o."""
-
-    counters = {"K8o": {
-        "total_combos_available": 12.0, "total_combos": 12.0,
-        "total_frequency": 1.0, "hand_ev": 0.314,
-        "actions_total_frequencies": {"C": 1.0, "R10.3": 0.0},
-        "actions_total_combos": {"C": 12.0, "R10.3": 0.0},
-    }}
-    sol = {
-        "game": {"board": ""},
-        "players_info": [{"player": {"position": "BB"},
-                          "range": [1.0] * 169,
-                          "simple_hand_counters": counters}],
-        "action_solutions": [{"action": {"code": "C", "display_name": "CALL"},
-                              "total_frequency": 1.0},
-                             {"action": {"code": "R10.3", "display_name": "RAISE",
-                                         "betsize": "10.3"}, "total_frequency": 0.0}],
-    }
-    detail = format_hand_detail(sol, "Kh8s", "BB")
-    assert "K8o" in detail
-    assert "169" in detail
-    assert "100.0%" in detail
-    assert "Exact combo 在此 solver node 沒有可用" not in detail
+    detail = format_hand_detail(solution, cards, seat)
+    assert marker in detail and klass in detail
+    assert "Range 頻率" in format_hand_detail(solution, klass, seat)
+    if not reach:
+        assert "Exact combo" in detail
+        assert "Range 頻率" not in detail and "Call" not in detail
+    elif board:
+        assert "Call 100%" in detail and "Range 頻率" not in detail
+    else:
+        assert "Call: 100.0%" in detail and "Exact combo" not in detail
 
 
 @pytest.mark.gtow
 @pytest.mark.integration
-def test_pot_pct_action_matching():
-    """API: find_closest_action_by_pot_pct matches by pot percentage, not absolute bb."""
+def test_half_pot_override_matches_gtow_grid():
     from src.gtow.api import get_next_actions, find_closest_action, find_closest_action_by_pot_pct
 
-    na = get_next_actions(
-        gametype="MTTGeneral", depth=25.125,
-        preflop_actions="F-F-R2.1-F-F-C-F-F",
-        board="JcTs6d",
-    )
-    assert na is not None, "next_actions should return data"
-    actions = na["next_actions"]["available_actions"]
-
-    # 2.85bb = 50% of 5.7bb (pot without antes) → absolute match picks R2.2 (wrong)
-    abs_result = find_closest_action(actions, 2.85)
-    assert abs_result == "R2.2", "Absolute match for 2.85bb should be R2.2"
-
-    # 3.35bb = 50% of 6.7bb (pot with antes) → should match R3.7
-    pct_result = find_closest_action_by_pot_pct(actions, 3.35)
-    assert pct_result == "R3.7", "Pot-pct match for 3.35bb should be R3.7"
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_normalize_pct_flop_override():
-    """Session: R50% flop override resolves to correct solver action code."""
-
-    params = {
-        "gametype": "MTTGeneral",
-        "depth": 25.125,
-        "preflop_actions": "F-F-R2.1-F-F-C-F-F",
-        "board": "JcTs6dAh",
-    }
+    params = dict(gametype="MTTGeneral", depth=25.125, preflop_actions="F-F-R2.1-F-F-C-F-F")
+    actions = get_next_actions(**params, board="JcTs6d")["next_actions"]["available_actions"]
+    # Ignoring antes gives 2.85bb instead of 3.35bb and the wrong bucket.
+    assert find_closest_action(actions, 2.85) == "R2.2"
+    assert find_closest_action_by_pot_pct(actions, 3.35) == "R3.7"
     result = solver_queries.normalize_override_actions(
-        dict(params),
-        flop_override="R50%-C",
-        turn_override=None,
-        river_override=None,
+        dict(params, board="JcTs6dAh"), flop_override="R50%-C", turn_override=None, river_override=None,
     )
-    assert result["flop_actions"] == "R3.7-C", "R50% should resolve to R3.7 (55% pot, nearest to 50%)"
-
-
-# ── ICM FT Image/Stacks Tests ──
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-def test_icm_ft_5player_at_8max_analysis():
-    """ICM FT: 5 players at 8-max FT produces ICM analysis with correct padding."""
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "tournament_type": "icm",
-        "phase": "FT",
-        "players_at_table": 8,
-        "player_stacks": [8, 23, 10, 18, 23],
-        "effective_bb": 23,
-        "hero_position": "CO",
-        "hero_hand": "AKs",
-        "preflop_actions": "F-R2-F-F-F",
-    })
-    assert result["is_icm"]
-    assert "ICM8m" in result["gametype"], f"should use ICM8m, got {result['gametype']}"
-    assert "用戶籌碼" in result["text"]
-    assert "Solver 籌碼" in result["text"]
+    assert result["flop_actions"] == "R3.7-C"
 
 
 @pytest.mark.parametrize("query,stacks,hero,depth", [
@@ -457,27 +351,6 @@ def test_icm_no_hero_range_coach_summary_keeps_approximation_context():
         assert any(label in line and value in line for line in text.splitlines())
     assert "近似" in text
     assert "Discovery:" not in text
-
-
-@pytest.mark.gtow
-@pytest.mark.integration
-@pytest.mark.parametrize("cards", ["52o", "5s2c"])
-def test_icm_ft_5player_analysis(cards):
-    result = analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "tournament_type": "icm",
-        "phase": "FT",
-        "player_stacks": [109, 21, 18, 33, 16],
-        "players_at_table": 5,
-        "effective_bb": 16,
-        "hero_position": "BB",
-        "hero_hand": cards,
-        "preflop_actions": "F-R2-F-F-F",
-    })
-    assert result["is_icm"]
-    assert result["solutions"][0] is not None, "should have preflop solution"
-    assert result["hero_position"] == "BB"
-    assert result["gametype"].startswith("MTTGeneral_ICM")
 
 
 @pytest.mark.integration

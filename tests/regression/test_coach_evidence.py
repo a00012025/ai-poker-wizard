@@ -1,7 +1,7 @@
 """Evidence verification, tool schemas and card display."""
 
 import pytest
-from src.coach.evidence import EvidenceBundle, audit_evidence_answer
+from src.coach.evidence import EvidenceBundle, audit_evidence_answer, render_safe_fallback
 
 
 def test_coach_tool_registry_translates_provider_neutral_schemas_for_openai():
@@ -9,10 +9,7 @@ def test_coach_tool_registry_translates_provider_neutral_schemas_for_openai():
     from src.coach.tools import coach_tool_specs
 
     specs = {spec.name: spec for spec in coach_tool_specs(False)}
-    assert "query_coach_facts" in specs
-    assert "query_gto" in specs
-    assert "query_next_actions" in specs
-    assert "evaluate_hand" in specs
+    assert {"query_coach_facts", "query_gto", "query_next_actions", "evaluate_hand"} <= specs.keys()
     tool = specs["query_gto"].as_openai_tool()
     assert tool["type"] == "function"
     assert tool["parameters"]["type"] == "object"
@@ -69,8 +66,6 @@ def test_compact_evidence_context_labels_facing_villain_action():
 
 def test_evidence_safe_fallback_shows_tool_facts_not_internal_context():
     """A failed narrator degrades to useful facts, not hand_id/gametype internals."""
-    from src.coach.evidence import EvidenceBundle, render_safe_fallback
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hand_id=H1\ngametype=MTTGeneral")
     bundle.add_text("query_gto", {}, "BTN call 61%")
@@ -81,8 +76,6 @@ def test_evidence_safe_fallback_shows_tool_facts_not_internal_context():
 
 def test_range_fallback_returns_coach_summary_not_complete_hand_list():
     """A verifier fallback must stay readable instead of dumping the artifact."""
-    from src.coach.evidence import EvidenceBundle, render_safe_fallback
-
     bundle = EvidenceBundle()
     bundle.add_text("current_hand", {}, "hand_id=H3874\nHero=UTG KTs")
     bundle.add_text(
@@ -121,31 +114,18 @@ def test_exhaustive_range_text_is_reduced_to_representative_examples():
     assert "Q5s" not in answer
 
 
-def test_telegram_output_boundary_does_not_rewrite_coaching_content():
+@pytest.mark.parametrize("text", [
+    "同花: AJs, A9s, QJs, Q9s, Q8s, Q7s, Q6s, Q5s, Q4s, Q3s",
+    "同花: AJs, A9s\n順子: QJs, QJo\n兩對: ATs, KTs",
+])
+def test_telegram_preserves_all_hand_examples(text):
     from src.telegram_bot.delivery import _format_for_telegram
 
-    formatted = _format_for_telegram(
-        "【BB 的策略分佈】\n"
-        "同花: AJs, A9s, QJs, Q9s, Q8s, Q7s, Q6s, Q5s, Q4s, Q3s"
-    )
-
-    assert "AJs, A9s, QJs, Q9s" in formatted
-    assert "Q7s" in formatted
-    assert "Q3s" in formatted
-
-    multiline = _format_for_telegram(
-        "同花: AJs, A9s\n順子: QJs, QJo\n兩對: ATs, KTs"
-    )
-    assert "AJs" in multiline
-    assert "QJs" in multiline
-    assert "QJo" in multiline
-    assert "ATs" in multiline
+    assert text in _format_for_telegram(text)
 
 
 def test_evidence_safe_fallback_hides_range_mix_when_exact_combo_is_unavailable():
     """A failed exact-combo narration must not expose range totals as advice."""
-    from src.coach.evidence import EvidenceBundle, render_safe_fallback
-
     bundle = EvidenceBundle()
     bundle.add_text("evaluate_hand", {}, "A♦8♦ 在 turn 是中對")
     bundle.add_text(
@@ -168,8 +148,6 @@ def test_evidence_safe_fallback_hides_range_mix_when_exact_combo_is_unavailable(
 
 def test_evidence_safe_fallback_prioritizes_causal_facts_over_titles():
     """Even a failed narrator leaves a compact learnable evidence card."""
-    from src.coach.evidence import EvidenceBundle, render_safe_fallback
-
     bundle = EvidenceBundle()
     bundle.add_text(
         "query_coach_facts", {},

@@ -3,40 +3,24 @@
 import pytest
 
 from src.solver.analyze_hand import analyze_hand_full
+from tests.regression.solver_hands import hand, street
 
-pytestmark = [pytest.mark.ocr, pytest.mark.gtow, pytest.mark.integration]
-
-
-def _street(cards, *actions):
-    rows = []
-    for position, code, *size in actions:
-        row = {"position": position, "action": code}
-        if size:
-            row["size"] = size[0]
-        rows.append(row)
-    return {"board" if len(cards) == 6 else "card": cards, "actions": rows}
+pytestmark = [pytest.mark.gtow, pytest.mark.integration]
 
 
-def _analyze(position, cards, depth, preflop, *streets, **extra):
-    return analyze_hand_full({
-        "gametype": "MTTGeneral",
-        "hero_position": position,
-        "hero_hand": cards,
-        "effective_bb": depth,
-        "preflop_actions": preflop,
-        "streets": list(streets),
-        **extra,
-    })
+def _analyze(position, cards, depth, preflop, *streets, players_at_table=None, **extra):
+    return analyze_hand_full(hand(position, depth, preflop, *streets, players=players_at_table,
+                                  hero_hand=cards, **extra))
 
 
 def test_multiway_simplification_remaps_dropped_opponent_bets():
     result = _analyze(
         "SB", "AsTc", 52.5, "F-R2-F-F-C-C",
-        _street("5d6cAd", ("SB", "X"), ("BB", "X"), ("HJ", "R2.3", 2.3), ("SB", "C", 2.3),
+        street("5d6cAd", ("SB", "X"), ("BB", "X"), ("HJ", "R2.3", 2.3), ("SB", "C", 2.3),
                 ("HJ", "C", 2.3)),
-        _street("5s", ("SB", "X"), ("BB", "X"), ("HJ", "R10.3", 10.3), ("SB", "C", 10.3),
+        street("5s", ("SB", "X"), ("BB", "X"), ("HJ", "R10.3", 10.3), ("SB", "C", 10.3),
                 ("HJ", "F")),
-        _street("9s", ("SB", "X"), ("SB", "F")),
+        street("9s", ("SB", "X"), ("SB", "F")),
         players_at_table=6,
         hero_starting_stack=72.3,
     )
@@ -47,8 +31,8 @@ def test_multiway_simplification_remaps_dropped_opponent_bets():
 def test_6max_lj_open_qjo_is_raise():
     result = _analyze(
         "LJ", "QsJd", 33, "R2.2-F-C-F-F-C",
-        _street("6c2dTs", ("BB", "X"), ("LJ", "X"), ("CO", "X")),
-        _street("Ad", ("BB", "X"), ("LJ", "R4", 4), ("CO", "F"), ("BB", "C", 4)),
+        street("6c2dTs", ("BB", "X"), ("LJ", "X"), ("CO", "X")),
+        street("Ad", ("BB", "X"), ("LJ", "R4", 4), ("CO", "F"), ("BB", "C", 4)),
         players_at_table=6,
         player_stacks=[66.5, 31, 107.5, 48, 36.9, 10.8, 25.3],
     )
@@ -72,7 +56,7 @@ def test_preflop_facing_open_uses_effective_stack_not_hero_stack():
 def test_bb_check_option_normalized_to_x():
     result = _analyze(
         "SB", "Kh2s", 58, "F-F-F-F-C-C",
-        _street("4sTcJs", ("SB", "X"), ("BB", "R2", 2), ("SB", "C", 2)),
+        street("4sTcJs", ("SB", "X"), ("BB", "R2", 2), ("SB", "C", 2)),
         players_at_table=6,
     )
     _assert_solved(result, "flop")
@@ -82,8 +66,8 @@ def test_bb_check_option_normalized_to_x():
 def test_postflop_size_parsed_from_action_string():
     result = _analyze(
         "UTG", "KQo", 14.9, "R2-F-F-F-F-F-C-C",
-        _street("8s7dAh", ("SB", "X"), ("BB", "X"), ("UTG", "R2.4"), ("SB", "C"), ("BB", "F")),
-        _street("5h", ("SB", "X"), ("UTG", "R10.5"), ("SB", "C")),
+        street("8s7dAh", ("SB", "X"), ("BB", "X"), ("UTG", "R2.4"), ("SB", "C"), ("BB", "F")),
+        street("5h", ("SB", "X"), ("UTG", "R10.5"), ("SB", "C")),
     )
     # Flop hero action should be a bet (R*), not check (X)
     flop_spot = [s for s in result["hero_spots"] if s["street"] == "flop"][0]
@@ -96,8 +80,8 @@ def test_postflop_size_parsed_from_action_string():
 def test_gto_line_fallback_when_sizing_off_tree():
     result = _analyze(
         "CO", "KQo", 15, "F-F-F-F-R2-F-F-C",
-        _street("8s7dAh", ("BB", "X"), ("CO", "R2.4", 2.4), ("BB", "C")),
-        _street("5h", ("BB", "X"), ("CO", "R10", 10)),
+        street("8s7dAh", ("BB", "X"), ("CO", "R2.4", 2.4), ("BB", "C")),
+        street("5h", ("BB", "X"), ("CO", "R10", 10)),
     )
     _assert_solved(result, "turn")
 
@@ -105,7 +89,7 @@ def test_gto_line_fallback_when_sizing_off_tree():
 def test_raise_without_size_maps_to_raise_not_call():
     result = _analyze(
         "HJ", "Th9h", 20, "F-R2-F-F-F-C",
-        _street("Jc6d5d", ("BB", "X"), ("HJ", "R1.4", 1.4), ("BB", "R"), ("HJ", "F")),
+        street("Jc6d5d", ("BB", "X"), ("HJ", "R1.4", 1.4), ("BB", "R"), ("HJ", "F")),
         players_at_table=6,
     )
     _assert_solved(result, "flop", decision=1)
@@ -114,9 +98,9 @@ def test_raise_without_size_maps_to_raise_not_call():
 def test_duplicate_opponent_check_skipped_in_multiway():
     result = _analyze(
         "UTG", "KdQs", 14.9, "R2-F-F-F-F-F-C-C",
-        _street("8s7dAd", ("SB", "X"), ("SB", "X"), ("UTG", "R2.4", 2.4), ("SB", "C", 2.4),
+        street("8s7dAd", ("SB", "X"), ("SB", "X"), ("UTG", "R2.4", 2.4), ("SB", "C", 2.4),
                 ("BB", "F")),
-        _street("5d", ("SB", "X"), ("UTG", "R10.5", 10.5), ("SB", "C", 10.5)),
+        street("5d", ("SB", "X"), ("UTG", "R10.5", 10.5), ("SB", "C", 10.5)),
         players_at_table=8,
     )
     _assert_solved(result, "flop")
@@ -126,9 +110,9 @@ def test_duplicate_opponent_check_skipped_in_multiway():
 def test_infer_missing_hero_call():
     result = _analyze(
         "CO", "Jd8d", 116.1, "F-F-R2.2-F-C-C",
-        _street("9cAsJc", ("SB", "R3.2", 3.2), ("BB", "F"), ("CO", "C")),
-        _street("Ts", ("SB", "R9.2", 9.2)),
-        _street("8c", ("SB", "R40", 40)),
+        street("9cAsJc", ("SB", "R3.2", 3.2), ("BB", "F"), ("CO", "C")),
+        street("Ts", ("SB", "R9.2", 9.2)),
+        street("8c", ("SB", "R40", 40)),
         players_at_table=6,
     )
     _assert_solved(result, "turn")
@@ -145,11 +129,11 @@ def test_compact_format_preflop():
     assert "combos" not in compact.lower() and "底池" not in compact
 
 
-def test_compact_format_multi_street():
+def test_compact_format_multistreet():
     result = _analyze(
         "CO", "66", 30, "F-F-F-F-R2-F-F-C",
-        _street("Js6h5s", ("BB", "X"), ("CO", "R2", 2)),
-        _street("Kc", ("BB", "X"), ("CO", "R6.6", 6.6)),
+        street("Js6h5s", ("BB", "X"), ("CO", "R2", 2)),
+        street("Kc", ("BB", "X"), ("CO", "R6.6", 6.6)),
     )
     compact = result["text_compact"]
     assert "Flop:" in compact, "compact should have flop section"
@@ -163,9 +147,9 @@ def test_compact_format_multi_street():
 def test_compact_format_shows_gto_for_later_decision_points():
     result = _analyze(
         "BB", "JsTc", 99.9, "F-F-F-R2-F-F-C",
-        _street("6d8hJd", ("BB", "X"), ("CO", "R1.7", 1.7), ("BB", "R5.2", 5.2), ("CO", "C", 3.5)),
-        _street("8d", ("BB", "X"), ("CO", "R7.8", 7.8), ("BB", "C", 7.8)),
-        _street("Qc", ("BB", "X"), ("CO", "R23.4", 23.4), ("BB", "F")),
+        street("6d8hJd", ("BB", "X"), ("CO", "R1.7", 1.7), ("BB", "R5.2", 5.2), ("CO", "C", 3.5)),
+        street("8d", ("BB", "X"), ("CO", "R7.8", 7.8), ("BB", "C", 7.8)),
+        street("Qc", ("BB", "X"), ("CO", "R23.4", 23.4), ("BB", "F")),
         players_at_table=7,
         hero_starting_stack=99.9,
     )
@@ -182,9 +166,9 @@ def test_compact_format_shows_gto_for_later_decision_points():
 def test_h2902_river_offrange_shows_no_solver_and_actual_bet_pct():
     result = _analyze(
         "BB", "Qh9d", 19.8, "R2-F-F-F-F-C",
-        _street("4dJd7d", ("BB", "X"), ("LJ", "X")),
-        _street("Td", ("BB", "X"), ("LJ", "X")),
-        _street("4c", ("BB", "R1.8", 1.8), ("LJ", "R"), ("BB", "C", 2.2)),
+        street("4dJd7d", ("BB", "X"), ("LJ", "X")),
+        street("Td", ("BB", "X"), ("LJ", "X")),
+        street("4c", ("BB", "R1.8", 1.8), ("LJ", "R"), ("BB", "C", 2.2)),
         players_at_table=6,
         hero_starting_stack=19.8,
     )
@@ -201,10 +185,10 @@ def test_h2902_river_offrange_shows_no_solver_and_actual_bet_pct():
 def test_h2905_threeway_overcall_gets_preflop_and_hu_postflop_data():
     result = _analyze(
         "CO", "As8s", 8.6, "F-F-R2-C-F-F-C",
-        _street("JhKs4h", ("BB", "X"), ("HJ", "X"), ("CO", "R2.4", 2.4), ("BB", "F"),
+        street("JhKs4h", ("BB", "X"), ("HJ", "X"), ("CO", "R2.4", 2.4), ("BB", "F"),
                 ("HJ", "C", 2.4)),
-        _street("5h", ("HJ", "X"), ("CO", "X")),
-        _street("6d", ("HJ", "R15", 15), ("CO", "F")),
+        street("5h", ("HJ", "X"), ("CO", "X")),
+        street("6d", ("HJ", "R15", 15), ("CO", "F")),
         players_at_table=7,
         hero_starting_stack=18.6,
     )
@@ -223,8 +207,8 @@ def test_h2905_threeway_overcall_gets_preflop_and_hu_postflop_data():
 def test_h2915_turn_ends_after_hero_call_without_extra_no_solver_node():
     result = _analyze(
         "BB", "QcJc", 12.4, "F-F-F-F-R2-C-F-C",
-        _street("6d4s3c", ("BB", "X"), ("CO", "R2.6", 2.6), ("BB", "C", 2.6)),
-        _street("Kc", ("BB", "X"), ("CO", "R7.8", 7.8), ("BB", "C", 7.8), ("BB", "R7.8", 7.8)),
+        street("6d4s3c", ("BB", "X"), ("CO", "R2.6", 2.6), ("BB", "C", 2.6)),
+        street("Kc", ("BB", "X"), ("CO", "R7.8", 7.8), ("BB", "C", 7.8), ("BB", "R7.8", 7.8)),
         players_at_table=8,
         hero_starting_stack=12.4,
     )
@@ -239,7 +223,7 @@ def test_h2915_turn_ends_after_hero_call_without_extra_no_solver_node():
 def test_no_hero_hand_flag():
     result = _analyze(
         "LJ", "AA", 30, "F-F-R2-F-F-F-F-C",
-        _street("Th6c2d", ("BB", "X"), ("LJ", "R2", 2)),
+        street("Th6c2d", ("BB", "X"), ("LJ", "R2", 2)),
         no_hero_hand=True,
     )
     text = result["text"]
