@@ -58,7 +58,7 @@ def overview(days):
         if day:
             pair = [s["node"] for s in day["slots"]]
         elif n == start + plan.LENGTH - 1 and n > number:
-            lines.append("10　翻前、翻後各重測本輪平均分最低的主題")
+            lines.append(f"{plan.LENGTH}　翻前、翻後各重測本輪平均分最低的主題")
             continue
         else:
             pair = plan.pair_for(n, days)
@@ -76,15 +76,16 @@ def overview(days):
 def preview():
     from src.training.daily_links import is_custom
     items = session.library()
-    custom = [plan.NAMES[node] for node, visit in items if is_custom(node, visit)]
-    text = (f"建立每日訓練整套題庫，共 {len(items)} 組 GTOW 設定。\n"
-            f"預設篩選 {len(items)-len(custom)} 組，Custom Spot {len(custom)} 組。\n"
+    custom = sum(is_custom(node) for node, _ in items)
+    text = (f"本輪 {len(plan.NAMES)} 個主題，每組 {plan.TARGET} 手。\n"
+            f"完整題庫共 {len(items)} 組，含 {len(items)-custom} 組預設、{custom} 組轉牌 Custom Spot。\n"
             "RFI · With Limp · UTG–SB · 10–100bb\n"
             "短碼 RFI · No Limp · UTG–BTN · 10–25bb\n"
-            "3bet 底池兩種主題各有 IP、OOP，逐輪交替。\n"
-            f"每組 {plan.TARGET} 手，沿用同設定的既有名稱。\n"
-            "批次建立不會開始計算進度，練習請從 /today 開始。")
-    return text, [[_button("確認建立整套", "build")], [_button("返回課表", "map")]]
+            "翻牌混合位置和碼深，轉牌三條行動線每輪更換情境。\n"
+            "同設定會沿用原名。建立後請從 /today 開新場才計進度。")
+    return text, [[_button(f"只建本輪 {len(plan.NAMES)} 組", "cycle")],
+                  [_button(f"確認建立整套 {len(items)} 組", "build")],
+                  [_button("返回課表", "map")]]
 
 
 def _picker(data):
@@ -109,11 +110,15 @@ async def _view(bot, uid, data):
         return "請先用 /pair 綁定 GTOW 帳號，再開 /today。", []
     client = GTOWDrillClient(uid, token)
     async with bot._user_lock(uid):
-        if data == "build":
-            created, reused, failed = await asyncio.to_thread(session.provision, client, uid)
+        if data in ("build", "cycle"):
+            cycle = None
+            if data == "cycle":
+                days = await store.load_days(pool, uid)
+                cycle = plan.cycle_number(plan.current_number(days, datetime.now(plan.TPE)))
+            created, reused, failed = await asyncio.to_thread(session.provision, client, uid, cycle)
             text = f"新增 {created} 組，沿用 {reused} 組，失敗 {len(failed)} 組。"
             if failed:
-                text += "\n可重試整套，已建立的會沿用。\n" + "、".join(failed)
+                text += "\n可重試建立，已建立的會沿用。\n" + "、".join(failed)
             return text, [[_button("今日訓練", "today"), _button("查看整套", "preview")]]
         change = None
         if data.startswith("set:"):
@@ -137,7 +142,7 @@ async def show(bot, update, context, *, view="today"):
         return
     if query:
         view = query.data.removeprefix("daily:")
-        await bot._answer_callback_safely(query, "建立中，請稍候…" if view == "build" else None)
+        await bot._answer_callback_safely(query, "建立中，請稍候…" if view in ("build", "cycle") else None)
     try:
         text, rows = await _view(bot, uid, view)
     except Exception as exc:

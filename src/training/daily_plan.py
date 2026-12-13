@@ -11,17 +11,18 @@ PREFLOP = {
     "limp": "Facing SB Limp",
 }
 POSTFLOP = {
-    "ip_cbet": "IP Flop C-bet", "oop_def": "OOP Flop Defense",
-    "ip_def": "IP Flop Defense", "oop_cbet": "OOP Flop C-bet",
-    "probe": "Turn Probe", "barrel": "Turn Double Barrel",
-    "delay": "Delayed C-bet", "three_cbet": "3bet Pot Flop C-bet",
-    "three_def": "3bet Pot Flop Defense",
+    "ip_blinds": "SRP IP vs Blinds", "blinds_ip": "SRP Blinds vs IP",
+    "oop_field": "SRP OOP vs IP", "ip_field": "SRP IP vs OOP",
+    "bvb": "Blind vs Blind", "three_ip": "3bet Pot IP", "three_oop": "3bet Pot OOP",
+    "turn_xx": "Turn after X-X", "turn_bc": "Turn after B-C",
+    "turn_xrc": "Turn after X-R-C",
 }
 NAMES = PREFLOP | POSTFLOP
 PAIRS = (
-    ("rfi", "ip_cbet"), ("bb", "oop_def"), ("open", "ip_def"),
-    ("threebet", "oop_cbet"), ("squeeze", "probe"), ("limp", "barrel"),
-    ("short_rfi", "delay"), ("bb", "three_cbet"), ("open", "three_def"),
+    ("rfi", "ip_blinds"), ("bb", "blinds_ip"), ("open", "oop_field"),
+    ("threebet", "three_ip"), ("short_rfi", "ip_field"), ("squeeze", "three_oop"),
+    ("limp", "bvb"), ("bb", "turn_xx"), ("open", "turn_bc"),
+    ("rfi", "ip_blinds"), ("threebet", "turn_xrc"),
 )
 LENGTH = len(PAIRS) + 1
 
@@ -60,5 +61,5 @@ def pair_for(number, days):
 
 
 def cycle_number(number):
-    # The day-ten retest must use this cycle's IP/OOP variant.
+    # Retest the same turn line within a cycle.
     return (number - 1) // LENGTH + 1
