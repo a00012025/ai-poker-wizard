@@ -185,7 +185,7 @@ async def post_init(application):
                     BotCommand("lives", "最近線下 sessions／重傳復盤"),
                     BotCommand("sessions", "最近線上 sessions／重傳復盤"),
                     BotCommand("today", "每日兩組與進度同步"),
-                    BotCommand("training", "10 天課表、訓練地圖與批次建立"),
+                    BotCommand("training", "12 天課表、訓練地圖與批次建立"),
                     BotCommand("queue", "練習佇列"),
                     BotCommand("plan", "本週訓練計畫"),
                     BotCommand("review", "這場復盤（最近一個 session）"),

@@ -68,16 +68,18 @@ async def today(pool, uid, client, change=None):
     return await store.load_days(pool, uid), notice
 
 
-def library():
+def library(cycle=None):
+    if cycle is not None:
+        return [(node, cycle) for node in plan.NAMES]
     from src.training.daily_links import variant_count
     return [(node, visit) for node in plan.NAMES for visit in range(1, variant_count(node) + 1)]
 
 
-def provision(client, uid):
+def provision(client, uid, cycle=None):
     inventory = client.list_drills()
     created = reused = 0
     failures = []
-    for node, visit in library():
+    for node, visit in library(cycle):
         try:
             binding, _, _ = _prepare(client, uid, node, visit, inventory)
         except Exception as exc:

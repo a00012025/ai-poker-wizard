@@ -16,19 +16,18 @@ def day(number, pair, scores=(.9, .9), hands=(50, 50), completed_at=None):
     return dict(number=number, completed_at=completed_at, slots=slots)
 
 
-def test_tenth_day_retests_lowest_weighted_score_per_street_this_cycle():
-    days = [day(1, ("squeeze", "delay"), (0, 0)),
-            day(11, ("rfi", "ip_cbet"), (.5, .8)),
-            day(12, ("bb", "oop_def"), (.7, .9)),
-            day(17, ("rfi", "delay"), (1, .75), (100, 50))]
-    assert plan.pair_for(20, days) == ("bb", "delay")
-    assert plan.pair_for(21, days) == ("rfi", "ip_cbet")
-    assert set().union(*(plan.pair_for(i, []) for i in range(1, 10))) == set(plan.NAMES)
+def test_twelfth_day_retests_lowest_weighted_score_per_street_this_cycle():
+    days = [day(1, ("squeeze", "turn_xx"), (0, 0)),
+            day(13, ("rfi", "ip_blinds"), (.5, .8)),
+            day(14, ("bb", "blinds_ip"), (.7, .9)),
+            day(17, ("rfi", "turn_xx"), (1, .75), (100, 50))]
+    assert plan.pair_for(24, days) == ("bb", "turn_xx")
+    assert plan.pair_for(25, days) == ("rfi", "ip_blinds")
 
 
 def test_rest_days_and_taipei_midnight():
     finish = datetime(2026, 1, 2, 15, 59, tzinfo=timezone.utc)
-    history = [day(10, ("rfi", "ip_cbet"), completed_at=finish)]
+    history = [day(10, ("rfi", "ip_blinds"), completed_at=finish)]
     assert plan.current_number(history, finish) == 10
     assert plan.current_number(history, finish + timedelta(minutes=1)) == 11
     history[0]["completed_at"] = None
@@ -48,7 +47,7 @@ def test_personal_plan_cannot_be_opened_in_group_or_by_other_users():
 
 @pytest.mark.chat_contract
 def test_overage_cannot_finish_other_slot():
-    row = day(1, ("rfi", "ip_cbet"), hands=(78, 49))
+    row = day(1, ("rfi", "ip_blinds"), hands=(78, 49))
     text, _ = daily.card([row])
     assert "99/100" in text and "49/50" in text
 
@@ -63,13 +62,6 @@ def test_today_binds_once_then_counts_only_assigned_sessions(postgres, monkeypat
     monkeypatch.setenv("ADMIN_CHAT_ID", "7")
     monkeypatch.setattr(drill_service, "get_user_credentials",
                         lambda *a, **kw: SimpleNamespace(access_token="fake", client_id=None))
-    monkeypatch.setattr("src.gtow.credentials.get_user_credentials",
-                        lambda uid: SimpleNamespace(access_token="fake", client_id=None))
-    def actions(**kw):
-        return {"next_actions": {"game": {"active_position": "BTN"},
-                "available_actions": [{"action": {"code": "R2", "betsize": "2"}}]}}
-    monkeypatch.setattr("src.gtow.action_resolver.get_next_actions", actions)
-    monkeypatch.setattr("src.gtow.api.get_next_actions", actions)
     drills, sessions, reads = [], [], []
 
     def request(method, url, **kw):
@@ -118,28 +110,31 @@ def test_today_binds_once_then_counts_only_assigned_sessions(postgres, monkeypat
 
 
 def test_short_rfi_has_separate_retest_and_does_not_shift_next_cycle():
-    days = [day(1, ("rfi", "ip_cbet")), day(7, ("short_rfi", "delay"), (.55, .87))]
-    assert plan.pair_for(7, days) == ("short_rfi", "delay")
-    assert plan.pair_for(10, days) == ("short_rfi", "delay")
-    assert plan.pair_for(11, days) == ("rfi", "ip_cbet")
+    days = [day(1, ("rfi", "ip_blinds")), day(5, ("short_rfi", "ip_field"), (.55, .87))]
+    assert plan.pair_for(5, days) == ("short_rfi", "ip_field")
+    assert plan.pair_for(12, days) == ("short_rfi", "ip_field")
+    assert plan.pair_for(13, days) == ("rfi", "ip_blinds")
     text, _ = daily.overview([])
-    assert "01　RFI" in text and "07　短碼 RFI" in text
+    assert "01　RFI" in text and "05　短碼 RFI" in text
 
 
-def test_library_preview_avoids_duplicate_depth_only_custom_spots():
+def test_library_preview_can_build_only_this_cycle_or_all_variants():
     from src.training.daily_session import library
     from src.training.daily_links import is_custom
     items = library()
-    assert len(items) == 18
-    assert sum(not is_custom(*item) for item in items) == 9
+    assert len(items) == 26
+    assert sum(not is_custom(node) for node, _ in items) == 14
     assert ("rfi", 1) in items and ("short_rfi", 1) in items
+    assert len(library(3)) == 17 and ("turn_bc", 3) in library(3)
     text, buttons = daily.preview()
-    assert "18" in text and buttons[0][0].callback_data == "daily:build"
+    assert "26" in text and "17" in text
+    assert {buttons[i][0].callback_data for i in (0, 1)} == {"daily:build", "daily:cycle"}
 
 
-def test_retest_reuses_same_cycle_three_bet_position():
-    assert plan.cycle_number(8) == plan.cycle_number(10) == 1
-    assert plan.cycle_number(18) == plan.cycle_number(20) == 2
+def test_retest_stays_in_same_turn_variant_until_cycle_end():
+    assert plan.cycle_number(8) == plan.cycle_number(12) == 1
+    assert plan.cycle_number(23) == plan.cycle_number(24) == 2
+    assert plan.cycle_number(25) == 3
 
 
 @pytest.mark.chat_contract
@@ -167,7 +162,7 @@ def test_batch_confirm_preserves_partial_success_and_retry(monkeypatch):
 
     client = drill_service.GTOWDrillClient(7, "", request)
     monkeypatch.setattr(daily, "GTOWDrillClient", lambda uid, token: client)
-    db = SimpleNamespace(pool=object(), get_user_gto_token=AsyncMock(return_value="fake"))
+    db = SimpleNamespace(pool=SimpleNamespace(fetch=AsyncMock(return_value=[])), get_user_gto_token=AsyncMock(return_value="fake"))
     bot = PokerWizardBot("123:fake", object(), db)
     query = AsyncMock()
     update = SimpleNamespace(effective_user=SimpleNamespace(id=7),
@@ -175,11 +170,25 @@ def test_batch_confirm_preserves_partial_success_and_retry(monkeypatch):
     query.data = "daily:preview"
     asyncio.run(daily.show(bot, update, None))
     assert not saved
-    query.data = query.edit_message_text.await_args.kwargs["reply_markup"].inline_keyboard[0][0].callback_data
-    for _ in range(2):
+    choices = query.edit_message_text.await_args.kwargs["reply_markup"].inline_keyboard
+    for option, failures in enumerate((3, 12)):
+        query.data = choices[option][0].callback_data
         asyncio.run(daily.show(bot, update, None))
-        assert len(saved) == 9
+        assert len(saved) == 14
         text = query.edit_message_text.await_args.args[0]
-        assert "IP Flop C-bet" in text and "private provider error" not in text
+        assert f"失敗 {failures} 組" in text
+        assert "Turn after X-X" in text and "private provider error" not in text
     assert {d["settings"]["gmff_variant"] for d in saved if d["settings"]["fh_actions"] == "RFI"} == {
         "with_limps", "no_limps"}
+
+
+def test_broad_cycle_keeps_separate_blinds_field_and_turn_lines():
+    assert set().union(*plan.PAIRS) == set(plan.NAMES)
+    assert [plan.pair_for(i, []) for i in range(1, 12)] == [
+        ("rfi", "ip_blinds"), ("bb", "blinds_ip"), ("open", "oop_field"),
+        ("threebet", "three_ip"), ("short_rfi", "ip_field"), ("squeeze", "three_oop"),
+        ("limp", "bvb"), ("bb", "turn_xx"), ("open", "turn_bc"),
+        ("rfi", "ip_blinds"), ("threebet", "turn_xrc"),
+    ]
+    text, _ = daily.overview([])
+    assert "12　" in text and "Day 1/12" in text
