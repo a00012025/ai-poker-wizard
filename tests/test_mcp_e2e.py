@@ -51,6 +51,8 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
         "advance_solver_node", "analyze_text_hand", "analyze_structured_hand",
         "evaluate_hand", "validate_hand", "resolve_icm_spot", "query_hand_decision",
         "query_aggregate_report", "normalize_preflop_node", "get_coaching_guide", "parse_hand_text",
+        "search_solver_solutions", "query_icm_pressure", "query_range_breakdown",
+        "compare_action_ev", "compare_solver_spots",
     }
     assert all("GTOW" not in str(t) and "GTO Wizard" not in str(t) for t in tools)
     assert all("thought_process" not in t["inputSchema"]["properties"] for t in tools)
@@ -224,3 +226,33 @@ def test_turn_hand_report_scopes_frequencies_and_player_stats_to_actor(server):
     fetch.return_value["action_totals"][0]["solved_action_count"] = 49
     result = rpc("tools/call", name="query_aggregate_report", arguments=arguments)["structuredContent"]
     assert result["status"] == "hand_unavailable" and "rows" not in result
+
+
+def test_subscribed_hu_solution_reaches_sb_strategy_without_padding(server):
+    rpc, fetch = server
+    catalog = [{"name": "MTTHUGeneral", "format": "MTT", "variant": "NLHOLDEM", "players": 2,
+                "info": {"format": "hu", "ante": .125},
+                "game_modes": [{"id": 684, "depth": "14.625", "stacks": None,
+                                "is_subscribed": True, "info": {}}]}]
+    def provider(uid, endpoint, params):
+        assert uid == 42
+        if endpoint == "game-modes":
+            return catalog
+        assert endpoint == "spot-solution" and params["gametype"] == "MTTHUGeneral"
+        assert params["preflop_actions"] == params["stacks"] == ""
+        assert params["depth"] == 14.625 and "mode_id" not in params
+        return {"game": {"active_position": "SB", "current_street": {"type": "PREFLOP"},
+                         "pot": 1.75, "bet_display_name": "Raise", "board": ""},
+                "players_info": [], "action_solutions": [
+                    {"action": {"code": "C"}, "total_frequency": 1, "total_combos": 1326}]}
+    fetch.side_effect = provider
+    search = rpc("tools/call", name="search_solver_solutions", arguments={
+        "query": {"players": 2, "effective_bb": 14.5}})["structuredContent"]
+    spot = search["solutions"][0]["spot"]
+    def strategy():
+        return rpc("tools/call", name="query_spot_solution", arguments={"spot": spot})["structuredContent"]
+    result = strategy()
+    assert result["position"] == "SB" and result["actions"][0]["code"] == "C"
+    spot["solver_depth"] = 40.125
+    assert strategy()["status"] == "mode_mismatch"
+    assert sum(c.args[1] == "spot-solution" for c in fetch.call_args_list) == 1

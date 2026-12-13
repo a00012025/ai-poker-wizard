@@ -2,6 +2,63 @@
 
 Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，僅供賽後研究，禁止對局中使用。每次 solver 查詢都用已驗證 Telegram ID 對應的 `users.gto_*`。不得借用 owner 憑證、跨使用者快取結果或把 token 傳給客戶端。
 
+## Study 工具選擇
+
+每段對話先讀 `get_coaching_guide`。實戰手牌先走整手分析，保留原有評分與近似。研究另一桌型、籌碼或解樹時，從以下流程建立獨立的比較節點。
+
+| 問題 | 工具 | 讀取重點 |
+|---|---|---|
+| HU 開池、九人桌 UTG+2、不同覆蓋關係 | `search_solver_solutions` | 按 `positions` 走原生座位，查看 `coverage` 和每個候選的誤差 |
+| 同手其他動作的代價、整段範圍簡化成本 | `compare_action_ev` | 逐組合動作 EV、相對差額與可達組合權重 |
+| 一類牌怎麼打、某尺寸由哪些牌組成 | `query_range_breakdown` | 條件機率的分母、雙方權益與可達組合數 |
+| 泡沫期或決賽桌誰能施壓 | `query_icm_pressure` | 雙向風險溢價、籌碼覆蓋、賞金和全場分布 |
+| 深度、賽制、尺寸樹改變的影響 | `compare_solver_spots` | 同一行動者、實際尺寸、近似、底池和各自的策略 |
+| 同一解樹比較大量翻牌或轉牌 | `query_aggregate_report` | 使用下方跨牌面流程 |
+
+### 從原生桌型查策略
+
+呼叫 `search_solver_solutions` 時傳入 `{"query":{"players":2,"effective_bb":20,"limit":3}}` 查 HU，或將 `players` 改為 3 到 9。選取 `solutions[i].spot` 整個物件作為 `query_spot_solution` 的 `spot`，可另加 `"hand":"AKs"`。空行動線代表第一位玩家。HU 由 SB 開始，九人桌 UTG+2 前面已棄兩家時，只加 `"preflop_actions":"F-F"`。按回傳的 `positions` 解讀短桌，不補到八人桌，也不用 `first_in_position` 或 `normalize_preflop_node`。可用 `query_next_actions` 查合法動作，並以 `advance_solver_node` 逐步走到目標節點。
+
+保留 `mode_id`、`gametype`、`solution_size`、`solver_depth`、`stacks`、`effective_bb` 和階段。每次使用都以本人的訂閱再核對。遇到 `mode_mismatch` 請重新搜尋。若解庫標記 `preflop_only`，就只在翻前使用。不同解樹請分開搜尋。原生桌型適用於節點研究，整手解析及評分仍沿用既有匹配流程。
+
+### ICM 與 PKO
+
+以下範例搜尋千人漸進式賞金賽的近泡沫解。未知座位可省略。傳入 `target_bounties` 時用解庫的賞金單位。一般 ICM 用 `format="icm"`，不傳賞金。支援 `phase` 如 `25%`、`near_bubble`、`T3`、`T2`、`FT`。搜尋精確篩選賽事階段，省略時只用於探索。指定賽事另傳 `event` 如 `SCOOP`。
+
+```json
+{
+  "query": {
+    "players": 8, "format": "pko", "tournament_players": 1000, "phase": "near_bubble",
+    "target_stacks": {"UTG": 100, "UTG+1": 35}, "target_bounties": {"UTG": 350}
+  }
+}
+```
+
+搜尋預設列出前五組。排序先最小化已知座位間覆蓋關係改變的對數，再最小化指定籌碼、賞金與平均深度的絕對對數比總和。
+
+回覆部分籌碼問題時，依 `stack_fit` 說明已知座位數、未知位置、已知位置的平均和最大絕對 bb 誤差，以及平均絕對相對誤差（0.1 表示 10%）。未知座位不計誤差，即使已知位置完全符合也要保留限制。選兩三組合理候選，補上同一行動線並用 `compare_solver_spots` 查同一手，說明頻率範圍與決策有無改變。
+
+先看 `cover_mismatches`，再檢查 `stack_delta_bb`、`depth_delta_bb` 和 `bounty_delta`。差額為解庫值減指定值。不等籌碼搜尋用平均籌碼配對 `effective_bb`，特定座位請用 `target_stacks`。解庫的 `solver_depth` 是索引，可能不同於平均籌碼。
+
+將選定的 `spot` 傳給 `query_icm_pressure`，加上 `hero` 和 `villain` 查雙向結果，只給 `hero` 查一列，兩者皆省略查全桌。已有 `resolve_icm_spot` 結果時，可把 `solver_gametype`、`solver_depth`、`solver_stacks`、`icm_requested_percent` 對應至 `spot` 的 `gametype`、`solver_depth`、`stacks`、`icm_requested_percent`。Bubble factor 衡量出局損失相對於贏得籌碼的權益增益。Risk premium 為全下情境相對於 chip EV 的額外所需權益，0.03 代表 3 個百分點，PKO 可為負。檢查 `missing_pairs`，避免將矩陣直接套用到任意下注決策。
+
+### 單節點與跨樹比較
+
+下例傳給 `compare_action_ev`。動作代碼來自同一節點的 `query_spot_solution`。省略 `hand` 時，整體結果使用可達組合加權後才限制顯示列數。翻前 169 格解以手牌類別為單位，翻後可指定精確花色。
+
+```json
+{
+  "spot": {"effective_bb": 20, "preflop_actions": "F-F-F-F-R2-F-F-C", "board": "Jd7h4d", "flop_actions": "X"},
+  "action": "R1.8", "compare_to": "X", "hand": "KsQh"
+}
+```
+
+`delta_ev` 是指定動作減比較動作。`simplification_cost` 是各組合最高原始 EV 減指定動作 EV 的加權平均。原始最高值包含零頻率尺寸，可能有數值噪音。結果描述固定策略下的局部比較，實戰判定沿用原始評分。
+
+同一 `spot` 可傳給 `query_range_breakdown`。先選 `group_by` 查分類名稱，例如 `draw_category`，再用 `filters` 交叉篩選，例如 `{"hand_category":["top_pair"],"min_equity":0.5}`。指定 `action` 可聚焦單一尺寸。篩選後，`action_given_group` 的分母是該類牌，`group_given_action` 的分母是該動作。看對手時只傳 `position`，此節點沒有對手行動頻率。`players` 保留未篩選總計。
+
+比較不同解時，傳給 `compare_solver_spots` 的 `spots` 是 2 至 6 個獨立節點。例如把上例的 `spot` 重複兩次並將第二個深度改成 40bb。帶有 `mode_id` 時，須分別搜尋每個深度。各解依自己的分支匹配 bb 尺寸，全下用 `RAI`。逐列讀取 `status`、`hand.status`、`sizing_changes` 與 `position`。雙人底池的 `remaining_spr` 是當下較短剩餘籌碼除以底池。不同策略樹可能同時改變雙方範圍與下注尺寸，不能直接歸因於單一因素，也不能跨賽制相減原生 EV。
+
 ## 單手選擇下注尺寸
 
 新手牌通常使用 Multi。呼叫 `analyze_text_hand` 時，使用者沒有指定模式就省略 `solution_size`。非單挑的 MTT ChipEV 手牌若明確描述多名玩家的不同籌碼量，系統可自動改用 Single 配對不等籌碼解。例如 `+1 all in 13bb lj has 50bb call hero co has 65bb all in ako`。回覆時請說明 `solution_size` 和 `stack_context.approximation_note` 的籌碼近似，並保留各決策的覆蓋狀態。
