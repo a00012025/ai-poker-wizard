@@ -96,6 +96,20 @@ async def _weekly_scorecard_job(context):
         logger.error(f"Weekly scorecard job failed: {e}")
 
 
+async def _sync_training_job(context):
+    from src.training import daily_session, daily_store
+    from src.training.drill_service import GTOWDrillClient
+
+    uid = int(os.getenv("ADMIN_CHAT_ID") or 0)
+    if not uid:
+        return
+    days = await daily_store.load_days(db.pool, uid)
+    if days and not days[-1]["completed_at"]:
+        token = await db.get_user_gto_token(uid)
+        if token:
+            await daily_session.sync(db.pool, uid, days[-1], GTOWDrillClient(uid, token))
+
+
 async def post_init(application):
     """Called after Application.initialize() — connect DB + preload OCR."""
     dsn = os.getenv("SUPABASE_CONN")
@@ -138,6 +152,9 @@ async def post_init(application):
             _weekly_scorecard_job,
             time=dt_time(hour=21, minute=0, tzinfo=TZ_TAIPEI),
             days=(0,), name="weekly_scorecard")
+        application.job_queue.run_daily(
+            _sync_training_job, time=dt_time(hour=23, minute=55, tzinfo=TZ_TAIPEI),
+            name="daily_training_sync")
         # Extension-triggered ingest queue (gtow_ingest_requests via gtow-sync).
         from src.ledger.ingest_runner import poll_job
         application.job_queue.run_repeating(
@@ -167,6 +184,8 @@ async def post_init(application):
                     BotCommand("live", "導入現場手牌（批次評分入帳）"),
                     BotCommand("lives", "最近線下 sessions／重傳復盤"),
                     BotCommand("sessions", "最近線上 sessions／重傳復盤"),
+                    BotCommand("today", "每日兩組與進度同步"),
+                    BotCommand("training", "10 天課表、訓練地圖與批次建立"),
                     BotCommand("queue", "練習佇列"),
                     BotCommand("plan", "本週訓練計畫"),
                     BotCommand("review", "這場復盤（最近一個 session）"),

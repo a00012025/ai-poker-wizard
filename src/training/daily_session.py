@@ -1,0 +1,91 @@
+"""Bind only assigned drills, and sync their own sessions since assignment."""
+import asyncio
+import logging
+from datetime import datetime
+
+from src.training import daily_plan as plan, daily_store as store
+from src.training.daily_links import daily_link
+
+log = logging.getLogger(__name__)
+
+
+async def sync(pool, uid, day, client):
+    pending = {s["drill_id"]: s["started_at"] for s in day["slots"]
+               if s["started_at"] and s["hands"] < plan.TARGET}
+    if not pending:
+        return True
+    try:
+        stats = await asyncio.to_thread(client.attempts_by_drill, pending)
+    except Exception as exc:
+        log.warning("Daily session sync failed (%s)", type(exc).__name__)
+        return False
+    for i, slot in enumerate(day["slots"]):
+        result = stats.get(slot["drill_id"])
+        if result and result.total_hands > slot["hands"]:
+            await store.record_slot(pool, uid, day["number"], i, result.total_hands,
+                                    result.gto_score, slot["started_at"])
+    return True
+
+
+def _prepare(client, uid, node, visit, inventory):
+    url, scope = daily_link(node, visit, user_id=uid)
+    binding = client.ensure_drill(url, f"{plan.NAMES[node]} · {scope}",
+                                  preserve_name=True, inventory=inventory)
+    return binding, url, scope
+
+
+async def today(pool, uid, client, change=None):
+    days = await store.load_days(pool, uid)
+    number = plan.current_number(days, datetime.now(plan.TPE))
+    if not days or number > days[-1]["number"]:
+        await store.create_day(pool, uid, number, list(plan.pair_for(number, days)))
+        days = await store.load_days(pool, uid)
+    if days[-1]["completed_at"]:
+        return days, ""
+    if not await sync(pool, uid, days[-1], client):
+        return days, "同步失敗，顯示上次進度。請確認 GTOW 登入後重試。"
+    notice = ""
+    if change:
+        day, slot, old, new = change
+        if day != number or not await store.replace_slot(pool, uid, day, slot, old, new):
+            notice = "課表已更新或已有練習紀錄，保留原題。"
+        days = await store.load_days(pool, uid)
+    inventory = None
+    for i, slot in enumerate(days[-1]["slots"]):
+        if slot["drill_id"]:
+            continue
+        node = slot["node"]
+        try:
+            if inventory is None:
+                inventory = await asyncio.to_thread(client.list_drills)
+            binding, url, scope = await asyncio.to_thread(
+                _prepare, client, uid, node, plan.cycle_number(number), inventory)
+        except Exception as exc:
+            log.warning("Daily drill unavailable (%s, %s)", node, type(exc).__name__)
+            notice = "部分題目無法建立，請確認 GTOW 登入後更新，或更換題目。"
+            continue
+        await store.bind_slot(pool, uid, number, i, binding.drill_id, url, scope, node)
+    return await store.load_days(pool, uid), notice
+
+
+def library():
+    from src.training.daily_links import variant_count
+    return [(node, visit) for node in plan.NAMES for visit in range(1, variant_count(node) + 1)]
+
+
+def provision(client, uid):
+    inventory = client.list_drills()
+    created = reused = 0
+    failures = []
+    for node, visit in library():
+        try:
+            binding, _, _ = _prepare(client, uid, node, visit, inventory)
+        except Exception as exc:
+            log.warning("Daily batch failed (%s, %s)", node, type(exc).__name__)
+            failures.append(f"{plan.NAMES[node]} #{visit}")
+            continue
+        if binding.created:
+            created += 1
+        else:
+            reused += 1
+    return created, reused, failures
