@@ -2,7 +2,7 @@
 """Poker session orchestration with OpenAI parsing and coaching.
 
 Flow: user message → OpenAI parse → deterministic GTO analysis → GPT-6.3 coach
-Follow-ups: evidence plan → bounded tool calls → verified GPT-6.3 explanation
+Follow-ups: GPT-6.3 explanation with optional tools
 """
 
 import asyncio
@@ -40,7 +40,7 @@ from src.coach.runtime import run_evidence_chat
 from src.coach.session_tools import workflow_deps, _notify
 from src.coach.tools import coach_tool_specs
 from src.solver.tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
-from src.coach import context as coach_context, initial
+from src.coach import initial
 from src.hands import parsing as hand_parsing
 from src.solver import icm_range
 from src.openai_parse_provider import OpenAIParseProvider, accumulate_usage, read_image_json, response_json
@@ -147,14 +147,6 @@ class PokerSession:
             # Keep the physical seats and played sizes for a later tree switch.
             context = analyze_hand_full(deepcopy(hand))
             context["original_hand"] = hand
-            try:
-                from src.gtow.api import get_spot_solution
-
-                coach_context.teaching_digest(
-                    context, response_loader=lambda params: get_spot_solution(**params),
-                )
-            except Exception as exc:
-                self._logger.warning("Teaching response evidence unavailable: %s", exc)
             return context
 
         from src.gtow.api import run_with_user_token
@@ -546,27 +538,15 @@ class PokerSession:
         )
 
     async def _chat(self, chat_id: int, user_text: str, **options) -> str:
-        if getattr(self, "_openai_coach_client", None) is None:
-            return (
-                "目前未設定 GPT 教練模型；我不會改用另一個模型猜測 "
-                "range、頻率或 EV。"
-            )
-        try:
-            return await run_evidence_chat(
-                workflow_deps(self), chat_id, user_text, **options, request_id=request_id_var.get(),
-                tool_specs=coach_tool_specs(bool(getattr(self, "db", None))),
-            )
-        except Exception:
-            self._logger.exception("[chat=%s] Evidence coach failed", chat_id)
-            return (
-                "目前教練模型暫時無法完成查詢；我不會在沒有驗證資料時猜測 "
-                "range、頻率或 EV，請稍後再試。"
-            )
+        return await run_evidence_chat(
+            workflow_deps(self), chat_id, user_text, **options, request_id=request_id_var.get(),
+            tool_specs=coach_tool_specs(bool(getattr(self, "db", None))),
+        )
 
     def _append_accepted_history(
         self, chat_id: int, user_text: str, answer: str
     ) -> None:
-        """Persist only verified user-visible turns, never drafts/tool chatter."""
+        """Persist only user-visible turns, never drafts/tool chatter."""
         history = self.histories.setdefault(chat_id, [])
         history.extend((("user", user_text), ("model", answer)))
         del history[:-20]

@@ -312,40 +312,6 @@ def action_contract(actions: list[dict], range_plan: dict, preferred: dict) -> d
     }
 
 
-def preflop_roles(solution: dict, spot: dict) -> dict[str, str]:
-    """Replay the solver line and assign durable preflop roles to its actors."""
-    tokens = [
-        token for token in str((spot.get("params") or {}).get("preflop_actions") or "").split("-")
-        if token
-    ]
-    game_players = (solution.get("game") or {}).get("players") or []
-    try:
-        from src.hands.position_constants import CASH_POSITION_ORDERS as POSITION_ORDERS
-        from src.hands.preflop import replay_actors
-
-        positions = POSITION_ORDERS.get(len(game_players))
-        if not positions:
-            return {}
-        actors = replay_actors(tokens, positions)
-    except (ImportError, ValueError, IndexError):
-        return {}
-
-    roles: dict[str, str] = {}
-    raise_count = 0
-    for actor, token in zip(actors, tokens):
-        if token.startswith("R") or token.startswith("AI"):
-            raise_count += 1
-            role = {
-                1: "opener", 2: "3bettor", 3: "4bettor", 4: "5bettor",
-            }.get(raise_count, "5bettor")
-            roles[actor] = role
-        elif token == "C" and actor not in roles:
-            roles[actor] = "caller" if raise_count else "limper"
-        elif token == "X" and actor not in roles:
-            roles[actor] = "checker"
-    return roles
-
-
 def node_context(solution: dict, hero: str, villain: str) -> dict:
     game = solution.get("game") or {}
     players = {row.get("position"): row for row in game.get("players") or []}

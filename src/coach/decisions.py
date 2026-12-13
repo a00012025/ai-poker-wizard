@@ -1,18 +1,9 @@
 """Turn a solver node into a scored decision or an explicit gap in coverage."""
 from __future__ import annotations
 
-import math
-import re
-
-from src.solver import gto_formatter as gf
 from src.solver import strategy as solver_strategy
 from src.coach.causal_rules import explanation_priorities
 from src.coach import explanations, ranges, responses
-from src.solver.strategy import HAND_TO_169
-
-
-def has_material_loss(decision: dict) -> bool:
-    return (decision.get("ev_loss_pot") or 0.0) >= 0.003
 
 
 def _raw_hero_hand(context: dict) -> str | None:
@@ -23,260 +14,6 @@ def _raw_hero_hand(context: dict) -> str | None:
     if hand and solver_strategy.combo_index_for_hand(hand) is not None:
         return hand
     return None
-
-
-def hero_hand_or_preflop_class(context: dict) -> str | None:
-    raw = _raw_hero_hand(context)
-    if raw:
-        return raw
-    hand = solver_strategy.normalize_hand_name(
-        (context.get("hand") or {}).get("hero_hand") or context.get("hero_hand") or ""
-    )
-    return hand if hand in HAND_TO_169 else None
-
-
-def preflop_decision(context: dict, spot: dict, solution: dict,
-                      hero_hand: str) -> dict | None:
-    """Build the exact-combo verdict needed to cover one preflop decision.
-
-    Preflop uses the 169 hand-class arrays, so it cannot share the richer
-    postflop causal card.  It still carries the same action/mix/EV contract,
-    which is enough for a concise, deterministic review line.
-    """
-    if spot.get("street") != "preflop":
-        return None
-    hero = spot.get("solver_hero_pos") or context.get("hero_position")
-    players = ranges.players(solution)
-    hero_pi = players.get(hero)
-    if not hero_pi or (solution.get("game") or {}).get("active_position") != hero:
-        return None
-    player_range = hero_pi.get("range") or []
-    if len(player_range) != 169:
-        return None
-    combo_idx = HAND_TO_169.get(solver_strategy.normalize_hand_name(hero_hand))
-    if combo_idx is None:
-        return None
-    if ranges.as_float(player_range[combo_idx]) <= 0:
-        return _preflop_range_only_decision(hero, players, spot, solution, hero_hand)
-    actions = ranges.exact_actions(solution, combo_idx)
-    if not actions:
-        return None
-    actual_code = spot.get("taken_code")
-    if not actual_code:
-        full_line = (
-            context.get("preflop_actions")
-            or (context.get("hand") or {}).get("preflop_actions")
-            or ""
-        )
-        prefix = (spot.get("params") or {}).get("preflop_actions") or ""
-        full_tokens = [token for token in str(full_line).split("-") if token]
-        prefix_tokens = [token for token in str(prefix).split("-") if token]
-        if len(prefix_tokens) < len(full_tokens):
-            actual_code = full_tokens[len(prefix_tokens)]
-    actual, best, preferred, ev_loss, ev_loss_pot = ranges.score_actions(
-        actions, actual_code, spot, solution,
-    )
-    range_plan = ranges.range_plan(solution)
-    mixed_codes = {row["code"] for row in actions if row["frequency"] >= solver_strategy.IN_MIX_FREQ_FLOOR}
-    mixed_evs = [
-        ranges.as_float(evs[combo_idx], math.nan)
-        for row in solution["action_solutions"]
-        if (row.get("action") or {}).get("code") in mixed_codes
-        and len(evs := row.get("evs") or []) > combo_idx
-    ]
-    close_mix_evs = (
-        len(mixed_evs) == len(mixed_codes) > 1
-        and all(math.isfinite(ev) for ev in mixed_evs)
-        and max(mixed_evs) - min(mixed_evs) <= 0.01
-    )
-    range_call = next((
-        ranges.as_float(row.get("total_frequency"), math.nan) for row in solution["action_solutions"]
-        if (row.get("action") or {}).get("code") == "C"
-    ), math.nan)
-    call_comparison = (
-        range_call if preferred["code"] == "C"
-        and 0 <= range_call <= preferred["frequency"] - 0.10 else None
-    )
-    return {
-        "street": "preflop",
-        "board": "",
-        "hero": hero,
-        "villain": None,
-        "preflop_roles": ranges.preflop_roles(solution, spot),
-        "hero_hand": hero_hand,
-        "actual_action": actual,
-        "preferred_action": preferred,
-        "best_action_by_ev": best,
-        "available_actions": actions,
-        "close_preflop_mix_evs": close_mix_evs,
-        "preflop_range_call_comparison": call_comparison,
-        "ev_loss_bb": ev_loss,
-        "ev_loss_pot": ev_loss_pot,
-        "range_plan": range_plan,
-        "action_contract": ranges.action_contract(actions, range_plan, preferred),
-        "confidence": "high",
-        "scope": "同一深度與 preflop node 的已驗證事實",
-    }
-
-
-def _preflop_range_only_decision(
-    hero: str, players: dict, spot: dict, solution: dict, hero_hand: str,
-) -> dict:
-    """Coverage fact for a preflop node where the exact hand has 0% reach."""
-    range_by_action = gf.format_range_by_action(solution, hero)
-    range_lines = [
-        re.sub(r"^Limp", "Call", line.strip())
-        for line in range_by_action.splitlines()
-        if line.strip() and not line.startswith("【") and not line.startswith("(~")
-    ]
-    call_start = next(
-        (i for i, line in enumerate(range_lines) if re.match(r"Call\b|Call（", line, re.I)),
-        None,
-    )
-    if call_start is not None:
-        call_end = next(
-            (i for i in range(call_start + 1, len(range_lines))
-             if re.match(r"(?:Fold|Raise|All-in)\b", range_lines[i], re.I)),
-            len(range_lines),
-        )
-        range_lines = range_lines[call_start:call_end]
-    villain_rows = []
-    for position, pi in players.items():
-        if position == hero:
-            continue
-        total = sum(
-            ranges.as_float(row.get("total_combos"))
-            for row in (pi.get("simple_hand_counters") or {}).values()
-        )
-        if total > 0:
-            villain_rows.append((total, position, pi))
-    villain_rows.sort(reverse=True, key=lambda row: row[0])
-    villain = villain_rows[0][1] if villain_rows else None
-    villain_classes = []
-    if villain_rows:
-        shc = villain_rows[0][2].get("simple_hand_counters") or {}
-        for name, data in sorted(
-            shc.items(), key=lambda item: -ranges.as_float(item[1].get("total_combos")),
-        ):
-            if ranges.as_float(data.get("total_combos")) >= 0.01:
-                villain_classes.append(name)
-    return {
-        "street": "preflop",
-        "board": "",
-        "hero": hero,
-        "villain": villain,
-        "hero_hand": hero_hand,
-        "actual_action": None,
-        "preferred_action": None,
-        "best_action_by_ev": None,
-        "available_actions": [],
-        "ev_loss_bb": None,
-        "ev_loss_pot": None,
-        "range_plan": ranges.range_plan(solution),
-        "action_contract": {
-            "mode": "range_only",
-            "frequencies": {},
-            "continue_frequency": None,
-            "summary": "exact combo 0% 到達，僅能提供整體 range 事實",
-        },
-        "hero_role": {
-            "range_band": "不可判定",
-            "made_hand": None,
-            "made_hand_label": "exact combo 0% 到達",
-            "draw": None,
-            "draw_label": "preflop 無 exact-combo 策略",
-        },
-        "preflop_range_only": True,
-        "preflop_roles": ranges.preflop_roles(solution, spot),
-        "preflop_range_fact": {
-            "hero": hero,
-            "hero_hand": hero_hand,
-            "range_lines": range_lines[:8],
-            "villain": villain,
-            "villain_classes": villain_classes[:10],
-            "interpretation": (
-                f"{hero_hand} 在此 node 沒有 exact-combo 策略；"
-                f"只能引用 {hero} 整體 range 與"
-                f"{villain + ' all-in range' if villain else '對手 range'}"
-            ),
-        },
-        "confidence": "range_only",
-        "scope": "exact combo 0% 到達；不得判定 Hero 實戰 response 或 EV",
-    }
-
-
-def range_only_reach_sentence(fact: dict) -> str:
-    previous = fact.get("previous_action") or {}
-    if previous.get("code") == "C" and previous.get("frequency", 0.0) >= 0.999:
-        opener = previous.get("opener")
-        open_context = f"面對 {opener} open " if opener else ""
-        return (
-            f"前一個 {fact['hero']} {open_context}節點，solver 對 {fact['hero_hand']} "
-            f"是 Call {previous['frequency']:.0%}；沿這條策略不會進入後面的 "
-            f"{fact.get('villain') or '對手'} all-in 節點。"
-        )
-    return (
-        f"{fact['hero_hand']} 在這個 {fact.get('villain') or '對手'} all-in 節點"
-        "的 solver 到達率是 0%，所以沒有後續策略。"
-    )
-
-
-def prior_call_range_label(fact: dict) -> str:
-    """Name the earlier call node, never the unreachable facing-jam node."""
-    hero = fact.get("hero") or "Hero"
-    opener = (fact.get("previous_action") or {}).get("opener")
-    if opener:
-        return f"{hero} 面對 {opener} open 的整體 call range"
-    return f"{hero} 前一節點的整體 call range"
-
-
-def _off_tree_decision(spot, solution, hero, villain, hero_hand):
-    """Keep a real action visible without assigning an EV to a zero-reach combo."""
-    range_plan = ranges.range_plan(solution)
-    actual_code = spot.get("taken_code") or ""
-    actual_solution = next((
-        row for row in solution.get("action_solutions") or []
-        if (row.get("action") or {}).get("code") == actual_code
-    ), None)
-    if actual_solution:
-        action = actual_solution.get("action") or {}
-        actual_label = ranges.action_label(actual_solution, range_plan["facing_bet"])
-        pot_ratio = ranges.as_float(action.get("betsize_by_pot"), -1.0)
-    else:
-        actual_label = {
-            "X": "check", "C": "call", "F": "fold", "RAI": "all-in",
-        }.get(actual_code, "實戰動作")
-        pot_ratio = -1.0
-    actual = ranges.label_actual_size({
-        "code": actual_code,
-        "label": actual_label,
-        "frequency": 0.0,
-        "ev_bb": 0.0,
-        "pot_ratio": pot_ratio,
-    }, spot)
-    return {
-        "street": spot["street"],
-        "board": (solution.get("game") or {}).get("board") or "",
-        "hero": hero,
-        "villain": villain,
-        "hero_hand": hero_hand,
-        "actual_action": actual,
-        "preferred_action": None,
-        "best_action_by_ev": None,
-        "available_actions": [],
-        "ev_loss_bb": None,
-        "ev_loss_pot": None,
-        "range_plan": range_plan,
-        "action_contract": {
-            "mode": "off_tree",
-            "frequencies": {},
-            "continue_frequency": None,
-            "summary": "exact combo 0% 到達，沒有 action EV 對照",
-        },
-        "off_tree": True,
-        "confidence": "off_tree",
-        "scope": "這個 exact combo 0% 到達此節點，不能判定實戰動作對錯",
-    }
 
 
 def _hero_role(solution, hero_pi, combo_idx, hero_hand, board):
@@ -317,7 +54,7 @@ def _hero_role(solution, hero_pi, combo_idx, hero_hand, board):
 
 
 def postflop_decision(
-    context: dict, spot: dict, solution: dict, hero_hand: str, *, include_off_tree=False,
+    context: dict, spot: dict, solution: dict, hero_hand: str,
 ) -> dict | None:
     street = spot.get("street") or ""
     if street not in {"flop", "turn", "river"}:
@@ -334,8 +71,6 @@ def postflop_decision(
     player_range = hero_pi.get("range") or []
     reach_weight = ranges.as_float(player_range[combo_idx]) if combo_idx < len(player_range) else 0.0
     if reach_weight <= 0:
-        if include_off_tree:
-            return _off_tree_decision(spot, solution, hero, villain, hero_hand)
         return None
     if villain is None:
         return None
@@ -407,13 +142,9 @@ def postflop_decision(
         "size_structure": ranges.size_structure(solution, hero_pi),
         "size_choice": size_choice,
         "mix_strategy": mix_strategy,
-        "aggressive_branch": aggressive_branch,
         "action_range_profile": action_range_profile,
         "facing_action_range": facing_action_range,
         "allin_calling_math": allin_calling_math,
-        "opponent_response_profile": None,
-        "aggression_job": None,
-        "check_story": None,
         "blocker": explanations.blocker_story(solution, combo_idx, made_category, street, actual, preferred),
         "suit_split": explanations.same_class_suit_story(solution, hero_pi, hero_hand, villain),
         "confidence": "medium" if reach_weight < 0.005 else "high",
@@ -446,7 +177,6 @@ def build_decision_evidence(context: dict, spot: dict,
                             solution: dict) -> dict | None:
     """Build the full causal card for one exact cached Hero decision.
 
-    Unlike ``build_teaching_digest``, this does not rank or discard decisions.
     Follow-up tools already resolved a precise node and need that node's range
     structure, removal metrics, and causal gates.
     """

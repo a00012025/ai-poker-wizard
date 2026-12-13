@@ -1,36 +1,7 @@
-"""Represent one solved hand for follow-ups, narration and decision audits."""
+"""Represent one solved hand for follow-ups, narration and initial coaching."""
 
 import json
-import logging
 import re
-
-from src.coach.teaching import build_teaching_digest
-
-
-def teaching_digest(context, *, response_loader=None):
-    """Reuse one digest across the prompt and its audit."""
-    digest = context.get("_teaching_digest")
-    if not digest:
-        digest = build_teaching_digest(context, response_loader=response_loader)
-        if digest:
-            context["_teaching_digest"] = digest
-    return digest
-
-
-def initial_teaching_block(context: dict) -> str:
-    try:
-        digest = teaching_digest(context)
-    except Exception as exc:
-        logging.getLogger(__name__).warning("Teaching digest unavailable: %s", exc)
-        return ""
-    if not digest:
-        return ""
-    return "\n".join([
-        f"信心 {digest.get('confidence', '未知')}",
-        *digest.get("caveats", []),
-        *(f"{row['coverage_label']} {row['coverage_verdict']}"
-          for row in digest.get("all_decisions") or digest.get("decisions", [])),
-    ])
 
 
 def _numbered_spots(context):

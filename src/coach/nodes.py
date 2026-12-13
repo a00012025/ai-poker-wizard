@@ -118,7 +118,7 @@ def villain_aggression_semantics(spot: dict, hero: str = "") -> dict | None:
 
 
 def villain_aggression_marker(spot: dict, hero: str = "") -> str | None:
-    """Machine-readable marker shared by current-hand context and audits."""
+    """Machine-readable marker for the current-hand context."""
     semantics = villain_aggression_semantics(spot, hero)
     if not semantics:
         return None

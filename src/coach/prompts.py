@@ -1,4 +1,4 @@
-"""Hand parsing prompts, coaching instructions and solver grounding rules."""
+"""Hand parsing prompts and coaching instructions."""
 from __future__ import annotations
 
 import re
@@ -307,16 +307,6 @@ _TERM_REPLACEMENTS = (
 )
 _RE_CBET = re.compile(r"[cC]-[bB]et")
 _RE_SHORT_FLUSH_DRAW = re.compile(r"(?<![梅同])花聽牌")
-_RE_ATTACHED_SCOPE_BOILERPLATE = re.compile(
-    r"[，；]\s*(?:這個)?結論(?:只|僅)(?:限|適用於)"
-    r"(?:目前|這個)?(?:的)?深度、牌面與\s*action line[。.]?",
-    re.I,
-)
-_RE_STANDALONE_SCOPE_BOILERPLATE = re.compile(
-    r"(?m)^[ \t]*(?:這個)?結論(?:只|僅)(?:限|適用於)"
-    r"(?:目前|這個)?(?:的)?深度、牌面與\s*action line[。.]?[ \t]*\n?",
-    re.I,
-)
 _CARD_CODE_BEFORE_EMOJI_RE = re.compile(
     r"(?P<rank>[2-9TJQKA])(?P<suit>[cdhs])(?:☘️?|♣️?|🔷️?|♦️?|♥️?|♠️?)"
 )
@@ -338,9 +328,6 @@ def _normalize_terms(text: str) -> str:
         text = text.replace(old, new)
     text = _RE_CBET.sub("cbet", text)
     text = _RE_SHORT_FLUSH_DRAW.sub("同花聽牌", text)
-    text = _RE_ATTACHED_SCOPE_BOILERPLATE.sub("。", text)
-    text = _RE_STANDALONE_SCOPE_BOILERPLATE.sub("", text)
-    text = text.replace("。。", "。")
     text = _CARD_CODE_BEFORE_EMOJI_RE.sub(
         lambda match: match.group("rank") + _SUIT_EMOJI[match.group("suit")],
         text,
@@ -352,39 +339,3 @@ def _normalize_terms(text: str) -> str:
         ),
         text,
     )
-
-
-# ── Solver-grounding intent gate ──
-# Require strategy evidence for concrete decisions, not standalone vocabulary.
-_GROUNDING_PATTERNS = re.compile(
-    r"(範圍|range|哪些(手)?牌|哪些 ?combo|怎麼打|怎麼玩|該怎麼|如何(決定|打|玩)|"
-    r"下注|過牌|加注|棄牌|跟注|全下|all[- ]?in|\bbet\b|\bcheck\b|\braise\b|\bfold\b|\bcall\b|"
-    r"3 ?bet|4 ?bet|squeeze|open|c-?bet|cbet|probe|donk|check[- ]?raise|"
-    r"頻率|frequency|機率|策略|strategy|gto|solver|"
-    r"如果|假設|假如|換成|改成|what ?if|"
-    r"對手|villain|超對|頂對|中對|底對|聽牌|同花聽|順聽|overpair|top ?pair|\bdraw\b|"
-    r"equity|\bev\b|"
-    r"\b(utg|lj|hj|co|btn|sb|bb)\b|preflop|flop|turn|river|翻牌|轉牌|河牌|"
-    r"為什麼.*(check|bet|raise|fold|過牌|下注|加注|棄牌))",
-    re.IGNORECASE,
-)
-
-# Pure leak/stat questions have their own dedicated tools — don't hijack
-# them with a forced query_gto.
-_LEAK_ONLY_PATTERNS = re.compile(
-    r"(漏洞|弱點|leak|訓練計畫|training ?plan|我的(進步|統計|數據|表現)|progress|my ?stats)",
-    re.IGNORECASE,
-)
-
-
-def _needs_solver_grounding(text: str) -> bool:
-    """Does this user message ask a GTO strategy/range/hypothetical question
-    that must be grounded in solver data (vs. poker theory)?"""
-    if not text:
-        return False
-    t = text.strip()
-    if len(t) < 2:
-        return False
-    if _LEAK_ONLY_PATTERNS.search(t) and not _GROUNDING_PATTERNS.search(t):
-        return False
-    return bool(_GROUNDING_PATTERNS.search(t))

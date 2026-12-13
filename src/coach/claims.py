@@ -1,18 +1,6 @@
-"""Recognize poker hand notation and verify coach claims against solver evidence."""
-from dataclasses import dataclass, field
-from itertools import combinations
+"""Recognize poker hand notation in coach tool queries."""
 import re
 
-from src.solver import strategy as solver_strategy
-
-
-@dataclass
-class Verdict:
-    ok: bool
-    violations: list[str] = field(default_factory=list)
-
-
-_RANKS_ASC = "23456789TJQKA"
 # class token: two ranks + optional s/o  (AKs, AJo, 66, KT). Case-insensitive so
 # lowercase user hands ('jj', 'ato', 'a9o') are caught too.
 CLASS_PATTERN = re.compile(r"\b([2-9TJQKA])([2-9TJQKA])([so])?\b", re.IGNORECASE)
@@ -65,82 +53,9 @@ def extract_combo_tokens(text: str) -> set[str]:
     return out
 
 
-def canonical_forms(token: str) -> set[str]:
-    """All written forms of a hand token for whitelist matching.
-
-    Normalizes rank order so 'TK'->'KT'; a specific combo also yields its class.
-    """
-    t = (token or "").strip()
-    combo = COMBO_PATTERN.fullmatch(t)
-    if combo:
-        a, b = (card.capitalize() for card in combo.groups())
-        return {a + b, b + a, solver_strategy._combo_to_hand_name(a, b)}
-    hand = CLASS_PATTERN.fullmatch(t)
-    if not hand:
-        return {t} if t else set()
-    ranks = "".join(sorted(t[:2].upper(), key=_RANKS_ASC.index, reverse=True))
-    return {ranks, ranks + t[2:].lower()}
-
-
 def hero_hand(hand_context: dict) -> str | None:
     """Prefer the original suits over the normalized hand class."""
     raw = (hand_context.get("hand") or {}).get("hero_hand")
     if raw and COMBO_PATTERN.fullmatch(raw):
         return raw
     return hand_context.get("hero_hand")
-
-
-def _expand_range_tokens(text: str) -> set[str]:
-    """Expand compressed range notation into its member class tokens.
-
-    The initial-verdict whitelist is built from the solver TEXT, which uses
-    compressed notation ('Q2s-Q4s', '22+', 'A2s+'). A coach reading such a
-    range may legitimately name an interior member (Q3s) that never appears
-    verbatim — without expansion those become false-positive violations."""
-    out: set[str] = set()
-    for m in re.finditer(
-            r"\b([2-9TJQKA])([2-9TJQKA])(s|o)?\s*-\s*([2-9TJQKA])([2-9TJQKA])(s|o)?\b",
-            text):
-        h1, k1, s1, h2, k2, s2 = m.groups()
-        s1, s2 = s1 or "", s2 or ""
-        if h1 == k1 and h2 == k2 and not s1 and not s2:        # pair run 22-66
-            lo, hi = sorted((_RANKS_ASC.index(h1), _RANKS_ASC.index(h2)))
-            out |= {_RANKS_ASC[i] * 2 for i in range(lo, hi + 1)}
-        elif h1 == h2 and s1 == s2 and s1:                     # kicker run Q2s-Q4s
-            lo, hi = sorted((_RANKS_ASC.index(k1), _RANKS_ASC.index(k2)))
-            out |= {h1 + _RANKS_ASC[i] + s1 for i in range(lo, hi + 1)}
-    for m in re.finditer(r"\b([2-9TJQKA])([2-9TJQKA])(s|o)?\+", text):
-        h, k, s = m.groups()
-        if h == k and not s:                                   # pair plus 22+
-            out |= {_RANKS_ASC[i] * 2
-                    for i in range(_RANKS_ASC.index(h), len(_RANKS_ASC))}
-        elif s and h != k:                                     # kicker plus A2s+
-            hi_i, lo_i = _RANKS_ASC.index(h), _RANKS_ASC.index(k)
-            if lo_i < hi_i:
-                out |= {h + _RANKS_ASC[i] + s for i in range(lo_i, hi_i)}
-    return out
-
-
-def initial_verdict_facts(source_texts: list[str], hand_context: dict) -> set[str]:
-    """Allow the supplied solver evidence and hero hand, including compressed ranges."""
-    allowed: set[str] = set()
-    for t in source_texts:
-        if not t:
-            continue
-        allowed |= extract_combo_tokens(t)
-        allowed |= _expand_range_tokens(t)
-    hero = hero_hand(hand_context)
-    if hero:
-        allowed |= extract_combo_tokens(hero)
-    return allowed
-
-
-def verify_claims(prose: str, facts: set[str], board: str) -> Verdict:
-    cards = {board[i:i + 2] for i in range(0, len(board or "") - 1, 2)}
-    allowed = {form for token in facts for form in canonical_forms(token)}
-    allowed.update(cards)
-    for a, b in combinations(cards, 2):
-        allowed.update(canonical_forms(a + b))
-    violations = [tok for tok in extract_combo_tokens(prose)
-                  if not canonical_forms(tok) & allowed]
-    return Verdict(ok=not violations, violations=violations)

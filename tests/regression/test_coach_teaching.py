@@ -1,12 +1,8 @@
-"""Teaching focus, grounded verdicts and fallback answers."""
-
-import json
+"""Solver facts exposed by the follow-up coach tools."""
 
 import pytest
 
 from src.coach import explanations, ranges, responses
-from src.coach import teaching as ct
-from src.coach.audit import audit_draft
 from src.coach.causal_rules import explanation_priorities
 from src.coach.decisions import build_decision_evidence, render_decision_evidence
 from src.solver import strategy as solver_strategy
@@ -20,97 +16,39 @@ from tests.regression.coach_fixtures import (
     _low_spr_88_context,
     _value_size_context,
 )
-from tests.regression.coach_range_fixtures import (
-    _h3855_range_job_context,
-    _pure_aggression_after_check_context,
-    response_solution,
-)
-from tests.regression.harness import FIXTURES_DIR
 
 
-def _verified_fallback(digest):
-    answer = ct.render_fallback(digest)
-    audit = audit_draft(answer, digest)
-    assert audit.ok, audit.violations
-    return answer
+def _decision(context, index=0):
+    return build_decision_evidence(context, context["hero_spots"][index], context["solutions"][index])
 
 
 def test_live_qdjd_turn_jam_names_both_ranges_and_calling_math():
-    """The coach must explain HJ's actual jam, not CO's unrelated range."""
-    digest = ct.build_teaching_digest(_live_qdjd_turn_jam_context())
-    fallback = _verified_fallback(digest)
-    assert all(term in fallback for term in (
-        "HJ", "CO", "QdJd", "32%", "26%", "fold", "三條", "堅果同花聽牌", "77、99、A8s、A2s",
-    ))
+    decision = _decision(_live_qdjd_turn_jam_context())
+    assert decision["hero"] == "CO"
+    jam = decision["facing_action_range"]
+    assert jam["actor"] == "HJ"
+    assert all(term in jam["interpretation"] for term in ("三條", "堅果同花聽牌", "77、99、A8s、A2s"))
+    call = decision["allin_calling_math"]
+    assert call["required_equity"] == pytest.approx(0.32)
+    assert call["combo_equity"] == pytest.approx(0.263)
+    assert "fold" in call["interpretation"]
 
 
-def _digest_with_responses(context):
-    def load(params):
-        return context["responses"][params.get("turn_actions") or params["flop_actions"]]
-
-    return ct.build_teaching_digest(context, response_loader=load)
-
-
-def test_h3855_coaching_explains_action_jobs_and_check_tradeoff():
-    """H3855: replace frequency narration with grounded range/action reasons."""
-    digest = _digest_with_responses(_h3855_range_job_context())
-    assert [row["street"] for row in digest["decisions"]] == ["flop", "turn"]
-
-    flop, turn = digest["decisions"]
-    assert flop["aggression_job"]["combo_job"] == "semi_bluff"
-    assert flop["aggression_job"]["value_targets"] == []
-    assert "JJ" in flop["aggression_job"]["bluff_targets"]
-    assert "JJ" in flop["aggression_job"]["indifferent_targets"]
-
-    assert "偏極化" in turn["action_range_profile"]["shape_label"]
-    assert turn["aggression_job"]["combo_job"] == "hybrid"
-    assert "JJ" in turn["aggression_job"]["value_targets"]
-    assert "KK" in turn["aggression_job"]["bluff_targets"]
-    assert "KTs" in turn["aggression_job"]["protection_targets"]
-    assert "AJo" in turn["aggression_job"]["indifferent_targets"]
-    assert turn["check_story"]["free_card"]
-
-    fallback = _verified_fallback(digest)
-    assert "*Flop*" in fallback
-    assert "*Turn*" in fallback
-    assert "merged／線性" in fallback
+@pytest.mark.parametrize("code,masses,shape", [
+    ("R5.3", dict(top_pair=34, low_pair=16, set=13, king_high=12, second_pair=11,
+                  two_pair=6, underpair=5, no_made_hand=3), "merged／線性"),
+    ("R15.85", dict(two_pair=53, low_pair=18, second_pair=10, set=10, top_pair=7,
+                    third_pair=1), "明顯偏極化"),
+])
+def test_h3855_action_shape_uses_the_composition_of_the_selected_bet(code, masses, shape):
+    player = {"hand_categories": [
+        {"name": name, "actions_total_combos": {code: count}} for name, count in masses.items()
+    ]}
+    solution = {"action_solutions": [{"action": {"code": code}}]}
+    assert responses.action_range_profile(solution, player, code)["shape_label"] == shape
 
 
-def test_coach_teaching_ignores_numerical_noise_in_better_hand_folds():
-    """A microscopic solver fold must not become 'the straight folds'."""
-    bucket = {
-        "share": 0.0000087,
-        "mass": 0.0057,
-        "classes": [{"hand_class": "86o", "mass": 0.0030}],
-        "categories": [{"label": "順子", "mass": 0.0038}],
-    }
-    assert responses._target_names(bucket) == []
-
-
-def test_coach_teaching_names_non_flush_air_folds_separately():
-    """Flop protection wording distinguishes folding air from flush draws."""
-    decision = {
-        "opponent_response_profile": {
-            "actor": "BB",
-            "targets": {"folds_worse_with_equity": {"categories": [
-                {"category": "no_made_hand", "label": "未成牌"},
-                {"category": "ace_high", "label": "A 高"},
-                {"category": "king_high", "label": "K 高"},
-            ]}},
-            "indifferent": {},
-            "unpaired_response": {
-                "non_flush": {"mass": 100, "fold": 0.70},
-                "flush_draw": {"mass": 20, "continue": 0.70, "raise": 0.10},
-            },
-        },
-        "hero_role": {"made_hand": "overpair", "live_draws": []},
-    }
-    story = responses._aggression_job_story(decision)
-    assert "沒有同花聽牌的未成牌、A 高與 K 高" in story["fold_pressure_summary"]
-    assert "同花聽牌則多數繼續" in story["interpretation"]
-
-
-def test_coach_teaching_surfaces_two_tone_pair_suit_selector():
+def test_surfaces_two_tone_pair_suit_selector():
     """A material AA suit split becomes a cautious, grounded coaching fact."""
     solution, player_info = _aa_two_tone_suit_solution()
     story = explanations.same_class_suit_story(solution, player_info, "AsAh")
@@ -122,94 +60,26 @@ def test_coach_teaching_surfaces_two_tone_pair_suit_selector():
     assert "後門 A-high 同花潛力" in story["interpretation"]
 
 
-def test_pure_solver_bet_after_check_is_range_context_and_never_justifies_check():
-    """H3856: a zero-frequency check cannot receive a fabricated check story."""
-    digest = _digest_with_responses(_pure_aggression_after_check_context())
-    decision = digest["decisions"][0]
-    assert decision["actual_action"]["code"] == "X"
-    assert decision["actual_action"]["frequency"] == 0.0
-    assert decision["preferred_action"]["code"] == "R15.85"
-    assert decision["preferred_action"]["frequency"] == 1.0
-    assert decision["check_story"] is None
-    assert not decision["aggression_job"]["is_alternative"]
-
-    fallback = _verified_fallback(digest)
-    assert all(token in fallback for token in ("Turn", "50%", "QdJd", "JJ", "87s", "value"))
-    assert {"JJ", "87s"} <= set(decision["aggression_job"]["value_targets"])
-    assert "過牌的理由" not in fallback
-    assert "免費保留" not in fallback
-
-
-def test_raise_facing_bet_names_protection_and_indifferent_targets():
-    """A raise over a bet explains which worse-equity hands are denied."""
-    context = _low_spr_88_context()
-    context["hero_spots"][0]["taken_code"] = "RAI"
-    response = response_solution("SB", "Js9h3c", [
-        ("AsKd", 1.0, "ace_high", "no_draw", {"F": 1.0}),
-        ("QhTh", 1.0, "king_high", "oesd", {"F": 0.5, "C": 0.5}),
-        ("JcTc", 1.0, "top_pair", "no_draw", {"C": 1.0}),
-    ], {"F": 0.5, "C": 0.5})
-    digest = ct.build_teaching_digest(context, response_loader=lambda params: response)
-    decision = digest["decisions"][0]
-    job = decision["aggression_job"]
-    assert job["combo_job"] == "hybrid"
-    assert not job["is_alternative"]
-    assert "AKo" in job["protection_targets"]
-    assert "QTs" in job["protection_targets"]
-    assert "QTs" in job["value_targets"]
-    assert "QTs" in job["indifferent_targets"]
-
-
-def test_coach_teaching_h3835_covers_decisions_in_action_order():
-    """Every Hero decision is explained in order; deeper teaching stays selective."""
+def test_h3835_check_and_raise_receive_separate_range_explanations():
     context = _h3835_multi_decision_context()
-    digest = ct.build_teaching_digest(context)
-    decisions = digest["all_decisions"]
-    assert [row["coverage_label"] for row in decisions] == [
-        "Preflop", "Flop ①", "Flop ②", "Turn", "River",
-    ]
-    assert [row["actual_action"]["code"] for row in decisions] == ["C", "X", "R5", "R7", "RAI"]
-    assert [row["ev_loss_bb"] for row in decisions] == [0.0] * 5
-    assert len(digest["decisions"]) == 2, "correct hands may offer two teaching candidates"
-    fallback = _verified_fallback(digest)
-    positions = [fallback.index(f"{row['coverage_label']}：") for row in digest["all_decisions"]]
-    assert positions == sorted(positions), "fallback should follow the action line"
+    check = _decision(context, 1)
+    raise_ = _decision(context, 2)
+    assert check["actual_action"]["code"] == "X"
+    assert check["range_equity"]["use"] == "supports_plan"
+    assert raise_["actual_action"]["code"] == "R5"
+    assert raise_["range_equity"]["use"] != "supports_plan"
 
 
-def test_correct_check_raise_node_beats_bare_check_for_coaching_focus():
-    """A check-raise must outrank the bare check earlier on the same street."""
-    context = _h3835_multi_decision_context()
-    context["hero_spots"] = context["hero_spots"][:4]
-    context["solutions"] = context["solutions"][:4]
-
-    digest = ct.build_teaching_digest(context)
-
-    assert [row["coverage_label"] for row in digest["decisions"]] == ["Flop ②", "Turn"], (
-        "flop response raise and turn bet should replace the bare flop check"
-    )
-    assert digest["decisions"][0]["actual_action"]["code"] == "R5"
-
-
-def test_coach_teaching_h3841_focuses_on_mistake_and_explains_equity_source():
-    """H3841: the missed turn shove, not a correct flop, owns the explanation."""
-    digest = ct.build_teaching_digest(_h3841_mistake_focus_context())
-    assert [row["coverage_label"] for row in digest["decisions"]] == ["Turn"]
-    decision = digest["decisions"][0]
+def test_h3841_missed_turn_shove_has_two_equity_sources():
+    decision = _decision(_h3841_mistake_focus_context(), 1)
+    assert set(decision["draw_aggression"]["draw_labels"]) == {"同花聽牌", "卡順聽牌"}
     assert decision["preferred_action"]["code"] == "RAI"
     assert "聽牌" in explanation_priorities(decision)[0]
 
-    fallback = _verified_fallback(digest)
-    assert "同花聽牌" in fallback
-    assert "卡順聽牌" in fallback
-    assert "未成牌" in fallback
-    assert "all-in" in fallback
-    assert "Flop：check 正確" in fallback
 
-
-def test_coach_teaching_h3840_explains_showdown_value_against_draws():
+def test_h3840_explains_showdown_value_against_draws():
     """H3840: bottom pair calls because it still leads verified unmade draws."""
-    digest = ct.build_teaching_digest(_h3840_showdown_value_context())
-    decision = digest["decisions"][0]
+    decision = _decision(_h3840_showdown_value_context())
     showdown = decision.get("showdown_value")
     assert showdown is not None
     assert showdown["unpaired_draw_share"] >= 0.30
@@ -217,56 +87,37 @@ def test_coach_teaching_h3840_explains_showdown_value_against_draws():
     assert "兩頭順子聽牌" in showdown["draw_labels"]
     assert "攤牌價值" in explanation_priorities(decision)[0]
 
-    fallback = _verified_fallback(digest)
-    assert "仍領先" in fallback
-    assert "未成牌" in fallback
-    assert "順" in fallback
-    assert "不需要領先整個下注 range" in fallback
+
+@pytest.mark.parametrize("hand", ["QJo", "QdJs"])
+def test_h3818_postflop_requires_exact_suits_when_parsed_hand_is_missing(hand):
+    context = _h3818_like_context()
+    del context["hand"]
+    context["hero_hand"] = hand
+    decision = _decision(context)
+    if hand == "QJo":
+        assert decision is None
+    else:
+        assert decision["hero_hand"] == hand
 
 
-def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
-    """A 0%-reach Hero action is still a decision, but has no EV verdict."""
+def test_h3835_zero_reach_turn_has_no_combo_evidence():
     context = _h3835_multi_decision_context()
     hero_idx = solver_strategy.combo_index_for_hand("9c3c")
     turn_solution = context["solutions"][3]
     turn_solution["players_info"][0]["range"][hero_idx] = 0.0
 
-    digest = ct.build_teaching_digest(context)
-    assert len(digest["all_decisions"]) == 5
-    turn = digest["all_decisions"][3]
-    assert turn["coverage_label"] == "Turn"
-    assert turn.get("off_tree"), "Turn must be represented as off-tree"
-    assert "無法判定對錯" in turn["coverage_verdict"]
-
-    fallback = _verified_fallback(digest)
-    assert "Turn" in fallback
-    assert "off-tree" in fallback
-    assert "無法判定對錯" in fallback
-
-    freeform_misgrade = "轉牌 all-in 正確，整手打得很好；river 的混合策略也可以接受。"
-    misgrade_audit = audit_draft(freeform_misgrade, digest)
-    assert "off-tree decision graded turn" in misgrade_audit.violations
+    assert _decision(context, 3) is None
 
 
-def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
+def test_h3818_keeps_range_and_blocker_roles_separate():
     """H3818 shape: nut-region capacity is primary; negative blocker stays secondary."""
-    digest = ct.build_teaching_digest(_h3818_like_context())
-    decision = digest["decisions"][0]
+    decision = _decision(_h3818_like_context())
     assert decision["hero_role"]["range_band"] == "range 底端"
     assert decision["hero_role"]["made_hand_label"] == "未成牌"
     assert decision["blocker"]["direction"] == "unfavorable"
-    context = _h3818_like_context()
-    card = build_decision_evidence(context, context["hero_spots"][0], context["solutions"][0])
-    assert card["blocker"]["same_class_suit_sensitivity"] == "high"
+    assert decision["blocker"]["same_class_suit_sensitivity"] == "high"
     assert "強牌結構" in explanation_priorities(decision)[0]
     assert decision["size_structure"] is not None, "larger size is more polarized"
-
-    assert not audit_draft("QdJs blocks JT nuts。", digest).ok
-    answer = ct.render_fallback(digest)
-    assert "River bet 58% pot 正確" in answer and "同花" in answer
-    assert not any(term in answer for term in ("*核心判斷*", "*你要記得*", "percentile", "removal", "JT"))
-    decision["blocker"] = None
-    assert "blocker" not in ct.render_fallback(digest)
 
 
 def test_low_spr_pair_selects_equity_denial_without_preflop_replay(monkeypatch):
@@ -275,20 +126,17 @@ def test_low_spr_pair_selects_equity_denial_without_preflop_replay(monkeypatch):
         pytest.fail("Unexpected replay")
 
     monkeypatch.setattr("src.hands.preflop.replay_actors", unavailable)
-    digest = ct.build_teaching_digest(_low_spr_88_context())
-    decision = digest["decisions"][0]
+    decision = _decision(_low_spr_88_context())
     assert decision["hero_role"]["made_hand"] == "third_pair"
     assert decision["preferred_action"]["code"] == "RAI"
     assert decision["range_equity"]["use"] == "prevents_bad_inference"
     assert decision["equity_denial"] is not None
     assert decision["node_context"]["effective_spr"] < 0.4
     assert "equity denial" in explanation_priorities(decision)[0]
-    fallback = _verified_fallback(digest)
-    assert "低 SPR" in fallback and "半詐唬" not in fallback
     assert decision["node_context"]["hero_relative_position"] == "IP"
 
 
-def test_coach_teaching_normalizes_gtow_fullhouse_alias():
+def test_normalizes_gtow_fullhouse_alias():
     """GTOW's fullhouse spelling participates in Chinese labels and polar sizing."""
     player_info = {
         "hand_categories": [{
@@ -302,7 +150,7 @@ def test_coach_teaching_normalizes_gtow_fullhouse_alias():
 
 
 @pytest.mark.integration
-def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
+def test_advanced_equity_buckets_quantify_range_and_size_shape():
     """Advanced buckets expose top-end ownership and relative size polarization."""
     def buckets(top, strong, middle, weak):
         bands = ("90_100", "80_90", "70_80", "60_70", "50_60", "25_50", "0_25")
@@ -344,7 +192,7 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
     assert explanation_priorities(row)[1] is None
 
 
-def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
+def test_blocker_frequency_delta_keeps_opponent_card_semantics():
     """Per-card action deltas are conditional on Villain's card, not Hero's hand."""
     effects = explanations.opponent_card_action_effects({"blockers_frequencies": [
         {"card": "As", "actions": [{"action": "X", "frequency": 0.04}, {"action": "R2", "frequency": -0.03}]},
@@ -355,82 +203,62 @@ def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
     assert "Villain 持 Qh" in rendered and "增加 2.0pp" in rendered
 
 
-def test_coach_teaching_value_size_uses_exact_class_allocation_without_polar_claim():
+def test_value_size_uses_exact_class_allocation_without_polar_claim():
     """A pure 44 jam supports class allocation, not invented range polarization."""
-    digest = ct.build_teaching_digest(_value_size_context())
-    decision = digest["decisions"][0]
+    decision = _decision(_value_size_context())
     assert decision["hero_role"]["made_hand"] == "full_house"
     assert decision["preferred_action"]["code"] == "RAI"
     assert decision["size_choice"] is not None
     assert "size allocation" in explanation_priorities(decision)[0]
     assert decision["size_structure"] is None
 
-    fallback = _verified_fallback(digest)
-    assert "同類手牌的尺寸分配" in fallback
-    assert "更極化" not in fallback
+
+def test_missed_value_bet_is_distinct_from_a_size_error():
+    context = _value_size_context()
+    context["hero_spots"][0]["taken_code"] = "X"
+    decision = _decision(context)
+    assert decision["size_choice"] is None
+    assert decision["range_equity"]["use"] == "supports_plan"
+    assert decision["preferred_action"]["code"] == "RAI"
+    assert decision["ev_loss_bb"] == pytest.approx(4.0)
 
 
-def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
+def test_distinguishes_actual_size_from_solver_bucket():
     """A 38% real bet mapped to 58% must retain both labels in coaching."""
     context = _h3818_like_context()
     context["hero_spots"][0]["actual_pot_pct"] = 0.38
-    digest = ct.build_teaching_digest(context)
-    decision = digest["decisions"][0]
+    decision = _decision(context)
 
     action = decision["actual_action"]
     assert action["actual_pot_ratio"] == pytest.approx(0.38)
     assert round(action["pot_ratio"] * 100) == 58
-    fallback = _verified_fallback(digest)
-    assert fallback.index("38%") < fallback.index("58%")
 
 
-def test_coach_teaching_keeps_low_reach_node_with_caveat():
+def test_keeps_low_reach_node_with_caveat():
     """Low-reach river: keep useful node facts, but downgrade confidence."""
     context = _h3818_like_context()
     idx = solver_strategy.combo_index_for_hand("QdJs")
     context["solutions"][0]["players_info"][0]["range"][idx] = 0.0035
-    digest = ct.build_teaching_digest(context)
-    assert digest["confidence"] == "medium"
-    assert digest["decisions"][0]["confidence"] == "medium"
-    assert "少量到達" in digest["decisions"][0]["scope"]
-
-    fallback = _verified_fallback(digest)
-    assert "少量到達" in fallback
-    assert "River 是前街低頻線" not in fallback
+    decision = _decision(context)
+    assert decision["confidence"] == "medium"
+    assert "少量到達" in decision["scope"]
 
 
-def test_coach_teaching_ignores_zero_frequency_ev_noise():
-    # A 0.1% shove is below the mix floor despite the high EV.
-    digest = ct.build_teaching_digest(_low_spr_88_context(
-        taken="C", strategy=[(0.33, -3.0), (0.669, -2.62), (0.001, 7.30)],
-    ))
-    decision = digest["decisions"][0]
-    assert decision["preferred_action"]["code"] == "C"
-    assert decision["best_action_by_ev"]["code"] == "C"
-    assert decision["ev_loss_bb"] == 0.0
-    assert decision["equity_denial"] is None
-
-
-def test_coach_teaching_audit_ignores_followup_questions_not_claims():
-    """Suggested questions may name hypotheticals; they are not coach claims."""
-    hypothetical = "若 Hero 改拿 A♥️8♥️，下注 75% pot 的策略會如何？"
-    assert not audit_draft(hypothetical, {}).ok
-    assert audit_draft("已核對。\n• " + hypothetical, {}).ok
-
-
-def test_coach_teaching_mixed_action_is_frequency_preference_not_error():
-    """A meaningful fold/raise mix teaches allocation without reversing verdict."""
-    digest = ct.build_teaching_digest(_low_spr_88_context(
-        taken="F", strategy=[(0.42, 0.0), (0.02, -4.0), (0.56, 8.0)],
-    ))
-    decision = digest["decisions"][0]
-    assert decision["ev_loss_bb"] == 0.0
-    assert decision["actual_action"]["frequency"] == 0.42
-    assert decision["preferred_action"]["frequency"] == 0.56
-    fallback = _verified_fallback(digest)
-    assert "沒有實質 EV 損失" in fallback
-    answer = "Flop fold 是小錯誤；這個 combo 應該改用 all-in。"
-    assert "verdict mismatch flop:in-mix-called-error" in audit_draft(answer, digest).violations
+@pytest.mark.parametrize("taken,strategy,best,preferred,loss", [
+    pytest.param("C", [(0.33, -3.0), (0.669, -2.62), (0.001, 7.30)],
+                 "C", "C", 0.0, id="ignore-zero-frequency-ev-noise"),
+    pytest.param("F", [(0.42, 0.0), (0.02, -4.0), (0.56, 8.0)],
+                 "F", "RAI", 0.0, id="credit-mixed-action"),
+    pytest.param("C", [(0.0, -3.0), (0.0, 7.99), (1.0, 8.0)],
+                 "RAI", "RAI", 0.01, id="low-loss-off-mix"),
+])
+def test_action_scoring_separates_mix_from_ev_loss(taken, strategy, best, preferred, loss):
+    decision = _decision(_low_spr_88_context(taken=taken, strategy=strategy))
+    assert decision["best_action_by_ev"]["code"] == best
+    assert decision["preferred_action"]["code"] == preferred
+    assert decision["ev_loss_bb"] == pytest.approx(loss)
+    if preferred == "C":
+        assert decision["equity_denial"] is None
 
 
 @pytest.mark.integration
@@ -446,76 +274,3 @@ def test_followup_why_exposes_node_specific_evidence(context, street, terms):
     rendered = facts.render()
     for term in terms:
         assert term in rendered
-
-
-def test_coach_teaching_low_ev_offmix_action_stays_offmix():
-    """Negligible EV loss and solver support are separate deterministic facts."""
-    digest = ct.build_teaching_digest(_low_spr_88_context(
-        taken="C", strategy=[(0.0, -3.0), (0.0, 7.99), (1.0, 8.0)],
-    ))
-    fallback = _verified_fallback(digest)
-    assert "不在可採信的 solver mix" in fallback
-    unrelated_fold = fallback.replace(
-        "\n\n",
-        "\n\n這手第二對不該 fold。",
-        1,
-    )
-    assert "verdict mismatch flop:in-mix-called-error" not in audit_draft(unrelated_fold, digest).violations
-
-
-def test_h3931_fallback_keeps_scored_decisions_readable_when_model_fails():
-    """A failed narrator must not collapse a scored hand to a data-warning line."""
-    digest = json.loads(
-        (FIXTURES_DIR / "coach_h3931_digest.json").read_text()
-    )
-    answer = ct.render_fallback(digest)
-    assert "目前缺少可用的 exact-combo solver 對照" not in answer
-    assert answer.count("*Turn*") == 1
-    assert "0.32bb" in answer
-    assert "fourth_pair" not in answer
-    assert audit_draft(answer, digest).ok, answer
-
-
-def test_coach_teaching_single_focus_core_verdict_binds_without_street_word():
-    """The core verdict cannot evade auditing by saying '這裡' instead of Turn."""
-    digest = {"all_decisions": [{"street": "flop", "actual_action": {"code": "F"},
-                                  "range_plan": {"facing_bet": True}, "ev_loss_pot": .04}]}
-    answer = "這裡 fold 沒有實質 EV 損失；低 SPR 下仍可繼續。"
-    assert "verdict mismatch flop:loss-called-correct" in audit_draft(answer, digest).violations
-
-
-def test_mcp_evidence_accepts_combos_outside_digest_examples():
-    digest = {}
-    answer = "AcKs 的下注頻率為 38%。"
-    assert audit_draft(answer, digest, [answer]).ok
-    assert not audit_draft(answer, digest, ["38%"]).ok
-    assert not audit_draft(answer, digest, ["AcKs"]).ok
-
-
-def test_fallback_does_not_explain_value_check_with_unverified_blockers():
-    context = _value_size_context()
-    context["hero_spots"][0]["taken_code"] = "X"
-    answer = ct.render_fallback(ct.build_teaching_digest(context))
-    assert "blocker" not in answer.lower()
-    assert "4.00bb" in answer and "all-in" in answer
-
-
-def test_showdown_work_is_limited_to_requested_evidence(monkeypatch):
-    from unittest.mock import Mock
-
-    from src.hands import eval as hand_eval
-
-    rank = Mock(wraps=hand_eval.showdown_rank_key)
-    monkeypatch.setattr(hand_eval, "showdown_rank_key", rank)
-    context = _h3855_range_job_context()
-    ct.build_teaching_digest(context)
-    rank.assert_not_called()
-
-    # The check explanation must use the original range, even if the response
-    # node no longer contains JJ. Shared combos need only one ranking per board.
-    response = context["responses"]["X-R15.85"]
-    response["players_info"][0]["range"][solver_strategy.combo_index_for_hand("JcJh")] = 0
-    turn = _digest_with_responses(context)["decisions"][1]
-    assert "JJ" in turn["check_story"]["ahead_of"]
-    assert "JJ" not in turn["aggression_job"]["value_targets"]
-    assert rank.call_count == len({call.args for call in rank.call_args_list})

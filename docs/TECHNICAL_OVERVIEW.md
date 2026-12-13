@@ -15,11 +15,11 @@
 | GGPoker 手牌歷史批次評分 | `src/hands/hh_parser.py`、`src/hands/hh_deviation_check.py`、`src/hands/hh_deviation_report.py` |
 | 下注規則重播、多街求解與格式化 | `src/solver/analyze_hand.py` 協調單街重播（`street`）和缺解重試（`recovery`），串接 `src/hands/` 的 `input`、`betting`、`depth`、`multiway`、`report` |
 | 初次復盤與追問共用的提示、四花色顯示與 MCP 工具 | `src/coach/prompts.py`、`src/hands/card_display.py`、`src/coach/mcp.py` |
-| 首次教練回覆、事實檢查與失敗時的固定教學卡 | `src/coach/teaching.py` 組合 `decisions`、`ranges`、`responses`，由 `audit` 稽核 |
-| 追問的證據規劃、工具次數上限、回答驗證與修正 | `src/coach/runtime.py`、`src/coach/evidence.py` |
+| 首次教練回覆與決策節點預查 | `src/coach/initial.py`、`src/coach/context.py` |
+| 追問的上下文、工具呼叫與次數上限 | `src/coach/runtime.py`、`src/coach/evidence.py` |
 | [Model Context Protocol（MCP）](POST_SESSION_MCP.md) 的獨立身分驗證、查詢、節點導覽與手牌分析 | `src/post_session_mcp.py`、`src/post_session/` |
 
-教練預設使用 `gpt-6.3-astra`，推理等級為 `medium`。初次復盤依序讀取每個 Hero 決策的手牌與範圍策略，同街多次決策分開編號。初次復盤與追問均可透過 Telegram 使用者身分呼叫 MCP 共用工具，HTTP 端沿用 OAuth。教練回覆依決策證據檢查組合、數字與判斷。數字比對無法保證每個頻率都對應正確的動作與節點。
+教練預設使用 `gpt-6.3-astra`，推理等級為 `medium`。初次復盤依序讀取每個 Hero 決策的手牌與範圍策略，同街多次決策分開編號。初次復盤與追問均可透過 Telegram 使用者身分呼叫 MCP 共用工具，HTTP 端沿用 OAuth。教練自行決定是否補查。系統直接採用模型回答，處理牌面顯示與追問按鈕。模型失敗或沒有產生回答時，由入口處理錯誤，對話歷史保持不變。
 
 MTT ChipEV 的下注尺寸由 `src/solver/tree_policy.py` 選擇。一般手牌預設 Multi。Telegram 可用「這手換成 Single Size」、分析結果下的切換按鈕或截圖說明指定，CLI 使用 `scripts/analyze_hand.py --solution-size single --json '…'`。切換會從原始手牌重播，後續查詢與 Study 連結沿用該手的解，新手牌重新選擇。MCP 參數見[單手選擇下注尺寸](POST_SESSION_MCP.md#單手選擇下注尺寸)。
 

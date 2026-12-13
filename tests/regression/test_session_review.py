@@ -186,11 +186,11 @@ def session_chat(bot):
 
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_online_session_coach_uses_enriched_verified_teaching_path(bot):
+def test_online_session_coach_uses_shared_coach(bot):
 
     hand = {"hero_position": "CO", "hero_hand": "AsKs", "effective_bb": 30,
             "players_at_table": 8, "preflop_actions": "F-F-R2", "streets": []}
-    context = {"text": "solver facts", "hand": hand, "_teaching_digest": {"enriched": True}}
+    context = {"text": "solver facts", "hand": hand}
     manager = SimpleNamespace(
         analyze_parsed_hand=AsyncMock(return_value=context),
         coach_parsed_hand=AsyncMock(return_value="教練文字"),

@@ -14,12 +14,12 @@ def _categories(shares):
     ]
 
 
-def _player(position, total_eq, *, combos=(), weights=None, hands=None, draws=None):
+def _player(position, total_eq, *, combos=(), hands=None, draws=None):
     """Expand sparse (combo index, percentile, equity) rows into solver arrays."""
     player = {
         "player": {"position": position},
         "total_eq": total_eq,
-        "range": weights if weights is not None else _arrays(),
+        "range": _arrays(),
         "hand_categories": _categories(hands or {"no_made_hand": 1.0}),
         "draw_categories": _categories(draws or {"no_draw": 1.0}),
     }
@@ -50,8 +50,8 @@ def _append_node(context, street, taken, solution, **params):
     context["solutions"].append(solution)
 
 
-def _action(idx, code, ratio, total, frequency, ev, *, default_ev=-9.0):
-    strategy, evs = _arrays(), _arrays(default_ev)
+def _action(idx, code, ratio, total, frequency, ev):
+    strategy, evs = _arrays(), _arrays(-9.0)
     for i in idx if isinstance(idx, list) else [idx]:
         strategy[i], evs[i] = frequency, ev
     return {
@@ -60,7 +60,7 @@ def _action(idx, code, ratio, total, frequency, ev, *, default_ev=-9.0):
     }
 
 
-def _postflop(board, pot, hero, villain, actions, *, ip=None, oop=None, odds=None, made=None):
+def _postflop(board, pot, hero, villain, actions, *, ip=None, oop=None, odds=None):
     """Build a two-player node. Stack pairs are listed in positional order."""
     position = hero["player"]["position"]
     game = {"active_position": position, "board": board, "pot": pot}
@@ -73,7 +73,7 @@ def _postflop(board, pot, hero, villain, actions, *, ip=None, oop=None, odds=Non
         ]
     return {
         "game": game, "action_solutions": actions, "players_info": [hero, villain],
-        "hand_categories_range": made if made is not None else _arrays(0),
+        "hand_categories_range": _arrays(0),
         "draw_categories_range": _arrays(0),
     }
 
@@ -291,46 +291,6 @@ def _h3835_multi_decision_context():
     for key, value in (("blocker_rate", 2.0), ("unblocker_rate", 7.0)):
         river[key] = _arrays(-1.0)
         river[key][idx] = value
-    return context
-
-
-def _h3944_zero_preflop_range_context():
-    from src.solver.strategy import HAND_TO_169
-
-    lj_range = [0.0] * 169
-    call = [0.0] * 169
-    fold = [0.0] * 169
-    counters = {}
-    for hand in ("77", "88", "99", "TT", "JJ", "QQ", "KK", "AA", "AKs", "AKo"):
-        idx = HAND_TO_169[hand]
-        lj_range[idx] = 1.0
-        call[idx] = 0.9649 if hand == "99" else 1.0
-        fold[idx] = 1.0 - call[idx]
-        count = len(solver_strategy._CLASS_INDICES[hand])
-        counters[hand] = {
-            "actions_total_frequencies": {"C": call[idx], "F": fold[idx]},
-            "actions_total_combos": {"C": count * call[idx], "F": count * fold[idx]},
-        }
-    villain = {"AKo": 12, "AA": 6, "JJ": 6, "KK": 6, "QQ": 6, "AKs": 4, "AQs": 1.6}
-    solution = {
-        "game": {"active_position": "LJ", "board": "", "pot": "35.7",
-                 "current_street": {"type": "PREFLOP"},
-                 "players": [{"position": "LJ"}, {"position": "HJ"}]},
-        "players_info": [
-            {"player": {"position": "LJ"}, "range": lj_range,
-             "simple_hand_counters": counters},
-            {"player": {"position": "HJ"}, "simple_hand_counters": {
-                name: {"total_combos": count} for name, count in villain.items()
-            }},
-        ],
-        "action_solutions": [
-            {"action": {"code": "F", "display_name": "FOLD"}, "strategy": fold, "evs": [0.0] * 169},
-            {"action": {"code": "C", "type": "CALL", "display_name": "CALL", "allin": True}, "strategy": call, "evs": [0.0] * 169},
-        ],
-    }
-    prefix = "R2.1-F-R6.1-RAI-F-F-F-F-F"
-    context = _single_node("AJs", "preflop", None, solution, preflop_actions=prefix)
-    context["preflop_actions"] = prefix
     return context
 
 

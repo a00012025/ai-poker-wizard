@@ -65,7 +65,7 @@ def test_h3874_full_range_query_keeps_hand_detail_and_queues_chart(hctx, offline
 
 
 @pytest.mark.integration
-def test_initial_coaching_without_digest_keeps_heuristic_examples(offline_session):
+def test_initial_coaching_keeps_heuristic_examples(offline_session):
     draft = "Flop 上 JJ 很難讓比你好的牌（Kx、TT）棄牌，所以 check back 較好。"
     offline_session._openai_response = AsyncMock(return_value=SimpleNamespace(output_text=draft))
     assert asyncio.run(initial.narrate(offline_session,
@@ -180,7 +180,8 @@ def test_coach_facts_fetch_villain_range(hctx, hero):
 
 def _assert_examples_from_range(facts, solution, position, hctx):
     counters = cf._players(solution)[position]["simple_hand_counters"]
-    examples = claims.extract_combo_tokens("\n".join(facts.lines)) - claims.canonical_forms(claims.hero_hand(hctx))
+    hand = claims.hero_hand(hctx)
+    examples = claims.extract_combo_tokens("\n".join(facts.lines)) - {hand, solver_strategy.normalize_hand_name(hand)}
     assert examples
     assert all(counters[name]["total_frequency"] > 0.01 for name in examples)
 
