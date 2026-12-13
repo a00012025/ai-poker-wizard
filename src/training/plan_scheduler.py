@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from datetime import datetime, timezone
 
 from src.ledger.action_bias import LOSSY_MIN_BB
-from src.training.queue_sources import json_list, dedupe_entries
+from src.training.queue_sources import json_list, dedupe_entries, queue_source_hand_ids
 
 log = logging.getLogger(__name__)
 
@@ -36,70 +37,31 @@ def _ev(row: dict) -> float:
         return 0.0
 
 
-
-
 def resolve_track(row: dict, hand_sources: dict[str, str]) -> str:
-    """Which track a queue row belongs to: 'online' or 'live'.
-
-    ``drill_queue.source`` records how a row was ADDED, not where the hand was
-    played (``queue_sources.resolve_queue_source_hands`` documents this: manual
-    drills commonly point at online hands, and a line the owner added off a
-    live hand is stored as 'manual'). Only ``ledger_hands.source`` is
-    authoritative, so decide by majority over the row's source hands and fall
-    back to the queue column only when the ledger says nothing.
-
-    Ties go to live: the reserved live seats exist precisely because live
-    evidence is scarce, and a tie means live evidence is present.
-    """
-    votes = {"online": 0, "live": 0}
-    for entry in json_list(row.get("source_hands")):
-        source = hand_sources.get(entry.get("hand_id"))
-        if source in votes:
-            votes[source] += 1
-    ref = hand_sources.get(row.get("ref_hand_id"))
-    if ref in votes:
-        votes[ref] += 1
+    """Vote per decision and reference hand. Live wins ties to reserve scarce seats."""
+    votes = Counter(hand_sources.get(entry.get("hand_id"))
+                    for entry in json_list(row.get("source_hands")))
+    votes[hand_sources.get(row.get("ref_hand_id"))] += 1
     if votes["live"] or votes["online"]:
         return "live" if votes["live"] >= votes["online"] else "online"
     return "live" if row.get("source") == "live" else "online"
 
 
 def track_ev_loss(row: dict, hand_sources: dict[str, str], track: str) -> float:
-    """EV attributed only to one authoritative ledger source.
-
-    A learning unit may deliberately merge online and live examples into one
-    queue row. This helper preserves that consolidation without letting live
-    EV inflate online rankings (or the reverse). If ledger provenance is
-    unavailable, retain the stored total as an honest legacy fallback.
-    """
-    total = 0.0
-    authoritative = False
-    for entry in dedupe_entries(json_list(row.get("source_hands"))):
-        source = hand_sources.get(entry.get("hand_id"))
-        if source not in _TRACKS:
-            continue
-        authoritative = True
-        if source != track:
-            continue
-        total += float(entry.get("ev_loss_bb") or 0.0)
-    if authoritative:
-        return round(total, 4)
-    return _ev({"total_ev_loss_bb": row.get("total_ev_loss_bb")})
+    """Rank mixed rows by this track's loss only. Fall back when provenance is missing."""
+    entries = dedupe_entries(json_list(row.get("source_hands")))
+    known = [e for e in entries if hand_sources.get(e.get("hand_id")) in _TRACKS]
+    if not known:
+        return _ev({"total_ev_loss_bb": row.get("total_ev_loss_bb")})
+    return round(sum(float(e.get("ev_loss_bb") or 0) for e in known
+                     if hand_sources.get(e.get("hand_id")) == track), 4)
 
 
 def classify_freshness(row: dict) -> str:
-    """'fresh' | 'relapse' | 'backlog' for one annotated queue row.
-
-    ``new_evidence_n`` is the count of lossy decisions on this row's spot
-    played AFTER it was last surfaced (see :func:`annotate_rows`).
-    """
+    """Only drills can relapse after being surfaced."""
     if int(row.get("surfaced_count") or 0) == 0:
         return "fresh"
-    # 端上桌一次就算送達: a review item is one specific hand, and a hand cannot
-    # re-offend. Once shown it only ever competes for the rotating seat.
-    if row.get("kind") == "review":
-        return "backlog"
-    if int(row.get("new_evidence_n") or 0) >= RELAPSE_MIN_N:
+    if row.get("kind") != "review" and int(row.get("new_evidence_n") or 0) >= RELAPSE_MIN_N:
         return "relapse"
     return "backlog"
 
@@ -113,11 +75,7 @@ def _rotation_key(row: dict):
 
 
 def _take_active(active: list[dict], slots: int, review_reserve: int) -> list[dict]:
-    """Fill `slots` from the active rows, holding one seat for a review.
-
-    Without the reserve a low-EV review can never win a seat against systematic
-    drills, and single-hand disasters would stop being scheduled at all.
-    """
+    """Reserve reviews before filling the remaining seats by EV."""
     if slots <= 0:
         return []
     reviews = [r for r in active if r.get("kind") == "review"]
@@ -131,45 +89,18 @@ def _take_active(active: list[dict], slots: int, review_reserve: int) -> list[di
 
 
 def select_weekly_slate(rows: list[dict], slots: int = QUEUE_SLOTS) -> dict:
-    """Pick this week's practice slate from the open queue rows.
+    """Reserve track and backlog seats. Only active work can fill spare seats."""
+    annotated = [dict(row, track=row.get("track", "online"), bucket=classify_freshness(row))
+                 for row in rows]
+    picked = []
+    for track, capacity in TRACK_SLOTS.items():
+        candidates = [r for r in annotated if r["track"] == track]
+        active = [r for r in candidates if r["bucket"] != "backlog"]
+        backlog = sorted((r for r in candidates if r["bucket"] == "backlog"), key=_rotation_key)
+        rotating = backlog[:min(BACKLOG_SLOTS_PER_TRACK, capacity)]
+        picked.extend(_take_active(active, capacity - len(rotating), REVIEW_RESERVE[track]))
+        picked.extend(rotating)
 
-    Returns ``{"picked": [...], "backlog_total": int}``. Each picked row is a
-    copy carrying ``bucket`` and ``track``.
-
-    Deliberately does NOT pad: when there is no fresh or relapsed work the
-    plan comes back short and says so. Filling the gap with backlog is exactly
-    the replay this module exists to stop, and "this week you have no new
-    leaks" is a real signal, not an empty slot.
-    """
-    annotated = []
-    for row in rows:
-        item = dict(row)
-        item.setdefault("track", "online")
-        item["bucket"] = classify_freshness(item)
-        annotated.append(item)
-
-    picked: list[dict] = []
-    for track in _TRACKS:
-        trows = [r for r in annotated if r.get("track") == track]
-        active = [r for r in trows if r["bucket"] != "backlog"]
-        backlog = sorted([r for r in trows if r["bucket"] == "backlog"],
-                         key=_rotation_key)
-        track_slots = TRACK_SLOTS.get(track, 0)
-        # The rotating seat is RESERVED, not leftover. If fresh work could
-        # fill the track every week the backlog would never rotate at all, and
-        # an unpracticed 20bb prescription would vanish behind a queue of small
-        # new ones — which is the §14.2 failure this module has to avoid. When
-        # there is no backlog to rotate the seat goes back to fresh work.
-        reserved = min(BACKLOG_SLOTS_PER_TRACK, len(backlog), track_slots)
-        taken = _take_active(active, track_slots - reserved,
-                             REVIEW_RESERVE.get(track, 0))
-        room = min(BACKLOG_SLOTS_PER_TRACK, track_slots - len(taken))
-        taken.extend(backlog[:max(0, room)])
-        picked.extend(taken)
-
-    # A track with no candidates yields its unused seats to the other one, so a
-    # week with no live session still gets a full plan. The per-track backlog
-    # cap is absolute and is never relaxed by a yield.
     if len(picked) < slots:
         chosen = {id(r) for r in picked}
         spare = sorted((r for r in annotated
@@ -184,17 +115,7 @@ def select_weekly_slate(rows: list[dict], slots: int = QUEUE_SLOTS) -> dict:
 
 def focus_cooldown_blocked(diagnosis_key: str, prescribed_at, now,
                            post_n: int, post_per100, global_per100) -> bool:
-    """Should this diagnosis key be kept out of the focus slot?
-
-    A key that has never been prescribed is never blocked. Once prescribed it
-    is blocked for :data:`FOCUS_COOLDOWN_WEEKS`, and after that it returns ONLY
-    on fresh evidence: enough post-prescription decisions to judge, and a
-    post-prescription EV loss still at or above the player's global average.
-
-    Time alone never resurrects a treated spot. That is the fix for the frozen
-    90d ranking: a spot whose damage lives entirely in old weeks stops being
-    re-prescribed once treated, and comes back the moment it leaks again.
-    """
+    """After cooldown require fresh evidence at or above the global loss rate."""
     if prescribed_at is None:
         return False
     reference = now or datetime.now(timezone.utc)
@@ -212,11 +133,7 @@ def drill_targets(row: dict) -> tuple[int, float]:
 
 
 def drill_attempt_passed(row: dict, attempt) -> bool:
-    """Did the bound GTOW Drill attempt clear both targets?
-
-    Identical predicate to the '✅ 本次 Drill 已達標' line on the Telegram drill
-    card — the weekly job and the bot must never disagree about what passing is.
-    """
+    """Shared completion rule for Telegram and the weekly plan."""
     if attempt is None:
         return False
     target_hands, target_score = drill_targets(row)
@@ -228,45 +145,36 @@ def drill_attempt_passed(row: dict, attempt) -> bool:
 _HAND_SOURCE_SQL = ("SELECT gtow_hand_id, source FROM ledger_hands "
                     "WHERE gtow_hand_id = ANY($1::text[])")
 
-# Same honesty predicate as the leak board and the queue scan, minus the source
-# clause: relapse is judged within the row's own track (§5.2 — a live row is
-# never revived by online evidence, or vice versa).
+# Ordinality keeps identical leaves, tracks and cutoffs in their own slots.
 _NEW_EVIDENCE_SQL = """
-SELECT count(*) FROM ledger_decisions
-WHERE spot_leaf = $1 AND source = $2 AND played_at > $3
-  AND ev_loss_bb >= $4 AND NOT excluded AND NOT discarded
-  AND spot_leaf IS NOT NULL AND confidence >= 0.8
+SELECT q.slot, count(*) AS n
+FROM unnest($1::text[], $2::text[], $3::timestamptz[]) WITH ORDINALITY
+     AS q(leaf, track, surfaced, slot)
+JOIN ledger_decisions d ON d.spot_leaf=q.leaf AND d.source=q.track AND d.played_at>q.surfaced
+WHERE d.ev_loss_bb >= $4 AND NOT d.excluded AND NOT d.discarded AND d.confidence >= 0.8
+GROUP BY q.slot
 """
 
 
 async def annotate_rows(conn, rows: list[dict]) -> list[dict]:
-    """Attach ``track`` and ``new_evidence_n`` to open queue rows."""
-    hand_ids = set()
-    for row in rows:
-        for entry in json_list(row.get("source_hands")):
-            if entry.get("hand_id"):
-                hand_ids.add(entry["hand_id"])
-        if row.get("ref_hand_id"):
-            hand_ids.add(row["ref_hand_id"])
-    hand_sources = {}
-    if hand_ids:
-        hand_sources = {r["gtow_hand_id"]: r["source"]
-                        for r in await conn.fetch(_HAND_SOURCE_SQL,
-                                                  list(hand_ids))}
+    """Resolve ledger provenance once, then count relapse evidence per surfaced drill."""
+    ids = {hid for row in rows for hid in
+           queue_source_hand_ids(row.get("source_hands"), row.get("ref_hand_id"))}
+    sources = {r["gtow_hand_id"]: r["source"] for r in await conn.fetch(_HAND_SOURCE_SQL, list(ids))} if ids else {}
     out = []
+    surfaced = []
     for row in rows:
-        item = dict(row)
-        item["track"] = resolve_track(item, hand_sources)
-        item["track_ev_loss_bb"] = track_ev_loss(
-            item, hand_sources, item["track"])
-        stamped = item.get("last_surfaced_at")
-        if stamped and item.get("spot_leaf") and item.get("kind") != "review":
-            item["new_evidence_n"] = int(await conn.fetchval(
-                _NEW_EVIDENCE_SQL, item["spot_leaf"], item["track"], stamped,
-                LOSSY_MIN_BB) or 0)
-        else:
-            item["new_evidence_n"] = 0
+        track = resolve_track(row, sources)
+        item = dict(row, track=track, track_ev_loss_bb=track_ev_loss(row, sources, track), new_evidence_n=0)
         out.append(item)
+        if row.get("last_surfaced_at") and row.get("spot_leaf") and row.get("kind") != "review":
+            surfaced.append(item)
+    if surfaced:
+        counts = await conn.fetch(_NEW_EVIDENCE_SQL, [r["spot_leaf"] for r in surfaced],
+                                  [r["track"] for r in surfaced],
+                                  [r["last_surfaced_at"] for r in surfaced], LOSSY_MIN_BB)
+        for count in counts:
+            surfaced[count["slot"] - 1]["new_evidence_n"] = count["n"]
     return out
 
 
@@ -280,12 +188,7 @@ WHERE status IN ('pending', 'prescribed') AND kind = 'drill'
 
 
 async def autoclose_passed_drills(conn, client) -> dict:
-    """Retire drills whose bound GTOW attempt met both targets.
-
-    Fails soft on purpose: an expired GTOW token or a flaky practice API must
-    never take the weekly plan down with it — the worst case is that a passed
-    drill lingers one more week and can still be cleared by hand.
-    """
+    """Retire passing drills. Leave them open if the practice API is unavailable."""
     import asyncio
 
     tally = {"checked": 0, "closed": 0, "skipped": 0}
@@ -357,37 +260,32 @@ async def mark_surfaced(conn, queue_ids: list[int], week: str) -> None:
 
 
 _FOCUS_POST_SQL = """
-SELECT count(*) n, avg(ev_loss_bb)*100 per100
-FROM ledger_decisions
-WHERE {column} = $1 AND source='online' AND played_at >= $2
-  AND NOT excluded AND NOT discarded AND spot_leaf IS NOT NULL
-  AND confidence >= 0.8
+SELECT q.key, q.prescribed, count(*) n, avg(d.ev_loss_bb)*100 per100
+FROM unnest($1::text[], $2::boolean[], $3::timestamptz[]) AS q(key, parent, prescribed)
+JOIN ledger_decisions d ON d.played_at >= q.prescribed AND
+    ((q.parent AND d.spot_parent=q.key) OR (NOT q.parent AND d.spot_leaf=q.key))
+JOIN ledger_hands h ON h.gtow_hand_id=d.gtow_hand_id AND h.source='online'
+WHERE d.source='online' AND NOT d.excluded AND NOT d.discarded
+  AND d.spot_leaf IS NOT NULL AND d.confidence >= 0.8
+GROUP BY q.key, q.prescribed
 """
 
 
 async def focus_exclusions(conn, history: list[dict], now=None,
                            global_per100: float = 0.0) -> set[str]:
-    """Diagnosis keys that must not be prescribed as this week's focus.
-
-    ``history`` is the ``coach_focus`` rows (most recent first), each carrying
-    the prescribed families and when they were prescribed.
-    """
-    reference = now or datetime.now(timezone.utc)
-    seen: dict[str, tuple] = {}
+    """Newest prescription wins. Without fresh evidence the key stays blocked."""
+    latest = {}
     for entry in history or []:
         key = entry.get("diagnosis_key") or entry.get("spot_leaf")
-        if key and key not in seen:
-            seen[key] = (entry.get("prescribed_at"),
-                         entry.get("diagnosis_level") or "leaf")
-    blocked = set()
-    for key, (prescribed_at, level) in seen.items():
-        if prescribed_at is None:
-            continue
-        sql = _FOCUS_POST_SQL.format(
-            column="spot_parent" if level == "parent" else "spot_leaf")
-        row = await conn.fetchrow(sql, key, prescribed_at)
-        if focus_cooldown_blocked(
-                key, prescribed_at, reference, int(row["n"] or 0),
-                row["per100"], global_per100):
-            blocked.add(key)
-    return blocked
+        if key:
+            latest.setdefault(key, entry)
+    keys = [key for key, entry in latest.items() if entry.get("prescribed_at") is not None]
+    if not keys:
+        return set()
+    rows = await conn.fetch(_FOCUS_POST_SQL, keys,
+                            [latest[k].get("diagnosis_level") == "parent" for k in keys],
+                            [latest[k]["prescribed_at"] for k in keys])
+    reference = now or datetime.now(timezone.utc)
+    return set(keys) - {row["key"] for row in rows if not focus_cooldown_blocked(
+        row["key"], row["prescribed"], reference, row["n"], row["per100"], global_per100,
+    )}

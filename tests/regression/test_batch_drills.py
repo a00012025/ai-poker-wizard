@@ -69,7 +69,7 @@ def test_batch_preserves_partial_success_on_retry(batch):
 
 
 def test_all_position_depth_nodes_contribute_continues_and_boundary_folds():
-    from src.hands.hh_deviation_check import HANDS_169
+    from src.solver.strategy import HANDS_169
     specs = [s for s in build_specs("RFI") if s.category == 'LP' and s.band == 'large']
     contributions = {('F-F-F-F',60.125): ('62o','73o'),
                      ('F-F-F-F',80.125): ('72o','82o'),

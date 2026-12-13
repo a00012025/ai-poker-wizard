@@ -17,7 +17,7 @@ import numpy as np
 from src.gtow import api as gto_api
 from src.solver import icm_modes as im
 from src.gtow.cache import SENTINEL, get
-from src.hands.hh_deviation_check import HANDS_169
+from src.solver.strategy import HANDS_169
 
 COMBOS = np.array([6 if len(h) == 2 else 4 if h.endswith('s') else 12 for h in HANDS_169])
 # Hero, raiser, effective, average, behind, folded min, H/R, H/behind, R/behind.

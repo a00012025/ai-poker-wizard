@@ -254,7 +254,7 @@ def test_fidelity_requires_same_node_before_ev_parity(archive, local, status):
 
 @pytest.mark.integration
 def test_fidelity_own_metrics_read_preflop_strategy_arrays():
-    from src.hands.hh_deviation_check import HAND_TO_169
+    from src.solver.strategy import HAND_TO_169
     idx = HAND_TO_169["53o"]
     def at_combo(value):
         values = [0.0] * 169

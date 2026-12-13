@@ -9,7 +9,7 @@ from src.ledger.spot_leaderboard import _drill_url
 from src.live import grading
 from src.live.flow import LIVE_DEC_COLS, drill_url_for, write_hand
 from src.live.parser import parse_block
-from src.telegram_bot import live as bot_live
+from src.live.report import decode_parsed_hand
 from src.training.trainer_url import drill_url_for_spot
 
 from .examples import _LIVE_HAND1, ledger_rows
@@ -19,30 +19,32 @@ pytestmark = pytest.mark.telegram
 
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_live_detail_uses_persisted_parsed_json_not_raw_reparse(live_bot):
+def test_live_detail_uses_persisted_parsed_json_not_raw_reparse(callback):
     """Hand 4 used to change from Js8h to AA when reparsed."""
-    bot, _, _ = live_bot
+    bot, _, telegram, click = callback
     hand_id = "live:2026-07-11:hand4"
     parsed = {"hero_hand": "Js8h", "hero_position": "BB", "effective_bb": 12,
               "preflop_actions": "F-F-F-F-F-F-C-X", "streets": []}
-    stored = bot_live._decode_live_parsed_json(json.dumps(parsed))
-    assert bot_live._decode_live_parsed_json("not json") is None
+    bot.db.pool.fetchrow = AsyncMock(return_value={"parsed_json": json.dumps(parsed), "raw_text": "AA"})
     context = {"validation": {"user_warning": "partial"}}
     manager = bot.session_manager = SimpleNamespace(
-        analyze_parsed_hand=AsyncMock(return_value=context),
+        hand_contexts={}, pending_images={}, analyze_parsed_hand=AsyncMock(return_value=context),
         coach_parsed_hand=AsyncMock(return_value="analysis"),
     )
-    status = AsyncMock()
-    response = asyncio.run(bot_live._analyze_stored_hand(bot,
-        42, 7, hand_id, stored, status, "refresh-token", source="live"))
+    click(f"lvd:{hand_id}")
     manager.analyze_parsed_hand.assert_awaited_once_with(
-        42, parsed, user_id=7, refresh_token="refresh-token")
+        99, parsed, user_id=556028753, refresh_token="owner-db-refresh")
     manager.coach_parsed_hand.assert_awaited_once()
     call = manager.coach_parsed_hand.await_args
-    assert call.args == (42, context)
+    assert call.args == (99, context)
     assert "J♠️8♥️" in call.kwargs["hand_description"]
-    assert status.await_count and hand_id in response
+    response = telegram.bot.send_message.await_args.args[1]
+    assert telegram.bot.send_message.return_value.edit_text.await_count and hand_id in response
     assert "analysis" in response and "partial" in response
+
+
+def test_invalid_record_cannot_substitute_for_parsed_hand():
+    assert decode_parsed_hand("not json") == {}
 
 
 @pytest.mark.integration

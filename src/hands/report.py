@@ -2,11 +2,12 @@
 
 from src.hands.card_display import cards_to_emoji
 from src.solver.gto_formatter import (
-    _action_label, _compact_frequencies, combo_index_for_hand, ev_loss_detail,
+    _action_label, _compact_frequencies, ev_loss_detail,
     format_ev_comparison, format_ev_magnitude, format_full_spot,
     format_range_by_action, format_spot_compact,
 )
 from src.hands.eval import evaluate
+from src.solver.strategy import action_values, combo_index_for_hand
 from src.solver.node_depth import depth_transition_caveat
 
 
@@ -42,12 +43,11 @@ _ACTION_LABELS = {
 def _get_hero_action_freq(solution: dict, action_code: str, hero_hand: str, hero_pos: str,
                           combo_idx: int | None = None) -> tuple[float | None, str]:
     """Explain missing later nodes using the prior action's solver frequency."""
-    from src.hands.hh_deviation_check import _action_values
 
     actions = {row["action"]["code"]: row for row in (solution or {}).get("action_solutions", [])}
     if action_code not in actions:
         return None, ""
-    freqs = _action_values(solution, hero_hand, hero_pos, "strategy", combo_idx=combo_idx)
+    freqs = action_values(solution, hero_hand, hero_pos, "strategy", combo_idx=combo_idx)
     if not freqs:
         return actions[action_code].get("total_frequency"), ""
     best = max(freqs, key=freqs.get)

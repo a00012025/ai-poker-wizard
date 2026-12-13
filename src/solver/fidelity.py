@@ -6,15 +6,15 @@ from typing import Any
 
 from src.solver.analyze_hand import analyze_hand_full
 from src.gtow.reconstruct import STREETS, STREET_FROM_GTOW, _float, reconstruct_analyze_hand
-from src.solver.gto_formatter import (
+from src.solver.strategy import (
     _combo_idx_in_player_range,
     _get_action_strategy_frequencies,
+    action_values,
     combo_index_for_hand,
     normalize_hand_name,
 )
 from src.gtow.api import nearest_cash_depth, nearest_depth
 from src.gtow.solution_url import _canonical_board_str
-from src.hands.hh_deviation_check import _get_action_evs_postflop, _get_action_evs_preflop
 
 
 @dataclass(frozen=True)
@@ -203,15 +203,10 @@ def own_decisions(result: dict, hero_hand_raw: str) -> list[dict]:
         frequencies = None
         in_range = None
         if solution:
-            if is_preflop:
-                action_evs = _get_action_evs_preflop(solution, hero_hand, hero_pos)
-            else:
-                in_range = (
-                    _combo_idx_in_player_range(solution, hero_pos, combo_idx)
-                    if combo_idx is not None else None
-                )
-                action_evs = _get_action_evs_postflop(
-                    solution, hero_hand, hero_pos, combo_idx=combo_idx)
+            action_evs = action_values(solution, hero_hand, hero_pos, "evs",
+                                       preflop=is_preflop, combo_idx=combo_idx)
+            if not is_preflop and combo_idx is not None:
+                in_range = _combo_idx_in_player_range(solution, hero_pos, combo_idx)
             frequencies = _get_action_strategy_frequencies(
                 solution, hero_hand, hero_pos, is_preflop, None if is_preflop else combo_idx
             )

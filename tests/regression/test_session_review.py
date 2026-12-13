@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.ledger import session_review as sr
+from src.ledger.decision_history import _format_street_history, action_line, decision_action_context
 from src.telegram_bot import live as bot_live
 from tests.regression.solver_hands import hand as parsed_hand
 
@@ -35,8 +36,8 @@ def _sample():
 
 
 def test_session_review_action_line_shows_recommended_action():
-    assert sr.action_line("C", "F") == "Call→應Fold"
-    assert sr.action_line("R2.5", "C") == "Raise→應Call"
+    assert action_line("C", "F") == "Call→應Fold"
+    assert action_line("R2.5", "C") == "Raise→應Call"
 
 
 def _point(position, code, label, street="FLOP", **size):
@@ -65,7 +66,7 @@ def test_decision_context_distinguishes_bet_from_raise(street, hero, boards, exp
         {"selected": False, "action": {"position": hero, "code": "X", "display_name": "CHECK"},
          "correctness": "BEST_MOVE", "ev": "2"},
     ]
-    ctx = sr.decision_action_context(
+    ctx = decision_action_context(
         {"street": street, "decision_idx": 0, "hero_pos": hero, "boards": boards},
         {"game_analysis": {"game_points": points}},
     )
@@ -127,7 +128,7 @@ def test_session_review_study_url_binds_user_token_and_fails_closed(monkeypatch)
 ])
 def test_session_review_compacts_preflop_history(actions, hero, expected):
     history = [dict(position=p, code=c) for p, c in (a.split(":") for a in actions.split())]
-    assert sr._format_street_history("preflop", history, hero, "") == f"翻前: {expected}"
+    assert _format_street_history("preflop", history, hero, "") == f"翻前: {expected}"
 
 
 def test_session_review_full_message():
@@ -267,7 +268,7 @@ def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkey
 
 @pytest.mark.integration
 def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_work(monkeypatch):
-    from src.gtow import solution_url as gtow_solution_url
+    from src.gtow import review_link
 
     row = {
         "ref_hand_id": "hand-1", "street": "preflop", "decision_idx": 0,
@@ -284,7 +285,7 @@ def test_session_review_top_decisions_use_one_joined_query_without_dead_drill_wo
     monkeypatch.setattr(sr.qf, "review_label", lambda _: "review")
     archive = Mock(side_effect=[{"game_analysis": {"game_points": []}}, FileNotFoundError()])
     monkeypatch.setattr(sr.qf, "load_archived_detail", archive)
-    monkeypatch.setattr(gtow_solution_url, "build_hand_solution_link",
+    monkeypatch.setattr(review_link, "build_hand_solution_link",
                         lambda _, pos, street, idx, **kw: {"url": f"{street}/{idx}"})
     out = asyncio.run(sr._decision_items(conn, 42))
     assert [d["study_url"] for d in out] == ["preflop/0", "preflop/1", None]

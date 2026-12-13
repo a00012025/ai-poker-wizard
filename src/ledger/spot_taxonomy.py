@@ -29,9 +29,11 @@ Position categories: EP=UTG/UTG+1/UTG+2, MP=LJ/HJ, LP=CO/BTN, SB, BB.
 """
 from __future__ import annotations
 
-
-from src.ledger.distill import _norm_code, _street_of, decode_gtow_depth, depth_band
 from src.hands.position_constants import POSITION_ORDERS
+from src.hands.preflop import seat_actions
+from src.ledger.game_points import _norm_code, decode_gtow_depth, depth_band, selected_action, street_of
+from src.ledger.spot_categorizer import compute_pot_type_from_preflop, is_raise
+from src.ledger.spot_positions import ip_oop
 
 # ── positions ──────────────────────────────────────────────────────────────
 _POS_CAT = {
@@ -40,8 +42,6 @@ _POS_CAT = {
     "CO": "LP", "BTN": "LP",
     "SB": "SB", "BB": "BB",
 }
-# preflop seat order (button-relative) by table size
-_PREFLOP_ORDER = POSITION_ORDERS
 
 
 def pos_cat(pos: str) -> str:
@@ -53,34 +53,6 @@ def normalize_pos(pos: str) -> str:
     if pos in ("UTG+2", "UTG2"):
         return "UTG+1"
     return pos
-
-
-_POSTFLOP_ORDER = ["SB", "BB", "UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN"]
-_POS_ALIASES = {"UTG1": "UTG+1", "UTG2": "UTG+2"}
-
-
-def _postflop_rank(pos: str) -> int | None:
-    """Button-relative postflop rank, independent of empty physical seats.
-
-    GTOW keeps absolute labels on short-handed MTT hands (observed 7-max uses
-    UTG+1), so table-size-specific lists can omit a position that is actually
-    present. Missing seats never change who is closer to the button.
-    """
-    p = _POS_ALIASES.get(pos, pos)
-    return _POSTFLOP_ORDER.index(p) if p in _POSTFLOP_ORDER else None
-
-
-def ip_oop(hero: str, villain: str, npl: int) -> str:
-    """IP if hero acts after villain postflop, else OOP."""
-    if not villain or villain == "multi":
-        return "?"
-    if npl == 2:
-        # Heads-up exception: SB is also BTN and acts last postflop.
-        return "IP" if hero == "SB" and villain == "BB" else "OOP"
-    hero_rank, villain_rank = _postflop_rank(hero), _postflop_rank(villain)
-    if hero_rank is None or villain_rank is None:
-        return "?"
-    return "IP" if hero_rank > villain_rank else "OOP"
 
 
 # ── board / stack tags ──────────────────────────────────────────────────────
@@ -102,120 +74,67 @@ def eff_stack_cat(depth_bb: float) -> str:
 
 
 # ── preflop classifier ──────────────────────────────────────────────────────
-def _is_raise(code: str) -> bool:
-    return code.startswith("R") or code.startswith("AI")
-
-
 def classify_preflop(hero: str, before: list[tuple[str, str]], npl: int) -> dict:
     """before = ordered (pos, code) actions before hero's current preflop decision.
 
     Returns {category, l1, l2, villain, note}.  category='other' with a note
     for structures outside the eight defined lines.
     """
-    raise_count = 0
-    opener = last_raiser = three_bettor = None
-    callers_since_raise = 0
-    caller_before_3bet = False
-    hero_called_open = False
-    limpers: list[str] = []
-    hero_limped = False
-    hero_raised = False
-    hero_raise_level = 0
-
+    raisers = []
+    limpers = set()
+    open_callers = set()
     for pos, code in before:
-        if code == "F":
-            continue
-        if code in ("C", "X"):
-            if raise_count == 0:
-                limpers.append(pos)
-                if pos == hero:
-                    hero_limped = True
-            else:
-                callers_since_raise += 1
-                if pos == hero and raise_count == 1:
-                    hero_called_open = True
-        elif _is_raise(code):
-            raise_count += 1
-            if raise_count == 1:
-                opener = pos
-            elif raise_count == 2:
-                three_bettor = pos
-                caller_before_3bet = callers_since_raise > 0
-            callers_since_raise = 0
-            last_raiser = pos
-            if pos == hero:
-                hero_raised = True
-                hero_raise_level = raise_count
+        if is_raise(code):
+            raisers.append(pos)
+        elif code in ("C", "X"):
+            if not raisers:
+                limpers.add(pos)
+            elif len(raisers) == 1:
+                open_callers.add(pos)
 
-    hc = pos_cat(hero)
-
-    # Limp-involved preflop decisions are DISCARDED: GTOW's limp ranges diverge
-    # sharply from real population ranges, so the grade is unreliable (user
-    # decision B). This covers hero-limped-then-raised (old vsIso) and any
-    # faced-limp (old vsLimp SB->BB + all others).
-    if hero_limped:
+    villain = raisers[-1] if raisers else None
+    # GTOW's limp ranges are unreliable. Discard hero limps and unraised limp pots.
+    if hero in limpers:
         return {"category": "discarded", "l1": "discarded:hero_limped", "l2": None,
-                "villain": last_raiser, "note": "hero limped (limp ranges unreliable)"}
-
-    if raise_count == 0:
+                "villain": villain, "note": "hero limped (limp ranges unreliable)"}
+    if not raisers:
         if limpers:
             return {"category": "discarded", "l1": "discarded:faced_limp", "l2": None,
                     "villain": None, "note": "faced a limp (limp ranges unreliable)"}
-        # folded to hero -> RFI (exact hero position, 9max collapsed)
         return {"category": "RFI", "l1": f"{normalize_pos(hero)}_RFI", "l2": None,
                 "villain": None, "note": ""}
 
-    if raise_count == 1:
-        if hero_raised:
+    vc = pos_cat(villain)
+    hc = pos_cat(hero)
+    note = ""
+    if len(raisers) == 1:
+        if hero == villain:
             return {"category": "other", "l1": "other:reopen", "l2": None,
                     "villain": None, "note": "hero already opened, unexpected re-decision"}
-        h = normalize_pos(hero)
-        if callers_since_raise == 0:
-            return {"category": "vsOpen", "l1": f"{h}_vsOpen",
-                    "l2": f"{h}_vsOpen_{pos_cat(opener)}",
-                    "villain": opener, "note": ""}
-        vc = pos_cat(opener)
-        rel = ip_oop(hero, opener, npl)
-        return {"category": "vsRaiseCall", "l1": f"{hc}_vsRaiseCall",
-                "l2": f"{hc}_vsRaiseCall_v{vc}_{rel}",
-                "villain": opener, "note": ""}
+        if not open_callers:
+            key = f"{normalize_pos(hero)}_vsOpen"
+            return {"category": "vsOpen", "l1": key, "l2": f"{key}_{vc}",
+                    "villain": villain, "note": ""}
+        category = "vsRaiseCall"
+    elif len(raisers) == 2:
+        opened = hero == raisers[0] and hero != villain
+        if open_callers and opened:
+            category = "vsSqueeze"
+        elif hero in open_callers:
+            category = "vsSqueeze"
+            hc += "flat"
+            note = "hero flat-called open, then faced squeeze"
+        else:
+            category = "vs3bet"
+    elif len(raisers) == 3:
+        category = "vs4bet" if hero == raisers[1] and hero != villain else "vsCold4bet"
+    else:
+        return {"category": "other", "l1": "other:5bet_plus", "l2": None,
+                "villain": villain, "note": f"raise_count={len(raisers)}"}
 
-    if raise_count == 2:
-        rel = ip_oop(hero, three_bettor, npl)
-        vc = pos_cat(three_bettor)
-        if caller_before_3bet:
-            if hero_raised and hero_raise_level == 1:      # hero opened, faces squeeze
-                return {"category": "vsSqueeze", "l1": f"{hc}_vsSqueeze",
-                        "l2": f"{hc}_vsSqueeze_v{vc}_{rel}",
-                        "villain": three_bettor, "note": ""}
-            if hero_called_open:                           # hero flat-called, faces squeeze
-                return {"category": "vsSqueeze", "l1": f"{hc}flat_vsSqueeze",
-                        "l2": f"{hc}flat_vsSqueeze_v{vc}_{rel}",
-                        "villain": three_bettor,
-                        "note": "hero flat-called open, then faced squeeze"}
-        # The 3-bettor's position drives their 3bet range (an SB 3bet, a BB
-        # 3bet and an IP 3bet are very different ranges), so it is part of the
-        # action-line key, not just a stored attribute. We intentionally do not
-        # use a separate Cold3bet taxonomy name; caller-vs-squeeze is represented
-        # by the explicit `flat_vsSqueeze` leaf above.
-        return {"category": "vs3bet", "l1": f"{hc}_vs3bet",
-                "l2": f"{hc}_vs3bet_v{vc}_{rel}",
-                "villain": three_bettor, "note": ""}
-
-    if raise_count == 3:
-        rel = ip_oop(hero, last_raiser, npl)
-        vc = pos_cat(last_raiser)
-        if hero_raised and hero_raise_level == 2:      # hero 3bet, faces 4bet
-            return {"category": "vs4bet", "l1": f"{hc}_vs4bet",
-                    "l2": f"{hc}_vs4bet_v{vc}_{rel}",
-                    "villain": last_raiser, "note": ""}
-        # hero opened or is cold, a 3bet then 4bet came, hero faces the 4bet -> vsCold4bet
-        return {"category": "vsCold4bet", "l1": f"{hc}_vsCold4bet",
-                "l2": f"{hc}_vsCold4bet_v{vc}_{rel}",
-                "villain": last_raiser, "note": ""}
-
-    return {"category": "other", "l1": "other:5bet_plus", "l2": None,
-            "villain": last_raiser, "note": f"raise_count={raise_count}"}
+    key = f"{hc}_{category}"
+    return {"category": category, "l1": key, "l2": f"{key}_v{vc}_{ip_oop(hero, villain, npl)}",
+            "villain": villain, "note": note}
 
 
 # ── postflop classifier ─────────────────────────────────────────────────────
@@ -234,7 +153,7 @@ def street_facing(actions_before: list[tuple[str, str]]) -> str:
     """first_to_act / vs_bet / vs_check / vs_raise for the current node."""
     bet = raised = checked = False
     for _pos, code in actions_before:
-        if _is_raise(code):
+        if is_raise(code):
             if bet:
                 raised = True
             else:
@@ -255,7 +174,7 @@ def street_seq(actions: list[tuple[str, str]]) -> str:
     out = []
     bet = False
     for _pos, code in actions:
-        if _is_raise(code):
+        if is_raise(code):
             out.append("r" if bet else "b")
             bet = True
         elif code == "X":
@@ -303,7 +222,7 @@ def _active_from_gps(gps: list) -> set:
 #    the cross-source leaf-equality contract lives here, not in two copies) ──
 
 def _preflop_spot_base(hero: str, before: list[tuple[str, str]], npl: int) -> dict:
-    cls = classify_preflop(hero, list(before), npl)
+    cls = classify_preflop(hero, before, npl)
     keys = [cls["l1"]] if cls["l2"] is None else [cls["l1"], cls["l2"]]
     keys = [cls["category"]] + keys if cls["category"] != cls["l1"] else keys
     l2 = cls["l2"]
@@ -356,9 +275,9 @@ def walk_spots(list_row: dict, detail: dict):
     gps = ga.get("game_points") or []
     hero = list_row.get("player_position", "")
     npl = list_row.get("total_players") or 0
-    if not npl or npl not in _PREFLOP_ORDER:
+    if not npl or npl not in POSITION_ORDERS:
         npl = len(_active_from_gps(gps)) or 8
-        if npl not in _PREFLOP_ORDER:
+        if npl not in POSITION_ORDERS:
             npl = 8
     boards = (list_row.get("boards") or [""])[0]
     flop3 = boards[:6] if boards and len(boards) >= 6 else None
@@ -387,14 +306,10 @@ def walk_spots(list_row: dict, detail: dict):
         rga = gp.get("real_game_action") or {}
         sga = gp.get("solved_game_action") or rga
         pos = rga.get("position", "")
-        street = _street_of(gp)
+        street = street_of(gp)
         code = _norm_code(sga.get("code") or rga.get("code") or "")
-        sol = gp.get("analysis_solved") or {}
-        avail = sol.get("available_actions") or []
-        is_hero = pos == hero and any(a.get("selected") for a in avail)
 
-        if is_hero:
-            sel = next(a for a in avail if a.get("selected"))
+        if sel := selected_action(gp, hero):
             corr = sel.get("correctness")
             ev_loss = float(sel.get("ev_loss") or 0)
             excluded = hand_excluded or corr in (None, "UNSOLVED")
@@ -429,12 +344,12 @@ def walk_spots(list_row: dict, detail: dict):
         # advance running state AFTER emitting (so "before" excludes current)
         if street == "preflop":
             preflop_before.append((pos, code))
-            if _is_raise(code):
+            if is_raise(code):
                 preflop_aggr = pos
         else:
             street_acts[street].append((pos, code))
             street_seqs[street] = street_seq(street_acts[street])
-            if _is_raise(code):
+            if is_raise(code):
                 last_aggr[street] = pos
         if code == "F" and pos in active:
             active.discard(pos)
@@ -459,24 +374,7 @@ def _parsed_code(action: str) -> str:
 
 
 def _preflop_seat_tokens(tokens: list[str], npl: int) -> list[tuple[str, str]]:
-    """Attribute preflop tokens to seats: round 1 = seat order; continuation
-    tokens cycle through round-1 non-folders in seat order (same approximation
-    as hh_deviation_check's continuation attribution, so grading and taxonomy
-    stay aligned on the same decision nodes)."""
-    order = _PREFLOP_ORDER[npl]
-    out: list[tuple[str, str]] = []
-    for i, tok in enumerate(tokens[:npl]):
-        out.append((order[i], _parsed_code(tok)))
-    active = [order[i] for i in range(min(npl, len(tokens))) if tokens[i] not in ("F", "")]
-    ci = 0
-    for tok in tokens[npl:]:
-        if not active:
-            break
-        if ci >= len(active):
-            ci = 0
-        out.append((active[ci], _parsed_code(tok)))
-        ci += 1
-    return out
+    return [(pos, _parsed_code(tok)) for pos, tok in seat_actions(tokens, npl)]
 
 
 def walk_spots_from_parsed(hand: dict):
@@ -486,13 +384,11 @@ def walk_spots_from_parsed(hand: dict):
     correctness — the caller grades separately) plus `acts_before` (the raw
     street actions before hero, for spot_categorizer legacy family).
     """
-    from src.ledger.spot_categorizer import compute_pot_type_from_preflop
-
     hero = hand.get("hero_position", "")
     npl = hand.get("players_at_table") or hand.get("num_players") or 8
-    if npl not in _PREFLOP_ORDER:
+    if npl not in POSITION_ORDERS:
         npl = 8
-    order = _PREFLOP_ORDER[npl]
+    order = POSITION_ORDERS[npl]
     if hero not in order:
         return
     tokens = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
@@ -535,7 +431,7 @@ def walk_spots_from_parsed(hand: dict):
     preflop_aggr = None
     for pos, code in seat_tokens:
         last[pos] = code
-        if _is_raise(code):
+        if is_raise(code):
             preflop_aggr = pos
     active = {p for p, c in last.items() if c != "F"}
 
@@ -566,7 +462,7 @@ def walk_spots_from_parsed(hand: dict):
                 hero_count[sname] += 1
             street_acts[sname].append((pos, code))
             street_seqs[sname] = street_seq(street_acts[sname])
-            if _is_raise(code):
+            if is_raise(code):
                 last_aggr[sname] = pos
             if code == "F":
                 folded.add(pos)

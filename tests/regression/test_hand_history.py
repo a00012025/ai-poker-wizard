@@ -95,7 +95,7 @@ def test_fold_filter_preserves_other_players_flop_when_requested():
 
 
 def test_169_hand_index_maps_each_combo_in_ascii_order():
-    from src.hands.hh_deviation_check import HANDS_169, HAND_TO_169
+    from src.solver.strategy import HANDS_169, HAND_TO_169
 
     ranks = "AKQJT98765432"
     hands = [r * 2 for r in ranks] + [a + b + s for a, b in combinations(ranks, 2) for s in "os"]
@@ -113,7 +113,7 @@ def test_convert_preflop_8max(players, line, expected):
 
 
 def _report_hand(cards, position, depth, players, actions, hero, best, freqs, **extras):
-    from src.solver.gto_formatter import normalize_hand_name
+    from src.solver.strategy import normalize_hand_name
 
     labels = {"F": "Fold", "C": "Call", "RAI": "All-in 12bb"}
     return {
@@ -236,7 +236,7 @@ def test_second_decision_after_intervening_fold_or_fourbet(
 @pytest.mark.gtow
 @pytest.mark.e2e
 def test_hh_e2e_parse_check_report():
-    from src.solver.gto_formatter import normalize_hand_name
+    from src.solver.strategy import normalize_hand_name
     from src.hands.hh_deviation_check import check_hand
 
     hand = parse_hand(_SAMPLE_HH_PREFLOP)
@@ -321,7 +321,7 @@ def test_icm_report_labels_bubble_solutions_as_percent(gametype, label):
 @pytest.mark.parametrize("opener_folded", [True, False])
 def test_preflop_omitted_response_requires_hero_next(opener_folded):
     """H3944: Hero only faces the shove after the earlier opener responds."""
-    from src.solver.analyze_hand import _preflop_omitted_response_prefix
+    from src.solver.preflop import _preflop_omitted_response_prefix
 
     line = "R2.1-F-R6.1-RAI-F-F-F-F" + ("-F" if opener_folded else "")
     prefix = _preflop_omitted_response_prefix(line.split("-"), num_players=8, hero_idx=2)
@@ -333,7 +333,7 @@ def test_best_in_mix_excludes_zero_frequency_noise():
     actually plays (freq >= 1%), not a 0%-frequency high-EV noise size.
     H2 turn: hero's R1.9 is in the mix (15%), so best-in-mix is R1.9 itself
     (ev_loss 0), not the 0%-frequency R4.75 that made it a phantom ❌."""
-    from src.hands.hh_deviation_check import _best_in_mix
+    from src.solver.strategy import _best_in_mix
     freqs = {"X": 0.31, "R1.15": 0.52, "R1.9": 0.15, "R3.15": 0.008, "R11.4": 0.007}
     evs = {"X": 2.84, "R1.15": 3.06, "R1.9": 3.31, "R3.15": 3.59,
            "R4.75": 3.83, "R7.1": 2.91, "R11.4": 3.29, "RAI": 2.59}

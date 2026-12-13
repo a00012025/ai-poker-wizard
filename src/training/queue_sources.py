@@ -217,16 +217,20 @@ def _match(entry, candidates):
             return nearest
 
 
-async def resolve_sources(conn, entries):
+async def resolve_sources(conn, entries, *, hands=None):
     """One batch read. Preserve duplicates, order and unresolved slots for audits."""
-    ids = queue_source_hand_ids(entries)
-    streets = {}
-    for row in await conn.fetch(_QUEUE_DECISION_SQL, ids) if ids else ():
-        streets.setdefault((row["gtow_hand_id"], row["street"]), []).append(dict(row))
+    if hands is None:
+        hands = {}
+    ids = [hid for hid in queue_source_hand_ids(entries) if hid not in hands]
+    if ids:
+        rows = await conn.fetch(_QUEUE_DECISION_SQL, ids)
+        hands.update((hid, {}) for hid in ids)
+        for row in rows:
+            hands[row["gtow_hand_id"]].setdefault(row["street"], []).append(dict(row))
 
     pairs = []
     for entry in entries:
-        candidates = streets.get((entry.get("hand_id"), entry.get("street")), ())
+        candidates = hands.get(entry.get("hand_id"), {}).get(entry.get("street"), ())
         decision = _match(entry, candidates)
         fixed = dict(entry)
         if decision and any(entry.get(k) is None for k in ("decision_idx", "taken_code", "best_code")):
@@ -240,13 +244,48 @@ async def resolve_sources(conn, entries):
     return pairs
 
 
-async def resolve_queue_rows(conn, rows):
+async def resolve_queue_rows(conn, rows, *, hands=None):
     """Share a ledger read across drills while keeping each source in its original slot."""
     groups = [json_list(row.get("source_hands")) for row in rows]
-    resolved = iter(await resolve_sources(conn, [e for group in groups for e in group]))
+    resolved = iter(await resolve_sources(conn, [e for group in groups for e in group], hands=hands))
     return [[next(resolved) for _ in group] for group in groups]
 
 
 def training_scope(decisions):
     scopes = {training_scope_for_decision(dec) for dec in decisions}
     return next(iter(scopes)) if len(scopes) == 1 else "all"
+
+
+async def backfill_live_preflop_pot_lines(conn) -> dict:
+    """Persist real multiway preflop contributions into live parsed_json.
+
+    Older rows only retained the HU-repaired solver line.  Rebuild the pot
+    line from the raw live note so future queue URLs and GTOW Drill PATCHes
+    remain correct even outside this process.
+    """
+    from src.live.shorthand import preflop_actions_for_pot_from_raw
+
+    tally = {"scanned": 0, "updated": 0, "unresolved": 0}
+    rows = await conn.fetch(
+        "SELECT gtow_hand_id, raw_text, parsed_json FROM ledger_hands "
+        "WHERE source='live' AND raw_text IS NOT NULL")
+    for row in rows:
+        tally["scanned"] += 1
+        parsed = row["parsed_json"]
+        if isinstance(parsed, str):
+            parsed = json.loads(parsed)
+        if not isinstance(parsed, dict):
+            tally["unresolved"] += 1
+            continue
+        pot_line = preflop_actions_for_pot_from_raw(row["raw_text"], parsed)
+        if not pot_line:
+            tally["unresolved"] += 1
+            continue
+        if parsed.get("preflop_actions_for_pot") == pot_line:
+            continue
+        parsed["preflop_actions_for_pot"] = pot_line
+        await conn.execute(
+            "UPDATE ledger_hands SET parsed_json=$2::jsonb WHERE gtow_hand_id=$1",
+            row["gtow_hand_id"], json.dumps(parsed, ensure_ascii=False))
+        tally["updated"] += 1
+    return tally

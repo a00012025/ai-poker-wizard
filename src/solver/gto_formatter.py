@@ -2,85 +2,12 @@
 
 from src.hands.card_display import cards_to_emoji
 
-_RANK_ORDER = "AKQJT98765432"
-_COMBO_RANKS = "23456789TJQKA"
-_COMBO_SUITS = "cdhs"
-_COMBO_CARDS = [r + s for r in _COMBO_RANKS for s in _COMBO_SUITS]
-
-# GTOW indexes the higher card first, then every lower card.
-_COMBO_INDEX = [(high, low) for j, high in enumerate(_COMBO_CARDS) for low in _COMBO_CARDS[:j]]
-
-
-def _get_board_cards(board: str) -> set[str]:
-    """Parse board string like 'KsKhQd7h' into a set of cards."""
-    return {board[k:k + 2] for k in range(0, len(board), 2)}
-
-
-def normalize_hand_name(hand: str) -> str:
-    """Canonicalize a poker class or two specific cards to high rank first."""
-    if not hand:
-        return ""
-    if len(hand) == 4:
-        ranks = hand[::2].upper()
-        if any(rank not in _RANK_ORDER for rank in ranks):
-            return hand
-        suffix = "s" if hand[1].lower() == hand[3].lower() else "o"
-    elif len(hand) in (2, 3):
-        ranks, suffix = hand[:2].upper(), hand[2:].lower()
-        if suffix not in ("", "s", "o") or any(rank not in _RANK_ORDER for rank in ranks):
-            return ranks + suffix
-    else:
-        return hand
-    if ranks[0] == ranks[1]:
-        return ranks
-    return "".join(sorted(ranks, key=_RANK_ORDER.index)) + suffix
-
-
-def _combo_to_hand_name(c1: str, c2: str) -> str:
-    return normalize_hand_name(c1 + c2)
-
-
-# A class contains at most 12 combos. Index once instead of scanning all 1,326
-# for every hero action, EV and comparison with the other suits.
-_CLASS_INDICES: dict[str, list[int]] = {}
-_CARD_INDEX = {card: i for i, card in enumerate(_COMBO_CARDS)}
-_COMBO_HANDS = [_combo_to_hand_name(*cards) for cards in _COMBO_INDEX]
-for _idx, _name in enumerate(_COMBO_HANDS):
-    _CLASS_INDICES.setdefault(_name, []).append(_idx)
-
-
-def combo_index_for_hand(hero_hand_raw: str) -> int | None:
-    if not hero_hand_raw or len(hero_hand_raw) != 4:
-        return None
-    a = _CARD_INDEX.get(hero_hand_raw[:2])
-    b = _CARD_INDEX.get(hero_hand_raw[2:])
-    if a is None or b is None or a == b:
-        return None
-    i, j = sorted((a, b))
-    return j * (j - 1) // 2 + i
-
-
-def _player_info(solution, position):
-    for player in solution.get("players_info", []):
-        if player.get("player", {}).get("position") == position:
-            return player
-    return {}
-
-
-def _class_weights(solution, hand_name, player, exact_idx=None):
-    """Keep rare exact combos for display, but exclude them from class averages."""
-    ranges = player.get("range", [])
-    if len(ranges) != 1326:
-        return
-    board = _get_board_cards(solution["game"]["board"])
-    for idx in _CLASS_INDICES.get(hand_name, ()):
-        c1, c2 = _COMBO_INDEX[idx]
-        if c1 not in board and c2 not in board and ranges[idx] >= (1e-12 if idx == exact_idx else .005):
-            yield idx, ranges[idx]
-
-
-def _visible_strategy(actions, idx):
-    return {a["action"]["code"]: a["strategy"][idx] for a in actions if a["strategy"][idx] > .005}
+from src.solver.strategy import (
+    _RANK_ORDER, _COMBO_INDEX, _COMBO_HANDS, _get_board_cards, _class_weights,
+    _visible_strategy, _player_info, normalize_hand_name, combo_index_for_hand,
+    _combo_idx_in_player_range, _get_action_strategy_frequencies, action_values,
+    IN_MIX_FREQ_FLOOR, _best_in_mix,
+)
 
 
 def _get_combo_strategies(solution, hand_name, player, exact_idx):
@@ -236,9 +163,8 @@ def format_hand_detail(spot_solution: dict, hand_name: str, position: str) -> st
     # Per-action breakdown (with per-action EV if available)
     actions_freq = hand_data.get("actions_total_frequencies", {})
     actions_combos = hand_data.get("actions_total_combos", {})
-    from src.hands.hh_deviation_check import _get_action_evs_preflop, _get_action_evs_postflop
-    get_evs = _get_action_evs_preflop if len(player_info.get("range") or []) == 169 else _get_action_evs_postflop
-    action_evs = get_evs(spot_solution, hand_name, position)
+    action_evs = action_values(spot_solution, hand_name, position, "evs",
+                               preflop=len(player_info.get("range") or []) == 169)
     if actions_freq:
         lines.append("  策略:")
         for action_code, freq in sorted(actions_freq.items(), key=lambda x: -x[1]):
@@ -475,28 +401,6 @@ def format_full_spot(spot_solution: dict, hero_hand: str = None, hero_position: 
     return "\n".join(parts)
 
 
-def _combo_idx_in_player_range(
-    spot_solution: dict,
-    hero_position: str,
-    combo_idx: int | None,
-    min_range: float = 1e-12,
-) -> bool:
-    """Return True if an exact postflop combo is present at this node.
-
-    Solver strategy/EV arrays often contain arbitrary-looking defaults for
-    combos that have already taken a different earlier action and therefore
-    have zero range at the current node.  Those off-node combo rows must not
-    drive user-facing advice.
-
-    Use a near-zero threshold instead of the display/action cutoff (0.5%):
-    rare but non-zero combos still have meaningful exact-combo strategy rows
-    and should be shown for later decision points.
-    """
-    ranges = _player_info(spot_solution, hero_position).get("range", [])
-    return (len(ranges) == 1326 and combo_idx is not None
-            and 0 <= combo_idx < 1326 and ranges[combo_idx] >= min_range)
-
-
 def _compact_frequencies(solution, hero_hand, hero_position, combo_idx):
     """None denotes an unreachable hand, {} requests whole-range frequencies."""
     actions = solution.get("action_solutions", [])
@@ -535,43 +439,6 @@ def format_spot_compact(spot_solution: dict, hero_hand: str, hero_position: str,
     return "GTO: " + " / ".join(parts) if parts else ""
 
 
-def _get_action_strategy_frequencies(
-    spot_solution: dict,
-    hero_hand: str,
-    hero_pos: str,
-    is_preflop: bool,
-    combo_idx: int | None = None,
-) -> dict[str, float] | None:
-    """Return solver strategy frequencies for hero's hand/combo at a node.
-
-    Per-action EV arrays can be noisy or use terminal-action accounting that
-    is not directly comparable for every action.  Strategy frequencies are the
-    guardrail for whether a taken action is actually solver-approved.
-    """
-    if not spot_solution or "action_solutions" not in spot_solution:
-        return None
-
-    player = _player_info(spot_solution, hero_pos)
-    hand_name = normalize_hand_name(hero_hand)
-    idx = None
-    if is_preflop and len(player.get("range", [])) == 169:
-        from src.hands.hh_deviation_check import HAND_TO_169
-        idx = HAND_TO_169.get(hand_name)
-        if idx is not None and player["range"][idx] <= 0:
-            idx = None
-    elif not is_preflop and _combo_idx_in_player_range(spot_solution, hero_pos, combo_idx):
-        idx = combo_idx
-
-    if idx is not None:
-        return {
-            row.get("action", {}).get("code"): float(row["strategy"][idx])
-            for row in spot_solution["action_solutions"]
-            if idx < len(row.get("strategy") or [])
-        } or None
-    data = player.get("simple_hand_counters", {}).get(hand_name) or {}
-    return {code: float(freq) for code, freq in data.get("actions_total_frequencies", {}).items()} or None
-
-
 def format_ev_comparison(spot_solution: dict, taken_code: str, hero_hand: str,
                          hero_pos: str, is_preflop: bool, combo_idx: int | None = None) -> str | None:
     """Format EV comparison between hero's action and the best action.
@@ -591,145 +458,74 @@ def format_ev_comparison(spot_solution: dict, taken_code: str, hero_hand: str,
             f"{best_label} {detail['best_ev']:.2f}bb）")
 
 
-# --- EV-impact severity (preflop absolute bb, postflop pot-relative) --------
-# Deviating from the GTO top action is only a real "mistake" if it costs
-# meaningful EV. How much counts as negligible differs by street: preflop we
-# judge in absolute bb (small pots, fixed sizing); postflop we normalise against
-# the pot, because a 0.5bb loss is noise in an 80bb pot but huge in a 4bb pot.
-# Below the negligible line the action is a frequency/mix preference, not an
-# error — the coach must not call it a blunder.
 EV_NEGLIGIBLE_PREFLOP_BB = 0.05
-EV_NEGLIGIBLE_POSTFLOP_POT_FRAC = 0.005  # 0.5% of the pot
+EV_NEGLIGIBLE_POSTFLOP_POT_FRAC = 0.005
 
 
 def classify_ev_impact(ev_loss: float, is_preflop: bool,
                        pot_bb: float | None = None) -> dict:
-    """Classify how much an EV loss actually matters.
-
-    Returns {"negligible": bool, "pot_frac": float|None}. Preflop uses the
-    absolute bb threshold; postflop normalises against the node pot, falling
-    back to the bb threshold when the pot is unknown.
-    """
-    if ev_loss < 0:
-        ev_loss = 0.0
-    if is_preflop:
-        return {"negligible": ev_loss <= EV_NEGLIGIBLE_PREFLOP_BB,
-                "pot_frac": None}
-    if pot_bb and pot_bb > 0:
-        pot_frac = ev_loss / pot_bb
-        return {"negligible": pot_frac <= EV_NEGLIGIBLE_POSTFLOP_POT_FRAC,
-                "pot_frac": pot_frac}
+    """Use absolute bb preflop or with unknown pot, otherwise a fraction of the pot."""
+    ev_loss = max(0., ev_loss)
+    if not is_preflop and pot_bb and pot_bb > 0:
+        fraction = ev_loss / pot_bb
+        return {"negligible": fraction <= EV_NEGLIGIBLE_POSTFLOP_POT_FRAC, "pot_frac": fraction}
     return {"negligible": ev_loss <= EV_NEGLIGIBLE_PREFLOP_BB, "pot_frac": None}
+
+
+def _mixed_reference(taken, frequencies, evs, pot):
+    """H3964: penalize a rare mixed size only if two common actions agree on a higher floor."""
+    if pot and pot > 0:
+        supported = [code for code, freq in frequencies.items()
+                     if freq >= IN_MIX_FREQ_FLOOR and code in evs]
+        common = sorted(supported, key=frequencies.get, reverse=True)[:2]
+        if len(common) == 2 and taken not in common:
+            low, high = sorted(common, key=evs.get)
+            if evs[high] - evs[low] <= .05 * pot and evs[low] > evs[taken]:
+                return low
+    return taken
 
 
 def ev_loss_detail(spot_solution: dict, taken_code: str, hero_hand: str,
                    hero_pos: str, is_preflop: bool,
                    combo_idx: int | None = None) -> dict | None:
-    """Structured EV-loss of hero's action vs the solver's best action.
-
-    Returns None when there is no meaningful loss or data is unavailable
-    (mirrors format_ev_comparison's gating, including the max-frequency-fold
-    case). Otherwise returns
-    {ev_loss, hero_ev, best_ev, best_code, pot_bb, pot_frac, negligible,
-    taken_freq, taken_in_mix}.
-    """
-    if not spot_solution or "action_solutions" not in spot_solution:
+    """Compare the played action with supported actions, excluding dominant folds."""
+    evs = action_values(spot_solution, hero_hand, hero_pos, "evs",
+                        preflop=is_preflop, combo_idx=combo_idx)
+    if not evs or evs.get(taken_code) is None:
         return None
 
-    if is_preflop:
-        from src.hands.hh_deviation_check import _get_action_evs_preflop
-        action_evs = _get_action_evs_preflop(spot_solution, hero_hand, hero_pos)
+    freqs = _get_action_strategy_frequencies(
+        spot_solution, hero_hand, hero_pos, is_preflop, combo_idx,
+    ) or {}
+    taken_freq = freqs.get(taken_code)
+    if (taken_code == "F" and taken_freq is not None and taken_freq >= .05
+            and taken_freq >= max(freqs.values()) - .005):
+        return None
+
+    try:
+        pot = None if is_preflop else float((spot_solution.get("game") or {}).get("pot"))
+    except (TypeError, ValueError):
+        pot = None
+
+    in_mix = taken_freq is not None and taken_freq >= IN_MIX_FREQ_FLOOR
+    if in_mix:
+        best_code = _mixed_reference(taken_code, freqs, evs, pot)
+    elif freqs:
+        best_code, _ = _best_in_mix(freqs, evs)
     else:
-        from src.hands.hh_deviation_check import _get_action_evs_postflop
-        if combo_idx is not None and not _combo_idx_in_player_range(
-            spot_solution, hero_pos, combo_idx
-        ):
-            return None
-        action_evs = _get_action_evs_postflop(
-            spot_solution, hero_hand, hero_pos, combo_idx=combo_idx)
-
-    if not action_evs:
+        best_code = max(evs, key=evs.get)
+    if best_code is None or evs[best_code] is None:
         return None
-
-    # A high-frequency fold is not a loss even when its EV looks lower — the
-    # solver mixes folds that are ~indifferent. Mirror format_ev_comparison.
-    strategy_freqs = _get_action_strategy_frequencies(
-        spot_solution, hero_hand, hero_pos, is_preflop, combo_idx
-    )
-    taken_freq = strategy_freqs.get(taken_code) if strategy_freqs else None
-    max_freq = max(strategy_freqs.values()) if strategy_freqs else None
-    from src.hands.hh_deviation_check import IN_MIX_FREQ_FLOOR
-    if (
-        taken_code == "F"
-        and taken_freq is not None
-        and max_freq is not None
-        and taken_freq >= 0.05
-        and taken_freq >= max_freq - 0.005
-    ):
-        return None
-
-    hero_ev = action_evs.get(taken_code)
-    if hero_ev is None:
-        return None
-
-    if taken_freq is not None and taken_freq >= IN_MIX_FREQ_FLOOR:
-        best_code, best_ev = taken_code, hero_ev
-        if not is_preflop and strategy_freqs:
-            # Rare mixed sizes can still have a real EV cost. Use the lower EV
-            # of the two most frequent actions as a conservative floor, only
-            # when those two agree closely enough to be comparable. This also
-            # keeps 0%-frequency all-ins with incompatible terminal EVs out of
-            # the reference (H3964: 16.22bb all-in vs 3.32bb check).
-            common = sorted(
-                (code for code, freq in strategy_freqs.items()
-                 if freq >= IN_MIX_FREQ_FLOOR and code in action_evs),
-                key=lambda code: strategy_freqs[code], reverse=True,
-            )[:2]
-            if len(common) == 2 and taken_code not in common:
-                raw_pot = (spot_solution.get("game") or {}).get("pot")
-                try:
-                    reference_pot = float(raw_pot)
-                except (TypeError, ValueError):
-                    reference_pot = 0.0
-                first_ev, second_ev = (action_evs[code] for code in common)
-                if (reference_pot > 0 and
-                        abs(first_ev - second_ev) <= 0.05 * reference_pot):
-                    floor_code = min(common, key=lambda code: action_evs[code])
-                    if action_evs[floor_code] > hero_ev:
-                        best_code, best_ev = floor_code, action_evs[floor_code]
-    elif strategy_freqs:
-        from src.hands.hh_deviation_check import _best_in_mix
-        best_code, best_ev = _best_in_mix(strategy_freqs, action_evs)
-    else:
-        best_code = max(action_evs, key=action_evs.get)
-        best_ev = action_evs[best_code]
-    if best_code is None or best_ev is None:
-        return None
-    ev_loss = best_ev - hero_ev
-    if ev_loss < 0:
-        ev_loss = 0.0
-
-    pot_bb = None
-    if not is_preflop:
-        raw_pot = (spot_solution.get("game") or {}).get("pot")
-        try:
-            pot_bb = float(raw_pot) if raw_pot is not None else None
-        except (TypeError, ValueError):
-            pot_bb = None
-
-    impact = classify_ev_impact(ev_loss, is_preflop, pot_bb)
+    loss = max(0., evs[best_code] - evs[taken_code])
     return {
-        "ev_loss": ev_loss,
-        "hero_ev": hero_ev,
-        "best_ev": best_ev,
+        "ev_loss": loss,
+        "hero_ev": evs[taken_code],
+        "best_ev": evs[best_code],
         "best_code": best_code,
         "taken_freq": taken_freq,
-        "taken_in_mix": bool(
-            taken_freq is not None and taken_freq >= IN_MIX_FREQ_FLOOR
-        ),
-        "pot_bb": pot_bb,
-        "pot_frac": impact["pot_frac"],
-        "negligible": impact["negligible"],
+        "taken_in_mix": in_mix,
+        "pot_bb": pot,
+        **classify_ev_impact(loss, is_preflop, pot),
     }
 
 

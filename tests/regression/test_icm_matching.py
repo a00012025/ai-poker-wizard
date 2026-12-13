@@ -41,7 +41,7 @@ def test_unknown_hero_and_unvalidated_formats_keep_cover_priority(monkeypatch):
 
 def test_cv_counts_all_in_separately_and_weights_card_combinations():
     from scripts.icm_match_cv import errors, strategy
-    from src.hands.hh_deviation_check import HAND_TO_169
+    from src.solver.strategy import HAND_TO_169
 
     def node(jam):
         a = [0.] * 169

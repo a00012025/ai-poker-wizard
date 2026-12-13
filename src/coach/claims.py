@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from itertools import combinations
 import re
 
-from src.solver import gto_formatter as gf
+from src.solver import strategy as solver_strategy
 
 
 @dataclass
@@ -74,7 +74,7 @@ def canonical_forms(token: str) -> set[str]:
     combo = COMBO_PATTERN.fullmatch(t)
     if combo:
         a, b = (card.capitalize() for card in combo.groups())
-        return {a + b, b + a, gf._combo_to_hand_name(a, b)}
+        return {a + b, b + a, solver_strategy._combo_to_hand_name(a, b)}
     hand = CLASS_PATTERN.fullmatch(t)
     if not hand:
         return {t} if t else set()

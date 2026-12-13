@@ -29,20 +29,6 @@ def test_vs_raise_call_leaf_keeps_opener_category():
     assert ep["parent"] == mp["parent"] == "BB_vsRaiseCall"
 
 
-def test_restricted_drill_only_keeps_sources_from_its_stack_band():
-    from src.training.queue_sources import source_entries_for_depth_scope
-
-    entries = [
-        {"hand_id": "short-1", "eff_stack": "short", "ev_loss_bb": 2.0},
-        {"hand_id": "medium-1", "eff_stack": "medium", "ev_loss_bb": 4.0},
-        {"hand_id": "short-2", "eff_stack": "short", "ev_loss_bb": 1.5},
-    ]
-
-    scoped = source_entries_for_depth_scope(entries, "short")
-    assert [entry["hand_id"] for entry in scoped] == ["short-1", "short-2"]
-    assert source_entries_for_depth_scope(entries, "all") == entries
-
-
 @pytest.mark.integration
 @pytest.mark.parametrize("error", ["spot_leaf", "depth_scope"])
 def test_enqueue_rejects_unrelated_evidence(error):
@@ -120,31 +106,14 @@ def test_queue_audit_retires_underqualified_split_and_preserves_history(monkeypa
     tx.rollback.assert_awaited_once()
 
 
-def test_queue_audit_migrates_legacy_numeric_depths_without_losing_sources():
-
-    leaf = 'EP_RFI'
-    for old_scope, depth, new_scope in [('medium', 25.125, 'short'),
-                                         ('medium', 60.125, 'large')]:
-        entry = {'hand_id': str(depth), 'ev_loss_bb': 1.0}
-        decision = {'spot_leaf': leaf, 'spot_category': 'RFI',
-                    'eff_stack': old_scope, 'solver_depth_bb': depth}
-        groups, rejected = partition_queue_sources(
-            {'depth_scope': old_scope}, [(entry, decision)])
-        assert list(groups) == [(leaf, new_scope)]
-        assert groups[(leaf, new_scope)] == [(entry, decision)]
-        assert rejected == []
-
-
-def test_queue_audit_accepts_new_scope_and_rejects_actual_unrelated_scope():
-
-    leaf = 'EP_RFI'
-    migrated = ({'hand_id': '25'}, {'spot_leaf': leaf, 'spot_category': 'RFI',
-                'eff_stack': 'medium', 'solver_depth_bb': 25.125})
-    unrelated = ({'hand_id': '100'}, {'spot_leaf': leaf, 'spot_category': 'RFI',
-                 'eff_stack': 'large', 'solver_depth_bb': 100.125})
-    groups, rejected = partition_queue_sources({'depth_scope': 'short'},
-                                               [migrated, unrelated])
-    assert groups == {(leaf, 'short'): [migrated]}
+@pytest.mark.parametrize("declared,depth,expected", [
+    ("medium", 25.125, "short"), ("medium", 60.125, "large"), ("short", 25.125, "short"),
+])
+def test_queue_audit_accepts_current_or_legacy_depth_only(declared, depth, expected):
+    source = (_source("EP"), dict(_decision("EP", "medium"), solver_depth_bb=depth))
+    unrelated = (_source("MP"), dict(_decision("MP", "large"), solver_depth_bb=100.125))
+    groups, rejected = partition_queue_sources({"depth_scope": declared}, [source, unrelated])
+    assert groups == {(source[1]["spot_leaf"], expected): [source]}
     assert rejected == [unrelated[0]]
 
 

@@ -5,17 +5,18 @@ import math
 import re
 
 from src.solver import gto_formatter as gf
+from src.solver import strategy as solver_strategy
 from src.coach.causal_rules import explanation_priorities
-from src.coach import ranges
-from src.coach import responses
+from src.coach import explanations, ranges, responses
+from src.solver.strategy import HAND_TO_169
 
 
 def _raw_hero_hand(context: dict) -> str | None:
     raw = (context.get("hand") or {}).get("hero_hand")
-    if raw and gf.combo_index_for_hand(raw) is not None:
+    if raw and solver_strategy.combo_index_for_hand(raw) is not None:
         return raw
     hand = context.get("hero_hand")
-    if hand and gf.combo_index_for_hand(hand) is not None:
+    if hand and solver_strategy.combo_index_for_hand(hand) is not None:
         return hand
     return None
 
@@ -24,15 +25,9 @@ def hero_hand_or_preflop_class(context: dict) -> str | None:
     raw = _raw_hero_hand(context)
     if raw:
         return raw
-    hand = gf.normalize_hand_name(
+    hand = solver_strategy.normalize_hand_name(
         (context.get("hand") or {}).get("hero_hand") or context.get("hero_hand") or ""
     )
-    if not hand:
-        return None
-    try:
-        from src.hands.hh_deviation_check import HAND_TO_169
-    except Exception:
-        return None
     return hand if hand in HAND_TO_169 else None
 
 
@@ -54,9 +49,7 @@ def preflop_decision(context: dict, spot: dict, solution: dict,
     player_range = hero_pi.get("range") or []
     if len(player_range) != 169:
         return None
-    from src.hands.hh_deviation_check import HAND_TO_169
-
-    combo_idx = HAND_TO_169.get(gf.normalize_hand_name(hero_hand))
+    combo_idx = HAND_TO_169.get(solver_strategy.normalize_hand_name(hero_hand))
     if combo_idx is None:
         return None
     if ranges.as_float(player_range[combo_idx]) <= 0:
@@ -282,13 +275,50 @@ def _off_tree_decision(spot, solution, hero, villain, hero_hand):
     }
 
 
+def _hero_role(solution, hero_pi, combo_idx, hero_hand, board):
+    made_category = ranges.normalize_category(ranges.combo_category(solution, hero_pi, combo_idx, "hand_categories"))
+    draw_category = ranges.combo_category(solution, hero_pi, combo_idx, "draw_categories")
+    hand_truth = ranges.deterministic_hand_truth(hero_hand, board)
+    if hand_truth:
+        truth_made = hand_truth.get("made_hand")
+        if truth_made == "high_card":
+            truth_made = "no_made_hand"
+        # GTOW's range-relative pair buckets are more precise than the generic
+        # evaluator (for example 88 on J93 is third_pair, not merely low_pair).
+        # Use poker-rules made-hand truth only when the solved node lacks one.
+        if not made_category and truth_made in ranges.MADE_ZH:
+            made_category = truth_made
+        truth_draws = hand_truth.get("draws") or []
+        for candidate in ("nut_flush_draw", "flush_draw", "combo_draw", "oesd", "gutshot"):
+            if candidate in truth_draws:
+                draw_category = candidate
+                break
+    live_draws = explanations.verified_live_draws(hand_truth)
+    draw_summary = "＋".join(
+        ranges.DRAW_ZH.get(draw, draw) for draw in live_draws
+    ) or ranges.DRAW_ZH.get(draw_category, draw_category or "聽牌狀態未知")
+    percentiles = hero_pi.get("eq_percentile") or []
+    percentile = ranges.as_float(percentiles[combo_idx], -1.0) if combo_idx < len(percentiles) else -1.0
+    band = ranges.range_band(percentile if percentile >= 0 else None)
+
+    return {
+        "range_band": band,
+        "made_hand": made_category,
+        "made_hand_label": ranges.MADE_ZH.get(made_category, made_category or "未知牌型"),
+        "draw_label": ranges.DRAW_ZH.get(draw_category, draw_category or "聽牌狀態未知"),
+        "live_draws": live_draws,
+        "draw_summary": draw_summary,
+        "combo_equity": ranges.combo_equity(hero_pi, combo_idx),
+    }
+
+
 def postflop_decision(
     context: dict, spot: dict, solution: dict, hero_hand: str, *, include_off_tree=False,
 ) -> dict | None:
     street = spot.get("street") or ""
     if street not in {"flop", "turn", "river"}:
         return None
-    combo_idx = gf.combo_index_for_hand(hero_hand)
+    combo_idx = solver_strategy.combo_index_for_hand(hero_hand)
     if combo_idx is None:
         return None
     hero = spot.get("solver_hero_pos") or context.get("hero_position")
@@ -315,71 +345,31 @@ def postflop_decision(
         actions, actual_code, spot, solution,
     )
     board = (solution.get("game") or {}).get("board") or ""
-    made_category = ranges.normalize_category(ranges.combo_category(solution, hero_pi, combo_idx, "hand_categories"))
-    draw_category = ranges.combo_category(solution, hero_pi, combo_idx, "draw_categories")
-    hand_truth = ranges.deterministic_hand_truth(hero_hand, board)
-    if hand_truth:
-        truth_made = hand_truth.get("made_hand")
-        if truth_made == "high_card":
-            truth_made = "no_made_hand"
-        # GTOW's range-relative pair buckets are more precise than the generic
-        # evaluator (for example 88 on J93 is third_pair, not merely low_pair).
-        # Use poker-rules made-hand truth only when the solved node lacks one.
-        if not made_category and truth_made in ranges.MADE_ZH:
-            made_category = truth_made
-        truth_draws = hand_truth.get("draws") or []
-        for candidate in ("nut_flush_draw", "flush_draw", "combo_draw", "oesd", "gutshot"):
-            if candidate in truth_draws:
-                draw_category = candidate
-                break
-    live_draws = ranges.verified_live_draws(hand_truth)
-    draw_summary = "＋".join(
-        ranges.DRAW_ZH.get(draw, draw) for draw in live_draws
-    ) or ranges.DRAW_ZH.get(draw_category, draw_category or "聽牌狀態未知")
-    percentiles = hero_pi.get("eq_percentile") or []
-    percentile = ranges.as_float(percentiles[combo_idx], -1.0) if combo_idx < len(percentiles) else -1.0
-    band = ranges.range_band(percentile if percentile >= 0 else None)
-
+    role = _hero_role(solution, hero_pi, combo_idx, hero_hand, board)
+    made_category = role["made_hand"]
+    combo_equity = role["combo_equity"]
     range_plan = ranges.range_plan(solution)
     action_contract = ranges.action_contract(actions, range_plan)
     node_context = ranges.node_context(solution, hero, villain)
-    combo_equity = ranges.combo_equity(hero_pi, combo_idx)
-    evidence = ranges.range_evidence(hero, villain, hero_pi, villain_pi)
-    range_structure = ranges.range_structure(hero, villain, hero_pi, villain_pi)
-    size_structure = ranges.size_structure(solution, hero_pi)
-    aggressive_code = next(
-        (
-            action.get("code") for action in (actual, preferred)
-            if action and (action.get("code") or "").startswith("R")
-        ),
-        None,
-    )
-    blocker = ranges.blocker_story(
-        solution, hero_pi, combo_idx, hero_hand, made_category, aggressive_code, street,
-    )
-    suit_split = ranges.same_class_suit_story(solution, hero_pi, hero_hand, villain)
-    opponent_card_effects = ranges.opponent_card_action_effects(
-        solution, preferred.get("code"),
-    )
-    range_equity = ranges.range_equity_story(
+    range_equity = explanations.range_equity_story(
         hero, villain, hero_pi, villain_pi, range_plan, action_contract, actual, preferred,
     )
-    defense_price = ranges.defense_price_story(
+    defense_price = explanations.defense_price_story(
         node_context, combo_equity, actual, preferred, action_contract,
     )
-    showdown_value = ranges.showdown_value_story(
+    showdown_value = explanations.showdown_value_story(
         solution, villain, villain_pi, made_category, defense_price,
     )
-    draw_aggression = ranges.draw_aggression_story(
-        made_category, live_draws, combo_equity, preferred, action_contract,
+    draw_aggression = explanations.draw_aggression_story(
+        made_category, role["live_draws"], combo_equity, preferred, action_contract,
     )
-    equity_denial = ranges.equity_denial_story(
+    equity_denial = explanations.equity_denial_story(
         villain_pi, node_context, made_category, preferred,
     )
-    size_choice = ranges.size_choice_story(
+    size_choice = explanations.size_choice_story(
         solution, hero_pi, hero_hand, made_category, actual, preferred,
     )
-    mix_strategy = ranges.mix_strategy_story(actions, actual, preferred, ev_loss)
+    mix_strategy = explanations.mix_strategy_story(actions, actual, preferred, ev_loss)
     aggressive_branch = responses.aggressive_branch_action(actions, actual, preferred)
     action_range_profile = responses.action_range_profile(
         solution, hero_pi, (aggressive_branch or {}).get("code"),
@@ -394,15 +384,7 @@ def postflop_decision(
         "hero": hero,
         "villain": villain,
         "hero_hand": hero_hand,
-        "hero_role": {
-            "range_band": band,
-            "made_hand": made_category,
-            "made_hand_label": ranges.MADE_ZH.get(made_category, made_category or "未知牌型"),
-            "draw_label": ranges.DRAW_ZH.get(draw_category, draw_category or "聽牌狀態未知"),
-            "live_draws": live_draws,
-            "draw_summary": draw_summary,
-            "combo_equity": combo_equity,
-        },
+        "hero_role": role,
         "actual_action": actual,
         "preferred_action": preferred,
         "best_action_by_ev": best,
@@ -413,13 +395,12 @@ def postflop_decision(
         "action_contract": action_contract,
         "node_context": node_context,
         "range_equity": range_equity,
-        "range_structure": range_structure,
         "defense_price": defense_price,
         "showdown_value": showdown_value,
         "draw_aggression": draw_aggression,
         "equity_denial": equity_denial,
-        "range_evidence": evidence,
-        "size_structure": size_structure,
+        "range_evidence": ranges.range_evidence(hero, villain, hero_pi, villain_pi),
+        "size_structure": ranges.size_structure(solution, hero_pi),
         "size_choice": size_choice,
         "mix_strategy": mix_strategy,
         "aggressive_branch": aggressive_branch,
@@ -429,9 +410,8 @@ def postflop_decision(
         "opponent_response_profile": None,
         "aggression_job": None,
         "check_story": None,
-        "blocker": blocker,
-        "suit_split": suit_split,
-        "opponent_card_effects": opponent_card_effects,
+        "blocker": explanations.blocker_story(solution, combo_idx, made_category, street, actual, preferred),
+        "suit_split": explanations.same_class_suit_story(solution, hero_pi, hero_hand, villain),
         "confidence": "medium" if reach_weight < 0.005 else "high",
         "scope": (
             "這個 combo 因前街低頻線只少量到達此節點"
@@ -439,7 +419,7 @@ def postflop_decision(
             else "range 事實來自同一個已評分 solver node"
         ),
     }
-    decision["decision_type"] = ranges.decision_type(
+    decision["decision_type"] = explanations.decision_type(
         preferred, made_category, range_plan, equity_denial,
     )
     return decision
@@ -469,7 +449,21 @@ def build_decision_evidence(context: dict, spot: dict,
     hero_hand = _raw_hero_hand(context)
     if not hero_hand or not solution:
         return None
-    return postflop_decision(context, spot, solution, hero_hand)
+    decision = postflop_decision(context, spot, solution, hero_hand)
+    if not decision:
+        return None
+    # Only follow-up cards render top-end ownership and conditional card effects.
+    hero, villain = decision["hero"], decision["villain"]
+    players = ranges.players(solution)
+    decision["range_structure"] = ranges.range_structure(hero, villain, players[hero], players[villain])
+    decision["opponent_card_effects"] = explanations.opponent_card_action_effects(
+        solution, decision["preferred_action"].get("code"),
+    )
+    if blocker := decision["blocker"]:
+        blocker["same_class_suit_sensitivity"] = explanations.same_class_sensitivity(
+            solution, players[hero], hero_hand,
+        )
+    return decision
 
 
 def render_decision_evidence(decision: dict | None) -> list[str]:

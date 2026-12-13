@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from src.coach import initial
+
 from src.coach import teaching as ct
 from src.coach import context as coach_context
 from tests.regression.harness import FIXTURES_DIR
@@ -23,33 +25,23 @@ def test_session_initial_coaching_accepts_grounded_repair(offline_session):
     context["multiway_note"] = "多人底池簡化為單挑"
     assert "River" in coach_context.initial_teaching_block(context)
     assert context.get("_teaching_digest")
-    offline_session.histories = {2: ["base-history"]}
-    observed_histories = []
-    observed_prompts = []
+    offline_session._append_accepted_history(2, "old", "base-history")
     followup = "FOLLOWUP: River 為什麼能下注？"
     repair = "River 的 bet 58% pot 正確。blocker 對這個 bluff 不利。"
-    drafts = iter([f"QdJs blocks JT nuts。\n{followup}", repair])
-
-    async def fake_chat(prompt, system, usage_acc=None):
-        observed_prompts.append(prompt)
-        observed_histories.append(list(offline_session.histories[2]))
-        offline_session.histories[2].append(f"internal-draft-{len(observed_histories)}")
-        return next(drafts)
-
-    offline_session._call_openai_narrator = fake_chat
+    offline_session._openai_response = AsyncMock(side_effect=[
+        SimpleNamespace(output_text=f"QdJs blocks JT nuts。\n{followup}"),
+        SimpleNamespace(output_text=repair),
+    ])
     original_question = "面對對手全下，我應該跟注還是棄牌？對方範圍有哪些牌？"
-    answer = asyncio.run(offline_session._verified_initial_coaching(
-        2, "prompt", context, original_question, disable_tools=True,
+    answer = asyncio.run(initial.narrate(offline_session,
+        2, "prompt", context, original_question,
     ))
     assert answer.count(context["multiway_note"]) == 1
     assert answer.endswith(f"{repair}\n\n{followup}")
-    assert observed_histories == [["base-history"], ["base-history"]], (
-        "repair must not see the rejected draft in conversation history"
+    assert offline_session._history_for_evidence(2) == (
+        f"user: old\nmodel: base-history\nuser: {original_question}\nmodel: {answer}"
     )
-    history = offline_session.histories[2]
-    assert len(history) == 3
-    assert history[-1].parts[0].text == answer
-    assert original_question in observed_prompts[1]
+    assert original_question in offline_session._openai_response.await_args.kwargs["input"]
 
 
 @pytest.mark.integration
@@ -63,7 +55,7 @@ def test_session_grounded_initial_narrator_uses_openai(offline_session):
     create = AsyncMock(return_value=response)
     offline_session._openai_coach_client = SimpleNamespace(responses=SimpleNamespace(create=create))
     usage = {}
-    answer = asyncio.run(offline_session._verified_initial_coaching(
+    answer = asyncio.run(initial.narrate(offline_session,
         7, "card", {"no_hero_hand": True}, "question", usage_acc=usage,
     ))
     request = create.await_args.kwargs
@@ -77,12 +69,12 @@ def test_session_grounded_initial_narrator_uses_openai(offline_session):
 @pytest.mark.integration
 def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm(offline_session):
     """An OpenAI outage degrades honestly instead of unaudited prose."""
-    offline_session._call_openai_narrator = AsyncMock(side_effect=RuntimeError("provider failure"))
-    answer = asyncio.run(offline_session._verified_initial_coaching(
-        7, "card", {"_teaching_digest": {"decisions": [{}]}}, "question", disable_tools=True,
+    offline_session._openai_response = AsyncMock(side_effect=RuntimeError("provider failure"))
+    answer = asyncio.run(initial.narrate(offline_session,
+        7, "card", {"_teaching_digest": {"decisions": [{}]}}, "question",
     ))
     assert "solver 事實卡" in answer
-    offline_session._call_openai_narrator.assert_awaited_once()
+    offline_session._openai_response.assert_awaited_once()
 
 
 @pytest.mark.integration
@@ -127,7 +119,7 @@ def test_initial_coach_reads_every_node_and_can_query_another_combo(offline_sess
 
     offline_session.hand_contexts = {1: {"solution_size": "multi"}}  # Use the hand being narrated even if the chat has advanced.
     offline_session._openai_response = respond
-    asyncio.run(offline_session._verified_initial_coaching(1, "分析", context, "復盤", user_id=42))
+    asyncio.run(initial.narrate(offline_session, 1, "分析", context, "復盤", user_id=42))
     assert len(requests) >= 2
     assert "query_hand_decision" in {tool["name"] for tool in requests[0]["tools"]}
     prompt = requests[0]["input"]

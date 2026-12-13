@@ -5,7 +5,7 @@ from functools import partial
 
 from src.solver import queries
 from . import context as coach_context, data_tools, mcp
-from .followups import extract_followups
+from src.hands.card_display import cards_to_emoji
 from .runtime import ChatWorkflow, WorkflowDeps
 
 
@@ -53,19 +53,76 @@ async def _execute_coach_tool(
         session._setup_user_token(user_id, refresh_token)
         try:
             if name == "query_coach_facts":
-                return session._execute_query_coach_facts(chat_id, user_text, args)
+                return query_coach_facts(session, chat_id, user_text, args)
             if name == "query_next_actions":
                 return queries.query_next_actions(session.hand_contexts.get(chat_id), args)
             if name == "query_gto":
                 return queries.query_gto(
                     session.hand_contexts.get(chat_id), args,
-                    queue_chart=lambda sol, pos: session._queue_query_range_chart(chat_id, sol, pos),
+                    queue_chart=partial(queue_range_chart, session, chat_id),
                 )
             return f"未知工具：{name}"
         finally:
             session._clear_user_token()
 
     return await asyncio.to_thread(_run_solver_tool)
+
+
+def query_coach_facts(
+    session, chat_id: int, user_text: str, args: dict
+) -> str:
+    ctx = session.hand_contexts.get(chat_id)
+    if not ctx:
+        return "此對話沒有已分析手牌，無法定位 solver node。"
+    from src.coach import facts as coach_facts
+
+    facts = coach_facts.fetch_followup_facts(
+        coach_facts.Ctx(
+            question=user_text,
+            hand_context=ctx,
+            decision_index=args.get("decision_index"),
+        ),
+        str(args.get("intent") or ""),
+        street=args.get("street"),
+    )
+    if not facts:
+        return "這個問題在目前 action line 找不到可驗證的 solver 事實。"
+    if facts.chart:
+        queue_range_chart(session, chat_id, *facts.chart, raw_board=True)
+    node_street = facts.node_street
+    if node_street:
+        ctx["_followup_node_street"] = node_street
+    return facts.render()
+
+
+def queue_range_chart(
+    session, chat_id: int, solution: dict, position: str, *, raw_board=False
+) -> None:
+    """Queue the query_gto range grid for cached and freshly fetched nodes."""
+    try:
+        from src.solver.range_image import generate_range_grid
+
+        game = solution.get("game", {})
+        st = game.get("current_street", {}).get("type", "").capitalize()
+        board = game.get("board", "")
+        title = f"{position} {st}"
+        if raw_board:
+            title = title.strip()
+        if board:
+            title += f" | {board if raw_board else cards_to_emoji(board)}"
+        caption = f"📊 {title}"
+        if any(
+            existing_caption == caption
+            for _, existing_caption in session.pending_images.get(chat_id, [])
+        ):
+            return
+        img = generate_range_grid(solution, position, title=title)
+        session.pending_images.setdefault(chat_id, []).append((img, caption))
+    except Exception as exc:
+        session._logger.warning(
+            f"[chat={chat_id}] Failed to render {position} range chart: {exc}"
+        )
+
 
 def build_workflow(session):
     def clear_street(chat_id):
@@ -102,7 +159,4 @@ def build_workflow(session):
             session, "coach_narrator_max_output_tokens", 6000
         ),
         logger=getattr(session, "_logger", logging.getLogger(__name__)),
-        build_teaching_block=coach_context.initial_teaching_block,
-        generate_initial=session._verified_initial_coaching,
-        extract_followups=extract_followups,
     ))

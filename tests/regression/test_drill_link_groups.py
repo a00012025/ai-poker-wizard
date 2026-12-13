@@ -21,7 +21,8 @@ def test_leaderboard_exact_fallback_remains_one_link():
 
 
 def test_scorecard_renders_all_solution_segments():
-    from src.ledger.scorecard import compute_training_plan, render_html, preview_summary_md
+    from src.ledger.scorecard import compute_training_plan
+    from src.ledger.scorecard_render import render_html, preview_summary_md
     row = {"spot_leaf": "BTN_RFI", "spot_category": "RFI", "avg_ev": 0.1,
            "n": 100, "hero_cat": "LP", "hero_pos": "BTN"}
     urls = ["https://app.gtowizard.com/practice/trainer?depth=25.125",

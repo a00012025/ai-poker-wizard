@@ -10,57 +10,22 @@ def _hand(tournament_id, minute, players):
     }
 
 
-def test_ft_windows_start_at_first_nine_handed_hand():
-    from scripts.archive_icm_regrade import detect_ft_windows
+@pytest.mark.parametrize("players,start,reason", [
+    ([8, 9, 8, 7], 1, "nine_handed"),
+    ([8, 7, 8, 6, 5, 4, 3, 2], 2, "monotone_tail_to_heads_up"),
+    ([8, 7, 8, 6], None, None),  # Balancing without heads-up is insufficient.
+    ([8, 7, 8, 2], None, None),  # Need three distinct sizes after balancing.
+])
+def test_final_table_start(players, start, reason):
+    from src.ledger.icm_regrade import detect_ft_windows
 
-    rows = [
-        _hand("t1", 1, 8),
-        _hand("t1", 2, 9),
-        _hand("t1", 3, 8),
-        _hand("t1", 4, 7),
-    ]
-
-    assert detect_ft_windows(rows)["t1"] == {
-        "started_at": rows[1]["played_at"],
-        "reason": "nine_handed",
-    }
-
-
-def test_ft_windows_accept_double_elimination_monotone_tail_to_heads_up():
-    from scripts.archive_icm_regrade import detect_ft_windows
-
-    rows = [
-        _hand("t1", 1, 8),
-        _hand("t1", 2, 7),
-        _hand("t1", 3, 8),  # table balancing before the FT tail
-        _hand("t1", 4, 6),  # two players can bust in one hand
-        _hand("t1", 5, 5),
-        _hand("t1", 6, 4),
-        _hand("t1", 7, 3),
-        _hand("t1", 8, 2),
-    ]
-
-    assert detect_ft_windows(rows)["t1"] == {
-        "started_at": rows[2]["played_at"],
-        "reason": "monotone_tail_to_heads_up",
-    }
-
-
-def test_ft_windows_do_not_call_table_balancing_a_final_table():
-    from scripts.archive_icm_regrade import detect_ft_windows
-
-    rows = [
-        _hand("t1", 1, 8),
-        _hand("t1", 2, 7),
-        _hand("t1", 3, 8),
-        _hand("t1", 4, 6),
-    ]
-
-    assert detect_ft_windows(rows) == {}
+    rows = [_hand("t1", i, count) for i, count in enumerate(players)]
+    expected = {} if start is None else {"t1": {"started_at": rows[start]["played_at"], "reason": reason}}
+    assert detect_ft_windows(rows) == expected
 
 
 def test_stack_match_rejects_large_gap_and_rank_inversion():
-    from scripts.archive_icm_regrade import stack_match_quality
+    from src.ledger.icm_regrade import stack_match_quality
 
     assert stack_match_quality([32, 8, 19], [30, 10, 20], 5) == {
         "acceptable": True,
@@ -93,8 +58,8 @@ def test_summary_is_loud_about_unmatched_stacks_and_postflop_chipev():
 
 
 def test_regrade_preflop_uses_icm_node_action_evs():
-    from scripts.archive_icm_regrade import regrade_preflop
-    from src.hands.hh_deviation_check import HAND_TO_169
+    from src.ledger.icm_regrade import regrade_preflop
+    from src.solver.strategy import HAND_TO_169
 
     idx = HAND_TO_169["42o"]
     ranges = [1.0] * 169
@@ -167,7 +132,7 @@ def test_icm_stack_matcher_prioritizes_cover_relationships():
 
 
 def test_fetched_detail_cache_permission_error_does_not_block_regrade(tmp_path):
-    from scripts.archive_icm_regrade import cache_fetched_detail
+    from src.ledger.icm_regrade import cache_fetched_detail
 
     def denied(*_args, **_kwargs):
         raise PermissionError("container-owned archive directory")
@@ -179,7 +144,7 @@ def test_fetched_detail_cache_permission_error_does_not_block_regrade(tmp_path):
 @pytest.mark.integration
 def test_missing_ft_details_use_shared_concurrent_fetcher():
     import asyncio
-    from scripts.archive_icm_regrade import fetch_missing_details
+    from src.ledger.icm_regrade import fetch_missing_details
 
     calls = []
 
@@ -192,3 +157,18 @@ def test_missing_ft_details_use_shared_concurrent_fetcher():
 
     assert calls == [["h1", "h2"]]
     assert sorted(result) == ["h1", "h2"]
+
+
+@pytest.mark.integration
+def test_scan_only_counts_pending_decisions_without_writes():
+    import asyncio
+    from unittest.mock import AsyncMock
+    from src.ledger.icm_regrade import run
+
+    conn = AsyncMock()
+    conn.fetch.side_effect = [
+        [dict(_hand("t1", 1, 9), gtow_hand_id="h1")],
+        [dict(gtow_hand_id="h1", street="flop", decision_idx=0, approx_flags=[])],
+    ]
+    assert asyncio.run(run(conn, scan_only=True))["postflop_chipev"] == 1
+    conn.execute.assert_not_awaited()

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import asyncio
 import json
 
 import telegram
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from .accounts import run_with_user_token
 from .delivery import _split_message
 
 from .queue_drills import _load_drill_card
@@ -189,12 +189,9 @@ async def _queue_send_live_raw(
 ):
     """Replace the source menu with live shorthand + Study/back buttons."""
     query = update.callback_query
-    row = await bot.db.pool.fetchrow(
-        "SELECT raw_text, parsed_json FROM ledger_hands "
-        "WHERE gtow_hand_id=$1 AND source='live'",
-        hand_id,
-    )
-    raw_text = row["raw_text"] if row else None
+    from src.live.flow import load_live_hand
+
+    raw_text, parsed = await load_live_hand(bot.db.pool, hand_id)
     if not raw_text:
         await query.answer("找不到這手的原始記錄。")
         return
@@ -202,9 +199,6 @@ async def _queue_send_live_raw(
     await query.answer("正在準備 Study 連結…")
     study_url = None
     try:
-        parsed = row["parsed_json"]
-        if isinstance(parsed, str):
-            parsed = json.loads(parsed)
         decisions = await bot.db.pool.fetch(
             "SELECT street, decision_idx, excluded, approx_flags "
             "FROM ledger_decisions "
@@ -214,19 +208,12 @@ async def _queue_send_live_raw(
         )
         refresh_token = await bot._get_user_refresh_token(update.effective_user.id)
         if parsed and decisions and refresh_token:
+            from src.gtow.solution_url import build_last_hero_hand_url
 
-            def build_study_url():
-                bot._setup_user_token(update.effective_user.id, refresh_token)
-                try:
-                    from src.gtow.solution_url import build_last_hero_hand_url
-
-                    return build_last_hero_hand_url(
-                        parsed, [dict(d) for d in decisions]
-                    )
-                finally:
-                    bot._clear_user_token()
-
-            study_url = await asyncio.to_thread(build_study_url)
+            study_url = await run_with_user_token(
+                bot, update.effective_user.id, refresh_token, build_last_hero_hand_url,
+                parsed, [dict(d) for d in decisions],
+            )
     except Exception:
         bot.log.debug(
             "Live raw Study URL build failed for %s", hand_id, exc_info=True
@@ -262,7 +249,7 @@ async def plan_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not row:
         await update.message.reply_text("還沒有訓練計畫 — 週日 21:00 會自動產生。")
         return
-    from src.ledger.scorecard import weekly_tg_payload
+    from src.ledger.scorecard_render import weekly_tg_payload
 
     data = (
         json.loads(row["data_json"])

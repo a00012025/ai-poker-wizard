@@ -9,7 +9,7 @@ from html import escape
 
 from src.ledger.action_bias import LOSSY_MIN_BB
 from src.live.shorthand import _fmt_bb
-from src.solver.gto_formatter import normalize_hand_name
+from src.solver.strategy import normalize_hand_name
 
 log = logging.getLogger(__name__)
 
@@ -39,8 +39,8 @@ def _replace_display_bb(label: str | None, requested) -> str | None:
                   flags=re.IGNORECASE)
 
 
-def _parsed_hand(entry: dict) -> dict:
-    parsed = (entry.get("hand_row") or {}).get("parsed_json")
+def decode_parsed_hand(parsed) -> dict:
+    """Read the stored hand from JSON text or a native JSONB value."""
     if isinstance(parsed, str):
         try:
             parsed = json.loads(parsed)
@@ -49,9 +49,8 @@ def _parsed_hand(entry: dict) -> dict:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _persisted_actual_sizes(hand_entry: dict) -> dict[tuple[str, int], float]:
+def _persisted_actual_sizes(hand: dict) -> dict[tuple[str, int], float]:
     """Old reports persisted solver bucket labels. Recover the played sizes."""
-    hand = _parsed_hand(hand_entry)
     if not hand:
         return {}
     try:
@@ -170,18 +169,19 @@ def _zero_frequency_low_loss(d: dict) -> bool:
     )
 
 
-def _hand_desc_line(h: dict) -> str:
+def _hand_desc_line(h: dict, parsed: dict | None = None) -> str:
     if not h.get("ok"):
         title, _help = _failure_help(h)
         return f"<b>Hand {h['idx']}</b> · ❗ 無法評分：{escape(title)}"
     row = h.get("hand_row") or {}
+    if parsed is None:
+        parsed = decode_parsed_hand(row.get("parsed_json"))
     hand = normalize_hand_name(row.get("hero_hand") or "")
     pos = row.get("position") or ""
     depth = row.get("preflop_depth_bb")
     depth_s = f"{depth:g}bb" if depth else ""
     pot = _pot_type_zh(row.get("pot_type"))
     sev = _hand_severity(h)
-    parsed = _parsed_hand(h)
     if parsed.get("_single_stack_note"):
         sev = "近似" if not any(d.get("ungraded_reason") for d in h["decisions"]) else "❓"
     # For a preflop-only hand, name the pot at Hero's last decision.  Hero's
@@ -219,6 +219,110 @@ def _page(hands: list, page: int, per_page: int) -> tuple[int, int, list]:
     return page, pages, hands[page * per_page:(page + 1) * per_page]
 
 
+def _played_action(decision: dict) -> str | None:
+    code = decision.get("taken")
+    return decision.get("taken_label") or {"F": "Fold", "C": "Call", "X": "Check"}.get(code, code)
+
+
+def _ungraded_line(first: dict) -> str:
+    reason = first.get("ungraded_reason")
+    if reason in {"no_ev", "off_tree_action"}:
+        taken_freq = float(first.get("taken_freq") or 0)
+        best = first.get("best_label") or first.get("best") or "?"
+        best_freq = first.get("gto_freq") or 0.0
+        taken = first.get("taken_label") or first.get("taken") or "?"
+        marker = "❌" if reason == "off_tree_action" else "❓"
+        detail = ("此動作不在這手牌的 solver 策略中；EV loss 無法可靠計算"
+                  if reason == "off_tree_action"
+                  else "solver 未提供 action EV，未計分")
+        return (
+            f"　{marker} {first['street']} {escape(str(taken))}"
+            f"（GTO {taken_freq*100:.0f}%）→ 建議 {escape(str(best))}"
+            f"（{best_freq*100:.0f}%）；{detail}")
+    detail = {
+        "no_solution": "solver 沒有此行動線的可用節點",
+        "invalid_preflop_line": "翻前 Call 不在 solver 可用路線；已停止翻後評分",
+        "not_graded": "此節點沒有可用評分",
+        "parse_uncertain": "解析資訊不足，未納入評分",
+        "multiway_unresolved": "多人池翻後無法可靠簡化",
+        "multiway_structure_recast": (
+            "多人池簡化會改變 pot class 或 Hero／對手角色"),
+    }.get(reason, f"solver 未回傳可用結果（{reason}）")
+    return f"　❓ {first['street']} 起未評分：{detail}"
+
+
+def _report_lines(h: dict) -> list[str]:
+    lines = []
+    parsed = decode_parsed_hand((h.get("hand_row") or {}).get("parsed_json"))
+    lines.append(_hand_desc_line(h, parsed))
+    if not h.get("ok"):
+        _title, help_text = _failure_help(h)
+        lines.append(f"　{escape(help_text)}")
+        return lines
+    for repair in h.get("repairs") or []:
+        lines.append(f"　校正：{escape(_repair_explanation(repair))}")
+    if note := parsed.get("_single_stack_note"):
+        lines.append(f"　{escape(note)} 這手不計入統計。")
+    if h.get("multiway_projection"):
+        lines.append(
+            "　ℹ️ 翻後簡化："
+            f"{escape(h['multiway_projection'].get('label') or '?')}")
+    preflop_decisions = [d for d in h["decisions"] if d["street"] == "preflop"]
+    if len(preflop_decisions) > 1:
+        # Show the played line even when a later node cannot be graded.
+        # A deviation-only report otherwise looks like Call replaced Fold.
+        actions = [_played_action(d) or "?" for d in preflop_decisions]
+        lines.append(f"　preflop 實際動作：{escape(' → '.join(actions))}")
+    offrange = [d for d in h["decisions"] if d.get("ungraded_reason") == "offrange"]
+    actual_sizes = None
+    for d in h["decisions"]:
+        if d["ev_loss"] is None or d["discarded"]:
+            continue
+        low_loss = d["ev_loss"] < LOSSY_MIN_BB
+        if low_loss and not _zero_frequency_low_loss(d):
+            continue
+        best = d["best_label"] or d["best"] or "?"
+        freq = f"（{d['gto_freq']*100:.0f}%）" if d.get("gto_freq") else ""
+        approx = (
+            f"（於 {d['depth_escalated']}bb 近似）"
+            if d.get("depth_escalated")
+            else "（保留一位 caller 近似）" if d.get("one_caller_approx") else ""
+        )
+        if actual_sizes is None:
+            actual_sizes = _persisted_actual_sizes(parsed)
+        taken_label = _replace_display_bb(
+            d.get("taken_label"),
+            actual_sizes.get((d.get("street"), int(d.get("idx") or 0))))
+        taken = escape(taken_label or d["taken"] or "?")
+        if low_loss:
+            taken_freq = float(d["taken_freq"])
+            marker = "ℹ️" if offrange and 0.0005 < taken_freq <= 0.01 else "☑️"
+            precision = 0 if taken_freq <= 0.0005 else 1
+            gap = " " if marker == "ℹ️" else ""
+            lines.append(
+                f"　{marker} {d['street']} {taken}（GTO {taken_freq*100:.{precision}f}%）"
+                f"{gap}→ 建議 {escape(str(best))}{freq} · EV 差 {d['ev_loss']:.2f}bb{approx}")
+        else:
+            lines.append(f"　{d['severity']} {d['street']} {taken} → "
+                     f"建議 {escape(str(best))}{freq} · 損失 {d['ev_loss']:.2f}bb{approx}")
+    if offrange:
+        first = offrange[0]
+        lines.append(f"　❓ {first['street']} 起未評分：偏離 GTO 建議後，"
+                 f"你的牌已在該線範圍外")
+        for decision in offrange:
+            if taken := _played_action(decision):
+                lines.append(f"　實際 {decision['street']} 動作 #{int(decision.get('idx') or 0) + 1}："
+                         f"{escape(str(taken))}（未評分）")
+        if any(d.get("depth_escalation_failed") for d in offrange):
+            lines.append("　（升格評分失敗，保留原深度未評分）")
+    else:
+        for decision in h["decisions"]:
+            if decision.get("ungraded_reason") and not decision.get("discarded"):
+                lines.append(_ungraded_line(decision))
+                break
+    return lines
+
+
 def render_session_page(result: dict, page: int = 0,
                         per_page: int = PER_PAGE) -> tuple[str, bool, bool]:
     t = result["totals"]
@@ -235,15 +339,9 @@ def render_session_page(result: dict, page: int = 0,
         and not any(d["ev_loss"] is not None and d["ev_loss"] >= LOSSY_MIN_BB
                     and not d["discarded"] for d in h["decisions"]))
     L = [f"🃏 <b>線下入帳：{t['hands']} 手 / {t['decisions']} 決策</b>　(第 {page+1}/{pages} 頁)"]
-    buckets = []
-    if n_major:
-        buckets.append(f"❌ 錯誤 {n_major}")
-    if n_minor:
-        buckets.append(f"⚠️ 偏差 {n_minor}")
-    if n_cold:
-        buckets.append(f"☑️ 低頻 {n_cold}")
-    if n_offrange:
-        buckets.append(f"❓ 無法評分 {n_offrange}")
+    counts = (("❌ 錯誤", n_major), ("⚠️ 偏差", n_minor),
+              ("☑️ 低頻", n_cold), ("❓ 無法評分", n_offrange))
+    buckets = [f"{label} {count}" for label, count in counts if count]
     buckets.append("✅ 其餘標準")
     L.append(" · ".join(buckets))
     L.append("🔎 圖例：❌ 錯誤 損失≥0.3bb · ⚠️ 偏差 0.1–0.3bb · "
@@ -252,106 +350,7 @@ def render_session_page(result: dict, page: int = 0,
     L.append("")
 
     for h in visible:
-        L.append(_hand_desc_line(h))
-        if not h.get("ok"):
-            _title, help_text = _failure_help(h)
-            L.append(f"　{escape(help_text)}")
-            L.append("")
-            continue
-        for repair in h.get("repairs") or []:
-            L.append(f"　校正：{escape(_repair_explanation(repair))}")
-        if note := _parsed_hand(h).get("_single_stack_note"):
-            L.append(f"　{escape(note)} 這手不計入統計。")
-        if h.get("multiway_projection"):
-            L.append(
-                "　ℹ️ 翻後簡化："
-                f"{escape(h['multiway_projection'].get('label') or '?')}")
-        preflop_decisions = [d for d in h["decisions"] if d["street"] == "preflop"]
-        if len(preflop_decisions) > 1:
-            # Show the played line even when a later node cannot be graded.
-            # A deviation-only report otherwise looks like Call replaced Fold.
-            actions = [d.get("taken_label") or
-                       {"F": "Fold", "C": "Call", "X": "Check"}.get(d.get("taken"), d.get("taken")) or "?"
-                       for d in preflop_decisions]
-            L.append(f"　preflop 實際動作：{escape(' → '.join(actions))}")
-        has_offrange = any(
-            d.get("ungraded_reason") == "offrange"
-            for d in h.get("decisions") or [])
-        actual_sizes = _persisted_actual_sizes(h)
-        for d in h["decisions"]:
-            if d["ev_loss"] is None or d["discarded"]:
-                continue
-            low_loss = d["ev_loss"] < LOSSY_MIN_BB
-            if low_loss and not _zero_frequency_low_loss(d):
-                continue
-            best = d["best_label"] or d["best"] or "?"
-            freq = f"（{d['gto_freq']*100:.0f}%）" if d.get("gto_freq") else ""
-            approx = (
-                f"（於 {d['depth_escalated']}bb 近似）"
-                if d.get("depth_escalated")
-                else "（保留一位 caller 近似）" if d.get("one_caller_approx") else ""
-            )
-            taken_label = _replace_display_bb(
-                d.get("taken_label"),
-                actual_sizes.get((d.get("street"), int(d.get("idx") or 0))))
-            taken = escape(taken_label or d["taken"] or "?")
-            if low_loss:
-                taken_freq = float(d["taken_freq"])
-                marker = "ℹ️" if has_offrange and 0.0005 < taken_freq <= 0.01 else "☑️"
-                precision = 0 if taken_freq <= 0.0005 else 1
-                gap = " " if marker == "ℹ️" else ""
-                L.append(
-                    f"　{marker} {d['street']} {taken}（GTO {taken_freq*100:.{precision}f}%）"
-                    f"{gap}→ 建議 {escape(str(best))}{freq} · EV 差 {d['ev_loss']:.2f}bb{approx}")
-            else:
-                L.append(f"　{d['severity']} {d['street']} {taken} → "
-                         f"建議 {escape(str(best))}{freq} · 損失 {d['ev_loss']:.2f}bb{approx}")
-        offrange = [d for d in h["decisions"] if d.get("ungraded_reason") == "offrange"]
-        if offrange:
-            first = offrange[0]
-            L.append(f"　❓ {first['street']} 起未評分：偏離 GTO 建議後，"
-                     f"你的牌已在該線範圍外")
-            for decision in offrange:
-                taken = (decision.get("taken_label") or
-                         {"F": "Fold", "C": "Call", "X": "Check"}.get(decision.get("taken"), decision.get("taken")))
-                if taken:
-                    L.append(f"　實際 {decision['street']} 動作 #{int(decision.get('idx') or 0) + 1}："
-                             f"{escape(str(taken))}（未評分）")
-            if any(d.get("depth_escalation_failed") for d in offrange):
-                L.append("　（升格評分失敗，保留原深度未評分）")
-        else:
-            unsolved = [
-                d for d in h["decisions"]
-                if d.get("ungraded_reason") and not d.get("discarded")
-            ]
-            if unsolved:
-                first = unsolved[0]
-                reason = first.get("ungraded_reason")
-                if reason in {"no_ev", "off_tree_action"}:
-                    taken_freq = float(first.get("taken_freq") or 0)
-                    best = first.get("best_label") or first.get("best") or "?"
-                    best_freq = first.get("gto_freq") or 0.0
-                    taken = first.get("taken_label") or first.get("taken") or "?"
-                    marker = "❌" if reason == "off_tree_action" else "❓"
-                    detail = ("此動作不在這手牌的 solver 策略中；EV loss 無法可靠計算"
-                              if reason == "off_tree_action"
-                              else "solver 未提供 action EV，未計分")
-                    L.append(
-                        f"　{marker} {first['street']} {escape(str(taken))}"
-                        f"（GTO {taken_freq*100:.0f}%）→ 建議 {escape(str(best))}"
-                        f"（{best_freq*100:.0f}%）；{detail}")
-                    L.append("")
-                    continue
-                detail = {
-                    "no_solution": "solver 沒有此行動線的可用節點",
-                    "invalid_preflop_line": "翻前 Call 不在 solver 可用路線；已停止翻後評分",
-                    "not_graded": "此節點沒有可用評分",
-                    "parse_uncertain": "解析資訊不足，未納入評分",
-                    "multiway_unresolved": "多人池翻後無法可靠簡化",
-                    "multiway_structure_recast": (
-                        "多人池簡化會改變 pot class 或 Hero／對手角色"),
-                }.get(reason, f"solver 未回傳可用結果（{reason}）")
-                L.append(f"　❓ {first['street']} 起未評分：{detail}")
+        L.extend(_report_lines(h))
         L.append("")
 
     if result.get("queue"):
@@ -372,7 +371,7 @@ def session_page_buttons(result: dict, session_id: int, page: int,
                           "callback_data": f"lvr:{session_id}:{idx0}"}])
             continue
         row: list[dict] = []
-        icm = _parsed_hand(h).get("tournament_type") == "icm"
+        icm = decode_parsed_hand((h.get("hand_row") or {}).get("parsed_json")).get("tournament_type") == "icm"
         review_urls = h.get("review_urls") or {}
         if icm and review_urls:
             links = []

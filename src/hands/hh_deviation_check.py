@@ -12,54 +12,20 @@ from src.gtow.api import (
     find_closest_action_postflop, find_closest_nonallin_postflop_action,
     find_unique_nonallin_raise,
 )
-from src.solver.gto_formatter import (
-    normalize_hand_name, _CLASS_INDICES, _class_weights, _player_info, _visible_strategy,
-    combo_index_for_hand as _combo_index_for_hand,
+from src.hands.preflop import continuation_turns
+from src.solver.strategy import (
+    IN_MIX_FREQ_FLOOR, _best_in_mix, _get_hand_ev, action_values,
+    combo_index_for_hand, normalize_hand_name,
 )
 from src.hands.card_display import cards_to_emoji
 from src.solver.tree_policy import (
     SINGLE_SIZE_GAMETYPE, SolverTree, UnsupportedSolutionSize, resolve_mtt_tree, single_allin_code,
 )
 
-# ── 169-element preflop hand index (ASCII-sorted hand names) ──
-
-HANDS_169 = sorted(_CLASS_INDICES)
-HAND_TO_169 = {h: i for i, h in enumerate(HANDS_169)}
-
 
 def _convert_preflop_to_8max(preflop_actions: str, num_players: int) -> str:
     """Chip EV pads missing early positions with folds."""
     return "F-" * max(0, 8 - num_players) + preflop_actions
-
-
-def _hero_continuation_context(pf_parts: list[str], num_players: int,
-                               hero_idx: int) -> tuple[list[str], str | None]:
-    """Return actions before hero's next preflop turn and hero's action.
-
-    Continuation tokens rotate through players who survived the first pass.
-    Folded players are removed immediately; all-in players are never eligible
-    to act again.  This is needed to query the solver at hero's actual node
-    rather than at the first player still pending after the initial round.
-    """
-    active = [
-        i for i in range(min(num_players, len(pf_parts)))
-        if pf_parts[i] not in ("F", "") and not pf_parts[i].startswith("AI")
-    ]
-    cursor = 0
-    before_hero: list[str] = []
-    for raw in pf_parts[num_players:]:
-        if not active:
-            break
-        cursor %= len(active)
-        actor = active[cursor]
-        if actor == hero_idx:
-            return before_hero, raw
-        before_hero.append(raw)
-        if raw == "F" or raw.startswith("AI"):
-            active.pop(cursor)
-        else:
-            cursor = (cursor + 1) % len(active)
-    return before_hero, None
 
 
 def _cold_caller_reduced_prefix(prefix_parts: list[str], num_players: int,
@@ -116,104 +82,6 @@ def _solution(params):
         return get_spot_solution(**params)
     except Exception:
         return None
-
-
-def _get_hand_ev(solution: dict, hero_hand: str, hero_pos: str, is_preflop: bool,
-                 combo_idx: int | None = None) -> float | None:
-    player = _player_info(solution, hero_pos)
-    if is_preflop or combo_idx is None:
-        data = player.get("simple_hand_counters", {}).get(hero_hand)
-        if data and "hand_ev" in data:
-            return data["hand_ev"]
-
-    values = player.get("hand_evs", [])
-    if is_preflop:
-        idx = HAND_TO_169.get(hero_hand)
-        return values[idx] if idx is not None and len(values) == 169 else None
-    if len(values) != 1326 or len(player.get("range", [])) != 1326:
-        return None
-    if combo_idx is not None:
-        if 0 <= combo_idx < 1326 and player["range"][combo_idx] >= .005:
-            return values[combo_idx]
-        return None
-    weights = list(_class_weights(solution, hero_hand, player))
-    total = sum(weight for _, weight in weights)
-    return sum(values[i] * weight for i, weight in weights) / total if total > .005 else None
-
-
-def _action_values(solution, hand, position, field, *, preflop=False, combo_idx=None):
-    """Look up a solver row or weight a postflop class by unblocked reach."""
-    actions = (solution or {}).get("action_solutions")
-    if not actions:
-        return None
-    player = _player_info(solution, position)
-    ranges = player.get("range", [])
-    size = 169 if preflop else 1326
-    if len(ranges) != size or any(len(row.get(field) or []) != size for row in actions):
-        return None
-    idx = HAND_TO_169.get(hand) if preflop else combo_idx
-    if preflop or idx is not None:
-        # Exact EV is meaningful even for rare branches. Display frequencies
-        # retain the 0.5% reach threshold used in HH reports.
-        minimum = 1e-12 if not preflop and field == "evs" else .005
-        if idx is None or not 0 <= idx < size or ranges[idx] < minimum:
-            return None
-        if field == "strategy":
-            return _visible_strategy(actions, idx) or None
-        return {row["action"]["code"]: row[field][idx] for row in actions}
-
-    weights = list(_class_weights(solution, hand, player))
-    if not weights:
-        return None
-    total = sum(weight for _, weight in weights)
-    return {
-        row["action"]["code"]: sum(row[field][i] * weight for i, weight in weights) / total
-        for row in actions
-    }
-
-
-def _get_action_evs_preflop(solution, hero_hand, hero_pos):
-    return _action_values(solution, hero_hand, hero_pos, "evs", preflop=True)
-
-
-def _get_action_evs_postflop(solution, hero_hand, hero_pos, combo_idx=None):
-    return _action_values(solution, hero_hand, hero_pos, "evs", combo_idx=combo_idx)
-
-
-def _get_preflop_hand_freqs(solution, hero_hand, hero_pos):
-    return _action_values(solution, hero_hand, hero_pos, "strategy", preflop=True)
-
-
-def _get_postflop_hand_freqs(solution, hero_hand, hero_pos, combo_idx=None):
-    freqs = _action_values(solution, hero_hand, hero_pos, "strategy", combo_idx=combo_idx)
-    if combo_idx is not None or not freqs:
-        return freqs
-    return {code: freq for code, freq in freqs.items() if freq > .005} or None
-
-
-IN_MIX_FREQ_FLOOR = 0.01
-
-
-def _best_in_mix(freqs: dict, action_evs: dict,
-                 floor: float = IN_MIX_FREQ_FLOOR):
-    """Highest-EV action among those the solver actually plays (freq >= floor).
-
-    Per-combo action EVs are noisy for sizes the solver plays ~never; measuring
-    EV loss against a 0%-frequency "higher EV" size fabricates a mistake for an
-    action that is genuinely in the GTO mix (H2 turn: hero's 15% bet was flagged
-    a ❌ 大失誤 against a 0%-frequency size). Restrict the EV-loss basis to
-    in-mix actions so it stays noise-free.
-
-    Falls back to any action present in both dicts if nothing clears the floor.
-    Returns (code, ev), or (None, None) when no EVs are available.
-    """
-    in_mix = [c for c, f in freqs.items() if f >= floor and c in action_evs]
-    if not in_mix:
-        in_mix = [c for c in freqs if c in action_evs]
-    if not in_mix:
-        return None, None
-    best = max(in_mix, key=lambda c: action_evs[c])
-    return best, action_evs[best]
 
 
 def _grade_action_choice(freqs: dict, action_evs: dict | None,
@@ -375,7 +243,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
     hero_pos = hand["hero_position"]
     hero_hand_raw = hand["hero_hand"]
     hero_hand = normalize_hand_name(hero_hand_raw)
-    hero_combo_idx = _combo_index_for_hand(hero_hand_raw)
+    hero_combo_idx = combo_index_for_hand(hero_hand_raw)
     num_players = hand.get("num_players", hand.get("table_size", 8))
     streets = hand.get("streets", [])
     # Select the same chip-EV family as drills before normalizing any action.
@@ -412,10 +280,10 @@ def check_hand(hand: dict, icm_params: dict | None = None,
 
     def record(solution, taken, params, street, spot, approximation=None):
         preflop = street == "preflop"
-        freqs = None
-        if solution:
-            freqs = (_get_preflop_hand_freqs(solution, hero_hand, hero_pos) if preflop
-                     else _get_postflop_hand_freqs(solution, hero_hand, hero_pos, hero_combo_idx))
+        freqs = action_values(solution, hero_hand, hero_pos, "strategy",
+                              preflop=preflop, combo_idx=hero_combo_idx)
+        if freqs and not preflop and hero_combo_idx is None:
+            freqs = {code: freq for code, freq in freqs.items() if freq > .005}
         if not freqs:
             if emit_ungraded:
                 deviations.append({
@@ -425,8 +293,8 @@ def check_hand(hand: dict, icm_params: dict | None = None,
                 })
             return
 
-        evs = (_get_action_evs_preflop(solution, hero_hand, hero_pos) if preflop
-               else _get_action_evs_postflop(solution, hero_hand, hero_pos, hero_combo_idx))
+        evs = action_values(solution, hero_hand, hero_pos, "evs",
+                            preflop=preflop, combo_idx=hero_combo_idx)
         best, best_ev, taken_ev, loss = _grade_action_choice(freqs, evs, taken)
         actions = solution["action_solutions"]
         entry = {
@@ -500,14 +368,18 @@ def check_hand(hand: dict, icm_params: dict | None = None,
         return taken if solution and not icm else None
 
     hero_pf_action = preflop_decision(parts[hero_idx], parts[:hero_idx], pf_parts_8[:hero_idx_8])
-    before_hero_cont, response = _hero_continuation_context(parts, num_players, hero_idx)
-    intervening = parts[hero_idx + 1:num_players] + before_hero_cont
     hero_cont_solution_code = None
-    if response and any(code.startswith(("R", "AI")) for code in intervening):
-        hero_cont_solution_code = preflop_decision(
-            response, parts[:num_players] + before_hero_cont, pf_parts_8[:8] + before_hero_cont,
-            continuation=True,
-        )
+    continuation_idx = next(
+        (i for i, actor, _ in continuation_turns(parts, num_players, skip_shoves=True)
+         if actor == hero_idx and i < len(parts)), None,
+    )
+    if continuation_idx is not None:
+        intervening = parts[hero_idx + 1:continuation_idx]
+        if parts[continuation_idx] and any(code.startswith(("R", "AI")) for code in intervening):
+            hero_cont_solution_code = preflop_decision(
+                parts[continuation_idx], parts[:continuation_idx],
+                pf_parts_8[:8] + parts[num_players:continuation_idx], continuation=True,
+            )
 
     # ── Postflop streets ──
     if not streets:
@@ -520,7 +392,7 @@ def check_hand(hand: dict, icm_params: dict | None = None,
         if i == hero_idx_8 and hero_pf_action:
             all_norm.append(hero_pf_action)
             continue
-        if i == 8 + len(before_hero_cont) and hero_cont_solution_code:
+        if hero_cont_solution_code and i == 8 + continuation_idx - num_players:
             all_norm.append(hero_cont_solution_code)
             continue
         if i >= 8 and code == "C":

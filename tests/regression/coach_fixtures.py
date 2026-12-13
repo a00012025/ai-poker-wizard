@@ -1,6 +1,6 @@
 """Offline solver fixtures shared across coaching regressions."""
 
-from src.solver import gto_formatter as gf
+from src.solver import strategy as solver_strategy
 
 
 def _arrays(default=0.0):
@@ -35,7 +35,7 @@ def _player(position, total_eq, *, combos=(), weights=None, hands=None, draws=No
 
 def _single_node(hand, street, taken, solution, **params):
     context = {
-        "hand": {"hero_hand": hand}, "hero_hand": gf.normalize_hand_name(hand),
+        "hand": {"hero_hand": hand}, "hero_hand": solver_strategy.normalize_hand_name(hand),
         "hero_position": solution["game"]["active_position"], "hero_spots": [], "solutions": [],
     }
     _append_node(context, street, taken, solution, **params)
@@ -80,7 +80,7 @@ def _postflop(board, pot, hero, villain, actions, *, ip=None, oop=None, odds=Non
 
 def _opponent(seat, equity, combo, **categories):
     player = _player(seat, equity, **categories)
-    player["range"][gf.combo_index_for_hand(combo)] = 1.0
+    player["range"][solver_strategy.combo_index_for_hand(combo)] = 1.0
     return player
 
 
@@ -89,7 +89,7 @@ def _aa_two_tone_suit_solution():
     reach, check, bet = _arrays(), _arrays(), _arrays()
     for combo, frequency in {"AdAc": 0.90, "AdAh": 0.89, "AdAs": 0.91,
                              "AcAh": 0.18, "AcAs": 0.18, "AhAs": 0.18}.items():
-        i = gf.combo_index_for_hand(combo)
+        i = solver_strategy.combo_index_for_hand(combo)
         reach[i], check[i], bet[i] = 1, 1 - frequency, frequency
     return {
         "game": {"active_position": "CO", "board": "Td9h7d"},
@@ -102,7 +102,7 @@ def _aa_two_tone_suit_solution():
 
 def _live_qdjd_turn_jam_context():
     """live:2026-08-15:b5807e517b — CO faces HJ's turn all-in."""
-    idx = gf.combo_index_for_hand("QdJd")
+    idx = solver_strategy.combo_index_for_hand("QdJd")
     hero = _player("CO", 0.45, combos=[(idx, 0.31, 0.263)],
                    draws={"no_draw": 0, "flush_draw": 1, "nut_flush_draw": 0})
     classes = {"77": 0.47, "99": 0.35, "A8s": 0.21, "A2s": 0.16}
@@ -131,7 +131,7 @@ def _live_qdjd_turn_jam_context():
 
 def _h3818_like_context():
     """Same class, opposite blocker effects and very different river sizing."""
-    idx, peer = map(gf.combo_index_for_hand, ("QdJs", "QcJh"))
+    idx, peer = map(solver_strategy.combo_index_for_hand, ("QdJs", "QcJh"))
     hero = _player("HJ", 0.6313, combos=[(idx, 0.129, 0.0598), (peer, 0.15, 0.06)],
                    hands={"no_made_hand": 0.2527, "flush": 0.318, "set": 0.1593, "two_pair": 0.3584})
     masses = [(10, 25.27, 36.77), (5, 15.28, 51.13), (6, 19.82, 11.01), (20, 35.84, 1.09)]
@@ -154,7 +154,7 @@ def _h3818_like_context():
 
 def _low_spr_88_context(*, taken="F", strategy=((0, 0), (0.005, 0.9), (0.995, 1.5))):
     """Online 88 jam-over-donk with independently adjustable combo strategy."""
-    idx = gf.combo_index_for_hand("8s8d")
+    idx = solver_strategy.combo_index_for_hand("8s8d")
     hero = _player("HJ", 0.413, combos=[(idx, 0.573, 0.355)],
                    hands={"third_pair": 0.236, "set": 0.046, "overpair": 0.116})
     hero["hand_categories"][0]["actions_total_combos"] = {"F": 0, "C": 0.1, "RAI": 20}
@@ -170,7 +170,7 @@ def _low_spr_88_context(*, taken="F", strategy=((0, 0), (0.005, 0.9), (0.995, 1.
 
 def _h3840_showdown_value_context():
     """Bottom pair still leads verified draws."""
-    idx = gf.combo_index_for_hand("Kc2c")
+    idx = solver_strategy.combo_index_for_hand("Kc2c")
     hero = _player("BB", 0.428, combos=[(idx, 0.50, 0.407)], hands={"low_pair": 1.})
     villain = _player("SB", 0.572, hands={"no_made_hand": 0.5, "top_pair": 0.4, "two_pair": 0.1},
                       draws={"no_draw": 0.6, "gutshot": 0.3, "oesd": 0.1})
@@ -184,7 +184,7 @@ def _h3840_showdown_value_context():
         ("JhTs", 0, 1), ("JdTc", 0, 1), ("8d7c", 0, 1), ("6d5c", 0, 2),
         ("Ad3s", 0, 0), ("9h2d", 2, 0),
     ]:
-        i = gf.combo_index_for_hand(combo)
+        i = solver_strategy.combo_index_for_hand(combo)
         villain["range"][i] = 1.
         solution["hand_categories_range"][i] = made
         solution["draw_categories_range"][i] = draw
@@ -201,7 +201,7 @@ def _bb_solution(hero_idx, board, specs, pot, *, stack, hero, villain, draw=0):
 
 def _h3841_mistake_focus_context():
     """A correct flop plus the missed turn draw shove."""
-    hero_idx = gf.combo_index_for_hand("Qc3c")
+    hero_idx = solver_strategy.combo_index_for_hand("Qc3c")
 
     def solution(board, action_specs, equity, pot):
         villain = _opponent("UTG+1", 0.60, "AhKd", hands={"ace_high": 1.0})
@@ -226,7 +226,7 @@ def _h3841_mistake_focus_context():
 
 def _value_size_context():
     """Every reachable 44 uses the all-in bucket."""
-    indices = list(map(gf.combo_index_for_hand, ("4h4d", "4h4c", "4d4c")))
+    indices = list(map(solver_strategy.combo_index_for_hand, ("4h4d", "4h4c", "4d4c")))
     hero = _player("HJ", 0.62, combos=[(idx, 0.97, 0.99) for idx in indices], hands={"fullhouse": 0.21})
     hero["hand_categories"][0]["actions_total_combos"] = {"R7": 22, "RAI": 20}
     villain = _opponent("BTN", 0.38, "KdQs", hands={"top_pair": 0.35})
@@ -239,7 +239,7 @@ def _value_size_context():
 
 
 def _preflop_node(position, hand, pot, actions, *, reach=1.0):
-    from src.hands.hh_deviation_check import HAND_TO_169
+    from src.solver.strategy import HAND_TO_169
 
     def hand_array(value):
         values = [0.0] * 169
@@ -263,7 +263,7 @@ def _preflop_node(position, hand, pot, actions, *, reach=1.0):
 
 def _h3835_multi_decision_context():
     """Five decisions including a flop check-raise with distinct solutions."""
-    idx = gf.combo_index_for_hand("9c3c")
+    idx = solver_strategy.combo_index_for_hand("9c3c")
     preflop = _preflop_node("BB", "93s", "3.25", [
         ("F", None, 0.0, 0.0, 0.0),
         ("C", None, 1.0, 0.25, 1.0),
@@ -295,7 +295,7 @@ def _h3835_multi_decision_context():
 
 
 def _h3944_zero_preflop_range_context():
-    from src.hands.hh_deviation_check import HAND_TO_169
+    from src.solver.strategy import HAND_TO_169
 
     lj_range = [0.0] * 169
     call = [0.0] * 169
@@ -306,7 +306,7 @@ def _h3944_zero_preflop_range_context():
         lj_range[idx] = 1.0
         call[idx] = 0.9649 if hand == "99" else 1.0
         fold[idx] = 1.0 - call[idx]
-        count = len(gf._CLASS_INDICES[hand])
+        count = len(solver_strategy._CLASS_INDICES[hand])
         counters[hand] = {
             "actions_total_frequencies": {"C": call[idx], "F": fold[idx]},
             "actions_total_combos": {"C": count * call[idx], "F": count * fold[idx]},

@@ -61,6 +61,12 @@ def test_board_texture(board, expected):
     assert classify_board_texture(board) == expected
 
 
+def test_heads_up_small_blind_acts_last_postflop():
+    assert categorize_postflop_action("flop", "SB", [], "R2-C", 2) == "cbet_ip"
+    assert categorize_postflop_action("flop", "BB", [], "R2-R8-C", 2) == "cbet_oop"
+    assert categorize_postflop_action("flop", "SB", [], "F-F-F-F-F-F-R2-C", 8) == "cbet_oop"
+
+
 def test_spot_categorize_full_hand():
     check = {"position": "BB", "action": "X"}
     hand = {

@@ -1,25 +1,20 @@
-"""Spot categorizer — classify each hero decision point into ~15 spot buckets.
+"""Legacy deviation categories and shared preflop pot classification.
 
-Pure function: no API calls, just parsing the action sequence and board.
-
-Spot categories:
-  Preflop:  open_raise, facing_open, possible_squeeze, hero_3bet,
-            facing_3bet, vs_squeeze, squeeze, facing_4bet, limp_pot
-  Postflop: cbet_ip, cbet_oop, facing_cbet_ip, facing_cbet_oop,
-            probe, facing_probe, donk, check_raise
+Ledger reporting uses the more detailed action lines in spot_taxonomy.
 """
 
 from __future__ import annotations
 
+from collections import Counter
+
 from src.hands.position_constants import POSITION_ORDERS
+from src.hands.preflop import seat_actions
+from src.ledger.spot_positions import ip_oop
 
 
 # ── Board Texture Classification ──
 
-_RANK_VALUES = {
-    "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9,
-    "T": 10, "J": 11, "Q": 12, "K": 13, "A": 14,
-}
+_RANK_VALUES = {rank: value for value, rank in enumerate("23456789TJQKA", 2)}
 
 
 def classify_board_texture(board: str | None) -> str | None:
@@ -33,429 +28,142 @@ def classify_board_texture(board: str | None) -> str | None:
     if not board:
         return None
 
-    cards = []
-    for i in range(0, len(board) - 1, 2):
-        rank = board[i]
-        suit = board[i + 1] if i + 1 < len(board) else "?"
-        if rank in _RANK_VALUES:
-            cards.append((rank, suit))
-
+    cards = [(_RANK_VALUES[r], s) for r, s in zip(board[::2], board[1::2])
+             if r in _RANK_VALUES]
     if len(cards) < 3:
         return None
-
-    ranks = [_RANK_VALUES[c[0]] for c in cards]
-    suits = [c[1] for c in cards]
-
-    # Check paired: any two cards share the same rank
+    ranks = sorted(r for r, _ in cards)
     if len(set(ranks)) < len(ranks):
         return "paired"
-
-    # Check monotone: 3+ cards of same suit
-    suit_counts: dict[str, int] = {}
-    for s in suits:
-        suit_counts[s] = suit_counts.get(s, 0) + 1
-    if any(v >= 3 for v in suit_counts.values()):
+    suited = max(Counter(s for _, s in cards).values())
+    if suited >= 3:
         return "monotone"
-
-    # Check wet: flush draw possible (≥2 same suit) OR straight draws live.
-    # Straight-draw test mirrors GTOW's flop_connectedness vocab so the
-    # cluster's texture label agrees with the practice-URL board params:
-    #     gaps == [1,1]           → connected (e.g. 789)
-    #     any gap of 1            → oesd_possible (e.g. 78T, 235)
-    #     otherwise (all gaps ≥2) → disconnected
-    # Both 'connected' and 'oesd_possible' classify as wet; only fully
-    # disconnected rainbow boards (e.g. Q94r, K72r) are dry.
-    has_flush_draw = any(v >= 2 for v in suit_counts.values())
-    sorted_ranks_3 = sorted(ranks)[:3]
-    gaps = [sorted_ranks_3[i + 1] - sorted_ranks_3[i]
-            for i in range(len(sorted_ranks_3) - 1)]
-    has_straight_potential = 1 in gaps
-
-    if has_flush_draw or has_straight_potential:
+    # GTOW connected or OESD possible among the three lowest ranks.
+    low, mid, high = ranks[:3]
+    if suited == 2 or mid - low == 1 or high - mid == 1:
         return "wet"
-
     return "dry"
 
 
 # ── Preflop Action Parsing ──
 
-def _parse_preflop_context(preflop_actions: str, hero_pos: str,
-                           num_players: int = 8) -> dict:
-    """Parse preflop actions to determine context for hero's decision.
-
-    Returns dict with keys:
-        hero_idx: hero's position index
-        first_raiser_idx: index of first raiser (None if no raises before hero)
-        first_raiser_pos: position of first raiser
-        num_raises_before: number of raises before hero
-        num_calls_before: number of calls before hero (after first raiser)
-        has_limp: whether there's a limp (call without a prior raise)
-        hero_action: hero's raw action code
-        num_raises_total: total raises in preflop (including hero's and after)
-        hero_raised: whether hero raised
-    """
-    pos_order = POSITION_ORDERS.get(num_players, POSITION_ORDERS[8])
-    parts = preflop_actions.split("-")
-    hero_idx = pos_order.index(hero_pos) if hero_pos in pos_order else -1
-
-    first_raiser_idx = None
-    first_raiser_pos = None
-    num_raises_before = 0
-    num_calls_before_hero = 0
-    has_limp = False
-
-    # Scan positions before hero (within the N-player seats)
-    for i in range(min(hero_idx, len(parts))):
-        code = parts[i]
-        if code.startswith("R") or code.startswith("AI"):
-            if first_raiser_idx is None:
-                first_raiser_idx = i
-                first_raiser_pos = pos_order[i] if i < len(pos_order) else None
-            num_raises_before += 1
-        elif code == "C":
-            if first_raiser_idx is None:
-                # Call without a prior raise = limp
-                has_limp = True
-            else:
-                num_calls_before_hero += 1
-
-    hero_action = parts[hero_idx] if hero_idx < len(parts) else ""
-    hero_raised = hero_action.startswith("R") or hero_action.startswith("AI")
-
-    # Count total raises (for detecting 4bet)
-    num_raises_total = sum(
-        1 for p in parts if p.startswith("R") or p.startswith("AI")
-    )
-
-    return {
-        "hero_idx": hero_idx,
-        "first_raiser_idx": first_raiser_idx,
-        "first_raiser_pos": first_raiser_pos,
-        "num_raises_before": num_raises_before,
-        "num_calls_before": num_calls_before_hero,
-        "has_limp": has_limp,
-        "hero_action": hero_action,
-        "num_raises_total": num_raises_total,
-        "hero_raised": hero_raised,
-    }
+def is_raise(token: str) -> bool:
+    return token.startswith(("R", "AI"))
 
 
-def _iter_preflop_tokens(preflop_actions: str, num_players: int):
-    """Yield (position, raw_token) pairs in ORDER of action.
-
-    Handles both the seat-indexed section (first num_players entries)
-    and the continuation section (subsequent entries cycle through
-    still-active, non-folded players in seat order — same convention
-    as _identify_preflop_aggressor).
-    """
-    pos_order = POSITION_ORDERS.get(num_players, POSITION_ORDERS[8])
-    parts = preflop_actions.split("-")
-
-    # Seat section: one token per seat, in seat order
-    n_seat = min(num_players, len(parts))
-    for i in range(n_seat):
-        token = parts[i]
-        if token == "":
-            continue
-        pos = pos_order[i] if i < len(pos_order) else f"P{i}"
-        yield pos, token
-
-    if len(parts) <= num_players:
-        return
-
-    # Continuation section: cycle through active (non-folded) seats.
-    active = [i for i in range(num_players)
-              if i < len(parts) and parts[i] not in ("F", "")]
-    if not active:
-        return
-    cont_idx = 0
-    for j in range(num_players, len(parts)):
-        token = parts[j]
-        if token == "":
-            cont_idx = (cont_idx + 1) % len(active)
-            continue
-        pos_idx = active[cont_idx]
-        pos = pos_order[pos_idx] if pos_idx < len(pos_order) else f"P{pos_idx}"
-        yield pos, token
-        cont_idx = (cont_idx + 1) % len(active)
-
-
-def _classify_token(token: str, current_raise_level: int) -> tuple[str, int]:
-    """Map a raw action token into (line_key_action, new_raise_level).
-
-    Raise levels: 0 = no raise yet, 1 = R (open), 2 = RR (3bet), 3 = RRR (4bet), ...
-    Returns (action_code, updated_raise_level). action_code in {F,C,R,RR,RRR,AI}.
-    All-ins ('AI*') are treated as raises at the next level, but the
-    returned action_code stays 'AI' (carries its own semantic).
-    """
-    if token == "F":
-        return "F", current_raise_level
-    if token == "C" or token == "X":
-        # X (check) behaves like C in BB when BB can check through a limp pot.
-        return "C", current_raise_level
-    if token.startswith("AI"):
-        new_level = current_raise_level + 1
-        return "AI", new_level
-    if token.startswith("R"):
-        new_level = current_raise_level + 1
-        code_map = {1: "R", 2: "RR", 3: "RRR", 4: "RRRR"}
-        return code_map.get(new_level, "R" * new_level), new_level
-    # Unknown token — skip.
-    return "", current_raise_level
-
-
-def _hero_faced_squeeze(preflop_actions: str, hero_pos: str,
-                        num_players: int) -> bool:
-    """True if hero opened, a caller came in, then a re-raise happened
-    before hero's next decision (the vs_squeeze pattern)."""
-    hero_opened = False
-    saw_caller_after_hero = False
-    for pos, token in _iter_preflop_tokens(preflop_actions, num_players):
-        if not hero_opened:
-            if pos == hero_pos and (token.startswith("R") or token.startswith("AI")):
-                hero_opened = True
-            continue
-        # After hero opened
+def _hero_faced_squeeze(tokens, hero_pos: str) -> bool:
+    """A caller between hero's raise and the next opponent raise."""
+    for pos, token in tokens:
+        if pos == hero_pos and is_raise(token):
+            break
+    saw_caller = False
+    for pos, token in tokens:
         if pos == hero_pos:
-            # Hero's second action reached — stop scanning.
-            return False
+            break
+        if is_raise(token):
+            return saw_caller
         if token == "C":
-            saw_caller_after_hero = True
-        elif token.startswith("R") or token.startswith("AI"):
-            if saw_caller_after_hero:
-                return True
-            # A 3bet without a caller between = plain facing_3bet.
-            return False
+            saw_caller = True
     return False
 
 
 def compute_preflop_line_key(preflop_actions: str, hero_pos: str,
                              num_players: int = 8,
                              action_index: int | None = 0) -> str:
-    """Build a compact signature of the preflop action sequence.
+    """Opponents' actions before hero's indexed decision, or all for postflop (None).
 
-    Grammar:
-        line_key := "-".join of POS-ACT tokens in action order
-        POS       := position name (UTG, LJ, HJ, CO, BTN, SB, BB, ...)
-        ACT       := F | C | R | RR | RRR | AI
-    Rules:
-        - Action order (not seat order).
-        - Hero's own tokens are EXCLUDED.
-        - Folds are elided unless they follow a re-raise (RR or higher).
-          (Folds to a single open carry no range info; folds to a 3bet/4bet
-          do.)
-        - action_index semantics:
-            * int (default 0): for a PREFLOP decision. Key captures what
-              happened before hero's (action_index+1)-th preflop token.
-              Use 0 for hero's first decision, 1 for facing-3bet, etc.
-            * None: for a POSTFLOP decision. Consume the full preflop
-              sequence (no stopping) — the key describes the pot type
-              going into the flop.
+    Hero raises count toward the raise level but never appear in the key.
+    Folds matter only after a re-raise.
     """
-    tokens_out: list[str] = []
-    raise_level = 0
-    hero_action_count = 0
-    # Stop once hero has been seen (action_index + 1) times: the key
-    # captures everything strictly before hero's current decision point.
-    # action_index=None means "never stop" — used for postflop line_keys
-    # where we want the full preflop sequence.
-    stop_after_hero_count = None if action_index is None else action_index + 1
-    for pos, raw in _iter_preflop_tokens(preflop_actions, num_players):
+    tokens_out = []
+    raises = 0
+    hero_count = 0
+    for pos, raw in seat_actions(preflop_actions.split("-"), num_players):
         if pos == hero_pos:
-            hero_action_count += 1
-            if stop_after_hero_count is not None and hero_action_count >= stop_after_hero_count:
+            if action_index is not None and hero_count >= action_index:
                 break
-            # Classify to update raise_level (so folds after a hero
-            # re-raise are still kept) but do NOT emit hero's token.
-            _code, raise_level = _classify_token(raw, raise_level)
-            continue
-
-        code, new_level = _classify_token(raw, raise_level)
-        if code == "":
-            continue
-        if code == "F":
-            # Keep folds only if they follow a re-raise (raise_level >= 2).
-            if raise_level >= 2:
-                tokens_out.append(f"{pos}-{code}")
-            # else elide
+            hero_count += 1
+        if is_raise(raw):
+            raises += 1
+            code = "AI" if raw.startswith("AI") else "R" * raises
+        elif raw in ("C", "X"):
+            code = "C"
+        elif raw == "F" and raises >= 2:
+            code = "F"
         else:
+            continue
+        if pos != hero_pos:
             tokens_out.append(f"{pos}-{code}")
-            raise_level = new_level
-
     return "-".join(tokens_out)
 
 
 def compute_pot_type_from_preflop(preflop_actions: str,
                                   num_players: int = 8) -> str:
-    """Classify pot type directly from the raw preflop_actions string.
-
-    Returns one of: SRP, 3bet, 4bet, squeezed, iso, limp, unopened.
-    """
-    if not preflop_actions:
-        return "unopened"
-    max_level = 0
-    saw_raise = False
-    any_call_before_raise = False
-    saw_call_after_first_raise = False
-    squeeze = False
-    for _pos, raw in _iter_preflop_tokens(preflop_actions, num_players):
-        code, new_level = _classify_token(raw, max_level)
-        if code == "C":
-            if not saw_raise:
-                any_call_before_raise = True
-            elif max_level == 1:
-                saw_call_after_first_raise = True
-        elif code in ("R", "RR", "RRR", "RRRR", "AI"):
-            if new_level == 2 and saw_call_after_first_raise:
-                squeeze = True
-            saw_raise = True
-            if new_level > max_level:
-                max_level = new_level
-
-    if max_level >= 3:
-        return "4bet"
-    if max_level == 2:
-        return "squeezed" if squeeze else "3bet"
-    if max_level == 1:
-        return "iso" if any_call_before_raise else "SRP"
-    return "limp" if any_call_before_raise else "unopened"
+    """A call before the open implies limp/iso, after the open a potential squeeze."""
+    raises = 0
+    calls_at = set()
+    for _, token in seat_actions((preflop_actions or "").split("-"), num_players):
+        if is_raise(token):
+            raises += 1
+            if raises >= 3:
+                return "4bet"
+        elif token in ("C", "X"):
+            calls_at.add(raises)
+    if raises == 2:
+        return "squeezed" if 1 in calls_at else "3bet"
+    if raises == 1:
+        return "iso" if 0 in calls_at else "SRP"
+    return "limp" if 0 in calls_at else "unopened"
 
 
 def categorize_preflop(preflop_actions: str, hero_pos: str,
                        num_players: int = 8, action_index: int = 0) -> str:
-    """Categorize a preflop hero decision into a spot bucket.
-
-    action_index: 0 = first decision, 1 = second decision (facing 3bet/4bet).
-
-    Returns one of:
-        open_raise, facing_open, possible_squeeze, hero_3bet,
-        facing_3bet, vs_squeeze, squeeze, facing_4bet, limp_pot
-    """
-    ctx = _parse_preflop_context(preflop_actions, hero_pos, num_players)
-
+    """Legacy deviation buckets distinguish a raise from a missed opportunity."""
+    parts = preflop_actions.split("-")
     if action_index > 0:
-        # Hero's second decision: they already acted, now facing a re-raise
-        if ctx["num_raises_total"] >= 4:
+        if sum(map(is_raise, parts)) >= 4:
             return "facing_4bet"
-        # vs_squeeze: hero opened, a caller came in, then a re-raise (squeeze).
-        # Detect by scanning preflop_actions for pattern: hero-R, caller-C, then RR
-        if _hero_faced_squeeze(preflop_actions, hero_pos, num_players):
+        if _hero_faced_squeeze(seat_actions(parts, num_players), hero_pos):
             return "vs_squeeze"
         return "facing_3bet"
 
-    # Hero's first decision
-    if ctx["has_limp"] and ctx["num_raises_before"] == 0:
-        return "limp_pot"
-
-    if ctx["num_raises_before"] == 0:
-        # No raises before hero — this is an open spot
+    order = POSITION_ORDERS.get(num_players, POSITION_ORDERS[8])
+    if hero_pos not in order:
         return "open_raise"
-
-    if ctx["num_raises_before"] == 1:
-        # One raise before hero
-        if ctx["num_calls_before"] > 0:
-            if ctx["hero_raised"]:
-                # Open + call(s) + hero raises = squeeze
-                return "squeeze"
-            # Open + call(s), hero did not raise = possible_squeeze spot
-            return "possible_squeeze"
-        # No callers in front
-        if ctx["hero_raised"]:
-            # Hero is the one 3-betting facing an open
-            return "hero_3bet"
-        return "facing_open"
-
-    if ctx["num_raises_before"] == 2:
-        return "facing_3bet"
-
-    if ctx["num_raises_before"] >= 3:
-        return "facing_4bet"
-
-    return "facing_open"
-
-
-# ── Postflop Spot Categorization ──
-
-def _determine_postflop_position(hero_pos: str, villain_pos: str,
-                                 num_players: int = 8) -> str:
-    """Determine if hero is IP (in position) or OOP (out of position).
-
-    Postflop order: SB first, then BB, then remaining positions in preflop order.
-    The player who acts LAST is IP.
-    """
-    pos_order = POSITION_ORDERS.get(num_players, POSITION_ORDERS[8])
-
-    # Postflop order: SB, BB, then the rest (UTG..BTN) in original order
-    blinds = []
-    non_blinds = []
-    for p in pos_order:
-        if p in ("SB", "BB"):
-            blinds.append(p)
-        else:
-            non_blinds.append(p)
-    # SB always first, BB second
-    postflop_order = ["SB", "BB"] if "SB" in blinds and "BB" in blinds else blinds
-    postflop_order += non_blinds
-
-    hero_pf_idx = postflop_order.index(hero_pos) if hero_pos in postflop_order else -1
-    villain_pf_idx = postflop_order.index(villain_pos) if villain_pos in postflop_order else -1
-
-    return "ip" if hero_pf_idx > villain_pf_idx else "oop"
-
-
-def _find_preflop_caller(preflop_actions: str, aggressor_pos: str,
-                         num_players: int = 8) -> str | None:
-    """Find the last caller in preflop (the opponent who called the aggressor)."""
-    pos_order = POSITION_ORDERS.get(num_players, POSITION_ORDERS[8])
-    parts = preflop_actions.split("-")
-
-    # Check continuation actions first (parts after N positions)
-    if len(parts) > num_players:
-        active = [i for i in range(num_players) if parts[i] not in ("F", "")]
-        cont_idx = 0
-        last_caller_pos = None
-        for j in range(num_players, len(parts)):
-            if cont_idx >= len(active):
-                cont_idx = 0
-            pos_idx = active[cont_idx]
-            if parts[j] == "C" and pos_order[pos_idx] != aggressor_pos:
-                last_caller_pos = pos_order[pos_idx]
-            cont_idx += 1
-        if last_caller_pos:
-            return last_caller_pos
-
-    # Check within the N positions for callers
-    for i in range(min(num_players, len(parts))):
-        code = parts[i]
-        if code == "C" and i < len(pos_order) and pos_order[i] != aggressor_pos:
-            return pos_order[i]
-
-    return None
+    idx = order.index(hero_pos)
+    before = parts[:idx]
+    raises = [i for i, token in enumerate(before) if is_raise(token)]
+    if not raises:
+        return "limp_pot" if "C" in before else "open_raise"
+    if len(raises) >= 2:
+        return "facing_3bet" if len(raises) == 2 else "facing_4bet"
+    raised = idx < len(parts) and is_raise(parts[idx])
+    if "C" in before[raises[0] + 1:]:
+        return "squeeze" if raised else "possible_squeeze"
+    return "hero_3bet" if raised else "facing_open"
 
 
 def _identify_preflop_aggressor(preflop_actions: str, num_players: int = 8) -> str | None:
-    """Identify the preflop aggressor (last raiser) position."""
-    pos_order = POSITION_ORDERS.get(num_players, POSITION_ORDERS[8])
-    parts = preflop_actions.split("-")
+    last = None
+    for pos, token in seat_actions(preflop_actions.split("-"), num_players):
+        if is_raise(token):
+            last = pos
+    return last
 
-    last_raiser_pos = None
-    for i, code in enumerate(parts):
-        if i < len(pos_order) and (code.startswith("R") or code.startswith("AI")):
-            last_raiser_pos = pos_order[i]
 
-    # Also check continuation actions after the N positions
-    # These are re-actions by earlier active players
-    if len(parts) > num_players:
-        active = [i for i in range(num_players) if parts[i] not in ("F", "")]
-        cont_idx = 0
-        for j in range(num_players, len(parts)):
-            if cont_idx >= len(active):
-                cont_idx = 0
-            if parts[j].startswith("R") or parts[j].startswith("AI"):
-                last_raiser_pos = pos_order[active[cont_idx]]
-            cont_idx += 1
-
-    return last_raiser_pos
+def _preflop_caller(actions: str, hero: str, npl: int) -> str | None:
+    """Prefer the last continuation caller, else the first opening-round caller."""
+    parts = actions.split("-")
+    first = None
+    last = None
+    initial = sum(bool(t) for t in parts[:npl])
+    for i, (pos, token) in enumerate(seat_actions(parts, npl)):
+        if token == "C" and pos != hero:
+            if i >= initial:
+                last = pos
+            elif first is None:
+                first = pos
+    return last or first
 
 
 def categorize_postflop_action(
@@ -466,80 +174,26 @@ def categorize_postflop_action(
     num_players: int = 8,
     board: str | None = None,
 ) -> str:
-    """Categorize a postflop hero decision into a spot bucket.
-
-    street: "flop", "turn", "river"
-    hero_pos: hero's position
-    street_actions_before_hero: list of {position, action} dicts on this street before hero acts
-    preflop_actions: full preflop action string
-    num_players: table size
-
-    Returns one of:
-        cbet_ip, cbet_oop, facing_cbet_ip, facing_cbet_oop,
-        probe, facing_probe, donk, check_raise
-    """
-    pf_aggressor = _identify_preflop_aggressor(preflop_actions, num_players)
-    hero_is_pf_aggressor = (pf_aggressor == hero_pos)
-
-    # Determine what happened before hero on this street
-    checks_before = []
-    bets_before = []
-    for act in street_actions_before_hero:
-        code = act.get("action", "")
-        pos = act.get("position", "")
-        if code == "X":
-            checks_before.append(pos)
-        elif code.startswith("R") or code == "C":
-            bets_before.append({"position": pos, "action": code})
-
-    # Determine IP/OOP relative to the main opponent
-    # Use the PF aggressor as villain if hero isn't the aggressor,
-    # otherwise find the caller from preflop actions or street actions
-    villain_pos = None
-    if not hero_is_pf_aggressor and pf_aggressor:
-        villain_pos = pf_aggressor
-    elif street_actions_before_hero:
-        villain_pos = street_actions_before_hero[0]["position"]
-    else:
-        # Hero is PF aggressor, find the caller from preflop
-        villain_pos = _find_preflop_caller(preflop_actions, hero_pos, num_players)
-
-    if villain_pos:
-        ip_oop = _determine_postflop_position(hero_pos, villain_pos, num_players)
-    else:
-        ip_oop = "ip"  # default fallback
-
-    has_bet_before = len(bets_before) > 0
-
-    if not has_bet_before:
-        # No bets before hero — hero is first to bet or checks
-        if hero_is_pf_aggressor:
-            # PF aggressor, no bets before = c-bet opportunity
-            return f"cbet_{ip_oop}"
-        else:
-            # Not PF aggressor = probe / donk opportunity
-            # Whether checks came before or hero acts first, if they're not
-            # the PF aggressor and there's no bet, it's a probe spot
+    """Classify a deviation relative to the preflop aggressor."""
+    aggressor = _identify_preflop_aggressor(preflop_actions, num_players)
+    prior = street_actions_before_hero
+    bettor = next((a.get("position", "") for a in prior
+                   if a.get("action", "").startswith("R") or a.get("action") == "C"), None)
+    if bettor is None:
+        if hero_pos != aggressor:
             return "probe"
-    else:
-        # There's a bet before hero
-        first_bettor = bets_before[0]["position"]
+    elif any(a.get("action") == "X" and a.get("position") == hero_pos for a in prior):
+        return "check_raise"
+    elif hero_pos == aggressor and bettor != aggressor:
+        return "facing_probe"
 
-        # Check if hero previously checked this street (check-raise)
-        if hero_pos in checks_before:
-            return "check_raise"
-
-        if first_bettor == pf_aggressor:
-            # PF aggressor bet — this is a c-bet we're facing
-            return f"facing_cbet_{ip_oop}"
-        else:
-            # Non-aggressor bet (donk or probe)
-            if hero_is_pf_aggressor:
-                # We're the PF aggressor, villain bet first = facing donk/probe
-                return "facing_probe"
-            else:
-                # Neither is PF aggressor, or villain is betting
-                return f"facing_cbet_{ip_oop}"  # generic facing bet
+    villain = aggressor
+    if not villain or villain == hero_pos:
+        villain = prior[0]["position"] if prior else _preflop_caller(
+            preflop_actions, hero_pos, num_players)
+    position = ip_oop(hero_pos, villain, num_players) if villain else "IP"
+    prefix = "cbet" if bettor is None else "facing_cbet"
+    return f"{prefix}_{position.lower() if position != '?' else 'ip'}"
 
 
 def categorize_spot(
@@ -643,28 +297,14 @@ def identify_primary_villain(
     preflop_actions = hand.get("preflop_actions", "")
     num_players = hand.get("players_at_table", 8)
 
-    if street == "preflop":
-        agg = _identify_preflop_aggressor(preflop_actions, num_players)
-        if agg and agg != hero_pos:
-            return agg
-        return None
-
-    if street_actions_before_hero:
-        last_bettor = None
-        for act in street_actions_before_hero:
-            code = act.get("action", "")
-            pos = act.get("position", "")
-            if not pos or pos == hero_pos:
-                continue
-            if code.startswith("R") or code.startswith("AI"):
-                last_bettor = pos
-        if last_bettor:
-            return last_bettor
+    if street != "preflop":
+        for act in reversed(street_actions_before_hero or []):
+            pos = act.get("position")
+            if pos and pos != hero_pos and is_raise(act.get("action", "")):
+                return pos
 
     agg = _identify_preflop_aggressor(preflop_actions, num_players)
-    if agg and agg != hero_pos:
-        return agg
-    return None
+    return agg if agg != hero_pos else None
 
 
 def _get_board_for_street(hand: dict, street: str) -> str | None:

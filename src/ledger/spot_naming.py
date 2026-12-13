@@ -175,3 +175,107 @@ def telegram_bias_summary(row: Mapping) -> str:
     if n and ev:
         return f"明顯傾向：{label}（{n} 手，共損失 {ev:.2f}bb）"
     return f"明顯傾向：{label}"
+
+
+CAT_ZH = {
+    "RFI": "開池", "vsOpen": "面對開池", "vsRaiseCall": "面對開池+跟注",
+    "vsSqueeze": "被擠壓", "vs3bet": "被 3bet", "vsCold3bet": "冷面對 3bet",
+    "vs4bet": "被 4bet", "vsCold4bet": "冷面對 4bet",
+    **_STREET_ZH,
+}
+FACING_ZH = {"first_to_act": "首動", "vs_bet": "面對下注", "vs_check": "面對過牌",
+             "vs_raise": "面對加注"}
+
+_ACTION_ZH = {"x": "過牌", "b": "下注", "c": "跟注", "r": "加注", "f": "棄牌"}
+
+
+def _actions_zh(raw: str) -> str:
+    actions = []
+    for token in str(raw or "").split("-"):
+        key = token.strip().lower()[:1]
+        actions.append(_ACTION_ZH.get(key, token))
+    return "→".join(action for action in actions if action)
+
+
+def action_line_zh(row: dict) -> str:
+    """Translate one exact taxonomy leaf into a table-readable action line."""
+    leaf = str(row.get("representative_leaf") or row.get("spot_leaf") or "")
+    cat = str(row.get("spot_category") or "")
+    if cat not in _STREET_ZH:
+        hero = row.get("hero_pos") or row.get("hero_cat") or "Hero"
+        villain = row.get("villain_cat")
+        rel = row.get("ip_oop")
+        where = f"（{rel}）" if rel else ""
+        target = f"{villain} " if villain else ""
+        wording = {
+            "RFI": "率先開池",
+            "vsOpen": f"面對 {target}開池",
+            "vsRaiseCall": f"面對 {target}開池及一人跟注",
+            "vsSqueeze": f"面對 {target}squeeze",
+            "vs3bet": f"面對 {target}3bet",
+            "vsCold3bet": f"cold call 前面對 {target}3bet",
+            "vs4bet": f"面對 {target}4bet",
+            "vsCold4bet": f"cold call 前面對 {target}4bet",
+        }.get(cat, CAT_ZH.get(cat, cat or "這個情境"))
+        return f"Hero {hero}{where}，{wording}"
+
+    parts = leaf.split(":")
+    pot = parts[1] if len(parts) > 1 else "?"
+    matchup = parts[2] if len(parts) > 2 else ""
+    leaf_hero, _, leaf_villain = matchup.partition("v")
+    hero = row.get("hero_pos") or row.get("hero_cat") or leaf_hero or "Hero"
+    villain = row.get("villain_cat") or leaf_villain
+    rel = row.get("ip_oop") or (parts[3] if len(parts) > 3 else "")
+    chunks = [f"{pot}｜Hero {hero}" + (f" 對 {villain}" if villain else "")
+              + (f"，{rel}" if rel else "")]
+    match = re.search(r":\[([^\]]*)\]:", leaf)
+    if match:
+        histories = match.group(1).split("|")
+        if histories and histories[0] not in {"", "-", "None", "null"}:
+            chunks.append(f"翻牌 {_actions_zh(histories[0])}")
+        if cat == "river" and len(histories) > 1 and histories[1] not in {
+                "", "-", "None", "null"}:
+            chunks.append(f"轉牌 {_actions_zh(histories[1])}")
+    facing = parts[-1] if parts else ""
+    node = {
+        "first_to_act": f"{CAT_ZH[cat]}輪到 Hero 先行動",
+        "vs_bet": f"{CAT_ZH[cat]} Hero 面對下注",
+        "vs_check": f"{CAT_ZH[cat]}對手過牌到 Hero",
+        "vs_raise": f"{CAT_ZH[cat]} Hero 面對加注",
+    }.get(facing, f"{CAT_ZH[cat]} {FACING_ZH.get(facing, facing)}")
+    chunks.append(node)
+    return "；".join(chunks)
+
+
+# ── human-readable spot description (pure) ─────────────────────────────────
+def spot_desc_zh(row: dict) -> str:
+    """Describe a leaderboard family or a single action line."""
+    cat = row.get("spot_category")
+    if cat in _STREET_ZH:
+        return action_line_zh(row)
+
+    parent = row.get("diagnosis_level") == "parent"
+    key = row.get("diagnosis_key" if parent else "spot_leaf") or ""
+    hero_cat = row.get("hero_cat")
+    hero = row.get("hero_pos") or hero_cat
+    villain = row.get("villain_cat")
+    rel = row.get("ip_oop")
+    if parent:
+        hero = f"Hero {hero or '?'}"
+        villain = villain or "?"
+    if cat == "RFI":
+        return f"{hero} 開池"
+    if cat == "vsOpen":
+        return f"{hero} 面對 {villain} 開池"
+    if cat in ("vs3bet", "vsCold3bet", "vs4bet", "vsCold4bet", "vsSqueeze"):
+        flat = cat == "vsSqueeze" and "flat_vsSqueeze" in key
+        if parent:
+            matchup = f"{hero} flat 後對 {villain} squeeze" if flat else f"{hero} 對 {villain}"
+            if rel:
+                matchup += f"、處於 {rel}"
+            return matchup if flat else f"{matchup}，{CAT_ZH[cat]}"
+        label = "flat 後面對 squeeze" if flat else CAT_ZH[cat]
+        return f"{hero_cat} {label}（對手 {villain}，你 {rel or '?'}）"
+    if parent:
+        return action_line_zh(row)
+    return f"{hero_cat} {CAT_ZH.get(cat, cat)}（對手 {villain}）"

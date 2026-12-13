@@ -65,7 +65,7 @@ def _load_source_hand(dec: dict, detail_loader=None) -> dict:
     hero_pos = dec.get("hand_position") or dec.get("position")
     if depth is None or not hero_pos:
         raise ValueError("online ledger hand is missing archive/depth/position")
-    from src.gtow.solution_url import _parsed_hand_from_analyze
+    from src.gtow.reconstruct import parsed_hand_from_analyze
     detail = load_archived_detail(raw_path)
     if detail is None:
         if detail_loader is None:
@@ -74,7 +74,7 @@ def _load_source_hand(dec: dict, detail_loader=None) -> dict:
         detail = detail_loader(dec.get("gtow_hand_id"))
         if not detail:
             raise ValueError("online ledger hand detail is unavailable")
-    return _parsed_hand_from_analyze(
+    return parsed_hand_from_analyze(
         detail, hero_pos, float(depth), dec.get("gametype") or "MTTGeneral")
 
 

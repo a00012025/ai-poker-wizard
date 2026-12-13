@@ -6,14 +6,15 @@ import re
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
+from .accounts import run_with_user_token
 from .queue_views import _gtow_drill_lifetime_html
 
 
 def _build_review_training_url(hand: dict, option: dict):
     """Review preflop drills use the same solver-backed ranges as Queue."""
     if option.get("street") == "preflop":
-        from src.training.queue_sources import depths_for_scope
         from src.training.queue_solver import queue_drill_url_for_decisions
+        from src.training.queue_sources import depths_for_scope
         decision = {**option, "_hand": hand, "hero_hand": hand.get("hero_hand")}
         return queue_drill_url_for_decisions(
             [decision], depths_for_scope(option.get("depth_scope") or "all"),
@@ -89,14 +90,9 @@ async def handle_review_drill_button(
         )
         from src.training.trainer_url import apply_trainer_defaults
 
-        def build_url():
-            bot._setup_user_token(user_id, refresh_token)
-            try:
-                return _build_review_training_url(hand, option)
-            finally:
-                bot._clear_user_token()
-
-        url = await asyncio.to_thread(build_url)
+        url = await run_with_user_token(
+            bot, user_id, refresh_token, _build_review_training_url, hand, option
+        )
         if not url:
             await context.bot.send_message(
                 chat_id,
@@ -246,20 +242,10 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
         if not refresh_token:
             await context.bot.send_message(chat_id, "請先使用 /settoken 綁定 GTO Wizard 帳號。")
             return
-        from src.training.batch_drills import provision_drills
         from src.gtow.api import get_next_actions, get_spot_solution
+        from src.training.batch_drills import provision_drills
         from src.training.drill_service import GTOWDrillClient
         client = GTOWDrillClient(user_id, refresh_token)
-
-        def provision():
-            bot._setup_user_token(user_id, refresh_token)
-            try:
-                return provision_drills(
-                    label, solution_loader=get_spot_solution, next_actions_loader=get_next_actions,
-                    ensure_drill=lambda url, name: client.ensure_drill(url, name, tags=(label,)),
-                )
-            finally:
-                bot._clear_user_token()
 
         async with bot.db.pool.acquire() as conn:
             async with conn.transaction():
@@ -271,7 +257,11 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
                     await context.bot.send_message(chat_id, f"{label} drills 正在建立中，完成後會通知你。")
                     return
                 await context.bot.send_message(chat_id, "正在取得各位置與深度的 solver 範圍並建立 drills，可能需要幾分鐘。")
-                result = await asyncio.to_thread(provision)
+                result = await run_with_user_token(
+                    bot, user_id, refresh_token, provision_drills, label,
+                    solution_loader=get_spot_solution, next_actions_loader=get_next_actions,
+                    ensure_drill=lambda url, name: client.ensure_drill(url, name, tags=(label,)),
+                )
         text = (f"🎯 {label} drills：新建 {result.created}，沿用 {result.reused}，"
                 f"失敗 {result.failed}。")
         if result.failed:

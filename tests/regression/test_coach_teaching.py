@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-from src.coach import ranges, responses
+from src.coach import explanations, ranges, responses
 from src.coach import teaching as ct
 from src.coach.causal_rules import explanation_priorities
-from src.coach.decisions import render_decision_evidence
-from src.solver import gto_formatter as gf
+from src.coach.decisions import build_decision_evidence, render_decision_evidence
+from src.solver import strategy as solver_strategy
 from tests.regression.coach_fixtures import (
     _aa_two_tone_suit_solution,
     _h3818_like_context,
@@ -108,7 +108,7 @@ def test_coach_teaching_names_non_flush_air_folds_separately():
 def test_coach_teaching_surfaces_two_tone_pair_suit_selector():
     """A material AA suit split becomes a cautious, grounded coaching fact."""
     solution, player_info = _aa_two_tone_suit_solution()
-    story = ranges.same_class_suit_story(solution, player_info, "AsAh")
+    story = explanations.same_class_suit_story(solution, player_info, "AsAh")
     assert story is not None
     assert "Ad" in story["interpretation"]
     assert story["with_suit_aggression"] > 0.85
@@ -226,7 +226,7 @@ def test_coach_teaching_h3840_explains_showdown_value_against_draws():
 def test_coach_teaching_keeps_off_tree_hero_decision_visible_and_neutral():
     """A 0%-reach Hero action is still a decision, but has no EV verdict."""
     context = _h3835_multi_decision_context()
-    hero_idx = gf.combo_index_for_hand("9c3c")
+    hero_idx = solver_strategy.combo_index_for_hand("9c3c")
     turn_solution = context["solutions"][3]
     turn_solution["players_info"][0]["range"][hero_idx] = 0.0
 
@@ -255,7 +255,9 @@ def test_coach_teaching_h3818_keeps_range_and_blocker_roles_separate():
     assert decision["hero_role"]["range_band"] == "range 底端"
     assert decision["hero_role"]["made_hand_label"] == "未成牌"
     assert decision["blocker"]["direction"] == "unfavorable"
-    assert decision["blocker"]["same_class_suit_sensitivity"] == "high"
+    context = _h3818_like_context()
+    card = build_decision_evidence(context, context["hero_spots"][0], context["solutions"][0])
+    assert card["blocker"]["same_class_suit_sensitivity"] == "high"
     assert "強牌結構" in explanation_priorities(decision)[0]
     assert decision["size_structure"] is not None, "larger size is more polarized"
 
@@ -294,7 +296,7 @@ def test_coach_teaching_normalizes_gtow_fullhouse_alias():
             "actions_total_combos": {"RAI": 10},
         }],
     }
-    assert ranges._category_shares(player_info) == {"full_house": 0.25}
+    assert ranges.category_shares(player_info) == {"full_house": 0.25}
     assert ranges.action_composition(player_info, "RAI") == {"full_house": 1.0}
     assert ranges.MADE_ZH[ranges.normalize_category("fullhouse")] == "葫蘆"
 
@@ -344,7 +346,7 @@ def test_coach_teaching_advanced_equity_buckets_quantify_range_and_size_shape():
 
 def test_coach_teaching_blocker_frequency_delta_keeps_opponent_card_semantics():
     """Per-card action deltas are conditional on Villain's card, not Hero's hand."""
-    effects = ranges.opponent_card_action_effects({"blockers_frequencies": [
+    effects = explanations.opponent_card_action_effects({"blockers_frequencies": [
         {"card": "As", "actions": [{"action": "X", "frequency": 0.04}, {"action": "R2", "frequency": -0.03}]},
         {"card": "Qh", "actions": [{"action": "R2", "frequency": 0.02}]},
     ]}, "R2")
@@ -388,7 +390,7 @@ def test_coach_teaching_distinguishes_actual_size_from_solver_bucket():
 def test_coach_teaching_keeps_low_reach_node_with_caveat():
     """Low-reach river: keep useful node facts, but downgrade confidence."""
     context = _h3818_like_context()
-    idx = gf.combo_index_for_hand("QdJs")
+    idx = solver_strategy.combo_index_for_hand("QdJs")
     context["solutions"][0]["players_info"][0]["range"][idx] = 0.0035
     digest = ct.build_teaching_digest(context)
     assert digest["confidence"] == "medium"
@@ -516,7 +518,7 @@ def test_showdown_work_is_limited_to_requested_evidence(monkeypatch):
     # The check explanation must use the original range, even if the response
     # node no longer contains JJ. Shared combos need only one ranking per board.
     response = context["responses"]["X-R15.85"]
-    response["players_info"][0]["range"][gf.combo_index_for_hand("JcJh")] = 0
+    response["players_info"][0]["range"][solver_strategy.combo_index_for_hand("JcJh")] = 0
     turn = _digest_with_responses(context)["decisions"][1]
     assert "JJ" in turn["check_story"]["ahead_of"]
     assert "JJ" not in turn["aggression_job"]["value_targets"]

@@ -10,17 +10,11 @@ from .cards import _canon_hand_token, _hand_lines, _hero_literal, _is_noise
 
 _ALL_IN = {"all", "all-in", "allin", "ai", "jam", "shove"}
 
-# ── batch splitting ──────────────────────────────────────────────────────────
-# A new hand begins on a "header" line; every other content line is a street of
-# the current hand. In this shorthand a street ALWAYS leads with the new board
-# card(s) (e.g. "Q93 …", "5 …", "Kh …"), while a new hand leads with a stack
-# marker ("Eff …"), "Hero …", or a seat ("UTG …", "+1 …") — so the first token
-# discriminates them cleanly. Result/annotation lines are dropped.
 _POS_TOKENS = {
     "utg", "utg+1", "utg+2", "utg1", "utg2", "lj", "hj", "co", "btn", "bu",
     "sb", "bb", "mp", "ep", "+1", "+2",
 }
-_HEADER_FIRST = {"eff", "eff.", "effective", "有效", "hero", "icm"} | _POS_TOKENS
+_EFF = {"eff", "effective", "有效"}
 # A tournament-stage qualifier can be the only preamble before a complete
 # preflop note.  Keep this deliberately phrase-based: matching a bare word
 # such as "near" would turn ordinary postflop annotations into phantom hands.
@@ -38,19 +32,6 @@ _FINAL_COUNT_RE = re.compile(
     r"(?:left|remaining)\b",
     re.IGNORECASE,
 )
-def _first_token(line: str) -> str:
-    m = re.match(r"\s*(\S+)", line)
-    return m.group(1).strip(",.;:").lower() if m else ""
-
-
-def _is_header(line: str) -> bool:
-    tok = _first_token(line)
-    # exact seat/keyword, or a glued stack form: "Eff17"/"eff50bb"/"有效50bb"
-    return (bool(_STAGE_HEADER_RE.match(line) or _PCT_STAGE_RE.match(line))
-            or tok in _HEADER_FIRST or bool(re.match(r"eff\d", tok))
-            or tok.startswith("有效") or bool(re.match(r"(utg|u)\d+$", tok))
-            or bool(re.match(r"\d+(?:\.\d+)?bb$", tok))
-            or _is_narrative_hand(line))
 
 
 def _is_narrative_hand(line: str) -> bool:
@@ -68,83 +49,57 @@ def _is_narrative_hand(line: str) -> bool:
                               line, re.I)))
 
 
+def _header_kind(line: str) -> str | None:
+    """A new stack/stage always starts a hand. A seat can continue its header."""
+    tok = line.split(None, 1)[0].strip(",.;:").lower()
+    if tok == "icm" or _PCT_STAGE_RE.match(line):
+        return "icm"
+    if _STAGE_HEADER_RE.match(line):
+        return "stage"
+    if (tok in _EFF or tok.startswith("有效")
+            or re.match(r"eff\d|\d+(?:\.\d+)?bb$", tok)):
+        return "stack"
+    if (tok in _POS_TOKENS or tok == "hero" or re.fullmatch(r"(utg|u)\d+", tok)
+            or _is_narrative_hand(line)):
+        return "action"
+    return None
+
+
 def _is_bare_stack_header(line: str) -> bool:
-    """True for an incomplete stack-only header like ``Eff 21bb``.
-
-    Live notes sometimes put the effective stack on its own line, then start
-    the actual preflop action on the next line (often with a seat token such
-    as ``UTG``).  Such a seat-led line is a continuation of the same hand, not
-    a new hand.
-    """
-    toks = [t for t in re.split(r"\s+", line.strip()) if t]
-    if not toks:
-        return False
-    first = _clean_word(toks[0])
-    if re.match(r"^(eff|有效)\d+(?:\.\d+)?bb$", first):
-        return len(toks) == 1
-    if first in {"eff", "eff.", "effective", "有效"}:
-        return len(toks) == 2 and _bb_number_with_unit(toks[1]) is not None
-    return False
-
-
-def _starts_stack_header(line: str) -> bool:
-    tok = _first_token(line)
-    return (bool(_PCT_STAGE_RE.match(line))
-            or tok in {"eff", "eff.", "effective", "有效", "icm"}
-            or bool(re.match(r"eff\d", tok))
-            or tok.startswith("有效")
-            or bool(re.match(r"\d+(?:\.\d+)?bb$", tok)))
-
-
-def _is_stage_preamble(line: str) -> bool:
-    """A stage/stack note without hero cards still needs its preflop line."""
-    if not (_first_token(line) == "icm" or _PCT_STAGE_RE.match(line)
-            or _STAGE_HEADER_RE.match(line)):
-        return False
-    return not any(_canon_hand_token(tok) for tok in line.split())
+    words = line.split()
+    first = _clean_word(words[0])
+    if len(words) == 1:
+        return bool(re.fullmatch(r"(eff|有效)\d+(?:\.\d+)?bb", first))
+    return len(words) == 2 and first in _EFF and _bb_number_with_unit(words[1]) is not None
 
 
 def split_batch(text: str) -> list[str]:
-    """Split a pasted batch into hand blocks.
-
-    A header line (leads with Eff / Hero / a seat / a recognized tournament
-    stage such as ``Near bubble``) starts a new hand; any other content line is
-    a street of the current hand; result/noise lines are dropped. Handles
-    batches where only the first hand says "Eff" and later hands lead with
-    "Hero …" / a seat / a stage qualifier, plus quick preflop-only notes
-    stacked back to back.
-    """
+    """Keep street lines with their hand and drop preamble questions and results."""
     blocks: list[list[str]] = []
+    previous = None
     for line in text.splitlines():
         if _is_noise(line):
             continue
-        if not blocks and not _is_header(line):
-            # A natural-language question before the first hand is context,
-            # not a phantom hand. Street lines still belong to a prior header.
+        kind = _header_kind(line)
+        if kind is None:
+            if blocks:
+                blocks[-1].append(line.rstrip())
             continue
-        if (blocks and len(blocks[-1]) == 1
-                and _is_stage_preamble(blocks[-1][0])
-                and _is_header(line) and not _starts_stack_header(line)
-                and not _STAGE_HEADER_RE.match(line)):
-            # The stage line and seat-led action are one preflop header.
-            # Keeping them on separate lines makes the action look like a flop.
-            blocks[-1][0] += " " + line.strip()
-            continue
-        if blocks and _is_bare_stack_header(blocks[-1][0]) and len(blocks[-1]) == 1:
-            # ``Eff 21bb`` followed by ``UTG call ...`` is one hand; starting a
-            # new block would leave a parse-failed stack-only phantom hand.
-            if (_is_header(line) and not _is_bare_stack_header(line)
-                    and not _starts_stack_header(line)):
+        if blocks and len(blocks[-1]) == 1:
+            header = blocks[-1][0]
+            if (kind == "action" and previous in {"icm", "stage"}
+                    and not any(map(_canon_hand_token, header.split()))):
+                # A stand-alone tournament stage joins the preflop line.
+                blocks[-1][0] += " " + line.strip()
+                continue
+            if kind in {"action", "stage"} and _is_bare_stack_header(header):
                 blocks[-1].append(line.rstrip())
                 continue
-        if _is_header(line) or not blocks:
-            blocks.append([line.rstrip()])
-        else:
-            blocks[-1].append(line.rstrip())
-    return ["\n".join(b) for b in blocks]
+        blocks.append([line.rstrip()])
+        previous = kind
+    return ["\n".join(block) for block in blocks]
 
 
-# ── live shorthand tokenization and deterministic replay ─────────────────────
 _POS_ALIASES = {
     "utg": "UTG", "u": "UTG", "utg1": "UTG+1", "utg+1": "UTG+1",
     "u1": "UTG+1", "u+1": "UTG+1", "+1": "UTG+1",
@@ -171,13 +126,8 @@ def _norm_pos(tok: str) -> str | None:
 
 
 def _bb_number(tok: str) -> str | None:
-    t = _clean_word(tok)
-    m = re.match(r"^(\d+(?:\.\d+)?)bb$", t)
-    if m:
-        return m.group(1)
-    if re.match(r"^\d+(?:\.\d+)?$", t):
-        return t
-    return None
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)(?:bb)?", _clean_word(tok))
+    return match[1] if match else None
 
 
 def _bb_number_with_unit(tok: str) -> str | None:
@@ -200,7 +150,7 @@ def _effective_bb_from_preflop_tokens(
         glued = re.match(r"^(?:eff|effective|有效)(\d+(?:\.\d+)?)bb$", clean[i])
         if glued:
             return glued.group(1)
-        if clean[i] in {"eff", "eff.", "effective", "有效"} and i + 1 < len(toks):
+        if clean[i] in _EFF and i + 1 < len(toks):
             explicit = _bb_number_with_unit(toks[i + 1])
             if explicit is not None:
                 return explicit
@@ -322,46 +272,25 @@ def extract_chip_ev_stacks(text: str, hand: dict) -> dict:
 def _live_preflop_events(toks: list[str], hero_pos: str,
                          eff: str) -> list[tuple[str, str]]:
     """Extract explicitly mentioned preflop actor events from one live line."""
-    # H5's raw note ended "hefo all in".  Normalize this specific actor typo
-    # before scanning so it also serves as a boundary for the prior actor's
-    # action phrase (LJ r6), then records hero's continuation shove.
+    # In H5 "hefo" is both a new actor boundary and Hero's continuation shove.
     toks = ["hero" if _clean_word(tok) == "hefo" else tok for tok in toks]
-    events: list[tuple[str, str]] = []
     named_stacks = _named_stacks_from_tokens(toks, hero_pos)
-    i = 0
-    while i < len(toks):
-        pos = None
-        action_start = None
-        if _clean_word(toks[i]) == "hero":
-            if i + 1 < len(toks):
-                maybe_pos = _norm_pos(toks[i + 1])
-                if maybe_pos:
-                    pos = maybe_pos
-                    action_start = i + 2
-                    i += 1
-                else:
-                    pos = hero_pos
-                    action_start = i + 1
+    events = []
+    for i, tok in enumerate(toks[:-1]):
+        if _clean_word(tok) == "hero":
+            if _norm_pos(toks[i + 1]):
+                continue  # The following seat owns this action.
+            pos = hero_pos
         else:
-            maybe_pos = _norm_pos(toks[i])
-            # In a spaced stack header (``Eff 5 bb``), ``bb`` is a unit, not
-            # the big-blind actor.  Treating it as a seat fabricated an opening
-            # BB shove before the real LJ shove.  Keep this header-specific so
-            # ``LJ raise 2 BB fold`` can still name the actual BB actor.
-            if (maybe_pos == "BB" and i >= 2
-                    and _bb_number(toks[i - 1]) is not None
-                    and _clean_word(toks[i - 2])
-                    in {"eff", "eff.", "effective", "有效"}):
-                maybe_pos = None
-            if maybe_pos:
-                pos = maybe_pos
-                action_start = i + 1
-        if pos and action_start is not None:
-            code = _action_code_from_tokens(
-                toks, action_start, default_stack=named_stacks.get(pos, eff))
+            pos = _norm_pos(tok)
+            # In "Eff 5 bb", bb is a unit. In "LJ raise 2 BB fold" it's an actor.
+            if (pos == "BB" and i >= 2 and _clean_word(toks[i - 2]) in _EFF
+                    and _bb_number(toks[i - 1]) is not None):
+                continue
+        if pos:
+            code = _action_code_from_tokens(toks, i + 1, named_stacks.get(pos, eff))
             if code:
                 events.append((pos, code))
-        i += 1
     return events
 
 

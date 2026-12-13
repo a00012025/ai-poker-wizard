@@ -10,7 +10,7 @@ from typing import Callable
 
 from src.hands.hh_deviation_check import check_hand
 from src.hands.card_display import cards_to_emoji
-from src.solver.gto_formatter import normalize_hand_name
+from src.solver.strategy import normalize_hand_name
 
 
 _PHASE_LABELS = {

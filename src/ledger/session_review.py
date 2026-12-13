@@ -22,7 +22,10 @@ from src.training import queue_feed as qf, queue_sources
 from src.ledger.action_bias import bias_suffix
 from src.ledger.action_bias import LOSSY_MIN_BB
 from src.training.queue_feed import TPE
-from src.ledger.scorecard import spot_desc_zh
+from src.ledger.decision_history import action_line, decision_action_context, is_real_hu
+from src.ledger.game_points import selected_action, street_of
+from src.ledger.scorecard_render import exact_analyze_url
+from src.ledger.spot_naming import spot_desc_zh
 from src.hands.card_display import cards_to_emoji
 
 TOP_SPOTS = 2
@@ -106,9 +109,6 @@ FROM top_decisions d
 JOIN ledger_hands h ON h.gtow_hand_id = d.gtow_hand_id
 ORDER BY d.ev_loss_bb DESC, d.played_at DESC
 """
-
-STREET_LABELS = {"preflop": "翻前", "flop": "Flop", "turn": "Turn", "river": "River"}
-
 
 # ── resolve + compute ──────────────────────────────────────────────────────────
 async def resolve_session(conn, session_id: int | None = None) -> dict | None:
@@ -214,8 +214,7 @@ async def _decision_items(conn, session_id: int,
     for r in rows:
         row = dict(r)
         entries = queue_sources.json_list(row["source_hands"])
-        hand_urls = queue_sources.gtow_analyze_hands_urls([row["ref_hand_id"]])
-        exact_url = hand_urls[0][0] if hand_urls else None
+        exact_url = exact_analyze_url([row["ref_hand_id"]])
         detail = await asyncio.to_thread(load, row.get("raw_path"))
         action_ctx = decision_action_context(row, detail)
         is_real_hu = bool(action_ctx.get("is_real_hu"))
@@ -288,11 +287,7 @@ def _decision_study_link(row: dict, user_id: int | None, detail: dict) -> dict |
 
 
 def hand_desc(row: dict, *, is_real_hu: bool = False) -> str:
-    desc = spot_desc_zh({
-        "spot_category": row.get("spot_category"), "spot_leaf": row.get("spot_leaf"),
-        "hero_cat": row.get("hero_cat"), "villain_cat": row.get("villain_cat"),
-        "ip_oop": row.get("ip_oop"), "hero_pos": row.get("hero_pos"),
-        "street": row.get("spot_category")})
+    desc = spot_desc_zh(row)
     return _mark_hu_pot(desc) if is_real_hu else desc
 
 
@@ -306,19 +301,6 @@ def _mark_hu_pot(desc: str) -> str:
     return desc
 
 
-def _active_positions_at_gp(gp: dict) -> set[str]:
-    players = ((gp.get("real_game") or {}).get("players") or [])
-    return {str(p.get("position") or "").upper() for p in players
-            if not p.get("is_folded") and p.get("position")}
-
-
-def _gp_is_real_hu(gp: dict, street: str) -> bool:
-    # User-facing HU means the actual remaining seats are SB and BB.
-    # A CO-vs-SB / BTN-vs-BB postflop pot is still a non-HU table spot even
-    # when all other players have folded.
-    return street != "preflop" and _active_positions_at_gp(gp) == {"SB", "BB"}
-
-
 def _entries_are_all_real_hu(entries: list[dict]) -> bool:
     load = cache(_load_detail)
     for entry in entries:
@@ -329,10 +311,10 @@ def _entries_are_all_real_hu(entries: list[dict]) -> bool:
         street = entry["street"]
         idx = entry["decision_idx"]
         for gp in (detail.get("game_analysis") or {}).get("game_points") or []:
-            if _street_of_gp(gp) != street or not _hero_actions(gp, hero):
+            if street_of(gp) != street or not selected_action(gp, hero):
                 continue
             if idx == 0:
-                if not _gp_is_real_hu(gp, street):
+                if not is_real_hu(gp, street):
                     return False
                 break
             idx -= 1
@@ -341,169 +323,11 @@ def _entries_are_all_real_hu(entries: list[dict]) -> bool:
     return True
 
 
-def _hero_actions(gp: dict, hero: str) -> list[dict]:
-    if (gp.get("real_game_action") or {}).get("position", "") != hero:
-        return []
-    actions = (gp.get("analysis_solved") or {}).get("available_actions") or []
-    return actions if any(a.get("selected") for a in actions) else []
-
-
-_ACTION_ZH = {
-    "F": "Fold", "C": "Call", "X": "Check", "RAI": "All-in", "AI": "All-in",
-}
-
-
-def _street_of_gp(gp: dict) -> str:
-    t = ((gp.get("real_game") or {}).get("current_street") or {}).get("type", "")
-    t = (t or "").lower()
-    return t if t in {"preflop", "flop", "turn", "river"} else "preflop"
-
-
-def _norm_code(code: str | None) -> str:
-    if not code:
-        return ""
-    c = str(code).upper()
-    if c == "RAI":
-        return "AI"
-    if c.startswith("B"):
-        return "R" + c[1:] if len(c) > 1 else "R"
-    return c
-
-
-def _pct(action: dict | None) -> str:
-    if not action:
-        return ""
-    raw = action.get("betsize_by_pot")
-    if raw in (None, ""):
-        return ""
-    try:
-        return f" {round(float(raw) * 100):.0f}%"
-    except (TypeError, ValueError):
-        return ""
-
-
-def _action_obj_zh(action: dict | None, street: str) -> str:
-    if not action:
-        return "?"
-    code = _norm_code(action.get("code"))
-    display = (action.get("display_name") or "").upper()
-    if code in {"F", "C", "X", "AI"}:
-        return action_zh(code)
-    if code.startswith("R"):
-        # GTOW uses R* codes for both preflop raises and postflop bets/raises.
-        # The display_name tells us whether this node is a first bet or a raise.
-        verb = "Raise" if street == "preflop" or display == "RAISE" else "Bet"
-        return verb + ("" if street == "preflop" else _pct(action))
-    return action_zh(code)
-
-
-def _format_history_action(action: dict, hero_pos: str, street: str) -> str:
-    pos = action.get("position") or "?"
-    who = pos if street == "preflop" else ("Hero" if pos == hero_pos else pos)
-    return f"{who} {_action_obj_zh(action, street)}"
-
-
-def _format_street_history(street: str, acts: list[dict], hero_pos: str, boards: str,
-                           *, show_first_to_act: bool = False) -> str | None:
-    if street == "preflop":
-        meaningful = [a for a in acts if _norm_code(a.get("code")) != "F"]
-        body = (", ".join(_format_history_action(a, hero_pos, street) for a in meaningful)
-                if meaningful else "Fold to Hero")
-        return f"{STREET_LABELS[street]}: {body}"
-
-    if not acts and not show_first_to_act:
-        return None
-    board = cards_to_emoji(_street_board(boards, street))
-    label = STREET_LABELS[street] + (f" {board}" if board else "")
-    if not acts:
-        return f"{label}: Hero 首動"
-    return f"{label}: " + ", ".join(
-        _format_history_action(a, hero_pos, street) for a in acts)
-
-
-def _street_board(boards: str, street: str) -> str:
-    if not boards:
-        return ""
-    if street == "flop":
-        return boards[:6] if len(boards) >= 6 else ""
-    if street == "turn":
-        return boards[6:8] if len(boards) >= 8 else ""
-    if street == "river":
-        return boards[8:10] if len(boards) >= 10 else ""
-    return ""
-
-
 def _load_detail(raw_path: str | None) -> dict | None:
     try:
         return qf.load_archived_detail(raw_path)
     except (OSError, ValueError, EOFError):
         return None
-
-
-def decision_action_context(row: dict, detail: dict | None) -> dict:
-    """Return human-readable action history + taken/best action for one decision.
-
-    Uses archived GTOW detail when present. Falls back to code-only labels when
-    raw detail is unavailable, so rendering never depends on filesystem state.
-    """
-    if not detail:
-        return {}
-
-    target_street = row.get("street") or ""
-    target_idx = int(row.get("decision_idx") or 0)
-    hero_pos = row.get("hero_pos") or row.get("position") or ""
-    boards = row.get("boards") or ""
-    gps = ((detail.get("game_analysis") or {}).get("game_points") or [])
-    actions: dict[str, list[dict]] = {s: [] for s in ("preflop", "flop", "turn", "river")}
-    for gp in gps:
-        sga = gp.get("solved_game_action") or gp.get("real_game_action") or {}
-        street = _street_of_gp(gp)
-        if street == target_street and (avail := _hero_actions(gp, hero_pos)):
-            if target_idx == 0:
-                sel = next((a for a in avail if a.get("selected")), None)
-                best = next((a for a in avail if a.get("correctness") == "BEST_MOVE"), None)
-                if best is None and avail:
-                    best = max(avail, key=lambda a: float(a.get("ev") or 0))
-                parts = []
-                for s in ("preflop", "flop", "turn", "river"):
-                    if s == "preflop" and street != "preflop":
-                        continue
-                    acts = actions[s]
-                    if s != street and not acts:
-                        continue
-                    line = _format_street_history(
-                        s, acts, hero_pos, boards,
-                        show_first_to_act=(s == street and s != "preflop"))
-                    if line:
-                        parts.append(line)
-                    if s == street:
-                        break
-                selected_action = (sel or {}).get("action") or sga
-                best_action = (best or {}).get("action")
-                return {
-                    "street_lines": parts,
-                    "street_line": " / ".join(parts),
-                    "action_line": f"{_action_obj_zh(selected_action, street)}"
-                                   f"→應{_action_obj_zh(best_action, street)}",
-                    "is_real_hu": _gp_is_real_hu(gp, street),
-                }
-            target_idx -= 1
-
-        actions[street].append(sga)
-    return {}
-
-
-def action_zh(code: str | None) -> str:
-    if not code:
-        return "?"
-    c = _norm_code(code)
-    if c.startswith("R"):
-        return "Raise"
-    return _ACTION_ZH.get(c, str(code))
-
-
-def action_line(taken: str | None, best: str | None) -> str:
-    return f"{action_zh(taken)}→應{action_zh(best)}"
 
 
 def depth_label(depth: float | None) -> str:

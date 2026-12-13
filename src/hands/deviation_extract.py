@@ -1,8 +1,7 @@
 """Store live coaching decisions with optional attribution metadata."""
 from collections import Counter
 
-from src.hands.hh_deviation_check import HAND_TO_169
-from src.solver.gto_formatter import _player_info
+from src.solver.strategy import HAND_TO_169, _player_info, action_values, combo_index_for_hand
 
 
 def decision_frequencies(solution, position, hand, taken, preflop, combo_idx):
@@ -49,11 +48,6 @@ async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
             identify_primary_villain,
             map_spot_to_gtow,
             _identify_preflop_aggressor,
-        )
-        from src.solver.gto_formatter import combo_index_for_hand
-        from src.hands.hh_deviation_check import (
-            _get_action_evs_preflop,
-            _get_action_evs_postflop,
         )
         from src.ledger.leak_service import (
             insert_deviation,
@@ -102,12 +96,8 @@ async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
             hero_freq, gto_action, gto_freq = decision_frequencies(
                 sol, hero_pos, hero_hand, taken_code, is_preflop, combo_idx,
             )
-            if is_preflop:
-                action_evs = _optional(_get_action_evs_preflop, sol, hero_hand, hero_pos)
-            else:
-                action_evs = _optional(
-                    _get_action_evs_postflop, sol, hero_hand, hero_pos, combo_idx=combo_idx,
-                )
+            action_evs = _optional(action_values, sol, hero_hand, hero_pos, "evs",
+                                   preflop=is_preflop, combo_idx=combo_idx)
             ev_loss = compute_ev_loss(action_evs, taken_code)
             gto_best_ev_code = pick_best_ev_action(action_evs)
             line_key = _optional(

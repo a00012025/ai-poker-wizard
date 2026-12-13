@@ -1,5 +1,7 @@
 """Opening the correct Trainer drill or Study decision from a coaching reply."""
 
+from unittest.mock import Mock
+
 import pytest
 
 from urllib.parse import parse_qsl, urlparse
@@ -79,7 +81,7 @@ def test_canonical_flop_orders_equal_ranks_by_suit(flop, expected):
 
 
 @pytest.mark.parametrize("game,depth,expected", [
-    ("MTTGeneral", 40, "40.125"), ("Cash6m", 100, "100"),
+    ("MTTGeneral", 40, "40.125"), ("MTTGeneral", "34.692", "34.125"), ("Cash6m", 100, "100"),
 ])
 def test_preflop_link_has_correct_depth_and_no_board(game, depth, expected):
     params = {"preflop_actions": "R2.5-C", "depth": depth, "gametype": game, "history_spot": 2}
@@ -108,7 +110,7 @@ def test_decisions_keep_street_indices_and_skip_missing_solutions():
         "hero_spots": [{"street": s} for s in ("preflop", "flop", "flop", "turn", "river")],
         "solutions": [{"action_solutions": []}] * 4 + [None],
     }
-    assert study.enumerate_hero_decisions(context) == [
+    assert [(s, i) for s, i, _ in study._solved_decisions(context)] == [
         ("preflop", 0), ("flop", 0), ("flop", 1), ("turn", 0),
     ]
 
@@ -224,48 +226,30 @@ def test_build_last_node_url_preserves_icm_mode_and_stack_distribution_h3868():
 @pytest.mark.integration
 def test_build_last_hero_hand_url_reconstructs_icm_params_from_parsed_hand(monkeypatch):
     """Persisted live hands must also rebuild the exact ICM review URL."""
-    from src.gtow import action_resolver as resolver_module
     from src.solver import icm_modes
 
-    seen_stacks = []
+    def lookup(*, stacks, preflop_actions, **_):
+        assert stacks == _ICM_TREE["stacks"]
+        code, size = {"F-F-F": ("R2", 2), "F-F-F-R2-F": ("R12", 12)}[preflop_actions]
+        action = dict(code=code, betsize=size, allin=size == 12)
+        return {"next_actions": {"available_actions": [{"action": action}]}}
 
-    def fake_next(**kwargs):
-        seen_stacks.append(kwargs.get("stacks"))
-        prefix = kwargs.get("preflop_actions") or ""
-        if prefix == "F-F-F":
-            actions = [{"action": {"code": "R2", "betsize": 2}}]
-        elif prefix == "F-F-F-R2-F":
-            actions = [{"action": {
-                "code": "R12", "betsize": 12, "allin": True}}]
-        else:
-            actions = []
-        return {"next_actions": {"available_actions": actions}}
-
-    monkeypatch.setattr(resolver_module, "get_next_actions", fake_next)
+    monkeypatch.setattr("src.gtow.action_resolver.get_next_actions", lookup)
     monkeypatch.setattr(icm_modes, "find_icm_params", lambda **_: _ICM_TREE.copy())
     hand = dict(_ICM_HAND, tournament_type="icm", phase="PCT25", average_stack_bb=25,
                 player_stacks=[None, None, None, 28, None, 14, None, None])
     url = build_last_hero_hand_url(hand, [{"street": "preflop", "decision_idx": 1}])
 
     qs = query(url)
-    assert set(seen_stacks) == {_ICM_TREE["stacks"]}
     assert _ICM_TREE.items() <= qs.items()
     assert qs["preflop_actions"] == "F-F-F-R2-F-R12-F-F"
 
 
 @pytest.mark.integration
 def test_live_five_handed_icm_review_url_keeps_native_action_width(monkeypatch):
-    from src.gtow import action_resolver as gtow_action_resolver
-
-    seen = []
-
-    def fake_next(**kwargs):
-        seen.append(kwargs["preflop_actions"])
-        return {"next_actions": {"available_actions": [
-            {"action": {"code": "R2", "betsize": 2}},
-        ]}}
-
-    monkeypatch.setattr(gtow_action_resolver, "get_next_actions", fake_next)
+    menu = [{"action": {"code": "R2", "betsize": 2}}]
+    lookup = Mock(return_value={"next_actions": {"available_actions": menu}})
+    monkeypatch.setattr("src.gtow.action_resolver.get_next_actions", lookup)
     hand = {
         "gametype": "MTTGeneral", "tournament_type": "icm", "phase": "FT",
         "players_at_table": 5, "players_remaining": 5,
@@ -283,7 +267,7 @@ def test_live_five_handed_icm_review_url_keeps_native_action_width(monkeypatch):
         hand, [{"street": "preflop", "decision_idx": 0}])
     qs = query(url)
 
-    assert seen == [""]
+    assert [call.kwargs["preflop_actions"] for call in lookup.call_args_list] == [""]
     assert qs["gametype"] == "MTTGeneral_ICM5m1000PTFT"
     assert qs["preflop_actions"] == "R2-F-F"
     assert qs["history_spot"] == "3"
@@ -294,22 +278,16 @@ def test_persisted_icm_fold_review_matches_before_hero_decision(monkeypatch):
     from src.solver import icm_modes
     from src.gtow.action_resolver import resolve_actions_for_deviation
 
-    class Resolved(Exception):
-        pass
-
-    def capture(**kwargs):
-        assert kwargs['preflop_actions'] == 'F-F'
-        raise Resolved
-
-    monkeypatch.setattr(icm_modes, 'find_icm_params', capture)
-    with pytest.raises(Resolved):
-        resolve_actions_for_deviation({
-            'tournament_type': 'icm', 'phase': 'BUBBLEEARLY',
-            'players_at_table': 8, 'hero_position': 'LJ', 'hero_hand': '88',
-            'effective_bb': 16, 'average_stack_bb': 30,
-            'player_stacks': [None, None, 16, None, None, None, None, 80],
-            'preflop_actions': 'F-F-F-F-F-F-F-F',
-        }, 'preflop', 0)
+    match = Mock(return_value=_ICM_TREE.copy())
+    monkeypatch.setattr(icm_modes, "find_icm_params", match)
+    resolve_actions_for_deviation({
+        "tournament_type": "icm", "phase": "BUBBLEEARLY",
+        "players_at_table": 8, "hero_position": "LJ", "hero_hand": "88",
+        "effective_bb": 16, "average_stack_bb": 30,
+        "player_stacks": [None, None, 16, None, None, None, None, 80],
+        "preflop_actions": "F-F-F-F-F-F-F-F",
+    }, "preflop", 0)
+    assert match.call_args.kwargs["preflop_actions"] == "F-F"
 
 
 def test_single_study_button_uses_exact_root_or_omits_incomplete_link():

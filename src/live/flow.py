@@ -184,6 +184,18 @@ _HAND_UPSERT = _upsert_sql("ledger_hands", LIVE_HAND_COLS, "gtow_hand_id")
 _DECISION_UPSERT = _upsert_sql("ledger_decisions", LIVE_DEC_COLS, "gtow_hand_id, street, decision_idx")
 
 
+async def load_live_hand(pool, hand_id: str) -> tuple[str, dict]:
+    """Reuse the recorded hand for coaching and Study. Never reparse the raw echo."""
+    from .report import decode_parsed_hand
+
+    row = await pool.fetchrow(
+        "SELECT raw_text, parsed_json FROM ledger_hands "
+        "WHERE gtow_hand_id=$1 AND source='live'",
+        hand_id,
+    )
+    return (row["raw_text"], decode_parsed_hand(row["parsed_json"])) if row else ("", {})
+
+
 async def write_hand(conn, hand_row: dict, dec_rows: list[dict]):
     await conn.execute(_HAND_UPSERT, *(hand_row.get(c) for c in LIVE_HAND_COLS))
     if dec_rows:

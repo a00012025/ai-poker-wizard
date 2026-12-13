@@ -48,7 +48,7 @@ def test_live_review_link_uses_the_analysis_tree(
 
     seen = []
 
-    def replay(gametype, _depth, actions, _index, **_kwargs):
+    def replay(gametype, _depth, actions, **_kwargs):
         seen.append(gametype)
         return actions
 

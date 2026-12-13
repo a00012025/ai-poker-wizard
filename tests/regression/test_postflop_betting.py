@@ -41,7 +41,7 @@ def test_actual_pot_uses_physical_table_not_padded_solver_seats():
 def test_postflop_exact_combo_evs_keep_rare_nonzero_range():
     """Rare exact combos below the old 0.5% display cutoff still have valid
     solver EV arrays and are graded by GTOW (d8622ce7)."""
-    from src.hands.hh_deviation_check import _get_action_evs_postflop
+    from src.solver.strategy import action_values
     idx = 17
     rng = [0.0] * 1326
     rng[idx] = 0.00012
@@ -55,7 +55,7 @@ def test_postflop_exact_combo_evs_keep_rare_nonzero_range():
             {"action": {"code": "C"}, "evs": call},
         ],
     }
-    assert _get_action_evs_postflop(solution, "AJo", "SB", combo_idx=idx) == {"F": 0.0, "C": 15.315}
+    assert action_values(solution, "AJo", "SB", "evs", combo_idx=idx) == {"F": 0.0, "C": 15.315}
 
 
 def _h3660():
