@@ -52,10 +52,8 @@ def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image, offlin
       "FOLLOWUP: 這手牌的 EV 如何？"],
      ["Turn 上對手的範圍是什麼？", "如果我在 turn 跟注，河牌來 K♣，BB 下注半池，該怎麼打？", "這手牌的 EV 如何？"]),
     (["FOLLOWUP: 如果河牌是空白牌怎麼打？",
-      "FOLLOWUP: 77 混合 call/all-in，什麼情況選 all-in？"], []),
-    (["FOLLOWUP: 如果河牌是空白牌怎麼打？",
-      "FOLLOWUP: 77 為什麼混合 call/all-in，什麼情況選 all-in？",
-      "FOLLOWUP: BB 在 flop 的下注範圍有哪些？"], ["BB 在 flop 的下注範圍有哪些？"]),
+      "FOLLOWUP: 77 混合 call/all-in，什麼情況選 all-in？"],
+     ["如果河牌是空白牌怎麼打？", "77 混合 call/all-in，什麼情況選 all-in？"]),
 ])
 def test_followup_markers_never_leak(lines, expected):
     from src.coach.followups import extract_followups
@@ -401,3 +399,9 @@ def test_unavailable_tree_after_parsing_returns_solver_reason(offline_session):
     offline_session._parse_hand = AsyncMock(return_value=parsed)
     offline_session.analyze_parsed_hand = AsyncMock(side_effect=UnsupportedSolutionSize("ZERO_RANGE"))
     assert asyncio.run(offline_session.send_message(1, "25bb BTN Ah7h open 2 BB call", refresh_token="x")) == "ZERO_RANGE"
+
+
+@pytest.mark.telegram
+def test_hand_without_model_questions_has_no_canned_followup_buttons():
+    ctx = {"hand": {"hero_position": "CO", "hero_hand": "AsJs"}}
+    assert _followup_bot_stub({5: ctx})._build_followup_markup(5) is None

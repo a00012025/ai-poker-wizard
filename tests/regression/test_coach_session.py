@@ -8,41 +8,42 @@ from unittest.mock import AsyncMock
 import pytest
 
 from src.coach import initial
-
-from src.coach import teaching as ct
-from src.coach.audit import audit_draft
+from src.solver.strategy import combo_index_for_hand
 from src.coach import context as coach_context
 from tests.regression.harness import FIXTURES_DIR
 from tests.regression.coach_fixtures import (
+    _action, _opponent, _player, _postflop, _single_node,
     _h3818_like_context,
     _h3835_multi_decision_context,
 )
 
 
 @pytest.mark.integration
-def test_session_initial_coaching_accepts_grounded_repair(offline_session):
-    """Coach session: one constrained rewrite preserves the LLM narrator role."""
-    context = _h3818_like_context()
-    context["multiway_note"] = "多人底池簡化為單挑"
-    assert "River" in coach_context.initial_teaching_block(context)
-    assert context.get("_teaching_digest")
-    offline_session._append_accepted_history(2, "old", "base-history")
-    followup = "FOLLOWUP: River 為什麼能下注？"
-    repair = "River 的 bet 58% pot 正確。blocker 對這個 bluff 不利。"
-    offline_session._openai_response = AsyncMock(side_effect=[
-        SimpleNamespace(output_text=f"QdJs blocks JT nuts。\n{followup}"),
-        SimpleNamespace(output_text=repair),
-    ])
-    original_question = "面對對手全下，我應該跟注還是棄牌？對方範圍有哪些牌？"
-    answer = asyncio.run(initial.narrate(offline_session,
-        2, "prompt", context, original_question,
-    ))
-    assert answer.count(context["multiway_note"]) == 1
-    assert answer.endswith(f"{repair}\n\n{followup}")
-    assert offline_session._history_for_evidence(2) == (
-        f"user: old\nmodel: base-history\nuser: {original_question}\nmodel: {answer}"
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("depth", ["20.125bb", "20bb"])
+def test_live_coach_delivers_first_response_and_updates_questions(offline_session, depth):
+    question = "請深入分析 live hand live:2026-12-12:8e28f61100"
+    idx = combo_index_for_hand("AsJs")
+    solution = _postflop(
+        "Jd4dTh", "5.5", _player("CO", 0.55, combos=[(idx, 0.9, 0.75)]),
+        _opponent("BB", 0.45, "Kc4s"),
+        [_action(idx, "R1.1", 0.2, 0.6, 1.0, 4.0), _action(idx, "R3", 0.55, 0.1, 0.0, 3.99)],
     )
-    assert original_question in offline_session._openai_response.await_args.kwargs["input"]
+    context = _single_node("AsJs", "flop", "R3", solution, depth=20.125, board="Jd4dTh")
+    context["hand"].update(hero_position="CO", effective_bb=22, hero_hand="AsJs")
+    context["followup_questions"] = ["stale"]
+    reply = f"實戰 22bb，參考 {depth} 的解。"
+    offline_session._openai_response = AsyncMock(return_value=SimpleNamespace(
+        output_text=reply + "\nFOLLOWUP: 小注能留下哪些牌？",
+    ))
+    answer = asyncio.run(offline_session.coach_parsed_hand(
+        2, context, hand_description="Eff 22bb Hero co r2 AsJs bb call Jd4dTh x b3 fold",
+        user_text=question, source_instruction="",
+    ))
+    assert answer == reply
+    offline_session._openai_response.assert_awaited_once()
+    assert context["followup_questions"] == ["小注能留下哪些牌？"]
+    assert offline_session.histories[2] == [("user", question), ("model", reply)]
 
 
 @pytest.mark.integration
@@ -68,23 +69,22 @@ def test_session_grounded_initial_narrator_uses_openai(offline_session):
 
 
 @pytest.mark.integration
-def test_session_grounded_initial_narrator_does_not_fall_back_to_another_llm(offline_session):
-    """An OpenAI outage degrades honestly instead of unaudited prose."""
-    offline_session._openai_response = AsyncMock(side_effect=RuntimeError("provider failure"))
-    answer = asyncio.run(initial.narrate(offline_session,
-        7, "card", {"_teaching_digest": {"decisions": [{}]}}, "question",
-    ))
-    assert "solver 事實卡" in answer
+@pytest.mark.parametrize("response", [RuntimeError("provider failure"), SimpleNamespace(output_text="  ")])
+def test_initial_failure_leaves_history_untouched(offline_session, response):
+    offline_session._openai_response = AsyncMock(side_effect=[response])
+    with pytest.raises(RuntimeError):
+        asyncio.run(initial.narrate(offline_session, 7, "card", {}, "question"))
     offline_session._openai_response.assert_awaited_once()
+    assert not offline_session.histories.get(7)
 
 
 @pytest.mark.integration
 def test_openai_followup_without_client_fails_closed(offline_session):
     """A missing GPT client fails closed instead of switching providers."""
     offline_session._openai_coach_client = None
-    answer = asyncio.run(offline_session._chat(7, "turn 怎麼打？"))
-    assert "未設定 GPT 教練模型" in answer
-    assert "不會改用另一個模型" in answer
+    with pytest.raises(RuntimeError, match="not configured"):
+        asyncio.run(offline_session._chat(7, "turn 怎麼打？"))
+    assert not offline_session.histories.get(7)
 
 
 @pytest.mark.integration
@@ -138,29 +138,15 @@ def test_asymmetric_stack_warning_reaches_coach_and_followups():
     context = _h3818_like_context()
     note = "⚠ Single Size 不等籌碼近似（實際→解）CO 65→60bb"
     context.update(solution_size="single", single_stack_note=note)
-    digest = ct.build_teaching_digest(context)
-    assert note in digest["caveats"]
-    assert all(row["ev_loss_bb"] is None and row["ev_loss_pot"] is None for row in digest["all_decisions"])
     assert note in coach_context.compact_evidence(context, "H25")
-    answer = ct.render_fallback(digest)
-    assert note in answer and "EV 損失" not in answer
-    assert audit_draft(answer, digest).ok
-    assert not audit_draft("沒有實質 EV 損失。", digest).ok
-    assert not audit_draft("實戰 EV 損失 0bb。", digest).ok
-    assert audit_draft("近似解無法判定 EV 損失。", digest).ok
 
 
 @pytest.mark.integration
-def test_initial_range_frequencies_verified_against_full_archived_node():
+def test_initial_range_frequencies_in_full_archived_node():
 
     context = json.loads((FIXTURES_DIR / "coach_facts/ctx.json").read_text())
-    digest = ct.build_teaching_digest(context)
     nodes = coach_context.decision_evidence(context)
-    assert digest["decisions"][0]["hero_hand"] == "KdJh"
     assert "56.5%" in nodes[1] and "17.8%" in nodes[1]
-    answer = "Flop 整體策略：小注 56.5%，check 17.8%。"
-    assert audit_draft(answer, digest, nodes).ok
-    assert not audit_draft(answer.replace("56.5%", "123.4%"), digest, nodes).ok
 
 
 @pytest.mark.chat_contract

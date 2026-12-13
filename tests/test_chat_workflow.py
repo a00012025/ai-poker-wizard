@@ -19,13 +19,12 @@ def test_followup_usage_includes_cached_tokens_across_model_calls():
     usage = SimpleNamespace(
         input_tokens=10, input_tokens_details=SimpleNamespace(cached_tokens=4)
     )
+    call = SimpleNamespace(type="function_call", name="evaluate_hand", call_id="one",
+                           arguments='{"hand":"AsJs","board":"Jd4dTh"}')
     create = AsyncMock(
         side_effect=[
-            SimpleNamespace(output=[], output_text=text, id="r", usage=usage)
-            for text in (
-                "",
-                '{"answer":"hello","fact_refs":[],"needs_more_evidence":false}',
-            )
+            SimpleNamespace(output=[call], output_text="", id="r", usage=usage),
+            SimpleNamespace(output=[], output_text="hello", id="s", usage=usage),
         ]
     )
     session._openai_coach_client = SimpleNamespace(

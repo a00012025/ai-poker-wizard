@@ -1,4 +1,4 @@
-"""Build solver fact cards for the chat planner and verify claims against them."""
+"""Build solver fact cards for coach tool calls."""
 from __future__ import annotations
 
 import re
