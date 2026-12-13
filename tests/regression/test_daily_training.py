@@ -1,0 +1,185 @@
+import asyncio
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from src.training import daily_plan as plan
+from src.telegram_bot import daily
+
+
+def day(number, pair, scores=(.9, .9), hands=(50, 50), completed_at=None):
+    slots = [dict(node=node, hands=n, score=s, url=None, scope=None,
+                  started_at=None, drill_id=None)
+             for node, n, s in zip(pair, hands, scores)]
+    return dict(number=number, completed_at=completed_at, slots=slots)
+
+
+def test_tenth_day_retests_lowest_weighted_score_per_street_this_cycle():
+    days = [day(1, ("squeeze", "delay"), (0, 0)),
+            day(11, ("rfi", "ip_cbet"), (.5, .8)),
+            day(12, ("bb", "oop_def"), (.7, .9)),
+            day(17, ("rfi", "delay"), (1, .75), (100, 50))]
+    assert plan.pair_for(20, days) == ("bb", "delay")
+    assert plan.pair_for(21, days) == ("rfi", "ip_cbet")
+    assert set().union(*(plan.pair_for(i, []) for i in range(1, 10))) == set(plan.NAMES)
+
+
+def test_rest_days_and_taipei_midnight():
+    finish = datetime(2026, 1, 2, 15, 59, tzinfo=timezone.utc)
+    history = [day(10, ("rfi", "ip_cbet"), completed_at=finish)]
+    assert plan.current_number(history, finish) == 10
+    assert plan.current_number(history, finish + timedelta(minutes=1)) == 11
+    history[0]["completed_at"] = None
+    assert plan.current_number(history, finish + timedelta(days=4)) == 10
+
+
+@pytest.mark.chat_contract
+def test_personal_plan_cannot_be_opened_in_group_or_by_other_users():
+    bot = SimpleNamespace(_is_owner=lambda update: update.effective_user.id == 7)
+    for user, chat in [(7, -10), (8, 8)]:
+        update = SimpleNamespace(effective_user=SimpleNamespace(id=user),
+                                 effective_chat=SimpleNamespace(id=chat),
+                                 callback_query=None, message=AsyncMock())
+        asyncio.run(daily.show(bot, update, None))
+        assert update.message.reply_text.await_count == 1
+
+
+@pytest.mark.chat_contract
+def test_overage_cannot_finish_other_slot():
+    row = day(1, ("rfi", "ip_cbet"), hands=(78, 49))
+    text, _ = daily.card([row])
+    assert "99/100" in text and "49/50" in text
+
+
+@pytest.mark.chat_contract
+@pytest.mark.e2e
+def test_today_binds_once_then_counts_only_assigned_sessions(postgres, monkeypatch):
+    from pathlib import Path
+    from src.training import drill_service
+    from src.telegram_bot.bot import PokerWizardBot
+
+    monkeypatch.setenv("ADMIN_CHAT_ID", "7")
+    monkeypatch.setattr(drill_service, "get_user_credentials",
+                        lambda *a, **kw: SimpleNamespace(access_token="fake", client_id=None))
+    monkeypatch.setattr("src.gtow.credentials.get_user_credentials",
+                        lambda uid: SimpleNamespace(access_token="fake", client_id=None))
+    def actions(**kw):
+        return {"next_actions": {"game": {"active_position": "BTN"},
+                "available_actions": [{"action": {"code": "R2", "betsize": "2"}}]}}
+    monkeypatch.setattr("src.gtow.action_resolver.get_next_actions", actions)
+    monkeypatch.setattr("src.gtow.api.get_next_actions", actions)
+    drills, sessions, reads = [], [], []
+
+    def request(method, url, **kw):
+        if method == "POST":
+            drills.append({**kw["json"], "id": str(len(drills))})
+            payload = drills[-1]
+        elif "/sessions/" in url:
+            payload = {"results": sessions}
+        else:
+            reads.append(url)
+            payload = list(drills)
+        return SimpleNamespace(status_code=200, json=lambda: payload)
+
+    client = drill_service.GTOWDrillClient(7, "", request)
+    monkeypatch.setattr(daily, "GTOWDrillClient", lambda uid, token: client)
+
+
+    async def exercise(conn):
+        tx = conn.transaction()
+        await tx.start()
+        try:
+            await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY); INSERT INTO users VALUES (7)")
+            await conn.execute(next(Path("supabase/migrations").glob("*_daily_training.sql")).read_text())
+            db = SimpleNamespace(pool=conn, get_user_gto_token=AsyncMock(return_value="fake"))
+            bot = PokerWizardBot("123:fake", object(), db)
+            update = SimpleNamespace(effective_user=SimpleNamespace(id=7), effective_chat=SimpleNamespace(id=7),
+                                     callback_query=None, message=AsyncMock())
+            await daily.show(bot, update, None)
+            assert len(drills) == 2
+            sessions.extend(dict(drill=key, created_at=when, total_hands=n, gto_score_avg=.64)
+                            for key, when, n in [
+                                ("0", "2020-01-01T00:00:00Z", 85),
+                                ("0", datetime.now(timezone.utc).isoformat(), 50),
+                                ("1", datetime.now(timezone.utc).isoformat(), 35)])
+            await daily.show(bot, update, None)
+            assert "85/100" in update.message.reply_text.await_args.args[0]
+            sessions[2]["total_hands"] = 50
+            await daily.show(bot, update, None)
+            assert "100/100" in update.message.reply_text.await_args.args[0]
+            assert len(reads) == 1
+            assert len(drills) == 2
+        finally:
+            await tx.rollback()
+
+    postgres(exercise)
+
+
+def test_short_rfi_has_separate_retest_and_does_not_shift_next_cycle():
+    days = [day(1, ("rfi", "ip_cbet")), day(7, ("short_rfi", "delay"), (.55, .87))]
+    assert plan.pair_for(7, days) == ("short_rfi", "delay")
+    assert plan.pair_for(10, days) == ("short_rfi", "delay")
+    assert plan.pair_for(11, days) == ("rfi", "ip_cbet")
+    text, _ = daily.overview([])
+    assert "01　RFI" in text and "07　短碼 RFI" in text
+
+
+def test_library_preview_avoids_duplicate_depth_only_custom_spots():
+    from src.training.daily_session import library
+    from src.training.daily_links import is_custom
+    items = library()
+    assert len(items) == 18
+    assert sum(not is_custom(*item) for item in items) == 9
+    assert ("rfi", 1) in items and ("short_rfi", 1) in items
+    text, buttons = daily.preview()
+    assert "18" in text and buttons[0][0].callback_data == "daily:build"
+
+
+def test_retest_reuses_same_cycle_three_bet_position():
+    assert plan.cycle_number(8) == plan.cycle_number(10) == 1
+    assert plan.cycle_number(18) == plan.cycle_number(20) == 2
+
+
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_batch_confirm_preserves_partial_success_and_retry(monkeypatch):
+    from src.training import drill_service
+    from src.telegram_bot.bot import PokerWizardBot
+
+    monkeypatch.setenv("ADMIN_CHAT_ID", "7")
+    monkeypatch.setattr(drill_service, "get_user_credentials",
+                        lambda *a, **kw: SimpleNamespace(access_token="fake", client_id=None))
+    # Exact lines cannot load on this account. Preset filters still work.
+    def unavailable(uid):
+        raise RuntimeError("private provider error")
+    monkeypatch.setattr("src.gtow.credentials.get_user_credentials", unavailable)
+    saved = []
+
+    def request(method, url, **kw):
+        if method == "POST":
+            saved.append({**kw["json"], "id": str(len(saved))})
+            payload = saved[-1]
+        else:
+            payload = list(saved)
+        return SimpleNamespace(status_code=200, json=lambda: payload)
+
+    client = drill_service.GTOWDrillClient(7, "", request)
+    monkeypatch.setattr(daily, "GTOWDrillClient", lambda uid, token: client)
+    db = SimpleNamespace(pool=object(), get_user_gto_token=AsyncMock(return_value="fake"))
+    bot = PokerWizardBot("123:fake", object(), db)
+    query = AsyncMock()
+    update = SimpleNamespace(effective_user=SimpleNamespace(id=7),
+                             effective_chat=SimpleNamespace(id=7), callback_query=query)
+    query.data = "daily:preview"
+    asyncio.run(daily.show(bot, update, None))
+    assert not saved
+    query.data = query.edit_message_text.await_args.kwargs["reply_markup"].inline_keyboard[0][0].callback_data
+    for _ in range(2):
+        asyncio.run(daily.show(bot, update, None))
+        assert len(saved) == 9
+        text = query.edit_message_text.await_args.args[0]
+        assert "IP Flop C-bet" in text and "private provider error" not in text
+    assert {d["settings"]["gmff_variant"] for d in saved if d["settings"]["fh_actions"] == "RFI"} == {
+        "with_limps", "no_limps"}

@@ -200,7 +200,9 @@ def test_scheduled_jobs_days_and_times(monkeypatch):
     tz = ZoneInfo("Asia/Taipei")
     now = datetime(2026, 5, 13, 12, tzinfo=tz)  # Wednesday
     daily = {j.name: j for j in queue.jobs() if j.name != "ingest_request_poller"}
-    assert set(daily) == {"daily_ledger_ingest", "weekly_scorecard"}
+    assert set(daily) == {"daily_ledger_ingest", "weekly_scorecard", "daily_training_sync"}
+    assert daily["daily_training_sync"].trigger.get_next_fire_time(None, now) == datetime(2026, 5, 13, 23, 55, tzinfo=tz)
+    assert {"today", "training"} <= {cmd.command for cmd in owner.args[0]}
     for name, callback, day, hour, interval in [
         ("daily_ledger_ingest", main._daily_ledger_ingest_job, 14, 5, 1),
         ("weekly_scorecard", main._weekly_scorecard_job, 17, 21, 7),

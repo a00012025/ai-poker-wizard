@@ -33,7 +33,7 @@ from src.hands.description import describe_hand
 
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
-from . import accounts, commands, hand_buttons, drills, live, queue, uploads
+from . import accounts, commands, daily, hand_buttons, drills, live, queue, uploads
 from .delivery import _ResilientStatus, _send_reply, _send_status, _TypingLoop
 
 _LOG_DIR = Path(__file__).resolve().parent.parent.parent / "logs"
@@ -491,6 +491,8 @@ class PokerWizardBot:
             ("live", partial(live.live_command, self)),
             (["lives", "live_sessions"], self.live_sessions_command),
             (["sessions", "online_sessions"], self.online_sessions_command),
+            ("today", partial(daily.show, self)),
+            ("training", partial(daily.show, self, view="map")),
             ("queue", partial(queue.queue_command, self)),
             ("plan", partial(queue.plan_command, self)),
             ("review", partial(live.review_command, self)),
@@ -508,6 +510,7 @@ class PokerWizardBot:
              self.handle_live_button),
             (r"^(hdm|hds):", self.handle_review_drill_button),
             (r"^fullingest:", partial(uploads.handle_fullingest_button, self)),
+            (r"^daily:", partial(daily.show, self)),
             (r"^drills:", self.handle_drills_button),
             (r"^fq:size-", partial(self._handle_authenticated, handle=self.handle_followup_button)),
             (None, self.handle_followup_button),

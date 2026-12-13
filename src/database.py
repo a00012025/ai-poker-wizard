@@ -25,6 +25,7 @@ _REQUIRED_TABLES = [
     "coach_focus",
     "scorecards",
     "drill_queue",
+    "daily_training",
     "gtow_device_pairings",
     "gtow_sync_devices",
     "gtow_token_sync_events",

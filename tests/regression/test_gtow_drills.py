@@ -279,3 +279,39 @@ def test_display_only_trainer_upgrade_does_not_reset_attempt():
     current = _trainer_url(dialogs="trainer-advanced-filter-dialog_namespace-x")
     upgraded = _trainer_url(dialogs="")
     assert not _trainer_upgrade_resets_attempt(current, upgraded)
+
+
+def test_daily_reuse_preserves_personal_drill_name(drill_service):
+    url = _trainer_url()
+    def request(method, path, **kwargs):
+        assert method == "GET"
+        return _Response([dict(id="mine", name="XBB", settings=drill_service.settings_from_trainer_url(url))])
+
+    binding = drill_service.GTOWDrillClient(7, "", request).ensure_drill(
+        url, "Daily", preserve_name=True)
+    assert binding.name == "XBB" and binding.drill_id == "mine"
+
+
+def test_batch_retry_reuses_names_and_only_retries_failed_settings(drill_service):
+    inventory, calls = [], []
+    def request(method, path, **kwargs):
+        calls.append(method)
+        if method == "GET":
+            return _Response(list(inventory))
+        assert method == "POST"
+        if len(calls) == 3:
+            return _Response({}, 503)
+        saved = {**kwargs["json"], "id": str(len(inventory))}
+        inventory.append(saved)
+        return _Response(saved)
+
+    client = drill_service.GTOWDrillClient(7, "", request)
+    for _ in range(2):
+        batch = client.list_drills()
+        client.ensure_drill(_trainer_url(), "A", inventory=batch, preserve_name=True)
+        try:
+            client.ensure_drill(_trainer_url(fh_hero="BTN"), "B", inventory=batch, preserve_name=True)
+        except RuntimeError:
+            assert len(inventory) == 1
+    assert [s["name"] for s in inventory] == ["A", "B"]
+    assert calls.count("GET") == 2

@@ -63,6 +63,13 @@ MTT 短期結果的雜訊太大，因此系統用以下指標導航：
 - 精確建立或重用 GTOW Drill，固定對應的 action line、位置與 stack scope。
 - 讀回 GTOW practiced hands、GTO Score 與 EV loss，追蹤本次處方是否完成。
 
+#### 每日 100 手（本人私訊）
+
+1. 首次使用可從 `/training` →「建立整套」確認批次建立 18 組設定。也可以直接輸入 `/today`，只建立當天缺少的題目。同設定會沿用原名。
+2. 每天從 `/today` 的按鈕開新場，翻前與翻後各 50 手。同步前可分次完成，已記入手數的題目會鎖定。只有指派後開始、GTOW 回報相同 drill ID 的場次才會計入。
+3. 練完按「更新進度」或再開 `/today`。台北時間 23:55 也會同步。以兩組都同步達標的日期為準，隔日推進。漏練可接續，超額手數不跨組抵扣。
+4. `/training` 顯示本輪課表和歷輪已同步的手數及分數。第 1 天練 With Limp RFI（UTG 到 SB，10–100bb），第 7 天練 No Limp 短碼 RFI（UTG 到 BTN，10–25bb）。第 10 天翻前、翻後各重測本輪按手數加權 GTO Score 最低的主題。3bet 底池在每輪交替位置。
+
 ### 5. 記錄與訓練線下 MTT 手牌
 
 - `/live` 接收一批 shorthand hands，解析、修補、評分並寫入 Ledger。
@@ -182,12 +189,14 @@ Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call
 | `/sessions` | 查看近期 online sessions 並重傳復盤 |
 | `/live` | 匯入線下 shorthand hands |
 | `/lives` | 查看最近線下 sessions |
+| `/today` | 開啟今日訓練、換題及同步進度 |
+| `/training` | 查看 10 天課表、訓練地圖與批次建立入口 |
 | `/queue` | 查看 drill／復盤工作清單 |
 | `/plan` | 重送最新每週訓練計畫 |
 
 ## 誠實邊界
 
-- Leak 與課表一律按 EV loss 排序，不按偏差次數製造焦慮。
+- Leak 與每週處方一律按 EV loss 排序，不按偏差次數製造焦慮。
 - 每個統計結論都應帶樣本數；低信心與近似過重資料不進正式統計。
 - Online 全量資料與 live 選擇性資料嚴格隔離。
 - 無法精確重建 GTOW spot 時不提供誤導性 Trainer 連結。

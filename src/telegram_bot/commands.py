@@ -68,6 +68,8 @@ async def help_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 有問題隨時問我！"""
 
+    if bot._is_owner(update):
+        help_msg += "\n\n/today - 今日兩組與進度同步\n/training - 10 天課表、訓練地圖與批次建立"
     await update.message.reply_text(help_msg, parse_mode="Markdown")
 
 

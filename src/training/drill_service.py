@@ -189,6 +189,8 @@ class GTOWDrillClient:
                      known_drill_id: str | None = None,
                      known_drill_name: str | None = None,
                      known_settings_hash: str | None = None,
+                     preserve_name: bool = False,
+                     inventory: list[dict] | None = None,
                      tags: tuple[str, ...] = ()) -> DrillBinding:
         settings = settings_from_trainer_url(trainer_url)
         fingerprint = settings_hash(settings)
@@ -211,7 +213,7 @@ class GTOWDrillClient:
                     "settings": settings,
                 }
         if drill is None:
-            drill = find_matching_drill(self.list_drills(), settings)
+            drill = find_matching_drill(self.list_drills() if inventory is None else inventory, settings)
         wanted_name = preset_name(name)
         existing_tag_ids = [str(tag["id"] if isinstance(tag, dict) else tag)
                             for tag in (drill.get("tags") or [])] if drill else []
@@ -234,8 +236,10 @@ class GTOWDrillClient:
                 "tags": wanted_tags,
             })
             created = True
+            if inventory is not None:
+                inventory.append({**drill, "settings": settings})
         elif (not remote_verified and known_drill_id
-              or str(drill.get("name") or "") != wanted_name
+              or (not preserve_name and str(drill.get("name") or "") != wanted_name)
               or existing_tag_ids != wanted_tags
               or bound_settings_changed or remote_settings_changed):
             drill_id = str(drill["id"])
