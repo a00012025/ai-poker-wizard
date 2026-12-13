@@ -9,9 +9,8 @@ from src.training.plan_scheduler import (
     RELAPSE_MIN_N,
     classify_freshness,
     focus_cooldown_blocked,
-    resolve_track,
     select_weekly_slate,
-    track_ev_loss,
+    track_evidence,
 )
 
 NOW = datetime(2026, 7, 29, 12, 0, tzinfo=timezone.utc)
@@ -87,7 +86,7 @@ def test_stale_reviews_share_one_backlog_seat_per_track():
 def test_track_uses_ledger_majority_before_queue_origin(origin, sources, expected):
     mapping = {f"h{i}": src for i, src in enumerate(sources)}
     row = {"source": origin, "source_hands": [{"hand_id": k} for k in mapping or ["gone"]]}
-    assert resolve_track(row, mapping) == expected
+    assert track_evidence(row, mapping)[0] == expected
 
 
 def test_mixed_queue_row_ranks_on_its_track_ev_only():
@@ -97,8 +96,9 @@ def test_mixed_queue_row_ranks_on_its_track_ev_only():
                               ("l1", 0.2, "live"), ("l1", 0.2, "manual")]
     ]}
     sources = {"o1": "online", "o2": "online", "l1": "live"}
-    assert track_ev_loss(row, sources, "online") == 7.0
-    assert track_ev_loss(row, sources, "live") == 0.2
+    assert track_evidence(row, sources) == ("online", 7.0)
+    sources.pop("o2")  # Live wins a tie, and the manual replay contributes no extra loss.
+    assert track_evidence(row, sources) == ("live", 0.2)
 
 
 @pytest.mark.parametrize("weeks,n,loss,blocked", [
@@ -111,7 +111,7 @@ def test_mixed_queue_row_ranks_on_its_track_ev_only():
 def test_focus_returns_only_after_cooldown_and_fresh_losses(weeks, n, loss, blocked):
     prescribed = NOW - timedelta(weeks=weeks) if weeks else None
     assert focus_cooldown_blocked(
-        "river:SRP:OOP:vs_bet", prescribed_at=prescribed, now=NOW,
+        prescribed_at=prescribed, now=NOW,
         post_n=n, post_per100=loss, global_per100=1.88,
     ) is blocked
 
@@ -160,18 +160,6 @@ def test_cooled_focus_key_leaves_the_focus_but_stays_on_the_leak_board():
         focus_k=1, focus_exclude={"river:SRP:OOP:vs_bet"})
     assert [f["diagnosis_key"] for f in plan["focus"]] == ["flop:SRP:IP:vs_bet"]
     assert "river:SRP:OOP:vs_bet" in [r["spot_leaf"] for r in plan["leaderboard"]]
-
-
-def test_ordered_queue_deduplicates_legacy_focus_and_preserves_live_seats():
-    from src.ledger.scorecard_render import ordered_queue
-
-    queue = [_row(i, total_ev_loss_bb=10-i) for i in range(1, 6)]
-    queue.append(_row(10, track="live", total_ev_loss_bb=0.2))
-    focus = [dict(queue_id=91, source="live", spot_leaf="live-focus", n=1, per100=180),
-             dict(queue_id=92, spot_leaf="leaf_1", n=30, per100=10, shrunk_per100=5)]
-    rows = ordered_queue(dict(focus=focus, drill_queue=queue))
-    assert [q["id"] for q in rows] == [1, 2, 3, 91, 10]
-    assert sum(q["spot_leaf"] == "leaf_1" for q in rows) == 1
 
 
 def test_weekly_ev_takes_priority_over_source_and_lifetime_loss():

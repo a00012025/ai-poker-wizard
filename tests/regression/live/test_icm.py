@@ -97,28 +97,24 @@ def test_llm_icm_metadata_overrides_generic_bubble_alias(percent, note):
         assert hand["player_stacks"] == [None, None, None, 14, None, None, None, 80]
 
 
-@pytest.mark.parametrize('field,value', [('average_stack_bb', -30), ('average_stack_bb', float('inf')),
-                                        ('phase', 'not-a-phase'),
-                                        ('players_remaining_percent', 101), ('players_remaining_percent', float('nan'))])
-def test_live_llm_icm_metadata_rejects_invalid_values(field, value):
+@pytest.mark.parametrize("payload", [
+    *({"average_stack_bb": value} for value in (-30, 0, float("inf"))),
+    *({"players_remaining_percent": value} for value in (0, 101, float("nan"))),
+    {"phase": "not-a-phase"}, {"player_stacks": [{"position": "HJ", "stack_bb": 0}]},
+])
+def test_live_llm_icm_metadata_rejects_invalid_values(payload):
     with pytest.raises(ValidationError):
-        LiveTokenizedHand.model_validate({field: value})
+        LiveTokenizedHand.model_validate(payload)
 
 
-@pytest.mark.parametrize('percent', [15, 15.2, 16.4, 18, 30, 100])
-def test_live_icm_retains_exact_remaining_percent(percent):
-    hand = parse_simple_preflop_block(
-        f'ICM {percent}% avg 30bb hero hj has 14bb all in AQs')
-    assert hand['players_remaining_percent'] == percent
-    assert hand['phase'] == f'{percent:g}%'
-
-
-@pytest.mark.parametrize('stage', ['near bubble', 'stone bubble', 'soft bubble'])
-def test_live_bubble_aliases_share_one_percent(stage):
-    hand = parse_simple_preflop_block(
-        f'ICM {stage} avg 30bb hero hj has 14bb all in AQs')
-    assert hand['players_remaining_percent'] == 15.2
-    assert hand['phase'] == '15.2%'
+@pytest.mark.parametrize("stage,percent", [
+    *((f"{n}%", n) for n in (15, 15.2, 16.4, 18, 30, 100)),
+    ("near bubble", 15.2), ("stone bubble", 15.2), ("soft bubble", 15.2),
+])
+def test_icm_header_resolves_numeric_and_named_percentages(stage, percent):
+    hand = parse_simple_preflop_block(f"ICM {stage} avg 30bb hero hj has 14bb all in AQs")
+    assert hand["players_remaining_percent"] == percent
+    assert hand["phase"] == f"{percent:g}%"
 
 
 @pytest.mark.parametrize('stage', ['FT', 'FT2', 'FT3'])

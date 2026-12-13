@@ -6,6 +6,7 @@ from collections import Counter
 from src.coach.audit import audit_draft, numeric_evidence
 from src.coach import decisions as decisions_api
 from src.coach import responses
+from src.solver.strategy import IN_MIX_FREQ_FLOOR
 
 
 def _decision_verdict(decision: dict) -> str:
@@ -25,15 +26,14 @@ def _decision_verdict(decision: dict) -> str:
             "沒有 solver 對照，無法判定對錯"
         )
     preferred = decision["preferred_action"]
-    loss = decision.get("ev_loss_pot") or 0.0
     if not actual:
         return scoped(f"solver 最偏好 {preferred['label']}")
-    if loss >= 0.003:
+    if decisions_api.has_material_loss(decision):
         return scoped(f"{actual['label']} 有實質 EV 損失，應偏向 {preferred['label']}")
     if actual.get("code") == preferred.get("code"):
         purity = "幾乎純用" if preferred.get("frequency", 0.0) >= 0.97 else "最常用"
         return scoped(f"{actual['label']} 正確，solver {purity}這個動作")
-    if actual.get("frequency", 0.0) >= 0.01:
+    if actual.get("frequency", 0.0) >= IN_MIX_FREQ_FLOOR:
         return scoped(
             f"solver 會混合使用 {actual['label']}，"
             f"但更常選 {preferred['label']}"
@@ -56,7 +56,7 @@ def _decision_brief_reason(decision: dict) -> str:
         )
         mix = "，".join(
             f"{round(100 * action['frequency'], 1):g}% {action['label']}"
-            for action in actions if action["frequency"] >= 0.01
+            for action in actions if action["frequency"] >= IN_MIX_FREQ_FLOOR
         )
         roles = decision.get("preflop_roles") or {}
         opener = next((pos for pos, role in roles.items() if role == "opener"), None)
@@ -146,7 +146,7 @@ def _teaching_focus(decisions):
     scored = [row for row in decisions if row["street"] != "preflop" and not row.get("off_tree")]
     if not scored:
         return [row for row in decisions if row.get("preflop_range_only")][:1]
-    errors = [row for row in scored if (row.get("ev_loss_pot") or 0) >= 0.003]
+    errors = [row for row in scored if decisions_api.has_material_loss(row)]
     if errors:
         selected = sorted(errors, key=lambda row: row["ev_loss_pot"], reverse=True)[:2]
     else:
@@ -352,135 +352,83 @@ def _focus_detail(decision: dict) -> str:
     return "。".join(pieces) + "。"
 
 
-def render_fallback(digest: dict) -> str:
-    """Chronological, solver-grounded safety net when both LLM drafts fail."""
-    coverage = digest.get("all_decisions") or digest["decisions"]
-    focus = digest["decisions"]
-    primary = max(
-        coverage,
-        key=lambda row: (
-            row.get("ev_loss_pot") or 0.0,
-            row.get("ev_loss_bb") or 0.0,
-        ),
-    ) if coverage else (focus[0] if focus else {})
-    focus_details = {}
-    for decision in focus:
-        if decision.get("preflop_range_only"):
-            continue
-        focus_details[decision["coverage_label"]] = _focus_detail(decision)
-    off_tree = [row for row in coverage if row.get("off_tree")]
-    single_preflop = len(coverage) == 1 and coverage[0]["street"] == "preflop"
+def _summary(coverage, focus, approximate, single_preflop):
+    primary = max(coverage, key=lambda row: (row.get("ev_loss_pot") or 0, row.get("ev_loss_bb") or 0))
+    off_tree = next((row for row in coverage if row.get("off_tree")), None)
+    warning = (
+        f"{off_tree['coverage_label']} 的實戰動作屬 off-tree，沒有 exact-combo solver 對照，無法判定對錯。"
+        if off_tree else ""
+    )
     if primary.get("off_tree"):
-        summary = (
-            f"{primary['coverage_label']} 的實戰動作屬 off-tree，"
-            "沒有 exact-combo solver 對照，無法判定對錯。"
-        )
-    elif single_preflop or digest.get("approximate_stacks"):
-        summary = ""
-    elif (
-        (primary.get("ev_loss_pot") or 0.0) >= 0.003
-        or (
-            primary.get("actual_action")
-            and primary["actual_action"].get("frequency", 0.0) < 0.01
-        )
-    ):
-        summary = (
-            f"整手最需要修正的是 {primary['coverage_label']}："
-            f"{primary['coverage_verdict']}。"
-        )
+        return warning
+    if single_preflop or approximate:
+        return ""
+    action = primary.get("actual_action")
+    if decisions_api.has_material_loss(primary) or (action and action["frequency"] < IN_MIX_FREQ_FLOOR):
+        summary = f"整手最需要修正的是 {primary['coverage_label']}：{primary['coverage_verdict']}。"
         if primary.get("ev_loss_bb") is not None:
             summary += f" EV 損失 {primary['ev_loss_bb']:.2f}bb。"
-    else:
-        focus_verdicts = "；".join(
-            f"{row['coverage_label']} {row['coverage_verdict']}"
-            for row in focus
-        )
-        summary = "在對應的 solver 節點，沒有實質 EV 損失。"
-        if focus_verdicts:
-            summary += f" {focus_verdicts}。"
-        if off_tree:
-            first = off_tree[0]
-            summary += (
-                f" {first['coverage_label']} 的實戰動作屬 off-tree，"
-                "沒有 exact-combo solver 對照，無法判定對錯。"
-            )
-    ordered_reasons = []
+        return summary
+    verdicts = "；".join(f"{row['coverage_label']} {row['coverage_verdict']}" for row in focus)
+    return " ".join(filter(None, ("在對應的 solver 節點，沒有實質 EV 損失。", verdicts and verdicts + "。", warning)))
+
+
+def _fallback_lines(coverage, focus, single_preflop):
+    labels = {row["coverage_label"] for row in focus}
     previous_street = None
-    for decision in coverage:
-        label = decision["coverage_label"]
-        detail = focus_details.get(label)
-        reason = decision["coverage_reason"]
-        if (
-            (decision.get("ev_loss_pot") or 0.0) >= 0.003
-            and (decision.get("aggression_job") or {}).get("is_alternative")
-        ):
-            # An alternative raise's bluff targets do not explain why the
-            # actual call lost EV; use the exact-combo action instead.
-            reason = (decision.get("action_contract") or {}).get("summary") or reason
-            detail = None
-        heading = (
-            f"*{decision['street'].capitalize()}*\n"
-            if decision["street"] != previous_street and not single_preflop else ""
-        )
-        previous_street = decision["street"]
-        actual_frequency = (decision.get("actual_action") or {}).get("frequency", 0)
-        if single_preflop and actual_frequency >= 0.01:
+    for row in coverage:
+        street, label = row["street"], row["coverage_label"]
+        reason = row["coverage_reason"]
+        # An alternative raise's bluff targets cannot explain a losing call.
+        alternative = decisions_api.has_material_loss(row) and (row.get("aggression_job") or {}).get("is_alternative")
+        if alternative:
+            reason = (row.get("action_contract") or {}).get("summary") or reason
+        heading = f"*{street.capitalize()}*\n" if street != previous_street and not single_preflop else ""
+        previous_street = street
+        if single_preflop and (row.get("actual_action") or {}).get("frequency", 0) >= IN_MIX_FREQ_FLOOR:
             sentence = f"{label}：{reason}。"
         else:
-            sentence = f"{heading}{label}：{decision['coverage_verdict']}；{reason}。"
-        if detail:
-            sentence += " " + detail
-        fact = decision.get("preflop_range_fact") or {}
-        if fact:
+            sentence = f"{heading}{label}：{row['coverage_verdict']}；{reason}。"
+        if fact := row.get("preflop_range_fact"):
             sentence += (
                 f" {decisions_api.prior_call_range_label(fact)}："
                 + "；".join(fact.get("range_lines") or [])
                 + f"。{fact.get('villain') or '對手'} Preflop all-in range："
-                + "、".join(fact.get("villain_classes") or [])
-                + "。"
+                + "、".join(fact.get("villain_classes") or []) + "。"
             )
-        ordered_reasons.append(sentence)
-    caveat_text = "；".join(digest.get("caveats") or [])
-    intro = [caveat_text + "。"] if caveat_text else []
-    if summary:
+        elif label in labels and not alternative:
+            sentence += " " + _focus_detail(row)
+        yield sentence
+
+
+def render_fallback(digest: dict) -> str:
+    """Keep only grounded explanations, falling back to verdicts or a coverage notice."""
+    focus = digest.get("decisions") or []
+    coverage = digest.get("all_decisions") or focus
+    caveats = "；".join(digest.get("caveats") or [])
+    intro = [caveats + "。"] if caveats else []
+    unavailable = "目前缺少可用的 exact-combo solver 對照。"
+    if not coverage:
+        return "\n\n".join([*intro, unavailable])
+    single_preflop = len(coverage) == 1 and coverage[0]["street"] == "preflop"
+    if summary := _summary(coverage, focus, digest.get("approximate_stacks"), single_preflop):
         intro.append(summary)
-    answer = "\n\n".join([*intro, "\n".join(ordered_reasons)])
-    # A range-equity explanation may mention blockers without combo-level evidence.
-    unsupported_blocker = (
-        ("blocker" in answer.lower() or "阻斷" in answer)
-        and not any(row.get("blocker") for row in focus)
-    )
-    if not unsupported_blocker and audit_draft(answer, digest).ok:
+    answer = "\n\n".join([*intro, "\n".join(_fallback_lines(coverage, focus, single_preflop))])
+    mentions_blocker = "blocker" in answer.lower() or "阻斷" in answer
+    if not mentions_blocker or any(row.get("blocker") for row in focus):
+        if audit_draft(answer, digest).ok:
+            return answer
+
+    safe = [f"{row['coverage_label']}：{row['coverage_verdict']}；{row['coverage_reason']}。" for row in coverage]
+    facts = [row["preflop_range_fact"] for row in coverage if row.get("preflop_range_fact")]
+    for fact in facts:
+        safe.append(
+            f"*Preflop*\n{decisions_api.range_only_reach_sentence(fact)}"
+            f"可用的 range 事實是 {decisions_api.prior_call_range_label(fact)}："
+            + "；".join(fact.get("range_lines") or []) + "。"
+        )
+    answer = "\n\n".join([*intro, *safe])
+    if audit_draft(answer, digest).ok:
         return answer
-    safe_reasons = [
-        f"{row['coverage_label']}：{row['coverage_verdict']}；{row['coverage_reason']}。"
-        for row in coverage
-    ]
-    for decision in coverage:
-        fact = decision.get("preflop_range_fact") or {}
-        if fact:
-            safe_reasons.append(
-                f"*Preflop*\n{decisions_api.range_only_reach_sentence(fact)}"
-                f"可用的 range 事實是 {decisions_api.prior_call_range_label(fact)}："
-                + "；".join(fact.get("range_lines") or [])
-                + "。"
-            )
-    if not safe_reasons:
-        safe_reasons = [
-            "本手的精確 solver verdict 如上；這裡只保留已驗證的 action 與 EV 結論，"
-            "不補未被骨架支持的 range 牌型。"
-        ]
-    safe_answer = "\n\n".join([*intro, *safe_reasons])
-    if audit_draft(safe_answer, digest).ok:
-        return safe_answer
-    neutral = (
-        decisions_api.range_only_reach_sentence(next(
-            (row["preflop_range_fact"] for row in coverage
-             if row.get("preflop_range_only")), {}
-        ))
-        if any(row.get("preflop_range_only") for row in coverage)
-        else "目前只能確認此節點缺少 exact-combo solver 對照。"
-    )
-    if audit_draft(neutral, digest).ok:
-        return neutral
-    return "目前缺少可用的 exact-combo solver 對照。"
+    neutral = decisions_api.range_only_reach_sentence(facts[0]) if facts else "目前只能確認此節點缺少 exact-combo solver 對照。"
+    return neutral if audit_draft(neutral, digest).ok else unavailable

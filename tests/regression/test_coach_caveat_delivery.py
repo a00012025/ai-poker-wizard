@@ -38,3 +38,8 @@ def test_initial_answer_preserves_caveats_and_only_retries_bad_claims(drafts, ac
         assert answer.endswith(drafts[-1])
     else:
         assert answer == render_fallback(digest)
+
+
+def test_empty_coverage_cannot_certify_no_ev_loss():
+    answer = render_fallback({"decisions": [], "caveats": ["缺少決策"]})
+    assert "缺少決策" in answer and "EV" not in answer

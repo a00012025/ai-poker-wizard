@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from src.coach.nodes import street_from_question
 from src.coach.evidence import (
     COACH_ANSWER_SCHEMA,
     FINAL_COACH_SYSTEM,
@@ -39,7 +40,6 @@ _FULL_RANGE_REQUEST_RE = re.compile(
 @dataclass(frozen=True)
 class WorkflowDeps:
     get_hand_context: Callable[[int], dict | None]
-    clear_followup_node_street: Callable[[int], None]
     build_evidence_context: Callable[[int], str]
     history_for_evidence: Callable[[int], str]
     evaluate_hand: Callable[[int, dict], str]
@@ -56,16 +56,6 @@ class WorkflowDeps:
     mcp_tools: Callable[..., Any] | None = None
     mcp_call: Callable[..., Any] | None = None
     record_tool_call: Callable[..., Any] | None = None
-
-
-class ChatWorkflow:
-    """Provider-free evidence workflow built from explicit callables."""
-
-    def __init__(self, deps: WorkflowDeps):
-        self.deps = deps
-
-    async def run(self, chat_id: int, user_text: str, **kwargs) -> str:
-        return await run_evidence_chat(self.deps, chat_id, user_text, **kwargs)
 
 
 async def _record_tool_call(deps: WorkflowDeps, **payload) -> None:
@@ -133,7 +123,8 @@ async def run_evidence_chat(
 ) -> str:
     """Let the coach consult tools as needed, then verify before committing history."""
     ctx = deps.get_hand_context(chat_id)
-    deps.clear_followup_node_street(chat_id)
+    if ctx is not None:
+        ctx.pop("_followup_node_street", None)
 
     hand_context = deps.build_evidence_context(chat_id)
     history_text = deps.history_for_evidence(chat_id)
@@ -148,6 +139,7 @@ async def run_evidence_chat(
     # Hand type is deterministic and local. Preload it for causal/action
     # questions so the narrator never has to count outs or infer draws, even
     # if the coach forgets to request evaluate_hand.
+    requested_street = street_from_question(user_text)
     raw_hand = (ctx or {}).get("hand") or {}
     raw_hero = raw_hand.get("hero_hand") or (ctx or {}).get("hero_hand", "")
     hero_position = (
@@ -158,30 +150,9 @@ async def run_evidence_chat(
         user_text,
         re.I,
     ):
-        requested_street = next(
-            (
-                street
-                for street, words in (
-                    ("river", ("river", "河牌")),
-                    ("turn", ("turn", "轉牌", "转牌")),
-                    ("flop", ("flop", "翻牌")),
-                )
-                if any(word in user_text.lower() for word in words)
-            ),
-            None,
-        )
         states = (ctx or {}).get("street_states") or {}
-        state = states.get(requested_street) if requested_street else None
-        if state is None:
-            state = next(
-                (
-                    states.get(street)
-                    for street in ("river", "turn", "flop")
-                    if states.get(street)
-                ),
-                None,
-            )
-        board = (state or {}).get("board", "")
+        street = requested_street or next((s for s in ("river", "turn", "flop") if states.get(s)), None)
+        board = (states.get(street) or {}).get("board", "")
         if board:
             evaluated = deps.evaluate_hand(
                 chat_id,
@@ -389,22 +360,10 @@ async def run_evidence_chat(
         and has_fact_tool
         and tools_called < deps.max_tool_calls
     ):
-        street = next(
-            (
-                name
-                for name, words in (
-                    ("river", ("river", "河牌")),
-                    ("turn", ("turn", "轉牌", "转牌")),
-                    ("flop", ("flop", "翻牌")),
-                )
-                if any(word in user_text.lower() for word in words)
-            ),
-            None,
-        )
         draft_text = ""
         args = {"intent": "hypothetical"}
-        if street:
-            args["street"] = street
+        if requested_street:
+            args["street"] = requested_street
         result, status = await lookup("query_coach_facts", args)
         bundle.add_text("query_coach_facts", args, result, status=status,
                         provenance="deterministic_runtime")

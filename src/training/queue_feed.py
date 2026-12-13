@@ -10,6 +10,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from src.training.trainer_url import SHORT_MAX, MEDIUM_MAX
 from src.training.queue_sources import (
     backfill_live_preflop_pot_lines as backfill_live_preflop_pot_lines,
     resolve_queue_rows, training_scope,
@@ -174,9 +175,9 @@ _TRAINING_DEPTH_SQL = """COALESCE(
        CASE WHEN abs(solver_depth_bb - floor(solver_depth_bb) - 0.125) < 0.000001
             THEN 0.125 ELSE 0 END END,
   NULLIF(played_depth_bb, 0))"""
-_TRAINING_SCOPE_SQL = f"""CASE WHEN {_TRAINING_DEPTH_SQL} <= 25 THEN 'short'
-  WHEN {_TRAINING_DEPTH_SQL} <= 60 THEN 'medium'
-  WHEN {_TRAINING_DEPTH_SQL} > 60 THEN 'large' ELSE eff_stack END"""
+_TRAINING_SCOPE_SQL = f"""CASE WHEN {_TRAINING_DEPTH_SQL} <= {SHORT_MAX} THEN 'short'
+  WHEN {_TRAINING_DEPTH_SQL} <= {MEDIUM_MAX} THEN 'medium'
+  WHEN {_TRAINING_DEPTH_SQL} > {MEDIUM_MAX} THEN 'large' ELSE eff_stack END"""
 _PRESCRIPTION_SCOPE_SQL = f"""CASE
   WHEN spot_category IN ('flop','turn','river','vsOpen','vsRaiseCall',
                          'vsSqueeze','vs3bet','vs4bet',

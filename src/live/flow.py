@@ -25,6 +25,7 @@ from src.solver.tree_policy import (
     select_hand_size,
 )
 from src.training.queue_feed import enqueue_live_candidates, remove_source_hand
+from src.training.queue_solver import drill_url_for
 
 from .decisions import _boards_str, build_hand_rows
 from .grading import find_ghost, grade_hand_with_escalation, hero_folded_postflop
@@ -50,72 +51,14 @@ LIVE_DEC_COLS = [
 
 
 # ── drill queue ──────────────────────────────────────────────────────────────
-def drill_url_for(dec: dict) -> str | None:
-    from src.training.queue_solver import _exact_pot_type, decision_requires_exact_scope
-    from src.training.queue_sources import training_scope_for_decision
-    from src.training.trainer_url import (
-        DEPTH_BAND_DEPTHS,
-        MTT_DEPTHS,
-        drill_url_for_spot,
-    )
-
-    hand = dec.get("_hand")
-    training_scope = training_scope_for_decision(dec)
-    category = dec.get("spot_category")
-    gametype = str((hand or {}).get("gametype") or dec.get("gametype") or "")
-    is_icm = bool(hand and hand.get("tournament_type") == "icm") or gametype.startswith("MTTGeneral_ICM")
-    is_cash = bool(hand and hand.get("game_format") == "cash") or gametype.startswith("Cash")
-    if is_cash and not gametype.startswith("Cash"):
-        return None
-    needs_exact = decision_requires_exact_scope(dec) or is_icm or is_cash
-    if hand and needs_exact:
-        try:
-            from src.training.custom_url import build_custom_spot_url
-            kwargs = ({"opponent_role": "opener"}
-                      if category == "vsRaiseCall" else {})
-            if dec.get("street") == "preflop" and gametype == "MTTGeneral":
-                from src.gtow.action_resolver import resolve_actions_for_deviation
-                from src.gtow.api import get_spot_solution
-                from src.training.queue_solver import exact_preflop_nodes
-
-                depths = DEPTH_BAND_DEPTHS.get(training_scope)
-                nodes, valid_depths = exact_preflop_nodes(
-                    hand, int(dec.get("decision_idx") or 0), depths,
-                    resolver=resolve_actions_for_deviation,
-                    solution_loader=get_spot_solution,
-                )
-                if not nodes:
-                    return None
-                kwargs["depths"] = valid_depths
-                if valid_depths and min(valid_depths) <= 25 < max(valid_depths):
-                    # Internal persisted template only; queue detail replays
-                    # each solution family before presenting practice links.
-                    hand = {**hand, "effective_bb": max(valid_depths)}
-            return build_custom_spot_url(
-                hand, dec["street"], int(dec.get("decision_idx") or 0),
-                _exact_pot_type(dec),
-                **kwargs,
-            )
-        except Exception:
-            # A broad pot-family link is not this action line.  Omit the button
-            # rather than silently teaching a different spot.
-            return None
-
-    if needs_exact:
-        return None
-
-    depths = DEPTH_BAND_DEPTHS.get(training_scope, list(MTT_DEPTHS))
-    return drill_url_for_spot(
-        dec["spot_category"], hero_pos=dec.get("position"),
-        hero_cat=dec.get("hero_cat"), villain_cat=dec.get("villain_cat"),
-        ip_oop=dec.get("ip_oop"), pot_type=dec.get("pot_type"), depths=depths)
-
-
 def select_queue_items(all_dec_rows: list[dict]) -> list[dict]:
     """Deviated decisions (EV loss >= LOSSY_MIN_BB, scored, not limp/discarded)
     grouped by spot_leaf + depth scope → one queue item per training band."""
     from src.ledger.spot_naming import drill_depth_scope
 
+    from src.training.queue_sources import entry_key
+
+    seen = set()
     by_leaf: dict[tuple[str, str], dict] = {}
     for d in all_dec_rows:
         if d.get("gametype") == SINGLE_SIZE_GAMETYPE:
@@ -126,6 +69,12 @@ def select_queue_items(all_dec_rows: list[dict]) -> list[dict]:
             continue
         if float(d.get("confidence", 1.0) or 0.0) < 0.8:
             continue
+        source = {"hand_id": d["gtow_hand_id"], "street": d["street"],
+                  "decision_idx": d.get("decision_idx"), "ev_loss_bb": ev, "src": "live"}
+        identity = entry_key(source)
+        if identity in seen:
+            continue
+        seen.add(identity)
         url = drill_url_for(d)
         depth_scope = drill_depth_scope({**d, "drill_url": url})
         key = (d["spot_leaf"], depth_scope)
@@ -142,12 +91,7 @@ def select_queue_items(all_dec_rows: list[dict]) -> list[dict]:
             # unresolvable first hand so a later faithful custom spot can own
             # the shared drill button.
             it["drill_url"] = url
-        # Semantic identity is hand/street/decision_idx. ``src`` remains audit
-        # metadata; it must not turn one decision into two EV samples.
-        it["source_hands"].append({"hand_id": d["gtow_hand_id"],
-                                   "street": d["street"],
-                                   "decision_idx": d.get("decision_idx"),
-                                   "ev_loss_bb": ev, "src": "live"})
+        it["source_hands"].append(source)
         it["total_ev_loss_bb"] = round(it["total_ev_loss_bb"] + ev, 4)
     return sorted(by_leaf.values(), key=lambda x: -x["total_ev_loss_bb"])
 
@@ -399,10 +343,7 @@ def _summarize_session(result: dict) -> dict:
             continue
         display = hand["decisions"]
         decisions += len(display)
-        if hand.get("dec_rows"):
-            graded += sum(not row["excluded"] for row in hand["dec_rows"])
-        else:
-            graded += sum(d.get("ev_loss") is not None for d in display)
+        graded += _graded_count(hand)
         mistakes += sum(d.get("ev_loss") is not None and d["ev_loss"] >= LOSSY_MIN_BB
                         and not d.get("discarded") for d in display)
     result["totals"] = {
@@ -455,22 +396,25 @@ def process_resend_block(block: str, date_str: str | None = None) -> dict:
     }
 
 
-def resend_entry_is_graded(entry: dict) -> bool:
-    """True only for replacement hands safe to apply destructively."""
-    return bool(entry.get("ok") and any(
-        not d.get("excluded") and d.get("ev_loss_bb") is not None
-        for d in (entry.get("dec_rows") or [])))
+def _graded_count(entry: dict, *, ledger_only=False) -> int:
+    """Use authoritative ledger rows when present, including excluded hands."""
+    if not entry.get("ok"):
+        return 0
+    rows = entry.get("dec_rows") or []
+    if rows or ledger_only:
+        return sum(not row.get("excluded") and row.get("ev_loss_bb") is not None for row in rows)
+    return sum(d.get("ev_loss") is not None for d in entry.get("decisions", []))
 
 
 def resend_entry_can_replace(old_entry: dict, new_entry: dict) -> bool:
     """Allow ungraded corrections only when they cannot erase graded data."""
     return bool(new_entry.get("ok") and (
-        resend_entry_is_graded(new_entry) or not resend_entry_is_graded(old_entry)))
+        not _graded_count(old_entry) or _graded_count(new_entry, ledger_only=True)))
 
 
 def resend_failure_message(hand_idx: int, entry: dict) -> str:
     """Owner-facing message for a failed corrected block; no DB changes made."""
-    if entry.get("ok") and not resend_entry_is_graded(entry):
+    if entry.get("ok") and not _graded_count(entry, ledger_only=True):
         title = "沒有可評分決策"
         help_text = "這次重傳雖然可解析，但沒有任何可入帳的已評分決策；原本的 ledger / queue / session 已保留不變。"
     else:

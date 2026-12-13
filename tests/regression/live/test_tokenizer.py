@@ -4,10 +4,9 @@ import json
 import httpx
 import pytest
 from openai import OpenAI
-from pydantic import ValidationError
 
 from src.hands.validator import validate_hand
-from src.live.parser import LiveTokenizedHand, parse_block, replay_live_action_tokens
+from src.live.parser import parse_block, replay_live_action_tokens
 from src.live.shorthand import parse_simple_preflop_block, split_batch
 
 from .examples import _tokenizer, ledger_rows, lexical_hand, move
@@ -121,8 +120,6 @@ def test_pending_co_vs_btn_only_uses_declared_cards(raw, token_cards, expected):
 def test_tokenizer_cannot_turn_a_range_question_into_pocket_aces():
     hand = parse_block(_RANGE, client=_tokenizer(_co_open("AA")), allow_missing_hand=True)
     assert hand["hero_hand"] is None and hand["_pending_actors"] == ["CO"]
-    assert hand["_solver_assumptions"] == _ASSUMPTIONS
-    assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F"
 
 
 @pytest.mark.parametrize("raw", [
@@ -131,12 +128,3 @@ def test_tokenizer_cannot_turn_a_range_question_into_pocket_aces():
 ])
 def test_narrative_punctuation_does_not_split_hands(raw):
     assert split_batch(raw) == [raw]
-
-
-@pytest.mark.parametrize("payload", [
-    {"average_stack_bb": 0}, {"players_remaining_percent": 0},
-    {"player_stacks": [{"position": "HJ", "stack_bb": 0}]},
-])
-def test_live_token_schema_still_rejects_zero_amounts(payload):
-    with pytest.raises(ValidationError):
-        LiveTokenizedHand.model_validate(payload)

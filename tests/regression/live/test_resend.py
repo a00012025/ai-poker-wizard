@@ -164,7 +164,7 @@ def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
 
 @pytest.mark.parametrize("outcome", ["ungraded", "failed", "message_gone"])
 @pytest.mark.integration
-def test_live_resend(live_bot, monkeypatch, outcome):
+def test_live_resend(live_bot, monkeypatch, outcome, offline_credentials):
     bot, update, status = live_bot
     result = dict(_mk_result(2), date="2026-07-24")
     result["hands"][1] = {"idx": 2, "ok": False, "error": "parse_failed", "dec_rows": []}
@@ -186,16 +186,10 @@ def test_live_resend(live_bot, monkeypatch, outcome):
         tokens.append(gto_api._thread_local.access_token)
         return entry
 
-    def clear():
-        gto_api.clear_user_token()
-        tokens.append(getattr(gto_api._thread_local, "access_token", None))
-
     async def overwrite(conn, sid, index, new_entry):
         result["hands"][index] = new_entry
         return {"ok": True, "session": session, "result": result, "page": 0}
 
-    bot._setup_user_token = lambda uid, refresh: gto_api.set_user_token(f"access:{uid}:{refresh}")
-    bot._clear_user_token = clear
     monkeypatch.setattr(live_flow, "load_session", AsyncMock(return_value=session))
     monkeypatch.setattr(live_flow, "process_resend_block", process)
     monkeypatch.setattr(live_flow, "overwrite_hand", AsyncMock(side_effect=overwrite))
@@ -205,7 +199,7 @@ def test_live_resend(live_bot, monkeypatch, outcome):
 
     live_flow.load_session.assert_awaited_once_with(ANY, 42)
     bot._get_user_refresh_token.assert_awaited_once_with(556028753)
-    assert tokens == ["access:556028753:owner-db-refresh", None]
+    assert tokens == ["access:556028753:owner-db-refresh"]
     if outcome == "failed":
         live_flow.overwrite_hand.assert_not_awaited()
         status.edit_text.assert_awaited_once_with(live_flow.resend_failure_message(1, entry))
@@ -249,3 +243,14 @@ def test_forwarded_resend_button_cannot_edit_another_chat(callback):
     update.callback_query.answer.assert_awaited_once()
     context.bot.send_message.assert_not_awaited()
     assert not bot._live_resend_pending
+
+
+def test_display_only_session_protects_graded_hands_from_ungraded_correction():
+    assert not resend_entry_can_replace(_mk_hand(1, "❌"), _mk_hand(1))
+
+
+def test_display_ev_cannot_replace_real_ledger_rows_with_an_empty_grade():
+    original = {"ok": True, "dec_rows": [_resend_dec_row()]}
+    corrected = dict(_mk_hand(1, "❌"), dec_rows=[])
+    assert not resend_entry_can_replace(original, corrected)
+    assert "沒有可評分決策" in live_flow.resend_failure_message(0, corrected)

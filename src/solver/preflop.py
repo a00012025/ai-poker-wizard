@@ -1,8 +1,28 @@
 """Build follow-up solver nodes for preflop decisions."""
 
 from src.hands.preflop import continuation_turns, is_all_in
-from src.solver.tree_policy import tree_params
+from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE, tree_params
+from src.gtow.api import find_closest_action, find_closest_nonallin_preflop_action, find_unique_nonallin_raise
 from src.solver.strategy import _player_info, normalize_hand_name
+
+
+def preflop_code(code, gametype, options):
+    """Preserve action family when mapping a recorded wager to a solver menu."""
+    if not options:
+        return code
+    if code == "R":
+        return find_unique_nonallin_raise(options) or code
+    if code.startswith("AI"):
+        # Single's remapped stack can have a different shove size.
+        if code == "AI" or gametype == SINGLE_SIZE_GAMETYPE:
+            allin = next((r["action"]["code"] for r in options if r["action"].get("allin")), None)
+            if allin or code == "AI":
+                return allin or code
+        raises = [r for r in options if r["action"]["code"].startswith("R") or r["action"].get("allin")]
+        return find_closest_action(raises, float(code[2:])) if raises else code
+    if code.startswith("R") and code != "RAI":
+        return find_closest_nonallin_preflop_action(options, float(code[1:])) or code
+    return code
 
 
 def _preflop_omitted_response_prefix(pf_parts, num_players, hero_idx):

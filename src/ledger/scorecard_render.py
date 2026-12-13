@@ -3,7 +3,7 @@
 from html import escape
 
 from src.ledger.spot_naming import compact_spot_name, spot_desc_zh, telegram_bias_summary
-from src.training.plan_scheduler import QUEUE_SLOTS, TRACK_SLOTS
+from src.training.plan_scheduler import QUEUE_SLOTS
 
 
 READBACK_MIN_N = 10  # early directional signal only
@@ -147,80 +147,11 @@ def recommendation_ev(q: dict) -> float:
         return 0.0
 
 
-def _focus_recommendation(focus: dict) -> dict:
-    """Normalize an older scorecard focus row into the unified action list.
-
-    Newly generated scorecards already put focus prescriptions through the
-    queue scheduler. This adapter keeps the latest persisted pre-migration
-    scorecard usable until the next weekly run, while dedupe below prevents a
-    focus from appearing twice once both shapes are present.
-    """
-    n = int(focus.get("n") or 0)
-    avg = float(focus.get("per100") or 0.0) / 100
-    shrunk = float(focus.get("shrunk_per100", focus.get("per100") or 0.0)) / 100
-    samples = focus.get("samples") or []
-    hand_ids = [s.get("gtow_hand_id") for s in samples if s.get("gtow_hand_id")]
-    bias = focus.get("action_bias") or {}
-    return {
-        "id": int(focus["queue_id"]), "kind": "drill",
-        "track": focus.get("source", "online"),
-        "spot_leaf": focus.get("spot_leaf"),
-        "spot_category": focus.get("spot_category"),
-        "label": focus.get("desc") or focus.get("spot_leaf") or "?",
-        "drill_url": focus.get("drill_url"),
-        "n_sources": n,
-        "total_ev_loss_bb": avg * n,
-        "priority_ev_loss_bb": shrunk * n,
-        "week_analyze_url": (exact_analyze_url(hand_ids)
-                             if focus.get("source", "online") == "online"
-                             else None),
-        "bias_direction": bias.get("direction"),
-        "bias_n": bias.get("n"),
-        "bias_ev_loss_bb": bias.get("ev_loss_bb"),
-        "surfaced_count": 0,
-    }
-
-
-def _priority_ev(q: dict) -> float:
-    value = q.get("priority_ev_loss_bb")
-    return recommendation_ev(q) if value is None else float(value or 0.0)
-
-
 def ordered_queue(d: dict) -> list[dict]:
-    """One recommendation list, highest current-window EV loss first.
-
-    Sample reliability and live priority are admission policy, not a hidden
-    display multiplier: online family candidates are shrinkage-ranked and the
-    scheduler reserves two of five seats for live evidence. Once admitted,
-    every item is shown by the actual EV loss the player can inspect.
-    """
-    candidates = list(d.get("drill_queue") or [])
-    seen_ids = {int(q["id"]) for q in candidates if q.get("id") is not None}
-    seen_spots = {q.get("spot_leaf") for q in candidates if q.get("spot_leaf")}
-    for focus in d.get("focus") or []:
-        qid = focus.get("queue_id")
-        if qid is None or int(qid) in seen_ids or focus.get("spot_leaf") in seen_spots:
-            continue
-        item = _focus_recommendation(focus)
-        candidates.append(item)
-        seen_ids.add(item["id"])
-        if item.get("spot_leaf"):
-            seen_spots.add(item["spot_leaf"])
-
-    rank = lambda q: (-_priority_ev(q),
-                      0 if q.get("track") == "live" else 1,
-                      int(q.get("id") or 0))
-    if len(candidates) > QUEUE_SLOTS:
-        picked = []
-        for track in ("online", "live"):
-            rows = sorted((q for q in candidates if q.get("track", "online") == track),
-                          key=rank)
-            picked.extend(rows[:TRACK_SLOTS[track]])
-        chosen = {id(q) for q in picked}
-        remainder = sorted((q for q in candidates if id(q) not in chosen), key=rank)
-        picked.extend(remainder[:QUEUE_SLOTS - len(picked)])
-        candidates = picked[:QUEUE_SLOTS]
-    return sorted(candidates, key=rank)
+    """The scheduler chooses the slate. Render that slate in visible EV order."""
+    return sorted(d.get("drill_queue") or [], key=lambda q: (
+        -recommendation_ev(q), q.get("track") != "live", int(q.get("id") or 0),
+    ))
 
 
 def repeat_note(q: dict) -> str:

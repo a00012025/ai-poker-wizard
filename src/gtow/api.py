@@ -53,12 +53,26 @@ def token_scope(access_token, client_id=None, user_id=None):
     """Bind GTOW credentials until the call returns, including nested requests."""
     previous = current_identity()
 
-    if access_token:
-        set_user_token(access_token, client_id, user_id)
+    set_user_token(access_token, client_id, user_id)
     try:
         yield
     finally:
         set_user_token(*previous)
+
+
+async def run_with_user_token(user_id, refresh_token, operation, *args, **kwargs):
+    """Bind the solver identity on its worker thread, including anonymous offline work."""
+    import asyncio
+    from src.gtow.credentials import get_user_credentials
+
+    def run():
+        with token_scope(None):
+            if user_id and refresh_token:
+                credentials = get_user_credentials(user_id, fallback_refresh=refresh_token)
+                set_user_token(credentials.access_token, credentials.client_id, user_id)
+            return operation(*args, **kwargs)
+
+    return await asyncio.to_thread(run)
 
 
 def _get_with_retry(url: str, params: dict, timeout: int = _TIMEOUT) -> requests.Response:

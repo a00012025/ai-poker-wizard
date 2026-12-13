@@ -17,7 +17,7 @@ from telegram.ext import ContextTypes
 from src.hands.description import describe_hand
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
-from .accounts import run_with_user_token
+from src.gtow.api import run_with_user_token
 from .delivery import _ResilientStatus, _send_reply
 from .queue import handle_queue_button
 from .sessions import (
@@ -190,7 +190,7 @@ async def _apply_live_resend(
 
     # Finish solver I/O before acquiring the write transaction.
     new_entry = await run_with_user_token(
-        bot, update.effective_user.id, refresh_token, process_resend_block,
+        update.effective_user.id, refresh_token, process_resend_block,
         block, session_hint["result"].get("date"),
     )
     old_entry = session_hint["result"]["hands"][hand_idx]
@@ -446,8 +446,7 @@ async def _analyze_stored_hand(
         chat_id, context,
         hand_description=describe_hand(hand_json, hand_id=hand_id, live=True),
         user_text=f"請深入分析 {source} hand {hand_id}",
-        source_instruction=instruction, on_status=on_status,
-        user_id=user_id, refresh_token=refresh_token,
+        source_instruction=instruction, user_id=user_id,
     )
     warning = (context.get("validation") or {}).get("user_warning")
     if warning:

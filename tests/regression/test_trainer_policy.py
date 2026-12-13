@@ -67,17 +67,20 @@ def test_scalar_custom_rejects_cross_family_depths(monkeypatch):
 
 
 @pytest.mark.integration
-def test_live_mixed_exact_template_replays_deep_tree(monkeypatch):
-    from src.live.flow import drill_url_for
-    monkeypatch.setattr('src.training.queue_solver.exact_preflop_nodes', lambda *args, **kwargs: ([({}, 'BTN')], [25,30,40]))
-    seen = []
-    def build(hand, *args, **kwargs):
-        seen.append(hand['effective_bb'])
-        return 'template'
-    monkeypatch.setattr('src.training.custom_url.build_custom_spot_url', build)
-    drill_url_for({'street':'preflop', 'spot_category':'vsCold3bet', 'eff_stack':'medium',
-        '_hand': {'gametype':'MTTGeneral','effective_bb':25}})
-    assert seen == [40]
+def test_mixed_exact_template_replays_deep_tree():
+    from src.training.queue_solver import _decision_target
+
+    def resolve(hand, *_):
+        return dict(gametype=hand["gametype"], depth=hand["effective_bb"], hero_pos="BTN",
+                    villain_pos="BB", history_spot=2, preflop_actions="R2-R6",
+                    flop_actions="", turn_actions="", river_actions="")
+    url, _ = _decision_target(
+        dict(street="preflop", spot_category="vsCold3bet"), [25, 30, 40],
+        lambda _: dict(gametype="MTTGeneral", effective_bb=25), resolver=resolve,
+        solution_loader=lambda **_: {"solved": True},
+    )
+    assert params(url)["depth"] == "40.125"
+    assert params(url)["depth_list"] == "25.125,30.125,40.125"
 
 
 def test_single_depth_builder_never_uses_unavailable_fifteen_bb_tree():
@@ -94,7 +97,8 @@ def test_training_depth_scope_keeps_boundary_source(depth, scope):
 
 @pytest.mark.integration
 def test_live_training_scope_and_label_share_the_review_depth():
-    from src.live.flow import drill_url_for, spot_label_zh
+    from src.live.flow import spot_label_zh
+    from src.training.queue_solver import drill_url_for
     from src.training.review_hand_drill import review_drill_spots
     from tests.regression.solver_hands import hand
 

@@ -129,13 +129,19 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
         """)
         evidence = await conn.fetch(_WEEK_EVIDENCE_SQL, ["big"], ["online"], [None], since)
         assert {e["hand_id"] for e in evidence} == {"b", "g"}
-        assert (await fetch_readback(conn, [{"spot_leaf": "big"}], since))["big"]["n"] == 2
         later = since.replace(month=9)
         assert not await conn.fetch(top_hands_sql(later), later)
         assert {row["gtow_hand_id"] for row in await conn.fetch(top_hands_sql())} == {"a", "b", "g"}
-        focus = [{"spot_leaf": "big", "source": "live"}]
-        assert (await fetch_readback(conn, focus, since))["big"] == {"n": 1, "per100": 3000}
-        assert (await fetch_readback(conn, focus, later))["big"] == {"n": 0, "per100": None}
+        from unittest.mock import Mock
+        focus = [dict(spot_leaf="big", per100=20.0), dict(spot_leaf="big", source="live"),
+                 dict(spot_leaf="big", diagnosis_key="family", diagnosis_level="parent")]
+        counted = Mock(wraps=conn)
+        records = await fetch_readback(counted, focus, since)
+        assert [(r["n"], r["current_per100"]) for r in records] == [(2, 1800), (1, 3000), (3, 3800 / 3)]
+        assert records[0]["prescribed_per100"] == 20.0 and records[0]["spot_leaf"] == "big"
+        assert counted.fetch.call_count + counted.fetchrow.call_count == 1
+        empty, = await fetch_readback(conn, focus[:1], later)
+        assert (empty["n"], empty["current_per100"]) == (0, None)
         summary = await conn.fetchrow(session_review._OVERVIEW_SQL, 7)
         assert (summary["n"], summary["discarded_n"], summary["low_conf_n"]) == (1, 1, 1)
         db = SimpleNamespace(fetch=AsyncMock(wraps=conn.fetch), fetchrow=AsyncMock(wraps=conn.fetchrow),
@@ -151,7 +157,7 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
             assert [[s["gtow_hand_id"] for s in item["samples"]] for item in spots] == [["b"], ["a"]]
             assert spots[0]["samples"][0]["solver_depth_bb"] == 30.125
             assert spots[0]["samples"][0]["raw_path"] == "hand.gz"
-            parent, = await lb.hierarchical_leaderboard(db, min_n=1)
+            parent, = await lb.leaderboard(db, min_n=1, family_mean=0.0)
             assert parent["bands"][0]["n"] == 2 and parent["prescription_bands"][0]["n"] == 1
             live, = await lb.leaderboard(db, min_n=1, source="live")
             assert live["samples"][0]["gtow_hand_id"] == "c" and live["bands"][0]["n"] == 1
@@ -224,7 +230,10 @@ def test_focus_preserves_old_prescriptions_and_only_binds_open_drills(postgres):
         """)
         assert [r["diagnosis_key"] for r in await focus_history(conn)] == [f"leaf-{i}" for i in range(13)]
         focus = [dict(spot_leaf=k) for k in ("admitted", "noise", "small", "older")]
-        assert await bind_focus_queue_items(conn, focus) == [91, 94]
+        from unittest.mock import Mock
+        counted = Mock(wraps=conn)
+        await bind_focus_queue_items(counted, focus)
+        assert counted.fetch.call_count + counted.fetchrow.call_count == 1
         assert [r.get("queue_id") for r in focus] == [91, None, None, 94]
         assert await conn.fetchval("SELECT count(*) FROM drill_queue") == 5
 

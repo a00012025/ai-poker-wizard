@@ -25,8 +25,6 @@ RELAPSE_MIN_N = 2
 FOCUS_COOLDOWN_WEEKS = 2
 FOCUS_RELAPSE_MIN_N = 10
 
-_TRACKS = ("online", "live")
-
 
 # ── pure policy ──────────────────────────────────────────────────────────────
 def _ev(row: dict) -> float:
@@ -37,24 +35,22 @@ def _ev(row: dict) -> float:
         return 0.0
 
 
-def resolve_track(row: dict, hand_sources: dict[str, str]) -> str:
-    """Vote per decision and reference hand. Live wins ties to reserve scarce seats."""
-    votes = Counter(hand_sources.get(entry.get("hand_id"))
-                    for entry in json_list(row.get("source_hands")))
+def track_evidence(row, hand_sources):
+    """Use one vote and one EV contribution per decision, regardless of transport."""
+    entries = dedupe_entries(json_list(row.get("source_hands")))
+    losses = Counter()
+    votes = Counter()
+    for entry in entries:
+        track = hand_sources.get(entry.get("hand_id"))
+        if track in TRACK_SLOTS:
+            votes[track] += 1
+            losses[track] += float(entry.get("ev_loss_bb") or 0)
     votes[hand_sources.get(row.get("ref_hand_id"))] += 1
     if votes["live"] or votes["online"]:
-        return "live" if votes["live"] >= votes["online"] else "online"
-    return "live" if row.get("source") == "live" else "online"
-
-
-def track_ev_loss(row: dict, hand_sources: dict[str, str], track: str) -> float:
-    """Rank mixed rows by this track's loss only. Fall back when provenance is missing."""
-    entries = dedupe_entries(json_list(row.get("source_hands")))
-    known = [e for e in entries if hand_sources.get(e.get("hand_id")) in _TRACKS]
-    if not known:
-        return _ev({"total_ev_loss_bb": row.get("total_ev_loss_bb")})
-    return round(sum(float(e.get("ev_loss_bb") or 0) for e in known
-                     if hand_sources.get(e.get("hand_id")) == track), 4)
+        track = "live" if votes["live"] >= votes["online"] else "online"
+    else:
+        track = "live" if row.get("source") == "live" else "online"
+    return track, round(losses[track], 4) if losses else _ev(row)
 
 
 def classify_freshness(row: dict) -> str:
@@ -113,7 +109,7 @@ def select_weekly_slate(rows: list[dict], slots: int = QUEUE_SLOTS) -> dict:
                                  if r["bucket"] == "backlog")}
 
 
-def focus_cooldown_blocked(diagnosis_key: str, prescribed_at, now,
+def focus_cooldown_blocked(prescribed_at, now,
                            post_n: int, post_per100, global_per100) -> bool:
     """After cooldown require fresh evidence at or above the global loss rate."""
     if prescribed_at is None:
@@ -164,8 +160,8 @@ async def annotate_rows(conn, rows: list[dict]) -> list[dict]:
     out = []
     surfaced = []
     for row in rows:
-        track = resolve_track(row, sources)
-        item = dict(row, track=track, track_ev_loss_bb=track_ev_loss(row, sources, track), new_evidence_n=0)
+        track, loss = track_evidence(row, sources)
+        item = dict(row, track=track, track_ev_loss_bb=loss, new_evidence_n=0)
         out.append(item)
         if row.get("last_surfaced_at") and row.get("spot_leaf") and row.get("kind") != "review":
             surfaced.append(item)
@@ -287,5 +283,5 @@ async def focus_exclusions(conn, history: list[dict], now=None,
                             [latest[k]["prescribed_at"] for k in keys])
     reference = now or datetime.now(timezone.utc)
     return set(keys) - {row["key"] for row in rows if not focus_cooldown_blocked(
-        row["key"], row["prescribed"], reference, row["n"], row["per100"], global_per100,
+        row["prescribed"], reference, row["n"], row["per100"], global_per100,
     )}

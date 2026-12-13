@@ -142,6 +142,8 @@ def test_live_9max_utg_call_uses_8max_approx_without_false_checkmark(monkeypatch
     assert parsed["preflop_actions"] == "R2-C-F-F-F-F-F-F"
     assert hand["decisions"][0]["ungraded_reason"] == "off_tree_action"
     assert hand["decisions"][0]["severity"] == "❌"
+    assert hand["dec_rows"][0]["excluded"]
+    assert "no_ev" in hand["dec_rows"][0]["approx_flags"]
 
     # Existing live_sessions payloads have the row flag but not the display
     # reason. Rendering must repair them without requiring another resend.
@@ -151,6 +153,7 @@ def test_live_9max_utg_call_uses_8max_approx_without_false_checkmark(monkeypatch
     assert "Hand 1</b> · UTG+1 ATo · 27bb · SRP · ❌" in html
     assert "❌ preflop Call（GTO 0%）→ 建議 Fold（100%）" in html
     assert "EV loss 無法可靠計算" in html
+    assert "❓ 無法評分 1" not in html  # The same off-tree action already counts as an error.
 
 
 def test_live_report_displays_hand_classes_without_exact_suits():

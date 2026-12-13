@@ -211,3 +211,22 @@ def test_unexpired_401_uses_only_new_synced_browser_session(api_request, monkeyp
     transport.side_effect = respond
     call()
     assert transport.call_count == 2 and store.refresh_calls == 0
+
+
+def test_solver_worker_isolates_credentials_even_when_lookup_fails(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from src.gtow import api
+
+    async def inline(fn):
+        return fn()
+
+    monkeypatch.setattr(asyncio, "to_thread", inline)
+    lookup = Mock(side_effect=[SimpleNamespace(access_token="test", client_id="device"), ValueError()])
+    monkeypatch.setattr("src.gtow.credentials.get_user_credentials", lookup)
+    with api.token_scope("outer", "existing", 1):
+        assert asyncio.run(api.run_with_user_token(7, "r", api.current_identity)) == ("test", "device", 7)
+        assert asyncio.run(api.run_with_user_token(None, None, api.current_identity)) == (None, None, None)
+        with pytest.raises(ValueError):
+            asyncio.run(api.run_with_user_token(7, "r", api.current_identity))
+        assert api.current_identity() == ("outer", "existing", 1)

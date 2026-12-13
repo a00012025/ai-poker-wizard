@@ -218,7 +218,7 @@ def test_second_decision_after_intervening_fold_or_fourbet(
         }
 
     monkeypatch.setattr(hdc, "get_spot_solution", solution)
-    monkeypatch.setattr(hdc, "_normalize_preflop_action", lambda code, *a, **kw: code)
+    monkeypatch.setattr(hdc, "get_next_actions", lambda **kw: {"next_actions": {"available_actions": []}})
     second = hdc.check_hand({
         "hero_position": position, "hero_hand": cards, "effective_bb": depth,
         "num_players": 8, "table_size": 8, "preflop_actions": f"{prefix}-{action}",
@@ -293,7 +293,7 @@ def test_preflop_and_postflop_use_drill_tree_after_icm_fallback(monkeypatch, dep
 
     calls = []
     monkeypatch.setattr(hdc, "get_spot_solution", lambda **kw: calls.append(kw["gametype"]))
-    monkeypatch.setattr(hdc, "_normalize_preflop_action", lambda code, *a, **kw: code)
+    monkeypatch.setattr(hdc, "get_next_actions", lambda **kw: {"next_actions": {"available_actions": []}})
     params = {"gametype": "MTTGeneral_ICM8m1000PTFT", "depth": "20.125",
               "stacks": "-".join(["20.125"] * 8)} if icm else None
     hdc.check_hand({
@@ -426,3 +426,13 @@ def test_batch_isolates_icm_estimates_and_continues_after_failure(monkeypatch):
     assert progress == [(1, 3), (2, 3), (3, 3)]
     assert rows[0]["error"] == "bad hand" and rows[0]["spots_checked"] == 0
     assert rows[1]["tournament_id"] == "B" and rows[2]["icm_phase"] == "25%"
+
+
+def test_four_bet_replay_skips_the_opener_who_folded_to_the_squeeze():
+    from src.hands.preflop import seat_actions
+
+    line = "R2-C-R6-C-F-R14-C-R30-C-F"
+    assert list(seat_actions(line.split("-"), 4))[4:] == [
+        ("CO", "F"), ("BTN", "R14"), ("SB", "C"), ("BB", "R30"),
+        ("BTN", "C"), ("SB", "F"),
+    ]

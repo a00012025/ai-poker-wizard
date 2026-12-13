@@ -6,7 +6,7 @@ from functools import partial
 from src.solver import queries
 from . import context as coach_context, data_tools, mcp
 from src.hands.card_display import cards_to_emoji
-from .runtime import ChatWorkflow, WorkflowDeps
+from .runtime import WorkflowDeps
 
 
 async def _notify(callback, message):
@@ -50,22 +50,19 @@ async def _execute_coach_tool(
     await _notify(on_status, desc + "...")
 
     def _run_solver_tool():
-        session._setup_user_token(user_id, refresh_token)
-        try:
-            if name == "query_coach_facts":
-                return query_coach_facts(session, chat_id, user_text, args)
-            if name == "query_next_actions":
-                return queries.query_next_actions(session.hand_contexts.get(chat_id), args)
-            if name == "query_gto":
-                return queries.query_gto(
-                    session.hand_contexts.get(chat_id), args,
-                    queue_chart=partial(queue_range_chart, session, chat_id),
-                )
-            return f"未知工具：{name}"
-        finally:
-            session._clear_user_token()
+        if name == "query_coach_facts":
+            return query_coach_facts(session, chat_id, user_text, args)
+        if name == "query_next_actions":
+            return queries.query_next_actions(session.hand_contexts.get(chat_id), args)
+        if name == "query_gto":
+            return queries.query_gto(
+                session.hand_contexts.get(chat_id), args,
+                queue_chart=partial(queue_range_chart, session, chat_id),
+            )
+        return f"未知工具：{name}"
 
-    return await asyncio.to_thread(_run_solver_tool)
+    from src.gtow.api import run_with_user_token
+    return await run_with_user_token(user_id, refresh_token, _run_solver_tool)
 
 
 def query_coach_facts(
@@ -124,19 +121,15 @@ def queue_range_chart(
         )
 
 
-def build_workflow(session):
-    def clear_street(chat_id):
-        session.hand_contexts.get(chat_id, {}).pop("_followup_node_street", None)
-
+def workflow_deps(session) -> WorkflowDeps:
     def record(*, chat_id, **payload):
         if db := getattr(session, "db", None):
             asyncio.create_task(db.save_tool_call(
                 chat_id=chat_id, hand_id=getattr(session, "last_hand_ids", {}).get(chat_id), **payload,
             ))
 
-    return ChatWorkflow(WorkflowDeps(
-        get_hand_context=lambda chat_id: session.hand_contexts.get(chat_id),
-        clear_followup_node_street=clear_street,
+    return WorkflowDeps(
+        get_hand_context=session.hand_contexts.get,
         build_evidence_context=lambda chat_id: coach_context.compact_evidence(
             session.hand_contexts.get(chat_id), getattr(session, "last_hand_ids", {}).get(chat_id, "unknown"),
         ),
@@ -159,4 +152,4 @@ def build_workflow(session):
             session, "coach_narrator_max_output_tokens", 6000
         ),
         logger=getattr(session, "_logger", logging.getLogger(__name__)),
-    ))
+    )

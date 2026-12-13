@@ -141,26 +141,6 @@ class PokerWizardBot:
             return None
         return await self.db.get_user_gto_token(user_id)
 
-    @staticmethod
-    def _setup_user_token(user_id: int, refresh_token: str):
-        """Set thread-local GTO token for the current thread."""
-        from src.gtow.api import set_user_token
-        from src.gtow.credentials import get_user_credentials
-
-        credentials = get_user_credentials(user_id, fallback_refresh=refresh_token)
-        set_user_token(
-            credentials.access_token,
-            credentials.client_id,
-            user_id,
-        )
-
-    @staticmethod
-    def _clear_user_token():
-        """Clear thread-local GTO token."""
-        from src.gtow.api import clear_user_token
-
-        clear_user_token()
-
     async def _find_hh_hand(self, chat_id: int, text: str) -> dict | None:
         """Try to find a referenced hand from uploaded HH by hand_id suffix."""
 
@@ -338,7 +318,7 @@ class PokerWizardBot:
                 response = await session.coach_parsed_hand(
                     chat_id, context, hand_description=describe_hand(hand, hand_id=hand_id),
                     user_text=user_text or f"請分析 {hand_id}",
-                    source_instruction="請使用已解析的穩定手牌資料。", **auth,
+                    source_instruction="請使用已解析的穩定手牌資料。", user_id=user_id,
                 )
                 if response and response.strip():
                     markup = self._build_followup_markup(chat_id, include_drill=True)

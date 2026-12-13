@@ -3,6 +3,7 @@
 import pytest
 
 from src.coach import teaching as ct
+from src.coach.audit import audit_draft
 from tests.regression.coach_fixtures import (
     _preflop_node,
     _h3944_zero_preflop_range_context,
@@ -20,8 +21,8 @@ def test_h3944_zero_reach_keeps_only_grounded_range_in_fallback():
     assert decision["preflop_range_only"]
     fallback = ct.render_fallback(digest)
     assert "77+~" in fallback and "Fold（21 combos）" not in fallback
-    assert ct.audit_draft(fallback, digest).ok
-    assert ct.audit_draft("LJ call range 包含 88。HJ all-in range 包含 AKo、AQs。", digest).ok
+    assert audit_draft(fallback, digest).ok
+    assert audit_draft("LJ call range 包含 88。HJ all-in range 包含 AKo、AQs。", digest).ok
 
 
 def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeating_disclaimer():
@@ -49,10 +50,10 @@ def test_range_only_explains_zero_reach_from_previous_solver_call_without_repeat
     assert "不能判定 call/fold" not in fallback
     assert "solver 對 AJs 是 Call 100%" in fallback
     assert "LJ 面對 UTG open 的整體 call range" in fallback
-    assert ct.audit_draft(fallback, digest).ok, fallback
+    assert audit_draft(fallback, digest).ok, fallback
 
     answer = "前一個 LJ 面對 UTG open 時，solver 對 AJs 是 100% call；因此這條策略不會走到 HJ all-in 節點。LJ 整體 call 範圍是 77+~、AKs、AKo；HJ all-in range 是 AKo、AA、JJ、KK、QQ、AKs、AQs。"
-    answer_audit = ct.audit_draft(answer, digest)
+    answer_audit = audit_draft(answer, digest)
     assert answer_audit.ok, answer_audit.violations
 
 
@@ -73,7 +74,7 @@ def test_zero_reach_blocks_advice_but_allows_observations_and_prior_actions(clai
     # H3944. An allowed number alone cannot justify assigning an EV to this hand.
     decision = {"hero_hand": "AJs", "hero": "LJ", "street": "preflop",
                 "preflop_range_only": True, "range_plan": {"facing_bet": True}}
-    audit = ct.audit_draft(claim, {"all_decisions": [decision], "allowed_bb": [.32]})
+    audit = audit_draft(claim, {"all_decisions": [decision], "allowed_bb": [.32]})
     assert ("range-only exact response claim" in audit.violations) == unsupported
     if "不能判定" in claim:
         assert audit.ok
@@ -83,7 +84,7 @@ def test_range_only_can_reference_verified_earlier_preflop_actor():
     context = _h3944_zero_preflop_range_context()
     context["solutions"][0]["game"]["players"] = _eight_seats()
     digest = ct.build_teaching_digest(context)
-    audit = ct.audit_draft(
+    audit = audit_draft(
         "UTG 開池、LJ 3bet 後，HJ 的 Preflop all-in range 包含 AKs、AKo。",
         digest,
     )
@@ -118,7 +119,7 @@ def test_h4018_fallback_keeps_both_solved_preflop_decisions():
     assert answer.index("Preflop ①") < answer.index("Preflop ②")
     assert all(term in answer for term in ("AKo", "85%", "15%"))
     assert "缺少可用" not in answer
-    assert ct.audit_draft(answer, digest).ok
+    assert audit_draft(answer, digest).ok
 
 
 def test_h4020_preflop_review_explains_range_role_without_repeating_verdict():
@@ -143,4 +144,4 @@ def test_h4020_preflop_review_explains_range_role_without_repeating_verdict():
 
     assert all(term in answer for term in ("73.7%", "8.8%", "EV 接近", "BTN", "QJo", "預設"))
     assert "call 正確" not in answer
-    assert ct.audit_draft(answer, digest).ok
+    assert audit_draft(answer, digest).ok

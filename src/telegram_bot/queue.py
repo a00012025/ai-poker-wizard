@@ -6,7 +6,7 @@ import telegram
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from .accounts import run_with_user_token
+from src.gtow.api import run_with_user_token
 from .delivery import _split_message
 
 from .queue_drills import _load_drill_card
@@ -211,7 +211,7 @@ async def _queue_send_live_raw(
             from src.gtow.solution_url import build_last_hero_hand_url
 
             study_url = await run_with_user_token(
-                bot, update.effective_user.id, refresh_token, build_last_hero_hand_url,
+                update.effective_user.id, refresh_token, build_last_hero_hand_url,
                 parsed, [dict(d) for d in decisions],
             )
     except Exception:

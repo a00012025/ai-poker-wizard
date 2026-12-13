@@ -4,18 +4,15 @@ from dataclasses import dataclass
 import logging
 from src.training.drill_shortcut_ranges import apply_shortcut_hand_groups
 from src.training.trainer_url import (
-    CAT_POSITIONS, build_drill_url,
+    CAT_POSITIONS, DEPTH_BAND_DEPTHS, build_drill_url,
 )
 
 _BAND_LABELS = {'short': '≤25bb', 'medium': '30~50bb', 'large': '≥60bb'}
 # RFI curriculum bands are deliberately independent of historical ledger
 # taxonomy bands. 8/9bb trees are preflop-only; no-limp starts at 8bb, so SB
 # shares that minimum for consistent coverage across all position groups.
-DEPTHS = {
-    'short': (8, 9, 10, 12, 14, 17, 20, 25),
-    'medium': (30, 35, 40, 50),
-    'large': (60, 80, 100),
-}
+DEPTHS = {key: tuple(depths) for key, depths in DEPTH_BAND_DEPTHS.items()}
+DEPTHS["short"] = (8, 9, *DEPTHS["short"])
 log = logging.getLogger(__name__)
 
 

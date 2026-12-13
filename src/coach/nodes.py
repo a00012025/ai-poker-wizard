@@ -8,6 +8,11 @@ class Ctx:
     question: str
     hand_context: dict
     decision_index: int | None = None
+    requested_street: str | None = None
+
+    @property
+    def street(self):
+        return self.requested_street or street_from_question(self.question, shorthand=True)
 
     def pairs(self, street=None):
         hc = self.hand_context
@@ -18,15 +23,22 @@ class Ctx:
         ]
 
 
-def street_from_question(q: str) -> str | None:
-    ql = (q or "").lower()
-    if any(w in ql for w in ("river", "河牌", "河")):
-        return "river"
-    if any(w in ql for w in ("turn", "轉牌", "转牌", "轉")):
-        return "turn"
-    if any(w in ql for w in ("flop", "翻牌", "翻")):
-        return "flop"
-    return None
+_STREETS = {
+    "preflop": "preflop", "翻牌前": "preflop", "flop": "flop", "翻牌": "flop",
+    "turn": "turn", "轉牌": "turn", "转牌": "turn", "river": "river", "河牌": "river",
+}
+_SHORT_STREETS = {**_STREETS, "翻": "flop", "轉": "turn", "河": "river"}
+
+
+def mentioned_streets(text, *, shorthand=False):
+    """Match longer names first so preflop and 翻牌前 never imply flop."""
+    aliases = _SHORT_STREETS if shorthand else _STREETS
+    return {aliases[name] for name in re.findall("|".join(aliases), (text or "").lower())}
+
+
+def street_from_question(text, *, shorthand=False):
+    streets = mentioned_streets(text, shorthand=shorthand)
+    return next((s for s in ("river", "turn", "flop", "preflop") if s in streets), None)
 
 
 _ACTION_WORDS = {

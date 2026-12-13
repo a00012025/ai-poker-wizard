@@ -35,6 +35,7 @@ def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image, offlin
     assert 1 not in manager.hand_contexts
     snapshot = manager.db.save_snapshot.await_args.kwargs
     assert snapshot["parsed_json"] == hand
+    assert snapshot["coaching_text"] == warning
     assert snapshot["classifier_conf"] == (0.87 if image else None)
     assert snapshot["image_data"] == (b"image" if image else None)
     summary.assert_not_called()
@@ -163,9 +164,7 @@ def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, offline
     monkeypatch.setattr("src.solver.analyze_hand.analyze_hand_full", lambda _: context)
     offline_session._parse_hand = AsyncMock(return_value=hand)
     offline_session.coach_parsed_hand = AsyncMock(return_value="COACHING REPLY")
-    for name in ("_save_usage", "_save_snapshot", "extract_deviations", "_update_snapshot_coaching"):
-        setattr(offline_session, name, AsyncMock(return_value=None))
-    offline_session._setup_user_token = offline_session._clear_user_token = lambda *a, **k: None
+    offline_session.extract_deviations = AsyncMock()
 
     send = AsyncMock()
     result = asyncio.run(offline_session.send_message(999, text, refresh_token="x", send_gto_callback=send))
@@ -270,11 +269,9 @@ def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypat
 
     monkeypatch.setattr("src.solver.analyze_hand.analyze_hand_full", solve)
     offline_session._run_followup_chat = AsyncMock(return_value="追問")
-    offline_session._setup_user_token = offline_session._clear_user_token = lambda *_: None
     offline_session._parse_hand = AsyncMock(return_value=None)
     offline_session._parse_hand_from_image = AsyncMock(return_value=hand.copy())
     offline_session.coach_parsed_hand = AsyncMock(return_value="分析")
-    offline_session._save_usage = AsyncMock()
     extract = AsyncMock()
     monkeypatch.setattr("src.hands.deviation_extract.extract_deviations", extract)
     offline_session.db = AsyncMock()
@@ -290,7 +287,7 @@ def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypat
         assert offline_session.hand_contexts[1]["solution_size"] == "single"
         offline_session.db.save_hand_returning_id.assert_awaited_once()
         offline_session.db.save_snapshot.assert_awaited_once()
-        offline_session.db.update_snapshot_coaching.assert_awaited_once()
+        assert offline_session.db.save_snapshot.await_args.kwargs["coaching_text"] == "分析"
         offline_session._parse_hand_from_image.assert_awaited_once()
         offline_session._parse_hand.return_value = hand.copy()
         offline_session._reparse_if_rules_invalid = AsyncMock(return_value=hand.copy())
@@ -345,7 +342,7 @@ def test_requested_solution_size(request_text, expected):
 ])
 def test_only_free_text_selects_single_automatically(offline_session, source, request_text, expected):
 
-    offline_session._save_usage = offline_session._save_snapshot = offline_session.extract_deviations = AsyncMock()
+    offline_session.extract_deviations = AsyncMock()
     hand = {"hero_position": "BTN", "hero_hand": "Ah7h", "effective_bb": 25,
             "preflop_actions": "F-F-F-F-F-R2-F-C", "players_at_table": 8,
             "player_stacks": [None, None, None, None, None, 25, None, 50]}
@@ -381,3 +378,26 @@ def test_icm_range_ignores_impossible_off_table_shove():
     assert parse_structured_icm_range_query(
         "ICM FT stack 30/10/8 hero BTN open range, UTG all-in"
     ) is None
+
+
+@pytest.mark.integration
+@pytest.mark.chat_contract
+def test_missing_snapshot_is_looked_up_once_per_message(offline_session):
+    db = offline_session.db = AsyncMock()
+    db.get_last_hand.return_value = None
+    offline_session._parse_hand = AsyncMock(return_value=None)
+    offline_session._run_followup_chat = AsyncMock(return_value="reply")
+    assert asyncio.run(offline_session.send_message(1, "你好", refresh_token="test")) == "reply"
+    db.get_last_hand.assert_awaited_once_with(1)
+
+
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_unavailable_tree_after_parsing_returns_solver_reason(offline_session):
+    from src.solver.tree_policy import UnsupportedSolutionSize
+    from tests.regression.solver_hands import hand
+
+    parsed = hand("BTN", 25, "F-F-F-F-F-R2-F-C", hero_hand="Ah7h")
+    offline_session._parse_hand = AsyncMock(return_value=parsed)
+    offline_session.analyze_parsed_hand = AsyncMock(side_effect=UnsupportedSolutionSize("ZERO_RANGE"))
+    assert asyncio.run(offline_session.send_message(1, "25bb BTN Ah7h open 2 BB call", refresh_token="x")) == "ZERO_RANGE"

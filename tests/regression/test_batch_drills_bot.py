@@ -39,7 +39,7 @@ def test_drills_menu_offers_batch_rfi():
     ("drills:rfi", "RFI", False), ("drills:bb_defend", "BB Defend", False),
     ("drills:rfi", "RFI", True),
 ])
-def test_batch_is_locked_per_user_and_retries_the_selected_drill(monkeypatch, callback, label, busy):
+def test_batch_is_locked_per_user_and_retries_the_selected_drill(monkeypatch, callback, label, busy, offline_credentials):
     from unittest.mock import MagicMock, Mock
     from src.training import batch_drills, drill_service
 
@@ -50,11 +50,12 @@ def test_batch_is_locked_per_user_and_retries_the_selected_drill(monkeypatch, ca
     conn.transaction = MagicMock()
     conn.fetchval = AsyncMock(return_value=not busy)
     bot._get_user_refresh_token = AsyncMock(return_value="fake")
-    bot._setup_user_token, bot._clear_user_token = Mock(), Mock()
     client = Mock()
     monkeypatch.setattr(drill_service, "GTOWDrillClient", Mock(return_value=client))
 
     def provision(selected, **kwargs):
+        from src.gtow.api import current_identity
+        assert current_identity() == ("access:7:fake", "offline", 7)
         assert selected == label
         kwargs["ensure_drill"]("url", "first")
         return SimpleNamespace(created=2, reused=3, failed=1,
@@ -71,8 +72,6 @@ def test_batch_is_locked_per_user_and_retries_the_selected_drill(monkeypatch, ca
         assert "正在建立中" in message
         return
     client.ensure_drill.assert_called_once_with("url", "first", tags=(label,))
-    bot._setup_user_token.assert_called_once_with(7, "fake")
-    bot._clear_user_token.assert_called_once()
     for value in (label, "新建 2", "沿用 3", "失敗 1", "UTG short"):
         assert value in message
     assert reply.kwargs["reply_markup"].inline_keyboard[1][0].callback_data == callback

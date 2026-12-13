@@ -28,31 +28,26 @@ def test_build_hand_solution_link_from_archive():
            "flop_actions": ["R2", "C"], "turn_actions": ["X", "R9", "C"],
            "river_actions": ["X", "R16.65"]}
     detail = {"game_analysis": {"game_points": [
-        gp("preflop", "BB", {"preflop_actions": ["F"], "flop_actions": [],
-                             "turn_actions": [], "river_actions": []}, selected=False),
-        gp("river", "SB", sas)]}}
+        gp("preflop", "BB", {}, selected=False), gp("river", "SB", sas),
+        gp("preflop", "UTG", {}), gp("turn", "BB", sas, has_solution=False),
+    ]}}
 
-    url = build_hand_solution_link(detail, "SB", "river", 0)["url"]
-    assert url and url.startswith("https://app.gtowizard.com/solutions?")
-    assert "soltab=strategy" in url
-    assert "preflop_actions=F-F-F-F-F-F-R3.5-C" in url
-    assert "river_actions=X-R16.65" in url                    # exact node: hero faces the bet
-    assert "board=Kh6h4hQs8s" in url
-    assert "history_spot=15" in url                           # 8+2+3+2 actions into the node
-    assert build_hand_solution_link(detail, "BB", "river", 0) is None   # wrong hero
-    assert build_hand_solution_link(detail, "SB", "turn", 0) is None    # no such decision
-    nosol = {"game_analysis": {"game_points": [gp("river", "SB", sas, has_solution=False)]}}
-    assert build_hand_solution_link(nosol, "SB", "river", 0) is None    # unsolved node
-    rfi = {"game_analysis": {"game_points": [gp("preflop", "UTG",
-        {"preflop_actions": [], "flop_actions": [], "turn_actions": [], "river_actions": []})]}}
-    rfi_url = build_hand_solution_link(rfi, "UTG", "preflop", 0)["url"]
-    assert rfi_url and rfi_url.startswith("https://app.gtowizard.com/solutions?")
-    assert "gametype=MTTGeneral" in rfi_url
-    assert "depth=34.125" in rfi_url                                       # 34.692 → 34.125 (MTT .125 suffix)
-    assert "soltab=strategy" in rfi_url
-    assert "history_spot=0" in rfi_url                                     # no action line into the node
-    assert "preflop_actions=" not in rfi_url                          # bare root: no line params
-    assert "board=" not in rfi_url
+    def query(hero, street):
+        url = build_hand_solution_link(detail, hero, street, 0)["url"]
+        assert url.startswith("https://app.gtowizard.com/solutions?")
+        params = parse_qs(urlparse(url).query, keep_blank_values=True)
+        assert params["soltab"] == ["strategy"]
+        return params
+
+    river = query("SB", "river")
+    assert river["preflop_actions"] == ["F-F-F-F-F-F-R3.5-C"]
+    assert river["river_actions"] == ["X-R16.65"]
+    assert river["board"] == ["Kh6h4hQs8s"] and river["history_spot"] == ["15"]
+    root = query("UTG", "preflop")
+    assert root["gametype"] == ["MTTGeneral"] and root["depth"] == ["34.125"]
+    assert root["history_spot"] == ["0"] and not {"preflop_actions", "board"} & root.keys()
+    for hero, street in [("BB", "river"), ("SB", "turn"), ("BB", "turn"), ("BB", "preflop")]:
+        assert build_hand_solution_link(detail, hero, street, 0) is None
 
 
 @pytest.mark.integration

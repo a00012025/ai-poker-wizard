@@ -93,13 +93,17 @@ def test_live_token_replay_keeps_explicit_lj_fold_and_hj_call():
     assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == [("HJ", "X"), ("CO", "R10"), ("HJ", "F")]
 
 
-def test_live_token_replay_btn_shove_bb_call_is_not_unopened():
-    tokens = lexical_hand(
-        7, 'BB', 'Q9o',
-        [move('all_in', 'BTN', size_bb=7), move('call', 'HERO')],
-    )
-    hand = replay_live_action_tokens("Btn all in 7bb hero bb call Q9o", tokens)
-    assert hand["preflop_actions"] == "F-F-F-F-F-AI7-F-C"
+@pytest.mark.parametrize("raw,tokens,expected", [
+    ("Btn all in 7bb hero bb call Q9o",
+     lexical_hand(7, "BB", "Q9o", [move("all_in", "BTN", size_bb=7), move("call", "HERO")]),
+     "F-F-F-F-F-AI7-F-C"),
+    ("Eff 50bb Hero sb call 76o bb x\nQ72r x x",
+     lexical_hand(50, "SB", "76o", [move("limp", "HERO"), move("check", "BB")],
+                  ("Q72r", [move("check"), move("check")])),
+     "F-F-F-F-F-F-C-X"),
+])
+def test_token_replay_preserves_shove_and_limp(raw, tokens, expected):
+    assert replay_live_action_tokens(raw, tokens)["preflop_actions"] == expected
 
 
 def test_live_token_replay_expands_check_around_over_live_players():
@@ -115,17 +119,6 @@ def test_live_token_replay_expands_check_around_over_live_players():
     hand = replay_live_action_tokens(block, tokens)
     assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == [("SB", "X"), ("BB", "X"), ("HJ", "X")]
     assert [(a["position"], a["action"]) for a in hand["streets"][1]["actions"]] == [("SB", "R3"), ("BB", "F"), ("HJ", "F")]
-
-
-def test_live_token_replay_preserves_limp():
-    limp = lexical_hand(
-        50, 'SB', '76o',
-        [move('limp', 'HERO'), move('check', 'BB')],
-        ('Q72r', [move('check'), move('check')]),
-    )
-    hand = replay_live_action_tokens(
-        "Eff 50bb Hero sb call 76o bb x\nQ72r x x", limp)
-    assert hand["preflop_actions"] == "F-F-F-F-F-F-C-X"
 
 
 @pytest.mark.parametrize("size", [
@@ -145,14 +138,10 @@ def test_raw_fraction_prevents_confusing_quarter_pot_with_quarter_bb(size):
                 move('fold', 'BTN', source='btn fold')]),
     )
     hand = replay_live_action_tokens(block, tokens)
-    flop = hand["streets"][0]["actions"]
-    turn = hand["streets"][1]["actions"]
-    assert flop[0]["action"] == "R5.75"
-    assert flop[0]["size"] == 5.75
-    assert flop[0]["pot_fraction"] == 0.25
-    assert turn[0]["action"] == "R17.25"
-    assert turn[0]["size"] == 17.25
-    assert turn[0]["pot_fraction"] == 0.5
+    bets = [street["actions"][0] for street in hand["streets"]]
+    assert [(b["action"], b["size"], b["pot_fraction"]) for b in bets] == [
+        ("R5.75", 5.75, .25), ("R17.25", 17.25, .5),
+    ]
 
 
 def test_live_token_replay_preserves_fraction_when_bb_size_is_unresolved():

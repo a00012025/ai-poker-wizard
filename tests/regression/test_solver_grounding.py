@@ -1,7 +1,6 @@
 """Strategy questions require evidence and cancelled requests release the bot."""
 
 import asyncio
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -30,39 +29,6 @@ def test_solver_grounding_intent_gate():
                      "我的訓練計畫是什麼", "給我看 progress report"]
     for q in must_not_fire:
         assert not g(q), f"gate must NOT fire for: {q!r}"
-
-
-@pytest.mark.integration
-def test_solver_grounding_keeps_tools_available_but_requires_strategy():
-    """Navigation and evaluation may help, but cannot substitute for solver evidence."""
-    from src.coach.runtime import ChatWorkflow, WorkflowDeps
-    from src.coach.tools import coach_tool_specs
-
-    calls = []
-
-    async def model_response(**kwargs):
-        calls.append(kwargs)
-        return SimpleNamespace(id=str(len(calls)), output_text="NO_TOOL", output=[])
-
-    workflow = ChatWorkflow(WorkflowDeps(
-        get_hand_context=lambda chat_id: {"hand": {"hero_hand": "AhKh"}},
-        clear_followup_node_street=lambda chat_id: None,
-        build_evidence_context=lambda chat_id: "Hero AhKh",
-        history_for_evidence=lambda chat_id: "",
-        evaluate_hand=lambda chat_id, args: "ace high",
-        execute_tool=lambda *a, **k: "",
-        model_response=model_response,
-        accept_history=lambda *a, **k: None,
-        tool_status=lambda result: "ok",
-        model="gpt-test", max_tool_calls=4, max_evidence_rounds=2,
-        reasoning="low", max_output_tokens=100, logger=__import__("logging").getLogger("test"),
-    ))
-    answer = asyncio.run(workflow.run(1, "HJ turn 應該用哪些牌下注？",
-                                      tool_specs=coach_tool_specs(False)))
-    assert "沒有取得可驗證的 solver 資料" in answer
-    forced_names = {tool["name"] for tool in calls[1]["tools"]}
-    assert forced_names == {tool["name"] for tool in calls[0]["tools"]}
-    assert "evaluate_hand" in forced_names
 
 
 @pytest.mark.chat_contract

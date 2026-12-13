@@ -12,6 +12,8 @@ import os
 import sys
 import time
 import uuid
+from contextlib import asynccontextmanager
+from functools import partial
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable
@@ -34,7 +36,8 @@ _FOLLOWUP_TIMEOUT_SECONDS = 180
 from src.coach.prompts import PARSE_PROMPT
 from src.hands.card_display import cards_to_emoji
 from src.hands.description import describe_hand
-from src.coach.session_tools import build_workflow, _notify
+from src.coach.runtime import run_evidence_chat
+from src.coach.session_tools import workflow_deps, _notify
 from src.coach.tools import coach_tool_specs
 from src.solver.tree_policy import UnsupportedSolutionSize, supports_single_size, validate_solution_size
 from src.coach import context as coach_context, initial
@@ -93,52 +96,18 @@ class PokerSession:
         """Release the HTTP pool shared by parsing and coaching."""
         await self._openai_coach_client.close()
 
-    async def _save_usage(
-        self,
-        chat_id: int,
-        request_type: str,
-        model: str,
-        acc: dict,
-        started_at: float,
-    ):
-        """Save accumulated token usage to DB."""
-        if not self.db or not acc.get("api_calls"):
-            return
+    async def _save_usage(self, chat_id, request_type, model, acc, started_at):
+        if self.db and acc.get("api_calls"):
+            await self._record(self.db.log_token_usage, chat_id=chat_id,
+                               request_type=request_type, model=model, **acc,
+                               latency_ms=int((time.time() - started_at) * 1000))
+
+    async def _record(self, write, **fields):
+        """Diagnostics must not interrupt the hand review."""
         try:
-            await self.db.log_token_usage(
-                chat_id=chat_id,
-                request_type=request_type,
-                model=model,
-                prompt_tokens=acc.get("prompt_tokens", 0),
-                completion_tokens=acc.get("completion_tokens", 0),
-                cached_tokens=acc.get("cached_tokens", 0),
-                thinking_tokens=acc.get("thinking_tokens", 0),
-                total_tokens=acc.get("total_tokens", 0),
-                api_calls=acc.get("api_calls", 0),
-                latency_ms=int((time.time() - started_at) * 1000),
-            )
-        except Exception as e:
-            self._logger.warning(f"[chat={chat_id}] Failed to log token usage: {e}")
-
-    def _setup_user_token(self, user_id: int | None, refresh_token: str | None):
-        """Set thread-local GTO token if user has one."""
-        if user_id and refresh_token:
-            from src.gtow.credentials import get_user_credentials
-            from src.gtow.api import set_user_token
-
-            credentials = get_user_credentials(user_id, fallback_refresh=refresh_token)
-            set_user_token(
-                credentials.access_token,
-                credentials.client_id,
-                user_id,
-            )
-
-    @staticmethod
-    def _clear_user_token():
-        """Clear thread-local GTO token."""
-        from src.gtow.api import clear_user_token
-
-        clear_user_token()
+            await write(**fields)
+        except Exception:
+            self._logger.warning("[chat=%s] Could not record analysis", fields["chat_id"], exc_info=True)
 
     async def _ensure_hand_context(
         self, chat_id: int, user_id: int | None = None, refresh_token: str | None = None
@@ -173,26 +142,23 @@ class PokerSession:
         """Run deterministic solver analysis behind the per-user auth boundary."""
 
         def analyze():
-            self._setup_user_token(user_id, refresh_token)
+            from src.solver.analyze_hand import analyze_hand_full
+
+            # Keep the physical seats and played sizes for a later tree switch.
+            context = analyze_hand_full(deepcopy(hand))
+            context["original_hand"] = hand
             try:
-                from src.solver.analyze_hand import analyze_hand_full
+                from src.gtow.api import get_spot_solution
 
-                # Keep the physical seats and played sizes for a later tree switch.
-                context = analyze_hand_full(deepcopy(hand))
-                context["original_hand"] = hand
-                try:
-                    from src.gtow.api import get_spot_solution
+                coach_context.teaching_digest(
+                    context, response_loader=lambda params: get_spot_solution(**params),
+                )
+            except Exception as exc:
+                self._logger.warning("Teaching response evidence unavailable: %s", exc)
+            return context
 
-                    coach_context.teaching_digest(
-                        context, response_loader=lambda params: get_spot_solution(**params),
-                    )
-                except Exception as exc:
-                    self._logger.warning("Teaching response evidence unavailable: %s", exc)
-                return context
-            finally:
-                self._clear_user_token()
-
-        context = await asyncio.to_thread(analyze)
+        from src.gtow.api import run_with_user_token
+        context = await run_with_user_token(user_id, refresh_token, analyze)
         self.hand_contexts[chat_id] = context
         self.pending_images.pop(chat_id, None)
         return context
@@ -206,49 +172,6 @@ class PokerSession:
                 answer = f"{note}\n\n{answer}"
             return f"{context['solution_size'].title()} Size\n\n{answer}"
         return answer
-
-    async def _save_snapshot(
-        self,
-        hand_id: str,
-        chat_id: int,
-        source_type: str,
-        user_input: str | None,
-        image_data: bytes | None,
-        parsed_json: dict,
-        context: dict,
-        *,
-        classifier_conf: float | None = None,
-    ):
-        """Fire-and-forget: save analysis snapshot to DB."""
-        if not self.db or not hand_id:
-            return
-        try:
-            await self.db.save_snapshot(
-                hand_id=hand_id,
-                chat_id=chat_id,
-                source_type=source_type,
-                user_input=user_input[:2000] if user_input else None,
-                image_data=image_data,
-                parsed_json=parsed_json,
-                gto_text=context.get("text", ""),
-                gto_compact=context.get("text_compact"),
-                classifier_conf=classifier_conf,
-            )
-        except Exception as e:
-            self._logger.warning(f"[chat={chat_id}] Failed to save snapshot: {e}")
-
-    async def _update_snapshot_coaching(
-        self, hand_id: str, chat_id: int, coaching_text: str
-    ):
-        """Fire-and-forget: update coaching text in snapshot."""
-        if not self.db or not hand_id:
-            return
-        try:
-            await self.db.update_snapshot_coaching(hand_id, coaching_text)
-        except Exception as e:
-            self._logger.warning(
-                f"[chat={chat_id}] Failed to update snapshot coaching: {e}"
-            )
 
     @staticmethod
     def _hard_validation_stop_message(context: dict) -> str | None:
@@ -296,14 +219,18 @@ class PokerSession:
         except Exception:
             self._logger.warning(f"[chat={chat_id}] Failed to send GTO summary (non-fatal)")
 
-    def _coaching_reply(self, chat_id, hand_id, context, result, note="") -> str:
-        """Persist just the coaching, then add Telegram-only details."""
-        prefix = f"📋 `{hand_id}`\n\n" if hand_id else ""
-        asyncio.create_task(
-            self._update_snapshot_coaching(hand_id, chat_id, result.removeprefix(prefix))
-        )
-        warning = (context.get("validation") or {}).get("user_warning")
-        return prefix + result + note + (f"\n\n{warning}" if warning else "")
+    @asynccontextmanager
+    async def _request(self, chat_id, error_type):
+        request_id_var.set(uuid.uuid4().hex[:8])
+        started, usage = time.time(), {}
+        try:
+            yield started, usage
+        except Exception as exc:
+            self._logger.exception("[chat=%s] Request failed", chat_id)
+            await self._save_usage(chat_id, error_type, "openai", usage, started)
+            if isinstance(exc, asyncio.TimeoutError):
+                raise RuntimeError("OpenAI API 回應超時，請稍後再試。") from exc
+            raise
 
     async def send_message(
         self,
@@ -316,33 +243,9 @@ class PokerSession:
         force_followup: bool = False,
     ) -> str:
         """Parse a new hand or continue the conversation. Button intent is authoritative."""
-        request_id_var.set(uuid.uuid4().hex[:8])
-        t0 = time.time()
         self._logger.info(f"[chat={chat_id}] User: {user_text[:300]}")
-        usage_acc = {}
         solution_size = hand_parsing.requested_solution_size(user_text)
-
-        async def _status(msg):
-            await _notify(on_status, msg)
-
-        async def _answer_followup() -> str:
-            if chat_id not in self.hand_contexts:
-                await self._ensure_hand_context(chat_id, user_id, refresh_token)
-            if solution_size:
-                return await _replay(solution_size)
-            await _status("查詢中...")
-            result = await self._run_followup_chat(
-                chat_id,
-                user_text,
-                on_status=on_status,
-                user_id=user_id,
-                refresh_token=refresh_token,
-                usage_acc=usage_acc,
-            )
-            elapsed = time.time() - t0
-            self._logger.info(f"[chat={chat_id}] Chat response in {elapsed:.1f}s")
-            await self._save_usage(chat_id, "follow_up", self.coach_narrator_model, usage_acc, t0)
-            return result
+        status = partial(_notify, on_status)
 
         async def _replay(mode: str) -> str:
             """Re-solve the original hand without replacing its stored grade or snapshot."""
@@ -353,11 +256,11 @@ class PokerSession:
                 return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
             hand = dict(ctx.get("original_hand") or ctx["hand"])
             if mode == "icm":
-                await _status("切換到 ICM 決賽桌模式，重新查詢 GTO 策略...")
+                await status("切換到 ICM 決賽桌模式，重新查詢 GTO 策略...")
                 hand.update(tournament_type="icm", phase="FT", solution_size="multi")
                 instruction = "切換到 ICM 決賽桌模式重新分析，並與之前的 Chip EV 分析比較。"
             else:
-                await _status(f"重新查詢 {mode.title()} Size...")
+                await status(f"重新查詢 {mode.title()} Size...")
                 hand["solution_size"] = mode
                 instruction = f"請只依本次 {mode.title()} Size 的求解結果重新分析這手。"
             context = await self.analyze_parsed_hand(
@@ -372,51 +275,47 @@ class PokerSession:
                 await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, t0)
             result = await self.coach_parsed_hand(
                 chat_id, context, hand_description=describe_hand(hand), user_text=user_text,
-                source_instruction=instruction, on_status=on_status, user_id=user_id,
-                refresh_token=refresh_token, usage_acc=usage_acc,
+                source_instruction=instruction, user_id=user_id, usage_acc=usage_acc,
             )
             await self._save_usage(chat_id, "hand_analysis", "openai", usage_acc, t0)
             return result
 
-        try:
-            if force_followup or (solution_size and not hand_parsing.text_looks_like_hand(user_text)):
-                return await _answer_followup()
-
+        async with self._request(chat_id, "error") as (t0, usage_acc):
+            looks_like_hand = hand_parsing.text_looks_like_hand(user_text)
+            followup = force_followup or (solution_size and not looks_like_hand)
             ctx = self.hand_contexts.get(chat_id)
             switches = ("決賽桌分析", "ft分析", "用icm", "切換決賽桌", "final table分析")
-            if ctx and not ctx.get("is_icm") and any(kw in user_text.lower() for kw in switches):
-                return await _replay("icm")
-
-            # Restore context before the parser can misclassify a follow-up after restart.
-            if chat_id not in self.hand_contexts and not hand_parsing.text_looks_like_hand(user_text):
+            switch_ft = (not followup and ctx and not ctx.get("is_icm")
+                         and any(kw in user_text.lower() for kw in switches))
+            if not ctx and (followup or not looks_like_hand):
                 await self._ensure_hand_context(chat_id, user_id, refresh_token)
 
-            await _status("解析手牌中...")
-            hand_json = await self._parse_hand(chat_id, user_text, usage_acc=usage_acc)
-            if hand_json:
-                hand_json = await self._reparse_if_rules_invalid(
-                    chat_id, user_text, hand_json, usage_acc
-                )
-            if not hand_json:
-                # H3815. A follow-up containing a combo and action can look like a hand.
-                return await _answer_followup()
+            if not followup and not switch_ft:
+                await status("解析手牌中...")
+                hand = await self._parse_hand(chat_id, user_text, usage_acc=usage_acc)
+                if hand:
+                    hand = await self._reparse_if_rules_invalid(chat_id, user_text, hand, usage_acc)
+                    return await self._analyze_and_reply(
+                        chat_id, hand, user_text, user_id=user_id, refresh_token=refresh_token,
+                        status=status, send_gto_callback=send_gto_callback,
+                        usage_acc=usage_acc, started_at=t0,
+                    )
+                # H3815. An apparent new hand can turn out to be a follow-up.
+                if looks_like_hand and not ctx:
+                    await self._ensure_hand_context(chat_id, user_id, refresh_token)
 
-            return await self._analyze_and_reply(
-                chat_id, hand_json, user_text, user_id=user_id, refresh_token=refresh_token,
-                status=_status, on_status=on_status, send_gto_callback=send_gto_callback,
-                usage_acc=usage_acc, started_at=t0,
+            if switch_ft or solution_size:
+                try:
+                    return await _replay("icm" if switch_ft else solution_size)
+                except UnsupportedSolutionSize as exc:
+                    return str(exc)
+            await status("查詢中...")
+            answer = await self._run_followup_chat(
+                chat_id, user_text, on_status=on_status, user_id=user_id,
+                refresh_token=refresh_token, usage_acc=usage_acc,
             )
-
-        except UnsupportedSolutionSize as exc:
-            return str(exc)
-        except asyncio.TimeoutError:
-            self._logger.error(f"[chat={chat_id}] Model API timeout")
-            await self._save_usage(chat_id, "error", "openai", usage_acc, t0)
-            raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
-        except Exception as e:
-            self._logger.error(f"[chat={chat_id}] Error: {e}", exc_info=True)
-            await self._save_usage(chat_id, "error", "openai", usage_acc, t0)
-            raise
+            await self._save_usage(chat_id, "follow_up", self.coach_narrator_model, usage_acc, t0)
+            return answer
 
     async def send_image_message(
         self,
@@ -430,13 +329,7 @@ class PokerSession:
         refresh_token: str | None = None,
     ) -> str:
         """Parse a screenshot or route its caption to the follow-up coach."""
-        request_id_var.set(uuid.uuid4().hex[:8])
-        t0 = time.time()
-        self._logger.info(
-            f"[chat={chat_id}] Image message ({len(image_bytes)} bytes), "
-            f"caption: {user_text[:200]}"
-        )
-        usage_acc = {}
+        self._logger.info("[chat=%s] Image message (%d bytes)", chat_id, len(image_bytes))
 
         async def _update_status(text: str):
             if status_callback:
@@ -445,7 +338,7 @@ class PokerSession:
                 except Exception:
                     pass
 
-        try:
+        async with self._request(chat_id, "image_analysis") as (t0, usage_acc):
             await _update_status("🔍 正在辨識截圖中的手牌...")
             hand_json = await self._parse_hand_from_image(
                 chat_id,
@@ -470,18 +363,9 @@ class PokerSession:
             await self._save_usage(chat_id, "image_analysis", self.image_parse_model, usage_acc, t0)
             return result
 
-        except asyncio.TimeoutError:
-            self._logger.error(f"[chat={chat_id}] Image OpenAI API timeout")
-            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
-            raise RuntimeError("OpenAI API 回應超時，請稍後再試。")
-        except Exception as e:
-            self._logger.error(f"[chat={chat_id}] Image error: {e}", exc_info=True)
-            await self._save_usage(chat_id, "image_analysis", "openai", usage_acc, t0)
-            raise
-
     async def _analyze_and_reply(
         self, chat_id, hand, user_text, *, user_id, refresh_token, status, send_gto_callback,
-        usage_acc, started_at, image_bytes=None, on_status=None,
+        usage_acc, started_at, image_bytes=None,
     ) -> str:
         """Persist a parsed hand, then publish only validated solver and coaching results."""
         image = image_bytes is not None
@@ -514,48 +398,56 @@ class PokerSession:
             return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
         if not image:
             await status("查詢 GTO 策略中...")
-        context = await self.analyze_parsed_hand(
-            chat_id, hand, user_id=user_id, refresh_token=refresh_token,
-        )
+        try:
+            context = await self.analyze_parsed_hand(
+                chat_id, hand, user_id=user_id, refresh_token=refresh_token,
+            )
+        except UnsupportedSolutionSize as exc:
+            return str(exc)
         if hand_id:
             context["hand_id"] = self.last_hand_ids[chat_id] = hand_id
-        asyncio.create_task(self._save_snapshot(
-            hand_id, chat_id, source, user_input, image_bytes, hand, context,
-            classifier_conf=confidence,
-        ))
-
-        stop = self._hard_validation_stop_message(context)
-        if stop:
-            self.hand_contexts.pop(chat_id, None)
-            asyncio.create_task(self._update_snapshot_coaching(hand_id, chat_id, stop))
-            reply = f"📋 `{hand_id}`\n\n{stop}" if hand_id else stop
-        else:
-            asyncio.create_task(self.extract_deviations(chat_id, hand_id, hand, context))
-            range_only = not image and context.get("no_hero_hand")
-            if send_gto_callback and not range_only:
-                await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, started_at)
-            if range_only and context.get("is_icm") and not hand.get("streets"):
-                # Keep the user's seat order and exact stack approximation visible.
-                result = icm_range.format_icm_range_coach_response(context, context["text"])
-                context["followup_questions"] = icm_range.build_icm_range_followups(context)
+        prefix = f"📋 `{hand_id}`\n\n" if hand_id else ""
+        result = self._hard_validation_stop_message(context)
+        try:
+            if result:
+                self.hand_contexts.pop(chat_id, None)
+                reply = prefix + result
             else:
-                if not image:
-                    await status("分析回覆中...")
-                result = await self.coach_parsed_hand(
-                    chat_id, context,
-                    hand_description=describe_hand(hand) if image else user_text,
-                    user_text=(user_text.strip() or "請分析這手牌") if image else user_text,
-                    source_instruction="用戶上傳了撲克截圖，請使用已解析的穩定手牌資料。" if image else "",
-                    on_status=on_status, user_id=user_id, refresh_token=refresh_token,
-                    usage_acc=usage_acc,
-                )
-            note = ""
-            if possible_ft and hand.get("tournament_type") != "icm":
-                note = (
-                    "\n\n💡 這看起來可能是決賽桌場景。"
-                    "如果是的話，回覆「決賽桌分析」即可切換到 ICM 模式重新分析。"
-                )
-            reply = self._coaching_reply(chat_id, hand_id, context, result, note)
+                asyncio.create_task(self.extract_deviations(chat_id, hand_id, hand, context))
+                range_only = not image and context.get("no_hero_hand")
+                if send_gto_callback and not range_only:
+                    await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, started_at)
+                if range_only and context.get("is_icm") and not hand.get("streets"):
+                    # Keep the user's seat order and exact stack approximation visible.
+                    result = icm_range.format_icm_range_coach_response(context, context["text"])
+                    context["followup_questions"] = icm_range.build_icm_range_followups(context)
+                else:
+                    if not image:
+                        await status("分析回覆中...")
+                    result = await self.coach_parsed_hand(
+                        chat_id, context,
+                        hand_description=describe_hand(hand) if image else user_text,
+                        user_text=(user_text.strip() or "請分析這手牌") if image else user_text,
+                        source_instruction="用戶上傳了撲克截圖，請使用已解析的穩定手牌資料。" if image else "",
+                        user_id=user_id, usage_acc=usage_acc,
+                    )
+                reply = prefix + result
+                if possible_ft and hand.get("tournament_type") != "icm":
+                    reply += ("\n\n💡 這看起來可能是決賽桌場景。"
+                              "如果是的話，回覆「決賽桌分析」即可切換到 ICM 模式重新分析。")
+                if warning := (context.get("validation") or {}).get("user_warning"):
+                    reply += f"\n\n{warning}"
+        finally:
+            # A fast coach could previously UPDATE before the snapshot INSERT.
+            # Keep the solver evidence even when narration fails.
+            if hand_id:
+                asyncio.create_task(self._record(
+                    self.db.save_snapshot, hand_id=hand_id, chat_id=chat_id,
+                    source_type=source, user_input=user_input[:2000] or None,
+                    image_data=image_bytes, parsed_json=hand, classifier_conf=confidence,
+                    gto_text=context.get("text", ""), gto_compact=context.get("text_compact"),
+                    coaching_text=result.removeprefix(prefix) if result else result,
+                ))
 
         await self._save_usage(
             chat_id, "image_analysis" if image else "hand_analysis", "openai", usage_acc, started_at,
@@ -660,8 +552,8 @@ class PokerSession:
                 "range、頻率或 EV。"
             )
         try:
-            return await build_workflow(self).run(
-                chat_id, user_text, **options, request_id=request_id_var.get(),
+            return await run_evidence_chat(
+                workflow_deps(self), chat_id, user_text, **options, request_id=request_id_var.get(),
                 tool_specs=coach_tool_specs(bool(getattr(self, "db", None))),
             )
         except Exception:

@@ -27,6 +27,7 @@ from src.gtow.api import (
 )
 
 from src.hands.betting import _compute_preflop_pot, _find_action_by_pot_pct
+from src.hands.preflop import collapse_callers, replay_actors
 from src.hands.position_constants import CASH_POSITION_ORDERS as POSITION_ORDERS
 
 MTT_TREE_SIZE = 8  # MTTGeneral preflop tree
@@ -66,89 +67,6 @@ def _pad_preflop_to_mtt_tree(
     padded = prefix + (preflop_actions_raw or "")
     padded = padded.rstrip("-")
     return padded, hero_position, POSITION_ORDERS[MTT_TREE_SIZE]
-
-
-def _replay_preflop_actors(tokens: list[str], positions: list[str]) -> list[str]:
-    """Assign each preflop token to the position that took it.
-
-    Replays standard preflop betting: action rotates clockwise; a raise
-    reopens the action for every still-live player except the raiser, so
-    tokens beyond round 1 (responses to a 3-bet/4-bet) map back to the right
-    seats. Returns a list parallel to ``tokens`` of actor position strings.
-    """
-    n = len(positions)
-    folded = [False] * n
-    pending = set(range(n))  # seats that still owe an action before betting closes
-    actors: list[str] = []
-    seat = 0
-    for tok in tokens:
-        steps = 0
-        while (folded[seat] or seat not in pending) and steps <= n:
-            seat = (seat + 1) % n
-            steps += 1
-        actors.append(positions[seat])
-        pending.discard(seat)
-        t = (tok or "").strip()
-        if t in ("F", ""):
-            folded[seat] = True
-        elif t.startswith(("R", "AI")):
-            pending = {s for s in range(n) if not folded[s] and s != seat}
-        # C / X close nothing
-        seat = (seat + 1) % n
-    return actors
-
-
-def _collapse_coldcall_folders(
-    preflop_actions: str,
-    positions: list[str],
-    hero_pos: str,
-) -> str:
-    """Collapse non-hero cold-call-then-fold players into a single fold.
-
-    A multiway pot where an extra player flat-calls preflop and then folds
-    before the flop (e.g. CO cold-calls hero's open, the SB 3-bets, CO folds)
-    is off-tree for the heads-up GTOW solution node the bot analysed. Such a
-    player reaches neither the flop nor changes the eventual HU pot, so we
-    approximate their first action as a fold and drop their later fold — the
-    line stays on-tree and lands on the same HU flop (H3480).
-
-    Preserved as-is:
-      - Raisers (openers, 3-bettors): their bet defines the node.
-      - Players still live on the flop (last preflop action is not a fold).
-      - Hero.
-    """
-    tokens = [t for t in (preflop_actions or "").split("-") if t]
-    if not tokens:
-        return preflop_actions
-    actors = _replay_preflop_actors(tokens, positions)
-
-    by_actor: dict[str, list[int]] = {}
-    for i, pos in enumerate(actors):
-        by_actor.setdefault(pos, []).append(i)
-
-    drop: set[int] = set()
-    fold_in_place: set[int] = set()
-    for pos, idxs in by_actor.items():
-        if pos == hero_pos:
-            continue
-        toks = [tokens[i] for i in idxs]
-        has_raise = any(t.startswith(("R", "AI")) for t in toks)
-        has_call = "C" in toks
-        ends_folded = toks[-1] == "F"
-        if has_raise or not has_call or not ends_folded:
-            continue
-        # cold-call-then-fold: keep one fold at the first action, drop the rest
-        fold_in_place.add(idxs[0])
-        drop.update(idxs[1:])
-
-    if not drop and not fold_in_place:
-        return preflop_actions
-    out = [
-        "F" if i in fold_in_place else tok
-        for i, tok in enumerate(tokens)
-        if i not in drop
-    ]
-    return "-".join(out)
 
 
 def _available_actions(**node):
@@ -470,7 +388,7 @@ def resolve_actions_for_deviation(
         positions = (POSITION_ORDERS[players]
                      if _is_cash(gametype) or native_icm_preflop
                      else POSITION_ORDERS[MTT_TREE_SIZE])
-        actors = _replay_preflop_actors(tokens, positions)
+        actors = replay_actors(tokens, positions)
         hero_actions = [i for i, actor in enumerate(actors) if actor == hero_pos_8]
         if action_index >= len(hero_actions):
             raise ValueError(
@@ -488,7 +406,7 @@ def resolve_actions_for_deviation(
         collapse_positions = (
             POSITION_ORDERS[players] if _is_cash(gametype) else POSITION_ORDERS[MTT_TREE_SIZE]
         )
-        hu_preflop = _collapse_coldcall_folders(padded_preflop, collapse_positions, hero_pos_8)
+        hu_preflop = collapse_callers(padded_preflop, collapse_positions, hero_pos_8)
         preflop_codes = _resolve_preflop_codes(gametype, depth, hu_preflop, stacks=stacks)
         flop_codes = turn_codes = river_codes = ""
 
@@ -552,7 +470,7 @@ def resolve_actions_for_deviation(
     villain_pos = _identify_villain(
         hand_data, hero_pos_8, preflop_codes, street, positions)
     preflop_tokens = [token for token in preflop_codes.split("-") if token]
-    preflop_actors = _replay_preflop_actors(preflop_tokens, positions)
+    preflop_actors = replay_actors(preflop_tokens, positions)
     opener_pos = next((pos for pos, code in zip(preflop_actors, preflop_tokens)
                        if code.startswith("R") or code == "AI"), None)
 

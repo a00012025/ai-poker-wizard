@@ -119,7 +119,7 @@ def build_review_drill_url(
 ) -> str | None:
     """Use the shared exact/standard Trainer URL policy for this decision."""
     if url_builder is None:
-        from src.live.flow import drill_url_for
+        from src.training.queue_solver import drill_url_for
 
         url_builder = drill_url_for
     return url_builder({**option, "_hand": hand})

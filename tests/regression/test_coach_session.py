@@ -10,6 +10,7 @@ import pytest
 from src.coach import initial
 
 from src.coach import teaching as ct
+from src.coach.audit import audit_draft
 from src.coach import context as coach_context
 from tests.regression.harness import FIXTURES_DIR
 from tests.regression.coach_fixtures import (
@@ -143,10 +144,10 @@ def test_asymmetric_stack_warning_reaches_coach_and_followups():
     assert note in coach_context.compact_evidence(context, "H25")
     answer = ct.render_fallback(digest)
     assert note in answer and "EV 損失" not in answer
-    assert ct.audit_draft(answer, digest).ok
-    assert not ct.audit_draft("沒有實質 EV 損失。", digest).ok
-    assert not ct.audit_draft("實戰 EV 損失 0bb。", digest).ok
-    assert ct.audit_draft("近似解無法判定 EV 損失。", digest).ok
+    assert audit_draft(answer, digest).ok
+    assert not audit_draft("沒有實質 EV 損失。", digest).ok
+    assert not audit_draft("實戰 EV 損失 0bb。", digest).ok
+    assert audit_draft("近似解無法判定 EV 損失。", digest).ok
 
 
 @pytest.mark.integration
@@ -158,8 +159,8 @@ def test_initial_range_frequencies_verified_against_full_archived_node():
     assert digest["decisions"][0]["hero_hand"] == "KdJh"
     assert "56.5%" in nodes[1] and "17.8%" in nodes[1]
     answer = "Flop 整體策略：小注 56.5%，check 17.8%。"
-    assert ct.audit_draft(answer, digest, nodes).ok
-    assert not ct.audit_draft(answer.replace("56.5%", "123.4%"), digest, nodes).ok
+    assert audit_draft(answer, digest, nodes).ok
+    assert not audit_draft(answer.replace("56.5%", "123.4%"), digest, nodes).ok
 
 
 @pytest.mark.chat_contract

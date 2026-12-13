@@ -6,8 +6,7 @@ from functools import partial
 
 from src.gtow.api import (
     current_identity, token_scope, get_spot_solution, get_next_actions,
-    find_closest_action, find_closest_nonallin_preflop_action,
-    find_unique_nonallin_raise, nearest_depth,
+    nearest_depth,
     nearest_cash_depth,
 )
 from src.solver.strategy import (
@@ -32,10 +31,10 @@ from src.hands.multiway import (
 )
 from src.solver.tree_policy import (
     match_single_stacks, resolve_mtt_tree,
-    select_mtt_analysis_gametype, single_allin_code, tree_params, validate_solution_size,
+    select_mtt_analysis_gametype, tree_params, validate_solution_size,
 )
 from src.hands.report import format_analysis
-from src.solver.preflop import grade_first_raise, preflop_continuations
+from src.solver.preflop import grade_first_raise, preflop_continuations, preflop_code
 from src.solver.street import replay_postflop
 
 
@@ -69,24 +68,10 @@ def _normalize_preflop_actions(preflop_actions: str, gametype: str, depth: float
                 codes = {row["action"]["code"] for row in options}
                 if "X" in codes and "C" not in codes:
                     parts[i] = "X"
-            elif code.startswith("AI"):
-                if not options:
-                    parts[i] = "RAI"
-                elif allin := single_allin_code(gametype, options):
-                    parts[i] = allin
-                elif code == "AI":
-                    parts[i] = next(
-                        (row["action"]["code"] for row in options if row["action"].get("allin")),
-                        code,
-                    )
-                else:
-                    # A short shove must not become a call just because it is closer.
-                    raises = [row for row in options if row["action"]["code"].startswith("R")
-                              or row["action"].get("allin")]
-                    parts[i] = find_closest_action(raises or options, float(code[2:]))
-            elif options:
-                parts[i] = (find_unique_nonallin_raise(options) if code == "R" else
-                            find_closest_nonallin_preflop_action(options, float(code[1:]))) or code
+            elif not options and code.startswith("AI"):
+                parts[i] = "RAI"
+            else:
+                parts[i] = preflop_code(code, gametype, options)
         except Exception:
             # Preserve the input code when a node is unavailable or not numeric.
             continue
@@ -480,6 +465,13 @@ def _run_analysis(hand: dict) -> dict:
                 gametype, depth, preflop_actions, streets,
                 normalize=_normalize_preflop_actions, next_actions=get_next_actions,
             )
+
+    # A compressed multiway line can leave the opponent next to act, even after retries.
+    for i, (spot, solution) in enumerate(zip(hero_spots, solutions)):
+        if solution and spot["street"] != "preflop":
+            actor = solution.get("game", {}).get("active_position")
+            if actor and actor != spot.get("solver_hero_pos", solver_hero_pos):
+                solutions[i] = None
 
     offrange_no_solver_idxs = offrange_after_snap(
         hero_spots, solutions, solver_hero_pos, hero_combo_idx,

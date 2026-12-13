@@ -13,7 +13,7 @@ from src.coach.fact_cards import (
     Facts, attach_chart, acting_position, category_lines, fmt_actions, hero_combo_facts,
     hero_eq_vs_range, pct, resolve_class_in_range, why_hand_lines,
 )
-from src.coach.nodes import Ctx, facing_node, hero_node, street_from_question, villain_aggression_label
+from src.coach.nodes import Ctx, facing_node, hero_node, villain_aggression_label
 from src.coach.ranges import as_float, players as _players
 from src.coach.evidence import normalize_emoji_cards
 from src.gtow.api import (
@@ -54,7 +54,7 @@ def fetch_why_action(ctx: Ctx) -> Facts | None:
     # "why does this hand bet" is almost always the flop c-bet decision when no
     # street is named; prefer the first postflop spot over the river runout.
     spot, sol = hero_node(
-        ctx, street_from_question(ctx.question), prefer="first")
+        ctx, ctx.street, prefer="first")
     if not sol:
         return None
     hero = ctx.hand_context.get("hero_position")
@@ -115,7 +115,7 @@ def fetch_why_action(ctx: Ctx) -> Facts | None:
 
 
 def fetch_hand_strength(ctx: Ctx) -> Facts | None:
-    spot, sol = hero_node(ctx, street_from_question(ctx.question))
+    spot, sol = hero_node(ctx, ctx.street)
     if not sol:
         return None
     hero = ctx.hand_context.get("hero_position")
@@ -199,7 +199,7 @@ def _resolve_villain_response_node(ctx: Ctx) -> dict | None:
         HYPOTHETICAL hero bet ('面對我的半池下注他會怎麼跟') → synthesise hero's
         bet at the size named in the question, snapped to a real sizing node.
     """
-    spot, sol = hero_node(ctx, street_from_question(ctx.question))
+    spot, sol = hero_node(ctx, ctx.street)
     if not spot or not sol:
         return None
     skey = _STREET_ACTION_KEY.get(spot["street"])
@@ -290,7 +290,7 @@ def fetch_fold_equity(ctx: Ctx) -> Facts | None:
 
 def fetch_villain_range(ctx: Ctx) -> Facts | None:
     spot, sol = facing_node(
-        ctx, street_from_question(ctx.question),
+        ctx, ctx.street,
     )
     if not spot or not sol:
         return None
@@ -301,7 +301,7 @@ def fetch_villain_range(ctx: Ctx) -> Facts | None:
 
 
 def fetch_sizing(ctx: Ctx) -> Facts | None:
-    spot, hsol = hero_node(ctx, street_from_question(ctx.question))
+    spot, hsol = hero_node(ctx, ctx.street)
     if not hsol:
         return None
     board = (hsol.get("game") or {}).get("board") or ""
@@ -422,7 +422,7 @@ def _fetch_future_street_facing_bet(ctx: Ctx) -> Facts | None:
     available turn sizes are discovered, and the closest real branch is then
     queried for Hero's exact-combo strategy.
     """
-    target_street = street_from_question(ctx.question)
+    target_street = ctx.street
     previous_street = _STREET_PREDECESSOR.get(target_street or "")
     if not previous_street:
         return None
@@ -514,7 +514,7 @@ def fetch_hypothetical(ctx: Ctx) -> Facts | None:
     future = _fetch_future_street_facing_bet(ctx)
     if future:
         return future
-    spot, sol = hero_node(ctx, street_from_question(ctx.question))
+    spot, sol = hero_node(ctx, ctx.street)
     if not sol:
         return None
     m = _RE_POT_RATIO.search(ctx.question or "")
@@ -588,11 +588,8 @@ def fetch_followup_facts(ctx: Ctx, intent: str, *, street: str | None = None) ->
     fetch = _BY_INTENT.get(intent)
     if fetch is None:
         return None
-    question = ctx.question or ""
-    if street and street.lower() not in question.lower():
-        question = f"{question}（指定 {street}）"
     try:
-        facts = fetch(replace(ctx, question=question))
+        facts = fetch(replace(ctx, requested_street=street) if street else ctx)
     except Exception as exc:
         logger.warning("coach_facts: deterministic fetch(%s) failed: %s", intent, exc)
         return None

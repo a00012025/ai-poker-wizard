@@ -243,7 +243,7 @@ def test_cash_review_without_cash_solver_mode_does_not_offer_mtt_drill():
 
 @pytest.mark.integration
 def test_standard_preflop_drill_can_span_positions_and_stack_band():
-    from src.live.flow import drill_url_for
+    from src.training.queue_solver import drill_url_for
 
     url = drill_url_for({
         "street": "preflop", "decision_idx": 0,
@@ -295,10 +295,8 @@ def _update(data, user=7):
 
 
 @pytest.fixture
-def saved_review(review_bot):
+def saved_review(review_bot, offline_credentials):
     review_bot.db.find_hand = AsyncMock(return_value={**H3959, "hand_id": "H3959"})
-    review_bot._setup_user_token = Mock()
-    review_bot._clear_user_token = Mock()
     return review_bot
 
 

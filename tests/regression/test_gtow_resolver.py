@@ -99,7 +99,9 @@ def test_build_last_node_url_h3490_no_double_pad():
     ("CO", "R2.3-F-F-F-R7-F-F-F-F", "R2.3-F-F-F-R7-F-F-F-F"),  # opener folded
 ])
 def test_collapse_only_coldcall_folders(hero, line, expected):
-    assert resolver._collapse_coldcall_folders(line, resolver.POSITION_ORDERS[8], hero) == expected
+    from src.hands.preflop import collapse_callers
+
+    assert collapse_callers(line, resolver.POSITION_ORDERS[8], hero) == expected
 
 
 @pytest.mark.integration

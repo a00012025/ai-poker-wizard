@@ -11,6 +11,10 @@ from src.coach import explanations, ranges, responses
 from src.solver.strategy import HAND_TO_169
 
 
+def has_material_loss(decision: dict) -> bool:
+    return (decision.get("ev_loss_pot") or 0.0) >= 0.003
+
+
 def _raw_hero_hand(context: dict) -> str | None:
     raw = (context.get("hand") or {}).get("hero_hand")
     if raw and solver_strategy.combo_index_for_hand(raw) is not None:
@@ -73,7 +77,7 @@ def preflop_decision(context: dict, spot: dict, solution: dict,
         actions, actual_code, spot, solution,
     )
     range_plan = ranges.range_plan(solution)
-    mixed_codes = {row["code"] for row in actions if row["frequency"] >= 0.01}
+    mixed_codes = {row["code"] for row in actions if row["frequency"] >= solver_strategy.IN_MIX_FREQ_FLOOR}
     mixed_evs = [
         ranges.as_float(evs[combo_idx], math.nan)
         for row in solution["action_solutions"]
@@ -109,7 +113,7 @@ def preflop_decision(context: dict, spot: dict, solution: dict,
         "ev_loss_bb": ev_loss,
         "ev_loss_pot": ev_loss_pot,
         "range_plan": range_plan,
-        "action_contract": ranges.action_contract(actions, range_plan),
+        "action_contract": ranges.action_contract(actions, range_plan, preferred),
         "confidence": "high",
         "scope": "同一深度與 preflop node 的已驗證事實",
     }
@@ -349,7 +353,7 @@ def postflop_decision(
     made_category = role["made_hand"]
     combo_equity = role["combo_equity"]
     range_plan = ranges.range_plan(solution)
-    action_contract = ranges.action_contract(actions, range_plan)
+    action_contract = ranges.action_contract(actions, range_plan, preferred)
     node_context = ranges.node_context(solution, hero, villain)
     range_equity = explanations.range_equity_story(
         hero, villain, hero_pi, villain_pi, range_plan, action_contract, actual, preferred,

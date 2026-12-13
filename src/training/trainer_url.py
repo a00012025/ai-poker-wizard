@@ -1,31 +1,4 @@
-"""Pure URL builder for GTO Wizard practice trainer deep-links.
-
-This module builds deep-link URLs to the GTOW practice trainer so users
-can jump into targeted drills for their leaks. It has no I/O and no
-dependencies beyond the standard library.
-
-Preflop shortcut links pin the supported GTOW action filter plus known seat
-filters.  Exact postflop/cold-raise links are source-hand custom spots and are
-built by ``gtow_custom_url``; this module refuses misleading approximations.
-
-Reference URL shape (verified working, preflop vs3bet at 20bb):
-
-    https://app.gtowizard.com/practice/trainer
-        ?solution_type=gwiz
-        &gametype=MTTGeneral
-        &depth=20.125
-        &depth_list=20.125
-        &...trainer UI flags...
-        &fh_start_spot=preflop
-        &fh_actions=vs3bet
-        &dialogs=
-
-Postflop note: GTOW's public shortcuts only select a pot family.  They do not
-pin the action history represented by an action-line leaf, and GTOW rewrites
-turn/river starts back to preflop.  Queue links therefore build postflop spots
-from a source hand via ``gtow_custom_url``; this module deliberately refuses
-to present a coarse postflop shortcut as a precise drill.
-"""
+"""GTOW Trainer shortcuts. Exact action lines are assembled by custom_url."""
 
 from __future__ import annotations
 
@@ -118,7 +91,7 @@ def apply_trainer_defaults(url: str | None) -> str | None:
     raw_depths = params.get("depth_list") or params.get("depth")
     if raw_depths and params.get("fh_start_spot") != "custom_spot":
         depths = [int(float(d)) for d in raw_depths.split(",")]
-        if max(depths) <= 25 or min(depths) > 25:
+        if max(depths) <= SHORT_MAX or min(depths) > SHORT_MAX:
             params["gametype"] = trainer_gametype_for_spot(
                 params.get("gametype", ""), depths,
                 sb_open=_sb_first_in(params.get("fh_actions"), params.get("fh_hero"), params.get("fh_opponent")))
@@ -169,25 +142,27 @@ CAT_POSITIONS: dict[str, list[str]] = {
     "SB": ["SB"], "BB": ["BB"],
 }
 
-# MTTGeneral with_limps depths from GTOW game modes. Keep the practice filter
-# aligned with the solver's available trees, including deep-stack 60/80/100bb.
-MTT_DEPTHS: tuple[int, ...] = (10, 12, 14, 17, 20, 25, 30, 35, 40, 50, 60, 80, 100)
-# Stack bands map only to trees inside their stated interval.
-DEPTH_BAND_DEPTHS: dict[str, list[int]] = {
-    "short": [10, 12, 14, 17, 20, 25],  # <=25bb
-    "medium": [30, 35, 40, 50],         # 30-50bb
-    "large": [60, 80, 100],             # >=60bb
+# The middle two gaps belong to the next available tree family.
+DEPTH_BAND_DEPTHS = {
+    "short": [10, 12, 14, 17, 20, 25],
+    "medium": [30, 35, 40, 50],
+    "large": [60, 80, 100],
 }
+MTT_DEPTHS = tuple(d for band in DEPTH_BAND_DEPTHS.values() for d in band)
+SHORT_MAX = max(DEPTH_BAND_DEPTHS["short"])
+MEDIUM_MAX = max(DEPTH_BAND_DEPTHS["medium"])
 
 
-def _depth_params(depth_bb: float, depths: list[int] | None):
-    """Return (depth, depth_list) strings. depths=None -> single snapped depth;
-    a list -> multi-depth drill (spans all listed stacks)."""
-    if depths:
-        rep = depths[len(depths) // 2]
-        return _format_depth(rep), ",".join(_format_depth(d) for d in depths)
-    d = _format_depth(snap_depth(depth_bb))
-    return d, d
+def trainer_params(gametype, depth, depth_list, stacks=None):
+    """Use the same ordered solution identity and session defaults for every drill."""
+    params = {"solution_type": _TRAINER_UI_DEFAULTS["solution_type"],
+              "gametype": gametype, "depth": depth, "depth_list": depth_list}
+    if stacks:
+        params["stacks"] = str(stacks)
+    params.update(trainer_solution_defaults(gametype))
+    params.update(_TRAINER_UI_DEFAULTS)
+    del params["dialogs"]
+    return params
 
 
 def build_drill_url(
@@ -201,56 +176,33 @@ def build_drill_url(
     depths: list[int] | None = None,
     gametype: str = "MTTGeneral",
 ) -> str:
-    """Build a PRECISE GTOW trainer deep-link that pins the action-line spot.
-
-    category: action-line spot_category (RFI/vsOpen/.../flop/turn/river).
-    hero_positions: concrete GTOW positions (e.g. ["BTN"] or ["UTG","UTG+1"]).
-    opponent_positions: villain positions, or None for "any".
-    rel_position: "IP"/"OOP" or None. pot_type: for postflop fh_actions.
-    depths: list of bb to span (multi-depth training); None -> single snapped
-        depth_bb. Pass MTT_DEPTHS for "all stack depths".
-
-    Raises SpotNotSupportedError if the category/pot_type has no GTOW shortcut.
-    """
+    """Pin a preflop shortcut. Other streets require an exact custom spot."""
     if street not in _VALID_STREETS:
         raise ValueError(f"street must be one of {_VALID_STREETS}, got {street!r}")
 
-    if street == "preflop":
-        fh_actions = _CAT_TO_FH_ACTIONS.get(category)
-        if fh_actions is None:
-            raise SpotNotSupportedError(f"preflop category {category!r} has no GTOW shortcut")
-        start_spot = "preflop"
-    else:
-        raise SpotNotSupportedError(
-            "postflop action-line drills require an exact custom_spot source hand")
-
+    if street != "preflop":
+        raise SpotNotSupportedError("postflop action-line drills require an exact custom_spot source hand")
+    fh_actions = _CAT_TO_FH_ACTIONS.get(category)
+    if not fh_actions:
+        raise SpotNotSupportedError(f"preflop category {category!r} has no GTOW shortcut")
     selected_depths = depths or [snap_depth(depth_bb)]
     # Mixed-family URLs remain internal templates; presentation/provisioning
     # expands them with split_trainer_url, preserving every requested depth.
-    if max(selected_depths) <= 25 or min(selected_depths) > 25:
+    if max(selected_depths) <= SHORT_MAX or min(selected_depths) > SHORT_MAX:
         gametype = trainer_gametype_for_spot(
             gametype, selected_depths,
             sb_open=_sb_first_in(fh_actions, ",".join(hero_positions or []),
                                  ",".join(opponent_positions or [])))
-    depth_str, depth_list_str = _depth_params(depth_bb, depths)
-    params: list[tuple[str, str]] = [
-        ("solution_type", _TRAINER_UI_DEFAULTS["solution_type"]),
-        ("gametype", gametype), ("depth", depth_str), ("depth_list", depth_list_str),
-    ]
-    params.extend(trainer_solution_defaults(gametype).items())
-    for k, v in _TRAINER_UI_DEFAULTS.items():
-        if k in ("solution_type", "dialogs"):
-            continue
-        params.append((k, v))
-    params.append(("fh_start_spot", start_spot))
-    params.append(("fh_actions", fh_actions))
+    values = [_format_depth(d) for d in selected_depths]
+    params = trainer_params(gametype, values[len(values) // 2], ",".join(values))
+    params.update(fh_start_spot="preflop", fh_actions=fh_actions)
     if hero_positions:
-        params.append(("fh_hero", ",".join(hero_positions)))
+        params["fh_hero"] = ",".join(hero_positions)
     if opponent_positions:
-        params.append(("fh_opponent", ",".join(opponent_positions)))
+        params["fh_opponent"] = ",".join(opponent_positions)
     if rel_position in ("IP", "OOP"):
-        params.append(("fh_rel_positions", rel_position))
-    params.append(("dialogs", _TRAINER_UI_DEFAULTS["dialogs"]))
+        params["fh_rel_positions"] = rel_position
+    params["dialogs"] = _TRAINER_UI_DEFAULTS["dialogs"]
     return f"{_BASE_URL}?{urlencode(params, quote_via=quote)}"
 
 
@@ -267,7 +219,7 @@ def _format_depth(bb: int) -> str:
 # ── shared spot→drill-URL policy ─────────────────────────────────────────────
 # One place for the "classified spot → Trainer deep link" rules; the
 # leaderboard rows and the live-flow queue items previously each had a copy.
-PREFLOP_CATS = {"RFI", "vsOpen", "vsRaiseCall", "vsSqueeze", "vs3bet", "vs4bet"}
+PREFLOP_CATS = frozenset(_CAT_TO_FH_ACTIONS)
 
 
 def drill_url_for_spot(category: str, *, hero_pos: str | None = None,
@@ -302,9 +254,9 @@ def trainer_gametype_for_spot(gametype: str, depths: list[int], *,
         raise ValueError("Trainer depths cannot be empty")
     if sb_open:
         return "MTTGeneral"
-    if min(depths) <= 25 < max(depths):
+    if min(depths) <= SHORT_MAX < max(depths):
         raise ValueError("Split depths at 25bb before choosing a solution")
-    return MTT_NO_LIMP_GAMETYPE if max(depths) <= 25 else "MTTGeneral"
+    return MTT_NO_LIMP_GAMETYPE if max(depths) <= SHORT_MAX else "MTTGeneral"
 
 
 def split_trainer_url(url: str) -> list[str]:
@@ -361,4 +313,4 @@ def training_depth_scope(effective_bb: float | None) -> str:
         return "all"
     if not math.isfinite(depth) or depth <= 0:
         return "all"
-    return "short" if depth <= 25 else "medium" if depth <= 50 else "large"
+    return "short" if depth <= SHORT_MAX else "medium" if depth <= MEDIUM_MAX else "large"

@@ -32,14 +32,14 @@ def _preflop_allin_effective_bb(hand: dict, hero_position: str, position_order: 
 
 
 def _preflop_commitments(hand, positions, hero_stack):
-    from src.gtow.action_resolver import _replay_preflop_actors
+    from src.hands.preflop import replay_actors
 
     committed = dict.fromkeys(positions, 0.)
     if len(positions) >= 2:
         committed[positions[-2]], committed[positions[-1]] = .5, 1.
     tokens = [t for t in (hand.get("preflop_actions") or "").split("-") if t]
     current_bet = 1.
-    for actor, code in zip(_replay_preflop_actors(tokens, positions), tokens):
+    for actor, code in zip(replay_actors(tokens, positions), tokens):
         if code == "C":
             committed[actor] = current_bet
         elif code.startswith(("AI", "R", "B")):

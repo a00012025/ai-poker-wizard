@@ -71,10 +71,14 @@ def test_container_reuses_solver_and_ocr_data():
     assert ".gto_cache/" in (REPO_ROOT / ".dockerignore").read_text().splitlines()
 
 
-@pytest.mark.parametrize("previous", [(None, None, None), ("outer", "client-a", 1)])
+@pytest.mark.parametrize("previous,inner", [
+    ((None, None, None), ("inner", "client-b", 2)),
+    (("outer", "client-a", 1), ("inner", "client-b", 2)),
+    (("outer", "client-a", 1), (None, None, None)),
+])
 @pytest.mark.parametrize("fails", [False, True])
 @pytest.mark.integration
-def test_solver_restores_caller_identity(monkeypatch, previous, fails):
+def test_solver_restores_caller_identity(monkeypatch, previous, inner, fails):
     import threading
     from contextlib import nullcontext
     from src.gtow import api
@@ -82,8 +86,8 @@ def test_solver_restores_caller_identity(monkeypatch, previous, fails):
     monkeypatch.setattr(api, "_thread_local", threading.local())
     api.set_user_token(*previous)
     with pytest.raises(TimeoutError) if fails else nullcontext():
-        with api.token_scope("inner", "client-b", 2):
-            assert api.current_identity() == ("inner", "client-b", 2)
+        with api.token_scope(*inner):
+            assert api.current_identity() == inner
             if fails:
                 raise TimeoutError
     assert api.current_identity() == previous
