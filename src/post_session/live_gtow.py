@@ -7,6 +7,7 @@ import re
 from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from src.post_session.aggregate_report import FlopFilters, Group, report_view, valid_selection
 from src.solver.tree_policy import (
     CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, resolve_mtt_tree,
 )
@@ -74,10 +75,13 @@ class SpotQuery(BaseModel):
         count = len(cards)
         if count not in (0, 3, 4, 5) or len(set(cards)) != count:
             raise ValueError("board must contain zero or three to five distinct cards")
+        self._validate_street(count)
+        return self
+
+    def _validate_street(self, count: int) -> None:
         if ((count < 3 and self.flop_actions) or (count < 4 and self.turn_actions)
                 or (count < 5 and self.river_actions)):
             raise ValueError("action prefix extends beyond the board")
-        return self
 
     def navigation_spot(self, params: dict | None = None) -> dict:
         """Report the destination tree after padding seats or advancing a branch."""
@@ -149,6 +153,20 @@ class SpotQuery(BaseModel):
         return params, depth if is_cash else depth - 0.125
 
 
+class ReportSpot(SpotQuery):
+    """A decision across all flops (empty board) or all turns (fixed flop)."""
+
+    preflop_actions: str = Field(min_length=1, pattern=_LINE, description="Complete solver preflop line.")
+    board: str = Field(default="", pattern=r"^(?:[2-9TJQKA][cdhs]){0,3}$",
+                       description="Omit for all flops. Supply only the fixed flop for all turns.")
+
+    def _validate_street(self, count: int) -> None:
+        if count not in (0, 3) or self.river_actions or (not count and self.turn_actions):
+            raise ValueError("Only flop or turn reports are supported")
+        if count and not self.flop_actions:
+            raise ValueError("A turn report requires the completed flop line")
+
+
 class ProviderAccessDenied(Exception):
     pass
 
@@ -168,10 +186,14 @@ def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | None:
     """Bypass shared cache for direct queries on the verified user's session."""
     from src.gtow.api import API_BASE, _get_with_retry
 
-    path = {"next-actions": "/v4/game-points/next-actions/",
+    path = {"aggregated-report": "/v4/aggregated-report/",
+            "next-actions": "/v4/game-points/next-actions/",
             "spot-solution": "/v4/solutions/spot-solution/"}[endpoint]
     with owner_session(str(user_id)):
-        response = _get_with_retry(API_BASE + path, params)
+        if endpoint == "aggregated-report":
+            response = _get_with_retry(API_BASE + path, params, post_json=True)
+        else:
+            response = _get_with_retry(API_BASE + path, params)
         if response.status_code == 403:
             raise ProviderAccessDenied()
         if response.status_code in (204, 404):
@@ -239,7 +261,8 @@ class LiveGTOW:
     def _user_id(owner: str) -> int | None:
         return int(owner) if _USER_ID.fullmatch(owner) else None
 
-    def _query(self, owner: str, spot: SpotQuery, endpoint: str) -> dict:
+    def _query(self, owner: str, spot: SpotQuery, endpoint: str,
+               report_params: dict | None = None) -> dict:
         user_id = self._user_id(owner)
         if user_id is None:
             return {"status": "invalid_identity"}
@@ -250,6 +273,10 @@ class LiveGTOW:
         except ValueError as exc:
             return {"status": "invalid_icm_stage", "reason": str(exc)}
         resolved_spot = spot.navigation_spot(params)
+        if endpoint == "aggregated-report":
+            params.update(limit=99999, offset=0, **(report_params or {}))
+            if not spot.board:
+                params.pop("board")
         try:
             data = self.fetch(user_id, endpoint, params)
         except ProviderAccessDenied:
@@ -263,6 +290,38 @@ class LiveGTOW:
         return {"status": "ok", "data": data, "spot": resolved_spot,
                 "resolved_depth_bb": resolved_depth_bb,
                 "depth_approximation": abs(resolved_depth_bb - spot.effective_bb) > 1e-8}
+
+    def aggregate_report(self, owner: str, spot: ReportSpot, *, hand: str | None = None,
+                         group: Group | None = None, filters: FlopFilters | None = None,
+                         cards: list[str] | None = None, group_values: list[str] | None = None,
+                         sort_action: str | None = None, descending: bool = True,
+                         offset: int = 0, limit: int = 50) -> dict:
+        if group and ((group == "CARD_RANKS" and not spot.board)
+                      or (spot.board and group not in ("SUITS", "PAIRING", "CARD_RANKS"))):
+            return {"status": "invalid_group"}
+        if (group and cards) or (group_values and not group):
+            return {"status": "invalid_selection"}
+        applied = filters.model_dump(exclude_none=True) if filters else {}
+        if spot.board and applied:
+            return {"status": "invalid_filters"}
+        if hand is not None:
+            if (not spot.board or not re.fullmatch(r"(?:[2-9TJQKA][cdhs]){2}", hand)
+                    or hand[:2] == hand[2:] or hand[:2] in spot.board or hand[2:] in spot.board):
+                return {"status": "invalid_hand"}
+        if not valid_selection(spot.board + (hand or ""), cards):
+            return {"status": "invalid_cards"}
+        params = applied | ({"group": group} if group else {})
+        if hand:
+            params["hand"] = hand
+        result = self._query(owner, spot, "aggregated-report", params)
+        if result["status"] != "ok":
+            return result
+        data = result.pop("data")
+        try:
+            return result | report_view(data, spot.board, group, group_values or cards,
+                                        applied, hand, sort_action, descending, offset, limit)
+        except (KeyError, TypeError, AttributeError):
+            return result | {"status": "invalid_report"}
 
     def next_actions(self, owner: str, spot: SpotQuery) -> dict:
         result = self._query(owner, spot, "next-actions")

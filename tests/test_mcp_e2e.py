@@ -50,12 +50,13 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
         "query_next_actions", "query_spot_solution", "query_range_chart",
         "advance_solver_node", "analyze_text_hand", "analyze_structured_hand",
         "evaluate_hand", "validate_hand", "resolve_icm_spot", "query_hand_decision",
-        "normalize_preflop_node", "get_coaching_guide", "parse_hand_text",
+        "query_aggregate_report", "normalize_preflop_node", "get_coaching_guide", "parse_hand_text",
     }
     assert all("GTOW" not in str(t) and "GTO Wizard" not in str(t) for t in tools)
     assert all("thought_process" not in t["inputSchema"]["properties"] for t in tools)
     guide = rpc("tools/call", name="get_coaching_guide", arguments={})["structuredContent"]
     flows = guide["workflows"]
+    assert flows["board_comparison"][0]["tool"] == "query_aggregate_report"
     assert flows["completed_hand"][0]["tool"] == "analyze_text_hand"
     assert any(step["tool"] == "advance_solver_node" for step in flows["followup_bet_size"])
     assert {step["tool"] for flow in flows.values() for step in flow} <= names
@@ -147,3 +148,79 @@ def test_single_size_hu_normalization_cannot_hide_physical_table_size(server):
     })["structuredContent"]
     assert result["status"] == "unsupported_solution"
     fetch.assert_not_called()
+
+
+def test_turn_report_preserves_fixed_flop_and_full_totals_when_paging(server):
+    rpc, fetch = server
+    fetch.return_value = {
+        "status": "done", "game_point": {"game": {"active_position": "BB"}},
+        "action_totals": [{"action_code": "X", "frequency": .65, "solved_action_count": 2}],
+        "player_totals": [{"position": "BB", "eq": .46, "ev": 3.5, "eqr": .85}],
+        "solutions": [
+            {"name": card, "action_solutions": [{"action_code": "X", "frequency": freq}],
+             "player_solutions": [{"position": "BB", "eq": .45, "ev": 3.6, "eqr": .88}]}
+            for card, freq in [("2c", .5), ("Ah", .8)]
+        ],
+    }
+    result = rpc("tools/call", name="query_aggregate_report", arguments={
+        "spot": {"effective_bb": 20, "preflop_actions": "F-F-F-F-R2-F-F-C",
+                 "board": "Jd7h4d", "flop_actions": "X-R1.8-C"},
+        "sort_action": "X", "limit": 1,
+    })["structuredContent"]
+    fetch.assert_called_once_with(42, "aggregated-report", {
+        "gametype": "MTTMRonlyGeneral", "depth": 20.125, "stacks": "",
+        "preflop_actions": "F-F-F-F-R2-F-F-C", "board": "Jd7h4d",
+        "flop_actions": "X-R1.8-C", "turn_actions": "", "river_actions": "",
+        "limit": 99999, "offset": 0,
+    })
+    assert result["street"] == "turn" and result["position"] == "BB"
+    assert result["board_count"] == 2 and result["next_offset"] == 1
+    assert result["action_totals"][0]["frequency"] == .65
+    assert [row["board"] for row in result["rows"]] == ["Jd7h4dAh"]
+    assert result["rows"][0]["frequencies"] == {"X": .8}
+    assert result["rows"][0]["players"][0]["eq"] == .45
+
+
+def test_flop_filters_apply_before_grouping_and_preserve_both_totals(server):
+    rpc, fetch = server
+    filters = {"flop_suits": ["rainbow"], "flop_paired": ["paired"],
+               "flop_connectedness": ["disconnected"], "flop_high_card": ["K"]}
+    fetch.return_value = {
+        "status": "done", "game_point": {"game": {"active_position": "CO"}},
+        "action_totals": [{"action_code": "X", "frequency": .195434, "solved_action_count": 1755}],
+        "filtered_action_totals": [{"action_code": "X", "frequency": .223615, "solved_action_count": 16}],
+        "filtered_ratio": .008687782805429865, "player_totals": [], "filtered_player_totals": [],
+        "solutions": [{"name": "K", "ratio": 1.0, "player_solutions": [],
+                       "action_solutions": [{"action_code": "X", "frequency": .223615}]}],
+    }
+    result = rpc("tools/call", name="query_aggregate_report", arguments={
+        "spot": {"effective_bb": 20, "preflop_actions": "F-F-F-F-R2-F-F-C", "flop_actions": "X"},
+        "filters": filters, "group": "HIGH_CARD",
+    })["structuredContent"]
+    assert (filters | {"group": "HIGH_CARD"}).items() <= fetch.call_args.args[2].items()
+    assert result["filtered_action_totals"][0]["solved_action_count"] == 16
+    assert result["filtered_ratio"] == .008687782805429865
+    assert result["action_totals"][0]["solved_action_count"] == 1755
+    assert result["rows"][0]["ratio"] == 1
+
+
+def test_turn_hand_report_scopes_frequencies_and_player_stats_to_actor(server):
+    rpc, fetch = server
+    actor = {"position": "CO", "eq": .346369, "ev": 2.77139, "eqr": .776718}
+    fetch.return_value = {
+        "status": "done", "game_point": {"game": {"active_position": "CO"}},
+        "action_totals": [{"action_code": "X", "frequency": .6, "solved_action_count": 47}],
+        "player_totals": [actor, {"position": "BB", "eq": 0, "ev": 0, "eqr": 0}],
+        "solutions": [{"name": "2c", "action_solutions": [{"action_code": "X", "frequency": .993}],
+                       "player_solutions": [actor]}],
+    }
+    arguments = {"spot": {"effective_bb": 20, "preflop_actions": "F-F-F-F-R2-F-F-C",
+                          "board": "Jd7h4d", "flop_actions": "X-R1.8-C", "turn_actions": "X"},
+                 "hand": "KsQh"}
+    result = rpc("tools/call", name="query_aggregate_report", arguments=arguments)["structuredContent"]
+    assert fetch.call_args.args[2]["hand"] == result["hand"] == "KsQh"
+    assert result["position"] == "CO" and result["player_totals"] == [actor]
+    assert result["rows"][0]["frequencies"]["X"] == .993
+    fetch.return_value["action_totals"][0]["solved_action_count"] = 49
+    result = rpc("tools/call", name="query_aggregate_report", arguments=arguments)["structuredContent"]
+    assert result["status"] == "hand_unavailable" and "rows" not in result

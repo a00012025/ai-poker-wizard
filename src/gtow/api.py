@@ -75,7 +75,9 @@ async def run_with_user_token(user_id, refresh_token, operation, *args, **kwargs
     return await asyncio.to_thread(run)
 
 
-def _get_with_retry(url: str, params: dict, timeout: int = _TIMEOUT) -> requests.Response:
+def _get_with_retry(
+    url: str, params: dict, timeout: int = _TIMEOUT, *, post_json: bool = False,
+) -> requests.Response:
     """Use request-local headers so a shared HTTP session never retains an identity."""
     token, client_id, user_id = current_identity()
     scoped = bool(token)
@@ -90,7 +92,10 @@ def _get_with_retry(url: str, params: dict, timeout: int = _TIMEOUT) -> requests
         if client_id:
             headers["gwclientid"] = client_id
         try:
-            response = _session.get(url, params=params, timeout=timeout, headers=headers)
+            if post_json:
+                response = _session.post(url, params=params, json=params, timeout=timeout, headers=headers)
+            else:
+                response = _session.get(url, params=params, timeout=timeout, headers=headers)
             if response.status_code != 401 or auth_retried or attempt == _MAX_RETRIES:
                 return response
             if scoped and user_id is None:
