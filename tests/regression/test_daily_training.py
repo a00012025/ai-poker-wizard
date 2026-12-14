@@ -55,7 +55,6 @@ def test_overage_cannot_finish_other_slot():
 @pytest.mark.chat_contract
 @pytest.mark.e2e
 def test_today_binds_once_then_counts_only_assigned_sessions(postgres, monkeypatch):
-    from pathlib import Path
     from src.training import drill_service
     from src.telegram_bot.bot import PokerWizardBot
 
@@ -83,8 +82,7 @@ def test_today_binds_once_then_counts_only_assigned_sessions(postgres, monkeypat
         tx = conn.transaction()
         await tx.start()
         try:
-            await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY); INSERT INTO users VALUES (7)")
-            await conn.execute(next(Path("supabase/migrations").glob("*_daily_training.sql")).read_text())
+            await init_schema(conn)
             db = SimpleNamespace(pool=conn, get_user_gto_token=AsyncMock(return_value="fake"))
             bot = PokerWizardBot("123:fake", object(), db)
             update = SimpleNamespace(effective_user=SimpleNamespace(id=7), effective_chat=SimpleNamespace(id=7),
@@ -127,6 +125,8 @@ def test_library_preview_can_build_only_this_cycle_or_all_variants():
     assert ("rfi", 1) in items and ("short_rfi", 1) in items
     assert len(library(3)) == 17 and ("turn_bc", 3) in library(3)
     text, buttons = daily.preview()
+    assert "30–100bb" in text and "UTG–SB" not in text
+    assert "BvB Preflop" in text
     assert "26" in text and "17" in text
     assert {buttons[i][0].callback_data for i in (0, 1)} == {"daily:build", "daily:cycle"}
 
@@ -187,8 +187,62 @@ def test_broad_cycle_keeps_separate_blinds_field_and_turn_lines():
     assert [plan.pair_for(i, []) for i in range(1, 12)] == [
         ("rfi", "ip_blinds"), ("bb", "blinds_ip"), ("open", "oop_field"),
         ("threebet", "three_ip"), ("short_rfi", "ip_field"), ("squeeze", "three_oop"),
-        ("limp", "bvb"), ("bb", "turn_xx"), ("open", "turn_bc"),
+        ("bvb_preflop", "bvb"), ("bb", "turn_xx"), ("open", "turn_bc"),
         ("rfi", "ip_blinds"), ("threebet", "turn_xrc"),
     ]
     text, _ = daily.overview([])
     assert "12　" in text and "Day 1/12" in text
+
+
+@pytest.mark.integration
+def test_upgrading_active_preflop_preserves_old_and_unsynced_hands_once(postgres):
+    from src.training import daily_session, daily_store, drill_service
+
+    old = "https://app.gtowizard.com/practice/trainer?fh_hero=UTG,SB&depth_list=10.125,100.125"
+    sessions = []
+    class Provider:
+        def attempts_by_drill(self, starts):
+            return {key: drill_service._aggregate_attempt(sessions, key, start)
+                    for key, start in starts.items()}
+
+        def list_drills(self):
+            return []
+
+        def ensure_drill(self, url, *args, **kwargs):
+            return SimpleNamespace(drill_id="new")
+
+    async def exercise(conn):
+        tx = conn.transaction()
+        await tx.start()
+        try:
+            await init_schema(conn)
+            await daily_store.create_day(conn, 7, 1, ["rfi", "ip_blinds"])
+            await daily_store.bind_slot(conn, 7, 1, 0, "old", old, "10–100bb", "rfi")
+            await daily_store.bind_slot(conn, 7, 1, 1, "flop", "url", "scope", "ip_blinds")
+            sessions.append(dict(drill="old", created_at=datetime.now(timezone.utc).isoformat(),
+                                 total_hands=29, gto_score_avg=1))
+            client = Provider()
+            days, _ = await daily_session.today(conn, 7, client)
+            a, b = days[0]["slots"]
+            assert (a["hands"], a["drill_id"], b["drill_id"]) == (29, "new", "flop")
+            assert "30–100bb" in a["scope"]
+            assert "還需 21 手" in daily.card(days)[0]
+            sessions.append(dict(drill="new", created_at=datetime.now(timezone.utc).isoformat(),
+                                 total_hands=10, gto_score_avg=.5))
+            days, _ = await daily_session.today(conn, 7, client)
+            assert days[0]["slots"][0]["hands"] == 39
+            sessions[-1]["total_hands"] = 21
+            for _ in range(2):
+                days, _ = await daily_session.today(conn, 7, client)
+                a = days[0]["slots"][0]
+                assert a["hands"] == 50 and a["score"] == pytest.approx(.79)
+        finally:
+            await tx.rollback()
+    postgres(exercise)
+
+
+async def init_schema(conn):
+    from pathlib import Path
+    await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY); INSERT INTO users VALUES (7)")
+    for path in sorted(Path("supabase/migrations").glob("*_daily_training*.sql")):
+        await conn.execute(path.read_text())

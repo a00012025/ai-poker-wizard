@@ -7,7 +7,7 @@ from src.training.daily_plan import TARGET, TPE
 async def load_days(pool, user_id) -> list[dict]:
     rows = await pool.fetch(
         """
-        SELECT number, node, drill_id, started_at, hands, score, finished_at,
+        SELECT number, node, drill_id, started_at, hands, score, finished_at, carried_hands,
                CASE WHEN number = latest THEN url END AS url,
                CASE WHEN number = latest THEN scope END AS scope
         FROM daily_training
@@ -47,14 +47,15 @@ async def create_day(pool, user_id, number, nodes: list[str]) -> None:
     )
 
 
-async def bind_slot(pool, user_id, number, slot, drill_id, url, scope, node) -> None:
+async def bind_slot(pool, user_id, number, slot, drill_id, url, scope, node, *, previous_start=None) -> None:
     await pool.execute(
         """
         UPDATE daily_training
-        SET drill_id = $4, url = $5, scope = $6, started_at = clock_timestamp()
+        SET drill_id = $4, url = $5, scope = $6, started_at = clock_timestamp(),
+            carried_hands = hands, carried_points = hands * coalesce(score, 0)
         WHERE user_id = $1 AND number = $2 AND slot = $3
-          AND started_at IS NULL AND node = $7
-        """, user_id, number, slot, drill_id, url, scope, node,
+          AND started_at IS NOT DISTINCT FROM $8 AND node = $7 AND finished_at IS NULL
+        """, user_id, number, slot, drill_id, url, scope, node, previous_start,
     )
 
 
@@ -75,9 +76,10 @@ async def record_slot(pool, user_id, number, slot, hands, score, started_at) -> 
     await pool.execute(
         """
         UPDATE daily_training
-        SET hands = $4, score = $5,
-            finished_at = CASE WHEN $4::integer >= $7 THEN now() END
+        SET hands = carried_hands + $4::integer,
+            score = (carried_points + $4::integer * $5::double precision) / (carried_hands + $4::integer),
+            finished_at = CASE WHEN carried_hands + $4::integer >= $7 THEN now() END
         WHERE user_id = $1 AND number = $2 AND slot = $3
-          AND started_at = $6 AND finished_at IS NULL AND hands < $4
+          AND started_at = $6 AND finished_at IS NULL AND hands < carried_hands + $4::integer
         """, user_id, number, slot, hands, score, started_at, TARGET,
     )

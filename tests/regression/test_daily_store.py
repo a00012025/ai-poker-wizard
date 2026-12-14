@@ -22,6 +22,7 @@ def test_day_freezes_each_slot_and_unlocks_next_day_only_after_both(postgres):
         await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY)")
         await conn.execute("INSERT INTO users VALUES (1), (2)")
         await conn.execute(MIGRATION.read_text())
+        await conn.execute(MIGRATION.with_name("20261214052927_daily_training_carry.sql").read_text())
         await create_day(conn, 1, 1, ["rfi", "ip_blinds"])
         await create_day(conn, 1, 1, ["bb", "turn_xx"])
         assert await load_days(conn, 2) == []

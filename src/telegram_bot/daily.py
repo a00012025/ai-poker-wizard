@@ -32,6 +32,8 @@ def card(days):
         score = f" · GTO Score {slot['score']:.1%}" if n else ""
         lines.extend(["", f"{mark}  {label}   {n}/{target}{score}",
                       slot["scope"] or "尚未取得練習連結"])
+        if slot.get("carried_hands"):
+            lines.append(f"含舊設定 {slot['carried_hands']} 手，還需 {max(0, target - n)} 手")
         if n >= target:
             continue
         row = []
@@ -70,21 +72,22 @@ def overview(days):
     for key, name in plan.NAMES.items():
         hands, score = stats.get(key, (0, 0))
         lines.append(f"{name}　{hands} 手 · {score:.1%}" if hands else f"{name}　—")
-    return "\n".join(lines), [[_button("今日訓練", "today"), _button("建立整套", "preview")]]
+    return "\n".join(lines), [[_button("今日訓練", "today"), _button("重建整套", "preview")]]
 
 
 def preview():
-    from src.training.daily_links import is_custom
+    from src.training.daily_links import is_custom, preflop_link
     items = session.library()
     custom = sum(is_custom(node) for node, _ in items)
+    presets = "\n".join(f"{plan.NAMES[key]} · {preflop_link(key)[1]}"
+                        for key in ("rfi", "short_rfi", "bvb_preflop"))
     text = (f"本輪 {len(plan.NAMES)} 個主題，每組 {plan.TARGET} 手。\n"
             f"完整題庫共 {len(items)} 組，含 {len(items)-custom} 組預設、{custom} 組轉牌 Custom Spot。\n"
-            "RFI · With Limp · UTG–SB · 10–100bb\n"
-            "短碼 RFI · No Limp · UTG–BTN · 10–25bb\n"
+            f"{presets}\n"
             "翻牌混合位置和碼深，轉牌三條行動線每輪更換情境。\n"
-            "同設定會沿用原名。建立後請從 /today 開新場才計進度。")
+            "相同設定沿用原題，變更的設定另建新題，保留舊紀錄。重建後請重新開啟 /today。")
     return text, [[_button(f"只建本輪 {len(plan.NAMES)} 組", "cycle")],
-                  [_button(f"確認建立整套 {len(items)} 組", "build")],
+                  [_button(f"確認重建整套 {len(items)} 組", "build")],
                   [_button("返回課表", "map")]]
 
 
@@ -116,7 +119,7 @@ async def _view(bot, uid, data):
                 days = await store.load_days(pool, uid)
                 cycle = plan.cycle_number(plan.current_number(days, datetime.now(plan.TPE)))
             created, reused, failed = await asyncio.to_thread(session.provision, client, uid, cycle)
-            text = f"新增 {created} 組，沿用 {reused} 組，失敗 {len(failed)} 組。"
+            text = f"新增 {created} 組，沿用 {reused} 組，失敗 {len(failed)} 組。\n請按「今日訓練」同步先前進度，改用新卡片開場。"
             if failed:
                 text += "\n可重試建立，已建立的會沿用。\n" + "、".join(failed)
             return text, [[_button("今日訓練", "today"), _button("查看整套", "preview")]]

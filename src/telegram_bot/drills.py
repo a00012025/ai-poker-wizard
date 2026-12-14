@@ -217,7 +217,7 @@ async def drills_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("建立 RFI drills", callback_data="drills:rfi")],
             [InlineKeyboardButton("建立 BB Defend drills", callback_data="drills:bb_defend")],
-            [InlineKeyboardButton("每日課表 · 建立整套", callback_data="daily:preview")],
+            [InlineKeyboardButton("每日課表 · 重建整套", callback_data="daily:preview")],
         ]),
     )
 
