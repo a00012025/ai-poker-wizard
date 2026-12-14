@@ -10,8 +10,15 @@ from src.training.trainer_url import (
 )
 
 _SEATS = [pos for group in CAT_POSITIONS.values() for pos in group]
-_SHORTCUTS = {"rfi": "RFI", "bb": "vsOpen", "open": "vsOpen",
-              "threebet": "vs3bet", "squeeze": "vsRaiseCall"}
+_FIELD = _SEATS[:-2]
+_SHORTCUTS = {
+    "rfi": ("RFI", _FIELD, None),
+    "short_rfi": ("RFI", _FIELD, None),
+    "bb": ("vsOpen", ["BB"], _FIELD),
+    "open": ("vsOpen", _SEATS[1:-1], _FIELD),
+    "threebet": ("vs3bet", _FIELD, None),
+    "squeeze": ("vsRaiseCall", _SEATS[2:], None),
+}
 
 
 def variant_count(node: str) -> int:
@@ -24,26 +31,28 @@ def is_custom(node: str) -> bool:
     return node in TURN_VARIANTS
 
 
-def _preflop(node):
-    # RFI intentionally mixes all With Limp depths. The separate short
-    # exercise uses the No Limp family and excludes SB first-in.
-    short = node == "short_rfi"
-    depths = DEPTH_BAND_DEPTHS["short"] if short else list(MTT_DEPTHS)
-    if short:
-        node = "rfi"
+def preflop_link(node):
+    depths = list(MTT_DEPTHS)
+    if node == "short_rfi":
+        depths = DEPTH_BAND_DEPTHS["short"]
+    elif node == "rfi":
+        depths = DEPTH_BAND_DEPTHS["medium"] + DEPTH_BAND_DEPTHS["large"]
+
     if node in _SHORTCUTS:
-        openers = _SEATS[:-2] if short else _SEATS[:-1]
-        heroes = {"rfi": openers, "bb": ["BB"], "open": _SEATS[1:-1],
-                  "threebet": openers, "squeeze": _SEATS[2:]}[node]
-        url = build_drill_url(_SHORTCUTS[node], "preflop", depths[0], heroes,
-                              opponent_positions=openers if node == "bb" else None,
-                              depths=depths, gametype="MTTGeneral")
-        seats = "BB vs UTG–SB" if node == "bb" else f"{heroes[0]}–{heroes[-1]}"
-    elif node == "limp":
+        action, heroes, opponents = _SHORTCUTS[node]
+        url = build_drill_url(action, "preflop", depths[0], heroes,
+                              opponent_positions=opponents, depths=depths)
+        seats = heroes[0] if len(heroes) == 1 else f"{heroes[0]}–{heroes[-1]}"
+        if opponents:
+            seats += f" vs {opponents[0]}–{opponents[-1]}"
+    elif node == "bvb_preflop":
+        # GTOW Blind vs Blind starts at the blind open or BB response. Street
+        # mode keeps SB follow-ups without adding cold 3-bets against the field.
         values = [_format_depth(depth) for depth in depths]
         p = trainer_params("MTTGeneral", values[len(values) // 2], ",".join(values))
-        p.update(fh_start_spot="preflop", fh_actions="vsLimp", fh_hero="BB", fh_opponent="SB")
-        seats = "BB vs SB"
+        p.update(fh_start_spot="preflop", fh_actions="RFI,vsSRP,vsLimp",
+                 fh_hero="SB,BB", fh_opponent="BB,SB", fh_alternate="on")
+        seats = "SB ↔ BB"
         url = f"{_BASE_URL}?{urlencode(p)}"
     else:
         raise ValueError("未知訓練主題")
@@ -60,4 +69,4 @@ def daily_link(node: str, cycle: int, *, user_id: int) -> tuple[str, str]:
         return turn_link(node, cycle, user_id=user_id)
     if node in FLOP_NODES:
         return flop_link(node)
-    return _preflop(node)
+    return preflop_link(node)

@@ -4,7 +4,8 @@ import logging
 from datetime import datetime
 
 from src.training import daily_plan as plan, daily_store as store
-from src.training.daily_links import daily_link
+from src.training.daily_links import daily_link, preflop_link
+from src.training.drill_service import settings_from_trainer_url
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +22,8 @@ async def sync(pool, uid, day, client):
         return False
     for i, slot in enumerate(day["slots"]):
         result = stats.get(slot["drill_id"])
-        if result and result.total_hands > slot["hands"]:
+        if result and result.total_hands > slot["hands"] - slot["carried_hands"]:
+            slot["hands"] = slot["carried_hands"] + result.total_hands
             await store.record_slot(pool, uid, day["number"], i, result.total_hands,
                                     result.gto_score, slot["started_at"])
     return True
@@ -52,9 +54,13 @@ async def today(pool, uid, client, change=None):
         days = await store.load_days(pool, uid)
     inventory = None
     for i, slot in enumerate(days[-1]["slots"]):
-        if slot["drill_id"]:
-            continue
         node = slot["node"]
+        if slot["drill_id"]:
+            if node not in plan.PREFLOP or slot["hands"] >= plan.TARGET:
+                continue
+            current_url, _ = preflop_link(node)
+            if settings_from_trainer_url(slot["url"]) == settings_from_trainer_url(current_url):
+                continue
         try:
             if inventory is None:
                 inventory = await asyncio.to_thread(client.list_drills)
@@ -64,7 +70,8 @@ async def today(pool, uid, client, change=None):
             log.warning("Daily drill unavailable (%s, %s)", node, type(exc).__name__)
             notice = "部分題目無法建立，請確認 GTOW 登入後更新，或更換題目。"
             continue
-        await store.bind_slot(pool, uid, number, i, binding.drill_id, url, scope, node)
+        await store.bind_slot(pool, uid, number, i, binding.drill_id, url, scope, node,
+                              previous_start=slot["started_at"])
     return await store.load_days(pool, uid), notice
 
 
