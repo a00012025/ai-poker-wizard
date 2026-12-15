@@ -146,8 +146,12 @@ def _report_hand(hand: dict) -> dict:
     if not rows or not hand.get("ok"):
         return hand
     decisions = []
+    single = any("single_stack_approximation" in (r.get("approx_flags") or []) for r in rows.values())
     for d in hand["decisions"]:
         row = rows.get((d.get("street"), d.get("idx")), {})
+        if single and row.get("ev_loss_bb") is not None and not d.get("ungraded_reason"):
+            loss = row["ev_loss_bb"]
+            d = dict(d, ev_loss=loss, severity=severity(loss))
         if d.get("taken_freq") is None and row.get("taken_freq") is not None:
             d = dict(d, taken_freq=row["taken_freq"])
         if d.get("ungraded_reason") is None and "no_ev" in (row.get("approx_flags") or []):
@@ -155,7 +159,7 @@ def _report_hand(hand: dict) -> dict:
             d = dict(d, ungraded_reason="off_tree_action" if off_tree else "no_ev",
                      severity="❌" if off_tree else "❓")
         decisions.append(d)
-    return dict(hand, decisions=decisions)
+    return dict(hand, decisions=decisions, _single_review=single)
 
 
 def _zero_frequency_low_loss(d: dict) -> bool:
@@ -185,8 +189,6 @@ def _hand_desc_line(h: dict, parsed: dict | None = None) -> str:
     depth_s = f"{depth:g}bb" if depth else ""
     pot = _pot_type_zh(row.get("pot_type"))
     sev = _hand_severity(h)
-    if parsed.get("_single_stack_note"):
-        sev = "近似" if not any(d.get("ungraded_reason") for d in h["decisions"]) else "❓"
     # For a preflop-only hand, name the pot at Hero's last decision.  Hero's
     # response 4-bet creates a 4-bet pot, but the reviewed spot was vs 3-bet.
     if not parsed.get("streets"):
@@ -266,10 +268,6 @@ def _report_lines(h: dict) -> list[str]:
         lines.append(f"　校正：{escape(_repair_explanation(repair))}")
     if note := parsed.get("_single_stack_note"):
         lines.append(f"　{escape(note)} 這手不計入統計。")
-        for d in h["decisions"]:
-            if (d["street"] == "preflop" and not d.get("ungraded_reason")
-                    and d.get("taken") and d.get("taken_freq") is not None):
-                lines.append(f"　翻前近似解 {escape(d['taken'])} 頻率 {d['taken_freq']:.1%}")
     if h.get("multiway_projection"):
         lines.append(
             "　ℹ️ 翻後簡化："
@@ -335,17 +333,21 @@ def render_session_page(result: dict, page: int = 0,
     t = result["totals"]
     hands = [_report_hand(h) for h in result["hands"]]
     page, pages, visible = _page(hands, page, per_page)
+    scored = [h for h in hands if h.get("ok") and not h.get("_single_review")]
     # Deviations count per decision. Unscorable hands count once.
-    decisions = [d for h in hands if h.get("ok") for d in h["decisions"] if not d.get("discarded")]
+    decisions = [d for h in scored for d in h["decisions"] if not d.get("discarded")]
     n_major = sum(d.get("severity") == "❌" for d in decisions)
     n_minor = sum(d.get("severity") == "⚠️" for d in decisions)
     n_cold = sum(map(_zero_frequency_low_loss, decisions))
-    n_offrange = sum(_hand_severity(h) == "❓" for h in hands if h.get("ok"))
+    n_offrange = sum(_hand_severity(h) == "❓" for h in scored)
     L = [f"🃏 <b>線下入帳：{t['hands']} 手 / {t['decisions']} 決策</b>　(第 {page+1}/{pages} 頁)"]
     counts = (("❌ 錯誤", n_major), ("⚠️ 偏差", n_minor),
               ("☑️ 低頻", n_cold), ("❓ 無法評分", n_offrange))
     buckets = [f"{label} {count}" for label, count in counts if count]
-    buckets.append("✅ 其餘標準")
+    if count := sum(bool(h.get("_single_review")) for h in hands):
+        buckets.append(f"不等籌碼近似 {count} 手（不計分）")
+    if scored or not buckets:
+        buckets.append("✅ 其餘標準")
     L.append(" · ".join(buckets))
     L.append("🔎 圖例：❌ 錯誤 損失≥0.3bb · ⚠️ 偏差 0.1–0.3bb · "
              "☑️ 低頻 近乎無損但 GTO 極少這樣打 · ❓ 無法評分 牌在解出範圍外 · "

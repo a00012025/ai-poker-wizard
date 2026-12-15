@@ -302,3 +302,29 @@ def test_live_json_out_retains_dec_rows_and_still_renders(tmp_path, monkeypatch)
     row, = hand["dec_rows"]
     assert row["ev_loss_bb"] == .25 and datetime.fromisoformat(row["created_at"]) == played
     assert "Hand 1" in render_session_page(payload)[0]
+
+
+def test_archived_hand_14_shows_rare_checks_before_offrange_without_scoring():
+    result = _mk_result(1)
+    hand = result["hands"][0]
+    hand.update(idx=14, decisions=[
+        _decision("flop", "X", "Check", "R1.1", "Bet 1.1bb", None, None),
+        _decision("turn", "X", "Check", "R2.9", "Bet 2.9bb", None, None),
+        _decision("river", "X", "Check", None, None, None, None, ungraded_reason="offrange"),
+    ])
+    hand["hand_row"].update(hero_hand="AsKc", parsed_json={"_single_stack_note": "CO 30→32bb、BB 10→11bb"})
+    hand["dec_rows"] = [
+        {"street": street, "decision_idx": 0, "ev_loss_bb": loss, "taken_freq": freq,
+         "excluded": True, "approx_flags": ["single_stack_approximation"]}
+        for street, loss, freq in [("turn", .0893, 0), ("flop", 0, .0119737), ("river", None, None)]
+    ]
+    before = json.dumps(result)
+    html = render_session_page(result)[0]
+    assert json.dumps(result) == before
+    assert "低頻 2" not in html and "CO 30→32bb" in html
+    assert "近似 1" in html and "其餘標準" not in html
+    for street, freq, bet, loss in [("flop", "1.2%", "1.1bb", "0.00bb"),
+                                    ("turn", "0%", "2.9bb", "0.09bb")]:
+        line = next(line for line in html.splitlines() if f"☑️ {street} Check" in line)
+        assert all(value in line for value in (freq, bet, loss))
+    assert html.index("☑️ flop") < html.index("☑️ turn") < html.index("❓ river 起未評分")
