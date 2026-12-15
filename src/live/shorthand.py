@@ -136,13 +136,8 @@ def _bb_number_with_unit(tok: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _effective_bb_from_preflop_tokens(
-        toks: list[str], hero_idx: int | None) -> str | None:
-    """Prefer explicit Eff, then Hero stack, then the first chip amount."""
-    if not toks:
-        return None
+def _explicit_effective_bb(toks: list[str], hero_idx: int | None) -> str | None:
     clean = [_clean_word(tok) for tok in toks]
-
     # Tournament-stage prefixes can precede Eff ("ICM 20% Eff 30bb").
     # Only inspect the header before Hero, so later action text cannot
     # override the explicit effective depth.
@@ -155,18 +150,44 @@ def _effective_bb_from_preflop_tokens(
             if explicit is not None:
                 return explicit
 
+    return None
+
+
+def missing_hero_stack(block: str, hand: dict) -> bool:
+    """Don't use a named opponent's chips as Hero's opening depth."""
+    stacks = hand.get("player_stacks") or []
+    order = POSITION_ORDERS.get(len(stacks), [])
+    hero = hand.get("hero_position")
+    if hero not in order or stacks[order.index(hero)] or not any(stacks):
+        return False
+    toks = _hand_lines(block)[0].split()
+    hero_idx = next((i for i, t in enumerate(toks) if _clean_word(t) == "hero"), None)
+    return _explicit_effective_bb(toks, hero_idx) is None
+
+
+def _effective_bb_from_preflop_tokens(
+        toks: list[str], hero_idx: int | None) -> str | None:
+    """Prefer explicit Eff, then Hero stack, then the first chip amount."""
+    if not toks:
+        return None
+    clean = [_clean_word(tok) for tok in toks]
+
+    if explicit := _explicit_effective_bb(toks, hero_idx):
+        return explicit
+
     if hero_idx is not None:
-        for i in range(hero_idx + 1, len(toks) - 1):
-            if clean[i] in {"has", "stack", "eff", "effective"}:
-                scoped = _bb_number_with_unit(toks[i + 1])
-                if scoped is not None:
-                    return scoped
         # The standard compact form is ``hero <position> <stack> ...``.
         stack_i = hero_idx + 2
         if stack_i < len(toks) and _norm_pos(toks[hero_idx + 1]):
             scoped = _bb_number_with_unit(toks[stack_i])
             if scoped is not None:
                 return scoped
+
+        for i in range(hero_idx + 1, len(toks) - 1):
+            if clean[i] in {"has", "stack", "eff", "effective"}:
+                scoped = _bb_number_with_unit(toks[i + 1])
+                if scoped is not None:
+                    return scoped
 
     return next(filter(None, map(_bb_number, toks)), None)
 
