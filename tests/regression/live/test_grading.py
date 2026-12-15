@@ -237,7 +237,10 @@ def test_text_auto_selects_single_and_never_escalates_asymmetric_tree(monkeypatc
     assert not entry["depth_escalation"]["attempted"]
     assert row["excluded"] and "single_stack_approximation" in row["approx_flags"]
     assert row["ev_loss_bb"] == (1.0 if in_range else None)
-    assert parsed["_single_stack_note"] in render_session_page(batch)[0]
+    report = render_session_page(batch)[0]
+    assert parsed["_single_stack_note"] in report
+    assert ("❌ preflop" in report) == in_range
+    assert "❌ 錯誤 1" not in report
     assert not batch["totals"]["graded"] and not batch["queue"]
     assert not batch["totals"]["mistakes"]
     assert entry["decisions"][0]["ev_loss"] is None
@@ -301,7 +304,7 @@ def test_hand_14_single_size_correction_replaces_equal_stack_grade(monkeypatch):
     assert all(r["excluded"] and r["solver_params"]["stacks"] == "-".join(stacks) for r in rows)
     assert rows[0]["best_code"] == rows[0]["taken_code"] == "R2"
     report = render_session_page({"hands": [entry], "totals": {"hands": 1, "decisions": 4}})[0]
-    assert "R2" in report and "100.0%" in report
+    assert "翻前近似解" not in report and parsed["_single_stack_note"] in report
     old = {"ok": True, "dec_rows": [{"ev_loss_bb": 1.0}]}
     assert live_flow.resend_entry_can_replace(old, entry)
     assert not live_flow.resend_entry_can_replace(entry, {"ok": True, "dec_rows": rows[1:]})
