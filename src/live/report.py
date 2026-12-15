@@ -81,6 +81,8 @@ def _repair_explanation(note: str) -> str:
 def _failure_help(h: dict) -> tuple[str, str]:
     why = h.get("error") or "?"
     extra = "；".join((h.get("refusal") or []) + (h.get("validation_hard") or []))
+    if why == "missing_hero_stack":
+        return "缺少 Hero 籌碼", "只讀到對手籌碼。請補上 Hero 的起手籌碼後重傳，例如 Hero CO has 30bb。"
     if why == "unsupported_solution":
         return "Single Size 無可用解", extra
     if why == "literal_conflict" and "條街" in extra:
@@ -264,6 +266,10 @@ def _report_lines(h: dict) -> list[str]:
         lines.append(f"　校正：{escape(_repair_explanation(repair))}")
     if note := parsed.get("_single_stack_note"):
         lines.append(f"　{escape(note)} 這手不計入統計。")
+        for d in h["decisions"]:
+            if (d["street"] == "preflop" and not d.get("ungraded_reason")
+                    and d.get("taken") and d.get("taken_freq") is not None):
+                lines.append(f"　翻前近似解 {escape(d['taken'])} 頻率 {d['taken_freq']:.1%}")
     if h.get("multiway_projection"):
         lines.append(
             "　ℹ️ 翻後簡化："

@@ -196,6 +196,12 @@ def _drop_uniquely_embedded_street(
     )
 
 
+def _actor_has_raise(header: str, actor: str, size: str) -> bool:
+    return bool(actor and re.search(
+        rf"\b{re.escape(actor)}\s*(?:(?:(?:has|stack|有)\s*)?\d+(?:\.\d+)?bb\s+)?"
+        rf"(?:open|raise|r)\s*(?:(?:to|到)\s*)?{size}(?:bb)?\b", header, re.I))
+
+
 def replay_live_action_tokens(block: str, tokenized: dict, *,
                               allow_missing_hand: bool = False) -> dict:
     """Build a complete hand from lexical tokens using poker rules only."""
@@ -242,10 +248,7 @@ def replay_live_action_tokens(block: str, tokenized: dict, *,
                 r"(?:to|到)\s*\d+(?:\.\d+)?)", source, re.I))
             if raw_code == "R2" and not has_literal_size:
                 actor = raw_events[raw_index][0]
-                has_literal_size = bool(re.search(
-                    rf"\b{re.escape(actor)}\s*(?:open|raise|r)\s*"
-                    r"(?:(?:to|到)\s*)?2(?:\.0+)?(?:bb)?\b",
-                    header, re.I))
+                has_literal_size = _actor_has_raise(header, actor, r"2(?:\.0+)?")
             # The raw shorthand scanner uses R2 as its default for a bare
             # open. Do not turn that fallback into an allegedly explicit size.
             if raw_code != "R2" or has_literal_size:
@@ -276,9 +279,7 @@ def replay_live_action_tokens(block: str, tokenized: dict, *,
                     rf"(?:to|到)\s*{size}\b)", source, re.I))
             actor = (_live_actor(token.get("actor"), data.get("hero_position"))
                      or _actor_from_source(source, data.get("hero_position")))
-            actor_proves_size = bool(actor and re.search(
-                rf"\b{re.escape(actor)}\s*(?:open|raise|r)\s*"
-                rf"(?:(?:to|到)\s*)?{size}(?:bb)?\b", header, re.I))
+            actor_proves_size = _actor_has_raise(header, actor, size)
             if not source_proves_size and not actor_proves_size:
                 token["size_bb"] = None
         break

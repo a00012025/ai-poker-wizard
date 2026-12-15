@@ -18,11 +18,12 @@ from src.live.report import (
     _repair_explanation,
     severity,
 )
-from src.live.shorthand import split_batch
+from src.live.shorthand import missing_hero_stack, split_batch
 from src.solver.tree_policy import (
     SINGLE_SIZE_GAMETYPE,
     UnsupportedSolutionSize,
     select_hand_size,
+    supports_single_size,
 )
 from src.training.queue_feed import enqueue_live_candidates, remove_source_hand
 from src.training.queue_solver import drill_url_for
@@ -201,6 +202,9 @@ def _process_hand(block, i, total, date_str, base_dt, progress, solution_size):
     if hand is None or hand.get("_refused"):
         entry["error"] = "parse_failed" if hand is None else "parse_refused"
         entry["refusal"] = list((hand or {}).get("_refused") or [])
+        return entry
+    if supports_single_size(hand) and missing_hero_stack(block, hand):
+        entry["error"] = "missing_hero_stack"
         return entry
     if solution_size is not None:
         hand = {**hand, "solution_size": solution_size}
@@ -403,10 +407,22 @@ def _graded_count(entry: dict, *, ledger_only=False) -> int:
     return sum(d.get("ev_loss") is not None for d in entry.get("decisions", []))
 
 
+def _has_single_review(entry: dict) -> bool:
+    """An explicit stack correction can replace a grade without counting as one."""
+    return any(
+        row.get("ev_loss_bb") is not None
+        and row.get("gametype") == SINGLE_SIZE_GAMETYPE
+        and set(row.get("approx_flags") or ()) == {
+            "chipev_grading", "live_phase_unknown", "single_stack_approximation"}
+        for row in entry.get("dec_rows") or ()
+    )
+
+
 def resend_entry_can_replace(old_entry: dict, new_entry: dict) -> bool:
-    """Allow ungraded corrections only when they cannot erase graded data."""
+    """Protect both scored decisions and solved stack approximations."""
     return bool(new_entry.get("ok") and (
-        not _graded_count(old_entry) or _graded_count(new_entry, ledger_only=True)))
+        _graded_count(new_entry, ledger_only=True) or _has_single_review(new_entry)
+        or not (_graded_count(old_entry) or _has_single_review(old_entry))))
 
 
 def resend_failure_message(hand_idx: int, entry: dict) -> str:

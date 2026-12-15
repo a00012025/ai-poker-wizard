@@ -257,3 +257,70 @@ def test_single_live_seat_mapping_uses_same_actor_as_distribution(monkeypatch, p
         "preflop_actions": actions, "solution_size": "single", "effective_bb": 30,
     })
     assert calls[0]["preflop_actions"] == expected
+
+
+_HAND_14 = """Hero co has 30bb r2 AsKc Bb has 10bb call
+9s8c6h x x
+5c x x
+4d x x"""
+
+
+@pytest.mark.integration
+def test_hand_14_single_size_correction_replaces_equal_stack_grade(monkeypatch):
+    stacks = [f"{v}.125" for v in (17, 8, 29, 26, 32, 14, 23, 11)]
+    monkeypatch.setattr(icm_modes, "_game_modes_cache", [
+        {"name": "MTTGeneral_8m", "game_modes": [
+            {"depth": "10.125", "stacks": ["10.125"] * 8},
+            {"depth": stacks[0], "stacks": stacks},
+        ]},
+    ])
+    action = {"code": "R2", "allin": False, "betsize": "2"}
+    solution = {
+        "game": {"active_position": "CO"},
+        "players_info": [{"player": {"position": "CO"}, "range": [1.] * 169}],
+        "action_solutions": [
+            {"action": action, "strategy": [1.] * 169, "evs": [1.] * 169},
+            {"action": {"code": "RAI"}, "strategy": [0.] * 169, "evs": [0.] * 169},
+        ],
+    }
+    monkeypatch.setattr(checker, "get_next_actions", lambda **kw: {
+        "next_actions": {"available_actions": [{"action": action}]}})
+    monkeypatch.setattr(checker, "get_spot_solution", lambda **kw: None if kw.get("board") else solution)
+    entry = live_flow.process_resend_block(_HAND_14)
+    parsed = json.loads(entry["hand_row"]["parsed_json"])
+    assert parsed["players_at_table"] == 8
+    assert parsed["hero_position"] == "CO" and parsed["hero_hand"] == "AsKc"
+    assert parsed["player_stacks"] == [None] * 4 + [30, None, None, 10]
+    assert parsed["preflop_actions"] == "F-F-F-F-R2-F-F-C"
+    assert entry["hand_row"]["boards"] == "9s8c6h5c4d"
+    assert [[(a["position"], a["action"]) for a in s["actions"]]
+            for s in parsed["streets"]] == [[("BB", "X"), ("CO", "X")]] * 3
+    assert not parsed.get("_solver_assumptions")
+    rows = entry["dec_rows"]
+    assert [r["street"] for r in rows] == ["preflop", "flop", "turn", "river"]
+    assert all(r["excluded"] and r["solver_params"]["stacks"] == "-".join(stacks) for r in rows)
+    assert rows[0]["best_code"] == rows[0]["taken_code"] == "R2"
+    report = render_session_page({"hands": [entry], "totals": {"hands": 1, "decisions": 4}})[0]
+    assert "R2" in report and "100.0%" in report
+    old = {"ok": True, "dec_rows": [{"ev_loss_bb": 1.0}]}
+    assert live_flow.resend_entry_can_replace(old, entry)
+    assert not live_flow.resend_entry_can_replace(entry, {"ok": True, "dec_rows": rows[1:]})
+    assert not live_flow.resend_entry_can_replace(old, live_flow.process_resend_block(
+        _HAND_14.replace("r2", "open")))
+
+
+@pytest.mark.integration
+def test_hand_14_opponent_stack_alone_requests_hero_before_grading(monkeypatch):
+    monkeypatch.setattr(live_flow, "grade_hand_with_escalation",
+                        lambda _: pytest.fail("BB stack used as Hero depth"))
+    batch = live_flow.process_batch(_HAND_14.replace("has 30bb ", ""))
+    entry, = batch["hands"]
+    assert not entry["ok"] and not batch["queue"]
+    assert "Hero" in render_session_page(batch)[0]
+    assert "Hero" in live_flow.resend_failure_message(13, entry)
+
+
+def test_compact_hero_stack_precedes_later_opponent_amount():
+    parsed = parse_block(_HAND_14.replace("has 30bb", "30bb"))
+    assert parsed["effective_bb"] == 30
+    assert parsed["player_stacks"][4:] == [30, None, None, 10]
