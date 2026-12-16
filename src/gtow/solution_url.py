@@ -223,9 +223,14 @@ def _review_flags(decision: dict) -> list:
     return flags if isinstance(flags, list) else []
 
 
+def has_assumed_open(decision: dict) -> bool:
+    return any(flag.endswith(":open_size_assumed_2bb") for flag in _review_flags(decision))
+
+
 def is_approximate_review(decision: dict) -> bool:
-    return any(flag in ("sizing_snap", "depth_escalation_large_gap", "single_stack_approximation")
-               for flag in _review_flags(decision))
+    return has_assumed_open(decision) or any(
+        flag in ("sizing_snap", "depth_escalation_large_gap", "single_stack_approximation")
+        for flag in _review_flags(decision))
 
 
 def review_candidates(hand: dict, decisions: list[dict]) -> list[dict]:

@@ -146,3 +146,33 @@ def test_fresh_icm_keeps_native_root_and_excluded_chip_turn_separate():
     assert pre["stacks"] == [root["stacks"]] and pre["history_spot"] == ["0"]
     assert post["gametype"] == ["MTTGeneral"] and "stacks" not in post
     assert urls["postflop"]["street"] == "turn" and post["board"] == ["8c5s2c7s"]
+
+
+@pytest.mark.integration
+def test_session_50_h10_assumed_open_reviews_saved_river_without_scoring():
+    from src.live.report import render_session_page
+
+    result = _mk_result(1)
+    h = result["hands"][0]
+    hand = dict(hero_hand="AdJc", hero_position="CO", effective_bb=35,
+                preflop_actions="F-R2-F-F-C-F-F-F",
+                streets=[{"board": "Kd3h9s"}, {"card": "5s"}, {"card": "5d"}])
+    params = dict(gametype="MTTGeneral", depth=35.125, board="Kd3h9s5s5d",
+                  preflop_actions="F-R2.2-F-F-C-F-F-F",
+                  flop_actions="X-X", turn_actions="X-X", river_actions="X")
+    h["hand_row"].update(parsed_json=hand, hero_hand="AdJc", preflop_depth_bb=35)
+    row = dict(street="river", decision_idx=0, excluded=True, ev_loss_bb=0,
+               approx_flags=["preflop:UTG+1:open_size_assumed_2bb"], solver_params=params)
+    h.update(idx=10, review_url=None, dec_rows=[row], decisions=[
+        dict(street="river", idx=0, ev_loss=0, severity="❓", discarded=False,
+             taken="X", best="X", best_label="Check")])
+    buttons, = session_page_buttons(result, 50, 0)
+    assert "≈" in buttons[0]["text"] and "river_actions=X" in buttons[0]["url"]
+    assert not any(b.get("callback_data", "").startswith("lvadd:") for b in buttons)
+    assert "2bb" in render_session_page(result)[0]
+    # A costly deviation must still be visible, without entering the totals.
+    row["ev_loss_bb"] = 0.45
+    h["decisions"][0].update(ev_loss=0.45, taken="R3")
+    report = render_session_page(result)[0]
+    assert "❌ river" in report and "0.45bb" in report and "❌ 錯誤 1" not in report
+    assert row["excluded"]

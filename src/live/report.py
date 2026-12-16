@@ -8,6 +8,7 @@ import re
 from html import escape
 from urllib.parse import parse_qs, urlsplit
 
+from src.gtow.solution_url import has_assumed_open
 from src.ledger.action_bias import LOSSY_MIN_BB
 from src.live.shorthand import _fmt_bb
 from src.solver.strategy import normalize_hand_name
@@ -147,9 +148,10 @@ def _report_hand(hand: dict) -> dict:
         return hand
     decisions = []
     single = any("single_stack_approximation" in (r.get("approx_flags") or []) for r in rows.values())
+    assumed = any(has_assumed_open(r) for r in rows.values())
     for d in hand["decisions"]:
         row = rows.get((d.get("street"), d.get("idx")), {})
-        if single and row.get("ev_loss_bb") is not None and not d.get("ungraded_reason"):
+        if (single or assumed) and row.get("ev_loss_bb") is not None and not d.get("ungraded_reason"):
             loss = row["ev_loss_bb"]
             d = dict(d, ev_loss=loss, severity=severity(loss))
         if d.get("taken_freq") is None and row.get("taken_freq") is not None:
@@ -159,7 +161,7 @@ def _report_hand(hand: dict) -> dict:
             d = dict(d, ungraded_reason="off_tree_action" if off_tree else "no_ev",
                      severity="❌" if off_tree else "❓")
         decisions.append(d)
-    return dict(hand, decisions=decisions, _single_review=single)
+    return dict(hand, decisions=decisions, _single_review=single, _assumed_open=assumed)
 
 
 def _zero_frequency_low_loss(d: dict) -> bool:
@@ -266,6 +268,8 @@ def _report_lines(h: dict) -> list[str]:
         return lines
     for repair in h.get("repairs") or []:
         lines.append(f"　校正：{escape(_repair_explanation(repair))}")
+    if h.get("_assumed_open"):
+        lines.append("　≈ 開池按 2bb 近似，僅供復盤，不計入統計。")
     if note := parsed.get("_single_stack_note"):
         lines.append(f"　{escape(note)} 這手不計入統計。")
     if h.get("multiway_projection"):
@@ -333,7 +337,7 @@ def render_session_page(result: dict, page: int = 0,
     t = result["totals"]
     hands = [_report_hand(h) for h in result["hands"]]
     page, pages, visible = _page(hands, page, per_page)
-    scored = [h for h in hands if h.get("ok") and not h.get("_single_review")]
+    scored = [h for h in hands if h.get("ok") and not h.get("_single_review") and not h.get("_assumed_open")]
     # Deviations count per decision. Unscorable hands count once.
     decisions = [d for h in scored for d in h["decisions"] if not d.get("discarded")]
     n_major = sum(d.get("severity") == "❌" for d in decisions)
@@ -346,6 +350,8 @@ def render_session_page(result: dict, page: int = 0,
     buckets = [f"{label} {count}" for label, count in counts if count]
     if count := sum(bool(h.get("_single_review")) for h in hands):
         buckets.append(f"不等籌碼近似 {count} 手（不計分）")
+    if count := sum(bool(h.get("_assumed_open")) and not h.get("_single_review") for h in hands):
+        buckets.append(f"開池近似 {count} 手（不計分）")
     if scored or not buckets:
         buckets.append("✅ 其餘標準")
     L.append(" · ".join(buckets))
