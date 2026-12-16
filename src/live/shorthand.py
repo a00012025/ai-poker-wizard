@@ -211,6 +211,10 @@ def _allin_size_from_tokens(toks: list[str], start: int,
     return default_stack
 
 
+def _assumed_open_flag(actor: str) -> str:
+    return f"preflop:{actor}:open_size_assumed_2bb"
+
+
 def _action_code_from_tokens(toks: list[str], start: int, default_stack: str | None = None) -> str | None:
     for k in range(start, min(len(toks), start + 8)):
         # An explicitly named next actor ends this actor's phrase.  Without
@@ -241,6 +245,9 @@ def _action_code_from_tokens(toks: list[str], start: int, default_stack: str | N
                 if _clean_word(toks[m]) == "to" and m + 1 < len(toks):
                     size = _bb_number(toks[m + 1])
                     break
+                # Bare two-digit integers may be pocket pairs (e.g. "raise 99").
+                if m == k + 1 and re.fullmatch(r"\d|\d+\.\d+", _clean_word(toks[m])):
+                    return "R" + _clean_word(toks[m])
                 cand = _bb_number_with_unit(toks[m])
                 if cand is not None:
                     size = cand
@@ -248,7 +255,7 @@ def _action_code_from_tokens(toks: list[str], start: int, default_stack: str | N
             if size:
                 return "R" + size
             if t in {"raise", "open", "r"}:
-                return "R2"
+                return "R"  # Replay must distinguish a bare open from an explicit R2.
     return None
 
 
@@ -323,6 +330,8 @@ def _events_to_preflop_actions(events: list[tuple[str, str]], players: int = 8) 
     actions = ["F"] * players
     next_seat = 0
     for pos, code in events:
+        if code == "R":
+            code = "R2"
         if pos not in order:
             return None
         idx = order.index(pos)
@@ -426,6 +435,11 @@ def parse_simple_preflop_block(block: str) -> dict | None:
         "hero_hand": hero_hand,
         "preflop_actions": preflop,
     }
+    for actor, code in events:
+        if code == "R":
+            hand["_solver_assumptions"] = [_assumed_open_flag(actor)]
+        if code.startswith(("R", "AI")):
+            break
     hand.update(_extract_live_icm_metadata(block, hand))
     hand.update(extract_chip_ev_stacks(block, hand))
     return hand

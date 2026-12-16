@@ -2,7 +2,7 @@
 
 import re
 
-from .shorthand import _clean_word, _events_to_preflop_actions, _fmt_bb, _norm_pos
+from .shorthand import _assumed_open_flag, _clean_word, _events_to_preflop_actions, _fmt_bb, _norm_pos
 
 
 class LiveReplayError(ValueError):
@@ -178,7 +178,7 @@ def _replay_preflop(
         if (action in {"bet", "raise"} and aggression_count == 0
                 and token.get("size_bb") is None
                 and token.get("pot_fraction") is None):
-            assumptions.append(f"preflop:{actor}:open_size_assumed_2bb")
+            assumptions.append(_assumed_open_flag(actor))
         code, target = _token_action_code(
             token, effective_bb, preflop=True,
             first_aggression=aggression_count == 0)

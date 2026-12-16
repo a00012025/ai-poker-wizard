@@ -128,3 +128,21 @@ def test_tokenizer_cannot_turn_a_range_question_into_pocket_aces():
 ])
 def test_narrative_punctuation_does_not_split_hands(raw):
     assert split_batch(raw) == [raw]
+
+
+@pytest.mark.parametrize("opening,assumptions", [
+    ("r2", []),
+    ("raise 2", []),
+    ("open", ["preflop:UTG+1:open_size_assumed_2bb"]),
+])
+@pytest.mark.parametrize("streets", ["", "\nKd3h9s x x\n5s x x\n5d x x"])
+def test_live_h10_preserves_explicit_open_size(opening, assumptions, streets):
+    hand = parse_block(f"Eff 35bb +1 {opening} hero co call AdJc{streets}")
+    assert hand["preflop_actions"] == "F-R2-F-F-C-F-F-F"
+    assert hand.get("_solver_assumptions", []) == assumptions
+
+
+def test_spaced_decimal_open_is_not_rounded_to_default():
+    hand = parse_block("Eff 35bb +1 open 2.5 hero co call AdJc\nKd3h9s x x")
+    assert hand["preflop_actions"] == "F-R2.5-F-F-C-F-F-F"
+    assert not hand.get("_solver_assumptions")

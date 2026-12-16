@@ -241,18 +241,18 @@ def replay_live_action_tokens(block: str, tokenized: dict, *,
             continue
         raw_code = raw_events[raw_index][1]
         if (token.get("action") in {"bet", "raise"}
-                and re.fullmatch(r"R\d+(?:\.\d+)?", raw_code)):
+                and raw_code.startswith("R")):
             source = token.get("source") or ""
             has_literal_size = bool(re.search(
                 r"(?:\br\d+(?:\.\d+)?(?:bb)?\b|\d+(?:\.\d+)?\s*bb\b|"
                 r"(?:to|到)\s*\d+(?:\.\d+)?)", source, re.I))
-            if raw_code == "R2" and not has_literal_size:
+            if raw_code == "R" and not has_literal_size:
                 actor = raw_events[raw_index][0]
                 has_literal_size = _actor_has_raise(header, actor, r"2(?:\.0+)?")
-            # The raw shorthand scanner uses R2 as its default for a bare
-            # open. Do not turn that fallback into an allegedly explicit size.
-            if raw_code != "R2" or has_literal_size:
+            if raw_code != "R":
                 token["size_bb"] = float(raw_code[1:])
+            elif has_literal_size:
+                token["size_bb"] = 2.0
             elif not any(previous.startswith(("R", "AI"))
                          for _actor, previous in raw_events[:raw_index]):
                 token["size_bb"] = None
