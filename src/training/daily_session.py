@@ -38,14 +38,19 @@ def _prepare(client, uid, node, visit, inventory):
 
 async def today(pool, uid, client, change=None):
     days = await store.load_days(pool, uid)
+    if days and not days[-1]["completed_at"]:
+        current = days[-1]
+        if not await sync(pool, uid, current, client):
+            return days, "同步失敗，顯示上次進度。請確認 GTOW 登入後重試。"
+        if all(slot["hands"] >= plan.TARGET for slot in current["slots"]):
+            # Read persisted completion and final scores before selecting a retest.
+            days = await store.load_days(pool, uid)
     number = plan.current_number(days, datetime.now(plan.TPE))
     if not days or number > days[-1]["number"]:
         await store.create_day(pool, uid, number, list(plan.pair_for(number, days)))
         days = await store.load_days(pool, uid)
     if days[-1]["completed_at"]:
         return days, ""
-    if not await sync(pool, uid, days[-1], client):
-        return days, "同步失敗，顯示上次進度。請確認 GTOW 登入後重試。"
     notice = ""
     if change:
         day, slot, old, new = change

@@ -7,7 +7,7 @@ from src.training.daily_plan import TARGET, TPE
 async def load_days(pool, user_id) -> list[dict]:
     rows = await pool.fetch(
         """
-        SELECT number, node, drill_id, started_at, hands, score, finished_at, carried_hands,
+        SELECT number, assigned_on, node, drill_id, started_at, hands, score, finished_at, carried_hands,
                CASE WHEN number = latest THEN url END AS url,
                CASE WHEN number = latest THEN scope END AS scope
         FROM daily_training
@@ -18,11 +18,13 @@ async def load_days(pool, user_id) -> list[dict]:
     days = []
     for number, group in groupby(rows, key=lambda row: row["number"]):
         slots = [dict(row) for row in group]
+        assigned_on = max(slot.pop("assigned_on") for slot in slots)
         finished = [slot.pop("finished_at") for slot in slots]
         for slot in slots:
             del slot["number"]
         days.append({
             "number": number,
+            "assigned_on": assigned_on,
             "completed_at": max(finished) if all(finished) else None,
             "slots": slots,
         })
@@ -30,7 +32,7 @@ async def load_days(pool, user_id) -> list[dict]:
 
 
 async def create_day(pool, user_id, number, nodes: list[str]) -> None:
-    """Atomically assign both slots only after a Taipei date change since completion."""
+    """Require a completed pair assigned before today in Taipei."""
     first, second = nodes
     await pool.execute(
         """
@@ -39,7 +41,7 @@ async def create_day(pool, user_id, number, nodes: list[str]) -> None:
         FROM (VALUES (0, $3::text), (1, $4::text)) AS pair(slot, node)
         WHERE $2::integer = 1 OR (
             SELECT count(finished_at) = 2
-               AND max(finished_at) < date_trunc('day', now(), $5)
+               AND max(assigned_on) < (now() AT TIME ZONE $5::text)::date
             FROM daily_training WHERE user_id = $1 AND number = $2 - 1
         )
         ON CONFLICT DO NOTHING
