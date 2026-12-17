@@ -5,7 +5,7 @@ import pytest
 
 from src.training.daily_store import bind_slot, create_day, load_days, record_slot, replace_slot
 
-MIGRATION = Path(__file__).resolve().parents[2] / "supabase/migrations/20261213154851_daily_training.sql"
+MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase/migrations"
 
 
 @pytest.mark.integration
@@ -21,8 +21,8 @@ def test_day_freezes_each_slot_and_unlocks_next_day_only_after_both(postgres):
     async def scenario(conn):
         await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY)")
         await conn.execute("INSERT INTO users VALUES (1), (2)")
-        await conn.execute(MIGRATION.read_text())
-        await conn.execute(MIGRATION.with_name("20261214052927_daily_training_carry.sql").read_text())
+        for path in sorted(MIGRATIONS.glob("*_daily_training*.sql")):
+            await conn.execute(path.read_text())
         await create_day(conn, 1, 1, ["rfi", "ip_blinds"])
         await create_day(conn, 1, 1, ["bb", "turn_xx"])
         assert await load_days(conn, 2) == []
@@ -53,7 +53,7 @@ def test_day_freezes_each_slot_and_unlocks_next_day_only_after_both(postgres):
         assert day["completed_at"].tzinfo
         assert day["slots"][1]["hands"] == 55
 
-        await conn.execute("UPDATE daily_training SET finished_at = now() - interval '1 day'")
+        await conn.execute("UPDATE daily_training SET assigned_on = assigned_on - 1")
         await create_day(conn, 1, 3, ["bb", "turn_xx"])
         await create_day(conn, 1, 2, ["bb", "turn_xx"])
         history = await load_days(conn, 1)
