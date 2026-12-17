@@ -28,8 +28,11 @@ def test_twelfth_day_retests_lowest_weighted_score_per_street_this_cycle():
 def test_rest_days_and_taipei_midnight():
     finish = datetime(2026, 1, 2, 15, 59, tzinfo=timezone.utc)
     history = [day(10, ("rfi", "ip_blinds"), completed_at=finish)]
+    history[0]["assigned_on"] = finish.astimezone(plan.TPE).date()
     assert plan.current_number(history, finish) == 10
     assert plan.current_number(history, finish + timedelta(minutes=1)) == 11
+    history[0]["completed_at"] = finish + timedelta(minutes=1)
+    assert plan.current_number(history, history[0]["completed_at"]) == 11
     history[0]["completed_at"] = None
     assert plan.current_number(history, finish + timedelta(days=4)) == 10
 
@@ -246,3 +249,44 @@ async def init_schema(conn):
     await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY); INSERT INTO users VALUES (7)")
     for path in sorted(Path("supabase/migrations").glob("*_daily_training*.sql")):
         await conn.execute(path.read_text())
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("background_sync", [False, True])
+def test_today_advances_once_when_finishing_yesterdays_pair(postgres, background_sync):
+    from src.training import daily_session, daily_store
+
+    class Provider:
+        def attempts_by_drill(self, starts):
+            return {key: SimpleNamespace(total_hands=50, gto_score=.9) for key in starts}
+
+        def list_drills(self):
+            return []
+
+        def ensure_drill(self, url, *args, **kwargs):
+            return SimpleNamespace(drill_id=url)
+
+    async def exercise(conn):
+        tx = conn.transaction()
+        await tx.start()
+        try:
+            await init_schema(conn)
+            client = Provider()
+            days, _ = await daily_session.today(conn, 7, client)
+            await conn.execute("UPDATE daily_training SET assigned_on = assigned_on - 1")
+            if background_sync:
+                await daily_session.sync(conn, 7, days[-1], client)
+            days, notice = await daily_session.today(conn, 7, client)
+            assert not notice
+            previous, current = days
+            assert previous["completed_at"]
+            assert current["number"] == 2
+            assert tuple(s["node"] for s in current["slots"]) == plan.pair_for(2, days)
+            assert all(s["url"] and s["hands"] == 0 for s in current["slots"])
+            for _ in range(2):
+                days, _ = await daily_session.today(conn, 7, client)
+                assert len(days) == 2 and days[-1]["completed_at"]
+        finally:
+            await tx.rollback()
+
+    postgres(exercise)

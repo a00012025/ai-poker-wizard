@@ -31,8 +31,7 @@ def current_number(days, now: datetime) -> int:
     if not days:
         return 1
     last = days[-1]
-    finished = last["completed_at"]
-    if finished and finished.astimezone(TPE).date() < now.astimezone(TPE).date():
+    if last["completed_at"] and last["assigned_on"] < now.astimezone(TPE).date():
         return last["number"] + 1
     return last["number"]
 
