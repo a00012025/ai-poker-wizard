@@ -99,18 +99,22 @@ def _annotate_real_pot_fractions(hand: dict) -> None:
 
 
 def _multiway_hero_fold_aggressor(streets: list[dict], hero: str) -> str | None:
-    """A hero fold identifies a villain only after a visible same-street bet."""
+    """Only one opponent may have committed chips on the fold street."""
     for street in streets:
-        aggressor: str | None = None
+        aggressor = None
         for action in street.get("actions") or []:
-            position = action.get("position")
-            code = action.get("action")
-            if code == "AI" or str(code or "").startswith("R"):
-                aggressor = position
-            if position == hero and code == "F":
-                if aggressor and aggressor != hero:
+            position = action["position"]
+            code = action["action"]
+            if position == hero:
+                if code == "F":
                     return aggressor
+            elif code == "C":
+                # A caller cannot be removed from the decision facing Hero.
                 break
+            elif code == "AI" or code.startswith("R"):
+                if aggressor and aggressor != position:
+                    break
+                aggressor = position
     return None
 
 
@@ -267,25 +271,21 @@ def grade_hand(hand: dict) -> dict[tuple[str, int], dict]:
         return check_hand(candidate, emit_ungraded=True)
 
     projected, projection_meta, projection_failure = project_multiway_postflop(h)
-    if projected is not None:
-        # A heads-up projection changes the actual preflop action line.
-        devs = [d for d in _check(dict(h, streets=[])) if d.get("street") == "preflop"]
-        devs.extend(d for d in _check(projected) if d.get("street") != "preflop")
-        hand["_multiway_projection"] = projection_meta
-        hand["_multiway_projected_hand"] = projected
-        hand.pop("_multiway_unresolved", None)
+    hand.pop("_multiway_projection", None)
+    hand.pop("_multiway_projected_hand", None)
+    hand.pop("_multiway_unresolved", None)
+    if projected is not None or projection_failure:
+        # Always grade the original multiway preflop line independently.
+        devs = _check(dict(h, streets=[]))
+        if projection_failure:
+            hand["_multiway_unresolved"] = True
+        else:
+            devs.extend(d for d in _check(projected) if d.get("street") != "preflop")
+            hand["_multiway_projection"] = projection_meta
+            hand["_multiway_projected_hand"] = projected
     else:
         _annotate_real_pot_fractions(h)
         devs = _check(h)
-        if projection_failure:
-            hand["_multiway_unresolved"] = True
-            hand.pop("_multiway_projection", None)
-            devs = [
-                d if d.get("street") == "preflop" else
-                {"street": d.get("street", "flop"), "ungraded": True,
-                 "reason": "multiway_unresolved"}
-                for d in devs
-            ]
     out: dict[tuple[str, int], dict] = {}
     counters: dict[str, int] = {}
     for d in devs:

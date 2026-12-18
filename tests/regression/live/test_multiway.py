@@ -182,3 +182,41 @@ def test_live_multiway_grading_keeps_exact_preflop_and_uses_hu_postflop(monkeypa
     assert calls[0]["streets"] == []
     assert calls[1]["preflop_actions"] == "F-R2-F-F-F-F-F-C"
     assert hand["_multiway_projection"]["label"] == "UTG+1 vs BB"
+
+
+@pytest.mark.integration
+def test_live_session_52_bb_fold_after_bet_and_call_is_ungraded(monkeypatch):
+    block = "Eff 24bb lj r2 hj call hero bb call Ac8s\n\nAh4s2c x b3 call fold"
+
+    def check_hand(candidate, **kwargs):
+        assert not candidate["streets"]
+        assert candidate["preflop_actions"] == "F-F-R2-C-F-F-F-C"
+        return [dict(street="preflop", hero_action="C", gto_action="C", ev_loss=0)]
+
+    monkeypatch.setattr(hh_deviation_check, "check_hand", check_hand)
+    monkeypatch.setattr("src.gtow.solution_url.build_last_hero_hand_url", lambda *_: None)
+    batch = flow.process_batch(block)
+    entry, = batch["hands"]
+    assert entry["ok"], entry["error"]
+    parsed = json.loads(entry["hand_row"]["parsed_json"])
+    assert parsed["players_at_table"] == 8 and parsed["effective_bb"] == 24
+    assert (parsed["hero_position"], parsed["hero_hand"]) == ("BB", "Ac8s")
+    assert parsed["preflop_actions"] == "F-F-R2-C-F-F-F-C"
+    assert parsed["streets"] == [dict(_street(
+        "Ah4s2c", ("BB", "X"), ("LJ", "R3"), ("HJ", "C"), ("BB", "F"),
+    ), street="flop")]
+    assert "multiway_projection" not in entry
+    pre, check, fold = entry["dec_rows"]
+    assert pre["ev_loss_bb"] == 0 and not pre["excluded"]
+    for row in (check, fold):
+        assert row["excluded"] and row["ev_loss_bb"] is None and row["best_code"] is None
+    assert batch["totals"]["mistakes"] == 0 and not batch["queue"]
+    assert "多人池翻後無法可靠簡化" in render_session_page(batch)[0]
+
+
+def test_live_fold_facing_bet_and_raise_has_no_single_opponent():
+    hand = parsed_hand(
+        24, "BB", "Ac8s", "F-F-R2-C-F-F-F-C",
+        _street("Ah4s2c", ("BB", "X"), ("LJ", "R3"), ("HJ", "R9"), ("BB", "F")),
+    )
+    assert project_multiway_postflop(hand) == (None, None, "multiway_unresolved")
