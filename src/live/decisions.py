@@ -122,11 +122,13 @@ def build_hand_rows(hand: dict, hand_id: str, played_at: datetime,
             forced_unsolved_reason = "multiway_structure_recast"
             dev = None
             excluded = True
+        if spot["street"] != "preflop" and hand.get("_multiway_unresolved"):
+            flags.append("multiway_unresolved")
+            forced_unsolved_reason = "multiway_unresolved"
+            dev = None
         solver_params = (dev or {}).get("solver_params")
         solver_action = ((dev or {}).get("normalized_action")
                          or (dev or {}).get("hero_action"))
-        if spot["street"] != "preflop" and hand.get("_multiway_unresolved"):
-            flags.append("multiway_unresolved")
         if parse_flags:
             flags.append("parse_uncertain")
             taken = spot.get("hero_action_raw")
