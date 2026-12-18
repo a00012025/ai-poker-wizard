@@ -124,3 +124,37 @@ def test_live_final_tables_are_not_percent_matched(stage):
     hand = parse_simple_preflop_block(raw)
     assert hand['phase'] == stage
     assert 'players_remaining_percent' not in hand
+
+
+@pytest.mark.integration
+def test_compact_icm_header_belongs_to_next_live_hand(monkeypatch):
+    monkeypatch.setattr("src.live.parser.OpenAI", lambda **_: pytest.fail("unexpected API call"))
+    h9, h10 = split_batch("""Eff 8bb sb call hero bb x Jc9h
+
+7s5s2s x x
+
+Kh b1 fold
+
+Icm5% avg 35bb btn has 50bb hero bb has 27bb
+
+Btn r2.5 hero bb call 9h8s
+
+Ac8c6s x b4.5 fold""")
+    assert h9.endswith("Kh b1 fold")
+    first = parse_block(h9)
+    assert not first.get("tournament_type")
+    assert (first["hero_position"], first["hero_hand"], first["effective_bb"]) == ("BB", "Jc9h", 8)
+    assert first["preflop_actions"] == "F-F-F-F-F-F-C-X"
+    assert first["streets"] == [
+        dict(_street("7s5s2s", ("SB", "X"), ("BB", "X")), street="flop"),
+        dict(_street("Kh", ("SB", "R1"), ("BB", "F")), street="turn"),
+    ]
+    second = parse_block(h10)
+    assert second["tournament_type"] == "icm" and second["phase"] == "5%"
+    assert (second["players_remaining_percent"], second["average_stack_bb"]) == (5, 35)
+    assert (second["hero_position"], second["hero_hand"], second["effective_bb"]) == ("BB", "9h8s", 27)
+    assert second["player_stacks"] == [None, None, None, None, None, 50, None, 27]
+    assert second["preflop_actions"] == "F-F-F-F-F-R2.5-F-C"
+    assert second["streets"] == [
+        dict(_street("Ac8c6s", ("BB", "X"), ("BTN", "R4.5"), ("BB", "F")), street="flop"),
+    ]
