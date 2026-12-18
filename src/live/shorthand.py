@@ -26,6 +26,7 @@ _STAGE_HEADER_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
+_COMPACT_ICM_RE = re.compile(r"^\s*icm\d+(?:\.\d+)?\s*%", re.IGNORECASE)
 _PCT_STAGE_RE = re.compile(r"^\s*\d+(?:\.\d+)?\s*%\s+(?:avg|average)\b", re.IGNORECASE)
 _FINAL_COUNT_RE = re.compile(
     r"\bfinal\s+([2-9])\b|\b(?:ft|final\s+table)\s+([2-9])\s+"
@@ -52,7 +53,7 @@ def _is_narrative_hand(line: str) -> bool:
 def _header_kind(line: str) -> str | None:
     """A new stack/stage always starts a hand. A seat can continue its header."""
     tok = line.split(None, 1)[0].strip(",.;:").lower()
-    if tok == "icm" or _PCT_STAGE_RE.match(line):
+    if tok == "icm" or _COMPACT_ICM_RE.match(line) or _PCT_STAGE_RE.match(line):
         return "icm"
     if _STAGE_HEADER_RE.match(line):
         return "stage"
