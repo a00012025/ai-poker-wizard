@@ -30,7 +30,7 @@
 
 ## 同步失敗
 
-在已登入的 GTOW 分頁開啟 popup，按「立即同步目前 GTOW token」，確認最後同步時間。裝置已撤銷時請重新配對。正式環境的 Telegram Bot 收到 `/settoken` 只會提示配對，請勿使用舊版備援按鈕複製或傳送憑證。
+在已登入的 GTOW 分頁開啟 popup，按「立即同步目前 GTOW token」，確認最後同步時間。裝置已撤銷時請重新配對。
 
 ## 匯入 Ledger（僅管理員）
 
@@ -48,8 +48,7 @@ token 注入 B 電腦，因此不會替另一台瀏覽器自動登入。
 - Extension 只在 `app.gtowizard.com` 觀察頁面自己送出的 GTOW API authorization、
   `GWCLIENTID`，以及 `localStorage.user_refresh`。
 - Extension 不會顯示、記錄，或將原始 GTOW token 寫入 Chrome storage；session bundle
-  只保留在記憶體並透過已配對的 HTTPS device-auth 通道同步。只有使用者
-  主動點擊手動備援按鈕時，才會把 `/settoken` 指令寫入系統剪貼簿。
+  只保留在記憶體並透過已配對的 HTTPS device-auth 通道同步。
 - Chrome storage 保存可撤銷的裝置憑證、帳號與裝置標籤、同步狀態、權杖指紋
   與同步時間。
 - 同步全程使用 HTTPS，初次連結必須使用 Telegram 產生的一次性配對碼。

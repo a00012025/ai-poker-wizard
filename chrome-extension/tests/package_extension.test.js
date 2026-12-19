@@ -21,6 +21,12 @@ test("extension package includes content scripts and the complete side panel", (
   assert.ok(packagedFiles.includes("page_session.js"));
   const read = file => execFileSync("unzip", ["-p", archive, file], { encoding: "utf8" });
   const manifest = JSON.parse(read("manifest.json"));
+  const popup = read(manifest.action.default_popup);
+  assert.doesNotMatch(popup, /settoken/i);
+  assert.match(popup, /id="sync-button"/);
+  for (const permission of ["clipboardWrite", "scripting"]) {
+    assert.ok(!manifest.permissions.includes(permission), permission);
+  }
   const panel = read(manifest.side_panel.default_path);
   for (const [, file] of panel.matchAll(/(?:href|src)="([^"]+)"/g)) {
     assert.ok(packagedFiles.includes(file), file);
