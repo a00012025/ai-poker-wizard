@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createClient} from '@supabase/supabase-js';
-import {handHandlers, handChecks} from './hands.ts';
+import {handHandlers} from './hands.ts';
 import {InputError} from './execute.ts';
 
 test('private hand worker receives only the claimed user and unexpired credentials',async t=>{
@@ -13,12 +13,11 @@ test('private hand worker receives only the claimed user and unexpired credentia
   }}};
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
     const req=new Request(url,opts);
-    assert.equal(new URL(req.url).searchParams.get('user_id'),'eq.17');
+    if(new URL(req.url).searchParams.get('user_id')==='eq.18') return Response.json([]);
     return Response.json([{user_id:17,gto_access_token:'test',gto_access_token_exp:'2099-01-01T00:00Z'}]);
   });
-  const checks=handChecks(env);
-  assert.equal(await checks['study/analyze'](db,18),false);
-  assert.equal(await checks['study/analyze'](db,17),true);
+  await assert.rejects(handHandlers['study/analyze'](db,18,{text:'other'},env),InputError);
+  assert.equal(calls.length,0);
   const run=()=>handHandlers['drills/preview'](db,17,{hand:'ABC',owner:18},env);
   assert.deepEqual(await run(),{options:[]});
   assert.equal(calls[0].uid,17);

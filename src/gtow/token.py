@@ -4,7 +4,10 @@ import json
 import logging
 import time
 
-import requests
+try:
+    import requests
+except ImportError:  # Browser-synchronized Workers never use the local exchange.
+    requests = None
 
 log = logging.getLogger(__name__)
 

@@ -1,4 +1,6 @@
 from __future__ import annotations
+from .commands import sync_prompt
+from .markup import BadRequest
 
 import asyncio
 import json
@@ -10,9 +12,6 @@ from contextlib import suppress
 from functools import partial
 from pathlib import Path
 
-import telegram
-from telegram import Update
-from telegram.ext import ContextTypes
 
 from src.hands.description import describe_hand
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
@@ -56,7 +55,7 @@ def _estimate_live_batch_minutes(hand_count: int) -> tuple[int, int]:
     return low, high
 
 
-async def live_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def live_command(bot, update, context):
     """/live — owner-only: import a live-hand shorthand batch into the ledger."""
     if not bot._is_owner(update):
         return
@@ -84,7 +83,7 @@ async def online_sessions_command(bot, update, context):
     await list_sessions(bot, update, live=False)
 
 
-async def _process_live_batch(bot, update: Update, text: str):
+async def _process_live_batch(bot, update, text: str):
     """Run scripts/live_flow.py on the batch, reply with the deviation
     report + [Hand N 詳細] callbacks + 🎯 drill URL buttons."""
     from src.live.shorthand import split_batch
@@ -102,10 +101,16 @@ async def _process_live_batch(bot, update: Update, text: str):
     )
     refresh_token = await bot._get_user_refresh_token(update.effective_user.id)
     if not refresh_token:
-        await msg.edit_text("請先使用 /settoken 綁定你的 GTO Wizard 帳號。")
+        await msg.edit_text(sync_prompt(bot))
         return
     try:
-        result = await _grade_live_batch(update.effective_user.id, text, msg)
+        if getattr(bot, "request_scoped", False):
+            from src.live.flow import process_batch
+            from src.live.parser import worker_responses
+            result = process_batch(text, progress=lambda _: None, _allow_parallel=False,
+                                   create_response=worker_responses(bot.session_manager._openai_coach_client))
+        else:
+            result = await _grade_live_batch(update.effective_user.id, text, msg)
         if not result:
             return
         from src.live.flow import hand_id_for, save_session
@@ -185,10 +190,14 @@ async def _apply_live_resend(
 
     refresh_token = await bot._get_user_refresh_token(update.effective_user.id)
     if not refresh_token:
-        await msg.edit_text("請先使用 /settoken 綁定你的 GTO Wizard 帳號。")
+        await msg.edit_text(sync_prompt(bot))
         return
 
     # Finish solver I/O before acquiring the write transaction.
+    if getattr(bot, "request_scoped", False):
+        from src.live.parser import worker_responses
+        process_resend_block = partial(
+            process_resend_block, create_response=worker_responses(bot.session_manager._openai_coach_client))
     new_entry = await run_with_user_token(
         update.effective_user.id, refresh_token, process_resend_block,
         block, session_hint["result"].get("date"),
@@ -235,12 +244,12 @@ async def _send_or_edit_session_page(bot, query, session: dict, page: int):
     await set_session_page(bot.db.pool, session["id"], page)
     try:
         await query.edit_message_text(html, **options)
-    except telegram.error.BadRequest as exc:
+    except BadRequest as exc:
         if "Message is not modified" not in str(exc):
             raise
 
 
-async def review_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def review_command(bot, update, context):
     """/review [session_id] — owner-only: 這場（預設最近一個 online session）
     的復盤摘要（EV 加權、單場不作趨勢判斷）。只讀不動本週焦點 spot。"""
     if not bot._is_owner(update):
@@ -311,7 +320,7 @@ def _review_reason(hand: dict) -> str:
 
 
 async def handle_live_button(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE
+    bot, update, context
 ):
     """Owner-only callbacks from live, online review and practice queue cards."""
     query = update.callback_query
@@ -445,7 +454,7 @@ async def _analyze_stored_hand(
 ) -> str:
     """Reuse the recorded actions and never parse the original text again."""
     if not refresh_token:
-        return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
+        return sync_prompt(bot)
 
     instruction = {
         "live": (

@@ -7,7 +7,6 @@ from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
 
 from src.post_session.live_gtow import LiveGTOW
 from src.post_session.worker_nodes import TOOLS
-from src.solver.tree_policy import CHIPEV_TREES
 from src.post_session_mcp import _coaching_guide, build_server
 
 
@@ -41,7 +40,6 @@ async def _metadata():
         "protocolVersions": sorted(SUPPORTED_PROTOCOL_VERSIONS, reverse=True),
         "tools": serialize(await server.list_tools()),
         "nodeTools": sorted(TOOLS),
-        "chipEvTrees": sorted(CHIPEV_TREES),
         "resources": serialize(resources),
         "contents": contents,
         "guide": _coaching_guide(),

@@ -1,5 +1,6 @@
 """Resolve and bind a queued drill, then load its GTOW practice results."""
 from __future__ import annotations
+from src.gtow.api import provider_call
 
 import asyncio
 import json
@@ -104,8 +105,8 @@ async def _split_queue_drill_detail(bot, conn, item, client, urls, *, page=0):
         await conn.fetchval(
             "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", fingerprint)
         try:
-            binding = await asyncio.to_thread(client.ensure_drill, url, name)
-            lifetime = await asyncio.to_thread(client.drill_totals, binding.drill_id)
+            binding = await provider_call(client.ensure_drill, url, name)
+            lifetime = await provider_call(client.drill_totals, binding.drill_id)
             lines.append(f"\n<b>{escape(depth_label)}</b>\n"
                          + _gtow_drill_lifetime_html(binding, lifetime))
             buttons.append([{"text": f"🎯 練習 {depth_label}", "url": url}])
@@ -151,7 +152,7 @@ async def _bind_drill(conn, item, client, url):
     from src.ledger.spot_naming import compact_spot_name
 
     drill_name = compact_spot_name(item)
-    binding = await asyncio.to_thread(
+    binding = await provider_call(
         client.ensure_drill,
         item["drill_url"],
         drill_name,
@@ -210,8 +211,8 @@ async def _load_drill_card(bot, client, queue_id, user_id, refresh_token, page, 
         item, binding = await _bind_drill(conn, item, client, urls[0])
 
     lifetime, attempt = await asyncio.gather(
-        asyncio.to_thread(client.drill_totals, binding.drill_id),
-        asyncio.to_thread(
+        provider_call(client.drill_totals, binding.drill_id),
+        provider_call(
             client.attempt_stats,
             binding.drill_id,
             item["gtow_training_started_at"],

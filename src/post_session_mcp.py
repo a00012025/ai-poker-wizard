@@ -4,10 +4,8 @@ from __future__ import annotations
 import os
 import re
 import logging
-import base64
-import json
 from functools import partial, wraps
-from typing import Annotated, Any, Callable, Literal
+from typing import Annotated, Any, Callable
 from urllib.parse import urlsplit
 
 import anyio
@@ -20,11 +18,10 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
-from src.post_session.aggregate_report import FlopFilters, Group
-from src.post_session.live_gtow import LiveGTOW, ReportSpot, SpotQuery
+from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.worker_nodes import NodeTools, TOOLS
-from src.post_session.study_tools import STUDY_WORKFLOWS, register_study_tools
+from src.post_session.study_tools import STUDY_WORKFLOWS
 from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
 
 SCOPE = "review:read"
@@ -299,7 +296,6 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                 idempotentHint=True, openWorldHint=False)
     hand_service = hand_service or HandAnalysisService()
-    register_study_tools(server, source, owner, read_only)
 
     def threaded(tool):
         @wraps(tool)
@@ -307,8 +303,10 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
             return await anyio.to_thread.run_sync(partial(tool, **args))
         return invoke
 
-    nodes = NodeTools(source, owner, _log_tool_result)
+    nodes = NodeTools(source, owner, _log_tool_result, hand_service)
     for name in TOOLS:
+        if name == "query_range_chart":
+            continue
         server.tool(annotations=read_only, structured_output=True)(threaded(getattr(nodes, name)))
 
     @server.resource(RANGE_UI_URI, name="Poker solver range",
@@ -325,111 +323,14 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
         logger.warning("mcp_tool_result tool=get_coaching_guide status=%s", result["status"])
         return result
 
-    @server.tool(annotations=read_only, structured_output=True)
-    async def query_aggregate_report(
-        spot: ReportSpot,
-        hand: Annotated[str, Field(pattern=r"^(?:[2-9TJQKA][cdhs]){2}$")] | None = None,
-        group: Group | None = None,
-        filters: FlopFilters | None = None,
-        group_values: Annotated[list[str], Field(min_length=1, max_length=13)] | None = None,
-        cards: Annotated[list[str], Field(min_length=1, max_length=50)] | None = None,
-        sort_action: Annotated[str, Field(min_length=1, max_length=32)] | None = None,
-        descending: bool = True,
-        offset: Annotated[int, Field(ge=0)] = 0,
-        limit: Annotated[int, Field(ge=1, le=50)] = 50,
-    ) -> dict[str, Any]:
-        """Compare range strategies across flops or turns after a normalized preflop line. For flops omit spot.board, set flop_actions to the prefix (e.g. X), optional cards=["Jd7h4d","AsKsQs"] match suit-equivalent representatives. For turns set spot.board="Jd7h4d", flop_actions="X-R1.8-C", optional turn_actions prefix and cards=["2c","Ah"]. Omit cards for all.
-        Flop group: HIGH_CARD, MID_CARD, LOW_CARD, SUITS, PAIRING or CONNECTEDNESS. Optional filters (e.g. {"flop_paired":["paired"],"flop_high_card":["A","K"]}) apply before grouping. Omit fields for Any. flop_subset selects a native 25/49/85/184 board set.
-        For turns only, pass hand="KsQh" for the acting player's exact combo across legal turns (up to 47), e.g. turn_actions="X" after a check. Omit hand for range frequencies (up to 49). Verify position.
-        Turn group: SUITS (clubs/diamonds/hearts/spades), PAIRING or CARD_RANKS. With group use group_values instead of cards to display named groups.
-        action_totals and player_totals cover all boards. Use filtered_* for the filtered subset. Display selections never change totals. Frequencies and eq are fractions. Sort by sort_action (e.g. X) before paging via next_offset. Missing sizes are last. Never infer individual hand EV loss."""
-        result = await anyio.to_thread.run_sync(
-            partial(source.aggregate_report, owner(), spot, hand=hand, cards=cards, group=group,
-                    filters=filters, group_values=group_values, sort_action=sort_action,
-                    descending=descending, offset=offset, limit=limit),
-        )
-        _log_tool_result("query_aggregate_report", spot, result)
-        return result
-
     @server.tool(annotations=read_only,
                  meta={"ui": {"resourceUri": RANGE_UI_URI},
                        "openai/outputTemplate": RANGE_UI_URI})
     async def query_range_chart(spot: SpotQuery) -> list[TextContent | ImageContent]:
         """Render a compact 13x13 solver range grid for any preflop, flop, turn, or river node. The attached MCP Apps view displays the grid; summarize only key frequencies in text and do not redraw it as one bar per hand. For BTN 20bb first-in set spot.first_in_position=BTN and effective_bb=20. Postflop cells aggregate suits, so query an exact combo for suit-specific strategy."""
-        result = await anyio.to_thread.run_sync(source.range_chart, owner(), spot)
-        _log_tool_result("query_range_chart", spot, result)
-        metadata = {key: value for key, value in result.items() if key != "png"}
-        content: list[TextContent | ImageContent] = [
-            TextContent(type="text", text=json.dumps(metadata, ensure_ascii=False)),
-        ]
-        if result["status"] == "ok":
-            content.append(ImageContent(type="image", mimeType="image/png",
-                                        data=base64.b64encode(result["png"]).decode("ascii")))
-        return content
-
-    @server.tool(annotations=read_only, structured_output=True)
-    async def parse_hand_text(
-        text: Annotated[str, Field(max_length=12000, description=(
-            "One free-form or shorthand poker hand, or a pending preflop range question. "
-            "Hero cards may be omitted for a whole-range question. Returns a legal action line, "
-            "pending actor, validation issues, parse trace, and assumptions without querying a solver."))],
-    ) -> dict[str, Any]:
-        """Parse and validate a natural-language hand or preflop range spot before solver lookup. A pending_decision means the hero has not acted yet; replay advertised solver branches up to that actor and omit hand for a whole-range query. Check actor order and any assumed 2bb open size before interpreting strategy."""
-        result = await anyio.to_thread.run_sync(hand_service.parse_text, owner(), text)
-        logger.warning("mcp_tool_result tool=parse_hand_text status=%s assumptions=%s",
-                       result.get("status"), len(result.get("assumptions") or []))
-        return result
-
-    @server.tool(annotations=read_only, structured_output=True)
-    async def analyze_text_hand(
-        text: Annotated[str, Field(max_length=12000, description=(
-            "One completed free-form or shorthand poker hand accepted by the Telegram text flow. "
-            "Returns parsed hand, per-decision grading, parse confidence, ICM and multiway approximation notes. "
-            "Use for a user's hand narrative; never for in-progress play."))],
-        solution_size: Annotated[Literal["multi", "single"] | None, Field(
-            description="Omit for automatic single sizing on unequal tournament chip-EV stacks. Set only on explicit request.",
-        )] = None,
-    ) -> dict[str, Any]:
-        """Parse one completed hand and grade each hero decision. Returns parsed_hand, grading_status, solver_coverage with normalized solver_spot, original and snapped sizes, depth retry outcome, and stack_context. For natural language, inspect parsed_hand action order and any open-size assumption before strategy claims. status=ok means parse success only; query_hand_decision for detailed range data."""
-        result = await anyio.to_thread.run_sync(hand_service.analyze_text, owner(), text, solution_size)
-        logger.warning("mcp_tool_result tool=analyze_text_hand status=%s grading_status=%s "
-                       "coverage=%s solver_context=%s", result.get("status"),
-                       result.get("grading_status"),
-                       ",".join(f"{node.get('street')}:{node.get('status')}"
-                                for node in result.get("solver_coverage") or []),
-                       result.get("solver_context"))
-        return result
-
-    @server.tool(annotations=read_only, structured_output=True)
-    async def analyze_structured_hand(
-        hand: dict[str, Any],
-        solution_size: Literal["multi", "single"] | None = None,
-    ) -> dict[str, Any]:
-        """Run the existing full multi-street solver analyzer on a parsed hand object. It includes ICM stack matching and marked multiway heads-up approximations; hard rules errors stop analysis. Use analyze_text_hand first for raw text."""
-        if solution_size is not None:
-            hand = {**hand, "solution_size": solution_size}
-        result = await anyio.to_thread.run_sync(hand_service.analyze_structured, owner(), hand)
-        logger.warning("mcp_tool_result tool=analyze_structured_hand status=%s", result.get("status"))
-        return result
-
-    @server.tool(annotations=read_only, structured_output=True)
-    async def query_hand_decision(
-        parsed_hand: dict[str, Any],
-        street: Literal["preflop", "flop", "turn", "river"],
-        decision_index: Annotated[int, Field(ge=1, description=(
-            "1-based index of the hero's decision on this street; use 2 for a later "
-            "decision after a raise or check-raise."))] = 1,
-        hand: str | None = None,
-        solution_size: Literal["multi", "single"] | None = None,
-    ) -> dict[str, Any]:
-        """Revisit one exact decision in a completed parsed hand using the bot's ICM, multiway, depth and sizing recovery. Pass parsed_hand from analyze_text_hand and select street plus 1-based decision_index. If solved, returns available sizes, the compressed range grouped by action, optional exact-hand strategy, and normalized followup_spot for other tools. Report no_solution literally; do not infer solver preferences."""
-        if solution_size is not None:
-            parsed_hand = {**parsed_hand, "solution_size": solution_size}
-        result = await anyio.to_thread.run_sync(
-            hand_service.query_decision, owner(), parsed_hand, street, decision_index, hand)
-        logger.warning("mcp_tool_result tool=query_hand_decision status=%s street=%s decision_index=%s",
-                       result.get("status"), street, decision_index)
-        return result
+        result = await anyio.to_thread.run_sync(nodes.query_range_chart, spot)
+        return [ImageContent(**item) if item["type"] == "image" else TextContent(**item)
+                for item in result["content"]]
 
     @server.tool(annotations=read_only, structured_output=True)
     async def evaluate_hand(hand: str, board: str = "") -> dict[str, Any]:

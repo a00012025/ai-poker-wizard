@@ -169,7 +169,7 @@ WHERE status IN ('pending', 'prescribed') AND kind = 'drill'
 
 async def autoclose_passed_drills(conn, client) -> dict:
     """Retire passing drills. Leave them open if the practice API is unavailable."""
-    import asyncio
+    from src.gtow.api import provider_call
 
     tally = {"checked": 0, "closed": 0, "skipped": 0}
     rows = [dict(r) for r in await conn.fetch(_BOUND_DRILLS_SQL)]
@@ -210,9 +210,9 @@ async def autoclose_passed_drills(conn, client) -> dict:
     started_ats = {str(r["gtow_drill_id"]): r["gtow_training_started_at"]
                    for r in rows}
     try:
-        attempts = await asyncio.to_thread(client.attempts_by_drill, started_ats)
+        attempts = await provider_call(client.attempts_by_drill, started_ats)
     except Exception as exc:  # noqa: BLE001 - fail soft, see docstring
-        log.warning("GTOW auto-close skipped (practice API unavailable): %s", exc)
+        log.warning("GTOW auto-close skipped (practice API unavailable): %s", type(exc).__name__)
         tally["skipped"] += len(rows)
         return tally
     for row in rows:

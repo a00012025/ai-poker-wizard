@@ -12,6 +12,7 @@ from src.training.review_hand_drill import (
     build_review_training_url, parse_shared_hand_id, preview, shared_hand_options,
 )
 from src.training.trainer_url import apply_trainer_defaults
+from src.training.range_batch import RangeBatch, RangePause
 
 _locks = WeakValueDictionary()
 
@@ -53,14 +54,6 @@ def _change(body):
     return number, slot, old, node
 
 
-def _worker_detail(hand_id):
-    response = api._get_with_retry(
-        f"{api.API_BASE}/v4/hand-history/hands/{hand_id}/", {}, 30)
-    if response.status_code in (204, 403, 404, 500):
-        return None
-    return response.json()
-
-
 async def worker_drill(uid, path, body, request):
     """Use a private per-user provider, without threads or credential lookups."""
     if not api.has_scoped_transport() or api.current_identity()[2] != uid:
@@ -69,16 +62,20 @@ async def worker_drill(uid, path, body, request):
     if path not in ("drills/template", "drills/preview", "drills/create"):
         raise InputError("無效訓練操作")
     client = GTOWDrillClient(uid, "", scoped_request=request)
-    return await _drill(client, "/" + path, body)
+    batch = RangeBatch(body.get("_range"), api.scoped_provider()) if path == "drills/create" else None
+    try:
+        return await _drill(client, "/" + path, body, range_batch=batch)
+    except RangePause as pause:
+        return {"_range": pause.cursor}
 
 
-async def _drill(client, path, body):
+async def _drill(client, path, body, *, range_batch=None):
     uid = client.user_id
     if path == "/drills/template":
         node = body.get("node")
         if not isinstance(node, str) or node not in plan.PREFLOP | plan.POSTFLOP:
             raise InputError("找不到練習主題")
-        url, scope = await daily_session.provider_call(daily_link, node, 1, user_id=uid)
+        url, scope = await api.provider_call(daily_link, node, 1, user_id=uid)
         label = f"{plan.NAMES[node]} · {scope}"
     else:
         raw = body.get("hand")
@@ -86,9 +83,8 @@ async def _drill(client, path, body):
         if not hand_id:
             raise InputError("請使用 GTOW shared-hand 連結或 UUID")
         # Always re-fetch as this user. The owner's archived hands are off limits.
-        loader = (_worker_detail if client.scoped_request is not None else
-                  queue_solver._user_detail_loader(uid, client.refresh_token))
-        detail = await daily_session.provider_call(loader, hand_id)
+        loader = queue_solver._user_detail_loader(uid, client.refresh_token)
+        detail = await api.provider_call(loader, hand_id)
         if path == "/drills/preview":
             return preview(hand_id, detail)
         hand, options = shared_hand_options(hand_id, detail)
@@ -97,11 +93,11 @@ async def _drill(client, path, body):
             raise InputError("請重新選擇這手牌的決策點")
         option = options[selected]
         url = await api.run_with_user_token(uid, client.refresh_token, build_review_training_url,
-                                            hand, option)
+                                            hand, option, range_batch=range_batch)
         if not url:
             raise InputError("這條行動線目前無法建立精確練習")
         url, label = apply_trainer_defaults(url), option["label"]
-    await daily_session.provider_call(client.ensure_drill, url, label, preserve_name=True)
+    await api.provider_call(client.ensure_drill, url, label, preserve_name=True)
     return {"url": url, "label": label}
 
 

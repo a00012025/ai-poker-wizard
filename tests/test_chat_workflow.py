@@ -49,11 +49,11 @@ def test_telegram_webhook_never_starts_background_pollers():
     assert app.updater is None
 
 
-def test_command_setup_surfaces_failure(monkeypatch):
+def test_command_setup_surfaces_failure():
     from src.main import register_commands
 
-    monkeypatch.delenv("ADMIN_CHAT_ID", raising=False)
-    bot = AsyncMock()
-    bot.set_my_commands.side_effect = TimeoutError()
+    def unavailable(method, **kwargs):
+        raise TimeoutError()
+
     with pytest.raises(TimeoutError):
-        asyncio.run(register_commands(SimpleNamespace(bot=bot)))
+        register_commands(unavailable, 42)

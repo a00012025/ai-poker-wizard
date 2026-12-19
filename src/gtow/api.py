@@ -3,6 +3,7 @@
 Pure HTTP calls — no browser needed.
 """
 from contextlib import contextmanager
+import sys
 import threading
 import time
 
@@ -41,6 +42,19 @@ def request_scope(user_id, request):
             yield
     finally:
         _transport.reset(marker)
+
+
+def scoped_provider():
+    """Return the delivery-bound provider for practice calls, never process credentials."""
+    scoped = _transport.get()
+    return getattr(scoped[1], "__self__", None) if scoped else None
+
+
+async def provider_call(fn, *args, **kwargs):
+    if has_scoped_transport() or sys.platform == "emscripten":
+        return fn(*args, **kwargs)
+    import asyncio
+    return await asyncio.to_thread(fn, *args, **kwargs)
 
 
 def has_scoped_transport():

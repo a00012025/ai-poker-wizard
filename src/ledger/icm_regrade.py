@@ -238,8 +238,51 @@ async def run(conn, *, max_stack_gap_bb: float = DEFAULT_MAX_STACK_GAP_BB,
     for row in decision_rows:
         decisions_by_hand[row["gtow_hand_id"]].append(row)
 
-    final_flags = {"archive_icm_regraded", "icm_regrade_unmatched_stack",
-                   "icm_regrade_ungraded"}
+    await grade_hands(conn, ft_hands, decisions_by_hand, counts, max_stack_gap_bb,
+                      dry_run=dry_run, scan_only=scan_only, verbose=verbose,
+                      fetch_missing=fetch_missing)
+    if windows and not dry_run:
+        await clear_chipev(conn, list(windows))
+    return dict(counts)
+
+
+_FINAL_FLAGS = {"archive_icm_regraded", "icm_regrade_unmatched_stack", "icm_regrade_ungraded"}
+
+
+async def pending_ft_hands(conn):
+    """Plan once per import, retaining only unresolved FT hands in the cursor."""
+    hands = await conn.fetch(
+        "SELECT tournament_id,played_at,total_players,gtow_hand_id FROM ledger_hands "
+        "WHERE source='online' AND tournament_id IS NOT NULL ORDER BY tournament_id,played_at")
+    windows = detect_ft_windows(hands)
+    if not windows:
+        return []
+    await clear_chipev(conn, list(windows))
+    ids = [h["gtow_hand_id"] for h in hands if str(h["tournament_id"]) in windows
+           and h["played_at"] >= windows[str(h["tournament_id"])]["started_at"]]
+    rows = await conn.fetch(
+        """SELECT DISTINCT gtow_hand_id FROM ledger_decisions
+           WHERE source='online' AND gtow_hand_id=ANY($1::text[]) AND
+             CASE WHEN street='preflop' THEN NOT coalesce(approx_flags,'[]'::jsonb) ?| $2::text[]
+                  ELSE NOT coalesce(approx_flags,'[]'::jsonb) ? 'ft_postflop_chipev_approx' END
+           ORDER BY gtow_hand_id""", ids, sorted(_FINAL_FLAGS))
+    return [r["gtow_hand_id"] for r in rows]
+
+
+async def grade_one(conn, hand_id, fetcher):
+    hands = await conn.fetch(
+        "SELECT gtow_hand_id,tournament_name,position,hero_hand,raw_path FROM ledger_hands "
+        "WHERE source='online' AND gtow_hand_id=$1", hand_id)
+    decisions = await conn.fetch(
+        "SELECT street,decision_idx,approx_flags FROM ledger_decisions "
+        "WHERE source='online' AND gtow_hand_id=$1", hand_id)
+    await grade_hands(conn, hands, {hand_id: decisions}, defaultdict(int), DEFAULT_MAX_STACK_GAP_BB,
+                      fetch_missing=True, fetcher=fetcher)
+
+
+async def grade_hands(conn, ft_hands, decisions_by_hand, counts, max_stack_gap_bb, *,
+                      dry_run=False, scan_only=False, verbose=False, fetch_missing=False, fetcher=None):
+    final_flags = _FINAL_FLAGS
     missing_ids = []
     cached = {}
     requested = defaultdict(list)
@@ -262,7 +305,7 @@ async def run(conn, *, max_stack_gap_bb: float = DEFAULT_MAX_STACK_GAP_BB,
         missing_ids.extend(hid for hid in ids if hid not in cached)
     if not fetch_missing or scan_only:
         missing_ids.clear()
-    fetched_details = await fetch_missing_details(missing_ids) if missing_ids else {}
+    fetched_details = await fetch_missing_details(missing_ids, fetcher=fetcher) if missing_ids else {}
 
     for hand in ft_hands:
         decisions = decisions_by_hand[hand["gtow_hand_id"]]
@@ -370,11 +413,11 @@ async def run(conn, *, max_stack_gap_bb: float = DEFAULT_MAX_STACK_GAP_BB,
                     grade["taken_freq"], grade["freq_diff"], grade["correctness"],
                     json.dumps(flags))
 
-    if windows and not dry_run:
-        await conn.execute(
-            "UPDATE ledger_hands SET total_ev_loss_bb=NULL,total_ev_loss_pct_pot=NULL,"
-            "avg_gto_score=NULL,hand_correctness=NULL "
-            "WHERE source='online' AND tournament_id = ANY($1::text[]) "
-            "AND (total_ev_loss_bb IS NOT NULL OR total_ev_loss_pct_pot IS NOT NULL "
-            "OR avg_gto_score IS NOT NULL OR hand_correctness IS NOT NULL)", list(windows))
-    return dict(counts)
+
+async def clear_chipev(conn, tournaments):
+    await conn.execute(
+        "UPDATE ledger_hands SET total_ev_loss_bb=NULL,total_ev_loss_pct_pot=NULL,"
+        "avg_gto_score=NULL,hand_correctness=NULL "
+        "WHERE source='online' AND tournament_id = ANY($1::text[]) "
+        "AND (total_ev_loss_bb IS NOT NULL OR total_ev_loss_pct_pot IS NOT NULL "
+        "OR avg_gto_score IS NOT NULL OR hand_correctness IS NOT NULL)", tournaments)

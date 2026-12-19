@@ -1,9 +1,10 @@
 """Private Telegram training card, cycle overview and GTOW library."""
-import asyncio
+from __future__ import annotations
+from src.gtow.api import provider_call
 from datetime import datetime, timedelta
 
-from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Markup
-from telegram.error import BadRequest
+from .markup import InlineKeyboardButton as Button, InlineKeyboardMarkup as Markup
+from .markup import BadRequest
 
 from src.training import daily_plan as plan, daily_session as session, daily_store as store
 from src.training.drill_service import GTOWDrillClient
@@ -178,7 +179,7 @@ async def _view(bot, uid, data):
             if data == "cycle":
                 days = await store.load_days(pool, uid)
                 cycle = plan.cycle_number(plan.current_number(days, datetime.now(plan.TPE)))
-            created, reused, failed = await asyncio.to_thread(session.provision, client, uid, cycle)
+            created, reused, failed = await provider_call(session.provision, client, uid, cycle)
             text = f"新增 {created} 組，沿用 {reused} 組，失敗 {len(failed)} 組。\n請按「今日訓練」同步先前進度，改用新卡片開場。"
             if failed:
                 text += "\n可重試建立，已建立的會沿用。\n" + "、".join(failed)

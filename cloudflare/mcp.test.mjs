@@ -50,12 +50,12 @@ async function fixture(t,database,catalog=baseCatalog) {
     assert.equal(body.id,'x');
     return body.result;
   }
-  return {env,rpc,send,origin,hands,token};
+  return {env,rpc,send,origin,hands};
 }
 
 test('authenticated MCP discovery, resource and local tools need no solver origin',async t=>{
   const catalog=baseCatalog;
-  const {rpc,send,origin,hands,token}=await fixture(t);
+  const {rpc,send,origin,hands}=await fixture(t);
   const init={capabilities:{},clientInfo:{name:'trial',version:'1'}};
   for(const [requested,expected] of [['2025-06-18','2025-06-18'],['unknown','2025-11-25']]) {
     const result=await rpc('initialize',{...init,protocolVersion:requested});
@@ -84,20 +84,16 @@ test('authenticated MCP discovery, resource and local tools need no solver origi
   assert.equal((await rpc('tools/call',{name:'validate_hand',arguments:{invalid:true}})).isError,true);
   assert.ok((await send({id:1,method:'tools/call',params:{name:'unknown'}})).ok);
   assert.equal(origin.length,0);
-  const forward={...payload,params:{name:'query_next_actions',arguments:{spot:{}}}};
-  assert.equal((await send(forward)).status,502);
-  assert.equal(origin.length,1);
-  assert.equal(origin[0].url,endpoint);
-  assert.equal(origin[0].redirect,'manual');
-  assert.equal(origin[0].headers.get('Authorization'),'Bearer '+token);
-  assert.deepEqual(await origin[0].json(),{jsonrpc:'2.0',...forward});
+  const unavailable={...payload,params:{name:'query_next_actions',arguments:{spot:{}}}};
+  assert.equal((await send(unavailable)).status,503);
+  assert.equal(origin.length,0);
 });
 
-test('node dispatch binds solver access to the verified user and falls back before unsupported work',async t=>{
+test('node dispatch binds every tree to verified access and never forwards bearer tokens',async t=>{
   const db=[],nodes=[];
-  const names=['query_next_actions','normalize_preflop_node','compare_solver_spots'];
-  const catalog={...baseCatalog,tools:names.map(name=>({name})),nodeTools:names,
-    chipEvTrees:['MTTGeneral','MTTMRonlyGeneral','MTTGeneral_8m']};
+  const names=['query_next_actions','normalize_preflop_node','compare_solver_spots',
+    'parse_hand_text','query_range_chart','analyze_structured_hand'];
+  const catalog={...baseCatalog,tools:names.map(name=>({name})),nodeTools:names};
   let linked=true, user=42, expiration='2099-01-01';
   function database(req) {
     const url=new URL(req.url);
@@ -111,44 +107,52 @@ test('node dispatch binds solver access to the verified user and falls back befo
   const {env,rpc,send,origin,hands}=await fixture(t,database,catalog);
   env.SUPABASE_URL='https://db.example.org';
   env.SUPABASE_SERVICE_ROLE_KEY='test-key';
+  const chart={content:[{type:'text',text:'grid'},{type:'image',mimeType:'image/png',data:'AA=='}]};
   env.NODES={fetch:async(url,init)=>{
+    assert.equal(url,'https://nodes.internal/run');
     assert.equal(init.headers['X-APW-Hands'],env.APW_HAND_KEY);
+    assert.equal(new Headers(init.headers).has('Authorization'),false);
     assert.equal(init.redirect,'manual');
-    nodes.push(JSON.parse(init.body));
-    return Response.json({result:{status:'ok'}});
+    const event=JSON.parse(init.body);
+    nodes.push(event);
+    return Response.json({result:event.path==='mcp/query_range_chart'?chart:{status:'ok'}});
   }};
-  const query=(spot)=>({id:1,method:'tools/call',params:{name:names[0],arguments:{spot}}});
   const spot={effective_bb:20,mode_id:null,icm_requested_percent:null};
-  assert.equal((await send(query(spot),{Authorization:''})).status,401);
-  for(const other of [{mode_id:5},{icm_requested_percent:12},{gametype:'MTTGeneral_ICM8m1000PTFT'},
-      {gametype:'Cash6mGeneral_6mNL100R2'}])
-    assert.equal((await send(query(other))).status,502);
-  await send({id:1,method:'tools/call',params:{name:names[2],arguments:{spots:[spot,{mode_id:5}]}}});
+  const query={name:'query_next_actions',arguments:{spot}};
+  assert.equal((await send({id:1,method:'tools/call',params:query},{Authorization:''})).status,401);
   assert.equal(db.length,0);
   assert.equal(nodes.length,0);
-  for (const state of ['unlinked','mismatch','expired']) {
+  for(const state of ['unlinked','mismatch','expired']) {
     linked=state!=='unlinked';
     user=state==='mismatch'?99:42;
     expiration=state==='expired'?'2020-01-01':'2099-01-01';
-    assert.equal((await send(query(spot))).status,502);
+    const result=await rpc('tools/call',query);
+    assert.equal(result.isError,true);
+    assert.match(result.content[0].text,/GTO Wizard.*Extension/);
   }
-  assert.equal(origin.length,8);
   assert.equal(nodes.length,0);
-  expiration='2099-01-01';
-  const answer=await rpc('tools/call',query(spot).params);
-  assert.equal(answer.structuredContent.status,'ok');
-  assert.deepEqual(nodes[0],{uid:42,path:'mcp/query_next_actions',body:{spot},
-    access:{token:'test-access',client:'client',expiry:Date.parse(expiration)}});
-  assert.equal(hands.length,0);
-  assert.equal(origin.length,8);
+  assert.equal(origin.length,0);
   const reads=db.length;
-  const args={effective_bb:20,players_at_table:6,acting_position:'BTN',first_in:true};
-  await rpc('tools/call',{name:names[1],arguments:args});
-  assert.equal(nodes[1].access,'');
+  for(const name of ['normalize_preflop_node','parse_hand_text']) {
+    const result=await rpc('tools/call',{name,arguments:{text:'hand'}});
+    assert.equal(result.structuredContent.status,'ok');
+    assert.equal(nodes.at(-1).access,'');
+  }
   assert.equal(db.length,reads);
-  const long={preflop_actions:"R2-R6-R12",flop_actions:"R3"};
-  const compare=spots=>send({id:1,method:"tools/call",params:{name:names[2],arguments:{spots}}});
-  assert.equal((await compare([long,long,long,long])).status,502);
-  assert.equal(db.length,reads);
-  assert.equal((await compare([long,long])).status,200);
+  expiration='2099-01-01';
+  const long={preflop_actions:'R2-R6-R12',flop_actions:'R3'};
+  const queries=[spot,{mode_id:5},{solver_mode:'ICM'},{icm_requested_percent:12},
+    {gametype:'MTTGeneral_ICM8m1000PTFT'},{gametype:'Cash6mGeneral_6mNL100R2'}]
+    .map(spot=>({name:query.name,arguments:{spot}}));
+  queries.push({name:'compare_solver_spots',arguments:{spots:[long,long,long,long]}},
+    {name:'analyze_structured_hand',arguments:{hand:{},solution_size:'single'}});
+  for(const params of queries) {
+    const answer=await rpc('tools/call',params);
+    assert.equal(answer.structuredContent.status,'ok');
+    assert.deepEqual(nodes.at(-1),{uid:42,path:'mcp/'+params.name,body:params.arguments,
+      access:{token:'test-access',client:'client',expiry:Date.parse(expiration)}});
+  }
+  assert.deepEqual(await rpc('tools/call',{name:'query_range_chart',arguments:{spot}}),chart);
+  assert.equal(hands.length,0);
+  assert.equal(origin.length,0);
 });

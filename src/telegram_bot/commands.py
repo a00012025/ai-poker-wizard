@@ -2,16 +2,19 @@
 import json
 from pathlib import Path
 
-from telegram import Update
-from telegram.ext import ContextTypes
-
 
 _COPY = json.loads(Path(__file__).with_name("onboarding.json").read_text(encoding="utf8"))
 TRAINING_HELP = _COPY["training"]
 BINDING_GUIDE = _COPY["guide"]
 
 
-async def start_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+def sync_prompt(bot):
+    if getattr(bot, "request_scoped", False):
+        return "請重新開啟 GTO Wizard 並同步 Chrome Extension，尚未配對請私訊 /pair。"
+    return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
+
+
+async def start_command(bot, update, context):
     """Handle /start command"""
     await bot._touch_user(update)
     bot.log.info(f"[{bot._user_label(update)}] /start")
@@ -19,7 +22,7 @@ async def start_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE)
     await update.message.reply_text(welcome_msg)
 
 
-async def help_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def help_command(bot, update, context):
     """Handle /help command"""
     bot.log.info(f"[{bot._user_label(update)}] /help")
     help_msg = _COPY["help"]
@@ -29,7 +32,7 @@ async def help_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(help_msg, parse_mode="Markdown")
 
 
-async def clear_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def clear_command(bot, update, context):
     """Handle /clear command — reset the chat session."""
     chat_id = update.effective_chat.id
     bot.log.info(f"[{bot._user_label(update)}] /clear")
@@ -37,7 +40,7 @@ async def clear_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE)
     await update.message.reply_text("🔄 對話紀錄已清除，開始新的對話！")
 
 
-async def report_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def report_command(bot, update, context):
     """Handle /report — admin-only analytics report."""
     if not bot._is_owner(update):
         return
@@ -49,7 +52,7 @@ async def report_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
         m = await bot.db.get_analytics_metrics()
         from src.gtow.cache import entry_count as gto_cache_entry_count
 
-        m["cache_total"] = gto_cache_entry_count()
+        m["cache_total"] = 0 if getattr(bot, "request_scoped", False) else gto_cache_entry_count()
 
         def _fmt_tokens(n):
             """Format token count: 1234567 → 1.2M, 12345 → 12.3K."""

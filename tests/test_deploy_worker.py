@@ -24,15 +24,23 @@ def worker_bindings(request):
 @pytest.fixture
 def rollout(tmp_path, monkeypatch):
     monkeypatch.setattr("scripts.deploy_nodes.vendor", lambda: {})
+    monkeypatch.setattr("scripts.hyperdrive.provision",lambda *a: "hd")
+    monkeypatch.setenv("SUPABASE_CONN","postgresql://fixture")
+    monkeypatch.setenv("GTOW_SYNC_PEPPER","fixture")
+    (tmp_path / "supabase/.temp").mkdir(parents=True)
+    (tmp_path / "supabase/.temp/project-ref").write_text("ivtfzwsytdkdqolzxhkh")
+    (tmp_path / "src/telegram_bot").mkdir(parents=True)
+    (tmp_path / "src/telegram_bot/onboarding.json").write_text("{}")
     monkeypatch.setattr(worker, "PRIVATE", tmp_path)
     monkeypatch.setattr(worker, "ROOT", tmp_path)
     monkeypatch.setattr(worker, "bindings", lambda: [
         {"name": k, "type": "secret_text", "text": "fixture"}
-        for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "GTOW_SYNC_PEPPER", "APW_ORIGIN_KEY")
+        for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "GTOW_SYNC_PEPPER")
     ])
     monkeypatch.setenv("BOT_TOKEN", "fake")
     monkeypatch.setenv("OPENAI_API_KEY", "private-test-key")
     (tmp_path / "entry.py").write_text("pass")
+    (tmp_path / "database.js").write_text("pass")
     (tmp_path / ".game_modes_cache.json").write_text('[{"name":"test","game_modes":[]}]')
     (tmp_path / "src/training").mkdir(parents=True)
     (tmp_path / "src/training/daily_topics.json").write_text("{}")
@@ -61,6 +69,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
         "/client/v4/zones/zone/workers/routes":(200, {"success":True, "result":[]}),
         "/telegram":(403, {}),
         "/client/v4/accounts/account/queues":(200, {"success":True, "result":[{"queue_name":"apw-events", "queue_id":"q", "consumers":[]}]}),
+        "/botfake/setMyCommands": (200, {"ok":True,"result":True}),
         "/botfake/getWebhookInfo": (200, {"ok":True, "result":{"url":"https://api.ai-poker-wizard.app/telegram"}}),
         "/": (200, {}),
         "/health": (200, {"ok": True}),
@@ -83,29 +92,33 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                     route = json.loads(request.content)
                     assert route == {"pattern":"mcp.ai-poker-wizard.app/*", "script":"apw-mcp"}
                     return httpx.Response(200,json={"success":True,"result":{"id":"new"}})
-                if request.url.path.endswith(("apw-hands/subdomain", "apw-nodes/subdomain")):
+                if request.url.path.endswith(("apw-hands/subdomain", "apw-ranges/subdomain")):
                     assert json.loads(request.content) == {"enabled": False, "previews_enabled": False}
                 return httpx.Response(200,json={"success":True,"result":{"queue_id":"q"}})
-            if request.method == "PUT" and request.url.path.endswith(("/apw-hands", "/apw-nodes", "/apw-mcp")):
+            if request.method == "PUT" and request.url.path.endswith(("/apw-hands", "/apw-ranges", "/apw-mcp")):
                 name = request.url.path.rsplit("/",1)[1]
                 bindings = worker_bindings(request)
                 keys[name] = bindings["APW_HAND_KEY"]["text"]
             if request.method == "PUT" and request.url.path.endswith("/apw-mcp"):
-                assert keys["apw-hands"] == keys["apw-nodes"] == keys["apw-mcp"]
+                assert keys["apw-hands"] == keys["apw-ranges"] == keys["apw-mcp"]
                 assert bindings["HANDS"]["service"] == "apw-hands"
-                assert bindings["NODES"]["service"] == "apw-nodes"
+                assert bindings["NODES"]["service"] == "apw-hands"
                 for field in ("APW_OAUTH_JWKS_URL","APW_HAND_KEY","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY"):
                     assert bindings[field]["type"] == "secret_text"
                 assert not ({"BOT_TOKEN","APW_ORIGIN_KEY","GTOW_SYNC_PEPPER","SUPABASE_CONN","OPENAI_API_KEY"} & bindings.keys())
-            if request.method == "PUT" and request.url.path.endswith("/apw-nodes"):
+            if request.method == "PUT" and request.url.path.endswith("/apw-ranges"):
                 assert bindings["APW_HAND_KEY"]["type"] == "secret_text"
                 assert not ({"BOT_TOKEN","SUPABASE_SERVICE_ROLE_KEY","OPENAI_API_KEY"} & bindings.keys())
             if request.method == "PUT" and request.url.path.endswith("/apw-hands"):
                 assert b"src/solver/_catalog.py" in request.read()
+                assert bindings["SQL"]["service"] == "apw-db"
+                assert bindings["RANGES"]["service"] == "apw-ranges"
+                assert "APW_DB_KEY" in bindings
                 assert b"private-test-key" in request.read() and b"BOT_TOKEN" in request.read()
                 assert b"SUPABASE_SERVICE_ROLE_KEY" in request.read()
-                assert b"GTOW_SYNC_PEPPER" not in request.read() and b"SUPABASE_CONN" not in request.read()
+                assert bindings["GTOW_SYNC_PEPPER"]["type"] == "secret_text" and b"SUPABASE_CONN" not in request.read()
             if request.method == "PUT" and request.url.path.endswith("/apw-api"):
+                assert b"APW_ORIGIN_KEY" not in request.read() and b"SUPABASE_SERVICE_ROLE_KEY" in request.read()
                 assert b"apw-hands" in request.read() and b"private-test-key" not in request.read()
                 assert b"TELEGRAM_WEBHOOK_SECRET" in request.read() and b"EVENTS" in request.read()
                 assert all(key in request.read() for key in (b"BOT_TOKEN", b"OWNER_CHAT_ID", b"ADMIN_CHAT_ID"))
@@ -174,6 +187,7 @@ def test_missing_consumer_and_webhook_are_connected_without_dropping_updates(rol
     assert calls.count("/client/v4/accounts/account/queues") == 2
     assert "/client/v4/accounts/account/queues/q/consumers" in calls
     assert calls.index("/telegram") < calls.index("/botfake/setWebhook")
+    assert calls.count("/botfake/setMyCommands") == 2
 
 
 def test_no_webhook_change_after_failed_origin_check(rollout):
@@ -188,9 +202,10 @@ def test_solver_is_deployed_before_public_binding(rollout):
     calls, _ = rollout
     worker.main()
     base = "/client/v4/accounts/account/workers/scripts/"
+    assert calls.index(base+"apw-db/subdomain") < calls.index(base+"apw-hands")
     assert calls.index(base+"apw-hands") < calls.index(base+"apw-api")
     assert calls.index(base+"apw-hands/subdomain") < calls.index(base+"apw-api")
-    assert calls.index(base+"apw-nodes") < calls.index(base+"apw-nodes/subdomain") < calls.index(base+"apw-mcp")
+    assert calls.index(base+"apw-ranges") < calls.index(base+"apw-ranges/subdomain") < calls.index(base+"apw-mcp")
 
 
 def test_mcp_rejects_discovery_from_origin_even_on_http_success(rollout, monkeypatch):
@@ -243,7 +258,7 @@ def test_failed_private_node_setup_blocks_mcp_publication(rollout, monkeypatch):
     send = httpx.Client.send
 
     def fail_private(client, request, **kwargs):
-        if request.url.path.endswith("/apw-nodes/subdomain"):
+        if request.url.path.endswith("/apw-ranges/subdomain"):
             return httpx.Response(403, json={"success": False})
         return send(client, request, **kwargs)
 
@@ -256,11 +271,9 @@ def test_failed_private_node_setup_blocks_mcp_publication(rollout, monkeypatch):
 def test_published_node_tools_are_discoverable():
     from scripts.mcp_catalog import catalog
     from src.post_session.worker_nodes import TOOLS
-    from src.solver.tree_policy import CHIPEV_TREES
 
     published = catalog()
     assert published["nodeTools"] == sorted(TOOLS)
-    assert published["chipEvTrees"] == sorted(CHIPEV_TREES)
     assert set(TOOLS) <= {item["name"] for item in published["tools"]}
 
 
@@ -269,7 +282,7 @@ def test_hyperdrive_check_runs_without_republishing_services(rollout, tmp_path, 
     verified = []
     monkeypatch.setattr(hyperdrive, "provision", lambda base, headers, dsn, ref: "db-binding")
     monkeypatch.setattr(hyperdrive, "verify", lambda base, headers, binding, edge: verified.append(binding))
-    (tmp_path / "supabase/.temp").mkdir(parents=True)
+    (tmp_path / "supabase/.temp").mkdir(parents=True,exist_ok=True)
     (tmp_path / "supabase/.temp/project-ref").write_text("ivtfzwsytdkdqolzxhkh")
     (tmp_path / ".env").write_text("SUPABASE_CONN=fixture")
     sys.argv.append("--check-database")

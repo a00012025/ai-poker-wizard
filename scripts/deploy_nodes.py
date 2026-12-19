@@ -36,7 +36,7 @@ def vendor():
 def python_bundle(edge, root, handler, key, extra):
     metadata = {
         "main_module": "entry.py", "compatibility_date": "2026-10-01",
-        "compatibility_flags": (["python_workers"] if handler == "worker_nodes" else
+        "compatibility_flags": (["python_workers"] if handler == "worker_hands" else
                                 ["python_workers", "disable_python_external_sdk"]),
         "bindings": [{"type": "secret_text", "name": "APW_HAND_KEY", "text": key}, *extra],
     }
@@ -51,5 +51,44 @@ def python_bundle(edge, root, handler, key, extra):
     return files
 
 
-def bundle(edge, key):
-    return python_bundle(edge, edge.parent, "worker_nodes", key, []) | vendor()
+def database(edge, binding, key, rows):
+    import subprocess
+    source = ("const MODES=" + json.dumps(rows) + ";\n" + (edge / "database.js").read_text())
+    code=subprocess.check_output([
+        "node_modules/.bin/esbuild","--bundle","--platform=node","--format=esm",
+        "--conditions=workerd,worker","--external:cloudflare:workers","--external:pg-native","--minify",
+        "--banner:js=import {createRequire} from 'node:module';const require=createRequire('/worker.js');",
+    ],cwd=edge,input=source.encode())
+    metadata = {
+        "main_module":"worker.js", "compatibility_date":"2026-10-01",
+        "compatibility_flags":["nodejs_compat"],
+        "bindings":[{"type":"hyperdrive","name":"DB","id":binding},
+                    {"type":"secret_text","name":"APW_DB_KEY","text":key}],
+    }
+    return {"metadata":(None,json.dumps(metadata),"application/json"),
+            "worker.js":("worker.js",code,"application/javascript+module")}
+
+
+def services(edge, root, key, db_key, db_id, database_secrets, owner, catalog):
+    import os
+    from src.solver.mode_catalog import split_catalog
+    index, rows = split_catalog(root / ".game_modes_cache.json")
+    db = database(edge, db_id, db_key, rows)
+    ranges = python_bundle(edge, root, "worker_ranges", key, [])
+    hands = python_bundle(edge, root, "worker_hands", key, [
+        *database_secrets,
+        {"type":"service","name":"SQL","service":"apw-db"},
+        {"type":"service","name":"RANGES","service":"apw-ranges"},
+        {"type":"secret_text","name":"APW_DB_KEY","text":db_key},
+        {"type":"secret_text","name":"APW_ALLOWED_TELEGRAM_ID","text":owner},
+        *({"type":"secret_text","name":field,"text":os.environ[field]}
+          for field in ("BOT_TOKEN","ADMIN_CHAT_ID","OWNER_CHAT_ID","OPENAI_API_KEY","GTOW_SYNC_PEPPER")),
+    ]) | vendor()
+    for name in ("src/training/daily_topics.json","src/telegram_bot/onboarding.json"):
+        hands[name]=ranges[name]=(name,(root/name).read_bytes(),"application/octet-stream")
+    name="src/solver/_catalog.py"
+    hands[name]=(name,f"INDEX={index!r}\nfrom src.solver.worker_catalog import ROWS\n","text/x-python")
+    ranges[name]=(name,f"INDEX={index!r}\nROWS={rows!r}\n","text/x-python")
+    hands["_handler.py"]=("_handler.py", "from src.worker_hands import dispatch\nimport src.worker_nodes, src.worker_telegram, src.ledger.worker_ingest, src.ledger.worker_weekly\n", "text/x-python")
+    hands["_tools.py"]=("_tools.py",f"TOOLS={catalog['tools']!r}\nGUIDE={catalog['guide']!r}\n","text/x-python")
+    return [("apw-db",db),("apw-ranges",ranges),("apw-hands",hands)]

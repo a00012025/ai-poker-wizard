@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import heapq
 import math
+from collections.abc import Iterable
 import re
 from typing import Annotated, Literal
 
@@ -197,16 +199,20 @@ def _match(family: dict, mode: dict, query: SolutionSearch):
     return key, result
 
 
-def search_solver_solutions(modes: list[dict], query: SolutionSearch) -> dict:
-    """Enumerate the user's catalogue only. Never synthesize a table or substitute another format."""
-    matches = []
-    for family in modes:
-        if not _matches_family(family, query):
-            continue
-        for mode in _visible_modes(family):
-            match = _match(family, mode, query)
-            if match:
-                matches.append(match)
-    matches.sort(key=lambda pair: pair[0])
-    return {"status": "ok" if matches else "no_solution", "matched_count": len(matches),
-            "solutions": [row for _, row in matches[:query.limit]]}
+def search_solver_solutions(modes: Iterable[dict], query: SolutionSearch) -> dict:
+    """Rank subscribed solutions while retaining only the requested top results."""
+    count = 0
+
+    def candidates():
+        nonlocal count
+        for family in modes:
+            if _matches_family(family, query):
+                for mode in _visible_modes(family):
+                    match = _match(family, mode, query)
+                    if match:
+                        count += 1
+                        yield match
+
+    matches = heapq.nsmallest(query.limit, candidates(), key=lambda pair: pair[0])
+    return {"status": "ok" if matches else "no_solution", "matched_count": count,
+            "solutions": [row for _, row in matches]}

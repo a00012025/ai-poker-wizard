@@ -1,0 +1,101 @@
+"""Reviewed hands and native queries must not depend on the former ASGI host."""
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from src.gtow.api import request_scope
+from src.post_session import worker_nodes
+from src.worker_nodes import dispatch
+
+
+def test_parse_worker_runs_shorthand_without_provider_or_owner_credentials():
+    async def offline(*args, **kwargs):
+        pytest.fail("deterministic hand leaked to provider")
+
+    status, body = asyncio.run(
+        dispatch(
+            {
+                "path": "mcp/parse_hand_text",
+                "uid": 17,
+                "access": {},
+                "body": {"text": "+1 all in 13bb lj has 50bb call hero co has 65bb all in ako"},
+            },
+            offline,
+            None,
+        )
+    )
+    assert status == 200 and body["result"]["status"] == "ok"
+    assert body["result"]["parsed_hand"]["solution_size"] == "single"
+
+
+def test_worker_uses_verified_user_for_native_search_and_masks_unsubscribed_mode(monkeypatch):
+    monkeypatch.delenv("GTOW_USER_ID", raising=False)
+    def read(url, params, timeout, post_json):
+        assert url.endswith("/game-modes/") and not post_json
+        return SimpleNamespace(
+            status_code=200,
+            raise_for_status=lambda: None,
+            json=lambda: [
+                {
+                    "name": "MTTHUGeneral",
+                    "players": 2,
+                    "format": "MTT",
+                    "info": {},
+                    "game_modes": [
+                        {"id": 1, "depth": "20.125", "info": {}, "is_subscribed": False},
+                        {"id": 2, "depth": "19.125", "info": {}, "is_subscribed": True},
+                    ],
+                }
+            ],
+        )
+
+    with request_scope(17, read):
+        result = worker_nodes.call("search_solver_solutions", 17, {"query": {"players": 2}})
+        assert [row["spot"]["mode_id"] for row in result["solutions"]] == [2]
+        with pytest.raises(PermissionError):
+            worker_nodes.call("search_solver_solutions", 42, {"query": {"players": 2}})
+
+
+@pytest.mark.parametrize(
+    "name,args,expected",
+    [
+        ("query_hand_decision", {"parsed_hand": {}, "street": "flop"}, "validation_failed"),
+        ("analyze_structured_hand", {"hand": {}}, "validation_failed"),
+        ("analyze_text_hand", {"text": ""}, "invalid_input"),
+    ],
+)
+def test_worker_rejects_incomplete_hands_before_provider_access(name, args, expected):
+    with request_scope(17, lambda *_: pytest.fail("provider call")):
+        assert worker_nodes.call(name, 17, args)["status"] == expected
+
+
+def test_worker_exposes_range_image_only_as_mcp_content(monkeypatch):
+    monkeypatch.setattr(
+        worker_nodes.LiveGTOW,
+        "range_chart",
+        lambda *args: {"status": "ok", "png": b"grid", "position": "BB"},
+    )
+    text, image = worker_nodes.call("query_range_chart", 17, {"spot": {}})["content"]
+    assert json.loads(text["text"]) == {"status": "ok", "position": "BB"}
+    assert image == {"type": "image", "mimeType": "image/png", "data": "Z3JpZA=="}
+
+
+def test_subscribed_catalog_decodes_lazily_across_multibyte_and_nested_boundaries():
+    from src.gtow.worker import _json_catalog
+
+    first = {"name": "牌組", "game_modes": [{"quoted": '"}, ['}]}
+    chunks = iter(
+        [bytes([b]) for b in json.dumps([first], ensure_ascii=False).encode()[:-1]]
+        + [b', {"name": "second"}]']
+    )
+    rows = _json_catalog(chunks)
+    assert next(rows) == first
+    assert next(chunks) == b', {"name": "second"}]'
+    with pytest.raises(RuntimeError):
+        list(rows)  # interrupted stream after the first family
+    assert list(_json_catalog([b"[{}, ", b'{"name":"b"}', b"]"])) == [{}, {"name": "b"}]
+    with pytest.raises(RuntimeError):
+        list(_json_catalog([b'[{},{"name":"b"']))

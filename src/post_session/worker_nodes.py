@@ -1,21 +1,31 @@
 """Typed solver queries shared between FastMCP and a private Python Worker."""
+import base64
+import json
+from functools import partial
 from typing import Annotated, Any, Callable, Literal
 
 from pydantic import Field, validate_call
 
+from src.live.flow import process_batch
+from src.live.parser import parse_block, worker_responses
+from src.post_session.hand_analysis import HandAnalysisService
+from src.post_session.aggregate_report import FlopFilters, Group
+from src.post_session.solution_search import SolutionSearch
 from src.post_session import action_ev
 from src.post_session.breakdown import BreakdownFilters, BreakdownGroup, range_breakdown
-from src.post_session.live_gtow import LiveGTOW, SpotQuery
+from src.post_session.live_gtow import LiveGTOW, ReportSpot, SpotQuery
 from src.post_session.node_navigation import advance_node, normalize_preflop_prefix
 from src.post_session.spot_comparison import compare_spots
 from src.solver.tree_policy import supports_single_size
 
 
 class NodeTools:
-    def __init__(self, source: LiveGTOW, owner: Callable[[], str], log: Callable | None = None):
+    def __init__(self, source: LiveGTOW, owner: Callable[[], str], log: Callable | None = None,
+                 hands: HandAnalysisService | None = None):
         self.source = source
         self.owner = owner
         self.log = log
+        self.hands = hands or HandAnalysisService()
 
     def query_next_actions(
         self, spot: SpotQuery,
@@ -116,15 +126,114 @@ class NodeTools:
         """Compare 2–6 scenarios, optionally for one hand. For depth sweeps repeat the line with different effective_bb. For native tables, ICM or different trees use separate search_solver_solutions roots and native lines. Numeric raises snap in bb at each branch. Compare players hand_categories shares and optional hand.status separately. RAI stays all-in. Read ordered rows, failures, actual sizes, positions, pot and remaining_spr. Avoid cross-format EV subtraction and causal claims."""
         return compare_spots(self.source, self.owner(), spots, hand)
 
+    def search_solver_solutions(self, query: SolutionSearch) -> dict[str, Any]:
+        """Find subscribed native MTT roots for HU (players=2, SB opens) or 3–9 seats. Use before short-table strategy or stack/format comparisons. For ICM/PKO specify format, phase and field size. Rank by target_stacks in bb and effective_bb (average for unequal tables). Pass solutions[].spot including mode_id directly to query_spot_solution, query_next_actions or advance_solver_node. Use only returned positions in order. Never pad folds or use first_in_position. Check stack_fit, coverage and cover_mismatches. Compare the closest plausible candidates with compare_solver_spots."""
+        return self.source.search(self.owner(), query)
+
+    def query_icm_pressure(self,
+        spot: SpotQuery, hero: str | None = None, villain: str | None = None,
+    ) -> dict[str, Any]:
+        """For an ICM/PKO spot from search_solver_solutions or resolve_icm_spot, inspect bubble factor and extra all-in equity required vs chip EV. Pass hero and villain for both directions, hero alone for one row, neither for all pairs. risk_premium is a fraction, possibly negative in PKO. Use as stack context only. Check missing pairs and bounties."""
+        return self.source.pressure(self.owner(), spot, hero, villain)
+
+    def query_aggregate_report(self,
+        spot: ReportSpot,
+        hand: Annotated[str, Field(pattern=r"^(?:[2-9TJQKA][cdhs]){2}$")] | None = None,
+        group: Group | None = None,
+        filters: FlopFilters | None = None,
+        group_values: Annotated[list[str], Field(min_length=1, max_length=13)] | None = None,
+        cards: Annotated[list[str], Field(min_length=1, max_length=50)] | None = None,
+        sort_action: Annotated[str, Field(min_length=1, max_length=32)] | None = None,
+        descending: bool = True,
+        offset: Annotated[int, Field(ge=0)] = 0,
+        limit: Annotated[int, Field(ge=1, le=50)] = 50,
+    ) -> dict[str, Any]:
+        """Compare range strategies across flops or turns after a normalized preflop line. For flops omit spot.board, set flop_actions to the prefix (e.g. X), optional cards=["Jd7h4d","AsKsQs"] match suit-equivalent representatives. For turns set spot.board="Jd7h4d", flop_actions="X-R1.8-C", optional turn_actions prefix and cards=["2c","Ah"]. Omit cards for all.
+        Flop group: HIGH_CARD, MID_CARD, LOW_CARD, SUITS, PAIRING or CONNECTEDNESS. Optional filters (e.g. {"flop_paired":["paired"],"flop_high_card":["A","K"]}) apply before grouping. Omit fields for Any. flop_subset selects a native 25/49/85/184 board set.
+        For turns only, pass hand="KsQh" for the acting player's exact combo across legal turns (up to 47), e.g. turn_actions="X" after a check. Omit hand for range frequencies (up to 49). Verify position.
+        Turn group: SUITS (clubs/diamonds/hearts/spades), PAIRING or CARD_RANKS. With group use group_values instead of cards to display named groups.
+        action_totals and player_totals cover all boards. Use filtered_* for the filtered subset. Display selections never change totals. Frequencies and eq are fractions. Sort by sort_action (e.g. X) before paging via next_offset. Missing sizes are last. Never infer individual hand EV loss."""
+        result = self.source.aggregate_report(
+            self.owner(), spot, hand=hand, cards=cards, group=group,
+                    filters=filters, group_values=group_values, sort_action=sort_action,
+                    descending=descending, offset=offset, limit=limit)
+        if self.log:
+            self.log("query_aggregate_report", spot, result)
+        return result
+
+    def query_range_chart(self, spot: SpotQuery) -> dict[str, Any]:
+        """Render a compact 13x13 solver range grid for any preflop, flop, turn, or river node. The attached MCP Apps view displays the grid; summarize only key frequencies in text and do not redraw it as one bar per hand. For BTN 20bb first-in set spot.first_in_position=BTN and effective_bb=20. Postflop cells aggregate suits, so query an exact combo for suit-specific strategy."""
+        result = self.source.range_chart(self.owner(), spot)
+        if self.log:
+            self.log("query_range_chart", spot, result)
+        metadata = {key: value for key, value in result.items() if key != "png"}
+        content = [{"type": "text", "text": json.dumps(metadata, ensure_ascii=False)}]
+        if result["status"] == "ok":
+            content.append({"type": "image", "mimeType": "image/png",
+                            "data": base64.b64encode(result["png"]).decode("ascii")})
+        return {"content": content}
+
+    def parse_hand_text(self,
+        text: Annotated[str, Field(max_length=12000, description=(
+            "One free-form or shorthand poker hand, or a pending preflop range question. "
+            "Hero cards may be omitted for a whole-range question. Returns a legal action line, "
+            "pending actor, validation issues, parse trace, and assumptions without querying a solver."))],
+    ) -> dict[str, Any]:
+        """Parse and validate a natural-language hand or preflop range spot before solver lookup. A pending_decision means the hero has not acted yet; replay advertised solver branches up to that actor and omit hand for a whole-range query. Check actor order and any assumed 2bb open size before interpreting strategy."""
+        return self.hands.parse_text(self.owner(), text)
+
+    def analyze_text_hand(self,
+        text: Annotated[str, Field(max_length=12000, description=(
+            "One completed free-form or shorthand poker hand accepted by the Telegram text flow. "
+            "Returns parsed hand, per-decision grading, parse confidence, ICM and multiway approximation notes. "
+            "Use for a user's hand narrative; never for in-progress play."))],
+        solution_size: Annotated[Literal["multi", "single"] | None, Field(
+            description="Omit for automatic single sizing on unequal tournament chip-EV stacks. Set only on explicit request.",
+        )] = None,
+    ) -> dict[str, Any]:
+        """Parse one completed hand and grade each hero decision. Returns parsed_hand, grading_status, solver_coverage with normalized solver_spot, original and snapped sizes, depth retry outcome, and stack_context. For natural language, inspect parsed_hand action order and any open-size assumption before strategy claims. status=ok means parse success only; query_hand_decision for detailed range data."""
+        return self.hands.analyze_text(self.owner(), text, solution_size)
+
+    def analyze_structured_hand(self,
+        hand: dict[str, Any],
+        solution_size: Literal["multi", "single"] | None = None,
+    ) -> dict[str, Any]:
+        """Run the existing full multi-street solver analyzer on a parsed hand object. It includes ICM stack matching and marked multiway heads-up approximations; hard rules errors stop analysis. Use analyze_text_hand first for raw text."""
+        if solution_size is not None:
+            hand = {**hand, "solution_size": solution_size}
+        return self.hands.analyze_structured(self.owner(), hand)
+
+    def query_hand_decision(self,
+        parsed_hand: dict[str, Any],
+        street: Literal["preflop", "flop", "turn", "river"],
+        decision_index: Annotated[int, Field(ge=1, description=(
+            "1-based index of the hero's decision on this street; use 2 for a later "
+            "decision after a raise or check-raise."))] = 1,
+        hand: str | None = None,
+        solution_size: Literal["multi", "single"] | None = None,
+    ) -> dict[str, Any]:
+        """Revisit one exact decision in a completed parsed hand using the bot's ICM, multiway, depth and sizing recovery. Pass parsed_hand from analyze_text_hand and select street plus 1-based decision_index. If solved, returns available sizes, the compressed range grouped by action, optional exact-hand strategy, and normalized followup_spot for other tools. Report no_solution literally; do not infer solver preferences."""
+        if solution_size is not None:
+            parsed_hand = {**parsed_hand, "solution_size": solution_size}
+        return self.hands.query_decision(self.owner(), parsed_hand, street, decision_index, hand)
+
 
 TOOLS = {method.__name__: validate_call(method) for method in (
     NodeTools.query_next_actions, NodeTools.query_spot_solution, NodeTools.advance_solver_node,
     NodeTools.normalize_preflop_node, NodeTools.compare_action_ev,
     NodeTools.query_range_breakdown, NodeTools.compare_solver_spots,
+    NodeTools.search_solver_solutions, NodeTools.query_icm_pressure, NodeTools.query_aggregate_report,
+    NodeTools.query_range_chart, NodeTools.parse_hand_text, NodeTools.analyze_text_hand,
+    NodeTools.analyze_structured_hand, NodeTools.query_hand_decision,
 )}
 
 
-def call(name: str, uid: int, args: dict) -> dict:
+def call(name: str, uid: int, args: dict, *, client=None) -> dict:
     if name not in TOOLS or type(uid) is not int or uid <= 0 or not isinstance(args, dict):
         raise ValueError("Invalid solver tool request")
-    return TOOLS[name](NodeTools(LiveGTOW(), lambda: str(uid)), **args)
+    create = worker_responses(client) if client else None
+    hands = HandAnalysisService(
+        text_parser=partial(parse_block, allow_missing_hand=True, create_response=create),
+        text_analyzer=partial(process_batch, create_response=create),
+    )
+    return TOOLS[name](NodeTools(LiveGTOW(), lambda: str(uid), hands=hands), **args)

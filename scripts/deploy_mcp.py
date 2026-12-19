@@ -28,10 +28,9 @@ def settings(path):
     return {field: config[field] for field in FIELDS}
 
 
-def bundle(edge, config, key, database):
-    from scripts.mcp_catalog import catalog
+def bundle(edge, config, key, database, catalog):
 
-    source = ("import {fetchMcp} from './mcp.ts';\nconst catalog=" + json.dumps(catalog()) +
+    source = ("import {fetchMcp} from './mcp.ts';\nconst catalog=" + json.dumps(catalog) +
               ";\nexport default {fetch(req,env){return fetchMcp(req,env,catalog)}};")
     code = subprocess.check_output(
         ["node_modules/.bin/esbuild", "--bundle", "--format=esm", "--platform=browser", "--minify"],
@@ -40,7 +39,7 @@ def bundle(edge, config, key, database):
         "main_module": "mcp.js", "compatibility_date": "2026-10-01",
         "bindings": [
             {"type": "service", "name": "HANDS", "service": "apw-hands"},
-            {"type": "service", "name": "NODES", "service": "apw-nodes"},
+            {"type": "service", "name": "NODES", "service": "apw-hands"},
             *database,
             *({"type": "secret_text", "name": field, "text": value}
               for field, value in {**config, "APW_HAND_KEY": key}.items()),

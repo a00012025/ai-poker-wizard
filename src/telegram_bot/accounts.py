@@ -1,11 +1,9 @@
 """Telegram commands for GTO Wizard pairing and credential management."""
+from __future__ import annotations
 import asyncio
 import re
 import time
 from datetime import datetime, timedelta, timezone
-
-from telegram import Update
-from telegram.ext import ContextTypes
 
 
 async def _private_account(bot, update, warning="裝置管理僅限私訊 Bot 使用。"):
@@ -18,7 +16,7 @@ async def _private_account(bot, update, warning="裝置管理僅限私訊 Bot �
     return True
 
 
-async def pair_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def pair_command(bot, update, context):
     """Create a short-lived code that pairs the Chrome Extension."""
     from src.gtow.token_sync import (
         PAIR_TTL_MINUTES,
@@ -36,7 +34,7 @@ async def pair_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         await bot.db.create_gtow_device_pairing(
             update.effective_user.id,
-            hash_pair_code(code),
+            hash_pair_code(code, getattr(bot, "sync_pepper", None)),
             expires_at,
         )
     except Exception:
@@ -52,9 +50,9 @@ async def pair_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-async def devices_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def devices_command(bot, update, context):
     """List active Chrome Extension pairings."""
-    from telegram.helpers import escape_markdown
+    from .markup import escape_markdown
 
     from src.gtow.token_sync import short_device_id
 
@@ -80,7 +78,7 @@ async def devices_command(bot, update: Update, context: ContextTypes.DEFAULT_TYP
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
 
-async def revoke_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def revoke_command(bot, update, context):
     """Revoke one Chrome Extension device by its displayed UUID prefix."""
     if not await _private_account(bot, update):
         return
@@ -101,7 +99,7 @@ async def revoke_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 async def settoken_command(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE
+    bot, update, context
 ):
     """Handle /settoken <token> — validate and store user's GTO Wizard token."""
     if not await _private_account(bot, update, "Token 綁定僅限私訊 Bot 使用，請勿在群組貼上 token。"):
@@ -156,7 +154,7 @@ async def settoken_command(
     )
 
 
-async def logout_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def logout_command(bot, update, context):
     """Handle /logout — remove user's GTO Wizard token."""
     label = bot._user_label(update)
     user_id = update.effective_user.id
@@ -165,11 +163,12 @@ async def logout_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
     if bot.db:
         await bot.db.logout_gtow_user(user_id)
 
-    from src.gtow.credentials import invalidate_synced_credentials
-    from src.gtow.token import invalidate_user_token
+    if not getattr(bot, "request_scoped", False):
+        from src.gtow.credentials import invalidate_synced_credentials
+        from src.gtow.token import invalidate_user_token
 
-    invalidate_user_token(user_id)
-    invalidate_synced_credentials(user_id)
+        invalidate_user_token(user_id)
+        invalidate_synced_credentials(user_id)
 
     await update.message.reply_text(
         "已解除 GTO Wizard token，並撤銷所有 Extension 同步裝置。"

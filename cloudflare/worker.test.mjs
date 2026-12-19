@@ -64,7 +64,7 @@ test('webhook authenticates before durable enqueue and does not ack failed sends
 test('manual credentials bypass queue storage and cannot redirect', async t => {
   const e=events();
   t.mock.method(globalThis,'fetch',async()=>Response.redirect('https://example.com/',302));
-  const update={update_id:31,message:{text:'/settoken@mybot test'}};
+  const update={update_id:31,message:{from:{id:17},text:'/settoken@mybot test'}};
   assert.equal((await worker.fetch(telegram(update),e)).status,503);
   assert.deepEqual(e.sent,[]);
 });
@@ -87,15 +87,24 @@ test('only new operations go to the queue, never the device authentication', asy
 });
 
 test('scheduled work uses event time and retries an incomplete delivery',async t=>{
-  const e=events();
-  await worker.scheduled({cron:'0 13 * * SUN',scheduledTime:500},e);
-  assert.deepEqual(e.sent,[{kind:'cron',job:'weekly_scorecard',scheduled_at:500}]);
+  const e={...paired(),OWNER_CHAT_ID:'17',APW_HAND_KEY:'internal'};
+  const stamp=Date.parse('2026-12-20T13:00Z');
+  t.mock.method(Date,'now',()=>stamp+1000);
+  await worker.scheduled({cron:'0 13 * * SUN',scheduledTime:stamp},e);
+  assert.deepEqual(e.sent,[{kind:'cron',job:'weekly_scorecard',scheduled_at:stamp}]);
   let ok=false;
   t.mock.method(globalThis,'fetch',async (url,init)=>{
-    assert.equal(url,'https://origin.ai-poker-wizard.app/v1/events');
-    assert.equal(init.headers['X-APW-Origin'],e.APW_ORIGIN_KEY);
-    return new Response(ok?'\nOK':'\n');
+    const target=new URL(new Request(url,init).url);
+    assert.equal(target.host,'db.example.org');
+    assert.equal(target.searchParams.get('user_id'),'eq.17');
+    return Response.json([{user_id:17,gto_access_token:'fake',gto_access_token_exp:'2099-01-01'}]);
   });
+  e.HANDS={async fetch(url,options){
+    assert.equal(JSON.parse(options.body).uid,17);
+    assert.equal(JSON.parse(options.body).path,'jobs/weekly');
+    assert.equal(options.redirect,'manual');
+    return ok?Response.json({next:null}):new Response('');
+  }};
   const message={body:e.sent[0],ack(){this.done=true},retry(){this.again=true}};
   await worker.queue({messages:[message]},e);
   assert.ok(message.again && !message.done);

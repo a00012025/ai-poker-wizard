@@ -6,18 +6,15 @@ Emits data/scorecards/spot_leaderboard.md and prints it.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
-from zoneinfo import ZoneInfo
 
+from src.taipei import TPE
 from src.training.trainer_url import (
     MTT_DEPTHS, DEPTH_BAND_DEPTHS, drill_url_for_spot, split_trainer_url,
 )
 from src.ledger.action_bias import LOSSY_MIN_BB, dominant_action_bias
-
-TPE = ZoneInfo("Asia/Taipei")
 
 
 def analyze_table_url(day_start_taipei: str, day_end_taipei: str) -> str:
@@ -240,6 +237,7 @@ async def enrich_drill_ranges(items: list[dict], *, conn=None,
     """Provider boundary: every emitted preflop prescription has a grounded range."""
     import logging
     from urllib.parse import parse_qs, urlsplit
+    from src.gtow.api import provider_call
     from src.training.drill_shortcut_ranges import apply_shortcut_hand_groups, SUPPORTED_SHORTCUTS
     if solution_loader is None:
         from src.gtow.api import get_spot_solution
@@ -263,7 +261,7 @@ async def enrich_drill_ranges(items: list[dict], *, conn=None,
                 required = [sample.get("hero_hand") for sample in samples if sample.get("hero_hand")]
                 enriched = []
                 for url in urls:
-                    enriched.append(await asyncio.to_thread(
+                    enriched.append(await provider_call(
                         apply_shortcut_hand_groups, url,
                         solution_loader=solution_loader,
                         next_actions_loader=next_actions_loader,

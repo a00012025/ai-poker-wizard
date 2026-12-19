@@ -1,10 +1,8 @@
 from __future__ import annotations
+from .markup import BadRequest
 
 import json
 
-import telegram
-from telegram import Update
-from telegram.ext import ContextTypes
 
 from src.gtow.api import run_with_user_token
 from .delivery import _split_message
@@ -30,7 +28,7 @@ async def _present_queue_detail(
     else:
         try:
             await query.edit_message_text(html, **kwargs)
-        except telegram.error.BadRequest as exc:
+        except BadRequest as exc:
             if "Message is not modified" not in str(exc):
                 raise
 
@@ -65,7 +63,7 @@ async def _fetch_queue_page(bot, page: int = 0):
     return rows[start : start + QUEUE_PAGE_SIZE], total, page
 
 
-async def queue_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def queue_command(bot, update, context):
     """/queue — owner-only: pending/prescribed practice queue with buttons."""
     if not bot._is_owner(update):
         return
@@ -84,8 +82,8 @@ async def queue_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 async def _queue_drill_detail(
     bot,
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
+    update,
+    context,
     queue_id: int,
     page: int = 0,
     *,
@@ -123,8 +121,8 @@ async def _queue_drill_detail(
 
 async def _queue_show_sources(
     bot,
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
+    update,
+    context,
     queue_id: int,
     page: int = 0,
     *,
@@ -179,8 +177,8 @@ async def _queue_show_sources(
 
 async def _queue_send_live_raw(
     bot,
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
+    update,
+    context,
     hand_id: str,
     *,
     queue_id: int | None = None,
@@ -235,7 +233,7 @@ async def _queue_send_live_raw(
         await context.bot.send_message(update.effective_chat.id, chunk)
 
 
-async def plan_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def plan_command(bot, update, context):
     """/plan — owner-only: resend the latest weekly training plan."""
     if not bot._is_owner(update):
         return
@@ -266,7 +264,7 @@ async def plan_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def _queue_expand_review(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE, queue_id: int
+    bot, update, context, queue_id: int
 ):
     """qex:<queue_id> — show a review hand's graded decisions as a sub-menu;
     each row's ➕ button adds that decision as a manual drill (§6.2)."""
@@ -307,8 +305,8 @@ async def _queue_expand_review(
 
 async def _queue_add_manual(
     bot,
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
+    update,
+    context,
     queue_id: int,
     decision_ref,
 ):
@@ -427,7 +425,7 @@ async def handle_queue_button(bot, update, context):
                         query.message.reply_markup, data, done_text="✅ 已完成"
                     )
                 )
-            except telegram.error.BadRequest as exc:
+            except BadRequest as exc:
                 if "Message is not modified" not in str(exc):
                     bot.log.exception("Failed to refresh weekly plan after qcl")
             return
@@ -442,7 +440,7 @@ async def handle_queue_button(bot, update, context):
             html, parse_mode="HTML", disable_web_page_preview=True,
             reply_markup=bot._rows_to_markup(buttons),
         )
-    except telegram.error.BadRequest as exc:
+    except BadRequest as exc:
         if action == "qpg":
             raise
         if "Message is not modified" not in str(exc):

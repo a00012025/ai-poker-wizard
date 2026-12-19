@@ -78,7 +78,6 @@ def project_ref():
 def bindings():
     """Retrieve scoped Supabase keys for the private service and initial API deployment."""
     app = dotenv_values(ROOT / ".env")
-    origin = dotenv_values(PRIVATE / "origin.env")
     project = project_ref()
     result = httpx.get(f"https://api.supabase.com/v1/projects/{project}/api-keys",
                        headers={"Authorization": "Bearer " + app["SUPABASE_ACCESS_TOKEN"]})
@@ -88,7 +87,6 @@ def bindings():
         "SUPABASE_URL": f"https://{project}.supabase.co",
         "SUPABASE_SERVICE_ROLE_KEY": service,
         "GTOW_SYNC_PEPPER": app["GTOW_SYNC_PEPPER"],
-        "APW_ORIGIN_KEY": origin["APW_ORIGIN_KEY"],
     }
     return [{"name": k, "type": "secret_text", "text": v} for k, v in secrets.items()]
 
@@ -152,20 +150,6 @@ def verify(base, headers, jobs):
                 break
 
 
-def hands_bundle(key, database):
-    """Package application code only. Private service without a public route."""
-    from scripts.deploy_nodes import python_bundle
-    from src.solver.mode_catalog import build_catalog
-    files = python_bundle(EDGE, ROOT, "worker_hands", key, [
-        *database,
-        *({"type": "secret_text", "name": field, "text": os.environ[field]}
-          for field in ("BOT_TOKEN", "OWNER_CHAT_ID", "OPENAI_API_KEY")),
-    ])
-    catalog = "src/solver/_catalog.py"
-    files[catalog] = (catalog, build_catalog(ROOT / ".game_modes_cache.json"), "text/x-python")
-    topics = "src/training/daily_topics.json"
-    files[topics] = (topics, (ROOT / topics).read_bytes(), "application/octet-stream")
-    return files
 
 
 def main():
@@ -210,16 +194,18 @@ def main():
     bundle = subprocess.check_output(
         ["node_modules/.bin/esbuild", "worker.js", "--bundle", "--format=esm",
          "--platform=browser", "--minify"], cwd=EDGE)
-    nodes = deploy_nodes.bundle(EDGE, hands_key)
     secrets = bindings()
     database = [item for item in secrets if item["name"] in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")]
-    mcp_files = deploy_mcp.bundle(EDGE, mcp, hands_key, database)
+    from scripts import hyperdrive, mcp_catalog
+    catalog = mcp_catalog.catalog()
+    mcp_files = deploy_mcp.bundle(EDGE, mcp, hands_key, database, catalog)
+    db_id = hyperdrive.provision(account, headers, os.environ["SUPABASE_CONN"], project_ref())
+    db_key = hmac.digest(key.encode(), b"apw:private-db:v1", "sha256").hex()
+    services = deploy_nodes.services(EDGE, ROOT, hands_key, db_key, db_id, database, owner, catalog)
     queue = event_queue(base, headers)
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
-    if args.bootstrap:
-        metadata["bindings"] = secrets
-    else:
-        metadata["keep_bindings"] = ["secret_text"]
+    metadata["bindings"] = secrets
+
     metadata.setdefault("bindings", []).extend([
         {"type": "service", "name": "HANDS", "service": "apw-hands"},
         {"type": "secret_text", "name": "APW_HAND_KEY", "text": hands_key},
@@ -229,7 +215,7 @@ def main():
         {"type": "queue", "name": "EVENTS", "queue_name": QUEUE},
         {"type": "secret_text", "name": "TELEGRAM_WEBHOOK_SECRET", "text": secret},
     ])
-    for name, files in (("apw-hands", hands_bundle(hands_key, database)), ("apw-nodes", nodes)):
+    for name, files in services:
         upload("/scripts/" + name, files=files)
         private = httpx.post(base + f"/scripts/{name}/subdomain", headers=headers,
                              json={"enabled": False, "previews_enabled": False}, timeout=20)
@@ -258,6 +244,8 @@ def main():
     with deploy_mcp.route(cfg["CLOUDFLARE_ZONE_ID"], headers):
         verify(base, headers, jobs)
     enable_webhook(secret)
+    from src.main import register_commands
+    register_commands(telegram, os.environ["ADMIN_CHAT_ID"])
 
 
 if __name__ == "__main__":

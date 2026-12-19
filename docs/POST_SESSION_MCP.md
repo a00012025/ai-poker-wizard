@@ -5,9 +5,9 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 
 `apw-mcp` 透過 Cloudflare Workers Route `mcp.ai-poker-wizard.app/*` 驗證 Auth0 簽章、使用者與 scope。正式 audience 固定為 `https://mcp.ai-poker-wizard.app/mcp`。部署時從 FastMCP 註冊表產生工具與資源目錄。教練指南在入口直接回傳，`evaluate_hand`、`validate_hand`、`resolve_icm_spot` 經私有服務綁定交給 `apw-hands`，共用 `src/post_session/hand_tools.py`。
 
-私有 `apw-nodes` 與 FastMCP 共用 `src/post_session/worker_nodes.py`。翻前座位轉換不需連線。另六項工具涵蓋下一步、策略、分支、動作 EV、範圍分解與多情境比較，限有效本人授權與支援的 chip EV 節點。原生模式、ICM 與預估超過免費額度的比較保留在原服務。部署以 `cloudflare/pylock.toml` 指定的 WebAssembly 版本安裝 Pydantic 和 Python Workers SDK，讀取前檢查各 wheel 的 SHA-256。升級 Python 相容日期時，以 pywrangler sync 重新產生相符的鎖定檔並重播工具案例。
+私有 Python Worker `apw-hands` 執行 `src/post_session/worker_nodes.py` 裡的所有已註冊查詢，包括原生模式、ICM、範圍圖與多情境比較。`normalize_preflop_node` 與 `parse_hand_text` 無需 GTOW 授權。查詢 solver 時僅使用該帳號尚未過期的 access，到期需從 Extension 重新同步。部署以 `cloudflare/pylock.toml` 鎖定 WebAssembly 依賴。升級 Python 相容日期時，以 pywrangler sync 重新產生相符的鎖定檔並重播工具案例。
 
-其他已註冊的工具仍經同一主機的代理 DNS 與 Tunnel 送至 FastMCP，再驗證一次授權。保留 Tunnel 與本機服務，勿把這個 hostname 改成 Worker Custom Domain。首次建立路由後若驗收失敗，部署腳本會移除該次新增的路由。既有路由需回退時，先確認本機服務與 Tunnel 健康，再停用上述路由並重新驗收。
+保留 `mcp.ai-poker-wizard.app` 的 Cloudflare 代理 DNS 與 zone route。入口只分派給內部服務，不將使用者的 Bearer token 轉送給其他來源。回退時保持路由，依[故障與回退](handoffs/extension-3.md#故障與回退) 還原相容的 Worker 版本。
 
 
 ## Study 工具選擇
@@ -137,14 +137,13 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 1. 在 BotFather 註冊 OAuth broker 的 Telegram 登入 callback。broker 須驗證 Telegram OIDC 身分，將固定數字 ID **以字串**寫入指定 claim。僅允許一位使用者，不能採用 username 或可編輯欄位。先[同步該帳號的 GTOW session](GTOW_TOKEN_SYNC_DEPLOY.md)。
 2. Broker 公布 OAuth metadata，支援 authorization code 與 S256 PKCE。每個 client 分別註冊精確 callback。簽發短效 RS256 JWT，header 帶 `kid`、`typ=at+jwt`，claims 含 `iss`、`aud`（公開的 `https://<review-host>/mcp`）、`exp`、`iat`、`sub`、`client_id`、含 `review:read` 的 `scope` 和 Telegram ID。
 
-3. 複製[環境範本](../.env.mcp.example) 至私有 `.env.mcp`，填齊六項，client ID 以逗號分隔。正式環境的兩個程序共用生命週期，任一退出都會重啟整個 bot 容器。
-4. 正式環境的新 MCP 讀取同一份設定，由 Compose 覆寫 `APW_MCP_RESOURCE=https://mcp.ai-poker-wizard.app/mcp`。Auth0 API Identifier 和 JWT 的 `aud` 須匹配此網址。為每個核准 client 設定 `review:read` user grant。舊站簽發的 access token 無法用於新站。
-5. 依[部署技能](../.claude/skills/deploy/SKILL.md) 部署主機，核對 [Cloudflare Tunnel 路由](handoffs/extension-3.md#部署邊界)。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。
+3. 複製[環境範本](../.env.mcp.example) 至私有 `.env.mcp`，填齊六項，client ID 以逗號分隔。
+4. 正式環境由部署工具指定 `APW_MCP_RESOURCE=https://mcp.ai-poker-wizard.app/mcp`。Auth0 API Identifier 和 JWT 的 `aud` 須匹配此網址。為每個核准 client 設定 `review:read` user grant。舊站簽發的 access token 無法用於新站。
+5. 依[部署技能](../.claude/skills/deploy/SKILL.md) 部署 Workers，核對 [Cloudflare 路由](handoffs/extension-3.md#部署邊界)。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。
 
 ## 驗收
 
 ```sh
-docker compose ps
 REVIEW_HOST=mcp.ai-poker-wizard.app
 curl -fsS "https://${REVIEW_HOST}/.well-known/oauth-protected-resource/mcp"
 curl -isS -X POST "https://${REVIEW_HOST}/mcp"
@@ -159,5 +158,5 @@ curl -isS -X POST "https://${REVIEW_HOST}/mcp"
 ```sh
 uv run --no-project --with-requirements requirements-mcp.txt --with pytest \
   --with pillow --with python-dotenv --with openai \
-  python -m pytest -q tests/test_mcp_*.py tests/test_bot_mcp_runtime.py
+  python -m pytest -q tests/test_mcp_*.py tests/test_worker_mcp_review.py
 ```

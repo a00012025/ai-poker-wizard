@@ -14,9 +14,7 @@ import time
 import uuid
 from pathlib import Path
 
-import requests
 
-from src.gtow.credentials import request_credentials, retry_after_unauthorized
 
 API_BASE = "https://api.gtowizard.com"
 ORIGIN = "https://app.gtowizard.com"
@@ -53,6 +51,7 @@ def get_client_id(path: Path | str = _CLIENT_ID_PATH) -> str:
 
 
 def _headers() -> dict:
+    from src.gtow.credentials import request_credentials
     credentials = request_credentials()
     return {
         "authorization": f"Bearer {credentials.access_token}",
@@ -89,6 +88,9 @@ def _request(method: str, url: str, request_fn=None, _sleep=time.sleep,
     own issue rate — the probe found GTOW soft-throttles via latency (not 429)
     above ~10 req/s, so keep aggregate rate modest.
     """
+    if request_fn is None:
+        import requests
+        from src.gtow.credentials import retry_after_unauthorized
     fn = request_fn or requests.request
     auth_retried = False
     for attempt in range(_MAX_RETRIES + 1):
@@ -107,32 +109,34 @@ def _request(method: str, url: str, request_fn=None, _sleep=time.sleep,
         if r.status_code in (429, 500, 502, 503, 504) and attempt < _MAX_RETRIES:
             _sleep(_backoff_delay(attempt))
             continue
-        if r.status_code in soft_statuses:
-            return None
-        if r.status_code == 400:
-            try:
-                payload = r.json()
-            except (ValueError, TypeError):
-                payload = None
-            if (isinstance(payload, dict) and
-                    (payload.get("code"), payload.get("detail")) in (
-                        ("VALIDATION_ERROR", "Incorrect actions"),
-                        ("VALIDATION_ERROR", "Invalid input"),
-                        ("NO_MORE_PLAYERS", "No more players"),
-                    )):
-                raise InvalidHandActionsError(
-                    f"GTOW Analyze rejected hand actions for {url}"
-                )
-        if r.status_code >= 400:
-            raise RuntimeError(f"GTOW Analyze API {r.status_code} for {url}: {r.content[:300]!r}")
-        return r.json()
+        return decode_response(r, soft_statuses)
     raise RuntimeError(f"GTOW Analyze API retries exhausted for {url}")
 
 
-def list_hands(since_iso: str, until_iso: str | None = None, offset: int = 0,
-               limit: int = 100, ordering: list[str] | None = None,
-               request_fn=None, _sleep=time.sleep) -> dict:
-    body = {
+def decode_response(r, soft_statuses=()):
+    if r.status_code in soft_statuses:
+        return None
+    if r.status_code == 400:
+        try:
+            payload = r.json()
+        except (ValueError, TypeError):
+            payload = None
+        if (isinstance(payload, dict) and
+                (payload.get("code"), payload.get("detail")) in (
+                    ("VALIDATION_ERROR", "Incorrect actions"),
+                    ("VALIDATION_ERROR", "Invalid input"),
+                    ("NO_MORE_PLAYERS", "No more players"),
+                )):
+            raise InvalidHandActionsError(
+                "GTOW Analyze rejected hand actions"
+            )
+    if r.status_code >= 400:
+        raise RuntimeError(f"GTOW Analyze API {r.status_code}")
+    return r.json()
+
+
+def list_body(since_iso, until_iso, offset, limit, ordering=None):
+    return {
         "filters": {
             "played_at__range": [since_iso, until_iso],
             "analyzer_game_format": "TOURNAMENT",
@@ -141,6 +145,12 @@ def list_hands(since_iso: str, until_iso: str | None = None, offset: int = 0,
                        "ordering": ordering or ["played_at"]},
         "response_fields": LIST_FIELDS,
     }
+
+
+def list_hands(since_iso: str, until_iso: str | None = None, offset: int = 0,
+               limit: int = 100, ordering: list[str] | None = None,
+               request_fn=None, _sleep=time.sleep) -> dict:
+    body = list_body(since_iso, until_iso, offset, limit, ordering)
     return _request("POST", f"{API_BASE}/v4/hand-history/hands/",
                     request_fn=request_fn, _sleep=_sleep, json=body)
 

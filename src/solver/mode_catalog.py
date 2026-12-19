@@ -22,11 +22,15 @@ def decode(payload):
     return json.loads(zlib.decompress(b64decode(payload)))
 
 
-def build_catalog(path: Path) -> bytes:
-    """Return the source for src/solver/_catalog.py. No per-user records are included."""
+def split_catalog(path: Path):
     modes = json.loads(path.read_bytes())
-    rows = {mode["name"]: _encode(mode) for mode in modes}
+    rows = {mode["name"]: _encode(mode).decode("ascii") for mode in modes}
     if not rows or len(rows) != len(modes):
         raise ValueError("Expected a nonempty solver catalog with unique mode names")
-    index = _encode(list(visible_modes(modes)))
+    return _encode(list(visible_modes(modes))), rows
+
+
+def build_catalog(path: Path) -> bytes:
+    """Standalone catalog for the range worker and offline solver replays."""
+    index, rows = split_catalog(path)
     return f"INDEX = {index!r}\nROWS = {rows!r}\n".encode()

@@ -154,7 +154,7 @@ def hand_id_for(block: str, date_str: str) -> str:
 
 
 def process_batch(text: str, date_str: str | None = None,
-                  progress=print, *, solution_size: str | None = None, _allow_parallel: bool = True) -> dict:
+                  progress=print, *, create_response=None, solution_size: str | None = None, _allow_parallel: bool = True) -> dict:
     """Parse + validate + grade a batch. Pure of DB — returns the full result."""
     date_str = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     base_dt = datetime.fromisoformat(f"{date_str}T12:00:00+00:00")
@@ -162,7 +162,7 @@ def process_batch(text: str, date_str: str | None = None,
     workers = max(1, min(int(os.getenv("LIVE_GRADE_WORKERS", "3")), 4))
     user_id = os.getenv("GTOW_USER_ID")
     total = len(blocks)
-    if _allow_parallel and user_id and total > 1 and workers > 1:
+    if _allow_parallel and create_response is None and user_id and total > 1 and workers > 1:
         from concurrent.futures import ThreadPoolExecutor, as_completed
 
         from src.gtow.api import clear_user_token, set_user_token
@@ -185,12 +185,12 @@ def process_batch(text: str, date_str: str | None = None,
                 progress(f"[{count}/{total}] completed")
             hands = [job.result() for job in jobs]
     else:
-        hands = [_process_hand(block, i, total, date_str, base_dt, progress, solution_size)
+        hands = [_process_hand(block, i, total, date_str, base_dt, progress, solution_size, create_response)
                  for i, block in enumerate(blocks, 1)]
     return _summarize_session({"date": date_str, "hands": hands})
 
 
-def _process_hand(block, i, total, date_str, base_dt, progress, solution_size):
+def _process_hand(block, i, total, date_str, base_dt, progress, solution_size, create_response=None):
     """Grade one hand. Only the owning session builds queue candidates."""
     from src.hands.validator import validate_hand
 
@@ -198,7 +198,7 @@ def _process_hand(block, i, total, date_str, base_dt, progress, solution_size):
     entry = {"idx": i, "raw": block, "hand_id": None, "ok": False,
              "error": None, "echo": None, "decisions": [],
              "validation_soft": [], "repairs": []}
-    hand = parse_block(block)
+    hand = parse_block(block, create_response=create_response) if create_response else parse_block(block)
     if hand is None or hand.get("_refused"):
         entry["error"] = "parse_failed" if hand is None else "parse_refused"
         entry["refusal"] = list((hand or {}).get("_refused") or [])
@@ -381,13 +381,13 @@ async def persist(conn, result: dict) -> None:
     await _enqueue_report_drills(conn, result["queue"])
 
 
-def process_resend_block(block: str, date_str: str | None = None) -> dict:
+def process_resend_block(block: str, date_str: str | None = None, *, create_response=None) -> dict:
     """Parse/grade one corrected live hand block. Pure of DB.
 
     A failed replacement is returned as a display-shaped failed hand and must be
     reported without mutating the old ledger/session/queue footprint.
     """
-    single = process_batch(block, date_str)
+    single = process_batch(block, date_str, create_response=create_response)
     if single.get("hands"):
         return single["hands"][0]
     return {

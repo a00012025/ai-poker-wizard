@@ -1,22 +1,12 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {current,canReadGTOW,isLinked} from './gtow.ts';
+import {current,isLinked} from './gtow.ts';
 import {InputError} from './execute.ts';
 
 type Env = {
-  APW_ALLOWED_TELEGRAM_ID?:string;
   APW_HAND_KEY:string;
   HANDS:{fetch(url:string,init:RequestInit):Promise<Response>};
 };
 
-export function handChecks(env:Pick<Env,'APW_ALLOWED_TELEGRAM_ID'>) {
-  // The owner's coach also needs the private MCP tools.
-  const study = async (db:SupabaseClient,uid:number) =>
-    !!env.APW_ALLOWED_TELEGRAM_ID && String(uid)!==env.APW_ALLOWED_TELEGRAM_ID &&
-      await canReadGTOW(db,uid);
-  return {'study/analyze':study,'study/followup':study,
-    'training/start':canReadGTOW,'training/change':canReadGTOW,
-    'drills/preview':canReadGTOW,'drills/template':canReadGTOW,'drills/create':canReadGTOW};
-}
 
 function operation(path:string) {
   return async (db:SupabaseClient,uid:number,body:Record<string,unknown>,env:Env) => {

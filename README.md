@@ -87,7 +87,7 @@ MTT 短期結果的雜訊太大，因此系統用以下指標導航：
 - Telegram 一次性配對 Chrome Extension，多台 Desktop Chrome 可分別撤銷。
 - Extension 自動同步瀏覽器正在使用的 GTOW session，不需反覆手貼 token。
 - 原始 token 不寫入 Chrome storage；裝置只保存可撤銷的 device credential。
-- Popup 可一鍵攝取 Analyze hands，也保留 `/settoken` 手動備援。
+- Popup 可一鍵攝取 Analyze hands。查詢需要本人有效的 GTOW 授權，到期後請開啟 GTOW 並從 Extension 同步。
 
 Extension 安裝與安全說明見 [`chrome-extension/README.md`](chrome-extension/README.md)。
 
@@ -122,7 +122,7 @@ GTOW Analyze / 線下手牌入帳
 
 ### 部署 Telegram Webhook
 
-請參閱[部署流程](.claude/skills/deploy/SKILL.md)與[正式環境拓撲](docs/handoffs/extension-3.md)。Cloudflare Worker 接收更新，Queue 將任務分派給私有 Python Worker 或仍在遷移的 Python 來源站。Supabase 保存對話。單獨啟動 Python 不會接收訊息。
+請參閱[部署流程](.claude/skills/deploy/SKILL.md)與[正式環境拓撲](docs/handoffs/extension-3.md)。Cloudflare Worker 接收更新，透過 Queue 將耗時任務交給私有 Python Worker。Supabase 保存對話。正式環境無需本機容器或 Tunnel。
 
 在已完成授權與網域設定的部署主機更新 main 後，執行 `bash scripts/deploy.sh`。OpenAI 負責文字、截圖、線下速記解析和教練追問。
 
@@ -174,7 +174,6 @@ Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call
 | `/pair` | 配對 Chrome Extension（私訊） |
 | `/devices` | 查看同步裝置（私訊） |
 | `/revoke <ID>` | 撤銷同步裝置（私訊） |
-| `/settoken <JWT>` | 手動 GTOW token 備援（私訊） |
 | `/logout` | 移除 GTOW session 並撤銷裝置 |
 | `/clear` | 清除對話上下文 |
 

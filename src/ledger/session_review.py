@@ -18,6 +18,7 @@ import asyncio
 from functools import cache
 from html import escape
 
+from src.gtow.api import provider_call
 from src.training import queue_feed as qf, queue_sources
 from src.ledger.action_bias import bias_suffix
 from src.ledger.action_bias import LOSSY_MIN_BB
@@ -186,7 +187,7 @@ async def _spot_items(conn, session_id: int,
             conn, entries, depths=queue_sources.depths_for_scope(row["prescription_scope"]),
             solver_user_id=user_id)
         postflop = bool(evidence) and all(e.get("street") != "preflop" for e in evidence)
-        is_hu = postflop and await asyncio.to_thread(_entries_are_all_real_hu, evidence)
+        is_hu = postflop and await provider_call(_entries_are_all_real_hu, evidence)
         desc = hand_desc(row, is_real_hu=is_hu) + bias_suffix(bias)
         out.append({
             "desc": desc,
@@ -215,13 +216,13 @@ async def _decision_items(conn, session_id: int,
         row = dict(r)
         entries = queue_sources.json_list(row["source_hands"])
         exact_url = exact_analyze_url([row["ref_hand_id"]])
-        detail = await asyncio.to_thread(load, row.get("raw_path"))
+        detail = await provider_call(load, row.get("raw_path"))
         action_ctx = decision_action_context(row, detail)
         is_real_hu = bool(action_ctx.get("is_real_hu"))
         row["max_ev"] = row.get("ev_loss_bb")
         row["worst_street"] = row.get("street")
         row["worst_idx"] = row.get("decision_idx")
-        study_link = (await asyncio.to_thread(_decision_study_link, row, user_id, detail)
+        study_link = (await provider_call(_decision_study_link, row, user_id, detail)
                       if detail else None)
         if study_link:
             row.update(
@@ -271,6 +272,9 @@ def _decision_study_link(row: dict, user_id: int | None, detail: dict) -> dict |
     """
     token_bound = False
     try:
+        from src.gtow.api import has_scoped_transport, current_identity
+        if has_scoped_transport():
+            return qf._study_solution_link(row, detail=detail) if current_identity()[2] == user_id else None
         if user_id is not None:
             from src.gtow.credentials import get_user_credentials
             from src.gtow.api import set_user_token

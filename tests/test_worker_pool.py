@@ -1,0 +1,60 @@
+import asyncio
+import json
+from datetime import datetime, timezone
+from uuid import UUID
+
+import pytest
+
+from src.worker_pool import Pool
+
+
+class Stub:
+    def __init__(self):
+        self.calls = []
+
+    async def open(self,key):
+        assert key=='internal'
+        return self
+
+    async def query(self,sql,args):
+        self.calls.append((sql,json.loads(args)))
+        return json.dumps({'fields':[['id',20],['at',1184],['key',2950],['doc',3802],['n',17]],
+                           'rows':[['9223372036854775000','2026-01-01T00:00:00+00:00',
+                                    '00000000-0000-0000-0000-000000000001','{"x":1}','AQI=']],
+                           'status':'UPDATE 1'})
+
+    async def close(self):
+        self.calls.append(('CLOSED',[]))
+
+
+def test_native_types_and_rollback():
+    stub=Stub()
+    async def run():
+        pool=Pool(stub,'internal')
+        async with pool.acquire() as c:
+            async with c.transaction():
+                with pytest.raises(ValueError):
+                    async with c.transaction():
+                        row=await c.fetchrow('read',9223372036854775000)
+                        assert row['id']==row[0]==9223372036854775000
+                        assert row['doc']=='{"x":1}' and row['n']==b'\x01\x02'
+                        assert row['at']==datetime(2026,1,1,tzinfo=timezone.utc)
+                        assert row['key']==UUID(int=1)
+                        raise ValueError
+                assert await c.execute('write',row['at'],row['key'])=='UPDATE 1'
+    asyncio.run(run())
+    names=[s.split()[0] for s,a in stub.calls]
+    assert names[0]=='BEGIN' and names[-2:]==['COMMIT','CLOSED']
+    assert 'SAVEPOINT' in names and 'ROLLBACK' in names
+    assert stub.calls[2][1]==['9223372036854775000']
+
+
+def test_batch_uses_one_rpc_with_typed_parameters():
+    class Batch(Stub):
+        async def many(self,sql,rows):
+            self.calls.append((sql,json.loads(rows)))
+    stub=Batch()
+    asyncio.run(Pool(stub,'internal').executemany('insert',[(n,b'x') for n in range(200)]))
+    assert [sql for sql,rows in stub.calls]==["BEGIN","insert","COMMIT","CLOSED"]
+    assert len(stub.calls[1][1])==200
+    assert stub.calls[1][1][199]==[199,{'$bytes':'eA=='}]

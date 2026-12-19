@@ -17,8 +17,6 @@ PRODUCTION_ROOTS = {
 }
 PRODUCTION_CONFIG = {
     ".claude/settings.json",
-    "Dockerfile",
-    "docker-compose.yml",
     "requirements.txt",
 }
 

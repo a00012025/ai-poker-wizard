@@ -4,7 +4,6 @@ import asyncio
 from contextvars import ContextVar
 import uuid
 
-from telegram import Update
 from src.telegram_bot.state import encode, decode
 
 
@@ -61,7 +60,7 @@ async def _claim(pool, number, chat, lease):
 
 async def _dispatch(pool, app, update, lease):
     # Renew only while this delivery runs. Don't pin a connection during external I/O.
-    if _capture_error not in app.error_handlers:
+    if hasattr(app, "error_handlers") and _capture_error not in app.error_handlers:
         app.add_error_handler(_capture_error)
     errors = []
     token = _errors.set(errors)
@@ -87,7 +86,11 @@ async def _dispatch(pool, app, update, lease):
 
 
 async def handle_update(pool, application, wizard, payload: dict):
-    update = Update.de_json(payload, application.bot)
+    from telegram import Update
+    await dispatch_update(pool, application, wizard, Update.de_json(payload, application.bot))
+
+
+async def dispatch_update(pool, application, wizard, update):
     if not update or not update.effective_chat or not update.effective_user:
         return
     chat, user = update.effective_chat.id, update.effective_user.id

@@ -3,14 +3,25 @@ import gzip
 import json
 import os
 import re
-from contextlib import closing
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
-import psycopg2
+_pool = ContextVar("ledger_pool", default=None)
+
+
+@contextmanager
+def bind(pool):
+    """Route synchronous archive readers to the scoped Hyperdrive adapter."""
+    token = _pool.set(pool)
+    try:
+        yield
+    finally:
+        _pool.reset(token)
 
 
 def cloud():
-    return os.getenv("APW_STATELESS") == "1"
+    return _pool.get() is not None or os.getenv("APW_STATELESS") == "1"
 
 
 def key(path):
@@ -25,6 +36,11 @@ def read_detail(path):
     args = key(path)
     if not args:
         return None
+    if (pool := _pool.get()) is not None:
+        from pyodide.ffi import run_sync
+        kind, hand = args
+        return run_sync(fetch(pool, kind, [hand])).get(hand)
+    import psycopg2
     with closing(psycopg2.connect(os.environ["SUPABASE_CONN"], connect_timeout=10)) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT payload FROM ledger_archive WHERE kind=%s AND hand_id=%s", args)

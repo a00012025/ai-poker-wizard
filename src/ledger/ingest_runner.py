@@ -357,12 +357,22 @@ async def run_pipeline(user_id: int, progress, *, mode: str = "incremental",
             else:
                 guard_skipped = True
     counts = {key: int(value) for key, value in re.findall(r"(\w+)=(\d+)", summary)}
+    result, notify = format_outcome(counts, full_import, escalated, verify_tail if rc_v == 2 else None,
+                                    guard_skipped, summary)
+    logger.info(
+        f"[ingest-perf] pipeline done mode={mode} elapsed={time.monotonic() - pipeline_started:.1f}s "
+        f"full_import={full_import} escalated={escalated} guard_skipped={guard_skipped}"
+    )
+    return result, notify
+
+
+def format_outcome(counts, full_import, escalated, verify_tail, guard_skipped, summary=""):
     result = _format_summary(summary, counts)
     if full_import:
         result += "\n• 範圍：全量匯入（自 ledger epoch）"
     elif escalated:
         result += "\n• 範圍：已執行全量補齊"
-    if rc_v == 2:
+    if verify_tail:
         # A full sweep structurally cannot repair this (GTOW-side deletions
         # or hands played before the epoch) — report it, don't hard-fail.
         result += f"\n⚠️ 對數仍不符（{verify_tail}）— 可能有 GTOW 端刪除或 epoch 前的手牌"
@@ -371,10 +381,6 @@ async def run_pipeline(user_id: int, progress, *, mode: str = "incremental",
     if counts.get("list") == counts.get("detail") == 0:
         result += ("\n（歷史手牌都已在資料庫，沒有新增）" if full_import
                    else "\n（沒有新手牌 — 若剛上傳，GTOW 可能還在處理，稍後再點一次）")
-    logger.info(
-        f"[ingest-perf] pipeline done mode={mode} elapsed={time.monotonic() - pipeline_started:.1f}s "
-        f"full_import={full_import} escalated={escalated} guard_skipped={guard_skipped}"
-    )
     return result, counts.get("list") != 0
 
 
@@ -396,12 +402,16 @@ async def _recent_permanent_mismatch(pool, user_id: int) -> bool:
     a full sweep ran AND still couldn't reconcile — the signal that another
     full sweep would be wasted effort (deferred #9)."""
     async with pool.acquire() as conn:
-        return bool(await conn.fetchval(
-            "SELECT EXISTS (SELECT 1 FROM gtow_ingest_requests "
-            "  WHERE user_id=$1 AND status='done' "
-            "    AND finished_at > now() - interval '24 hours' "
-            "    AND result LIKE '%全量補齊%' AND result LIKE '%對數仍不符%')",
-            user_id))
+        return await recent_mismatch(conn, user_id)
+
+
+async def recent_mismatch(conn, user_id):
+    return bool(await conn.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM gtow_ingest_requests "
+        "  WHERE user_id=$1 AND status='done' "
+        "    AND finished_at > now() - interval '24 hours' "
+        "    AND result LIKE '%全量補齊%' AND result LIKE '%對數仍不符%')",
+        user_id))
 
 
 async def _set(pool, req_id, **fields):

@@ -25,7 +25,8 @@ from src.ledger.distill import (
 ROOT = Path(__file__).resolve().parents[2]
 progress = logging.getLogger(__name__)
 RAW = ROOT / "data" / "gtow_raw"
-GTOW_PLAYED_AT_TZ = ZoneInfo(os.getenv("GTOW_PLAYED_AT_TZ", "Asia/Taipei"))
+_tz = os.getenv("GTOW_PLAYED_AT_TZ", "Asia/Taipei")
+GTOW_PLAYED_AT_TZ = timezone(timedelta(hours=8)) if _tz == "Asia/Taipei" else ZoneInfo(_tz)
 EPOCH_SINCE = "2026-02-28T16:00:00.000Z"     # 2026-03-01 Taipei
 HAND_COLS = [
     "gtow_hand_id", "played_at", "tournament_id", "tournament_name",
@@ -323,7 +324,7 @@ async def incremental_since(conn) -> str:
     return since
 
 
-async def _repair_missing_list_rows(conn, rows) -> int:
+async def _repair_missing_list_rows(conn, rows, list_page=None) -> int:
     """Recover raw list rows for pending DB hands after archive loss.
 
     The list endpoint supports a narrow played-at range, so repair each missing
@@ -340,8 +341,11 @@ async def _repair_missing_list_rows(conn, rows) -> int:
         offset = 0
         row = None
         while True:
-            page = await asyncio.to_thread(
-                gapi.list_hands, since, until, offset, _LIST_PAGE_SIZE)
+            if list_page:
+                page = await list_page(since, until, offset, _LIST_PAGE_SIZE)
+            else:
+                page = await asyncio.to_thread(
+                    gapi.list_hands, since, until, offset, _LIST_PAGE_SIZE)
             items = page.get("items", [])
             row = next((item for item in items
                         if item.get("hand_id") == r["gtow_hand_id"]), None)
@@ -361,14 +365,15 @@ async def _repair_missing_list_rows(conn, rows) -> int:
     return repaired
 
 
-async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = False
-                       ) -> tuple[int, int, int, int, int]:
+async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = False,
+                       rows=None, fetch_details=None, list_page=None) -> tuple[int, int, int, int, int]:
     started = time.monotonic()
     status = "skipped_zeroloss" if backfill_skipped else "pending"
     pending_started = time.monotonic()
-    rows = await conn.fetch(
-        "SELECT gtow_hand_id, played_at FROM ledger_hands "
-        "WHERE detail_status=$1 AND source='online' ORDER BY played_at", status)
+    if rows is None:
+        rows = await conn.fetch(
+            "SELECT gtow_hand_id, played_at FROM ledger_hands "
+            "WHERE detail_status=$1 AND source='online' ORDER BY played_at", status)
     pending_query_s = time.monotonic() - pending_started
     load_started = time.monotonic()
     async def load_pending():
@@ -382,7 +387,7 @@ async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = Fals
     if missing_archive_rows:
         progress.info(f"  detail prep: repairing {len(missing_archive_rows)} pending hands "
               "missing raw list archive")
-        repaired_archive_rows = await _repair_missing_list_rows(conn, missing_archive_rows)
+        repaired_archive_rows = await _repair_missing_list_rows(conn, missing_archive_rows, list_page)
         list_rows = await load_pending()
     missing_archive_hids = [r["gtow_hand_id"] for r in rows
                             if r["gtow_hand_id"] not in list_rows]
@@ -472,7 +477,7 @@ async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = Fals
     for start in range(0, total_detail, _DETAIL_BATCH):
         chunk = needs_detail[start:start + _DETAIL_BATCH]
         fetch_started = time.monotonic()
-        dets = await _fetch_details_concurrent(
+        dets = await (fetch_details or _fetch_details_concurrent)(
             [hid for hid, _, _ in chunk], on_progress=_emit,
             _done_base=start, _total=total_detail)
         fetch_s += time.monotonic() - fetch_started

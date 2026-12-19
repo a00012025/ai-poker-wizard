@@ -173,7 +173,7 @@ def test_review_preflop_url_preserves_shared_solver_selected_range(monkeypatch):
     hand = {'hero_hand': 'Q7o', 'effective_bb': 40}
     option = {'street': 'preflop', 'depth_scope': 'medium', 'decision_idx': 0,
               'spot_category': 'RFI', 'position': 'BTN'}
-    def build(decisions, depths, *, hand_loader):
+    def build(decisions, depths, *, hand_loader, range_batch=None):
         seen.append((decisions, depths, hand_loader(decisions[0], detail_loader=None)))
         return 'https://app.gtowizard.com/practice/trainer?fh_groups=Q6o,Q7o,AA'
     monkeypatch.setattr(queue_solver, 'queue_drill_url_for_decisions', build)

@@ -216,14 +216,17 @@ def parse_hand(text: str, include_folds: bool = False) -> dict | None:
 def parse_file(filepath: str | Path, include_folds: bool = False) -> list[dict]:
     """Parse all hands from a single HH file. Returns list of parsed hand dicts."""
     filepath = Path(filepath)
-    text = filepath.read_text(encoding="utf-8")
+    return parse_text(filepath.read_text(encoding="utf-8"), filepath.name, include_folds)
+
+
+def parse_text(text: str, filename: str, include_folds: bool = False) -> list[dict]:
     blocks = _split_hands(text)
 
     results = []
     for block in blocks:
         parsed = parse_hand(block, include_folds=include_folds)
         if parsed:
-            parsed["file"] = filepath.name
+            parsed["file"] = filename
             results.append(parsed)
     return results
 
