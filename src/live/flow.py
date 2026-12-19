@@ -189,18 +189,27 @@ def process_batch(text: str, date_str: str | None = None,
     return _summarize_session({"date": date_str, "hands": hands})
 
 
-def process_next_hand(batch: dict, *, create_response) -> dict | None:
-    """Append one hand to a resumable batch and summarize only when complete."""
-    hands, blocks = batch["hands"], batch["blocks"]
-    index = len(hands)
-    if index < len(blocks):
-        hands.append(_process_hand(
-            blocks[index], index + 1, len(blocks), batch["date"],
-            progress=lambda _: None, solution_size=None, create_response=create_response,
-        ))
-    if len(hands) < len(blocks):
-        return None
-    return _summarize_session({"date": batch["date"], "hands": hands})
+def process_live_hand(batch: dict, index: int, *, create_response) -> dict:
+    """Grade the requested zero-based block without mutating shared batch state."""
+    blocks = batch["blocks"]
+    if type(index) is not int or not 0 <= index < len(blocks):
+        raise IndexError("Invalid live hand index")
+    return _process_hand(
+        blocks[index], index + 1, len(blocks), batch["date"],
+        progress=lambda _: None, solution_size=None, create_response=create_response,
+    )
+
+
+def summarize_live_batch(batch: dict) -> dict:
+    """Restore submission order only after each block has exactly one result."""
+    total = len(batch["blocks"])
+    hands = batch["hands"]
+    if len(hands) != total or any(type(hand.get("idx")) is not int for hand in hands):
+        raise ValueError("Missing or invalid live hand numbers")
+    ordered = sorted(hands, key=lambda hand: hand["idx"])
+    if any(hand["idx"] != i for i, hand in enumerate(ordered, 1)):
+        raise ValueError("Duplicate or out-of-range live hand numbers")
+    return _summarize_session({"date": batch["date"], "hands": ordered})
 
 
 def _process_hand(block, i, total, date_str, progress, solution_size, create_response=None):

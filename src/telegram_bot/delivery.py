@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager, suppress
 import re
 
 
@@ -73,6 +74,17 @@ async def _tg_retry(coro_fn, retries=3, label="tg_retry", log=None):
             if attempt < retries - 1:
                 await asyncio.sleep(delay)
     raise last_exc
+
+
+@asynccontextmanager
+async def _alongside_reply(optional):
+    """Overlap nonessential I/O with delivery, but never outlive the request."""
+    task = asyncio.create_task(optional)
+    try:
+        yield
+    finally:
+        with suppress(Exception):
+            await task
 
 
 class _TypingLoop:

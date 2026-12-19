@@ -2,9 +2,14 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 
 const practiceBase = 'https://api.gtowizard.com/v1/poker/practice';
 
+function account<T extends string>(db:SupabaseClient, uid:number, columns:T, requireLinked:boolean) {
+  const query=db.from('users').select(columns).eq('user_id',uid);
+  if(requireLinked) query.neq('gto_refresh_token','');
+  return query.maybeSingle();
+}
+
 export async function isLinked(db:SupabaseClient, uid:number) {
-  const {data,error}=await db.from('users').select('user_id').eq('user_id',uid)
-    .neq('gto_refresh_token','').maybeSingle();
+  const {data,error}=await account(db,uid,'user_id',true);
   if(error) throw new Error('GTOW account lookup failed');
   return data?.user_id === uid;
 }
@@ -21,16 +26,21 @@ function expiresAt(token:string, stored:string) {
   return Date.parse(stored);
 }
 
-export async function current(db:SupabaseClient, uid:number) {
+export async function solverAccount(db:SupabaseClient, uid:number, requireLinked=true) {
   if(!Number.isSafeInteger(uid) || uid<=0) return null;
-  const {data,error}=await db.from('users')
-    .select('user_id,gto_access_token,gto_access_token_exp,gto_client_id')
-    .eq('user_id',uid).maybeSingle();
+  const {data,error}=await account(db,uid,
+    'user_id,gto_access_token,gto_access_token_exp,gto_client_id',requireLinked);
   if(error) throw new Error('GTOW account lookup failed');
-  if(data?.user_id!==uid || !data.gto_access_token) return null;
-  const expiry=expiresAt(data.gto_access_token,data.gto_access_token_exp);
-  if(!Number.isFinite(expiry) || expiry<=Date.now()) return null;
-  return {token:data.gto_access_token,client:data.gto_client_id,expiry};
+  if(data?.user_id!==uid) return null;
+  const token=data.gto_access_token;
+  const expiry=token?expiresAt(token,data.gto_access_token_exp):NaN;
+  const access=Number.isFinite(expiry) && expiry>Date.now()
+    ?{token,client:data.gto_client_id,expiry}:null;
+  return {access};
+}
+
+export async function current(db:SupabaseClient, uid:number) {
+  return (await solverAccount(db,uid,false))?.access??null;
 }
 
 export async function canReadGTOW(db:SupabaseClient,uid:number) {

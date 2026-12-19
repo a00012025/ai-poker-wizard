@@ -332,19 +332,28 @@ def test_unavailable_bot_access_does_not_admit_or_wake_ingest(full):
 
 
 def test_live_provider_outage_edits_status_and_stops_retrying(monkeypatch):
-    from unittest.mock import AsyncMock, Mock
+    from unittest.mock import Mock
     from src.gtow.api import request_scope
     from src.gtow.worker import Provider
     from src.live import flow
     from src.live.worker import advance
     from src.provider_errors import LLM_API_ERROR_MESSAGE, LLMAPIUnavailableError
 
-    pool = SimpleNamespace(uid=42, execute=AsyncMock(), fetchval=AsyncMock(
-        return_value='{"message_id":71,"hands":[],"blocks":["Eff 20bb"],"date":"2026-12-19"}'))
+    class LivePool(Pool):
+        uid = 42
+        job = '{"message_id":71,"hands":[],"blocks":["Eff 20bb"],"date":"2026-12-19"}'
+
+        async def fetchrow(self, sql, *args):
+            return {"live_job": self.job, "publishing": False}
+
+        async def execute(self, sql, *args):
+            self.job = args[2]
+
+    pool = LivePool()
     service = Service()
     monkeypatch.setattr(flow, "parse_block", Mock(side_effect=LLMAPIUnavailableError("private")))
     provider = Provider(None, {"expiry": 10**15})
     with request_scope(42, provider.solve):
-        assert asyncio.run(advance(pool, service, 9)) is None
+        assert asyncio.run(advance(pool, service, 9, 0)) is None
     assert service.calls[-1] == ("editMessageText", {
         "text": LLM_API_ERROR_MESSAGE, "chat_id": 42, "message_id": 71})

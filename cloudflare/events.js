@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {syncService} from '../supabase/functions/gtow-sync/handler.ts';
-import {current,isLinked} from './gtow.ts';
+import {solverAccount} from './gtow.ts';
 import {dailySlot,deadline,handleCron,fanout,stillScheduled} from './cron.ts';
 import {postpone} from './deferred.ts';
 import {handleTelegram} from './telegram.ts';
@@ -8,9 +8,19 @@ import {trainingHandlers,handleTrainingCron} from './training_sync.ts';
 import {handHandlers} from './hands.ts';
 import {executeTicket} from './execute.ts';
 
-function liveUpdate(id) {
+function liveUpdate(id,index) {
   if(!Number.isSafeInteger(id) || id<=0) throw Error('Invalid live update');
-  return {update_id:id};
+  if(index===undefined) return {update_id:id}; // Pre-parallel queue messages.
+  if(!Number.isSafeInteger(index) || index<0) throw Error('Invalid live index');
+  return {update_id:id,index};
+}
+
+function liveCommand(update) {
+  if(update.callback_query) return false;
+  const message=update.message, entity=message?.entities?.[0];
+  if(entity?.type!=='bot_command' || entity.offset!==0) return false;
+  const command=message.text?.split(/\s+/,1)[0];
+  return command?.length===entity.length && /^\/live(?:@\w+)?$/i.test(command);
 }
 
 async function dispatch(env,uid,path,body,access) {
@@ -26,7 +36,12 @@ async function dispatch(env,uid,path,body,access) {
   if(result.next?.kind==='live') {
     if((path!=='telegram/update' && path!=='jobs/live') || result.next.update_id!==body.update_id)
       throw Error('Unexpected live continuation');
-    return env.EVENTS.send({kind:'live',uid,...liveUpdate(body.update_id)});
+    const {indices}=result.next;
+    if(!Array.isArray(indices) || !indices.length || indices.length>5 || new Set(indices).size!==indices.length)
+      throw Error('Invalid live batch');
+    return env.EVENTS.sendBatch(indices.map(index=>({
+      body:{kind:'live',uid,...liveUpdate(body.update_id,index)},
+    })));
   }
   if(result.next?.kind!=='ingest') throw Error('Incomplete delivery');
   const next={kind:'ingest',uid};
@@ -39,7 +54,7 @@ async function dispatch(env,uid,path,body,access) {
 
 async function accessFor(env,uid) {
   const {db}=syncService(env,createClient);
-  return await isLinked(db,uid)?current(db,uid):null;
+  return (await solverAccount(db,uid))?.access??null;
 }
 
 export async function deliver(env,event) {
@@ -53,7 +68,7 @@ export async function deliver(env,event) {
     if(await handleTelegram(update,env)) return;
     const user=(update.callback_query??update.message)?.from;
     if(!user || user.is_bot || !Number.isSafeInteger(user.id) || user.id<=0) return;
-    return dispatch(env,user.id,'telegram/update',update,await accessFor(env,user.id));
+    return dispatch(env,user.id,'telegram/update',update,liveCommand(update)?null:await accessFor(env,user.id));
   }
   if(event.kind==='cron') {
     if(event.resumed && Date.now()>=deadline(event)) return;
@@ -68,7 +83,7 @@ export async function deliver(env,event) {
   const uid=event.uid;
   if(!Number.isSafeInteger(uid) || uid<=0) throw Error('Missing account');
   const access=await accessFor(env,uid);
-  if(event.kind==='live') return dispatch(env,uid,'jobs/live',liveUpdate(event.update_id),access);
+  if(event.kind==='live') return dispatch(env,uid,'jobs/live',liveUpdate(event.update_id,event.index),access);
   const botImport=event.kind==='ingest' && event.source==='telegram';
   if(!access && !botImport) return postpone(event,env);
   return dispatch(env,uid,event.kind==='ingest'?'jobs/ingest':'jobs/weekly',event,access);

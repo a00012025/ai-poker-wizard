@@ -102,7 +102,7 @@ async def _process_live_batch(bot, update, text: str):
 
         date = datetime.now(timezone.utc).date().isoformat()
         bot.live_job = {
-            "blocks": blocks, "hands": [], "date": date, "notice": notice,
+            "blocks": blocks, "hands": [], "date": date, "notice": f"🃏 收到 {n} 手，解析評分中…",
             "key": hand_id_for(text, date), "thread": update.message.thread,
         }
         return

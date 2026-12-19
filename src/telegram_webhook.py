@@ -1,10 +1,13 @@
 """Dispatch a validated Telegram Update with durable per-chat exclusion and deduplication."""
 
 import asyncio
+from contextlib import nullcontext
 from contextvars import ContextVar
+import json
 import uuid
 
 from src.telegram_bot.state import encode, decode
+from src.worker_pool import Connection as WorkerConnection
 
 
 class WebhookBusy(Exception):
@@ -41,8 +44,14 @@ async def _capture_error(update, context):
     _errors.get().append(context.error)
 
 
-async def _claim(pool, number, chat, lease):
-    async with pool.acquire() as conn, conn.transaction():
+def _transaction(conn):
+    # WorkerPool.acquire already starts a member-scoped transaction. asyncpg
+    # needs an explicit one to roll back admission and completion failures.
+    return nullcontext() if isinstance(conn, WorkerConnection) else conn.transaction()
+
+
+async def _claim(pool, number, chat, user, lease):
+    async with pool.acquire() as conn, _transaction(conn):
         await conn.execute(
             """DELETE FROM telegram_updates WHERE chat_id=$1 AND lease IS NOT NULL
                AND touched_at < now() - interval '2 minutes'""", chat)
@@ -50,12 +59,16 @@ async def _claim(pool, number, chat, lease):
             """INSERT INTO telegram_updates (update_id,chat_id,lease)
                VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING true""", number, chat, lease)
         if claimed:
-            return True
+            # A competing turn may have committed while INSERT was waiting.
+            # Use a fresh statement snapshot on the same connection.
+            packed = await conn.fetchval(
+                "SELECT state FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)
+            return True, packed
         done = await conn.fetchval(
             "SELECT lease IS NULL FROM telegram_updates WHERE update_id=$1", number)
         if not done:
             raise WebhookBusy
-        return False
+        return False, None
 
 
 async def _dispatch(pool, app, update, lease):
@@ -95,11 +108,10 @@ async def dispatch_update(pool, application, wizard, update):
         return
     chat, user = update.effective_chat.id, update.effective_user.id
     number, lease = update.update_id, uuid.uuid4()
-    if not await _claim(pool, number, chat, lease):
+    claimed, packed = await _claim(pool, number, chat, user, lease)
+    if not claimed:
         return
     try:
-        packed = await pool.fetchval(
-            "SELECT state FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)
         try:
             restore_state(wizard, chat, packed)
             await _dispatch(pool, application, update, lease)
@@ -107,18 +119,22 @@ async def dispatch_update(pool, application, wizard, update):
         finally:
             # Clear memory before releasing the chat to another delivery.
             _forget(wizard, chat)
-        async with pool.acquire() as conn, conn.transaction():
+        async with pool.acquire() as conn, _transaction(conn):
             done = await conn.fetchval(
-                """UPDATE telegram_updates SET lease=NULL,touched_at=now()
+                """WITH expired AS (
+                       DELETE FROM telegram_updates WHERE lease IS NULL
+                       AND touched_at < now() - interval '7 days'
+                   )
+                   UPDATE telegram_updates SET lease=NULL,touched_at=now()
                    WHERE update_id=$1 AND lease=$2 RETURNING true""", number, lease)
             if not done:
                 raise WebhookBusy
             if job := getattr(wizard, "live_job", None):
-                import json
                 await conn.execute(
-                    "UPDATE telegram_updates SET live_job=$3 WHERE update_id=$1 AND chat_id=$2",
+                    """UPDATE telegram_updates SET live_job=$3,live_until=now()+interval '5 minutes'
+                       WHERE update_id=$1 AND chat_id=$2""",
                     number, chat, json.dumps(job, ensure_ascii=False))
-            if result is None:
+            if result is None and packed is not None:
                 await conn.execute(
                     "DELETE FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)
             elif result != packed:
@@ -126,9 +142,6 @@ async def dispatch_update(pool, application, wizard, update):
                     """INSERT INTO telegram_sessions(chat_id,user_id,state) VALUES ($1,$2,$3)
                        ON CONFLICT (chat_id,user_id) DO UPDATE SET state=excluded.state,
                        updated_at=now()""", chat, user, result)
-            await conn.execute(
-                """DELETE FROM telegram_updates WHERE lease IS NULL
-                   AND touched_at < now() - interval '7 days'""")
     except BaseException:
         await pool.execute(
             "DELETE FROM telegram_updates WHERE update_id=$1 AND lease=$2", number, lease)

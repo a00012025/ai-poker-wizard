@@ -136,6 +136,8 @@ def _hand_severity(h: dict) -> str:
         return "⚠️"
     if any(d.get("ungraded_reason") for d in h.get("decisions") or []):
         return "❓"
+    if "≈" in sevs:
+        return "≈"
     if any(_zero_frequency_low_loss(d) for d in h.get("decisions") or []):
         return "☑️"
     return "✅"
@@ -154,6 +156,12 @@ def _report_hand(hand: dict) -> dict:
         if (single or assumed) and row.get("ev_loss_bb") is not None and not d.get("ungraded_reason"):
             loss = row["ev_loss_bb"]
             d = dict(d, ev_loss=loss, severity=severity(loss))
+        if (row.get("excluded") and "sizing_snap" in (row.get("approx_flags") or [])
+                and row.get("ev_loss_bb") is not None and not d.get("ungraded_reason")):
+            code = row.get("solver_action") or row.get("taken_code") or ""
+            size = re.fullmatch(r"R(\d+(?:\.\d+)?)", code)
+            d = dict(d, severity="≈", ev_loss=row["ev_loss_bb"],
+                     solver_size=size[1] if size else None)
         if d.get("taken_freq") is None and row.get("taken_freq") is not None:
             d = dict(d, taken_freq=row["taken_freq"])
         if d.get("ungraded_reason") is None and "no_ev" in (row.get("approx_flags") or []):
@@ -169,7 +177,8 @@ def _zero_frequency_low_loss(d: dict) -> bool:
     ev_loss = d.get("ev_loss")
     taken_freq = d.get("taken_freq")
     return (
-        ev_loss is not None
+        d.get("severity") != "≈"
+        and ev_loss is not None
         and ev_loss < LOSSY_MIN_BB
         and d.get("taken") != d.get("best")
         and taken_freq is not None
@@ -288,7 +297,7 @@ def _report_lines(h: dict) -> list[str]:
         if d["ev_loss"] is None or d["discarded"]:
             continue
         low_loss = d["ev_loss"] < LOSSY_MIN_BB
-        if low_loss and not _zero_frequency_low_loss(d):
+        if low_loss and d["severity"] != "≈" and not _zero_frequency_low_loss(d):
             continue
         best = d["best_label"] or d["best"] or "?"
         freq = f"（{d['gto_freq']*100:.0f}%）" if d.get("gto_freq") else ""
@@ -303,7 +312,12 @@ def _report_lines(h: dict) -> list[str]:
             d.get("taken_label"),
             actual_sizes.get((d.get("street"), int(d.get("idx") or 0))))
         taken = escape(taken_label or d["taken"] or "?")
-        if low_loss:
+        if d["severity"] == "≈":
+            size = f"，solver 用 {d['solver_size']}bb" if d.get("solver_size") else ""
+            lines.append(
+                f"　≈ {d['street']} {taken}（下注尺寸近似{size}）→ 建議 {escape(str(best))}{freq}"
+                f" · 估算 EV 差 {d['ev_loss']:.2f}bb，不計分{approx}")
+        elif low_loss:
             taken_freq = float(d["taken_freq"])
             marker = "ℹ️" if offrange and 0.0005 < taken_freq <= 0.01 else "☑️"
             precision = 0 if taken_freq <= 0.0005 else 1
@@ -348,6 +362,8 @@ def render_session_page(result: dict, page: int = 0,
     counts = (("❌ 錯誤", n_major), ("⚠️ 偏差", n_minor),
               ("☑️ 低頻", n_cold), ("❓ 無法評分", n_offrange))
     buckets = [f"{label} {count}" for label, count in counts if count]
+    if count := sum(d.get("severity") == "≈" for d in decisions):
+        buckets.append(f"≈ 下注尺寸近似 {count} 次（不計分）")
     if count := sum(bool(h.get("_single_review")) for h in hands):
         buckets.append(f"不等籌碼近似 {count} 手（不計分）")
     if count := sum(bool(h.get("_assumed_open")) and not h.get("_single_review") for h in hands):

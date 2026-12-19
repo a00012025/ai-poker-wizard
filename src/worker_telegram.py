@@ -116,7 +116,8 @@ async def run(pool, env, services, update, *, provider=None):
             "SELECT live_job IS NOT NULL FROM telegram_updates WHERE update_id=$1 AND chat_id=$2",
             parsed.update_id, parsed.effective_chat.id)
     ):
-        return {"kind": "live", "update_id": parsed.update_id}
+        from src.live.worker import start
+        return await start(pool, api, parsed.update_id, getattr(wizard, "live_job", None))
     if app.ingest is None:
         # Queue publish can fail after commit. Wake an already admitted request
         # without repeating either its INSERT or the Telegram confirmation.

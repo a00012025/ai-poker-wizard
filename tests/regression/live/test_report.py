@@ -328,3 +328,26 @@ def test_archived_hand_14_shows_rare_checks_before_offrange_without_scoring():
         line = next(line for line in html.splitlines() if f"☑️ {street} Check" in line)
         assert all(value in line for value in (freq, bet, loss))
     assert html.index("☑️ flop") < html.index("☑️ turn") < html.index("❓ river 起未評分")
+
+
+@pytest.mark.parametrize("other,marker", [("✅", "≈"), ("⚠️", "⚠️"), ("❌", "❌")])
+def test_hand_2_ato_snapped_river_is_review_only_and_preserves_other_errors(other, marker):
+    result = _mk_result(2)
+    hand = result["hands"][1] = _mk_hand(2, other)
+    hand["hand_row"].update(position="BB", hero_hand="ATo", preflop_depth_bb=24)
+    hand["dec_rows"] = [dict(street="river", decision_idx=0, excluded=True,
+                             ev_loss_bb=.4348, approx_flags=["sizing_snap"], taken_code="R6")]
+    hand["decisions"].append(dict(
+        street="river", idx=0, severity="❓", ev_loss=.4348, discarded=False,
+        taken="R6", taken_label="BET 3bb", taken_freq=0, best="X", best_label="Check",
+        gto_freq=.9999956547666262, ungraded_reason=None,
+    ))
+    original = json.dumps(result)
+    html = render_session_page(result)[0]
+    counts = html.splitlines()[1]
+    assert "下注尺寸近似 1" in counts
+    assert ("❌ 錯誤 1" in counts) == (other == "❌")
+    assert f"Hand 2</b> · BB ATo · 24bb · SRP · {marker}" in html
+    river = next(line for line in html.splitlines() if "river" in line)
+    assert all(part in river for part in ("≈", "BET 3bb", "6bb", "Check", "100%", "估算", "0.43bb", "不計分"))
+    assert json.dumps(result) == original

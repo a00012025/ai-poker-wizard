@@ -2,7 +2,7 @@ import {deliverReply} from "./telegram_delivery.ts";
 import copy from "../src/telegram_bot/onboarding.json" with {type:"json"};
 import {createClient, type SupabaseClient} from '@supabase/supabase-js';
 import {syncService, type SyncEnv} from '../supabase/functions/gtow-sync/handler.ts';
-import {current,isLinked} from './gtow.ts';
+import {solverAccount} from './gtow.ts';
 import type {Update} from './telegram.ts';
 
 export type ChatEnv = SyncEnv & {
@@ -65,9 +65,10 @@ export async function processChat(message:Message,id:number,user:NonNullable<Mes
       [env.ADMIN_CHAT_ID,env.OWNER_CHAT_ID,env.APW_ALLOWED_TELEGRAM_ID].includes(String(uid)) ||
       !ordinary(message))) return false;
   const {db}=syncService(env,createClient);
-  const guide=!clear && !await isLinked(db,uid);
+  const account=clear?null:await solverAccount(db,uid);
+  const guide=!clear && !account;
   if (guide && !env.BOT_TOKEN) return false;
-  const access=clear || guide?null:await current(db,uid);
+  const access=account?.access??null;
   if (!clear && !guide && !access) return false;
   const lease={p_update:id,p_lease:crypto.randomUUID()};
   const {data,error}=await db.rpc('claim_telegram_chat',{
