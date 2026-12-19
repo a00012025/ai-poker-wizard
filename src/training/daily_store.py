@@ -19,7 +19,7 @@ async def load_days(pool, user_id) -> list[dict]:
     for number, group in groupby(rows, key=lambda row: row["number"]):
         slots = [dict(row) for row in group]
         assigned_on = max(slot.pop("assigned_on") for slot in slots)
-        finished = [slot.pop("finished_at") for slot in slots]
+        finished = [slot["finished_at"] for slot in slots]
         for slot in slots:
             del slot["number"]
         days.append({

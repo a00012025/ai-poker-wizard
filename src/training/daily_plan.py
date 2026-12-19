@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 TARGET = 50
 TPE = ZoneInfo("Asia/Taipei")
 _SPOTS = {
-    "rfi": "RFI", "short_rfi": "短碼 RFI", "bb": "BB Defense", "open": "Facing Open",
-    "threebet": "Facing 3bet", "squeeze": "Facing Open + Call",
+    "rfi": "RFI", "bb": "BB Defense", "open": "Facing Open",
+    "threebet": "Facing 3bet", "short_rfi": "短碼 RFI", "squeeze": "Facing Open + Call",
     "bvb_preflop": "BvB Preflop",
 }
 _SCENARIOS = {"standard": "ChipEV 等碼", "chip": "ChipEV 非對稱", "icm": "ICM 非對稱"}
@@ -37,23 +37,10 @@ POSTFLOP = {
     "turn_xx": "Turn after X-X", "turn_bc": "Turn after B-C",
     "turn_xrc": "Turn after X-R-C",
 }
-NAMES = PREFLOP | POSTFLOP
-# The third column is the first cycle's scenario. Rotate each row every
-# cycle so even spots appearing once per cycle see all three distributions.
-_SCHEDULE = (
-    ("rfi", "ip_blinds", "standard"),
-    ("bb", "blinds_ip", "chip"),
-    ("open", "oop_field", "icm"),
-    ("threebet", "three_ip", "chip"),
-    ("short_rfi", "ip_field", "standard"),
-    ("squeeze", "three_oop", "chip"),
-    ("bvb_preflop", "bvb", "icm"),
-    ("bb", "turn_xx", "standard"),
-    ("open", "turn_bc", "chip"),
-    ("rfi", "ip_blinds", "icm"),
-    ("threebet", "turn_xrc", "standard"),
-)
-LENGTH = len(_SCHEDULE) + 1
+MIXED = "mixed_flop"
+NAMES = PREFLOP | POSTFLOP | {MIXED: "綜合翻牌"}
+_SPOT_ORDER = tuple(_SPOTS)
+_POST_ORDER = tuple(POSTFLOP) * 2 + (MIXED,)
 
 
 def current_number(days, now: datetime) -> int:
@@ -76,20 +63,103 @@ def scores(days):
     return {key: (n, points[key] / n) for key, n in hands.items()}
 
 
-def pair_for(number, days):
-    index = (number - 1) % LENGTH
-    if index < len(_SCHEDULE):
-        spot, post, first = _SCHEDULE[index]
-        mode = _MODES[(_MODES.index(first) + cycle_number(number) - 1) % len(_MODES)]
-        return _preflop_key(mode, spot), post
-    stats = scores(d for d in days if number - index <= d["number"] < number)
-
-    def weakest(options):
-        return min(options, key=lambda key: stats.get(key, (0, 2))[1])
-
-    return weakest(PREFLOP), weakest(POSTFLOP)
+def is_review(number):
+    return number % 7 == 0
 
 
 def cycle_number(number):
-    # Retest the same turn line within a cycle.
-    return (number - 1) // LENGTH + 1
+    # The review following the 42nd regular day still belongs to cycle two.
+    return (number - number // 7 - 1) // len(PREFLOP) + 1
+
+
+def _start(cycle):
+    regular = (cycle - 1) * len(PREFLOP)
+    return regular + regular // 6 + 1
+
+
+def _regular_pairs():
+    for index, post in enumerate(_POST_ORDER):
+        lap, seat = divmod(index, len(_SPOT_ORDER))
+        mode = _MODES[(seat + lap) % len(_MODES)]
+        yield [_preflop_key(mode, _SPOT_ORDER[seat]), post]
+
+
+def schedule(number, days):
+    """Replay frozen assignments, swapping displaced topics into later slots."""
+    cycle = cycle_number(number)
+    start, stop = _start(cycle), _start(cycle + 1)
+    pairs = iter(_regular_pairs())
+    rows = {n: None if is_review(n) else next(pairs) for n in range(start, stop)}
+    for day in days:
+        n = day["number"]
+        if n not in rows:
+            continue
+        actual = [slot["node"] for slot in day["slots"]]
+        if rows[n]:
+            for i, key in enumerate(actual):
+                if rows[n][i] != key:
+                    for later in range(n + 1, stop):
+                        if rows[later] and rows[later][i] == key:
+                            rows[later][i] = rows[n][i]
+                            break
+        rows[n] = actual
+    return rows
+
+
+def visit_for(number, node, days):
+    if node not in POSTFLOP:
+        return 1
+    if is_review(number):
+        previous = next((d["number"] for d in reversed(days)
+                         if d["number"] < number and not is_review(d["number"])
+                         and d["slots"][1]["node"] == node), None)
+        if previous:
+            number = previous
+    start = _start(cycle_number(number))
+    repeated = any(start <= d["number"] < number and not is_review(d["number"])
+                   and d["slots"][1]["node"] == node for d in days)
+    return 2 * cycle_number(number) - 1 + repeated
+
+
+REVIEW_BANDS = ((.75, 3), (.85, 7), (.90, 14), (.95, 24), (float("inf"), 36))
+
+
+def interval(score):
+    return next(gap for threshold, gap in REVIEW_BANDS if score < threshold)
+
+
+def results(days):
+    """Completed sets only. Each street can finish on a different date."""
+    history = {}
+    for day in days:
+        for slot in day["slots"]:
+            if slot["hands"] < TARGET:
+                continue
+            finished = slot.get("finished_at") or day["completed_at"]
+            date = finished.astimezone(TPE).date() if finished else day.get("assigned_on")
+            history.setdefault(slot["node"], []).append((date, slot["score"]))
+    return history
+
+
+def pair_for(number, days, *, losses=None, today=None):
+    rows = schedule(number, days)
+    if rows[number]:
+        return tuple(rows[number])
+    today = today or datetime.now(TPE).date()
+    past = [d for d in days if d["number"] < number]
+    history = results(past)
+    stats = scores(past)
+
+    def priority(node):
+        attempts = history[node]
+        date, score = attempts[-1]
+        age = (today - date).days if date else 0
+        decline = max(0, attempts[-2][1] - score) if len(attempts) > 1 else 0
+        base = preflop_parts(node)[1] if node in PREFLOP else node
+        loss, _ = (losses or {}).get(base, (0, 0))
+        return (age >= 2, age - interval(score), decline, -score, -stats[node][1], loss)
+
+    def choose(options):
+        return max((n for n in options if n in history), key=priority, default=next(iter(options)))
+
+    return choose(PREFLOP), choose(POSTFLOP)

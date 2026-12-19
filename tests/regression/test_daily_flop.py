@@ -32,3 +32,40 @@ def test_broad_flop_filters(node, hero, opponent, position, pots):
         depths = [10, 12, 14, 17] + depths
     assert p["depth_list"].split(",") == [f"{d}.125" for d in depths]
     assert f"{depths[0]}–100bb" in scope and "With Limp" in scope
+
+
+@pytest.mark.parametrize("node", ["three_ip", "bvb"])
+def test_second_visit_mixes_medium_depths_and_keeps_spot(node):
+    from src.training.daily_links import daily_link
+
+    original, _ = daily_link(node, 1, user_id=7)
+    second, scope = daily_link(node, 2, user_id=7)
+    assert daily_link(node, 3, user_id=7)[0] == original
+    p = dict(parse_qsl(urlsplit(original).query))
+    q = dict(parse_qsl(urlsplit(second).query))
+    assert q["depth_list"] == "30.125,35.125,40.125,50.125"
+    assert q["depth"] in q["depth_list"].split(",")
+    assert "30–50bb" in scope
+    assert q == dict(p, depth_list=q["depth_list"], depth=q["depth"])
+
+
+def test_cycle_provisions_both_flop_and_current_turn_visits():
+    from src.training.daily_session import library
+
+    for cycle, expected in ((1, {1, 2}), (2, {3, 4}), (3, {1, 2})):
+        items = library(cycle)
+        assert {v for n, v in items if n == "turn_xrc"} == expected
+        assert {v for n, v in items if n == "three_oop"} == {1, 2}
+        assert len(items) == len(set(items))
+
+
+def test_mixed_flop_covers_both_pots_without_restricting_seats():
+    from src.training.daily_links import daily_link
+
+    url, scope = daily_link("mixed_flop", 1, user_id=7)
+    params = dict(parse_qsl(urlsplit(url).query))
+    assert params["fh_start_spot"] == "flop"
+    assert params["fh_actions"] == "SRP,3bet"
+    assert not {"fh_hero", "fh_opponent", "fh_rel_positions"}.intersection(params)
+    assert params["depth_list"].split(",")[0] == "20.125"
+    assert "20–100bb" in scope

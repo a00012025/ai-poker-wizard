@@ -2,7 +2,7 @@
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE
-from src.training.daily_flop import FLOP_NODES, flop_link
+from src.training.daily_flop import FLOP_NODES, flop_link, flop_variant_count
 from src.training.daily_plan import NAMES, TARGET, preflop_parts
 from src.training.daily_ranges import DAILY_GROUPS
 from src.training.daily_turn import TURN_VARIANTS, turn_link
@@ -31,6 +31,8 @@ _SHORTCUTS = {
 def variant_count(node: str) -> int:
     if node not in NAMES:
         raise ValueError("未知訓練主題")
+    if node in FLOP_NODES:
+        return flop_variant_count(node)
     return len(TURN_VARIANTS[node]) if is_custom(node) else 1
 
 
@@ -91,9 +93,9 @@ def preflop_link(node):
     return parts._replace(query=urlencode(params, safe=",")).geturl(), scope
 
 
-def daily_link(node: str, cycle: int, *, user_id: int) -> tuple[str, str]:
+def daily_link(node: str, visit: int, *, user_id: int) -> tuple[str, str]:
     if is_custom(node):
-        return turn_link(node, cycle, user_id=user_id)
+        return turn_link(node, visit, user_id=user_id)
     if node in FLOP_NODES:
-        return flop_link(node)
+        return flop_link(node, visit)
     return preflop_link(node)
