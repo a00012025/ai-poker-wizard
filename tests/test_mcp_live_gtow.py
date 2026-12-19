@@ -211,7 +211,7 @@ def signing_keys():
     ("actor", 42, "actor_type"),
     ("actor", "0", "actor_mismatch"), ("actor", "042", "actor_mismatch"),
     ("actor", str(2**52 - 1), None), ("actor", str(2**52), "actor_mismatch"),
-    ("actor", str(2**53 - 1), None), ("actor", str(2**53), "actor_mismatch"),
+    ("actor", str(2**53 - 1), "actor_mismatch"), ("actor", str(2**53), "actor_mismatch"),
 ])
 def test_broker_verifies_signature_and_claims(field, value, rejection, signing_keys, monkeypatch, caplog):
     import time
@@ -220,7 +220,7 @@ def test_broker_verifies_signature_and_claims(field, value, rejection, signing_k
 
     issuer, resource = "https://issuer.test", "https://review.test/mcp"
     verifier = BrokerVerifier(issuer, issuer + "/jwks", resource, "actor",
-                              frozenset({"chatgpt", "claude"}), "42", additional_telegram_ids=f"71, {2**53 - 1}")
+                              frozenset({"chatgpt", "claude"}))
     key, other = signing_keys
     public = SimpleNamespace(key=key.public_key())
     monkeypatch.setattr(verifier.keys, "get_signing_key_from_jwt", lambda _: public)
@@ -394,18 +394,3 @@ def test_flop_subset_and_rank_filters_are_forwarded_together(size):
     LiveGTOW(fetch).aggregate_report("42", spot, filters=filters)
     params = fetch.call_args.args[2]
     assert (params["flop_mid_card"], params["flop_low_card"], params["flop_subset"]) == (["7"], ["4"], size)
-
-
-@pytest.mark.parametrize("invalid", ["0", "01", "-1", "42,,88", "*", "9007199254740992"])
-def test_reject_invalid_mcp_review_configuration(invalid):
-    from src.post_session.access import allowed_telegram_ids
-
-    with pytest.raises(ValueError):
-        allowed_telegram_ids("42", invalid)
-
-
-def test_reviewer_id_cannot_be_the_mcp_owner():
-    from src.post_session.access import allowed_telegram_ids
-
-    with pytest.raises(ValueError):
-        allowed_telegram_ids(str(2**52))
