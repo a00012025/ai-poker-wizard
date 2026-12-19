@@ -176,6 +176,7 @@ def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, offline
 
 @pytest.mark.integration
 def test_scheduled_jobs_days_and_times(monkeypatch):
+    monkeypatch.delenv("APW_CRON_ENABLED", raising=False)
     import asyncio
     from datetime import datetime, timedelta
     from types import SimpleNamespace

@@ -66,11 +66,13 @@ $("#pair-code").addEventListener("input", (event) => {
 
 $("#pair-button").addEventListener("click", async () => {
   const button = $("#pair-button");
+  if (!$("#consent").checked) return message("請先閱讀並同意帳號同步說明。", true);
   const code = $("#pair-code").value;
   if (code.replaceAll("-", "").length !== 12) return message("請輸入完整的 12 碼配對碼。", true);
   setBusy(button, true); message("配對中…");
   try {
     await send("PAIR_DEVICE", { code, deviceName: `Chrome · ${navigator.platform || "Desktop"}` });
+    $("#consent").checked = false;
     message("配對成功；若 GTOW 已登入，token 也已同步。");
     await render();
   } catch (error) { message(errorText(error.message), true); }
@@ -129,3 +131,20 @@ $("#gtow-button").addEventListener("click", () => send("OPEN_GTOW"));
 $("#telegram-button").addEventListener("click", () => send("OPEN_TELEGRAM"));
 chrome.runtime.onMessage.addListener((event) => { if (event.type === "STATE_CHANGED") render(); });
 render().catch((error) => message(errorText(error.message), true));
+
+if (chrome.sidePanel) {
+  chrome.windows.getCurrent().then(({ id }) => {
+    const open = $("#open-panel");
+    open.disabled = false;
+    open.addEventListener("click", async () => {
+      try {
+        await chrome.sidePanel.open({ windowId: id });
+        window.close();
+      } catch {
+        message("無法開啟側欄，請重新載入擴充功能。", true);
+      }
+    });
+  });
+} else {
+  message("請更新至支援側欄的 Chrome 版本。", true);
+}

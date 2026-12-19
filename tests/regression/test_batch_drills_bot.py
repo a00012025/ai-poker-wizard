@@ -177,7 +177,8 @@ def test_review_preflop_url_preserves_shared_solver_selected_range(monkeypatch):
         seen.append((decisions, depths, hand_loader(decisions[0], detail_loader=None)))
         return 'https://app.gtowizard.com/practice/trainer?fh_groups=Q6o,Q7o,AA'
     monkeypatch.setattr(queue_solver, 'queue_drill_url_for_decisions', build)
-    url = bot_drills._build_review_training_url(hand, option)
+    from src.training.review_hand_drill import build_review_training_url
+    url = build_review_training_url(hand, option)
     assert 'fh_groups=Q6o,Q7o,AA' in url
     assert seen[0][1] == DEPTH_BAND_DEPTHS['medium']
     assert seen[0][2] == hand

@@ -293,3 +293,37 @@ test("concurrent identical observations share one session sync", async () => {
   assert.equal(calls.length, 1);
   assert.equal(stored.lastStatus, "synced");
 });
+
+test("companion accepts only internal panels and sends paired requests to the API", async () => {
+  const calls = [];
+  const { listener } = loadBackground({
+    storage: { deviceSecret: "paired" },
+    fetchImpl: async (url, options) => {
+      calls.push([url, options.headers.Authorization]);
+      return Response.json({ number: 5 });
+    },
+  });
+  const send = (path, sender) => new Promise(resolve =>
+    listener({ type: "COMPANION", path, body: {} }, sender, resolve));
+  assert.equal((await send("/training", { url: "https://app.gtowizard.com/" })).ok, false);
+  const panel = { url: "chrome-extension://abc/panel.html" };
+  assert.equal((await send("/../token", panel)).ok, false);
+  assert.equal((await send("/training", panel)).data.number, 5);
+  assert.deepEqual(calls, [["https://example.invalid/v1/training", "Device paired"]]);
+});
+
+test("a slow solve resumes by ticket instead of re-submitting the hand", async () => {
+  const requests = [];
+  const { listener } = loadBackground({
+    storage: { deviceSecret: "paired" },
+    fetchImpl: async (url, options) => {
+      requests.push([url, JSON.parse(options.body)]);
+      return requests.length === 1 ? Response.json({ticket:"test"}, {status:202}) : Response.json({summary:"ok"});
+    },
+  });
+  const response = await new Promise(resolve => listener({
+    type:"COMPANION", path:"/study/analyze", body:{text:"BB"},
+  }, {url:"chrome-extension://abc/panel.html"}, resolve));
+  assert.equal(response.data.summary, "ok");
+  assert.deepEqual(requests[1], ["https://example.invalid/v1/operations/result", {ticket:"test"}]);
+});

@@ -91,7 +91,7 @@ def test_session_bundle_edge_and_database_contract():
     unpair = background.split("async function unpairDevice", 1)[1].split("async function", 1)[0]
     assert "DELETE" in unpair and not re.search(r"\.catch\(\s*\(\)\s*=>\s*\{\s*\}\s*\)", unpair)
 
-    edge = Path("supabase/functions/gtow-sync/index.ts").read_text()
+    edge = Path("supabase/functions/gtow-sync/handler.ts").read_text()
     assert re.search(r"parseAccessToken\(\s*body.access_token,\s*body.access_exp", edge)
     assert re.search(r"parseClientId\(\s*body.gwclientid", edge)
     sql = Path("supabase/migrations/20260731000000_gtow_session_bundle.sql").read_text()

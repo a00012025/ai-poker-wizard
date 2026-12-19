@@ -83,3 +83,6 @@ scripts/_h*_db_backup.json
 # Poker review sidecar: never commit deployment config or personal archives.
 .env.mcp
 /review-archive/
+
+deploy.env
+cloudflare/node_modules/

@@ -26,6 +26,8 @@ _REQUIRED_TABLES = [
     "scorecards",
     "drill_queue",
     "daily_training",
+    "companion_library",
+    "scheduled_jobs",
     "gtow_device_pairings",
     "gtow_sync_devices",
     "gtow_token_sync_events",

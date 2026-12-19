@@ -1,0 +1,5 @@
+{
+  "0 21 * * *": "daily_ledger_ingest",
+  "0 13 * * SUN": "weekly_scorecard",
+  "55 15 * * *": "daily_training_sync"
+}

@@ -5,7 +5,7 @@ const { execFileSync } = require("node:child_process");
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 
-test("extension package includes every manifest content script", () => {
+test("extension package includes content scripts and the complete side panel", () => {
   const archive = execFileSync(
     "bash",
     [path.join(repoRoot, "scripts", "package_extension.sh")],
@@ -19,4 +19,10 @@ test("extension package includes every manifest content script", () => {
 
   assert.ok(packagedFiles.includes("content.js"));
   assert.ok(packagedFiles.includes("page_session.js"));
+  const read = file => execFileSync("unzip", ["-p", archive, file], { encoding: "utf8" });
+  const manifest = JSON.parse(read("manifest.json"));
+  const panel = read(manifest.side_panel.default_path);
+  for (const [, file] of panel.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    assert.ok(packagedFiles.includes(file), file);
+  }
 });

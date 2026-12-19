@@ -57,3 +57,22 @@ test("copy fallback writes the complete /settoken command to the clipboard", asy
   assert.equal(copied, `/settoken ${token}`);
   assert.match(getElement("#message").textContent, /已複製 \/settoken 指令/);
 });
+
+test("pairing requires informed consent to send account data", async () => {
+  const nodes = {};
+  const messages = [];
+  const context = {
+    chrome: { runtime: { onMessage:{addListener() {}}, sendMessage(msg, cb) {
+      messages.push(msg.type); cb({ok:true,result:{}});
+    }}},
+    document: { querySelector(sel) { return nodes[sel] ||= element(); }},
+    navigator:{ platform:"Test" }, Intl, setTimeout,
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..","popup.js"),"utf8"),context);
+  nodes["#pair-code"].value = "ABCD-EFGH-JKLM";
+  await nodes["#pair-button"].listeners.click();
+  assert.ok(!messages.includes("PAIR_DEVICE"));
+  nodes["#consent"].checked = true;
+  await nodes["#pair-button"].listeners.click();
+  assert.ok(messages.includes("PAIR_DEVICE"));
+});

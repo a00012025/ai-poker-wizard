@@ -1,5 +1,45 @@
 services:
+  companion:
+    profiles: ["cloudflare"]
+    image: ai-poker-wizard-bot:latest
+    command: ["python", "-m", "uvicorn", "src.companion.api:create_app", "--factory", "--host", "0.0.0.0", "--no-access-log"]
+    env_file:
+      - ${HOME}/.config/ai-poker-wizard/origin.env
+    environment:
+      SUPABASE_CONN: ${SUPABASE_CONN}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OWNER_CHAT_ID: ${OWNER_CHAT_ID:-}
+      GTOW_SYNC_PEPPER: ${GTOW_SYNC_PEPPER}
+      POKER_BOT_PROCESS: "1"
+      APW_CRON_ENABLED: ${APW_CRON_ENABLED:-0}
+    ports:
+      - "127.0.0.1:8079:8000"
+    volumes:
+      - ./.game_modes_cache.json:/app/.game_modes_cache.json:ro
+    init: true
+    restart: unless-stopped
+
+  review:
+    profiles: ["cloudflare"]
+    image: ai-poker-wizard-bot:latest
+    command: ["python", "-m", "src.post_session_mcp"]
+    env_file:
+      - .env.mcp
+    environment:
+      SUPABASE_CONN: ${SUPABASE_CONN}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      POKER_BOT_PROCESS: "1"
+      APW_MCP_HOST: 0.0.0.0
+      APW_MCP_RESOURCE: https://mcp.ai-poker-wizard.app/mcp
+    ports:
+      - "127.0.0.1:8080:8000"
+    volumes:
+      - ./.game_modes_cache.json:/app/.game_modes_cache.json:ro
+    init: true
+    restart: unless-stopped
+
   bot:
+    image: ai-poker-wizard-bot:latest
     build: .
     env_file:
       - .env

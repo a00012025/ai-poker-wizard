@@ -123,3 +123,15 @@ def build_review_drill_url(
 
         url_builder = drill_url_for
     return url_builder({**option, "_hand": hand})
+
+
+def build_review_training_url(hand: dict, option: dict):
+    """Review preflop drills use the same solver-backed ranges as Queue."""
+    if option.get("street") == "preflop":
+        from src.training.queue_solver import queue_drill_url_for_decisions
+        from src.training.queue_sources import depths_for_scope
+        decision = {**option, "_hand": hand, "hero_hand": hand.get("hero_hand")}
+        return queue_drill_url_for_decisions(
+            [decision], depths_for_scope(option.get("depth_scope") or "all"),
+            hand_loader=lambda _decision, **_kwargs: hand)
+    return build_review_drill_url(hand, option)

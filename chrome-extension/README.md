@@ -1,27 +1,32 @@
-# AI Poker Wizard — GTOW 自動同步 Extension
+# AI Poker Wizard 3.0
 
-Chrome Extension 只需與 Telegram bot 配對一次；之後每次開啟
-`app.gtowizard.com`，Extension 會把頁面正在使用的 GTO Wizard session bundle
-（access token、refresh token、GWCLIENTID 與期限）同步到後端。後端會沿用瀏覽器的
-access token 到它實際過期，只有過期後才自行 refresh，避免建立多餘 session 導致
-網頁被登出。v2.1 起，Extension popup 提供「♠ 同步手牌到 DB」按鈕：一鍵把新上傳的
-Analyze 手牌攝取進 ledger，popup 顯示進度，完成後 Telegram 也會收到結果。
+在桌面版 Chrome 116 以上使用側欄，搭配自己的 GTO Wizard（GTOW）帳號和訂閱。僅供賽後復盤與練習。
 
 ## 安裝
 
-1. 到最新 GitHub Release 下載 `ai-poker-wizard-gtow-sync-v2.3.0.zip`。
+1. 到最新 GitHub Release 下載 `ai-poker-wizard-gtow-sync-v3.0.0.zip`。
 2. 解壓縮下載檔案。
 3. 開啟 `chrome://extensions`，啟用右上角「開發人員模式」。
 4. 點擊「載入未封裝項目」，選擇剛才解壓縮的資料夾。
-5. 將 **AI Poker Wizard - GTOW Sync** 固定在 Chrome 工具列。
+5. 將 **AI Poker Wizard** 固定在 Chrome 工具列。
 
 ## 第一次配對
 
 1. 私訊 [@ai_poker_wizard_bot](https://t.me/ai_poker_wizard_bot)，輸入 `/pair`。
-2. 五分鐘內將 12 碼配對碼貼到 Extension popup。
+2. 五分鐘內將 12 碼配對碼貼到 Extension popup，閱讀並勾選同步說明。
 3. 正常開啟並登入 GTO Wizard。
 
-Popup 會顯示最後成功同步時間。需要重試時可按「立即同步目前 GTOW token」。
+按「開啟訓練與查詢側欄」即可開始使用。工具列的「帳號與同步」會顯示最後成功同步時間。需要重試時可按「立即同步目前 GTOW token」。
+
+## 使用側欄
+
+- **訓練**　點「建立今日兩組練習」後才會在本人 GTOW 帳號建立或沿用練習。每組各 50 手，未開始的組別可換題。練完點「更新成績」，未完成的課表隔天仍可續練。自選主題也可以獨立建立練習。
+- **從手牌建立練習**　在「訓練」選擇帶入目前 GTOW shared-hand 分頁，或貼上本人的分享連結或 UUID。選擇決策點後開啟 Trainer。僅支援可精確建立的情境。
+- **查詢**　描述已結束的手牌，包含人數、位置、深度、行動及已知牌面，填寫自己的判斷或理由，再查詢各動作頻率與 EV。可針對原手牌追問，重做查詢時會重新分析。請保留解庫覆蓋與近似限制。
+- **收藏**　可儲存原始手牌文字或練習連結，撰寫筆記、標記完成及重新作答。
+- **進度**　檢視課表及依有效手數加權的 GTOW 練習成績。此分數無法單獨證明實戰進步。
+
+查詢會把你輸入的內容送至 AI Poker Wizard 後端，並依需要使用 OpenAI 和自己的 GTOW 帳號進行分析。收藏與課表儲存在伺服器，解除裝置配對會中止該裝置的存取。
 
 ## 手動 `/settoken` 備援
 
@@ -30,9 +35,9 @@ Popup 會顯示最後成功同步時間。需要重試時可按「立即同步�
 讀取 token 並把完整指令寫入系統剪貼簿，不會顯示或保存 token；貼上後建議複製
 其他文字覆蓋剪貼簿內容。
 
-## 一鍵手牌同步（v2.1）
+## 匯入 Ledger（僅管理員）
 
-在 GTOW 上傳手牌後，開啟 Extension popup 並點「♠ 同步手牌到 DB」：Extension
+在 GTOW 上傳手牌後，開啟 Extension popup 並點「帳號與同步」中的「同步手牌到 DB」：Extension
 會先把當前 session bundle 同步上去，再排入攝取佇列；bot 幾秒內接手，優先沿用
 瀏覽器 access token 跑 incremental ingest（對數不符時自動全量補齊）。若 access
 token 已實際過期，後端才會用同一組持久化 signing keypair refresh 一次。進度顯示在 popup，
@@ -69,9 +74,11 @@ node --check chrome-extension/background.js
 node --check chrome-extension/content.js
 node --check chrome-extension/page_session.js
 node --check chrome-extension/popup.js
+node --check chrome-extension/companion.js
+node --check chrome-extension/panel.js
 node --test chrome-extension/tests/*.test.js
 bash scripts/package_extension.sh
 ```
 
-API URL 位於 `config.js`。如果更換 Supabase project，打包前必須同時修改
+API URL 位於 `config.js`。如果更換對外 API 網域，打包前必須同時修改
 `config.js` 與 `manifest.json` 的 host permissions。

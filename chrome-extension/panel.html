@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Poker Wizard</title>
+  <link rel="stylesheet" href="panel.css">
+  <script defer src="companion.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body>
+  <header>
+    <div class="row"><img src="icons/icon48.png" alt="" width="30" height="30">
+      <strong>AI Poker Wizard</strong><span class="tag">僅供賽後使用</span></div>
+    <nav aria-label="訓練助手">
+      <button data-page="training" aria-current="page">訓練</button>
+      <button data-page="study">查詢</button>
+      <button data-page="library">收藏</button>
+      <button data-page="progress">進度</button>
+    </nav>
+    <div id="status" role="status"></div>
+  </header>
+  <main>
+    <section id="training">
+      <div class="row"><h1>今日訓練</h1><button id="sync">更新成績</button></div>
+      <div id="today"></div>
+      <h2>自選練習</h2>
+      <form id="template" class="card">
+        <label>主題<select name="node" required></select></label>
+        <button>建立主題練習</button>
+      </form>
+      <h2>從手牌建立練習</h2>
+      <form id="preview" class="card">
+        <label>本人 GTOW Analyze 分享連結或手牌 ID
+          <input name="hand" placeholder="https://app.gtowizard.com/shared-hand/…" required maxlength="512">
+        </label>
+        <div class="row"><button id="active" type="button">帶入目前分頁</button><button>選擇決策點</button></div>
+        <div id="options"></div>
+      </form>
+      <div id="drill"></div>
+    </section>
+    <section id="study" hidden>
+      <h1>賽後查詢</h1>
+      <form class="card" id="analyze">
+        <label>已結束的手牌
+          <textarea name="text" required maxlength="4000" rows="5" placeholder="MTT 8 人桌 25bb，CO open 2bb，BTN call，Hero BB K9s。"></textarea>
+        </label>
+        <label>你的判斷或理由<input name="answer" required maxlength="1000" placeholder="我當時選擇…因為…"></label>
+        <button class="primary">分析決策</button>
+      </form>
+      <div id="analysis"></div>
+    </section>
+    <section id="library" hidden>
+      <div class="row"><h1>我的收藏</h1><button id="reload">重新整理</button></div>
+      <select id="filter" aria-label="收藏篩選">
+        <option value="all">全部收藏</option><option value="pending">待複習</option>
+        <option value="done">已完成</option><option value="drill">練習</option><option value="study">手牌</option>
+      </select>
+      <div id="items"></div>
+    </section>
+    <section id="progress" hidden>
+      <h1>訓練進度</h1><div id="history"></div>
+    </section>
+  </main>
+  <dialog>
+    <form id="save">
+      <h2>編輯收藏</h2>
+      <label>名稱<input name="label" required maxlength="120"></label>
+      <label>個人筆記<textarea name="note" rows="4" maxlength="2000"></textarea></label>
+      <div class="row"><button id="cancel" type="button">取消</button><button class="primary">儲存</button></div>
+      <p id="save-error" role="alert"></p>
+    </form>
+  </dialog>
+</body>
+</html>

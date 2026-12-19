@@ -1,0 +1,14 @@
+{
+  "name": "ai-poker-wizard-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
