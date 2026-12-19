@@ -1,3 +1,4 @@
+import {blockerTarget} from './board-blockers.js';
 import {actorChart} from './equity-lines.js';
 import nodes from './data.js';
 import samples from './equity.json' with {type:'json'};
@@ -27,9 +28,11 @@ const faces=r=>[...new Set(r)].sort((a,b)=>ranks.indexOf(b)-ranks.indexOf(a));
 export function rankDraws(board,key){
   const publicRanks=boardRanks(board),all=publicRanks.concat(key[0],key[1]);
   const missing=runs.map(s=>[...s].filter(r=>!all.includes(r)));
-  const straight=missing.some(a=>!a.length);
+  const straightAt=missing.findLastIndex(a=>!a.length);
+  const straight=straightAt!==-1;
   const next=straight?[]:[...new Set(missing.filter(a=>a.length===1).flat())];
-  const groups=faces(all).map(r=>count(all,r)).sort((a,b)=>b-a);
+  const ordered=faces(all).sort((a,b)=>count(all,b)-count(all,a));
+  const groups=ordered.map(r=>count(all,r));
   const pocket=key[0]===key[1];
   const high=faces(publicRanks)[0];
   const made=groups[0]===4?'四條':groups[0]===3&&groups[1]>=2?'葫蘆':
@@ -37,7 +40,33 @@ export function rankDraws(board,key){
     groups[1]===2?'兩對':groups[0]===1?'高牌':
     pocket?ranks.indexOf(key[0])>ranks.indexOf(high)?'超對':'口袋對':
     key.slice(0,2).includes(high)?'頂對':publicRanks.some(r=>count(publicRanks,r)===2)?'公牌一對':'一對';
-  return {straight,next,made};
+  return {straight,next,made,ordered,top:straight?runs[straightAt].at(-1):null};
+}
+
+export function rankStory(board,key,kind=rankDraws(board,key)){
+  const {made,next,ordered:[first,second,third],top}=kind;
+  const publicRanks=boardRanks(board);
+  const high=faces(publicRanks)[0];
+  const same=count(publicRanks,first);
+  const draw=next.length?'下一張出 '+next.join(' 或 ')+' 能成順。算勝張前，要再扣掉可能讓對手做出更大順子或同花的牌。':'';
+  const hand='只看點數，'+key+' ';
+  if(made==='順子')return hand+'已經有 '+top+' 高順。'+(board.length===8&&key.slice(0,2).split('').some(r=>runs.some(run=>[...run].every(x=>publicRanks.includes(x)||x===r)))?
+    '一張底牌就能湊成順子，還得比較雙方順子最大的那張牌。':'');
+  if(made==='葫蘆')return hand+'做成葫蘆。三張 '+first+' 配一對 '+second+'，比大小時先比三條。';
+  if(made==='四條')return hand+'做成四條 '+first+'，踢腳是 '+second+'。';
+  if(same===3)return '公牌已經有三條 '+first+'，兩家都能用。'+key+' 拿 '+second+' 和 '+third+
+    ' 當踢腳。對手只要有口袋對，就已經是葫蘆。';
+  if(made==='兩對')return hand+'用 '+first+' 和 '+second+' 組成兩對，踢腳是 '+third+'。'+
+    (publicRanks.includes(third)?'這張踢腳在桌上，對手有相同兩對時，先看他能不能換上更大的踢腳。':'')+draw;
+  if(same===2&&made==='公牌一對')return '公牌上這對 '+first+' 兩家都有。'+key+' 的三張踢腳是 '+
+    kind.ordered.slice(1,4).join('、')+'。'+draw;
+  if(made==='頂對')return hand+'中了頂對 '+first+'，最大的踢腳是 '+second+'。'+draw;
+  if(made==='一對')return hand+'配成一對 '+first+'，還輸給手裡有 '+high+' 的頂對。'+draw;
+  if(made==='口袋對')return hand+'還是口袋對。公牌的 '+high+' 高於手上的 '+first+'，先看對手有多少 '+high+'x 會走到這一步。'+draw;
+  if(made==='超對')return hand+'是超對，公牌最大的一張 '+high+' 也比手上的 '+first+' 小。'+draw;
+  if(made==='三條')return hand+'靠手上的一張 '+first+' 湊成三條。對手也有 '+first+' 時，接著比 '+second+' 和 '+third+' 兩張踢腳。'+draw;
+  if(made==='暗三條')return hand+'兩張底牌都用上了，配成三條 '+first+'。'+draw;
+  return hand+'還沒成對，目前是 '+first+' 高牌。'+draw;
 }
 
 // Filter suit-level samples by full board, history, position, and solution.
@@ -58,13 +87,24 @@ export function shapes(node,key){
     const flush=suited.length>=5;
     const sf=flush&&runs.some(run=>[...run].every(r=>suited.some(c=>c[0]===r)));
     const usesHole=suited.includes(a)||suited.includes(b);
-    combos.push({combo:a+b,flush,sf,draw:usesHole&&suited.length===4,back:usesHole&&board.length===3&&suited.length===3,
+    combos.push({combo:a+b,sourceCombo:sample?.[0],flush,sf,draw:usesHole&&suited.length===4,back:usesHole&&board.length===3&&suited.length===3,
       equity:sample?.[1],weight:sample?.[2]});
   }
   return combos;
 }
 
 function most(arr){return arr.indexOf(Math.max(...arr));}
+
+// Comparing every hand repeatedly should only classify the other hands once.
+// A new materialized range (including one in a later request) has its own key.
+const profiles=new WeakMap();
+function rangeProfiles(node){
+  const hands=node.hands;
+  if(!profiles.has(hands)){
+    profiles.set(hands,Object.entries(hands).map(([name,h])=>({name,h,made:rankDraws(node.board,name).made})));
+  }
+  return profiles.get(hands);
+}
 
 export function breakdown(node,key){
   const hand=node.hands[key],i=most(hand.freq);
@@ -73,12 +113,12 @@ export function breakdown(node,key){
   const combos=shapes(node,key);
   const kind=rankDraws(node.board,key);
   let peer=null,score=-Infinity;
-  for(const [name,h] of Object.entries(node.hands)){
+  for(const {name,h,made} of rangeProfiles(node)){
     if(name===key)continue;
-    const comparable=rankDraws(node.board,name).made===kind.made;
+    const comparable=made===kind.made;
     const shared=[...name.slice(0,2)].some(r=>key.slice(0,2).includes(r));
     const change=Math.abs(h.freq[i]-hand.freq[i]);
-    const strength=(comparable?1:0)+(shared?.25:0)+change+Math.min(h.reach,1)*.05;
+    const strength=(h.reach<.1?-3:0)+(comparable?1:0)+(shared?.25:0)+change+Math.min(h.reach,1)*.05;
     if(strength>score){score=strength;peer=name;}
   }
   return {i,other,peer,choice:node.actions[i],gap:hand.ev[i]-hand.ev[other],combos,comboCount:combos.length,kind};
@@ -86,13 +126,17 @@ export function breakdown(node,key){
 
 function texture(node,key,d){
   const {kind,combos}=d;
-  const direct=kind.next.length?'下一張發出 '+kind.next.join(' 或 ')+' 就能成順。算勝張時，別漏掉對手能做出更大順子或同花的情況。':'';
-  const title='只看點數，'+key+' 是'+kind.made+'。'+direct;
+  const title=rankStory(node.board,key,kind);
   const exact=combos.some(c=>c.equity!=null);
   const desc=c=>c.sf?'同花順':c.flush?'同花':c.draw?'聽花':c.back?'後門花':'';
-  const variants=combos.map(c=>`<span>${display(c.combo)} ${desc(c)} ${exact?c.equity+'%':''}</span>`).join('');
-  return `<p>${title}</p><div class="variants">${variants}</div><small>${exact?
-    '只列出到達權重至少 0.5% 的花色組合。勝率是對上對手目前的範圍計算，四捨五入到 1%。若下注被跟，還得改用跟注範圍重算。':
+  const variants=combos.map(c=>{
+    const name=display(c.combo)+' '+desc(c);
+    const link=suitChart(node,key,c);
+    return link?`<a href="/study/${link}">${name} ${c.equity}%</a>`:'<span>'+name+'</span>';
+  }).join('');
+  const thin=node.hands[key].reach<.1?`<p class="ev-warning">前面的行動過濾後，${key} 加權只剩約 ${+node.hands[key].reach.toFixed(5)} 組。這些花色的打法對整體影響很小。</p>`:'';
+  return `<p>${title}</p>${thin}<div class="variants">${variants}</div><small>${exact?
+    '點一組底牌，看它在雙方勝率曲線上的位置。只列出到達權重至少 0.5% 的花色組合。勝率是對上對手目前的範圍計算，四捨五入到 1%。若下注被跟，還得改用跟注範圍重算。':
     '這裡只排除與公牌衝突的組合。列出的花色，有些可能在先前的行動中就已經被篩掉。'}各動作的 EV 按每種花色實際走到這一步的權重平均。</small>`;
 }
 
@@ -102,32 +146,49 @@ export function interaction(board,combo){
     const spades=10-hole.filter(c=>c[1]==='s').length;
     return {target:'兩張黑桃',initial:45,remaining:spades*(spades-1)/2};
   }
-  const target=board.startsWith('7d6c5c')?board.endsWith('9c')?'T8':'98':
-    board.startsWith('Ad6s2h')?'A6':'AK';
+  const {target}=blockerTarget(board);
   const counts=[...target].map(r=>4-count(boardRanks(board),r));
   const left=counts.map((n,i)=>n-count(hole.map(c=>c[0]),target[i]));
   return {target,initial:counts[0]*counts[1],remaining:left[0]*left[1]};
 }
 
-function boardEffect(node,d){
-  const board=node.board;
-  const groups=d.combos.map(c=>({...interaction(board,c.combo),combo:c.combo}));
-  const first=groups[0];
-  const last=groups.find(g=>g.remaining!==first.remaining);
-  const text=board==='Ks7s2s'?
-    '手裡一張黑桃，對手能做成同花的組合就會減少。若手裡兩張都是黑桃，自己也已經成花。這時要找的是哪些小花或帶一張大黑桃的牌願意付錢。':
-    board==='Ks7d2h'?
-      'AK 是頂對頂踢腳。擋住 AK，可能少遇到一些強牌跟注。先確認對手翻前有沒有把 AK 全拿去加注。若這條線根本沒有 AK，就不會有這個效果。':
-    board==='Ad6s2h6c'?
-      '轉牌再出一張 6，A6 成了葫蘆。A2 原本的兩對則被公牌取代，現在和 AK 同樣拿 A 和 6 兩對，踢腳輸給 K。':
-    board.startsWith('Ad6s2h')?
-      'A6 有兩對。手上有 A 會同時擋住 A6 和其他 Ax。少撞上兩對是好事，但若想向較弱的頂對收錢，願意付錢的組合也變少了。':
-    board==='7d6c5c9c'?
-      '一張 8 就有順，T8 卻能湊到 T 高順。公牌已有三張梅花，單擋住 T8 無法排除對方拿兩張梅花成花。':
-    board==='7d6c5cKd'?
-      'K 讓 KQ 從兩張高牌變成頂對，98 仍是順子。準備打第二槍時，把新中頂對的組合和翻牌已經成順的組合分開數。':
-    '98 已經做成 9 高順。拿著 8，除了減少對手的 98，也會擋掉部分帶 8 的順子聽牌。對超對來說，少碰到順子有利，少一些願意付錢的聽牌卻可能降低下注收益。';
-  return `<p>對手的 ${first.target} 扣掉公牌後最多有 ${first.initial} 組。手上拿 ${display(first.combo)}，就剩 ${first.remaining} 組${last?'，換成 '+display(last.combo)+' 剩 '+last.remaining+' 組':''}。這裡只扣掉已知的牌，還沒乘上各組走到這一步的頻率。${text}</p>`;
+export function suitChart(node,key,c){
+  return c.sourceCombo?actorChart(idOf.get(node),key,c.sourceCombo):null;
+}
+
+const opponents=new WeakMap();
+
+export function removal(node,combo){
+  const d=interaction(node.board,combo);
+  if(!opponents.has(node)){
+    const scene=samples[idOf.get(node)];
+    const opponent=Object.keys(scene?.players||{}).find(p=>p!==node.actor);
+    const rows=scene?.players[opponent]?.rows.filter(([cards])=>
+      d.target==='兩張黑桃'?cards[1]==='s'&&cards[3]==='s':
+        cards[0]+cards[2]===d.target||cards[2]+cards[0]===d.target);
+    opponents.set(node,{opponent,rows});
+  }
+  const {opponent,rows}=opponents.get(node);
+  if(!rows)return {...d,combo,weight:null,after:null};
+  const hole=[combo.slice(0,2),combo.slice(2)];
+  let weight=0,after=0;
+  for(const [cards,,w] of rows){
+    weight+=w;
+    if(!hole.includes(cards.slice(0,2))&&!hole.includes(cards.slice(2)))after+=w;
+  }
+  return {...d,combo,opponent,weight:weight/100,after:after/100};
+}
+
+export function removalText(node,combos){
+  if(!combos.length)return '';
+  const rows=combos.map(c=>removal(node,c.combo));
+  const first=rows[0],last=rows.find(g=>g.remaining!==first.remaining||g.after!==first.after);
+  const parts=[`扣掉公牌，對手的 ${first.target} 最多有 ${first.initial} 組。拿 ${boardText(first.combo)} 時剩 ${first.remaining} 組${last?'，換成 '+boardText(last.combo)+' 剩 '+last.remaining+' 組':''}。`];
+  if(first.weight==null)parts.push('這裡只排除已知的牌，尚未計算各組走到這一步的頻率。');
+  else if(!first.weight)parts.push(`但在 ${first.opponent} 走到這一步的範圍裡，沒有任何一組 ${first.target} 達到 0.5% 的取樣門檻。這裡即使擋住它，影響也很小。`);
+  else parts.push(`按 ${first.opponent} 先前的行動加權，${first.target} 約有 ${first.weight} 組。再扣掉手上的 ${boardText(first.combo)}，實際留下約 ${first.after} 組${last?'，換 '+boardText(last.combo)+' 約 '+last.after+' 組':''}。這裡只計到達權重至少 0.5% 的花色，權重取整至 1%。`);
+  parts.push(blockerTarget(node.board).text);
+  return parts.join('\n\n');
 }
 
 function blocker(node,d){
@@ -137,8 +198,11 @@ function blocker(node,d){
     d.kind.next.length?'拿聽牌下注，有機會逼走目前領先的牌，被跟還能靠下一張反超。但若被加注就得棄牌，原本過牌可能看到下一張的機會也要算進成本。':
       '如果少掉的是對手本來要蓋的牌，詐唬反而吃虧。少掉原本會繼續的牌，其他條件不變時才更容易直接收池。';
   const facing=node.actions.some(a=>a.code==='F');
-  const check=facing?'面對下注，跟注能留下哪些詐唬？改成加注，哪些更差的牌會跟，又有哪些更好的牌會蓋？':reason;
-  return boardEffect(node,d)+`<p>${check}</p>`;
+  const canRaise=node.actions.some(a=>a.code.startsWith('R'));
+  const check=!facing?reason:canRaise?
+    '面對下注，跟注能留下哪些詐唬？改成加注，哪些更差的牌會跟，又有哪些更好的牌會蓋？':
+    '現在只能跟到全下或棄牌。把對手拿來全下的價值牌和詐唬分開，再看手上的牌各自擋住了多少。';
+  return removalText(node,d.combos).split('\n\n').map(p=>'<p>'+inlineCards(p)+'</p>').join('')+`<p>${check}</p>`;
 }
 
 function reaction(node,key){
@@ -153,11 +217,20 @@ function reaction(node,key){
   return `<details><summary>同一街對手怎麼回應？</summary>${rows.join('')}<small>這些比例反映對手面對整個範圍的回應，尚未依照手上的 ${key} 扣掉對手不可能持有的組合。</small></details>`;
 }
 
+export function suitGap(hand){
+  const most=Math.max(...hand.freq),best=Math.max(...hand.ev);
+  if(!hand.freq.some((f,i)=>f===most&&hand.ev[i]<best))return '';
+  return '最高頻行動和最高平均 EV 不完全一致。不同花色各有偏好，合併後的數字也可能受解算收斂誤差影響。';
+}
+
 function contrast(node,key,d){
   const h=node.hands[key],p=node.hands[d.peer];
   const action=actionLabel(d.choice,node),alternative=actionLabel(node.actions[d.other],node);
   const value=x=>Math.abs(x)<.0005?'幾乎相同':(x>0?'多 ':'少 ')+Math.abs(x).toFixed(3)+' '+node.unit;
-  return `<p>${key} 最常選 ${action}（${pct(h.freq[d.i])}），平均 EV 和 ${alternative} 比，${value(d.gap)}。${d.gap<0?'不同花色的偏好與解算收斂誤差，都可能讓最高頻行動和最高平均 EV 不一致。':''}</p>
+  const tied=node.actions.filter((_,i)=>h.freq[i]===h.freq[d.i]);
+  const decision=tied.length>1?tied.map(a=>actionLabel(a,node)).join('、')+' 各占 '+pct(h.freq[d.i])+'。'+action:
+    '最常選 '+action+'（'+pct(h.freq[d.i])+'），';
+  return `<p>${key} ${decision}平均 EV 和 ${alternative} 比，${value(d.gap)}。${suitGap(h)}</p>
     ${p?`<button type="button" data-compare="${d.peer}">換成 ${d.peer} · ${action} ${pct(p.freq[d.i])} →</button>
     <p>${d.peer} 約 ${+p.reach.toFixed(2)} 組，${action} 比 ${alternative} ${value(p.ev[d.i]-p.ev[d.other])}。比較兩手牌各自能贏哪些牌、擋住哪些對手組合，再判斷能不能用同一個打法。</p>`:''}`;
 }

@@ -1,4 +1,4 @@
-"""Export heads-up equity charts. Supply --cache-dir for strictly offline replay."""
+"""Expand heads-up hand classes and equity charts. --cache-dir replays offline."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 
 from src.gtow.cache import _cache_key
-from src.study.equity import build_equity, build_suits
+from src.study.equity import build_equity
 
 
 def cached_solution(directory, **params):
@@ -17,7 +17,7 @@ def cached_solution(directory, **params):
 
 
 def publish(folder, documents, *, check):
-    """Validate both exports before touching either published file."""
+    """Validate every export before touching any published file."""
     updates = {}
     for name, result in documents.items():
         path = folder / f"{name}.json"
@@ -59,16 +59,16 @@ def main():
         fetch = paced(get_spot_solution)
 
     folder = Path("cloudflare/study")
-    nodes = {}
-    for name in ("nodes", "fourbet", "foundations"):
-        nodes.update(json.loads((folder / f"{name}.json").read_text()))
-    entries = build_equity(nodes, fetch, missing=missing if args.cache_dir else None)
-    suits = build_suits(nodes, fetch)
+    sources = {
+        name: json.loads((folder / f"{name}.json").read_text())
+        for name in ("nodes", "fourbet", "foundations")
+    }
+    exports = build_equity(sources, fetch, missing=missing if args.cache_dir else None)
     if missing:
         print(f"No cached solution for {len(missing)}: " + ", ".join(missing))
-    publish(folder, {"equity": entries, "suits": suits}, check=args.check)
+    publish(folder, exports, check=args.check)
     print(
-        f"{'Verified' if args.check else 'Exported'} {len(entries)} equity comparisons"
+        f"{'Verified' if args.check else 'Exported'} {len(exports['equity'])} equity comparisons"
     )
 
 

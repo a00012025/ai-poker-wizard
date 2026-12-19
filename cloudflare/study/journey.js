@@ -139,7 +139,7 @@ function lesson(n,key){
   if(n.hands[twin]){
     const shifts=n.hands[twin].freq.map((p,i)=>Math.abs(p-h.freq[i]));
     const i=shifts.indexOf(Math.max(...shifts));
-    if(shifts[i]>=.1)return {peer:twin,tip:`只換花色搭配，${key} ${actionLabel(n.actions[i],n)}的比例是 ${rate(h.freq[i])}，${twin} 則是 ${rate(n.hands[twin].freq[i])}。`};
+    if(shifts[i]>=.1)return {peer:twin,tip:(n.board?context(n,key).tip||'':'')+`只換花色搭配，${key} ${actionLabel(n.actions[i],n)}的比例是 ${rate(h.freq[i])}，${twin} 則是 ${rate(n.hands[twin].freq[i])}。`};
   }
   return context(n,key);
 }

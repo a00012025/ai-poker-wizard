@@ -1,12 +1,12 @@
 # 公開 MTT 學堂
 
-[課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。使用者先選答案，再閱讀證據、可能的成因、反例與實戰取捨。網頁不登入、不保存答題歷史，也不提供任意查解。
+[課程地圖](https://ai-poker-wizard.app/study) 用於賽後研究。先讀五章主線，再按行動線選擇延伸文章。每篇都有推導和圖表，讀者能直接閱讀，也能播放牌局、切換手牌和對照情境。網站公開，無須登入，不保存個人紀錄。只提供已發佈的情境。
 
 翻後限定 ChipEV 單挑。ICM 與 PKO 的教學和解庫只到翻前。討論翻前行動的可玩性時，可以推論哪些情況較難實現權益，但不能把 ChipEV 數字標成獎金賽翻後解。
 
 ## 分享與 AI 閱讀
 
-每篇文章與各工具的「複製連結」能保留該區塊的選擇。「複製給 AI」把 Markdown 複製到剪貼簿，使用者自行貼入對話。站方沒有呼叫模型或傳送訪客輸入。文章中的多幅圖各有網址，文章連結保留作者設定的起點。以瀏覽器直接打開文章連結會看到完整推導。
+頁首只有一個「複製文章」按鈕。文章頁複製完整推導和圖表的 Markdown，保留作者設定的起點。獨立工具會依網址還原手牌、位置和圖表設定。分享特定一手牌時，可複製獨立工具的網址。網站不呼叫模型或傳送訪客輸入。
 
 - [全站閱讀索引](https://ai-poker-wizard.app/llms.txt) 與 [Markdown 目錄](https://ai-poker-wizard.app/study.md) 按章節和資料類型列出連結。每個個別網址加上 `.md` 會回傳純文字圖表、單位、假設和來源。
 - 例如[同一個翻前決策](https://ai-poker-wizard.app/study/spot/d30-CO-SB-2/66.md)可以更換最後一段手牌名稱。翻後僅能查詢節點已收錄的牌型。尚未收錄的組合回傳 404。所有查找皆使用隨版本發布的本地摘要。
@@ -21,7 +21,8 @@
 - [翻前攻防](https://ai-poker-wizard.app/study#ranges) 與[行動樹](https://ai-poker-wizard.app/study#line) 顯示課程已取樣的分支。雙人攻防表以主要非全下尺寸及另列的全下為主。盲注戰、squeeze、第三家面對 3bet 分別展開。灰格與缺線不代表棄牌。
 - 翻前底色取最高頻行動。白線牌型使用個別策略及 EV，其他牌型按最大餘數法把策略分到 20 份。ChipEV 熱圖每格取該手最佳行動 EV 減指定行動 EV，分界為 0.005、0.025、0.1、0.5、1bb。省略到達權重低於 0.5% 的牌。比較結果假設後續策略固定，未重新求解簡化策略。
 - [翻牌家族](https://ai-poker-wizard.app/study#families) 將所有實體翻牌分成 13 組。[翻牌報表](https://ai-poker-wizard.app/study#flops) 展開非盲位開池對 BB 的 SRP。[位置對抗](https://ai-poker-wizard.app/study#matchups) 包括 SRP、3bet 和 4bet pot，限翻後單挑。每份完整報表檢查 1,755 類翻牌，按等價花色組合還原 22,100 種。沒有額外按手牌移除或先手過牌率加權。兩個頁面有重疊資料，勿相加。缺解、回傳不全或位置與底池不符時，不推算缺格。
-- [權益光譜](https://ai-poker-wizard.app/study#equity) 以花色組合的到達權重排序呈現權益分布。個別點的勝率和權重取整到 1%，整體權益另取原解。換到轉牌也會改變行動歷史和範圍。
+- [權益光譜](https://ai-poker-wizard.app/study#equity) 按攤牌勝率排序，依花色組合到達權重繪製。只保留到達機率至少 0.5% 的組合，個別點的勝率和權重取整到 1%，整體權益另取原解。若只有一方有這手牌的樣本，須主動切換位置。對手跟注或加注後要改用該分支的範圍，不能沿用下注前的勝率。
+- 翻後手牌矩陣的行動頻率與 EV 使用每個花色在原解的權重合併。小螢幕可篩選單一點數，每組與全範圍比較。單一點數涵蓋所有含該點數的牌型，不同組之間有重疊。沒有取樣的格子留空。阻擋效果先算物理組合數，再用對手到達權重估計實際留下的組合數。
 - 實戰復盤附原文。作者當時使用的近似解與實際牌局可能有不同尺寸、碼量或人數。文章中對動機的推論須能與數據分辨。
 
 ## 資料更新
@@ -36,13 +37,14 @@ study_python -m scripts.study_flops --families-only
 study_python -m pytest -q tests/test_study*.py
 npm ci --prefix cloudflare
 npm test --prefix cloudflare
+npm run test:study-browser --prefix cloudflare
 uv run python scripts/agent_change_guard.py --base origin/main
 ```
 
 上方只重建牌面分類。需要更新解庫時，依序選用下列模組。涉及網路的工作逐批執行，避免和其他抓取同時進行。
 
 1. `scripts.study_nodes` 建立各模式基礎行動線。`scripts.study_duels --lines /tmp/study-lines.json` 匯出等碼攻防與可進翻牌的單挑路徑。
-2. `scripts.study_depths` 從目前進度繼續，可用 `--roots-only` 或 `--limit`。`scripts.study_blinds`、`scripts.study_squeeze`、`scripts.study_fourbet` 分別補足特定分支。`scripts.study_equity` 使用基礎與 4bet 節點。
+2. `scripts.study_depths` 從目前進度繼續，可用 `--roots-only` 或 `--limit`。`scripts.study_blinds`、`scripts.study_squeeze`、`scripts.study_fourbet` 分別補足特定分支。`scripts.study_equity --cache-dir <本人快取目錄> --check` 離線核對基礎、進階和 4bet 節點。若只缺特定牌面，先核對列出的缺口，保留未能重播的舊摘要。
 3. `scripts.study_continuations` 僅查本機 GTOW 快取。可用 `GTO_CACHE_DIR` 指向本人解庫。這一步會重建快取延伸線，先確認有完整來源，避免覆蓋已核對的案例。
 4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。移除 `--pending` 才續抓並逐條保存。收到 HTTP 429 時遵循服務端 Retry-After。已記為不完整的回應須另行檢視。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。

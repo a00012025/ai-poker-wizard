@@ -21,6 +21,7 @@ import {visualText} from './visual-text.js';
 import {actionLabel,approximate,matrixCells,strategyRows,frequencyText as pct} from './evidence.js';
 import {opposition,paths,reconstructionWarning} from './opposition.js';
 import {boardText} from './board.js';
+import {initialClass} from './hand-classes.js';
 import {lessonExample} from './learning.js';
 import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
@@ -30,7 +31,7 @@ const source=n=>stageText(n)+' · '+n.depth+'bb · '+historyText(n);
 function spot(id,key){
   if(!Object.hasOwn(nodes,id))return null;
   const n=nodes[id];
-  const hand=key||Object.keys(n.hands)[0];
+  const hand=key||initialClass(n);
   if(!Object.hasOwn(n.hands,hand)&&(!n.grid||!matrixCells(n).some(c=>c.name===hand)))return null;
   const rows=strategyRows(n,hand);
   const mix=approximate(n,hand);

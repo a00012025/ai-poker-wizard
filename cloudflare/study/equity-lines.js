@@ -105,13 +105,13 @@ export function equityPath(id,key,cut,mode='curve',side='0',combo=''){
   return path.join('/');
 }
 
-export function actorChart(id,hand){
+export function actorChart(id,hand,combo=''){
   const scene=data[id];
   if(!scene)return null;
   const side=orderedPlayers(scene).findIndex(([pos])=>pos===nodes[id].actor);
   const holder=scene.players[nodes[id].actor];
-  if(!holder?.rows.some(([code])=>handClass(code)===hand))return null;
-  return equityPath(id,hand,80,'curve',side);
+  if(!holder?.rows.some(([code])=>combo?code===combo:handClass(code)===hand))return null;
+  return equityPath(id,hand,80,'curve',side,combo);
 }
 
 // Combo weights and equities are rounded to 1% in the public extract.

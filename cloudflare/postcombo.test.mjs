@@ -79,3 +79,117 @@ test('a flush draw must use a hole card, even when a five-card board flush can r
   assert.equal(turn.some(c=>c.draw),false);
   assert.ok(turn.some(c=>c.flush));
 });
+
+test('new flop families count hands that actually connect with that board',async()=>{
+  const {interaction}=await import('./study/postcombo.js');
+  for(const [board,target,pre,post] of [
+    ['KhKdKc','AK',4,3],['QhQd6h','Q6',6,6],['Jh8h8d','J8',6,6],
+    ['Th8d7c','J9',16,16],['Jh9d7c','T8',16,16],['KhTd5h','KT',9,9],
+    ['Ah6d4h','A6',9,6],['Jd5h3h','J5',9,9],['9h7h3d','97',9,9],
+  ]){
+    const n=nodes['c30-BTN-'+board];
+    assert.equal(n.board,board);
+    assert.deepEqual(interaction(board,'Ac2s'),{target,initial:pre,remaining:post});
+    const el={querySelectorAll:()=>[]};
+    renderPostcombo(el,n,'A2o',()=>{});
+    assert.doesNotMatch(el.innerHTML,/98 已經做成|9 高順/);
+  }
+});
+
+test('physical removal and weighted arrival stay separate, including an empty target class',async()=>{
+  const {removal}=await import('./study/postcombo.js');
+  for(const [id,key,target,rival,initial,remaining] of [
+    ['c30-BTN-KhKdKc','A2o','AK','BTN',4,3],
+    ['c30-BTN-Ad6s2h-X','AKo','A6','BB',9,6],
+  ]){
+    const n=nodes[id],first=shapes(n,key)[0].combo;
+    const d=removal(n,first);
+    assert.equal(d.target,target);
+    assert.equal(d.opponent,rival);
+    assert.deepEqual([d.initial,d.remaining],[initial,remaining]);
+    assert.ok(d.weight>=0&&d.after>=0&&d.after<=d.weight);
+    if(target==='AK')assert.deepEqual([d.weight,d.after],[4,3]);
+    else assert.ok(d.weight<9);
+  }
+  assert.equal(removal(nodes['f80-co-btn-7d6c5c-9c-B'],'5s5h').weight,null);
+});
+
+test('pocket pairs link by canonical suit order and every suit link focuses the acting seat',async()=>{
+  const {rangeText}=await import('./study/range-text.js');
+  for(const [id,key,side] of [['c30-BTN-Ad6s2h-X','33',0],['c30-BTN-KhKdKc','A2o',1]]){
+    const n=nodes[id],el={querySelectorAll:()=>[]};
+    renderPostcombo(el,n,key,()=>{});
+    const markdown=rangeText(n,key);
+    const combos=shapes(n,key);
+    if(key==='33')assert.ok(combos.some(c=>c.sourceCombo==='3s3h'&&c.combo==='3h3s'));
+    for(const c of combos){
+      const path='/study/equity/'+id+'/'+key+'/80/curve/'+side+'/'+c.sourceCombo;
+      assert.ok(el.innerHTML.includes('href="'+path+'"'),path);
+      assert.ok(markdown.includes(path+'.md'),path);
+    }
+    assert.match(markdown,/扣掉公牌/);
+  }
+});
+
+test('calling an all-in cannot turn into a raise and thin hands do not lead peer comparisons',()=>{
+  const el={querySelectorAll:()=>[]};
+  renderPostcombo(el,nodes['f80-co-btn-7d6c5c-9c-B'],'55',()=>{});
+  assert.doesNotMatch(el.innerHTML,/改成加注/);
+  assert.match(el.innerHTML,/接全下|跟到全下/);
+  const n=nodes['c30-BTN-7d6c5c2h'];
+  assert.ok(n.hands[breakdown(n,'A7o').peer].reach>=0.1);
+  renderPostcombo(el,n,'87s',()=>{});
+  assert.match(el.innerHTML,/0\.019/);
+});
+
+test('mixed suits compare all actions for convergence notes even when the passive line has lower EV',async()=>{
+  const {rangeText}=await import('./study/range-text.js');
+  const el={querySelectorAll:()=>[]};
+  const n=nodes['c20-BTN-7d6c5c-XB'];
+  renderPostcombo(el,n,'J2s',()=>{});
+  assert.match(el.innerHTML,/收斂/);
+  assert.match(rangeText(n,'J2s'),/收斂/);
+  renderPostcombo(el,nodes['c30-BTN-Ks7s2s-XB'],'QTo',()=>{});
+  assert.doesNotMatch(el.innerHTML,/QTo 最常選棄牌|QTo 最常選 棄牌/);
+  assert.match(el.innerHTML,/並列|各占/);
+});
+
+test('bare links still lead to familiar examples when integer pair keys precede them',async()=>{
+  const {studyText}=await import('./study/documents.js');
+  for(const [id,hand] of [['c30-BTN-Ad6s2h-X','55'],['c30-BB3-Ad6s2h','AA']]){
+    const first=studyText('/study/spot/'+id).split('\n')[0];
+    assert.ok(first.endsWith(' · '+hand),first);
+  }
+});
+
+test('shared trips and counterfeit two pair name the kickers that actually play in the best five',async()=>{
+  const {rankStory}=await import('./study/postcombo.js');
+  assert.match(rankStory('KhKdKc','A2o'),/公牌.*三條.*A.*2.*踢腳/);
+  assert.match(rankStory('KhKdKc','22'),/葫蘆/);
+  assert.match(rankStory('KhKdKc','K2s'),/四條/);
+  assert.match(rankStory('Ad6s2h6c','A2o'),/A.*6.*兩對.*踢腳.*2/);
+  assert.match(rankStory('Ad6s2h6c','AKo'),/A.*6.*兩對.*踢腳.*K/);
+  assert.match(rankStory('Ad6s2h6c','99'),/9.*6.*兩對.*踢腳.*A/);
+  assert.match(rankStory('QhQd6h','AKo'),/公牌.*Q.*踢腳/);
+  assert.match(rankStory('Ad6s2h','AJo'),/頂對.*踢腳.*J/);
+  assert.match(rankStory('7d6c5c9c','T8s'),/T 高順/);
+  assert.match(rankStory('7d6c5c9c','84o'),/9 高順/);
+  assert.match(rankStory('As2h4d','53s'),/5 高順/);
+  assert.match(rankStory('Ad6s2h','77'),/A.*大於|小於.*A|A.*高於|輸給.*A/);
+  const {rangeText}=await import('./study/range-text.js');
+  const node=nodes['c30-BTN-KhKdKc'];
+  const el={querySelectorAll:()=>[]};
+  renderPostcombo(el,node,'A2o',()=>{});
+  const line=rankStory(node.board,'A2o');
+  assert.ok(el.innerHTML.includes(line));
+  assert.ok(rangeText(node,'A2o').includes(line));
+});
+
+test('switching hands at the same board does not import the reference seat or another action history',()=>{
+  const pre=nodes['c30-BTN-Ad6s2h'],after=nodes['c30-BTN-Ad6s2h-X'];
+  const hand='A2o';
+  assert.notEqual(pre.actor,after.actor);
+  const left=breakdown(pre,hand),right=breakdown(after,hand);
+  assert.notDeepEqual(left.combos,right.combos);
+  assert.deepEqual(breakdown(pre,hand),left);
+});

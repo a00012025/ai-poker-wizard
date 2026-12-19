@@ -4,3 +4,12 @@ export const classes=[...ranks].flatMap((a,i)=>[...ranks].map((b,j)=>i===j?a+b:i
 export function handClass([a,s,b,t]){
   return a===b?a+b:((ranks.indexOf(a)<ranks.indexOf(b)?a+b:b+a)+(s===t?'s':'o'));
 }
+
+// Published flop examples used these pairs first. Numeric keys such as
+// 33 are reordered by JS when the full range replaces a short hand list.
+export function initialClass({hands,board}){
+  const names=Object.keys(hands);
+  if(!board)return names[0];
+  return ['22','55','66','77','88','AA','KK','QQ'].find(k=>hands[k])||
+    names.find(k=>k.length===3)||names[0];
+}

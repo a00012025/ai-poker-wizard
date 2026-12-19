@@ -129,15 +129,20 @@ function actionHint(active){
 
 export function equityInsight(id,key,cut,side='0',combo='',players=deal(data[id])){
   const holding=combo?face(combo):key;
-  const has=p=>p.byClass[key]?.some(row=>!combo||row.combo===combo);
-  const hero=has(players[side])?players[side]:players.find(has);
-  if(!hero)return `兩家都沒有 ${holding} 的樣本。先確認公牌有沒有用掉底牌，再看前面的行動會不會把這手牌篩掉。`;
+  const hero=players[side];
   const opponent=players.find(p=>p!==hero);
+  const matches=row=>!combo||row.combo===combo;
+  const active=hero.byClass[key]?.filter(matches);
+  if(!active?.length){
+    if(!opponent.byClass[key]?.some(matches))return `兩家都沒有 ${holding} 的樣本，無法估算勝率。先確認公牌有沒有用掉底牌，再看前面的行動會不會把這手牌篩掉。`;
+    const next=combo&&hero.byClass[key]?.length?
+      `想看 ${hero.pos} 的 ${key}，可以改選其他花色。`:`切換到 ${opponent.pos}，可以看這手牌在對手範圍裡的表現。`;
+    return `這裡沒有收錄 ${hero.pos} 拿 ${holding} 的到達權重，無法估算勝率。${next}`;
+  }
   const upper=cut>=50;
   const target=opponent.list.filter(p=>(p.eq>=cut)===upper);
   const region='勝率'+(upper?'達 ':'低於 ')+cut+'% 的牌';
   const band=opponent.pos+' '+region;
-  const active=hero.byClass[key].filter(p=>!combo||p.combo===combo);
   const split=splitTail(players,cut,hero,holding,active);
   if(!target.length)return split||`${opponent.pos} 目前沒有${region}。把門檻往中間移，才能看出 ${hero.pos} 的 ${holding} 擋到對方哪些牌。`;
   const total=target.reduce((s,p)=>s+p.w,0);
