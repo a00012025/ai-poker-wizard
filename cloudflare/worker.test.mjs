@@ -45,6 +45,17 @@ function events() {
   return { ...env, sent, TELEGRAM_WEBHOOK_SECRET:'w'.repeat(48),
     EVENTS:{send:async item=>{ sent.push(item); }} };
 }
+function queuedTelegram(sent,updates) {
+  assert.equal(sent.length,updates.length);
+  for(const [i,event] of sent.entries()) {
+    const {trace_id,webhook_at,queued_at}=event;
+    assert.ok(Number.isSafeInteger(webhook_at) && webhook_at<=queued_at);
+    assert.match(trace_id,/^[0-9a-f-]{36}$/);
+    assert.ok(Number.isSafeInteger(queued_at));
+    assert.deepEqual(event,{kind:"telegram",update:updates[i],trace_id,webhook_at,queued_at});
+  }
+}
+
 function telegram(payload,secret='w'.repeat(48)) {
   return new Request('https://api.ai-poker-wizard.app/telegram', {method:'POST',
     headers:{'X-Telegram-Bot-Api-Secret-Token':secret},body:JSON.stringify(payload)});
@@ -56,7 +67,7 @@ test('webhook authenticates before durable enqueue and does not ack failed sends
   assert.equal((await worker.fetch(telegram(update,'fake'),e)).status,403);
   assert.deepEqual(e.sent,[]);
   assert.equal((await worker.fetch(telegram(update),e)).status,200);
-  assert.deepEqual(e.sent,[{kind:'telegram',update}]);
+  queuedTelegram(e.sent,[update]);
   e.EVENTS.send=async()=>{throw new Error('unavailable')};
   assert.equal((await worker.fetch(telegram(update),e)).status,503);
 });
@@ -187,7 +198,7 @@ test('failed fast deliveries retain the original update for retry and long work 
   assert.equal(calls.mock.callCount(),0);
   assert.equal((await worker.fetch(telegram(fast),e)).status,200);
   assert.ok(calls.mock.callCount()>0);
-  assert.deepEqual(e.sent,[slow,plain,fast].map(update=>({kind:'telegram',update})));
+  queuedTelegram(e.sent,[slow,plain,fast]);
 });
 
 test('private command aliases and menu clicks start before any queue delivery',async t=>{
@@ -220,7 +231,7 @@ test('slow private uploads signal activity only after durable admission',async()
     const update={update_id:7,message:{from:{id:17},chat:{id:17,type:'private'},...content}};
     const result=await worker.fetch(telegram(update),e);
     assert.equal((await result.json()).method,'sendChatAction');
-    assert.deepEqual(e.sent,[{kind:'telegram',update}]);
+    queuedTelegram(e.sent,[update]);
     e.EVENTS.send=async()=>{throw Error('offline')};
     assert.equal((await worker.fetch(telegram(update),e)).status,503);
   }
@@ -288,7 +299,7 @@ test('failed session lookup remains retryable and queued sessions deliver normal
     return Response.json({ok:true});
   });
   await worker.fetch(telegram(update),e);
-  assert.deepEqual(e.sent,[{kind:'telegram',update}]);
+  queuedTelegram(e.sent,[update]);
   e.TELEGRAM_DB.claimSessionIndex=async()=>({claimed:true,sessions:[]});
   let ack=false;
   await worker.queue({messages:[{body:e.sent[0],ack(){ack=true;},retry(){assert.fail();}}]},e);

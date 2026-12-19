@@ -1,3 +1,4 @@
+import {TelegramTrace,tracedEnv} from './telegram_trace.js';
 import {deliver} from "./events.js";
 import {wake} from "./deferred.ts";
 import { submitFetch } from './submit.ts';
@@ -42,24 +43,28 @@ async function webhook(request, env) {
   const update = JSON.parse(raw);
   if (!Number.isSafeInteger(update?.update_id)) return new Response(null,{status:400});
   const event = {kind:'telegram', update};
-  // Neither manual credentials nor messages quoting them belong in a queue.
-  if (/settoken/i.test(raw)) {
-    await deliver(env,event);
-    return new Response('OK');
-  }
-  const {direct,receipt}=delivery(update);
-  if(direct) {
-    try {
-      const reply=await deliver(env,event,true);
-      if(reply) return reply;
+  const trace=new TelegramTrace(event,'webhook');
+  const local=tracedEnv(env,trace);
+  let status='failed';
+  try {
+    const manual=/settoken/i.test(raw);
+    const {direct,receipt}=delivery(update);
+    if(manual || direct) {
+      try {
+        const reply=await deliver(local,event,!manual);
+        status=reply?'inline':'ok';
+        return reply??new Response('OK');
+      } catch(error) {
+        if(manual) throw error;
+      }
     }
-    catch { await env.EVENTS.send(event); }
-  } else {
     if(receipt?.method==='answerCallbackQuery') update.callback_query.answered=true;
-    await env.EVENTS.send(event);
-    if(receipt) return Response.json(receipt);
+    await trace.run('queue',()=>env.EVENTS.send(trace.queued(event)));
+    status='queued';
+    return receipt?Response.json(receipt):new Response('OK');
+  } finally {
+    trace.finish(status);
   }
-  return new Response('OK');
 }
 
 export default {
@@ -95,11 +100,14 @@ export default {
 
   async queue(batch, env) {
     for (const message of batch.messages) {
+      const trace=["telegram","live"].includes(message.body.kind)?new TelegramTrace(message.body,"queue"):null;
       try {
         if (message.body.kind==="wake") await wake(env,message.body.uid);
-        else await deliver(env, message.body);
+        else await deliver(trace?tracedEnv(env,trace):env, message.body);
+        trace?.finish("ok");
         message.ack();
       } catch {
+        trace?.finish("retry");
         console.warn('Delivery failed', message.body.kind, message.attempts);
         message.retry({delaySeconds:Math.min(120, 5 * 2 ** (message.attempts || 1))});
       }

@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .commands import sync_prompt
+from .commands import ONBOARDING, sync_prompt
 from src.gtow.api import provider_call
 
 import re
@@ -198,15 +198,9 @@ async def drills_command(bot, update, context):
     """Choose a batch of saved GTOW drills."""
     if update.effective_user.id != update.effective_chat.id:
         return
+    menu = ONBOARDING["drills"]
     await update.message.reply_text(
-        "🎯 批次建立 drills\nRFI：EP／MP／LP／SB × ≤25bb／30~50bb／≥60bb。"
-        "\nBB Defend：vs EP／MP／LP／SB × 相同深度。"
-        "每個 drill 涵蓋該組所有位置 × 深度的 solver 範圍聯集，保留可繼續範圍與邊界手牌。",
-        reply_markup=InlineKeyboardMarkup([
-            [InlineKeyboardButton("建立 RFI drills", callback_data="drills:rfi")],
-            [InlineKeyboardButton("建立 BB Defend drills", callback_data="drills:bb_defend")],
-            [InlineKeyboardButton("每日課表 · 重建整套", callback_data="daily:preview")],
-        ]),
+        menu["text"], reply_markup=bot._rows_to_markup(menu["reply_markup"]["inline_keyboard"])
     )
 
 

@@ -238,25 +238,35 @@ async def plan_command(bot, update, context):
         return
 
     row = await bot.db.pool.fetchrow(
-        "SELECT week, data_json FROM scorecards ORDER BY created_at DESC LIMIT 1"
+        "SELECT id, week, xmin::text AS version, data_json FROM scorecards ORDER BY created_at DESC LIMIT 1"
     )
     if not row:
         await update.message.reply_text("還沒有訓練計畫 — 週日 21:00 會自動產生。")
         return
-    from src.ledger.scorecard_render import weekly_tg_payload
+    data = row["data_json"]
+    if isinstance(data, str):
+        data = json.loads(data)
+    message = data.get("telegram_menu")
+    if not message:
+        from src.ledger.scorecard_render import weekly_tg_message
 
-    data = (
-        json.loads(row["data_json"])
-        if isinstance(row["data_json"], str)
-        else row["data_json"]
-    )
-    payload = weekly_tg_payload(row["week"], data)
+        message = weekly_tg_message(row["week"], data)
     await update.message.reply_text(
-        payload["html"],
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-        reply_markup=bot._rows_to_markup(payload["buttons"]),
+        message["text"],
+        parse_mode=message["parse_mode"],
+        disable_web_page_preview=message["disable_web_page_preview"],
+        reply_markup=bot._rows_to_markup(message.get("reply_markup", {}).get("inline_keyboard", [])),
     )
+    if not data.get("telegram_menu"):
+        # An intervening publication or another reader's backfill changes xmin.
+        try:
+            await bot.db.pool.execute(
+                "UPDATE scorecards SET data_json=jsonb_set(data_json, '{telegram_menu}', $3::jsonb) "
+                "WHERE id=$1 AND xmin::text=$2",
+                row["id"], row["version"], json.dumps(message),
+            )
+        except Exception as exc:
+            bot.log.warning("Weekly menu backfill failed (%s)", type(exc).__name__)
 
 
 async def _queue_expand_review(

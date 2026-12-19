@@ -20,7 +20,6 @@ from src.gtow.api import run_with_user_token
 from .delivery import _ResilientStatus, _alongside_reply, _send_reply
 from .queue import handle_queue_button
 from .sessions import (
-    _report_options,
     enqueue_review,
     list_sessions,
     load_online_hand,
@@ -29,10 +28,13 @@ from .sessions import (
 
 
 def _live_page(bot, session_id, result, page=0):
-    from src.live.report import render_session_page, session_page_buttons
+    from src.live.report import telegram_page
 
-    html, _, _ = render_session_page(result, page)
-    return html, _report_options(bot, session_page_buttons(result, session_id, page))
+    pages = (result.get("telegram_menu") or {}).get("pages")
+    payload = dict(pages[page]) if pages and 0 <= page < len(pages) else telegram_page(result, session_id, page)
+    rows = payload["reply_markup"]["inline_keyboard"]
+    payload["reply_markup"] = bot._rows_to_markup(rows)
+    return payload.pop("text"), payload
 
 
 async def _send_live_page(bot, send, session_id, html, options):
@@ -303,23 +305,6 @@ async def _live_add_menu(bot, send, session, hand_idx: int):
     )
 
 
-def _review_reason(hand: dict) -> str:
-    from html import unescape
-
-    from src.live.report import _failure_help, _ungraded_line
-
-    if not hand.get("ok"):
-        return _failure_help(hand)[0]
-    for decision in hand.get("decisions") or []:
-        reason = decision.get("ungraded_reason")
-        if not reason or decision.get("discarded"):
-            continue
-        if reason == "offrange":
-            return f"{decision['street']} 起，手牌已在該行動線的範圍外。"
-        return unescape(_ungraded_line(decision)).strip()
-    return "這手沒有可開啟的 GTO Wizard 復盤連結。"
-
-
 async def handle_live_button(
     bot, update, context
 ):
@@ -351,8 +336,8 @@ async def handle_live_button(
     if data.startswith(("lvs:", "lvpg:", "lvadd:", "lvwhy:", "lvr:")):
         from html import escape as _esc
 
-        from src.live.flow import load_session, set_session_page
-        from src.live.report import _repair_explanation
+        from src.live.flow import cache_telegram_menu, load_session, set_session_page
+        from src.live.report import _repair_explanation, review_alert
 
         action, sid, *args = data.split(":")
         session_id = int(sid)
@@ -364,20 +349,26 @@ async def handle_live_button(
             await query.answer("找不到這個線下 session。" if action == "lvs" else
                                "這個線下 session 已過期，請重跑 /live。")
             return
-        if action == "lvwhy":
-            hands = session["result"]["hands"]
-            index = int(args[0])
-            if not 0 <= index < len(hands):
-                return await query.answer("找不到這手牌。")
-            text = f"H{index + 1} · {_review_reason(hands[index])}"
-            return await query.answer(text[:200], show_alert=True)
+        if action in {"lvs", "lvpg", "lvwhy"}:
+            result = session["result"]
+            if action == "lvwhy":
+                index = int(args[0])
+                if not 0 <= index < len(result["hands"]):
+                    return await query.answer("找不到這手牌。")
+                await query.answer(review_alert(result["hands"][index], index), show_alert=True)
+            else:
+                async with _alongside_reply(query.answer()):
+                    if action == "lvs":
+                        await _send_live_page(bot, send, session_id, *_live_page(bot, session_id, result))
+                    else:
+                        await _send_or_edit_session_page(bot, query, session, int(args[0]))
+            if getattr(bot, "request_scoped", False) and "telegram_menu" not in result:
+                # A failed cache fill must never redeliver a successful reply.
+                with suppress(Exception):
+                    await cache_telegram_menu(bot.db.pool, session_id, chat_id, result)
+            return
         async with _alongside_reply(query.answer()):
-            if action == "lvs":
-                report = _live_page(bot, session_id, session["result"])
-                return await _send_live_page(bot, send, session_id, *report)
             index = int(args[0])
-            if action == "lvpg":
-                return await _send_or_edit_session_page(bot, query, session, index)
             if action == "lvadd":
                 return await _live_add_menu(bot, send, session, index)
             h = session["result"]["hands"][index]

@@ -8,6 +8,7 @@ import uuid
 
 from src.telegram_bot.state import encode, decode
 from src.worker_pool import Connection as WorkerConnection
+from src.worker_timings import measured, span
 
 
 class WebhookBusy(Exception):
@@ -118,45 +119,46 @@ async def dispatch_update(pool, application, wizard, update, *, stateful=True, p
         return
     chat, user = update.effective_chat.id, update.effective_user.id
     number, lease = update.update_id, uuid.uuid4()
-    claimed, packed = await _claim(pool, number, chat, user, lease, stateful, prepare)
+    claimed, packed = await measured("claim", _claim(pool, number, chat, user, lease, stateful, prepare))
     if not claimed:
         return
     try:
         try:
             if stateful:
                 restore_state(wizard, chat, packed)
-            await _dispatch(pool, application, update, lease)
+            await measured("handler", _dispatch(pool, application, update, lease))
             result = pack_state(wizard, chat) if stateful else None
         finally:
             # Clear memory before releasing the chat to another delivery.
             _forget(wizard, chat)
         job = getattr(wizard, "live_job", None)
         writing = job or result != packed
-        async with (pool.acquire() if writing else nullcontext(pool)) as conn, (
-            _transaction(conn) if writing else nullcontext()
-        ):
-            done = await conn.fetchval(
-                """WITH expired AS (
-                       DELETE FROM telegram_updates WHERE lease IS NULL
-                       AND touched_at < now() - interval '7 days'
-                   )
-                   UPDATE telegram_updates SET lease=NULL,touched_at=now()
-                   WHERE update_id=$1 AND lease=$2 RETURNING true""", number, lease)
-            if not done:
-                raise WebhookBusy
-            if job:
-                await conn.execute(
-                    """UPDATE telegram_updates SET live_job=$3,live_until=now()+interval '5 minutes'
-                       WHERE update_id=$1 AND chat_id=$2""",
-                    number, chat, json.dumps(job, ensure_ascii=False))
-            if result is None and packed is not None:
-                await conn.execute(
-                    "DELETE FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)
-            elif result != packed:
-                await conn.execute(
-                    """INSERT INTO telegram_sessions(chat_id,user_id,state) VALUES ($1,$2,$3)
-                       ON CONFLICT (chat_id,user_id) DO UPDATE SET state=excluded.state,
-                       updated_at=now()""", chat, user, result)
+        with span("complete"):
+            async with (pool.acquire() if writing else nullcontext(pool)) as conn, (
+                _transaction(conn) if writing else nullcontext()
+            ):
+                done = await conn.fetchval(
+                    """WITH expired AS (
+                           DELETE FROM telegram_updates WHERE lease IS NULL
+                           AND touched_at < now() - interval '7 days'
+                       )
+                       UPDATE telegram_updates SET lease=NULL,touched_at=now()
+                       WHERE update_id=$1 AND lease=$2 RETURNING true""", number, lease)
+                if not done:
+                    raise WebhookBusy
+                if job:
+                    await conn.execute(
+                        """UPDATE telegram_updates SET live_job=$3,live_until=now()+interval '5 minutes'
+                           WHERE update_id=$1 AND chat_id=$2""",
+                        number, chat, json.dumps(job, ensure_ascii=False))
+                if result is None and packed is not None:
+                    await conn.execute(
+                        "DELETE FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)
+                elif result != packed:
+                    await conn.execute(
+                        """INSERT INTO telegram_sessions(chat_id,user_id,state) VALUES ($1,$2,$3)
+                           ON CONFLICT (chat_id,user_id) DO UPDATE SET state=excluded.state,
+                           updated_at=now()""", chat, user, result)
     except BaseException:
         await pool.execute(
             "DELETE FROM telegram_updates WHERE update_id=$1 AND lease=$2", number, lease)

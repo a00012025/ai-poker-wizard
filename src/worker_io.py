@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from src.coach.worker_openai import Responses
 from src.gtow.api import API_BASE, scoped_provider
 from src.gtow.worker import SolverResponse
+from src.worker_timings import measured, span
 
 _HANDS = API_BASE + "/v4/hand-history/hands/"
 _DETAIL = re.compile(re.escape(_HANDS) + r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/")
@@ -78,7 +79,7 @@ class Services:
     async def exchange_gtow(self, refresh, keypair):
         from src.gtow.worker_exchange import exchange
 
-        return await exchange(self.fetch, refresh, keypair)
+        return await measured("gtow", exchange(self.fetch, refresh, keypair))
 
     async def strategy_embedding(self, query):
         from src.strategy.embeddings import ENDPOINT, payload, vectors
@@ -90,9 +91,10 @@ class Services:
         return vectors(response, 1)[0]
 
     async def openai(self, payload):
-        return await self._json("https://api.openai.com/v1/responses", {
-            "Authorization": "Bearer " + self.env.OPENAI_API_KEY,
-        }, payload)
+        with span("openai"):
+            return await self._json("https://api.openai.com/v1/responses", {
+                "Authorization": "Bearer " + self.env.OPENAI_API_KEY,
+            }, payload)
 
     async def analyze(self, method, url, **kwargs):
         options = {}
@@ -103,13 +105,25 @@ class Services:
         provider = scoped_provider()
         if provider is None:
             raise RuntimeError("Missing Analyze identity")
-        async with asyncio.timeout(30):
-            result = await self.fetch(url, method=method, headers=await provider.headers(),
-                                      redirect="manual", **options)
-            text = await result.text() if result.status in (200, 400) else ""
-            return _AnalyzeResponse(result.status, text)
+        with span("gtow"):
+            async with asyncio.timeout(30):
+                result = await self.fetch(url, method=method, headers=await provider.headers(),
+                                          redirect="manual", **options)
+                text = await result.text() if result.status in (200, 400) else ""
+                return _AnalyzeResponse(result.status, text)
 
     async def tg(self, method, body):
+        if method == "sendMessage" or method in _UPLOADS:
+            name = "tg_send"
+        elif method in ("editMessageText", "editMessageReplyMarkup"):
+            name = "tg_edit"
+        elif method == "answerCallbackQuery":
+            name = "tg_ack"
+        else:
+            name = "tg_other"
+        return await measured(name, self._tg(method, body))
+
+    async def _tg(self, method, body):
         if method == "download":
             file = await self.tg("getFile", body)
             path = file.get("file_path", "")

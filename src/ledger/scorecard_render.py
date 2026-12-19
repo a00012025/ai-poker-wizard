@@ -350,6 +350,15 @@ def weekly_tg_payload(week: str, d: dict) -> dict:
     return {"html": weekly_tg_html(week, d, recommendations=recommendations), "buttons": buttons}
 
 
+def weekly_tg_message(week: str, data: dict) -> dict:
+    """Telegram sendMessage body shared by scheduled delivery and /plan."""
+    payload = weekly_tg_payload(week, data)
+    message = dict(text=payload["html"], parse_mode="HTML", disable_web_page_preview=True)
+    if payload["buttons"]:
+        message["reply_markup"] = {"inline_keyboard": payload["buttons"]}
+    return message
+
+
 def preview_summary_md(d: dict) -> str:
     L = [f"# 訓練計畫預覽（{d['window']}）", "",
          *(text + (f" [Custom Drill]({url})" if url else "") for text, url in _live_summary(d)),

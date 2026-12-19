@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 
 from src.taipei import TPE
 from src.ledger import spot_leaderboard as lb
-from src.ledger.scorecard_render import exact_analyze_url, render_html
+from src.ledger.scorecard_render import exact_analyze_url, render_html, weekly_tg_message
 from src.ledger.spot_naming import spot_desc_zh
 
 progress = logging.getLogger(__name__)
@@ -426,6 +426,7 @@ async def publish_week(conn, min_n: int, *, client=None, scheduled_at=None) -> t
     data = await build(conn, week, prev_focus, min_n=min_n, since=since,
                        prev_at=prev_at, provision_focus=True)
     html = render_html(data)
+    data["telegram_menu"] = weekly_tg_message(week, data)
     fields = ("spot_leaf", "diagnosis_key", "diagnosis_level", "source", "desc",
               "per100", "n", "drill_url", "drill_urls")
     fam_payload = [{key: f[key] for key in fields} for f in data["focus"]]

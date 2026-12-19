@@ -6,6 +6,7 @@ from decimal import Decimal
 import json
 from uuid import UUID
 from src.member_scope import bind_member, validate_user_id
+from src.worker_timings import measured, span
 
 
 def _param(value):
@@ -63,10 +64,12 @@ class Connection(Queries):
         self.depth=0
 
     async def _query(self,sql,params):
-        return _result(await self.session.query(sql,json.dumps(_param(params),allow_nan=False)))
+        with span("db_query"):
+            return _result(await self.session.query(sql,json.dumps(_param(params),allow_nan=False)))
 
     async def executemany(self,sql,rows):
-        await self.session.many(sql,json.dumps(_param(list(rows)),allow_nan=False))
+        with span("db_query"):
+            await self.session.many(sql,json.dumps(_param(list(rows)),allow_nan=False))
 
     @asynccontextmanager
     async def transaction(self):
@@ -95,7 +98,7 @@ class Pool(Queries):
     @asynccontextmanager
     async def acquire(self):
         if hasattr(self.binding, "openMember"):
-            session = await self.binding.openMember(self.key, self.uid)
+            session = await measured("db_open", self.binding.openMember(self.key, self.uid))
             conn = Connection(session)
             conn.depth = 1  # openMember has already begun the scoped transaction.
             commit = False
@@ -103,22 +106,23 @@ class Pool(Queries):
                 yield conn
                 commit = True
             finally:
-                await session.finish(commit)
+                await measured("db_finish", session.finish(commit))
             return
         # Legacy bindings establish the same transaction one RPC at a time.
-        session=await self.binding.open(self.key)
+        session=await measured("db_open", self.binding.open(self.key))
         try:
             conn = Connection(session)
             async with conn.transaction():
                 await bind_member(conn, self.uid)
                 yield conn
         finally:
-            await session.close()
+            await measured("db_finish", session.close())
 
     async def _query(self,sql,params):
         if hasattr(self.binding, "memberQuery"):
             encoded = json.dumps(_param(params), allow_nan=False)
-            return _result(await self.binding.memberQuery(self.key, self.uid, sql, encoded))
+            with span("db_query"):
+                return _result(await self.binding.memberQuery(self.key, self.uid, sql, encoded))
         async with self.acquire() as conn:
             return await conn._query(sql,params)
 

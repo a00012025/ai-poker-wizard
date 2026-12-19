@@ -2,6 +2,7 @@
 import asyncio
 from types import SimpleNamespace
 
+from src.worker_timings import measured, trace_request
 from src.worker_io import Services
 from src.worker_pool import Pool
 from src.companion import study
@@ -12,8 +13,24 @@ from src.companion.training import worker_drill
 
 
 async def dispatch(event, fetch, env):
+    if event.get("trace") is not True or event.get("path") not in ("telegram/update", "telegram/chat", "jobs/live"):
+        return await _dispatch(event, fetch, env)
+
+    async def solver_fetch(*args, **kwargs):
+        return await measured("gtow", fetch(*args, **kwargs))
+
+    with trace_request() as spans:
+        try:
+            status, response = await _dispatch(event, fetch, env, solver_fetch)
+        except Exception:
+            # Include initialization failures without exposing provider details.
+            status, response = 503, {}
+    return status, {**response, "spans": spans}
+
+
+async def _dispatch(event, fetch, env, solver_fetch=None):
     services = Services(fetch, env)
-    provider = Provider(fetch, event["access"])
+    provider = Provider(solver_fetch or fetch, event["access"])
     uid, path, body = event["uid"], event["path"], event["body"]
     response = {}
     provider.ranges=getattr(env, "RANGES", None)
@@ -38,6 +55,8 @@ async def dispatch(event, fetch, env):
                 return 200, {"result": {"embedding": await services.strategy_embedding(query)}}
             if path in ("jobs/ingest","jobs/weekly","jobs/live","telegram/update"):
                 from src.worker_events import run
+                if path == "jobs/live":
+                    return await measured("handler", run(event, env, services, provider))
                 return await run(event,env,services,provider)
             if path.startswith("mcp/") and path[4:] not in ("validate_hand","evaluate_hand","resolve_icm_spot"):
                 from src.worker_nodes import dispatch as nodes
@@ -54,8 +73,8 @@ async def dispatch(event, fetch, env):
                     pool = Pool(env.SQL, env.APW_DB_KEY, uid) if event["access"] else None
                     if pool:
                         provider.renew = partial(renew_access, pool, uid, services.exchange_gtow)
-                    response["result"] = await chat(uid, body, services.client, services.tg,
-                                                    pool=pool, coach=services.coach)
+                    response["result"] = await measured("handler", chat(
+                        uid, body, services.client, services.tg, pool=pool, coach=services.coach))
                 elif path in ("training/start", "training/change"):
                     from src.companion.training import worker_training
                     response["result"] = await worker_training(

@@ -85,8 +85,8 @@ test('session menu claims and reads once, never disclosing a duplicate or databa
   t.mock.method(Client.prototype,'query',async(text,values)=>{
     calls.push(values);
     if(calls.length===3) throw Error('private');
-    if(text.includes("public.ledger_sessions")) return {rows:[{claimed:true,sessions:[online]}]};
-    return {rows:[{claimed:calls.length===1,sessions:[session]}]};
+    if(text.includes("public.ledger_sessions")) return {rows:[{claimed:true,data:[online]}]};
+    return {rows:[{claimed:calls.length===1,data:[session]}]};
   });
   await assert.rejects(db.claimSessionIndex(0,9,lease,true));
   await assert.rejects(db.claimSessionIndex(17,1.5,lease,true));
@@ -98,4 +98,26 @@ test('session menu claims and reads once, never disclosing a duplicate or databa
   await assert.rejects(db.claimSessionIndex(17,11,lease,"false"));
   assert.deepEqual(await db.claimSessionIndex(17,11,lease,false),{claimed:true,sessions:[online]});
   assert.equal(end.mock.callCount(),4);
+});
+
+test('private menus claim once and only finish supported live mutations',async t=>{
+  const db=new TelegramDB();
+  db.env={DB:{connectionString:'postgresql://localhost/test'}};
+  const lease=crypto.randomUUID(), calls=[];
+  t.mock.method(Client.prototype,'connect',async()=>{});
+  t.mock.method(Client.prototype,'end',async()=>{});
+  t.mock.method(Client.prototype,'query',async(text,values)=>{
+    calls.push(values);
+    return {rows:[{claimed:values[0]===9,data:true,finished:true}]};
+  });
+  for(const name of ['query','lvpg:7:-1','lvwhy:1:1;select 1','qpg:-1','daily:set:1:0:rfi:bb'])
+    await assert.rejects(db.claimMenu(17,9,lease,name));
+  await assert.rejects(db.finishLive(17,9,lease,'lvwhy:7:1',40));
+  await assert.rejects(db.finishLive(17,9,lease,'lvs:7',null));
+  assert.equal(calls.length,0);
+  assert.deepEqual(await db.claimMenu(17,9,lease,'/schedule'),{claimed:true,data:true});
+  assert.deepEqual(await db.claimMenu(17,10,lease,'daily:map'),{claimed:false,data:null});
+  assert.deepEqual(calls,[[9,lease,17],[10,lease,17]]);
+  assert.equal(await db.finishLive(17,9,lease,'lvs:9007199254740993',42),true);
+  assert.deepEqual(calls.at(-1),[9,lease,17,'9007199254740993',42]);
 });

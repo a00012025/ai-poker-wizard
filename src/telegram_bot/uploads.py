@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .commands import sync_prompt
+from .commands import ONBOARDING, sync_prompt
 from src.gtow.api import provider_call
 
 import asyncio
@@ -9,7 +9,7 @@ import zipfile
 from io import BytesIO
 from pathlib import Path
 
-from .markup import TimedOut, InlineKeyboardButton, InlineKeyboardMarkup
+from .markup import TimedOut
 
 from src.gtow.api import run_with_user_token
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _tg_retry
@@ -206,15 +206,10 @@ async def fullingest_command(bot, update, context):
         return
     if not bot.db or not bot.db.pool:
         return await update.message.reply_text(_INGEST_UNAVAILABLE)
-    kb = InlineKeyboardMarkup([[
-        InlineKeyboardButton("✅ 確定全量匯入", callback_data="fullingest:confirm"),
-        InlineKeyboardButton("❌ 取消", callback_data="fullingest:cancel"),
-    ]])
+    menu = ONBOARDING["fullingest"]
     await update.message.reply_text(
-        "⚠️ <b>全量匯入</b>會重抓 GTOW 上所有歷史手牌（自 ledger epoch 2026-03 起），"
-        "可能需要數分鐘～十幾分鐘，期間無法同時跑其他同步。\n\n確定要全量匯入嗎？",
-        parse_mode="HTML",
-        reply_markup=kb,
+        menu["text"], parse_mode=menu["parse_mode"],
+        reply_markup=bot._rows_to_markup(menu["reply_markup"]["inline_keyboard"]),
     )
 
 
@@ -228,7 +223,8 @@ async def handle_fullingest_button(
         await query.answer("僅限本人私訊使用。", show_alert=True)
         return
     if query.data != "fullingest:confirm":
-        await query.answer("已取消")
-        return await query.edit_message_text("已取消全量匯入。")
+        cancel = ONBOARDING["fullingest_cancel"]
+        await query.answer(cancel["answer"])
+        return await query.edit_message_text(cancel["text"])
     await query.answer()
     return await _enqueue(bot, query.from_user.id, query.message, full=True)
