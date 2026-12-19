@@ -176,23 +176,45 @@ def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, offline
 
 @pytest.mark.integration
 def test_explicit_command_registration_limits_owner_menu():
-    from unittest.mock import Mock
+    from copy import deepcopy
     from src import main
 
-    telegram = Mock()
+    menus = {("default", None): [{"command": "report", "description": "Old menu"}]}
+    writes = []
+
+    def telegram(method, *, scope=None, commands=None):
+        scope = scope or {"type": "default"}
+        key = (scope["type"], scope.get("chat_id"))
+        if method == "getMyCommands":
+            return deepcopy(menus.get(key, []))
+        writes.append(key)
+        if method == "deleteMyCommands":
+            menus.pop(key, None)
+        else:
+            assert method == "setMyCommands"
+            menus[key] = deepcopy(commands)
+        return True
+
+    private = ("all_private_chats", None)
+    owner = ("chat", 42)
     main.register_commands(telegram, "42")
-    public, owner, cleanup = telegram.call_args_list
-    assert cleanup.args == ("deleteMyCommands",) and not cleanup.kwargs
-    assert public.args == owner.args == ("setMyCommands",)
-    assert public.kwargs["scope"] == {"type": "all_private_chats"}
-    assert owner.kwargs["scope"] == {"type": "chat", "chat_id": 42}
-    base = {cmd["command"] for cmd in public.kwargs["commands"]}
-    extended = {cmd["command"] for cmd in owner.kwargs["commands"]}
+    assert set(menus) == {private, owner}
+    base = {cmd["command"] for cmd in menus[private]}
+    extended = {cmd["command"] for cmd in menus[owner]}
     assert base == {"help", "clear", "pair", "devices", "revoke", "logout", "live", "lives",
                     "sessions", "review", "queue", "plan", "today", "training", "drill",
                     "drills", "ingest", "fullingest", "schedule"}
     assert extended == base | {"report"}
     assert "settoken" not in extended
+
+    writes.clear()
+    main.register_commands(telegram, "42")
+    assert not writes
+
+    menus[owner][0]["description"] = "Obsolete text"
+    main.register_commands(telegram, "42")
+    assert writes == [owner]
+    assert menus[owner][0] == menus[private][0]
 
 
 @pytest.mark.parametrize("raw,expected", [

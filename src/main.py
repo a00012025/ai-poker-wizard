@@ -3,7 +3,7 @@ from src.telegram_bot.commands import TRAINING_HELP
 
 
 def register_commands(telegram, owner_id):
-    """Replace private and administrator menus without starting a bot process."""
+    """Publish only changed Telegram menus, preserving their displayed order."""
     owner = int(owner_id)
     personal = [
         {"command": "help", "description": "使用說明"},
@@ -29,7 +29,17 @@ def register_commands(telegram, owner_id):
     admin = [
         {"command": "report", "description": "使用量報告"},
     ]
-    telegram("setMyCommands", commands=personal, scope={"type": "all_private_chats"})
-    telegram("setMyCommands", commands=personal + admin, scope={"type": "chat", "chat_id": owner})
-    # Remove the old default menu that Telegram still shows in groups.
-    telegram("deleteMyCommands")
+    for target, commands in (
+        ({"scope": {"type": "all_private_chats"}}, personal),
+        ({"scope": {"type": "chat", "chat_id": owner}}, personal + admin),
+        ({}, []),  # Clear any legacy default menu still visible in groups.
+    ):
+        current = telegram("getMyCommands", **target)
+        if not isinstance(current, list):
+            raise RuntimeError("Telegram getMyCommands returned an invalid menu")
+        if current == commands:
+            continue
+        if commands:
+            telegram("setMyCommands", commands=commands, **target)
+        else:
+            telegram("deleteMyCommands", **target)
