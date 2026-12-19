@@ -44,3 +44,10 @@ test("select a reachable hand discussed in the question without interpreting dep
   assert.equal(focusHand({title:"KK 或 55",question:"TT"},hands),"55");
   assert.equal(focusHand({title:"誰在 UTG？",question:"TT",focus:"22"},hands),"22");
 });
+
+test("course goals and actual example seats remain searchable next to pressure charts",()=>{
+  const lesson={title:"泡沫",tags:["ICM"],aim:"計算有效籌碼",pressurePreset:{},nodeIds:["co","bb"]};
+  const n={co:{mode:"ChipEV",depth:24,actor:"CO"},bb:{mode:"ICM",depth:34,actor:"BB"}};
+  assert.ok(matching(lesson,n,{query:"有效籌碼",mode:"ChipEV",position:"CO",depth:"24"}));
+  assert.ok(!matching(lesson,n,{position:"CO",depth:"34"}));
+});

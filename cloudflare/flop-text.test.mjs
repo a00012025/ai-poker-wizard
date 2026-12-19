@@ -5,7 +5,7 @@ import {flopText,flopPreset,renderFlops} from './study/flops.js';
 const mono=['flop','30','BTN','ip','families','mono','small'];
 const choose=(el,key,value)=>el.onclick({target:{closest:()=>({dataset:{[key]:value}})}});
 
-test('deep link bypasses quiz and shares state after a switch to big blind leads',()=>{
+test('deep link shares state after a switch to big blind leads',()=>{
   const el={};
   renderFlops(el,null,mono);
   assert.match(el.innerHTML,/data-metric="small" aria-pressed="true"/);
@@ -28,9 +28,9 @@ test('family export shows chart, counts, range mix and examples for a selected c
   assert.match(doc,/^# .*三同花/);
   assert.match(doc,/286.*1,144/);
   assert.match(doc,/30bb.*81\.81%.*60\.61%.*57\.02%.*3\.739/);
-  assert.match(doc,/7h6h4h.*46\.73%/);
-  assert.match(doc,/AhJhTh.*99\.97%/);
-  assert.match(doc,/Kh7h3h.*81\.83%/);
+  assert.match(doc,/7♥6♥4♥.*46\.73%/);
+  assert.match(doc,/A♥J♥T♥.*99\.97%/);
+  assert.match(doc,/K♥7♥3♥.*81\.83%/);
   assert.match(doc,/三同花.*60\.61%/);
   assert.match(doc,/https:\/\/app\.gtowizard\.com\/solutions/);
 });
@@ -44,10 +44,21 @@ test('missing, unsupported and untrusted selections cannot propagate to markup',
   }
 });
 
-test('standalone quiz reveals a share control only on answer',()=>{
+test('standalone report immediately shares the default family and retains a selected metric',()=>{
   const el={};
   renderFlops(el);
-  assert.ok(!el.innerHTML.includes('data-copy'));
-  choose(el,'answer','rainbow');
-  assert.ok(el.innerHTML.includes('flop/30/BTN/ip/cuts/mono/bet.md'));
+  assert.ok(el.innerHTML.includes('flop/30/BTN/ip/families/mono/bet.md'));
+  choose(el,'metric','eq');
+  assert.ok(el.innerHTML.includes('flop/30/BTN/ip/families/mono/eq.md'));
+});
+
+test('the reader sees the flop, opening size and betting structure without solver codes',()=>{
+  const el={};
+  renderFlops(el,null,mono);
+  for(const text of [el.innerHTML,flopText(mono)]){
+    const visible=text.replace(/https:\/\/[^\s")]+/g,'');
+    const leak=visible.match(/MTT(?:MRonly)?General|F-F-|(?:[2-9TJQKA][hdsc]){3}/);
+    assert.equal(leak?.[0],undefined);
+    assert.ok(visible.includes('2.1bb'));
+  }
 });

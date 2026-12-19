@@ -1,3 +1,4 @@
+import nodes from './data.js';
 import {pct} from './frequency.js';
 
 const labels=['ChipEV','18%','16%','15.2%'];
@@ -16,6 +17,15 @@ const sb=ids(equal,'SB');
 const co=ids(near,'CO');
 const btn=ids(far,'BTN');
 const bb=ids(far,'BB-UTG');
+const defendJam=ids(far,'BB-BTN-jam');
+function openValues(id,hands){
+  const {actions,hands:range}=nodes[id];
+  return hands.flatMap(hand=>actions.flatMap((a,i)=>{
+    if(a.code==='F')return [];
+    const label=a.jam?'推':'開到 '+a.code.slice(1)+'bb';
+    return [[hand+' · '+label,range[hand].ev[i]]];
+  }));
+}
 const flatRows=(tables,depth,opener)=>tables.slice(1).map((table,i)=>[
   depth+' '+opener+' · '+[180,160,152][i],pct(table+'-BB-'+opener,complete)
 ]);
@@ -28,13 +38,12 @@ export const bubbleStrategy=[
     nodeIds:[...sb,'c30-BB-limp','i15-BB-limp','c30-BB-SB','i15-BB-SB'],
     intro:'千人賽八家各有 30bb，前面都蓋到 SB。剩 152 人，SB 和 BB 只要打光，輸家就出局。這時拿到平常會加到 3.5bb 的 K5o，還值得進池嗎？',
     question:'從 ChipEV 換成剩 152 人的 ICM 解，SB 加到 3.5bb 的比例從 29.7% 降到 6.2%。這時候 SB 整體的蓋牌率是多少？',
-    options:['約一成','約兩成','超過三成'],answer:0,
     feedback:'加注少了二十幾個百分點，蓋牌也從 17.4% 降到 10.3%。原本會加注或蓋掉的牌，有一部分都改成補盲了。',
     sections:[
       {title:'從已經放進去的半個盲開始算',paragraphs:[
         'SB 已付半個盲，補 0.5bb 就能把選擇權交給 BB，加到 3.5bb 卻要再放 3bb。假設 BB 接著加注，SB 決定蓋掉，兩條線損失的籌碼就差了 2.5bb。',
         '補盲比較便宜，可是有多少機會直接看到翻牌？BB 面對 limp，ChipEV 有 58.3% 過牌，剩 152 人有 63.3% 過牌。泡沫期 SB 反而更常只花半個盲就能看翻牌。兩套解裡 BB 能用的加注尺寸也有差，這五個百分點不能全歸因於 ICM。',
-        '再看 BB 加注時會碰到哪些牌。剩 152 人，SB 拿 AA 有 95.3% 也先補盲。假設把 AA 全部移去加注，留下的都是 K5o 這類碰到反擊可能想蓋的牌，BB 還需要這麼常過牌嗎？'
+        '再看 BB 加注時會碰到哪些牌。剩 152 人，SB 拿 AA 有 95.3% 也先補盲。再看 KK 和 QQ，也各有約 65% 和 85% 先補盲。就算把 AA 全拿去加注，大盲還是得面對這批準備反擊的強牌。'
       ],chart:mix('八家等碼，SB 全範圍先補盲',sb,complete)},
       {title:'K5o 從加注改成補盲，EV 差多少？',paragraphs:[
         'ChipEV 的 K5o 約 73.6% 加到 3.5bb，補盲跟加注的 EV 顯示出來都是 0.252bb。剩 152 人，K5o 卻有 97.5% 補盲。這時原解的補盲 EV 是 0.08049，加注是 0.08032，差距才 0.00017 個獎金解 EV 單位。',
@@ -52,7 +61,6 @@ export const bubbleStrategy=[
     nodeIds:[...co,'s17657-BB-CO','t11617-BB-CO'],
     intro:'千人賽，從 UTG 開始是 22、26、28、38、24、32、36、34bb。前面都蓋到 CO，只剩三家要過。位置已經很後面，為什麼還得特別留意這三家的籌碼？',
     question:'剩 152 人，CO 拿 44 跟 55，開到 2bb 的比例會差到多少？',
-    options:['兩手都蓋','兩手都開','44 純蓋，55 還開九成以上'],answer:2,
     feedback:'ChipEV 這兩手都純開。剩 152 人，44 全部蓋掉，55 卻還有 92% 開到 2bb。只差一個點數，頻率就跳了一大格。',
     sections:[
       {title:'先把已經蓋掉的人劃掉',paragraphs:[
@@ -74,23 +82,28 @@ export const bubbleStrategy=[
     id:'bubble-steal',title:'BTN 有 20bb，76s 直接推，A9o 卻想小開？',
     tags:['ICM','非對稱','泡沫','BTN','SB','BB','20bb','Open jam'],
     pressurePreset:{track:'far',remaining:152,hero:5,villain:7},
-    nodeIds:[...btn,'s17636-BB-BTN-jam','t11588-BB-BTN-jam','t11601-BB-BTN-jam','t11601-BB-BTN'],
-    intro:'從 UTG 到 BB 是 45、50、35、25、40、20、10、15bb。前面都蓋到 BTN，兩盲都比 BTN 短。BTN 只要推到 15bb，兩盲想跟就得打光。',
-    question:'千人賽剩 152 人。只看 BTN 直接推的頻率，把 76s、K5o、A9o 從高排到低，順序是哪一個？',
-    options:['A9o、K5o、76s','76s、K5o、A9o','K5o、A9o、76s'],answer:1,
-    feedback:'76s 純推，K5o 推 67.3%，A9o 卻只推 0.04%。換成完全相同八家籌碼的 ChipEV 單一尺寸解，反而只有 A9o 會推。',
+    nodeIds:[...btn,...defendJam,'t11601-BB-BTN'],
+    intro:'千人賽剩 152 人。BTN 有 20bb，後面只剩 10bb 的 SB 和 15bb 的 BB。推到 15bb 就能讓兩盲面對全下，自己輸了至少還有 5bb。',
+    question:'兩盲都怕出局，哪些牌最值得拿來推？',
+    feedback:'A9o 擋掉一部分會接推的強 A，直接推也確實能賺錢。可是這裡 A9o 幾乎都小開，反而是 76s 全部推。要解釋這個差別，先把兩手牌各自小開的價值算進來。',
     sections:[
-      {title:'A9o 推了能賺，為什麼還要小開？',paragraphs:[
-        '如果只剩推跟蓋，A9o 拿著一張 A，能擋掉對手部分會接推的 Ax。剩 152 人時，A9o 推的 EV 有 0.24742，明顯高過蓋牌的 0。那怎麼會幾乎都沒推？',
-        '因為開 2bb 的 EV 還有 0.25139。換成 76s，推有 0.06663，開 2bb 剩 0.04380。兩手直接推都比蓋好，但只有 76s 改成小開會少賺一截。這些數字都是同一個決策點的獎金解 EV。',
-        '以 BB 的 KJo 為例。BTN 推、SB 蓋，BB 在 ChipEV 會接，剩 152 人卻蓋。假如 BTN 改開 2bb，SB 一樣蓋，KJo 又變成純跟。對 76s 來說，推能讓兩張都比自己大的牌放棄攤牌機會。A9o 翻前本來就領先 KJo，小開可以讓落後的牌付錢進池。KJo 翻後也可能反超，單看這手還算不出小開多賺多少。'
+      {title:'小開能留下什麼牌？',paragraphs:[
+        '先固定在這一桌。以下用獎金解的期望值比較兩個選項，棄牌記為零。每手牌只要看自己的兩條長條，哪一條比較長？',
+        '看 BB 的 KJo 就很清楚。BTN 推，SB 蓋，KJo 會跟著蓋。換成開到 2bb，SB 一樣蓋，KJo 幾乎每次都跟。',
+        '76s 把 KJo 打蓋，少了兩張高牌在翻牌中一對的機會。A9o 翻前已經領先 KJo，小開反而能讓落後的牌付錢進池。這是一手可以幫我們理解差異的牌，整體 EV 還得計入其他回應。'
+      ],chart:{label:'BTN 剩 20bb，兩盲最多只能跟到 15bb · 獎金解 EV',unit:'',rows:openValues(btn.at(-1),['A9o','76s'])}},
+      {title:'越靠近泡沫，BTN 會越常推嗎？',paragraphs:[
+        '把兩手牌放回整個範圍。八個位置的籌碼都固定，只換比賽剩下的人數。ChipEV 是先不考慮獎金的對照組。',
+        '把剩 180 人時的兩個大尺寸加起來約有 22.9%。即使把這兩個尺寸放在一起看，接下來從 180 人到 160 人，再到 152 人，BTN 還是越推越多。'
       ],chart:mix('BTN 全範圍直接推到 15bb',btn,jam)},
-      {title:'越靠近泡沫，大盲就越少接嗎？',paragraphs:[
-        '先分清楚兩個很接近的尺寸。剩 180 人，BTN 直接推 15bb 只有 13.5%，另有 9.4% 加到 14.9bb。若把幾乎打光的情況合計，兩者共有 22.9%。但那 0.1bb 讓 BB 跟注後還能保留籌碼，解裡是兩個動作，圖上只算推滿 15bb。',
-        '只看 BTN 推、SB 蓋以後，BB 在 ChipEV 會接 25.1%，剩 160 人只有 10.3%。有趣的是剩 152 人稍微回升到 11.0%。這段時間 BB 對 BTN 的風險溢價還從 16.38 升到 17.55 個百分點。',
-        '從剩 160 人到 152 人，BTN 直接推的比例從 26.9% 升到 36.1%，多了九個多百分點。原本純小開的 K5o 有三分之二改推。BB 要承擔更高的獎金壓力，同時也在面對另一個範圍。只看風險溢價，推不出 BB 會跟多少。',
-        '剩 152 人，K5o 小開跟推的 EV 是 0.06280 和 0.06278，兩者幾乎打平。想找選錯尺寸比較傷的手牌，先看 76s。'
-      ],chart:mix('只看 K5o 直接推的比例',btn,jam,'K5o')},
+      {title:'換到大盲，壓力變大就會越接越少嗎？',paragraphs:[
+        '只看 BTN 推到 15bb、SB 蓋掉的這一條線。剩 160 人時，BB 對 BTN 的風險溢價約 16.38 個百分點。剩 152 人，又升到約 17.55 個百分點。',
+        '先前比較 BTN 時已經看到，最後這一段他的推牌範圍擴大了。要判斷大盲怎麼調整，還得看新增的是哪些牌。'
+      ],chart:mix('輪到 BB 接全下的比例',defendJam,complete)},
+      {title:'先找一手從小開改成推的牌',paragraphs:[
+        '剩 160 人，BTN 拿 K5o 幾乎都開到 2bb。剩 152 人，這手牌出現在全下範圍的機會有多高？',
+        'K5o 小開跟推的 EV 各是 0.06280 和 0.06278。這手牌拿來觀察範圍怎麼變很有用。實戰想先修正選錯尺寸的損失，回頭看 76s，兩種打法的差距大得多。'
+      ],chart:mix('只看 BTN 拿 K5o 直接推的比例',btn,jam,'K5o')},
     ],
     rule:'判斷能不能推，先跟蓋牌比。判斷該不該推，再跟小開比。換到 BB，則要查 BTN 在這個階段會用哪些牌推。',
     transfer:'BB 面對 BTN 推會接 11%，可以說 BTN 這手直接偷到盲注的機會有 89% 嗎？',
@@ -103,7 +116,6 @@ export const bubbleStrategy=[
     nodeIds:[...bb,'s17636-UTG','t11601-UTG','t11601-BB-BTN'],
     intro:'從 UTG 到 BB 是 45、50、35、25、40、20、10、15bb。UTG 有 45bb，開到 2bb，中間都蓋。BB 再補 1bb 就能看翻牌，接近泡沫時，先減少的會是平跟還是直接推？',
     question:'從 ChipEV 單一尺寸解換成剩 152 人，BB 蓋牌從 24.1% 增加到 80.9%。直接推的比例掉了多少？',
-    options:['從約 8% 掉到 0','掉了一半','從 8.2% 到 8.3%，幾乎沒動'],answer:2,
     feedback:'原本平跟有 67.6%，剩 152 人只剩 9.8%。直接推卻從 8.2% 到 8.3%。如果只看 3bet jam 這一格，還會覺得策略沒什麼變。',
     sections:[
       {title:'補 1bb 就能看，為什麼不留下來？',paragraphs:[
@@ -116,7 +128,7 @@ export const bubbleStrategy=[
         '在八家各 30bb 和 BB 有 34bb 的兩張桌子上，12 組都出現相同的變化。越接近泡沫，BB 越常平跟、越少蓋。最有意思的是 BB 34bb 對 UTG 22bb。UTG 小開從 14.5% 縮到 9.5%，BB 平跟卻從 43.8% 增到 58.0%。即使後面打光，BB 輸了也還有 12bb。',
         '換回 BB 15bb、SB 10bb 這桌，對 UTG、UTG+1、LJ、HJ 四家，BB 反而一路少跟、多蓋。對 UTG 45bb，平跟從 18.8% 降到 9.8%。但同樣能淘汰 BB 的 BTN 開到 2bb，BB 平跟卻從 31.9% 升到 44.6%。對 CO 則先從 24.0% 降到 23.1%，再回升到 30.3%。',
         '實戰先算打光輸了剩多少，再看對方把哪些牌留在小開範圍。剩 152 人，這桌 BTN 除了有 36.1% 直接推，還有 40.3% 小開。遇到這個 2bb，不能照搬對 UTG 的防守範圍。風險溢價（RP）衡量的是打光的代價，不能直接拿來當補 1bb 的勝率門檻。'
-      ],chart:{label:'BB 面對 2bb 小開的平跟率（BB 碼量、開池位置 · 剩餘人數）',unit:'%',rows:[
+      ],chart:{label:'BB 面對 2bb 小開，剩餘人數怎麼影響平跟率？',unit:'%',rows:[
         ...flatRows(equal,30,'UTG'),...flatRows(near,34,'UTG'),...flatRows(far,15,'UTG'),...flatRows(far,15,'BTN')
       ]}},
       {title:'如果 3bet jam 的總量沒變，44 還能照推嗎？',paragraphs:[

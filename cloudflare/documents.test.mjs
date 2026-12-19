@@ -49,3 +49,28 @@ test('the FT AKo convergence note uses the LJ shove frequency, not the most freq
   assert.ok(note.includes('LJ')&&note.includes((ev[shove]-ev[call]).toFixed(5)));
   assert.ok(note.includes('不需要硬背 '+(freq[shove]*100).toFixed(2)+'%'));
 });
+
+test('shared postflop spots separate both range equities from the selected hand',()=>{
+  const spot=studyText('/study/spot/c30-BTN-Ad6s2h/A2o');
+  assert.match(spot,/範圍權益.*BTN 62\.1%.*BB 37\.9%/);
+  assert.doesNotMatch(studyText('/study/spot/c30-SB/22'),/範圍權益/);
+});
+
+test('spot frequencies preserve rare actions alongside exact zero and pure strategies',()=>{
+  const spot=studyText('/study/spot/i25-BB-BTN/22');
+  assert.match(spot,/全範圍 55\.0%.*22 ＜0\.1%/);
+  assert.match(spot,/全範圍 6\.1%.*22 ＞99\.9%/);
+  const boundary=studyText('/study/spot/i25-UTG/77');
+  assert.match(boundary,/加到 2bb.*77 ＞99\.9%/);
+  const flop=studyText('/study/spot/c30-BTN-Ks7s2s/A2o');
+  assert.match(flop,/全範圍 ＞99\.9%.*A2o 100\.0%/);
+  assert.match(flop,/全範圍 ＜0\.1%.*A2o 0\.0%/);
+  assert.match(flop,/全範圍 0\.0%.*A2o 0\.0%/);
+});
+
+test('a shared SB decision distinguishes completing the blind from calling a raise',()=>{
+  const blind=studyText('/study/spot/c30-SB/22');
+  assert.match(blind,/補盲.*全範圍 52\.8%/);
+  assert.match(blind,/跟注.*移除底牌前 53\.2%/);
+  assert.doesNotMatch(blind,/\b(?:Fold|Call|Check|All in)\b/);
+});

@@ -1,6 +1,8 @@
 import nodes from './data.js';
 import eq from './showdown.json' with {type:'json'};
-import {actionName,matrixCells,approximate} from './evidence.js';
+import {historyText} from './notation.js';
+import {actionColor} from './action-colors.js';
+import {actionLabel,matrixCells,approximate} from './evidence.js';
 
 const children=new Map();
 for(const [id,n] of Object.entries(nodes)){
@@ -70,20 +72,23 @@ export function reconstructionWarning(n,groups){
 
 const pct=x=>(x*100).toFixed(1)+'%';
 const example=arr=>arr.slice(0,4).map(x=>x.name+' × '+x.w.toFixed(1)).join('、')||'無';
-function evidence(g,hero){
+function evidence(g,hero,node){
   const change=(g.share-g.baseShare)*100;
-  const label=g.code==='F'?'如果這批牌沒蓋，對 '+hero+' 仍有 '+pct(1-g.eq)+' 攤牌勝率。這部分能解釋為什麼想讓對手放棄 equity，但他原本未必能把這些勝率都實現。':
-    g.code==='C'?'把這些願意跟的牌和蓋牌那段分開。被跟時的勝率還沒有扣掉投入的成本。不是全下時，還要看後面有沒有人加注、翻後誰先行。':
-    '對手再加注後，這手牌還能跟或推嗎？如果對方用來再加注的牌大多能壓制這手牌，別忘了比較一開始平跟能保留多少 EV。';
-  return `<div class="op-result">
-    <strong>${actionName(g)}　${g.weight.toFixed(1)} 組 · ${pct(g.share)}</strong>
-    <b>${hero} 對這段　${g.eq==null?'—':pct(g.eq)}</b>
-    <small>移除底牌前 ${pct(g.baseShare)} → ${change>0?'+':''}${change.toFixed(2)} 個百分點</small>
-    <p>剩下較多的牌有 ${example(g.kept)}。手上的 ${hero} 擋掉約 ${(g.raw-g.weight).toFixed(1)} 組，較多的是 ${example(g.blocked)}。</p>
-    ${g.eq==null?'':`<p>${label}</p>`}
+  const explanation=g.code==='F'?`這批牌對 ${hero} 還有 ${pct(1-g.eq)} 攤牌勝率。逼它們棄牌，可以讓對手失去反超的機會。如果能免費看到下一張，對手有哪些牌會改善？`:
+    g.code==='C'?'被跟時的攤牌勝率還沒扣掉投入的成本。如果還有籌碼，別忘了看後面有多少人能加注、翻後誰先行動。':
+    '對手再加注後，這手牌還能跟或推嗎？如果對方用來再加注的牌大多能壓制這手牌，可以回到上方比較平跟的 EV。';
+  return `<div class="op-result" style="--ink:${actionColor(g)}">
+    <div class="ev-row"><strong><i></i>${actionLabel(g,node)}</strong><b>${pct(g.share)}</b></div>
+    <div class="op-rail" aria-hidden="true"><i style="width:${pct(g.share)}"></i></div>
+    <small>原本 ${pct(g.baseShare)}，相差 ${change>0?'+':''}${change.toFixed(2)} 個百分點</small>
+    <p>${hero} 對這段範圍的勝率　<b>${g.eq==null?'—':pct(g.eq)}</b></p>
+    <details><summary>擋掉哪些組合？</summary>
+      <p>約有 ${g.weight.toFixed(1)} 組可用，較常見的有 ${example(g.kept)}。</p>
+      <p>${hero} 擋掉約 ${(g.raw-g.weight).toFixed(1)} 組，較多的是 ${example(g.blocked)}。</p>
+      ${g.eq==null?'':`<p>${explanation}</p>`}
+    </details>
   </div>`;
 }
-
 function ancestry(n){
   let current=n;
   while(current.parent){
@@ -94,33 +99,59 @@ function ancestry(n){
   }
 }
 
+const selected=new WeakMap();
+
+function picker(list,index){
+  if(list.length>4)return `<label>選擇對手和行動
+    <select data-opponent>${list.map((x,j)=>`<option value="${j}" ${j===index?'selected':''}>${x.label}</option>`).join('')}</select></label>`;
+  return `<div class="ev-tabs">${list.map((x,j)=>`<button data-target="${j}" aria-pressed="${j===index}">${x.label}</button>`).join('')}</div>`;
+}
+
 export function renderOpposition(el,node,hero){
   el.replaceChildren();
   if(node.board||!node.grid||!node.mass||!node.mass[holdingRows(node).findIndex(x=>x.name===hero)])return;
   const prior=ancestry(node);
-  const list=paths(node).filter(v=>v.n.actor!==node.actor&&v.n.mass);
+  const list=paths(node).filter(v=>v.n.actor!==node.actor&&v.n.mass).map(v=>({...v}));
   if(prior?.n.mass)list.push({...prior,earlier:true});
   if(!list.length)return;
-  const title=v=>v.earlier?'回頭看 '+v.n.actor+' '+v.code:v.code+' → '+v.n.actor;
+  for(const target of list){
+    const actor=target.earlier?target.n:node;
+    const action=actor.actions.find(a=>a.code===target.code);
+    const label=actionLabel(action,actor);
+    target.label=target.earlier?`回看 ${actor.actor} ${label}`:`${label} → ${target.n.actor}`;
+  }
   function paint(i){
+    selected.set(el,{node,i});
     const target=list[i];
     const {n}=target;
     const all=opposition(n,hero);
     const groups=all.filter(g=>!target.earlier||g.code===target.code);
     const warning=reconstructionWarning(n,all);
-    const lead=target.earlier?`回到 ${n.actor} 當時的決策，只挑出走 ${target.code} 的牌。這裡的比例以他當時整個範圍為分母。`:
-      `${node.actor} 選擇 ${target.code}，輪到 ${n.actor}。已知 ${node.actor} 拿 ${hero}，對手能拿到的組合就少了一部分。比較移除這兩張底牌前後，各行動的占比怎麼變。`;
-    el.innerHTML=`<section class="op-lab"><h3>${hero} 會把對手的哪些牌擋掉？</h3>
-      <div class="ev-tabs">${list.map((x,j)=>`<button data-target="${j}" aria-pressed="${i===j}">${title(x)}</button>`).join('')}</div>
-      <small>${n.line[0]||'第一家'} → ${n.actor}　·　<a href="#line/${target.id}">回到這個節點 ↗</a></small>
+    const lead=target.earlier?`只看 ${n.actor} 當時選擇這個行動的牌。占比的分母是 ${n.actor} 當時的整個範圍。`:
+      `已知 ${node.actor} 拿 ${hero}，${n.actor} 就不能再拿到這兩張牌。移除跟 ${hero} 衝突的組合，看看 ${n.actor} 各行動的占比怎麼變。`;
+    el.innerHTML=`<section class="op-lab">
+      ${picker(list,i)}
+      <small>${historyText(n)}　<a href="#line/${target.id}">回到這一手 ↗</a></small>
       <p>${lead}</p>
-      ${warning?`<p style="color:var(--coral)">${warning}</p>`:''}
-      <div class="op-groups">${groups.map(g=>evidence(g,hero)).join('')}</div>
+      ${warning?`<p class="ev-warning">${warning}</p>`:''}
+      <div class="op-groups">${groups.map(g=>evidence(g,hero,n)).join('')}</div>
       <details><summary>勝率、組合數怎麼算？</summary>
-      <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。代表牌以外按 5 個百分點一格估算，組數先取整到 0.01，沒有重建其他玩家蓋掉的暗牌分布。比例是這位玩家單獨的條件估計，不能當全桌蓋牌率。</p>
+      <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。代表牌以外按 5 個百分點一格估算，組數先取整到 0.01，沒有重建其他玩家蓋掉的暗牌分布。這是單一對手的條件估計，不能當全桌蓋牌率。</p>
       <p>權益另用 eval7 模擬，每對不同起手牌抽 ${eq.trials.toLocaleString()} 次合法花色與五張公牌，平手分半，單一對局最大標準誤約 0.1 個百分點。只估兩家一路攤牌，沒有計入第三家或翻後下注。這是獨立估計，不能代替上方解庫的 EV。對手仍在對抗整個範圍，並未針對這一手牌重新求解。</p></details>
-      </section>`;
-    el.querySelectorAll('[data-target]').forEach(b=>b.onclick=e=>{e.stopPropagation();paint(+b.dataset.target);});
+    </section>`;
   }
-  paint(0);
+  el.onchange=e=>{
+    if(!e.target.matches('[data-opponent]'))return;
+    paint(+e.target.value);
+    el.querySelector('[data-opponent]').focus({preventScroll:true});
+  };
+  el.onclick=e=>{
+    const b=e.target.closest('[data-target]');
+    if(!b)return;
+    e.stopPropagation();
+    paint(+b.dataset.target);
+    el.querySelector('[data-target][aria-pressed=true]').focus({preventScroll:true});
+  };
+  const prev=selected.get(el);
+  paint(prev?.node===node?prev.i:0);
 }

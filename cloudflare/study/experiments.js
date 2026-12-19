@@ -31,7 +31,7 @@ export const experiments={
 
 export function experiment(el,id){
   const {controls,title,explain,result}=experiments[id];
-  el.innerHTML=`<div class="eyebrow">WHAT IF　/　${title}</div>
+  el.innerHTML=`<div class="eyebrow">${title}</div>
     ${controls.map(([name,min,max,step,value,unit])=>`<label>${name}　<b></b>${unit}
     <input type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`).join('')}
     <output></output><p>${explain}</p>`;

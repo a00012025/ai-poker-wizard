@@ -10,8 +10,8 @@ test('a locked hand is separate from the position matrix and carries EV across o
   assert.match(text,/BTN .*11\.62%/);
   assert.ok(text.includes('https://ai-poker-wizard.app/study/spot/c30-BB-UTG/ATo.md'));
   assert.ok(!text.includes('spot/d30-BTN-SB'));
-  assert.match(text,/Call.*2\.613.*0\.256/);
-  assert.match(text,/All in.*100\.00%.*2\.869/);
+  assert.match(text,/跟注.*2\.613.*0\.256/);
+  assert.match(text,/全下.*100\.00%.*2\.869/);
 });
 test('depth keeps both seats and the non-all-in line while defender keeps depth',()=>{
   const text=pairText(sample.with(5,'depth').with(7,'72o'));
@@ -29,4 +29,10 @@ test('unreachable seating, branches, and invalid fields cannot be reflected',()=
     assert.equal(pairPreset(p),null);
     assert.equal(pairText(p),null);
   }
+});
+
+test('shared position comparisons describe playable actions without internal line codes',()=>{
+  const text=pairText(sample).replace(/\(https:[^)]+\)/g,'');
+  assert.doesNotMatch(text,/\b(?:RAI|R\d+|F-F|MTTMRonlyGeneral|MTTGeneral)\b/);
+  assert.match(text,/BTN .*2\.1bb.*BB/);
 });

@@ -25,9 +25,8 @@ test('SB can eliminate BTN, BB cannot, pressure direction follows hero',()=>{
   assert.deepEqual(values('ft-between',1),[10.7,2.9,8.5]);
   assert.deepEqual(nodes['s17687-BTN'].stacks,nodes['t17687-BTN'].stacks);
 });
-test('complete linked prompts',()=>{
+test('every short stack example links to its starting hand and decisions',()=>{
   for(const l of shortFinal){
-    assert.ok(l.options[l.answer]&&l.transfer&&l.resolution&&l.rule);
     for(const id of l.nodeIds)assert.ok(nodes[id],id);
     assert.ok(nodes[l.nodeIds[0]].hands[l.focus]);
   }

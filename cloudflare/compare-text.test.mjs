@@ -17,7 +17,7 @@ test('six payout models preserve current node and all responses',()=>{
   assert.ok(doc.includes('https://ai-poker-wizard.app/study/'+path));
   assert.match(doc,/PKO[^\n]*99\.2%/);
   assert.match(doc,/ICM[^\n]*23\.8%/);
-  assert.match(payoutText('payout/defend/BTN/all/pass/i25'.split('/')),/R2\.1[^\n]*65\.9%/);
+  assert.match(payoutText('payout/defend/BTN/all/pass/i25'.split('/')),/2\.1bb[^\n]*65\.9%/);
   assert.match(payoutText('payout/limp/SB/AA/pass/ift'.split('/')),/過牌/);
 });
 test('invalid path components are rejected before interpolation',()=>{
@@ -25,4 +25,17 @@ test('invalid path components are rejected before interpolation',()=>{
     assert.equal(ladderText(s.split('/')),null);
   for(const s of ['payout/first/UTG/AA/pass/i15','payout/limp/BTN/AA/pass/i25','payout/first/BTN/AA/raise/toString','payout/defend/UTG/toString/pass/i15'])
     assert.equal(payoutText(s.split('/')),null);
+});
+
+test('sharing a hand available only in the payout grid identifies approximate values',()=>{
+  const path='payout/first/SB/K2o/raise/p25';
+  const doc=payoutText(path.split('/'));
+  assert.match(doc,/近似/);
+  assert.ok(doc.includes('/study/'+path+')'));
+});
+
+test('the ladder distinguishes unavailable small opens from hands that never small open',()=>{
+  const doc=ladderText('ladder/BTN/5/AA'.split('/'));
+  assert.match(doc,/BTN 5bb[^\n]*小開 無此選項/);
+  assert.match(doc,/BTN 6bb[^\n]*小開 [\d.]+%/);
 });

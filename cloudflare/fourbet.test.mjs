@@ -26,7 +26,9 @@ test("non-all-in branch excludes the shove, 9c price uses remaining chips", () =
   assert.ok(btn[1]<23 && sb[1]>55);
   const turn = nodes["f80-co-btn-7d6c5c-9c-B"];
   const call = 80 - 21 - 11.1;
-  assert.equal(connected.answer,connected.options.indexOf((100 * call / (turn.pot+call)).toFixed(1)+"%"));
+  const threshold=(100 * call / (turn.pot+call)).toFixed(1)+"%";
+  assert.equal(threshold,"29.5%");
+  assert.ok(connected.feedback.includes(threshold));
   const [queens, eights] = connected.sections[0].chart.rows;
   assert.ok(queens[1]>85 && eights[1]<1);
 });

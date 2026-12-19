@@ -14,9 +14,7 @@ export const blinds = [
     intro:"八人桌，前面六家都蓋到 SB。把 2bb 到 9bb 的 AA 排在一起看，7bb 和 8bb 的策略差得特別大。是多了 1bb 改變了慢打的價值，還是兩組解能選的動作不同？",
     tags:["ChipEV","BvB","短碼","SB","BB","limp","2bb","7bb","8bb","9bb"],
     nodeIds:["c2-SB","c3-SB","c4-SB","c5-SB","c6-SB","c7-SB","c8-SB","c9-SB","c8-BB-limp","bc8-C-R2.5","bc8-C-R3.5","bc8-C-RAI"],
-    question:"在這組 MTTGeneral 解，7bb 拿 AA 全開到 2bb，8bb 卻約 98.5% 補盲。能從這裡得到什麼結論？",
-    options:["7bb 補盲的 EV 一定很差","8bb 是實戰開始可以慢打的精確邊界","要先檢查兩個深度開放的行動"],
-    answer:2,
+    question:"這組 ChipEV 解裡，SB 拿 AA，7bb 時一律開到 2bb，8bb 時卻有約 98.5% 會補盲。該怎麼解讀這個差異？",
     feedback:"這組解在 2 到 5bb 只有蓋和推，6、7bb 多了加到 2bb，8bb 才有補盲。7bb 根本沒計算補盲的 EV，無法據此判斷補盲划不划算。",
     sections:[
       {
@@ -44,9 +42,7 @@ export const blinds = [
     intro:"短碼小盲常拿小口袋對直接推。隨著碼量變深，先改成補盲或小開的會是 22，還是牌力較強的 66？",
     tags:["ChipEV","BvB","SB","12bb","14bb","17bb","25bb","open jam"],
     nodeIds:["c12-SB","c14-SB","c17-SB","c20-SB","c25-SB","c30-SB","c35-SB","c40-SB"],
-    question:"在 17bb、20bb、25bb 三組解，有哪一個共通點？",
-    options:["兩手都是純推","22 純推，66 已經不直接推","66 純推，22 改成只跟"],
-    answer:1,
+    question:"到了 17bb、20bb 和 25bb，22 和 66 哪手還在直接推？",
     feedback:"17bb、20bb、25bb 的 22 都是純推，66 已經改用補盲和非全下加注。到 30bb，22 也開始補盲。這幾個深度能看出變化的順序，但還無法確定中間每個深度的策略。",
     sections:[
       {
@@ -75,8 +71,6 @@ export const blinds = [
     tags:["ChipEV","BvB","SB","BB","10bb","limp call","limp jam"],
     nodeIds:["c10-SB","c10-BB-limp","bc10-C-R2.5","bc10-C-R4","bc10-C-RAI","bc10-C-R2.5-RAI","bc10-C-R4-RAI"],
     question:"小盲拿 JTs，面對哪一個尺寸最常推回去？",
-    options:["加到 2.5bb","加到 4bb","兩種都跟"],
-    answer:1,
     feedback:"對 2.5bb 純跟，對 4bb 純推。遇到對方直接推，JTs 又是會接的牌。這三種行動都從同一個 limp 開始。",
     sections:[
       {
@@ -106,9 +100,7 @@ export const blinds = [
     nodeIds:["c20-SB","c20-BB-limp","bc20-C-R3","bc20-C-R3-R7","bc20-C-R3-R7-RAI","bc20-C-R3-RAI","bc20-C-R6"],
     intro:"小盲補到 1bb，大盲加到 3bb。假設小盲拿 TT 已經準備好接全下，直接推和加到 7bb 等對手推，有什麼差別？",
     question:"大盲加到 3bb 後，小盲的 TT 和 66 各自最常用哪個尺寸回加？",
-    options:["兩手都直接推","TT 推，66 加到 7bb","TT 加到 7bb，66 推"],
-    answer:2,
-    feedback:"有個前提很容易漏掉。拿到 TT 的第一次決策有 85% 直接開到 3bb，只有 15% 先補盲。現在看的都是這 15% 裡面遇到大盲加到 3bb 的情況。",
+    feedback:"補盲後遇到大盲加到 3bb，TT 回加到 7bb，66 直接推 20bb。先別把它當成拿到 TT 就該補盲。翻前第一次行動，TT 有 85% 直接開到 3bb，只有 15% 補盲。",
     sections:[
       {
         title:"先留一個他能推回來的空間",
@@ -136,8 +128,6 @@ export const blinds = [
     nodeIds:["c20-SB","c30-SB","c30-BB-limp","bc30-C-R3.5","bc30-C-R3.5-RAI","bc30-C-RAI","c50-SB","bc50-C-R3.5"],
     intro:"20bb 時，前面都蓋到小盲，22 純推。到了 30bb，22 改成先補盲。這手牌還願意打光嗎？要看大盲補了多少籌碼進來。",
     question:"大盲加到 3.5bb，小盲的 22 最常怎麼打？",
-    options:["limp jam","補 2.5bb 看有沒有中 set","直接蓋掉"],
-    answer:0,
     feedback:"先補盲，遇到 3.5bb 再推。只有走到這一步才是純推，大盲有約 58% 一開始就過牌看 Flop 了。",
     sections:[
       {
@@ -166,8 +156,6 @@ export const blinds = [
     nodeIds:["c50-SB","c50-BB-limp","bc50-C-R3.5","bc50-C-R3.5-R10","bc50-C-R3.5-R15","bc50-C-R3.5-R10-RAI","bc50-C-R3.5-R15-RAI"],
     intro:"50bb，小盲拿 AA 偶爾先補盲。大盲加到 3.5bb，小盲可以回加到 10bb 或 15bb。多加 5bb 能把底池做大，代價是哪些原本會跟的牌可能跑掉？",
     question:"只看 AA 已經選了 limp 的這條線，原解怎麼打？",
-    options:["跟注留住他的 bluff","加到 10bb","加到 15bb","直接推 50bb"],
-    answer:1,
     feedback:"小盲拿 AA 只有 9% 先補盲。這段範圍遇到大盲加到 3.5bb，回加到 10bb 有 14.351bb，加到 15bb 剩 13.787bb。加大反而少賺 0.564bb。",
     sections:[
       {
@@ -195,10 +183,8 @@ export const blinds = [
     tags:["ChipEV","BvB","SB","BB","30bb","raise call","raise fold","4bet"],
     nodeIds:["c30-SB","c30-BB-SB","d30-SB-BB-3","d30-SB-BB-3jam","d30-SB-BB-4jam"],
     intro:"30bb，小盲拿 KJo 約 51% 補盲、49% 加注。這次只看開到 3.5bb 的情況。大盲可以 3bet 到 9bb，也可以直接推。開池前就得替這兩種回應各想好一個答案。",
-    question:"哪一個是 KJo 在這兩個節點最常做的決定？",
-    options:["兩個都跟","對 9bb 跟，對 30bb 蓋","對 9bb 推，對 30bb 跟"],
-    answer:1,
-    feedback:"大盲加到 9bb，KJo 跟注有 1.595bb，推回去也有 1.545bb。大盲直接推，KJo 跟注卻只剩 −0.185bb。",
+    question:"拿 KJo 遇到大盲加到 9bb，和被推 30bb，要分別怎麼打？",
+    feedback:"對 9bb 先跟，跟注有 1.595bb，推回去也有 1.545bb。大盲直接推 30bb 就該蓋，這時跟注只剩 −0.185bb。",
     sections:[
       {
         title:"需要補多少先算出來",
@@ -226,8 +212,6 @@ export const blinds = [
     nodeIds:["i15-SB","i15-BB-SB","bi15-R3.5-R8","bi15-R3.5-R30","ift-SB","ift-BB-SB","bift-R4.5-R11.5","bift-R4.5-R30"],
     intro:"八人桌都是 30bb，前面六家蓋牌。泡沫期小盲拿 AQo 超過九成都補盲。這次只看少數開到 3.5bb，又遇到大盲 3bet 的情況。",
     question:"BB 如果加到 8bb 或直接推 30bb，泡沫期的 AQo 分別怎麼打為主？",
-    options:["對 8bb 跟，對推蓋","對 8bb 推，對推跟","兩個都蓋"],
-    answer:0,
     feedback:"面對 8bb 約 93% 平跟，對推卻約 99.9% 蓋。這是已經開了又碰到大盲直接推的結果。大盲遇到這個 open 本身只有約 0.8% 會走直接推。",
     sections:[
       {
@@ -256,8 +240,6 @@ export const blinds = [
     nodeIds:["i25a-SB","p25-SB","i25a-BB-limp","p25-BB-limp","bi25a-C-R3.25","bp25-C-R3.25","bi25a-C-R3.25-R34","bp25-C-R3.25-R34"],
     intro:"千人賽剩 25%，SB 有 36bb，BB 有 34bb。這兩組解每個位置籌碼都一樣，小盲補盲，大盲也剛好都可以加到 3.25bb。",
     question:"切到 PKO，小盲拿 22 走到這裡，哪一種行動變成主力？",
-    options:["棄牌","跟注","推有效 34bb"],
-    answer:2,
     feedback:"一般 ICM 小盲約 99.9% 跟，PKO 卻幾乎全部推。更有趣的是大盲面對這個推，PKO 反而蓋得比較少。",
     sections:[
       {
@@ -285,9 +267,7 @@ export const blinds = [
     tags:["ChipEV","80bb","BvB","SB","BB","limp raise","4bet","5bet"],
     nodeIds:["c80-SB","c80-BB-limp","bc80-C-R3.5","bc80-C-R3.5-R11","bc80-C-R3.5-R11-R25","bc80-C-R3.5-R11-R25-RAI","d80-SB-BB-3","d80-SB-BB-4","bc80-R4-R12-R26-RAI"],
     intro:"小盲拿 AKo 有 68% 補盲、32% 開到 4bb，兩個 EV 只差 0.001bb。兩條線都可能打到 4bet，但一條是小盲面對 4bet，另一條是小盲主動 4bet。最後誰還能讓對手蓋牌？",
-    question:"小盲先補盲，大盲加到 3.5bb，小盲再加到 11bb，大盲回到 25bb。哪一手在小盲會純推 80bb？",
-    options:["AA","AKo","TT"],
-    answer:1,
+    question:"小盲先補盲，大盲加到 3.5bb，小盲再加到 11bb，大盲回到 25bb。小盲拿 AKo、AA、TT，哪手最值得直接推 80bb？",
     feedback:"AKo 推有 19.217bb，比平跟的 14.469bb 多 4.748bb。AA 卻有約六成四平跟，TT 全跟。三手牌裡，放棄平跟最有價值的反而是還沒成對的 AKo。",
     sections:[
       {

@@ -52,8 +52,8 @@ test("map agrees with action frequencies of every detailed preflop hand", async 
 });
 
 test("a call that commits the stack is still a call",async()=>{
-  const {actionName}=await import('./study/evidence.js');
-  assert.match(actionName({code:'C',jam:true}),/Call/);
+  const {actionLabel}=await import('./study/evidence.js');
+  assert.match(actionLabel({code:'C',jam:true}),/跟全下/);
 });
 
 test("choosing a costly preflop action distinguishes ATo and A9o",async()=>{
@@ -88,4 +88,40 @@ test("every reachable ChipEV cell has an action cost, and rounded strategies con
       assert.equal(costs.replace(/[0-5]/g,'x'),n.grid.replace(/[0-9]/g,'x'),id);
     }
   }
+});
+
+test('the evidence picker distinguishes the line and seat even on a repeated action or identical board',async()=>{
+  const {caption}=await import('./study/evidence.js');
+  const blind=caption(nodes['bc30-C-R3.5-RAI']);
+  assert.match(blind,/SB 補盲.*BB 加到 3.5bb.*SB 全下/);
+  const check=caption(nodes['xx-9c']),raise=caption(nodes['xr-9c']);
+  assert.notEqual(check,raise);
+  assert.match(check,/BB 過牌.*BTN 過牌/);
+  assert.doesNotMatch(blind+check+raise,/F-F-|RAI|R\d|7d6c5c/);
+});
+
+test('action colors keep the closing call distinct from a shove and code raises consistently across nodes',async()=>{
+  const {actionColor}=await import('./study/action-colors.js');
+  const [fold,call,raise,jam]=nodes['d30-CO-SB-2'].actions;
+  assert.equal(actionColor(call),actionColor({code:'C',jam:true}));
+  assert.equal(actionColor(call),actionColor({code:'X'}));
+  assert.equal(actionColor(raise),actionColor({code:'R2.1'}));
+  assert.equal(actionColor(jam),actionColor({code:'R20',jam:true}));
+  assert.equal(new Set([fold,call,raise,jam].map(a=>actionColor(a))).size,4);
+});
+
+test('bet labels use public units and distinguish an opening bet from a raise on the same board',async()=>{
+  const {actionLabel}=await import('./study/evidence.js');
+  assert.equal(actionLabel({code:'R2.1'}),'加到 2.1bb');
+  assert.equal(actionLabel({code:'R1.9'},nodes['c30-BTN-Ad6s2h-X']),'下注 1.9bb');
+  assert.equal(actionLabel({code:'R5.05'},nodes['c30-BTN-Ad6s2h-XB']),'加到 5.05bb');
+  assert.match(actionLabel({code:'R30',jam:true}),/30bb/);
+});
+
+test('an effective shove keeps its amount when both remaining blinds are shorter',async()=>{
+  const {actionLabel}=await import('./study/evidence.js');
+  const n=nodes['s17636-BTN'];
+  const shove=n.actions.find(a=>a.jam);
+  assert.equal(n.stacks[n.positions.indexOf('BTN')],20);
+  assert.match(actionLabel(shove,n),/全下.*15bb/);
 });

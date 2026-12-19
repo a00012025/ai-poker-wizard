@@ -8,8 +8,6 @@ export const stories = [
     tags: ["ICM", "翻前", "BTN", "UTG", "HJ", "9bb", "14bb"],
     source: "https://www.threads.com/@a00012025/post/DgNcQsuk84p",
     question: "照這次復盤找到的解，哪個位置 open 2bb 時，BTN 9bb 的 all in 範圍有 A6s？",
-    options: ["只有 UTG", "只有 HJ", "兩個位置都可以"],
-    answer: 1,
     feedback: "面對 UTG，同花 A 要到 ATs 才能推。換成 HJ，連 A4s 都能推。BTN 同樣剩 9bb，差別在於哪幾手牌會跟著對手的開池範圍一起進來。",
     sections: [
       {
@@ -20,10 +18,10 @@ export const stories = [
         ],
       },
       {
-        title: "那麼換成 HJ，乾脆多留點籌碼再推？",
+        title: "換成 HJ 開池，9bb 和 14bb 可以推一樣的牌嗎？",
         paragraphs: [
           "HJ 多開了一些願意接推的同花小 A、同花兩高張和 44、55。把它們分開看。A6s 對更小的 A 有踢腳優勢，對 KQs 目前領先，遇到 44 則有兩張高牌能反超。這三種對局對攤牌勝率的貢獻不同。",
-          "有趣的是把 BTN 改成 14bb，推的比例只少了 1.5 個百分點，A 小同花卻被換掉，反而出現更多 suited broadway 和 33。光看總頻率很容易以為兩張表差不多。",
+          "把 14bb 的範圍打開，同花小 A 少了，反而多了 33 和一些同花兩高張。要理解這個變化，先算 HJ 面對全下要補多少。",
         ],
         chart: {label: "對 HJ open，BTN 全範圍推的比例", unit: "%", rows: [["9bb", 14.1], ["14bb", 12.6]]},
       },
@@ -41,20 +39,18 @@ export const stories = [
   },
   {
     id: "squeeze",
-    title: "K5o 會 squeeze，換成 K8o 怎麼反而不打了？",
+    title: "K5o 會 squeeze，換成 K8o 怎麼反而只跟？",
     intro: "BTN 開到 2bb，SB 有 60bb，選擇跟注。這手我在 BB 有 45bb，拿 K♥8♠。原本想檢討轉牌只剩一個底池時該怎麼打，回頭才發現，翻前就有兩個差很多的選擇。",
     tags: ["翻前", "Squeeze", "BB", "BTN", "SB", "45bb", "50bb"],
     source: "https://www.threads.com/@a00012025/post/Dg-NVXOE3iI",
     question: "從 K5o 換到 K8o，兩個行動的 EV 都變高了。哪個增加得比較多？",
-    options: ["squeeze", "差不多", "call"],
-    answer: 2,
     feedback: "K8o squeeze 有 0.10bb，已經比 K5o 的 0.08bb 好。可是只跟注能拿到 0.25bb，選 squeeze 就少了 0.15bb。",
     sections: [
       {
         title: "明明可以打掉 Ax，為什麼還要跟注？",
         paragraphs: [
           "我當下是覺得 K 擋到一些強牌，又能讓 BTN 跟 SB 蓋掉不少 Ax、Kx，所以加到 7bb。回去看原文的近似解，K5o 有三成會 squeeze，K8o 卻是純 call。",
-          "在近似解裡，K5o 跟注和 squeeze 的 EV 都顯示 0.08bb。換成 K8o，跟注增加 0.17bb，squeeze 卻只增加 0.02bb。兩手牌都有 K 當阻擋牌，為什麼踢腳從 5 升到 8，主要增加的是跟注價值？",
+          "再用本站八人等碼 50bb 的解對照。K8o 平跟有 0.314bb，加到 10.3bb 有 0.243bb。放棄平跟的代價縮小到 0.071bb，兩組解卻都選擇平跟。踢腳從 5 升到 8，跟注以後能多贏哪些牌？",
         ],
         chart: {label: "從 K5o 換到 K8o，行動 EV 增加多少", unit: "bb", rows: [["call", 0.17], ["squeeze", 0.02]]},
       },
@@ -69,7 +65,7 @@ export const stories = [
         title: "實戰那手後來怎麼了？",
         paragraphs: [
           "BTN 蓋掉，SB 跟。5♠8♣2♣ 我打 8bb，7♠ 再打 14bb，T♦ 兩家過牌。結果 SB 是 T♠9♠，他說 Turn 就想推了。",
-          "這組翻前解把 K8o 全放在跟注範圍。沿著 squeeze 往下查，看到的會是 K5o 等牌組成的範圍。雖然兩手都有 K，在 5♠8♣2♣ 卻分別是底對和頂對。要分析實戰的轉牌決定，第一步得先確認這手牌能不能沿著同一條線走到轉牌。",
+          "這組翻前解把 K8o 全放在跟注範圍。沿著 squeeze 往下查，看到的會是 K5o 等牌組成的範圍。翻牌 5♠8♣2♣，K5o 中的是第二對，K8o 中的卻是頂對。要分析實戰的轉牌決定，第一步得先確認這手牌能不能沿著同一條線走到轉牌。",
         ],
       },
     ],
@@ -84,8 +80,6 @@ export const stories = [
     tags: ["ChipEV", "ICM", "翻前", "BTN", "BB", "25bb", "非對稱", "Squeeze"],
     source: "https://www.threads.com/@a00012025/post/DhGQHqsk4yj",
     question: "先只算 ChipEV。現在底池 15.5bb，BTN 再推 23bb，被跟注後的底池是 55.5bb。假設 BB 固定用 26 組牌跟注，66 對這些牌有 29.55% 勝率。BB 至少要有幾個完整組合會蓋，推才比蓋好？",
-    options: ["8 組", "11 組", "12 組"],
-    answer: 2,
     feedback: "打平點約 11.07 組。11 組看起來已經到了，實際代回去還差 0.03bb。這裡連勝率都是取到小數點後兩位的估計，差一點點時更要檢查假設。",
     sections: [
       {
@@ -96,7 +90,7 @@ export const stories = [
         ],
       },
       {
-        title: "先把 read 當成對的，算一下要多誇張才行",
+        title: "假設對手確實常用弱牌加注，他得蓋幾組才夠？",
         paragraphs: [
           "假設只有 QQ+、AKs、AQs 會接，三個對子各 6 組，兩手同花各 4 組，剛好 26 組。拿原文的 29.55% equity 代進去，被接平均拿回 55.5 × 29.55% ≈ 16.40bb，扣掉現在要推的 23bb，每次被接虧 6.60bb。前面跟的 2bb 已經在池裡了。",
           "BB 每蓋一次，BTN 淨贏 15.5bb。要抵銷 26 組跟注造成的損失，需要 26 × 6.60 ÷ 15.5 ≈ 11.07 組蓋牌。A8o、A9o 各有 12 組。如果 BB 各用一半 squeeze 再蓋，剛好 12 組。若各用三分之一，就只剩 8 組。",
@@ -123,8 +117,6 @@ export const stories = [
     tags: ["ChipEV", "Flop", "BB", "HJ", "20bb", "30bb", "50bb", "疊牌", "SRP"],
     source: "https://www.threads.com/@a00012025/post/Df7hghEk11R",
     question: "只看疊到 22～99 的 Flop。20、30、50bb，大盲整組平均 equity 依序是 38.61%、40.24%、42.07%。哪個碼量平均最少領打？",
-    options: ["20bb", "30bb", "50bb"],
-    answer: 1,
     feedback: "30bb 最少，只有 1.80%。20bb 雖然平均勝率還低一些，反而打了 2.99%。更有趣的是把同一個碼量的牌面拆開來看。",
     sections: [
       {
@@ -141,7 +133,7 @@ export const stories = [
           "50bb 時，BB 在這張翻牌上領打 26.61%，接近整組平均的六倍。假設 BB 拿 8♣7♣，HJ 拿 K♠Q♠。小注讓 KQ 蓋牌，可以避免轉牌出 K 或 Q 被反超。若 HJ 拿 KQ 會主動詐唬，BB 過牌又有機會多拿一筆。這兩種收益該怎麼取捨？",
           "再看 BB 的 9♣8♣，轉牌出 T 或 5 都能成順。8♣5♣ 則能靠 9 或 4 成順。這些牌可以考慮搭配 6x 領打，被跟注後也有不少轉牌能繼續下注。這只是在找可能的半詐唬組合，整體領打率 26.61% 無法告訴你單手牌打幾成。",
         ],
-        chart: {label: "各碼量領打最多的低疊對 · BB 頻率", unit: "%", rows: [["7h6d6c · 20bb", 25.20], ["Kh6h6d · 30bb", 14.51], ["7h6h6d · 50bb", 26.61]]},
+        chart: {label: "各碼量領打最多的低疊對 · BB 頻率", unit: "%", rows: [["7♥6♦6♣ · 20bb", 25.20], ["K♥6♥6♦ · 30bb", 14.51], ["7♥6♥6♦ · 50bb", 26.61]]},
       },
       {
         title: "如果是因為有順聽，30bb 怎麼跑出一張 K？",
@@ -162,8 +154,6 @@ export const stories = [
     tags: ["ChipEV", "Flop", "Turn", "BB", "LJ", "30bb", "SRP", "彩虹面"],
     source: "https://www.threads.com/@a00012025/post/DhDm2iGEyCZ",
     question: "LJ 開 2.1bb，BB 跟，翻牌過牌面對 1.9bb，哪一手現在只 call、放棄加注到 5.05bb，少拿的 EV 最多？",
-    options: ["A6o", "A2o", "62s"],
-    answer: 2,
     feedback: "62s 加注有 11.25798bb，跟注只有 10.87849bb，選擇跟注會少賺約 0.38bb。A6o 同樣偏好加注，但只比跟注多 0.022bb。兩手都可以加注，錯過加注的代價卻差了十幾倍。",
     sections: [
       {
@@ -177,8 +167,8 @@ export const stories = [
       {
         title: "那 A6 跟 A2 都擋一張 A，差在哪？",
         paragraphs: [
-          "BB 拿 A2 對 AK，轉牌出 6。兩家都變成 A 和 6 兩對，A2 只能用桌上的 2 當踢腳，AK 則有 K，原本領先的 A2 反而落後了。換成 A6 對 AK，轉牌出 2，A6 仍是 A 和 6 兩對，領先 AK 的 A 和 2 兩對。",
-          "對 AKo，原文的 A6o 有 83.7% 勝率，A2o 只有 70.8%。但對 KK，兩手都是 91.6%。要判斷哪種兩對更需要保護，先挑出對手最常持有的牌，再找哪些轉牌會改變領先的一方。",
+          "BB 拿 A2 對 AK，轉牌出 6。兩家都變成 A 和 6 兩對，A2 的踢腳是 2，AK 的踢腳卻是 K，原本領先的 A2 反而落後了。換成 A6 對 AK，轉牌出 2，A6 仍是 A 和 6 兩對，領先 AK 的 A 和 2 兩對。",
+          "改成對 KK，原文的 A6o 和 A2o 都有 91.6% 勝率。要判斷哪種兩對更需要保護，先挑出對手最常持有的牌，再找哪些轉牌會改變領先的一方。",
         ],
         chart: {label: "對 AKo 的 equity", unit: "%", rows: [["A6o", 83.7], ["A2o", 70.8], ["62s", 74.8]]},
       },

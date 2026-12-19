@@ -9,7 +9,7 @@ function gap(id, hand, a, b){
 
 const blinds=['d10-BTN-SB-2jam','c10-BB-BTN'];
 const pairs=hand=>({
-  label:hand+' 面對 BTN 推 10bb，call 比 fold 多多少',unit:'bb',
+  label:hand+' 面對 BTN 推 10bb，跟注比蓋牌多賺多少',unit:'bb',
   rows:blinds.map(id=>[nodes[id].actor,gap(id,hand,'C','F')])
 });
 const small=['d10-UTG-BB-2','d10-BTN-BB-2'];
@@ -33,10 +33,9 @@ export const defense=[
     id:'defend-deuces',title:'BTN 推 10bb，22 往左移一格就差了 0.6bb？',
     tags:['翻前','ChipEV','10bb','BTN','SB','BB','Open jam'],
     nodeIds:[...blinds,'d10-BTN-SB-2',small[1],'c10-BTN'],
-    intro:'前面都蓋到 BTN，他直接推 10bb。拿 22 對這麼寬的推牌範圍，坐在 SB 跟 BB 只差半個盲，會影響要不要接嗎？',
-    question:'八人等碼，ante 合計 1bb。哪一個位置拿 22 接，在這個解裡比蓋牌賺？',
-    options:['只有 SB','只有 BB','兩個位置都賺'],answer:1,
-    feedback:'SB 接比蓋少 0.003bb。輪到 BB 時 SB 已經蓋了，這時候接比蓋多 0.604bb。先把這兩種跟注各自要付多少錢算一次。',
+    intro:'八人等碼，前注合計 1bb。前面都蓋到 BTN，他直接推 10bb。先看 SB 拿 22 的跟注，再假設 SB 蓋掉，換 BB 拿 22。',
+    question:'大盲接了就攤牌，小盲跟完還要等',
+    feedback:'BB 拿 22 接推能賺約 0.6bb，SB 卻剛好卡在打平附近。要看還沒行動的大盲影響有多大，先做個假設。要是他一定蓋牌，小盲的 22 還能賺多少？',
     sections:[
       {title:'只差半個盲，能解釋全部嗎？',paragraphs:[
         '兩個位置眼前的底池都是 12.5bb。BB 補 9bb 就攤牌，打平要 9 ÷ 21.5 ≈ 41.9%。從跟注 EV 反推，22 對這條線的勝率含分池約 (9 + 0.604) ÷ 21.5 = 44.7%。',
@@ -53,13 +52,12 @@ export const defense=[
     resolution:'推比蓋多 0.268bb，但跟多 0.513bb。換了一個開池尺寸，面對的範圍變了，而且 BB 可以只補 1bb 看翻牌。這裡推比跟少 0.245bb。',
   },
   {
-    id:'tiny-open',title:'10bb 大盲，怎麼遇到 BTN 小開反而蓋更多？',
+    id:'tiny-open',focus:'JTs',title:'10bb 大盲，怎麼遇到 BTN 小開反而蓋更多？',
     tags:['翻前','ChipEV','10bb','UTG','BTN','BB','Minraise'],
     nodeIds:[...small,...shove,'c10-UTG','c10-BTN'],
-    intro:'八人等碼 10bb，前面一家開到 2bb，其他人都蓋了，大盲再補 1bb 就能看翻牌。BTN 通常比 UTG 開得寬，但只看小開這條線，BB 還會對 BTN 守得更多嗎？',
-    question:'面對 UTG 跟 BTN 開 2bb，哪一家讓 BB 更常蓋？',
-    options:['UTG','BTN'],answer:1,
-    feedback:'UTG 小開，大盲蓋 39.9%。換成 BTN 蓋 42.4%。那 BTN 小開就比 UTG 強嗎？先把 BB 剩下的行動拆開看。',
+    intro:'八人等碼 10bb，前面一家開到 2bb，其他人都蓋了。BB 再補 1bb 就能看翻牌。現在把開池的人從 UTG 換成 BTN，先看這筆跟注值多少。',
+    question:'對 BTN 少跟的牌，有多少改成直接推？',
+    feedback:'BB 面對 BTN 小開，比面對 UTG 少跟了將近 15 個百分點。多蓋的只是其中一小部分。把平跟和全下拆開看，才知道哪些牌是怕碰到強牌，哪些牌反而想主動加注。',
     sections:[
       {title:'蓋多一點，卻推了快要三倍',paragraphs:[
         '對 UTG，BB 有 53.0% 平跟、7.1% 推。對 BTN 只剩 38.1% 平跟，卻有 19.6% 推。兩個位置的棄牌率只差兩個半百分點，平跟和推的比例卻明顯不同。',
@@ -79,14 +77,13 @@ export const defense=[
     id:'defend-switch',title:'BTN 小開，BB 的 22 跟 JTs 怎麼往相反方向走？',
     tags:['翻前','ChipEV','BTN','BB','10bb','12bb','14bb','17bb','25bb','3bet jam'],
     nodeIds:[...bb,'c10-BTN','c12-BTN','c14-BTN','c17-BTN','c25-BTN'],
-    intro:'10bb 大盲拿 22 只跟，拿 JTs 直接推。多兩個盲以後，這兩手都換了打法。把推的 EV 減掉跟的 EV，看看是哪個選項先拉開差距。',
-    question:'從 10bb 變成 12bb，BTN 一樣開 2bb。哪一手從跟注為主變成直接推？',
-    options:['22','JTs','兩手都改推'],answer:0,
-    feedback:'22 改推。JTs 剛好反過來，12bb 有 94.5% 平跟。但這兩個動作各自只領先另一個 0.014bb。',
+    intro:'BTN 開到 2bb，SB 蓋牌。10bb 時，BB 拿 22 只跟，拿 JTs 直接推。加深到 12bb，22 改推，JTs 卻以平跟為主。',
+    question:'兩手都換打法，跟和推的收益其實很接近',
+    feedback:'12bb 時，22 推比跟多賺 0.014bb，JTs 剛好是跟比推多賺 0.014bb。要看出這兩手牌往哪個方向變，可以先固定跟注，再單獨比較推的收益。',
     sections:[
       {title:'跟注變差了嗎？',paragraphs:[
         'BB 拿 22，從 10bb 到 12bb，平跟 EV 由 0.513 降至 0.411bb，推的 EV 則由 0.268 升至 0.425bb。兩個行動一降一升，到了 12bb，推才領先 0.014bb。14bb 時，平跟回升到 0.536bb，推卻升到 0.669bb，差距已經拉開。',
-        '拿 22 推，可以打蓋一些有兩張高牌的組合。譬如 98o，已知雙方底牌，Flop 至少中一張 9 或 8 的機會約 1 − 42/48 × 41/47 × 40/46 = 33.6%。這還沒算到順子。不過，要靠打蓋 98o 賺到這筆錢，前提是 BTN 真的會拿它小開，遇到推又願意蓋。',
+        '拿 22 推，可以打蓋一些有兩張高牌的組合。譬如 98o，已知雙方底牌，翻牌至少中一張 9 或 8 的機會約 1 − 42/48 × 41/47 × 40/46 = 33.6%。這還沒算到順子。不過，要靠打蓋 98o 賺到這筆錢，前提是 BTN 真的會拿它小開，遇到推又願意蓋。',
         '10、12、14bb 的 BTN 小開頻率依序約為 1.4%、10.4%、14.2%。小開範圍變寬，BB 推回去能打蓋的牌也可能變多。要知道多了幾組，還得先扣掉 BTN 願意接推的牌。',
       ],chart:switchCost(bb,'22','RAI','C')},
       {title:'那 JTs 呢？',paragraphs:[
@@ -102,10 +99,9 @@ export const defense=[
     id:'sb-trap',title:'SB 拿 AA，12bb 跟、14bb 推、17bb 又跟？',
     tags:['翻前','ChipEV','BTN','SB','12bb','14bb','17bb','25bb','Flat'],
     nodeIds:[...sb,'c12-BTN','c14-BTN','c17-BTN'],
-    intro:'BTN 開到 2bb，SB 拿 AA，後面還有 BB。平跟可以留給 BB 一個 squeeze 的機會。固定這條線，從 12bb 看到 17bb，為什麼只有中間的 14bb 大多選擇推？',
-    question:'如果 12、14、17bb 都平跟 AA，哪一個深度會少拿最多？',
-    options:['12bb','14bb','17bb'],answer:1,
-    feedback:'14bb 的確少拿最多。不過這裡的最多，在顯示精度只有 0.001bb。把三組都打成直接推，代價反而大很多。',
+    intro:'BTN 開到 2bb，SB 拿 AA，後面還有 BB。固定這條線，從 12bb 看到 17bb，只有中間的 14bb 大多選擇直接推。',
+    question:'想把 AA 的打法簡化，先算改跟和改推各要少賺多少',
+    feedback:'把三個深度全部改成平跟，只有 14bb 會少賺一點。反過來全部改成推，到了 17bb 卻有明顯損失。先看 AA 自己的收益，再回到小盲整個平跟範圍。',
     sections:[
       {title:'中間這一格，真的有什麼特別嗎？',paragraphs:[
         '12bb 跟比推多 0.085bb，17bb 多了 0.383bb，兩邊都是純跟。14bb 卻有 94.5% 推。看 EV，跟 7.903、推 7.904bb。兩個動作這麼接近，不能單憑 94.5% 就認定 14bb 特別適合推 AA。',
@@ -122,15 +118,14 @@ export const defense=[
     resolution:'0.383bb 是原解跟與推的總差距。BB 少推以後會多跟還是多蓋，連 BTN 的後續打法都可能受影響，得另外估算。',
   },
   {
-    id:'defend-connectors',title:'25bb 大盲，87s 會 3bet，為什麼一推就不見了？',
+    id:'defend-connectors',title:'25bb 大盲拿 87s，會再加注，為什麼不直接推？',
     tags:['翻前','ChipEV','25bb','BB','BTN','3bet','同花連張'],
     nodeIds:['c25-BB-BTN','c17-BB-BTN','c25-BTN','d25-BTN-SB-2'],
-    intro:'25bb，BTN 開 2.1bb，SB 蓋。BB 拿 87s，平跟就能看翻牌，為什麼還有四成多加到 6.3bb，卻一次也不直接推？',
-    question:'只看 87s，把原本加到 6.3bb 的部分全部改成跟，照原解的行動 EV，每次改動平均少拿多少？',
-    options:['約 0.15bb','約 0.015bb','顯示到小數第三位看不出差別'],answer:2,
-    feedback:'跟和加到 6.3bb 都有 0.778bb。0.015bb 是改成直接推才出現的差距。三種打法的 EV 都很接近。',
+    intro:'25bb，BTN 開到 2.1bb，SB 蓋牌。BB 拿 87s，平跟就能看到翻牌，卻有四成多加到 6.3bb，完全不直接推。',
+    question:'平跟和小加注賺得一樣，翻牌還能打多少？',
+    feedback:'87s 的三個選項裡，直接推只比另外兩個少賺 0.015bb。先把頻率放一邊，假設兩家都想看翻牌，算算小加注被跟之後，還有多少籌碼能留到轉牌。',
     sections:[
-      {title:'把這兩種加注各自會發生什麼寫出來',paragraphs:[
+      {title:'加到 6.3bb，對方還能怎麼回應？',paragraphs:[
         '現在池裡 4.6bb。跟只要再放 1.1bb，看到翻牌時底池 5.7bb，後手 22.9bb。加到 6.3bb 如果被跟，池裡變 14.1bb，後手剩 18.7bb。後手除以底池從約 4 倍變成 1.33 倍。',
         '小加注有機會直接收池，被跟還能看牌面再決定要不要繼續投入。代價是 BTN 可以再推，逼 BB 決定要不要再放 18.7bb。直接推能保證被跟時看到五張公牌，但一開始就得再放 24bb。',
         '87s 不擋 AA、KK、AK。BB 推時，BTN 這些能接的強牌一組都沒少。這是比較全下候選牌時可以考慮的一點。不過原解 87s 推也有 0.763bb，只比跟少 0.015bb。',

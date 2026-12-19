@@ -21,8 +21,6 @@ export const suits=[
     tags:["翻牌","ChipEV","SRP","30bb","BTN","BB","單色面","阻擋效應"],
     spectrum:mono,focus:"QQ",nodeIds:headsUp([mono,dry]),
     question:"拿 Q♠Q♣ 跟 Q♦Q♣，哪一手更常下注？",
-    options:["Q♦Q♣ 比較怕出花，先打保護","Q♠Q♣ 可以打更多","只要是 QQ 都差不多六成"],
-    answer:1,
     feedback:"Q♠Q♣ 約 94% 下注，換掉 Q♠ 的 Q♦Q♣ 只剩 31%。帶 Q♠ 和不帶的各有三組，合起來平均是 62.2%，卻沒有任何一組接近這個頻率。",
     sections:[
       {title:"先在權益圖上找 Q♠Q♣ 和 Q♦Q♣",paragraphs:[
@@ -50,8 +48,6 @@ export const suits=[
     tags:["翻牌","ChipEV","SRP","30bb","BTN","BB","AQs","AQo","同花"],
     spectrum:mono,focus:"AQs",nodeIds:headsUp([mono,dry]),
     question:"BTN 拿 A♠Q♠ 已經是最大同花，還有可能在河牌輸嗎？",
-    options:["只剩平分的可能","對方有 set 還能補葫蘆或四條","只有對方拿一張黑桃才能贏"],
-    answer:1,
     feedback:"例如 BB 拿 77，轉牌再掉一張 K 就能做成葫蘆。A♠Q♠ 在翻牌是 nuts，對整個範圍的勝率接近 100%，仍有被反超的可能。",
     sections:[
       {title:"保留 A♠，只換 Q 的花色",paragraphs:[
@@ -79,9 +75,7 @@ export const suits=[
     tags:["翻牌","ChipEV","SRP","30bb","BTN","BB","QQ","EV"],
     spectrum:low,focus:"QQ",nodeIds:headsUp([ace,low]),
     question:"固定拿 Q♥Q♦，哪個面過牌比最佳行動損失更多 EV？",
-    options:["765，超對要保護","A62，雖然有一張 A","兩邊都差不多"],
-    answer:1,
-    feedback:"在 A62，Q♥Q♦ 雖然輸給頂對，仍有 83% equity。到了 765，超對反而只剩 67.9%。把下注與過牌的 EV 拿來比，差別更明顯。",
+    feedback:"A62 上漏掉這一槍更可惜。Q♥Q♦ 雖然輸給頂對，對大盲整段過牌範圍仍有 83% 勝率。到了 765，超對反而只剩 67.9%。",
     sections:[
       {title:"先把 765 的六組 QQ 拆開",paragraphs:[
         "公牌兩張梅花，Q♣Q♦ 要轉牌和河牌連出兩張梅花才成花。只有後門同花，BB 過牌後卻接近 99% 下注，換成 Q♥Q♦ 只剩 24%。這張 Q♣ 還改變了什麼？",

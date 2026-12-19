@@ -17,8 +17,6 @@ export const edges = [
     nodeIds:["d80-CO-SB-4","d80-CO-SB-2","d80-CO-SB-3","d80-CO-BB-4"],
     intro:"80bb，CO 開到 2.3bb，SB 3bet 到 10.3bb，BB 蓋牌，CO 4bet 到 22bb。JTs 比 76s、87s 更常拿來 3bet，為什麼碰到 4bet，反而是 JTs 最常蓋？",
     question:"這組解的 JTs 顯示 call −0.028bb，fold −0.035bb。照表上的精度，跟注相對於蓋牌差多少？",
-    options:["少 0.028bb","多 0.007bb","少 0.063bb"],
-    answer:1,
     feedback:"−0.028 − (−0.035) = +0.007bb。這裡跟注略優於蓋牌。看到負 EV，先確認同一個節點蓋牌的 EV 是多少，才能判斷跟注有沒有損失。",
     sections:[
       {
@@ -48,15 +46,13 @@ export const edges = [
     nodeIds:["bp25-R3-R7.5","bp25-R3-R7.5-R33.9","bp25-R3-R7.5-R34","bp25-R3-R7.5-R33.9-R34"],
     intro:"SB 36bb 開 3bb，BB 有 34bb 加到 7.5bb。小盲這裡竟然可以回加到 33.9bb 或直接打滿 34bb。第一種尺寸，大盲只跟 1.46%，第二種卻跟 43.37%。",
     question:"SB 加到 33.9bb，BB 有多少比例會繼續？",
-    options:["1.46%","43.41%","56.59%"],
-    answer:1,
     feedback:"BB 還能推回 34bb，這個動作就佔了 41.95%。把跟注算進來一共 43.41%，跟面對直接推的 43.37% 差不到 0.05 個百分點。",
     sections:[
       {
         title:"BB 只剩 0.1bb 可以再加，這個動作該怎麼算？",
         paragraphs:[
           "BB 要補 26.4bb 才能跟注，也可以把最後 0.1bb 一起推進去。這個全下雖然不到一次完整加注，SB 仍要決定是否再補 0.1bb。跟注後底池 69bb，單看籌碼只需要約 0.145% 勝率。原解中 SB 全部跟注。",
-          "要比較兩個尺寸能讓對方蓋掉多少牌，BB 跟注和推回 34bb 都算繼續。再攤開個別手牌看，KJo 面對兩個尺寸都幾乎全蓋，TT 則都願意打光。",
+          "再攤開個別手牌看，KJo 面對兩個尺寸都幾乎全蓋，TT 則都願意打光。",
         ],
         chart:{label:"BB 繼續的比例，包含補滿有效碼量",unit:"%",rows:["33.9","34"].map(size=>{
           const fold=nodes["bp25-R3-R7.5-R"+size].actions.find(a=>a.code==="F");
@@ -81,8 +77,6 @@ export const edges = [
     nodeIds:["i25-SB","i25-BB-SB","i15-SB","i15-BB-SB","bi15-R3.5-R8","i15-BB-BTN"],
     intro:"八人等碼 30bb，SB 將近九成的牌會入池。乍看之下，BB 拿 QQ 應該很容易加注拿價值。但現在看到的是 SB 開到 3.5bb。那九成裡有多少牌會選這個尺寸？",
     question:"比較泡沫期 SB 開 3.5bb、BTN 開 2bb，哪個對手讓 QQ 平跟比非全下 3b 好得比較明顯？",
-    options:["SB","BTN","兩個位置加注都比較好"],
-    answer:0,
     feedback:"對小盲跟注的 GTOW EV 是 1.06616，加到 8bb 是 0.87698，相差 0.18918。換成 BTN 開池，跟注跟加到 10bb 差不到 0.001。",
     sections:[
       {
@@ -110,13 +104,11 @@ export const edges = [
     resolution:"AKo 平跟是 0.87812，加到 8bb 跟推都約 1.03。拿 A 跟 K 各擋掉對手一半 AA 和 KK 的原始組合，而且現在還沒成對。光靠一句泡沫期少打大池，分不出這兩手。",
   },
   {
-    id:"edge-cover",title:"拿不到對手的賞金，為什麼 AQo 還是推了將近八成？",
+    id:"edge-cover",title:"PKO 的 BB 拿 AQo，面對 HJ、CO 和 BTN，哪家最常讓你推？",
     tags:["PKO","ICM","非對稱","BB","HJ","CO","BTN","34bb"],
     nodeIds:["p25-BB-HJ","p25-BB-CO","p25-BB-BTN","p25-HJ","i25a-HJ","i25a-BB-HJ"],
     intro:"千人賽剩四分之一，BB 有 34bb。輪流讓 HJ（38bb）、CO（24bb）、BTN（32bb）開到 2bb，其他人都蓋牌。只有 HJ 能淘汰 BB，這會怎麼影響 AQo 的選擇？",
     question:"拿 AQo 在這組 PKO 解，面對哪個位置最常直接 3b jam？",
-    options:["CO，籌碼最短","BTN，開池最寬","HJ，唯一比 BB 深的對手"],
-    answer:2,
     feedback:"對 HJ 推約 79.7%，CO 約 25.6%，BTN 一次都沒推。有趣的是面對 HJ，看起來打得最兇，這一手最高的 EV 其實還是加到 8bb。",
     sections:[
       {
@@ -130,9 +122,10 @@ export const edges = [
         title:"推得多，推的 EV 就一定最高嗎？",
         paragraphs:[
           "一般賽裡，BB 拿 AQo 平跟的 EV 是 0.54953，加到 8bb 是 0.54691，直接推只有 0.43001。換到 PKO，推跟加到 8bb 只差 0.00022，兩者都比平跟高約 0.05。跨賽制比較時，先在每個節點內算出各行動相差多少。",
-          "換成 BTN 開池，BB 有機會拿到賞金，AQo 卻全都加到 8bb。全下的 EV 是 1.29980，加到 8bb 則是 1.34382。即使確認這手牌適合加注，仍要比較小 3bet 能留下哪些較弱的牌。",
+          "換成 CO 開池，BB 能拿賞金了。AQo 有 25.6% 直接推到 24bb，其餘加到 7bb。兩個加注尺寸的 EV 只差 0.00085，和對 HJ 一樣接近。",
+          "BTN 開池，BB 也有機會拿到賞金，AQo 卻全都加到 8bb。直接推到 32bb 比加到 8bb 少賺 0.04402。遇到這個位置，才特別值得去查小 3bet 能留下哪些較弱的牌。",
         ],
-        chart:{label:"PKO 大盲 AQo 面對 HJ open",unit:" GTOW EV",rows:[["跟注","C"],["加到 8","R8"],["推 34","R34"]].map(([name,code])=>[name,ev("p25-BB-HJ","AQo",code)])},
+        chart:{label:"PKO 大盲拿 AQo 面對 HJ 開池，各行動的 EV",unit:" GTOW EV",rows:[["跟注","C"],["加到 8","R8"],["推 34","R34"]].map(([name,code])=>[name,ev("p25-BB-HJ","AQo",code)])},
       },
     ],
     rule:"看到賞金賽推得多，先排除自己根本拿不到的賞金，再比小 3b 的 EV，最後檢查對方原本多開了哪些牌。",
@@ -144,9 +137,7 @@ export const edges = [
     tags:["ICM","決賽桌","BB","UTG","UTG+1","LJ","HJ","30bb"],
     nodeIds:["ift-BB-UTG","ift-BB-UTG+1","ift-BB-LJ","ift-BB-HJ","ift-UTG","ift-UTG+1","ift-LJ","ift-HJ"],
     intro:"八人決賽桌，全桌 30bb。固定開池尺寸 2bb，其他人全蓋到 BB。讓 UTG 到 HJ 四個位置輪流開池，BB 可選的 3bet 尺寸都相同。開池範圍越寬，AKo 就越常推嗎？",
-    question:"只看大盲手上是 AKo 時，面對下面哪家最常推 30bb？",
-    options:["UTG","UTG+1","LJ","HJ"],
-    answer:1,
+    question:"UTG、UTG+1、LJ 和 HJ 分別開池，BB 拿 AKo 面對哪家最常推 30bb？",
     feedback:"對 UTG 幾乎不推，對 UTG+1 卻推約 78%，到 LJ 又降回約 37%。如果只看 UTG 和 HJ，就會漏掉中間這次反轉。",
     sections:[
       {

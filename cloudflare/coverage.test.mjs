@@ -8,8 +8,9 @@ test("count decisions once even when surfaced through different courses",()=>{
   assert.equal(n.length,new Set(n.map(x=>x.url)).size);
   const totals=census([...n,n[0]]);
   assert.equal(totals.total,n.length);
-  assert.equal(totals.rows.first.ChipEV,147+Object.keys(nodes).filter(k=>/^s[0-9]+-[A-Z+1]+$/.test(k)).length);
-  assert.equal(totals.rows.first.ICM,28+Object.keys(nodes).filter(k=>/^t[0-9]+-[A-Z+1]+$/.test(k)).length);
+  // The two new 12bb BTN tables each include six unraised pots from UTG through BTN.
+  assert.equal(totals.rows.first.ChipEV,147+6+Object.keys(nodes).filter(k=>/^s[0-9]+-[A-Z+1]+$/.test(k)).length);
+  assert.equal(totals.rows.first.ICM,28+6+Object.keys(nodes).filter(k=>/^t[0-9]+-[A-Z+1]+$/.test(k)).length);
   assert.equal(totals.rows.first.PKO,7);
   assert.equal(Object.values(totals.rows).flatMap(row=>Object.values(row)).reduce((a,b)=>a+b),n.length);
 });

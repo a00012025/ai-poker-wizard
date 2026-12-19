@@ -17,13 +17,11 @@ export const postflop = [
   {
     id:"post-position",
     title:"同樣都是 A62，LJ 開池跟 BTN 開池差在哪？",
-    intro:"有效籌碼 30bb。LJ 或 BTN 開池，只有 BB 跟注。翻牌 A♦6♠2♥，BB 過牌。先別看自己的兩張牌，試著列出兩個位置各能帶多少 Ax 進翻牌。",
+    intro:"有效籌碼 30bb。LJ 或 BTN 開池，只有 BB 跟注。翻牌 A♦6♠2♥，BB 過牌。先從兩家的 Ax 看起。BTN 開得寬，BB 跟進來的牌也會變。",
     tags:["翻牌","ChipEV","SRP","LJ","BTN","BB","30bb"],
     nodeIds:[lj, lj+"-X", btn, btn+"-X"],
     question:"如果把開池位置從 LJ 換成 BTN，哪兩個範圍要重看？",
-    options:["只換開池範圍，BB 跟注範圍沿用","只換 BB 的防守","開池和 BB 的跟注都要換"],
-    answer:2,
-    feedback:"BB 面對 LJ 和 BTN，哪些牌願意跟、哪些牌會拿去 3b，都可能不同。兩邊都要扣掉翻前走了其他路線的組合，才能比較翻牌的範圍。",
+    feedback:"先換掉開池範圍，再換大盲的平跟範圍。即使 BB 拿到同一手牌，對 LJ 可能平跟，換成 BTN 就可能改拿去 3bet。",
     sections:[
       {title:"多開幾手 Ax，範圍裡的頂對就比較多嗎？", paragraphs:[
         "如果把兩邊的 AA 拿出來看，牌面有一張 A，各自最多都剩 3 個組合。看起來很公平，但 BB 如果有一部分 AA 翻前就 3b，那進到這個 SRP 又會剩幾組？",
@@ -48,9 +46,7 @@ export const postflop = [
     tags:["翻牌","ChipEV","SRP","BTN","BB","30bb","底池賠率"],
     nodeIds:[btn+"-X",btn+"-XB",wet+"-X",wet+"-XB"],
     question:"假設 BTN 的牌完全沒有勝率，被跟注或加注就放棄。打剛好 1/3 pot，需要多少棄牌率才能打平？",
-    options:["20%","25%","33.3%"],
-    answer:1,
-    feedback:"底池 3 下注 1，成功一次贏 3，失敗三次各輸 1，四次成功一次就能打平。20% 則是跟注方補 1 爭取總池 5 所需的勝率，前提是後面不用再投入籌碼。",
+    feedback:"底池 3 下注 1，成功一次贏 3，失敗三次各輸 1，四次成功一次就能打平，棄牌率門檻是 25%。20% 則是跟注方補 1 爭取總池 5 所需的勝率，前提是後面不用再投入籌碼。",
     sections:[
       {title:"先看大盲怎麼回應", paragraphs:[
         "同一筆下注有兩個比較基準。跟直接放棄比，對手蓋得夠多嗎？跟過牌看轉牌比，下注還能多賺多少？",
@@ -76,9 +72,7 @@ export const postflop = [
     tags:["翻牌","ChipEV","SRP","BTN","BB","30bb","單色面"],
     nodeIds:["c30-BTN-Ks7d2h-X","c30-BTN-Ks7s2s-X","c30-BTN-Ks7d2h-XB","c30-BTN-Ks7s2s-XB"],
     question:"如果 BTN 拿 A♠K♥ 在 K♠7♠2♠，現在有什麼？",
-    options:["已經是最大的花","頂對加最大同花聽牌","頂對，只有後門花"],
-    answer:1,
-    feedback:"手上一張黑桃加上公牌三張，還差一張才成花。BTN 持有 A♠，BB 就不可能已經做成 A 高同花。",
+    feedback:"A♠K♥ 是頂對頂踢腳，加上最大同花聽牌。手上一張黑桃加上公牌三張，還差一張才成花。BTN 持有 A♠，BB 就不可能已經做成 A 高同花。",
     sections:[
       {title:"一樣叫 AKo，先拆成兩類",paragraphs:[
         "K♠ 已經在桌上，AKo 剩 9 組。A♠ 配另外三種 K 有 3 組，沒黑桃的有 6 組。只看手牌和翻牌，帶 A♠ 的組合有 9/47 的機會在轉牌成花。沒黑桃的組合，即使轉牌再出黑桃也做不成花。",
@@ -103,9 +97,7 @@ export const postflop = [
     tags:["翻牌","ChipEV","SRP","BTN","BB","20bb","30bb","50bb","SPR"],
     nodeIds:[20,30,50].flatMap(d => ["","-7d6c5c","-7d6c5c-X"].map(suffix => "c"+d+"-BTN"+suffix)),
     question:"每一街都打半池並被跟注，三條街結束後，底池會是翻牌時的幾倍？",
-    options:["2.5 倍","4 倍","8 倍"],
-    answer:2,
-    feedback:"每次下注半池再被跟注，底池就翻倍。三次是 2 × 2 × 2，每人投入 0.5 + 1 + 2 = 3.5 個原始底池。",
+    feedback:"每次下注半池再被跟注，底池就翻倍。連打三街，底池變成原來的 2 × 2 × 2 = 8 倍，每人投入 0.5 + 1 + 2 = 3.5 個原始底池。",
     sections:[
       {title:"用 SPR 倒推三街尺寸", paragraphs:[
         "SPR 是有效後手除以底池。假設兩個人 Flop 都還有 3.5 倍底池的籌碼，那三槍半池剛好打完。如果一開始只有 2 倍，打完兩次半池，River 就只剩半個原始底池，對當時的底池來說是 12.5%。",
@@ -131,9 +123,7 @@ export const postflop = [
     tags:["轉牌","ChipEV","SRP","BTN","BB","30bb","疊牌","Donk"],
     nodeIds:[btn,btn+"-XB",btn+"9c",btn+"6c",btn+"6c-X"],
     question:"9♣ 和 6♣，哪一張讓 BB 開始大量領打？",
-    options:["9♣，多了新的兩對","6♣，跟進來的中對變 trips","兩張都接近 range check"],
-    answer:1,
-    feedback:"兩張都沒有同花，也都沒讓順子完成。差別是 BB 在 Flop 有多少 6x 會選 check call，現在這批牌全部贏過 AK。",
+    feedback:"6♣ 讓大盲翻牌過牌跟注的 76s、65s 都成了三條，能向 AK 收錢。換成 9♣，這些牌仍然落後 AK。",
     sections:[
       {title:"翻牌跟注後，大盲還剩多少 6x？", paragraphs:[
         `Flop 還沒有人動作時，大盲的整體 equity 是 ${(nodes[btn].equity.BB*100).toFixed(1)}%。面對 1.9bb 他蓋了 ${fold(btn+"-XB")}%，所以就算 Turn 看起來沒什麼影響，也不能繼續拿 Flop 的範圍去算。`,
@@ -158,8 +148,6 @@ export const postflop = [
     tags:["轉牌","ChipEV","SRP","BTN","BB","30bb","超對","二槍"],
     nodeIds:[wet+"-X",wet+"-XB",wet+"2h-X",wet+"Kd-X",wet+"9c-X"],
     question:"2♥、K♦、9♣ 三張轉牌，哪一張 QQ 最常 check back？",
-    options:["2♥ 沒改變牌力","9♣ 又有花又有順","K♦ 讓 QQ 變成第二對"],
-    answer:2,
     feedback:"K♦ 讓 BTN 多了一批頂對，整體範圍仍常下注，但 QQ 幾乎全過牌。要看清楚原因，得先找出哪些更差的牌還願意跟。",
     sections:[
       {title:"9♣ 和 K♦ 的差別藏在尺寸裡",paragraphs:[
@@ -182,8 +170,6 @@ export const postflop = [
     tags:["翻牌","ChipEV","SRP","3bet pot","BB","BTN","30bb"],
     nodeIds:[btn,threeAce,threeAce+"-X",threeAce+"-XB"],
     question:"BB 都沒位置，翻牌第一個行動。假如兩手都由 BB 先下注，哪一手算 donk？",
-    options:["只有第一次","只有第二次","只要大盲先下注就算"],
-    answer:0,
     feedback:"看翻前最後一次加注的人。第一手是 BTN，BB 搶先下注就叫 donk。第二手是 BB 自己 3b，翻牌接著下注叫 c-bet。",
     sections:[
       {title:"BB 的 AA 和 KK 走了哪條線？", paragraphs:[
@@ -208,9 +194,7 @@ export const postflop = [
     tags:["翻牌","ChipEV","3bet pot","BB","BTN","30bb","超對"],
     nodeIds:[three,threeAce],
     question:"假設 BB 拿 QQ，BTN 拿 AKo。轉牌直接掉 A 或 K 讓 BTN 反超的機會有多大？",
-    options:["6/47","6/45","8/45"],
-    answer:1,
-    feedback:"雙方手牌都已指定，還有 45 張未知牌，A 和 K 各剩三張。把 BB 的手牌換成 AA，對上同一手 AKo，轉牌出 A 或 K 都不會讓 BB 落後。",
+    feedback:"扣掉雙方四張底牌和三張翻牌，還有 45 張未知牌。A 和 K 各剩三張，轉牌反超的機會是 6 ÷ 45 ≈ 13.3%。把 BB 的手牌換成 AA，對上同一手 AKo，轉牌出 A 或 K 都不會讓 BB 落後。",
     sections:[
       {title:"BB 推全下，哪些牌蓋掉最有利？",paragraphs:[
         "QQ 把沒中對的兩張高牌打掉，就省下被反超的風險。若 BTN 拿 87，頂對加雙頭順目前仍落後 QQ，卻有不少機會反超。要估算推全下的 EV，得看 QQ 對整個跟注範圍發完兩張牌的勝率。",
@@ -232,13 +216,11 @@ export const postflop = [
     tags:["翻牌","ChipEV","盲注戰","SB","BB","30bb","check raise"],
     nodeIds:[blind,blind+"-X",blind+"-XB"],
     question:"SB 拿 QQ 過牌後很常 check-jam。要估算 BB 實際會遇到幾組 QQ 推回來，還缺哪個數字？",
-    options:["QQ 在兩高張前面多少勝率","SB 有多少 QQ 會先選 check","只要知道 QQ 一共有六組就夠了"],
-    answer:1,
-    feedback:"決定先打跟選擇過牌之後遇到下注再推，是兩次不同的篩選。已經主動打掉的 QQ 不會再從 check 裡跑出來。",
+    feedback:"還要知道 QQ 一開始有幾組選擇過牌。先扣掉已經下注的組合，剩下的牌才有機會遇到大盲下注再推回去。",
     sections:[
       {title:"BB 打四分之一池，會遇到多少加注？",paragraphs:[
         "SB 翻前加注，翻牌約 65% 過牌，連 AA 都有約四分之三過牌。BB 雖然有位置，也不能把這次過牌當成示弱。打四分之一池，還有兩成左右會被加注。",
-        "先看已經過牌、又面對 BB 下注的那批牌。單看這一步，QQ 比 AA 更常推全下。那 BB 遇到全下時，QQ 的組合也比較多嗎？",
+        "站在 BB 的角度，假設手上沒有 A 或 Q，就不用先扣掉擋住的組合。接下來要算的是 AA 和 QQ 分別有幾組走完過牌、再推這兩個動作。",
       ],chart:pct("SB 已經 check 又面對 2bb，直接推的比例",["AA","QQ","98s"].map(h=>[h,share(blind+"-XB",a=>a.jam,h)]))},
       {title:"把分母補回來，結果剛好反過來",paragraphs:[
         "QQ 翻牌還有六組，其中約 77% 直接打滿池，過牌後剩約 0.99 組。這裡就算 87% 都推，權重也只有約 0.86 組。AA 過牌留下約 4.53 組，就算只有 46% 推，權重還是有約 2.1 組。",
@@ -256,8 +238,6 @@ export const postflop = [
     tags:["轉牌","ChipEV","盲注戰","SB","BB","30bb","薄價值"],
     nodeIds:[blind+"-XB",blind+"9c",blind+"9c-X"],
     question:"在 BB 這裡，76s、87s、98s，哪一手最常打 3bb？",
-    options:["98s 有順子又擋 9","87s 擋到 7","76s 只有兩對"],
-    answer:2,
     feedback:"76s 幾乎都打四分之一池，兩手有順子的牌反而都接近六成過牌。先看看拿兩對時，還有哪些更差的牌能跟這筆小注。",
     sections:[
       {title:"先把順子拆開來看",paragraphs:[
@@ -280,8 +260,6 @@ export const postflop = [
     tags:["翻牌","ChipEV","3bet pot","BTN","BB","30bb","IP 加注"],
     nodeIds:[threeAce+"-B",three+"-B"],
     question:"A♦6♠2♥ 跟 7♦6♣5♣，如果 BTN 蓋掉的比例很接近，BB 在 765 拿沒中的 AK 打 4.5bb 要特別擔心什麼？",
-    options:["被跟注跟被推回來，能不能看到 Turn 差很多","代表兩邊 bluff 的 EV 一樣","只要蓋超過兩成就比 check 好"],
-    answer:0,
     feedback:"被跟注只要還有後手就可以看 Turn，被推回來要先決定願不願意再放 17.3bb。兩個面真正差很多的是加注頻率。",
     sections:[
       {title:"分開看 BTN 跟注和加注的頻率", paragraphs:[

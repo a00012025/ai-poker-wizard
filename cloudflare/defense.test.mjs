@@ -30,9 +30,8 @@ test("25bb distinguishes flat, small reraise and jam, even for a zero-frequency 
   assert.deepEqual(chart("defend-connectors",1).map(r=>r[1]),[.737,.737,.657]);
 });
 
-test("every chart has reachable linked decisions and a transfer question",()=>{
+test("every blind defense chart links to ChipEV decisions",()=>{
   for(const l of defense){
-    assert.ok(l.options[l.answer]&&l.transfer&&l.resolution&&l.rule);
     for(const id of l.nodeIds)assert.equal(nodes[id].mode,'ChipEV',id);
     for(const s of l.sections)assert.ok(s.chart.rows.every(([,v])=>Number.isFinite(v)));
   }

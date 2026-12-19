@@ -7,9 +7,10 @@ function rp(track,remaining,hero,villain){
   return +(100*value).toFixed(2);
 }
 
-const chart=(label,rows)=>({label,unit:' pp',rows});
-const timeline=(track,hero,villain,label)=>chart(label+' 的 risk premium（百分點）',
-  tables.filter(x=>x.track===track).sort((a,b)=>b.remaining-a.remaining)
+const chart=(label,rows)=>({label,unit:' 個百分點',rows});
+const timeline=(track,hero,villain,label,min=0,max=Infinity)=>chart(label+' 的風險溢價',
+  tables.filter(x=>x.track===track&&x.remaining>=min&&x.remaining<=max)
+    .sort((a,b)=>b.remaining-a.remaining)
     .map(t=>[t.remaining+' 人',rp(track,t.remaining,hero,villain)]));
 
 export const bubble=[
@@ -18,20 +19,19 @@ export const bubble=[
     tags:['ICM','泡沫','等碼','30bb','BTN','BB','Risk premium'],
     pressurePreset:{track:'equal',remaining:152,hero:5,villain:7},
     intro:'千人賽，八家各有 30bb。假設 BTN 跟 BB 單挑，兩人都可能出局。離錢圈只差幾個名額時，每少一位選手，打光需要的勝率會不會一下子提高很多？',
-    question:'只看 BTN 對 BB。剩 180 人到 160 人，跟剩 160 人到 152 人，哪一段 risk premium 增加得比較多？',
-    options:['180 到 160 人','160 到 152 人','兩段都增加超過 1 個百分點'],answer:0,
-    feedback:'剩 180 人到 160 人，風險溢價從 12.67 升到 13.89 個百分點。再少八人，卻只升到 13.91，差距小到幾乎看不出來。',
+    question:'只看 BTN 對 BB。剩 180 人到 160 人，跟剩 160 人到 152 人，哪一段的風險溢價增加得比較多？',
+    feedback:'剩 180 人到 160 人這一段升得比較多。先用兩家打光的例子，算出獎金壓力會讓打平所需的勝率提高多少。',
     sections:[
       {title:'兩家各押 30bb，勝率要多少才打平？',paragraphs:[
         '暫時不計盲注、死錢和平分底池。兩家各押 30bb，用 ChipEV 算，贏跟輸的籌碼一樣多，勝率五成就打平。換成獨立籌碼模型（ICM），先把贏到和輸掉這 30bb 分別換算成獎金期望值的變化。',
         '剩 152 人這格的 bubble factor（BF）是 1.77089。把贏了增加的獎金期望當 1，輸掉會少 1.77089。假設勝率是 p，打平要 p × 1 = (1 − p) × 1.77089。算出來約 63.91%。多出來的 13.91 個百分點就是這裡的風險溢價（RP）。',
-        '圖中從全場剩 75% 一路排到決賽桌，這八家的碼量都相同。每一列取自 Wizard 不同的賽事設定，其他桌還有多少短碼、距離下一次跳獎有多遠，都可能一起變。能直接比較的只有圖上的 11 個時點。'
-      ],chart:timeline('equal',5,7,'等碼 BTN 對 BB')},
+        '每一列都把這桌的八個位置固定在 30bb。其他桌還有多少短碼、距離跳獎有多遠，會隨賽事設定一起改變。這幾個時間點能看出趨勢，卻不能用來推算每少一人門檻會升多少。'
+      ],chart:{...timeline('equal',5,7,'等碼 BTN 對 BB',152),after:1}},
       {title:'同樣有六成勝率，進錢圈前後差多少？',paragraphs:[
         '繼續用剛才的等額輸贏來算。剩 152 人時，贏的機率六成，輸的機率四成，期望值是 0.6 − 0.4 × 1.77089 ≈ −0.108。換句話說，平均損失約為贏牌時所增加獎金期望的 10.8%。六成勝率還不夠。',
         '剩 100 人時，RP 降到 4.85 個百分點，六成勝率已經高過 54.85% 的門檻約五個百分點。進錢圈後，已確定能領到的獎金不會因為出局而失去。等到最後兩桌、決賽桌，每多撐幾個名次，又有新的獎金差距要考慮。',
         '剩 152 人和 100 人的 RP 相差約九個百分點。中間沒有逐一記錄每個名次的數據，所以還無法判斷剛進錢圈的第一手就降了多少。'
-      ],chart:chart('進錢圈後再回頭看相同對位',[100,50,24,16,8].map(n=>[n+' 人',rp('equal',n,5,7)]))},
+      ],chart:timeline('equal',5,7,'進錢圈後，BTN 對 BB',0,100)},
     ],
     rule:'先確認距離下一次跳獎還差幾人。實戰面對全下，再算跟注要補多少、底池有多少死錢，以及對方會拿哪些牌推。',
     transfer:'千人賽剩 152 人，八家都 30bb。從 BTN 換到 UTG，對 BB 的 RP 會升高嗎？',
@@ -43,7 +43,6 @@ export const bubble=[
     pressurePreset:{track:'near',remaining:152,hero:5,villain:7},
     intro:'從 UTG 到 BB 依序有 22、26、28、38、24、32、36、34bb，平均還是 30bb。BTN 32bb、BB 34bb，只差兩個大盲。接近泡沫時，這兩家能當成等碼來算嗎？',
     question:'固定這桌，從剩 180 人到 152 人，兩家打光的風險溢價（RP）各怎麼變？',
-    options:['一起增加','BTN 對 BB 增加，BB 對 BTN 降低','一起降低'],answer:1,
     feedback:'BTN 對 BB 的 RP 從 12.78 升到 13.59 個百分點，反過來 BB 對 BTN 卻從 11.57 降到 9.57。兩家冒的風險不同，雖然各自最多都只會輸掉 32bb。',
     sections:[
       {title:'輸完還有 2bb，跟直接出局差在哪裡？',paragraphs:[
@@ -66,7 +65,6 @@ export const bubble=[
     pressurePreset:{track:'far',remaining:152,hero:7,villain:6},
     intro:'從 UTG 到 BB 依序有 45、50、35、25、40、20、10、15bb。輪到 BB 時，可能是 BTN 蓋、SB 推 10bb，也可能是 BTN 推到 15bb、SB 蓋。兩條線都只剩跟或蓋，但接輸的後果差很多。',
     question:'剩 152 人，BB 對 SB 和 BB 對 BTN，哪一邊的風險溢價（RP）比較高？',
-    options:['對 SB','對 BTN','同樣只剩 15bb，差距不到 1 個百分點'],answer:1,
     feedback:'BB 對 SB 是 6.54 個百分點，對 BTN 是 17.55。BB 的位置跟籌碼都相同，換個推牌的人，RP 就差了約十一個百分點。',
     sections:[
       {title:'跟 SB 打光能淘汰對手，跟 BTN 打光卻可能先出局',paragraphs:[
@@ -76,7 +74,7 @@ export const bubble=[
       ],chart:timeline('far',7,6,'BB 15bb 對 SB 10bb')},
       {title:'已經放了 1bb，兩條線要補多少？',paragraphs:[
         '假設八人 ante 合計 1bb，SB 0.5、BB 1。SB 推到 10bb，BB 再補 9bb，最後總池 21bb，ChipEV 打平要 42.86%。BTN 推到 15bb，SB 留下 0.5bb，BB 補 14bb，總池 31.5bb，打平要 44.44%。',
-        '兩個 ChipEV 門檻只差約 1.59 個百分點，前面相差十一個百分點的則是風險溢價。要精算 ICM 下的跟注門檻，得分別估算蓋牌、跟贏、跟輸後的獎金期望。不能把每條線的 RP 直接加到對應的 ChipEV 門檻上。'
+        '按籌碼算，兩桌的打平門檻只差約 1.59 個百分點，風險溢價卻差了 11 個百分點。要精算 ICM 下的跟注門檻，得分別估算蓋牌、跟贏、跟輸後的獎金期望。不能把每條線的 RP 直接加到對應的 ChipEV 門檻上。'
       ],chart:chart('剩 152 人，固定 BB 的視角',[['對 SB',rp('far',152,7,6)],['對 BTN',rp('far',152,7,5)]])},
     ],
     rule:'BB 面對全下，先看雙方誰輸了會出局。算跟注價格時，記得扣掉已經放進去的 1bb。',
@@ -89,14 +87,13 @@ export const bubble=[
     pressurePreset:{track:'far',remaining:152,hero:5,villain:3},
     intro:'這桌平均 30bb，BTN 只有 20bb。前面五家都能淘汰 BTN，兩個盲位卻都比 BTN 短。要評估 BTN 的風險，先看這手還有誰能跟 BTN 打光。',
     question:'千人賽剩 152 人，假設 BTN 只跟開池的人打光。對手是 UTG 45bb 或 HJ 25bb，BTN 的風險溢價（RP）會差多少？',
-    options:['不到 0.1 個百分點','約 2 個百分點','超過 5 個百分點'],answer:0,
     feedback:'BTN 對 UTG 是 15.97，對 HJ 是 15.95 個百分點。兩位對手相差整整 20bb，RP 用未四捨五入的數值算卻只差約 0.03 個百分點。',
     sections:[
       {title:'有效籌碼相同，贏牌後的桌況卻不同',paragraphs:[
         '假設其他人都蓋掉。BTN 對 HJ，輸了剩 0，贏了能拿到對方的 20bb。換成 UTG，兩家能爭的有效籌碼還是 20bb。UTG 多出來的籌碼不會進入底池。',
         '兩位對手相差的 20bb，會在 BTN 贏牌後影響桌況。HJ 只剩 5bb，UTG 卻還有 25bb。桌上多出一個只剩 5bb 的短碼，會怎麼影響 BTN 撐到下一次跳獎的機會？',
         '剩 152 人，兩個 RP 幾乎重疊。換到決賽桌，BTN 對 HJ 是 11.56，對 UTG 是 13.11，差距擴大到 1.55 個百分點。最後八人都在同一桌，只要這個 5bb 的短碼先出局，其他人就能往前一名。還剩一百多人時，別桌的淘汰也會影響名次。'
-      ],chart:timeline('far',5,3,'BTN 20bb 對 HJ 25bb')},
+      ],chart:{...timeline('far',5,3,'BTN 20bb 對 HJ 25bb'),after:1}},
       {title:'一路蓋到 BTN，還有誰能讓 BTN 出局？',paragraphs:[
         '剩 152 人，假設前面五家全蓋，只剩 SB 10bb 和 BB 15bb。BTN 單獨跟其中一家打光，輸了分別還有 10bb 和 5bb。BTN 對兩家的 RP 也只有 3.12 和 6.36 個百分點。',
         '同樣是 BTN 20bb，面對前位開池再推（3bet jam），開池者還能跟注。前面全蓋直接推（open jam），只需要過兩個短盲位。比較哪些牌適合推、哪些適合小開，要先分清楚這兩種情境。',

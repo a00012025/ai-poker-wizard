@@ -1,3 +1,4 @@
+import {packStudy,unpackStudy} from './study-wire.mjs';
 import {build} from "esbuild";
 import {readFile} from "node:fs/promises";
 import {basename} from "node:path";
@@ -9,7 +10,7 @@ export async function bundleSite() {
   const plugins=[{name:"study-data",setup(ctx){
     ctx.onLoad({filter:/\/study\/[^/]+\.json$/}, async ({path})=>{
       const key=basename(path);
-      files.set(key,await readFile(path,"utf8"));
+      files.set(key,JSON.parse(await readFile(path,"utf8")));
       return {contents:"export default STUDY_DATA["+JSON.stringify(key)+"]",loader:"js"};
     });
   }}];
@@ -20,7 +21,7 @@ export async function bundleSite() {
   });
   const result = await build({
     plugins,
-    define: {STUDY_CLIENT: JSON.stringify(client.outputFiles[0].text)},
+    define: {STUDY_CLIENT: JSON.stringify(client.outputFiles[0].text),STUDY_DECODER:JSON.stringify(unpackStudy.toString())},
     entryPoints: [new URL("site.js", import.meta.url).pathname],
     bundle: true,
     target: "es2022",
@@ -28,8 +29,9 @@ export async function bundleSite() {
     loader: {".png": "binary"},
     write: false,
   });
-  const data="{"+[...files].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>JSON.stringify(k)+":"+v).join(",")+"}";
-  const preamble="const STUDY_RAW="+JSON.stringify(data)+";const STUDY_DATA=JSON.parse(STUDY_RAW);\n";
+  const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
+  const data=packStudy(sorted);
+  const preamble="const STUDY_RAW="+JSON.stringify(data)+";const STUDY_DATA=("+unpackStudy.toString()+")(JSON.parse(STUDY_RAW));\n";
   return Buffer.concat([Buffer.from(preamble),result.outputFiles[0].contents]);
 }
 

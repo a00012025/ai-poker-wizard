@@ -5,7 +5,7 @@ import {rangeText} from './study/range-text.js';
 
 test('A9o at 30bb separates jam rate in A9o–A2o from their share of jams and compares ATo',()=>{
   const text=rangeText(nodes['c30-BB-BTN'],'A9o');
-  assert.match(text,/RAI .*34\.62 .*36\.1% .*22\.4%/);
+  assert.match(text,/全下 .*34\.62 .*36\.1% .*22\.4%/);
   assert.match(text,/A9o.*41\.5%.*ATo.*0\.0%/);
   assert.equal(text.split('\n').filter(s=>/^[AKQJT2-9] ( [0-9·]){13}$/.test(s)).length,13);
 });
@@ -21,9 +21,9 @@ test('unreached cell stays blank, missing reach data does not imply uniform weig
 
 test('QJs distinguishes measured spade equity from physical possibilities on next line',()=>{
   const measured=rangeText(nodes['c30-BTN-Ks7s2s'],'QJs');
-  assert.match(measured,/QsJs .*95%.*同花/);
-  assert.match(measured,/QhJh .*31%/);
+  assert.match(measured,/Q♠J♠ .*95%.*同花/);
+  assert.match(measured,/Q♥J♥ .*31%/);
   const physical=rangeText(nodes['c30-BTN-Ks7s2s-X'],'QQ');
-  assert.match(physical,/QsQh|QhQs/);
-  assert.doesNotMatch(physical,/QsQh .*%|QhQs .*%|undefined/);
+  assert.match(physical,/Q♠Q♥|Q♥Q♠/);
+  assert.doesNotMatch(physical,/Q♠Q♥ .*%|Q♥Q♠ .*%|undefined/);
 });

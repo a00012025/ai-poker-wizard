@@ -6,7 +6,6 @@ import {denial} from './study/denial.js';
 const rows=(id,i)=>denial.find(l=>l.id===id).sections[i].chart.rows.map(r=>r[1]);
 test('branch examples include the relevant decision and its exact continuation',()=>{
   for(const lesson of denial){
-    assert.ok(lesson.options[lesson.answer]&&lesson.rule&&lesson.transfer&&lesson.resolution);
     const [key,...others]=lesson.nodeIds;
     assert.ok(nodes[key].hands[lesson.focus],key);
     assert.ok(others.some(k=>nodes[k].parent===key));

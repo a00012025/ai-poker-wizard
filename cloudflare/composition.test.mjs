@@ -30,3 +30,13 @@ test("a partially reached hand contributes weighted action mass, not a whole cla
   assert.equal(result.groups.length,2);
   assert.equal(compose({...n,board:"Ad5h8d"}),null);
 });
+
+test('a hand missing from a 3bet decision does not display a different family as its own',async()=>{
+  const {default:nodes}=await import('./study/data.js');
+  const {renderComposition}=await import('./study/composition.js');
+  const n=nodes['d30-CO-SB-3'];
+  assert.ok(!n.hands['22']);
+  const host={innerHTML:'previous',replaceChildren(){this.innerHTML='';}};
+  renderComposition(host,n,'22',()=>{});
+  assert.equal(host.innerHTML.length,0);
+});

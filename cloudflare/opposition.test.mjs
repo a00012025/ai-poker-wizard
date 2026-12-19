@@ -34,3 +34,14 @@ test("low reach warning compares original strategy to reconstruction before bloc
   assert.equal(reconstructionWarning(sample,groups),'');
   assert.equal(reconstructionWarning(sample,[]),'');
 });
+
+test('visible opponent paths label the seat, size and shove without raw solver actions',async()=>{
+  const {renderOpposition}=await import('./study/opposition.js');
+  const host={replaceChildren(){}};
+  renderOpposition(host,nodes['d30-CO-SB-2'],'66');
+  const text=host.innerHTML.replace(/<[^>]*>/g,' ');
+  assert.doesNotMatch(text,/F-F-|RAI|R7\.5/);
+  assert.match(text,/7\.5bb/);
+  assert.match(text,/全下/);
+  assert.match(text,/CO/);
+});

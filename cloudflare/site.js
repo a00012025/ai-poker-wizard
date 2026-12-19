@@ -164,6 +164,14 @@ function html(path, title, content) {
 }
 
 import {studyText} from './study/documents.js';
+import {frame} from './study/navigation.js';
+import {courseMap} from './study/course-map.js';
+import {layout} from './study/layout.js';
+import {readingPage} from './study/reader.js';
+import {library,neighbors} from './study/catalog.js';
+import {tableStyle} from './study/table-style.js';
+import {readingStyle} from './study/reading-style.js';
+import {figureStyle} from './study/figure-style.js';
 export default {
   fetch(request) {
     if (!["GET", "HEAD"].includes(request.method)) {
@@ -177,7 +185,7 @@ export default {
       const doc=path==='/study.js'?null:studyText(key);
       const type=index?'plain':js?'javascript':path.endsWith('.md')?'markdown':'html';
       if(doc||path==='/study.js')return new Response(request.method === "HEAD" ? null :
-        js ? 'const STUDY_DATA='+STUDY_RAW+';\n'+STUDY_CLIENT : type==='html'?studyPage(key,doc):doc, {
+        js ? 'const STUDY_DATA=('+STUDY_DECODER+')('+STUDY_RAW+');\n'+STUDY_CLIENT : type==='html'?studyPage(key,doc):doc, {
         headers: {
           "Content-Type": "text/"+type+"; charset=utf-8",
           "Cache-Control": "public, max-age=60",
@@ -206,18 +214,33 @@ export default {
   },
 };
 
+function initialView(path,html,lesson){
+  if(lesson)return frame(lesson.topic?'map':'advanced',readingPage(lesson,neighbors(lesson))+
+    '<details class="policy"><summary>圖表數值與解庫來源</summary><article class="document">'+html+'</article></details>');
+  if(path==='/study')return frame('map',courseMap()+
+    '<details class="policy"><summary>全部課程文字索引</summary><article class="document">'+html+'</article></details>');
+  return frame('', '<article class="document">'+html+'</article>');
+}
+
 function studyPage(path,doc){
+  const lesson=path.startsWith('/study/lesson/')&&library.find(l=>l.id===path.slice(14));
   const escaped=doc.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const html=escaped.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>')
     .replace(/^# (.+)$/gm,'<h1>$1</h1>').replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>');
   return `<!doctype html><html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b111b"><link rel="icon" href="/logo.png">
+<meta name="theme-color" content="#ffffff"><link rel="icon" href="/logo.png">
 <title>${escaped.split('\n')[0].slice(2)} · AI Poker Wizard</title>
 <link rel="alternate" type="text/markdown" href="${path}.md">
 <link rel="canonical" href="https://ai-poker-wizard.app${path}">
-<meta name="description" content="從翻前範圍到轉牌攻防，先試一手，再對照 GTO Wizard 的解與實戰復盤。">
-<style>body{background:#0b111b;color:#fff}.document{white-space:pre-wrap;overflow-wrap:anywhere;max-width:48rem;margin:auto;padding:24px;font:16px/1.8 system-ui}.document a{color:#7aefd0}</style>
+<meta name="description" content="依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。">
+<style id="paper">${layout}${lesson?tableStyle+readingStyle+figureStyle:'' }
+.ink-s{color:#142544}.ink-h{color:#bf2445}.ink-d{color:#205fc4}.ink-c{color:#007654}
+.ai-share button,.support{display:none}.ai-share a{color:var(--mint)}
+.document{white-space:pre-wrap;overflow-wrap:anywhere;max-width:48rem;margin:auto;padding:24px 0;font-size:17px;line-height:1.85}
+.document a{color:var(--mint)}.document h1{font-size:32px}.document h2{font-size:22px}.document h3{font-size:19px}
+.document h1,.document h2,.document h3{white-space:normal}
+</style>
 ${path.startsWith('/study/index/')?'':'<script type="module" src="/study.js"></script>'}</head>
-<body><div id="app"><article class="document">${html}</article></div></body></html>`;
+<body><div id="app">${initialView(path,html,lesson)}</div></body></html>`;
 }

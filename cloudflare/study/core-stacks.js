@@ -1,0 +1,352 @@
+import nodes from './data.js';
+import {pct} from './frequency.js';
+
+const jam = a => a.jam && a.code.startsWith('R');
+const minraise = a => a.code === 'R2';
+const chart = (label, rows, unit='%') => ({label, rows, unit});
+const tags = ['翻前', 'ChipEV', '非對稱'];
+const btnShortBlinds = 's17636-BTN';
+const btnDeepSB = 's17687-BTN';
+
+function gap(id, hand, action, baseline) {
+  const n = nodes[id];
+  const ev = code => n.hands[hand].ev[n.actions.findIndex(a => a.code === code)];
+  return +(ev(action) - ev(baseline)).toFixed(2);
+}
+
+const rfi = {
+  topic:'chip_rfi', id:'core-chip-rfi',
+  title:'開池前，先算身後每一家的有效碼量',
+  aim:'固定 BTN 的籌碼，看哪些牌會隨兩盲的碼量改變尺寸',
+  tags:[...tags,'RFI','BTN','20bb'],
+  focus:'66', nodeIds:[btnShortBlinds,btnDeepSB,'s17636-BB-BTN','s17636-BB-BTN-jam','s17636-CO'],
+  intro:'前面都蓋到 BTN，你有 20bb，拿到 66。第一桌的小盲有 10bb，大盲有 15bb。第二桌的小盲有 26bb，大盲有 17bb。兩桌平均都是 30bb，你會選同一個尺寸嗎？',
+  question:'坐在同一個 BTN，推輸了會剩多少？',
+  feedback:'第一桌就算兩家都跟，最多也只輸 15bb，還留著 5bb。第二桌只要小盲接，他就有機會把你的 20bb 全部贏走。',
+  sections:[
+    {
+      title:'一手牌可以有兩個有效碼量',
+      paragraphs:[
+        '如果全桌各有 20bb，碰到誰都最多打 20bb。現在換成非對稱桌，每家的籌碼不同。要算跟哪一家單挑的有效碼量，就取你和他兩人當中比較短的那一邊。',
+        '第一桌對 SB 只打 10bb，對 BB 打 15bb。這也是為什麼解裡看得到 BTN 加到 15bb。雖然自己還有 5bb，兩盲都不可能再加，效果等同直接推。第二桌對 SB 能打到 20bb，對 BB 只打到 17bb。',
+        '這一章還是用 ChipEV 衡量得失。兩桌直接偷到盲注都賺 2.5bb。換到第二桌，被 SB 跟注時卻要拿更多籌碼去拚。',
+      ],
+      chart:chart('BTN 直接推的比例，依 SB／BB 碼量分組',[
+        ['10／15bb',pct(btnShortBlinds,jam)],['26／17bb',pct(btnDeepSB,jam)],
+      ]),
+    },
+    {
+      title:'推得少了，哪些牌改成開 2bb？',
+      paragraphs:[
+        '把這兩桌的直接推和小開加在一起。第二桌雖然少推了很多，整體開池反而從約 37% 增到 41%。要看懂這件事，可以從幾手口袋對開始。',
+        '第一桌 66 全推，到了第二桌全部開到 2bb。回頭看第一桌的大盲，面對小開，87s 會補 1bb 看翻牌，面對推就會蓋。讓兩張都比 6 大的牌放棄看五張公牌的機會，對 66 有價值。問題是，值得為了這件事冒多大的風險？',
+        '把同一桌的兩個選項相減。第一桌推比小開只多賺約 0.03bb。到了第二桌，推反而少賺約 0.12bb。兩盲的回應範圍也會變，這個差距包含了後面整條行動線的影響。',
+      ],
+      chart:chart('BTN 直接推的 EV 減去小開的 EV',[
+        ['44 · 第一桌',gap(btnShortBlinds,'44','R15','R2')],
+        ['44 · 第二桌',gap(btnDeepSB,'44','RAI','R2')],
+        ['66 · 第一桌',gap(btnShortBlinds,'66','R15','R2')],
+        ['66 · 第二桌',gap(btnDeepSB,'66','RAI','R2')],
+      ],'bb'),
+    },
+    {
+      title:'同樣的調整，為什麼不能套到 44 和 AA？',
+      paragraphs:[
+        '44 在兩桌都推。像第一桌的 BB 拿 65o，碰到小開就跟。翻牌配到一張 5 或 6，都可能反超 44。換成 66，對手只中一張 5 還落後，來一張 6 甚至幫你做出三條。口袋對越小，常常越希望這類牌放棄看翻牌的機會。',
+        '另一端的 AA，兩桌都開 2bb。第一桌的大盲拿 87s，願意補 1bb 卻不願意接推。對 AA 來說，留這些牌在底池裡，還有機會等它中一對以後再收錢。把所有口袋對都改成推，犧牲最多的反而可能是最強的幾手。',
+      ],
+    },
+  ],
+  rule:'輪到你開池，先分別算跟每一家能打多大。再挑一手願意便宜看翻牌、卻不接推的牌，想想你希望它留下還是蓋掉。',
+  transfer:'第一桌改成前面蓋到 CO。你有 40bb，身後是 BTN 20bb、SB 10bb、BB 15bb。有效全下要加到多少？',
+  resolution:'加到 20bb 就能讓三家都只能跟或蓋。如果 BTN 蓋掉，對兩盲最多仍只打到 15bb。CO 雖然有 40bb，這個解裡 22 還是直接推到 20bb。',
+};
+
+const shortRfi = {
+  topic:'chip_short_rfi', id:'core-chip-short-rfi',
+  title:'短碼開池，兩盲付的價格不一樣',
+  aim:'面對一長一短的兩盲，分清哪些牌能推、只適合小開或該蓋',
+  tags:[...tags,'短碼 RFI','BTN','SB','BB','12bb'],
+  focus:'A5s', nodeIds:['as20-BTN','as20-SB-jam','as20-BB-jam','as20-SB-open','as20-BB-open','as20-CO','as20-HJ'],
+  intro:'八人桌平均 20bb。前面都蓋到你坐的 BTN，你只有 12bb。小盲有 14bb，大盲剩 4bb。同樣是推，兩盲跟注時你要冒的風險差了整整 8bb。',
+  question:'大盲常接推，對 BTN 有多大威脅？',
+  feedback:'先假設小盲棄牌。BB 只能跟到 4bb，你多放的 8bb 會退回。兩家各出 4bb，加上小盲 0.5bb 和前注 1bb，爭的是 9.5bb。對手常接，和被接會輸很多，是兩件事。',
+  sections:[
+    {
+      title:'兩盲都很短，卻有一家能讓你出局',
+      paragraphs:[
+        '從 HJ 開始看。HJ 有 24bb，後面最深的是 CO 的 16bb。換到 CO，後面最深的是 SB 的 14bb。再蓋到 BTN，輪到你自己成為跟小盲交手時比較短的那一家。',
+        '所以圖上的 CO 雖然有 16bb，直接推其實只要加到 14bb。假設 SB 不接，換成 BTN 跟注，CO 輸了還有 4bb。看到別人推了多少，還得看最後是誰接。',
+      ],
+      chart:chart('前面都蓋牌，直接推占全部起手牌的比例',[
+        ['HJ 24bb',pct('as20-HJ',jam)],['CO 16bb',pct('as20-CO',jam)],['BTN 12bb',pct('as20-BTN',jam)],
+      ]),
+    },
+    {
+      title:'大盲接得越寬，BTN 就一定越不想推嗎？',
+      paragraphs:[
+        '先看 BB。假設 SB 蓋牌，BB 只要再補 3bb 去爭 9.5bb。有約 32% 的攤牌權益就能打平，連 96o 都可以接。這個節點 BB 約八成的牌都會跟。',
+        'SB 卻得再補 11.5bb，後面還有 BB 沒說話。這裡 SB 只接約四分之一的牌，連 22 都蓋。對 BTN 而言，容易被 BB 跟到，和容易被 SB 跟到，差了整整 8bb 的風險。',
+        '例如你拿 A5s，BB 願意拿 K5o 接，也願意拿 ATo 接。前者中一對 5 會輸給你的 A 踢腳，後者跟你一起中 A 卻是你輸。換到 SB，這兩手只有 ATo 會接。評估這一推，要分開看兩家各自願意拿什麼接、能接到多少，還有兩家一起接的情況。',
+      ],
+    },
+    {
+      title:'從直接推的範圍往外找，先碰到哪些牌？',
+      paragraphs:[
+        'A5s 全推。改成 K5o，直接推已經虧錢，但開 2bb 還能勉強打平。小開只要先放兩個盲，保留遇到 SB 反推就放棄的選擇。這裡 SB 的 66、ATo、A5s 碰到小開都會推回來。',
+        '再看同花連張。98s 小開還有一點利潤，直接推卻比蓋差。退到 87s，連小開都虧。大盲對小開只蓋約 5%，就算能靠位置在翻後多拿一點價值，對手跟到 2bb 也只剩 2bb，能多贏的有限。',
+      ],
+      chart:chart('BTN 直接推 12bb，相對於蓋牌的 EV',[
+        ['A5s',gap('as20-BTN','A5s','RAI','F')],['K5o',gap('as20-BTN','K5o','RAI','F')],
+        ['98s',gap('as20-BTN','98s','RAI','F')],['87s',gap('as20-BTN','87s','RAI','F')],
+      ],'bb'),
+    },
+  ],
+  rule:'身後有極短碼時，先分清誰接得寬、誰能跟你打大池。直接推會虧的牌，再回頭查小開能不能保留價值。',
+  transfer:'如果 SB 也接了 12bb，BB 還是只有 4bb。現在 BB 補完 3bb 能爭的底池有多大？',
+  resolution:'三家各出 4bb，加上 1bb 前注，BB 能爭的是 13bb 的主池。BTN 和 SB 多放的 8bb 各自留在另一個底池，叫做邊池。BB 拿不到這 16bb，而且得同時贏過兩家才有辦法獨得主池。',
+};
+
+const facingOpen = {
+  topic:'chip_open', id:'core-chip-open',
+  title:'面對同一個開池，先看身後誰能再加注',
+  aim:'把開池者和身後玩家分開看，比較平跟、小 3bet 和直接推',
+  tags:[...tags,'Facing Open','CO','BTN','SB','3bet','24bb'],
+  focus:'A5s', nodeIds:['as30-BTN','as30-SB','s17657-CO'],
+  intro:'CO 有 24bb，開到 2bb。BTN 有 32bb，SB 有 36bb，BB 有 34bb。你在 BTN 拿到 A5s。再換個位置，假設 BTN 蓋了，你在 SB 拿到 A5s。兩次對 CO 都是有效 24bb，會用一樣的方式防守嗎？',
+  question:'CO 只有 24bb，為什麼 SB 可以推到 34bb？',
+  feedback:'SB 如果只加到 24bb，身後的 BB 還能推到 34bb。直接加到 34bb，BB 就只剩跟或蓋。如果他蓋了，只有 CO 接，SB 多放的 10bb 會退回。',
+  sections:[
+    {
+      title:'BTN 和 SB 各自用什麼代價換一張翻牌？',
+      paragraphs:[
+        'BTN 要放 2bb，後面還有兩家能再加注。如果沒人加，翻後 BTN 最後行動。拿 A5s 翻到一張 A，看到 CO 過牌，還能考慮跟著過牌，把底池留小一點。',
+        'SB 只要補 1.5bb，身後也只剩一家。不過一旦平跟，BB 可以再補 1bb 就看翻牌。翻後 SB 最先行動，拿到小踢腳的頂對，決定要不要下注時，還不知道後面兩家有什麼打算。',
+        '再從 BB 看一次。CO 開到 2bb，連同兩盲和前注，底池有 4.5bb。SB 補完變成 6bb。這時 BB 只要拿 1bb 就能爭 7bb，手上兩張小同花牌也有理由跟進來。',
+      ],
+      chart:chart('面對 CO 開到 2bb，兩個位置的平跟與全下',[
+        ['BTN 平跟',pct('as30-BTN',a=>a.code==='C')],['SB 平跟',pct('as30-SB',a=>a.code==='C')],
+        ['BTN 推',pct('as30-BTN',jam)],['SB 推',pct('as30-SB',jam)],
+      ]),
+    },
+    {
+      title:'A5s 的打法翻過來，代價有多大？',
+      paragraphs:[
+        'A5s 在 BTN 幾乎都跟，換到 SB 幾乎都推。兩邊拿著一張 A，都能把 CO 的 AA 從六組減到三組。要解釋打法的差別，還得比較放棄平跟會少賺多少、直接推又能阻止誰繼續。',
+        '把直接推的 EV 減掉平跟的 EV。A5s 在兩個位置都只差一點點。換成 AQo，差距就明顯了。SB 平跟會留 BB 便宜進池，AQo 對上 CO 範圍裡的 AJ、AT 雖然有踢腳優勢，卻未必能讓這兩手牌都在翻後付錢。主動加注也有機會直接拿走底池。',
+      ],
+      chart:chart('同一位置，直接推比平跟多賺多少',[
+        ['BTN · A5s',gap('as30-BTN','A5s','RAI','C')],
+        ['SB · A5s',gap('as30-SB','A5s','R34','C')],
+        ['BTN · AQo',gap('as30-BTN','AQo','RAI','C')],
+        ['SB · AQo',gap('as30-SB','AQo','R34','C')],
+      ],'bb'),
+    },
+    {
+      title:'留下小 3bet，哪些牌用得上？',
+      paragraphs:[
+        'SB 拿 QQ 全部加到 6.5bb。假設 BB 蓋掉，CO 還有機會跟進來，或者自己推回 24bb。直接推比加到 6.5bb 少賺約 0.29bb。能讓對手拿比較差的牌繼續加錢，對大對子特別有價值。',
+        '再看 KJo，兩個位置都以平跟為主，也都用一部分小 3bet，卻完全不推。同樣可以擋掉 KK、JJ，遇到 AK、KQ、AJ 時卻很容易被壓制。阻擋強牌的效果，得跟被跟注之後的牌力一起考慮。',
+      ],
+    },
+  ],
+  rule:'面對開池，先看平跟能換到什麼位置和價格，再看小 3bet 能留住哪些較差的牌。評估直接推時，連還沒行動的人也要算進去。',
+  transfer:'SB 拿 99，原本打算直接推。改成平跟或加到 6.5bb，哪個改動損失比較大？',
+  resolution:'平跟少賺約 0.36bb，改成加到 6.5bb 只少約 0.05bb。這手牌的重點是先看出主動加注的價值，接著才是選哪個尺寸。',
+};
+
+const defense = {
+  topic:'chip_bb', id:'core-chip-bb',
+  title:'大盲防守，先拆開小開和全下的範圍',
+  aim:'從對方保留在哪個尺寸的牌，判斷大盲該跟、推還是蓋',
+  tags:[...tags,'BB 防守','UTG','BTN','15bb'],
+  focus:'96o', nodeIds:['s17636-BB-BTN','s17636-BB-UTG',btnShortBlinds,'s17636-UTG','s17636-BB-BTN-jam'],
+  intro:'回到 BTN 有 20bb、SB 有 10bb 的那一桌。這次你坐 BB，只有 15bb。先假設 UTG 45bb 開到 2bb，其他人都蓋了。再換成 BTN 開到 2bb，SB 蓋。兩次都只要補 1bb。',
+  question:'對 BTN 的小開，BB 反而蓋得更多',
+  feedback:'面對 UTG，BB 約四手蓋一手。換成 BTN，卻接近三手就蓋一手。要解釋這個差別，先把開池者拿去直接推的牌移開，再看留下的是哪些。',
+  sections:[
+    {
+      title:'對方開得很寬，看到的卻只有其中一段',
+      paragraphs:[
+        'UTG 的開池幾乎都用 2bb。BTN 進攻的頻率雖然高得多，但約四分之一的起手牌會直接推。你實際看到 BTN 放進 2bb 時，已經可以把直接推掉的那些牌扣掉了。',
+        '例如 BTN 的 22 到 77 全部直接推，99 到 AA 卻全部留在小開。88 兩種尺寸都用，只能扣掉拿去推的那一部分。',
+        '先不考慮 BB 手上的牌。99 到 AA 一共六種口袋對，各有六組。兩個位置的小開都保留了約 36 組，除以各自用 2bb 開池的組合數，這些大對子就占了 UTG 小開的 16.6%、BTN 小開的 21.3%。',
+      ],
+      chart:chart('拿到任意起手牌時，開到 2bb 的比例',[
+        ['UTG 45bb',pct('s17636-UTG',minraise)],['BTN 20bb',pct(btnShortBlinds,minraise)],
+      ]),
+    },
+    {
+      title:'把 96o 放進這兩個範圍試一次',
+      paragraphs:[
+        '假設翻牌是 9、5、2 彩虹面。面對 UTG 的 66、77 或沒中的 ATo，96o 的頂對都還領先。BTN 卻已經把這三手牌全拿去推。留下來的小開裡，Q9o 會用更好的踢腳贏你，TT 以上的大對也沒走。',
+        '這只是其中一張翻牌。把所有後續行動都算進去，96o 對 UTG 補這個盲有賺，對 BTN 就虧了。兩次都是補 1bb 去爭 5.5bb，單看底池賠率分不出來。',
+      ],
+      chart:chart('BB 拿 96o，跟注相對於蓋牌的 EV',[
+        ['對 UTG',gap('s17636-BB-UTG','96o','C','F')],
+        ['對 BTN',gap('s17636-BB-BTN','96o','C','F')],
+      ],'bb'),
+    },
+    {
+      title:'大盲多蓋，也可以同時多推',
+      paragraphs:[
+        '對 UTG 的小開，BB 約 8% 推。對 BTN，這個比例翻了一倍。仔細看，少掉最多的是只補 1bb 的那一段。邊界牌可以退出，剩下的牌卻不必跟著被動。',
+        '例如 BB 拿 ATo，對 UTG 以跟為主，跟和推的 EV 幾乎打平。對 BTN 則全推，推比跟多約 0.25bb。BTN 的 AJo、AQo 早已直接推掉，AA 還留在小開。手上一張 A 又能把對方的 AA 從六組減到三組。要評估這個阻擋效果，得先確定哪些 Ax 還走得到這裡。',
+      ],
+    },
+  ],
+  rule:'大盲遇到小開，先從對方的開池範圍扣掉直接推的牌。再分別找出哪些牌不值得補盲、哪些牌有理由主動打光。',
+  transfer:'如果 BTN 直接推到 15bb，SB 蓋。你在 BB 拿 96o 要補多少？打平需要多少勝率？',
+  resolution:'面對推要再補 14bb，最後底池 31.5bb，得有約 44.4% 的攤牌權益才打平。這次要拿 96o 去對照 BTN 直接推的整段範圍，剛才從小開扣掉的 66、77 都要算進來。這裡 96o 會蓋。',
+};
+
+// Both branches end preflop. Call EV is measured relative to the fold at this node.
+function callEquity(id, hand, call) {
+  const n = nodes[id];
+  const pot = n.pot + call;
+  const ev = n.hands[hand].ev[n.actions.findIndex(a => a.code === 'C')];
+  const percent = value => +(100 * value / pot).toFixed(1);
+  return [[call+2+'bb · 打平',percent(call)],[call+2+'bb · '+hand,percent(call+ev)]];
+}
+
+const reraised = {
+  topic:'chip_threebet', id:'core-chip-threebet',
+  title:'面對 3bet，跟完還有多少後手？',
+  aim:'分清接全下的勝率門檻，和有後手時平跟、再加注的價值',
+  tags:[...tags,'Facing 3bet','BTN','BB','15bb','32bb'],
+  focus:'A5s', nodeIds:['s17657-BTN-BB3-jam','s17636-BTN-BB3-jam','s17657-BTN-BB3','s17636-BTN-BB3','s17657-BB-BTN','s17636-BB-BTN',btnShortBlinds,'s17657-BTN'],
+  intro:'現在換你坐 BTN，拿 A5s 開到 2bb。SB 蓋，BB 推回來。一桌你有 20bb，BB 推 15bb。另一桌你有 32bb，BB 有 34bb，推到 32bb 就能讓你打光。',
+  question:'要接一個全下，先算自己還要補多少',
+  feedback:'第一桌，BTN 原本有 20bb，已經開到 2bb，現在只要再補 13bb。手上剩下的 5bb 不參與這個底池。換到第二桌，BTN 則得把後手全部放進去。',
+  sections:[
+    {
+      title:'把可以接的價格和實際勝率畫在一起',
+      paragraphs:[
+        '15bb 那桌，底池現在有 18.5bb，補完 13bb 變成 31.5bb。打平需要 13 ÷ 31.5，約 41%。換到 32bb 那桌，要補 30bb 爭 65.5bb，門檻提高到約 46%。',
+        '兩家接下來都不用再下注，所以跟注相對於蓋牌的 EV，等於攤牌權益乘上最終底池，再減去這次跟注的成本。反過來算，將跟注 EV 加回成本，除以最終底池，就能看出這手牌對推牌範圍約有多少權益。',
+        '15bb 那桌，A5s 接推比蓋牌多賺約 0.97bb。把 0.97 加回 13，再除以 31.5，結果約 44%。換到 32bb 那桌，要求的勝率提高，A5s 能拿到的權益卻下降了。',
+      ],
+      chart:chart('接推的打平門檻與 A5s 的推算權益',[
+        ...callEquity('s17636-BTN-BB3-jam','A5s',13),
+        ...callEquity('s17657-BTN-BB3-jam','A5s',30),
+      ]),
+    },
+    {
+      title:'有一張 A，為什麼還不如 JTs？',
+      paragraphs:[
+        '兩桌的 BB 拿 AJo、ATo 都常推。A5s 對上這些牌，雙方都中 A，踢腳還是落後的。手上的 A 確實可以擋到部分大 A，只是對手都已經推了，你跟注也沒辦法讓他再蓋牌。這時候要算的是扣掉衝突的組合以後，剩下的對局能贏多少。',
+        '到了 32bb，BB 拿 22 幾乎全推，拿 66 也多半推。對上 66，JTs 的兩張底牌都比 6 大，A5s 只有一張。把整個推牌範圍都算進去，JTs 還能勉強接，A5s 跟注卻會少掉兩個多大盲。',
+      ],
+      chart:chart('有效 32bb，接推相對於蓋牌的 EV',[
+        ['A5s',gap('s17657-BTN-BB3-jam','A5s','C','F')],
+        ['JTs',gap('s17657-BTN-BB3-jam','JTs','C','F')],
+      ],'bb'),
+    },
+    {
+      title:'如果 BB 只加到 8bb 呢？',
+      paragraphs:[
+        '還是有效 32bb。BTN 補 6bb，翻牌底池 17.5bb，兩家還能再打 24bb。這時候 A5s 可以跟。除了有位置，翻牌拿到同花聽牌時，有機會靠後續的下注讓更好的牌蓋掉。直接接推就沒有這個選項了。',
+        '那能不能拿 A5s 當 4bet bluff？這桌直接推回去比跟少約 0.15bb。換成 AKo，推才比跟多約 0.21bb。兩手都有一張 A，AKo 多擋了 KK，遇到 AQ 跟注時還能靠更好的踢腳領先。想用阻擋牌打 4bet，別忘了把放棄平跟的代價算進去。',
+      ],
+    },
+  ],
+  rule:'遇到 3bet，先算跟完還有多少有效後手。接推要比價格和權益，跟完還有籌碼，就得把位置、後續下注和主動 4bet 的價值一起比較。',
+  transfer:'同樣是 A5s，15bb 那桌 BB 只加到 5bb。既然對方直接推都能接，這次是不是應該自己推回去？',
+  resolution:'這次只要補 3bb 就能有位置看翻牌。BB 加到 5bb 的範圍也跟直接推不一樣，像 QQ 全部加到 5bb。這個節點 A5s 平跟，直接推反而比跟少約 0.10bb。',
+};
+
+const squeeze = {
+  topic:'chip_squeeze', id:'core-chip-squeeze',
+  title:'開池後有人跟，兩盲怎麼選擇擠壓的牌？',
+  aim:'算清主池與邊池，再從開池者的回應判斷擠壓尺寸',
+  tags:[...tags,'Squeeze','CO','BTN','SB','BB','24bb'],
+  focus:'77', nodeIds:['as30-SB-sq','as30-BB-sq','as30-CO-sq','as30-BTN','as30-SB','s17657-CO'],
+  intro:'CO 有 24bb，開到 2bb，這次 BTN 有 32bb，選擇平跟。你在 SB 有 36bb，身後的 BB 有 34bb。底池多了 2bb，想直接拿下這個底池也得多過一家。',
+  question:'兩家都接，跟誰打到最後一個盲注？',
+  feedback:'SB 推到 34bb，假設 BB 蓋了，CO 和 BTN 都接。CO 只能跟到 24bb，多出來的部分叫邊池。SB 和 BTN 各再放 8bb，兩人單獨爭這 16bb。最後沒人能接的 2bb 退回 SB。',
+  sections:[
+    {
+      title:'多出來的 2bb，有多少機會直接拿走？',
+      paragraphs:[
+        '有人開池又有人跟，後面的人再加注，叫擠壓（squeeze）。想直接拿走這個 6.5bb 的底池，除了 BB 和 CO，還得讓已經跟過一次的 BTN 蓋牌。',
+        '先回頭看 BTN 的平跟範圍。面對 CO 開池，BTN 拿 87s、98s 都平跟，但拿 AA 也有將近九成先跟。如果假設 BTN 只會拿碰到再加注就得蓋的牌進來，就會高估擠壓能直接拿下底池的機會。',
+        '這桌 SB 在 BTN 蓋牌時約 8% 直接推，BTN 跟了以後反而降到約 6.5%。底池變大，並不保證會拿更多牌推。',
+      ],
+    },
+    {
+      title:'同一桌拿 55、77、AA，三種尺寸都用得上',
+      paragraphs:[
+        '這次 SB 拿 55 全部平跟。補 1.5bb，假如 BB 也只跟或蓋，還有機會用小對子翻到三條，從兩家的大對或頂對拿價值。直接推的話，CO 就算蓋牌，仍可能對上籌碼更深、剛才只跟注的 BTN。',
+        '換成 77，直接推比平跟多約半個大盲。拿 77 多了壓住 55、66 的機會，也有理由希望兩家都把能反超的高張蓋掉。至於 AA，推同樣比跟好，可是還有第三個選項。',
+      ],
+      chart:chart('小盲直接推，跟平跟相比的 EV 差',[
+        ['55',gap('as30-SB-sq','55','R34','C')],
+        ['77',gap('as30-SB-sq','77','R34','C')],
+        ['AA',gap('as30-SB-sq','AA','R34','C')],
+      ],'bb'),
+    },
+    {
+      title:'坐回 CO，就知道 AA 為什麼只加到 8bb',
+      paragraphs:[
+        'SB 加到 8bb，BB 蓋。CO 拿 77 幾乎全部推回 24bb，AQo 也會推。SB 拿 AA 很樂意看到這種反應。算進所有後續分支，AA 加到 8bb 比直接推還多賺約 0.81bb。',
+        '換到 CO 拿 55，只要再補 6bb，為什麼這裡卻得蓋牌？就算順利看到翻牌，跟 SB 能再打的只剩 16bb。而且 BTN 還在後面，現在補的 6bb 連看翻牌都不保證。和剛才 SB 的 55 相比，想中三條的機率差不多，付的價格和能多贏的籌碼卻差很多。',
+      ],
+      chart:chart('小盲加到 8bb，CO 跟注相對於蓋牌的 EV',[
+        ['55',gap('as30-CO-sq','55','C','F')],
+        ['66',gap('as30-CO-sq','66','C','F')],
+        ['77',gap('as30-CO-sq','77','C','F')],
+      ],'bb'),
+    },
+  ],
+  rule:'擠壓前，分別算開池者和跟注者能跟到多少。比較平跟、小加注和推時，記得把跟注範圍裡慢打的大牌放回去。',
+  transfer:'CO 開、BTN 跟，這次 SB 蓋掉，換 BB 34bb 決定。要推到多少？如果拿 55，便宜看翻牌的條件有什麼不同？',
+  resolution:'只剩 BTN 能跟到 32bb，推到這裡就夠了。BB 拿 55 全部平跟，只要補 1bb，而且沒有人能再加注。原本的 SB 拿 55 也平跟，但要補 1.5bb，還得承擔 BB 擠壓的風險。',
+};
+
+const blinds = {
+  topic:'chip_bvb_preflop', id:'core-chip-bvb-preflop',
+  title:'盲注戰，從小盲補盲一路看到再加注',
+  aim:'依有效碼量安排補盲範圍，分清哪些牌要跟、要推或要放棄',
+  tags:[...tags,'盲注戰','SB','BB','Limp','10bb','17bb','34bb'],
+  focus:'QQ', nodeIds:['s17636-SB','s17636-BB-limp','as10-limp-iso','as10-limp-jam','s17687-SB','s17657-SB','s17657-BB-limp'],
+  intro:'前面六家都蓋掉，剩下你和 BB。你在 SB 有 10bb，對方有 15bb。拿到 QQ，想讓 BB 再放錢進來，除了直接加注，還可以怎麼安排？',
+  question:'補盲之後只跟一注，QQ 還來得及打光嗎？',
+  feedback:'假設 BB 加到 2.5bb，你跟注。翻牌底池含前注共 6bb。你剩 7.5bb，對方雖然還有 12.5bb，最多也只能再跟你打 7.5bb。',
+  sections:[
+    {
+      title:'剩下兩家，終於能用一個數字描述這手牌',
+      paragraphs:[
+        '前幾課一直得分別看身後每個人的籌碼。到了兩盲單挑，只要取兩人之間比較短的碼量。下面三桌雖然平均都是 30bb，兩盲實際能打的深度卻從 10bb 到 34bb 都有。',
+        '有效 10bb 時，小盲約一半的牌直接推。到了 34bb，直接推已經很少見，五成多的牌會補盲，還有三成會加到 3bb。拿一大疊籌碼去搶同一筆盲注，遇到跟注會貴得多。願意進池的牌，可以先用較小的代價邀對手看翻牌。',
+      ],
+      chart:chart('輪到小盲，直接推占全部起手牌的比例',[
+        ['有效 10bb',pct('s17636-SB',jam)],['有效 17bb',pct('s17687-SB',jam)],
+        ['有效 34bb',+(nodes['s17657-SB'].actions.find(jam).freq*100).toFixed(2)],
+      ]),
+    },
+    {
+      title:'只剩 10bb，補盲以後還能打光嗎？',
+      paragraphs:[
+        '小盲拿 QQ 約 98% 先補盲。假設 BB 加到 2.5bb，QQ 這時全部跟注。翻牌底池有 6bb，剩下的 7.5bb 一兩次下注就能放完。留住對手用來加注的弱牌，仍然來得及在翻後拿大底池。',
+        '拿 99 卻是另一種安排。先補盲、等對手加到 2.5bb，再推回去。像 BB 的 KQo 在這裡常加到 2.5bb，兩張都能配出比 99 大的一對，卻只有 K 能配出比 QQ 大的一對。讓這手牌看到翻牌，對兩個口袋對的代價不同。',
+        '換成 96o，雖然一開始也常補盲，遇到 2.5bb 大多蓋掉。如果 BB 直接推，96o 全蓋，QQ 和 99 則都跟。從同一個補盲動作出發，就能走出棄牌、跟注、再推三種後續。',
+      ],
+    },
+    {
+      title:'換到 BB 拿 QQ，面對補盲一定要加嗎？',
+      paragraphs:[
+        '先看 BB 的另一個選項。過牌不必再付錢，翻後還有位置。有效 10bb 的 SB 把 AA、KK、QQ 大量留在補盲裡。BB 拿 QQ 在這組解會過牌，加到 2.5bb 也只少約 0.04bb，直接推卻少了一個大盲以上。',
+        '換到有效 34bb，SB 拿 AA、KK、QQ 幾乎都先加到 3bb。BB 看到補盲，對面的大對子少了，翻後要打大底池還得多花幾次下注。這時 BB 拿 QQ 加到 3.25bb，比過牌多賺兩個大盲以上。這兩桌連可選的加注尺寸也不同，不能把差距全歸給碼量。',
+      ],
+      chart:chart('BB 拿 QQ，小加注比過牌多賺多少',[
+        ['10bb · 加到 2.5',gap('s17636-BB-limp','QQ','R2.5','X')],
+        ['34bb · 加到 3.25',gap('s17657-BB-limp','QQ','R3.25','X')],
+      ],'bb'),
+    },
+  ],
+  rule:'小盲先想好補盲後遇到加注怎麼辦。大盲則從免費看翻牌的價值出發，再決定要不要用加注把底池做大。',
+  transfer:'10bb 那桌，SB 拿 A5s 如果選擇補盲，遇到 BB 加到 2.5bb 會全部推。這代表每次拿到 A5s 都應該先補盲嗎？',
+  resolution:'兩個問題的分母不同。拿到 A5s 時，大約三成先補盲，其餘直接推。只有前面這三成，後面才有機會看到 BB 加到 2.5bb。下一章會把同一張非對稱牌桌搬到泡沫期。到時除了能打多大，還要問一件事，輸掉這些籌碼，對兩家的獎金期望各有多大影響？',
+};
+
+export const stacksCourse = [rfi, shortRfi, facingOpen, defense, reraised, squeeze, blinds];
