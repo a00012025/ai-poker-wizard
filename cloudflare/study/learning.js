@@ -6,6 +6,13 @@ export function focusHand(lesson,hands){
   return [lesson.focus,...candidates].find(k=>k&&Object.hasOwn(hands,k));
 }
 
+// Keep an explicit selection while browsing. For an untouched lesson prefer
+// the author's example at each step, then a hand that reaches every sample.
+export function lessonExample(lesson,group){
+  const common=Object.keys(group[0].hands).find(h=>group.every(n=>n.hands[h]?.reach>=.1));
+  return node=>focusHand(lesson,node.hands)||common||Object.keys(node.hands)[0];
+}
+
 // BTN 66 faces an 8bb squeeze. Relative to folding, the BTN risks another 23bb.
 export function jamEV(folds) {
   return (folds * 15.5 + 26 * (55.5 * 0.2955 - 23)) / (folds + 26);

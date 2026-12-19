@@ -3,7 +3,7 @@ import {events,historyText,stageText,boardText,inlineCards,optionCards} from './
 import {share} from './share.js';
 import {actionColors,actionColor} from './action-colors.js';
 import {evidenceStyle} from './evidence-style.js';
-import {boundary} from './insights.js';
+import {boundary,thinRange} from './insights.js';
 import {residual} from './residual.js';
 import nodes from "./data.js";
 import {renderComposition} from './composition.js';
@@ -284,18 +284,21 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     return;
   }
   let index=0,choice=-1,raw=false;
-  let key=initialHand||Object.keys(group[0].hands)[0],filter=shape(key);
+  let suggest=typeof initialHand==='function'?initialHand:null;
+  let key=suggest?suggest(group[0]):initialHand||Object.keys(group[0].hands)[0],filter=shape(key);
   el.innerHTML=shell();
   const root=el.querySelector('.ev-lab'),get=s=>root.querySelector(s);
   function show(i=0){
     index=i;
+    if(suggest)key=suggest(group[index]);
     choice=-1;
     if(filter!=='all')filter=shape(key);
     const node=group[index];
     get('.ev-top').innerHTML=heading(group,index);
     get('.ev-links').innerHTML=`${inTree?'':`<a href="#line/${nodeIds[index]}">沿著行動樹看 →</a>`}
       <a href="${node.url}" rel="noopener noreferrer" target="_blank">GTO Wizard ↗</a>`;
-    get('.ev-summary').innerHTML=rangeSummary(node);
+    const caution=thinRange(node);
+    get('.ev-summary').innerHTML=(caution?`<p class="tree-caution">${caution}</p>`:'')+rangeSummary(node);
     get('.ev-hand').innerHTML=`<label>指定手牌 ${handSelect(node,key)}</label>`;
     picker();
     refresh();
@@ -309,6 +312,7 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     get('.ev-detail').scrollIntoView({block:'center'});
   }
   function setHand(name){
+    suggest=null;
     key=name;
     if(filter!=='all'&&shape(name)!==filter)chooseShape(shape(name));
     get('[data-ev-hand]').value=key;
@@ -319,10 +323,12 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     }
     onHand?.(key);
     refresh();
+    // Nested charts consume their own clicks. Keyboard movement has no click.
+    root.dispatchEvent(new Event('study-hand',{bubbles:true}));
   }
   function refresh(){
     const node=group[index],present=node.grid||Object.hasOwn(node.hands,key);
-    get('.ev-share').innerHTML=present?share('spot/'+nodeIds[index]+'/'+key):'這個情境沒有這手牌的資料，請選其他手牌再分享。';
+    if(!inTree)get('.ev-share').innerHTML=present?share('spot/'+nodeIds[index]+'/'+key):'這個情境沒有這手牌的資料，請選其他手牌再分享。';
     const cell=choice<0?null:costCell(node,choice,key);
     get('.ev-detail').innerHTML=(cell?`<small class="ev-warning">${key} · ${cell.description}</small>`:'')+detail(node,key,raw);
     const mix=node.hands[key]?.freq||approximate(node,key);

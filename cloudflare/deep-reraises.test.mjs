@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {deepReraises} from './study/deep-reraises.js';
+import nodes from './study/data.js';
+import {opposition} from './study/opposition.js';
+
+const lesson=id=>deepReraises.find(l=>l.id===id);
+const chartValues=id=>lesson(id).sections.map(s=>s.chart.rows.map(([,v])=>v));
+
+test('the hand example starts in the right seat and the earlier choices remain available',()=>{
+  const routes=[
+    ['AQo','BTN',60,'F-F-F-F-R2.3-R7.5-F-F-RAI'],
+    ['QJo','BTN',80,'F-F-F-F-F-R2.3-F-R10.2'],
+    ['TT','UTG+1',100,'R2.3-R8-F-F-F-F-F-F-RAI'],
+    ['KTs','BB',100,'F-F-F-R2.3-F-F-F-R11.5-R24'],
+    ['AKo','HJ',100,'F-F-F-R2.3-F-F-F-R11.5-R24-R40'],
+  ];
+  assert.deepEqual(deepReraises.map(l=>{
+    const root=nodes[l.nodeIds[0]];
+    assert.ok(root.hands[l.focus].reach>0,l.id);
+    for(const id of l.nodeIds){
+      const n=nodes[id];
+      assert.equal(n.mode,'ChipEV',id);
+      assert.equal(n.street,'preflop',id);
+      assert.ok(n.stacks.every(d=>d===root.depth),id);
+      if(n.line[0].split('-').filter(c=>c.startsWith('R')).length<2)continue;
+      assert.ok(l.nodeIds.includes(n.parent),id+' missing previous action');
+      const prev=nodes[n.parent];
+      const action=n.line[0].split('-')[prev.line[0].split('-').length];
+      assert.ok(prev.actions.find(a=>a.code===action)?.freq>0,id+' off path');
+    }
+    for(const {chart} of l.sections){
+      assert.ok(chart.insight&&chart.rows.every(([name,value])=>name&&Number.isFinite(value)),l.id);
+      if(Array.isArray(chart.colors))assert.equal(chart.colors.length,chart.rows.length,l.id);
+    }
+    return [l.focus,root.actor,root.depth,root.line[0]];
+  }),routes);
+});
+
+test('the 60bb AQo comparison uses 7.5bb in both games and the correct 4bet sizes',()=>{
+  assert.deepEqual(chartValues('deep-button-aq'),[
+    [33,29,50.2,86.5],
+    [6.82,9.42,0,4.62],
+    [42.86,41.91,45.41,44.91,48.07],
+    [-1.055,.054,-.942,-.01],
+  ]);
+  assert.equal(lesson('deep-button-aq').sections[2].chart.colors,null,'pot share does not show call frequency');
+});
+
+test('QJo can jam even though KQo blocks more calls and earns more from jamming',()=>{
+  assert.deepEqual(chartValues('deep-button-qj'),[
+    [12,4.86,3.33,1.62],
+    [31.97,31.25,30.87,31.99],
+    [.748,-3.777,.262,-4.966],
+    [0,-.175,-.446,-.228],
+  ]);
+});
+
+test('the 100bb early pair exception separates simulated matchups from the call EV',()=>{
+  assert.deepEqual(chartValues('deep-early-tens'),[
+    [6,0,2.55,5.1,2.02],
+    [-1.974,.262,.009,-.001],
+    [55.24,56.88,52.69,54.19],
+    [-1.38,-.009,4.117,4.614],
+  ]);
+});
+
+test('a 100bb five-bet to 40bb has a different price and reach from a shove',()=>{
+  assert.deepEqual(chartValues('deep-blind-forty'),[
+    [5.52,12,1.35,5.19],
+    [3.06,4.08,.42,2.82],
+    [3.8,1.36,.61,8.58],
+    [-.876,-7.134,.582,-3.725],
+  ]);
+  const responses=lesson('deep-blind-forty').nodeIds.map(id=>nodes[id])
+    .filter(n=>n.line[0].endsWith('R24-R40'));
+  assert.deepEqual(responses.map(n=>{
+    const g=opposition(n,'KTs');
+    return [n.actor,...[g.find(a=>a.code==='F').share,g.find(a=>a.code==='C').eq].map(x=>Math.round(x*1000)/10)];
+  }),[['UTG',29.5,27.6],['HJ',27.9,34.7]]);
+});
+
+test('at 100bb the response to a five-bet distinguishes a call from a six-bet',()=>{
+  assert.deepEqual(chartValues('deep-opener-returns'),[
+    [2.61,5.29,2.73,8.16],
+    [-.001,-.482,6.115,6.114],
+    [-.004,.615,.726,-.001],
+    [37.72,37.71,44.9,25.32,30.32],
+  ]);
+  assert.equal(lesson('deep-opener-returns').sections[3].chart.colors,null,'pot share does not show call frequency');
+  const lines=lesson('deep-opener-returns').nodeIds.map(id=>nodes[id])
+    .filter(n=>n.line[0].split('-').filter(c=>c.startsWith('R')).length===4);
+  assert.deepEqual(lines.map(n=>[n.actor,n.pot,n.actions.find(a=>a.code==='C').jam]),[
+    ['HJ',65.5,false],['UTG',65.5,false],['HJ',125.5,true],['UTG',125.5,true],
+  ]);
+});

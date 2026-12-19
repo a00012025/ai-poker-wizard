@@ -138,5 +138,5 @@ function syncAddress(event){
   history.replaceState(null,'',link.dataset.link);
   rendered=location.href;
 }
-for(const type of ['change','input','click'])root.addEventListener(type,syncAddress);
+for(const type of ['change','input','click','study-hand'])root.addEventListener(type,syncAddress);
 navigate();

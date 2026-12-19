@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {threebetContinuations} from './study/threebet-continuations.js';
+import nodes from './study/data.js';
+import {gap} from './study/frequency.js';
+
+const section=(id,i)=>threebetContinuations.find(l=>l.id===id).sections[i].chart;
+const series=(id,i)=>section(id,i).rows.map(([,v])=>v);
+
+test('each comparison opens on a reachable featured hand, after the intended raises only',()=>{
+  const routes=[
+    ['K8o','BTN',12,'F-F-F-F-F-R2-F-RAI'],
+    ['33','BTN',35,'F-F-F-F-F-R2.2-F-R8.8'],
+    ['JTs','BTN',50,'F-F-F-F-F-R2.3-F-RAI'],
+    ['T9s','HJ',40,'F-F-F-R2.3-F-F-R7.8-F'],
+    ['JJ','HJ',40,'F-F-F-R2.3-F-F-F-R14'],
+    ['KJs','LJ',100,'F-F-R2.3-R8-F-F-F-F'],
+    ['KQo','HJ',100,'F-F-R2.3-R8-F-F-F-F-R21'],
+  ];
+  assert.deepEqual(threebetContinuations.map(l=>{
+    const n=nodes[l.nodeIds[0]];
+    assert.ok(n.hands[l.focus]?.reach>0,l.id);
+    for(const id of l.nodeIds){
+      const x=nodes[id];
+      assert.equal(x.mode,'ChipEV',id);
+      assert.equal(x.street,'preflop',id);
+      assert.ok(x.stacks.every(v=>v===x.depth),id);
+      assert.ok(!x.line[0].split('-').includes('C'),id);
+    }
+    for(const {chart} of l.sections){
+      assert.ok(chart.insight&&chart.rows.every(([label,v])=>label&&Number.isFinite(v)),l.id);
+      if(Array.isArray(chart.colors))assert.equal(chart.colors.length,chart.rows.length,l.id);
+    }
+    return [l.focus,n.actor,n.depth,n.line[0]];
+  }),routes);
+});
+
+test('a growing minraise range lowers the conditional call rate while K8o loses the price to call',()=>{
+  const id='three-button-price';
+  assert.deepEqual(series(id,0),[1.4,10.4,14.2,25.2]);
+  assert.deepEqual(series(id,1),[59.1,46.9,43.6,39.8]);
+  assert.deepEqual(series(id,2),[37.21,37.21,39.22,37.05]);
+  assert.deepEqual(series(id,3),[0,-.551,-1.558,-2.019]);
+});
+
+test('at 35bb the button can shove 33 after a raise but cannot call off with 33',()=>{
+  const id='three-pair-split';
+  assert.deepEqual(series(id,0),[7,11.6,14.5,2.1]);
+  assert.deepEqual(series(id,1),[-.111,.12,0,-.104]);
+  assert.deepEqual(series(id,2),[-.258,.013,.124,-1.111,-.852]);
+  assert.deepEqual(series(id,3),[-2.579,-1.613,7.132]);
+  const examples=threebetContinuations.find(l=>l.id===id).nodeIds.map(k=>nodes[k]);
+  for(const depth of [30,35,50]){
+    const responses=examples.filter(n=>n.actor==='BTN'&&n.depth===depth);
+    assert.deepEqual(responses.map(n=>n.actions.some(a=>a.code==='C'&&a.jam)).sort(),[false,true]);
+  }
+});
+
+test('terminal call EV uses the fold baseline and differs from independent matchup estimates',()=>{
+  const id='three-jack-ten';
+  assert.deepEqual(series(id,0),[.174,1.918,.93,-.024]);
+  assert.deepEqual(series(id,1),[12,1.92,6.9,5.46]);
+  assert.deepEqual(series(id,2),[32.64,43.82,40.24,29.52]);
+  assert.deepEqual(series(id,3),[42.83,46.21,47.36]);
+});
+
+test('the smaller 40bb 3-bet helps T9s while ATo loses value, with a legal unused 4-bet',()=>{
+  const id='three-hijack-price';
+  assert.deepEqual(series(id,0),[32.8,31.25,33.82]);
+  assert.deepEqual(series(id,1),[.002,.212,.043,0]);
+  assert.deepEqual(series(id,2),[4.51,7.74,0,3.6]);
+  assert.deepEqual(series(id,3),[.408,-.095,.412]);
+});
+
+test('two sizes at the same BB decision move HJ calls into both folds and all-ins',()=>{
+  const id='three-hijack-sizes';
+  assert.deepEqual(series(id,0),[45.08,15.66,10.27,17.52]);
+  assert.deepEqual(series(id,1),[.72,11.28,3.06,8.94]);
+  assert.deepEqual(series(id,2),[.515,-.089,.183,-.497]);
+  assert.deepEqual(series(id,3),[-.001,.763,-.254,-.551]);
+  const lines=threebetContinuations.find(l=>l.id===id).nodeIds.map(k=>nodes[k]);
+  assert.equal(lines.filter(n=>n.parent==='c40-BB-HJ').length,2);
+  const bb=lines.find(n=>n.parent==='br-c40-BB-HJ-R14');
+  const call=bb.actions.findIndex(a=>a.code==='C'&&a.jam);
+  for(const h of ['99','TT','AKo','AQo'])assert.equal(bb.hands[h].freq[call],1,h);
+});
+
+test('the LJ comparison keeps all three 100bb prices equal while reversing KJs and JTs trends',()=>{
+  const id='three-lojack';
+  assert.deepEqual(series(id,0),[72.5,46.5,26.5]);
+  assert.deepEqual(series(id,1),[7.68,3.36,6.36,2.64]);
+  assert.deepEqual(series(id,2),[.963,1.397,.378,.32]);
+  assert.deepEqual(series(id,3),[-.367,-.172,0,-.001]);
+});
+
+test('the 21bb 4-bet returns to the correct position, with only the earlier 3-bet weights',()=>{
+  const lesson=threebetContinuations.find(l=>l.id==='three-facing-twenty-one');
+  assert.ok(lesson);
+  assert.deepEqual(lesson.nodeIds.slice(0,3).map(id=>{
+    const n=nodes[id];
+    assert.equal(n.line[0],nodes[n.parent].line[0]+'-R21');
+    return [n.actor,n.pot,n.depth];
+  }),[['HJ',31.5,100],['CO',31.5,100],['BTN',31.5,100]]);
+  assert.deepEqual(series(lesson.id,0),[7.68,.98,3.36,.76]);
+  assert.deepEqual(series(lesson.id,1),[42.44,34.75,34.78,33.05,42.22]);
+  assert.deepEqual(series(lesson.id,2),[29.21,34.19,37.54,37.8,37.82]);
+  assert.deepEqual(series(lesson.id,3),[-.701,1.784,-.388,1.261]);
+  const facing=lesson.nodeIds.filter(id=>nodes[id].actor==='BTN'&&nodes[id].line[0].endsWith('-R21'));
+  assert.deepEqual(facing.map(id=>gap(id,'KQo','C','F')),[-.256,-.001,.025]);
+});

@@ -1,4 +1,12 @@
 export const compareStyle=`
+.size-study{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.size-study p{font-size:16px;color:var(--copy);line-height:1.8;max-width:54em}
+.size-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:12px 0}
+.size-option{display:grid;text-align:left;gap:10px;border-radius:14px;padding:16px;background:var(--paper);color:var(--fg);border:1px solid var(--line)}
+.size-option .mix{height:13px;display:flex;overflow:hidden;border-radius:5px}
+.size-option[aria-pressed=true]{border-color:var(--mint)}
+.size-option:is(:hover,:focus-visible) b,.size-study a{color:var(--mint)}
+.size-study a{font-size:15px}
 .atlas:has(.duo) h1+.filters{margin-top:16px}
 .duo{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start;margin:22px 0}
 .duo>*,.duo aside>*{min-width:0;max-width:100%}

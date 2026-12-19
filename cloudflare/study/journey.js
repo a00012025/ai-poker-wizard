@@ -1,4 +1,4 @@
-import {boundary} from './insights.js';
+import {boundary,thinRange} from './insights.js';
 import {rankDraws} from './postcombo.js';
 import {events,boardText,historyText,stageText,inlineCards} from './notation.js';
 import {table} from './table.js';
@@ -16,11 +16,14 @@ export const trees={...Object.fromEntries(depths.map(d=>['c'+d,'ChipEV '+d+'bb']
   i25:'ICM 剩 25%',i25a:'ICM 剩 25% · 非等碼',p25:'PKO 剩 25% · 非等碼',i15:'ICM 泡沫',ift:'ICM 決賽桌'};
 const sequence=n=>n.line.filter(Boolean).flatMap(line=>line.split('-'));
 export const starts=entries.filter(([,n])=>!n.board&&sequence(n).every(a=>a==='F')).map(([id])=>id);
+const treeOf=id=>id.replace(/^br-/,'').split('-')[0];
+const roots=new Map(starts.map(id=>[treeOf(id)+'/'+nodes[id].actor,id]));
+export const openingId=(tree,seat)=>roots.get(tree+'/'+seat);
 for(const id of starts){
-  const key=id.split('-')[0];
+  const key=treeOf(id);
   if(trees[key])continue;
   const table=tables.find(t=>t.id==='t'+key.slice(1));
-  if(!table)trees[key]=nodes[id].mode+' · '+nodes[id].stacks.join('/');
+  if(!table)trees[key]=stageText(nodes[id])+' · '+nodes[id].stacks.join('/');
   if(table)trees[key]=(key.startsWith('s')?'ChipEV 非等碼':table.stage==='FT'?'決賽桌':'ICM 剩 '+table.remaining+' 人')+' · '+table.stacks.join('/');
 }
 export const choices=node=>node.actions.map(a=>actionLabel(a,node));
@@ -157,6 +160,8 @@ export function treeText(parts){
     '每一站都從當下行動者的範圍另選示例牌。路徑記錄的是行動，無法從示例牌還原對手底牌。',
     '## 如何走到這裡',trail(id)||'翻前第一家，尚無行動。',
     '## '+n.actor+' 拿 '+hand+' 怎麼打？',comparison(n,hand,rows,pick)];
+  const note=thinRange(n);
+  if(note)text.push(note);
   const {peer,tip}=lesson(n,hand);
   if(tip)text.push(tip+(peer?' [比較 '+peer+']('+base+pathFor(id,peer)+'.md)':''));
   if(selected)text.push('已選 '+actionLabel(selected.action,n)+'，EV '+ev(selected.ev)+'，與最高 EV 相差 '+ev(selected.loss)+'。');
@@ -209,12 +214,14 @@ function branchList(id,pick){
 function strategy(n,key,pick){
   const rows=strategyRows(n,key);
   const {peer,tip}=lesson(n,key);
+  const note=thinRange(n);
   const selected=rows[pick];
   const mix=x=>`<span><i aria-hidden="true" style="--amount:${x*100}%"></i>${rate(x)}</span>`;
   return `<div class="tree-heading">
       <h2>${n.actor} 的策略</h2>
       <label>比較手牌 <select data-tree-hand>${Object.keys(n.hands).map(k=>`<option ${k===key?'selected':''}>${k}</option>`).join('')}</select></label>
     </div>
+    ${note?`<div class="tree-caution">${note}</div>`:''}
     <div class="tree-actions" role="group" aria-label="比較行動">
       <div class="tree-row"><span>行動</span><span>全範圍</span><span>${key}</span></div>
       ${rows.map(({action,range,freq},i)=>`<button class="tree-row" data-action="${i}"
@@ -314,13 +321,13 @@ export function journey(el,start,parts){
     render();
   }
   const options=()=>{
-    for(const option of seat.options)option.disabled=!nodes[tree.value+'-'+option.value];
-    if(!nodes[tree.value+'-'+seat.value])seat.value='BTN';
+    for(const option of seat.options)option.disabled=!openingId(tree.value,option.value);
+    if(!openingId(tree.value,seat.value))seat.value=[...seat.options].find(o=>!o.disabled)?.value||'';
   };
   const reset=()=>{
     remembered.clear();
     options();
-    show(tree.value+'-'+seat.value);
+    show(openingId(tree.value,seat.value));
   };
   el.querySelector('.filters button').onclick=tree.onchange=seat.onchange=reset;
   tree.value='c30';
@@ -328,7 +335,7 @@ export function journey(el,start,parts){
     let first=start;
     while(!starts.includes(first))first=nodes[first].parent;
     if(state)remembered.set(start,state);
-    tree.value=first.split('-')[0];
+    tree.value=treeOf(first);
     seat.value=nodes[first].actor;
     options();
     show(start);

@@ -20,7 +20,11 @@ export function lineKey(n){
   if(live.length===1&&live[0]==='C'&&n.actor==='BB')return 'BB-limp';
   if(live.some(c=>!c.startsWith('R')))return;
   const parent=nodes[n.parent];
-  const suffix=parent?.actions.find(a=>a.code===live.at(-1))?.jam?'-jam':'';
+  const code=live.at(-1);
+  const primary=parent?.actions.filter(a=>a.code.startsWith('R')&&!a.jam)
+    .sort((a,b)=>b.freq-a.freq)[0];
+  const suffix=parent?.actions.find(a=>a.code===code)?.jam?'-jam':
+    primary&&primary.code!==code?'-size'+code.slice(1):'';
   if(live.length===1&&n.actor==='BB')return 'BB-'+first+suffix;
   if(first!=='BTN'||actions[6]!=='F')return;
   if(live.length===2&&n.actor==='BTN')return 'BTN-BB3'+suffix;
@@ -55,6 +59,8 @@ export function lineName(key){
   const [seat,other]=key.split('-');
   if(!other)return seat+' 開池決策';
   if(other==='limp')return 'BB 對 SB 補盲';
+  const size=key.split('-size')[1];
+  if(size)return lineName(key.split('-size')[0])+'到 '+size+'bb';
   const jam=key.endsWith('-jam');
   if(other==='BB3'||other==='BTN4'){
     return seat+' 對 '+(other==='BB3'?'BB 3bet':'BTN 4bet')+(jam?' 全下':'');

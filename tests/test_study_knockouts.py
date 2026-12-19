@@ -4,10 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from requests import HTTPError, Response
 
-from scripts import study_knockouts
-from src.post_session.live_gtow import LiveGTOW, ProviderAccessDenied
 from src.study.knockouts import configurations, knockout_spots
 
 FOLDER = Path(__file__).parents[1] / "cloudflare/study"
@@ -285,35 +282,6 @@ def test_cached_nonblind_limp_or_duplicate_branch_cannot_enter_the_export():
     base["k9370-UTG"] = base["p25-UTG"]
     with pytest.raises(ValueError, match="Duplicate"):
         list(knockout_spots([TABLE], base, no_fetch))
-
-
-@pytest.mark.integration
-def test_cli_waits_at_least_five_seconds_on_short_limits_and_stops_on_denial(
-    monkeypatch,
-):
-    calls, waits = [], []
-    response = Response()
-    response.status_code = 429
-    response.headers["Retry-After"] = "1"
-
-    def fetch(owner, endpoint, params):
-        calls.append((owner, endpoint, params["preflop_actions"]))
-        if len(calls) == 1:
-            raise HTTPError(response=response)
-        if len(calls) == 2:
-            return raw_root()
-        raise ProviderAccessDenied("private response")
-
-    monkeypatch.setenv("GTOW_USER_ID", "42")
-    monkeypatch.setattr(study_knockouts, "sleep", waits.append)
-    monkeypatch.setattr(study_knockouts, "LiveGTOW", lambda: LiveGTOW(fetch))
-    request = study_knockouts._client()
-    assert request({"preflop_actions": ""}) == raw_root()
-    with pytest.raises(RuntimeError, match="403") as error:
-        request({"preflop_actions": "F"})
-    assert "private response" not in str(error.value)
-    assert waits == [5, 5]
-    assert calls == [(42, "spot-solution", s) for s in ("", "", "F")]
 
 
 @pytest.mark.integration

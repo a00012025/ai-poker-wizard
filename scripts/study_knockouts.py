@@ -2,44 +2,10 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
-from time import sleep
 
-from requests import HTTPError
-
-from src.gtow.owner_token import bootstrap_owner_db_token
-from src.post_session.live_gtow import LiveGTOW, ProviderAccessDenied
+from src.study.access import preflop_client
 from src.study.knockouts import configurations, knockout_spots
-from src.study.report_pacing import paced
-
-
-def _client():
-    if not bootstrap_owner_db_token() or not os.getenv("GTOW_USER_ID"):
-        raise RuntimeError("Verified local GTOW owner unavailable")
-    owner = int(os.environ["GTOW_USER_ID"])
-    fetch = paced(
-        LiveGTOW().fetch,
-        interval=5,
-        wait=lambda delay: sleep(max(5, delay)),
-        notify=lambda delay: print("429 waiting", max(5, delay), flush=True),
-    )
-
-    def request(params):
-        query = dict(
-            params, board="", flop_actions="", turn_actions="", river_actions=""
-        )
-        try:
-            return fetch(owner, "spot-solution", query)
-        except ProviderAccessDenied:
-            raise RuntimeError("GTOW 403") from None
-        except HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else "unknown"
-            raise RuntimeError(f"GTOW HTTP {status}") from None
-        except Exception as exc:
-            raise RuntimeError(f"GTOW request failed: {type(exc).__name__}") from None
-
-    return request
 
 
 def main():
@@ -86,7 +52,7 @@ def main():
         if args.check:
             raise ValueError(f"Missing PKO decision: {params}")
         if client is None:
-            client = _client()
+            client = preflop_client()
         return client(params)
 
     for key, node in knockout_spots(tables, base, fetch):

@@ -42,6 +42,7 @@ test('equity, risk, EV spreads and combined defense rates remain neutral even wi
     ['core-open',1],['core-squeeze',0],['core-chip-threebet',0],['core-turn-bc',1],
     ['core-bb',0],['edge-tenth',0],['icm-price',0],['ft-cover',0],['ft-four',1],
     ['suit-nuts',0],['turn-redraw',0],['bvb-trips',1],['deny-limp',0],
+    ['three-button-price',2],['deep-button-aq',2],['deep-opener-returns',3],
   ])assert.deepEqual([...new Set(Object.values(bars(id,index)))],[null],id);
 });
 

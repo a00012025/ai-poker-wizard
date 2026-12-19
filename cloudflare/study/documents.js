@@ -1,3 +1,4 @@
+import {thinRange} from './insights.js';
 import {actorChart,lessonEquity} from './equity-lines.js';
 import {bountyPath,bountyText} from './knockout-lab.js';
 import {solutionsText} from './solutions.js';
@@ -20,7 +21,7 @@ import {visualText} from './visual-text.js';
 import {actionLabel,approximate,matrixCells,strategyRows,frequencyText as pct} from './evidence.js';
 import {opposition,paths,reconstructionWarning} from './opposition.js';
 import {boardText} from './board.js';
-import {focusHand} from './learning.js';
+import {lessonExample} from './learning.js';
 import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 
@@ -34,10 +35,12 @@ function spot(id,key){
   const rows=strategyRows(n,hand);
   const mix=approximate(n,hand);
   const equity=Object.entries(n.equity);
+  const note=thinRange(n);
   const parts=['# '+source(n)+' · '+hand,
     '依座位排列　'+n.positions.map((s,i)=>s+' '+n.stacks[i]+'bb').join(' / '),
     '底池 '+n.pot+'bb，座位標示的是起始碼量。',
     ...(equity.length?['雙方範圍權益（含平分底池）　'+equity.map(([seat,x])=>seat+' '+pct(x)).join(' / ')]:[]),
+    ...(note?[note]:[]),
     '## '+n.actor+' 的行動分配',
     n.actions.map((a,i)=>{
       const r=rows?.[i];
@@ -97,9 +100,10 @@ function article(l){
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
   if(l.nodeIds){
     parts.push('## 解庫證據','每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
+    const suggest=lessonExample(l,l.nodeIds.map(id=>nodes[id]));
     for(const id of l.nodeIds){
       const n=nodes[id];
-      const key=focusHand(l,n.hands);
+      const key=suggest(n);
       parts.push('- ['+source(n)+']('+base+'/spot/'+id+(key?'/'+key:'')+'.md)　'+n.actions.map((a,i)=>
         actionLabel(a,n)+' '+pct(a.freq)+(key?'（'+key+' '+pct(n.hands[key].freq[i])+'，EV '+n.hands[key].ev[i]+' '+n.unit+'）':'')).join('、'));
     }

@@ -171,3 +171,44 @@ test('an equity comparison preserves its seat, suit, action and public Markdown 
     ['c30-BB3-7d6c5c','c30-BB3-7d6c5c-B']);
   assert.deepEqual(await page.evaluate(unreadable,{labels:['.eq-step-meter strong','.eq-walk-track button','.eq-effect']}),[]);
 });
+
+test('a hand change from a nested picker keeps the address and clipboard on the active tool',async t=>{
+  const page=await browser.newPage({viewport:{width:390,height:850},permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/';
+  const line='limp-Ad6s2h-X/';
+  const verify=async path=>{
+    assert.equal(page.url(),base+path);
+    await page.locator('[data-copy-article]').click();
+    const copied=await page.evaluate(()=>navigator.clipboard.readText());
+    const response=await site.fetch(new Request(base+path+'.md'));
+    assert.equal(response.status,200);
+    assert.ok(copied===await response.text());
+  };
+  await page.goto(base+'spot/'+line+'A2o');
+  await page.locator('details:has(>.ev-post)>summary').click();
+  const compare=page.locator('[data-compare]').first();
+  const peer=await compare.getAttribute('data-compare');
+  assert.notEqual(peer,'A2o');
+  await compare.click();
+  assert.equal(await page.locator('[data-ev-hand]').inputValue(),peer);
+  await verify('spot/'+line+peer);
+  await page.goto(base+'tree/'+line+'A2o/0');
+  await page.locator('.tree-more>summary').click();
+  await page.locator('[data-ev-hand]').selectOption('KQo');
+  await page.locator('.tree-row[data-action="1"]').click();
+  await verify('tree/'+line+'KQo/1');
+  await page.goto(base+'pair/40/HJ/BB/3/opener/flat/99');
+  await page.locator('[data-size-path="br-c40-BB-HJ-R14"]').click();
+  await verify('pair/40/HJ/BB/3/opener/flat/99/br-c40-BB-HJ-R14');
+  const cell=page.locator('.ev-matrix [data-hand="99"]');
+  await cell.press('ArrowLeft');
+  const next=await page.locator('.ev-matrix [aria-pressed=true]').getAttribute('data-hand');
+  assert.notEqual(next,'99');
+  assert.ok((await page.locator('.size-study strong').innerText()).includes(next));
+  await verify('pair/40/HJ/BB/3/opener/flat/'+next+'/br-c40-BB-HJ-R14');
+});

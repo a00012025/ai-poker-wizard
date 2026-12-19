@@ -22,13 +22,13 @@ export const pad = n => String(n).padStart(2,'0');
 
 // Specific follow-ups, intentionally outside the required reading order.
 export const followUps = {
-  rfi:['first-in','queen-nine'],short_rfi:['short-button','deuces'],
+  rfi:['first-in','queen-nine'],short_rfi:['short-button','deuces','three-button-price'],
   open:['sb-ace-five','utg-flat'],bb:['defend','defend-switch'],
-  threebet:['facing-four','hijack-three'],squeeze:['squeeze-blinds','squeeze-origin'],
-  bvb_preflop:['limp-back','raise-call'],
+  threebet:['facing-four','hijack-three','three-hijack-sizes'],squeeze:['squeeze-blinds','squeeze-origin'],
+  bvb_preflop:['limp-back','raise-call','blind-jacks'],
   chip_rfi:['deep-width','ft-tables'],chip_short_rfi:['micro-swap','six-crossing'],
   chip_open:['sb-six','deny-wheel'],chip_bb:['defend-deuces','tiny-open'],
-  chip_threebet:['different-shoves','four-small'],chip_squeeze:['squeeze-seats','squeeze-depth'],
+  chip_threebet:['different-shoves','four-small','deep-button-aq'],chip_squeeze:['squeeze-seats','squeeze-depth'],
   chip_bvb_preflop:['limp-short','blind-deep'],
   icm_rfi:['bubble-clock','bubble-steal'],icm_short_rfi:['ft-size','ft-between'],
   icm_open:['late-flat','ft-resteal'],icm_bb:['bubble-defend','icm-price'],
