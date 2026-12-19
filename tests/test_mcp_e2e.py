@@ -40,6 +40,10 @@ def server():
 
 
 def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queries(server):
+    import json
+    from scripts.mcp_catalog import catalog
+
+    published = json.loads(json.dumps(catalog(), allow_nan=False))
     rpc, fetch = server
     init = rpc("initialize", protocolVersion="2025-11-25", capabilities={},
                clientInfo={"name": "test", "version": "1.0"})
@@ -57,6 +61,16 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert all("GTOW" not in str(t) and "GTO Wizard" not in str(t) for t in tools)
     assert all("thought_process" not in t["inputSchema"]["properties"] for t in tools)
     guide = rpc("tools/call", name="get_coaching_guide", arguments={})["structuredContent"]
+    assert published["protocolVersions"][0] == init["protocolVersion"]
+    assert published["serverInfo"] == init["serverInfo"]
+    assert published["instructions"] == init["instructions"]
+    assert published["tools"] == tools
+    assert published["guide"] == guide
+    resources = rpc("resources/list")["resources"]
+    assert published["resources"] == resources
+    assert published["contents"] == {
+        r["uri"]: rpc("resources/read", uri=r["uri"])["contents"][0]["text"] for r in resources
+    }
     flows = guide["workflows"]
     assert flows["board_comparison"][0]["tool"] == "query_aggregate_report"
     assert flows["completed_hand"][0]["tool"] == "analyze_text_hand"

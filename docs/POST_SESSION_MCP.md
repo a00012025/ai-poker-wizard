@@ -1,6 +1,12 @@
 # 賽後複盤 MCP
 
 Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，僅供賽後研究，禁止對局中使用。每次 solver 查詢都用已驗證 Telegram ID 對應的 `users.gto_*`。不得借用 owner 憑證、跨使用者快取結果或把 token 傳給客戶端。
+## 正式流量與回退
+
+`apw-mcp` 透過 Cloudflare Workers Route `mcp.ai-poker-wizard.app/*` 驗證 Auth0 簽章、使用者與 scope。正式 audience 固定為 `https://mcp.ai-poker-wizard.app/mcp`。部署時從 FastMCP 註冊表產生工具與資源目錄。教練指南在入口直接回傳，`evaluate_hand`、`validate_hand`、`resolve_icm_spot` 經私有服務綁定交給 `apw-hands`，共用 `src/post_session/hand_tools.py`。
+
+其他已註冊的工具仍經同一主機的代理 DNS 與 Tunnel 送至 FastMCP，再驗證一次授權。保留 Tunnel 與本機服務，勿把這個 hostname 改成 Worker Custom Domain。首次建立路由後若驗收失敗，部署腳本會移除該次新增的路由。既有路由需回退時，先確認本機服務與 Tunnel 健康，再停用上述路由並重新驗收。
+
 
 ## Study 工具選擇
 
