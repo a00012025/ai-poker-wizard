@@ -105,3 +105,27 @@ test('only Bot ingest continues renewal across batches and defers on renewal fai
   assert.equal(deliveries.length,3);
   assert.deepEqual(deferred.map(r=>[r.user_id,r.request_id]),[[72,request_id],[72,null]]);
 });
+
+test('live retries keep only the same owner and update, including after access expires',async t=>{
+  const queued=[], deliveries=[];
+  const job={kind:'live',uid:72,update_id:9};
+  const env={
+    SUPABASE_URL:'https://test.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+    GTOW_SYNC_PEPPER:'x'.repeat(32),
+    EVENTS:{send:async event=>queued.push(event)},
+    HANDS:{fetch:async (_,init)=>{
+      deliveries.push(JSON.parse(init.body));
+      return Response.json({next:{...job,uid:71,access:'discard'}});
+    }},
+  };
+  t.mock.method(globalThis,'fetch',async ()=>Response.json([]));
+  await deliver(env,{kind:'telegram',update:{update_id:9,message:{from:{id:72},text:'/live'}}});
+  assert.deepEqual(queued,[job]);
+  await deliver(env,{...queued.shift(),extra:'discard'});
+  assert.deepEqual(deliveries[1],{path:'jobs/live',uid:72,body:{update_id:9},access:null});
+  assert.deepEqual(queued,[job]);
+  await assert.rejects(deliver(env,{...job,update_id:10}),/Unexpected live continuation/);
+  assert.deepEqual(queued,[job]);
+  env.EVENTS.send=async ()=>{throw Error('queue unavailable')};
+  await assert.rejects(deliver(env,job),/queue unavailable/);
+});

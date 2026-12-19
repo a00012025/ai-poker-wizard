@@ -111,13 +111,19 @@ async def run(pool, env, services, update, *, provider=None):
     wizard.application = app
     with archive.bind(pool):
         await dispatch_update(pool, app, wizard, parsed)
+    if getattr(wizard, "live_job", None) or (
+        app.ingest is None and parsed.message and await pool.fetchval(
+            "SELECT live_job IS NOT NULL FROM telegram_updates WHERE update_id=$1 AND chat_id=$2",
+            parsed.update_id, parsed.effective_chat.id)
+    ):
+        return {"kind": "live", "update_id": parsed.update_id}
     if app.ingest is None:
         # Queue publish can fail after commit. Wake an already admitted request
         # without repeating either its INSERT or the Telegram confirmation.
         requested = (parsed.callback_query.data == "fullingest:confirm" if parsed.callback_query
                      else re.match(r"^/ingest(?:@\w+)?(?:\s|$)", parsed.message.text or "", re.I))
-        return bool(requested and await pool.fetchval(
+        app.ingest = requested and await pool.fetchval(
             "SELECT EXISTS (SELECT FROM gtow_ingest_requests WHERE user_id=$1 AND status='pending')",
             parsed.effective_user.id,
-        ))
-    return bool(app.ingest)
+        )
+    return {"kind": "ingest"} if app.ingest else None

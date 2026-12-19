@@ -8,6 +8,11 @@ import {trainingHandlers,handleTrainingCron} from './training_sync.ts';
 import {handHandlers} from './hands.ts';
 import {executeTicket} from './execute.ts';
 
+function liveUpdate(id) {
+  if(!Number.isSafeInteger(id) || id<=0) throw Error('Invalid live update');
+  return {update_id:id};
+}
+
 async function dispatch(env,uid,path,body,access) {
   const response=await env.HANDS.fetch('https://hands.internal/run',{
     method:'POST',redirect:'manual',
@@ -18,6 +23,11 @@ async function dispatch(env,uid,path,body,access) {
   const result=await response.json();
   if(path==='jobs/ingest' && result.deferred===true) return postpone(body,env);
   if(result.next===null) return;
+  if(result.next?.kind==='live') {
+    if((path!=='telegram/update' && path!=='jobs/live') || result.next.update_id!==body.update_id)
+      throw Error('Unexpected live continuation');
+    return env.EVENTS.send({kind:'live',uid,...liveUpdate(body.update_id)});
+  }
   if(result.next?.kind!=='ingest') throw Error('Incomplete delivery');
   const next={kind:'ingest',uid};
   if(result.next.request_id) next.request_id=result.next.request_id;
@@ -53,11 +63,12 @@ export async function deliver(env,event) {
     if(await handleCron(event,env) || await handleTrainingCron(event,env)) return;
     if(event.job==='daily_training_sync') return postpone(event,env);
     if(event.job!=='weekly_scorecard') throw Error('Unknown schedule');
-  } else if(event.kind!=='ingest') throw Error('Unknown event');
+  } else if(event.kind!=='ingest' && event.kind!=='live') throw Error('Unknown event');
 
   const uid=event.uid;
   if(!Number.isSafeInteger(uid) || uid<=0) throw Error('Missing account');
   const access=await accessFor(env,uid);
+  if(event.kind==='live') return dispatch(env,uid,'jobs/live',liveUpdate(event.update_id),access);
   const botImport=event.kind==='ingest' && event.source==='telegram';
   if(!access && !botImport) return postpone(event,env);
   return dispatch(env,uid,event.kind==='ingest'?'jobs/ingest':'jobs/weekly',event,access);

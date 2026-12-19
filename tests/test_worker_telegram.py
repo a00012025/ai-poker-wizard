@@ -30,6 +30,8 @@ class Pool:
                 return False
             self.lease[number] = lease
             return True
+        if "live_job IS NOT NULL" in sql:
+            return False
         if "SELECT lease IS NULL" in sql:
             return args[0] in self.done
         if "SELECT state" in sql:
@@ -290,7 +292,7 @@ def test_ingest_redelivery_wakes_existing_job_without_second_admission():
     from src.gtow.api import request_scope
     with request_scope(21, lambda *_: pytest.fail("unexpected solver call")):
         for _ in range(2):
-            assert asyncio.run(run(pool, env, service, event("/ingest", 21)))
+            assert asyncio.run(run(pool, env, service, event("/ingest", 21))) == {"kind": "ingest"}
     assert pool.admissions == 1
     assert len(service.calls) == 1
 
@@ -327,3 +329,22 @@ def test_unavailable_bot_access_does_not_admit_or_wake_ingest(full):
     assert not asyncio.run(run(pool, env, service, update, provider=provider))
     assert "/pair" in service.calls[-1][1]["text"]
     renew.assert_awaited_once()
+
+
+def test_live_provider_outage_edits_status_and_stops_retrying(monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+    from src.gtow.api import request_scope
+    from src.gtow.worker import Provider
+    from src.live import flow
+    from src.live.worker import advance
+    from src.provider_errors import LLM_API_ERROR_MESSAGE, LLMAPIUnavailableError
+
+    pool = SimpleNamespace(uid=42, execute=AsyncMock(), fetchval=AsyncMock(
+        return_value='{"message_id":71,"hands":[],"blocks":["Eff 20bb"],"date":"2026-12-19"}'))
+    service = Service()
+    monkeypatch.setattr(flow, "parse_block", Mock(side_effect=LLMAPIUnavailableError("private")))
+    provider = Provider(None, {"expiry": 10**15})
+    with request_scope(42, provider.solve):
+        assert asyncio.run(advance(pool, service, 9)) is None
+    assert service.calls[-1] == ("editMessageText", {
+        "text": LLM_API_ERROR_MESSAGE, "chat_id": 42, "message_id": 71})

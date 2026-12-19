@@ -82,33 +82,37 @@ async def online_sessions_command(bot, update, context):
 
 
 async def _process_live_batch(bot, update, text: str):
-    """Run scripts/live_flow.py on the batch, reply with the deviation
+    """Grade a batch and reply with the deviation
     report + [Hand N 詳細] callbacks + 🎯 drill URL buttons."""
     from src.live.shorthand import split_batch
 
     label = bot._user_label(update)
-    n = len(split_batch(text))
+    blocks = split_batch(text)
+    n = len(blocks)
     if n == 0:
         await update.message.reply_text(
             "沒有偵測到手牌 — 每手要以「Eff <有效籌碼>」開頭。"
         )
         return
     eta_low, eta_high = _estimate_live_batch_minutes(n)
-    msg = await update.message.reply_text(
-        f"🃏 收到 {n} 手，解析評分中…（約 {eta_low}-{eta_high} 分鐘，依 solver 速度浮動）"
-    )
+    notice = f"🃏 收到 {n} 手，解析評分中…（約 {eta_low}-{eta_high} 分鐘，依 solver 速度浮動）"
+    if getattr(bot, "request_scoped", False):
+        from datetime import datetime, timezone
+        from src.live.flow import hand_id_for
+
+        date = datetime.now(timezone.utc).date().isoformat()
+        bot.live_job = {
+            "blocks": blocks, "hands": [], "date": date, "notice": notice,
+            "key": hand_id_for(text, date), "thread": update.message.thread,
+        }
+        return
+    msg = await update.message.reply_text(notice)
     refresh_token = await bot._get_user_refresh_token(update.effective_user.id)
     if not refresh_token:
         await msg.edit_text(sync_prompt(bot))
         return
     try:
-        if getattr(bot, "request_scoped", False):
-            from src.live.flow import process_batch
-            from src.live.parser import worker_responses
-            result = process_batch(text, progress=lambda _: None, _allow_parallel=False,
-                                   create_response=worker_responses(bot.session_manager._openai_coach_client))
-        else:
-            result = await _grade_live_batch(update.effective_user.id, text, msg)
+        result = await _grade_live_batch(update.effective_user.id, text, msg)
         if not result:
             return
         from src.live.flow import hand_id_for, save_session
@@ -125,6 +129,10 @@ async def _process_live_batch(bot, update, text: str):
         bot.log.error(f"[{label}] /live failed: {e}", exc_info=True)
         with suppress(Exception):
             await msg.edit_text(f"⚠️ 匯入失敗：{e}")
+
+
+def live_progress(current, total):
+    return f"🃏 評分中：第 {current}/{total} 手…"
 
 
 async def _grade_live_batch(user_id, text, msg):
@@ -159,7 +167,7 @@ async def _grade_live_batch(user_id, text, msg):
             if match:
                 current, total = map(int, match.groups())
                 with suppress(Exception):
-                    await msg.edit_text(f"🃏 評分中：第 {current}/{total} 手…")
+                    await msg.edit_text(live_progress(current, total))
         await proc.wait()
         if proc.returncode != 0 or not tmp_out.exists():
             await msg.edit_text(
