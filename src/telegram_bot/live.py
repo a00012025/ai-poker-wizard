@@ -82,7 +82,7 @@ async def online_sessions_command(bot, update, context):
 
 
 async def _process_live_batch(bot, update, text: str):
-    """Run scripts/live_flow.py on the batch, reply with the deviation
+    """Grade the batch and reply with the deviation
     report + [Hand N 詳細] callbacks + 🎯 drill URL buttons."""
     from src.live.shorthand import split_batch
 
@@ -105,8 +105,13 @@ async def _process_live_batch(bot, update, text: str):
         if getattr(bot, "request_scoped", False):
             from src.live.flow import process_batch
             from src.live.parser import worker_responses
-            result = process_batch(text, progress=lambda _: None, _allow_parallel=False,
-                                   create_response=worker_responses(bot.session_manager._openai_coach_client))
+            from pyodide.ffi import run_sync
+
+            result = process_batch(
+                text, progress=lambda line: run_sync(_edit_live_progress(msg, line)),
+                _allow_parallel=False,
+                create_response=worker_responses(bot.session_manager._openai_coach_client),
+            )
         else:
             result = await _grade_live_batch(update.effective_user.id, text, msg)
         if not result:
@@ -125,6 +130,14 @@ async def _process_live_batch(bot, update, text: str):
         bot.log.error(f"[{label}] /live failed: {e}", exc_info=True)
         with suppress(Exception):
             await msg.edit_text(f"⚠️ 匯入失敗：{e}")
+
+
+async def _edit_live_progress(msg, line: str):
+    match = re.match(r"\[(\d+)/(\d+)\] (?:grading|completed)", line)
+    if match:
+        current, total = match.groups()
+        with suppress(Exception):
+            await msg.edit_text(f"🃏 評分中：第 {current}/{total} 手…")
 
 
 async def _grade_live_batch(user_id, text, msg):
@@ -154,12 +167,9 @@ async def _grade_live_batch(user_id, text, msg):
         )
         tail = ""
         while line := await proc.stdout.readline():
-            tail = (tail + line.decode(errors="replace"))[-500:]
-            match = re.match(rb"\[(\d+)/(\d+)\] (?:grading|completed)", line)
-            if match:
-                current, total = map(int, match.groups())
-                with suppress(Exception):
-                    await msg.edit_text(f"🃏 評分中：第 {current}/{total} 手…")
+            decoded = line.decode(errors="replace")
+            tail = (tail + decoded)[-500:]
+            await _edit_live_progress(msg, decoded)
         await proc.wait()
         if proc.returncode != 0 or not tmp_out.exists():
             await msg.edit_text(

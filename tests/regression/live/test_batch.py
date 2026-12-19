@@ -1,6 +1,8 @@
 import asyncio
 import json
+import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock, Mock
@@ -98,3 +100,30 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     monkeypatch.setenv("LIVE_GRADE_WORKERS", "1")
     ready = threading.Barrier(1)
     assert result == live_flow.process_batch(text, "2026-08-21")
+
+
+@pytest.mark.integration
+def test_worker_live_progress_reaches_chat_before_each_grade(live_bot, monkeypatch):
+    bot, update, status = live_bot
+    bot.request_scoped = True
+    bot.session_manager = SimpleNamespace(_openai_coach_client=None)
+    status.edit_text.side_effect = [RuntimeError("Telegram unavailable"), None]
+    monkeypatch.setattr(live_flow, "save_session", AsyncMock(return_value=77))
+    monkeypatch.setattr(live_flow, "parse_block", lambda *_a, **_kw: dict(_LIVE_HAND1))
+    progress = []
+
+    def grade(hand):
+        progress.append(status.edit_text.await_args.args[0] if status.edit_text.await_args else "")
+        return {}, {}
+
+    monkeypatch.setattr(live_flow, "grade_hand_with_escalation", grade)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        # Emulate Pyodide's synchronous wait outside the bot's running event loop.
+        ffi = SimpleNamespace(run_sync=lambda coro: pool.submit(asyncio.run, coro).result())
+        monkeypatch.setitem(sys.modules, "pyodide.ffi", ffi)
+        asyncio.run(bot._process_live_batch(update, "Eff 50bb hero bb Qd7d call\n" * 2))
+
+    assert len(progress) == 2
+    assert "第 1/2 手" in progress[0] and "第 2/2 手" in progress[1]
+    assert status.edit_text.await_count == 2
+    live_flow.set_session_message.assert_awaited_once_with(ANY, 77, 102)
