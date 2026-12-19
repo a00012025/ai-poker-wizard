@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {handleTelegram} from './telegram.ts';
+
+const user={id:17,first_name:'user'};
+function message(fields={text:'AA BTN 30bb'}) {
+  return {update_id:123,message:{message_id:90,date:12,chat:{id:17,type:'private'},from:user,...fields}};
+}
+function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,work}={}) {
+  const calls=[],hands=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const request=new Request(url,init);
+    const target=new URL(request.url);
+    assert.equal(target.origin,'https://db.example.org');
+    if (target.pathname.endsWith('/users')) {
+      assert.equal(target.searchParams.get('user_id'),'eq.17');
+      return Response.json(linked?[{user_id:17,gto_access_token:'sample',
+        gto_access_token_exp:access?'2099-01-01':'2001-01-01'}]:[]);
+    }
+    const name=target.pathname.split('/').pop();
+    calls.push({name,body:await request.json()});
+    if(name==='claim_telegram_chat') return Response.json({claimed,state:'b2xk'});
+    return Response.json(true);
+  });
+  const env={SUPABASE_URL:'https://db.example.org',SUPABASE_SECRET_KEY:'mock',
+    ADMIN_CHAT_ID:'1',APW_ALLOWED_TELEGRAM_ID:'2',GTOW_SYNC_PEPPER:'x'.repeat(32),APW_HAND_KEY:'key',
+    HANDS:{fetch:async(url,init)=>{
+      assert.equal(url,'https://hands.internal/run');
+      assert.equal(init.headers['X-APW-Hands'],'key');
+      hands.push(JSON.parse(init.body));
+      return work?work(init.signal):Response.json({result});
+    }}};
+  return {env,calls,hands};
+}
+
+for (const fields of [{text:'CO 15bb'},{photo:[{file_id:'id'}],caption:'CO'}]) {
+  test('transfer compressed session and save under same lease for '+Object.keys(fields)[0],async t=>{
+    const {env,calls,hands}=setup(t);
+    const update=message(fields);
+    assert.equal(await handleTelegram(update,env),true);
+    assert.deepEqual(hands[0].body,{message:update.message,state:'b2xk'});
+    assert.equal(hands[0].uid,user.id);
+    assert.equal(hands[0].access.token,'sample');
+    assert.equal(hands[0].path,'telegram/chat');
+    assert.deepEqual(calls.map(x=>x.name),['claim_telegram_chat','finish_telegram_chat']);
+    assert.equal(calls[0].body.p_user,user.id);
+    assert.equal(calls[0].body.p_lease,calls[1].body.p_lease);
+    assert.equal(calls[1].body.p_state,'bmV3');
+    assert.ok(!JSON.stringify(calls).includes('sample'));
+  });
+}
+
+test('sensitive or unsupported messages are left untouched for the origin',async t=>{
+  const {env,calls,hands}=setup(t);
+  for(const fields of [{text:'/settoken test'},{text:'TM23'},{text:'請畫 range 圖'},{text:'查手牌 123456'},
+      {text:'https://app.gtowizard.com/shared-hand/test'},{document:{}},
+      {photo:[{}],media_group_id:'12'}, {text:'test',message_thread_id:1},
+      {text:'test',from:{id:99}}, {text:'test',chat:{id:17,type:'group'}}])
+    assert.equal(await handleTelegram(message(fields),env),false);
+  for(const key of ['ADMIN_CHAT_ID','APW_ALLOWED_TELEGRAM_ID','OWNER_CHAT_ID'])
+    assert.equal(await handleTelegram(message(),{...env,[key]:'17'}),false);
+  assert.deepEqual([calls,hands],[[],[]]);
+});
+for(const options of [{access:false},{linked:false}]) {
+  test('check '+JSON.stringify(options)+' before claim',async t=>{
+    const {env,calls,hands}=setup(t,options);
+    assert.equal(await handleTelegram(message(),env),false);
+    assert.deepEqual([calls,hands],[[],[]]);
+  });
+}
+test('completed update does not invoke another analysis',async t=>{
+  const {env,calls,hands}=setup(t,{claimed:false});
+  assert.equal(await handleTelegram(message(),env),true);
+  assert.equal(calls.length,1);
+  assert.equal(hands.length,0);
+});
+test('unsupported session yields lease back to origin',async t=>{
+  const {env,calls}=setup(t,{result:{fallback:true}});
+  assert.equal(await handleTelegram(message(),env),false);
+  assert.equal(calls.at(-1).name,'finish_telegram_command');
+  assert.equal(calls.at(-1).body.p_sent,false);
+});
+test('missing state retries without erasing saved context',async t=>{
+  const {env,calls}=setup(t,{result:{}});
+  await assert.rejects(handleTelegram(message(),env));
+  assert.equal(calls.at(-1).name,'finish_telegram_command');
+  assert.equal(calls.at(-1).body.p_sent,false);
+});
+test('in-flight analysis renews lease and stops renewing after delivery',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const entered=Promise.withResolvers(), release=Promise.withResolvers();
+  const {env,calls}=setup(t,{work:async()=>{
+    entered.resolve();
+    await release.promise;
+    return Response.json({result:{state:null}});
+  }});
+  const running=handleTelegram(message(),env);
+  await entered.promise;
+  t.mock.timers.tick(30000);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls[1].name,'renew_telegram_chat');
+  assert.equal(calls[1].body.p_lease,calls[0].body.p_lease);
+  release.resolve();
+  assert.equal(await running,true);
+  t.mock.timers.tick(60000);
+  assert.equal(calls.length,3);
+});

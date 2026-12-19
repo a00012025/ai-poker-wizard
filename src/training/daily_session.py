@@ -3,20 +3,27 @@ import asyncio
 import logging
 from datetime import datetime
 
-from src.training import daily_plan as plan, daily_store as store
+from src.gtow import api
+from src.training import daily_plan as plan, daily_store
 from src.training.daily_links import daily_link, preflop_link, variant_count
 from src.training.drill_service import settings_from_trainer_url
 
 log = logging.getLogger(__name__)
 
 
-async def sync(pool, uid, day, client):
+async def provider_call(fn, *args, **kwargs):
+    if api.has_scoped_transport():
+        return fn(*args, **kwargs)
+    return await asyncio.to_thread(fn, *args, **kwargs)
+
+
+async def sync(pool, uid, day, client, *, store=daily_store):
     pending = {s["drill_id"]: s["started_at"] for s in day["slots"]
                if s["started_at"] and s["hands"] < plan.TARGET}
     if not pending:
         return True
     try:
-        stats = await asyncio.to_thread(client.attempts_by_drill, pending)
+        stats = await provider_call(client.attempts_by_drill, pending)
     except Exception as exc:
         log.warning("Daily session sync failed (%s)", type(exc).__name__)
         return False
@@ -36,11 +43,11 @@ def _prepare(client, uid, node, visit, inventory):
     return binding, url, scope
 
 
-async def today(pool, uid, client, change=None):
+async def today(pool, uid, client, change=None, *, store=daily_store):
     days = await store.load_days(pool, uid)
     if days and not days[-1]["completed_at"]:
         current = days[-1]
-        if not await sync(pool, uid, current, client):
+        if not await sync(pool, uid, current, client, store=store):
             return days, "同步失敗，顯示上次進度。請確認 GTOW 登入後重試。"
         if all(slot["hands"] >= plan.TARGET for slot in current["slots"]):
             # Read persisted completion and final scores before selecting a retest.
@@ -50,7 +57,10 @@ async def today(pool, uid, client, change=None):
     if not days or number > days[-1]["number"]:
         losses = {}
         if plan.is_review(number):
-            from src.training.daily_ev import review_losses
+            if store is daily_store:
+                from src.training.daily_ev import review_losses
+            else:
+                review_losses = store.review_losses
             try:
                 losses = await review_losses(pool, uid)
             except Exception as exc:
@@ -77,8 +87,8 @@ async def today(pool, uid, client, change=None):
                 continue
         try:
             if inventory is None:
-                inventory = await asyncio.to_thread(client.list_drills)
-            binding, url, scope = await asyncio.to_thread(
+                inventory = await provider_call(client.list_drills)
+            binding, url, scope = await provider_call(
                 _prepare, client, uid, node, plan.visit_for(number, node, days), inventory)
         except Exception as exc:
             log.warning("Daily drill unavailable (%s, %s)", node, type(exc).__name__)

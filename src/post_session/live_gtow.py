@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.post_session.aggregate_report import FlopFilters, Group, report_view, valid_selection
 from src.post_session.solution_search import SolutionSearch, find_mode, mode_spot, search_solver_solutions
 from src.post_session.pressure import icm_pressure
+from src.solver.decision import _format_solution, _hand_outside_solver_range
 from src.solver.tree_policy import (
     CHIPEV_TREES, SINGLE_SIZE_GAMETYPE, UnsupportedSolutionSize, resolve_mtt_tree,
 )
@@ -212,57 +213,6 @@ def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | list[di
             return None
         response.raise_for_status()
         return response.json()
-
-
-def _solver_actions(solution: dict) -> list[dict]:
-    """Expose advertised sizes and aggregate frequencies without prose parsing."""
-    actions = []
-    for row in solution.get("action_solutions") or []:
-        action = row.get("action") or {}
-        try:
-            betsize = float(action["betsize"]) if action.get("betsize") is not None else None
-            fraction = (float(action["betsize_by_pot"])
-                        if action.get("betsize_by_pot") is not None else None)
-        except (TypeError, ValueError):
-            betsize, fraction = None, None
-        actions.append({"code": action.get("code"), "betsize_bb": betsize,
-                        "pot_fraction": fraction,
-                        "display_name": action.get("display_name"),
-                        "frequency": row.get("total_frequency"),
-                        "combos": row.get("total_combos")})
-    return actions
-
-
-def _format_solution(solution: dict, position: str, hand: str | None) -> dict:
-    from src.solver.gto_formatter import format_action_summary, format_hand_detail, format_range_by_action
-
-    answer = {"summary": format_action_summary(solution),
-              "range": format_range_by_action(solution, position),
-              "actions": _solver_actions(solution)}
-    if hand:
-        answer["hand_strategy"] = format_hand_detail(solution, hand, position)
-    return answer
-
-
-def _hand_outside_solver_range(solution: dict, position: str, hand: str) -> bool:
-    """Check exact combo occupancy before presenting a node as hand evidence."""
-    from src.solver.strategy import (combo_index_for_hand, normalize_hand_name,
-                               _combo_idx_in_player_range)
-
-    player = next((item for item in solution.get("players_info", [])
-                   if item.get("player", {}).get("position") == position), None)
-    if not player:
-        return False
-    range_weights = player.get("range") or []
-    combo_index = combo_index_for_hand(hand)
-    if len(range_weights) == 1326 and combo_index is not None:
-        return not _combo_idx_in_player_range(solution, position, combo_index)
-    if len(range_weights) == 169:
-        hand_row = (player.get("simple_hand_counters") or {}).get(
-            normalize_hand_name(hand))
-        if hand_row is not None:
-            return float(hand_row.get("total_frequency") or 0) < 1e-12
-    return False
 
 
 class LiveGTOW:

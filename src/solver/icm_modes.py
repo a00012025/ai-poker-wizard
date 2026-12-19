@@ -6,9 +6,11 @@ ICM gametype and stack configuration for a given tournament scenario.
 import json
 import math
 import re
+from importlib import import_module
 from pathlib import Path
 
-from src.gtow.api import _get_with_retry, API_BASE
+from src.gtow.api import _get_with_retry, API_BASE, has_scoped_transport
+from src.solver import mode_catalog
 
 # Cache game modes in memory
 _game_modes_cache: list[dict] | None = None
@@ -91,15 +93,16 @@ def find_gametype(
     if percent is not None:
         percent = _validate_remaining_percent(percent)
     candidates = []
-    for mode in _load_game_modes():
+    catalog = import_module("src.solver._catalog") if has_scoped_transport() else None
+    modes = mode_catalog.decode(catalog.INDEX) if catalog else mode_catalog.visible_modes(_load_game_modes())
+    for mode in modes:
         name = mode["name"]
         prefix = "MTTGeneral_ICMPKO" if pko else "MTTGeneral_ICM"
         if not name.startswith(prefix) or ("PKO" in name) != pko:
             continue
         if mode.get("players") != players_at_table:
             continue
-        if any(not gm.get("info", {}).get("hidden") for gm in mode["game_modes"]):
-            candidates.append({**mode.get("info", {}), "name": name})
+        candidates.append({**mode.get("info", {}), "name": name})
 
     def same_size(modes):
         return [m for m in modes if m.get("tournament_players") == tournament_size]
@@ -226,7 +229,12 @@ def find_stacks(
         not math.isfinite(target_average_bb) or target_average_bb <= 0
     ):
         raise ValueError("target_average_bb must be finite and positive")
-    mode = next((m for m in _load_game_modes() if m["name"] == gametype), None)
+    catalog = import_module("src.solver._catalog") if has_scoped_transport() else None
+    if catalog:
+        payload = catalog.ROWS.get(gametype)
+        mode = mode_catalog.decode(payload) if payload else None
+    else:
+        mode = next((m for m in _load_game_modes() if m["name"] == gametype), None)
     if not mode and unequal_only:
         raise ValueError("Missing asymmetric stack catalog")
     configs = []

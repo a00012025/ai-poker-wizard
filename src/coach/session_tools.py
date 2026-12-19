@@ -4,7 +4,7 @@ import logging
 from functools import partial
 
 from src.solver import queries
-from . import context as coach_context, data_tools, mcp
+from . import context as coach_context, data_tools
 from src.hands.card_display import cards_to_emoji
 from .runtime import WorkflowDeps
 
@@ -34,9 +34,7 @@ async def _execute_coach_tool(
         return await data_tools.lookup_hand(session.db, chat_id, args)
     if name == "evaluate_hand":
         await _notify(on_status, "判斷牌型...")
-        return await asyncio.to_thread(
-            data_tools.evaluate_hand, session.hand_contexts.get(chat_id), args,
-        )
+        return data_tools.evaluate_hand(session.hand_contexts.get(chat_id), args)
     if name in ("get_training_plan", "get_progress"):
         await _notify(on_status, "查詢訓練數據...")
         return await data_tools.query_training(session.db, chat_id, name, args)
@@ -121,13 +119,21 @@ def queue_range_chart(
         )
 
 
+def coach_mcp(session):
+    if hasattr(session, "coach_mcp"):
+        return session.coach_mcp
+    from . import mcp
+    return mcp
+
+
 def workflow_deps(session) -> WorkflowDeps:
     def record(*, chat_id, **payload):
         if db := getattr(session, "db", None):
-            asyncio.create_task(db.save_tool_call(
+            return db.save_tool_call(
                 chat_id=chat_id, hand_id=getattr(session, "last_hand_ids", {}).get(chat_id), **payload,
-            ))
+            )
 
+    mcp = coach_mcp(session)
     return WorkflowDeps(
         get_hand_context=session.hand_contexts.get,
         build_evidence_context=lambda chat_id: coach_context.compact_evidence(
@@ -136,8 +142,8 @@ def workflow_deps(session) -> WorkflowDeps:
         history_for_evidence=session._history_for_evidence,
         execute_tool=partial(_execute_coach_tool, session),
         model_response=session._openai_response,
-        mcp_tools=mcp.coach_tools,
-        mcp_call=mcp.call_tool,
+        mcp_tools=mcp.coach_tools if mcp else None,
+        mcp_call=mcp.call_tool if mcp else None,
         accept_history=session._append_accepted_history,
         record_tool_call=record,
         tool_status=data_tools.tool_status,

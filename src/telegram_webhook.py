@@ -1,13 +1,11 @@
 """Dispatch a validated Telegram Update with durable per-chat exclusion and deduplication."""
 
 import asyncio
-import base64
 from contextvars import ContextVar
-import json
 import uuid
-import zlib
 
 from telegram import Update
+from src.telegram_bot.state import encode, decode
 
 
 class WebhookBusy(Exception):
@@ -15,33 +13,11 @@ class WebhookBusy(Exception):
 
 
 _errors = ContextVar("telegram_errors")
-_PRIVATE = {"access_token", "refresh_token", "token", "authorization", "api_key",
-            "keypair", "private_key", "_followup_inflight"}
-
-
-def _clean(value):
-    if isinstance(value, dict):
-        return {k: _clean(v) for k, v in value.items() if str(k).lower() not in _PRIVATE}
-    if isinstance(value, (tuple, list, set)):
-        return [_clean(v) for v in value]
-    return value
 
 
 def pack_state(wizard, chat):
-    """Store the latest solved hand for button callbacks. HH uploads already live in DB."""
-    session = wizard.session_manager
-    pending = session.pending_images.get(chat)
-    state = {
-        "history": session.histories.get(chat),
-        "range": [base64.b64encode(pending[-1][0]).decode(), pending[-1][1]] if pending else None,
-        "context": session.hand_contexts.get(chat),
-        "last": session.last_hand_ids.get(chat),
-        "live": chat in wizard._live_pending,
-        "resend": wizard._live_resend_pending.get(chat),
-    }
-    if not any(state.values()):
-        return None
-    return zlib.compress(json.dumps(_clean(state), ensure_ascii=False, separators=(",", ":")).encode(), 1)
+    return encode(wizard.session_manager, chat, live=chat in wizard._live_pending,
+                  resend=wizard._live_resend_pending.get(chat))
 
 
 def _forget(wizard, chat):
@@ -54,23 +30,10 @@ def _forget(wizard, chat):
 
 def restore_state(wizard, chat, packed):
     _forget(wizard, chat)
-    if not packed:
-        return
-    state = json.loads(zlib.decompress(packed))
-    session = wizard.session_manager
-    if chart := state.get("range"):
-        session.pending_images[chat] = [(base64.b64decode(chart[0]), chart[1])]
-    if history := state.get("history"):
-        session.histories[chat] = [tuple(pair) for pair in history]
-    if context := state.get("context"):
-        if "_followup_answered" in context:
-            context["_followup_answered"] = set(context["_followup_answered"])
-        session.hand_contexts[chat] = context
-    if last := state.get("last"):
-        session.last_hand_ids[chat] = last
-    if state.get("live"):
+    live, resend = decode(wizard.session_manager, chat, packed)
+    if live:
         wizard._live_pending.add(chat)
-    if resend := state.get("resend"):
+    if resend:
         wizard._live_resend_pending[chat] = tuple(resend)
 
 

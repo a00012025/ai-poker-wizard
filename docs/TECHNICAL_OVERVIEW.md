@@ -32,7 +32,7 @@ Live 與自由文字明示至少兩個不同的開局籌碼時，自動選 Singl
 ## 從同步到訓練
 
 1. [Chrome Extension](../chrome-extension/README.md) v3 用可撤銷的裝置憑證呼叫 Cloudflare Worker `apw-api`。`/token` 同步到 `users.gto_*`，`/ingest`、Telegram 與每日排程共用 `gtow_ingest_requests`。憑證更新規則見 [AGENTS.md](../AGENTS.md)，owner CLI 入口是 `src/gtow/owner_token.py`。
-2. `src/main.py` 接收 Cloudflare 每日台北時間 05:00 的排程事件，交給 `src/ledger/ingest_runner.py` 認領增量攝取。`src/ledger/ingest.py` 保存原始資料，`src/ledger/distill.py` 產出決策，`backfill_spots.py` 回填分類，重評決賽桌 ICM，`src/ledger/sessions.py` 重建場次。驗證不符時依 24 小時重掃限制決定是否全量補齊。
+2. `cloudflare/cron.ts` 接收每日台北時間 05:00 的排程事件，透過 Supabase RPC 入列，交給 `src/ledger/ingest_runner.py` 認領增量攝取。`src/ledger/ingest.py` 保存原始資料，`src/ledger/distill.py` 產出決策，`backfill_spots.py` 回填分類，重評決賽桌 ICM，`src/ledger/sessions.py` 重建場次。驗證不符時依 24 小時重掃限制決定是否全量補齊。
 3. `src/ledger/session_review.py` 與 `src/ledger/spot_leaderboard.py` 從線上決策產生復盤與排名。`played_depth_bb` 記牌桌深度，`solver_depth_bb` 記實際評分深度。[核對評分差異](analysis-fidelity-runbook.md)。
 4. `src/live/shorthand.py` 與 `src/live/parser.py` 解析線下速記，`src/live/replay.py` 重播動作，`src/live/grading.py` 評分，`src/live/decisions.py` 組裝決策資料，`src/live/report.py` 產生報告，僅供線下復盤和練習。`src/training/queue_sources.py` 批次配對決策與去重，`src/training/queue_solver.py` 選取訓練節點與深度，`src/training/queue_feed.py` 合併練習項目，`src/training/queue_audit.py` 驗證與修復，`src/ledger/scorecard.py`、`src/training/plan_scheduler.py` 管理週日 21:00 課表與完成狀態。`src/training/trainer_url.py` 建立連結，`src/training/drill_service.py` 建立或重用練習並讀回成績。[驗收訓練迴圈](phase1-loop-runbook.md)。
 
@@ -42,5 +42,5 @@ Live 與自由文字明示至少兩個不同的開局籌碼時，自動選 Singl
 
 - [.env.example](../.env.example) 列出可覆寫的模型與工具上限。範例的 `OPENAI_COACH_MODEL` 會覆寫程式預設，未設定時的預期值見 [模型設定測試](../tests/regression/test_coach_model_defaults.py)。
 - 配對、攝取與訓練需要 `SUPABASE_CONN`。裝置同步的 `GTOW_SYNC_PEPPER` 須與 Worker 和舊版 Edge Function 相同且至少 32 字元。`OWNER_CHAT_ID` 可指定帳本使用者。
-- [Compose](../docker-compose.yml) 執行 CPU 版 Webhook 事件處理、側欄分析與 MCP。各程序、Tunnel 和排程的分工見[正式環境拓撲](handoffs/extension-3.md#部署邊界)。
+- [Compose](../docker-compose.yml) 維持 MCP、批次匯入與尚未移植的事件處理器。其餘請求由 TypeScript Worker 與私有 Python Worker 處理。各程序、Tunnel 和排程的分工見[正式環境拓撲](handoffs/extension-3.md#部署邊界)。
 - [部署流程](../.claude/skills/deploy/SKILL.md) 透過 `bash scripts/deploy.sh` 一次更新主機、Supabase、Cloudflare Workers 與排程。[同步設定與復原](GTOW_TOKEN_SYNC_DEPLOY.md)。

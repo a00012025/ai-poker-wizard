@@ -122,7 +122,7 @@ GTOW Analyze / 線下手牌入帳
 
 ### 部署 Telegram Webhook
 
-請參閱[部署流程](.claude/skills/deploy/SKILL.md)與[正式環境拓撲](docs/handoffs/extension-3.md)。Cloudflare Worker 接收更新，Queue 將工作交給 CPU 版 Python 服務，Supabase 保存對話。單獨啟動 Python 不會接收訊息。
+請參閱[部署流程](.claude/skills/deploy/SKILL.md)與[正式環境拓撲](docs/handoffs/extension-3.md)。Cloudflare Worker 接收更新，Queue 將任務分派給私有 Python Worker 或仍在遷移的 Python 來源站。Supabase 保存對話。單獨啟動 Python 不會接收訊息。
 
 在已完成授權與網域設定的部署主機更新 main 後，執行 `bash scripts/deploy.sh`。OpenAI 負責文字、截圖、線下速記解析和教練追問。
 

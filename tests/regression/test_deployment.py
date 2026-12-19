@@ -26,13 +26,13 @@ if [[ $1 == image ]]; then [[ $3 == "$CACHED" ]]; exit; fi
 """)
         stub.chmod(0o755)
 
-    def run(*, pepper="x" * 32, fail="", cached=""):
+    def run(*, pepper="x" * 32, fail="", cached="", args=()):
         (tmp_path / ".env").write_text(f"GTOW_SYNC_PEPPER={pepper}\n")
         log = tmp_path / "calls"
         log.write_text("")
         # Keep the launcher inside the sandbox even when it selects the production checkout.
         result = subprocess.run(
-            ["/bin/bash", "-c", 'cd() { :; }; source "$0"', scripts / "deploy.sh"],
+            ["/bin/bash", "-c", 'cd() { :; }; source "$0"', scripts / "deploy.sh", *args],
             cwd=tmp_path, env={"PATH": f"{tmp_path}:/usr/bin", "HOME": str(tmp_path),
                                "PYTHON": sys.executable, "FAIL": fail, "CACHED": cached})
         return result.returncode, log.read_text().splitlines()
@@ -92,3 +92,11 @@ def test_partial_deploy_never_reports_success(deploy, failure):
         assert "supabase db push" not in calls
     if failure != "scripts/deploy_worker.py":
         assert "python scripts/deploy_worker.py" not in calls
+
+
+def test_edge_deploy_preserves_running_legacy_origin(deploy):
+    code, calls = deploy(args=("--edge-only",))
+    assert code == 0
+    assert not any(call.startswith("docker") for call in calls)
+    assert calls.index("supabase db push") < calls.index("python scripts/deploy_worker.py")
+    assert any(call.startswith("supabase functions deploy gtow-sync") for call in calls)

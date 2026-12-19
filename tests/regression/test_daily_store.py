@@ -1,11 +1,11 @@
 """Daily progress invariants against disposable local PostgreSQL."""
-from pathlib import Path
+import json
+from tests.regression.daily_schema import init_schema
 
 import pytest
 
 from src.training.daily_store import bind_slot, create_day, load_days, record_slot, replace_slot
 
-MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase/migrations"
 
 
 @pytest.mark.integration
@@ -19,10 +19,7 @@ def test_day_freezes_each_slot_and_unlocks_next_day_only_after_both(postgres):
             await tx.rollback()
 
     async def scenario(conn):
-        await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY)")
-        await conn.execute("INSERT INTO users VALUES (1), (2)")
-        for path in sorted(MIGRATIONS.glob("*_daily_training*.sql")):
-            await conn.execute(path.read_text())
+        await init_schema(conn)
         await create_day(conn, 1, 1, ["rfi", "ip_blinds"])
         await create_day(conn, 1, 1, ["bb", "turn_xx"])
         assert await load_days(conn, 2) == []
@@ -58,6 +55,11 @@ def test_day_freezes_each_slot_and_unlocks_next_day_only_after_both(postgres):
         await create_day(conn, 1, 2, ["bb", "turn_xx"])
         history = await load_days(conn, 1)
         assert [d["number"] for d in history] == [1, 2]
+        rows = json.loads(await conn.fetchval("SELECT daily_training_history(1)"))
+        assert [(r["number"], r["node"]) for r in rows] == [
+            (1, "rfi"), (1, "ip_blinds"), (2, "bb"), (2, "turn_xx")]
+        assert rows[0]["url"] is None and rows[0]["scope"] is None
+        assert json.loads(await conn.fetchval("SELECT daily_training_history(2)")) == []
         previous = history[0]["slots"][0]
         assert previous["url"] is None and previous["hands"] == 50
         await bind_slot(conn, 1, 2, 0, "old", "url-b", "BB", "bb")

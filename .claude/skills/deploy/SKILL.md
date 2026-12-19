@@ -28,9 +28,16 @@ The script pulls main, installs and tests the Worker bundle, checks local settin
 runs `supabase db push`, backfills spots, regrades archive ICM and repairs the queue.
 It deploys and checks legacy `gtow-sync`, builds the single `bot` container and waits
 for health. Compose removes obsolete services in this project. The final stage publishes
-both Workers, attaches the event queue, updates Cron and configures Telegram. Check webhook
+the private Python Worker before the API and site Workers, attaches the event queue, updates Cron and configures Telegram. Check webhook
 and database errors locally and redact logs. Investigate the failed stage before retrying.
 An image rollback leaves migrations, Edge Function, Workers and schedules unchanged.
+
+During staged migration, `bash scripts/deploy.sh --edge-only` applies the same database,
+legacy function and Worker rollout while leaving the current origin untouched. Confirm
+its event and MCP contracts still match before using this mode. Verify apw-hands has
+no public domain or workers.dev URL. Its service binding, compressed mode catalog and
+Supabase credentials are required. The fallback origin and Tunnel still serve MCP,
+expired credentials, batch processing and owner-specific workflows.
 
 For schema changes use `supabase migration new` and include required tables in
 `src/database.py` (`_REQUIRED_TABLES`). Apply via `supabase db push` only, never raw psql.
@@ -40,9 +47,9 @@ For schema changes use `supabase migration new` and include required tables in
 Follow the [production runbook](../../../docs/handoffs/extension-3.md) for private
 configuration, routes and rollback. The deploy script reads secrets with python-dotenv.
 Use the existing Cloudflare token in `~/.config/ai-poker-wizard/deploy.env` with
-Workers and Queues edit access. Only the webhook verifier and required API bindings
+Workers and Queues edit access. Only service-specific credentials
 go to the Worker. Never upload deployment credentials or the full .env. For initial
-domain provisioning or coordinated rotation only, use `python -m dotenv run -- python scripts/deploy_worker.py --bootstrap` in the deployment environment.
+domain provisioning or coordinated rotation only, use `python -m dotenv run -- python -m scripts.deploy_worker --bootstrap` in the deployment environment.
 Check queue consumer, Cron readback, public API and [MCP](../../../docs/POST_SESSION_MCP.md#驗收).
 Telegram uses setWebhook with pending updates retained. Inspect getWebhookInfo without
 logging bot URLs. The CPU origin still needs apw-cloudflared. No Tailscale or GPU required.

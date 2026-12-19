@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import re
 
-import telegram
 
 # Telegram message limit
 MAX_MESSAGE_LENGTH = 4096
@@ -59,6 +58,7 @@ async def _tg_retry(coro_fn, retries=3, label="tg_retry", log=None):
 
     coro_fn: zero-arg callable returning an awaitable (called fresh each attempt).
     """
+    import telegram
     last_exc = None
     for attempt in range(retries):
         try:
@@ -158,8 +158,11 @@ async def _send_status(message, text: str):
     )
 
 
-async def _send_reply(send, text, log, label, reply_markup=None, *, timeout=30):
+async def _send_reply(send, text, log, label, reply_markup=None, *, timeout=30, timed_out=None):
     """Keep actions on the final nonempty chunk even after Markdown fallback."""
+    if timed_out is None:
+        from telegram.error import TimedOut
+        timed_out = TimedOut
     options = dict(read_timeout=timeout, write_timeout=timeout, connect_timeout=timeout) if timeout else {}
     chunks = [c for c in _split_message(_format_for_telegram(text)) if c.strip()]
     for index, chunk in enumerate(chunks):
@@ -173,7 +176,7 @@ async def _send_reply(send, text, log, label, reply_markup=None, *, timeout=30):
                 try:
                     await send(plain, **options)
                     break
-                except telegram.error.TimedOut:
+                except timed_out:
                     if attempt == 2:
                         raise
                     await asyncio.sleep(2 * (attempt + 1))

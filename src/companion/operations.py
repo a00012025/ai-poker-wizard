@@ -1,46 +1,11 @@
 """Short-lived companion tickets. A queue delivery carries only the opaque ticket."""
 import json
 import logging
-import secrets
 
 from .errors import InputError
 
 log = logging.getLogger(__name__)
-FIELDS = {
-    "study/analyze": ("text", "answer"),
-    "study/followup": ("text", "answer", "question"),
-    "training/start": (),
-    "training/sync": (),
-    "training/change": ("number", "slot", "old", "node"),
-    "drills/template": ("node",),
-    "drills/preview": ("hand",),
-    "drills/create": ("hand", "id"),
-}
 READS = ("study/analyze", "study/followup", "drills/preview")
-
-
-async def submit(pool, uid, digest, path, body):
-    payload = {key: body[key] for key in FIELDS[path] if key in body}
-    ticket = secrets.token_urlsafe(24)
-    async with pool.acquire() as conn, conn.transaction():
-        await conn.execute("DELETE FROM companion_operations WHERE expires_at <= now()")
-        # Serialize admission across replicas. At most one training mutation per user.
-        await conn.fetchval("SELECT user_id FROM users WHERE user_id=$1 FOR UPDATE", uid)
-        busy = await conn.fetchval(
-            """SELECT count(*) >= 3 OR
-                      ($2 AND count(*) FILTER (WHERE path <> ALL($3::text[])) > 0)
-               FROM companion_operations WHERE user_id=$1 AND status IS NULL""",
-            uid, path not in READS, READS)
-        if busy:
-            return None
-        inserted = await conn.execute(
-            """INSERT INTO companion_operations(ticket,user_id,device_id,path,payload)
-               SELECT $1,user_id,id,$2,$3::jsonb FROM gtow_sync_devices
-               WHERE user_id=$4 AND credential_hash=$5 AND revoked_at IS NULL""",
-            ticket, path, json.dumps(payload, allow_nan=False), uid, digest)
-        if inserted != "INSERT 0 1":
-            raise InputError("請重新配對此裝置")
-    return ticket
 
 
 async def execute(pool, ticket, run):

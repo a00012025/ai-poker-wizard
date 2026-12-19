@@ -250,5 +250,6 @@ _TOOLS = (
 )
 
 
-def coach_tool_specs(db_enabled: bool) -> list[ToolSpec]:
-    return [spec for spec in _TOOLS if db_enabled or not spec.requires_db]
+def coach_tool_specs(db_enabled: bool, *, personal_only=False) -> list[ToolSpec]:
+    return [spec for spec in _TOOLS if not spec.requires_db or
+            (db_enabled and (not personal_only or spec.name == "lookup_hand"))]

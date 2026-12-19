@@ -16,7 +16,20 @@ MCP = "https://mcp.ai-poker-wizard.app/mcp"
 @pytest.fixture
 def rollout(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "PRIVATE", tmp_path)
+    monkeypatch.setattr(worker, "ROOT", tmp_path)
+    monkeypatch.setattr(worker, "bindings", lambda: [
+        {"name": k, "type": "secret_text", "text": "fixture"}
+        for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "GTOW_SYNC_PEPPER", "APW_ORIGIN_KEY")
+    ])
     monkeypatch.setenv("BOT_TOKEN", "fake")
+    monkeypatch.setenv("OPENAI_API_KEY", "private-test-key")
+    (tmp_path / "entry.py").write_text("pass")
+    (tmp_path / ".game_modes_cache.json").write_text('[{"name":"test","game_modes":[]}]')
+    (tmp_path / "src/training").mkdir(parents=True)
+    (tmp_path / "src/training/daily_topics.json").write_text("{}")
+    (tmp_path / ".env.mcp").write_text("APW_ALLOWED_TELEGRAM_ID=42")
+    monkeypatch.setenv("ADMIN_CHAT_ID", "45")
+    monkeypatch.setenv("OWNER_CHAT_ID", "45")
     monkeypatch.setattr(worker, "EDGE", tmp_path)
     monkeypatch.setattr(sys, "argv", ["deploy_worker.py"])
     monkeypatch.setattr(time, "sleep", lambda _: None)
@@ -47,9 +60,19 @@ def rollout(tmp_path, monkeypatch):
         if request.url.host == "api.cloudflare.com":
             assert request.headers["Authorization"] == "Bearer fake"
             if request.method == "POST":
+                if request.url.path.endswith("apw-hands/subdomain"):
+                    assert json.loads(request.content) == {"enabled": False, "previews_enabled": False}
                 return httpx.Response(200,json={"success":True,"result":{"queue_id":"q"}})
+            if request.method == "PUT" and request.url.path.endswith("/apw-hands"):
+                assert b"src/solver/_catalog.py" in request.read()
+                assert b"private-test-key" in request.read() and b"BOT_TOKEN" in request.read()
+                assert b"SUPABASE_SERVICE_ROLE_KEY" in request.read()
+                assert b"GTOW_SYNC_PEPPER" not in request.read() and b"SUPABASE_CONN" not in request.read()
             if request.method == "PUT" and request.url.path.endswith("/apw-api"):
+                assert b"apw-hands" in request.read() and b"private-test-key" not in request.read()
                 assert b"TELEGRAM_WEBHOOK_SECRET" in request.read() and b"EVENTS" in request.read()
+                assert all(key in request.read() for key in (b"BOT_TOKEN", b"OWNER_CHAT_ID", b"ADMIN_CHAT_ID"))
+                assert b"SUPABASE_CONN" not in request.read()
             if request.method == "PUT":
                 return httpx.Response(200, json={"success": True})
         else:
@@ -84,6 +107,7 @@ def test_preflight_is_local_and_rejects_missing_configuration(rollout, tmp_path)
 
 def test_rollout_checks_discovery_and_device_authorization(rollout):
     calls, responses = rollout
+
     worker.main()
     assert responses.keys() <= set(calls)
 
@@ -96,6 +120,7 @@ def test_rollout_checks_discovery_and_device_authorization(rollout):
 ])
 def test_bad_rollout_fails_without_republishing(rollout, path, payload):
     calls, responses = rollout
+
     responses[path] = (200, payload)
     with pytest.raises(RuntimeError):
         worker.main()
@@ -104,6 +129,7 @@ def test_bad_rollout_fails_without_republishing(rollout, path, payload):
 
 def test_missing_consumer_and_webhook_are_connected_without_dropping_updates(rollout):
     calls, responses = rollout
+
     responses["/client/v4/accounts/account/queues"] = (200, {"success":True, "result":[]})
     worker.main()
     assert calls.count("/client/v4/accounts/account/queues") == 2
@@ -117,3 +143,11 @@ def test_no_webhook_change_after_failed_origin_check(rollout):
     with pytest.raises(RuntimeError):
         worker.main()
     assert "/botfake/setWebhook" not in calls
+
+
+def test_solver_is_deployed_before_public_binding(rollout):
+    calls, _ = rollout
+    worker.main()
+    base = "/client/v4/accounts/account/workers/scripts/"
+    assert calls.index(base+"apw-hands") < calls.index(base+"apw-api")
+    assert calls.index(base+"apw-hands/subdomain") < calls.index(base+"apw-api")

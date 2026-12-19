@@ -10,6 +10,7 @@ from pathlib import PurePosixPath
 EXECUTABLE_SUFFIXES = {".js", ".py", ".sh", ".sql", ".ts"}
 PRODUCTION_ROOTS = {
     "chrome-extension",
+    "cloudflare",
     "scripts",
     "src",
     "supabase",

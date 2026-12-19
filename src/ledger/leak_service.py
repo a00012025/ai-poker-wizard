@@ -16,7 +16,10 @@ import logging
 from dataclasses import dataclass, asdict
 from datetime import datetime
 
-import asyncpg
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import asyncpg
 
 logger = logging.getLogger("poker_bot")
 

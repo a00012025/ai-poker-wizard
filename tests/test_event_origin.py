@@ -38,3 +38,8 @@ def test_ticket_acknowledges_only_finished_work(client, monkeypatch, fail):
     assert (response.text.strip() == "OK") is (not fail)
     assert "private" not in response.text
     consume.assert_awaited_once_with(client.app.state.pool, "ticket")
+
+
+def test_queue_consumer_has_no_public_browser_routes(client):
+    for path in ("/v1/training", "/v1/study/analyze", "/v1/drills/preview"):
+        assert client.post(path, json={}).status_code == 404

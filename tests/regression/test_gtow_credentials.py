@@ -166,7 +166,7 @@ def api_request(request, monkeypatch):
 
     transport = Mock(return_value=Mock(status_code=200, content=b"{}"))
     monkeypatch.setattr(gto_api, "_thread_local", threading.local())
-    monkeypatch.setattr(gto_api._session, "get", transport)
+    monkeypatch.setattr(gto_api._session(), "get", transport)
     monkeypatch.setattr(analyze.requests, "request", transport)
     monkeypatch.setattr(analyze, "get_client_id", lambda: "cli")
     if request.param == "solver":

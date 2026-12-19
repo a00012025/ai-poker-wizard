@@ -3,9 +3,7 @@
 import json
 import math
 import re
-from typing import Literal
-
-from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, ValidationError
+from types import SimpleNamespace
 
 from src.hands.position_constants import POSITION_ORDERS
 from src.hands.preflop import continuation_turns, effective_stack
@@ -42,36 +40,63 @@ tables or <=4 players. Only set phase FT or BUBBLE when the caption confirms it.
 Seat order by occupied count: """ + _SEATS
 
 
-class _Read(BaseModel):
-    model_config = ConfigDict(strict=True, allow_inf_nan=False)
+def _require(value, kind):
+    # JSON booleans are not valid integers, even though bool subclasses int.
+    if type(value) is not kind:
+        raise ValueError("unexpected replay field type")
+    return value
 
 
-class _Hero(_Read):
-    hero_hand: str = Field(pattern=r"^([2-9TJQKA][cdhs]){2}$")
-    hero_position: str
-    uncertain: bool = False
+def _hero(data):
+    _require(data, dict)
+    cards = _require(data["hero_hand"], str)
+    if not re.fullmatch(r"([2-9TJQKA][cdhs]){2}", cards):
+        raise ValueError("invalid hero cards")
+    return SimpleNamespace(hero_hand=cards, hero_position=_require(data["hero_position"], str),
+                           uncertain=_require(data.get("uncertain", False), bool))
 
 
-class _Action(_Read):
-    position: str
-    action: str
+def _street(data):
+    _require(data, dict)
+    actions = []
+    for row in _require(data["actions"], list):
+        _require(row, dict)
+        actions.append(SimpleNamespace(position=_require(row["position"], str),
+                                       action=_require(row["action"], str)))
+    board, card = data.get("board"), data.get("card")
+    return SimpleNamespace(actions=actions,
+                           board=None if board is None else _require(board, str),
+                           card=None if card is None else _require(card, str))
 
 
-class _Street(_Read):
-    board: str | None = None
-    card: str | None = None
-    actions: list[_Action]
+def _stack(value):
+    if type(value) not in (int, float):
+        raise ValueError("non-numeric stack")
+    try:
+        amount = float(value)
+    except OverflowError as exc:
+        raise ValueError("stack overflow") from exc
+    if not math.isfinite(amount) or amount <= 0:
+        raise ValueError("invalid stack")
+    return amount
 
 
-class _Replay(_Hero):
-    players_at_table: int
-    player_stacks: list[PositiveFloat]
-    preflop_actions: str
-    dealt: bool
-    streets: list[_Street] = Field(max_length=3)
-    game_format: Literal["cash", "MTTGeneral"] = "MTTGeneral"
-    possible_ft: bool = False
-    phase: Literal["FT", "BUBBLE"] | None = None
+def _replay(data):
+    replay = _hero(data)
+    replay.players_at_table = _require(data["players_at_table"], int)
+    replay.player_stacks = [_stack(x) for x in _require(data["player_stacks"], list)]
+    replay.preflop_actions = _require(data["preflop_actions"], str)
+    replay.dealt = _require(data["dealt"], bool)
+    streets = _require(data["streets"], list)
+    if len(streets) > 3:
+        raise ValueError("too many streets")
+    replay.streets = [_street(street) for street in streets]
+    replay.game_format = data.get("game_format", "MTTGeneral")
+    replay.possible_ft = _require(data.get("possible_ft", False), bool)
+    replay.phase = data.get("phase")
+    if replay.game_format not in ("MTTGeneral", "cash") or replay.phase not in (None, "FT", "BUBBLE"):
+        raise ValueError("invalid tournament metadata")
+    return replay
 
 
 def _wager(code, level):
@@ -162,16 +187,16 @@ async def parse_screenshot(chat_id, image, user_text, *, mime_type, read_json, d
     prompt = _REPLAY + "\nUser caption (tournament stage only): " + json.dumps(user_text)
     first = await read_json(image, mime_type, prompt, usage_acc=usage_acc)
     try:
-        hand = _reconstruct(_Replay.model_validate(first.get("hand")))
-    except (ValidationError, ValueError, KeyError):
+        hand = _reconstruct(_replay(first.get("hand")))
+    except (ValueError, KeyError):
         logger.warning("Vision replay rejected inconsistent table data")
         return None
 
     # Neither the first read nor user-provided clues are sent to the independent check.
     second = await read_json(image, mime_type, _CONFIRM, usage_acc=usage_acc)
     try:
-        check = _Hero.model_validate(second)
-    except ValidationError:
+        check = _hero(second)
+    except (KeyError, ValueError):
         logger.warning("Vision replay missing card or seat confirmation")
         return None
     cards = hand["hero_hand"]

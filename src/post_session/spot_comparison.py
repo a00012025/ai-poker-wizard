@@ -6,7 +6,8 @@ from requests import RequestException
 
 from src.coach.ranges import category_shares
 from src.post_session.action_ev import compare_action_ev
-from src.post_session.live_gtow import LiveGTOW, SpotQuery, _solver_actions
+from src.post_session.live_gtow import LiveGTOW, SpotQuery
+from src.solver.decision import _solver_actions
 from src.post_session.node_navigation import advance_node
 
 

@@ -46,11 +46,25 @@ from src.solver import icm_range
 from src.openai_parse_provider import OpenAIParseProvider, accumulate_usage, read_image_json, response_json
 
 
+def _solver_available(user_id, refresh_token):
+    if refresh_token:
+        return True
+    from src.gtow.api import has_scoped_transport, current_identity
+    return has_scoped_transport() and current_identity()[2] == user_id
+
+
 class PokerSession:
-    def __init__(self, db=None):
-        openai_key = os.getenv("OPENAI_API_KEY")
-        if not openai_key:
-            raise ValueError("OPENAI_API_KEY 環境變數未設定")
+    def __init__(self, db=None, *, client=None, coach_mcp=None):
+        self._owns_client = client is None
+        if self._owns_client:
+            openai_key = os.getenv("OPENAI_API_KEY")
+            if not openai_key:
+                raise ValueError("OPENAI_API_KEY 環境變數未設定")
+            from openai import AsyncOpenAI
+            client = AsyncOpenAI(api_key=openai_key)
+        else:
+            # Worker clients supply only explicitly scoped tool adapters.
+            self.coach_mcp = coach_mcp
 
         self.parse_model = os.getenv("OPENAI_PARSE_MODEL", "gpt-6.1-terra")
         self.parse_reasoning = os.getenv("OPENAI_PARSE_REASONING_EFFORT", "medium")
@@ -65,10 +79,8 @@ class PokerSession:
         self.coach_narrator_max_output_tokens = int(os.getenv("OPENAI_COACH_MAX_OUTPUT_TOKENS", "6000"))
         self.coach_max_tool_calls = int(os.getenv("OPENAI_COACH_MAX_TOOL_CALLS", "24"))
         self.coach_max_evidence_rounds = int(os.getenv("OPENAI_COACH_MAX_EVIDENCE_ROUNDS", "12"))
-        from openai import AsyncOpenAI
-
-        self._openai_coach_client = AsyncOpenAI(api_key=openai_key)
-        self.client = OpenAIParseProvider(self._openai_coach_client)
+        self._openai_coach_client = client
+        self.client = OpenAIParseProvider(client)
         self.histories: dict[int, list[tuple[str, str]]] = {}
         self.hand_contexts: dict[int, dict] = {}
         self.pending_images: dict[int, list] = {}  # chat_id → [(bytes, title)]
@@ -76,6 +88,11 @@ class PokerSession:
         # tool calls back to the hand they're asking about.
         self.last_hand_ids: dict[int, str] = {}
         self.db = db
+
+        if not self._owns_client:
+            # Never propagate raw hand text or provider exception URLs to edge logs.
+            self._logger = logging.Logger("worker.poker_session", level=logging.CRITICAL)
+            return
 
         # Logging. File + stdout, both carry request_id from ContextVar.
         _LOG_DIR.mkdir(exist_ok=True)
@@ -94,7 +111,8 @@ class PokerSession:
 
     async def aclose(self):
         """Release the HTTP pool shared by parsing and coaching."""
-        await self._openai_coach_client.close()
+        if self._owns_client:
+            await self._openai_coach_client.close()
 
     async def _save_usage(self, chat_id, request_type, model, acc, started_at):
         if self.db and acc.get("api_calls"):
@@ -115,7 +133,7 @@ class PokerSession:
         """Restore a missing hand from its snapshot after restart (H3515)."""
         if self.hand_contexts.get(chat_id) is not None:
             return True
-        if not self.db or not refresh_token:
+        if not self.db or not _solver_available(user_id, refresh_token):
             return False
         try:
             last = await self.db.get_last_hand(chat_id)
@@ -244,7 +262,7 @@ class PokerSession:
             ctx = self.hand_contexts.get(chat_id)
             if not ctx:
                 return "請先傳送一手要分析的手牌。"
-            if not refresh_token:
+            if not _solver_available(user_id, refresh_token):
                 return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
             hand = dict(ctx.get("original_hand") or ctx["hand"])
             if mode == "icm":
@@ -380,7 +398,7 @@ class PokerSession:
                 f"📊 辨識完成：{hand['hero_position']} {cards_to_emoji(hand['hero_hand'])} "
                 f"{stack}，正在查詢 GTO 策略..."
             )
-        if not refresh_token:
+        if not _solver_available(user_id, refresh_token):
             return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
         if not image:
             await status("查詢 GTO 策略中...")
@@ -532,9 +550,11 @@ class PokerSession:
         )
 
     async def _chat(self, chat_id: int, user_text: str, **options) -> str:
+        db = getattr(self, "db", None)
         return await run_evidence_chat(
             workflow_deps(self), chat_id, user_text, **options, request_id=request_id_var.get(),
-            tool_specs=coach_tool_specs(bool(getattr(self, "db", None))),
+            tool_specs=coach_tool_specs(bool(db),
+                                        personal_only=getattr(db, "personal_only", False)),
         )
 
     def _append_accepted_history(

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.regression.daily_schema import init_schema
 
 from src.training import daily_plan as plan
 from src.telegram_bot import daily
@@ -70,7 +71,7 @@ def test_today_binds_once_then_counts_only_assigned_sessions(postgres, monkeypat
     from src.telegram_bot.bot import PokerWizardBot
 
     monkeypatch.setenv("ADMIN_CHAT_ID", "7")
-    monkeypatch.setattr(drill_service, "get_user_credentials",
+    monkeypatch.setattr("src.gtow.credentials.get_user_credentials",
                         lambda *a, **kw: SimpleNamespace(access_token="fake", client_id=None))
     drills, sessions, reads = [], [], []
 
@@ -154,12 +155,12 @@ def test_batch_confirm_preserves_partial_success_and_retry(monkeypatch):
     from src.telegram_bot.bot import PokerWizardBot
 
     monkeypatch.setenv("ADMIN_CHAT_ID", "7")
-    monkeypatch.setattr(drill_service, "get_user_credentials",
+    monkeypatch.setattr("src.gtow.credentials.get_user_credentials",
                         lambda *a, **kw: SimpleNamespace(access_token="fake", client_id=None))
     # Exact lines cannot load on this account. Preset filters still work.
-    def unavailable(uid):
+    def unavailable(*args, **kwargs):
         raise RuntimeError("private provider error")
-    monkeypatch.setattr("src.gtow.credentials.get_user_credentials", unavailable)
+    monkeypatch.setattr("src.gtow.api._get_with_retry", unavailable)
     saved = []
 
     def request(method, url, **kw):
@@ -256,12 +257,6 @@ def test_upgrading_active_preflop_preserves_old_and_unsynced_hands_once(postgres
             await tx.rollback()
     postgres(exercise)
 
-
-async def init_schema(conn):
-    from pathlib import Path
-    await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY); INSERT INTO users VALUES (7)")
-    for path in sorted(Path("supabase/migrations").glob("*_daily_training*.sql")):
-        await conn.execute(path.read_text())
 
 
 @pytest.mark.integration

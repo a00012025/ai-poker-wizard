@@ -4,30 +4,10 @@ import json
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from starlette.testclient import TestClient
 
 from src.companion import api
-from tests.companion_fixtures import create_app
 
 pytestmark = pytest.mark.integration
-
-
-def test_stateless_submission_persists_only_permitted_fields(monkeypatch):
-    monkeypatch.setenv("GTOW_SYNC_PEPPER", "k" * 48)
-    monkeypatch.setenv("APW_ORIGIN_KEY", "o" * 48)
-    headers = {"X-APW-Origin": "o" * 48, "Authorization": "Device " + "d" * 48}
-    pool = MagicMock()
-    pool.fetchval = AsyncMock(return_value=17)
-    conn = pool.acquire.return_value.__aenter__.return_value
-    conn.transaction = MagicMock()
-    conn.fetchval = AsyncMock(return_value=False)
-    conn.execute = AsyncMock(return_value="INSERT 0 1")
-    with TestClient(create_app(pool), headers=headers) as client:
-        r = client.post("/v1/study/analyze", json={"text": "abc", "user_id": 999, "token": "x"})
-        assert r.status_code == 202 and r.headers["X-APW-Enqueue"] == "1"
-        ticket = r.json()
-        assert json.loads(conn.execute.await_args.args[3]) == {"text": "abc"}
-        assert ticket["ticket"] == conn.execute.await_args.args[1]
 
 
 @pytest.mark.parametrize("busy,attempts,path,expected", [

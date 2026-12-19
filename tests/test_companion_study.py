@@ -67,9 +67,8 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
     import json
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, MagicMock
+    from src import event_origin
     from starlette.testclient import TestClient
-    from tests.companion_fixtures import create_app
-    from src.companion.api import execute_operation
 
     from src.gtow import api, credentials
     from src.solver import analyze_hand
@@ -107,26 +106,24 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
     pool = MagicMock(fetchval=AsyncMock(return_value=42))
     conn = pool.acquire.return_value.__aenter__.return_value
     conn.transaction = MagicMock()
-    conn.fetchval = AsyncMock(side_effect=[42, False, "paired"])
+    conn.fetchval = AsyncMock(return_value="paired")
     conn.execute = AsyncMock(return_value="INSERT 0 1")
     pool.execute = AsyncMock()
     monkeypatch.setattr(credentials, "get_user_credentials", lookup)
     monkeypatch.setattr(analyze_hand, "get_spot_solution", solve)
     monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: [])
     body = {"text": "25bb CO AsQs fold", "answer": "我選擇棄牌", "question": "有什麼建議？"}
-    with TestClient(create_app(pool)) as client:
-        result = client.post(f"/v1/study/{operation}", json={**body, "user_id": 9}, headers={
-            "X-APW-Origin": "a" * 48, "Authorization": "Device " + "d" * 48,
-        })
-        assert result.status_code == 202
-        ticket, path, payload, uid, _ = conn.execute.await_args.args[1:]
-        assert ticket == result.json()["ticket"] and uid == 42
-        conn.fetchrow = AsyncMock(return_value={
-            "busy": False, "attempts": 0, "authorized": True, "path": path,
-            "payload": payload, "user_id": uid,
-        })
-        asyncio.run(execute_operation(pool, ticket))
-        status, data = pool.execute.await_args.args[-2:]
+    app = event_origin.create_app()
+    app.state.pool = pool
+    conn.fetchrow = AsyncMock(return_value={
+        "busy": False, "attempts": 0, "authorized": True, "path": f"study/{operation}",
+        "payload": json.dumps({**body, "user_id": 9}), "user_id": 42,
+    })
+    client = TestClient(app)
+    result = client.post("/v1/events", json={"kind": "operation", "ticket": "t"*32},
+                         headers={"X-APW-Origin": "a" * 48})
+    assert result.text.strip() == "OK"
+    status, data = pool.execute.await_args.args[-2:]
     assert status == 200
     response = json.loads(data)
     assert any(body["answer"] in request for request in requests)
@@ -145,7 +142,7 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
 def test_missing_personal_account_never_falls_back_to_owner(monkeypatch):
     from unittest.mock import AsyncMock
 
-    monkeypatch.setattr(study.Database, "get_user_gto_token", AsyncMock(return_value=None))
+    monkeypatch.setattr("src.database.Database.get_user_gto_token", AsyncMock(return_value=None))
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(InputError, match="GTO Wizard"):
         asyncio.run(study.handle(None, 42, "/study/analyze",

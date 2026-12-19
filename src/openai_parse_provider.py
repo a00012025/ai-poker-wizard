@@ -48,7 +48,12 @@ class OpenAIParseProvider:
 
 def is_retryable_provider_error(error: Exception) -> bool:
     """Retry only transient network and provider failures."""
-    from openai import APIConnectionError, APITimeoutError, APIStatusError
+    try:
+        from openai import APIConnectionError, APITimeoutError, APIStatusError
+    except ModuleNotFoundError as exc:
+        if exc.name != "openai":
+            raise
+        return isinstance(error, (ConnectionError, TimeoutError))
 
     return isinstance(error, (APIConnectionError, APITimeoutError)) or (
         isinstance(error, APIStatusError)

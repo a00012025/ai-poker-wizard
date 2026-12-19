@@ -5,8 +5,11 @@ import re
 import uuid
 from functools import partial
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import ContextTypes
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from telegram import InlineKeyboardMarkup, Update
+    from telegram.ext import ContextTypes
 
 from src.coach.followups import extract_followups, suggested_questions
 from src.solver.tree_policy import supports_single_size
@@ -16,11 +19,11 @@ from .delivery import _ResilientStatus, _send_reply
 def _review_buttons(bot, ctx, study):
     rows = []
     if study and (url := bot._build_gto_solution_url(ctx)):
-        rows.append([InlineKeyboardButton("🧙 在 GTO Wizard 開啟", url=url)])
+        rows.append([dict(text="🧙 在 GTO Wizard 開啟", url=url)])
     hand_id = ctx.get("hand_id")
     # Four bytes reserved for hdm: in Telegram's 64-byte callback.
     if ctx.get("hand") and isinstance(hand_id, str) and re.fullmatch(r"[A-Za-z0-9_]{1,60}", hand_id):
-        rows.append([InlineKeyboardButton("🎯 建立 Drill", callback_data=f"hdm:{hand_id}")])
+        rows.append([dict(text="🎯 建立 Drill", callback_data=f"hdm:{hand_id}")])
     return rows
 
 
@@ -58,14 +61,14 @@ def _build_followup_markup(
         ctx["_followup_answered"] = set()
 
         keyboard = [
-            [InlineKeyboardButton(q, callback_data=f"fq:{i}")]
+            [dict(text=q, callback_data=f"fq:{i}")]
             for i, q in button_map.items()
         ]
         if ctx.get("solution_size") and supports_single_size(ctx.get("original_hand") or hand):
             target = "Multi" if ctx["solution_size"] == "single" else "Single"
             key = "size-" + uuid.uuid4().hex
             button_map[key] = f"切換到 {target} Size"
-            keyboard.append([InlineKeyboardButton(button_map[key], callback_data=f"fq:{key}")])
+            keyboard.append([dict(text=button_map[key], callback_data=f"fq:{key}")])
 
         if include_gto_link or include_drill:
             keyboard.extend(_review_buttons(bot, ctx, include_gto_link))
@@ -73,7 +76,7 @@ def _build_followup_markup(
             return None
 
         ctx["_followup_sent"] = True
-        return InlineKeyboardMarkup(keyboard)
+        return bot._rows_to_markup(keyboard)
 
     except Exception:
         return None
@@ -82,7 +85,7 @@ def _build_followup_markup(
 def _build_gto_link_markup(bot, chat_id: int) -> InlineKeyboardMarkup | None:
     ctx = bot.session_manager.hand_contexts.get(chat_id)
     rows = _review_buttons(bot, ctx, True) if ctx else []
-    return InlineKeyboardMarkup(rows) if rows else None
+    return bot._rows_to_markup(rows)
 
 
 def _build_gto_solution_url(bot, ctx: dict) -> str | None:

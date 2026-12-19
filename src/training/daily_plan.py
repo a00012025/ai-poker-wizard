@@ -1,46 +1,29 @@
 """Two independent quotas per training day. Rest days never consume a pair."""
+import json
 from collections import Counter
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-TARGET = 50
-TPE = ZoneInfo("Asia/Taipei")
-_SPOTS = {
-    "rfi": "RFI", "bb": "BB Defense", "open": "Facing Open",
-    "threebet": "Facing 3bet", "short_rfi": "短碼 RFI", "squeeze": "Facing Open + Call",
-    "bvb_preflop": "BvB Preflop",
-}
-_SCENARIOS = {"standard": "ChipEV 等碼", "chip": "ChipEV 非對稱", "icm": "ICM 非對稱"}
-_MODES = tuple(_SCENARIOS)
-
-
-def _preflop_key(mode, spot):
-    # Existing standard assignments and scores retain their original key.
-    return spot if mode == "standard" else f"{mode}_{spot}"
-
-
-_PARTS = {_preflop_key(mode, spot): (mode, spot) for mode in _MODES for spot in _SPOTS}
+_TOPICS = json.loads(Path(__file__).with_name("daily_topics.json").read_text(encoding="utf-8"))
+TARGET = _TOPICS["target"]
+try:
+    TPE = ZoneInfo("Asia/Taipei")
+except ZoneInfoNotFoundError:
+    TPE = timezone(timedelta(hours=8))
+PREFLOP = _TOPICS["preflop"]
+POSTFLOP = _TOPICS["postflop"]
+MIXED, = _TOPICS["mixed"]
+NAMES = PREFLOP | POSTFLOP | _TOPICS["mixed"]
 
 
 def preflop_parts(node: str) -> tuple[str, str]:
-    if node not in _PARTS:
+    if node not in PREFLOP:
         raise ValueError("未知翻前主題")
-    return _PARTS[node]
-
-
-PREFLOP = {node: f"{_SPOTS[spot]} · {_SCENARIOS[mode]}"
-           for node, (mode, spot) in _PARTS.items()}
-POSTFLOP = {
-    "ip_blinds": "SRP IP vs Blinds", "blinds_ip": "SRP Blinds vs IP",
-    "oop_field": "SRP OOP vs IP", "ip_field": "SRP IP vs OOP",
-    "bvb": "BvB Flop", "three_ip": "3bet Pot IP", "three_oop": "3bet Pot OOP",
-    "turn_xx": "Turn after X-X", "turn_bc": "Turn after B-C",
-    "turn_xrc": "Turn after X-R-C",
-}
-MIXED = "mixed_flop"
-NAMES = PREFLOP | POSTFLOP | {MIXED: "綜合翻牌"}
-_SPOT_ORDER = tuple(_SPOTS)
-_POST_ORDER = tuple(POSTFLOP) * 2 + (MIXED,)
+    if node.startswith(("chip_", "icm_")):
+        mode, spot = node.split("_", 1)
+        return mode, spot
+    return "standard", node
 
 
 def current_number(days, now: datetime) -> int:
@@ -77,18 +60,11 @@ def _start(cycle):
     return regular + regular // 6 + 1
 
 
-def _regular_pairs():
-    for index, post in enumerate(_POST_ORDER):
-        lap, seat = divmod(index, len(_SPOT_ORDER))
-        mode = _MODES[(seat + lap) % len(_MODES)]
-        yield [_preflop_key(mode, _SPOT_ORDER[seat]), post]
-
-
 def schedule(number, days):
     """Replay frozen assignments, swapping displaced topics into later slots."""
     cycle = cycle_number(number)
     start, stop = _start(cycle), _start(cycle + 1)
-    pairs = iter(_regular_pairs())
+    pairs = (pair.copy() for pair in _TOPICS["rotation"])
     rows = {n: None if is_review(n) else next(pairs) for n in range(start, stop)}
     for day in days:
         n = day["number"]

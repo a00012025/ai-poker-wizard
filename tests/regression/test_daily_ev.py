@@ -1,4 +1,5 @@
 import pytest
+from tests.regression.daily_schema import init_schema
 
 
 @pytest.mark.integration
@@ -8,17 +9,18 @@ def test_family_review_uses_owner_online_evidence_with_minimum_clean_sample(post
     monkeypatch.setenv("OWNER_CHAT_ID", "7")
 
     async def scenario(conn):
+        tx = conn.transaction()
+        await tx.start()
+        try:
+            await init_schema(conn)
+            await exercise(conn)
+        finally:
+            await tx.rollback()
+
+    async def exercise(conn):
         assert await review_losses(conn, 8) == {}
         await conn.execute("""
-            CREATE TEMP TABLE ledger_hands (gtow_hand_id text, source text);
             INSERT INTO ledger_hands VALUES ('a','online'), ('b','live');
-            CREATE TEMP TABLE ledger_decisions (
-                spot_category text, hero_cat text, villain_cat text, played_depth_bb real,
-                ev_loss_bb real, gtow_hand_id text DEFAULT 'a', source text DEFAULT 'online',
-                strategy_context text DEFAULT 'chipev', spot_leaf text DEFAULT 'leaf',
-                excluded bool DEFAULT false, discarded bool DEFAULT false,
-                confidence real DEFAULT 1, played_at timestamptz DEFAULT now(),
-                pot_type text, ip_oop text, flop_seq text);
             INSERT INTO ledger_decisions (spot_category,hero_cat,villain_cat,played_depth_bb,ev_loss_bb)
             SELECT 'RFI', CASE WHEN n <= 40 THEN 'EP' ELSE 'LP' END,NULL,25,
                    CASE WHEN n <= 40 THEN 0 ELSE 1 END FROM generate_series(1,50) n;
@@ -45,6 +47,8 @@ def test_family_review_uses_owner_online_evidence_with_minimum_clean_sample(post
                          ('online','a',false,false,1,91,'chipev'),
                          ('online','a',false,false,1,0,'icm')) t(source,hand,x,d,c,age,context)
         """)
+        assert not await conn.fetch("SELECT * FROM daily_review_losses(1,7,25)")
+        assert not await conn.fetch("SELECT * FROM daily_review_losses(1,NULL,25)")
         assert await review_losses(conn, 7) == {
             "short_rfi": (20, 50), "bvb_preflop": (50, 50), "ip_blinds": (25, 50),
             "turn_bc": (25, 50), "bb": (50, 50), "squeeze": (50, 50),

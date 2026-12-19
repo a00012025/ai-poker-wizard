@@ -1,39 +1,3 @@
-import hashlib
-import hmac
-from unittest.mock import AsyncMock
-
-import pytest
-from starlette.testclient import TestClient
-
-from tests.companion_fixtures import create_app
-
-KEY = "a" * 48
-DEVICE = "d" * 48
-
-
-@pytest.fixture
-def api(monkeypatch):
-    monkeypatch.setenv("GTOW_SYNC_PEPPER", KEY)
-    monkeypatch.setenv("APW_ORIGIN_KEY", KEY)
-    pool = AsyncMock()
-    digest = hmac.new(KEY.encode(), ("device:v1:" + DEVICE).encode(), hashlib.sha256).hexdigest()
-    pool.fetchval.side_effect = lambda query, credential: 17 if credential == digest else None
-    pool.fetch.return_value = []
-    with TestClient(create_app(pool)) as client:
-        client.headers.update({"X-APW-Origin": KEY, "Authorization": "Device " + DEVICE})
-        yield client, pool
-
-
-def test_authenticates_both_hops_and_ignores_supplied_identity(api):
-    client, pool = api
-    for headers in ({"Authorization": ""}, {"Authorization": "Device " + "x" * 40},
-                    {"X-APW-Origin": "bad"}):
-        assert client.post("/v1/training", headers=headers, json={}).status_code == 401
-    pool.fetch.assert_not_awaited()
-    assert client.post("/v1/training", json={"user_id": 99}).json()["slots"] == []
-    assert pool.fetch.await_args.args[1:] == (17,)
-
-
 def test_compose_only_binds_browser_services_to_loopback():
     import yaml
     from pathlib import Path

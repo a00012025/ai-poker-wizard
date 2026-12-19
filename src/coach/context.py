@@ -15,9 +15,9 @@ def _numbered_spots(context):
 
 def decision_evidence(context: dict) -> list[str]:
     """Preload every played decision with the MCP handler, without re-solving."""
-    from src.post_session.hand_analysis import HandAnalysisService
+    from src.solver.decision import DecisionReader
 
-    service = HandAnalysisService()
+    service = DecisionReader()
     parsed = context.get("hand") or {}
     hand = None if context.get("no_hero_hand") else (
         parsed.get("hero_hand") or context.get("hero_hand")
@@ -39,7 +39,7 @@ def decision_evidence(context: dict) -> list[str]:
 def compact_evidence(ctx: dict | None, hand_id: str) -> str:
     """Strict node identity without the old giant range/system prompt."""
     from src.coach.nodes import villain_aggression_marker
-    from src.post_session.hand_analysis import solver_spot_from_params
+    from src.solver.decision import solver_spot_from_params
 
     if not ctx:
         return "目前沒有已分析手牌。"

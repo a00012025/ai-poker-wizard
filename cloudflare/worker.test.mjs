@@ -12,23 +12,33 @@ test('public requests cannot schedule jobs or select an arbitrary origin', async
     assert.equal((await worker.fetch(post(path), env)).status, 404);
   }
   assert.equal(relay.mock.callCount(), 0);
-  await worker.fetch(post('/v1/training'), env);
-  const [url, options] = relay.mock.calls[0].arguments;
-  assert.equal(url, 'https://origin.ai-poker-wizard.app/v1/training');
-  assert.equal(options.headers['X-APW-Origin'], 'test-origin');
-  assert.equal(options.headers.Authorization, 'Device test');
+  for (const path of ['/v1/training','/v1/study/analyze','/v1/drills/preview']) {
+    const r = await worker.fetch(post(path), paired());
+    assert.equal(r.status,401);
+  }
+  assert.equal(relay.mock.callCount(), 0);
 });
 
+function paired() {
+  return {...events(), SUPABASE_URL:'https://db.example.org', SUPABASE_SECRET_KEY:'fake-key',
+    GTOW_SYNC_PEPPER:'p'.repeat(32)};
+}
 
-test('Workers runtime supports manual redirect and never passes an origin redirect to Chrome', async t => {
-  t.mock.method(globalThis, 'fetch', async (_url, init) => {
-    if (!['follow','manual'].includes(init.redirect)) throw new TypeError('Unsupported Workers redirect');
-    return Response.redirect('https://example.org', 307);
+test('browser reads never go to the event origin, even if Supabase is unavailable',async t=>{
+  const urls=[];
+  t.mock.method(globalThis,'fetch', async url=>{
+    urls.push(new URL(url.url || url).hostname);
+    return Response.json({message:'offline'}, {status:503});
   });
-  const response = await worker.fetch(post('/v1/training'), env);
-  assert.equal(response.status, 502);
-  assert.equal(response.headers.get('Location'), null);
+  const response=await worker.fetch(authorized('/v1/training'),paired());
+  assert.equal(response.status,503);
+  assert.ok(urls.length && urls.every(u=>u==='db.example.org'));
 });
+
+function authorized(path) {
+  return new Request('https://api.ai-poker-wizard.app'+path, {method:'POST',
+    headers:{authorization:'Device '+'t'.repeat(42)},body:'{}'});
+}
 
 function events() {
   const sent = [];
@@ -60,12 +70,20 @@ test('manual credentials bypass queue storage and cannot redirect', async t => {
 });
 
 test('only new operations go to the queue, never the device authentication', async t => {
-  const e=events();
-  t.mock.method(globalThis,'fetch',async()=>Response.json({ticket:'abc'},
-    {status:202,headers:{'X-APW-Enqueue':'1'}}));
-  assert.equal((await worker.fetch(post('/v1/study/analyze'),e)).status,202);
-  await worker.fetch(post('/v1/operations/result'),e);
-  assert.deepEqual(e.sent,[{kind:'operation',ticket:'abc'}]);
+  const e=paired();
+  t.mock.method(globalThis,'fetch',async url=>{
+    const target=new URL(url.url || url);
+    assert.equal(target.hostname,'db.example.org');
+    if(target.pathname.endsWith('/gtow_sync_devices')) return Response.json([{id:'dev',user_id:17}]);
+    assert.ok(target.pathname.endsWith('/rpc/submit_companion_operation'));
+    return Response.json('accepted');
+  });
+  const response=await worker.fetch(authorized('/v1/study/analyze'),e);
+  assert.equal(response.status,202);
+  const {ticket}=await response.json();
+  assert.ok(ticket);
+  await worker.fetch(authorized('/v1/operations/result'),e);
+  assert.deepEqual(e.sent,[{kind:'operation',ticket}]);
 });
 
 test('scheduled work uses event time and retries an incomplete delivery',async t=>{
@@ -104,4 +122,16 @@ test('ingest enters the queue only after authenticated durable admission', async
   accepted=true;
   assert.equal((await worker.fetch(request(),e)).status,200);
   assert.deepEqual(e.sent,[{kind:'ingest'}]);
+});
+
+test('completed ticket redelivery never wakes Python or repeats a write', async t=>{
+  const urls=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    urls.push(new URL(url.url || url).pathname);
+    return Response.json({state:'done'});
+  });
+  const message={body:{kind:'operation',ticket:'t'.repeat(32)},ack(){this.done=true},retry(){this.again=true}};
+  await worker.queue({messages:[message]},paired());
+  assert.deepEqual(urls,['/rest/v1/rpc/claim_companion_operation']);
+  assert.ok(message.done && !message.again);
 });

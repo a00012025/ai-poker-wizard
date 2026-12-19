@@ -1,5 +1,5 @@
 """Exercise an actual review assignment when the ledger is unavailable."""
-from pathlib import Path
+from tests.regression.daily_schema import init_schema
 from types import SimpleNamespace
 
 import pytest
@@ -18,9 +18,7 @@ def test_ledger_unavailable_still_assigns_review_and_warns(postgres, monkeypatch
         tx = conn.transaction()
         await tx.start()
         try:
-            await conn.execute("CREATE TABLE users (user_id bigint PRIMARY KEY); INSERT INTO users VALUES (7)")
-            for path in sorted(Path("supabase/migrations").glob("*_daily_training*.sql")):
-                await conn.execute(path.read_text())
+            await init_schema(conn)
             await conn.execute("""
                 INSERT INTO daily_training(user_id, number, slot, node, hands, score, assigned_on, finished_at)
                 SELECT 7, n, slot, node, 50, 0.7, current_date - (8 - n), now() - (8 - n) * interval '1 day'

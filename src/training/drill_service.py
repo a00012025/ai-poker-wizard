@@ -14,9 +14,7 @@ from datetime import datetime
 from typing import Callable
 from urllib.parse import parse_qsl, urlsplit
 
-import requests
 
-from src.gtow.credentials import get_user_credentials, retry_after_unauthorized
 from src.training.trainer_url import ALL_TRAINER_GROUPS
 
 
@@ -133,12 +131,19 @@ class GTOWDrillClient:
     """Per-user authenticated client; request function is injectable in tests."""
 
     def __init__(self, user_id: int, refresh_token: str,
-                 request_fn: Callable = requests.request):
+                 request_fn: Callable | None = None, *, scoped_request=None):
         self.user_id = int(user_id)
         self.refresh_token = refresh_token
         self.request_fn = request_fn
+        self.scoped_request = scoped_request
 
     def _request(self, method: str, path: str, **kwargs):
+        if self.scoped_request is not None:
+            return self.scoped_request(method, path, kwargs.get("json"))
+
+        import requests
+        from src.gtow.credentials import get_user_credentials, retry_after_unauthorized
+
         for attempt in range(2):
             credentials = get_user_credentials(
                 self.user_id, fallback_refresh=self.refresh_token)
@@ -150,7 +155,7 @@ class GTOWDrillClient:
             }
             if credentials.client_id:
                 headers["gwclientid"] = credentials.client_id
-            response = self.request_fn(
+            response = (self.request_fn or requests.request)(
                 method,
                 f"{API_BASE}{path}",
                 headers=headers,

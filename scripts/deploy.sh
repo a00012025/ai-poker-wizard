@@ -1,8 +1,11 @@
 #!/bin/bash
 set -eo pipefail
 
-if (( $# )); then
-  [[ $# == 1 && $1 == --dependency-tag ]] || { echo "Usage: $0 [--dependency-tag]" >&2; exit 2; }
+export APW_EDGE_ONLY=0
+if [[ $# == 1 && $1 == --edge-only ]]; then
+  export APW_EDGE_ONLY=1
+elif (( $# )); then
+  [[ $# == 1 && $1 == --dependency-tag ]] || { echo "Usage: $0 [--dependency-tag|--edge-only]" >&2; exit 2; }
   cd "$(dirname "$0")/.."
   # Dependencies are the first stage. Ignore the runtime image and application files.
   key=$(awk 'toupper($1) == "FROM" && ++stage == 2 {exit} {print}' Dockerfile |
@@ -29,8 +32,8 @@ fi
 source scripts/supabase_cli.sh
 configure_supabase_cli
 export APW_STATELESS=1
-python scripts/deploy_worker.py --preflight
-docker compose config --quiet
+PYTHONPATH=. python scripts/deploy_worker.py --preflight
+if [[ "$APW_EDGE_ONLY" == 0 ]]; then docker compose config --quiet; fi
 
 # Run Supabase migrations (project already linked)
 supabase db push
@@ -48,13 +51,15 @@ supabase functions deploy gtow-sync \
 curl -fsS "https://${PROJECT_REF}.supabase.co/functions/v1/gtow-sync/health"
 echo
 
-# Only a locally prebuilt image for this exact dependency recipe may bypass installation.
-deps=$(bash scripts/deploy.sh --dependency-tag)
-if docker image inspect "$deps" >/dev/null 2>&1; then
-  docker compose build --build-arg "DEPS=$deps"
-else
-  docker compose build
+if [[ "$APW_EDGE_ONLY" == 0 ]]; then
+  # Only a locally prebuilt image for this exact dependency recipe may bypass installation.
+  deps=$(bash scripts/deploy.sh --dependency-tag)
+  if docker image inspect "$deps" >/dev/null 2>&1; then
+    docker compose build --build-arg "DEPS=$deps"
+  else
+    docker compose build
+  fi
+  docker compose up -d --remove-orphans --wait --wait-timeout 180
 fi
-docker compose up -d --remove-orphans --wait --wait-timeout 180
-python scripts/deploy_worker.py
+PYTHONPATH=. python scripts/deploy_worker.py
 '
