@@ -22,7 +22,7 @@ def test_twelfth_day_retests_lowest_weighted_score_per_street_this_cycle():
             day(14, ("bb", "blinds_ip"), (.7, .9)),
             day(17, ("rfi", "turn_xx"), (1, .75), (100, 50))]
     assert plan.pair_for(24, days) == ("bb", "turn_xx")
-    assert plan.pair_for(25, days) == ("rfi", "ip_blinds")
+    assert plan.pair_for(25, days) == ("icm_rfi", "ip_blinds")
 
 
 def test_rest_days_and_taipei_midnight():
@@ -114,7 +114,7 @@ def test_short_rfi_has_separate_retest_and_does_not_shift_next_cycle():
     days = [day(1, ("rfi", "ip_blinds")), day(5, ("short_rfi", "ip_field"), (.55, .87))]
     assert plan.pair_for(5, days) == ("short_rfi", "ip_field")
     assert plan.pair_for(12, days) == ("short_rfi", "ip_field")
-    assert plan.pair_for(13, days) == ("rfi", "ip_blinds")
+    assert plan.pair_for(13, days) == ("chip_rfi", "ip_blinds")
     text, _ = daily.overview([])
     assert "01　RFI" in text and "05　短碼 RFI" in text
 
@@ -123,14 +123,14 @@ def test_library_preview_can_build_only_this_cycle_or_all_variants():
     from src.training.daily_session import library
     from src.training.daily_links import is_custom
     items = library()
-    assert len(items) == 26
-    assert sum(not is_custom(node) for node, _ in items) == 14
+    assert len(items) == 40
+    assert sum(not is_custom(node) for node, _ in items) == 28
     assert ("rfi", 1) in items and ("short_rfi", 1) in items
-    assert len(library(3)) == 17 and ("turn_bc", 3) in library(3)
+    assert len(library(3)) == 31 and ("turn_bc", 3) in library(3)
     text, buttons = daily.preview()
     assert "30–100bb" in text and "UTG–SB" not in text
     assert "BvB Preflop" in text
-    assert "26" in text and "17" in text
+    assert "40" in text and "31" in text
     assert {buttons[i][0].callback_data for i in (0, 1)} == {"daily:build", "daily:cycle"}
 
 
@@ -177,21 +177,24 @@ def test_batch_confirm_preserves_partial_success_and_retry(monkeypatch):
     for option, failures in enumerate((3, 12)):
         query.data = choices[option][0].callback_data
         asyncio.run(daily.show(bot, update, None))
-        assert len(saved) == 14
+        assert len(saved) == 28
         text = query.edit_message_text.await_args.args[0]
         assert f"失敗 {failures} 組" in text
         assert "Turn after X-X" in text and "private provider error" not in text
-    assert {d["settings"]["gmff_variant"] for d in saved if d["settings"]["fh_actions"] == "RFI"} == {
+    rfi = [d["settings"] for d in saved if d["settings"]["fh_actions"] == "RFI"]
+    assert {p["gmff_variant"] for p in rfi if "average_stack" not in p} == {
         "with_limps", "no_limps"}
+    assert {(p["gametype"], p["average_stack"]) for p in rfi if "average_stack" in p} == {
+        (game, avg) for game in ("MTTGeneral_8m", "MTTGeneral_ICM8m1000PTBUBBLE152PT")
+        for avg in ("40,30", "20")}
 
 
 def test_broad_cycle_keeps_separate_blinds_field_and_turn_lines():
-    assert set().union(*plan.PAIRS) == set(plan.NAMES)
     assert [plan.pair_for(i, []) for i in range(1, 12)] == [
-        ("rfi", "ip_blinds"), ("bb", "blinds_ip"), ("open", "oop_field"),
-        ("threebet", "three_ip"), ("short_rfi", "ip_field"), ("squeeze", "three_oop"),
-        ("bvb_preflop", "bvb"), ("bb", "turn_xx"), ("open", "turn_bc"),
-        ("rfi", "ip_blinds"), ("threebet", "turn_xrc"),
+        ("rfi", "ip_blinds"), ("chip_bb", "blinds_ip"), ("icm_open", "oop_field"),
+        ("chip_threebet", "three_ip"), ("short_rfi", "ip_field"), ("chip_squeeze", "three_oop"),
+        ("icm_bvb_preflop", "bvb"), ("bb", "turn_xx"), ("chip_open", "turn_bc"),
+        ("icm_rfi", "ip_blinds"), ("threebet", "turn_xrc"),
     ]
     text, _ = daily.overview([])
     assert "12　" in text and "Day 1/12" in text
@@ -292,3 +295,34 @@ def test_today_advances_once_when_finishing_yesterdays_pair(postgres, background
             await tx.rollback()
 
     postgres(exercise)
+
+
+def test_every_three_cycles_cover_all_stack_scenarios_without_relying_on_retests():
+    spots = {"rfi", "bb", "open", "threebet", "short_rfi", "squeeze", "bvb_preflop"}
+    expected = {prefix + spot for prefix in ("", "chip_", "icm_") for spot in spots}
+    for first in (1, 13, 25):
+        covered = set()
+        for start in range(first, first + 36, 12):
+            pairs = [plan.pair_for(i, []) for i in range(start, start + 11)]
+            nodes = {pre for pre, _ in pairs}
+            assert len(nodes) == 11
+            assert {plan.preflop_parts(node)[1] for node in nodes} == spots
+            assert {post for _, post in pairs} == set(plan.POSTFLOP)
+            covered.update(nodes)
+        assert covered == expected == set(plan.PREFLOP)
+
+
+@pytest.mark.chat_contract
+def test_asymmetric_retests_and_training_map_keep_same_spot_scores_separate():
+    days = [day(1, ("rfi", "ip_blinds")), day(2, ("chip_rfi", "blinds_ip"), (.8, .95)),
+            day(3, ("icm_rfi", "oop_field"), (.65, .8))]
+    assert plan.pair_for(12, days) == ("icm_rfi", "oop_field")
+    text, _ = daily.overview(days)
+    assert len(text) <= 4096
+    assert "ChipEV 非對稱" in text and "ICM 非對稱" in text
+    assert "3/21" in text and "ChipEV 等碼" in text
+    assert "50 手 · 80.0%" in text and "50 手 · 65.0%" in text
+    _, rows = daily._picker("pick:2147483647:0:chip_bvb_preflop")
+    callbacks = [row[0].callback_data for row in rows]
+    assert all(len(c.encode()) <= 64 for c in callbacks)
+    assert "daily:set:2147483647:0:chip_bvb_preflop:icm_bvb_preflop" in callbacks

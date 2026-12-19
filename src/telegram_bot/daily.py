@@ -54,7 +54,11 @@ def overview(days):
     number = plan.current_number(days, datetime.now(plan.TPE))
     start = number - (number - 1) % plan.LENGTH
     cycle = {day["number"]: day for day in days if day["number"] >= start}
-    lines = [f"📅 {_heading(number)} · 每組 {plan.TARGET} 手"]
+    stats = plan.scores(days)
+    covered = sum(stats.get(key, (0, 0))[0] >= plan.TARGET for key in plan.PREFLOP)
+    lines = [f"📅 {_heading(number)} · 每組 {plan.TARGET} 手",
+             "翻前每輪練 7 種情境，按課表練滿 3 輪涵蓋 21 組。",
+             f"歷輪累計滿 {plan.TARGET} 手的翻前主題　{covered}/{len(plan.PREFLOP)}"]
     for n in range(start, start + plan.LENGTH):
         day = cycle.get(n)
         if day:
@@ -67,7 +71,6 @@ def overview(days):
         mark = "✅" if day and day["completed_at"] else "▶" if n == number else "·"
         labels = [plan.NAMES[key] for key in pair]
         lines.append(f"{mark} {n-start+1:02}　{' ／ '.join(labels)}")
-    stats = plan.scores(days)
     lines.append("\n訓練地圖 · 歷輪已同步手數與 GTO Score")
     for key, name in plan.NAMES.items():
         hands, score = stats.get(key, (0, 0))
@@ -81,12 +84,13 @@ def preview():
     custom = sum(is_custom(node) for node, _ in items)
     presets = "\n".join(f"{plan.NAMES[key]} · {preflop_link(key)[1]}"
                         for key in ("rfi", "short_rfi", "bvb_preflop"))
-    text = (f"本輪 {len(plan.NAMES)} 個主題，每組 {plan.TARGET} 手。\n"
+    text = (f"共 {len(plan.NAMES)} 個主題，每組 {plan.TARGET} 手。\n"
             f"完整題庫共 {len(items)} 組，含 {len(items)-custom} 組預設、{custom} 組轉牌 Custom Spot。\n"
+            "翻前 7 種情境 × 3 種設定，每輪輪替。非對稱題混合多種籌碼分布。等碼範例\n"
             f"{presets}\n"
             "翻牌混合位置和碼深，轉牌三條行動線每輪更換情境。\n"
             "相同設定沿用原題，變更的設定另建新題，保留舊紀錄。重建後請重新開啟 /today。")
-    return text, [[_button(f"只建本輪 {len(plan.NAMES)} 組", "cycle")],
+    return text, [[_button(f"全部主題＋本輪轉牌 {len(plan.NAMES)} 組", "cycle")],
                   [_button(f"確認重建整套 {len(items)} 組", "build")],
                   [_button("返回課表", "map")]]
 
