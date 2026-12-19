@@ -1,4 +1,4 @@
-"""Keep the Telegram bot and MCP server in one container lifecycle."""
+"""Keep Telegram, MCP and the extension API in one container lifecycle."""
 
 from __future__ import annotations
 
@@ -21,15 +21,40 @@ REQUIRED_MCP_ENV = (
 )
 
 
-def service_commands(env: Mapping[str, str], *, executable: str = sys.executable) -> tuple[tuple[str, ...], ...]:
-    """Leave the existing bot available until the complete MCP config is supplied."""
-    bot = (executable, "-m", "src.main")
-    if not any(name in env for name in REQUIRED_MCP_ENV):
+Service = tuple[tuple[str, ...], dict[str, str]]
+
+
+def service_commands(env: Mapping[str, str], *, executable: str = sys.executable) -> tuple[Service, ...]:
+    """Give each HTTP process only the settings needed by its own entry point."""
+    cloudflare = "cloudflare" in env.get("COMPOSE_PROFILES", "").split(",")
+    bot_env = dict(env)
+    bot_env.pop("APW_ORIGIN_KEY", None)
+    bot = ((executable, "-m", "src.main"), bot_env)
+    if not cloudflare and not any(name in env for name in REQUIRED_MCP_ENV):
         return (bot,)
     missing = [name for name in REQUIRED_MCP_ENV if not env.get(name, "").strip()]
     if missing:
         raise ValueError("Incomplete MCP OAuth configuration; missing: " + ", ".join(missing))
-    return (bot, (executable, "-m", "src.post_session_mcp"))
+
+    def settings(*keys: str) -> dict[str, str]:
+        shared = ("PATH", "HOME", "LANG", "PYTHONPATH", "SUPABASE_CONN", "OPENAI_API_KEY")
+        return {k: env[k] for k in (*shared, *keys) if k in env} | {"POKER_BOT_PROCESS": "1"}
+
+    mcp = (executable, "-m", "src.post_session_mcp")
+    oauth = settings(*REQUIRED_MCP_ENV, "APW_MCP_HOST")
+    legacy = (mcp, oauth | {"APW_MCP_PORT": "8000"})
+    if not cloudflare:
+        return bot, legacy
+    if len(env.get("APW_ORIGIN_KEY", "")) < 32:
+        raise ValueError("APW_ORIGIN_KEY requires at least 32 characters")
+    review = (mcp, oauth | {"APW_MCP_PORT": "8002",
+                            "APW_MCP_RESOURCE": "https://mcp.ai-poker-wizard.app/mcp"})
+    companion = (
+        (executable, "-m", "uvicorn", "src.companion.api:create_app", "--factory",
+         "--host", "0.0.0.0", "--port", "8001", "--no-access-log"),
+        settings("OWNER_CHAT_ID", "GTOW_SYNC_PEPPER", "APW_ORIGIN_KEY", "APW_CRON_ENABLED"),
+    )
+    return bot, legacy, companion, review
 
 
 def _stop_group(child: subprocess.Popen) -> None:
@@ -41,13 +66,13 @@ def _stop_group(child: subprocess.Popen) -> None:
 
 
 def run(
-    commands: Sequence[Sequence[str]] | None = None,
+    commands: Sequence[Service] | None = None,
     *,
     launch: Callable = subprocess.Popen,
     stop: Callable = _stop_group,
     delay: Callable = time.sleep,
 ) -> int:
-    """Exit if either service exits; relay shutdown to both process groups."""
+    """Stop all process groups when any service exits."""
     if commands is None:
         commands = service_commands(os.environ)
     shutting_down = threading.Event()
@@ -60,8 +85,8 @@ def run(
         previous[signum] = signal.signal(signum, on_signal)
     children = []
     try:
-        for command in commands:
-            children.append(launch(command, start_new_session=True))
+        for command, env in commands:
+            children.append(launch(command, env=env, start_new_session=True))
         failed = None
         while not shutting_down.is_set():
             for child in children:
