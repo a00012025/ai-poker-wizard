@@ -28,6 +28,10 @@ _REQUIRED_TABLES = [
     "daily_training",
     "companion_library",
     "scheduled_jobs",
+    "telegram_updates",
+    "telegram_sessions",
+    "companion_operations",
+    "ledger_archive",
     "gtow_device_pairings",
     "gtow_sync_devices",
     "gtow_token_sync_events",
@@ -544,7 +548,6 @@ class Database:
         parsed_json: dict,
         gto_text: str,
         gto_compact: str | None = None,
-        classifier_conf: float | None = None,
         coaching_text: str | None = None,
     ):
         """Save analysis snapshot. Upsert by hand_id (idempotent)."""
@@ -553,12 +556,11 @@ class Database:
                 """
                 INSERT INTO analysis_snapshots
                     (hand_id, chat_id, source_type, user_input, image_data,
-                     parsed_json, gto_text, gto_compact, classifier_conf, coaching_text)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                     parsed_json, gto_text, gto_compact, coaching_text)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                 ON CONFLICT (hand_id) DO UPDATE SET
                     parsed_json = $6, gto_text = $7, gto_compact = $8,
-                    classifier_conf = COALESCE($9, analysis_snapshots.classifier_conf),
-                    coaching_text = COALESCE($10, analysis_snapshots.coaching_text)
+                    coaching_text = COALESCE($9, analysis_snapshots.coaching_text)
                 """,
                 hand_id,
                 chat_id,
@@ -568,37 +570,7 @@ class Database:
                 json.dumps(parsed_json),
                 gto_text,
                 gto_compact,
-                classifier_conf,
                 coaching_text,
-            )
-
-    async def log_classifier_disagreement(
-        self,
-        chat_id: int,
-        ocr_hand: dict,
-        vision_hand: dict,
-        ocr_conf: float,
-        diff: dict,
-    ):
-        """Insert one row into classifier_disagreement_log.
-
-        These rows feed the future relabel audit: where OCR and OpenAI both
-        looked at the same screenshot and gave different card reads, one of
-        them is wrong and the snapshot is a candidate for human review +
-        expected_json override.
-        """
-        async with self.pool.acquire() as conn:
-            await conn.execute(
-                """
-                INSERT INTO classifier_disagreement_log
-                    (chat_id, ocr_hand, gemini_hand, ocr_conf, diff)
-                VALUES ($1, $2, $3, $4, $5)
-                """,
-                chat_id,
-                json.dumps(ocr_hand, ensure_ascii=False),
-                json.dumps(vision_hand, ensure_ascii=False),
-                float(ocr_conf),
-                json.dumps(diff, ensure_ascii=False),
             )
 
     async def save_tool_call(

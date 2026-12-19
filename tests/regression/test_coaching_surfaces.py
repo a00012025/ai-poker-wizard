@@ -16,7 +16,7 @@ def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image, offlin
     manager.db = AsyncMock()
     manager.db.save_hand_returning_id.return_value = "H24"
     hand = {"hero_hand": "2s2s", "hero_position": "BB", "preflop_actions": "F-R2-F-C"}
-    parsed = dict(hand, __ocr_conf__=0.87, possible_ft=True) if image else hand
+    parsed = dict(hand, possible_ft=True) if image else hand
     manager._parse_hand = manager._parse_hand_from_image = AsyncMock(return_value=parsed)
     manager._reparse_if_rules_invalid = AsyncMock(return_value=hand)
     warning = "重複的牌：2s"
@@ -36,7 +36,7 @@ def test_invalid_hand_keeps_correction_snapshot_and_stops_coaching(image, offlin
     snapshot = manager.db.save_snapshot.await_args.kwargs
     assert snapshot["parsed_json"] == hand
     assert snapshot["coaching_text"] == warning
-    assert snapshot["classifier_conf"] == (0.87 if image else None)
+    assert "classifier_conf" not in snapshot
     assert snapshot["image_data"] == (b"image" if image else None)
     summary.assert_not_called()
     manager.coach_parsed_hand.assert_not_called()
@@ -175,47 +175,20 @@ def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, offline
 
 
 @pytest.mark.integration
-def test_scheduled_jobs_days_and_times(monkeypatch):
-    monkeypatch.delenv("APW_CRON_ENABLED", raising=False)
+def test_explicit_command_registration_limits_owner_menu(monkeypatch):
     import asyncio
-    from datetime import datetime, timedelta
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
-    from zoneinfo import ZoneInfo
-
-    from telegram.ext import JobQueue
     from src import main
 
-    monkeypatch.delenv("SUPABASE_CONN", raising=False)
-    monkeypatch.setenv("OCR_ENABLED", "false")
-    monkeypatch.setattr(main, "db", SimpleNamespace(pool=object()))
-    queue = JobQueue()
     monkeypatch.setenv("ADMIN_CHAT_ID", "42")
     bot = AsyncMock()
-    asyncio.run(main.post_init(SimpleNamespace(job_queue=queue, bot=bot)))
+    asyncio.run(main.register_commands(SimpleNamespace(bot=bot)))
     public, owner = bot.set_my_commands.await_args_list
     assert "lives" not in {cmd.command for cmd in public.args[0]}
     assert "lives" in {cmd.command for cmd in owner.args[0]}
     assert owner.kwargs["scope"].chat_id == 42
-
-    tz = ZoneInfo("Asia/Taipei")
-    now = datetime(2026, 5, 13, 12, tzinfo=tz)  # Wednesday
-    daily = {j.name: j for j in queue.jobs() if j.name != "ingest_request_poller"}
-    assert set(daily) == {"daily_ledger_ingest", "weekly_scorecard", "daily_training_sync"}
-    assert daily["daily_training_sync"].trigger.get_next_fire_time(None, now) == datetime(2026, 5, 13, 23, 55, tzinfo=tz)
     assert {"today", "training"} <= {cmd.command for cmd in owner.args[0]}
-    for name, callback, day, hour, interval in [
-        ("daily_ledger_ingest", main._daily_ledger_ingest_job, 14, 5, 1),
-        ("weekly_scorecard", main._weekly_scorecard_job, 17, 21, 7),
-    ]:
-        job = daily[name]
-        assert job.callback is callback
-        first = job.trigger.get_next_fire_time(None, now)
-        assert first == datetime(2026, 5, day, hour, tzinfo=tz)
-        for _ in range(7 // interval):
-            following = job.trigger.get_next_fire_time(first, first)
-            assert following == first + timedelta(days=interval)
-            first = following
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -280,7 +253,7 @@ def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypat
 
     async def review():
         await offline_session.send_image_message(1, b"image", user_text="用 single size 分析", refresh_token="test")
-        await asyncio.sleep(0)
+        offline_session.db.save_snapshot.assert_awaited_once()
         extract.assert_not_awaited()
         await offline_session.send_message(1, "改回 multi size", refresh_token="test")
         await offline_session.send_message(1, "這手換成 single size 看看", refresh_token="test")

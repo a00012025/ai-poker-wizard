@@ -42,48 +42,18 @@ def test_followup_usage_includes_cached_tokens_across_model_calls():
     )
 
 
-def test_bot_restart_preserves_pending_updates():
+def test_telegram_webhook_never_starts_background_pollers():
     from src.telegram_bot.bot import PokerWizardBot
 
-    from unittest.mock import Mock
-
-    bot = object.__new__(PokerWizardBot)
-    bot.session_manager = Mock()
-    bot.log = logging.getLogger(__name__)
-    bot.setup_handlers = Mock()
-    bot.run()
-    bot.setup_handlers.return_value.run_polling.assert_called_once_with(drop_pending_updates=False)
+    app = PokerWizardBot(token="1:test", session_manager=SimpleNamespace()).setup_handlers()
+    assert app.updater is None
 
 
-def test_entrypoint_wires_session_and_lifecycle(monkeypatch):
-    import src.main as entrypoint
+def test_command_setup_surfaces_failure(monkeypatch):
+    from src.main import register_commands
 
-    runs = []
-
-    class Session:
-        parse_model = "openai-parser"
-        coach_narrator_model = "gpt-coach"
-
-        def __init__(self, db):
-            self.db = db
-
-    class Bot:
-        def __init__(self, **kwargs):
-            runs.append(kwargs)
-
-        def run(self, **kwargs):
-            runs.append(kwargs)
-
-    monkeypatch.setenv("BOT_TOKEN", "bot-token")
-    monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
-    monkeypatch.setenv("POKER_BOT_PROCESS", "0")
-    monkeypatch.setattr(entrypoint, "PokerSession", Session)
-    monkeypatch.setattr(entrypoint, "PokerWizardBot", Bot)
-
-    entrypoint.main()
-
-    assert isinstance(runs[0]["session_manager"], Session)
-    assert runs[1] == {
-        "post_init": entrypoint.post_init,
-        "post_shutdown": entrypoint.post_shutdown,
-    }
+    monkeypatch.delenv("ADMIN_CHAT_ID", raising=False)
+    bot = AsyncMock()
+    bot.set_my_commands.side_effect = TimeoutError()
+    with pytest.raises(TimeoutError):
+        asyncio.run(register_commands(SimpleNamespace(bot=bot)))

@@ -60,14 +60,14 @@ def test_gto_cache_put_is_atomic_and_json_safe(cache_file, monkeypatch):
 
 
 @pytest.mark.integration
-def test_container_reuses_solver_and_ocr_data():
+def test_container_uses_cpu_and_disposable_solver_cache():
     import yaml
 
     config = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text())
-    mounts = {target: source for source, target in
-              (mount.split(":") for mount in config["services"]["bot"]["volumes"])}
-    assert mounts["/app/.gto_cache"] == "./.gto_cache"
-    assert mounts["/root/.EasyOCR/model"] in config["volumes"]
+    bot = config["services"]["bot"]
+    assert "runtime" not in bot and "deploy" not in bot
+    assert bot["environment"]["GTO_CACHE_DIR"].startswith("/tmp/")
+    assert bot["environment"]["APW_STATELESS"] == "1"
     assert ".gto_cache/" in (REPO_ROOT / ".dockerignore").read_text().splitlines()
 
 

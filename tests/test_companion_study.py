@@ -68,7 +68,8 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, MagicMock
     from starlette.testclient import TestClient
-    from src.companion.api import create_app
+    from tests.companion_fixtures import create_app
+    from src.companion.api import execute_operation
 
     from src.gtow import api, credentials
     from src.solver import analyze_hand
@@ -105,8 +106,10 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
     monkeypatch.setenv("GTOW_SYNC_PEPPER", "p" * 48)
     pool = MagicMock(fetchval=AsyncMock(return_value=42))
     conn = pool.acquire.return_value.__aenter__.return_value
-    conn.fetchval = AsyncMock(return_value="paired")
-    conn.execute = AsyncMock()
+    conn.transaction = MagicMock()
+    conn.fetchval = AsyncMock(side_effect=[42, False, "paired"])
+    conn.execute = AsyncMock(return_value="INSERT 0 1")
+    pool.execute = AsyncMock()
     monkeypatch.setattr(credentials, "get_user_credentials", lookup)
     monkeypatch.setattr(analyze_hand, "get_spot_solution", solve)
     monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: [])
@@ -115,8 +118,17 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
         result = client.post(f"/v1/study/{operation}", json={**body, "user_id": 9}, headers={
             "X-APW-Origin": "a" * 48, "Authorization": "Device " + "d" * 48,
         })
-    assert result.status_code == 200
-    response = result.json()
+        assert result.status_code == 202
+        ticket, path, payload, uid, _ = conn.execute.await_args.args[1:]
+        assert ticket == result.json()["ticket"] and uid == 42
+        conn.fetchrow = AsyncMock(return_value={
+            "busy": False, "attempts": 0, "authorized": True, "path": path,
+            "payload": payload, "user_id": uid,
+        })
+        asyncio.run(execute_operation(pool, ticket))
+        status, data = pool.execute.await_args.args[-2:]
+    assert status == 200
+    response = json.loads(data)
     assert any(body["answer"] in request for request in requests)
     assert any(body["question"] in request for request in requests) == (operation == "followup")
     assert conn.fetchval.await_args.args[1] == 42

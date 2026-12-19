@@ -10,6 +10,7 @@ from itertools import zip_longest
 from pathlib import Path
 
 from src.hands.position_constants import POSITION_ORDERS
+from src.hands.preflop import effective_stack
 
 
 def _parse_amount(s: str) -> int:
@@ -181,18 +182,7 @@ def parse_hand(text: str, include_folds: bool = False) -> dict | None:
     if (first == "F" and not include_folds) or (first is None and not has_flop):
         return None
 
-    # A partial-ante all-in seat can be absent from the action stream.
-    # Once a flop is dealt, exclude anyone that folded on a later preflop round.
-    if has_flop:
-        live = set(positions) - {p for p, code in actions if code == "F"}
-    else:
-        live = set(positions[positions.index(hero):])
-        for pos, code in actions:
-            if pos == hero:
-                break
-            if code != "F":
-                live.add(pos)
-    effective = min(chips[p] for p in live | {hero}) / bb
+    effective = effective_stack(positions, hero, actions, chips, has_flop) / bb
     hand_id = re.search(r"#(TM\d+)", lines[0])
     tournament = re.search(r"Tournament #(\d+)", lines[0])
     result = {

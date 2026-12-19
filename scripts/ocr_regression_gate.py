@@ -10,11 +10,11 @@ gate a commit/merge.
 Run the SAME image set + ground truth on both sides (same --images / --limit):
 
     # baseline (on main / merge-base):
-    python scripts/ocr_benchmark.py --images data/hand_images/img \
+    python scripts/ocr_benchmark.py --live --images data/hand_images/img \
         --ground-truth data/pokercraft_corpus/ground_truth/ground_truth.jsonl \
         --out /tmp/ocr_base
     # candidate (on your branch, with the OCR change):
-    python scripts/ocr_benchmark.py --images data/hand_images/img \
+    python scripts/ocr_benchmark.py --live --images data/hand_images/img \
         --ground-truth data/pokercraft_corpus/ground_truth/ground_truth.jsonl \
         --out /tmp/ocr_head
     # gate:

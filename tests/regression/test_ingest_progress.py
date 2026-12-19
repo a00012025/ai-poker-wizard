@@ -118,7 +118,6 @@ def test_sync_notifies_and_reviews_only_new_hands(monkeypatch, mode, count):
     bot.send_message.return_value = SimpleNamespace(chat_id=42, message_id=999)
     job = {"id": "req", "user_id": 42, "mode": mode}
     monkeypatch.setenv("OWNER_CHAT_ID", "42")
-    monkeypatch.setattr(runner, "_PENDING_STATUS", {})
     monkeypatch.setattr(runner, "_EDIT_DEBOUNCE_S", 0)
     monkeypatch.setattr(runner, "_claim_next", AsyncMock(return_value=job))
     monkeypatch.setattr(runner, "_run_script", script)
@@ -158,3 +157,28 @@ def test_monthly_archive_is_scanned_once_for_all_pending_hands(tmp_path, monkeyp
     ])
     opened.assert_called_once()
     assert found == {row["hand_id"]: row for row in records}
+
+
+def test_ingest_worker_can_resume_telegram_status_from_claimed_row():
+    from src.ledger.ingest_runner import _init_live_status
+    bot = AsyncMock()
+    live = asyncio.run(_init_live_status(bot, 42, chat_id=72, message_id=321))
+    asyncio.run(live.settle("完成"))
+    bot.edit_message_text.assert_awaited_once_with(chat_id=72, message_id=321, text="完成")
+    bot.send_message.assert_not_awaited()
+
+
+@pytest.mark.integration
+def test_ingest_confirmation_binds_to_specific_request():
+    from src.telegram_bot.uploads import _enqueue
+
+    pool = AsyncMock()
+    pool.fetchval.return_value = "request-id"
+    bot = SimpleNamespace(db=SimpleNamespace(pool=pool))
+    message = AsyncMock()
+    message.reply_text.return_value = SimpleNamespace(chat_id=42, message_id=7)
+    asyncio.run(_enqueue(bot, 42, message, full=False))
+    assert pool.execute.await_args.args[1:] == ("request-id", 42, 7)
+    pool.fetchval.return_value = None
+    asyncio.run(_enqueue(bot, 42, message, full=False))
+    pool.execute.assert_awaited_once()

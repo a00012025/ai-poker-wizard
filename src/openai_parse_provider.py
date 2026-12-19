@@ -35,6 +35,7 @@ class OpenAIParseProvider:
         )
         return await self.client.responses.create(
             model=model,
+            store=False,
             input=[{"role": "user", "content": [
                 {"type": "input_text", "text": prompt},
                 {"type": "input_image", "image_url": image_url, "detail": "high"},

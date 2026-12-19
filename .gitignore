@@ -55,7 +55,7 @@ scripts/_tmp.py
 
 .game_modes_cache.json
 
-# Card classifier training crops (rebuildable via extract_pokercraft_crops.py)
+# Historical training crops and benchmark records
 data/cards/
 
 

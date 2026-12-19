@@ -182,7 +182,7 @@ class PokerWizardBot:
         user_text = update.message.text
         label = self._user_label(update)
 
-        self.log.info(f"[{label}] Message: {user_text[:300]}")
+        self.log.info("[%s] Received text message", label)
 
         # /live resend mode: only the owner who tapped 🔁 may satisfy the
         # pending correction. In shared chats, other users must not consume it.
@@ -314,7 +314,7 @@ class PokerWizardBot:
                 context = await session.analyze_parsed_hand(chat_id, parsed, **auth)
                 context["hand_id"] = session.last_hand_ids[chat_id] = hand_id
                 if session.db and session.db.pool:
-                    asyncio.create_task(session.extract_deviations(chat_id, hand_id, parsed, context))
+                    await session.extract_deviations(chat_id, hand_id, parsed, context)
                 response = await session.coach_parsed_hand(
                     chat_id, context, hand_description=describe_hand(hand, hand_id=hand_id),
                     user_text=user_text or f"請分析 {hand_id}",
@@ -455,26 +455,20 @@ class PokerWizardBot:
                 return False
             raise
 
-    def setup_handlers(self, post_init=None, post_shutdown=None):
+    def setup_handlers(self):
         """Setup bot handlers"""
         if not self.application:
             request = HTTPXRequest(
                 read_timeout=30, write_timeout=30, connect_timeout=30
             )
-            get_updates_request = HTTPXRequest(
-                read_timeout=60, write_timeout=30, connect_timeout=30
-            )
-            builder = (
+            self.application = (
                 Application.builder()
                 .token(self.token)
                 .request(request)
-                .get_updates_request(get_updates_request)
+                .updater(None)
+                .job_queue(None)
+                .build()
             )
-            if post_init:
-                builder = builder.post_init(post_init)
-            if post_shutdown:
-                builder = builder.post_shutdown(post_shutdown)
-            self.application = builder.build()
 
         registrations = [
             ("start", partial(commands.start_command, self)),
@@ -518,13 +512,3 @@ class PokerWizardBot:
         for pattern, handler in callbacks:
             add(CallbackQueryHandler(handler, pattern=pattern))
         return self.application
-
-    def run(self, post_init=None, post_shutdown=None):
-        """Run the bot (blocking — manages its own event loop)."""
-        app = self.setup_handlers(post_init=post_init, post_shutdown=post_shutdown)
-        self.log.info(
-            "Bot starting — parser=%s, coach=%s",
-            self.session_manager.parse_model,
-            self.session_manager.coach_narrator_model,
-        )
-        app.run_polling(drop_pending_updates=False)

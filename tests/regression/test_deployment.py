@@ -27,7 +27,7 @@ if [[ $1 == image ]]; then [[ $3 == "$CACHED" ]]; exit; fi
         stub.chmod(0o755)
 
     def run(*, pepper="x" * 32, fail="", cached=""):
-        (tmp_path / ".env").write_text(f"COMPOSE_PROFILES=cloudflare\nAPW_CRON_ENABLED=1\nGTOW_SYNC_PEPPER={pepper}\n")
+        (tmp_path / ".env").write_text(f"GTOW_SYNC_PEPPER={pepper}\n")
         log = tmp_path / "calls"
         log.write_text("")
         # Keep the launcher inside the sandbox even when it selects the production checkout.

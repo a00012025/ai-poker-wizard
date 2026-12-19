@@ -2,7 +2,7 @@
 """E2E snapshot regression tests.
 
 Fetches regression-flagged snapshots from Supabase and verifies:
-  Layer 1 (parse): OCR/OpenAI re-parse produces correct hand JSON
+  Layer 1 (parse): paid OpenAI re-parse produces correct hand JSON
   Layer 2 (GTO):   analyze_hand_full() output matches stored snapshot exactly
 
 Usage:
@@ -148,50 +148,23 @@ def _compare_parse_fields(parsed: dict, expected: dict) -> list[str]:
 
 
 def run_layer1_ocr(snapshot: dict) -> tuple[bool, str]:
-    """Layer 1: Re-parse image with OCR and compare to expected_json.
+    """Run the same live vision parser used by Telegram."""
+    from src.ocr.benchmark import read_image
 
-    Mirrors the production tiered gate in poker_session.py. A parse is
-    only surfaced to the user when OCR confidence is >= OCR_MEDIUM_TIER_MIN
-    (default 0.80). Below that, production falls back to OpenAI vision —
-    a wrong OCR parse in that band is not user-visible and therefore not
-    a regression. At or above the medium-tier floor the user sees the OCR
-    result directly, so mismatches there are real failures (the async
-    cross-check logs them but does not repair this analysis).
-    """
     image_data = snapshot.get("image_data")
     if not image_data:
         return True, "SKIP (no image data)"
-
-    expected = _expected_hand(snapshot)
-
+    text = snapshot.get("user_input") or ""
     try:
-        from src.ocr.n8_parser import parse_n8_screenshot
-        result = parse_n8_screenshot(bytes(image_data))
-    except Exception as e:
-        return False, f"OCR error: {e}"
-
-    conf = float(result.get("confidence", 0))
-    card_conf = float(result.get("card_confidence", 0))
-    MEDIUM_TIER_MIN = float(os.getenv("OCR_MEDIUM_TIER_MIN", "0.80"))
-    MIN_CARD_CONF = float(os.getenv("OCR_MIN_CARD_CONF", "0.70"))
-    # Production demotes to OpenAI when card_conf is below the hard floor,
-    # regardless of overall — mirror that here.
-    would_demote = card_conf < MIN_CARD_CONF
-
-    if not result.get("hand"):
-        if conf < MEDIUM_TIER_MIN or would_demote:
-            return True, (f"LOW_CONF_FALLBACK (confidence={conf:.2f}, "
-                          f"card_conf={card_conf:.2f}, no hand)")
-        return False, f"OCR returned no hand (confidence={conf:.2f})"
-
-    errors = _compare_parse_fields(result["hand"], expected)
+        parsed = _run(read_image(bytes(image_data), "" if text == "[screenshot]" else text))
+    except Exception as exc:
+        return False, f"Vision error: {type(exc).__name__}"
+    if not parsed:
+        return False, "Vision returned no hand"
+    errors = _compare_parse_fields(parsed, _expected_hand(snapshot))
     if errors:
-        if conf < MEDIUM_TIER_MIN or would_demote:
-            return True, (f"LOW_CONF_FALLBACK (confidence={conf:.2f}, "
-                          f"card_conf={card_conf:.2f}, would defer to OpenAI)")
-        return False, f"Parse mismatch (confidence={conf:.2f}):\n" + "\n".join(errors)
-
-    return True, f"OK (confidence={conf:.2f})"
+        return False, "Parse mismatch:\n" + "\n".join(errors)
+    return True, "OK"
 
 
 def run_layer1_text(snapshot: dict) -> tuple[bool, str]:

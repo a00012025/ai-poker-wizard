@@ -536,3 +536,14 @@ def test_ft_switch_without_a_token_keeps_the_played_hand():
     session.hand_contexts = {10: {"hand": hand.copy()}}
     assert "/settoken" in asyncio.run(session.send_message(10, "決賽桌分析"))
     assert session.hand_contexts[10]["hand"] == hand
+
+
+@pytest.mark.chat_contract
+@pytest.mark.integration
+def test_unreadable_replay_caption_never_coaches_previous_hand(offline_session):
+    manager = offline_session
+    manager.client.generate_image = AsyncMock(return_value=SimpleNamespace(output_text='{"hand":null}'))
+    manager._chat = AsyncMock(return_value="stale advice")
+    result = asyncio.run(manager.send_image_message(10, b"image", user_text="這裡可以全下嗎？"))
+    manager._chat.assert_not_awaited()
+    assert "重傳" in result

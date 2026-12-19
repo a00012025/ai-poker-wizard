@@ -16,6 +16,7 @@ MCP = "https://mcp.ai-poker-wizard.app/mcp"
 @pytest.fixture
 def rollout(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "PRIVATE", tmp_path)
+    monkeypatch.setenv("BOT_TOKEN", "fake")
     monkeypatch.setattr(worker, "EDGE", tmp_path)
     monkeypatch.setattr(sys, "argv", ["deploy_worker.py"])
     monkeypatch.setattr(time, "sleep", lambda _: None)
@@ -28,6 +29,9 @@ def rollout(tmp_path, monkeypatch):
     (tmp_path / "origin.env").write_text("APW_ORIGIN_KEY=" + "x" * 32)
     calls = []
     responses = {
+        "/telegram":(403, {}),
+        "/client/v4/accounts/account/queues":(200, {"success":True, "result":[{"queue_name":"apw-events", "queue_id":"q", "consumers":[]}]}),
+        "/botfake/getWebhookInfo": (200, {"ok":True, "result":{"url":"https://api.ai-poker-wizard.app/telegram"}}),
         "/": (200, {}),
         "/health": (200, {"ok": True}),
         "/status": (401, {}),
@@ -42,10 +46,18 @@ def rollout(tmp_path, monkeypatch):
         calls.append(request.url.path)
         if request.url.host == "api.cloudflare.com":
             assert request.headers["Authorization"] == "Bearer fake"
+            if request.method == "POST":
+                return httpx.Response(200,json={"success":True,"result":{"queue_id":"q"}})
+            if request.method == "PUT" and request.url.path.endswith("/apw-api"):
+                assert b"TELEGRAM_WEBHOOK_SECRET" in request.read() and b"EVENTS" in request.read()
             if request.method == "PUT":
                 return httpx.Response(200, json={"success": True})
         else:
             assert "Authorization" not in request.headers
+            if request.url.path == "/botfake/setWebhook":
+                payload=json.loads(request.content)
+                assert payload["drop_pending_updates"] is False and len(payload["secret_token"])>=32
+                return httpx.Response(200,json={"ok":True})
             if request.url.path == "/v1/training":
                 assert request.method == "POST" and json.loads(request.content) == {}
             if request.url.path == "/mcp":
@@ -88,3 +100,20 @@ def test_bad_rollout_fails_without_republishing(rollout, path, payload):
     with pytest.raises(RuntimeError):
         worker.main()
     assert calls.count("/client/v4/accounts/account/workers/scripts/apw-api") == 1
+
+
+def test_missing_consumer_and_webhook_are_connected_without_dropping_updates(rollout):
+    calls, responses = rollout
+    responses["/client/v4/accounts/account/queues"] = (200, {"success":True, "result":[]})
+    worker.main()
+    assert calls.count("/client/v4/accounts/account/queues") == 2
+    assert "/client/v4/accounts/account/queues/q/consumers" in calls
+    assert calls.index("/telegram") < calls.index("/botfake/setWebhook")
+
+
+def test_no_webhook_change_after_failed_origin_check(rollout):
+    calls,responses = rollout
+    responses["/v1/training"] = (503,{})
+    with pytest.raises(RuntimeError):
+        worker.main()
+    assert "/botfake/setWebhook" not in calls

@@ -28,7 +28,7 @@ if (( ${#GTOW_SYNC_PEPPER} < 32 )); then
 fi
 source scripts/supabase_cli.sh
 configure_supabase_cli
-[[ ",${COMPOSE_PROFILES:-}," == *,cloudflare,* ]] || { echo "Missing cloudflare profile" >&2; exit 1; }
+export APW_STATELESS=1
 python scripts/deploy_worker.py --preflight
 docker compose config --quiet
 
@@ -55,7 +55,6 @@ if docker image inspect "$deps" >/dev/null 2>&1; then
 else
   docker compose build
 fi
-# Retire the former companion and review containers before binding their ports.
 docker compose up -d --remove-orphans --wait --wait-timeout 180
 python scripts/deploy_worker.py
 '

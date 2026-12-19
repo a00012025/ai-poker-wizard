@@ -24,18 +24,18 @@ a defect a synthetic input cannot reproduce.
 
 Choose the module that owns the behavior under test:
 
-- `test_ocr_regressions.py` — focused OCR and all-in attribution regressions
+- `test_screenshot_solver.py` — solver interpretation of screenshot inputs
 - `test_solver_*.py` — solver API, formatter, chip EV, ICM, and action walking
 - `test_solver_noisy_hands.py` — parsed inputs requiring GTOW. Select with `-m gtow` even when the original hand came from an image.
 - `test_solver_fidelity.py` — compare reconstructed actions and archived decisions.
 - `test_hh_parser.py`, `test_hand_history.py` — hand-history parsing and deviation checks
 - `test_eval_icm.py` — hand evaluation and ICM image/stack behavior
-- `test_ocr_pipeline.py` — image parsing and OCR snapshots
+- `test_ocr_pipeline.py` — paid external vision snapshots
 - `test_solver_snapshots.py` — offline replay of tracked solver responses, checking full and compact output. Verify changed expectations against the original hand and an independent baseline. A missing response must fail without making an HTTP request.
 - `test_coaching_links.py`, `test_gtow_resolver.py` — Study and Trainer links and action resolution
 - `test_coaching_surfaces.py` — Telegram delivery
-- `test_spot_categories.py`, `test_query_parsing.py`, `test_screenshot_parsing.py`, `test_screenshot_actions.py` — spot classification, question parsing, and image repair
-- `test_data_ingestion.py` — title OCR, image diagnostics and classifier calibration
+- `test_spot_categories.py`, `test_query_parsing.py`, `test_screenshot_parsing.py` — spot classification, question parsing, and image repair
+- `test_data_ingestion.py` — title OCR and corpus split integrity
 - `test_coach_*.py` — grounded coaching facts and range explanations
 - `test_validation.py` — poker-rules validation and parser feedback
 - `test_depth_selection.py`, `test_postflop_betting.py` — effective depths, action mapping, and betting

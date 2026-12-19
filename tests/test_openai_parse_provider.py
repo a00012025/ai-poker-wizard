@@ -27,4 +27,5 @@ def test_parser_sends_json_request_with_configured_model(image, model, effort):
     client.responses.create.assert_awaited_once_with(
         model=model, input=payload, reasoning={"effort": effort},
         text={"format": {"type": "json_object"}}, max_output_tokens=6000,
+        **({"store": False} if image else {}),
     )

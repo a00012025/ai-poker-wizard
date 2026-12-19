@@ -26,35 +26,26 @@ Service = tuple[tuple[str, ...], dict[str, str]]
 
 def service_commands(env: Mapping[str, str], *, executable: str = sys.executable) -> tuple[Service, ...]:
     """Give each HTTP process only the settings needed by its own entry point."""
-    cloudflare = "cloudflare" in env.get("COMPOSE_PROFILES", "").split(",")
-    bot_env = dict(env)
-    bot_env.pop("APW_ORIGIN_KEY", None)
-    bot = ((executable, "-m", "src.main"), bot_env)
-    if not cloudflare and not any(name in env for name in REQUIRED_MCP_ENV):
-        return (bot,)
     missing = [name for name in REQUIRED_MCP_ENV if not env.get(name, "").strip()]
     if missing:
         raise ValueError("Incomplete MCP OAuth configuration; missing: " + ", ".join(missing))
 
     def settings(*keys: str) -> dict[str, str]:
-        shared = ("PATH", "HOME", "LANG", "PYTHONPATH", "SUPABASE_CONN", "OPENAI_API_KEY")
+        shared = ("PATH", "HOME", "LANG", "PYTHONPATH", "SUPABASE_CONN", "OPENAI_API_KEY", "GTO_CACHE_DIR", "APW_STATELESS")
         return {k: env[k] for k in (*shared, *keys) if k in env} | {"POKER_BOT_PROCESS": "1"}
 
     mcp = (executable, "-m", "src.post_session_mcp")
     oauth = settings(*REQUIRED_MCP_ENV, "APW_MCP_HOST")
-    legacy = (mcp, oauth | {"APW_MCP_PORT": "8000"})
-    if not cloudflare:
-        return bot, legacy
     if len(env.get("APW_ORIGIN_KEY", "")) < 32:
         raise ValueError("APW_ORIGIN_KEY requires at least 32 characters")
-    review = (mcp, oauth | {"APW_MCP_PORT": "8002",
-                            "APW_MCP_RESOURCE": "https://mcp.ai-poker-wizard.app/mcp"})
-    companion = (
-        (executable, "-m", "uvicorn", "src.companion.api:create_app", "--factory",
+    review = (mcp, oauth | {"APW_MCP_PORT": "8002"})
+    api = (
+        (executable, "-m", "uvicorn", "src.event_origin:create_app", "--factory",
          "--host", "0.0.0.0", "--port", "8001", "--no-access-log"),
-        settings("OWNER_CHAT_ID", "GTOW_SYNC_PEPPER", "APW_ORIGIN_KEY", "APW_CRON_ENABLED"),
+        settings("BOT_TOKEN", "ADMIN_CHAT_ID", "OWNER_CHAT_ID", "ALLOWED_USERS",
+                 "APW_ALLOWED_TELEGRAM_ID", "GTOW_SYNC_PEPPER", "APW_ORIGIN_KEY"),
     )
-    return bot, legacy, companion, review
+    return api, review
 
 
 def _stop_group(child: subprocess.Popen) -> None:

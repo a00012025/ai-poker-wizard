@@ -1,6 +1,6 @@
 -r requirements-mcp.txt
 # Core dependencies
-python-telegram-bot[job-queue]>=20.0
+python-telegram-bot>=20.0
 openai>=2.14.0
 
 # Data validation
@@ -10,11 +10,8 @@ pydantic>=2.0.0
 asyncpg>=0.29.0
 psycopg2-binary>=2.9.0
 
-# OCR / Computer Vision
-opencv-python-headless>=4.8
-easyocr>=1.7
-torch==2.5.1
-torchvision==0.20.1
+# Solver range graphics
+Pillow>=10
 
 # Utilities
 python-dotenv>=1.0.0

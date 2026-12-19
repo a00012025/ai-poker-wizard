@@ -105,47 +105,6 @@ def test_text_combo_repair_does_not_guess_hero_cards(text, extra):
     assert hand["hero_hand"] == "A8s"
 
 
-def test_build_streets_sole_villain_overrides_position_mislabel():
-    """H3517. A folded LJ cannot own the lone BB’s flop bet and turn shove."""
-    from src.ocr.n8_actions import _build_streets
-    street_cols = [
-        {"name": name, "entries": [
-            {"type": "opponent", "position": "LJ", "player_name": "jch_", "action": action, "size": size},
-            {"type": "hero", "action": "Call", "size": size},
-        ]} for name, action, size in [("Flop", "Bet", 4.5), ("Turn", "All-In", 14.3)]
-    ]
-    pos_order = ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
-    streets = _build_streets(street_cols, ["Ts", "Th", "9h", "4d"], pos_order,
-                             hero_position="UTG+1",
-                             active_positions=["UTG+1", "BB"])
-    flop = streets[0]["actions"]
-    assert flop[0]["position"] == "BB", "lone villain attributed to BB not LJ"
-    assert flop[0]["action"] == "R4.5"
-    assert flop[1]["position"] == "UTG+1"
-    turn = streets[1]["actions"]
-    assert turn[0]["position"] == "BB", "turn shove also attributed to BB"
-    assert turn[0].get("allin"), "all-in flag preserved"
-
-
-def test_build_streets_keeps_multiway_inference():
-    """3-way: no sole villain → keep the existing per-row position inference."""
-    from src.ocr.n8_actions import _build_streets
-    street_cols = [
-        {"name": "Flop", "entries": [
-            {"type": "opponent", "position": "SB", "player_name": "a", "action": "Check"},
-            {"type": "opponent", "position": "BTN", "player_name": "b", "action": "Bet", "size": 2.0},
-            {"type": "hero", "action": "Call", "size": 2.0}]},
-    ]
-    pos_order = ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
-    streets = _build_streets(street_cols, ["Ts", "Th", "9h"], pos_order,
-                             hero_position="CO",
-                             active_positions=["CO", "SB", "BTN"])
-    poss = [a["position"] for a in streets[0]["actions"]]
-    # Two distinct opponents preserved — the sole-villain override must NOT fire.
-    assert "SB" in poss and "BTN" in poss, "multiway positions preserved"
-    assert poss[2] == "CO", "hero action keeps hero position"
-
-
 @pytest.mark.parametrize("actions, expected", [
     ([("LJ", "R4.5"), ("UTG+1", "C")], [("LJ", "R4.5"), ("UTG+1", "C")]),
     ([("LJ", "X"), ("BB", "R3"), ("UTG+1", "C")], [("BB", "R3"), ("UTG+1", "C")]),
@@ -160,24 +119,6 @@ def test_folded_seat_drops_a_ghost_check_but_keeps_the_bet_that_was_called(actio
     }
     hand_parsing.fix_folded_players(hand)
     assert [(a["position"], a["action"]) for a in hand["streets"][0]["actions"]] == expected
-
-
-@pytest.mark.parametrize("felt", ["purple", "green", "dark", "unknown", None])
-def test_h3518_only_purple_suggests_a_final_table(felt):
-    from src.ocr.n8_parser import _flag_possible_ft
-
-    hand = {"hero_position": "BTN"}
-    _flag_possible_ft(hand, felt)
-    assert hand.get("possible_ft") is (True if felt == "purple" else None)
-    assert not {"phase", "tournament_type"} & hand.keys()
-
-
-def test_explicit_final_table_needs_no_hint():
-    from src.ocr.n8_parser import _flag_possible_ft
-
-    hand = {"hero_position": "BTN", "tournament_type": "icm", "phase": "FT"}
-    _flag_possible_ft(hand, "purple")
-    assert "possible_ft" not in hand
 
 
 def test_repeated_exact_cards_need_no_repair_or_icm_range_inference():

@@ -1,8 +1,8 @@
 """Extension-triggered hand-ingest queue runner.
 
 The Chrome extension enqueues `gtow_ingest_requests` rows through the
-gtow-sync Edge Function (device-authenticated); this module polls the queue
-every 5s, runs the ingest pipeline with the requesting user's own GTOW
+gtow-sync Edge Function (device-authenticated); a queue event claims each row and
+runs the ingest pipeline with the requesting user's own GTOW
 session identity (subprocess env GTOW_USER_ID), streams subprocess progress
 back onto the row (which also
 serves as the liveness heartbeat), and sends the final result over Telegram.
@@ -19,6 +19,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
 
 logger = logging.getLogger("poker_bot")
 
@@ -27,16 +28,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # ingest subprocess prints sweep progress lines, so a healthy long run
 # heartbeats continuously while a dead one goes silent.
 STALE_RUNNING_MINUTES = 45
-_EXPIRE_CHECK_INTERVAL = 60          # seconds between stale-row scans
-
-# One ingest at a time per process; ticks that find the lock held just skip.
-_run_lock = asyncio.Lock()
-_last_expire_check = 0.0
-
-# Bridges the /ingest command's immediate reply to the poller that later claims
-# the row (same process). Keyed by user_id; the one-open-request-per-user unique
-# index guarantees at most one live status message per user at a time.
-_PENDING_STATUS: dict[int, tuple[int, int]] = {}
 
 # Minimum seconds between live message edits within a stage (Telegram rate
 # limits edits; a stage change always edits immediately regardless).
@@ -44,9 +35,11 @@ _EDIT_DEBOUNCE_S = 4.0
 _SUMMARY_MIN_STAGE_S = 10.0
 
 
-def register_status_message(user_id: int, chat_id: int, message_id: int) -> None:
-    """Record the /ingest reply so the poller edits it in place on claim."""
-    _PENDING_STATUS[user_id] = (chat_id, message_id)
+async def register_status_message(pool, request_id: UUID, chat_id: int, message_id: int) -> None:
+    """Associate the Telegram progress message with the open request across instances."""
+    await pool.execute(
+        """UPDATE gtow_ingest_requests SET status_chat_id=$2, status_message_id=$3
+           WHERE id=$1 AND status='pending'""", request_id, chat_id, message_id)
 
 
 # ── Live progress rendering (pure helpers, unit-tested without a bot) ────────
@@ -385,19 +378,17 @@ async def run_pipeline(user_id: int, progress, *, mode: str = "incremental",
     return result, counts.get("list") != 0
 
 
-async def enqueue_request(pool, user_id: int, mode: str = "incremental") -> bool:
-    """Enqueue an ingest request; returns True if an open one already existed.
+async def enqueue_request(pool, user_id: int, mode: str = "incremental") -> UUID | None:
+    """Return a new request ID or None if an open request already exists.
 
     Atomic via the partial unique index (one pending/running row per user,
     mode-agnostic) — the targetless ON CONFLICT catches its violation without a
     check-then-insert race, so a full request is blocked while an incremental
     one is open and vice versa.
     """
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "INSERT INTO gtow_ingest_requests (user_id, mode) VALUES ($1, $2) "
-            "ON CONFLICT DO NOTHING RETURNING id", user_id, mode)
-    return row is None
+    return await pool.fetchval(
+        "INSERT INTO gtow_ingest_requests (user_id, mode) VALUES ($1, $2) "
+        "ON CONFLICT DO NOTHING RETURNING id", user_id, mode)
 
 
 async def _recent_permanent_mismatch(pool, user_id: int) -> bool:
@@ -429,15 +420,11 @@ async def _claim_next(pool):
                 "started_at=now(), heartbeat_at=now() "
                 "WHERE id = (SELECT id FROM gtow_ingest_requests WHERE status='pending' "
                 "            ORDER BY requested_at LIMIT 1 FOR UPDATE SKIP LOCKED) "
-                "RETURNING id, user_id, mode")
+                "RETURNING id, user_id, mode, status_chat_id, status_message_id")
 
 
 async def _expire_stale(pool, bot):
     """Mark heartbeat-silent running rows as error and tell their user."""
-    global _last_expire_check
-    if time.monotonic() - _last_expire_check < _EXPIRE_CHECK_INTERVAL:
-        return
-    _last_expire_check = time.monotonic()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "UPDATE gtow_ingest_requests SET status='error', finished_at=now(), "
@@ -519,7 +506,8 @@ async def process_next(pool, bot, db, application=None) -> bool:
                       text="找不到有效的 GTOW token，請在 GTOW 頁面重新登入後再點一次")
         return True
 
-    live = await _init_live_status(bot, user_id)
+    live = await _init_live_status(bot, user_id, chat_id=row.get("status_chat_id"),
+                                   message_id=row.get("status_message_id"))
 
     async def progress(text, stage=None, raw=None):
         await _set(pool, req_id, progress=text,
@@ -554,29 +542,13 @@ async def process_next(pool, bot, db, application=None) -> bool:
     return True
 
 
-async def _init_live_status(bot, user_id: int) -> "_LiveStatus | None":
-    """Build the live status message: reuse the /ingest reply if the command
-    registered one, else send a fresh message (extension ♠-sync path). Popped so
-    a stale message id can never leak into a later run. Best-effort — a failure
-    here just means no live bar, never a failed sync."""
-    pending = _PENDING_STATUS.pop(user_id, None)
+async def _init_live_status(bot, user_id: int, *, chat_id, message_id) -> "_LiveStatus | None":
+    """Resume the Telegram status on any worker or start one for an extension request."""
     try:
-        if pending:
-            return _LiveStatus(bot, pending[0], pending[1])
+        if chat_id is not None and message_id is not None:
+            return _LiveStatus(bot, chat_id, message_id)
         msg = await bot.send_message(user_id, "⏳ 開始同步…")
         return _LiveStatus(bot, msg.chat_id, msg.message_id)
     except Exception as e:
         logger.warning(f"Live status init failed for user {user_id}: {e}")
         return None
-
-
-async def poll_job(context, db):
-    """JobQueue every 5s: run at most one queued ingest request."""
-    if not db.pool or _run_lock.locked():
-        return
-    async with _run_lock:
-        try:
-            await process_next(db.pool, context.bot, db,
-                               application=getattr(context, "application", None))
-        except Exception as e:
-            logger.error(f"Ingest poll job failed: {e}", exc_info=True)
