@@ -70,6 +70,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
         "/telegram":(403, {}),
         "/client/v4/accounts/account/queues":(200, {"success":True, "result":[{"queue_name":"apw-events", "queue_id":"q", "consumers":[]}]}),
         "/botfake/setMyCommands": (200, {"ok":True,"result":True}),
+        "/botfake/deleteMyCommands": (200, {"ok":True,"result":True}),
         "/botfake/getWebhookInfo": (200, {"ok":True, "result":{"url":"https://api.ai-poker-wizard.app/telegram"}}),
         "/": (200, {}),
         "/health": (200, {"ok": True}),

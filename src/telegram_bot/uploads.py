@@ -189,12 +189,12 @@ async def _enqueue(bot, user_id, message, *, full):
 
 
 async def ingest_command(bot, update, context):
-    if bot._is_owner(update):
+    if update.effective_user.id == update.effective_chat.id:
         await _enqueue(bot, update.effective_user.id, update.message, full=False)
 
 
 async def fullingest_command(bot, update, context):
-    if not bot._is_owner(update):
+    if update.effective_user.id != update.effective_chat.id:
         return
     if not bot.db or not bot.db.pool:
         return await update.message.reply_text(_INGEST_UNAVAILABLE)
@@ -216,8 +216,8 @@ async def handle_fullingest_button(
     """Confirm/cancel for /fullingest. On ✅ enqueue mode='full' and hand the
     (now-edited) confirmation message to the poller for live progress."""
     query = update.callback_query
-    if not bot._is_owner(update):
-        await query.answer("僅限 owner。", show_alert=True)
+    if update.effective_user.id != update.effective_chat.id:
+        await query.answer("僅限本人私訊使用。", show_alert=True)
         return
     if query.data != "fullingest:confirm":
         await query.answer("已取消")

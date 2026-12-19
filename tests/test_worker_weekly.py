@@ -1,4 +1,4 @@
-"""Owner-only Worker runs the same ledger plan with no on-disk report."""
+"""Account-scoped Worker runs the same ledger plan with no on-disk report."""
 import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -19,7 +19,7 @@ from src.training.trainer_url import build_drill_url
 def test_weekly_sends_committed_plan_once_even_after_ambiguous_send(monkeypatch, fail_document):
     stamp = datetime(2026, 12, 20, 13, tzinfo=timezone.utc)
     monkeypatch.setattr(scheduled_jobs, "_now", lambda: stamp)
-    env = SimpleNamespace(OWNER_CHAT_ID="71")
+    env = SimpleNamespace(OWNER_CHAT_ID="999")
     conn = AsyncMock()
     conn.fetchrow.side_effect = [
         {"eligible": 20, "ready": 20}, None, {"chipev_share": 1.0},
@@ -61,7 +61,7 @@ def test_weekly_sends_committed_plan_once_even_after_ambiguous_send(monkeypatch,
 
     async def invoke():
         with request_scope(71, Provider().solve):
-            await worker_weekly.run(pool, env, SimpleNamespace(tg=tg), int(stamp.timestamp() * 1000))
+            await worker_weekly.run(pool, env, SimpleNamespace(tg=tg), int(stamp.timestamp() * 1000), uid=71)
 
     if fail_document:
         with pytest.raises(RuntimeError):
@@ -88,5 +88,5 @@ def test_weekly_rejects_unscoped_or_mismatched_owner_before_claim(scoped_user):
     pool = AsyncMock()
     with request_scope(scoped_user, lambda: None) if scoped_user else nullcontext():
         with pytest.raises(PermissionError):
-            asyncio.run(worker_weekly.run(pool, SimpleNamespace(OWNER_CHAT_ID="71"), None, 0))
+            asyncio.run(worker_weekly.run(pool, SimpleNamespace(OWNER_CHAT_ID="999"), None, 0, uid=71))
     pool.fetchrow.assert_not_awaited()

@@ -64,9 +64,7 @@ async def _fetch_queue_page(bot, page: int = 0):
 
 
 async def queue_command(bot, update, context):
-    """/queue — owner-only: pending/prescribed practice queue with buttons."""
-    if not bot._is_owner(update):
-        return
+    """/queue — pending/prescribed practice queue with buttons."""
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("Database not connected.")
         return
@@ -234,9 +232,7 @@ async def _queue_send_live_raw(
 
 
 async def plan_command(bot, update, context):
-    """/plan — owner-only: resend the latest weekly training plan."""
-    if not bot._is_owner(update):
-        return
+    """/plan — resend the latest weekly training plan."""
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("Database not connected.")
         return

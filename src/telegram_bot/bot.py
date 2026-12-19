@@ -187,7 +187,7 @@ class PokerWizardBot:
             return
 
         # /live capture mode: this message is the live-hand batch
-        if chat_id in self._live_pending and self._is_owner(update):
+        if chat_id in self._live_pending and chat_id == user_id:
             self._live_pending.discard(chat_id)
             await self._process_live_batch(update, user_text)
             return
@@ -482,6 +482,7 @@ class PokerWizardBot:
             ("revoke", self.revoke_command),
             ("settoken", self.settoken_command),
             ("logout", self.logout_command),
+            ("schedule", partial(commands.schedule_command, self)),
             ("report", partial(commands.report_command, self)),
             ("ingest", partial(uploads.ingest_command, self)),
             ("fullingest", partial(uploads.fullingest_command, self)),

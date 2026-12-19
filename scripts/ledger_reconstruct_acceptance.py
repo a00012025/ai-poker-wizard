@@ -18,9 +18,8 @@ import asyncio
 import glob
 import gzip
 import json
-import os
 
-import asyncpg
+from scripts import cli_runtime as cli
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,8 +85,7 @@ def detail_structure(list_row: dict, detail: dict) -> list[tuple]:
 
 
 async def candidate_ids() -> list[str]:
-    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
-    try:
+    async with cli.connection() as conn:
         rows = await conn.fetch("""
             SELECT h.gtow_hand_id
             FROM ledger_hands h
@@ -99,8 +97,6 @@ async def candidate_ids() -> list[str]:
             ORDER BY h.gtow_hand_id
         """)
         return [r["gtow_hand_id"] for r in rows]
-    finally:
-        await conn.close()
 
 
 async def main() -> int:
@@ -110,6 +106,8 @@ async def main() -> int:
     if args.sample < 200:
         ap.error("--sample must be at least 200")
 
+    if cli.data_root() != ROOT / "data":
+        ap.error("The legacy filesystem archive belongs to OWNER_CHAT_ID")
     list_rows = load_list_index()
     ids = await candidate_ids()
     accepted = fallback = missing = 0

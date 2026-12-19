@@ -30,7 +30,7 @@ class Stub:
 def test_native_types_and_rollback():
     stub=Stub()
     async def run():
-        pool=Pool(stub,'internal')
+        pool=Pool(stub,'internal',17)
         async with pool.acquire() as c:
             async with c.transaction():
                 with pytest.raises(ValueError):
@@ -46,7 +46,7 @@ def test_native_types_and_rollback():
     names=[s.split()[0] for s,a in stub.calls]
     assert names[0]=='BEGIN' and names[-2:]==['COMMIT','CLOSED']
     assert 'SAVEPOINT' in names and 'ROLLBACK' in names
-    assert stub.calls[2][1]==['9223372036854775000']
+    assert dict(stub.calls)['read']==['9223372036854775000']
 
 
 def test_batch_uses_one_rpc_with_typed_parameters():
@@ -54,7 +54,13 @@ def test_batch_uses_one_rpc_with_typed_parameters():
         async def many(self,sql,rows):
             self.calls.append((sql,json.loads(rows)))
     stub=Batch()
-    asyncio.run(Pool(stub,'internal').executemany('insert',[(n,b'x') for n in range(200)]))
-    assert [sql for sql,rows in stub.calls]==["BEGIN","insert","COMMIT","CLOSED"]
-    assert len(stub.calls[1][1])==200
-    assert stub.calls[1][1][199]==[199,{'$bytes':'eA=='}]
+    asyncio.run(Pool(stub,'internal',17).executemany('insert',[(n,b'x') for n in range(200)]))
+    assert sum(sql=='insert' for sql,_ in stub.calls)==1
+    assert len(dict(stub.calls)['insert'])==200
+    assert dict(stub.calls)['insert'][199]==[199,{'$bytes':'eA=='}]
+
+
+@pytest.mark.parametrize("uid", [None, True, 0, -12, "42"])
+def test_pool_refuses_missing_or_invalid_telegram_identity(uid):
+    with pytest.raises(ValueError):
+        Pool(Stub(), "internal", uid)

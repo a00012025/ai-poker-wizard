@@ -5,6 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 import json
 from uuid import UUID
+from src.member_scope import bind_member, validate_user_id
 
 
 def _param(value):
@@ -81,7 +82,9 @@ class Connection(Queries):
 
 
 class Pool(Queries):
-    def __init__(self,binding,key):
+    def __init__(self,binding,key,uid):
+        validate_user_id(uid)
+        self.uid=uid
         self.binding=binding
         self.key=key
 
@@ -89,7 +92,10 @@ class Pool(Queries):
     async def acquire(self):
         session=await self.binding.open(self.key)
         try:
-            yield Connection(session)
+            conn = Connection(session)
+            async with conn.transaction():
+                await bind_member(conn, self.uid)
+                yield conn
         finally:
             await session.close()
 
@@ -99,5 +105,4 @@ class Pool(Queries):
 
     async def executemany(self,sql,rows):
         async with self.acquire() as conn:
-            async with conn.transaction():
-                await conn.executemany(sql,rows)
+            await conn.executemany(sql,rows)

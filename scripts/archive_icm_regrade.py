@@ -14,9 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse
 import asyncio
-import os
 
-import asyncpg
+from scripts import cli_runtime as cli
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,17 +55,15 @@ async def main() -> int:
     parser.add_argument("--fetch-missing", action="store_true",
                         help="fetch missing FT details from GTOW before regrading")
     args = parser.parse_args()
+    cli.configure_member()
     from src.gtow.owner_token import bootstrap_owner_db_token
     if not args.scan_only and not bootstrap_owner_db_token():
         print("ICM regrade requires a synchronized owner GTOW DB session")
         return 2
-    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
-    try:
+    async with cli.connection() as conn:
         counts = await run(conn, **vars(args))
         print(render_summary(counts))
         return 0
-    finally:
-        await conn.close()
 
 
 if __name__ == "__main__":

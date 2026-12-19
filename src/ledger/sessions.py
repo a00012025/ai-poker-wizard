@@ -2,11 +2,7 @@
 from __future__ import annotations
 
 import json
-import os
 from datetime import timedelta
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
 
 GAP = timedelta(minutes=60)
 WINDOW = timedelta(minutes=10)
@@ -64,19 +60,6 @@ def _finish(hands: list[dict]) -> dict:
             "tournaments": tourneys, "max_concurrent_tables": max_cc,
             "hands_count": len(hands),
             "hand_ids": [h["gtow_hand_id"] for h in hands]}
-
-
-async def rebuild():
-    import asyncpg
-    from dotenv import load_dotenv
-    load_dotenv(ROOT / ".env")
-    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
-    try:
-        async with conn.transaction():
-            count = await rebuild_online(conn)
-        print(f"SESSIONS rebuilt: {count}")
-    finally:
-        await conn.close()
 
 
 async def rebuild_online(conn):

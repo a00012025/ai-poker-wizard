@@ -48,8 +48,8 @@ def test_rest_days_and_taipei_midnight():
 
 @pytest.mark.chat_contract
 def test_personal_plan_cannot_be_opened_in_group_or_by_other_users():
-    bot = SimpleNamespace(_is_owner=lambda update: update.effective_user.id == 7)
-    for user, chat in [(7, -10), (8, 8)]:
+    bot = SimpleNamespace()
+    for user, chat in [(7, -10), (8, 7)]:
         update = SimpleNamespace(effective_user=SimpleNamespace(id=user),
                                  effective_chat=SimpleNamespace(id=chat),
                                  callback_query=None, message=AsyncMock())
@@ -379,7 +379,7 @@ def test_training_help_points_to_plan_and_stats():
     from src.telegram_bot.commands import help_command
 
     bot = SimpleNamespace(log=SimpleNamespace(info=lambda _: None),
-                          _user_label=lambda u: "", _is_owner=lambda u: True)
+                          _user_label=lambda u: "")
     update = SimpleNamespace(message=AsyncMock())
     asyncio.run(help_command(bot, update, None))
     text = update.message.reply_text.await_args.args[0].split("/training - ")[1]

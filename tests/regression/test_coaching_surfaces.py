@@ -181,14 +181,17 @@ def test_explicit_command_registration_limits_owner_menu():
 
     telegram = Mock()
     main.register_commands(telegram, "42")
-    public, owner = telegram.call_args_list
+    public, owner, cleanup = telegram.call_args_list
+    assert cleanup.args == ("deleteMyCommands",) and not cleanup.kwargs
     assert public.args == owner.args == ("setMyCommands",)
-    assert "scope" not in public.kwargs
+    assert public.kwargs["scope"] == {"type": "all_private_chats"}
     assert owner.kwargs["scope"] == {"type": "chat", "chat_id": 42}
     base = {cmd["command"] for cmd in public.kwargs["commands"]}
     extended = {cmd["command"] for cmd in owner.kwargs["commands"]}
-    assert base == {"help", "clear", "pair", "devices", "revoke", "logout"}
-    assert base | {"lives", "today", "training"} <= extended
+    assert base == {"help", "clear", "pair", "devices", "revoke", "logout", "live", "lives",
+                    "sessions", "review", "queue", "plan", "today", "training", "drill",
+                    "drills", "ingest", "fullingest", "schedule"}
+    assert extended == base | {"report"}
     assert "settoken" not in extended
 
 

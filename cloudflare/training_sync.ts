@@ -67,18 +67,18 @@ export const trainingHandlers = {
 };
 
 export async function handleTrainingCron(
-  event:{kind:string,job:string,scheduled_at:number},env:SyncEnv & {ADMIN_CHAT_ID?:string},
+  event:{kind:string,job:string,scheduled_at:number,uid:number},env:SyncEnv,
 ) {
   if (event.kind!=='cron' || event.job!=='daily_training_sync') return false;
-  const uid = Number(env.ADMIN_CHAT_ID);
+  const uid = event.uid;
   if (!Number.isSafeInteger(uid) || uid<=0) return false;
   const slot = dailySlot(event);
   const {db} = syncService(env,createClient);
   // Defer an expired account before claiming its slot.
   const pending = await latest(db,uid);
   if (pending.length && !await canReadGTOW(db,uid)) return false;
-  const {data,error} = await db.rpc('claim_daily_training_sync',{p_slot:slot});
-  if (error || typeof data !== 'boolean') return false;
+  const {data,error} = await db.rpc('claim_daily_training_sync',{p_user:uid,p_slot:slot});
+  if (error || typeof data !== 'boolean') throw new Error('Training claim failed');
   if (!data) return true;
 
   let done = false;
@@ -88,7 +88,7 @@ export async function handleTrainingCron(
     const {error} = await db.from('scheduled_jobs').update({
       finished_at:new Date().toISOString(), status:done ? 'done' : 'failed',
       failure:done ? null : 'TrainingSyncFailure',
-    }).eq('job',event.job).eq('scheduled_at',slot).eq('status','running');
+    }).eq('user_id',uid).eq('job',event.job).eq('scheduled_at',slot).eq('status','running');
     if (error) throw new Error('Scheduled job update failed');
   }
   if (!done) throw new Error('Scheduled training sync failed');

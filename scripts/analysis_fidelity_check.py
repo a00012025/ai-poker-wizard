@@ -22,13 +22,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 import asyncio
 import json
-import os
 import random
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
-import asyncpg
+from scripts import cli_runtime as cli
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +42,6 @@ RARE_STRATA = (
     "fivebet", "heads_up", "nine_max", "fourbet", "squeeze", "allin",
     "multi_decision", "sizing_snap", "depth_snap", "no_solution",
 )
-DEFAULT_OUTPUT = ROOT / "data" / "analysis_fidelity"
 
 
 def classify_candidate(row: dict) -> list[str]:
@@ -243,11 +241,8 @@ async def amain(args) -> int:
     out_dir = Path(args.output_dir)
     jsonl = out_dir / "results.jsonl"
     report_path = out_dir / "report.md"
-    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
-    try:
+    async with cli.connection() as conn:
         candidates = await fetch_candidates(conn, args.hand_id or None)
-    finally:
-        await conn.close()
     if args.hand_id:
         by_id = {str(r["gtow_hand_id"]): r for r in candidates}
         sample = [by_id[h] for h in args.hand_id if h in by_id]
@@ -311,7 +306,7 @@ def parse_args():
     ap.add_argument("--sample-size", type=int, default=30)
     ap.add_argument("--seed", type=int, default=20260713)
     ap.add_argument("--hand-id", action="append", default=[])
-    ap.add_argument("--output-dir", default=str(DEFAULT_OUTPUT))
+    ap.add_argument("--output-dir", default=str(cli.data_root() / "analysis_fidelity"))
     ap.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--dry-run", action="store_true")
     return ap.parse_args()

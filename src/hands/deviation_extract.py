@@ -136,7 +136,7 @@ async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
                 is_deviation=hero_freq is not None and hero_freq < .10,
                 meta=dm.to_jsonb() or None,
             )
-            if db.pool:
+            if not hasattr(db, "save_deviation"):
                 await insert_deviation(pool=db.pool, **row)
             else:
                 await db.save_deviation(**row)

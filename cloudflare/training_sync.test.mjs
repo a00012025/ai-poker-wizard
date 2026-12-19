@@ -21,18 +21,18 @@ test('sync filters pre-assignment sessions to microsecond precision and weights 
 test('cron rejects wrong schedule and deduplicates before syncing sessions',async t=>{
   const env = {SUPABASE_URL:'https://db.example.org',SUPABASE_SERVICE_ROLE_KEY:'test',
     GTOW_SYNC_PEPPER:'x'.repeat(32),ADMIN_CHAT_ID:'77'};
-  const event = {kind:'cron',job:'daily_training_sync',scheduled_at:Date.parse('2026-01-01T15:55Z')};
+  const event = {uid:88,kind:'cron',job:'daily_training_sync',scheduled_at:Date.parse('2026-01-01T15:55Z')};
   t.mock.method(Date,'now',()=>event.scheduled_at+3_000);
   const calls = [];
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     const request = new Request(url,options);
     if (new URL(request.url).pathname.endsWith('/daily_training')) return Response.json([]);
-    calls.push(new URL(request.url).pathname);
+    calls.push([new URL(request.url).pathname,(await request.json()).p_user]);
     return Response.json(false);
   });
   await assert.rejects(handleTrainingCron({...event,scheduled_at:event.scheduled_at-60_000},env));
   assert.equal(await handleTrainingCron(event,env),true);
-  assert.deepEqual(calls,['/rest/v1/rpc/claim_daily_training_sync']);
+  assert.deepEqual(calls,[['/rest/v1/rpc/claim_daily_training_sync',88]]);
 });
 
 test('sync scopes attempts to owner, persists baseline, and reads progress after saving',async t=>{

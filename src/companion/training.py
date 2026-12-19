@@ -82,7 +82,7 @@ async def _drill(client, path, body, *, range_batch=None):
         hand_id = parse_shared_hand_id(raw) if isinstance(raw, str) else None
         if not hand_id:
             raise InputError("請使用 GTOW shared-hand 連結或 UUID")
-        # Always re-fetch as this user. The owner's archived hands are off limits.
+        # Resolve shared links with this browser user's provider.
         loader = queue_solver._user_detail_loader(uid, client.refresh_token)
         detail = await api.provider_call(loader, hand_id)
         if path == "/drills/preview":
@@ -137,7 +137,7 @@ async def _today(pool, uid, client, change, store):
     return _progress(days, notice)
 
 
-async def worker_training(uid, path, body, practice, rest, *, owner=None):
+async def worker_training(uid, path, body, practice, rest):
     from src.training import daily_rest
 
     if not api.has_scoped_transport() or api.current_identity()[2] != uid:
@@ -147,12 +147,5 @@ async def worker_training(uid, path, body, practice, rest, *, owner=None):
         raise InputError("無效訓練操作")
     change = _change(body) if path == "training/change" else None
 
-    async def scoped_rest(method, endpoint, payload):
-        if endpoint == "/rpc/daily_review_losses":
-            if owner is not None and uid != int(owner):
-                return []
-            payload = {**payload, "p_owner": owner}
-        return await rest(method, endpoint, payload)
-
     client = GTOWDrillClient(uid, "", scoped_request=practice)
-    return await _today(scoped_rest, uid, client, change, daily_rest)
+    return await _today(rest, uid, client, change, daily_rest)

@@ -1,4 +1,4 @@
-"""Batch drill command exposes an owner-only, retryable workflow."""
+"""Batch drill command exposes an private, retryable workflow."""
 import asyncio
 import logging
 from types import SimpleNamespace
@@ -77,10 +77,10 @@ def test_batch_is_locked_per_user_and_retries_the_selected_drill(monkeypatch, ca
     assert reply.kwargs["reply_markup"].inline_keyboard[1][0].callback_data == callback
 
 
-def test_drills_menu_is_owner_only():
+def test_drills_menu_available_in_nonadmin_private_chat():
     bot, update = make_bot(False)
     asyncio.run(bot.drills_command(update, SimpleNamespace()))
-    update.message.reply_text.assert_not_called()
+    update.message.reply_text.assert_awaited_once()
 
 
 def test_batch_callback_requires_token():
@@ -91,8 +91,9 @@ def test_batch_callback_requires_token():
     assert '/settoken' in tg.send_message.call_args.args[1]
 
 
-def test_batch_callback_rejects_nonowner():
+def test_batch_callback_rejects_mismatched_chat():
     bot, update = make_bot(False)
+    update.effective_chat.id = 7
     tg = SimpleNamespace(send_message=AsyncMock())
     asyncio.run(bot.handle_drills_button(update, SimpleNamespace(bot=tg)))
     tg.send_message.assert_not_called()

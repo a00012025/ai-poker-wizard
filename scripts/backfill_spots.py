@@ -22,9 +22,8 @@ import asyncio
 import glob
 import gzip
 import json
-import os
 
-import asyncpg
+from scripts import cli_runtime as cli
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -62,25 +61,23 @@ async def main() -> int:
                          "default = hands missing leaf or current depth/family fields")
     args = ap.parse_args()
 
-    conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
-    target_ids: set[str] | None = None
-    if not args.full:
-        target_ids = {r["gtow_hand_id"] for r in await conn.fetch(INCREMENTAL_MISSING_SQL)}
-        if not target_ids:
-            print("SPOTS backfill: nothing to do (ledger taxonomy/depth fields current)")
-            await conn.close()
-            return 0
-    if archive.cloud():
-        details = await archive.fetch(conn, "detail", target_ids)
-        list_idx = await archive.fetch(conn, "list", details.keys())
-        files = list(details)
-    else:
-        list_idx = load_list_index()
-        files = select_files(glob.glob(str(RAW / "detail" / "*" / "*.json.gz")), target_ids)
-    mode = "full" if args.full else f"incremental({len(target_ids)} hands)"
-    print(f"list rows={len(list_idx)} detail files={len(files)} mode={mode}", flush=True)
-    batch, n_spots, n_hands, n_missing = [], 0, 0, 0
-    try:
+    async with cli.connection() as conn:
+        target_ids: set[str] | None = None
+        if not args.full:
+            target_ids = {r["gtow_hand_id"] for r in await conn.fetch(INCREMENTAL_MISSING_SQL)}
+            if not target_ids:
+                print("SPOTS backfill: nothing to do (ledger taxonomy/depth fields current)")
+                return 0
+        if archive.cloud():
+            details = await archive.fetch(conn, "detail", target_ids)
+            list_idx = await archive.fetch(conn, "list", details.keys())
+            files = list(details)
+        else:
+            list_idx = load_list_index()
+            files = select_files(glob.glob(str(RAW / "detail" / "*" / "*.json.gz")), target_ids)
+        mode = "full" if args.full else f"incremental({len(target_ids)} hands)"
+        print(f"list rows={len(list_idx)} detail files={len(files)} mode={mode}", flush=True)
+        batch, n_spots, n_hands, n_missing = [], 0, 0, 0
         for i, f in enumerate(files):
             hid = f if archive.cloud() else Path(f).stem.replace(".json", "")
             lr = list_idx.get(hid)
@@ -111,8 +108,6 @@ async def main() -> int:
                   file=sys.stderr)
             return 2
         return 0
-    finally:
-        await conn.close()
 
 
 if __name__ == "__main__":

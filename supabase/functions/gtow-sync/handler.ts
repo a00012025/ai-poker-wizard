@@ -250,7 +250,10 @@ export async function authenticateDevice(req: Request, { db, pepper }: Service) 
   return data ? { credentialHash, device: data } : null;
 }
 
-async function syncToken(req: Request, service: Service): Promise<Response> {
+export type SyncEvent = {kind: "wake", uid: number} | {kind: "ingest", uid: number, request_id: string};
+type OnSync = (event: SyncEvent) => void;
+
+async function syncToken(req: Request, service: Service, onSync?: OnSync): Promise<Response> {
   const authenticated = await authenticateDevice(req, service);
   if (!authenticated) return json(req, { error: "DEVICE_UNAUTHORIZED" }, 401);
   const lastSync = authenticated.device.last_sync_at
@@ -312,6 +315,7 @@ async function syncToken(req: Request, service: Service): Promise<Response> {
       }
       return json(req, { error: "TOKEN_SYNC_FAILED" }, 500);
     }
+    onSync?.({kind: "wake", uid: authenticated.device.user_id});
     return json(req, {
       status: data[0].sync_result,
       fingerprint: refreshFingerprint.slice(0, 12),
@@ -336,7 +340,7 @@ async function status(req: Request, service: Service): Promise<Response> {
   });
 }
 
-async function triggerIngest(req: Request, service: Service): Promise<Response> {
+async function triggerIngest(req: Request, service: Service, onSync?: OnSync): Promise<Response> {
   const authenticated = await authenticateDevice(req, service);
   if (!authenticated) return json(req, { error: "DEVICE_UNAUTHORIZED" }, 401);
   const { data, error } = await service.db.rpc(
@@ -349,6 +353,7 @@ async function triggerIngest(req: Request, service: Service): Promise<Response> 
     }
     return json(req, { error: "INGEST_ENQUEUE_FAILED" }, 500);
   }
+  onSync?.({kind: "ingest", uid: authenticated.device.user_id, request_id: data[0].request_id});
   return json(req, {
     request_id: data[0].request_id,
     status: data[0].request_status,
@@ -407,7 +412,7 @@ export function syncService(env: SyncEnv, client: typeof createClient): Service 
   return { db, pepper };
 }
 
-export async function handleSync(req: Request, env: SyncEnv, client: typeof createClient) {
+export async function handleSync(req: Request, env: SyncEnv, client: typeof createClient, onSync?: OnSync) {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(req) });
   }
@@ -430,7 +435,7 @@ export async function handleSync(req: Request, env: SyncEnv, client: typeof crea
       return await pair(req, service);
     }
     if (req.method === "POST" && path.endsWith("/token")) {
-      return await syncToken(req, service);
+      return await syncToken(req, service, onSync);
     }
     if (req.method === "GET" && path.endsWith("/ingest/status")) {
       return await ingestStatus(req, service);
@@ -439,7 +444,7 @@ export async function handleSync(req: Request, env: SyncEnv, client: typeof crea
       return await status(req, service);
     }
     if (req.method === "POST" && path.endsWith("/ingest")) {
-      return await triggerIngest(req, service);
+      return await triggerIngest(req, service, onSync);
     }
     if (req.method === "DELETE" && path.endsWith("/device")) {
       return await revoke(req, service);

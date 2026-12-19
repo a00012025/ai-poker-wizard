@@ -13,7 +13,7 @@ pytestmark = pytest.mark.integration
 
 def test_street_migration_upgrades_identity_and_accepts_new_urls(postgres):
     async def exercise(conn):
-        await conn.execute('''CREATE TABLE drill_queue (
+        await conn.execute('''CREATE TEMP TABLE drill_queue (
             kind text, drill_url text, gtow_settings_hash text,
             gtow_drill_synced_at timestamptz, gtow_training_started_at timestamptz,
             gtow_baseline_totals jsonb)''')

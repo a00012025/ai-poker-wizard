@@ -77,7 +77,7 @@ def event(text, uid=42, number=1):
         "update_id": number,
         "message": {
             "message_id": 44,
-            "chat": {"id": -100, "type": "supergroup"},
+            "chat": {"id": uid, "type": "private"},
             "from": {"id": uid, "first_name": "Test"},
             "text": text,
             "entities": [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}],
@@ -85,7 +85,7 @@ def event(text, uid=42, number=1):
     }
 
 
-def test_group_command_respects_owner_bot_name_and_duplicate_delivery():
+def test_private_commands_respect_bot_name_and_duplicate_delivery():
     async def exercise():
         pool, service = Pool(), Service()
         for update in [
@@ -96,8 +96,8 @@ def test_group_command_respects_owner_bot_name_and_duplicate_delivery():
         ]:
             assert not await run(pool, env, service, update)
         calls = [body for method, body in service.calls if method == "sendMessage"]
-        assert len(calls) == 1 and calls[0]["chat_id"] == -100
-        assert set(pool.state) == {(-100, 42)}
+        assert [c["chat_id"] for c in calls] == [21, 42]
+        assert set(pool.state) == {(21, 21), (42, 42)}
         assert pool.done == {1, 2, 3}
 
     asyncio.run(exercise())
@@ -116,24 +116,32 @@ def test_callback_uses_clicker_identity_not_message_author():
             },
         }
         assert not await run(pool, env, service, update)
-        [(method, body)] = service.calls
-        assert method == "answerCallbackQuery" and body["show_alert"]
-        assert body["callback_query_id"] == "q"
+        assert not service.calls and not pool.lease
 
     asyncio.run(exercise())
 
 
-def test_group_admin_confirmation_keyboard_and_cancel_edit():
+def test_group_and_nonadmin_report_never_request_private_data():
+    pool, service = Pool(), Service()
+    group = event("/fullingest")
+    group["message"]["chat"] = {"id": -100, "type": "supergroup"}
+    asyncio.run(run(pool, env, service, group))
+    assert not pool.lease
+    asyncio.run(run(pool, env, service, event("/report", 7, 2)))
+    assert not service.calls
+
+
+def test_nonadmin_confirmation_keyboard_and_cancel_edit():
     async def exercise():
         pool, service = Pool(), Service()
-        await run(pool, env, service, event("/fullingest"))
+        await run(pool, env, service, event("/fullingest", 21))
         keyboard = service.calls[0][1]["reply_markup"]["inline_keyboard"]
         update = {
             "update_id": 2,
             "callback_query": {
                 "id": "q",
-                "from": {"id": 42},
-                "message": event("prompt")["message"],
+                "from": {"id": 21},
+                "message": event("prompt", 21)["message"],
                 "data": keyboard[0][1]["callback_data"],
             },
         }
@@ -229,12 +237,12 @@ def test_ingest_redelivery_wakes_existing_job_without_second_admission():
         async def fetchval(self, sql, *args):
             if "INSERT INTO gtow_ingest_requests" in sql:
                 self.admissions += 1
-                assert args == (42, "incremental")
+                assert args == (21, "incremental")
                 return "request-id"
             return await super().fetchval(sql, *args)
 
     pool, service = Admission(), Service()
     for _ in range(2):
-        assert asyncio.run(run(pool, env, service, event("/ingest")))
+        assert asyncio.run(run(pool, env, service, event("/ingest", 21)))
     assert pool.admissions == 1
     assert len(service.calls) == 1

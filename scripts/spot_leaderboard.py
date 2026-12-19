@@ -64,7 +64,7 @@ async def main():
     async with cli.connection() as conn:
         items = await leaderboard(conn, a.min_n, a.top)
     report = _render(items, a.min_n)
-    path = cli.ROOT / "data/scorecards/spot_leaderboard.md"
+    path = cli.data_root() / "scorecards/spot_leaderboard.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report)
     print(report)

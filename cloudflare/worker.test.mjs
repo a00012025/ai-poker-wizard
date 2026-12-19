@@ -105,7 +105,7 @@ test('scheduled work uses event time and retries an incomplete delivery',async t
     assert.equal(options.redirect,'manual');
     return ok?Response.json({next:null}):new Response('');
   }};
-  const message={body:e.sent[0],ack(){this.done=true},retry(){this.again=true}};
+  const message={body:{...e.sent[0],uid:17},ack(){this.done=true},retry(){this.again=true}};
   await worker.queue({messages:[message]},e);
   assert.ok(message.again && !message.done);
   ok=true;
@@ -130,7 +130,9 @@ test('ingest enters the queue only after authenticated durable admission', async
   assert.deepEqual(e.sent,[]);
   accepted=true;
   assert.equal((await worker.fetch(request(),e)).status,200);
-  assert.deepEqual(e.sent,[{kind:'ingest'}]);
+  assert.deepEqual(e.sent,[{kind:'ingest',uid:123,request_id:'test'}]);
+  e.EVENTS.send=async()=>{throw Error('queue offline')};
+  assert.equal((await worker.fetch(request(),e)).status,503);
 });
 
 test('completed ticket redelivery never wakes Python or repeats a write', async t=>{

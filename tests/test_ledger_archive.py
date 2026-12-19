@@ -34,12 +34,15 @@ def test_cloud_list_survives_recreated_ingest_without_disk(tmp_path, monkeypatch
 def test_cloud_replay_distinguishes_icm_copy_and_missing_detail(monkeypatch):
     monkeypatch.setenv("APW_STATELESS", "1")
     monkeypatch.setenv("SUPABASE_CONN", "fake")
+    monkeypatch.setenv("GTOW_USER_ID", "72")
+    monkeypatch.setenv("OWNER_CHAT_ID", "71")
     connect = MagicMock()
     cursor = connect.return_value.cursor.return_value.__enter__.return_value
     cursor.fetchone.side_effect = [(memoryview(gzip.compress(b'{"id":"x"}')),), None]
     monkeypatch.setattr("psycopg2.connect", connect)
     assert load_archived_detail("data/gtow_raw/icm_regrade/x.json.gz") == {"id": "x"}
     assert cursor.execute.call_args.args[1] == ("icm_regrade", "x")
+    assert ("72",) in [call.args[1] for call in cursor.execute.call_args_list if len(call.args) == 2]
     assert load_archived_detail("data/gtow_raw/detail/2026-01/x.json.gz") is None
     assert cursor.execute.call_args.args[1] == ("detail", "x")
     assert load_archived_detail("/etc/passwd") is None

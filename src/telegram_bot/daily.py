@@ -198,7 +198,7 @@ async def _view(bot, uid, data):
 async def show(bot, update, context, *, view="today"):
     query = update.callback_query
     uid = update.effective_user.id
-    if not bot._is_owner(update) or update.effective_chat.id != uid:
+    if update.effective_chat.id != uid:
         if query:
             await bot._answer_callback_safely(query, "僅限本人私訊使用。", show_alert=True)
         else:

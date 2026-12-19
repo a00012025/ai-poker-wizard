@@ -110,7 +110,7 @@ def _hand_upsert_sql() -> str:
     ph = ", ".join(f"${i+1}" for i in range(len(HAND_COLS)))
     upd = ", ".join(f"{c}=EXCLUDED.{c}" for c in HAND_COLS if c != "gtow_hand_id")
     return (f"INSERT INTO ledger_hands ({cols}) VALUES ({ph}) "
-            f"ON CONFLICT (gtow_hand_id) DO UPDATE SET {upd}")
+            f"ON CONFLICT (user_id, gtow_hand_id) DO UPDATE SET {upd}")
 
 
 def _decision_upsert_sql() -> str:
@@ -120,7 +120,7 @@ def _decision_upsert_sql() -> str:
                     for c in DEC_COLS if c not in ("gtow_hand_id", "street", "decision_idx"))
     return (
         f"INSERT INTO ledger_decisions ({cols}) VALUES ({ph}) "
-        f"ON CONFLICT (gtow_hand_id, street, decision_idx) DO UPDATE SET {upd}"
+        f"ON CONFLICT (user_id, gtow_hand_id, street, decision_idx) DO UPDATE SET {upd}"
     )
 
 

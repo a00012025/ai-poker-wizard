@@ -39,7 +39,9 @@ def resolve_owner_db_token() -> tuple[int, str] | None:
     """Only adapters requiring an explicit owner bundle need the refresh field."""
     from src.gtow.credentials import get_synced_credentials
 
-    owner = _owner_id()
+    from src.ledger.local import member_id
+
+    owner = member_id()
     if owner and (refresh := get_synced_credentials(owner).refresh_token):
         return owner, refresh
     return None

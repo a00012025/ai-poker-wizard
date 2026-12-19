@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {handleCron} from './cron.ts';
 
 const slot = Date.parse('2026-12-19T21:00:00Z');
-const event = {kind:'cron', job:'daily_ledger_ingest', scheduled_at:slot + 153};
+const event = {uid:321,kind:'cron', job:'daily_ledger_ingest', scheduled_at:slot + 153};
 function fixture(t) {
   t.mock.timers.enable({apis:['Date'], now:slot + 900153});
   const sent = [];
@@ -15,7 +15,7 @@ function fixture(t) {
   return {sent, env};
 }
 
-test('cron retries wake existing work after queue failure, using canonical slot and configured owner', async t=>{
+test('cron retries wake existing work after queue failure, using canonical slot and assigned user', async t=>{
   const {env,sent} = fixture(t);
   const requests = [];
   t.mock.method(globalThis,'fetch',async (url, options)=>{
@@ -27,9 +27,9 @@ test('cron retries wake existing work after queue failure, using canonical slot 
     {...env,EVENTS:{send:async()=>{throw new Error('queue failed')}}}), /queue failed/);
   assert.equal(await handleCron(event,env),true);
   const admission = ['/rest/v1/rpc/enqueue_daily_ledger_ingest',
-    {p_owner:123,p_slot:'2026-12-19T21:00:00.000Z'}];
+    {p_owner:321,p_slot:'2026-12-19T21:00:00.000Z'}];
   assert.deepEqual(requests,[admission,admission]);
-  assert.deepEqual(sent,[{kind:'ingest'}]);
+  assert.deepEqual(sent,[{kind:'ingest',uid:321}]);
 });
 
 test('wrong minute, stale, future or malformed timestamps cannot enqueue work',async t=>{
@@ -42,11 +42,11 @@ test('wrong minute, stale, future or malformed timestamps cannot enqueue work',a
   assert.deepEqual(sent,[]);
 });
 
-test('non-ingest jobs, missing owner or unavailable RPC retain origin handling',async t=>{
+test('non-ingest jobs, missing identity or unavailable RPC retain origin handling',async t=>{
   const {env,sent} = fixture(t);
   const calls = t.mock.method(globalThis,'fetch',async()=>Response.json({message:'denied'},{status:403}));
   assert.equal(await handleCron({...event,job:'daily_training_sync'},env),false);
-  assert.equal(await handleCron(event,{...env,OWNER_CHAT_ID:''}),false);
+  assert.equal(await handleCron({...event,uid:undefined},env),false);
   assert.equal(calls.mock.callCount(),0);
   assert.equal(await handleCron(event,env),false);
   assert.equal(calls.mock.callCount(),1);

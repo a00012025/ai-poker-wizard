@@ -18,7 +18,7 @@ async def dispatch(event, fetch, env):
     provider.ranges=getattr(env, "RANGES", None)
     provider.key=getattr(env, "APW_HAND_KEY", None)
     services.coach=None
-    if str(uid)==getattr(env,"APW_ALLOWED_TELEGRAM_ID",None) and event.get("access"):
+    if path.startswith(("telegram/", "study/")) and event.get("access"):
         from src.coach.worker_tools import Coach
         from _tools import TOOLS, GUIDE
         services.coach=Coach(uid,services.client,TOOLS,GUIDE)
@@ -40,11 +40,14 @@ async def dispatch(event, fetch, env):
                     response["result"] = local_tool(path[4:], body)
                 elif path == "telegram/chat":
                     from src.telegram_bot.worker_chat import chat
-                    response["result"] = await chat(uid, body, services.client, services.rest, services.tg)
+                    from src.worker_pool import Pool
+                    pool = Pool(env.SQL, env.APW_DB_KEY, uid) if event["access"] else None
+                    response["result"] = await chat(uid, body, services.client, services.rest, services.tg,
+                                                    pool=pool, coach=services.coach)
                 elif path in ("training/start", "training/change"):
                     from src.companion.training import worker_training
                     response["result"] = await worker_training(
-                        uid, path, body, provider.practice, services.rest, owner=int(env.OWNER_CHAT_ID))
+                        uid, path, body, provider.practice, services.rest)
                 elif path.startswith("drills/"):
                     response["result"] = await worker_drill(uid, path, body, provider.practice)
                 else:

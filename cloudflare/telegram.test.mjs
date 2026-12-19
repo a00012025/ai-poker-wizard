@@ -65,11 +65,11 @@ test('a failed send releases the lease for retry',async t=>{
   assert.equal(calls[2].p_lease,calls[0].p_lease);
 });
 
-test('training hints are only shown for owner',async t=>{
+test('training hints are available in all private chats',async t=>{
   const calls=mock(t);
   await handleTelegram(update('/help',20),env);
   await handleTelegram(update('/HELP'),env);
-  assert.doesNotMatch(calls[1].text,/\/training/);
+  assert.match(calls[1].text,/\/training/);
   assert.match(calls[4].text,/\/training/);
 });
 
