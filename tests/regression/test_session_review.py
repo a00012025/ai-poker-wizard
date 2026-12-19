@@ -373,7 +373,7 @@ def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope(bot, query, key)
 @pytest.mark.parametrize("range_only", [False, True])
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_only, bot):
+def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_only, bot, offline_session):
     import src.telegram_bot.bot as botmod
 
     monkeypatch.setattr(botmod, "_TypingLoop", MagicMock())
@@ -387,12 +387,10 @@ def test_hh_hand_analysis_uses_public_parsed_hand_boundaries(monkeypatch, range_
         "preflop_actions": "F-F-R2", "streets": [],
         "tournament_type": "icm", "players_at_table": 6, "no_hero_hand": range_only,
     }
-    manager = SimpleNamespace(
-        db=None, last_hand_ids={10: "H4060"},
-        analyze_parsed_hand=AsyncMock(return_value={"text": "solver facts", "validation": {}}),
-        coach_parsed_hand=AsyncMock(return_value="coach reply"),
-    )
-    bot.session_manager = manager
+    manager = bot.session_manager = offline_session
+    manager.last_hand_ids[10] = "H4060"
+    manager.analyze_parsed_hand = AsyncMock(return_value={"text": "solver facts", "validation": {}})
+    manager.coach_parsed_hand = AsyncMock(return_value="coach reply")
     bot._get_user_refresh_token = AsyncMock(return_value="refresh")
     bot._build_followup_markup = Mock(return_value=None)
     bot._send_pending_range_images = AsyncMock()
@@ -441,7 +439,7 @@ def test_image_message_uses_public_parsed_hand_boundaries(offline_session):
 
 @pytest.mark.chat_contract
 @pytest.mark.integration
-def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch, bot):
+def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch, bot, offline_session):
     import src.telegram_bot.bot as adapter
     from src.gtow.token import TokenExpiredError
 
@@ -449,7 +447,8 @@ def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch, bot):
         await kwargs["send_gto_callback"]("solver summary")
         raise TokenExpiredError()
 
-    bot.session_manager = SimpleNamespace(send_image_message=expired, histories={})
+    bot.session_manager = offline_session
+    offline_session.send_image_message = expired
     bot._build_gto_link_markup = Mock(return_value=None)
     monkeypatch.setattr(adapter, "_TypingLoop", MagicMock())
     update = SimpleNamespace(effective_chat=SimpleNamespace(id=7), message=AsyncMock())
@@ -506,8 +505,7 @@ def test_history_distinguishes_legacy_range_from_real_aces(range_only, expected)
 
     raw = {"hero_hand": "AA", "no_hero_hand": range_only}
     snapshot = {"hand_id": "H4062", "expected_json": None, "parsed_json": raw}
-    db = Database()
-    db.pool = MagicMock()
+    db = Database(MagicMock())
     conn = db.pool.acquire.return_value.__aenter__.return_value
     conn.fetchrow = AsyncMock(side_effect=[None, snapshot])
     db.pool.fetchrow = AsyncMock(return_value=snapshot)

@@ -71,8 +71,7 @@ async def handle(pool, uid, path, body, *, client=None, db=None, coach_mcp=None)
     question = _field(body, "question", 2000) if path == "/study/followup" else None
     if client is None:
         from src.database import Database
-        db = Database()
-        db.pool = pool
+        db = Database(pool)
         token = await db.get_user_gto_token(uid)
         if not token:
             raise InputError("請先同步自己的 GTO Wizard 帳號。")

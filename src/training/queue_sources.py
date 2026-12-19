@@ -119,29 +119,6 @@ def queue_source_hand_ids(entries: list[dict], ref_hand_id: str | None = None) -
     return list(dict.fromkeys(hid for hid in [*ids, ref_hand_id] if hid))
 
 
-def resolve_queue_source_hands(entries: list[dict], ledger_rows,
-                               ref_hand_id: str | None = None) -> list[dict]:
-    """Rank unique decisions by hand. Only the ledger identifies live vs online."""
-    entries = dedupe_entries(json_list(entries))
-    totals = dict.fromkeys(queue_source_hand_ids(entries, ref_hand_id), 0.0)
-    for entry in entries:
-        hid = entry.get("hand_id")
-        if hid:
-            totals[hid] += float(entry.get("ev_loss_bb") or 0)
-
-    by_id = {row["gtow_hand_id"]: dict(row) for row in ledger_rows or []}
-    resolved = []
-    for hid, loss in totals.items():
-        meta = by_id.get(hid, {})
-        source = meta.get("source")
-        resolved.append({
-            **meta, "hand_id": hid, "ev_loss_bb": round(loss, 4),
-            "source": source if source in {"online", "live"} else "missing",
-        })
-    # Stable sort preserves persisted source order on tied losses.
-    return sorted(resolved, key=lambda row: -row["ev_loss_bb"])
-
-
 def gtow_analyze_hands_urls(hand_ids: list[str],
                             chunk_size: int = QUEUE_SOURCE_HANDS_PER_LINK
                             ) -> list[tuple[str, list[str]]]:

@@ -55,9 +55,9 @@ class WorkerApplication:
         if update.callback_query:
             data = update.callback_query.data
             for pattern, handler in wizard.callback_handlers():
-                if pattern is None or re.match(pattern, data):
+                if re.match(pattern, data):
                     self.handler = handler
-                    self.stateful = pattern is None or data.startswith(("fq:", "lvr:", "lvd:", "src2:"))
+                    self.stateful = data.startswith(("fq:", "lvr:", "lvd:", "src2:"))
                     break
         elif self.command:
             self.handler = wizard.command_handlers().get(self.command)
@@ -95,8 +95,7 @@ async def run(pool, env, services, update, *, provider=None):
         return False
     if has_scoped_transport() and current_identity()[2] != parsed.effective_user.id:
         raise ValueError("Wrong Telegram user scope")
-    db = ScopedDatabase()
-    db.pool = pool
+    db = ScopedDatabase(pool)
     db.provider = provider
     db.scopes = ExitStack()
     db.admin_id = int(env.ADMIN_CHAT_ID)
@@ -107,6 +106,9 @@ async def run(pool, env, services, update, *, provider=None):
     wizard.admin_chat_id = db.admin_id
     app = WorkerApplication(wizard, api, parsed)
     if app.target and app.target != env.BOT_USERNAME:
+        return None
+    if parsed.callback_query and not app.handler:
+        await parsed.callback_query.answer()
         return None
     with archive.bind(pool):
         await dispatch_update(pool, app, wizard, parsed, stateful=app.stateful)

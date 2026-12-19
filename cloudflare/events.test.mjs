@@ -151,7 +151,7 @@ test('local menus avoid account reads while solver requests retain owner access'
         '/sessions','/online_sessions','/queue','/plan','/training','/drills','/fullingest',
         '/schedule','/report','/logout','/settoken'].map(text=>message(text)),
     ...['lvs:2','lvpg:2:1','lvadd:2:1','lvwhy:2:1','lvr:2:1','qpg:0','qsrc:1','qex:1','qcl:1',
-        'daily:map','daily:stats','daily:plan','daily:preview','daily:pick:1','fullingest:cancel'].map(button),
+        'daily:map','daily:stats','daily:plan','daily:preview','daily:pick:1','fullingest:cancel','daily:retired','stale:8','qgone:1'].map(button),
   ];
   const authenticated=[
     ...['/ingest','/today','/review 2','/drill@mybot'].map(text=>message(text)),

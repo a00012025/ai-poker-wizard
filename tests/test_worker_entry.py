@@ -74,11 +74,16 @@ def test_only_matching_bot_ingest_may_attempt_renewal(uid, source, linked, statu
     access = _jwt({"iat": now, "exp": now + 900})
 
     class RenewalSQL:
-        async def open(self, key):
+        async def openMember(self, key, member):
+            assert key == "fixture" and member == 72
             return self
 
-        async def close(self):
-            pass
+        async def finish(self, commit):
+            assert commit
+
+        async def memberQuery(self, key, member, sql, args):
+            assert key == "fixture" and member == 72
+            return await self.query(sql, args)
 
         async def query(self, sql, args):
             row = {}

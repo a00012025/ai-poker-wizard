@@ -10,14 +10,16 @@ const decisionsSQL=`WITH entries AS (
   ORDER BY hand_id,street,idx,CASE WHEN idx IS NULL THEN round(ev,4) END,ord
 )`;
 
+const menuColumns=`id,spot_leaf,label,drill_url,review_anchor_url,review_anchor_street,
+         status,n_sources,added_by,total_ev_loss_bb,kind,spot_category,
+         bias_direction,bias_n,bias_ev_loss_bb,depth_scope`;
+
 // Keep the full queue evidence in Postgres. Match plan_scheduler.track_evidence:
 // one vote per decision plus the reference hand, with live winning ties.
 export function queueSQL(clear=false) {
   return `
 WITH active_queue AS (
-  SELECT id,spot_leaf,label,drill_url,review_anchor_url,review_anchor_street,
-         status,n_sources,added_by,total_ev_loss_bb,kind,spot_category,
-         bias_direction,bias_n,bias_ev_loss_bb,depth_scope,source_hands,ref_hand_id
+  SELECT ${menuColumns},source_hands,ref_hand_id
   FROM public.drill_queue
   WHERE user_id=$3 AND status IN ('pending','prescribed')
     ${clear?"AND id<>$4":""}
@@ -36,13 +38,13 @@ WITH active_queue AS (
     ORDER BY count(*) DESC,(h.source='live') DESC LIMIT 1
   ) e ON true
 ), page AS (
-  SELECT * FROM ranked
+  SELECT ${menuColumns},track_loss FROM ranked
   ORDER BY track_loss DESC,(status='pending') DESC,id
   LIMIT 10 OFFSET 10*least(greatest(${clear?"$6":"$4"}::bigint,0),(SELECT (count(*)-1)/10 FROM active_queue))
 )
 SELECT jsonb_build_object(
   'total',(SELECT count(*) FROM active_queue),
-  'rows',coalesce((SELECT jsonb_agg((to_jsonb(p)-'source_hands'-'ref_hand_id'-'track_loss')
+  'rows',coalesce((SELECT jsonb_agg((to_jsonb(p)-'track_loss')
                        || jsonb_build_object('id',p.id::text)
                        ORDER BY track_loss DESC,(status='pending') DESC,id) FROM page p),'[]'::jsonb)
 )`;

@@ -6,6 +6,7 @@ from pathlib import Path
 import asyncpg
 import pytest
 
+from src.member_scope import bind_member
 from src.worker_pool import Pool
 from src.worker_telegram import run
 from tests.test_worker_telegram import Service, env, event
@@ -16,19 +17,39 @@ class SQL:
     def __init__(self, conn):
         self.conn = conn
 
-    async def open(self, key):
+    async def openMember(self, key, uid):
+        await self.conn.execute("BEGIN")
+        try:
+            await bind_member(self.conn, uid)
+        except BaseException:
+            await self.finish(False)
+            raise
         return self
 
-    async def close(self):
+    async def finish(self, commit):
+        await self.conn.execute("COMMIT" if commit else "ROLLBACK")
         assert await self.conn.fetchval("SELECT current_user = session_user")
         assert not await self.conn.fetchval("SELECT current_setting('apw.user_id',true)")
 
+    async def memberQuery(self, key, uid, sql, args):
+        await self.openMember(key, uid)
+        commit = False
+        try:
+            result = await self.query(sql, args)
+            commit = "error" not in json.loads(result)
+            return result
+        finally:
+            await self.finish(commit)
+
     async def query(self, sql, args):
-        statement = await self.conn.prepare(sql)
         def decode(value):
             return base64.b64decode(value["$bytes"]) if "$bytes" in value else value
 
-        rows = await statement.fetch(*json.loads(args, object_hook=decode))
+        try:
+            statement = await self.conn.prepare(sql)
+            rows = await statement.fetch(*json.loads(args, object_hook=decode))
+        except asyncpg.PostgresError as exc:
+            return json.dumps({"error": exc.sqlstate})
         return json.dumps(dict(status=statement.get_statusmsg(), rows=[list(r) for r in rows],
                                fields=[[a.name, a.type.oid] for a in statement.get_attributes()]),
                           default=lambda value: (base64.b64encode(value).decode()
@@ -56,7 +77,7 @@ def test_private_pool_and_admin_aggregate(fresh_postgres):
             await pool.execute("INSERT INTO users(user_id) VALUES ($1)", uid)
             await pool.execute("INSERT INTO hand_histories(chat_id,hand_id,hand_data) VALUES ($1,'same','{}')", uid)
             assert await pool.fetchval("SELECT count(*) FROM hand_histories") == 1
-            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            with pytest.raises(RuntimeError, match="42501"):
                 await pool.fetchval("SELECT * FROM private.usage_report")
             service = Service()
             await run(pool, env, service, event("/report", uid, uid))
@@ -106,7 +127,7 @@ def test_manual_refresh_is_member_scoped_and_preserves_active_access(fresh_postg
         assert await bind_refresh(member, 7, replacement, exchange) == "active"
         assert calls == [(refresh, None)]
         assert not await Pool(SQL(conn), "fixture", 42).fetchval("SELECT gto_backend_signing_keypair FROM users")
-        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        with pytest.raises(RuntimeError, match="42501"):
             await member.fetchval("SELECT gto_refresh_token FROM users")
 
         await conn.execute("UPDATE users SET gto_access_token_exp=now() WHERE user_id=7")
@@ -151,7 +172,7 @@ def test_worker_renews_only_own_expired_access_once(fresh_postgres):
         active = await renew_access(member, 7, fail)
         assert active["token"] == "browser" and active["client"] == "client-7"
         assert active["expiry"] > now * 1000 and not calls
-        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        with pytest.raises(RuntimeError, match="42501"):
             await member.fetchval("SELECT gto_access_token FROM users")
         await conn.execute("UPDATE users SET gto_access_token_exp=now() WHERE user_id=7")
         assert not await member.fetchval("SELECT access_token FROM private.gtow_renewal()")
@@ -331,5 +352,28 @@ def test_live_redelivery_resumes_13_hands_and_edits_one_message(fresh_postgres, 
         saved = json.loads(await conn.fetchval("SELECT result_json FROM live_sessions WHERE chat_id=7"))
         assert [h["idx"] for h in saved["hands"]] == list(range(1, 14))
         assert await conn.fetchval("SELECT count(*) FROM live_sessions WHERE chat_id=7 AND message_id=71") == 1
+
+    fresh_postgres(scenario)
+
+
+@pytest.mark.integration
+def test_failed_savepoint_keeps_member_scope_and_cancelled_turn_rolls_back(fresh_postgres):
+    import asyncio
+
+    async def scenario(conn):
+        await migrate(conn)
+        binding = SQL(conn)
+        member = Pool(binding, "fixture", 17)
+        with pytest.raises(asyncio.CancelledError):
+            async with member.acquire() as tx:
+                await tx.execute("INSERT INTO users(user_id) VALUES (17)")
+                with pytest.raises(RuntimeError, match="42501"):
+                    async with tx.transaction():
+                        await tx.execute("INSERT INTO users(user_id) VALUES (18)")
+                assert await tx.fetchval("SELECT user_id FROM users") == 17
+                raise asyncio.CancelledError
+        assert not conn.is_in_transaction()
+        assert not await conn.fetchval("SELECT EXISTS(SELECT FROM users WHERE user_id IN (17,18))")
+        assert await Pool(binding, "fixture", 18).fetchval("SELECT public.apw_user_id()") == 18
 
     fresh_postgres(scenario)

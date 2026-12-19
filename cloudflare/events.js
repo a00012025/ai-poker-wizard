@@ -13,13 +13,14 @@ function liveUpdate(id,index) {
   return {update_id:id,index};
 }
 
-// Prefetch only where solver access is useful. The Python handler still owns
-// routing, identity checks and renewal. Unknown callbacks can be coach follow-ups.
+// Unknown and retired buttons need no account lookup. The private Worker
+// checks the delivery identity and can obtain access on demand.
 function prefetchAccess(update) {
   if(update.callback_query) {
     const data=update.callback_query.data??'';
-    return !(/^(?:lvs|lvpg|lvadd|lvwhy|lvr|qcl|qpg|qex|qsrc):/.test(data) ||
-      /^daily:(?:map|plan|stats|preview)$|^daily:pick:/.test(data) || data==='fullingest:cancel');
+    return /^(?:lvd|ors|wlive|qad2?|qraw|qdet|qdst|sr[dv]2?|src2|hdm|hds|fq):/.test(data) ||
+      /^daily:(?:today|build|cycle|set:.+)$/.test(data) || data==='fullingest:confirm' ||
+      data==='drills:rfi' || data==='drills:bb_defend';
   }
   const message=update.message, entity=message?.entities?.[0];
   if(entity?.type!=='bot_command' || entity.offset!==0) return true;

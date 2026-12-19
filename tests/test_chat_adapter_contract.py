@@ -243,19 +243,32 @@ def test_delivery_failure_restores_history(chat, monkeypatch, source):
 
 
 @pytest.mark.integration
-def test_followup_delivery_failure_restores_history():
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_followup_delivery_failure_restores_history_and_allows_retry(cancelled):
+    offline = True
+
     async def answer(*args, **kwargs):
-        session.histories[42].append("invisible answer")
+        session.histories[42].append("followup")
         return "answer"
 
     async def deliver(chat_id, text, **kwargs):
-        if text == "answer":
+        if text == "answer" and offline:
+            if cancelled:
+                raise asyncio.CancelledError()
             raise RuntimeError("telegram send failed")
         return FakeStatus()
 
     session, click = _followup(answer, deliver)
-    asyncio.run(click())
+    if cancelled:
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(click())
+    else:
+        asyncio.run(click())
     assert session.histories[42] == ["old"]
+    offline = False
+    asyncio.run(click())
+    asyncio.run(click())
+    assert session.histories[42] == ["old", "followup"]
 
 
 @pytest.mark.integration

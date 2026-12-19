@@ -18,7 +18,7 @@ from src.hands.description import describe_hand
 
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
-from . import accounts, commands, daily, hand_buttons, drills, live, queue, uploads
+from . import accounts, commands, daily, hand_buttons, drills, live, uploads
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _TypingLoop
 from .markup import BadRequest, expired_callback
 
@@ -42,8 +42,6 @@ class PokerWizardBot:
     handle_review_drill_button = drills.handle_review_drill_button
     _load_review_drill_hand = drills._load_review_drill_hand
 
-    _queue_add_manual = queue._queue_add_manual
-
     def __init__(self, session_manager: PokerSession, db: Database | None = None):
         self.session_manager = session_manager
         self.db = db
@@ -54,15 +52,6 @@ class PokerWizardBot:
         # chats whose NEXT text message replaces one hand in a live session:
         # chat_id -> (owner_user_id, session_id, hand_idx)
         self._live_resend_pending: dict[int, tuple[int, int, int]] = {}
-
-    def _history_checkpoint(self, chat_id: int):
-        checkpoint = getattr(self.session_manager, "history_checkpoint", None)
-        return checkpoint(chat_id) if callable(checkpoint) else None
-
-    def _restore_history(self, chat_id: int, checkpoint) -> None:
-        restore = getattr(self.session_manager, "restore_history", None)
-        if checkpoint is not None and callable(restore):
-            restore(chat_id, checkpoint)
 
     def _user_label(self, update) -> str:
         u = update.effective_user
@@ -180,7 +169,7 @@ class PokerWizardBot:
 
         chat_id = update.effective_chat.id
         image = image_bytes is not None
-        checkpoint = self._history_checkpoint(chat_id)
+        checkpoint = self.session_manager.history_checkpoint(chat_id)
         gto_sent = delivered = False
 
         async def send_gto_summary(text):
@@ -209,7 +198,7 @@ class PokerWizardBot:
                     )
             self.log.info("[%s] Response OK (%.1fs)", label, time.time() - t0)
             if not response or not response.strip():
-                self._restore_history(chat_id, checkpoint)
+                self.session_manager.restore_history(chat_id, checkpoint)
                 if not gto_sent:
                     await update.message.reply_text(
                         "抱歉，無法分析截圖，請重新發送。" if image else
@@ -228,7 +217,7 @@ class PokerWizardBot:
             await self._send_pending_range_images(update, chat_id, label)
         except Exception as exc:
             if not delivered:
-                self._restore_history(chat_id, checkpoint)
+                self.session_manager.restore_history(chat_id, checkpoint)
             self.log.exception("[%s] Analysis failed after %.1fs", label, time.time() - t0)
             if isinstance(exc, TokenExpiredError):
                 error = commands.SYNC_PROMPT
@@ -254,7 +243,7 @@ class PokerWizardBot:
 
         session = self.session_manager
         auth = dict(user_id=user_id, refresh_token=refresh_token)
-        checkpoint = self._history_checkpoint(chat_id)
+        checkpoint = session.history_checkpoint(chat_id)
         delivered = False
         try:
             async with _TypingLoop(update.message.chat):
@@ -280,7 +269,7 @@ class PokerWizardBot:
             await update.message.reply_text(f"❌ 分析 {hand_id} 時發生錯誤：{exc}")
         finally:
             if not delivered:
-                self._restore_history(chat_id, checkpoint)
+                session.restore_history(chat_id, checkpoint)
 
     async def _send_pending_range_images(
         self, update, chat_id: int, label: str
@@ -398,12 +387,12 @@ class PokerWizardBot:
 
     def callback_handlers(self):
         return [
-            (r"^(lvd|ors|lvadd|lvr|wlive|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
+            (r"^(lvd|ors|lvr|wlive|qad|qad2|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
              self.handle_live_button),
             (r"^(hdm|hds):", self.handle_review_drill_button),
             (r"^fullingest:confirm$", partial(uploads.handle_fullingest_button, self)),
             (r"^daily:(?:today|build|cycle|set:[1-9][0-9]*:[01]:[a-z0-9_]+:[a-z0-9_]+)$", partial(daily.show, self)),
             (r"^drills:", self.handle_drills_button),
             (r"^fq:size-", partial(self._handle_authenticated, handle=self.handle_followup_button)),
-            (None, self.handle_followup_button),
+            (r"^fq:", self.handle_followup_button),
         ]

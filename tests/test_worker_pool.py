@@ -12,9 +12,13 @@ class Stub:
     def __init__(self):
         self.calls = []
 
-    async def open(self,key):
-        assert key=='internal'
+    async def openMember(self,key,uid):
+        self.calls.append(("openMember",(key,uid)))
         return self
+
+    async def memberQuery(self,key,uid,sql,params):
+        self.calls.append((sql,(key,uid,json.loads(params))))
+        return '{"fields":[["id",20]],"rows":[["17"]]}'
 
     async def query(self,sql,args):
         self.calls.append((sql,json.loads(args)))
@@ -23,8 +27,8 @@ class Stub:
                                     '00000000-0000-0000-0000-000000000001','{"x":1}','AQI=']],
                            'status':'UPDATE 1'})
 
-    async def close(self):
-        self.calls.append(('CLOSED',[]))
+    async def finish(self,commit):
+        self.calls.append(('finish',commit))
 
 
 def test_native_types_and_rollback():
@@ -44,7 +48,8 @@ def test_native_types_and_rollback():
                 assert await c.execute('write',row['at'],row['key'])=='UPDATE 1'
     asyncio.run(run())
     names=[s.split()[0] for s,a in stub.calls]
-    assert names[0]=='BEGIN' and names[-2:]==['COMMIT','CLOSED']
+    assert stub.calls[0]==("openMember",("internal",17))
+    assert stub.calls[-1]==("finish",True)
     assert 'SAVEPOINT' in names and 'ROLLBACK' in names
     assert dict(stub.calls)['read']==['9223372036854775000']
 
@@ -67,24 +72,8 @@ def test_pool_refuses_missing_or_invalid_telegram_identity(uid):
 
 
 def test_scoped_rpc_counts_and_failure_cleanup():
-    class Fast(Stub):
-        async def open(self,key):
-            self.calls.append(("open",key))
-            return await super().open(key)
-
-        async def openMember(self,key,uid):
-            self.calls.append(("openMember", (key, uid)))
-            return self
-
-        async def memberQuery(self,key,uid,sql,params):
-            self.calls.append((sql,(key,uid,json.loads(params))))
-            return '{"fields":[["id",20]],"rows":[["17"]]}'
-
-        async def finish(self,commit):
-            self.calls.append(("finish",commit))
-
     async def run():
-        db=Fast()
+        db=Stub()
         pool=Pool(db,"internal",17)
         row=await pool.fetchrow("read",b'x')
         assert len(db.calls)==1

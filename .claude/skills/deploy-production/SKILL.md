@@ -24,7 +24,7 @@ bash scripts/deploy.sh
 
 The script fast-forwards main, installs and tests the Cloudflare bundle, and
 runs preflight and Hyperdrive checks before `supabase db push`. Add migrations
-via `supabase migration new` and include required tables in `src/database.py`.
+via `supabase migration new`.
 Check both the [legacy sync function](../../../docs/GTOW_TOKEN_SYNC_DEPLOY.md)
 and Workers. Historical backfill, ICM regrading and queue repair are separate.
 

@@ -2,10 +2,10 @@ from __future__ import annotations
 from .markup import BadRequest, inline_keyboard
 
 from src.gtow.api import run_with_user_token
-from .delivery import _alongside_reply, _split_message
+from .delivery import _split_message
 
 from .queue_drills import _load_drill_card
-from .queue_views import _action, _queue_source_payload
+from .queue_views import _action
 
 
 async def _present_queue_detail(
@@ -66,62 +66,6 @@ async def _queue_drill_detail(
         )
 
 
-async def _queue_show_sources(
-    bot,
-    update,
-    context,
-    queue_id: int,
-    page: int = 0,
-    *,
-    queue_page: int = 0,
-    edit: bool = False,
-):
-    """Show the exact online/live hands that produced one queue item."""
-    query = update.callback_query
-    item = await bot.db.pool.fetchrow(
-        "SELECT label, kind, spot_leaf, spot_category, drill_url, depth_scope, "
-        "source_hands, ref_hand_id "
-        "FROM drill_queue WHERE id=$1",
-        queue_id,
-    )
-    if not item:
-        await query.answer("找不到這個 queue item。")
-        return
-    from src.training.queue_sources import json_list, queue_source_hand_ids, resolve_queue_source_hands
-
-    entries = json_list(item["source_hands"])
-    hand_ids = queue_source_hand_ids(entries, item["ref_hand_id"])
-    ledger_rows = []
-    if hand_ids:
-        ledger_rows = await bot.db.pool.fetch(
-            "SELECT gtow_hand_id, source, raw_text, played_at, position, hero_hand "
-            "FROM ledger_hands WHERE gtow_hand_id = ANY($1::text[])",
-            hand_ids,
-        )
-    sources = resolve_queue_source_hands(
-        entries, ledger_rows, ref_hand_id=item["ref_hand_id"]
-    )
-    if item["kind"] == "drill":
-        from src.ledger.spot_naming import compact_spot_name
-
-        source_label = compact_spot_name(item)
-    else:
-        source_label = item["label"] or str(queue_id)
-    html, buttons = _queue_source_payload(
-        queue_id,
-        source_label,
-        sources,
-        page=page,
-        queue_page=queue_page,
-        kind=item["kind"],
-    )
-    async with _alongside_reply(query.answer()):
-        await _present_queue_detail(
-            query, context, update.effective_chat.id, html,
-            inline_keyboard(buttons), new_message=not edit,
-        )
-
-
 async def _queue_send_live_raw(
     bot,
     update,
@@ -178,44 +122,6 @@ async def _queue_send_live_raw(
     )
     for chunk in chunks[1:]:
         await context.bot.send_message(update.effective_chat.id, chunk)
-
-
-async def _queue_expand_review(
-    bot, update, context, queue_id: int
-):
-    """qex:<queue_id> — show a review hand's graded decisions as a sub-menu;
-    each row's ➕ button adds that decision as a manual drill (§6.2)."""
-    chat_id = update.effective_chat.id
-    item = await bot.db.pool.fetchrow(
-        "SELECT ref_hand_id, label FROM drill_queue WHERE id=$1", queue_id
-    )
-    if not item or not item["ref_hand_id"]:
-        await context.bot.send_message(chat_id, "找不到這個復盤項的來源手。")
-        return
-    rows = await bot.db.pool.fetch(
-        "SELECT id, gtow_hand_id, street, decision_idx, spot_category, spot_leaf, hero_cat, "
-        "villain_cat, ip_oop, position, ev_loss_bb "
-        "FROM ledger_decisions "
-        "WHERE gtow_hand_id=$1 AND NOT excluded AND NOT discarded "
-        "ORDER BY CASE street WHEN 'preflop' THEN 0 WHEN 'flop' THEN 1 "
-        "WHEN 'turn' THEN 2 WHEN 'river' THEN 3 ELSE 9 END, decision_idx",
-        item["ref_hand_id"],
-    )
-    if not rows:
-        await context.bot.send_message(chat_id, "這手沒有可加練的已評分決策。")
-        return
-    from html import escape as _esc
-
-    from src.training.queue_feed import qex_submenu
-
-    btn_rows = qex_submenu([dict(r) for r in rows], queue_id)
-    await context.bot.send_message(
-        chat_id,
-        f"➕ <b>選一條 action line 加入練習</b>\n"
-        f"{_esc(item['label'] or item['ref_hand_id'])}",
-        parse_mode="HTML",
-        reply_markup=inline_keyboard([[b] for b in btn_rows]),
-    )
 
 
 async def _queue_add_manual(
@@ -298,23 +204,15 @@ async def handle_queue_button(bot, update, context):
         return await _queue_send_live_raw(bot, update, context, payload)
 
     queue_id = int(parts[0])
-    if action == "qex":
-        async with _alongside_reply(query.answer()):
-            return await _queue_expand_review(bot, update, context, queue_id)
     if action in ("qad", "qad2"):
         if action == "qad":
             decision = int(parts[1])
         else:
             hand_id, street, idx = payload.split(":", 1)[1].rsplit(":", 2)
             decision = (hand_id, street, int(idx))
-        return await bot._queue_add_manual(update, context, decision)
+        return await _queue_add_manual(bot, update, context, decision)
 
     page = int(parts[1]) if len(parts) > 1 else 0
-    if action == "qsrc":
-        return await _queue_show_sources(
-            bot, update, context, queue_id, page,
-            queue_page=int(parts[2]) if len(parts) > 2 else 0, edit=len(parts) > 1,
-        )
     if action in ("qdet", "qdst"):
         return await _queue_drill_detail(
             bot, update, context, queue_id, page, refresh=action == "qdst",

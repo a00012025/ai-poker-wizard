@@ -10,7 +10,8 @@ const buttons=new Set([
   'qsrc','qraw','qdet','qdst','srd','srv','srd2','srv2','src2','hdm','hds','fullingest',
   'daily','drills','fq',
 ]);
-const edgeSteps=new Set(['queue','dispatch','account','claim','finish','send','edit','ack','chat','render']);
+const dailyActions=new Set(['map','stats','plan','preview','pick','today','set','cycle','build']);
+const edgeSteps=new Set(['queue','dispatch','account','claim','finish','send','edit','alert','ack','chat','render']);
 const pythonSteps=new Set(['db_open','db_query','db_finish','tg_send','tg_edit','tg_ack','tg_other',
   'openai','gtow','claim','handler','complete','total']);
 const statuses=new Set(['inline','sent','queued','failed','retry','ok']);
@@ -21,7 +22,8 @@ function route(event) {
   const {message,callback_query}=event.update??{};
   if(callback_query) {
     const data=callback_query.data;
-    const key=typeof data==='string' && data.split(':',1)[0];
+    const [key,action]=typeof data==='string'?data.split(':',2):[];
+    if(key==='daily' && dailyActions.has(action)) return 'button:daily:'+action;
     return buttons.has(key)?'button:'+key:'button';
   }
   if(message?.photo) return 'photo';
@@ -88,7 +90,7 @@ export class TelegramTrace {
     this.#record=null;
     const duration=Math.max(0,Date.now()-this.#start);
     const delay=this.#start-this.#origin;
-    const attempts=record.spans.filter(([name])=>name==="send" || name==="edit")
+    const attempts=record.spans.filter(([name])=>name==="send" || name==="edit" || name==="alert")
       .map(([,start,ms])=>start+ms);
     // Estimate the Python start from its return time. Include dispatch and
     // queue latency, exclude spinner ACKs and post-send bookkeeping.
