@@ -1,8 +1,5 @@
 from __future__ import annotations
-from .markup import BadRequest
-
-import json
-
+from .markup import BadRequest, inline_keyboard
 
 from src.gtow.api import run_with_user_token
 from .delivery import _alongside_reply, _split_message
@@ -63,21 +60,6 @@ async def _fetch_queue_page(bot, page: int = 0):
     return rows[start : start + QUEUE_PAGE_SIZE], total, page
 
 
-async def queue_command(bot, update, context):
-    """/queue — pending/prescribed practice queue with buttons."""
-    if not (bot.db and bot.db.pool):
-        await update.message.reply_text("Database not connected.")
-        return
-    rows, total, page = await _fetch_queue_page(bot, 0)
-    html, buttons = _queue_payload(rows, page=page, total=total)
-    await update.message.reply_text(
-        html,
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-        reply_markup=bot._rows_to_markup(buttons),
-    )
-
-
 async def _queue_drill_detail(
     bot,
     update,
@@ -105,7 +87,7 @@ async def _queue_drill_detail(
             bot, client, queue_id, user_id, refresh_token, page, refresh
         )
         await _present_queue_detail(
-            query, context, chat_id, html, bot._rows_to_markup(buttons), new_message=new_message
+            query, context, chat_id, html, inline_keyboard(buttons), new_message=new_message
         )
     except Exception:
         bot.log.exception("GTOW Drill detail failed for queue %s", queue_id)
@@ -113,7 +95,7 @@ async def _queue_drill_detail(
         await _present_queue_detail(
             query, context, chat_id,
             "⚠️ 無法準備 GTOW Drill。可能是 GTOW token 已失效或 API 暫時異常。",
-            bot._rows_to_markup([retry]), new_message=new_message,
+            inline_keyboard([retry]), new_message=new_message,
         )
 
 
@@ -169,7 +151,7 @@ async def _queue_show_sources(
     async with _alongside_reply(query.answer()):
         await _present_queue_detail(
             query, context, update.effective_chat.id, html,
-            bot._rows_to_markup(buttons), new_message=not edit,
+            inline_keyboard(buttons), new_message=not edit,
         )
 
 
@@ -222,7 +204,7 @@ async def _queue_send_live_raw(
     if queue_id is not None:
         data = f"qsrc:{queue_id}:{source_page}:{queue_page}"
         buttons.append([_action("⬅ 返回來源牌局", data)])
-    markup = bot._rows_to_markup(buttons)
+    markup = inline_keyboard(buttons)
     chunks = _split_message(payload)
     await query.edit_message_text(
         chunks[0], disable_web_page_preview=True, reply_markup=markup
@@ -231,40 +213,11 @@ async def _queue_send_live_raw(
         await context.bot.send_message(update.effective_chat.id, chunk)
 
 
-async def plan_command(bot, update, context):
-    """/plan — resend the latest weekly training plan."""
-    if not (bot.db and bot.db.pool):
-        await update.message.reply_text("Database not connected.")
-        return
-
-    row = await bot.db.pool.fetchrow(
-        "SELECT week, data_json FROM scorecards ORDER BY created_at DESC LIMIT 1"
-    )
-    if not row:
-        await update.message.reply_text("還沒有訓練計畫 — 週日 21:00 會自動產生。")
-        return
-    data = row["data_json"]
-    if isinstance(data, str):
-        data = json.loads(data)
-    message = data.get("telegram_menu")
-    if not message:
-        from src.ledger.scorecard_render import weekly_tg_message
-
-        message = weekly_tg_message(row["week"], data)
-    await update.message.reply_text(
-        message["text"],
-        parse_mode=message["parse_mode"],
-        disable_web_page_preview=message["disable_web_page_preview"],
-        reply_markup=bot._rows_to_markup(message.get("reply_markup", {}).get("inline_keyboard", [])),
-    )
-
-
 async def _queue_expand_review(
     bot, update, context, queue_id: int
 ):
     """qex:<queue_id> — show a review hand's graded decisions as a sub-menu;
     each row's ➕ button adds that decision as a manual drill (§6.2)."""
-    query = update.callback_query
     chat_id = update.effective_chat.id
     item = await bot.db.pool.fetchrow(
         "SELECT ref_hand_id, label FROM drill_queue WHERE id=$1", queue_id
@@ -294,7 +247,7 @@ async def _queue_expand_review(
         f"➕ <b>選一條 action line 加入練習</b>\n"
         f"{_esc(item['label'] or item['ref_hand_id'])}",
         parse_mode="HTML",
-        reply_markup=bot._rows_to_markup([[b] for b in btn_rows]),
+        reply_markup=inline_keyboard([[b] for b in btn_rows]),
     )
 
 
@@ -302,7 +255,6 @@ async def _queue_add_manual(
     bot,
     update,
     context,
-    queue_id: int,
     decision_ref,
 ):
     """qad:<queue_id>:<decision_id> or
@@ -388,7 +340,7 @@ async def handle_queue_button(bot, update, context):
         else:
             hand_id, street, idx = payload.split(":", 1)[1].rsplit(":", 2)
             decision = (hand_id, street, int(idx))
-        return await bot._queue_add_manual(update, context, queue_id, decision)
+        return await bot._queue_add_manual(update, context, decision)
 
     page = int(parts[1]) if len(parts) > 1 else 0
     if action == "qsrc":
@@ -402,32 +354,28 @@ async def handle_queue_button(bot, update, context):
             new_message=action == "qdet" and parts[2:3] == ["plan"],
         )
 
-    if action == "qpg":
-        page = int(payload)
-        ack = query.answer()
-    elif action == "qcl":
-        reason = parts[2] if len(parts) > 2 else "completed"
-        if reason not in {"completed", "mistake", "skipped"}:
-            reason = "completed"
-        await bot.db.pool.execute(
-            "UPDATE drill_queue SET status='cleared', cleared_at=NOW(), "
-            "clear_reason=$2 WHERE id=$1", queue_id, reason,
-        )
-        if parts[3:] == ["plan"]:
-            await query.answer("✔ 已標記為完成")
-            try:
-                await query.edit_message_reply_markup(
-                    reply_markup=bot._mark_button_done(
-                        query.message.reply_markup, data, done_text="✅ 已完成"
-                    )
-                )
-            except BadRequest as exc:
-                if "Message is not modified" not in str(exc):
-                    bot.log.exception("Failed to refresh weekly plan after qcl")
-            return
-        ack = query.answer("🗑 已移除誤植項目" if reason == "mistake" else "✔ 已標記為完成")
-    else:
+    if action != "qcl":
         return
+    reason = parts[2] if len(parts) > 2 else "completed"
+    if reason not in {"completed", "mistake", "skipped"}:
+        reason = "completed"
+    await bot.db.pool.execute(
+        "UPDATE drill_queue SET status='cleared', cleared_at=NOW(), "
+        "clear_reason=$2 WHERE id=$1", queue_id, reason,
+    )
+    if parts[3:] == ["plan"]:
+        await query.answer("✔ 已標記為完成")
+        try:
+            await query.edit_message_reply_markup(
+                reply_markup=bot._mark_button_done(
+                    query.message.reply_markup, data, done_text="✅ 已完成"
+                )
+            )
+        except BadRequest as exc:
+            if "Message is not modified" not in str(exc):
+                bot.log.exception("Failed to refresh weekly plan after qcl")
+        return
+    ack = query.answer("🗑 已移除誤植項目" if reason == "mistake" else "✔ 已標記為完成")
 
     async with _alongside_reply(ack):
         rows, total, page = await _fetch_queue_page(bot, page)
@@ -435,10 +383,8 @@ async def handle_queue_button(bot, update, context):
         try:
             await query.edit_message_text(
                 html, parse_mode="HTML", disable_web_page_preview=True,
-                reply_markup=bot._rows_to_markup(buttons),
+                reply_markup=inline_keyboard(buttons),
             )
         except BadRequest as exc:
-            if action == "qpg" and "Message is not modified" not in str(exc):
-                raise
             if "Message is not modified" not in str(exc):
                 bot.log.exception("Failed to refresh queue after qcl")

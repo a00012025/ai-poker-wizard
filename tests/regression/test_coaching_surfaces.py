@@ -87,7 +87,7 @@ def test_followups_recover_or_reuse_full_questions(leaked):
         response += "".join(f"\nFOLLOWUP: {q}" for q in questions)
     clean, markup = _followup_bot_stub({5: ctx})._finalize_followups(5, response)
     assert clean == "分析文字"
-    assert [(button.callback_data, button.text) for button, in markup.inline_keyboard] == [
+    assert [(button["callback_data"], button["text"]) for button, in markup["inline_keyboard"]] == [
         (f"fq:{i}", question) for i, question in enumerate(questions)
     ]
     assert ctx["_followup_buttons"]["0"] == questions[0]
@@ -134,11 +134,11 @@ def test_gto_link_lives_on_summary_card_not_coaching(url):
     bot._build_gto_solution_url = lambda _: url
     summary = bot._build_gto_link_markup(7)
     if url:
-        assert [button.url for button, in summary.inline_keyboard] == [url]
+        assert [button["url"] for button, in summary["inline_keyboard"]] == [url]
     else:
         assert summary is None
     coach = bot._build_followup_markup(7)
-    assert all(button.url is None for row in coach.inline_keyboard for button in row)
+    assert all(button.get("url") is None for row in coach["inline_keyboard"] for button in row)
 
 
 @pytest.mark.integration
@@ -284,9 +284,9 @@ def test_solution_button_belongs_to_one_analysis():
     bot = _followup_bot_stub({42: ctx})
     bot.log = logging.getLogger(__name__)
     bot._get_user_refresh_token = AsyncMock(return_value="token")
-    keyboard = bot._build_followup_markup(42).inline_keyboard
-    button = next(b for row in keyboard for b in row if "Single Size" in b.text)
-    update = SimpleNamespace(callback_query=AsyncMock(data=button.callback_data),
+    keyboard = bot._build_followup_markup(42)["inline_keyboard"]
+    button = next(b for row in keyboard for b in row if "Single Size" in b["text"])
+    update = SimpleNamespace(callback_query=AsyncMock(data=button["callback_data"]),
                              effective_chat=SimpleNamespace(id=42), effective_user=SimpleNamespace(id=7))
     context = SimpleNamespace(bot=AsyncMock())
     asyncio.run(bot.handle_followup_button(update, context))

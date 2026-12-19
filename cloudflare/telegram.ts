@@ -76,7 +76,7 @@ export async function handleTelegram(update:Update, env:ChatEnv, lookup?:Account
     if(!env.BOT_USERNAME) return false;
     if(extra.length || target!==env.BOT_USERNAME) return true;
   }
-  if (args.length && ['/live','/drill','/pair'].includes(command)) return false;
+  if (args.length && ['/live','/drill'].includes(command)) return false;
   if (command==='/clear') return clearChat(msg,update.update_id,user,env,inline);
   if(env.TELEGRAM_DB && ["/lives","/live_sessions","/sessions","/online_sessions"].includes(command)) {
     const db=env.TELEGRAM_DB;

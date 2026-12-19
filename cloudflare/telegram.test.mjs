@@ -58,6 +58,18 @@ test('duplicate deliveries are acknowledged without sending again',async t=>{
   assert.equal(calls.length,1);
 });
 
+test('the edge also owns addressed pairing with trailing arguments',async t=>{
+  const calls=mock(t);
+  const event=update('/pair@Study_Bot');
+  event.message.text+=' ignored';
+  assert.equal(await handleTelegram(event,{...env,BOT_USERNAME:'study_bot'}),true);
+  const [claim,reply,finish]=calls;
+  assert.equal(claim.p_command,'/pair');
+  assert.equal(reply.chat_id,22);
+  assert.equal(finish.p_sent,true);
+  assert.doesNotMatch(JSON.stringify(calls),/ignored/);
+});
+
 test('a failed send releases the lease for retry',async t=>{
   const calls=mock(t,{claimed:true},false);
   await assert.rejects(handleTelegram(update('/start'),env));
@@ -69,8 +81,10 @@ test('training hints are available in all private chats',async t=>{
   const calls=mock(t);
   await handleTelegram(update('/help',20),env);
   await handleTelegram(update('/HELP'),env);
-  assert.match(calls[1].text,/\/training/);
-  assert.match(calls[4].text,/\/training/);
+  for (const {text} of [calls[1],calls[4]]) {
+    assert.match(text,/\/training[^\n]*計畫[^\n]*統計/);
+    assert.doesNotMatch(text,/\/settoken/);
+  }
 });
 
 test('device display escapes names and shows only revoke prefix',async t=>{

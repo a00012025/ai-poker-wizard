@@ -1,56 +1,72 @@
-"""The edge must show the same private training menus as the existing bot."""
+"""Render the deployed Worker menus against private saved training rows."""
 import json
-from datetime import date, datetime, timezone
 from pathlib import Path
 import subprocess
 
 import pytest
 
-from src.telegram_bot import daily
-from src.training.daily_store import group_days
+from src.training.telegram_menu import build_menu
 
 
-@pytest.mark.integration
-def test_edge_training_menus_match_saved_history_and_button_actions():
-    from src.training.telegram_menu import build_menu
+pytestmark = [pytest.mark.integration, pytest.mark.chat_contract]
 
-    rows = []
-    for number, pair, score in [
-        (1, ("bb", "turn_bc"), .8), (7, ("bb", "turn_bc"), .95),
-        (8, ("chip_rfi", "turn_xx"), .9),
-    ]:
-        for slot, node in enumerate(pair):
-            finished = datetime(2026, 2, number, 16, 30, tzinfo=timezone.utc)
-            partial = number == 8 and slot == 1
-            rows.append(dict(number=number, slot=slot, node=node, score=score - slot * .05,
-                             assigned_on=date(2026, 2, number), hands=12 if partial else 50,
-                             finished_at=None if partial else finished))
-    days = group_days(rows)
-    cycle_boundary = [dict(r, number=48, assigned_on=date(2020, 1, 1)) for r in rows[:2]]
-    cases = [
-        ("daily:map", [], daily.overview([])),
-        ("daily:map", rows, daily.overview(days)),
-        ("/training", cycle_boundary, daily.overview(group_days(cycle_boundary))),
-        ("daily:stats", rows, daily.statistics(days)),
-        ("daily:plan", [], daily.training_plan()),
-        ("daily:preview", [], daily.preview()),
-        ("daily:pick:7:0:bb", [], daily._picker("pick:7:0:bb")),
-        ("daily:pick:7:1:turn_bc", [], daily._picker("pick:7:1:turn_bc")),
-    ]
+
+def _render(name, rows=()):
     script = """
         import {trainingMenu} from './telegram_training.ts';
         import fs from 'node:fs';
-        const {menu,inputs}=JSON.parse(fs.readFileSync(0,'utf8'));
+        const {menu,name,rows}=JSON.parse(fs.readFileSync(0,'utf8'));
         globalThis.TRAINING_MENU=menu;
-        console.log(JSON.stringify(inputs.map(([name,rows])=>trainingMenu(name,{rows}))));
+        console.log(JSON.stringify(trainingMenu(name,{rows})));
     """
-    payload = dict(menu=build_menu(), inputs=[(name, data) for name, data, _ in cases])
-    rendered = json.loads(subprocess.check_output(
+    result = json.loads(subprocess.check_output(
         ["node", "--input-type=module", "-e", script], cwd=Path(__file__).parents[2] / "cloudflare",
-        input=json.dumps(payload, default=str), text=True,
+        input=json.dumps(dict(menu=build_menu(), name="daily:" + name, rows=rows)), text=True,
     ))
-    for actual, (name, _, (text, buttons)) in zip(rendered, cases, strict=True):
-        assert actual["text"] == text, name
-        assert actual["reply_markup"]["inline_keyboard"] == [
-            [button if isinstance(button, dict) else button.to_dict() for button in row] for row in buttons
-        ], name
+    assert len(result["text"]) <= 4096
+    buttons = result["reply_markup"]["inline_keyboard"]
+    return result["text"], [button["callback_data"] for row in buttons for button in row]
+
+
+def _day(number, pair, scores=(.9, .9), hands=(50, 50), assigned="2020-12-01", finished=None):
+    return [dict(number=number, slot=slot, node=node, hands=hands[slot], score=scores[slot],
+                 assigned_on=assigned, finished_at=finished if hands[slot] >= 50 else None)
+            for slot, node in enumerate(pair)]
+
+
+def test_navigation_without_a_drill_or_account():
+    text, buttons = _render("map")
+    assert "Day 1/24" in text
+    assert buttons == ["daily:today", "daily:stats", "daily:plan", "daily:preview"]
+    for name in ("plan", "stats"):
+        text, buttons = _render(name)
+        assert "GTO Score" in text and buttons[0] == "daily:map"
+    _, buttons = _render("preview")
+    assert buttons == ["daily:cycle", "daily:build", "daily:map"]
+
+
+def test_rotation_preserves_assigned_spots_and_keeps_asymmetric_results_separate():
+    rows = (_day(1, ("rfi", "ip_blinds")) + _day(2, ("chip_rfi", "blinds_ip"), (.8, .95))
+            + _day(3, ("icm_rfi", "oop_field"), (.65, .8)) + _day(4, ("bb", "three_ip")))
+    text, _ = _render("map", rows)
+    assert "Day 4/24" in text and "4/21" in text
+    assert "02　RFI · ChipEV 非對稱" in text and "03　RFI · ICM 非對稱" in text
+    text, _ = _render("stats", rows)
+    assert "RFI · ChipEV 等碼　50 手 · 90.0%" in text
+    assert "RFI · ChipEV 非對稱　50 手 · 80.0%" in text
+    assert "RFI · ICM 非對稱　50 手 · 65.0%" in text
+
+
+def test_last_review_belongs_to_the_previous_cycle():
+    text, _ = _render("map", _day(48, ("bb", "turn_bc"), finished="2020-12-01T16:30:00Z"))
+    assert "第 2 輪 · Day 25/25 · 弱項複習" in text and "完成 1/25 天" in text
+
+
+def test_weighted_totals_include_partial_sets_but_only_completed_sets_get_retest_dates():
+    rows = (_day(1, ("rfi", "ip_blinds"), (.9, .8), (100, 50)) +
+            _day(7, ("rfi", "three_ip"), (.75, .95), (50, 30),
+                 assigned="2020-12-08", finished="2020-12-08T16:30:00Z"))
+    text, _ = _render("stats", rows)
+    assert "翻前　150 手 · 85.0%" in text and "翻後　80 手 · 85.6%" in text
+    assert "建議 12/16 · 隔 8 天 −15.0" in text
+    assert "3bet Pot IP　30 手 · 95.0%" in text.splitlines()

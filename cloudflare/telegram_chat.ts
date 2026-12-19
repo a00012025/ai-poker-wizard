@@ -31,7 +31,7 @@ function ordinary(msg:Message) {
   if ('document' in msg || 'media_group_id' in msg || 'business_connection_id' in msg ||
       'reply_to_message' in msg || 'forward_origin' in msg || 'via_bot' in msg) return false;
   if (!msg.text?.trim() && !msg.photo?.length) return false;
-  // Keep shared-hand drills, uploaded history lookups and account commands on PTB.
+  // Keep shared-hand drills, uploaded history lookups and account commands on the Python Worker.
   return !/settoken|range|範圍|范围|圖|图|chart|^\s*\/|gtowizard\.com|^[a-f0-9-]{36}$|tm\d|\d{4}/i.test(
     (msg.text??msg.caption??'').trim());
 }

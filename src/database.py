@@ -1,11 +1,9 @@
 # src/database.py
 """Async database layer using asyncpg (Supabase direct connection)."""
 
-import hashlib
 import json
 import logging
 import os
-from datetime import datetime, timezone
 
 
 logger = logging.getLogger("poker_bot")
@@ -143,153 +141,6 @@ class Database:
                 user_id,
             )
 
-    async def save_user_gto_token(
-        self,
-        user_id: int,
-        refresh_token: str,
-        *,
-        access_token: str | None = None,
-        signing_keypair: dict | None = None,
-    ) -> bool:
-        """Store user's GTO Wizard refresh token (creates user row if needed).
-
-        /settoken is a manual trigger, so it force-overrides regardless of
-        stored iat: the user just proved this token works, while the "newer"
-        stored one may be FORCED_LOGOUT-dead.
-        """
-        import base64
-
-        payload = refresh_token.split(".")[1]
-        payload += "=" * (-len(payload) % 4)
-        token_iat = datetime.fromtimestamp(
-            int(json.loads(base64.urlsafe_b64decode(payload))["iat"]),
-            tz=timezone.utc,
-        )
-        fingerprint = hashlib.sha256(refresh_token.encode()).hexdigest()
-        access_fingerprint = (
-            hashlib.sha256(access_token.encode()).hexdigest()
-            if access_token else None
-        )
-        access_iat = access_exp = None
-        if access_token:
-            access_payload = access_token.split(".")[1]
-            access_payload += "=" * (-len(access_payload) % 4)
-            access_claims = json.loads(base64.urlsafe_b64decode(access_payload))
-            if access_claims.get("iat") is not None:
-                access_iat = datetime.fromtimestamp(
-                    int(access_claims["iat"]), tz=timezone.utc)
-            access_exp = datetime.fromtimestamp(
-                int(access_claims["exp"]), tz=timezone.utc)
-        async with self.pool.acquire() as conn:
-            result = await conn.execute(
-                """
-                INSERT INTO users
-                  (user_id, gto_refresh_token, gto_refresh_token_fingerprint,
-                   gto_refresh_token_iat, gto_access_token,
-                   gto_access_token_fingerprint, gto_access_token_iat,
-                   gto_access_token_exp, gto_access_token_source,
-                   gto_backend_signing_keypair, gto_session_observed_at,
-                   gto_token_synced_at, is_active)
-                VALUES (
-                  $1, $2, $3, $4, $5, $6, $7, $8,
-                  CASE WHEN $5::text IS NULL THEN NULL ELSE 'backend_refresh' END,
-                  $9::jsonb, NOW(), NOW(), TRUE
-                )
-                ON CONFLICT (user_id) DO UPDATE
-                SET gto_refresh_token = $2,
-                    gto_refresh_token_fingerprint = $3,
-                    gto_refresh_token_iat = $4,
-                    gto_access_token = $5,
-                    gto_access_token_fingerprint = $6,
-                    gto_access_token_iat = $7,
-                    gto_access_token_exp = $8,
-                    gto_access_token_source =
-                      CASE WHEN $5::text IS NULL THEN NULL ELSE 'backend_refresh' END,
-                    gto_backend_signing_keypair = $9::jsonb,
-                    gto_session_observed_at = NOW(),
-                    gto_token_synced_at = NOW()
-                """,
-                user_id,
-                refresh_token,
-                fingerprint,
-                token_iat,
-                access_token,
-                access_fingerprint,
-                access_iat,
-                access_exp,
-                json.dumps(signing_keypair) if signing_keypair else None,
-            )
-        logger.info(f"Saved GTO token for user {user_id}")
-        return result != "INSERT 0 0"
-
-    async def create_gtow_device_pairing(
-        self,
-        user_id: int,
-        code_hash: str,
-        expires_at: datetime,
-    ) -> None:
-        """Replace outstanding pair codes and create a new one-time code."""
-        async with self.pool.acquire() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    """
-                    DELETE FROM gtow_device_pairings
-                    WHERE user_id = $1 AND consumed_at IS NULL
-                    """,
-                    user_id,
-                )
-                await conn.execute(
-                    """
-                    INSERT INTO gtow_device_pairings
-                      (user_id, code_hash, expires_at)
-                    VALUES ($1, $2, $3)
-                    """,
-                    user_id,
-                    code_hash,
-                    expires_at,
-                )
-
-    async def list_gtow_sync_devices(self, user_id: int) -> list[dict]:
-        """List active Chrome devices paired to a Telegram user."""
-        async with self.pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT id, name, last_seen_at, last_sync_at, created_at
-                FROM gtow_sync_devices
-                WHERE user_id = $1 AND revoked_at IS NULL
-                ORDER BY created_at DESC
-                """,
-                user_id,
-            )
-        return [dict(row) for row in rows]
-
-    async def revoke_gtow_sync_device(
-        self, user_id: int, device_prefix: str
-    ) -> dict | None:
-        """Revoke one device by its unique UUID prefix."""
-        async with self.pool.acquire() as conn:
-            async with conn.transaction():
-                rows = await conn.fetch(
-                    """
-                    SELECT id, name
-                    FROM gtow_sync_devices
-                    WHERE user_id = $1
-                      AND revoked_at IS NULL
-                      AND id::text LIKE $2 || '%'
-                    FOR UPDATE
-                    """,
-                    user_id,
-                    device_prefix.lower(),
-                )
-                if len(rows) != 1:
-                    return None
-                row = rows[0]
-                await conn.execute(
-                    "UPDATE gtow_sync_devices SET revoked_at = NOW() WHERE id = $1",
-                    row["id"],
-                )
-        return dict(row)
-
     async def logout_gtow_user(self, user_id: int) -> int:
         """Atomically revoke sync devices and clear the stored GTOW token."""
         async with self.pool.acquire() as conn:
@@ -350,15 +201,6 @@ class Database:
             username,
             name,
         )
-
-    async def schedule_preference(self, uid: int, enabled: bool | None) -> bool:
-        if enabled is None:
-            return bool(await self.pool.fetchval(
-                "SELECT schedule_enabled FROM users WHERE user_id=$1", uid))
-        return await self.pool.fetchval(
-            """INSERT INTO users(user_id, schedule_enabled, schedule_opted_out) VALUES ($1, $2, NOT $2)
-               ON CONFLICT (user_id) DO UPDATE SET schedule_enabled=$2, schedule_opted_out=NOT $2
-               RETURNING schedule_enabled""", uid, enabled)
 
     async def log_message(self, chat_id: int, message_type: str = "text"):
         """Log an incoming message for analytics."""

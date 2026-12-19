@@ -1,11 +1,10 @@
-"""Batch drill command exposes an private, retryable workflow."""
+"""Batch drill callbacks expose a private, retryable workflow."""
 import asyncio
 import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from src.telegram_bot import queue_drills as bot_queue
-from src.telegram_bot import drills as bot_drills
 import pytest
 
 pytestmark = [pytest.mark.telegram, pytest.mark.integration]
@@ -20,19 +19,8 @@ def make_bot(owner=True):
     bot._answer_callback_safely = AsyncMock()
     update = SimpleNamespace(effective_user=SimpleNamespace(id=7 if owner else 8),
                              effective_chat=SimpleNamespace(id=7 if owner else 8),
-                             message=SimpleNamespace(reply_text=AsyncMock()),
                              callback_query=SimpleNamespace(data='drills:rfi'))
     return bot, update
-
-
-def test_drills_menu_offers_batch_rfi():
-    bot, update = make_bot()
-    asyncio.run(bot.drills_command(update, SimpleNamespace()))
-    markup = update.message.reply_text.call_args.kwargs['reply_markup']
-    assert markup.inline_keyboard[0][0].callback_data == 'drills:rfi'
-    assert markup.inline_keyboard[0][0].text == '建立 RFI drills'
-    assert markup.inline_keyboard[1][0].callback_data == 'drills:bb_defend'
-    assert markup.inline_keyboard[1][0].text == '建立 BB Defend drills'
 
 
 @pytest.mark.parametrize("callback,label,busy", [
@@ -74,21 +62,15 @@ def test_batch_is_locked_per_user_and_retries_the_selected_drill(monkeypatch, ca
     client.ensure_drill.assert_called_once_with("url", "first", tags=(label,))
     for value in (label, "新建 2", "沿用 3", "失敗 1", "UTG short"):
         assert value in message
-    assert reply.kwargs["reply_markup"].inline_keyboard[1][0].callback_data == callback
-
-
-def test_drills_menu_available_in_nonadmin_private_chat():
-    bot, update = make_bot(False)
-    asyncio.run(bot.drills_command(update, SimpleNamespace()))
-    update.message.reply_text.assert_awaited_once()
+    assert reply.kwargs["reply_markup"]["inline_keyboard"][1][0]["callback_data"] == callback
 
 
 def test_batch_callback_requires_token():
-    bot, update = make_bot()
+    bot, update = make_bot(False)
     bot._get_user_refresh_token = AsyncMock(return_value=None)
     tg = SimpleNamespace(send_message=AsyncMock())
     asyncio.run(bot.handle_drills_button(update, SimpleNamespace(bot=tg)))
-    assert '/settoken' in tg.send_message.call_args.args[1]
+    assert '/pair' in tg.send_message.call_args.args[1]
 
 
 def test_batch_callback_rejects_mismatched_chat():
@@ -184,3 +166,15 @@ def test_review_preflop_url_preserves_shared_solver_selected_range(monkeypatch):
     assert seen[0][1] == DEPTH_BAND_DEPTHS['medium']
     assert seen[0][2] == hand
     assert seen[0][0][0]['hero_hand'] == 'Q7o'
+
+
+def test_addressed_drill_command_looks_up_the_requested_shared_hand():
+    bot, update = make_bot(False)
+    hand_id = "f253acc2-5b44-464e-b4f5-1542d6fde9b6"
+    update.message = SimpleNamespace(text=f"/drill@study_bot {hand_id}", reply_text=AsyncMock())
+    bot.db.pool = AsyncMock()
+    bot.db.pool.fetchrow.return_value = None
+    bot._get_user_refresh_token = AsyncMock(return_value=None)
+    asyncio.run(bot.drill_command(update, SimpleNamespace(args=[hand_id])))
+    bot.db.pool.fetchrow.assert_awaited_once()
+    assert bot.db.pool.fetchrow.await_args.args[1] == hand_id

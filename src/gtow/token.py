@@ -113,8 +113,3 @@ def get_user_access_token(user_id: int, refresh_token: str) -> str:
 
     _user_token_cache[user_id] = (access, _jwt_exp(access), refresh_fingerprint)
     return access
-
-
-def invalidate_user_token(user_id: int):
-    """Remove cached access token for a user (e.g. on logout)."""
-    _user_token_cache.pop(user_id, None)

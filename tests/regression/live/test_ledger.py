@@ -33,7 +33,7 @@ def test_live_detail_uses_persisted_parsed_json_not_raw_reparse(callback):
     )
     click(f"lvd:{hand_id}")
     manager.analyze_parsed_hand.assert_awaited_once_with(
-        99, parsed, user_id=556028753, refresh_token="owner-db-refresh")
+        99, parsed, user_id=556028753, refresh_token="scoped")
     manager.coach_parsed_hand.assert_awaited_once()
     call = manager.coach_parsed_hand.await_args
     assert call.args == (99, context)

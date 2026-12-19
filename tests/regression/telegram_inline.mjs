@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {registerHooks} from 'node:module';
+import {createRequire,registerHooks} from 'node:module';
+import {mock} from 'node:test';
 import worker from '../../cloudflare/worker.js';
 
 const hooks=registerHooks({
@@ -11,6 +12,8 @@ const hooks=registerHooks({
 });
 const {TelegramDB}=await import('../../cloudflare/database.js');
 hooks.deregister();
+const {Client}=createRequire(new URL('../../cloudflare/database.js',import.meta.url))('pg');
+const sql=mock.method(Client.prototype,'query');
 const db=new TelegramDB();
 db.env={DB:{connectionString:process.argv[2]}};
 const env={TELEGRAM_WEBHOOK_SECRET:'test',TELEGRAM_DB:db,BOT_TOKEN:'fake'};
@@ -25,7 +28,9 @@ async function webhook(body) {
 async function run(update_id,text,id=7) {
   const message={chat:{type:'private',id},from:{id},text,
     entities:[{type:'bot_command',offset:0,length:text.split(' ')[0].length}]};
+  const before=sql.mock.callCount();
   const raw=await webhook({update_id,message});
+  assert.equal(sql.mock.callCount()-before,text==='/clear'?2:1,text);
   if(raw==='OK') return null;
   const result=JSON.parse(raw);
   assert.equal(result.chat_id,id);
@@ -44,9 +49,37 @@ assert.equal(atob(snapshot.data.state),'preserve');
 assert.equal((await db.rpc('finish_telegram_command',{...pending,p_sent:true})).data,true);
 assert.equal(await run(2,'/live'),null);
 assert.match(await run(4,'/live',9),/Eff/);
-assert.match(await run(5,'/schedule on'),/已開啟/);
-assert.match(await run(6,'/schedule off'),/已關閉/);
-assert.equal(await run(5,'/schedule on'),null);
+async function checkSyncEnrollment() {
+  const conn=new Client(db.env.DB);
+  const state=async()=> (await conn.query(
+    'SELECT schedule_enabled, schedule_opted_out, schedule_enabled_since FROM users WHERE user_id=7')).rows[0];
+  async function sync() {
+    await conn.query(`SELECT * FROM sync_gtow_session_bundle(
+      repeat('a',64),'refresh',repeat('b',64),now(),now()+interval '1 day',
+      'access',repeat('c',64),now(),now()+interval '15 minutes',NULL,now())`);
+    return state();
+  }
+  await conn.connect();
+  try {
+    await conn.query(`INSERT INTO gtow_sync_devices(user_id,name,credential_hash)
+                      VALUES (7,'browser',repeat('a',64))`);
+    assert.equal((await state()).schedule_enabled,false);
+    const before=(await conn.query('SELECT now() AS t')).rows[0].t;
+    const first=await sync();
+    assert.ok(first.schedule_enabled && first.schedule_enabled_since>=before);
+    assert.deepEqual(await sync(),first);
+    assert.equal((await conn.query('SELECT schedule_enabled FROM users WHERE user_id=8')).rows[0].schedule_enabled,false);
+    assert.match(await run(5,'/schedule off'),/已關閉/);
+    assert.equal((await sync()).schedule_enabled,false);
+    assert.match(await run(6,'/schedule on'),/已開啟/);
+    assert.equal((await sync()).schedule_enabled,true);
+    assert.equal(await run(5,'/schedule off'),null);
+    assert.equal((await state()).schedule_enabled,true);
+  } finally {
+    await conn.end();
+  }
+}
+await checkSyncEnrollment();
 assert.match(await run(7,'/help'),/training/);
 
 // The durable fallback owns the lease until the outgoing Telegram send succeeds.
@@ -72,14 +105,14 @@ assert.match(online,/217 手/);
 assert.doesNotMatch(online,/428 手/);
 assert.equal(await run(11,'/plan'),'own plan');
 
-async function click(update_id,data,id=7) {
+async function click(update_id,data,id=7,reply_markup) {
   const calls={};
   globalThis.fetch=async (url,init)=>{
     calls[url.split('/').at(-1)]=JSON.parse(init.body);
     return Response.json({ok:true,result:{message_id:888}});
   };
   const callback_query={id:'q'+update_id,from:{id},data,
-    message:{chat:{type:'private',id},message_id:888}};
+    message:{chat:{type:'private',id},message_id:888,reply_markup}};
   assert.equal(await webhook({update_id,callback_query}),'OK');
   return calls;
 }
@@ -91,3 +124,30 @@ const denied=await click(15,'lvs:71',8);
 assert.deepEqual(Object.keys(denied),['answerCallbackQuery']);
 assert.equal(denied.answerCallbackQuery.show_alert,true);
 assert.match(denied.answerCallbackQuery.text,/找不到/);
+
+globalThis.fetch=()=>assert.fail('unexpected outbound request');
+assert.match(await run(16,'/clear',10),/清除/);
+assert.match(await run(17,'/clear',9),/清除/);
+assert.match(await run(18,'/schedule off'),/已關閉/);
+
+// A completion removes the last page. Only this user's own queue may change.
+const removed=await click(20,'qcl:11:1:mistake');
+assert.match(removed.answerCallbackQuery.text,/誤植/);
+assert.match(removed.editMessageText.text,/10 項/);
+assert.doesNotMatch(removed.editMessageText.text,/spot-11|其他帳號|第 2/);
+assert.deepEqual(await click(20,'qcl:11:1:mistake'),{});
+const other=await click(21,'qcl:81:0:completed');
+assert.deepEqual(Object.keys(other),['answerCallbackQuery']);
+assert.equal(other.answerCallbackQuery.show_alert,true);
+const action='qcl:1:0:completed:plan';
+const button={text:'完成',callback_data:action};
+const link={text:'來源',url:'https://example.com/source'};
+const plan=await click(22,action,7,{inline_keyboard:[[button,link]]});
+assert.equal(plan.editMessageText,undefined);
+assert.deepEqual(plan.editMessageReplyMarkup.reply_markup.inline_keyboard,
+  [[{...button,text:'✅ 已完成'},link]]);
+const previous=await click(23,'qcl:11:1:completed');
+assert.equal(previous.answerCallbackQuery.show_alert,true);
+assert.equal((await click(24,'qcl:2:0:skipped')).answerCallbackQuery.text,'已略過');
+const same=await click(25,'qcl:11:1:mistake');
+assert.match(same.editMessageText.text,/8 項/);

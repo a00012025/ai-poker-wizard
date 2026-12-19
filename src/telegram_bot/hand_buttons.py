@@ -5,12 +5,7 @@ import re
 import uuid
 from functools import partial
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from telegram import InlineKeyboardMarkup, Update
-    from telegram.ext import ContextTypes
-
+from .markup import inline_keyboard
 from src.coach.followups import extract_followups, suggested_questions
 from src.solver.tree_policy import supports_single_size
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply
@@ -29,7 +24,7 @@ def _review_buttons(bot, ctx, study):
 
 def _finalize_followups(
     bot, chat_id: int, response: str, include_gto_link: bool = False
-) -> tuple[str, InlineKeyboardMarkup | None]:
+) -> tuple[str, dict | None]:
     clean, recovered = extract_followups(response)
     if recovered:
         ctx = bot.session_manager.hand_contexts.get(chat_id)
@@ -43,7 +38,7 @@ def _finalize_followups(
 def _build_followup_markup(
     bot, chat_id: int, include_gto_link: bool = False,
     include_drill: bool = False,
-) -> InlineKeyboardMarkup | None:
+) -> dict | None:
     try:
         ctx = bot.session_manager.hand_contexts.get(chat_id)
         if not ctx or ctx.get("_followup_sent"):
@@ -76,16 +71,16 @@ def _build_followup_markup(
             return None
 
         ctx["_followup_sent"] = True
-        return bot._rows_to_markup(keyboard)
+        return inline_keyboard(keyboard)
 
     except Exception:
         return None
 
 
-def _build_gto_link_markup(bot, chat_id: int) -> InlineKeyboardMarkup | None:
+def _build_gto_link_markup(bot, chat_id: int) -> dict | None:
     ctx = bot.session_manager.hand_contexts.get(chat_id)
     rows = _review_buttons(bot, ctx, True) if ctx else []
-    return bot._rows_to_markup(rows)
+    return inline_keyboard(rows)
 
 
 def _build_gto_solution_url(bot, ctx: dict) -> str | None:
@@ -105,7 +100,7 @@ def _build_gto_solution_url(bot, ctx: dict) -> str | None:
 
 
 async def handle_followup_button(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE, *, refresh_token=None
+    bot, update, context, *, refresh_token=None
 ):
     query = update.callback_query
     await query.answer()
@@ -133,7 +128,7 @@ async def handle_followup_button(
     delivered = False
     status_msg = None
     try:
-        send = partial(context.bot.send_message, chat_id, read_timeout=10, write_timeout=10, connect_timeout=10)
+        send = partial(context.bot.send_message, chat_id)
         async with _alongside_reply(query.edit_message_reply_markup(reply_markup=None)):
             await send(f"💬 {question}")
         raw_status = await send("⏳ 查詢中...")

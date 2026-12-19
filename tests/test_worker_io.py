@@ -111,7 +111,7 @@ def test_analyze_pins_origin_user_and_preserves_validation_response():
 
 @pytest.mark.parametrize(
     "method",
-    ["getMe", "sendChatAction", "answerCallbackQuery", "editMessageReplyMarkup"],
+    ["sendChatAction", "answerCallbackQuery", "editMessageReplyMarkup"],
 )
 def test_supported_telegram_actions_stay_on_bot_endpoint(method):
     service, calls = fixture(200, {"ok": True, "result": True})

@@ -1,4 +1,4 @@
-"""選擇性線上整合測試；有設定環境變數時才會執行。"""
+"""Worker 帳號隔離與選擇性線上同步整合測試。"""
 
 import asyncio
 import hashlib
@@ -16,20 +16,29 @@ import requests
 pytestmark = pytest.mark.integration
 
 
-def test_pair_command_rejects_group_chat_before_touching_database():
-    from src.telegram_bot.bot import PokerWizardBot
+def test_settoken_rejects_mismatched_member_pool_before_exchange(monkeypatch):
+    import logging
+    import time
+    from src.telegram_bot.accounts import settoken_command
+    from tests.test_token_sync import _jwt
 
-    reply_text = AsyncMock()
-    bot = PokerWizardBot.__new__(PokerWizardBot)
-    bot.db = AsyncMock()
-    update = SimpleNamespace(
-        effective_chat=SimpleNamespace(type="group"),
-        message=SimpleNamespace(reply_text=reply_text),
+    refresh = _jwt({"iat": int(time.time()), "exp": int(time.time()) + 600})
+    exchange = AsyncMock()
+    bot = SimpleNamespace(
+        db=SimpleNamespace(pool=SimpleNamespace(uid=23)),
+        services=SimpleNamespace(exchange_gtow=exchange),
+        log=logging.getLogger(__name__), _user_label=lambda _: "test",
     )
-    asyncio.run(bot.pair_command(update, SimpleNamespace()))
-    bot.db.create_gtow_device_pairing.assert_not_awaited()
-    reply_text.assert_awaited_once()
-    assert "私訊" in reply_text.await_args.args[0] and "/pair" in reply_text.await_args.args[0]
+    update = SimpleNamespace(
+        effective_chat=SimpleNamespace(type="private", id=42), effective_user=SimpleNamespace(id=42),
+        message=AsyncMock(),
+    )
+    monkeypatch.setattr(requests, "post", lambda *a, **kw: pytest.fail("unscoped token exchange"))
+    with pytest.raises(PermissionError):
+        asyncio.run(settoken_command(bot, update, SimpleNamespace(args=[refresh])))
+    exchange.assert_not_awaited()
+    update.message.delete.assert_awaited_once()
+    update.message.reply_text.assert_not_awaited()
 
 
 @pytest.mark.external

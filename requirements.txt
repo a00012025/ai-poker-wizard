@@ -1,6 +1,5 @@
 -r requirements-mcp.txt
 # Core dependencies
-python-telegram-bot>=20.0
 openai>=2.14.0
 
 # Data validation

@@ -1,10 +1,8 @@
 import asyncio
 import json
 import threading
-from contextlib import nullcontext
-from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import ANY, AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 
@@ -12,43 +10,9 @@ from src.gtow import credentials as gto_credentials
 from src.live import flow as live_flow
 from src.live.report import render_session_page
 
-from .examples import _LIVE_HAND1, _mk_result
+from .examples import _LIVE_HAND1
 
 pytestmark = pytest.mark.telegram
-
-
-@pytest.mark.parametrize("success", [True, False])
-@pytest.mark.integration
-def test_live_batch_owner_credentials_and_persistence(live_bot, monkeypatch, success):
-    bot, update, status = live_bot
-    conn = SimpleNamespace(transaction=nullcontext)
-    bot.db.pool.acquire = lambda: nullcontext(conn)
-    block = "Eff 20bb hero btn open AsKd"
-    result = dict(_mk_result(1), date="2026-07-24")
-    monkeypatch.setenv("GTOW_REFRESH_TOKEN", "must-not-leak")
-    monkeypatch.setattr(live_flow, "save_session", AsyncMock(return_value=77))
-
-    async def spawn(*args, env, **kwargs):
-        assert env["GTOW_USER_ID"] == "556028753"
-        assert "GTOW_REFRESH_TOKEN" not in env and "POKER_BOT_PROCESS" not in env
-        if success:
-            Path(args[args.index("--json-out") + 1]).write_text(json.dumps(result))
-        line = (b"[1/1] completed\n" if success else
-                b"provider_errors.LLMAPIUnavailableError: quota exceeded")
-        return SimpleNamespace(returncode=int(not success), wait=AsyncMock(),
-                               stdout=SimpleNamespace(readline=AsyncMock(side_effect=[line, b""])))
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
-    asyncio.run(bot._process_live_batch(update, block))
-    if not success:
-        status.edit_text.assert_awaited_once_with("❌ LLM API 暫時無法使用，請稍後再試。")
-        live_flow.save_session.assert_not_awaited()
-        return
-    assert "第 1/1 手" in status.edit_text.await_args.args[0]
-    live_flow.save_session.assert_awaited_once_with(
-        conn, live_flow.hand_id_for(block, result["date"]), 556028753, result)
-    assert update.message.reply_text.await_args.args[0] == render_session_page(result, 0)[0]
-    live_flow.set_session_message.assert_awaited_once_with(ANY, 77, 102)
 
 
 @pytest.mark.integration
@@ -104,25 +68,15 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
 
 
 @pytest.mark.integration
-def test_local_report_cannot_publish_a_session_if_button_storage_fails(postgres, live_bot, monkeypatch):
-    async def scenario(conn):
-        bot, update, status = live_bot
-        uid = update.effective_chat.id
-        await conn.execute(f"""CREATE TEMP TABLE live_sessions(
-            id bigserial PRIMARY KEY, user_id bigint DEFAULT {uid}, chat_id bigint,
-            session_key text, result_json jsonb CHECK (NOT (result_json ? 'telegram_menu')),
-            UNIQUE(user_id, session_key))""")
-        bot.db.pool = SimpleNamespace(acquire=lambda: nullcontext(conn),
-                                      fetchval=conn.fetchval, execute=conn.execute)
+def test_live_command_stages_topic_batch_before_solver_access(live_bot):
+    from src.telegram_bot.live import live_command
 
-        async def spawn(*args, **kwargs):
-            Path(args[args.index("--json-out") + 1]).write_text(json.dumps(_mk_result(1)))
-            return SimpleNamespace(returncode=0, wait=AsyncMock(),
-                                   stdout=SimpleNamespace(readline=AsyncMock(return_value=b"")))
-
-        monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
-        await bot._process_live_batch(update, "Eff 20bb hero btn open AsKd")
-        assert "匯入失敗" in status.edit_text.await_args.args[0]
-        assert not await conn.fetchval("SELECT EXISTS(SELECT FROM live_sessions)")
-
-    postgres(scenario)
+    bot, update, _ = live_bot
+    bot._get_user_refresh_token.return_value = None
+    update.message.thread = 19
+    blocks = ["Eff 20bb hero btn open AsKd", "Eff 30bb hero co open QsJs"]
+    update.message.text = "/live " + "\n".join(blocks)
+    asyncio.run(live_command(bot, update, None))
+    update.message.reply_text.assert_not_awaited()
+    assert bot.live_job["thread"] == 19 and bot.live_job["blocks"] == blocks
+    assert bot.live_job["key"] == live_flow.hand_id_for("\n".join(blocks), bot.live_job["date"])

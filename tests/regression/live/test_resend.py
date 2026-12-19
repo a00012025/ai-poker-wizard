@@ -101,10 +101,8 @@ def test_resend_prompt_and_reply_consume_pending_state_once_without_deadlock(cal
     prompt = context.bot.send_message.await_args.args[1]
     assert "Hand 2" in prompt and "CO A7s" in prompt and "翻後 HU 動作歸屬校正" in prompt
     bot._live_pending = set()
-    bot._user_locks = {}
     bot._apply_live_resend = AsyncMock()
     bot._touch_user = AsyncMock()
-    bot._has_gto_token = AsyncMock(return_value=True)
     update.message.text = "Eff 30bb hero co A7s open"
     asyncio.run(asyncio.wait_for(bot.handle_message(update, context), timeout=5))
     bot._apply_live_resend.assert_awaited_once_with(update, context, 42, 1, update.message.text)
@@ -167,7 +165,7 @@ def test_ungraded_resend_can_replace_only_an_ungraded_session_hand():
 
 @pytest.mark.parametrize("outcome", ["ungraded", "failed", "message_gone"])
 @pytest.mark.integration
-def test_live_resend(live_bot, monkeypatch, outcome, offline_credentials):
+def test_live_resend(live_bot, monkeypatch, outcome):
     bot, update, status = live_bot
     result = dict(_mk_result(2), date="2026-07-24")
     result["hands"][1] = {"idx": 2, "ok": False, "error": "parse_failed", "dec_rows": []}
@@ -181,12 +179,14 @@ def test_live_resend(live_bot, monkeypatch, outcome, offline_credentials):
     elif outcome == "message_gone":
         entry["dec_rows"] = [_resend_dec_row()]
 
-    tokens = []
+    bot.session_manager = SimpleNamespace(_openai_coach_client=object())
+    identities = []
 
-    def process(block, date):
+    def process(block, date, *, create_response=None):
+        assert callable(create_response)
         assert (block, date) == ("corrected block", "2026-07-24")
         bot.db.pool.acquire.assert_not_called()
-        tokens.append(gto_api._thread_local.access_token)
+        identities.append(gto_api.current_identity()[2])
         return entry
 
     async def overwrite(conn, sid, index, new_entry):
@@ -198,11 +198,12 @@ def test_live_resend(live_bot, monkeypatch, outcome, offline_credentials):
     monkeypatch.setattr(live_flow, "overwrite_hand", AsyncMock(side_effect=overwrite))
     edit = AsyncMock(side_effect=RuntimeError("gone") if outcome == "message_gone" else None)
     context = SimpleNamespace(bot=SimpleNamespace(edit_message_text=edit))
-    asyncio.run(bot._apply_live_resend(update, context, 42, 1, "corrected block"))
+    with gto_api.request_scope(update.effective_user.id, Mock()):
+        asyncio.run(bot._apply_live_resend(update, context, 42, 1, "corrected block"))
 
     live_flow.load_session.assert_awaited_once_with(ANY, 42)
     bot._get_user_refresh_token.assert_awaited_once_with(556028753)
-    assert tokens == ["access:556028753:owner-db-refresh"]
+    assert identities == [556028753]
     if outcome == "failed":
         live_flow.overwrite_hand.assert_not_awaited()
         status.edit_text.assert_awaited_once_with(live_flow.resend_failure_message(1, entry))

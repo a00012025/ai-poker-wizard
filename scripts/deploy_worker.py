@@ -209,11 +209,11 @@ def main():
     mcp_files = deploy_mcp.bundle(EDGE, mcp, hands_key, database, catalog)
     db_id = hyperdrive.provision(account, headers, os.environ["SUPABASE_CONN"], project_ref())
     db_key = hmac.digest(key.encode(), b"apw:private-db:v1", "sha256").hex()
-    services = deploy_nodes.services(EDGE, ROOT, hands_key, db_key, db_id, owner, catalog)
     queue = event_queue(base, headers)
     username = telegram("getMe")["username"].lower()
     if not username or not username.replace("_", "").isalnum():
         raise RuntimeError("Invalid Telegram bot username")
+    services = deploy_nodes.services(EDGE, ROOT, hands_key, db_key, db_id, owner, catalog, username)
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
     metadata["bindings"] = secrets
     # Never collect implicit fetch spans. Telegram embeds its bot credential in URLs.

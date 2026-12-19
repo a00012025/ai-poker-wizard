@@ -18,9 +18,12 @@ function menu(text:string,rows:Button[][]):Menu {
 
 function picker(name:string) {
   const [,action,number,slot,old]=name.split(':');
-  if(action!=='pick' || !/^\d+$/.test(number) || !['0','1'].includes(slot) || !Object.hasOwn(names,old))
+  const options=slot==='0'?topics.preflop:topics.postflop;
+  const mixed=slot==='1' && Object.hasOwn(topics.mixed,old);
+  if(action!=='pick' || !/^[1-9]\d*$/.test(number) || !['0','1'].includes(slot) ||
+     (!mixed && !Object.hasOwn(options,old)))
     throw Error('Invalid training selection');
-  const choices=Object.entries(slot==='0'?topics.preflop:topics.postflop)
+  const choices=Object.entries(options)
     .filter(([key])=>key!==old)
     .map(([key,label])=>[button(label,`set:${number}:${slot}:${old}:${key}`)]);
   return menu('選擇替代主題，已有同步手數就會保留原題。',[...choices,[button('取消','today')]]);
@@ -117,7 +120,6 @@ function statistics(rows:Row[]) {
 
 export function trainingMenu(name:string,data:{rows?:Row[]}):Menu {
   switch(name) {
-    case '/training':
     case 'daily:map': return overview(data.rows??[]);
     case 'daily:stats': return statistics(data.rows??[]);
     case 'daily:plan': return TRAINING_MENU.plan;

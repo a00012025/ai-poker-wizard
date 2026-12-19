@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .commands import ONBOARDING, sync_prompt
+from .commands import SYNC_PROMPT
 from src.gtow.api import provider_call
 
 import asyncio
@@ -8,8 +8,6 @@ import time
 import zipfile
 from io import BytesIO
 from pathlib import Path
-
-from .markup import TimedOut
 
 from src.gtow.api import run_with_user_token
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _tg_retry
@@ -25,18 +23,6 @@ def _is_image_document(mime_type: str | None, fname_lower: str) -> bool:
         mime_type = mime_type.lower()
         return mime_type.startswith("image/") and not mime_type.endswith("/gif")
     return fname_lower.endswith(_IMAGE_DOC_EXTS)
-
-
-async def _download(source, bot, label):
-    if getattr(bot, "request_scoped", False):
-        return await _tg_retry(source.download, label=label, log=bot.log)
-    timeouts = dict(read_timeout=30, write_timeout=30, connect_timeout=30)
-
-    async def fetch():
-        tg_file = await source.get_file(**timeouts)
-        return bytes(await tg_file.download_as_bytearray(**timeouts))
-
-    return await _tg_retry(fetch, label=label, log=bot.log)
 
 
 def _parse_upload(data, filename):
@@ -59,13 +45,12 @@ def _parse_upload(data, filename):
         return [hand for name in files for hand in parse(archive.read(name), name)]
 
 
-async def _analyze_history(bot, hands, caption, user_id, refresh_token, status, started):
+async def _analyze_history(hands, caption, user_id, refresh_token, status, started):
     from src.hands.hh_deviation_report import analyze_hands
 
     numbers = [int(n) for n in re.findall(r"\d+", caption)]
     stack = numbers[0] if numbers else 0
     size = numbers[1] if len(numbers) > 1 and numbers[1] in (200, 1000) else 1000
-    loop = asyncio.get_running_loop()
     progress = asyncio.Queue()
     last_update = time.monotonic()
 
@@ -74,14 +59,11 @@ async def _analyze_history(bot, hands, caption, user_id, refresh_token, status, 
         now = time.monotonic()
         if current == total or current % 10 == 0 or now - last_update > 5:
             last_update = now
-            if getattr(bot, "request_scoped", False):
-                progress.put_nowait((current, total, info))
-            else:
-                loop.call_soon_threadsafe(progress.put_nowait, (current, total, info))
+            progress.put_nowait((current, total, info))
 
     async with asyncio.timeout(ANALYSIS_TIMEOUT):
         task = asyncio.create_task(run_with_user_token(
-            user_id, refresh_token, analyze_hands, hands, delay=0 if getattr(bot, "request_scoped", False) else 0.3, on_progress=notify,
+            user_id, refresh_token, analyze_hands, hands, delay=0, on_progress=notify,
             starting_stack=stack, tournament_size=size,
         ))
         task.add_done_callback(lambda _: progress.put_nowait(None))
@@ -127,7 +109,10 @@ async def _process_upload(bot, update, photo, doc, refresh_token):
     status = _ResilientStatus(await _send_status(message, prompt), log=bot.log, label=label)
     started = time.time()
     try:
-        data = await _download(photo or doc, bot, label)
+        try:
+            data = await _tg_retry((photo or doc).download, label=label, log=bot.log)
+        except TimeoutError:
+            return await status.edit_text("❌ 下載失敗（Telegram 超時），請稍後再試。")
         if image:
             mime_type = "image/jpeg" if photo else doc.mime_type or "image/jpeg"
             return await bot._run_analysis_reply(
@@ -145,8 +130,7 @@ async def _process_upload(bot, update, photo, doc, refresh_token):
         if not hands:
             return await status.edit_text("沒有解析到 hero 的手牌。請確認檔案是 GGPoker 手牌歷史格式，且包含 Hero。")
         await status.edit_text(f"🔍 解析到 {len(hands)} 手，開始 GTO 分析（含 ICM）...")
-        results = await _analyze_history(bot, hands, caption, user_id, refresh_token, status, started)
-        bot.hh_hands[chat_id] = hands
+        results = await _analyze_history(hands, caption, user_id, refresh_token, status, started)
         if bot.db:
             try:
                 await bot.db.save_hands(chat_id, hands)
@@ -159,12 +143,10 @@ async def _process_upload(bot, update, photo, doc, refresh_token):
         )
         await _send_reply(message.reply_text, report, bot.log, label)
         await status.delete()
-    except TimedOut:
-        await status.edit_text("❌ 下載失敗（Telegram 超時），請稍後再試。")
-    except asyncio.TimeoutError:
+    except TimeoutError:
         await status.edit_text(f"分析超時（{ANALYSIS_TIMEOUT // 60} 分鐘），請減少手牌數量後重試。")
     except TokenExpiredError:
-        await status.edit_text(sync_prompt(bot))
+        await status.edit_text(SYNC_PROMPT)
     except Exception as exc:
         bot.log.exception("[%s] Upload error", label)
         await status.edit_text(f"❌ 分析時發生錯誤：{exc}")
@@ -180,8 +162,8 @@ async def _enqueue(bot, user_id, message, *, full):
     if not bot.db or not bot.db.pool:
         await send(_INGEST_UNAVAILABLE)
         return False
-    if getattr(bot, "request_scoped", False) and not await bot._get_user_refresh_token(user_id):
-        await send(sync_prompt(bot))
+    if not await bot._get_user_refresh_token(user_id):
+        await send(SYNC_PROMPT)
         return False
     request_id = await enqueue_request(bot.db.pool, user_id, mode="full" if full else "incremental")
     if request_id is None:
@@ -201,30 +183,13 @@ async def ingest_command(bot, update, context):
         return await _enqueue(bot, update.effective_user.id, update.message, full=False)
 
 
-async def fullingest_command(bot, update, context):
-    if update.effective_user.id != update.effective_chat.id:
-        return
-    if not bot.db or not bot.db.pool:
-        return await update.message.reply_text(_INGEST_UNAVAILABLE)
-    menu = ONBOARDING["fullingest"]
-    await update.message.reply_text(
-        menu["text"], parse_mode=menu["parse_mode"],
-        reply_markup=bot._rows_to_markup(menu["reply_markup"]["inline_keyboard"]),
-    )
-
-
-async def handle_fullingest_button(
-    bot, update, context
-):
-    """Confirm/cancel for /fullingest. On ✅ enqueue mode='full' and hand the
-    (now-edited) confirmation message to the poller for live progress."""
+async def handle_fullingest_button(bot, update, context):
+    """Bind progress updates to the confirmed full import message."""
     query = update.callback_query
+    if query.data != "fullingest:confirm":
+        return
     if update.effective_user.id != update.effective_chat.id:
         await query.answer("僅限本人私訊使用。", show_alert=True)
         return
-    if query.data != "fullingest:confirm":
-        cancel = ONBOARDING["fullingest_cancel"]
-        await query.answer(cancel["answer"])
-        return await query.edit_message_text(cancel["text"])
     await query.answer()
     return await _enqueue(bot, query.from_user.id, query.message, full=True)

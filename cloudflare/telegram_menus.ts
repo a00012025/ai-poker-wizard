@@ -1,6 +1,7 @@
 import {staticMenu,cancelAnswer} from './telegram_static.ts';
 import {trainingMenu} from './telegram_training.ts';
-import {queueMenu} from './telegram_queue.ts';
+import {completedPlan,queueAnswer,queueMenu,type PlanMarkup} from './telegram_queue.ts';
+import {queueAction} from './telegram_queue_sql.js';
 import {deliverReply,botCall} from './telegram_delivery.ts';
 import type {ChatEnv} from './telegram_chat.ts';
 
@@ -16,7 +17,7 @@ export type MenuDB={
   finishLive(uid:number,id:number,lease:string,name:string,mid:number|null):Promise<boolean>;
 };
 export type Callback={id:string,data:string,from:{id:number,is_bot?:boolean},
-  message?:{chat:{id:number,type:string},message_id:number,message_thread_id?:number}};
+  message?:{chat:{id:number,type:string},message_id:number,date?:number,message_thread_id?:number,reply_markup?:PlanMarkup}};
 
 function render(name:string,data:any) {
   if(name==='/plan' && data?.empty) return {text:'還沒有訓練計畫 — 週日 21:00 會自動產生。'};
@@ -38,9 +39,21 @@ export async function handleMenu(env:ChatEnv,id:number,uid:number,command:string
   if(!db || !Number.isSafeInteger(id) || !Number.isSafeInteger(uid) || uid<=0) return false;
   const name=query?query.data:commands.get(command);
   if(!name) return false;
-  if(query && (!buttons.test(name) || !query.id || query.from?.is_bot ||
+  const clearing=!!query && name.startsWith('qcl:');
+  if(query && ((!clearing && !buttons.test(name)) || !query.id || query.from?.is_bot ||
      query.message?.chat?.type!=='private' || query.message.chat.id!==uid ||
-     !Number.isSafeInteger(query.message.message_id))) return false;
+     !Number.isSafeInteger(query.message.message_id))) return clearing;
+
+  const call=(method:string,body:object)=>botCall(env.BOT_TOKEN,method,body,env.trace);
+  const ack=(text?:string,show_alert?:boolean)=>call('answerCallbackQuery',{
+    callback_query_id:query!.id,text,show_alert,
+  });
+  const action=clearing?queueAction(name):null;
+  const markup=action?.plan?completedPlan(query!.message?.reply_markup,name):null;
+  if(clearing && (!action || (action.plan && !markup) || query.message.message_id<=0 || query.message.date===0)) {
+    await ack('選單已過期，請重新開啟。',true).catch(()=>{});
+    return true;
+  }
 
   const claim={p_update:id,p_lease:crypto.randomUUID()};
   const {claimed,data}=await db.claimMenu(uid,id,claim.p_lease,name,inline && !query);
@@ -51,17 +64,17 @@ export async function handleMenu(env:ChatEnv,id:number,uid:number,command:string
   }
 
   let content;
-  try { content=render(name,data); }
+  try {
+    if(!action) content=render(name,data);
+    else if(action.plan) content=data===true?{reply_markup:markup}:null;
+    else if(data) content=queueMenu('qpg:'+action.page,data);
+  }
   catch { content=null; }
   if(!content) console.warn({event:'telegram_menu_unavailable',kind:name==='/plan'?'plan':
     name.startsWith('lv')?'live':'menu'});
   if(!query) return deliverReply(db,{...claim,p_menu:name,p_user:uid},env.BOT_TOKEN,uid,content??{text:name==='/plan'
     ?'訓練計畫暫時無法顯示，請稍後再試。':'選單暫時無法顯示，請稍後再試。'},inline,env.trace,thread);
 
-  const call=(method:string,body:object)=>botCall(env.BOT_TOKEN,method,body,env.trace);
-  const ack=(text?:string,show_alert?:boolean)=>call('answerCallbackQuery',{
-    callback_query_id:query.id,text,show_alert,
-  });
   const opening=name.startsWith('lvs:');
   let mid=null;
   try {
@@ -71,8 +84,9 @@ export async function handleMenu(env:ChatEnv,id:number,uid:number,command:string
       catch { await call('sendMessage',{chat_id:uid,text,message_thread_id:thread}); }
     } else {
       const result=opening?call('sendMessage',{...content,chat_id:uid,message_thread_id:thread}):
-        call('editMessageText',{...content,chat_id:uid,message_id:query.message!.message_id});
-      const [message]=await Promise.all([result,ack(name==='fullingest:cancel'?cancelAnswer:undefined).catch(()=>{})]);
+        call(markup?'editMessageReplyMarkup':'editMessageText',{...content,chat_id:uid,message_id:query.message!.message_id});
+      const answer=action?queueAnswer(action.reason):name==='fullingest:cancel'?cancelAnswer:undefined;
+      const [message]=await Promise.all([result,ack(answer).catch(()=>{})]);
       if(opening) mid=message.message_id;
     }
   } catch {

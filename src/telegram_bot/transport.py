@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from .markup import BadRequest, InlineKeyboardButton, InlineKeyboardMarkup, expired_callback
+from .markup import BadRequest, expired_callback
 
 
 class Telegram:
@@ -10,12 +10,7 @@ class Telegram:
         self.tg = tg
 
     async def call(self, method, **options):
-        body = {}
-        for key, value in options.items():
-            if value is None or key.endswith("_timeout"):
-                continue
-            body[key] = value.to_dict() if hasattr(value, "to_dict") else value
-        return await self.tg(method, body)
+        return await self.tg(method, {key: value for key, value in options.items() if value is not None})
 
     async def send_message(self, chat_id, text, **options):
         result = await self.call("sendMessage", chat_id=chat_id, text=text, **options)
@@ -61,26 +56,9 @@ class Message:
         self.photo = [File(api, item) for item in raw.get("photo", [])]
         self.document = File(api, raw["document"]) if raw.get("document") else None
         self.thread = raw.get("message_thread_id") if raw.get("is_topic_message") else None
-        rows = raw.get("reply_markup", {}).get("inline_keyboard")
-        self.reply_markup = (
-            InlineKeyboardMarkup(
-                [
-                    [
-                        InlineKeyboardButton(
-                            b["text"], url=b.get("url"), callback_data=b.get("callback_data")
-                        )
-                        for b in row
-                    ]
-                    for row in rows
-                ]
-            )
-            if rows
-            else None
-        )
+        self.reply_markup = raw.get("reply_markup")
 
     async def reply_text(self, text, **options):
-        if self.chat.type in {"group", "supergroup"}:
-            options["reply_parameters"] = {"message_id": self.message_id}
         return await self.api.send_message(
             self.chat_id, text, message_thread_id=self.thread, **options
         )

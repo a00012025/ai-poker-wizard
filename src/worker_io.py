@@ -12,7 +12,7 @@ from src.worker_timings import measured, span
 
 _HANDS = API_BASE + "/v4/hand-history/hands/"
 _DETAIL = re.compile(re.escape(_HANDS) + r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/")
-_TELEGRAM = {"getFile", "getMe", "sendChatAction", "answerCallbackQuery", "editMessageReplyMarkup",
+_TELEGRAM = {"getFile", "sendChatAction", "answerCallbackQuery", "editMessageReplyMarkup",
              "sendMessage", "editMessageText", "deleteMessage"}
 _UPLOADS = {"sendDocument": ("document", "report.html", "text/html"),
             "sendPhoto": ("photo", "range.png", "image/png")}

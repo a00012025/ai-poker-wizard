@@ -42,11 +42,31 @@ def test_followup_usage_includes_cached_tokens_across_model_calls():
     )
 
 
-def test_telegram_webhook_never_starts_background_pollers():
+def test_callback_edit_only_changes_tapped_button_label():
     from src.telegram_bot.bot import PokerWizardBot
+    from src.telegram_bot.transport import Telegram, parse_update
 
-    app = PokerWizardBot(token="1:test", session_manager=SimpleNamespace()).setup_handlers()
-    assert app.updater is None
+    tg = AsyncMock()
+    sibling = {"text": "Copy", "copy_text": {"text": "spot"}}
+    buttons = [[{"text": "Queue", "callback_data": "q:7"}, sibling]]
+    query = parse_update(Telegram(tg), {
+        "update_id": 1,
+        "callback_query": {
+            "id": "test", "from": {"id": 7}, "data": "q:7",
+            "message": {
+                "message_id": 9, "chat": {"id": 7, "type": "private"},
+                "reply_markup": {"inline_keyboard": buttons},
+            },
+        },
+    }).callback_query
+
+    markup = PokerWizardBot._mark_button_done(query.message.reply_markup, query.data)
+    asyncio.run(query.edit_message_reply_markup(reply_markup=markup))
+    tg.assert_awaited_once_with("editMessageReplyMarkup", {
+        "chat_id": 7, "message_id": 9,
+        "reply_markup": {"inline_keyboard": [[{"text": "✅ 已排入", "callback_data": "q:7"}, sibling]]},
+    })
+    assert buttons[0][0]["text"] == "Queue"
 
 
 def test_command_setup_surfaces_failure():

@@ -55,16 +55,15 @@ def _split_message(text: str) -> list[str]:
 
 
 async def _tg_retry(coro_fn, retries=3, label="tg_retry", log=None):
-    """Retry a Telegram API call on TimedOut/NetworkError.
+    """Retry a Telegram API call on timeouts and connection errors.
 
     coro_fn: zero-arg callable returning an awaitable (called fresh each attempt).
     """
-    from .markup import TimedOut, NetworkError
     last_exc = None
     for attempt in range(retries):
         try:
             return await coro_fn()
-        except (TimedOut, NetworkError) as e:
+        except (TimeoutError, ConnectionError) as e:
             last_exc = e
             delay = 3 * (attempt + 1)
             if log:
@@ -129,13 +128,7 @@ class _ResilientStatus:
             return
         try:
             await _tg_retry(
-                lambda: self._msg.edit_text(
-                    text,
-                    read_timeout=15,
-                    write_timeout=15,
-                    connect_timeout=15,
-                    **kwargs,
-                ),
+                lambda: self._msg.edit_text(text, **kwargs),
                 retries=2,
                 label=self._label,
                 log=self._log,
@@ -158,24 +151,17 @@ async def _send_status(message, text: str):
     """Send a status message with retry on timeout."""
     for attempt in range(3):
         try:
-            return await message.reply_text(
-                text, read_timeout=15, write_timeout=15, connect_timeout=15
-            )
+            return await message.reply_text(text)
         except Exception:
             if attempt < 2:
                 await asyncio.sleep(2)
     # Last resort — try once more, let exception propagate if it fails
-    return await message.reply_text(
-        text, read_timeout=30, write_timeout=30, connect_timeout=30
-    )
+    return await message.reply_text(text)
 
 
-async def _send_reply(send, text, log, label, reply_markup=None, *, timeout=30, timed_out=None):
+async def _send_reply(send, text, log, label, reply_markup=None):
     """Keep actions on the final nonempty chunk even after Markdown fallback."""
-    if timed_out is None:
-        from .markup import TimedOut
-        timed_out = TimedOut
-    options = dict(read_timeout=timeout, write_timeout=timeout, connect_timeout=timeout) if timeout else {}
+    options = {}
     chunks = [c for c in _split_message(_format_for_telegram(text)) if c.strip()]
     for index, chunk in enumerate(chunks):
         options["reply_markup"] = reply_markup if index == len(chunks) - 1 else None
@@ -188,7 +174,7 @@ async def _send_reply(send, text, log, label, reply_markup=None, *, timeout=30, 
                 try:
                     await send(plain, **options)
                     break
-                except timed_out:
+                except TimeoutError:
                     if attempt == 2:
                         raise
                     await asyncio.sleep(2 * (attempt + 1))

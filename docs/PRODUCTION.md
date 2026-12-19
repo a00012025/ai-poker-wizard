@@ -75,4 +75,6 @@ uv run --no-project --python 3.12 --with-requirements requirements-dev.txt pytho
 
 私訊的 `/live` 提示、場次列表、固定選單、排程查詢與切換、課表瀏覽及練習佇列由 TypeScript 處理。直接回覆時，去重、讀取或修改資料及完成紀錄合併為一次 SQL 往返。`/live` 只設定 `telegram_sessions.live_pending`，下一則手牌成功交給評分流程後才消耗此旗標。`/clear` 需讀取並清除壓縮的對話，保留待匯入或重傳的狀態。佇列重試會等 Bot API 傳送成功，再寫入待匯入旗標或排程設定。
 
+新增導覽選單時，將指令、按鈕和佇列重試放在 `cloudflare/telegram.ts` 與 `telegram_menus.ts`。部署會以 `getMe` 確認 Bot 名稱，公開入口和私有 Worker 共用 `BOT_USERNAME`。改名後需重新部署。每則更新會建立新的 Python 處理器。跨訊息的手牌、等待狀態和聊天室互斥均依賴資料庫。
+
 線下報告與週計畫在寫入時產生個人資料列內的 `telegram_menu`。讀取、翻頁和查看原因均走 TypeScript。報告缺漏或格式不符時顯示提示並記錄 `telegram_menu_unavailable`。首次切換前或變更報告格式後執行 `uv run python -m scripts.backfill_telegram_menus` 預覽，再加 `--apply` 回填。此命令只更新衍生選單，按資料列版本避免覆寫同時發生的修正。再次預覽，確認 `pending`、`invalid`、`conflict` 均為 0。

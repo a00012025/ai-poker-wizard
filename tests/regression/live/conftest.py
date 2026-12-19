@@ -17,12 +17,11 @@ def live_bot(monkeypatch):
     bot.log = logging.getLogger(__name__)
     bot.db = SimpleNamespace(pool=SimpleNamespace(acquire=Mock(side_effect=lambda: nullcontext(object()))))
     bot._user_label = lambda _: "owner"
-    bot._get_user_refresh_token = AsyncMock(return_value="owner-db-refresh")
+    bot._get_user_refresh_token = AsyncMock(return_value="scoped")
     owner = SimpleNamespace(id=556028753)
     status = SimpleNamespace(delete=AsyncMock(), edit_text=AsyncMock())
     message = SimpleNamespace(reply_text=AsyncMock(side_effect=[status, SimpleNamespace(message_id=102)]))
     update = SimpleNamespace(effective_user=owner, effective_chat=owner, message=message)
-    monkeypatch.setenv("POKER_BOT_PROCESS", "1")
     monkeypatch.setattr(live_flow, "set_session_message", AsyncMock())
     return bot, update, status
 

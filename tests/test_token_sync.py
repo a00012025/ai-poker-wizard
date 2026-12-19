@@ -1,43 +1,10 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from pathlib import Path
 import base64
 import json
 import time
 
 import pytest
-
-from src.gtow.token_sync import (
-    PAIR_CODE_LENGTH,
-    generate_pair_code,
-    get_sync_pepper,
-    hash_pair_code,
-    normalize_pair_code,
-    short_device_id,
-)
-
-
-def test_pair_code_is_grouped_and_normalizable():
-    code = generate_pair_code()
-    assert len(normalize_pair_code(code)) == PAIR_CODE_LENGTH
-    assert code.count("-") == 2
-    assert normalize_pair_code(code) == normalize_pair_code(code.lower())
-
-
-def test_pair_code_hash_normalizes_input_but_depends_on_secret():
-    code = "ABCD-EFGH-JKLM"
-    expected = hash_pair_code(code, "x" * 32)
-    assert hash_pair_code("abcd efgh jklm", "x" * 32) == expected
-    assert hash_pair_code(code, "y" * 32) != expected
-
-
-def test_sync_pepper_rejects_weak_configuration(monkeypatch):
-    monkeypatch.setenv("GTOW_SYNC_PEPPER", "short")
-    with pytest.raises(RuntimeError):
-        get_sync_pepper()
-
-
-def test_short_device_id():
-    assert short_device_id("12345678-abcd-efab-cdef-1234567890ab") == "12345678"
 
 
 def _jwt(payload: dict) -> str:
@@ -65,19 +32,6 @@ def test_user_access_cache_is_invalidated_when_refresh_token_rotates(monkeypatch
         assert gto_token.get_user_access_token(42, refresh_a) == access_a
         assert gto_token.get_user_access_token(42, refresh_b) == access_b
         assert refresh.call_count == 2
-
-
-@pytest.mark.parametrize("command_tag,expected", [("INSERT 0 1", True), ("INSERT 0 0", False)])
-def test_manual_token_save_reports_whether_candidate_was_accepted(command_tag, expected):
-    import asyncio
-    from src.database import Database
-
-    token = _jwt({"iat": int(time.time()), "exp": int(time.time()) + 3600})
-    database = Database()
-    database.pool = MagicMock()
-    connection = database.pool.acquire.return_value.__aenter__.return_value
-    connection.execute.return_value = command_tag
-    assert asyncio.run(database.save_user_gto_token(42, token)) is expected
 
 
 @pytest.mark.integration

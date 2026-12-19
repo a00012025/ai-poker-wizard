@@ -5,7 +5,6 @@ import time
 
 from src.gtow.api import scoped_provider
 from src.provider_errors import LLM_API_ERROR_MESSAGE, LLMAPIUnavailableError
-from src.telegram_bot.bot import PokerWizardBot
 from src.telegram_bot.commands import BINDING_GUIDE
 from src.telegram_bot.live import _live_page
 from src.telegram_bot.markup import BadRequest
@@ -162,7 +161,7 @@ async def _publish(pool, api, number, job):
                     await set_session_message(conn, sid, job["message_id"])
                     job["session_id"] = sid
                     await _save(conn, number, pool.uid, job, True)
-            html, options = _live_page(PokerWizardBot, job["session_id"], result)
+            html, options = _live_page(job["session_id"], result)
         try:
             await api.edit_message_text(html, **target, **options)
         except BadRequest as exc:

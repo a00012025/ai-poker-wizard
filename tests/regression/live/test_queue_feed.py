@@ -100,11 +100,11 @@ def test_live_add_menu_round_trip_preserves_colonated_hand_id(callback):
     assert all(condition in sql for condition in ("source='live'", "NOT excluded", "NOT discarded"))
     sent = context.bot.send_message.await_args
     assert sent.args[0] == 99 and "Hand 3" in sent.args[1]
-    button = sent.kwargs["reply_markup"].inline_keyboard[0][0]
-    assert button.callback_data == f"qad2:0:{hand_id}:flop:0"
+    button = sent.kwargs["reply_markup"]["inline_keyboard"][0][0]
+    assert button["callback_data"] == f"qad2:0:{hand_id}:flop:0"
     bot._queue_add_manual = AsyncMock()
-    click(button.callback_data)
-    bot._queue_add_manual.assert_awaited_once_with(update, context, 0, (hand_id, "flop", 0))
+    click(button["callback_data"])
+    bot._queue_add_manual.assert_awaited_once_with(update, context, (hand_id, "flop", 0))
 
 
 def test_queue_feed_review_and_manual_items():
@@ -158,3 +158,29 @@ def test_queue_feed_low_frequency_review_anchor():
     assert qf.low_frequency_anchor(
         [{"street": "flop", "decision_idx": 0, "taken_freq": 0.051}],
         "turn", 0) is None
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("plan", [False, True])
+def test_queue_clear_refreshes_only_the_originating_card(live_bot, plan):
+    from types import SimpleNamespace
+
+    bot, update, _ = live_bot
+    bot.db.pool.execute = AsyncMock()
+    bot.db.pool.fetch = AsyncMock(return_value=[])
+    data = "qcl:17:0:completed:plan" if plan else "qcl:17:0:mistake"
+    markup = {"inline_keyboard": [[{"text": "完成", "callback_data": data}]]}
+    query = update.callback_query = SimpleNamespace(
+        data=data, message=SimpleNamespace(reply_markup=markup), answer=AsyncMock(),
+        edit_message_text=AsyncMock(), edit_message_reply_markup=AsyncMock(),
+    )
+    asyncio.run(bot_queue.handle_queue_button(bot, update, None))
+    assert bot.db.pool.execute.await_args.args[1:] == (17, "completed" if plan else "mistake")
+    query.answer.assert_awaited_once()
+    if plan:
+        query.edit_message_text.assert_not_awaited()
+        revised = query.edit_message_reply_markup.await_args.kwargs["reply_markup"]
+        assert "✅" in revised["inline_keyboard"][0][0]["text"]
+    else:
+        query.edit_message_reply_markup.assert_not_awaited()
+        assert "已清空" in query.edit_message_text.await_args.args[0]

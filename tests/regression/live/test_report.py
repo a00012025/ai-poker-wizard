@@ -1,8 +1,7 @@
 import asyncio
 import json
-import sqlite3
 from datetime import datetime, timezone
-from unittest.mock import ANY, AsyncMock
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -36,67 +35,6 @@ def test_live_report_marks_only_repaired_hand_line_and_refusal_echo():
     for note in notes:
         assert note in repaired and note not in rest
     assert "river 出現重複牌" in rest and "重傳" in rest
-
-
-@pytest.mark.integration
-def test_recent_session_reopens_at_first_page_and_tracks_new_message(callback):
-    bot, update, context, click = callback
-    result = dict(_mk_result(PER_PAGE + 1), date="2026-07-31")
-    session = {"id": 42, "session_key": "live:2026-07-31:x", "chat_id": 99,
-               "message_id": 777, "page": 1,
-               "created_at": datetime(2026, 7, 31, 10, tzinfo=timezone.utc)}
-    bot.db.pool.fetch = AsyncMock(return_value=[{
-        "id": 42, "created_at": session["created_at"], "date": result["date"],
-        "hands": PER_PAGE + 1, "mistakes": 0,
-    }])
-    update.message.text = "/lives"
-    asyncio.run(bot.live_sessions_command(update, context))
-    sql, chat_id, limit = bot.db.pool.fetch.await_args.args
-    assert (chat_id, limit) == (99, 8)
-    assert "WHERE chat_id=$1" in sql and "ORDER BY created_at DESC" in sql
-    reply = update.message.reply_text.await_args
-    assert "7/31" in reply.args[0] and f"{PER_PAGE + 1} 手" in reply.args[0]
-    button = reply.kwargs["reply_markup"].inline_keyboard[0][0]
-    assert button.callback_data == "lvs:42"
-    live_flow.load_session.return_value = dict(session, result=result)
-    context.bot.send_message.return_value.message_id = 888
-    click(button.callback_data)
-    live_flow.load_session.assert_awaited_once_with(ANY, 42)
-    update.callback_query.answer.assert_awaited_once()
-    sent = context.bot.send_message.await_args
-    assert sent.args[0] == 99 and "第 1/2 頁" in sent.args[1]
-    assert any(b.callback_data == "lvpg:42:1"
-               for row in sent.kwargs["reply_markup"].inline_keyboard for b in row)
-    live_flow.set_session_message.assert_awaited_once_with(ANY, 42, 888)
-
-
-@pytest.mark.integration
-def test_page_navigation_does_not_overwrite_a_concurrent_hand_correction(callback):
-    bot, update, _, click = callback
-    stale = _mk_result(PER_PAGE + 1)
-    live_flow.load_session.return_value = {"id": 42, "chat_id": 99, "result": stale}
-    update.callback_query.edit_message_text = AsyncMock()
-    db = sqlite3.connect(":memory:")
-    db.row_factory = sqlite3.Row
-    db.execute("CREATE TABLE live_sessions(id INTEGER, chat_id INTEGER, page INTEGER, result_json TEXT)")
-    corrected = json.dumps(_mk_result(PER_PAGE + 2))
-    db.execute("INSERT INTO live_sessions VALUES (42, 99, 0, ?)", (corrected,))
-    db.execute("INSERT INTO live_sessions VALUES (43, 98, 0, ?)", (corrected,))
-
-    async def execute(sql, *args):
-        return db.execute(sql, {str(i): v for i, v in enumerate(args, 1)}).fetchone()
-
-    pool = bot.db.pool
-    pool.fetchrow = pool.execute = AsyncMock(side_effect=execute)
-    click("lvpg:42:1")
-    assert tuple(db.execute("SELECT page, result_json FROM live_sessions WHERE id=42").fetchone()) == (1, corrected)
-    assert pool.fetchrow.await_count + live_flow.load_session.await_count == 1
-    assert f"{PER_PAGE + 2} 手" in update.callback_query.edit_message_text.await_args.args[0]
-    click("lvpg:43:1")
-    assert db.execute("SELECT page FROM live_sessions WHERE id=43").fetchone()[0] == 0
-    update.callback_query.edit_message_text.assert_awaited_once()
-    db.close()
-    assert "第 2/2 頁" in update.callback_query.edit_message_text.await_args.args[0]
 
 
 def test_live_report_summary_line_breaks_out_severity_buckets():
@@ -363,10 +301,9 @@ def test_hand_2_ato_snapped_river_is_review_only_and_preserves_other_errors(othe
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("data", ["lvs:42", "qpg:0", "qex:12", "qsrc:12", "daily:plan"])
+@pytest.mark.parametrize("data", ["qex:12", "qsrc:12"])
 def test_menu_delivery_does_not_wait_for_slow_callback_ack(callback, data):
     from types import SimpleNamespace
-    from src.telegram_bot import daily
 
     bot, update, context, _ = callback
     update.effective_user = update.effective_chat
@@ -387,22 +324,6 @@ def test_menu_delivery_does_not_wait_for_slow_callback_ack(callback, data):
     bot.db.pool.fetch = AsyncMock(return_value=[])
     bot.db.pool.fetchrow = AsyncMock(return_value={
         "kind": "review", "ref_hand_id": None, "label": "review", "source_hands": []})
-    live_flow.load_session.return_value = {"id": 42, "chat_id": 99, "result": _mk_result(1)}
-    handler = daily.show(bot, update, context) if data.startswith("daily:") else bot.handle_live_button(update, context)
-    asyncio.run(asyncio.wait_for(handler, 2))
+    asyncio.run(asyncio.wait_for(bot.handle_live_button(update, context), 2))
     assert delivered.is_set()
     query.answer.assert_awaited_once()
-
-
-@pytest.mark.integration
-def test_repeated_queue_page_acknowledges_unchanged_menu(callback):
-    from src.telegram_bot.markup import BadRequest
-
-    bot, update, context, _ = callback
-    query = update.callback_query
-    query.data = "qpg:0"
-    query.edit_message_text = AsyncMock(side_effect=BadRequest("Message is not modified"))
-    bot.db.pool.fetch = AsyncMock(return_value=[])
-    asyncio.run(bot.handle_live_button(update, context))
-    query.answer.assert_awaited_once()
-    context.bot.send_message.assert_not_awaited()
