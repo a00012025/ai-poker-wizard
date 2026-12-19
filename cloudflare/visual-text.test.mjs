@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {visualText} from './study/visual-text.js';
+import {equityPath} from "./study/spectrum.js";
+
+test('pressure Markdown preserves both directions and scales premiums to percentage points',()=>{
+  const text=visualText(['pressure','t17636','5','7']);
+  assert.match(text,/^# .*BTN.*BB/);
+  assert.match(text,/BTN → BB.*1\.33852.*7\.238/);
+  assert.match(text,/BB → BTN.*1\.45005.*9\.1845/);
+  assert.match(text,/BUBBLE152PT/);
+  assert.match(text,/UTG\+1/);
+});
+
+test('equity export provides suit-level holdings, range average, distribution and curve',()=>{
+  const text=visualText(['equity','c30-BTN-Ks7s2s','QQ','80']);
+  assert.match(text,/^# .*QQ/);
+  assert.match(text,/BTN.*57\.3%/);
+  assert.match(text,/QdQc.*64%/);
+  assert.match(text,/QsQc.*84%/);
+  assert.match(text,/90–100%/);
+  assert.match(text,/P50/);
+  assert.match(text,/https:\/\/app\.gtowizard\.com\/solutions/);
+});
+
+test('report export separates the selected group mean, representative board and depth comparisons',()=>{
+  const text=visualText(['report','30','SRP','BTN','BB','ip','mono']);
+  assert.match(text,/^# .*三同花/);
+  assert.match(text,/286.*1,144/);
+  assert.match(text,/30bb.*81\.81%.*60\.61%/);
+  assert.match(text,/Kh7h3h.*81\.83%/);
+  assert.match(text,/50bb.*68\.95%/);
+  assert.ok(!text.includes('BOARD'));
+});
+
+test('invalid dimensions and untrusted paths cannot become Markdown',()=>{
+  for(const input of [
+    null,[],['equity','__proto__','QQ','80'],['equity','c30-BTN-Ks7s2s','AK','80'],
+    ['equity','c30-BTN-Ks7s2s','QQ','100\n'],['pressure','t17636','5','5'],
+    ['pressure','t17636','5','7','extra'],['report','30','SRP','BTN','BB','ip','constructor'],
+    ['report','30','SRP','BTN','BB','<html>','mono'],['pressure','t17636','8','1']
+  ])assert.equal(visualText(input),null);
+});
+
+test('equity links restore chart, matrix side and the exact holding even on the opposite side',()=>{
+  const args=['c30-BTN-Ks7s2s','QQ','80'];
+  const base='equity/'+args.join('/');
+  assert.equal(equityPath(...args),base);
+  assert.equal(equityPath(...args,'bins',0),base+'/bins/0');
+  assert.equal(equityPath(...args,'curve',1),base+'/curve/1');
+  for(const suffix of ['bins/1/QsQc','curve/0/QsQc']){
+    const path=equityPath(...args,...suffix.split('/'));
+    assert.equal(path,base+'/'+suffix);
+    const text=visualText(path.split('/'));
+    assert.match(text,/選取.*QsQc.*BTN.*84%/);
+    assert.match(text,suffix.startsWith('bins')?/直方圖.*BB 矩陣/:/權益曲線.*BTN 矩陣/);
+    assert.ok(text.includes('/study/'+path+')'));
+  }
+  assert.match(visualText((base+'/bins/0').split('/')),/直方圖.*BTN 矩陣/);
+});
+test('invalid equity selections cannot generate share links or Markdown',()=>{
+  const args=['c30-BTN-Ks7s2s','QQ','80'];
+  for(const suffix of ['bins/0/QsQs','bins/0/QsQcXYZ','bins/0/AcQs','curve/2','curve/01','__proto__/0']){
+    const parts=[...args,...suffix.split('/')];
+    assert.equal(equityPath(...parts),null);
+    assert.equal(visualText(['equity',...parts]),null);
+  }
+  for(const suffix of ['bins','bins/0/','bins/0/QsQc/extra']){
+    assert.equal(visualText(['equity',...args,...suffix.split('/')]),null);
+  }
+  assert.equal(equityPath(args[0],'KQs',80,'bins',0,'KsQs'),null);
+});
+
+test('shared pressure views reopen the chosen metric and distinguish the last timeline point from a final-table comparison',async()=>{
+  const {pressurePreset}=await import('./study/pressure.js');
+  for(const [path,final,metric] of [
+    ['pressure/t17636/5/7',true,'rp'],
+    ['pressure/t17636/5/7/bf',true,'bf'],
+    ['pressure/t17636/5/7/timeline',false,'rp'],
+    ['pressure/t17636/5/7/bf/timeline',false,'bf'],
+    ['pressure/t12265/5/7/bf',false,'bf']
+  ]){
+    const parts=path.split('/');
+    assert.deepEqual(pressurePreset(parts),{id:parts[1],hero:5,villain:7,final,pressureMetric:metric});
+    const text=visualText(parts);
+    assert.ok(text.includes('/study/'+path+')'),path);
+    assert.ok(text.split('\n')[0].includes(metric.toUpperCase()));
+  }
+});
+test('only a tracked FT supports a choice between timeline and final table',()=>{
+  for(const suffix of ['t1053/5/7/timeline','t12265/5/7/timeline','t17636/5/7/bf/bf','t17636/5/7/timeline/bf','t17636/5/7/'])
+    assert.equal(visualText(['pressure',...suffix.split('/')]),null);
+});

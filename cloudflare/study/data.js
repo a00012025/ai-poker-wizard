@@ -1,0 +1,11 @@
+import benchmarks from './benchmarks.json' with {type:'json'};
+import tournament from './tournament.json' with {type:'json'};
+import continuations from './continuations.json' with {type:'json'};
+import depths from './depths.json' with {type:'json'};
+import base from './nodes.json' with {type:'json'};
+import duels from './duels.json' with {type:'json'};
+import fourbet from './fourbet.json' with {type:'json'};
+import blinds from './blinds.json' with {type:'json'};
+import squeeze from './squeeze.json' with {type:'json'};
+
+export default {...base,...duels,...fourbet,...blinds,...squeeze,...depths,...continuations,...tournament,...benchmarks};

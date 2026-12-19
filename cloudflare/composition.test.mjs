@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {familyOf,compose} from "./study/composition.js";
+import {matrixCells} from "./study/evidence.js";
+
+test("groups partition all 1326 combinations, including Broadway connectors and wheel boundaries",()=>{
+  const n={grid:"1".repeat(169),mixes:{},hands:{},actions:[{code:"F"},{code:"RAI",jam:true}]};
+  n.mass=matrixCells(n).map(({name})=>name.length===2?600:name[2]==='s'?400:1200);
+  const result=compose(n);
+  assert.equal(result.total,1326);
+  assert.deepEqual(result.actionMass,[0,1326]);
+  const group=k=>result.groups.find(g=>g.id===familyOf(k));
+  assert.equal(group("A2s").mass,16);
+  assert.equal(group("A6s").mass,16);
+  assert.equal(group("JTs").mass,24);
+  assert.notEqual(group('T9s'),group('JTs'));
+  assert.notEqual(group('A5o'),group('A5s'));
+  assert.notEqual(group('44'),group('QQ'));
+});
+
+test("a partially reached hand contributes weighted action mass, not a whole class",()=>{
+  const n={grid:"-".repeat(169),mixes:{A4s:[10,10]},hands:{A5s:{freq:[.237,.763]},KJo:{freq:[0,1]}},actions:[{code:"C"},{code:"RAI",jam:true}]};
+  n.mass=matrixCells(n).map(({name})=>({A4s:200,A5s:100,KJo:300,QQ:1})[name]??0);
+  const result=compose(n);
+  const wheel=result.groups.find(g=>g.id===familyOf('A5s'));
+  assert.equal(result.total,6);
+  assert.equal(wheel.mass,3);
+  assert.equal(wheel.actionMass[1],1.763);
+  assert.equal(result.actionMass[1],4.763);
+  assert.equal(result.groups.length,2);
+  assert.equal(compose({...n,board:"Ad5h8d"}),null);
+});

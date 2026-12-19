@@ -1,6 +1,6 @@
 # AI Poker Wizard 技術總覽
 
-[啟動與 Bot 指令](../README.md) · [產品不變量](NORTH_STAR.md) · [開發與測試](../AGENTS.md)
+[啟動與 Bot 指令](../README.md) · [產品不變量](NORTH_STAR.md) · [開發與測試](../AGENTS.md) · [公開 MTT 學堂](MTT_STUDY.md)
 
 業務模組集中在 `src/`。CLI 和維運入口在 `scripts/`，OCR 離線評估使用 `scripts/ocr_benchmark.py --replay predictions.jsonl`。Python 呼叫端直接匯入領域模組，例如 `from src.solver.analyze_hand import analyze_hand_full`。執行回歸測試見 [測試分層與案例索引](../tests/regression/README.md)。
 

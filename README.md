@@ -2,6 +2,8 @@
 
 AI Poker Wizard 是整合 [GTO Wizard（GTOW）](https://www.gtowizard.com/) 的個人化撲克教練。透過 [Telegram Bot](https://t.me/ai_poker_wizard_bot) 或 [Chrome 擴充功能](chrome-extension/README.md) 復盤手牌、找出反覆損失期望值的情境，並在 GTOW Trainer 練習。**僅供賽後使用。**
 
+[公開 MTT 學堂](https://ai-poker-wizard.app/study) 可依碼量、位置、行動線與翻牌結構學習。詳見[資料口徑與更新方式](docs/MTT_STUDY.md)。
+
 每位選手可用自己的 GTOW 帳號與訂閱管理個人帳本、追蹤訓練進度，並在 Telegram 收到週報。
 
 成效看同類情境在真實線上牌局中每 100 次決策的期望值損失（EV loss）是否下降，以及改善能否歸因於訓練。統計須附樣本數，排除低信心及不適合評分的決策。練習分數只用於追蹤訓練。

@@ -1,0 +1,54 @@
+import {bubble} from './bubble.js';
+import {bubbleStrategy} from './bubble-strategy.js';
+import {finalLessons} from './final-lessons.js';
+import {shortFinal} from './short-final.js';
+import {cold} from './cold.js';
+import {coldCourse} from './cold-course.js';
+import {defense} from './defense.js';
+import {depthCourse} from './depth-course.js';
+import {contrasts} from './contrasts.js';
+import {edges} from './edges.js';
+import {suits} from './suits.js';
+import {reraises} from "./reraises.js";
+import {fourbet} from "./fourbet.js";
+import {blinds} from "./blinds.js";
+import {squeeze} from "./squeeze.js";
+import {preflop} from './preflop.js';
+import {postflop} from './postflop.js';
+import {turnCourse} from './turn-course.js';
+import {textureCourse} from './texture-course.js';
+import {lateCourse} from './late-course.js';
+import {bountyCourse} from './bounty-course.js';
+import {stories} from './stories.js';
+import {payout} from './payout.js';
+import {denial} from './denial.js';
+import {smallBlind} from './small-blind.js';
+import {familyLessons} from './families.js';
+
+export const tracks = [
+  {name:'翻前範圍',list:preflop,summary:'從第一個 open 開始，換位子、換籌碼，再把獎金和賞金放回來。'},
+  {name:'碼量臨界點',list:depthCourse,summary:'固定一手牌，從只剩幾個大盲一路比較到深碼。'},
+  {name:'平跟與再加注',list:reraises,summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
+  {name:'短碼盲位防守',list:defense,summary:'從最小加注換成直接推，看看大盲和小盲各自要留下哪些牌。'},
+  {name:'小盲對抗開池',list:smallBlind,summary:'同樣 30bb，從 UTG 換成 CO 開池。看阻擋效果、被跟的勝率與留給平跟的價值。'},
+  {name:'組合與勝率剝奪',list:denial,summary:'找出自己真正打掉的牌。對照按組合加權的攤牌勝率，再看 solver 怎麼分配行動。'},
+  {name:'盲注戰',list:blinds,summary:'從 SB 補盲與加注分岔，沿著大盲不同尺寸的反擊走到底。'},
+  {name:'多人擠壓',list:squeeze,summary:'開池、平跟，第三家怎麼 squeeze？換到前兩家的位置想一次。'},
+  {name:'第三家面對 3bet',list:[...cold,...coldCourse],summary:'還沒入池就有人再加注，跟進以後，最初開池的人會怎麼做？'},
+  {name:'翻後攻防',list:postflop,summary:'同一面牌，雙方各自帶了哪些牌進來？一路追到轉牌。'},
+  {name:'花色與權益',list:suits,summary:'固定牌力，只換一張花色。看看原本擺在一起的牌為什麼突然分開。'},
+  {name:'位置與主動權',list:contrasts,summary:'固定開池者，追到冷跟、3bet 與 4bet 之後，誰還有理由繼續打？'},
+  {name:'同一組翻牌，換個位置',list:textureCourse,summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},
+  {name:'4bet 底池',list:fourbet,summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
+  {name:'轉牌的分岔',list:turnCourse,summary:'先看翻牌的行動篩掉哪些牌，再追到下一張牌。比較阻擋、攤牌價值與下注尺寸。'},
+  {name:'獎金與賞金',list:payout,summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},
+  {name:'PKO 賞金賽',list:bountyCourse,summary:'固定非等碼與行動線。從開池到擠壓，找出加入賞金之後改變最大的手牌。'},
+  {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
+  {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
+  {name:'決賽桌的對抗',list:finalLessons,summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},
+  {name:'決賽桌短碼',list:shortFinal,summary:'只剩 10、15 或 20bb，從直接推、接推到小 3bet 的分界，回頭看誰能淘汰誰。'},
+  {name:'邊界與反例',list:edges,summary:'偏離直覺的數字，哪些真的會改變決策？'},
+  {name:'實戰復盤',list:stories,summary:'回到當時的決策，看看哪個假設一改，整手牌就不一樣。'},
+];
+export const lessons = tracks.flatMap(t=>t.list);
+export const library=[...lessons,...familyLessons];

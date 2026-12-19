@@ -57,3 +57,65 @@ test("login and website share a public PNG that the site's policy permits", asyn
   assert.equal((await open("/logo.png", "HEAD")).status, 200);
   assert.equal((await open("/logo.png", "POST")).status, 405);
 });
+
+test("study works from the product page without exposing query data or enabling third-party scripts", async () => {
+  const study = await open("/study/?private-marker");
+  assert.equal(study.status, 200);
+  assert.match(await (await open("/")).text(), /href="\/study"/);
+  assert.match(study.headers.get("content-security-policy"), /script-src 'self';/);
+  const html = await study.text();
+  assert.doesNotMatch(html, /private-marker/);
+  assert.match(html, /src="\/study.js"/);
+  const client = await open("/study.js");
+  assert.equal(client.status, 200);
+  assert.match(client.headers.get("content-type"), /javascript/);
+  assert.doesNotMatch(await client.text(), /localStorage|sessionStorage|indexedDB/);
+  assert.equal((await open("/study.js", "HEAD")).body, null);
+  assert.equal((await open("/study.js", "POST")).status, 405);
+  assert.equal((await open("/study/nodes.json")).status, 404);
+});
+
+test("a shared article URL serves its question, chart numbers and reasoning without executing scripts",async()=>{
+  const index=await (await open('/llms.txt')).text();
+  assert.ok(index.includes('https://ai-poker-wizard.app/study/lesson/two-pair.md'));
+  const doc=await open('/study/lesson/two-pair.md?private=secret-marker');
+  assert.equal(doc.status,200);
+  assert.match(doc.headers.get('content-type'),/text\/markdown/);
+  const text=await doc.text();
+  assert.ok(text.includes('62s')&&text.includes("0.379bb")&&text.includes('https://www.threads.com/'));
+  assert.ok(!text.includes('secret-marker'));
+  const html=await (await open('/study/lesson/two-pair')).text();
+  assert.ok(html.includes('62s')&&html.includes("0.379bb")&&html.includes('rel="alternate"'));
+  assert.ok((await (await open('/study')).text()).includes('/study/lesson/two-pair'));
+  assert.equal((await open('/study/lesson/constructor')).status,404);
+});
+test("a selected spot can be read as markdown with fold and call equity context, ignoring unexpected parameters",async()=>{
+  const doc=await open('/study/spot/d30-CO-SB-2/66.md');
+  const text=await doc.text();
+  assert.equal(doc.status,200);
+  assert.ok(text.includes("66")&&text.includes('R7.5')&&text.includes('43.0%'));
+  assert.equal((await open('/study/spot/d30-CO-SB-2/bad')).status,404);
+  assert.equal((await open('/study/spot/__proto__/AKo')).status,404);
+  assert.equal((await open('/study/spot/d30-CO-SB-2/66.md','HEAD')).body,null);
+});
+
+test('LLM index links to decision catalogues and selected charts with working deep links',async()=>{
+  const index=await (await open('/study.md')).text();
+  for(const key of ['ChipEV-30','reports','pressure','equity','postflop','PKO']){
+    const path='/study/index/'+key+'.md';
+    assert.ok(index.includes(path));
+    const doc=await (await open(path)).text();
+    const links=[...doc.matchAll(/\(https:\/\/ai-poker-wizard\.app(\/study\/[^)]+\.md)\)/g)];
+    assert.ok(links.length>2);
+    if(key==='ChipEV-30')assert.ok(doc.includes('/spot/d30-CO-SB-2.md'));
+    for(const [,url] of [links[0],links.at(-1)])assert.equal((await open(url)).status,200,url);
+  }
+  assert.equal((await open('/study/index/construction.md')).status,404);
+});
+
+test('a family article includes the matching BB report and embedded equity data',async()=>{
+  const res=await open('/study/lesson/family-mono.md');
+  assert.equal(res.status,200);
+  const doc=await res.text();
+  assert.ok(doc.includes('/flop/30/BTN/ip/families/mono/bet')&&doc.includes('/equity/'));
+});
