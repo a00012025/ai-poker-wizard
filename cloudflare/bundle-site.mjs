@@ -5,6 +5,10 @@ import {readFile} from "node:fs/promises";
 import {basename} from "node:path";
 import {pathToFileURL} from "node:url";
 
+// esbuild's ASCII mode leaves regular expressions untouched. Escape *all*
+// non-ASCII code units so one localized regex cannot widen a 20 MiB script.
+const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+
 export async function bundleSite() {
   // Include the same immutable snapshots only once in the Worker upload.
   const files=new Map();
@@ -32,13 +36,13 @@ export async function bundleSite() {
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
   const data=packStudy(sorted);
-  const prefix='const STUDY_DATA=('+unpackStudy.toString()+')(JSON.parse(String.raw`';
-  const suffix='`));\n'+client.outputFiles[0].text;
+  const prefix='const STUDY_DATA=('+unpackStudy.toString()+')(String.raw`';
+  const suffix='`);\n'+client.outputFiles[0].text;
   const version=createHash('sha256').update(prefix).update(data).update(suffix).digest('hex');
-  const script={prefix,data,suffix,etag:'W/"'+version+'"'};
-  const preamble='const STUDY_SCRIPT='+JSON.stringify(script)+';const STUDY_DATA=('+
-    unpackStudy.toString()+')(JSON.parse(STUDY_SCRIPT.data));\n';
-  return Buffer.concat([Buffer.from(preamble),result.outputFiles[0].contents]);
+  const script=JSON.stringify({prefix,data,suffix,etag:'W/"'+version+'"'});
+  const preamble='const STUDY_MEMO=new Map();const STUDY_SCRIPT='+script+';const STUDY_DATA=('+
+    unpackStudy.toString()+')(STUDY_SCRIPT.data,STUDY_MEMO);\n';
+  return Buffer.from(ascii(preamble+result.outputFiles[0].text));
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

@@ -3,9 +3,24 @@ import assert from "node:assert/strict";
 import {createHash} from 'node:crypto';
 import {bundleSite} from "./bundle-site.mjs";
 
-const {default: site} = await import("data:text/javascript;base64," + Buffer.from(await bundleSite()).toString("base64"));
+const bundle=await bundleSite();
+const {default: site} = await import("data:text/javascript;base64," + bundle.toString("base64"));
 
 const open = (path, method = "GET") => site.fetch(new Request("https://ai-poker-wizard.app" + path, { method }));
+
+test('the single Worker module keeps the embedded snapshots in one-byte source text',()=>{
+  assert.equal(bundle.some(b=>b>127),false);
+});
+
+test('the study script streams in bounded chunks instead of retaining a second full download',async()=>{
+  const res=await open('/study.js');
+  const digest=createHash('sha256');
+  for await(const chunk of res.body){
+    assert.ok(chunk.byteLength<=64*1024,chunk.byteLength+' byte chunk');
+    digest.update(chunk);
+  }
+  assert.equal(res.headers.get('etag'),'W/"'+digest.digest('hex')+'"');
+});
 
 test("install page leads to the correct release, pairing and public policies", async () => {
   const page = await open("/");

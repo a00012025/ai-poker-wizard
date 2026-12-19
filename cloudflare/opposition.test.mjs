@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
 import {available,opposition,paths,reconstructionWarning} from './study/opposition.js';
+import {packStudy,unpackStudy} from './study-wire.mjs';
+
+test('a fresh request does not reuse opponent frequencies from a discarded hand table',()=>{
+  const memo=new Map(),source=nodes['d30-CO-SB-3jam'];
+  const {nodes:{spot}}=unpackStudy(packStudy({nodes:{spot:source}}),memo);
+  const acesCall=()=>opposition(spot,'66').find(g=>g.code==='C').kept.some(h=>h.name==='AA');
+  spot.hands.AA.freq=[1,0];
+  assert.equal(acesCall(),false);
+  memo.clear();
+  assert.equal(acesCall(),true);
+});
 
 test("blocker math counts legal suited, offsuit and paired holdings after seeing the hero cards",()=>{
   for(const [hero,villain,total] of [['AA','AA',1],['AKo','AKs',2],['AKs','AKo',6],['A5s','AKs',3],['77','AA',6],['QQ','AQo',6],['KK','A3o',12]])
