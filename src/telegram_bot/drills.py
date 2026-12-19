@@ -7,20 +7,8 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 from src.gtow.api import run_with_user_token
+from src.training.review_hand_drill import build_review_training_url
 from .queue_views import _gtow_drill_lifetime_html
-
-
-def _build_review_training_url(hand: dict, option: dict):
-    """Review preflop drills use the same solver-backed ranges as Queue."""
-    if option.get("street") == "preflop":
-        from src.training.queue_solver import queue_drill_url_for_decisions
-        from src.training.queue_sources import depths_for_scope
-        decision = {**option, "_hand": hand, "hero_hand": hand.get("hero_hand")}
-        return queue_drill_url_for_decisions(
-            [decision], depths_for_scope(option.get("depth_scope") or "all"),
-            hand_loader=lambda _decision, **_kwargs: hand)
-    from src.training.review_hand_drill import build_review_drill_url
-    return build_review_drill_url(hand, option)
 
 
 async def handle_review_drill_button(
@@ -91,7 +79,7 @@ async def handle_review_drill_button(
         from src.training.trainer_url import apply_trainer_defaults
 
         url = await run_with_user_token(
-            user_id, refresh_token, _build_review_training_url, hand, option
+            user_id, refresh_token, build_review_training_url, hand, option
         )
         if not url:
             await context.bot.send_message(

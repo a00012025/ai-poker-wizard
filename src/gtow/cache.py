@@ -5,6 +5,7 @@ immutable by cache key, and are part of the owner's portable personal solve
 library.  Docker bind-mounts ``.gto_cache`` so entries survive deploys.
 """
 from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import json
 import logging
@@ -42,6 +43,17 @@ _CACHE_DIR = Path(
 )
 
 _FIXTURE_DIR: Path | None = None
+_operation = ContextVar("operation_cache", default=None)
+
+
+@contextmanager
+def operation_cache():
+    """Isolate one browser request, including asyncio.to_thread solver work."""
+    marker = _operation.set({})
+    try:
+        yield
+    finally:
+        _operation.reset(marker)
 
 
 @contextmanager
@@ -100,6 +112,8 @@ def get(function: str, params: dict, bypass_cache: bool = False):
     if bypass_cache and _FIXTURE_DIR is None:
         return SENTINEL
     key = _cache_key(function, params)
+    if (local := _operation.get()) is not None:
+        return local.get(key, SENTINEL)
     entry = _mem.get(key)
     try:
         if entry is None:
@@ -129,6 +143,9 @@ def get(function: str, params: dict, bypass_cache: bool = False):
 def put(function: str, params: dict, response: dict | None):
     """Store the same sanitized entry in memory and durable local storage."""
     key = _cache_key(function, params)
+    if (local := _operation.get()) is not None:
+        local[key] = _sanitize_json(response)
+        return
     entry = ({"is_null": True, "cached_at": time.time()} if response is None else
              {"is_null": False, "response": _sanitize_json(response)})
     _mem[key] = entry

@@ -1,18 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "AI Poker Wizard - GTOW Sync",
-  "version": "2.3.0",
-  "description": "Securely pair with AI Poker Wizard, automatically sync your GTO Wizard token, and pull new hands into the ledger with one click.",
+  "name": "AI Poker Wizard",
+  "version": "3.0.0",
+  "description": "賽後手牌復盤、GTO Wizard 練習課表、個人收藏與訓練進度。",
+  "minimum_chrome_version": "116",
+  "side_panel": { "default_path": "panel.html" },
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["activeTab", "clipboardWrite", "scripting", "storage"],
+  "permissions": ["activeTab", "clipboardWrite", "scripting", "storage", "sidePanel"],
   "host_permissions": [
-    "https://app.gtowizard.com/*",
-    "https://ivtfzwsytdkdqolzxhkh.supabase.co/*"
+    "https://api.ai-poker-wizard.app/*",
+    "https://app.gtowizard.com/*"
   ],
   "content_scripts": [
     {
@@ -28,7 +30,7 @@
     }
   ],
   "action": {
-    "default_title": "AI Poker Wizard GTOW Sync",
+    "default_title": "AI Poker Wizard",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

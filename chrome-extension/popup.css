@@ -29,3 +29,8 @@ button:disabled { cursor: wait; opacity: .55; }
 footer { margin-top: 12px; color: #6f7887; text-align: center; font-size: 10px; }
 code { color: #a7f3b7; }
 img.logo { background: transparent; border-radius: 12px; object-fit: cover; }
+summary { cursor: pointer; color: #bdc5d2; font-weight: 600; }
+#open-panel { margin-top: 14px; font-size: 14px; }
+
+#consent { width: auto; accent-color: #95f4aa; }
+a { color: #95f4aa; font-size: 12px; }

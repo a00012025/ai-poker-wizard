@@ -38,3 +38,6 @@ TODOS.md
 conftest.py
 pytest.ini
 requirements-dev.txt
+
+deploy.env
+cloudflare/node_modules/

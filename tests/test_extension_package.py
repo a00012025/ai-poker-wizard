@@ -5,13 +5,15 @@ ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / "chrome-extension"
 
 
-def test_manifest_v2_sync_contract():
+def test_manifest_v3_companion_contract():
     manifest = json.loads((EXT / "manifest.json").read_text())
-    assert manifest["version"].split(".", 1)[0] == "2"
+    assert manifest["version"].split(".", 1)[0] == "3"
     assert manifest["action"]["default_popup"] == "popup.html"
     assert "storage" in manifest["permissions"]
     assert "https://app.gtowizard.com/*" in manifest["host_permissions"]
-    assert any("supabase.co" in host for host in manifest["host_permissions"])
+    assert "https://api.ai-poker-wizard.app/*" in manifest["host_permissions"]
+    assert "sidePanel" in manifest["permissions"]
+    assert manifest["side_panel"]["default_path"] == "panel.html"
 
 
 def test_manifest_referenced_files_exist():

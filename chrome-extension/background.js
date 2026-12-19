@@ -242,9 +242,31 @@ async function remoteStatus() {
   }
 }
 
+async function companion(message, sender) {
+  if (!/^chrome-extension:\/\/[a-z]+\/(panel|popup)\.html(?:[?#].*)?$/.test(sender.url || "") ||
+      !/^\/(training|drills|library|study|operations)(\/[a-z]+)?$/.test(message.path)) {
+    throw new Error("不支援這項操作");
+  }
+  const headers = await deviceHeaders().catch(() => { throw new Error("請先配對裝置"); });
+  try {
+    const post = (path, body) => api("/v1" + path, {
+      method: "POST", headers, body: JSON.stringify(body),
+    });
+    let data = await post(message.path, message.body || {});
+    while (data.ticket) data = await post("/operations/result", { ticket: data.ticket });
+    return data;
+  } catch (error) {
+    if (error.status === 401) throw new Error("請重新配對裝置");
+    if ([400, 404, 429].includes(error.status)) throw error;
+    throw new Error("連線失敗，請稍後重試");
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   (async () => {
     switch (message.type) {
+      case "COMPANION":
+        return companion(message, _sender);
       case "TOKEN_DETECTED":
         throw new Error("GTOW_SESSION_BUNDLE_NOT_READY");
       case "SESSION_DETECTED":
@@ -280,7 +302,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         throw new Error("UNKNOWN_MESSAGE");
     }
   })().then(
-    (result) => sendResponse({ ok: true, result }),
+    (result) => sendResponse(message.type === "COMPANION" ? { ok: true, data: result } : { ok: true, result }),
     (error) => sendResponse({ ok: false, error: error.message || "REQUEST_FAILED" }),
   );
   return true;

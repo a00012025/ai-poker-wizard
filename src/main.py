@@ -2,9 +2,7 @@
 """Telegram entry point for OpenAI parsing and coaching."""
 import logging
 import os
-from datetime import time as dt_time
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -18,9 +16,6 @@ from src.telegram_bot.commands import TRAINING_HELP
 logger = logging.getLogger("poker_bot")
 
 db = Database()
-
-# Scheduled-job timezone (Taiwan = UTC+8)
-TZ_TAIPEI = ZoneInfo("Asia/Taipei")
 
 
 async def _run_script(*script_args) -> tuple[int, str]:
@@ -54,6 +49,7 @@ async def _daily_ledger_ingest_job(context):
                 await context.bot.send_message(int(admin), f"⚠️ 每日手牌攝取排程失敗\n{e}")
             except Exception as notify_err:
                 logger.error(f"Daily ingest failure notify failed: {notify_err}")
+        raise
 
 
 async def _weekly_scorecard_job(context):
@@ -61,14 +57,14 @@ async def _weekly_scorecard_job(context):
     import json
     from src.ledger.service import resolve_owner_chat_id
     try:
-        rc, out = await _run_script("scripts/scorecard.py", "--weekly")
+        rc, _ = await _run_script("scripts/scorecard.py", "--weekly")
         if rc != 0:
-            logger.error(f"Scorecard failed: {out}"); return
+            raise RuntimeError(f"Scorecard failed (exit {rc})")
         if not db.pool:
-            return
+            raise RuntimeError("Scorecard: no DB pool")
         owner = await resolve_owner_chat_id(db.pool)
         if not owner:
-            logger.warning("Scorecard: no owner chat id"); return
+            raise RuntimeError("Scorecard: no owner chat id")
         async with db.pool.acquire() as conn:
             row = await conn.fetchrow(
                 "SELECT week, data_json FROM scorecards ORDER BY created_at DESC LIMIT 1")
@@ -95,6 +91,7 @@ async def _weekly_scorecard_job(context):
             await conn.execute("UPDATE scorecards SET pushed_at=NOW() WHERE week=$1", row["week"])
     except Exception as e:
         logger.error(f"Weekly scorecard job failed: {e}")
+        raise
 
 
 async def _sync_training_job(context):
@@ -103,12 +100,13 @@ async def _sync_training_job(context):
 
     uid = int(os.getenv("ADMIN_CHAT_ID") or 0)
     if not uid:
-        return
+        raise RuntimeError("Training sync: no admin")
     days = await daily_store.load_days(db.pool, uid)
     if days and not days[-1]["completed_at"]:
         token = await db.get_user_gto_token(uid)
-        if token:
-            await daily_session.sync(db.pool, uid, days[-1], GTOWDrillClient(uid, token))
+        if not token or not await daily_session.sync(
+                db.pool, uid, days[-1], GTOWDrillClient(uid, token)):
+            raise RuntimeError("Training sync unavailable")
 
 
 async def post_init(application):
@@ -140,23 +138,14 @@ async def post_init(application):
         except Exception as e:
             logger.warning(f"CardClassifier preload failed: {e}")
 
-    # PTB v20+ uses cron-style day numbering: 0=Sun, 1=Mon, ..., 6=Sat.
-    # The legacy frequency-era weekly leak report is retired — the ledger
-    # scorecard (Sun 21:00) is the single weekly surface (North Star §12).
     if db.pool and application.job_queue:
-        # Phase 1 ledger loop: daily incremental ingest + Sunday training-plan push.
-        application.job_queue.run_daily(
-            _daily_ledger_ingest_job,
-            time=dt_time(hour=5, minute=0, tzinfo=TZ_TAIPEI),
-            days=tuple(range(7)), name="daily_ledger_ingest")
-        application.job_queue.run_daily(
-            _weekly_scorecard_job,
-            time=dt_time(hour=21, minute=0, tzinfo=TZ_TAIPEI),
-            days=(0,), name="weekly_scorecard")
-        application.job_queue.run_daily(
-            _sync_training_job, time=dt_time(hour=23, minute=55, tzinfo=TZ_TAIPEI),
-            name="daily_training_sync")
-        # Extension-triggered ingest queue (gtow_ingest_requests via gtow-sync).
+        from src.scheduled_jobs import register
+        register(application.job_queue, db.pool, {
+            "daily_ledger_ingest": _daily_ledger_ingest_job,
+            "weekly_scorecard": _weekly_scorecard_job,
+            "daily_training_sync": _sync_training_job,
+        }, enabled=os.getenv("APW_CRON_ENABLED") == "1")
+        # The extension ingest queue remains independent of the daily trigger.
         from src.ledger.ingest_runner import poll_job
         application.job_queue.run_repeating(
             lambda ctx: poll_job(ctx, db), interval=5, first=10,
