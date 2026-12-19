@@ -145,6 +145,10 @@ ChatGPT 套件重建、英文文案與審核案例見[送審草稿](CHATGPT_SUBM
 4. 正式環境由部署工具指定 `APW_MCP_RESOURCE=https://mcp.ai-poker-wizard.app/mcp`。Auth0 API Identifier 和 JWT 的 `aud` 須匹配此網址。為每個核准 client 設定 `review:read` user grant。舊站簽發的 access token 無法用於新站。
 5. 依[部署技能](../.claude/skills/deploy-production/SKILL.md) 部署 Workers，核對 [Cloudflare 路由](PRODUCTION.md#部署邊界)。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。
 
+### Auth0 審核帳號
+
+[Post Login Action](../cloudflare/auth0_login.cjs) 由 Auth0 獨立部署。在 Action secrets 設定 `APW_CLIENTS`（逗號分隔，與 MCP OAuth client 名單一致）、`APW_CHATGPT_CLIENT`、`APW_ACTOR_CLAIM`（與 MCP 身分 claim 同名）、`APW_REVIEWER_SUB`（完整 Auth0 user_id）與 `APW_REVIEWER_ID`（專用 users.user_id 字串）。帳密連線僅為 ChatGPT 啟用審核用途。Auth0 app_metadata 須有 `apw_role=chatgpt_reviewer` 和相符的 `apw_user_id`，此 ID 要在受邀名單。Telegram ID 小於 2^52，審核帳號使用 2^52 至 2^53−1 的整數，禁止沿用真人帳號。撤銷時移除受邀 ID 並重新部署，再停用測試帳號。
+
 ## 驗收
 
 ```sh
