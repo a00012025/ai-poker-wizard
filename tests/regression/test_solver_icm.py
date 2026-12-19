@@ -23,6 +23,7 @@ def _fake_icm_mode(name, players=8, remaining=250, total=1000, phase="PCT25", hi
 
 
 @pytest.mark.parametrize("phase,percent,expected", [
+    ("14.9%", None, "PCT10"), (None, 6, "PCT5"),
     (None, 15, "BUBBLE152PT"), (None, 16, "BUBBLE160PT"),
     (None, 18, "BUBBLE180PT"), (None, 30, "PCT25"),
     ("15%", None, "BUBBLE152PT"), ("16.1%", None, "BUBBLE160PT"),
@@ -32,12 +33,35 @@ def _fake_icm_mode(name, players=8, remaining=250, total=1000, phase="PCT25", hi
 ])
 def test_icm_selects_nearest_visible_phase(monkeypatch, phase, percent, expected):
     prefix = "MTTGeneral_ICM8m1000PT"
-    phases = {"PCT10": 100, "BUBBLE152PT": 152, "BUBBLE160PT": 160,
+    phases = {"PCT5": 50, "PCT10": 100, "BUBBLE152PT": 152, "BUBBLE160PT": 160,
               "BUBBLE180PT": 180, "PCT25": 250, "START": 1000}
     monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
         _fake_icm_mode(prefix + key, remaining=n, phase=key) for key, n in phases.items()
     ])
     assert icm_modes.find_gametype(phase=phase, players_remaining_percent=percent) == prefix + expected
+
+
+@pytest.mark.integration
+def test_itm_bb_call_uses_ten_percent_instead_of_closer_bubble(monkeypatch):
+    from src.live.grading import _resolve_live_icm_params
+    from src.live.parser import parse_block
+
+    prefix = "MTTGeneral_ICM8m1000PT"
+    monkeypatch.setattr(icm_modes, "_load_game_modes", lambda: [
+        _fake_icm_mode(prefix + "BUBBLE152PT", remaining=152, phase="BUBBLELATE"),
+        _fake_icm_mode(prefix + "PCT10", remaining=100, phase="PCT10"),
+    ])
+    parsed = parse_block(
+        "Icm 14% avg 34bb hero bb has 15bb co has 60bb btn has 40bb "
+        "Co r2 btn call hero bb call 53s"
+    )
+    assert parsed["players_remaining_percent"] == 14 and parsed["average_stack_bb"] == 34
+    assert parsed["hero_position"] == "BB" and parsed["hero_hand"] == "53s"
+    assert parsed["players_at_table"] == 8 and parsed["effective_bb"] == 15
+    assert parsed["player_stacks"] == [None, None, None, None, 60, 40, None, 15]
+    assert parsed["preflop_actions"] == "F-F-F-F-R2-C-F-C"
+    result = _resolve_live_icm_params(parsed)
+    assert result["gametype"] == prefix + "PCT10"
 
 
 def test_icm_near_bubble_alias_selects_phase_before_stack_distribution(monkeypatch):

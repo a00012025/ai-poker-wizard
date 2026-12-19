@@ -12,6 +12,9 @@ from pathlib import Path
 from src.gtow.api import _get_with_retry, API_BASE, has_scoped_transport
 from src.solver import mode_catalog
 
+# Standard MTT approximation when the payout structure is unknown.
+_ITM_CUTOFF_PERCENT = 15
+
 # Cache game modes in memory
 _game_modes_cache: list[dict] | None = None
 
@@ -123,10 +126,15 @@ def find_gametype(
         ]
         if not matches:
             return fallback
-        return min(
-            same_size(matches) or matches,
-            key=lambda m: abs(m["players_remaining"] / m["tournament_players"] * 100 - percent),
-        )["name"]
+        pool = same_size(matches) or matches
+
+        def remaining_pct(mode):
+            return mode["players_remaining"] / mode["tournament_players"] * 100
+
+        if percent < _ITM_CUTOFF_PERCENT:
+            itm = [m for m in pool if remaining_pct(m) < _ITM_CUTOFF_PERCENT]
+            pool = itm or pool
+        return min(pool, key=lambda m: abs(remaining_pct(m) - percent))["name"]
 
     matches = same_size(candidates)
     if key:
