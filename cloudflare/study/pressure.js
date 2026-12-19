@@ -77,11 +77,11 @@ function spotlight(t,h){
   if(sorted.length<2)return '';
   const strongest=sorted[0],weakest=sorted.at(-1);
   const gap=pair(t,h,strongest).rp-pair(t,h,weakest).rp;
-  if(gap<.001)return '<p>有數值的對手之間，RP 最大差距不到 0.1 個百分點。這時面對不同位置的開池，我還得回去看他是用哪些牌開的。</p>';
+  if(gap<.001)return '<p>不同對手帶來的 RP 差距不到 0.1 個百分點。若防守策略差很多，先比較各位置的開池範圍和尺寸。</p>';
   const jump=j=>`<button class="secondary" data-vs="${h}-${j}">${seats[j]} · ${t.stacks[j]}bb</button>`;
   const deepest=Math.max(...sorted.map(j=>t.stacks[j]));
   const counter=sorted.filter(j=>t.stacks[j]===deepest).every(j=>pair(t,h,strongest).rp-pair(t,h,j).rp>=.001);
-  return `<p>我在 ${seats[h]}，換個對手，RP 最多差 ${fmt(gap,'rp')} 個百分點（n = ${sorted.length} 家）。${counter?'有趣的是，讓我最有壓力的對手籌碼還比最大碼少。我會再看兩家各自輸了會剩多少，以及我贏到的籌碼到底值多少獎金。':''}</p>
+  return `<p>固定 ${seats[h]} 的位置，逐一比較其餘 ${sorted.length} 家，最高和最低的 RP 相差 ${fmt(gap,'rp')} 個百分點。${counter?'這桌造成最高風險溢價的對手，籌碼比最大碼少。比較兩組對位，看看輸掉底池各剩多少籌碼，贏下底池又能增加多少獎金期望。':''}</p>
     最高 ${jump(strongest)}　最低 ${jump(weakest)}`;
 }
 
@@ -90,13 +90,13 @@ function duel(t,h,v){
   const a=t.stacks[h],b=t.stacks[v];
   const short=Math.min(...t.stacks.filter((_,i)=>i!==h&&i!==v));
   const risk=a===b?'兩家等碼，輸的人出局。':a>b?
-    `我蓋住對方。這手只跟他打光，輸了約剩 ${+(a-b).toFixed(2)}bb。`:
-    `他蓋住我。我輸了就出局，他輸了約剩 ${+(b-a).toFixed(2)}bb。`;
+    `${seats[h]} 可以淘汰 ${seats[v]}，輸了仍剩約 ${+(a-b).toFixed(2)}bb。`:
+    `${seats[h]} 輸了就出局，${seats[v]} 輸了仍剩約 ${+(b-a).toFixed(2)}bb。`;
   const sides=[forward,back].map((p,i)=>`<div><b>${seats[i?v:h]} → ${seats[i?h:v]}</b>
     <strong>${fmt(p.rp,'rp')}</strong><small>RP 百分點</small><span>BF ${fmt(p.bf,'bf')}</span></div>`);
   return `<aside class="risk-card"><div class="eyebrow">${seats[h]} ${a}bb　×　${seats[v]} ${b}bb</div>
     <div class="risk-both">${sides.join('')}</div>
-    <p>我在 ${seats[h]}。${risk}先不計盲注和死錢，另外六家最短還有 ${short}bb。${short<Math.min(a,b)?'假如這家先出局，我不用贏下這個池也可能跳一階。':'再把最短碼移到別的位置，誰的出局風險改變了？'}</p>
+    <p>先不計盲注和死錢。${risk}另外六家最短還有 ${short}bb。${short<Math.min(a,b)?'若短碼先出局，其他人即使沒有參與這手牌，也可能因此多拿一階獎金。':'再把最短碼移到別的位置，誰的出局風險改變了？'}</p>
     <button class="secondary" data-reverse>交換視角 ⇄</button> <a href="#icm-price">看三人算例 →</a></aside>`;
 }
 
@@ -113,8 +113,8 @@ function selector(t,state,final){
 
 function lesson(final){
   return `<div class="eyebrow">${final?'FINAL TABLE':'ROAD TO THE BUBBLE'}　/　8 MAX　·　ICM</div>
-    <h1>${final?'同樣剩 20bb，誰推過來我最不想接？':'越靠近泡沫，誰還有本錢跟？'}</h1>
-    <p>${final?'如果桌上有一家只剩 10bb，我跟大碼打光，輸了很可能比那家更早出局。換成短碼推我呢？先點兩個位置，把兩個方向的風險放在一起。':'假設八個位置的籌碼都不動，千人賽從剩 750 人一路走到最後一桌。我會先看 180、160、152 人這三格，再回頭對照開池和防守怎麼變。'}</p>
+    <h1>${final?'同樣剩 20bb，面對誰的全下需要更高勝率？':'越接近泡沫，哪些位置需要收緊跟注範圍？'}</h1>
+    <p>${final?'桌上還有人只剩 10bb。拿 20bb 跟大碼打光，輸了就比短碼更早出局。改成跟這家 10bb 打光，輸了還有一半籌碼。點選兩個位置，對照雙方各自承擔的風險。':'固定八個位置的籌碼，從千人賽剩 750 人一路比較到決賽桌。先選 180、160、152 人這三個階段，觀察誰的風險溢價變化最大，再對照下方的開池和防守範圍。'}</p>
     <details open><summary>先看懂這兩個數字</summary>
       <p>ICM 用各家籌碼估算獎金期望。Bubble factor（BF）衡量兩家打光時，輸掉的獎金期望相對贏到的有幾倍。Risk premium（RP）表示與 ChipEV 相比，打光所需勝率多了幾個百分點。</p>
       <p>假設等額對賭、沒有死錢，輸了損失 2，贏了只多 1，BF 就是 2。打平要贏 2 ÷ 3，約 66.7%，比 50% 多 16.7 個百分點。實際底池有盲注，還可能有人沒說話。下圖是 Wizard 對整桌配置給的參考值，不能直接加在每個跟注的底池賠率上。</p>
@@ -154,14 +154,14 @@ export function explore(el,final,preset){
       ${lesson(final)}
       <div class="filters controls">
         ${selector(t,state,final)}
-        ${selectControl(state,'hero','我',seatOptions)}
+        ${selectControl(state,'hero','觀察位置',seatOptions)}
         ${selectControl(state,'villain','對手',seatOptions)}
         ${selectControl(state,'metric','顯示',labels)}
       </div>
       <div class="eyebrow">${shapes[t.shape]}　/　均 ${mean(t)}bb　/　${stage(t)}　·　剩 ${t.remaining} 人</div>
       ${share(pressurePath(t,h,v,metric,final))}
       <div class="chip-sky">${heights.join('')}</div>
-      <small>點籌碼換自己的位置。薄荷色是我，橘色是對手。單位 bb，已扣 ante。</small>
+      <small>點籌碼切換觀察位置。薄荷色代表選定的位置，橘色代表對手。單位為 bb，已扣 ante。</small>
       ${final?'':timeline(t,h,v,metric)}
       <div class="risk-pair">${matrix(t,h,v,metric)}${duel(t,h,v)}</div>
       <a class="secondary" href="${final?'#icm':'#final'}">${final?'固定碼量，看進錢圈前後':'換決賽桌的籌碼分布'} →</a></section>
@@ -214,10 +214,10 @@ export function explore(el,final,preset){
 
 export function pressure(el,final){
   el.innerHTML=`<section class="atlas narrow">${lesson(final)}
-    <div class="challenge"><h2>我有 20bb，左邊一家 10bb，右邊一家 40bb。只看兩家打光，誰能讓我出局？</h2>
+    <div class="challenge"><h2>你有 20bb，左邊玩家有 10bb，右邊玩家有 40bb。分別和他們單挑全下，誰能淘汰你？</h2>
     <div class="choices"><button>10bb</button><button>40bb</button></div></div></section>`;
   el.querySelectorAll('.choices button').forEach((b,i)=>b.onclick=()=>{
     explore(el,final);
-    el.querySelector('.pressure')?.insertAdjacentHTML('afterbegin',`<p>${i?'沒錯。':'再算一次。'}40bb 能拿走我的 20bb，10bb 打贏我只能拿走 10bb。這只說明誰能淘汰誰，還沒告訴我這手能不能接。</p>`);
+    el.querySelector('.pressure')?.insertAdjacentHTML('afterbegin',`<p>${i?'沒錯。':'再算一次。'}輸給 40bb 的對手就會出局，輸給 10bb 的對手還剩 10bb。要決定能不能接推，接著要比較獎金風險、底池賠率和對手的推牌範圍。</p>`);
   });
 }

@@ -146,7 +146,7 @@ export function extra(view,kind,state={}){
       selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,x]))));
     const branch=k=>all.find(x=>x.id===k).label.split(' → ').slice(-2).join(' → ');
     view.innerHTML=`<h2>${squeeze?'有人 flat 了，這時候再加注有什麼差？':'小盲先補半個，想把哪些牌留給對方加注？'}</h2>
-      <p>${squeeze?'固定開池跟平跟的位置，換第三家。假如在 BB 可以跟，但在 SB 卻想推，我會先想 SB 後面還有誰能再加注。':'SB 補盲後面對加注再推是 limp jam。先加注再跟對方的回加是 raise call。兩條線都可能打光，走到最後的範圍卻不同。'}</p>
+      <p>${squeeze?'固定開池跟平跟的位置，換第三家。假如在 BB 可以跟，但在 SB 卻想推，先看 SB 身後的 BB 有多少牌能再加注。':'SB 補盲後面對加注再推是 limp jam。先加注再跟對方的回加是 raise call。兩條線都可能打光，走到最後的範圍卻不同。'}</p>
       <div class="filters controls">${controls.join('')}</div>
       <div class="choose">${lines.map(x=>`<button data-id="${x.id}" aria-pressed="${id===x.id}">${x.label}</button>`).join('')}</div>
       <small>非等碼按 UTG 到 BB 依序列出各家 bb。R 代表加到幾個 bb。略去中間蓋牌的位置，只列有取樣的分支。</small>
@@ -156,12 +156,12 @@ export function extra(view,kind,state={}){
         ${next.length?'':'<small>這條教學線到這裡。</small>'}</div>
       <div class="extra-share"></div><div class="node-data"></div>`;
     if(kind==='cold'){
-      view.querySelector('h2').textContent='還沒入池就遇到 3bet，我要過幾關？';
+      view.querySelector('h2').textContent='還沒入池就遇到 3bet，跟注後誰還能再加？';
       view.querySelector('p').textContent='開池的人還在後面。現在跟，他有機會再推。直接冷 4bet，則要考慮兩家各有多少牌願意打光。先選兩個加注位置，再比較第三家面對小尺寸與全下的決策。';
       view.querySelector('.branches').insertAdjacentHTML('afterbegin',`<a href="#line/${nodes[id].parent}">← 回到 ${row.aggressor} 的 3bet 決策</a>`);
     }
     if(squeeze&&nodes[id].line[0].includes('RAI-C')){
-      view.querySelector('h2').textContent='前面推了，有人接。我也能跟嗎？';
+      view.querySelector('h2').textContent='前面有人全下又有人接，第三家需要多少勝率？';
       view.querySelector('p').textContent='兩家都已經打光，這手沒有加注空間。先算三人分池的打平門檻，再回去看前面各自用什麼牌進來。';
     }
     view.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>draw(change(s.dataset.filter,s.value)));

@@ -1,8 +1,8 @@
 const issues = [
   ['two-pair','A♦ 6♠ 2♥','BB vs LJ   /   30bb','同樣是兩對，','哪手最想加注？','A6、A2、62s 都中了兩對。面對 LJ 打三分之一池，如果只能選一手 check raise，你會選哪手？'],
-  ['back-jam','6· 6·','BTN vs BB   /   25bb','拿 66 推回去，','他得蓋掉多少牌？','我看過他拿 ATo squeeze。如果這個 read 是對的，還需要他有多少組 raise fold，我才推得動？'],
+  ['back-jam','6· 6·','BTN vs BB   /   25bb','拿 66 推回去，','他得蓋掉多少牌？','曾經看過對手拿 ATo squeeze。這次他在大盲加到 8bb，至少要有幾組牌會加注再蓋，66 推回去才划算？'],
   ['squeeze','5♠ 8♣ 2♣','BB vs SB   /   45bb','K8o 中了頂對，','翻前就打錯了嗎？','原本想研究 Turn 要不要打光，回頭看翻前，卻先碰到一個問題。K5o 換成 K8o，哪個行動賺得更多？'],
-  ['short-ace','A· 6·','BTN vs UTG   /   9bb','只剩 9bb，','A6s 就能推了嗎？','我記得這個深度很多 A 小同花都能推。把 open 的人從 UTG 換成 HJ，會差多少？']
+  ['short-ace','A· 6·','BTN vs UTG   /   9bb','只剩 9bb，','A6s 就能推了嗎？','同樣剩 9bb，開池的人從 UTG 換成 HJ，A6s 被跟注時會遇到哪些不同的牌？']
 ];
 
 export function cards(board) {

@@ -70,9 +70,9 @@ export function ladder(el,path){
     const playable=depths.filter(d=>nodes[key(d,seat)]);
     el.innerHTML=`<section class="atlas">
       <div class="eyebrow">STACK DEPTH　/　${playable.length} 組等碼 · ChipEV</div>
-      <h1>剩幾個 bb，我才想推？</h1>
+      <h1>哪個碼量開始適合直接推？</h1>
       ${share(['ladder',seat,depth,hand||'all'].join('/'))}
-      <p>${verdict}　我想把有在玩的牌拆成小開跟直接推，看看哪些牌提早改走另一條線。</p>
+      <p>${verdict}　選定一手牌，沿著碼量比較小開、直接推和棄牌的比例。固定碼量後，再看換個位置會有什麼不同。</p>
       <div class="filters controls">${selectControl(state,'seat','位置',names(seatList))}
         ${selectControl(state,'hand','觀察對象',{'':'整個範圍',...names(samples)})}</div>
       ${hand&&!n?.hands[hand]?'<p>這手牌使用每格 5 個百分點的近似分配。顯示 0% 或 100% 仍可能混合其他打法。</p>':''}
@@ -107,7 +107,7 @@ export function ladder(el,path){
     });
   }
   if(preset)return draw();
-  prompt(el,'剩 10bb 跟 30bb，我的開池差在哪？','八人桌前面蓋到 BTN。只看 BTN 整體範圍，哪個深度會更常直接推？',['10bb','30bb'],i=>{
+  prompt(el,'BTN 剩 10bb 跟 30bb，開池策略差在哪？','八人桌前面蓋到 BTN。只看 BTN 整體範圍，哪個深度會更常直接推？',['10bb','30bb'],i=>{
     const [short,deep]=[10,30].map(d=>parts(nodes[key(d,'BTN')]).jam);
     verdict=(i===+(deep>short)?'猜對了。':'先看兩個比例。')+`10bb 直接推 ${display(short)}，30bb 推 ${display(deep)}。`;
     draw();

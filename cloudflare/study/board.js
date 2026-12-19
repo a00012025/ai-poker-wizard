@@ -25,13 +25,13 @@ function rationale(cards,family){
   const pair=points.find((r,i)=>points.indexOf(r)!==i);
   const colors=new Set(cards.map(c=>c[1])).size;
   const texture=['','三同花','兩同花','彩虹'][colors];
-  if(family==='trips')return '三張都是 '+pair+'，只剩最後一張 '+pair+' 在外面。';
-  if(pair)return '先看成對的 '+pair+'，'+(family==='pairHigh'?'T 以上':'9 以下')+'歸到'+families[family]+'。旁邊是 '+points.find(r=>r!==pair)+'，花色是'+texture+'。';
-  if(family==='mono')return '三張都是 '+suits[cards[0][1]]+'，分類時先看三同花，再考慮能不能成順。';
+  if(family==='trips')return '三張都是 '+pair+'，牌堆裡只剩一張 '+pair+' 能組成四條。';
+  if(pair)return '疊到的是 '+pair+'，按點數歸為'+families[family]+'（'+(family==='pairHigh'?'T 以上':'9 以下')+'）。另外一張是 '+points.find(r=>r!==pair)+'，三張牌是'+texture+'面。';
+  if(family==='mono')return '三張都是 '+suits[cards[0][1]]+'，優先歸為三同花。即使兩張底牌能補成順子，也只計入這一組。';
   const sequence=['run','gap1','gap2'].indexOf(family);
-  if(sequence!==-1)return texture+'面。A 可以當 1 或 14，三個點數最短排在連續 '+(3+sequence)+' 格裡。拿兩張底牌就可能已經成順。';
+  if(sequence!==-1)return texture+'面。A 可以當 1 或 14，把這三張牌排進順子，從最小到最大至少跨 '+(3+sequence)+' 個點數（含頭尾）。有些底牌在翻牌就能成順。';
   const high=points.filter(r=>'AKQJT'.includes(r));
-  return texture+'面，沒有疊對，兩張底牌還無法組成順子。'+(high.length?'T 以上的牌有 '+high.join('、')+'。':'三張都小於 T。');
+  return texture+'面，三張牌的點數都不同，沒有任何兩張底牌能直接補成順子。'+(high.length?'T 以上的牌有 '+high.join('、')+'。':'三張都小於 T。');
 }
 
 export function boardText(parts){
@@ -44,8 +44,8 @@ export function boardText(parts){
   return [
     '# 翻牌分類 · '+cards.map(([r,s])=>r+suits[s]).join(' ')+' · '+families[family],
     rationale(cards,family),
-    '選定的三張牌只用來辨認翻牌家族。下表列的是整組加權結果與組內例子，不能當成這三張牌的個別策略。',
-    '[重開選定翻牌]('+base+parts.join('/')+') · [家族推導]('+base+'lesson/family-'+family+'.md) · [加權報表]('+base+path.join('/')+'.md)',
+    '這三張牌用來判斷翻牌類型。下表列出整組的加權平均與代表牌面，不能把平均值直接套用到選定的翻牌。',
+    '[重開選定翻牌]('+base+parts.join('/')+') · [這組牌面怎麼打]('+base+'lesson/family-'+family+'.md) · [加權報表]('+base+path.join('/')+'.md)',
     flopText(path)
   ].join('\n\n');
 }
@@ -65,8 +65,8 @@ export function boardPicker(el,families,groups,initialBoard){
       </div>
       <div aria-live="polite"><h2>${families[family]}</h2>
         <p>${rationale(board,family)}</p>
-        <p>這組共有 ${group.n} 類、${group.count.toLocaleString()} 種翻牌。30bb BB 過牌後，BTN 在整組平均下注 <b>${group.bet}%</b>，組內最低 ${group.min.bet}%，最高 ${group.max.bet}%。</p>
-        <small>數字描述整組，不能直接套用到選的這一張面。</small>
+        <p>這組共有 ${group.n} 類、${group.count.toLocaleString()} 種翻牌。30bb，BTN 開到 2.1bb，只有 BB 跟。翻牌 BB 過牌後，BTN 在這組平均下注 <b>${group.bet}%</b>，組內最低 ${group.min.bet}%，最高 ${group.max.bet}%。</p>
+        <small>這是整組的統計。換一張牌但仍屬於同一組時，數字會維持不變。</small>
         <p><a class="secondary" href="#family-${family}">拆解這一組 →</a></p>
         ${share('board/'+board.join(''))}
       </div>

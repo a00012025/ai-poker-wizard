@@ -84,14 +84,14 @@ export function breakdown(node,key){
 
 function texture(node,key,d){
   const {kind,combos}=d;
-  const direct=kind.next.length?'下一張來 '+kind.next.join(' 或 ')+' 可以湊到順子。還要看對方會不會有更大的順或花。':'';
-  const title='只看點數，'+key+' 有'+kind.made+'。'+direct;
+  const direct=kind.next.length?'下一張發出 '+kind.next.join(' 或 ')+' 就能成順。算勝張時，別漏掉對手能做出更大順子或同花的情況。':'';
+  const title='只看點數，'+key+' 是'+kind.made+'。'+direct;
   const exact=combos.some(c=>c.equity!=null);
   const desc=c=>c.sf?'同花順':c.flush?'同花':c.draw?'聽花':c.back?'後門花':'';
   const variants=combos.map(c=>`<span>${display(c.combo)} ${desc(c)} ${exact?c.equity+'%':''}</span>`).join('');
   return `<p>${title}</p><div class="variants">${variants}</div><small>${exact?
-    '列出到達權重至少 0.5% 的花色。數字是對當下對手範圍的 equity，取整至 1%，不能當作被跟後的勝率。':
-    '只排除公牌衝突，列出物理上可能的花色。前一街可能已經篩掉一部分。'}行動 EV 依實際到達權重合併花色。</small>`;
+    '只列出到達權重至少 0.5% 的花色組合。勝率是對上對手目前的範圍計算，四捨五入到 1%。若下注被跟，還得改用跟注範圍重算。':
+    '這裡只排除與公牌衝突的組合。列出的花色，有些可能在先前的行動中就已經被篩掉。'}各動作的 EV 按每種花色實際走到這一步的權重平均。</small>`;
 }
 
 export function interaction(board,combo){
@@ -113,29 +113,29 @@ function boardEffect(node,d){
   const first=groups[0];
   const last=groups.find(g=>g.remaining!==first.remaining);
   const text=board==='Ks7s2s'?
-    '一張黑桃能少掉一些對手成花。換成兩張黑桃，我自己也成花了，這時要找的是有幾手小花或一張大黑桃願意付錢。':
+    '手裡一張黑桃，對手能做成同花的組合就會減少。若手裡兩張都是黑桃，自己也已經成花。這時要找的是哪些小花或帶一張大黑桃的牌願意付錢。':
     board==='Ks7d2h'?
-      'AK 是頂對頂踢腳。擋住 AK 可能少碰到強跟注，但如果對方翻前已經把 AK 全拿去加注，這個理由就不能用。':
+      'AK 是頂對頂踢腳。擋住 AK，可能少遇到一些強牌跟注。先確認對手翻前有沒有把 AK 全拿去加注。若這條線根本沒有 AK，就不會有這個效果。':
     board==='Ad6s2h6c'?
-      '6 配對後，A6 已經是葫蘆，原先的 A2 兩對在這裡只打 A 跟 6，原本被它壓制的 AK 現在反而靠踢腳領先。':
+      '轉牌再出一張 6，A6 成了葫蘆。A2 原本的兩對則被公牌取代，現在和 AK 同樣拿 A 和 6 兩對，踢腳輸給 K。':
     board.startsWith('Ad6s2h')?
-      'A6 有兩對。拿走一張 A 也會減少更差 Ax，所以少碰到兩對和少被頂對付錢得分開算。':
+      'A6 有兩對。手上有 A 會同時擋住 A6 和其他 Ax。少撞上兩對是好事，但若想向較弱的頂對收錢，願意付錢的組合也變少了。':
     board==='7d6c5c9c'?
       '一張 8 就有順，T8 卻能湊到 T 高順。公牌已有三張梅花，單擋住 T8 無法排除對方拿兩張梅花成花。':
     board==='7d6c5cKd'?
-      'K 讓 KQ 從兩張高牌變頂對，原來的 98 還是順子。若要打第二槍，我會把新中頂對和原先的順子分開數。':
-    '98 已經有 9 高順，拿 8 還會擋住一部分 8x 順聽牌。我拿超對想收聽牌的錢時，這兩個效果方向可能相反。';
-  return `<p>再看 ${first.target}。扣公牌有 ${first.initial} 組，我拿 ${display(first.combo)} 還剩 ${first.remaining} 組${last?'，換成 '+display(last.combo)+' 剩 '+last.remaining+' 組':''}。這是物理組合數，還沒乘上到達權重。${text}</p>`;
+      'K 讓 KQ 從兩張高牌變成頂對，98 仍是順子。準備打第二槍時，把新中頂對的組合和翻牌已經成順的組合分開數。':
+    '98 已經做成 9 高順。拿著 8，除了減少對手的 98，也會擋掉部分帶 8 的順子聽牌。對超對來說，少碰到順子有利，少一些願意付錢的聽牌卻可能降低下注收益。';
+  return `<p>對手的 ${first.target} 扣掉公牌後最多有 ${first.initial} 組。手上拿 ${display(first.combo)}，就剩 ${first.remaining} 組${last?'，換成 '+display(last.combo)+' 剩 '+last.remaining+' 組':''}。這裡只扣掉已知的牌，還沒乘上各組走到這一步的頻率。${text}</p>`;
 }
 
 function blocker(node,d){
-  const reason=d.combos.every(c=>c.flush)?"我已經成花，該問自己拿走了哪些對手原本可以跟的單張大花。對手會用更小的花跟到多大？":d.kind.straight?'我已經有順，還要找哪些較差的牌願意付錢。若我擋了這些牌，下注能拿的價值就會變少。':
+  const reason=d.combos.every(c=>c.flush)?"這些組合都已成花。對手若拿較小的花，願意跟到多大？手上的兩張牌又擋掉哪些原本會跟的同花聽牌？":d.kind.straight?'順子要向哪些更差的牌收錢？如果手上的牌正好擋住對方的跟注組合，下注能拿到的價值就會變少。':
     ['兩對','三條','暗三條','葫蘆','四條','超對','頂對'].includes(d.kind.made)?
-      '我要找更差又願意跟的牌。如果我正好擋住一批跟注，慢打留下詐唬的價值就值得比較。':
-    d.kind.next.length?'我想把一部分現在贏我的牌打蓋，被跟還有機會改善。可是被加注後若得放棄，過牌後仍有機會看到下一張的價值也要算進成本。':
+      '先找出哪些更差的牌願意跟注。若手上兩張牌剛好擋住一批跟注，就要比較慢打能不能留下更多詐唬。':
+    d.kind.next.length?'拿聽牌下注，有機會逼走目前領先的牌，被跟還能靠下一張反超。但若被加注就得棄牌，原本過牌可能看到下一張的機會也要算進成本。':
       '如果少掉的是對手本來要蓋的牌，詐唬反而吃虧。少掉原本會繼續的牌，其他條件不變時才更容易直接收池。';
   const facing=node.actions.some(a=>a.code==='F');
-  const check=facing?'面對下注，我會先算跟注能留下對方哪些詐唬，再問加注能讓哪些更好的牌放棄。':reason;
+  const check=facing?'面對下注，跟注能留下哪些詐唬？改成加注，哪些更差的牌會跟，又有哪些更好的牌會蓋？':reason;
   return boardEffect(node,d)+`<p>${check}</p>`;
 }
 
@@ -145,10 +145,10 @@ function reaction(node,key){
     const name=actionName(action);
     const response=child.actions.map(a=>actionName(a)+' '+pct(a.freq)).join('、');
     const freq=node.hands[key].freq[node.actions.indexOf(action)];
-    return `<p>${key} 走 ${name} 佔 ${pct(freq)}。<a href="#line/${id}">換到 ${child.actor} 看 →</a><br>${response}</p>`;
+    return `<p>${key} 選擇「${name}」的頻率是 ${pct(freq)}。<a href="#line/${id}">換到 ${child.actor} 看 →</a><br>${response}</p>`;
   });
   if(!rows.length)return '';
-  return `<details><summary>同一街還看得到哪些回應？</summary>${rows.join('')}<small>對手面對的是我整條線的範圍。這些比例沒有另外條件化到我拿 ${key}，也沒有代入我這手牌造成的移除效應。</small></details>`;
+  return `<details><summary>同一街對手怎麼回應？</summary>${rows.join('')}<small>這些比例反映對手面對整個範圍的回應，尚未依照手上的 ${key} 扣掉對手不可能持有的組合。</small></details>`;
 }
 
 function contrast(node,key,d){
@@ -157,7 +157,7 @@ function contrast(node,key,d){
   const value=x=>Math.abs(x)<.000005?'幾乎相同':(x>0?'多 ':'少 ')+Math.abs(x).toFixed(5)+' '+node.unit;
   return `<p>${key} 最常選 ${action}（${pct(h.freq[d.i])}），平均 EV 和 ${alternative} 比，${value(d.gap)}。${d.gap<0?'最常用的打法，合併花色後未必有最高的平均 EV。':''}</p>
     ${p?`<button type="button" data-compare="${d.peer}">換成 ${d.peer} · ${action} ${pct(p.freq[d.i])} →</button>
-    <p>${d.peer} 約 ${+p.reach.toFixed(2)} 組，${action} 比 ${alternative} ${value(p.ev[d.i]-p.ev[d.other])}。我會先比較能打掉誰、還能被誰跟，再決定要不要把這兩手歸在一起記。</p>`:''}`;
+    <p>${d.peer} 約 ${+p.reach.toFixed(2)} 組，${action} 比 ${alternative} ${value(p.ev[d.i]-p.ev[d.other])}。比較兩手牌各自能贏哪些牌、擋住哪些對手組合，再判斷能不能用同一個打法。</p>`:''}`;
 }
 
 export function renderPostcombo(el,node,key,onPick){

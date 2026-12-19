@@ -86,7 +86,7 @@ export function payoutLab(el,path){
       <div class="eyebrow">PAYOUT　/　8 MAX</div>
       <h1>加上賞金，這手要改走哪條線？</h1>
       ${share(['payout',spot,opener,hand||'all',metric,model].join('/'))}
-      <p>我先看 SB 的 A5s。兩桌都剩 25% 的人，SB 有 36bb、BB 有 34bb。原本接近四分之三會補盲，換成 PKO 幾乎都加到 3bb。把 A5s 換成整個範圍，這個變化還有那麼大嗎？</p>
+      <p>先選 SB 的 A5s。兩桌都剩 25% 的人，SB 有 36bb、BB 有 34bb。一般賽小盲拿 A5s，接近四分之三會補盲。換成 PKO，幾乎都加到 3bb。把觀察對象切到整個範圍，這個變化還有那麼大嗎？</p>
       <div class="filters controls">
         ${selectControl(state,'spot','決策點',{first:'前面都蓋',defend:'大盲面對開池',limp:'大盲面對補盲'})}
         ${limp?'':selectControl(state,'seat',first?'行動位置':'開池者',names(seats.slice(0,-1)))}
