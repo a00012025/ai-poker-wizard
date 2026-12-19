@@ -74,6 +74,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
         "/client/v4/zones/zone/workers/routes":(200, {"success":True, "result":[]}),
         "/telegram":(403, {}),
         "/client/v4/accounts/account/queues":(200, {"success":True, "result":[{"queue_name":"apw-events", "queue_id":"q", "consumers":[]}]}),
+        "/botfake/getMyCommands": (200, {"ok":True,"result":[]}),
         "/botfake/setMyCommands": (200, {"ok":True,"result":True}),
         "/botfake/getMe": (200, {"ok":True,"result":{"username":"Wizard_Bot"}}),
         "/botfake/deleteMyCommands": (200, {"ok":True,"result":True}),
@@ -197,9 +198,20 @@ def test_invalid_mcp_review_list_stops_preflight(rollout, tmp_path):
 
 def test_rollout_checks_discovery_and_device_authorization(rollout):
     calls, responses = rollout
-
+    responses["/botfake/getMyCommands"] = (200, {"ok": True, "result": [
+        {"command": "old", "description": "Legacy menu"},
+    ]})
     worker.main()
     assert responses.keys() <= set(calls)
+
+
+def test_unreadable_menu_does_not_trigger_blind_replacement(rollout):
+    calls, responses = rollout
+    responses["/botfake/getMyCommands"] = (200, {"ok": True})
+    with pytest.raises(RuntimeError, match="getMyCommands"):
+        worker.main()
+    assert "/botfake/setMyCommands" not in calls
+    assert "/botfake/deleteMyCommands" not in calls
 
 
 @pytest.mark.parametrize(("path", "payload"), [
@@ -226,6 +238,7 @@ def test_missing_consumer_and_webhook_are_connected_without_dropping_updates(rol
     assert "/client/v4/accounts/account/queues/q/consumers" in calls
     assert calls.index("/telegram") < calls.index("/botfake/setWebhook")
     assert calls.count("/botfake/setMyCommands") == 2
+    assert "/botfake/deleteMyCommands" not in calls
 
 
 def test_no_webhook_change_after_failed_origin_check(rollout):
