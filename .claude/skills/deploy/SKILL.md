@@ -46,8 +46,15 @@ For schema changes use `supabase migration new` and include required tables in
 
 Follow the [production runbook](../../../docs/handoffs/extension-3.md) for private
 configuration, routes and rollback. The deploy script reads secrets with python-dotenv.
+The rollout checks Hyperdrive before database changes. It reuses the uncached
+`apw-transactions` configuration, creating it only when absent. To run just this check
+after npm ci, use `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m scripts.deploy_worker --check-database`.
+The short-lived probe accepts an authenticated POST and runs only fixed advisory
+lock checks with synthetic IDs. It is removed after verification. Do not treat a
+successful check as proof of third-party account renewal.
+
 Use the existing Cloudflare token in `~/.config/ai-poker-wizard/deploy.env` with
-Workers and Queues edit access plus zone Workers Routes edit access. Only service-specific credentials
+Workers, Hyperdrive and Queues edit access plus zone Workers Routes edit access. Only service-specific credentials
 go to the Worker. Never upload deployment credentials or the full .env. For initial
 domain provisioning or coordinated rotation only, use `python -m dotenv run -- python -m scripts.deploy_worker --bootstrap` in the deployment environment.
 Check queue consumer, Cron readback, public API and [MCP](../../../docs/POST_SESSION_MCP.md#驗收).

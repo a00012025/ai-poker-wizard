@@ -6,11 +6,15 @@ const user={id:17,first_name:'user'};
 function message(fields={text:'AA BTN 30bb'}) {
   return {update_id:123,message:{message_id:90,date:12,chat:{id:17,type:'private'},from:user,...fields}};
 }
-function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,work}={}) {
+function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,snapshot='b2xk',work}={}) {
   const calls=[],hands=[];
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     const request=new Request(url,init);
     const target=new URL(request.url);
+    if (target.origin==="https://api.telegram.org") {
+      calls.push({name:"sendMessage",body:await request.json()});
+      return Response.json({ok:true});
+    }
     assert.equal(target.origin,'https://db.example.org');
     if (target.pathname.endsWith('/users')) {
       assert.equal(target.searchParams.get('user_id'),'eq.17');
@@ -19,7 +23,7 @@ function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,wor
     }
     const name=target.pathname.split('/').pop();
     calls.push({name,body:await request.json()});
-    if(name==='claim_telegram_chat') return Response.json({claimed,state:'b2xk'});
+    if(name==='claim_telegram_chat') return Response.json({claimed,state:snapshot});
     return Response.json(true);
   });
   const env={SUPABASE_URL:'https://db.example.org',SUPABASE_SECRET_KEY:'mock',
@@ -104,4 +108,44 @@ test('in-flight analysis renews lease and stops renewing after delivery',async t
   assert.equal(await running,true);
   t.mock.timers.tick(60000);
   assert.equal(calls.length,3);
+});
+
+const clear={text:'/clear',entities:[{type:'bot_command',offset:0,length:6}]};
+
+test('clear needs no linked solver and persists only the resulting snapshot',async t=>{
+  const {env,calls,hands}=setup(t,{linked:false,result:{state:null}});
+  env.OWNER_CHAT_ID='17';
+  assert.equal(await handleTelegram(message({...clear,text:'/clear extra'}),env),false);
+  assert.equal(await handleTelegram(message(clear),env),true);
+  assert.equal(hands.length,1);
+  assert.equal(hands[0].access,null);
+  assert.equal(hands[0].body.state,'b2xk');
+  assert.equal(calls[1].name,'finish_telegram_chat');
+  assert.equal(calls[1].body.p_state,null);
+  assert.equal(calls[1].body.p_lease,calls[0].body.p_lease);
+});
+
+test('failed clear reply releases lease without writing state',async t=>{
+  const {env,calls}=setup(t,{work:async()=>new Response(null,{status:503})});
+  await assert.rejects(handleTelegram(message(clear),env));
+  assert.equal(calls[1].name,'finish_telegram_command');
+  assert.equal(calls[1].body.p_sent,false);
+});
+
+test('an invalid snapshot cannot turn a live session into a blank one',async t=>{
+  const {env,calls,hands}=setup(t,{snapshot:'',result:{state:null}});
+  await assert.rejects(handleTelegram(message(clear),env));
+  assert.equal(hands.length,0);
+  assert.equal(calls[1].body.p_sent,false);
+});
+
+test('unlinked private user gets pairing instructions without running analysis or replacing state',async t=>{
+  const {env,calls,hands}=setup(t,{linked:false});
+  env.BOT_TOKEN='test';
+  assert.equal(await handleTelegram(message(),env),true);
+  assert.deepEqual(calls.map(c=>c.name),['claim_telegram_chat','sendMessage','finish_telegram_command']);
+  assert.equal(calls[1].body.chat_id,17);
+  assert.match(calls[1].body.text,/\/pair/);
+  assert.equal(calls[2].body.p_sent,true);
+  assert.equal(hands.length,0);
 });

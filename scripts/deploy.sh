@@ -33,6 +33,7 @@ source scripts/supabase_cli.sh
 configure_supabase_cli
 export APW_STATELESS=1
 PYTHONPATH=. python scripts/deploy_worker.py --preflight
+PYTHONPATH=. python scripts/deploy_worker.py --check-database
 if [[ "$APW_EDGE_ONLY" == 0 ]]; then docker compose config --quiet; fi
 
 # Run Supabase migrations (project already linked)

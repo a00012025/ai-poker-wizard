@@ -1,3 +1,5 @@
+import {deliverReply} from "./telegram_delivery.ts";
+import copy from "../src/telegram_bot/onboarding.json" with {type:"json"};
 import {createClient, type SupabaseClient} from '@supabase/supabase-js';
 import {syncService, type SyncEnv} from '../supabase/functions/gtow-sync/handler.ts';
 import {current,isLinked} from './gtow.ts';
@@ -56,24 +58,28 @@ async function analyze(db:SupabaseClient, lease:Lease, hands:NonNullable<ChatEnv
   }
 }
 
-export async function processChat(message:Message,id:number,user:NonNullable<Message['from']>,env:ChatEnv) {
+export async function processChat(message:Message,id:number,user:NonNullable<Message['from']>,env:ChatEnv,clear=false) {
   const uid=user.id;
-  if (!env.HANDS || !env.APW_HAND_KEY || !env.ADMIN_CHAT_ID || !env.APW_ALLOWED_TELEGRAM_ID ||
+  if (!env.HANDS || !env.APW_HAND_KEY) return false;
+  if (!clear && (!env.ADMIN_CHAT_ID || !env.APW_ALLOWED_TELEGRAM_ID ||
       [env.ADMIN_CHAT_ID,env.OWNER_CHAT_ID,env.APW_ALLOWED_TELEGRAM_ID].includes(String(uid)) ||
-      !ordinary(message)) return false;
+      !ordinary(message))) return false;
   const {db}=syncService(env,createClient);
-  if (!await isLinked(db,uid)) return false;
-  const access=await current(db,uid);
-  if (!access) return false;
+  const guide=!clear && !await isLinked(db,uid);
+  if (guide && !env.BOT_TOKEN) return false;
+  const access=clear || guide?null:await current(db,uid);
+  if (!clear && !guide && !access) return false;
   const lease={p_update:id,p_lease:crypto.randomUUID()};
   const {data,error}=await db.rpc('claim_telegram_chat',{
     ...lease,p_user:uid,p_username:user.username??null,p_name:user.first_name??null,
   });
   if (error || typeof data?.claimed!=='boolean') throw new Error('Chat claim failed');
   if (!data.claimed) return true;
+  if (guide) return deliverReply(db,lease,env.BOT_TOKEN,uid,{text:copy.guide});
   let completed=false;
   try {
-    if (access.expiry<=Date.now()) return false;
+    if (data.state!==null && (typeof data.state!=='string' || !data.state)) throw new Error('Missing snapshot');
+    if (access && access.expiry<=Date.now()) return false;
     const result=await analyze(db,lease,env.HANDS,env.APW_HAND_KEY,
       {uid,path:'telegram/chat',body:{message,state:data.state},access});
     if (result.fallback===true) return false;

@@ -8,9 +8,10 @@ Chrome 116 以上的安裝與操作見 [Extension README](../../chrome-extension
 |---|---|
 | `ai-poker-wizard.app` | `apw-site` 提供官網、隱私及支援頁 |
 | `api.ai-poker-wizard.app` | `apw-api` 直接用 supabase-js 處理裝置配對、同步、匯入入列、收藏與查詢票取件。舊版 Extension 的 `gtow-sync` 仍共用同步 handler |
-| `/telegram` | 驗證 Telegram secret 後交付 `apw-events`。基本私訊指令與授權有效的一般使用者文字、照片由 Worker 處理。手動設定憑證的訊息直接送受保護的來源站。每個 chat 互斥，依 update_id 去重 7 天，依 chat/user 還原 Supabase 對話 |
+| `/telegram` | 驗證 Telegram secret 後交付 `apw-events`。基本私訊指令（含 `/clear`）、未綁定帳號的一般私訊引導與授權有效的一般使用者文字、照片由 Worker 處理。手動設定憑證的訊息直接送受保護的來源站。每個 chat 互斥，依 update_id 去重 7 天，依 chat/user 還原 Supabase 對話 |
 | Extension 訓練與分析 | `apw-api` 直接讀取訓練進度，用 Supabase RPC 驗證裝置與任務配額。Queue 僅攜帶票號。有效 GTOW 授權下同步進度由 TypeScript 執行，開課、換題、練習及一般復盤使用私有 `apw-hands` |
 | `apw-hands` | 只接受經內部金鑰驗證的 service binding 請求。Python Worker 沿用手牌規則、教練和訓練模組，逐筆解壓需要的 ICM 目錄。使用者身分和暫存只對當次請求有效 |
+| `apw-transactions` | Hyperdrive 直連 Supabase PostgreSQL 5432，停用快取。部署用暫時 Worker 以隨機測試 ID 驗證交易互斥、不同 ID 並行及回滾釋放。正式 API 和 MCP 仍使用 Supabase HTTP，過期授權仍由原服務處理 |
 | `origin.ai-poker-wizard.app/v1/events` | 經 Tunnel `apw-production` 到 127.0.0.1:8079。負責過期授權、需 MCP 工具的 owner 復盤、多深度翻前 Drill、特殊訊息、回呼、匯入與週報 |
 | 排程、匯入 | Worker 用 `cloudflare/jobs.json` 的 UTC 時間觸發，Queue 消費者呼叫 `/v1/events`。每日匯入入列與訓練同步先由 Worker 處理，實際匯入與週報保留來源站。按任務和時段去重。Telegram 與 Extension 手動匯入也送出事件 |
 | `mcp.ai-poker-wizard.app/mcp` | 由 apw-mcp 驗證並處理探索、指南、手牌工具及支援的節點查詢，其餘經同一 Tunnel 到 127.0.0.1:8080。Auth0 Identifier 與 resource 相同，限 owner |

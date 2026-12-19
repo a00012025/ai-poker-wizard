@@ -262,3 +262,17 @@ def test_published_node_tools_are_discoverable():
     assert published["nodeTools"] == sorted(TOOLS)
     assert published["chipEvTrees"] == sorted(CHIPEV_TREES)
     assert set(TOOLS) <= {item["name"] for item in published["tools"]}
+
+
+def test_hyperdrive_check_runs_without_republishing_services(rollout, tmp_path, monkeypatch):
+    from scripts import hyperdrive
+    verified = []
+    monkeypatch.setattr(hyperdrive, "provision", lambda base, headers, dsn, ref: "db-binding")
+    monkeypatch.setattr(hyperdrive, "verify", lambda base, headers, binding, edge: verified.append(binding))
+    (tmp_path / "supabase/.temp").mkdir(parents=True)
+    (tmp_path / "supabase/.temp/project-ref").write_text("ivtfzwsytdkdqolzxhkh")
+    (tmp_path / ".env").write_text("SUPABASE_CONN=fixture")
+    sys.argv.append("--check-database")
+    worker.main()
+    assert verified == ["db-binding"]
+    assert not rollout[0]

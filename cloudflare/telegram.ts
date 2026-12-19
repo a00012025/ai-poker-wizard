@@ -1,3 +1,4 @@
+import {deliverReply} from "./telegram_delivery.ts";
 import {processChat, type ChatEnv} from './telegram_chat.ts';
 import {createClient} from '@supabase/supabase-js';
 import {hmacHex, syncService} from '../supabase/functions/gtow-sync/handler.ts';
@@ -63,6 +64,7 @@ export async function handleTelegram(update:Update, env:ChatEnv) {
   if (!msg.text) return false;
   const [command,...args]=msg.text.toLowerCase().split(/\s+/);
   if (entity.length!==command.length || (args.length && command!=='/revoke')) return false;
+  if (command==='/clear') return processChat(msg,update.update_id,user,env,true);
   const raw=args.join('');
   const prefix=command==='/revoke' && /^[a-f0-9]{8,32}$/.test(raw)?raw:null;
   if (!['/start','/help','/pair','/devices','/revoke'].includes(command)) return false;
@@ -76,18 +78,6 @@ export async function handleTelegram(update:Update, env:ChatEnv) {
   });
   if (error || typeof data?.claimed!=='boolean') throw new Error('Telegram claim failed');
   if (!data.claimed) return true;
-  let sent=false;
-  try {
-    const content=reply(command, String(user.id)===env.ADMIN_CHAT_ID,code,prefix,data);
-    const result=await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+'/sendMessage',{
-      method:'POST', redirect:'manual', signal:AbortSignal.timeout(15000),
-      headers:{'Content-Type':'application/json'}, body:JSON.stringify({chat_id:user.id,...content}),
-    });
-    sent=result.ok && (await result.json() as {ok:boolean}).ok===true;
-  } catch {
-    // URLs contain secrets. Surface only a generic failure after releasing the lease.
-  }
-  const done=await db.rpc('finish_telegram_command',{...claim,p_sent:sent});
-  if (done.error || done.data!==true || !sent) throw new Error('Telegram delivery failed');
-  return true;
+  const content=reply(command,String(user.id)===env.ADMIN_CHAT_ID,code,prefix,data);
+  return deliverReply(db,claim,env.BOT_TOKEN,user.id,content);
 }
