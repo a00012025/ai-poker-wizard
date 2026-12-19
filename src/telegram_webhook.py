@@ -113,6 +113,11 @@ async def dispatch_update(pool, application, wizard, update):
                    WHERE update_id=$1 AND lease=$2 RETURNING true""", number, lease)
             if not done:
                 raise WebhookBusy
+            if job := getattr(wizard, "live_job", None):
+                import json
+                await conn.execute(
+                    "UPDATE telegram_updates SET live_job=$3 WHERE update_id=$1 AND chat_id=$2",
+                    number, chat, json.dumps(job, ensure_ascii=False))
             if result is None:
                 await conn.execute(
                     "DELETE FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)

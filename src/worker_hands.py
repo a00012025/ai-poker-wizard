@@ -28,7 +28,7 @@ async def dispatch(event, fetch, env):
 
     try:
         async with asyncio.timeout(240):
-            if path in ("jobs/ingest","jobs/weekly","telegram/update"):
+            if path in ("jobs/ingest","jobs/weekly","jobs/live","telegram/update"):
                 from src.worker_events import run
                 return await run(event,env,services,provider)
             if path.startswith("mcp/") and path[4:] not in ("validate_hand","evaluate_hand","resolve_icm_spot"):

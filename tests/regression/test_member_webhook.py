@@ -276,3 +276,67 @@ def test_expired_telegram_turn_continues_with_the_same_identity(fresh_postgres):
         assert not has_scoped_transport()
 
     fresh_postgres(scenario)
+
+
+@pytest.mark.integration
+def test_live_redelivery_resumes_13_hands_and_edits_one_message(fresh_postgres, monkeypatch):
+    import time
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from src.gtow.worker import Provider
+    from src.live import flow
+    from src.worker_events import run as deliver
+    from tests.regression.live.examples import _LIVE_HAND1
+
+    grade = Mock(return_value=({}, {}))
+    monkeypatch.setattr(flow, "parse_block", lambda *_a, **_kw: dict(_LIVE_HAND1))
+    monkeypatch.setattr(flow, "grade_hand_with_escalation", grade)
+
+    class Telegram(Service):
+        fail_report = True
+
+        async def tg(self, method, body):
+            if body.get("reply_markup") and self.fail_report:
+                self.fail_report = False
+                raise RuntimeError("Telegram offline")
+            return await super().tg(method, body)
+
+    async def scenario(conn):
+        await migrate(conn)
+        await conn.execute("INSERT INTO users(user_id) VALUES(7),(42)")
+        settings = SimpleNamespace(**vars(env), SQL=SQL(conn), APW_DB_KEY="fixture")
+        service = Telegram()
+        access = {"token": "fixture", "expiry": (time.time() + 900) * 1000}
+        update = event("/live " + "Eff 50bb hero bb Qd7d call\n" * 13, 7, 9)
+        wake = {"kind": "live", "update_id": 9}
+
+        async def post(path="jobs/live", uid=7):
+            body = update if path == "telegram/update" else {"update_id": 9}
+            status, result = await deliver(dict(path=path, uid=uid, body=body, access=access),
+                                           settings, service, Provider(None, access))
+            assert status == 200
+            return result["next"]
+
+        assert await post("telegram/update") == wake
+        assert await post(uid=42) is None
+        assert not service.calls
+        for _ in range(12):
+            assert await post() == wake
+        # Queue publication failed after the database committed.
+        assert await post("telegram/update") == wake
+        with pytest.raises(RuntimeError, match="Telegram offline"):
+            await post()
+        assert await post() is None
+        assert await post() is None
+        assert await post("telegram/update") is None
+        assert grade.call_count == 13
+        assert sum(method == "sendMessage" for method, _ in service.calls) == 1
+        edits = [b for method, b in service.calls if method == "editMessageText"]
+        assert all(b["chat_id"] == 7 and b["message_id"] == 71 for b in edits)
+        assert len(edits) == 14 and edits[-1]["reply_markup"]["inline_keyboard"]
+        for i, edit in enumerate(edits[:-1], 1):
+            assert f"第 {i}/13 手" in edit["text"]
+        assert await conn.fetchval("SELECT count(*) FROM live_sessions WHERE chat_id=7 AND message_id=71") == 1
+
+    fresh_postgres(scenario)

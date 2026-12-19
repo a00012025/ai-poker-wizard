@@ -157,7 +157,6 @@ def process_batch(text: str, date_str: str | None = None,
                   progress=print, *, create_response=None, solution_size: str | None = None, _allow_parallel: bool = True) -> dict:
     """Parse + validate + grade a batch. Pure of DB — returns the full result."""
     date_str = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    base_dt = datetime.fromisoformat(f"{date_str}T12:00:00+00:00")
     blocks = split_batch(text)
     workers = max(1, min(int(os.getenv("LIVE_GRADE_WORKERS", "3")), 4))
     user_id = os.getenv("GTOW_USER_ID")
@@ -174,7 +173,7 @@ def process_batch(text: str, date_str: str | None = None,
             set_user_token(credentials.access_token, credentials.client_id,
                            credentials.user_id)
             try:
-                return _process_hand(block, index, total, date_str, base_dt, lambda _: None, solution_size)
+                return _process_hand(block, index, total, date_str, lambda _: None, solution_size)
             finally:
                 clear_user_token()
 
@@ -185,12 +184,26 @@ def process_batch(text: str, date_str: str | None = None,
                 progress(f"[{count}/{total}] completed")
             hands = [job.result() for job in jobs]
     else:
-        hands = [_process_hand(block, i, total, date_str, base_dt, progress, solution_size, create_response)
+        hands = [_process_hand(block, i, total, date_str, progress, solution_size, create_response)
                  for i, block in enumerate(blocks, 1)]
     return _summarize_session({"date": date_str, "hands": hands})
 
 
-def _process_hand(block, i, total, date_str, base_dt, progress, solution_size, create_response=None):
+def process_next_hand(batch: dict, *, create_response) -> dict | None:
+    """Append one hand to a resumable batch and summarize only when complete."""
+    hands, blocks = batch["hands"], batch["blocks"]
+    index = len(hands)
+    if index < len(blocks):
+        hands.append(_process_hand(
+            blocks[index], index + 1, len(blocks), batch["date"],
+            progress=lambda _: None, solution_size=None, create_response=create_response,
+        ))
+    if len(hands) < len(blocks):
+        return None
+    return _summarize_session({"date": batch["date"], "hands": hands})
+
+
+def _process_hand(block, i, total, date_str, progress, solution_size, create_response=None):
     """Grade one hand. Only the owning session builds queue candidates."""
     from src.hands.validator import validate_hand
 
@@ -226,6 +239,7 @@ def _process_hand(block, i, total, date_str, base_dt, progress, solution_size, c
     entry["validation_soft"] = [iss.message for iss in rep.soft]
 
     hand_id = hand_id_for(block, date_str)
+    base_dt = datetime.fromisoformat(f"{date_str}T12:00:00+00:00")
     played_at = base_dt.replace(minute=i % 60)
     entry["hand_id"] = hand_id
     boards = _boards_str(hand)
