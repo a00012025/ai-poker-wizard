@@ -16,8 +16,8 @@ async def handle_review_drill_button(
 ):
     """Pick one decision from a reviewed hand and ensure its GTOW Drill."""
     query = update.callback_query
-    if not bot._is_owner(update):
-        await bot._answer_callback_safely(query, "僅限 owner。", show_alert=True)
+    if update.effective_user.id != update.effective_chat.id:
+        await bot._answer_callback_safely(query, "僅限本人私訊使用。", show_alert=True)
         return
     if not (bot.db and bot.db.pool):
         await bot._answer_callback_safely(query, "資料庫未連線。", show_alert=True)
@@ -196,7 +196,7 @@ async def _send_review_drill_menu(bot, send, hand_id: str, options: list[dict]):
 
 async def drills_command(bot, update, context):
     """Choose a batch of saved GTOW drills."""
-    if not bot._is_owner(update):
+    if update.effective_user.id != update.effective_chat.id:
         return
     await update.message.reply_text(
         "🎯 批次建立 drills\nRFI：EP／MP／LP／SB × ≤25bb／30~50bb／≥60bb。"
@@ -211,10 +211,10 @@ async def drills_command(bot, update, context):
 
 
 async def handle_drills_button(bot, update, context):
-    """Provision a retryable, owner-scoped batch with serialized writes."""
+    """Provision a retryable, user-scoped batch with serialized writes."""
     query = update.callback_query
-    if not bot._is_owner(update):
-        await bot._answer_callback_safely(query, "僅限 owner。", show_alert=True)
+    if update.effective_user.id != update.effective_chat.id:
+        await bot._answer_callback_safely(query, "僅限本人私訊使用。", show_alert=True)
         return
     label = {"drills:rfi": "RFI", "drills:bb_defend": "BB Defend"}.get(query.data)
     if label is None:
@@ -273,7 +273,7 @@ async def handle_drills_button(bot, update, context):
 
 async def drill_command(bot, update, context):
     """/drill <GTOW shared-hand URL or UUID> — choose a decision to train."""
-    if not bot._is_owner(update):
+    if update.effective_user.id != update.effective_chat.id:
         return
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("資料庫未連線。")

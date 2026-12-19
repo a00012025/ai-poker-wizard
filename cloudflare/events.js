@@ -1,7 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 import {syncService} from '../supabase/functions/gtow-sync/handler.ts';
 import {current,isLinked} from './gtow.ts';
-import {dailySlot,deadline,handleCron} from './cron.ts';
+import {dailySlot,deadline,handleCron,fanout,stillScheduled} from './cron.ts';
 import {postpone} from './deferred.ts';
 import {handleTelegram} from './telegram.ts';
 import {trainingHandlers,handleTrainingCron} from './training_sync.ts';
@@ -18,7 +18,7 @@ async function dispatch(env,uid,path,body,access) {
   const result=await response.json();
   if(result.next===null) return;
   if(result.next?.kind!=='ingest') throw Error('Incomplete delivery');
-  const next={kind:'ingest'};
+  const next={kind:'ingest',uid};
   if(result.next.request_id) next.request_id=result.next.request_id;
   await env.EVENTS.send(next);
 }
@@ -43,14 +43,16 @@ export async function deliver(env,event) {
   }
   if(event.kind==='cron') {
     if(event.resumed && Date.now()>=deadline(event)) return;
-    dailySlot(event);
+    const slot=dailySlot(event);
+    if(event.uid===undefined && !event.resumed) return fanout(event,env,slot);
+    if(!await stillScheduled(env,event.uid,slot)) return;
     if(await handleCron(event,env) || await handleTrainingCron(event,env)) return;
     if(event.job==='daily_training_sync') return postpone(event,env);
     if(event.job!=='weekly_scorecard') throw Error('Unknown schedule');
   } else if(event.kind!=='ingest') throw Error('Unknown event');
 
-  const uid=Number(env.OWNER_CHAT_ID);
-  if(!Number.isSafeInteger(uid) || uid<=0) throw Error('Missing owner');
+  const uid=event.uid;
+  if(!Number.isSafeInteger(uid) || uid<=0) throw Error('Missing account');
   const access=await accessFor(env,uid);
   if(!access) return postpone(event,env);
   return dispatch(env,uid,event.kind==='ingest'?'jobs/ingest':'jobs/weekly',event,access);

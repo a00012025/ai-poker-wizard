@@ -42,6 +42,6 @@ Live 與自由文字明示至少兩個不同的開局籌碼時，自動選 Singl
 - DB 快照先讀 Git 的固定 solver 節點。缺少的回應存放在 `${XDG_CACHE_HOME:-~/.cache}/ai-poker-wizard/snapshots`，與線上快取隔離。跨機器比對請使用同一份快取，重新求解可能造成組合數或頻率變化。
 
 - [.env.example](../.env.example) 列出可覆寫的模型與工具上限。未設定時的預期值見 [模型設定測試](../tests/regression/test_coach_model_defaults.py)。
-- 配對、攝取與訓練需要 `SUPABASE_CONN`。裝置同步的 `GTOW_SYNC_PEPPER` 須與 Worker 和舊版 Edge Function 相同且至少 32 字元。`OWNER_CHAT_ID` 指定帳本使用者。Worker 需要本人有效的 GTOW 授權，過期後須透過 Extension 同步。
+- 配對、攝取與訓練需要 `SUPABASE_CONN`。裝置同步的 `GTOW_SYNC_PEPPER` 須與 Worker 和舊版 Edge Function 相同且至少 32 字元。`OWNER_CHAT_ID` 是本機 CLI 的預設身分。Telegram 私訊以發送者或按鈕點擊者識別本人，`ADMIN_CHAT_ID` 僅控制 `/report`。Worker 需要本人有效的 GTOW 授權，過期後須透過 Extension 同步。
 - 公開 Worker 處理網站、API 和 MCP。私有 Python Worker 執行教練、求解、批次匯入與週報。私有資料庫服務使用 Hyperdrive 連接 Supabase。服務分工見[正式環境拓撲](PRODUCTION.md#部署邊界)。
 - [部署流程](../.claude/skills/deploy-production/SKILL.md) 透過 `bash scripts/deploy.sh` 一次更新 Supabase、Cloudflare Workers、Queue、排程和 Telegram webhook。[同步設定與復原](GTOW_TOKEN_SYNC_DEPLOY.md)。

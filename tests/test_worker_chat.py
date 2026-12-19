@@ -60,7 +60,7 @@ async def replay():
     async def turn(content, state=None):
         with request_scope(42, solve):
             return await chat(42, {"message": {**msg, **content}, "state": state},
-                              SimpleNamespace(responses=Responses(post)), rest, tg)
+                              SimpleNamespace(responses=Responses(post)), rest, tg, pool=SimpleNamespace(uid=42))
 
     for message, source in [({"text": "25bb HJ open 2bb CO AsQs 3bet 5bb all fold"}, "text"),
                             ({"photo": [{"file_id": "small"}, {"file_id": "large"}]}, "image")]:
@@ -84,7 +84,7 @@ async def replay():
         assert len(calls) == 1 and "為什麼" in calls[0]["input"]
         assert len(json.loads(zlib.decompress(base64.b64decode(after)))["history"]) == 4
         names = {t["name"] for t in calls[0]["tools"]}
-        assert "lookup_hand" in names and "query_ledger_summary" not in names
+        assert "lookup_hand" in names and "query_ledger_summary" in names and "get_progress" in names
 
     calls.clear()
     database.clear()

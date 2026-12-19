@@ -43,13 +43,13 @@ def test_queued_ingest_keeps_pending_details_and_isolates_owner(postgres):
               status text DEFAULT 'pending', requested_at timestamptz DEFAULT now(), started_at timestamptz,
               heartbeat_at timestamptz, finished_at timestamptz, progress text, result text,
               status_chat_id bigint, status_message_id bigint, ingest_cursor jsonb);
-            CREATE TEMP TABLE ledger_hands(gtow_hand_id text PRIMARY KEY, played_at timestamptz,
+            CREATE TEMP TABLE ledger_hands(user_id bigint DEFAULT 42,gtow_hand_id text, PRIMARY KEY(user_id,gtow_hand_id), played_at timestamptz,
               tournament_id text,tournament_name text,tournament_buyin real,file_name text,site text,
               position text,hero_hand text,boards text,pot_type text,total_players int,preflop_depth_bb real,
               total_ev_loss_bb real,total_ev_loss_pct_pot real,avg_gto_score real,winloss_bb real,
               hand_correctness text,solution_status text,detail_status text,source text DEFAULT 'online',
               detail_fetched boolean,raw_path text,session_id bigint);
-            CREATE TEMP TABLE ledger_decisions(gtow_hand_id text,source text,spot_leaf text,spot_parent text,
+            CREATE TEMP TABLE ledger_decisions(user_id bigint DEFAULT 42,gtow_hand_id text,source text,spot_leaf text,spot_parent text,
               played_depth_bb real,approx_flags jsonb,excluded boolean,discarded boolean,
               street text,decision_idx int,grader text,gtow_texture text,depth_band text,position text,
               pot_type text,facing text,solver_depth_bb real,taken_code text,best_code text,correctness text,
@@ -57,8 +57,8 @@ def test_queued_ingest_keeps_pending_details_and_isolates_owner(postgres):
               pot_bb real,gametype text,strategy_context text,confidence real,played_at timestamptz,
               spot_category text,spot_keys jsonb,hero_cat text,villain_cat text,ip_oop text,flop_seq text,
               turn_seq text,eff_stack text,board_suit text,board_conn text,board_paired text,limp_origin boolean,
-              UNIQUE(gtow_hand_id,street,decision_idx));
-            CREATE TEMP TABLE ledger_archive(kind text,hand_id text,payload bytea, PRIMARY KEY(kind,hand_id));
+              UNIQUE(user_id,gtow_hand_id,street,decision_idx));
+            CREATE TEMP TABLE ledger_archive(user_id bigint DEFAULT 42,kind text,hand_id text,payload bytea, PRIMARY KEY(user_id,kind,hand_id));
             CREATE TEMP TABLE ledger_sessions(id bigserial PRIMARY KEY,started_at timestamptz,ended_at timestamptz,
               duration_min real,tournaments jsonb,max_concurrent_tables int,hands_count int);
         """)
@@ -74,10 +74,11 @@ def test_queued_ingest_keeps_pending_details_and_isolates_owner(postgres):
             fetchrow=conn.fetchrow,
             execute=conn.execute,
         )
-        env = SimpleNamespace(OWNER_CHAT_ID="42")
+        env = SimpleNamespace(OWNER_CHAT_ID="999")
         owner_id = uuid4()
+        other_id = uuid4()
         await conn.execute(
-            "INSERT INTO gtow_ingest_requests(id,user_id,mode) VALUES($1,7,'full')", uuid4()
+            "INSERT INTO gtow_ingest_requests(id,user_id,mode) VALUES($1,7,'full')", other_id
         )
         calls = []
 
@@ -106,18 +107,20 @@ def test_queued_ingest_keeps_pending_details_and_isolates_owner(postgres):
         services = SimpleNamespace(tg=AsyncMock(return_value={"message_id": 7}), analyze=analyze)
         event = {"kind": "ingest"}
         with request_scope(42, lambda *a: pytest.fail("unexpected solver call")):
-            await run(pool, env, services, event)
+            await run(pool, env, services, event, uid=42)
+            await run(pool, env, services, dict(request_id=str(other_id)), uid=42)
             assert not calls
+            services.tg.assert_not_awaited()
             assert (
                 await conn.fetchval("SELECT status FROM gtow_ingest_requests WHERE user_id=7")
-                == "error"
+                == "pending"
             )
             await conn.execute(
                 "INSERT INTO gtow_ingest_requests(id,user_id,mode) VALUES($1,42,'full')", owner_id
             )
             for _ in range(20):
                 prior = event
-                event = await run(pool, env, services, event)
+                event = await run(pool, env, services, event, uid=42)
                 if len(calls) == 1:
                     assert not await conn.fetchval("SELECT count(*) FROM ledger_archive")
                 if not event:
@@ -125,12 +128,13 @@ def test_queued_ingest_keeps_pending_details_and_isolates_owner(postgres):
                 assert event["kind"] == "ingest"
                 json.dumps(event)
             assert not event
-            await run(pool, env, services, prior)
+            await run(pool, env, services, prior, uid=42)
         row = await conn.fetchrow(
             "SELECT status,result FROM gtow_ingest_requests WHERE id=$1", owner_id
         )
         assert row["status"] == "done", row
         assert "新增手牌：3" in row["result"] and "已隔離：1" in row["result"]
+        assert all(call.args[1]['chat_id'] == 42 for call in services.tg.await_args_list)
         assert calls.count("GET") == 3
         assert await conn.fetchval("SELECT count(*) FROM ledger_archive") == 4
         assert await conn.fetchval("SELECT sum(hands_count) FROM ledger_sessions") == 3

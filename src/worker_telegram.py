@@ -14,6 +14,13 @@ from src.telegram_webhook import dispatch_update
 
 
 class ScopedDatabase(Database):
+    async def get_analytics_metrics(self):
+        if self.pool.uid != self.admin_id:
+            raise PermissionError("Administrator report only")
+        async with self.pool.acquire() as conn:
+            await conn.execute("SET LOCAL ROLE apw_report")
+            return dict(await conn.fetchrow("SELECT * FROM private.usage_report"))
+
     async def get_user_gto_token(self, user_id):
         # Solver transport is already authenticated by the caller. Never pull
         # raw refresh credentials into a Telegram handler.
@@ -36,7 +43,7 @@ class WorkerApplication:
             for pattern, handler in wizard.callback_handlers():
                 if pattern is None or re.match(pattern, query.data):
                     await handler(update, context)
-                    self.ingest = wizard._is_owner(update) and query.data == "fullingest:confirm"
+                    self.ingest = query.data == "fullingest:confirm"
                     return
         message = update.message
         if not message.text:
@@ -59,7 +66,7 @@ class WorkerApplication:
         for names, handler in wizard.command_handlers():
             if command in ([names] if isinstance(names, str) else names):
                 await handler(update, context)
-                self.ingest = wizard._is_owner(update) and command == "ingest"
+                self.ingest = command == "ingest"
                 return
 
 
@@ -72,9 +79,8 @@ async def run(pool, env, services, update):
         raise ValueError("Wrong Telegram user scope")
     db = ScopedDatabase()
     db.pool = pool
-    coach = None
-    if str(parsed.effective_user.id) == env.APW_ALLOWED_TELEGRAM_ID:
-        coach = getattr(services, "coach", None)
+    db.admin_id = int(env.ADMIN_CHAT_ID)
+    coach = getattr(services, "coach", None)
     session = PokerSession(db=db, client=services.client, coach_mcp=coach)
     wizard = PokerWizardBot(
         token=env.BOT_TOKEN,
@@ -84,12 +90,12 @@ async def run(pool, env, services, update):
     )
     wizard.request_scoped = True
     wizard.sync_pepper = getattr(env, "GTOW_SYNC_PEPPER", None)
-    wizard.admin_chat_id = int(env.ADMIN_CHAT_ID)
+    wizard.admin_chat_id = db.admin_id
     app = WorkerApplication(wizard, api)
     wizard.application = app
     with archive.bind(pool):
         await dispatch_update(pool, app, wizard, parsed)
-    if app.ingest is None and wizard._is_owner(parsed):
+    if app.ingest is None:
         # Queue publish can fail after commit. Wake an already admitted request
         # without repeating either its INSERT or the Telegram confirmation.
         if parsed.callback_query:

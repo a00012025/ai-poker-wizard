@@ -25,10 +25,7 @@ async def start_command(bot, update, context):
 async def help_command(bot, update, context):
     """Handle /help command"""
     bot.log.info(f"[{bot._user_label(update)}] /help")
-    help_msg = _COPY["help"]
-
-    if bot._is_owner(update):
-        help_msg += _COPY["owner"].format(TRAINING_HELP=TRAINING_HELP)
+    help_msg = _COPY["help"].format(TRAINING_HELP=TRAINING_HELP)
     await update.message.reply_text(help_msg, parse_mode="Markdown")
 
 
@@ -96,3 +93,23 @@ async def report_command(bot, update, context):
     except Exception as e:
         bot.log.error(f"Failed to generate report: {e}", exc_info=True)
         await update.message.reply_text(f"❌ 報告產生失敗：{e}")
+
+
+async def schedule_command(bot, update, context):
+    """Opt in to scheduled imports, progress sync and personal weekly reports."""
+    uid = update.effective_user.id
+    if update.effective_chat.id != uid:
+        return
+    option = " ".join(context.args).lower()
+    if option not in ("", "on", "off"):
+        await update.message.reply_text("用 /schedule 查看狀態，/schedule on 開啟，/schedule off 關閉。")
+        return
+    enabled = await bot.db.schedule_preference(uid, None if not option else option == "on")
+    state = "已開啟" if enabled else "已關閉"
+    await update.message.reply_text(
+        f"個人排程{state}（台北時間）\n"
+        "每日 05:00 匯入 GTOW Analyze 歷史手牌，23:55 同步訓練進度。\n"
+        "週日 21:00 傳送個人週報與練習計畫。\n\n"
+        "/schedule on 開啟全部排程\n/schedule off 關閉排程，保留已匯入資料\n"
+        "需要本人有效的 GTOW 授權。尚未配對請用 /pair，授權過期請重新開啟 GTOW 同步。"
+    )

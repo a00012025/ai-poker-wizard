@@ -56,9 +56,7 @@ def _estimate_live_batch_minutes(hand_count: int) -> tuple[int, int]:
 
 
 async def live_command(bot, update, context):
-    """/live — owner-only: import a live-hand shorthand batch into the ledger."""
-    if not bot._is_owner(update):
-        return
+    """/live — import a live-hand shorthand batch into the ledger."""
     bot.log.info(f"[{bot._user_label(update)}] /live")
     parts = (update.message.text or "").split(None, 1)
     payload = parts[1] if len(parts) > 1 else ""
@@ -250,10 +248,8 @@ async def _send_or_edit_session_page(bot, query, session: dict, page: int):
 
 
 async def review_command(bot, update, context):
-    """/review [session_id] — owner-only: 這場（預設最近一個 online session）
+    """/review [session_id] — 這場（預設最近一個 online session）
     的復盤摘要（EV 加權、單場不作趨勢判斷）。只讀不動本週焦點 spot。"""
-    if not bot._is_owner(update):
-        return
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("Database not connected.")
         return
@@ -322,15 +318,11 @@ def _review_reason(hand: dict) -> str:
 async def handle_live_button(
     bot, update, context
 ):
-    """Owner-only callbacks from live, online review and practice queue cards."""
+    """Private callbacks from live, online review and practice queue cards."""
     query = update.callback_query
     data = query.data or ""
     chat_id = update.effective_chat.id
     user_id = update.effective_user.id
-
-    if not bot._is_owner(update):
-        await query.answer()
-        return
 
     if data.startswith("wlive:"):
         from .weekly_live import show_live_line

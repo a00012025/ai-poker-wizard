@@ -57,7 +57,7 @@ AI Poker Wizard 是整合 [GTO Wizard](https://www.gtowizard.com/) 的賽後撲�
 
 ## 快速開始
 
-依[擴充功能安裝與配對說明](chrome-extension/README.md#安裝)綁定自己的 GTOW 帳號。配對後可直接傳手牌給 Bot。管理員也可在 GTOW Analyze 上傳手牌後，從擴充功能選「同步手牌到 DB」。
+依[擴充功能安裝與配對說明](chrome-extension/README.md#安裝)綁定自己的 GTOW 帳號。配對後可直接傳手牌給 Bot。也可在 GTOW Analyze 上傳手牌後，從擴充功能選「同步手牌到 DB」。
 
 ### 分析單手
 
@@ -103,10 +103,11 @@ Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call
 | `/logout` | 移除 GTOW session 並撤銷裝置 |
 | `/clear` | 清除對話上下文 |
 
-個人訓練功能目前限 owner：
+在本人私訊中使用個人帳本與訓練。只有管理員能用 `/report` 查看全站彙總。
 
 | 指令 | 說明 |
 |---|---|
+| `/schedule [on 或 off]` | 查詢、開啟或關閉每日匯入、訓練進度同步與週報。新帳號預設關閉 |
 | `/ingest` | 增量攝取 GTOW Analyze hands |
 | `/fullingest` | 確認後重掃 ledger epoch（2026-03）以來的完整歷史 |
 | `/review [session_id]` | 復盤最近或指定 online session |

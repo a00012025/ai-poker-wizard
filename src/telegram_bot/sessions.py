@@ -54,8 +54,6 @@ def _session_index(sessions, *, live):
 
 
 async def list_sessions(bot, update, *, live):
-    if not bot._is_owner(update):
-        return
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("Database not connected.")
         return

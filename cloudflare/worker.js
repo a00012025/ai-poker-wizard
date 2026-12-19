@@ -32,13 +32,12 @@ export default {
     try {
       if (path === '/telegram' && request.method === 'POST') return await webhook(request,env);
       if (syncPaths.has(path)) {
-        const response = await syncFetch(request, env);
-        if (path === "/token" && request.method === "POST" && response.ok) {
-          try { await wake(env); } catch { await env.EVENTS.send({kind:"wake"}); }
-        }
-        if (path === '/ingest' && request.method === 'POST' && response.ok)
-          await env.EVENTS.send({kind:'ingest'});
-        return response;
+        return await syncFetch(request, env, async event=>{
+          if (event.kind === 'wake') {
+            try { return await wake(env,event.uid); } catch { /* Queue the retry below. */ }
+          }
+          await env.EVENTS.send(event);
+        });
       }
       if (request.method !== 'POST' ||
           !/^\/v1\/(training|study|library|drills|operations)(\/[a-z]+)?$/.test(path))
@@ -61,7 +60,7 @@ export default {
   async queue(batch, env) {
     for (const message of batch.messages) {
       try {
-        if (message.body.kind==="wake") await wake(env);
+        if (message.body.kind==="wake") await wake(env,message.body.uid);
         else await deliver(env, message.body);
         message.ack();
       } catch {

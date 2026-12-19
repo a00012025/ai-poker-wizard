@@ -127,6 +127,8 @@ def parse_update(api, payload):
     if not raw.get("chat") or not actor.get("id") or actor.get("is_bot"):
         return None
     chat = Chat(api, raw["chat"])
+    if chat.type != "private" or chat.id != actor["id"]:
+        return None
     user = SimpleNamespace(
         id=actor["id"], username=actor.get("username"), first_name=actor.get("first_name")
     )

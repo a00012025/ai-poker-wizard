@@ -65,6 +65,7 @@ def test_postflop_keeps_exact_combo_ev_with_missing_display_size():
 @pytest.mark.parametrize("operation", ["analyze", "followup"])
 def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, operation):
     import json
+    import sys
     from types import SimpleNamespace
     from src.worker_hands import dispatch
     from src.gtow import api
@@ -76,12 +77,16 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
                 hero_hand="AsQs", effective_bb=25, preflop_actions="F-F-F-F-F-F-F", streets=[])
 
     requests = []
+    monkeypatch.setitem(sys.modules, "_tools", SimpleNamespace(
+        TOOLS=[{"name": "get_coaching_guide", "description": "guide", "inputSchema": {"type": "object"}}], GUIDE="guide"))
+    offered = set()
 
     async def provider(self, payload):
         if payload.get("text", {}).get("format"):
             text = json.dumps({"hand": hand})
         else:
             requests.append(str(payload["input"]))
+            offered.update(tool["name"] for tool in payload.get("tools", []))
             text = "解讀\nFOLLOWUP: 另一個深度呢？"
         return dict(id="res", output=[dict(type="message", content=[
             dict(type="output_text", text=text)])], usage={"total_tokens": 7})
@@ -103,6 +108,7 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
              "access": {"token": "paired"}}
     status, data = asyncio.run(dispatch(event, None, SimpleNamespace(APW_ALLOWED_TELEGRAM_ID="999")))
     assert status == 200
+    assert "get_coaching_guide" in offered
     response = data["result"]
     assert any(body["answer"] in request for request in requests)
     assert any(body["question"] in request for request in requests) == (operation == "followup")

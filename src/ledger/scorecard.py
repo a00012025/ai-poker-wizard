@@ -432,11 +432,11 @@ async def publish_week(conn, min_n: int, *, client=None, scheduled_at=None) -> t
     presc = [{"label": f["desc"], "url": url} for f in fam_payload for url in f["drill_urls"]]
     await conn.execute(
         "INSERT INTO scorecards (week, html, data_json) VALUES ($1,$2,$3) "
-        "ON CONFLICT (week) DO UPDATE SET html=EXCLUDED.html, data_json=EXCLUDED.data_json",
+        "ON CONFLICT (user_id, week) DO UPDATE SET html=EXCLUDED.html, data_json=EXCLUDED.data_json",
         week, html, json.dumps(data, default=str))
     await conn.execute(
         "INSERT INTO coach_focus (week, families, rationale, prescriptions, readback) "
-        "VALUES ($1,$2,$3,$4,$5) ON CONFLICT (week) DO UPDATE SET "
+        "VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id, week) DO UPDATE SET "
         "families=EXCLUDED.families, prescriptions=EXCLUDED.prescriptions",
         week, json.dumps(fam_payload, default=str),
         json.dumps({"per100": data["per100"]}, default=str),

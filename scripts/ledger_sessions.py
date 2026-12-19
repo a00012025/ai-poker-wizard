@@ -1,13 +1,23 @@
 #!/usr/bin/env python3
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 import asyncio
-from src.ledger.sessions import rebuild
+import sys
 
+if __package__:
+    from . import cli_runtime as cli
+else:
+    import cli_runtime as cli
 
 if __name__ == "__main__":
-    if "--rebuild" in sys.argv:
-        asyncio.run(rebuild())
+    cli.configure()
+
+from src.ledger.sessions import rebuild_online
+
+
+async def main():
+    async with cli.connection() as conn:
+        count = await rebuild_online(conn)
+    print(f"SESSIONS rebuilt: {count}")
+
+
+if __name__ == "__main__" and "--rebuild" in sys.argv:
+    asyncio.run(main())

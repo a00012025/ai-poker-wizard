@@ -230,3 +230,39 @@ def test_solver_worker_isolates_credentials_even_when_lookup_fails(monkeypatch):
         with pytest.raises(ValueError):
             asyncio.run(api.run_with_user_token(7, "r", api.current_identity))
         assert api.current_identity() == ("outer", "existing", 1)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("expired", [False, True])
+def test_owner_refresh_command_rechecks_persistence_without_printing_credentials(monkeypatch, capsys, expired):
+    from scripts import refresh_owner_access
+    from src.gtow import credentials
+
+    original = _jwt(exp=10 if expired else 9999999999)
+    renewed = _jwt(exp=9999999999, marker="private-access")
+    store = _FakeStore(credentials.SessionBundle(
+        42, "private-refresh", original, 10 if expired else 9999999999,
+        "private-client", {"private": "private-key"}, "extension"))
+    provider = credentials.CredentialProvider(store=store, refresh_fn=lambda *_: renewed)
+    monkeypatch.setattr(credentials, "_provider", provider)
+    monkeypatch.setattr(credentials, "PostgresCredentialStore", lambda _: store)
+    monkeypatch.setenv("SUPABASE_CONN", "private-dsn")
+    monkeypatch.setenv("OWNER_CHAT_ID", "42")
+    monkeypatch.setenv("GTOW_USER_ID", "99")
+    assert refresh_owner_access.main([]) == 0
+    assert store.refresh_calls == int(expired)
+    assert store.bundle.access_token == (renewed if expired else original)
+    output = capsys.readouterr()
+    assert store.bundle.access_source in output.out
+    for value in ("private", renewed, original):
+        assert value not in output.out + output.err
+
+
+def test_owner_refresh_command_redacts_database_errors(monkeypatch, capsys):
+    from scripts import refresh_owner_access
+    from src.gtow import credentials
+    monkeypatch.setenv("OWNER_CHAT_ID", "42")
+    monkeypatch.setenv("SUPABASE_CONN", "not-a-connection")
+    monkeypatch.setattr(credentials, "PostgresCredentialStore", Mock(side_effect=RuntimeError("sensitive")))
+    assert refresh_owner_access.main([]) != 0
+    assert "sensitive" not in capsys.readouterr().err

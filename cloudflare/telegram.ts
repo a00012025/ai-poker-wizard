@@ -22,13 +22,13 @@ function pairCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), n=>alphabet[n & 31]).join('');
 }
 
-function reply(command:string, owner:boolean, code:string, prefix:string|null, data:{devices:Device[],revoked?:string}) {
+function reply(command:string, code:string, prefix:string|null, data:{devices:Device[],revoked?:string}) {
   const parse_mode='Markdown';
   switch (command) {
     case '/start':
       return {text:copy.start.replace('{BINDING_GUIDE}',copy.guide)};
     case '/help':
-      return {text:copy.help+(owner?copy.owner.replace('{TRAINING_HELP}',copy.training):''),parse_mode};
+      return {text:copy.help.replace('{TRAINING_HELP}',copy.training),parse_mode};
     case '/pair':
       return {text:'🔗 Chrome Extension 配對碼\n\n`'+code.match(/.{4}/g)!.join('-')+
         '`\n\n請在 5 分鐘內貼到 Extension popup。配對碼只能使用一次；之後 GTOW token 會自動同步。',parse_mode};
@@ -78,6 +78,6 @@ export async function handleTelegram(update:Update, env:ChatEnv) {
   });
   if (error || typeof data?.claimed!=='boolean') throw new Error('Telegram claim failed');
   if (!data.claimed) return true;
-  const content=reply(command,String(user.id)===env.ADMIN_CHAT_ID,code,prefix,data);
+  const content=reply(command,code,prefix,data);
   return deliverReply(db,claim,env.BOT_TOKEN,user.id,content);
 }

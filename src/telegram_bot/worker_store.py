@@ -1,12 +1,14 @@
-"""Private chat storage. Never expose the owner's global ledger to a paired user."""
+"""Private chat writes use per-chat REST filters. Ledger tools require a scoped pool."""
 import re
 
 
 class ChatStore:
-    pool = None
-    personal_only = True
 
-    def __init__(self, uid, rest):
+    def __init__(self, uid, rest, *, pool=None):
+        if pool is not None and pool.uid != uid:
+            raise ValueError("Wrong ledger identity")
+        self.pool = pool
+        self.personal_only = pool is None
         self.uid = uid
         self.rest = rest
 

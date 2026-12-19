@@ -24,7 +24,7 @@ async def main():
     if not mode:
         print("usage: scorecard.py --preview | --weekly [--min-n N]")
         raise SystemExit(1)
-    outdir = cli.ROOT / "data" / "scorecards"
+    outdir = cli.data_root() / "scorecards"
     outdir.mkdir(parents=True, exist_ok=True)
     async with cli.connection() as conn:
         if mode == "preview":

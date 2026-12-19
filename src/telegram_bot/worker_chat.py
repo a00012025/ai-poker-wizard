@@ -60,7 +60,7 @@ class _Replies:
         await _send_reply(self.send, response, self.log, "coach", markup, timeout=None, timed_out=TimeoutError)
 
 
-async def chat(uid, body, client, rest, tg):
+async def chat(uid, body, client, rest, tg, *, pool, coach=None):
     """Only hand off before performing I/O. The caller owns the delivery lease."""
     msg = body["message"]
     sender = msg.get("from") or {}
@@ -75,7 +75,7 @@ async def chat(uid, body, client, rest, tg):
             or "media_group_id" in msg or (text.startswith("/") and not clear) or not (text or photo)):
         return {"fallback": True}
 
-    session = PokerSession(db=ChatStore(uid, rest), client=client)
+    session = PokerSession(db=ChatStore(uid, rest, pool=pool), client=client, coach_mcp=coach)
     packed = base64.b64decode(body["state"]) if body.get("state") else None
     live, resend = state.decode(session, uid, packed)
     if clear:

@@ -1,4 +1,4 @@
-"""Claim each scheduled owner job once, even when Telegram delivery is ambiguous."""
+"""Claim each user's scheduled job once, even when Telegram delivery is ambiguous."""
 import logging
 from datetime import datetime, time
 from src.taipei import TPE as TAIPEI
@@ -32,28 +32,28 @@ def _slot(job, scheduled_at_ms, *, resumed=False):
     return stamp
 
 
-async def _expire(pool):
+async def _expire(pool, uid):
     # If the process stopped after sending a message, replaying could duplicate it.
     # Flag stale claims for inspection instead of retrying ambiguous side effects.
     expired = await pool.fetch(
         """UPDATE scheduled_jobs SET status='failed', finished_at=now(), failure='expired'
-           WHERE (status='running' AND started_at < now() - interval '2 hours')
-              OR (status='pending' AND scheduled_at < now() - interval '2 hours')
-           RETURNING job, scheduled_at""")
+           WHERE user_id=$1 AND ((status='running' AND started_at < now() - interval '2 hours')
+              OR (status='pending' AND scheduled_at < now() - interval '2 hours'))
+           RETURNING job, scheduled_at""", uid)
     for item in expired:
         log.error("Expired scheduled job %s at %s", item["job"], item["scheduled_at"])
 
 
-async def dispatch(context, pool, handlers, job, scheduled_at_ms, *, resumed=False):
+async def dispatch(context, pool, handlers, job, scheduled_at_ms, *, uid, resumed=False):
     """Claim this delivery only. A redelivery can recover a pending legacy row."""
     stamp = _slot(job, scheduled_at_ms, resumed=resumed)
-    await _expire(pool)
+    await _expire(pool, uid)
     row = await pool.fetchrow(
-        """INSERT INTO scheduled_jobs (job, scheduled_at, status, started_at)
-           VALUES ($1, $2, 'running', now())
-           ON CONFLICT (job, scheduled_at) DO UPDATE
+        """INSERT INTO scheduled_jobs (job, scheduled_at, status, started_at, user_id)
+           VALUES ($1, $2, 'running', now(), $3)
+           ON CONFLICT (user_id, job, scheduled_at) DO UPDATE
            SET status='running', started_at=now() WHERE scheduled_jobs.status='pending'
-           RETURNING job, scheduled_at""", job, stamp)
+           RETURNING job, scheduled_at""", job, stamp, uid)
     if row is None:
         return
     job, stamp = row["job"], row["scheduled_at"]
@@ -65,7 +65,7 @@ async def dispatch(context, pool, handlers, job, scheduled_at_ms, *, resumed=Fal
         log.error("Scheduled job %s at %s failed (%s)", job, stamp, failure)
     await pool.execute(
         """UPDATE scheduled_jobs SET status=$3, finished_at=now(), failure=$4
-           WHERE job=$1 AND scheduled_at=$2 AND status='running'""",
-        job, stamp, "failed" if failure else "done", failure)
+           WHERE job=$1 AND scheduled_at=$2 AND user_id=$5 AND status='running'""",
+        job, stamp, "failed" if failure else "done", failure, uid)
     if failure:
         raise RuntimeError(f"Scheduled job {job} failed ({failure})")

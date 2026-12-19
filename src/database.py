@@ -364,6 +364,15 @@ class Database:
                 name,
             )
 
+    async def schedule_preference(self, uid: int, enabled: bool | None) -> bool:
+        if enabled is None:
+            return bool(await self.pool.fetchval(
+                "SELECT schedule_enabled FROM users WHERE user_id=$1", uid))
+        return await self.pool.fetchval(
+            """INSERT INTO users(user_id, schedule_enabled) VALUES ($1, $2)
+               ON CONFLICT (user_id) DO UPDATE SET schedule_enabled=excluded.schedule_enabled
+               RETURNING schedule_enabled""", uid, enabled)
+
     async def log_message(self, chat_id: int, message_type: str = "text"):
         """Log an incoming message for analytics."""
         async with self.pool.acquire() as conn:
@@ -406,67 +415,6 @@ class Database:
                 api_calls,
                 latency_ms,
             )
-
-    async def get_analytics_metrics(self) -> dict:
-        """Get daily analytics metrics for admin report (single query)."""
-        async with self.pool.acquire() as conn:
-            row = await conn.fetchrow("""
-                SELECT
-                  (SELECT COUNT(*) FROM users) AS users_total,
-                  (SELECT COUNT(*) FROM users WHERE gto_refresh_token IS NOT NULL) AS users_with_token,
-                  (SELECT COUNT(*) FROM users
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS users_new_today,
-                  (SELECT COUNT(*) FROM users
-                   WHERE created_at >= ((NOW() AT TIME ZONE 'Asia/Taipei')::date - 6)
-                   AT TIME ZONE 'Asia/Taipei') AS users_new_week,
-                  (SELECT COUNT(DISTINCT chat_id) FROM message_logs
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS active_today,
-                  (SELECT COUNT(DISTINCT chat_id) FROM message_logs
-                   WHERE created_at >= ((NOW() AT TIME ZONE 'Asia/Taipei')::date - 6)
-                   AT TIME ZONE 'Asia/Taipei') AS active_week,
-                  (SELECT COUNT(*) FROM message_logs
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS messages_today,
-                  (SELECT COUNT(*) FROM message_logs
-                   WHERE created_at >= ((NOW() AT TIME ZONE 'Asia/Taipei')::date - 6)
-                   AT TIME ZONE 'Asia/Taipei') AS messages_week,
-                  (SELECT COUNT(*) FROM message_logs) AS messages_total,
-                  (SELECT COUNT(*) FROM hand_histories
-                   WHERE uploaded_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS hands_today,
-                  (SELECT COUNT(*) FROM hand_histories
-                   WHERE uploaded_at >= ((NOW() AT TIME ZONE 'Asia/Taipei')::date - 6)
-                   AT TIME ZONE 'Asia/Taipei') AS hands_week,
-                  (SELECT COUNT(*) FROM hand_histories) AS hands_total,
-                  -- Token usage metrics
-                  (SELECT COALESCE(SUM(total_tokens), 0) FROM token_usage
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS tokens_today,
-                  (SELECT COALESCE(SUM(total_tokens), 0) FROM token_usage
-                   WHERE created_at >= ((NOW() AT TIME ZONE 'Asia/Taipei')::date - 6)
-                   AT TIME ZONE 'Asia/Taipei') AS tokens_week,
-                  (SELECT COALESCE(SUM(api_calls), 0) FROM token_usage
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS api_calls_today,
-                  (SELECT COALESCE(SUM(api_calls), 0) FROM token_usage
-                   WHERE created_at >= ((NOW() AT TIME ZONE 'Asia/Taipei')::date - 6)
-                   AT TIME ZONE 'Asia/Taipei') AS api_calls_week,
-                  (SELECT COALESCE(SUM(prompt_tokens), 0) FROM token_usage
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS prompt_tokens_today,
-                  (SELECT COALESCE(SUM(completion_tokens), 0) FROM token_usage
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS completion_tokens_today,
-                  (SELECT COALESCE(SUM(cached_tokens), 0) FROM token_usage
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS cached_tokens_today,
-                  (SELECT COALESCE(SUM(thinking_tokens), 0) FROM token_usage
-                   WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Taipei')::date
-                   AT TIME ZONE 'Asia/Taipei') AS thinking_tokens_today
-            """)
-        return dict(row)
 
     async def find_hand(self, chat_id: int, hand_id_suffix: str) -> dict | None:
         """Find a hand by hand_id suffix.

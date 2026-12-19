@@ -36,11 +36,22 @@ def test_private_worker_rejects_unsigned_requests_without_reading_them(monkeypat
 
 
 @pytest.mark.integration
-def test_only_the_authorized_owner_can_execute_scheduled_jobs():
+def test_scheduled_jobs_require_matching_delivery_identity_and_access():
     from src.worker_events import run
 
     for uid, access in ((21, {"token": "fixture"}), (42, None)):
         status, result = asyncio.run(run(
-            {"path": "jobs/weekly", "body": {}, "uid": uid, "access": access},
+            {"path": "jobs/weekly", "body": {"uid": 42}, "uid": uid, "access": access},
             SimpleNamespace(OWNER_CHAT_ID="42"), None, None))
         assert status == 403 and result == {}
+
+
+@pytest.mark.integration
+def test_private_telegram_identity_checked_even_without_provider_access():
+    from src.worker_events import run
+
+    payload = {"update_id": 5, "message": {"from": {"id": 7}, "chat": {"id": 7, "type": "private"},
+                                           "text": "/help"}}
+    status, _ = asyncio.run(run({"uid": 8, "path": "telegram/update", "body": payload},
+                                SimpleNamespace(OWNER_CHAT_ID="42"), None, None))
+    assert status == 403

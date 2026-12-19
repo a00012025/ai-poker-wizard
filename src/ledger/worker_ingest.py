@@ -1,4 +1,4 @@
-"""One queue delivery advances one owner-only, durable Analyze import step."""
+"""One queue delivery advances one user-scoped, durable Analyze import step."""
 
 import asyncio
 from collections import Counter
@@ -161,51 +161,45 @@ async def _report(pool, services, uid):
         )
 
 
-async def _step(conn, owner, services, request_id):
+async def _step(conn, uid, services, request_id):
     row = await conn.fetchrow(
         """
         SELECT * FROM gtow_ingest_requests WHERE status IN ('pending','running')
-          AND ($1::uuid IS NULL OR id=$1) ORDER BY status='running', requested_at
+          AND user_id=$2 AND ($1::uuid IS NULL OR id=$1) ORDER BY status='running', requested_at
         LIMIT 1 FOR UPDATE SKIP LOCKED
     """,
-        request_id,
+        request_id, uid,
     )
     if not row:
         return None
-    uid = row["user_id"]
     raw = row["ingest_cursor"]
     cursor = json.loads(raw) if isinstance(raw, str) else raw
     error = None
     outcome = None
-    if uid != owner:
-        error = "ledger 目前僅支援 owner 帳號"
-    elif not has_scoped_transport() or current_identity()[2] != owner:
-        error = "找不到有效的 GTOW token，請在 GTOW 頁面重新登入後再點一次"
-    else:
-        if not cursor:
-            full = row["mode"] == "full"
-            since = ingest.EPOCH_SINCE if full else await ingest.incremental_since(conn)
-            guard = not full and await ingest_runner.recent_mismatch(conn, uid)
-            cursor = dict(
-                stage="list",
-                since=since,
-                offset=0,
-                full=full,
-                guard=guard,
-                counts=dict(list=0, detail=0, decisions=0),
-            )
-        previous = json.dumps(cursor)
-        cursor["counts"] = Counter(cursor["counts"])
-        try:
-            async with conn.transaction():
-                outcome = await _advance(conn, _Analyze(services), row, cursor)
-            cursor.pop("failures", None)
-        except Exception as exc:
-            cursor = json.loads(previous)
-            cursor["failures"] = cursor.get("failures", 0) + 1
-            if cursor["failures"] >= 3:
-                error = _STAGES[cursor["stage"]] + "失敗，請確認 GTOW 帳號後重試。"
-            print("Ingest stage failed", cursor["stage"], type(exc).__name__)
+    if not cursor:
+        full = row["mode"] == "full"
+        since = ingest.EPOCH_SINCE if full else await ingest.incremental_since(conn)
+        guard = not full and await ingest_runner.recent_mismatch(conn, uid)
+        cursor = dict(
+            stage="list",
+            since=since,
+            offset=0,
+            full=full,
+            guard=guard,
+            counts=dict(list=0, detail=0, decisions=0),
+        )
+    previous = json.dumps(cursor)
+    cursor["counts"] = Counter(cursor["counts"])
+    try:
+        async with conn.transaction():
+            outcome = await _advance(conn, _Analyze(services), row, cursor)
+        cursor.pop("failures", None)
+    except Exception as exc:
+        cursor = json.loads(previous)
+        cursor["failures"] = cursor.get("failures", 0) + 1
+        if cursor["failures"] >= 3:
+            error = _STAGES[cursor["stage"]] + "失敗，請確認 GTOW 帳號後重試。"
+        print("Ingest stage failed", cursor["stage"], type(exc).__name__)
     finished = bool(error or outcome)
     text, notify = outcome or (error, bool(error))
     progress = None
@@ -228,26 +222,25 @@ async def _step(conn, owner, services, request_id):
     return row, progress, text, notify, bool(error)
 
 
-async def run(pool, env, services, body):
+async def run(pool, env, services, body, *, uid):
+    if not has_scoped_transport() or current_identity()[2] != uid:
+        raise PermissionError("Ingest requires the requester's provider")
     request_id = UUID(body["request_id"]) if body.get("request_id") else None
-    owner = int(env.OWNER_CHAT_ID)
     if provider := scoped_provider():
         provider.request_limit = 38
     with archive.bind(pool):
         async with pool.acquire() as conn, conn.transaction():
-            result = await _step(conn, owner, services, request_id)
+            result = await _step(conn, uid, services, request_id)
         if not result:
             return None
         row, progress, text, notify, failed = result
-        uid = row["user_id"]
-        message_id = row["status_message_id"]
-        chat_id = row["status_chat_id"] or uid
+        message_id = row["status_message_id"] if row["status_chat_id"] == uid else None
         if progress:
             if message_id and progress != row["progress"]:
                 await _notify(
                     services,
                     "editMessageText",
-                    chat_id=chat_id,
+                    chat_id=uid,
                     message_id=message_id,
                     text="⏳ GTOW 手牌同步\n" + progress,
                 )
@@ -263,7 +256,7 @@ async def run(pool, env, services, body):
                     )
             return {"kind": "ingest", "request_id": str(row["id"])}
         if message_id:
-            await _notify(services, "deleteMessage", chat_id=chat_id, message_id=message_id)
+            await _notify(services, "deleteMessage", chat_id=uid, message_id=message_id)
         if notify:
             icon = "❌" if failed else "✅"
             await _notify(services, "sendMessage", chat_id=uid, text=f"{icon} GTOW 手牌同步\n{text}")
@@ -273,6 +266,6 @@ async def run(pool, env, services, body):
                 except Exception as exc:
                     print("Session review unavailable", type(exc).__name__)
         if await pool.fetchval(
-            "SELECT EXISTS(SELECT 1 FROM gtow_ingest_requests WHERE status='pending')"
+            "SELECT EXISTS(SELECT 1 FROM gtow_ingest_requests WHERE status='pending' AND user_id=$1)", uid
         ):
             return {"kind": "ingest"}

@@ -122,7 +122,7 @@ def _upsert_sql(table: str, cols: list[str], conflict: str) -> str:
     keys = [c.strip() for c in conflict.split(",")]
     upd = ", ".join(f"{c}=EXCLUDED.{c}" for c in cols if c not in keys)
     return (f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({ph}) "
-            f"ON CONFLICT ({conflict}) DO UPDATE SET {upd}")
+            f"ON CONFLICT (user_id, {conflict}) DO UPDATE SET {upd}")
 
 
 _HAND_UPSERT = _upsert_sql("ledger_hands", LIVE_HAND_COLS, "gtow_hand_id")
@@ -487,7 +487,7 @@ async def save_session(conn, session_key: str, chat_id: int,
     return await conn.fetchval(
         "INSERT INTO live_sessions (session_key, chat_id, result_json) "
         "VALUES ($1, $2, $3) "
-        "ON CONFLICT (session_key) DO UPDATE SET "
+        "ON CONFLICT (user_id, session_key) DO UPDATE SET "
         "result_json = EXCLUDED.result_json, chat_id = EXCLUDED.chat_id "
         "RETURNING id",
         session_key, chat_id, report_json(result))

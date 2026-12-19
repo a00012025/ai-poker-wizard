@@ -21,11 +21,14 @@ def test_cli_outside_checkout_without_provider_session(tmp_path, name, args, cod
 @pytest.mark.parametrize("skipped", [False, True])
 def test_ingest_backfill_reports_totals_without_rescanning_skipped_hands(monkeypatch, capsys, skipped):
     import asyncio
-    from unittest.mock import AsyncMock
+    from unittest.mock import AsyncMock, MagicMock
     from scripts import ledger_ingest
     from src.ledger import ingest
 
     conn = AsyncMock()
+    conn.transaction = MagicMock()
+    monkeypatch.setenv("GTOW_USER_ID", "42")
+    monkeypatch.setenv("OWNER_CHAT_ID", "42")
     listing = AsyncMock(return_value=(3, 2))
     detail = AsyncMock(return_value=(5, 10, 0, 1, 2))
     monkeypatch.setattr(ingest, "sweep_list", listing)

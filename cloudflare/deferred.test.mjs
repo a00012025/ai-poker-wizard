@@ -5,7 +5,7 @@ import {dailySlot} from './cron.ts';
 
 const sunday=Date.parse('2026-12-20T13:00Z');
 const daily=Date.parse('2026-12-20T15:55Z');
-const weekly={kind:'cron',job:'weekly_scorecard',scheduled_at:sunday};
+const weekly={uid:88,kind:'cron',job:'weekly_scorecard',scheduled_at:sunday};
 const uuid='f253acc2-5b44-464e-b4f5-1542d6fde9b6';
 
 function setup(t) {
@@ -22,7 +22,7 @@ function setup(t) {
     const req=new Request(url,options);
     const {pathname,searchParams}=new URL(req.url);
     if(pathname.endsWith('/rpc/ready_owner_work')){
-      assert.deepEqual(await req.json(),{p_owner:71,p_admin:92});
+      assert.deepEqual(await req.json(),{p_user:88});
       return Response.json(state.available?[...rows.values()]:[]);
     }
     assert.equal(pathname,'/rest/v1/deferred_owner_work');
@@ -42,31 +42,31 @@ function setup(t) {
 test('missed weekly slot resumes after sync and only acknowledged enqueue is removed',async t=>{
   const {env,rows,state,sent}=setup(t);
   await postpone({...weekly,owner:88,access:'never-save'},env);
-  assert.equal(rows.get(weekly.job).user_id,71);
+  assert.equal(rows.get(weekly.job).user_id,88);
   assert.ok(!JSON.stringify([...rows.values()]).includes('never-save'));
   assert.deepEqual(sent,[]);
   t.mock.timers.tick(7200000);
   state.available=true;
   state.fail=true;
-  await assert.rejects(wake(env));
+  await assert.rejects(wake(env,88));
   assert.equal(rows.size,1);
   state.fail=false;
-  await wake(env);
-  await wake(env);
+  await wake(env,88);
+  await wake(env,88);
   assert.deepEqual(sent,[{...weekly,resumed:true}]);
   assert.equal(rows.size,0);
 });
 
-test('after Taipei midnight stale report cannot enter next week; daily uses assigned admin',async t=>{
+test('after Taipei midnight stale report cannot enter next week; daily uses assigned account',async t=>{
   const {env,rows,state,sent}=setup(t);
   await postpone(weekly,env);
   t.mock.timers.setTime(daily+1000);
-  const event={kind:'cron',job:'daily_training_sync',scheduled_at:daily};
+  const event={uid:88,kind:'cron',job:'daily_training_sync',scheduled_at:daily};
   await postpone(event,env);
-  assert.equal(rows.get(event.job).user_id,92);
+  assert.equal(rows.get(event.job).user_id,88);
   t.mock.timers.setTime(sunday+10800000);
   state.available=true;
-  await wake(env);
+  await wake(env,88);
   assert.deepEqual(sent,[{...event,resumed:true}]);
   t.mock.timers.setTime(daily+86400000-1);
   assert.equal(dailySlot(sent[0]),new Date(daily).toISOString());
@@ -78,10 +78,10 @@ test('after Taipei midnight stale report cannot enter next week; daily uses assi
 test('valid ingest id survives a sync racing admission; unrelated work is rejected',async t=>{
   const {env,state,sent}=setup(t);
   state.available=true;
-  const ingest={kind:'ingest',request_id:uuid};
+  const ingest={uid:88,kind:'ingest',request_id:uuid};
   await postpone({...ingest,access:'discard'},env);
-  await postpone({kind:'ingest'},env);
-  assert.deepEqual(sent,[ingest,{kind:'ingest'}]);
+  await postpone({uid:88,kind:'ingest'},env);
+  assert.deepEqual(sent,[ingest,{uid:88,kind:'ingest'}]);
   for(const event of [{kind:'telegram'}, {...ingest,request_id:'bad'}, {...weekly,scheduled_at:sunday-60000}])
     await assert.rejects(postpone(event,env));
 });

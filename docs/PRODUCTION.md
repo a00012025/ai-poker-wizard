@@ -1,6 +1,6 @@
 # 正式環境部署與維運
 
-Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/README.md)。新人先由 Telegram 私訊配對一次。側欄日常操作只連 api.ai-poker-wizard.app 與 GTO Wizard。每人使用自己的訂閱，線上 Ledger 匯入、實戰弱點與週報仍限 owner。
+Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/README.md)。新人先由 Telegram 私訊配對一次。側欄日常操作只連 api.ai-poker-wizard.app 與 GTO Wizard。每人使用自己的訂閱與獨立帳本。私訊 Bot 用 `/schedule` 查詢設定，`/schedule on` 啟用每日匯入、訓練同步與週報，`/schedule off` 停用。新帳號預設關閉，原帳本持有者沿用既有排程。
 
 ## 部署邊界
 
@@ -24,6 +24,10 @@ Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/RE
 3. 合併後依[部署技能](../.claude/skills/deploy-production/SKILL.md) 從乾淨 main 執行 `bash scripts/deploy.sh`。資料庫先由 Hyperdrive 測試交易，再用 `supabase db push` 套用 migration。舊版同步 Function 用 `--use-api` 在服務端打包。部署 Workers、Queue、Cron 和 Telegram webhook 後檢查網站、API、MCP、消費者及排程。初次設定或輪替另見[同步與復原](GTOW_TOKEN_SYNC_DEPLOY.md)。
 4. `cloudflare/jobs.json` 以 UTC 設定排程，對應台北時間每日 05:00 匯入、23:55 同步訓練、週日 21:00 發布週報。用 Telegram getWebhookInfo 檢查網址及待處理數。確認未配對請求回 401，再以自己的已配對裝置驗收訓練、收藏及同步。
 5. **授權限制**。依賴 GTOW 的 Worker 查詢需本人尚未到期的瀏覽器授權。到期後開啟 GTO Wizard，確認登入並透過 Extension 同步。排程遇到授權到期可能無法完成，重新同步後先檢查該次狀態。有效期間遇到 401 不得提早換發。
+
+## 本機 GTOW 授權診斷
+
+執行 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python scripts/refresh_owner_access.py --verify`。腳本只使用 `OWNER_CHAT_ID`，有效授權直接沿用。到期後由既有憑證管理程式在每人交易鎖內換發、寫回並回讀比對。加入 `--verify` 會額外查詢一頁最多一手的 Analyze 清單，只顯示驗證結果。失敗時回傳非零狀態，請重新同步。勿把任何憑證放在命令列或日誌。
 
 ## 歷史資料維護
 
@@ -51,3 +55,10 @@ uv run --no-project --python 3.12 --with-requirements requirements-dev.txt pytho
 先查 Cloudflare Queues、`scheduled_jobs`、`gtow_ingest_requests`、`companion_operations` 和 `telegram_updates`。長匯入可能遇到資源限制。外部服務已完成但資料庫尚未記帳時，重送可能造成重複操作。核對手牌、練習或推送結果後再處理。
 
 回退時選擇與現有事件及資料庫相容的整組 Worker 版本，先還原私有服務，再還原公開入口並重新核對排程與 webhook。保留待處理事件及資料庫欄位。舊版依賴來源站，直接回退公開入口可能中斷服務。勿啟動舊的 Telegram polling。
+
+## 個人帳本遷移與驗收
+
+- 遷移前確認成功的匯入與線下場次都指向同一個既有帳號，並確認沒有進行中的舊版匯入。資料庫從這兩項證據決定歷史資料歸屬。有歧義時遷移會停止。保留原始手牌、決策、封存、場次、練習佇列、週報和排程紀錄，既有逐人歸屬的資料不重分配。
+- 私有 Worker 與維運 CLI 在每筆交易內使用 `apw_member` 角色與 `apw.user_id`。PostgreSQL 列級安全性（RLS）只允許存取該帳號的資料。由 CLI 維護特定帳號時設定 `GTOW_USER_ID`，未指定時使用 `OWNER_CHAT_ID`。直接以資料庫管理員身分查詢會略過 RLS，必須明確指定使用者並以複合鍵連接各表。
+- 每個排程以使用者、任務與時間共同去重。只有啟用且已綁定的帳號會排入。停用時清除待執行的自動任務，保留手動匯入。GTOW 授權過期時需先重新同步。手動匯入與配對都不會自動開啟排程。
+- 切換後比對各表總數、歷史歸屬、啟用排程人數、私訊選單與管理員選單。舊版 SQL 使用單欄衝突鍵，無法在新帳本安全執行。發現問題先暫停消費並向前修復，勿回退到單人版 Worker。

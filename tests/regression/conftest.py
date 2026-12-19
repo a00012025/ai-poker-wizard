@@ -16,6 +16,16 @@ def offline_session(monkeypatch):
 
 @pytest.fixture(scope="session")
 def postgres():
+    yield from _postgres_server()
+
+
+@pytest.fixture
+def fresh_postgres():
+    """Migration replay commits transactions and needs a dedicated cluster."""
+    yield from _postgres_server()
+
+
+def _postgres_server():
     """Share one local server, with a new connection per scenario and temporary tables."""
     import asyncio
     import shutil

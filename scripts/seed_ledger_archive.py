@@ -13,7 +13,9 @@ from src.ledger.archive import seed_archive
 
 
 async def main():
-    root = cli.ROOT / "data" / "gtow_raw"
+    if cli.data_root() != cli.ROOT / "data":
+        raise SystemExit("The legacy filesystem archive belongs to OWNER_CHAT_ID")
+    root = cli.data_root() / "gtow_raw"
     if not root.is_dir():
         raise SystemExit("No local GTOW archive")
     async with cli.connection() as conn:

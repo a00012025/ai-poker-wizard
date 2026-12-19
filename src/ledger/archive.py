@@ -1,4 +1,4 @@
-"""Compressed GTOW responses for the owner-only online ledger."""
+"""Compressed GTOW responses for the account-scoped online ledger."""
 import gzip
 import json
 import os
@@ -41,8 +41,13 @@ def read_detail(path):
         kind, hand = args
         return run_sync(fetch(pool, kind, [hand])).get(hand)
     import psycopg2
+    from src.ledger.local import member_id
+
+    uid = member_id()
     with closing(psycopg2.connect(os.environ["SUPABASE_CONN"], connect_timeout=10)) as conn:
         with conn.cursor() as cur:
+            cur.execute("SET LOCAL ROLE apw_member")
+            cur.execute("SELECT set_config('apw.user_id', %s, true)", (str(uid),))
             cur.execute("SELECT payload FROM ledger_archive WHERE kind=%s AND hand_id=%s", args)
             row = cur.fetchone()
             return json.loads(gzip.decompress(row[0])) if row else None
@@ -63,7 +68,7 @@ async def save(conn, kind, rows, *, seed=False):
     conflict = "NOTHING" if seed or kind == "list" else "UPDATE SET payload=excluded.payload"
     await conn.executemany(
         "INSERT INTO ledger_archive (kind, hand_id, payload) VALUES ($1,$2,$3) "
-        f"ON CONFLICT (kind,hand_id) DO {conflict}",
+        f"ON CONFLICT (user_id,kind,hand_id) DO {conflict}",
         [(kind, hid, gzip.compress(json.dumps(value, separators=(",", ":")).encode(), mtime=0))
          for hid, value in rows.items()])
 

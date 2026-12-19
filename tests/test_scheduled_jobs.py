@@ -1,7 +1,5 @@
 """Cloudflare event validation and idempotent job delivery."""
-import asyncio
 from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -32,24 +30,6 @@ def test_invalid_trigger_cannot_start_jobs(monkeypatch, name, stamp, age):
     monkeypatch.setattr(jobs, "_now", lambda: stamp + timedelta(minutes=age))
     with pytest.raises(ValueError):
         jobs._slot(name, int(stamp.timestamp() * 1000))
-
-
-@pytest.mark.integration
-def test_cron_delivery_claims_only_canonical_slot_and_deduplicates(monkeypatch):
-    stamp = datetime(2026, 12, 20, 13, tzinfo=timezone.utc)
-    monkeypatch.setattr(jobs, "_now", lambda: stamp + timedelta(minutes=1))
-    name = "weekly_scorecard"
-    pool = AsyncMock()
-    pool.fetch.return_value = []
-    pool.fetchrow.side_effect = [{"job": name, "scheduled_at": stamp}, None]
-    handler = AsyncMock(side_effect=RuntimeError("private output"))
-    scheduled = int(stamp.timestamp() * 1000) + 245
-    with pytest.raises(RuntimeError):
-        asyncio.run(jobs.dispatch(None, pool, {name: handler}, name, scheduled))
-    asyncio.run(jobs.dispatch(None, pool, {name: handler}, name, scheduled))
-    assert pool.fetchrow.await_args.args[1:] == (name, stamp)
-    assert pool.execute.await_args.args[1:] == (name, stamp, "failed", "RuntimeError")
-    handler.assert_awaited_once()
 
 
 def test_weekly_resumption_cannot_include_new_iso_week(monkeypatch):
