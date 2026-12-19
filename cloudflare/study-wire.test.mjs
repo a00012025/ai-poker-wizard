@@ -8,7 +8,7 @@ test('the Worker and browser recover all inputs, including exact EV, seat order 
   for(const file of readdirSync(dir).filter(f=>f.endsWith('.json'))){
     const source=JSON.parse(readFileSync(new URL(file,dir),'utf8'));
     const packed=packStudy({[file]:source});
-    const actual=unpackStudy(JSON.parse(packed))[file];
+    const actual=unpackStudy(packed)[file];
     assert.deepEqual(Object.keys(actual),Object.keys(source));
     for(const id of Object.keys(source)){
       assert.deepEqual(actual[id],source[id],file+' / '+id);
@@ -21,7 +21,7 @@ test('repeated masses and hand templates do not couple unrelated decisions',()=>
   const hand={reach:4,freq:[.0001,.9999],ev:[null,.12345]};
   const spot={actions:[{code:'F'},{code:'C'}],hands:{AQs:hand},mass:[1,0,2],mixes:{AQs:[2,18]}};
   const source={'cases.json':{a:spot,b:{...spot,hands:{AQs:{...hand,reach:0}}}}};
-  const decoded=unpackStudy(JSON.parse(packStudy(source)));
+  const decoded=unpackStudy(packStudy(source));
   assert.deepEqual(decoded,source);
   const {a,b}=decoded['cases.json'];
   a.mass[0]=0;
@@ -41,7 +41,7 @@ test('the wire preserves signed zero, nullable actions and values outside the us
     a:base,
     b:{...base,mass:[-0,1],hands:{AQs:{reach:1,freq:[-0,1],ev:[-0,1.0000000000000002]}}},
   }};
-  const result=unpackStudy(JSON.parse(packStudy(files)));
+  const result=unpackStudy(packStudy(files));
   assert.deepEqual(result,files);
   assert.equal(Object.is(result['precision.json'].b.mass[0],-0),true);
 });
@@ -50,7 +50,7 @@ test('a terminal row with no action columns does not offset the next hand',()=>{
   const done={actions:[],hands:{QQ:{reach:.2,freq:[],ev:[]}}};
   const later={actions:[{code:'X'}],hands:{JJ:{reach:.9,freq:[1],ev:[5]}}};
   const cases={example:{done,later}};
-  const result=unpackStudy(JSON.parse(packStudy(cases)));
+  const result=unpackStudy(packStudy(cases));
   assert.deepEqual(result.example.later,later);
   assert.deepEqual(result.example.done,done);
 });
@@ -59,5 +59,45 @@ test('embedded labels cannot end or interpolate the browser’s raw JSON templat
   const files={plain:{note:'price $3, ${2+2}, `quoted`, \\server\\files, 第一課'}};
   const data=packStudy(files);
   assert.doesNotMatch(data,/`|\$\{/);
-  assert.deepEqual(unpackStudy(JSON.parse(data)),files);
+  assert.deepEqual(unpackStudy(data),files);
+});
+
+test('a Worker request can release hand, mix, mass and suit tables without changing the next read',()=>{
+  const hand={reach:4,freq:[1,0],ev:[-0,.12]};
+  const node={actions:[{code:'F'},{code:'C'}],hands:{A2s:hand},mass:[4],mixes:{A2s:[20,0]}};
+  const rows=[['As2s',0,0],['QhQs',37,101],['QsQh',37,100],['2sAs',100,256]];
+  const input={'nodes.json':{spot:node},'equity.json':{spot:{players:{BB:{rows}}}}};
+  const memo=new Map();
+  const data=unpackStudy(packStudy(input),memo);
+  const read=()=>{
+    const n=data['nodes.json'].spot;
+    return [n.hands,n.mixes,n.mass,data['equity.json'].spot.players.BB.rows];
+  };
+  const first=read();
+  assert.deepEqual(first,[node.hands,node.mixes,node.mass,rows]);
+  read().forEach((value,i)=>assert.equal(value,first[i]));
+  memo.clear();
+  const next=read();
+  next.forEach((value,i)=>assert.notEqual(value,first[i]));
+  assert.deepEqual(next,first);
+});
+
+test('the compact equity representation avoids one JSON array per suit combination',()=>{
+  const data=JSON.parse(readFileSync(new URL('equity.json',dir),'utf8'));
+  const full=JSON.stringify(data);
+  // A deployment with hundreds of boards must not retain a second copy of every row.
+  assert.ok(packStudy({'equity.json':data}).length<full.length/2);
+});
+
+test('table URLs retain query order, empty fields and distinct action lines without repeating the full query',()=>{
+  const prefix='https://app.gtowizard.com/solutions?gametype=MTTGeneral_ICM8m1000PTFT&depth=35.125'+
+    '&stacks=35.125-23.125-26.125-75.125-12.125-20.125-17.125-32.125&gmfft_sort_key=0'+
+    '&gmfft_sort_order=desc&solution_type=gwiz&gmfs_solution_tab=ai_sols&soltab=strategy';
+  const spot={hands:{},actions:[],mixes:{AJs:[0,8,12],AJo:[5,15,0]}};
+  const nodes=Object.fromEntries(Array.from({length:24},(_,i)=>['s'+i,{
+    ...spot,url:prefix+'&preflop_actions=F-F-R'+i+'&tag=a%26b&&tag=&',
+  }]));
+  const data=packStudy({nodes});
+  assert.deepEqual(unpackStudy(data).nodes,nodes);
+  assert.ok(data.length<prefix.length*Object.keys(nodes).length);
 });

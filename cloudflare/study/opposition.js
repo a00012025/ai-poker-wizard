@@ -27,12 +27,16 @@ export function available(hero,k){
 
 const cache=new WeakMap();
 function holdingRows(n){
-  if(!cache.has(n)){
-    const rows=matrixCells(n).map(({name},i)=>({name,i,mass:n.mass[i]/100,
-      freq:n.hands[name]?.freq||approximate(n,name)}));
-    cache.set(n,rows);
+  // Nodes live for the whole isolate. Their decoded hands only live for this
+  // request, so holding the node as a key would pin every reconstructed range.
+  const hands=n.hands;
+  if(!cache.has(hands)){
+    const mass=n.mass;
+    const rows=matrixCells(n).map(({name},i)=>({name,i,mass:mass[i]/100,
+      freq:hands[name]?.freq||approximate(n,name)}));
+    cache.set(hands,rows);
   }
-  return cache.get(n);
+  return cache.get(hands);
 }
 
 export function opposition(n,hero){

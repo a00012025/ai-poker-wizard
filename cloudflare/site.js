@@ -173,19 +173,25 @@ import {tableStyle} from './study/table-style.js';
 import {readingStyle} from './study/reading-style.js';
 import {figureStyle} from './study/figure-style.js';
 
-// Every request gets an independent stream. Reuse only the public, immutable bytes.
-let studyChunks;
+// Encode only what the reader has requested. A cancelled download leaves no
+// full-size byte copy on the isolate. encodeInto never splits a UTF-8 character.
 function studyScript(){
-  if(!studyChunks){
-    const encoder=new TextEncoder();
-    // Encode the large ASCII data separately from the localized UI.
-    const {prefix,data,suffix}=STUDY_SCRIPT;
-    studyChunks=[prefix,data,suffix].map(part=>encoder.encode(part));
-  }
+  const encoder=new TextEncoder();
+  const {prefix,data,suffix}=STUDY_SCRIPT,parts=[prefix,data,suffix];
+  let index=0,offset=0;
   return new ReadableStream({
-    start(controller){
-      for(const bytes of studyChunks)controller.enqueue(bytes);
-      controller.close();
+    pull(controller){
+      const text=parts[index];
+      const bytes=new Uint8Array(Math.min(65536,3*(text.length-offset)));
+      // Limit the input as well. One extra code unit keeps the low surrogate
+      // available if a pair begins at the boundary.
+      const {read,written}=encoder.encodeInto(text.slice(offset,offset+bytes.length+1),bytes);
+      controller.enqueue(bytes.subarray(0,written));
+      offset+=read;
+      if(offset===text.length){
+        offset=0;
+        if(++index===parts.length)controller.close();
+      }
     },
   });
 }
@@ -196,8 +202,11 @@ function currentScript(request){
   return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===STUDY_SCRIPT.etag.slice(2));
 }
 
-export default {
-  fetch(request) {
+// Lesson construction reads some hands during module evaluation. Drop those
+// too. Rendering is synchronous and the script stream only reads packed text.
+STUDY_MEMO.clear();
+function fetchPage(request){
+  try{
     if (!["GET", "HEAD"].includes(request.method)) {
       return new Response(null, {status:405, headers:{Allow:"GET, HEAD"}});
     }
@@ -238,8 +247,11 @@ export default {
         "X-Content-Type-Options": "nosniff",
       },
     });
-  },
-};
+  }finally{
+    STUDY_MEMO.clear();
+  }
+}
+export default {fetch:fetchPage};
 
 function initialView(path,html,lesson){
   if(lesson)return frame(lesson.topic?'map':'advanced',readingPage(lesson,neighbors(lesson))+
