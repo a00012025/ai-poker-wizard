@@ -58,7 +58,7 @@ uv run --no-project --python 3.12 --with-requirements requirements-strategy.txt 
 | ChatGPT | `https://chatgpt.com/oauth/client.json` | `https://chatgpt.com/connector_platform_oauth_redirect` | `private_key_jwt` |
 | Claude | `https://claude.ai/oauth/mcp-oauth-client-metadata` | `https://claude.ai/api/mcp/auth_callback` | `none`，搭配 PKCE |
 
-只有 Telegram 連線開放給第三方應用。用 Auth0 內部 Client ID 對正式 MCP API 個別核發 user grant，僅授予 `review:read`。保留現有預註冊應用，將兩個新應用的內部 ID 和完整 CIMD URL 加到 [Post Login Action](../cloudflare/auth0_login.cjs) 的 `APW_CLIENTS` 及私有 `.env.mcp` 的 `APW_OAUTH_CLIENT_IDS`，用逗號分隔並精確比對。分別部署 Action 與 Worker。撤銷時移除該應用的 grant 及兩份清單中的 ID 和 URL，重新部署。
+所有 MCP 應用只開放 `telegram-oidc` 連線，沿用 Auth0 Universal Login 的品牌設定。用 Auth0 內部 Client ID 對正式 MCP API 個別核發 user grant，僅授予 `review:read`。保留現有預註冊應用，將兩個新應用的內部 ID 和完整 CIMD URL 加到 [Post Login Action](../cloudflare/auth0_login.cjs) 的 `APW_CLIENTS` 及私有 `.env.mcp` 的 `APW_OAUTH_CLIENT_IDS`，用逗號分隔並精確比對。分別部署 Action 與 Worker。撤銷時移除該應用的 grant 及兩份清單中的 ID 和 URL，重新部署。
 
 ## 驗收
 

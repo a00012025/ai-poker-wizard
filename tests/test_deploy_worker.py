@@ -116,7 +116,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 keys[name] = bindings["APW_HAND_KEY"]["text"]
             if request.method == "PUT" and request.url.path.endswith("/apw-mcp"):
                 assert keys["apw-hands"] == keys["apw-ranges"] == keys["apw-mcp"]
-                assert bindings["APW_MCP_ADDITIONAL_TELEGRAM_IDS"]["text"] == "51,53"
+                assert "APW_MCP_ADDITIONAL_TELEGRAM_IDS" not in bindings
                 assert bindings["APW_ALLOWED_TELEGRAM_ID"]["text"] == "42"
                 assert bindings["HANDS"]["service"] == "apw-hands"
                 assert bindings["NODES"]["service"] == "apw-hands"
@@ -187,10 +187,11 @@ def test_preflight_is_local_and_rejects_missing_configuration(rollout, tmp_path)
     assert not rollout[0]
 
 
-def test_invalid_mcp_review_list_stops_preflight(rollout, tmp_path):
+@pytest.mark.parametrize("owner", ["0", "01", "-1", "42,,88", "*", str(2**52)])
+def test_invalid_mcp_owner_stops_preflight(rollout, tmp_path, owner):
     sys.argv.append("--preflight")
     with (tmp_path / ".env.mcp").open("a") as config:
-        config.write("APW_MCP_ADDITIONAL_TELEGRAM_IDS=51,*\n")
+        config.write(f"APW_ALLOWED_TELEGRAM_ID={owner}\n")
     with pytest.raises(ValueError):
         worker.main()
     assert not rollout[0]

@@ -19,7 +19,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
-from src.post_session.access import USER, allowed_telegram_ids, is_telegram_id
+from src.post_session.access import is_telegram_id
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.worker_nodes import NodeTools, TOOLS
@@ -44,8 +44,7 @@ class BrokerVerifier(TokenVerifier):
     """Verify the broker's Telegram-bound access token, never an ID token."""
 
     def __init__(self, issuer: str, jwks_url: str, resource: str, telegram_claim: str,
-                 client_ids: frozenset[str], allowed_telegram_id: str,
-                 additional_telegram_ids: str = ""):
+                 client_ids: frozenset[str]):
         for url in (issuer, jwks_url, resource):
             _https_url(url)
         if not client_ids:
@@ -55,7 +54,6 @@ class BrokerVerifier(TokenVerifier):
         self.resource = resource
         self.telegram_claim = telegram_claim
         self.client_ids = client_ids
-        self.configured_ids = allowed_telegram_ids(allowed_telegram_id, additional_telegram_ids)
 
     def _verify(self, token: str) -> AccessToken | None:
         def reject(reason: str) -> None:
@@ -83,7 +81,7 @@ class BrokerVerifier(TokenVerifier):
             if not isinstance(actor, str):
                 reject("actor_missing" if actor is None else "actor_type")
                 return None
-            if not is_telegram_id(actor) and actor not in self.configured_ids:
+            if not is_telegram_id(actor):
                 reject("actor_mismatch")
                 return None
             if not isinstance(client, str) or client not in self.client_ids:
@@ -116,7 +114,7 @@ class BrokerVerifier(TokenVerifier):
 
 def _owner() -> str:
     token = get_access_token()
-    if not token or not token.subject or not USER.fullmatch(token.subject):
+    if not token or not token.subject or not is_telegram_id(token.subject):
         raise PermissionError("Telegram identity missing")
     return token.subject
 
@@ -433,8 +431,6 @@ def main() -> None:
         issuer, os.environ["APW_OAUTH_JWKS_URL"], resource,
         os.environ["APW_TELEGRAM_ID_CLAIM"],
         frozenset(c.strip() for c in os.environ["APW_OAUTH_CLIENT_IDS"].split(",") if c.strip()),
-        allowed_telegram_id=os.environ["APW_ALLOWED_TELEGRAM_ID"],
-        additional_telegram_ids=os.getenv("APW_MCP_ADDITIONAL_TELEGRAM_IDS", ""),
     )
     server = build_server(LiveGTOW(), verifier, issuer, resource,
                           host=os.environ.get("APW_MCP_HOST", "127.0.0.1"),

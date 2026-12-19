@@ -20,14 +20,8 @@ async function login(user, client = 'chatgpt', connection = 'Username-Password-A
   return result;
 }
 
-test('only the designated database account can use the reviewer ID on ChatGPT', async () => {
-  assert.deepEqual(await login(account), {actor: reviewer});
-  for (const user of [
-    {...account, user_id: 'auth0|other'},
-    {...account, app_metadata: {...account.app_metadata, apw_user_id: '42'}},
-    {...account, app_metadata: {apw_user_id: reviewer}},
-    {user_id: account.user_id, user_metadata: account.app_metadata},
-  ]) assert.deepEqual(await login(user), {denied:true});
+test('database login is denied even with the old review account configuration', async () => {
+  assert.deepEqual(await login(account), {denied:true});
   assert.deepEqual(await login(account, 'other'), {denied:true});
   assert.deepEqual(await login(account, 'unrelated'), {});
 });

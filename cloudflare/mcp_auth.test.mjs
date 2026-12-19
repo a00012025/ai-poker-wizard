@@ -55,7 +55,7 @@ test('validate broker signature, review scope and Telegram binding against trust
   const configured={...env,APW_MCP_ADDITIONAL_TELEGRAM_IDS:'43, '+reviewer};
   assert.equal(await authorizeMcp(post(await token({actor:'44'})),configured),44);
   assert.equal(await authorizeMcp(post(await token({actor:String(2**52-1)})),env),2**52-1);
-  assert.equal(await authorizeMcp(post(await token({actor:reviewer})),configured),2**52);
+  assert.equal((await authorizeMcp(post(await token({actor:reviewer})),configured)).status,401);
   assert.equal(await authorizeMcp(post(valid),env),42);
   assert.equal(await authorizeMcp(post(await token({client_id:'beta'},{typ:'application/at+jwt'}),
     {Origin:base}),env),42);
