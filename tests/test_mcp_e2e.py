@@ -60,7 +60,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
         "query_aggregate_report", "normalize_preflop_node", "get_coaching_guide", "parse_hand_text",
         "search_solver_solutions", "query_icm_pressure", "query_range_breakdown",
         "compare_action_ev", "compare_solver_spots",
-        "search_strategy_articles", "read_strategy_article",
+        "search_strategy_articles",
     }
     assert all("GTOW" not in str(t) and "GTO Wizard" not in str(t) for t in tools)
     assert all("thought_process" not in t["inputSchema"]["properties"] for t in tools)
@@ -68,7 +68,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert published["protocolVersions"][0] == init["protocolVersion"]
     assert published["serverInfo"] == init["serverInfo"]
     assert published["instructions"] == init["instructions"]
-    assert published["tools"] + published["strategy"]["tools"] == tools
+    assert published["tools"] + [published["strategy"]["tool"]] == tools
     assert published["guide"] | {"workflows": {
         **published["guide"]["workflows"], "strategy_articles": published["strategy"]["workflow"],
     }} == guide
@@ -78,9 +78,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
         r["uri"]: rpc("resources/read", uri=r["uri"])["contents"][0]["text"] for r in resources
     }
     flows = guide["workflows"]
-    assert [step["tool"] for step in flows["strategy_articles"]] == [
-        "search_strategy_articles", "read_strategy_article",
-    ]
+    assert [step["tool"] for step in flows["strategy_articles"]] == ["search_strategy_articles"]
     assert flows["board_comparison"][0]["tool"] == "query_aggregate_report"
     assert flows["completed_hand"][0]["tool"] == "analyze_text_hand"
     assert any(step["tool"] == "advance_solver_node" for step in flows["followup_bet_size"])
@@ -88,24 +86,38 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     fetch.assert_not_called()
 
 
-def test_owner_reads_the_matched_section_with_its_source_without_solver_access(server, monkeypatch):
+def test_owner_can_broaden_article_search_after_no_format_match_without_solver_access(server, monkeypatch):
     rpc, fetch = server
-    hit = {"article_id": 91, "section": 2, "url": "https://blog.gtowizard.com/example/",
-           "title": "Bubble factors", "source": "gtowizard"}
+    hit = {"article_id": 91, "url": "https://blog.gtowizard.com/example/",
+           "title": "Blind defense", "author": "Emma", "source": "gtowizard", "excerpt": "Study",
+           "indexed_at": "2026-12-20T12:00:00Z", "match_type": "semantic",
+           "derived_tags": ["blind defense", "preflop"],
+           "tags": ["Multi-Table Tournaments", "Preflop"], "formats": ["mtt"], "format_basis": "tags"}
     db = AsyncMock()
     db.fetchval.side_effect = [
-        json.dumps({"status": "ok", "results": [{**hit, "excerpt": "Example"}]}),
-        json.dumps({"status": "ok", **hit, "text": "Example passage", "next_section": 3}),
+        json.dumps({"status": "no_results", "results": [], "semantic_available": False}),
+        json.dumps({"status": "ok", "results": [hit], "semantic_available": True}),
     ]
+    vector = [1.0] + [0.0] * 511
+    response = Mock()
+    response.json.return_value = {"data": [{"index": 0, "embedding": vector}]}
+    embed = Mock(side_effect=[TimeoutError("provider unavailable"), response])
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setattr("requests.post", embed)
     monkeypatch.setenv("SUPABASE_CONN", "postgresql://fixture")
     monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
-    search = rpc("tools/call", name="search_strategy_articles", arguments={"query": "bubble factor"})
+    filtered = rpc("tools/call", name="search_strategy_articles",
+                   arguments={"query": "blind defense", "game_format": "cash"})
+    assert filtered["structuredContent"]["status"] == "no_results"
+    assert filtered["structuredContent"]["semantic_available"] is False
+    search = rpc("tools/call", name="search_strategy_articles", arguments={"query": "blind defense"})
+    assert search["structuredContent"]["semantic_available"] is True
     result, = search["structuredContent"]["results"]
-    article = rpc("tools/call", name="read_strategy_article", arguments={
-        "article_id": result["article_id"], "section": result["section"],
-    })["structuredContent"]
-    assert article == {"status": "ok", **hit, "text": "Example passage", "next_section": 3}
-    assert [call.args[1:] for call in db.fetchval.await_args_list] == [("bubble factor", 5), (91, 2)]
+    assert result == hit
+    assert [call.args[1:] for call in db.fetchval.await_args_list] == [
+        ("blind defense", 5, "cash", None), ("blind defense", 5, None, vector),
+    ]
+    assert [call.kwargs["json"]["input"] for call in embed.call_args_list] == [["blind defense"]] * 2
     fetch.assert_not_called()
 
 
@@ -116,13 +128,15 @@ def test_invited_mcp_user_cannot_discover_or_call_private_article_tools(server, 
     published = catalog()
     rpc, fetch = server
     connect = AsyncMock()
+    embed = Mock()
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setattr("requests.post", embed)
     monkeypatch.setattr("asyncpg.connect", connect)
     assert rpc("tools/list")["tools"] == published["tools"]
     assert rpc("tools/call", name="get_coaching_guide")["structuredContent"] == published["guide"]
-    for name, args in (("search_strategy_articles", {"query": "ICM"}),
-                       ("read_strategy_article", {"article_id": 7})):
-        assert rpc("tools/call", name=name, arguments=args)["isError"]
+    assert rpc("tools/call", name="search_strategy_articles", arguments={"query": "ICM"})["isError"]
     connect.assert_not_awaited()
+    embed.assert_not_called()
     fetch.assert_not_called()
 
 

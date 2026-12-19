@@ -29,6 +29,13 @@ async def dispatch(event, fetch, env):
 
     try:
         async with asyncio.timeout(240):
+            if path == "mcp/strategy_embedding":
+                if str(uid) != env.APW_ALLOWED_TELEGRAM_ID:
+                    return 403, {}
+                query = body.get("query")
+                if not isinstance(query, str) or not query.strip() or len(query) > 160:
+                    return 400, {}
+                return 200, {"result": {"embedding": await services.strategy_embedding(query)}}
             if path in ("jobs/ingest","jobs/weekly","jobs/live","telegram/update"):
                 from src.worker_events import run
                 return await run(event,env,services,provider)

@@ -17,7 +17,7 @@
 | 初次復盤與追問共用的提示、四花色顯示與 MCP 工具 | `src/coach/prompts.py`、`src/hands/card_display.py`、`src/coach/mcp.py` |
 | 首次教練回覆與決策節點預查 | `src/coach/initial.py`、`src/coach/context.py` |
 | 追問的上下文、工具呼叫與次數上限 | `src/coach/runtime.py`、`src/coach/evidence.py` |
-| [本人賽後文章搜尋、分段閱讀與每週同步](POST_SESSION_MCP.md#私人策略文章庫) | `src/strategy/`、`scripts/sync_strategy.py`、`scripts/systemd/` |
+| [本人賽後文章語意搜尋與每週同步](POST_SESSION_MCP.md#私人策略文章索引) | `src/strategy/`、`scripts/sync_strategy.py`、`scripts/systemd/` |
 | [Model Context Protocol（MCP）](POST_SESSION_MCP.md) 的獨立身分驗證、查詢、節點導覽與手牌分析 | `src/post_session_mcp.py`、`src/post_session/` |
 
 教練預設使用 `gpt-6.3-astra`，推理等級為 `medium`。初次復盤依序讀取每個 Hero 決策的手牌與範圍策略，同街多次決策分開編號。初次復盤與追問均可透過 Telegram 使用者身分呼叫 MCP 共用工具，HTTP 端沿用 OAuth。教練自行決定是否補查，每次回答預設最多 12 輪、共 24 次工具呼叫。追問附上每個已解決策的 `followup_spot`，沿用行動線換牌面時可直接替換 `board`，用 `query_spot_solution` 查該手牌的策略。系統直接採用模型回答，處理牌面顯示與追問按鈕。模型失敗或沒有產生回答時，由入口處理錯誤，對話歷史保持不變。

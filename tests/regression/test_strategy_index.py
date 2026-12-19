@@ -47,49 +47,54 @@ def rpc(db, sql, *args):
         return cur.fetchone()[0]
 
 
-def test_private_search_read_and_atomic_replacement(database):
-    assert rpc(database, "search_strategy_articles('bubble',5)")["status"] == "empty_index"
-    from src.strategy.index import Change, Collection, publish
+def embed(texts):
+    return [[1.0, *([0.0] * 511)] for text in texts]
+
+
+def test_private_search_returns_only_index_and_replaces_stale_content(database):
+    from src.strategy.index import Change, Collection, prepare, publish
     from src.strategy.sources import Article
 
+    assert rpc(database, "search_strategy_articles('bubble',5)")["status"] == "empty_index"
     url = "https://upswingpoker.com/strategy-example/"
     article = Article(
         url=url,
         title="Bubble 3-bets",
         author="Ada",
-        body=("Risk premium changes. " * 150) + "\nA rare blocker example.",
+        body=("Risk premium changes. " * 150) + " A private appendix.",
     )
-    publish(database, "upswing", Collection({url}, [Change(url, "v1", article)]))
+
+    def provider(texts):
+        assert "private appendix" not in str(texts)
+        return embed(texts)
+
+    result = Collection({url}, [Change(url, "v1", article)])
+    publish(database, "upswing", result, prepare(result, provider))
     with database.cursor() as cur:
         cur.execute("set local role service_role")
-    hits = rpc(database, "search_strategy_articles('bubble 3bet',5)")["results"]
-    assert len(hits) == 1
-    assert hits[0]["url"] == url and hits[0]["author"] == "Ada"
-    first = hits[0]["article_id"]
-    (hit,) = rpc(database, "search_strategy_articles('blockers',5)")["results"]
-    assert hit["section"] > 0
-    part = rpc(database, "read_strategy_article(%s,%s)", first, hit["section"])
-    assert part["url"] == url and "rare blocker" in part["text"] and part["next_section"] is None
-    assert rpc(database, "read_strategy_article(%s,0)", first)["next_section"] == 1
-    assert rpc(database, "read_strategy_article(%s,99)", first)["status"] == "not_found"
+    answer = rpc(database, "search_strategy_articles('bubble 3bet',5)")
+    assert not answer["semantic_available"]
+    (hit,) = answer["results"]
+    assert hit["url"] == url and hit["author"] == "Ada" and hit["match_type"] == "keyword"
+    assert "Risk premium" in hit["excerpt"] and len(hit["excerpt"]) <= 420
+    assert "embedding" not in hit and "text" not in hit and "private appendix" not in str(hit)
     assert rpc(database, "search_strategy_articles('abc',9)")["status"] == "invalid_input"
     with database.cursor() as cur:
         cur.execute("reset role")
     revised = Article(url=url, author="Ada", title="Revised", body="Single paragraph.")
-    publish(database, "upswing", Collection({url}, [Change(url, "v2", revised)]))
-    assert rpc(database, "search_strategy_articles('blockers',5)")["status"] == "no_results"
-    assert rpc(database, "read_strategy_article(%s,0)", first)["title"] == "Revised"
-    assert rpc(database, "read_strategy_article(%s,1)", first)["status"] == "not_found"
+    result = Collection({url}, [Change(url, "v2", revised)])
+    publish(database, "upswing", result, prepare(result, embed))
+    assert rpc(database, "search_strategy_articles('bubble',5)")["status"] == "no_results"
 
 
 @pytest.mark.parametrize("role", ["anon", "authenticated"])
 def test_no_direct_client_permissions(database, role):
     with database.cursor() as cur:
         cur.execute(
-            "select has_table_privilege(%s, 'strategy_sections', 'SELECT'),"
-            "has_function_privilege(%s, 'search_strategy_articles(text,integer)', 'EXECUTE'),"
-            "has_function_privilege(%s, 'read_strategy_article(integer,integer)', 'EXECUTE')",
-            (role, role, role),
+            "select has_table_privilege(%s, 'strategy_articles', 'SELECT'),"
+            "has_function_privilege(%s, 'search_strategy_articles(text,integer,text,real[])', 'EXECUTE'),"
+            "to_regprocedure('read_strategy_article(integer,integer)') is not null",
+            (role, role),
         )
         assert cur.fetchone() == (False, False, False)
 
@@ -114,10 +119,10 @@ def test_sync_only_fetches_changes_and_preserves_last_good_version(database):
             return Article(url=url, title="Turn probes", body="An example", author="Ada")
 
     source = Source()
-    refresh(lambda: nullcontext(database), source, "gtowizard")
+    refresh(lambda: nullcontext(database), source, "gtowizard", embed=embed)
     source.calls.clear()
     source.updated_at[urls[1]] = "2"
-    result = refresh(lambda: nullcontext(database), source, "gtowizard")
+    result = refresh(lambda: nullcontext(database), source, "gtowizard", embed=embed)
     assert source.calls == [urls[1]] and result.failed == [urls[1]]
     assert {
         hit["url"] for hit in rpc(database, "search_strategy_articles('probe',5)")["results"]
@@ -136,3 +141,57 @@ def test_sync_only_fetches_changes_and_preserves_last_good_version(database):
 )
 def test_poker_spellings_match_in_search(database, phrase, keyword):
     assert rpc(database, "strategy_terms(%s) = strategy_terms(%s)", phrase, keyword)
+
+
+def test_semantic_and_keyword_matches_respect_format_before_ranking(database):
+    from src.strategy.index import Change, Collection, prepare, publish
+    from src.strategy.sources import Article
+
+    def change(slug, tags):
+        url = f"https://upswingpoker.com/{slug}/"
+        return Change(
+            url,
+            "v1",
+            Article(
+                title="Range" if slug == "first" else "Study",
+                url=url,
+                author="Ada",
+                body="Example range.",
+                tags=tags,
+            ),
+        )
+
+    changes = [change("first", ("CASH",)), change("second", ("MTT", "ICM")), change("third", ())]
+    result = Collection({c.origin for c in changes}, changes)
+    x, y = embed(["test"])[0], [0.0, 1.0] + [0.0] * 510
+    publish(database, "upswing", result, prepare(result, lambda _: [x, y, y]))
+    (hit,) = rpc(database, "search_strategy_articles('range',1,'mtt')")["results"]
+    assert hit["url"] == changes[1].origin and hit["tags"] == ["MTT", "ICM"]
+    assert hit["formats"] == ["mtt"] and hit["format_basis"] == "tags"
+    response = rpc(database, "search_strategy_articles('泡沫期',3,'mtt',%s::real[])", y)
+    assert response["semantic_available"]
+    (semantic,) = response["results"]
+    assert semantic["match_type"] == "semantic" and semantic["url"] == changes[1].origin
+    assert not rpc(database, "search_strategy_articles('泡沫期',3,'cash',%s::real[])", y)["results"]
+    assert (
+        rpc(database, "search_strategy_articles('range',1,'cash',%s::real[])", x)["results"][0][
+            "match_type"
+        ]
+        == "hybrid"
+    )
+    assert len(rpc(database, "search_strategy_articles('range',5)")["results"]) == 3
+    assert rpc(database, "search_strategy_articles('range',5,'bad')")["status"] == "invalid_input"
+
+
+def test_format_specific_reference_wins_tie_over_cross_format(database):
+    from src.strategy.index import Change, Collection, prepare, publish
+    from src.strategy.sources import Article
+
+    changes = []
+    for slug, tags in (("mixed", ("CASH", "MTT")), ("specialist", ("MTT",))):
+        url = f"https://blog.gtowizard.com/{slug}/"
+        changes.append(Change(url, "1", Article(url, "Defending", "Against probes", tags=tags)))
+    result = Collection({c.origin for c in changes}, changes)
+    publish(database, "gtowizard", result, prepare(result, embed))
+    hits = rpc(database, "search_strategy_articles('probes',2,'mtt')")["results"]
+    assert [h["formats"] for h in hits] == [["mtt"], ["cash", "mtt"]]

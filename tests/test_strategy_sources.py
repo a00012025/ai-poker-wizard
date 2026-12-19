@@ -26,6 +26,17 @@ class PublicPages:
             assert query["categories[terms][0]"] == ["51"]
             assert query["categories[include_children]"] == ["1"]
             payload = self.pages[int(query["page"][0])]
+        elif path.path in ("/wp-json/wp/v2/categories", "/wp-json/wp/v2/tags"):
+            # Simulate a growing term catalog with a label on its second page.
+            taxonomy = path.path.split("/")[-1]
+            page = int(parse_qs(path.query)["page"][0])
+            terms = {
+                "categories": [(18825, "Cash Games"), (51, "Poker Strategy")],
+                "tags": [(79, "Cash Games"), (18800, "3-Bet &amp; 4-Bet")],
+            }
+            key, name = terms[taxonomy][page - 1]
+            headers = {"X-WP-TotalPages": "2", "X-WP-Total": "2"}
+            payload = 200, headers, json.dumps([{"id": key, "name": name}])
         elif path.path == "/robots.txt" and url not in self.pages:
             payload = "User-agent: *\nDisallow: /ghost/"
         else:
@@ -44,6 +55,8 @@ def wordpress_page(slug):
     post = {
         "link": f"{WP}/{slug}/",
         "modified_gmt": "2026-12-09T00:00:00",
+        "categories": [18825, 51],
+        "tags": [79, 18800],
         "title": {"rendered": "Big &amp; small"},
         "content": {
             "rendered": """
@@ -68,13 +81,26 @@ def test_wordpress_category_includes_children_and_reuses_batch_content():
     )
     first, last = source.discover("upswing")
     assert [first, last] == [f"{WP}/first/", f"{WP}/last/"]
-    assert source.updated_at[last] == "2026-12-09T00:00:00Z"
+    date, labels = source.updated_at[last].split("|", 1)
+    assert date == "2026-12-09T00:00:00Z"
+    assert json.loads(labels) == ["3-Bet & 4-Bet", "Cash Games", "Poker Strategy"]
     assert source.fetch(last) == Article(
         url=last,
         title="Big & small",
         author="Alex Smith",
         body="The flop\n\nHero holds Th Kc.\n\nReveal the answer",
+        tags=("Cash Games", "Poker Strategy", "3-Bet & 4-Bet"),
     )
+
+
+def test_unresolved_term_cannot_silently_remove_the_previous_label():
+    status, headers, payload = wordpress_page("retagged")
+    rows = json.loads(payload)
+    rows[0]["tags"] = [999]
+    pages = {1: (status, headers, json.dumps(rows)), 2: wordpress_page("last")}
+    source = Sources(PublicPages(pages), interval=0)
+    with pytest.raises(ValueError):
+        source.discover("upswing")
 
 
 def test_inconsistent_wordpress_pagination_cannot_silently_drop_articles():
@@ -103,6 +129,11 @@ def test_ghost_preserves_article_context_without_related_cards_or_layout_codes()
     pages = ghost_pages(
         url,
         """
+        <meta property="article:tag" content="MTT">
+        <meta property="article:tag" content="ICM">
+        <body class="post-template tag-hash-import">
+        <span class="post-tags__item">MTT</span>
+        <span class="post-tags__item">PKO</span>
         <h1 class="post-header__title">Stop &amp; Go</h1>
         <a class="post-author__name">Terry</a>
         <div class="post-content">
@@ -118,6 +149,7 @@ def test_ghost_preserves_article_context_without_related_cards_or_layout_codes()
         title="Stop & Go",
         author="Terry",
         body="Fold 40% of the time.\n\nOne\n\nTwo",
+        tags=("MTT", "ICM", "PKO"),
     )
 
 

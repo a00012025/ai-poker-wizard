@@ -7,6 +7,7 @@ Never send cookies from the poker application or use a signed-in API.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ class Article:
     title: str
     body: str
     author: str = ""
+    tags: tuple[str, ...] = ()
 
 
 def _ghost_label(match: re.Match) -> str:
@@ -124,31 +126,47 @@ class Sources:
             return self._gtowizard()
         raise ValueError(f"Unsupported article source: {site}")
 
-    def _upswing(self) -> list[str]:
-        posts = {}
+    def _wordpress(self, collection: str, fields: str, filters: dict | None = None) -> dict:
+        """Read posts and taxonomy names in pages, without per-article requests."""
+        rows = {}
         page, pages = 1, 1
         while page <= pages:
-            # Category 51 is the JSON alternate of /category/poker-strategy/.
-            query = urlencode(
-                {
-                    "categories[terms][0]": 51,
-                    "categories[include_children]": 1,
-                    "per_page": 100,
-                    "_fields": "link,modified_gmt,title,content,yoast_head_json.author",
-                    "page": page,
-                }
-            )
-            response = self._get(_UPSWING, f"{_UPSWING}/wp-json/wp/v2/posts?{query}")
+            query = urlencode({**(filters or {}), "per_page": 100, "_fields": fields, "page": page})
+            response = self._get(_UPSWING, f"{_UPSWING}/wp-json/wp/v2/{collection}?{query}")
             if page == 1:
                 pages = int(response.headers["X-WP-TotalPages"])
                 total = int(response.headers["X-WP-Total"])
-            for post in response.json():
-                url = _article_url(_UPSWING, post["link"])
-                posts[url] = post
-                self.updated_at[url] = post["modified_gmt"] + "Z"
+            for row in response.json():
+                key = _article_url(_UPSWING, row["link"]) if collection == "posts" else row["id"]
+                rows[key] = row
             page += 1
-        if not posts or len(posts) != total:
-            raise ValueError("Incomplete Upswing category pagination")
+        if not rows or len(rows) != total:
+            raise ValueError(f"Incomplete Upswing {collection} pagination")
+        return rows
+
+    def _upswing(self) -> list[str]:
+        # Category 51 is the JSON alternate of /category/poker-strategy/.
+        posts = self._wordpress(
+            "posts",
+            "link,modified_gmt,title,content,yoast_head_json.author,categories,tags",
+            {"categories[terms][0]": 51, "categories[include_children]": 1},
+        )
+        terms = {
+            kind: {
+                key: unescape(row["name"]).strip()
+                for key, row in self._wordpress(kind, "id,name").items()
+            }
+            for kind in ("categories", "tags")
+        }
+        for url, post in posts.items():
+            try:
+                names = (terms[kind][key] for kind in terms for key in post[kind])
+                post["labels"] = tuple(dict.fromkeys(names))
+            except KeyError as exc:
+                raise ValueError(f"Unresolved Upswing term for {url}") from exc
+            # Renaming a term does not necessarily change modified_gmt.
+            labels = json.dumps(sorted(post["labels"]), ensure_ascii=False, separators=(",", ":"))
+            self.updated_at[url] = post["modified_gmt"] + "Z|" + labels
         self._wp_posts = posts
         return list(posts)
 
@@ -173,7 +191,7 @@ class Sources:
         self.updated_at.update(urls)
         return list(urls)
 
-    def _ghost_page(self, url: str) -> BeautifulSoup | None:
+    def _ghost_page(self, url: str) -> tuple[BeautifulSoup, tuple[str, ...]] | None:
         try:
             response = self._get(_GTOW, url)
         except requests.HTTPError as exc:
@@ -188,15 +206,20 @@ class Sources:
                 return None
             raise
         page = BeautifulSoup(response.content, "html.parser", from_encoding="utf-8")
-        tags = set(page.body.get("class", ())) if page.body else set()
-        for tag in page.select('meta[property="article:tag"][content]'):
-            tags.add("tag-" + tag["content"].lower().replace(" ", "-"))
-        return None if self._exclude.intersection(tags) else page
+        names = [
+            tag["content"].strip() for tag in page.select('meta[property="article:tag"][content]')
+        ]
+        names.extend(tag.get_text(strip=True) for tag in page.select(".post-tags__item"))
+        labels = tuple(dict.fromkeys(name for name in names if name and not name.startswith("#")))
+        classes = set(page.body.get("class", ())) if page.body else set()
+        classes.update("tag-" + name.lower().replace(" ", "-") for name in labels)
+        return None if self._exclude.intersection(classes) else (page, labels)
 
     def fetch(self, url: str) -> Article | None:
         """Return None only for a known exclusion, raise on an unexpected layout."""
         if url in self._wp_posts:
             post = self._wp_posts[url]
+            tags = post["labels"]
             if post["content"].get("protected"):
                 return None
             title = BeautifulSoup(post["title"]["rendered"], "html.parser").get_text(strip=True)
@@ -207,9 +230,10 @@ class Sources:
                 # Video-only posts can contain just a shared promotional block.
                 return None
         elif url in self.updated_at and url.startswith(_GTOW + "/"):
-            page = self._ghost_page(url)
-            if page is None:
+            result = self._ghost_page(url)
+            if result is None:
                 return None
+            page, tags = result
             header = page.select_one("h1.post-header__title")
             byline = page.select_one(".post-author__name")
             title = header.get_text(strip=True) if header else ""
@@ -220,4 +244,4 @@ class Sources:
             raise ValueError("Article URL was not in the source index")
         if not title or not body:
             raise ValueError(f"Missing article title or body for {url}")
-        return Article(url=url, title=title, body=body, author=author)
+        return Article(url=url, title=title, body=body, author=author, tags=tags)

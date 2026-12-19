@@ -9,6 +9,7 @@ See [AGENTS.md](../../AGENTS.md#精簡與模組邊界) for layer selection, fixt
 
 Choose the module that owns the behavior under test:
 
+- `test_strategy_index.py` — MCP article search, format filters, and permissions. For migration tests, preload `docker pull pgvector/pgvector:0.8.0-pg17` and install the Supabase CLI. The shared legacy fixture uses `postgres:12`.
 - `test_screenshot_solver.py` — solver interpretation of screenshot inputs
 - `test_solver_*.py` — solver API, formatter, chip EV, ICM, and action walking
 - `test_solver_noisy_hands.py` — parsed inputs requiring GTOW. Select with `-m gtow` even when the original hand came from an image.

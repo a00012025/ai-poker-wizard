@@ -3,15 +3,12 @@ from types import SimpleNamespace
 import pytest
 
 
-def test_split_preserves_paragraphs_and_handles_oversized_tokens():
-    from src.strategy.index import sections
+def test_index_excerpt_stops_before_later_paragraphs():
+    from src.strategy.index import excerpt
 
-    first = "one two three " * 121
-    body = first + "\n\n" + "second paragraph " * 83 + "\n" + "z" * 5000
-    chunks = sections(body)
-    assert chunks[0] == first.strip()
-    assert all(0 < len(c) <= 2400 for c in chunks)
-    assert "".join("".join(chunks).split()) == "".join(body.split())
+    text = "Read the spot. " * 45 + "Private tail."
+    assert excerpt(text).startswith("Read the spot.")
+    assert len(excerpt(text)) <= 420 and "Private tail" not in excerpt(text)
 
 
 def test_failed_fetches_are_reported_and_do_not_replace_previous_text():
@@ -22,7 +19,7 @@ def test_failed_fetches_are_reported_and_do_not_replace_previous_text():
             raise ValueError("broken article")
         if url == "skip":
             return None
-        return SimpleNamespace(title="Study", body="Full text", url=url, author="Ada")
+        return SimpleNamespace(title="Study", body="Full text", tags=(), url=url, author="Ada")
 
     source = SimpleNamespace(
         discover=lambda site: ["fail", "current", "new", "skip", "new"],
@@ -64,3 +61,47 @@ def test_news_does_not_displace_hand_analysis(title, expected):
     from src.strategy.index import announcement
 
     assert announcement(title) is expected
+
+
+@pytest.mark.parametrize(
+    "tags,title,body,expected",
+    [
+        (("Theory", "CASH"), "Against the tournament pro", "", (["cash"], "tags")),
+        (("MTT", "CASH"), "Comparison", "", (["cash", "mtt"], "tags")),
+        (("Tournament Poker",), "Blind Defense", "", (["mtt"], "tags")),
+        (("ICM",), "ICM Basics", "Studying tournament theory.", ([], "unknown")),
+        (("Poker Strategy",), "Cash Games vs MTTs", "", (["cash", "mtt"], "title")),
+        ((), "Three tips for cashing more tournaments", "", (["mtt"], "title")),
+        ((), "How to cash more often", "", ([], "unknown")),
+        (("Spin",), "Tournament payouts", "Tournament strategy", ([], "unknown")),
+        ((), "Spin & Go tournament strategy", "", ([], "unknown")),
+        ((), "Playing suited aces", "This cash game is deep. Many cash games are.", (["cash"], "body")),
+        (
+            (),
+            "Playing suited aces",
+            "In a cash game. Try our tournament course. Cash game tips.",
+            ([], "unknown"),
+        ),
+    ],
+)
+def test_distinguish_game_format_from_incidental_mentions(tags, title, body, expected):
+    from src.strategy.index import game_formats
+
+    assert game_formats(SimpleNamespace(tags=tags, title=title, body=body)) == expected
+
+
+@pytest.mark.parametrize(
+    "title,intro,exclude",
+    [
+        ("Our study tool", "Version 3 launches on November 10.", True),
+        ("Poker Champs Tournament", "Eight streamers compete for a $500,000 prize pool on TV.", True),
+        ("Player A and Player B Become Co-Owners of a Card Club", "", True),
+        ("Cash session", "The upcoming $200/$400 heads-up match between two poker pros.", True),
+        ("Study the Pros", "An advanced tool is now available to Upswing Lab members.", True),
+        ("Playing heads-up", "How to win a heads-up match from behind.", False),
+    ],
+)
+def test_untagged_promotions_and_match_announcements(title, intro, exclude):
+    from src.strategy.index import announcement
+
+    assert announcement(title, intro) is exclude

@@ -80,6 +80,15 @@ class Services:
 
         return await exchange(self.fetch, refresh, keypair)
 
+    async def strategy_embedding(self, query):
+        from src.strategy.embeddings import ENDPOINT, payload, vectors
+
+        async with asyncio.timeout(8):
+            response = await self._json(ENDPOINT, {
+                "Authorization": "Bearer " + self.env.OPENAI_API_KEY,
+            }, payload([query]))
+        return vectors(response, 1)[0]
+
     async def openai(self, payload):
         return await self._json("https://api.openai.com/v1/responses", {
             "Authorization": "Bearer " + self.env.OPENAI_API_KEY,

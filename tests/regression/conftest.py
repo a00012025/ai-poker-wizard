@@ -16,7 +16,7 @@ def offline_session(monkeypatch):
 
 @pytest.fixture(scope="session")
 def postgres():
-    yield from _postgres_server()
+    yield from _postgres_server(image="postgres:12")
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def postgres_dsn():
     yield from _postgres_server(dsn_only=True)
 
 
-def _postgres_server(*, dsn_only=False):
+def _postgres_server(*, image="pgvector/pgvector:0.8.0-pg17", dsn_only=False):
     """Share one local server, with a new connection per scenario and temporary tables."""
     import asyncio
     import shutil
@@ -41,11 +41,11 @@ def _postgres_server(*, dsn_only=False):
     import asyncpg
 
     if not shutil.which('docker') or subprocess.run(
-            ['docker', 'image', 'inspect', 'postgres:12'], capture_output=True).returncode:
-        pytest.skip('local postgres:12 Docker image unavailable')
+            ['docker', 'image', 'inspect', image], capture_output=True).returncode:
+        pytest.skip(f"local {image} Docker image unavailable")
     name = 'ledger-test-' + uuid.uuid4().hex[:12]
     subprocess.run(['docker','run','-d','--rm','--name',name,
-                    '-e','POSTGRES_HOST_AUTH_METHOD=trust','-p','127.0.0.1::5432','postgres:12'],
+                    '-e','POSTGRES_HOST_AUTH_METHOD=trust','-p','127.0.0.1::5432',image],
                    check=True,capture_output=True)
     port = subprocess.check_output(['docker','port',name,'5432'],text=True).strip().rsplit(':',1)[1]
     dsn = f"postgresql://postgres@127.0.0.1:{port}/postgres"

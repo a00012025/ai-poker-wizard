@@ -18,7 +18,7 @@ type Catalog={
   resources:{uri:string,mimeType?:string}[];
   contents:Record<string,string>;
   guide:{workflows?:object};
-  strategy?:{tools:{name:string}[],workflow:object[]};
+  strategy?:{tool:{name:string},workflow:object[]};
   nodeTools?:string[];
 };
 type Id=number|string;
@@ -74,25 +74,44 @@ async function solverAccess(env:Env,uid:number) {
   return db && await isLinked(db,uid)?current(db,uid):null;
 }
 
-function integer(value:unknown,min:number,max=2147483647) {
-  return typeof value==='number' && Number.isInteger(value) && value>=min && value<=max;
+function privateRequest(env:Env,uid:number,name:string,body:Record<string,unknown>,
+                        access:Awaited<ReturnType<typeof current>>|''=''):RequestInit {
+  return {
+    method:'POST',redirect:'manual',
+    headers:{'Content-Type':'application/json','X-APW-Hands':env.APW_HAND_KEY},
+    body:JSON.stringify({uid,path:'mcp/'+name,body,access}),
+  };
 }
 
-async function articleTool(id:Id,name:string,args:Record<string,unknown>,env:Env) {
-  let params;
-  if (name==='search_strategy_articles') {
-    const {query,limit=5}=args;
-    if (typeof query!=='string' || !query.trim() || [...query].length>160 || !integer(limit,1,8))
-      return toolOutput(id,'Invalid article query');
-    params={p_query:query,p_limit:limit};
-  } else if (name==='read_strategy_article') {
-    const {article_id,section=0}=args;
-    if (!integer(article_id,1) || !integer(section,0)) return toolOutput(id,'Invalid article section');
-    params={p_article_id:article_id,p_section:section};
-  } else return toolOutput(id,'Unknown tool');
+async function articleEmbedding(env:Env,uid:number,query:string) {
+  try {
+    const response=await env.HANDS.fetch('https://hands.internal/run',{
+      ...privateRequest(env,uid,'strategy_embedding',{query}),
+      signal:AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+    const data=await response.json();
+    if (!object(data) || !object(data.result)) return null;
+    const {embedding}=data.result;
+    return Array.isArray(embedding) && embedding.length && embedding.every(Number.isFinite)?embedding:null;
+  } catch {
+    return null;
+  }
+}
+
+async function searchArticles(id:Id,args:Record<string,unknown>,env:Env,uid:number) {
+  const {query,limit=5,game_format=null}=args;
+  if (typeof query!=='string' || !query.trim() || [...query].length>160 ||
+      typeof limit!=='number' || !Number.isInteger(limit) || limit<1 || limit>8 ||
+      (game_format!==null && game_format!=='cash' && game_format!=='mtt'))
+    return toolOutput(id,'Invalid article query');
   const db=database(env);
   if (!db) return failure(id,-32603,'Article index unavailable',503);
-  const {data,error}=await db.rpc(name,params);
+  const embedding=await articleEmbedding(env,uid,query);
+  if (!embedding) console.warn('Using keyword-only article search');
+  const {data,error}=await db.rpc('search_strategy_articles',{
+    p_query:query,p_limit:limit,p_game_format:game_format,p_embedding:embedding,
+  });
   if (error || !object(data)) return failure(id,-32603,'Article index unavailable',503);
   return toolOutput(id,data);
 }
@@ -103,7 +122,7 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
   const args=params.arguments??{};
   if (typeof name!=='string' || !object(args)) return failure(id,-32602,'Invalid arguments');
   const {strategy,guide}=catalog;
-  if (strategy?.tools.some(tool=>tool.name===name)) return articleTool(id,name,args,env);
+  if (strategy?.tool.name===name) return searchArticles(id,args,env,uid);
   if (!catalog.tools.some(tool=>tool.name===name)) return toolOutput(id,'Unknown tool');
   if (name==='get_coaching_guide') return toolOutput(id,strategy?
     {...guide,workflows:{...guide.workflows,strategy_articles:strategy.workflow}}:guide);
@@ -119,11 +138,7 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
     service=env.NODES;
     url='https://nodes.internal/run';
   }
-  const response=await service.fetch(url,{
-    method:'POST',redirect:'manual',
-    headers:{'Content-Type':'application/json','X-APW-Hands':env.APW_HAND_KEY},
-    body:JSON.stringify({uid,path:'mcp/'+name,body:args,access}),
-  });
+  const response=await service.fetch(url,privateRequest(env,uid,name,args,access));
   const data=await response.json() as {result?:object,error?:string};
   if (response.status===400 && typeof data.error==='string') return toolOutput(id,data.error);
   if (!response.ok || !object(data.result)) return failure(id,-32603,'Tool unavailable',503);
@@ -171,7 +186,7 @@ async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number) {
       });
     }
     case 'ping': return success(id,{});
-    case 'tools/list': return success(id,{tools:[...catalog.tools,...(catalog.strategy?.tools??[])]});
+    case 'tools/list': return success(id,{tools:catalog.strategy?[...catalog.tools,catalog.strategy.tool]:catalog.tools});
     case 'prompts/list': return success(id,{prompts:[]});
     case 'resources/list': return success(id,{resources:catalog.resources});
     case 'resources/templates/list': return success(id,{resourceTemplates:[]});

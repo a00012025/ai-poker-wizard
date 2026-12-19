@@ -1,8 +1,12 @@
 [Unit]
 Description=Refresh private post-session strategy articles
+StartLimitIntervalSec=6h
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
+Restart=on-failure
+RestartSec=30min
 WorkingDirectory=%h/ai-poker-wizard
 ExecStart=%h/.local/bin/uv run --no-project --python 3.12 --with-requirements requirements-strategy.txt python -m scripts.sync_strategy
 TimeoutStartSec=2h

@@ -8,7 +8,7 @@ from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
 from src.post_session.live_gtow import LiveGTOW
 from src.post_session.worker_nodes import TOOLS
 from src.post_session.study_tools import ARTICLE_WORKFLOW
-from src.post_session_mcp import ARTICLE_TOOLS, _coaching_guide, build_server
+from src.post_session_mcp import _coaching_guide, build_server, search_strategy_articles
 
 
 class _OfflineVerifier(TokenVerifier):
@@ -35,16 +35,14 @@ async def _metadata():
     def serialize(items):
         return [item.model_dump(mode="json", by_alias=True, exclude_none=True) for item in items]
 
-    tools = serialize(await server.list_tools())
+    tools = {tool["name"]: tool for tool in serialize(await server.list_tools())}
+    article_search = tools.pop(search_strategy_articles.__name__)
     return {
         "instructions": options.instructions,
         "serverInfo": {"name": options.server_name, "version": options.server_version},
         "protocolVersions": sorted(SUPPORTED_PROTOCOL_VERSIONS, reverse=True),
-        "tools": [tool for tool in tools if tool["name"] not in ARTICLE_TOOLS],
-        "strategy": {
-            "tools": [tool for tool in tools if tool["name"] in ARTICLE_TOOLS],
-            "workflow": ARTICLE_WORKFLOW,
-        },
+        "tools": list(tools.values()),
+        "strategy": {"tool": article_search, "workflow": ARTICLE_WORKFLOW},
         "nodeTools": sorted(TOOLS),
         "resources": serialize(resources),
         "contents": contents,
