@@ -35,6 +35,7 @@ _REQUIRED_TABLES = [
     "gtow_device_pairings",
     "gtow_sync_devices",
     "gtow_token_sync_events",
+    "strategy_articles",
 ]
 
 

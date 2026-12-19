@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh strategy articles on Monday morning in Taipei
+
+[Timer]
+OnCalendar=Mon *-*-* 04:15:00 Asia/Taipei
+Persistent=true
+
+[Install]
+WantedBy=timers.target

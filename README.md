@@ -161,7 +161,7 @@ Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call
 - [`docs/NORTH_STAR.md`](docs/NORTH_STAR.md) — 願景、四層迴圈、指標與不變量
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — 實作進度與待驗收項目
 - [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md) — 模組、資料流與部署
-- [`docs/POST_SESSION_MCP.md`](docs/POST_SESSION_MCP.md) — 賽後 MCP 查詢與授權
+- [`docs/POST_SESSION_MCP.md`](docs/POST_SESSION_MCP.md) — 賽後 MCP 查詢、授權與本人專用的策略文章搜尋
 - [`docs/phase1-loop-runbook.md`](docs/phase1-loop-runbook.md) — Ledger 與週訓練迴圈驗收
 - [`docs/analysis-fidelity-runbook.md`](docs/analysis-fidelity-runbook.md) — Analyzer／grader 保真檢查
 - [`docs/GTOW_TOKEN_SYNC_DEPLOY.md`](docs/GTOW_TOKEN_SYNC_DEPLOY.md) — Extension／Edge Function 部署

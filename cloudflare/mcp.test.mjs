@@ -16,7 +16,7 @@ const baseCatalog={
 async function fixture(t,database,catalog=baseCatalog,actor='42') {
   const env={
     APW_MCP_RESOURCE:endpoint,APW_OAUTH_ISSUER:'https://auth.example.org/',
-    APW_OAUTH_JWKS_URL:'https://auth.example.org/jwks'+(database?'/node':''),APW_OAUTH_CLIENT_IDS:'web',
+    APW_OAUTH_JWKS_URL:'https://auth.example.org/jwks/'+crypto.randomUUID(),APW_OAUTH_CLIENT_IDS:'web',
     APW_TELEGRAM_ID_CLAIM:'actor',APW_ALLOWED_TELEGRAM_ID:'42',APW_HAND_KEY:'test-only',
   };
   const {publicKey,privateKey}=await generateKeyPair('RS256');
@@ -88,6 +88,84 @@ test('authenticated MCP discovery, resource and local tools need no solver origi
   const unavailable={...payload,params:{name:'query_next_actions',arguments:{spot:{}}}};
   assert.equal((await send(unavailable)).status,503);
   assert.equal(origin.length,0);
+});
+
+const strategy={
+  tool:{name:'search_strategy_articles'},
+  workflow:[{tool:'search_strategy_articles'}],
+};
+
+test('owner searches article metadata without a solver account or outbound user credentials',async t=>{
+  const calls=[];
+  const hit={article_id:9,title:'ICM',source:'gtowizard',url:'https://blog.gtowizard.com/icm/',
+    tags:['Tournaments','ICM'],formats:['mtt'],format_basis:'tags',match_type:'hybrid',
+    derived_tags:['risk premium'],
+    excerpt:'Study',author:'Emma',indexed_at:'2026-12-20T12:00:00Z'};
+  async function database(request) {
+    assert.equal(request.headers.get('Authorization'),'Bearer fixture');
+    const path=new URL(request.url).pathname;
+    const args=await request.json();
+    calls.push([path,args]);
+    if(args.p_query==='unavailable') return Response.json({message:'internal error'},{status:400});
+    return Response.json({status:'ok',semantic_available:args.p_embedding!==null,results:[hit]});
+  }
+  const {env,rpc,send,origin,hands}=await fixture(t,database,{...baseCatalog,strategy});
+  env.SUPABASE_URL='https://db.example.org';
+  env.SUPABASE_SERVICE_ROLE_KEY='fixture';
+  env.HANDS={fetch:async(url,init)=>{
+    assert.equal(url,'https://hands.internal/run');
+    assert.equal(init.headers['X-APW-Hands'],env.APW_HAND_KEY);
+    assert.equal(new Headers(init.headers).has('Authorization'),false);
+    assert.equal(init.redirect,'manual');
+    const payload=JSON.parse(init.body);
+    hands.push(payload);
+    if(payload.body.query==='ICM') throw new DOMException('timeout','TimeoutError');
+    return Response.json({result:{embedding:[0.4,-0.1]}});
+  }};
+  assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool]);
+  const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
+  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflow);
+  const search={name:'search_strategy_articles',arguments:{
+    query:'ICM bubble',game_format:'mtt',access:'do not send',embedding:[89],
+  }};
+  assert.equal((await send({id:1,method:'tools/call',params:search},{Authorization:''})).status,401);
+  const answer=await rpc('tools/call',search);
+  assert.deepEqual(answer.structuredContent.results,[hit]);
+  assert.equal(answer.structuredContent.semantic_available,true);
+  assert.deepEqual(JSON.parse(answer.content[0].text),answer.structuredContent);
+  const fallback=await rpc('tools/call',{name:search.name,arguments:{query:'ICM'}});
+  assert.equal(fallback.structuredContent.semantic_available,false);
+  assert.deepEqual(calls,[
+    ['/rest/v1/rpc/search_strategy_articles',{
+      p_query:'ICM bubble',p_limit:5,p_game_format:'mtt',p_embedding:[0.4,-0.1],
+    }],
+    ['/rest/v1/rpc/search_strategy_articles',{p_query:'ICM',p_limit:5,p_game_format:null,p_embedding:null}],
+  ]);
+  for(const args of [{query:' '},{query:'ICM',limit:9},{query:'ICM',game_format:'invalid'}])
+    assert.equal((await rpc('tools/call',{name:search.name,arguments:args})).isError,true);
+  assert.deepEqual(hands,[
+    {path:'mcp/strategy_embedding',uid:42,body:{query:'ICM bubble'},access:''},
+    {path:'mcp/strategy_embedding',uid:42,body:{query:'ICM'},access:''},
+  ]);
+  assert.equal(calls.length,2);
+  const error=await send({id:2,method:'tools/call',params:{...search,arguments:{query:'unavailable'}}});
+  assert.equal(error.status,503);
+  assert.doesNotMatch(await error.text(),/internal error/);
+  assert.equal(origin.length,0);
+});
+
+test('invited MCP users cannot discover or invoke the owner article tools',async t=>{
+  let calls=0;
+  const {env,rpc,hands}=await fixture(t,()=>{calls++;},{...baseCatalog,strategy},'53');
+  env.APW_MCP_ADDITIONAL_TELEGRAM_IDS='53';
+  env.SUPABASE_URL='https://db.example.org';
+  env.SUPABASE_SERVICE_ROLE_KEY='fixture';
+  assert.deepEqual((await rpc('tools/list')).tools,baseCatalog.tools);
+  assert.deepEqual((await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent,baseCatalog.guide);
+  const result=await rpc('tools/call',{name:'search_strategy_articles',arguments:{query:'ICM'}});
+  assert.equal(result.isError,true);
+  assert.equal(calls,0);
+  assert.equal(hands.length,0);
 });
 
 test('node dispatch binds every tree to verified access and never forwards bearer tokens',async t=>{
