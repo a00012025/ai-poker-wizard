@@ -47,6 +47,12 @@ For soft skills or psychology, do not infer format or stage from concepts alone.
 Blind-vs-blind means SB versus BB, never BTN vs BB. Only label actual solver analysis
 as solver-based. A guide to poker ranges is range-analysis. Use ip or oop for the
 first named hand position. Be conservative with labels on links-only entries."""
+_PRIMER_REVIEW = (
+    " For URL-based references the title is shorthand. A standalone specific poker theory term, "
+    "decision, card holding or tournament mechanic is a valid primer reference. Use fundamentals "
+    "or the specific term and nothing unsubstantiated. Reject streams, rankings, event reports, "
+    "releases, software sales, vague titles or ambiguous people, products and series."
+)
 
 
 @dataclass(frozen=True)
@@ -56,7 +62,7 @@ class Labels:
     tags: list[str]
 
 
-def payload(article: Article, topics: list[str]) -> dict:
+def payload(article: Article, topics: list[str], *, review_primer: bool = False) -> dict:
     fields = {
         "category": {"type": "string", "enum": CATEGORIES},
         "formats": {
@@ -77,10 +83,12 @@ def payload(article: Article, topics: list[str]) -> dict:
         "concepts": topics,
         "excerpt": "" if article.link_only else article.body[:420],
     }
+    if review_primer:
+        entry["title_basis"] = "url"
     return {
         "model": MODEL,
         "store": False,
-        "instructions": _INSTRUCTIONS,
+        "instructions": _INSTRUCTIONS + (_PRIMER_REVIEW if review_primer else ""),
         "input": json.dumps(entry, ensure_ascii=False),
         "reasoning": {"effort": EFFORT},
         "max_output_tokens": 2048,
@@ -151,15 +159,23 @@ def classify(article: Article, topics: list[str]) -> Labels:
             response.raise_for_status()
             try:
                 labels = parse(response.json())
+                if (
+                    attempt == 0
+                    and labels.category == "other"
+                    and article.title_from_url
+                    and len(article.title.split()) <= 4
+                ):
+                    params = payload(article, topics, review_primer=True)
+                    continue
                 if labels.category == "study" and not confirmed_tags(article, topics, labels.tags):
                     raise ValueError("No grounded study tags")
                 return labels
             except ValueError:
-                if attempt:
+                if attempt == 2 or params["max_output_tokens"] == 4096:
                     raise
                 params = {
                     **params,
-                    "instructions": _INSTRUCTIONS
+                    "instructions": params["instructions"]
                     + (
                         " Review the classification. For study select a supported concept or fundamentals. "
                         "Never use excluded with study. Use mystery-bounty only when stated explicitly."

@@ -179,3 +179,57 @@ def test_named_stack_context_is_required_for_exact_depth(title, expected):
 
     tags = confirmed_tags(Article("url", title, ""), [], ["20bb", "50bb", "10bb"])
     assert set(tags).intersection(DEPTHS) == ({expected} if expected else set())
+
+
+@pytest.mark.parametrize(
+    "title,category,expected",
+    [
+        ("ICM Poker", "other", "study"),
+        ("News From The WSOP", "news", "news"),
+        ("New PKO Course", "promotion", "promotion"),
+        ("The Biggest Poker Wins Last Year", "other", "other"),
+    ],
+)
+def test_only_ambiguous_short_url_labels_get_a_primer_review(
+    monkeypatch, title, category, expected
+):
+    from src.strategy import classifier, links
+    from src.strategy.sources import Sources
+
+    source = Sources()
+    url = "https://www.pokercode.com/blog/" + title.lower().replace(" ", "-")
+    source.updated_at[url] = "v1"
+    reference = links.fetch(source, url)
+    attempts = []
+
+    def post(endpoint, *, json, **kwargs):
+        attempts.append(json)
+        if len(attempts) == 2:
+            return type(
+                "Response",
+                (),
+                {
+                    "raise_for_status": lambda self: None,
+                    "json": lambda self: {"status": "incomplete"},
+                },
+            )()
+        data = (
+            output(category=category, tags=["excluded"], formats=[])
+            if len(attempts) == 1
+            else output(tags=["icm"], formats=[])
+        )
+        return type(
+            "Response", (), {"raise_for_status": lambda self: None, "json": lambda self: data}
+        )()
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr("requests.post", post)
+    result = classifier.classify(reference, [])
+    assert result.category == expected
+    if expected == "study":
+        assert result.tags == ["icm"] and len(attempts) == 3
+        evidence = json.loads(attempts[-1]["input"])
+        assert evidence["title_basis"] == "url" and evidence["excerpt"] == ""
+        assert attempts[1]["reasoning"]["effort"] == "high"
+    else:
+        assert len(attempts) == 1

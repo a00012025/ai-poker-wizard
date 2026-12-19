@@ -29,6 +29,7 @@ class Article:
     tags: tuple[str, ...] = ()
     published_at: str = ""
     link_only: bool = False
+    title_from_url: bool = False
 
 
 def publication_date(value: str | None) -> str:

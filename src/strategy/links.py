@@ -104,4 +104,4 @@ def fetch(source: Sources, url: str) -> Article:
     slug = url.rstrip("/").rsplit("/", 1)[-1]
     words = re.split("[-_]+", slug)
     label = " ".join(word.upper() if word.lower() in _ACRONYMS else word.title() for word in words)
-    return Article(url=url, title=label, body="", link_only=True)
+    return Article(url=url, title=label, body="", link_only=True, title_from_url=True)

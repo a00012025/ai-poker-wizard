@@ -45,7 +45,7 @@ Supabase 的 `strategy_articles` 保存網址、標題、可取得的作者與�
 | `pokercoaching` | [PokerCoaching](https://pokercoaching.com/blog/) 公開書目、日期與站方分類，無內文及摘錄。 |
 | `pokercode`、`pokerstars` | [Pokercode](https://www.pokercode.com/blog) 與 [PokerStars Learn](https://www.pokerstars.com/poker/learn/strategies/) 僅取 Internet Archive CDX 原始網址紀錄及限定網域的快取搜尋來源。同步不請求原站或封存頁面。保留已知連結，可能漏收、延遲或指向已下架文章。 |
 
-先按來源和標題排除公告與促銷，再逐篇交給 `gpt-6-luna`（高推理、`store=false`）辨識教學文章與 [標準標籤](../src/strategy/taxonomy.py)。每次只提供標題、原站標籤、推論主題及允許的短摘錄。若開頭像廣告但有教學跡象，會另取一段短文複核。標籤涵蓋位置、有效籌碼、街次、底池與行動線、錦標賽階段、證據類別及練習方法。精確籌碼與特殊賽制另核對文字依據，保留原站標籤供檢查。分類仍可能有誤，遇到通用策略不強行指定 Cash 或 MTT。
+先按來源和標題排除公告與促銷，再逐篇交給 `gpt-6-luna`（高推理、`store=false`）辨識教學文章與 [標準標籤](../src/strategy/taxonomy.py)。每次只提供標題、原站標籤、推論主題及允許的短摘錄。若開頭像廣告但有教學跡象，會另取一段短文複核。從網址推得的短標題若被分到「其他」，會複核是否為特定撲克概念的入門文。標籤涵蓋位置、有效籌碼、街次、底池與行動線、錦標賽階段、證據類別及練習方法。精確籌碼與特殊賽制另核對文字依據，保留原站標籤供檢查。分類仍可能有誤，遇到通用策略不強行指定 Cash 或 MTT。
 
 OpenAI `text-embedding-3-large` 將標題、標籤和摘錄或單次查詢轉成 512 維向量。pgvector 用餘弦相似度比對，搭配 PostgreSQL 對篇名、標籤與摘錄的文字檢索。查詢時 AI 按當次對話選文閱讀，不會更新模型權重。分類、快取搜尋和向量化會產生 API 用量。
 
