@@ -37,3 +37,34 @@ test('14.9bb open is not included in the effective jam percentage',()=>{
   assert.equal(n.actions.find(a=>a.code==='R14.9').jam,false);
   assert.equal(l.sections[0].chart.rows[1][1],13.5);
 });
+
+test('bubble BB flats against six unopened 2bb raises separate short stack exceptions from the deeper tables',()=>{
+  const stages=['BUBBLE180PT','BUBBLE160PT','BUBBLE152PT'];
+  const seats=['UTG','UTG+1','LJ','HJ','CO','BTN'];
+  const chart=bubbleStrategy.find(l=>l.id==='bubble-defend').sections[1].chart;
+  const expected=[];
+  for(const depth of [30,34,15]){
+    for(const [i,opener] of seats.entries()){
+      const line=Array.from({length:7},(_,j)=>i===j?'R2':'F').join('-');
+      const rows=stages.map(stage=>{
+        const matches=Object.values(nodes).filter(n=>n.mode==='ICM'&&n.stage===stage&&n.stacks[7]===depth&&
+          !n.board&&n.actor==='BB'&&n.line[0]===line&&n.pot===4.5);
+        assert.equal(matches.length,1);
+        return matches[0];
+      });
+      const freq=code=>rows.map(n=>n.actions.find(a=>a.code===code).freq);
+      const calls=freq('C'),folds=freq('F');
+      const trends=v=>v.slice(1).map((x,j)=>Math.sign(x-v[j]));
+      const direction=depth!==15||opener==='BTN'?[1,1]:opener==='CO'?[-1,1]:[-1,-1];
+      assert.deepEqual(trends(calls),direction);
+      assert.deepEqual(trends(folds),direction.map(x=>-x));
+      for(const [j,n] of rows.entries()){
+        assert.deepEqual(n.stacks,rows[0].stacks);
+        if(opener==='UTG'||(depth===15&&opener==='BTN')){
+          expected.push([depth+' '+opener+' · '+[180,160,152][j],+(100*calls[j]).toFixed(1)]);
+        }
+      }
+    }
+  }
+  assert.deepEqual(chart.rows,expected);
+});

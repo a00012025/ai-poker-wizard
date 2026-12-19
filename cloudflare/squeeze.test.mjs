@@ -110,3 +110,38 @@ test("20bb kicker example uses the no-limp 6bb size and relative call EV",()=>{
     assert.equal(+(ev[c]-ev[r]).toFixed(3),gap);
   }
 });
+
+test("30bb overcall chart pairs each open and flat with the same seat folding instead",()=>{
+  const lesson=squeeze.find(l=>l.id==="squeeze-blinds");
+  const pairs=[];
+  for(const [id,node] of Object.entries(sq)){
+    if(!/^sq30-[^-]+-[^-]+-[^-]+$/.test(id))continue;
+    const [,opener,,actor]=id.split("-");
+    const before=all[actor==="BB"?"c30-BB-"+opener:"d30-"+opener+"-"+actor+"-2"];
+    assert.equal(node.mode,"ChipEV");
+    assert.equal(node.gametype,before.gametype);
+    assert.equal(node.actor,before.actor);
+    assert.deepEqual(node.stacks,before.stacks);
+    assert.ok(node.stacks.every(s=>s===30));
+    assert.deepEqual(node.line[0].split("-").filter(a=>a!=="F"),["R2.1","C"]);
+    assert.equal(node.line[0].replace("C","F"),before.line[0]);
+    pairs.push([before,node]);
+  }
+  assert.equal(pairs.length,56);
+  assert.equal(new Set(pairs.map(([n])=>n)).size,21);
+  const ev=(n,h,code)=>n.hands[h].ev[n.actions.findIndex(a=>a.code===code)];
+  const net=(n,h)=>ev(n,h,"C")-ev(n,h,"F");
+  const chart=lesson.sections.at(-1).chart;
+  const values=[];
+  for(const hand of ["22","ATo"]){
+    const changes=pairs.map(([before,after])=>net(after,hand)-net(before,hand)).sort((a,b)=>a-b);
+    assert.ok(changes.every(x=>hand==="22"?x>0:x<0),hand);
+    for(const value of [changes[0],(changes[27]+changes[28])/2,changes[55]])
+      values.push([hand,+value.toFixed(4)]);
+  }
+  assert.deepEqual(chart.rows.map(([label,value])=>[label.split(" ")[0],value]),values);
+  const late=sq["sq30-BTN-SB-BB"];
+  assert.ok(lesson.nodeIds.includes("sq30-BTN-SB-BB")&&lesson.nodeIds.includes("c30-BB-BTN"));
+  assert.equal(net(late,"22"),1.611);
+  assert.equal(ev(late,"22","RAI"),1.897);
+});

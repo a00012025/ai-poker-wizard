@@ -39,3 +39,22 @@ test("all 22,100 deals land in the same families as the weighted report",async()
   assert.equal(classify(["As","2s","3s"]),"mono");
   assert.equal(classify(["As","As","3s"]),undefined);
 });
+
+test('single A lesson compares the 3bettor on both sides of the table and keeps the small-bet reversal',()=>{
+  const section=familyLessons.find(l=>l.family==='aceWet').sections[2];
+  assert.ok(section?.chart);
+  assert.deepEqual(section.chart.rows,[
+    ['CO 彩虹',84.09],['CO 兩同花',67.36],['BB 彩虹',74.95],['BB 兩同花',81.46]
+  ]);
+  const text=section.paragraphs.join(' ');
+  for(const rate of ['86.51%','71.15%','98.72%','97.70%']) assert.ok(text.includes(rate),rate);
+});
+
+test('new 3bet reports can reverse or tie the comparison and incomplete c-bet rows stay out',async()=>{
+  const {compareAceBets}=await import('./study/families.js');
+  const sample=(bet,small)=>({actor:'BTN',groups:{aceDry:{bet:70,small:60},aceWet:{bet,small}}});
+  const line={pot:'3bet',defender:'BTN',oop:{actor:'UTG',status:'incomplete'}};
+  const reports=[sample(65,61),sample(70,60),sample(72,58),sample(65,null)].map(ip=>({...line,ip}));
+  reports.push({...line,ip:sample(60,50),pot:'SRP'},{...line,ip:sample(60,50),defender:'UTG'});
+  assert.deepEqual(compareAceBets(reports),{total:3,lessBet:1,lessSmall:1});
+});

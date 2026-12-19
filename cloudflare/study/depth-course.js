@@ -21,6 +21,7 @@ const middle = [10,12,14,17,20];
 const micro = [2,3,4,5,6];
 const deep = [17,20,25,30,35,40,50,60,80,100];
 const longStacks = [40,50,60,80,100];
+const nonBlinds = nodes['c40-UTG'].positions.slice(0,6);
 
 export const depthCourse = [
   {
@@ -229,7 +230,7 @@ export const depthCourse = [
   {
     id: "deep-width", title: "40bb 變成 100bb，UTG 跟 BTN 一起放寬嗎？",
     tags: ["翻前","ChipEV","UTG","BTN","深碼","100bb"],
-    nodeIds: longStacks.flatMap(d => [seat(d,"UTG"),seat(d,"BTN")]),
+    nodeIds: longStacks.flatMap(d => (d===40||d===100?nonBlinds:["UTG","BTN"]).map(p=>seat(d,p))),
     intro: "籌碼變深，小對子和同花連張中強牌時能贏得更多。照這個邏輯，UTG 和 BTN 都應該開得更寬。但如果原本會開的非同花高張退出更多，整體範圍會怎麼變？",
     question: "固定開到 2.3bb，40bb 和 100bb 兩組解比起來，哪個位置在 100bb 開得更寬？",
     options: ["只有 UTG","只有 BTN","兩個位置都更寬"],
@@ -253,6 +254,21 @@ export const depthCourse = [
         ],
         chart: chart("BTN 開池比例，記得對照同深度的 UTG", longStacks,
           d => pct(seat(d,"BTN"),play)),
+      },
+      {
+        title: "整體開得更寬，哪些牌卻賺得更少？",
+        paragraphs: [
+          "把中間四個位置也放進來。固定八人等碼、開到 2.3bb，比較 40bb 和 100bb。從 UTG 到 CO，五個位置的開池率都下降，只有 BTN 上升。就連 CO 也從 37.0% 略降到 36.3%。CO 身後還有 BTN 能取得位置，這是兩個位置很容易被忽略的差別。",
+          "再把 A9o、ATo、AJo、AQo、AKo 各放到六個位置，結果更一致。30 組比較裡，100bb 開到 2.3bb 的 EV 全部比 40bb 低。連 BTN 的 AKo 也從 4.362bb 降到 3.931bb。這些牌常靠一對拿價值，後手多了一倍多，對手卻未必會用更差的一對多付一倍。這能解釋為什麼深碼不一定更有利，但各家防守方式也會改變，還不能單靠這點斷定原因。",
+          "反過來，也別把同花連張一律加進去。LJ 的 76s 從全開降到 43%，開池 EV 則從 0.009bb 降到約 0。看到類似的頻率落差，先確認這手牌是不是本來就接近打平。實戰調整可以先問，開池被跟後誰有位置？如果只中一對，後面還能從哪些較弱的牌拿到價值？",
+        ],
+        chart:{label:"ATo 開到 2.3bb 的 EV 變化，100bb 減 40bb",unit:"bb",rows:nonBlinds.map(p=>{
+          const value=d=>{
+            const n=nodes[seat(d,p)];
+            return n.hands.ATo.ev[n.actions.findIndex(a=>a.code==="R2.3")];
+          };
+          return [p,+(value(100)-value(40)).toFixed(3)];
+        })},
       },
     ],
     rule: "深碼研究範圍變化，先固定開池尺寸，再把加進來跟拿掉的牌換算成組合數。檢查容易被壓制的頂對和靠後面幾條街拿價值的牌。",

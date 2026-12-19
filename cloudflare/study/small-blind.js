@@ -90,7 +90,7 @@ export const smallBlind=[
     resolution:'原本被接約賺 62 × 81.3% − 29.5 ≈ 20.9bb，改成蓋只賺 4.6bb。每次遇到 55 少約 16.3bb。要換成整個開池範圍的影響，還要再乘上碰到這幾組的比例。',
   },
   {
-    ...setup('A5s','Blocker'),id:'sb-ace-five',
+    ...setup('A5s','Blocker',['d30-BTN-SB-2','c30-BB-BTN','sq30-BTN-SB-BB']),id:'sb-ace-five',
     title:'A5s 跟 ATo 都擋一張 A，為什麼擋得比較多反而更常被接？',
     intro:'30bb CO 開 2.1bb，BTN 蓋。SB 準備在 A5s 和 ATo 之間挑一手推。兩手都能擋到大 A，ATo 還能擋到 TT。這樣就能讓 CO 更常蓋嗎？',
     question:'假設 BB 蓋，哪手底牌能擋掉更多組 CO 願意接推的牌？',
@@ -116,6 +116,16 @@ export const smallBlind=[
         'ATo 對 CO 會蓋給全下的牌，攤牌勝率約 64.2%，像 KTo、QTo 都受 ATo 壓制。A5s 對會蓋的牌只有 55.8%。打蓋同一批牌，ATo 放棄的有利對抗更多。至於平跟以後能實現多少勝率，還要看 BB 和翻後行動。',
         '把位置換到 UTG，A5s 平跟 0.268bb，推 0.244bb。ATo 推甚至變成負 0.102bb。都擋一張 A，真正要去數的還是對方有哪些牌開得進來。',
       ],chart:actionEV('A5s')},
+      {title:'換成 BTN 開池，為什麼 A5s 在小盲推，到了大盲卻跟？',paragraphs:[
+        '30bb，前面都蓋到 BTN 開 2.1bb。兩個盲位拿 A5s 都能擋到 AA、AK，翻後也都沒位置。差別在於，花多少錢跟注，跟完能不能確定單挑看翻牌？',
+        '底池有 4.6bb。SB 補 1.6bb，後面還有 BB。看 SB 平跟後 BB 的整體策略，約 60% 也跟進來，約 22% 再加注，只有 18% 蓋。這是對整段平跟範圍的反應。換你坐 BB，前面 SB 已經蓋了，只要補 1.1bb 就能單挑看翻牌。分別比較兩個位置的 EV，SB 推比跟多賺 0.096bb，BB 推卻比跟少賺 0.098bb。',
+        '八人等碼 ChipEV，對 BTN 非全下開池，圖裡七個深度的 A5s 在 SB 都純推，BB 至少 98% 平跟。實戰碰到類似的牌，先看跟注能不能結束翻前行動。尤其坐 BB，跟注既便宜又能保證看翻牌，光憑一張 A 能擋到強牌，還不足以決定要推。',
+        '總共比了 17 個深度，只有圖裡這 7 個同時符合上述頻率。10bb 對 BTN 開 2bb，兩邊都推。40bb 對 BTN 開 2.3bb，SB 只推 23.5%，全下和平跟的 EV 只差 0.001bb。50bb 兩邊都跟。不同深度的開池尺寸和可選行動也會變，不能把抽樣的 12bb 和 35bb 當成切換策略的精確分界。',
+      ],chart:chart('A5s 對 BTN 開池 · 全下 EV 減去平跟 EV（負值代表平跟較好）',
+        [12,14,17,20,25,30,35].flatMap(d=>[nodes['d'+d+'-BTN-SB-2'],nodes['c'+d+'-BB-BTN']].map(n=>{
+          const value=code=>n.hands.A5s.ev[n.actions.findIndex(a=>a.code===code)];
+          return [d+'bb · '+n.actor,+(value('RAI')-value('C')).toFixed(3)];
+        })),'bb')},
     ],
     rule:'算 blocker 時，把對手還能接幾組、還能蓋幾組分開列。接著再問，打蓋這些牌會放棄哪些有利的對抗？',
     transfer:'如果對手本來就不開 KTo、QTo、JTo，剛才說 ATo 會擋掉那九組蓋牌，還成立嗎？',
