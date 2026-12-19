@@ -1,3 +1,4 @@
+import {sessionIndex} from './telegram_sessions.ts';
 import {deliverReply} from "./telegram_delivery.ts";
 import {processChat, type ChatEnv, type AccountLookup} from './telegram_chat.ts';
 import {createClient} from '@supabase/supabase-js';
@@ -55,7 +56,7 @@ function reply(command:string, code:string, prefix:string|null, data:{devices:De
 
 // Leave groups, addressed commands, callbacks
 // and topic routing to PTB, which also uses the telegram_updates lease.
-export async function handleTelegram(update:Update, env:ChatEnv, lookup?:AccountLookup) {
+export async function handleTelegram(update:Update, env:ChatEnv, lookup?:AccountLookup, inline=false) {
   const msg=update?.message, user=msg?.from, entity=msg?.entities?.[0];
   if (msg?.chat?.type!=='private' || !user || user.is_bot ||
       !Number.isSafeInteger(user.id) || user.id<=0 || user.id!==msg.chat.id ||
@@ -65,6 +66,21 @@ export async function handleTelegram(update:Update, env:ChatEnv, lookup?:Account
   const [command,...args]=msg.text.trimEnd().toLowerCase().split(/\s+/);
   if (entity.length!==command.length || (args.length && command!=='/revoke')) return false;
   if (command==='/clear') return msg.text.length===entity.length && processChat(msg,update.update_id,user,env,true);
+  if(env.TELEGRAM_DB && ["/lives","/live_sessions","/sessions","/online_sessions"].includes(command)) {
+    const db=env.TELEGRAM_DB;
+    const live=command.startsWith("/live");
+    const claim={p_update:update.update_id,p_lease:crypto.randomUUID()};
+    const result=await db.claimSessionIndex(user.id,update.update_id,claim.p_lease,live);
+    if(!result.claimed) return true;
+    let content;
+    try {
+      content=sessionIndex(result.sessions,live);
+    } catch(error) {
+      await db.rpc("finish_telegram_command",{...claim,p_sent:false});
+      throw error;
+    }
+    return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,inline);
+  }
   const raw=args.join('');
   const prefix=command==='/revoke' && /^[a-f0-9]{8,32}$/.test(raw)?raw:null;
   if (!['/start','/help','/pair','/devices','/revoke'].includes(command)) return false;

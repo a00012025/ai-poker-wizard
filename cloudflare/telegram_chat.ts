@@ -1,3 +1,4 @@
+import type {Session} from './telegram_sessions.ts';
 import {deliverReply,type TelegramRPC} from "./telegram_delivery.ts";
 import copy from "../src/telegram_bot/onboarding.json" with {type:"json"};
 import {createClient} from '@supabase/supabase-js';
@@ -6,7 +7,10 @@ import {solverAccount,parseAccount,type AccountRow} from './gtow.ts';
 import type {Update} from './telegram.ts';
 
 export type ChatEnv = SyncEnv & {
-  TELEGRAM_DB?:TelegramRPC & {account(uid:number):Promise<AccountRow|null>};
+  TELEGRAM_DB?:TelegramRPC & {
+    account(uid:number):Promise<AccountRow|null>;
+    claimSessionIndex(uid:number,update:number,lease:string,live:boolean):Promise<{claimed:boolean,sessions:Session[]}>;
+  };
   ADMIN_CHAT_ID?:string;
   OWNER_CHAT_ID?:string;
   APW_ALLOWED_TELEGRAM_ID?:string;

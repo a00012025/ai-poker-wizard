@@ -240,3 +240,58 @@ test('queued coach buttons stop the spinner on receipt and preserve the original
     assert.equal(await (await worker.fetch(telegram(other),e)).text(),'OK');
   }
 });
+
+test('session menus return through webhook without Python, queue or outgoing Telegram calls',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>assert.fail('unexpected network'));
+  for(const command of ['/lives','/live_sessions','/sessions','/online_sessions']){
+    const live=command.startsWith('/live');
+    let lease,finished=false;
+    const env={...events(),TELEGRAM_DB:{
+      async claimSessionIndex(uid,id,key,offline){
+        assert.deepEqual([uid,id,offline],[17,19,live]);
+        lease=key;
+        return {claimed:!finished,sessions:live?
+          [{id:'99999999999999999',created_at:'2026-12-19T14:01:00Z',date:'2026-12-09',hands:13,mistakes:3}]:
+          [{started_at:'2026-12-19T15:30:00Z',ended_at:'2026-12-19T16:30:00Z',hands_count:74,max_concurrent_tables:2}]};
+      },
+      async rpc(name,args){
+        assert.equal(name,'finish_telegram_command');
+        assert.deepEqual(args,{p_update:19,p_lease:lease,p_sent:true});
+        finished=true;
+        return {data:true,error:null};
+      },
+    }};
+    const update=privateCommand(command);
+    const body=await (await worker.fetch(telegram(update),env)).json();
+    assert.equal(body.method,'sendMessage');
+    assert.equal(body.chat_id,17);
+    assert.ok(body.text.includes(live?'12/9 22:01</b> · 13 手 · 3 個偏差':'12/19 23:30 – 12/20 00:30</b> · 74 手 · 最多 2 桌'));
+    const key=body.reply_markup.inline_keyboard[0][0].callback_data;
+    assert.equal(key,live?'lvs:99999999999999999':'ors:'+['15','16'].map(h=>
+      (Date.parse('2026-12-19T'+h+':30:00Z')/1000).toString(36)).join('.'));
+    assert.equal(finished,true);
+    assert.equal(await (await worker.fetch(telegram(update),env)).text(),'OK');
+    assert.deepEqual(env.sent,[]);
+  }
+  assert.equal(fetch.mock.callCount(),0);
+});
+
+test('failed session lookup remains retryable and queued sessions deliver normally',async t=>{
+  const e={...paired(),BOT_TOKEN:'fake',TELEGRAM_DB:{
+    async claimSessionIndex(){throw Error('busy');},
+    async rpc(){return {data:true,error:null};}
+  }};
+  const update=privateCommand('/lives');
+  const sends=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    sends.push(JSON.parse(init.body));
+    return Response.json({ok:true});
+  });
+  await worker.fetch(telegram(update),e);
+  assert.deepEqual(e.sent,[{kind:'telegram',update}]);
+  e.TELEGRAM_DB.claimSessionIndex=async()=>({claimed:true,sessions:[]});
+  let ack=false;
+  await worker.queue({messages:[{body:e.sent[0],ack(){ack=true;},retry(){assert.fail();}}]},e);
+  assert.equal(ack,true);
+  assert.ok(sends[0].text.includes('/live'));
+});
