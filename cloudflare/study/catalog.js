@@ -34,6 +34,7 @@ import {familyLessons} from './families.js';
 import {equalKnockouts} from './knockout-equal.js';
 import {knockoutPatterns} from './knockout-patterns.js';
 import {knockoutCourse} from './knockout-course.js';
+import {equityCourse} from './equity-course.js';
 import {reportCourse} from './report-course.js';
 import {openingCourse} from './opening-course.js';
 import {chapters,core,followUps} from './curriculum.js';
@@ -56,6 +57,7 @@ const preflopTopics=[
 const postflopTopics=[
   {name:'翻後攻防',list:postflop,summary:'同一面牌，雙方各自帶了哪些牌進來？一路追到轉牌。'},
   {name:'花色與權益',list:suits,summary:'固定牌力，只換一張花色。看看原本擺在一起的牌為什麼突然分開。'},
+  {name:'一手牌的勝率怎麼變',list:equityCourse,summary:'把同一手牌放進不同範圍。追蹤一次過牌、一次加注，看看哪一家的強牌被篩掉了。'},
   {name:'位置與主動權',list:contrasts,summary:'固定開池者，追到冷跟、3bet 與 4bet 之後，誰還有理由繼續打？'},
   {name:'同一組翻牌，換個位置',list:textureCourse,summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},
   {name:'跨碼量讀翻牌報表',list:reportCourse,summary:'固定位置和牌面家族，對照不同深度的範圍與下注。從盲注戰看到 4bet 底池。'},

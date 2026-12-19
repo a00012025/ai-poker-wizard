@@ -86,3 +86,81 @@ test('a threshold inside a bin highlights each player’s reached mass at or abo
     assert.ok(Math.abs(area(pos)/area(pos+'-base')-high/total)<1e-6,pos);
   }
 });
+
+test('hover, threshold and hand changes preserve the moving combinations and pointer hit targets',t=>{
+  const {canvas,rectangles}=surface(t,360);
+  // Give the plot a deterministic browser clock. A and B swap places.
+  let next;
+  const tip={},steps=[];
+  canvas.isConnected=true;
+  canvas.getBoundingClientRect=()=>({width:360,height:255,left:0,top:0});
+  globalThis.requestAnimationFrame=fn=>{next=fn;return 1;};
+  globalThis.cancelAnimationFrame=()=>{next=null;};
+  t.after(()=>{delete globalThis.requestAnimationFrame;});
+  const draw=plot(canvas,tip,p=>steps.push(p.combo));
+  const player={pos:'BB',muted:'low',color:'high'};
+  const first=[{...player,list:points([['AsKs',10,100],['AcKc',80,100]])}];
+  const last=[{...player,list:points([['AcKc',30,100],['AsKs',90,100]])}];
+  draw(first,'curve','AKs','',55);
+  const left=rectangles.at(-2);
+  globalThis.matchMedia=()=>({matches:false});
+  draw(last,'curve','AKs','',55);
+  const tick=next;
+  canvas.onclick({clientX:left.x,clientY:left.y});
+  assert.deepEqual(steps,['AsKs']);
+  canvas.onpointermove({clientX:left.x,clientY:left.y});
+  assert.match(tip.innerHTML,/A.*K.*90%/);
+  canvas.onpointerleave();
+  draw(last,'curve','AKs','AsKs',72);
+  const visible=rectangles.at(-1);
+  assert.equal(visible.x,left.x);
+  assert.equal(visible.y,left.y);
+  assert.equal(next,tick);
+  const start=performance.now();
+  tick(start+110);
+  const mid=rectangles.at(-1);
+  next(start+800);
+  const end=rectangles.at(-1);
+  assert.ok(left.x<mid.x&&mid.x<end.x);
+  assert.ok(left.y>mid.y&&mid.y>end.y);
+  assert.match(tip.innerHTML,/A.*K.*白圈/);
+});
+
+test('reused axes follow a changed threshold, chart type and scale',t=>{
+  const {canvas}=surface(t,360);
+  const backdrop=surface(t,360);
+  const images=[],cuts=[];
+  const ink=canvas.getContext();
+  ink.drawImage=(image)=>images.push(image);
+  canvas.ownerDocument={createElement:()=>backdrop.canvas};
+  ink.moveTo=(x,y)=>cuts.push([x,y]);
+  const draw=plot(canvas,{},()=>{});
+  draw(players,'curve','QQ','',80);
+  const firstLabels=backdrop.labels.length;
+  const high=cuts.at(-1);
+  draw(players,'curve','QQ','',20);
+  assert.ok(high[1]<cuts.at(-1)[1]);
+  assert.ok(firstLabels>3);
+  assert.equal(backdrop.labels.length,firstLabels);
+  draw(players,'bins','QQ','',20);
+  assert.ok(backdrop.labels.length>firstLabels);
+  assert.deepEqual(images,[backdrop.canvas,backdrop.canvas,backdrop.canvas]);
+});
+
+test('a chart inside a closed article waits for a real box and repaints on reveal',t=>{
+  const {canvas}=surface(t,0);
+  const ink=canvas.getContext();
+  let resize,painted=0;
+  globalThis.ResizeObserver=class{constructor(cb){resize=cb;}observe(){}};
+  canvas.isConnected=true;
+  canvas.ownerDocument={createElement:()=>({getContext:()=>ink})};
+  ink.drawImage=img=>{assert.ok(img.width>0&&img.height>0);painted++;};
+  const draw=plot(canvas,{},()=>{});
+  draw(players,'curve','QQ','',80);
+  assert.equal(painted,0);
+  canvas.getBoundingClientRect=()=>({width:300,height:260});
+  canvas.clientWidth=300;
+  canvas.clientHeight=260;
+  resize();
+  assert.ok(painted>0);
+});

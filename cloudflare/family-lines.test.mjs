@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {familyLessons} from './study/families.js';
 import equity from './study/equity.json' with {type:'json'};
-import {handClass} from './study/spectrum.js';
+import {handClass} from './study/hand-classes.js';
 import nodes from './study/data.js';
 
 const lesson=family=>familyLessons.find(l=>l.family===family);

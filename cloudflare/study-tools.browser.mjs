@@ -138,3 +138,36 @@ for(const [path,width,labels,marks] of examples){
     assert.deepEqual(errors,[]);
   });
 }
+
+test('an equity comparison preserves its seat, suit, action and public Markdown when changing lines',async t=>{
+  const page=await browser.newPage({viewport:{width:390,height:850},permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/equity/';
+  await page.goto(base+'xx-2h-X/98o/80/curve/1/9d8c');
+  const active=page.locator('.eq-walk-track [aria-pressed=true]');
+  const side=page.locator('.eq-sides [aria-pressed=true]');
+  assert.equal(await side.innerText(),'BB');
+  assert.equal(await active.getAttribute('data-scene'),'xx-2h-X');
+  await page.locator('[data-eq=lane]').selectOption('xr-2h-X');
+  assert.equal(page.url(),base+'xr-2h-X/98o/80/curve/1/9d8c');
+  assert.equal(await side.innerText(),'BB');
+  assert.match(await page.locator('.eq-effect').textContent(),/35.4%/);
+  const earlier=page.locator('[data-scene=xr-2h]');
+  const button=await earlier.elementHandle();
+  await earlier.click();
+  assert.ok(await button.evaluate(el=>el.isConnected&&document.activeElement===el));
+  assert.equal(page.url(),base+'xr-2h/98o/80/curve/1/9d8c');
+  assert.equal(await active.getAttribute('data-scene'),'xr-2h');
+  await page.locator('[data-copy-article]').click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await page.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
+  await page.locator('[data-eq=match]').selectOption('c30-BB3-7d6c5c');
+  assert.equal(await side.innerText(),'BB');
+  await page.locator('[data-scene=c30-BB3-7d6c5c-B]').click();
+  assert.deepEqual(await page.locator('.eq-walk-track [data-scene]').evaluateAll(nodes=>nodes.map(n=>n.dataset.scene)),
+    ['c30-BB3-7d6c5c','c30-BB3-7d6c5c-B']);
+  assert.deepEqual(await page.evaluate(unreadable,{labels:['.eq-step-meter strong','.eq-walk-track button','.eq-effect']}),[]);
+});

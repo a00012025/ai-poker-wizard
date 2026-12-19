@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visualText} from './study/visual-text.js';
-import {equityPath,equityInsight} from "./study/spectrum.js";
+import {equityPath} from './study/equity-lines.js';
+import {equityInsight} from "./study/spectrum.js";
 
 test('pressure Markdown preserves both directions and scales premiums to percentage points',()=>{
   const text=visualText(['pressure','t17636','5','7']);

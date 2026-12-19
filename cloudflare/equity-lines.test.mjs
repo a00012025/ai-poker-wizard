@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import data from './study/equity.json' with {type:'json'};
+import {studyText} from './study/documents.js';
+import {equityTrail,orderedPlayers,sceneChoices} from './study/equity-lines.js';
+
+test('fixed seats, physical board, betting line and street decision are independent',()=>{
+  const choices=sceneChoices('xx-2h-X');
+  assert.equal(choices.matches.length,12);
+  assert.equal(choices.cards.filter(c=>c.board==='7d6c5c2h').length,1);
+  assert.equal(choices.cards.find(c=>c.board==='7d6c5c9c').id,'xx-9c-X');
+  assert.equal(choices.cards.find(c=>c.board==='7d6c5c').id,'c30-BTN-7d6c5c');
+  assert.equal(choices.matches.find(c=>c.id.startsWith('c20-BTN')).id,'c20-BTN-7d6c5c');
+  const lanes=choices.lanes.map(r=>r.id).sort();
+  assert.deepEqual(lanes,['c30-BTN-7d6c5c2h-X','xr-2h-X','xx-2h-X']);
+  for(const {id} of choices.lanes)assert.deepEqual(orderedPlayers(data[id]).map(([pos])=>pos),['BTN','BB']);
+  assert.deepEqual(orderedPlayers(data['xr-call']).map(([pos])=>pos),['BTN','BB']);
+});
+
+test('limped, isolated and open-raised pots stay separate despite identical active positions and depth',()=>{
+  const choices=sceneChoices('limp-7d6c5c');
+  const blinds=choices.matches.filter(m=>m.label.includes('SB')&&m.label.includes('BB'));
+  assert.equal(blinds.length,3);
+  assert.equal(new Set(blinds.map(m=>m.id.split('-')[0])).size,3);
+  assert.ok(choices.cards.every(b=>b.id.startsWith('limp-')));
+});
+
+test('the equity movement compares consecutive actions with neither card nor previous street changing',()=>{
+  const trail=equityTrail('xx-2h-X','QQ',0);
+  assert.equal(trail.seat,'BTN');
+  assert.deepEqual(trail.steps.map(r=>[r.id,r.equity]),[['xx-2h',46.5],['xx-2h-X',55.6]]);
+  assert.deepEqual(trail.steps.map(r=>r.hand),[78,82]);
+  assert.equal(trail.steps[0].mass,2.13);
+  assert.equal(trail.steps[1].mass,2.13);
+  const checked=equityTrail('c30-BTN-7d6c5c2h-X','QQ',0);
+  assert.deepEqual(checked.steps.map(r=>r.equity),[48.6,48.7]);
+  const raised=equityTrail('xr-call','QQ',0,'QsQc');
+  assert.deepEqual(raised.steps.map(r=>r.id),['c30-BTN-7d6c5c','c30-BTN-7d6c5c-X','c30-BTN-7d6c5c-XB','xr-call']);
+  assert.equal(raised.steps.at(-1).hand,52);
+});
+
+test('all equity decisions remain individually reachable with distinct, reader-facing labels',()=>{
+  for(const [id,row] of Object.entries(data)){
+    const {matches,cards,lanes}=sceneChoices(id);
+    for(const list of [matches,cards,lanes]){
+      assert.ok(list.some(x=>x.id===id),id);
+      assert.equal(new Set(list.map(x=>x.label)).size,list.length,id);
+      for(const {label} of list)assert.doesNotMatch(label,/\b[RX]-|R\d|F-F-|undefined/);
+    }
+    const {steps}=equityTrail(id,'QQ',1);
+    assert.ok(steps.some(r=>r.id===id));
+    assert.ok(steps.every(s=>data[s.id].board===row.board));
+  }
+});
+
+test('Markdown uses the same stable player and shows the before and after numbers and alternative lines',()=>{
+  const md=studyText('/study/equity/xx-2h-X/QQ/80');
+  assert.ok(md.includes('BTN 矩陣')&&md.includes('46.5%')&&md.includes('55.6%'));
+  assert.ok(md.includes('/equity/xx-2h/QQ/80.md')&&md.includes('/equity/xr-2h-X/QQ/80.md'));
+  assert.match(md,/BB 過牌，輪到 BTN/);
+});
+
+test('a lead and a check at the same decision are alternatives, never sequential actions',()=>{
+  const root='c30-BB3-7d6c5c';
+  const lead=equityTrail(root+'-B','QQ',0);
+  assert.deepEqual(lead.steps.map(s=>s.id),[root,root+'-B']);
+  assert.deepEqual(lead.branches.map(s=>s.id),[root+'-X']);
+  const checked=equityTrail(root+'-XB','QQ',0);
+  assert.deepEqual(checked.steps.map(s=>s.id),[root,root+'-X',root+'-XB']);
+  assert.deepEqual(checked.branches.map(s=>s.id),[root+'-B']);
+  assert.deepEqual(equityTrail(root,'QQ',0).steps,checked.steps);
+  const doc=studyText('/study/equity/'+root+'-B/QQ/80');
+  assert.ok(doc.includes('/'+root+'-X/QQ/80.md'));
+  assert.ok(!doc.includes('/'+root+'-XB/QQ/80.md'));
+});
+
+test('changing lanes counts the same high-equity combinations before and after the observed action',()=>{
+  const lines=['xx-2h-X','c30-BTN-7d6c5c2h-X','xr-2h-X'];
+  const effects=lines.map(k=>equityTrail(k,'QQ',0).effect);
+  assert.deepEqual(effects.map(e=>e.actor),['BB','BB','BB']);
+  assert.deepEqual(effects.map(e=>e.freq),[0.300636,0.984465,0.353889]);
+  assert.deepEqual(effects.map(e=>[e.before,e.after]),[[16336/51313,1818/15411],[2862/29316,2791/28856],[700/3122,176/1089]]);
+  assert.equal(equityTrail('xx-2h-X','98o',1).effect.text,effects[0].text);
+  assert.ok(studyText('/study/equity/xx-2h-X/QQ/80').includes(effects[0].text));
+  assert.equal(equityTrail('c30-BTN-KhKdKc','QQ',0).effect,null);
+  for(const id of Object.keys(data)){
+    const {steps,branches,effect}=equityTrail(id,'QQ',1);
+    for(const s of steps.slice(1)){
+      const parent=steps[steps.indexOf(s)-1].id;
+      const i=data[id].board.length===6?1:2;
+      assert.equal(data[s.id].line[i].split('-').slice(0,-1).join('-'),data[parent].line[i],id);
+    }
+    assert.ok(!branches.some(b=>steps.some(s=>s.id===b.id)),id);
+    if(steps.length>1)assert.ok(effect?.text&&!/NaN|undefined|R\d|F-F-/.test(effect.text),id);
+  }
+});
+
+test('a lesson opens the same decision maker in its chart and the copied matrix',()=>{
+  for(const [id,expected] of [['equity-draw','BB'],['equity-middle','BTN'],['equity-four','CO'],['core-three-oop','BB'],['turn-club','SB'],['family-king','BTN']]){
+    const doc=studyText('/study/lesson/'+id);
+    assert.ok(doc?.includes(expected+' 矩陣 · 勝率門檻'),id);
+  }
+});
+
+test('each worked example lets a reader follow its exact suits beside the relevant graph',async()=>{
+  const {library,neighbors}=await import('./study/catalog.js');
+  const {readingPage}=await import('./study/reader.js');
+  for(const [id,combo,side] of [['middle','Ac6d',0],['blinds','As7h',0],['cold','KdQh',0],['draw','5d4d',1],['depth','8s7s',1],['four','AcKc',1]]){
+    const lesson=library.find(l=>l.id==='equity-'+id);
+    const page=readingPage(lesson,neighbors(lesson));
+    const at=page.indexOf('data-material="equity"');
+    assert.ok(at>page.indexOf('class="passage"')&&at<page.indexOf('class="transfer"'),id);
+    assert.equal(at,page.lastIndexOf('data-material="equity"'));
+    assert.ok(studyText('/study/lesson/'+lesson.id).includes('/curve/'+side+'/'+combo+')'),id);
+  }
+});
+
+test('the strategy and its document link to the same actor’s chart only when the deal is present',async()=>{
+  const {renderPostcombo}=await import('./study/postcombo.js');
+  const {default:nodes}=await import('./study/data.js');
+  for(const [id,hand,tail] of [['xx-2h-X','A6o',''],['c30-LJ-Ad6s2h-XB','54s','/curve/1'],['f80-lj-sb-7d6c5c-X','QQ',null]]){
+    const el={querySelectorAll:()=>[]};
+    renderPostcombo(el,nodes[id],hand,()=>{});
+    const url='/study/equity/'+id+'/'+hand+'/80'+(tail||'');
+    assert.equal(el.innerHTML.includes('href="'+url+'"'),tail!=null,id);
+    assert.equal(studyText('/study/spot/'+id+'/'+hand).includes(url+'.md)'),tail!=null,id);
+  }
+});

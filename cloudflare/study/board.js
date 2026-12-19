@@ -3,7 +3,7 @@ import {families,flopText} from './flops.js';
 import {share} from './share.js';
 import {suits,inlineCards} from './notation.js';
 
-const ranks='AKQJT98765432';
+import {ranks} from './hand-classes.js';
 export const deck=Object.keys(suits).flatMap(s=>Array.from(ranks,r=>r+s));
 
 export function classify(cards){

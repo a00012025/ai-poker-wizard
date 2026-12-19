@@ -32,7 +32,7 @@ test('each family compares the correct betting frequencies and explains the gap'
 
 test("each family opens a live hand from its own BTN vs BB equity sample",async()=>{
   const {default:equity}=await import("./study/equity.json",{with:{type:"json"}});
-  const {handClass}=await import("./study/spectrum.js");
+  const {handClass}=await import("./study/hand-classes.js");
   for(const l of familyLessons){
     const n=equity[l.spectrum];
     assert.equal(n?.family,l.family);
@@ -75,7 +75,7 @@ test('new 3bet reports can reverse or tie the comparison and incomplete c-bet ro
 
 test('a flatting BB cannot hold the BTN blocker or a preflop shove in the T87 and 973 examples',async()=>{
   const {default:equity}=await import("./study/equity.json",{with:{type:"json"}});
-  const {handClass}=await import("./study/spectrum.js");
+  const {handClass}=await import("./study/hand-classes.js");
   for(const [family,hero,defender,absent]of [['gap1','99','96o','99'],['small','AQo','43s','22']]){
     const lesson=familyLessons.find(l=>l.family===family);
     const {BTN,BB}=equity[lesson.spectrum].players;
@@ -99,7 +99,7 @@ test('the family depth chart follows an explicit introduction of the stacks comp
 
 test('each worked hand names a live combo and its BTN equity from the linked board',async()=>{
   const {default:equity}=await import('./study/equity.json',{with:{type:'json'}});
-  const {handClass}=await import('./study/spectrum.js');
+  const {handClass}=await import('./study/hand-classes.js');
   const {boardText}=await import('./study/notation.js');
   for(const l of familyLessons){
     const {board,players}=equity[l.spectrum];

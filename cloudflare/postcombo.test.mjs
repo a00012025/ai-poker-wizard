@@ -10,7 +10,10 @@ test('separate board-only possibilities from the exact suit weights that arrived
   assert.equal(suited.find(s=>s.combo==='QsJs').equity,95);
   assert.equal(suited.filter(s=>s.flush).length,1);
   assert.equal(shapes(base,'QJo').filter(s=>s.draw).length,6);
-  assert.ok(shapes(nodes['c30-BTN-Ks7s2s-X'],'QQ').every(s=>s.equity==null));
+  const flop=shapes(nodes['c30-BTN-Ks7s2s-X'],'QQ');
+  assert.equal(flop.find(s=>s.combo==='QhQs').equity,84);
+  const physical=shapes(nodes['f80-lj-sb-7d6c5c-X'],'QQ');
+  assert.ok(physical.length&&physical.every(s=>s.equity==null));
   assert.equal(shapes(nodes['c30-BTN-7d6c5c9c'],'QJs').length,1);
   assert.equal(shapes(nodes['c30-BTN-7d6c5c9c'],'98s').some(s=>s.combo==='9c8c'),false);
 });

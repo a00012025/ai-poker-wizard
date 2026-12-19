@@ -20,38 +20,49 @@ def test_combo_order_blockers_reach_cutoff_and_sort():
         player_rows(dict(player, hand_eqs=eq[:-1]), "2cJh9c")
 
 
-def test_equity_is_available_on_every_opening_board_and_all_texture_families():
+def test_equity_covers_course_lines_and_13_flop_families_with_both_ranges():
+    from urllib.parse import parse_qs, urlparse
+
     folder = Path(__file__).parents[1] / "cloudflare/study"
-    result = json.loads((folder / "equity.json").read_text())
-    nodes = {
-        k: n
-        for name in ["nodes", "fourbet"]
-        for k, n in json.loads((folder / f"{name}.json").read_text()).items()
-    }
-    for k, n in nodes.items():
-        if n["board"] and not n["line"][len(n["board"]) // 2 - 2]:
-            entry = result[k]
-            assert entry["line"] == n["line"] and entry["board"] == n["board"]
-            assert len(entry["players"]) == 2
+    entries = json.loads((folder / "equity.json").read_text())
+    for filename in ("nodes", "foundations", "fourbet"):
+        for key, node in json.loads((folder / f"{filename}.json").read_text()).items():
+            if not node["board"]:
+                continue
+            # Four-bet decisions after the start of each street lack cached full ranges.
+            if key not in entries and filename == "fourbet":
+                assert node["line"][1 if node["street"] == "flop" else 2]
+                continue
+            entry = entries[key]
+            params = parse_qs(urlparse(entry["url"]).query)
+            assert entry["line"] == node["line"]
+            assert entry["board"] == node["board"]
+            assert params["board"] == [node["board"]]
+            assert [
+                params.get(street + "_actions", [""])[0]
+                for street in ("preflop", "flop", "turn")
+            ] == node["line"]
+            assert entry["players"].keys() == node["equity"].keys()
             for seat, p in entry["players"].items():
-                assert abs(n["equity"][seat] * 100 - p["equity"]) < 0.051
-                blocked = set(zip(n["board"][::2], n["board"][1::2]))
-                rows = p["rows"]
-                assert rows and len({r[0] for r in rows}) == len(rows)
-                assert [r[1] for r in rows] == sorted(r[1] for r in rows)
-                for hand, eq, weight in rows:
-                    assert not blocked.intersection(zip(hand[::2], hand[1::2]))
-                    assert 0 <= eq <= 100 and 0 < weight <= 100
-    assert (
-        len(
-            {
-                v["family"]
-                for k, v in result.items()
-                if k.startswith("c30-BTN-") and len(v["board"]) == 6
-            }
-        )
-        == 13
-    )
+                assert abs(node["equity"][seat] * 100 - p["equity"]) < 0.051
+
+    for entry in entries.values():
+        assert len(entry["players"]) == 2
+        board = entry["board"]
+        blocked = set(zip(board[::2], board[1::2]))
+        for p in entry["players"].values():
+            rows = p["rows"]
+            assert rows and len({r[0] for r in rows}) == len(rows)
+            assert [r[1] for r in rows] == sorted(r[1] for r in rows)
+            for hand, eq, weight in rows:
+                assert not blocked.intersection(zip(hand[::2], hand[1::2]))
+                assert 0 <= eq <= 100 and 0 < weight <= 100
+    opening_families = {
+        v["family"]
+        for k, v in entries.items()
+        if k.startswith("c30-BTN-") and len(v["board"]) == 6 and not v["line"][1]
+    }
+    assert len(opening_families) == 13
 
 
 def test_physical_suits_match_the_board_on_live_snapshots():
@@ -105,3 +116,153 @@ def test_equity_never_calls_solver_for_tournament_postflop(mode):
     }
     with pytest.raises(ValueError, match="ChipEV"):
         _solution(node, lambda **kw: pytest.fail("Unsubscribed postflop request"))
+
+
+def test_range_weights_change_after_betting_and_differ_across_preflop_lines():
+    folder = Path(__file__).parents[1] / "cloudflare/study"
+    entries = json.loads((folder / "equity.json").read_text())
+    # Same specific QQ, before BTN bets and after it bets 1.9. Different reach.
+    for key, weight in [("c30-BTN-7d6c5c-X", 100), ("c30-BTN-7d6c5c-XB", 33)]:
+        rows = entries[key]["players"]["BTN"]["rows"]
+        assert next(row for row in rows if row[0] == "QsQc") == ["QsQc", 71, weight]
+    assert entries["xr-call"]["players"]["BTN"]["equity"] == 42.6
+    assert entries["xx-2h-X"]["players"]["BTN"]["equity"] == 55.6
+    assert entries["hj3-7d6c5c"]["players"]["BTN"]["equity"] == 52.1
+    assert entries["iso-Ad6s2h"]["players"]["BB"]["equity"] == 56.1
+
+
+def turn_response():
+    # A small independent replay for the published BB check after a checked flop.
+    path = Path(__file__).parents[1] / "cloudflare/study/foundations.json"
+    node = json.loads(path.read_text())["xx-2h-X"]
+    return node, {
+        "warning": None,
+        "game": {
+            "is_hand_spot_substitute": False,
+            "board": "7d6c5c2h",
+            "pot": "5.700",
+            "current_street": {"type": "TURN"},
+            "active_position": "BTN",
+            "players": [
+                {
+                    "position": seat,
+                    "stack": "30.125",
+                    "is_folded": seat not in ("BB", "BTN"),
+                }
+                for seat in node["positions"]
+            ],
+        },
+        "players_info": [
+            {"player": {"position": "BB"}, "total_eq": 0.444247377},
+            {"player": {"position": "BTN"}, "total_eq": 0.555752595},
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "warning",
+        "substitute",
+        "unverified",
+        "tournament",
+        "third_player",
+        "wrong_actor",
+        "wrong_pot",
+        "wrong_depth",
+        "wrong_equity",
+        "bounty",
+    ],
+)
+def test_bad_sources_are_rejected_before_export(problem):
+    from src.study.equity import _solution
+
+    node, raw = turn_response()
+    game, players = raw["game"], raw["players_info"]
+    if problem == "warning":
+        raw["warning"] = "ZERO_RANGE"
+    elif problem == "substitute":
+        game["is_hand_spot_substitute"] = True
+    elif problem == "unverified":
+        del game["is_hand_spot_substitute"]
+    elif problem == "tournament":
+        players[0]["tournament_evs_converter"] = {"tournament_equity": 0.35}
+    elif problem == "bounty":
+        game["players"][0]["bounty_in_bb"] = 3
+    elif problem == "third_player":
+        players.append({"player": {"position": "SB"}, "total_eq": None})
+    elif problem == "wrong_actor":
+        game["active_position"] = "BB"
+    elif problem == "wrong_pot":
+        game["pot"] = "9.500"
+    elif problem == "wrong_depth":
+        game["players"][0]["stack"] = "25.125"
+    elif problem == "wrong_equity":
+        players[0]["total_eq"] = 0.45
+    with pytest.raises(ValueError):
+        _solution(node, lambda **kw: raw)
+
+
+def test_cache_only_source_does_not_mix_turn_decisions_or_fall_back_on_a_miss(tmp_path):
+    from scripts.study_equity import cached_solution
+    from src.gtow.cache import _cache_key
+    from src.study.equity import _solution
+
+    node, raw = turn_response()
+    request = {
+        "gametype": "MTTGeneral",
+        "depth": 30.125,
+        "preflop_actions": "F-F-F-F-F-R2.1-F-C",
+        "board": "7d6c5c2h",
+        "flop_actions": "X-X",
+        "turn_actions": "X",
+    }
+    path = tmp_path / (_cache_key("spot_solution", request) + ".json")
+    path.write_text(json.dumps({"is_null": False, "response": raw}))
+
+    def fetch(**kw):
+        return cached_solution(tmp_path, **kw)
+
+    result, _ = _solution(node, fetch)
+    assert result["game"]["active_position"] == "BTN"
+    with pytest.raises(FileNotFoundError):
+        fetch(**dict(request, turn_actions=""))
+    path.write_text(json.dumps({"is_null": True, "response": None}))
+    with pytest.raises(ValueError):
+        _solution(node, fetch)
+
+
+@pytest.mark.parametrize("wrong_tree", ["MTTGeneral", "MTTGeneral_ICM8m1000PTPCT25"])
+def test_short_stack_button_requires_the_no_limp_tree_before_replay(wrong_tree):
+    from src.study.equity import _solution
+
+    node, _ = turn_response()
+    with pytest.raises(ValueError):
+        _solution(
+            dict(node, depth=20, gametype=wrong_tree),
+            lambda **kw: pytest.fail("Wrong tree"),
+        )
+
+
+@pytest.mark.parametrize(
+    "field,value", [("range", -0.001), ("range", None), ("hand_eqs", float("nan"))]
+)
+def test_invalid_reach_is_not_silently_dropped_below_the_display_cutoff(field, value):
+    from src.study.equity import player_rows
+
+    player = {"range": [1] * 1326, "hand_eqs": [0.5] * 1326}
+    player[field][0] = value
+    with pytest.raises(ValueError):
+        player_rows(player, "7d6c5c")
+
+
+def test_offline_rebuild_rejects_an_unverifiable_or_incomplete_replay(tmp_path):
+    from scripts.study_equity import publish
+
+    target = tmp_path / "equity.json"
+    target.write_text('{"old": 1}')
+    with pytest.raises(ValueError):
+        publish(tmp_path, {"equity": {"new": 2}}, check=False)
+    with pytest.raises(ValueError):
+        publish(tmp_path, {"equity": {"old": 9}}, check=True)
+    assert json.loads(target.read_text()) == {"old": 1}
