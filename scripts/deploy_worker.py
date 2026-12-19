@@ -195,8 +195,12 @@ def main():
     key = dotenv_values(PRIVATE / "origin.env")["APW_ORIGIN_KEY"]
     secret = hmac.digest(key.encode(), b"apw:telegram-webhook:v1", "sha256").hex()
     hands_key = hmac.digest(key.encode(), b"apw:hands:v1", "sha256").hex()
+    from src.training.telegram_menu import build_menu
+    from src.training.trainer_url import DEPTH_BAND_DEPTHS
     bundle = subprocess.check_output(
         ["node_modules/.bin/esbuild", "worker.js", "--bundle", "--format=esm",
+         "--define:TRAINING_MENU=" + json.dumps(build_menu(), ensure_ascii=False, allow_nan=False),
+         "--define:DEPTH_BAND_DEPTHS=" + json.dumps(DEPTH_BAND_DEPTHS),
          "--platform=browser", "--minify"], cwd=EDGE)
     secrets = bindings()
     database = [item for item in secrets if item["name"] in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")]
@@ -209,6 +213,12 @@ def main():
     queue = event_queue(base, headers)
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
     metadata["bindings"] = secrets
+    # Never collect implicit fetch spans. Telegram embeds its bot credential in URLs.
+    metadata["observability"] = {
+        "enabled": True, "head_sampling_rate": 1,
+        "logs": {"enabled": True, "invocation_logs": False},
+        "traces": {"enabled": False},
+    }
 
     metadata.setdefault("bindings", []).extend([
         {"type": "service", "name": "HANDS", "service": "apw-hands"},

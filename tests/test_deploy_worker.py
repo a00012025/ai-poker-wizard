@@ -130,6 +130,9 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 assert bindings["GTOW_SYNC_PEPPER"]["type"] == "secret_text" and b"SUPABASE_CONN" not in request.read()
             if request.method == "PUT" and request.url.path.endswith("/apw-api"):
                 api = worker_metadata(request)
+                telemetry = api["observability"]
+                assert telemetry["logs"]["enabled"] and not telemetry["logs"]["invocation_logs"]
+                assert not telemetry["traces"]["enabled"]
                 assert not api.get("placement")
                 telegram = next(b for b in api["bindings"] if b["name"] == "TELEGRAM_DB")
                 assert (telegram["service"], telegram["entrypoint"]) == ("apw-db", "TelegramDB")

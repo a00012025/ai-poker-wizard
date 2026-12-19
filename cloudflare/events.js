@@ -29,13 +29,15 @@ function prefetchAccess(update) {
 }
 
 async function dispatch(env,uid,path,body,access) {
-  const response=await env.HANDS.fetch('https://hands.internal/run',{
+  const invoke=()=>env.HANDS.fetch('https://hands.internal/run',{
     method:'POST',redirect:'manual',
     headers:{'Content-Type':'application/json','X-APW-Hands':env.APW_HAND_KEY},
-    body:JSON.stringify({uid,path,body,access}),
+    body:JSON.stringify({uid,path,body,access,...(env.trace?{trace:true}:{})}),
   });
-  if(!response.ok) throw Error('Private delivery failed');
+  const response=await (env.trace?env.trace.run("dispatch",invoke):invoke());
   const result=await response.json();
+  env.trace?.python(result.spans);
+  if(!response.ok) throw Error("Private delivery failed");
   if(path==='jobs/ingest' && result.deferred===true) return postpone(body,env);
   if(result.next===null) return;
   if(result.next?.kind==='live') {
@@ -44,9 +46,10 @@ async function dispatch(env,uid,path,body,access) {
     const {indices}=result.next;
     if(!Array.isArray(indices) || !indices.length || indices.length>5 || new Set(indices).size!==indices.length)
       throw Error('Invalid live batch');
-    return env.EVENTS.sendBatch(indices.map(index=>({
-      body:{kind:'live',uid,...liveUpdate(body.update_id,index)},
-    })));
+    return env.EVENTS.sendBatch(indices.map(index=>{
+      const job={kind:"live",uid,...liveUpdate(body.update_id,index)};
+      return {body:env.trace?env.trace.queued(job):job};
+    }));
   }
   if(result.next?.kind!=='ingest') throw Error('Incomplete delivery');
   const next={kind:'ingest',uid};

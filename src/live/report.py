@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from html import escape
+from html import escape, unescape
 from urllib.parse import parse_qs, urlsplit
 
 from src.gtow.solution_url import has_assumed_open
@@ -460,3 +460,39 @@ def session_page_buttons(result: dict, session_id: int, page: int,
     if nav:
         rows.append(nav)
     return rows
+
+
+def _review_reason(hand: dict) -> str:
+    if not hand.get("ok"):
+        return _failure_help(hand)[0]
+    for decision in hand.get("decisions") or []:
+        reason = decision.get("ungraded_reason")
+        if not reason or decision.get("discarded"):
+            continue
+        if reason == "offrange":
+            return f"{decision['street']} 起，手牌已在該行動線的範圍外。"
+        return unescape(_ungraded_line(decision)).strip()
+    return "這手沒有可開啟的 GTO Wizard 復盤連結。"
+
+
+def review_alert(hand: dict, index: int) -> str:
+    return f"H{index + 1} · {_review_reason(hand)}"[:200]
+
+
+def telegram_page(result: dict, session_id: int, page: int) -> dict:
+    return {
+        "text": render_session_page(result, page)[0],
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+        "reply_markup": {"inline_keyboard": session_page_buttons(result, session_id, page)},
+    }
+
+
+def telegram_menu(result: dict, session_id: int) -> dict:
+    """Materialize the same Telegram payloads used by archived session callbacks."""
+    hands = result["hands"]
+    _, count, _ = _page(hands, 0, PER_PAGE)
+    return {
+        "pages": [telegram_page(result, session_id, i) for i in range(count)],
+        "reasons": [review_alert(hand, i) for i, hand in enumerate(hands)],
+    }

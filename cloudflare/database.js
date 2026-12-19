@@ -1,6 +1,7 @@
 // Internal service binding only. The HTTP entrypoint never accepts a query.
 import {WorkerEntrypoint,RpcTarget} from 'cloudflare:workers';
 import {Client,types} from 'pg';
+import {queueSQL} from './telegram_queue_sql.js';
 
 class Connection extends RpcTarget {
   #client;
@@ -106,12 +107,36 @@ async function telegramRow(env,text,values) {
   }
 }
 
+function validIdentity(uid,update) {
+  return Number.isSafeInteger(uid) && uid>0 && Number.isSafeInteger(update) && update>=0;
+}
+
+// Only internal constants enter the statement. Telegram values are bound separately.
+async function claimRow(env,uid,update,lease,sql,args=[]) {
+  if(!validIdentity(uid,update)) throw Error('Invalid Telegram identity');
+  try {
+    const {claimed,data}=await telegramRow(env,`
+      WITH claim AS (
+        SELECT public.acquire_telegram_lease($1,$2,$3,NULL,NULL,false) AS claimed
+      )
+      SELECT claimed, CASE WHEN claimed THEN (${sql}) END AS data FROM claim`,
+      [update,lease,uid,...args]);
+    return {claimed,data:claimed?data:null};
+  } catch {
+    throw Error('Session menu unavailable');
+  }
+}
+
+function liveTarget(name) {
+  const m=/^(lvs|lvpg|lvwhy):([1-9][0-9]{0,18})(?::([0-9]{1,9}))?$/.exec(name);
+  if(!m || (m[1]==='lvs')!==(m[3]===undefined)) throw Error('Invalid live target');
+  return {action:m[1],id:m[2],index:Number(m[3]??0)};
+}
+
 export class TelegramDB extends WorkerEntrypoint {
   fetch(){return new Response(null,{status:404});}
   async claimSessionIndex(uid,update,lease,live) {
-    if(!Number.isSafeInteger(uid) || uid<=0 || !Number.isSafeInteger(update) || update<0 ||
-       typeof live!=='boolean')
-      throw Error('Invalid Telegram identity');
+    if(typeof live!=='boolean') throw Error('Invalid menu');
     const columns=live ? `
       SELECT id::text,created_at,result_json->>'date' AS date,
              coalesce(nullif((result_json #>> '{totals,hands}')::int,0),
@@ -121,18 +146,54 @@ export class TelegramDB extends WorkerEntrypoint {
       SELECT started_at,ended_at,hands_count,max_concurrent_tables
       FROM public.ledger_sessions WHERE user_id=$3`;
     const stamp=live?'created_at':'ended_at';
+    const {claimed,data}=await claimRow(this.env,uid,update,lease,`
+      SELECT coalesce(json_agg(s ORDER BY s.${stamp} DESC),'[]'::json)
+      FROM (${columns} ORDER BY ${stamp} DESC LIMIT 8) s`);
+    return {claimed,sessions:data??[]};
+  }
+  async claimMenu(uid,update,lease,name) {
+    if(typeof name!=='string') throw Error('Invalid menu');
+    const read=(sql,args)=>claimRow(this.env,uid,update,lease,sql,args);
+    if(['/drills','/fullingest','fullingest:cancel','daily:plan','daily:preview'].includes(name) ||
+       /^daily:pick:[1-9]\d*:[01]:[a-z0-9_]+$/.test(name)) return read('SELECT NULL::jsonb');
+    if(name==='/schedule') return read(`
+      SELECT coalesce((SELECT schedule_enabled FROM public.users WHERE user_id=$3),false)`);
+    if(name==='daily:map' || name==='daily:stats') return read(`
+      SELECT json_build_object('rows',coalesce(json_agg(d ORDER BY number,slot),'[]'::json))
+      FROM (SELECT number,slot,assigned_on,node,hands,score,finished_at
+            FROM public.daily_training WHERE user_id=$3) d`);
+    if(name==='/plan') return read(`
+      SELECT coalesce((SELECT coalesce(data_json->'telegram_menu','null'::jsonb)
+                       FROM public.scorecards WHERE user_id=$3 ORDER BY created_at DESC LIMIT 1),
+                      '{"empty":true}'::jsonb)`);
+    if(/^qpg:\d{1,9}$/.test(name)) return read(queueSQL,[Number(name.slice(4))]);
+    const {action,id,index}=liveTarget(name);
+    return read(`
+      SELECT result_json #> ARRAY['telegram_menu',$5::text,$6::text]
+      FROM public.live_sessions WHERE user_id=$3 AND chat_id=$3 AND id=$4`,
+      [id,action==='lvwhy'?'reasons':'pages',String(index)]);
+  }
+  async finishLive(uid,update,lease,name,messageId) {
+    const {action,id,index}=liveTarget(name);
+    if(!validIdentity(uid,update) || action==='lvwhy' ||
+       (action==='lvs' && (!Number.isSafeInteger(messageId) || messageId<=0)))
+      throw Error('Invalid live update');
+    const change=action==='lvs'?'page=0,message_id=$5':'page=$5';
     try {
-      const {claimed,sessions}=await telegramRow(this.env,`
-        WITH claim AS (
-          SELECT public.acquire_telegram_lease($1,$2,$3,NULL,NULL,false) AS claimed
+      const row=await telegramRow(this.env,`
+        WITH owned AS (
+          SELECT update_id FROM public.telegram_updates
+          WHERE update_id=$1 AND lease=$2 AND chat_id=$3 FOR UPDATE
+        ), saved AS (
+          UPDATE public.live_sessions SET ${change}
+          WHERE id=$4 AND chat_id=$3 AND user_id=$3 AND EXISTS (SELECT FROM owned)
+          RETURNING id
         )
-        SELECT claimed, CASE WHEN claimed THEN (
-          SELECT coalesce(json_agg(s ORDER BY s.${stamp} DESC),'[]'::json)
-          FROM (${columns} ORDER BY ${stamp} DESC LIMIT 8) s
-        ) ELSE '[]'::json END AS sessions FROM claim`,[update,lease,uid]);
-      return {claimed,sessions:claimed?sessions:[]};
+        SELECT EXISTS (SELECT FROM saved WHERE public.finish_telegram_command($1,$2,true)) AS finished`,
+        [update,lease,uid,id,action==='lvs'?messageId:index]);
+      return row.finished;
     } catch {
-      throw Error('Session menu unavailable');
+      throw Error('Live menu completion failed');
     }
   }
   async rpc(name,params) {

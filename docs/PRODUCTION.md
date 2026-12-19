@@ -62,3 +62,15 @@ uv run --no-project --python 3.12 --with-requirements requirements-dev.txt pytho
 - 私有 Worker 與維運 CLI 在每筆交易內使用 `apw_member` 角色與 `apw.user_id`。PostgreSQL 列級安全性（RLS）只允許存取該帳號的資料。由 CLI 維護特定帳號時設定 `GTOW_USER_ID`，未指定時使用 `OWNER_CHAT_ID`。直接以資料庫管理員身分查詢會略過 RLS，必須明確指定使用者並以複合鍵連接各表。
 - 每個排程以使用者、任務與時間共同去重。只有啟用且已綁定的帳號會排入。停用時清除待執行的自動任務，保留手動匯入。GTOW 授權過期時需先重新同步。手動匯入與配對都不會自動開啟排程。
 - 切換後比對各表總數、歷史歸屬、啟用排程人數、私訊選單與管理員選單。舊版 SQL 使用單欄衝突鍵，無法在新帳本安全執行。發現問題先暫停消費並向前修復，勿回退到單人版 Worker。
+
+## Telegram 回應時間
+
+開啟 Cloudflare [Workers Logs 的 Query Builder](https://developers.cloudflare.com/workers/observability/query-builder/)，篩選 `$metadata.service = apw-api` 與 `event = telegram_latency`，按 `route` 和 `source` 分組。先看樣本數、首次回覆中位數及第 95 百分位數，再選慢請求的 `trace_id` 查看 webhook 和同次佇列工作。每次投遞一筆，重試及五手並行會共用追蹤 ID，不可把投遞次數當作使用者請求數。
+
+- `message_age_ms` 用訊息的整秒時間估算抵達 webhook 前的延遲，誤差可接近一秒。按鈕沒有點擊時間。
+- `duration_ms` 是這次投遞的耗時，`elapsed_ms` 從原 webhook 開始，`queue_ms` 從該次排入佇列開始。重試包含之前的等待。
+- `first_reply_attempt_ms` 取首次發送或編輯請求結束的時間，直接回傳選單時取 webhook 準備回應的時間。排除按鈕 ACK。Python 依回傳時刻和執行期間反推起點，含跨服務傳輸誤差。這項數字包含發送嘗試，無法證明使用者手機已顯示內容。
+- `spans` 和 `python_spans` 每筆依序是步驟名、相對該 Worker 入口的起始毫秒數、耗時毫秒數。並行和巢狀區間不可直接加總。比較 `dispatch` 或 `chat` 與 Python `total` 的差距，並分開看資料庫、Telegram、GTOW、OpenAI。最多留 64 個入口步驟和 40 個 Python 步驟。
+- 只記固定類別和時間。勿開自動 HTTP 追蹤，Telegram 網址含憑證。勿將訊息原文、按鈕參數、手牌、使用者身分或供應商例外加入記錄。
+
+私訊的場次列表、固定選單、排程查詢、課表瀏覽及練習佇列可由入口直接回覆。已產生的線下報告、週計畫使用個人資料列內的 `telegram_menu`。舊資料首次讀取可走 Python 產生並按版本補寫。若變更報告格式或評分顯示規則，需同步處理舊版已存頁面。

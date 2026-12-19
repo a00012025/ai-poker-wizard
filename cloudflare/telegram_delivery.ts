@@ -1,28 +1,43 @@
+import type {TelegramTrace} from './telegram_trace.js';
+
 export type TelegramRPC = {
   rpc(name:string,params:Record<string,unknown>):PromiseLike<{data:any,error:unknown}>;
 };
 
+export async function botCall(token:string,method:string,body:object,trace?:TelegramTrace) {
+  const request=async()=>{
+    try {
+      const response=await fetch('https://api.telegram.org/bot'+token+'/'+method,{
+        method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),
+        headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+      });
+      const result=await response.json() as {ok:boolean,result?:any,description?:string};
+      if(response.ok && result.ok===true) return result.result;
+      if(method==='editMessageText' && response.status===400 &&
+          result.description?.toLowerCase().includes('message is not modified')) return true;
+    } catch {
+      // Never expose the provider URL or exception containing the bot key.
+    }
+    throw Error('Telegram request failed');
+  };
+  const step=method==='sendMessage'?'send':method==='editMessageText'?'edit':'ack';
+  return trace?trace.run(step,request):request();
+}
+
 export async function deliverReply(db:TelegramRPC,claim:{p_update:number,p_lease:string},
-                                   token:string,uid:number,content:{text:string,parse_mode?:string},inline=false) {
-  // Only the read-only session index can be returned as a webhook method.
-  // Telegram cannot confirm inline delivery. Queue retries use sendMessage.
-  if(inline) {
-    const reply=Response.json({method:'sendMessage',chat_id:uid,...content});
-    const done=await db.rpc('finish_telegram_command',{...claim,p_sent:true});
-    if(done.error || done.data!==true) throw new Error('Menu completion failed');
-    return reply;
-  }
-  let sent=false;
-  try {
-    const response=await fetch('https://api.telegram.org/bot'+token+'/sendMessage',{
-      method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:uid,...content}),
-    });
-    sent=response.ok && (await response.json() as {ok:boolean}).ok===true;
-  } catch {
-    // Never surface the provider URL or exception containing the bot key.
+                                   token:string,uid:number,content:{text:string,parse_mode?:string},
+                                   inline=false,trace?:TelegramTrace) {
+  // Only repeatable menus can use an unconfirmed webhook reply.
+  const body={...content,chat_id:uid};
+  const reply=inline?Response.json({...body,method:'sendMessage'}):null;
+  let sent=inline;
+  if(!inline) {
+    try {
+      await botCall(token,'sendMessage',body,trace);
+      sent=true;
+    } catch { /* release for retry */ }
   }
   const done=await db.rpc('finish_telegram_command',{...claim,p_sent:sent});
   if(done.error || done.data!==true || !sent) throw new Error('Telegram delivery failed');
-  return true;
+  return reply??true;
 }

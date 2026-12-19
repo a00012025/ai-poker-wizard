@@ -401,3 +401,73 @@ def test_expired_callback_delivers_detail_without_replaying_action(reason):
     query = parse_update(Telegram(expired), payload).callback_query
     asyncio.run(query.answer("原因", show_alert=True))
     assert service.calls == [("sendMessage", {"chat_id": 42, "text": "原因"})]
+
+
+def test_timing_separates_concurrent_deliveries_and_keeps_failed_send(monkeypatch):
+    import json
+    import sys
+    from src.worker_hands import dispatch
+
+    monkeypatch.setitem(sys.modules, "_tools", SimpleNamespace(TOOLS=[], GUIDE=""))
+
+    class SQL:
+        async def openMember(self, key, uid):
+            return self
+
+        async def query(self, sql, params):
+            value = "SELECT state" not in sql and "live_job IS NOT NULL" not in sql
+            return json.dumps(dict(fields=[["result", 16]], rows=[[value or None]], status="OK"))
+
+        async def finish(self, commit):
+            pass
+
+        async def memberQuery(self, key, uid, sql, params):
+            return await self.query(sql, params)
+
+    async def exercise():
+        sending = asyncio.Event()
+        resume = asyncio.Event()
+        runtime = SimpleNamespace(**vars(env), SQL=SQL(), APW_DB_KEY="private")
+
+        async def fetch(url, **options):
+            if url.endswith("/getMe"):
+                return SimpleNamespace(status=200, text=text)
+            if json.loads(options["body"])["chat_id"] == 42:
+                sending.set()
+                await resume.wait()
+                raise RuntimeError("private")
+            return SimpleNamespace(status=200, text=text)
+
+        async def text():
+            return '{"ok":true,"result":{"message_id":1,"username":"study_bot"}}'
+
+        def deliver(uid, command):
+            return dispatch(dict(uid=uid, access=None, trace=True, path="telegram/update",
+                                 body=event(command, uid, uid)), fetch, runtime)
+
+        first = asyncio.create_task(deliver(42, "/live@study_bot"))
+        await sending.wait()
+        success = await deliver(43, "/live")
+        resume.set()
+        return await first, success
+
+    failed, success = asyncio.run(asyncio.wait_for(exercise(), 5))
+    assert failed[0] == 503 and success[0] == 200
+    common = {"claim", "handler", "db_open", "db_finish", "db_query", "tg_send", "total"}
+    for (_, body), extra in ((failed, {"tg_other"}), (success, {"complete"})):
+        spans = body["spans"]
+        assert {name for name, _, _ in spans} == common | extra
+        assert all(type(t) is int and t >= 0 for _, start, duration in spans for t in (start, duration))
+        assert spans[-1][:2] == ["total", 0]
+        assert all(start + duration <= spans[-1][2] for _, start, duration in spans)
+
+
+def test_trace_opt_in_is_limited_to_telegram_and_live_jobs():
+    from src.worker_hands import dispatch
+
+    for path, trace, expected in (("jobs/live", True, True), ("jobs/live", 1, False),
+                                  ("jobs/weekly", True, False)):
+        status, body = asyncio.run(dispatch(dict(path=path, trace=trace, uid=42, body={}, access=None),
+                                            None, None))
+        assert status == 403
+        assert ("spans" in body) is expected

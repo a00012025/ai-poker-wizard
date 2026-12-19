@@ -1,6 +1,7 @@
+import {trainingProgress} from './training_progress.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {trainingFetch, trainingProgress} from './training.ts';
+import {trainingFetch} from './training.ts';
 
 const day = (number, nodes=['rfi','ip_blinds']) => nodes.map((node,slot) => ({
   number, slot, node, assigned_on:'2026-01-02', finished_at:'2026-01-02T15:00:00Z',

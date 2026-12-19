@@ -116,6 +116,7 @@ def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomicall
     result = _mk_result(2)
     result["date"] = "2026-07-24"
     result["hands"][0]["hand_id"] = "old-hand"
+    result["telegram_menu"] = {"pages": [{"text": "stale"}]}
     new_entry = _mk_hand(1, sev="✅")
     new_entry["hand_id"] = "new-hand"
     new_entry["hand_row"] = {"gtow_hand_id": "new-hand", "source": "live"}
@@ -146,6 +147,8 @@ def test_overwrite_hand_locks_session_and_updates_ledger_queue_session_atomicall
     updates = [args for sql, *args in writes if "UPDATE live_sessions" in sql]
     assert len(updates) == 1
     assert updates[0][::2] == [42, 0]
+    menu = json.loads(updates[0][1])["telegram_menu"]
+    assert menu["pages"][0]["text"] == render_session_page(out["result"])[0]
 
 
 def test_overwrite_hand_failed_replacement_is_non_destructive():

@@ -1,3 +1,4 @@
+import {handleMenu} from './telegram_menus.ts';
 import {sessionIndex} from './telegram_sessions.ts';
 import {deliverReply} from "./telegram_delivery.ts";
 import {processChat, type ChatEnv, type AccountLookup} from './telegram_chat.ts';
@@ -8,6 +9,7 @@ import copy from '../src/telegram_bot/onboarding.json' with {type:'json'};
 type Device = {name:string, id:string, last_sync_at:string|null};
 export type Update = {
   update_id:number;
+  callback_query?:NonNullable<Parameters<typeof handleMenu>[5]>;
   message?: {
     text?:string;
     photo?:unknown[];
@@ -57,6 +59,8 @@ function reply(command:string, code:string, prefix:string|null, data:{devices:De
 // Leave groups, addressed commands, callbacks
 // and topic routing to PTB, which also uses the telegram_updates lease.
 export async function handleTelegram(update:Update, env:ChatEnv, lookup?:AccountLookup, inline=false) {
+  const query=update?.callback_query;
+  if(query) return handleMenu(env,update.update_id,query.from?.id,"",inline,query);
   const msg=update?.message, user=msg?.from, entity=msg?.entities?.[0];
   if (msg?.chat?.type!=='private' || !user || user.is_bot ||
       !Number.isSafeInteger(user.id) || user.id<=0 || user.id!==msg.chat.id ||
@@ -79,11 +83,11 @@ export async function handleTelegram(update:Update, env:ChatEnv, lookup?:Account
       await db.rpc("finish_telegram_command",{...claim,p_sent:false});
       throw error;
     }
-    return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,inline);
+    return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,inline,env.trace);
   }
   const raw=args.join('');
   const prefix=command==='/revoke' && /^[a-f0-9]{8,32}$/.test(raw)?raw:null;
-  if (!['/start','/help','/pair','/devices','/revoke'].includes(command)) return false;
+  if (!['/start','/help','/pair','/devices','/revoke'].includes(command)) return handleMenu(env,update.update_id,user.id,command,inline);
   if (!env.BOT_TOKEN) throw new Error('Missing Telegram binding');
   const {db:rest,pepper}=syncService(env,createClient);
   const db=env.TELEGRAM_DB??rest;
@@ -96,5 +100,5 @@ export async function handleTelegram(update:Update, env:ChatEnv, lookup?:Account
   if (error || typeof data?.claimed!=='boolean') throw new Error('Telegram claim failed');
   if (!data.claimed) return true;
   const content=reply(command,code,prefix,data);
-  return deliverReply(db,claim,env.BOT_TOKEN,user.id,content);
+  return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,false,env.trace);
 }

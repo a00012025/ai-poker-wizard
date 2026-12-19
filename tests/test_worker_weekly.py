@@ -1,5 +1,6 @@
 """Account-scoped Worker runs the same ledger plan with no on-disk report."""
 import asyncio
+import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -75,6 +76,7 @@ def test_weekly_sends_committed_plan_once_even_after_ambiguous_send(monkeypatch,
     assert sent[1][1]["filename"] == "training-plan-2026-W51.html"
     saved = next(call.args for call in conn.execute.await_args_list if "INSERT INTO scorecards" in call.args[0])
     assert sent[1][1]["document"] == saved[2].encode()
+    assert json.loads(saved[3])["telegram_menu"] == {k: v for k, v in sent[0][1].items() if k != "chat_id"}
     assert any(call.args[1:] == (7,) and "drill_passed" in call.args[0]
                for call in conn.execute.await_args_list)
     marked = [call.args[1] for call in pool.execute.await_args_list if "pushed_at" in call.args[0]]

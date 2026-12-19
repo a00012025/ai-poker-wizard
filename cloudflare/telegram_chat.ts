@@ -1,3 +1,5 @@
+import type {TelegramTrace} from './telegram_trace.js';
+import type {MenuDB} from './telegram_menus.ts';
 import type {Session} from './telegram_sessions.ts';
 import {deliverReply,type TelegramRPC} from "./telegram_delivery.ts";
 import copy from "../src/telegram_bot/onboarding.json" with {type:"json"};
@@ -7,7 +9,8 @@ import {solverAccount,parseAccount,type AccountRow} from './gtow.ts';
 import type {Update} from './telegram.ts';
 
 export type ChatEnv = SyncEnv & {
-  TELEGRAM_DB?:TelegramRPC & {
+  trace?:TelegramTrace;
+  TELEGRAM_DB?:TelegramRPC & MenuDB & {
     account(uid:number):Promise<AccountRow|null>;
     claimSessionIndex(uid:number,update:number,lease:string,live:boolean):Promise<{claimed:boolean,sessions:Session[]}>;
   };
@@ -38,7 +41,7 @@ export async function accountFor(env:ChatEnv,uid:number) {
 }
 
 async function analyze(db:TelegramRPC, lease:Lease, hands:NonNullable<ChatEnv['HANDS']>,
-                       key:string, payload:object) {
+                       key:string, payload:object,trace?:TelegramTrace) {
   const stop=new AbortController();
   const deadline=setTimeout(()=>stop.abort(),5*60_000);
   let done=false;
@@ -53,13 +56,15 @@ async function analyze(db:TelegramRPC, lease:Lease, hands:NonNullable<ChatEnv['H
   }
   let timer=setTimeout(renew,30_000);
   try {
-    const response=await hands.fetch('https://hands.internal/run',{
+    const invoke=()=>hands.fetch('https://hands.internal/run',{
       method:'POST',redirect:'manual',signal:stop.signal,
       headers:{'Content-Type':'application/json','X-APW-Hands':key},
-      body:JSON.stringify(payload),
+      body:JSON.stringify(trace?{...payload,trace:true}:payload),
     });
+    const response=await (trace?trace.run('chat',invoke):invoke());
+    const {result,spans}=await response.json() as {result:Result,spans?:unknown};
+    trace?.python(spans);
     if (!response.ok) throw new Error('Chat unavailable');
-    const {result}=await response.json() as {result:Result};
     if (stop.signal.aborted) throw new Error('Chat expired');
     return result;
   } finally {
@@ -88,13 +93,13 @@ export async function processChat(message:Message,id:number,user:NonNullable<Mes
   });
   if (error || typeof data?.claimed!=='boolean') throw new Error('Chat claim failed');
   if (!data.claimed) return true;
-  if (guide) return deliverReply(db,lease,env.BOT_TOKEN,uid,{text:copy.guide});
+  if (guide) return deliverReply(db,lease,env.BOT_TOKEN,uid,{text:copy.guide},false,env.trace);
   let completed=false;
   try {
     if (data.state!==null && (typeof data.state!=='string' || !data.state)) throw new Error('Missing snapshot');
     if (access && access.expiry<=Date.now()) return false;
     const result=await analyze(db,lease,env.HANDS,env.APW_HAND_KEY,
-      {uid,path:'telegram/chat',body:{message,state:data.state},access});
+      {uid,path:'telegram/chat',body:{message,state:data.state},access},env.trace);
     if (result.fallback===true) return false;
     if (result.state!==null && !result.state) throw new Error('Missing chat state');
     const saved=result.state===data.state

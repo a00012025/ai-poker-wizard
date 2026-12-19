@@ -1,8 +1,9 @@
+import {trainingProgress} from './training_progress.ts';
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {syncService,type SyncEnv} from '../supabase/functions/gtow-sync/handler.ts';
 import topics from '../src/training/daily_topics.json' with {type:'json'};
 import {dailySlot} from './cron.ts';
-import {loadTraining,trainingProgress} from './training.ts';
+import {loadTraining} from './training.ts';
 import {canReadGTOW,isLinked,readSessions} from './gtow.ts';
 import {InputError} from './execute.ts';
 
