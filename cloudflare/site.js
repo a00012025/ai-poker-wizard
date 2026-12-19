@@ -1,56 +1,59 @@
+import logo from '../chrome-extension/icons/icon128.png';
+
 const release = "https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v3.0.0";
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
 const bot = "https://t.me/ai_poker_wizard_bot";
 
 const styles = `
-:root{color-scheme:dark;--mint:#8ef6c6;--text:#edf6f4;--dim:#b3c4c9;--line:#284047}
+:root{color-scheme:dark;--gold:#f3ca64;--cyan:#58ebef;--text:#f5f7ff;--dim:#bcc9dd;--line:#293c5e}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;color:var(--text);background:radial-gradient(ellipse at 85% 0%,#10382f,transparent 42rem),#0a1117;font:16px/1.85 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+body{margin:0;color:var(--text);background:radial-gradient(ellipse at 85% 0%,#123557,transparent 42rem),#080f27;font:16px/1.85 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
 header,main,footer{margin:auto;width:min(1100px,90%)}
 header,footer,nav,.line,.actions,.brand{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap}
 header,footer,.line{justify-content:space-between}
 header{padding:23px 0;border-bottom:1px solid var(--line)}
 footer{margin-top:64px;padding:25px 0 45px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
-a{color:var(--mint);text-underline-offset:.23em}
+a{color:var(--gold);text-underline-offset:.23em}
 nav a,.brand,.cta{text-decoration:none}
 nav a{color:var(--dim);font-size:15px}
 a:hover,nav [aria-current]{color:white;text-decoration:underline}
-a:focus-visible{outline:3px solid var(--mint);outline-offset:5px}
+a:focus-visible{outline:3px solid var(--gold);outline-offset:5px}
 .brand{color:white;gap:.65rem;font-size:18px;font-weight:750}
-.brand span{display:grid;place-items:center;font-size:24px;background:var(--mint);color:#0b2822;border-radius:11px;width:37px;height:37px;line-height:1}
+.brand img{border-radius:50%}
 .hero{display:grid;grid-template-columns:1.2fr 1fr;gap:6%;padding:clamp(54px,8vw,105px) 0;align-items:center}
 h1,h2,h3,p,figure{margin:0}
 h1{font-size:clamp(34px,5vw,59px);line-height:1.28;margin:14px 0 23px;letter-spacing:-.025em}
-em,.kicker{color:var(--mint);font-style:normal}
+em{color:var(--cyan);font-style:normal}
+.kicker{color:var(--gold);font-style:normal}
 .kicker,figcaption{font:650 12px/1.6 ui-monospace,monospace;letter-spacing:.13em}
 p,li{color:var(--dim)}
 p strong,li strong{color:var(--text)}
 .actions{margin:30px 0 18px}
-.cta{background:var(--mint);color:#09261c;padding:11px 20px;border-radius:10px;font-weight:750}
-.cta:hover{background:#c1ffe2;color:#09261c;text-decoration:none}
+.cta{background:var(--gold);color:#091530;padding:11px 20px;border-radius:10px;font-weight:750}
+.cta:hover{background:#ffe19a;color:#091530;text-decoration:none}
 small,figcaption{color:var(--dim)}
-figure{border-radius:24px;border:1px solid #3b5a55;background:linear-gradient(145deg,#1a3835,#111e28 62%);padding:clamp(20px,3vw,36px);box-shadow:0 25px 70px #0004}
+figure{border-radius:24px;border:1px solid #345474;background:linear-gradient(145deg,#123457,#0e1a36 62%);padding:clamp(20px,3vw,36px);box-shadow:0 25px 70px #0004}
 figure h2{font-size:24px}
-figure h2 span{color:var(--mint);margin-right:7px}
+figure h2 span{color:var(--gold);margin-right:7px}
 figure b{font-variant-numeric:tabular-nums}
 figure .line{margin-top:26px;font-size:15px;gap:.4rem}
-figure .line b{color:var(--mint)}
+figure .line b{color:var(--gold)}
 figure small{margin-top:22px;display:block;border-top:1px solid #ffffff24;padding-top:18px}
-meter{display:block;width:100%;height:9px;margin-top:11px;border:none;appearance:none;background:#344952;border-radius:6px}
-meter::-webkit-meter-bar{background:#344952;border:none;height:9px}
-meter::-webkit-meter-optimum-value{background:var(--mint);border-radius:6px}
-meter::-moz-meter-bar{background:var(--mint)}
+meter{display:block;width:100%;height:9px;margin-top:11px;border:none;appearance:none;background:#304666;border-radius:6px}
+meter::-webkit-meter-bar{background:#304666;border:none;height:9px}
+meter::-webkit-meter-optimum-value{background:var(--cyan);border-radius:6px}
+meter::-moz-meter-bar{background:var(--cyan)}
 h2{line-height:1.5;font-size:26px;margin:10px 0 18px}
 h3{font-size:18px;margin:11px 0 7px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:25px 0 16px}
-.steps section{padding:23px;background:#111e27;border-radius:17px;border:1px solid var(--line)}
-code{padding:.12em .35em;background:#20343c;color:#dcfff0;border-radius:5px;font-size:.93em}
+.steps section{padding:23px;background:#101e39;border-radius:17px;border:1px solid var(--line)}
+code{padding:.12em .35em;background:#203753;color:#b4f8fa;border-radius:5px;font-size:.93em}
 article{margin:60px auto;max-width:780px}
 article h1{font-size:clamp(32px,5vw,48px)}
 article h2{font-size:22px;margin:32px 0 10px;padding-top:24px;border-top:1px solid var(--line)}
 article p+p,li+li{margin-top:12px}
 ul{padding-left:1.25rem}
-li::marker{color:var(--mint)}
+li::marker{color:var(--gold)}
 @media(max-width:780px){.hero,.steps{grid-template-columns:1fr;gap:24px}header,footer{gap:14px}nav{gap:16px}article{margin:35px auto}.hero h1{font-size:clamp(32px,8vw,50px)}}
 `;
 
@@ -147,9 +150,9 @@ function html(path, title, content) {
     .map(([url, name]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ""}>${name}</a>`).join("");
   return `<!doctype html><html lang="zh-Hant"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#0a1117"><title>${title} · AI Poker Wizard</title>
+    <link rel="icon" href="/logo.png"><meta name="theme-color" content="#080f27"><title>${title} · AI Poker Wizard</title>
     <style>${styles}</style></head><body>
-    <header><a class="brand" href="/"><span aria-hidden="true">♠</span>AI Poker Wizard</a><nav aria-label="主選單">${links}</nav></header>
+    <header><a class="brand" href="/"><img src="/logo.png" alt="" width="42" height="42">AI Poker Wizard</a><nav aria-label="主選單">${links}</nav></header>
     <main>${content}</main>
     <footer><span>AI Poker Wizard · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;
 }
@@ -160,6 +163,11 @@ export default {
       return new Response(null, {status:405, headers:{Allow:"GET, HEAD"}});
     }
     const path = new URL(request.url).pathname.replace(/\/$/, "") || "/";
+    if (path === "/logo.png") {
+      return new Response(request.method === "HEAD" ? null : logo, {
+        headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400"},
+      });
+    }
     const page = pages.get(path);
     const [title, content] = page || ["找不到頁面", '<article><h1>找不到頁面</h1><a href="/">回到首頁</a></article>'];
     return new Response(request.method === "HEAD" ? null : html(path, title, content), {
@@ -167,7 +175,7 @@ export default {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "public, max-age=300",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
       },

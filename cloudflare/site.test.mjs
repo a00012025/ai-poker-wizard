@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import site from "./site.js";
+import {bundleSite} from "./bundle-site.mjs";
+
+const {default: site} = await import("data:text/javascript;base64," + Buffer.from(await bundleSite()).toString("base64"));
 
 const open = (path, method = "GET") => site.fetch(new Request("https://ai-poker-wizard.app" + path, { method }));
 
@@ -37,4 +39,21 @@ test("unknown paths, non-reading methods and HEAD have distinct responses", asyn
   const page = await open("/support", "HEAD");
   assert.equal(page.status, 200);
   assert.equal(await page.text(), "");
+});
+
+test("login and website share a public PNG that the site's policy permits", async () => {
+  const page = await open("/");
+  assert.match(page.headers.get("content-security-policy"), /img-src 'self'/);
+  const html = await page.text();
+  assert.match(html, /<img [^>]*src="\/logo.png"/);
+  assert.match(html, /rel="icon" [^>]*href="\/logo.png"/);
+  const logo = await open("/logo.png");
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get("content-type"), "image/png");
+  const bytes = Buffer.from(await logo.arrayBuffer());
+  assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(bytes.readUInt32BE(16), bytes.readUInt32BE(20));
+  assert.ok(bytes.readUInt32BE(16) >= 128);
+  assert.equal((await open("/logo.png", "HEAD")).status, 200);
+  assert.equal((await open("/logo.png", "POST")).status, 405);
 });
