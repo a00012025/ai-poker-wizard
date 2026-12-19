@@ -10,6 +10,10 @@ type Env=Parameters<typeof authorizeMcp>[1] & {
   SUPABASE_URL?:string;
   SUPABASE_SERVICE_ROLE_KEY?:string;
 };
+type ArticleFilters={
+  tags:{anyOf:({items:{enum:string[]},minItems:number,maxItems:number}|{type:'null'})[]};
+  source:{anyOf:{enum?:string[]}[]};
+};
 type Catalog={
   instructions:string;
   serverInfo:object;
@@ -18,7 +22,7 @@ type Catalog={
   resources:{uri:string,mimeType?:string}[];
   contents:Record<string,string>;
   guide:{workflows?:object};
-  strategy?:{tool:{name:string},workflow:object[]};
+  strategy?:{tool:{name:string,inputSchema:{properties:ArticleFilters}},workflow:object[]};
   nodeTools?:string[];
 };
 type Id=number|string;
@@ -99,18 +103,25 @@ async function articleEmbedding(env:Env,uid:number,query:string) {
   }
 }
 
-async function searchArticles(id:Id,args:Record<string,unknown>,env:Env,uid:number) {
-  const {query,limit=5,game_format=null}=args;
-  if (typeof query!=='string' || !query.trim() || [...query].length>160 ||
+async function searchArticles(id:Id,args:Record<string,unknown>,env:Env,uid:number,filters:ArticleFilters) {
+  const {query='',limit=5,game_format=null,tags=null,source=null}=args;
+  if (typeof query!=='string' || [...query].length>160 || (!query.trim() && tags===null) ||
       typeof limit!=='number' || !Number.isInteger(limit) || limit<1 || limit>8 ||
       (game_format!==null && game_format!=='cash' && game_format!=='mtt'))
     return toolOutput(id,'Invalid article query');
+  // Validate against the same vocabulary that FastMCP publishes to clients.
+  const spec=filters.tags.anyOf.find(s=>'items' in s);
+  if (tags!==null && (!spec || !Array.isArray(tags) || tags.length<spec.minItems || tags.length>spec.maxItems ||
+      !tags.every(tag=>spec.items.enum.includes(tag)))) return toolOutput(id,'Invalid article tags');
+  if (source!==null && (typeof source!=='string' || !filters.source.anyOf.some(s=>s.enum?.includes(source))))
+    return toolOutput(id,'Invalid article source');
   const db=database(env);
   if (!db) return failure(id,-32603,'Article index unavailable',503);
-  const embedding=await articleEmbedding(env,uid,query);
-  if (!embedding) console.warn('Using keyword-only article search');
+  const term=query.trim();
+  const embedding=term?await articleEmbedding(env,uid,term):null;
+  if (term && !embedding) console.warn('Using keyword-only article search');
   const {data,error}=await db.rpc('search_strategy_articles',{
-    p_query:query,p_limit:limit,p_game_format:game_format,p_embedding:embedding,
+    p_query:term,p_limit:limit,p_game_format:game_format,p_embedding:embedding,p_tags:tags,p_source:source,
   });
   if (error || !object(data)) return failure(id,-32603,'Article index unavailable',503);
   return toolOutput(id,data);
@@ -122,7 +133,8 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
   const args=params.arguments??{};
   if (typeof name!=='string' || !object(args)) return failure(id,-32602,'Invalid arguments');
   const {strategy,guide}=catalog;
-  if (strategy?.tool.name===name) return searchArticles(id,args,env,uid);
+  if (strategy?.tool.name===name)
+    return searchArticles(id,args,env,uid,strategy.tool.inputSchema.properties);
   if (!catalog.tools.some(tool=>tool.name===name)) return toolOutput(id,'Unknown tool');
   if (name==='get_coaching_guide') return toolOutput(id,strategy?
     {...guide,workflows:{...guide.workflows,strategy_articles:strategy.workflow}}:guide);

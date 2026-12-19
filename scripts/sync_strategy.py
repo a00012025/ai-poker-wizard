@@ -10,6 +10,7 @@ import psycopg2
 
 from src.strategy.index import refresh
 from src.strategy.sources import Sources
+from src.strategy.taxonomy import SITES
 
 
 def connect():
@@ -17,14 +18,13 @@ def connect():
 
 
 def main():
-    sites = ("upswing", "gtowizard")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--site", choices=sites)
+    parser.add_argument("--site", choices=SITES)
     parser.add_argument("--rebuild", action="store_true", help="Reparse unchanged entries too")
     args = parser.parse_args()
     load_dotenv()
     failed = False
-    for site in ([args.site] if args.site else sites):
+    for site in ([args.site] if args.site else SITES):
         try:
             result = refresh(connect, Sources(), site, rebuild=args.rebuild)
         except Exception as exc:
@@ -32,10 +32,9 @@ def main():
             logging.error("%s refresh aborted (%s)", site, type(exc).__name__)
             failed = True
             continue
-        saved = sum(change.article is not None for change in result.changes)
         print(
-            f"{site} discovered={len(result.discovered)} indexed={saved} "
-            f"excluded_changes={len(result.changes) - saved} failed={len(result.failed)}",
+            f"{site} discovered={len(result.discovered)} indexed={result.indexed} "
+            f"excluded_changes={result.excluded} failed={len(result.failed)}",
             flush=True,
         )
         failed |= bool(result.failed)

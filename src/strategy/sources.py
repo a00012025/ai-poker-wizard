@@ -1,25 +1,20 @@
-"""Public WordPress and Ghost articles for post-session study.
-
-Discovery reads the category (including its children) and the Ghost post
-sitemap. Ghost's article list uses infinite scroll and excludes certain tags.
-Never send cookies from the poker application or use a signed-in API.
-"""
+"""Public strategy directories and feeds. Never attach a player's credentials."""
 
 from __future__ import annotations
 
-import json
 import re
 import time
 from dataclasses import dataclass
-from html import unescape
-from urllib.parse import urlencode
+from datetime import datetime
+from importlib import import_module
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup, Tag
 
-_UPSWING = "https://upswingpoker.com"
+from src.strategy.taxonomy import SITES
+
 _GTOW = "https://blog.gtowizard.com"
 _AGENT = "APWStrategy"
 _HEADERS = {"User-Agent": f"{_AGENT}/1.0 (private post-session study)"}
@@ -32,6 +27,24 @@ class Article:
     body: str
     author: str = ""
     tags: tuple[str, ...] = ()
+    published_at: str = ""
+    link_only: bool = False
+    title_from_url: bool = False
+
+
+def publication_date(value: str | None) -> str:
+    """Keep the publisher's local calendar day. Missing or invalid dates stay unknown."""
+    if not isinstance(value, str):
+        return ""
+    try:
+        return datetime.fromisoformat(value).date().isoformat()
+    except ValueError:
+        return ""
+
+
+def sitemap(response: requests.Response) -> dict[str, str]:
+    entries = ElementTree.fromstring(response.content).findall("{*}url")
+    return {e.findtext("{*}loc", ""): e.findtext("{*}lastmod", "") for e in entries}
 
 
 def _ghost_label(match: re.Match) -> str:
@@ -79,7 +92,9 @@ class Sources:
 
     def __init__(self, session: requests.Session | None = None, interval: float = 1.0):
         self.updated_at: dict[str, str] = {}
-        self._wp_posts: dict[str, dict] = {}
+        self.cache: dict[str, object] = {}
+        self.previous: set[str] = set()
+        self._fetcher = None
         self._exclude: set[str] = set()
         self._session = session or requests.Session()
         if session is None:
@@ -102,10 +117,17 @@ class Sources:
         return response
 
     def _get(self, origin: str, url: str) -> requests.Response:
+        if not url.startswith(origin + "/"):
+            raise ValueError("Unexpected origin")
         if origin in self._blocked:
             raise PermissionError(f"Crawl paused for {origin}")
         if origin not in self._rules:
-            response = self._request(origin, origin + "/robots.txt")
+            try:
+                response = self._request(origin, origin + "/robots.txt")
+            except requests.HTTPError as exc:
+                if exc.response is None or exc.response.status_code not in (404, 410):
+                    raise
+                response = exc.response
             rules = RobotFileParser()
             rules.parse(response.text.splitlines())
             self._rules[origin] = rules
@@ -120,55 +142,27 @@ class Sources:
         return self._request(origin, url)
 
     def discover(self, site: str) -> list[str]:
-        if site == "upswing":
-            return self._upswing()
+        if site not in SITES:
+            raise ValueError(f"Unsupported article source: {site}")
+        self.cache.clear()
+        self._fetcher = None
+        self.updated_at = {}
         if site == "gtowizard":
             return self._gtowizard()
-        raise ValueError(f"Unsupported article source: {site}")
+        if site in {"upswing", "pokercoaching", "redchip", "bbz"}:
+            from src.strategy import wordpress as parser
 
-    def _wordpress(self, collection: str, fields: str, filters: dict | None = None) -> dict:
-        """Read posts and taxonomy names in pages, without per-article requests."""
-        rows = {}
-        page, pages = 1, 1
-        while page <= pages:
-            query = urlencode({**(filters or {}), "per_page": 100, "_fields": fields, "page": page})
-            response = self._get(_UPSWING, f"{_UPSWING}/wp-json/wp/v2/{collection}?{query}")
-            if page == 1:
-                pages = int(response.headers["X-WP-TotalPages"])
-                total = int(response.headers["X-WP-Total"])
-            for row in response.json():
-                key = _article_url(_UPSWING, row["link"]) if collection == "posts" else row["id"]
-                rows[key] = row
-            page += 1
-        if not rows or len(rows) != total:
-            raise ValueError(f"Incomplete Upswing {collection} pagination")
-        return rows
+            entries = parser.discover(self, site)
+        elif site in {"pokercode", "pokerstars"}:
+            from src.strategy import links as parser
 
-    def _upswing(self) -> list[str]:
-        # Category 51 is the JSON alternate of /category/poker-strategy/.
-        posts = self._wordpress(
-            "posts",
-            "link,modified_gmt,title,content,yoast_head_json.author,categories,tags",
-            {"categories[terms][0]": 51, "categories[include_children]": 1},
-        )
-        terms = {
-            kind: {
-                key: unescape(row["name"]).strip()
-                for key, row in self._wordpress(kind, "id,name").items()
-            }
-            for kind in ("categories", "tags")
-        }
-        for url, post in posts.items():
-            try:
-                names = (terms[kind][key] for kind in terms for key in post[kind])
-                post["labels"] = tuple(dict.fromkeys(names))
-            except KeyError as exc:
-                raise ValueError(f"Unresolved Upswing term for {url}") from exc
-            # Renaming a term does not necessarily change modified_gmt.
-            labels = json.dumps(sorted(post["labels"]), ensure_ascii=False, separators=(",", ":"))
-            self.updated_at[url] = post["modified_gmt"] + "Z|" + labels
-        self._wp_posts = posts
-        return list(posts)
+            entries = parser.discover(self, site)
+        else:
+            parser = import_module("src.strategy." + site)
+            entries = parser.discover(self)
+        self.updated_at = entries
+        self._fetcher = parser.fetch
+        return list(entries)
 
     def _gtowizard(self) -> list[str]:
         index = self._get(_GTOW, f"{_GTOW}/articles/")
@@ -181,14 +175,10 @@ class Sources:
             "tag-" + tag.strip() for tag in listing["data-exclude-formats"].split(",")
         }
         response = self._get(_GTOW, f"{_GTOW}/sitemap-posts.xml")
-        entries = ElementTree.fromstring(response.content).findall("{*}url")
-        urls = {}
-        for entry in entries:
-            url = _article_url(_GTOW, entry.findtext("{*}loc", ""))
-            urls[url] = entry.findtext("{*}lastmod", "")
+        urls = {_article_url(_GTOW, url): rev for url, rev in sitemap(response).items()}
         if not urls:
             raise ValueError("Empty GTO Wizard post sitemap")
-        self.updated_at.update(urls)
+        self.updated_at = urls
         return list(urls)
 
     def _ghost_page(self, url: str) -> tuple[BeautifulSoup, tuple[str, ...]] | None:
@@ -217,31 +207,28 @@ class Sources:
 
     def fetch(self, url: str) -> Article | None:
         """Return None only for a known exclusion, raise on an unexpected layout."""
-        if url in self._wp_posts:
-            post = self._wp_posts[url]
-            tags = post["labels"]
-            if post["content"].get("protected"):
-                return None
-            title = BeautifulSoup(post["title"]["rendered"], "html.parser").get_text(strip=True)
-            author = unescape((post.get("yoast_head_json") or {}).get("author") or "")
-            html = post["content"]["rendered"]
-            body = _plain_text(BeautifulSoup(html, "html.parser"))
-            if not body and "fl-builder-template" in html:
-                # Video-only posts can contain just a shared promotional block.
-                return None
-        elif url in self.updated_at and url.startswith(_GTOW + "/"):
-            result = self._ghost_page(url)
-            if result is None:
-                return None
-            page, tags = result
-            header = page.select_one("h1.post-header__title")
-            byline = page.select_one(".post-author__name")
-            title = header.get_text(strip=True) if header else ""
-            author = byline.get_text(strip=True) if byline else ""
-            root = page.select_one(".post-content")
-            body = _plain_text(root) if root else ""
-        else:
+        if url not in self.updated_at:
             raise ValueError("Article URL was not in the source index")
+        if self._fetcher:
+            return self._fetcher(self, url)
+        result = self._ghost_page(url)
+        if result is None:
+            return None
+        page, tags = result
+        header = page.select_one("h1.post-header__title")
+        byline = page.select_one(".post-author__name")
+        published = page.select_one('meta[property="article:published_time"][content]')
+        title = header.get_text(strip=True) if header else ""
+        author = byline.get_text(strip=True) if byline else ""
+        root = page.select_one(".post-content")
+        body = _plain_text(root) if root else ""
         if not title or not body:
             raise ValueError(f"Missing article title or body for {url}")
-        return Article(url=url, title=title, body=body, author=author, tags=tags)
+        return Article(
+            url=url,
+            title=title,
+            body=body,
+            author=author,
+            tags=tags,
+            published_at=publication_date(published["content"]) if published else "",
+        )
