@@ -45,6 +45,7 @@ def rollout(tmp_path, monkeypatch):
     (tmp_path / "src/training").mkdir(parents=True)
     (tmp_path / "src/training/daily_topics.json").write_text("{}")
     (tmp_path / ".env.mcp").write_text(f"""APW_ALLOWED_TELEGRAM_ID=42
+APW_MCP_ADDITIONAL_TELEGRAM_IDS=51,53
 APW_MCP_RESOURCE={MCP}
 APW_OAUTH_ISSUER=https://login.example.org/
 APW_OAUTH_JWKS_URL=https://login.example.org/keys
@@ -102,6 +103,8 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 keys[name] = bindings["APW_HAND_KEY"]["text"]
             if request.method == "PUT" and request.url.path.endswith("/apw-mcp"):
                 assert keys["apw-hands"] == keys["apw-ranges"] == keys["apw-mcp"]
+                assert bindings["APW_MCP_ADDITIONAL_TELEGRAM_IDS"]["text"] == "51,53"
+                assert bindings["APW_ALLOWED_TELEGRAM_ID"]["text"] == "42"
                 assert bindings["HANDS"]["service"] == "apw-hands"
                 assert bindings["NODES"]["service"] == "apw-hands"
                 for field in ("APW_OAUTH_JWKS_URL","APW_HAND_KEY","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY"):
@@ -155,6 +158,15 @@ def test_preflight_is_local_and_rejects_missing_configuration(rollout, tmp_path)
         with pytest.raises(ValueError):
             worker.main()
         path.write_bytes(saved)
+    assert not rollout[0]
+
+
+def test_invalid_mcp_invitation_stops_preflight(rollout, tmp_path):
+    sys.argv.append("--preflight")
+    with (tmp_path / ".env.mcp").open("a") as config:
+        config.write("APW_MCP_ADDITIONAL_TELEGRAM_IDS=51,*\n")
+    with pytest.raises(ValueError):
+        worker.main()
     assert not rollout[0]
 
 

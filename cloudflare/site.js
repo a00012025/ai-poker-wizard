@@ -97,6 +97,9 @@ const privacy = `
   <div class="kicker">PRIVACY　 /　 2026-12-19</div>
   <h1>隱私權政策</h1>
   <p>本政策說明 AI Poker Wizard 團隊如何透過 Chrome 擴充功能、配對服務與賽後教練後端處理資料。閱讀本網站無須登入。請只配對自己的帳號，不要提交其他玩家的真名、聯絡方式或未經同意的私人資料。</p>
+  <h2>ChatGPT 賽後查詢</h2>
+  <p>連結 ChatGPT 時，Auth0 處理登入與授權。服務以已驗證的 Telegram ID 檢查邀請資格，並以 <code>review:read</code> 權限提供唯讀查詢。邀請名單保留至維護者移除該 ID。請透過下方聯絡方式申請移除。</p>
+  <p>ChatGPT 會將工具需要的手牌、牌面、籌碼及行動等參數傳給後端，並接收查詢結果。需要解庫時，後端以你本人的 GTOW 授權查詢對應情境。GTOW 權杖不會回傳給 ChatGPT。可在 ChatGPT 中中斷連結，已保存的對話請在 ChatGPT 中管理。中斷連結不會清除後端的 GTOW 授權。</p>
   <h2>配對與登入授權</h2>
   <p>Telegram Bot 會取得你的 Telegram 使用者 ID、名稱及使用者名稱，用來辨識帳號和產生一次性配對碼。配對服務保存裝置識別碼、名稱、憑證雜湊及同步時間，讓你管理各台裝置。</p>
   <p>擴充功能會在 <code>app.gtowizard.com</code> 讀取頁面的 GTO Wizard（GTOW）登入授權資料。配對後，會透過 HTTPS 自動傳送<strong>存取權杖、更新權杖、GTOW 用戶端識別碼與到期時間</strong>給後端。這些資料讓後端能代表你使用 GTOW、更新已到期的授權、查詢手牌、建立練習及同步成績。請只在信任的裝置上配對。</p>
@@ -126,6 +129,8 @@ const support = `
   <div class="kicker">SUPPORT</div>
   <h1>使用支援</h1>
   <p>初次使用請先看<a href="/#install">安裝與配對指南</a>。AI Poker Wizard 僅供賽後復盤與訓練，請勿在對局進行中查詢策略。</p>
+  <h2>ChatGPT 無法連線或查詢</h2>
+  <p>賽後研究功能採邀請制。請用受邀的 Telegram 帳號完成 Auth0 登入。可先用模擬手牌測試牌型辨識。若只有解庫查詢失敗，請確認同一帳號已配對，並在擴充功能重新同步自己的 GTOW 授權。請勿在聊天中貼上任何權杖。</p>
   <h2>沒有側欄，或配對碼失效</h2>
   <p>請使用桌面版 Chrome 116 以上。在 <code>chrome://extensions</code> 確認 AI Poker Wizard 已啟用。手動安裝版更新時，請用新版檔案覆蓋舊資料夾後重新載入擴充功能。</p>
   <p>私訊 <a href="${bot}">Telegram Bot</a> 輸入 <code>/pair</code>，五分鐘內在工具列貼上新配對碼。若換了瀏覽器或使用者設定檔，需要重新配對。</p>

@@ -19,8 +19,8 @@ test("install page leads to the correct release, pairing and public policies", a
 
 test("policy and support are distinct, publicly readable documents without tracking scripts", async () => {
   for (const [path, markers] of [
-    ["/privacy", ["Supabase", "OpenAI", "Cloudflare", "Telegram", "/logout", "GTOW", "自動開啟", "/schedule on", "/schedule off"]],
-    ["/support/", ["https://github.com/a00012025/ai-poker-wizard/issues", "/revoke", "/pair"]],
+    ["/privacy", ["Auth0", "review:read", "Supabase", "OpenAI", "Cloudflare", "Telegram", "/logout", "GTOW", "自動開啟", "/schedule on", "/schedule off"]],
+    ["/support/", ["ChatGPT", "https://github.com/a00012025/ai-poker-wizard/issues", "/revoke", "/pair"]],
   ]) {
     const page = await open(path + "?ignored=private-marker");
     assert.equal(page.status, 200);

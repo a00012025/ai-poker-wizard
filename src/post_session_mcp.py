@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import re
 import logging
 from functools import partial, wraps
 from typing import Annotated, Any, Callable
@@ -18,6 +17,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
+from src.post_session.access import USER, allowed_telegram_ids
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.worker_nodes import NodeTools, TOOLS
@@ -25,7 +25,6 @@ from src.post_session.study_tools import STUDY_WORKFLOWS
 from src.post_session.range_ui import RANGE_UI_HTML, RANGE_UI_URI
 
 SCOPE = "review:read"
-USER = re.compile(r"[1-9][0-9]{0,18}")
 logger = logging.getLogger(__name__)
 
 
@@ -41,11 +40,10 @@ class BrokerVerifier(TokenVerifier):
     """Verify the broker's Telegram-bound access token, never an ID token."""
 
     def __init__(self, issuer: str, jwks_url: str, resource: str, telegram_claim: str,
-                 client_ids: frozenset[str], allowed_telegram_id: str):
+                 client_ids: frozenset[str], allowed_telegram_id: str,
+                 additional_telegram_ids: str = ""):
         for url in (issuer, jwks_url, resource):
             _https_url(url)
-        if not USER.fullmatch(allowed_telegram_id):
-            raise ValueError("provide exactly one allowed Telegram numeric ID")
         if not client_ids:
             raise ValueError("allow at least one OAuth client")
         self.issuer = issuer
@@ -53,7 +51,7 @@ class BrokerVerifier(TokenVerifier):
         self.resource = resource
         self.telegram_claim = telegram_claim
         self.client_ids = client_ids
-        self.allowed_telegram_id = allowed_telegram_id
+        self.allowed_telegram_ids = allowed_telegram_ids(allowed_telegram_id, additional_telegram_ids)
 
     def _verify(self, token: str) -> AccessToken | None:
         def reject(reason: str) -> None:
@@ -78,20 +76,19 @@ class BrokerVerifier(TokenVerifier):
             actor = claims.get(self.telegram_claim)
             client = claims["client_id"]
             scope = claims["scope"]
-            if (not isinstance(actor, str) or actor != self.allowed_telegram_id
-                    or not isinstance(client, str) or client not in self.client_ids
-                    or not isinstance(scope, str) or SCOPE not in scope.split()):
-                if not isinstance(actor, str) or actor != self.allowed_telegram_id:
-                    if actor is None:
-                        reject("actor_missing")
-                    elif not isinstance(actor, str):
-                        reject("actor_type")
-                    else:
-                        reject("actor_mismatch")
-                elif not isinstance(client, str) or client not in self.client_ids:
-                    reject("client")
+            if not isinstance(actor, str) or actor not in self.allowed_telegram_ids:
+                if actor is None:
+                    reject("actor_missing")
+                elif not isinstance(actor, str):
+                    reject("actor_type")
                 else:
-                    reject("scope")
+                    reject("actor_mismatch")
+                return None
+            if not isinstance(client, str) or client not in self.client_ids:
+                reject("client")
+                return None
+            if not isinstance(scope, str) or SCOPE not in scope.split():
+                reject("scope")
                 return None
             return AccessToken(token=token, client_id=client, scopes=[SCOPE],
                                expires_at=int(claims["exp"]), resource=self.resource, subject=actor)
@@ -380,6 +377,7 @@ def main() -> None:
         os.environ["APW_TELEGRAM_ID_CLAIM"],
         frozenset(c.strip() for c in os.environ["APW_OAUTH_CLIENT_IDS"].split(",") if c.strip()),
         allowed_telegram_id=os.environ["APW_ALLOWED_TELEGRAM_ID"],
+        additional_telegram_ids=os.getenv("APW_MCP_ADDITIONAL_TELEGRAM_IDS", ""),
     )
     server = build_server(LiveGTOW(), verifier, issuer, resource,
                           host=os.environ.get("APW_MCP_HOST", "127.0.0.1"),

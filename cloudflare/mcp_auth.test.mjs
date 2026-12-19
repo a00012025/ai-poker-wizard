@@ -51,6 +51,9 @@ test('validate broker signature, review scope and Telegram binding against trust
     }).setProtectedHeader({kid:'signing',typ:'at+jwt',alg:'RS256',...header}).sign(key);
   }
   const valid=await token();
+  const invited={...env,APW_MCP_ADDITIONAL_TELEGRAM_IDS:'43, 144'};
+  assert.equal(await authorizeMcp(post(valid),invited),42);
+  assert.equal((await authorizeMcp(post(await token({actor:'44'})),invited)).status,401);
   assert.equal(await authorizeMcp(post(valid),env),42);
   assert.equal(await authorizeMcp(post(await token({client_id:'beta'},{typ:'application/at+jwt'}),
     {Origin:base}),env),42);

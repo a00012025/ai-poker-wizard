@@ -7,6 +7,7 @@ type McpEnv={
   APW_TELEGRAM_ID_CLAIM:string;
   APW_OAUTH_CLIENT_IDS:string;
   APW_ALLOWED_TELEGRAM_ID:string;
+  APW_MCP_ADDITIONAL_TELEGRAM_IDS?:string;
 };
 
 const metadataPath='/.well-known/oauth-protected-resource/mcp';
@@ -56,7 +57,8 @@ async function identity(request:Request,env:McpEnv,jwks:URL) {
       requiredClaims:['exp','iat','sub','client_id','scope'],
     });
     const actor=payload[env.APW_TELEGRAM_ID_CLAIM];
-    if(typeof actor!=='string' || actor!==env.APW_ALLOWED_TELEGRAM_ID ||
+    const invited=env.APW_MCP_ADDITIONAL_TELEGRAM_IDS?.split(',').some(id=>id.trim()===actor);
+    if(typeof actor!=='string' || (actor!==env.APW_ALLOWED_TELEGRAM_ID && !invited) ||
        !/^[1-9][0-9]{0,18}$/.test(actor) || !Number.isSafeInteger(Number(actor)) ||
        typeof payload.sub!=='string' || !payload.sub ||
        typeof payload.iat!=='number' || payload.iat>Math.floor(Date.now()/1000) ||
