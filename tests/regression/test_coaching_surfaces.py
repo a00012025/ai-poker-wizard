@@ -220,17 +220,6 @@ def test_ambiguous_poker_terms_pass_through():
         assert _normalize_terms(text) == text
 
 
-@pytest.mark.telegram
-@pytest.mark.parametrize("added,loss", [("manual", 0.0), ("auto", 9.9)])
-def test_queue_payload_marks_manual_add(added, loss):
-    from src.telegram_bot.queue_views import _queue_payload
-
-    row = dict(kind="drill", id=77, label=None, spot_leaf="flop:3bet:EPvSB:IP:vs_bet",
-               status="pending", n_sources=1, added_by=added, total_ev_loss_bb=loss)
-    html, _ = _queue_payload([row])
-    assert f"{loss:.1f}bb" in html and ("手動加入" in html) == (added == "manual")
-
-
 @pytest.mark.integration
 @pytest.mark.chat_contract
 def test_solution_switch_replays_original_hand_without_rewriting_grade(monkeypatch, offline_session):

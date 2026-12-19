@@ -5,10 +5,7 @@ from src.gtow.api import run_with_user_token
 from .delivery import _alongside_reply, _split_message
 
 from .queue_drills import _load_drill_card
-from .queue_views import (
-    QUEUE_PAGE_SIZE, _action,
-    _pagination, _queue_payload, _queue_source_payload,
-)
+from .queue_views import _action, _queue_source_payload
 
 
 async def _present_queue_detail(
@@ -28,36 +25,6 @@ async def _present_queue_detail(
         except BadRequest as exc:
             if "Message is not modified" not in str(exc):
                 raise
-
-
-async def _fetch_queue_page(bot, page: int = 0):
-    rows = [
-        dict(row)
-        for row in await bot.db.pool.fetch(
-            "SELECT id, spot_leaf, label, drill_url, review_anchor_url, "
-            "review_anchor_street, status, n_sources, added_by, "
-            "total_ev_loss_bb, kind, ref_hand_id, spot_category, "
-            "bias_direction, bias_n, bias_ev_loss_bb, bias_share, depth_scope, "
-            "source, source_hands "
-            "FROM drill_queue WHERE status IN ('pending','prescribed')"
-        )
-    ]
-    # A row may contain both online and live examples. Resolve provenance
-    # from ledger_hands and rank on this row's own track EV so selective
-    # live evidence never inflates the online ordering (§5.2).
-    from src.training.plan_scheduler import annotate_rows
-
-    rows = await annotate_rows(bot.db.pool, rows)
-    rows.sort(
-        key=lambda row: (
-            -float(row.get("track_ev_loss_bb") or 0.0),
-            row.get("status") != "pending",
-        )
-    )
-    total = len(rows)
-    page, _ = _pagination(page, total, QUEUE_PAGE_SIZE)
-    start = page * QUEUE_PAGE_SIZE
-    return rows[start : start + QUEUE_PAGE_SIZE], total, page
 
 
 async def _queue_drill_detail(
@@ -353,38 +320,3 @@ async def handle_queue_button(bot, update, context):
             bot, update, context, queue_id, page, refresh=action == "qdst",
             new_message=action == "qdet" and parts[2:3] == ["plan"],
         )
-
-    if action != "qcl":
-        return
-    reason = parts[2] if len(parts) > 2 else "completed"
-    if reason not in {"completed", "mistake", "skipped"}:
-        reason = "completed"
-    await bot.db.pool.execute(
-        "UPDATE drill_queue SET status='cleared', cleared_at=NOW(), "
-        "clear_reason=$2 WHERE id=$1", queue_id, reason,
-    )
-    if parts[3:] == ["plan"]:
-        await query.answer("✔ 已標記為完成")
-        try:
-            await query.edit_message_reply_markup(
-                reply_markup=bot._mark_button_done(
-                    query.message.reply_markup, data, done_text="✅ 已完成"
-                )
-            )
-        except BadRequest as exc:
-            if "Message is not modified" not in str(exc):
-                bot.log.exception("Failed to refresh weekly plan after qcl")
-        return
-    ack = query.answer("🗑 已移除誤植項目" if reason == "mistake" else "✔ 已標記為完成")
-
-    async with _alongside_reply(ack):
-        rows, total, page = await _fetch_queue_page(bot, page)
-        html, buttons = _queue_payload(rows, page=page, total=total)
-        try:
-            await query.edit_message_text(
-                html, parse_mode="HTML", disable_web_page_preview=True,
-                reply_markup=inline_keyboard(buttons),
-            )
-        except BadRequest as exc:
-            if "Message is not modified" not in str(exc):
-                bot.log.exception("Failed to refresh queue after qcl")

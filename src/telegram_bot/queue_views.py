@@ -5,9 +5,7 @@ from html import escape
 
 from src.ledger.spot_naming import compact_spot_name, telegram_bias_summary
 from src.training.queue_sources import QUEUE_SOURCE_HANDS_PER_LINK, gtow_analyze_hands_urls
-from src.training.trainer_url import apply_trainer_defaults
 
-QUEUE_PAGE_SIZE = 10
 QUEUE_SOURCE_PAGE_SIZE = 8
 
 
@@ -27,52 +25,6 @@ def _navigate(buttons, page, pages, callback):
             for label, target in (("⬅ 上一頁", page - 1), ("下一頁 ➡", page + 1))
             if 0 <= target < pages
         ])
-
-
-def _queue_payload(rows, *, page=0, total=None):
-    total = len(rows) if total is None else int(total)
-    if total <= 0:
-        return "📥 練習佇列已清空 — 沒有待練的行動線。", []
-    page, pages = _pagination(page, total, QUEUE_PAGE_SIZE)
-    suffix = f"，第 {page + 1}/{pages} 頁" if pages > 1 else ""
-    lines = [f"📥 <b>練習佇列</b>（{total} 項{suffix}）", ""]
-    buttons = []
-    for i, row in enumerate(rows, page * QUEUE_PAGE_SIZE + 1):
-        qid = row["id"]
-        status = "（本週課表內）" if row["status"] == "prescribed" else ""
-        sources = _action(f"📚 {i} 來源", f"qsrc:{qid}")
-        complete = f"qcl:{qid}:{page}"
-        if row["kind"] == "review":
-            label = row["label"] or row["spot_leaf"]
-            lines.append(f"🔍 {i}. {escape(label)}{status}")
-            links = []
-            anchor = row.get("review_anchor_url")
-            if anchor:
-                street = (row.get("review_anchor_street") or "上游").title()
-                links.append({"text": f"↩ {i} {street}", "url": anchor})
-            if row["drill_url"]:
-                text = f"💥 {i} 損失" if anchor else f"🔗 復盤 {i}"
-                links.append({"text": text, "url": apply_trainer_defaults(row["drill_url"])})
-            if anchor:
-                buttons.append(links)
-                links = []
-            buttons.append([*links, sources, _action(f"✔ {i} 完成", complete),
-                            _action(f"➕ {i} 加練", f"qex:{qid}")])
-        else:
-            ev = row["total_ev_loss_bb"] or 0
-            manual = "（手動加入）" if row.get("added_by") == "manual" else ""
-            lines.append(
-                f"🎯 {i}. {escape(compact_spot_name(row))} — 來自 {row['n_sources']} 手，"
-                f"累計損失 {ev:.1f}bb{status}{manual}"
-            )
-            if bias := telegram_bias_summary(row):
-                lines.append(f"   ↳ {escape(bias)}")
-            buttons.append([
-                _action(f"🎯 詳細／練習 {i}", f"qdet:{qid}:{page}"), sources,
-                _action(f"✔ {i} 完成", f"{complete}:completed"),
-            ])
-    _navigate(buttons, page, pages, lambda p: f"qpg:{p}")
-    return "\n".join(lines), buttons
 
 
 def _live_source_label(source):

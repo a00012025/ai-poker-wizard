@@ -1,40 +1,14 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import ANY, AsyncMock
 
 import pytest
 
 from src.live import flow as live_flow
-from src.telegram_bot import queue as bot_queue
 from src.training import queue_sources
 
 from .examples import _mk_result
 
 pytestmark = pytest.mark.telegram
-
-
-@pytest.mark.integration
-def test_queue_page_runtime_uses_source_isolated_ev_order(live_bot):
-    def source(hand, street, ev):
-        return {"hand_id": hand, "street": street, "decision_idx": 0, "ev_loss_bb": ev}
-
-    queue = [
-        {"id": 1, "status": "prescribed", "source": "online", "total_ev_loss_bb": 10,
-         "source_hands": [source("o1", "preflop", 5), source("o3", "flop", 1),
-                          source("l1", "preflop", 4)]},
-        {"id": 2, "status": "pending", "source": "live", "total_ev_loss_bb": 0.2,
-         "source_hands": [source("l2", "turn", 0.2)]},
-        {"id": 3, "status": "prescribed", "source": "online", "total_ev_loss_bb": 4,
-         "source_hands": [source("o2", "flop", 4)]},
-    ]
-    ledger = [{"gtow_hand_id": key, "source": "online" if key.startswith("o") else "live"}
-              for key in ("o1", "o2", "o3", "l1", "l2")]
-    bot, _, _ = live_bot
-    bot.db.pool.fetch = AsyncMock(side_effect=[queue, ledger])
-    rows, total, page = asyncio.run(bot_queue._fetch_queue_page(bot, 0))
-    assert [row["id"] for row in rows] == [1, 3, 2]
-    assert [row["track_ev_loss_bb"] for row in rows] == [6.0, 4.0, 0.2]
-    assert (total, page) == (3, 0)
 
 
 def test_same_decision_is_counted_once_across_sources():
@@ -158,29 +132,3 @@ def test_queue_feed_low_frequency_review_anchor():
     assert qf.low_frequency_anchor(
         [{"street": "flop", "decision_idx": 0, "taken_freq": 0.051}],
         "turn", 0) is None
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("plan", [False, True])
-def test_queue_clear_refreshes_only_the_originating_card(live_bot, plan):
-    from types import SimpleNamespace
-
-    bot, update, _ = live_bot
-    bot.db.pool.execute = AsyncMock()
-    bot.db.pool.fetch = AsyncMock(return_value=[])
-    data = "qcl:17:0:completed:plan" if plan else "qcl:17:0:mistake"
-    markup = {"inline_keyboard": [[{"text": "完成", "callback_data": data}]]}
-    query = update.callback_query = SimpleNamespace(
-        data=data, message=SimpleNamespace(reply_markup=markup), answer=AsyncMock(),
-        edit_message_text=AsyncMock(), edit_message_reply_markup=AsyncMock(),
-    )
-    asyncio.run(bot_queue.handle_queue_button(bot, update, None))
-    assert bot.db.pool.execute.await_args.args[1:] == (17, "completed" if plan else "mistake")
-    query.answer.assert_awaited_once()
-    if plan:
-        query.edit_message_text.assert_not_awaited()
-        revised = query.edit_message_reply_markup.await_args.kwargs["reply_markup"]
-        assert "✅" in revised["inline_keyboard"][0][0]["text"]
-    else:
-        query.edit_message_reply_markup.assert_not_awaited()
-        assert "已清空" in query.edit_message_text.await_args.args[0]

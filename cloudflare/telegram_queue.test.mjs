@@ -41,3 +41,51 @@ test('queue names distinguish cold raises and flats, and preserve earlier street
     assert.ok(menu.text.includes(label));
   assert.equal(menu.reply_markup.inline_keyboard.at(-1)[0].callback_data,'qpg:1');
 });
+
+test('the remaining drill starts at one and keeps its bias separate from the title',()=>{
+  const row={id:'13',kind:'drill',spot_category:'turn',spot_leaf:'turn:SRP:BBvLP:OOP:[x-b-c]:vs_bet',
+    label:'SRP 底池，你 BB 在 OOP，轉牌面對下注｜棄牌過多',n_sources:7,total_ev_loss_bb:4.2,
+    bias_direction:'overfold',bias_n:7,bias_ev_loss_bb:4.2};
+  const menu=queueMenu('qpg:0',{total:1,rows:[row]});
+  const title=menu.text.split('\n').find(line=>line.includes('BB OOP'));
+  assert.match(title,/🎯 1\. SRP｜BB OOP｜轉牌 vs Bet｜翻牌 x-b-c/);
+  assert.doesNotMatch(title,/棄牌過多/);
+  assert.match(menu.text,/棄牌過多.*7 手.*4\.20bb/);
+  const [buttons]=menu.reply_markup.inline_keyboard;
+  assert.deepEqual(buttons.map(b=>b.callback_data),['qdet:13:0','qsrc:13','qcl:13:0:completed']);
+  assert.ok(buttons.every(b=>b.text.includes('1')));
+});
+
+test('manual drills retain the marker even at zero loss while automatic drills omit it',()=>{
+  const row={id:'77',kind:'drill',spot_leaf:'flop:3bet:EPvSB:IP:vs_bet',n_sources:1};
+  for(const [added_by,total_ev_loss_bb] of [['manual',0],['auto',9.9]]) {
+    const menu=queueMenu('qpg:0',{total:1,rows:[{...row,added_by,total_ev_loss_bb}]});
+    assert.ok(menu.text.includes(total_ev_loss_bb.toFixed(1)+'bb'));
+    assert.equal(menu.text.includes('手動加入'),added_by==='manual');
+  }
+});
+
+test('ten long trainer links per page stay behind compact drill buttons',()=>{
+  const drill_url='https://example.com/?'+'x'.repeat(1150);
+  for(const page of [0,1]) {
+    const start=page*10+1;
+    const rows=Array.from({length:10},(_,offset)=>({
+      id:String(start+offset),kind:'drill',label:'練習 '+(start+offset),drill_url,n_sources:1,total_ev_loss_bb:1
+    }));
+    const menu=queueMenu('qpg:'+page,{total:20,rows});
+    assert.ok(menu.text.includes('第 '+(page+1)+'/2 頁'));
+    assert.ok(menu.text.includes('🎯 '+start+'.'));
+    const keyboard=menu.reply_markup.inline_keyboard;
+    assert.equal(keyboard.length,11);
+    assert.equal(keyboard.at(-1)[0].callback_data,'qpg:'+(1-page));
+    assert.equal(keyboard[0].at(-1).callback_data,'qcl:'+start+':'+page+':completed');
+    assert.ok(Buffer.byteLength(JSON.stringify(menu.reply_markup))<10000);
+  }
+});
+
+test('queue, live and training use the same nearest even tenth for exact ties',()=>{
+  for(const [loss,expected] of [[1.25,'1.2'],[0.75,'0.8'],[1.251,'1.3']]) {
+    const rows=[{id:'1',kind:'drill',spot_leaf:'UTG_RFI',total_ev_loss_bb:loss}];
+    assert.ok(queueMenu('qpg:0',{total:1,rows}).text.includes('損失 '+expected+'bb'));
+  }
+});

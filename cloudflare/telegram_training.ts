@@ -1,3 +1,4 @@
+import {decimal} from './telegram_queue.ts';
 import {trainingCalendar, names, type DailyRow as Row} from './training_progress.ts';
 import topics from '../src/training/daily_topics.json' with {type:'json'};
 
@@ -47,11 +48,6 @@ function results(rows:Row[]) {
     scores.set(node,result);
   }
   return scores;
-}
-
-// Python rounds ties to even. At one decimal, exact binary ties are odd quarters.
-function decimal(value:number) {
-  return value%1===0.25 ? (value-0.05).toFixed(1) : value.toFixed(1);
 }
 
 function summary(hands:number,points:number) {

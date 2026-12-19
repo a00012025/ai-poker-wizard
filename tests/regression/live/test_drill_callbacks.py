@@ -1,19 +1,13 @@
-import json
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from src.telegram_bot.markup import BadRequest, inline_keyboard
+from src.telegram_bot.markup import BadRequest
 
 from src.ledger.scorecard_render import weekly_tg_payload
-from src.telegram_bot.bot import PokerWizardBot
 from src.telegram_bot.queue import _present_queue_detail
-from src.telegram_bot.queue_views import (
-    QUEUE_PAGE_SIZE,
-    _queue_drill_detail_payload,
-    _queue_payload,
-)
+from src.telegram_bot.queue_views import _queue_drill_detail_payload
 
 pytestmark = pytest.mark.telegram
 
@@ -31,38 +25,21 @@ def drill():
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("surface", ["queue", "plan"])
-def test_queue_links_and_actions_preserve_surface(surface, drill):
+def test_weekly_buttons_link_to_review_sources_and_open_drills_from_plan(drill):
     review = dict(id=12, kind="review", label="復盤 A", spot_leaf="a", status="pending",
                   drill_url="https://example.com/a", review_anchor_url="https://example.com/flop",
                   review_anchor_street="flop", ref_hand_id="abc", n_sources=1, total_ev_loss_bb=12.)
     rows = [review, drill]
-    if surface == "plan":
-        drill.pop("bias_direction")
-        payload = weekly_tg_payload("2026-W28", dict(per100=3., delta=0., drill_queue=rows))
-        assert "棄牌過多" not in payload["html"]
-        buttons = payload["buttons"]
-        assert all(len(b["text"]) <= 14 for row in buttons for b in row)
-        expected = {"qcl:12:0:completed:plan", "qdet:13:0:plan"}
-    else:
-        _, buttons = _queue_payload(rows)
-        expected = {"qcl:12:0", "qdet:13:0"}
+    drill.pop("bias_direction")
+    payload = weekly_tg_payload("2026-W28", dict(per100=3., delta=0., drill_queue=rows))
+    assert "棄牌過多" not in payload["html"]
+    buttons = payload["buttons"]
+    assert all(len(b["text"]) <= 14 for row in buttons for b in row)
+    expected = {"qcl:12:0:completed:plan", "qdet:13:0:plan", "qsrc:12", "qsrc:13", "qex:12"}
     flat = [b for row in buttons for b in row]
-    assert expected | {"qsrc:12", "qsrc:13", "qex:12"} <= {b.get("callback_data") for b in flat}
+    assert expected <= {b.get("callback_data") for b in flat}
     assert any(b.get("url") == review["review_anchor_url"] and "Flop" in b["text"] for b in flat)
     assert any(b.get("url") == review["drill_url"] for b in flat)
-
-
-def test_remaining_drill_is_renumbered_with_bias_outside_compact_title(drill):
-    html, buttons = _queue_payload([drill])
-    title = next(line for line in html.splitlines() if "BB OOP" in line)
-    assert all(token in title for token in ("SRP", "轉牌", "Bet", "x-b-c"))
-    assert all(token in html for token in ("棄牌過多", "7 手", "4.20bb"))
-    assert "棄牌過多" not in title
-    callbacks = {b.get("callback_data"): b["text"] for b in buttons[0]}
-    assert "qdet:13:0" in callbacks and "1" in callbacks["qcl:13:0:completed"]
-    html, buttons = _queue_payload([])
-    assert "已清空" in html and not buttons
 
 
 def test_queue_drill_detail_completion_is_direct_and_not_threshold_gated(drill):
@@ -97,11 +74,6 @@ def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
         query, context, 777, "refreshed", None, new_message=False))
     query.edit_message_text.assert_awaited_once()
 
-    markup = inline_keyboard([[dict(text="✔ 1 完成", callback_data="qcl:12:0:completed:plan")]])
-    marked = PokerWizardBot._mark_button_done(
-        markup, "qcl:12:0:completed:plan", done_text="✅ 已完成")
-    assert marked["inline_keyboard"][0][0]["text"] == "✅ 已完成"
-
 
 def test_queue_detail_ignores_telegram_not_modified():
     """Refreshing an unchanged Drill card is a successful no-op."""
@@ -112,15 +84,13 @@ def test_queue_detail_ignores_telegram_not_modified():
 
 
 @pytest.mark.integration
-def test_queue_paginates_long_trainer_urls_below_telegram_markup_limit():
-    assert QUEUE_PAGE_SIZE == 10
-    url = "https://example.com/?" + "x" * 1150
-    for page in (0, 1):
-        start = 1 + page * QUEUE_PAGE_SIZE
-        rows = [dict(id=i, kind="drill", label=f"練習 {i}", spot_leaf=f"leaf-{i}", drill_url=url,
-                     status="pending", n_sources=1, total_ev_loss_bb=1.) for i in range(start, start + QUEUE_PAGE_SIZE)]
-        html, buttons = _queue_payload(rows, page=page, total=20)
-        assert f"第 {page+1}/2 頁" in html and f"🎯 {start}." in html
-        callbacks = {b.get("callback_data") for row in buttons for b in row}
-        assert {f"qpg:{1-page}", f"qcl:{start}:{page}:completed"} <= callbacks
-        assert len(json.dumps(inline_keyboard(buttons)).encode()) < 10_000
+@pytest.mark.parametrize("button", ["qdet:13:0:plan", "qdst:13:2"])
+def test_drill_actions_still_require_the_clickers_own_gtow_session(callback, button):
+    bot, update, context, click = callback
+    bot._get_user_refresh_token.return_value = None
+    click(button)
+    bot._get_user_refresh_token.assert_awaited_once_with(update.effective_user.id)
+    alert = update.callback_query.answer.await_args
+    assert alert.kwargs["show_alert"] and "綁定" in alert.args[0]
+    context.bot.send_message.assert_not_awaited()
+    bot.db.pool.acquire.assert_not_called()
