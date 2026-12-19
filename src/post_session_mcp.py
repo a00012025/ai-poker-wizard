@@ -547,7 +547,8 @@ def main() -> None:
         allowed_telegram_id=os.environ["APW_ALLOWED_TELEGRAM_ID"],
     )
     server = build_server(LiveGTOW(), verifier, issuer, resource,
-                          host=os.environ.get("APW_MCP_HOST", "127.0.0.1"))
+                          host=os.environ.get("APW_MCP_HOST", "127.0.0.1"),
+                          port=int(os.environ.get("APW_MCP_PORT", "8000")))
     server.run(transport="streamable-http")
 
 

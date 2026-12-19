@@ -128,19 +128,21 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 
 1. 在 BotFather 註冊 OAuth broker 的 Telegram 登入 callback。broker 須驗證 Telegram OIDC 身分，將固定數字 ID **以字串**寫入指定 claim。僅允許一位使用者，不能採用 username 或可編輯欄位。先[同步該帳號的 GTOW session](GTOW_TOKEN_SYNC_DEPLOY.md)。
 2. Broker 公布 OAuth metadata，支援 authorization code 與 S256 PKCE。每個 client 分別註冊精確 callback。簽發短效 RS256 JWT，header 帶 `kid`、`typ=at+jwt`，claims 含 `iss`、`aud`（公開的 `https://<review-host>/mcp`）、`exp`、`iat`、`sub`、`client_id`、含 `review:read` 的 `scope` 和 Telegram ID。
-3. 複製 [環境範本](../.env.mcp.example) 至私有 `.env.mcp`，填齊六項，client ID 以逗號分隔。六項皆未定義時只啟動 bot。一旦設定任一項，六項都必須有值。兩個程序共用容器，任一退出會終止另一程序並由 Docker 重啟。
-4. 主機 HTTPS 反向代理將 `/mcp` 及 `/.well-known/oauth-protected-resource/mcp` 轉給 `127.0.0.1:8078`。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。用 `bash scripts/deploy.sh` 部署。
+
+3. 複製[環境範本](../.env.mcp.example) 至私有 `.env.mcp`，填齊六項，client ID 以逗號分隔。過渡期間保留原 `APW_MCP_RESOURCE` 給 bot 內的舊 MCP。正式環境的四個程序共用生命週期，任一退出都會重啟整個 bot 容器。
+4. 正式環境的新 MCP 讀取同一份設定，由 `scripts/run_bot_and_mcp.py` 覆寫 `APW_MCP_RESOURCE=https://mcp.ai-poker-wizard.app/mcp`。Auth0 API Identifier 和 JWT 的 `aud` 須匹配此網址。為每個核准 client 設定 `review:read` user grant。舊站簽發的 access token 無法用於新站。
+5. 依[部署技能](../.claude/skills/deploy/SKILL.md) 部署主機，核對 [Cloudflare Tunnel 路由](handoffs/extension-3.md#部署邊界)。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。
 
 ## 驗收
 
 ```sh
 docker compose ps
-docker compose logs --tail=80 bot
+REVIEW_HOST=mcp.ai-poker-wizard.app
 curl -fsS "https://${REVIEW_HOST}/.well-known/oauth-protected-resource/mcp"
 curl -isS -X POST "https://${REVIEW_HOST}/mcp"
 ```
 
-將 `REVIEW_HOST` 設為公開主機名。確認第一個請求回傳 discovery，第二個收到 401 challenge。逐一驗證 client 登入、列出工具、查詢已完成手牌、過期及登出。其他 Telegram 帳號和未同步 session 都不可取得 solver 資料。
+確認第一個請求回傳的 `resource` 為 `https://mcp.ai-poker-wizard.app/mcp`，第二個收到 401 challenge。逐一驗證 client 登入、列出工具、查詢已完成手牌、過期及登出。其他 Telegram 帳號和未同步 session 都不可取得 solver 資料。
 
 每段新對話先呼叫 `get_coaching_guide` 取得現行流程（[工具實作](../src/post_session_mcp.py)）。對 `analyze_text_hand` 的結果檢查 `grading_status` 與逐決策 `solver_coverage`，`status=ok` 只保證解析成功。保留近似說明，不對未評分節點推測策略。ICM 需先確認賽事階段並用 `resolve_icm_spot` 匹配籌碼，明示 chipEV 回退。
 

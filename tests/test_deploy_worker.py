@@ -1,0 +1,90 @@
+"""Exercise the deployment CLI without credentials, a network or Node."""
+import json
+import sys
+import time
+
+import httpx
+import pytest
+
+from scripts import deploy_worker as worker
+
+pytestmark = pytest.mark.integration
+CRON = "0 21 * * *"
+MCP = "https://mcp.ai-poker-wizard.app/mcp"
+
+
+@pytest.fixture
+def rollout(tmp_path, monkeypatch):
+    monkeypatch.setattr(worker, "PRIVATE", tmp_path)
+    monkeypatch.setattr(worker, "EDGE", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["deploy_worker.py"])
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    monkeypatch.setattr(worker.subprocess, "check_output", lambda *a, **kw: b"bundle")
+    (tmp_path / "site.js").write_text("site")
+    (tmp_path / "jobs.json").write_text(json.dumps({CRON: "daily_ledger_ingest"}))
+    (tmp_path / "deploy.env").write_text(
+        "CLOUDFLARE_DOMAIN=ai-poker-wizard.app\nCLOUDFLARE_API_TOKEN=fake\n"
+        "CLOUDFLARE_ZONE_ID=zone\nCLOUDFLARE_ACCOUNT_ID=account\n")
+    (tmp_path / "origin.env").write_text("APW_ORIGIN_KEY=" + "x" * 32)
+    calls = []
+    responses = {
+        "/": (200, {}),
+        "/health": (200, {"ok": True}),
+        "/status": (401, {}),
+        "/v1/training": (401, {}),
+        "/.well-known/oauth-protected-resource/mcp": (200, {"resource": MCP}),
+        "/mcp": (401, {}),
+        "/client/v4/accounts/account/workers/scripts/apw-api/schedules":
+            (200, {"success": True, "result": {"schedules": [{"cron": CRON}]}}),
+    }
+
+    def send(client, request, **kwargs):
+        calls.append(request.url.path)
+        if request.url.host == "api.cloudflare.com":
+            assert request.headers["Authorization"] == "Bearer fake"
+            if request.method == "PUT":
+                return httpx.Response(200, json={"success": True})
+        else:
+            assert "Authorization" not in request.headers
+            if request.url.path == "/v1/training":
+                assert request.method == "POST" and json.loads(request.content) == {}
+            if request.url.path == "/mcp":
+                assert request.method == "POST"
+        code, payload = responses[request.url.path]
+        return httpx.Response(code, json=payload, request=request)
+
+    monkeypatch.setattr(httpx.Client, "send", send)
+    return calls, responses
+
+
+def test_preflight_is_local_and_rejects_missing_configuration(rollout, tmp_path):
+    sys.argv.append("--preflight")
+    worker.main()
+    for file in ("deploy.env", "origin.env", "jobs.json"):
+        path = tmp_path / file
+        saved = path.read_bytes()
+        path.write_text("{}")
+        with pytest.raises(ValueError):
+            worker.main()
+        path.write_bytes(saved)
+    assert not rollout[0]
+
+
+def test_rollout_checks_discovery_and_device_authorization(rollout):
+    calls, responses = rollout
+    worker.main()
+    assert responses.keys() <= set(calls)
+
+
+@pytest.mark.parametrize(("path", "payload"), [
+    ("/client/v4/accounts/account/workers/scripts/apw-api/schedules",
+     {"success": True, "result": {"schedules": []}}),
+    ("/.well-known/oauth-protected-resource/mcp", {"resource": "https://legacy/mcp"}),
+    ("/v1/training", {}),
+])
+def test_bad_rollout_fails_without_republishing(rollout, path, payload):
+    calls, responses = rollout
+    responses[path] = (200, payload)
+    with pytest.raises(RuntimeError):
+        worker.main()
+    assert calls.count("/client/v4/accounts/account/workers/scripts/apw-api") == 1

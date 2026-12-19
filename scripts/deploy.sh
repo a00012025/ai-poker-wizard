@@ -13,7 +13,13 @@ fi
 
 cd /home/harry/ai-poker-wizard
 
-python -m dotenv run -- bash -ec '
+git pull --ff-only
+
+# Install and test before loading production credentials into the environment.
+npm ci --prefix cloudflare
+npm test --prefix cloudflare
+
+uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m dotenv run -- bash -ec '
 # Token 同步是本版 Bot 公開功能；缺少 secret 時禁止部署半套版本。
 : "${GTOW_SYNC_PEPPER:?GTOW_SYNC_PEPPER 未設定，停止部署}"
 if (( ${#GTOW_SYNC_PEPPER} < 32 )); then
@@ -22,8 +28,9 @@ if (( ${#GTOW_SYNC_PEPPER} < 32 )); then
 fi
 source scripts/supabase_cli.sh
 configure_supabase_cli
-
-git pull --ff-only
+[[ ",${COMPOSE_PROFILES:-}," == *,cloudflare,* ]] || { echo "Missing cloudflare profile" >&2; exit 1; }
+python scripts/deploy_worker.py --preflight
+docker compose config --quiet
 
 # Run Supabase migrations (project already linked)
 supabase db push
@@ -48,5 +55,7 @@ if docker image inspect "$deps" >/dev/null 2>&1; then
 else
   docker compose build
 fi
-docker compose up -d
+# Retire the former companion and review containers before binding their ports.
+docker compose up -d --remove-orphans --wait --wait-timeout 180
+python scripts/deploy_worker.py
 '
