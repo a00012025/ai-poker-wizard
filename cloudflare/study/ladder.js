@@ -3,20 +3,21 @@ import {actionColors} from './action-colors.js';
 import nodes from './data.js';
 import {share} from './share.js';
 import {selectControl,seats,keyItems,bar,facts,note} from './pair-grid.js';
-import {renderEvidence,matrixCells,approximate} from './evidence.js';
+import {renderEvidence,matrixCells,frequencyText} from './evidence.js';
 
 const options = {fold:'棄牌',limp:'補盲',open:'小開',jam:'直接推'};
 const colors={fold:actionColors.fold,limp:actionColors.call,open:actionColors.raise,jam:actionColors.jam};
 export const depths=Object.keys(nodes).filter(id=>/^c\d+-UTG$/.test(id)).map(id=>nodes[id].depth).sort((a,b)=>a-b);
 const key=(d,p)=>'c'+d+'-'+p;
-const display=x=>(100*x).toFixed(1)+'%';
+const display=frequencyText;
 
-const strategy=a=>a.code==='F'?'fold':a.code==='C'?'limp':a.jam?'jam':'open';
+export const strategy=a=>a.code==='F'?'fold':a.code==='C'?'limp':a.jam?'jam':'open';
+export const openingLabel=a=>strategy(a)==='open'?'開到 '+Number(a.code.slice(1))+'bb':options[strategy(a)];
 const available=(n,k)=>n.actions.some(a=>strategy(a)===k);
 
 export function parts(n,hand){
   if(!n)return null;
-  const frequencies=hand&&(n.hands[hand]?.freq||approximate(n,hand));
+  const frequencies=hand&&n.hands[hand]?.freq;
   if(hand&&!frequencies)return null;
   const out={fold:0,open:0,jam:0,limp:0};
   n.actions.forEach((a,i)=>{
@@ -50,12 +51,13 @@ export function ladderText(path){
     const v=parts(n,hand);
     const label='- '+p+' '+d+'bb　';
     if(!v)return label+'未收錄';
-    const approx=hand&&!n.hands[hand]?'（近似）':'';
+    const ev=hand?n.hands[hand].ev:[];
+    const scores=n.actions.map((a,i)=>openingLabel(a)+' '+ev[i]+'bb');
     return label+Object.entries(options).map(([k,name])=>name+' '+
-      (!available(n,k)?'無此選項':display(v[k]))).join('、')+approx;
+      (!available(n,k)?'無此選項':display(v[k]))).join('、')+(hand?'。EV　'+scores.join('、'):'');
   };
   return ['# ChipEV 八人等碼 · '+seat+' '+depth+'bb · '+(hand||'全範圍'),
-    '前面的人都已棄牌。非盲位不允許 open limp，SB 依原解決定是否提供補盲。小開合計所有非全下加注。不同深度的可選尺寸可能改變。近似列以 5 個百分點為一格，0% 或 100% 仍可能有混合策略。',
+    '前面的人都已棄牌。非盲位不允許 open limp，SB 依原解決定是否提供補盲。小開合計所有非全下加注。不同深度的可選尺寸可能改變。每個位置都收錄 169 種起手牌。估值接近時，最高頻行動與 EV 排名的差異可能來自求解精度。',
     trend(seat,depth,hand),
     '## 固定 '+seat+'，比較碼量',depths.map(d=>line(seat,d)).join('\n'),
     '## 固定 '+depth+'bb，換到不同位置',seatList.map(p=>line(p,depth)).join('\n'),
@@ -75,7 +77,7 @@ export function ladder(el,path){
     const visible=Object.fromEntries(Object.entries(options).filter(([k])=>available(n,k)));
     const series=(d,p,byDepth)=>{
       const row=nodes[key(d,p)],mix=parts(row,hand);
-      const label=p+' '+d+'bb · '+(mix?Object.entries(options).filter(([k])=>mix[k]>0).map(([k,v])=>v+' '+display(mix[k])).join('、'):'未收錄')+(hand&&!row.hands[hand]?'（近似）':'');
+      const label=p+' '+d+'bb · '+(mix?Object.entries(options).filter(([k])=>mix[k]>0).map(([k,v])=>v+' '+display(mix[k])).join('、'):'未收錄');
       return `<button class="depth-row" ${byDepth?'data-d="'+d+'"':'data-seat="'+p+'"'} aria-pressed="${seat===p&&depth===d}" title="${label}" aria-label="${label}">
         ${byDepth?'':'<b>'+p+'</b>'}${mix?bar(mix,colors):'—'}${byDepth?'<b>'+d+'</b>':''}</button>`;
     };
@@ -91,10 +93,9 @@ export function ladder(el,path){
         ${keyItems(options,colors)}
         <div class="depth-columns">${playable.map(d=>series(d,seat,true)).join('')}</div>
         <p class="highlight-copy">${trend(seat,depth,hand)}</p>
-        ${hand&&playable.some(d=>!nodes[key(d,seat)].hands[hand])?'<small>部分牌型每 5 個百分點取近似值，低頻行動可能不會顯示。</small>':''}
         ${note('不同碼量可以選哪些尺寸？',`小開合計所有非全下加注。這組解在 2 到 5bb 時只提供全下和棄牌，6bb 開始能小開，小盲從 8bb 開始還可以補盲。下方範圍表會列出 ${depth}bb 可選的尺寸。`)}
       </div><aside>
-        <h3>${seat} · ${depth}bb · ${hand||'全範圍'}${hand&&!n.hands[hand]?'（近似）':''}</h3>
+        <h3>${seat} · ${depth}bb · ${hand||'全範圍'}</h3>
         ${values?facts(Object.keys(visible).map(k=>[options[k],values[k],colors[k]])):'沒有這手的明細'}
         <h3>同樣剩 ${depth}bb，換個位置呢？</h3>
         ${seatList.map(p=>series(depth,p,false)).join('')}

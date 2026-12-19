@@ -36,3 +36,24 @@ test("every blind defense chart links to ChipEV decisions",()=>{
     for(const s of l.sections)assert.ok(s.chart.rows.every(([,v])=>Number.isFinite(v)));
   }
 });
+
+test("A third player's call uses the live overcall ranges, not the BB closing price",()=>{
+  const id='defend-deuces';
+  const source=defense.find(l=>l.id===id).nodeIds.map(k=>nodes[k]).find(n=>n.parent==='d10-BTN-SB-2jam');
+  assert.equal(source?.pot,22);
+  assert.equal(source.actor,'BB');
+  assert.deepEqual(chart(id,2),[['22',-.466],['33',-.001],['44',.547],['55',1.118]]);
+});
+
+test("the minraise sample uses weighted premium pairs and the 17bb alternatives price a 6bb three-bet",()=>{
+  assert.deepEqual(chart('tiny-open',2).map(r=>r[1]),[6,2.13,6,3.33]);
+  assert.deepEqual(chart('defend-switch',2).map(r=>r[1]),[1.123,1.195,1.35,1.352]);
+});
+
+test("the squeeze after SB flats and the BTN call after BB folds are different branches",()=>{
+  assert.deepEqual(chart('sb-trap',2).map(r=>r[1]),[0,35.5,100,100]);
+  assert.deepEqual(chart('defend-connectors',2).map(r=>r[1]),[-.002,.001,.119,.25]);
+  const branch=defense.find(l=>l.id==='defend-connectors').nodeIds.map(k=>nodes[k])
+    .find(n=>n.actor==='BTN'&&n.parent==='d25-BTN-SB-2');
+  assert.equal(branch?.line[0],'F-F-F-F-F-R2.1-R6-F');
+});

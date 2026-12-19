@@ -1,8 +1,11 @@
+import {bountyLab} from './knockout-lab.js';
+import {solutions} from './solutions.js';
 import {reportPreset} from './links.js';
 import {pressurePreset,explore} from './pressure.js';
 import {strategyPreset} from './strategy-panel.js';
 import {spectrum} from './spectrum.js';
 import {renderEvidence} from './evidence.js';
+import {studyText} from './documents.js';
 import {enableCopy} from './share.js';
 import {ladder} from './ladder.js';
 import {payoutLab} from './payout-lab.js';
@@ -22,13 +25,17 @@ import {courseMap} from './course-map.js';
 import {advanced,search,about} from './browse.js';
 
 const root=document.getElementById('app');
+// Readers can already be halfway down a server-rendered lesson when the module arrives.
+const initialIndex=location.pathname.startsWith('/study/index/')?document.getElementById('view').innerHTML:null;
+const initialIndexTitle=document.title;
+const initialY=location.hash?0:window.scrollY;
 const style=document.createElement('style');
 style.textContent=css;
 document.head.append(style);
 document.getElementById('paper')?.remove();
-enableCopy();
+enableCopy(studyText);
 const titles={map:'基礎課程',advanced:'進階專題',search:'搜尋課程',tools:'研究工具',about:'資料說明'};
-const pages={pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
+const pages={bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
   const parts=location.hash?[]:location.pathname.replace(/\/$/,'').split('/').slice(2);
   const [kind,key,hand,cut]=parts;
@@ -57,7 +64,11 @@ function route(){
     view.innerHTML='<a class="tool-crumb" href="#tools">'+icon('order')+' 研究工具</a>';
     view.append(el);
   }
-  if(kind==='flop') renderFlops(el,null,parts);
+  if(kind==='index'&&initialIndex){
+    document.title=initialIndexTitle;
+    el.innerHTML=initialIndex;
+  }
+  else if(kind==='flop') renderFlops(el,null,parts);
   else if(pressureView) explore(el,pressureView.final,pressureView);
   else if(kind==='tree') journey(el,key,parts);
   else if(kind==='spot'){
@@ -73,6 +84,8 @@ function route(){
   else if(id==='search')search(el);
   else if(id==='about')el.innerHTML=about();
   else if(id==='tools')el.innerHTML=toolIndex();
+  else if(id==='solutions')solutions(el,parts);
+  else if(id==='bounty')bountyLab(el,parts);
   else if (id==='flops') renderFlops(el);
   else if (id==='families') familyIndex(el);
   else if (id==='ranges') ranges(el,kind?parts:undefined);
@@ -93,7 +106,7 @@ function route(){
   if(section==='chapter'||id==='path'){
     const target=matchMedia('(max-width:760px)').matches?'syllabus':'path';
     document.getElementById(target)?.scrollIntoView();
-  }else window.scrollTo(0,0);
+  }else window.scrollTo(0,rendered?0:initialY);
 }
 // History traversal across article paths need not emit hashchange.
 let rendered;
@@ -118,7 +131,7 @@ root.addEventListener('click',event=>{
 });
 // Keep article URLs stable while interacting with their embedded tools.
 function syncAddress(event){
-  if(root.querySelector('.reader')||event.target.closest('a,.ai-share'))return;
+  if(root.querySelector('.reader')||event.target.closest('a,[data-copy-article]'))return;
   const fromStrategy=event.composedPath().some(el=>el.classList?.contains('risk-strategy'));
   const link=root.querySelector(fromStrategy?'[data-link^="/study/strategy/"]':'[data-link]');
   if(!link||link.dataset.link===location.pathname)return;

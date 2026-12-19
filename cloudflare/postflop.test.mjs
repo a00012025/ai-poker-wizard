@@ -44,7 +44,7 @@ test("paired turn uses BB's decision before checking, excluding the rare check b
   }
 });
 
-test("QQ prefers checking on K♦, yet bets on the third club after this particular flop line", () => {
+test("QQ prefers checking on K🔷, yet bets on the third club after this particular flop line", () => {
   const lesson = postflop.find(s => s.id === "post-barrel");
   const rows = lesson.sections[1].chart.rows;
   for (const [i, card] of ["2h","Kd","9c"].entries()) {

@@ -84,7 +84,7 @@ function matrix(t,h,v,metric){
     return `<tr><th scope="row">${heading(a)}</th>${cells.join('')}</tr>`;
   });
   return `<details class="risk-extra" data-panel="map"><summary>全桌對照 · ${numbers.length} 組對位</summary>
-    <small>左邊找自己，上方找對手。顏色越深，這一桌的 ${metric.toUpperCase()} 越高。點格子切換對位。</small>
+    <small>左邊找自己，上方找對手。藍色越亮，這一桌的 ${metric.toUpperCase()} 越高。點格子切換對位。</small>
     <table class="risk-map" aria-label="${unitLabel(metric)}"><thead><tr><th>${metric.toUpperCase()}</th>${seats.map(a=>`<th scope="col">${heading(a)}</th>`).join('')}</tr></thead>
     <tbody>${rows.join('')}</tbody></table></details>`;
 }

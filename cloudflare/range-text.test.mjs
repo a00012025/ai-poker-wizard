@@ -21,9 +21,9 @@ test('unreached cell stays blank, missing reach data does not imply uniform weig
 
 test('QJs distinguishes measured spade equity from physical possibilities on next line',()=>{
   const measured=rangeText(nodes['c30-BTN-Ks7s2s'],'QJs');
-  assert.match(measured,/Q♠J♠ .*95%.*同花/);
-  assert.match(measured,/Q♥J♥ .*31%/);
+  assert.match(measured,/Q♠️J♠️ .*95%.*同花/);
+  assert.match(measured,/Q❤️J❤️ .*31%/);
   const physical=rangeText(nodes['c30-BTN-Ks7s2s-X'],'QQ');
-  assert.match(physical,/Q♠Q♥|Q♥Q♠/);
-  assert.doesNotMatch(physical,/Q♠Q♥ .*%|Q♥Q♠ .*%|undefined/);
+  assert.match(physical,/Q♠️Q❤️|Q❤️Q♠️/);
+  assert.doesNotMatch(physical,/Q♠️Q❤️ .*%|Q❤️Q♠️ .*%|undefined/);
 });

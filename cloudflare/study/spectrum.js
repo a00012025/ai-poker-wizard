@@ -2,9 +2,9 @@ import {share} from './share.js';
 import data from './equity.json' with {type:'json'};
 import {preview} from './families.js';
 import {families} from './flops.js';
-import {plot} from './particles.js';
+import {chartColors,plot} from './particles.js';
 import {shapes} from './postcombo.js';
-import {boardText as face,describe,events,historyText} from './notation.js';
+import {boardText as face,inlineCards,optionCards,describe,events,historyText} from './notation.js';
 
 const ranks='AKQJT98765432';
 export function handClass([a,s,b,t]){
@@ -27,10 +27,6 @@ export function distribution(list){
 
 const scenes=Object.entries(data);
 const initial='c30-BTN-Ks7s2s';
-const colors=[
-  {color:'#214dc4',muted:'#6483d8'},
-  {color:'#ae451a',muted:'#d98054'},
-];
 const type=n=>['','','SRP','3bet','4bet'][1+n.line[0].split('-').filter(a=>a.startsWith('R')).length];
 const matchup=n=>[n.depth+'bb',Object.keys(n.players).join(' × '),type(n)].join(' · ');
 const groups=new Map();
@@ -40,7 +36,7 @@ for(const entry of scenes){
   groups.get(name).push(entry);
 }
 const pct=n=>(n*100).toFixed(1)+'%';
-function deal(series){
+function deal(series,colors=[]){
   return Object.entries(series.players).map(([pos,player],i)=>{
     const list=points(player.rows);
     const byClass={};
@@ -60,7 +56,7 @@ function range(player,focus){
     const {w,equity}=aggregate(player.byClass[key]);
     const reach=w/(key.length===2?600:key.endsWith('s')?400:1200);
     const desc=w?equity.toFixed(1)+'% · '+(w/100).toFixed(2)+' 組':'未到達或無樣本';
-    const style=`--strength:${10+equity*.46}%;--reach:${Math.min(100,100*reach)}%`;
+    const style=`--strength:${8+equity*.31}%;--reach:${Math.min(100,100*reach)}%`;
     return `<button style="${style}" data-rank="${key}" aria-pressed="${focus===key}" title="${key} · ${desc}" aria-label="${key} · ${desc}" ${w?'':'disabled'}>${key}</button>`;
   }).join('');
 }
@@ -71,11 +67,11 @@ function readout(players,focus,combo){
     const {w,equity}=aggregate(list);
     const selected=list.find(p=>p.combo===combo);
     const value=combo?selected?.eq:equity.toFixed(1);
-    const title=`<strong>${pos}　${combo?face(combo):focus}</strong>`;
+    const title=`<strong>${pos}　${combo?inlineCards(face(combo)):focus}</strong>`;
     const count=selected?'到達權重約 '+selected.w+'%':'約 '+(w/100).toFixed(2)+' 組';
     const summary=value!=null&&w?`<b>${value}%</b><small>${count}</small>`:'<small>無可用樣本</small>';
     return `<div style="--side:${color}"><div class="eq-class">${title}${summary}</div>
-      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重約 ${p.w}%">${face(p.combo)} <b>${p.eq}%</b></button>`).join('')}</div></div>`;
+      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重約 ${p.w}%">${inlineCards(face(p.combo))} <b>${p.eq}%</b></button>`).join('')}</div></div>`;
   }).join('');
 }
 const tailMass=(player,cut)=>player.list.reduce((s,p)=>p.eq>=cut?s+p.p:s,0);
@@ -204,7 +200,7 @@ export function sceneChoices(id){
 function controls(id){
   const {matches,boards}=sceneChoices(id);
   const select=(name,label,options)=>`<label>${label}<select data-eq="${name}" aria-label="${label}">
-    ${options.map(o=>`<option value="${o.id}" ${id===o.id?'selected':''}>${o.label}</option>`).join('')}
+    ${options.map(o=>`<option value="${o.id}" ${id===o.id?'selected':''}>${optionCards(o.label)}</option>`).join('')}
     </select></label>`;
   return select('match','位置與底池',matches)+select('board','公牌',boards);
 }
@@ -217,7 +213,7 @@ function boardInfo(id){
   const choices=twins.map(([k,n])=>{
     const turn=n.board.length>6;
     const text=turn?'轉牌 '+face(n.board.slice(6)):n.board===key?'回到翻牌':'換成 '+face(n.board);
-    return `<button data-scene="${k}">${text}</button>`;
+    return `<button data-scene="${k}">${inlineCards(text)}</button>`;
   });
   const prior=events(scene).filter(e=>e.street===1).map(describe);
   return `<div class="mini">${preview(scene.board)}</div>
@@ -255,7 +251,7 @@ function shell(mode,cut){
       <div class="eq-picker">
         <div class="eq-head"><div class="eq-sides"></div><select aria-label="手牌" data-eq="hand"></select></div>
         <div class="eq-cells"></div>
-        <small>顏色越深，勝率越高。底線越長，留下的組合越多。灰格無樣本。右上同花，左下不同花。</small>
+        <small>底色越亮，勝率越高。底線越長，留下的組合越多。灰格無樣本。右上同花，左下不同花。</small>
       </div>
     </div>
     <div class="eq-detail">
@@ -283,14 +279,15 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
   let id=start,side=+initialSide,cut=Number(initialCut),players;
   el.innerHTML=shell(mode,cut);
   const $=q=>el.querySelector(q);
+  const theme=chartColors($('canvas'));
   const graph=plot($('canvas'),$('.cursor-tip'),point=>{
     focus=point.key;combo=point.combo;side=point.side;
     redraw();
-  });
+  },theme);
   function threshold(){
     $('output').textContent=cut+'%';
     $('.tail-panel').innerHTML=comparison(players,cut);
-    $('.eq-insight').textContent=equityInsight(id,focus,cut,side,combo,players);
+    $('.eq-insight').innerHTML=inlineCards(equityInsight(id,focus,cut,side,combo,players));
     const path=equityPath(id,focus,cut,mode,side,combo);
     $('.eq-share').innerHTML=path?share(path):'';
     graph(players,mode,focus,combo,cut);
@@ -306,7 +303,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
   }
   function update(previous){
     const scene=data[id];
-    players=deal(scene);
+    players=deal(scene,theme.sides);
     const notes=[];
     if(previous&&matchup(previous)!==matchup(scene)&&previous.board!==scene.board){
       notes.push('這組對抗沒有 '+face(previous.board)+' 的資料，已換成 '+face(scene.board)+'。');
@@ -315,11 +312,11 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
       notes.push(face(combo)+' 沒有可用樣本，改看 '+focus+'。');
       combo='';
     }
-    $('.eq-notice').textContent=notes.join('');
+    $('.eq-notice').innerHTML=inlineCards(notes.join(''));
     $('.eq-controls').innerHTML=controls(id);
     $('.eq-line').innerHTML=boardInfo(id);
     $('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${p.equity}%</b>`).join('');
-    $('.eq-origin').innerHTML=`<p>${historyText({...scene,actor:players[1].pos})}</p>
+    $('.eq-origin').innerHTML=`<p>${inlineCards(historyText({...scene,actor:players[1].pos}))}</p>
       <a href="#family-${scene.family}">${families[scene.family]}教學 →</a>　<a href="${scene.url}" target="_blank" rel="noreferrer">GTO Wizard 原解 ↗</a>`;
     $('[data-eq=hand]').innerHTML=classes.map(key=>
       `<option ${players.some(p=>p.byClass[key])?'':'disabled'}>${key}</option>`).join('');

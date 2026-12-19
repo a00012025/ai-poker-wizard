@@ -1,6 +1,6 @@
 import {flopCss} from './flop-style.js';
 import {share} from './share.js';
-import {boardText} from './notation.js';
+import {boardText,inlineCards} from './notation.js';
 import reports from "./flops-data.json" with {type:"json"};
 
 const positions = ["UTG","UTG+1","LJ","HJ","CO","BTN"];
@@ -20,7 +20,7 @@ const get = (depth, pos, role) => reports[depth+"-"+pos+"-"+role];
 const pct = n => n.toFixed(2)+"%";
 function cards(board) {
   return board.match(/../g).map(([r,s]) =>
-    `<i class="fr-${s}">${r}${boardText(s)}</i>`).join("");
+    `<i class="ink-${s}">${r}${boardText(s)}</i>`).join("");
 }
 
 function control(key, value, text, selected) {
@@ -191,8 +191,8 @@ function reveal() {
 function lesson() {
   const {low,A} = get(30,"BTN","ip").groups;
   const bb = get(30,"BTN","bb").groups;
-  return `<h3>K♥7♥3♥ 上拿 AQ，帶不帶紅心差多少？</h3><p>A♥Q♣ 跟 A♠Q♣ 現在都是 A 高。A♥Q♣ 再來一張紅心就能做出最大的同花，還擋住 BB 所有帶 A♥ 的成花。A♠Q♣ 被過牌加注，既沒擋住這批強牌，又不能靠轉牌一張紅心反超。要比較兩手牌的下注頻率，可以打開這一面的原解，分別看帶 A♥ 和不帶 A♥ 的 AQ。</p>
-    <p>彩虹面可能有疊對，三同花不可能有。想單獨比較花色的影響，可以把 K♥7♥3♥ 換成 K♥7♦3♣，讓三張牌的點數維持不變。</p>
+  return `<h3>K❤️7❤️3❤️ 上拿 AQ，帶不帶紅心差多少？</h3><p>A❤️Q☘️ 跟 A♠️Q☘️ 現在都是 A 高。A❤️Q☘️ 再來一張紅心就能做出最大的同花，還擋住 BB 所有帶 A❤️ 的成花。A♠️Q☘️ 被過牌加注，既沒擋住這批強牌，又不能靠轉牌一張紅心反超。要比較兩手牌的下注頻率，可以打開這一面的原解，分別看帶 A❤️ 和不帶 A❤️ 的 AQ。</p>
+    <p>彩虹面可能有疊對，三同花不可能有。想單獨比較花色的影響，可以把 K❤️7❤️3❤️ 換成 K❤️7🔷3☘️，讓三張牌的點數維持不變。</p>
     <h3>換到大盲，什麼時候該先向高張收錢？</h3>
     <p>同樣是 30bb，BB 過牌後，BTN 在 A 高面平均下注 ${pct(A.bet)}，9 高以下只打 ${pct(low.bet)}。如果 BB 拿一對，想靠過牌加注打掉兩張高牌，碰到後一組就更常遇到 BTN 跟著過牌，免費看轉牌。</p>
     <p>回頭看 BB 的第一個行動，A 高面領打 ${pct(bb.A.bet)}，9 高以下則是 ${pct(bb.low.bet)}。在低張面先打小注，有機會讓兩張高牌付錢或放棄追牌。實戰拿到底對，還得看對手會拿哪些高張過牌、哪些面對小注願意蓋，才能判斷搶先下注有沒有好處。</p>`;
@@ -283,7 +283,7 @@ export function renderFlops(el,familyKey,parts){
   function paint(){
     const opened=Array.from(el.querySelectorAll?.('[data-part][open]')||[],t=>t.dataset.part);
     const body=`${explore(state)}
-      <details data-part="lesson"><summary>30bb，BTN 為什麼在三同花比彩虹面更常下注？</summary>${reveal()}${lesson()}</details>
+      <details data-part="lesson"><summary>30bb，BTN 為什麼在三同花比彩虹面更常下注？</summary>${reveal()}${inlineCards(lesson())}</details>
       ${method()}`;
     el.innerHTML=`<style>${flopCss}</style><section class="fr-lab">${body}</section>`;
     for(const id of opened)el.querySelector(`[data-part="${id}"]`).open=true;

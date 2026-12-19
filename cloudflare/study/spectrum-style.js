@@ -9,9 +9,9 @@ export const spectrumStyle=`
   background:var(--bg);
   color:var(--fg);
 }
-.spectrum :where(select,button:not(.ai-share button)){
-  background:var(--bg);
-  border:1px solid var(--line);
+.spectrum :where(select,button){
+  background:var(--well);
+  border:1px solid var(--stroke);
   border-radius:9px;
   padding:8px 14px;
   font-size:14px;
@@ -20,7 +20,7 @@ export const spectrumStyle=`
 .spectrum :where(button:enabled:hover,button[aria-pressed=true]){
   border-color:var(--side,var(--mint));
   color:var(--side,var(--mint));
-  background:color-mix(in srgb,var(--side,var(--mint)) 6%,white);
+  background:color-mix(in srgb,var(--side,var(--mint)) 14%,var(--well));
 }
 .spectrum select{max-width:100%;min-width:0;font-size:16px;min-height:44px;color:var(--fg);padding:8px}
 .spectrum small,.spectrum details,.cursor-tip{color:var(--dim);font-size:14px;line-height:1.65}
@@ -66,13 +66,13 @@ export const spectrumStyle=`
   display:grid;
   place-items:center;
   font:700 19px/1.4 Georgia,serif;
-  background:white;
+  background:var(--card);
   border:1px solid var(--line);
   border-radius:6px;
   transform:none;
   width:42px;
   height:56px;
-  box-shadow:0 2px 3px #14254410;
+  box-shadow:0 2px var(--muted);
 }
 .eq-line .mini span:nth-child(4){margin-left:8px}
 .eq-alternates{gap:5px}
@@ -89,8 +89,7 @@ export const spectrumStyle=`
 .spectrum :is(.eq-toggle,.eq-sides) button{border:none;padding:6px 14px;background:transparent;color:var(--dim)}
 .spectrum :is(.eq-toggle,.eq-sides) button[aria-pressed=true]{
   color:var(--side,var(--mint));
-  background:white;
-  box-shadow:0 1px 4px #14254420;
+  background:color-mix(in srgb,var(--side,var(--mint)) 16%,var(--well));
 }
 .eq-legend{margin:20px 0 8px;gap:10px 18px}
 .eq-graph{scroll-margin-top:70px}
@@ -104,7 +103,7 @@ export const spectrumStyle=`
 .tail-panel{display:grid;gap:4px;margin-top:10px}
 .tail-panel>div{display:grid;align-items:center;grid-template-columns:4.5ch 1fr 6.5ch;gap:10px;color:var(--side);font-size:15px}
 .tail-panel b{text-align:right}
-.tail{height:8px;border-radius:6px;background:var(--paper);overflow:hidden}
+.tail{height:8px;border-radius:6px;background:var(--line);overflow:hidden}
 .tail i{display:block;height:100%;border-radius:6px;background:var(--side)}
 .eq-picker{min-width:0}
 .eq-head{justify-content:space-between}
@@ -119,16 +118,21 @@ export const spectrumStyle=`
   border:none;
   border-radius:4px;
   color:var(--fg);
-  background:color-mix(in srgb,var(--side) var(--strength),white);
+  background:color-mix(in srgb,var(--side) var(--strength),var(--well));
 }
 .eq-cells button:enabled:after{position:absolute;content:"";bottom:0;left:0;width:var(--reach);height:2px;background:var(--side);border-radius:0 0 4px 4px}
-.spectrum .eq-cells button:disabled{background:var(--paper);color:#617089;font-weight:400}
+.spectrum .eq-cells button:disabled{background:var(--paper);color:var(--dim);font-weight:400}
+.spectrum .eq-cells button:disabled[aria-pressed=true]{
+  color:var(--side);
+  outline:1px dashed currentColor;
+  outline-offset:-1px;
+}
 @container (max-width:330px){
   .spectrum .eq-cells button{font-weight:500;letter-spacing:-.5px}
 }
 .spectrum .eq-cells button:enabled:is([aria-pressed=true],:hover){
   background:var(--side);
-  color:white;
+  color:var(--on-accent);
   outline:1px solid var(--side);
 }
 .eq-detail{padding-top:24px;margin:26px 0;border-top:1px solid var(--line)}

@@ -51,12 +51,13 @@ test('the equity tool opens the complete chart and the shareable selection witho
   spectrum(root,'c30-BTN-Ks7s2s','QQ','80','bins','1','QsQc');
   assert.ok(labels.some(t=>t.text==='30%'));
   assert.match(elements['.eq-share'].innerHTML,/\/equity\/c30-BTN-Ks7s2s\/QQ\/80\/bins\/1\/QsQc/);
-  const line=elements['.eq-origin'].innerHTML.replace(/<[^>]*>/g,'');
-  assert.match(line,/BTN.*2\.1bb.*BB.*K♠7♠2♠/);
+  const text=selector=>elements[selector].innerHTML.replace(/<[^>]*>/g,'');
+  const line=text('.eq-origin');
+  assert.match(line,/BTN.*2\.1bb.*BB.*K♠️7♠️2♠️/);
   assert.doesNotMatch(line,/F-F-|R2\.1|Ks7s2s/);
-  assert.match(elements['.eq-insight'].textContent,/Q♠Q♣.*20%/);
+  assert.match(text('.eq-insight'),/Q♠️Q☘️.*20%/);
   elements.input.oninput({target:{value:'75'}});
-  assert.match(elements['.eq-insight'].textContent,/Q♠Q♣.*14%/);
+  assert.match(text('.eq-insight'),/Q♠️Q☘️.*14%/);
 });
 
 test('the fractional y-axis tick on the monotone flop fits to the left of the histogram',t=>{

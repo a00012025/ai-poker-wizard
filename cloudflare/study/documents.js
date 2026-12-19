@@ -1,5 +1,8 @@
+import {bountyPath,bountyText} from './knockout-lab.js';
+import {solutionsText} from './solutions.js';
+import {boardLessonText} from './board-lesson.js';
 import {historyText,stageText} from './notation.js';
-import {tracks,chapters,library,neighbors} from './catalog.js';
+import {tracks,chapters,library,neighbors,openingTrack} from './catalog.js';
 import {directory,listing} from './directory.js';
 import {flopText} from './flops.js';
 import {ladderText} from './ladder.js';
@@ -68,7 +71,7 @@ function article(l){
   const parts=['# '+l.title,
     ...(l.topic?['第 '+(chapters.indexOf(chapter)+1)+' 章 '+chapter.name+' ／ 第 '+number+' 課',l.aim]:[]),
     l.tags.join(' · '),l.intro,'## '+l.question,l.feedback];
-  for(const {title,paragraphs,chart} of l.sections){
+  for(const {title,paragraphs,chart,boardLesson} of l.sections){
     parts.push('## '+title);
     paragraphs.forEach((p,i)=>{
       parts.push(p);
@@ -77,8 +80,17 @@ function article(l){
         parts.push('### '+chart.label,values.join('\n'),chart.insight);
       }
     });
+    if(boardLesson)parts.push(boardLessonText());
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
+  if(l.topic==='rfi'||l.openingStudy){
+    const {seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
+    parts.push('## 從 2bb 到 100bb 的行動分布',ladderText(['ladder',seat,String(depth),hand]),
+      '[比較 '+seat+' 的 '+hand+' 在所有碼量的頻率與 EV]('+base+'/ladder/'+seat+'/'+depth+'/'+hand+'.md)');
+    if(l.topic==='rfi')parts.push('## 分段閱讀開池策略',openingTrack.list.map(link).join('\n'),
+      '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
+  }
+  if(l.bountyStudy)parts.push('[對照同一決策在 PKO 與一般賽的頻率]('+base+'/'+bountyPath(l.bountyStudy)+'.md)');
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
   if(l.nodeIds){
     parts.push('## 解庫證據','每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
@@ -118,12 +130,14 @@ export function studyText(path){
         c.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')]),
       '## 進階專題',
       ...[...tracks,{name:'翻牌家族',list:familyLessons}].flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
-      '## 依位置、碼量與賽制查資料',directory,
+      '## 依位置、碼量與賽制查資料','[解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md)',directory,
       '限賽後研究。非盲位開池採 no limp。ICM 和 PKO 只看翻前，翻後限 ChipEV 單挑。'].join('\n\n');
   }
   const parts=path.slice('/study/'.length).split('/');
   const [kind,key,hand]=parts;
   if(kind==='index'&&parts.length===2)return listing(key);
+  if(kind==='bounty')return bountyText(parts);
+  if(kind==='solutions')return solutionsText(parts);
   if(kind==='flop')return flopText(parts);
   if(kind==='board')return boardText(parts);
   if(kind==='ladder')return ladderText(parts);

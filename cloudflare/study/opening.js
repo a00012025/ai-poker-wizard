@@ -1,87 +1,162 @@
-import {matrixCells} from './evidence.js';
+import {matrixCells,pct} from './evidence.js';
+import {actionColors} from './action-colors.js';
+import {depths,parts,strategy,openingLabel} from './ladder.js';
+import {ladderInsight} from './comparison-insights.js';
 import nodes from './data.js';
 
-// The six positions here use one common non-all-in opening size.
-// Exact hand data takes priority over the compact five-point range grid.
+const ranks=matrixCells(nodes['c30-UTG']).map(c=>c.name);
+const seats=nodes['c30-UTG'].positions.slice(0,-1);
+const colors={open:actionColors.raise,jam:actionColors.jam,limp:actionColors.call,fold:actionColors.fold};
+const names={open:'小開',jam:'全下',limp:'補盲',fold:'棄牌'};
+const nodeID=(d,p)=>'c'+d+'-'+p;
+const source=({depth,seat})=>nodes[nodeID(depth,seat)];
+const breakdown=n=>Object.fromEntries(n.actions.map(a=>[strategy(a),openingLabel(a)]));
+const offered=(n,k)=>n.actions.some(a=>strategy(a)===k);
+
+function depthControl(selected){
+  return `<label>全桌碼量<select data-depth-select>${depths.map(d=>
+    `<option value="${d}" ${d===selected?'selected':''}>${d}bb</option>`).join('')}</select></label>`;
+}
+
+function mix(n,key,markup=false){
+  const rates=parts(n,key);
+  const labels=breakdown(n);
+  return Object.keys(names).filter(k=>rates[k]>0)
+    .map(k=>{
+      const detail=(k==='jam'?'全下':labels[k])+' '+pct(rates[k]);
+      return markup?'<span class="rfi-action">'+detail+'</span>':detail;
+    }).join('、');
+}
+
 export function openingExample(lesson){
   if(lesson.topic!=='rfi')return;
-  return {key:lesson.focus,seats:lesson.nodeIds.map(id=>nodes[id].actor)};
+  const d=nodes[lesson.nodeIds[0]].depth;
+  return {key:lesson.focus,depth:d,seats,seat:seats[0],control:depthControl(d),
+    node(i){return nodes[nodeID(this.depth,seats[i])]},
+    ids(){return [this.seat,...seats.filter(p=>p!==this.seat)].map(p=>nodeID(this.depth,p))},
+    takeaway(n){return n.actor+' 拿 '+this.key+'，'+mix(n,this.key,true)}
+  };
 }
 
-function frequencies(n){
-  const index=n.actions.findIndex(action=>action.code==='R2.1');
-  return new Map(matrixCells(n).map(({name,index:principal})=>{
-    const sample=n.hands[name];
-    const probability=sample?.freq[index]??(n.mixes?.[name]?n.mixes[name][index]/20:+(Number(principal)===index));
-    return [name,{probability,rounded:!sample}];
-  }));
+function label(s){
+  return s.seat+' · '+s.depth+'bb · '+s.key+'　'+mix(source(s),s.key,true);
 }
-const pct=({probability:p,rounded})=>(rounded?'約 ':'')+(+(100*p).toFixed(1))+'%';
 
-function detail(seat,values,key){
-  const selected=values.get(key);
+function detail(s){
+  const {key}=s;
+  const n=source(s);
   const suited=key.endsWith('s');
-  const pair=key.length===2;
-  const opposite=key.slice(0,2)+(suited?'o':'s');
-  const hint=pair?'四張同點數的牌任選兩張，一共有六種組合。':
-    (suited?'同花有四種組合。':'不同花有十二種組合。')+opposite+' 在同一個位置開 '+pct(values.get(opposite))+'。';
-  return `<b class="opening-key">${seat} · ${key} 開池 ${pct(selected)}</b><span>${hint}</span>`;
+  const other=key.slice(0,2)+(suited?'o':'s');
+  const hint=key.length===2?'口袋對由四張同點數的牌任選兩張，共六組。':
+    (suited?'同花有四組。':'不同花有十二組。')+'換成 '+other+'，'+mix(n,other,true)+'。';
+  return `<b class="opening-key">${label(s)}</b><span>${hint}</span>`;
 }
 
-function square(name,value,key){
-  const p=value.probability;
-  return `<button type="button" data-slot="${name}" tabindex="${name===key?0:-1}" aria-pressed="${name===key}"
-    aria-label="${name} 開池 ${pct(value)}" data-mix="${p===1?'raise':p===0?'fold':'mixed'}" style="--open:${100*p}%">${name}</button>`;
+function track(rates){
+  return Object.keys(colors).filter(k=>rates[k]>0)
+    .map(k=>`<i style="--tone:${colors[k]};flex:${rates[k]}"></i>`).join('');
+}
+
+function grid(s){
+  const n=source(s);
+  return ranks.map(name=>{
+    const r=parts(n,name);
+    const main=Object.keys(r).sort((a,b)=>r[b]-r[a])[0];
+    const solid=r[main]===1;
+    const kind=main==='open'?'raise':main;
+    return `<button type="button" data-slot="${name}" tabindex="${name===s.key?0:-1}" aria-pressed="${name===s.key}"
+      aria-label="${name}，${mix(n,name)}" data-mix="${solid?kind:'mixed'}" style="--main:${colors[main]}">${name}${solid?'':'<span aria-hidden="true">'+track(r)+'</span>'}</button>`;
+  }).join('');
+}
+
+function legend(n){
+  const shares=parts(n),labels=breakdown(n);
+  return Object.keys(names).filter(k=>offered(n,k)).map(k=>
+    `<span style="--chip:${colors[k]}">${k==='jam'?'全下':labels[k]} <b>${pct(shares[k])}</b></span>`).join('');
 }
 
 export function openingMap(lesson){
-  const {key,seats}=openingExample(lesson);
-  const values=frequencies(nodes[lesson.nodeIds[0]]);
+  const s=openingExample(lesson);
   return `<div class="opening-map">
-    <div class="open-positions" role="group" aria-label="開池位置">${seats.map((seat,i)=>`<button type="button" data-open="${seat}" aria-pressed="${i===0}">${seat}</button>`).join('')}</div>
-    <div class="open-range" role="group" aria-label="選擇起手牌">${Array.from(values,([name,value])=>square(name,value,key)).join('')}</div>
-    <div class="open-legend"><span>開到 2.1bb</span><span>混合</span><span>棄牌</span></div>
-    <output aria-live="polite">${detail(seats[0],values,key)}</output>
-    <small>點選任一手牌，再換位置比較。標「約」的頻率以 5 個百分點為一格。</small>
+    <div class="opening-tools">${depthControl(s.depth)}<button type="button" data-example="UTG,30">回到 30bb 的 UTG</button></div>
+    <div class="open-positions" role="group" aria-label="開池位置">${seats.map(p=>`<button type="button" data-open="${p}" aria-pressed="${p===s.seat}">${p}</button>`).join('')}</div>
+    <div class="open-legend" aria-label="整個範圍的行動分配">${legend(source(s))}</div>
+    <div class="open-range" role="group" aria-label="選擇起手牌">${grid(s)}</div>
+    <small>上方是整個範圍的比例。淺色格下方的色條顯示混合策略。選一格，再換位置或碼量。</small>
+    <output aria-live="polite">${detail(s)}</output>
   </div>`;
 }
 
-export function enableOpening(el,lesson,state,show){
+function ribbonContent(s){
+  const {seat,key,depth}=s;
+  const points=depths.map(d=>({depth:d,rates:parts(nodes[nodeID(d,seat)],key)}));
+  const hint=ladderInsight(points,depth,seat+' '+key);
+  const path='ladder/'+seat+'/'+depth+'/'+key;
+  return `<figcaption>固定 ${seat} 的 ${key}，從 2bb 看到 100bb</figcaption>
+    <div class="ribbon-legend">${Object.keys(names).filter(k=>points.some(r=>r.rates[k]>0)).map(k=>
+      `<span style="--chip:${colors[k]}">${names[k]}</span>`).join('')}</div>
+    <div class="depth-ribbon">${points.map(({depth:d,rates})=>{
+      const title=d+'bb，'+mix(nodes[nodeID(d,seat)],key);
+      return `<button type="button" aria-pressed="${d===depth}" data-bb="${d}" title="${title}" aria-label="${title}">
+        <span aria-hidden="true">${track(rates)}</span>${d}</button>`;
+    }).join('')}</div>
+    <output aria-live="polite"><b>${label(s)}</b><span>${hint}</span></output>
+    <a href="/study/${path}">逐手查看這個位置的 EV →</a>`;
+}
+
+const initial=({seat,hand,depth})=>({seat,key:hand,depth});
+export function depthFigure(lesson){
+  const s=openingExample(lesson)||initial(lesson.openingStudy);
+  return `<figure class="chart opening-track">
+    ${lesson.topic==='rfi'?'<div class="ribbon-presets"><button type="button" data-example="BTN,20">看 BTN 的 A9o</button><button type="button" data-example="UTG,9">看 UTG 的 A9o</button></div>':''}
+    <div class="ribbon-body">${ribbonContent(s)}</div>
+  </figure>`;
+}
+
+export function enableOpening(el,lesson,state,show,onChange){
   const root=el.querySelector('.opening-map');
-  const grid=root.querySelector('.open-range');
-  const pools=new Map(lesson.nodeIds.map(id=>[nodes[id].actor,frequencies(nodes[id])]));
-  let seat=state.seats[0];
-  state.onchange=pos=>{
-    root.querySelectorAll('[data-open]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.open===pos));
-    seat=pos;
-    grid.innerHTML=Array.from(pools.get(pos),([name,value])=>square(name,value,state.key)).join('');
-    root.querySelector('output').innerHTML=detail(pos,pools.get(pos),state.key);
-  };
-  function pin(next){
-    if(!next)return;
-    const prev=grid.querySelector('[aria-pressed="true"]');
-    prev.tabIndex=-1;
-    prev.setAttribute('aria-pressed',false);
-    next.tabIndex=0;
-    next.setAttribute('aria-pressed',true);
-    state.key=next.dataset.slot;
-    root.querySelector('output').innerHTML=detail(seat,pools.get(seat),state.key);
-    show(seat,state.key);
+  const ribbon=el.querySelector('.ribbon-body');
+  if(!root&&!ribbon)return;
+  const s=state||initial(lesson.openingStudy);
+  const gridEl=root?.querySelector('.open-range');
+  function draw(restore){
+    if(root){
+      el.querySelectorAll('[data-depth-select]').forEach(select=>select.value=s.depth);
+      root.querySelectorAll('[data-open]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.open===s.seat));
+      root.querySelector('.open-legend').innerHTML=legend(source(s));
+      gridEl.innerHTML=grid(s);
+      root.querySelector('output').innerHTML=detail(s);
+      onChange?.(s);
+    }
+    if(ribbon)ribbon.innerHTML=ribbonContent(s);
+    if(restore)el.querySelector(restore)?.focus({preventScroll:true});
   }
-  root.onclick=event=>{
-    const {open,slot}=event.target.dataset;
-    if(open){
-      state.onchange(open);
-      show(open,state.key);
-    }else if(slot)pin(event.target);
+  function set(next,restore){
+    Object.assign(s,next);
+    show?.(s.seat,s.key);
+    draw(restore);
+  }
+  el.querySelectorAll('[data-example]').forEach(btn=>btn.onclick=()=>{
+    const [seat,depth]=btn.dataset.example.split(',');
+    set({seat,depth:+depth,key:lesson.focus});
+  });
+  if(ribbon)ribbon.onclick=event=>{
+    const btn=event.target.closest('[data-bb]');
+    if(btn)set({depth:+btn.dataset.bb},'.depth-ribbon [aria-pressed=true]');
   };
-  grid.onkeydown=event=>{
+  if(!root)return;
+  s.onchange=seat=>{s.seat=seat;draw()};
+  el.querySelectorAll('[data-depth-select]').forEach(select=>select.onchange=()=>set({depth:+select.value}));
+  root.onclick=event=>{
+    const btn=event.target.closest('button');
+    if(btn?.dataset.open)set({seat:btn.dataset.open});
+    if(btn?.dataset.slot)set({key:btn.dataset.slot},'.open-range [aria-pressed=true]');
+  };
+  gridEl.onkeydown=event=>{
     const delta={ArrowUp:-13,ArrowDown:13,ArrowLeft:-1,ArrowRight:1}[event.key];
-    if(!delta)return;
+    if(delta===undefined)return;
     event.preventDefault();
-    const next=grid.children[Array.prototype.indexOf.call(grid.children,event.target)+delta];
-    if(!next)return;
-    pin(next);
-    next.focus();
+    const next=gridEl.children[ranks.indexOf(s.key)+delta];
+    if(next)set({key:next.dataset.slot},'.open-range [aria-pressed=true]');
   };
 }

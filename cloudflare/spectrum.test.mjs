@@ -41,9 +41,9 @@ test('the hand readout weights blocked combinations inside the selected band and
   const note=equityInsight(mono,'QQ',80);
   // 953 of BB’s 4678 reach units at 80%+ contain Qs or Qc. None contain Qd or Qc.
   assert.match(note,/BB.*80%/);
-  assert.match(note,/Q♠Q♣.*20%.*Q♦Q♣/);
+  assert.match(note,/Q♠️Q☘️.*20%.*Q🔷Q☘️/);
   assert.match(note,/聽花|同花/);
-  assert.match(equityInsight(mono,'QQ','75','0','QsQh'),/Q♠Q♥.*14%/);
+  assert.match(equityInsight(mono,'QQ','75','0','QsQh'),/Q♠️Q❤️.*14%/);
   assert.doesNotMatch(equityInsight('c30-BTN-Ks7d2h','QQ',80),/聽花|20%/);
   assert.match(equityInsight('c30-BTN-7d6c5c','QQ',80),/98o|43o/);
 });
@@ -74,6 +74,6 @@ test('the readout separates range equity from the reach above the cutoff, and re
 test('on a double two-tone turn, diamonds and clubs can both have a flush draw',async()=>{
   const {equityInsight}=await import('./study/spectrum.js');
   const note=equityInsight('c30-BTN-7d6c5cKd','T4s',80);
-  assert.match(note,/T♦4♦.*T♣4♣/);
+  assert.match(note,/T🔷4🔷.*T☘️4☘️/);
   assert.match(note,/兩組.*聽花/);
 });

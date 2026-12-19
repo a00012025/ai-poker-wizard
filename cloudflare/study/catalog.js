@@ -1,3 +1,4 @@
+import {palettes} from './chart-color.js';
 import {coreNotes} from './core-notes.js';
 import {openNotes} from './open-notes.js';
 import {responseNotes} from './response-notes.js';
@@ -30,7 +31,18 @@ import {denial} from './denial.js';
 import {smallBlind} from './small-blind.js';
 import {familyLessons} from './families.js';
 
-export const tracks = [
+import {equalKnockouts} from './knockout-equal.js';
+import {knockoutPatterns} from './knockout-patterns.js';
+import {knockoutCourse} from './knockout-course.js';
+import {reportCourse} from './report-course.js';
+import {openingCourse} from './opening-course.js';
+import {chapters,core,followUps} from './curriculum.js';
+export {chapters,core};
+
+export const openingTrack={name:'開池的碼量分界',list:openingCourse,summary:'先看 2 到 5bb 的推或蓋，再追到小加注回來的時候。一路看到 100bb，看哪些牌又換了打法。'};
+export const familyTrack={name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。',list:familyLessons};
+const preflopTopics=[
+  openingTrack,
   {name:'翻前範圍',list:preflop,summary:'從第一個 open 開始，換位子、換籌碼，再把獎金和賞金放回來。'},
   {name:'碼量臨界點',list:depthCourse,summary:'固定一手牌，從只剩幾個大盲一路比較到深碼。'},
   {name:'平跟與再加注',list:reraises,summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
@@ -40,38 +52,49 @@ export const tracks = [
   {name:'盲注戰',list:blinds,summary:'從 SB 補盲與加注分岔，沿著大盲不同尺寸的反擊走到底。'},
   {name:'多人擠壓',list:squeeze,summary:'開池、平跟，第三家怎麼 squeeze？換到前兩家的位置想一次。'},
   {name:'第三家面對 3bet',list:[...cold,...coldCourse],summary:'還沒入池就有人再加注，跟進以後，最初開池的人會怎麼做？'},
+];
+const postflopTopics=[
   {name:'翻後攻防',list:postflop,summary:'同一面牌，雙方各自帶了哪些牌進來？一路追到轉牌。'},
   {name:'花色與權益',list:suits,summary:'固定牌力，只換一張花色。看看原本擺在一起的牌為什麼突然分開。'},
   {name:'位置與主動權',list:contrasts,summary:'固定開池者，追到冷跟、3bet 與 4bet 之後，誰還有理由繼續打？'},
   {name:'同一組翻牌，換個位置',list:textureCourse,summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},
+  {name:'跨碼量讀翻牌報表',list:reportCourse,summary:'固定位置和牌面家族，對照不同深度的範圍與下注。從盲注戰看到 4bet 底池。'},
   {name:'4bet 底池',list:fourbet,summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
   {name:'轉牌的分岔',list:turnCourse,summary:'先看翻牌的行動篩掉哪些牌，再追到下一張牌。比較阻擋、攤牌價值與下注尺寸。'},
+];
+const tournamentTopics=[
   {name:'獎金與賞金',list:payout,summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},
   {name:'PKO 賞金賽',list:bountyCourse,summary:'固定非等碼與行動線。從開池到擠壓，找出加入賞金之後改變最大的手牌。'},
+  {name:'PKO 等碼對抗',list:equalKnockouts,summary:'200 人賽，從開賽的 100bb 看到剩 33 人的 20bb 和 30bb。拿同一手牌，拆開全下、平跟與小加注的價值。'},
+  {name:'PKO 的泡沫與決賽桌',list:[...knockoutPatterns,...knockoutCourse],summary:'固定八家籌碼，從賽事前段看到決賽桌。把賞金賽和一般錦標賽的範圍放在一起看。'},
   {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
   {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
   {name:'決賽桌的對抗',list:finalLessons,summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},
   {name:'決賽桌短碼',list:shortFinal,summary:'只剩 10、15 或 20bb，從直接推、接推到小 3bet 的分界，回頭看誰能淘汰誰。'},
+];
+const exceptions=[
   {name:'邊界與反例',list:edges,summary:'偏離直覺的數字，哪些真的會改變決策？'},
+];
+export const tracks=[
+  ...preflopTopics,...postflopTopics,...tournamentTopics,...exceptions,
   {name:'實戰復盤',list:stories,summary:'回到當時的決策，看看哪個假設一改，整手牌就不一樣。'},
 ];
-export const lessons = tracks.flatMap(t=>t.list);
-import {chapters,core,followUps} from './curriculum.js';
-export {chapters,core};
-export const familyTrack={name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。',list:familyLessons};
+export const lessons=tracks.flatMap(t=>t.list);
 export const collections=[
-  {title:'翻前決策',topics:tracks.slice(0,9)},
-  {title:'翻牌與轉牌',topics:[familyTrack,...tracks.slice(9,15)]},
-  {title:'ICM 與賞金',topics:tracks.slice(15,21)},
-  {title:'邊界與反例',topics:tracks.slice(21,22)}
+  {title:'翻前決策',topics:preflopTopics},
+  {title:'翻牌與轉牌',topics:[familyTrack,...postflopTopics]},
+  {title:'ICM 與賞金',topics:tournamentTopics},
+  {title:'邊界與反例',topics:exceptions}
 ];
 export const library=[...core,...lessons,...familyLessons];
 const notes={...coreNotes,...openNotes,...responseNotes,...flopNotes,...tournamentNotes};
 for(const lesson of library){
   let index=0;
   for(const section of lesson.sections){
-    if(!section.chart)continue;
-    section.chart={...section.chart,insight:notes[lesson.id][index++]};
+    const {chart}=section;
+    if(!chart||chart.insight)continue;
+    const colors=lesson.family?'raise':palettes[lesson.id]?.[index];
+    section.chart={...chart,colors,insight:notes[lesson.id][index++]};
   }
 }
 

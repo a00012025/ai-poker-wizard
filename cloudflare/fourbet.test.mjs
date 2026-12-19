@@ -32,3 +32,17 @@ test("non-all-in branch excludes the shove, 9c price uses remaining chips", () =
   const [queens, eights] = connected.sections[0].chart.rows;
   assert.ok(queens[1]>85 && eights[1]<1);
 });
+
+for(const [id,unit,values] of [
+  ["four-range"," 組",[.75,4.1,1.94,0,0,3.24]],
+  ["four-ace","%",[84.8,49.1,33,100]],
+  ["four-wet","%",[43,54,58,69]],
+]){
+  test(id+" retains the previous street and distinguishes QQ by suit or branch",()=>{
+    const {sections}=fourbet.find(l=>l.id===id);
+    const chart=sections.filter(s=>s.chart)[2]?.chart;
+    assert.ok(chart?.insight);
+    assert.equal(chart.unit,unit);
+    assert.deepEqual(chart.rows.map(([,x])=>x),values);
+  });
+}

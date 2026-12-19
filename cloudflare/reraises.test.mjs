@@ -88,3 +88,30 @@ test("20bb duels continue exactly the minraise-only opening tree", () => {
     }
   }
 });
+
+const extraRows=id=>reraises.find(l=>l.id===id).sections[2].chart.rows.map(([,v])=>v);
+
+test("CO flats allow three distinct squeeze opportunities, while SB flats face a different BB response",()=>{
+  assert.deepEqual(extraRows("utg-flat"),[7.2,7.8,7.5]);
+  assert.deepEqual(extraRows("small-blind-reraise"),[1.769,1.575,1.817,1.866]);
+});
+
+test("the small 3bet example checks which hands actually call a raise or a shove",()=>{
+  assert.deepEqual(extraRows("five-blocker"),[-2.269,-.009,6.448,2.428]);
+  assert.deepEqual(extraRows("jack-ten"),[.474,-1.306,1.447,.494]);
+});
+
+test("HJ's non-all-in 4bet includes only the portion of each hand taking the 16bb line",()=>{
+  assert.deepEqual(extraRows("four-small"),[6,6,3.12,1.14,.99]);
+  assert.deepEqual(extraRows("facing-four"),[0,4.87,3.27,3.68]);
+});
+
+test("ATo removes three AA, whereas AQo also removes two suited overlaps from the offsuit calculation",()=>{
+  assert.deepEqual(extraRows("hijack-three"),[1.74,1.26,1.28,7.72]);
+  assert.deepEqual(extraRows("different-shoves"),[.84,6.64,7.54,7.56]);
+});
+
+test("a BTN shove and a BTN call measure different baselines, subtracting the live fold EV",()=>{
+  assert.deepEqual(extraRows("position-depth"),[.738,.002,-.329]);
+  assert.deepEqual(extraRows("ace-depth"),[42.9,44.9,45,43.8]);
+});

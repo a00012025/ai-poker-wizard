@@ -1,3 +1,5 @@
+import {searchText} from './notation.js';
+
 export function focusHand(lesson,hands){
   const text=[lesson.title,lesson.question,lesson.intro].join(' ');
   const candidates=text.match(/\b[AKQJT2-9]{2}[so]?\b/g)||[];
@@ -18,9 +20,9 @@ export function matching(lesson, nodes, {query='',position,depth,mode}) {
     if (!examples.some(n=>(!position || n.actor===position) && (!depth || n.depth===Number(depth))
       && (!mode || n.mode===mode)) && (position || depth || !lesson.tags.includes(mode))) return false;
   }
-  const text = [lesson.title,lesson.aim,lesson.intro,lesson.question,lesson.rule,lesson.matchup?.opener,lesson.matchup?.defender,
-    ...lesson.tags,...examples.flatMap(n=>[n.actor,n.board,n.board?.replace(/[cdhs]/g,''),n.mode,n.depth+'bb'])].join(' ').toLowerCase();
-  return query.trim().toLowerCase().split(/\s+/).every(word=>text.includes(word));
+  const text = searchText([lesson.title,lesson.aim,lesson.intro,lesson.question,lesson.rule,lesson.matchup?.opener,lesson.matchup?.defender,
+    ...lesson.tags,...examples.flatMap(n=>[n.actor,n.board,n.board?.replace(/[cdhs]/g,''),n.mode,n.depth+'bb'])].join(' '));
+  return searchText(query.trim()).split(/\s+/).every(word=>text.includes(word));
 }
 
 export function steal(behind, defend){

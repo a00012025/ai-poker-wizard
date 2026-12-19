@@ -52,3 +52,18 @@ test('hands outside the EV selection follow the grid across positions',async()=>
     assert.ok(Math.abs(Object.values(p).reduce((a,b)=>a+b)-1)<.001);
   }
 });
+
+test('each starting hand in an equal-stack first decision includes its solver mix and EV for every action',async()=>{
+  const {matrixCells}=await import('./study/evidence.js');
+  const {depths}=await import('./study/ladder.js');
+  for(const d of depths)for(const seat of nodes['c30-UTG'].positions.slice(0,-1)){
+    const n=nodes['c'+d+'-'+seat];
+    for(const {name} of matrixCells(n)){
+      const sample=n.hands[name];
+      assert.ok(sample,seat+' '+d+'bb '+name);
+      assert.equal(sample.freq.length,n.actions.length);
+      assert.equal(sample.ev.length,n.actions.length);
+      assert.ok(sample.ev.every(Number.isFinite));
+    }
+  }
+});

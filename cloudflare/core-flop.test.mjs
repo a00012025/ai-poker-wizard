@@ -104,3 +104,24 @@ test('BTN can be the in-position 3-bettor or caller, with different replies to t
   assert.deepEqual(values('three_ip'),[51.2,94.7]);
   assert.deepEqual(values('three_ip',1),[0,90.2]);
 });
+
+test('opposite sides of the HJ check use separate preflop weights and check rates',()=>{
+  const checked=(topic,index)=>flopCourse.find(l=>l.topic===topic).sections.filter(s=>s.chart)[index]?.chart;
+  const hj=checked('oop_field',2),btn=checked('ip_field',1);
+  assert.deepEqual(hj?.rows,[['AA',1.87],['AKs',1.77],['AKo',5.21],['KK',5.4],['QJo',9.91]]);
+  assert.deepEqual(btn?.rows,[['66',0.28],['AA',1.29],['KK',2.83]]);
+  for(const chart of [hj,btn]){
+    assert.equal(chart.unit,' 組');
+    assert.equal(chart.colors,'call');
+  }
+  assert.deepEqual(values('ip_field',2),[21.9,60.7,88.6]);
+});
+
+test('the 3bet pot separates the BTN response from the BB cost of changing 4.5bb to a jam',()=>{
+  const lesson=flopCourse.find(l=>l.topic==='three_oop');
+  const [,response,change]=lesson.sections.flatMap(s=>s.chart?[s.chart]:[]);
+  assert.deepEqual(response?.rows,[['A7o',93.5],['88',90.2],['55',4.6],['98s',0]]);
+  assert.equal(response.colors,'jam');
+  assert.deepEqual(change?.rows,[['QQ',0.002],['KK',-0.01],['AA',-0.221],['98s',-0.465]]);
+  assert.equal(change.unit,'bb');
+});

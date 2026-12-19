@@ -1,8 +1,9 @@
 import nodes from './data.js';
 import samples from './equity.json' with {type:'json'};
 import {actionLabel,pct} from './evidence.js';
-import {boardText as display} from './notation.js';
+import {boardText,inlineCards} from './notation.js';
 
+const display=cards=>inlineCards(boardText(cards));
 const ranks='23456789TJQKA';
 const suits=['s','h','d','c'];
 const streets=n=>n.line.filter(Boolean).flatMap(s=>s.split('-'));

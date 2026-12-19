@@ -77,7 +77,7 @@ function evidence(g,hero,node){
   const explanation=g.code==='F'?`這批牌對 ${hero} 還有 ${pct(1-g.eq)} 攤牌勝率。逼它們棄牌，可以讓對手失去反超的機會。如果能免費看到下一張，對手有哪些牌會改善？`:
     g.code==='C'?'被跟時的攤牌勝率還沒扣掉投入的成本。如果還有籌碼，別忘了看後面有多少人能加注、翻後誰先行動。':
     '對手再加注後，這手牌還能跟或推嗎？如果對方用來再加注的牌大多能壓制這手牌，可以回到上方比較平跟的 EV。';
-  return `<div class="op-result" style="--ink:${actionColor(g)}">
+  return `<div class="op-result" style="--ink:${actionColor(g,node)}">
     <div class="ev-row"><strong><i></i>${actionLabel(g,node)}</strong><b>${pct(g.share)}</b></div>
     <div class="op-rail" aria-hidden="true"><i style="width:${pct(g.share)}"></i></div>
     <small>原本 ${pct(g.baseShare)}，相差 ${change>0?'+':''}${change.toFixed(2)} 個百分點</small>

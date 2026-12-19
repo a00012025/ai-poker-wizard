@@ -1,13 +1,13 @@
 import {actionColors} from './action-colors.js';
 
-const {fold,call,raise,jam}=actionColors;
+const fold='fold',call='call',raise='raise',jam='jam';
 const threeChoices=[call,raise,jam];
 const twoOpeners=[...threeChoices,...threeChoices];
 
 // One entry per chart in reading order. A nested list distinguishes the actions
 // in individual bars. A missing lesson or null leaves the numeric scale intact.
 // Use the action measured, not the preceding action mentioned in the caption.
-const palettes={
+export const palettes={
   'core-rfi':[raise,null],
   'core-short-rfi':[jam,null],
   'core-squeeze':[null,threeChoices],
@@ -33,7 +33,7 @@ const palettes={
   'core-three-oop':[raise],
   'core-turn-xx':[call,raise],
   'core-turn-bc':[raise,null],
-  // Only after a called check-raise does A7o put the whole stack in on 2♥.
+  // Only after a called check-raise does A7o put the whole stack in on 2❤️.
   'core-turn-xrc':[jam,[raise,raise,jam]],
   'core-mixed-flop':[call,call],
 
@@ -149,10 +149,7 @@ const palettes={
   'donk':[raise,raise],
 };
 
-export function chartColor(lesson,chart,rowIndex){
-  if(!chart.rows[rowIndex])return null;
-  if(lesson.family)return raise;
-  const index=lesson.sections.filter(s=>s.chart).findIndex(s=>s.chart===chart);
-  const colors=palettes[lesson.id]?.[index];
-  return (Array.isArray(colors)?colors[rowIndex]:colors)??null;
+export function chartColor({rows,colors},rowIndex){
+  if(!rows[rowIndex])return null;
+  return actionColors[Array.isArray(colors)?colors[rowIndex]:colors]??null;
 }

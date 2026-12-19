@@ -1,8 +1,8 @@
 import partition from './partition.json' with {type:'json'};
 import {families,flopText} from './flops.js';
 import {share} from './share.js';
+import {suits,inlineCards} from './notation.js';
 
-const suits={s:'♠',h:'♥',d:'♦',c:'♣'};
 const ranks='AKQJT98765432';
 export const deck=Object.keys(suits).flatMap(s=>Array.from(ranks,r=>r+s));
 
@@ -64,7 +64,7 @@ export function boardPicker(el,families,groups,initialBoard){
         <div class="deck">${deck.map(c=>`<button data-card="${c}" ${board.includes(c)?'disabled':''}>${face(c)}</button>`).join('')}</div>
       </div>
       <div aria-live="polite"><h2>${families[family]}</h2>
-        <p>${rationale(board,family)}</p>
+        <p>${inlineCards(rationale(board,family))}</p>
         <p>這組共有 ${group.n} 類、${group.count.toLocaleString()} 種翻牌。30bb，BTN 開到 2.1bb，只有 BB 跟。翻牌 BB 過牌後，BTN 在這組平均下注 <b>${group.bet}%</b>，組內最低 ${group.min.bet}%，最高 ${group.max.bet}%。</p>
         <small>這是整組的統計。換一張牌但仍屬於同一組時，數字會維持不變。</small>
         <p><a class="secondary" href="#family-${family}">拆解這一組 →</a></p>

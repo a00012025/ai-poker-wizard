@@ -88,7 +88,7 @@ POSTFLOP = [
 ]
 
 
-def examples(solution, actor):
+def examples(solution, actor, *, complete=False):
     player = _player_info(solution, actor)
     rows = solution["action_solutions"]
     hands = {}
@@ -99,6 +99,9 @@ def examples(solution, actor):
     ):
         raise ValueError("Unexpected solver dimensions")
     selected = PREFLOP if pre else POSTFLOP
+    if pre and complete:
+        # Keep the default hand order when a saved link omits a hand.
+        selected = list(dict.fromkeys([*PREFLOP, *HAND_TO_169]))
     if pre and not any(player["range"][HAND_TO_169[h]] >= 0.005 for h in selected):
         selected = [max(HAND_TO_169, key=lambda h: player["range"][HAND_TO_169[h]])]
     for hand in selected:
@@ -155,6 +158,12 @@ def extract(solution, params, parent):
         }
         for row in solution["action_solutions"]
     ]
+    first_in = (
+        mode == "ChipEV"
+        and not board
+        and len(set(stacks)) == 1
+        and line[0] == "-".join(["F"] * POSITION_ORDER.index(actor))
+    )
     node = {
         "mode": mode,
         "gametype": mode_name,
@@ -180,7 +189,7 @@ def extract(solution, params, parent):
         "parent": parent,
         "url": url,
         "actions": actions,
-        "hands": examples(solution, actor),
+        "hands": examples(solution, actor, complete=first_in),
     }
     if not board:
         rows = solution["action_solutions"]

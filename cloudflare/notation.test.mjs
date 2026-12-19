@@ -20,7 +20,7 @@ test('replay is still on the player whose range is being evaluated, even on a la
   }
   const actions=events(nodes['xr-2h']);
   assert.deepEqual(actions.slice(-4).map(a=>[a.seat,a.verb]),[['BB','過牌'],['BTN','下注 1.9bb'],['BB','加到 7.1bb'],['BTN','跟注']]);
-  assert.match(historyText(nodes['xr-2h']),/7♦6♣5♣.*2♥.*輪到 BB/);
+  assert.match(historyText(nodes['xr-2h']),/7🔷6☘️5☘️.*2❤️.*輪到 BB/);
   assert.match(historyText(nodes['ai30-BTN-sq-jam']),/SB 全下.*CO 棄牌/);
 });
 
@@ -58,4 +58,25 @@ test('table menus distinguish otherwise identical positions when a raise size, s
     assert.equal(new Set(labels).size,new Set(all.map(n=>n.url)).size,lesson.id);
     for(const label of labels)assert.doesNotMatch(label,/undefined|F-F-|RAI|R\d|\b[A-Z2-9][sdch][A-Z2-9][sdch]/);
   }
+});
+
+test('four-color suits survive article sharing, rendered board selection and hand lookup',async()=>{
+  const {boardText}=await import('./study/notation.js');
+  assert.equal(boardText('AsKdQhJc'),'A♠️K🔷Q❤️J☘️');
+  assert.ok(studyText('/study/board/7d6c5c').includes('7🔷 6☘️ 5☘️'));
+  const {library}=await import('./study/catalog.js');
+  for(const {id} of library){
+    const doc=studyText('/study/lesson/'+id);
+    assert.doesNotMatch(doc,/[♦♥♣]|[♠❤☘](?!\uFE0F)|\uFE0F\uFE0F/u,id);
+  }
+});
+
+test('search understands copied cards, compact solver notation and plain ranks',async()=>{
+  const {matching}=await import('./study/learning.js');
+  const l={title:'A♠️K🔷 走到轉牌',nodeIds:['example'],tags:[]};
+  const pool={example:{board:'7d6c5c2h'}};
+  for(const q of ['AsKd','A♠K♦','A♠️K🔷','7🔷6☘️5☘️2❤️','7652']){
+    assert.ok(matching(l,pool,{query:q}),q);
+  }
+  assert.ok(!matching(l,pool,{query:'7🔷6❤️5☘️'}));
 });

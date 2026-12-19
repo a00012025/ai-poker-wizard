@@ -53,6 +53,6 @@ export function about(){
     ${coverage(Object.values(nodes))}
     <h2>怎麼讀圖表</h2><p>內文的圖表經過四捨五入。打開各課的解庫資料，可以對照行動頻率和期望值（EV）。混合策略中，最高頻行動偶爾會比最高 EV 略低，可能來自求解收斂誤差。</p>
     <h2>把圖表帶給 AI</h2>
-    <p>用「複製連結」保留當前設定。遇到讀不到網頁的 AI，改用「複製給 AI」貼上包含圖表數字、來源和限制的文字。網站不會自行傳送內容。</p>
-    <a class="back" href="/llms.txt">AI 閱讀索引</a>　<a class="back" href="/study.md">Markdown 全目錄</a></section>`;
+    <p>把文章網址貼給 AI，就能接著討論。若 AI 讀不到網頁，按頁首的「複製文章」，再貼上含圖表數值與來源的全文。網站不會自行傳送內容。</p>
+    <a class="back" href="/llms.txt">AI 閱讀索引</a>　<a class="back" href="/study.md">課程文字目錄</a></section>`;
 }

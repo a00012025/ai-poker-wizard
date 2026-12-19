@@ -172,6 +172,30 @@ import {library,neighbors} from './study/catalog.js';
 import {tableStyle} from './study/table-style.js';
 import {readingStyle} from './study/reading-style.js';
 import {figureStyle} from './study/figure-style.js';
+
+// Every request gets an independent stream. Reuse only the public, immutable bytes.
+let studyChunks;
+function studyScript(){
+  if(!studyChunks){
+    const encoder=new TextEncoder();
+    // Encode the large ASCII data separately from the localized UI.
+    const {prefix,data,suffix}=STUDY_SCRIPT;
+    studyChunks=[prefix,data,suffix].map(part=>encoder.encode(part));
+  }
+  return new ReadableStream({
+    start(controller){
+      for(const bytes of studyChunks)controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+}
+
+function currentScript(request){
+  const tags=request.headers.get('If-None-Match');
+  if(!tags)return false;
+  return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===STUDY_SCRIPT.etag.slice(2));
+}
+
 export default {
   fetch(request) {
     if (!["GET", "HEAD"].includes(request.method)) {
@@ -179,14 +203,17 @@ export default {
     }
     const path = new URL(request.url).pathname.replace(/\/$/, "") || "/";
     if (path === "/study" || path.startsWith("/study/") || ["/llms.txt","/study.md","/study.js"].includes(path)) {
-      const js = path.endsWith(".js");
+      const js = path==='/study.js';
       const index=path==='/llms.txt'||path==='/study/llms.txt';
       const key=index?'/study':path.replace(/\.md$/,'');
-      const doc=path==='/study.js'?null:studyText(key);
+      const doc=js?null:studyText(key);
       const type=index?'plain':js?'javascript':path.endsWith('.md')?'markdown':'html';
-      if(doc||path==='/study.js')return new Response(request.method === "HEAD" ? null :
-        js ? 'const STUDY_DATA=('+STUDY_DECODER+')('+STUDY_RAW+');\n'+STUDY_CLIENT : type==='html'?studyPage(key,doc):doc, {
+      const cached=js&&currentScript(request);
+      if(doc||js)return new Response(request.method === "HEAD"||cached ? null :
+        js ? studyScript() : type==='html'?studyPage(key,doc):doc, {
+        status:cached?304:200,
         headers: {
+          ...(js?{ETag:STUDY_SCRIPT.etag}:{}),
           "Content-Type": "text/"+type+"; charset=utf-8",
           "Cache-Control": "public, max-age=60",
           "Content-Security-Policy": "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -229,18 +256,14 @@ function studyPage(path,doc){
     .replace(/^# (.+)$/gm,'<h1>$1</h1>').replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>');
   return `<!doctype html><html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff"><link rel="icon" href="/logo.png">
+<meta name="theme-color" content="#0b1019"><link rel="icon" href="/logo.png">
 <title>${escaped.split('\n')[0].slice(2)} · AI Poker Wizard</title>
 <link rel="alternate" type="text/markdown" href="${path}.md">
 <link rel="canonical" href="https://ai-poker-wizard.app${path}">
 <meta name="description" content="依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。">
 <style id="paper">${layout}${lesson?tableStyle+readingStyle+figureStyle:'' }
-.ink-s{color:#142544}.ink-h{color:#bf2445}.ink-d{color:#205fc4}.ink-c{color:#007654}
-.ai-share button,.support{display:none}.ai-share a{color:var(--mint)}
-.document{white-space:pre-wrap;overflow-wrap:anywhere;max-width:48rem;margin:auto;padding:24px 0;font-size:17px;line-height:1.85}
-.document a{color:var(--mint)}.document h1{font-size:32px}.document h2{font-size:22px}.document h3{font-size:19px}
-.document h1,.document h2,.document h3{white-space:normal}
+.support{display:none}
 </style>
-${path.startsWith('/study/index/')?'':'<script type="module" src="/study.js"></script>'}</head>
+<script type="module" src="/study.js"></script></head>
 <body><div id="app">${initialView(path,html,lesson)}</div></body></html>`;
 }
