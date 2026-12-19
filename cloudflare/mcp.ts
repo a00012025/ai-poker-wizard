@@ -217,8 +217,7 @@ export async function fetchMcp(request:Request,env:Env,catalog:Catalog):Promise<
   try {
     const identity=await authorizeMcp(request,env);
     if (identity instanceof Response) return identity;
-    const visible=String(identity)===env.APW_ALLOWED_TELEGRAM_ID?catalog:{...catalog,strategy:undefined};
-    return await dispatch(request,env,visible,identity);
+    return await dispatch(request,env,catalog,identity);
   } catch {
     return failure(null,-32603,'Service unavailable',503);
   }

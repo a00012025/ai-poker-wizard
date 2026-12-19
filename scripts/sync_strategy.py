@@ -1,4 +1,4 @@
-"""Refresh the private post-session strategy index."""
+"""Refresh the post-session strategy index."""
 
 import argparse
 from contextlib import closing

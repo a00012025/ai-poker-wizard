@@ -6,7 +6,7 @@ import pytest
 
 
 @pytest.mark.integration
-def test_only_owner_can_embed_a_query_without_forwarding_session_data():
+def test_authenticated_users_can_embed_a_query_without_forwarding_session_data():
     from src.worker_hands import dispatch
 
     sent = []
@@ -27,9 +27,16 @@ def test_only_owner_can_embed_a_query_without_forwarding_session_data():
         "uid": 51,
         "body": {"query": "ICM bubble", "other": "private"},
     }
-    assert asyncio.run(dispatch(event, fetch, env))[0] in (400, 403)
+    for invalid in (
+        dict(event, uid=0),
+        dict(event, uid="51"),
+        dict(event, uid=True),
+        dict(event, body={"query": "   "}),
+        dict(event, body={"query": "x" * 161}),
+    ):
+        assert asyncio.run(dispatch(invalid, fetch, env))[0] == 400
     assert not sent
-    code, response = asyncio.run(dispatch(dict(event, uid=42), fetch, env))
+    code, response = asyncio.run(dispatch(event, fetch, env))
     assert code == 200 and response["result"]["embedding"][0] == 1
     assert sent[0]["input"] == ["ICM bubble"] and "private" not in str(sent)
 

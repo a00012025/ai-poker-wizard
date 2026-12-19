@@ -17,7 +17,7 @@ from src.strategy.taxonomy import SITES
 
 _GTOW = "https://blog.gtowizard.com"
 _AGENT = "APWStrategy"
-_HEADERS = {"User-Agent": f"{_AGENT}/1.0 (private post-session study)"}
+_HEADERS = {"User-Agent": f"{_AGENT}/1.0 (post-session study)"}
 
 
 @dataclass(frozen=True)

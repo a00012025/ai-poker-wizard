@@ -157,21 +157,34 @@ def test_tag_only_search_skips_embedding_and_rejects_unknown_filters_before_look
 
 
 @pytest.mark.parametrize("server", ["53"], indirect=True)
-def test_non_owner_mcp_user_cannot_discover_or_call_private_article_tools(server, monkeypatch):
+def test_non_owner_mcp_user_can_discover_and_call_article_search_without_solver_access(server, monkeypatch):
     from scripts.mcp_catalog import catalog
 
     published = catalog()
     rpc, fetch = server
-    connect = AsyncMock()
-    embed = Mock()
+    hit = {"article_id": 12, "url": "https://blog.gtowizard.com/icm/", "title": "ICM",
+           "source": "gtowizard", "match_type": "hybrid", "study_tags": ["icm"], "link_only": False}
+    db = AsyncMock()
+    db.fetchval.return_value = json.dumps({"status": "ok", "results": [hit], "semantic_available": True})
+    vector = [1.0] + [0.0] * 511
+    response = Mock()
+    response.json.return_value = {"data": [{"index": 0, "embedding": vector}]}
+    embed = Mock(return_value=response)
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setenv("SUPABASE_CONN", "postgresql://fixture")
     monkeypatch.setattr("requests.post", embed)
-    monkeypatch.setattr("asyncpg.connect", connect)
-    assert rpc("tools/list")["tools"] == published["tools"]
-    assert rpc("tools/call", name="get_coaching_guide")["structuredContent"] == published["guide"]
-    assert rpc("tools/call", name="search_strategy_articles", arguments={"query": "ICM"})["isError"]
-    connect.assert_not_awaited()
-    embed.assert_not_called()
+    monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
+    assert rpc("tools/list")["tools"] == published["tools"] + [published["strategy"]["tool"]]
+    assert rpc("tools/call", name="get_coaching_guide")["structuredContent"] == published["guide"] | {
+        "workflows": {**published["guide"]["workflows"], "strategy_articles": published["strategy"]["workflow"]},
+    }
+    result = rpc("tools/call", name="search_strategy_articles", arguments={"query": "ICM"})
+    assert result["isError"] is False
+    assert result["structuredContent"]["results"] == [hit]
+    assert result["structuredContent"]["semantic_available"] is True
+    assert [call.args[1:] for call in db.fetchval.await_args_list] == [
+        ("ICM", 5, None, vector, None, None),
+    ]
     fetch.assert_not_called()
 
 

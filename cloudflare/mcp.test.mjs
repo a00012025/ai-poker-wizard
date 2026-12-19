@@ -171,17 +171,40 @@ test('owner searches article metadata without a solver account or outbound user 
   assert.equal(origin.length,0);
 });
 
-test('Telegram users cannot discover or invoke the owner article tools',async t=>{
-  let calls=0;
-  const {env,rpc,hands}=await fixture(t,()=>{calls++;},{...baseCatalog,strategy},'53');
+test('verified Telegram users can discover and search articles without solver access',async t=>{
+  const calls=[];
+  const hit={article_id:12,title:'ICM',source:'gtowizard',url:'https://blog.gtowizard.com/icm/',
+    tags:['Tournaments','ICM'],formats:['mtt'],format_basis:'tags',match_type:'hybrid',
+    derived_tags:['risk premium'],study_tags:['icm'],classifier:'rules',
+    published_at:'2026-04-01',link_only:false,
+    excerpt:'Study',author:'Emma',indexed_at:'2026-12-20T12:00:00Z'};
+  async function database(request) {
+    assert.equal(request.headers.get('Authorization'),'Bearer fixture');
+    calls.push([new URL(request.url).pathname,await request.json()]);
+    return Response.json({status:'ok',semantic_available:true,results:[hit]});
+  }
+  const {env,rpc,origin,hands}=await fixture(t,database,{...baseCatalog,strategy},'53');
   env.SUPABASE_URL='https://db.example.org';
   env.SUPABASE_SERVICE_ROLE_KEY='fixture';
-  assert.deepEqual((await rpc('tools/list')).tools,baseCatalog.tools);
-  assert.deepEqual((await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent,baseCatalog.guide);
-  const result=await rpc('tools/call',{name:'search_strategy_articles',arguments:{query:'ICM'}});
-  assert.equal(result.isError,true);
-  assert.equal(calls,0);
-  assert.equal(hands.length,0);
+  env.HANDS={fetch:async(url,init)=>{
+    assert.equal(url,'https://hands.internal/run');
+    assert.equal(init.headers['X-APW-Hands'],env.APW_HAND_KEY);
+    assert.equal(new Headers(init.headers).has('Authorization'),false);
+    hands.push(JSON.parse(init.body));
+    return Response.json({result:{embedding:[0.2,-0.3]}});
+  }};
+  assert.deepEqual((await rpc('tools/list')).tools,[...baseCatalog.tools,strategy.tool]);
+  const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
+  assert.deepEqual(guide.workflows.strategy_articles,strategy.workflow);
+  const result=await rpc('tools/call',{name:'search_strategy_articles',arguments:{query:'ICM',game_format:'mtt'}});
+  assert.equal(result.isError,false);
+  assert.deepEqual(result.structuredContent.results,[hit]);
+  assert.deepEqual(hands,[{path:'mcp/strategy_embedding',uid:53,body:{query:'ICM'},access:''}]);
+  assert.deepEqual(calls,[[
+    '/rest/v1/rpc/search_strategy_articles',
+    {p_query:'ICM',p_limit:5,p_game_format:'mtt',p_embedding:[0.2,-0.3],p_tags:null,p_source:null},
+  ]]);
+  assert.equal(origin.length,0);
 });
 
 test('node dispatch binds every tree to verified access and never forwards bearer tokens',async t=>{
