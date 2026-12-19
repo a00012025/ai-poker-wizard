@@ -121,10 +121,6 @@ def _owner() -> str:
     return token.subject
 
 
-def _article_owner(actor: str) -> bool:
-    return actor == os.getenv("APW_ALLOWED_TELEGRAM_ID")
-
-
 async def _article_embedding(query: str) -> list[float] | None:
     try:
         with anyio.fail_after(10):
@@ -150,8 +146,7 @@ async def search_strategy_articles(
     embedding provider. Use poker concepts without personal data. Check game format. Open original URLs
     and inspect images before citing. Never rely on link_only results without reading the article.
     """
-    if not _article_owner(_owner()):
-        raise PermissionError("Article access denied")
+    _owner()
     query = query.strip()
     if not query and not tags:
         raise ValueError("Provide a query or at least one article tag")
@@ -170,16 +165,6 @@ async def search_strategy_articles(
     except Exception as exc:
         logger.warning("Article lookup failed (%s)", type(exc).__name__)
         raise RuntimeError("Article index unavailable") from None
-
-
-class ReviewMCP(FastMCP):
-    """Limit article discovery per request, retaining the full offline deployment catalog."""
-
-    async def list_tools(self):
-        tools = await super().list_tools()
-        if get_access_token() is None or _article_owner(_owner()):
-            return tools
-        return [tool for tool in tools if tool.name != search_strategy_articles.__name__]
 
 
 def _log_tool_result(tool: str, spot: SpotQuery, result: dict[str, Any]) -> None:
@@ -303,12 +288,12 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     _https_url(issuer)
     if parsed.path != "/mcp":
         raise ValueError("resource path must be /mcp")
-    server = ReviewMCP(
+    server = FastMCP(
         "Poker Solver Review",
         instructions=("Before any other tool in each new conversation, call get_coaching_guide "
                       "once and follow its workflow for hands, ranges, ICM spots, and followup nodes. "
-                      "When the guide includes strategy_articles, use that workflow for relevant "
-                      "post-session questions. Open the original URLs with your browser, inspect relevant "
+                      "Use the strategy_articles workflow for relevant post-session questions. "
+                      "Open the original URLs with your browser, inspect relevant "
                       "charts and cite your sources. Disclose when only excerpts are available. "
                       "For native HU and 3–9 seat study, use search_solver_solutions and preserve mode_id without seat padding. "
                       "For decision research use compare_action_ev, query_range_breakdown, query_icm_pressure and compare_solver_spots. "
@@ -350,11 +335,12 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
             allowed_hosts=[parsed.netloc], allowed_origins=[f"https://{parsed.netloc}"],
         ),
     )
-    return register_tools(server, source, _owner, hand_service)
+    return register_tools(server, source, _owner, hand_service, include_articles=True)
 
 
 def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
-                   hand_service: HandAnalysisService | None = None) -> FastMCP:
+                   hand_service: HandAnalysisService | None = None,
+                   include_articles: bool = False) -> FastMCP:
     """Register the shared tools with a transport-specific identity resolver."""
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                 idempotentHint=True, openWorldHint=False)
@@ -381,9 +367,9 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
     @server.tool(annotations=read_only, structured_output=True)
     async def get_coaching_guide() -> dict[str, Any]:
         """Call this first in each new conversation. Routes played hands, native HU to 9-handed study, ICM pressure, range breakdowns, EV comparisons, reports and followups. Check evidence rules before explaining results."""
-        actor = owner()
+        owner()
         result = _coaching_guide()
-        if isinstance(server, ReviewMCP) and _article_owner(actor):
+        if include_articles:
             result["workflows"]["strategy_articles"] = ARTICLE_WORKFLOW
         logger.warning("mcp_tool_result tool=get_coaching_guide status=%s", result["status"])
         return result
@@ -434,7 +420,7 @@ def register_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
                 players_at_table=players_at_table, preflop_actions=preflop_actions,
                 average_stack_bb=average_stack_bb))
 
-    if isinstance(server, ReviewMCP):
+    if include_articles:
         server.tool(annotations=read_only, structured_output=True)(search_strategy_articles)
 
     return server

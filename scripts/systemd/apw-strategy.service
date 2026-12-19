@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh private post-session strategy articles
+Description=Refresh post-session strategy articles
 StartLimitIntervalSec=6h
 StartLimitBurst=3
 
