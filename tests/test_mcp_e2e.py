@@ -2,7 +2,8 @@
 
 from base64 import b64decode
 from itertools import count
-from unittest.mock import Mock
+import json
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -17,12 +18,15 @@ pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
-def server():
+def server(monkeypatch, request):
+    monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
+    actor = getattr(request, "param", "42")
+
     class Verifier(TokenVerifier):
         async def verify_token(self, token):
             if token == "verified":
                 return AccessToken(token=token, client_id="chatgpt", scopes=["review:read"],
-                                   subject="42", resource="https://review.test/mcp")
+                                   subject=actor, resource="https://review.test/mcp")
 
     fetch = Mock()
     app = build_server(LiveGTOW(fetch=fetch), Verifier(), "https://issuer.test", "https://review.test/mcp")
@@ -40,7 +44,6 @@ def server():
 
 
 def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queries(server):
-    import json
     from scripts.mcp_catalog import catalog
 
     published = json.loads(json.dumps(catalog(), allow_nan=False))
@@ -57,6 +60,7 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
         "query_aggregate_report", "normalize_preflop_node", "get_coaching_guide", "parse_hand_text",
         "search_solver_solutions", "query_icm_pressure", "query_range_breakdown",
         "compare_action_ev", "compare_solver_spots",
+        "search_strategy_articles", "read_strategy_article",
     }
     assert all("GTOW" not in str(t) and "GTO Wizard" not in str(t) for t in tools)
     assert all("thought_process" not in t["inputSchema"]["properties"] for t in tools)
@@ -64,18 +68,61 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert published["protocolVersions"][0] == init["protocolVersion"]
     assert published["serverInfo"] == init["serverInfo"]
     assert published["instructions"] == init["instructions"]
-    assert published["tools"] == tools
-    assert published["guide"] == guide
+    assert published["tools"] + published["strategy"]["tools"] == tools
+    assert published["guide"] | {"workflows": {
+        **published["guide"]["workflows"], "strategy_articles": published["strategy"]["workflow"],
+    }} == guide
     resources = rpc("resources/list")["resources"]
     assert published["resources"] == resources
     assert published["contents"] == {
         r["uri"]: rpc("resources/read", uri=r["uri"])["contents"][0]["text"] for r in resources
     }
     flows = guide["workflows"]
+    assert [step["tool"] for step in flows["strategy_articles"]] == [
+        "search_strategy_articles", "read_strategy_article",
+    ]
     assert flows["board_comparison"][0]["tool"] == "query_aggregate_report"
     assert flows["completed_hand"][0]["tool"] == "analyze_text_hand"
     assert any(step["tool"] == "advance_solver_node" for step in flows["followup_bet_size"])
     assert {step["tool"] for flow in flows.values() for step in flow} <= names
+    fetch.assert_not_called()
+
+
+def test_owner_reads_the_matched_section_with_its_source_without_solver_access(server, monkeypatch):
+    rpc, fetch = server
+    hit = {"article_id": 91, "section": 2, "url": "https://blog.gtowizard.com/example/",
+           "title": "Bubble factors", "source": "gtowizard"}
+    db = AsyncMock()
+    db.fetchval.side_effect = [
+        json.dumps({"status": "ok", "results": [{**hit, "excerpt": "Example"}]}),
+        json.dumps({"status": "ok", **hit, "text": "Example passage", "next_section": 3}),
+    ]
+    monkeypatch.setenv("SUPABASE_CONN", "postgresql://fixture")
+    monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
+    search = rpc("tools/call", name="search_strategy_articles", arguments={"query": "bubble factor"})
+    result, = search["structuredContent"]["results"]
+    article = rpc("tools/call", name="read_strategy_article", arguments={
+        "article_id": result["article_id"], "section": result["section"],
+    })["structuredContent"]
+    assert article == {"status": "ok", **hit, "text": "Example passage", "next_section": 3}
+    assert [call.args[1:] for call in db.fetchval.await_args_list] == [("bubble factor", 5), (91, 2)]
+    fetch.assert_not_called()
+
+
+@pytest.mark.parametrize("server", ["53"], indirect=True)
+def test_invited_mcp_user_cannot_discover_or_call_private_article_tools(server, monkeypatch):
+    from scripts.mcp_catalog import catalog
+
+    published = catalog()
+    rpc, fetch = server
+    connect = AsyncMock()
+    monkeypatch.setattr("asyncpg.connect", connect)
+    assert rpc("tools/list")["tools"] == published["tools"]
+    assert rpc("tools/call", name="get_coaching_guide")["structuredContent"] == published["guide"]
+    for name, args in (("search_strategy_articles", {"query": "ICM"}),
+                       ("read_strategy_article", {"article_id": 7})):
+        assert rpc("tools/call", name=name, arguments=args)["isError"]
+    connect.assert_not_awaited()
     fetch.assert_not_called()
 
 

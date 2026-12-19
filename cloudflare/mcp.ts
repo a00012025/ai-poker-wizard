@@ -17,7 +17,8 @@ type Catalog={
   tools:{name:string}[];
   resources:{uri:string,mimeType?:string}[];
   contents:Record<string,string>;
-  guide:object;
+  guide:{workflows?:object};
+  strategy?:{tools:{name:string}[],workflow:object[]};
   nodeTools?:string[];
 };
 type Id=number|string;
@@ -61,12 +62,39 @@ async function boundedBody(request:Request) {
   }
 }
 
-async function solverAccess(env:Env,uid:number) {
+function database(env:Env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
-  const db=createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{
+  return createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{
     auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false},
   });
-  return await isLinked(db,uid)?current(db,uid):null;
+}
+
+async function solverAccess(env:Env,uid:number) {
+  const db=database(env);
+  return db && await isLinked(db,uid)?current(db,uid):null;
+}
+
+function integer(value:unknown,min:number,max=2147483647) {
+  return typeof value==='number' && Number.isInteger(value) && value>=min && value<=max;
+}
+
+async function articleTool(id:Id,name:string,args:Record<string,unknown>,env:Env) {
+  let params;
+  if (name==='search_strategy_articles') {
+    const {query,limit=5}=args;
+    if (typeof query!=='string' || !query.trim() || [...query].length>160 || !integer(limit,1,8))
+      return toolOutput(id,'Invalid article query');
+    params={p_query:query,p_limit:limit};
+  } else if (name==='read_strategy_article') {
+    const {article_id,section=0}=args;
+    if (!integer(article_id,1) || !integer(section,0)) return toolOutput(id,'Invalid article section');
+    params={p_article_id:article_id,p_section:section};
+  } else return toolOutput(id,'Unknown tool');
+  const db=database(env);
+  if (!db) return failure(id,-32603,'Article index unavailable',503);
+  const {data,error}=await db.rpc(name,params);
+  if (error || !object(data)) return failure(id,-32603,'Article index unavailable',503);
+  return toolOutput(id,data);
 }
 
 async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
@@ -74,8 +102,11 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
   const name=params.name;
   const args=params.arguments??{};
   if (typeof name!=='string' || !object(args)) return failure(id,-32602,'Invalid arguments');
+  const {strategy,guide}=catalog;
+  if (strategy?.tools.some(tool=>tool.name===name)) return articleTool(id,name,args,env);
   if (!catalog.tools.some(tool=>tool.name===name)) return toolOutput(id,'Unknown tool');
-  if (name==='get_coaching_guide') return toolOutput(id,catalog.guide);
+  if (name==='get_coaching_guide') return toolOutput(id,strategy?
+    {...guide,workflows:{...guide.workflows,strategy_articles:strategy.workflow}}:guide);
   let service=env.HANDS;
   let url='https://hands.internal/run';
   let access:Awaited<ReturnType<typeof current>>|''='';
@@ -140,7 +171,7 @@ async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number) {
       });
     }
     case 'ping': return success(id,{});
-    case 'tools/list': return success(id,{tools:catalog.tools});
+    case 'tools/list': return success(id,{tools:[...catalog.tools,...(catalog.strategy?.tools??[])]});
     case 'prompts/list': return success(id,{prompts:[]});
     case 'resources/list': return success(id,{resources:catalog.resources});
     case 'resources/templates/list': return success(id,{resourceTemplates:[]});
@@ -159,7 +190,8 @@ export async function fetchMcp(request:Request,env:Env,catalog:Catalog):Promise<
   try {
     const identity=await authorizeMcp(request,env);
     if (identity instanceof Response) return identity;
-    return await dispatch(request,env,catalog,identity);
+    const visible=String(identity)===env.APW_ALLOWED_TELEGRAM_ID?catalog:{...catalog,strategy:undefined};
+    return await dispatch(request,env,visible,identity);
   } catch {
     return failure(null,-32603,'Service unavailable',503);
   }

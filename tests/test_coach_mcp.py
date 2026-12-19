@@ -11,7 +11,7 @@ from src.post_session_mcp import build_server
 pytestmark = pytest.mark.integration
 
 
-def test_bot_exposes_every_http_tool_with_its_real_schema(monkeypatch):
+def test_bot_exposes_shared_http_tools_with_their_real_schema(monkeypatch):
     from src.coach.mcp import coach_tools
 
     monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
@@ -19,6 +19,7 @@ def test_bot_exposes_every_http_tool_with_its_real_schema(monkeypatch):
     tools = asyncio.run(coach_tools(42))
     assert {t["name"]: t["parameters"] for t in tools} == {
         t.name: t.inputSchema for t in asyncio.run(http.list_tools())
+        if t.name not in {"search_strategy_articles", "read_strategy_article"}
     }
     assert any(t["name"] == "query_aggregate_report" for t in tools)
     guide = next(t for t in tools if t["name"] == "get_coaching_guide")

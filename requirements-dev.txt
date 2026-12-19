@@ -7,3 +7,4 @@ black>=23.0.0
 coverage>=7.0.0
 numpy>=1.26
 PyYAML>=6
+-r requirements-strategy.txt

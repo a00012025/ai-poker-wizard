@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh private post-session strategy articles
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/ai-poker-wizard
+ExecStart=%h/.local/bin/uv run --no-project --python 3.12 --with-requirements requirements-strategy.txt python -m scripts.sync_strategy
+TimeoutStartSec=2h
+UMask=0077

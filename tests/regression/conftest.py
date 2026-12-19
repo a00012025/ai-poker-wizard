@@ -25,7 +25,13 @@ def fresh_postgres():
     yield from _postgres_server()
 
 
-def _postgres_server():
+@pytest.fixture(scope="module")
+def postgres_dsn():
+    """Disposable database for migration tests using the Supabase CLI."""
+    yield from _postgres_server(dsn_only=True)
+
+
+def _postgres_server(*, dsn_only=False):
     """Share one local server, with a new connection per scenario and temporary tables."""
     import asyncio
     import shutil
@@ -41,11 +47,13 @@ def _postgres_server():
     subprocess.run(['docker','run','-d','--rm','--name',name,
                     '-e','POSTGRES_HOST_AUTH_METHOD=trust','-p','127.0.0.1::5432','postgres:12'],
                    check=True,capture_output=True)
+    port = subprocess.check_output(['docker','port',name,'5432'],text=True).strip().rsplit(':',1)[1]
+    dsn = f"postgresql://postgres@127.0.0.1:{port}/postgres"
+
     async def check(scenario):
-        port = subprocess.check_output(['docker','port',name,'5432'],text=True).strip().rsplit(':',1)[1]
         for attempt in range(60):
             try:
-                conn = await asyncpg.connect(host='127.0.0.1',port=int(port),user='postgres',database='postgres')
+                conn = await asyncpg.connect(dsn)
                 break
             except (OSError, asyncpg.PostgresError):
                 if attempt == 59:
@@ -57,7 +65,11 @@ def _postgres_server():
             await conn.close()
 
     try:
-        yield lambda scenario: asyncio.run(check(scenario))
+        if dsn_only:
+            asyncio.run(check(lambda conn: conn.execute("SELECT 1")))
+            yield dsn
+        else:
+            yield lambda scenario: asyncio.run(check(scenario))
     finally:
         subprocess.run(["docker", "rm", "-f", name], check=True, capture_output=True)
 
