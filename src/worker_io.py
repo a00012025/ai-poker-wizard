@@ -84,6 +84,11 @@ class Services:
         text = await result.text()
         return json.loads(text) if text else None
 
+    async def exchange_gtow(self, refresh, keypair):
+        from src.gtow.worker_exchange import exchange
+
+        return await exchange(self.fetch, refresh, keypair)
+
     async def openai(self, payload):
         return await self._json("https://api.openai.com/v1/responses", {
             "Authorization": "Bearer " + self.env.OPENAI_API_KEY,

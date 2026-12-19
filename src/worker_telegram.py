@@ -51,17 +51,20 @@ class WorkerApplication:
                 await wizard.handle_upload(update, context)
             return
         first = update.entities[0] if update.entities else {}
-        if first.get("type") != "bot_command" or first.get("offset") != 0:
+        manual = re.match(r"^\s*/(settoken(?:@\w+)?)(?=\s|$)", message.text, re.I)
+        if manual:
+            # Keep pasted credentials out of chat even without Telegram entities.
+            name = manual[1]
+        elif first.get("type") == "bot_command" and first.get("offset") == 0:
+            name = message.text[1 : first["length"]]
+        else:
             await wizard.handle_message(update, context)
             return
-        command, _, target = message.text[1 : first["length"]].lower().partition("@")
+        command, _, target = name.lower().partition("@")
         if target:
             info = await self.bot.call("getMe")
             if info["username"].lower() != target:
                 return
-        if command == "settoken":
-            await message.reply_text("請私訊 Bot 輸入 /pair，透過 Chrome Extension 同步帳號。")
-            return
         context.args = message.text.split()[1:]
         for names, handler in wizard.command_handlers():
             if command in ([names] if isinstance(names, str) else names):
@@ -89,6 +92,7 @@ async def run(pool, env, services, update):
         logger=logging.getLogger("worker.telegram"),
     )
     wizard.request_scoped = True
+    wizard.services = services
     wizard.sync_pepper = getattr(env, "GTOW_SYNC_PEPPER", None)
     wizard.admin_chat_id = db.admin_id
     app = WorkerApplication(wizard, api)

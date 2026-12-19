@@ -8,12 +8,7 @@ import base64
 import json
 import logging
 import time
-
-import requests
 from email.utils import parsedate_to_datetime
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, utils as ec_utils
-from cryptography.hazmat.backends import default_backend
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +38,9 @@ def _b64url_encode(b: bytes) -> str:
 
 def generate_keypair_jwk() -> dict:
     """Generate a new ECDSA P-256 keypair, return as JWK dict for storage."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.backends import default_backend
+
     key = ec.generate_private_key(ec.SECP256R1(), default_backend())
     priv = key.private_numbers()
     pub = priv.public_numbers
@@ -62,6 +60,9 @@ def generate_keypair_jwk() -> dict:
 
 
 def _load_private_key(jwk: dict):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.backends import default_backend
+
     d = int.from_bytes(_b64url_decode(jwk["d"]), "big")
     x = int.from_bytes(_b64url_decode(jwk["x"]), "big")
     y = int.from_bytes(_b64url_decode(jwk["y"]), "big")
@@ -70,6 +71,8 @@ def _load_private_key(jwk: dict):
 
 
 def _export_spki_b64(private_key) -> str:
+    from cryptography.hazmat.primitives import serialization
+
     der = private_key.public_key().public_bytes(
         serialization.Encoding.DER,
         serialization.PublicFormat.SubjectPublicKeyInfo,
@@ -79,6 +82,9 @@ def _export_spki_b64(private_key) -> str:
 
 def _sign_raw_b64(private_key, data: str) -> str:
     """ECDSA P-256 SHA-256, return base64 of raw r||s (64 bytes)."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, utils as ec_utils
+
     der_sig = private_key.sign(data.encode("utf-8"), ec.ECDSA(hashes.SHA256()))
     r, s = ec_utils.decode_dss_signature(der_sig)
     raw = r.to_bytes(32, "big") + s.to_bytes(32, "big")
@@ -88,6 +94,8 @@ def _sign_raw_b64(private_key, data: str) -> str:
 # ── Server time sync ──
 
 def _sync_server_time():
+    import requests
+
     global _server_time_offset
     try:
         r = requests.get(
@@ -110,10 +118,13 @@ def _get_server_time_ms() -> int:
 
 # ── Public API ──
 
+DEFAULT_APP_UID = "00000000-0000-0000-0000-000000000000"
+
+
 def sign_refresh_request(
     refresh_token: str,
     keypair_jwk: dict,
-    app_uid: str = "00000000-0000-0000-0000-000000000000",
+    app_uid: str = DEFAULT_APP_UID,
 ) -> dict:
     """Build signed headers for POST /v1/token/refresh/.
 
@@ -128,7 +139,17 @@ def sign_refresh_request(
     private_key = _load_private_key(keypair_jwk["privateJwk"])
     timestamp = _get_server_time_ms()
 
-    body_str = json.dumps({"refresh": refresh_token}, separators=(",", ":"))
+    payload = signature_payload(refresh_body(refresh_token), timestamp, app_uid)
+    return signed_headers(
+        _sign_raw_b64(private_key, payload), _export_spki_b64(private_key), timestamp, app_uid,
+    )
+
+
+def refresh_body(refresh_token):
+    return json.dumps({"refresh": refresh_token}, separators=(",", ":"))
+
+
+def signature_payload(body_str, timestamp, app_uid):
 
     # createSignaturePayload: METHOD|PATH|TIMESTAMP|BODY|ORIGIN|UA|APPUID|BUILDVER
     parts = [
@@ -141,11 +162,10 @@ def sign_refresh_request(
         app_uid,
         _BUILD_VERSION,
     ]
-    sign_payload = "|".join(parts)
+    return "|".join(parts)
 
-    sig_b64 = _sign_raw_b64(private_key, sign_payload)
-    spki_b64 = _export_spki_b64(private_key)
 
+def signed_headers(sig_b64, spki_b64, timestamp, app_uid):
     headers_obj = {
         "origin": _ORIGIN,
         "userAgent": _USER_AGENT,

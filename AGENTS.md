@@ -8,7 +8,7 @@ Codex 與 Claude Code 共用此檔。`CLAUDE.md` 指向本檔，`.codex/skills` 
 
 - Ledger 統計查詢必須限制 `ledger_hands.source='online'`，過濾低信心與排除項，附樣本數。線下 `live` 是選擇性樣本，限線下復盤與 queue。
 - 依 `src/ledger/spot_taxonomy.py` 的行動線（`spot_leaf`、`spot_category`）分組，以平均或總 `ev_loss_bb` 排序。頻率只供解釋。`deviations` 僅存快照，週報統一用 `src/ledger/scorecard.py`。
-- GTOW（GTO Wizard）憑證限本人。瀏覽器 access 到期前即使收到 401 也不得 refresh。Worker 在授權到期後須從 Extension 重新同步。本機 CLI 在授權到期後由 `src/gtow/credentials.py` 以每人 PostgreSQL advisory lock 與持久化 keypair 更新。原始憑證不進 Chrome storage、Git 或日誌。Ingest 子程序只傳 `GTOW_USER_ID` 作身分識別。
+- GTOW（GTO Wizard）憑證限本人。瀏覽器 access 到期前即使收到 401 也不得 refresh。Telegram 私訊 /settoken 設定本人的 refresh token。Worker 與本機 CLI 在缺少有效 access 時可自行換發，共用每人 PostgreSQL advisory lock 與持久化 keypair。原始憑證不進 Chrome storage、Git 或日誌。Ingest 子程序只傳 `GTOW_USER_ID` 作身分識別。
 
 ## 依任務找入口
 

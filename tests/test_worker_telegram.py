@@ -51,6 +51,9 @@ class Pool:
 
 
 class Service:
+    async def exchange_gtow(self, refresh, keypair):
+        pytest.fail("unexpected GTOW exchange")
+
     client = SimpleNamespace(responses=object())
 
     def __init__(self):
@@ -203,17 +206,57 @@ def test_worker_account_scope_cannot_cross_users():
     assert not service.calls and not pool.lease
 
 
-def test_manual_credentials_and_expired_sessions_prompt_extension_sync_only():
+def test_expired_chat_sessions_prompt_extension_sync():
     pool, service = Pool(), Service()
-    asyncio.run(run(pool, env, service, event("/settoken private-test-value")))
     update = event("BTN", 42, 2)
     update["message"]["entities"] = []
     asyncio.run(run(pool, env, service, update))
-    assert len(service.calls) == 2
-    assert all(
-        "/pair" in body["text"] and "/settoken" not in body["text"] for _, body in service.calls
-    )
-    assert "private-test-value" not in str(service.calls)
+    [(_, body)] = service.calls
+    assert "/pair" in body["text"]
+
+
+def _token(kind, lifetime=1800):
+    import base64
+    import json
+    import time
+
+    now = int(time.time())
+    claims = {"iat": now - 10, "exp": now + lifetime, "token_type": kind}
+    payload = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
+    return f"eyJhbGciOiJIUzI1NiJ9.{payload}.fake"
+
+
+def test_private_settoken_binds_sender_once_without_exposing_refresh(caplog):
+    from unittest.mock import AsyncMock
+
+    pool, service = Pool(), Service()
+    pool.uid = 21
+    pool.fetchrow = AsyncMock(return_value=None)
+    pool.execute = AsyncMock(wraps=pool.execute)
+    refresh, access = _token("refresh"), _token("access")
+    service.exchange_gtow = AsyncMock(return_value=(access, {"test": True}, None))
+    update = event(f"/settoken@study_bot {refresh}", 21)
+    for _ in range(2):
+        asyncio.run(run(pool, env, service, update))
+    service.exchange_gtow.assert_awaited_once_with(refresh, None)
+    assert any(21 in call.args and refresh in call.args and access in call.args
+               for call in pool.execute.await_args_list)
+    assert ("deleteMessage", {"chat_id": 21, "message_id": 44}) in service.calls
+    assert "成功" in service.calls[-1][1]["text"]
+    for token in (refresh, access):
+        assert token not in str(service.calls) + caplog.text + str(pool.state)
+
+
+@pytest.mark.parametrize("args", ["private-test-value", _token("access"),
+                                  _token("refresh", 0), _token("refresh") + " extra"])
+def test_invalid_settoken_is_private_and_never_reaches_exchange(args):
+    pool, service = Pool(), Service()
+    update = event("/settoken " + args)
+    update["message"]["entities"] = []
+    asyncio.run(run(pool, env, service, update))
+    assert ("deleteMessage", {"chat_id": 42, "message_id": 44}) in service.calls
+    assert "/pair" in service.calls[-1][1]["text"]
+    assert args not in str(service.calls) + str(pool.state)
 
 
 def test_telegram_send_failure_releases_lease_before_retry():
