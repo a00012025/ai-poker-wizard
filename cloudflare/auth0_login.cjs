@@ -2,7 +2,7 @@
 exports.onExecutePostLogin = async (event, api) => {
   const config = event.secrets;
   const client = event.client?.client_id;
-  if (!config.APW_CLIENTS.split(',').includes(client)) return;
+  if (!client || !config.APW_CLIENTS.split(',').some(id => id.trim() === client)) return;
 
   const {user, connection} = event;
   const deny = () => api.access.deny('MCP account unavailable');

@@ -15,6 +15,15 @@ AI Poker Wizard 是整合 [GTO Wizard（GTOW）](https://www.gtowizard.com/) 的
 3. 要復盤整場，先將手牌歷史上傳到 GTOW Analyze。待 GTOW 處理完成後，按「同步手牌到 DB」或私訊 `/ingest`。收到完成通知後，用 `/review` 查看最近一場的關鍵決策。
 4. 用 `/today` 開始今日練習，或在側欄從分享的手牌建立練習。用 `/training` 查看進度。
 
+### 在 ChatGPT 或 Claude 設定賽後複盤 MCP
+
+MCP（Model Context Protocol）讓聊天助手呼叫唯讀的複盤工具。名稱填 `AI Poker Wizard`，伺服器網址填 `https://mcp.ai-poker-wizard.app/mcp`。兩者都選 **OAuth**，使用平台的用戶端身分文件（CIMD）自動設定，不需填 Client ID 或 Client Secret。
+
+- **[ChatGPT](https://developers.openai.com/plugins/deploy/connect-chatgpt)** 開啟 Plugins → ＋ → Add custom MCP server，輸入名稱與網址，選 OAuth，若有註冊方式選 CIMD。閱讀風險提示後按 Create as a plugin，確認工具並安裝。新對話中輸入 `@` 選取 AI Poker Wizard。
+- **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)** 開啟 Connectors → ＋ Add → Add custom connector，輸入名稱與網址，選 OAuth → Claude’s OAuth client (CIMD)，新增後按 Connect。在對話的 ＋ → Connectors 啟用。
+
+依畫面提示用自己的 Telegram 登入並授權。若沒有新增選項，請確認帳號方案與工作區權限。可先問「請用 AI Poker Wizard 搜尋翻牌圈持續下注的策略文章」測試連線。搜尋文章不需 GTOW，查詢解庫則需先依上方步驟同步自己的 GTOW 授權。
+
 ### 個人排程與授權
 
 首次成功同步 GTOW 授權會自動開啟以下排程。單純取得配對碼不會啟用。時間均為台北時間。
