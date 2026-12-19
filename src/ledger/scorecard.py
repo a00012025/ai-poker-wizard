@@ -26,8 +26,6 @@ from src.ledger.spot_naming import spot_desc_zh
 progress = logging.getLogger(__name__)
 TPE = ZoneInfo("Asia/Taipei")
 
-LIVE_FOCUS_MIN_TOTAL_BB = 0.10
-
 _SOURCED_DECISIONS = """(SELECT d.* FROM ledger_decisions d
     JOIN ledger_hands h USING (gtow_hand_id, source))"""
 
@@ -58,7 +56,7 @@ async def ensure_training_ready(conn) -> None:
 
 # ── pure assembly ──────────────────────────────────────────────────────────
 def compute_training_plan(window_label, weekly_series, spots, top_hands,
-                          readback, honesty, focus_k=2, focus_exclude=None, *, live=()) -> dict:
+                          readback, honesty, focus_k=2, focus_exclude=None) -> dict:
     """Assemble the weekly plan.
 
     ``focus_exclude`` holds diagnosis keys under focus cooldown (see
@@ -84,7 +82,7 @@ def compute_training_plan(window_label, weekly_series, spots, top_hands,
     change = (f"本週觀察值較上週少 {abs(delta):.2f}" if delta < 0 else
               (f"本週觀察值較上週多 {delta:.2f}" if delta > 0 else "與上週相同"))
     focus = []
-    for it in weekly_focus_candidates(spots, live, focus_k, focus_exclude):
+    for it in weekly_focus_candidates(spots, focus_k, focus_exclude):
         r = it["row"]
         focus.append({
             "spot_leaf": r["spot_leaf"], "spot_category": r["spot_category"],
@@ -145,20 +143,20 @@ ORDER BY sum(d.ev_loss_bb) DESC LIMIT 3
 """
 
 
-# Prescribed-but-uncleared items are never DELETED (§14.2: silently dropping an
-# unpracticed prescription degrades the coaching signal) — they stay in /queue
-# forever. They just stop monopolising the weekly plan: plan_scheduler sorts
-# open rows into fresh / relapsed / backlog and fills reserved online+live
-# seats, rotating at most one backlog item per track. Fetch every open row so
-# the backlog tally the message reports is the real one.
+# A shared queue row can contain both sources. Ranking and truncation must
+# follow resolution of online decisions, so live volume cannot displace them.
 QUEUE_SQL = """
 SELECT id, spot_leaf, spot_category, label, drill_url, review_anchor_url,
        review_anchor_street, n_sources, total_ev_loss_bb, source, status,
        prescribed_week, kind, ref_hand_id, bias_direction, bias_n,
        bias_ev_loss_bb, bias_share, source_hands, surfaced_count,
-       last_surfaced_at, last_surfaced_week, depth_scope
+       last_surfaced_at, last_surfaced_week, depth_scope,
+       EXISTS (
+           SELECT 1 FROM jsonb_to_recordset(source_hands) AS e(hand_id text)
+           JOIN ledger_hands h ON h.gtow_hand_id=e.hand_id WHERE h.source='live'
+       ) AS has_live
 FROM drill_queue WHERE status IN ('pending', 'prescribed')
-ORDER BY (status = 'pending') DESC, total_ev_loss_bb DESC NULLS LAST LIMIT 200
+ORDER BY (status = 'pending') DESC, total_ev_loss_bb DESC NULLS LAST, id
 """
 
 
@@ -183,68 +181,81 @@ async def _honesty(conn) -> dict:
 
 _WEEK_EVIDENCE_SQL = f"""
 WITH requests AS (
-    SELECT * FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY
-        AS q(leaf, track, review_id, slot)
+    SELECT * FROM unnest($1::text[], $2::jsonb[], $3::text[], $5::timestamptz[]) WITH ORDINALITY
+        AS q(leaf, entries, review_id, surfaced, slot)
 )
-SELECT q.slot, decisions.gtow_hand_id hand_id, decisions.street, decisions.decision_idx, decisions.ev_loss_bb
-FROM requests q JOIN {_SOURCED_DECISIONS} AS decisions
-    ON decisions.spot_leaf=q.leaf AND decisions.source=q.track
-WHERE decisions.played_at >= $4 AND decisions.ev_loss_bb >= 0.10
-  AND NOT decisions.excluded AND NOT decisions.discarded AND decisions.confidence >= 0.8
+SELECT DISTINCT q.slot, d.gtow_hand_id hand_id, d.street, d.decision_idx, d.ev_loss_bb, d.played_at
+FROM requests q
+CROSS JOIN LATERAL jsonb_to_recordset(q.entries) AS e(hand_id text, street text, decision_idx int)
+JOIN {_SOURCED_DECISIONS} AS d
+    ON d.gtow_hand_id=e.hand_id AND d.street=e.street AND d.decision_idx=e.decision_idx
+WHERE d.source='online' AND d.spot_leaf=q.leaf AND (d.played_at >= $4 OR d.played_at > q.surfaced)
+  AND d.ev_loss_bb >= 0.10 AND NOT d.excluded AND NOT d.discarded AND d.confidence >= 0.8
 UNION ALL
-SELECT q.slot, h.gtow_hand_id, NULL, NULL, NULL
-FROM requests q JOIN ledger_hands h ON h.gtow_hand_id=q.review_id AND h.source=q.track
+SELECT q.slot, h.gtow_hand_id, NULL, NULL, NULL, h.played_at
+FROM requests q JOIN ledger_hands h ON h.gtow_hand_id=q.review_id AND h.source='online'
 WHERE h.played_at >= $4
 ORDER BY slot, ev_loss_bb DESC
 """
 
 
-async def _weekly_evidence(conn, rows, since):
-    """Keep repeated leaves and reviews in their original queue slots."""
+async def fetch_drill_queue(conn, since=None) -> dict:
+    """Use only online decisions bound to each drill, including in mixed rows."""
+    from src.ledger.spot_naming import compact_spot_name
+    from src.training.plan_scheduler import select_weekly_slate
+
+    rows = [dict(r) for r in await conn.fetch(QUEUE_SQL)]
+    if not rows:
+        return select_weekly_slate([])
     evidence = [[] for _ in rows]
     records = await conn.fetch(
         _WEEK_EVIDENCE_SQL,
-        [r.get("spot_leaf") if r.get("kind") != "review" else None for r in rows],
-        [r["track"] for r in rows],
-        [r.get("ref_hand_id") if r.get("kind") == "review" else None for r in rows],
-        since)
+        [r["spot_leaf"] if r["kind"] == "drill" else None for r in rows],
+        [r["source_hands"] if r["kind"] == "drill" else None for r in rows],
+        [r["ref_hand_id"] if r["kind"] == "review" else None for r in rows],
+        since or datetime.min.replace(tzinfo=timezone.utc),
+        [r["last_surfaced_at"] for r in rows])
     for record in records:
         source = dict(record)
         evidence[source.pop("slot") - 1].append(source)
 
     current = []
-    for row, sources in zip(rows, evidence, strict=True):
+    for row, all_sources in zip(rows, evidence, strict=True):
+        sources = [s for s in all_sources if not since or s["played_at"] >= since]
         if not sources:
             continue
-        item = dict(row, week_evidence_n=len(sources))
-        if row.get("kind") == "drill":
+        item = dict(row, track="online", week_evidence_n=len(sources))
+        if row["kind"] == "drill":
+            surfaced = row["last_surfaced_at"]
+            item["new_evidence_n"] = sum(1 for s in all_sources if surfaced and s["played_at"] > surfaced)
             ids = [s["hand_id"] for s in sources]
-            item["week_source_hands"] = [dict(s, src=row["track"]) for s in sources]
+            item["week_source_hands"] = [dict(s, src="online") for s in sources]
             item["week_n_sources"] = len(set(ids))
-            item["week_total_ev_loss_bb"] = round(sum(float(s["ev_loss_bb"]) for s in sources), 4)
-            if row["track"] == "online":
-                item["week_analyze_url"] = exact_analyze_url(ids)
+            total = round(sum(float(s["ev_loss_bb"]) for s in sources), 4)
+            item["track_ev_loss_bb"] = item["week_total_ev_loss_bb"] = total
+            item["week_analyze_url"] = exact_analyze_url(ids)
+            item["label"] = compact_spot_name(row)
         current.append(item)
-    return current
+    slate = select_weekly_slate(current)
+    for item in slate["picked"]:
+        if item["kind"] == "drill" and item["has_live"]:
+            await _online_drill_links(conn, item)
+    return slate
 
 
-async def fetch_drill_queue(conn, since=None) -> dict:
-    """This week's practice slate: ``{"picked": [...], "backlog_total": int}``.
+async def _online_drill_links(conn, item):
+    """Shared queue targets may start from a live hand. Rebuild from online decisions only."""
+    from src.training.queue_solver import queue_drill_urls_from_sources
+    from src.training.queue_sources import depths_for_scope
 
-    Freshness and the reserved online/live seats are decided by
-    ``plan_scheduler.select_weekly_slate``; this only loads the open rows and
-    normalizes their display labels.
-    """
-    from src.training.plan_scheduler import annotate_rows, select_weekly_slate
-    rows = [dict(r) for r in await conn.fetch(QUEUE_SQL)]
-    from src.ledger.spot_naming import compact_spot_name
-    for row in rows:
-        if row.get("kind") == "drill":
-            row["label"] = compact_spot_name(row)
-    rows = await annotate_rows(conn, rows)
-    if since and rows:
-        rows = await _weekly_evidence(conn, rows, since)
-    return select_weekly_slate(rows)
+    entries = sorted(item["week_source_hands"], key=lambda e: e["played_at"])
+    try:
+        item["week_drill_urls"] = await queue_drill_urls_from_sources(
+            conn, entries, depths_for_scope(item["depth_scope"]))
+    except Exception as exc:
+        progress.warning("Online drill %s unavailable (%s)", item["id"], type(exc).__name__)
+        item["week_drill_urls"] = []
+
 
 
 async def bind_focus_queue_items(conn, focus: list[dict]) -> None:
@@ -265,21 +276,21 @@ async def bind_focus_queue_items(conn, focus: list[dict]) -> None:
 
 
 async def fetch_readback(conn, prev_focus, prev_at) -> list[dict] | None:
-    """Keep prescriptions distinct even when live and online share a representative leaf."""
+    """Historical live prescriptions never count toward online progress."""
+    prev_focus = [f for f in prev_focus or [] if f.get("source", "online") == "online"]
     if not prev_focus or not prev_at:
         return None
     rows = await conn.fetch(f"""
         SELECT q.slot, count(d.gtow_hand_id) n, avg(d.ev_loss_bb)*100 per100
-        FROM unnest($1::text[], $2::boolean[], $3::text[]) WITH ORDINALITY
-             AS q(key, parent, source, slot)
+        FROM unnest($1::text[], $2::boolean[]) WITH ORDINALITY
+             AS q(key, parent, slot)
         LEFT JOIN {_SOURCED_DECISIONS} AS d
-          ON d.source=q.source AND d.played_at >= $4
+          ON d.source='online' AND d.played_at >= $3
          AND NOT d.excluded AND NOT d.discarded AND d.confidence >= 0.8
          AND CASE WHEN q.parent THEN d.spot_parent ELSE d.spot_leaf END=q.key
         GROUP BY q.slot ORDER BY q.slot
     """, [f.get("diagnosis_key") or f.get("spot_leaf") for f in prev_focus],
-        [f.get("diagnosis_level") == "parent" for f in prev_focus],
-        [f.get("source", "online") for f in prev_focus], prev_at)
+        [f.get("diagnosis_level") == "parent" for f in prev_focus], prev_at)
     return [{
         "spot_leaf": f.get("spot_leaf"),
         "label": f.get("desc") or f.get("label") or f.get("spot_leaf"),
@@ -315,14 +326,9 @@ async def focus_history(conn) -> list[dict]:
     return out
 
 
-def weekly_focus_candidates(online, live, focus_k=2, focus_exclude=None) -> list[dict]:
-    """Reserve one seat for material live loss. Cooldown applies only to online data."""
+def weekly_focus_candidates(online, focus_k=2, focus_exclude=None) -> list[dict]:
+    """Pick independent online focus topics after cooldown."""
     picked = {}
-    for item in live:
-        row = item["row"]
-        if float(row.get("total_ev") or 0.0) >= LIVE_FOCUS_MIN_TOTAL_BB:
-            picked[row.get("diagnosis_key") or row.get("spot_leaf")] = dict(item, source="live")
-            break
     for item in online:
         if len(picked) >= focus_k:
             break
@@ -344,13 +350,14 @@ async def build(conn, window_label, prev_focus, min_n=50, *, since=None,
     excluded = await focus_exclusions(conn, await focus_history(conn), global_per100=global_avg * 100)
     online = await lb.leaderboard(
         conn, min_n=max(25, min_n // 2), top=8, since=since, family_mean=global_avg)
-    live = await lb.leaderboard(conn, min_n=1, top=8, since=since, source="live")
     top_hands = [dict(r) for r in await conn.fetch(
         top_hands_sql(since), *([since] if since else []))]
     honesty = await _honesty(conn)
     readback = await fetch_readback(conn, prev_focus, prev_at)
     data = compute_training_plan(window_label, weekly, online, top_hands, readback, honesty,
-                                 focus_exclude=excluded, live=live)
+                                 focus_exclude=excluded)
+    from src.training.live_weekly import fetch_live_topics
+    data["live_topics"] = await fetch_live_topics(conn)
     data["focus_excluded"] = sorted(excluded)
     slate = await fetch_drill_queue(conn, since=since)
     data["drill_queue"] = slate["picked"]

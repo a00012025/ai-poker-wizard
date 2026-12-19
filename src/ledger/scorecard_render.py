@@ -78,7 +78,39 @@ def _sample_html(sample: dict, source: str) -> str:
     return f'<div class="sub">· {hand} {board} 損失 {loss:.1f}bb {action}</div>'
 
 
+_SCOPE_NOTE = ("整體指標只計高信心線上決策。現場練習只依已記錄的錯誤排序，"
+               "不代表整體錯誤率。線上翻牌後採 chipEV 評分，翻牌前涉及 limp 的決策不納入。")
+
+
+def _live_summary(d, *, telegram=False):
+    """Each row carries its own verified drill, never a topic-wide shortcut."""
+    topics = d.get("live_topics")
+    if not topics:
+        return
+    from src.training.queue_feed import LIVE_QUEUE_WINDOW_DAYS
+
+    yield f"現場重點練習｜近 {LIVE_QUEUE_WINDOW_DAYS} 天", None
+    for rank, topic in enumerate(topics, 1):
+        yield (f"{rank}. {topic['label']} — {topic['n']} 次失誤，"
+               f"合計損失 {topic['total_ev_loss_bb']:.2f} bb"), None
+        lines = topic["lines"]
+        for line in lines[:2] if telegram else lines:
+            label = line["label"]
+            if telegram and len(label) > 110:
+                label = label[:109] + "…"
+            url = line.get("drill_url")
+            note = "（僅復盤）" if "drill_url" in line and not url else ""
+            yield (f"  ↳ {label} · {len(line['sources'])} 次，"
+                   f"{line['total_ev_loss_bb']:.2f} bb{note}"), url
+        if telegram and len(lines) > 2:
+            yield f"  另有 {len(lines) - 2} 條行動線，點下方按鈕查看。", None
+
+
 def render_html(d: dict) -> str:
+    live = ""
+    for text, url in _live_summary(d):
+        link = f' <a href="{escape(url)}">Custom Drill</a>' if url else ""
+        live += f'<div>{escape(text)}{link}</div>'
     spark = _svg_sparkline([w["per100"] for w in d["weekly_series"]])
     lb_rows = "".join(
         f"<tr><td>{escape(spot_desc_zh(r))}"
@@ -124,7 +156,8 @@ def render_html(d: dict) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>訓練計畫 {escape(d['window'])}</title><style>{_STYLE}</style></head><body>
 <h1>週訓練計畫</h1><div class="sub">統計期間：{escape(d['window'])}</div>
-<h2>主指標：平均 EV 損失 / 100 決策</h2>
+{live}
+<h2>線上主指標：平均 EV 損失 / 100 決策</h2>
 <div class="metric">{d['per100']:.2f}<span class="sub"> bb/100 · 共 {d.get('hands', d.get('n', 0))} 手 · 週變化 {_trend(d['delta'])}</span></div>{spark}
 <h2>本週最該練的情境（先作答，再練）</h2>{focus_html or '<div class="sub">目前沒有樣本足夠的焦點</div>'}
 {('<h2>列入練習後的實戰追蹤</h2>'+rb) if rb else ''}
@@ -132,7 +165,7 @@ def render_html(d: dict) -> str:
 <div class="note">優先順序已考慮樣本數；表中顯示原始平均 EV 損失。</div>
 <table><tr><th>情境類型</th><th>平均 EV 損失 bb/100</th><th>樣本決策</th></tr>{lb_rows}</table>
 <h2>最貴 3 手</h2>{top}
-<h2>資料口徑</h2><div class="sub">整體指標與其他節點僅納入高信心線上決策；焦點另看本週高信心線下牌，但與線上分開排序。翻牌後採 chipEV 評分，翻牌前涉及 limp 的決策不納入。</div>
+<h2>資料口徑</h2><div class="sub">{_SCOPE_NOTE}</div>
 </body></html>"""
 
 
@@ -199,8 +232,13 @@ def weekly_tg_html(week: str, d: dict, *, recommendations=None) -> str:
         trend = f"與上週相同（上週 {previous_hands} 手）"
 
     L = [f"🃏 <b>本週該練的地方</b>（{escape(week)}）", ""]
+    if d.get("live_topics"):
+        summaries = _live_summary(d, telegram=True)
+        L.append(f"🎯 <b>{escape(next(summaries)[0])}</b>")
+        L.extend(escape(text) for text, _ in summaries)
+        L.append("")
     if d.get("has_current_week_data", True):
-        L.append(f"這週共 <b>{hands} 手</b>，平均 EV 損失為 "
+        L.append(f"這週線上共 <b>{hands} 手</b>，平均 EV 損失為 "
                  f"<b>{per100:.2f} bb/100</b>；{trend}。")
     else:
         L.append(f"這週尚無符合統計口徑的線上手牌（<b>0 手</b>）；"
@@ -209,7 +247,7 @@ def weekly_tg_html(week: str, d: dict, *, recommendations=None) -> str:
     dq = ordered_queue(d) if recommendations is None else recommendations
     if dq:
         L.append("")
-        L.append("<b>📌 本週建議（EV 優先）：</b>")
+        L.append("<b>📌 本週線上練習</b>" if "live_topics" in d else "<b>📌 本週建議（EV 優先）</b>")
         for qi, q in enumerate(dq, 1):
             track = q.get("track", "online")
             source = "線下" if track == "live" else "線上"
@@ -223,13 +261,15 @@ def weekly_tg_html(week: str, d: dict, *, recommendations=None) -> str:
                 n_sources = q.get("week_n_sources", q.get("n_sources", 1))
                 L.append(f"{qi}. 🎯 [訓練·{source}] {escape(lbl)} — {n_sources} 手，"
                          f"EV 損失合計 {ev:.1f} bb{note}")
+                if q.get("week_drill_urls") == []:
+                    L.append("  ↳ 無法建立線上專屬練習，僅供復盤。")
                 bias = telegram_bias_summary(q)
                 if bias:
                     L.append(f"  ↳ {escape(bias)}")
     remaining = backlog_remaining(d)
     if remaining and len(dq) < QUEUE_SLOTS:
         L.append("")
-        L.append(f"本週沒有更多新的漏洞 — 這是好消息。佇列裡還有 {remaining} 項"
+        L.append(f"佇列裡還有 {remaining} 項"
                  "沒完成的舊處方，想加練用 /queue。")
 
     readback = d.get("readback") or []
@@ -244,12 +284,7 @@ def weekly_tg_html(week: str, d: dict, *, recommendations=None) -> str:
         L.append("  這是提早回饋，仍需更多實戰樣本確認是否真的學會。")
 
     L.append("")
-    L.append("🎯 <b>本週目標</b>：完成以上訓練與復盤建議。")
-
-    L.append("")
-    L.append("⚠️ <b>統計口徑</b>：整體指標與線上排序只算高信心線上決策；"
-             "線下牌保留較高訓練權重，但不和線上混算。翻牌後採 chipEV 評分，"
-             "翻牌前涉及 limp 的決策不納入。")
+    L.append(f"⚠️ <b>統計口徑</b>　{_SCOPE_NOTE}")
     return "\n".join(L)
 
 
@@ -262,7 +297,10 @@ def weekly_tg_payload(week: str, d: dict) -> dict:
     source hands (qsrc); review items additionally carry 🔗 復盤 + ✔ 完成
     (qcl) + ➕ 加練 (qex) (§7/§6.2).
     """
-    buttons: list[list[dict]] = []
+    buttons = [
+        [{"text": f"🎯 現場 {i + 1} · 練習與原手", "callback_data": f"wlive:{week}:{i}:0"}]
+        for i, _ in enumerate(d.get("live_topics") or [])
+    ]
     recommendations = ordered_queue(d)
     for qi, q in enumerate(recommendations, 1):
         qid = q.get("id")
@@ -294,8 +332,13 @@ def weekly_tg_payload(week: str, d: dict) -> dict:
         else:
             row = []
             if qid is not None:
-                row.append({"text": f"🎯 練 {qi}",
-                            "callback_data": f"qdet:{qid}:0:plan"})
+                if "week_drill_urls" in q:
+                    urls = q["week_drill_urls"]
+                    for index, url in enumerate(urls, 1):
+                        suffix = f"-{index}" if len(urls) > 1 else ""
+                        row.append({"text": f"🎯 練 {qi}{suffix}", "url": url})
+                else:
+                    row.append({"text": f"🎯 練 {qi}", "callback_data": f"qdet:{qid}:0:plan"})
                 if q.get("week_analyze_url"):
                     row.append({"text": f"🃏 看手 {qi}",
                                 "url": q["week_analyze_url"]})
@@ -309,7 +352,8 @@ def weekly_tg_payload(week: str, d: dict) -> dict:
 
 def preview_summary_md(d: dict) -> str:
     L = [f"# 訓練計畫預覽（{d['window']}）", "",
-         "## 主指標", f"- 平均 EV 損失：**{d['per100']:.2f} bb/100**"
+         *(text + (f" [Custom Drill]({url})" if url else "") for text, url in _live_summary(d)),
+         "## 線上主指標", f"- 平均 EV 損失：**{d['per100']:.2f} bb/100**"
          f"（共 {d.get('hands', d.get('n', 0))} 手；週變化 {d['delta']:+.2f}）",
          f"- 已累積：{len(d['weekly_series'])} 週資料", "", "## 本週最該練的情境",
          "優先順序已考慮樣本數；下方顯示原始平均 EV 損失。"]
@@ -332,7 +376,5 @@ def preview_summary_md(d: dict) -> str:
             label += f"｜{r['action_bias']['label']}"
         L.append(f"| {label} | {r['avg_ev']*100:.2f} | {r['n']} |")
     L.append("")
-    L.append("## 資料口徑\n- 整體指標與其他節點只算高信心線上決策；"
-             "焦點另看高信心線下牌，但不和線上混算。翻牌後採 chipEV 評分，"
-             "翻牌前涉及 limp 的決策不納入。")
+    L.append(f"## 資料口徑\n- {_SCOPE_NOTE}")
     return "\n".join(L)

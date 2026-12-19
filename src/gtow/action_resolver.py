@@ -179,6 +179,7 @@ def _resolve_street_codes(
     raw_actions: list[dict],
     stop_after_n: int,
     actual_pot: float = 0.0,
+    stacks: str = "",
 ) -> tuple[str, float]:
     """Resolve actions for one postflop street, emitting only actions[0:stop_after_n].
 
@@ -220,7 +221,7 @@ def _resolve_street_codes(
             lines = {**prior_streets, street_key: "-".join(out_tokens)}
             available = _available_actions(
                 gametype=gametype, depth=depth, preflop_actions=preflop_actions,
-                board=board_so_far, stacks="",
+                board=board_so_far, stacks=stacks,
                 **{f"{stage}_actions": lines.get(stage, "") for stage in STREET_ORDER[1:]},
             )
             code = _resolve_one_raise(
@@ -327,7 +328,10 @@ def resolve_actions_for_deviation(
         hand_data.get("tournament_type") == "icm"
         or str(gametype).startswith("MTTGeneral_ICM")
     )
-    if street == "preflop" and is_explicit_icm:
+    if gametype == "MTTGeneral_8m" and hand_data.get("stacks") and not is_explicit_icm:
+        depth = float(hand_data["depth"])
+        stacks = hand_data["stacks"]
+    elif street == "preflop" and is_explicit_icm:
         icm_params = hand_data.get("_icm_params")
         if not icm_params and hand_data.get("tournament_type") == "icm":
             from src.solver.icm_modes import find_icm_params
@@ -435,7 +439,7 @@ def resolve_actions_for_deviation(
             if i + 1 < target_idx:
                 resolved, actual_pot = _resolve_street_codes(
                     gametype, depth, preflop_codes, board_now, prior, s_name,
-                    actions, stop_after_n=len(actions), actual_pot=actual_pot,
+                    actions, stop_after_n=len(actions), actual_pot=actual_pot, stacks=stacks,
                 )
                 prior[s_name] = resolved
                 if s_name == "flop":
@@ -449,7 +453,7 @@ def resolve_actions_for_deviation(
                 raw_stop = _hero_action_to_raw_index(actions, hero_pos_8, action_index)
                 resolved, actual_pot = _resolve_street_codes(
                     gametype, depth, preflop_codes, board_now, prior, s_name,
-                    actions, stop_after_n=raw_stop, actual_pot=actual_pot,
+                    actions, stop_after_n=raw_stop, actual_pot=actual_pot, stacks=stacks,
                 )
                 if s_name == "flop":
                     flop_codes = resolved
@@ -471,6 +475,12 @@ def resolve_actions_for_deviation(
         hand_data, hero_pos_8, preflop_codes, street, positions)
     preflop_tokens = [token for token in preflop_codes.split("-") if token]
     preflop_actors = replay_actors(preflop_tokens, positions)
+    if street == "preflop":
+        # A squeeze can reopen the action to an earlier seat for a 4bet.
+        raisers = [pos for pos, code in zip(preflop_actors, preflop_tokens)
+                   if code.startswith(("R", "AI")) and pos != hero_pos_8]
+        if raisers:
+            villain_pos = raisers[-1]
     opener_pos = next((pos for pos, code in zip(preflop_actors, preflop_tokens)
                        if code.startswith("R") or code == "AI"), None)
 

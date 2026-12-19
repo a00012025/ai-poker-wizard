@@ -506,7 +506,7 @@ class PokerWizardBot:
         add(MessageHandler(filters.PHOTO | filters.Document.ALL, self.handle_upload))
         # Specific callbacks must precede the catch-all follow-up handler.
         callbacks = [
-            (r"^(lvd|lvs|ors|lvpg|lvadd|lvwhy|lvr|qcl|qpg|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
+            (r"^(lvd|lvs|ors|lvpg|lvadd|lvwhy|lvr|wlive|qcl|qpg|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
              self.handle_live_button),
             (r"^(hdm|hds):", self.handle_review_drill_button),
             (r"^fullingest:", partial(uploads.handle_fullingest_button, self)),
