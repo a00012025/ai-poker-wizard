@@ -51,6 +51,17 @@ ChatGPT 套件與送審案見[送審草稿](CHATGPT_SUBMISSION.md)。
 2. 複製[環境範本](../.env.mcp.example)至私有 `.env.mcp` 填齊六項必填值（`APW_ALLOWED_TELEGRAM_ID` 維持單一 owner；選填 `APW_MCP_ADDITIONAL_TELEGRAM_IDS` 僅列審核帳號）。正式環境固定 `APW_MCP_RESOURCE=https://mcp.ai-poker-wizard.app/mcp`，須與 Auth0 API Identifier 與 JWT `aud` 一致，並為核准 client 設 `review:read` grant。
 3. 依[部署技能](../.claude/skills/deploy-production/SKILL.md)部署 Workers 並核對[路由邊界](PRODUCTION.md#部署邊界)。保留 `Host`、`Authorization`，僅允許 POST、限制 body 32 KiB，停用 bearer 與 body 日誌。
 
+### ChatGPT 與 Claude 自助連線
+
+[使用者設定](../README.md#在-chatgpt-或-claude-設定賽後複盤-mcp)與公開上架分開。Auth0 啟用 `client_id_metadata_document_supported`、RFC 8707 compatibility 與 RFC 9207，保持動態註冊關閉。用 Import from URL 手動匯入下列 CIMD，核對 callback 和驗證方式。
+
+| 平台 | CIMD | Callback | Token endpoint 驗證 |
+|---|---|---|---|
+| ChatGPT | `https://chatgpt.com/oauth/client.json` | `https://chatgpt.com/connector_platform_oauth_redirect` | `private_key_jwt` |
+| Claude | `https://claude.ai/oauth/mcp-oauth-client-metadata` | `https://claude.ai/api/mcp/auth_callback` | `none`，搭配 PKCE |
+
+只有 Telegram 連線開放給第三方應用。用 Auth0 內部 Client ID 對正式 MCP API 個別核發 user grant，僅授予 `review:read`。保留現有預註冊應用，將兩個新應用的內部 ID 和完整 CIMD URL 加到 Action 的 `APW_CLIENTS` 及私有 `.env.mcp` 的 `APW_OAUTH_CLIENT_IDS`，用逗號分隔並精確比對。分別部署 Action 與 Worker。審核專用的 `APW_CHATGPT_CLIENT` 維持原值。撤銷時移除該應用的 grant 及兩份清單中的 ID 和 URL，重新部署。
+
 ### Auth0 審核帳號
 
 [Post Login Action](../cloudflare/auth0_login.cjs) 於 Auth0 獨立部署，secrets 設 `APW_CLIENTS`、`APW_CHATGPT_CLIENT`、`APW_ACTOR_CLAIM`、`APW_REVIEWER_SUB`、`APW_REVIEWER_ID`。帳密連線限 ChatGPT 審核用途，Auth0 `app_metadata` 設 `apw_role=chatgpt_reviewer` 與相符 `apw_user_id` 並加入 `APW_MCP_ADDITIONAL_TELEGRAM_IDS`。Telegram ID `< 2^52`，審核帳號用 `2^52` 至 `2^53−1`，不得沿用真人帳號；撤銷時移除該 ID 重新部署並停用帳號。

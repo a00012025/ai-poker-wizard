@@ -11,9 +11,9 @@ const account = {
   user_id: 'auth0|review',
   app_metadata: {apw_role: 'chatgpt_reviewer', apw_user_id: reviewer},
 };
-async function login(user, client = 'chatgpt', connection = 'Username-Password-Authentication') {
+async function login(user, client = 'chatgpt', connection = 'Username-Password-Authentication', config = secrets) {
   const result = {};
-  await onExecutePostLogin({secrets, user, client: {client_id: client}, connection: {name: connection}}, {
+  await onExecutePostLogin({secrets: config, user, client: {client_id: client}, connection: {name: connection}}, {
     access: {deny() {result.denied = true;}},
     accessToken: {setCustomClaim(key, value) {result[key] = value;}},
   });
@@ -40,4 +40,16 @@ test('Telegram preserves each user and cannot supply a reviewer identity', async
     assert.deepEqual(await telegram(reviewer), {denied:true});
     assert.deepEqual(await telegram(undefined), {denied:true});
   }
+});
+
+test('CIMD clients can only sign in through Telegram and must match exactly', async () => {
+  const clients = ['https://chatgpt.com/oauth/client.json', 'https://claude.ai/oauth/mcp-oauth-client-metadata'];
+  const config = {...secrets, APW_CLIENTS: `chatgpt, other, ${clients.join(', ')}, `};
+  const telegram = client => login({telegram_id:'73'}, client, 'telegram-oidc', config);
+  for (const client of clients) {
+    assert.deepEqual(await telegram(client), {actor:'73'});
+    assert.deepEqual(await login(account, client, 'Username-Password-Authentication', config), {denied:true});
+    assert.deepEqual(await telegram(client + '/'), {});
+  }
+  for (const invalid of ['', ' ']) assert.deepEqual(await telegram(invalid), {});
 });
