@@ -14,11 +14,11 @@ CRON = "0 21 * * *"
 MCP = "https://mcp.ai-poker-wizard.app/mcp"
 
 
-def worker_bindings(request):
+def worker_metadata(request):
     header = f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode()
     parts = BytesParser().parsebytes(header + request.read()).get_payload()
     metadata = next(p for p in parts if p.get_param("name", header="content-disposition") == "metadata")
-    return {b["name"]: b for b in json.loads(metadata.get_payload())["bindings"]}
+    return json.loads(metadata.get_payload())
 
 
 @pytest.fixture
@@ -103,7 +103,8 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 return httpx.Response(200,json={"success":True,"result":{"queue_id":"q"}})
             if request.method == "PUT" and request.url.path.endswith(("/apw-hands", "/apw-ranges", "/apw-mcp")):
                 name = request.url.path.rsplit("/",1)[1]
-                bindings = worker_bindings(request)
+                metadata = worker_metadata(request)
+                bindings = {b["name"]: b for b in metadata["bindings"]}
                 keys[name] = bindings["APW_HAND_KEY"]["text"]
             if request.method == "PUT" and request.url.path.endswith("/apw-mcp"):
                 assert keys["apw-hands"] == keys["apw-ranges"] == keys["apw-mcp"]
@@ -115,10 +116,12 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                     assert bindings[field]["type"] == "secret_text"
                 assert not ({"BOT_TOKEN","APW_ORIGIN_KEY","GTOW_SYNC_PEPPER","SUPABASE_CONN","OPENAI_API_KEY"} & bindings.keys())
             if request.method == "PUT" and request.url.path.endswith("/apw-ranges"):
+                assert not metadata.get("placement")
                 assert bindings["APW_HAND_KEY"]["type"] == "secret_text"
                 assert not ({"BOT_TOKEN","SUPABASE_SERVICE_ROLE_KEY","OPENAI_API_KEY"} & bindings.keys())
             if request.method == "PUT" and request.url.path.endswith("/apw-hands"):
                 assert b"src/solver/_catalog.py" in request.read()
+                assert metadata["placement"] == {"region": "aws:ap-northeast-2"}
                 assert bindings["SQL"]["service"] == "apw-db"
                 assert bindings["RANGES"]["service"] == "apw-ranges"
                 assert "APW_DB_KEY" in bindings
@@ -126,7 +129,9 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 assert not ({"SUPABASE_SERVICE_ROLE_KEY","SUPABASE_URL"} & bindings.keys())
                 assert bindings["GTOW_SYNC_PEPPER"]["type"] == "secret_text" and b"SUPABASE_CONN" not in request.read()
             if request.method == "PUT" and request.url.path.endswith("/apw-api"):
-                telegram = worker_bindings(request)["TELEGRAM_DB"]
+                api = worker_metadata(request)
+                assert not api.get("placement")
+                telegram = next(b for b in api["bindings"] if b["name"] == "TELEGRAM_DB")
                 assert (telegram["service"], telegram["entrypoint"]) == ("apw-db", "TelegramDB")
                 assert b"APW_ORIGIN_KEY" not in request.read() and b"SUPABASE_SERVICE_ROLE_KEY" in request.read()
                 assert b"apw-hands" in request.read() and b"private-test-key" not in request.read()
