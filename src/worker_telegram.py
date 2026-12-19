@@ -1,0 +1,98 @@
+"""Run one webhook delivery in an isolated Worker with the shared command map."""
+
+import logging
+import re
+from types import SimpleNamespace
+
+from src.database import Database
+from src.ledger import archive
+from src.gtow.api import current_identity, has_scoped_transport
+from src.poker_session import PokerSession
+from src.telegram_bot.bot import PokerWizardBot
+from src.telegram_bot.transport import Telegram, parse_update
+from src.telegram_webhook import dispatch_update
+
+
+class ScopedDatabase(Database):
+    async def get_user_gto_token(self, user_id):
+        # Solver transport is already authenticated by the caller. Never pull
+        # raw refresh credentials into a Telegram handler.
+        return "scoped" if has_scoped_transport() and current_identity()[2] == user_id else None
+
+
+class WorkerApplication:
+    def __init__(self, wizard, api):
+        self.bot = api
+        self.bot_data = {}
+        self.wizard = wizard
+        self.ingest = None
+
+    async def process_update(self, update):
+        self.ingest = False
+        wizard = self.wizard
+        context = SimpleNamespace(bot=self.bot, application=self, args=[])
+        query = update.callback_query
+        if query:
+            for pattern, handler in wizard.callback_handlers():
+                if pattern is None or re.match(pattern, query.data):
+                    await handler(update, context)
+                    self.ingest = wizard._is_owner(update) and query.data == "fullingest:confirm"
+                    return
+        message = update.message
+        if not message.text:
+            if message.photo or message.document:
+                await wizard.handle_upload(update, context)
+            return
+        first = update.entities[0] if update.entities else {}
+        if first.get("type") != "bot_command" or first.get("offset") != 0:
+            await wizard.handle_message(update, context)
+            return
+        command, _, target = message.text[1 : first["length"]].lower().partition("@")
+        if target:
+            info = await self.bot.call("getMe")
+            if info["username"].lower() != target:
+                return
+        if command == "settoken":
+            await message.reply_text("請私訊 Bot 輸入 /pair，透過 Chrome Extension 同步帳號。")
+            return
+        context.args = message.text.split()[1:]
+        for names, handler in wizard.command_handlers():
+            if command in ([names] if isinstance(names, str) else names):
+                await handler(update, context)
+                self.ingest = wizard._is_owner(update) and command == "ingest"
+                return
+
+
+async def run(pool, env, services, update):
+    api = Telegram(services.tg)
+    parsed = parse_update(api, update)
+    if not parsed:
+        return False
+    if has_scoped_transport() and current_identity()[2] != parsed.effective_user.id:
+        raise ValueError("Wrong Telegram user scope")
+    db = ScopedDatabase()
+    db.pool = pool
+    coach = None
+    if str(parsed.effective_user.id) == env.APW_ALLOWED_TELEGRAM_ID:
+        coach = getattr(services, "coach", None)
+    session = PokerSession(db=db, client=services.client, coach_mcp=coach)
+    wizard = PokerWizardBot(
+        token=env.BOT_TOKEN,
+        session_manager=session,
+        db=db,
+        logger=logging.getLogger("worker.telegram"),
+    )
+    wizard.request_scoped = True
+    wizard.sync_pepper = getattr(env, "GTOW_SYNC_PEPPER", None)
+    wizard.admin_chat_id = int(env.ADMIN_CHAT_ID)
+    app = WorkerApplication(wizard, api)
+    wizard.application = app
+    with archive.bind(pool):
+        await dispatch_update(pool, app, wizard, parsed)
+    if app.ingest is None and wizard._is_owner(parsed):
+        # Queue publish can fail after commit. Wake an already admitted request
+        # without repeating either its INSERT or the Telegram confirmation.
+        if parsed.callback_query:
+            return parsed.callback_query.data == "fullingest:confirm"
+        return bool(re.match(r"^/ingest(?:@\w+)?(?:\s|$)", parsed.message.text or "", re.I))
+    return bool(app.ingest)

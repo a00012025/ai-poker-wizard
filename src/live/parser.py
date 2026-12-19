@@ -8,7 +8,6 @@ import re
 import time
 from typing import Literal
 
-from openai import OpenAI
 from pydantic import BaseModel, Field, field_validator
 
 from src.hands.position_constants import POSITION_ORDERS
@@ -461,8 +460,26 @@ def _replay_and_lock_live_tokens(block: str, tokenized: dict, *,
     return gated
 
 
+def worker_responses(client):
+    """Bridge synchronous token replay to the current Worker's async HTTP client."""
+    def create(**params):
+        from pyodide.ffi import run_sync
+        return run_sync(client.responses.create(**params))
+    return create
+
+
+def _token_format():
+    schema = LiveTokenizedHand.model_json_schema()
+    for obj in [schema, *schema["$defs"].values()]:
+        obj["additionalProperties"] = False
+        obj["required"] = list(obj["properties"])
+        for field in obj["properties"].values():
+            field.pop("default", None)
+    return {"type": "json_schema", "strict": True, "name": "LiveTokenizedHand", "schema": schema}
+
+
 def parse_block(block: str, client=None, model: str | None = None,
-                *,
+                *, create_response=None,
                 allow_missing_hand: bool = False) -> dict | None:
     """Tokenize one live hand, deterministically replay it, then lock cards.
 
@@ -500,31 +517,38 @@ def parse_block(block: str, client=None, model: str | None = None,
 
     if client is None and (hand := replay_standard()) is not None:
         return hand
-    client = client or OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+    if client is None and create_response is None:
+        from openai import OpenAI
+        client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
     model = model or os.getenv("OPENAI_LIVE_PARSE_MODEL", "gpt-6-luna")
     reasoning_effort = os.getenv("OPENAI_LIVE_PARSE_REASONING_EFFORT", "high")
     for attempt in range(2):
         try:
-            resp = client.responses.parse(
+            params = dict(
                 model=model,
                 input=[
                     {"role": "system", "content": LIVE_TOKEN_PROMPT},
                     {"role": "user", "content": block},
                 ],
-                text_format=LiveTokenizedHand,
                 reasoning={"effort": reasoning_effort},
                 max_output_tokens=6000,
             )
-            if resp.output_parsed is None:
+            if create_response is not None:
+                response = create_response(**params, text={"format": _token_format()})
+                parsed = LiveTokenizedHand.model_validate_json(response.output_text)
+            else:
+                parsed = client.responses.parse(**params, text_format=LiveTokenizedHand).output_parsed
+            if parsed is None:
                 raise ValueError("OpenAI live tokenizer returned no parsed hand")
-            tokenized = resp.output_parsed.model_dump(exclude_none=True)
+            tokenized = parsed.model_dump(exclude_none=True)
             return _replay_and_lock_live_tokens(
                 block, tokenized, allow_missing_hand=allow_missing_hand)
         except LiveReplayError as exc:
             return {"_refused": [str(exc)]}
         except Exception as exc:
             if attempt == 0:
-                time.sleep(1.0)
+                if create_response is None:
+                    time.sleep(1.0)
                 continue
             if (hand := replay_standard()) is not None:
                 return hand

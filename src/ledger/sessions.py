@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -73,51 +72,34 @@ async def rebuild():
     load_dotenv(ROOT / ".env")
     conn = await asyncpg.connect(os.environ["SUPABASE_CONN"], statement_cache_size=0)
     try:
-        started = time.monotonic()
-        # online-only: live hands carry a synthetic capture timestamp, not a
-        # real play time — clustering them would fabricate sessions.
-        fetch_started = time.monotonic()
-        rows = await conn.fetch(
-            "SELECT gtow_hand_id, played_at, tournament_id FROM ledger_hands "
-            "WHERE source='online' ORDER BY played_at")
-        fetch_s = time.monotonic() - fetch_started
-        cluster_started = time.monotonic()
-        sessions = cluster_sessions([dict(r) for r in rows])
-        cluster_s = time.monotonic() - cluster_started
-        write_started = time.monotonic()
         async with conn.transaction():
-            await conn.execute("UPDATE ledger_hands SET session_id=NULL")
-            await conn.execute("DELETE FROM ledger_sessions")
-            assignments: list[tuple[str, int]] = []
-            for s in sessions:
-                sid = await conn.fetchval(
-                    "INSERT INTO ledger_sessions (started_at, ended_at, duration_min, "
-                    "tournaments, max_concurrent_tables, hands_count) "
-                    "VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
-                    s["started_at"], s["ended_at"], s["duration_min"],
-                    json.dumps(s["tournaments"]), s["max_concurrent_tables"], s["hands_count"])
-                assignments.extend((hid, sid) for hid in s["hand_ids"])
-            await conn.execute(
-                "CREATE TEMP TABLE tmp_ledger_session_assign "
-                "(gtow_hand_id text PRIMARY KEY, session_id bigint) ON COMMIT DROP")
-            await conn.copy_records_to_table(
-                "tmp_ledger_session_assign",
-                records=assignments,
-                columns=("gtow_hand_id", "session_id"),
-            )
-            await conn.execute(
-                "UPDATE ledger_hands h SET session_id=a.session_id "
-                "FROM tmp_ledger_session_assign a "
-                "WHERE h.gtow_hand_id=a.gtow_hand_id AND h.source='online'")
-        write_s = time.monotonic() - write_started
-        elapsed_s = time.monotonic() - started
-        print(
-            "[session-perf] rebuild "
-            f"elapsed_s={elapsed_s:.3f} fetch_s={fetch_s:.3f} "
-            f"cluster_s={cluster_s:.3f} write_s={write_s:.3f} "
-            f"hands={len(rows)} sessions={len(sessions)}",
-            flush=True,
-        )
-        print(f"SESSIONS rebuilt: {len(sessions)}")
+            count = await rebuild_online(conn)
+        print(f"SESSIONS rebuilt: {count}")
     finally:
         await conn.close()
+
+
+async def rebuild_online(conn):
+    """Batch the existing clustering result over a single Hyperdrive transaction."""
+    rows = await conn.fetch(
+        "SELECT gtow_hand_id, played_at, tournament_id FROM ledger_hands "
+        "WHERE source='online' ORDER BY played_at")
+    sessions = cluster_sessions(rows)
+    await conn.execute("UPDATE ledger_hands SET session_id=NULL WHERE source='online'")
+    await conn.execute("DELETE FROM ledger_sessions")
+    await conn.execute("""
+        WITH batches AS (
+          SELECT * FROM jsonb_to_recordset($1::jsonb) AS j(
+            started_at timestamptz, ended_at timestamptz, duration_min real, tournaments jsonb,
+            max_concurrent_tables int, hands_count int, hand_ids text[])
+        ), inserted AS (
+          INSERT INTO ledger_sessions(started_at,ended_at,duration_min,tournaments,max_concurrent_tables,hands_count)
+          SELECT started_at,ended_at,duration_min,tournaments,max_concurrent_tables,hands_count
+            FROM batches ORDER BY started_at RETURNING id, started_at
+        ), assignments AS (
+          SELECT id, unnest(hand_ids) AS hid FROM inserted JOIN batches USING (started_at)
+        )
+        UPDATE ledger_hands h SET session_id = a.id FROM assignments a
+          WHERE h.source='online' AND h.gtow_hand_id = a.hid
+    """, json.dumps(sessions, default=lambda stamp: stamp.isoformat()))
+    return len(sessions)

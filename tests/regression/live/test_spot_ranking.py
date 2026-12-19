@@ -1,9 +1,9 @@
-from scripts.backfill_spots import (
+from scripts.backfill_spots import select_files
+from src.ledger.ingest_spots import (
     INCREMENTAL_MISSING_SQL,
     READINESS_GAP_SQL,
     UPDATE_SQL,
     _row,
-    select_files,
 )
 from src.ledger.spot_leaderboard import is_fragile, leader_sql, rank_hierarchical_rows
 from src.ledger.spot_taxonomy import _postflop_spot_base

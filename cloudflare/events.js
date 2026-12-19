@@ -1,0 +1,57 @@
+import {createClient} from '@supabase/supabase-js';
+import {syncService} from '../supabase/functions/gtow-sync/handler.ts';
+import {current,isLinked} from './gtow.ts';
+import {dailySlot,deadline,handleCron} from './cron.ts';
+import {postpone} from './deferred.ts';
+import {handleTelegram} from './telegram.ts';
+import {trainingHandlers,handleTrainingCron} from './training_sync.ts';
+import {handHandlers} from './hands.ts';
+import {executeTicket} from './execute.ts';
+
+async function dispatch(env,uid,path,body,access) {
+  const response=await env.HANDS.fetch('https://hands.internal/run',{
+    method:'POST',redirect:'manual',
+    headers:{'Content-Type':'application/json','X-APW-Hands':env.APW_HAND_KEY},
+    body:JSON.stringify({uid,path,body,access}),
+  });
+  if(!response.ok) throw Error('Private delivery failed');
+  const result=await response.json();
+  if(result.next===null) return;
+  if(result.next?.kind!=='ingest') throw Error('Incomplete delivery');
+  const next={kind:'ingest'};
+  if(result.next.request_id) next.request_id=result.next.request_id;
+  await env.EVENTS.send(next);
+}
+
+async function accessFor(env,uid) {
+  const {db}=syncService(env,createClient);
+  return await isLinked(db,uid)?current(db,uid):null;
+}
+
+export async function deliver(env,event) {
+  if(event.kind==='operation') {
+    if(!await executeTicket(event,env,{...trainingHandlers,...handHandlers}))
+      throw Error('Unsupported operation');
+    return;
+  }
+  if(event.kind==='telegram') {
+    const update=event.update;
+    if(await handleTelegram(update,env)) return;
+    const user=(update.callback_query??update.message)?.from;
+    if(!user || user.is_bot || !Number.isSafeInteger(user.id) || user.id<=0) return;
+    return dispatch(env,user.id,'telegram/update',update,await accessFor(env,user.id));
+  }
+  if(event.kind==='cron') {
+    if(event.resumed && Date.now()>=deadline(event)) return;
+    dailySlot(event);
+    if(await handleCron(event,env) || await handleTrainingCron(event,env)) return;
+    if(event.job==='daily_training_sync') return postpone(event,env);
+    if(event.job!=='weekly_scorecard') throw Error('Unknown schedule');
+  } else if(event.kind!=='ingest') throw Error('Unknown event');
+
+  const uid=Number(env.OWNER_CHAT_ID);
+  if(!Number.isSafeInteger(uid) || uid<=0) throw Error('Missing owner');
+  const access=await accessFor(env,uid);
+  if(!access) return postpone(event,env);
+  return dispatch(env,uid,event.kind==='ingest'?'jobs/ingest':'jobs/weekly',event,access);
+}

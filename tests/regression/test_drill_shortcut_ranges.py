@@ -4,6 +4,7 @@ from tests.regression.test_drill_hand_selector import _solution
 import pytest
 from unittest.mock import Mock
 from src.training.drill_shortcut_ranges import apply_shortcut_hand_groups
+from src.training.range_batch import RangeBatch, RangePause
 
 
 def url(action='RFI', hero='CO,BTN', opponent='', depths='30.125,40.125'):
@@ -62,3 +63,42 @@ def test_incomplete_range_is_never_published(budget, error):
     solve = Mock(side_effect=[_solution({"AA": 1}, hero_position="CO"), None])
     with pytest.raises(ValueError, match=error):
         apply_shortcut_hand_groups(url(hero="CO"), solution_loader=solve, max_requests=budget)
+
+
+def test_personal_range_resume_matches_uninterrupted_without_repeated_queries():
+    import json
+
+    link = url("vsSRP", "BB", "CO,BTN", "10.125,12.125,14.125,17.125,20.125,25.125")
+    queries = []
+
+    def actions(depth, preflop_actions, **kwargs):
+        queries.append(("raise",depth,preflop_actions))
+        return {"next_actions":{"available_actions":[
+            {"action":{"code":c}} for c in ("R2","R2.5","R3","RAI")] }}
+
+    def solve(depth, preflop_actions, **kwargs):
+        queries.append(("solve",depth,preflop_actions))
+        hand = "AA" if depth < 20 else "72o"
+        return _solution({hand:1},hero_position="BB")
+
+    loaders = dict(solution_loader=solve,next_actions_loader=actions,required_hands=["84o"])
+    baseline = apply_shortcut_hand_groups(link, **loaders)
+    assert len(queries) == 60
+    expected = queries.copy()
+    queries.clear()
+    cursor = None
+    for _ in range(4):
+        before = len(queries)
+        try:
+            result = apply_shortcut_hand_groups(link, batch=RangeBatch(cursor), **loaders)
+        except RangePause as pause:
+            cursor = json.loads(json.dumps(pause.cursor))
+            assert "strategy" not in str(cursor)
+            assert 0 < len(queries) - before <= 30
+        else:
+            break
+    else:
+        pytest.fail("did not finish")
+    assert cursor and queries == expected and result == baseline
+    with pytest.raises(ValueError):
+        apply_shortcut_hand_groups(url(), batch=RangeBatch(cursor), **loaders)

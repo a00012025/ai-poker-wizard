@@ -1,7 +1,6 @@
 """Cloudflare event validation and idempotent job delivery."""
 import asyncio
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -37,67 +36,29 @@ def test_invalid_trigger_cannot_start_jobs(monkeypatch, name, stamp, age):
 
 @pytest.mark.integration
 def test_cron_delivery_claims_only_canonical_slot_and_deduplicates(monkeypatch):
-    from src import main
-
     stamp = datetime(2026, 12, 20, 13, tzinfo=timezone.utc)
     monkeypatch.setattr(jobs, "_now", lambda: stamp + timedelta(minutes=1))
     name = "weekly_scorecard"
     pool = AsyncMock()
     pool.fetch.return_value = []
     pool.fetchrow.side_effect = [{"job": name, "scheduled_at": stamp}, None]
-    monkeypatch.setattr(main, "db", SimpleNamespace(pool=pool))
-    monkeypatch.setattr(main, "_run_script", AsyncMock(return_value=(1, "private output")))
-    payload = dict(kind="cron", job=name, scheduled_at=int(stamp.timestamp() * 1000) + 245)
+    handler = AsyncMock(side_effect=RuntimeError("private output"))
+    scheduled = int(stamp.timestamp() * 1000) + 245
     with pytest.raises(RuntimeError):
-        asyncio.run(main.process_event(None, payload))
-    asyncio.run(main.process_event(None, payload))
+        asyncio.run(jobs.dispatch(None, pool, {name: handler}, name, scheduled))
+    asyncio.run(jobs.dispatch(None, pool, {name: handler}, name, scheduled))
     assert pool.fetchrow.await_args.args[1:] == (name, stamp)
     assert pool.execute.await_args.args[1:] == (name, stamp, "failed", "RuntimeError")
-    main._run_script.assert_awaited_once()
+    handler.assert_awaited_once()
 
 
-@pytest.mark.integration
-def test_daily_delivery_drains_existing_ingest_after_interrupted_dispatch(monkeypatch):
-    from src import main
-    from src.ledger import ingest_runner
-
-    stamp = datetime(2026, 12, 20, 21, tzinfo=timezone.utc)
-    monkeypatch.setattr(jobs, "_now", lambda: stamp)
-    pool = AsyncMock()
-    pool.fetch.return_value = []
-    pool.fetchrow.return_value = None  # duplicate after daily enqueue
-    monkeypatch.setattr(main, "db", SimpleNamespace(pool=pool))
-    monkeypatch.setattr(ingest_runner, "process_next", AsyncMock(side_effect=[True, False]))
-    payload = dict(kind="cron", job="daily_ledger_ingest", scheduled_at=int(stamp.timestamp() * 1000))
-    asyncio.run(main.process_event(SimpleNamespace(bot=AsyncMock()), payload))
-    assert ingest_runner.process_next.await_count == 2
-
-
-@pytest.mark.integration
-def test_daily_delivery_enqueues_owner_once_before_draining(monkeypatch):
-    from src import main
-    from src.ledger import ingest_runner
-
-    stamp = datetime(2026, 12, 20, 21, tzinfo=timezone.utc)
-    monkeypatch.setattr(jobs, "_now", lambda: stamp)
-    monkeypatch.setenv("OWNER_CHAT_ID", "43")
-    pool = AsyncMock()
-    pool.fetch.return_value = []
-    pool.fetchrow.return_value = {"job": "daily_ledger_ingest", "scheduled_at": stamp}
-    monkeypatch.setattr(main, "db", SimpleNamespace(pool=pool))
-    queued = []
-
-    async def enqueue(query, owner, mode):
-        queued.append((owner, mode))
-        return "request-id"
-
-    async def claim(*args, **kwargs):
-        return queued.pop() if queued else None
-
-    pool.fetchval.side_effect = enqueue
-    monkeypatch.setattr(ingest_runner, "process_next", claim)
-    payload = dict(kind="cron", job="daily_ledger_ingest", scheduled_at=int(stamp.timestamp() * 1000))
-    asyncio.run(main.process_event(SimpleNamespace(bot=AsyncMock()), payload))
-    assert pool.fetchval.await_args.args[1:] == (43, "incremental")
-    assert not queued
-    assert pool.execute.await_args.args[1:] == ("daily_ledger_ingest", stamp, "done", None)
+def test_weekly_resumption_cannot_include_new_iso_week(monkeypatch):
+    stamp = datetime(2026, 12, 20, 13, tzinfo=timezone.utc)
+    ms = int(stamp.timestamp()*1000)
+    monkeypatch.setattr(jobs, "_now", lambda: stamp + timedelta(hours=2,minutes=59))
+    assert jobs._slot("weekly_scorecard", ms, resumed=True) == stamp
+    with pytest.raises(ValueError):
+        jobs._slot("weekly_scorecard", ms)
+    monkeypatch.setattr(jobs, "_now", lambda: stamp + timedelta(hours=3))
+    with pytest.raises(ValueError):
+        jobs._slot("weekly_scorecard", ms, resumed=True)

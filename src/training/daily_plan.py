@@ -1,16 +1,13 @@
 """Two independent quotas per training day. Rest days never consume a pair."""
 import json
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from src.taipei import TPE
 
 _TOPICS = json.loads(Path(__file__).with_name("daily_topics.json").read_text(encoding="utf-8"))
 TARGET = _TOPICS["target"]
-try:
-    TPE = ZoneInfo("Asia/Taipei")
-except ZoneInfoNotFoundError:
-    TPE = timezone(timedelta(hours=8))
 PREFLOP = _TOPICS["preflop"]
 POSTFLOP = _TOPICS["postflop"]
 MIXED, = _TOPICS["mixed"]

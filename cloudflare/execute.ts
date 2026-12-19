@@ -15,7 +15,7 @@ function safeResult(value:object) {
   return value;
 }
 
-export async function executeTicket<E extends SyncEnv>(
+export async function executeTicket<E extends SyncEnv & {EVENTS?:{send(event: {kind:"operation",ticket:string}):Promise<void>}}>(
   event:{kind:'operation',ticket:string}, env:E, handlers:Record<string,Handler<E>>,
   preflight:Record<string,Check>={},
 ):Promise<boolean> {
@@ -57,6 +57,16 @@ export async function executeTicket<E extends SyncEnv>(
     }
   } else if (op.state!=='exhausted') {
     throw new Error('Ticket unavailable');
+  }
+
+  if (status===200 && op.path==="drills/create" && "_range" in result) {
+    if (!env.EVENTS) throw new Error("Missing operation queue");
+    const {data,error}=await db.rpc("checkpoint_training_range",{
+      p_ticket:event.ticket,p_attempt:op.attempt,p_cursor:result._range,
+    });
+    if (error) throw new Error("Range checkpoint failed");
+    if (data) await env.EVENTS.send({kind:"operation",ticket:event.ticket});
+    return true;
   }
 
   const {error}=await db.rpc('finish_companion_operation',{

@@ -15,6 +15,7 @@ from typing import Callable
 from urllib.parse import parse_qsl, urlsplit
 
 
+from src.gtow import api
 from src.training.trainer_url import ALL_TRAINER_GROUPS
 
 
@@ -136,10 +137,17 @@ class GTOWDrillClient:
         self.refresh_token = refresh_token
         self.request_fn = request_fn
         self.scoped_request = scoped_request
+        self._tag_provider = None
+        self._tags = {}
 
     def _request(self, method: str, path: str, **kwargs):
+        if api.has_scoped_transport():
+            if api.current_identity()[2] != self.user_id:
+                raise PermissionError("Mismatched practice account")
+            request = self.scoped_request or api.scoped_provider().practice
+            return request(method, path, kwargs.get("json"))
         if self.scoped_request is not None:
-            return self.scoped_request(method, path, kwargs.get("json"))
+            raise PermissionError("Missing practice account")
 
         import requests
         from src.gtow.credentials import get_user_credentials, retry_after_unauthorized
@@ -180,6 +188,15 @@ class GTOWDrillClient:
 
     def ensure_tag(self, name: str) -> str:
         """Resolve a private practice tag to its UUID, creating it once."""
+        provider = api.scoped_provider()
+        if provider is not None:
+            if api.current_identity()[2] != self.user_id:
+                raise PermissionError("Mismatched practice account")
+            if self._tag_provider is not provider:
+                self._tag_provider = provider
+                self._tags.clear()
+            if name in self._tags:
+                return self._tags[name]
         tags = self._request("GET", "/tags/")
         existing = next((tag for tag in tags
                          if tag.get("name") == name and not tag.get("public")), None)
@@ -188,6 +205,8 @@ class GTOWDrillClient:
             existing = self._request("POST", "/tags/", json={
                 "name": name, "color_hex": color,
             })
+        if provider is not None:
+            self._tags[name] = str(existing["id"])
         return str(existing["id"])
 
     def ensure_drill(self, trainer_url: str, name: str, *,

@@ -73,6 +73,23 @@ def _four_bet(**open_size):
     ])
 
 
+def test_worker_preserves_live_token_schema_and_rules():
+    from types import SimpleNamespace
+
+    def respond(**params):
+        fmt = params["text"]["format"]
+        assert fmt["type"] == "json_schema" and fmt["strict"]
+        for obj in [fmt["schema"], *fmt["schema"]["$defs"].values()]:
+            assert obj["additionalProperties"] is False
+            assert all("default" not in item for item in obj["properties"].values())
+            assert set(obj["required"]) == set(obj["properties"])
+        return SimpleNamespace(output_text=json.dumps(_four_bet()))
+
+    hand = parse_block(_FOUR_BET, create_response=respond)
+    assert hand["hero_position"] == "BTN"
+    assert hand["preflop_actions"] == "F-F-F-F-R2-R6-F-F-R15-AI40"
+
+
 def test_tokenizer_guess_does_not_make_an_unpriced_open_exact():
     hand = replay_live_action_tokens(_FOUR_BET, _four_bet(size_bb=2))
     assert hand["_solver_assumptions"] == _ASSUMPTIONS

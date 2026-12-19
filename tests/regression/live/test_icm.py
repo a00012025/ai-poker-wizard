@@ -40,7 +40,7 @@ def test_icm_raw_seat_stacks_override_llm_seat_guess():
 
 @pytest.mark.integration
 def test_bubble_metadata_survives_three_streets_without_model(monkeypatch):
-    monkeypatch.setattr("src.live.parser.OpenAI", lambda **_: pytest.fail("unexpected API call"))
+    monkeypatch.setattr("openai.OpenAI", lambda **_: pytest.fail("unexpected API call"))
     hand = parse_block("Icm near bubble avg 30bb, bb has 80bb, hero hj has 14bb r2 KcQs bb call\n"
                        "Ts8c3d x x\nJc x x\n6c b2 fold")
     assert hand["tournament_type"] == "icm" and hand["phase"] == "15.2%"
@@ -128,7 +128,7 @@ def test_live_final_tables_are_not_percent_matched(stage):
 
 @pytest.mark.integration
 def test_compact_icm_header_belongs_to_next_live_hand(monkeypatch):
-    monkeypatch.setattr("src.live.parser.OpenAI", lambda **_: pytest.fail("unexpected API call"))
+    monkeypatch.setattr("openai.OpenAI", lambda **_: pytest.fail("unexpected API call"))
     h9, h10 = split_batch("""Eff 8bb sb call hero bb x Jc9h
 
 7s5s2s x x

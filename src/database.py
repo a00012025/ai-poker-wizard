@@ -7,7 +7,6 @@ import logging
 import os
 from datetime import datetime, timezone
 
-import asyncpg
 
 logger = logging.getLogger("poker_bot")
 
@@ -28,6 +27,7 @@ _REQUIRED_TABLES = [
     "daily_training",
     "companion_library",
     "scheduled_jobs",
+    "deferred_owner_work",
     "telegram_updates",
     "telegram_sessions",
     "companion_operations",
@@ -48,12 +48,13 @@ def _read_hand(raw) -> dict:
 
 class Database:
     def __init__(self):
-        self.pool: asyncpg.Pool | None = None
+        self.pool = None
 
     async def connect(
         self, dsn: str | None = None, retries: int = 3, delay: float = 5.0
     ):
         import asyncio
+        import asyncpg
 
         dsn = dsn or os.getenv("SUPABASE_CONN")
         if not dsn:

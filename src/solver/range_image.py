@@ -1,21 +1,18 @@
 """Generate 13x13 poker range grid images from solver data.
 
 Each cell represents one of the 169 starting hands (AA top-left, 22 bottom-right).
-Colors encode actions: fold=gray, call=green, raise=blue, big raise/all-in=red.
+Colors encode actions: fold=blue, call=green, raise=orange, big raise/all-in=red.
 Mixed strategies shown as proportional color splits within each cell.
 """
 from __future__ import annotations
 
-import io
-from PIL import Image, ImageDraw, ImageFont
+from src.solver.range_png import Canvas
 
 # Standard poker grid layout
 RANKS = "AKQJT98765432"
 CELL = 52          # cell size in pixels
 PAD = 2            # padding between cells
 HEADER = 20        # top/left header for rank labels
-FONT_SIZE = 14
-HAND_FONT_SIZE = 11
 
 
 def _hand_name(row: int, col: int) -> str:
@@ -42,10 +39,10 @@ COLOR_HEADER = (200, 200, 200)  # header text
 
 
 def _classify_actions(actions_freq: dict, action_solutions: list | None = None
-                      ) -> list[tuple[str, float, tuple]]:
+                      ) -> list[tuple[float, tuple]]:
     """Classify actions into at most 4 categories with colors.
 
-    Returns list of (label, freq, color) sorted by freq descending.
+    Returns (frequency, color) pairs in left-to-right display order.
     Groups raise sizes into at most 2 buckets: raise and big_raise/all-in.
     """
     fold_f = actions_freq.get("F", 0)
@@ -58,7 +55,7 @@ def _classify_actions(actions_freq: dict, action_solutions: list | None = None
             continue
         if freq < 0.005:
             continue
-        # Determine if this is a big raise (≥75% pot or all-in)
+        # Determine if this is a big raise (≥70% pot or all-in)
         is_big = code == "RAI"
         if not is_big and action_solutions:
             for asol in action_solutions:
@@ -73,18 +70,9 @@ def _classify_actions(actions_freq: dict, action_solutions: list | None = None
     small_raise_f = sum(f for _, f, big in raise_actions if not big)
     big_raise_f = sum(f for _, f, big in raise_actions if big)
 
-    result = []
-    if fold_f >= 0.005:
-        result.append(("fold", fold_f, COLOR_FOLD))
-    if call_f >= 0.005:
-        result.append(("call", call_f, COLOR_CALL))
-    if small_raise_f >= 0.005:
-        result.append(("raise", small_raise_f, COLOR_RAISE))
-    if big_raise_f >= 0.005:
-        result.append(("big", big_raise_f, COLOR_BIG_RAISE))
-
-    result.sort(key=lambda x: -x[1])
-    return result
+    bars = ((big_raise_f, COLOR_BIG_RAISE), (small_raise_f, COLOR_RAISE),
+            (call_f, COLOR_CALL), (fold_f, COLOR_FOLD))
+    return [(frequency, color) for frequency, color in bars if frequency >= 0.005]
 
 
 def _legend_labels(action_solutions: list | None, game: dict | None
@@ -142,97 +130,45 @@ def generate_range_grid(spot_solution: dict, position: str,
     img_w = HEADER + grid_size + 10
     img_h = title_h + HEADER + grid_size + legend_h + 5
 
-    img = Image.new("RGB", (img_w, img_h), COLOR_BG)
-    draw = ImageDraw.Draw(img)
-
-    # Try to load a good font, fall back to default
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", FONT_SIZE)
-        small_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", HAND_FONT_SIZE)
-    except (OSError, IOError):
-        font = ImageFont.load_default()
-        small_font = font
-
-    # Title
+    canvas = Canvas(img_w, img_h, COLOR_BG)
     if title:
-        draw.text((img_w // 2, 5), title, fill=COLOR_HEADER, font=font, anchor="mt")
+        canvas.text(img_w // 2, 6, title, COLOR_HEADER, centered=True)
 
-    # Draw header labels
     for i, rank in enumerate(RANKS):
-        x = HEADER + i * (CELL + PAD) + CELL // 2
-        draw.text((x, title_h + 2), rank, fill=COLOR_HEADER, font=small_font, anchor="mt")
-        y = title_h + HEADER + i * (CELL + PAD) + CELL // 2
-        draw.text((HEADER // 2, y), rank, fill=COLOR_HEADER, font=small_font, anchor="mm")
+        center = HEADER + i * (CELL + PAD) + CELL // 2
+        canvas.text(center, title_h+2, rank, COLOR_HEADER, centered=True)
+        canvas.text(HEADER // 2, title_h+center-7, rank, COLOR_HEADER, centered=True)
 
-    # Draw cells
     for row in range(13):
+        y = title_h + HEADER + row * (CELL + PAD)
         for col in range(13):
+            x = HEADER + col * (CELL + PAD)
             hand = _hand_name(row, col)
-            x0 = HEADER + col * (CELL + PAD)
-            y0 = title_h + HEADER + row * (CELL + PAD)
-
-            hand_data = shc.get(hand)
-            if not hand_data:
-                # Not in range at all — gray cell
-                draw.rectangle([x0, y0, x0 + CELL, y0 + CELL], fill=COLOR_NOT_IN_RANGE)
-                draw.text((x0 + CELL // 2, y0 + CELL // 2), hand,
-                          fill=COLOR_TEXT_DIM, font=small_font, anchor="mm")
-                continue
-
-            actions_freq = hand_data.get("actions_total_frequencies", {})
-            categories = _classify_actions(actions_freq, action_solutions)
-
+            frequencies = (shc.get(hand) or {}).get("actions_total_frequencies", {})
+            categories = _classify_actions(frequencies, action_solutions)
             if not categories:
-                draw.rectangle([x0, y0, x0 + CELL, y0 + CELL], fill=COLOR_NOT_IN_RANGE)
-                draw.text((x0 + CELL // 2, y0 + CELL // 2), hand,
-                          fill=COLOR_TEXT_DIM, font=small_font, anchor="mm")
+                canvas.rect(x, y, CELL, CELL, COLOR_NOT_IN_RANGE)
+                canvas.text(x + CELL//2, y + CELL//2-7, hand, COLOR_TEXT_DIM,
+                            hand=True, centered=True)
                 continue
 
-            # Draw proportional vertical color bars (left to right).
-            # Order: raise/big_raise first (left), then call, then fold (right).
-            priority = {"big": 0, "raise": 1, "call": 2, "fold": 3}
-            categories.sort(key=lambda x: priority.get(x[0], 9))
+            drawn = 0
+            for j, (freq, color) in enumerate(categories):
+                remaining = CELL - drawn
+                width = remaining if j == len(categories)-1 else min(round(freq * CELL), remaining)
+                if width > 0:
+                    canvas.rect(x+drawn, y, width, CELL, color)
+                    drawn += width
+            canvas.text(x+4, y+4, hand, COLOR_TEXT, hand=True, shadow=True)
 
-            drawn_w = 0
-            for j, (label, freq, color) in enumerate(categories):
-                bar_w = round(freq * CELL)
-                if j == len(categories) - 1:
-                    bar_w = CELL - drawn_w
-                if bar_w <= 0:
-                    continue
-                draw.rectangle([x0 + drawn_w, y0, x0 + drawn_w + bar_w, y0 + CELL],
-                               fill=color)
-                drawn_w += bar_w
-
-            # Hand name text — top-left corner with shadow
-            tx, ty = x0 + 4, y0 + 4
-            draw.text((tx + 1, ty + 1), hand, fill=(0, 0, 0), font=small_font, anchor="lt")
-            draw.text((tx, ty), hand, fill=COLOR_TEXT, font=small_font, anchor="lt")
-
-    # Legend — labels adapt to the node type so a first-to-act (check/bet)
-    # spot is not mislabeled as call/raise. The passive bucket lumps Check (X)
-    # with Call (C) and the aggressive buckets lump bets with raises (see
-    # _classify_actions), so the legend text is the only thing that tells the
-    # two apart. Derive the node type from the actually-available action codes.
-    pas_label, agg_label, show_fold = _legend_labels(
-        action_solutions, spot_solution.get("game", {}))
-    ly = title_h + HEADER + grid_size + 8
-    legend_items = []
-    if show_fold:
-        legend_items.append(("Fold", COLOR_FOLD))
-    legend_items += [
-        (pas_label, COLOR_CALL),
-        (agg_label, COLOR_RAISE),
-        (f"Big {agg_label}/AI", COLOR_BIG_RAISE),
-        ("N/A", COLOR_NOT_IN_RANGE),
-    ]
-    lx = HEADER
-    for label, color in legend_items:
-        draw.rectangle([lx, ly, lx + 12, ly + 12], fill=color)
-        draw.text((lx + 16, ly + 6), label, fill=COLOR_HEADER, font=small_font, anchor="lm")
-        lx += len(label) * 8 + 30
-
-    # Export as PNG bytes
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
+    passive, aggressive, show_fold = _legend_labels(action_solutions, spot_solution.get("game"))
+    legend = [("Fold", COLOR_FOLD)] if show_fold else []
+    legend.extend([(passive, COLOR_CALL), (aggressive, COLOR_RAISE),
+                   (f"Big {aggressive}/AI", COLOR_BIG_RAISE), ("N/A", COLOR_NOT_IN_RANGE)])
+    x = HEADER
+    y = title_h + HEADER + grid_size + 8
+    for label, color in legend:
+        canvas.rect(x, y, 14, 14, color)
+        canvas.text(x+20, y, label, COLOR_HEADER)
+        x += len(label)*12 + 44
+    return canvas.png()

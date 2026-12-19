@@ -1,20 +1,13 @@
 """Bind only assigned drills, and sync their own sessions since assignment."""
-import asyncio
 import logging
 from datetime import datetime
 
-from src.gtow import api
+from src.gtow.api import provider_call
 from src.training import daily_plan as plan, daily_store
 from src.training.daily_links import daily_link, preflop_link, variant_count
 from src.training.drill_service import settings_from_trainer_url
 
 log = logging.getLogger(__name__)
-
-
-async def provider_call(fn, *args, **kwargs):
-    if api.has_scoped_transport():
-        return fn(*args, **kwargs)
-    return await asyncio.to_thread(fn, *args, **kwargs)
 
 
 async def sync(pool, uid, day, client, *, store=daily_store):

@@ -8,8 +8,8 @@ from __future__ import annotations
 import json
 import logging
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
+from src.taipei import TPE
 from src.training.trainer_url import SHORT_MAX, MEDIUM_MAX
 from src.training.queue_sources import (
     backfill_live_preflop_pot_lines as backfill_live_preflop_pot_lines,
@@ -35,7 +35,6 @@ from src.training.queue_store import (
     move_drill, pending_collision, replace_sources, reset_if_changed,
 )
 
-TPE = ZoneInfo("Asia/Taipei")
 log = logging.getLogger(__name__)
 
 # ── scan thresholds (all tunable; owner-approved defaults) ────────────────────

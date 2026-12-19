@@ -74,7 +74,7 @@ export async function handleTrainingCron(
   if (!Number.isSafeInteger(uid) || uid<=0) return false;
   const slot = dailySlot(event);
   const {db} = syncService(env,createClient);
-  // Leave expired credentials to the original refresh path before claiming the slot.
+  // Defer an expired account before claiming its slot.
   const pending = await latest(db,uid);
   if (pending.length && !await canReadGTOW(db,uid)) return false;
   const {data,error} = await db.rpc('claim_daily_training_sync',{p_slot:slot});

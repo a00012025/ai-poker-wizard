@@ -96,3 +96,22 @@ test('lost database write cannot acknowledge a queue delivery',async t=>{
     ?Response.json(claim):Response.json({error:'internal'},{status:400}));
   await assert.rejects(executeTicket(event,env,{[claim.path]:async()=>({ok:true})}));
 });
+
+test('drills verify continuation with database and only enqueue the ticket',async t=>{
+  const path='drills/create';
+  const cursor={processed:21};
+  let persisted=false;
+  const sent=[];
+  const queue={send:async event=>{assert.ok(persisted);sent.push(event)}};
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url.endsWith('/claim_companion_operation'))
+      return Response.json({...claim,path,payload:{id:'hds:abc:preflop:0'}});
+    assert.ok(url.endsWith('/checkpoint_training_range'));
+    assert.deepEqual(JSON.parse(init.body),{p_ticket:event.ticket,p_attempt:claim.attempt,p_cursor:cursor});
+    persisted=true;
+    return Response.json(true);
+  });
+  const handled=await executeTicket(event,{...env,EVENTS:queue},{[path]:async()=>({_range:cursor})});
+  assert.equal(handled,true);
+  assert.deepEqual(sent,[event]);
+});

@@ -175,20 +175,21 @@ def test_text_split_flow_only_sends_card_for_concrete_hands(monkeypatch, offline
 
 
 @pytest.mark.integration
-def test_explicit_command_registration_limits_owner_menu(monkeypatch):
-    import asyncio
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
+def test_explicit_command_registration_limits_owner_menu():
+    from unittest.mock import Mock
     from src import main
 
-    monkeypatch.setenv("ADMIN_CHAT_ID", "42")
-    bot = AsyncMock()
-    asyncio.run(main.register_commands(SimpleNamespace(bot=bot)))
-    public, owner = bot.set_my_commands.await_args_list
-    assert "lives" not in {cmd.command for cmd in public.args[0]}
-    assert "lives" in {cmd.command for cmd in owner.args[0]}
-    assert owner.kwargs["scope"].chat_id == 42
-    assert {"today", "training"} <= {cmd.command for cmd in owner.args[0]}
+    telegram = Mock()
+    main.register_commands(telegram, "42")
+    public, owner = telegram.call_args_list
+    assert public.args == owner.args == ("setMyCommands",)
+    assert "scope" not in public.kwargs
+    assert owner.kwargs["scope"] == {"type": "chat", "chat_id": 42}
+    base = {cmd["command"] for cmd in public.kwargs["commands"]}
+    extended = {cmd["command"] for cmd in owner.kwargs["commands"]}
+    assert base == {"help", "clear", "pair", "devices", "revoke", "logout"}
+    assert base | {"lives", "today", "training"} <= extended
+    assert "settoken" not in extended
 
 
 @pytest.mark.parametrize("raw,expected", [

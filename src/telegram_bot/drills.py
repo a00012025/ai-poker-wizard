@@ -1,10 +1,10 @@
 from __future__ import annotations
+from .commands import sync_prompt
+from src.gtow.api import provider_call
 
-import asyncio
 import re
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import ContextTypes
+from .markup import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.gtow.api import run_with_user_token
 from src.training.review_hand_drill import build_review_training_url
@@ -12,7 +12,7 @@ from .queue_views import _gtow_drill_lifetime_html
 
 
 async def handle_review_drill_button(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE
+    bot, update, context
 ):
     """Pick one decision from a reviewed hand and ensure its GTOW Drill."""
     query = update.callback_query
@@ -67,7 +67,7 @@ async def handle_review_drill_button(
     user_id = update.effective_user.id
     refresh_token = await bot._get_user_refresh_token(user_id)
     if not refresh_token:
-        await context.bot.send_message(chat_id, "請先使用 /settoken 綁定 GTO Wizard 帳號。")
+        await context.bot.send_message(chat_id, sync_prompt(bot))
         return
 
     try:
@@ -96,11 +96,11 @@ async def handle_review_drill_button(
                     "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
                     fingerprint,
                 )
-                binding = await asyncio.to_thread(
+                binding = await provider_call(
                     client.ensure_drill, url, option["drill_name"]
                 )
         try:
-            lifetime = await asyncio.to_thread(
+            lifetime = await provider_call(
                 client.drill_totals, binding.drill_id
             )
             lifetime_html = _gtow_drill_lifetime_html(binding, lifetime)
@@ -153,7 +153,7 @@ async def _load_review_drill_hand(bot, hand_id: str, user_id: int) -> dict | Non
     )
     from src.ledger.session_review import _load_detail
 
-    detail = (await asyncio.to_thread(_load_detail, row["raw_path"])
+    detail = (await provider_call(_load_detail, row["raw_path"])
               if row else None)
     if detail is None:
         refresh_token = await bot._get_user_refresh_token(user_id)
@@ -161,7 +161,7 @@ async def _load_review_drill_hand(bot, hand_id: str, user_id: int) -> dict | Non
             return None
         from src.training.queue_solver import _user_detail_loader
 
-        detail = await asyncio.to_thread(
+        detail = await provider_call(
             _user_detail_loader(user_id, refresh_token), hand_id
         )
     if not detail:
@@ -194,7 +194,7 @@ async def _send_review_drill_menu(bot, send, hand_id: str, options: list[dict]):
     )
 
 
-async def drills_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def drills_command(bot, update, context):
     """Choose a batch of saved GTOW drills."""
     if not bot._is_owner(update):
         return
@@ -210,7 +210,7 @@ async def drills_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE
     )
 
 
-async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def handle_drills_button(bot, update, context):
     """Provision a retryable, owner-scoped batch with serialized writes."""
     query = update.callback_query
     if not bot._is_owner(update):
@@ -229,7 +229,7 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
     try:
         refresh_token = await bot._get_user_refresh_token(user_id)
         if not refresh_token:
-            await context.bot.send_message(chat_id, "請先使用 /settoken 綁定 GTO Wizard 帳號。")
+            await context.bot.send_message(chat_id, sync_prompt(bot))
             return
         from src.gtow.api import get_next_actions, get_spot_solution
         from src.training.batch_drills import provision_drills
@@ -271,7 +271,7 @@ async def handle_drills_button(bot, update: Update, context: ContextTypes.DEFAUL
         )
 
 
-async def drill_command(bot, update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def drill_command(bot, update, context):
     """/drill <GTOW shared-hand URL or UUID> — choose a decision to train."""
     if not bot._is_owner(update):
         return

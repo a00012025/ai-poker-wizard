@@ -23,13 +23,24 @@ export async function handleCron(
   return true;
 }
 
-export function dailySlot(event:{scheduled_at:number,job:string}) {
-  const age = Date.now() - event.scheduled_at;
+type Schedule = {scheduled_at:number,job:string,resumed?:boolean};
+
+export function deadline(event:Schedule) {
+  const minute=Math.floor(event.scheduled_at/60_000)*60_000;
+  // Weekly evidence has a lower bound only. Stop before next Monday in Taipei.
+  if(event.resumed===true && event.job==='weekly_scorecard') return minute+3*3_600_000;
+  if(event.resumed===true && event.job==='daily_training_sync') return minute+24*3_600_000;
+  return event.scheduled_at+900_001;
+}
+
+export function dailySlot(event:Schedule) {
+  const now=Date.now();
   const slot = new Date(event.scheduled_at);
-  const cron = `${slot.getUTCMinutes()} ${slot.getUTCHours()} * * *`;
-  if (!Number.isSafeInteger(event.scheduled_at) || age < 0 || age > 900_000 ||
+  const day=event.job==='weekly_scorecard' && slot.getUTCDay()===0?'SUN':'*';
+  const cron = `${slot.getUTCMinutes()} ${slot.getUTCHours()} * * ${day}`;
+  if (!Number.isSafeInteger(event.scheduled_at) || event.scheduled_at>now || now>=deadline(event) ||
       jobs[cron as keyof typeof jobs] !== event.job) {
-    throw new Error('Invalid daily ingest time');
+    throw new Error('Invalid scheduled time');
   }
   slot.setUTCSeconds(0,0);
   return slot.toISOString();

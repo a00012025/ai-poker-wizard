@@ -15,12 +15,25 @@ async def dispatch(event, fetch, env):
     provider = Provider(fetch, event["access"])
     uid, path, body = event["uid"], event["path"], event["body"]
     response = {}
+    provider.ranges=getattr(env, "RANGES", None)
+    provider.key=getattr(env, "APW_HAND_KEY", None)
+    services.coach=None
+    if str(uid)==getattr(env,"APW_ALLOWED_TELEGRAM_ID",None) and event.get("access"):
+        from src.coach.worker_tools import Coach
+        from _tools import TOOLS, GUIDE
+        services.coach=Coach(uid,services.client,TOOLS,GUIDE)
 
     async def record(**usage):
         response["usage"] = usage
 
     try:
         async with asyncio.timeout(240):
+            if path in ("jobs/ingest","jobs/weekly","telegram/update"):
+                from src.worker_events import run
+                return await run(event,env,services,provider)
+            if path.startswith("mcp/") and path[4:] not in ("validate_hand","evaluate_hand","resolve_icm_spot"):
+                from src.worker_nodes import dispatch as nodes
+                return await nodes(event,fetch,env)
             with request_scope(uid, provider.solve):
                 if path.startswith("mcp/"):
                     from src.post_session.hand_tools import local_tool
@@ -36,7 +49,7 @@ async def dispatch(event, fetch, env):
                     response["result"] = await worker_drill(uid, path, body, provider.practice)
                 else:
                     response["result"] = await study.handle(
-                        None, uid, "/" + path, body, client=services.client,
+                        None, uid, "/" + path, body, client=services.client, coach_mcp=services.coach,
                         db=SimpleNamespace(log_token_usage=record))
         return 200, response
     except InputError as exc:

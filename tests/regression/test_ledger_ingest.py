@@ -101,7 +101,7 @@ def test_hand_detail_forwards_throttle_flag(monkeypatch):
     throttle = Mock()
     monkeypatch.setattr(gapi, "_throttle", throttle)
     monkeypatch.setattr(gapi, "_headers", lambda: {})
-    monkeypatch.setattr(gapi.requests, "request", Mock(return_value=_response(200)))
+    monkeypatch.setattr("requests.request", Mock(return_value=_response(200)))
     gapi.hand_detail("x", throttle=False)
     throttle.assert_not_called()
     gapi.hand_detail("x")

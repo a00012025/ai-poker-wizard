@@ -7,7 +7,6 @@ from unittest.mock import Mock
 import pytest
 
 from src.gtow import cache as gto_cache
-from tests.regression.harness import REPO_ROOT
 
 
 @pytest.fixture
@@ -60,15 +59,15 @@ def test_gto_cache_put_is_atomic_and_json_safe(cache_file, monkeypatch):
 
 
 @pytest.mark.integration
-def test_container_uses_cpu_and_disposable_solver_cache():
-    import yaml
+def test_solver_worker_discards_cache_without_touching_local_storage(cache_file):
+    from src.gtow.api import request_scope
 
-    config = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text())
-    bot = config["services"]["bot"]
-    assert "runtime" not in bot and "deploy" not in bot
-    assert bot["environment"]["GTO_CACHE_DIR"].startswith("/tmp/")
-    assert bot["environment"]["APW_STATELESS"] == "1"
-    assert ".gto_cache/" in (REPO_ROOT / ".dockerignore").read_text().splitlines()
+    with request_scope(42, lambda *_: pytest.fail("no provider required")):
+        gto_cache.put("spot_solution", {}, {"action": "F"})
+        assert gto_cache.get("spot_solution", {}) == {"action": "F"}
+    assert not cache_file.exists()
+    with request_scope(43, lambda *_: pytest.fail("no provider required")):
+        assert gto_cache.get("spot_solution", {}) is gto_cache.SENTINEL
 
 
 @pytest.mark.parametrize("previous,inner", [

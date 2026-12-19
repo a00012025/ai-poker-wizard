@@ -11,8 +11,10 @@ from __future__ import annotations
 import logging
 from urllib.parse import parse_qs, urlsplit
 
-from src.training.drill_hand_selector import select_preflop_hand_groups
-from src.training.trainer_url import with_trainer_hand_groups
+from src.gtow import api
+from src.training.drill_hand_selector import required_groups, select_preflop_hand_groups
+from src.training.range_batch import RangeBatch
+from src.training.trainer_url import ALL_TRAINER_GROUPS, with_trainer_hand_groups
 from src.ledger.spot_taxonomy import ip_oop
 
 SEATS = ('UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB')
@@ -20,72 +22,11 @@ SUPPORTED_SHORTCUTS = frozenset({'RFI', 'vsSRP', 'vs3bet', 'vs4bet'})
 log = logging.getLogger(__name__)
 
 
-def apply_shortcut_hand_groups(url: str, *, solution_loader,
-                               next_actions_loader=None, required_hands=(),
-                               max_requests: int = 2048) -> str:
-    """Return a range-filtered URL or raise if complete coverage is unavailable.
-
-    Postflop and exact custom spots are unchanged. The caller handles exact
-    source-line ranges separately. A request budget fails explicitly rather
-    than silently using a partial union when a very broad shortcut explodes.
-    """
-    params = {k:v[0] for k,v in parse_qs(urlsplit(url).query).items()}
-    if params.get('fh_start_spot') != 'preflop':
-        return url
-    actions = params.get('fh_actions','').split(',')
-    if not actions or any(action not in SUPPORTED_SHORTCUTS for action in actions):
-        raise ValueError('shortcut requires exact source-line range loading')
-    heroes = params.get('fh_hero', ','.join(SEATS)).split(',')
-    opponents = params.get('fh_opponent', ','.join(SEATS)).split(',')
-    if any(p not in SEATS for p in heroes + opponents):
-        raise ValueError('unsupported shortcut position')
-    try:
-        depths = [float(d) for d in params.get('depth_list', params.get('depth','')).split(',')]
-    except ValueError as exc:
-        raise ValueError('shortcut requires explicit solver depths') from exc
-    if not params.get('gametype'):
-        raise ValueError('shortcut requires explicit solution family')
-    cache = {}
-    calls = 0
-
-    def request(kind, depth, line):
-        nonlocal calls, next_actions_loader
-        key = kind, depth, line
-        if key not in cache:
-            calls += 1
-            if calls > max_requests:
-                raise ValueError('shortcut range request budget exceeded; narrow scope')
-            kwargs = dict(gametype=params['gametype'],depth=depth,
-                          stacks=params.get('stacks',''),preflop_actions=line)
-            if kind == 'solution':
-                cache[key] = solution_loader(**kwargs)
-                if not cache[key]:
-                    raise ValueError('shortcut solution unavailable')
-            else:
-                if next_actions_loader is None:
-                    from src.gtow.api import get_next_actions
-                    next_actions_loader = get_next_actions
-                payload = next_actions_loader(**kwargs)
-                if not isinstance(payload,dict) or 'next_actions' not in payload:
-                    raise ValueError('shortcut next-actions unavailable')
-                cache[key] = payload
-        return cache[key]
-
+def _nodes(params, actions, heroes, opponents, depths, request):
     def raises(depth, prefix, *, actor_must_act_again=False):
-        payload = request('next', depth, '-'.join(prefix))
-        available = payload['next_actions'].get('available_actions')
-        if not isinstance(available,list):
-            raise ValueError('shortcut next-actions malformed')
-        result = []
-        for row in available:
-            action = row.get('action') or {}
-            code = str(action.get('code',''))
-            if not code.startswith('R'):
-                continue
-            if actor_must_act_again and (code == 'RAI' or action.get('allin')):
-                continue
-            result.append(code)
-        return tuple(dict.fromkeys(result))
+        codes = request("next", depth, "-".join(prefix))
+        return tuple(dict.fromkeys(code for code, allin in codes
+                                   if not actor_must_act_again or not allin))
 
     def lines(action, hero, opponent, depth):
         h = SEATS.index(hero)
@@ -132,7 +73,6 @@ def apply_shortcut_hand_groups(url: str, *, solution_loader,
                     for four in raises(depth,before_four):
                         yield before_four + [four]
 
-    nodes = []
     seen = set()
     for depth in depths:
         for action in actions:
@@ -144,12 +84,113 @@ def apply_shortcut_hand_groups(url: str, *, solution_loader,
                         if key in seen:
                             continue
                         seen.add(key)
-                        solution = request('solution',depth,line)
-                        positions = {(p.get('player') or {}).get('position') for p in solution.get('players_info',[])}
-                        solver_hero = 'UTG1' if hero == 'UTG+1' and 'UTG1' in positions else hero
-                        nodes.append((solution,solver_hero))
-    groups = select_preflop_hand_groups(nodes,required_hands=required_hands)
-    if not groups:
-        raise ValueError('shortcut range unavailable for selected scope')
-    log.info('Shortcut range grounded: nodes=%d provider_calls=%d groups=%d',len(nodes),calls,len(groups))
-    return with_trainer_hand_groups(url,groups)
+                        yield len(seen), depth, line, hero
+
+
+def _raise_codes(payload):
+    if not isinstance(payload,dict) or 'next_actions' not in payload:
+        raise ValueError('shortcut next-actions unavailable')
+    available = payload["next_actions"].get("available_actions")
+    if not isinstance(available, list):
+        raise ValueError("shortcut next-actions malformed")
+    codes = []
+    for row in available:
+        action = row.get("action") or {}
+        code = str(action.get("code", ""))
+        if code.startswith("R"):
+            codes.append((code, bool(action.get("allin") or code == "RAI")))
+    return codes
+
+
+def apply_shortcut_hand_groups(url: str, *, solution_loader,
+                               next_actions_loader=None, required_hands=(),
+                               max_requests: int = 2048, batch: RangeBatch | None = None) -> str:
+    """Return a range-filtered URL or raise if complete coverage is unavailable.
+
+    Postflop and exact custom spots are unchanged. The caller handles exact
+    source-line ranges separately. A request budget fails explicitly rather
+    than silently using a partial union when a very broad shortcut explodes.
+    """
+    params = {k:v[0] for k,v in parse_qs(urlsplit(url).query).items()}
+    if params.get('fh_start_spot') != 'preflop':
+        return url
+    actions = params.get('fh_actions','').split(',')
+    if not actions or any(action not in SUPPORTED_SHORTCUTS for action in actions):
+        raise ValueError('shortcut requires exact source-line range loading')
+    heroes = params.get('fh_hero', ','.join(SEATS)).split(',')
+    opponents = params.get('fh_opponent', ','.join(SEATS)).split(',')
+    if any(p not in SEATS for p in heroes + opponents):
+        raise ValueError('unsupported shortcut position')
+    try:
+        depths = [float(d) for d in params.get('depth_list', params.get('depth','')).split(',')]
+    except ValueError as exc:
+        raise ValueError('shortcut requires explicit solver depths') from exc
+    if not params.get('gametype'):
+        raise ValueError('shortcut requires explicit solution family')
+    provider = api.scoped_provider()
+    if batch is None and getattr(provider, "ranges", None) is not None:
+        event = {"uid": api.current_identity()[2], "url": url,
+                 "required": list(required_hands), "max_requests": max_requests}
+        # Serialize child calls so one operation never floods GTOW.
+        for _ in range(40):
+            result = provider.range_request(event)
+            if "url" in result:
+                return result["url"]
+            event["cursor"] = result["cursor"]
+        raise ValueError("Incomplete shortcut range")
+    if batch:
+        batch.check_target(url)
+    prior = batch.cursor if batch else {"processed": 0, "groups": [], "raises": {}}
+    selected = set(prior["groups"])
+    cache = {}
+    calls = prior["processed"]
+
+    def request(kind, depth, line):
+        nonlocal calls, next_actions_loader
+        key = kind, depth, line
+        if key not in cache:
+            calls += 1
+            if calls > max_requests:
+                raise ValueError('shortcut range request budget exceeded; narrow scope')
+            saved = f"{depth}:{line}"
+            if kind == "next" and saved in prior["raises"]:
+                cache[key] = prior["raises"][saved]
+                return cache[key]
+            if batch:
+                batch.reserve()
+            kwargs = dict(gametype=params['gametype'],depth=depth,
+                          stacks=params.get('stacks',''),preflop_actions=line)
+            if kind == 'solution':
+                cache[key] = solution_loader(**kwargs)
+                if not cache[key]:
+                    raise ValueError('shortcut solution unavailable')
+            else:
+                if next_actions_loader is None:
+                    from src.gtow.api import get_next_actions
+                    next_actions_loader = get_next_actions
+                payload = next_actions_loader(**kwargs)
+                codes = _raise_codes(payload)
+                cache[key] = codes
+                if batch:
+                    prior["raises"][saved] = codes
+        return cache[key]
+
+    seen = 0
+    for seen, depth, line, hero in _nodes(params, actions, heroes, opponents, depths, request):
+        if seen <= prior["processed"]:
+            continue
+        solution = request('solution',depth,line)
+        positions = {(p.get('player') or {}).get('position') for p in solution.get('players_info',[])}
+        solver_hero = 'UTG1' if hero == 'UTG+1' and 'UTG1' in positions else hero
+        groups = select_preflop_hand_groups([(solution, solver_hero)])
+        if not groups:
+            raise ValueError("shortcut range unavailable for selected scope")
+        selected.update(groups)
+        if batch:
+            prior.update(processed=seen, groups=sorted(selected))
+    if not selected or not seen or seen < prior["processed"]:
+        raise ValueError("shortcut range unavailable for selected scope")
+    selected.update(required_groups(required_hands))
+    log.info("Shortcut range grounded: nodes=%d groups=%d", seen, len(selected))
+    ordered = [h for h in ALL_TRAINER_GROUPS.split(",") if h in selected]
+    return with_trainer_hand_groups(url, ordered)

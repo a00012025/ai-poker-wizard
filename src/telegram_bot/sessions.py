@@ -1,7 +1,7 @@
 """Telegram session lists, online reports and their cached decisions."""
+from __future__ import annotations
+from .markup import BadRequest
 import re
-
-import telegram
 
 
 def _report_options(bot, buttons):
@@ -139,7 +139,7 @@ async def enqueue_review(bot, update, context, data):
         await query.edit_message_reply_markup(
             reply_markup=bot._mark_button_done(query.message.reply_markup, data)
         )
-    except telegram.error.BadRequest as exc:
+    except BadRequest as exc:
         if "Message is not modified" not in str(exc):
             bot.log.exception("session-review enqueue markup refresh failed")
 

@@ -1,10 +1,12 @@
 """Resolve ledger decisions into faithful trainer targets and supported solver ranges."""
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
+
+from src.gtow import api
 from src.gtow.reconstruct import load_archived_detail
+from src.training.range_batch import RangePause
 
 from src.training.queue_sources import (
     QueueGranularityError, depths_for_scope, resolve_sources, scope_for_depths,
@@ -174,6 +176,20 @@ def queue_drill_url_for_decision(dec: dict, depths: list[int] | None = None) -> 
 
 def _user_detail_loader(user_id: int, refresh_token: str | None):
     """Authenticated Analyze detail loader for a Telegram worker thread."""
+    if api.has_scoped_transport():
+        def scoped(hand_id):
+            from src.training.review_hand_drill import parse_shared_hand_id
+            if api.current_identity()[2] != user_id:
+                raise PermissionError("Mismatched solver identity")
+            if not hand_id or parse_shared_hand_id(hand_id) != hand_id:
+                return None
+            response = api._get_with_retry(
+                f"{api.API_BASE}/v4/hand-history/hands/{hand_id}/", {}, 30)
+            if response.status_code in (204, 403, 404, 500):
+                return None
+            return response.json()
+        return scoped
+
     import requests
     from src.gtow.credentials import get_user_credentials
     from src.gtow.analyze_api import hand_detail
@@ -247,6 +263,7 @@ def queue_drill_url_for_decisions(
     solution_loader=None,
     next_actions_loader=None,
     shortcut_cache=None,
+    range_batch=None,
     solver_user_id: int | None = None,
     solver_refresh_token: str | None = None,
 ) -> str | None:
@@ -263,7 +280,13 @@ def queue_drill_url_for_decisions(
 
     token_bound = False
     detail_loader = None
-    if solver_user_id is not None:
+    if api.has_scoped_transport():
+        uid = api.current_identity()[2]
+        if solver_user_id is not None and solver_user_id != uid:
+            raise PermissionError("Mismatched solver identity")
+        solver_user_id = uid
+        detail_loader = _user_detail_loader(uid, None)
+    elif solver_user_id is not None:
         try:
             from src.gtow.api import set_user_token
             from src.gtow.credentials import get_user_credentials
@@ -319,7 +342,8 @@ def queue_drill_url_for_decisions(
                 key = solver_user_id, child
                 if key not in ranges:
                     restricted = apply_shortcut_hand_groups(
-                        child, solution_loader=solution_loader, next_actions_loader=next_actions_loader)
+                        child, solution_loader=solution_loader, next_actions_loader=next_actions_loader,
+                        batch=range_batch)
                     ranges[key] = parse_qs(urlsplit(restricted).query)["fh_groups"][0].split(",")
                 groups.update(ranges[key])
             return with_trainer_hand_groups(base_url, sorted(groups))
@@ -352,6 +376,8 @@ def queue_drill_url_for_decisions(
         from src.training.drill_hand_selector import select_preflop_hand_groups
         groups = select_preflop_hand_groups(nodes, required_hands=required_hands)
         return with_trainer_hand_groups(base_url, groups) if groups else None
+    except RangePause:
+        raise
     except Exception as exc:
         log.warning("queue dynamic hand range unavailable: %s", exc)
         return None
@@ -408,7 +434,7 @@ async def scoped_drill_url(decisions, depths, solver_user_id=None, solver_refres
                 "multi-source drill must declare an explicit all-depth or stack-band scope")
     # Source loading plus solver queries are blocking.  One worker call also
     # lets Telegram bind its per-user credentials inside the same thread.
-    return await asyncio.to_thread(
+    return await api.provider_call(
         queue_drill_url_for_decisions, decisions, depths, shortcut_cache=shortcut_cache,
         solver_user_id=solver_user_id,
         solver_refresh_token=solver_refresh_token)
@@ -446,4 +472,4 @@ async def queue_drill_urls_from_sources(conn, entries: list[dict],
                     f"Cannot build a faithful drill for depths {group}")
             urls.extend(split_trainer_url(url))
         return list(dict.fromkeys(urls))
-    return await asyncio.to_thread(build)
+    return await api.provider_call(build)

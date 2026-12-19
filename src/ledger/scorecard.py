@@ -17,14 +17,13 @@ import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
+from src.taipei import TPE
 from src.ledger import spot_leaderboard as lb
 from src.ledger.scorecard_render import exact_analyze_url, render_html
 from src.ledger.spot_naming import spot_desc_zh
 
 progress = logging.getLogger(__name__)
-TPE = ZoneInfo("Asia/Taipei")
 
 _SOURCED_DECISIONS = """(SELECT d.* FROM ledger_decisions d
     JOIN ledger_hands h USING (gtow_hand_id, source))"""
@@ -370,13 +369,15 @@ async def build(conn, window_label, prev_focus, min_n=50, *, since=None,
     return data
 
 
-async def _autoclose(conn) -> dict:
+async def _autoclose(conn, client=None) -> dict:
     """Close drills whose bound GTOW attempt met its targets (fail-soft).
 
     Needs the owner's GTOW session; without a token there is simply nothing to
     read, and the weekly plan must still go out.
     """
     from src.training.plan_scheduler import autoclose_passed_drills
+    if client is not None:
+        return await autoclose_passed_drills(conn, client)
     try:
         from src.gtow.owner_token import resolve_owner_db_token
         from src.training.drill_service import GTOWDrillClient
@@ -394,10 +395,10 @@ async def preview(conn, min_n: int) -> dict:
     return await build(conn, "歷史全部資料（預覽）", None, min_n=min_n)
 
 
-async def publish_week(conn, min_n: int) -> tuple[str, str, dict, int]:
+async def publish_week(conn, min_n: int, *, client=None, scheduled_at=None) -> tuple[str, str, dict, int]:
     """Persist the current ISO week's scorecard, focus and drill prescriptions."""
     await ensure_training_ready(conn)
-    now = datetime.now(TPE)
+    now = scheduled_at.astimezone(TPE) if scheduled_at else datetime.now(TPE)
     y, wk, _ = now.isocalendar()
     week = f"{y}-W{wk:02d}"
     prev = await conn.fetchrow(
@@ -411,7 +412,7 @@ async def publish_week(conn, min_n: int) -> tuple[str, str, dict, int]:
     # passed drill cannot take a seat from work that still needs doing.
     # Runs before the scan: a re-scan would otherwise merge fresh evidence
     # into a row that is about to be closed.
-    progress.info(f"gtow auto-close: {await _autoclose(conn)}")
+    progress.info(f"gtow auto-close: {await _autoclose(conn, client)}")
     # Keep the durable queue fully refreshed, then let build() show only
     # evidence played in this ISO week. Older unfinished work remains in
     # /queue but no longer occupies the new weekly plan.

@@ -19,7 +19,6 @@ type Catalog={
   contents:Record<string,string>;
   guide:object;
   nodeTools?:string[];
-  chipEvTrees?:string[];
 };
 type Id=number|string;
 const limit=32768;
@@ -62,47 +61,6 @@ async function boundedBody(request:Request) {
   }
 }
 
-// A zone route sends a same-zone subrequest to the existing tunnel origin.
-// Only forward authenticated solver calls, never follow redirects carrying Bearer.
-async function forward(request:Request,env:Env,raw:string) {
-  const outgoing=new Headers();
-  for (const name of ['Authorization','Content-Type','Accept','MCP-Protocol-Version','Origin']) {
-    const value=request.headers.get(name);
-    if (value) outgoing.set(name,value);
-  }
-  const response=await fetch(env.APW_MCP_RESOURCE,{
-    method:'POST',headers:outgoing,body:raw,redirect:'manual',
-  });
-  if (response.status>=300 && response.status<400) {
-    await response.body?.cancel();
-    return new Response(null,{status:502});
-  }
-  return response;
-}
-
-function supportsNode(name:string,args:Record<string,unknown>,catalog:Catalog) {
-  if (!catalog.nodeTools?.includes(name)) return false;
-  if (name==='normalize_preflop_node') return true;
-  const spots=name==='compare_solver_spots'?args.spots:[args.spot];
-  if (name==="compare_solver_spots" && Array.isArray(spots)) {
-    // Each raise needs next-actions, plus one solution per spot. Allow three
-    // provider attempts each and reserve five subrequests for auth and dispatch.
-    let reads=spots.length;
-    for (const spot of spots) {
-      if (!object(spot)) return false;
-      for (const field of ["preflop_actions","flop_actions","turn_actions","river_actions"]) {
-        const line=spot[field];
-        if (typeof line==="string") reads+=line.match(/R/g)?.length??0;
-      }
-    }
-    if (reads*3+5>50) return false;
-  }
-  return Array.isArray(spots) && spots.length>0 && spots.every(spot=>
-    object(spot) && spot.mode_id==null && spot.solver_mode==null &&
-    spot.icm_requested_percent==null && (spot.gametype===undefined ||
-      (typeof spot.gametype==='string' && catalog.chipEvTrees?.includes(spot.gametype))));
-}
-
 async function solverAccess(env:Env,uid:number) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
   const db=createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{
@@ -112,7 +70,7 @@ async function solverAccess(env:Env,uid:number) {
 }
 
 async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
-                        catalog:Catalog,request:Request,raw:string) {
+                        catalog:Catalog) {
   const name=params.name;
   const args=params.arguments??{};
   if (typeof name!=='string' || !object(args)) return failure(id,-32602,'Invalid arguments');
@@ -122,10 +80,10 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
   let url='https://hands.internal/run';
   let access:Awaited<ReturnType<typeof current>>|''='';
   if (!handTools.has(name)) {
-    if (!env.NODES || !supportsNode(name,args,catalog)) return forward(request,env,raw);
-    if (name!=='normalize_preflop_node') {
+    if (!env.NODES || !catalog.nodeTools?.includes(name)) return failure(id,-32603,"Tool unavailable",503);
+    if (name!=='normalize_preflop_node' && name!=='parse_hand_text') {
       access=await solverAccess(env,uid);
-      if (!access) return forward(request,env,raw);
+      if (!access) return toolOutput(id,'請開啟 GTO Wizard 並登入，讓 Chrome Extension 同步帳號後再試。');
     }
     service=env.NODES;
     url='https://nodes.internal/run';
@@ -138,6 +96,7 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
   const data=await response.json() as {result?:object,error?:string};
   if (response.status===400 && typeof data.error==='string') return toolOutput(id,data.error);
   if (!response.ok || !object(data.result)) return failure(id,-32603,'Tool unavailable',503);
+  if (name==='query_range_chart') return success(id,data.result);
   return toolOutput(id,data.result);
 }
 
@@ -147,9 +106,9 @@ async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number) {
     return failure(null,-32600,'Not Acceptable: Client must accept application/json',406);
   if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')
     return failure(null,-32600,'Unsupported Media Type',415);
-  let raw,value:unknown;
+  let value:unknown;
   try {
-    raw=await boundedBody(request);
+    const raw=await boundedBody(request);
     if (raw===null) return failure(null,-32600,'Request body too large',413);
     value=JSON.parse(raw);
   } catch {
@@ -191,7 +150,7 @@ async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number) {
       const {uri,mimeType}=resource;
       return success(id,{contents:[{uri,mimeType,text:catalog.contents[uri]}]});
     }
-    case 'tools/call': return callTool(id,params,uid,env,catalog,request,raw);
+    case 'tools/call': return callTool(id,params,uid,env,catalog);
     default: return failure(id,-32601,'Method not found');
   }
 }

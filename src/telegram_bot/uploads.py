@@ -1,16 +1,15 @@
 from __future__ import annotations
+from .commands import sync_prompt
+from src.gtow.api import provider_call
 
 import asyncio
 import re
-import tempfile
 import time
 import zipfile
 from io import BytesIO
 from pathlib import Path
 
-import telegram
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import ContextTypes
+from .markup import TimedOut, InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.gtow.api import run_with_user_token
 from .delivery import _ResilientStatus, _send_reply, _send_status, _tg_retry
@@ -29,6 +28,8 @@ def _is_image_document(mime_type: str | None, fname_lower: str) -> bool:
 
 
 async def _download(source, bot, label):
+    if getattr(bot, "request_scoped", False):
+        return await _tg_retry(source.download, label=label, log=bot.log)
     timeouts = dict(read_timeout=30, write_timeout=30, connect_timeout=30)
 
     async def fetch():
@@ -39,27 +40,23 @@ async def _download(source, bot, label):
 
 
 def _parse_upload(data, filename):
-    """Use generated local names, never paths supplied by the chat or ZIP."""
-    from src.hands.hh_parser import parse_file
+    """Parse in memory. Archive entry names are labels only."""
+    from src.hands.hh_parser import parse_text
 
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        if not filename.lower().endswith(".zip"):
-            path = root / Path(filename).name
-            path.write_bytes(data)
-            return parse_file(path, include_folds=True)
+    def parse(content, name):
+        return parse_text(content.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"),
+                          Path(name).name, include_folds=True)
 
-        hands = []
-        with zipfile.ZipFile(BytesIO(data)) as archive:
-            files = sorted(name for name in archive.namelist()
-                           if name.lower().endswith(".txt") and not name.startswith("__"))
-            if not files:
-                return None
-            for name in files:
-                path = root / Path(name).name
-                path.write_bytes(archive.read(name))
-                hands.extend(parse_file(path, include_folds=True))
-        return hands
+    if not filename.lower().endswith(".zip"):
+        return parse(data, filename)
+    with zipfile.ZipFile(BytesIO(data)) as archive:
+        files = sorted(name for name in archive.namelist()
+                       if name.lower().endswith(".txt") and not name.startswith("__"))
+        if not files:
+            return None
+        if sum(archive.getinfo(name).file_size for name in files) > 20 * 1024 * 1024:
+            raise ValueError("解壓後手牌超過 20MB，請分批上傳")
+        return [hand for name in files for hand in parse(archive.read(name), name)]
 
 
 async def _analyze_history(bot, hands, caption, user_id, refresh_token, status, started):
@@ -77,11 +74,14 @@ async def _analyze_history(bot, hands, caption, user_id, refresh_token, status, 
         now = time.monotonic()
         if current == total or current % 10 == 0 or now - last_update > 5:
             last_update = now
-            loop.call_soon_threadsafe(progress.put_nowait, (current, total, info))
+            if getattr(bot, "request_scoped", False):
+                progress.put_nowait((current, total, info))
+            else:
+                loop.call_soon_threadsafe(progress.put_nowait, (current, total, info))
 
     async with asyncio.timeout(ANALYSIS_TIMEOUT):
         task = asyncio.create_task(run_with_user_token(
-            user_id, refresh_token, analyze_hands, hands, delay=0.3, on_progress=notify,
+            user_id, refresh_token, analyze_hands, hands, delay=0 if getattr(bot, "request_scoped", False) else 0.3, on_progress=notify,
             starting_stack=stack, tournament_size=size,
         ))
         task.add_done_callback(lambda _: progress.put_nowait(None))
@@ -138,7 +138,7 @@ async def handle_upload(bot, update, context, *, refresh_token):
         from src.hands.hh_deviation_report import format_deviation_report
 
         await status.edit_text("📂 解析手牌歷史...")
-        hands = await asyncio.to_thread(_parse_upload, data, filename)
+        hands = await provider_call(_parse_upload, data, filename)
         if hands is None:
             return await status.edit_text("ZIP 中沒有找到 .txt 檔案")
         if not hands:
@@ -158,12 +158,12 @@ async def handle_upload(bot, update, context, *, refresh_token):
         )
         await status.delete()
         await _send_reply(message.reply_text, report, bot.log, label)
-    except telegram.error.TimedOut:
+    except TimedOut:
         await status.edit_text("❌ 下載失敗（Telegram 超時），請稍後再試。")
     except asyncio.TimeoutError:
         await status.edit_text(f"分析超時（{ANALYSIS_TIMEOUT // 60} 分鐘），請減少手牌數量後重試。")
     except TokenExpiredError:
-        await status.edit_text("你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。")
+        await status.edit_text(sync_prompt(bot))
     except Exception as exc:
         bot.log.exception("[%s] Upload error", label)
         await status.edit_text(f"❌ 分析時發生錯誤：{exc}")
@@ -211,7 +211,7 @@ async def fullingest_command(bot, update, context):
 
 
 async def handle_fullingest_button(
-    bot, update: Update, context: ContextTypes.DEFAULT_TYPE
+    bot, update, context
 ):
     """Confirm/cancel for /fullingest. On ✅ enqueue mode='full' and hand the
     (now-edited) confirmation message to the poller for live progress."""

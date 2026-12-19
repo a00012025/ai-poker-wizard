@@ -1,44 +1,15 @@
-import { executeTicket } from "./execute.ts";
-import {handChecks, handHandlers} from "./hands.ts";
-import { canReadGTOW } from "./gtow.ts";
-import { trainingHandlers, handleTrainingCron } from "./training_sync.ts";
+import {deliver} from "./events.js";
+import {wake} from "./deferred.ts";
 import { submitFetch } from './submit.ts';
 import { trainingFetch } from './training.ts';
-import { handleTelegram } from './telegram.ts';
-import { handleCron } from './cron.ts';
 import { operationResultFetch } from "./operations.ts";
 import { libraryFetch } from "./library.ts";
 import { syncFetch } from './sync.ts';
 import jobs from './jobs.json' with { type: 'json' };
 
-const origin = 'https://origin.ai-poker-wizard.app';
 const syncPaths = new Set(['/health','/pair/exchange','/device','/status','/token','/ingest','/ingest/status']);
 const unavailable = () => Response.json({error:'服務暫時無法使用'}, {status:503});
 
-async function deliver(env, event) {
-  if (event.kind === 'telegram' && await handleTelegram(event.update,env)) return;
-  if (event.kind === 'cron' && await handleCron(event,env)) return;
-  if (event.kind === 'cron' && await handleTrainingCron(event,env)) return;
-  if (event.kind === "operation") {
-    const handled = await executeTicket(event, env,
-      {...trainingHandlers, ...handHandlers}, {...handChecks(env), "training/sync":canReadGTOW});
-    if (handled) return;
-  }
-
-  const result = await fetch(origin + '/v1/events', {
-    method:'POST', redirect:'manual',
-    headers:{'X-APW-Origin':env.APW_ORIGIN_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify(event),
-  });
-  // The origin streams whitespace while processing long imports. A broken
-  // stream, even with HTTP 200, cannot acknowledge an incomplete operation.
-  if (!result.ok || (await result.text()).trim() !== 'OK') throw new Error('Event incomplete');
-  if (event.kind === 'telegram') {
-    const {message, callback_query} = event.update;
-    if (/^\/ingest(?:@\w+)?(?:\s|$)/i.test(message?.text ?? '') ||
-        callback_query?.data === 'fullingest:confirm') await env.EVENTS.send({kind:'ingest'});
-  }
-}
 
 async function webhook(request, env) {
   const secret = env.TELEGRAM_WEBHOOK_SECRET;
@@ -62,6 +33,9 @@ export default {
       if (path === '/telegram' && request.method === 'POST') return await webhook(request,env);
       if (syncPaths.has(path)) {
         const response = await syncFetch(request, env);
+        if (path === "/token" && request.method === "POST" && response.ok) {
+          try { await wake(env); } catch { await env.EVENTS.send({kind:"wake"}); }
+        }
         if (path === '/ingest' && request.method === 'POST' && response.ok)
           await env.EVENTS.send({kind:'ingest'});
         return response;
@@ -87,7 +61,8 @@ export default {
   async queue(batch, env) {
     for (const message of batch.messages) {
       try {
-        await deliver(env, message.body);
+        if (message.body.kind==="wake") await wake(env);
+        else await deliver(env, message.body);
         message.ack();
       } catch {
         console.warn('Delivery failed', message.body.kind, message.attempts);

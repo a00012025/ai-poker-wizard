@@ -1,14 +1,4 @@
-"""Shared Study workflows and read-only tools for HTTP MCP and the Telegram coach."""
-
-from typing import Any, Callable
-
-import anyio
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
-
-from src.post_session.live_gtow import LiveGTOW, SpotQuery
-from src.post_session.solution_search import SolutionSearch
-
+"""Study workflows advertised by the post-session guide."""
 
 STUDY_WORKFLOWS = {
     "native_table_and_tournament": [
@@ -52,18 +42,3 @@ STUDY_WORKFLOWS = {
          "read": "Rows follow input order. Check row and hand statuses, same_actor, sizing_changes, depth and pot. Compare strategies and composition. Different ranges and stacks can change together. Never subtract EV across formats or infer a causal effect."},
     ],
 }
-
-
-def register_study_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], str],
-                         read_only: ToolAnnotations) -> None:
-    @server.tool(annotations=read_only, structured_output=True)
-    async def search_solver_solutions(query: SolutionSearch) -> dict[str, Any]:
-        """Find subscribed native MTT roots for HU (players=2, SB opens) or 3–9 seats. Use before short-table strategy or stack/format comparisons. For ICM/PKO specify format, phase and field size. Rank by target_stacks in bb and effective_bb (average for unequal tables). Pass solutions[].spot including mode_id directly to query_spot_solution, query_next_actions or advance_solver_node. Use only returned positions in order. Never pad folds or use first_in_position. Check stack_fit, coverage and cover_mismatches. Compare the closest plausible candidates with compare_solver_spots."""
-        return await anyio.to_thread.run_sync(source.search, owner(), query)
-
-    @server.tool(annotations=read_only, structured_output=True)
-    async def query_icm_pressure(
-        spot: SpotQuery, hero: str | None = None, villain: str | None = None,
-    ) -> dict[str, Any]:
-        """For an ICM/PKO spot from search_solver_solutions or resolve_icm_spot, inspect bubble factor and extra all-in equity required vs chip EV. Pass hero and villain for both directions, hero alone for one row, neither for all pairs. risk_premium is a fraction, possibly negative in PKO. Use as stack context only. Check missing pairs and bounties."""
-        return await anyio.to_thread.run_sync(source.pressure, owner(), spot, hero, villain)

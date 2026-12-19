@@ -66,12 +66,10 @@ def test_postflop_keeps_exact_combo_ev_with_missing_display_size():
 def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, operation):
     import json
     from types import SimpleNamespace
-    from unittest.mock import AsyncMock, MagicMock
-    from src import event_origin
-    from starlette.testclient import TestClient
-
-    from src.gtow import api, credentials
-    from src.solver import analyze_hand
+    from src.worker_hands import dispatch
+    from src.gtow import api
+    from src.gtow.worker import Provider
+    from src.worker_io import Services
     from tests.regression.coach_fixtures import _preflop_node
 
     hand = dict(gametype="MTTGeneral", players_at_table=8, hero_position="CO",
@@ -79,57 +77,36 @@ def test_only_paired_account_solves_and_receives_recall_feedback(monkeypatch, op
 
     requests = []
 
-    async def provider(**kwargs):
-        if kwargs.get("text", {}).get("format"):
-            return SimpleNamespace(output_text=json.dumps({"hand": hand}))
-        requests.append(str(kwargs["input"]))
-        return SimpleNamespace(output=[], output_text="解讀\nFOLLOWUP: 另一個深度呢？")
+    async def provider(self, payload):
+        if payload.get("text", {}).get("format"):
+            text = json.dumps({"hand": hand})
+        else:
+            requests.append(str(payload["input"]))
+            text = "解讀\nFOLLOWUP: 另一個深度呢？"
+        return dict(id="res", output=[dict(type="message", content=[
+            dict(type="output_text", text=text)])], usage={"total_tokens": 7})
 
-    def lookup(uid, fallback_refresh):
-        assert (uid, fallback_refresh) == (42, "paired")
-        return SimpleNamespace(access_token="fake", client_id="local")
-
-    def solve(**params):
+    def solve(self, url, params, timeout, post_json):
+        assert self.access["token"] == "paired"
         assert api.current_identity()[2] == 42
         node = _preflop_node("CO", "AQs", 2.5, [("F", 0, 1, 0, 1)])
         node["game"]["current_street"] = {"type": "preflop"}
         node["game"]["bet_display_name"] = "Raise"
         node["action_solutions"][0]["total_combos"] = 1
-        return node
+        return SimpleNamespace(status_code=200, raise_for_status=lambda: None,
+                               json=lambda: node if url.endswith("/spot-solution/") else [])
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test")
-    monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "999")
-    monkeypatch.setattr("openai.AsyncOpenAI", lambda **_: SimpleNamespace(
-        responses=SimpleNamespace(create=provider), close=AsyncMock()))
-    monkeypatch.setenv("APW_ORIGIN_KEY", "a" * 48)
-    monkeypatch.setenv("GTOW_SYNC_PEPPER", "p" * 48)
-    pool = MagicMock(fetchval=AsyncMock(return_value=42))
-    conn = pool.acquire.return_value.__aenter__.return_value
-    conn.transaction = MagicMock()
-    conn.fetchval = AsyncMock(return_value="paired")
-    conn.execute = AsyncMock(return_value="INSERT 0 1")
-    pool.execute = AsyncMock()
-    monkeypatch.setattr(credentials, "get_user_credentials", lookup)
-    monkeypatch.setattr(analyze_hand, "get_spot_solution", solve)
-    monkeypatch.setattr(analyze_hand, "get_next_actions", lambda **kw: [])
+    monkeypatch.setattr(Services, "openai", provider)
+    monkeypatch.setattr(Provider, "solve", solve)
     body = {"text": "25bb CO AsQs fold", "answer": "我選擇棄牌", "question": "有什麼建議？"}
-    app = event_origin.create_app()
-    app.state.pool = pool
-    conn.fetchrow = AsyncMock(return_value={
-        "busy": False, "attempts": 0, "authorized": True, "path": f"study/{operation}",
-        "payload": json.dumps({**body, "user_id": 9}), "user_id": 42,
-    })
-    client = TestClient(app)
-    result = client.post("/v1/events", json={"kind": "operation", "ticket": "t"*32},
-                         headers={"X-APW-Origin": "a" * 48})
-    assert result.text.strip() == "OK"
-    status, data = pool.execute.await_args.args[-2:]
+    event = {"uid": 42, "path": f"study/{operation}", "body": {**body, "user_id": 9},
+             "access": {"token": "paired"}}
+    status, data = asyncio.run(dispatch(event, None, SimpleNamespace(APW_ALLOWED_TELEGRAM_ID="999")))
     assert status == 200
-    response = json.loads(data)
+    response = data["result"]
     assert any(body["answer"] in request for request in requests)
     assert any(body["question"] in request for request in requests) == (operation == "followup")
-    assert conn.fetchval.await_args.args[1] == 42
-    assert conn.execute.await_args.args[1] == 42
+    assert data["usage"]["chat_id"] == 42
     assert "解讀" in response["summary"]
     assert response["questions"] == ["另一個深度呢？"]
     assert response["url"].startswith("https://app.gtowizard.com/solutions?")

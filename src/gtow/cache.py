@@ -2,7 +2,7 @@
 
 The cache is deliberately independent of Supabase: solver responses are large,
 immutable by cache key, and are part of the owner's portable personal solve
-library.  Docker bind-mounts ``.gto_cache`` so entries survive deploys.
+library. Worker operations use an isolated memory cache discarded after each request.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -37,7 +37,7 @@ _mem: dict[str, dict] = {}
 _NEGATIVE_TTL_SECONDS = float(os.getenv("GTO_NEGATIVE_CACHE_TTL_SECONDS", "3600"))
 
 # L2: durable host storage.  An override is useful for tests and maintenance
-# tools; production uses the bind-mounted repository directory.
+# tools; production uses the local CLI cache directory.
 _CACHE_DIR = Path(
     os.getenv("GTO_CACHE_DIR", Path(__file__).resolve().parents[2] / ".gto_cache")
 )

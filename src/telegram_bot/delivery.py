@@ -58,12 +58,12 @@ async def _tg_retry(coro_fn, retries=3, label="tg_retry", log=None):
 
     coro_fn: zero-arg callable returning an awaitable (called fresh each attempt).
     """
-    import telegram
+    from .markup import TimedOut, NetworkError
     last_exc = None
     for attempt in range(retries):
         try:
             return await coro_fn()
-        except (telegram.error.TimedOut, telegram.error.NetworkError) as e:
+        except (TimedOut, NetworkError) as e:
             last_exc = e
             delay = 3 * (attempt + 1)
             if log:
@@ -161,7 +161,7 @@ async def _send_status(message, text: str):
 async def _send_reply(send, text, log, label, reply_markup=None, *, timeout=30, timed_out=None):
     """Keep actions on the final nonempty chunk even after Markdown fallback."""
     if timed_out is None:
-        from telegram.error import TimedOut
+        from .markup import TimedOut
         timed_out = TimedOut
     options = dict(read_timeout=timeout, write_timeout=timeout, connect_timeout=timeout) if timeout else {}
     chunks = [c for c in _split_message(_format_for_telegram(text)) if c.strip()]

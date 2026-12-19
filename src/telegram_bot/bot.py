@@ -1,5 +1,6 @@
 # src/telegram_bot/bot.py
 from __future__ import annotations
+from .markup import BadRequest
 
 import asyncio
 import logging
@@ -9,17 +10,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import telegram
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import (
-    Application,
-    CallbackQueryHandler,
-    CommandHandler,
-    ContextTypes,
-    MessageHandler,
-    filters,
-)
-from telegram.request import HTTPXRequest
+from .markup import InlineKeyboardButton, InlineKeyboardMarkup
 
 if TYPE_CHECKING:
     from src.database import Database
@@ -83,6 +74,7 @@ class PokerWizardBot:
         token: str | None = None,
         session_manager: PokerSession | None = None,
         db: Database | None = None,
+        *, logger=None,
     ):
         if session_manager is None:
             raise ValueError("session_manager is required")
@@ -90,7 +82,7 @@ class PokerWizardBot:
         self.session_manager = session_manager
         self.db = db
         self.application = None
-        self.log = _setup_logger()
+        self.log = logger or _setup_logger()
         # Store uploaded HH hands per chat for follow-up queries
         self.hh_hands: dict[int, list[dict]] = {}  # chat_id -> parsed hands
         self.admin_chat_id = int(os.getenv("ADMIN_CHAT_ID", "0")) or None
@@ -117,13 +109,13 @@ class PokerWizardBot:
         if checkpoint is not None and callable(restore):
             restore(chat_id, checkpoint)
 
-    def _user_label(self, update: Update) -> str:
+    def _user_label(self, update) -> str:
         u = update.effective_user
         chat = update.effective_chat
         name = u.username or u.first_name or str(u.id) if u else "?"
         return f"user=@{name} chat={chat.id}"
 
-    async def _touch_user(self, update: Update):
+    async def _touch_user(self, update):
         """Upsert user row with latest username/name from Telegram."""
         if not self.db:
             return
@@ -157,7 +149,7 @@ class PokerWizardBot:
                 return hand
         return await self.db.find_hand(chat_id, key) if self.db else None
 
-    async def handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+    async def handle_message(self, update, context):
         """Handle text messages through the injected chat workflow."""
         from src.training.review_hand_drill import parse_shared_hand_id
 
@@ -283,7 +275,7 @@ class PokerWizardBot:
                 self._restore_history(chat_id, checkpoint)
             self.log.exception("[%s] Analysis failed after %.1fs", label, time.time() - t0)
             if isinstance(exc, TokenExpiredError):
-                error = "你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。"
+                error = commands.sync_prompt(self)
             elif is_llm_api_error(exc):
                 error = LLM_API_ERROR_MESSAGE
             else:
@@ -302,7 +294,7 @@ class PokerWizardBot:
 
         refresh_token = refresh_token or await self._get_user_refresh_token(user_id)
         if not refresh_token:
-            return await update.message.reply_text("請先使用 /settoken 綁定你的 GTO Wizard 帳號。")
+            return await update.message.reply_text(commands.sync_prompt(self))
 
         session = self.session_manager
         auth = dict(user_id=user_id, refresh_token=refresh_token)
@@ -326,7 +318,7 @@ class PokerWizardBot:
                     delivered = True
                 await self._send_pending_range_images(update, chat_id, label)
         except TokenExpiredError:
-            await update.message.reply_text("你的 GTO Wizard token 已過期，請重新點擊書籤工具並貼上 /settoken 指令。")
+            await update.message.reply_text(commands.sync_prompt(self))
         except Exception as exc:
             self.log.exception("[%s] HH follow-up error", label)
             await update.message.reply_text(f"❌ 分析 {hand_id} 時發生錯誤：{exc}")
@@ -335,7 +327,7 @@ class PokerWizardBot:
                 self._restore_history(chat_id, checkpoint)
 
     async def _send_pending_range_images(
-        self, update: Update, chat_id: int, label: str
+        self, update, chat_id: int, label: str
     ):
         """Send initial range grids and the latest explicitly queried grid.
 
@@ -393,7 +385,7 @@ class PokerWizardBot:
         except Exception as e:
             self.log.warning(f"[{label}] Range image failed: {e}")
 
-    async def handle_upload(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+    async def handle_upload(self, update, context):
         await self._handle_authenticated(update, context, partial(uploads.handle_upload, self))
 
     @staticmethod
@@ -429,7 +421,7 @@ class PokerWizardBot:
         ]
         return InlineKeyboardMarkup(kb)
 
-    def _is_owner(self, update: Update) -> bool:
+    def _is_owner(self, update) -> bool:
         return bool(
             self.admin_chat_id and update.effective_user.id == self.admin_chat_id
         )
@@ -446,7 +438,7 @@ class PokerWizardBot:
         try:
             await query.answer(text, **kwargs)
             return True
-        except telegram.error.BadRequest as exc:
+        except BadRequest as exc:
             message = str(exc).lower()
             if "query is too old" in message or "query id is invalid" in message:
                 self.log.warning(
@@ -456,7 +448,8 @@ class PokerWizardBot:
             raise
 
     def setup_handlers(self):
-        """Setup bot handlers"""
+        from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
+        from telegram.request import HTTPXRequest
         if not self.application:
             request = HTTPXRequest(
                 read_timeout=30, write_timeout=30, connect_timeout=30
@@ -470,7 +463,17 @@ class PokerWizardBot:
                 .build()
             )
 
-        registrations = [
+        add = self.application.add_handler
+        for command, handler in self.command_handlers():
+            add(CommandHandler(command, handler))
+        add(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
+        add(MessageHandler(filters.PHOTO | filters.Document.ALL, self.handle_upload))
+        for pattern, handler in self.callback_handlers():
+            add(CallbackQueryHandler(handler, pattern=pattern))
+        return self.application
+
+    def command_handlers(self):
+        return [
             ("start", partial(commands.start_command, self)),
             ("help", partial(commands.help_command, self)),
             ("clear", partial(commands.clear_command, self)),
@@ -493,13 +496,9 @@ class PokerWizardBot:
             ("drill", self.drill_command),
             ("drills", self.drills_command),
         ]
-        add = self.application.add_handler
-        for command, handler in registrations:
-            add(CommandHandler(command, handler))
-        add(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
-        add(MessageHandler(filters.PHOTO | filters.Document.ALL, self.handle_upload))
-        # Specific callbacks must precede the catch-all follow-up handler.
-        callbacks = [
+
+    def callback_handlers(self):
+        return [
             (r"^(lvd|lvs|ors|lvpg|lvadd|lvwhy|lvr|wlive|qcl|qpg|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
              self.handle_live_button),
             (r"^(hdm|hds):", self.handle_review_drill_button),
@@ -509,6 +508,3 @@ class PokerWizardBot:
             (r"^fq:size-", partial(self._handle_authenticated, handle=self.handle_followup_button)),
             (None, self.handle_followup_button),
         ]
-        for pattern, handler in callbacks:
-            add(CallbackQueryHandler(handler, pattern=pattern))
-        return self.application
