@@ -55,3 +55,49 @@ def test_private_telegram_identity_checked_even_without_provider_access():
     status, _ = asyncio.run(run({"uid": 8, "path": "telegram/update", "body": payload},
                                 SimpleNamespace(OWNER_CHAT_ID="42"), None, None))
     assert status == 403
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("uid,source,linked,status", [
+    (72, "telegram", True, 200), (72, "telegram", False, 200),
+    (73, "telegram", True, 403), (72, None, True, 403),
+])
+def test_only_matching_bot_ingest_may_attempt_renewal(uid, source, linked, status):
+    import json
+    import time
+    from tests.test_token_sync import _jwt
+    from src.gtow.worker import Provider
+    from src.worker_events import run
+
+    now = int(time.time())
+    refresh = _jwt({"iat": now, "exp": now + 7200})
+    access = _jwt({"iat": now, "exp": now + 900})
+
+    class RenewalSQL:
+        async def open(self, key):
+            return self
+
+        async def close(self):
+            pass
+
+        async def query(self, sql, args):
+            row = {}
+            if linked and "FROM users" in sql:
+                row = {"gto_backend_signing_keypair": None}
+            elif linked and "private.gtow_renewal" in sql:
+                row = {"refresh_token": refresh, "access_token": None}
+            return json.dumps({"status": "OK", "fields": [[key, 25] for key in row],
+                               "rows": [list(row.values())] if row else []})
+
+    env = SimpleNamespace(SQL=RenewalSQL(), APW_DB_KEY="fixture")
+    body = {"kind": "ingest", "uid": uid, "source": source}
+    event = {"uid": 72, "path": "jobs/ingest", "body": body, "access": None}
+    services = SimpleNamespace(exchange_gtow=AsyncMock(return_value=(access, {"fixture": True}, None)))
+    actual, result = asyncio.run(run(event, env, services, Provider(None, None)))
+    assert actual == status
+    if linked and status == 200:
+        services.exchange_gtow.assert_awaited_once_with(refresh, None)
+        assert result == {"next": None}
+    else:
+        assert result == ({"deferred": True} if status == 200 else {})
+        services.exchange_gtow.assert_not_awaited()

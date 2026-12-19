@@ -115,7 +115,7 @@ class Services:
         if provider is None:
             raise RuntimeError("Missing Analyze identity")
         async with asyncio.timeout(30):
-            result = await self.fetch(url, method=method, headers=provider.headers(),
+            result = await self.fetch(url, method=method, headers=await provider.headers(),
                                       redirect="manual", **options)
             text = await result.text() if result.status in (200, 400) else ""
             return _AnalyzeResponse(result.status, text)

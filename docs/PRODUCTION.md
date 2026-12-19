@@ -23,7 +23,7 @@ Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/RE
 2. `~/.config/ai-poker-wizard/` 權限 700，私有檔案 600。`deploy.env` 提供 CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_ZONE_ID、CLOUDFLARE_DOMAIN。`origin.env` 的 APW_ORIGIN_KEY 至少 32 字元，供衍生服務驗證金鑰與 webhook secret。勿上傳整份設定，勿在日誌記錄權杖、請求內容或截圖。
 3. 合併後依[部署技能](../.claude/skills/deploy-production/SKILL.md) 從乾淨 main 執行 `bash scripts/deploy.sh`。資料庫先由 Hyperdrive 測試交易，再用 `supabase db push` 套用 migration。舊版同步 Function 用 `--use-api` 在服務端打包。部署 Workers、Queue、Cron 和 Telegram webhook 後檢查網站、API、MCP、消費者及排程。初次設定或輪替另見[同步與復原](GTOW_TOKEN_SYNC_DEPLOY.md)。
 4. `cloudflare/jobs.json` 以 UTC 設定排程，對應台北時間每日 05:00 匯入、23:55 同步訓練、週日 21:00 發布週報。用 Telegram getWebhookInfo 檢查網址及待處理數。確認未配對請求回 401，再以自己的已配對裝置驗收訓練、收藏及同步。
-5. **授權限制**。依賴 GTOW 的 Worker 查詢需本人尚未到期的授權。到期後可透過 Extension 同步，或私訊 `/settoken <refresh_token>` 由 Worker 換發。排程遇到授權到期可能無法完成，重新同步後先檢查該次狀態。有效期間遇到 401 不得提早換發。
+5. **授權限制**。依賴 GTOW 的 Worker 查詢需本人尚未到期的授權。Bot 會在需要時自動換發。若換發失敗，可透過 Extension 同步，或私訊 `/settoken <refresh_token>` 重新綁定。排程遇到授權到期可能無法完成，重新同步後先檢查該次狀態。有效期間遇到 401 不得提早換發。
 
 ## 本機 GTOW 授權診斷
 
