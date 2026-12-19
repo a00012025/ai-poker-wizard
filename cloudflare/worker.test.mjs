@@ -25,3 +25,13 @@ test('cron passes the scheduled instant and rejects failed delivery', async t =>
   assert.deepEqual(JSON.parse(relay.mock.calls[0].arguments[1].body),
     {job:'weekly_scorecard',scheduled_at:500});
 });
+
+test('Workers runtime supports manual redirect and never passes an origin redirect to Chrome', async t => {
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    if (!['follow','manual'].includes(init.redirect)) throw new TypeError('Unsupported Workers redirect');
+    return Response.redirect('https://example.org', 307);
+  });
+  const response = await worker.fetch(post('/v1/training'), env);
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get('Location'), null);
+});
