@@ -4,7 +4,7 @@ import logging
 import json
 
 from workers import WorkerEntrypoint, Response, fetch
-from src.worker_hands import dispatch
+from _handler import dispatch
 
 logging.disable(logging.CRITICAL)
 

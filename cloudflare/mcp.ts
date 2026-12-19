@@ -1,8 +1,14 @@
+import {createClient} from '@supabase/supabase-js';
+import {current,isLinked} from './gtow.ts';
 import {authorizeMcp} from './mcp_auth.ts';
 
+type Binding={fetch(url:string,init:RequestInit):Promise<Response>};
 type Env=Parameters<typeof authorizeMcp>[1] & {
   APW_HAND_KEY:string;
-  HANDS:{fetch(url:string,init:RequestInit):Promise<Response>};
+  HANDS:Binding;
+  NODES?:Binding;
+  SUPABASE_URL?:string;
+  SUPABASE_SERVICE_ROLE_KEY?:string;
 };
 type Catalog={
   instructions:string;
@@ -12,6 +18,8 @@ type Catalog={
   resources:{uri:string,mimeType?:string}[];
   contents:Record<string,string>;
   guide:object;
+  nodeTools?:string[];
+  chipEvTrees?:string[];
 };
 type Id=number|string;
 const limit=32768;
@@ -72,6 +80,37 @@ async function forward(request:Request,env:Env,raw:string) {
   return response;
 }
 
+function supportsNode(name:string,args:Record<string,unknown>,catalog:Catalog) {
+  if (!catalog.nodeTools?.includes(name)) return false;
+  if (name==='normalize_preflop_node') return true;
+  const spots=name==='compare_solver_spots'?args.spots:[args.spot];
+  if (name==="compare_solver_spots" && Array.isArray(spots)) {
+    // Each raise needs next-actions, plus one solution per spot. Allow three
+    // provider attempts each and reserve five subrequests for auth and dispatch.
+    let reads=spots.length;
+    for (const spot of spots) {
+      if (!object(spot)) return false;
+      for (const field of ["preflop_actions","flop_actions","turn_actions","river_actions"]) {
+        const line=spot[field];
+        if (typeof line==="string") reads+=line.match(/R/g)?.length??0;
+      }
+    }
+    if (reads*3+5>50) return false;
+  }
+  return Array.isArray(spots) && spots.length>0 && spots.every(spot=>
+    object(spot) && spot.mode_id==null && spot.solver_mode==null &&
+    spot.icm_requested_percent==null && (spot.gametype===undefined ||
+      (typeof spot.gametype==='string' && catalog.chipEvTrees?.includes(spot.gametype))));
+}
+
+async function solverAccess(env:Env,uid:number) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  const db=createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{
+    auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false},
+  });
+  return await isLinked(db,uid)?current(db,uid):null;
+}
+
 async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
                         catalog:Catalog,request:Request,raw:string) {
   const name=params.name;
@@ -79,11 +118,22 @@ async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,
   if (typeof name!=='string' || !object(args)) return failure(id,-32602,'Invalid arguments');
   if (!catalog.tools.some(tool=>tool.name===name)) return toolOutput(id,'Unknown tool');
   if (name==='get_coaching_guide') return toolOutput(id,catalog.guide);
-  if (!handTools.has(name)) return forward(request,env,raw);
-  const response=await env.HANDS.fetch('https://hands.internal/run',{
+  let service=env.HANDS;
+  let url='https://hands.internal/run';
+  let access:Awaited<ReturnType<typeof current>>|''='';
+  if (!handTools.has(name)) {
+    if (!env.NODES || !supportsNode(name,args,catalog)) return forward(request,env,raw);
+    if (name!=='normalize_preflop_node') {
+      access=await solverAccess(env,uid);
+      if (!access) return forward(request,env,raw);
+    }
+    service=env.NODES;
+    url='https://nodes.internal/run';
+  }
+  const response=await service.fetch(url,{
     method:'POST',redirect:'manual',
     headers:{'Content-Type':'application/json','X-APW-Hands':env.APW_HAND_KEY},
-    body:JSON.stringify({uid,path:'mcp/'+name,body:args,access:''}),
+    body:JSON.stringify({uid,path:'mcp/'+name,body:args,access}),
   });
   const data=await response.json() as {result?:object,error?:string};
   if (response.status===400 && typeof data.error==='string') return toolOutput(id,data.error);

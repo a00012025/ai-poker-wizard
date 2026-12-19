@@ -1,4 +1,5 @@
 """Exercise the deployment CLI without credentials, a network or Node."""
+from email.parser import BytesParser
 import json
 import sys
 import time
@@ -13,8 +14,16 @@ CRON = "0 21 * * *"
 MCP = "https://mcp.ai-poker-wizard.app/mcp"
 
 
+def worker_bindings(request):
+    header = f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode()
+    parts = BytesParser().parsebytes(header + request.read()).get_payload()
+    metadata = next(p for p in parts if p.get_param("name", header="content-disposition") == "metadata")
+    return {b["name"]: b for b in json.loads(metadata.get_payload())["bindings"]}
+
+
 @pytest.fixture
 def rollout(tmp_path, monkeypatch):
+    monkeypatch.setattr("scripts.deploy_nodes.vendor", lambda: {})
     monkeypatch.setattr(worker, "PRIVATE", tmp_path)
     monkeypatch.setattr(worker, "ROOT", tmp_path)
     monkeypatch.setattr(worker, "bindings", lambda: [
@@ -47,6 +56,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
         "CLOUDFLARE_ZONE_ID=zone\nCLOUDFLARE_ACCOUNT_ID=account\n")
     (tmp_path / "origin.env").write_text("APW_ORIGIN_KEY=" + "x" * 32)
     calls = []
+    keys = {}
     responses = {
         "/client/v4/zones/zone/workers/routes":(200, {"success":True, "result":[]}),
         "/telegram":(403, {}),
@@ -73,13 +83,23 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                     route = json.loads(request.content)
                     assert route == {"pattern":"mcp.ai-poker-wizard.app/*", "script":"apw-mcp"}
                     return httpx.Response(200,json={"success":True,"result":{"id":"new"}})
-                if request.url.path.endswith("apw-hands/subdomain"):
+                if request.url.path.endswith(("apw-hands/subdomain", "apw-nodes/subdomain")):
                     assert json.loads(request.content) == {"enabled": False, "previews_enabled": False}
                 return httpx.Response(200,json={"success":True,"result":{"queue_id":"q"}})
+            if request.method == "PUT" and request.url.path.endswith(("/apw-hands", "/apw-nodes", "/apw-mcp")):
+                name = request.url.path.rsplit("/",1)[1]
+                bindings = worker_bindings(request)
+                keys[name] = bindings["APW_HAND_KEY"]["text"]
             if request.method == "PUT" and request.url.path.endswith("/apw-mcp"):
-                data = request.read()
-                assert all(k in data for k in (b"apw-hands",b"APW_OAUTH_JWKS_URL",b"APW_HAND_KEY"))
-                assert all(k not in data for k in (b"private-test-key", b"SUPABASE", b"BOT_TOKEN", b"APW_ORIGIN_KEY"))
+                assert keys["apw-hands"] == keys["apw-nodes"] == keys["apw-mcp"]
+                assert bindings["HANDS"]["service"] == "apw-hands"
+                assert bindings["NODES"]["service"] == "apw-nodes"
+                for field in ("APW_OAUTH_JWKS_URL","APW_HAND_KEY","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY"):
+                    assert bindings[field]["type"] == "secret_text"
+                assert not ({"BOT_TOKEN","APW_ORIGIN_KEY","GTOW_SYNC_PEPPER","SUPABASE_CONN","OPENAI_API_KEY"} & bindings.keys())
+            if request.method == "PUT" and request.url.path.endswith("/apw-nodes"):
+                assert bindings["APW_HAND_KEY"]["type"] == "secret_text"
+                assert not ({"BOT_TOKEN","SUPABASE_SERVICE_ROLE_KEY","OPENAI_API_KEY"} & bindings.keys())
             if request.method == "PUT" and request.url.path.endswith("/apw-hands"):
                 assert b"src/solver/_catalog.py" in request.read()
                 assert b"private-test-key" in request.read() and b"BOT_TOKEN" in request.read()
@@ -170,6 +190,7 @@ def test_solver_is_deployed_before_public_binding(rollout):
     base = "/client/v4/accounts/account/workers/scripts/"
     assert calls.index(base+"apw-hands") < calls.index(base+"apw-api")
     assert calls.index(base+"apw-hands/subdomain") < calls.index(base+"apw-api")
+    assert calls.index(base+"apw-nodes") < calls.index(base+"apw-nodes/subdomain") < calls.index(base+"apw-mcp")
 
 
 def test_mcp_rejects_discovery_from_origin_even_on_http_success(rollout, monkeypatch):
@@ -216,3 +237,28 @@ def test_catalog_logging_cannot_expose_telegram_url(rollout, caplog, monkeypatch
     with caplog.at_level(logging.INFO, logger="httpx"):
         worker.main()
     assert not any("botfake" in record.getMessage() for record in caplog.records)
+
+
+def test_failed_private_node_setup_blocks_mcp_publication(rollout, monkeypatch):
+    send = httpx.Client.send
+
+    def fail_private(client, request, **kwargs):
+        if request.url.path.endswith("/apw-nodes/subdomain"):
+            return httpx.Response(403, json={"success": False})
+        return send(client, request, **kwargs)
+
+    monkeypatch.setattr(httpx.Client, "send", fail_private)
+    with pytest.raises(RuntimeError):
+        worker.main()
+    assert not any(path.endswith("/apw-mcp") for path in rollout[0])
+
+
+def test_published_node_tools_are_discoverable():
+    from scripts.mcp_catalog import catalog
+    from src.post_session.worker_nodes import TOOLS
+    from src.solver.tree_policy import CHIPEV_TREES
+
+    published = catalog()
+    assert published["nodeTools"] == sorted(TOOLS)
+    assert published["chipEvTrees"] == sorted(CHIPEV_TREES)
+    assert set(TOOLS) <= {item["name"] for item in published["tools"]}

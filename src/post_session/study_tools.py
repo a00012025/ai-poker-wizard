@@ -1,18 +1,13 @@
 """Shared Study workflows and read-only tools for HTTP MCP and the Telegram coach."""
 
-from functools import partial
-from typing import Annotated, Any, Callable
+from typing import Any, Callable
 
 import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from pydantic import Field
 
-from src.post_session import action_ev
-from src.post_session.breakdown import BreakdownFilters, BreakdownGroup, range_breakdown
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.solution_search import SolutionSearch
-from src.post_session.spot_comparison import compare_spots
 
 
 STUDY_WORKFLOWS = {
@@ -67,36 +62,8 @@ def register_study_tools(server: FastMCP, source: LiveGTOW, owner: Callable[[], 
         return await anyio.to_thread.run_sync(source.search, owner(), query)
 
     @server.tool(annotations=read_only, structured_output=True)
-    async def compare_action_ev(
-        spot: SpotQuery, action: str, compare_to: str = "best", hand: str | None = None,
-        limit: Annotated[int, Field(ge=1, le=20)] = 12,
-    ) -> dict[str, Any]:
-        """Compare solver action codes at one decision (e.g. R1.8 vs X). Use a class, exact combo or omit hand for the range. delta_ev = action minus reference. simplification_cost = reach-weighted raw best minus action before limiting rows. EV is in solver-native units. Raw best includes noisy zero-frequency actions. Fixed-strategy research only, never grade a played hand from this."""
-        return await anyio.to_thread.run_sync(partial(
-            source.study, owner(), spot, action_ev.compare_action_ev, action=action,
-            compare_to=compare_to, hand=hand, limit=limit))
-
-    @server.tool(annotations=read_only, structured_output=True)
-    async def query_range_breakdown(
-        spot: SpotQuery, position: str | None = None, group_by: BreakdownGroup = "hand_category",
-        action: str | None = None, filters: BreakdownFilters | None = None,
-    ) -> dict[str, Any]:
-        """Explain postflop ranges by made hand, draw or equity bucket. Omit position for the actor. Other positions have no action mix. Use returned names in filters, e.g. hand_category=['top_pair'], min_equity=0.5. Optional action is a solver code. Within the filtered range, action_given_group is P(action|group), group_given_action is P(group|action). players totals are unfiltered. EQ is a fraction, EQR is equity realization."""
-        return await anyio.to_thread.run_sync(partial(
-            source.study, owner(), spot, range_breakdown, position=position,
-            group_by=group_by, action=action, filters=filters))
-
-    @server.tool(annotations=read_only, structured_output=True)
     async def query_icm_pressure(
         spot: SpotQuery, hero: str | None = None, villain: str | None = None,
     ) -> dict[str, Any]:
         """For an ICM/PKO spot from search_solver_solutions or resolve_icm_spot, inspect bubble factor and extra all-in equity required vs chip EV. Pass hero and villain for both directions, hero alone for one row, neither for all pairs. risk_premium is a fraction, possibly negative in PKO. Use as stack context only. Check missing pairs and bounties."""
         return await anyio.to_thread.run_sync(source.pressure, owner(), spot, hero, villain)
-
-    @server.tool(annotations=read_only, structured_output=True)
-    async def compare_solver_spots(
-        spots: Annotated[list[SpotQuery], Field(min_length=2, max_length=6)],
-        hand: str | None = None,
-    ) -> dict[str, Any]:
-        """Compare 2–6 scenarios, optionally for one hand. For depth sweeps repeat the line with different effective_bb. For native tables, ICM or different trees use separate search_solver_solutions roots and native lines. Numeric raises snap in bb at each branch. Compare players hand_categories shares and optional hand.status separately. RAI stays all-in. Read ordered rows, failures, actual sizes, positions, pot and remaining_spr. Avoid cross-format EV subtraction and causal claims."""
-        return await anyio.to_thread.run_sync(compare_spots, source, owner(), spots, hand)

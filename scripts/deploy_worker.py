@@ -149,29 +149,17 @@ def verify(base, headers, jobs):
 
 def hands_bundle(key, database):
     """Package application code only. Private service without a public route."""
-    config = {
-        "main_module": "entry.py", "compatibility_date": "2026-10-01",
-        "compatibility_flags": ["python_workers", "disable_python_external_sdk"],
-        "bindings": [
-            {"type": "secret_text", "name": "APW_HAND_KEY", "text": key},
-            {"type": "secret_text", "name": "OPENAI_API_KEY", "text": os.environ["OPENAI_API_KEY"]},
-            *database,
-            *({"type": "secret_text", "name": field, "text": os.environ[field]}
-              for field in ("BOT_TOKEN", "OWNER_CHAT_ID")),
-        ],
-    }
-    files = {
-        "metadata": (None, json.dumps(config), "application/json"),
-        "entry.py": ("entry.py", (EDGE / "entry.py").read_bytes(), "text/x-python"),
-    }
+    from scripts.deploy_nodes import python_bundle
     from src.solver.mode_catalog import build_catalog
+    files = python_bundle(EDGE, ROOT, "worker_hands", key, [
+        *database,
+        *({"type": "secret_text", "name": field, "text": os.environ[field]}
+          for field in ("BOT_TOKEN", "OWNER_CHAT_ID", "OPENAI_API_KEY")),
+    ])
     catalog = "src/solver/_catalog.py"
     files[catalog] = (catalog, build_catalog(ROOT / ".game_modes_cache.json"), "text/x-python")
     topics = "src/training/daily_topics.json"
     files[topics] = (topics, (ROOT / topics).read_bytes(), "application/octet-stream")
-    for source in sorted((ROOT / "src").rglob("*.py")):
-        name = source.relative_to(ROOT).as_posix()
-        files[name] = (name, source.read_bytes(), "text/x-python")
     return files
 
 
@@ -187,7 +175,7 @@ def main():
     cfg, jobs = configuration()
     if not all(os.environ.get(k) for k in ("BOT_TOKEN","OWNER_CHAT_ID","ADMIN_CHAT_ID")):
         raise RuntimeError("Run via deploy.sh with Telegram settings")
-    from scripts import deploy_mcp
+    from scripts import deploy_mcp, deploy_nodes
     mcp = deploy_mcp.settings(ROOT / ".env.mcp")
     owner = mcp["APW_ALLOWED_TELEGRAM_ID"]
     if not owner or not owner.isdigit() or not os.getenv("OPENAI_API_KEY"):
@@ -210,10 +198,11 @@ def main():
     bundle = subprocess.check_output(
         ["node_modules/.bin/esbuild", "worker.js", "--bundle", "--format=esm",
          "--platform=browser", "--minify"], cwd=EDGE)
-    mcp_files = deploy_mcp.bundle(EDGE, mcp, hands_key)
-    queue = event_queue(base, headers)
+    nodes = deploy_nodes.bundle(EDGE, hands_key)
     secrets = bindings()
     database = [item for item in secrets if item["name"] in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")]
+    mcp_files = deploy_mcp.bundle(EDGE, mcp, hands_key, database)
+    queue = event_queue(base, headers)
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
     if args.bootstrap:
         metadata["bindings"] = secrets
@@ -228,11 +217,12 @@ def main():
         {"type": "queue", "name": "EVENTS", "queue_name": QUEUE},
         {"type": "secret_text", "name": "TELEGRAM_WEBHOOK_SECRET", "text": secret},
     ])
-    upload("/scripts/apw-hands", files=hands_bundle(hands_key, database))
-    private = httpx.post(base + "/scripts/apw-hands/subdomain", headers=headers,
-                         json={"enabled": False, "previews_enabled": False}, timeout=20)
-    if not private.is_success or not private.json()["success"]:
-        raise RuntimeError("Could not disable public hand Worker URLs")
+    for name, files in (("apw-hands", hands_bundle(hands_key, database)), ("apw-nodes", nodes)):
+        upload("/scripts/" + name, files=files)
+        private = httpx.post(base + f"/scripts/{name}/subdomain", headers=headers,
+                             json={"enabled": False, "previews_enabled": False}, timeout=20)
+        if not private.is_success or not private.json()["success"]:
+            raise RuntimeError(f"Could not disable public {name} URLs")
     upload("/scripts/" + NAME, files={
         "metadata": (None, json.dumps(metadata), "application/json"),
         "worker.js": ("worker.js", bundle, "application/javascript+module"),

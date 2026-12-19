@@ -34,9 +34,9 @@ An image rollback leaves migrations, Edge Function, Workers and schedules unchan
 
 During staged migration, `bash scripts/deploy.sh --edge-only` applies the same database,
 legacy function and Worker rollout while leaving the current origin untouched. Confirm
-its event and MCP contracts still match before using this mode. Verify apw-hands has
-no public domain or workers.dev URL. Its service binding, compressed mode catalog and
-Supabase credentials are required. The MCP route serves discovery, OAuth, the guide and three deterministic tools. Keep the proxied tunnel DNS for remaining tools,
+its event and MCP contracts still match before using this mode. Verify both apw-hands and apw-nodes have
+no public domain or workers.dev URL. The hand service binding, compressed mode catalog and
+Supabase credentials are required. The MCP route serves discovery, OAuth, the guide, three deterministic hand tools and eligible solver node queries. Verify apw-nodes uses the pinned wasm32 wheels and receives no database credentials. Keep the proxied tunnel DNS for remaining tools,
 expired credentials, batch processing and owner-specific workflows.
 
 For schema changes use `supabase migration new` and include required tables in

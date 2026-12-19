@@ -15,7 +15,7 @@ def test_drill_rejects_untrusted_link_without_provider_call():
 
 
 def test_worker_host_and_expiry_protect_gtow_access():
-    from src.worker_hands import Provider
+    from src.gtow.worker import Provider
     async def fail(*args, **kwargs):
         pytest.fail("must not send a credential")
 
@@ -25,7 +25,7 @@ def test_worker_host_and_expiry_protect_gtow_access():
 
 
 def test_practice_mutations_reject_other_paths_and_never_retry_ambiguous_write():
-    from src.worker_hands import Provider
+    from src.gtow.worker import Provider
     from types import SimpleNamespace
     calls = []
 
