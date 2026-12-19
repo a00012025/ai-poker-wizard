@@ -212,3 +212,29 @@ test('a hand change from a nested picker keeps the address and clipboard on the 
   assert.ok((await page.locator('.size-study strong').innerText()).includes(next));
   await verify('pair/40/HJ/BB/3/opener/flat/'+next+'/br-c40-BB-HJ-R14');
 });
+
+test('tree controls do not jump after measuring a new desktop decision',async t=>{
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const r=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  await page.goto('https://ai-poker-wizard.app/study');
+  await page.evaluate(()=>document.fonts.ready);
+  const measure=async id=>page.evaluate(async id=>{
+    window.history.pushState(null,'','/study/tree/'+id+'/A5s/0');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    const demo=document.querySelector('.tree-demo');
+    const before=demo.querySelectorAll('.replay').length;
+    const y=()=>document.querySelector('.tree-next').getBoundingClientRect().top;
+    const first=y();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return [before,demo.querySelectorAll('.replay').length,Math.round(y()-first)];
+  },id);
+  assert.deepEqual(await measure('i25-UTG+1'),[1,1,0]);
+  await page.setViewportSize({width:390,height:820});
+  assert.deepEqual(await measure('c30-BTN'),[0,0,0]);
+  await page.locator('.tree-demo > summary').click();
+  await page.waitForSelector('.tree-demo .replay');
+});

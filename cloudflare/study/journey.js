@@ -274,7 +274,11 @@ export function journey(el,start,parts){
       <div class="tree-share"></div>`;
     const demo=out.querySelector('.tree-demo'),slot=demo.querySelector('.table-slot');
     demo.ontoggle=()=>{if(demo.open&&!slot.firstChild)table(slot,[n]);};
-    demo.open=matchMedia('(min-width:951px)').matches;
+    // Lay out the desktop table before the next decision measures its scroll target.
+    if(matchMedia('(min-width:951px)').matches){
+      demo.open=true;
+      table(slot,[n]);
+    }
     const panel=out.querySelector('.tree-strategy');
     const next=out.querySelector('.tree-next');
     const extra=out.querySelector('.tree-more');
