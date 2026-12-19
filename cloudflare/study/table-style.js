@@ -43,7 +43,7 @@ export const tableStyle=`
 .card-pair:before,.card-pair:after{position:absolute;content:"";width:18px;height:100%;border-radius:3px;transform:rotate(-13deg)}
 .card-pair:after{right:0;transform:rotate(13deg)}
 .card-pair.folded{visibility:hidden}
-.place{display:grid;place-items:center;align-content:center;border-radius:11px;color:var(--fg);
+.place{display:grid;place-items:center;align-content:center;min-width:min-content;padding-inline:3px;border-radius:11px;color:var(--fg);
   background:linear-gradient(#22374e,#16263a);border:1px solid #59738f;box-shadow:0 3px 7px #0115244a}
 .place b{font:700 clamp(13px,3.4cqi,16px)/1.35 var(--text)}
 .place span{font:600 clamp(12px,3cqi,14px)/1.45 var(--text);letter-spacing:-.02em;

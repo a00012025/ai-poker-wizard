@@ -4,7 +4,7 @@ import {compose,familyOf} from './composition.js';
 import {boundary} from './insights.js';
 import {shapes,rankDraws} from './postcombo.js';
 
-const ranks='AKQJT98765432';
+import {ranks} from './hand-classes.js';
 const block=lines=>['```text',...lines,'```'].join('\n');
 const count=x=>x>0&&x<.005?'＜0.01':x.toFixed(2);
 const bar=x=>'█'.repeat(Math.round(12*x)).padEnd(12,'·');

@@ -1,7 +1,7 @@
 import nodes from "./study/data.js";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {strategyRows, matrixCells} from "./study/evidence.js";
+import {strategyRows, matrixCells, approximate, costCell} from "./study/evidence.js";
 
 const sample = {
   actions: [
@@ -56,8 +56,7 @@ test("a call that commits the stack is still a call",async()=>{
   assert.match(actionLabel({code:'C',jam:true}),/跟全下/);
 });
 
-test("choosing a costly preflop action distinguishes ATo and A9o",async()=>{
-  const {costCell}=await import('./study/evidence.js');
+test("choosing a costly preflop action distinguishes ATo and A9o",()=>{
   const n=nodes['c30-BB-BTN'];
   const call=n.actions.findIndex(a=>a.code==='C');
   assert.equal(costCell(n,call,'ATo').band,3);
@@ -65,12 +64,29 @@ test("choosing a costly preflop action distinguishes ATo and A9o",async()=>{
   assert.equal(costCell(n,call,'ZZ'),null);
 });
 
-test("unsampled hands distinguish rounded mixes, pure actions and no reach",async()=>{
-  const {approximate}=await import('./study/evidence.js');
+test("unsampled hands distinguish rounded mixes, pure actions and no reach",()=>{
   const n={actions:[{code:'F'},{code:'C'}],grid:'01-'.padEnd(169,'-'),mixes:{AKs:[3,17]}};
   assert.deepEqual(approximate(n,'AKs'),[.15,.85]);
   assert.deepEqual(approximate(n,'AA'),[1,0]);
   assert.equal(approximate(n,'AQs'),null);
+  assert.equal(approximate(n,'constructor'),null);
+});
+
+test("looking up every hand's strategy and call cost reads at most one grid of actions",()=>{
+  const n=nodes['c30-BB-BTN'];
+  const call=n.actions.findIndex(a=>a.code==='C');
+  let reads=0;
+  const grid=new Proxy([...n.grid],{get(values,key){
+    if(typeof key==='string'&&/^\d+$/.test(key))reads++;
+    return values[key];
+  }});
+  const tracked={...n,grid};
+  for(const [i,{name,index}] of matrixCells(n).entries()){
+    const freq=approximate(tracked,name);
+    assert.equal(freq[index],Math.max(...freq),name);
+    assert.equal(costCell(tracked,call,name).band,Number(n.costs[call][i]),name);
+  }
+  assert.ok(reads<=n.grid.length,`${reads} action reads for ${n.grid.length} hands`);
 });
 
 test("every reachable ChipEV cell has an action cost, and rounded strategies conserve probability",()=>{

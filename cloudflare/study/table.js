@@ -11,11 +11,12 @@ export function sceneAt(node,step){
 const move=seat=>seat.action?actionColor(seat.action):'var(--dim)';
 const label=seat=>seat.out?'棄牌':seat.action?.verb||seat.behind+'bb';
 const note=(node,opening)=>opening?'點座位試試看':new Set(node.stacks).size===1?'起始每家 '+node.depth+'bb':'各家後手';
+const lastAction=scene=>scene.last?describe(scene.last):'翻前開始';
 
 function line(node,scene,opening){
-  const {actor,seats,last,step,count}=scene;
+  const {actor,seats,step,count}=scene;
   if(step===count)return historyText(node)+(opening?'，後面還有 '+(seats.filter(s=>!s.out).length-1)+' 家':'');
-  return (last?describe(last):'翻前開始')+(actor?'，輪到 '+actor:'');
+  return lastAction(scene)+(actor?'，輪到 '+actor:'');
 }
 
 function hand(key){
@@ -110,6 +111,7 @@ function tableView(el,opening){
   const pot=root.querySelector('.pot-size');
   const preview=el.querySelector('.preview-action');
   const caption=el.querySelector('.table-line');
+  const slider=el.querySelector('.scrub input');
   let prior;
   function render(node,scene,force=false){
     if(prior===scene&&!force)return;
@@ -147,6 +149,7 @@ function tableView(el,opening){
       preview.setAttribute('aria-hidden',!end);
     }
     caption.innerHTML=inlineCards(line(node,scene,opening));
+    slider.setAttribute('aria-valuetext',lastAction(scene));
     if(end)caption.previousElementSibling.innerHTML=caption.innerHTML;
     prior=scene;
   }
@@ -175,7 +178,6 @@ function player(bar,{render,motion}){
   function stop(){
     if(frame!==null)cancelAnimationFrame(frame);
     manual=null;
-    window.removeEventListener('resize',motion.measure);
     frame=null;
     play.dataset.playing='false';
     play.textContent=elapsed===plan.duration?'重播行動':'繼續播放';
@@ -190,10 +192,7 @@ function player(bar,{render,motion}){
     // Native range values trigger layout. Sync on actual decisions and on
     // pause/seek, leaving the continuous marker on the compositor.
     if(frame===null||step!==Math.floor(value))slider.value=value;
-    if(step===Math.floor(value))return;
     step=Math.floor(value);
-    const action=plan.steps[step].last;
-    slider.setAttribute('aria-valuetext',action?describe(action):'翻前開始');
   }
   function draw(){
     const beat=plan.beats.find(b=>b.end>elapsed);
@@ -213,7 +212,6 @@ function player(bar,{render,motion}){
     const value=Math.max(0,Math.min(plan.steps.length-1,reduced.matches?Math.round(to):to));
     const i=Math.floor(value);
     const exact=value===i;
-    if(!exact&&!motion.measured())motion.measure();
     elapsed=plan.times[i]+(exact?0:(value-i)*(plan.times[i+1]-plan.times[i]));
     stop();
     if(!exact){draw();return}
@@ -221,7 +219,6 @@ function player(bar,{render,motion}){
     render(node,plan.steps[i],true);
     controls(i);
   }
-  slider.onpointerdown=()=>motion.measure();
   slider.oninput=()=>seek(+slider.value);
   const backward=()=>seek(Math.ceil(position)-1);
   const forward=()=>seek(step+1);
@@ -255,8 +252,6 @@ function player(bar,{render,motion}){
     frame=requestAnimationFrame(advance);
   }
   function start(){
-    motion.measure();
-    window.addEventListener('resize',motion.measure);
     lastTime=performance.now();
     frame=requestAnimationFrame(advance);
     play.dataset.playing='true';

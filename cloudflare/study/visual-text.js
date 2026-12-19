@@ -9,7 +9,8 @@ import {seats} from './pair-grid.js';
 import {families} from './flops.js';
 import {pair,trajectory,pressurePreset} from './pressure.js';
 import {baseline} from './strategy-panel.js';
-import {distribution,equityInsight,equityPath,points} from './spectrum.js';
+import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
+import {distribution,equityInsight,points} from './spectrum.js';
 import {initiative,lookup,spr,reportTrend} from './matchups.js';
 import {reportHash,reportMetrics} from './links.js';
 
@@ -70,7 +71,13 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
   const path=equityPath(id,key,cut,mode,side,combo);
   if(!path)return null;
   const scene=equity[id];
-  const players=Object.entries(scene.players).map(([name,p])=>{
+  const {steps,next,branches,effect}=equityTrail(id,key,side,combo);
+  const {lanes}=sceneChoices(id);
+  const related=(k,label)=>{
+    const path=equityPath(k,key,cut,mode,side,combo)||equityPath(k,key,cut,mode,side);
+    return k===id?label+'（目前）':'['+label+']('+site+'/'+path+'.md)';
+  };
+  const players=orderedPlayers(scene).map(([name,p])=>{
     const list=points(p.rows);
     return {name,eq:p.equity,list,bins:distribution(list)};
   });
@@ -81,8 +88,17 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
     `# 權益光譜 · ${names.join(' × ')} · ${boardText(scene.board)} · ${key}`,
     `${mode==='bins'?'分布直方圖':'權益曲線'} · ${names[side]} 矩陣 · 勝率門檻 ${cut}%`,
     ...(combo?[`選取 **${boardText(combo)}** · ${selected.join(' ／ ')}`]:[]),
-    `${chips}${order}${scene.depth}bb，${scene.mode}，${families[scene.family]}。行動依街為 ${historyText(scene)}。`,
+    `${chips}${order}${scene.depth}bb，${scene.mode}，${families[scene.family]}。行動依街為 ${historyText({...scene,actor:next})}。`,
     '整體 equity 取自原解，含平分底池。其餘圖表剔除與公牌衝突或到達權重低於 0.5% 的組合，個別勝率與權重取整至 1%，各家按自己的到達權重歸一化。門檻只用於觀察分布。',
+    ...(lanes.length>1?['固定轉牌，比較翻牌的行動　'+lanes.map(l=>related(l.id,l.label)).join(' ／ ')]:[]),
+    ...(steps.length>1?[
+      '## 固定公牌，觀察 '+names[side]+' 的範圍',
+      md(['動作','接著輪到','範圍勝率', (combo?boardText(combo):key)+' 勝率','近似組合數'],
+        steps.map(s=>[related(s.id,s.action),s.next,s.equity+'%',s.hand==null?'—':s.hand+'%',s.mass.toFixed(2)])),
+      '範圍勝率取自原解，手牌勝率依到達權重加權。未收錄的花色以破折號表示。',
+      ...(effect?[effect.text]:[]),
+      ...branches.map(b=>'另一條行動線　'+related(b.id,b.action))
+    ]:[]),
     equityInsight(id,key,cut,side,combo),
     '阻擋比例以對手原本落在指定勝率區間的到達權重為分母，計算和所選底牌衝突的權重。各組勝率維持原值。未指定花色時，按手牌的到達權重平均，或明列兩種花色比較。',
     md(['位置','原解整體勝率','花色組合數','勝率 ≥ '+cut+'% 的範圍佔比'],

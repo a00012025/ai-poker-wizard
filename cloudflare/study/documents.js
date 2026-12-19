@@ -1,3 +1,4 @@
+import {actorChart,lessonEquity} from './equity-lines.js';
 import {bountyPath,bountyText} from './knockout-lab.js';
 import {solutionsText} from './solutions.js';
 import {boardLessonText} from './board-lesson.js';
@@ -60,6 +61,8 @@ function spot(id,key){
     if(modeled)parts.push('組合數含到達權重，未模擬其他人的棄牌效應。攤牌勝率為獨立 eval7 估算，每對不同起手牌取 25 萬次單挑模擬，未計第三家和後續下注。');
   }
   parts.push(rangeText(n,hand));
+  const chart=actorChart(id,hand);
+  if(chart)parts.push('[對照 '+n.actor+' 的 '+hand+' 與整體範圍勝率]('+base+'/'+chart+'.md)');
   if(n.parent)parts.push('[上一步]('+base+'/spot/'+n.parent+'.md)');
   parts.push('[GTO Wizard 原解]('+n.url+')','[互動頁]('+base+'/spot/'+id+'/'+hand+')');
   return parts.join('\n\n');
@@ -111,7 +114,7 @@ function article(l){
       result(...values).replaceAll('<br>','\n').replace(/<[^>]+>/g,''));
   }
   if(m)parts.push(visualText(['report',String(m.depth),m.pot,m.opener,m.defender,m.role,m.family]));
-  if(l.spectrum)parts.push(visualText(['equity',l.spectrum,l.focus||'QQ','80']));
+  if(l.spectrum)parts.push(visualText(['equity',...lessonEquity(l)]));
   if(p){
     const t=tables.find(x=>x.track===p.track&&x.remaining===p.remaining);
     parts.push(visualText(['pressure',t.id,String(p.hero),String(p.villain)]));

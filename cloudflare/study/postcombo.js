@@ -1,3 +1,4 @@
+import {actorChart} from './equity-lines.js';
 import nodes from './data.js';
 import samples from './equity.json' with {type:'json'};
 import {actionLabel,pct} from './evidence.js';
@@ -164,10 +165,12 @@ function contrast(node,key,d){
 export function renderPostcombo(el,node,key,onPick){
   if(!node.board||!node.hands[key]){el.innerHTML='';return;}
   const d=breakdown(node,key);
+  const chart=actorChart(idOf.get(node),key);
   el.innerHTML=`<section class="post-combo">
       <h3>拆開 ${key} 看　${display(node.board)}</h3>
       ${texture(node,key,d)}${contrast(node,key,d)}
       <details><summary>怎麼計算阻擋效果？</summary>${blocker(node,d)}</details>
+      ${chart?`<a href="/study/${chart}">在勝率圖上追蹤 ${node.actor} 的 ${key} →</a>`:''}
       ${reaction(node,key)}
     </section>`;
   for(const b of el.querySelectorAll('[data-compare]'))b.onclick=e=>{e.stopPropagation();onPick(b.dataset.compare);};

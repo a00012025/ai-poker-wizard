@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {handClass,points,distribution} from './study/spectrum.js';
+import {points,distribution} from './study/spectrum.js';
+import {handClass} from './study/hand-classes.js';
+import {equityTrail,sceneChoices} from './study/equity-lines.js';
 import data from './study/equity.json' with {type:'json'};
 
 test('percentiles measure range mass, including tied equites with different reach',()=>{
@@ -20,10 +22,9 @@ test('range curves distinguish board effects on the same holding and respect car
   assert.ok(!byBoard('Ad6s2h').some(x=>x.combo.includes('Ad')));
 });
 
-test('changing position or depth keeps an available runout and offers only boards on that line',async()=>{
-  const {sceneChoices}=await import('./study/spectrum.js');
+test('changing position or depth keeps an available runout and offers only boards on that line',()=>{
   const active='c30-BTN-7d6c5c9c';
-  const {matches,boards}=sceneChoices(active);
+  const {matches,cards:boards}=sceneChoices(active);
   assert.equal(new Set(matches.map(m=>m.label)).size,matches.length);
   assert.ok(matches.some(m=>m.id===active));
   assert.ok(matches.some(m=>m.id==='c30-BB3-7d6c5c9c'));
@@ -31,7 +32,12 @@ test('changing position or depth keeps an available runout and offers only board
   assert.ok(!boards.some(b=>b.id==='c30-BB3-7d6c5c9c'));
   assert.ok(boards.some(b=>b.id==='c30-BTN-7d6c5cKd'));
   assert.equal(new Set(boards.map(b=>b.label)).size,boards.length);
-  const reachable=new Set(matches.flatMap(m=>sceneChoices(m.id).boards.map(b=>b.id)));
+  const reachable=new Set(matches.map(m=>m.id));
+  for(const id of reachable){
+    const {cards,lanes}=sceneChoices(id);
+    const {steps,branches}=equityTrail(id,'QQ',0);
+    for(const choice of [...cards,...lanes,...steps,...branches])reachable.add(choice.id);
+  }
   assert.deepEqual(reachable,new Set(Object.keys(data)));
 });
 

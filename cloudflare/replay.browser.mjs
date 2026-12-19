@@ -10,14 +10,14 @@ before(async()=>{
 });
 after(()=>browser?.close());
 
-async function openTable(t,width=390,reducedMotion='no-preference'){
+async function openTable(t,width=390,reducedMotion='no-preference',path='lesson/core-turn-xrc'){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion});
   t.after(()=>page.close());
   await page.route('**/*',async route=>{
     const response=await site.fetch(new Request(route.request().url()));
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
-  await page.goto('http://127.0.0.1:8682/study/lesson/core-turn-xrc');
+  await page.goto('http://127.0.0.1:8682/study/'+path);
   await page.waitForSelector('.replay');
   await page.clock.install({time:new Date('2026-01-01T10:00:00Z')});
   await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
@@ -106,6 +106,52 @@ test('fractional scrubbing holds the exact frame, can reverse a deal and resumes
   await scrub(page,8.9);
   assert.equal((await page.locator('.community').innerText()).replace(/\s/g,''),'7🔷6☘️5☘️');
   assert.equal(await page.locator('.community b:visible').count(),3);
+});
+
+test('BB’s full two-decimal raise fits the seat in both a split tree and a narrow phone',async t=>{
+  const page=await openTable(t,1280,'no-preference','tree/t3280-BTN-BB3/AA');
+  const seat=page.locator('.place').filter({hasText:'13.12bb'});
+  for(const width of [1280,360,320]){
+    await page.setViewportSize({width,height:850});
+    const box=await seat.boundingBox();
+    const value=await seat.locator('span').boundingBox();
+    assert.ok(value.x>box.x&&value.x+value.width<box.x+box.width,'label exceeds the seat at '+width);
+    const pot=await page.locator('.pot-size').boundingBox();
+    assert.ok(box.x+box.width<pot.x,'seat covers the pot at '+width);
+  }
+});
+
+test('resizing a paused raise keeps the active seat and chips aligned without advancing time',async t=>{
+  const page=await openTable(t,390);
+  await scrub(page,7.22);
+  const markers=async()=>page.locator('.table-scene').evaluate(root=>{
+    const box=selector=>root.querySelector(selector).getBoundingClientRect();
+    const here=box('.place.acting'),ring=box('.turn-light'),chip=box('.flying-chip');
+    return {dx:Math.abs(ring.x-here.x),dy:Math.abs(ring.y-here.y),outside:chip.x+chip.width/2>here.right,
+      chip:[chip.x-here.x,chip.y-here.y]};
+  });
+  const portrait=await markers();
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:850});
+    await page.locator('.table-scene').evaluate(el=>new Promise(resolve=>{
+      const resize=new ResizeObserver(()=>{resize.disconnect();resolve()});
+      resize.observe(el);
+    }));
+    const {dx,dy,chip,outside}=await markers();
+    assert.ok(dx<1&&dy<1,'ring is offset from BB by '+dx+', '+dy);
+    if(width===390)assert.deepEqual(chip,portrait.chip);
+    else assert.ok(outside,'the moving chip must clear the seat on desktop');
+    assert.equal(await page.locator('.scrub input').inputValue(),'7.22');
+  }
+});
+
+test('the slider announces the visible action when paused within a fold group or a raise',async t=>{
+  const page=await openTable(t);
+  for(const value of [.62,7.88]){
+    await scrub(page,value);
+    const shown=await page.locator('.table-line').textContent();
+    assert.equal(await page.locator('.scrub input').getAttribute('aria-valuetext'),shown.split('，')[0]);
+  }
 });
 
 test('replaying keeps the table, seats and controls mounted while the folded hands leave one by one',async t=>{

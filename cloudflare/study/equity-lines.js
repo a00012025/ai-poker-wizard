@@ -1,0 +1,192 @@
+import {classes,handClass} from './hand-classes.js';
+import nodes from './data.js';
+import data from './equity.json' with {type:'json'};
+import {boardText,describe,replay} from './notation.js';
+
+const groups=new Map();
+const sceneInfo=new Map();
+const groupKey=n=>[n.depth,n.line[0]].join('/');
+const signature=line=>line.replace(/R[\d.]+/g,'R');
+const actions=n=>n.line[n.board.length===6?1:2]||'';
+const lane=n=>n.board.length===6?'':n.line[1];
+export const sameRoute=(x,y)=>signature(lane(x))===signature(lane(y))&&signature(actions(x))===signature(actions(y));
+
+// The source returns the actor last. Fix the in-position seat first so a
+// check never swaps the two curves, their markers or the selected hand.
+function groupFor(n){
+  const first=replay({...n,board:n.board.slice(0,6),line:[n.line[0]]}).next;
+  const seats=[Object.keys(n.players).find(pos=>pos!==first),first];
+  const codes=n.line[0].split('-').filter(a=>a!=='F');
+  const kind=codes[0]==='C'?(codes[1]==='X'?'補盲底池':'補盲後加注'):
+    ['','SRP','3bet','4bet'][codes.filter(c=>c.startsWith('R')).length];
+  return {seats,label:n.depth+'bb · '+seats.join(' × ')+' · '+kind,items:[]};
+}
+export function orderedPlayers(n){
+  return groups.get(groupKey(n)).seats.map(pos=>[pos,n.players[pos]]);
+}
+
+export function lessonEquity(lesson){
+  const {spectrum,focus='QQ',nodeIds}=lesson;
+  const actor=!lesson.family&&nodes[nodeIds?.[0]]?.actor;
+  const side=orderedPlayers(data[spectrum]).findIndex(([pos])=>pos===actor);
+  const combo=lesson.sections.find(s=>s.followCombo)?.followCombo;
+  const args=[spectrum,focus,'80','curve',side===1?'1':'0'];
+  if(combo)args.push(combo);
+  return args;
+}
+
+const routes={'X-X':'雙方過牌','X-R-C':'過牌跟注','X-R-R-C':'過牌加注被跟','R-C':'下注被跟'};
+function describeScene(n){
+  const {events,next,street}=replay(n);
+  const prior=events.filter(e=>e.street===1).map(describe);
+  const recent=events.filter(e=>e.street===street);
+  const action=recent.length?describe(recent.at(-1)):(street===1?'剛發翻牌':'剛發轉牌');
+  return {action,next,previous:street===2?prior.join(' → '):'',
+    laneLabel:street===2?routes[signature(n.line[1])]||prior.join(' → '):'翻牌',
+    order:recent.length};
+}
+
+for(const [id,n] of Object.entries(data)){
+  const key=groupKey(n);
+  if(!groups.has(key))groups.set(key,groupFor(n));
+  const item={id,n,...describeScene(n)};
+  groups.get(key).items.push(item);
+  sceneInfo.set(id,item);
+}
+
+function closest(items,n){
+  const identical=items.find(x=>x.n===n);
+  if(identical)return identical;
+  const sameStreet=items.filter(x=>x.n.board.length===n.board.length);
+  return sameStreet.find(x=>sameRoute(x.n,n))
+    ||sameStreet.find(x=>signature(lane(x.n))===signature(lane(n)))
+    ||items[0];
+}
+const cardName=n=>(n.board.length===6?'翻牌　':'轉牌　')+boardText(n.board);
+
+export function sceneChoices(id){
+  const scene=data[id];
+  const matches=Array.from(groups.values(),({label,items})=>{
+    const same=items.filter(x=>x.n.board===scene.board);
+    const flop=items.filter(x=>x.n.board===scene.board.slice(0,6));
+    const pick=closest(same.length?same:flop.length?flop:items,scene);
+    return {label,id:pick.id};
+  });
+  const {items}=groups.get(groupKey(scene));
+  const physical=new Map();
+  for(const item of items){
+    const board=item.n.board;
+    if(!physical.has(board))physical.set(board,[]);
+    physical.get(board).push(item);
+  }
+  const cards=Array.from(physical,([board,list])=>{
+    const {id,n}=closest(list,scene);
+    return {board,id,label:cardName(n)};
+  });
+  const candidates=physical.get(scene.board);
+  const routes=[...new Set(candidates.map(x=>lane(x.n)))];
+  const lanes=routes.map(k=>{
+    const list=candidates.filter(x=>lane(x.n)===k);
+    const v=list.find(x=>actions(x.n)===actions(scene))||list[0];
+    return {id:v.id,label:v.laneLabel,description:v.previous};
+  });
+  return {matches,cards,lanes};
+}
+
+export function equityPath(id,key,cut,mode='curve',side='0',combo=''){
+  if(!Object.hasOwn(data,id)||!classes.includes(key)||!/^(0|[1-9][0-9]?|100)$/.test(cut)||
+    !['curve','bins'].includes(mode)||!['0','1',0,1].includes(side))return null;
+  const path=['equity',id,key,cut];
+  if(mode!=='curve'||+side||combo)path.push(mode,side);
+  if(combo){
+    if(!Object.values(data[id].players).some(p=>p.rows.some(([s])=>s===combo&&handClass(s)===key)))return null;
+    path.push(combo);
+  }
+  return path.join('/');
+}
+
+export function actorChart(id,hand){
+  const scene=data[id];
+  if(!scene)return null;
+  const side=orderedPlayers(scene).findIndex(([pos])=>pos===nodes[id].actor);
+  const holder=scene.players[nodes[id].actor];
+  if(!holder?.rows.some(([code])=>handClass(code)===hand))return null;
+  return equityPath(id,hand,80,'curve',side);
+}
+
+// Combo weights and equities are rounded to 1% in the public extract.
+// Keep an empty class distinct from an actual zero-equity hand.
+function example(rows,focus,combo){
+  let w=0,eq=0;
+  for(const [code,value,weight] of rows){
+    if(combo?code!==combo:handClass(code)!==focus)continue;
+    w+=weight;
+    eq+=weight*value;
+  }
+  return {mass:w/100,hand:w?+(eq/w).toFixed(1):null};
+}
+
+const parentPath=path=>path.split('-').slice(0,-1).join('-');
+const isPrefix=(start,path)=>!start||path===start||path.startsWith(start+'-');
+
+// Some boards also have a lead. A check and a lead can never be two
+// consecutive actions. Follow one path, link to the other choices.
+function streetPath(scene,items){
+  const street=items.filter(x=>x.n.board===scene.board&&lane(x.n)===lane(scene));
+  const continuations=street.filter(x=>isPrefix(actions(scene),actions(x.n)));
+  const end=continuations.sort((a,b)=>b.order-a.order)[0];
+  const line=street.filter(x=>isPrefix(actions(x.n),actions(end.n))).sort((a,b)=>a.order-b.order);
+  const onPath=new Set(line.map(x=>actions(x.n)));
+  const branches=street.filter(({n})=>!onPath.has(actions(n))&&onPath.has(parentPath(actions(n))))
+    .map(({id,action})=>({id,action}));
+  return {line,branches};
+}
+
+const percent=n=>(n*100).toFixed(1)+'%';
+function effectText({action,freq,actor,before,after}){
+  const howOften=freq===1?'100%':freq>.9995?'超過 99.9%':freq<.0005?'不到 0.1%':percent(freq);
+  const intro=`${action}，頻率${howOften.startsWith('超')||howOften.startsWith('不')?'':'是 '}${howOften}。`;
+  if(freq>=.99)return intro+'幾乎整個範圍都走這條線，光看這個動作，還很難排除哪些牌。';
+  if(freq<.01)return intro+'只有極少數組合走到這裡。實戰先看最常出現的行動，再回頭看這個例外。';
+  const lead=`把 ${actor} 原本勝率達 70% 的牌放在一起看，`;
+  if(Math.abs(after-before)<.01)return intro+lead+'做完這個動作，這些牌在範圍裡的占比變化不到一個百分點。';
+  return intro+lead+`這些牌在範圍裡的占比從約 ${percent(before)} ${after>before?'升':'降'}到 ${percent(after)}。`;
+}
+
+// Follow the actor's original high-equity combinations instead of rebucketing
+// after the action. Frequencies come from the exact preceding decision.
+function actionEffect(previous,current){
+  if(!previous||!current||parentPath(actions(current.n))!==actions(previous.n))return null;
+  const node=nodes[previous.id];
+  const move=node?.actions.find(a=>a.code===actions(current.n).split('-').at(-1));
+  if(!move||node.actor!==previous.next)return null;
+  const actor=node.actor;
+  const first=previous.n.players[actor].rows;
+  const strong=new Set(first.filter(([,eq])=>eq>=70).map(([code])=>code));
+  function share(rows){
+    let total=0,high=0;
+    for(const [code,,w] of rows){
+      total+=w;
+      if(strong.has(code))high+=w;
+    }
+    return high/total;
+  }
+  const effect={actor,action:current.action,freq:move.freq,
+    before:share(first),after:share(current.n.players[actor].rows)};
+  return {...effect,text:effectText(effect)};
+}
+
+export function equityTrail(id,focus,side,combo=''){
+  const active=sceneInfo.get(id);
+  const scene=active.n;
+  const {items,seats}=groups.get(groupKey(scene));
+  const seat=seats[side];
+  const {line,branches}=streetPath(scene,items);
+  const index=Math.max(1,line.indexOf(active));
+  const effect=actionEffect(line[index-1],line[index]);
+  const steps=line.map(({id,n,action,next})=>{
+    const {rows,equity}=n.players[seat];
+    return {id,action,next,equity,...example(rows,focus,combo)};
+  });
+  return {seat,steps,branches,effect,next:active.next,previous:active.previous};
+}

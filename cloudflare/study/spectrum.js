@@ -4,12 +4,10 @@ import {preview} from './families.js';
 import {families} from './flops.js';
 import {chartColors,plot} from './particles.js';
 import {shapes} from './postcombo.js';
-import {boardText as face,inlineCards,optionCards,describe,events,historyText} from './notation.js';
+import {boardText as face,inlineCards,optionCards,historyText,replay} from './notation.js';
+import {classes,handClass} from './hand-classes.js';
+import {sceneChoices,orderedPlayers,sameRoute,equityTrail,equityPath} from './equity-lines.js';
 
-const ranks='AKQJT98765432';
-export function handClass([a,s,b,t]){
-  return a===b?a+b:((ranks.indexOf(a)<ranks.indexOf(b)?a+b:b+a)+(s===t?'s':'o'));
-}
 export function points(rows){
   const mass=rows.reduce((t,row)=>t+row[2],0);
   let sum=0;
@@ -25,19 +23,10 @@ export function distribution(list){
   return bins.map(n=>+n.toFixed(8));
 }
 
-const scenes=Object.entries(data);
 const initial='c30-BTN-Ks7s2s';
-const type=n=>['','','SRP','3bet','4bet'][1+n.line[0].split('-').filter(a=>a.startsWith('R')).length];
-const matchup=n=>[n.depth+'bb',Object.keys(n.players).join(' × '),type(n)].join(' · ');
-const groups=new Map();
-for(const entry of scenes){
-  const name=matchup(entry[1]);
-  if(!groups.has(name))groups.set(name,[]);
-  groups.get(name).push(entry);
-}
 const pct=n=>(n*100).toFixed(1)+'%';
 function deal(series,colors=[]){
-  return Object.entries(series.players).map(([pos,player],i)=>{
+  return orderedPlayers(series).map(([pos,player],i)=>{
     const list=points(player.rows);
     const byClass={};
     for(const p of list)(byClass[p.key]??=[]).push(p);
@@ -45,7 +34,6 @@ function deal(series,colors=[]){
   });
 }
 
-const classes=[...ranks].flatMap((a,i)=>[...ranks].map((b,j)=>i===j?a+b:i<j?a+b+'s':b+a+'o'));
 function aggregate(list=[]){
   const w=list.reduce((sum,p)=>sum+p.w,0);
   const equity=w?list.reduce((sum,p)=>sum+p.w*p.eq,0)/w:0;
@@ -183,61 +171,62 @@ export function equityInsight(id,key,cut,side='0',combo='',players=deal(data[id]
 }
 
 // Keep the exact board when possible, then the same flop before trying a different one.
-export function sceneChoices(id){
-  const scene=data[id];
-  const matches=Array.from(groups,([label,group])=>{
-    const same=group.find(([,n])=>n.board===scene.board)
-      ||group.find(([,n])=>n.board===scene.board.slice(0,6))
-      ||group[0];
-    return {label,id:same[0]};
-  });
-  const boards=groups.get(matchup(scene)).map(([id,n])=>({
-    id,label:(n.board.length===6?'Flop　':'Turn　')+face(n.board),
-  }));
-  return {matches,boards};
-}
-
-function controls(id){
-  const {matches,boards}=sceneChoices(id);
+function controls(id,{matches,cards,lanes}){
   const select=(name,label,options)=>`<label>${label}<select data-eq="${name}" aria-label="${label}">
     ${options.map(o=>`<option value="${o.id}" ${id===o.id?'selected':''}>${optionCards(o.label)}</option>`).join('')}
     </select></label>`;
-  return select('match','位置與底池',matches)+select('board','公牌',boards);
+  return select('match','位置與底池',matches)+select('board','公牌',cards)
+    +(lanes.length>1?select('lane','翻牌怎麼打',lanes):'');
 }
 
-function boardInfo(id){
+function boardInfo(id,{cards}){
   const scene=data[id];
-  const key=scene.board.slice(0,6);
-  const twins=scenes.filter(([k,n])=>k!==id&&matchup(n)===matchup(scene)&&
-    (n.board.startsWith(key)||n.board.replace(/[cdhs]/g,'')===scene.board.replace(/[cdhs]/g,'')));
-  const choices=twins.map(([k,n])=>{
-    const turn=n.board.length>6;
-    const text=turn?'轉牌 '+face(n.board.slice(6)):n.board===key?'回到翻牌':'換成 '+face(n.board);
-    return `<button data-scene="${k}">${inlineCards(text)}</button>`;
+  const flop=scene.board.slice(0,6);
+  const choices=cards.filter(c=>c.id!==id&&(c.board.startsWith(flop)
+    ||c.board.replace(/[cdhs]/g,'')===scene.board.replace(/[cdhs]/g,''))).map(c=>{
+    const text=c.board.length>6?'轉牌 '+face(c.board.slice(6)):c.board===flop?'回到翻牌':'換成 '+face(c.board);
+    return `<button data-scene="${c.id}">${inlineCards(text)}</button>`;
   });
-  const prior=events(scene).filter(e=>e.street===1).map(describe);
   return `<div class="mini">${preview(scene.board)}</div>
-    <div class="eq-alternates"><span>${families[scene.family]} · ${scene.mode}</span>${choices.join('')}</div>
-    ${scene.line[1]?`<small>翻牌　${prior.join(' → ')}</small>`:''}`;
+    <div class="eq-alternates"><span>${families[scene.family]} · ${scene.mode}</span>${choices.join('')}</div>`;
 }
 
-export function equityPath(id,key,cut,mode='curve',side='0',combo=''){
-  if(!Object.hasOwn(data,id)||!classes.includes(key)||!/^(0|[1-9][0-9]?|100)$/.test(cut)||
-    !['curve','bins'].includes(mode)||!['0','1',0,1].includes(side))return null;
-  const path=['equity',id,key,cut];
-  if(mode!=='curve'||+side||combo)path.push(mode,side);
-  if(combo){
-    if(!Object.values(data[id].players).some(p=>p.rows.some(([s])=>s===combo&&handClass(s)===key)))return null;
-    path.push(combo);
+function rail(el,id,focus,side,combo){
+  const {seat,steps,next,previous,branches,effect}=equityTrail(id,focus,side,combo);
+  const key=[steps.at(-1).id,focus,side,combo].join('/');
+  if(el.railKey===key){
+    for(const button of el.querySelectorAll('.eq-walk-track button')){
+      button.setAttribute('aria-pressed',String(button.dataset.scene===id));
+    }
+    el.querySelector('.eq-next').textContent=next;
+    const text=el.querySelector('.eq-effect');
+    if(text)text.textContent=effect?.text||'';
+    return;
   }
-  return path.join('/');
+  el.railKey=key;
+  const heading=previous?'翻牌　'+previous:'';
+  const title=combo?inlineCards(face(combo)):focus;
+  const forks=branches.map(b=>`<button data-scene="${b.id}">改看 ${b.action} →</button>`).join('');
+  const note=`<div class="eq-current"><small>${heading}${heading?'　·　':''}現在輪到 <span class="eq-next">${next}</span></small>${forks}</div>`;
+  el.innerHTML=steps.length<2?note:`${note}<div class="eq-walk" style="--player:var(--${+side?'coral':'mint'})">
+    <div class="eq-walk-head"><strong>每多一個動作，${seat} 的勝率怎麼變？</strong>
+    <small><i></i>整體範圍　<b></b>拿 ${title}</small></div>
+    <div class="eq-walk-track" style="--steps:${steps.length}">
+      ${steps.map(s=>`<button data-scene="${s.id}" aria-pressed="${s.id===id}">
+        <span>${s.action}</span>
+        <span class="eq-step-meter"><i style="--pct:${s.equity/100}"></i><strong>${s.equity}%</strong></span>
+        <span class="eq-step-meter">${s.hand==null?'':`<b style="--pct:${s.hand/100}"></b>`}<strong>${s.hand==null?'無樣本':s.hand+'%'}</strong></span>
+      </button>`).join('')}
+    </div>
+    <div class="eq-effect" aria-live="polite">${effect?.text||''}</div>
+  </div>`;
 }
 
 function shell(mode,cut){
   return `<section class="spectrum">
     <div class="eq-top"><div class="eq-controls"></div><div class="eq-line"></div></div>
     <div role="status" class="eq-notice"></div>
-    <div class="eq-insight"></div>
+    <div class="eq-history"></div>
     <div class="spectrum-layout">
       <div class="eq-graph">
         <div class="eq-toggle"><button data-mode="curve" aria-pressed="${mode==='curve'}">權益曲線</button><button data-mode="bins" aria-pressed="${mode==='bins'}">分布直方圖</button></div>
@@ -247,6 +236,7 @@ function shell(mode,cut){
         <label>勝率門檻 <input type="range" min="0" max="100" step="1" value="${cut}"><output></output></label>
         <small>勝率達到門檻的手牌，占各自範圍的比例</small>
         <div class="tail-panel"></div>
+        <div class="eq-insight"></div>
       </div>
       <div class="eq-picker">
         <div class="eq-head"><div class="eq-sides"></div><select aria-label="手牌" data-eq="hand"></select></div>
@@ -263,7 +253,8 @@ function shell(mode,cut){
     <details><summary>怎麼讀這張圖？</summary>
       <p>每一個點是一組實際花色。橫軸把各家從最低到最高 equity 排列，每組占的寬度按到達這個決策的權重計算。縱軸是它對另一家當前範圍的 equity，含平分底池。兩條曲線在同一個百分位上的組合不一定會互相對打。</p>
       <p>直方圖把 equity 每 10 個百分點分一組，比較兩邊有多少範圍落在裡面。最後一組含 100%。調整門檻只改變你觀察的區段，不會改變對手範圍或重新求解。80% 是方便比較的門檻，不能直接當作 nuts。</p>
-      <p>圖上方先固定每組牌原本的勝率，再看對手落在指定區間的牌裡，有多少組和你手上的牌衝突。門檻設在 50% 以上時看達標的牌，低於 50% 時改看門檻下方。比較花色時會挑出阻擋比例差距大的兩組，其餘情況按到達權重平均。這些牌面對下注會不會繼續，還要另外查行動策略。</p>
+      <p>行動比較裡的 70% 是方便觀察的分界。先依行動前的勝率圈出這批牌，接著用行動前後的到達權重比較它們占該家範圍的比例。</p>
+      <p>門檻下方的分析固定每組牌原本的勝率，再看對手落在指定區間的牌裡，有多少組和你手上的牌衝突。門檻設在 50% 以上時看達標的牌，低於 50% 時改看門檻下方。比較花色時會挑出阻擋比例差距大的兩組，其餘情況按到達權重平均。這些牌面對下注會不會繼續，還要另外查行動策略。</p>
       <p>整體數字取 GTOW 原始 total equity。個別花色的 equity 與到達權重取整至 1%，排除權重低於 0.5% 的組合及與公牌衝突的牌。圖形與尾端占比使用這批近似點，和整體 equity 的加權方式可能略有差異。換 Turn 還會帶入前一街的行動篩選。</p>
       <div class="eq-origin"></div>
     </details>
@@ -293,6 +284,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     graph(players,mode,focus,combo,cut);
   }
   function redraw(){
+    rail($('.eq-history'),id,focus,side,combo);
     $('.eq-sides').innerHTML=players.map((p,i)=>`<button data-side="${i}" aria-pressed="${side===i}" style="--side:${p.color}">${p.pos}</button>`).join('');
     $('.eq-cells').innerHTML=range(players[side],focus);
     $('.eq-picker').style.setProperty('--side',players[side].color);
@@ -305,18 +297,22 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     const scene=data[id];
     players=deal(scene,theme.sides);
     const notes=[];
-    if(previous&&matchup(previous)!==matchup(scene)&&previous.board!==scene.board){
+    if(previous&&(previous.depth!==scene.depth||previous.line[0]!==scene.line[0])&&previous.board!==scene.board){
       notes.push('這組對抗沒有 '+face(previous.board)+' 的資料，已換成 '+face(scene.board)+'。');
+    }
+    if(previous&&previous.board===scene.board&&previous.line[0]!==scene.line[0]&&!sameRoute(previous,scene)){
+      notes.push('這組對抗沒有相同的行動線，已保留公牌，請對照下方的行動順序。');
     }
     if(combo&&!players.some(p=>p.byClass[focus]?.some(c=>c.combo===combo))){
       notes.push(face(combo)+' 沒有可用樣本，改看 '+focus+'。');
       combo='';
     }
     $('.eq-notice').innerHTML=inlineCards(notes.join(''));
-    $('.eq-controls').innerHTML=controls(id);
-    $('.eq-line').innerHTML=boardInfo(id);
+    const menu=sceneChoices(id);
+    $('.eq-controls').innerHTML=controls(id,menu);
+    $('.eq-line').innerHTML=boardInfo(id,menu);
     $('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${p.equity}%</b>`).join('');
-    $('.eq-origin').innerHTML=`<p>${inlineCards(historyText({...scene,actor:players[1].pos}))}</p>
+    $('.eq-origin').innerHTML=`<p>${inlineCards(historyText({...scene,actor:replay(scene).next}))}</p>
       <a href="#family-${scene.family}">${families[scene.family]}教學 →</a>　<a href="${scene.url}" target="_blank" rel="noreferrer">GTO Wizard 原解 ↗</a>`;
     $('[data-eq=hand]').innerHTML=classes.map(key=>
       `<option ${players.some(p=>p.byClass[key])?'':'disabled'}>${key}</option>`).join('');
@@ -341,7 +337,12 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     if(!b||b.closest('.eq-share'))return;
     const d=b.dataset;
     if('return' in d){$('.eq-graph').scrollIntoView({block:'start'});return;}
-    if(d.scene){id=d.scene;update();return;}
+    if(d.scene){
+      const fork=!!b.closest('.eq-current');
+      id=d.scene;update();
+      if(fork||!b.isConnected&&b.hasAttribute('aria-pressed'))$('.eq-history [aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     if(d.rank){focus=d.rank;combo='';}
     if(d.combo){combo=combo===d.combo?'':d.combo;side=+d.owner;}
     if(d.side)side=+d.side;
@@ -359,7 +360,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
 
 export function spectrum(el,...preset){
   el.innerHTML=`<section class="atlas"><h1>兩家範圍的勝率分布</h1>
-    <p>選一手牌，再換張公牌。跟著白圈看勝率怎麼變，再看這手牌擋掉對方哪些組合。</p>
+    <p>點選牌局中的動作，看哪些牌留下來。白圈會跟著你選的手牌移動。</p>
     <div id="demo"></div></section>`;
   renderSpectrum(el.querySelector('#demo'),...preset);
 }

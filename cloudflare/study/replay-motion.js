@@ -85,7 +85,16 @@ export function tableMotion(root,places,backs,chips,cards){
   const pot=root.querySelector('.pot-size');
   const community=root.querySelector('.community');
   const flying=[...root.querySelectorAll('.flying-chip')];
-  let seats,bets,centre,active;
+  let seats,bets,centre,active,phase;
+
+  // The table can change size while a chip is frozen in flight. Repaint
+  // that same instant in the new coordinates without restarting playback.
+  const resize=new ResizeObserver(()=>{
+    if(!root.isConnected){resize.disconnect();return}
+    if(!active||!root.offsetWidth)return;
+    measure();
+    draw(active,phase);
+  });
 
   function measure(){
     seats=places.map(point);
@@ -94,7 +103,10 @@ export function tableMotion(root,places,backs,chips,cards){
   }
   function clear(continuing=false){
     if(!active)return;
-    if(!continuing)root.classList.remove('in-motion');
+    if(!continuing){
+      resize.disconnect();
+      root.classList.remove('in-motion');
+    }
     for(const el of [...flying,...backs,...cards,glow,spark,pot])el.removeAttribute('style');
     for(const el of chips){
       el.style.removeProperty('transform');
@@ -177,8 +189,12 @@ export function tableMotion(root,places,backs,chips,cards){
     // Scrubbing backwards out of a partial deal may land on the very same
     // static scene. Restore its hidden cards as well as their transforms.
     const restore=!!active?.action.deal;
-    clear(true);
-    root.classList.add('in-motion');
+    if(active)clear(true);
+    else{
+      measure();
+      resize.observe(root);
+      root.classList.add('in-motion');
+    }
     active=beat;
     if(!beat.action.deal&&!['X','F'].includes(beat.action.code)){
       const color=actionColor(beat.action);
@@ -187,11 +203,12 @@ export function tableMotion(root,places,backs,chips,cards){
     return restore;
   }
   function draw(beat,p){
+    phase=p;
     if(beat.action.deal){deal(beat,p);return}
     const i=beat.from.seats.findIndex(s=>s.name===beat.action.seat);
     focus(beat,p,i);
     if(beat.action.code==='F')discard(i,p);
     else if(beat.action.code!=='X')toss(i,p);
   }
-  return {measure,begin,draw,clear,measured:()=>!!seats};
+  return {begin,draw,clear};
 }

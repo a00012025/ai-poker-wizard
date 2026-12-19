@@ -1,5 +1,6 @@
+import {lessonEquity} from './equity-lines.js';
 import {bountyPath} from './knockout-lab.js';
-import {inlineCards} from './notation.js';
+import {inlineCards,boardText} from './notation.js';
 import {boardLesson,enableBoardLesson} from './board-lesson.js';
 import {explore} from './pressure.js';
 import {renderSpectrum} from './spectrum.js';
@@ -17,10 +18,15 @@ import {table,tableMarkup} from './table.js';
 import {openingExample,openingMap,enableOpening,depthFigure} from './opening.js';
 import {figure,enableTrends} from './figures.js';
 
+function support(id,name){
+  return `<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`;
+}
+
 function passage(l){
-  return l.sections.map(({title,paragraphs,chart,boardLesson:showBoards,openingGrid,depthTrack},i)=>
+  return l.sections.map(({title,paragraphs,chart,boardLesson:showBoards,openingGrid,depthTrack,followCombo},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(l):''}`).join('')}
+      ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
       ${showBoards?boardLesson():''}
       ${depthTrack||l.openingStudy&&i===0?depthFigure(l):''}
       ${experiments[l.id]&&i===0?'<div class="lab"></div>':''}</section>`
@@ -55,16 +61,16 @@ function onward(l,{previous,next,chapter,related}){
 function references(l){
   const tools=[];
   if(l.nodeIds)tools.push(['hands','逐手比較範圍與 EV']);
-  if(l.spectrum)tools.push(['equity','看不同花色的權益分布']);
+  if(l.spectrum&&!l.sections.some(s=>s.followCombo))tools.push(['equity','看不同花色的權益分布']);
   if(l.matchup||l.family)tools.push(['report','對照完整翻牌報表']);
   if(l.pressurePreset)tools.push(['pressure','比較各位置的獎金壓力']);
   if(!tools.length)return '';
-  return `<section id="data">${tools.map(([id,name])=>`<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`).join('')}</section>`;
+  return `<section id="data">${tools.map(([id,name])=>support(id,name)).join('')}</section>`;
 }
 function renderReference(el,type,l,opening){
   if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
   if(type==='hands')renderEvidence(el,l.nodeIds,focusHand(l,nodes[l.nodeIds[0]].hands));
-  if(type==='equity')renderSpectrum(el,l.spectrum,l.focus);
+  if(type==='equity')renderSpectrum(el,...lessonEquity(l));
   if(type==='pressure')explore(el,false,l.pressurePreset);
   if(type==='report'){
     if(l.matchup)matchups(el,l.matchup);

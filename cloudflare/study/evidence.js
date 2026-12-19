@@ -1,3 +1,4 @@
+import {classes as cellNames} from './hand-classes.js';
 import {events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
 import {share} from './share.js';
 import {actionColors,actionColor} from './action-colors.js';
@@ -106,29 +107,26 @@ function rangeSummary(node) {
       `<span><i style="--ink:${actionColor(a,node)}"></i>${actionLabel(a,node)} <b>${pct(a.freq)}</b></span>`:'').join('')}</div>${eq}`;
 }
 
+const cellIndex = new Map(cellNames.map((name,i)=>[name,i]));
+
 export function matrixCells(node) {
-  const ranks = "AKQJT98765432";
-  return Array.from(node.grid,(index,i) => {
-    const row = Math.floor(i/13);
-    const col = i%13;
-    const name = ranks[Math.min(row,col)] + ranks[Math.max(row,col)]
-      + (col>row ? "s" : col<row ? "o" : "");
-    return {name,action:node.actions[index],index};
-  });
+  return Array.from(node.grid,(index,i)=>({name:cellNames[i],action:node.actions[index],index}));
 }
 
 export function approximate(node,key){
-  if(!node.grid||!node.mixes)return null;
+  const i=cellIndex.get(key);
+  if(i===undefined||!node.grid||!node.mixes)return null;
   if(node.mixes[key])return node.mixes[key].map(n=>n/20);
-  const cell=matrixCells(node).find(c=>c.name===key);
-  return cell?.action?node.actions.map((_,i)=>+(i===+cell.index)):null;
+  const index=node.grid[i];
+  return node.actions[index]?node.actions.map((_,j)=>+(j===+index)):null;
 }
 
 const lossBands=["＜0.005","0.005–0.025","0.025–0.1","0.1–0.5","0.5–1","≥1"];
 const lossColors=[actionColors.call,'#278d9e','#8275b3','#cb8523','#ca5a3d',actionColors.raise];
 
 export function costCell(node,choice,key){
-  const i=matrixCells(node).findIndex(c=>c.name===key);
+  const i=cellIndex.get(key);
+  if(i===undefined||!node.grid||i>=node.grid.length)return null;
   const band=Number(node.costs?.[choice]?.[i]);
   return Number.isFinite(band)?{band,description:actionLabel(node.actions[choice],node)+" 損失 "+lossBands[band]+" bb"}:null;
 }
@@ -171,7 +169,7 @@ function handPicker(node,key,choice,filter) {
 }
 
 function handSelect(node,key) {
-  const names=node.grid?matrixCells(node).map(c=>c.name):Object.keys(node.hands);
+  const names=node.grid?cellNames.slice(0,node.grid.length):Object.keys(node.hands);
   if(!names.includes(key))names.unshift(key);
   return `<select data-ev-hand aria-label="選擇手牌">${names.map(k=>
     `<option ${key===k?'selected':''}>${k}</option>`).join('')}</select>`;
@@ -180,7 +178,7 @@ function handSelect(node,key) {
 function mainAction(node,key) {
   const freq=approximate(node,key);
   if(freq)return bar(node,freq)+actionMix(node,freq)+'<small>此牌未收錄 EV。頻率以 5 個百分點一格估算，極低頻行動可能顯示為零。</small>';
-  const action=node.grid&&matrixCells(node).find(c=>c.name===key)?.action;
+  const action=node.grid&&node.actions[node.grid[cellIndex.get(key)]];
   return action?'最高頻 '+actionLabel(action,node)+'（未收錄明細）':'這個情境沒有 '+key+' 的資料，請換一手牌。';
 }
 
