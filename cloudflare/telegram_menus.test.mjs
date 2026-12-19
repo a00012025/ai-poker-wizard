@@ -203,3 +203,31 @@ test('an inaccessible queue message cannot clear a row through either adapter',a
   await run('qcl:17:0',17,{date:0});
   assert.deepEqual([...requests,...fallback],[]);
 });
+
+for(const [name,method] of [['qsrc:1','sendMessage'],['qsrc:1:0:2','editMessageText'],
+  ['qex:1','sendMessage'],['lvadd:42:0','sendMessage']]) {
+  test('view '+name+' preserves the topic and never changes a report',async t=>{
+    const data={kind:'review',label:'own',sources:[],hand_id:'x',decisions:[]};
+    const {run,calls,completed,leases,fallback,queue}=setup(t,data);
+    await run(name,17,{message_thread_id:81,is_topic_message:true});
+    const content=calls.find(([m])=>m===method)?.[1];
+    assert.equal(content?.chat_id,17);
+    if(method==='sendMessage') assert.equal(content.message_thread_id,81);
+    else assert.equal(content.message_id,31);
+    assert.ok(calls.some(([m])=>m==='answerCallbackQuery'));
+    assert.deepEqual(leases,[true]);
+    assert.deepEqual([...completed,...fallback,...queue],[]);
+  });
+}
+
+test('malformed and inaccessible views never fetch private data or fall back to Python',async t=>{
+  const {run,calls,requests,fallback,queue}=setup(t,null);
+  for(const name of ['qex:99:0','qsrc:9223372036854775808','lvadd:2','lvadd:2:0:0']) await run(name);
+  assert.equal(calls.length,4);
+  for(const name of ['qex:99','qsrc:12','lvadd:2:0']) {
+    await run(name,18);
+    await run(name,17,{date:0});
+  }
+  assert.ok(calls.every(([m,p])=>m==='answerCallbackQuery' && p.show_alert));
+  assert.deepEqual([...requests,...fallback,...queue],[]);
+});

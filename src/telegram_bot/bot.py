@@ -345,14 +345,14 @@ class PokerWizardBot:
         await self._handle_authenticated(update, context, partial(uploads.handle_upload, self))
 
     @staticmethod
-    def _mark_button_done(markup, tapped_data: str, done_text: str = "✅ 已排入"):
+    def _mark_button_done(markup, tapped_data: str):
         """Copy `markup`, relabel the tapped button ✅. Its callback_data is kept
         so a re-tap is an idempotent enqueue no-op (enqueue_one dedupes)."""
         if not markup:
             return None
         kb = [
             [
-                {**b, "text": done_text} if b.get("callback_data") == tapped_data else b
+                {**b, "text": "✅ 已排入"} if b.get("callback_data") == tapped_data else b
                 for b in row
             ]
             for row in markup["inline_keyboard"]
@@ -398,7 +398,7 @@ class PokerWizardBot:
 
     def callback_handlers(self):
         return [
-            (r"^(lvd|ors|lvadd|lvr|wlive|qcl|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
+            (r"^(lvd|ors|lvadd|lvr|wlive|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
              self.handle_live_button),
             (r"^(hdm|hds):", self.handle_review_drill_button),
             (r"^fullingest:confirm$", partial(uploads.handle_fullingest_button, self)),

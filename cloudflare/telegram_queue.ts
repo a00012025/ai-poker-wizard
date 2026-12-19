@@ -1,6 +1,6 @@
 // Injected by the Worker build from src.training.trainer_url.
 declare const DEPTH_BAND_DEPTHS:Record<string,number[]>;
-type Button={text:string,callback_data?:string,url?:string};
+export type Button={text:string,callback_data?:string,url?:string};
 type Row={
   id:string,spot_leaf:string,spot_category:string,label:string,drill_url:string,
   review_anchor_url:string,review_anchor_street:string,status:string,kind:string,
@@ -8,7 +8,7 @@ type Row={
   bias_n:number,bias_ev_loss_bb:number,depth_scope:string
 };
 const action=(text:string,callback_data:string)=>({text,callback_data});
-const escape=(text:string)=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+export const escape=(text:string)=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
   .replaceAll('"','&quot;').replaceAll("'","&#x27;");
 const suffix=new Map([['short',' (≤25bb)'],['medium',' (30~50bb)'],['large',' (≥60bb)']]);
 const streets=new Map([['flop','翻牌'],['turn','轉牌'],['river','河牌']]);
@@ -39,15 +39,24 @@ function actor(...parts:string[]) {
   return parts.filter(p=>p && p!=='?').join(' ');
 }
 
+// Python rounds exact ties to even. At one decimal only .25 and .75 are binary ties.
+export function decimal(value:number) {
+  return (Math.abs(value)%1===0.25?Math.trunc(value*10)/10:value).toFixed(1);
+}
+
+export function priorActions(leaf:string,street:string,format=(line:string)=>line) {
+  const seq=leaf.match(/:\[([^\]]*)\]:/)?.[1].split('|')||[];
+  return seq.slice(0,street==='河牌'?2:1).flatMap((line,i)=>
+    ['','-','None','null'].includes(line)?[]:[(i?'轉牌 ':'翻牌 ')+format(line)]);
+}
+
 function spot(leaf:string,category:string) {
   const parts=leaf.split(':');
   const street=streets.get(category)||streets.get(parts[0]);
   if(street && parts.length>=5) {
     const [,pot,positions,rel]=parts;
     const last=parts[parts.length-1];
-    const seq=leaf.match(/:\[([^\]]*)\]:/)?.[1].split('|')||[];
-    const prior=seq.slice(0,street==='河牌'?2:1).flatMap((line,i)=>
-      ['','-','None','null'].includes(line)?[]:[(i?'轉牌 ':'翻牌 ')+line]);
+    const prior=priorActions(leaf,street);
     return [pot,actor(positions.split('v')[0],rel),street+' '+(facing.get(last)||last),
       ...prior.length?[prior.join('／')]:[]].join('｜');
   }
@@ -63,7 +72,7 @@ function spot(leaf:string,category:string) {
   return player?player+separator+[(rest[0]||'').replace(/^v/,''),move].filter(Boolean).join(' '):'';
 }
 
-function drillName(row:Row) {
+export function drillName(row:Row) {
   const leaf=(row.spot_leaf||'').trim();
   const label=spot(leaf,(row.spot_category||'').trim()) || (row.label||leaf).split('｜')[0].trim() || '?';
   const band=suffix.get(depthScope(row))||'';
@@ -97,7 +106,7 @@ export function queueMenu(name:string,data:{total:number,rows:Row[]}) {
       ]);
     } else {
       const manual=row.added_by==='manual'?'（手動加入）':'';
-      lines.push(`🎯 ${i}. ${escape(drillName(row))} — 來自 ${row.n_sources} 手，累計損失 ${(row.total_ev_loss_bb||0).toFixed(1)}bb${status}${manual}`);
+      lines.push(`🎯 ${i}. ${escape(drillName(row))} — 來自 ${row.n_sources} 手，累計損失 ${decimal(row.total_ev_loss_bb||0)}bb${status}${manual}`);
       const bias=biases.get(row.bias_direction);
       if(bias) {
         const detail=row.bias_n && row.bias_ev_loss_bb?`（${row.bias_n} 手，共損失 ${row.bias_ev_loss_bb.toFixed(2)}bb）`:'';

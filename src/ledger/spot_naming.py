@@ -178,14 +178,14 @@ CAT_ZH = {
 FACING_ZH = {"first_to_act": "首動", "vs_bet": "面對下注", "vs_check": "面對過牌",
              "vs_raise": "面對加注"}
 
-_ACTION_ZH = {"x": "過牌", "b": "下注", "c": "跟注", "r": "加注", "f": "棄牌"}
+ACTION_ZH = {"x": "過牌", "b": "下注", "c": "跟注", "r": "加注", "f": "棄牌"}
 
 
 def _actions_zh(raw: str) -> str:
     actions = []
     for token in str(raw or "").split("-"):
         key = token.strip().lower()[:1]
-        actions.append(_ACTION_ZH.get(key, token))
+        actions.append(ACTION_ZH.get(key, token))
     return "→".join(action for action in actions if action)
 
 

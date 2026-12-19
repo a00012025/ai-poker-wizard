@@ -110,9 +110,12 @@ test('private menus claim once and only finish supported live mutations',async t
     calls.push(values);
     return {rows:[{claimed:values[0]===9,data:true,finished:true}]};
   });
-  for(const name of ['query','lvpg:7:-1','lvwhy:1:1;select 1','qpg:-1','daily:set:1:0:rfi:bb'])
+  for(const name of ['query','lvpg:7:-1','lvadd:1','lvs:9223372036854775808','qsrc:1:2:3:4','qex:1:0','lvwhy:1:1;select 1','qpg:-1','daily:set:1:0:rfi:bb'])
     await assert.rejects(db.claimMenu(17,9,lease,name));
-  await assert.rejects(db.finishLive(17,9,lease,'lvwhy:7:1',40));
+  for(const name of ['lvwhy:7:1','qsrc:22','qex:1','lvadd:71:2']) {
+    await assert.rejects(db.finishLive(17,9,lease,name,40));
+    await assert.rejects(db.claimMenu(17,9,lease,name,true));
+  }
   await assert.rejects(db.finishLive(17,9,lease,'lvs:7',null));
   assert.equal(calls.length,0);
   assert.deepEqual(await db.claimMenu(17,9,lease,'/schedule'),{claimed:true,data:true});

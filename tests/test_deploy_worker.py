@@ -54,7 +54,14 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
     monkeypatch.setattr(worker, "EDGE", tmp_path)
     monkeypatch.setattr(sys, "argv", ["deploy_worker.py"])
     monkeypatch.setattr(time, "sleep", lambda _: None)
-    monkeypatch.setattr(worker.subprocess, "check_output", lambda *a, **kw: b"bundle")
+    def build(args, **kwargs):
+        if args[1] == "worker.js":
+            defines = dict(a[9:].split("=", 1) for a in args if a.startswith("--define:"))
+            labels = json.loads(defines["DECISION_LABELS"])
+            assert labels["category"]["turn"] == "轉牌" and labels["action"]["x"] == "過牌"
+        return b"bundle"
+
+    monkeypatch.setattr(worker.subprocess, "check_output", build)
     (tmp_path / "site.js").write_text("site")
     (tmp_path / "jobs.json").write_text(json.dumps({CRON: "daily_ledger_ingest"}))
     (tmp_path / "deploy.env").write_text(

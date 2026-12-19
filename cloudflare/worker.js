@@ -14,7 +14,9 @@ const unavailable = () => Response.json({error:'服務暫時無法使用'}, {sta
 
 function delivery(update) {
   const query=update.callback_query, message=query?query.message:update.message;
-  const actor=query?.from??message?.from;
+  const actor=query?query.from:message?.from;
+  if(query && message?.chat?.type==='private' && (!actor || actor.is_bot || actor.id!==message.chat.id))
+    return {ignore:true};
   if(message?.chat?.type!=='private' || !Number.isSafeInteger(actor?.id) ||
      actor.id<=0 || actor.is_bot || actor.id!==message.chat.id) return {};
   if(query) {
@@ -49,7 +51,11 @@ async function webhook(request, env) {
   let status='failed';
   try {
     const manual=/settoken/i.test(raw);
-    const {direct,receipt}=delivery(update);
+    const {direct,receipt,ignore}=delivery(update);
+    if(ignore) {
+      status='ok';
+      return new Response('OK');
+    }
     if(manual || direct) {
       try {
         const reply=await deliver(local,event,!manual);

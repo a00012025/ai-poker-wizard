@@ -1,7 +1,9 @@
 // Internal service binding only. The HTTP entrypoint never accepts a query.
 import {WorkerEntrypoint,RpcTarget} from 'cloudflare:workers';
 import {Client,types} from 'pg';
-import {afterClearSQL,clearQueueSQL,queueAction,queueSQL} from './telegram_queue_sql.js';
+import {afterClearSQL,clearQueueSQL,queueSQL,sourcesSQL} from './telegram_queue_sql.js';
+import {reviewDecisionsSQL,liveDecisionsSQL} from './telegram_decision_sql.js';
+import {viewTarget,queueAction} from './telegram_targets.ts';
 
 class Connection extends RpcTarget {
   #client;
@@ -151,12 +153,6 @@ async function claimRow(env,uid,update,lease,inline,sql,args=[],change) {
   }
 }
 
-function liveTarget(name) {
-  const m=/^(lvs|lvpg|lvwhy):([1-9][0-9]{0,18})(?::([0-9]{1,9}))?$/.exec(name);
-  if(!m || (m[1]==='lvs')!==(m[3]===undefined)) throw Error('Invalid live target');
-  return {action:m[1],id:m[2],index:Number(m[3]??0)};
-}
-
 export class TelegramDB extends WorkerEntrypoint {
   fetch(){return new Response(null,{status:404});}
   async claimSessionIndex(uid,update,lease,live,inline=false) {
@@ -200,15 +196,22 @@ export class TelegramDB extends WorkerEntrypoint {
       const {id,page,reason,plan}=action;
       return read(afterClearSQL(plan),plan?[id,reason]:[id,reason,page],clearQueueSQL);
     }
-    const {action,id,index}=liveTarget(name);
+    const view=viewTarget(name);
+    if(!view || inline) throw Error('Invalid menu target');
+    const {action,id,index}=view;
+    if(action==='qsrc') return read(sourcesSQL,[id]);
+    if(action==='qex') return read(reviewDecisionsSQL,[id]);
+    if(action==='lvadd') return read(liveDecisionsSQL,[id,index]);
     return read(`
       SELECT result_json #> ARRAY['telegram_menu',$5::text,$6::text]
       FROM public.live_sessions WHERE user_id=$3 AND chat_id=$3 AND id=$4`,
       [id,action==='lvwhy'?'reasons':'pages',String(index)]);
   }
   async finishLive(uid,update,lease,name,messageId) {
-    const {action,id,index}=liveTarget(name);
-    if(!validIdentity(uid,update) || action==='lvwhy' ||
+    const view=viewTarget(name);
+    if(!view || !['lvs','lvpg'].includes(view.action)) throw Error('Invalid live target');
+    const {action,id,index}=view;
+    if(!validIdentity(uid,update) ||
        (action==='lvs' && (!Number.isSafeInteger(messageId) || messageId<=0)))
       throw Error('Invalid live update');
     const change=action==='lvs'?'page=0,message_id=$5':'page=$5';
