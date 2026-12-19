@@ -1,6 +1,6 @@
 # Ledger 與週訓練驗收
 
-先確認 bot 已部署、owner 已[同步 GTOW session](GTOW_TOKEN_SYNC_DEPLOY.md)。排程以台北時間執行，由 `OWNER_CHAT_ID` 指定 owner。Telegram `/ingest` 另核對 `ADMIN_CHAT_ID`。
+先確認 Bot 已部署，並以自己的帳號[同步 GTOW 授權](GTOW_TOKEN_SYNC_DEPLOY.md)。首次同步成功後預設開啟排程，私訊 `/schedule` 核對設定。先前手動停用者可用 `/schedule on` 恢復。以下時間均為台北時間。
 
 ## 攝取與對數
 
