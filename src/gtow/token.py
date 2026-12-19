@@ -1,12 +1,15 @@
 """Per-user GTO Wizard access-token minting and in-memory caching."""
+import base64
+from datetime import datetime, timezone
 import hashlib
 import json
 import logging
+import re
 import time
 
 try:
     import requests
-except ImportError:  # Browser-synchronized Workers never use the local exchange.
+except ImportError:  # Workers use the asynchronous fetch adapter.
     requests = None
 
 log = logging.getLogger(__name__)
@@ -19,12 +22,30 @@ class TokenExpiredError(Exception):
     pass
 
 
-def _jwt_exp(token: str) -> int:
-    """Extract exp from JWT without verification."""
-    import base64
+def _claims(token: str) -> dict:
     payload = token.split(".")[1]
     payload += "=" * (-len(payload) % 4)
-    return json.loads(base64.urlsafe_b64decode(payload))["exp"]
+    return json.loads(base64.urlsafe_b64decode(payload))
+
+
+def _jwt_exp(token: str) -> int:
+    """Extract exp from JWT without verification."""
+    return _claims(token)["exp"]
+
+
+def valid_token_times(token: str, kind: str) -> tuple[datetime, datetime]:
+    """Validate JWT metadata before binding. GTOW validates the refresh credential."""
+    if not isinstance(token, str) or not re.fullmatch(r"eyJ[\w-]+\.[\w-]+\.[\w-]+", token, re.ASCII):
+        raise ValueError("Malformed token")
+    claims = _claims(token)
+    if not isinstance(claims, dict) or claims.get("token_type", kind) != kind:
+        raise ValueError("Unexpected token type")
+    iat, exp = claims.get("iat"), claims.get("exp")
+    now = time.time()
+    if (type(iat) is not int or type(exp) is not int or not 0 < iat <= now + 300
+            or not max(iat, now) < exp < 253402300800):
+        raise ValueError("Invalid token lifetime")
+    return datetime.fromtimestamp(iat, timezone.utc), datetime.fromtimestamp(exp, timezone.utc)
 
 
 # ── Per-user token management ──
@@ -35,12 +56,12 @@ def _get_or_create_keypair() -> dict:
 
 def exchange_access(refresh_token: str, signing_keypair: dict) -> tuple[str | None, str | None]:
     """Return the signed exchange result and error code without exposing the response body."""
-    from src.gtow.signing import sign_refresh_request
+    from src.gtow.signing import refresh_body, sign_refresh_request
 
     try:
         response = requests.post(
             f"{API_BASE}/v1/token/refresh/",
-            data=json.dumps({"refresh": refresh_token}, separators=(",", ":")),
+            data=refresh_body(refresh_token),
             headers=sign_refresh_request(refresh_token, signing_keypair),
             timeout=15,
         )

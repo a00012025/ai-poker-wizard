@@ -108,6 +108,30 @@ async def settoken_command(
     user_id = update.effective_user.id
     bot.log.info(f"[{label}] /settoken")
 
+    if getattr(bot, "request_scoped", False):
+        args = context.args or []
+        if args:
+            try:
+                await update.message.delete()
+            except Exception:
+                bot.log.warning("Could not delete private /settoken message")
+        if len(args) != 1:
+            await update.message.reply_text(
+                "請私訊輸入 /settoken 加上本人的 GTOW refresh token，或使用 /pair 配對。"
+            )
+            return
+        from src.gtow.worker_binding import bind_refresh
+
+        status = await bind_refresh(bot.db.pool, user_id, args[0], bot.services.exchange_gtow)
+        await update.message.reply_text({
+            "saved": "GTO Wizard 帳號綁定成功！",
+            "unchanged": "這組 refresh token 已綁定，目前授權仍有效。",
+            "active": "目前授權仍有效，尚未切換。請等授權到期後再試。",
+            "FORCED_LOGOUT": "GTOW 已強制登出，請重新登入後再試。",
+            "rejected": "無法綁定，請確認 refresh token 有效，或使用 /pair 同步。",
+        }[status])
+        return
+
     token = " ".join(context.args or [])
     if not token.startswith("eyJ"):
         await update.message.reply_text(

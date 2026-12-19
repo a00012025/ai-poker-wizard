@@ -30,17 +30,21 @@ class SQL:
                           default=str)
 
 
+async def migrate(conn):
+    await conn.execute("""
+        CREATE ROLE anon;
+        CREATE ROLE authenticated;
+        CREATE ROLE service_role;
+        CREATE EXTENSION IF NOT EXISTS pgcrypto;
+    """)
+    for path in sorted((Path(__file__).parents[2] / "supabase/migrations").glob("*.sql")):
+        await conn.execute(path.read_text())
+
+
 @pytest.mark.integration
 def test_private_pool_and_admin_aggregate(fresh_postgres):
     async def scenario(conn):
-        await conn.execute("""
-            CREATE ROLE anon;
-            CREATE ROLE authenticated;
-            CREATE ROLE service_role;
-            CREATE EXTENSION IF NOT EXISTS pgcrypto;
-        """)
-        for path in sorted((Path(__file__).parents[2] / "supabase/migrations").glob("*.sql")):
-            await conn.execute(path.read_text())
+        await migrate(conn)
         sql = SQL(conn)
         for uid in (42, 7):
             pool = Pool(sql, "fixture", uid)
@@ -64,5 +68,54 @@ def test_private_pool_and_admin_aggregate(fresh_postgres):
             assert service.calls and service.calls[-1][1]["chat_id"] == 7
             assert await member.fetchval("SELECT schedule_enabled FROM users") is expected
             assert not await conn.fetchval("SELECT schedule_enabled FROM users WHERE user_id=42")
+
+    fresh_postgres(scenario)
+
+
+@pytest.mark.integration
+def test_manual_refresh_is_member_scoped_and_preserves_active_access(fresh_postgres):
+    import time
+    from tests.test_token_sync import _jwt
+    from src.gtow.worker_binding import bind_refresh
+
+    async def scenario(conn):
+        await migrate(conn)
+        member = Pool(SQL(conn), "fixture", 7)
+        now = int(time.time())
+        refresh = _jwt({"iat": now, "exp": now + 7200})
+        replacement = _jwt({"iat": now - 1, "exp": now + 7200})
+        access = _jwt({"iat": now, "exp": now + 900})
+        keypair = {"privateJwk": {"kid": "fixture"}}
+        calls = []
+
+        async def exchange(token, key):
+            assert await conn.fetchval("""
+                SELECT EXISTS (
+                    SELECT FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='advisory'
+                      AND granted AND mode='ExclusiveLock'
+                      AND (classid::bigint << 32 | objid::bigint) = hashtextextended('gtow-session:7', 0)
+                )
+            """)
+            calls.append((token, key))
+            if token == replacement:
+                return None, key, "FORCED_LOGOUT"
+            return access, keypair, None
+
+        with pytest.raises(PermissionError):
+            await bind_refresh(member, 42, refresh, exchange)
+        assert await bind_refresh(member, 7, refresh, exchange) == "saved"
+        assert await bind_refresh(member, 7, refresh, exchange) == "unchanged"
+        assert await bind_refresh(member, 7, replacement, exchange) == "active"
+        assert calls == [(refresh, None)]
+        assert not await Pool(SQL(conn), "fixture", 42).fetchval("SELECT gto_backend_signing_keypair FROM users")
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await member.fetchval("SELECT gto_refresh_token FROM users")
+
+        await conn.execute("UPDATE users SET gto_access_token_exp=now() WHERE user_id=7")
+        assert await bind_refresh(member, 7, replacement, exchange) == "FORCED_LOGOUT"
+        assert calls[-1] == (replacement, keypair)
+        row = await conn.fetchrow("SELECT * FROM users WHERE user_id=7")
+        assert row["gto_refresh_token"] == refresh and row["gto_access_token"] == access
+        assert row["gto_access_token_source"] == "backend_refresh"
 
     fresh_postgres(scenario)
