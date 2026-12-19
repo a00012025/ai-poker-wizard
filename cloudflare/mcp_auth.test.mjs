@@ -51,14 +51,17 @@ test('validate broker signature, review scope and Telegram binding against trust
     }).setProtectedHeader({kid:'signing',typ:'at+jwt',alg:'RS256',...header}).sign(key);
   }
   const valid=await token();
-  const invited={...env,APW_MCP_ADDITIONAL_TELEGRAM_IDS:'43, 144'};
-  assert.equal(await authorizeMcp(post(valid),invited),42);
-  assert.equal((await authorizeMcp(post(await token({actor:'44'})),invited)).status,401);
+  const reviewer=String(2**52);
+  const configured={...env,APW_MCP_ADDITIONAL_TELEGRAM_IDS:'43, '+reviewer};
+  assert.equal(await authorizeMcp(post(await token({actor:'44'})),configured),44);
+  assert.equal(await authorizeMcp(post(await token({actor:String(2**52-1)})),env),2**52-1);
+  assert.equal(await authorizeMcp(post(await token({actor:reviewer})),configured),2**52);
   assert.equal(await authorizeMcp(post(valid),env),42);
   assert.equal(await authorizeMcp(post(await token({client_id:'beta'},{typ:'application/at+jwt'}),
     {Origin:base}),env),42);
   for(const claims of [{client_id:'unknown'},{scope:'review:reader'},{iss:base},{aud:base},
-      {actor:'43'},{actor:42},{actor:undefined},{exp:1},{iat:now+100},{iat:undefined},
+      {actor:reviewer},{actor:'0'},{actor:'043'},{actor:'9007199254740992'},{actor:42},{actor:undefined},
+      {exp:1},{iat:now+100},{iat:undefined},
       {sub:undefined},{exp:undefined},{nbf:now+10}]) {
     assert.equal((await authorizeMcp(post(await token(claims)),env)).status,401,JSON.stringify(claims));
   }

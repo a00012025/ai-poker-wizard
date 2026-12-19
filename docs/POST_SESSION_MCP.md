@@ -13,7 +13,7 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 
 ## 私人策略文章索引
 
-`search_strategy_articles` 只供 `APW_ALLOWED_TELEGRAM_ID` 本人賽後研究，不對受邀者、Telegram 教練或未授權資料庫客戶端提供。查文章無需 GTOW 登入。正式 MCP 由入口呼叫 Supabase RPC，有搜尋詞時才請私有 Python Worker 取得查詢向量。本機 FastMCP 使用 `SUPABASE_CONN`，產生向量時另用 `OPENAI_API_KEY`。
+`search_strategy_articles` 只供 `APW_ALLOWED_TELEGRAM_ID` 本人賽後研究，不對其他使用者、Telegram 教練或未授權資料庫客戶端提供。查文章無需 GTOW 登入。正式 MCP 由入口呼叫 Supabase RPC，有搜尋詞時才請私有 Python Worker 取得查詢向量。本機 FastMCP 使用 `SUPABASE_CONN`，產生向量時另用 `OPENAI_API_KEY`。
 
 ### 從對話查找原文
 
@@ -201,13 +201,13 @@ ChatGPT 套件重建、英文文案與審核案例見[送審草稿](CHATGPT_SUBM
 2. Broker 公布 OAuth metadata，支援 authorization code 與 S256 PKCE。每個 client 分別註冊精確 callback。簽發短效 RS256 JWT，header 帶 `kid`、`typ=at+jwt`，claims 含 `iss`、`aud`（公開的 `https://<review-host>/mcp`）、`exp`、`iat`、`sub`、`client_id`、含 `review:read` 的 `scope` 和 Telegram ID。
 
 3. 複製[環境範本](../.env.mcp.example) 至私有 `.env.mcp`，填齊六項必填值，client ID 以逗號分隔。
-   保持 `APW_ALLOWED_TELEGRAM_ID` 為單一 owner。選填 `APW_MCP_ADDITIONAL_TELEGRAM_IDS=12345,67890` 僅授權受邀者使用 HTTP MCP，留空仍限 owner。增刪 ID 後重新部署，並同步維護 Auth0 的登入限制與授權。每位受邀者都要自行配對自己的 GTOW 帳號才能使用解庫。
+   所有通過 Auth0 驗證的 Telegram 使用者都能使用一般 MCP 工具。每人須自行配對 GTOW 帳號才能查解庫。保持 `APW_ALLOWED_TELEGRAM_ID` 為單一 owner。選填的 `APW_MCP_ADDITIONAL_TELEGRAM_IDS` 只控制審核帳號，以逗號分隔。舊設定中的一般 Telegram ID 不影響權限。
 4. 正式環境由部署工具指定 `APW_MCP_RESOURCE=https://mcp.ai-poker-wizard.app/mcp`。Auth0 API Identifier 和 JWT 的 `aud` 須匹配此網址。為每個核准 client 設定 `review:read` user grant。舊站簽發的 access token 無法用於新站。
 5. 依[部署技能](../.claude/skills/deploy-production/SKILL.md) 部署 Workers，核對 [Cloudflare 路由](PRODUCTION.md#部署邊界)。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。
 
 ### Auth0 審核帳號
 
-[Post Login Action](../cloudflare/auth0_login.cjs) 由 Auth0 獨立部署。在 Action secrets 設定 `APW_CLIENTS`（逗號分隔，與 MCP OAuth client 名單一致）、`APW_CHATGPT_CLIENT`、`APW_ACTOR_CLAIM`（與 MCP 身分 claim 同名）、`APW_REVIEWER_SUB`（完整 Auth0 user_id）與 `APW_REVIEWER_ID`（專用 users.user_id 字串）。帳密連線僅為 ChatGPT 啟用審核用途。Auth0 app_metadata 須有 `apw_role=chatgpt_reviewer` 和相符的 `apw_user_id`，此 ID 要在受邀名單。Telegram ID 小於 2^52，審核帳號使用 2^52 至 2^53−1 的整數，禁止沿用真人帳號。撤銷時移除受邀 ID 並重新部署，再停用測試帳號。
+[Post Login Action](../cloudflare/auth0_login.cjs) 由 Auth0 獨立部署。在 Action secrets 設定 `APW_CLIENTS`（逗號分隔，與 MCP OAuth client 名單一致）、`APW_CHATGPT_CLIENT`、`APW_ACTOR_CLAIM`（與 MCP 身分 claim 同名）、`APW_REVIEWER_SUB`（完整 Auth0 user_id）與 `APW_REVIEWER_ID`（專用 users.user_id 字串）。帳密連線僅為 ChatGPT 啟用審核用途。Auth0 app_metadata 須有 `apw_role=chatgpt_reviewer` 和相符的 `apw_user_id`，此 ID 要列入 `APW_MCP_ADDITIONAL_TELEGRAM_IDS`。Telegram ID 小於 2^52，審核帳號使用 2^52 至 2^53−1 的整數，禁止沿用真人帳號。撤銷時移除審核 ID 並重新部署，再停用測試帳號。
 
 ## 驗收
 
@@ -217,7 +217,7 @@ curl -fsS "https://${REVIEW_HOST}/.well-known/oauth-protected-resource/mcp"
 curl -isS -X POST "https://${REVIEW_HOST}/mcp"
 ```
 
-確認第一個請求回傳的 `resource` 為 `https://mcp.ai-poker-wizard.app/mcp`，第二個收到 401 challenge。逐一驗證 client 登入、列出工具、查詢已完成手牌、過期及登出。以兩位受邀者交替查詢，確認各自只能使用本人授權。移除其中一人並重新部署後，舊權杖也應被拒絕。未受邀帳號和未同步 session 都不可取得 solver 資料。
+確認第一個請求回傳的 `resource` 為 `https://mcp.ai-poker-wizard.app/mcp`，第二個收到 401 challenge。逐一驗證 client 登入、列出工具、查詢已完成手牌、過期及登出。以兩位未列入設定的 Telegram 使用者交替查詢，確認各自只能使用本人授權。未同步 session 的帳號不可取得 solver 資料。移除審核 ID 並重新部署後，該審核帳號的舊權杖應被拒絕。
 
 每段新對話先呼叫 `get_coaching_guide` 取得現行流程（[工具實作](../src/post_session_mcp.py)）。對 `analyze_text_hand` 的結果檢查 `grading_status` 與逐決策 `solver_coverage`，`status=ok` 只保證解析成功。保留近似說明，不對未評分節點推測策略。ICM 需先確認賽事階段並用 `resolve_icm_spot` 匹配籌碼，明示 chipEV 回退。
 

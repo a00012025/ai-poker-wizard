@@ -57,9 +57,9 @@ async function identity(request:Request,env:McpEnv,jwks:URL) {
       requiredClaims:['exp','iat','sub','client_id','scope'],
     });
     const actor=payload[env.APW_TELEGRAM_ID_CLAIM];
-    const invited=env.APW_MCP_ADDITIONAL_TELEGRAM_IDS?.split(',').some(id=>id.trim()===actor);
-    if(typeof actor!=='string' || (actor!==env.APW_ALLOWED_TELEGRAM_ID && !invited) ||
-       !/^[1-9][0-9]{0,18}$/.test(actor) || !Number.isSafeInteger(Number(actor)) ||
+    // Auth0 reserves IDs from 2^52 onward for explicitly enabled review accounts.
+    if(typeof actor!=='string' || !/^[1-9][0-9]{0,15}$/.test(actor) || !Number.isSafeInteger(Number(actor)) ||
+       (Number(actor)>=2**52 && !env.APW_MCP_ADDITIONAL_TELEGRAM_IDS?.split(',').some(id=>id.trim()===actor)) ||
        typeof payload.sub!=='string' || !payload.sub ||
        typeof payload.iat!=='number' || payload.iat>Math.floor(Date.now()/1000) ||
        typeof payload.client_id!=='string' || !payload.client_id ||
