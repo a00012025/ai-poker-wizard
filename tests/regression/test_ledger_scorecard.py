@@ -53,10 +53,8 @@ def test_training_plan_keeps_week_and_queue_identity():
     assert "120 手" in payload["html"] and "100 手" in payload["html"]
     assert "http" not in payload["html"]
 
-    # A live prescription cannot make last week's online volume current.
-    empty = compute_training_plan("2026-W29", weekly, [], [], None, {},
-                                  live=[dict(spot, row=dict(row, total_ev=1.5))])
-    assert empty["focus"][0]["source"] == "live" and not empty["leaderboard"]
+    empty = compute_training_plan("2026-W29", weekly, [], [], None, {})
+    assert not empty["focus"] and not empty["leaderboard"]
     assert not empty["has_current_week_data"]
     assert (empty["hands"], empty["previous_hands"]) == (0, 120)
 

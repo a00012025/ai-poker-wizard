@@ -40,11 +40,11 @@ def test_freshness_relapse_requires_new_evidence_for_a_drill(row, expected):
 
 
 @pytest.mark.parametrize("kind,track,n,reserved", [
-    ("drill", "live", 4, 2),
+    ("drill", "live", 4, 0),
     ("review", "online", 1, 1),
-    ("drill", "live", 1, 1),
+    ("drill", "live", 1, 0),
 ])
-def test_slate_reserves_seats_even_against_larger_online_drills(kind, track, n, reserved):
+def test_online_slate_reserves_review_and_ignores_live_volume(kind, track, n, reserved):
     rows = [_row(i, total_ev_loss_bb=10 - i) for i in range(6)]
     rows.extend(_row(100 + i, track=track, kind=kind, total_ev_loss_bb=0.15)
                 for i in range(n))
@@ -58,7 +58,7 @@ def test_slate_reserves_seats_even_against_larger_online_drills(kind, track, n, 
     (4, [], [1, 2, 3, 4]),
     (0, [10, 11], [11]),
     (1, [10, 11, 12, 13, 14, 15], [1, 15]),
-    (5, [10], [1, 2, 10, 3, 4]),
+    (5, [10], [1, 2, 3, 4, 10]),
 ])
 def test_one_track_rotates_oldest_without_padding(fresh, backlogs, expected):
     rows = [_row(i, total_ev_loss_bb=10 - i) for i in range(1, fresh + 1)]
@@ -68,13 +68,13 @@ def test_one_track_rotates_oldest_without_padding(fresh, backlogs, expected):
     assert slate["backlog_total"] == len(backlogs)
 
 
-def test_stale_reviews_share_one_backlog_seat_per_track():
+def test_only_online_backlog_rotates():
     rows = [_row(1), _row(2)]
     for i, track in enumerate(["online", "live"]):
         rows.extend(_surfaced(67 + i * 2 + j, kind="review", track=track, weeks_ago=j + 1)
                     for j in range(2))
     picked = select_weekly_slate(rows)["picked"]
-    assert {row["id"] for row in picked if row["bucket"] == "backlog"} == {68, 70}
+    assert {row["id"] for row in picked if row["bucket"] == "backlog"} == {68}
 
 
 @pytest.mark.parametrize("origin,sources,expected", [
@@ -170,15 +170,13 @@ def test_weekly_ev_takes_priority_over_source_and_lifetime_loss():
     assert [q["id"] for q in ordered_queue(dict(drill_queue=queue))] == [2, 3, 1]
 
 
-@pytest.mark.parametrize("loss", [None, .01, .2])
-def test_weekly_focus_reserves_one_live_seat_above_threshold(loss):
+def test_weekly_focus_selects_distinct_online_topics():
     from src.ledger.scorecard import weekly_focus_candidates
 
-    online = [dict(row=dict(diagnosis_key=k, total_ev=v)) for k, v in [("a", 1), ("b", .8)]]
-    live = [dict(row=dict(diagnosis_key="c", total_ev=loss))] if loss else []
-    picked = weekly_focus_candidates(online, live)
-    expected = [("live", "c"), ("online", "a")] if loss == .2 else [("online", "a"), ("online", "b")]
-    assert [(p["source"], p["row"]["diagnosis_key"]) for p in picked] == expected
+    online = [_spot("a"), _spot("a"), _spot("b")]
+    picked = weekly_focus_candidates(online)
+    assert [(p["source"], p["row"]["diagnosis_key"]) for p in picked] == [
+        ("online", "a"), ("online", "b")]
 
 
 def test_weekly_payload_uses_current_totals_and_source_link():
@@ -257,3 +255,14 @@ def test_focus_batch_uses_latest_cutoff_per_family_and_keeps_empty_keys_blocked(
         assert db.fetch.call_count + db.fetchrow.call_count == 1
 
     postgres(exercise)
+
+
+@pytest.mark.parametrize("urls", [["https://example.org/online"], []])
+def test_mixed_drill_never_opens_shared_queue_target(urls):
+    from src.ledger.scorecard_render import weekly_tg_payload
+
+    row = _row(5, week_drill_urls=urls, week_analyze_url="https://example.org/hands")
+    payload = weekly_tg_payload("2026-W31", {"drill_queue": [row]})
+    actions = [button for buttons in payload["buttons"] for button in buttons]
+    assert [button["url"] for button in actions] == [*urls, row["week_analyze_url"]]
+    assert ("僅供復盤" in payload["html"]) == (not urls)

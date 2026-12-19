@@ -323,6 +323,10 @@ async def handle_live_button(
         await query.answer()
         return
 
+    if data.startswith("wlive:"):
+        from .weekly_live import show_live_line
+        return await show_live_line(bot, update, context)
+
     if data.startswith("q"):
         return await handle_queue_button(bot, update, context)
 

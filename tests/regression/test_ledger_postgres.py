@@ -127,7 +127,10 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
             UPDATE ledger_decisions SET spot_leaf='small' WHERE gtow_hand_id='a';
             UPDATE ledger_decisions SET spot_parent='family' WHERE gtow_hand_id='g';
         """)
-        evidence = await conn.fetch(_WEEK_EVIDENCE_SQL, ["big"], ["online"], [None], since)
+        import json
+        sources = json.dumps([dict(hand_id=k, street="flop", decision_idx=0) for k in "abcdefg"])
+        await conn.execute("UPDATE ledger_decisions SET street='flop', decision_idx=0")
+        evidence = await conn.fetch(_WEEK_EVIDENCE_SQL, ["big"], [sources], [None], since, [None])
         assert {e["hand_id"] for e in evidence} == {"b", "g"}
         later = since.replace(month=9)
         assert not await conn.fetch(top_hands_sql(later), later)
@@ -137,7 +140,7 @@ def test_queue_leaderboard_and_progress_count_only_eligible_decisions(postgres):
                  dict(spot_leaf="big", diagnosis_key="family", diagnosis_level="parent")]
         counted = Mock(wraps=conn)
         records = await fetch_readback(counted, focus, since)
-        assert [(r["n"], r["current_per100"]) for r in records] == [(2, 1800), (1, 3000), (3, 3800 / 3)]
+        assert [(r["n"], r["current_per100"]) for r in records] == [(2, 1800), (3, 3800 / 3)]
         assert records[0]["prescribed_per100"] == 20.0 and records[0]["spot_leaf"] == "big"
         assert counted.fetch.call_count + counted.fetchrow.call_count == 1
         empty, = await fetch_readback(conn, focus[:1], later)
@@ -276,9 +279,14 @@ def test_ledger_queries_exclude_unrelated_samples_and_cap_results(postgres):
     postgres(exercise)
 
 
-def test_weekly_queue_batches_evidence_without_merging_tracks_or_repeated_leaves(postgres):
+def test_weekly_queue_batches_evidence_without_merging_tracks_or_repeated_leaves(postgres, monkeypatch):
     from unittest.mock import Mock
     from src.ledger.scorecard import fetch_drill_queue
+
+    async def links(conn, entries, depths):
+        return [f"{e['hand_id']}:{e['decision_idx']}" for e in entries]
+
+    monkeypatch.setattr("src.training.queue_solver.queue_drill_urls_from_sources", links)
 
     async def exercise(conn):
         await conn.execute("""
@@ -305,19 +313,28 @@ def test_weekly_queue_batches_evidence_without_merging_tracks_or_repeated_leaves
                 (1,'review','online',10,'old',NULL), (2,'drill','online',4,NULL,'A'),
                 (3,'drill','live',9,NULL,'A'), (4,'drill','online',6,NULL,'A'),
                 (5,'review','online',1,'new',NULL), (6,'drill','online',8,NULL,'absent');
+            UPDATE drill_queue SET last_surfaced_at='2026-07-31', surfaced_count=1 WHERE id=4;
+            UPDATE drill_queue SET source_hands='[{"hand_id":"table","street":"turn","decision_idx":0}]'
+                WHERE id IN (2,3,4);
+            UPDATE drill_queue SET source_hands=source_hands ||
+                '[{"hand_id":"new","street":"turn","decision_idx":0}]', depth_scope='short' WHERE id=2;
+            UPDATE drill_queue SET source_hands=source_hands ||
+                '[{"hand_id":"new","street":"turn","decision_idx":1},{"hand_id":"old","street":"turn","decision_idx":0}]', depth_scope='large' WHERE id=4;
         """)
         db = Mock(wraps=conn)
         result = await fetch_drill_queue(db, since=datetime(2026, 8, 3, tzinfo=timezone.utc))
-        first, second, review, live = result["picked"]
-        assert [r["id"] for r in result["picked"]] == [4, 2, 5, 3]
+        review, first, second = result["picked"]
+        assert [r["id"] for r in result["picked"]] == [5, 4, 2]
         assert review["week_evidence_n"] == 1
         from urllib.parse import unquote
         assert '"hand_id__in":["new"]' in unquote(first["week_analyze_url"])
-        assert first["week_source_hands"] == second["week_source_hands"]
-        assert [s["decision_idx"] for s in first["week_source_hands"]] == [1, 0]
-        assert (first["week_total_ev_loss_bb"], first["week_n_sources"]) == (.8, 1)
-        assert live["week_total_ev_loss_bb"] == 5 and "week_analyze_url" not in live
-        # Queue, source resolution, and one evidence query irrespective of queue length.
-        assert db.fetch.call_count + db.fetchval.call_count == 3
+        assert [s["decision_idx"] for s in first["week_source_hands"]] == [1]
+        assert [s["decision_idx"] for s in second["week_source_hands"]] == [0]
+        assert (first["week_total_ev_loss_bb"], first["week_n_sources"]) == (.7, 1)
+        assert second["week_total_ev_loss_bb"] == .1
+        assert first["bucket"] == "relapse"
+        assert first["week_drill_urls"] == ["new:1"]
+        assert second["week_drill_urls"] == ["new:0"]
+        assert db.fetch.call_count + db.fetchval.call_count == 2
 
     postgres(exercise)

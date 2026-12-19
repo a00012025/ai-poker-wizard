@@ -12,9 +12,7 @@ log = logging.getLogger(__name__)
 
 # ── policy constants ─────────────────────────────────────────────────────────
 QUEUE_SLOTS = 5
-TRACK_SLOTS = {"online": 3, "live": 2}
-REVIEW_RESERVE = {"online": 1, "live": 0}  # live produces no review rows today
-BACKLOG_SLOTS_PER_TRACK = 1
+REVIEW_RESERVE = 1
 
 # A re-surfaced drill earns its way back to a prime seat with this many new
 # lossy decisions played after it was last put in front of the owner.
@@ -42,7 +40,7 @@ def track_evidence(row, hand_sources):
     votes = Counter()
     for entry in entries:
         track = hand_sources.get(entry.get("hand_id"))
-        if track in TRACK_SLOTS:
+        if track in ("online", "live"):
             votes[track] += 1
             losses[track] += float(entry.get("ev_loss_bb") or 0)
     votes[hand_sources.get(row.get("ref_hand_id"))] += 1
@@ -85,28 +83,14 @@ def _take_active(active: list[dict], slots: int, review_reserve: int) -> list[di
 
 
 def select_weekly_slate(rows: list[dict], slots: int = QUEUE_SLOTS) -> dict:
-    """Reserve track and backlog seats. Only active work can fill spare seats."""
-    annotated = [dict(row, track=row.get("track", "online"), bucket=classify_freshness(row))
-                 for row in rows]
-    picked = []
-    for track, capacity in TRACK_SLOTS.items():
-        candidates = [r for r in annotated if r["track"] == track]
-        active = [r for r in candidates if r["bucket"] != "backlog"]
-        backlog = sorted((r for r in candidates if r["bucket"] == "backlog"), key=_rotation_key)
-        rotating = backlog[:min(BACKLOG_SLOTS_PER_TRACK, capacity)]
-        picked.extend(_take_active(active, capacity - len(rotating), REVIEW_RESERVE[track]))
-        picked.extend(rotating)
-
-    if len(picked) < slots:
-        chosen = {id(r) for r in picked}
-        spare = sorted((r for r in annotated
-                        if r["bucket"] != "backlog" and id(r) not in chosen),
-                       key=_ev, reverse=True)
-        picked.extend(spare[:slots - len(picked)])
-
-    return {"picked": picked[:slots],
-            "backlog_total": sum(1 for r in annotated
-                                 if r["bucket"] == "backlog")}
+    """Online practice only. Live themes have their own ranking and window."""
+    online = [dict(row, track="online", bucket=classify_freshness(row))
+              for row in rows if row.get("track", "online") == "online"]
+    active = [r for r in online if r["bucket"] != "backlog"]
+    backlog = sorted((r for r in online if r["bucket"] == "backlog"), key=_rotation_key)
+    rotating = backlog[:min(1, slots)]
+    picked = _take_active(active, slots - len(rotating), REVIEW_RESERVE)
+    return {"picked": picked + rotating, "backlog_total": len(backlog)}
 
 
 def focus_cooldown_blocked(prescribed_at, now,
