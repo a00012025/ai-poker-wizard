@@ -108,6 +108,33 @@ async function telegramRow(env,text,values) {
 
 export class TelegramDB extends WorkerEntrypoint {
   fetch(){return new Response(null,{status:404});}
+  async claimSessionIndex(uid,update,lease,live) {
+    if(!Number.isSafeInteger(uid) || uid<=0 || !Number.isSafeInteger(update) || update<0 ||
+       typeof live!=='boolean')
+      throw Error('Invalid Telegram identity');
+    const columns=live ? `
+      SELECT id::text,created_at,result_json->>'date' AS date,
+             coalesce(nullif((result_json #>> '{totals,hands}')::int,0),
+                      jsonb_array_length(result_json->'hands'),0) AS hands,
+             coalesce((result_json #>> '{totals,mistakes}')::int,0) AS mistakes
+      FROM public.live_sessions WHERE user_id=$3 AND chat_id=$3` : `
+      SELECT started_at,ended_at,hands_count,max_concurrent_tables
+      FROM public.ledger_sessions WHERE user_id=$3`;
+    const stamp=live?'created_at':'ended_at';
+    try {
+      const {claimed,sessions}=await telegramRow(this.env,`
+        WITH claim AS (
+          SELECT public.acquire_telegram_lease($1,$2,$3,NULL,NULL,false) AS claimed
+        )
+        SELECT claimed, CASE WHEN claimed THEN (
+          SELECT coalesce(json_agg(s ORDER BY s.${stamp} DESC),'[]'::json)
+          FROM (${columns} ORDER BY ${stamp} DESC LIMIT 8) s
+        ) ELSE '[]'::json END AS sessions FROM claim`,[update,lease,uid]);
+      return {claimed,sessions:claimed?sessions:[]};
+    } catch {
+      throw Error('Session menu unavailable');
+    }
+  }
   async rpc(name,params) {
     if(typeof name!=='string' || !Object.hasOwn(telegramCalls,name))
       return {data:null,error:'Unsupported Telegram operation'};

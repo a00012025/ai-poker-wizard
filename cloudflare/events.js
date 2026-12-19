@@ -58,7 +58,7 @@ async function dispatch(env,uid,path,body,access) {
 }
 
 
-export async function deliver(env,event) {
+export async function deliver(env,event,inline=false) {
   if(event.kind==='operation') {
     if(!await executeTicket(event,env,{...trainingHandlers,...handHandlers}))
       throw Error('Unsupported operation');
@@ -73,7 +73,8 @@ export async function deliver(env,event) {
       if(uid!==user.id) throw Error('Wrong Telegram user');
       return account??=accountFor(env,uid);
     }
-    if(await handleTelegram(update,env,lookup)) return;
+    const reply=await handleTelegram(update,env,lookup,inline);
+    if(reply) return reply instanceof Response?reply:undefined;
     const access=prefetchAccess(update)?(await lookup(user.id))?.access:null;
     return dispatch(env,user.id,'telegram/update',update,access?.expiry>Date.now()?access:null);
   }

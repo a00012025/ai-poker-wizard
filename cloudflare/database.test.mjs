@@ -72,3 +72,30 @@ test('private Telegram binding limits functions, parameters, identity and error 
   await assert.rejects(db.account(22),/unavailable/);
   assert.equal(end.mock.callCount(),calls.length);
 });
+
+test('session menu claims and reads once, never disclosing a duplicate or database error',async t=>{
+  const db=new TelegramDB();
+  db.env={DB:{connectionString:'postgresql://localhost/test'}};
+  const lease=crypto.randomUUID();
+  const session={id:'9007199254740993',date:null,created_at:'2026-12-19T00:00:00+00:00',hands:4,mistakes:1};
+  const online={started_at:session.created_at,ended_at:session.created_at,hands_count:7,max_concurrent_tables:2};
+  const calls=[];
+  t.mock.method(Client.prototype,'connect',async()=>{});
+  const end=t.mock.method(Client.prototype,'end',async()=>{});
+  t.mock.method(Client.prototype,'query',async(text,values)=>{
+    calls.push(values);
+    if(calls.length===3) throw Error('private');
+    if(text.includes("public.ledger_sessions")) return {rows:[{claimed:true,sessions:[online]}]};
+    return {rows:[{claimed:calls.length===1,sessions:[session]}]};
+  });
+  await assert.rejects(db.claimSessionIndex(0,9,lease,true));
+  await assert.rejects(db.claimSessionIndex(17,1.5,lease,true));
+  assert.equal(calls.length,0);
+  assert.deepEqual(await db.claimSessionIndex(17,9,lease,true),{claimed:true,sessions:[session]});
+  assert.deepEqual(calls,[[9,lease,17]]);
+  assert.deepEqual(await db.claimSessionIndex(17,9,lease,true),{claimed:false,sessions:[]});
+  await assert.rejects(db.claimSessionIndex(17,10,lease,true),/^Error: Session menu unavailable$/);
+  await assert.rejects(db.claimSessionIndex(17,11,lease,"false"));
+  assert.deepEqual(await db.claimSessionIndex(17,11,lease,false),{claimed:true,sessions:[online]});
+  assert.equal(end.mock.callCount(),4);
+});

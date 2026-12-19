@@ -3,7 +3,15 @@ export type TelegramRPC = {
 };
 
 export async function deliverReply(db:TelegramRPC,claim:{p_update:number,p_lease:string},
-                                   token:string,uid:number,content:{text:string,parse_mode?:string}) {
+                                   token:string,uid:number,content:{text:string,parse_mode?:string},inline=false) {
+  // Only the read-only session index can be returned as a webhook method.
+  // Telegram cannot confirm inline delivery. Queue retries use sendMessage.
+  if(inline) {
+    const reply=Response.json({method:'sendMessage',chat_id:uid,...content});
+    const done=await db.rpc('finish_telegram_command',{...claim,p_sent:true});
+    if(done.error || done.data!==true) throw new Error('Menu completion failed');
+    return reply;
+  }
   let sent=false;
   try {
     const response=await fetch('https://api.telegram.org/bot'+token+'/sendMessage',{

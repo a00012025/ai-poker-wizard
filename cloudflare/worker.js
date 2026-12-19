@@ -49,7 +49,10 @@ async function webhook(request, env) {
   }
   const {direct,receipt}=delivery(update);
   if(direct) {
-    try { await deliver(env,event); }
+    try {
+      const reply=await deliver(env,event,true);
+      if(reply) return reply;
+    }
     catch { await env.EVENTS.send(event); }
   } else {
     if(receipt?.method==='answerCallbackQuery') update.callback_query.answered=true;
