@@ -3,6 +3,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 
 from src.training.daily_links import daily_link, is_custom, variant_count
+from src.training.trainer_url import ALL_TRAINER_GROUPS
 
 FIELD = "UTG,UTG+1,LJ,HJ,CO,BTN"
 SHORT = [10, 12, 14, 17, 20, 25]
@@ -29,6 +30,10 @@ def test_preflop_presets_separate_field_opens_from_blind_battles(
     if node == "bvb_preflop":
         assert p["fh_alternate"] == "on" and "fh_rel_positions" not in p
     assert p["fh_trainer_session"] == "50"
+    if node == "bb":
+        assert set(p["fh_groups"].split(",")) == set(ALL_TRAINER_GROUPS.split(",")) - {"82o"}
+    elif node in {"threebet", "squeeze", "bvb_preflop"}:
+        assert p["fh_groups"] == ALL_TRAINER_GROUPS
     assert p["depth_list"].split(",") == [f"{d}.125" for d in depths]
     assert f"{depths[0]}–{depths[-1]}bb" in scope
     if node == "short_rfi":
@@ -39,3 +44,22 @@ def test_preflop_presets_separate_field_opens_from_blind_battles(
         assert "With Limp" in scope
     assert variant_count(node) == 1 and not is_custom(node)
     assert daily_link(node, 2, user_id=745) == (link, scope)
+
+
+@pytest.mark.parametrize("node", ["rfi", "short_rfi", "open"])
+def test_daily_first_decision_skips_remote_folds(node):
+    link, scope = daily_link(node, 1, user_id=745)
+    params = dict(parse_qsl(urlsplit(link).query))
+    groups = params["fh_groups"].split(",")
+    assert not {"72o", "T4o"}.intersection(groups)
+    assert {"AA", "AKs", "22"} <= set(groups)
+    assert groups == [h for h in ALL_TRAINER_GROUPS.split(",") if h in groups]
+    assert f"{len(groups)} 種起手牌" in scope
+
+
+def test_two_steps_in_the_hand_matrix_include_the_edge_only():
+    from src.training.daily_ranges import training_groups
+
+    groups = training_groups({"T7o", "A5s"})
+    assert {"T7o", "T5o", "96o", "A3s"} <= set(groups)
+    assert not {"T4o", "95o", "A5o", "T7s"}.intersection(groups)

@@ -3,6 +3,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from src.training.daily_flop import FLOP_NODES, flop_link
 from src.training.daily_plan import NAMES, TARGET
+from src.training.daily_ranges import DAILY_GROUPS
 from src.training.daily_turn import TURN_VARIANTS, turn_link
 from src.training.trainer_url import (
     CAT_POSITIONS, DEPTH_BAND_DEPTHS, MTT_DEPTHS, _BASE_URL, _format_depth,
@@ -61,6 +62,9 @@ def preflop_link(node):
     params["fh_trainer_session"] = str(TARGET)
     family = "With Limp" if params["gmff_variant"] == "with_limps" else "No Limp"
     scope = f"{seats} · {depths[0]}–{depths[-1]}bb · {family}"
+    if groups := DAILY_GROUPS.get(node):
+        params["fh_groups"] = ",".join(groups)
+        scope += f" · {len(groups)} 種起手牌"
     return parts._replace(query=urlencode(params)).geturl(), scope
 
 

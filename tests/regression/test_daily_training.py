@@ -200,8 +200,10 @@ def test_broad_cycle_keeps_separate_blinds_field_and_turn_lines():
 @pytest.mark.integration
 def test_upgrading_active_preflop_preserves_old_and_unsynced_hands_once(postgres):
     from src.training import daily_session, daily_store, drill_service
+    from src.training.daily_links import preflop_link
+    from src.training.trainer_url import ALL_TRAINER_GROUPS, with_trainer_hand_groups
 
-    old = "https://app.gtowizard.com/practice/trainer?fh_hero=UTG,SB&depth_list=10.125,100.125"
+    old = with_trainer_hand_groups(preflop_link("rfi")[0], ALL_TRAINER_GROUPS.split(","))
     sessions = []
     class Provider:
         def attempts_by_drill(self, starts):
@@ -220,7 +222,7 @@ def test_upgrading_active_preflop_preserves_old_and_unsynced_hands_once(postgres
         try:
             await init_schema(conn)
             await daily_store.create_day(conn, 7, 1, ["rfi", "ip_blinds"])
-            await daily_store.bind_slot(conn, 7, 1, 0, "old", old, "10–100bb", "rfi")
+            await daily_store.bind_slot(conn, 7, 1, 0, "old", old, "30–100bb", "rfi")
             await daily_store.bind_slot(conn, 7, 1, 1, "flop", "url", "scope", "ip_blinds")
             sessions.append(dict(drill="old", created_at=datetime.now(timezone.utc).isoformat(),
                                  total_hands=29, gto_score_avg=1))
