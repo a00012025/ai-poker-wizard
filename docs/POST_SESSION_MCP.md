@@ -1,13 +1,14 @@
 # 賽後複盤 MCP
 
 Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，僅供賽後研究，禁止對局中使用。每次 solver 查詢都用已驗證 Telegram ID 對應的 `users.gto_*`。不得借用 owner 憑證、跨使用者快取結果或把 token 傳給客戶端。
+
 ## 正式流量與回退
 
 `apw-mcp` 透過 Cloudflare Workers Route `mcp.ai-poker-wizard.app/*` 驗證 Auth0 簽章、使用者與 scope。正式 audience 固定為 `https://mcp.ai-poker-wizard.app/mcp`。部署時從 FastMCP 註冊表產生工具與資源目錄。教練指南在入口直接回傳，`evaluate_hand`、`validate_hand`、`resolve_icm_spot` 經私有服務綁定交給 `apw-hands`，共用 `src/post_session/hand_tools.py`。
 
 私有 Python Worker `apw-hands` 執行 `src/post_session/worker_nodes.py` 裡的所有已註冊查詢，包括原生模式、ICM、範圍圖與多情境比較。`normalize_preflop_node` 與 `parse_hand_text` 無需 GTOW 授權。查詢 solver 時僅使用該帳號尚未過期的 access，到期需從 Extension 重新同步。部署以 `cloudflare/pylock.toml` 鎖定 WebAssembly 依賴。升級 Python 相容日期時，以 pywrangler sync 重新產生相符的鎖定檔並重播工具案例。
 
-保留 `mcp.ai-poker-wizard.app` 的 Cloudflare 代理 DNS 與 zone route。入口只分派給內部服務，不將使用者的 Bearer token 轉送給其他來源。回退時保持路由，依[故障與回退](handoffs/extension-3.md#故障與回退) 還原相容的 Worker 版本。
+保留 `mcp.ai-poker-wizard.app` 的 Cloudflare 代理 DNS 與 zone route。入口只分派給內部服務，不將使用者的 Bearer token 轉送給其他來源。回退時保持路由，依[故障與回退](PRODUCTION.md#故障與回退) 還原相容的 Worker 版本。
 
 
 ## Study 工具選擇
@@ -139,7 +140,7 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 
 3. 複製[環境範本](../.env.mcp.example) 至私有 `.env.mcp`，填齊六項，client ID 以逗號分隔。
 4. 正式環境由部署工具指定 `APW_MCP_RESOURCE=https://mcp.ai-poker-wizard.app/mcp`。Auth0 API Identifier 和 JWT 的 `aud` 須匹配此網址。為每個核准 client 設定 `review:read` user grant。舊站簽發的 access token 無法用於新站。
-5. 依[部署技能](../.claude/skills/deploy/SKILL.md) 部署 Workers，核對 [Cloudflare 路由](handoffs/extension-3.md#部署邊界)。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。
+5. 依[部署技能](../.claude/skills/deploy-production/SKILL.md) 部署 Workers，核對 [Cloudflare 路由](PRODUCTION.md#部署邊界)。保留 Host、Authorization，允許 POST，限制 body 為 32 KiB，停用 bearer 與 body 日誌。
 
 ## 驗收
 

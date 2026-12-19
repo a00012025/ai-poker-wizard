@@ -1,37 +1,10 @@
 # AI Poker Wizard
 
-AI Poker Wizard 是疊加在 [GTO Wizard](https://www.gtowizard.com/) 之上的個人撲克教練系統。
+AI Poker Wizard 是整合 [GTO Wizard](https://www.gtowizard.com/) 的賽後撲克教練。透過 [Telegram Bot](https://t.me/ai_poker_wizard_bot) 或 [Chrome 擴充功能](chrome-extension/README.md) 復盤手牌、找出反覆犯錯的行動線，並在 GTOW Trainer 練習。禁止在對局中使用。
 
-GTO Wizard 是健身房與器材：提供 solver、Analyzer、Trainer 與題庫；AI Poker Wizard 是教練層：把真實牌局變成回饋、訓練、復盤與評估的循環，主動決定接下來最值得改善的地方。
+成效看同類情境在真實線上牌局中每 100 次決策的期望值損失（EV loss）是否下降。統計須附樣本數，排除低信心及不適合評分的決策。練習成績只用於追蹤訓練。
 
-**Telegram Bot：** [t.me/ai_poker_wizard_bot](https://t.me/ai_poker_wizard_bot)
-
-## 理念
-
-### 北極星不是 ROI，而是決策品質
-
-MTT 短期結果的雜訊太大，因此系統用以下指標導航：
-
-> **真實對局的 EV loss / 100 決策**
->
-> EV 加權、信心過濾、按 spot family 分解，並持續往 0 推。
-
-訓練分數、答題數與連勝都只是中間訊號。真正的「學會」是：練過的 spot family 回到真實牌局後，EV loss 可歸因地下降。
-
-### 單手是入口，spot family 才是學習單位
-
-一手牌可以指出問題，但不能建立穩定能力。系統會把相同行動線聚合起來，找出反覆付出最多 EV 的 family，再把具體錯誤升級成可反覆訓練的課題。
-
-### 不是另一個 solver，也不是解說員
-
-- GTOW 已有的 solver、Analyzer、Trainer 能力直接 reuse，不重造通用工具。
-- AI 回答策略問題前會查詢 solver 或 Ledger，不用模糊的撲克常識代替事實。
-- 訓練強調先作答、再看回饋，而不是被動閱讀更多分析。
-- 系統只處理賽後分析與訓練，永不提供對局中的策略輸入。
-
-完整產品憲法見 [`docs/NORTH_STAR.md`](docs/NORTH_STAR.md)。
-
-## 現在能做到什麼
+## 功能
 
 ### 1. 分析一手牌
 
@@ -82,56 +55,9 @@ MTT 短期結果的雜訊太大，因此系統用以下指標導航：
 - `/lives` 可找回最近保存的線下 sessions。
 - 線下手是選擇性樣本，只用於復盤與 queue，不會混入 online leak 統計。
 
-### 6. 安全同步個人 GTOW session
-
-- Telegram 一次性配對 Chrome Extension，多台 Desktop Chrome 可分別撤銷。
-- Extension 自動同步瀏覽器正在使用的 GTOW session，不需反覆手貼 token。
-- 原始 token 不寫入 Chrome storage；裝置只保存可撤銷的 device credential。
-- Popup 可一鍵攝取 Analyze hands。查詢需要本人有效的 GTOW 授權，到期後請開啟 GTOW 並從 Extension 同步。
-
-Extension 安裝與安全說明見 [`chrome-extension/README.md`](chrome-extension/README.md)。
-
-## 訓練迴圈
-
-```text
-打牌
-  ↓
-GTOW Analyze / 線下手牌入帳
-  ↓
-找出 EV loss 最高的 spot family
-  ↓
-復盤具體牌局，形成可測試的理解
-  ↓
-進 GTOW Trainer 練到門檻
-  ↓
-回到真實牌局觀察該 family 的 EV loss 是否下降
-```
-
-時間上分成四層：
-
-| 迴圈 | 節奏 | 系統負責的事 |
-|---|---|---|
-| 內圈 | 每題 | 作答 → 即時 solver 回饋 |
-| 中圈 | 每週 | 診斷 → 選焦點 → 復盤 → drill |
-| 外圈 | 每月 | 比較練過與未練 family 的真實 EV loss |
-| 元圈 | 每季 | 標準化測驗、級別與訓練方向檢討 |
-
-目前已落地的重心是 Decision Ledger、session 復盤、訓練 queue、週課表與 GTOW Drill 串接；更長週期的 playbook、歸因與標準化測驗仍依 North Star 分階段建設。
-
 ## 快速開始
 
-### 部署 Telegram Webhook
-
-請參閱[部署流程](.claude/skills/deploy/SKILL.md)與[正式環境拓撲](docs/handoffs/extension-3.md)。Cloudflare Worker 接收更新，透過 Queue 將耗時任務交給私有 Python Worker。Supabase 保存對話。正式環境無需本機容器或 Tunnel。
-
-在已完成授權與網域設定的部署主機更新 main 後，執行 `bash scripts/deploy.sh`。OpenAI 負責文字、截圖、線下速記解析和教練追問。
-
-### 綁定 GTO Wizard
-
-1. 到 [GitHub Releases](https://github.com/a00012025/ai-poker-wizard/releases) 下載最新版 Extension。
-2. 私訊 Bot 輸入 `/pair`，把五分鐘配對碼貼到 Extension popup。
-3. 登入 [app.gtowizard.com](https://app.gtowizard.com/)；之後 session 會自動同步。
-4. 在 GTOW Analyze 上傳手牌後，點 Extension 的「♠ 同步手牌到 DB」。
+依[擴充功能安裝與配對說明](chrome-extension/README.md#安裝)綁定自己的 GTOW 帳號。配對後可直接傳手牌給 Bot。管理員也可在 GTOW Analyze 上傳手牌後，從擴充功能選「同步手牌到 DB」。
 
 ### 分析單手
 
@@ -189,17 +115,14 @@ Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call
 | `/lives` | 查看最近線下 sessions |
 | `/today` | 開啟今日訓練、換題及同步進度 |
 | `/training` | 查看本輪課表、訓練計畫與歷輪統計 |
+| `/drill <GTOW 連結>` | 選擇決策點並建立練習 |
+| `/drills` | 批次建立練習 |
 | `/queue` | 查看 drill／復盤工作清單 |
 | `/plan` | 重送最新每週訓練計畫 |
 
-## 誠實邊界
+## 部署
 
-- Leak 與每週處方一律按 EV loss 排序，不按偏差次數製造焦慮。
-- 每個統計結論都應帶樣本數；低信心與近似過重資料不進正式統計。
-- Online 全量資料與 live 選擇性資料嚴格隔離。
-- 無法精確重建 GTOW spot 時不提供誤導性 Trainer 連結。
-- Drill 分數不是最終成效；真實牌局的 EV loss 下降才是裁決。
-- 這是一個賽後教練系統，不是 RTA。
+在已完成授權與網域設定的部署主機依[部署流程](.claude/skills/deploy-production/SKILL.md)執行 `bash scripts/deploy.sh`。服務分工、排程、歷史資料維護和回退見[正式環境維運](docs/PRODUCTION.md)。
 
 ## 文件
 

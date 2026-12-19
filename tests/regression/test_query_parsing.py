@@ -3,11 +3,14 @@
 import asyncio
 import json
 import logging
+import re
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from src.hands import parsing as hand_parsing
+from src.hands.validator import validate_hand
+from src.coach.prompts import PARSE_PROMPT
 from src.solver import queries as solver_queries
 
 
@@ -241,3 +244,15 @@ def test_hand_evaluation_prefers_explicit_board_then_latest_known_cards():
     context = {"street_states": {"flop": {"board": flop}, "turn": {"board": turn}, "river": {}}}
     assert evaluate("AcKd", turn)["full_label"] in evaluate_hand(context, {"hand": "AcKd"})
     assert evaluate("AcKd", flop)["full_label"] in evaluate_hand(context, {"hand": "AcKd", "board": flop})
+
+
+@pytest.mark.integration
+def test_parse_examples_are_valid_hand_responses():
+    examples = re.findall(r"```json(.*?)```", PARSE_PROMPT, re.DOTALL)
+    assert examples
+    for example in examples:
+        raw = json.loads(example)["hand"]
+        hand = hand_parsing.restore_text_hand(raw, "", 1, logging.getLogger(__name__))
+        assert hand is not None
+        report = validate_hand(hand)
+        assert report.ok, report.hard

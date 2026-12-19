@@ -1,6 +1,6 @@
-# Extension 3.0 與 Cloudflare
+# 正式環境部署與維運
 
-Chrome 116 以上的安裝與操作見 [Extension README](../../chrome-extension/README.md)。新人先由 Telegram 私訊配對一次。側欄日常操作只連 api.ai-poker-wizard.app 與 GTO Wizard。每人使用自己的訂閱，線上 Ledger 匯入、實戰弱點與週報仍限 owner。
+Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/README.md)。新人先由 Telegram 私訊配對一次。側欄日常操作只連 api.ai-poker-wizard.app 與 GTO Wizard。每人使用自己的訂閱，線上 Ledger 匯入、實戰弱點與週報仍限 owner。
 
 ## 部署邊界
 
@@ -19,9 +19,9 @@ Chrome 116 以上的安裝與操作見 [Extension README](../../chrome-extension
 
 ## 維運
 
-1. 準備 Node 24、uv、Supabase CLI、已連結的正式專案、`.game_modes_cache.json` 與私有設定。`.env` 包含 Telegram、OpenAI、`OWNER_CHAT_ID`、`ADMIN_CHAT_ID`、`SUPABASE_CONN`、`SUPABASE_ACCESS_TOKEN`、`GTOW_SYNC_PEPPER` 等值。MCP 另見[設定與驗收](../POST_SESSION_MCP.md#部署)。
+1. 準備 Node 24、uv、Supabase CLI、已連結的正式專案、`.game_modes_cache.json` 與私有設定。`.env` 包含 Telegram、OpenAI、`OWNER_CHAT_ID`、`ADMIN_CHAT_ID`、`SUPABASE_CONN`、`SUPABASE_ACCESS_TOKEN`、`GTOW_SYNC_PEPPER` 等值。MCP 另見[設定與驗收](POST_SESSION_MCP.md#部署)。
 2. `~/.config/ai-poker-wizard/` 權限 700，私有檔案 600。`deploy.env` 提供 CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_ZONE_ID、CLOUDFLARE_DOMAIN。`origin.env` 的 APW_ORIGIN_KEY 至少 32 字元，供衍生服務驗證金鑰與 webhook secret。勿上傳整份設定，勿在日誌記錄權杖、請求內容或截圖。
-3. 合併後依[部署技能](../../.claude/skills/deploy/SKILL.md) 從乾淨 main 執行 `bash scripts/deploy.sh`。資料庫先由 Hyperdrive 測試交易，再用 `supabase db push` 套用 migration。舊版同步 Function 用 `--use-api` 在服務端打包。部署 Workers、Queue、Cron 和 Telegram webhook 後檢查網站、API、MCP、消費者及排程。初次設定或輪替另見[同步與復原](../GTOW_TOKEN_SYNC_DEPLOY.md)。
+3. 合併後依[部署技能](../.claude/skills/deploy-production/SKILL.md) 從乾淨 main 執行 `bash scripts/deploy.sh`。資料庫先由 Hyperdrive 測試交易，再用 `supabase db push` 套用 migration。舊版同步 Function 用 `--use-api` 在服務端打包。部署 Workers、Queue、Cron 和 Telegram webhook 後檢查網站、API、MCP、消費者及排程。初次設定或輪替另見[同步與復原](GTOW_TOKEN_SYNC_DEPLOY.md)。
 4. `cloudflare/jobs.json` 以 UTC 設定排程，對應台北時間每日 05:00 匯入、23:55 同步訓練、週日 21:00 發布週報。用 Telegram getWebhookInfo 檢查網址及待處理數。確認未配對請求回 401，再以自己的已配對裝置驗收訓練、收藏及同步。
 5. **授權限制**。依賴 GTOW 的 Worker 查詢需本人尚未到期的瀏覽器授權。到期後開啟 GTO Wizard，確認登入並透過 Extension 同步。排程遇到授權到期可能無法完成，重新同步後先檢查該次狀態。有效期間遇到 401 不得提早換發。
 
@@ -51,5 +51,3 @@ uv run --no-project --python 3.12 --with-requirements requirements-dev.txt pytho
 先查 Cloudflare Queues、`scheduled_jobs`、`gtow_ingest_requests`、`companion_operations` 和 `telegram_updates`。長匯入可能遇到資源限制。外部服務已完成但資料庫尚未記帳時，重送可能造成重複操作。核對手牌、練習或推送結果後再處理。
 
 回退時選擇與現有事件及資料庫相容的整組 Worker 版本，先還原私有服務，再還原公開入口並重新核對排程與 webhook。保留待處理事件及資料庫欄位。舊版依賴來源站，直接回退公開入口可能中斷服務。勿啟動舊的 Telegram polling。
-
-截圖使用 Vision。有效截圖先取完整結構，再獨立確認底牌與位置。離線比較見 [ocr-benchmark](../../.claude/skills/ocr-benchmark/SKILL.md)。歷史 40 張抽樣未評估最終雙次讀圖版本。

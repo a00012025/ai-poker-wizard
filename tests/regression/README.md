@@ -5,22 +5,7 @@ pytest, which discovers plain `test_*` functions in this directory.
 The default suite is offline; run `pytest -m gtow` for checks that need live or
 prewarmed GTO Wizard solver data.
 
-Select one layer with `uv run python -m pytest --layer=unit`, `--layer=integration`
-or `--layer=e2e`. This preserves the default offline filter. Use `-m gtow`
-only when deliberately selecting solver-dependent cases.
-
-- Unit (default) covers a single rule, such as choosing a legal non-all-in size.
-- `@pytest.mark.integration` covers handoffs, such as binding solver requests
-  to the verified user and clearing the session on failure.
-- `@pytest.mark.e2e` follows a public journey, such as advancing a node over
-  HTTP and submitting its result to the next tool. Fake only external services.
-
-Keep input combinations at the lowest layer that can expose the bug. For example,
-exercise malformed action lines directly in the hand parser. Use one simulated
-provider response to check the session passes parsed fields to the same repair
-path. Add another integration case only for a distinct handoff or failure mode.
-Keep real images and archived solver replies where the original artifact exposes
-a defect a synthetic input cannot reproduce.
+See [AGENTS.md](../../AGENTS.md#精簡與模組邊界) for layer selection, fixtures and test design.
 
 Choose the module that owns the behavior under test:
 
@@ -42,10 +27,7 @@ Choose the module that owns the behavior under test:
 - `test_ledger*.py`, `test_spot_taxonomy.py` — ledger ingestion, taxonomy and scorecards
 - `live/` — live import, queue, review, and drill workflows
 
-Use plain pytest assertions on observable results. Group inputs that exercise
-the same rule with `pytest.mark.parametrize`. For concurrency, synchronize the
-fake workers with a barrier or event so that machine speed cannot decide the
-outcome. Use a timeout only to bound a stalled test.
+## Resource markers and replay
 
 Mark a test or module with `pytest.mark.chat_contract` to include it in the chat
 runner. Attach `pytest.mark.gtow`, `pytest.mark.ocr` or `pytest.mark.external`

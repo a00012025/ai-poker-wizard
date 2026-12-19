@@ -1,6 +1,6 @@
 ---
-name: refresh-gto-token
-description: Restore the owner's GTO Wizard browser session and sync to Supabase after expiry or FORCED_LOGOUT.
+name: restore-gtow-session
+description: Restore the owner’s GTO Wizard session through the paired extension after expiry, forced logout or failed sync.
 user_invocable: true
 ---
 
@@ -9,14 +9,13 @@ user_invocable: true
 1. Use the owner's usual Chrome profile. If logged out, let the owner sign in at
    https://app.gtowizard.com/login. Avoid creating a competing session.
 2. Open the paired extension and click **立即同步目前 GTOW token**. Verify the sync
-   timestamp and retry the original operation. For DB checks use `db-query` and
+   timestamp and retry the original operation. For DB checks use `query-supabase-readonly` and
    inspect only `gto_session_observed_at`, `gto_access_token_exp` and
    `gto_access_token_source` for the intended user.
-3. If sync is unavailable, the owner can use the private bot command
-   `/settoken <refresh>` as fallback. Never put credentials in files, group chats,
-   logs or shell history.
+3. If the device was revoked, pair again via private `/pair`. The production
+   bot redirects `/settoken` to pairing. Never paste credentials into chat.
 
 The extension syncs access, refresh, expiry and GWCLIENTID. Production uses browser
 access until expiry. On a 401 before expiry, check for a newer session and resync.
-Owner CLI tools pass only the resolved GTOW_USER_ID to the same provider. Set
+Local CLI tools resolve the owner via `src/gtow/owner_token.py`. Set
 OWNER_CHAT_ID when there is more than one active user.

@@ -1,6 +1,6 @@
 ---
 name: ocr-benchmark
-description: Measure screenshot recognition against labeled PokerCraft hands using saved predictions or live OpenAI Vision.
+description: Measure screenshot accuracy on labeled PokerCraft hands using saved predictions or live OpenAI Vision. For release comparisons use verify-ocr-no-regression.
 ---
 
 # Screenshot benchmark

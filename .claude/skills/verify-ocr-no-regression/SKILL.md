@@ -1,6 +1,6 @@
 ---
 name: verify-ocr-no-regression
-description: Required before committing or merging image-to-hand changes to vision extraction, repair rules or validation.
+description: Compare baseline and candidate screenshot recognition before shipping changes to vision extraction, image repair or validation. Use ocr-benchmark for a single run.
 ---
 
 # OCR regression gate

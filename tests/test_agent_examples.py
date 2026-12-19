@@ -29,3 +29,18 @@ def test_agent_shell_examples_pass_env_hook():
                 line = content.count("\n", 0, block.start()) + 1
                 blocked.append(f"{guide.relative_to(ROOT)}:{line} {result.stderr}")
     assert not blocked, "\n".join(blocked)
+
+
+def test_skill_index_resolves_each_invocable_name_once():
+    import yaml
+
+    skills = ROOT / ".claude/skills"
+    entries = re.findall(r"\[([\w-]+)\]\(([^)]+/SKILL\.md)\)", (skills / "README.md").read_text())
+    assert sorted(path for _, path in entries) == sorted(
+        str(file.relative_to(skills)) for file in skills.glob("*/SKILL.md")
+    )
+    for name, path in entries:
+        file = skills / path
+        metadata = yaml.safe_load(file.read_text().split("---", 2)[1])
+        assert name == metadata["name"] == file.parent.name
+        assert metadata["description"].strip()

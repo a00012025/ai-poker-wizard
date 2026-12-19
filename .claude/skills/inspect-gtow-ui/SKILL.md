@@ -1,5 +1,5 @@
 ---
-name: gtow-cdp-session
+name: inspect-gtow-ui
 description: Inspect the authenticated GTO Wizard Analyze or Trainer UI with agent-browser over Chrome DevTools Protocol (CDP).
 user_invocable: true
 ---
@@ -8,7 +8,7 @@ user_invocable: true
 
 For Analyze data use `src/gtow/analyze_api.py` first. The hands list gives
 per-hand EV loss. Fetch hand detail for individual decisions. For production
-session recovery use `refresh-gto-token`.
+session recovery use `restore-gtow-session`.
 
 Use CDP for UI checks. Reuse the authorized dedicated profile when available.
 Check that port 9222 belongs to that profile before attaching. Specify the port

@@ -1,16 +1,14 @@
 ---
-name: deploy
-description: Deploy or troubleshoot AI Poker Wizard on Cloudflare Workers, Queues, Hyperdrive, MCP and Supabase, including the legacy gtow-sync function and extension release check.
+name: deploy-production
+description: Deploy merged backend changes to production or diagnose a failed Supabase, Cloudflare Workers or Telegram webhook rollout. For extension packaging alone use release-extension.
 ---
 
 # Production deployment
 
-Use the [production runbook](../../../docs/handoffs/extension-3.md) for bindings,
-manual data maintenance and rollback. After merge, verify the intended commit on a
-clean, updated main checkout in `/home/harry/ai-poker-wizard`. The deployment script
-selects that directory. Install Node 24, uv and the Supabase CLI. Check the linked
-Supabase project, the solver mode catalog and required private settings without
-printing secrets. No local service, Docker daemon, GPU or tunnel is required.
+After merge, verify the intended commit on a clean, updated main checkout in
+`/home/harry/ai-poker-wizard`. The deployment script selects that directory.
+Check [prerequisites and private settings](../../../docs/PRODUCTION.md#維運)
+without printing secrets. Use the same runbook for bindings, maintenance and rollback.
 
 ```bash
 git status -sb
@@ -24,20 +22,18 @@ Resolve failures, then run the complete deployment.
 bash scripts/deploy.sh
 ```
 
-The script fast-forwards main, installs and tests the Cloudflare bundle, checks
-settings and verifies uncached Hyperdrive transactions. It applies schema changes
-only through `supabase db push`. Add migrations via `supabase migration new` and
-include required tables in `src/database.py`. The script updates the legacy v2.3
-`gtow-sync` function using server-side bundling and checks its health, then
-publishes Workers, Queue consumer, Cron and Telegram webhook. Historical backfill,
-ICM regrading and queue repair are separate maintenance operations.
+The script fast-forwards main, installs and tests the Cloudflare bundle, and
+runs preflight and Hyperdrive checks before `supabase db push`. Add migrations
+via `supabase migration new` and include required tables in `src/database.py`.
+Check both the [legacy sync function](../../../docs/GTOW_TOKEN_SYNC_DEPLOY.md)
+and Workers. Historical backfill, ICM regrading and queue repair are separate.
 
 ## Verification
 
 - Use the existing token in `~/.config/ai-poker-wizard/deploy.env` with Workers,
   Hyperdrive, Queues and zone Workers Routes edit permissions. Only service-specific
   settings belong in Workers. Never upload the deployment credentials or full .env.
-- After npm ci, verify the database connection separately with
+- For an isolated Hyperdrive provisioning and transaction check after npm ci, use
   `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m scripts.deploy_worker --check-database`.
   The short-lived probe checks transaction isolation and lock release with synthetic
   IDs. It does not verify GTOW account access.
