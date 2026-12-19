@@ -104,6 +104,7 @@ def test_manual_refresh_is_member_scoped_and_preserves_active_access(fresh_postg
         with pytest.raises(PermissionError):
             await bind_refresh(member, 42, refresh, exchange)
         assert await bind_refresh(member, 7, refresh, exchange) == "saved"
+        assert await member.fetchval("SELECT schedule_enabled FROM users")
         assert await bind_refresh(member, 7, refresh, exchange) == "unchanged"
         assert await bind_refresh(member, 7, replacement, exchange) == "active"
         assert calls == [(refresh, None)]
@@ -117,5 +118,41 @@ def test_manual_refresh_is_member_scoped_and_preserves_active_access(fresh_postg
         row = await conn.fetchrow("SELECT * FROM users WHERE user_id=7")
         assert row["gto_refresh_token"] == refresh and row["gto_access_token"] == access
         assert row["gto_access_token_source"] == "backend_refresh"
+
+    fresh_postgres(scenario)
+
+
+@pytest.mark.integration
+def test_sync_enables_schedule_once_and_respects_opt_out(fresh_postgres):
+    async def scenario(conn):
+        await migrate(conn)
+        await conn.execute("INSERT INTO users(user_id) VALUES (7),(42)")
+        member = Pool(SQL(conn), "fixture", 7)
+
+        await conn.execute("""
+            INSERT INTO gtow_sync_devices(user_id,name,credential_hash)
+            VALUES (7,'browser',repeat('a',64))
+        """)
+        assert not await member.fetchval("SELECT schedule_enabled FROM users")
+
+        async def sync():
+            await conn.execute("""
+                SELECT * FROM sync_gtow_session_bundle(
+                    repeat('a',64),'refresh',repeat('b',64),now(),now()+interval '1 day',
+                    'access',repeat('c',64),now(),now()+interval '15 minutes',NULL,now())
+            """)
+            return await conn.fetchrow("""
+                SELECT schedule_enabled, schedule_enabled_since FROM users WHERE user_id=7
+            """)
+
+        before = await conn.fetchval("SELECT now()")
+        enabled, since = await sync()
+        assert enabled and since >= before
+        assert tuple(await sync()) == (True, since)
+        assert not await conn.fetchval("SELECT schedule_enabled FROM users WHERE user_id=42")
+        await run(member, env, Service(), event("/schedule off", 7, 101))
+        assert not (await sync())["schedule_enabled"]
+        await run(member, env, Service(), event("/schedule on", 7, 102))
+        assert (await sync())["schedule_enabled"]
 
     fresh_postgres(scenario)

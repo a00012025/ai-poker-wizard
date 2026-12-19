@@ -96,7 +96,7 @@ async def report_command(bot, update, context):
 
 
 async def schedule_command(bot, update, context):
-    """Opt in to scheduled imports, progress sync and personal weekly reports."""
+    """Manage scheduled imports, progress sync and personal weekly reports."""
     uid = update.effective_user.id
     if update.effective_chat.id != uid:
         return
@@ -110,6 +110,6 @@ async def schedule_command(bot, update, context):
         f"個人排程{state}（台北時間）\n"
         "每日 05:00 匯入 GTOW Analyze 歷史手牌，23:55 同步訓練進度。\n"
         "週日 21:00 傳送個人週報與練習計畫。\n\n"
-        "/schedule on 開啟全部排程\n/schedule off 關閉排程，保留已匯入資料\n"
+        "首次同步授權後自動開啟，手動關閉後不會自動重啟。\n/schedule on 開啟全部排程\n/schedule off 關閉排程，保留已匯入資料\n"
         "需要本人有效的 GTOW 授權。尚未配對請用 /pair，授權過期請重新開啟 GTOW 同步。"
     )

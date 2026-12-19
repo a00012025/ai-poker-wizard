@@ -369,8 +369,8 @@ class Database:
             return bool(await self.pool.fetchval(
                 "SELECT schedule_enabled FROM users WHERE user_id=$1", uid))
         return await self.pool.fetchval(
-            """INSERT INTO users(user_id, schedule_enabled) VALUES ($1, $2)
-               ON CONFLICT (user_id) DO UPDATE SET schedule_enabled=excluded.schedule_enabled
+            """INSERT INTO users(user_id, schedule_enabled, schedule_opted_out) VALUES ($1, $2, NOT $2)
+               ON CONFLICT (user_id) DO UPDATE SET schedule_enabled=$2, schedule_opted_out=NOT $2
                RETURNING schedule_enabled""", uid, enabled)
 
     async def log_message(self, chat_id: int, message_type: str = "text"):

@@ -1,6 +1,6 @@
 # 正式環境部署與維運
 
-Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/README.md)。新人先由 Telegram 私訊配對一次。側欄日常操作只連 api.ai-poker-wizard.app 與 GTO Wizard。每人使用自己的訂閱與獨立帳本。私訊 Bot 用 `/schedule` 查詢設定，`/schedule on` 啟用每日匯入、訓練同步與週報，`/schedule off` 停用。新帳號預設關閉，原帳本持有者沿用既有排程。
+Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/README.md)。新人先由 Telegram 私訊配對一次。側欄日常操作只連 api.ai-poker-wizard.app 與 GTO Wizard。每人使用自己的訂閱與獨立帳本。私訊 Bot 用 `/schedule` 查詢設定，`/schedule on` 啟用每日匯入、訓練同步與週報，`/schedule off` 停用。首次透過擴充功能或 `/settoken` 成功綁定 GTOW 授權時自動開啟。手動停用後，重新同步或綁定也會維持停用。
 
 ## 部署邊界
 

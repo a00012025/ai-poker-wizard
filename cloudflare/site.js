@@ -85,7 +85,7 @@ const home = `
     <section><div class="kicker">01 / INSTALL</div><h3>安裝與固定</h3>
       <p>從<a href="${release}">發行頁</a>下載 <code>ai-poker-wizard-gtow-sync-v${version}.zip</code> 並解壓縮。開啟 <code>chrome://extensions</code>，啟用開發人員模式，選「載入未封裝項目」並選取解壓後的資料夾。將圖示固定到工具列。</p></section>
     <section><div class="kicker">02 / PAIR</div><h3>配對這台瀏覽器</h3>
-      <p>私訊 <a href="${bot}">@ai_poker_wizard_bot</a>，輸入 <code>/pair</code>。五分鐘內點開擴充功能，貼上 12 碼配對碼，選「配對並自動同步」。每台瀏覽器都要使用新的配對碼。</p></section>
+      <p>私訊 <a href="${bot}">@ai_poker_wizard_bot</a>，輸入 <code>/pair</code>。五分鐘內點開擴充功能，貼上 12 碼配對碼，選「配對並自動同步」。每台瀏覽器都要使用新的配對碼。首次同步成功後會自動開啟每日匯入、訓練同步與週報，可用 <code>/schedule off</code> 停用。</p></section>
     <section><div class="kicker">03 / TRAIN</div><h3>開啟側欄</h3>
       <p>登入自己的 <a href="https://app.gtowizard.com/">GTO Wizard</a>，再點「開啟訓練與查詢側欄」。建立今日兩組練習，或帶入本人的分享手牌，選擇想練的決策點。可用題目依訂閱與解庫涵蓋範圍而定。</p></section>
   </div>
@@ -107,7 +107,7 @@ const privacy = `
     <li><strong>Supabase</strong> 提供後端資料庫，保存帳號、GTOW 登入憑證、裝置與同步紀錄、課表、成績、收藏的手牌文字、練習連結、筆記及完成狀態。</li>
     <li><strong>GTO Wizard</strong> 提供手牌明細、策略資料、練習與成績。使用「帶入目前分頁」時，擴充功能會辨識目前分頁的 GTOW 分享連結，建立練習時會使用手牌識別碼。</li>
     <li><strong>OpenAI</strong> 協助手牌解析與教練解說。查詢時，手牌描述、你的判斷、追問與相關分析內容會依需要送交模型處理。後端記錄用量及處理時間。請勿把密碼、權杖或配對碼寫入手牌或提問。</li>
-    <li>手動匯入會保存本人的實戰手牌與決策紀錄，並透過 Telegram 通知結果。私訊 Bot 輸入 <code>/schedule on</code> 可開啟每日自動匯入、訓練同步和個人週報。新帳號預設關閉，<code>/schedule off</code> 可停用排程並保留既有資料。</li>
+    <li>手動匯入會保存本人的實戰手牌與決策紀錄，並透過 Telegram 通知結果。首次同步 GTOW 授權成功後會自動開啟每日手牌匯入、訓練同步和 Telegram 個人週報。私訊 Bot 輸入 <code>/schedule off</code> 可停用並保留資料。後續同步不會重啟排程，可用 <code>/schedule on</code> 恢復。</li>
   </ul>
   <p>上述資料用於提供、維護及保護這些功能。AI Poker Wizard 不出售使用者資料，也不用於個人化廣告。外部服務另依各自的政策處理與保存資料。</p>
   <h2>資料保存與刪除</h2>
