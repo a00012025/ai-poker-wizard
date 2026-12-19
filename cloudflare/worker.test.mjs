@@ -256,21 +256,18 @@ test('session menus return through webhook without Python, queue or outgoing Tel
   const fetch=t.mock.method(globalThis,'fetch',async()=>assert.fail('unexpected network'));
   for(const command of ['/lives','/live_sessions','/sessions','/online_sessions']){
     const live=command.startsWith('/live');
-    let lease,finished=false;
+    let finished=false;
     const env={...events(),TELEGRAM_DB:{
-      async claimSessionIndex(uid,id,key,offline){
-        assert.deepEqual([uid,id,offline],[17,19,live]);
-        lease=key;
-        return {claimed:!finished,sessions:live?
+      async claimSessionIndex(uid,id,key,offline,complete){
+        assert.deepEqual([uid,id,offline,complete],[17,19,live,true]);
+        assert.ok(key);
+        const claimed=!finished;
+        finished=true;
+        return {claimed,sessions:live?
           [{id:'99999999999999999',created_at:'2026-12-19T14:01:00Z',date:'2026-12-09',hands:13,mistakes:3}]:
           [{started_at:'2026-12-19T15:30:00Z',ended_at:'2026-12-19T16:30:00Z',hands_count:74,max_concurrent_tables:2}]};
       },
-      async rpc(name,args){
-        assert.equal(name,'finish_telegram_command');
-        assert.deepEqual(args,{p_update:19,p_lease:lease,p_sent:true});
-        finished=true;
-        return {data:true,error:null};
-      },
+      async rpc(){assert.fail('second round trip');},
     }};
     const update=privateCommand(command);
     const body=await (await worker.fetch(telegram(update),env)).json();

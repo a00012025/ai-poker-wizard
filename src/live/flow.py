@@ -517,18 +517,16 @@ async def save_session(conn, session_key: str, chat_id: int,
         "result_json = EXCLUDED.result_json, chat_id = EXCLUDED.chat_id "
         "RETURNING id",
         session_key, chat_id, report_json(result))
-    await cache_telegram_menu(conn, session_id, chat_id, result)
-    return session_id
-
-
-async def cache_telegram_menu(conn, session_id: int, chat_id: int, result: dict) -> None:
-    """Use the assigned session ID for callbacks and never overwrite a concurrent correction."""
+    # Both callers hold the upserted row until the ID-bound buttons are saved.
     menu = telegram_menu(result, session_id)
-    await conn.execute(
-        """UPDATE live_sessions SET result_json=jsonb_set(result_json, '{telegram_menu}', $4::jsonb)
-           WHERE id=$1 AND chat_id=$2 AND result_json=$3::jsonb""",
-        session_id, chat_id, report_json(result), report_json(menu))
+    saved = await conn.fetchval(
+        """UPDATE live_sessions SET result_json=jsonb_set(result_json, '{telegram_menu}', $3::jsonb)
+           WHERE id=$1 AND chat_id=$2 AND user_id=$2 RETURNING true""",
+        session_id, chat_id, report_json(menu))
+    if not saved:
+        raise RuntimeError("Live session owner mismatch")
     result["telegram_menu"] = menu
+    return session_id
 
 
 async def set_session_message(conn, session_id: int, message_id: int) -> None:

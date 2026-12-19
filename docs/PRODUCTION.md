@@ -8,7 +8,7 @@ Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/RE
 |---|---|
 | `ai-poker-wizard.app` | `apw-site` 提供官網、隱私及支援頁 |
 | `api.ai-poker-wizard.app` | `apw-api` 處理裝置配對、同步、匯入入列、訓練進度、收藏與查詢票取件。舊版 Extension 的 Supabase Edge Function `gtow-sync` 仍共用同步 handler |
-| `/telegram` | 驗證 Telegram secret 後直接處理一般私訊指令和選單按鈕。一般私訊的 `/lives`、`/sessions` 與別名直接透過 Telegram webhook 回傳選單，無法取得訊息送達確認。查詢失敗入列後使用 sendMessage 重試。耗時分析等任務入列後先回傳處理提示，含 settoken 的更新禁止入列。Supabase 保存對話、每個 chat 的互斥狀態與 update_id 去重紀錄 |
+| `/telegram` | 驗證 Telegram secret 後由 TypeScript 分派。一般私訊的指令和選單直接透過 [webhook 回覆](https://core.telegram.org/bots/faq#how-can-i-make-requests-in-response-to-updates)，Telegram 不提供送達確認。配對、撤銷和需要訊息 ID 的按鈕使用 Bot API。查詢失敗入列後重試，耗時分析先回傳處理提示，含 settoken 的更新禁止入列。Supabase 保存對話、每個 chat 的互斥狀態與 update_id 去重紀錄 |
 | `apw-events` | Cloudflare Queue 交由 `apw-api` 消費。Extension 的耗時查詢只傳票號，憑證留在服務端 |
 | `apw-hands` | 私有 Python Worker 透過 [Placement Hint](https://developers.cloudflare.com/workers/configuration/placement/) 靠近 Supabase 所在的 AWS 首爾區域。若主資料庫遷移，需同步更新 `scripts/deploy_nodes.py` 的區域設定。此 Worker 執行手牌分析、Vision、教練、訓練、Telegram、MCP 工具、匯入與週報。每次請求只綁定該使用者的 GTOW 授權，資料庫操作走會員範圍的 SQL binding，不配置 Supabase service role 金鑰 |
 | `apw-ranges` | 私有服務分批查詢訓練手牌範圍，透過 service binding 供排程與 Telegram 呼叫 |
@@ -73,4 +73,6 @@ uv run --no-project --python 3.12 --with-requirements requirements-dev.txt pytho
 - `spans` 和 `python_spans` 每筆依序是步驟名、相對該 Worker 入口的起始毫秒數、耗時毫秒數。並行和巢狀區間不可直接加總。比較 `dispatch` 或 `chat` 與 Python `total` 的差距，並分開看資料庫、Telegram、GTOW、OpenAI。最多留 64 個入口步驟和 40 個 Python 步驟。
 - 只記固定類別和時間。勿開自動 HTTP 追蹤，Telegram 網址含憑證。勿將訊息原文、按鈕參數、手牌、使用者身分或供應商例外加入記錄。
 
-私訊的場次列表、固定選單、排程查詢、課表瀏覽及練習佇列可由入口直接回覆。已產生的線下報告、週計畫使用個人資料列內的 `telegram_menu`。舊資料首次讀取可走 Python 產生並按版本補寫。若變更報告格式或評分顯示規則，需同步處理舊版已存頁面。
+私訊的 `/live` 提示、場次列表、固定選單、排程查詢與切換、課表瀏覽及練習佇列由 TypeScript 處理。直接回覆時，去重、讀取或修改資料及完成紀錄合併為一次 SQL 往返。`/live` 只設定 `telegram_sessions.live_pending`，下一則手牌成功交給評分流程後才消耗此旗標。`/clear` 需讀取並清除壓縮的對話，保留待匯入或重傳的狀態。佇列重試會等 Bot API 傳送成功，再寫入待匯入旗標或排程設定。
+
+線下報告與週計畫在寫入時產生個人資料列內的 `telegram_menu`。讀取、翻頁和查看原因均走 TypeScript。報告缺漏或格式不符時顯示提示並記錄 `telegram_menu_unavailable`。首次切換前或變更報告格式後執行 `uv run python -m scripts.backfill_telegram_menus` 預覽，再加 `--apply` 回填。此命令只更新衍生選單，按資料列版本避免覆寫同時發生的修正。再次預覽，確認 `pending`、`invalid`、`conflict` 均為 0。

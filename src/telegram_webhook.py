@@ -18,8 +18,8 @@ class WebhookBusy(Exception):
 _errors = ContextVar("telegram_errors")
 
 
-def pack_state(wizard, chat):
-    return encode(wizard.session_manager, chat, live=chat in wizard._live_pending,
+def pack_state(wizard, chat, *, external_live=False):
+    return encode(wizard.session_manager, chat, live=not external_live and chat in wizard._live_pending,
                   resend=wizard._live_resend_pending.get(chat))
 
 
@@ -71,10 +71,10 @@ async def _claim(pool, number, chat, user, lease, stateful, prepare):
             if prepare:
                 await prepare(conn, chat)
             # Use a new statement snapshot after INSERT waited for a competing turn.
-            packed = await conn.fetchval(
-                "SELECT state FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2",
+            snapshot = await conn.fetchrow(
+                "SELECT state, live_pending FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2",
                 chat, user) if stateful else None
-            return True, packed
+            return True, snapshot
         done = await conn.fetchval(
             "SELECT lease IS NULL FROM telegram_updates WHERE update_id=$1", number)
         if not done:
@@ -119,20 +119,29 @@ async def dispatch_update(pool, application, wizard, update, *, stateful=True, p
         return
     chat, user = update.effective_chat.id, update.effective_user.id
     number, lease = update.update_id, uuid.uuid4()
-    claimed, packed = await measured("claim", _claim(pool, number, chat, user, lease, stateful, prepare))
+    claimed, snapshot = await measured("claim", _claim(pool, number, chat, user, lease, stateful, prepare))
     if not claimed:
         return
+    packed = snapshot["state"] if snapshot else None
+    pending = snapshot["live_pending"] if snapshot else False
     try:
         try:
             if stateful:
                 restore_state(wizard, chat, packed)
+                if pending:
+                    wizard._live_pending.add(chat)
             await measured("handler", _dispatch(pool, application, update, lease))
-            result = pack_state(wizard, chat) if stateful else None
+            # Older snapshots store live inside zlib. Keep edge prompts separate.
+            still_pending = pending and chat in wizard._live_pending
+            result = pack_state(wizard, chat, external_live=pending) if stateful else None
+            if still_pending and result is None:
+                result = b""
         finally:
             # Clear memory before releasing the chat to another delivery.
             _forget(wizard, chat)
         job = getattr(wizard, "live_job", None)
-        writing = job or result != packed
+        changed = result != packed or pending != still_pending
+        writing = job or changed
         with span("complete"):
             async with (pool.acquire() if writing else nullcontext(pool)) as conn, (
                 _transaction(conn) if writing else nullcontext()
@@ -156,9 +165,15 @@ async def dispatch_update(pool, application, wizard, update, *, stateful=True, p
                         "DELETE FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)
                 elif result != packed:
                     await conn.execute(
-                        """INSERT INTO telegram_sessions(chat_id,user_id,state) VALUES ($1,$2,$3)
+                        """INSERT INTO telegram_sessions(chat_id,user_id,state,live_pending) VALUES ($1,$2,$3,$4)
                            ON CONFLICT (chat_id,user_id) DO UPDATE SET state=excluded.state,
-                           updated_at=now()""", chat, user, result)
+                           live_pending=excluded.live_pending,updated_at=now()""",
+                        chat, user, result, still_pending)
+                elif pending and not still_pending:
+                    # Avoid sending an unchanged compressed conversation back to Postgres.
+                    await conn.execute(
+                        """UPDATE telegram_sessions SET live_pending=false,updated_at=now()
+                           WHERE chat_id=$1 AND user_id=$2""", chat, user)
     except BaseException:
         await pool.execute(
             "DELETE FROM telegram_updates WHERE update_id=$1 AND lease=$2", number, lease)

@@ -211,6 +211,9 @@ def main():
     db_key = hmac.digest(key.encode(), b"apw:private-db:v1", "sha256").hex()
     services = deploy_nodes.services(EDGE, ROOT, hands_key, db_key, db_id, owner, catalog)
     queue = event_queue(base, headers)
+    username = telegram("getMe")["username"].lower()
+    if not username or not username.replace("_", "").isalnum():
+        raise RuntimeError("Invalid Telegram bot username")
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
     metadata["bindings"] = secrets
     # Never collect implicit fetch spans. Telegram embeds its bot credential in URLs.
@@ -222,6 +225,7 @@ def main():
 
     metadata.setdefault("bindings", []).extend([
         {"type": "service", "name": "HANDS", "service": "apw-hands"},
+        {"type": "plain_text", "name": "BOT_USERNAME", "text": username},
         {"type": "service", "name": "TELEGRAM_DB", "service": "apw-db", "entrypoint": "TelegramDB"},
         {"type": "secret_text", "name": "APW_HAND_KEY", "text": hands_key},
         {"type": "secret_text", "name": "APW_ALLOWED_TELEGRAM_ID", "text": owner},

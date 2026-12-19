@@ -1,7 +1,7 @@
 import type {TelegramTrace} from './telegram_trace.js';
 import type {MenuDB} from './telegram_menus.ts';
 import type {Session} from './telegram_sessions.ts';
-import {deliverReply,type TelegramRPC} from "./telegram_delivery.ts";
+import {botCall,type TelegramRPC} from "./telegram_delivery.ts";
 import copy from "../src/telegram_bot/onboarding.json" with {type:"json"};
 import {createClient} from '@supabase/supabase-js';
 import {syncService, type SyncEnv} from '../supabase/functions/gtow-sync/handler.ts';
@@ -12,12 +12,13 @@ export type ChatEnv = SyncEnv & {
   trace?:TelegramTrace;
   TELEGRAM_DB?:TelegramRPC & MenuDB & {
     account(uid:number):Promise<AccountRow|null>;
-    claimSessionIndex(uid:number,update:number,lease:string,live:boolean):Promise<{claimed:boolean,sessions:Session[]}>;
+    claimSessionIndex(uid:number,update:number,lease:string,live:boolean,inline:boolean):Promise<{claimed:boolean,sessions:Session[]}>;
   };
   ADMIN_CHAT_ID?:string;
   OWNER_CHAT_ID?:string;
   APW_ALLOWED_TELEGRAM_ID?:string;
   BOT_TOKEN:string;
+  BOT_USERNAME?:string;
   APW_HAND_KEY?:string;
   HANDS?:{fetch(url:string,init:RequestInit):Promise<Response>};
 };
@@ -74,44 +75,90 @@ async function analyze(db:TelegramRPC, lease:Lease, hands:NonNullable<ChatEnv['H
   }
 }
 
-export async function processChat(message:Message,id:number,user:NonNullable<Message['from']>,
-                                  env:ChatEnv,clear=false,lookup?:AccountLookup) {
-  const uid=user.id;
-  if (!env.HANDS || !env.APW_HAND_KEY) return false;
-  if (!clear && (!env.ADMIN_CHAT_ID || !env.APW_ALLOWED_TELEGRAM_ID ||
-      [env.ADMIN_CHAT_ID,env.OWNER_CHAT_ID,env.APW_ALLOWED_TELEGRAM_ID].includes(String(uid)) ||
-      !ordinary(message))) return false;
-  const db=env.TELEGRAM_DB??syncService(env,createClient).db;
-  const account=clear?null:await (lookup?lookup(uid):accountFor(env,uid));
-  const guide=!clear && !account;
-  if (guide && !env.BOT_TOKEN) return false;
-  const access=account?.access??null;
-  if (!clear && !guide && !access) return false;
+type Sender=NonNullable<Message['from']>;
+type Snapshot={state:string|null,live_pending?:boolean};
+type ChatResult={state:string|null,reply?:Response};
+
+async function withChat(db:TelegramRPC,id:number,user:Sender,
+                        run:(snapshot:Snapshot,lease:Lease)=>Promise<ChatResult|false>) {
   const lease={p_update:id,p_lease:crypto.randomUUID()};
   const {data,error}=await db.rpc('claim_telegram_chat',{
-    ...lease,p_user:uid,p_username:user.username??null,p_name:user.first_name??null,
+    ...lease,p_user:user.id,p_username:user.username??null,p_name:user.first_name??null,
   });
   if (error || typeof data?.claimed!=='boolean') throw new Error('Chat claim failed');
   if (!data.claimed) return true;
-  if (guide) return deliverReply(db,lease,env.BOT_TOKEN,uid,{text:copy.guide},false,env.trace);
   let completed=false;
   try {
     if (data.state!==null && (typeof data.state!=='string' || !data.state)) throw new Error('Missing snapshot');
-    if (access && access.expiry<=Date.now()) return false;
-    const result=await analyze(db,lease,env.HANDS,env.APW_HAND_KEY,
-      {uid,path:'telegram/chat',body:{message,state:data.state},access},env.trace);
-    if (result.fallback===true) return false;
-    if (result.state!==null && !result.state) throw new Error('Missing chat state');
+    const result=await run(data,lease);
+    if (!result) return false;
     const saved=result.state===data.state
       ?await db.rpc('finish_telegram_command',{...lease,p_sent:true})
       :await db.rpc('finish_telegram_chat',{...lease,p_state:result.state});
     if (saved.error || saved.data!==true) throw new Error('Chat save failed');
     completed=true;
-    return true;
+    return result.reply??true;
   } finally {
     if (!completed) {
       const release=await db.rpc('finish_telegram_command',{...lease,p_sent:false});
       if (release.error || release.data!==true) throw new Error('Chat lease lost');
     }
   }
+}
+
+// Match telegram_bot.state.decode. Only the live flags survive a cleared conversation.
+async function clearedState({state,live_pending}:Snapshot) {
+  if (state===null) return null;
+  // SQL NULL deletes the row, including a pending /live held separately from the zlib payload.
+  const empty=live_pending?'':null;
+  const bytes=Uint8Array.from(atob(state),c=>c.charCodeAt(0));
+  const stream=new Response(bytes).body!.pipeThrough(new DecompressionStream('deflate'));
+  const json=new TextDecoder('utf-8',{fatal:true}).decode(await new Response(stream).arrayBuffer());
+  const snapshot=JSON.parse(json);
+  if (!snapshot || typeof snapshot!=='object' || Array.isArray(snapshot)) throw Error('Invalid snapshot');
+  const {live=false,resend=null}=snapshot;
+  if (typeof live!=='boolean' || (resend!==null && (!Array.isArray(resend) ||
+      !resend.every(value=>typeof value==='string' || Number.isSafeInteger(value))))) {
+    throw Error('Invalid live state');
+  }
+  if (!live && !resend?.length) return empty;
+  const packed=new Response(JSON.stringify({live,resend})).body!.pipeThrough(new CompressionStream('deflate'));
+  return btoa(String.fromCharCode(...new Uint8Array(await new Response(packed).arrayBuffer())));
+}
+
+export async function clearChat(message:Message,id:number,user:Sender,env:ChatEnv,inline:boolean) {
+  if (!inline && !env.BOT_TOKEN) return false;
+  const db=env.TELEGRAM_DB??syncService(env,createClient).db;
+  return withChat(db,id,user,async snapshot=>{
+    const state=await clearedState(snapshot);
+    const body={chat_id:user.id,text:copy.clear,message_thread_id:message.message_thread_id};
+    if (inline) return {state,reply:Response.json({...body,method:'sendMessage'})};
+    await botCall(env.BOT_TOKEN,'sendMessage',body,env.trace);
+    return {state};
+  });
+}
+
+export async function processChat(message:Message,id:number,user:Sender,env:ChatEnv,lookup?:AccountLookup) {
+  const uid=user.id;
+  const {HANDS,APW_HAND_KEY}=env;
+  if (!HANDS || !APW_HAND_KEY || !env.ADMIN_CHAT_ID || !env.APW_ALLOWED_TELEGRAM_ID ||
+      [env.ADMIN_CHAT_ID,env.OWNER_CHAT_ID,env.APW_ALLOWED_TELEGRAM_ID].includes(String(uid)) ||
+      !ordinary(message)) return false;
+  const db=env.TELEGRAM_DB??syncService(env,createClient).db;
+  const account=await (lookup?lookup(uid):accountFor(env,uid));
+  if (account ? !account.access : !env.BOT_TOKEN) return false;
+  const access=account?.access;
+  return withChat(db,id,user,async ({state,live_pending},lease)=>{
+    if (live_pending) return false;
+    if (!access) {
+      await botCall(env.BOT_TOKEN,'sendMessage',{chat_id:uid,text:copy.guide},env.trace);
+      return {state};
+    }
+    if (access.expiry<=Date.now()) return false;
+    const result=await analyze(db,lease,HANDS,APW_HAND_KEY,
+      {uid,path:'telegram/chat',body:{message,state},access},env.trace);
+    if (result.fallback===true) return false;
+    if (result.state!==null && !result.state) throw new Error('Missing chat state');
+    return {state:result.state};
+  });
 }

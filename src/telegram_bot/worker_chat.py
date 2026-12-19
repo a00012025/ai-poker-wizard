@@ -67,25 +67,18 @@ async def chat(uid, body, client, tg, *, pool, coach=None):
     target = msg.get("chat") or {}
     photo = msg.get("photo")
     text = msg.get("text") or ""
-    clear = text.lower() == "/clear" and (msg.get("entities") or [None])[0] == {
-        "type": "bot_command", "offset": 0, "length": 6}
     if (type(uid) is not int or not has_scoped_transport() or current_identity()[2] != uid
             or sender.get("id") != uid or sender.get("is_bot") or target.get("id") != uid
             or target.get("type") != "private" or "message_thread_id" in msg
-            or "media_group_id" in msg or (text.startswith("/") and not clear) or not (text or photo)):
+            or "media_group_id" in msg or text.startswith("/") or not (text or photo)):
         return {"fallback": True}
 
-    if not clear and pool is None:
+    if pool is None:
         return {"fallback": True}
-    store = None if clear else ChatStore(uid, pool=pool)
+    store = ChatStore(uid, pool=pool)
     session = PokerSession(db=store, client=client, coach_mcp=coach)
     packed = base64.b64decode(body["state"]) if body.get("state") else None
     live, resend = state.decode(session, uid, packed)
-    if clear:
-        session.clear_session(uid)
-        saved = state.encode(session, uid, live=live, resend=resend)
-        await tg("sendMessage", dict(chat_id=uid, text="🔄 對話紀錄已清除，開始新的對話！"))
-        return {"state": base64.b64encode(saved).decode() if saved else None}
     if live or resend or session.pending_images:
         return {"fallback": True}
 

@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .commands import sync_prompt
+from .commands import ONBOARDING, sync_prompt
 from .markup import BadRequest
 
 import asyncio
@@ -67,12 +67,7 @@ async def live_command(bot, update, context):
             await bot._process_live_batch(update, payload)
     else:
         bot._live_pending.add(update.effective_chat.id)
-        await update.message.reply_text(
-            "貼上現場手牌（下一則訊息）。每手以「Eff <有效籌碼>」開頭，"
-            "一則訊息可貼多手；街與街換行，例如：\n\n"
-            "Eff 25bb co raise hero bb call As2s\n"
-            "AhQhJh x b1.2 c\n2h x b1.5 f"
-        )
+        await update.message.reply_text(ONBOARDING["live"])
 
 
 async def live_sessions_command(bot, update, context):
@@ -119,9 +114,10 @@ async def _process_live_batch(bot, update, text: str):
             return
         from src.live.flow import hand_id_for, save_session
 
-        session_id = await save_session(
-            bot.db.pool, hand_id_for(text, result.get("date")), update.effective_chat.id, result
-        )
+        async with bot.db.pool.acquire() as conn, conn.transaction():
+            session_id = await save_session(
+                conn, hand_id_for(text, result.get("date")), update.effective_chat.id, result
+            )
         report = _live_page(bot, session_id, result)
         with suppress(Exception):
             await msg.delete()
@@ -336,7 +332,7 @@ async def handle_live_button(
     if data.startswith(("lvs:", "lvpg:", "lvadd:", "lvwhy:", "lvr:")):
         from html import escape as _esc
 
-        from src.live.flow import cache_telegram_menu, load_session, set_session_page
+        from src.live.flow import load_session, set_session_page
         from src.live.report import _repair_explanation, review_alert
 
         action, sid, *args = data.split(":")
@@ -362,10 +358,6 @@ async def handle_live_button(
                         await _send_live_page(bot, send, session_id, *_live_page(bot, session_id, result))
                     else:
                         await _send_or_edit_session_page(bot, query, session, int(args[0]))
-            if getattr(bot, "request_scoped", False) and "telegram_menu" not in result:
-                # A failed cache fill must never redeliver a successful reply.
-                with suppress(Exception):
-                    await cache_telegram_menu(bot.db.pool, session_id, chat_id, result)
             return
         async with _alongside_reply(query.answer()):
             index = int(args[0])

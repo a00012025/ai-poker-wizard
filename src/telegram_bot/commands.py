@@ -36,7 +36,7 @@ async def clear_command(bot, update, context):
     chat_id = update.effective_chat.id
     bot.log.info(f"[{bot._user_label(update)}] /clear")
     bot.session_manager.clear_session(chat_id)
-    await update.message.reply_text("🔄 對話紀錄已清除，開始新的對話！")
+    await update.message.reply_text(ONBOARDING["clear"])
 
 
 async def report_command(bot, update, context):
@@ -104,7 +104,7 @@ async def schedule_command(bot, update, context):
         return
     option = " ".join(context.args).lower()
     if option not in ("", "on", "off"):
-        await update.message.reply_text("用 /schedule 查看狀態，/schedule on 開啟，/schedule off 關閉。")
+        await update.message.reply_text(ONBOARDING["schedule"]["usage"])
         return
     enabled = await bot.db.schedule_preference(uid, None if not option else option == "on")
     schedule = ONBOARDING["schedule"]

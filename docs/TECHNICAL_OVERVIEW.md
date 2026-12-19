@@ -8,7 +8,7 @@
 
 | 要查的行為 | 程式入口 |
 |---|---|
-| Telegram 指令、訊息與按鈕 | `cloudflare/telegram.ts` 處理快速回覆，`src/worker_telegram.py` 依 `src/telegram_bot/bot.py` 的處理器清單分派直接送達和佇列事件，同目錄的 `delivery`、`uploads`、`live`、`queue`、`drills` 分工處理 |
+| Telegram 指令、訊息與按鈕 | `cloudflare/telegram.ts` 統一分派私訊指令。選單、場次清單、舊報告瀏覽、排程與對話清除由 TypeScript 處理。手牌、匯入及需分析的互動交給 `src/worker_telegram.py` 與 `src/telegram_bot/bot.py` 註冊的處理器。回填與延遲追蹤見[正式環境](PRODUCTION.md#telegram-回應時間) |
 | 文字與圖片解析 | `src/hands/parsing.py`、`src/ocr/image_reader.py` 與 `src/openai_parse_provider.py` |
 | 截圖驗證 | `src/ocr/comparison.py` 對照原始手牌，`scripts/ocr_benchmark.py --live` 會將圖片傳給 OpenAI 並產生費用。離線重播見 [ocr-benchmark](../.claude/skills/ocr-benchmark/SKILL.md)。|
 | 對話與工具 | `src/poker_session.py` 管理上下文，`src/coach/session_tools.py` 分派工具，`src/solver/queries.py`、`src/solver/icm_range.py`、`src/coach/data_tools.py` 執行查詢 |

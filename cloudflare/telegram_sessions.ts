@@ -1,5 +1,4 @@
-// The index contains only dates and counts. Reports still resolve the original
-// callback keys with the member-scoped Python handler.
+// Keep callback keys stable across cached live reports and online reviews.
 type Live={id:string,created_at:string,date:string|null,hands:number,mistakes:number};
 type Online={started_at:string,ended_at:string,hands_count:number,max_concurrent_tables:number};
 export type Session=Live|Online;

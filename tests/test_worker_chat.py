@@ -114,6 +114,8 @@ async def replay():
     live = base64.b64encode(zlib.compress(b'{"live":true}')).decode()
     assert await turn({"text": "test"}, live) == {"fallback": True}
     assert await turn({"from": {"id": 7}, "text": "test"}) == {"fallback": True}
+    assert await turn({"text": "/clear", "entities": [
+        {"type": "bot_command", "offset": 0, "length": 6}]}, live) == {"fallback": True}
     assert not calls and not database and not messages
 
 
@@ -143,30 +145,3 @@ else:
             asyncio.run(session.send_message(42, "private-hand-description"))
         assert "private-provider-url" not in caplog.text
         assert "private-hand-description" not in caplog.text
-
-    @pytest.mark.parametrize("live,resend", [(True, ["TM1", "15"]), (False, None)])
-    def test_clear_retains_only_live_flags(live, resend):
-        from src.worker_hands import dispatch
-
-        replies = []
-        async def fetch(url, **opts):
-            assert url.endswith("/sendMessage")
-            replies.append(json.loads(opts["body"]))
-            async def text():
-                return '{"ok":true,"result":{"message_id":1}}'
-            return SimpleNamespace(status=200, text=text)
-
-        snapshot = dict(history=[["a","b"]], context={"hand":"AhAs"}, last="H123",
-                        range=["eA==","hand"], live=live, resend=resend)
-        packed = base64.b64encode(zlib.compress(json.dumps(snapshot).encode())).decode()
-        msg = {"from":{"id":42}, "chat":{"type":"private","id":42}, "text":"/clear",
-               "entities":[{"type":"bot_command","offset":0,"length":6}]}
-        event = dict(path="telegram/chat", uid=42, access=None, body=dict(message=msg, state=packed))
-        status, data = asyncio.run(dispatch(event, fetch, SimpleNamespace(BOT_TOKEN="fixture")))
-        assert status == 200 and [x["chat_id"] for x in replies] == [42]
-        saved = data["result"]["state"]
-        if live:
-            state = json.loads(zlib.decompress(base64.b64decode(saved)))
-            assert {k:v for k,v in state.items() if v} == {"live":live,"resend":resend}
-        else:
-            assert saved is None

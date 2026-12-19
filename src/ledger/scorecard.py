@@ -458,3 +458,18 @@ async def publish_week(conn, min_n: int, *, client=None, scheduled_at=None) -> t
         from src.training.plan_scheduler import mark_surfaced
         await mark_surfaced(conn, dq_ids, week)
     return week, html, data, len(dq_ids)
+
+
+def _plan_menu(data, row):
+    week = row["week"]
+    if not re.fullmatch(r"[0-9]{4}-W[0-9]{2}", week):
+        raise ValueError("Invalid scorecard week")
+    datetime.fromisoformat(week)  # Reject nonexistent ISO weeks, including W53 in short years.
+    return weekly_tg_message(week, data)
+
+
+async def backfill_plan_menus(conn, *, apply=False) -> dict[str, int]:
+    """Rebuild historical /plan replies from saved reports, without re-running training."""
+    from src.telegram_bot.menu_backfill import backfill_menus
+
+    return await backfill_menus(conn, "plan", _plan_menu, apply=apply)

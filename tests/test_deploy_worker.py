@@ -71,6 +71,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
         "/telegram":(403, {}),
         "/client/v4/accounts/account/queues":(200, {"success":True, "result":[{"queue_name":"apw-events", "queue_id":"q", "consumers":[]}]}),
         "/botfake/setMyCommands": (200, {"ok":True,"result":True}),
+        "/botfake/getMe": (200, {"ok":True,"result":{"username":"Wizard_Bot"}}),
         "/botfake/deleteMyCommands": (200, {"ok":True,"result":True}),
         "/botfake/getWebhookInfo": (200, {"ok":True, "result":{"url":"https://api.ai-poker-wizard.app/telegram"}}),
         "/": (200, {}),
@@ -134,6 +135,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 assert telemetry["logs"]["enabled"] and not telemetry["logs"]["invocation_logs"]
                 assert not telemetry["traces"]["enabled"]
                 assert not api.get("placement")
+                assert next(b["text"] for b in api["bindings"] if b["name"]=="BOT_USERNAME") == "wizard_bot"
                 telegram = next(b for b in api["bindings"] if b["name"] == "TELEGRAM_DB")
                 assert (telegram["service"], telegram["entrypoint"]) == ("apw-db", "TelegramDB")
                 assert b"APW_ORIGIN_KEY" not in request.read() and b"SUPABASE_SERVICE_ROLE_KEY" in request.read()
