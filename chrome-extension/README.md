@@ -4,7 +4,7 @@
 
 ## 安裝
 
-1. 到最新 GitHub Release 下載 `ai-poker-wizard-gtow-sync-v3.0.0.zip`。
+1. 到 [GitHub Releases](https://github.com/a00012025/ai-poker-wizard/releases) 找最新的 `ext-v*` 版本，下載對應版本的 `ai-poker-wizard-gtow-sync-v<版本>.zip`。
 2. 解壓縮下載檔案。
 3. 開啟 `chrome://extensions`，啟用右上角「開發人員模式」。
 4. 點擊「載入未封裝項目」，選擇剛才解壓縮的資料夾。
@@ -28,21 +28,14 @@
 
 查詢會把你輸入的內容送至 AI Poker Wizard 後端，並依需要使用 OpenAI 和自己的 GTOW 帳號進行分析。收藏與課表儲存在伺服器，解除裝置配對會中止該裝置的存取。
 
-## 手動 `/settoken` 備援
+## 同步失敗
 
-若自動同步服務暫時失敗，先切到已登入的 GTO Wizard 分頁，打開 Extension popup，
-點「複製 `/settoken` 指令」，再直接貼到 Telegram bot。Extension 只會在點擊當下
-讀取 token 並把完整指令寫入系統剪貼簿，不會顯示或保存 token；貼上後建議複製
-其他文字覆蓋剪貼簿內容。
+在已登入的 GTOW 分頁開啟 popup，按「立即同步目前 GTOW token」，確認最後同步時間。裝置已撤銷時請重新配對。正式環境的 Telegram Bot 收到 `/settoken` 只會提示配對，請勿使用舊版備援按鈕複製或傳送憑證。
 
 ## 匯入 Ledger（僅管理員）
 
-在 GTOW 上傳手牌後，開啟 Extension popup 並點「帳號與同步」中的「同步手牌到 DB」：Extension
-會先把當前 session bundle 同步上去，再排入攝取佇列；bot 幾秒內接手，優先沿用
-瀏覽器 access token 跑 incremental ingest（對數不符時自動全量補齊）。若 access
-token 已實際過期，後端才會用同一組持久化 signing keypair refresh 一次。進度顯示在 popup，
-結果同時發到 Telegram。
-若剛上傳完顯示「沒有新手牌」，是 GTOW 還在處理檔案，稍後再點一次即可。
+在 GTOW 上傳手牌後，開啟 popup，在「帳號與同步」點「同步手牌到 DB」。擴充功能先同步授權，再把增量匯入排入佇列。從 popup 查看進度，結果會傳到 Telegram。若顯示「沒有新手牌」，請等 GTOW 處理完成後重試。若授權已到期，請先重新同步。
+
 Telegram `/devices` 可查看已配對瀏覽器；`/revoke <裝置ID>` 可撤銷單一裝置；
 `/logout` 會移除 GTOW token 並撤銷所有已配對裝置。
 
@@ -57,7 +50,7 @@ token 注入 B 電腦，因此不會替另一台瀏覽器自動登入。
 - Extension 不會顯示、記錄，或將原始 GTOW token 寫入 Chrome storage；session bundle
   只保留在記憶體並透過已配對的 HTTPS device-auth 通道同步。只有使用者
   主動點擊手動備援按鈕時，才會把 `/settoken` 指令寫入系統剪貼簿。
-- Chrome storage 只保存可撤銷的 AI Poker Wizard device credential、token fingerprint
+- Chrome storage 保存可撤銷的裝置憑證、帳號與裝置標籤、同步狀態、權杖指紋
   與同步時間。
 - 同步全程使用 HTTPS，初次連結必須使用 Telegram 產生的一次性配對碼。
 - 同步服務以 access JWT 的 `iat` 防止舊裝置覆蓋較新的瀏覽器 session。
@@ -65,7 +58,6 @@ token 注入 B 電腦，因此不會替另一台瀏覽器自動登入。
   等 Extension 捕捉瀏覽器的新 session。
 - 若「解除這台裝置」遇到網路錯誤，Extension 會保留 credential 並提示重試，
   不會假裝已解除。
-- `/settoken` 仍保留為手動備援方式。
 
 ## 開發檢查
 

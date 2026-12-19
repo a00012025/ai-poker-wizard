@@ -4,17 +4,17 @@ Codex 與 Claude Code 共用此檔。`CLAUDE.md` 指向本檔，`.codex/skills` 
 
 ## 產品與資料不變量
 
-規劃新功能前先讀 [North Star](docs/NORTH_STAR.md) §2、3、7、13、14。提案須通過 §13，與不變量衝突就修改提案。只做賽後教練與訓練，成效看真實對局每 100 次決策的期望值損失（EV loss）能否按情境可歸因地下降。
+規劃新功能前先讀 [North Star](docs/NORTH_STAR.md) §2、3、7、8、13、14。提案須通過 §13，與不變量衝突就修改提案。只做賽後教練與訓練，成效看真實對局每 100 次決策的期望值損失（EV loss）能否按情境可歸因地下降。
 
 - Ledger 統計查詢必須限制 `ledger_hands.source='online'`，過濾低信心與排除項，附樣本數。線下 `live` 是選擇性樣本，限線下復盤與 queue。
 - 依 `src/ledger/spot_taxonomy.py` 的行動線（`spot_leaf`、`spot_category`）分組，以平均或總 `ev_loss_bb` 排序。頻率只供解釋。`deviations` 僅存快照，週報統一用 `src/ledger/scorecard.py`。
-- GTOW（GTO Wizard）憑證限本人。瀏覽器 access 到期前即使收到 401 也不得 refresh。到期後由 `src/gtow/credentials.py` 以每人 PostgreSQL advisory lock 與持久化 keypair 更新。原始憑證不進 Chrome storage、Git 或日誌。Ingest 子程序只傳 `GTOW_USER_ID` 作身分識別。
+- GTOW（GTO Wizard）憑證限本人。瀏覽器 access 到期前即使收到 401 也不得 refresh。Worker 在授權到期後須從 Extension 重新同步。本機 CLI 在授權到期後由 `src/gtow/credentials.py` 以每人 PostgreSQL advisory lock 與持久化 keypair 更新。原始憑證不進 Chrome storage、Git 或日誌。Ingest 子程序只傳 `GTOW_USER_ID` 作身分識別。
 
 ## 依任務找入口
 
-- [技術總覽](docs/TECHNICAL_OVERVIEW.md) 收錄模組、資料流與操作文件。Telegram 從 `cloudflare/worker.js` 進入 `src/event_origin.py` 和 `src/telegram_webhook.py`，`src/poker_session.py` 協調 OpenAI 解析與教練流程。
-- [手牌分析](.claude/skills/ai-poker-wizard/SKILL.md) 涵蓋輸入與 E2E。[賽後 MCP](docs/POST_SESSION_MCP.md) 說明獨立的授權與查詢邊界。
-- [資料庫](.claude/skills/db-query/SKILL.md) schema 變更寫入 `supabase/migrations/`，只用 `supabase db push` 套用，禁止直接用 psql 改 schema。[部署](.claude/skills/deploy/SKILL.md) 入口為 `bash scripts/deploy.sh`。
+- [技術總覽](docs/TECHNICAL_OVERVIEW.md) 收錄模組、資料流與操作文件。Telegram 由 `cloudflare/worker.js` 分派，快速回覆見 `cloudflare/telegram.ts`，佇列處理見 `src/worker_telegram.py` 和 `src/telegram_webhook.py`。
+- [手牌分析](.claude/skills/analyze-poker-hand/SKILL.md) 涵蓋輸入與 E2E。[賽後 MCP](docs/POST_SESSION_MCP.md) 說明獨立的授權與查詢邊界。
+- 查資料用[唯讀查詢](.claude/skills/query-supabase-readonly/SKILL.md)。Schema 變更寫入 `supabase/migrations/`，只用 `supabase db push` 套用，禁止直接用 psql 改 schema。[部署](.claude/skills/deploy-production/SKILL.md) 入口為 `bash scripts/deploy.sh`。
 
 ## 精簡與模組邊界
 

@@ -1,6 +1,6 @@
 ---
 name: fix-hand
-description: Diagnose and fix reported hand errors by ID, including OCR, action matching, solver output, formatting and follow-ups.
+description: Investigate a reported error by hand ID and verify corrections against the original hand and solver snapshots.
 ---
 
 # Fix a reported hand
@@ -9,7 +9,7 @@ Example input `/fix-hand H2507 hero_hand=KdQs`. Follow AGENTS.md for worktrees,
 `testable-change`, PR and cleanup. Preserve every reported value in a failing
 deterministic test before editing production code.
 
-1. Use `db-query` to fetch the snapshot by `hand_id` from `analysis_snapshots`.
+1. Use `query-supabase-readonly` to fetch the snapshot by `hand_id` from `analysis_snapshots`.
    Compare `parsed_json`, `expected_json`, `gto_text` and the original `user_input`
    or `image_data`. Inspect the actual image for OCR issues. Delete temporary copies.
 2. Identify the first divergence. Reproduce locally with the actual inputs.

@@ -1,6 +1,6 @@
 # 線上決策帳本
 
-`scripts/ledger_ingest.py` 攝取 GTOW Analyze，`src/ledger/distill.py` 萃取逐決策資料。實戰統計限 `source='online'`，保留信心、近似與樣本數。操作見[攝取與訓練流程](../../phase1-loop-runbook.md)。
+`src/ledger/ingest.py` 攝取 GTOW Analyze，`src/ledger/distill.py` 萃取逐決策資料。實戰統計限 `source='online'`，保留信心、近似與樣本數。操作見[攝取與訓練流程](../../phase1-loop-runbook.md)。
 
 ## 3. Analyze API 探測結果
 

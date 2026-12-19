@@ -86,3 +86,4 @@ scripts/_h*_db_backup.json
 
 deploy.env
 cloudflare/node_modules/
+/.claude/settings.local.json

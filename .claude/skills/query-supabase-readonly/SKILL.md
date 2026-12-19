@@ -1,13 +1,13 @@
 ---
-name: db-query
-description: Read-only Supabase queries for users, hand histories, snapshots and ledger data.
+name: query-supabase-readonly
+description: Look up Supabase users, hands, snapshots or ledger data using a read-only transaction.
 user_invocable: true
 ---
 
 # Read-only database queries
 
 Use SELECT only. Decline writes, DDL, grants and side-effecting functions in this skill.
-Consult `supabase/migrations/` for schema. The solver cache now lives in `.gto_cache/`.
+Consult `supabase/migrations/` for schema. The default local solver cache is in `.gto_cache/`.
 
 Run this in `scripts/_tmp.py` with `uv run python scripts/_tmp.py` and remove it afterward.
 Bind user inputs with asyncpg parameters. Select only requested fields, never tokens, keys or the DSN.
@@ -29,5 +29,4 @@ async def main():
 asyncio.run(main())
 ```
 
-For ledger statistics, join decisions to hands and filter `ledger_hands.source='online'`.
-Keep live hands separate. Report sample size and rank leaks by EV loss.
+For ledger statistics apply the filters, sample and ranking rules in [AGENTS.md](../../../AGENTS.md).

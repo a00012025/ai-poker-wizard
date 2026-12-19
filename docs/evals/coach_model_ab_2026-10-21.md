@@ -3,13 +3,14 @@
 ## Historical decision
 
 The experiment selected `gpt-6-astra` at low reasoning effort for initial coaching. See [the configuration test](../../tests/regression/test_coach_model_defaults.py) for current defaults.
+The historical pipeline audited drafts and could repair them or return a template. The [current coaching flow](../TECHNICAL_OVERVIEW.md#賽後單手分析) returns the model response directly. These repair and fallback rates apply only to the historical pipeline.
 
 ## Method
 
 - Four saved real owner hands: H3943 (correct multistreet mix), H3932 (two
   decisions on both Flop and Turn), H3931 (Turn loss followed by off-tree
   River), and H3944 (AJs with zero reach after the prior 100% call).
-- Rebuilt each teaching digest with current code and a read-only local solver
+- Rebuilt each teaching digest with the October 2026 code and a read-only local solver
   cache loader. The same digest, user shorthand, prompt, fact audit, repair,
   and deterministic fallback were used for each model. `db=None` and
   `disable_tools=True`; no Telegram, database write, or live GTOW request.
@@ -59,13 +60,3 @@ historically difficult hands; it cannot prove a population-wide win.
 5. On narrator failure, keep the scored decisions and group each street once
    in the deterministic fallback, rather than returning a generic no-data
    sentence. Do not explain a bad call using an alternative raise's bluff job.
-
-## Remaining limits
-
-- The final Astra run still required one factual repair out of eight. The
-  fact audit and deterministic fallback remain necessary.
-- Astra low cost approximately 4.6x the observed Terra cost per hand in this
-  sample. The operator environment override is the immediate rollback path.
-- The model/evaluator experiment is limited to four saved hands and two
-  repeated generations each. Recheck fallback rate and player preference on
-  a larger owner-snapshot sample before claiming a durable quality gain.

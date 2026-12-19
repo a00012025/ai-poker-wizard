@@ -1,13 +1,13 @@
 ---
 name: release-extension
-description: Package and publish a Chrome extension GitHub release after an extension change or explicit release request.
+description: Package and publish a Chrome extension GitHub release when requested or when a deployment includes extension changes.
 ---
 
 # Release the Chrome extension
 
 A deploy request with an extension diff includes the matching release. Deploy any
 backend changes first. Use the clean merged commit. Compare `chrome-extension/manifest.json`
-against the latest published `ext-v*` tag (see `deploy`). If needed, bump the semver
+against the latest published `ext-v*` tag (see `deploy-production`). If needed, bump the semver
 through a worktree PR first. Never reuse a published tag.
 
 ```bash

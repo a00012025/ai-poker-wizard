@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from src.hands.card_display import CARD_DISPLAY_RULE
+from src.hands.position_constants import POSITION_ORDERS
 
 PARSE_PROMPT = """\
 你是撲克手牌解析器。分析用戶訊息，如果包含手牌描述，提取為 JSON。
@@ -14,15 +15,10 @@ PARSE_PROMPT = """\
 
 規則：
 - players_at_table: 幾人桌（MTT 預設 8）。只有原文明確標示 6-max、6 人桌等桌型時才改人數；只出現 LJ/HJ/CO/BTN/SB/BB 的部分位置清單，不代表桌上只有 6 人。提到 UTG+1 至少是 8 人。
-- 預設 MTT 8-max 位置順序：UTG(0), UTG+1(1), LJ(2), HJ(3), CO(4), BTN(5), SB(6), BB(7)
-- 不同人數位置順序（重要！按人數調整，preflop_actions 長度必須等於人數）：
-  9人: UTG, UTG+1, UTG+2, LJ, HJ, CO, BTN, SB, BB
-  8人: UTG, UTG+1, LJ, HJ, CO, BTN, SB, BB（預設）
-  7人: UTG, LJ, HJ, CO, BTN, SB, BB
-  6人: LJ, HJ, CO, BTN, SB, BB
-  5人: HJ, CO, BTN, SB, BB
-  4人: CO, BTN, SB, BB
-  3人: BTN, SB, BB
+- 翻前座位順序依桌型排列：
+""" + "\n".join(
+    f"  {count}人: {', '.join(seats)}" for count, seats in POSITION_ORDERS.items()
+) + """
 - preflop_events（必填）：依原文時間順序列出每個「實際發生」的 preflop 動作。
   每項格式為 {"actor":"位置", "action":"代碼"}。actor 使用標準位置
   UTG/UTG+1/UTG+2/LJ/HJ/CO/BTN/SB/BB；原文的 +1/u+1 轉成 UTG+1，
@@ -31,7 +27,7 @@ PARSE_PROMPT = """\
   例：`Eff 14bb +1 raise hero btn all in 77`
   → [{"actor":"UTG+1","action":"R2"},{"actor":"BTN","action":"AI14"}]
   後端會由 events deterministic 產生座位字串；不要靠自己計算中間有幾個 F。
-- preflop_actions：必須列出所有位置的動作，用 - 分隔。F=Fold, C=Call, RX=Raise to X, AI=All-in, AI{size}=All-in for specific size
+- preflop_actions：用 - 分隔各座位的動作，保留中間的棄牌。若 Hero 尚未決策，只列到決策前。F=Fold, C=Call, RX=Raise to X, AI=All-in, AI{size}=All-in for specific size
   這是相容欄位；當 preflop_events 包含 Hero 的實際動作時，後端會忽略這個欄位並重新組裝。
   如果用戶有提到 all-in 的大小（如 "all in 10bb"），必須用 AI{size} 格式（如 AI10）！只有不知道大小時才用 AI。
   重要：即使某些位置之後 fold 了，他們初始的 raise/call 動作仍要保留！
@@ -49,7 +45,7 @@ PARSE_PROMPT = """\
   如果用戶只說 "J65 two spade"，用合法 two-tone 代表牌面（如 Js6s5d）。
   turn/river 只給 rank 時，補一個未在牌面重複的合法花色（例如 flop 5c7d9h、turn 5 → card "5s"）。
 - 翻牌後 actions 只輸出 action token 字串，不要輸出 position：X=Check, C=Call, F=Fold, R{size}=Bet/Raise，以 - 分隔。位置由後端依撲克行動順序 deterministic 配置。
-  BvB 例子：SB bet 2, BB call → "actions":"R2-C"（不要輸出 [{position,...}]）
+  三人以上桌只剩兩盲時：SB bet 2, BB call → "actions":"R2-C"（不要輸出 [{position,...}]）
 - 真正 2-handed 的 SB 同時是 BTN，翻牌後由 BB 先行動；LLM 仍只輸出 token，不處理這個位置特例。
 - 單挑底池例子：HJ raise、BTN call，flop ``x x``、turn ``b9 call``、river ``b12 fold`` → flop "X-X"、turn "R9-C"、river "R12-F"。只保留 token 順序，不要判斷 actor。
 - Postflop actions 只列出實際發生的動作，不要自己推測或補上未提及的 check
@@ -59,7 +55,7 @@ PARSE_PROMPT = """\
 - effective_bb：取整數
 - Chip EV 與 ICM 都要保留原文明示的各位置開局籌碼到 player_stacks，未知位置填 null。不同籌碼本身不代表 ICM。
   例如「+1 all in 13bb lj has 50bb call hero co has 65bb all in ako」為 Chip EV，player_stacks 為 [null, 13, 50, null, 65, null, null, null]。
-- 翻牌後 size：必須是絕對 bb 值！如果用戶說 "bet 40%" 或 "bet 1/3"，請根據底池大小估算 bb 值。例如底池 5bb，bet 40% → size: 2.0（不是 40 或 0.4）
+- 翻牌後 size：必須是絕對 bb 值！如果用戶說 "bet 40%" 或 "bet 1/3"，請根據底池大小估算 bb 值。例如底池 5bb，bet 40% → R2
 
 ICM 支援：
 - 如果用戶提到 ICM、bubble、final table、決賽桌、FT 或錦標賽階段，加入以下欄位：
@@ -159,11 +155,9 @@ JSON 格式（ICM）：
 ```
 
 注意：
-- 如果用戶沒給某些資訊（例如花色），用最合理的猜測並在 JSON 外加一句說明
+- 只輸出 JSON 物件，不附加說明或 Markdown 標記
 - Raise size 如果用戶沒說具體金額，MTT preflop open 預設用 2bb（輸出 R2）
-- 只回覆 JSON（可以用 ```json ``` 包住）
-- 再次強調：翻牌後 SB 永遠第一個行動！BvB 時 SB bet → 不需要在前面加 BB check
-- 再次強調：preflop_actions 必須保留所有位置的動作！多人底池不能省略成只有兩人！"""
+"""
 
 COACH_SYSTEM = f"""\
 你是 MTT 教練，只做賽後復盤。用繁中短訊直答。避免重述牌局、重複結論。Telegram 禁止表格。
