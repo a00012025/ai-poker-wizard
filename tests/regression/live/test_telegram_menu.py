@@ -22,6 +22,7 @@ def test_saved_menu_covers_all_pages_and_reasons_and_replaces_stale_session(post
             street="turn", severity="❓", ev_loss=None, discarded=False, ungraded_reason="offrange",
         )]
         sid = await flow.save_session(conn, "batch", 7, result)
+        assert await flow.load_session(conn, sid + 1) is None
         stored = await flow.load_session(conn, sid)
         menu = stored["result"]["telegram_menu"]
         assert len(menu["pages"]) == 2

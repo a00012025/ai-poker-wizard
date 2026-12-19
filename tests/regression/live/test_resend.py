@@ -103,7 +103,6 @@ def test_resend_prompt_and_reply_consume_pending_state_once_without_deadlock(cal
     bot._live_pending = set()
     bot._apply_live_resend = AsyncMock()
     bot._touch_user = AsyncMock()
-    bot._has_gto_token = AsyncMock(return_value=True)
     update.message.text = "Eff 30bb hero co A7s open"
     asyncio.run(asyncio.wait_for(bot.handle_message(update, context), timeout=5))
     bot._apply_live_resend.assert_awaited_once_with(update, context, 42, 1, update.message.text)
