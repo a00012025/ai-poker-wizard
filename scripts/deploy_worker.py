@@ -1,6 +1,7 @@
 """Publish the Cloudflare edge without exposing deployment tokens to app containers."""
 import argparse
 import json
+import logging
 import hmac
 import os
 from pathlib import Path
@@ -175,6 +176,9 @@ def hands_bundle(key, database):
 
 
 def main():
+    # FastMCP enables process-wide INFO logging. Telegram URLs contain the bot key.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--bootstrap", action="store_true", help="Initialize bindings and custom domain")
