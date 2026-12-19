@@ -1,3 +1,4 @@
+import matches from './matchups.json' with {type:'json'};
 import {boardPicker} from './board.js';
 import reports from './flops-data.json' with {type:'json'};
 import equity from './equity.json' with {type:'json'};
@@ -87,6 +88,41 @@ const guide={
     '先分清楚打掉的是領先的牌，還是落後卻有機會反超的牌。被跟後，從對手留下來的牌規劃第二槍。','973 上拿 AK 跟 AQ，若對方是 KJ，掉 K 對誰有利？','AK 和 KJ 都中頂對，AK 踢腳更大，AQ 卻被反超。兩手都是兩高張，需要保護的程度不同。']
 };
 
+
+export function compareAceBets(reports){
+  const counts={total:0,lessBet:0,lessSmall:0};
+  for(const {pot,defender,ip,oop} of reports){
+    if(pot!=='3bet') continue;
+    const g=[ip,oop].find(p=>p?.actor===defender)?.groups;
+    const dry=g?.aceDry,wet=g?.aceWet;
+    if(![dry?.bet,wet?.bet,dry?.small,wet?.small].every(Number.isFinite)) continue;
+    counts.total++;
+    if(wet.bet<dry.bet) counts.lessBet++;
+    if(wet.small<dry.small) counts.lessSmall++;
+  }
+  return counts;
+}
+
+function aceThreeBet(){
+  const {total,lessBet,lessSmall}=compareAceBets(matches);
+  const co=matches.find(m=>m.depth===50&&m.pot==='3bet'&&m.opener==='HJ'&&m.defender==='CO').ip.groups;
+  const bb=matches.find(m=>m.depth===30&&m.pot==='3bet'&&m.opener==='BTN'&&m.defender==='BB').oop.groups;
+  const larger=g=>(g.bet-g.small).toFixed(2);
+  return {
+    title:'換成 3bet pot，少下注就代表少打小注嗎？',
+    paragraphs:[
+      `剛才 30bb BTN 對 BB 的單加注底池，單 A 彩虹和兩同花的 c-bet 率都是 ${groups.aceDry.bet}%。換到單挑 3bet pot，按位置、碼量和翻前行動線分開看。在 3bet 方有完整資料的 ${total} 條線裡，從彩虹換成兩同花，有 ${lessBet} 條的總下注率下降，有 ${lessSmall} 條的小注率下降。小注指四成池以內的下注。沒位置時看第一個行動，有位置時看對手過牌後的決策。`,
+      '這兩組用的是同樣 22 種點數搭配，按花色組合數加權。拿 A♥6♦4♣ 對照 A♥6♦4♥，K♥Q♥ 從後門花變成正門花聽，面對小注多了跟注或加注的理由。拿空氣牌想靠小注收池，得先問對手有多少這樣的牌。即使整組的下注率下降，也不能推論每一個翻牌面換個花色都會少打。',
+      `50bb，HJ 開到 2.3bb，CO 3bet 到 6.9bb，HJ 跟注，翻牌過牌。從彩虹換成兩同花，CO 總下注從 ${co.aceDry.bet}% 降到 ${co.aceWet.bet}%。從下圖可以看出，小注降幅更大，超過四成池的下注反而從 ${larger(co.aceDry)}% 增加到 ${larger(co.aceWet)}%。`,
+      `30bb，BTN 開到 2.1bb，BB 3bet 到 8.2bb，BTN 跟。BB 先行，總下注從 ${bb.aceDry.bet}% 降到 ${bb.aceWet.bet.toFixed(2)}%，還是幾乎全打。這次小注卻增加了，因為超過四成池的下注從 ${larger(bb.aceDry)}% 降到 ${larger(bb.aceWet)}%。所以看到兩同花，先分清楚這條線多了多少過牌，再看留下來下注的牌用多大尺寸。`
+    ],
+    chart:{label:'小注佔整個範圍的比例 · 50bb CO 對 HJ、30bb BB 對 BTN',unit:'%',rows:[
+      ['CO 彩虹',co.aceDry.small],['CO 兩同花',co.aceWet.small],
+      ['BB 彩虹',bb.aceDry.small],['BB 兩同花',bb.aceWet.small]
+    ]}
+  };
+}
+
 const names={all:'全部翻牌',rainbow:'所有彩虹面',...families};
 const focusHands={trips:'55',pairHigh:'77',pairLow:'99',mono:'QQ',run:'88',gap1:'99',
   gap2:'T8s',broad:'KJo',aceDry:'A6o',aceWet:'A5s',king:'QQ',jack:'76s',small:'TT'};
@@ -115,6 +151,7 @@ export const familyLessons=Object.keys(families).map(family=>{
         `這組牌面上，BB 平均領打 ${bb.bet}%。只有 BB 過牌，BTN 才能 c-bet。面對這個過牌範圍，BTN 的平均 equity 是 ${g.eq}%，下注 ${g.bet}%，其中小注佔整個範圍 ${g.small}%。BB 領打和 BTN 下注的條件不同，頻率不能直接相加。`,
         bounds,'固定 BTN 對 BB，把碼量從 20bb 換到 50bb，開池也從 2bb 變成 2.3bb。對照下圖，再到報表點「BB 領打」，讀最右邊 BTN 那一欄。如果領打頻率也變了，記得檢查 BB 翻前跟進來哪些牌，又把哪些牌留在過牌範圍。'
       ],chart:{label:'BB 過牌後，BTN 各深度 c-bet（同組）',unit:'%',rows:[20,30,50].map(d=>[d+'bb',reports[d+'-BTN-ip'].groups[family].bet])}},
+      ...(family==='aceWet'?[aceThreeBet()]:[]),
     ],rule,transfer,resolution,
   };
 });

@@ -37,3 +37,25 @@ test('each lesson starts from the SB decision and links both opponents',()=>{
     for(const s of l.sections)assert.ok(s.chart.rows.every(([,v])=>Number.isFinite(v)));
   }
 });
+test('A5s versus BTN has opposite jam and call preferences across seven sampled depths',()=>{
+  const matched=[];
+  const gaps=[];
+  for(const d of [6,7,8,9,10,12,14,17,20,25,30,35,40,50,60,80,100]){
+    const sb=nodes[`d${d}-BTN-SB-2`],bb=nodes[d<=10?`d${d}-BTN-BB-2`:`c${d}-BB-BTN`];
+    assert.equal(bb.line[0],sb.line[0]+'-F');
+    const value=(n,code,field='freq')=>n.hands.A5s[field][n.actions.findIndex(a=>a.code===code)];
+    if(value(sb,'RAI')===1 && value(bb,'C')>=.98){
+      matched.push(d);
+      for(const n of [sb,bb]){
+        const gap=value(n,'RAI','ev')-value(n,'C','ev');
+        assert.equal(Math.sign(gap),n===sb?1:-1);
+        gaps.push(+gap.toFixed(3));
+      }
+    }
+    if(d===10)assert.equal(value(bb,'RAI'),1);
+    if(d===40)assert.equal(value(sb,'RAI'),.235);
+    if(d===50)assert.equal(value(sb,'C')*value(bb,'C'),1);
+  }
+  assert.deepEqual(matched,[12,14,17,20,25,30,35]);
+  assert.deepEqual(numbers('sb-ace-five',3),gaps);
+});

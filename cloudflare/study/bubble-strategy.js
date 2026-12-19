@@ -16,6 +16,9 @@ const sb=ids(equal,'SB');
 const co=ids(near,'CO');
 const btn=ids(far,'BTN');
 const bb=ids(far,'BB-UTG');
+const flatRows=(tables,depth,opener)=>tables.slice(1).map((table,i)=>[
+  depth+' '+opener+' · '+[180,160,152][i],pct(table+'-BB-'+opener,complete)
+]);
 
 export const bubbleStrategy=[
   {
@@ -108,6 +111,14 @@ export const bubbleStrategy=[
         '假設 BB 拿 K5o，翻牌 K 高，中了頂對，UTG 卻在翻牌和轉牌連打兩槍。要繼續就得再付錢，蓋掉又會放棄原本可能贏下的底池。ChipEV 裡 K5o 純跟，剩 152 人卻在翻前就純蓋。',
         'UTG 開到 2bb 的比例反而從 16.4% 增到 25.3%，可見 BB 多蓋的原因不能歸給 UTG 開得更緊。SB 只剩 10bb，這手已經蓋掉，BB 打光輸了會比他先出局。UTG 輸給 BB 卻還有 30bb。後面幾條街把底池打大，兩家要承擔的代價差很多。'
       ],chart:mix('BB 面對 UTG 2bb，整體直接推',bb,jam)},
+      {title:'越接近泡沫，大盲就越該少跟嗎？',paragraphs:[
+        '把開池的人從 UTG 一路換到 BTN，每次都是第一家開到 2bb，其他人全蓋。三種碼量各看六個位置，共 18 組。固定每桌八家的籌碼，比較千人賽剩 180、160、152 人時，BB 的平跟率。分母包含 BB 所有起手牌，連蓋掉的牌也算在內。',
+        '在八家各 30bb 和 BB 有 34bb 的兩張桌子上，12 組都出現相同的變化。越接近泡沫，BB 越常平跟、越少蓋。最有意思的是 BB 34bb 對 UTG 22bb。UTG 小開從 14.5% 縮到 9.5%，BB 平跟卻從 43.8% 增到 58.0%。即使後面打光，BB 輸了也還有 12bb。',
+        '換回 BB 15bb、SB 10bb 這桌，對 UTG、UTG+1、LJ、HJ 四家，BB 反而一路少跟、多蓋。對 UTG 45bb，平跟從 18.8% 降到 9.8%。但同樣能淘汰 BB 的 BTN 開到 2bb，BB 平跟卻從 31.9% 升到 44.6%。對 CO 則先從 24.0% 降到 23.1%，再回升到 30.3%。',
+        '實戰先算打光輸了剩多少，再看對方把哪些牌留在小開範圍。剩 152 人，這桌 BTN 除了有 36.1% 直接推，還有 40.3% 小開。遇到這個 2bb，不能照搬對 UTG 的防守範圍。風險溢價（RP）衡量的是打光的代價，不能直接拿來當補 1bb 的勝率門檻。'
+      ],chart:{label:'BB 面對 2bb 小開的平跟率（BB 碼量、開池位置 · 剩餘人數）',unit:'%',rows:[
+        ...flatRows(equal,30,'UTG'),...flatRows(near,34,'UTG'),...flatRows(far,15,'UTG'),...flatRows(far,15,'BTN')
+      ]}},
       {title:'如果 3bet jam 的總量沒變，44 還能照推嗎？',paragraphs:[
         'ChipEV 的 44 有 75.7% 推。剩 180 人幾乎純推，剩 160 人還推 66.8%，但推跟平跟的 EV 是 0.05975 和 0.05955，只差 0.00020。剩 152 人再比較這兩個行動，平跟有 0.02725，推只有 0.01396，44 改成純跟。',
         '那還有哪些牌會推？TT 在剩 160 和 152 人時都直接推。AA 在剩 152 人時反而全部加到 5bb。AA 擋住很多能接推的 Ax，加小一點能不能留住更多牌？這得再查 UTG 面對兩個尺寸各用哪些牌繼續。',

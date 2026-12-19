@@ -73,3 +73,26 @@ test("UTG with five blinds has opposite jam margins for K6s and 22", () => {
   assert.equal(pairs[4],-0.079);
   assert.equal(pairs[5],0.007);
 });
+
+test('40bb to 100bb changes the mix of hands even where the BTN opens wider',()=>{
+  const lesson=depthCourse.find(l=>l.id==='deep-width');
+  const seats=nodes['c40-UTG'].positions.slice(0,6);
+  const diffs=[];
+  for(const p of seats){
+    const [a,b]=[40,100].map(d=>{
+      const key='c'+d+'-'+p;
+      assert.ok(lesson.nodeIds.includes(key),key);
+      return nodes[key];
+    });
+    const i=a.actions.findIndex(x=>x.code==='R2.3');
+    const j=b.actions.findIndex(x=>x.code==='R2.3');
+    assert.equal(b.actions[j].freq>a.actions[i].freq,p==='BTN');
+    for(const k of ['A9o','ATo','AJo','AQo','AKo']){
+      assert.ok(b.hands[k].ev[j]<a.hands[k].ev[i],p+k);
+    }
+    diffs.push([p,+(b.hands.ATo.ev[j]-a.hands.ATo.ev[i]).toFixed(3)]);
+  }
+  assert.deepEqual(lesson.sections.at(-1).chart.rows,diffs);
+  assert.equal(nodes['c40-LJ'].hands['76s'].freq[1],1);
+  assert.equal(nodes['c100-LJ'].hands['76s'].freq[1],.43);
+});
