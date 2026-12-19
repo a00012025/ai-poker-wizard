@@ -103,3 +103,27 @@ test('malformed prefixes never become DB search patterns and ambiguity fails clo
   assert.match(calls[1].text,/請使用/);
   assert.match(calls[4].text,/找不到唯一/);
 });
+
+test('trailing whitespace on a private command stays on the direct path',async t=>{
+  const calls=mock(t,{claimed:true,devices:[]});
+  for(const command of ['/start','/help','/devices']) {
+    const event=update(command);
+    event.message.text+=' \n';
+    assert.equal(await handleTelegram(event,env),true);
+  }
+  assert.deepEqual(calls.filter(x=>x.p_command).map(x=>x.p_command),['/start','/help','/devices']);
+  assert.equal(calls.filter(x=>x.p_sent).length,3);
+});
+
+test('private database handles command leases without REST',async t=>{
+  const calls=mock(t);
+  const leases=[];
+  const TELEGRAM_DB={async rpc(name,body){
+    leases.push({name,body});
+    return {data:name==='claim_telegram_command'?{claimed:true}:true,error:null};
+  }};
+  assert.equal(await handleTelegram(update('/help'),{...env,TELEGRAM_DB}),true);
+  assert.deepEqual(calls.map(x=>x.chat_id),[22]);
+  assert.deepEqual(leases.map(x=>x.name),['claim_telegram_command','finish_telegram_command']);
+  assert.equal(leases[1].body.p_lease,leases[0].body.p_lease);
+});

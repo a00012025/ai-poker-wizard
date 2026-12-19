@@ -53,7 +53,9 @@ def python_bundle(edge, root, handler, key, extra):
 
 def database(edge, binding, key, rows):
     import subprocess
-    source = ("const MODES=" + json.dumps(rows) + ";\n" + (edge / "database.js").read_text())
+    from src.member_scope import MEMBER_SQL
+    source = ("const MODES=" + json.dumps(rows) + ";\nconst MEMBER_SQL="
+              + json.dumps(MEMBER_SQL) + ";\n" + (edge / "database.js").read_text())
     code=subprocess.check_output([
         "node_modules/.bin/esbuild","--bundle","--platform=node","--format=esm",
         "--conditions=workerd,worker","--external:cloudflare:workers","--external:pg-native","--minify",
@@ -69,14 +71,13 @@ def database(edge, binding, key, rows):
             "worker.js":("worker.js",code,"application/javascript+module")}
 
 
-def services(edge, root, key, db_key, db_id, database_secrets, owner, catalog):
+def services(edge, root, key, db_key, db_id, owner, catalog):
     import os
     from src.solver.mode_catalog import split_catalog
     index, rows = split_catalog(root / ".game_modes_cache.json")
     db = database(edge, db_id, db_key, rows)
     ranges = python_bundle(edge, root, "worker_ranges", key, [])
     hands = python_bundle(edge, root, "worker_hands", key, [
-        *database_secrets,
         {"type":"service","name":"SQL","service":"apw-db"},
         {"type":"service","name":"RANGES","service":"apw-ranges"},
         {"type":"secret_text","name":"APW_DB_KEY","text":db_key},

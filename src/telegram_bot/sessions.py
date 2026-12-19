@@ -53,19 +53,22 @@ def _session_index(sessions, *, live):
     return "\n".join(lines), buttons
 
 
+async def recent_sessions(conn, chat_id, *, live):
+    if live:
+        from src.live.flow import list_recent_sessions
+        return await list_recent_sessions(conn, chat_id)
+    from src.ledger.session_review import list_recent_sessions
+    return await list_recent_sessions(conn)
+
+
 async def list_sessions(bot, update, *, live):
     if not (bot.db and bot.db.pool):
         await update.message.reply_text("Database not connected.")
         return
     bot.log.info("[%s] /%s", bot._user_label(update), "lives" if live else "sessions")
-    if live:
-        from src.live.flow import list_recent_sessions
-
-        sessions = await list_recent_sessions(bot.db.pool, update.effective_chat.id)
-    else:
-        from src.ledger.session_review import list_recent_sessions
-
-        sessions = await list_recent_sessions(bot.db.pool)
+    sessions = getattr(bot, "recent_sessions", None)
+    if sessions is None:
+        sessions = await recent_sessions(bot.db.pool, update.effective_chat.id, live=live)
     html, buttons = _session_index(sessions, live=live)
     await update.message.reply_text(html, **_report_options(bot, buttons))
 

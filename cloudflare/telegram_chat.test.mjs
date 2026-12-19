@@ -151,3 +151,46 @@ test('unlinked private user gets pairing instructions without running analysis o
   assert.equal(calls[2].body.p_sent,true);
   assert.equal(hands.length,0);
 });
+
+for(const snapshot of [null,'b2xk']) {
+  test('identical '+(snapshot?'packed':'empty')+' sessions finish delivery without rewriting chat state',async t=>{
+    const {env,calls}=setup(t,{snapshot,result:{state:snapshot}});
+    assert.equal(await handleTelegram(message(),env),true);
+    assert.equal(calls[1].name,'finish_telegram_command');
+    assert.deepEqual(calls[1].body,{p_update:123,p_lease:calls[0].body.p_lease,p_sent:true});
+  });
+}
+
+test('an ordinary chat can share its delivery-scoped account lookup with fallback',async t=>{
+  const {env,lookups,calls}=setup(t,{result:{fallback:true}});
+  const ids=[];
+  const lookup=async uid=>{
+    ids.push(uid);
+    return {access:{token:'fixture',client:null,expiry:Date.now()+60000}};
+  };
+  assert.equal(await handleTelegram(message(),env,lookup),false);
+  assert.deepEqual(ids,[17]);
+  assert.deepEqual(lookups,[]);
+  assert.equal(calls.at(-1).body.p_sent,false);
+});
+
+test('private database handles chat with fresh access for the same user only',async t=>{
+  const {env,calls,hands,lookups}=setup(t);
+  const names=[];
+  let row={user_id:18,gto_access_token:'sample',gto_access_token_exp:'2099-01-01'};
+  env.TELEGRAM_DB={
+    async account(uid){assert.equal(uid,17);return row;},
+    async rpc(name){
+      names.push(name);
+      return {data:name==='claim_telegram_chat'?{claimed:true,state:null}:true,error:null};
+    }
+  };
+  assert.equal(await handleTelegram(message(),env),false);
+  row={...row,user_id:17,gto_access_token_exp:'2001-01-01'};
+  assert.equal(await handleTelegram(message(),env),false);
+  row.gto_access_token_exp='2099-01-01';
+  assert.equal(await handleTelegram(message(),env),true);
+  assert.deepEqual(hands.map(h=>h.uid),[17]);
+  assert.deepEqual(names,['claim_telegram_chat','finish_telegram_chat']);
+  assert.deepEqual([...calls,...lookups],[]);
+});

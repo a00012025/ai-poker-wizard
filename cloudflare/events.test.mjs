@@ -129,7 +129,7 @@ test('only Bot ingest continues renewal across batches and defers on renewal fai
   assert.deepEqual(deferred.map(r=>[r.user_id,r.request_id]),[[72,request_id],[72,null]]);
 });
 
-test('only explicit /live commands defer account lookup to grading',async t=>{
+test('local menus avoid account reads while solver requests retain owner access',async t=>{
   const deliveries=[];
   const env={
     SUPABASE_URL:'https://test.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
@@ -139,21 +139,33 @@ test('only explicit /live commands defer account lookup to grading',async t=>{
       return Response.json({next:null});
     }},
   };
-  const fetches=t.mock.method(globalThis,'fetch',async ()=>Response.json([]));
-  async function post(text, length, offset=0) {
+  const fetches=t.mock.method(globalThis,'fetch',async ()=>Response.json([{user_id:72,
+    gto_access_token:'fixture',gto_access_token_exp:'2099-01-01'}]));
+  function message(text,length=text.split(/\s/)[0].length,offset=0) {
     const entities=length?[{type:'bot_command',offset,length}]:[];
-    await deliver(env,{kind:'telegram',update:{update_id:9,message:{from:{id:72},text,entities}}});
+    return {message:{from:{id:72},text,entities}};
   }
-  await post('/live',5);
-  await post('/LIVE Eff 20bb',5);
-  await post('/live@mybot\nEff 20bb',11);
-  assert.equal(fetches.mock.callCount(),0);
-  assert.deepEqual(deliveries.map(d=>d.access),[null,null,null]);
-  await post('/live',0);
-  await post('/live_sessions',14);
-  await post('/live',5,1);
-  await post('/live Eff',4);
-  assert.equal(fetches.mock.callCount(),4);
+  const button=data=>({callback_query:{data,from:{id:72}}});
+  const local=[
+    ...['/live','/LIVE Eff 20bb','/live@mybot\nEff 20bb','/lives','/live_sessions',
+        '/sessions','/online_sessions','/queue','/plan','/training','/drills','/fullingest',
+        '/schedule','/report','/logout','/settoken'].map(text=>message(text)),
+    ...['lvs:2','lvpg:2:1','lvadd:2:1','lvwhy:2:1','lvr:2:1','qpg:0','qsrc:1','qex:1','qcl:1',
+        'daily:map','daily:stats','daily:plan','daily:preview','daily:pick:1','fullingest:cancel'].map(button),
+  ];
+  const authenticated=[
+    ...['/ingest','/today','/review 2','/drill@mybot'].map(text=>message(text)),
+    message('/live',0),message('/live',5,1),message('/live Eff',4),
+    ...['ors:1','srd:1','srv2:1','src2:1','lvd:1','wlive:1','qraw:1','qad:1','qad2:1','qdet:1',
+        'qdst:1','hdm:1','hds:1','daily:today','daily:build','daily:set:1','fullingest:confirm',
+        'drills:rfi','fq:0'].map(button),
+  ];
+  for(const update of [...local,...authenticated])
+    await deliver(env,{kind:'telegram',update:{update_id:9,...update}});
+  assert.equal(deliveries.length,local.length+authenticated.length);
+  assert.equal(fetches.mock.callCount(),authenticated.length);
+  assert.ok(deliveries.slice(0,local.length).every(d=>d.access===null));
+  assert.ok(deliveries.slice(local.length).every(d=>d.access?.token==='fixture'));
 });
 
 test('live dispatch enqueues five hands then refills slots without copying credentials',async t=>{
@@ -186,4 +198,39 @@ test('live dispatch enqueues five hands then refills slots without copying crede
   indices=[6];
   env.EVENTS.sendBatch=async ()=>{throw Error('queue unavailable')};
   await assert.rejects(deliver(env,job),/queue unavailable/);
+});
+
+test('chat fallback shares one lookup per update, rechecking expiry before dispatch',async t=>{
+  const queries=[], forwarded=[];
+  const now=Date.parse('2026-12-20T12:00:00Z');
+  t.mock.timers.enable({apis:['Date'],now});
+  const env={
+    ADMIN_CHAT_ID:'1',APW_ALLOWED_TELEGRAM_ID:'2',APW_HAND_KEY:'test',
+    SUPABASE_URL:'https://test.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+    GTOW_SYNC_PEPPER:'x'.repeat(32),
+    HANDS:{fetch:async (_,init)=>{
+      const {path,access}=JSON.parse(init.body);
+      if(path==='telegram/chat') {
+        t.mock.timers.tick(1000);
+        return Response.json({result:{fallback:true}});
+      }
+      forwarded.push(access?.token??null);
+      return Response.json({next:null});
+    }},
+  };
+  t.mock.method(globalThis,'fetch',async url=>{
+    const target=new URL(url);
+    if(target.pathname.endsWith('/users')) {
+      const uid=Number(target.searchParams.get('user_id').slice(3));
+      queries.push(uid);
+      return Response.json([{user_id:uid,gto_access_token:'fixture-'+uid,
+        gto_access_token_exp:new Date(now+(uid===72?1000:5000)).toISOString()}]);
+    }
+    if(target.pathname.endsWith('/claim_telegram_chat')) return Response.json({claimed:true,state:null});
+    return Response.json(true);
+  });
+  for(const id of [72,73])
+    await deliver(env,{kind:'telegram',update:{update_id:id,message:{from:{id},chat:{id,type:'private'},text:'AA BTN'}}});
+  assert.deepEqual(queries,[72,73]);
+  assert.deepEqual(forwarded,[null,'fixture-73']);
 });

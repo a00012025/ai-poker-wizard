@@ -5,7 +5,7 @@ import json
 
 
 from src.gtow.api import run_with_user_token
-from .delivery import _split_message
+from .delivery import _alongside_reply, _split_message
 
 from .queue_drills import _load_drill_card
 from .queue_views import (
@@ -166,11 +166,11 @@ async def _queue_show_sources(
         queue_page=queue_page,
         kind=item["kind"],
     )
-    await query.answer()
-    await _present_queue_detail(
-        query, context, update.effective_chat.id, html,
-        bot._rows_to_markup(buttons), new_message=not edit,
-    )
+    async with _alongside_reply(query.answer()):
+        await _present_queue_detail(
+            query, context, update.effective_chat.id, html,
+            bot._rows_to_markup(buttons), new_message=not edit,
+        )
 
 
 async def _queue_send_live_raw(
@@ -266,7 +266,6 @@ async def _queue_expand_review(
     each row's ➕ button adds that decision as a manual drill (§6.2)."""
     query = update.callback_query
     chat_id = update.effective_chat.id
-    await query.answer()
     item = await bot.db.pool.fetchrow(
         "SELECT ref_hand_id, label FROM drill_queue WHERE id=$1", queue_id
     )
@@ -381,7 +380,8 @@ async def handle_queue_button(bot, update, context):
 
     queue_id = int(parts[0])
     if action == "qex":
-        return await _queue_expand_review(bot, update, context, queue_id)
+        async with _alongside_reply(query.answer()):
+            return await _queue_expand_review(bot, update, context, queue_id)
     if action in ("qad", "qad2"):
         if action == "qad":
             decision = int(parts[1])
@@ -404,7 +404,7 @@ async def handle_queue_button(bot, update, context):
 
     if action == "qpg":
         page = int(payload)
-        await query.answer()
+        ack = query.answer()
     elif action == "qcl":
         reason = parts[2] if len(parts) > 2 else "completed"
         if reason not in {"completed", "mistake", "skipped"}:
@@ -425,19 +425,20 @@ async def handle_queue_button(bot, update, context):
                 if "Message is not modified" not in str(exc):
                     bot.log.exception("Failed to refresh weekly plan after qcl")
             return
-        await query.answer("🗑 已移除誤植項目" if reason == "mistake" else "✔ 已標記為完成")
+        ack = query.answer("🗑 已移除誤植項目" if reason == "mistake" else "✔ 已標記為完成")
     else:
         return
 
-    rows, total, page = await _fetch_queue_page(bot, page)
-    html, buttons = _queue_payload(rows, page=page, total=total)
-    try:
-        await query.edit_message_text(
-            html, parse_mode="HTML", disable_web_page_preview=True,
-            reply_markup=bot._rows_to_markup(buttons),
-        )
-    except BadRequest as exc:
-        if action == "qpg":
-            raise
-        if "Message is not modified" not in str(exc):
-            bot.log.exception("Failed to refresh queue after qcl")
+    async with _alongside_reply(ack):
+        rows, total, page = await _fetch_queue_page(bot, page)
+        html, buttons = _queue_payload(rows, page=page, total=total)
+        try:
+            await query.edit_message_text(
+                html, parse_mode="HTML", disable_web_page_preview=True,
+                reply_markup=bot._rows_to_markup(buttons),
+            )
+        except BadRequest as exc:
+            if action == "qpg" and "Message is not modified" not in str(exc):
+                raise
+            if "Message is not modified" not in str(exc):
+                bot.log.exception("Failed to refresh queue after qcl")

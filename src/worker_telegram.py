@@ -31,12 +31,50 @@ class ScopedDatabase(Database):
         return "scoped" if has_scoped_transport() and current_identity()[2] == user_id else None
 
 
+def _command(update):
+    if not update.message or not update.message.text:
+        return ""
+    text = update.message.text
+    # Never route pasted credentials into chat, even without Telegram entities.
+    manual = re.match(r"^\s*/(settoken(?:@\w+)?)(?=\s|$)", text, re.I)
+    if manual:
+        return manual[1].lower()
+    first = update.entities[0] if update.entities else {}
+    if first.get("type") == "bot_command" and first.get("offset") == 0:
+        return text[1:first["length"]].lower()
+    return ""
+
+
 class WorkerApplication:
-    def __init__(self, wizard, api):
+    def __init__(self, wizard, api, update):
         self.bot = api
         self.bot_data = {}
         self.wizard = wizard
         self.ingest = None
+        self.command, _, self.target = _command(update).partition("@")
+        self.handler = None
+        self.stateful = True
+        self.prepare = None
+        if update.callback_query:
+            data = update.callback_query.data
+            for pattern, handler in wizard.callback_handlers():
+                if pattern is None or re.match(pattern, data):
+                    self.handler = handler
+                    self.stateful = pattern is None or data.startswith(("fq:", "lvr:", "lvd:", "src2:"))
+                    break
+        elif self.command:
+            for names, handler in wizard.command_handlers():
+                if self.command in ([names] if isinstance(names, str) else names):
+                    self.handler = handler
+                    self.stateful = self.command in ("clear", "live")
+                    if not self.target and handler in (wizard.live_sessions_command, wizard.online_sessions_command):
+                        self.prepare = self._prepare_menu
+                    break
+
+    async def _prepare_menu(self, conn, chat):
+        from src.telegram_bot.sessions import recent_sessions
+        self.wizard.recent_sessions = await recent_sessions(
+            conn, chat, live=self.handler == self.wizard.live_sessions_command)
 
     async def process_update(self, update):
         # The webhook runs this method in a child task. Enter and reset any
@@ -48,39 +86,23 @@ class WorkerApplication:
         self.ingest = False
         wizard = self.wizard
         context = SimpleNamespace(bot=self.bot, application=self, args=[])
-        query = update.callback_query
-        if query:
-            for pattern, handler in wizard.callback_handlers():
-                if pattern is None or re.match(pattern, query.data):
-                    accepted = await handler(update, context)
-                    self.ingest = query.data == "fullingest:confirm" and accepted
-                    return
-        message = update.message
-        if not message.text:
-            if message.photo or message.document:
-                await wizard.handle_upload(update, context)
-            return
-        first = update.entities[0] if update.entities else {}
-        manual = re.match(r"^\s*/(settoken(?:@\w+)?)(?=\s|$)", message.text, re.I)
-        if manual:
-            # Keep pasted credentials out of chat even without Telegram entities.
-            name = manual[1]
-        elif first.get("type") == "bot_command" and first.get("offset") == 0:
-            name = message.text[1 : first["length"]]
-        else:
-            await wizard.handle_message(update, context)
-            return
-        command, _, target = name.lower().partition("@")
-        if target:
+        if self.target:
             info = await self.bot.call("getMe")
-            if info["username"].lower() != target:
+            if info["username"].lower() != self.target:
                 return
-        context.args = message.text.split()[1:]
-        for names, handler in wizard.command_handlers():
-            if command in ([names] if isinstance(names, str) else names):
-                accepted = await handler(update, context)
-                self.ingest = command == "ingest" and accepted
-                return
+        if self.handler:
+            if self.command:
+                context.args = update.message.text.split()[1:]
+            accepted = await self.handler(update, context)
+            if self.command == "ingest" or (
+                update.callback_query and update.callback_query.data == "fullingest:confirm"
+            ):
+                self.ingest = accepted
+        elif update.message and not self.command:
+            if update.message.text:
+                await wizard.handle_message(update, context)
+            elif update.message.photo or update.message.document:
+                await wizard.handle_upload(update, context)
 
 
 async def run(pool, env, services, update, *, provider=None):
@@ -107,12 +129,12 @@ async def run(pool, env, services, update, *, provider=None):
     wizard.services = services
     wizard.sync_pepper = getattr(env, "GTOW_SYNC_PEPPER", None)
     wizard.admin_chat_id = db.admin_id
-    app = WorkerApplication(wizard, api)
+    app = WorkerApplication(wizard, api, parsed)
     wizard.application = app
     with archive.bind(pool):
-        await dispatch_update(pool, app, wizard, parsed)
+        await dispatch_update(pool, app, wizard, parsed, stateful=app.stateful, prepare=app.prepare)
     if getattr(wizard, "live_job", None) or (
-        app.ingest is None and parsed.message and await pool.fetchval(
+        app.ingest is None and app.stateful and parsed.message and await pool.fetchval(
             "SELECT live_job IS NOT NULL FROM telegram_updates WHERE update_id=$1 AND chat_id=$2",
             parsed.update_id, parsed.effective_chat.id)
     ):

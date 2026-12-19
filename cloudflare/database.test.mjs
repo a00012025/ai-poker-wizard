@@ -1,0 +1,74 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+import {Client} from 'pg';
+
+const hooks=registerHooks({
+  resolve(name, context, next) {
+    if(name==='cloudflare:workers') return {shortCircuit:true,
+      url:'data:text/javascript,export class WorkerEntrypoint{};export class RpcTarget{}'};
+    return next(name,context);
+  },
+});
+const {default:Database,TelegramDB}=await import('./database.js');
+hooks.deregister();
+
+test('member RPC scopes parameters and rolls back SQL failures before closing',async t=>{
+  const db=new Database();
+  db.env={APW_DB_KEY:'key',DB:{connectionString:'postgresql://localhost/test'}};
+  globalThis.MEMBER_SQL='bind member';
+  const events=[];
+  t.mock.method(Client.prototype,'connect',async()=>events.push('connect'));
+  t.mock.method(Client.prototype,'end',async()=>events.push('end'));
+  t.mock.method(Client.prototype,'query',async(query,params)=>{
+    if(typeof query==='string') {
+      events.push(query===MEMBER_SQL ? params : query);
+      return;
+    }
+    events.push(query.values);
+    if(query.text==='bad') throw Object.assign(Error('private'),{code:'23505'});
+    return {command:'SELECT',rowCount:1,fields:[{name:'n',dataTypeID:20}],rows:[['42']]};
+  });
+  await assert.rejects(db.openMember('key',-1));
+  await assert.rejects(db.openMember('wrong',42));
+  assert.deepEqual(events,[]);
+  const data=await db.memberQuery('key',42,'read','[{"$bytes":"AQI="}]');
+  assert.deepEqual(JSON.parse(data),{status:'SELECT 1',fields:[['n',20]],rows:[['42']]});
+  assert.deepEqual(events,['connect','BEGIN',['42'],[Buffer.from([1,2])],'COMMIT','end']);
+  events.length=0;
+  assert.deepEqual(JSON.parse(await db.memberQuery('key',7,'bad','[]')),{error:'23505'});
+  assert.deepEqual(events,['connect','BEGIN',['7'],[],'ROLLBACK','end']);
+});
+
+test('private Telegram binding limits functions, parameters, identity and error output',async t=>{
+  const db=new TelegramDB();
+  db.env={DB:{connectionString:'postgresql://localhost/test'}};
+  const calls=[];
+  t.mock.method(Client.prototype,'connect',async()=>{});
+  const end=t.mock.method(Client.prototype,'end',async()=>{});
+  t.mock.method(Client.prototype,'query',async(text,values)=>{
+    calls.push({text,values});
+    if(values[0]===22) throw Error('private');
+    if(values.length===1) return {rows:[{user_id:'17',gto_access_token:'sample',
+      gto_access_token_exp:new Date(0),gto_client_id:null}]};
+    return {rows:[{data:{claimed:true}}]};
+  });
+  assert.equal(db.fetch().status,404);
+  assert.equal(db.open,undefined);
+  for(const name of ['query','constructor','__proto__','claim_telegram_command();'])
+    assert.ok((await db.rpc(name,{})).error);
+  assert.equal(await db.account(-1),null);
+  assert.ok((await db.rpc("finish_telegram_chat",{p_update:1,p_lease:"lease"})).error);
+  assert.equal(calls.length,0);
+  const args={p_user:17,p_update:9,p_lease:'lease',p_name:"Test's name",p_username:null,
+    p_command:'/help',p_hash:null,p_prefix:null};
+  assert.deepEqual(await db.rpc('claim_telegram_command',args),{data:{claimed:true},error:null});
+  assert.deepEqual(calls[0].values,[9,'lease','/help',17,"Test's name",null,null,null]);
+  assert.ok(!calls[0].text.includes(args.p_name));
+  assert.deepEqual(await db.account(17),{user_id:17,gto_access_token:'sample',
+    gto_access_token_exp:new Date(0).toISOString(),gto_client_id:null});
+  const failed=await db.rpc('renew_telegram_chat',{p_update:22,p_lease:'lease'});
+  assert.ok(failed.error && !JSON.stringify(failed).includes('private'));
+  await assert.rejects(db.account(22),/unavailable/);
+  assert.equal(end.mock.callCount(),calls.length);
+});

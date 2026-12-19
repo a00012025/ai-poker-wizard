@@ -12,7 +12,7 @@ from pathlib import Path
 from .markup import TimedOut, InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.gtow.api import run_with_user_token
-from .delivery import _ResilientStatus, _send_reply, _send_status, _tg_retry
+from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _tg_retry
 
 # Upload analysis timeout (seconds)
 ANALYSIS_TIMEOUT = 1800
@@ -97,22 +97,23 @@ async def _analyze_history(bot, hands, caption, user_id, refresh_token, status, 
 
 
 async def handle_upload(bot, update, context, *, refresh_token):
-    from src.gtow.token import TokenExpiredError
-
     message = update.message
     photo = message.photo[-1] if message.photo else None
     doc = message.document
     if not photo and not doc:
         return
+    async with _alongside_reply(bot._record_message(update, "photo" if photo else "document")):
+        return await _process_upload(bot, update, photo, doc, refresh_token)
+
+
+async def _process_upload(bot, update, photo, doc, refresh_token):
+    from src.gtow.token import TokenExpiredError
+
+    message = update.message
     label = bot._user_label(update)
     user_id = update.effective_user.id
     chat_id = update.effective_chat.id
     caption = message.caption or ""
-    if bot.db:
-        try:
-            await bot.db.log_message(chat_id, "photo" if photo else "document")
-        except Exception:
-            bot.log.warning("Failed to record upload", exc_info=True)
 
     filename = (doc.file_name or "") if doc else ""
     image = bool(photo) or _is_image_document(doc.mime_type, filename.lower())
@@ -156,8 +157,8 @@ async def handle_upload(bot, update, context, *, refresh_token):
             + "\n\n💬 回覆 hand ID（如 `TM5600279272`）可查看該手詳細 GTO 分析"
             + f"\n⏱ 分析耗時 {time.time() - started:.0f} 秒"
         )
-        await status.delete()
         await _send_reply(message.reply_text, report, bot.log, label)
+        await status.delete()
     except TimedOut:
         await status.edit_text("❌ 下載失敗（Telegram 超時），請稍後再試。")
     except asyncio.TimeoutError:

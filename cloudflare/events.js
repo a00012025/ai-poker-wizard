@@ -1,6 +1,4 @@
-import {createClient} from '@supabase/supabase-js';
-import {syncService} from '../supabase/functions/gtow-sync/handler.ts';
-import {solverAccount} from './gtow.ts';
+import {accountFor} from './telegram_chat.ts';
 import {dailySlot,deadline,handleCron,fanout,stillScheduled} from './cron.ts';
 import {postpone} from './deferred.ts';
 import {handleTelegram} from './telegram.ts';
@@ -15,12 +13,19 @@ function liveUpdate(id,index) {
   return {update_id:id,index};
 }
 
-function liveCommand(update) {
-  if(update.callback_query) return false;
+// Prefetch only where solver access is useful. The Python handler still owns
+// routing, identity checks and renewal. Unknown callbacks can be coach follow-ups.
+function prefetchAccess(update) {
+  if(update.callback_query) {
+    const data=update.callback_query.data??'';
+    return !(/^(?:lvs|lvpg|lvadd|lvwhy|lvr|qcl|qpg|qex|qsrc):/.test(data) ||
+      /^daily:(?:map|plan|stats|preview)$|^daily:pick:/.test(data) || data==='fullingest:cancel');
+  }
   const message=update.message, entity=message?.entities?.[0];
-  if(entity?.type!=='bot_command' || entity.offset!==0) return false;
+  if(entity?.type!=='bot_command' || entity.offset!==0) return true;
   const command=message.text?.split(/\s+/,1)[0];
-  return command?.length===entity.length && /^\/live(?:@\w+)?$/i.test(command);
+  if(!command || command.length!==entity.length) return true;
+  return /^\/(?:review|ingest|today|drill)(?:@\w+)?$/i.test(command);
 }
 
 async function dispatch(env,uid,path,body,access) {
@@ -52,10 +57,6 @@ async function dispatch(env,uid,path,body,access) {
   await env.EVENTS.send(next);
 }
 
-async function accessFor(env,uid) {
-  const {db}=syncService(env,createClient);
-  return (await solverAccount(db,uid))?.access??null;
-}
 
 export async function deliver(env,event) {
   if(event.kind==='operation') {
@@ -65,10 +66,16 @@ export async function deliver(env,event) {
   }
   if(event.kind==='telegram') {
     const update=event.update;
-    if(await handleTelegram(update,env)) return;
     const user=(update.callback_query??update.message)?.from;
     if(!user || user.is_bot || !Number.isSafeInteger(user.id) || user.id<=0) return;
-    return dispatch(env,user.id,'telegram/update',update,liveCommand(update)?null:await accessFor(env,user.id));
+    let account;
+    function lookup(uid) {
+      if(uid!==user.id) throw Error('Wrong Telegram user');
+      return account??=accountFor(env,uid);
+    }
+    if(await handleTelegram(update,env,lookup)) return;
+    const access=prefetchAccess(update)?(await lookup(user.id))?.access:null;
+    return dispatch(env,user.id,'telegram/update',update,access?.expiry>Date.now()?access:null);
   }
   if(event.kind==='cron') {
     if(event.resumed && Date.now()>=deadline(event)) return;
@@ -82,7 +89,7 @@ export async function deliver(env,event) {
 
   const uid=event.uid;
   if(!Number.isSafeInteger(uid) || uid<=0) throw Error('Missing account');
-  const access=await accessFor(env,uid);
+  const access=(await accountFor(env,uid))?.access??null;
   if(event.kind==='live') return dispatch(env,uid,'jobs/live',liveUpdate(event.update_id,event.index),access);
   const botImport=event.kind==='ingest' && event.source==='telegram';
   if(!access && !botImport) return postpone(event,env);

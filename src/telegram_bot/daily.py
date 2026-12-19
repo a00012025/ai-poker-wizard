@@ -1,5 +1,7 @@
 """Private Telegram training card, cycle overview and GTOW library."""
 from __future__ import annotations
+from contextlib import nullcontext
+from .delivery import _alongside_reply
 from src.gtow.api import provider_call
 from datetime import datetime, timedelta
 
@@ -206,18 +208,19 @@ async def show(bot, update, context, *, view="today"):
         return
     if query:
         view = query.data.removeprefix("daily:")
-        await bot._answer_callback_safely(query, "建立中，請稍候…" if view in ("build", "cycle") else None)
-    try:
-        text, rows = await _view(bot, uid, view)
-    except Exception as exc:
-        bot.log.warning("Daily training unavailable (%s)", type(exc).__name__)
-        text, rows = "暫時無法讀取訓練資料，請稍後重試。", [[_button("重試", view)]]
-    markup = Markup(rows) if rows else None
-    if not query:
-        await update.message.reply_text(text, reply_markup=markup)
-        return
-    try:
-        await query.edit_message_text(text, reply_markup=markup)
-    except BadRequest as exc:
-        if "Message is not modified" not in str(exc):
-            raise
+        ack = bot._answer_callback_safely(query, "建立中，請稍候…" if view in ("build", "cycle") else None)
+    async with _alongside_reply(ack) if query else nullcontext():
+        try:
+            text, rows = await _view(bot, uid, view)
+        except Exception as exc:
+            bot.log.warning("Daily training unavailable (%s)", type(exc).__name__)
+            text, rows = "暫時無法讀取訓練資料，請稍後重試。", [[_button("重試", view)]]
+        markup = Markup(rows) if rows else None
+        if not query:
+            await update.message.reply_text(text, reply_markup=markup)
+            return
+        try:
+            await query.edit_message_text(text, reply_markup=markup)
+        except BadRequest as exc:
+            if "Message is not modified" not in str(exc):
+                raise

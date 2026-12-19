@@ -31,6 +31,11 @@ export async function solverAccount(db:SupabaseClient, uid:number, requireLinked
   const {data,error}=await account(db,uid,
     'user_id,gto_access_token,gto_access_token_exp,gto_client_id',requireLinked);
   if(error) throw new Error('GTOW account lookup failed');
+  return parseAccount(data,uid);
+}
+
+export type AccountRow={user_id:number,gto_access_token:string,gto_access_token_exp:string,gto_client_id:string};
+export function parseAccount(data:AccountRow|null,uid:number) {
   if(data?.user_id!==uid) return null;
   const token=data.gto_access_token;
   const expiry=token?expiresAt(token,data.gto_access_token_exp):NaN;

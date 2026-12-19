@@ -47,15 +47,6 @@ def _upload(method, body):
     parts.append(f"--{boundary}--\r\n".encode())
     return {"Content-Type": "multipart/form-data; boundary=" + boundary}, b"".join(parts)
 
-_RPC = {
-    "daily_training_history", "create_training_day", "replace_training_slot",
-    "bind_training_slot", "record_training_attempt", "daily_review_losses", "save_chat_hand",
-}
-_TABLES = {
-    "GET": {"/hand_histories", "/analysis_snapshots"},
-    "POST": {"/message_logs", "/token_usage", "/analysis_snapshots", "/deviations", "/tool_calls"},
-}
-
 
 class Services:
     def __init__(self, fetch, env):
@@ -93,17 +84,6 @@ class Services:
         return await self._json("https://api.openai.com/v1/responses", {
             "Authorization": "Bearer " + self.env.OPENAI_API_KEY,
         }, payload)
-
-    async def rest(self, method, path, body=None):
-        table = path.partition("?")[0]
-        rpc = method == "POST" and path.startswith("/rpc/") and path[5:] in _RPC
-        if not rpc and table not in _TABLES.get(method, set()):
-            raise ValueError("Unsupported database action")
-        key = self.env.SUPABASE_SERVICE_ROLE_KEY
-        async with asyncio.timeout(20):
-            return await self._json(self.env.SUPABASE_URL + "/rest/v1" + path, {
-                "apikey": key, "Authorization": "Bearer " + key,
-            }, body, method)
 
     async def analyze(self, method, url, **kwargs):
         options = {}

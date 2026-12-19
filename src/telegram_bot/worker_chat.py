@@ -45,22 +45,22 @@ class _Replies:
             pass
 
     async def summary(self, text):
-        await self.status()
         markup = hand_buttons._build_gto_link_markup(self, self.uid)
         await _send_reply(self.send, text, self.log, "summary", markup, timeout=None, timed_out=TimeoutError)
         self.sent_summary = True
+        await self.status()
 
     async def final(self, response, photo):
-        await self.status()
         if photo:
             markup = self._build_followup_markup(self.uid, include_gto_link=not self.sent_summary)
         else:
             response, markup = hand_buttons._finalize_followups(
                 self, self.uid, response, include_gto_link=not self.sent_summary)
         await _send_reply(self.send, response, self.log, "coach", markup, timeout=None, timed_out=TimeoutError)
+        await self.status()
 
 
-async def chat(uid, body, client, rest, tg, *, pool, coach=None):
+async def chat(uid, body, client, tg, *, pool, coach=None):
     """Only hand off before performing I/O. The caller owns the delivery lease."""
     msg = body["message"]
     sender = msg.get("from") or {}
@@ -75,7 +75,10 @@ async def chat(uid, body, client, rest, tg, *, pool, coach=None):
             or "media_group_id" in msg or (text.startswith("/") and not clear) or not (text or photo)):
         return {"fallback": True}
 
-    session = PokerSession(db=ChatStore(uid, rest, pool=pool), client=client, coach_mcp=coach)
+    if not clear and pool is None:
+        return {"fallback": True}
+    store = None if clear else ChatStore(uid, pool=pool)
+    session = PokerSession(db=store, client=client, coach_mcp=coach)
     packed = base64.b64decode(body["state"]) if body.get("state") else None
     live, resend = state.decode(session, uid, packed)
     if clear:
@@ -89,7 +92,7 @@ async def chat(uid, body, client, rest, tg, *, pool, coach=None):
     replies = _Replies(uid, session, tg)
     checkpoint = session.history_checkpoint(uid)
     try:
-        log = rest("POST", "/message_logs", dict(chat_id=uid, message_type="photo" if photo else "text"))
+        log = store.log_message(uid, "photo" if photo else "text")
         async with _alongside_reply(log):
             common = dict(user_id=uid, send_gto_callback=replies.summary)
             if photo:
@@ -99,9 +102,9 @@ async def chat(uid, body, client, rest, tg, *, pool, coach=None):
                     uid, image, user_text=msg.get("caption") or "", status_callback=replies.status, **common)
             else:
                 answer = await session.send_message(uid, text, on_status=replies.status, **common)
-        if not answer or not answer.strip():
-            raise ValueError("No reply")
-        await replies.final(answer, bool(photo))
+            if not answer or not answer.strip():
+                raise ValueError("No reply")
+            await replies.final(answer, bool(photo))
     except Exception as exc:
         session.restore_history(uid, checkpoint)
         await replies.status()

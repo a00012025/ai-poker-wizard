@@ -357,3 +357,47 @@ def test_live_provider_outage_edits_status_and_stops_retrying(monkeypatch):
         assert asyncio.run(advance(pool, service, 9, 0)) is None
     assert service.calls[-1] == ("editMessageText", {
         "text": LLM_API_ERROR_MESSAGE, "chat_id": 42, "message_id": 71})
+
+
+def test_already_answered_menu_still_delivers_permission_alerts():
+    from src.telegram_bot.transport import Telegram, parse_update
+    service = Service()
+    payload = {"update_id": 5, "callback_query": {
+        "id": "q", "from": {"id": 42}, "message": event("detail")["message"],
+        "data": "lvd:1", "answered": True,
+    }}
+    query = parse_update(Telegram(service.tg), payload).callback_query
+    asyncio.run(query.answer())
+    assert not service.calls
+    asyncio.run(query.answer("權限不足", show_alert=True))
+    assert service.calls == [("sendMessage", {"chat_id": 42, "text": "權限不足"})]
+
+
+def test_menu_never_decodes_or_overwrites_chat_state():
+    from unittest.mock import AsyncMock
+    pool, service = Pool(), Service()
+    pool.state[42, 42] = b"opaque"
+    pool.fetch = AsyncMock(return_value=[])
+    asyncio.run(run(pool, env, service, event("/lives")))
+    assert pool.state[42, 42] == b"opaque"
+    assert service.calls[0][0] == "sendMessage"
+
+
+@pytest.mark.parametrize("reason", ["query is too old", "query id is invalid"])
+def test_expired_callback_delivers_detail_without_replaying_action(reason):
+    from src.telegram_bot.markup import BadRequest
+    from src.telegram_bot.transport import Telegram, parse_update
+    service = Service()
+
+    async def expired(method, body):
+        if method == "answerCallbackQuery":
+            raise BadRequest(reason)
+        return await service.tg(method, body)
+
+    payload = {"update_id": 5, "callback_query": {
+        "id": "q", "from": {"id": 42}, "message": event("detail")["message"],
+        "data": "lvwhy:1:0",
+    }}
+    query = parse_update(Telegram(expired), payload).callback_query
+    asyncio.run(query.answer("原因", show_alert=True))
+    assert service.calls == [("sendMessage", {"chat_id": 42, "text": "原因"})]

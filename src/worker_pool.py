@@ -50,16 +50,20 @@ class Queries:
         return (await self._query(sql,params))['status']
 
 
+def _result(encoded):
+    data = json.loads(encoded)
+    if "error" in data:
+        raise RuntimeError("Database operation failed " + data["error"])
+    return data
+
+
 class Connection(Queries):
     def __init__(self,session):
         self.session=session
         self.depth=0
 
     async def _query(self,sql,params):
-        data=json.loads(await self.session.query(sql,json.dumps(_param(params),allow_nan=False)))
-        if 'error' in data:
-            raise RuntimeError('Database operation failed '+data['error'])
-        return data
+        return _result(await self.session.query(sql,json.dumps(_param(params),allow_nan=False)))
 
     async def executemany(self,sql,rows):
         await self.session.many(sql,json.dumps(_param(list(rows)),allow_nan=False))
@@ -90,6 +94,18 @@ class Pool(Queries):
 
     @asynccontextmanager
     async def acquire(self):
+        if hasattr(self.binding, "openMember"):
+            session = await self.binding.openMember(self.key, self.uid)
+            conn = Connection(session)
+            conn.depth = 1  # openMember has already begun the scoped transaction.
+            commit = False
+            try:
+                yield conn
+                commit = True
+            finally:
+                await session.finish(commit)
+            return
+        # Legacy bindings establish the same transaction one RPC at a time.
         session=await self.binding.open(self.key)
         try:
             conn = Connection(session)
@@ -100,6 +116,9 @@ class Pool(Queries):
             await session.close()
 
     async def _query(self,sql,params):
+        if hasattr(self.binding, "memberQuery"):
+            encoded = json.dumps(_param(params), allow_nan=False)
+            return _result(await self.binding.memberQuery(self.key, self.uid, sql, encoded))
         async with self.acquire() as conn:
             return await conn._query(sql,params)
 

@@ -17,7 +17,7 @@ from src.hands.description import describe_hand
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
 from src.gtow.api import run_with_user_token
-from .delivery import _ResilientStatus, _send_reply
+from .delivery import _ResilientStatus, _alongside_reply, _send_reply
 from .queue import handle_queue_button
 from .sessions import (
     _report_options,
@@ -244,10 +244,7 @@ async def _apply_live_resend(
 
 
 async def _send_or_edit_session_page(bot, query, session: dict, page: int):
-    from src.live.flow import set_session_page
-
     html, options = _live_page(bot, session["id"], session["result"], page)
-    await set_session_page(bot.db.pool, session["id"], page)
     try:
         await query.edit_message_text(html, **options)
     except BadRequest as exc:
@@ -348,18 +345,21 @@ async def handle_live_button(
         if not session:
             await query.answer("找不到這個線上 session，可能已被重建。")
             return
-        await query.answer()
-        return await send_review(bot, update, context, session, send)
+        async with _alongside_reply(query.answer()):
+            return await send_review(bot, update, context, session, send)
 
     if data.startswith(("lvs:", "lvpg:", "lvadd:", "lvwhy:", "lvr:")):
         from html import escape as _esc
 
-        from src.live.flow import load_session
+        from src.live.flow import load_session, set_session_page
         from src.live.report import _repair_explanation
 
         action, sid, *args = data.split(":")
         session_id = int(sid)
-        session = await load_session(bot.db.pool, session_id)
+        if action == "lvpg":
+            session = await set_session_page(bot.db.pool, session_id, chat_id, int(args[0]))
+        else:
+            session = await load_session(bot.db.pool, session_id)
         if not session or session["chat_id"] != chat_id:
             await query.answer("找不到這個線下 session。" if action == "lvs" else
                                "這個線下 session 已過期，請重跑 /live。")
@@ -371,29 +371,29 @@ async def handle_live_button(
                 return await query.answer("找不到這手牌。")
             text = f"H{index + 1} · {_review_reason(hands[index])}"
             return await query.answer(text[:200], show_alert=True)
-        await query.answer()
-        if action == "lvs":
-            report = _live_page(bot, session_id, session["result"])
-            return await _send_live_page(bot, send, session_id, *report)
-        index = int(args[0])
-        if action == "lvpg":
-            return await _send_or_edit_session_page(bot, query, session, index)
-        if action == "lvadd":
-            return await _live_add_menu(bot, send, session, index)
-        h = session["result"]["hands"][index]
-        bot._live_resend_pending[chat_id] = (user_id, session_id, index)
-        reps = (
-            "；".join(_repair_explanation(str(r)) for r in (h.get("repairs") or []))
-            or "無"
-        )
-        await send(
-            f"請貼上 <b>Hand {index + 1}</b> 的單手更正版本"
-            f"（Header / Flop / Turn / River 各一行）。\n"
-            f"目前 echo：{_esc(h.get('echo') or '（無法評分）')}\n"
-            f"目前校正：{_esc(reps)}",
-            parse_mode="HTML",
-        )
-        return
+        async with _alongside_reply(query.answer()):
+            if action == "lvs":
+                report = _live_page(bot, session_id, session["result"])
+                return await _send_live_page(bot, send, session_id, *report)
+            index = int(args[0])
+            if action == "lvpg":
+                return await _send_or_edit_session_page(bot, query, session, index)
+            if action == "lvadd":
+                return await _live_add_menu(bot, send, session, index)
+            h = session["result"]["hands"][index]
+            bot._live_resend_pending[chat_id] = (user_id, session_id, index)
+            reps = (
+                "；".join(_repair_explanation(str(r)) for r in (h.get("repairs") or []))
+                or "無"
+            )
+            await send(
+                f"請貼上 <b>Hand {index + 1}</b> 的單手更正版本"
+                f"（Header / Flop / Turn / River 各一行）。\n"
+                f"目前 echo：{_esc(h.get('echo') or '（無法評分）')}\n"
+                f"目前校正：{_esc(reps)}",
+                parse_mode="HTML",
+            )
+            return
 
     if data.startswith(("srd:", "srv:", "srd2:", "srv2:")):
         await enqueue_review(bot, update, context, data)

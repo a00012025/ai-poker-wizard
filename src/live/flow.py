@@ -537,17 +537,24 @@ async def list_recent_sessions(conn, chat_id: int, limit: int = 8) -> list[dict]
 async def load_session(conn, session_id: int, *, for_update: bool = False) -> dict | None:
     sql = "SELECT id, chat_id, message_id, result_json FROM live_sessions WHERE id=$1"
     row = await conn.fetchrow(sql + (" FOR UPDATE" if for_update else ""), session_id)
+    return _session_from_row(row)
+
+
+async def set_session_page(conn, session_id: int, chat_id: int, page: int) -> dict | None:
+    """Change only page and render the latest saved report for this chat."""
+    row = await conn.fetchrow(
+        """UPDATE live_sessions SET page=$3 WHERE id=$1 AND chat_id=$2
+           RETURNING id, chat_id, result_json""", session_id, chat_id, page)
+    return _session_from_row(row)
+
+
+def _session_from_row(row):
     if not row:
         return None
     session = dict(row)
     raw = session.pop("result_json")
     session["result"] = raw if isinstance(raw, dict) else json.loads(raw)
     return session
-
-
-async def set_session_page(conn, session_id: int, page: int) -> None:
-    # A concurrent resend may have corrected the report since it was loaded.
-    await conn.execute("UPDATE live_sessions SET page=$2 WHERE id=$1", session_id, page)
 
 
 def report_json(result: dict) -> str:

@@ -123,24 +123,23 @@ async def handle(pool, uid, path, body):
                 if not synced:
                     return _progress(days, "同步失敗，顯示上次進度。請確認 GTOW 登入後重試。")
             return _progress(days)
-        return await _today(pool, uid, client, change, daily_store)
+        return await _today(pool, uid, client, change)
 
 
-async def _today(pool, uid, client, change, store):
+async def _today(pool, uid, client, change):
+    days = None
     if change:
-        days = await store.load_days(pool, uid)
+        days = await daily_store.load_days(pool, uid)
         number, slot, old, _ = change
         if (not days or days[-1]["number"] != number or days[-1]["completed_at"]
                 or days[-1]["slots"][slot]["node"] != old):
             raise InputError("課表已更新，請重新載入")
-    days, notice = await daily_session.today(pool, uid, client, change, store=store)
+    days, notice = await daily_session.today(pool, uid, client, change, days=days)
     return _progress(days, notice)
 
 
-async def worker_training(uid, path, body, practice, rest):
-    from src.training import daily_rest
-
-    if not api.has_scoped_transport() or api.current_identity()[2] != uid:
+async def worker_training(uid, path, body, practice, pool):
+    if pool.uid != uid or not api.has_scoped_transport() or api.current_identity()[2] != uid:
         raise ValueError("Mismatched solver identity")
     path = path.removeprefix("/")
     if path not in ("training/start", "training/change"):
@@ -148,4 +147,4 @@ async def worker_training(uid, path, body, practice, rest):
     change = _change(body) if path == "training/change" else None
 
     client = GTOWDrillClient(uid, "", scoped_request=practice)
-    return await _today(rest, uid, client, change, daily_rest)
+    return await _today(pool, uid, client, change)

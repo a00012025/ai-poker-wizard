@@ -179,7 +179,7 @@ test('short commands reach the normal deduplication check without a queue hop', 
 test('failed fast deliveries retain the original update for retry and long work stays queued', async t=>{
   const e={...paired(),BOT_TOKEN:'test'};
   const calls=t.mock.method(globalThis,'fetch',async ()=>Response.json({}, {status:503}));
-  const slow=privateCommand('/ingest');
+  const slow=privateCommand('/review');
   const plain=privateCommand('/live');
   plain.message.entities=[];
   const fast=privateCommand('/help');
@@ -188,4 +188,55 @@ test('failed fast deliveries retain the original update for retry and long work 
   assert.equal((await worker.fetch(telegram(fast),e)).status,200);
   assert.ok(calls.mock.callCount()>0);
   assert.deepEqual(e.sent,[slow,plain,fast].map(update=>({kind:'telegram',update})));
+});
+
+test('private command aliases and menu clicks start before any queue delivery',async t=>{
+  const env=paired(), seen=[];
+  env.HANDS={fetch:async (_,init)=>{
+    seen.push(JSON.parse(init.body).body.update_id);
+    return Response.json({next:null});
+  }};
+  t.mock.method(globalThis,'fetch',async ()=>Response.json([]));
+  const commands=['lives','live_sessions','sessions','online_sessions','queue','training','drills',
+    'plan','fullingest','ingest','schedule','report','logout','lives@study_bot'];
+  const menus=['lvs:42','lvpg:42:1','lvwhy:42:0','lvadd:1:0','lvr:42:0','qex:2','qpg:1',
+    'qsrc:1','qcl:1','daily:map','daily:stats','daily:plan','daily:pick:1:0:rfi','fullingest:cancel'];
+  const updates=commands.map(name=>privateCommand('/'+name));
+  for(const data of menus) {
+    const message=privateCommand('/help').message;
+    updates.push({callback_query:{id:'id',message,from:message.from,data}});
+  }
+  for(const [i,update] of updates.entries()) {
+    update.update_id=i+1;
+    assert.equal((await worker.fetch(telegram(update),env)).status,200);
+  }
+  assert.deepEqual(seen,updates.map(u=>u.update_id));
+  assert.deepEqual(env.sent,[]);
+});
+
+test('slow private uploads signal activity only after durable admission',async()=>{
+  for(const content of [{text:'AA'},{photo:[{file_id:'a'}]},{document:{file_id:'a'}}]) {
+    const e=events();
+    const update={update_id:7,message:{from:{id:17},chat:{id:17,type:'private'},...content}};
+    const result=await worker.fetch(telegram(update),e);
+    assert.equal((await result.json()).method,'sendChatAction');
+    assert.deepEqual(e.sent,[{kind:'telegram',update}]);
+    e.EVENTS.send=async()=>{throw Error('offline')};
+    assert.equal((await worker.fetch(telegram(update),e)).status,503);
+  }
+});
+
+test('queued coach buttons stop the spinner on receipt and preserve the original actor',async()=>{
+  for(const data of ['lvd:live:123', 'fq:0', 'src2:abc:1', 'drills:rfi','daily:build']) {
+    const e=events();
+    const message=privateCommand('/help').message;
+    const update={update_id:9,callback_query:{id:'button',message,from:message.from,data}};
+    const result=await worker.fetch(telegram(update),e);
+    const receipt=await result.json();
+    assert.equal(receipt.method,'answerCallbackQuery');
+    assert.equal(receipt.callback_query_id,'button');
+    assert.deepEqual(e.sent[0].update.callback_query.from,message.from);
+    const other={...update,callback_query:{...update.callback_query,from:{id:41}}};
+    assert.equal(await (await worker.fetch(telegram(other),e)).text(),'OK');
+  }
 });

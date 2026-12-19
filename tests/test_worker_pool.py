@@ -64,3 +64,40 @@ def test_batch_uses_one_rpc_with_typed_parameters():
 def test_pool_refuses_missing_or_invalid_telegram_identity(uid):
     with pytest.raises(ValueError):
         Pool(Stub(), "internal", uid)
+
+
+def test_scoped_rpc_counts_and_failure_cleanup():
+    class Fast(Stub):
+        async def open(self,key):
+            self.calls.append(("open",key))
+            return await super().open(key)
+
+        async def openMember(self,key,uid):
+            self.calls.append(("openMember", (key, uid)))
+            return self
+
+        async def memberQuery(self,key,uid,sql,params):
+            self.calls.append((sql,(key,uid,json.loads(params))))
+            return '{"fields":[["id",20]],"rows":[["17"]]}'
+
+        async def finish(self,commit):
+            self.calls.append(("finish",commit))
+
+    async def run():
+        db=Fast()
+        pool=Pool(db,"internal",17)
+        row=await pool.fetchrow("read",b'x')
+        assert len(db.calls)==1
+        assert row[0]==17 and db.calls[0][1]==("internal",17,[{"$bytes":"eA=="}])
+        db.calls.clear()
+        async with pool.acquire() as conn:
+            await conn.execute("write")
+            await conn.execute("update")
+        assert len(db.calls)==4 and db.calls[-1]==("finish",True)
+        db.calls.clear()
+        with pytest.raises(ValueError):
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    raise ValueError()
+        assert ("ROLLBACK TO SAVEPOINT apw_1",[]) in db.calls and db.calls[-1]==("finish",False)
+    asyncio.run(run())

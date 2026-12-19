@@ -50,19 +50,29 @@ def _transaction(conn):
     return nullcontext() if isinstance(conn, WorkerConnection) else conn.transaction()
 
 
-async def _claim(pool, number, chat, user, lease):
+_CLAIM = """INSERT INTO telegram_updates (update_id,chat_id,lease)
+            VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING true"""
+
+
+async def _claim(pool, number, chat, user, lease, stateful, prepare):
+    # Standalone menu actions need no chat history or multi-query transaction.
+    standalone = not stateful and not prepare
+    if standalone and await pool.fetchval(_CLAIM, number, chat, lease):
+        return True, None
     async with pool.acquire() as conn, _transaction(conn):
-        await conn.execute(
-            """DELETE FROM telegram_updates WHERE chat_id=$1 AND lease IS NOT NULL
-               AND touched_at < now() - interval '2 minutes'""", chat)
-        claimed = await conn.fetchval(
-            """INSERT INTO telegram_updates (update_id,chat_id,lease)
-               VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING true""", number, chat, lease)
+        claimed = not standalone and await conn.fetchval(_CLAIM, number, chat, lease)
+        if not claimed:
+            await conn.execute(
+                """DELETE FROM telegram_updates WHERE chat_id=$1 AND lease IS NOT NULL
+                   AND touched_at < now() - interval '2 minutes'""", chat)
+            claimed = await conn.fetchval(_CLAIM, number, chat, lease)
         if claimed:
-            # A competing turn may have committed while INSERT was waiting.
-            # Use a fresh statement snapshot on the same connection.
+            if prepare:
+                await prepare(conn, chat)
+            # Use a new statement snapshot after INSERT waited for a competing turn.
             packed = await conn.fetchval(
-                "SELECT state FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2", chat, user)
+                "SELECT state FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2",
+                chat, user) if stateful else None
             return True, packed
         done = await conn.fetchval(
             "SELECT lease IS NULL FROM telegram_updates WHERE update_id=$1", number)
@@ -103,23 +113,28 @@ async def handle_update(pool, application, wizard, payload: dict):
     await dispatch_update(pool, application, wizard, Update.de_json(payload, application.bot))
 
 
-async def dispatch_update(pool, application, wizard, update):
+async def dispatch_update(pool, application, wizard, update, *, stateful=True, prepare=None):
     if not update or not update.effective_chat or not update.effective_user:
         return
     chat, user = update.effective_chat.id, update.effective_user.id
     number, lease = update.update_id, uuid.uuid4()
-    claimed, packed = await _claim(pool, number, chat, user, lease)
+    claimed, packed = await _claim(pool, number, chat, user, lease, stateful, prepare)
     if not claimed:
         return
     try:
         try:
-            restore_state(wizard, chat, packed)
+            if stateful:
+                restore_state(wizard, chat, packed)
             await _dispatch(pool, application, update, lease)
-            result = pack_state(wizard, chat)
+            result = pack_state(wizard, chat) if stateful else None
         finally:
             # Clear memory before releasing the chat to another delivery.
             _forget(wizard, chat)
-        async with pool.acquire() as conn, _transaction(conn):
+        job = getattr(wizard, "live_job", None)
+        writing = job or result != packed
+        async with (pool.acquire() if writing else nullcontext(pool)) as conn, (
+            _transaction(conn) if writing else nullcontext()
+        ):
             done = await conn.fetchval(
                 """WITH expired AS (
                        DELETE FROM telegram_updates WHERE lease IS NULL
@@ -129,7 +144,7 @@ async def dispatch_update(pool, application, wizard, update):
                    WHERE update_id=$1 AND lease=$2 RETURNING true""", number, lease)
             if not done:
                 raise WebhookBusy
-            if job := getattr(wizard, "live_job", None):
+            if job:
                 await conn.execute(
                     """UPDATE telegram_updates SET live_job=$3,live_until=now()+interval '5 minutes'
                        WHERE update_id=$1 AND chat_id=$2""",

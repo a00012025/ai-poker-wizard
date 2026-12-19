@@ -10,7 +10,7 @@ from src.training.drill_service import settings_from_trainer_url
 log = logging.getLogger(__name__)
 
 
-async def sync(pool, uid, day, client, *, store=daily_store):
+async def sync(pool, uid, day, client):
     pending = {s["drill_id"]: s["started_at"] for s in day["slots"]
                if s["started_at"] and s["hands"] < plan.TARGET}
     if not pending:
@@ -24,8 +24,8 @@ async def sync(pool, uid, day, client, *, store=daily_store):
         result = stats.get(slot["drill_id"])
         if result and result.total_hands > slot["hands"] - slot["carried_hands"]:
             slot["hands"] = slot["carried_hands"] + result.total_hands
-            await store.record_slot(pool, uid, day["number"], i, result.total_hands,
-                                    result.gto_score, slot["started_at"])
+            await daily_store.record_slot(pool, uid, day["number"], i, result.total_hands,
+                                          result.gto_score, slot["started_at"])
     return True
 
 
@@ -36,39 +36,37 @@ def _prepare(client, uid, node, visit, inventory):
     return binding, url, scope
 
 
-async def today(pool, uid, client, change=None, *, store=daily_store):
-    days = await store.load_days(pool, uid)
+async def today(pool, uid, client, change=None, *, days=None):
+    if days is None:
+        days = await daily_store.load_days(pool, uid)
     if days and not days[-1]["completed_at"]:
         current = days[-1]
-        if not await sync(pool, uid, current, client, store=store):
+        if not await sync(pool, uid, current, client):
             return days, "同步失敗，顯示上次進度。請確認 GTOW 登入後重試。"
         if all(slot["hands"] >= plan.TARGET for slot in current["slots"]):
             # Read persisted completion and final scores before selecting a retest.
-            days = await store.load_days(pool, uid)
+            days = await daily_store.load_days(pool, uid)
     number = plan.current_number(days, datetime.now(plan.TPE))
     notices = []
     if not days or number > days[-1]["number"]:
         losses = {}
         if plan.is_review(number):
-            if store is daily_store:
-                from src.training.daily_ev import review_losses
-            else:
-                review_losses = store.review_losses
+            from src.training.daily_ev import review_losses
             try:
                 losses = await review_losses(pool, uid)
             except Exception as exc:
                 log.warning("Daily review ledger unavailable (%s)", type(exc).__name__)
                 notices.append("實戰資料暫時無法讀取，本次依練習紀錄安排複習。")
         nodes = plan.pair_for(number, days, losses=losses)
-        await store.create_day(pool, uid, number, list(nodes))
-        days = await store.load_days(pool, uid)
+        await daily_store.create_day(pool, uid, number, list(nodes))
+        days = await daily_store.load_days(pool, uid)
     if days[-1]["completed_at"]:
         return days, ""
     if change:
         day, slot, old, new = change
-        if day != number or not await store.replace_slot(pool, uid, day, slot, old, new):
+        if day != number or not await daily_store.replace_slot(pool, uid, day, slot, old, new):
             notices.append("課表已更新或已有練習紀錄，保留原題。")
-        days = await store.load_days(pool, uid)
+        days = await daily_store.load_days(pool, uid)
     inventory = None
     for i, slot in enumerate(days[-1]["slots"]):
         node = slot["node"]
@@ -87,9 +85,9 @@ async def today(pool, uid, client, change=None, *, store=daily_store):
             log.warning("Daily drill unavailable (%s, %s)", node, type(exc).__name__)
             notices.append("部分題目無法建立，請確認 GTOW 登入後更新，或更換題目。")
             continue
-        await store.bind_slot(pool, uid, number, i, binding.drill_id, url, scope, node,
-                              previous_start=slot["started_at"])
-    return await store.load_days(pool, uid), "\n".join(dict.fromkeys(notices))
+        await daily_store.bind_slot(pool, uid, number, i, binding.drill_id, url, scope, node,
+                                    previous_start=slot["started_at"])
+    return await daily_store.load_days(pool, uid), "\n".join(dict.fromkeys(notices))
 
 
 def library(cycle=None):
