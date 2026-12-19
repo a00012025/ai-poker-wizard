@@ -3,16 +3,17 @@ from pathlib import Path
 
 import pytest
 
-from src.ocr.n8_parser import parse_n8_screenshot
+import asyncio
+from src.ocr.benchmark import read_image
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.external]
 IMAGES = Path(__file__).resolve().parents[2] / "data/hand_images/img"
 
 
 def _hand(hand_id):
-    result = parse_n8_screenshot((IMAGES / f"{hand_id}.png").read_bytes())
-    assert result["hand"] is not None
-    return result["hand"]
+    hand = asyncio.run(read_image((IMAGES / f"{hand_id}.png").read_bytes()))
+    assert hand is not None
+    return hand
 
 
 @pytest.mark.parametrize("hand_id,seats,hero,actions", [
@@ -96,16 +97,6 @@ def test_allin_and_reaction_seats_match_history(hand_id):
         truth = next(row["ground_truth"] for row in map(json.loads, source) if row["hand_id"] == hand_id)
     fields = compare(hand, truth)
     assert fields["table_size"] and fields["hand_exact_sized"]
-
-
-@pytest.mark.parametrize("image", [
-    IMAGES / "TM5846884903.png",  # swapped SB and BTN
-    IMAGES / "TM5913202014.png",  # unpriced raise
-    IMAGES / "TM5846885824.png",  # wrong seat count
-])
-def test_ambiguous_hands_cannot_skip_vision(image):
-    result = parse_n8_screenshot(image.read_bytes())
-    assert result["confidence"] < 0.80 or result["card_confidence"] < 0.70
 
 
 def test_false_preflop_board_conflict_keeps_hero_cards():

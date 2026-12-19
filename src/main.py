@@ -4,13 +4,7 @@ import logging
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
-load_dotenv()
-
-
 from src.database import Database
-from src.poker_session import PokerSession
-from src.telegram_bot.bot import PokerWizardBot
 from src.telegram_bot.commands import TRAINING_HELP
 
 logger = logging.getLogger("poker_bot")
@@ -29,9 +23,7 @@ async def _run_script(*script_args) -> tuple[int, str]:
 async def _daily_ledger_ingest_job(context):
     """Daily 05:00 Taipei: enqueue an ingest request for the owner.
 
-    The 5s queue poller runs it with the owner's extension-synced token
-    (users.gto_refresh_token) — same single-flight path as the extension
-    button and /ingest, so it can't race a user-triggered ingest.
+    Daily and on-demand triggers use the same atomic DB claim.
     """
     from src.ledger.service import resolve_owner_chat_id
     from src.ledger.ingest_runner import enqueue_request
@@ -39,8 +31,8 @@ async def _daily_ledger_ingest_job(context):
         owner = await resolve_owner_chat_id(db.pool) if db.pool else None
         if not owner:
             raise RuntimeError("no owner chat id (OWNER_CHAT_ID unset / multiple active users)")
-        reused = await enqueue_request(db.pool, owner)
-        logger.info(f"Daily ingest enqueued for owner {owner} (reused_open_request={reused})")
+        request_id = await enqueue_request(db.pool, owner)
+        logger.info(f"Daily ingest enqueued for owner {owner} (reused_open_request={request_id is None})")
     except Exception as e:
         logger.error(f"Daily ledger ingest job failed: {e}")
         admin = os.getenv("ADMIN_CHAT_ID")
@@ -109,116 +101,60 @@ async def _sync_training_job(context):
             raise RuntimeError("Training sync unavailable")
 
 
-async def post_init(application):
-    """Called after Application.initialize() — connect DB + preload OCR."""
-    dsn = os.getenv("SUPABASE_CONN")
-    if dsn:
-        await db.connect(dsn)
-        await db.check_tables()
-        logger.info("Database ready")
-    else:
-        logger.warning("SUPABASE_CONN not set — running without database")
-
-    # Preload EasyOCR model + CardClassifier to avoid cold start on first image
-    if os.getenv("OCR_ENABLED", "false").lower() in ("true", "1", "yes"):
-        try:
-            from src.ocr.runtime import current_ocr_mode
-            if current_ocr_mode() == "gpu":
-                from src.ocr.ocr_utils import _get_reader
-                _get_reader()
-                logger.info("GPU OCR model preloaded")
-            else:
-                logger.info("GPU headroom low; CPU OCR will load on demand")
-        except Exception as e:
-            logger.warning(f"OCR model preload failed: {e}")
-        try:
-            from src.ocr.classifier.infer import CardClassifier
-            CardClassifier()._warm()
-            logger.info("CardClassifier preloaded")
-        except Exception as e:
-            logger.warning(f"CardClassifier preload failed: {e}")
-
-    if db.pool and application.job_queue:
-        from src.scheduled_jobs import register
-        register(application.job_queue, db.pool, {
-            "daily_ledger_ingest": _daily_ledger_ingest_job,
-            "weekly_scorecard": _weekly_scorecard_job,
-            "daily_training_sync": _sync_training_job,
-        }, enabled=os.getenv("APW_CRON_ENABLED") == "1")
-        # The extension ingest queue remains independent of the daily trigger.
-        from src.ledger.ingest_runner import poll_job
-        application.job_queue.run_repeating(
-            lambda ctx: poll_job(ctx, db), interval=5, first=10,
-            name="ingest_request_poller")
-        logger.info("Ledger ingest (daily 05:00) + scorecard (Sun 21:00) "
-                    "+ ingest poller (5s) jobs scheduled")
-
-    # Command menu ("/"): public users get the basics; the owner additionally
-    # sees the training-loop commands (live import / practice queue / plan).
-    try:
-        from telegram import BotCommand, BotCommandScopeChat
-        base = [
-            BotCommand("help", "使用說明"),
-            BotCommand("clear", "清除對話上下文"),
-            BotCommand("pair", "配對 Chrome Extension"),
-            BotCommand("devices", "查看同步裝置"),
-            BotCommand("revoke", "撤銷同步裝置"),
-            BotCommand("settoken", "手動設定 GTOW token（備援）"),
-            BotCommand("logout", "解除 GTOW 綁定"),
-        ]
-        await application.bot.set_my_commands(base)
-        owner = os.getenv("ADMIN_CHAT_ID")
-        if owner:
-            await application.bot.set_my_commands(
-                base + [
-                    BotCommand("live", "導入現場手牌（批次評分入帳）"),
-                    BotCommand("lives", "最近線下 sessions／重傳復盤"),
-                    BotCommand("sessions", "最近線上 sessions／重傳復盤"),
-                    BotCommand("today", "每日兩組與進度同步"),
-                    BotCommand("training", TRAINING_HELP),
-                    BotCommand("queue", "練習佇列"),
-                    BotCommand("plan", "本週訓練計畫"),
-                    BotCommand("review", "這場復盤（最近一個 session）"),
-                    BotCommand("drill", "從 GTOW 手牌連結建立 Drill"),
-                    BotCommand("drills", "批次建立訓練 drills"),
-                    BotCommand("ingest", "手動攝取 GTOW Analyze"),
-                    BotCommand("report", "使用量報告"),
-                ],
-                scope=BotCommandScopeChat(chat_id=int(owner)))
-        logger.info("Bot command menu registered")
-    except Exception as e:
-        logger.warning(f"set_my_commands failed: {e}")
+def _handlers():
+    return {
+        "daily_ledger_ingest": _daily_ledger_ingest_job,
+        "weekly_scorecard": _weekly_scorecard_job,
+        "daily_training_sync": _sync_training_job,
+    }
 
 
-async def post_shutdown(application):
-    """Called after Application.shutdown() — close DB pool."""
-    await db.close()
+async def process_event(application, payload: dict):
+    """Consume an authenticated delivery. A duplicate daily trigger still wakes pending work."""
+    from src.ledger.ingest_runner import process_next
+    from src.scheduled_jobs import dispatch
+
+    kind = payload.get("kind")
+    if kind == "cron":
+        job = payload.get("job")
+        await dispatch(application, db.pool, _handlers(), job, payload.get("scheduled_at"))
+        if job != "daily_ledger_ingest":
+            return
+    elif kind != "ingest":
+        raise ValueError("Unknown event kind")
+    while await process_next(db.pool, application.bot, db, application=application):
+        pass
 
 
-def main():
-    print("AI Poker Wizard starting...")
-
-    # Production requests must carry the requesting user's DB token. This flag
-    # makes any missed wiring path fail closed instead of borrowing owner auth.
-    os.environ["POKER_BOT_PROCESS"] = "1"
-
-    bot_token = os.getenv("BOT_TOKEN")
-    if not bot_token:
-        print("ERROR: BOT_TOKEN not set")
-        return
-
-    if not os.getenv("OPENAI_API_KEY"):
-        print("ERROR: OPENAI_API_KEY not set")
-        return
-
-    session_manager = PokerSession(db=db)
-    bot = PokerWizardBot(token=bot_token, session_manager=session_manager, db=db)
-
-    print(f"Parser: {session_manager.parse_model}; "
-          f"Coach: {session_manager.coach_narrator_model}")
-    print("Starting Telegram Bot...")
-    bot.run(post_init=post_init, post_shutdown=post_shutdown)
-
-
-if __name__ == "__main__":
-    main()
+async def register_commands(application):
+    """Publish the public and owner menus explicitly during setup."""
+    from telegram import BotCommand, BotCommandScopeChat
+    base = [
+        BotCommand("help", "使用說明"),
+        BotCommand("clear", "清除對話上下文"),
+        BotCommand("pair", "配對 Chrome Extension"),
+        BotCommand("devices", "查看同步裝置"),
+        BotCommand("revoke", "撤銷同步裝置"),
+        BotCommand("settoken", "手動設定 GTOW token（備援）"),
+        BotCommand("logout", "解除 GTOW 綁定"),
+    ]
+    await application.bot.set_my_commands(base)
+    owner = os.getenv("ADMIN_CHAT_ID")
+    if owner:
+        await application.bot.set_my_commands(
+            base + [
+                BotCommand("live", "導入現場手牌（批次評分入帳）"),
+                BotCommand("lives", "最近線下 sessions／重傳復盤"),
+                BotCommand("sessions", "最近線上 sessions／重傳復盤"),
+                BotCommand("today", "每日兩組與進度同步"),
+                BotCommand("training", TRAINING_HELP),
+                BotCommand("queue", "練習佇列"),
+                BotCommand("plan", "本週訓練計畫"),
+                BotCommand("review", "這場復盤（最近一個 session）"),
+                BotCommand("drill", "從 GTOW 手牌連結建立 Drill"),
+                BotCommand("drills", "批次建立訓練 drills"),
+                BotCommand("ingest", "手動攝取 GTOW Analyze"),
+                BotCommand("report", "使用量報告"),
+            ],
+            scope=BotCommandScopeChat(chat_id=int(owner)))
+    logger.info("Bot command menu registered")

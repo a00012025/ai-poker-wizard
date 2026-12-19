@@ -452,7 +452,7 @@ Phase 之間允許重疊；但**任何 phase 內的功能提案都要先過 §13
 | coach_facts 硬驗證 / 反幻覺管線 | **保留，皇冠資產** | 領先商業實踐；所有教學輸出的地基 |
 | deviations DB + spot_categorizer | **升級為 Ledger + 官方 taxonomy** | 加 EV/信心/來源/意圖欄位；分類法成為跨源標準 |
 | 自建解析→solver pipeline（text/截圖/HH） | **保留，降級為特化 grader** | 線下手、截圖、multiway、villain 挖礦的唯一路徑；全量評分讓位給 Analyzer 攝取 |
-| OCR 管線（CardCNN 等） | **凍結精度投資，維持可用** | 保真度已進遞減區；HH-first 之後它是便利工具 |
+| 截圖辨識管線（OpenAI Vision） | **凍結精度投資，維持可用** | 保真度已進遞減區；HH-first 之後它是便利工具 |
 | 週報 / leak 排序 | **重做** | 頻率排序 → EV 加權；報告 → 記分卡+課表 |
 | 教練 persona / COACH_SYSTEM | **重做方向** | 解說員 → 教練（先要求作答、會反問、批改理由） |
 | detect_tilt | **接通** | 已實作未使用 → 接推播與 cooldown |

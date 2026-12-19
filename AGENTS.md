@@ -12,14 +12,14 @@ Codex 與 Claude Code 共用此檔。`CLAUDE.md` 指向本檔，`.codex/skills` 
 
 ## 依任務找入口
 
-- [技術總覽](docs/TECHNICAL_OVERVIEW.md) 收錄模組、資料流與操作文件。Telegram 入口在 `src/main.py`，`src/poker_session.py` 協調 OpenAI 解析與教練流程。
+- [技術總覽](docs/TECHNICAL_OVERVIEW.md) 收錄模組、資料流與操作文件。Telegram 從 `cloudflare/worker.js` 進入 `src/event_origin.py` 和 `src/telegram_webhook.py`，`src/poker_session.py` 協調 OpenAI 解析與教練流程。
 - [手牌分析](.claude/skills/ai-poker-wizard/SKILL.md) 涵蓋輸入與 E2E。[賽後 MCP](docs/POST_SESSION_MCP.md) 說明獨立的授權與查詢邊界。
 - [資料庫](.claude/skills/db-query/SKILL.md) schema 變更寫入 `supabase/migrations/`，只用 `supabase db push` 套用，禁止直接用 psql 改 schema。[部署](.claude/skills/deploy/SKILL.md) 入口為 `bash scripts/deploy.sh`。
 
 ## 精簡與模組邊界
 
 - `scripts/` 限 CLI 參數、環境、輸出與維運。業務規則由 `src/<領域>/` 擁有，入口與測試直接匯入 `src.*`。領域模組不反向匯入腳本、不修改搜尋路徑。回歸案例放 `tests/regression/`，共用資料放 `tests/fixtures/`。
-- OCR 訓練、校準及推論共用現役模型。替換時一起刪除舊權重、架構選擇器、實驗開關與專用測試。更改快照須有原圖、原文或可重播的 solver 證據。
+- 截圖辨識由 OpenAI Vision 與撲克規則驗證。離線基準使用固定預測重播，實際圖片 API 會產生成本。更改快照須有原圖、原文或可重播的 solver 證據。
 
 - 預設刪除。保留行為要能指出產品入口、現役排程、維運操作，或能抓出具體錯誤的獨立驗證。追到註冊表、動態載入、CLI、部署及外部資料契約。只有舊測試、歷史文件或未來可能用到，連同專用依賴一起刪。一次性實驗放在暫存檔。
 - 同一條規則只維護一份。依變更原因拆分解析、領域計算、資料存取與呈現，讓入口負責串接。共用函式收斂到擁有規則的模組，呼叫方直接引用。刪掉只轉呼的包裝、相容別名與循環依賴。

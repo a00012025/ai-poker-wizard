@@ -30,6 +30,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 from src.ledger.distill import distill_hand
+from src.ledger import archive
 from src.ledger.spot_taxonomy import walk_spots
 
 RAW = ROOT / "data" / "gtow_raw"
@@ -129,20 +130,28 @@ async def main() -> int:
             print("SPOTS backfill: nothing to do (ledger taxonomy/depth fields current)")
             await conn.close()
             return 0
-    list_idx = load_list_index()
-    files = select_files(glob.glob(str(RAW / "detail" / "*" / "*.json.gz")), target_ids)
+    if archive.cloud():
+        details = await archive.fetch(conn, "detail", target_ids)
+        list_idx = await archive.fetch(conn, "list", details.keys())
+        files = list(details)
+    else:
+        list_idx = load_list_index()
+        files = select_files(glob.glob(str(RAW / "detail" / "*" / "*.json.gz")), target_ids)
     mode = "full" if args.full else f"incremental({len(target_ids)} hands)"
     print(f"list rows={len(list_idx)} detail files={len(files)} mode={mode}", flush=True)
     batch, n_spots, n_hands, n_missing = [], 0, 0, 0
     try:
         for i, f in enumerate(files):
-            hid = Path(f).stem.replace(".json", "")
+            hid = f if archive.cloud() else Path(f).stem.replace(".json", "")
             lr = list_idx.get(hid)
             if lr is None:
                 n_missing += 1
                 continue
-            with gzip.open(f, "rt") as fh:
-                det = json.load(fh)
+            if archive.cloud():
+                det = details[hid]
+            else:
+                with gzip.open(f, "rt") as fh:
+                    det = json.load(fh)
             n_hands += 1
             _hand, decisions = distill_hand(lr, det)
             by_node = {(d["street"], d["decision_idx"]): d for d in decisions}

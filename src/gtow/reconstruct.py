@@ -6,6 +6,7 @@ from collections import defaultdict
 from typing import Any
 
 from src.hands.position_constants import POSITION_ORDERS
+from src.ledger import archive
 
 STREETS = ("preflop", "flop", "turn", "river")
 STREET_FROM_GTOW = {
@@ -74,6 +75,8 @@ def load_archived_detail(raw_path: str | None) -> dict | None:
     """Read Analyzer JSON from an absolute or repository-relative archive."""
     if not raw_path:
         return None
+    if archive.cloud():
+        return archive.read_detail(raw_path)
     path = Path(__file__).resolve().parents[2] / raw_path
     opener = gzip.open if path.suffix == ".gz" else open
     try:

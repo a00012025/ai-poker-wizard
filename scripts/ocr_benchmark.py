@@ -1,55 +1,36 @@
 #!/usr/bin/env python3
-"""Score PokerCraft hands against production parsing or raw local OCR (--local)."""
+"""Score live vision reads or replay saved predictions against hand histories."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from contextlib import nullcontext
 import argparse
 import asyncio
 import json
-from concurrent.futures import ProcessPoolExecutor
-from contextlib import nullcontext
-from multiprocessing import get_context
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+from src.ocr.benchmark import read_image
 from src.ocr.comparison import compare
-
-
-def _local(path):
-    from src.ocr.n8_parser import parse_n8_screenshot
-    result = parse_n8_screenshot(path.read_bytes())
-    return result.get("hand"), result.get("confidence", 0), result.get("card_confidence", 0)
-
-
-async def _parse(image_bytes: bytes):
-    from src.poker_session import PokerSession
-    sess = PokerSession(db=None)
-    acc = {}
-    hand = await sess._parse_hand_from_image(
-        0, image_bytes, "image/png", user_text="", usage_acc=acc)
-    if hand:
-        hand.pop("possible_ft", None)
-        hand.pop("__ocr_conf__", None)
-    return hand
 
 
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--images")
     ap.add_argument("--ground-truth")
-    ap.add_argument("--local", action="store_true", help="Score raw OCR without external calls")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--live", action="store_true", help="Send images to the paid production provider")
+    mode.add_argument("--replay", type=Path, help="Saved predictions.jsonl for offline scoring")
     ap.add_argument("--split", type=Path)
     ap.add_argument("--bucket", default="test")
     ap.add_argument("--out", default="data/benchmark")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--concurrency", type=int, default=4)
     args = ap.parse_args()
-    if not args.local and not (args.images and args.ground_truth):
-        ap.error("Production scoring requires --images and --ground-truth")
     if args.concurrency < 1:
         ap.error("--concurrency must be positive")
     if args.bucket.startswith("production_"):
@@ -75,33 +56,31 @@ async def main() -> int:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    pool = (ProcessPoolExecutor(args.concurrency, mp_context=get_context("spawn"))
-            if args.local and args.concurrency > 1 else nullcontext())
+    replay = None
+    if args.replay:
+        replay = {row["hand_id"]: row for row in map(json.loads, args.replay.read_text().splitlines())}
 
     sem = asyncio.Semaphore(args.concurrency)
     agg = {k: 0 for k in ("hero_hand", "hero_position", "table_size", "board",
                            "preflop_types", "preflop_sized", "effective_bb_tol",
                            "hand_exact", "hand_exact_sized", "critical_error")}
     n = parse_fail = 0
-    local_confidences = []
 
     async def work(path: Path, g: dict):
         nonlocal n, parse_fail
         async with sem:
             try:
-                if args.local:
-                    if workers is None:
-                        parsed, conf, card = _local(path)
-                    else:
-                        parsed, conf, card = await asyncio.get_running_loop().run_in_executor(workers, _local, path)
-                    local_confidences.append((conf, card))
+                if replay is not None:
+                    parsed = replay[path.stem]["hand"]
+                    err = replay[path.stem].get("error")
                 else:
-                    parsed = await _parse(path.read_bytes())
-            except Exception as e:  # noqa: BLE001
+                    parsed = await read_image(path.read_bytes())
+                    err = None
+            except Exception as exc:
                 parsed = None
-                err = f"{type(e).__name__}: {e}"
-            else:
-                err = None
+                err = type(exc).__name__
+            if predictions:
+                predictions.write(json.dumps({"hand_id": path.stem, "hand": parsed, "error": err}) + "\n")
         n += 1
         if not parsed:
             parse_fail += 1
@@ -128,7 +107,8 @@ async def main() -> int:
             print(f"  {n}/{len(pairs)}  exact={agg['hand_exact']}  "
                   f"crit_err={agg['critical_error']}  pfail={parse_fail}")
 
-    with pool as workers, (out / "diffs.jsonl").open("w", encoding="utf-8") as diffs:
+    records = (out / "predictions.jsonl").open("x", encoding="utf-8") if args.live else nullcontext()
+    with records as predictions, (out / "diffs.jsonl").open("w", encoding="utf-8") as diffs:
         await asyncio.gather(*(work(p, g) for p, g in pairs))
 
     scored = n - parse_fail
@@ -146,9 +126,6 @@ async def main() -> int:
                             "preflop_types", "preflop_sized",
                             "effective_bb_tol")},
     }
-    if local_confidences:
-        summary["mean_confidence"] = sum(c for c, _ in local_confidences) / len(local_confidences)
-        summary["mean_card_confidence"] = sum(c for _, c in local_confidences) / len(local_confidences)
     (out / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False))
     print("=" * 60)

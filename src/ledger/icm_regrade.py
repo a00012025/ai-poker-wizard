@@ -12,6 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from src.gtow.reconstruct import STREET_FROM_GTOW
+from src.ledger import archive
 from src.ledger.game_points import decode_gtow_depth
 
 from src.gtow.api import find_closest_action, get_next_actions, get_spot_solution
@@ -240,15 +241,27 @@ async def run(conn, *, max_stack_gap_bb: float = DEFAULT_MAX_STACK_GAP_BB,
     final_flags = {"archive_icm_regraded", "icm_regrade_unmatched_stack",
                    "icm_regrade_ungraded"}
     missing_ids = []
-    if fetch_missing and not scan_only:
-        for hand in ft_hands:
-            preflop = [d for d in decisions_by_hand[hand["gtow_hand_id"]]
-                       if d["street"] == "preflop"]
-            raw_path = ROOT / hand["raw_path"] if hand.get("raw_path") else None
-            if (preflop
-                    and not all(_flags(d["approx_flags"]) & final_flags for d in preflop)
-                    and (not raw_path or not raw_path.exists())):
-                missing_ids.append(hand["gtow_hand_id"])
+    cached = {}
+    requested = defaultdict(list)
+    for hand in ft_hands:
+        hid = hand["gtow_hand_id"]
+        if not any(d["street"] == "preflop" and not _flags(d["approx_flags"]) & final_flags
+                   for d in decisions_by_hand[hid]):
+            continue
+        path = hand.get("raw_path")
+        if archive.cloud():
+            key = archive.key(path)
+            if key and key[1] == hid:
+                requested[key[0]].append(hid)
+                continue
+        elif path and (ROOT / path).exists():
+            continue
+        missing_ids.append(hid)
+    for kind, ids in requested.items():
+        cached.update(await archive.fetch(conn, kind, ids))
+        missing_ids.extend(hid for hid in ids if hid not in cached)
+    if not fetch_missing or scan_only:
+        missing_ids.clear()
     fetched_details = await fetch_missing_details(missing_ids) if missing_ids else {}
 
     for hand in ft_hands:
@@ -277,14 +290,18 @@ async def run(conn, *, max_stack_gap_bb: float = DEFAULT_MAX_STACK_GAP_BB,
             detail = None
         if detail and not dry_run:
             raw_path = ICM_RAW / f"{hand['gtow_hand_id']}.json.gz"
-            if cache_fetched_detail(detail, raw_path):
+            if archive.cloud():
+                await archive.save(conn, "icm_regrade", {hand["gtow_hand_id"]: detail})
+            if archive.cloud() or cache_fetched_detail(detail, raw_path):
                 rel = str(raw_path.relative_to(ROOT))
                 await conn.execute(
                     "UPDATE ledger_hands SET raw_path=$2,detail_status='fetched' "
                     "WHERE gtow_hand_id=$1", hand["gtow_hand_id"], rel)
             else:
                 counts["detail_cache_write_failed"] += 1
-        if detail is None and (not raw_path or not raw_path.exists()):
+        if detail is None and archive.cloud():
+            detail = cached.get(hand["gtow_hand_id"])
+        if detail is None and (archive.cloud() or not raw_path or not raw_path.exists()):
             counts["preflop_missing_detail"] += len(preflop)
             if not dry_run:
                 await _mark_ungraded(conn, hand["gtow_hand_id"], preflop, "icm_regrade_missing_detail")

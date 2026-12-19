@@ -70,3 +70,19 @@ def collapse_callers(line, positions, hero, *, villain=None):
         return line
     return "-".join("F" if p in dropped else code for i, (p, code) in enumerate(actions)
                     if i < len(positions) or p not in dropped)
+
+
+def effective_stack(positions, hero, actions, stacks, has_flop):
+    """Use live stacks at the flop or, without one, at Hero's first decision."""
+    # A partial-ante all-in seat can be absent from the action stream.
+    # Once a flop is dealt, exclude anyone that folded on a later preflop round.
+    if has_flop:
+        live = set(positions) - {p for p, code in actions if code == "F"}
+    else:
+        live = set(positions[positions.index(hero):])
+        for pos, code in actions:
+            if pos == hero:
+                break
+            if code != "F":
+                live.add(pos)
+    return min(stacks[p] for p in live | {hero})

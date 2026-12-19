@@ -1,7 +1,6 @@
 """Claim each scheduled owner job once, even when Telegram delivery is ambiguous."""
 import logging
-from datetime import datetime, time, timedelta
-from functools import partial
+from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 log = logging.getLogger("poker_bot")
@@ -11,15 +10,14 @@ _TIMES = {
     "weekly_scorecard": time(21, tzinfo=TAIPEI),
     "daily_training_sync": time(23, 55, tzinfo=TAIPEI),
 }
-_GRACE = timedelta(minutes=3)
 
 
 def _now():
     return datetime.now(TAIPEI)
 
 
-async def enqueue(pool, job, scheduled_at_ms):
-    """Accept only a fresh, canonical Cloudflare scheduledTime. False means duplicate."""
+def _slot(job, scheduled_at_ms):
+    """Accept only a fresh, canonical Cloudflare scheduledTime."""
     if not isinstance(job, str) or job not in _TIMES or type(scheduled_at_ms) is not int:
         raise ValueError("無效排程")
     now = _now().astimezone(TAIPEI)
@@ -28,21 +26,10 @@ async def enqueue(pool, job, scheduled_at_ms):
     stamp = datetime.fromtimestamp(scheduled_at_ms // 60_000 * 60, TAIPEI)
     if stamp.timetz() != _TIMES[job] or (job == "weekly_scorecard" and stamp.weekday() != 6):
         raise ValueError("排程時間不符")
-    return bool(await pool.fetchval(
-        """INSERT INTO scheduled_jobs (job, scheduled_at) VALUES ($1, $2)
-           ON CONFLICT DO NOTHING RETURNING true""", job, stamp))
+    return stamp
 
 
-async def fallback(pool, job):
-    today = _now().astimezone(TAIPEI).date()
-    stamp = datetime.combine(today, _TIMES[job])
-    if await enqueue(pool, job, int(stamp.timestamp() * 1000)):
-        log.warning("Missing Cloudflare trigger for %s, queued local fallback", job)
-        return True
-    return False
-
-
-async def poll(context, *, pool, handlers):
+async def _expire(pool):
     # If the process stopped after sending a message, replaying could duplicate it.
     # Flag stale claims for inspection instead of retrying ambiguous side effects.
     expired = await pool.fetch(
@@ -52,13 +39,18 @@ async def poll(context, *, pool, handlers):
            RETURNING job, scheduled_at""")
     for item in expired:
         log.error("Expired scheduled job %s at %s", item["job"], item["scheduled_at"])
+
+
+async def dispatch(context, pool, handlers, job, scheduled_at_ms):
+    """Claim this delivery only. A redelivery can recover a pending legacy row."""
+    stamp = _slot(job, scheduled_at_ms)
+    await _expire(pool)
     row = await pool.fetchrow(
-        """UPDATE scheduled_jobs SET status='running', started_at=now()
-           WHERE (job, scheduled_at) IN (
-               SELECT job, scheduled_at FROM scheduled_jobs
-               WHERE status='pending' AND scheduled_at <= now()
-               ORDER BY scheduled_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-           RETURNING job, scheduled_at""")
+        """INSERT INTO scheduled_jobs (job, scheduled_at, status, started_at)
+           VALUES ($1, $2, 'running', now())
+           ON CONFLICT (job, scheduled_at) DO UPDATE
+           SET status='running', started_at=now() WHERE scheduled_jobs.status='pending'
+           RETURNING job, scheduled_at""", job, stamp)
     if row is None:
         return
     job, stamp = row["job"], row["scheduled_at"]
@@ -72,20 +64,5 @@ async def poll(context, *, pool, handlers):
         """UPDATE scheduled_jobs SET status=$3, finished_at=now(), failure=$4
            WHERE job=$1 AND scheduled_at=$2 AND status='running'""",
         job, stamp, "failed" if failure else "done", failure)
-
-
-def register(queue, pool, handlers, *, enabled):
-    async def backup(context):
-        await fallback(pool, context.job.data)
-
-    if enabled:
-        queue.run_repeating(partial(poll, pool=pool, handlers=handlers),
-                            interval=60, first=5, name="scheduled_job_poller")
-    for job, when in _TIMES.items():
-        # PTB maps Sunday to 0.
-        days = (0,) if job == "weekly_scorecard" else tuple(range(7))
-        if enabled:
-            delayed = (datetime.combine(_now().date(), when) + _GRACE).timetz()
-            queue.run_daily(backup, time=delayed, days=days, name=f"fallback_{job}", data=job)
-        else:
-            queue.run_daily(handlers[job], time=when, days=days, name=job)
+    if failure:
+        raise RuntimeError(f"Scheduled job {job} failed ({failure})")

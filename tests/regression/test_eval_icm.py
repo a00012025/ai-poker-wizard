@@ -4,7 +4,6 @@ import pytest
 
 from src.hands import parsing as hand_parsing
 from src.hands.eval import evaluate
-from src.ocr import image_rules as image_hand_rules
 from src.solver import icm_range
 from src.solver import queries as solver_queries
 from src.solver.analyze_hand import analyze_hand_full
@@ -76,32 +75,6 @@ def test_standalone_board_override():
     assert params["board"] == "QhTd3c3s"
     assert params["flop_actions"] == "X-R1.15-C"
     assert params["turn_actions"] == "X"
-
-
-@pytest.mark.parametrize("confidence,cards,low", [(.4307, ["Ah", "As"], True), (.92, ["Kh", "Jc"], False)])
-def test_h3473_ocr_hints_preserve_structure_without_anchoring_uncertain_cards(confidence, cards, low):
-    structure = {"gametype": "MTTGeneral", "hero_position": "BTN", "preflop_actions": "F-F-R2-F-F-C-F-F"}
-    hand = dict(structure, hero_hand="".join(cards))
-    board = ["7s", "Td", "7d", "Qh", "9d"]
-    hints, partial, uncertain = image_hand_rules.vision_ocr_context({
-        "card_confidence": confidence,
-        "hand": hand,
-        "hints": {"board_cards": board, "hero_cards": cards, "partial_hand": hand.copy()},
-    }, min_card_conf=.70)
-    assert uncertain is low
-    assert hints["board_cards"] == board
-    assert structure.items() <= partial.items()
-    if low:
-        assert not image_hand_rules.can_keep_ocr_abstain_after_cards_only(
-            confidence_abstain_with_ocr=True, hero_hand_present=True, cards_need_fallback=True,
-            original_hero_hand="AhAs", vision_hero_hand=None,
-        )
-        assert "hero_cards" not in hints and "hero_cards_low_confidence" in hints
-        for candidate in (partial, hints["partial_hand"]):
-            assert "hero_hand" not in candidate and candidate["hero_hand_low_confidence"]
-    else:
-        assert hints["hero_cards"] == cards
-        assert partial["hero_hand"] == hints["partial_hand"]["hero_hand"] == "KhJc"
 
 
 def test_collapsed_board_preserves_last_actions_and_does_not_touch_a_normal_flop():

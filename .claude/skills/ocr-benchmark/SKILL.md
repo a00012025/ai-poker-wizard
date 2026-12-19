@@ -1,42 +1,41 @@
 ---
 name: ocr-benchmark
-description: Measure hero-card localization, local OCR accuracy and live fallback rates. Use verify-ocr-no-regression before shipping.
+description: Measure screenshot recognition against labeled PokerCraft hands using saved predictions or live OpenAI Vision.
 ---
 
-# OCR benchmarks
+# Screenshot benchmark
 
 Pair `data/hand_images/img/<hand_id>.png` with
 `data/pokercraft_corpus/ground_truth/ground_truth.jsonl` from `pokercraft-scraping`.
-Use the same corpus in baseline and candidate worktrees.
+The title-label verification tool uses a local Tesseract executable only during dataset preparation.
+Use the same absolute corpus paths and split on both revisions.
 
-## Hero localization
+## Offline scoring
 
-The single-process benchmark isolates localization and MobileNet V3 Small. Run the first
-command on the baseline, then make its `data/_ocr_loc_eval/old.jsonl` available
-in the candidate worktree for comparison.
-
-```bash
-uv run python scripts/ocr_hero_loc_bench.py run old 2000
-uv run python scripts/ocr_hero_loc_bench.py run new 2000
-uv run python scripts/ocr_hero_loc_bench.py cmp old new
-```
-
-For a localization fix require REGRESS = 0 and FIXED > 0. To measure blocking
-on real Telegram snapshots use `uv run python scripts/ocr_hero_loc_bench.py live 200`.
-That DB sample has no authoritative labels and cannot establish accuracy.
-
-## Local parser accuracy
-
-Use the same scoring and diff format as the production gate. `--local`
-scores all hands returned by the local parser before any OpenAI routing.
-Read `paired`, `scored`, `parse_failed`, field accuracy and mean confidence
-in `summary.json`. Local confidence is descriptive, never a substitute for
-the production fallback policy. Use one process on GPU or multiple on CPU.
+Reuse a saved `predictions.jsonl` from an earlier live run. Each record has
+`hand_id`, `hand` (parsed object or null), and an optional `error`. Missing hand IDs
+count as parse failures. Reuse the same split, bucket and limit as the original run.
 
 ```bash
-CUDA_VISIBLE_DEVICES="" uv run python scripts/ocr_benchmark.py --local --concurrency 8 --out data/ocr_prec
-uv run python scripts/ocr_benchmark.py --local --concurrency 1 --bucket production_test --out data/ocr_prec_test
+uv run python scripts/ocr_benchmark.py --replay data/vision/predictions.jsonl \
+  --split data/splits/card_classifier_v2.json --bucket test --limit 10 --out data/replay
 ```
 
-Use `--split path/to/split.json --bucket test` for a custom held-out set.
-For the production commit gate follow `verify-ocr-no-regression`.
+Older `summary.json` and `diffs.jsonl` files support the existing regression gate.
+They omit successful predictions and cannot reconstruct a full replay.
+
+## Live scoring
+
+`--live` sends each selected image to OpenAI and can make multiple paid requests.
+Confirm image scope and cost authorization before running it. Use a new output
+directory each time. Omitting the limit and split selects the entire paired corpus.
+
+```bash
+uv run python scripts/ocr_benchmark.py --live --concurrency 1 \
+  --split data/splits/card_classifier_v2.json --bucket test --limit 10 --out data/vision
+```
+
+Review `paired`, `scored`, `parse_failed`, field accuracy and critical errors.
+Rates exclude failed reads. Report missed reads separately. The core exact metric
+covers hero cards, position, board and preflop action types. It does not check
+postflop decisions or bet sizes. Follow `verify-ocr-no-regression` before shipping.

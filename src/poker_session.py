@@ -58,7 +58,7 @@ class PokerSession:
             "OPENAI_IMAGE_PARSE_MODEL", "gpt-6.2-sol"
         )
         self.image_parse_reasoning = os.getenv(
-            "OPENAI_IMAGE_PARSE_REASONING_EFFORT", "medium"
+            "OPENAI_IMAGE_PARSE_REASONING_EFFORT", "low"
         )
         self.coach_narrator_model = os.getenv("OPENAI_COACH_MODEL", "gpt-6.3-astra")
         self.coach_narrator_reasoning = os.getenv("OPENAI_COACH_REASONING_EFFORT", "medium")
@@ -188,7 +188,7 @@ class PokerSession:
     async def extract_deviations(
         self, chat_id: int, hand_id: str | None, hand_json: dict, context: dict
     ):
-        """Fire-and-forget deviation capture — delegates to
+        """Record deviations before acknowledging the delivery — delegates to
         src.hands.deviation_extract.extract_deviations."""
         if context.get("solution_size") == "single":
             return
@@ -320,7 +320,7 @@ class PokerSession:
         user_id: int | None = None,
         refresh_token: str | None = None,
     ) -> str:
-        """Parse a screenshot or route its caption to the follow-up coach."""
+        """Analyze a completed replay only after a consistent image read."""
         self._logger.info("[chat=%s] Image message (%d bytes)", chat_id, len(image_bytes))
 
         async def _update_status(text: str):
@@ -347,13 +347,8 @@ class PokerSession:
                     usage_acc=usage_acc, started_at=t0,
                 )
 
-            result = "無法從截圖中辨識出撲克手牌。請確認截圖是手牌回放畫面（包含底部動作面板）。"
-            if user_text.strip():
-                result = await self._chat(
-                    chat_id, user_text, user_id=user_id, refresh_token=refresh_token, usage_acc=usage_acc,
-                )
             await self._save_usage(chat_id, "image_analysis", self.image_parse_model, usage_acc, t0)
-            return result
+            return "無法可靠確認這手牌。請重傳包含完整桌面與動作面板的回放截圖，或以文字描述手牌。"
 
     async def _analyze_and_reply(
         self, chat_id, hand, user_text, *, user_id, refresh_token, status, send_gto_callback,
@@ -369,7 +364,6 @@ class PokerSession:
         source = "image" if image else "text"
         user_input = user_text or ("[screenshot]" if image else "")
         possible_ft = hand.pop("possible_ft", False) if image else False
-        confidence = hand.pop("__ocr_conf__", None) if image else None
         hand_id = None
         if self.db:
             try:
@@ -405,7 +399,7 @@ class PokerSession:
                 self.hand_contexts.pop(chat_id, None)
                 reply = prefix + result
             else:
-                asyncio.create_task(self.extract_deviations(chat_id, hand_id, hand, context))
+                await self.extract_deviations(chat_id, hand_id, hand, context)
                 range_only = not image and context.get("no_hero_hand")
                 if send_gto_callback and not range_only:
                     await self._send_gto_summary(chat_id, hand_id, context, send_gto_callback, started_at)
@@ -433,13 +427,13 @@ class PokerSession:
             # A fast coach could previously UPDATE before the snapshot INSERT.
             # Keep the solver evidence even when narration fails.
             if hand_id:
-                asyncio.create_task(self._record(
+                await self._record(
                     self.db.save_snapshot, hand_id=hand_id, chat_id=chat_id,
                     source_type=source, user_input=user_input[:2000] or None,
-                    image_data=image_bytes, parsed_json=hand, classifier_conf=confidence,
+                    image_data=image_bytes, parsed_json=hand,
                     gto_text=context.get("text", ""), gto_compact=context.get("text_compact"),
                     coaching_text=result.removeprefix(prefix) if result else result,
-                ))
+                )
 
         await self._save_usage(
             chat_id, "image_analysis" if image else "hand_analysis", "openai", usage_acc, started_at,

@@ -19,4 +19,4 @@ def test_initial_coach_defaults_to_selected_narrator(monkeypatch):
     assert manager.parse_model == "gpt-6.1-terra"
     assert manager.parse_reasoning == "medium"
     assert manager.image_parse_model == "gpt-6.2-sol"
-    assert manager.image_parse_reasoning == "medium"
+    assert manager.image_parse_reasoning == "low"

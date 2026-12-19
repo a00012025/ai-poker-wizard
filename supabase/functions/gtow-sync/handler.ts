@@ -173,12 +173,12 @@ function parseAccessToken(
   return { token, iat, exp };
 }
 
-async function readBody(req: Request): Promise<Record<string, unknown>> {
-  if (Number(req.headers.get("content-length") || "0") > MAX_BODY_BYTES) {
+export async function readBody(req: Request, limit = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
+  if (Number(req.headers.get("content-length") || "0") > limit) {
     throw new Error("BODY_TOO_LARGE");
   }
   const text = await req.text();
-  if (encoder.encode(text).byteLength > MAX_BODY_BYTES) {
+  if (encoder.encode(text).byteLength > limit) {
     throw new Error("BODY_TOO_LARGE");
   }
   const parsed = JSON.parse(text || "{}");
@@ -236,7 +236,7 @@ async function pair(req: Request, { db, pepper }: Service): Promise<Response> {
   });
 }
 
-async function authenticateDevice(req: Request, { db, pepper }: Service) {
+export async function authenticateDevice(req: Request, { db, pepper }: Service) {
   const secret = deviceSecret(req);
   if (!secret) return null;
   const credentialHash = await hmacHex(pepper, `device:v1:${secret}`);
@@ -395,22 +395,26 @@ async function revoke(req: Request, service: Service): Promise<Response> {
     : json(req, { revoked: true });
 }
 
+export function syncService(env: SyncEnv, client: typeof createClient): Service {
+  const pepper = env.GTOW_SYNC_PEPPER || "";
+  const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY;
+  if (!env.SUPABASE_URL || !key || pepper.length < 32) {
+    throw new ServiceError("SERVICE_NOT_CONFIGURED", 503);
+  }
+  const db = client(env.SUPABASE_URL, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  return { db, pepper };
+}
+
 export async function handleSync(req: Request, env: SyncEnv, client: typeof createClient) {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(req) });
   }
-  const pepper = env.GTOW_SYNC_PEPPER || "";
-  const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY;
-  if (!env.SUPABASE_URL || !key || pepper.length < 32) {
-    return json(req, { error: "SERVICE_NOT_CONFIGURED" }, 503);
-  }
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
   let service: Service;
   try {
-    const db = client(env.SUPABASE_URL, key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    service = { db, pepper };
+    service = syncService(env, client);
   } catch {
     return json(req, { error: "SERVICE_NOT_CONFIGURED" }, 503);
   }

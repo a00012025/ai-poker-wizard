@@ -13,6 +13,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from src.gtow import analyze_api as gapi
+from src.ledger import archive
 from src.ledger.distill import (
     ListOnlyReconstructionError,
     distill_hand,
@@ -222,6 +223,29 @@ async def _fetch_details_concurrent(hids: list[str], on_progress=None,
     return results
 
 
+async def _archive_list(conn, items, archived_ids_by_path):
+    if archive.cloud():
+        await archive.save(conn, "list", {row["hand_id"]: row for row in items})
+        return
+    pending = defaultdict(list)
+    for row in items:
+        hid = row["hand_id"]
+        lp, _ = raw_paths(hid, row["played_at"])
+        if lp not in archived_ids_by_path:
+            archived_ids_by_path[lp] = set()
+            if lp.exists():
+                with gzip.open(lp, "rt") as stream:
+                    archived_ids_by_path[lp].update(json.loads(line).get("hand_id") for line in stream)
+        if hid not in archived_ids_by_path[lp]:
+            archived_ids_by_path[lp].add(hid)
+            pending[lp].append(row)
+    for path, records in pending.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(path, "at") as stream:
+            for record in records:
+                stream.write(json.dumps(record) + "\n")
+
+
 async def sweep_list(conn, since_iso: str) -> tuple[int, int]:
     # Preload known ids once (one query) instead of a SELECT per hand — the
     # 30-day incremental re-sweep is mostly already-known hands.
@@ -245,25 +269,12 @@ async def sweep_list(conn, since_iso: str) -> tuple[int, int]:
         total = int(page.get("total", 0) or 0)
         if not items:
             break
-        archive_rows_by_path: dict[Path, list[dict]] = defaultdict(list)
+        archive_started = time.monotonic()
+        await _archive_list(conn, items, archived_ids_by_path)
+        archive_write_s += time.monotonic() - archive_started
         for row in items:
             scanned += 1
             hid = row["hand_id"]
-            lp, _ = raw_paths(hid, row["played_at"])
-            archived_ids = archived_ids_by_path.get(lp)
-            if archived_ids is None:
-                archived_ids = set()
-                if lp.exists():
-                    with gzip.open(lp, "rt") as f:
-                        for line in f:
-                            archived = json.loads(line)
-                            if archived.get("hand_id"):
-                                archived_ids.add(archived["hand_id"])
-                archived_ids_by_path[lp] = archived_ids
-            if hid not in archived_ids:
-                archived_ids.add(hid)
-                archive_rows_by_path[lp].append(row)
-
             if hid in known_ids:
                 known += 1
                 continue
@@ -278,13 +289,6 @@ async def sweep_list(conn, since_iso: str) -> tuple[int, int]:
                 db_write_s += time.monotonic() - db_started
                 batch = []
                 progress.info(f"  list write: {new} new...")
-        archive_started = time.monotonic()
-        for lp, archive_rows in archive_rows_by_path.items():
-            lp.parent.mkdir(parents=True, exist_ok=True)
-            with gzip.open(lp, "at") as f:
-                for row in archive_rows:
-                    f.write(json.dumps(row) + "\n")
-        archive_write_s += time.monotonic() - archive_started
         offset += len(items)
         progress.info(f"  list scan: {scanned}/{total} ({new} new)")
         if offset >= total:
@@ -319,7 +323,7 @@ async def incremental_since(conn) -> str:
     return since
 
 
-async def _repair_missing_list_rows(rows) -> int:
+async def _repair_missing_list_rows(conn, rows) -> int:
     """Recover raw list rows for pending DB hands after archive loss.
 
     The list endpoint supports a narrow played-at range, so repair each missing
@@ -328,6 +332,7 @@ async def _repair_missing_list_rows(rows) -> int:
     survived but whose local bind-mounted raw archive did not.
     """
     repaired = 0
+    archived_ids_by_path = {}
     for idx, r in enumerate(rows, start=1):
         played_at = r["played_at"]
         since = _gtow_wall_clock_iso(played_at - timedelta(seconds=1))
@@ -347,10 +352,7 @@ async def _repair_missing_list_rows(rows) -> int:
                 break
         if row is None:
             continue
-        lp, _ = raw_paths(row["hand_id"], row["played_at"])
-        lp.parent.mkdir(parents=True, exist_ok=True)
-        with gzip.open(lp, "at") as f:
-            f.write(json.dumps(row) + "\n")
+        await _archive_list(conn, [row], archived_ids_by_path)
         repaired += 1
         if idx % 10 == 0:
             progress.info(f"  archive repair sweep: {idx}/{len(rows)} ({repaired} repaired)")
@@ -369,14 +371,19 @@ async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = Fals
         "WHERE detail_status=$1 AND source='online' ORDER BY played_at", status)
     pending_query_s = time.monotonic() - pending_started
     load_started = time.monotonic()
-    list_rows = _load_list_rows(rows, allow_missing=True)
+    async def load_pending():
+        if archive.cloud():
+            return await archive.fetch(conn, "list", [r["gtow_hand_id"] for r in rows])
+        return _load_list_rows(rows, allow_missing=True)
+
+    list_rows = await load_pending()
     missing_archive_rows = [r for r in rows if r["gtow_hand_id"] not in list_rows]
     repaired_archive_rows = 0
     if missing_archive_rows:
         progress.info(f"  detail prep: repairing {len(missing_archive_rows)} pending hands "
               "missing raw list archive")
-        repaired_archive_rows = await _repair_missing_list_rows(missing_archive_rows)
-        list_rows = _load_list_rows(rows, allow_missing=True)
+        repaired_archive_rows = await _repair_missing_list_rows(conn, missing_archive_rows)
+        list_rows = await load_pending()
     missing_archive_hids = [r["gtow_hand_id"] for r in rows
                             if r["gtow_hand_id"] not in list_rows]
     if missing_archive_hids:
@@ -422,7 +429,8 @@ async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = Fals
         hid = r["gtow_hand_id"]
         played = r["played_at"]
         _, dp = raw_paths(hid, played)
-        dp.parent.mkdir(parents=True, exist_ok=True)
+        if not archive.cloud():
+            dp.parent.mkdir(parents=True, exist_ok=True)
         list_row = list_rows[hid]
         if idx % _DETAIL_PREP_PROGRESS_EVERY == 0:
             progress.info(f"  detail prep: {idx}/{len(rows)}")
@@ -487,8 +495,9 @@ async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = Fals
                 # later run retries.
                 skipped_nodata += 1
                 continue
-            with gzip.open(dp, "wt") as f:
-                json.dump(det, f)
+            if not archive.cloud():
+                with gzip.open(dp, "wt") as f:
+                    json.dump(det, f)
             hand_row, decs = distill_hand(list_row, det)
             hand_rows.append(hand_row)
             fetched_hids.append(hid)
@@ -502,6 +511,8 @@ async def sweep_detail(conn, limit: int | None, *, backfill_skipped: bool = Fals
         if fetched_hids or invalid_hids:
             async with conn.transaction():
                 if fetched_hids:
+                    if archive.cloud():
+                        await archive.save(conn, "detail", {hid: dets[hid] for hid in fetched_hids})
                     await upsert_hands_batch(conn, hand_rows)
                     await conn.execute(
                         "DELETE FROM ledger_decisions WHERE gtow_hand_id = ANY($1::text[])",

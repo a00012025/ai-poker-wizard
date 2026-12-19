@@ -120,17 +120,11 @@ GTOW Analyze / 線下手牌入帳
 
 ## 快速開始
 
-### 自行啟動 Bot
+### 部署 Telegram Webhook
 
-```bash
-uv venv --python 3.12
-uv pip install -r requirements.txt
-cp -n .env.example .env
-# 填好 .env 再啟動
-uv run python -m src.main
-```
+請參閱[部署流程](.claude/skills/deploy/SKILL.md)與[正式環境拓撲](docs/handoffs/extension-3.md)。Cloudflare Worker 接收更新，Queue 將工作交給 CPU 版 Python 服務，Supabase 保存對話。單獨啟動 Python 不會接收訊息。
 
-最小環境是 `BOT_TOKEN` 與 `OPENAI_API_KEY`。OpenAI 負責文字、圖片與線下速記解析，以及 initial coaching 和 follow-up。
+在已完成授權與網域設定的部署主機更新 main 後，執行 `bash scripts/deploy.sh`。OpenAI 負責文字、截圖、線下速記解析和教練追問。
 
 ### 綁定 GTO Wizard
 
