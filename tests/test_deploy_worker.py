@@ -202,3 +202,17 @@ def test_mcp_new_route_reverted_if_discovery_fails(rollout):
     with pytest.raises(RuntimeError):
         worker.main()
     assert "/client/v4/zones/zone/workers/routes/new" in calls
+
+
+def test_catalog_logging_cannot_expose_telegram_url(rollout, caplog, monkeypatch):
+    import logging
+
+    send = httpx.Client.send
+    def log_request(client, request, **kwargs):
+        logging.getLogger("httpx").info("HTTP Request: %s", request.url)
+        return send(client, request, **kwargs)
+
+    monkeypatch.setattr(httpx.Client, "send", log_request)
+    with caplog.at_level(logging.INFO, logger="httpx"):
+        worker.main()
+    assert not any("botfake" in record.getMessage() for record in caplog.records)
