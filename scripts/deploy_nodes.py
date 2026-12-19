@@ -40,6 +40,9 @@ def python_bundle(edge, root, handler, key, extra):
                                 ["python_workers", "disable_python_external_sdk"]),
         "bindings": [{"type": "secret_text", "name": "APW_HAND_KEY", "text": key}, *extra],
     }
+    # Only the default fetch handler can place the downstream SQL RPCs near Supabase.
+    if handler == "worker_hands":
+        metadata["placement"] = {"region": "aws:ap-northeast-2"}
     files = {
         "metadata": (None, json.dumps(metadata), "application/json"),
         "entry.py": ("entry.py", (edge / "entry.py").read_bytes(), "text/x-python"),
