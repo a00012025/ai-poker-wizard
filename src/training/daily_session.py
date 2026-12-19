@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 
 from src.training import daily_plan as plan, daily_store as store
-from src.training.daily_links import daily_link, preflop_link
+from src.training.daily_links import daily_link, preflop_link, variant_count
 from src.training.drill_service import settings_from_trainer_url
 
 log = logging.getLogger(__name__)
@@ -46,16 +46,25 @@ async def today(pool, uid, client, change=None):
             # Read persisted completion and final scores before selecting a retest.
             days = await store.load_days(pool, uid)
     number = plan.current_number(days, datetime.now(plan.TPE))
+    notices = []
     if not days or number > days[-1]["number"]:
-        await store.create_day(pool, uid, number, list(plan.pair_for(number, days)))
+        losses = {}
+        if plan.is_review(number):
+            from src.training.daily_ev import review_losses
+            try:
+                losses = await review_losses(pool, uid)
+            except Exception as exc:
+                log.warning("Daily review ledger unavailable (%s)", type(exc).__name__)
+                notices.append("實戰資料暫時無法讀取，本次依練習紀錄安排複習。")
+        nodes = plan.pair_for(number, days, losses=losses)
+        await store.create_day(pool, uid, number, list(nodes))
         days = await store.load_days(pool, uid)
     if days[-1]["completed_at"]:
         return days, ""
-    notice = ""
     if change:
         day, slot, old, new = change
         if day != number or not await store.replace_slot(pool, uid, day, slot, old, new):
-            notice = "課表已更新或已有練習紀錄，保留原題。"
+            notices.append("課表已更新或已有練習紀錄，保留原題。")
         days = await store.load_days(pool, uid)
     inventory = None
     for i, slot in enumerate(days[-1]["slots"]):
@@ -70,21 +79,26 @@ async def today(pool, uid, client, change=None):
             if inventory is None:
                 inventory = await asyncio.to_thread(client.list_drills)
             binding, url, scope = await asyncio.to_thread(
-                _prepare, client, uid, node, plan.cycle_number(number), inventory)
+                _prepare, client, uid, node, plan.visit_for(number, node, days), inventory)
         except Exception as exc:
             log.warning("Daily drill unavailable (%s, %s)", node, type(exc).__name__)
-            notice = "部分題目無法建立，請確認 GTOW 登入後更新，或更換題目。"
+            notices.append("部分題目無法建立，請確認 GTOW 登入後更新，或更換題目。")
             continue
         await store.bind_slot(pool, uid, number, i, binding.drill_id, url, scope, node,
                               previous_start=slot["started_at"])
-    return await store.load_days(pool, uid), notice
+    return await store.load_days(pool, uid), "\n".join(dict.fromkeys(notices))
 
 
 def library(cycle=None):
-    if cycle is not None:
-        return [(node, cycle) for node in plan.NAMES]
-    from src.training.daily_links import variant_count
-    return [(node, visit) for node in plan.NAMES for visit in range(1, variant_count(node) + 1)]
+    items = []
+    for node in plan.NAMES:
+        count = variant_count(node)
+        if cycle is not None and count > 2:
+            first = 2 * (cycle - 1) % count + 1
+            items.extend(((node, first), (node, first + 1)))
+        else:
+            items.extend((node, visit) for visit in range(1, count + 1))
+    return items
 
 
 def provision(client, uid, cycle=None):
