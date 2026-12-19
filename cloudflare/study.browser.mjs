@@ -80,3 +80,12 @@ test('moving the first example hand to BTN changes the live opponents and its op
   await page.locator('.opening-map [data-slot="A9o"]').click();
   assert.match(await page.locator('.opening-key').innerText(),/UTG.*A9o.*0%/);
 });
+
+test('a full-page capture can include the end of the search directory without scrolling each title into view',async t=>{
+  const page=await article(t,'core-rfi',390);
+  await page.locator('a.find').click();
+  await page.waitForSelector('#results a.lesson');
+  const last=page.locator('#results a.lesson').last();
+  assert.ok(await last.evaluate(el=>el.getBoundingClientRect().top>window.innerHeight));
+  assert.ok(await last.evaluate(el=>el.querySelector('b').checkVisibility({contentVisibilityAuto:true})));
+});

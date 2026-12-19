@@ -91,7 +91,6 @@ footer.wrap span{margin-right:auto}
 .hub{padding-top:44px}
 .hub h2{margin:36px 0 14px;font-size:20px}
 .hub h2 small{font-size:15px;color:var(--dim)}
-.hub .lesson{content-visibility:auto;contain-intrinsic-size:auto 90px}
 .small-hub{max-width:810px;margin:auto}
 .hub .back{margin-bottom:16px}
 .hub p{margin-bottom:18px}
