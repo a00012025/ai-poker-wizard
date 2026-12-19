@@ -64,8 +64,10 @@ test('webhook authenticates before durable enqueue and does not ack failed sends
 test('manual credentials bypass queue storage and cannot redirect', async t => {
   const e=events();
   t.mock.method(globalThis,'fetch',async()=>Response.redirect('https://example.com/',302));
-  const update={update_id:31,message:{from:{id:17},text:'/settoken@mybot test'}};
-  assert.equal((await worker.fetch(telegram(update),e)).status,503);
+  for(const update of [privateCommand("/settoken@mybot test"),
+                       {...privateCommand("/help"),quoted:"/settoken test"}]) {
+    assert.equal((await worker.fetch(telegram(update),e)).status,503);
+  }
   assert.deepEqual(e.sent,[]);
 });
 
@@ -145,4 +147,45 @@ test('completed ticket redelivery never wakes Python or repeats a write', async 
   await worker.queue({messages:[message]},paired());
   assert.deepEqual(urls,['/rest/v1/rpc/claim_companion_operation']);
   assert.ok(message.done && !message.again);
+});
+
+function privateCommand(text) {
+  return {update_id:19,message:{chat:{type:'private',id:17},from:{id:17},text,
+    entities:[{type:'bot_command',offset:0,length:text.split(/\s/)[0].length}]}};
+}
+
+test('short commands reach the normal deduplication check without a queue hop', async t=>{
+  const e={...paired(),BOT_TOKEN:'test'};
+  const claims=[], dispatched=[];
+  t.mock.method(globalThis,'fetch',async (url,init)=>{
+    if(new URL(url).pathname.endsWith('/rpc/claim_telegram_command')) {
+      claims.push(JSON.parse(init.body).p_command);
+      return Response.json({claimed:false});
+    }
+    return Response.json([]);
+  });
+  e.HANDS={fetch:async (_,init)=>{
+    dispatched.push(JSON.parse(init.body).body);
+    return Response.json({next:null});
+  }};
+  for(const text of ['/help','/start','/devices','/live','/live Eff 20bb']) {
+    assert.equal((await worker.fetch(telegram(privateCommand(text)),e)).status,200);
+  }
+  assert.deepEqual(e.sent,[]);
+  assert.deepEqual(claims,['/help','/start','/devices']);
+  assert.deepEqual(dispatched,[privateCommand('/live'),privateCommand('/live Eff 20bb')]);
+});
+
+test('failed fast deliveries retain the original update for retry and long work stays queued', async t=>{
+  const e={...paired(),BOT_TOKEN:'test'};
+  const calls=t.mock.method(globalThis,'fetch',async ()=>Response.json({}, {status:503}));
+  const slow=privateCommand('/ingest');
+  const plain=privateCommand('/live');
+  plain.message.entities=[];
+  const fast=privateCommand('/help');
+  for(const update of [slow,plain]) assert.equal((await worker.fetch(telegram(update),e)).status,200);
+  assert.equal(calls.mock.callCount(),0);
+  assert.equal((await worker.fetch(telegram(fast),e)).status,200);
+  assert.ok(calls.mock.callCount()>0);
+  assert.deepEqual(e.sent,[slow,plain,fast].map(update=>({kind:'telegram',update})));
 });

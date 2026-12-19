@@ -304,39 +304,75 @@ def test_live_redelivery_resumes_13_hands_and_edits_one_message(fresh_postgres, 
 
     async def scenario(conn):
         await migrate(conn)
+        # A burst of simultaneous completions should coalesce into one progress edit.
+        now = 1234567890
+        monkeypatch.setattr("src.live.worker.time", SimpleNamespace(time=lambda: now))
         await conn.execute("INSERT INTO users(user_id) VALUES(7),(42)")
         settings = SimpleNamespace(**vars(env), SQL=SQL(conn), APW_DB_KEY="fixture")
         service = Telegram()
         access = {"token": "fixture", "expiry": (time.time() + 900) * 1000}
         update = event("/live " + "Eff 50bb hero bb Qd7d call\n" * 13, 7, 9)
-        wake = {"kind": "live", "update_id": 9}
+        import asyncio
+        from contextlib import AsyncExitStack
+        ready, release = asyncio.Event(), asyncio.Event()
+        started = set()
 
-        async def post(path="jobs/live", uid=7):
-            body = update if path == "telegram/update" else {"update_id": 9}
+        async def post(index=None, uid=7, db=conn, pause=False):
+            path = "telegram/update" if index is None else "jobs/live"
+            body = update if index is None else {"update_id": 9, "index": index}
+            provider = Provider(None, access)
+            if pause:
+                async def wait_for_peers():
+                    started.add(index)
+                    if len(started) == 5:
+                        ready.set()
+                    await release.wait()
+                    return True
+                provider.ensure_access = wait_for_peers
+            config = SimpleNamespace(**vars(settings))
+            config.SQL = SQL(db)
             status, result = await deliver(dict(path=path, uid=uid, body=body, access=access),
-                                           settings, service, Provider(None, access))
+                                           config, service, provider)
             assert status == 200
             return result["next"]
 
-        assert await post("telegram/update") == wake
-        assert await post(uid=42) is None
-        assert not service.calls
-        for _ in range(12):
-            assert await post() == wake
-        # Queue publication failed after the database committed.
-        assert await post("telegram/update") == wake
+        assert await post() == {"kind": "live", "update_id": 9, "indices": list(range(5))}
+        assert [method for method, _ in service.calls] == ["sendMessage"]
+        assert await post(0, uid=42) is None
+        async with AsyncExitStack() as stack, asyncio.timeout(15):
+            tasks = []
+            host, port = conn._addr
+            for index in range(5):
+                db = await asyncpg.connect(host=host, port=port, user="postgres")
+                stack.push_async_callback(db.close)
+                tasks.append(asyncio.create_task(post(index, db=db, pause=True)))
+            try:
+                await ready.wait()
+                assert await post(5) is None  # Cannot exceed the five-hand window.
+                with pytest.raises(RuntimeError, match="busy"):
+                    await post(0)
+            finally:
+                release.set()
+                wakes = await asyncio.gather(*tasks)
+        assert sorted(w["indices"][0] for w in wakes) == list(range(5, 10))
+        assert (await post())["indices"] == list(range(5, 10))
+        now += 2
+        for index in (9, 8, 7, 6, 5, 12, 11):
+            await post(index)
         with pytest.raises(RuntimeError, match="Telegram offline"):
-            await post()
+            await post(10)
+        assert await post(10) is None
+        assert await post(10) is None
         assert await post() is None
-        assert await post() is None
-        assert await post("telegram/update") is None
         assert grade.call_count == 13
         assert sum(method == "sendMessage" for method, _ in service.calls) == 1
         edits = [b for method, b in service.calls if method == "editMessageText"]
         assert all(b["chat_id"] == 7 and b["message_id"] == 71 for b in edits)
-        assert len(edits) == 14 and edits[-1]["reply_markup"]["inline_keyboard"]
-        for i, edit in enumerate(edits[:-1], 1):
-            assert f"第 {i}/13 手" in edit["text"]
+        assert edits[-1]["reply_markup"]["inline_keyboard"]
+        counts = [int(e["text"].split("/13")[0].split()[-1]) for e in edits[:-1]]
+        assert counts == [1, 6]
+        saved = json.loads(await conn.fetchval("SELECT result_json FROM live_sessions WHERE chat_id=7"))
+        assert [h["idx"] for h in saved["hands"]] == list(range(1, 14))
         assert await conn.fetchval("SELECT count(*) FROM live_sessions WHERE chat_id=7 AND message_id=71") == 1
 
     fresh_postgres(scenario)

@@ -2,6 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {deliver} from './events.js';
 
+test('Telegram dispatch resolves linked access with one user lookup', async t=>{
+  const queries=[], deliveries=[];
+  const env={
+    SUPABASE_URL:'https://test.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+    GTOW_SYNC_PEPPER:'x'.repeat(32),
+    HANDS:{fetch:async (_,init)=>{
+      deliveries.push(JSON.parse(init.body));
+      return Response.json({next:null});
+    }},
+  };
+  t.mock.method(globalThis,'fetch',async url=>{
+    queries.push(new URL(url).searchParams);
+    return Response.json([{user_id:72,gto_access_token:'fixture',
+      gto_access_token_exp:new Date(Date.now()+60000).toISOString()}]);
+  });
+  await deliver(env,{kind:'telegram',update:{update_id:9,message:{from:{id:72},text:'/ingest'}}});
+  assert.equal(deliveries[0].access.token,'fixture');
+  assert.equal(queries.length,1);
+  assert.equal(queries[0].get('user_id'),'eq.72');
+  assert.equal(queries[0].get('gto_refresh_token'),'neq.');
+  assert.doesNotMatch(queries[0].get('select'),/refresh|signing|\*/);
+});
+
 test('ingest uses the assigned user session and preserves identity across continuations', async t => {
   const queued=[], dispatched=[];
   const request_id='3c0b56b5-7e45-4f74-a701-e26d0495733a';
@@ -106,26 +129,61 @@ test('only Bot ingest continues renewal across batches and defers on renewal fai
   assert.deepEqual(deferred.map(r=>[r.user_id,r.request_id]),[[72,request_id],[72,null]]);
 });
 
-test('live retries keep only the same owner and update, including after access expires',async t=>{
-  const queued=[], deliveries=[];
-  const job={kind:'live',uid:72,update_id:9};
+test('only explicit /live commands defer account lookup to grading',async t=>{
+  const deliveries=[];
   const env={
     SUPABASE_URL:'https://test.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
     GTOW_SYNC_PEPPER:'x'.repeat(32),
-    EVENTS:{send:async event=>queued.push(event)},
     HANDS:{fetch:async (_,init)=>{
       deliveries.push(JSON.parse(init.body));
-      return Response.json({next:{...job,uid:71,access:'discard'}});
+      return Response.json({next:null});
+    }},
+  };
+  const fetches=t.mock.method(globalThis,'fetch',async ()=>Response.json([]));
+  async function post(text, length, offset=0) {
+    const entities=length?[{type:'bot_command',offset,length}]:[];
+    await deliver(env,{kind:'telegram',update:{update_id:9,message:{from:{id:72},text,entities}}});
+  }
+  await post('/live',5);
+  await post('/LIVE Eff 20bb',5);
+  await post('/live@mybot\nEff 20bb',11);
+  assert.equal(fetches.mock.callCount(),0);
+  assert.deepEqual(deliveries.map(d=>d.access),[null,null,null]);
+  await post('/live',0);
+  await post('/live_sessions',14);
+  await post('/live',5,1);
+  await post('/live Eff',4);
+  assert.equal(fetches.mock.callCount(),4);
+});
+
+test('live dispatch enqueues five hands then refills slots without copying credentials',async t=>{
+  const batches=[], deliveries=[];
+  const job={kind:'live',uid:72,update_id:9};
+  let indices=[0,1,2,3,4];
+  const env={
+    SUPABASE_URL:'https://test.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+    GTOW_SYNC_PEPPER:'x'.repeat(32),
+    EVENTS:{sendBatch:async batch=>batches.push(batch)},
+    HANDS:{fetch:async (_,init)=>{
+      deliveries.push(JSON.parse(init.body));
+      return Response.json({next:{...job,uid:71,access:'discard',indices}});
     }},
   };
   t.mock.method(globalThis,'fetch',async ()=>Response.json([]));
   await deliver(env,{kind:'telegram',update:{update_id:9,message:{from:{id:72},text:'/live'}}});
-  assert.deepEqual(queued,[job]);
-  await deliver(env,{...queued.shift(),extra:'discard'});
-  assert.deepEqual(deliveries[1],{path:'jobs/live',uid:72,body:{update_id:9},access:null});
-  assert.deepEqual(queued,[job]);
+  assert.deepEqual(batches.shift(),indices.map(index=>({body:{...job,index}})));
+  indices=[5];
+  await deliver(env,{...job,index:0,extra:'discard'});
+  assert.deepEqual(deliveries[1],{path:'jobs/live',uid:72,body:{update_id:9,index:0},access:null});
+  assert.deepEqual(batches.shift(),[{body:{...job,index:5}}]);
+  await deliver(env,job);
+  assert.deepEqual(deliveries[2].body,{update_id:9});
   await assert.rejects(deliver(env,{...job,update_id:10}),/Unexpected live continuation/);
-  assert.deepEqual(queued,[job]);
-  env.EVENTS.send=async ()=>{throw Error('queue unavailable')};
+  for(indices of [[],[0,1,2,3,4,5],[-1],[3,3],[1.5],['1'],null,undefined]) {
+    await assert.rejects(deliver(env,job),/live/);
+  }
+  assert.equal(batches.length,1);
+  indices=[6];
+  env.EVENTS.sendBatch=async ()=>{throw Error('queue unavailable')};
   await assert.rejects(deliver(env,job),/queue unavailable/);
 });

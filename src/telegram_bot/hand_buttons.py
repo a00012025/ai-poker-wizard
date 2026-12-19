@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 from src.coach.followups import extract_followups, suggested_questions
 from src.solver.tree_policy import supports_single_size
-from .delivery import _ResilientStatus, _send_reply
+from .delivery import _alongside_reply, _ResilientStatus, _send_reply
 
 
 def _review_buttons(bot, ctx, study):
@@ -133,13 +133,9 @@ async def handle_followup_button(
     delivered = False
     status_msg = None
     try:
-        try:
-            await query.edit_message_reply_markup(reply_markup=None)
-        except Exception:
-            pass
-
         send = partial(context.bot.send_message, chat_id, read_timeout=10, write_timeout=10, connect_timeout=10)
-        await send(f"💬 {question}")
+        async with _alongside_reply(query.edit_message_reply_markup(reply_markup=None)):
+            await send(f"💬 {question}")
         raw_status = await send("⏳ 查詢中...")
         status_msg = _ResilientStatus(raw_status, log=bot.log, label=label)
 

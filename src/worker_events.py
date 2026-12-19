@@ -17,6 +17,8 @@ async def run(event, env, services, provider):
         if (actor.get("from") or {}).get("id") != uid:
             return 403, {}
     elif path == "jobs/live":
+        if "index" in body and (type(body["index"]) is not int or body["index"] < 0):
+            return 403, {}
         if type(body.get("update_id")) is not int or body["update_id"] <= 0:
             return 403, {}
     elif body.get("uid") != uid or (not access and not bot_import):
@@ -28,7 +30,7 @@ async def run(event, env, services, provider):
     if path == "jobs/live":
         from src.live.worker import advance
         with request_scope(uid, provider.solve):
-            return 200, {"next": await advance(pool, services, body["update_id"])}
+            return 200, {"next": await advance(pool, services, body["update_id"], body.get("index"))}
     if bot_import and not await provider.ensure_access():
         return 200, {"deferred": True}
 

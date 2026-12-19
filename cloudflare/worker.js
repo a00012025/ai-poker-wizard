@@ -11,6 +11,14 @@ const syncPaths = new Set(['/health','/pair/exchange','/device','/status','/toke
 const unavailable = () => Response.json({error:'服務暫時無法使用'}, {status:503});
 
 
+function quickCommand(message) {
+  const entity=message?.entities?.[0];
+  if(message?.chat?.type!=='private' || message.from?.id!==message.chat.id ||
+     entity?.type!=='bot_command' || entity.offset!==0 || !message.text) return false;
+  const command=message.text.split(/\s/,1)[0];
+  return entity.length===command.length && /^\/(start|help|devices|live)$/i.test(command);
+}
+
 async function webhook(request, env) {
   const secret = env.TELEGRAM_WEBHOOK_SECRET;
   if (!secret || request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== secret)
@@ -22,7 +30,10 @@ async function webhook(request, env) {
   const event = {kind:'telegram', update};
   // Neither manual credentials nor messages quoting them belong in a queue.
   if (/settoken/i.test(raw)) await deliver(env, event);
-  else await env.EVENTS.send(event);
+  else if (quickCommand(update.message)) {
+    try { await deliver(env,event); }
+    catch { await env.EVENTS.send(event); }
+  } else await env.EVENTS.send(event);
   return new Response('OK');
 }
 

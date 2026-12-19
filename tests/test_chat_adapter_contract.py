@@ -76,7 +76,7 @@ def test_same_chat_is_serialized_while_different_chats_can_progress():
     assert events == ["first-enter", "other-chat", "first-exit", "same-chat"]
 
 
-def _followup(send, deliver=None):
+def _followup(send, deliver=None, remove=None):
     from src.poker_session import PokerSession
 
     session = object.__new__(PokerSession)
@@ -87,7 +87,7 @@ def _followup(send, deliver=None):
     bot._get_user_refresh_token = AsyncMock(return_value="r")
     bot._send_pending_range_images = AsyncMock()
     query = SimpleNamespace(
-        data="fq:0", answer=AsyncMock(), edit_message_reply_markup=AsyncMock()
+        data="fq:0", answer=AsyncMock(), edit_message_reply_markup=remove or AsyncMock()
     )
     update = SimpleNamespace(
         callback_query=query,
@@ -427,3 +427,42 @@ def test_clear_discards_pending_hand_artifacts(chat):
     session.last_hand_ids = {42: "old", 77: "other"}
     session.clear_session(42)
     assert set(session.pending_images) == set(session.last_hand_ids) == {77}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("blocked", ["upsert_user", "log_message"])
+def test_first_text_status_does_not_wait_for_analytics(chat, blocked):
+    from src.telegram_bot import bot as bot_module
+
+    bot, update, status = chat
+    bot.session_manager.send_message = AsyncMock(return_value="answer")
+    sent = asyncio.Event()
+
+    async def write(*args):
+        await sent.wait()
+
+    async def receive(*args):
+        sent.set()
+        return status
+
+    getattr(bot.db, blocked).side_effect = write
+    bot_module._send_status.side_effect = receive
+    asyncio.run(asyncio.wait_for(bot.handle_message(update, SimpleNamespace()), 3))
+    bot.db.upsert_user.assert_awaited_once_with(7, "user", "User")
+    bot.db.log_message.assert_awaited_once_with(42, "text")
+
+
+@pytest.mark.integration
+def test_followup_question_visible_while_keyboard_removal_pending():
+    sent = asyncio.Event()
+
+    async def remove(**kw):
+        await sent.wait()
+
+    async def send(*args, **kw):
+        sent.set()
+        return FakeStatus()
+
+    _, click = _followup(AsyncMock(return_value="answer"), send, remove)
+    asyncio.run(asyncio.wait_for(click(), 3))
+    assert sent.is_set()

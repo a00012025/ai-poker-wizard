@@ -6,7 +6,7 @@ from src.gtow.api import current_identity, has_scoped_transport
 from src.poker_session import PokerSession
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 from src.telegram_bot import hand_buttons, state
-from src.telegram_bot.delivery import _send_reply
+from src.telegram_bot.delivery import _alongside_reply, _send_reply
 from src.telegram_bot.worker_store import ChatStore
 
 
@@ -87,20 +87,18 @@ async def chat(uid, body, client, rest, tg, *, pool, coach=None):
         return {"fallback": True}
 
     replies = _Replies(uid, session, tg)
-    try:
-        await rest("POST", "/message_logs", dict(chat_id=uid, message_type="photo" if photo else "text"))
-    except Exception:
-        pass
     checkpoint = session.history_checkpoint(uid)
     try:
-        common = dict(user_id=uid, send_gto_callback=replies.summary)
-        if photo:
-            await replies.status("🔍 正在下載圖片...")
-            image = await tg("download", {"file_id": photo[-1]["file_id"]})
-            answer = await session.send_image_message(
-                uid, image, user_text=msg.get("caption") or "", status_callback=replies.status, **common)
-        else:
-            answer = await session.send_message(uid, text, on_status=replies.status, **common)
+        log = rest("POST", "/message_logs", dict(chat_id=uid, message_type="photo" if photo else "text"))
+        async with _alongside_reply(log):
+            common = dict(user_id=uid, send_gto_callback=replies.summary)
+            if photo:
+                await replies.status("🔍 正在下載圖片...")
+                image = await tg("download", {"file_id": photo[-1]["file_id"]})
+                answer = await session.send_image_message(
+                    uid, image, user_text=msg.get("caption") or "", status_callback=replies.status, **common)
+            else:
+                answer = await session.send_message(uid, text, on_status=replies.status, **common)
         if not answer or not answer.strip():
             raise ValueError("No reply")
         await replies.final(answer, bool(photo))

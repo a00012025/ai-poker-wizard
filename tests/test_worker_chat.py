@@ -23,8 +23,11 @@ async def replay():
                 preflop_actions="F-F-F-R2-R5-F-F-F-F", streets=[])
     msg = {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}}
     calls, database, messages = [], [], []
+    first_reply = asyncio.Event()
 
     async def rest(method, path, payload):
+        if path == "/message_logs":
+            await first_reply.wait()
         database.append((path, payload))
         if path == "/rpc/save_chat_hand":
             return "H3515"
@@ -38,6 +41,7 @@ async def replay():
         assert payload["chat_id"] == 42
         if method == "sendMessage":
             messages.append(payload)
+            first_reply.set()
             return {"message_id": len(messages)}
 
     async def post(payload):
@@ -67,7 +71,9 @@ async def replay():
         calls.clear()
         database.clear()
         messages.clear()
-        state = (await turn(message))["state"]
+        first_reply.clear()
+        state = (await asyncio.wait_for(turn(message), 3))["state"]
+        assert sum(path == "/message_logs" for path, _ in database) == 1
         stored = json.loads(zlib.decompress(base64.b64decode(state)))
         assert stored["last"] == "H3515", stored.keys()
         assert stored["context"]["_followup_buttons"]

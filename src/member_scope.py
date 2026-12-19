@@ -9,5 +9,7 @@ def validate_user_id(uid):
 async def bind_member(conn, uid):
     """Call inside a transaction so pooled connections never retain an identity."""
     validate_user_id(uid)
-    await conn.execute("SET LOCAL ROLE apw_member")
-    await conn.execute("SELECT set_config('apw.user_id', $1, true)", str(uid))
+    await conn.execute(
+        "SELECT set_config('role', 'apw_member', true), set_config('apw.user_id', $1, true)",
+        str(uid),
+    )

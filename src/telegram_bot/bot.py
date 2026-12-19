@@ -25,7 +25,7 @@ from src.hands.description import describe_hand
 from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
 from . import accounts, commands, daily, hand_buttons, drills, live, queue, uploads
-from .delivery import _ResilientStatus, _send_reply, _send_status, _TypingLoop
+from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _TypingLoop
 
 _LOG_DIR = Path(__file__).resolve().parent.parent.parent / "logs"
 
@@ -156,11 +156,12 @@ class PokerWizardBot:
         if parse_shared_hand_id(update.message.text or ""):
             await self.drill_command(update, context)
             return
-        await self._handle_authenticated(update, context, self._handle_message_inner)
+        await self._handle_authenticated(update, context, self._handle_message_inner, defer_profile=True)
 
-    async def _handle_authenticated(self, update, context, handle):
-        await self._touch_user(update)
+    async def _handle_authenticated(self, update, context, handle, *, defer_profile=False):
         refresh_token = await self._get_user_refresh_token(update.effective_user.id)
+        if not defer_profile or not refresh_token:
+            await self._touch_user(update)
         if not refresh_token:
             message = update.message or update.callback_query.message
             await message.reply_text(commands.BINDING_GUIDE)
@@ -180,6 +181,7 @@ class PokerWizardBot:
         # pending correction. In shared chats, other users must not consume it.
         resend_pending = self._live_resend_pending.get(chat_id)
         if resend_pending and resend_pending[0] == user_id:
+            await self._touch_user(update)
             _owner_id, sid, hand_idx = self._live_resend_pending.pop(chat_id)
             await self._apply_live_resend(
                 update, context, sid, hand_idx, user_text or ""
@@ -188,11 +190,15 @@ class PokerWizardBot:
 
         # /live capture mode: this message is the live-hand batch
         if chat_id in self._live_pending and chat_id == user_id:
+            await self._touch_user(update)
             self._live_pending.discard(chat_id)
             await self._process_live_batch(update, user_text)
             return
 
-        if self.db:
+        async def record_text():
+            await self._touch_user(update)
+            if not self.db:
+                return
             try:
                 await self.db.log_message(chat_id, "text")
             except Exception:
@@ -201,6 +207,7 @@ class PokerWizardBot:
         # Check if user is referencing a hand from uploaded HH
         hh_hand = await self._find_hh_hand(chat_id, user_text)
         if hh_hand:
+            await record_text()
             self.log.info(
                 f"[{label}] HH follow-up: {hh_hand['hand_id']} "
                 f"{hh_hand['hero_position']} {hh_hand.get('hero_hand')}"
@@ -208,7 +215,8 @@ class PokerWizardBot:
             await self._analyze_hh_hand(update, hh_hand, user_text, refresh_token=refresh_token)
             return
 
-        raw_status = await _send_status(update.message, "🔍 分析中...")
+        async with _alongside_reply(record_text()):
+            raw_status = await _send_status(update.message, "🔍 分析中...")
         status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
 
         await self._run_analysis_reply(

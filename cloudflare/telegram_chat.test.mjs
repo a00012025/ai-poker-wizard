@@ -7,7 +7,7 @@ function message(fields={text:'AA BTN 30bb'}) {
   return {update_id:123,message:{message_id:90,date:12,chat:{id:17,type:'private'},from:user,...fields}};
 }
 function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,snapshot='b2xk',work}={}) {
-  const calls=[],hands=[];
+  const calls=[],hands=[],lookups=[];
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     const request=new Request(url,init);
     const target=new URL(request.url);
@@ -17,6 +17,7 @@ function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,sna
     }
     assert.equal(target.origin,'https://db.example.org');
     if (target.pathname.endsWith('/users')) {
+      lookups.push(target.searchParams.get("gto_refresh_token"));
       assert.equal(target.searchParams.get('user_id'),'eq.17');
       return Response.json(linked?[{user_id:17,gto_access_token:'sample',
         gto_access_token_exp:access?'2099-01-01':'2001-01-01'}]:[]);
@@ -34,14 +35,15 @@ function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,sna
       hands.push(JSON.parse(init.body));
       return work?work(init.signal):Response.json({result});
     }}};
-  return {env,calls,hands};
+  return {env,calls,hands,lookups};
 }
 
 for (const fields of [{text:'CO 15bb'},{photo:[{file_id:'id'}],caption:'CO'}]) {
   test('transfer compressed session and save under same lease for '+Object.keys(fields)[0],async t=>{
-    const {env,calls,hands}=setup(t);
+    const {env,calls,hands,lookups}=setup(t);
     const update=message(fields);
     assert.equal(await handleTelegram(update,env),true);
+    assert.deepEqual(lookups,["neq."]);
     assert.deepEqual(hands[0].body,{message:update.message,state:'b2xk'});
     assert.equal(hands[0].uid,user.id);
     assert.equal(hands[0].access.token,'sample');
