@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {preflop} from "./study/preflop.js";
+import {depthCourse} from "./study/depth-course.js";
+import {reraises} from "./study/reraises.js";
+import {defense} from "./study/defense.js";
+import {focusHand} from "./study/learning.js";
+import allNodes from "./study/data.js";
+
+test("opening and blind-defense examples link to hands that reach each decision",()=>{
+  for(const lesson of [...preflop,...depthCourse,...reraises,...defense]){
+    for(const id of lesson.nodeIds){
+      const {hands}=allNodes[id];
+      const hand=focusHand(lesson,hands);
+      assert.ok(hands[hand]?.reach>0,lesson.id+" "+id);
+    }
+  }
+});
 
 test("preflop curriculum includes every seat, both blinds' options and tournament objectives", () => {
   const covered = new Set(preflop.flatMap(s => s.nodeIds));
@@ -34,13 +49,18 @@ test("first-in chart excludes folds and doesn't count SB limps as raises", () =>
 
 test("BB defense combines calls, small 3bets and jams for each opener", () => {
   const s = lesson("defend");
-  const rows = s.sections.find(section => section.chart).chart.rows;
+  const {rows,label} = s.sections.find(section => section.chart).chart;
   for (const [opener, percent] of rows) {
     const n = nodes["c30-BB-" + opener];
+    const size=n.line[0].split('-').find(a=>a.startsWith("R")).slice(1);
+    assert.ok(label.includes(size+"bb"),opener);
     const fold = n.actions.find(a => a.code === "F");
     assert.ok(Math.abs(percent - (1 - fold.freq) * 100) < 0.06, opener);
   }
   assert.ok(rows.at(-1)[1] > rows[0][1]);
+  const [utg,utg1]=["UTG","UTG+1"].map(seat=>nodes["c30-BB-"+seat]);
+  const call=n=>n.actions.find(a=>a.code==="C").freq;
+  assert.equal(+((call(utg)-call(utg1))*100).toFixed(1),6.8);
 });
 
 test("EV gaps use the correct alternative and preserve sign across different menus", () => {

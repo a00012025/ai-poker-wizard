@@ -19,7 +19,6 @@ test('66 costs against a shove and a small 3bet reverse in the same two seats',(
 });
 test('the linked evidence belongs to the same depth as each lesson',()=>{
   for(const l of cold){
-    assert.ok(l.options[l.answer]&&l.transfer&&l.resolution&&l.rule);
     for(const id of l.nodeIds)assert.ok(l.tags.includes(nodes[id].depth+'bb'));
   }
 });

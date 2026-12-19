@@ -3,23 +3,23 @@ import test from "node:test";
 import nodes from "./study/nodes.json" with {type:"json"};
 import {payout} from "./study/payout.js";
 
-function cases(id, choice) {
+function cases(id, finding) {
   const lesson = payout.find(s => s.id === id);
   assert.ok(lesson, id);
-  assert.match(lesson.options[lesson.answer], choice);
+  assert.match(lesson.feedback, finding);
   const group = lesson.nodeIds.map(k => nodes[k]);
   for (const n of group) assert.deepEqual(n.stacks, group[0].stacks);
   return group;
 }
 
 test("PKO comparisons hold the table constant and preserve the first-in reversal", () => {
-  const [hj,co,pHJ,pCO] = cases("pko-cover", /HJ.*CO/);
+  const [hj,co,pHJ,pCO] = cases("pko-cover", /HJ.*CO.*PKO.*35\.0%.*28\.2%/);
   const open = n => n.actions.find(a=>a.code==="R2").freq;
   assert.ok(open(hj) < open(co) && open(pHJ) > open(pCO));
   assert.deepEqual(pHJ.stacks.slice(3), [38,24,32,36,34]);
   assert.equal(pHJ.hands["33"].freq[1],1);
   assert.equal(pCO.hands["33"].freq[0],1);
-  const [u,p] = cases("pko-target", /A9o/);
+  const [u,p] = cases("pko-target", /A9o.*72\.9%.*PKO.*蓋/);
   assert.equal(p.mode, "PKO");
   assert.equal(u.mode, "ICM");
   assert.equal(p.actor,"UTG");
@@ -28,7 +28,7 @@ test("PKO comparisons hold the table constant and preserve the first-in reversal
 });
 
 test("bubble blind calls and jams move in opposite directions against identical opens", () => {
-  const [a,b] = cases("bubble-pairs", /call/i);
+  const [a,b] = cases("bubble-pairs", /22.*跟注/);
   assert.deepEqual(a.line,b.line);
   assert.equal(a.actor,"BB");
   assert.ok(a.hands["22"].freq.at(-1) > .99 && b.hands["22"].freq[1] === 1);
@@ -36,7 +36,7 @@ test("bubble blind calls and jams move in opposite directions against identical 
 });
 
 test("FT changes blind size menu while BB vs UTG keeps it fixed", () => {
-  const [a,b] = cases("ft-blinds", /4.5/);
+  const [a,b] = cases("ft-blinds", /4\.5bb/);
   assert.equal(a.actions[2].code,"R3.5");
   assert.equal(b.actions[2].code,"R4.5");
   assert.equal(b.hands.AA.freq[2],1);

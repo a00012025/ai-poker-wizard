@@ -13,13 +13,12 @@ test('four preflop lines hold every seat and betting history fixed, including th
       assert.deepEqual(n.line,rows[0].line);
       assert.equal(n.actor,rows[0].actor);
     }
-    assert.ok(lesson.options[lesson.answer]&&lesson.transfer&&lesson.resolution);
   }
 });
 test('charts preserve small blind limp, CO minraise, BTN open jam and BB reshove denominators',()=>{
   const endpoints=[[52.8,83.4],[35.2,19.9],[24.7,36.1],[8.2,8.3]];
   for(const [i,l] of bubbleStrategy.entries()){
-    const rows=l.sections[0].chart.rows;
+    const rows=l.sections[i===2?1:0].chart.rows;
     assert.deepEqual([rows[0][1],rows[3][1]],endpoints[i]);
   }
 });
@@ -35,7 +34,14 @@ test('14.9bb open is not included in the effective jam percentage',()=>{
   const l=bubbleStrategy[2];
   const n=nodes[l.nodeIds[1]];
   assert.equal(n.actions.find(a=>a.code==='R14.9').jam,false);
-  assert.equal(l.sections[0].chart.rows[1][1],13.5);
+  assert.equal(l.sections[1].chart.rows[1][1],13.5);
+});
+
+test('compare the two BTN actions at one node before tracking the BB response by stage',()=>{
+  const sections=bubbleStrategy[2].sections;
+  assert.deepEqual(sections[0].chart.rows.map(([,v])=>v),[.25139,.24742,.0438,.06663]);
+  assert.deepEqual(sections[2].chart.rows.map(([,v])=>v),[25.1,12.7,10.3,11]);
+  assert.equal(sections[3].chart.rows.at(-1)[1],67.3);
 });
 
 test('bubble BB flats against six unopened 2bb raises separate short stack exceptions from the deeper tables',()=>{

@@ -8,9 +8,11 @@ const shapes={SYMMETRIC:'等碼',ASYMMETRIC_NEAR:'非等碼 · 相近',ASYMMETRI
 const tracks={equal:'八人等碼',near:'非等碼 · 相近',far:'非等碼 · 分散'};
 const hasLines=t=>!!Object.keys(t.lines||{}).length;
 const mean=t=>+(t.stacks.reduce((a,b)=>a+b,0)/8).toFixed(2);
-const labels={bf:'Bubble factor',rp:'Risk premium'};
-const fmt=(x,metric)=>x==null?'—':metric==='rp'?(x*100).toFixed(1):x.toFixed(2);
-const stage=t=>t.stage==='FT'?'決賽桌':t.remaining<32?'最後 '+t.remaining+' 人':(100*t.remaining/t.field)+'%';
+const labels={rp:'風險溢價 RP',bf:'泡沫係數 BF'};
+const unit=metric=>metric==='rp'?'百分點':'倍';
+const fmt=(x,metric)=>!Number.isFinite(x)?'—':metric==='rp'?(x*100).toFixed(1):x.toFixed(2);
+const unitLabel=metric=>labels[metric]+'（'+unit(metric)+'）';
+const stage=t=>t.stage==='FT'?'決賽桌':t.remaining<32?'最後 '+t.remaining+' 人':'剩 '+t.remaining+' 人 · '+(100*t.remaining/t.field)+'%';
 
 export function pair(t,h,v){
   const k=h*8+v;
@@ -27,98 +29,133 @@ export function finalTables(rows,field,shape,examples){
     (!examples||hasLines(t))).sort((a,b)=>mean(a)-mean(b));
 }
 
-function timeline(t,h,v,metric){
+function change(h,v,metric,list){
+  const read=n=>list.find(x=>x.remaining===n);
+  const sample=n=>read(n)&&pair(read(n),h,v)[metric];
+  const from=sample(180),to=sample(152);
+  if(!Number.isFinite(from)||!Number.isFinite(to))return '這組對位缺少泡沫期資料。';
+  const a=fmt(from,metric),b=fmt(to,metric);
+  const movement=a===b?'兩次都約為 '+a:'從 '+a+(to>from?' 升到 ':' 降到 ')+b;
+  return `從剩 180 人到 152 人，${seats[h]} 對 ${seats[v]} 的 ${metric.toUpperCase()} ${movement} ${unit(metric)}。`;
+}
+
+// Use equal space for each sampled tournament stage. Only connect adjacent data.
+export function timeline(t,h,v,metric){
   const list=trajectory(tables,t);
   const values=list.map(x=>pair(x,h,v)[metric]);
-  const max=Math.max(.001,...values.filter(Number.isFinite));
-  const bars=list.map((x,i)=>{
-    const value=values[i];
-    return `<button data-step="${x.id}" aria-pressed="${x.id===t.id}" class="${x.stage.startsWith('BUBBLE')?'bubble':''}">
-      <strong>${stage(x)}</strong><span>${x.remaining} 人</span>
-      <i><b style="--rise:${100*value/max}%"></b></i><em>${fmt(value,metric)}</em></button>`;
+  const floor=metric==='bf'?1:0;
+  const scale=Math.max(.001,...values.filter(Number.isFinite).map(n=>n-floor));
+  const points=values.map((n,i)=>Number.isFinite(n)?[i*100+50,93-86*(n-floor)/scale]:null);
+  const path=points.map((p,i)=>p?(points[i-1]?'L':'M')+p.join(','):'').join(' ');
+  const steps=list.map((x,i)=>{
+    const label=fmt(values[i],metric);
+    const pos=points[i]?.[1];
+    return `<button data-step="${x.id}" aria-pressed="${x.id===t.id}" class="${x.stage.startsWith('BUBBLE')?'bubble':''}"
+      aria-label="${stage(x)}，${labels[metric]} ${label} ${unit(metric)}" style="--y:${pos??50}%">
+      <span class="phase-point${pos==null?' missing':''}"><em>${label}</em></span>
+      <span class="phase-label">${x.remaining}</span></button>`;
   });
-  const a=list.find(x=>x.remaining===180),b=list.find(x=>x.remaining===152);
-  const before=a&&pair(a,h,v).rp,after=b&&pair(b,h,v).rp;
-  const note=Number.isFinite(before)&&Number.isFinite(after)?
-    `剩 180 人到 152 人，${seats[h]} 對 ${seats[v]} 的 RP 從 ${fmt(before,'rp')} 變成 ${fmt(after,'rp')} 個百分點。再點剩 100 人，看進錢圈之後，這個變化還在嗎？`:'這組對位缺少泡沫期資料，先看有數字的階段。';
-  return `<h3>${seats[h]} 對 ${seats[v]}　·　${labels[metric]}${metric==='rp'?'（百分點）':''}</h3>
-    <div class="phase-river">${bars.join('')}</div>
-    <small>按階段切換。色條從零起算，橘色是三個泡沫樣本。每格代表一個解，間距不代表淘汰人數。</small>
-    <p>${note} 桌上八家籌碼固定，其他桌的籌碼和獎金結構仍可能不同。</p>`;
+  return `<section class="risk-trend">
+    <h3>${seats[h]} 對 ${seats[v]} 的 ${metric.toUpperCase()} 怎麼變？</h3>
+    <div class="phase-legend"><span>點選剩餘人數</span><span>接近泡沫</span></div>
+    <div class="phase-river">
+      <svg aria-hidden="true" viewBox="0 0 ${points.length*100} 100" preserveAspectRatio="none">
+        <path d="${path}" fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      </svg>${steps.join('')}
+    </div>
+    <p>${change(h,v,metric,list)}</p>
+    <small>每個點代表一個賽程樣本。八家籌碼固定，其他桌的籌碼和剩餘獎金分布仍會變動。</small>
+  </section>`;
 }
 
 function matrix(t,h,v,metric){
   const vals=t[metric]||[];
   const numbers=vals.filter(Number.isFinite);
   const hi=Math.max(...numbers),lo=Math.min(...numbers);
+  const heading=p=>p==='UTG+1'?'UTG<sup>+1</sup>':p;
   const rows=seats.map((a,i)=>{
     const cells=seats.map((b,j)=>{
-      if(i===j)return '<td>·</td>';
       const n=vals[i*8+j];
+      if(i===j||!Number.isFinite(n))return '<td>—</td>';
       const r=(n-lo)/(hi-lo||1);
-      const tint=n==null?'transparent':`hsl(${201-r*188} 45% ${18+19*r}%)`;
-      return `<td><button data-vs="${i}-${j}" aria-label="${a} 對 ${b} ${labels[metric]} ${fmt(n,metric)}" style="background:${tint}" aria-pressed="${i===h&&j===v}">${fmt(n,metric)}</button></td>`;
+      const tone=Math.round(4*r);
+      return `<td><button data-vs="${i}-${j}" data-tone="${tone}" aria-label="${a} 對 ${b}，${labels[metric]} ${fmt(n,metric)} ${unit(metric)}" aria-pressed="${i===h&&j===v}">${fmt(n,metric)}</button></td>`;
     });
-    return `<tr><th scope="row">${a}</th>${cells.join('')}</tr>`;
+    return `<tr><th scope="row">${heading(a)}</th>${cells.join('')}</tr>`;
   });
-  return `<div><h3>列看自己，欄看對手</h3>
-    <table class="risk-map"><thead><tr><th>${metric.toUpperCase()}</th>${seats.map(a=>`<th scope="col">${a}</th>`).join('')}</tr></thead>
-    <tbody>${rows.join('')}</tbody></table>
-    <small>點任一格換對位。${metric==='rp'?'RP 單位是百分點。':'BF 顯示倍數。'}暖色表示在這一桌相對較高。— 代表缺資料。${numbers.length} / 56 組有值。</small>${spotlight(t,h)}</div>`;
+  return `<details class="risk-extra" data-panel="map"><summary>全桌對照 · ${numbers.length} 組對位</summary>
+    <small>左邊找自己，上方找對手。顏色越深，這一桌的 ${metric.toUpperCase()} 越高。點格子切換對位。</small>
+    <table class="risk-map" aria-label="${unitLabel(metric)}"><thead><tr><th>${metric.toUpperCase()}</th>${seats.map(a=>`<th scope="col">${heading(a)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.join('')}</tbody></table></details>`;
 }
 
-export function rivals(t,h){
-  return seats.map((_,j)=>j).filter(j=>j!==h&&Number.isFinite(pair(t,h,j).rp))
-    .sort((a,b)=>pair(t,h,b).rp-pair(t,h,a).rp);
+export function rivals(t,h,metric='rp'){
+  return seats.map((_,j)=>j).filter(j=>j!==h&&Number.isFinite(pair(t,h,j)[metric]))
+    .sort((a,b)=>pair(t,h,b)[metric]-pair(t,h,a)[metric]);
 }
 
-function spotlight(t,h){
-  const sorted=rivals(t,h);
-  if(sorted.length<2)return '';
-  const strongest=sorted[0],weakest=sorted.at(-1);
-  const gap=pair(t,h,strongest).rp-pair(t,h,weakest).rp;
-  if(gap<.001)return '<p>不同對手帶來的 RP 差距不到 0.1 個百分點。若防守策略差很多，先比較各位置的開池範圍和尺寸。</p>';
-  const jump=j=>`<button class="secondary" data-vs="${h}-${j}">${seats[j]} · ${t.stacks[j]}bb</button>`;
+function opponents(t,h,v,metric){
+  const sorted=rivals(t,h,metric);
+  if(!sorted.length)return '<p>沒有這個位置的對位數據。</p>';
+  const value=i=>pair(t,h,i)[metric];
+  const max=value(sorted[0]),min=value(sorted.at(-1));
+  const same=fmt(max,metric)===fmt(min,metric);
+  const highest=sorted.filter(i=>fmt(value(i),metric)===fmt(max,metric));
   const deepest=Math.max(...sorted.map(j=>t.stacks[j]));
-  const counter=sorted.filter(j=>t.stacks[j]===deepest).every(j=>pair(t,h,strongest).rp-pair(t,h,j).rp>=.001);
-  return `<p>固定 ${seats[h]} 的位置，逐一比較其餘 ${sorted.length} 家，最高和最低的 RP 相差 ${fmt(gap,'rp')} 個百分點。${counter?'這桌造成最高風險溢價的對手，籌碼比最大碼少。比較兩組對位，看看輸掉底池各剩多少籌碼，贏下底池又能增加多少獎金期望。':''}</p>
-    最高 ${jump(strongest)}　最低 ${jump(weakest)}`;
+  const counter=highest.every(i=>t.stacks[i]<deepest);
+  const note=same?'換了對手，這項數值幾乎不變。接下來比較各位置的開池範圍和尺寸。':
+    counter?'這桌讓你最有壓力的對手，籌碼比最大碼少。點選對手，比較各自打光後剩多少籌碼。':
+    '點選另一家，看看輸了底池還剩多少籌碼。';
+  return `<section class="risk-rivals"><h3>固定 ${seats[h]}，換一個對手</h3>
+    <small>${unitLabel(metric)} · 由高到低</small>
+    <div class="risk-ranking">${sorted.map(j=>`<button data-rival="${j}" aria-pressed="${j===v}">
+      <b>${seats[j]}</b><span>${t.stacks[j]}bb</span>
+      <i><i style="width:${100*value(j)/(max||1)}%"></i></i>
+      <strong>${fmt(value(j),metric)}</strong></button>`).join('')}</div><small>${note}</small></section>`;
 }
 
-function duel(t,h,v){
-  const forward=pair(t,h,v),back=pair(t,v,h);
+function duel(t,state){
+  const {hero:h,villain:v,metric}=state;
   const a=t.stacks[h],b=t.stacks[v];
   const short=Math.min(...t.stacks.filter((_,i)=>i!==h&&i!==v));
-  const risk=a===b?'兩家等碼，輸的人出局。':a>b?
-    `${seats[h]} 可以淘汰 ${seats[v]}，輸了仍剩約 ${+(a-b).toFixed(2)}bb。`:
-    `${seats[h]} 輸了就出局，${seats[v]} 輸了仍剩約 ${+(b-a).toFixed(2)}bb。`;
-  const sides=[forward,back].map((p,i)=>`<div><b>${seats[i?v:h]} → ${seats[i?h:v]}</b>
-    <strong>${fmt(p.rp,'rp')}</strong><small>RP 百分點</small><span>BF ${fmt(p.bf,'bf')}</span></div>`);
-  return `<aside class="risk-card"><div class="eyebrow">${seats[h]} ${a}bb　×　${seats[v]} ${b}bb</div>
-    <div class="risk-both">${sides.join('')}</div>
-    <p>先不計盲注和死錢。${risk}另外六家最短還有 ${short}bb。${short<Math.min(a,b)?'若短碼先出局，其他人即使沒有參與這手牌，也可能因此多拿一階獎金。':'再把最短碼移到別的位置，誰的出局風險改變了？'}</p>
-    <button class="secondary" data-reverse>交換視角 ⇄</button> <a href="#icm-price">看三人算例 →</a></aside>`;
+  const risk=a===b?'兩家等碼，輸的人出局。':
+    `${seats[a>b?v:h]} 輸了會出局，${seats[a>b?h:v]} 輸了還有 ${+Math.abs(a-b).toFixed(2)}bb。`;
+  const seatOptions=Object.fromEntries(seats.map((p,i)=>[i,p+' '+t.stacks[i]+'bb']));
+  const sides=[h,v].map((i,k)=>{
+    const j=k?h:v;
+    const p=pair(t,i,j)[metric];
+    return `<div class="risk-side">${selectControl(state,k?'villain':'hero',k?'對手':'觀察位置',seatOptions)}
+      <div class="risk-reading"><b>${seats[i]} 對 ${seats[j]}</b>
+        <strong>${fmt(p,metric)}</strong><small>${unit(metric)}</small></div></div>`;
+  });
+  return `<section class="risk-card">
+    <h3>${metric==='rp'?'打光時，比 ChipEV 多需要多少勝率？':'輸掉的獎金期望是贏到的幾倍？'}</h3>
+    <div class="risk-both">${sides[0]}<button type="button" data-reverse aria-label="交換視角" title="交換視角">⇄</button>${sides[1]}</div>
+    <p>${risk}其他六家裡，最短的有 ${short}bb。</p>
+    <small>先忽略盲注和死錢。${short<Math.min(a,b)?'若這家短碼先出局，兩人都有機會多拿一階獎金。':''}</small>
+    </section>`;
 }
 
 function selector(t,state,final){
-  if(!final)return selectControl({track:t.track},'track','固定籌碼分布',tracks);
+  if(!final)return selectControl({track:t.track},'track','籌碼分布',tracks);
   const rows=finalTables(tables,t.field,state.shape,state.examples);
-  const opts=Object.fromEntries(rows.map(x=>[x.id,`${hasLines(x)?'◆ ':''}均 ${mean(x)}bb　${x.stacks.join(' / ')}`]));
+  const opts=Object.fromEntries(rows.map((x,i)=>[x.id,`${i+1} · 均 ${mean(x)}bb · ${Math.min(...x.stacks)}–${Math.max(...x.stacks)}bb${hasLines(x)?' · 附策略':''}`]));
   const shapeOptions=Object.fromEntries(Object.entries(shapes).filter(([k])=>finalTables(tables,t.field,k,state.examples).length));
   return `${selectControl(t,'field','參賽人數',{1000:'1,000 人',200:'200 人'})}
-    ${selectControl(state,'shape','分布',{all:'全部',...shapeOptions})}
-    ${selectControl(t,'id',`${rows.length} 組 · ◆ 附翻前節點`,opts)}
-    ${finalTables(tables,t.field,'all',true).length?`<label class="risk-check"><input type="checkbox" data-examples ${state.examples?'checked':''}> 只看附策略</label>`:''}`;
+    ${selectControl(state,'shape','籌碼分布',{all:'全部',...shapeOptions})}
+    ${selectControl(t,'id',`決賽桌配置（${rows.length} 組）`,opts)}`;
 }
 
 function lesson(final){
-  return `<div class="eyebrow">${final?'FINAL TABLE':'ROAD TO THE BUBBLE'}　/　8 MAX　·　ICM</div>
-    <h1>${final?'同樣剩 20bb，面對誰的全下需要更高勝率？':'越接近泡沫，哪些位置需要收緊跟注範圍？'}</h1>
-    <p>${final?'桌上還有人只剩 10bb。拿 20bb 跟大碼打光，輸了就比短碼更早出局。改成跟這家 10bb 打光，輸了還有一半籌碼。點選兩個位置，對照雙方各自承擔的風險。':'固定八個位置的籌碼，從千人賽剩 750 人一路比較到決賽桌。先選 180、160、152 人這三個階段，觀察誰的風險溢價變化最大，再對照下方的開池和防守範圍。'}</p>
-    <details open><summary>先看懂這兩個數字</summary>
-      <p>ICM 用各家籌碼估算獎金期望。Bubble factor（BF）衡量兩家打光時，輸掉的獎金期望相對贏到的有幾倍。Risk premium（RP）表示與 ChipEV 相比，打光所需勝率多了幾個百分點。</p>
-      <p>假設等額對賭、沒有死錢，輸了損失 2，贏了只多 1，BF 就是 2。打平要贏 2 ÷ 3，約 66.7%，比 50% 多 16.7 個百分點。實際底池有盲注，還可能有人沒說話。下圖是 Wizard 對整桌配置給的參考值，不能直接加在每個跟注的底池賠率上。</p>
-    </details>`;
+  const title=final?'決賽桌的全下壓力':'從泡沫期到決賽桌';
+  return `<div class="eyebrow">ICM　／　${final?'八人桌':'千人賽'}</div><h1>${title}</h1>`;
+}
+
+function explanation(){
+  return `<details class="risk-extra" data-panel="guide"><summary>怎麼讀風險溢價和泡沫係數？</summary>
+    <p>ICM 用各家籌碼估算獎金期望。泡沫係數（Bubble factor，BF）是打光輸掉的獎金期望除以贏到的獎金期望。風險溢價（Risk premium，RP）是跟 ChipEV 相比，打平所需勝率多出的百分點。</p>
+    <p>假設等額對賭、沒有死錢，輸了損失 2，贏了只多 1，BF 就是 2。打平要贏 2 ÷ 3，約 66.7%，比 50% 多 16.7 個百分點。實際底池有盲注，也可能還有人沒表態，不能直接把 RP 加到每一次跟注的底池賠率上。</p>
+    <a href="#icm-price">看三人算例 →</a></details>`;
 }
 
 function pressurePath(t,h,v,metric,final){
@@ -139,6 +176,30 @@ export function pressurePreset(parts){
   return {id,hero:+h,villain:+v,final,pressureMetric};
 }
 
+function board(t,final,state){
+  const {hero:h,villain:v,metric}=state;
+  const largest=Math.max(...t.stacks);
+  const heights=t.stacks.map((s,i)=>`<button data-seat="${i}" aria-pressed="${h===i}" class="${v===i?'rival':''}"
+      aria-label="觀察 ${seats[i]} ${s}bb"><span>${seats[i]}</span><b>${s}</b><i style="--stack:${s/largest*100}%"></i></button>`);
+  const examples=final&&finalTables(tables,t.field,'all',true).length?
+    `<label class="risk-check"><input type="checkbox" data-examples ${state.examples?'checked':''}> 只看附策略的配置</label>`:'';
+  const opponentView=opponents(t,h,v,metric);
+  return `<style>${pressureStyle}</style><section class="pressure">
+    ${lesson(final)}
+    <div class="risk-controls ${final?'final':''}">${selector(t,state,final)}
+      ${selectControl(state,'metric','比較指標',labels)}
+      ${examples}
+    </div>
+    <div class="risk-stage"><strong>${final?shapes[t.shape]:stage(t)}</strong><span>點籌碼換位置 · 單位 bb</span></div>
+    <div class="chip-sky">${heights.join('')}</div>
+    <div class="risk-pair">${duel(t,state)}${final?opponentView:timeline(t,h,v,metric)}</div>
+    ${final?'':`<details class="risk-extra" data-panel="rivals"><summary>比較 ${seats[h]} 面對七家的壓力</summary>${opponentView}</details>`}
+    ${matrix(t,h,v,metric)}${explanation()}
+    <div class="risk-links">${share(pressurePath(t,h,v,metric,final))}
+    <a href="${final?'#icm':'#final'}">${final?'比較泡沫前後':'探索決賽桌配置'} →</a></div>
+    </section><div class="risk-strategy"></div>`;
+}
+
 export function explore(el,final,preset){
   const pool=tables.filter(t=>t.field===1000&&t.track);
   let t=preset?.id?tables.find(x=>x.id===preset.id):preset?pool.find(x=>x.track===preset.track&&x.remaining===preset.remaining):pool.find(x=>final?x.stage==='FT'&&x.track==='far':x.remaining===152&&x.track==='near');
@@ -146,27 +207,8 @@ export function explore(el,final,preset){
   const strategy={spot:preset?.spot,hand:preset?.hand,metric:preset?.metric};
   const state={hero:Number(preset?.hero??5),villain:Number(preset?.villain??7),metric:preset?.pressureMetric??'rp',examples:false,shape:'all'};
   function paint(){
-    const {hero:h,villain:v,metric}=state;
-    const heights=t.stacks.map((s,i)=>`<button data-seat="${i}" aria-pressed="${h===i}" class="${v===i?'rival':''}">
-      <b>${s}</b><i style="height:${s/Math.max(...t.stacks)*75}px"></i>${seats[i]}</button>`);
-    const seatOptions=Object.fromEntries(seats.map((p,i)=>[i,p]));
-    el.innerHTML=`<style>${pressureStyle}</style><section class="atlas pressure">
-      ${lesson(final)}
-      <div class="filters controls">
-        ${selector(t,state,final)}
-        ${selectControl(state,'hero','觀察位置',seatOptions)}
-        ${selectControl(state,'villain','對手',seatOptions)}
-        ${selectControl(state,'metric','顯示',labels)}
-      </div>
-      <div class="eyebrow">${shapes[t.shape]}　/　均 ${mean(t)}bb　/　${stage(t)}　·　剩 ${t.remaining} 人</div>
-      ${share(pressurePath(t,h,v,metric,final))}
-      <div class="chip-sky">${heights.join('')}</div>
-      <small>點籌碼切換觀察位置。薄荷色代表選定的位置，橘色代表對手。單位為 bb，已扣 ante。</small>
-      ${final?'':timeline(t,h,v,metric)}
-      <div class="risk-pair">${matrix(t,h,v,metric)}${duel(t,h,v)}</div>
-      <a class="secondary" href="${final?'#icm':'#final'}">${final?'固定碼量，看進錢圈前後':'換決賽桌的籌碼分布'} →</a></section>
-      <div class="risk-strategy"></div>`;
-    strategyPanel(el.querySelector('.risk-strategy'),t,h,v,final,strategy);
+    el.innerHTML=board(t,final,state);
+    strategyPanel(el.querySelector('.risk-strategy'),t,state.hero,state.villain,final,strategy);
   }
   function setSeat(key,n){
     const other=key==='hero'?'villain':'hero';
@@ -174,9 +216,9 @@ export function explore(el,final,preset){
     state[key]=n;
   }
   function refresh(src){
-    const open=el.querySelector('details').open;
+    const open=[...el.querySelectorAll('.pressure [data-panel][open]')].map(d=>d.dataset.panel);
     paint();
-    el.querySelector('details').open=open;
+    for(const d of el.querySelectorAll('.pressure [data-panel]'))d.open=open.includes(d.dataset.panel);
     el.querySelector(src)?.focus({preventScroll:true});
   }
   el.onclick=e=>{
@@ -184,17 +226,22 @@ export function explore(el,final,preset){
     if(!b)return;
     const d=b.dataset;
     if(d.step)t=tables.find(x=>x.id===d.step);
-    else if(d.seat) setSeat('hero',+d.seat);
+    else if(d.seat)setSeat('hero',+d.seat);
+    else if(d.rival)setSeat('villain',+d.rival);
     else if(d.vs)[state.hero,state.villain]=d.vs.split('-').map(Number);
     else if(b.hasAttribute('data-reverse'))[state.hero,state.villain]=[state.villain,state.hero];
     else return;
+    if(!d.step)strategy.spot=undefined;
     const attr=Array.from(b.attributes).find(x=>x.name.startsWith('data-'));
     refresh(`[${attr.name}="${attr.value}"]`);
   };
   el.onchange=e=>{
     if(!e.target.closest('.pressure'))return;
     const k=e.target.dataset.filter,value=e.target.value;
-    if(k==='hero'||k==='villain') setSeat(k,+value);
+    if(k==='hero'||k==='villain'){
+      setSeat(k,+value);
+      strategy.spot=undefined;
+    }
     else if(k==='metric')state.metric=value;
     else if(k==='id')t=tables.find(x=>x.id===value);
     else if(k==='track')t=pool.find(x=>x.track===value&&x.remaining===t.remaining);
@@ -210,14 +257,4 @@ export function explore(el,final,preset){
     refresh(k?`[data-filter="${k}"]`:'[data-examples]');
   };
   paint();
-}
-
-export function pressure(el,final){
-  el.innerHTML=`<section class="atlas narrow">${lesson(final)}
-    <div class="challenge"><h2>你有 20bb，左邊玩家有 10bb，右邊玩家有 40bb。分別和他們單挑全下，誰能淘汰你？</h2>
-    <div class="choices"><button>10bb</button><button>40bb</button></div></div></section>`;
-  el.querySelectorAll('.choices button').forEach((b,i)=>b.onclick=()=>{
-    explore(el,final);
-    el.querySelector('.pressure')?.insertAdjacentHTML('afterbegin',`<p>${i?'沒錯。':'再算一次。'}輸給 40bb 的對手就會出局，輸給 10bb 的對手還剩 10bb。要決定能不能接推，接著要比較獎金風險、底池賠率和對手的推牌範圍。</p>`);
-  });
 }

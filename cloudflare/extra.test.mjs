@@ -20,8 +20,8 @@ test('nonuniform stacks stay in the same scenario across actors',()=>{
 
 test('blind branches isolate limp from open and ignore earlier folds',()=>{
   const group=study.drill('b','bc30-C-R3.5');
-  assert.equal(group.row.first,'SB Limp');
-  assert.ok(group.choices.first.includes('SB Raise'));
+  assert.equal(group.row.first,'SB 補盲');
+  assert.ok(group.choices.first.includes('SB 加注'));
   assert.equal(group.change('setup','50bb'),'bc50-C-R3.5');
 });
 
@@ -56,8 +56,8 @@ test('blind battle share keeps the hand across both adjacent decisions',()=>{
   const parts=['extra','b','bc30-C-R3.5','A5s'];
   assert.deepEqual(study.extraPreset(parts),{kind:'b',id:parts[2],hand:'A5s'});
   const text=study.extraText(parts);
-  assert.match(text,/SB Limp/);
-  assert.match(text,/Call.*100\.00%.*1\.660/);
+  assert.match(text,/SB 補盲/);
+  assert.match(text,/跟注.*100\.00%.*1\.660/);
   assert.ok(text.includes('extra/b/c30-BB-limp/A5s.md'));
   assert.ok(text.includes('extra/b/bc30-C-R3.5-RAI/A5s.md'));
 });
@@ -67,12 +67,32 @@ test('squeeze and cold 4bet perspectives link to the opener path outside their o
   assert.ok(sq.includes('extra/sq/sq30-CO-BTN-BB-jam/A5s.md'));
   const cold=study.extraText(['extra','cold','x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5','A5s']);
   assert.ok(cold.includes('spot/d20-UTG-SB-2/A5s.md'));
-  assert.match(cold,/All in.*-0\.143.*0\.143/);
+  assert.match(cold,/全下.*-0\.143.*0\.143/);
 });
 test('unknown, mismatched or malformed extra paths are rejected',()=>{
   const p=['extra','sq','sq30-CO-BTN-BB','A5s'];
   for(const bad of [null,p.slice(1),p.with(1,'b'),p.with(1,'constructor'),p.with(2,'__proto__'),p.with(3,'A5'),p.with(3,'<html>'),[...p,'extra']]){
     assert.equal(study.extraPreset(bad),null);
     assert.equal(study.extraText(bad),null);
+  }
+});
+
+test('the CO vs BTN asymmetric squeeze nodes keep the caller and sibling blind in the same drill',()=>{
+  for(const prefix of ['as30','ai30']){
+    const id=prefix+'-SB-sq';
+    assert.ok(study.extraPreset(['extra','sq',id,'77']));
+    const group=study.drill('sq',id);
+    assert.equal(group.parent,prefix+'-BTN');
+    assert.equal(group.row.caller,'BTN');
+    assert.equal(group.change('defender','BB'),prefix+'-BB-sq');
+    assert.ok(group.next.includes(prefix+'-CO-sq'));
+  }
+});
+
+test('squeeze and blind paths keep the sizing after translating the solver actions',()=>{
+  for(const [kind,id,size] of [['b','bc30-C-R3.5','3.5bb'],['sq','as30-CO-sq','8bb']]){
+    const text=study.extraText(['extra',kind,id,'A5s']).replace(/\(https:[^)]+\)/g,'');
+    assert.doesNotMatch(text,/\b(?:RAI|R\d+|F-F|MTTMRonlyGeneral|MTTGeneral)\b/);
+    assert.ok(text.includes(size));
   }
 });

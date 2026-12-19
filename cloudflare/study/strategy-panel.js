@@ -4,9 +4,11 @@ import nodes from './data.js';
 import {seats,selectControl} from './pair-grid.js';
 import {renderEvidence,approximate,matrixCells} from './evidence.js';
 
+import {actionColors} from './action-colors.js';
+import {events,describe,historyText,stageText} from './notation.js';
+
 const numeric=x=>(x*100).toFixed(1)+'%';
-const colors={fold:'#65748d',call:'#64e1b4',raise:'#ffbd79',jam:'#f18cbe'};
-const labels={fold:'蓋',call:'跟／補／過',raise:'非全下加注',jam:'推'};
+const labels={fold:'蓋牌',call:'跟注／補盲／過牌',raise:'非全下加注',jam:'全下'};
 const exact=new Map();
 const index=new Map(tables.map(t=>['MTTGeneral_ICM8m'+t.field+'PT'+t.stage+'/'+t.stacks,t]));
 
@@ -51,10 +53,13 @@ export function actionShares(n,hand){
 
 function name(key){
   const [seat,other]=key.split('-');
-  if(!other)return seat+' 未開池';
+  if(!other)return seat+' 開池決策';
   if(other==='limp')return 'BB 對 SB 補盲';
-  const line=other==='BB3'?'BB 3bet':other==='BTN4'?'BTN 4bet':other+' open';
-  return seat+' 對 '+line+(key.endsWith('-jam')?' jam':'');
+  const jam=key.endsWith('-jam');
+  if(other==='BB3'||other==='BTN4'){
+    return seat+' 對 '+(other==='BB3'?'BB 3bet':'BTN 4bet')+(jam?' 全下':'');
+  }
+  return seat+' 對 '+other+(jam?' 直接推':' 開池');
 }
 
 function variants(t,final,key){
@@ -72,11 +77,26 @@ function variants(t,final,key){
 
 function row({id,title,table},t,hand,h,v,metric){
   const n=nodes[id],s=actionShares(n,hand);
-  const mix=s?Object.entries(s).map(([k,x])=>`<i style="background:${colors[k]};width:${x*100}%"></i>`).join(''):'';
+  const mix=s?Object.entries(s).map(([k,x])=>`<i style="background:${actionColors[k]};width:${x*100}%"></i>`).join(''):'';
   const rp=table?.rp[h*8+v];
-  return `<button data-review="${id}" aria-pressed="${table===t}" class="icm-row">
-    <span>${table===t?'◆ ':''}${title}<small>${n.actor} ${n.depth}bb · ${n.line[0].split('-').filter(a=>a!=='F').join(' → ')||'未開池'}　${rp!=null?'RP '+(100*rp).toFixed(1)+' pp':''}</small></span>
-    <span class="icm-bar">${mix}</span><b>${s?numeric(s[metric]):'—'}</b></button>`;
+  const caption=table===t?'ICM':title;
+  const line=events(n).filter(a=>a.code!=='F').map(describe).join(' → ')||'未開池';
+  const approx=hand&&!n.hands[hand]?'約 ':'';
+  const value=s?approx+numeric(s[metric]):'—';
+  const distribution=s?Object.entries(s).filter(([,p])=>p>0).map(([a,p])=>labels[a]+' '+numeric(p)).join('，'):'沒有資料';
+  return `<button data-review="${id}" class="icm-row" aria-label="${caption}，${approx}${distribution}，查看範圍與 EV">
+    <span>${caption}<small>${n.actor} ${n.depth}bb · ${line}${rp!=null?' · RP '+(100*rp).toFixed(1):''}</small></span>
+    <span class="icm-bar" title="${distribution}">${mix}</span><b>${value}</b></button>`;
+}
+
+export function comparison(t,h,v,final,{spot,hand,metric}){
+  const data=variants(t,final,spot);
+  const render=d=>row(d,t,hand,h,v,metric);
+  const primary=data.filter(d=>!d.table||d.table===t);
+  const more=data.filter(d=>d.table&&d.table!==t);
+  const detail=final?'各組籌碼依 UTG 到 BB 排列，另列三組基準桌及 BTN 碼量相同的配置。':'固定八家籌碼，對照各階段有收錄的解。';
+  return primary.map(render).join('')+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
+    <small>${detail}</small>${more.map(render).join('')}</details>`:'');
 }
 
 const samples=Object.fromEntries(matrixCells(nodes['c30-UTG']).map(({name})=>[name,name]));
@@ -121,71 +141,87 @@ export function strategyText(parts){
     const bf=table?.bf[h*8+v],rp=table?.rp[h*8+v];
     const approx=hand&&!n.hands[hand]?'約 ':'';
     const source=base+'spot/'+key+(hand?'/'+hand:'')+'.md';
-    return [table?(table===t?'◆ ':'')+table.stage+' · 剩 '+table.remaining+' 人':'ChipEV',
-      n.stacks.join(' / '),n.line[0]||'未開池',n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
+    return [table?(table===t?'◆ ':'')+stageText(n)+' · 剩 '+table.remaining+' 人':'ChipEV',
+      n.stacks.join(' / '),historyText(n),n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
       ...Object.keys(labels).map(k=>mix?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
   return [
     `# ICM 翻前比較 · ${name(spot)} · ${hand||'全範圍'} · ${labels[metric]}`,
-    `GTO Wizard 八人桌，${t.field} 人賽，${t.stage}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
+    `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
     `選定的壓力方向為 ${seats[h]} → ${seats[v]}。BF 是打光時損失與收益的獎金期望比值。RP 是相對 ChipEV 額外需要的勝率，單位百分點。策略欄是輪到行動者時的分配，會受其餘玩家影響，不能單靠這一對的 RP 推論。`,
     '## '+(final?'決賽桌籌碼分布':'固定八家籌碼看不同賽程'),
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
-    'F 棄牌，C 跟注或補盲，R 加到指定 bb，RAI 全下。推包含有效全下。跟到全下仍計入跟注。約值取 5 個百分點一格，— 表示缺資料或無足夠樣本。',
+    '全下包含有效全下。跟到全下仍計入跟注。約值取 5 個百分點一格，— 表示缺資料或無足夠樣本。',
     (final?'比較有節點的基準桌和 BTN 同碼量的例子。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
       'ChipEV 只採用八家碼量相同且行動類型一致的解。可選尺寸與到達範圍可能不同。',
-    '[同桌壓力矩陣]('+base+'pressure/'+id+'/'+h+'/'+v+'.md) · [互動策略比較]('+base+path(t,h,v,final,s)+')'
+    '[同桌壓力矩陣]('+base+'pressure/'+id+'/'+h+'/'+v+(t.stage==='FT'&&!final?'/timeline':'')+'.md) · [互動策略比較]('+base+path(t,h,v,final,s)+')'
   ].join('\n\n');
 }
 
 export function strategyPanel(el,t,h,v,final,preferred={}){
   const lines=Object.keys(t.lines);
   if(!lines.length){
-    el.innerHTML='<p>這桌收錄了對位壓力。要比開池與 3bet，選千人賽中標 ◆ 的配置。</p>';return;
+    el.innerHTML='<p>這桌只收錄對位壓力。要比較翻前範圍，請在千人賽勾選「只看附策略的配置」。</p>';
+    return;
   }
   const state=selection(t,h,v,preferred);
   function draw(){
-    const {spot,metric}=state;
-    const data=variants(t,final,spot);
+    const {spot}=state;
     const id=t.lines[spot];
     const n=nodes[id];
     const ref=baseline(t,spot);
-    const desc=ref?'ChipEV 對照保持八個位置的籌碼完全相同。'+(nodes[ref].gametype==='MTTGeneral_8m'?'非等碼使用 Single Size 解。':'')+
-      '可用尺寸、對手進入這條線的範圍也會變，不能把全部差距歸因於風險溢價。':'沒有同樣八家碼量和行動類型的 ChipEV 節點，這裡不拿平均碼量替代。';
-    el.innerHTML=`<section class="atlas"><h2>先看誰願意入池，接著看誰敢再加</h2>
-      <p>只挑 ${seats[h]} 對 ${seats[v]} 的風險來看，容易漏掉後面其他人。下表 RP 都是這一對的百分點（pp），策略則是輪到 ${n.actor} 時，面對所有還在池裡的人的決定。</p>
-      <div class="filters controls">${selectControl(state,'spot','行動線',Object.fromEntries(lines.map(k=>[k,name(k)])))}
-      ${selectControl(state,'hand','範圍',{'':'全範圍',...samples})}
-      ${selectControl(state,'metric','右欄頻率',labels)}</div>
-      <div class="strategy-share"></div>
-      <div class="ladder-key">${Object.entries(labels).map(([k,l])=>`<span style="color:${colors[k]}">■ <b>${l}</b></span>`).join('')}</div>
-      <p>${desc}</p>
-      <small>◆ 目前牌桌。${final?'非等碼依 UTG 到 BB 排列，另列有資料的三組基準桌與 BTN 同碼量的例子。':'保留八席，另列這條線有收錄的階段。'}點任一列切換下方範圍。推含有效全下，例如 BTN 有 20bb 而兩盲最多剩 15bb，推到 15bb 已夠。— 表示沒有可用樣本。</small>
+    const desc=ref?'ChipEV 對照保持八家籌碼相同。'+(nodes[ref].gametype==='MTTGeneral_8m'?'非等碼採 Single Size 解。':'')+
+      '下注尺寸和到達範圍可能不同。':'沒有相同籌碼分布和行動類型的 ChipEV 解。';
+    const filters=selectControl(state,'spot','行動線',Object.fromEntries(lines.map(k=>[k,name(k)])))+
+      selectControl(state,'hand','手牌',{'':'全範圍',...samples})+
+      selectControl(state,'metric','比較行動',labels);
+    const allOpen=el.querySelector('[data-panel=variants]')?.open;
+    const wasOpen=el.querySelector('.risk-details')?.open;
+    el.innerHTML=`<section class="risk-compare">
+      <h2>這桌的翻前策略</h2>
+      <p>現在輪到 ${n.actor} 決定。表裡的 RP 只算 ${seats[h]} 對 ${seats[v]} 的壓力，策略還要考慮其他玩家。</p>
+      <div class="risk-controls lines">${filters}</div>
+      <div class="risk-key">${Object.entries(labels).map(([k,l])=>`<span><i style="background:${actionColors[k]}"></i>${l}</span>`).join('')}</div>
+      <small>${desc}點選一列查看範圍和 EV。</small>
       <div class="icm-rows"></div>
-      <small>白線代表牌有個別頻率與 EV，其餘採 5 個百分點一格的近似比例。點下方牌格即可同步比較這一手。</small>
-      <div class="node-data"></div></section>`;
-    function refreshComparison(){
+      <details class="risk-extra risk-details"><summary>查看範圍與 EV</summary><div class="node-data"></div></details>
+      <details class="risk-extra"><summary>數據怎麼算？</summary>
+        <p>RP 單位是百分點。右側數字是選定行動的頻率，含有效全下的下注都歸在「全下」。例如 BTN 有 20bb，兩盲最多只剩 15bb，推到 15bb 就已經足夠。跟全下仍算跟注。</p>
+        <p>「約」表示沒有該手的個別 EV，策略以 5 個百分點一格近似。長條顏色代表各種行動的比例。— 表示沒有可用樣本。</p>
+      </details><div class="strategy-share"></div></section>`;
+    const details=el.querySelector('.risk-details');
+    function refreshComparison(open){
       el.querySelector('.strategy-share').innerHTML=share(path(t,h,v,final,state));
-      el.querySelector('.icm-rows').innerHTML=data.map(d=>row(d,t,state.hand,h,v,metric)).join('');
+      el.querySelector('.icm-rows').innerHTML=comparison(t,h,v,final,state);
+      const others=el.querySelector('[data-panel=variants]');
+      if(others)others.open=!!open;
     }
     function changeHand(hand){
       preferred.hand=state.hand=hand;
       el.querySelector('[data-filter=hand]').value=hand;
-      refreshComparison();
+      refreshComparison(el.querySelector('[data-panel=variants]')?.open);
     }
-    const review=start=>renderEvidence(el.querySelector('.node-data'),[start,...data.map(d=>d.id).filter(k=>k!==start)],state.hand,false,changeHand);
-    refreshComparison();
-    review(id);
+    function review(start){
+      const list=variants(t,final,spot).map(d=>d.id);
+      renderEvidence(details.querySelector('.node-data'),[start,...list.filter(k=>k!==start)],state.hand,false,changeHand);
+    }
+    refreshComparison(allOpen);
+    details.ontoggle=()=>{
+      if(details.open&&!details.querySelector('.node-data').childElementCount)review(id);
+    };
+    details.open=!!wasOpen;
     el.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>{
       const key=s.dataset.filter;
       preferred[key]=state[key]=s.value;
       draw();
+      el.querySelector(`[data-filter="${key}"]`).focus({preventScroll:true});
     });
     el.querySelector('.icm-rows').onclick=e=>{
       const b=e.target.closest('[data-review]');
       if(!b)return;
       review(b.dataset.review);
-      el.querySelector('.node-data').scrollIntoView({block:'start'});
+      details.open=true;
+      details.scrollIntoView({block:'start'});
     };
   }
   draw();

@@ -4,7 +4,7 @@ const label = ({code, jam}) => {
   if (code === 'C') return '跟注';
   if (code === 'F') return '蓋牌';
   if (code === 'X') return '過牌';
-  return jam || code === 'RAI' ? '全下' : code;
+  return jam || code === 'RAI' ? '全下' : '加到 '+code.slice(1)+'bb';
 };
 
 export function residual(node, key) {

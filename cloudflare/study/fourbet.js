@@ -23,8 +23,6 @@ export const fourbet = [
     tags:["翻前","ChipEV","4bet pot","80bb","CO","BTN","LJ","SB"],
     nodeIds:["c80-CO","d80-CO-BTN-2","d80-CO-BTN-3","d80-CO-BTN-4","c80-LJ","d80-LJ-SB-2","d80-LJ-SB-3","d80-LJ-SB-4"],
     question:"面對 4b，BTN 和 SB 哪一方拿 AA 更常平跟？",
-    options:["BTN","SB","都幾乎會直接推"],
-    answer:0,
     feedback:"BTN 拿 AA 幾乎都跟注，SB 拿 AA 反而約七成三直接推。這兩個解即使碼量相同，能帶進 Flop 的牌也差很多。",
     sections:[
       {title:"先把直接推 80bb 的牌分出去",paragraphs:[
@@ -51,8 +49,6 @@ export const fourbet = [
     tags:["翻牌","轉牌","ChipEV","4bet pot","80bb","CO","BTN","LJ","SB"],
     nodeIds:lines(dry),
     question:"兩邊都是十分之一池。換到跟注 4b 的人手上，誰拿 QQ 蓋得比較多？",
-    options:["BTN 面對 CO","SB 面對 LJ","價格這麼便宜都不蓋"],
-    answer:1,
     feedback:"BTN 拿 QQ 幾乎全跟，SB 卻蓋約 85%。底池賠率相同，跟注後能不能順利看到攤牌，還得看位置和雙方剩下的範圍。",
     sections:[
       {title:"8.3% 的門檻，得先假設跟完就攤牌",paragraphs:[
@@ -77,8 +73,6 @@ export const fourbet = [
     tags:["轉牌","翻牌","ChipEV","4bet pot","80bb","CO","BTN","LJ","SB"],
     nodeIds:lines(wet),
     question:"假設 CO 推剩下的 47.9bb，BTN 跟注需要多少勝率？",
-    options:["41.8%","29.5%","50%"],
-    answer:1,
     feedback:"贏的時候自己補進去的 47.9bb 也在總池裡。47.9 ÷ (66.7 + 47.9 × 2) ≈ 29.5%。這是對手拿一手牌決定要不要接的門檻。",
     sections:[
       {title:"從 CO 的角度看，為什麼拿順子反而不急？",paragraphs:[

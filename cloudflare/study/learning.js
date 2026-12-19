@@ -11,14 +11,14 @@ export function jamEV(folds) {
 
 export function matching(lesson, nodes, {query='',position,depth,mode}) {
   const examples = (lesson.nodeIds || []).map(id=>nodes[id]);
-  if (lesson.matchup || lesson.source || lesson.pressurePreset) {
+  if (!examples.length && (lesson.matchup || lesson.source || lesson.pressurePreset || lesson.family)) {
     const tags = new Set([...lesson.tags,lesson.matchup?.opener,lesson.matchup?.defender]);
     if ((position && !tags.has(position)) || (depth && !tags.has(depth+'bb')) || (mode && !tags.has(mode))) return false;
   } else if (position || depth || mode) {
     if (!examples.some(n=>(!position || n.actor===position) && (!depth || n.depth===Number(depth))
       && (!mode || n.mode===mode)) && (position || depth || !lesson.tags.includes(mode))) return false;
   }
-  const text = [lesson.title,lesson.intro,lesson.question,lesson.rule,lesson.matchup?.opener,lesson.matchup?.defender,
+  const text = [lesson.title,lesson.aim,lesson.intro,lesson.question,lesson.rule,lesson.matchup?.opener,lesson.matchup?.defender,
     ...lesson.tags,...examples.flatMap(n=>[n.actor,n.board,n.board?.replace(/[cdhs]/g,''),n.mode,n.depth+'bb'])].join(' ').toLowerCase();
   return query.trim().toLowerCase().split(/\s+/).every(word=>text.includes(word));
 }

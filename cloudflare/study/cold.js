@@ -29,7 +29,6 @@ export const cold=[
     nodeIds:[...btn,...btn.map(k=>nodes[k].parent),'c10-BTN'],
     intro:'八人桌等碼 10bb，前面都蓋到 BTN，BB 拿 JTs。兩家都打光，BB 得同時對付兩手牌，但多一家付錢，跟注需要的勝率也跟著下降。哪個效果比較大？',
     question:'BTN 直接推、SB 跟，和 BTN 開 2bb、SB 推。哪種情況下 BB 跟注的 EV 比較高？',
-    options:['BTN 推、SB 跟','BTN 小開、SB 推','兩種都要蓋'],answer:0,
     feedback:'前面兩家打光，JTs 跟比蓋多 0.974bb。BTN 只開 2bb，SB 推，BB 跟反而少 0.661bb。一樣是再補 9bb，怎麼差了 1.635bb？',
     sections:[
       {title:'先把 BTN 還沒放進來的 8bb 拿掉',paragraphs:[
@@ -51,9 +50,8 @@ export const cold=[
     tags:['翻前','20bb','ChipEV','UTG','SB','BB','Cold 4bet','3bet jam'],
     nodeIds:[...early,'d20-UTG-SB-2','c20-UTG'],
     intro:'UTG 開 2bb，其他人蓋到 SB 加注，BB 拿 TT。假如 SB 只加到 5.5bb，BB 還可以再推。前面已經有 open 和 3bet，第三家第一次自願入池就再加注，這個動作叫 cold 4bet。換成 SB 直接推，BB 只剩跟或蓋。',
-    question:'同樣要再放 19bb，哪一條線拿 TT 打光比蓋牌多超過 3bb？',
-    options:['SB 加到 5.5bb，BB 推','SB 推 20bb，BB 跟','兩條都有'],answer:1,
-    feedback:'面對小 3bet 推回去只多 0.037bb，直接接他全下多 3.466bb。兩種情況 TT 卻都有至少 99.5% 打光。只背行動根本看不出差這麼多。',
+    question:'大盲拿 TT，同樣要再放 19bb。接全下和推回去，哪一邊賺得多？',
+    feedback:'跟現在蓋牌比，面對小 3bet 推回去只多 0.037bb，直接接他全下卻多了 3.466bb。兩種情況 TT 卻都有至少 99.5% 打光。只背行動根本看不出差這麼多。',
     sections:[
       {title:'能打蓋 SB，為什麼推回去反而賺得少？',paragraphs:[
         'SB 加到 5.5bb，BB 推，只要兩家都蓋就能收下 9.5bb。SB 先推時，BB 跟注一定得攤牌。要解釋這個反差，得先看 SB 拿哪些牌選這兩個尺寸。',
@@ -75,7 +73,6 @@ export const cold=[
     nodeIds:[...jams,...small,'d20-LJ-SB-2','d20-HJ-SB-2','d20-CO-SB-2'],
     intro:'八人等碼，有人開 2bb，其他人蓋到 SB 推 20bb，BB 拿 66。固定開池尺寸，把開池者從 UTG 一路往後移到 BTN，找出跟注 EV 從負轉正的位置。',
     question:'這六個位置裡，從哪一家開池開始，BB 拿 66 跟注比蓋牌賺？',
-    options:['LJ','HJ','CO'],answer:1,
     feedback:'LJ 開，接少 0.331bb。HJ 開，多 0.789bb。只差一個位子，底池一樣大，跟注的價值卻差 1.120bb。',
     sections:[
       {title:'跟注價格沒變，為什麼兩家的範圍都要重看？',paragraphs:[

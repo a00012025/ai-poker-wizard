@@ -1,12 +1,11 @@
 import nodes from './data.js';
 import samples from './equity.json' with {type:'json'};
-import {actionName} from './evidence.js';
+import {actionLabel,pct} from './evidence.js';
+import {boardText as display} from './notation.js';
 
 const ranks='23456789TJQKA';
-const suits={s:'♠',h:'♥',d:'♦',c:'♣'};
-const display=c=>c.replace(/[shdc]/g,s=>suits[s]);
+const suits=['s','h','d','c'];
 const streets=n=>n.line.filter(Boolean).flatMap(s=>s.split('-'));
-const pct=x=>+(100*x).toFixed(1)+'%';
 const post=Object.entries(nodes).filter(([,n])=>n.board);
 const idOf=new Map(post.map(([id,n])=>[n,id]));
 const lines=new Map();
@@ -46,17 +45,18 @@ export function shapes(node,key){
     deal.line.every((s,i)=>s===node.line[i])?deal.players[node.actor]?.rows:null;
   const board=node.board.match(/../g);
   const combos=[];
-  for(const s of Object.keys(suits))for(const t of Object.keys(suits)){
+  for(const s of suits)for(const t of suits){
     if(key[2]==='s'?s!==t:key[2]==='o'?s===t:s>=t)continue;
     const a=key[0]+s,b=key[1]+t;
     if(board.includes(a)||board.includes(b))continue;
     const sample=exact?.find(([c])=>c===a+b||c===b+a);
     if(exact&&!sample)continue;
     const cards=[...board,a,b];
-    const suited=Object.keys(suits).map(u=>cards.filter(c=>c[1]===u)).sort((a,b)=>b.length-a.length)[0];
+    const suited=suits.map(u=>cards.filter(c=>c[1]===u)).sort((a,b)=>b.length-a.length)[0];
     const flush=suited.length>=5;
     const sf=flush&&runs.some(run=>[...run].every(r=>suited.some(c=>c[0]===r)));
-    combos.push({combo:a+b,flush,sf,draw:suited.length===4,back:board.length===3&&suited.length===3,
+    const usesHole=suited.includes(a)||suited.includes(b);
+    combos.push({combo:a+b,flush,sf,draw:usesHole&&suited.length===4,back:usesHole&&board.length===3&&suited.length===3,
       equity:sample?.[1],weight:sample?.[2]});
   }
   return combos;
@@ -142,8 +142,8 @@ function blocker(node,d){
 function reaction(node,key){
   const rows=branches(node).map(({id,code,node:child})=>{
     const action=node.actions.find(a=>a.code===code);
-    const name=actionName(action);
-    const response=child.actions.map(a=>actionName(a)+' '+pct(a.freq)).join('、');
+    const name=actionLabel(action,node);
+    const response=child.actions.map(a=>actionLabel(a,child)+' '+pct(a.freq)).join('、');
     const freq=node.hands[key].freq[node.actions.indexOf(action)];
     return `<p>${key} 選擇「${name}」的頻率是 ${pct(freq)}。<a href="#line/${id}">換到 ${child.actor} 看 →</a><br>${response}</p>`;
   });
@@ -153,9 +153,9 @@ function reaction(node,key){
 
 function contrast(node,key,d){
   const h=node.hands[key],p=node.hands[d.peer];
-  const action=actionName(d.choice),alternative=actionName(node.actions[d.other]);
-  const value=x=>Math.abs(x)<.000005?'幾乎相同':(x>0?'多 ':'少 ')+Math.abs(x).toFixed(5)+' '+node.unit;
-  return `<p>${key} 最常選 ${action}（${pct(h.freq[d.i])}），平均 EV 和 ${alternative} 比，${value(d.gap)}。${d.gap<0?'最常用的打法，合併花色後未必有最高的平均 EV。':''}</p>
+  const action=actionLabel(d.choice,node),alternative=actionLabel(node.actions[d.other],node);
+  const value=x=>Math.abs(x)<.0005?'幾乎相同':(x>0?'多 ':'少 ')+Math.abs(x).toFixed(3)+' '+node.unit;
+  return `<p>${key} 最常選 ${action}（${pct(h.freq[d.i])}），平均 EV 和 ${alternative} 比，${value(d.gap)}。${d.gap<0?'不同花色的偏好與解算收斂誤差，都可能讓最高頻行動和最高平均 EV 不一致。':''}</p>
     ${p?`<button type="button" data-compare="${d.peer}">換成 ${d.peer} · ${action} ${pct(p.freq[d.i])} →</button>
     <p>${d.peer} 約 ${+p.reach.toFixed(2)} 組，${action} 比 ${alternative} ${value(p.ev[d.i]-p.ev[d.other])}。比較兩手牌各自能贏哪些牌、擋住哪些對手組合，再判斷能不能用同一個打法。</p>`:''}`;
 }
@@ -163,10 +163,11 @@ function contrast(node,key,d){
 export function renderPostcombo(el,node,key,onPick){
   if(!node.board||!node.hands[key]){el.innerHTML='';return;}
   const d=breakdown(node,key);
-  el.innerHTML=`<style>.post-combo{border-top:1px solid #354a60;margin:14px 0;padding-top:16px;font-size:14px;line-height:1.7}.post-combo p{margin:10px 0}.post-combo .variants{display:flex;flex-wrap:wrap;gap:5px}.post-combo .variants span{font:13px/1.6 monospace;border-radius:5px;color:#ffe5bf;background:#263446;padding:4px 7px}.post-combo summary,.post-combo strong{color:#65e6bc;cursor:pointer}</style>
-    <section class="post-combo">
-      <strong>${display(node.board)}　／　拆開 ${key} 看</strong>
-      ${texture(node,key,d)}${contrast(node,key,d)}${blocker(node,d)}${reaction(node,key)}
+  el.innerHTML=`<section class="post-combo">
+      <h3>拆開 ${key} 看　${display(node.board)}</h3>
+      ${texture(node,key,d)}${contrast(node,key,d)}
+      <details><summary>怎麼計算阻擋效果？</summary>${blocker(node,d)}</details>
+      ${reaction(node,key)}
     </section>`;
   for(const b of el.querySelectorAll('[data-compare]'))b.onclick=e=>{e.stopPropagation();onPick(b.dataset.compare);};
 }

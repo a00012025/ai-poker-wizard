@@ -1,3 +1,8 @@
+import {coreNotes} from './core-notes.js';
+import {openNotes} from './open-notes.js';
+import {responseNotes} from './response-notes.js';
+import {flopNotes} from './flop-notes.js';
+import {tournamentNotes} from './tournament-notes.js';
 import {bubble} from './bubble.js';
 import {bubbleStrategy} from './bubble-strategy.js';
 import {finalLessons} from './final-lessons.js';
@@ -51,4 +56,32 @@ export const tracks = [
   {name:'實戰復盤',list:stories,summary:'回到當時的決策，看看哪個假設一改，整手牌就不一樣。'},
 ];
 export const lessons = tracks.flatMap(t=>t.list);
-export const library=[...lessons,...familyLessons];
+import {chapters,core,followUps} from './curriculum.js';
+export {chapters,core};
+export const familyTrack={name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。',list:familyLessons};
+export const collections=[
+  {title:'翻前決策',topics:tracks.slice(0,9)},
+  {title:'翻牌與轉牌',topics:[familyTrack,...tracks.slice(9,15)]},
+  {title:'ICM 與賞金',topics:tracks.slice(15,21)},
+  {title:'邊界與反例',topics:tracks.slice(21,22)}
+];
+export const library=[...core,...lessons,...familyLessons];
+const notes={...coreNotes,...openNotes,...responseNotes,...flopNotes,...tournamentNotes};
+for(const lesson of library){
+  let index=0;
+  for(const section of lesson.sections){
+    if(!section.chart)continue;
+    section.chart={...section.chart,insight:notes[lesson.id][index++]};
+  }
+}
+
+export function neighbors(lesson){
+  const required=!!lesson.topic;
+  const chapter=(required?chapters:[...tracks,familyTrack]).find(c=>c.list.includes(lesson));
+  const list=required?core:chapter.list;
+  const i=list.indexOf(lesson);
+  return {
+    number:i+1,previous:list[i-1],next:list[i+1],chapter,
+    related:(followUps[lesson.topic]||[]).map(id=>library.find(l=>l.id===id)),
+  };
+}

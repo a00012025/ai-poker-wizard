@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test *.test.mjs"
+    "test": "node --test *.test.mjs",
+    "test:study-browser": "node --test study.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
@@ -11,6 +12,7 @@
     "pg": "8.23.1"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "playwright": "1.58.2"
   }
 }

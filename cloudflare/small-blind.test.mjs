@@ -30,7 +30,7 @@ test('AQo reaches the opener call from two different ranges',()=>{
 });
 test('each lesson starts from the SB decision and links both opponents',()=>{
   for(const l of smallBlind){
-    assert.ok(nodes[l.nodeIds[0]].hands[l.focus]&&l.options[l.answer]&&l.transfer&&l.resolution&&l.rule);
+    assert.ok(nodes[l.nodeIds[0]].hands[l.focus],l.id);
     assert.equal(nodes[l.nodeIds[0]].actor,'SB');
     for(const id of l.nodeIds)assert.equal(nodes[id].depth,30,id);
     for(const p of ['CO','UTG'])for(const line of ['2','3','3jam'])assert.ok(l.nodeIds.includes('d30-'+p+'-SB-'+line));

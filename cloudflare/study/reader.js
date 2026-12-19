@@ -1,132 +1,110 @@
 import {explore} from './pressure.js';
-import {renderSpectrum} from "./spectrum.js";
+import {renderSpectrum} from './spectrum.js';
 import nodes from './data.js';
 import {focusHand} from './learning.js';
-import {matchups} from "./matchups.js";
+import {matchups} from './matchups.js';
 import {experiments,experiment} from './experiments.js';
 import {renderFlops} from './flops.js';
 import {renderEvidence} from './evidence.js';
+import {share} from './share.js';
+import {chapters,core,pad} from './curriculum.js';
+import {articleLink,icon} from './navigation.js';
+import {topicURL} from './browse.js';
+import {table,tableMarkup} from './table.js';
+import {openingExample,openingMap,enableOpening} from './opening.js';
+import {figure,enableTrends} from './figures.js';
 
-function bars({label,unit,rows}){
-  const min=Math.min(0,...rows.map(r=>r[1]));
-  const max=Math.max(unit==='%'?100:0,...rows.map(r=>r[1]));
-  const scale=100/(max-min||1);
-  return `<figure class="chart"><figcaption>${label}</figcaption>${rows.map(([name,x])=>
-    `<div><span>${name}</span><span class="track"><i style="left:${-min*scale}%"></i>
-    <b style="left:${(Math.min(x,0)-min)*scale}%;width:${Math.abs(x)*scale}%;background:var(--${x<0?'coral':'mint'})"></b></span>
-    <strong>${x>0&&min<0?'+':''}${+x.toFixed(4)}${unit}</strong></div>`).join('')}</figure>`;
-}
-
-
-function checkpoint(el,lesson){
-  el.innerHTML=`<div class="eyebrow">再換一個條件</div><h3>${lesson.transfer}</h3>
-
-    <button class="secondary">想好了，對照思路 ↓</button><p hidden></p>`;
-  const button=el.querySelector('button');
-
-  button.onclick=()=>{
-    const text=el.querySelector('p');
-    text.textContent=lesson.resolution;
-    text.hidden=false;
-    button.remove();
-  };
-}
-
-function material(lesson){
-  return lesson.sections.map(({title,paragraphs,chart},i)=>
-    `<section class="passage"><div class="eyebrow">0${i+1}</div><h2>${title}</h2>
-      ${paragraphs.map(p=>`<p>${p}</p>`).join('')}${chart?bars(chart):''}
-      ${experiments[lesson.id]&&i===0?'<div class="lab"></div>':''}</section>`
+function passage(l){
+  return l.sections.map(({title,paragraphs,chart},i)=>
+    `<section class="passage"><h2>${title}</h2>
+      ${paragraphs.map((p,j)=>`<p>${p}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${l.topic==='rfi'&&i===1&&j===0?openingMap(l):''}`).join('')}
+      ${experiments[l.id]&&i===0?'<div class="lab"></div>':''}</section>`
   ).join('');
 }
 
-import {share} from './share.js';
-function explain(el,l,{next},choice){
-  const correct = choice===l.answer;
-  el.innerHTML=`<div class="narrow"><section class="reaction">
-    <div class="eyebrow">${choice===undefined?'推導起點':correct?'判斷一致':'再檢查一下'}　/　${l.options[l.answer]}</div>
-    <p>${l.feedback}</p>
-    ${(l.nodeIds||l.family||l.matchup||l.spectrum||l.pressurePreset)?'<a href="#data" id="skip">先對照 solver 數據 ↓</a>':''}</section>
-    ${material(l)}</div>
-    ${(l.nodeIds||l.family||l.matchup||l.spectrum||l.pressurePreset)?'<div id="data"></div>':''}
-    <div class="narrow"><div class="lab transfer"></div>
-    <section class="takeaway"><div class="eyebrow">帶回實戰</div><h3>${l.rule}</h3></section>
-    ${l.tags.some(t=>t==='ICM'||t==='PKO')?'<a href="#payout">固定同一手牌，比較六組賽制 →</a>':''}
-    <div class="line onward">${l.family?'<a href="#families">← 翻牌家族</a>':'<a href="#path">← 課程地圖</a>'}
-    ${next?`<a href="#${next.id}">下一篇　${next.title} →</a>`:'<a href="#flops">比較翻牌報表 →</a>'}</div></div>`;
-  if(experiments[l.id])experiment(el.querySelector(".lab"),l.id);
-  if(l.nodeIds||l.family||l.matchup||l.spectrum||l.pressurePreset){
-    if(l.pressurePreset) explore(el.querySelector("#data"),false,l.pressurePreset);
-    else if(l.matchup) matchups(el.querySelector("#data"),l.matchup);
-    else if(l.family) {
-      const report=document.createElement('div');
-      el.querySelector('#data').append(report);
-      renderFlops(report,l.family);
-    }
-    if(l.nodeIds){
-      const panel=document.createElement('div');
-      el.querySelector('#data').append(panel);
-      renderEvidence(panel,l.nodeIds,focusHand(l,nodes[l.nodeIds[0]]?.hands||{}));
-    }
-    if(l.spectrum){
-      const chart=document.createElement("div");
-      el.querySelector("#data").prepend(chart);
-      renderSpectrum(chart,l.spectrum,l.focus);
-      if(l.family)chart.insertAdjacentHTML('afterbegin',`<h2>把 ${l.focus} 放進這一組的其中一張面</h2>
-        <p>先看 BB 還沒行動前，兩家各自帶了什麼進來。試著點同一手牌的不同花色，再換一張面追白圈。下方報表可以換位置，比較 BB 過牌後 BTN 怎麼打。</p>`);
-    }
-    el.querySelector('#skip').onclick=e=>{
-      e.preventDefault();
-      el.querySelector('#data').scrollIntoView();
-    };
-  }
-  checkpoint(el.querySelector('.transfer'),l);
+function sidebar(l,{chapter}){
+  const items=chapter.list;
+  const start=items.length>7?Math.max(0,Math.min(items.length-5,items.indexOf(l)-2)):0;
+  const nearby=items.length>7?items.slice(start,start+5):items;
+  const parent=l.topic?'#chapter/'+(chapters.indexOf(chapter)+1):l.source?'#advanced':topicURL(chapter);
+  const back=`<a href="${parent}" class="back">${icon('order',18)} ${l.topic?'第 '+(chapters.indexOf(chapter)+1)+' 章　':''}${l.source?'進階專題':chapter.name}${!l.source&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
+  const list=l.source?'':`<ol>${nearby.map((a,i)=>{
+    const no=pad(l.topic?core.indexOf(a)+1:start+i+1);
+    const text=`<span>${no}</span>${a.title}`;
+    return `<li>${l===a?`<span aria-current="page">${text}</span>`:articleLink(a,text,'chapter-link')}</li>`;
+  }).join('')}</ol>`;
+  return `<aside class="lesson-nav">${back}${list}</aside>`;
+}
 
+function onward(l,{previous,next,chapter,related}){
+  const back=l.topic?'#chapter/'+(chapters.indexOf(chapter)+1):l.source?'#advanced':topicURL(chapter);
+  return `<section class="onward">
+    ${next?articleLink(next,`<span><small>${l.topic?'下一課':'下一篇'}</small>${next.title}</span>${icon('forward',22)}`,'next-read'):
+      `<a href="#advanced" class="next-read">${l.topic?'學完基礎，探索進階專題':'回到進階專題'} ${icon('forward',22)}</a>`}
+    <div class="return-row">${previous&&!l.source?articleLink(previous,'回到上一'+(l.topic?'課':'篇'),'back'):''}
+      <a href="${back}" class="back">${l.topic?'本章目錄':'返回目錄'}</a></div>
+    ${related.length?`<details><summary>延伸閱讀</summary>${related.map(a=>articleLink(a,a.title,'see-also')).join('')}</details>`:''}
+  </section>`;
+}
+
+function references(l){
+  const tools=[];
+  if(l.nodeIds)tools.push(['hands','逐手比較範圍與 EV']);
+  if(l.spectrum)tools.push(['equity','看不同花色的權益分布']);
+  if(l.matchup||l.family)tools.push(['report','對照完整翻牌報表']);
+  if(l.pressurePreset)tools.push(['pressure','比較各位置的獎金壓力']);
+  if(!tools.length)return '';
+  return `<section id="data">${tools.map(([id,name])=>`<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`).join('')}</section>`;
+}
+function renderReference(el,type,l){
+  if(type==='hands')renderEvidence(el,l.nodeIds,focusHand(l,nodes[l.nodeIds[0]].hands));
+  if(type==='equity')renderSpectrum(el,l.spectrum,l.focus);
+  if(type==='pressure')explore(el,false,l.pressurePreset);
+  if(type==='report'){
+    if(l.matchup)matchups(el,l.matchup);
+    else renderFlops(el,l.family);
+  }
+}
+
+export function readingPage(l,context){
+  const {number}=context;
+  return `<article class="reader">
+    ${sidebar(l,context)}
+    <div class="reading-column">
+      <div class="reading-title">
+        <div class="reading-index">${l.topic?'第 '+number+' 課　／　共 '+core.length+' 課':l.source?'歷史復盤':'進階專題'}</div>
+        <h1>${l.title}</h1>
+        <p>${l.intro}</p>
+      </div>
+      ${l.nodeIds?.length?'<div class="example-table">'+tableMarkup(l.nodeIds.map(id=>nodes[id]),openingExample(l))+'</div>':''}
+      <section class="lead-in"><h2>${l.question}</h2><p>${l.feedback}</p></section>
+      ${passage(l)}
+      <section class="transfer"><h2>${l.transfer}</h2><p>${l.resolution}</p></section>
+      <section class="takeaway"><h2>帶回牌桌</h2><p>${l.rule}</p></section>
+      <div class="lesson-origin">
+        ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:
+          '資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
+        ${share('lesson/'+l.id)}
+      </div>
+    </div>
+    ${references(l)}
+    ${onward(l,context)}
+  </article>`;
 }
 
 export function readLesson(el,l,context){
-  const {number}=context;
-  el.innerHTML=`<article class="reader">
-    <div class="narrow">
-      <div class="line crumb">${l.family?'<a href="#families">← 翻牌家族</a>':'<a href="#path">← 課程地圖</a>'}<span>LESSON　${number}</span></div>
-      <div class="eyebrow">${l.tags.join('　·　')}</div>
-      <h1>${l.title}</h1><p>${l.intro}</p>
-      ${share('lesson/'+l.id)}
-      <small>${l.source?`歷史復盤 · 依當時的解與紀錄　<a href="${l.source}" target="_blank" rel="noreferrer">Threads 原文 ↗</a>`:
-        l.pressurePreset?"GTO Wizard · 1,000 人賽事 · 雙向風險溢價":l.matchup?"GTO Wizard · 單挑翻牌報表 · 牌面組合加權":l.family?'GTO Wizard · 8 人等碼 · ChipEV · SRP': 'GTO Wizard · '+l.nodeIds.length+' 個教學節點　｜　數據取自指定解，動機是推論'}</small>
-      <section class="challenge"><div class="eyebrow">先想一下</div>
-        <h2>${l.question}</h2>
-        <div class="choices">${l.options.map((o,i)=>`<button aria-pressed="false"><span>${'ABCD'[i]}</span>${o}</button>`).join('')}</div>
-        <div class="commit">
-          <button class="skip-quiz">直接閱讀全文</button>
-          <button class="primary" disabled>看推導 ↓</button></div>
-      </section>
-    </div>
-    <div id="explanation" tabindex="-1"></div></article>`;
-  const options=el.querySelectorAll('.choices button');
-  const commit=el.querySelector('.commit .primary');
-  let choice;
-  options.forEach((b,i)=>b.onclick=()=>{
-    choice=i;
-    options.forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));
-    commit.disabled=false;
-  });
-  function reveal(selection,scroll=true){
-    const out=el.querySelector('#explanation');
-    explain(out,l,context,selection);
-    if(selection!==undefined){
-      options.forEach(b=>b.disabled=true);
-      el.querySelector('.commit').remove();
-    }else{
-      el.querySelector('.skip-quiz').remove();
-      commit.textContent='查看解答 ↓';
-    }
-    if(scroll){
-      out.focus({preventScroll:true});
-      out.scrollIntoView({block:'start'});
-    }
+  el.innerHTML=readingPage(l,context);
+  enableTrends(el);
+  if(l.nodeIds?.length){
+    const opening=openingExample(l);
+    const show=table(el.querySelector('.example-table'),l.nodeIds.map(id=>nodes[id]),opening);
+    if(opening)enableOpening(el,l,opening,show);
   }
-  commit.onclick=()=>reveal(choice);
-  el.querySelector('.skip-quiz').onclick=()=>reveal();
-  if(context.direct)reveal(undefined,false);
+  if(experiments[l.id])experiment(el.querySelector('.lab'),l.id);
+  el.querySelectorAll('[data-material]').forEach(panel=>{
+    panel.ontoggle=()=>{
+      if(!panel.open||panel.querySelector('div').childElementCount)return;
+      renderReference(panel.querySelector('div'),panel.dataset.material,l);
+    };
+  });
 }

@@ -61,3 +61,27 @@ test('the small blind policy follows the selected tree at the 7bb to 8bb boundar
     assert.match(text,depth==='8'?/SB 可補盲/:/SB 只能推或蓋/);
   }
 });
+
+test('collapsed labels keep all position pairs and missing data readable to assistive technology',async()=>{
+  const {matrix}=await import('./study/pair-grid.js');
+  const html=matrix({opener:'CO',defender:'SB'},(opener,defender)=>defender==='BB'?null:opener==='CO'?100:0,'直接推');
+  assert.equal((html.match(/data-pair=/g)||[]).length,28);
+  for(const label of ['CO vs SB · 直接推 100%','UTG vs BTN · 直接推 0%','BTN vs BB · 未收錄']){
+    assert.ok(html.includes('aria-label="'+label+'"'));
+    assert.ok(html.includes('title="'+label+'"'));
+  }
+  assert.ok(html.includes('data-labels'));
+});
+
+test('jam, call and raise maps use distinct action palettes while keeping the highest band legible',async()=>{
+  const {matrix}=await import('./study/pair-grid.js');
+  const tones=['jam','call','raise','fold','eq'].map(tone=>{
+    const html=matrix({opener:'UTG',defender:'BB'},()=>100,'頻率',tone);
+    const high=html.match(/background:(#[0-9a-f]{6});color:white/);
+    assert.ok(high,tone);
+    const [r,g,b]=high[1].slice(1).match(/../g).map(hex=>parseInt(hex,16)/255).map(x=>((x+.055)/1.055)**2.4);
+    assert.ok(1.05/(.05+.2126*r+.7152*g+.0722*b)>4.5,tone);
+    return high[1];
+  });
+  assert.equal(new Set(tones).size,5);
+});

@@ -27,7 +27,6 @@ test('fixed minraise comparison excludes the 2.1bb ChipEV baseline from FT avera
   assert.deepEqual(chart('ft-tables',0),[43,42.7,43.3]);
   assert.deepEqual(chart('ft-tables',1),[51.7,27.5,20.8]);
   for(const l of finalLessons){
-    assert.ok(l.options[l.answer]&&l.transfer&&l.rule&&l.resolution);
     for(const id of l.nodeIds)assert.ok(nodes[id],id);
   }
 });

@@ -1,10 +1,10 @@
-// Keep the physical holding fixed across deals, not its percentile rank.
+import {boardText} from './notation.js';
+
 export function plot(canvas,tip,pick){
   const ctx=canvas.getContext('2d');
-  let frame, current=[], target=[], w,h,hover,scene;
-  function label(text,x,y,align='left',color='#93a9c1'){
-    ctx.fillStyle=color;
-    ctx.font='12px ui-monospace,monospace';
+  let frame,current=[],target=[],w,h,left,span,hover,scene;
+  function label(text,x,y,align='left'){
+    ctx.fillStyle='#52627a';
     ctx.textAlign=align;
     ctx.fillText(text,x,y);
   }
@@ -12,65 +12,84 @@ export function plot(canvas,tip,pick){
     ctx.strokeStyle=color;
     ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
   }
-  const x=v=>40+v*(w-55);
+  const x=v=>left+v*span;
   const y=v=>h-34-v*(h-58);
+  const barX=(bin,side)=>x((bin+(side ? .72 : .28))/10);
+  const tick=(i,cap)=>+(i*25*cap).toFixed(1)+'%';
   function prepareCap(players,mode){return mode==="bins"?Math.max(.1,Math.ceil(Math.max(...players.flatMap(p=>p.bins))*10)/10):1;}
-  function prepare(players,bars){
-    const cap=prepareCap(players,bars?"bins":"curve");
+  function prepare(players,bars,cap){
     const next=[];
     for(const [side,player] of players.entries()){
       const offsets=Array(10).fill(0);
       for(const p of player.list){
         const bin=Math.min(9,Math.floor(p.eq/10));
-        const bx=(bin+(side?.72:.28))/10;
-        const point={...p,side,color:player.color,seat:player.pos,
-          x:x(bars?bx:p.x),y:y(bars?(offsets[bin]+p.p/2)/cap:p.eq/100)};
+        const point={...p,side,color:player.color,muted:player.muted,seat:player.pos,
+          x:bars?barX(bin,side):x(p.x),y:y(bars?(offsets[bin]+p.p/2)/cap:p.eq/100)};
         offsets[bin]+=p.p;
         next.push(point);
       }
     }
-    return {next,cap};
+    return next;
   }
   function axes(bars,cap,cut){
     ctx.clearRect(0,0,w,h);
-    ctx.fillStyle='#0c1521';
+    ctx.fillStyle='#fff';
     ctx.fillRect(0,0,w,h);
     for(let i=0;i<=4;i++){
       const v=i/4;
-      line(x(0),y(v),x(1),y(v),'#263544');
-      label(+(v*100*cap).toFixed(1)+'%',34,y(v)+4,'right');
+      line(x(0),y(v),x(1),y(v),'#dbe2ef');
+      label(tick(i,cap),left-8,y(v)+4,'right');
     }
+    const stride=span/5<ctx.measureText('100%').width+12?5:2;
     for(let i=0;i<=10;i++){
-      line(x(i/10),y(0),x(i/10),y(1),'#1a2937');
-      if(i%2===0)label(i*10+'%',x(i/10),h-14,i===10?'right':'center');
+      if(!bars&&i%stride!==0)continue;
+      line(x(i/10),y(0),x(i/10),y(1),'#edf1f8');
+      if(i%stride===0)label(i*10+'%',x(i/10),h-14,'center');
     }
     const mark=cut/100;
     ctx.setLineDash([4,4]);
-    if(bars)line(x(mark),y(0),x(mark),y(1),'#c0ac78');
-    else line(x(0),y(mark),x(1),y(mark),'#c0ac78');
+    if(bars)line(x(mark),y(0),x(mark),y(1),'#52627a');
+    else line(x(0),y(mark),x(1),y(mark),'#52627a');
     ctx.setLineDash([]);
-    label(bars?'範圍佔比 ↑   /   Equity →':'Equity ↑   /   範圍百分位 →',40,15);
+    label(bars?'範圍占比 ↑   /   勝率 →':'勝率 ↑   /   範圍百分位 →',left,15);
+  }
+  // Paint settled columns as one surface so tiny holding weights do not become stripes.
+  function histogram(cap,cut){
+    const width=span*.039;
+    for(const [side,player] of scene.players.entries()){
+      const below=Array(10).fill(0);
+      for(const p of player.list)if(p.eq<cut)below[Math.min(9,Math.floor(p.eq/10))]+=p.p;
+      player.bins.forEach((mass,i)=>{
+        const start=barX(i,side)-width/2;
+        const top=y(mass/cap),split=y(Math.min(mass,below[i])/cap);
+        ctx.fillStyle=player.muted;
+        ctx.fillRect(start,top,width,y(0)-top);
+        ctx.fillStyle=player.color;
+        ctx.fillRect(start,top,width,split-top);
+      });
+    }
   }
   function paint(items,bars,cap,focus,combo,cut){
     axes(bars,cap,cut);
+    const settled=bars&&items===target;
+    if(settled)histogram(cap,cut);
     const active=[];
     for(const p of items){
-      const width=bars?(w-55)*.039:2.2;
-      const height=bars?Math.max(.7,p.p*(h-58)/cap):2.6;
-      ctx.fillStyle=p.color;
-      ctx.globalAlpha=p.eq>=cut?.9:.56;
-      ctx.fillRect(p.x-width/2,p.y-height/2,width,height+.35);
       if(p.key===focus&&(!combo||combo===p.combo))active.push(p);
+      if(settled)continue;
+      const width=bars?span*.039:2.2;
+      const height=bars?Math.max(.7,p.p*(h-58)/cap):2.6;
+      ctx.fillStyle=p.eq>=cut?p.color:p.muted;
+      ctx.fillRect(p.x-width/2,p.y-height/2,width,height+.35);
     }
-    ctx.globalAlpha=1;
     for(const p of active){
       ctx.beginPath();ctx.arc(p.x,p.y,4.7,0,Math.PI*2);
       ctx.fillStyle=p.color;ctx.fill();
       ctx.strokeStyle='white';ctx.stroke();
     }
     if(hover){
-      line(hover.x,y(0),hover.x,hover.y,'#c5d8ed');
-      ctx.beginPath();ctx.arc(hover.x,hover.y,6,0,Math.PI*2);ctx.strokeStyle='white';ctx.stroke();
+      line(hover.x,y(0),hover.x,hover.y,'#52627a');
+      ctx.beginPath();ctx.arc(hover.x,hover.y,6,0,Math.PI*2);ctx.strokeStyle='#142544';ctx.stroke();
     }
   }
   function draw(players,mode,focus,combo,cut){
@@ -79,13 +98,18 @@ export function plot(canvas,tip,pick){
     scene={players,mode,focus,combo,cut};
     cancelAnimationFrame(frame);
     hover=null;
-    tip.textContent=focus+' · '+(combo||'白圈標出可用組合')+'　｜　點圖上的組合查看花色';
+    const found=players.some(p=>p.list.some(t=>t.key===focus));
+    tip.textContent=(boardText(combo)||focus)+(found?' · 白圈標出所選組合':' · 雙方皆無可用樣本');
     const box=canvas.getBoundingClientRect();
     w=box.width;h=box.height;
     const scale=Math.min(devicePixelRatio,2);
     canvas.width=w*scale;canvas.height=h*scale;
     ctx.setTransform(scale,0,0,scale,0,0);
-    const {next,cap}=prepare(players,bars);
+    ctx.font='12px ui-monospace,monospace';
+    const cap=prepareCap(players,mode);
+    left=Math.ceil(Math.max(...[0,1,2,3,4].map(i=>ctx.measureText(tick(i,cap)).width)))+12;
+    span=Math.max(0,w-left-Math.ceil(ctx.measureText('100%').width/2)-4);
+    const next=prepare(players,bars,cap);
     target=next;
     const previous=new Map(current.map(p=>[p.side+p.combo,p]));
     const start=performance.now();
@@ -113,7 +137,7 @@ export function plot(canvas,tip,pick){
   canvas.onpointermove=e=>{
     if(!scene)return;
     hover=nearest(e);
-    const hand=hover.combo.replace(/[cdhs]/g,s=>({c:'♣',d:'♦',h:'♥',s:'♠'})[s]);
+    const hand=boardText(hover.combo);
     const {players,mode,focus,combo,cut}=scene;
     const bin=Math.min(9,Math.floor(hover.eq/10));
     tip.textContent=`${hover.seat}　${hand} · ${hover.eq}%　`+(mode==='bins'?
@@ -123,7 +147,7 @@ export function plot(canvas,tip,pick){
   canvas.onclick=e=>pick(nearest(e));
   canvas.onpointerleave=()=>{if(scene)draw(scene.players,scene.mode,scene.focus,scene.combo,scene.cut);};
   new ResizeObserver(()=>{
-    if(scene&&canvas.isConnected&&canvas.clientWidth!==Math.round(w))
+    if(scene&&canvas.isConnected&&(canvas.clientWidth!==Math.round(w)||canvas.clientHeight!==Math.round(h)))
       draw(scene.players,scene.mode,scene.focus,scene.combo,scene.cut);
   }).observe(canvas);
   return draw;

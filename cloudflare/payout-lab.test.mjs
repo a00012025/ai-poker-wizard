@@ -20,8 +20,8 @@ test('BB facing a limp combines nonjam sizings and treats checks as passive',()=
 });
 test('BB facing the opener sees the actual first raise and stack pair',()=>{
   const rows=comparison('defend','BTN');
-  assert.equal(rows[0].opening,'R2.1');
-  assert.equal(rows.at(-1).opening,'R2');
+  assert.equal(rows[0].opening,'開到 2.1bb');
+  assert.equal(rows.at(-1).opening,'開到 2bb');
   assert.equal(rows.at(-1).freq.fold,.151674);
   assert.deepEqual(rows.at(-1).stacks,[32,34]);
 });

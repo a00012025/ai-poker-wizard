@@ -18,8 +18,10 @@ test("4-bet pot odds count prior 3-bet chips once, including when SB is involved
   const s = reraises.find(l => l.id === "facing-four");
   assert.ok(s);
   const {rows} = s.sections[0].chart;
-  for (const [pair, actual] of rows) {
-    const key = "d30-" + pair + "-4jam";
+  assert.deepEqual(rows.map(([name])=>name),["CO 對 UTG","BTN 對 HJ","SB 對 LJ"]);
+  for (const [name, actual] of rows) {
+    const [caller,opener] = name.split(" 對 ");
+    const key = "d30-" + opener + "-" + caller + "-4jam";
     assert.ok(s.nodeIds.includes(key));
     const node = duels[key];
     assert.equal(node.actor, node.defender);

@@ -3,18 +3,20 @@ import equity from './equity.json' with {type:'json'};
 import reports from './matchups.json' with {type:'json'};
 import samples from './flops-data.json' with {type:'json'};
 import nodes from './data.js';
+import {historyText,boardText,stageText} from './notation.js';
+import {actionLabel} from './evidence.js';
 import {seats} from './pair-grid.js';
 import {families} from './flops.js';
 import {pair,trajectory,pressurePreset} from './pressure.js';
 import {baseline} from './strategy-panel.js';
-import {distribution,equityPath,points} from './spectrum.js';
-import {initiative,lookup,spr} from './matchups.js';
-import {reportHash} from './links.js';
+import {distribution,equityInsight,equityPath,points} from './spectrum.js';
+import {initiative,lookup,spr,reportTrend} from './matchups.js';
+import {reportHash,reportMetrics} from './links.js';
 
 const site='https://ai-poker-wizard.app/study';
 const pct=x=>+(x*100).toFixed(3)+'%';
 const md=(head,rows)=>[head,head.map(()=>'---'),...rows].map(r=>'| '+r.join(' | ')+' |').join('\n');
-const chips='GTO Wizard 八人桌。F 棄牌，C 跟注或補盲，X 過牌，R 加到指定 bb，RAI 全下。';
+const chips='GTO Wizard 八人桌。';
 const order='翻前第一輪順序為 '+seats.join(' → ')+'。';
 const number=(x,scale=1)=>Number.isFinite(x)?+((x*scale).toFixed(5)):'—';
 
@@ -30,7 +32,7 @@ function pressureText(parts){
   };
   const output=[
     `# ICM 對位壓力 · ${forward} · 剩 ${t.remaining} 人 · ${final?'決賽桌':'賽程比較'} · ${pressureMetric.toUpperCase()}`,
-    `GTO Wizard 八人桌，${t.field} 人賽，${t.stage}，${t.shape}，配置 ${t.id}。籌碼以 bb 表示，已扣 ante。`,
+    `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，${new Set(t.stacks).size===1?'等碼':'非對稱碼量'}。籌碼以 bb 表示，已扣 ante。`,
     md(seats,[t.stacks]),
     'Bubble factor（BF）是打光輸掉的獎金期望對贏得獎金期望的倍數。Risk premium（RP）表示相對 ChipEV 多需要的勝率，單位為百分點。數字描述籌碼配置，不能直接加到任一行動線的底池賠率上。— 表示自己對自己或缺值。',
     md(['方向','BF（倍）','RP（百分點）'],[
@@ -45,15 +47,15 @@ function pressureText(parts){
     output.push('## 固定八家籌碼的賽程比較',
       '同為千人賽，場外籌碼與剩餘獎金分布可能不同。RP 單位為百分點。',
       md(['階段','剩餘人數',forward+' BF','RP',reverse+' BF','RP'],
-        trajectory(tables,t).map(x=>[x.stage,x.remaining,...values(x,h,v),...values(x,v,h)])));
+        trajectory(tables,t).map(x=>[stageText(x),x.remaining,...values(x,h,v),...values(x,v,h)])));
   }
   const rows=[];
   for(const [key,nodeId] of Object.entries(t.lines)){
     for(const k of [nodeId,baseline(t,key)]){
       if(!k)continue;
       const n=nodes[k];
-      const mix=n.actions.map(a=>a.code+(a.jam?'（打光）':'')+' '+pct(a.freq)).join('、');
-      rows.push([n.mode,n.actor,n.line[0]||'未開池',mix,'[原解]('+n.url+')']);
+      const mix=n.actions.map(a=>actionLabel(a,n)+' '+pct(a.freq)).join('、');
+      rows.push([n.mode,n.actor,historyText(n),mix,'[原解]('+n.url+')']);
     }
   }
   if(rows.length){
@@ -76,11 +78,13 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
   const selected=combo?players.flatMap(p=>p.list.filter(c=>c.combo===combo)
     .map(c=>`${p.name} 勝率 ${c.eq}%，到達權重 ${c.w}%`)):[];
   const output=[
-    `# 權益光譜 · ${names.join(' × ')} · ${scene.board} · ${key}`,
+    `# 權益光譜 · ${names.join(' × ')} · ${boardText(scene.board)} · ${key}`,
     `${mode==='bins'?'分布直方圖':'權益曲線'} · ${names[side]} 矩陣 · 勝率門檻 ${cut}%`,
-    ...(combo?[`選取 **${combo}** · ${selected.join(' ／ ')}`]:[]),
-    `${chips}${order}${scene.depth}bb，${scene.mode}，${families[scene.family]}。行動依街為 ${scene.line.filter(Boolean).join(' / ')}。c 梅花、d 方塊、h 紅心、s 黑桃。`,
+    ...(combo?[`選取 **${boardText(combo)}** · ${selected.join(' ／ ')}`]:[]),
+    `${chips}${order}${scene.depth}bb，${scene.mode}，${families[scene.family]}。行動依街為 ${historyText(scene)}。`,
     '整體 equity 取自原解，含平分底池。其餘圖表剔除與公牌衝突或到達權重低於 0.5% 的組合，個別勝率與權重取整至 1%，各家按自己的到達權重歸一化。門檻只用於觀察分布。',
+    equityInsight(id,key,cut,side,combo),
+    '阻擋比例以對手原本落在指定勝率區間的到達權重為分母，計算和所選底牌衝突的權重。各組勝率維持原值。未指定花色時，按手牌的到達權重平均，或明列兩種花色比較。',
     md(['位置','原解整體勝率','花色組合數','勝率 ≥ '+cut+'% 的範圍佔比'],
       players.map(p=>[p.name,p.eq+'%',p.list.length,pct(p.list.reduce((a,c)=>a+(c.eq>=+cut?c.p:0),0))])),
     '## 勝率直方圖',
@@ -96,17 +100,19 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
     '— 表示沒有到達或可用樣本。百分位取該組合在曲線上的權重中點。',
     md(['位置','手牌','勝率','到達權重','範圍佔比','百分位'],players.flatMap(p=>{
       const seen=p.list.filter(c=>c.key===key);
-      return seen.length?seen.map(c=>[p.name,c.combo,c.eq+'%',c.w+'%',pct(c.p),pct(c.x)]):[[p.name,'—','—','—','—','—']];
+      return seen.length?seen.map(c=>[p.name,boardText(c.combo),c.eq+'%',c.w+'%',pct(c.p),pct(c.x)]):[[p.name,'—','—','—','—','—']];
     })),
     `[GTO Wizard 原解](${scene.url}) · [互動權益光譜](${site}/${path})`
   ];
   return output.join('\n\n');
 }
 
-function reportText(depth,pot,opener,defender,role,family){
+function reportText(depth,pot,opener,defender,role,family,metric='bet'){
+  if(!Object.hasOwn(reportMetrics,metric))return null;
   if(!['ip','oop'].includes(role)||family!=='all'&&!Object.hasOwn(families,family))return null;
   const m=lookup(reports,+depth,pot,opener,defender);
   if(!m||String(m.depth)!==depth||!m[role].groups?.[family])return null;
+  const trend=reportTrend(m,role,family,metric);
   const p=m[role],g=p.groups[family];
   const group=samples['30-BTN-ip'].groups[family];
   const title=family==='all'?'全部翻牌':families[family];
@@ -114,19 +120,22 @@ function reportText(depth,pot,opener,defender,role,family){
   const compare=rows=>md(['碼量','底池類型','翻前行動','底池 bb','SPR','下注','小注','過牌','Equity','EV bb'],
     rows.map(x=>{
       const a=x[role].groups[family];
-      return [x.depth+'bb',x.pot,x.line,x.potBb,spr(x).toFixed(2),a.bet+'%',a.small+'%',+(100-a.bet).toFixed(2)+'%',a.eq+'%',a.ev];
+      return [x.depth+'bb',x.pot,historyText(x),x.potBb,spr(x).toFixed(2),a.bet+'%',a.small+'%',+(100-a.bet).toFixed(2)+'%',a.eq+'%',a.ev];
     }));
   return [
     `# 翻牌報表 · ${title} · ${depth}bb ${opener} × ${defender} ${pot}`,
-    `${chips}${order}ChipEV，${m.gametype}。翻後單挑，翻前最後加注者為 ${initiative(m)}。${m.line} → ${role==='ip'?m.oop.actor+' X → ':''}${p.actor}（${role.toUpperCase()}）。`,
+    `${p.actor} 的${reportMetrics[metric]}為 ${g[metric]}%，全部翻牌平均為 ${p.groups.all[metric]}%。`,
+    `${chips}${order}ChipEV。翻後單挑，翻前最後加注者為 ${initiative(m)}。${historyText(m)}，${role==='ip'?m.oop.actor+' 過牌，':''}輪到 ${p.actor}（${role.toUpperCase()}）。`,
     `這組有 ${group.n.toLocaleString('en-US')} 類、${group.count.toLocaleString('en-US')} 種實體翻牌。每份完整報表使用 1,755 類，還原花色組合數加權，未按手牌移除或 OOP 過牌率加權。OOP 先行，IP 只看面對過牌的節點。`,
     '小注為不超過 40% 底池的下注，佔全範圍的比例，已包含在總下注內。SPR 是有效後手除以底池。僅列已取得完整報表的組合，深度、加注尺寸與範圍可能一起改變。',
+    ...(trend.rows.length?[trend.title,trend.headline,trend.detail,trend.context,
+      md(['位置',reportMetrics[metric]],trend.rows.map(r=>[r.key,r.value+'%']))]:[]),
     '## 同一底池類型換碼量',
     compare(matching.filter(x=>x.pot===pot).sort((a,b)=>a.depth-b.depth)),
     '## 同一碼量換底池類型',
     compare(matching.filter(x=>x.depth===m.depth)),
-    `${p.actor} 在全部翻牌平均下注 ${p.groups.all.bet}%。本組平均 ${g.bet}%，其中接近平均的例子 ${g.board} 下注 ${g.exampleBet}%。組內其他牌面可能不同。`,
-    `[GTO Wizard 例子](${p.url.replace('BOARD',g.board)}) · [互動報表](${site}${reportHash(m,role,family).replace('#matchups/','/report/')})`
+    `${p.actor} 在全部翻牌平均下注 ${p.groups.all.bet}%。本組平均 ${g.bet}%，其中接近平均的例子 ${boardText(g.board)} 下注 ${g.exampleBet}%。組內其他牌面可能不同。`,
+    `[GTO Wizard 例子](${p.url.replace('BOARD',g.board)}) · [互動報表](${site}${reportHash(m,role,family,metric).replace('#matchups/','/report/')})`
   ].join('\n\n');
 }
 
@@ -135,6 +144,6 @@ export function visualText(parts){
   const [type,...args]=parts;
   if(type==='pressure')return pressureText(parts);
   if(type==='equity'&&[3,5,6].includes(args.length)&&args.every(Boolean))return equityText(...args);
-  if(type==='report'&&args.length===6)return reportText(...args);
+  if(type==='report'&&[6,7].includes(args.length))return reportText(...args);
   return null;
 }

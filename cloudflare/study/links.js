@@ -13,13 +13,14 @@ export function pathFor(m){
 const byCaller=new Map(matches.map(m=>[pathFor(m),m]));
 export const reportFor=id=>byCaller.get(id);
 
+export const reportMetrics={bet:'下注率',small:'小注率',eq:'Equity'};
 export function reportPreset(hash){
-  const [page,d,pot,opener,defender,role,family,...extra]=hash.split('/');
-  if(page!=='matchups'||extra.length||!['ip','oop'].includes(role))return;
+  const [page,d,pot,opener,defender,role,family,metric='bet',...extra]=hash.split('/');
+  if(page!=='matchups'||extra.length||!Object.hasOwn(reportMetrics,metric)||!['ip','oop'].includes(role))return;
   if(family!=='all'&&!Object.hasOwn(families,family))return;
   const depth=Number(d);
   if(matches.some(m=>m.depth===depth&&m.pot===pot&&m.opener===opener&&m.defender===defender))
-    return {depth,pot,opener,defender,role,family};
+    return {depth,pot,opener,defender,role,family,metric};
 }
-export const reportHash=(m,role='oop',family='all')=>
-  ['#matchups',m.depth,m.pot,m.opener,m.defender,role,family].join('/');
+export const reportHash=(m,role='oop',family='all',metric='bet')=>
+  ['#matchups',m.depth,m.pot,m.opener,m.defender,role,family,...(metric==='bet'?[]:[metric])].join('/');

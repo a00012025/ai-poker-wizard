@@ -31,8 +31,8 @@ export const denial=[
     id:'deny-ten',title:'BTN 拿 TT 被接還領先，怎麼反而是 AQo 更常推？',
     tags:['BTN','CO','3bet jam','阻擋效應'],focus:'TT',nodeIds:[late,lateJam,small,'d30-CO-BTN-4jam'],
     intro:'30bb，CO 開 2.1bb。BTN 拿 TT，可以跟、加到 6.3bb，也可以推。直接推能避免翻牌出現 A 或 K 時的難題，但小加注能留下哪些 TT 想繼續打的牌？',
-    question:'假設 BTN 推、兩盲都蓋，CO 接的時候，哪手牌的攤牌勝率比較高？',
-    options:['TT','AQo'],answer:0,feedback:'TT 對這段有約 54%，AQo 只剩約 43%。可是解裡 TT 一次都沒推，AQo 卻推了 84%。',
+    question:'假設 BTN 推、兩盲都蓋，CO 接的時候，TT 和 AQo 哪手比較有勝算？',
+    feedback:'TT 對這段有約 54%，AQo 只剩約 43%。可是解裡 TT 一次都沒推，AQo 卻推了 84%。',
     sections:[
       {title:'CO 蓋掉哪些牌，對哪一手幫助更大？',paragraphs:[
         'CO 拿 TT 願意接推。BTN 兩張 T 讓 CO 的 TT 從六組剩一組，少了五組會接的牌。但 ATo、KTo、QTo 也各少六組，這些大多是 CO 會蓋的牌。',
@@ -52,7 +52,7 @@ export const denial=[
     tags:['BTN','UTG','CO','中對','equity denial'],focus:'66',nodeIds:[early,late,earlyJam,lateJam],
     intro:'30bb，UTG 或 CO 開到 2.1bb，輪到 BTN。面對 UTG，66 直接推是負 EV，TT 約四成推。換成 CO，兩手推的 EV 都增加，TT 卻不再推了。',
     question:'CO 開池時，BTN 把 66 和 TT 都從跟注改成推，哪一手少賺得比較多？',
-    options:['66','TT'],answer:1,feedback:'66 只少 0.003bb，TT 少了 0.126bb。明明 TT 被接還比較有勝算，為什麼差在這裡？',
+    feedback:'66 只少 0.003bb，TT 少了 0.126bb。明明 TT 被接還比較有勝算，為什麼差在這裡？',
     sections:[
       {title:'兩張 6 能不能把兩高張打掉？',paragraphs:[
         '假設兩盲蓋掉。拿 66 對 UTG 推，估計他接約 28%，換成 CO 約 23%。被接的時候，66 的攤牌勝率還從約 31% 上升到 39%。同一手牌同時拿到兩個好處。',
@@ -71,7 +71,7 @@ export const denial=[
     tags:['BTN','BB','4bet jam','同花 A'],focus:'A5s',nodeIds:[button,fourth,'c30-BTN','c30-BB-BTN'],
     intro:'30bb BTN 開到 2.1bb，SB 蓋，BB 加到 8.2bb。這兩手都能擋到 AA、AK，也都能湊成 A2345。',
     question:'換了這一張踢腳，對方接推的比例估計差多少？',
-    options:['不到 1 個百分點','超過 5 個百分點'],answer:0,feedback:'估計 BB 對 A4s 接約 58.6%，對 A5s 約 58.5%。要解釋這麼大的頻率落差，只講有一張 A 好像不太夠。',
+    feedback:'估計 BB 對 A4s 接約 58.6%，對 A5s 約 58.5%。要解釋這麼大的頻率落差，只講有一張 A 好像不太夠。',
     sections:[
       {title:'先把這張 A 的效果拿掉',paragraphs:[
         '還沒移除 BTN 的底牌前，這段 BB 接約六成。有一張 A，兩手都會少碰到三組 AA，也都會少碰到一些 AK。可是 A7o 這類會蓋給全下的牌也被擋掉。抵銷完，兩手對蓋牌率的幫助差不多。',
@@ -90,7 +90,7 @@ export const denial=[
     tags:['SB','BB','limp jam','limp raise'],focus:'A5s',nodeIds:[limp,limpJam,'c30-SB','c30-BB-limp'],
     intro:'30bb，SB limp，BB 加到 3.5bb。SB 可以補 2.5bb 跟注、加到 10bb，或直接推。A5s 擋到一些會接推的強牌，這個好處值得放棄便宜看翻牌的機會嗎？',
     question:'假設 SB 拿這兩手都推回去，哪一手估計比較常被接？',
-    options:['A5s','66'],answer:1,feedback:'A5s 約 29% 被接，66 約 32%。可是 A5s 純跟，66 幾乎都推。',
+    feedback:'A5s 約 29% 被接，66 約 32%。可是 A5s 純跟，66 幾乎都推。',
     sections:[
       {title:'兩張 6 把哪些牌擋掉了？',paragraphs:[
         'BB 願意拿 66 接推。SB 拿走兩張 6，BB 的 66 從六組剩一組。但 BB 會加到 3.5bb、遇到推會蓋的 96o、T6o、63o，也各少了約三到四組。當蓋牌組合減少得更多，接推的比例反而上升。',
@@ -110,7 +110,7 @@ export const denial=[
     tags:['CO','BTN','BB','squeeze','阻擋效應'],focus:'A5s',nodeIds:[sq,sqJam,last,'c30-BB-BTN'],
     intro:'30bb，CO 開 2.1bb，BTN 跟，小盲蓋。輪到大盲時底池已經有 6.7bb。若只比全下被接時的勝率，會漏掉兩家各自蓋牌的機會，以及 BB 補 1.1bb 就能看翻牌的價值。',
     question:'BB 推，CO 蓋，BTN 接。哪一手對 BTN 接推範圍的勝率比較高？',
-    options:['A5s','66'],answer:1,feedback:'66 約 41%，A5s 只有約 35%。解裡 A5s 卻推，66 反而跟。',
+    feedback:'66 約 41%，A5s 只有約 35%。解裡 A5s 卻推，66 反而跟。',
     sections:[
       {title:'把兩家拆開算',paragraphs:[
         'BB 拿 A5s，CO 面對推約 20.6% 跟。拿 66，他約 23% 跟。換到 CO 已經蓋掉的分支，BTN 對 A5s 估計跟 24.3%，對 66 跟 26.1%。兩個地方都能看到拿 A 對跟注組合的影響。',
@@ -129,8 +129,8 @@ export const denial=[
     id:'deny-gap',title:'大盲的 87s 有三成六在 3bet，76s 卻都跟？',
     tags:['BTN','BB','同花連張','3bet'],focus:'87s',nodeIds:[bb,button,'d30-BTN-BB-3jam'],
     intro:'30bb，BTN 開到 2.1bb，小盲蓋，大盲拿同花連張。87s 加注可以打掉不少比 8 大的牌。照這個理由，76s 需要打掉的高牌更多，為什麼反而全跟？',
-    question:'如果都加到 8.2bb，BTN 面對哪手牌估計會多蓋五個百分點以上？',
-    options:['87s','76s','都沒有'],answer:2,feedback:'兩手估出來都在 49% 左右。光靠蓋牌率，解釋不了 87s 加注 36%、76s 卻一次都不加的差別。',
+    question:'同樣加到 8.2bb，能靠 BTN 蓋得更多來解釋 87s 和 76s 的差距嗎？',
+    feedback:'兩手估出來都在 49% 左右。光靠蓋牌率，解釋不了 87s 加注 36%、76s 卻一次都不加的差別。',
     sections:[
       {title:'估一下被打蓋的牌原本有多強',paragraphs:[
         '87s 對 BTN 會蓋的牌有約 43% 勝率，76s 約 42%。換個方向看，這些牌對 BB 還有將近六成勝率。加注讓對手蓋掉，剝奪他繼續爭取底池的機會，這就是 equity denial。不過 BB 如果只跟，對方也未必能把這些勝率全部實現。',

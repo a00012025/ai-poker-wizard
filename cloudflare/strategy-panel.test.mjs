@@ -30,7 +30,7 @@ test('a strategy permalink retains perspective, selected metric, and whole-range
   assert.ok(text.includes('spot/s17636-BTN.md'));
   assert.ok(text.includes('/strategy/t17636/5/7/BTN/all/jam'));
   const handText=strategyText([...parts.with(5,'A5s'),'timeline']);
-  assert.match(handText,/BUBBLE152PT/);
+  assert.match(handText,/泡沫期 15\.2%.*剩 152 人/);
   assert.match(handText,/spot\/t17636-BTN\/A5s\.md/);
   assert.equal(strategyPreset([...parts,'timeline']).final,false);
 });
@@ -50,5 +50,35 @@ test('unavailable strategy selections and untrusted dimensions return null',asyn
   for(const bad of [null,p.slice(0,-1),p.with(1,'unknown'),p.with(2,'7'),p.with(3,'-1'),p.with(4,'constructor'),p.with(5,'AK'),p.with(6,'<x>'),[...p,'other']]){
     assert.equal(strategyPreset(bad),null);
     assert.equal(strategyText(bad),null);
+  }
+});
+
+test('a strategy at the last step of the timeline keeps that comparison on its pressure link',async()=>{
+  const {strategyText}=await import('./study/strategy-panel.js');
+  const p=['strategy','t17636','5','7','BTN','all','jam'];
+  assert.ok(strategyText([...p,'timeline']).includes('/pressure/t17636/5/7/timeline.md'));
+  assert.ok(strategyText(p).includes('/pressure/t17636/5/7.md'));
+});
+
+test('only the current strategy and a matching ChipEV table are emphasized, never an unrelated baseline',async()=>{
+  const {comparison}=await import('./study/strategy-panel.js');
+  for(const [id,expected] of [['t17636',['s17636-BTN','t17636-BTN']],['t1053',['t1053-BTN']]]){
+    const t=tables.find(r=>r.id===id);
+    const html=comparison(t,5,7,true,{spot:'BTN',hand:'',metric:'jam'});
+    const visible=html.split('<details')[0];
+    assert.deepEqual([...visible.matchAll(/data-review="([^"]+)"/g)].map(m=>m[1]),expected);
+    assert.ok(html.includes('data-review="ift-BTN"'));
+    if(id==='t17636')assert.ok(visible.includes('24.6%')&&visible.includes('24.7%'));
+  }
+});
+
+test('strategy rows and the reading version describe opening sizes without internal solver codes',async()=>{
+  const {comparison,strategyText}=await import('./study/strategy-panel.js');
+  const t=tables.find(r=>r.id==='t17311');
+  const rows=comparison(t,7,5,true,{spot:'BB-BTN',hand:'AJs',metric:'jam'}).replace(/<[^>]+>/g,'');
+  const text=strategyText('strategy/t17311/7/5/BB-BTN/AJs/jam'.split('/')).replace(/https?:\/\/\S+/g,'');
+  for(const s of [rows,text]){
+    assert.doesNotMatch(s,/\bRAI\b|\bR\d|F-F-|BUBBLE\d|PCT\d/);
+    assert.match(s,/BTN.*2\s?bb/);
   }
 });

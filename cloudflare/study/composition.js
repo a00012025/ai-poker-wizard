@@ -1,4 +1,5 @@
-import {actionName,approximate,matrixCells} from './evidence.js';
+import {actionColor} from './action-colors.js';
+import {actionLabel,approximate,matrixCells} from './evidence.js';
 
 const ranks='AKQJT98765432';
 const guides={
@@ -61,59 +62,62 @@ export function compose(n){
 
 const pct=n=>(100*n).toFixed(1)+'%';
 const count=n=>n>0&&n<.005?'＜0.005':+n.toFixed(2);
-const bar=(x,color)=>x==null?'—':`<span style="--width:${pct(x)};--tint:${color}">${pct(x)}</span>`;
 const cached=new WeakMap();
+const bar=x=>`<span style="--width:${x==null?'0%':pct(x)}">${x==null?'—':pct(x)}</span>`;
 
-function examples(n,g,i){
+function examples(g,i,key){
   const sorted=[...g.hands].sort((a,b)=>b.freq[i]-a.freq[i]);
   const first=sorted[0],last=sorted.at(-1);
   const range=first.freq[i]-last.freq[i];
   const text=range>.0005?
-    `組內最高的 ${first.name} 走這條線約 ${pct(first.freq[i])}，最低的 ${last.name} 是 ${pct(last.freq[i])}。兩手差了 ${(range*100).toFixed(1)} 個百分點。`:
-    sorted.length===1?'這組目前只剩一個牌型有樣本。':'在這個顯示精度下，這組各手的比例接近。';
-  return `<div class="combo-insight"><b>${guides[g.id][0]}　／　${actionName(n.actions[i])}</b>
-    <p>${text}點選牌型比較各行動的頻率和 EV（若有收錄）。</p>
-    <div class="combo-picks">${sorted.map(h=>`<button data-pick="${h.name}">${h.name} · ${pct(h.freq[i])}</button>`).join('')}</div>
-    <p><b>實戰怎麼判斷</b>　${guides[g.id][1]}</p></div>`;
+    `從 ${first.name} 換成 ${last.name}，頻率相差 ${(range*100).toFixed(1)} 個百分點。`:
+    sorted.length===1?'這組目前只有一種牌型有樣本。':'這組各手牌的頻率相近。';
+  return `<div class="combo-picks">${sorted.map(h=>
+    `<button data-pick="${h.name}" aria-pressed="${h.name===key}">${h.name}　${pct(h.freq[i])}</button>`).join('')}</div>
+    <p>${text}點選手牌回到上方對照明細。</p>
+    <div class="combo-insight">${guides[g.id][1]}</div>`;
+}
+
+function summary(family,stats,index,action){
+  const size=stats.actionMass[index],amount=family.actionMass[index],group=guides[family.id][0];
+  return `<h3>${group} 有多少會${action}？</h3>
+    <p>這類牌走到這裡約有 ${count(family.mass)} 組，其中 ${count(amount)} 組會${action}。${size?
+      `算占比時，分母可以用同類手牌，也可以用所有選擇${action}的 ${count(size)} 組。`:
+      '沒收錄到走這條線的組合，無法估算占比。'}</p>
+    <div class="combo-counts">
+      <div>同類手牌中有多少會${action}<strong>${pct(amount/family.mass)}</strong></div>
+      <div>所有${action}裡有多少是這類牌<strong>${size?pct(amount/size):'—'}</strong></div>
+    </div>`;
+}
+
+function table(stats,family,index){
+  const size=stats.actionMass[index];
+  const sorted=[...stats.groups].sort((a,b)=>b.actionMass[index]-a.actionMass[index]);
+  return `<details class="combo-chart"><summary>比較其他牌型</summary>
+    <div class="combo-row"><b>牌型</b><b>組內頻率</b><b>行動占比</b></div>
+    ${sorted.map(g=>`<button class="combo-row" data-group="${g.id}" aria-pressed="${g===family}">
+      <strong>${guides[g.id][0]}</strong>${bar(g.actionMass[index]/g.mass)}${bar(size?g.actionMass[index]/size:null)}
+    </button>`).join('')}</details>`;
 }
 
 export function renderComposition(el,node,key,onPick){
   const stats=compose(node);
-  if(!stats){el.replaceChildren();return;}
+  const current=stats?.groups.find(g=>g.hands.some(h=>h.name===key));
+  if(!current){el.replaceChildren();return;}
   const previous=cached.get(el);
-  const current=stats.groups.find(g=>g.hands.some(h=>h.name===key));
-  let family=current||stats.groups[0];
-  const hand=current?.hands.find(h=>h.name===key);
-  const active=node.actions.map((a,i)=>a.code==='F'?-1:hand?.freq[i]||0);
-  let index=previous?.node===node?previous.index:active.indexOf(Math.max(...active));
+  let family=current;
+  const {freq}=current.hands.find(h=>h.name===key);
+  let index=previous?.node===node?previous.index:freq.indexOf(Math.max(...freq));
   function draw(){
-    cached.set(el,{node,index});
-    const action=actionName(node.actions[index]);
-    const size=stats.actionMass[index];
-    const rows=[...stats.groups].sort((a,b)=>b.actionMass[index]-a.actionMass[index]);
-    const amount=family.actionMass[index];
-    const oldScroll=el.querySelector(".combo-chart")?.scrollTop||0;
-    el.innerHTML=`<style>${style}</style><section class="combo-lens">
-      <div class="eyebrow">RANGE COMPOSITION　/　${node.actor} · ${node.depth}bb</div>
-      <h3>這類牌常選這個動作，在整個行動範圍裡又占多少？</h3>
-      <div class="combo-picks">${node.actions.map((a,i)=>`<button data-act="${i}" aria-pressed="${index===i}">${actionName(a)} · 約 ${count(stats.actionMass[i])} 組</button>`).join('')}</div>
-      <p>${guides[family.id][0]} 走到這裡約 ${count(family.mass)} 組，拿 ${count(amount)} 組去 ${action}，組內佔 ${pct(amount/family.mass)}。${size?`反過來看，${node.actor} 所有 ${action} 裡，這一組佔 ${pct(amount/size)}。`:'這條線沒有足夠樣本，無法反推組成。'}</p>
-      <div class="combo-layout">
-        <div class="combo-chart">
-          <div class="combo-row"><b>牌型</b><b>組內頻率</b><b>行動中佔比</b></div>
-          ${rows.map(g=>`<button class="combo-row" data-group="${g.id}" aria-pressed="${g===family}">
-            <strong>${guides[g.id][0]}</strong>${bar(g.actionMass[index]/g.mass,'#65e6bc')}${bar(size?g.actionMass[index]/size:null,'#ffb577')}
-          </button>`).join('')}
-        </div>
-        ${examples(node,family,index)}
-      </div>
-      <small>點列切換牌型。以 ${count(stats.total)} 個等效組合估算。每手先乘上到達權重，未列精細 EV 的牌按 5 個百分點一格近似，和原解有捨入差異。0% 不一定代表完全不打。組內差異只描述結果，還要對照對手回應和各行動 EV 才能檢驗成因。</small>
+    const action=actionLabel(node.actions[index],node);
+    el.innerHTML=`<section class="combo-lens">
+      <div class="combo-picks">${node.actions.map((a,i)=>`<button data-act="${i}" aria-pressed="${index===i}">
+        <i style="--ink:${actionColor(a)}"></i>${actionLabel(a,node)}</button>`).join('')}</div>
+      ${summary(family,stats,index,action)}
+      ${examples(family,index,key)}
+      ${table(stats,family,index)}
+      <small>按到達權重換算，共約 ${count(stats.total)} 組。未列精細 EV 的牌按 5 個百分點一格估算。顯示 0% 仍可能有極少數組合選擇這個行動。</small>
     </section>`;
-    const chart=el.querySelector(".combo-chart");
-    const target=chart.querySelector("[aria-pressed=true]");
-    chart.scrollTop=oldScroll;
-    const y=target.getBoundingClientRect().top-chart.getBoundingClientRect().top;
-    if(y<32||y+target.offsetHeight>chart.clientHeight)chart.scrollTop+=y-chart.clientHeight/2;
   }
   el.onclick=e=>{
     const b=e.target.closest('button');
@@ -121,25 +125,14 @@ export function renderComposition(el,node,key,onPick){
     e.stopPropagation();
     if(b.dataset.pick){onPick(b.dataset.pick);return;}
     if(b.dataset.group)family=stats.groups.find(g=>g.id===b.dataset.group);
-    if(b.dataset.act!==undefined)index=+b.dataset.act;
+    if(b.dataset.act!==undefined){
+      index=+b.dataset.act;
+      cached.set(el,{node,index});
+    }
     draw();
-    el.querySelector(b.dataset.group?'[data-group][aria-pressed=true]':'[data-act][aria-pressed=true]').focus({preventScroll:true});
+    const active=el.querySelector('[data-act][aria-pressed=true]');
+    active.focus({preventScroll:true});
+    if(b.dataset.group)el.scrollIntoView({block:'start'});
   };
   draw();
 }
-
-const style=`
-.combo-lens{container-type:inline-size;margin:24px 0;padding-top:20px;border-top:1px solid var(--line);font-size:14px}
-.combo-lens h3,.combo-lens p,.combo-lens small{display:block;margin:12px 0;line-height:1.8}
-.combo-lens small{color:var(--dim)}
-.combo-picks{display:flex;gap:6px;flex-wrap:wrap}
-.combo-lens button{border:1px solid var(--line);padding:6px 8px;font-size:13px;border-radius:6px}
-.combo-lens button:hover,.combo-lens button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#163436}
-.combo-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin:12px 0;align-items:start}
-.combo-chart{max-height:380px;overflow:auto;scrollbar-width:thin;padding:2px}
-.combo-lens .combo-row{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:6px;align-items:center;text-align:left;width:100%;padding:7px 5px;margin-bottom:3px;font:12px/1.5 system-ui}
-.combo-row span{border-bottom:3px solid transparent;border-image:linear-gradient(to right,var(--tint) var(--width),#37465a var(--width)) 1;text-align:right;font-variant-numeric:tabular-nums}
-.combo-row b{position:sticky;top:0}.combo-chart>div{position:sticky;top:0;background:#0e1c2c;z-index:1}
-.combo-insight{padding:14px;border-radius:12px;background:#12283a}.combo-insight>b{color:var(--coral)}
-@container(max-width:720px){.combo-layout{grid-template-columns:1fr}.combo-chart{max-height:248px}.combo-lens .combo-row{font-size:11px}}
-`;

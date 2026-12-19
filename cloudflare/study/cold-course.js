@@ -42,7 +42,6 @@ export const coldCourse=[
     title:'40bb 對 LJ，AQo 在 CO 可以 3bet，怎麼坐到 BB 卻不想玩了？',
     intro:'八人等碼 40bb，LJ 開 2.3bb，HJ 蓋。固定 AQo，先看 CO 能怎麼回應，再換到 BB，比較前面一路蓋過來和 CO 已經加到 6.9bb 這兩種情況。',
     question:'CO 加到 6.9bb，BTN 跟 SB 都蓋。BB 拿 AQo 把剩下 39bb 推進去，跟現在蓋掉比如何？',
-    options:['多賺超過 1bb','差不到 0.05bb','少賺超過 0.4bb'],answer:2,
     feedback:'推比蓋少 0.426bb，跟只少 0.027bb。要看懂這個落差，先回到 CO 的位置，看哪些牌會加到 6.9bb。',
     sections:[
       {title:'第一個位置，CO 要不要先把後面三家趕走？',paragraphs:[
@@ -69,7 +68,6 @@ export const coldCourse=[
     title:'AQo 都蓋了，A5s 怎麼敢 cold 4bet 推 40bb？',
     intro:'40bb，LJ 開 2.3bb，CO 加到 6.9bb，其他人蓋到大盲。解裡 AQo 全蓋，A5s 卻全推。兩手都擋到 AA，AQo 還多擋 QQ，光看這兩張阻擋牌怎麼解釋得通？',
     question:'如果只把 CO 加到 6.9bb 的所有牌拿來攤牌，先不管 LJ，哪一手對這段牌勝率比較高？',
-    options:['A5s','AQo'],answer:1,
     feedback:'AQo 約 51.2%，A5s 只有約 40.8%。這是對 CO 整段 3bet 範圍的勝率。接著要問，BB 推了以後，CO 原本加注的牌還有多少會接？',
     sections:[
       {title:'推可以打掉哪些原本打不贏的牌？',paragraphs:[
@@ -79,7 +77,7 @@ export const coldCourse=[
       ],chart:chart('BB 直接推到 40bb，相對蓋牌',['A5s','A4s','AQo','AKo'].map(h=>[h,ev(third,h,'RAI')]))},
       {title:'拿 Q 還會擋掉自己想打蓋的牌',paragraphs:[
         '移除 A5s 後，CO 加到 6.9 的牌還有約 69 組。換 AQo 剩約 64.2 組。拿 Q 能把 QQ 從原來加注的約 4.2 組減掉約 2.1 組，但 KQo、QJs 之類的組合也跟著減少。',
-        '要知道哪一手讓 CO 蓋更多，得有 CO 面對 BB 全下時的回應。現在只有他原本的 3bet，沒辦法把少掉的 4.8 組全部算成他拿來接的牌。更別說前面 LJ 還保留 AA 跟 KK。'+method,
+        '要知道哪一手讓 CO 蓋更多，得有 CO 面對 BB 全下時的回應。現在只有他原本的 3bet，沒辦法把少掉的 4.8 組全部算成他拿來接的牌。更別說前面 LJ 還保留 AA 跟 KK。',method,
       ],chart:chart('只對 CO 原本的 3bet 範圍攤牌',['A5s','AQo'].map(h=>[h,equity(co,h,'R6.9')]),'%')},
       {title:'要有幾成機會打蓋兩家才划算？',paragraphs:[
         '先做一個簡化題。兩家都蓋，BB 賺 11.7bb。其他時候假設只有 CO 接，LJ 蓋，最後底池兩人各 40，加上 LJ 的 2.3、SB 的 0.5、ante 的 1，共 83.8bb。BB 要再投入 39bb。',
@@ -100,7 +98,6 @@ export const coldCourse=[
     title:'SB 推 25bb，AQo 對 UTG 開池要蓋，往後一格卻能接？',
     intro:'八人等碼 25bb，有人開 2.1bb，蓋到 SB 推，BB 拿 AQo。把開池者從 UTG 換到 UTG+1，底池同樣是 29.1bb，推的人也還是 SB。這個位置差異會改變 BB 的決定嗎？',
     question:'假設 UTG 一定蓋，AQo 對 SB 推牌範圍的估計勝率，夠不夠跟注？',
-    options:['有，而且原解仍然蓋','沒有，所以原解蓋','原解會接'],answer:0,
     feedback:'假設 UTG 一定蓋，跟要約 45.2%，AQo 對 SB 推牌範圍的估計勝率約 46.7%。但原解跟反而少 0.205bb。這時就得檢查「UTG 一定蓋」這個假設。',
     sections:[
       {title:'只有一家接，這個底池會有多少？',paragraphs:[
@@ -109,7 +106,7 @@ export const coldCourse=[
       ],chart:across('開池位置變動，BB 拿 AQo 接 SB 全下',shove,'AQo','C')},
       {title:'看 SB 推多寬，也要看多出哪些牌',paragraphs:[
         'SB 對 UTG 推約 3.95%，換 UTG+1 推約 5.13%。指定 AQo 以後，前一段約 42.6 組，後一段約 56.4 組。後者多了一些 88、AJo。AQo 壓制 AJo，遇到 88 也還有兩張高牌。',
-        '只拿 SB 那段攤牌，估計勝率從約 46.7% 升到 48.8%。這兩個數字沒有算開池者是否再跟。就算他最後真的蓋了，這個蓋牌本身也可能改變 SB 剩下的組合分布。'+method,
+        '只拿 SB 那段攤牌，估計勝率從約 46.7% 升到 48.8%。這兩個數字沒有算開池者是否再跟。就算他最後真的蓋了，這個蓋牌本身也可能改變 SB 剩下的組合分布。',method,
       ],chart:chart('只對 SB 的 3bet jam 攤牌',sb.slice(0,2).map((k,i)=>[positions[i]+' 開',equity(k,'AQo','RAI')]),'%')},
       {title:'那 UTG 要接多少，才會讓這手翻成負的？',paragraphs:[
         '先把原本單挑有 0.80bb 固定下來。假如 UTG 也跟，三家各 25 加 ante 共 76bb。假設 AQo 對這兩家只剩 20% 勝率，這個結果就是 76 × 20% − 24 = 負 8.8bb。',
@@ -128,7 +125,6 @@ export const coldCourse=[
     title:'BTN 開、SB 加到 6bb，BB 的 AA 有必要冷跟嗎？',
     intro:'八人等碼 25bb，BTN 開 2.1bb，SB 加到 6bb，BB 拿 AA。前面已經有兩家放錢，BB 要直接推，還是先跟，讓 BTN 有機會再推回來？',
     question:'BB 整個範圍只有約 0.31% cold call，單獨抽出 AA 會跟幾成？',
-    options:['完全不跟','約一成半','超過一半'],answer:1,
     feedback:'AA 有 14.5% 跟，85.5% 推。這兩個比例跟剛才整體的 0.31% 用的是不同分母，不能直接說慢打很少，所以拿 AA 一定也很少跟。',
     sections:[
       {title:'先算跟完剩下幾個盲',paragraphs:[
@@ -155,7 +151,6 @@ export const coldCourse=[
     title:'A5s 可以推回去，為什麼不能接同樣的 25bb？',
     intro:'25bb，BTN 開 2.1bb，SB 加到 6bb，BB 拿 A5s，解裡直接推。換成 SB 先推，BB 跟注一樣要多放 24bb。投入的錢一樣，結果會差多少？',
     question:'同樣是把 25bb 全部打光，這兩個決策相對蓋牌的 EV 差多少？',
-    options:['不到 0.1bb','約 0.5bb','超過 1.5bb'],answer:2,
     feedback:'面對小 3bet 推回去有 0.416bb，面對直接推跟注是負 1.168bb。相差 1.584bb，但這個差距不能全部解釋成 BB 有沒有打蓋對手的機會。',
     sections:[
       {title:'SB 選小 3bet，哪一家開池時 BB 開始能推？',paragraphs:[
@@ -163,7 +158,7 @@ export const coldCourse=[
         '換成 HJ 開，SB 改加到 6.6bb，BB 推多 0.008bb，幾乎就在打平附近。CO 開多 0.040bb，BTN 開、SB 加到 6 才多到 0.416bb。這裡同時換了開池者、SB 的範圍和尺寸，不能把 HJ 當成所有桌子通用的分界。',
       ],chart:across('A5s 面對 SB 非全下 3bet，BB 推回去',small,'A5s','RAI')},
       {title:'SB 直接推，A5s 的攤牌勝率反而高一點',paragraphs:[
-        '只看 BTN 開那格。SB 有約 4.2% 加到 6，19.1% 直接推。移除 A5s 以後，A5s 對 SB 加到 6bb 的整段範圍，攤牌勝率約 43.4%，對直接推那段約 44.8%。'+method,
+        '只看 BTN 開那格。SB 有約 4.2% 加到 6，19.1% 直接推。移除 A5s 以後，A5s 對 SB 加到 6bb 的整段範圍，攤牌勝率約 43.4%，對直接推那段約 44.8%。',method,
         'SB 先推的時候，就算 BTN 一定蓋，BB 補 24 去分 53.1bb，打平也要約 45.2%。44.8% 還差一點，何況 BTN 也可能跟進，改變最後能分到的底池比例。',
         'SB 只加到 6bb，BB 推，兩家都有機會蓋牌。假如全部蓋掉，BB 收下 10.1bb。若有人接，要用實際願意接的範圍重算勝率，不能套用剛才的 43.4%。還要注意，BB 推了以後先由 BTN 決定，才輪回 SB。',
       ],chart:across('A5s 面對 SB 直接推，BB 跟注',shove,'A5s','C')},

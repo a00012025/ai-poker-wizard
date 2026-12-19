@@ -27,7 +27,6 @@ test('the call of a 3bet jam cannot be confused with a cold 4bet shove',()=>{
   assert.deepEqual(rows('cold-five',0),[-.374,-.374,-.896,.008,.04,.416]);
   assert.deepEqual(rows('cold-five',1),[-3.45,-3.34,-3.328,-2.594,-2.171,-1.168]);
   for(const l of coldCourse){
-    assert.ok(l.options[l.answer]&&l.rule&&l.transfer&&l.resolution);
     assert.ok(nodes[l.nodeIds[0]].hands[l.focus]);
     for(const id of l.nodeIds)assert.equal(nodes[id].mode,'ChipEV');
   }

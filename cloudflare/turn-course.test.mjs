@@ -8,7 +8,6 @@ test('each branch traces an actual turn to its own flop in the same game',()=>{
     const ns=l.nodeIds.map(k=>nodes[k]);
     assert.ok(ns.some(n=>n.board.length===8)&&ns.some(n=>n.board.length===6));
     assert.equal(new Set(ns.map(n=>[n.line[0],n.board.slice(0,6),n.gametype].join('/'))).size,1);
-    assert.ok(l.options[l.answer]&&l.transfer&&l.resolution&&l.rule);
   }
 });
 

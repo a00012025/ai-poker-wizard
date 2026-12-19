@@ -14,7 +14,7 @@ function compare(base,field,values,label,metric="bet"){
     const m=matches.find(x=>x.depth===depth && x.pot===pot && x.opener===opener && x.defender===defender);
     return [field==="depth"?v+"bb":v,m[role].groups[family][metric]];
   });
-  return {label:label+" · 各 n = "+n+" 類（"+count+" 種）",unit:"%",rows};
+  return {label:label+" · 每組 "+n.toLocaleString("en-US")+" 類，共 "+count.toLocaleString("en-US")+" 種翻牌",unit:"%",rows};
 }
 
 export const contrasts=[
@@ -24,7 +24,6 @@ export const contrasts=[
     intro:"30bb，UTG 開到 2.1bb，只有一家冷跟，兩個盲注都棄牌。把跟注者從 UTG+1 一路換到 BTN，翻牌都是 UTG 先行，底池也同樣是 6.7bb。那下注頻率為什麼會變？",
     tags:["ChipEV","30bb","SRP","UTG","冷跟","c-bet"],
     question:"平均所有翻牌，UTG 面對哪一家平跟，下注最多？",
-    options:["UTG+1","CO","BTN"],answer:2,
     feedback:"對 UTG+1 只打 26.24%，換成 BTN 卻有 59.26%。報表按每類翻牌代表的花色組合數加權，先讓兩條線看到相同的牌面分布。",
     sections:[
       {title:"先看對方跟進來的範圍有多窄",paragraphs:[
@@ -46,7 +45,6 @@ export const contrasts=[
     intro:"30bb，BTN 開到 2.1bb，只有 SB 或 BB 跟注。先看 J♦9♥2♥ 這類單 J 或 T 高的翻牌。其餘兩張要小於 T，另排除疊牌、三同花和已經能成順的牌面。",
     tags:["ChipEV","30bb","BTN","SB","BB","donk","J 高"],
     question:"這兩個位置都是翻前跟注、翻後沒位置。哪一個比較常主動領打？",
-    options:["小盲","大盲","兩家都不到 1%"],answer:0,
     feedback:"小盲打 27.51%，大盲只有 0.26%。而且這兩欄的下注幾乎都在四成底池以下。",
     sections:[
       {title:"QJo 跟得少，佔跟注範圍的比例卻更高",paragraphs:[
@@ -68,7 +66,6 @@ export const contrasts=[
     intro:"50bb，CO 開到 2.3bb，BTN 3bet 到 6.9bb，盲注都蓋。接下來比較兩條線。第一條 CO 只跟，第二條 CO 4bet 到 15bb，BTN 跟。翻牌都由 CO 先行。",
     tags:["ChipEV","50bb","CO","BTN","3bet","4bet","SPR"],
     question:"CO 跟了 6.9bb 的 3bet，翻牌平均會領打幾成？",
-    options:["幾乎都過牌","約一半","幾乎全打"],answer:0,
     feedback:"CO 跟 3bet 之後領打 0.50%。改成 CO 4bet、BTN 跟，CO 的 c-bet 頻率卻有 94.91%。",
     sections:[
       {title:"把 AA 在哪一邊找出來",paragraphs:[
@@ -90,7 +87,6 @@ export const contrasts=[
     intro:"CO 開池，BTN 3bet，只有 CO 跟。30bb 時從 2.1bb 加到 6.3bb，50bb 時從 2.3bb 加到 6.9bb。只看翻牌三同花，CO 在哪個碼量更常先下注？",
     tags:["ChipEV","30bb","50bb","CO","BTN","3bet","單色面","donk"],
     question:"CO 的平均 equity 從 30bb 的 42.10% 增加到 50bb 的 44.02%。那領打頻率呢？",
-    options:["也增加","從接近兩成掉到不到 3%","都在一半左右"],answer:1,
     feedback:"30bb 打 17.81%，50bb 只打 2.90%。如果把這組 equity 當作要打幾成的依據，連變化方向都會猜錯。",
     sections:[
       {title:"先看 AA 是哪一邊在慢打",paragraphs:[
@@ -112,7 +108,6 @@ export const contrasts=[
     intro:"50bb，BTN 開到 2.3bb，BB 加到 9.8bb，BTN 再加到 18bb，BB 跟。底池 37.5bb。大盲過牌後，BTN 平均下注 99.75%。要把它當成實戰規則，先回頭看翻前。",
     tags:["ChipEV","50bb","80bb","BTN","BB","4bet","低頻分支"],
     question:"如果要決定這個策略值不值得優先練，還少看哪個數字？",
-    options:["BTN 翻前有多少牌真的加到 18","有沒有剛好 100%","只要看底池大小"],answer:0,
     feedback:"BTN 面對 9.8，只有 0.0106% 加到 18。這個 4bet 尺寸幾乎用不到。練習時，應該優先看 BTN 更常採用的行動。",
     sections:[
       {title:"1,755 類翻牌很完整，怎麼還是要小心？",paragraphs:[

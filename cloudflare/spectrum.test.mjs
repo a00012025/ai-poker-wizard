@@ -19,3 +19,61 @@ test('range curves distinguish board effects on the same holding and respect car
   assert.ok(byBoard('Ad6s2h').find(x=>x.combo==='QhQd').eq>byBoard('7d6c5c').find(x=>x.combo==='QhQd').eq);
   assert.ok(!byBoard('Ad6s2h').some(x=>x.combo.includes('Ad')));
 });
+
+test('changing position or depth keeps an available runout and offers only boards on that line',async()=>{
+  const {sceneChoices}=await import('./study/spectrum.js');
+  const active='c30-BTN-7d6c5c9c';
+  const {matches,boards}=sceneChoices(active);
+  assert.equal(new Set(matches.map(m=>m.label)).size,matches.length);
+  assert.ok(matches.some(m=>m.id===active));
+  assert.ok(matches.some(m=>m.id==='c30-BB3-7d6c5c9c'));
+  assert.ok(matches.some(m=>m.id==='c20-BTN-7d6c5c'));
+  assert.ok(!boards.some(b=>b.id==='c30-BB3-7d6c5c9c'));
+  assert.ok(boards.some(b=>b.id==='c30-BTN-7d6c5cKd'));
+  assert.equal(new Set(boards.map(b=>b.label)).size,boards.length);
+  const reachable=new Set(matches.flatMap(m=>sceneChoices(m.id).boards.map(b=>b.id)));
+  assert.deepEqual(reachable,new Set(Object.keys(data)));
+});
+
+test('the hand readout weights blocked combinations inside the selected band and distinguishes suits',async()=>{
+  const {equityInsight}=await import('./study/spectrum.js');
+  const mono='c30-BTN-Ks7s2s';
+  const note=equityInsight(mono,'QQ',80);
+  // 953 of BB’s 4678 reach units at 80%+ contain Qs or Qc. None contain Qd or Qc.
+  assert.match(note,/BB.*80%/);
+  assert.match(note,/Q♠Q♣.*20%.*Q♦Q♣/);
+  assert.match(note,/聽花|同花/);
+  assert.match(equityInsight(mono,'QQ','75','0','QsQh'),/Q♠Q♥.*14%/);
+  assert.doesNotMatch(equityInsight('c30-BTN-Ks7d2h','QQ',80),/聽花|20%/);
+  assert.match(equityInsight('c30-BTN-7d6c5c','QQ',80),/98o|43o/);
+});
+
+test('a blocked range can disappear, an empty band and an absent hand must not imply zero equity',async()=>{
+  const {equityInsight}=await import('./study/spectrum.js');
+  const quads=equityInsight('c30-BTN-QhQd6h','QQ',80);
+  assert.match(quads,/全[部擋]|100%/);
+  for(const [key,cut] of [['QQ',0],['QQ',100],['22',80]]){
+    const note=equityInsight('c30-BTN-KhKdKc',key,cut);
+    assert.ok(note?.length);
+    assert.doesNotMatch(note,/NaN|undefined|Infinity/);
+    if(key==='22')assert.match(note,/樣本|沒[有到]/);
+  }
+});
+
+test('the readout separates range equity from the reach above the cutoff, and removal from relative share',async()=>{
+  const {equityInsight}=await import('./study/spectrum.js');
+  // Average equity is 49.8/50.2. BTN still has far more of the top band.
+  const hiddenEdge=equityInsight('f80-co-btn-7d6c5c','QQ',80);
+  assert.match(hiddenEdge,/BTN.*16(?:\.0)?%.*CO.*0\.8%/);
+  assert.match(hiddenEdge,/QQ/);
+  // Some strong hands are blocked but so are many more weak ones.
+  const rainbow=equityInsight('c30-BTN-Ks7d2h','QQ',80);
+  assert.match(rainbow,/14\.0%.*15\.0%/);
+});
+
+test('on a double two-tone turn, diamonds and clubs can both have a flush draw',async()=>{
+  const {equityInsight}=await import('./study/spectrum.js');
+  const note=equityInsight('c30-BTN-7d6c5cKd','T4s',80);
+  assert.match(note,/T♦4♦.*T♣4♣/);
+  assert.match(note,/兩組.*聽花/);
+});

@@ -93,7 +93,7 @@ test("a selected spot can be read as markdown with fold and call equity context,
   const doc=await open('/study/spot/d30-CO-SB-2/66.md');
   const text=await doc.text();
   assert.equal(doc.status,200);
-  assert.ok(text.includes("66")&&text.includes('R7.5')&&text.includes('43.0%'));
+  assert.ok(text.includes("66")&&text.includes('加到 7.5bb')&&text.includes('43.0%'));
   assert.equal((await open('/study/spot/d30-CO-SB-2/bad')).status,404);
   assert.equal((await open('/study/spot/__proto__/AKo')).status,404);
   assert.equal((await open('/study/spot/d30-CO-SB-2/66.md','HEAD')).body,null);
@@ -118,4 +118,21 @@ test('a family article includes the matching BB report and embedded equity data'
   assert.equal(res.status,200);
   const doc=await res.text();
   assert.ok(doc.includes('/flop/30/BTN/ip/families/mono/bet')&&doc.includes('/equity/'));
+});
+
+test('the first paint offers the actual first lesson before the directory and any references',async()=>{
+  const page=await (await open('/study')).text();
+  const cta=page.match(/<a[^>]+class="[^"]*primary[^"]*"[^>]*>/);
+  assert.ok(cta && cta[0].includes('/study/lesson/core-rfi'));
+  assert.ok(page.indexOf('/study/lesson/core-rfi') < page.indexOf('/study/lesson/two-pair'));
+  assert.equal(page.match(/data-chapter="/g).length,5);
+  assert.doesNotMatch(page.slice(0,cta.index),/no limp|實戰選讀/i);
+});
+
+test('a reader can see the lesson figures, actual table, previous and next pages before the client loads',async()=>{
+  const html=await (await open('/study/lesson/core-icm-squeeze')).text();
+  assert.match(html,/<figure[^>]*class="chart"/);
+  assert.match(html,/<[^>]*class="table-scene"/);
+  assert.match(html,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
+  assert.ok(html.includes('SB')&&html.includes('BTN 跟注'));
 });

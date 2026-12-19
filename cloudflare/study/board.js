@@ -58,7 +58,7 @@ export function boardPicker(el,families,groups,initialBoard){
     const group=groups[family];
     el.innerHTML=`<section class="picker">
       <div>
-        <div class="eyebrow">22,100 FLOPS　/　換一張牌</div>
+        <div class="eyebrow">選一張公牌，再從下方換牌</div>
         <div class="deal">${board.map((c,i)=>`<button data-slot="${i}" aria-pressed="${slot===i}">${face(c)}</button>`).join('')}</div>
         <small>點上方要換的牌，再從牌堆挑一張。</small>
         <div class="deck">${deck.map(c=>`<button data-card="${c}" ${board.includes(c)?'disabled':''}>${face(c)}</button>`).join('')}</div>

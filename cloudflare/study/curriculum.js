@@ -1,0 +1,43 @@
+import {equalCourse} from './core-equal.js';
+import {stacksCourse} from './core-stacks.js';
+import {icmCourse} from './core-icm.js';
+import {flopCourse} from './core-flop.js';
+import {turnCourseCore} from './core-turn.js';
+
+export const chapters = [
+  {name:'等碼翻前', subtitle:'從開池到盲注戰', list:equalCourse,
+    description:'先讓每個人的籌碼一樣多。輪到你時，前面有誰入池，後面還有誰能加注？'},
+  {name:'非對稱碼量', subtitle:'誰能贏走多少籌碼', list:stacksCourse,
+    description:'沿用上一章的七種翻前情境。把對手逐一換成不同深度，再決定這手牌願意冒多少風險。'},
+  {name:'泡沫期的 ICM', subtitle:'把獎金壓力算進來', list:icmCourse,
+    description:'固定全桌籌碼，加入淘汰的代價。看誰能施壓，誰應該少打一點，以及哪幾手牌反而能多打。'},
+  {name:'翻牌攻防', subtitle:'範圍如何碰上牌面', list:flopCourse,
+    description:'回到單挑 ChipEV。從翻前行動還原兩家的牌，換位置、換底池，看誰有理由先下注。'},
+  {name:'轉牌與綜合應用', subtitle:'沿著行動線縮小範圍', list:turnCourseCore,
+    description:'在同一張翻牌上，分別走過雙方過牌、下注跟注、過牌加注三條線。最後再換一個底池驗證你的判斷。'},
+];
+
+export const core = chapters.flatMap(c=>c.list);
+export const pad = n => String(n).padStart(2,'0');
+
+// Specific follow-ups, intentionally outside the required reading order.
+export const followUps = {
+  rfi:['first-in','queen-nine'],short_rfi:['short-button','deuces'],
+  open:['sb-ace-five','utg-flat'],bb:['defend','defend-switch'],
+  threebet:['facing-four','hijack-three'],squeeze:['squeeze-blinds','squeeze-origin'],
+  bvb_preflop:['limp-back','raise-call'],
+  chip_rfi:['deep-width','ft-tables'],chip_short_rfi:['micro-swap','six-crossing'],
+  chip_open:['sb-six','deny-wheel'],chip_bb:['defend-deuces','tiny-open'],
+  chip_threebet:['different-shoves','four-small'],chip_squeeze:['squeeze-seats','squeeze-depth'],
+  chip_bvb_preflop:['limp-short','blind-deep'],
+  icm_rfi:['bubble-clock','bubble-steal'],icm_short_rfi:['ft-size','ft-between'],
+  icm_open:['late-flat','ft-resteal'],icm_bb:['bubble-defend','icm-price'],
+  icm_threebet:['ft-four','edge-ace-king'],icm_squeeze:['squeeze-bounty','bounty-squeeze-ace'],
+  icm_bvb_preflop:['bubble-complete','ft-blinds'],
+  ip_blinds:['post-price','post-position'],blinds_ip:['blind-leads','post-face-bet'],
+  oop_field:['utg-caller','low-open'],ip_field:['wet-stab','suit-queens'],
+  bvb:['bvb-trips','post-blinds'],three_ip:['mono-lead','blind-reraised'],
+  three_oop:['post-initiative','four-range'],
+  turn_xx:['turn-trap','turn-pair-draw'],turn_bc:['post-barrel','turn-air'],
+  turn_xrc:['turn-redraw','turn-club'],mixed_flop:['co-pots','four-wet']
+};

@@ -2,17 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import data from './study/flops-data.json' with {type:'json'};
 import {familyLessons} from './study/families.js';
+import {families} from './study/flops.js';
 
-test('every flop belongs to a taught family and the comparison supports each answer',()=>{
+test('each family compares the correct betting frequencies and explains the gap',()=>{
   const g=data['30-BTN-ip'].groups;
   assert.equal(new Set(familyLessons.map(l=>l.family)).size,13);
   assert.equal(familyLessons.reduce((s,l)=>s+g[l.family].n,0),1755);
   assert.equal(familyLessons.reduce((s,l)=>s+g[l.family].count,0),22100);
+  const names={all:'全部翻牌',rainbow:'所有彩虹面',...families};
   for(const lesson of familyLessons){
-    const [a,b]=lesson.sections[0].chart.rows.map(row=>row[1]);
-    assert.ok([g[lesson.family].bet,g[lesson.family].small].includes(a));
-    assert.equal(lesson.answer,Math.abs(a-b)<1 ? 2 : +(a<b),lesson.family);
-    assert.ok(lesson.rule && lesson.transfer && lesson.resolution && lesson.sections.length>=2);
+    const {rows}=lesson.sections[0].chart;
+    const metric=lesson.question.includes('小注')?'small':'bet';
+    assert.equal(rows.length,2);
+    assert.equal(rows[0][0],names[lesson.family]);
+    for(const [name,rate] of rows){
+      const family=Object.keys(names).find(key=>names[key]===name);
+      assert.equal(rate,g[family][metric],lesson.family);
+    }
+    const [[first,a],[second,b]]=rows;
+    const gap=Math.abs(a-b);
+    if(gap<1)assert.match(lesson.feedback,/不到 1 個百分點/);
+    else{
+      assert.ok(lesson.feedback.startsWith(a>b?first:second),lesson.family);
+      assert.ok(lesson.feedback.includes(gap.toFixed(1)+' 個百分點'),lesson.family);
+    }
+    assert.ok(lesson.sections.length>=2);
   }
 });
 
@@ -57,4 +71,42 @@ test('new 3bet reports can reverse or tie the comparison and incomplete c-bet ro
   const reports=[sample(65,61),sample(70,60),sample(72,58),sample(65,null)].map(ip=>({...line,ip}));
   reports.push({...line,ip:sample(60,50),pot:'SRP'},{...line,ip:sample(60,50),defender:'UTG'});
   assert.deepEqual(compareAceBets(reports),{total:3,lessBet:1,lessSmall:1});
+});
+
+test('a flatting BB cannot hold the BTN blocker or a preflop shove in the T87 and 973 examples',async()=>{
+  const {default:equity}=await import("./study/equity.json",{with:{type:"json"}});
+  const {handClass}=await import("./study/spectrum.js");
+  for(const [family,hero,defender,absent]of [['gap1','99','96o','99'],['small','AQo','43s','22']]){
+    const lesson=familyLessons.find(l=>l.family===family);
+    const {BTN,BB}=equity[lesson.spectrum].players;
+    assert.ok(BTN.rows.some(([c])=>handClass(c)===hero));
+    assert.ok(BB.rows.some(([c])=>handClass(c)===defender));
+    assert.ok(!BB.rows.some(([c])=>handClass(c)===absent));
+    const text=lesson.sections[0].paragraphs.join(' ');
+    assert.equal(lesson.focus,hero);
+    assert.ok(text.includes(defender));
+    assert.doesNotMatch(text,new RegExp('BB 拿 '+absent));
+  }
+});
+
+test('the family depth chart follows an explicit introduction of the stacks compared',()=>{
+  for(const {sections,id} of familyLessons){
+    const {chart,paragraphs}=sections[1];
+    const intro=paragraphs.slice(0,(chart.after??0)+1).join(' ');
+    assert.ok(chart.rows.every(([size])=>intro.includes(size)),id);
+  }
+});
+
+test('each worked hand names a live combo and its BTN equity from the linked board',async()=>{
+  const {default:equity}=await import('./study/equity.json',{with:{type:'json'}});
+  const {handClass}=await import('./study/spectrum.js');
+  const {boardText}=await import('./study/notation.js');
+  for(const l of familyLessons){
+    const {board,players}=equity[l.spectrum];
+    const example=l.sections[0].paragraphs.at(-1);
+    assert.ok(example.includes(boardText(board)),l.id);
+    const selected=players.BTN.rows.filter(([c])=>handClass(c)===l.focus&&example.includes(boardText(c)));
+    assert.ok(selected.length,l.id);
+    for(const [combo,eq]of selected)assert.ok(example.includes(eq+'%'),l.id+' '+combo);
+  }
 });

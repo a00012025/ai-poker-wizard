@@ -24,7 +24,6 @@ export const textureCourse=[
     title:'BB 連 AA 都慢打，SB 在公牌三條還敢打到 98%？',
     intro:'30bb，前面全蓋，小盲開到 3.5bb，大盲跟。翻牌底池 8bb，後手 26.5bb。同樣是盲位對盲位，如果小盲只補盲、大盲過牌，兩家帶進翻牌的牌會很不一樣。',
     question:'翻牌三張同點數，大盲有可能拿著第四張。小盲在這組牌面平均會下注幾成？',
-    options:['四成','七成','超過九成半'],answer:2,
     feedback:'只有 13 類、52 種翻牌，SB 平均打 98.13%。有趣的是小注只佔整個範圍的 44.45%，另外 53.68% 打超過四成池。',
     sections:[
       {title:'先把四條跟葫蘆拆開來數',paragraphs:[
@@ -45,7 +44,6 @@ export const textureCourse=[
     title:'CO 更常開 87s、76s，低張散面為什麼是 UTG 打得多？',
     intro:'80bb，UTG 或 CO 開到 2.3bb，只有 BB 跟。翻牌底池都是 6.1bb，BB 過牌。只看 9 高以下，排除疊對、三同花和已能成順的牌面，剩下 112 類，共 1,680 種翻牌。',
     question:'兩家都看到 BB 過牌，哪個開池位置 c-bet 比較多？',
-    options:['UTG','CO','差距不到兩個百分點'],answer:0,
     feedback:'UTG 打 75.70%，CO 打 66.01%。除了看哪些低張能中對或聽順，也要算超對佔開池範圍的比例。',
     sections:[
       {title:'一樣有六組 AA，佔開池範圍的比例差多少？',paragraphs:[
@@ -66,7 +64,6 @@ export const textureCourse=[
     title:'CO 留了更多 AK，在 A 高面遇到過牌反而打得少？',
     intro:'50bb，開池位置從 UTG 換到 HJ，都開到 2.3bb。CO 平跟，後面全蓋，翻牌開池者過牌。只看單 A 兩同花這 66 類，共 792 種翻牌。',
     question:'從 UTG 換成 HJ 開池，CO 看到過牌後的下注怎麼變？',
-    options:['約 32% 升到 49%','約 49% 降到 32%','兩邊都接近全打'],answer:0,
     feedback:'CO 對 UTG 下注 32.26%，對 HJ 有 48.66%。剛好 CO 的 AKo 對 UTG 平跟 58.4%，對 HJ 卻只跟 25%。',
     sections:[
       {title:'先問 AK 最喜歡收哪一手的錢',paragraphs:[
@@ -86,8 +83,7 @@ export const textureCourse=[
     id:'blind-reraised',matchup:three,tags:['ChipEV','30bb','3bet','HJ','SB','BB','低張散面'],
     title:'低張散面兩個盲位都打到 99%，換成 J、T 高呢？',
     intro:'30bb，HJ 開到 2.1bb，SB 3bet 到 7.5bb，或 BB 3bet 到 8.2bb。只有 HJ 跟，翻牌由 3bet 的盲位先行。從低張散面開始比較。',
-    question:'哪一個位置會在低張散面保留超過一成過牌？',
-    options:['SB','BB','兩個都不會'],answer:2,
+    question:'面對 HJ，兩個盲位在低張散面有必要分開記下注頻率嗎？',
     feedback:'BB 打 99.90%，SB 打 99.11%，整體 equity 分別是 57.02%、57%。這一組的下注率只差 0.79 個百分點，換到 J 或 T 高，差距就超過 16 個百分點。',
     sections:[
       {title:'翻牌打三分之一池，轉牌全下要推多少？',paragraphs:[
@@ -108,7 +104,6 @@ export const textureCourse=[
     title:'LJ 跟 3b，為什麼 equity 較低的三連面反而會先打？',
     intro:'50bb，LJ 開到 2.3bb，CO 3bet 到 6.9bb，LJ 跟。底池 16.3bb，後手 43.1bb。翻牌如果 LJ 不等翻前最後加注的 CO 行動就先下注，這個動作叫領打（donk）。',
     question:'三連、單缺口、低張散面，LJ 的領打頻率怎麼排？',
-    options:['低張散面最高','三連最高','三組都低於 1%'],answer:1,
     feedback:'三連 5.12%，單缺口 1.02%，低張散面只有 0.06%。但三組 equity 卻是 42.44%、42.59%、45.05%，順序剛好相反。',
     sections:[
       {title:'J♥T♦9♥，LJ 有哪些底牌能成順？',paragraphs:[
@@ -130,7 +125,6 @@ export const textureCourse=[
     title:'BB 跟 UTG 的 4b，低張散面竟然先打將近一半？',
     intro:'80bb，UTG 開到 2.3bb，BB 3bet 到 10.3bb，UTG 4bet 到 22bb，BB 跟。翻牌底池 45.5bb，後手 58bb。換成 CO 開池，BB 3bet 到 10.2bb，CO 也 4bet 到 22bb。BB 跟注後，兩條線的底池與後手相同。',
     question:'低張散面上，BB 對哪個位置的 4bet 領打最多？',
-    options:['UTG','HJ','CO'],answer:0,
     feedback:'對 UTG 打 46.05%，對 HJ 27.17%，對 CO 23.57%。最常領打的那一組，BB 平均 equity 只有 45.01%，比對 CO 的 45.92% 還低。',
     sections:[
       {title:'TT 全跟，為什麼翻牌反而看不到幾組？',paragraphs:[

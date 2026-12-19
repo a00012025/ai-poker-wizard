@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visualText} from './study/visual-text.js';
-import {equityPath} from "./study/spectrum.js";
+import {equityPath,equityInsight} from "./study/spectrum.js";
 
 test('pressure Markdown preserves both directions and scales premiums to percentage points',()=>{
   const text=visualText(['pressure','t17636','5','7']);
   assert.match(text,/^# .*BTN.*BB/);
   assert.match(text,/BTN → BB.*1\.33852.*7\.238/);
   assert.match(text,/BB → BTN.*1\.45005.*9\.1845/);
-  assert.match(text,/BUBBLE152PT/);
+  assert.match(text,/泡沫期 15\.2%/);
   assert.match(text,/UTG\+1/);
 });
 
@@ -16,8 +16,8 @@ test('equity export provides suit-level holdings, range average, distribution an
   const text=visualText(['equity','c30-BTN-Ks7s2s','QQ','80']);
   assert.match(text,/^# .*QQ/);
   assert.match(text,/BTN.*57\.3%/);
-  assert.match(text,/QdQc.*64%/);
-  assert.match(text,/QsQc.*84%/);
+  assert.match(text,/Q♦Q♣.*64%/);
+  assert.match(text,/Q♠Q♣.*84%/);
   assert.match(text,/90–100%/);
   assert.match(text,/P50/);
   assert.match(text,/https:\/\/app\.gtowizard\.com\/solutions/);
@@ -28,7 +28,7 @@ test('report export separates the selected group mean, representative board and 
   assert.match(text,/^# .*三同花/);
   assert.match(text,/286.*1,144/);
   assert.match(text,/30bb.*81\.81%.*60\.61%/);
-  assert.match(text,/Kh7h3h.*81\.83%/);
+  assert.match(text,/K♥ *7♥ *3♥.*81\.83%/);
   assert.match(text,/50bb.*68\.95%/);
   assert.ok(!text.includes('BOARD'));
 });
@@ -52,7 +52,8 @@ test('equity links restore chart, matrix side and the exact holding even on the 
     const path=equityPath(...args,...suffix.split('/'));
     assert.equal(path,base+'/'+suffix);
     const text=visualText(path.split('/'));
-    assert.match(text,/選取.*QsQc.*BTN.*84%/);
+    assert.ok(text.includes(equityInsight(...args,...suffix.split('/').slice(1))));
+    assert.match(text,/選取.*Q♠Q♣.*BTN.*84%/);
     assert.match(text,suffix.startsWith('bins')?/直方圖.*BB 矩陣/:/權益曲線.*BTN 矩陣/);
     assert.ok(text.includes('/study/'+path+')'));
   }

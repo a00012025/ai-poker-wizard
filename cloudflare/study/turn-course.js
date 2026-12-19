@@ -23,7 +23,6 @@ export const turnCourse=[
     tags:[...coTags,'詐唬','小對子'],nodeIds:coLine,focus:'55',
     intro:'80bb，CO 開到 2.3bb，BTN 3b 到 8bb，CO 4b 到 21bb，BTN 跟注。翻牌 A♦6♠2♥，CO 打 4.45bb 被跟。轉牌 9♣，底池 53.4bb，CO 再打 5.35bb。輪到 BTN，先比較 55、77、88。',
     question:'三手都輸給一對 A。面對這筆小注，哪手最少加到 26.5bb？',
-    options:['55','77','88'],answer:2,
     feedback:'55 跟 77 都超過九成五 raise，88 大概只有三成。在這個尺寸上，用 88 跟注的 EV 還高了約 0.34bb。',
     sections:[
       {title:'把小對子轉成詐唬，能比跟注多賺多少？',paragraphs:[
@@ -43,9 +42,8 @@ export const turnCourse=[
     id:'turn-trap',title:'同一個小注，AKs 想加，AA 卻慢打到 Turn？',
     tags:[...coTags,'慢打','阻擋效應'],nodeIds:coLine,focus:'AA',
     intro:'80bb，CO 4b 到 21bb，BTN 拿 AA 跟注。翻牌 A♦6♠2♥，CO 打 4.45bb，BTN 拿最大暗三條平跟。轉牌 9♣，CO 再打 5.35bb。已經慢打一街，現在加注還能向哪些牌收錢？',
-    question:'這裡拿哪一手加到 26.5bb，平均 EV 反而比跟注少了將近 1bb？',
-    options:['AA','AKs','66'],answer:0,
-    feedback:'AA 在 Flop 已經全部跟，到 Turn 還是幾乎全跟。AKs 和 66 則幾乎都加到 26.5bb。',
+    question:'把 AA、AKs 和 66 放在一起看，哪手加到 26.5bb 反而最吃虧？',
+    feedback:'AA 加注比跟注少賺將近 1bb。翻牌已經慢打一街，轉牌還是幾乎全跟。AKs 和 66 則幾乎都加到 26.5bb。',
     sections:[
       {title:'要向 AK 拿價值，對手最多能有幾組？',paragraphs:[
         '公牌已經有一張 A。BTN 拿 66，CO 最多有 3 × 4 = 12 組 AK。換成 BTN 拿 AA，CO 的 AK 只剩 1 × 4 = 4 組，連翻前可能拿來 4b 的 AA 也全部消失。',
@@ -53,7 +51,7 @@ export const turnCourse=[
       ],chart:compare('加到 26.5bb 相對跟注',small,['AA','AKs','66'],'R26.5','C')},
       {title:'轉牌只跟，河牌來得及打光嗎？',paragraphs:[
         '轉牌跟完，底池 53.4 + 5.35 × 2 = 64.1bb，後手 80 − 21 − 4.45 − 5.35 = 49.2bb。即使 CO 在河牌過牌，BTN 有位置，仍能用約 77% pot 推全下。跟深碼單加注池相比，慢打一街比較不必擔心底池做不大。',
-        '再想想慢打會讓哪些牌免費反超。66 對上 AK，河牌掉 A 看似危險，試著把雙方最好的五張牌排出來。反過來，AA 對上 66，最後一張 6 確實會讓對手變四條。先辨認真正的勝張，再看對方有多少這樣的組合。'
+        '再想想慢打會讓哪些牌免費反超。66 對上 AK，河牌掉 A 讓 AK 補成三條，66 同時也補成葫蘆。反過來，AA 對上 66，最後一張 6 確實會讓對手變四條。先辨認真正的勝張，再看對方有多少這樣的組合。'
       ]},
     ],
     rule:'慢打前先算 River 剩多少，再扣掉自己手上的牌，看對方有多少頂對真的可以付兩次。',
@@ -65,7 +63,6 @@ export const turnCourse=[
     tags:[...threeTags,'順子','阻擋效應'],nodeIds:[clubs,wet+'9c',wet+'-X',wet+'-XB'],focus:'88',spectrum:wet+'9c',
     intro:'30bb，BTN 開到 2.1bb，BB 3b 到 8.2bb，BTN 跟注。翻牌 7♦6♣5♣，BB 過牌跟注 BTN 的 4.5bb。轉牌 9♣，底池 26.9bb，雙方各剩 17.3bb，BB 再次過牌。',
     question:'如果把所有 88 簡化成打光，和直接 check back 比，每次平均少多少？',
-    options:['不到 0.01bb','約 0.27bb','超過 2bb'],answer:1,
     feedback:'這手牌最常打的其實是 2.7bb。光是拿全下跟過牌比，已經少了約 0.267bb，跟小注比則少約 0.315bb。',
     sections:[
       {title:'翻牌同樣六組，為什麼轉牌 AA 剩不到兩組？',paragraphs:[
@@ -85,8 +82,7 @@ export const turnCourse=[
     id:'turn-pair-draw',title:'同樣掉 9♣，98s 多了一對，87s 多了雙頭順，誰想打？',
     tags:[...threeTags,'第二槍','聽牌'],nodeIds:[nine,dry+'9c',dry+'-X',dry+'-XB'],focus:'98s',
     intro:'30bb，BTN 跟了 BB 加到 8.2bb 的 3b。翻牌 A♦6♠2♥，BB 過牌跟注 BTN 的 4.5bb。轉牌 9♣，BB 再過牌。87s 多了八張能成順的牌，值得拿來打第二槍嗎？',
-    question:'固定打 6.7bb，跟 check 比，哪手多拿到超過 0.7bb？',
-    options:['98s','87s','兩手都沒有'],answer:0,
+    question:'固定打 6.7bb，98s 和 87s 哪一手比過牌更有利？',
     feedback:'98s 的 EV 從過牌 14.561bb 升到下注 15.288bb，87s 卻從 9.451bb 降到 9.260bb。多了八張能成順的河牌，下注的價值並沒有跟著上升。',
     sections:[
       {title:'把 KQ 打掉，兩手牌各賺到什麼？',paragraphs:[
@@ -108,7 +104,6 @@ export const turnCourse=[
     tags:['轉牌','ChipEV','80bb','LJ','SB','4bet pot','花色'],nodeIds:[paid,sb+'-9c-X',sb+'-9c',sb+'-B'],focus:'KQs',spectrum:sb+'-9c',
     intro:'80bb LJ 開池，SB 3b 到 10.3bb，LJ 回加到 22bb，SB 跟。7♦6♣5♣ 小盲過牌跟 4.6bb。Turn 9♣ 再過牌，LJ 打 13.8bb。',
     question:'SB 拿 KQs 全部跟注，能不能賺到和逐一挑選花色相同的 EV？',
-    options:['可以，call 的平均 EV 最高','不行，要看哪一組 KQs 在賺錢'],answer:1,
     feedback:'KQs 這格裡，有一組已經成花，其他三組只有兩張高牌。要求四種花色採取同一個行動，就放棄了依牌力分別決策的好處。',
     sections:[
       {title:'先遮住花色，看起來兩手一樣好',paragraphs:[
@@ -129,7 +124,6 @@ export const turnCourse=[
     tags:['轉牌','ChipEV','30bb','BTN','BB','SRP','阻擋效應'],nodeIds:[srp+'9c-X',srp+'2h-X',srp+'Kd-X',srp+'-X'],focus:'QJo',spectrum:srp+'9c',
     intro:'30bb，BTN 對 BB 單加注池。翻牌 7♦6♣5♣，BTN 拿 QJo 打 1.9bb 被跟。轉牌底池 9.5bb，BB 過牌。',
     question:'2♥、K♦、9♣ 都沒讓 QJo 中對。哪一張讓 BTN 將近八成繼續打？',
-    options:['2♥','K♦','9♣'],answer:2,
     feedback:'2♥ 約九成過，K♦ 更少打。換成 9♣，過牌只剩約兩成。可是沿著 9♣ 最常用的 3.15bb 去看，下注只比過牌多約 0.035bb。',
     sections:[
       {title:'先把尺寸固定，才知道在比什麼',paragraphs:[

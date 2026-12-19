@@ -1,0 +1,122 @@
+import {actionColors} from './action-colors.js';
+import {chartColor} from './chart-color.js';
+
+const signed=n=>(n<0?'−':n>0?'+':'')+Math.abs(n);
+
+function timeline({rows,unit}){
+  const risk=unit===' 個百分點';
+  const values=rows.map(([,v])=>v);
+  const lo=Math.min(...values,0),hi=Math.max(...values,0),span=hi-lo||1;
+  const level=v=>9+82*(hi-v)/span;
+  const x=i=>100*(i+.5)/rows.length;
+  const start=values.indexOf(Math.max(...values));
+  const points=rows.map(([name,v],i)=>({
+    point:x(i)+' '+level(v),x:x(i),y:level(v),
+    tick:parseInt(name,10),label:(risk?name:name+'bb')+'　'+(risk?v:signed(v))+unit
+  }));
+  const poly=points.map(p=>p.point).join(' ');
+  const zero=level(0);
+  return `<div class="trend">
+    <div class="axis-name">${risk?'剩餘人數':'起始碼量'}<output>${points[start].label}</output></div>
+    <div class="plot">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points="${points[0].x} ${zero} ${poly} ${points.at(-1).x} ${zero}" fill="#3565dc13"/>
+        <line x1="0" y1="${zero}" x2="100" y2="${zero}" stroke="#7586a4" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+        <polyline points="${poly}" fill="none" stroke="var(--mint)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <span class="baseline" style="top:${zero}%">0</span>
+      ${points.map(({x,y,label,tick},i)=>`<button type="button" data-point="${label}" aria-label="${label}" aria-pressed="${i===start}" style="left:${x}%;width:${100/points.length}%;--y:${y}%"><span>${tick}</span></button>`).join('')}
+    </div>
+    <small>${risk?'各點依比賽進程排列，橫軸間隔不代表淘汰人數。':'每一點代表一個有解的碼量。虛線上方比棄牌多賺。'}點選看數值。</small>
+  </div>`;
+}
+
+export function enableTrends(el){
+  el.querySelectorAll('.trend').forEach(trend=>{
+    function show(button){
+      if(!button)return;
+      trend.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
+      button.setAttribute('aria-pressed','true');
+      trend.querySelector('output').textContent=button.dataset.point;
+    }
+    trend.querySelectorAll('[data-point]').forEach(button=>{
+      button.onfocus=button.onclick=()=>show(button);
+      button.onpointerenter=event=>{if(event.pointerType==='mouse')show(button)};
+    });
+  });
+}
+
+function grid(lesson,chart){
+  const phases=lesson.id==='bubble-defend';
+  const rows=new Map();
+  const {unit}=chart;
+  const max=Math.max(...chart.rows.map(([,v])=>v));
+  const cols=phases?[180,160,152]:[20,30,50];
+  let empty=false;
+  for(const [key,value] of chart.rows){
+    const [name,col]=key.split(phases?' · ':' ');
+    if(!rows.has(name))rows.set(name,new Map());
+    rows.get(name).set(+col,value);
+  }
+  const ink=chartColor(lesson,chart,0)||'var(--mint)';
+  const name=phases?'大盲與對手':'開池者';
+  const cells=Array.from(rows,([group,values])=>{
+    const title=phases?group.replace(' ','bb 對 '):group;
+    return `<tr><th scope="row">${title}</th>${cols.map(col=>{
+      const x=values.get(col);
+      if(x==null){empty=true;return '<td data-empty>—</td>'}
+      const fill=Math.round(100*x/max);
+      return `<td data-value="${x}" style="--weight:${fill}%">${x}${unit}</td>`;
+    }).join('')}</tr>`;
+  });
+  return `<table class="heat" style="--shade:${ink}">
+    <thead><tr><th>${name}</th>${cols.map(c=>`<th scope="col">${c}${phases?' 人':'bb'}</th>`).join('')}</tr></thead>
+    <tbody>${cells.join('')}</tbody>
+  </table><small>同一張圖中，底色越深表示頻率越高。${empty?'橫線表示沒有提供該尺寸。':''}</small>`;
+}
+
+function blinds({rows}){
+  const max=Math.max(...rows.map(([,val])=>Math.abs(val)));
+  const groups=new Map();
+  for(const [label,x] of rows){
+    const [depth,position]=label.split(' · ');
+    if(!groups.has(depth))groups.set(depth,[]);
+    groups.get(depth).push({x,position});
+  }
+  const side=({x,position})=>`<span style="--size:${Math.abs(x)/max*100}%;--move:${x<0?actionColors.call:actionColors.jam}" aria-label="${position} ${signed(x)}bb">${signed(x)}</span>`;
+  return `<div class="mirror">
+    <div><b>BB · 平跟好</b><b>碼量</b><b>SB · 全下好</b></div>
+    ${Array.from(groups,([depth,pair])=>`<div class="opposing">${side(pair.find(p=>p.position==='BB'))}<b>${depth}</b>${side(pair.find(p=>p.position==='SB'))}</div>`).join('')}
+    <small>以平跟的 EV 為零。左右兩側用同一個刻度，單位為 bb。</small>
+  </div>`;
+}
+
+function bars(lesson,chart){
+  const {unit,rows}=chart;
+  const min=Math.min(0,...rows.map(r=>r[1]));
+  const max=Math.max(0,...rows.map(r=>r[1]));
+  const scale=100/(max-min||1);
+  const digits=unit==='%'?2:unit==='bb'?4:5;
+  const format=x=>x&&+x.toFixed(digits)===0?(x<0?'−':'')+'<'+10**-digits: +x.toFixed(digits);
+  const width=1+Math.max(...rows.map(([,x])=>String(format(x)).length))+unit.length;
+  return `<div style="--w:${width}ch">${rows.map(([name,x],i)=>{
+    const color=chartColor(lesson,chart,i)||(x<0?'var(--coral)':'var(--mint)');
+    return `<div class="bar-row">
+      <span>${name}</span>
+      <strong title="${x}${unit}">${x>0&&min<0?'+':''}${format(x)}${unit}</strong>
+      <span class="track" aria-hidden="true"><i style="left:${-min*scale}%"></i>
+      <b style="left:${(Math.min(x,0)-min)*scale}%;width:${Math.abs(x)*scale}%;background:${color}"></b></span>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+
+export function figure(lesson,chart){
+  const long=chart.rows.length>7;
+  let visual;
+  if(long&&lesson.id==='sb-ace-five')visual=blinds(chart);
+  else if(long&&['position-depth','bubble-defend'].includes(lesson.id))visual=grid(lesson,chart);
+  else if(long&&chart.rows.every(([x])=>/^\d+( 人)?$/.test(x)))visual=timeline(chart);
+  else visual=bars(lesson,chart);
+  return `<figure class="chart"><figcaption>${chart.label}</figcaption>${visual}<p class="chart-note">${chart.insight}</p></figure>`;
+}

@@ -14,10 +14,10 @@ const raise=a=>a.code.startsWith('R')&&!a.jam;
 const jam=a=>a.jam&&a.code.startsWith('R');
 const call=a=>a.code==='C';
 function chart(label,ids,action,baseline,...hands){
-  const value=(i,h)=>pct(ids[i],action,h);
+  const row=(i,h)=>[(i?'PKO':'ICM')+' · '+h,pct(ids[i],action,h)];
   return {label,unit:'%',rows:[
-    ['ICM · '+baseline,value(0,baseline)],
-    ...[baseline,...hands].map(h=>['PKO · '+h,value(1,h)])
+    ...[baseline].flat().flatMap(h=>[row(0,h),row(1,h)]),
+    ...hands.map(h=>row(1,h))
   ]};
 }
 
@@ -27,7 +27,6 @@ export const bountyCourse=[
     tags:[...tags,'LJ','28bb','開池'],nodeIds:[...openLJ,...vsLJ],
     intro:'千人賽剩 25%，前兩家都蓋了。LJ 有 28bb，後面依序是 38、24、32、36、34bb。假設已經熟悉一般 ICM 的開池範圍，換到 PKO 只要把最弱的幾手刪掉就好了嗎？',
     question:'兩組解都開到 2bb。K6s 跟 98s 哪一手在 PKO 開得比較多？',
-    options:['K6s','98s','一樣多'],answer:1,
     feedback:'普通賽 K6s 全開，98s 約四分之一開。加上賞金，K6s 幾乎全蓋，98s 卻有接近四分之三開。整體其實從 22.2% 縮到 19.9%。',
     sections:[
       {title:'先把百分比乘回組合數',paragraphs:[
@@ -49,15 +48,14 @@ export const bountyCourse=[
     tags:[...tags,'BB','LJ','3bet','28bb'],nodeIds:[...vsLJ,...openLJ],
     intro:'千人賽剩 25%，LJ 28bb open 2bb，其他人都蓋到 BB。大盲有 34bb，補 1bb 就能看翻牌，翻後也有機會淘汰 LJ。那為什麼拿 TT 還要提早把底池做大？',
     question:'換成 PKO，TT 幾乎每次都加到 7.5bb。往下一格的 99 呢？',
-    options:['一起加到 7.5bb','推有效 28bb','全部跟注'],answer:2,
     feedback:'普通賽 TT 約 96.6% 跟，PKO 約 99.9% 加到 7.5bb。99 在兩桌都跟。整體小 3b 卻只從 7.1% 變成 8.1%。',
     sections:[
-      {title:'多加一次，會把後面幾條街變成什麼樣子？',paragraphs:[
+      {title:'3bet 被跟，翻後還剩幾倍底池？',paragraphs:[
         'BB 跟注，底池 5.5bb，LJ 還有 26bb，有效後手除以底池約 4.73。換成 BB 加到 7.5bb、LJ 跟注，底池變成 16.5bb，後手 20.5bb，只剩約 1.24 倍池。Flop 打四分之一池被跟，Turn 剩下的籌碼已經不到七成池。',
-        '要看哪手牌更喜歡這個底池大小，可以先比較 T 高面。TT 在 T83 中 set，99 卻得先問對手有多少 Tx 願意打光。反過來，掉 983 就是 99 中 set。單一牌面只能示範差異，接著看所有可能結果合起來的 EV。',
+        '先看 832，兩手都是超對。假設 LJ 拿 AT，轉牌開 T，99 就被反超，TT 卻變成暗三條。換成 LJ 拿 AQ，A 和 Q 對這兩手的威脅就一樣大。想知道提前把底池做大划不划算，得把對手可能跟進來的牌和各種牌面一起算進去。',
       ],chart:chart('BB 加到 7.5bb',vsLJ,raise,'TT','AQs','99')},
       {title:'哪一手改成跟注，損失的 EV 最多？',paragraphs:[
-        'PKO 的 TT 加到 7.5 跟 call 的 EV 是 0.94859 跟 0.85861，差 0.08998。99 則是 call 0.63084，加注 0.58869，差 0.04215，方向反過來。兩手都各有六組，不能說只是其中一手走到這邊的組合太少。',
+        'PKO 的 TT 加到 7.5bb 比平跟多賺 0.08998。換成 99，平跟反而比加注多賺 0.04215。兩手都各有六組，不能說只是其中一手走到這邊的組合太少。',
         'AQs 雖然也有七成多會加，兩個 EV 卻只差 0.00180。實戰更值得先記 TT 和 99 的分界。兩桌 LJ 開池也從 22.2% 變成 19.9%，要把變化歸因給賞金，還得固定對手範圍再解一次。這裡的 EV 沿用 GTOW 獎金賽單位。',
       ]},
     ],
@@ -66,18 +64,17 @@ export const bountyCourse=[
     resolution:'後手 16.375bb，底池 24.75bb，推進去約 66.2% pot。底池夠大，已經能用這個尺寸打光，至於值不值得推還要看 Turn 掉哪張。',
   },
   {
-    id:'bounty-hj-ace',title:'BB 被 HJ cover，AQo 反而快八成推 34bb？',
+    id:'bounty-hj-ace',title:'HJ 能淘汰 BB，為什麼 AQo 還是常推 34bb？',
     tags:[...tags,'BB','HJ','3bet jam','34bb'],nodeIds:[...vsHJ,...pair('@-HJ')],
     intro:'剩 25%，HJ 38bb open 2bb，BB 34bb。大盲贏了，HJ 還有 4bb。大盲輸了，直接出局。普通賽 AQo 約 96.3% 跟，換成 PKO 怎麼反而想推了？',
     question:'PKO 這手 AQo 如果不想推，改成加到 8bb 和只跟 2bb，哪一種更接近推的 EV？',
-    options:['加到 8bb','只跟 2bb','兩個差不多'],answer:0,
     feedback:'加到 8bb 是 0.83189，推是 0.83167，只跟是 0.78034。前兩個差 0.00022，純跟相對於最高值差 0.05155，都是這個 PKO 節點的 GTOW EV。',
     sections:[
-      {title:'先問到底想不想加，再問要加多大',paragraphs:[
-        '只看推的頻率很容易把 AQo 記成一手非推不可的牌。實際上 solver 有約兩成加到 8bb，兩個加注的 EV 在這個精度下很接近。最明顯的改變是他不太想拿去 call 了。',
-        '99 也有 87.5% 推，AA 卻全加到 8bb。AA 推的 EV 比小加少 0.72508。假如把所有想加注的牌都簡化成推，AQo 少賺的很有限，AA 的代價就大得多。',
+      {title:'先比較加注和平跟，再選尺寸',paragraphs:[
+        '只看推的頻率很容易把 AQo 記成一手非推不可的牌。實際上 solver 有約兩成加到 8bb，兩個加注的 EV 在這個精度下很接近。兩個加注尺寸都比平跟有利。',
+        'AA 推的 EV 比加到 8bb 少 0.72508。假如把所有想加注的牌都簡化成推，AQo 少賺的很有限，AA 的代價就大得多。',
       ],chart:chart('BB 推 34bb',vsHJ,jam,'AQo','99','AA')},
-      {title:'他多開的牌，有多少希望他蓋？',paragraphs:[
+      {title:'HJ 多開的牌，哪些是 BB 想打掉的？',paragraphs:[
         'HJ 原本開 28.9%，到了 PKO 約 35%，33、76s 都進來了。假如 HJ 對推會蓋 33，AQo 能避開一場勝率接近五五波的攤牌，AA 卻少了一手原本有機會收價值的牌。這個例子還得用 HJ 實際的接推範圍驗證。',
         'BB 拿著 A 跟 Q，HJ 的 AA、QQ 各從六組剩三組，AK 從十六組剩十二組。但 AQo 同時擋到一些希望對手跟注的 AJ。要評估這個阻擋效果，還得看 HJ 為了 BB 的賞金願意接到哪一手。',
       ]},
@@ -91,13 +88,12 @@ export const bountyCourse=[
     tags:[...tags,'CO','BB','24bb','小對子'],nodeIds:[...vsCO,...pair('@-CO')],
     intro:'千人賽剩 25%，CO 24bb 開 2bb，其他人都蓋到 BB。大盲有 34bb，兩組解都能跟、加到 7bb 或推有效 24bb。既然大盲有機會淘汰 CO，加了賞金，小對子都該推得更頻繁嗎？',
     question:'切到 PKO，哪一手從原本四分之三會推，變成幾乎都跟？',
-    options:['22','55','77'],answer:0,
     feedback:'22 從 75.2% 推變成 0.01%。55 卻從 18.7% 增加到 44.9%。77 兩桌都推，夾在中間的 66 主要選了第三個動作。',
     sections:[
       {title:'小一點的對子被跟，會差在哪裡？',paragraphs:[
         '假設 CO 願意用 44 接。BB 拿 22 落後，剩兩張 2 可以中 set。換成 55 就是 CO 落後，得期待翻出 4。假如 CO 拿 AK 接，22 跟 55 都是對兩高張。對方接推範圍裡有多少小對子，會影響這兩手適不適合放在一起打。',
         '另一方面，22 也比較怕讓兩張更大的散牌便宜看翻牌。要衡量這兩種影響，回到同一節點比較 GTOW EV。PKO 的 22 跟注比推高 0.01377，55 跟注比推只高 0.00118。55 雖然有四成多會推，跟注的價值也很接近。',
-      ],chart:chart('BB 推有效 24bb',vsCO,jam,'22','55','66','77')},
+      ],chart:chart('BB 推有效 24bb',vsCO,jam,['22','55'],'66','77')},
       {title:'如果只考慮跟或推，會漏掉什麼？',paragraphs:[
         '66 在普通賽純跟，換 PKO 約 84.3% 加到 7bb，15.7% 推。加到 7bb 和推的 EV 分別是 0.50052 跟 0.50070，跟注卻只有 0.46596。兩種加注的 EV 很接近，真正有差距的是加注和跟注。',
         '假設 CO 跟到 7bb，底池 15.5bb，後手 17bb。翻牌掉 A，66 打算怎麼打？如果還不熟悉這條線，這手改推反而比改跟損失少。這是在對手策略固定時比較一手牌。整段範圍都改推，對手也會調整。',
@@ -112,7 +108,6 @@ export const bountyCourse=[
     tags:[...tags,'BTN','SB','冷跟','3bet jam'],nodeIds:[...flat,...pair('@-BTN'),...squeeze],
     intro:'千人賽剩 25%，BTN 32bb open 2bb，SB 36bb，BB 34bb。PKO 的小盲整體只推 1.4%。這麼窄的範圍，一手同花連張能占多少？',
     question:'把 87s、98s、T9s、JTs 分開看，哪手幾乎整格都在這 1.4% 裡？',
-    options:['87s','T9s','JTs'],answer:2,
     feedback:'JTs 普通賽全跟，到了 PKO 約 99.6% 推。T9s 在 PKO 全跟，98s 跟 87s 則會分一部分加到 6.5bb。',
     sections:[
       {title:'JTs 占了多少小盲的全下範圍？',paragraphs:[
@@ -133,7 +128,6 @@ export const bountyCourse=[
     tags:[...tags,'BTN','SB','BB','squeeze','A9s'],nodeIds:[...squeeze,...close,...flat],
     intro:'剩 25%，BTN 32bb 開 2bb，SB 36bb 跟，BB 34bb。分兩次看 A9s，第一次放在 BB 決定要不要推，第二次換成 SB 面對推。每次只指定行動者的手牌。',
     question:'PKO 的 BB 推到 34bb，BTN 蓋掉，SB 之前拿 A9s 跟進來，現在怎麼打？',
-    options:['全蓋','約一半接','全接'],answer:2,
     feedback:'大盲的 A9s 有 99.7% 推，小盲走到這裡的 A9s 則全接。兩邊都是對著另一家的整個範圍做決策。',
     sections:[
       {title:'原本拿來推的同花牌跑去哪了？',paragraphs:[
@@ -154,7 +148,6 @@ export const bountyCourse=[
     tags:[...tags,'SB','BB','盲注戰','limp jam'],nodeIds:[...blind,...pair('b@-C-R3.25'),...pair('@-BB-limp')],
     intro:'千人賽剩 25%，SB 36bb 補盲，BB 34bb 加到 3.25bb，SB 推有效 34bb。大盲拿 KQs，贏了也拿不到小盲的賞金。這樣可以直接用一般 ICM 的接推範圍嗎？',
     question:'KQs 在兩組解都有完整四組走到這裡。哪一組會跟？',
-    options:['只有普通賽','只有 PKO','兩組都跟'],answer:1,
     feedback:'普通賽 KQs 全蓋，PKO 全接。兩邊都要再補 30.75bb，打光都是 69bb，手裡四組也都沒少。那到底哪裡變了？',
     sections:[
       {title:'兩桌都拿不到賞金，接推的代價一樣嗎？',paragraphs:[
