@@ -1,7 +1,6 @@
 """Run one webhook delivery in an isolated Worker with the shared command map."""
 
 from contextlib import ExitStack
-import logging
 import re
 from types import SimpleNamespace
 
@@ -48,13 +47,11 @@ def _command(update):
 class WorkerApplication:
     def __init__(self, wizard, api, update):
         self.bot = api
-        self.bot_data = {}
         self.wizard = wizard
         self.ingest = None
         self.command, _, self.target = _command(update).partition("@")
         self.handler = None
         self.stateful = True
-        self.prepare = None
         if update.callback_query:
             data = update.callback_query.data
             for pattern, handler in wizard.callback_handlers():
@@ -63,18 +60,8 @@ class WorkerApplication:
                     self.stateful = pattern is None or data.startswith(("fq:", "lvr:", "lvd:", "src2:"))
                     break
         elif self.command:
-            for names, handler in wizard.command_handlers():
-                if self.command in ([names] if isinstance(names, str) else names):
-                    self.handler = handler
-                    self.stateful = self.command in ("clear", "live")
-                    if not self.target and handler in (wizard.live_sessions_command, wizard.online_sessions_command):
-                        self.prepare = self._prepare_menu
-                    break
-
-    async def _prepare_menu(self, conn, chat):
-        from src.telegram_bot.sessions import recent_sessions
-        self.wizard.recent_sessions = await recent_sessions(
-            conn, chat, live=self.handler == self.wizard.live_sessions_command)
+            self.handler = wizard.command_handlers().get(self.command)
+            self.stateful = self.command == "live"
 
     async def process_update(self, update):
         # The webhook runs this method in a child task. Enter and reset any
@@ -85,11 +72,7 @@ class WorkerApplication:
     async def _route(self, update):
         self.ingest = False
         wizard = self.wizard
-        context = SimpleNamespace(bot=self.bot, application=self, args=[])
-        if self.target:
-            info = await self.bot.call("getMe")
-            if info["username"].lower() != self.target:
-                return
+        context = SimpleNamespace(bot=self.bot, args=[])
         if self.handler:
             if self.command:
                 context.args = update.message.text.split()[1:]
@@ -119,20 +102,14 @@ async def run(pool, env, services, update, *, provider=None):
     db.admin_id = int(env.ADMIN_CHAT_ID)
     coach = getattr(services, "coach", None)
     session = PokerSession(db=db, client=services.client, coach_mcp=coach)
-    wizard = PokerWizardBot(
-        token=env.BOT_TOKEN,
-        session_manager=session,
-        db=db,
-        logger=logging.getLogger("worker.telegram"),
-    )
-    wizard.request_scoped = True
+    wizard = PokerWizardBot(session, db)
     wizard.services = services
-    wizard.sync_pepper = getattr(env, "GTOW_SYNC_PEPPER", None)
     wizard.admin_chat_id = db.admin_id
     app = WorkerApplication(wizard, api, parsed)
-    wizard.application = app
+    if app.target and app.target != env.BOT_USERNAME:
+        return None
     with archive.bind(pool):
-        await dispatch_update(pool, app, wizard, parsed, stateful=app.stateful, prepare=app.prepare)
+        await dispatch_update(pool, app, wizard, parsed, stateful=app.stateful)
     if getattr(wizard, "live_job", None) or (
         app.ingest is None and app.stateful and parsed.message and await pool.fetchval(
             "SELECT live_job IS NOT NULL FROM telegram_updates WHERE update_id=$1 AND chat_id=$2",

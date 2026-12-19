@@ -6,7 +6,13 @@ from pathlib import Path
 import asyncpg
 import pytest
 
-from tests.regression.test_member_webhook import migrate
+from src.gtow.api import request_scope
+from src.telegram_webhook import pack_state, restore_state
+from src.worker_pool import Pool
+from src.worker_telegram import run
+from tests.regression.test_member_webhook import SQL, migrate
+from tests.test_telegram_webhook import _wizard
+from tests.test_worker_telegram import Service, env, event
 
 
 @pytest.mark.e2e
@@ -15,6 +21,13 @@ def test_inline_delivery_commits_once_and_preserves_other_chats(postgres_dsn):
         conn = await asyncpg.connect(postgres_dsn)
         try:
             await migrate(conn)
+            wizard = _wizard()
+            wizard.session_manager.histories[10] = [("user", "old")]
+            wizard._live_resend_pending[10] = (10, 43, 2)
+            await conn.execute("""
+                INSERT INTO telegram_sessions(chat_id,user_id,state,live_pending)
+                VALUES (10,10,$1,true)
+            """, pack_state(wizard, 10))
             await conn.execute("""
                 INSERT INTO users(user_id) VALUES (7), (8);
                 INSERT INTO telegram_sessions(chat_id,user_id,state)
@@ -33,14 +46,33 @@ def test_inline_delivery_commits_once_and_preserves_other_chats(postgres_dsn):
             script = Path(__file__).with_name("telegram_inline.mjs")
             subprocess.run(["node", str(script), postgres_dsn], check=True)
             assert await conn.fetchval("SELECT bool_and(lease IS NULL) FROM telegram_updates")
-            assert await conn.fetchval("SELECT count(*) FROM telegram_updates") == 15
+            assert await conn.fetchval("SELECT count(*) FROM telegram_updates") == 18
             assert await conn.fetchval("SELECT page=1 AND message_id=888 FROM live_sessions WHERE id=71")
             assert await conn.fetchval("SELECT page=0 AND message_id IS NULL FROM live_sessions WHERE id=81")
             assert await conn.fetchval("SELECT state FROM telegram_sessions WHERE chat_id=7") == b"preserve"
             assert await conn.fetchval("SELECT live_pending AND state='other' FROM telegram_sessions WHERE chat_id=8")
             assert await conn.fetchval("SELECT live_pending FROM telegram_sessions WHERE chat_id=9")
+            cleared = await conn.fetchrow("SELECT state, live_pending FROM telegram_sessions WHERE chat_id=10")
+            restore_state(wizard, 10, cleared["state"])
+            assert cleared["live_pending"] and not wizard.session_manager.histories
+            assert wizard._live_resend_pending[10] == (10, 43, 2)
             assert await conn.fetchval("SELECT schedule_opted_out AND NOT schedule_enabled FROM users WHERE user_id=7")
             assert not await conn.fetchval("SELECT schedule_opted_out FROM users WHERE user_id=8")
+
+            # The next text reaches a fresh Python Worker. A queue redelivery
+            # resumes the same five-hand window without a second status message.
+            update = event("Eff 50bb hero bb Qd7d call\n" * 13, 9, 19)
+            update["message"]["entities"] = []
+            service = Service()
+            member = Pool(SQL(conn), "fixture", 9)
+            with request_scope(9, lambda *_: pytest.fail("no solving during admission")):
+                for _ in range(2):
+                    assert await run(member, env, service, update) == {
+                        "kind": "live", "update_id": 19, "indices": list(range(5))}
+            assert [method for method, _ in service.calls] == ["sendMessage"]
+            assert "13 手" in service.calls[0][1]["text"]
+            assert not await conn.fetchval("SELECT live_pending FROM telegram_sessions WHERE chat_id=9")
+            assert await conn.fetchval("SELECT live_pending FROM telegram_sessions WHERE chat_id=7")
         finally:
             await conn.close()
 

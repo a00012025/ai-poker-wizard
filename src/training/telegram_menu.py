@@ -6,9 +6,7 @@ from src.training.daily_plan import REVIEW_BANDS
 def build_menu():
     def render(view):
         text, rows = view()
-        return dict(text=text, reply_markup=dict(inline_keyboard=[
-            [button if isinstance(button, dict) else button.to_dict() for button in row] for row in rows
-        ]))
+        return dict(text=text, reply_markup=dict(inline_keyboard=rows))
 
     return {
         "plan": render(daily.training_plan),

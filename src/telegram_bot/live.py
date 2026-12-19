@@ -1,89 +1,41 @@
 from __future__ import annotations
-from .commands import ONBOARDING, sync_prompt
-from .markup import BadRequest
 
-import asyncio
-import json
-import os
-import re
-import sys
-import tempfile
 from contextlib import suppress
 from functools import partial
-from pathlib import Path
-
-
-from src.hands.description import describe_hand
-from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
 from src.gtow.api import run_with_user_token
+from src.hands.description import describe_hand
+
+from .commands import SYNC_PROMPT
 from .delivery import _ResilientStatus, _alongside_reply, _send_reply
+from .markup import inline_keyboard
 from .queue import handle_queue_button
-from .sessions import (
-    enqueue_review,
-    list_sessions,
-    load_online_hand,
-    send_review,
-)
+from .sessions import enqueue_review, load_online_hand, send_review
 
 
-def _live_page(bot, session_id, result, page=0):
+def _live_page(session_id, result, page=0):
     from src.live.report import telegram_page
 
     pages = (result.get("telegram_menu") or {}).get("pages")
     payload = dict(pages[page]) if pages and 0 <= page < len(pages) else telegram_page(result, session_id, page)
-    rows = payload["reply_markup"]["inline_keyboard"]
-    payload["reply_markup"] = bot._rows_to_markup(rows)
     return payload.pop("text"), payload
-
-
-async def _send_live_page(bot, send, session_id, html, options):
-    from src.live.flow import set_session_message
-
-    sent = await send(html, **options)
-    await set_session_message(bot.db.pool, session_id, sent.message_id)
-
-
-def _estimate_live_batch_minutes(hand_count: int) -> tuple[int, int]:
-    """Return a conservative ETA range for /live batch solver grading.
-
-    Three-worker grading measured 21 postflop-heavy hands in 78 seconds.
-    Keep a conservative 12-18 hands/minute range because solver latency and
-    decisions per hand vary substantially.
-    """
-    n = max(1, hand_count)
-    low = max(1, n // 18)
-    high = max(2, (n + 11) // 12)
-    return low, high
 
 
 async def live_command(bot, update, context):
     """/live — import a live-hand shorthand batch into the ledger."""
     bot.log.info(f"[{bot._user_label(update)}] /live")
     parts = (update.message.text or "").split(None, 1)
-    payload = parts[1] if len(parts) > 1 else ""
-    if payload.strip():
-        async with bot._user_lock(update.effective_chat.id):
-            await bot._process_live_batch(update, payload)
-    else:
-        bot._live_pending.add(update.effective_chat.id)
-        await update.message.reply_text(ONBOARDING["live"])
-
-
-async def live_sessions_command(bot, update, context):
-    await list_sessions(bot, update, live=True)
-
-
-async def online_sessions_command(bot, update, context):
-    await list_sessions(bot, update, live=False)
+    if len(parts) == 2:
+        await bot._process_live_batch(update, parts[1])
 
 
 async def _process_live_batch(bot, update, text: str):
-    """Grade a batch and reply with the deviation
-    report + [Hand N 詳細] callbacks + 🎯 drill URL buttons."""
+    """Stage a durable job for the Worker to grade after webhook admission."""
+    from datetime import datetime, timezone
+
+    from src.live.flow import hand_id_for
     from src.live.shorthand import split_batch
 
-    label = bot._user_label(update)
     blocks = split_batch(text)
     n = len(blocks)
     if n == 0:
@@ -91,88 +43,11 @@ async def _process_live_batch(bot, update, text: str):
             "沒有偵測到手牌 — 每手要以「Eff <有效籌碼>」開頭。"
         )
         return
-    eta_low, eta_high = _estimate_live_batch_minutes(n)
-    notice = f"🃏 收到 {n} 手，解析評分中…（約 {eta_low}-{eta_high} 分鐘，依 solver 速度浮動）"
-    if getattr(bot, "request_scoped", False):
-        from datetime import datetime, timezone
-        from src.live.flow import hand_id_for
-
-        date = datetime.now(timezone.utc).date().isoformat()
-        bot.live_job = {
-            "blocks": blocks, "hands": [], "date": date, "notice": f"🃏 收到 {n} 手，解析評分中…",
-            "key": hand_id_for(text, date), "thread": update.message.thread,
-        }
-        return
-    msg = await update.message.reply_text(notice)
-    refresh_token = await bot._get_user_refresh_token(update.effective_user.id)
-    if not refresh_token:
-        await msg.edit_text(sync_prompt(bot))
-        return
-    try:
-        result = await _grade_live_batch(update.effective_user.id, text, msg)
-        if not result:
-            return
-        from src.live.flow import hand_id_for, save_session
-
-        async with bot.db.pool.acquire() as conn, conn.transaction():
-            session_id = await save_session(
-                conn, hand_id_for(text, result.get("date")), update.effective_chat.id, result
-            )
-        report = _live_page(bot, session_id, result)
-        with suppress(Exception):
-            await msg.delete()
-        await _send_live_page(bot, update.message.reply_text, session_id, *report)
-        bot.log.info(f"[{label}] /live done: {result['totals']}")
-    except Exception as e:
-        bot.log.error(f"[{label}] /live failed: {e}", exc_info=True)
-        with suppress(Exception):
-            await msg.edit_text(f"⚠️ 匯入失敗：{e}")
-
-
-def live_progress(current, total):
-    return f"🃏 評分中：第 {current}/{total} 手…"
-
-
-async def _grade_live_batch(user_id, text, msg):
-    root = Path(__file__).resolve().parent.parent.parent
-    with tempfile.TemporaryDirectory() as workdir:
-        tmp_in = Path(workdir, "hands.txt")
-        tmp_out = Path(workdir, "result.json")
-        tmp_in.write_text(text)
-        child_env = {
-            **os.environ,
-            "GTOW_USER_ID": str(user_id),
-        }
-        child_env.pop("GTOW_REFRESH_TOKEN", None)
-        child_env.pop("POKER_BOT_PROCESS", None)
-        proc = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-u",
-            "scripts/live_flow.py",
-            "--file",
-            tmp_in,
-            "--json-out",
-            tmp_out,
-            cwd=str(root),
-            env=child_env,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-        )
-        tail = ""
-        while line := await proc.stdout.readline():
-            tail = (tail + line.decode(errors="replace"))[-500:]
-            match = re.match(rb"\[(\d+)/(\d+)\] (?:grading|completed)", line)
-            if match:
-                current, total = map(int, match.groups())
-                with suppress(Exception):
-                    await msg.edit_text(live_progress(current, total))
-        await proc.wait()
-        if proc.returncode != 0 or not tmp_out.exists():
-            await msg.edit_text(
-                LLM_API_ERROR_MESSAGE if is_llm_api_error(tail)
-                else f"⚠️ 匯入失敗：\n{tail}")
-            return
-        return json.loads(tmp_out.read_text())
+    date = datetime.now(timezone.utc).date().isoformat()
+    bot.live_job = {
+        "blocks": blocks, "hands": [], "date": date, "notice": f"🃏 收到 {n} 手，解析評分中…",
+        "key": hand_id_for(text, date), "thread": update.message.thread,
+    }
 
 
 async def _apply_live_resend(
@@ -184,7 +59,10 @@ async def _apply_live_resend(
         process_resend_block,
         resend_entry_can_replace,
         resend_failure_message,
+        set_session_message,
     )
+
+    from src.live.parser import worker_responses
 
     msg = await update.message.reply_text("🔁 重新解析並覆蓋中…")
     session_hint = await load_session(bot.db.pool, session_id)
@@ -194,17 +72,14 @@ async def _apply_live_resend(
 
     refresh_token = await bot._get_user_refresh_token(update.effective_user.id)
     if not refresh_token:
-        await msg.edit_text(sync_prompt(bot))
+        await msg.edit_text(SYNC_PROMPT)
         return
 
     # Finish solver I/O before acquiring the write transaction.
-    if getattr(bot, "request_scoped", False):
-        from src.live.parser import worker_responses
-        process_resend_block = partial(
-            process_resend_block, create_response=worker_responses(bot.session_manager._openai_coach_client))
     new_entry = await run_with_user_token(
         update.effective_user.id, refresh_token, process_resend_block,
         block, session_hint["result"].get("date"),
+        create_response=worker_responses(bot.session_manager._openai_coach_client),
     )
     old_entry = session_hint["result"]["hands"][hand_idx]
     if not resend_entry_can_replace(old_entry, new_entry):
@@ -223,7 +98,7 @@ async def _apply_live_resend(
         return
 
     session = applied["session"]
-    html, options = _live_page(bot, session_id, applied["result"], applied["page"])
+    html, options = _live_page(session_id, applied["result"], applied["page"])
     with suppress(Exception):
         await msg.delete()
     if session.get("message_id"):
@@ -238,16 +113,9 @@ async def _apply_live_resend(
             return
         except Exception:
             bot.log.warning("live resend edit_message_text failed", exc_info=True)
-    await _send_live_page(bot, update.message.reply_text, session_id, html, options)
 
-
-async def _send_or_edit_session_page(bot, query, session: dict, page: int):
-    html, options = _live_page(bot, session["id"], session["result"], page)
-    try:
-        await query.edit_message_text(html, **options)
-    except BadRequest as exc:
-        if "Message is not modified" not in str(exc):
-            raise
+    sent = await update.message.reply_text(html, **options)
+    await set_session_message(bot.db.pool, session_id, sent.message_id)
 
 
 async def review_command(bot, update, context):
@@ -266,7 +134,7 @@ async def review_command(bot, update, context):
             "還沒有可復盤的 session — 先用 ♠ 同步手牌或 /ingest。"
         )
         return
-    await send_review(bot, update, context, session, update.message.reply_text)
+    await send_review(bot, update, session, update.message.reply_text)
 
 
 async def _live_add_menu(bot, send, session, hand_idx: int):
@@ -297,7 +165,7 @@ async def _live_add_menu(bot, send, session, hand_idx: int):
     await send(
         f"➕ <b>選一條 action line 加入練習</b>\nHand {hand_idx + 1}",
         parse_mode="HTML",
-        reply_markup=bot._rows_to_markup([[b] for b in btn_rows]),
+        reply_markup=inline_keyboard([[b] for b in btn_rows]),
     )
 
 
@@ -327,40 +195,21 @@ async def handle_live_button(
             await query.answer("找不到這個線上 session，可能已被重建。")
             return
         async with _alongside_reply(query.answer()):
-            return await send_review(bot, update, context, session, send)
+            return await send_review(bot, update, session, send)
 
-    if data.startswith(("lvs:", "lvpg:", "lvadd:", "lvwhy:", "lvr:")):
+    if data.startswith(("lvadd:", "lvr:")):
         from html import escape as _esc
 
-        from src.live.flow import load_session, set_session_page
-        from src.live.report import _repair_explanation, review_alert
+        from src.live.flow import load_session
+        from src.live.report import _repair_explanation
 
-        action, sid, *args = data.split(":")
-        session_id = int(sid)
-        if action == "lvpg":
-            session = await set_session_page(bot.db.pool, session_id, chat_id, int(args[0]))
-        else:
-            session = await load_session(bot.db.pool, session_id)
+        action, sid, hand = data.split(":")
+        session_id, index = int(sid), int(hand)
+        session = await load_session(bot.db.pool, session_id)
         if not session or session["chat_id"] != chat_id:
-            await query.answer("找不到這個線下 session。" if action == "lvs" else
-                               "這個線下 session 已過期，請重跑 /live。")
-            return
-        if action in {"lvs", "lvpg", "lvwhy"}:
-            result = session["result"]
-            if action == "lvwhy":
-                index = int(args[0])
-                if not 0 <= index < len(result["hands"]):
-                    return await query.answer("找不到這手牌。")
-                await query.answer(review_alert(result["hands"][index], index), show_alert=True)
-            else:
-                async with _alongside_reply(query.answer()):
-                    if action == "lvs":
-                        await _send_live_page(bot, send, session_id, *_live_page(bot, session_id, result))
-                    else:
-                        await _send_or_edit_session_page(bot, query, session, int(args[0]))
+            await query.answer("這個線下 session 已過期，請重跑 /live。")
             return
         async with _alongside_reply(query.answer()):
-            index = int(args[0])
             if action == "lvadd":
                 return await _live_add_menu(bot, send, session, index)
             h = session["result"]["hands"][index]
@@ -379,11 +228,11 @@ async def handle_live_button(
             return
 
     if data.startswith(("srd:", "srv:", "srd2:", "srv2:")):
-        await enqueue_review(bot, update, context, data)
+        await enqueue_review(bot, update, data)
         return
 
     if data.startswith("src2:"):
-        loaded = await load_online_hand(bot, update, context, send)
+        loaded = await load_online_hand(bot, update, send)
         if not loaded:
             return
         hand_id, hand_json = loaded
@@ -424,7 +273,7 @@ async def _coach_detail(bot, update, send, hand_id, hand_json, source):
             response, markup = bot._finalize_followups(
                 chat_id, response, include_gto_link=True
             )
-            await _send_reply(send, response, bot.log, label, markup, timeout=None)
+            await _send_reply(send, response, bot.log, label, markup)
         await bot._send_pending_range_images(update, chat_id, label)
     except Exception as e:
         bot.log.error(f"[{label}] Error: {e}", exc_info=True)
@@ -437,7 +286,7 @@ async def _analyze_stored_hand(
 ) -> str:
     """Reuse the recorded actions and never parse the original text again."""
     if not refresh_token:
-        return sync_prompt(bot)
+        return SYNC_PROMPT
 
     instruction = {
         "live": (

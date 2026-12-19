@@ -20,10 +20,6 @@ class _Replies:
         self.status_id = None
         self.sent_summary = False
 
-    @staticmethod
-    def _rows_to_markup(rows):
-        return {"inline_keyboard": rows} if rows else None
-
     async def send(self, text, **options):
         if options.get("reply_markup") is None:
             options.pop("reply_markup", None)
@@ -46,7 +42,7 @@ class _Replies:
 
     async def summary(self, text):
         markup = hand_buttons._build_gto_link_markup(self, self.uid)
-        await _send_reply(self.send, text, self.log, "summary", markup, timeout=None, timed_out=TimeoutError)
+        await _send_reply(self.send, text, self.log, "summary", markup)
         self.sent_summary = True
         await self.status()
 
@@ -56,7 +52,7 @@ class _Replies:
         else:
             response, markup = hand_buttons._finalize_followups(
                 self, self.uid, response, include_gto_link=not self.sent_summary)
-        await _send_reply(self.send, response, self.log, "coach", markup, timeout=None, timed_out=TimeoutError)
+        await _send_reply(self.send, response, self.log, "coach", markup)
         await self.status()
 
 

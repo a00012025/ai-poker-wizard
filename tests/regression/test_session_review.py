@@ -181,7 +181,7 @@ def session_chat(bot):
     update = SimpleNamespace(effective_user=SimpleNamespace(id=bot.admin_chat_id),
                              effective_chat=SimpleNamespace(id=99),
                              message=SimpleNamespace(text="/sessions", reply_text=AsyncMock()))
-    return update, SimpleNamespace(bot=AsyncMock(), application=SimpleNamespace(bot_data={}))
+    return update, SimpleNamespace(bot=AsyncMock())
 
 
 @pytest.mark.chat_contract
@@ -207,8 +207,8 @@ def test_online_session_coach_uses_shared_coach(bot):
 
 
 @pytest.mark.integration
-def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack(monkeypatch, bot, session_chat):
-    from telegram.error import BadRequest
+def test_online_session_coach_acks_before_db_lookup_and_survives_expired_ack(monkeypatch, bot, session_chat):
+    from src.telegram_bot.markup import BadRequest
 
     class StopAfterRebuild(Exception):
         pass
@@ -234,36 +234,25 @@ def test_online_session_coach_acks_before_cache_rebuild_and_survives_expired_ack
 
 
 @pytest.mark.integration
-def test_sessions_command_lists_recent_sessions_and_resends_fresh_summary(monkeypatch, bot, session_chat):
+def test_online_session_callback_resolves_stable_key_and_resends_fresh_summary(monkeypatch, bot, session_chat):
     data = _sample()
     session = dict(id=42, started_at=data["started_at"], ended_at=data["ended_at"],
                    duration_min=213, tournaments=["t1", "t2"], max_concurrent_tables=2, hands_count=283)
     pool = bot.db.pool
-    pool.fetch.return_value = [session]
     update, context = session_chat
-    asyncio.run(bot.online_sessions_command(update, context))
-
-    assert pool.fetch.await_args.args[1] == 8
-    reply = update.message.reply_text.await_args
-    html = reply.args[0]
-    assert "7/14 20:14–23:47" in html and "283 手" in html and "2 桌" in html
     key = sr.session_callback_key(session)
-    button = reply.kwargs["reply_markup"].inline_keyboard[0][0]
-    assert button.callback_data == f"ors:{key}"
-    assert ":42" not in button.callback_data
-
-    update.callback_query = SimpleNamespace(data=button.callback_data, answer=AsyncMock())
-    resolve = AsyncMock(return_value=session)
+    update.callback_query = SimpleNamespace(data=f"ors:{key}", answer=AsyncMock())
+    pool.fetchrow.return_value = session
     compute = AsyncMock(return_value=_sample())
-    monkeypatch.setattr(sr, "resolve_session_key", resolve)
     monkeypatch.setattr(sr, "compute", compute)
     asyncio.run(bot.handle_live_button(update, context))
-    resolve.assert_awaited_once_with(pool, key)
+    assert pool.fetchrow.await_args.args[1:] == (int(session["started_at"].timestamp()), int(session["ended_at"].timestamp()))
     compute.assert_awaited_once_with(pool, session, user_id=bot.admin_chat_id)
     update.callback_query.answer.assert_awaited_once()
     chat_id, summary = context.bot.send_message.await_args.args
     assert chat_id == 99 and "這場復盤" in summary
-    assert key in context.application.bot_data["srev"]
+    buttons = context.bot.send_message.await_args.kwargs["reply_markup"]["inline_keyboard"]
+    assert buttons[0][-1]["callback_data"] == f"srd2:{key}:0"
 
 
 @pytest.mark.integration
@@ -366,18 +355,19 @@ def test_spots_require_all_hands_to_be_sb_bb(monkeypatch, positions, expected_hu
     assert spot["enqueue_item"]["source_hands"] == entries
 
 
-def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope(bot):
-
-    async def find_hand(chat_id, key):
-        assert chat_id == 10
-        return {"hand_id": key}
-
-    bot.hh_hands = {10: [{"hand_id": "TM14062"}]}
-    bot.db = SimpleNamespace(find_hand=find_hand)
-    for query in ("看h4062的策略", "H4062", "H4062翻前呢"):
-        assert asyncio.run(bot._find_hh_hand(10, query)) == {"hand_id": "H4062"}
-    assert asyncio.run(bot._find_hh_hand(10, "4062")) == {"hand_id": "TM14062"}
-    assert asyncio.run(bot._find_hh_hand(10, "1000人")) is None
+@pytest.mark.parametrize("query,key", [
+    ("看h4062的策略", "H4062"), ("H4062", "H4062"), ("H4062翻前呢", "H4062"),
+    ("4062", "4062"), ("1000人", None),
+])
+def test_history_id_next_to_chinese_keeps_prefix_and_chat_scope(bot, query, key):
+    find_hand = bot.db.find_hand = AsyncMock(return_value={"hand_id": "TM14062" if key == "4062" else key})
+    result = asyncio.run(bot._find_hh_hand(10, query))
+    if key is None:
+        find_hand.assert_not_awaited()
+        assert result is None
+    else:
+        find_hand.assert_awaited_once_with(10, key)
+        assert result == find_hand.return_value
 
 
 @pytest.mark.parametrize("range_only", [False, True])
@@ -469,7 +459,7 @@ def test_image_token_expiry_after_summary_still_reaches_user(monkeypatch, bot):
         mime_type="image/jpeg", status_msg=status, refresh_token="r", t0=0,
     ))
     status.delete.assert_awaited_once()
-    assert "/settoken" in update.message.reply_text.await_args.args[0]
+    assert "/pair" in update.message.reply_text.await_args.args[0]
 
 
 @pytest.mark.parametrize("source,hero,line,expected", [
@@ -548,3 +538,36 @@ def test_unreadable_replay_caption_never_coaches_previous_hand(offline_session):
     result = asyncio.run(manager.send_image_message(10, b"image", user_text="這裡可以全下嗎？"))
     manager._chat.assert_not_awaited()
     assert "重傳" in result
+
+
+@pytest.mark.integration
+def test_review_button_rebuilds_after_session_id_changes(monkeypatch, bot, session_chat):
+    from src.training import queue_feed
+
+    update, context = session_chat
+    update.message.text = "/review 42"
+    report = _sample()
+    session = dict(id=42, started_at=report["started_at"], ended_at=report["ended_at"])
+    pool = bot.db.pool
+    pool.fetchrow.side_effect = [session, dict(session, id=84)]
+
+    async def compute(conn, resolved, *, user_id):
+        assert user_id == update.effective_user.id
+        data = _sample()
+        data["top_spots"][0]["enqueue_item"] = {"label": f"spot-{resolved['id']}"}
+        return data
+
+    monkeypatch.setattr(sr, "compute", compute)
+    enqueue = AsyncMock(return_value="inserted")
+    monkeypatch.setattr(queue_feed, "enqueue_one", enqueue)
+    asyncio.run(bot_live.review_command(bot, update, context))
+    markup = update.message.reply_text.await_args.kwargs["reply_markup"]
+    button = markup["inline_keyboard"][0][-1]
+    update.callback_query = SimpleNamespace(
+        message=SimpleNamespace(reply_markup=markup), data=button["callback_data"],
+        answer=AsyncMock(), edit_message_reply_markup=AsyncMock(),
+    )
+    asyncio.run(bot.handle_live_button(update, SimpleNamespace(bot=AsyncMock())))
+    enqueue.assert_awaited_once_with(pool, {"label": "spot-84"})
+    updated = update.callback_query.edit_message_reply_markup.await_args.kwargs["reply_markup"]
+    assert updated["inline_keyboard"][0][-1]["text"].startswith("✅")

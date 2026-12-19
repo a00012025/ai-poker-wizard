@@ -26,17 +26,14 @@ def rollout(tmp_path, monkeypatch):
     monkeypatch.setattr("scripts.deploy_nodes.vendor", lambda: {})
     monkeypatch.setattr("scripts.hyperdrive.provision",lambda *a: "hd")
     monkeypatch.setenv("SUPABASE_CONN","postgresql://fixture")
-    monkeypatch.setenv("GTOW_SYNC_PEPPER","fixture")
+    monkeypatch.setenv("GTOW_SYNC_PEPPER", "test-process-value")
     (tmp_path / "supabase/.temp").mkdir(parents=True)
     (tmp_path / "supabase/.temp/project-ref").write_text("ivtfzwsytdkdqolzxhkh")
     (tmp_path / "src/telegram_bot").mkdir(parents=True)
     (tmp_path / "src/telegram_bot/onboarding.json").write_text("{}")
     monkeypatch.setattr(worker, "PRIVATE", tmp_path)
     monkeypatch.setattr(worker, "ROOT", tmp_path)
-    monkeypatch.setattr(worker, "bindings", lambda: [
-        {"name": k, "type": "secret_text", "text": "fixture"}
-        for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "GTOW_SYNC_PEPPER")
-    ])
+    (tmp_path / ".env").write_text("SUPABASE_ACCESS_TOKEN=test-only\nGTOW_SYNC_PEPPER=fixture\n")
     monkeypatch.setenv("BOT_TOKEN", "fake")
     monkeypatch.setenv("OPENAI_API_KEY", "private-test-key")
     (tmp_path / "entry.py").write_text("pass")
@@ -90,6 +87,8 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
 
     def send(client, request, **kwargs):
         calls.append(request.url.path)
+        if request.url.host == "api.supabase.com" and request.url.path.endswith("/api-keys"):
+            return httpx.Response(200, json=[{"name":"service_role","api_key":"fixture"}], request=request)
         if request.url.host == "api.cloudflare.com":
             assert request.headers["Authorization"] == "Bearer fake"
             if request.method == "DELETE" and request.url.path.endswith("/routes/new"):
@@ -125,12 +124,15 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 assert metadata["placement"] == {"region": "aws:ap-northeast-2"}
                 assert bindings["SQL"]["service"] == "apw-db"
                 assert bindings["RANGES"]["service"] == "apw-ranges"
+                assert bindings["BOT_USERNAME"] == {"type":"plain_text", "name":"BOT_USERNAME", "text":"wizard_bot"}
                 assert "APW_DB_KEY" in bindings
                 assert b"private-test-key" in request.read() and b"BOT_TOKEN" in request.read()
                 assert not ({"SUPABASE_SERVICE_ROLE_KEY","SUPABASE_URL"} & bindings.keys())
-                assert bindings["GTOW_SYNC_PEPPER"]["type"] == "secret_text" and b"SUPABASE_CONN" not in request.read()
+                assert "GTOW_SYNC_PEPPER" not in bindings and b"SUPABASE_CONN" not in request.read()
             if request.method == "PUT" and request.url.path.endswith("/apw-api"):
                 api = worker_metadata(request)
+                pepper = next(b for b in api["bindings"] if b["name"] == "GTOW_SYNC_PEPPER")
+                assert (pepper["type"], pepper["text"]) == ("secret_text", "fixture")
                 telemetry = api["observability"]
                 assert telemetry["logs"]["enabled"] and not telemetry["logs"]["invocation_logs"]
                 assert not telemetry["traces"]["enabled"]

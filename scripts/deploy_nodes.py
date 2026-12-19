@@ -74,7 +74,7 @@ def database(edge, binding, key, rows):
             "worker.js":("worker.js",code,"application/javascript+module")}
 
 
-def services(edge, root, key, db_key, db_id, owner, catalog):
+def services(edge, root, key, db_key, db_id, owner, catalog, username):
     import os
     from src.solver.mode_catalog import split_catalog
     index, rows = split_catalog(root / ".game_modes_cache.json")
@@ -85,8 +85,9 @@ def services(edge, root, key, db_key, db_id, owner, catalog):
         {"type":"service","name":"RANGES","service":"apw-ranges"},
         {"type":"secret_text","name":"APW_DB_KEY","text":db_key},
         {"type":"secret_text","name":"APW_ALLOWED_TELEGRAM_ID","text":owner},
+        {"type":"plain_text","name":"BOT_USERNAME","text":username},
         *({"type":"secret_text","name":field,"text":os.environ[field]}
-          for field in ("BOT_TOKEN","ADMIN_CHAT_ID","OWNER_CHAT_ID","OPENAI_API_KEY","GTOW_SYNC_PEPPER")),
+          for field in ("BOT_TOKEN","ADMIN_CHAT_ID","OWNER_CHAT_ID","OPENAI_API_KEY")),
     ]) | vendor()
     for name in ("src/training/daily_topics.json","src/telegram_bot/onboarding.json"):
         hands[name]=ranges[name]=(name,(root/name).read_bytes(),"application/octet-stream")

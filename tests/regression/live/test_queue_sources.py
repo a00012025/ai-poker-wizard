@@ -6,7 +6,7 @@ import pytest
 
 from src.gtow import solution_url as gtow_solution_url
 from src.gtow.solution_url import build_last_hero_hand_url
-from src.telegram_bot.bot import PokerWizardBot
+from src.telegram_bot.markup import inline_keyboard
 from src.telegram_bot.queue_views import QUEUE_SOURCE_PAGE_SIZE, _queue_source_payload
 from src.training import queue_sources
 
@@ -92,8 +92,8 @@ def test_exact_source_markup_fits_telegram_limit():
         for i in range(160)
     ]
     _html, stress_buttons = _queue_source_payload(123, "stress", stress)
-    markup = PokerWizardBot._rows_to_markup(stress_buttons)
-    assert len(markup.to_json().encode()) < 10_000, (
+    markup = inline_keyboard(stress_buttons)
+    assert len(json.dumps(markup).encode()) < 10_000, (
         "source-page exact URLs must stay below Telegram markup limit"
     )
 
@@ -177,9 +177,9 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, mon
     click("qsrc:7")
     query.answer.assert_awaited_once()
     markup = context.bot.send_message.await_args.kwargs["reply_markup"]
-    buttons = [b for row in markup.inline_keyboard for b in row]
-    assert any(b.url and "hand_id__in" in b.url and "online-1" in b.url for b in buttons)
-    raw = next(b.callback_data for b in buttons if (b.callback_data or "").startswith("qraw:"))
+    buttons = [b for row in markup["inline_keyboard"] for b in row]
+    assert any("hand_id__in" in b.get("url", "") and "online-1" in b["url"] for b in buttons)
+    raw = next(b["callback_data"] for b in buttons if b.get("callback_data", "").startswith("qraw:"))
     assert raw == "qraw:7:0:0:live:2026-07-14:abc"
     click(raw.replace("qraw:7:0:0:", "qraw:7:1:4:"))
     assert pool.fetch.await_args_list[0].args[1] == ["online-1", hand_id]
@@ -188,6 +188,6 @@ def test_queue_source_callbacks_join_ledger_and_echo_live_raw_text(callback, mon
     query.edit_message_text.assert_awaited_once()
     edit = query.edit_message_text.await_args
     assert "Eff 30bb 原始文字" in edit.args[0]
-    buttons = [b for row in edit.kwargs["reply_markup"].inline_keyboard for b in row]
-    assert any(b.url and b.url.endswith("spot=last") for b in buttons)
-    assert any(b.callback_data == "qsrc:7:1:4" for b in buttons)
+    buttons = [b for row in edit.kwargs["reply_markup"]["inline_keyboard"] for b in row]
+    assert any(b.get("url", "").endswith("spot=last") for b in buttons)
+    assert any(b.get("callback_data") == "qsrc:7:1:4" for b in buttons)

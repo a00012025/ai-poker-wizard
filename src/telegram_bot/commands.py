@@ -1,42 +1,12 @@
-"""Telegram onboarding, session control and usage reports."""
+"""Telegram account guidance and admin usage reports."""
 import json
 from pathlib import Path
-
-from .delivery import _alongside_reply
 
 
 ONBOARDING = json.loads(Path(__file__).with_name("onboarding.json").read_text(encoding="utf8"))
 TRAINING_HELP = ONBOARDING["training"]
 BINDING_GUIDE = ONBOARDING["guide"]
-
-
-def sync_prompt(bot):
-    if getattr(bot, "request_scoped", False):
-        return "請重新開啟 GTO Wizard 並同步 Chrome Extension，尚未配對請私訊 /pair。"
-    return "請先使用 /settoken 綁定你的 GTO Wizard 帳號。"
-
-
-async def start_command(bot, update, context):
-    """Handle /start command"""
-    bot.log.info(f"[{bot._user_label(update)}] /start")
-    welcome_msg = ONBOARDING["start"].format(BINDING_GUIDE=BINDING_GUIDE)
-    async with _alongside_reply(bot._touch_user(update)):
-        await update.message.reply_text(welcome_msg)
-
-
-async def help_command(bot, update, context):
-    """Handle /help command"""
-    bot.log.info(f"[{bot._user_label(update)}] /help")
-    help_msg = ONBOARDING["help"].format(TRAINING_HELP=TRAINING_HELP)
-    await update.message.reply_text(help_msg, parse_mode="Markdown")
-
-
-async def clear_command(bot, update, context):
-    """Handle /clear command — reset the chat session."""
-    chat_id = update.effective_chat.id
-    bot.log.info(f"[{bot._user_label(update)}] /clear")
-    bot.session_manager.clear_session(chat_id)
-    await update.message.reply_text(ONBOARDING["clear"])
+SYNC_PROMPT = "請重新開啟 GTO Wizard 並同步 Chrome Extension，尚未配對請私訊 /pair。"
 
 
 async def report_command(bot, update, context):
@@ -49,9 +19,6 @@ async def report_command(bot, update, context):
         return
     try:
         m = await bot.db.get_analytics_metrics()
-        from src.gtow.cache import entry_count as gto_cache_entry_count
-
-        m["cache_total"] = 0 if getattr(bot, "request_scoped", False) else gto_cache_entry_count()
 
         def _fmt_tokens(n):
             """Format token count: 1234567 → 1.2M, 12345 → 12.3K."""
@@ -87,26 +54,9 @@ async def report_command(bot, update, context):
             f"  輸入 {_fmt_tokens(m['prompt_tokens_today'])} / "
             f"輸出 {_fmt_tokens(m['completion_tokens_today'])} / "
             f"快取 {_fmt_tokens(m['cached_tokens_today'])} / "
-            f"思考 {_fmt_tokens(m['thinking_tokens_today'])}\n"
-            "\n"
-            f"*GTO 快取*：{m['cache_total']} 筆"
+            f"思考 {_fmt_tokens(m['thinking_tokens_today'])}"
         )
         await update.message.reply_text(text, parse_mode="Markdown")
     except Exception as e:
         bot.log.error(f"Failed to generate report: {e}", exc_info=True)
         await update.message.reply_text(f"❌ 報告產生失敗：{e}")
-
-
-async def schedule_command(bot, update, context):
-    """Manage scheduled imports, progress sync and personal weekly reports."""
-    uid = update.effective_user.id
-    if update.effective_chat.id != uid:
-        return
-    option = " ".join(context.args).lower()
-    if option not in ("", "on", "off"):
-        await update.message.reply_text(ONBOARDING["schedule"]["usage"])
-        return
-    enabled = await bot.db.schedule_preference(uid, None if not option else option == "on")
-    schedule = ONBOARDING["schedule"]
-    state = schedule["on" if enabled else "off"]
-    await update.message.reply_text(schedule["text"].format(state=state))

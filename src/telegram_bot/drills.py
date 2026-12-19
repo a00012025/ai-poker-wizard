@@ -1,10 +1,10 @@
 from __future__ import annotations
-from .commands import ONBOARDING, sync_prompt
+from .commands import ONBOARDING, SYNC_PROMPT
 from src.gtow.api import provider_call
 
 import re
 
-from .markup import InlineKeyboardButton, InlineKeyboardMarkup
+from .markup import inline_keyboard
 
 from src.gtow.api import run_with_user_token
 from src.training.review_hand_drill import build_review_training_url
@@ -55,7 +55,8 @@ async def handle_review_drill_button(
 
     options = review_drill_spots(hand, hand_id)
     if data.startswith("hdm:"):
-        await _send_review_drill_menu(bot, lambda text, **kw: context.bot.send_message(chat_id, text, **kw),
+        await _send_review_drill_menu(
+            lambda text, **kw: context.bot.send_message(chat_id, text, **kw),
             hand_id, options,
         )
         return
@@ -67,7 +68,7 @@ async def handle_review_drill_button(
     user_id = update.effective_user.id
     refresh_token = await bot._get_user_refresh_token(user_id)
     if not refresh_token:
-        await context.bot.send_message(chat_id, sync_prompt(bot))
+        await context.bot.send_message(chat_id, SYNC_PROMPT)
         return
 
     try:
@@ -124,11 +125,9 @@ async def handle_review_drill_button(
             f"<b>GTOW Drill</b>\n{lifetime_html}",
             parse_mode="HTML",
             disable_web_page_preview=True,
-            reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("▶ 開始練習", url=url)],
-                [InlineKeyboardButton(
-                    "🔄 更新成績", callback_data=option["callback_data"]
-                )],
+            reply_markup=inline_keyboard([
+                [dict(text="▶ 開始練習", url=url)],
+                [dict(text="🔄 更新成績", callback_data=option["callback_data"])],
             ]),
         )
     except Exception:
@@ -181,26 +180,16 @@ async def _load_review_drill_hand(bot, hand_id: str, user_id: int) -> dict | Non
     return hand
 
 
-async def _send_review_drill_menu(bot, send, hand_id: str, options: list[dict]):
+async def _send_review_drill_menu(send, hand_id: str, options: list[dict]):
     if not options:
         await send("這手沒有可建立精確 Drill 的決策點。")
         return
     await send(
         f"🎯 {hand_id}｜選擇要練的 spot",
-        reply_markup=bot._rows_to_markup([
+        reply_markup=inline_keyboard([
             [{"text": option["label"], "callback_data": option["callback_data"]}]
             for option in options
         ]),
-    )
-
-
-async def drills_command(bot, update, context):
-    """Choose a batch of saved GTOW drills."""
-    if update.effective_user.id != update.effective_chat.id:
-        return
-    menu = ONBOARDING["drills"]
-    await update.message.reply_text(
-        menu["text"], reply_markup=bot._rows_to_markup(menu["reply_markup"]["inline_keyboard"])
     )
 
 
@@ -223,7 +212,7 @@ async def handle_drills_button(bot, update, context):
     try:
         refresh_token = await bot._get_user_refresh_token(user_id)
         if not refresh_token:
-            await context.bot.send_message(chat_id, sync_prompt(bot))
+            await context.bot.send_message(chat_id, SYNC_PROMPT)
             return
         from src.gtow.api import get_next_actions, get_spot_solution
         from src.training.batch_drills import provision_drills
@@ -253,9 +242,9 @@ async def handle_drills_button(bot, update, context):
             text += "\n可再次建立；已完成的 drills 會沿用。"
         await context.bot.send_message(
             chat_id, text,
-            reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("開啟 GTOW Drills", url="https://app.gtowizard.com/practice/drills")],
-                [InlineKeyboardButton("重新建立／補齊", callback_data=query.data)],
+            reply_markup=inline_keyboard([
+                [dict(text="開啟 GTOW Drills", url="https://app.gtowizard.com/practice/drills")],
+                [dict(text="重新建立／補齊", callback_data=query.data)],
             ]),
         )
     except Exception:
@@ -275,7 +264,7 @@ async def drill_command(bot, update, context):
     from src.training.review_hand_drill import parse_shared_hand_id, review_drill_spots
 
     raw = (update.message.text or "").strip()
-    value = raw.split(maxsplit=1)[1].strip() if raw.startswith("/drill ") else raw
+    value = raw.split(maxsplit=1)[-1] if raw.startswith("/") else raw
     hand_id = parse_shared_hand_id(value)
     if not hand_id:
         await update.message.reply_text(ONBOARDING["drill_usage"])
@@ -293,5 +282,6 @@ async def drill_command(bot, update, context):
             "你的 GTOW Analyze 手牌紀錄中找不到這手牌的明細。"
         )
         return
-    await _send_review_drill_menu(bot, update.message.reply_text, hand_id, review_drill_spots(hand, hand_id)
+    await _send_review_drill_menu(
+        update.message.reply_text, hand_id, review_drill_spots(hand, hand_id)
     )

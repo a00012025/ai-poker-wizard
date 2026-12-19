@@ -168,11 +168,7 @@ _INVALID_ACTIONS = object()
 
 
 def _perf(event: str, **fields) -> None:
-    """Emit machine-readable ingest timing for Docker logs.
-
-    `src.ledger.ingest_runner` forwards these lines to the application logger without
-    surfacing them in the Telegram progress message.
-    """
+    """Emit machine-readable ingest timing to the progress logger."""
     parts = [f"[ledger-perf] {event}"]
     for key, value in fields.items():
         if isinstance(value, float):

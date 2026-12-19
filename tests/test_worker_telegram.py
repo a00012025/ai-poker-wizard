@@ -76,13 +76,12 @@ class Service:
 
     async def tg(self, method, body):
         self.calls.append((method, body))
-        if method == "getMe":
-            return {"username": "study_bot"}
         return {"message_id": 71}
 
 
 env = SimpleNamespace(
     ADMIN_CHAT_ID="42",
+    BOT_USERNAME="study_bot",
     OWNER_CHAT_ID="42",
     BOT_TOKEN="fake",
     APW_ALLOWED_TELEGRAM_ID="42",
@@ -107,16 +106,16 @@ def test_private_commands_respect_bot_name_and_duplicate_delivery():
     async def exercise():
         pool, service = Pool(), Service()
         for update in [
-            event("/live", 21),
-            event("/live@other", 42, 2),
-            event("/live@study_bot", 42, 3),
-            event("/live@study_bot", 42, 3),
+            event("/live invalid", 21),
+            event("/live@other invalid", 42, 2),
+            event("/live@STUDY_BOT invalid", 42, 3),
+            event("/live@STUDY_BOT invalid", 42, 3),
         ]:
             assert not await run(pool, env, service, update)
         calls = [body for method, body in service.calls if method == "sendMessage"]
         assert [c["chat_id"] for c in calls] == [21, 42]
-        assert set(pool.state) == {(21, 21), (42, 42)}
-        assert pool.done == {1, 2, 3}
+        assert all(method == "sendMessage" for method, _ in service.calls)
+        assert not pool.state and pool.done == {1, 3}
 
     asyncio.run(exercise())
 
@@ -141,37 +140,12 @@ def test_callback_uses_clicker_identity_not_message_author():
 
 def test_group_and_nonadmin_report_never_request_private_data():
     pool, service = Pool(), Service()
-    group = event("/fullingest")
+    group = event("/ingest")
     group["message"]["chat"] = {"id": -100, "type": "supergroup"}
     asyncio.run(run(pool, env, service, group))
     assert not pool.lease
     asyncio.run(run(pool, env, service, event("/report", 7, 2)))
     assert not service.calls
-
-
-def test_nonadmin_confirmation_keyboard_and_cancel_edit():
-    async def exercise():
-        pool, service = Pool(), Service()
-        await run(pool, env, service, event("/fullingest", 21))
-        keyboard = service.calls[0][1]["reply_markup"]["inline_keyboard"]
-        update = {
-            "update_id": 2,
-            "callback_query": {
-                "id": "q",
-                "from": {"id": 21},
-                "message": event("prompt", 21)["message"],
-                "data": keyboard[0][1]["callback_data"],
-            },
-        }
-        assert not await run(pool, env, service, update)
-        assert [method for method, _ in service.calls] == [
-            "sendMessage",
-            "answerCallbackQuery",
-            "editMessageText",
-        ]
-        assert service.calls[-1][1]["message_id"] == 44
-
-    asyncio.run(exercise())
 
 
 def test_worker_logout_clears_only_clicker_account_and_never_prompts_for_secrets():
@@ -188,7 +162,6 @@ def test_worker_logout_clears_only_clicker_account_and_never_prompts_for_secrets
         with patch.object(ScopedDatabase, "logout_gtow_user", side_effect=revoke):
             await run(pool, env, service, event("/logout", 21))
         assert revoked == [21]
-        await run(pool, env, service, event("/help", 21, 2))
         assert "/settoken" not in service.calls[-1][1]["text"]
 
     asyncio.run(exercise())
@@ -217,7 +190,7 @@ def test_worker_account_scope_cannot_cross_users():
     pool, service = Pool(), Service()
     with request_scope(88, lambda *_: pytest.fail("unauthorized solver call")):
         with pytest.raises(ValueError, match="Wrong Telegram user"):
-            asyncio.run(run(pool, env, service, event("/devices")))
+            asyncio.run(run(pool, env, service, event("/logout")))
     assert not service.calls and not pool.lease
 
 
@@ -241,7 +214,9 @@ def _token(kind, lifetime=1800):
     return f"eyJhbGciOiJIUzI1NiJ9.{payload}.fake"
 
 
-def test_private_settoken_binds_sender_once_without_exposing_refresh(caplog):
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("failure", [None, "FORCED_LOGOUT", "INVALID_TOKEN"])
+def test_private_settoken_binds_sender_once_without_exposing_refresh(caplog, failure):
     from unittest.mock import AsyncMock
 
     pool, service = Pool(), Service()
@@ -249,29 +224,35 @@ def test_private_settoken_binds_sender_once_without_exposing_refresh(caplog):
     pool.fetchrow = AsyncMock(return_value=None)
     pool.execute = AsyncMock(wraps=pool.execute)
     refresh, access = _token("refresh"), _token("access")
-    service.exchange_gtow = AsyncMock(return_value=(access, {"test": True}, None))
+    service.exchange_gtow = AsyncMock(return_value=(None, None, failure) if failure else (access, {"test": True}, None))
     update = event(f"/settoken@study_bot {refresh}", 21)
     for _ in range(2):
         asyncio.run(run(pool, env, service, update))
     service.exchange_gtow.assert_awaited_once_with(refresh, None)
-    assert any(21 in call.args and refresh in call.args and access in call.args
-               for call in pool.execute.await_args_list)
+    saved = [call for call in pool.execute.await_args_list if refresh in call.args or access in call.args]
+    if failure:
+        assert not saved
+    else:
+        assert len(saved) == 1 and 21 in saved[0].args and refresh in saved[0].args and access in saved[0].args
     assert ("deleteMessage", {"chat_id": 21, "message_id": 44}) in service.calls
-    assert "成功" in service.calls[-1][1]["text"]
+    message = service.calls[-1][1]["text"]
+    assert ("成功" in message) == (failure is None)
+    assert ("強制登出" in message) == (failure == "FORCED_LOGOUT")
     for token in (refresh, access):
         assert token not in str(service.calls) + caplog.text + str(pool.state)
 
 
 @pytest.mark.parametrize("args", ["private-test-value", _token("access"),
                                   _token("refresh", 0), _token("refresh") + " extra"])
-def test_invalid_settoken_is_private_and_never_reaches_exchange(args):
+@pytest.mark.chat_contract
+def test_invalid_settoken_is_private_and_never_reaches_exchange(args, caplog):
     pool, service = Pool(), Service()
     update = event("/settoken " + args)
     update["message"]["entities"] = []
     asyncio.run(run(pool, env, service, update))
     assert ("deleteMessage", {"chat_id": 42, "message_id": 44}) in service.calls
     assert "/pair" in service.calls[-1][1]["text"]
-    assert args not in str(service.calls) + str(pool.state)
+    assert args not in str(service.calls) + str(pool.state) + caplog.text
 
 
 def test_telegram_send_failure_releases_lease_before_retry():
@@ -280,7 +261,7 @@ def test_telegram_send_failure_releases_lease_before_retry():
     async def offline(method, body):
         raise RuntimeError("offline")
 
-    payload = event("/help")
+    payload = event("/live invalid")
     with pytest.raises(RuntimeError, match="offline"):
         asyncio.run(run(pool, env, SimpleNamespace(tg=offline, client=service.client), payload))
     assert not pool.lease and not pool.done
@@ -310,17 +291,16 @@ def test_ingest_redelivery_wakes_existing_job_without_second_admission():
     assert len(service.calls) == 1
 
 
-@pytest.mark.parametrize("command", ["/help", "/live", "/fullingest", "/devices"])
-def test_local_bot_actions_do_not_renew(command):
+def test_invalid_live_payload_does_not_renew():
     from unittest.mock import AsyncMock
     from src.gtow.worker import Provider
 
     pool, service = Pool(), Service()
     pool.uid = 21
-    pool.fetch = AsyncMock(return_value=[])
     provider = Provider(None, None)
     provider.renew = AsyncMock(side_effect=AssertionError("unexpected renewal"))
-    asyncio.run(run(pool, env, service, event(command, 21), provider=provider))
+    asyncio.run(run(pool, env, service, event("/live invalid", 21), provider=provider))
+    assert service.calls[0][0] == "sendMessage"
     provider.renew.assert_not_awaited()
 
 
@@ -386,12 +366,10 @@ def test_already_answered_menu_still_delivers_permission_alerts():
     assert service.calls == [("sendMessage", {"chat_id": 42, "text": "權限不足"})]
 
 
-def test_menu_never_decodes_or_overwrites_chat_state():
-    from unittest.mock import AsyncMock
+def test_standalone_command_never_decodes_or_overwrites_chat_state():
     pool, service = Pool(), Service()
     pool.state[42, 42] = b"opaque"
-    pool.fetch = AsyncMock(return_value=[])
-    asyncio.run(run(pool, env, service, event("/lives")))
+    asyncio.run(run(pool, env, service, event("/settoken")))
     assert pool.state[42, 42] == b"opaque"
     assert service.calls[0][0] == "sendMessage"
 
@@ -409,7 +387,7 @@ def test_expired_callback_delivers_detail_without_replaying_action(reason):
 
     payload = {"update_id": 5, "callback_query": {
         "id": "q", "from": {"id": 42}, "message": event("detail")["message"],
-        "data": "lvwhy:1:0",
+        "data": "lvd:1:0",
     }}
     query = parse_update(Telegram(expired), payload).callback_query
     asyncio.run(query.answer("原因", show_alert=True))
@@ -445,8 +423,6 @@ def test_timing_separates_concurrent_deliveries_and_keeps_failed_send(monkeypatc
         runtime = SimpleNamespace(**vars(env), SQL=SQL(), APW_DB_KEY="private")
 
         async def fetch(url, **options):
-            if url.endswith("/getMe"):
-                return SimpleNamespace(status=200, text=text)
             if json.loads(options["body"])["chat_id"] == 42:
                 sending.set()
                 await resume.wait()
@@ -460,16 +436,16 @@ def test_timing_separates_concurrent_deliveries_and_keeps_failed_send(monkeypatc
             return dispatch(dict(uid=uid, access=None, trace=True, path="telegram/update",
                                  body=event(command, uid, uid)), fetch, runtime)
 
-        first = asyncio.create_task(deliver(42, "/live@study_bot"))
+        first = asyncio.create_task(deliver(42, "/live@study_bot invalid"))
         await sending.wait()
-        success = await deliver(43, "/live")
+        success = await deliver(43, "/live invalid")
         resume.set()
         return await first, success
 
     failed, success = asyncio.run(asyncio.wait_for(exercise(), 5))
     assert failed[0] == 503 and success[0] == 200
     common = {"claim", "handler", "db_open", "db_finish", "db_query", "tg_send", "total"}
-    for (_, body), extra in ((failed, {"tg_other"}), (success, {"complete"})):
+    for (_, body), extra in ((failed, set()), (success, {"complete"})):
         spans = body["spans"]
         assert {name for name, _, _ in spans} == common | extra
         assert all(type(t) is int and t >= 0 for _, start, duration in spans for t in (start, duration))

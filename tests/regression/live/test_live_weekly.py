@@ -46,14 +46,13 @@ def test_weekly_live_originals_available_with_no_solver_and_navigation():
     topics[0]["lines"].append(topics[0]["lines"][0])
     pool.fetchval = AsyncMock(return_value=json.dumps({"live_topics": topics}))
     pool.fetchrow = AsyncMock(return_value=None)
-    bot = SimpleNamespace(_is_owner=lambda u: True, db=SimpleNamespace(pool=pool),
-                          _rows_to_markup=lambda rows: rows)
+    bot = SimpleNamespace(_is_owner=lambda u: True, db=SimpleNamespace(pool=pool))
     query = SimpleNamespace(data="wlive:2026-W51:0:0", answer=AsyncMock())
     update = SimpleNamespace(callback_query=query, effective_chat=SimpleNamespace(id=1),
                              effective_user=SimpleNamespace(id=1))
     send = AsyncMock()
     asyncio.run(handle_live_button(bot, update, SimpleNamespace(bot=SimpleNamespace(send_message=send))))
-    buttons = send.await_args.kwargs["reply_markup"]
+    buttons = send.await_args.kwargs["reply_markup"]["inline_keyboard"]
     callbacks = [b["callback_data"] for row in buttons for b in row]
     assert "qraw:h" in callbacks and "wlive:2026-W51:0:1" in callbacks
     assert "僅復盤" in send.await_args.args[1]

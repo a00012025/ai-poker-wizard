@@ -1,23 +1,16 @@
-# src/telegram_bot/bot.py
+"""Private Worker handlers for account, coaching and training operations."""
 from __future__ import annotations
-from .markup import BadRequest, expired_callback
 
-import asyncio
 import logging
-import os
 import re
 import time
 from contextlib import nullcontext
-from pathlib import Path
+from functools import partial
 from typing import TYPE_CHECKING
-
-from .markup import InlineKeyboardButton, InlineKeyboardMarkup
 
 if TYPE_CHECKING:
     from src.database import Database
     from src.poker_session import PokerSession
-
-from functools import partial
 
 from src.hands.card_display import cards_to_emoji
 from src.hands.parsing import new_review_hand
@@ -27,26 +20,10 @@ from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
 
 from . import accounts, commands, daily, hand_buttons, drills, live, queue, uploads
 from .delivery import _alongside_reply, _ResilientStatus, _send_reply, _send_status, _TypingLoop
-
-_LOG_DIR = Path(__file__).resolve().parent.parent.parent / "logs"
-
-
-def _setup_logger() -> logging.Logger:
-    _LOG_DIR.mkdir(exist_ok=True)
-    logger = logging.getLogger("poker_bot")
-    if not logger.handlers:
-        formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-        for handler in (logging.FileHandler(_LOG_DIR / "bot.log", encoding="utf-8"), logging.StreamHandler()):
-            handler.setFormatter(formatter)
-            logger.addHandler(handler)
-        logger.setLevel(logging.DEBUG)
-    return logger
+from .markup import BadRequest, expired_callback
 
 
 class PokerWizardBot:
-    pair_command = accounts.pair_command
-    devices_command = accounts.devices_command
-    revoke_command = accounts.revoke_command
     settoken_command = accounts.settoken_command
     logout_command = accounts.logout_command
 
@@ -57,49 +34,26 @@ class PokerWizardBot:
     handle_followup_button = hand_buttons.handle_followup_button
 
     handle_live_button = live.handle_live_button
-    live_sessions_command = live.live_sessions_command
-    online_sessions_command = live.online_sessions_command
     _process_live_batch = live._process_live_batch
     _apply_live_resend = live._apply_live_resend
 
     drill_command = drills.drill_command
-    drills_command = drills.drills_command
     handle_drills_button = drills.handle_drills_button
     handle_review_drill_button = drills.handle_review_drill_button
     _load_review_drill_hand = drills._load_review_drill_hand
 
     _queue_add_manual = queue._queue_add_manual
 
-    def __init__(
-        self,
-        token: str | None = None,
-        session_manager: PokerSession | None = None,
-        db: Database | None = None,
-        *, logger=None,
-    ):
-        if session_manager is None:
-            raise ValueError("session_manager is required")
-        self.token = token or os.getenv("BOT_TOKEN")
+    def __init__(self, session_manager: PokerSession, db: Database | None = None):
         self.session_manager = session_manager
         self.db = db
-        self.application = None
-        self.log = logger or _setup_logger()
-        # Store uploaded HH hands per chat for follow-up queries
-        self.hh_hands: dict[int, list[dict]] = {}  # chat_id -> parsed hands
-        self.admin_chat_id = int(os.getenv("ADMIN_CHAT_ID", "0")) or None
-        # Per-user lock to serialize messages from the same user
-        self._user_locks: dict[int, asyncio.Lock] = {}
+        self.log = logging.getLogger("worker.telegram")
+        self.admin_chat_id = None
         # chats whose NEXT text message is a /live hand batch
         self._live_pending: set[int] = set()
         # chats whose NEXT text message replaces one hand in a live session:
         # chat_id -> (owner_user_id, session_id, hand_idx)
         self._live_resend_pending: dict[int, tuple[int, int, int]] = {}
-
-    def _user_lock(self, chat_id: int) -> asyncio.Lock:
-        """Get or create a per-user lock to serialize message handling."""
-        if chat_id not in self._user_locks:
-            self._user_locks[chat_id] = asyncio.Lock()
-        return self._user_locks[chat_id]
 
     def _history_checkpoint(self, chat_id: int):
         checkpoint = getattr(self.session_manager, "history_checkpoint", None)
@@ -144,10 +98,6 @@ class PokerWizardBot:
         if not match:
             return None
         key = match.group().upper()
-        for hand in self.hh_hands.get(chat_id, []):
-            hand_id = hand.get("hand_id", "")
-            if hand_id == key or (key.isdigit() and hand_id.endswith(key)):
-                return hand
         return await self.db.find_hand(chat_id, key) if self.db else None
 
     async def handle_message(self, update, context):
@@ -168,7 +118,7 @@ class PokerWizardBot:
             return
         # Text and uploads record the profile and message together after routing.
         profile = _alongside_reply(self._touch_user(update)) if not update.message else nullcontext()
-        async with self._user_lock(update.effective_chat.id), profile:
+        async with profile:
             await handle(update, context, refresh_token=refresh_token)
 
     async def _record_message(self, update, kind):
@@ -281,7 +231,7 @@ class PokerWizardBot:
                 self._restore_history(chat_id, checkpoint)
             self.log.exception("[%s] Analysis failed after %.1fs", label, time.time() - t0)
             if isinstance(exc, TokenExpiredError):
-                error = commands.sync_prompt(self)
+                error = commands.SYNC_PROMPT
             elif is_llm_api_error(exc):
                 error = LLM_API_ERROR_MESSAGE
             else:
@@ -300,7 +250,7 @@ class PokerWizardBot:
 
         refresh_token = refresh_token or await self._get_user_refresh_token(user_id)
         if not refresh_token:
-            return await update.message.reply_text(commands.sync_prompt(self))
+            return await update.message.reply_text(commands.SYNC_PROMPT)
 
         session = self.session_manager
         auth = dict(user_id=user_id, refresh_token=refresh_token)
@@ -324,7 +274,7 @@ class PokerWizardBot:
                     delivered = True
                 await self._send_pending_range_images(update, chat_id, label)
         except TokenExpiredError:
-            await update.message.reply_text(commands.sync_prompt(self))
+            await update.message.reply_text(commands.SYNC_PROMPT)
         except Exception as exc:
             self.log.exception("[%s] HH follow-up error", label)
             await update.message.reply_text(f"❌ 分析 {hand_id} 時發生錯誤：{exc}")
@@ -395,20 +345,6 @@ class PokerWizardBot:
         await self._handle_authenticated(update, context, partial(uploads.handle_upload, self))
 
     @staticmethod
-    def _rows_to_markup(rows: list[list[dict]]) -> InlineKeyboardMarkup | None:
-        """[[{"text", "url"|"callback_data"}]] -> InlineKeyboardMarkup."""
-        kb = [
-            [
-                InlineKeyboardButton(
-                    b["text"], url=b.get("url"), callback_data=b.get("callback_data")
-                )
-                for b in row
-            ]
-            for row in rows
-        ]
-        return InlineKeyboardMarkup(kb) if kb else None
-
-    @staticmethod
     def _mark_button_done(markup, tapped_data: str, done_text: str = "✅ 已排入"):
         """Copy `markup`, relabel the tapped button ✅. Its callback_data is kept
         so a re-tap is an idempotent enqueue no-op (enqueue_one dedupes)."""
@@ -416,16 +352,12 @@ class PokerWizardBot:
             return None
         kb = [
             [
-                (
-                    InlineKeyboardButton(done_text, callback_data=b.callback_data)
-                    if b.callback_data == tapped_data
-                    else b
-                )
+                {**b, "text": done_text} if b.get("callback_data") == tapped_data else b
                 for b in row
             ]
-            for row in markup.inline_keyboard
+            for row in markup["inline_keyboard"]
         ]
-        return InlineKeyboardMarkup(kb)
+        return {"inline_keyboard": kb}
 
     def _is_owner(self, update) -> bool:
         return bool(
@@ -452,64 +384,25 @@ class PokerWizardBot:
                 return False
             raise
 
-    def setup_handlers(self):
-        from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
-        from telegram.request import HTTPXRequest
-        if not self.application:
-            request = HTTPXRequest(
-                read_timeout=30, write_timeout=30, connect_timeout=30
-            )
-            self.application = (
-                Application.builder()
-                .token(self.token)
-                .request(request)
-                .updater(None)
-                .job_queue(None)
-                .build()
-            )
-
-        add = self.application.add_handler
-        for command, handler in self.command_handlers():
-            add(CommandHandler(command, handler))
-        add(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
-        add(MessageHandler(filters.PHOTO | filters.Document.ALL, self.handle_upload))
-        for pattern, handler in self.callback_handlers():
-            add(CallbackQueryHandler(handler, pattern=pattern))
-        return self.application
-
     def command_handlers(self):
-        return [
-            ("start", partial(commands.start_command, self)),
-            ("help", partial(commands.help_command, self)),
-            ("clear", partial(commands.clear_command, self)),
-            ("pair", self.pair_command),
-            ("devices", self.devices_command),
-            ("revoke", self.revoke_command),
-            ("settoken", self.settoken_command),
-            ("logout", self.logout_command),
-            ("schedule", partial(commands.schedule_command, self)),
-            ("report", partial(commands.report_command, self)),
-            ("ingest", partial(uploads.ingest_command, self)),
-            ("fullingest", partial(uploads.fullingest_command, self)),
-            ("live", partial(live.live_command, self)),
-            (["lives", "live_sessions"], self.live_sessions_command),
-            (["sessions", "online_sessions"], self.online_sessions_command),
-            ("today", partial(daily.show, self)),
-            ("training", partial(daily.show, self, view="map")),
-            ("queue", partial(queue.queue_command, self)),
-            ("plan", partial(queue.plan_command, self)),
-            ("review", partial(live.review_command, self)),
-            ("drill", self.drill_command),
-            ("drills", self.drills_command),
-        ]
+        return {
+            "settoken": self.settoken_command,
+            "logout": self.logout_command,
+            "report": partial(commands.report_command, self),
+            "ingest": partial(uploads.ingest_command, self),
+            "live": partial(live.live_command, self),
+            "today": partial(daily.show, self),
+            "review": partial(live.review_command, self),
+            "drill": self.drill_command,
+        }
 
     def callback_handlers(self):
         return [
-            (r"^(lvd|lvs|ors|lvpg|lvadd|lvwhy|lvr|wlive|qcl|qpg|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
+            (r"^(lvd|ors|lvadd|lvr|wlive|qcl|qex|qad|qad2|qsrc|qraw|qdet|qdst|srd|srv|srd2|srv2|src2):",
              self.handle_live_button),
             (r"^(hdm|hds):", self.handle_review_drill_button),
-            (r"^fullingest:", partial(uploads.handle_fullingest_button, self)),
-            (r"^daily:", partial(daily.show, self)),
+            (r"^fullingest:confirm$", partial(uploads.handle_fullingest_button, self)),
+            (r"^daily:(?:today|build|cycle|set:[1-9][0-9]*:[01]:[a-z0-9_]+:[a-z0-9_]+)$", partial(daily.show, self)),
             (r"^drills:", self.handle_drills_button),
             (r"^fq:size-", partial(self._handle_authenticated, handle=self.handle_followup_button)),
             (None, self.handle_followup_button),

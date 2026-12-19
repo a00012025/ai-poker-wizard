@@ -26,54 +26,17 @@ def _bot(session_manager):
     bot = object.__new__(PokerWizardBot)
     bot.session_manager = session_manager
     bot.log = logging.getLogger("test_chat_adapter_contract")
-    bot._user_locks = {}
     return bot
 
 
 def test_reply_timeout_propagates_after_retries(monkeypatch):
-    from telegram.error import TimedOut
     from src.telegram_bot.delivery import _send_reply
 
-    send = AsyncMock(side_effect=TimedOut("telegram unavailable"))
+    send = AsyncMock(side_effect=TimeoutError("telegram unavailable"))
     monkeypatch.setattr(asyncio, "sleep", AsyncMock())
-    with pytest.raises(TimedOut):
+    with pytest.raises(TimeoutError):
         asyncio.run(_send_reply(send, "answer", logging.getLogger("test"), "test"))
     assert send.await_count == 4
-
-
-def test_same_chat_is_serialized_while_different_chats_can_progress():
-    bot = _bot(SimpleNamespace())
-    events = []
-
-    async def run_case():
-        first_entered = asyncio.Event()
-        release_first = asyncio.Event()
-
-        async def first():
-            async with bot._user_lock(1):
-                events.append("first-enter")
-                first_entered.set()
-                await release_first.wait()
-                events.append("first-exit")
-
-        async def same_chat():
-            await first_entered.wait()
-            async with bot._user_lock(1):
-                events.append("same-chat")
-
-        async def other_chat():
-            await first_entered.wait()
-            async with bot._user_lock(2):
-                events.append("other-chat")
-                release_first.set()
-
-        await asyncio.wait_for(asyncio.gather(first(), same_chat(), other_chat()), timeout=5)
-
-    asyncio.run(run_case())
-
-    assert bot._user_lock(1) is bot._user_lock(1)
-    assert bot._user_lock(1) is not bot._user_lock(2)
-    assert events == ["first-enter", "other-chat", "first-exit", "same-chat"]
 
 
 def _followup(send, deliver=None, remove=None):
@@ -332,8 +295,7 @@ def test_upload_checks_token_before_downloading_and_preserves_image(chat, source
     bot, update, _ = chat
     bot.db.get_user_gto_token.return_value = None if source == "unpaired" else "token"
     bot.session_manager.send_image_message = AsyncMock(return_value="answer")
-    image = SimpleNamespace(file_name="hand.heic", mime_type="image/heic", get_file=AsyncMock())
-    image.get_file.return_value.download_as_bytearray.return_value = b"image"
+    image = SimpleNamespace(file_name="hand.heic", mime_type="image/heic", download=AsyncMock(return_value=b"image"))
     update.message.caption = "hand"
     update.message.document = image if source == "document" else None
     update.message.photo = [] if source == "document" else [object(), image]
@@ -342,7 +304,7 @@ def test_upload_checks_token_before_downloading_and_preserves_image(chat, source
 
     bot.db.get_user_gto_token.assert_awaited_once_with(7)
     if source == "unpaired":
-        image.get_file.assert_not_awaited()
+        image.download.assert_not_awaited()
         bot.session_manager.send_image_message.assert_not_awaited()
         return
     sent = bot.session_manager.send_image_message.await_args.kwargs
@@ -353,51 +315,10 @@ def test_upload_checks_token_before_downloading_and_preserves_image(chat, source
 
 
 @pytest.mark.integration
-def test_malformed_token_never_reaches_logs(chat, caplog):
-    bot, update, _ = chat
-    update.effective_chat.type = "private"
-    token = "invalid-private-credential"
-    update.message.text = f"/settoken {token}"
-    asyncio.run(bot.settoken_command(update, SimpleNamespace(args=[token])))
-    update.message.reply_text.assert_awaited_once()
-    assert token not in caplog.text
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("code", ["FORCED_LOGOUT", "INVALID_TOKEN", None])
-def test_binding_uses_one_exchange_and_keeps_provider_details_private(chat, monkeypatch, caplog, code):
-    from unittest.mock import Mock
-    from src.gtow import token as gto_token
-    from src.gtow import signing as gto_signing
-
-    bot, update, _ = chat
-    bot.db = AsyncMock()
-    update.effective_chat.type = "private"
-    token = "eyJprivate-refresh"
-    monkeypatch.setattr(gto_token, "_jwt_exp", lambda _: 10**10)
-    monkeypatch.setattr(gto_signing, "sign_refresh_request", lambda *_: {})
-    reply = Mock(ok=not code, status_code=401, text=token, headers={"content-type": "application/json"})
-    reply.json.return_value = {"code": code, "error": token} if code else {"access": "access"}
-    post = Mock(return_value=reply)
-    monkeypatch.setattr(gto_token.requests, "post", post)
-
-    asyncio.run(bot.settoken_command(update, SimpleNamespace(args=[token])))
-    post.assert_called_once()
-    assert bot.db.save_user_gto_token.await_count == int(not code)
-    message = update.message.reply_text.await_args.args[0]
-    assert ("強制登出" in message) == (code == "FORCED_LOGOUT")
-    assert token not in caplog.text + message
-
-
-@pytest.mark.integration
-def test_binding_unavailable_without_database(chat, monkeypatch):
-    from src.gtow import token
-
+def test_binding_unavailable_without_database(chat):
     bot, update, _ = chat
     bot.db = None
     update.effective_chat.type = "private"
-    monkeypatch.setattr(token, "_jwt_exp", lambda _: 10**10)
-    monkeypatch.setattr(token, "exchange_access", lambda *_: pytest.fail("cannot save credentials"))
     asyncio.run(bot.settoken_command(update, SimpleNamespace(args=["eyJrefresh"])))
     assert "不可用" in update.message.reply_text.await_args.args[0]
 
@@ -471,10 +392,8 @@ def test_followup_question_visible_while_keyboard_removal_pending():
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("route", ["text", "photo", "document", "unpaired", "start"])
+@pytest.mark.parametrize("route", ["text", "photo", "document", "unpaired"])
 def test_response_can_complete_while_profile_write_is_pending(chat, route):
-    from src.telegram_bot.commands import start_command
-
     bot, update, _ = chat
     delivered = asyncio.Event()
 
@@ -482,7 +401,7 @@ def test_response_can_complete_while_profile_write_is_pending(chat, route):
         await delivered.wait()
 
     async def send(text, **options):
-        if text == "answer" or route in {"unpaired", "start"}:
+        if text == "answer" or route == "unpaired":
             delivered.set()
         return FakeStatus()
 
@@ -491,14 +410,11 @@ def test_response_can_complete_while_profile_write_is_pending(chat, route):
     bot.session_manager.send_image_message = AsyncMock(return_value="answer")
     bot.session_manager.send_message = AsyncMock(return_value="answer")
     if route in {"photo", "document"}:
-        image = SimpleNamespace(file_name="test.png", mime_type="image/png", get_file=AsyncMock())
-        image.get_file.return_value.download_as_bytearray.return_value = b"image"
+        image = SimpleNamespace(file_name="test.png", mime_type="image/png", download=AsyncMock(return_value=b"image"))
         update.message.caption = ""
         update.message.photo = [image] if route == "photo" else []
         update.message.document = image if route == "document" else None
         turn = bot.handle_upload(update, None)
-    elif route == "start":
-        turn = start_command(bot, update, None)
     else:
         if route == "unpaired":
             bot.db.get_user_gto_token.return_value = None

@@ -1,10 +1,10 @@
+import json
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.error import BadRequest
+from src.telegram_bot.markup import BadRequest, inline_keyboard
 
 from src.ledger.scorecard_render import weekly_tg_payload
 from src.telegram_bot.bot import PokerWizardBot
@@ -97,12 +97,10 @@ def test_weekly_drill_detail_opens_new_message_without_replacing_plan():
         query, context, 777, "refreshed", None, new_message=False))
     query.edit_message_text.assert_awaited_once()
 
-    markup = InlineKeyboardMarkup([[
-        InlineKeyboardButton("✔ 1 完成",
-                             callback_data="qcl:12:0:completed:plan")]])
+    markup = inline_keyboard([[dict(text="✔ 1 完成", callback_data="qcl:12:0:completed:plan")]])
     marked = PokerWizardBot._mark_button_done(
         markup, "qcl:12:0:completed:plan", done_text="✅ 已完成")
-    assert marked.inline_keyboard[0][0].text == "✅ 已完成"
+    assert marked["inline_keyboard"][0][0]["text"] == "✅ 已完成"
 
 
 def test_queue_detail_ignores_telegram_not_modified():
@@ -125,4 +123,4 @@ def test_queue_paginates_long_trainer_urls_below_telegram_markup_limit():
         assert f"第 {page+1}/2 頁" in html and f"🎯 {start}." in html
         callbacks = {b.get("callback_data") for row in buttons for b in row}
         assert {f"qpg:{1-page}", f"qcl:{start}:{page}:completed"} <= callbacks
-        assert len(PokerWizardBot._rows_to_markup(buttons).to_json().encode()) < 10_000
+        assert len(json.dumps(inline_keyboard(buttons)).encode()) < 10_000

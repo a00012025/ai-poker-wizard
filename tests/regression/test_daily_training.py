@@ -96,7 +96,7 @@ def test_today_binds_once_then_counts_only_assigned_sessions(postgres, monkeypat
         try:
             await init_schema(conn)
             db = SimpleNamespace(pool=conn, get_user_gto_token=AsyncMock(return_value="fake"))
-            bot = PokerWizardBot("123:fake", object(), db)
+            bot = PokerWizardBot(object(), db)
             update = SimpleNamespace(effective_user=SimpleNamespace(id=7), effective_chat=SimpleNamespace(id=7),
                                      callback_query=None, message=AsyncMock())
             await daily.show(bot, update, None)
@@ -138,7 +138,7 @@ def test_library_preview_can_build_only_this_cycle_or_all_variants():
     assert "30–100bb" in text and "UTG–SB" not in text
     assert "BvB Preflop" in text
     assert "48" in text and "42" in text
-    assert {buttons[i][0].callback_data for i in (0, 1)} == {"daily:build", "daily:cycle"}
+    assert {buttons[i][0]["callback_data"] for i in (0, 1)} == {"daily:build", "daily:cycle"}
 
 
 def test_review_reuses_last_variant_and_turn_rotates_twice_per_cycle():
@@ -174,16 +174,14 @@ def test_batch_confirm_preserves_partial_success_and_retry(monkeypatch):
     client = drill_service.GTOWDrillClient(7, "", request)
     monkeypatch.setattr(daily, "GTOWDrillClient", lambda uid, token: client)
     db = SimpleNamespace(pool=SimpleNamespace(fetch=AsyncMock(return_value=[])), get_user_gto_token=AsyncMock(return_value="fake"))
-    bot = PokerWizardBot("123:fake", object(), db)
+    bot = PokerWizardBot(object(), db)
     query = AsyncMock()
     update = SimpleNamespace(effective_user=SimpleNamespace(id=7),
                              effective_chat=SimpleNamespace(id=7), callback_query=query)
-    query.data = "daily:preview"
-    asyncio.run(daily.show(bot, update, None))
+    choices = daily.preview()[1]
     assert not saved
-    choices = query.edit_message_text.await_args.kwargs["reply_markup"].inline_keyboard
     for option, failures in enumerate((6, 12)):
-        query.data = choices[option][0].callback_data
+        query.data = choices[option][0]["callback_data"]
         asyncio.run(daily.show(bot, update, None))
         assert len(saved) == 36
         text = query.edit_message_text.await_args.args[0]
@@ -204,9 +202,6 @@ def test_existing_days_preserved_and_displaced_scenarios_still_covered():
     rows = plan.schedule(4, past)
     assert [rows[i][0] for i in (2, 3, 10, 11)] == ["bb", "open", "icm_bb", "icm_open"]
     assert {pair[0] for pair in rows.values() if pair} == set(plan.PREFLOP)
-    text, buttons = daily.overview(past)
-    assert "Day 4/24" in text and "4/21" in text
-    assert "daily:stats" in {b.callback_data for row in buttons for b in row}
 
 
 @pytest.mark.integration
@@ -262,7 +257,7 @@ def test_upgrading_active_preflop_preserves_old_and_unsynced_hands_once(postgres
 @pytest.mark.integration
 @pytest.mark.parametrize("background_sync", [False, True])
 def test_today_advances_once_when_finishing_yesterdays_pair(postgres, background_sync):
-    from src.training import daily_session, daily_store
+    from src.training import daily_session
 
     class Provider:
         def attempts_by_drill(self, starts):
@@ -314,33 +309,10 @@ def test_each_cycle_covers_all_spots_and_keeps_seven_day_review_cadence():
         assert all(plan.cycle_number(n)==plan.cycle_number(start) for n in rows)
 
 
-@pytest.mark.chat_contract
-def test_asymmetric_retests_and_training_map_keep_same_spot_scores_separate():
+def test_asymmetric_retests_keep_same_spot_scores_separate():
     days = [day(1, ("rfi", "ip_blinds")), day(2, ("chip_rfi", "blinds_ip"), (.8, .95)),
             day(3, ("icm_rfi", "oop_field"), (.65, .8))]
     assert plan.pair_for(7, days) == ("icm_rfi", "oop_field")
-    text, _ = daily.overview(days)
-    assert len(text) <= 4096
-    assert "ChipEV 非對稱" in text and "ICM 非對稱" in text
-    assert "3/21" in text and "ChipEV 等碼" in text
-    text, _ = daily.statistics(days)
-    assert "50 手 · 80.0%" in text and "50 手 · 65.0%" in text
-    _, rows = daily._picker("pick:2147483647:0:chip_bvb_preflop")
-    callbacks = [row[0].callback_data for row in rows]
-    assert all(len(c.encode()) <= 64 for c in callbacks)
-    assert "daily:set:2147483647:0:chip_bvb_preflop:icm_bvb_preflop" in callbacks
-
-
-@pytest.mark.chat_contract
-def test_statistics_show_weighted_results_and_calendar_retest_change():
-    rows = [day(1, ("rfi","ip_blinds"), (.9,.8), (100,50)),
-            day(7, ("rfi","three_ip"), (.75,.95), (50,30))]
-    for row, date in zip(rows, [1,9]):
-        row["assigned_on"] = datetime(2026,12,date).date()
-    text, _ = daily.statistics(rows)
-    assert "150 手 · 85.0%" in text and "80 手 · 85.6%" in text
-    assert "8 天" in text and "−15.0" in text and "12/16" in text
-    assert len(text) <= 4096
 
 
 def test_review_tie_breaks_with_online_loss_and_prioritizes_decline():
@@ -354,33 +326,9 @@ def test_review_tie_breaks_with_online_loss_and_prioritizes_decline():
     assert plan.pair_for(7, rows, losses=losses)[0] == "chip_bb"
 
 
-@pytest.mark.chat_contract
-def test_map_opens_plan_and_statistics_without_starting_a_drill():
-    db = SimpleNamespace(pool=SimpleNamespace(fetch=AsyncMock(return_value=[])))
-    bot = SimpleNamespace(db=db)
-    _, buttons = asyncio.run(daily._view(bot, 7, "map"))
-    views = {b.callback_data for row in buttons for b in row}
-    assert {"daily:plan", "daily:stats"} <= views
-    for key in ("plan", "stats"):
-        text, back = asyncio.run(daily._view(bot, 7, key))
-        assert "GTO Score" in text and back[0][0].callback_data == "daily:map"
-
-
 def test_review_card_explains_last_completed_set():
     old = day(1, ("rfi","ip_blinds"), (.75,.9))
     old["assigned_on"] = datetime(2026,12,1).date()
     review = day(7, ("rfi","turn_xx"), hands=(0,0))
     text, _ = daily.card([old, review])
     assert "75.0%" in text and "12/08" in text
-
-
-@pytest.mark.chat_contract
-def test_training_help_points_to_plan_and_stats():
-    from src.telegram_bot.commands import help_command
-
-    bot = SimpleNamespace(log=SimpleNamespace(info=lambda _: None),
-                          _user_label=lambda u: "")
-    update = SimpleNamespace(message=AsyncMock())
-    asyncio.run(help_command(bot, update, None))
-    text = update.message.reply_text.await_args.args[0].split("/training - ")[1]
-    assert "統計" in text and "計畫" in text

@@ -1,27 +1,9 @@
-"""Historical weekly plans remain readable while the maintenance task fills the cache."""
-import asyncio
+"""Archived weekly plans are refreshed only by the maintenance task."""
 import json
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
 from src.ledger import scorecard
-from src.telegram_bot.queue import plan_command
-
-
-@pytest.mark.integration
-def test_plan_legacy_read_renders_buttons_without_writing():
-    pool = AsyncMock()
-    pool.fetchrow.return_value = dict(id=1, version="1", week="2026-W51", data_json=json.dumps(
-        {"drill_queue": [{"id": 17, "kind": "review", "label": "Revised"}]}))
-    bot = SimpleNamespace(db=SimpleNamespace(pool=pool), _rows_to_markup=lambda rows: rows)
-    update = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()))
-    asyncio.run(plan_command(bot, update, None))
-    reply = update.message.reply_text.await_args
-    assert "Revised" in reply.args[0]
-    assert reply.kwargs["reply_markup"][0][0]["callback_data"] == "qsrc:17"
-    pool.execute.assert_not_awaited()
 
 
 @pytest.mark.integration

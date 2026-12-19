@@ -170,115 +170,31 @@ def test_known_hand_repairs_missing_archive_without_duplicate(tmp_path, monkeypa
         assert [json.loads(line)["hand_id"] for line in archive] == [hand_id]
 
 
-# ── Extension-triggered ingest: per-request token mode ──
-
-def test_ingest_subprocess_keeps_user_identity_but_clears_bot_guard(monkeypatch):
-    spawn = AsyncMock()
-    spawn.return_value.stdout.readline.return_value = b""
-    spawn.return_value.wait.return_value = 0
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
-    rc, _ = asyncio.run(ingest_runner._run_script(
-        {"POKER_BOT_PROCESS": "1", "GTOW_USER_ID": "42"}, "scripts/ledger_ingest.py"))
-    assert rc == 0
-    env = spawn.await_args.kwargs["env"]
-    assert env["GTOW_USER_ID"] == "42"
-    assert "GTOW_REFRESH_TOKEN" not in env and "POKER_BOT_PROCESS" not in env
-
-
-def _pipeline(monkeypatch, *, verify=(0,), allow_full_sweep=True, fail_stage=None, mode="incremental",
-              summary="INGEST list=0 detail=0 decisions=0 skipped=8"):
-    statuses = iter(verify)
-    calls = []
-
-    async def run(env, *args, on_line=None):
-        calls.append(args)
-        assert env["GTOW_USER_ID"] == "42" and "GTOW_REFRESH_TOKEN" not in env
-        if fail_stage in args:
-            return 1, "Traceback ...\ngto_token.TokenExpiredError"
-        if "--verify" in args:
-            rc = next(statuses)
-            return rc, "VERIFY MISMATCH api=10 db=8" if rc else "VERIFY OK"
-        if "--backfill" in args:
-            return 0, summary if mode == "full" else "INGEST list=2 detail=2 decisions=5 skipped=8"
-        return 0, summary if "--incremental" in args else ""
-
-    monkeypatch.setenv("GTOW_REFRESH_TOKEN", "must-not-leak")
-    monkeypatch.setattr(ingest_runner, "_run_script", run)
-    (result, _) = asyncio.run(ingest_runner.run_pipeline(
-        42, AsyncMock(), mode=mode, allow_full_sweep=allow_full_sweep,
-    ))
-    return result, calls
-
-
-@pytest.mark.parametrize("summary,message", [
-    ("INGEST list=413 detail=241 decisions=490 skipped=170", "新增手牌：413"),
-    ("INGEST list=0 detail=0 decisions=0 skipped=413", "歷史手牌都已在資料庫"),
-])
 @pytest.mark.integration
-def test_full_import_goes_straight_to_backfill(monkeypatch, summary, message):
-    result, calls = _pipeline(monkeypatch, mode="full", summary=summary)
-    assert any("--backfill" in args for args in calls)
-    assert all("--incremental" not in args for args in calls)
-    assert "全量匯入" in result and message in result
-    assert "稍後再點一次" not in result
+def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers(postgres):
+    async def scenario(conn):
+        await conn.execute("""
+            CREATE TEMP TABLE gtow_ingest_requests (
+                user_id bigint, status text, finished_at timestamptz, result text
+            );
+            INSERT INTO gtow_ingest_requests VALUES
+              (42, 'done', now() - interval '23 hours', '全量補齊，對數仍不符'),
+              (43, 'error', now(), '全量補齊，對數仍不符'),
+              (43, 'done', now(), '全量補齊'),
+              (43, 'done', now(), '對數仍不符'),
+              (43, 'done', now() - interval '24 hours', '全量補齊，對數仍不符');
+        """)
+        assert await ingest_runner.recent_mismatch(conn, 42)
+        assert not await ingest_runner.recent_mismatch(conn, 43)
 
-
-@pytest.mark.parametrize("verify,allow_sweep", [
-    ((0,), True), ((2, 0), True), ((2, 2), True), ((2,), False),
-])
-@pytest.mark.integration
-def test_ingest_pipeline_reconciles_verify_mismatch(monkeypatch, verify, allow_sweep):
-    result, calls = _pipeline(monkeypatch, verify=verify, allow_full_sweep=allow_sweep)
-    assert sum("--verify" in args for args in calls) == len(verify)
-    backfills = [args for args in calls if "--backfill" in args]
-    assert len(backfills) == len(verify) - 1
-    assert ("對數仍不符" in result) == (verify[-1] == 2)
-    assert ("略過全量" in result) == (not allow_sweep)
-    assert ("已執行全量補齊" in result) == bool(backfills)
-    if backfills:
-        assert "--since" not in backfills[0]
-        assert "新增手牌：2" in result and "完整分析：2" in result
-        assert "決策紀錄：5" in result and "已在資料庫" not in result
-    else:
-        assert "新增手牌：0" in result and "完整分析：0" in result
-        assert "稍後再點一次" in result
-
-
-@pytest.mark.parametrize("stage,reason", [
-    ("--incremental", "TokenExpiredError"),
-    ("scripts/backfill_spots.py", "補 spot 分類失敗"),
-    ("--verify", "對數檢查失敗"),
-])
-@pytest.mark.integration
-def test_ingest_runner_pipeline_stage_failures_are_loud(monkeypatch, stage, reason):
-    with pytest.raises(RuntimeError, match=reason) as exc:
-        _pipeline(monkeypatch, fail_stage=stage)
-    assert "rc=1" in str(exc.value)
-
-
-def test_failed_ingest_always_notifies_even_in_silent_mode(monkeypatch):
-    bot = AsyncMock()
-    monkeypatch.setattr(ingest_runner, "_set", AsyncMock())
-    asyncio.run(ingest_runner._finish(object(), bot, 7, 42, ok=False, text="error", notify=False))
-    bot.send_message.assert_awaited_once()
-    assert ingest_runner._set.await_args.kwargs["status"] == "error"
-
-
-def test_recent_permanent_mismatch_query_scopes_to_done_24h_markers():
-    pool = MagicMock()
-    fetch = AsyncMock(side_effect=[True, False])
-    pool.acquire.return_value.__aenter__.return_value.fetchval = fetch
-    for expected in (True, False):
-        assert asyncio.run(ingest_runner._recent_permanent_mismatch(pool, 42)) is expected
-        sql, user_id = fetch.await_args.args
-        assert user_id == 42
-        assert all(s in sql for s in ("status='done'", "24 hours", "全量補齊", "對數仍不符"))
+    postgres(scenario)
 
 
 def test_ingest_summary_reports_recovered_and_invalid_hands_without_internal_counts():
     counts = dict(list=12, detail=1, decisions=14, known=8, skipped=1884,
                   skipped_zeroloss=10, skipped_invalid=1, reconstruct_fallback=1)
-    result = ingest_runner._format_summary("INGEST", counts)
+    result, notify = ingest_runner.format_outcome(counts, False, False, None, False)
+    assert notify
     for expected in ("新增手牌：12", "完整分析：1", "決策紀錄：14", "零損失摘要建檔：10", "已隔離：1"):
         assert expected in result
     for hidden in ("已在資料庫", "摘要不足", "skipped", "1884"):

@@ -2,6 +2,7 @@
 import json
 from html import escape
 
+from .markup import inline_keyboard
 from src.gtow.api import run_with_user_token
 from src.hands.position_constants import POSITION_ORDERS
 from src.solver.icm_modes import _parse_stacks
@@ -66,4 +67,4 @@ async def show_live_line(bot, update, context):
     if nav:
         buttons.append(nav)
     await context.bot.send_message(update.effective_chat.id, "\n".join(text), parse_mode="HTML",
-                                   reply_markup=bot._rows_to_markup(buttons), disable_web_page_preview=True)
+                                   reply_markup=inline_keyboard(buttons), disable_web_page_preview=True)

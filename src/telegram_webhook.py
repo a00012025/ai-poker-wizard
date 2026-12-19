@@ -2,7 +2,6 @@
 
 import asyncio
 from contextlib import nullcontext
-from contextvars import ContextVar
 import json
 import uuid
 
@@ -15,9 +14,6 @@ class WebhookBusy(Exception):
     """The caller should retry when the preceding turn has finished."""
 
 
-_errors = ContextVar("telegram_errors")
-
-
 def pack_state(wizard, chat, *, external_live=False):
     return encode(wizard.session_manager, chat, live=not external_live and chat in wizard._live_pending,
                   resend=wizard._live_resend_pending.get(chat))
@@ -27,8 +23,6 @@ def _forget(wizard, chat):
     wizard.session_manager.clear_session(chat)
     wizard._live_pending.discard(chat)
     wizard._live_resend_pending.pop(chat, None)
-    wizard.hh_hands.pop(chat, None)
-    wizard._user_locks.pop(chat, None)
 
 
 def restore_state(wizard, chat, packed):
@@ -38,11 +32,6 @@ def restore_state(wizard, chat, packed):
         wizard._live_pending.add(chat)
     if resend:
         wizard._live_resend_pending[chat] = tuple(resend)
-
-
-async def _capture_error(update, context):
-    # PTB normally logs and swallows handler errors. Surface them to queue retries.
-    _errors.get().append(context.error)
 
 
 def _transaction(conn):
@@ -55,21 +44,18 @@ _CLAIM = """INSERT INTO telegram_updates (update_id,chat_id,lease)
             VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING true"""
 
 
-async def _claim(pool, number, chat, user, lease, stateful, prepare):
+async def _claim(pool, number, chat, user, lease, stateful):
     # Standalone menu actions need no chat history or multi-query transaction.
-    standalone = not stateful and not prepare
-    if standalone and await pool.fetchval(_CLAIM, number, chat, lease):
+    if not stateful and await pool.fetchval(_CLAIM, number, chat, lease):
         return True, None
     async with pool.acquire() as conn, _transaction(conn):
-        claimed = not standalone and await conn.fetchval(_CLAIM, number, chat, lease)
+        claimed = stateful and await conn.fetchval(_CLAIM, number, chat, lease)
         if not claimed:
             await conn.execute(
                 """DELETE FROM telegram_updates WHERE chat_id=$1 AND lease IS NOT NULL
                    AND touched_at < now() - interval '2 minutes'""", chat)
             claimed = await conn.fetchval(_CLAIM, number, chat, lease)
         if claimed:
-            if prepare:
-                await prepare(conn, chat)
             # Use a new statement snapshot after INSERT waited for a competing turn.
             snapshot = await conn.fetchrow(
                 "SELECT state, live_pending FROM telegram_sessions WHERE chat_id=$1 AND user_id=$2",
@@ -84,10 +70,6 @@ async def _claim(pool, number, chat, user, lease, stateful, prepare):
 
 async def _dispatch(pool, app, update, lease):
     # Renew only while this delivery runs. Don't pin a connection during external I/O.
-    if hasattr(app, "error_handlers") and _capture_error not in app.error_handlers:
-        app.add_error_handler(_capture_error)
-    errors = []
-    token = _errors.set(errors)
     task = asyncio.create_task(app.process_update(update))
     try:
         while not task.done():
@@ -100,26 +82,18 @@ async def _dispatch(pool, app, update, lease):
             if not alive:
                 raise WebhookBusy
         await task
-        if errors:
-            raise errors[0]
     finally:
-        _errors.reset(token)
         if not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
 
-async def handle_update(pool, application, wizard, payload: dict):
-    from telegram import Update
-    await dispatch_update(pool, application, wizard, Update.de_json(payload, application.bot))
-
-
-async def dispatch_update(pool, application, wizard, update, *, stateful=True, prepare=None):
+async def dispatch_update(pool, application, wizard, update, *, stateful=True):
     if not update or not update.effective_chat or not update.effective_user:
         return
     chat, user = update.effective_chat.id, update.effective_user.id
     number, lease = update.update_id, uuid.uuid4()
-    claimed, snapshot = await measured("claim", _claim(pool, number, chat, user, lease, stateful, prepare))
+    claimed, snapshot = await measured("claim", _claim(pool, number, chat, user, lease, stateful))
     if not claimed:
         return
     packed = snapshot["state"] if snapshot else None

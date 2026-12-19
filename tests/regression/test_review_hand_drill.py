@@ -80,11 +80,11 @@ def test_shared_hand_opens_owner_drill_picker(review_bot, entry):
         asyncio.run(command(update, context))
         reply = update.message.reply_text
     review_bot._load_review_drill_hand.assert_awaited_once_with(GTOW_ID, 7)
-    buttons = reply.await_args.kwargs["reply_markup"].inline_keyboard
-    assert [row[0].callback_data for row in buttons] == [
+    buttons = reply.await_args.kwargs["reply_markup"]["inline_keyboard"]
+    assert [row[0]["callback_data"] for row in buttons] == [
         f"hds:{GTOW_ID}:preflop:0", f"hds:{GTOW_ID}:flop:0", f"hds:{GTOW_ID}:flop:1",
     ]
-    assert all(len(row[0].callback_data.encode()) <= 64 for row in buttons)
+    assert all(len(row[0]["callback_data"].encode()) <= 64 for row in buttons)
 
 
 @pytest.mark.telegram
@@ -272,19 +272,19 @@ def test_summary_links_only_the_current_saved_hand(review_bot, saved, study):
     if not saved:
         assert markup is None
         return
-    rows = markup.inline_keyboard
+    rows = markup["inline_keyboard"]
     assert len(rows) == 1 + int(study)
     if study:
-        assert rows[0][0].url == url
-    assert rows[-1][0].callback_data == "hdm:H3959"
+        assert rows[0][0]["url"] == url
+    assert rows[-1][0]["callback_data"] == "hdm:H3959"
 
 
 def test_hh_coaching_reply_can_open_review_drill_picker(review_bot):
     review_bot.session_manager = SimpleNamespace(
         hand_contexts={7: {"hand": H3959, "hand_id": "TM1234567890"}})
     markup = review_bot._build_followup_markup(7, include_drill=True)
-    assert any(button.callback_data == "hdm:TM1234567890"
-               for row in markup.inline_keyboard for button in row)
+    assert any(button.get("callback_data") == "hdm:TM1234567890"
+               for row in markup["inline_keyboard"] for button in row)
 
 
 def _update(data, user=7):
@@ -315,7 +315,7 @@ def test_restarted_drill_picker_only_loads_the_owners_hand(saved_review, user):
     saved_review.db.find_hand.assert_awaited_once_with(7, "H3959")
     context.bot.send_message.assert_awaited_once()
     markup = context.bot.send_message.await_args.kwargs["reply_markup"]
-    assert [row[0].callback_data for row in markup.inline_keyboard] == [
+    assert [row[0]["callback_data"] for row in markup["inline_keyboard"]] == [
         "hds:H3959:preflop:0", "hds:H3959:flop:0", "hds:H3959:flop:1"]
 
 
@@ -357,6 +357,6 @@ def test_select_review_spot_requires_exact_url(saved_review, monkeypatch, create
     assert trainer.startswith(url)
     assert ("剛建立" if created else "已連結既有") in text
     assert "12 hands / 17 decisions" in text and "86.5%" in text
-    markup = reply.kwargs["reply_markup"].inline_keyboard
-    assert markup[0][0].url == trainer
-    assert markup[1][0].callback_data == "hds:H3959:flop:1"
+    markup = reply.kwargs["reply_markup"]["inline_keyboard"]
+    assert markup[0][0]["url"] == trainer
+    assert markup[1][0]["callback_data"] == "hds:H3959:flop:1"

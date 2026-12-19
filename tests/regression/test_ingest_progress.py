@@ -1,4 +1,4 @@
-"""Progress reporting with a fake clock and Telegram client."""
+"""Durable ingest progress, private Telegram delivery, and archive access."""
 
 import asyncio
 import gzip
@@ -9,135 +9,97 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from src.ledger.ingest_runner import (
-    format_eta, parse_list_scan_new_count, parse_progress, progress_stage_label,
-    render_bar, render_status,
-)
+from src.gtow.api import request_scope
+from src.ledger.worker_ingest import run
 
 
-@pytest.mark.parametrize("line,progress,new", [
-    ("  list scan: 1000/2701 (555 new)", (1000, 2701), 555),
-    ("  detail write: 126/241", (126, 241), None),
-    ("  list-only sweep: 500/1700", (500, 1700), None),
-    ("  list sweep: 320 new...", None, None),
-    ("  detail sweep: skipped 4 hands", None, None),
-    ("攝取中…", None, None),
-])
-def test_scanned_fraction_is_distinct_from_new_count(line, progress, new):
-    assert parse_progress(line) == progress
-    assert parse_list_scan_new_count(line) == new
+async def _deliver(cursor, *, mode="incremental", progress=None, total=0, tg=None):
+    """One cold Worker delivery, with the DB and remote APIs at their boundaries."""
+    from contextlib import nullcontext
+    from uuid import uuid4
+
+    request_id = uuid4()
+    row = dict(id=request_id, mode=mode, status_chat_id=42, status_message_id=321,
+               progress=progress, ingest_cursor=cursor)
+    now = datetime(2026, 7, 22, tzinfo=timezone.utc)
+    session = dict(id=7, started_at=now, ended_at=now, hands_count=1)
+    stats = dict(n=1, n_lossy=1, per100=150, total_bb=1.5, discarded_n=0, low_conf_n=0)
+    conn = SimpleNamespace(
+        transaction=nullcontext, execute=AsyncMock(), fetchrow=AsyncMock(side_effect=[row, session, stats]),
+        fetchval=AsyncMock(return_value=0), fetch=AsyncMock(return_value=[]),
+    )
+    pool = SimpleNamespace(acquire=lambda: nullcontext(conn), fetchval=AsyncMock(return_value=False))
+    remote = AsyncMock(return_value=SimpleNamespace(status_code=200, json=lambda: {"total": total}))
+    if total is None:
+        remote.side_effect = TimeoutError()
+    services = SimpleNamespace(tg=tg or AsyncMock(), analyze=remote)
+    with request_scope(42, lambda *_: pytest.fail("unexpected solver call")):
+        event = await run(pool, None, services, {"request_id": str(request_id)}, uid=42)
+    _, rid, state, progress, packed, result, finished = conn.execute.await_args.args
+    assert rid == request_id
+    assert event == (None if finished else {"kind": "ingest", "request_id": str(request_id)})
+    calls = [call.args for call in services.tg.await_args_list]
+    assert all(payload["chat_id"] == 42 for _, payload in calls)
+    return state, progress, json.loads(packed) if packed else None, result, calls
 
 
-@pytest.mark.parametrize("done,total,filled", [(0, 10, 0), (5, 10, 5), (10, 10, 10),
-                                               (999, 10, 10), (0, 0, 0)])
-def test_progress_bar_clamps_to_width(done, total, filled):
-    assert render_bar(done, total, width=10) == "▓" * filled + "░" * (10 - filled)
-
-
-def test_eta_requires_a_rate_and_remaining_work():
-    for done, elapsed in [(0, 5), (20, 0), (240, 60)]:
-        assert format_eta(done, 240, elapsed) is None
-    assert "50 秒" in format_eta(100, 200, 50)
-    assert "11 分" in format_eta(20, 240, 60)
-
-
-def test_progress_stages_distinguish_scan_write_and_prep_but_group_detail_batches():
-    labels = [progress_stage_label("攝取中", f"  {stage}: 1/2")
-              for stage in ("list scan", "list write", "detail prep", "detail sweep", "detail write")]
-    assert len(set(labels[:4])) == 4 and "攝取中" not in labels
-    assert labels[3] == labels[4]
-
-
-def test_discovered_count_is_visible_with_or_without_total():
-    running = render_status("攝取中", None, 3, {}, running_count=320)
-    assert "攝取中" in running and "已發現" in running and "320" in running
-    assert "▓" not in running and "░" not in running
-    scan = render_status("比對", (1000, 2701), 30, {}, new_count=555)
-    assert "1000/2701" in scan and "已發現 555" in scan
-
-
-def test_render_status_detail_stage_has_bar_and_eta():
-    text = render_status("攝取中", (120, 240), 60, {})
-    assert all(part in text for part in ("▓", "░", "50%", "120/240", "剩約"))
-
-
-def test_summary_only_lists_slow_stages():
-    text = render_status("重建", None, 60, {"掃描": 57, "補分類": 9, "摘要": 168})
-    assert "掃描 57s" in text and "摘要 2m48s" in text and "補分類" not in text
-
-
-@pytest.mark.parametrize("stage,line,advance,edits", [
-    ("攝取中", "detail sweep: 11/240", 0, 1),
-    ("攝取中", "detail sweep: 60/240", 5, 2),
-    ("攝取中", "detail write: 10/240", 0, 1),
-    ("攝取中", "list scan: 100/1241 (12 new)", 0, 2),
-    ("補 spot 分類", None, 0, 2),
-])
-def test_status_debounces_only_the_same_visible_stage(stage, line, advance, edits):
-    from src.ledger.ingest_runner import _LiveStatus
-
-    bot = AsyncMock()
-
-    async def update():
-        now = 1000
-        live = _LiveStatus(bot, 1, 2, now=lambda: now)
-        await live.update("攝取中", "detail sweep: 10/240")
-        now += advance
-        await live.update(stage, line)
-
-    asyncio.run(update())
-    assert bot.edit_message_text.await_count == edits
-
-
-def test_unchanged_telegram_message_does_not_abort_sync():
-    from telegram.error import BadRequest
-    from src.ledger.ingest_runner import _LiveStatus
-
-    bot = AsyncMock()
-    bot.edit_message_text.side_effect = BadRequest("Message is not modified")
-    live = _LiveStatus(bot, 1, 2)
-    asyncio.run(live.update("攝取中", "detail sweep: 10/240"))
-    asyncio.run(live.settle("完成"))
-    assert bot.edit_message_text.await_count == 2
+def _verify(count, *, full=False, guard=False):
+    return dict(stage="verify", full=full, guard=guard,
+                counts=dict(list=count, detail=count, decisions=count))
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("mode,count", [("incremental", 0), ("full", 413)])
-def test_sync_notifies_and_reviews_only_new_hands(monkeypatch, mode, count):
-    from src.ledger import ingest_runner as runner
-
-    async def script(env, *args, on_line=None):
-        if on_line:
-            assert ("--backfill" if mode == "full" else "--incremental") in args
-            await on_line("detail sweep: 120/240")
-            await on_line("detail write: 180/240")
-            return 0, f"INGEST list={count} detail={count} decisions={count}"
-        return 0, "OK"
-
-    bot, db = AsyncMock(), AsyncMock()
-    bot.send_message.return_value = SimpleNamespace(chat_id=42, message_id=999)
-    job = {"id": "req", "user_id": 42, "mode": mode}
-    monkeypatch.setenv("OWNER_CHAT_ID", "42")
-    monkeypatch.setattr(runner, "_EDIT_DEBOUNCE_S", 0)
-    monkeypatch.setattr(runner, "_claim_next", AsyncMock(return_value=job))
-    monkeypatch.setattr(runner, "_run_script", script)
-    for name in ("_set", "_expire_stale", "_recent_permanent_mismatch", "_send_session_review"):
-        monkeypatch.setattr(runner, name, AsyncMock(return_value=True))
-
-    assert asyncio.run(runner.process_next(object(), bot, db))
-    assert runner._set.await_args.kwargs["status"] == "done"
-    assert runner._recent_permanent_mismatch.await_count == (mode == "incremental")
-    assert runner._send_session_review.await_count == bool(count)
-    edits = [call.kwargs["text"] for call in bot.edit_message_text.await_args_list]
-    assert any("50%" in edit for edit in edits) and any("75%" in edit for edit in edits)
+@pytest.mark.parametrize("mode,count", [("incremental", 0), ("full", 413), ("full", 0)])
+def test_sync_notifies_and_reviews_only_new_hands(mode, count):
+    full = mode == "full"
+    state, _, _, text, calls = asyncio.run(_deliver(_verify(count, full=full), mode=mode))
+    assert state == "done" and f"新增手牌：{count}" in text
+    assert ("全量匯入" in text) == full
+    assert ("歷史手牌都已在資料庫" in text) == (full and not count)
+    assert ("稍後再點一次" in text) == (not full and not count)
+    assert ("deleteMessage", {"chat_id": 42, "message_id": 321}) in calls
+    sent = [body for method, body in calls if method == "sendMessage"]
     if count:
-        assert bot.send_message.await_count == 2
-        assert str(count) in bot.send_message.await_args.args[1]
-        assert "%" not in edits[-1]
-        bot.delete_message.assert_not_awaited()
+        assert len(sent) == 2 and any(text in body["text"] for body in sent)
+        assert any(body.get("parse_mode") == "HTML" for body in sent)
     else:
-        bot.send_message.assert_awaited_once()
-        bot.delete_message.assert_awaited_once_with(chat_id=42, message_id=999)
+        assert not sent
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("guard,remaining", [(True, 2), (False, 0), (False, 2)])
+def test_verify_escalates_once_unless_a_recent_sweep_already_failed(guard, remaining):
+    from src.ledger.ingest import EPOCH_SINCE
+
+    state, _, cursor, result, _ = asyncio.run(_deliver(_verify(0, guard=guard), total=2))
+    if not guard:
+        assert state == "running" and cursor["stage"] == "list" and cursor["full"]
+        assert cursor["since"] == EPOCH_SINCE and cursor["offset"] == 0
+        cursor.update(stage="verify", counts=dict(list=2, detail=2, decisions=5))
+        state, _, _, result, _ = asyncio.run(_deliver(cursor, total=remaining))
+        assert "新增手牌：2" in result and "完整分析：2" in result and "決策紀錄：5" in result
+    assert state == "done"
+    assert ("對數仍不符" in result) == bool(remaining)
+    assert ("略過全量" in result) == guard
+    assert ("已執行全量補齊" in result) == (not guard)
+
+
+@pytest.mark.integration
+def test_failed_sync_reuses_progress_then_notifies_after_retry_budget():
+    from src.telegram_bot.markup import BadRequest
+
+    tg = AsyncMock(side_effect=BadRequest("Message is not modified"))
+    state, progress, cursor, _, calls = asyncio.run(_deliver(_verify(0), total=None, tg=tg))
+    assert state == "running" and cursor["failures"] == 1
+    assert len(calls) == 1 and calls[0][0] == "editMessageText"
+    assert calls[0][1]["message_id"] == 321 and progress in calls[0][1]["text"]
+    state, _, cursor, _, calls = asyncio.run(_deliver(cursor, progress=progress, total=None))
+    assert state == "running" and cursor["failures"] == 2 and not calls
+    state, _, _, result, calls = asyncio.run(_deliver(cursor, progress=progress, total=None))
+    assert state == "error" and "對數" in result
+    assert ("deleteMessage", {"chat_id": 42, "message_id": 321}) in calls
+    sent, = [body for method, body in calls if method == "sendMessage"]
+    assert result in sent["text"]
 
 
 @pytest.mark.integration
@@ -159,26 +121,38 @@ def test_monthly_archive_is_scanned_once_for_all_pending_hands(tmp_path, monkeyp
     assert found == {row["hand_id"]: row for row in records}
 
 
-def test_ingest_worker_can_resume_telegram_status_from_claimed_row():
-    from src.ledger.ingest_runner import _init_live_status
-    bot = AsyncMock()
-    live = asyncio.run(_init_live_status(bot, 42, chat_id=72, message_id=321))
-    asyncio.run(live.settle("完成"))
-    bot.edit_message_text.assert_awaited_once_with(chat_id=72, message_id=321, text="完成")
-    bot.send_message.assert_not_awaited()
-
-
 @pytest.mark.integration
-def test_ingest_confirmation_binds_to_specific_request():
-    from src.telegram_bot.uploads import _enqueue
+@pytest.mark.parametrize("full", [False, True])
+def test_ingest_confirmation_binds_to_specific_request(full):
+    from src.telegram_bot.uploads import handle_fullingest_button, ingest_command
 
     pool = AsyncMock()
-    pool.fetchval.return_value = "request-id"
-    bot = SimpleNamespace(db=SimpleNamespace(pool=pool))
-    message = AsyncMock()
+    pool.fetchval.side_effect = ["request-id", None]
+    token = AsyncMock(return_value=None)
+    bot = SimpleNamespace(db=SimpleNamespace(pool=pool), _get_user_refresh_token=token)
+    user = SimpleNamespace(id=42)
+    message = AsyncMock(chat_id=42, message_id=6)
     message.reply_text.return_value = SimpleNamespace(chat_id=42, message_id=7)
-    asyncio.run(_enqueue(bot, 42, message, full=False))
-    assert pool.execute.await_args.args[1:] == ("request-id", 42, 7)
-    pool.fetchval.return_value = None
-    asyncio.run(_enqueue(bot, 42, message, full=False))
+    query = SimpleNamespace(from_user=user, data="fullingest:confirm", message=message, answer=AsyncMock())
+    update = SimpleNamespace(effective_user=user, effective_chat=user, message=message, callback_query=query)
+    handler = handle_fullingest_button if full else ingest_command
+    asyncio.run(handler(bot, update, None))
+    pool.fetchval.assert_not_awaited()
+    send = message.edit_text if full else message.reply_text
+    assert "/pair" in send.await_args.args[0]
+
+    token.return_value = "ok"
+    asyncio.run(handler(bot, update, None))
+    assert pool.fetchval.await_args.args[1:] == (42, "full" if full else "incremental")
+    assert pool.execute.await_args.args[1:] == ("request-id", 42, 6 if full else 7)
+    asyncio.run(handler(bot, update, None))
     pool.execute.assert_awaited_once()
+
+
+def test_worker_ingest_queue_import_does_not_require_a_local_scripts_directory(monkeypatch):
+    from importlib import reload
+    from pathlib import Path
+    from src.ledger import ingest_runner
+
+    monkeypatch.setattr(Path, "resolve", Mock(side_effect=OSError("no local filesystem")))
+    reload(ingest_runner)

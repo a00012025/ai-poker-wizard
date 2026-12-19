@@ -517,7 +517,7 @@ async def save_session(conn, session_key: str, chat_id: int,
         "result_json = EXCLUDED.result_json, chat_id = EXCLUDED.chat_id "
         "RETURNING id",
         session_key, chat_id, report_json(result))
-    # Both callers hold the upserted row until the ID-bound buttons are saved.
+    # The Worker holds the upserted row until the ID-bound buttons are saved.
     menu = telegram_menu(result, session_id)
     saved = await conn.fetchval(
         """UPDATE live_sessions SET result_json=jsonb_set(result_json, '{telegram_menu}', $3::jsonb)
@@ -535,33 +535,9 @@ async def set_session_message(conn, session_id: int, message_id: int) -> None:
         session_id, message_id)
 
 
-async def list_recent_sessions(conn, chat_id: int, limit: int = 8) -> list[dict]:
-    """The index needs only dates and counts, never full hands or solver evidence."""
-    rows = await conn.fetch(
-        """SELECT id, created_at, result_json->>'date' AS date,
-                  COALESCE(NULLIF((result_json #>> '{totals,hands}')::int, 0),
-                           jsonb_array_length(result_json->'hands'), 0) AS hands,
-                  COALESCE((result_json #>> '{totals,mistakes}')::int, 0) AS mistakes
-           FROM live_sessions WHERE chat_id=$1 ORDER BY created_at DESC LIMIT $2""",
-        chat_id, max(1, min(int(limit), 20)))
-    return [dict(row) for row in rows]
-
-
 async def load_session(conn, session_id: int, *, for_update: bool = False) -> dict | None:
     sql = "SELECT id, chat_id, message_id, result_json FROM live_sessions WHERE id=$1"
     row = await conn.fetchrow(sql + (" FOR UPDATE" if for_update else ""), session_id)
-    return _session_from_row(row)
-
-
-async def set_session_page(conn, session_id: int, chat_id: int, page: int) -> dict | None:
-    """Change only page and render the latest saved report for this chat."""
-    row = await conn.fetchrow(
-        """UPDATE live_sessions SET page=$3 WHERE id=$1 AND chat_id=$2
-           RETURNING id, chat_id, result_json""", session_id, chat_id, page)
-    return _session_from_row(row)
-
-
-def _session_from_row(row):
     if not row:
         return None
     session = dict(row)
