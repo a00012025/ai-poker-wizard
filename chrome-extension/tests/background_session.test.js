@@ -327,3 +327,12 @@ test("a slow solve resumes by ticket instead of re-submitting the hand", async (
   assert.equal(response.data.summary, "ok");
   assert.deepEqual(requests[1], ["https://example.invalid/v1/operations/result", {ticket:"test"}]);
 });
+
+test("the retired copy command cannot read credentials from a GTOW tab", async () => {
+  const { listener, counts } = loadBackground({ tabUrl: "https://app.gtowizard.com/" });
+  const response = await dispatch(listener, { type: "GET_SETTOKEN_COMMAND" });
+  assert.equal(response.error, "UNKNOWN_MESSAGE");
+  assert.equal(response.result, undefined);
+  assert.equal(counts.executeScript, 0);
+  assert.equal(counts.sendMessage, 0);
+});

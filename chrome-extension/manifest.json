@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Poker Wizard",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "賽後手牌復盤、GTO Wizard 練習課表、個人收藏與訓練進度。",
   "minimum_chrome_version": "116",
   "side_panel": { "default_path": "panel.html" },
@@ -11,7 +11,7 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["activeTab", "clipboardWrite", "scripting", "storage", "sidePanel"],
+  "permissions": ["activeTab", "storage", "sidePanel"],
   "host_permissions": [
     "https://api.ai-poker-wizard.app/*",
     "https://app.gtowizard.com/*"

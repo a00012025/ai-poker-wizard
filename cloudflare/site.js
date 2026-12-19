@@ -1,6 +1,6 @@
 import logo from '../chrome-extension/icons/icon128.png';
 
-const release = "https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v3.0.0";
+const release = "https://github.com/a00012025/ai-poker-wizard/releases/latest";
 const issues = "https://github.com/a00012025/ai-poker-wizard/issues";
 const bot = "https://t.me/ai_poker_wizard_bot";
 
@@ -82,7 +82,7 @@ const home = `
   <p>配對後會自動同步 GTO Wizard 登入憑證至後端，讓服務以你的帳號查詢與建立練習。請先閱讀<a href="/privacy">隱私權政策</a>。</p>
   <div class="steps">
     <section><div class="kicker">01 / INSTALL</div><h3>安裝與固定</h3>
-      <p>從<a href="${release}">發行頁</a>下載 <code>ai-poker-wizard-gtow-sync-v3.0.0.zip</code> 並解壓縮。開啟 <code>chrome://extensions</code>，啟用開發人員模式，選「載入未封裝項目」並選取解壓後的資料夾。將圖示固定到工具列。</p></section>
+      <p>從<a href="${release}">發行頁</a>下載檔名以 <code>ai-poker-wizard-gtow-sync-v</code> 開頭的 ZIP 檔並解壓縮。開啟 <code>chrome://extensions</code>，啟用開發人員模式，選「載入未封裝項目」並選取解壓後的資料夾。將圖示固定到工具列。</p></section>
     <section><div class="kicker">02 / PAIR</div><h3>配對這台瀏覽器</h3>
       <p>私訊 <a href="${bot}">@ai_poker_wizard_bot</a>，輸入 <code>/pair</code>。五分鐘內點開擴充功能，貼上 12 碼配對碼，選「配對並自動同步」。每台瀏覽器都要使用新的配對碼。</p></section>
     <section><div class="kicker">03 / TRAIN</div><h3>開啟側欄</h3>
@@ -99,7 +99,7 @@ const privacy = `
   <h2>配對與登入授權</h2>
   <p>Telegram Bot 會取得你的 Telegram 使用者 ID、名稱及使用者名稱，用來辨識帳號和產生一次性配對碼。配對服務保存裝置識別碼、名稱、憑證雜湊及同步時間，讓你管理各台裝置。</p>
   <p>擴充功能會在 <code>app.gtowizard.com</code> 讀取頁面的 GTO Wizard（GTOW）登入授權資料。配對後，會透過 HTTPS 自動傳送<strong>存取權杖、更新權杖、GTOW 用戶端識別碼與到期時間</strong>給後端。這些資料讓後端能代表你使用 GTOW、更新已到期的授權、查詢手牌、建立練習及同步成績。請只在信任的裝置上配對。</p>
-  <p>Chrome 本機儲存可撤銷的裝置憑證、帳號與裝置標籤、同步狀態、時間及權杖指紋。擴充功能不把原始 GTOW 權杖寫入 Chrome 擴充功能儲存區。若主動使用手動備援，含權杖的 <code>/settoken</code> 指令會寫入系統剪貼簿，送出後也會經過 Telegram。請勿轉傳，使用後請覆蓋剪貼簿。</p>
+  <p>Chrome 本機儲存可撤銷的裝置憑證、帳號與裝置標籤、同步狀態、時間及權杖指紋。擴充功能不把原始 GTOW 權杖寫入 Chrome 擴充功能儲存區。請勿將 GTOW 權杖貼到聊天訊息中。</p>
   <h2>手牌、訓練與服務提供者</h2>
   <ul>
     <li><strong>Cloudflare</strong> 提供網站與 API 入口，處理請求、網路位址及必要的連線資訊，再將相關資料交由服務後端或資料庫處理。</li>

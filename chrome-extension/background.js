@@ -149,21 +149,6 @@ async function sessionFromActiveTab() {
   }
 }
 
-async function tokenFromActiveTab() {
-  const tab = await activeGtowTab();
-  const [{ result }] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: () => localStorage.getItem("user_refresh") || "",
-  });
-  if (!result?.startsWith("eyJ")) throw new Error("GTOW_TOKEN_NOT_FOUND");
-  return result;
-}
-
-async function settokenCommandFromActiveTab() {
-  const token = await tokenFromActiveTab();
-  return `/settoken ${token}`;
-}
-
 async function pairDevice(code, deviceName) {
   const result = await api("/pair/exchange", {
     method: "POST",
@@ -278,8 +263,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         if (!session) throw new Error("GTOW_SESSION_BUNDLE_NOT_READY");
         return syncSession(session, true);
       }
-      case "GET_SETTOKEN_COMMAND":
-        return { command: await settokenCommandFromActiveTab() };
       case "UNPAIR_DEVICE":
         return unpairDevice();
       case "INGEST_TRIGGER":
