@@ -27,7 +27,13 @@ def rollout(tmp_path, monkeypatch):
     (tmp_path / ".game_modes_cache.json").write_text('[{"name":"test","game_modes":[]}]')
     (tmp_path / "src/training").mkdir(parents=True)
     (tmp_path / "src/training/daily_topics.json").write_text("{}")
-    (tmp_path / ".env.mcp").write_text("APW_ALLOWED_TELEGRAM_ID=42")
+    (tmp_path / ".env.mcp").write_text(f"""APW_ALLOWED_TELEGRAM_ID=42
+APW_MCP_RESOURCE={MCP}
+APW_OAUTH_ISSUER=https://login.example.org/
+APW_OAUTH_JWKS_URL=https://login.example.org/keys
+APW_OAUTH_CLIENT_IDS=test
+APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
+""")
     monkeypatch.setenv("ADMIN_CHAT_ID", "45")
     monkeypatch.setenv("OWNER_CHAT_ID", "45")
     monkeypatch.setattr(worker, "EDGE", tmp_path)
@@ -42,6 +48,7 @@ def rollout(tmp_path, monkeypatch):
     (tmp_path / "origin.env").write_text("APW_ORIGIN_KEY=" + "x" * 32)
     calls = []
     responses = {
+        "/client/v4/zones/zone/workers/routes":(200, {"success":True, "result":[]}),
         "/telegram":(403, {}),
         "/client/v4/accounts/account/queues":(200, {"success":True, "result":[{"queue_name":"apw-events", "queue_id":"q", "consumers":[]}]}),
         "/botfake/getWebhookInfo": (200, {"ok":True, "result":{"url":"https://api.ai-poker-wizard.app/telegram"}}),
@@ -59,10 +66,20 @@ def rollout(tmp_path, monkeypatch):
         calls.append(request.url.path)
         if request.url.host == "api.cloudflare.com":
             assert request.headers["Authorization"] == "Bearer fake"
+            if request.method == "DELETE" and request.url.path.endswith("/routes/new"):
+                return httpx.Response(200,json={"success":True,"result":{}})
             if request.method == "POST":
+                if request.url.path.endswith("/routes"):
+                    route = json.loads(request.content)
+                    assert route == {"pattern":"mcp.ai-poker-wizard.app/*", "script":"apw-mcp"}
+                    return httpx.Response(200,json={"success":True,"result":{"id":"new"}})
                 if request.url.path.endswith("apw-hands/subdomain"):
                     assert json.loads(request.content) == {"enabled": False, "previews_enabled": False}
                 return httpx.Response(200,json={"success":True,"result":{"queue_id":"q"}})
+            if request.method == "PUT" and request.url.path.endswith("/apw-mcp"):
+                data = request.read()
+                assert all(k in data for k in (b"apw-hands",b"APW_OAUTH_JWKS_URL",b"APW_HAND_KEY"))
+                assert all(k not in data for k in (b"private-test-key", b"SUPABASE", b"BOT_TOKEN", b"APW_ORIGIN_KEY"))
             if request.method == "PUT" and request.url.path.endswith("/apw-hands"):
                 assert b"src/solver/_catalog.py" in request.read()
                 assert b"private-test-key" in request.read() and b"BOT_TOKEN" in request.read()
@@ -86,6 +103,8 @@ def rollout(tmp_path, monkeypatch):
             if request.url.path == "/mcp":
                 assert request.method == "POST"
         code, payload = responses[request.url.path]
+        if request.url.path.startswith("/.well-known"):
+            return httpx.Response(code, json=payload, headers={"X-APW-Transport":"worker"}, request=request)
         return httpx.Response(code, json=payload, request=request)
 
     monkeypatch.setattr(httpx.Client, "send", send)
@@ -151,3 +170,35 @@ def test_solver_is_deployed_before_public_binding(rollout):
     base = "/client/v4/accounts/account/workers/scripts/"
     assert calls.index(base+"apw-hands") < calls.index(base+"apw-api")
     assert calls.index(base+"apw-hands/subdomain") < calls.index(base+"apw-api")
+
+
+def test_mcp_rejects_discovery_from_origin_even_on_http_success(rollout, monkeypatch):
+    send = httpx.Client.send
+    def bypass(client, request, **kwargs):
+        response = send(client, request, **kwargs)
+        response.headers.pop("X-APW-Transport", None)
+        return response
+    monkeypatch.setattr(httpx.Client, "send", bypass)
+    with pytest.raises(RuntimeError):
+        worker.main()
+
+
+def test_mcp_route_is_reused_and_never_overwrites_another_worker(rollout):
+    calls, responses = rollout
+    routes = "/client/v4/zones/zone/workers/routes"
+    existing = {"pattern": "mcp.ai-poker-wizard.app/*", "script": "apw-mcp"}
+    responses[routes][1]["result"].append(existing)
+    worker.main()
+    assert calls.count(routes) == 1
+    assert "/client/v4/accounts/account/workers/scripts/apw-mcp" in calls
+    existing["script"] = "other"
+    with pytest.raises(RuntimeError):
+        worker.main()
+
+
+def test_mcp_new_route_reverted_if_discovery_fails(rollout):
+    calls, responses = rollout
+    responses["/.well-known/oauth-protected-resource/mcp"] = (503, {})
+    with pytest.raises(RuntimeError):
+        worker.main()
+    assert "/client/v4/zones/zone/workers/routes/new" in calls

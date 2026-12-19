@@ -94,7 +94,10 @@ async def dispatch(event, fetch, env):
     try:
         async with asyncio.timeout(240):
             with request_scope(uid, provider.solve):
-                if path == "telegram/chat":
+                if path.startswith("mcp/"):
+                    from src.post_session.hand_tools import local_tool
+                    response["result"] = local_tool(path[4:], body)
+                elif path == "telegram/chat":
                     from src.telegram_bot.worker_chat import chat
                     response["result"] = await chat(uid, body, services.client, services.rest, services.tg)
                 elif path in ("training/start", "training/change"):

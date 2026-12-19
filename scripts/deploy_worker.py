@@ -133,7 +133,8 @@ def verify(base, headers, jobs):
                         raise ValueError
                 elif url == api + "/health" and response.json()["ok"] is not True:
                     raise ValueError
-                elif "/.well-known/" in url and response.json()["resource"] != mcp + "/mcp":
+                elif "/.well-known/" in url and (response.json()["resource"] != mcp + "/mcp"
+                        or response.headers.get("X-APW-Transport") != "worker"):
                     raise ValueError
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
                 if attempt == 4:
@@ -182,7 +183,9 @@ def main():
     cfg, jobs = configuration()
     if not all(os.environ.get(k) for k in ("BOT_TOKEN","OWNER_CHAT_ID","ADMIN_CHAT_ID")):
         raise RuntimeError("Run via deploy.sh with Telegram settings")
-    owner = dotenv_values(ROOT / ".env.mcp").get("APW_ALLOWED_TELEGRAM_ID")
+    from scripts import deploy_mcp
+    mcp = deploy_mcp.settings(ROOT / ".env.mcp")
+    owner = mcp["APW_ALLOWED_TELEGRAM_ID"]
     if not owner or not owner.isdigit() or not os.getenv("OPENAI_API_KEY"):
         raise RuntimeError("Missing MCP owner or OpenAI key")
     if args.preflight:
@@ -197,13 +200,14 @@ def main():
             raise RuntimeError(f"Cloudflare upload failed: {response.status_code}")
         print(path, response.status_code)
 
-    queue = event_queue(base, headers)
     key = dotenv_values(PRIVATE / "origin.env")["APW_ORIGIN_KEY"]
     secret = hmac.digest(key.encode(), b"apw:telegram-webhook:v1", "sha256").hex()
     hands_key = hmac.digest(key.encode(), b"apw:hands:v1", "sha256").hex()
     bundle = subprocess.check_output(
         ["node_modules/.bin/esbuild", "worker.js", "--bundle", "--format=esm",
          "--platform=browser", "--minify"], cwd=EDGE)
+    mcp_files = deploy_mcp.bundle(EDGE, mcp, hands_key)
+    queue = event_queue(base, headers)
     secrets = bindings()
     database = [item for item in secrets if item["name"] in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")]
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
@@ -244,7 +248,9 @@ def main():
         upload("/domains", json={"hostname": "ai-poker-wizard.app",
                                  "zone_id": cfg["CLOUDFLARE_ZONE_ID"],
                                  "service": "apw-site", "environment": "production"})
-    verify(base, headers, jobs)
+    upload("/scripts/" + deploy_mcp.NAME, files=mcp_files)
+    with deploy_mcp.route(cfg["CLOUDFLARE_ZONE_ID"], headers):
+        verify(base, headers, jobs)
     enable_webhook(secret)
 
 

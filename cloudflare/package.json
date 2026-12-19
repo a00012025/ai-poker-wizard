@@ -6,7 +6,8 @@
     "test": "node --test *.test.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.1"
+    "@supabase/supabase-js": "2.120.1",
+    "jose": "6.3.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

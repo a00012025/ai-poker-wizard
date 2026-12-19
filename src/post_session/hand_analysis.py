@@ -8,24 +8,20 @@ for MCP clients; it never persists a hand or exposes provider credentials.
 from __future__ import annotations
 
 import json
-import re
 import copy
-import math
 from dataclasses import asdict, dataclass
 from functools import partial
 from typing import Any, Callable
 
 from src.solver.tree_policy import CHIPEV_TREES, UnsupportedSolutionSize, select_hand_size
 
-from src.hands.eval import evaluate
-from src.hands.validator import validate_hand
 from src.live.flow import process_batch
 from src.live.parser import parse_block
 from src.live.shorthand import split_batch
 from src.post_session.live_gtow import _USER_ID, owner_session
 from src.solver.decision import DecisionReader, _icm_requested_percent, solver_spot_from_params
 from src.solver.analyze_hand import analyze_hand_full
-from src.solver.icm_modes import find_icm_params
+from src.post_session.hand_tools import HandTools
 
 
 def _run_with_owner_session(owner: str, call: Callable[[], Any]) -> Any:
@@ -124,13 +120,10 @@ def _solver_coverage(rows: list[dict], parsed_hand: dict,
 
 
 @dataclass(kw_only=True)
-class HandAnalysisService(DecisionReader):
+class HandAnalysisService(DecisionReader, HandTools):
     text_analyzer: Callable[..., dict] = process_batch
     text_parser: Callable[[str], dict | None] = partial(parse_block, allow_missing_hand=True)
     structured_analyzer: Callable[[dict], dict] = analyze_hand_full
-    validator: Callable[[dict], Any] = validate_hand
-    evaluator: Callable[[str, str], dict] = evaluate
-    icm_resolver: Callable[..., dict] = find_icm_params
     session_runner: Callable = _run_with_owner_session
     splitter: Callable[[str], list[str]] = split_batch
 
@@ -347,9 +340,6 @@ class HandAnalysisService(DecisionReader):
             ),
         }
 
-    def validate(self, hand: dict) -> dict:
-        return {"status": "ok", "validation": asdict(self.validator(hand))}
-
     def query_decision(
         self,
         owner: str,
@@ -370,70 +360,3 @@ class HandAnalysisService(DecisionReader):
         if validation is None:
             return result
         return self.cached_decision(result, parsed_hand, street, decision_index, hand, validation)
-
-    def evaluate(self, hand: str, board: str = "") -> dict:
-        if board and not re.fullmatch(r"(?:[2-9TJQKA][cdhs]){2}", hand):
-            return {"status": "invalid_input", "reason": "postflop hand needs exact cards and suits"}
-        return {"status": "ok", "hand": hand, "board": board,
-                "evaluation": self.evaluator(hand, board)}
-
-    def resolve_icm(
-        self,
-        player_stacks: list[float | None],
-        *,
-        phase: str | None = None,
-        pko: bool = False,
-        tournament_size: int = 1000,
-        players_remaining: int | None = None,
-        players_remaining_percent: float | None = None,
-        players_at_table: int | None = None,
-        preflop_actions: str = "",
-        average_stack_bb: float | None = None,
-    ) -> dict:
-        table_size = players_at_table if players_at_table is not None else len(player_stacks)
-        if (not 2 <= len(player_stacks) <= 9
-                or not len(player_stacks) <= table_size <= 9
-                or not any(stack is not None and stack > 0 for stack in player_stacks)
-                or any(stack is not None and (
-                    isinstance(stack, bool) or not isinstance(stack, (float, int))
-                    or not math.isfinite(stack) or stack < 0
-                ) for stack in player_stacks)):
-            return {"status": "invalid_input", "reason": "2-9 ordered nonnegative stacks required"}
-        if not phase and players_remaining is None and players_remaining_percent is None:
-            return {
-                "status": "needs_tournament_stage",
-                "reason": "Provide the tournament phase, players remaining, or percent remaining before matching stack distribution.",
-                "player_stacks": player_stacks,
-            }
-        try:
-            # The MCP action prefix ends immediately before the requested seat.
-            # A missing prefix or a later orbit cannot identify it by length.
-            actions = preflop_actions.split("-") if preflop_actions else []
-            hero_index = (len(actions) if actions and all(actions)
-                          and len(actions) < len(player_stacks) == table_size else None)
-            params = self.icm_resolver(
-                hero_index=hero_index,
-                player_stacks=player_stacks, phase=phase, pko=pko,
-                tournament_size=tournament_size, players_remaining=players_remaining,
-                players_remaining_percent=players_remaining_percent,
-                players_at_table=players_at_table, preflop_actions=preflop_actions,
-                average_stack_bb=average_stack_bb,
-            )
-        except Exception as exc:
-            return {"status": "resolution_failed", "error_type": type(exc).__name__}
-        available = params.get("gametype") not in CHIPEV_TREES
-        requested_percent = players_remaining_percent
-        if requested_percent is None and phase:
-            requested_percent = _icm_requested_percent({"phase": phase})
-        if requested_percent is None and players_remaining is not None and tournament_size > 0:
-            requested_percent = players_remaining / tournament_size * 100
-        return {
-            "status": "ok" if available else "no_icm_config",
-            "player_stacks": player_stacks,
-            "requested_phase": phase,
-            "icm_requested_percent": requested_percent,
-            **params,
-            "solver_gametype": params.get("gametype") if available else None,
-            "solver_depth": params.get("depth") if available else None,
-            "solver_stacks": params.get("stacks") if available else None,
-        }
