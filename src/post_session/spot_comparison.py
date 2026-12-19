@@ -2,8 +2,6 @@
 
 import re
 
-from requests import RequestException
-
 from src.coach.ranges import category_shares
 from src.post_session.action_ev import compare_action_ev
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
@@ -86,7 +84,7 @@ def compare_spots(source: LiveGTOW, owner: str, spots: list[SpotQuery], hand: st
             if result["status"] == "ok":
                 node = result.pop("node")
                 result.update(scoped.study(owner, node, _snapshot, hand=hand))
-        except RequestException:
+        except (OSError, RuntimeError):
             result = {"status": "provider_error"}
         rows.append(result)
     solved = [row for row in rows if row["status"] == "ok"]

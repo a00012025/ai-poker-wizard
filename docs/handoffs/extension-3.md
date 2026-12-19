@@ -13,13 +13,13 @@ Chrome 116 以上的安裝與操作見 [Extension README](../../chrome-extension
 | `apw-hands` | 只接受經內部金鑰驗證的 service binding 請求。Python Worker 沿用手牌規則、教練和訓練模組，逐筆解壓需要的 ICM 目錄。使用者身分和暫存只對當次請求有效 |
 | `origin.ai-poker-wizard.app/v1/events` | 經 Tunnel `apw-production` 到 127.0.0.1:8079。負責過期授權、需 MCP 工具的 owner 復盤、多深度翻前 Drill、特殊訊息、回呼、匯入與週報 |
 | 排程、匯入 | Worker 用 `cloudflare/jobs.json` 的 UTC 時間觸發，Queue 消費者呼叫 `/v1/events`。每日匯入入列與訓練同步先由 Worker 處理，實際匯入與週報保留來源站。按任務和時段去重。Telegram 與 Extension 手動匯入也送出事件 |
-| `mcp.ai-poker-wizard.app/mcp` | 由 apw-mcp 驗證並處理探索、指南和三項手牌工具，其餘經同一 Tunnel 到 127.0.0.1:8080。Auth0 Identifier 與 resource 相同，限 owner |
+| `mcp.ai-poker-wizard.app/mcp` | 由 apw-mcp 驗證並處理探索、指南、手牌工具及支援的節點查詢，其餘經同一 Tunnel 到 127.0.0.1:8080。Auth0 Identifier 與 resource 相同，限 owner |
 
 Python 仍在 CPU 主機執行。每個事件處理完成才回 OK。程序退出時未完成的 Queue 訊息可能重送，外部服務已送出但尚未記帳時仍有重複副作用的風險。Cloudflare Queue 消費者每次最多執行 15 分鐘，長匯入中斷後先核對狀態。舊 Telegram polling、五秒匯入輪詢、每分鐘工作輪詢及本機排程均已移除。不可另啟舊 bot。
 
 ## 維運
 
-在這個過渡版本中，`bash scripts/deploy.sh --edge-only` 更新 Supabase、Workers、排程與 Webhook，不重建本機服務。確認來源站仍支援事件協定並保持 Tunnel 運作。回退時同步還原 `apw-api` 和 `apw-hands`，保留資料庫新增函式直至 Queue 清空。
+在這個過渡版本中，`bash scripts/deploy.sh --edge-only` 更新 Supabase、Workers、排程與 Webhook，不重建本機服務。確認來源站仍支援事件協定並保持 Tunnel 運作。回退時同步還原 `apw-api` 、`apw-hands`、`apw-mcp` 和 `apw-nodes`，保留資料庫新增函式直至 Queue 清空。
 
 Worker 不接收 Cloudflare 部署憑證或資料庫連線字串。私有服務需要 OpenAI、Telegram 和 Supabase 服務端金鑰，不配置公開網域。不要把 access、refresh、對話、截圖或 HTTP 請求內容寫到日誌。
 

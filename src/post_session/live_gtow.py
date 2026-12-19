@@ -183,12 +183,16 @@ class ProviderAccessDenied(Exception):
 
 
 def owner_session(owner: str):
-    from src.gtow.api import token_scope
-    from src.gtow.credentials import get_synced_credentials
+    from src.gtow.api import token_scope, has_scoped_transport, current_identity
 
     if not _USER_ID.fullmatch(owner) or os.getenv("GTOW_USER_ID", owner) != owner:
         raise PermissionError("verified identity missing or conflicts with GTOW_USER_ID")
     user_id = int(owner)
+    if has_scoped_transport():
+        if current_identity()[2] != user_id:
+            raise PermissionError("Mismatched solver identity")
+        return token_scope(None, user_id=user_id)
+    from src.gtow.credentials import get_synced_credentials
     credentials = get_synced_credentials(user_id)
     return token_scope(credentials.access_token, credentials.client_id, user_id)
 
