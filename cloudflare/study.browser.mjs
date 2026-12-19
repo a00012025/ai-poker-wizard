@@ -10,17 +10,44 @@ before(async()=>{
 });
 after(()=>browser?.close());
 
-async function article(t,id,width){
+async function article(t,id,width,scriptGate){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
   t.after(()=>page.close());
   await page.route('**/*',async route=>{
+    if(scriptGate&&new URL(route.request().url()).pathname==='/study.js')await scriptGate;
     const response=await site.fetch(new Request(route.request().url()));
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
-  await page.goto('https://ai-poker-wizard.app/study/lesson/'+id);
-  await page.evaluate(()=>document.fonts.ready);
+  await page.goto('https://ai-poker-wizard.app/study/lesson/'+id,{waitUntil:scriptGate?'commit':'load'});
+  if(scriptGate)await page.waitForSelector('.passage');
+  else await page.evaluate(()=>document.fonts.ready);
   return page;
 }
+
+test('hydrating an article keeps the reading position but following a lesson link starts at its top',async t=>{
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  const page=await article(t,'core-rfi',390,promise);
+  const start=await page.evaluate(()=>{window.scrollTo(0,1260);return window.scrollY;});
+  assert.equal(start,1260);
+  resolve();
+  await page.waitForFunction(()=>!document.getElementById('paper'));
+  assert.equal(await page.evaluate(()=>window.scrollY),start);
+  await page.locator('a.next-read').click();
+  await page.waitForFunction(()=>!location.pathname.endsWith('core-rfi'));
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
+});
+
+test('a bookmarked lesson hash opens the requested article, without inheriting the fallback scroll',async t=>{
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  const page=await article(t,'core-icm-squeeze#core-rfi',390,promise);
+  const y=await page.evaluate(()=>{window.scrollTo(0,900);return window.scrollY;});
+  assert.ok(y>0);
+  resolve();
+  await page.waitForURL('**/study/lesson/core-rfi');
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
+});
 
 test('a long scenario name stays inside the table on a narrow phone',async t=>{
   const page=await article(t,'core-icm-squeeze',320);
@@ -88,4 +115,156 @@ test('a full-page capture can include the end of the search directory without sc
   const last=page.locator('#results a.lesson').last();
   assert.ok(await last.evaluate(el=>el.getBoundingClientRect().top>window.innerHeight));
   assert.ok(await last.evaluate(el=>el.querySelector('b').checkVisibility({contentVisibilityAuto:true})));
+});
+
+test('the opening lesson holds seat and cards fixed across small opens, jams and blind completes',async t=>{
+  const page=await article(t,'core-rfi',320);
+  const table=page.locator('.replay [data-depth-select]');
+  assert.equal(await table.locator('option').count(),21);
+  await page.locator('.replay [data-seat=BTN]').click();
+  const reading=page.locator('.opening-key');
+  const grid=page.locator('.opening-map [data-depth-select]');
+  await table.selectOption('20');
+  assert.equal(await grid.inputValue(),'20');
+  assert.match(await reading.innerText(),/BTN.*A9o.*2bb.*65%.*全下.*35%/s);
+  await grid.selectOption('5');
+  assert.equal(await table.inputValue(),'5');
+  assert.match(await page.locator('.place.acting').innerText(),/BTN\s*5bb/);
+  assert.match(await reading.innerText(),/A9o.*全下.*100%/s);
+  assert.equal(await page.locator('.opening-map [data-slot=A9o]').getAttribute('data-mix'),'jam');
+  await page.locator('.opening-map [data-open=SB]').click();
+  await page.locator('.depth-ribbon [data-bb="80"]').click();
+  assert.match(await reading.innerText(),/SB.*A9o.*4bb.*20.5%.*補盲.*79.5%/s);
+  assert.equal(await table.inputValue(),'80');
+  assert.equal(await page.locator('.place.out').count(),6);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await page.locator('[data-material=hands] summary').click();
+  assert.match(await page.locator('.ev-top').innerText(),/SB.*80bb/s);
+});
+
+test('the 100bb tick and two-symbol pocket cards stay on one line on phones',async t=>{
+  const page=await article(t,'core-rfi',390);
+  const sizes=async()=>page.evaluate(()=>{
+    const lines=el=>{
+      const range=document.createRange();
+      const child=el.lastChild;
+      range.selectNodeContents(child);
+      return range.getBoundingClientRect().height;
+    };
+    const cells=[...document.querySelectorAll('.pocket b')];
+    const tick=d=>document.querySelector('.depth-ribbon [data-bb="'+d+'"]');
+    return [lines(tick(100))<=lines(tick(10))+1,cells.every(n=>lines(n)<=n.clientHeight*.78)];
+  });
+  assert.deepEqual(await sizes(),[true,true]);
+  await page.setViewportSize({width:320,height:780});
+  assert.deepEqual(await sizes(),[true,true]);
+});
+
+test('the lesson opens in dark mode before JS loads and stays legible after interactions',async t=>{
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  const page=await article(t,'core-rfi',390,promise);
+  const assess=async()=>page.evaluate(()=>{
+    const rgb=val=>val.match(/[\d.]+/g).slice(0,3).map(Number);
+    const luminance=val=>rgb(val).map(x=>x/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+      .reduce((total,v,i)=>total+v*[.2126,.7152,.0722][i],0);
+    const dark=getComputedStyle(document.documentElement).colorScheme;
+    const bg=luminance(getComputedStyle(document.body).backgroundColor);
+    const panel=luminance(getComputedStyle(document.querySelector('.chart')).backgroundColor);
+    const foreground=luminance(getComputedStyle(document.querySelector('.chart-note')).color);
+    return {dark,isDark:bg<.025&&panel<.06,readable:(foreground+.05)/(panel+.05)>7,
+      chrome:luminance('rgb('+document.querySelector('meta[name=theme-color]').content.slice(1).match(/../g).map(x=>parseInt(x,16)).join(',')+')')<.025};
+  });
+  const before=await assess();
+  resolve();
+  await page.waitForFunction(()=>!document.getElementById('paper'));
+  assert.deepEqual(before,{dark:'dark',isDark:true,readable:true,chrome:true});
+  assert.deepEqual(await assess(),before);
+});
+
+test('one compact copy action always copies the entire lesson even after opening its evidence',async t=>{
+  const page=await article(t,'core-rfi',320);
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.locator('[data-material=hands] summary').click();
+  await page.waitForSelector('.ev-lab');
+  const button=page.getByRole('button',{name:'複製文章'});
+  assert.equal(await button.count(),1);
+  assert.equal(await page.locator('header button').count(),1);
+  assert.doesNotMatch(await page.locator('body').innerText(),/複製連結|複製給 AI|Markdown/);
+  await button.click();
+  const text=await page.evaluate(()=>navigator.clipboard.readText());
+  assert.equal(text,await (await site.fetch(new Request(page.url()+'.md'))).text());
+  assert.ok(text.includes('0.117')&&text.includes('https://ai-poker-wizard.app/study/lesson/core-rfi'));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('copy follows the selected tool state, and the text index remains usable when copying is blocked',async t=>{
+  const page=await article(t,'core-rfi',768);
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.goto('https://ai-poker-wizard.app/study#depth');
+  const copy=page.locator('header button');
+  assert.equal(await copy.count(),1);
+  await page.locator('#depth-lab select').first().selectOption('CO');
+  assert.match(page.url(),/\/study\/ladder\/CO\//);
+  await copy.click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await (await site.fetch(new Request(page.url()+'.md'))).text());
+  await page.goto('https://ai-poker-wizard.app/study/index/equity');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));
+  await copy.click();
+  const field=page.locator('dialog textarea');
+  assert.equal(await field.inputValue(),await (await site.fetch(new Request(page.url()+'.md'))).text());
+  assert.equal(await field.evaluate(el=>el.selectionEnd-el.selectionStart===el.value.length),true);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('dialog').isHidden());
+  assert.match(await page.locator('h1').textContent(),/權益/);
+});
+
+test('dark prose keeps spades visible and card ranks together while retaining the requested symbols',async t=>{
+  const page=await article(t,'core-rfi',320);
+  const hand=page.locator('.reading-title p bdi').first();
+  assert.equal(await hand.count(),1);
+  assert.equal(await hand.textContent(),'A♠️9🔷');
+  assert.ok(await hand.evaluate(el=>el.getClientRects().length===1&&getComputedStyle(el.querySelector('.spade')).filter!=='none'));
+  assert.equal(await page.locator('.pocket .spade').count(),0);
+});
+
+test('bounty chart fits narrow labels, keeps selections and explains a reversal on a call',async t=>{
+  const page=await article(t,'ko-bubble-open',320);
+  await page.locator('a[href^="/study/bounty/"]').click();
+  await page.locator('.ko-filters [data-filter=line]').selectOption('BB-BTN-jam');
+  await page.locator('.ko-filters [data-filter=hand]').selectOption('A5s');
+  assert.match(page.url(),/k11969-BB-BTN-jam\/A5s\/call$/);
+  assert.ok(await page.locator('.ko-plot b,.ko-plot small').evaluateAll(nodes=>nodes.every(e=>{
+    const r=e.getBoundingClientRect();
+    return r.height<parseFloat(getComputedStyle(e).fontSize)*2&&r.x>0&&r.right<=innerWidth;
+  })));
+  const reading=await page.locator('.ko-result').innerText();
+  assert.match(reading,/蓋牌/);
+  assert.match(reading,/淘汰不了|無法淘汰|不能淘汰/);
+  await page.locator('[data-ko-stage="k11996-BB-BTN-jam"]').click();
+  await page.reload();
+  assert.equal(await page.locator('.ko-filters [data-filter=hand]').inputValue(),'A5s');
+  assert.ok((await page.locator('.ko-result').innerText()).includes('160 人'));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('reference hubs keep a single copy control while the text catalogue remains linked',async t=>{
+  const page=await article(t,'core-rfi',390);
+  await page.goto('https://ai-poker-wizard.app/study#about');
+  await page.waitForSelector('#view a[href="/study.md"]');
+  assert.equal(await page.getByRole('button',{name:'複製文章'}).count(),1);
+  assert.doesNotMatch(await page.locator('body').innerText(),/複製連結|複製給 AI|Markdown/);
+});
+
+test('all two-digit links to depth lessons stay intact beside a wrapped Chinese title',async t=>{
+  const page=await article(t,'core-rfi',320);
+  for(const width of [320,390,768]){
+    await page.setViewportSize({width,height:860});
+    const lines=await page.locator('.read-depth span').evaluateAll(nodes=>nodes.map(el=>{
+      const range=document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    }));
+    assert.ok(lines.length>=9 && lines.every(count=>count===1),width+'px '+lines);
+  }
 });

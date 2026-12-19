@@ -25,20 +25,20 @@ export const compareStyle=`
 .pair-grid td,.pair-grid th{padding:0}
 .pair-grid th{font:500 clamp(10px,3cqw,14px)/1.3 var(--code);color:var(--dim);white-space:nowrap;height:26px}
 .pair-grid .pair-axis{font-weight:800;color:var(--mint)}
-.pair-grid button{width:100%;height:clamp(35px,9cqw,57px);font:650 clamp(11px,3cqw,15px)/1 var(--code);padding:0;border:0;border-radius:6px;white-space:nowrap;box-shadow:inset 0 0 0 1px #1425440b}
-.pair-grid button[aria-pressed=true],.pair-grid button:hover,.pair-grid button:focus-visible{outline:2px solid var(--fg);outline-offset:-1px;box-shadow:inset 0 0 0 3px white}
+.pair-grid button{width:100%;height:clamp(35px,9cqw,57px);font:650 clamp(11px,3cqw,15px)/1 var(--code);padding:0;border:0;border-radius:6px;white-space:nowrap;color:var(--fg)}
+.pair-grid button[aria-pressed=true],.pair-grid button:hover,.pair-grid button:focus-visible{outline:2px solid var(--fg);outline-offset:-1px;box-shadow:inset 0 0 0 3px var(--well)}
 .pair-muted{visibility:hidden}
 .pair-map:has([data-labels]:checked) .pair-muted,.pair-grid button:is(:hover,:focus-visible) .pair-muted{visibility:visible}
 .facts{display:grid;gap:10px;margin:16px 0 18px}
 .facts>div{display:grid;grid-template-columns:minmax(70px,auto) minmax(18px,1fr) 7.2ch;gap:10px;align-items:center;color:var(--dim);font-size:14px}
 @supports(grid-template-columns:subgrid){.facts{grid-template-columns:max-content minmax(18px,1fr) max-content}.facts>div{grid-column:1/-1;grid-template-columns:subgrid}}
 .facts b{color:var(--fg);font:650 15px/1.4 var(--code);white-space:nowrap;text-align:right;justify-self:end}
-.facts i{display:block;height:8px;border-radius:5px;background:#dee5f0;overflow:hidden}
+.facts i{display:block;height:8px;border-radius:5px;background:var(--surface);overflow:hidden}
 .ladder-key{flex-wrap:wrap;gap:7px 16px;margin:10px 0 14px;font-size:14px;color:var(--dim)}
 .ladder-key i{display:inline-block;width:11px;height:11px;border-radius:3px}
-.mix{display:flex;flex:1;height:16px;border-radius:4px;overflow:hidden;background:#dee5f0}
+.mix{display:flex;flex:1;height:16px;border-radius:4px;overflow:hidden;background:var(--surface)}
 .depth-row{display:flex;align-items:center;width:100%;padding:9px 6px;gap:10px;border-radius:7px;background:none;border:0;text-align:left;font-size:14px;color:var(--fg)}
-.depth-row:is(:hover,[aria-pressed=true],:focus-visible),.pot-list button:is(:hover,[aria-pressed=true]){background:#ebf1ff;outline:1px solid var(--mint)}
+.depth-row:is(:hover,[aria-pressed=true],:focus-visible),.pot-list button:is(:hover,[aria-pressed=true]){background:var(--pale);outline:1px solid var(--mint)}
 .depth-row b{font:600 14px/1.4 var(--code);white-space:nowrap}
 .depth-row[data-seat] b{width:5.5ch}
 .depth-columns{display:grid;grid-template-columns:repeat(11,1fr);gap:12px 3px;margin:16px 0}
@@ -72,14 +72,14 @@ export const compareStyle=`
 .sweep-title i{height:11px;width:11px;border-radius:3px;background:var(--ink);flex-shrink:0}
 .sweep-series{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:clamp(2px,1cqw,11px)}
 .sweep-series button{display:grid;gap:4px;padding:7px 0;border:0;background:var(--paper);align-items:end;white-space:nowrap;font:550 clamp(10px,3.4cqw,15px)/1.4 var(--code);border-radius:7px;min-width:0;color:var(--dim)}
-.sweep-series button:is([aria-pressed=true],:focus-visible,:hover),.sweep-compare{background:color-mix(in srgb,var(--ink) 9%,white);color:var(--fg)}
-.sweep-series button[aria-pressed=true],.sweep-series button:hover{outline:2px solid var(--ink);outline-offset:-1px}
-.sweep-series button.sweep-compare{outline:1px dashed var(--ink);outline-offset:-1px}
+.sweep-series button:is([aria-pressed=true],:focus-visible,:hover),.sweep-compare{background:color-mix(in srgb,var(--accent) 14%,var(--well));color:var(--fg)}
+.sweep-series button[aria-pressed=true],.sweep-series button:hover{outline:2px solid var(--accent);outline-offset:-1px}
+.sweep-series button.sweep-compare{outline:1px dashed var(--accent);outline-offset:-1px}
 .sweep-series button b,.sweep-series button strong{font-weight:600}
-.sweep-series button[aria-pressed=true] strong{color:var(--ink);font-weight:800}
+.sweep-series button[aria-pressed=true] strong{color:var(--accent);font-weight:800}
 .sweep-series button>i{display:flex;align-items:end;height:clamp(85px,22cqw,125px);border-bottom:1px solid var(--line);padding-inline:18%}
-.sweep-series button>i>i{display:block;width:100%;max-width:55px;margin-inline:auto;background:var(--ink);opacity:.65;border-radius:4px 4px 0 0}
-.sweep-series button:is([aria-pressed=true],.sweep-compare,:hover)>i>i{opacity:1}
+.sweep-series button>i>i{display:block;width:100%;max-width:55px;margin-inline:auto;background:var(--ink);border-radius:4px 4px 0 0}
+.sweep-series button:is([aria-pressed=true],.sweep-compare,:hover)>i>i{background:color-mix(in srgb,var(--ink) 60%,var(--accent))}
 .sweep-depth button>i{height:60px}
 .sweep-depth button{font-size:clamp(10px,3cqw,14px)}
 .spot-trend{margin:18px 0 0}

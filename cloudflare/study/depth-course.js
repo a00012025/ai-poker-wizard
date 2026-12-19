@@ -1,5 +1,5 @@
 import nodes from "./data.js";
-import {pct} from "./frequency.js";
+import {pct,gap} from "./frequency.js";
 
 const seat = (depth, pos) => "c" + depth + "-" + pos;
 const jam = action => action.jam;
@@ -8,12 +8,6 @@ const raise = action => action.code.startsWith("R") && !action.jam;
 
 function chart(label, depths, fn, unit = "%") {
   return {label, unit, rows: depths.map(d => [d, fn(d)])};
-}
-
-function gap(id, hand, a, b) {
-  const n = nodes[id];
-  const value = code => n.hands[hand].ev[n.actions.findIndex(x => x.code === code)];
-  return +(value(a) - value(b)).toFixed(3);
 }
 
 const early = [3,4,5,6,7,8,9,10];
@@ -27,7 +21,7 @@ export const depthCourse = [
   {
     id: "last-blinds", focus: "Q9o", title: "BTN 推 2bb，BB 為什麼有 18.2% 勝率就能接？",
     tags: ["翻前","ChipEV","BTN","極短碼"],
-    nodeIds: [...micro.map(d => seat(d,"BTN")), "c2-UTG","c3-UTG"],
+    nodeIds: [...micro.map(d => seat(d,"BTN")), "c2-UTG","c3-UTG",...[2,3,4,5].map(d=>seat(d,"BB-BTN"))],
     intro: "八人桌等碼 2bb，盲注 0.5/1bb，八家前注合計 1bb。前面都蓋到 BTN，BTN 推，SB 蓋牌。先站在 BB 的位置算跟注價格，再換到 BTN 看這一推值不值得。",
     question: "同樣爭 5.5bb，兩個人要付的錢卻差一倍",
     feedback: "兩家最後各放 2bb，再加上小盲的 0.5bb 和前注的 1bb。BB 早已放了 1bb，不管跟還是蓋都拿不回來。輪到他時，只需要算多付 1bb 能換到多少錢。",
@@ -45,11 +39,24 @@ export const depthCourse = [
         title: "同一個底池，BTN 得投入多少？",
         paragraphs: [
           "假設 SB 全蓋、BB 全接，BTN 要投入完整的 2bb，打平需要 2 ÷ 5.5 ≈ 36.4%。兩家最後都放了 2bb，差別在於 BB 早就下了 1bb，蓋牌也拿不回來，BTN 卻可以在投入任何籌碼前就放棄。",
-          "實際解裡，SB 也可能接，BTN 有 57.2% 會推。K5o 推有 +0.331bb，22 只有 +0.042bb，65o 則是 −0.376bb。試想兩家都接的情況，22 可能要同時避開三、四種不同的高張。只用單挑的 36.4% 當標準，會漏掉這部分風險。",
+          "實際解裡，SB 也可能接，BTN 有 57.2% 會推。K5o 推有 +0.331bb，22 只有 +0.042bb，65o 則是 −0.376bb。兩家都接時，22 可能要同時避開三、四種不同的高張。只用單挑的 36.4% 當標準，會漏掉這部分風險。",
           "換到 UTG，後面還有七家。2bb 時 Q9o 推有 +0.057bb，22 卻是 −0.090bb。到 3bb，Q9o 也降到 −0.059bb。這裡比較的是全桌等碼的解。如果只有一人剩 2bb，其他人都很深，後面各家的接推範圍還要重看。",
         ],
         chart: chart("BTN 剩 2bb，各手牌直接推減掉蓋牌", ["K5o","Q9o","22","65o"],
           h => gap("c2-BTN",h,"RAI","F"),"bb"),
+      },
+      {
+        title: "同一手 65o，BTN 不推，BB 卻可以接？",
+        paragraphs: [
+          "把前面的假設拿掉，直接查兩盲等碼的解。2bb，BTN 推、SB 蓋到 BB，這一桌大盲真的拿全部的牌接。連 BTN 拿來推要虧 0.376bb 的 65o，換成 BB 都接得很舒服。",
+          "先用 2bb 這一列反推。跟注的 EV 是 0.651bb，加回自己付出的 1bb，除以 5.5bb，65o 平均能分走約 30% 的底池。這個勝率比 BB 需要的 18.2% 高，卻低於前面假設 BTN 一定被 BB 接時需要的 36.4%。先把勝率固定在三成。大盲只要再付 1bb，BTN 卻得從頭投入 2bb，同樣的勝率足以跟注，拿去推卻不夠。",
+          "到了 4bb，65o 的跟注勝率約 31.5%，甚至比 2bb 高一點。可是現在要補 3bb，打平需要 31.6%，已經落在跟與蓋的交界。這幾組解裡 BTN 推的範圍也會改變，復盤先把價格算完，再估自己的牌對那一批牌還有多少勝率。",
+        ],
+        chart:{
+          ...chart("BTN 全下、SB 蓋，BB 用 65o 接推比棄牌多賺多少",[2,3,4,5],
+            d=>gap(seat(d,"BB-BTN"),"65o","C","F"),"bb"),colors:"call",
+          insight:"從 2bb 加深到 4bb，跟注的利潤幾乎消失。先別急著判定 65o 的勝率下降，把每一列的跟注成本加回去，再除以當時的底池。"
+        },
       },
     ],
     rule: "算打平勝率時，只算這次決策還得多付的籌碼。換到推牌方，再分開考慮全桌蓋牌、單挑和多人攤牌。",
@@ -59,7 +66,7 @@ export const depthCourse = [
   {
     id: "micro-swap", title: "4bb 推 K6s，5bb 卻換成 22？",
     tags: ["翻前","ChipEV","UTG","極短碼"],
-    nodeIds: early.map(d => seat(d,"UTG")).concat("c5-CO"),
+    nodeIds: early.map(d => seat(d,"UTG")).concat("c5-CO","c4-BB-UTG","c5-BB-UTG"),
     intro: "UTG 在 4bb 約推 28%，5bb 縮到 25%。如果把 4bb 範圍裡 EV 最低的幾手刪掉，能得到 5bb 的推牌範圍嗎？拿 K6s 和 22 驗算一次。",
     question: "推得更少，卻有原本不推的牌加進來",
     feedback: "K6s 在 4bb 還能推，到了 5bb 就開始虧錢。22 的變化剛好相反。多出來的 1bb 也改變了對手跟注的價格，兩手牌希望碰上的對手又不太一樣。",
@@ -68,7 +75,7 @@ export const depthCourse = [
         title: "多推 1bb，會讓哪些牌退出？",
         paragraphs: [
           "假設其他人全蓋，只剩 BB 決定接不接。4bb 時，BB 打平需要 3 ÷ 9.5 ≈ 31.6%，5bb 就需要 4 ÷ 11.5 ≈ 34.8%。往前還有六家也要決定是否接推。各家只要調整一小部分手牌，UTG 攤牌時遇到的人數和手牌強度都可能改變。",
-          "以 K6s 為例。較弱的 Kx 跟注時，K6s 常能靠踢腳領先。如果跟注範圍收緊，這些原本有利的對局可能會先消失。要驗證這個推論，還得逐家比對手的接推範圍，光看 UTG 的推牌表不夠。",
+          "以 K6s 為例。較弱的 Kx 跟注時，K6s 常能靠踢腳領先。如果跟注範圍收緊，這些原本有利的對局可能會先消失。先把這個想法記著，等一下回到 BB 的位置，用 K5o 驗算。",
         ],
         chart: chart("UTG 拿 K6s，全下比蓋牌多賺多少？", early,
           d => gap(seat(d,"UTG"),"K6s","RAI","F"),"bb"),
@@ -82,6 +89,21 @@ export const depthCourse = [
         ],
         chart: chart("UTG 拿 22，全下比蓋牌多賺多少？", early,
           d => gap(seat(d,"UTG"),"22","RAI","F"),"bb"),
+      },
+      {
+        title: "真的有比 K6s 更差的 K 被趕走嗎？",
+        paragraphs: [
+          "回到 BB，前面 UTG 已推，中間六家都蓋了。挑 K5o 來看。如果 BB 拿這手接推，剛好碰上 UTG 的 K6s，雙方在 K 高翻牌很容易同時中對，K6s 能靠踢腳拿到好處。可是 BB 接不接，得對 UTG 整段範圍算。",
+          "4bb 時，BB 拿 K5o 補 3bb，跟完有 9.5bb。把跟注的 0.358bb 加回成本，勝率約 35.3%。到 5bb，補 4bb 去爭 11.5bb，對上新的範圍只剩 34.1%，正好低於 34.8% 的門檻。",
+          "手上如果是 K♠️6♠️，對面原來有十二組 K5o，扣掉你擋住的三組，還有九組。從 BB 的決策看，這九組會從全接變成全蓋。打蓋它們也能直接收池，所以還要比較攤牌原本能贏多少，才能知道少了這些跟注對 K6s 的總收益有多大影響。",
+          "另一邊，BB 的總接推率從 65.1% 降到 41.5%。這是中間六家都棄牌後的結果，無法直接拿來推算 UTG 有多少機會面對兩家以上跟注。",
+        ],
+        chart:{
+          label:"UTG 推，BB 跟注比棄牌多賺多少",unit:"bb",colors:"call",
+          rows:["K5o","K6s"].flatMap(hand=>[4,5].map(d=>
+            [hand+" · "+d+"bb",gap(seat(d,"BB-UTG"),hand,"C","F")])),
+          insight:"K5o 的跟注從正轉負，BB 的 K6s 卻兩次都接。同樣是有一張 K，踢腳和同花帶來的差距，足以讓兩手牌落在門檻的兩側。"
+        },
       },
     ],
     rule: "比較兩個深度時，分別找出新增和移出的手牌。即使整體推得更少，小對子仍可能取代一部分同花高張。",
@@ -114,6 +136,20 @@ export const depthCourse = [
         chart: chart("UTG 拿 A4s，直接推比蓋牌多賺多少", middle,
           d => gap(seat(d,"UTG"),"A4s","RAI","F"),"bb"),
       },
+      {
+        title: "從 A5s 換成 A6s，踢腳變大就能多賺嗎？",
+        paragraphs: [
+          "回到 12bb 的 UTG。A4s 和 A5s 各有四組，都有一張 A 可以擋住強牌。拿走一張 A，後面任一位對手的 AA 都從六組降成三組，AK 也從十六組降成十二組。光算這兩手的阻擋效果，A4s、A5s、A6s 沒有差別。",
+          "攤牌卻有差。假設對手拿 AK，桌面依序發出 2♠️3🔷4☘️J❤️9🔷。A5s 可以用兩張底牌做成五高順，A6s 只靠這四個連續點數做不成順子，最後還是輸給 K 踢腳。換成桌上只出一張 6，其他人都沒配對，A6s 才有機會靠這張牌贏。",
+          "這也能說明為什麼直接推和小開要分開排。12bb 的 A5s 和 A6s 都有部分小開，兩手的小開 EV 都在零附近。把籌碼一次放進去，會碰上另一批願意接推的牌。兩張底牌能否一起做成順子、哪些較差的 A 肯接，都會影響最後的差距。",
+          "有些牌有更好的踢腳，有些牌在被大 A 壓制時還能多走一條路。要檢查一手 A 小同花，最有用的對照往往是旁邊那兩格。",
+        ],
+        chart:{
+          ...chart("12bb UTG，A 小同花直接推比棄牌多賺多少",["A4s","A5s","A6s","A7s"],
+            hand=>gap("c12-UTG",hand,"RAI","F"),"bb"),colors:"jam",
+          insight:"12bb 這四手直接推都虧。最接近打平的是 A5s。踢腳提高到 6，反而再少 0.128bb。若只按踢腳大小排序，很難猜到這個落差。"
+        },
+      },
     ],
     rule: "A 小同花要分兩條線記，先找直接推何時掉到 0 以下，再看小開何時開始划算。中間可能有一段要先放棄。",
     transfer: "一樣 12bb，只是前面兩個人蓋掉，輪到 LJ 拿 A4s 呢？",
@@ -122,7 +158,7 @@ export const depthCourse = [
   {
     id: "six-crossing", title: "14bb 拿 66，從哪個位置開始偏好全下？",
     tags: ["翻前","ChipEV","14bb","66","中對"],
-    nodeIds: ["UTG","UTG+1","LJ","HJ","CO","BTN"].map(p => seat(14,p)).concat("c12-LJ","c17-LJ","c20-LJ"),
+    nodeIds: ["UTG","UTG+1","LJ","HJ","CO","BTN"].map(p => seat(14,p)).concat("c12-LJ","c17-LJ","c20-LJ","c14-BB-BTN","d14-BTN-BB-2jam"),
     intro: "八人桌 14bb，前面都蓋到你。把 66 從 UTG 一路移到 BTN，觀察兩件事。第一，推能不能賺錢？第二，推比小開多賺多少？",
     question: "很常推，未必就比小開多賺很多",
     feedback: "拿 66 在 UTG，小開和直接推都接近打平。到了 LJ，推已經是最常見的選擇，卻只比小開多賺 0.001bb。先看身後只剩兩盲的 BTN，推到底能打掉哪些牌。",
@@ -145,8 +181,22 @@ export const depthCourse = [
         chart: chart("LJ 的 66，直接推減掉開 2bb（各列為 bb）", [12,14,17,20],
           d => gap(seat(d,"LJ"),"66","RAI","R2"),"bb"),
       },
+      {
+        title: "BTN 推 14bb，真的能把兩張高牌都趕跑嗎？",
+        paragraphs: [
+          "現在坐到 BB 的位置，SB 已經棄牌。先挑 Q9o 和 QJo，對上 66 都有兩張高牌。如果 BTN 只開 2bb，這兩手都全跟，跟注分別有 0.386bb 和 0.991bb。把 BTN 的動作換成全下，其中一手還能接，另一手卻要蓋牌。",
+          "BB 決定接不接時看不到 66。面對的是 BTN 直接推的那 23.5% 手牌。QJo 除了有機會用一對反超小對子，碰到 BTN 全推的 JTo、JTs，也能用 Q 踢腳領先。Q9o 即使對 66 有兩張高牌，也很難對整段範圍保持相同的勝率。",
+          "拿跟注 EV 反推，Q9o 約有 39.6%，QJo 約有 44.6%。對照 44.1% 的打平門檻，QJo 只多了半個百分點。假設對手把一些被 QJo 壓制的牌從推改成小開，BB 的跟注就值得重新評估。",
+          "回到拿 66 的 BTN。直接推有 1.560bb，小開有 1.518bb。能趕走 Q9o 和 98s 當然有好處，但 77 還是會接，QJo 也未必蓋。把這些結果一起算進來，推雖然是純動作，卻只比小開多 0.042bb。",
+        ],
+        chart:{
+          ...chart("BTN 直接推 14bb，BB 各手牌跟注比棄牌多賺多少",["Q9o","QJo","98s","JTs","77"],
+            hand=>gap("d14-BTN-BB-2jam",hand,"C","F"),"bb"),colors:"call",
+          insight:"Q9o 和 98s 都會蓋，QJo 和 JTs 卻都接得起來。77 面對全下跟注還有約 4bb，想靠全下把這手更好的對子打蓋，在這桌行不通。"
+        },
+      },
     ],
-    rule: "短碼中對先看後面還有幾個人，接著比推跟小開的差距。能推賺錢，跟應該放棄小開，是兩個不同的判斷。",
+    rule: "短碼中對先看後面還有幾個人，接著比推跟小開的差距。即使直接推有正 EV，小開仍可能多賺一點。",
     transfer: "14bb 的 UTG，既然 66 開到 2bb 跟推都是 0，那還有第三個選項嗎？",
     resolution: "還能蓋掉。這手有約四分之一會蓋，另外大部分小開。在目前顯示精度下三個動作都在打平附近，不用把這個比例當成很精準的分界。",
   },
@@ -176,15 +226,32 @@ export const depthCourse = [
         chart: chart("BTN 小 3bet 後遇到 CO 全下，AQo 接推比蓋牌多賺多少", [50,80],
           d => gap("d" + d + "-CO-BTN-4jam","AQo","C","F"),"bb"),
       },
+      {
+        title: "把 80bb 全下改成 21bb，AQo 為什麼願意跟？",
+        paragraphs: [
+          "仍然是 CO 開 2.3bb，BTN 加到 8bb，兩盲蓋牌。這次 CO 只加到 21bb。BTN 要補 13bb，跟完底池 44.5bb。假設後面都過牌，打平只要 29.2% 勝率。實際還有 59bb 能打，能拿回多少得看翻後。",
+          "先比較兩手接推的價值。面對 80bb 全下，AQo 和 AQs 的跟注 EV 相差 4.752bb。兩手的價格完全一樣，拿這段差距除以 162.5bb 的最終底池，約等於 2.9 個百分點的勝率。剛好足以讓 AQs 跨過門檻。",
+          "從 CO 的推牌範圍挑一手 AKo。假設對手拿 A❤️K🔷，最後五張牌是 J♠️7♠️2❤️4☘️9♠️。拿 A♠️Q♠️ 可以用兩張底牌湊出最大同花，拿 A♠️Q❤️ 卻還是 A 高，輸給 K 踢腳。兩手都被 AK 壓制，這些不必靠 Q 配對就能反超的牌面，正是同花牌多出來的贏法。",
+          "回到面對 21bb，AQo 跟注後有位置，還能選擇要不要繼續投資。面對這兩種尺寸，CO 的選牌、BTN 的跟注成本和後續行動都變了，復盤時要把小 4bet 和 4bet 全下分開找。",
+        ],
+        chart:{
+          label:"80bb BTN 遇 CO 4bet，平跟比棄牌多賺多少",unit:"bb",colors:"call",
+          rows:["AQo","AQs"].flatMap(hand=>[
+            [hand+" 對 21bb",gap("d80-CO-BTN-4",hand,"C","F")],
+            [hand+" 對推",gap("d80-CO-BTN-4jam",hand,"C","F")]
+          ]),
+          insight:"AQo 對 21bb 跟注能多賺 2.317bb，遇到全下卻要少 3.016bb。把牌換成 AQs，就連面對全下也能多賺 1.736bb。"
+        },
+      },
     ],
     rule: "先把對手的小 4bet 和 4bet 全下分開，再各自算價格。小 4bet 被跟後還有翻後決策，直接推則可以用攤牌勝率和底池賠率比較。",
-    transfer: "如果 80bb 的 CO 只加到 21bb，BTN 拿 AQo 也該蓋嗎？",
-    resolution: "這次 AQo 全部跟注。BTN 再補 13bb，底池就有 44.5bb，雙方各剩 59bb，BTN 翻後還有位置。直接 5bet 全下的 EV 比跟注低 0.445bb。",
+    transfer: "80bb 面對 CO 加到 21bb，既然 AQo 願意跟，拿著 A 擋住對方強牌，可以直接反推嗎？",
+    resolution: "BTN 的 AQo 全部跟注。直接 5bet 全下雖然也比棄牌好，但 EV 比跟注低 0.445bb。手上有 A 會擋住 AA、AK，卻得放棄原本有位置打翻後的機會。",
   },
   {
     id: "deuces", title: "BTN 拿 22，20bb 能推、50bb 能開，中間呢？",
     tags: ["翻前","ChipEV","BTN","22","口袋對"],
-    nodeIds: deep.map(d => seat(d,"BTN")),
+    nodeIds: [...deep.map(d => seat(d,"BTN")),"d50-BTN-BB-3","d80-BTN-BB-3"],
     intro: "前面都蓋到 BTN，拿到 22 有兩個很不同的獲利來源。短碼直接推，能讓一些兩高張放棄看牌的機會。深碼小開，翻到暗三條時有機會贏得大底池。",
     question: "推已經太貴，小開卻還贏不夠",
     feedback: "這兩種打法在 25bb 都輸給蓋牌。想找出中間該蓋的那段碼量，可以先看直接推的收益從哪裡轉負，再回頭看小開什麼時候開始賺錢。",
@@ -209,6 +276,22 @@ export const depthCourse = [
           const key = seat(d,"BTN");
           return gap(key,"22",nodes[key].actions.find(raise).code,"F");
         },"bb"),
+      },
+      {
+        title: "22 開池遇到大盲 3bet，要花多少錢買這次翻牌？",
+        paragraphs: [
+          "50bb，BTN 開到 2.3bb，SB 棄牌，BB 加到 9.8bb。現在要補 7.5bb，跟完底池 21.1bb，雙方各剩 40.2bb。這個價錢和最初用 2.3bb 開池差了很多。",
+          "把剛才只靠暗三條贏的試算搬過來。沒中就損失 7.5bb，命中時平均得淨贏約 56bb 才能打平。就算每次都能收光 BB，從這個決策點最多也只能淨贏現在的底池 13.6bb 加上對手的後手 40.2bb，共 53.8bb。連最樂觀的結果都不夠。",
+          "改成 80bb，BB 會加到 10.2bb，BTN 要補 7.9bb。命中要淨贏約 59bb，對手後手還有 69.8bb，理論上已經有機會。但對方同樣可能在翻牌沒中就放棄，或在你中暗三條時做成更大的暗三條。實際解的 22 有一半多一點會跟，跟與蓋仍幾乎打平。",
+          "再看 50bb 的 33，平跟雖然有利，直接推卻比平跟還多賺 0.072bb。確認這手跟得起，還得把主動打蓋對手的收益一起拿來比較。",
+        ],
+        chart:{
+          label:"BTN 開到 2.3bb 遇 BB 小 3bet，跟注相對棄牌的 EV",unit:"bb",colors:"call",
+          rows:["22","33"].flatMap(hand=>[50,80].map(d=>
+            [hand+" · "+d+"bb",gap("d"+d+"-BTN-BB-3",hand,"C","F")])),
+          after:1,
+          insight:"50bb 拿 22 跟注少賺 0.377bb，換成 33 卻已經有利。兩手翻出暗三條的機率相同，決定差距的還有沒中時能贏的底池，以及命中後能收多少。"
+        },
       },
     ],
     rule: "拿小口袋對，分別算直接推和小開能不能賺錢。兩個都不夠時，就算在 BTN 也可以蓋掉。",
@@ -245,14 +328,11 @@ export const depthCourse = [
         title: "整體開得更寬，哪些牌卻賺得更少？",
         paragraphs: [
           "把中間四個位置也放進來。固定八人等碼、開到 2.3bb，比較 40bb 和 100bb。從 UTG 到 CO，五個位置的開池率都下降，只有 BTN 上升。就連 CO 也從 37.0% 略降到 36.3%。CO 身後還有 BTN 能取得位置，這是兩個位置很容易被忽略的差別。",
-          "再把 A9o、ATo、AJo、AQo、AKo 各放到六個位置，結果更一致。30 組比較裡，100bb 開到 2.3bb 的 EV 全部比 40bb 低。連 BTN 的 AKo 也從 4.362bb 降到 3.931bb。這些牌常靠一對拿價值，後手多了一倍多，對手卻未必會用更差的一對多付一倍。這能解釋為什麼深碼不一定更有利，但各家防守方式也會改變，還不能單靠這點斷定原因。",
-          "反過來，也別把同花連張一律加進去。LJ 的 76s 從全開降到 43%，開池 EV 則從 0.009bb 降到約 0。看到類似的頻率落差，先確認這手牌是不是本來就接近打平。實戰調整可以先問，開池被跟後誰有位置？如果只中一對，後面還能從哪些較弱的牌拿到價值？",
+          "看完 ATo，再把 A9o、AJo、AQo、AKo 也放到六個位置。五手牌乘六個位置，一共 30 組比較，每一組都是 100bb 開到 2.3bb 的 EV 比 40bb 低。連 BTN 的 AKo 也從 4.362bb 降到 3.931bb。這些牌常靠一對拿價值，後手多了一倍多，對手卻未必會用更差的一對多付一倍。這能解釋為什麼深碼不一定更有利，但各家防守方式也會改變，還不能單靠這點斷定原因。",
+          "同花連張的變化就沒這麼一致。76s 在 UTG 從全蓋變成開 24%，在 LJ 卻從全開降到 43%。LJ 的開池 EV 只從 0.009bb 降到約 0。拿 76s 同樣從 40bb 換到 100bb，有的位置多開，有的位置少開，也有 BTN 這種一直開、收益還增加的情況。實戰調整可以先問，開池被跟後誰有位置？如果只中一對，後面還能從哪些較弱的牌拿到價值？",
         ],
         chart:{label:"ATo 開到 2.3bb 的 EV 變化，100bb 減 40bb",unit:"bb",rows:nonBlinds.map(p=>{
-          const value=d=>{
-            const n=nodes[seat(d,p)];
-            return n.hands.ATo.ev[n.actions.findIndex(a=>a.code==="R2.3")];
-          };
+          const value=d=>gap(seat(d,p),"ATo","R2.3","F");
           return [p,+(value(100)-value(40)).toFixed(3)];
         })},
       },

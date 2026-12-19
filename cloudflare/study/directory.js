@@ -11,7 +11,7 @@ const names=new Map([['pressure','ICM 和決賽桌 · 逐桌 BF 與 RP'],['equit
   ['reports','翻牌報表 · SRP、3bet、4bet'],['postflop','翻牌與轉牌的決策點'],['PKO','賞金賽']]);
 for(const n of Object.values(nodes)){
   const key=group(n);
-  if(!names.has(key))names.set(key,key.startsWith('ChipEV')?'ChipEV · 行動者 '+n.depth+'bb':'千人賽 '+stageText(n));
+  if(!names.has(key))names.set(key,key.startsWith('ChipEV')?'ChipEV · 行動者 '+n.depth+'bb':(n.gametype.includes('8m200PT')?'':'千人賽 ')+stageText(n));
 }
 const line=(title,url)=>'- ['+title+']('+base+url+'.md)';
 export const directory=[...names].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true})).map(([key,label])=>line(label,'index/'+key)).join('\n');

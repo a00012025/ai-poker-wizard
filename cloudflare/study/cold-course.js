@@ -1,6 +1,6 @@
 import nodes from './data.js';
 import {opposition} from './opposition.js';
-import {pct} from './frequency.js';
+import {handCombos,pct} from './frequency.js';
 
 const co='d40-LJ-CO-2', single='c40-BB-LJ', third='x-MTTGeneral-40.0-F-F-R2.3-F-R6.9-F-F';
 const positions=['UTG','UTG+1','LJ','HJ','CO','BTN'];
@@ -140,6 +140,15 @@ export const coldCourse=[
         'UTG 開 2.1，SB 這次加到 7.1。BB 只能蓋或推。這裡看不到 AA 跟注的 EV，連這個選項都沒給。記成「對 UTG 慢打一定虧」就多推了一步。',
         '同樣 25bb，換成 LJ 開，SB 也加到 7.1，BB 卻有跟注選項。AA 跟 17.672bb，推 17.706bb。比較兩棵樹前先打開選單，分清楚有給但沒人用，跟根本沒給。',
       ],chart:chart('有開放冷跟的節點，AA 走冷跟的比例',[2,3,5].map(i=>[positions[i]+' 開',pct(small[i],a=>a.code==='C','AA')]),'%')},
+      {title:'假設大盲冷跟，BTN 該把 AA 算進去幾組？',paragraphs:[
+        '再回到 BTN 開池、小盲加到 6bb。這次換到 BTN 的視角，已經看到大盲只跟。已知大盲拿 AA 有 14.5% 會跟，直接把六組都當成對手可能拿到的 AA，會把慢打的量放大好幾倍。',
+        '六組乘上 14.5%，留下約 0.87 組。TT 和 66 加起來才約 0.24 組。換成 KQo，雖然只有 1% 跟，原本卻有十二組，乘完約 0.12 組，比 TT 略多。',
+        '假設 BTN 自己拿 AKo。剩下的三張 A 只有三種配對，AA 的份量就從約 0.87 組降到 0.44 組。大盲的 TT 沒受影響，小盲的強牌也得另外扣掉一張 A 和一張 K。圖裡只抽了五手牌，還不能用這五列合計當成整個冷跟範圍。'
+      ],chart:{
+        label:'25bb，大盲冷跟到 6bb 的組合，尚未扣除 BTN 底牌',unit:' 組',colors:'call',
+        rows:['AA','TT','77','66','KQo'].map(h=>[h,handCombos(small[5],h,'C')]),
+        insight:'KQo 的冷跟頻率低於 TT，留下的組合卻稍多。從 BTN 估對手的範圍時，要把每手牌原本有幾組一起算進來。'
+      }},
     ],
     rule:'看到冷跟很少，先問分母是哪一段範圍，再查這條線有沒有冷跟選項。沒有這個行動就無法從解裡讀到它的成本。',
     transfer:'如果 BTN 開，SB 直接蓋，BB 拿 AA 適合只補到 2.1bb 嗎？',

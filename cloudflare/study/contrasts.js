@@ -1,5 +1,6 @@
 import matches from "./matchups.json" with {type:"json"};
 import samples from "./flops-data.json" with {type:"json"};
+import {handCombos} from "./frequency.js";
 
 const caller = {depth:30,opener:"UTG",defender:"UTG+1",pot:"SRP",role:"oop",family:"all"};
 const blind = {...caller,opener:"BTN",defender:"SB",family:"jack"};
@@ -7,13 +8,24 @@ const pots = {...caller,depth:50,opener:"CO",defender:"BTN",pot:"4bet"};
 const flush = {...pots,depth:30,pot:"3bet",family:"mono"};
 const rare = {...pots,opener:"BTN",defender:"BB",role:"ip"};
 
-function compare(base,field,values,label,metric="bet"){
-  const {n,count} = samples["30-BTN-ip"].groups[base.family];
-  const rows = values.map(v=>{
+function rowsFor(base,field,values,metric){
+  return values.map(v=>{
     const {depth,pot,opener,defender,role,family} = {...base,[field]:v};
     const m=matches.find(x=>x.depth===depth && x.pot===pot && x.opener===opener && x.defender===defender);
-    return [field==="depth"?v+"bb":v,m[role].groups[family][metric]];
+    const g=m[role].groups[family];
+    const value=metric==="above40"?+(g.bet-g.small).toFixed(2):g[metric];
+    return [field==="depth"?v+"bb":v,value];
   });
+}
+
+function pairedRows(base,labels,values,metric="bet",field="defender"){
+  return labels.flatMap(([label,part])=>rowsFor({...base,...part},field,values,metric)
+    .map(([key,value])=>[label+" "+key,value]));
+}
+
+function compare(base,field,values,label,metric="bet"){
+  const {n,count} = samples["30-BTN-ip"].groups[base.family];
+  const rows=rowsFor(base,field,values,metric);
   return {label:label+" · 每組 "+n.toLocaleString("en-US")+" 類，共 "+count.toLocaleString("en-US")+" 種翻牌",unit:"%",rows};
 }
 
@@ -34,6 +46,15 @@ export const contrasts=[
         "只看單 A 彩虹面，另外兩張都小於 T、不成對，也沒有任何底牌能直接成順。這一組 UTG 對 UTG+1 只打 9.67%，對 BTN 卻打 53.70%，光是小注就佔整個範圍的 40.53%。",
         "這個差距可以從兩頭查。UTG 拿 AQ 時，有多少踢腳較差的 Ax 願意付錢？UTG 沒中對時，小注又能打掉哪些還有機會反超的牌？這張表只列整體頻率，要知道 AQ 本身打幾成，還得看逐手策略。",
       ],chart:compare({...caller,family:"aceDry"},"defender",["UTG+1","BTN"],"A 高彩虹組的 UTG 下注頻率")},
+      {title:"對上 BTN，哪種面反而少打大注？",paragraphs:[
+        "單 A 彩虹面從對 UTG+1 換成對 BTN，UTG 多打約 44 個百分點。先扣掉四成池以內的小注，只看會讓一對小踢腳比較為難的價格。差距還在，卻只剩約八個百分點。多出來的下注，大部分其實只打小。",
+        "再把翻牌換成三同花，點數不限。UTG 的總下注率仍從約 28% 提高到 40%，但這次光是小注就從約 22% 提高到 37%。小注多出來的比總量還多，超過四成池的下注自然變少。",
+        "為什麼值得另外看這一組？例如 A❤️7❤️3❤️，BTN 翻前用 98s 全跟、87s 也常跟。這時 9❤️8❤️ 已經成花，但 8❤️7❤️ 不可能出現，因為 7❤️ 已經在桌上。跟進來的同花連張不能每一手都算一組花。",
+        "換成 UTG+1，98s 全部沒有跟進來，卻有全跟的 KQs 可以成 K 高同花。要判斷拿 AQ 是否願意打大，還得比較兩邊有幾組已經成花、多少一張紅心願意繼續。單看哪家跟得寬，連多打的尺寸都可能估反。",
+      ],chart:{after:1,label:"UTG 打超過四成池，占全部手牌的比例",unit:"%",colors:"raise",
+        rows:pairedRows(caller,[["單 A",{family:"aceDry"}],["單色",{family:"mono"}]],["UTG+1","BTN"],"above40"),
+        insight:"跟注者換成 BTN，兩組翻牌的總下注率都上升。單 A 彩虹面連較大的下注一起增加，三同花卻往小注集中。換位置時別把所有尺寸一起調高。"
+      }},
     ],
     rule:"開池後沒位置，先看跟注者身後還有幾家，再查哪些強牌拿去 3bet。這樣才能判斷中頂對時能向哪些踢腳拿價值。",
     transfer:"看全部翻牌，UTG 先行時對 BTN 有 53.45% equity。UTG 過牌後，BTN 的 equity 就是 46.55% 嗎？",
@@ -42,19 +63,28 @@ export const contrasts=[
   {
     id:"blind-leads",matchup:blind,
     title:"BTN 開池，哪個盲位在 J、T 高面更常領打？",
-    intro:"30bb，BTN 開到 2.1bb，只有 SB 或 BB 跟注。先看 J♦9♥2♥ 這類單 J 或 T 高的翻牌。其餘兩張要小於 T，另排除疊牌、三同花和已經能成順的牌面。",
+    intro:"30bb，BTN 開到 2.1bb，只有 SB 或 BB 跟注。先看 J🔷9❤️2❤️ 這類單 J 或 T 高的翻牌。其餘兩張要小於 T，另排除疊牌、三同花和已經能成順的牌面。",
     tags:["ChipEV","30bb","BTN","SB","BB","donk","J 高"],
     question:"這兩個位置都是翻前跟注、翻後沒位置。哪一個比較常主動領打？",
     feedback:"小盲打 27.51%，大盲只有 0.26%。而且這兩欄的下注幾乎都在四成底池以下。",
     sections:[
       {title:"QJo 跟得少，佔跟注範圍的比例卻更高",paragraphs:[
-        "拿到 QJo，大盲全跟，小盲只跟 57.5%。但小盲整體只跟 9.61%，大盲卻跟 65.86%。先忽略牌張移除，12 組 QJo 在小盲跟注範圍裡約佔 12 × 57.5% ÷（1,326 × 9.61%）＝5.4%，在大盲卻只佔約 1.4%。所以 J 高面翻出頂對的機會，不能只看單手牌的跟注率。",
+        "拿到 QJo，大盲全跟，小盲只跟 57.5%。但小盲整體只跟 9.61%，大盲卻跟 65.86%。先不扣掉已知的牌，12 組 QJo 在小盲跟注範圍裡約佔 12 × 57.5% ÷（1,326 × 9.61%）＝5.4%，在大盲卻只佔約 1.4%。所以 J 高面翻出頂對的機會，不能只看單手牌的跟注率。",
         "另外，SB 拿 AA 有 31.5% 會只跟，BB 的 AA 則全部加注。回到這組翻牌，SB 的整體 equity 有 49.87%，BB 只有 42.94%。當然不能只靠 AA 那幾組解釋完整個差距。",
       ],chart:compare(blind,"defender",["SB","BB"],"J、T 高組，盲注先打的比例")},
       {title:"頂對先打小注，想讓哪手牌付錢？",paragraphs:[
-        "J♦9♥2♥，小盲拿 Q♣J♠，BTN 拿 A♠K♣。雙方過牌，AK 就能免費追六張 A、K。小盲先打小注，AK 若跟，要先付錢看轉牌。若蓋，QJ 就不用再躲這六張牌。",
+        "J🔷9❤️2❤️，小盲拿 Q☘️J♠️，BTN 拿 A♠️K☘️。雙方過牌，AK 就能免費追六張 A、K。小盲先打小注，AK 若跟，要先付錢看轉牌。若蓋，QJ 就不用再躲這六張牌。",
         "把牌面換成 A96 彩虹，QJ 連一對都沒有，AK 卻中頂對頂踢腳。剛才領打想達成的兩件事都做不到。看整組單 A 彩虹面，小盲領打也只剩 2.21%。",
       ],chart:compare({...blind,family:"aceDry"},"defender",["SB","BB"],"A 高彩虹組，盲注先打的比例")},
+      {title:"小盲也過牌了，BTN 能不能照打？",paragraphs:[
+        "站到 BTN 的位置，對手都已經過牌。J、T 高面有些小盲的牌先打掉了，大盲卻幾乎一手都沒打。在單 A 彩虹面，兩家都很少先打，這時再比較 BTN 的下注率，比較容易看清翻前跟注範圍的影響。",
+        "先看 A96 彩虹。小盲翻前帶了約 1.89 組 AA 進來，桌上翻掉一張 A 後，若各花色同樣混合，仍約有 0.95 組頂暗三條。換成大盲就是零組。再看 98s，小盲全跟，大盲只有 2% 跟，其餘都 3bet。所以同樣翻出 A96，兩家連拿 98 中一對 9 的機會也差很多。",
+        "報表裡，BTN 在單 A 彩虹面對小盲過牌約有 52% 權益，對大盲卻接近 63%。當手上是沒中的 K 高，能讓多少牌直接放棄，遇到加注又有多少強牌能繼續，兩個座位都要各自評估。",
+        "再把尺寸拆開。對小盲，BTN 打四成池以內的比例約 65%，對大盲反而只有 34%。對大盲整體打得更多，真正增加的是較大的下注。只把小注頻率一路往上拉，會漏掉這個調整。",
+      ],chart:{label:"盲位過牌後，BTN 在兩組翻牌的下注率",unit:"%",colors:"raise",
+        rows:pairedRows({...blind,role:"ip"},[["J、T 高",{family:"jack"}],["單 A",{family:"aceDry"}]],["SB","BB"]),
+        insight:"小盲比大盲常領打的現象，在單 A 彩虹面幾乎消失，BTN 的下注率差距卻更大。兩家都過牌，仍要記得翻前留下來的牌有多不同。"
+      }},
     ],
     rule:"比較兩個盲位時，先算頂對佔各自跟注範圍的比例，再找哪些成牌容易被高張反超，值得先收一筆小注。",
     transfer:"BB 翻前已投入比較多，兩手翻牌底池也一樣大嗎？",
@@ -74,8 +104,17 @@ export const contrasts=[
       ],chart:compare(pots,"pot",["SRP","3bet","4bet"],"CO 第一個動作下注的比例")},
       {title:"都快全打了，要打到多大？",paragraphs:[
         "跟 3bet 時，後手 43.1bb、底池 16.3bb，後手與底池的比值（SPR）約 2.64。換成 4bet pot，SPR 只有 35 ÷ 32.5 ≈ 1.08。假設 CO 先打三成池，BTN 跟，轉牌底池 52bb，後手只剩 25.25bb，不到半池就能打光。",
-        "這個 4bet pot，CO 用四成池以內的小注就佔整個範圍的 85.21%。但只看三連面，排除三同花後，小注降到 53.14%，總下注還有 88.52%。兩者相減，有 35.38% 的範圍改用超過四成池的尺寸。再查逐手策略時，值得看哪些超對想先向順聽收大注。",
+        "這個 4bet pot，CO 用四成池以內的小注就佔整個範圍的 85.21%。但只看不含三同花的三連面，小注降到 53.14%，總下注還有 88.52%。兩者相減，有 35.38% 的範圍改用超過四成池的尺寸。再查逐手策略時，值得看哪些超對想先向順聽收大注。",
       ],chart:compare({...pots,family:"run"},"pot",["SRP","3bet","4bet"],"連號組，CO 下四成池以內的頻率","small")},
+      {title:"三連面上，CO 過牌又留下什麼？",paragraphs:[
+        "改看 BTN。先把三個底池翻前的行動排好。單加注池是 BTN 平跟 CO，3bet 池是 BTN 加注被跟，4bet 池則是 BTN 加注後又跟了一次。只有中間這欄輪到 BTN 做持續下注，另外兩欄都是跟注者遇到過牌後決定要不要出手。",
+        "先看最容易誤讀的 4bet 池。三連面上 CO 打了約 89%，剩下一成多才會過牌。BTN 此時面對的牌和剛進翻牌相比，已經扣掉了絕大部分。回到 3bet 池，CO 在三連面只領打約 3%，這次 BTN 看到的卻幾乎是 CO 全部的牌。",
+        "再拿 7🔷6☘️5☘️ 看一次。50bb 的 BTN 拿 98s 有 29% 加到 6.9bb，這部分面對 15bb 全跟。四組乘上 29%，只有約 1.16 組走到 4bet 池。CO 拿 98s 面對 6.9bb 則全跟，沒有一組選擇再加到 15bb。",
+        "所以這個 4bet 池即使 CO 常打，BTN 仍有機會在 765 拿著最大順。要判斷 CO 過牌後 BTN 能不能下注，還得看 CO 把哪些超對留在過牌。三連面報表能帶你找到要查的手牌，不能直接把整組的下注率套到 765。",
+      ],chart:{after:1,
+        ...compare({...pots,role:"ip",family:"run"},"pot",["SRP","3bet","4bet"],"三連面上，CO 過牌後 BTN 的下注率"),
+        colors:"raise",insight:"單加注池和 4bet 池的 BTN 都打約 48%，能輪到他下注的機會卻差很多。估一局裡誰會先打，要先看 CO 把多少牌留在過牌。"
+      }},
     ],
     rule:"比較不同底池時把最後一次加注者、兩邊還有哪些超對和剩多少後手一起寫出來。高頻下注還要拆尺寸。",
     transfer:"3bet pot 裡，CO 過牌後 BTN 打 82.12%。用 100% 減掉這個數字，就是 CO 的領打率嗎？",
@@ -91,24 +130,33 @@ export const contrasts=[
     sections:[
       {title:"先看 AA 是哪一邊在慢打",paragraphs:[
         "30bb 時，BTN 拿 AA 面對 CO 開池全部只跟，根本不會加到 6.3bb。反過來，CO 拿 AA 面對這個 3bet 也全部只跟。所以走到 BTN 3bet、CO 跟的翻牌，只有 CO 有 AA。50bb 時剛好倒過來，BTN 的 AA 會 3bet，CO 的 AA 會 4bet。這次只有 BTN 還拿得到 AA。",
-        "假設 Flop K♥J♥2♥，AA 的六組裡有三組帶 A♥，現在是超對加堅果同花聽牌。另外三組沒有紅心。面對加注，帶 A♥ 的三組就算已經落後成花，轉牌還有機會反超。把六組混在一起算平均，就看不出這個差別。",
+        "假設 Flop K❤️J❤️2❤️，AA 的六組裡有三組帶 A❤️，現在是超對加堅果同花聽牌。另外三組沒有紅心。面對加注，帶 A❤️ 的三組就算已經落後成花，轉牌還有機會反超。把六組混在一起算平均，就看不出這個差別。",
       ],chart:compare(flush,"depth",[30,50],"三同花組，CO 領打的比例")},
       {title:"CO 過牌，BTN 會少打嗎？",paragraphs:[
         "CO 過牌後，BTN 在 30bb 打 79.13%，50bb 打 79.71%，都接近八成。反過來算 CO 領打三成池被跟的情況。30bb 剩 23.7 − 4.53 = 19.17bb，底池 24.16bb，轉牌推不到八成池。50bb 剩 38.21bb，底池 26.08bb，轉牌要推將近一倍半底池。",
-        "AA 留在哪一邊、領打被跟後剩多少籌碼，都值得查。但三同花裡還有 A 高面，這時誰都拿不到同花色的 A。要驗證帶 A♥ 的 AA 對領打有多少影響，得固定 K♥J♥2♥ 這一面，分開看六組 AA 的策略。",
+        "AA 留在哪一邊、領打被跟後剩多少籌碼，都值得查。但三同花裡還有 A 高面，這時誰都拿不到同花色的 A。要驗證帶 A❤️ 的 AA 對領打有多少影響，得固定 K❤️J❤️2❤️ 這一面，分開看六組 AA 的策略。",
       ],chart:compare({...flush,role:"ip"},"depth",[30,50],"三同花組，CO 過牌後 BTN 的下注頻率")},
+      {title:"大約都打八成，對手會打多大？",paragraphs:[
+        "先分清兩次下注。CO 領打用的是翻牌剛發出時的範圍。BTN 的下注只看 CO 已經過牌的情況。各自用總下注率減去四成池以內的比例，就知道有多少牌願意出更高的價錢。",
+        "以 30bb 為例，CO 領打有 17.81%，光是小注就有 17.45%。換成 BTN 面對過牌，約 79% 的下注率裡也有約 74 個百分點來自小注。CO 拿強牌想過牌加注，經常等得到對手出手，卻很少直接等到大注。",
+        "回到 K❤️J❤️2❤️。30bb 時，CO 拿 T9s 面對 3bet 全部跟注。若手上是 T❤️9❤️，已經成花。假設對手是 A❤️K♠️，他只有一對 K，卻有機會靠第四張紅心反超。打小被跟、過牌等對手打小再加注，或讓他免費看轉牌，這三種結果各值多少，取決於對手哪幾手會選擇跟著過牌。",
+        "轉牌若是 Q❤️，T❤️9❤️ 反而排出 9 到 K 的同花順。看到對手有 A❤️，也得核對哪些紅心實際上讓自己贏。這個例子說明，研究單色面除了找 A 在哪裡，還要保留底牌和公牌連成順子的細節。",
+      ],chart:{after:1,label:"三同花面，輪到各自決策時打超過四成池的比例",unit:"%",colors:"raise",
+        rows:pairedRows(flush,[["CO",{role:"oop"}],["BTN",{role:"ip"}]],[30,50],"above40","depth"),
+        insight:"從 30bb 到 50bb，CO 和 BTN 使用較大尺寸的方向剛好相反。尤其 BTN 看似都打八成，過牌想等他打大時，50bb 更常等不到。"
+      }},
     ],
-    rule:"遇到單色面，先找同花色的 A 會在哪些組合裡。再算下注被跟後的 SPR，最後才看整體 equity 能解釋多少。",
+    rule:"遇到單色面，先找同花色的 A 會在哪些組合裡。再算下注被跟後剩多少後手，最後才看整體權益能解釋多少。",
     transfer:"30bb 這個領打策略主要是直接推嗎？",
     resolution:"領打 17.81% 裡面，17.45 個百分點是四成池以內。大的尺寸合計只剩 0.36 個百分點，還不確定其中多少是全下。",
   },
   {
     id:"rare-fourbet",matchup:rare,
     title:"99.75% 都會 c-bet，這條線值得優先練嗎？",
-    intro:"50bb，BTN 開到 2.3bb，BB 加到 9.8bb，BTN 再加到 18bb，BB 跟。底池 37.5bb。大盲過牌後，BTN 平均下注 99.75%。要把它當成實戰規則，先回頭看翻前。",
+    intro:"先看一條罕見的行動線。50bb，BTN 開到 2.3bb，BB 加到 9.8bb，BTN 再加到 18bb，BB 跟。底池 37.5bb。大盲過牌後，BTN 平均下注 99.75%。這次要用這個邊界案例，練習判斷報表值不值得花時間研究。",
     tags:["ChipEV","50bb","80bb","BTN","BB","4bet","低頻分支"],
     question:"如果要決定這個策略值不值得優先練，還少看哪個數字？",
-    feedback:"BTN 面對 9.8，只有 0.0106% 加到 18。這個 4bet 尺寸幾乎用不到。練習時，應該優先看 BTN 更常採用的行動。",
+    feedback:"BTN 面對 9.8bb，只有 0.0106% 加到 18bb。這個 4bet 尺寸幾乎用不到。練習時，應該優先看 BTN 更常採用的行動。",
     sections:[
       {title:"1,755 類翻牌很完整，怎麼還是要小心？",paragraphs:[
         "BTN 在這條線平均有 69.63% equity。這麼高，應該有很多 AA 吧？實際上 BTN 面對 9.8bb，AA 全跟，AKo 全推。整個範圍有 9.087% 會直接推，這些牌和只跟的 AA 都不會出現在這個 4bet pot。",
@@ -118,6 +166,16 @@ export const contrasts=[
         "80bb，BTN 同樣開到 2.3bb，BB 加到 10.2bb，BTN 加到 22bb 的頻率是 2.6057%。拿到 AA 有 17.5% 會用這個尺寸。BB 跟了以後，SPR 約 58 ÷ 45.5 ≈ 1.27，比 50bb 時的 32 ÷ 37.5 ≈ 0.85 高。",
         "BB 過牌後，80bb 的 BTN 整體打 83.34%，光小注就佔整個範圍的 75.09%。50bb 的 BTN 幾乎全打，小注卻只有 39.42%。如果把 50bb 那條線套到 80bb，除了打太多，還會把太多牌放進大注。",
       ],chart:compare(rare,"depth",[50,80],"同一決策，四成池以內的小注頻率","small")},
+      {title:"把一萬次決策換成手牌，剩下哪幾組？",paragraphs:[
+        "先只看 QQ 和 AKs。翻前桌面還沒有公牌，QQ 最多六組，AKs 有四組。50bb 時 QQ 只有 0.5% 加到 18bb，乘起來是 0.03 組。AKs 選這個尺寸的比例有 1%，也只有 0.04 組。兩手合起來，連一整組的十分之一都不到。",
+        "80bb 時，四組 AKs 全部加到 22bb，QQ 也留下約 1.77 組。假設翻牌 A🔷6♠️2❤️，四組 AKs 裡可以留下三組頂對頂踢腳。跟 50bb 那條只有零點幾組強牌的線相比，現在你能說得出哪些牌真的在用這個尺寸。",
+        "那 80bb 要先練哪種翻牌？大盲過牌後，單 A 彩虹面 BTN 約 96% 下注，幾乎都打小。改成三連面，下注只剩約 72%，四成池以內的部分又降到約 54%。同樣的 AKs 在 A62 已經是頂對，到了 765 卻得另外看花色和能逼走哪些口袋對。",
+        "這樣檢查，能把時間用在兩個真正不同的決策上。50bb 先分清面對 3bet 哪些牌要跟、哪些要直接推。80bb 才沿著小 4bet 被跟的路線，練習同一手高張遇到兩種翻牌怎麼改。",
+      ],chart:{after:1,label:"BTN 選擇非全下 4bet，個別手牌留下的組數",unit:" 組",colors:"raise",
+        rows:["QQ","AKs"].flatMap(h=>[[50,18],[80,22]].map(([d,size])=>
+          [d+"bb "+h,handCombos("d"+d+"-BTN-BB-3",h,"R"+size)])),
+        insight:"50bb 的小 4bet 裡，連 QQ 和 AKs 加起來都不到 0.1 組。80bb 卻只靠 AKs 就有四組，這時才值得沿著後續翻牌，研究沒中對怎麼打。"
+      }},
     ],
     rule:"發現很極端的報表，先退回上一街檢查有多少牌選這個尺寸，再評估選錯會損失多少。罕見分支的高頻動作不直接當成實戰規則。",
     transfer:"如果 50bb 的 BTN 把所有 AA 和 KK 都加到 18bb，這份報表還適用嗎？",

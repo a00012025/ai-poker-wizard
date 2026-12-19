@@ -51,7 +51,7 @@ export function actionShares(n,hand){
   return result;
 }
 
-function name(key){
+export function lineName(key){
   const [seat,other]=key.split('-');
   if(!other)return seat+' 開池決策';
   if(other==='limp')return 'BB 對 SB 補盲';
@@ -146,7 +146,7 @@ export function strategyText(parts){
       ...Object.keys(labels).map(k=>mix?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
   return [
-    `# ICM 翻前比較 · ${name(spot)} · ${hand||'全範圍'} · ${labels[metric]}`,
+    `# ICM 翻前比較 · ${lineName(spot)} · ${hand||'全範圍'} · ${labels[metric]}`,
     `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
     `選定的壓力方向為 ${seats[h]} → ${seats[v]}。BF 是打光時損失與收益的獎金期望比值。RP 是相對 ChipEV 額外需要的勝率，單位百分點。策略欄是輪到行動者時的分配，會受其餘玩家影響，不能單靠這一對的 RP 推論。`,
     '## '+(final?'決賽桌籌碼分布':'固定八家籌碼看不同賽程'),
@@ -172,7 +172,7 @@ export function strategyPanel(el,t,h,v,final,preferred={}){
     const ref=baseline(t,spot);
     const desc=ref?'ChipEV 對照保持八家籌碼相同。'+(nodes[ref].gametype==='MTTGeneral_8m'?'非等碼採 Single Size 解。':'')+
       '下注尺寸和到達範圍可能不同。':'沒有相同籌碼分布和行動類型的 ChipEV 解。';
-    const filters=selectControl(state,'spot','行動線',Object.fromEntries(lines.map(k=>[k,name(k)])))+
+    const filters=selectControl(state,'spot','行動線',Object.fromEntries(lines.map(k=>[k,lineName(k)])))+
       selectControl(state,'hand','手牌',{'':'全範圍',...samples})+
       selectControl(state,'metric','比較行動',labels);
     const allOpen=el.querySelector('[data-panel=variants]')?.open;

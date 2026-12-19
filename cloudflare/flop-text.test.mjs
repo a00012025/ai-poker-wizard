@@ -28,9 +28,9 @@ test('family export shows chart, counts, range mix and examples for a selected c
   assert.match(doc,/^# .*三同花/);
   assert.match(doc,/286.*1,144/);
   assert.match(doc,/30bb.*81\.81%.*60\.61%.*57\.02%.*3\.739/);
-  assert.match(doc,/7♥6♥4♥.*46\.73%/);
-  assert.match(doc,/A♥J♥T♥.*99\.97%/);
-  assert.match(doc,/K♥7♥3♥.*81\.83%/);
+  assert.match(doc,/7❤️6❤️4❤️.*46\.73%/);
+  assert.match(doc,/A❤️J❤️T❤️.*99\.97%/);
+  assert.match(doc,/K❤️7❤️3❤️.*81\.83%/);
   assert.match(doc,/三同花.*60\.61%/);
   assert.match(doc,/https:\/\/app\.gtowizard\.com\/solutions/);
 });

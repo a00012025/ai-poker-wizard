@@ -1,4 +1,4 @@
-import {events,historyText,stageText,boardText} from './notation.js';
+import {events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
 import {share} from './share.js';
 import {actionColors,actionColor} from './action-colors.js';
 import {evidenceStyle} from './evidence-style.js';
@@ -41,7 +41,7 @@ function value(n) {
 
 function cards(board) {
   return (board.match(/../g) || []).map(([rank,suit]) =>
-    `<span class="ev-card ev-${suit}">${boardText(rank+suit)}</span>`).join("");
+    `<span class="ev-card ink-${suit}">${boardText(rank+suit)}</span>`).join("");
 }
 
 export function actionLabel({code,jam},n){
@@ -58,16 +58,9 @@ export function actionLabel({code,jam},n){
   return (bet?'下注 ':'加到 ')+amount;
 }
 
-function ink(node,i) {
-  const action=node.actions[i];
-  if(actionColor(action)!==actionColors.raise)return actionColor(action);
-  const offset=node.actions.slice(0,i).filter(a=>actionColor(a)===actionColors.raise).length;
-  return [actionColors.raise,'#d75059','#872035','#e47e78','#711726','#ed9e99'][offset]||actionColors.raise;
-}
-
 function bar(node, frequencies) {
-  const parts=node.actions.map((_,i)=>frequencies[i]?
-    `<i style="flex:${frequencies[i]};background:${ink(node,i)}"></i>`:'');
+  const parts=node.actions.map((a,i)=>frequencies[i]?
+    `<i style="flex:${frequencies[i]};background:${actionColor(a,node)}"></i>`:'');
   return `<span aria-hidden="true" class="ev-bar">${parts.join('')}</span>`;
 }
 
@@ -96,11 +89,11 @@ function heading(group,index){
   const node=group[index];
   const picker=group.length>1?`<select data-ev-node aria-label="切換情境">
     ${group.map((n,i)=>`<option value="${i}" ${index===i?'selected':''}>${index===i?
-      `切換情境  ${i+1} / ${group.length}`:`${i+1} · ${caption(n)} · ${stageText(n)}`}</option>`).join('')}</select>`:'';
+      `切換情境  ${i+1} / ${group.length}`:`${i+1} · ${optionCards(caption(n))} · ${stageText(n)}`}</option>`).join('')}</select>`:'';
   return `<div class="ev-context"><div class="ev-row">
       <strong>${node.actor} <span>${node.depth}bb</span></strong><span>${stageText(node)}</span><span>底池 ${node.pot}bb</span>${picker}
     </div>${node.board?`<div class="ev-board">${cards(node.board)}</div>`:''}
-    <div class="ev-path">${historyText(node)}</div>
+    <div class="ev-path">${inlineCards(historyText(node))}</div>
     <details><summary>座位、籌碼與翻前動作</summary>${positions(node)}</details></div>`;
 }
 
@@ -109,8 +102,8 @@ function rangeSummary(node) {
   const eq=players.length?`<div class="ev-equity">範圍權益　${players.map(([seat,x])=>`${seat} <b>${pct(x)}</b>`).join('　')}</div>`:'';
   return `<div class="ev-head">${node.actor} 全範圍</div>
     ${bar(node,node.actions.map(a=>a.freq))}
-    <div class="ev-legend">${node.actions.map((a,i) => a.freq?
-      `<span><i style="--ink:${ink(node,i)}"></i>${actionLabel(a,node)} <b>${pct(a.freq)}</b></span>`:'').join('')}</div>${eq}`;
+    <div class="ev-legend">${node.actions.map(a => a.freq?
+      `<span><i style="--ink:${actionColor(a,node)}"></i>${actionLabel(a,node)} <b>${pct(a.freq)}</b></span>`:'').join('')}</div>${eq}`;
 }
 
 export function matrixCells(node) {
@@ -132,7 +125,7 @@ export function approximate(node,key){
 }
 
 const lossBands=["＜0.005","0.005–0.025","0.025–0.1","0.1–0.5","0.5–1","≥1"];
-const lossColors=['#087b69','#278d9e','#8275b3','#cb8523','#ca5a3d','#ad1d3c'];
+const lossColors=[actionColors.call,'#278d9e','#8275b3','#cb8523','#ca5a3d',actionColors.raise];
 
 export function costCell(node,choice,key){
   const i=matrixCells(node).findIndex(c=>c.name===key);
@@ -147,15 +140,15 @@ function matrix(node,key,choice,filter) {
   const controls=node.costs?`<div class="ev-tabs" role="group" aria-label="選擇矩陣指標">
     <button data-cost="-1" aria-pressed="${!costs}">最高頻行動</button>
     ${node.actions.map((a,i)=>`<button data-cost="${i}" aria-pressed="${choice===i}">都${actionLabel(a,node)}</button>`).join('')}</div>`:'';
-  const buttons=matrixCells(node).map(({name,action,index},i)=>{
-    const tint=costs?lossColors[costs[i]]:action&&ink(node,+index);
+  const buttons=matrixCells(node).map(({name,action},i)=>{
+    const tint=costs?lossColors[costs[i]]:action&&actionColor(action,node);
     const text=costs?lossBands[costs[i]]&&'損失 '+lossBands[costs[i]]+' bb':action&&actionLabel(action,node);
     const label=name+' · '+(text||'無資料')+(node.hands[name]?' · 含 EV':'');
     return `<button data-hand="${name}" data-shape="${shape(name)}" data-full="${!!node.hands[name]}" tabindex="${name===key?0:-1}"
       ${tint?`style="--ink:${tint}"`:'class="ev-missing"'} aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}</button>`;
   });
   const legend=costs?lossBands.map((b,i)=>`<span><i style="--ink:${lossColors[i]}"></i>${b}</span>`):
-    node.actions.map((a,i)=>`<span><i style="--ink:${ink(node,i)}"></i>${actionLabel(a,node)}</span>`);
+    node.actions.map(a=>`<span><i style="--ink:${actionColor(a,node)}"></i>${actionLabel(a,node)}</span>`);
   const hint=costs?'固定選這個行動，比各手最高 EV 少幾個 bb？區間含下界、不含上界。未重算對手的反制。':
     '底色顯示這手牌最常用的行動。點選看混合頻率，有底線的牌另附 EV。';
   const types=[['p','口袋對'],['s','同花'],['o','不同花'],['all','全部']];
@@ -194,10 +187,10 @@ function mainAction(node,key) {
 function detail(node,key,raw) {
   const rows=strategyRows(node,key);
   if(!rows)return `<div class="ev-note">${mainAction(node,key)}</div>`;
-  const cells=rows.map(({action,freq,ev,loss},i)=>
-    `<div class="ev-numbers">
-      <span><i style="--ink:${ink(node,i)}"></i>${actionLabel(action,node)}</span>
-      <span><span class="ev-scale" aria-hidden="true"><i style="width:${100*freq}%;background:${ink(node,i)}"></i></span><b>${pct(freq)}</b></span>
+  const cells=rows.map(({action,freq,ev,loss})=>
+    `<div class="ev-numbers" style="--ink:${actionColor(action,node)}">
+      <span><i></i>${actionLabel(action,node)}</span>
+      <span><span class="ev-scale" aria-hidden="true"><i style="width:${100*freq}%"></i></span><b>${pct(freq)}</b></span>
       <span class="${loss===0?'ev-best':''}">${value(raw?ev:loss)}</span>
     </div>`).join('');
   const note=residual(node,key);
@@ -230,7 +223,7 @@ function compare(group, current, key) {
   const buttons=group.map((node,i)=>{
     const freq=node.hands[key]?.freq;
     return `<button data-node="${i}" aria-pressed="${i===current}">
-      <span><b>${i+1}　${caption(node)}</b><small>${stageText(node)}</small></span>
+      <span><b>${i+1}　${inlineCards(caption(node))}</b><small>${stageText(node)}</small></span>
       <span>${freq?bar(node,freq)+actionMix(node,freq):mainAction(node,key)}</span></button>`;
   });
   return `<summary>${key} 在其他情境怎麼打？</summary>

@@ -1,6 +1,7 @@
 import nodes from './data.js';
 import pressure from './icm.json' with {type:'json'};
-import {pct} from './frequency.js';
+import {gap,pct} from './frequency.js';
+import {opposition} from './opposition.js';
 
 const equal=['t17311','t17468','t17257'];
 const btn=equal.map(k=>k+'-BTN');
@@ -13,6 +14,8 @@ const code=c=>a=>a.code===c;
 const call=code('C');
 const chart=(label,rows,unit='%')=>({label,rows,unit});
 const series=(ids,action,hand,label=hand)=>ids.map(k=>[nodes[k].depth+'bb · '+label,pct(k,action,hand)]);
+const against=(id,h,action='C')=>opposition(nodes[id],h).find(g=>g.code===action);
+const connectors=['98s','87s','76s'];
 const bb=defend[2],chip='c20-BB-BTN',four='t17257-BB-BTN4';
 const mixed='t17687-BTN',mixedChip='s17687-BTN';
 function pressureRows(){
@@ -39,6 +42,19 @@ export const shortFinal=[
         '15bb 的大盲面對 BTN 推，A9o 蓋而 ATo 接。BTN 拿 A9o 時，碰到接推的 ATo 會被壓制。換成 BTN 也拿 ATo，兩家更常平分底池。這只能解釋其中一種對位，還得看 BB 其他會接的牌和小盲的反應。',
         '再用 BTN 直接推的 EV 減掉小開的 EV。A9o 是 −0.00200，ATo 是 +0.01690，單位沿用這個決策點的 GTOW EV。兩手推牌率差了快八十個百分點，A9o 推跟小開的價值卻很接近。',
       ],chart:chart('BTN 直接推的比例',[...series(btn,jam,'A9o'),...series(btn,jam,'ATo')])},
+      {title:'把 A 換掉，15bb 還有哪些牌適合直接推？',paragraphs:[
+        '拿三手同花連張來試。10bb 時，98s、87s、76s 全推。到了 15bb，98s 還是幾乎全推，87s 約三分之一開 2bb，76s 乾脆全蓋。先看推比開 2bb 多賺多少，接著別忘了問第二個問題，小開能不能贏過蓋牌？',
+        '87s 小開只比蓋多 0.00109，76s 小開已經比蓋少 0.00175。兩手小開都接近打平。比較需要避免的錯誤，是看到 98s 還能推，順手把下面兩格也一起推掉。',
+      ],chart:{...chart('等碼 15bb，BTN 推的 EV 減開 2bb 的 EV',
+        connectors.map(h=>[h,gap(btn[1],h,'R15','R2')]),' GTOW EV'),colors:null,
+        insight:'往下移一格，直接推就輸給小開。再往下移一格，小開也開始輸給蓋牌。同一類牌有兩道分界，不能只問適不適合推。'}},
+      {title:'被跟時都剩三成三，98s 多了什麼？',paragraphs:[
+        '假設 SB 已經蓋牌，只看 BB 接推的範圍。扣掉 BTN 的底牌再依組數加權，98s、87s、76s 被接的估算勝率分別約 33.3%、33.0%、33.0%。既然差得這麼少，換個方向看，哪一手能減少被跟的機會？',
+        'BB 拿 77 全蓋，88 約八成接，99 全接。BTN 拿 76s，這三種口袋對裡只擋到原本就不接的 77。換成 87s，少掉三種 88，按八成的跟注率折算，少約 2.4 組。再換成 98s，除了擋 88，又多擋了三組會接的 99。',
+        '這是能從 BB 的範圍驗證的一項好處。要解釋 BTN 整個推牌決定，還得把小盲先接的情況、兩盲都跟的情況，以及小開後的價值一起納入。',
+      ],chart:{...chart('固定 BTN 這手牌，大盲還能接推的估算組數',
+        connectors.map(h=>[h,+against(catchJam[1],h).weight.toFixed(2)]),' 組'),colors:'call',
+        insight:'三手被接後的勝率幾乎一樣，98s 卻能拿掉五組多的大盲跟注。先找到對手最小會接的口袋對，就知道哪張連牌開始有阻擋價值。'}},
     ],
     rule:'盲注一漲，先重算無人抵抗能拿到自己籌碼的幾成，再看邊界牌要換尺寸還是退出範圍。',
     transfer:'87s 在 10bb 直接推，到了 20bb 是不是只要改成開小就好？',
@@ -61,6 +77,14 @@ export const shortFinal=[
         '例如 66，ChipEV 接比蓋多 2.117bb，決賽桌同一條線卻是純蓋。等碼打光，輸了拿第八名，贏了有四分之一籌碼，卻還沒拿到冠軍獎金。這兩個結果的獎金價值不對稱，兩套解裡 BTN 的推牌組成也跟著改變。',
         '等額輸贏時，泡沫因子（BF）約 1.71，打平要約 63.1% 勝率，比五成多出的 13.1 個百分點叫風險溢價。實際上 BB 蓋掉還有 9bb，跟贏拿 21.5bb。相對於蓋牌，跟輸少 9bb，跟贏多 12.5bb，輸贏金額不同，不能直接把 41.9% 加上 13.1 個百分點當成精確答案。',
       ],chart:chart('同樣 10bb，BB 整體接推比例',[['ChipEV',pct('c10-BB-BTN',call)],['決賽桌',pct(catchJam[0],call)]])},
+      {title:'哪一桌開始連踢腳大一格也不夠？',paragraphs:[
+        '把大盲手上的兩張牌扣掉，依 BTN 選擇全下的組合數，估算 A9o 和 ATo 各自發到河牌能分到多少底池。這裡以平手各分一半計算，部分混合頻率經過取整，不能拿小數點後的差距決定要不要跟。',
+        '15bb 的 ATo 比 A9o 多了約四個百分點。到了 20bb，ATo 還是比 A9o 好，對上新的全下範圍卻只剩約 55%。同時底池賠率變差，BB 蓋掉還能保有 19bb。兩項變化都讓接推更難，跟注相對蓋牌的 EV 因此從正值變成負的 0.40675。',
+        '如果有人說 ATo 領先對手範圍，這裡可以同意他的勝率估計，卻仍然選擇蓋牌。要決定值不值得賭上整場比賽，光知道領不領先還不夠。',
+      ],chart:{...chart('BB 對 BTN 推牌範圍的估算勝率',
+        [1,2].flatMap(i=>['A9o','ATo'].map(h=>[nodes[btn[i]].depth+'bb '+h,
+          +(100*against(btn[i],h,nodes[btn[i]].actions.find(jam).code).eq).toFixed(2)]))),colors:null,
+        insight:'四個數字全部超過五成，BB 卻只接其中一手。BB 的牌力要和跟輸的代價一起看，不能把五成當成決賽桌的跟注線。'}},
     ],
     rule:'先用死錢算籌碼價格，然後查對方真的用哪些牌推。接輸會出局時，再把跟贏、跟輸、蓋牌後的籌碼各換成獎金期望。',
     transfer:'10bb 既然 A9o 都能接，A5s 有同花又能成小順，要不要一起接？',
@@ -84,6 +108,18 @@ export const shortFinal=[
         'A5s 會把對方 AA 從 6 組減到 3 組，AKo 從 12 組減到 9 組。66 沒擋到這些牌。兩套解裡都有這個效果，差別在於 BTN 願意拿哪些牌接。決賽桌 BTN 小開面對推，只有約 21.1% 跟。若跟注範圍裡大 A 和大對占比高，擋到這些牌就可能特別有用。',
         '再看選錯行動的成本。決賽桌 A5s 推比跟只多 0.00223，66 推卻比跟少 0.04232。兩套解的 BB 小 3bet 尺寸也不同，ChipEV 加到 6bb，決賽桌加到 5bb。這次固定了碼量和開池大小，後續可選的動作仍有差。',
       ],chart:chart('20bb 大盲面對 2bb，兩手牌的直接推比例',['66','A5s'].flatMap(h=>[chip,bb].map(k=>[h+(k===chip?' 籌碼':' 決賽桌'),pct(k,jam,h)])))},
+      {title:'20bb 的 TT，推完會多遇到哪些願意接的牌？',paragraphs:[
+        '讓 BTN 先開 2bb，再只留下會接 BB 全下的牌。按兩次決策的頻率加權，扣掉 BB 手上的兩張 T，估算 TT 被跟時還能分到多少底池。10bb 到 20bb，勝率一路往上走，偏偏中間那桌最不想推。',
+        '15bb 的 BTN 拿 99 已經沒有多少走小開再跟。20bb 卻有約 3.93 組 99，連 77 都有約 1.3 組願意小開再接。這些正好是 TT 想遇到的牌。但 10bb 偷到一樣的 4.5bb，相對於 BB 剩下的 9bb，分量遠比 20bb 時重。被跟勝率只算到其中一種結果。',
+      ],chart:{...chart('BB 拿 TT 推回去，遇到 BTN 跟注的估算勝率',
+        equal.map(id=>[nodes[id+'-BTN'].depth+'bb',+(100*against(id+'-BTN-BB3-jam','TT').eq).toFixed(2)])),colors:null,
+        insight:'10bb 被接最不舒服，仍然常推。除了攤牌勝率，還要算直接收池能增加幾成籌碼，以及平跟能保留多少價值。'}},
+      {title:'把 A5s 擋掉的強牌算回去',paragraphs:[
+        '20bb 的 BB 拿 66，按 BTN 的小開和接推頻率重建，大約還有 72 組會接。換成 A5s，剩約 60 組。A5s 同時也會擋掉一部分原本打算小開再蓋的牌，所以分母要跟著重算。',
+        '算完以後，兩手面對的跟注率只差約兩個百分點。這個差距能抵銷多少攤牌劣勢？A5s 被接時估算勝率約 32%，66 約 36%。更能打的那手偏偏還有很好的平跟機會，這才是比較兩手該不該推時最容易漏掉的選項。',
+      ],chart:{...chart('20bb 大盲推回去，估算 BTN 小開後的跟注率',
+        ['66','A5s'].map(h=>[h,+(100*against(equal[2]+'-BTN-BB3-jam',h).share).toFixed(2)])),colors:'call',
+        insight:'擋掉約十二組跟注，跟注率卻只差兩個百分點。估計一次全下能打蓋多少牌，得同時重算會跟和會蓋的組數。'}},
     ],
     rule:'想簡化混合策略，先查慣用的動作比最佳選擇少多少 EV。即使三桌的推牌率差很多，也可能只有一桌選錯比較傷。',
     transfer:'如果 BB 在 15bb 拿 TT 改成小 3bet 到 4bb，會比直接推少損失一點嗎？',
@@ -97,7 +133,7 @@ export const shortFinal=[
     question:'其他條件不變，K5o 換成 K8o，BB 小 3bet 的比例會怎麼變？',
     feedback:'K5o 約 42.2% 加到 5bb，K8o 只剩 4.2%。頻率差了十倍，兩手牌放棄平跟的代價也差這麼多嗎？',
     sections:[
-      {title:'換了一張 kicker，兩個行動到底差多少？',paragraphs:[
+      {title:'換一張踢腳，平跟和小加注差多少？',paragraphs:[
         '先把 K5o 和 K8o 放在 AKo、AA 旁邊。四手牌都能加到 5bb，強牌幾乎每次都加，兩手弱 K 的分配卻差很多。',
         '比較加到 5bb 和平跟，K5o 是平跟多 0.00011，K8o 則是加注多 0.00012。K8o 加注 EV 略高，頻率卻低得多。這點落差可能來自 solver 收斂誤差，兩手各自的兩個選項都很接近。',
         '看一手實際會被打掉的牌。BTN 拿 K6s 全部小開，碰到 5bb 有 99.6% 蓋掉。假設 BB 只跟，翻牌 K32，K8o 能靠踢腳領先 K6s，K5o 卻落後。對 K8o 而言，讓 K6s 留在底池就多了一個好處。',
@@ -113,6 +149,13 @@ export const shortFinal=[
         'BB 遇到 10bb 約 55.4% 蓋、43.6% 推，平跟不到 1%。K5o 在這裡也全蓋。直接推跟加到 10bb 都能讓 K5o 蓋牌，要理解 AA 為什麼挑小尺寸，得找出會對兩個尺寸做不同決定的牌。',
         '再換到 10bb 和 15bb，BB 都加到 4bb。BTN 拿 AA，前者全推、後者全跟。假如補完 2bb，底池同樣是 9.5bb，後手卻分別只剩 6bb 和 11bb。這兩套解都沒有再加一次但不打光的選項，不能套用 20bb 時加到 10bb 的打法。',
       ],chart:chart('BTN 拿 AA 面對小 3bet 的直接推比例',series(reraise,jam,'AA'))},
+      {title:'AA 加到 10bb，多留下哪些會打光的牌？',paragraphs:[
+        '先把 BTN 的兩張 A 扣掉。遇到 10bb，BB 還有約 26 組會主動推回來。遇到 20bb，卻只剩約 20 組會接。兩次 BB 都要再放 15bb，差在第一種情況還有機會逼 BTN 蓋牌。',
+        '像 T8o，面對直接推就蓋，面對 10bb 卻還有約 0.8 組推回去。AA 當然樂於接下來。這裡用部分取整的混合頻率估算，只比較打光的分支，平跟 5bb 還能多賺多少，得另外看翻後。',
+      ],chart:{...chart('BTN 拿 AA，估算 BB 翻前打光的組數',[
+        ['對 10 再推',+against(four,'AA','R20').weight.toFixed(2)],['對 20 跟',+against(four+'-jam','AA').weight.toFixed(2)]
+      ],' 組'),colors:['jam','call'],
+        insight:'兩個尺寸都能打蓋 K5o，只有小尺寸還留得住部分會推來偷池的牌。從這群牌找，才看得出 AA 留給對手最後一次加注機會的價值。'}},
     ],
     rule:'學小 3bet 時，先把被推要蓋跟被推要接的牌各挑一手。最容易犯的大錯往往在付了第一筆錢以後。',
     transfer:'假設 BB 拿 K5o 加到 5bb，只有對方蓋牌才會贏，一旦對方繼續就損失全部新增投入。46% 的蓋牌率夠嗎？',
@@ -121,7 +164,7 @@ export const shortFinal=[
   {
     id:'ft-between',focus:'22',title:'BTN 有 20bb，只有小盲能讓你出局，22 怎麼反而要蓋？',
     tags:['決賽桌','ICM','ChipEV','20bb','BTN','SB','BB','非等碼'],
-    nodeIds:[mixed,mixedChip,btn[2],'c20-BTN','t17687-BB-BTN','s17687-BB-BTN'],
+    nodeIds:[mixed,mixedChip,btn[2],'c20-BTN','t17687-BB-BTN','s17687-BB-BTN',catchJam[2],'t17687-BB-BTN-jam'],
     intro:'千人賽決賽桌，從 UTG 到 BB 依序是 23、29、75、35、15、20、26、17bb。一路蓋到 BTN，SB 能淘汰 BTN，BB 最多只能贏走 17bb。等碼 20bb 時兩盲都能淘汰 BTN，為什麼那桌能推的 22，到這桌卻要蓋？',
     question:'把這八家相同的碼量放進 ChipEV 解，輪到 BTN 拿 22，會怎麼打？',
     feedback:'ChipEV 推比蓋多約 0.256bb。決賽桌兩個尺寸都比蓋差。把另外五家的碼量一起列出來，就看得出 BTN 輸掉一手後，在全桌的籌碼排名會掉到哪裡。',
@@ -134,12 +177,17 @@ export const shortFinal=[
       {title:'先換碼量，再換計分方式',paragraphs:[
         '先比較兩張決賽桌。20bb 等碼 BTN 推 10.7%，換成這桌只推 2.9%。拿 22，等碼推比蓋多 0.01043。換成非等碼，推比蓋少 0.02284，開 2bb 也少 0.02958。兩桌的 22 都接近開池範圍的邊界。',
         '再固定整桌籌碼，把非等碼決賽桌換成 ChipEV，直接推從 2.9% 增加到 8.5%，22 又回到純推。這次碼量相同，但對手也換了策略。像 BB 面對 2bb，決賽桌能加到 5bb，ChipEV 則是 6bb。比較時仍得考慮後續的加注尺寸。',
-        '實戰可以先查兩盲願意拿哪些中對接推。22 擋不到任何更大的口袋對，如果兩盲連兩張高牌也多接一些，BTN 直接收池的機會就會減少。這得靠實際跟注範圍驗證，RP 本身看不出哪一手一定接。',
       ],chart:chart('BTN 有 20bb，首入池直接推的比例',[['等碼 FT',pct(btn[2],jam)],['非等碼 FT',pct(mixed,jam)],['非等碼籌碼',pct(mixedChip,jam)]])},
       {title:'22 要蓋，其他口袋對和同花連張呢？',paragraphs:[
         '這桌拿 66 約 68% 小開、32% 推。小開跟推的 EV 分別是 0.01807 和 0.01751。22 兩個都負，66 兩個都正。不能因為 22 退出範圍，就把所有小對子一起拿掉。',
         'JTs 在 ChipEV 約 71% 推，決賽桌只剩 12%。但決賽桌 JTs 小開的 EV 是 0.04584，推是 0.04562。頻率變化明顯，兩個選擇的價值卻很接近。實戰想多用小開，先確認開到 2bb 以後，碰到兩盲反擊分別該怎麼打。',
       ],chart:shareMixed()},
+      {title:'大盲真的多接了嗎？',paragraphs:[
+        '固定 BTN 直接推、SB 已經蓋掉。等碼桌的大盲約接 6.8%，非等碼桌增加到約 8.7%。先找口袋對的分界。第一桌幾乎要到 88 才接，第二桌的 77 已經幾乎全接。BTN 若是拿 22，這多出來的六組一組都擋不到。',
+        'ATo 也從全蓋變成幾乎全接。BB 在非等碼桌只需再補 16bb，等碼桌卻要 19bb。願意接的牌確實不同，但兩桌 BTN 推的組成、跟注價格與獎金壓力一起變了。這張圖只回答大盲如何回應，還不能推算兩盲都蓋的機率。',
+      ],chart:{...chart('BTN 推 20bb，小盲蓋，BB 接推比例',
+        ['77','ATo'].flatMap(h=>[[h+' 等碼',pct(catchJam[2],call,h)],[h+' 非等碼',pct('t17687-BB-BTN-jam',call,h)]])),colors:'call',
+        insight:'整體只多接約兩個百分點，兩手邊界牌卻幾乎整格換了打法。拿 22 推時，放進來的 77 和 ATo，對自己的威脅也不一樣。'}},
     ],
     rule:'把覆蓋關係往兩邊算。自己輸了會剩多少，對手如果接輸又會剩多少。再用同一組籌碼的 ChipEV 解查哪些差別在獎金加入以前就存在。',
     transfer:'這桌如果只有 BB 跟，BTN 推 20bb 以後看見的最後底池是不是 41.5bb？',

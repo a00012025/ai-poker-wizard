@@ -231,8 +231,8 @@ export function ranges(el,parts){
       <aside><div class="eyebrow">${depth}bb · ${opener} 對 ${defender}</div>
       ${node?`<h3>${node.actor} ${levels[level]}</h3>
         ${examplePanel(insight)}
-        ${insight.combo?note('查看 '+node.actor+' 整個範圍的分配',`<p>${historyText(node)}。</p>${facts(node.actions.map(a=>[actionLabel(a,node),a.freq,actionColor(a)]))}`):
-          `<p>${historyText(node)}。</p>${facts(node.actions.map(a=>[actionLabel(a,node),a.freq,actionColor(a)]))}`}
+        ${insight.combo?note('查看 '+node.actor+' 整個範圍的分配',`<p>${historyText(node)}。</p>${facts(node.actions.map(a=>[actionLabel(a,node),a.freq,actionColor(a,node)]))}`):
+          `<p>${historyText(node)}。</p>${facts(node.actions.map(a=>[actionLabel(a,node),a.freq,actionColor(a,node)]))}`}
         ${available.length>1?note('同一組位置的其他決策',`<div class="choose">${branches}</div>`):''}`
         :`<p>這組位置尚未收錄此分支。${branches?'可以換個決策點。':'請換個位置或碼量。'}</p><div class="choose">${branches}</div>`}</aside></div>
       <details class="spot-grids compare-note" ${showGrid?'open':''}><summary>展開完整位置矩陣 · ${metricName(level,metric)}</summary>

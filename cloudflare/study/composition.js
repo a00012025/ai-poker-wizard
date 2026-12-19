@@ -112,7 +112,7 @@ export function renderComposition(el,node,key,onPick){
     const action=actionLabel(node.actions[index],node);
     el.innerHTML=`<section class="combo-lens">
       <div class="combo-picks">${node.actions.map((a,i)=>`<button data-act="${i}" aria-pressed="${index===i}">
-        <i style="--ink:${actionColor(a)}"></i>${actionLabel(a,node)}</button>`).join('')}</div>
+        <i style="--ink:${actionColor(a,node)}"></i>${actionLabel(a,node)}</button>`).join('')}</div>
       ${summary(family,stats,index,action)}
       ${examples(family,index,key)}
       ${table(stats,family,index)}

@@ -1,3 +1,4 @@
+import {inlineCards} from './notation.js';
 import {actionColors} from './action-colors.js';
 import {chartColor} from './chart-color.js';
 
@@ -20,8 +21,8 @@ function timeline({rows,unit}){
     <div class="axis-name">${risk?'剩餘人數':'起始碼量'}<output>${points[start].label}</output></div>
     <div class="plot">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <polygon points="${points[0].x} ${zero} ${poly} ${points.at(-1).x} ${zero}" fill="#3565dc13"/>
-        <line x1="0" y1="${zero}" x2="100" y2="${zero}" stroke="#7586a4" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+        <polygon points="${points[0].x} ${zero} ${poly} ${points.at(-1).x} ${zero}" fill="#91baff1a"/>
+        <line x1="0" y1="${zero}" x2="100" y2="${zero}" stroke="#90a3c2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
         <polyline points="${poly}" fill="none" stroke="var(--mint)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
       </svg>
       <span class="baseline" style="top:${zero}%">0</span>
@@ -58,7 +59,7 @@ function grid(lesson,chart){
     if(!rows.has(name))rows.set(name,new Map());
     rows.get(name).set(+col,value);
   }
-  const ink=chartColor(lesson,chart,0)||'var(--mint)';
+  const ink=chartColor(chart,0)||'var(--mint)';
   const name=phases?'大盲與對手':'開池者';
   const cells=Array.from(rows,([group,values])=>{
     const title=phases?group.replace(' ','bb 對 '):group;
@@ -91,7 +92,7 @@ function blinds({rows}){
   </div>`;
 }
 
-function bars(lesson,chart){
+function bars(chart){
   const {unit,rows}=chart;
   const min=Math.min(0,...rows.map(r=>r[1]));
   const max=Math.max(0,...rows.map(r=>r[1]));
@@ -100,9 +101,9 @@ function bars(lesson,chart){
   const format=x=>x&&+x.toFixed(digits)===0?(x<0?'−':'')+'<'+10**-digits: +x.toFixed(digits);
   const width=1+Math.max(...rows.map(([,x])=>String(format(x)).length))+unit.length;
   return `<div style="--w:${width}ch">${rows.map(([name,x],i)=>{
-    const color=chartColor(lesson,chart,i)||(x<0?'var(--coral)':'var(--mint)');
+    const color=chartColor(chart,i)||(x<0?'var(--coral)':'var(--mint)');
     return `<div class="bar-row">
-      <span>${name}</span>
+      <span>${inlineCards(name)}</span>
       <strong title="${x}${unit}">${x>0&&min<0?'+':''}${format(x)}${unit}</strong>
       <span class="track" aria-hidden="true"><i style="left:${-min*scale}%"></i>
       <b style="left:${(Math.min(x,0)-min)*scale}%;width:${Math.abs(x)*scale}%;background:${color}"></b></span>
@@ -117,6 +118,6 @@ export function figure(lesson,chart){
   if(long&&lesson.id==='sb-ace-five')visual=blinds(chart);
   else if(long&&['position-depth','bubble-defend'].includes(lesson.id))visual=grid(lesson,chart);
   else if(long&&chart.rows.every(([x])=>/^\d+( 人)?$/.test(x)))visual=timeline(chart);
-  else visual=bars(lesson,chart);
-  return `<figure class="chart"><figcaption>${chart.label}</figcaption>${visual}<p class="chart-note">${chart.insight}</p></figure>`;
+  else visual=bars(chart);
+  return `<figure class="chart"><figcaption>${inlineCards(chart.label)}</figcaption>${visual}<p class="chart-note">${inlineCards(chart.insight)}</p></figure>`;
 }

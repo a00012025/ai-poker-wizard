@@ -7,14 +7,15 @@ import {chartColor} from './study/chart-color.js';
 const {call,fold,raise,jam}=actionColors;
 function bars(id,index=0){
   const lesson=library.find(l=>l.id===id);
-  const {chart}=lesson.sections.filter(s=>s.chart)[index];
-  return Object.fromEntries(chart.rows.map(([label],i)=>[label,chartColor(lesson,chart,i)]));
+  const {chart}=typeof index==='string'?lesson.sections.find(s=>s.chart?.rows.some(([label])=>label===index)):
+    lesson.sections.filter(s=>s.chart)[index];
+  return Object.fromEntries(chart.rows.map(([label],i)=>[label,chartColor(chart,i)]));
 }
 
 test('a row comparing actions keeps its action color even when the units are EV or combos',()=>{
-  assert.deepEqual(bars('core-squeeze',1),{'跟進':call,'加到 8.8':raise,'全下':jam});
+  assert.deepEqual(bars('core-squeeze','加到 8.8'),{'跟進':call,'加到 8.8':raise,'全下':jam});
   assert.deepEqual(bars('raise-call'),{'蓋':fold,'跟':call,'推':jam});
-  assert.deepEqual(bars('core-icm-bvb-preflop',1),{'先補盲':call,'先加注':raise});
+  assert.deepEqual(bars('core-icm-bvb-preflop','先補盲'),{'先補盲':call,'先加注':raise});
   assert.deepEqual(bars('cold-tens'),{'BB 反推':jam,'BB 接全下':call});
   assert.deepEqual(bars('cold-cutoff',2),{'跟注':call,'直接推':jam});
 });
@@ -47,7 +48,12 @@ test('equity, risk, EV spreads and combined defense rates remain neutral even wi
 test('all flop family comparisons measure betting frequencies, including the extra small-bet chart',()=>{
   for(const lesson of library.filter(l=>l.family)){
     for(const {chart} of lesson.sections){
-      chart?.rows.forEach((_,i)=>assert.equal(chartColor(lesson,chart,i),raise,lesson.id));
+      chart?.rows.forEach((_,i)=>assert.equal(chartColor(chart,i),raise,lesson.id));
     }
   }
+});
+
+test('an inserted comparison keeps its own row colors and neutral numbers',()=>{
+  const chart={rows:[['3bet',4.2],['全下',9.8],['權益',52]],colors:['raise','jam',null]};
+  assert.deepEqual(chart.rows.map((_,i)=>chartColor(chart,i)),[raise,jam,null]);
 });

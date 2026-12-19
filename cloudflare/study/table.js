@@ -1,59 +1,56 @@
-import {describe,historyText,replay,stageText,boardText} from './notation.js';
+import {describe,historyText,replay,stageText,boardText,inlineCards,optionCards} from './notation.js';
 import {actionColor} from './action-colors.js';
 import {icon} from './navigation.js';
+import {planReplay,tableMotion} from './replay-motion.js';
 
 export function sceneAt(node,step){
-  const {frames}=replay(node);
-  const count=frames.length;
-  step=Math.min(count,Math.max(0,step??count));
-  const seats=node.positions.map((name,i)=>({name,stack:node.stacks[i],out:false}));
-  let board='';
-  for(const frame of frames.slice(0,step)){
-    if(frame.deal){
-      board=frame.deal;
-      for(const seat of seats)seat.action=undefined;
-    }else for(const event of frame.folds||[frame]){
-      const seat=seats.find(s=>s.name===event.seat);
-      seat.action=event;
-      if(event.code==='F')seat.out=true;
-    }
-  }
-  const next=frames[step];
-  const actor=next?next.seat||next.folds?.[0].seat:node.actor;
-  return {seats,board,count,step,actor,last:frames[step-1]};
+  const {steps}=planReplay(node);
+  return steps[Math.min(steps.length-1,Math.max(0,step??steps.length-1))];
 }
 
-function paint(node,scene,opening){
-  const {board,actor,seats,last,step,count}=scene;
-  const deal=board.match(/../g)||[];
-  const status=step===count?'輪到 '+actor:!step?'翻前開始':describe(last);
-  const seatHTML=seats.map(({name,stack,action,out},i)=>{
-    const current=name===actor;
-    const bet=action&&!out&&(action.code==='C'||action.code.startsWith('R'));
-    const text=out?'棄牌':action?action.verb:stack+'bb';
-    const target=opening?.seats.includes(name)&&step===count;
-    return `<li class="place p${i} ${current?'acting':out?'out':''}" style="--move:${action?actionColor(action):'var(--dim)'}">
-      ${target?`<button class="seat" data-seat="${name}" aria-pressed="${current}" aria-label="換到 ${name}"></button>`:''}
-      <b>${name}</b><span>${text}</span>
-      ${bet?`<i aria-hidden="true" class="${action===last?'moving':''}"></i>`:''}
+const move=seat=>seat.action?actionColor(seat.action):'var(--dim)';
+const label=seat=>seat.out?'棄牌':seat.action?.verb||seat.behind+'bb';
+const note=(node,opening)=>opening?'點座位試試看':new Set(node.stacks).size===1?'起始每家 '+node.depth+'bb':'各家後手';
+
+function line(node,scene,opening){
+  const {actor,seats,last,step,count}=scene;
+  if(step===count)return historyText(node)+(opening?'，後面還有 '+(seats.filter(s=>!s.out).length-1)+' 家':'');
+  return (last?describe(last):'翻前開始')+(actor?'，輪到 '+actor:'');
+}
+
+function hand(key){
+  return [key[0]+'s',key[1]+(key[2]==='s'?'s':'d')];
+}
+
+function tableScene(scene,opening){
+  const {board,actor,seats}=scene;
+  const cards=handOrBoard(board,opening?.key);
+  const seatHTML=seats.map((s,i)=>{
+    const current=s.name===actor;
+    const target=opening?.seats.includes(s.name);
+    return `<li class="place p${i} ${current?'acting':s.out?'out':''}" style="--move:${move(s)}">
+      ${target?`<button type="button" class="seat" data-seat="${s.name}" aria-pressed="${current}" aria-label="換到 ${s.name}"></button>`:''}
+      <b>${s.name}</b><span>${label(s)}</span>
     </li>`;
   }).join('');
   return `<div class="table-scene">
-      <div class="cloth">
-        ${opening&&step===count?holding(opening.key):''}
-        <div class="community">${deal.map((c,i)=>`<b class="ink-${c[1]} ${last?.deal&&(deal.length===3||i===3)?'dealt':''}">${boardText(c)}</b>`).join('')}</div>
-        <div class="pot-size">${step===count?'底池 '+node.pot+'bb':['翻前','翻牌','轉牌'][last?.street??0]}</div>
-      </div>
-      <ol class="places">${seatHTML}</ol>
+    <div class="cloth"></div>
+    <div class="pot-size${board||opening?' spread':''}">底池 ${scene.pot}bb</div>
+    <div class="${opening?'pocket':'community'}"${opening?' aria-label="底牌範例 '+boardText(hand(opening.key).join(''))+'"':''}>${cards}</div>
+    <div class="seat-hands" aria-hidden="true">${seats.map((s,i)=>`<i class="card-pair p${i}${s.out?' folded':''}"></i>`).join('')}</div>
+    <div class="turn-light" aria-hidden="true"></div>
+    <div class="turn-spark" aria-hidden="true"></div>
+    <ol class="places">${seatHTML}</ol>
+    <div class="chip-layer" aria-hidden="true">${seats.map((s,i)=>
+      `<i class="wager w${i}${s.paid?' posted':''}" style="--move:${move(s)}"></i>`).join('')}
+      <i class="flying-chip"></i><i class="flying-chip"></i><i class="flying-chip"></i>
     </div>
-    <div class="table-line" aria-live="polite">${step===count?historyText(node)+(opening?'，後面還有 '+(seats.filter(s=>!s.out).length-1)+' 家':''):status+(actor?'，輪到 '+actor:'')}</div>`;
+  </div>`;
 }
 
-function holding(key){
-  const first=key[0]+'s',second=key[1]+(key[2]==='s'?'s':'d');
-  return `<div class="pocket" aria-label="底牌範例 ${boardText(first+second)}">
-    <b class="ink-s">${boardText(first)}</b><b class="ink-${second[1]}">${boardText(second)}</b>
-  </div>`;
+function handOrBoard(board,key){
+  const codes=key?hand(key):Array.from({length:4},(_,i)=>board.slice(i*2,i*2+2));
+  return codes.map(code=>`<b${code?' class="ink-'+code[1]+'"':' hidden'}>${boardText(code)}</b>`).join('');
 }
 
 // Disclose more of the prior action only when the shorter label is ambiguous.
@@ -79,83 +76,231 @@ export function tableChoices(nodes){
 }
 
 export function tableMarkup(nodes,opening){
-  const n=nodes[0];
-  const options=nodes.length>1&&tableChoices(nodes);
+  const n=nodes[0],scene=sceneAt(n);
+  const options=opening?.seats||(nodes.length>1&&tableChoices(nodes));
   const label=opening?'換座位':'切換情境';
-  const side=opening?'點座位試試看':new Set(n.stacks).size===1?'全桌 '+n.depth+'bb':'起始碼量';
   return `<div class="replay">
-    <div class="replay-head">${options?`<label>${label}<select aria-label="切換牌局情境">${options.map((name,i)=>`<option value="${i}">${i+1}. ${name}</option>`).join('')}</select></label>`:'<b>牌局推演</b>'}
-      <span class="table-note">${side}</span></div>
-    <div class="snapshot">${paint(n,sceneAt(n),opening)}</div>
-    <div class="playback" ${replay(n).frames.length?'':'hidden'}>
+    <div class="replay-head${opening?' first-in-head':''}">${options?`<label>${label}<select aria-label="切換牌局情境">${options.map((name,i)=>`<option value="${i}">${opening?'':(i+1)+'. '}${optionCards(name)}</option>`).join('')}</select></label>`:'<b>牌局推演</b>'}
+      ${opening?.control||''}<span class="table-note">${note(n,opening)}</span></div>
+    <div class="snapshot">${tableScene(scene,opening)}</div>
+    <div class="playback" ${scene.count?'':'hidden'}>
       <button type="button" data-step="play">重播行動</button>
-      <input type="range" aria-label="行動進度" min="0" step="1">
+      <div class="scrub">
+        <input type="range" aria-label="行動進度" min="0" max="${scene.count}" value="${scene.step}" step="any">
+        <span aria-hidden="true"><i></i><i></i></span>
+      </div>
+      <button type="button" data-speed aria-label="播放速度 1 倍，切換倍速" title="切換播放速度">1×</button>
       <button type="button" data-step="-1" aria-label="上一步">${icon('next',16)}</button>
       <button type="button" data-step="1" aria-label="下一步">${icon('next',16)}</button>
     </div>
+    <div class="table-caption">
+      <div aria-hidden="true"></div>
+      <div class="table-line" aria-live="polite">${inlineCards(line(n,scene,opening))}</div>
+    </div>
+    ${opening?`<div class="preview-action">${opening.takeaway(n)}</div>`:''}
   </div>`;
+}
+
+function tableView(el,opening){
+  const root=el.querySelector('.table-scene');
+  const places=[...root.querySelectorAll('.place')];
+  const backs=[...root.querySelectorAll('.card-pair')];
+  const chips=[...root.querySelectorAll('.wager')];
+  const cards=[...root.querySelectorAll('.community b,.pocket b')];
+  const pot=root.querySelector('.pot-size');
+  const preview=el.querySelector('.preview-action');
+  const caption=el.querySelector('.table-line');
+  let prior;
+  function render(node,scene,force=false){
+    if(prior===scene&&!force)return;
+    const end=scene.step===scene.count;
+    if(scene!==prior){
+      scene.seats.forEach((s,i)=>{
+        const place=places[i],current=s.name===scene.actor;
+        place.classList.toggle('acting',current);
+        place.classList.toggle('out',s.out);
+        place.querySelector('button')?.setAttribute('aria-pressed',current);
+        if(prior?.seats[i]===s)return;
+        backs[i].classList.toggle('folded',s.out);
+        chips[i].classList.toggle('posted',s.paid>0);
+        chips[i].style.setProperty('--move',move(s));
+        place.style.setProperty('--move',move(s));
+        place.querySelector('span').textContent=label(s);
+      });
+      if(scene.pot!==prior?.pot)pot.textContent='底池 '+scene.pot+'bb';
+    }
+    if(force||scene.board!==prior?.board||opening){
+      const codes=opening?hand(opening.key):scene.board.match(/../g)||[];
+      pot.classList.toggle('spread',!!scene.board||!!opening&&end);
+      cards.forEach((card,i)=>{
+        const code=codes[i];
+        card.hidden=!code;
+        card.className=code?'ink-'+code[1]:'';
+        card.textContent=boardText(code);
+      });
+    }
+    if(opening){
+      const pocket=root.querySelector('.pocket');
+      pocket.hidden=!end;
+      if(end)pocket.setAttribute('aria-label','底牌範例 '+boardText(hand(opening.key).join('')));
+      if(end)preview.innerHTML=opening.takeaway(node);
+      preview.setAttribute('aria-hidden',!end);
+    }
+    caption.innerHTML=inlineCards(line(node,scene,opening));
+    if(end)caption.previousElementSibling.innerHTML=caption.innerHTML;
+    prior=scene;
+  }
+  return {render,motion:tableMotion(root,places,backs,chips,cards)};
+}
+
+function playbackRate(speed){
+  const rates=[1,1.5,2,.75];
+  let rate=0;
+  speed.onclick=()=>{
+    rate=(rate+1)%rates.length;
+    speed.textContent=rates[rate]+'×';
+    speed.setAttribute('aria-label','播放速度 '+rates[rate]+' 倍，切換倍速');
+  };
+  return ()=>rates[rate];
+}
+
+function player(bar,{render,motion}){
+  const [play,speed,prev,next]=bar.querySelectorAll('button');
+  const rate=playbackRate(speed);
+  const slider=bar.querySelector('input');
+  const [fill,cursor]=bar.querySelectorAll('.scrub i');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let node,plan,step,position,frame=null,elapsed,lastTime,manual;
+
+  function stop(){
+    if(frame!==null)cancelAnimationFrame(frame);
+    manual=null;
+    window.removeEventListener('resize',motion.measure);
+    frame=null;
+    play.dataset.playing='false';
+    play.textContent=elapsed===plan.duration?'重播行動':'繼續播放';
+  }
+  function controls(value){
+    position=value;
+    const last=plan.steps.length-1,ratio=last?value/last:0;
+    fill.style.transform='scaleX('+ratio+')';
+    cursor.style.transform='translateX('+(100*ratio)+'cqi)';
+    if(prev.disabled!==(value===0))prev.disabled=value===0;
+    if(next.disabled!==(value===last))next.disabled=value===last;
+    // Native range values trigger layout. Sync on actual decisions and on
+    // pause/seek, leaving the continuous marker on the compositor.
+    if(frame===null||step!==Math.floor(value))slider.value=value;
+    if(step===Math.floor(value))return;
+    step=Math.floor(value);
+    const action=plan.steps[step].last;
+    slider.setAttribute('aria-valuetext',action?describe(action):'翻前開始');
+  }
+  function draw(){
+    const beat=plan.beats.find(b=>b.end>elapsed);
+    const i=beat.from.step;
+    if(reduced.matches){
+      controls(i);
+      render(node,beat.from,motion.clear());
+    }else{
+      controls(i+(elapsed-plan.times[i])/(plan.times[i+1]-plan.times[i]));
+      const p=(elapsed-beat.start)/(beat.end-beat.start);
+      const before=beat.action.deal||p<(beat.action.code==='F'?.48:.58);
+      render(node,before?beat.from:beat.to,motion.begin(beat));
+      motion.draw(beat,p);
+    }
+  }
+  function seek(to=plan.steps.length-1){
+    const value=Math.max(0,Math.min(plan.steps.length-1,reduced.matches?Math.round(to):to));
+    const i=Math.floor(value);
+    const exact=value===i;
+    if(!exact&&!motion.measured())motion.measure();
+    elapsed=plan.times[i]+(exact?0:(value-i)*(plan.times[i+1]-plan.times[i]));
+    stop();
+    if(!exact){draw();return}
+    motion.clear();
+    render(node,plan.steps[i],true);
+    controls(i);
+  }
+  slider.onpointerdown=()=>motion.measure();
+  slider.oninput=()=>seek(+slider.value);
+  const backward=()=>seek(Math.ceil(position)-1);
+  const forward=()=>seek(step+1);
+  function move(dir){
+    // A quick repeat skips straight to the next stop. The keyboard and
+    // reduced-motion controls always move in whole decisions.
+    if(manual?.dir===dir){seek(manual.to+dir);return}
+    const to=dir>0?step+1:Math.ceil(position)-1;
+    if(reduced.matches||to<0||to>=plan.times.length){seek(to);return}
+    const distance=Math.abs(plan.times[to]-elapsed);
+    if(distance<90){seek(to);return}
+    stop();
+    manual={to,dir,speed:dir*Math.max(1,distance/400)};
+    start();
+  }
+  prev.onclick=()=>move(-1);
+  next.onclick=()=>move(1);
+  slider.onkeydown=event=>{
+    const command={ArrowRight:forward,ArrowUp:forward,ArrowLeft:backward,ArrowDown:backward}[event.key];
+    if(command){event.preventDefault();command()}
+  };
+  function advance(now){
+    if(!bar.isConnected||bar.closest('details:not([open])')){seek(step);return}
+    elapsed+=Math.max(0,Math.min(90,now-lastTime))*(manual?.speed??rate());
+    lastTime=now;
+    if(manual){
+      if(reduced.matches||(elapsed-plan.times[manual.to])*manual.dir>=0){seek(manual.to);return}
+      if(elapsed===plan.duration){frame=requestAnimationFrame(advance);return}
+    }else if(elapsed>=plan.duration){seek();return}
+    draw();
+    frame=requestAnimationFrame(advance);
+  }
+  function start(){
+    motion.measure();
+    window.addEventListener('resize',motion.measure);
+    lastTime=performance.now();
+    frame=requestAnimationFrame(advance);
+    play.dataset.playing='true';
+    play.textContent='暫停';
+  }
+  play.onclick=()=>{
+    if(frame!==null){stop();slider.value=position;return}
+    if(elapsed===plan.duration)seek(0);
+    start();
+  };
+  return n=>{
+    node=n;
+    plan=planReplay(n);
+    step=undefined;
+    slider.max=plan.steps.length-1;
+    bar.hidden=!plan.duration;
+    seek();
+  };
 }
 
 export function table(el,nodes,opening){
   if(!el.querySelector('.replay'))el.innerHTML=tableMarkup(nodes,opening);
-  const select=el.querySelector('select');
-  const slider=el.querySelector('input');
-  const bar=el.querySelector('.playback');
-  const [play,prev,next]=bar.querySelectorAll('button');
-  let index=0,step,count,timer;
-  function stop(){clearTimeout(timer);timer=null}
-  function playLabel(){play.textContent=timer?'暫停':step===count?'重播行動':'繼續播放'}
-  function show(to){
-    const node=nodes[index];
-    const scene=sceneAt(node,to);
-    ({step,count}=scene);
-    const equal=new Set(node.stacks).size===1;
-    el.querySelector('.table-note').textContent=opening?'點座位試試看':equal?'全桌 '+node.depth+'bb':'起始碼量';
-    el.querySelector('.snapshot').innerHTML=paint(node,scene,opening);
-    slider.max=count;
-    slider.value=step;
-    slider.setAttribute('aria-valuetext',step?describe(scene.last):'翻前開始');
-    prev.disabled=step===0;
-    next.disabled=step===count;
-    bar.hidden=count===0;
-    playLabel();
+  const select=el.querySelector('.replay-head select');
+  const load=player(el.querySelector('.playback'),tableView(el,opening));
+  function choose(index){
+    if(select)select.value=index;
+    const node=opening?opening.node(index):nodes[index];
+    el.querySelector('.table-note').textContent=note(node,opening);
+    load(node);
   }
-  function seek(to){stop();show(to)}
   function change(i){
-    index=i;
-    select.value=index;
-    seek();
-    opening?.onchange?.(nodes[index].actor);
+    choose(i);
+    opening?.onchange?.(opening.seats[i]);
   }
   if(select)select.onchange=()=>change(+select.value);
-  if(opening)el.addEventListener('click',event=>{
+  if(opening)el.querySelector('.places').onclick=event=>{
     const seat=event.target.dataset.seat;
     if(!seat)return;
     change(opening.seats.indexOf(seat));
-    el.querySelector('[data-seat="'+seat+'"]').focus({preventScroll:true});
-  });
-  slider.oninput=()=>seek(+slider.value);
-  prev.onclick=()=>seek(step-1);
-  next.onclick=()=>seek(step+1);
-  function advance(){
-    if(!el.isConnected||el.closest('details:not([open])')){stop();playLabel();return}
-    show(step+1);
-    if(step<count)timer=setTimeout(advance,1100);
-    else{stop();playLabel()}
-  }
-  play.onclick=()=>{
-    if(timer)stop();
-    else{
-      if(step===count)show(0);
-      timer=setTimeout(advance,800);
-    }
-    playLabel();
+    event.target.focus({preventScroll:true});
   };
-  show();
+  choose(0);
   if(opening)return (seat,key)=>{
     opening.key=key;
-    index=opening.seats.indexOf(seat);
-    select.value=index;
-    seek();
+    choose(opening.seats.indexOf(seat));
   };
 }

@@ -23,3 +23,20 @@ test('EV gaps use the requested bet versus the forgone check or call, even if ne
     chart(id).forEach(([,x],i)=>assert.ok(Math.abs(x-values[i])<.0011,id));
   }
 });
+
+for(const [id,unit,values] of [
+  ['turn-punt',' 組',[.15,.27,1.65,1.14]],
+  ['turn-trap',' 組',[.29,.8,.53,1.32]],
+  ['turn-redraw','bb',[.048,-.021,-.267]],
+  ['turn-pair-draw','%',[84.3,3.4,89.8,1.9]],
+  ['turn-club','%',[81.4,18.6,0,0,89,11]],
+  ['turn-air','%',[.2,0,1.9,.9,43.3,48.5]],
+]){
+  test(id+' distinguishes the opportunity to bet from the resulting decision',()=>{
+    const {sections}=turnCourse.find(l=>l.id===id);
+    const chart=sections.filter(s=>s.chart)[2]?.chart;
+    assert.ok(chart?.insight);
+    assert.equal(chart.unit,unit);
+    assert.deepEqual(chart.rows.map(([,x])=>x),values);
+  });
+}

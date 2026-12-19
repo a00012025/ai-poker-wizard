@@ -1,9 +1,9 @@
-// The opening example is A♠9♦. Draw the cards and chip edges as scalable print artwork.
+// The opening example is A♠️9🔷. Draw the cards and chip edges as scalable print artwork.
 const spade='M0 -44C-8 -31 -40 -14 -40 6C-40 27 -16 35 -4 17Q-5 33 -17 40H17Q5 33 4 17C16 35 40 27 40 6C40 -14 8 -31 0 -44Z';
 const diamond='M0 -13L9 0L0 13L-9 0Z';
-const pip=(x,y)=>`<path d="${diamond}" transform="translate(${x} ${y})" fill="#d64048"/>`;
+const pip=(x,y)=>`<path d="${diamond}" transform="translate(${x} ${y})" fill="#1b75d5"/>`;
 function face(rank){
-  const ace=rank==='A',color=ace?'#142c5c':'#d64048';
+  const ace=rank==='A',color=ace?'#142c5c':'#1b75d5';
   const index=`<text x="17" y="30" fill="${color}" text-anchor="middle" font-family="Georgia,serif" font-size="29" font-weight="bold">${rank}</text>
     <path fill="${color}" d="${ace?spade:diamond}" transform="translate(17 43) scale(${ace?.205:.78})"/>`;
   return `<rect width="151" height="212" y="4" rx="11" fill="#a6bdf0" stroke="#4064b8"/>

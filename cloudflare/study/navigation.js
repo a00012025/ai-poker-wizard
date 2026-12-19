@@ -1,4 +1,5 @@
 const icons = {
+  copy:'M9 9h11v12H9zM14 5V3H4v12h2',
   forward:'M4 12h15m-6-6 6 6-6 6',next:'m9 5 7 7-7 7',down:'m5 9 7 7 7-7',
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
   book:'M12 21C9 18 5 18 2 18V4c4 0 7 1 10 3 3-2 6-3 10-3v14c-3 0-7 0-10 3V7',
@@ -24,17 +25,20 @@ export const tools=[
   ['payout','獎金與賞金','對照 ChipEV、ICM 和 PKO 的翻前策略','layers'],
   ['icm','泡沫期','觀察接近錢圈時的風險溢價','time'],
   ['final','決賽桌','換一組全桌碼量，找出誰能對誰施壓','target'],
+  ['bounty','PKO 賽程對照','固定對手和籌碼，找出加上賞金後策略反轉的時候','wave'],
   ['families','翻牌家族','選三張牌，辨認牌面結構','cards'],
   ['matchups','位置對抗','從單加注底池一路比較到 4bet 底池','grid'],
   ['flops','翻牌報表','按位置和牌面比較下注頻率與尺寸','labs'],
-  ['equity','權益分布','選一手牌，看它落在兩家範圍的哪一段','wave']
+  ['equity','權益分布','選一手牌，看它落在兩家範圍的哪一段','wave'],
+  ['solutions','解庫目錄','依賽制、人數和籌碼找出已有範圍或壓力表的解','order']
 ];
 export function frame(active,main=''){
   return `<a class="skip-link" href="#view">跳至正文</a>
   <header class="top"><div class="wrap">
     <a class="identity" href="/study" data-home>${mark}<b>MTT 學堂</b></a>
     <nav aria-label="學堂導覽">${tabs.map(([id,name])=>`<a href="#${id}" ${active===id?'aria-current="page"':''}>${name}</a>`).join('')}</nav>
-    <a class="find" aria-label="搜尋課程" href="#search" ${active==='search'?'aria-current="page"':''}>${icon('search',19)}<span>搜尋課程</span></a>
+    <div class="top-actions"><a class="find" aria-label="搜尋課程" href="#search" ${active==='search'?'aria-current="page"':''}>${icon('search',19)}<span>搜尋課程</span></a>
+      <button type="button" data-copy-article title="複製內文、圖表數值與來源">${icon('copy',16)}<span aria-live="polite">複製文章</span></button></div>
   </div></header>
   <main id="view" class="wrap" tabindex="-1">${main}</main>
   <footer class="wrap"><a href="/">AI Poker Wizard</a><span>限賽後學習</span><a href="#about">資料說明</a><a href="/privacy">隱私權</a></footer>`;
@@ -42,6 +46,6 @@ export function frame(active,main=''){
 export function toolIndex(){
   const group=(title,list)=>`<section><h2>${title}</h2><div class="tool-rows">${list.map(([id,name,text,art])=>
     `<a href="#${id}">${icon(art,24)}<span><b>${name}</b><small>${text}</small></span>${icon('next',16)}</a>`).join('')}</div></section>`;
-  return `<div class="hub"><h1>研究工具</h1>${group('翻前範圍',tools.slice(0,3))}${group('賽事壓力',tools.slice(3,6))}${group('翻牌與權益',tools.slice(6))}</div>`;
+  return `<div class="hub"><h1>研究工具</h1>${group('翻前範圍',tools.slice(0,3))}${group('賽事壓力',tools.slice(3,7))}${group('翻牌與權益',tools.slice(7,11))}${group('資料與來源',tools.slice(11))}</div>`;
 }
 export const articleLink=(l,body,cls='lesson')=>`<a class="${cls}" href="/study/lesson/${l.id}" data-read="${l.id}">${body}</a>`;

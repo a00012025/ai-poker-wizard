@@ -4,8 +4,12 @@ import {stacksCourse as course} from './study/core-stacks.js';
 import nodes from './study/data.js';
 import {coreNotes} from './study/core-notes.js';
 
-const values=(topic,index=0)=>course.find(l=>l.topic===topic).sections
-  .filter(s=>s.chart)[index].chart.rows.map(([,x])=>x);
+function values(topic,metric){
+  const lesson=course.find(l=>l.topic===topic);
+  const matches=lesson.sections.filter(s=>s.chart?.label.includes(metric));
+  assert.equal(matches.length,1,topic+' · '+metric);
+  return matches[0].chart.rows.map(([,v])=>v);
+}
 
 test('each asymmetric ChipEV lesson opens on the actual decision in the selected stack band',()=>{
   const expected=[
@@ -30,8 +34,8 @@ test('each asymmetric ChipEV lesson opens on the actual decision in the selected
 });
 
 test('BTN still has 20bb at both tables but the effective shove and hands that prefer it change',()=>{
-  assert.deepEqual(values('chip_rfi'),[24.7,8.5]);
-  assert.deepEqual(values('chip_rfi',1),[.12,.12,.03,-.12]);
+  assert.deepEqual(values('chip_rfi','SB／BB'),[24.7,8.5]);
+  assert.deepEqual(values('chip_rfi','直接推的 EV 減去小開'),[.12,.12,.03,-.12]);
   const [far,big]=['s17636-BTN','s17687-BTN'].map(k=>nodes[k]);
   assert.equal(far.depth,big.depth);
   assert.deepEqual([far,big].map(n=>n.actions.find(a=>a.jam).code),['R15','RAI']);
@@ -43,8 +47,8 @@ test('BTN still has 20bb at both tables but the effective shove and hands that p
 });
 
 test('BB faces a narrower min-raise at BTN than UTG, despite the higher total opening rate',()=>{
-  assert.deepEqual(values('chip_bb'),[16.4,12.8]);
-  assert.deepEqual(values('chip_bb',1),[.06,-.13]);
+  assert.deepEqual(values('chip_bb','開到 2bb 的比例'),[16.4,12.8]);
+  assert.deepEqual(values('chip_bb','96o'),[.06,-.13]);
   const [utg,btn]=['s17636-BB-UTG','s17636-BB-BTN'].map(k=>nodes[k]);
   assert.equal(utg.pot,btn.pot);
   assert.deepEqual([utg,btn].map(n=>n.hands['96o'].freq[0]),[0,1]);
@@ -52,13 +56,13 @@ test('BB faces a narrower min-raise at BTN than UTG, despite the higher total op
 });
 
 test('calling all-in counts only the chips left to call and the equity implied by that branch',()=>{
-  assert.deepEqual(values('chip_threebet'),[41.3,44.4,45.8,42.4]);
-  assert.deepEqual(values('chip_threebet',1),[-2.23,.29]);
+  assert.deepEqual(values('chip_threebet','打平門檻'),[41.3,44.4,45.8,42.4]);
+  assert.deepEqual(values('chip_threebet','有效 32bb'),[-2.23,.29]);
 });
 
 test('BvB compares raising to checking for free and distinguishes a limp from a fold',()=>{
-  assert.deepEqual(values('chip_bvb_preflop'),[50.3,16.5,.02]);
-  assert.deepEqual(values('chip_bvb_preflop',1),[-.04,2.13]);
+  assert.deepEqual(values('chip_bvb_preflop','全部起手牌'),[50.3,16.5,.02]);
+  assert.deepEqual(values('chip_bvb_preflop','BB 拿 QQ'),[-.04,2.13]);
 });
 
 test('the 4bb big blind calls only 3bb and cannot win the uncalled 8bb',()=>{
@@ -68,13 +72,13 @@ test('the 4bb big blind calls only 3bb and cannot win the uncalled 8bb',()=>{
   const finalPot=n.pot-(btn-bb)+due;
   assert.equal(finalPot,9.5);
   assert.equal(+(100*due/finalPot).toFixed(1),31.6);
-  assert.deepEqual(values('chip_short_rfi'),[2,14.3,27.1]);
-  assert.deepEqual(values('chip_short_rfi',1),[1.18,-.16,-.05,-.28]);
+  assert.deepEqual(values('chip_short_rfi','全部起手牌'),[2,14.3,27.1]);
+  assert.deepEqual(values('chip_short_rfi','BTN 直接推 12bb'),[1.18,-.16,-.05,-.28]);
 });
 
 test('vs a single open BTN and SB can cover CO but can both still lose chips to the blinds',()=>{
-  assert.deepEqual(values('chip_open'),[18.8,11.4,2.8,8.2]);
-  assert.deepEqual(values('chip_open',1),[-.01,.02,.13,.72]);
+  assert.deepEqual(values('chip_open','平跟與全下'),[18.8,11.4,2.8,8.2]);
+  assert.deepEqual(values('chip_open','同一位置'),[-.01,.02,.13,.72]);
   const btn=nodes['as30-BTN'],sb=nodes['as30-SB'];
   for(const n of [btn,sb]){
     const small=n.actions.find(a=>a.code.startsWith('R')&&!a.jam);
@@ -87,8 +91,8 @@ test('vs a single open BTN and SB can cover CO but can both still lose chips to 
 });
 
 test('squeeze decisions separate SB and BB responses from CO facing the 8bb raise',()=>{
-  assert.deepEqual(values('chip_squeeze'),[-.25,.52,1.92]);
-  assert.deepEqual(values('chip_squeeze',1),[-.24,.16,.62]);
+  assert.deepEqual(values('chip_squeeze','小盲直接推'),[-.25,.52,1.92]);
+  assert.deepEqual(values('chip_squeeze','CO 跟注'),[-.24,.16,.62]);
   const s=nodes['as30-SB-sq'],b=nodes['as30-BB-sq'],c=nodes['as30-CO-sq'];
   assert.equal(s.actions.at(-1).code,'R34');
   assert.equal(b.actions.at(-1).code,'R32');

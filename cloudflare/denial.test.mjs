@@ -28,3 +28,25 @@ test('shot at the pot and value of the alternative both matter',()=>{
   assert.deepEqual(rows('deny-squeeze',1),[.014,-.131]);
   assert.deepEqual(rows('deny-gap',1),[-.023,-.002]);
 });
+
+test("small 3bet induces weighted lower pairs, and ignoring the blinds reverses the 66 shove result",()=>{
+  assert.deepEqual(rows('deny-ten',3),[2.76,4.14,5.67,0]);
+  assert.deepEqual(rows('deny-six',3),[.363,-.466,2.268,.546]);
+});
+
+test("the wheel aces and limp reraises use their own flat as the baseline",()=>{
+  assert.deepEqual(rows('deny-wheel',2),[-.007,-.021,.007,-.007,.149]);
+  assert.deepEqual(rows('deny-limp',3),[.48,.241,.501,-.188]);
+});
+
+test("after CO folds to a squeeze, BTN's A5s can call 8.8bb but not 30bb",()=>{
+  const l=denial.find(x=>x.id==='deny-squeeze');
+  assert.ok(l.nodeIds.includes('sq30-CO-BTN-BB-raise-F'));
+  assert.deepEqual(rows(l.id,3),[.017,-2.79,.444,.329]);
+});
+
+test("both connectors compare BTN folds after 8.2bb and after a direct shove",()=>{
+  const l=denial.find(x=>x.id==='deny-gap');
+  assert.ok(l.nodeIds.includes('d30-BTN-BB-4jam'));
+  assert.deepEqual(rows(l.id,2),[49,72,49.1,71.6]);
+});

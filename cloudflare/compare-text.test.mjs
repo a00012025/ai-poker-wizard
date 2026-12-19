@@ -9,7 +9,9 @@ test('depth chart keeps both depth and position slices with the selected hand or
   assert.ok(doc.includes('https://ai-poker-wizard.app/study/'+path));
   assert.match(doc,/10bb[^\n]*37\.6%/);
   assert.match(doc,/UTG\+1[^\n]*17bb[^\n]*0\.0%/);
-  assert.match(ladderText(['ladder','UTG+1','10','K2o']),/近似/);
+  const boundary=ladderText(['ladder','UTG+1','10','K2o']);
+  assert.doesNotMatch(boundary,/近似/);
+  assert.match(boundary,/UTG\+1 10bb[^\n]*2bb[^\n]*-0\.255bb[^\n]*-0\.898bb/);
 });
 test('six payout models preserve current node and all responses',()=>{
   const path='payout/first/SB/A5s/raise/p25';

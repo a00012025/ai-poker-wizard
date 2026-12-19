@@ -1,11 +1,26 @@
 // Replay canonical histories in seat order. A hand that folded is never asked again.
 const order=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
-export const boardText=(cards='')=>cards.replace(/[shdc]/g,s=>({s:'♠',h:'♥',d:'♦',c:'♣'})[s]);
+export const suits={s:'♠️',d:'🔷',h:'❤️',c:'☘️'};
+export const boardText=(cards='')=>cards.replace(/[shdc]/g,s=>suits[s]);
+
+// Preserve the actual suit characters for selection and the text document.
+const cardRun=new RegExp('(?:[2-9TJQKA]?(?:'+Object.values(suits).join('|')+')){1,5}','gu');
+export function inlineCards(text){
+  return String(text).replace(cardRun,run=>'<bdi class="inline-cards">'+run.replaceAll(suits.s,'<bdi class="spade">'+suits.s+'</bdi>')+'</bdi>');
+}
+// Native options cannot style individual glyphs. A text spade inherits the menu color.
+export const optionCards=text=>text.replaceAll(suits.s,'♠\uFE0E');
+
+const symbols=Object.fromEntries(Object.entries(suits).map(([id,s])=>[s.replace(/\uFE0F/g,''),id]));
+const inputSuits={...symbols,'\u2666':'d','\u2665':'h','\u2663':'c'};
+export const searchText=text=>text.toLowerCase().replace(/\uFE0F/g,'')
+  .replace(/[♠🔷❤☘\u2666\u2665\u2663]/gu,s=>inputSuits[s]);
 export function stageText(n){
   const stage=n.stage||'';
-  const labels={T2:'剩兩桌',T3:'剩三桌',FT:'決賽桌',BUBBLE152PT:'泡沫期 15.2%',BUBBLE160PT:'剩 16%',BUBBLE180PT:'剩 18%'};
+  const labels={START:'開賽',BUBBLEMID:'泡沫期',T2:'剩兩桌',T3:'剩三桌',FT:'決賽桌',BUBBLE152PT:'泡沫期 15.2%',BUBBLE160PT:'剩 16%',BUBBLE180PT:'剩 18%'};
   const phase=labels[stage]||(/^PCT\d+$/.test(stage)?'剩 '+stage.slice(3)+'%':'');
-  return [n.mode,phase].filter(Boolean).join(' · ');
+  const group=n.gametype?.includes('8m200PT')?'200 人賽':'';
+  return [n.mode,group,group&&stage==='BUBBLEMID'?'剩 33 人':phase].filter(Boolean).join(' · ');
 }
 const parts=line=>Array.isArray(line)?line:[line||''];
 const cardsOn=(n,street)=>street? (n.board||'').slice(0,street===1?6:8):'';

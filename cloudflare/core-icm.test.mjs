@@ -7,8 +7,12 @@ import tables from './study/icm.json' with {type:'json'};
 import {opposition} from './study/opposition.js';
 import {focusHand} from './study/learning.js';
 
-const section=(topic,i)=>course.find(l=>l.topic==='icm_'+topic).sections[i];
-const values=chart=>chart.rows.map(([,v])=>v);
+function values(topic,metric){
+  const lesson=course.find(l=>l.topic==='icm_'+topic);
+  const matches=lesson.sections.filter(s=>s.chart?.label.includes(metric));
+  assert.equal(matches.length,1,topic+' · '+metric);
+  return matches[0].chart.rows.map(([,v])=>v);
+}
 
 test('ICM foundations match the asymmetric late-bubble drills, including the two different RFI averages',()=>{
   const ids=Object.keys(topics.preflop).filter(k=>k.startsWith('icm_'));
@@ -45,8 +49,8 @@ test('an unopened Q9o reverses by seat when the same table switches to ICM',()=>
   assert.ok(nodes['t11617-BB-HJ'].actions[0].freq>nodes['t11617-BB-CO'].actions[0].freq);
   assert.ok(nodes['t11617-BB-CO'].hands.QJo.freq[1]>.7);
   assert.ok(nodes['t11617-HJ'].hands.K5o.ev[1]<0);
-  assert.deepEqual(values(section('rfi',0).chart),[29.2,38.9,35.2,19.9]);
-  assert.deepEqual(values(section('rfi',1).chart),
+  assert.deepEqual(values('rfi','全範圍開到 2bb'),[29.2,38.9,35.2,19.9]);
+  assert.deepEqual(values('rfi','風險溢價'),
     [[3,7],[7,3],[4,7],[7,4]].map(([i,j])=>+(table.rp[i*8+j]*100).toFixed(1)));
 });
 
@@ -62,7 +66,7 @@ test('BB has a profitable flat but separate fold and call boundaries versus the 
   const hands=['77','88'];
   const estimate=hands.map(h=>opposition(nodes[jam.parent],h).find(g=>g.code==='R15').eq);
   assert.deepEqual(estimate.map(x=>+(100*x).toFixed(1)),[63.7,66]);
-  assert.deepEqual(values(section('bb',1).chart),[44.4,63.7,66]);
+  assert.deepEqual(values('bb','籌碼門檻'),[44.4,63.7,66]);
   assert.deepEqual(hands.map(h=>Math.sign(jam.hands[h].ev[1])),[-1,1]);
   assert.deepEqual(hands.map(h=>jam.hands[h].freq[1]),[0,1]);
   assert.ok(bb.hands['44'].ev[3]>bb.hands['44'].ev[1]);
@@ -79,7 +83,7 @@ test('BTN can 4bet with A9o against a small 3bet yet fold facing a shove, keepin
   assert.ok(small.hands.AA.freq[1]===1&&small.hands.AA.ev[1]>small.hands.AA.ev[2]);
   const groups=opposition(nodes[small.parent],'A9o');
   assert.deepEqual(groups.slice(-2).map(g=>+(100*g.eq).toFixed(1)),[52.6,44.9]);
-  assert.deepEqual(values(section('threebet',0).chart),[52.6,44.9]);
+  assert.deepEqual(values('threebet','兩段範圍'),[52.6,44.9]);
 });
 
 test('the same A5s at BB raises a limp but calls a 4bb open',()=>{
@@ -91,7 +95,7 @@ test('the same A5s at BB raises a limp but calls a 4bb open',()=>{
   assert.equal(four.hands.A5s.freq[1],1);
   assert.ok(sb.hands.AA.freq[1]>.8&&sb.hands.KK.freq[2]>.8);
   for(const h of ['AA','KK'])assert.ok(Math.abs(sb.hands[h].ev[1]-sb.hands[h].ev[2])<.001);
-  assert.deepEqual(values(section('bvb_preflop',0).chart),[76.2,84.7,18.8]);
+  assert.deepEqual(values('bvb_preflop','先補盲的比例'),[76.2,84.7,18.8]);
 });
 
 test('short RFI distinguishes the two blind stacks, the BB call and the BTN jam frequency',()=>{
@@ -101,8 +105,8 @@ test('short RFI distinguishes the two blind stacks, the BB call and the BTN jam 
   assert.equal(bb.pot,14.5);
   assert.equal(bb.line[0],'F-F-F-F-F-R12-F');
   assert.equal(bb.pot-(btn.depth-bb.depth)+(bb.depth-1),9.5);
-  assert.deepEqual(values(section('short_rfi',0).chart),[80.1,22]);
-  assert.deepEqual(values(section('short_rfi',1).chart),[12.6,18.2,27.1,26.5]);
+  assert.deepEqual(values('short_rfi','BB 接推'),[80.1,22]);
+  assert.deepEqual(values('short_rfi','整個起手範圍'),[12.6,18.2,27.1,26.5]);
   assert.equal(bb.hands.JTs.freq[1],0);
   assert.deepEqual(nodes['ai20-SB-jam'].hands.JTs.freq,[1,0]);
   assert.equal(nodes['ai20-SB-open'].hands.JTs.freq.at(-1),1);
@@ -121,7 +125,7 @@ test('the button continues less often at the bubble yet reraises more often, wit
   assert.equal(chip.actor,'BTN');
   assert.equal(icm.actor,'BTN');
   assert.ok(chip.actions[0].freq<icm.actions[0].freq);
-  assert.deepEqual(values(section('open',0).chart),[18.8,2.4,7.2,13]);
+  assert.deepEqual(values('open','BTN 各用多少'),[18.8,2.4,7.2,13]);
   assert.deepEqual(icm.actions.map(a=>a.code),['F','C','R4.5','R32']);
   assert.equal(icm.hands.AJs.freq[1],1);
   assert.equal(icm.hands.AJo.freq[2],.9998);
@@ -134,7 +138,7 @@ test('overcalling changes how often SB shoves without much movement in total rai
   assert.equal(noFlat.line[0],'F-F-F-F-R2-F');
   assert.equal(flat.line[0],'F-F-F-F-R2-C');
   assert.equal(flat.pot-noFlat.pot,2);
-  assert.deepEqual(values(section('squeeze',0).chart),[14.9,8.5,0.8,7.3]);
+  assert.deepEqual(values('squeeze','SB 全範圍'),[14.9,8.5,0.8,7.3]);
   const total=n=>n.actions[2].freq+n.actions[3].freq;
   assert.ok(Math.abs(total(flat)-total(noFlat))<.002);
   assert.equal(noFlat.hands.JTs.freq[1],1);
@@ -149,7 +153,7 @@ test('the BB calls less often facing a button 4bet when A9o is removed',()=>{
   const call=opposition(nodes['ai15-4bet'],'A9o').find(g=>g.code==='C');
   assert.ok(call.share<call.baseShare);
   assert.deepEqual([call.baseShare,call.share,call.eq].map(x=>+(x*100).toFixed(1)),[33.7,30.2,22.8]);
-  assert.deepEqual(values(section('threebet',1).chart),[33.7,30.2]);
+  assert.deepEqual(values('threebet','估計跟注率'),[33.7,30.2]);
 });
 
 test('BvB follows the exact portion of A5s reaching each SB counter-raise',()=>{
@@ -161,7 +165,7 @@ test('BvB follows the exact portion of A5s reaching each SB counter-raise',()=>{
   assert.equal(raised.hands.AA.freq[3],0);
   assert.equal(limped.hands['96o'].freq[0],1);
   assert.equal(limped.hands.K5o.freq[1],.9998);
-  assert.deepEqual(values(section('bvb_preflop',2).chart),[3,1]);
+  assert.deepEqual(values('bvb_preflop','四組 A5s'),[3,1]);
 });
 
 test('squeeze equity is against each remaining caller range separately, not the original BTN flat',()=>{
@@ -173,5 +177,5 @@ test('squeeze equity is against each remaining caller range separately, not the 
   const estimates=n=>['A9o','JTs'].map(h=>+(100*opposition(n,h).find(g=>g.code==='C').eq).toFixed(1));
   assert.deepEqual(estimates(nodes['ai30-BTN']),[40.5,39.3]);
   assert.deepEqual([...estimates(co),...estimates(btn)],[25.7,32.1,26.7,38.7]);
-  assert.deepEqual(values(section('squeeze',2).chart),[25.7,32.1,26.7,38.7]);
+  assert.deepEqual(values('squeeze','分別對兩家'),[25.7,32.1,26.7,38.7]);
 });

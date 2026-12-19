@@ -1,4 +1,10 @@
 import tables from './icm.json' with {type:'json'};
+import nodes from './data.js';
+import {gap,pct} from './frequency.js';
+import {opposition} from './opposition.js';
+
+const nearDefense=['t10246-BB-BTN','t11623-BB-BTN','t11617-BB-BTN'];
+const blindJams=[['BTN','R15'],['SB','R10']];
 
 function rp(track,remaining,hero,villain){
   const t=tables.find(x=>x.track===track&&x.remaining===remaining);
@@ -18,6 +24,7 @@ export const bubble=[
     id:'bubble-clock',title:'越接近錢圈，打光需要的勝率就升得越快嗎？',
     tags:['ICM','泡沫','等碼','30bb','BTN','BB','Risk premium'],
     pressurePreset:{track:'equal',remaining:152,hero:5,villain:7},
+    focus:'K5o',nodeIds:['t10237-BTN','t11594-BTN','i15-BTN','i15-UTG'],
     intro:'千人賽，八家各有 30bb。假設 BTN 跟 BB 單挑，兩人都可能出局。離錢圈只差幾個名額時，每少一位選手，打光需要的勝率會不會一下子提高很多？',
     question:'只看 BTN 對 BB。剩 180 人到 160 人，跟剩 160 人到 152 人，哪一段的風險溢價增加得比較多？',
     feedback:'剩 180 人到 160 人這一段升得比較多。先用兩家打光的例子，算出獎金壓力會讓打平所需的勝率提高多少。',
@@ -25,22 +32,25 @@ export const bubble=[
       {title:'兩家各押 30bb，勝率要多少才打平？',paragraphs:[
         '暫時不計盲注、死錢和平分底池。兩家各押 30bb，用 ChipEV 算，贏跟輸的籌碼一樣多，勝率五成就打平。換成獨立籌碼模型（ICM），先把贏到和輸掉這 30bb 分別換算成獎金期望值的變化。',
         '剩 152 人這格的 bubble factor（BF）是 1.77089。把贏了增加的獎金期望當 1，輸掉會少 1.77089。假設勝率是 p，打平要 p × 1 = (1 − p) × 1.77089。算出來約 63.91%。多出來的 13.91 個百分點就是這裡的風險溢價（RP）。',
+        '試著把勝率固定在 63%。剩 180 人，門檻是 62.67%，剛好值得打。再少二十人，門檻已到 63.89%，同一筆等額下注就該放掉。從 160 人再往前八個名次，門檻卻只多 0.02 個百分點。要練這個調整，等到最後幾手才開始收緊，可能已經太晚。',
         '每一列都把這桌的八個位置固定在 30bb。其他桌還有多少短碼、距離跳獎有多遠，會隨賽事設定一起改變。這幾個時間點能看出趨勢，卻不能用來推算每少一人門檻會升多少。'
       ],chart:{...timeline('equal',5,7,'等碼 BTN 對 BB',152),after:1}},
       {title:'同樣有六成勝率，進錢圈前後差多少？',paragraphs:[
         '繼續用剛才的等額輸贏來算。剩 152 人時，贏的機率六成，輸的機率四成，期望值是 0.6 − 0.4 × 1.77089 ≈ −0.108。換句話說，平均損失約為贏牌時所增加獎金期望的 10.8%。六成勝率還不夠。',
         '剩 100 人時，RP 降到 4.85 個百分點，六成勝率已經高過 54.85% 的門檻約五個百分點。進錢圈後，已確定能領到的獎金不會因為出局而失去。等到最後兩桌、決賽桌，每多撐幾個名次，又有新的獎金差距要考慮。',
-        '剩 152 人和 100 人的 RP 相差約九個百分點。中間沒有逐一記錄每個名次的數據，所以還無法判斷剛進錢圈的第一手就降了多少。'
+        '剩 152 人和 100 人的 RP 相差約九個百分點。中間沒有逐一記錄每個名次的數據，所以還無法判斷剛進錢圈的第一手就降了多少。',
+        '把視線移到圖的最後兩格。剩 16 人，六成勝率還比門檻高約 1.1 個百分點。最後八人，卻已經低了約 3.1 個百分點。錢圈的保障還在，接下來每次跳獎的價值又把門檻拉高了。'
       ],chart:timeline('equal',5,7,'進錢圈後，BTN 對 BB',0,100)},
     ],
     rule:'先確認距離下一次跳獎還差幾人。實戰面對全下，再算跟注要補多少、底池有多少死錢，以及對方會拿哪些牌推。',
     transfer:'千人賽剩 152 人，八家都 30bb。從 BTN 換到 UTG，對 BB 的 RP 會升高嗎？',
-    resolution:'這桌任兩家打光，RP 都是 13.91 個百分點。UTG 開池還要過七家，BTN 只剩兩家。即使打光的風險相同，開池時要防的反擊也不同。'
+    resolution:'這桌任兩家打光，RP 都是 13.91 個百分點。UTG 開池還要過七家，拿 K5o 全蓋。BTN 只剩兩家，K5o 開 2bb 的比例從剩 180 人時的零、160 人時的 0.3%，升到 152 人的 30.5%。拿全部籌碼冒險的代價變高，用 2bb 偷盲卻有機會更划算。'
   },
   {
     id:'bubble-two-blinds',title:'BB 只比 BTN 多 2bb，越靠近泡沫，打光的壓力反而越小？',
     tags:['ICM','非對稱','泡沫','BTN','BB','32bb','34bb'],
     pressurePreset:{track:'near',remaining:152,hero:5,villain:7},
+    focus:'TT',nodeIds:[...nearDefense,'t10246-BTN','t11617-BTN'],
     intro:'從 UTG 到 BB 依序有 22、26、28、38、24、32、36、34bb，平均還是 30bb。BTN 32bb、BB 34bb，只差兩個大盲。接近泡沫時，這兩家能當成等碼來算嗎？',
     question:'固定這桌，從剩 180 人到 152 人，兩家打光的風險溢價（RP）各怎麼變？',
     feedback:'BTN 對 BB 的 RP 從 12.78 升到 13.59 個百分點，反過來 BB 對 BTN 卻從 11.57 降到 9.57。兩家冒的風險不同，雖然各自最多都只會輸掉 32bb。',
@@ -54,6 +64,13 @@ export const bubble=[
         '從剩 160 人到 152 人，BTN 對 BB 的 RP 也從 13.71 微降到 13.59 個百分點，BB 對 BTN 則從 11.16 降到 9.57。雙方差距拉大，主要是因為 BB 的壓力降得更快。',
         '如果一律按「泡沫期要多 14 個百分點勝率」來估，BB 的參考門檻就高估了四個多百分點。至於 BB 能不能多跟幾手，還得看 BTN 用什麼牌推。假如 BTN 因為輸了會出局而少推一批弱牌，BB 跟注時對上的範圍也會更強。'
       ],chart:chart('反過來，BB 34bb 對 BTN 32bb',[180,160,152].map(n=>[n+' 人',rp('near',n,7,5)]))},
+      {title:'BB 既然壓力變小，拿 TT 可以更常推嗎？',paragraphs:[
+        '這次讓 BTN 只開 2bb，SB 蓋，BB 拿 TT。固定同一桌、同一個開池價，每個階段都把推到 32bb 的 EV 減掉平跟的 EV。負值代表放棄平跟會少賺。剩 180 人兩個動作幾乎一樣好，到了 152 人，平跟反而拉開差距。',
+        '補完 1bb，底池是 5.5bb。BB 還有 32bb，BTN 剩 30bb。遇到 953 這類翻牌，TT 仍是超對，對方的 9x 和小口袋對也都還在。推到 32bb，確實能逼一些高牌棄牌，卻也可能把這批落後很多的牌一起趕走。',
+        '這段期間，BB 對 2bb 的平跟從 63.6% 升到 75.9%，直接推從 1.4% 降到幾乎沒有。小 3bet 的選項也從 8bb 換成 10bb。較低的風險溢價只描述兩家打光的代價，不能幫 TT 選出最有價值的進池方式。',
+      ],chart:{label:'BTN 開 2bb，BB 拿 TT 推回去的 EV 減平跟 EV',unit:' GTOW EV',colors:null,
+        rows:nearDefense.map((id,i)=>[[180,160,152][i]+' 人',gap(id,'TT','R32','C')]),
+        insight:'BB 的風險溢價下降，拿 TT 推回去卻越輸給平跟。面對小開還能選擇便宜看翻牌，這個選項也會隨對方範圍改變價值。'}},
     ],
     rule:'兩家只差 2bb，也要分別算輸完還剩多少。研究 BB 的跟注，先查 BB 對 BTN 的 RP，再看 BTN 的推牌範圍。',
     transfer:'同樣剩 152 人，BB 34bb 現在遇到 SB 36bb，還能沿用剛才的 9.57 嗎？',
@@ -63,6 +80,7 @@ export const bubble=[
     id:'bubble-blind-switch',title:'BB 有 15bb，面對 SB 和 BTN，風險溢價竟差十一個百分點？',
     tags:['ICM','非對稱','泡沫','SB','BB','BTN','15bb','10bb'],
     pressurePreset:{track:'far',remaining:152,hero:7,villain:6},
+    focus:'A5s',nodeIds:['t11601-BB-BTN-jam','t11601-BB-SB-jam','t11601-BTN','t11601-SB'],
     intro:'從 UTG 到 BB 依序有 45、50、35、25、40、20、10、15bb。輪到 BB 時，可能是 BTN 蓋、SB 推 10bb，也可能是 BTN 推到 15bb、SB 蓋。兩條線都只剩跟或蓋，但接輸的後果差很多。',
     question:'剩 152 人，BB 對 SB 和 BB 對 BTN，哪一邊的風險溢價（RP）比較高？',
     feedback:'BB 對 SB 是 6.54 個百分點，對 BTN 是 17.55。BB 的位置跟籌碼都相同，換個推牌的人，RP 就差了約十一個百分點。',
@@ -76,6 +94,18 @@ export const bubble=[
         '假設八人 ante 合計 1bb，SB 0.5、BB 1。SB 推到 10bb，BB 再補 9bb，最後總池 21bb，ChipEV 打平要 42.86%。BTN 推到 15bb，SB 留下 0.5bb，BB 補 14bb，總池 31.5bb，打平要 44.44%。',
         '按籌碼算，兩桌的打平門檻只差約 1.59 個百分點，風險溢價卻差了 11 個百分點。要精算 ICM 下的跟注門檻，得分別估算蓋牌、跟贏、跟輸後的獎金期望。不能把每條線的 RP 直接加到對應的 ChipEV 門檻上。'
       ],chart:chart('剩 152 人，固定 BB 的視角',[['對 SB',rp('far',152,7,6)],['對 BTN',rp('far',152,7,5)]])},
+      {title:'大盲拿 A5s，對哪一家推牌比較有勝算？',paragraphs:[
+        '剩 152 人，SB 約 43% 直接推，BTN 卻只推約 36%。如果推得越寬就一定越弱，A5s 應該比較喜歡遇到 SB。先扣掉 A5s，再按對手每手牌推的組數估算攤牌勝率，結果剛好相反。',
+        '回去找 AKo、AQo 和 JJ。SB 這三手幾乎全推，BTN 卻都拿來開 2bb。換句話說，BTN 的全下範圍雖然比較窄，能壓制 A5s 的幾手大 A 也一起離開了。部分組合的混合比例有取整，適合看這種組成差異。',
+      ],chart:{label:'剩 152 人，BB 的 A5s 對兩個推牌範圍的估算勝率',unit:'%',colors:null,
+        rows:blindJams.map(([seat,code])=>['對 '+seat,+(100*opposition(nodes['t11601-'+seat],'A5s').find(g=>g.code===code).eq).toFixed(2)]),
+        insight:'BTN 的全下範圍更窄，A5s 對它卻多了五個多百分點勝率。對手把強牌分給哪個尺寸，比推牌總量更能解釋這個反差。'}},
+      {title:'勝率高的那邊，真的比較值得跟嗎？',paragraphs:[
+        '回到原解各自的跟注和蓋牌價值。遇到 SB，A5s 全跟。對上自己勝率更高的 BTN，A5s 反而全蓋。前一張圖只算分到多少底池，沒有把接輸就出局換算成獎金損失。',
+        '就算只看 SB，也不能把所有有同花機會的牌一起加進來。JTs 對 SB 推牌的估算勝率還有約 48%，高過按籌碼算的 42.86%，跟注卻比蓋牌少約 0.27。剩下 5bb 可以繼續打，跟保有 14bb 的價值仍差很多。',
+      ],chart:{label:'BB 拿 A5s，跟注 EV 減蓋牌 EV',unit:' GTOW EV',colors:null,
+        rows:blindJams.map(([seat])=>['對 '+seat,gap('t11601-BB-'+seat+'-jam','A5s','C','F')]),
+        insight:'對 BTN 的 A5s 攤牌勝率較高，跟注 EV 卻低於蓋牌。先算這手要補幾個盲，再看接輸能不能繼續打。'}},
     ],
     rule:'BB 面對全下，先看雙方誰輸了會出局。算跟注價格時，記得扣掉已經放進去的 1bb。',
     transfer:'如果改坐 SB 10bb，對 BB 15bb 的 RP 也只有 6.54 嗎？',
@@ -85,6 +115,7 @@ export const bubble=[
     id:'bubble-button',title:'BTN 有 20bb，跟 HJ 25bb 或 UTG 45bb 打光，風險差多少？',
     tags:['ICM','非對稱','泡沫','BTN','HJ','UTG','20bb','決賽桌'],
     pressurePreset:{track:'far',remaining:152,hero:5,villain:3},
+    focus:'55',nodeIds:['t11601-UTG','t11601-HJ'],
     intro:'這桌平均 30bb，BTN 只有 20bb。前面五家都能淘汰 BTN，兩個盲位卻都比 BTN 短。要評估 BTN 的風險，先看這手還有誰能跟 BTN 打光。',
     question:'千人賽剩 152 人，假設 BTN 只跟開池的人打光。對手是 UTG 45bb 或 HJ 25bb，BTN 的風險溢價（RP）會差多少？',
     feedback:'BTN 對 UTG 是 15.97，對 HJ 是 15.95 個百分點。兩位對手相差整整 20bb，RP 用未四捨五入的數值算卻只差約 0.03 個百分點。',
@@ -99,6 +130,13 @@ export const bubble=[
         '同樣是 BTN 20bb，面對前位開池再推（3bet jam），開池者還能跟注。前面全蓋直接推（open jam），只需要過兩個短盲位。比較哪些牌適合推、哪些適合小開，要先分清楚這兩種情境。',
         '這四格都是兩家打光的比較。假如兩盲都接，主池和邊池要分開算，不能把兩個 RP 取平均。'
       ],chart:chart('剩 152 人，固定 BTN 20bb',[['SB 10bb',rp('far',152,5,6)],['BB 15bb',rp('far',152,5,7)],['HJ 25bb',rp('far',152,5,3)],['UTG 45bb',rp('far',152,5,0)]])},
+      {title:'HJ 開得比 UTG 寬，UTG 會開的牌他都有嗎？',paragraphs:[
+        '先把 BTN 的底牌蓋起來，回去看開池者。剩 152 人，UTG 約 25.3% 開 2bb，輪到 HJ 約 28.5%。如果把 UTG 的開池表複製過去，再補幾手牌，先看下面兩格會發生什麼事。',
+        '55 在 UTG 還有約 2.26 組小開，HJ 卻全部放掉。K6s 在 UTG 四組全開，到了 HJ 只剩約兩組。HJ 有位置上的優勢，後面卻還有 40bb 的 CO 能讓他出局。UTG 雖然要過的人多，卻有 45bb，只有下一家的 50bb 能淘汰他。',
+        '如果 BTN 想用一手含 K 的牌再加注，能擋掉幾組 K6s，得先看是哪個位置開進來。接著還要查這批 K6s 會跟還是會蓋，才能判斷擋掉它有沒有利。只憑開池組數，這一步還推不出來。',
+      ],chart:{label:'剩 152 人，UTG 和 HJ 各手牌開到 2bb 的比例',unit:'%',colors:'raise',
+        rows:['55','K6s'].flatMap(h=>['UTG','HJ'].map(seat=>[seat+' '+h,pct('t11601-'+seat,a=>a.code==='R2',h)])),
+        insight:'HJ 整體多開三個百分點，55 和 K6s 卻都少開。即使對兩家的出局風險相近，BTN 面對的開池牌也不一定有相同的組成。'}},
     ],
     rule:'對手比你深，多出來的籌碼雖然不進底池，仍會影響攤牌後的桌況。算算你贏了他會剩多少，再看這對下一次跳獎有多重要。',
     transfer:'如果對 UTG 和 HJ 的 RP 幾乎一樣，可以拿同一個範圍對兩家 3bet jam 嗎？',

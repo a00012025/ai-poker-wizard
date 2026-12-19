@@ -16,7 +16,7 @@ export const pressureStyle=`
 .risk-controls label,.risk-side label,.risk-check{font-size:13px;color:var(--dim);min-width:0;display:block}
 .risk-controls select,.risk-side select{
   display:block;width:100%;min-width:0;max-width:100%;margin-top:5px;border-radius:9px;
-  background:var(--bg);border:1px solid #c3cfe1;padding:9px 8px;color:var(--fg);font-size:15px;line-height:1.4;
+  background:var(--well);border:1px solid var(--stroke);padding:9px 8px;color:var(--fg);font-size:15px;line-height:1.4;
   min-height:42px;text-overflow:ellipsis;
 }
 .risk-controls select:focus,.risk-side select:focus{border-color:var(--mint)}
@@ -33,10 +33,10 @@ export const pressureStyle=`
   background:var(--bg);font:600 13px/1.45 var(--code);min-width:0;
 }
 .chip-sky b{color:var(--fg);font-size:19px}
-.chip-sky i{display:block;height:4px;background:#e8edf5;border-radius:8px;margin-top:3px}
+.chip-sky i{display:block;height:4px;background:var(--line);border-radius:8px;margin-top:3px}
 .chip-sky i:after{display:block;content:'';height:100%;width:var(--stack);background:currentColor;border-radius:inherit}
-.chip-sky button[aria-pressed=true]{color:var(--mint);border-color:currentColor;background:#eef3ff}
-.chip-sky button.rival{color:var(--coral);border-color:currentColor;background:#fff6ef}
+.chip-sky button[aria-pressed=true]{color:var(--mint);border-color:currentColor;background:var(--pale)}
+.chip-sky button.rival{color:var(--coral);border-color:currentColor;background:color-mix(in srgb,var(--coral) 12%,var(--well))}
 .chip-sky button:hover{border-color:currentColor}
 .risk-pair{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;align-items:stretch;margin:22px 0}
 .risk-card,.risk-pair>.risk-rivals,.risk-trend{
@@ -54,7 +54,7 @@ export const pressureStyle=`
 .risk-reading b{display:block;font-size:14px;font-weight:600}
 .risk-reading strong{display:block;font:700 clamp(30px,4cqi,42px)/1.25 var(--code);letter-spacing:-.04em}
 .risk-trend,.risk-rivals,.risk-card{min-width:0}
-.phase-legend span:last-child:before{content:'';display:inline-block;background:#ffe0c4;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.phase-legend span:last-child:before{content:'';display:inline-block;background:var(--coral);width:10px;height:10px;border-radius:2px;margin-right:6px}
 .phase-river{
   position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));
   --plot-height:120px;--axis:32px;margin:38px 0 18px;
@@ -66,8 +66,8 @@ export const pressureStyle=`
 }
 .phase-river button{position:relative;background:transparent;border:0;border-radius:0;min-width:0;padding:0;line-height:1;color:var(--dim)}
 .phase-river button:before{position:absolute;content:'';inset:0 0 var(--axis);z-index:-1}
-.phase-river .bubble:before{background:#ef90301a}
-.phase-river button[aria-pressed=true]:before,.phase-river button:hover:before{box-shadow:inset 0 -3px var(--mint);background-color:#214dc40e}
+.phase-river .bubble:before{background:color-mix(in srgb,var(--coral) 13%,transparent)}
+.phase-river button[aria-pressed=true]:before,.phase-river button:hover:before{box-shadow:inset 0 -3px var(--mint);background-color:color-mix(in srgb,var(--mint) 10%,transparent)}
 .phase-point{position:absolute;inset:0 0 var(--axis)}
 .phase-point:not(.missing):before{
   position:absolute;content:'';width:8px;height:8px;left:50%;top:var(--y);transform:translate(-50%,-50%);
@@ -75,13 +75,13 @@ export const pressureStyle=`
 }
 .phase-point em{
   position:absolute;left:50%;top:var(--y);transform:translate(-50%,calc(-100% - 9px));z-index:1;
-  border-radius:5px;color:white;background:var(--mint);padding:4px 6px;font:600 13px/1.3 var(--code);
+  border-radius:5px;color:var(--on-accent);background:var(--mint);padding:4px 6px;font:600 13px/1.3 var(--code);
   visibility:hidden;white-space:nowrap;
 }
 .phase-river button:is([aria-pressed=true],:hover,:focus-visible) em{visibility:visible}
 .phase-river:has(button:hover) button:not(:hover) em{visibility:hidden}
 .phase-river button:is([aria-pressed=true],:hover,:focus-visible) .phase-point:not(.missing):before{
-  background:var(--mint);box-shadow:0 0 0 4px #214dc422;
+  background:var(--mint);box-shadow:0 0 0 4px color-mix(in srgb,var(--mint) 19%,transparent);
 }
 .phase-label{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font:500 13px/1.25 var(--code);white-space:nowrap}
 .phase-river .bubble .phase-label{color:var(--coral)}
@@ -95,9 +95,9 @@ export const pressureStyle=`
 .risk-ranking span{color:var(--dim)}
 .risk-ranking strong{text-align:right}
 .risk-ranking i{display:block;height:8px;border-radius:10px;background:var(--paper)}
-.risk-ranking i i{background:#88a9f4}
+.risk-ranking i i{background:var(--mint)}
 .risk-ranking button:hover{background:var(--paper)}
-.risk-ranking button[aria-pressed=true]{color:var(--coral);background:#fff4eb;outline:1px solid #edbb91}
+.risk-ranking button[aria-pressed=true]{color:var(--coral);background:color-mix(in srgb,var(--coral) 12%,var(--well));outline:1px solid var(--coral)}
 .risk-ranking [aria-pressed=true] i i{background:var(--coral)}
 .risk-extra{border-top:1px solid var(--line)}
 .risk-extra>summary{padding:14px 0;color:var(--mint);font-size:15px;font-weight:600;cursor:pointer}
@@ -106,12 +106,12 @@ export const pressureStyle=`
 .risk-map{width:100%;border-spacing:3px;table-layout:fixed;margin:10px auto;color:var(--dim);font:500 14px/1.5 var(--code);text-align:center}
 .risk-map td,.risk-map th{padding:0}
 .risk-map sup{font-size:.76em}
-.risk-map button{border:0;width:100%;display:block;padding:0;border-radius:5px;height:40px;font:inherit;font-weight:600;color:var(--fg);background:#f2f6ff}
-.risk-map [data-tone="1"]{background:#dee9ff}
-.risk-map [data-tone="2"]{background:#b4cef9}
-.risk-map [data-tone="3"]{background:#7ba9ef}
-.risk-map [data-tone="4"]{background:#2550b4;color:white}
-.risk-map button[aria-pressed=true],.risk-map button:hover{box-shadow:inset 0 0 0 2px var(--coral),inset 0 0 0 3px white}
+.risk-map button{border:0;width:100%;display:block;padding:0;border-radius:5px;height:40px;font:inherit;font-weight:600;color:var(--fg);background:var(--surface)}
+.risk-map [data-tone="1"]{background:color-mix(in srgb,var(--mint) 11%,var(--surface))}
+.risk-map [data-tone="2"]{background:color-mix(in srgb,var(--mint) 23%,var(--surface))}
+.risk-map [data-tone="3"]{background:color-mix(in srgb,var(--mint) 34%,var(--surface))}
+.risk-map [data-tone="4"]{background:var(--mint);color:var(--on-accent)}
+.risk-map button[aria-pressed=true],.risk-map button:hover{box-shadow:inset 0 0 0 2px var(--coral),inset 0 0 0 3px var(--well)}
 .risk-links{border-top:1px solid var(--line);font-size:14px}
 .risk-links>a{color:var(--mint)}
 .risk-key{justify-content:flex-start;gap:5px 20px;font-size:13px;margin:16px 0}

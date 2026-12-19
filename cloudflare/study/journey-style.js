@@ -1,8 +1,8 @@
 export const journeyStyle=`
 .tree-start .filters{display:grid;grid-template-columns:minmax(0,560px) 9em max-content;align-items:end}
 .tree-start label select,.tree-heading select{
-  width:100%;max-width:100%;display:block;border:1px solid #bfccdf;font-size:16px;
-  padding:9px 12px;margin:5px 0 0;border-radius:8px;background:white;min-height:44px
+  width:100%;max-width:100%;display:block;border:1px solid var(--stroke);font-size:16px;
+  padding:9px 12px;margin:5px 0 0;border-radius:8px;background:var(--well);min-height:44px
 }
 .tree-start .filters button{padding:9px 16px}
 #decision{padding-top:26px}
@@ -27,7 +27,7 @@ export const journeyStyle=`
 .tree-row>span:first-child{text-align:left}
 .tree-actions button{
   min-height:46px;margin-top:1px;font-size:15px;font-variant-numeric:tabular-nums;font-weight:600;
-  background:white;color:var(--fg);border-top-color:var(--line)
+  background:var(--well);color:var(--fg);border-top-color:var(--line)
 }
 .tree-actions button>span:first-child::before,.tree-group strong::before{
   content:"";display:inline-block;vertical-align:1px;margin-right:7px;
@@ -36,7 +36,7 @@ export const journeyStyle=`
 .tree-actions button>span:nth-child(n+2){display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
 .tree-actions i{
   height:7px;width:max(0px,100% - 74px);border-radius:3px;
-  background:linear-gradient(to right,var(--move) var(--amount),var(--line) var(--amount))
+  background:linear-gradient(to right,var(--move) var(--amount),var(--bg) var(--amount))
 }
 .tree-actions button:hover,.tree-actions button[aria-pressed=true]{
   background:var(--pale);border-color:var(--mint);border-radius:8px
@@ -60,7 +60,7 @@ export const journeyStyle=`
 .tree-group button{
   display:flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap;
   color:var(--dim);font-size:14px;line-height:1.45;
-  padding:8px 12px;background:white;border:1px solid #c6d2e8;border-radius:8px;min-height:42px
+  padding:8px 12px;background:var(--well);border:1px solid var(--stroke);border-radius:8px;min-height:42px
 }
 .tree-group button:hover{border-color:var(--mint)}
 .tree-group button b{font-size:15px;color:var(--mint)}

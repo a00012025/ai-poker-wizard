@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test *.test.mjs",
-    "test:study-browser": "node --test study.browser.mjs"
+    "test:study-browser": "node --test *.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",

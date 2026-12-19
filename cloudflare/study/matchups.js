@@ -1,6 +1,6 @@
 import {ratePair} from './comparison-insights.js';
 import {historyText} from './notation.js';
-import {actionColors} from './action-colors.js';
+import {actionColors,raiseShade} from './action-colors.js';
 import {share} from './share.js';
 import matches from './matchups.json' with {type:'json'};
 import {pathFor,reportHash,reportMetrics as metrics} from './links.js';
@@ -73,7 +73,7 @@ function explain(s,m){
     <h3>${display[family]} · ${actor} 的${metrics[metric]}</h3>
     <strong class="report-figure">${pct(g[metric])}</strong>
     ${family==='all'?'':`<small>${delta==='相近'?'與':'比'}同一位置在所有牌面的平均值${delta}。</small>`}
-    ${facts([['過牌',1-g.bet/100,actionColors.call],['小注',g.small/100,actionColors.raise],['大於四成池',(g.bet-g.small)/100,'#761f35']])}
+    ${facts([['過牌',1-g.bet/100,actionColors.call],['小注',g.small/100,raiseShade(0,2)],['大於四成池',(g.bet-g.small)/100,actionColors.raise]])}
     <small>小注指下注不超過四成底池。三項比例都以當下的完整範圍計算。</small>
     ${note('翻前怎麼走到這裡？',`${historyText(m)}。翻牌底池 ${m.potBb}bb，SPR ${spr(m).toFixed(2)}。這組涵蓋 ${n.toLocaleString('en-US')} 類、${count.toLocaleString('en-US')} 種翻牌。`)}
     <div class="mini">${preview(g.board)}</div>

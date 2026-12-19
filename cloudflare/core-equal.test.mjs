@@ -6,8 +6,12 @@ import {equalCourse} from './study/core-equal.js';
 
 const topics = Object.keys(daily.preflop).filter(topic=>!topic.match(/^(chip|icm)_/));
 const chapter = topic=>equalCourse.find(l=>l.topic===topic);
-const rows = (topic,index=0)=>chapter(topic).sections.flatMap(s=>s.chart?[s.chart]:[])[index].rows;
-const values = (topic,index)=>rows(topic,index).map(([,v])=>v);
+function values(topic,metric){
+  const lesson=chapter(topic);
+  const matches=lesson.sections.filter(s=>s.chart?.label.includes(metric));
+  assert.equal(matches.length,1,topic+' · '+metric);
+  return matches[0].chart.rows.map(([,v])=>v);
+}
 
 test('the introductory examples cover each equal-stack /today line with an exact playable hand',()=>{
   assert.deepEqual(equalCourse.map(l=>l.topic).sort(),topics.toSorted());
@@ -26,22 +30,22 @@ test('the introductory examples cover each equal-stack /today line with an exact
 });
 
 test('A9o crosses break-even one seat before opening purely, distinct from the full RFI share',()=>{
-  assert.deepEqual(values('rfi',0),[19,21.9,25.3,37.2,48.8]);
-  assert.deepEqual(values('rfi',1),[-.05,0,.065,.225,.589]);
+  assert.deepEqual(values('rfi','2.1bb 的比例'),[19,21.9,25.3,29.6,37.2,48.8]);
+  assert.deepEqual(values('rfi','A9o 開到 2.1bb'),[-.05,0,.065,.145,.225,.589]);
   const n=nodes['c30-UTG+1'];
   assert.equal(n.hands.A9o.freq[n.actions.findIndex(a=>a.code==='R2.1')],.51);
 });
 
 test('short opens distinguish a range jam frequency from the chip value of jamming 22',()=>{
-  assert.deepEqual(values('short_rfi',0),[37.6,23.5,14,5,0]);
-  assert.deepEqual(values('short_rfi',1),[.689,.488,.394,.142,-.312]);
+  assert.deepEqual(values('short_rfi','BTN 直接推的比例'),[37.6,23.5,14,5,0]);
+  assert.deepEqual(values('short_rfi','22'),[.689,.488,.394,.142,-.312]);
   assert.deepEqual(nodes['c17-BB-BTN'].hands['76s'].freq,[0,1,0,0]);
   assert.deepEqual(nodes['d17-BTN-BB-2jam'].hands['76s'].freq,[1,0]);
 });
 
 test('the opener’s calling range matters even at similar fold rates against a 30bb SB shove',()=>{
-  assert.deepEqual(values('open',0),[-.038,.164]);
-  assert.deepEqual(values('open',1),[34.4,43]);
+  assert.deepEqual(values('open','AJs'),[-.038,.164]);
+  assert.deepEqual(values('open','SB 的 66'),[34.4,43]);
   const early=nodes['d30-UTG-SB-3jam'],late=nodes['d30-CO-SB-3jam'];
   assert.ok(Math.abs(early.actions[0].freq-late.actions[0].freq)<.01);
   for(const h of ['55','ATo']){
@@ -53,30 +57,37 @@ test('the opener’s calling range matters even at similar fold rates against a 
 });
 
 test('BB defends more against BTN even as the share of hands flatting falls',()=>{
-  assert.deepEqual(values('bb',0),[74.7,79.6,84.5]);
-  assert.deepEqual(values('bb',1),[-.299,.401,.822]);
+  assert.deepEqual(values('bb','繼續玩'),[74.7,79.6,84.5]);
+  assert.deepEqual(values('bb','BB 拿 66'),[-.299,.401,.822]);
   const call=n=>n.actions.find(a=>a.code==='C').freq;
   assert.ok(call(nodes['c30-BB-BTN'])<call(nodes['c30-BB-UTG']));
 });
 
 test('3bet defense measures gains over the actual fold value, even where that value is nonzero',()=>{
   assert.equal(nodes['d30-CO-SB-3'].hands.JTs.ev[0],.015);
-  assert.deepEqual(values('threebet',0),[.254,-1.356]);
-  assert.deepEqual(values('threebet',1),[.648,-1.759]);
+  assert.deepEqual(values('threebet','JTs'),[.254,-1.356]);
+  assert.deepEqual(values('threebet','CO 推回去'),[.648,-1.759]);
 });
 
 test('squeeze comparisons keep CO and BB fixed and let only BTN change the action',()=>{
-  assert.deepEqual(values('squeeze',0),[.508,-.698]);
-  assert.deepEqual(values('squeeze',1),[1.4,1.033,.828]);
+  assert.deepEqual(values('squeeze','EV 變化'),[.508,-.698]);
+  assert.deepEqual(values('squeeze','BB 拿 22'),[1.4,1.033,.828]);
   const n=nodes['sq30-CO-BTN-BB-jam-F'];
   assert.equal(n.hands.AA.reach,6);
   assert.equal(n.hands.AA.freq[n.actions.findIndex(a=>a.code==='C')],1);
 });
 
 test('the two 66 branches use conditional frequencies and do not double count the six combos',()=>{
-  assert.deepEqual(values('bvb_preflop',0),[53,47]);
-  assert.deepEqual(values('bvb_preflop',1),[12.2,3.3]);
+  assert.deepEqual(values('bvb_preflop','第一個決定'),[53,47]);
+  assert.deepEqual(values('bvb_preflop','SB 全範圍'),[12.2,3.3]);
   const limp=nodes['bc30-C-R3.5'],raise=nodes['d30-SB-BB-3'];
   assert.equal(limp.hands['66'].reach+raise.hands['66'].reach,6);
   assert.equal(nodes['bc50-C-R3.5'].hands.AA.reach,.54);
+});
+
+test('changing the stack changes how A9o opens before it changes whether it plays on the button',()=>{
+  assert.deepEqual(values('rfi','全下比小開'),[.092,0,-.081,-.322]);
+  assert.deepEqual(values('rfi','UTG 拿 A9o 入池'),[100,43.5,59,3,0,0,30.5]);
+  const levels=chapter('rfi').sections.filter(s=>s.depthTrack);
+  assert.equal(levels.length,1);
 });

@@ -1,6 +1,6 @@
 import {boundary} from './insights.js';
 import {rankDraws} from './postcombo.js';
-import {events,boardText,historyText,stageText} from './notation.js';
+import {events,boardText,historyText,stageText,inlineCards} from './notation.js';
 import {table} from './table.js';
 import {actionColor} from './action-colors.js';
 import {depths} from './ladder.js';
@@ -191,7 +191,7 @@ function branchList(id,pick){
   const choices=n.actions.flatMap((a,i)=>{
     const options=moves.filter(m=>m.code===a.code);
     if(!options.length)return [];
-    return [`<div class="tree-group" style="--move:${actionColor(a)}" ${pick===i?'data-highlight':''}>
+    return [`<div class="tree-group" style="--move:${actionColor(a,n)}" ${pick===i?'data-highlight':''}>
       <strong>${n.actor} ${actionLabel(a,n)}</strong><div>${options.map(branch).join('')}</div></div>`];
   });
   const selected=n.actions[pick];
@@ -218,7 +218,7 @@ function strategy(n,key,pick){
     <div class="tree-actions" role="group" aria-label="比較行動">
       <div class="tree-row"><span>行動</span><span>全範圍</span><span>${key}</span></div>
       ${rows.map(({action,range,freq},i)=>`<button class="tree-row" data-action="${i}"
-        aria-pressed="${pick===i}" style="--move:${actionColor(action)}">
+        aria-pressed="${pick===i}" style="--move:${actionColor(action,n)}">
         <span>${actionLabel(action,n)}</span>${mix(range)}${mix(freq)}</button>`).join('')}
     </div>
     <div class="tree-takeaway" aria-live="polite">
@@ -257,7 +257,7 @@ export function journey(el,start,parts){
     out.innerHTML=`<div class="tree-stage">${stageText(n)}　${n.board.length===8?"轉牌":n.board?"翻牌":"翻前"}　·　底池 ${n.pot}bb</div>
       <div class="tree-work">
         <details class="tree-demo">
-          <summary><span>${historyText(n)}</span>查看牌局推演</summary>
+          <summary><span>${inlineCards(historyText(n))}</span>查看牌局推演</summary>
           <div class="table-slot"></div>
         </details>
         <div class="tree-strategy"></div>

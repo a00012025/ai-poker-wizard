@@ -1,38 +1,39 @@
 export function share(path){
   if(!/^[a-zA-Z0-9_+./-]+$/.test(path))return '';
-  const href='/study/'+path;
-  return `<div class="ai-share"><button type="button" data-link="${href}">複製連結</button><a href="${href}.md" target="_blank" rel="noopener">Markdown</a><button type="button" data-copy="${href}.md">複製給 AI</button></div>`;
+  return `<span hidden data-link="/study/${path}" data-markdown="/study/${path}.md"></span>`;
 }
 
-export function enableCopy(){
+function manualCopy(text){
+  const dialog=document.createElement('dialog');
+  dialog.className='manual-copy';
+  dialog.innerHTML='<label>瀏覽器未允許複製，請手動複製以下文章。<textarea readonly></textarea></label><button type="button" class="secondary">關閉</button>';
+  const field=dialog.querySelector('textarea');
+  field.value=text;
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+  field.focus();
+  field.select();
+}
+
+export function enableCopy(studyText){
+  let reset;
   document.addEventListener('click',async event=>{
-    const btn=event.target.closest('[data-copy],[data-link]');
-    if(!btn)return;
-    event.stopPropagation();
-    btn.disabled=true;
-    btn.textContent='整理中…';
+    const button=event.target.closest('[data-copy-article]');
+    if(!button)return;
+    const label=button.querySelector('span');
+    const view=document.getElementById('view');
+    const path=location.hash?view.querySelector('[data-link]')?.dataset.link:location.pathname.replace(/\/$/,'');
+    // Generate the same text as the public .md route during the original user gesture.
+    const text=(path&&studyText(path))||view.innerText+'\n\n'+location.href;
+    clearTimeout(reset);
     try{
-      let text;
-      if(btn.dataset.link)text=location.origin+btn.dataset.link;
-      else {
-        const response=await fetch(btn.dataset.copy);
-        if(!response.ok)throw new Error();
-        text=await response.text();
-      }
-      try{
-        await navigator.clipboard.writeText(text);
-        btn.textContent=btn.dataset.link?'已複製連結 ✓':'已複製圖文 ✓';
-      }catch{
-        const field=document.createElement('textarea');
-        field.value=text;
-        field.setAttribute('aria-label','供 AI 閱讀的圖文');
-        btn.parentElement.querySelector('textarea')?.remove();
-        btn.after(field);
-        field.select();
-        btn.textContent='已選取，請手動複製';
-      }
-    }catch{btn.textContent='讀取失敗，請重試';}
-    btn.disabled=false;
-    setTimeout(()=>{btn.textContent=btn.dataset.link?'複製連結':'複製給 AI';},3000);
-  },true);
+      await navigator.clipboard.writeText(text);
+      label.textContent='已複製 ✓';
+    }catch{
+      manualCopy(text);
+    }
+    reset=setTimeout(()=>{label.textContent='複製文章';},2200);
+  });
 }

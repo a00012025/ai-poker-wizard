@@ -29,6 +29,29 @@ test('a bet above 40% is a share of the full range, not conditional on betting',
   assert.deepEqual(rows.map(r=>r[1]),[53.79,50.16]);
 });
 
+for(const [id,values] of [
+  ['bvb-trips',[6,6,6,1.74,0,4]],
+  ['low-open',[5.76,0,4.59,0,.75,0]],
+  ['wet-stab',[39.96,30.3,19.88,19.19]],
+  ['blind-reraised',[9.87,24.57,46.82,59.56]],
+  ['lj-connected',[.97,.24,2.11,1.64,5.39,6]],
+  ['four-lead',[2.55,0,4.78,1.65,.24,3.57]],
+]){
+  test(id+' reads the correct side of the action and counts only arriving combos',()=>{
+    const {sections,nodeIds,matchup:m}=textureCourse.find(l=>l.id===id);
+    const chart=sections.filter(s=>s.chart)[2]?.chart;
+    assert.ok(chart?.insight);
+    assert.deepEqual(chart.rows.map(([,x])=>x),values);
+    for(const key of nodeIds){
+      const n=nodes[key];
+      const line=n.line[0]+(key==='c30-SB'?'-R3.5-C':'-C');
+      assert.ok(matches.some(game=>game.pot===m.pot&&game.depth===n.depth&&
+        game.gametype===n.gametype&&game.line.startsWith(line)&&
+        /^(-F)*$/.test(game.line.slice(line.length))),key);
+    }
+  });
+}
+
 test('the hands in the lesson survive the specified preflop branch at the stated weights',()=>{
   const weight=(id,key)=>{
     const node=duels[id]??nodes[id],h=node.hands[key];

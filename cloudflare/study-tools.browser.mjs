@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import {test,before,after} from 'node:test';
+import {chromium} from 'playwright';
+import {bundleSite} from './bundle-site.mjs';
+
+let browser,site;
+before(async()=>{
+  ({default:site}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64')));
+  browser=await chromium.launch();
+});
+after(()=>browser?.close());
+
+// Resolve color-mix() and transparent backgrounds in the actual browser.
+function unreadable({labels,marks=[]}){
+  const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+  const light=()=>{
+    const [r,g,b]=ctx.getImageData(0,0,1,1).data;
+    const linear=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
+    return .2126*linear(r/255)+.7152*linear(g/255)+.0722*linear(b/255);
+  };
+  const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,1,1);};
+  const failures=[];
+  for(const selector of labels.concat(marks)){
+    const mark=marks.includes(selector);
+    const nodes=[...document.querySelectorAll(selector)].filter(el=>
+      el.checkVisibility({visibilityProperty:true})&&(mark?el.getBoundingClientRect().width>0:el.textContent.trim()));
+    if(!nodes.length)failures.push(selector+' missing');
+    for(const el of nodes){
+      const layers=[];
+      for(let n=mark?el.parentElement:el;n;n=n.parentElement)layers.unshift(getComputedStyle(n).backgroundColor);
+      ctx.clearRect(0,0,1,1);
+      layers.forEach(paint);
+      const bg=light();
+      const style=getComputedStyle(el);
+      paint(mark?style.backgroundColor:style.color);
+      const ink=light();
+      const ratio=(Math.max(ink,bg)+.05)/(Math.min(ink,bg)+.05);
+      if(ratio<(mark?3:4.5)){
+        failures.push(selector+' '+(mark?style.backgroundColor:el.textContent.trim().slice(0,12))+' '+ratio.toFixed(2)+':1');
+        break;
+      }
+    }
+  }
+  return failures;
+}
+
+const examples=[
+  ['tree/c30-BTN/A5s/0',320,['.tree-heading select','.tree-actions button span','.tree-group button b']],
+  ['tree/c30-BB-limp/AA',1280,['.tree-actions button span']],
+  ['tree/c30-BTN-Ad6s2h-X/AA',390,['.tree-demo summary span']],
+  ['spot/d30-CO-SB-2/66',1280,['.ev-active strong','.ev-hands button','.ev-tabs button'],['.ev-legend i','.ev-scale i']],
+  ['spot/c30-BTN-Ad6s2h-X/AA',390,['.ev-card'],['.ev-legend i']],
+  ['pair/30/CO/SB/2/opener/shove/66',390,['.pair-grid button','.sweep-series strong']],
+  ['ladder/UTG+1/10/A5s',320,['.depth-row b'],['.ladder-key i']],
+  ['pressure/t17636/5/7/bf/timeline',390,['.chip-sky button b','.phase-point em','.risk-map button','.risk-ranking strong']],
+  ['report/30/SRP/UTG+1/BB/ip/aceDry',1280,['.pot-list button b','.pair-grid button'],['.facts i i']],
+  ['board/Ks7s2s',390,['.tiles small','.mini span']],
+  ['flop/30/BTN/ip/families/mono/bet',1280,['.fr-ranking button span','.fr-hand i']],
+  ['lesson/core-ip-blinds',320,['.bl-controls button','.bl-point b']],
+  ['equity/c30-BTN-Ks7s2s/QQ/80/bins/1/QsQc',390,
+    ['.eq-toggle button','.eq-sides button','.eq-legend b','.eq-cells button','.combos b']],
+];
+
+for(const [path,width,labels,marks] of examples){
+  test('dark charts keep labels legible on '+path,async t=>{
+    const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+    t.after(()=>page.close());
+    await page.route('**/*',async route=>{
+      const response=await site.fetch(new Request(route.request().url()));
+      await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+    });
+    await page.goto('https://ai-poker-wizard.app/study/'+path);
+    await page.evaluate(()=>{
+      for(const d of document.querySelectorAll('.pressure details,.spot-grids,.ev-context details'))d.open=true;
+    });
+    const errors=await page.evaluate(unreadable,{labels,marks});
+    if(path.startsWith('tree/')&&path.endsWith('/AA')){
+      await page.locator('.tree-more>summary').click();
+      await page.waitForSelector('.ev-detail');
+      const palettes=await page.evaluate(()=>{
+        const colors=(selector,pseudo)=>[...document.querySelectorAll(selector)]
+          .map(el=>getComputedStyle(el,pseudo).backgroundColor);
+        return {tree:colors('.tree-row[data-action]>span:first-child','::before'),
+          detail:colors('.ev-detail .ev-numbers>span:first-child>i'),
+          families:colors('.combo-picks [data-act]>i')};
+      });
+      assert.deepEqual(palettes.tree,palettes.detail);
+      if(path.includes('BB-limp'))assert.deepEqual(palettes.families,palettes.tree);
+      // Both examples offer a check, several bet sizes and finally a jam.
+      assert.ok(palettes.tree.length>=5);
+      assert.equal(new Set(palettes.tree).size,palettes.tree.length);
+      const [red,green,blue]=palettes.tree.at(-1).match(/[\d.]+/g).map(Number);
+      assert.ok(blue>red&&red>green,'a jam must stay purple');
+    }
+    const darkSpades=await page.evaluate(()=>{
+      const failures=new Set();
+      const walk=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);
+      for(let node=walk.nextNode();node;node=walk.nextNode()){
+        const el=node.parentElement;
+        if(!node.data.includes('♠️')||el.closest('.ink-s,style,script,.replay'))continue;
+        if(getComputedStyle(el).filter==='none')failures.add(node.data.trim().slice(0,24));
+      }
+      return [...failures];
+    });
+    if(darkSpades.length)errors.push({darkSpades});
+    if(path.startsWith('flop/')){
+      const separated=await page.locator('.fr-reading').evaluate(block=>{
+        const text=selector=>{
+          const range=document.createRange();
+          range.selectNodeContents(block.querySelector(selector));
+          return range.getBoundingClientRect();
+        };
+        return text('small').bottom<=text('strong').top;
+      });
+      if(!separated)errors.push('flop frequency overlaps its label');
+    }
+    if(path.startsWith('equity/')){
+      const chart=await page.locator('.eq-graph canvas').evaluate(c=>{
+        const [r,g,b,a]=c.getContext('2d').getImageData(0,0,1,1).data;
+        const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let blue=0,orange=0;
+        for(let i=0;i<data.length;i+=4){
+          if(data[i+2]-data[i]>55)blue++;
+          if(data[i]-data[i+2]>55)orange++;
+        }
+        return {dark:!a||Math.max(r,g,b)<90,blue:blue>100,orange:orange>100};
+      });
+      assert.deepEqual(chart,{dark:true,blue:true,orange:true});
+      assert.match(await page.locator('.cursor-tip').textContent(),/Q♠️Q☘️/);
+      // BB does not arrive with QQ. Its location must still be apparent when comparing sides.
+      const chosen=page.locator('.eq-cells [aria-pressed=true]');
+      assert.ok(await chosen.isDisabled());
+      assert.ok(await chosen.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth)>0));
+      await page.locator('[data-side="0"]').click();
+      assert.ok(await chosen.isEnabled());
+      errors.push(...await page.evaluate(unreadable,{labels:['.eq-cells button']}));
+    }
+    assert.deepEqual(errors,[]);
+  });
+}

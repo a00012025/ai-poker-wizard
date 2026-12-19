@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from 'node:crypto';
 import {bundleSite} from "./bundle-site.mjs";
 
 const {default: site} = await import("data:text/javascript;base64," + Buffer.from(await bundleSite()).toString("base64"));
@@ -69,10 +70,33 @@ test("study works from the product page without exposing query data or enabling 
   const client = await open("/study.js");
   assert.equal(client.status, 200);
   assert.match(client.headers.get("content-type"), /javascript/);
-  assert.doesNotMatch(await client.text(), /localStorage|sessionStorage|indexedDB/);
+  const interrupted=(await open('/study.js')).body.getReader();
+  await interrupted.read();
+  await interrupted.cancel();
+  const source=await client.text();
+  assert.equal(client.headers.get('etag'),'W/"'+createHash('sha256').update(source).digest('hex')+'"');
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|private-marker/);
+  const repeated=await open('/study.js?private-marker');
+  assert.ok(await repeated.text()===source,'concurrent and cancelled downloads must not alter later responses');
   assert.equal((await open("/study.js", "HEAD")).body, null);
   assert.equal((await open("/study.js", "POST")).status, 405);
   assert.equal((await open("/study/nodes.json")).status, 404);
+});
+
+test('only a matching cached study script can skip downloading the solver data',async()=>{
+  const tag=(await open('/study.js','HEAD')).headers.get('etag');
+  assert.ok(tag);
+  const conditional=(value,path='/study.js',method='GET')=>site.fetch(new Request('https://ai-poker-wizard.app'+path,
+    {method,headers:{'If-None-Match':value}}));
+  const res=await conditional('"old", '+tag);
+  assert.equal(res.status,304);
+  assert.equal(res.body,null);
+  assert.equal(res.headers.get('etag'),tag);
+  assert.equal((await conditional(tag.slice(2),'/study.js','HEAD')).status,304);
+  assert.equal((await conditional('*')).status,304);
+  assert.equal((await conditional('"old"')).status,200);
+  assert.equal((await conditional(tag,'/study')).status,200);
+  assert.equal((await conditional(tag,'/study.js','POST')).status,405);
 });
 
 test("a shared article URL serves its question, chart numbers and reasoning without executing scripts",async()=>{

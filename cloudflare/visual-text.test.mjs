@@ -16,8 +16,8 @@ test('equity export provides suit-level holdings, range average, distribution an
   const text=visualText(['equity','c30-BTN-Ks7s2s','QQ','80']);
   assert.match(text,/^# .*QQ/);
   assert.match(text,/BTN.*57\.3%/);
-  assert.match(text,/Q♦Q♣.*64%/);
-  assert.match(text,/Q♠Q♣.*84%/);
+  assert.match(text,/Q🔷Q☘️.*64%/);
+  assert.match(text,/Q♠️Q☘️.*84%/);
   assert.match(text,/90–100%/);
   assert.match(text,/P50/);
   assert.match(text,/https:\/\/app\.gtowizard\.com\/solutions/);
@@ -28,7 +28,7 @@ test('report export separates the selected group mean, representative board and 
   assert.match(text,/^# .*三同花/);
   assert.match(text,/286.*1,144/);
   assert.match(text,/30bb.*81\.81%.*60\.61%/);
-  assert.match(text,/K♥ *7♥ *3♥.*81\.83%/);
+  assert.match(text,/K❤️ *7❤️ *3❤️.*81\.83%/);
   assert.match(text,/50bb.*68\.95%/);
   assert.ok(!text.includes('BOARD'));
 });
@@ -53,7 +53,7 @@ test('equity links restore chart, matrix side and the exact holding even on the 
     assert.equal(path,base+'/'+suffix);
     const text=visualText(path.split('/'));
     assert.ok(text.includes(equityInsight(...args,...suffix.split('/').slice(1))));
-    assert.match(text,/選取.*Q♠Q♣.*BTN.*84%/);
+    assert.match(text,/選取.*Q♠️Q☘️.*BTN.*84%/);
     assert.match(text,suffix.startsWith('bins')?/直方圖.*BB 矩陣/:/權益曲線.*BTN 矩陣/);
     assert.ok(text.includes('/study/'+path+')'));
   }

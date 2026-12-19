@@ -1,10 +1,21 @@
-import {boardText} from './notation.js';
+import {boardText,inlineCards} from './notation.js';
 
-export function plot(canvas,tip,pick){
+export function chartColors(canvas){
+  const css=globalThis.getComputedStyle?.(canvas);
+  const read=k=>css?.getPropertyValue('--'+k).trim();
+  const bg=read('bg');
+  const sides=['mint','coral'].map(k=>{
+    const color=read(k);
+    return {color,muted:`color-mix(in srgb,${color} 65%,${bg})`};
+  });
+  return {bg,ink:read('fg'),dim:read('dim'),grid:read('line'),sides};
+}
+
+export function plot(canvas,tip,pick,theme=chartColors(canvas)){
   const ctx=canvas.getContext('2d');
   let frame,current=[],target=[],w,h,left,span,hover,scene;
   function label(text,x,y,align='left'){
-    ctx.fillStyle='#52627a';
+    ctx.fillStyle=theme.dim;
     ctx.textAlign=align;
     ctx.fillText(text,x,y);
   }
@@ -33,23 +44,23 @@ export function plot(canvas,tip,pick){
   }
   function axes(bars,cap,cut){
     ctx.clearRect(0,0,w,h);
-    ctx.fillStyle='#fff';
+    ctx.fillStyle=theme.bg;
     ctx.fillRect(0,0,w,h);
     for(let i=0;i<=4;i++){
       const v=i/4;
-      line(x(0),y(v),x(1),y(v),'#dbe2ef');
+      line(x(0),y(v),x(1),y(v),theme.grid);
       label(tick(i,cap),left-8,y(v)+4,'right');
     }
     const stride=span/5<ctx.measureText('100%').width+12?5:2;
     for(let i=0;i<=10;i++){
       if(!bars&&i%stride!==0)continue;
-      line(x(i/10),y(0),x(i/10),y(1),'#edf1f8');
+      line(x(i/10),y(0),x(i/10),y(1),theme.grid);
       if(i%stride===0)label(i*10+'%',x(i/10),h-14,'center');
     }
     const mark=cut/100;
     ctx.setLineDash([4,4]);
-    if(bars)line(x(mark),y(0),x(mark),y(1),'#52627a');
-    else line(x(0),y(mark),x(1),y(mark),'#52627a');
+    if(bars)line(x(mark),y(0),x(mark),y(1),theme.dim);
+    else line(x(0),y(mark),x(1),y(mark),theme.dim);
     ctx.setLineDash([]);
     label(bars?'範圍占比 ↑   /   勝率 →':'勝率 ↑   /   範圍百分位 →',left,15);
   }
@@ -85,11 +96,11 @@ export function plot(canvas,tip,pick){
     for(const p of active){
       ctx.beginPath();ctx.arc(p.x,p.y,4.7,0,Math.PI*2);
       ctx.fillStyle=p.color;ctx.fill();
-      ctx.strokeStyle='white';ctx.stroke();
+      ctx.strokeStyle=theme.ink;ctx.stroke();
     }
     if(hover){
-      line(hover.x,y(0),hover.x,hover.y,'#52627a');
-      ctx.beginPath();ctx.arc(hover.x,hover.y,6,0,Math.PI*2);ctx.strokeStyle='#142544';ctx.stroke();
+      line(hover.x,y(0),hover.x,hover.y,theme.dim);
+      ctx.beginPath();ctx.arc(hover.x,hover.y,6,0,Math.PI*2);ctx.strokeStyle=theme.ink;ctx.stroke();
     }
   }
   function draw(players,mode,focus,combo,cut){
@@ -99,7 +110,7 @@ export function plot(canvas,tip,pick){
     cancelAnimationFrame(frame);
     hover=null;
     const found=players.some(p=>p.list.some(t=>t.key===focus));
-    tip.textContent=(boardText(combo)||focus)+(found?' · 白圈標出所選組合':' · 雙方皆無可用樣本');
+    tip.innerHTML=inlineCards(boardText(combo)||focus)+(found?' · 白圈標出所選組合':' · 雙方皆無可用樣本');
     const box=canvas.getBoundingClientRect();
     w=box.width;h=box.height;
     const scale=Math.min(devicePixelRatio,2);
@@ -137,10 +148,10 @@ export function plot(canvas,tip,pick){
   canvas.onpointermove=e=>{
     if(!scene)return;
     hover=nearest(e);
-    const hand=boardText(hover.combo);
+    const hand=inlineCards(boardText(hover.combo));
     const {players,mode,focus,combo,cut}=scene;
     const bin=Math.min(9,Math.floor(hover.eq/10));
-    tip.textContent=`${hover.seat}　${hand} · ${hover.eq}%　`+(mode==='bins'?
+    tip.innerHTML=`${hover.seat}　${hand} · ${hover.eq}%　`+(mode==='bins'?
       `${bin*10}–${bin*10+10}% 區間佔 ${(players[hover.side].bins[bin]*100).toFixed(1)}%`:`到達權重約 ${hover.w}%`);
     paint(current,mode==='bins',prepareCap(players,mode),focus,combo,cut);
   };
