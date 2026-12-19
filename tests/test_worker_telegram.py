@@ -206,7 +206,7 @@ def test_worker_account_scope_cannot_cross_users():
     assert not service.calls and not pool.lease
 
 
-def test_expired_chat_sessions_prompt_extension_sync():
+def test_unlinked_chat_shows_pairing_guide():
     pool, service = Pool(), Service()
     update = event("BTN", 42, 2)
     update["message"]["entities"] = []
@@ -278,6 +278,8 @@ def test_ingest_redelivery_wakes_existing_job_without_second_admission():
         admissions = 0
 
         async def fetchval(self, sql, *args):
+            if "SELECT FROM gtow_ingest_requests" in sql:
+                return bool(self.admissions)
             if "INSERT INTO gtow_ingest_requests" in sql:
                 self.admissions += 1
                 assert args == (21, "incremental")
@@ -285,7 +287,43 @@ def test_ingest_redelivery_wakes_existing_job_without_second_admission():
             return await super().fetchval(sql, *args)
 
     pool, service = Admission(), Service()
-    for _ in range(2):
-        assert asyncio.run(run(pool, env, service, event("/ingest", 21)))
+    from src.gtow.api import request_scope
+    with request_scope(21, lambda *_: pytest.fail("unexpected solver call")):
+        for _ in range(2):
+            assert asyncio.run(run(pool, env, service, event("/ingest", 21)))
     assert pool.admissions == 1
     assert len(service.calls) == 1
+
+
+@pytest.mark.parametrize("command", ["/help", "/live", "/fullingest", "/devices"])
+def test_local_bot_actions_do_not_renew(command):
+    from unittest.mock import AsyncMock
+    from src.gtow.worker import Provider
+
+    pool, service = Pool(), Service()
+    pool.uid = 21
+    pool.fetch = AsyncMock(return_value=[])
+    provider = Provider(None, None)
+    provider.renew = AsyncMock(side_effect=AssertionError("unexpected renewal"))
+    asyncio.run(run(pool, env, service, event(command, 21), provider=provider))
+    provider.renew.assert_not_awaited()
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_unavailable_bot_access_does_not_admit_or_wake_ingest(full):
+    from unittest.mock import AsyncMock
+    from src.gtow.worker import Provider
+
+    pool, service = Pool(), Service()
+    pool.uid = 21
+    provider = Provider(None, None)
+    renew = provider.renew = AsyncMock(return_value=None)
+    update = event("/ingest", 21)
+    if full:
+        update["callback_query"] = {
+            "id": "q", "from": {"id": 21}, "message": update.pop("message"),
+            "data": "fullingest:confirm",
+        }
+    assert not asyncio.run(run(pool, env, service, update, provider=provider))
+    assert "/pair" in service.calls[-1][1]["text"]
+    renew.assert_awaited_once()

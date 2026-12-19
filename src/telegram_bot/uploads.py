@@ -177,20 +177,27 @@ async def _enqueue(bot, user_id, message, *, full):
 
     send = message.edit_text if full else message.reply_text
     if not bot.db or not bot.db.pool:
-        return await send(_INGEST_UNAVAILABLE)
+        await send(_INGEST_UNAVAILABLE)
+        return False
+    if getattr(bot, "request_scoped", False) and not await bot._get_user_refresh_token(user_id):
+        await send(sync_prompt(bot))
+        return False
     request_id = await enqueue_request(bot.db.pool, user_id, mode="full" if full else "incremental")
     if request_id is None:
         note = "（全量匯入未排入，請稍後再試）" if full else ""
-        return await send("⏳ 已有一件同步在跑，完成後會通知你" + note)
+        await send("⏳ 已有一件同步在跑，完成後會通知你" + note)
+        # A previously deferred import can resume with the renewed access.
+        return True
     mode = "全量匯入" if full else "增量同步"
     sent = await send(f"⏳ 已排入{mode}佇列，開始後會即時更新進度…")
     target = message if full else sent
     await register_status_message(bot.db.pool, request_id, target.chat_id, target.message_id)
+    return True
 
 
 async def ingest_command(bot, update, context):
     if update.effective_user.id == update.effective_chat.id:
-        await _enqueue(bot, update.effective_user.id, update.message, full=False)
+        return await _enqueue(bot, update.effective_user.id, update.message, full=False)
 
 
 async def fullingest_command(bot, update, context):
@@ -223,4 +230,4 @@ async def handle_fullingest_button(
         await query.answer("已取消")
         return await query.edit_message_text("已取消全量匯入。")
     await query.answer()
-    await _enqueue(bot, query.from_user.id, query.message, full=True)
+    return await _enqueue(bot, query.from_user.id, query.message, full=True)

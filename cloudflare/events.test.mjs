@@ -73,3 +73,35 @@ test('opt-out takes effect after queue admission and before deferred retries',as
   assert.equal(calls.length,3);
   assert.ok(calls.every(call=>call.user_id==='eq.51' && call.schedule_enabled==='eq.true'));
 });
+
+test('only Bot ingest continues renewal across batches and defers on renewal failure',async t=>{
+  const queued=[], deliveries=[], deferred=[];
+  const request_id='3c0b56b5-7e45-4f74-a701-e26d0495733a';
+  const env={
+    SUPABASE_URL:'https://test.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+    GTOW_SYNC_PEPPER:'x'.repeat(32),
+    EVENTS:{send:async event=>queued.push(event)},
+    HANDS:{fetch:async (_,init)=>{
+      const {path,access}=JSON.parse(init.body);
+      deliveries.push([path,access?.token]);
+      if(path==='telegram/update') return Response.json({next:{kind:'ingest'}});
+      if(deliveries.length===2) return Response.json({next:{kind:'ingest',request_id}});
+      return Response.json({deferred:true});
+    }},
+  };
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    const path=new URL(url).pathname;
+    if(path.endsWith('/users')) return Response.json([{user_id:72,gto_access_token:'fixture',
+      gto_access_token_exp:new Date(Date.now()+(deliveries.length?-60000:60000)).toISOString()}]);
+    if(path.endsWith('/deferred_owner_work')) deferred.push(JSON.parse(opts.body));
+    return Response.json([]);
+  });
+  await deliver(env,{kind:'telegram',update:{update_id:9,message:{from:{id:72},text:'/ingest'}}});
+  await deliver(env,queued.shift());
+  assert.deepEqual(deliveries,[['telegram/update','fixture'],['jobs/ingest',undefined]]);
+  assert.deepEqual(queued,[{kind:'ingest',uid:72,source:'telegram',request_id}]);
+  await deliver(env,queued.shift());
+  await deliver(env,{kind:'ingest',uid:72});
+  assert.equal(deliveries.length,3);
+  assert.deepEqual(deferred.map(r=>[r.user_id,r.request_id]),[[72,request_id],[72,null]]);
+});

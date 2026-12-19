@@ -16,10 +16,14 @@ async function dispatch(env,uid,path,body,access) {
   });
   if(!response.ok) throw Error('Private delivery failed');
   const result=await response.json();
+  if(path==='jobs/ingest' && result.deferred===true) return postpone(body,env);
   if(result.next===null) return;
   if(result.next?.kind!=='ingest') throw Error('Incomplete delivery');
   const next={kind:'ingest',uid};
   if(result.next.request_id) next.request_id=result.next.request_id;
+  // A continuation without a request ID wakes a different pending import.
+  if(path==='telegram/update' || (body.source==='telegram' && next.request_id))
+    next.source='telegram';
   await env.EVENTS.send(next);
 }
 
@@ -54,6 +58,7 @@ export async function deliver(env,event) {
   const uid=event.uid;
   if(!Number.isSafeInteger(uid) || uid<=0) throw Error('Missing account');
   const access=await accessFor(env,uid);
-  if(!access) return postpone(event,env);
+  const botImport=event.kind==='ingest' && event.source==='telegram';
+  if(!access && !botImport) return postpone(event,env);
   return dispatch(env,uid,event.kind==='ingest'?'jobs/ingest':'jobs/weekly',event,access);
 }

@@ -1,4 +1,5 @@
 """Replay the whole migration history and exercise Telegram with pooled PostgreSQL."""
+import base64
 import json
 from pathlib import Path
 
@@ -24,7 +25,10 @@ class SQL:
 
     async def query(self, sql, args):
         statement = await self.conn.prepare(sql)
-        rows = await statement.fetch(*json.loads(args))
+        def decode(value):
+            return base64.b64decode(value["$bytes"]) if "$bytes" in value else value
+
+        rows = await statement.fetch(*json.loads(args, object_hook=decode))
         return json.dumps(dict(status=statement.get_statusmsg(), rows=[list(r) for r in rows],
                                fields=[[a.name, a.type.oid] for a in statement.get_attributes()]),
                           default=str)
@@ -123,6 +127,78 @@ def test_manual_refresh_is_member_scoped_and_preserves_active_access(fresh_postg
 
 
 @pytest.mark.integration
+def test_worker_renews_only_own_expired_access_once(fresh_postgres):
+    import asyncio
+    import time
+    from tests.test_token_sync import _jwt
+    from src.gtow.worker_binding import renew_access
+
+    async def scenario(conn):
+        await migrate(conn)
+        member = Pool(SQL(conn), "fixture", 7)
+        now = int(time.time())
+        refresh = _jwt({"iat": now, "exp": now + 7200})
+        access = _jwt({"iat": now, "exp": now + 900})
+        keypair = {"privateJwk": {"kid": "fixture"}}
+        await conn.execute("""
+            INSERT INTO users(user_id, gto_refresh_token, gto_access_token,
+                              gto_access_token_exp, gto_backend_signing_keypair, gto_client_id)
+            VALUES (7, $1, 'browser', now()+interval '1 hour', $2, 'client-7')
+        """, refresh, json.dumps(keypair))
+        calls = []
+
+        async def fail(token, key):
+            calls.append((token, key))
+            return None, key, "FORCED_LOGOUT"
+
+        with pytest.raises(PermissionError):
+            await renew_access(member, 42, fail)
+        assert await renew_access(Pool(SQL(conn), "fixture", 42), 42, fail) is None
+        assert not await member.fetchval("SELECT refresh_token FROM private.gtow_renewal()")
+        active = await renew_access(member, 7, fail)
+        assert active["token"] == "browser" and active["client"] == "client-7"
+        assert active["expiry"] > now * 1000 and not calls
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await member.fetchval("SELECT gto_access_token FROM users")
+        await conn.execute("UPDATE users SET gto_access_token_exp=now() WHERE user_id=7")
+        assert not await member.fetchval("SELECT access_token FROM private.gtow_renewal()")
+        # Simulate an account bound before automatic schedule enrollment.
+        await conn.execute("UPDATE users SET schedule_enabled=false WHERE user_id=7")
+        assert await renew_access(member, 7, fail) is None
+        assert calls == [(refresh, keypair)]
+        assert await conn.fetchval("SELECT gto_access_token FROM users WHERE user_id=7") == "browser"
+
+        host, port = conn._addr
+        other = await asyncpg.connect(host=host, port=port, user="postgres")
+        try:
+            waiting = Pool(SQL(other), "fixture", 7)
+            started = asyncio.Event()
+
+            async def exchange(token, key):
+                calls.append((token, key))
+                started.set()
+                while not await conn.fetchval(
+                    "SELECT pg_backend_pid()=ANY(pg_blocking_pids($1))", other.get_server_pid()
+                ):
+                    await asyncio.sleep(0)
+                return access, key, None
+
+            async def second():
+                await started.wait()
+                return await renew_access(waiting, 7, fail)
+
+            async with asyncio.timeout(10):
+                results = await asyncio.gather(renew_access(member, 7, exchange), second())
+            assert calls == [(refresh, keypair)] * 2
+            assert not await member.fetchval("SELECT schedule_enabled FROM users")
+            assert results == [{"token": access, "client": None, "expiry": (now + 900) * 1000}] * 2
+        finally:
+            await other.close()
+
+    fresh_postgres(scenario)
+
+
+@pytest.mark.integration
 def test_sync_enables_schedule_once_and_respects_opt_out(fresh_postgres):
     async def scenario(conn):
         await migrate(conn)
@@ -154,5 +230,49 @@ def test_sync_enables_schedule_once_and_respects_opt_out(fresh_postgres):
         assert not (await sync())["schedule_enabled"]
         await run(member, env, Service(), event("/schedule on", 7, 102))
         assert (await sync())["schedule_enabled"]
+
+    fresh_postgres(scenario)
+
+
+@pytest.mark.integration
+def test_expired_telegram_turn_continues_with_the_same_identity(fresh_postgres):
+    import time
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from src.coach.worker_openai import Responses
+    from src.gtow.api import current_identity, has_scoped_transport, scoped_provider
+    from src.gtow.worker import Provider
+    from src.worker_events import run as deliver
+    from tests.test_token_sync import _jwt
+
+    async def scenario(conn):
+        await migrate(conn)
+        now = int(time.time())
+        refresh = _jwt({"iat": now, "exp": now + 7200})
+        access = _jwt({"iat": now, "exp": now + 900})
+        await conn.execute("INSERT INTO users(user_id,gto_refresh_token) VALUES(7,$1)", refresh)
+
+        async def post(payload):
+            assert current_identity()[2] == 7
+            assert scoped_provider().access["token"] == access
+            assert refresh not in str(payload)
+            return dict(id="r", usage={"total_tokens": 7}, output=[
+                dict(type="message", content=[dict(type="output_text", text="復盤回覆")])])
+
+        service = Service()
+        service.client = SimpleNamespace(responses=Responses(post))
+        service.exchange_gtow = AsyncMock(return_value=(access, {"test": True}, None))
+        settings = SimpleNamespace(**vars(env), SQL=SQL(conn), APW_DB_KEY="fixture")
+        update = event("如何評估位置優勢？", 7)
+        update["message"]["entities"] = []
+        for _ in range(2):
+            status, _ = await deliver(dict(path="telegram/update", uid=7, body=update, access=None),
+                                      settings, service, Provider(None, None))
+            assert status == 200
+        assert sum("復盤回覆" in body.get("text", "") for _, body in service.calls) == 1
+        assert refresh not in str(service.calls) and access not in str(service.calls)
+        service.exchange_gtow.assert_awaited_once_with(refresh, None)
+        assert not has_scoped_transport()
 
     fresh_postgres(scenario)

@@ -78,3 +78,29 @@ def test_bot_rejects_offsite_file_paths_before_downloading():
     service = Services(fetch, SimpleNamespace(BOT_TOKEN="fixture"))
     with pytest.raises(RuntimeError):
         asyncio.run(service.tg("download", {"file_id": "test"}))
+
+
+def test_expiry_during_a_turn_renews_before_next_request_without_replaying_401():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from src.gtow.worker import Provider
+
+    async def exercise():
+        sent = []
+
+        async def fetch(url, **options):
+            sent.append(options["headers"]["Authorization"])
+            return SimpleNamespace(status=401)
+
+        provider = Provider(fetch, {"expiry": 10**15, "token": "original"})
+        provider.renew = AsyncMock(return_value={"expiry": 10**15, "token": "replacement"})
+        url = "https://api.gtowizard.com/v4/solutions/spot-solution/"
+        assert (await provider.read(url, {}, 5, False)).status_code == 401
+        provider.renew.assert_not_awaited()
+        provider.access["expiry"] = 0
+        with pytest.raises(RuntimeError):
+            await provider.write_practice("POST", "/drills/", {"name": "test"})
+        assert sent == ["Bearer original", "Bearer replacement"]
+        provider.renew.assert_awaited_once()
+
+    asyncio.run(exercise())

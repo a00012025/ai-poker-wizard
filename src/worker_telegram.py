@@ -1,12 +1,13 @@
 """Run one webhook delivery in an isolated Worker with the shared command map."""
 
+from contextlib import ExitStack
 import logging
 import re
 from types import SimpleNamespace
 
 from src.database import Database
 from src.ledger import archive
-from src.gtow.api import current_identity, has_scoped_transport
+from src.gtow.api import current_identity, has_scoped_transport, request_scope
 from src.poker_session import PokerSession
 from src.telegram_bot.bot import PokerWizardBot
 from src.telegram_bot.transport import Telegram, parse_update
@@ -22,8 +23,11 @@ class ScopedDatabase(Database):
             return dict(await conn.fetchrow("SELECT * FROM private.usage_report"))
 
     async def get_user_gto_token(self, user_id):
-        # Solver transport is already authenticated by the caller. Never pull
-        # raw refresh credentials into a Telegram handler.
+        if self.provider:
+            if user_id != self.pool.uid or not await self.provider.ensure_access():
+                return None
+            if not has_scoped_transport():
+                self.scopes.enter_context(request_scope(user_id, self.provider.solve))
         return "scoped" if has_scoped_transport() and current_identity()[2] == user_id else None
 
 
@@ -35,6 +39,12 @@ class WorkerApplication:
         self.ingest = None
 
     async def process_update(self, update):
+        # The webhook runs this method in a child task. Enter and reset any
+        # lazily authenticated solver scope in that same task.
+        with self.wizard.db.scopes:
+            await self._route(update)
+
+    async def _route(self, update):
         self.ingest = False
         wizard = self.wizard
         context = SimpleNamespace(bot=self.bot, application=self, args=[])
@@ -42,8 +52,8 @@ class WorkerApplication:
         if query:
             for pattern, handler in wizard.callback_handlers():
                 if pattern is None or re.match(pattern, query.data):
-                    await handler(update, context)
-                    self.ingest = query.data == "fullingest:confirm"
+                    accepted = await handler(update, context)
+                    self.ingest = query.data == "fullingest:confirm" and accepted
                     return
         message = update.message
         if not message.text:
@@ -68,12 +78,12 @@ class WorkerApplication:
         context.args = message.text.split()[1:]
         for names, handler in wizard.command_handlers():
             if command in ([names] if isinstance(names, str) else names):
-                await handler(update, context)
-                self.ingest = command == "ingest"
+                accepted = await handler(update, context)
+                self.ingest = command == "ingest" and accepted
                 return
 
 
-async def run(pool, env, services, update):
+async def run(pool, env, services, update, *, provider=None):
     api = Telegram(services.tg)
     parsed = parse_update(api, update)
     if not parsed:
@@ -82,6 +92,8 @@ async def run(pool, env, services, update):
         raise ValueError("Wrong Telegram user scope")
     db = ScopedDatabase()
     db.pool = pool
+    db.provider = provider
+    db.scopes = ExitStack()
     db.admin_id = int(env.ADMIN_CHAT_ID)
     coach = getattr(services, "coach", None)
     session = PokerSession(db=db, client=services.client, coach_mcp=coach)
@@ -102,7 +114,10 @@ async def run(pool, env, services, update):
     if app.ingest is None:
         # Queue publish can fail after commit. Wake an already admitted request
         # without repeating either its INSERT or the Telegram confirmation.
-        if parsed.callback_query:
-            return parsed.callback_query.data == "fullingest:confirm"
-        return bool(re.match(r"^/ingest(?:@\w+)?(?:\s|$)", parsed.message.text or "", re.I))
+        requested = (parsed.callback_query.data == "fullingest:confirm" if parsed.callback_query
+                     else re.match(r"^/ingest(?:@\w+)?(?:\s|$)", parsed.message.text or "", re.I))
+        return bool(requested and await pool.fetchval(
+            "SELECT EXISTS (SELECT FROM gtow_ingest_requests WHERE user_id=$1 AND status='pending')",
+            parsed.effective_user.id,
+        ))
     return bool(app.ingest)

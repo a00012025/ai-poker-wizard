@@ -18,7 +18,7 @@ async def dispatch(event, fetch, env):
     provider.ranges=getattr(env, "RANGES", None)
     provider.key=getattr(env, "APW_HAND_KEY", None)
     services.coach=None
-    if path.startswith(("telegram/", "study/")) and event.get("access"):
+    if path == "telegram/update" or (path.startswith(("telegram/", "study/")) and event.get("access")):
         from src.coach.worker_tools import Coach
         from _tools import TOOLS, GUIDE
         services.coach=Coach(uid,services.client,TOOLS,GUIDE)
@@ -41,7 +41,12 @@ async def dispatch(event, fetch, env):
                 elif path == "telegram/chat":
                     from src.telegram_bot.worker_chat import chat
                     from src.worker_pool import Pool
+                    from functools import partial
+                    from src.gtow.worker_binding import renew_access
+
                     pool = Pool(env.SQL, env.APW_DB_KEY, uid) if event["access"] else None
+                    if pool:
+                        provider.renew = partial(renew_access, pool, uid, services.exchange_gtow)
                     response["result"] = await chat(uid, body, services.client, services.rest, services.tg,
                                                     pool=pool, coach=services.coach)
                 elif path in ("training/start", "training/change"):

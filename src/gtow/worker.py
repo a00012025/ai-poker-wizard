@@ -13,6 +13,8 @@ class Provider:
     def __init__(self, fetch, access):
         self.fetch = fetch
         self.access = access
+        self.renew = None
+        self._renew_lock = asyncio.Lock()
         self.requests = 0
         self.request_limit = None
 
@@ -21,8 +23,26 @@ class Provider:
             raise RuntimeError("Provider request budget exhausted")
         self.requests += 1
 
-    def headers(self):
-        if self.access["expiry"] <= time.time() * 1000:
+    def _active(self):
+        return bool(self.access and self.access["expiry"] > time.time() * 1000)
+
+    async def ensure_access(self):
+        """Recheck under the delivery lock when concurrent Analyze reads expire."""
+        if self._active():
+            return True
+        async with self._renew_lock:
+            if self._active():
+                return True
+            if not self.renew:
+                return False
+            self.access = await self.renew()
+            if not self._active():
+                self.renew = None
+                return False
+            return True
+
+    async def headers(self):
+        if not await self.ensure_access():
             raise RuntimeError("Expired access")
         headers = {"Origin": "https://app.gtowizard.com", "Content-Type": "application/json",
                    "Authorization": "Bearer " + self.access["token"]}
@@ -42,7 +62,7 @@ class Provider:
         for attempt in range(3):
             self.count_request()
             async with asyncio.timeout(timeout):
-                response = await self.fetch(url, headers=self.headers(), **options)
+                response = await self.fetch(url, headers=await self.headers(), **options)
                 if response.status not in (429, 500, 502, 503, 504) or attempt == 2:
                     if stream and response.status == 200:
                         return _CatalogResponse(response.body)
@@ -65,6 +85,8 @@ class Provider:
         if self.requests >= 40:
             raise RuntimeError("Range service request limit reached")
         self.count_request()
+        if not await self.ensure_access():
+            raise RuntimeError("Expired access")
         options = {"method": "POST", "body": json.dumps({**event, "access": self.access}),
                    "headers": {"Content-Type": "application/json", "X-APW-Hands": self.key}}
         request = js.Request.new("https://ranges.internal/run",
@@ -90,7 +112,7 @@ class Provider:
         self.count_request()
         async with asyncio.timeout(30):
             response = await self.fetch(API_BASE + "/v1/poker/practice" + path, method=method,
-                                        headers=self.headers(), redirect="manual", **options)
+                                        headers=await self.headers(), redirect="manual", **options)
             if response.status not in (200, 201):
                 raise RuntimeError("Practice request failed")
             return json.loads(await response.text())
