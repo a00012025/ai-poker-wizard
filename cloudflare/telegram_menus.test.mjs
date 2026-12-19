@@ -143,3 +143,63 @@ test('queue and Python spans join the webhook without exposing request data',asy
   assert.equal(logs[1].python_spans[1][0],'tg_send');
   assert.ok(!JSON.stringify(logs).includes('hidden'));
 });
+
+for(const [name,answer] of [['qcl:17:1',/完成/],['qcl:17:1:mistake',/誤植/],['qcl:17:1:skipped',/略過/]]) {
+  test('queue action refreshes the correct page without Python '+name,async t=>{
+    const {run,calls,requests,leases,fallback}=setup(t,{total:11,rows:[{id:'42',kind:'review',label:'next'}]});
+    await run(name);
+    assert.deepEqual(requests,[[17,9,name,false]]);
+    assert.deepEqual(fallback,[]);
+    assert.deepEqual(leases,[true]);
+    const edit=calls.find(([method])=>method==='editMessageText')[1];
+    assert.equal(edit.message_id,31);
+    assert.match(edit.text,/11\. next/);
+    assert.equal(edit.reply_markup.inline_keyboard.at(-1)[0].callback_data,'qpg:0');
+    assert.match(calls.find(([method])=>method==='answerCallbackQuery')[1].text,answer);
+  });
+}
+
+test('weekly plan changes only the tapped button and accepts a repeated edit',async t=>{
+  const {run,calls,leases,queue}=setup(t,true);
+  const name='qcl:17:0:completed:plan';
+  const button={text:'完成',callback_data:name,style:'success'};
+  const other={text:'訓練',url:'https://example.org/trainer'};
+  const extra={reply_markup:{inline_keyboard:[[other,button],[{...button,callback_data:'qcl:1:0:completed:plan'}]]}};
+  await run(name,17,extra);
+  const expected=structuredClone(extra.reply_markup);
+  expected.inline_keyboard[0][1].text='✅ 已完成';
+  assert.deepEqual(calls.find(([m])=>m==='editMessageReplyMarkup')?.[1],
+    {chat_id:17,message_id:31,reply_markup:expected});
+  assert.equal(calls.some(([m])=>m==='editMessageText'),false);
+  globalThis.fetch.mock.mockImplementation(async url=>url.endsWith('editMessageReplyMarkup')
+    ?Response.json({ok:false,description:'Bad Request: message is not modified'},{status:400})
+    :Response.json({ok:true}));
+  await run(name,17,extra);
+  assert.deepEqual(leases,[true,true]);
+  assert.deepEqual(queue,[]);
+});
+
+test('invalid, stale and unowned queue actions never acknowledge completion or reach Python',async t=>{
+  const {run,calls,requests,fallback}=setup(t,null);
+  for(const name of ['qcl:17:0:invalid','qcl:17:0:completed:plan','qcl:17:0:mistake:plan','qcl:18:0']) await run(name);
+  assert.deepEqual(requests,[[17,9,'qcl:18:0',false]]);
+  assert.equal(calls.length,4);
+  assert.ok(calls.every(([method,p])=>method==='answerCallbackQuery' && p.show_alert && !p.text.includes('完成')));
+  assert.deepEqual(fallback,[]);
+});
+
+test('a failed queue edit releases the lease for redelivery',async t=>{
+  const {run,leases,queue}=setup(t,{rows:[],total:0});
+  globalThis.fetch.mock.mockImplementation(async url=>url.endsWith('editMessageText')
+    ?Response.json({ok:false},{status:503}):Response.json({ok:true}));
+  await run('qcl:17:0:completed');
+  assert.deepEqual(leases,[false]);
+  assert.equal(queue.length,1);
+});
+
+test('an inaccessible queue message cannot clear a row through either adapter',async t=>{
+  const {run,requests,fallback}=setup(t,{total:0,rows:[]});
+  for(const message_id of [0,undefined]) await run('qcl:17:0',17,{message_id});
+  await run('qcl:17:0',17,{date:0});
+  assert.deepEqual([...requests,...fallback],[]);
+});

@@ -121,3 +121,23 @@ test('private menus claim once and only finish supported live mutations',async t
   assert.equal(await db.finishLive(17,9,lease,'lvs:9007199254740993',42),true);
   assert.deepEqual(calls.at(-1),[9,lease,17,'9007199254740993',42]);
 });
+
+test('queue clear binds the actor, bigint and reason once, rejecting unsupported actions before SQL',async t=>{
+  const db=new TelegramDB();
+  db.env={DB:{connectionString:'postgresql://localhost/test'}};
+  const lease=crypto.randomUUID(),calls=[];
+  t.mock.method(Client.prototype,'connect',async()=>{});
+  t.mock.method(Client.prototype,'end',async()=>{});
+  t.mock.method(Client.prototype,'query',async(_,values)=>{
+    calls.push(values);
+    return {rows:[{claimed:true,data:null}]};
+  });
+  for(const name of ['qcl:0','qcl:9223372036854775808:0','qcl:1:0:invalid','qcl:1:0:skipped:plan'])
+    await assert.rejects(db.claimMenu(17,9,lease,name));
+  await assert.rejects(db.claimMenu(17,9,lease,'qcl:17',true));
+  await db.claimMenu(17,9,lease,'qcl:9007199254740993:2:mistake');
+  await db.claimMenu(17,10,lease,'qcl:41:0:completed:plan');
+  await db.claimMenu(17,11,lease,'qcl:42');
+  assert.deepEqual(calls,[[9,lease,17,'9007199254740993','mistake',2],
+    [10,lease,17,'41','completed'],[11,lease,17,'42','completed',0]]);
+});

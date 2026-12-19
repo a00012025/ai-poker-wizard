@@ -1,7 +1,7 @@
 // Internal service binding only. The HTTP entrypoint never accepts a query.
 import {WorkerEntrypoint,RpcTarget} from 'cloudflare:workers';
 import {Client,types} from 'pg';
-import {queueSQL} from './telegram_queue_sql.js';
+import {afterClearSQL,clearQueueSQL,queueAction,queueSQL} from './telegram_queue_sql.js';
 
 class Connection extends RpcTarget {
   #client;
@@ -193,7 +193,13 @@ export class TelegramDB extends WorkerEntrypoint {
       SELECT coalesce((SELECT coalesce(data_json->'telegram_menu','null'::jsonb)
                        FROM public.scorecards WHERE user_id=$3 ORDER BY created_at DESC LIMIT 1),
                       '{"empty":true}'::jsonb)`);
-    if(/^qpg:\d{1,9}$/.test(name)) return read(queueSQL,[Number(name.slice(4))]);
+    if(/^qpg:\d{1,9}$/.test(name)) return read(queueSQL(),[Number(name.slice(4))]);
+    if(name.startsWith('qcl:')) {
+      const action=queueAction(name);
+      if(!action || inline) throw Error('Invalid queue action');
+      const {id,page,reason,plan}=action;
+      return read(afterClearSQL(plan),plan?[id,reason]:[id,reason,page],clearQueueSQL);
+    }
     const {action,id,index}=liveTarget(name);
     return read(`
       SELECT result_json #> ARRAY['telegram_menu',$5::text,$6::text]

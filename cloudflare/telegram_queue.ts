@@ -112,3 +112,18 @@ export function queueMenu(name:string,data:{total:number,rows:Row[]}) {
   if(nav.length) keyboard.push(nav);
   return {text:lines.join('\n'),parse_mode:'HTML',disable_web_page_preview:true,reply_markup:{inline_keyboard:keyboard}};
 }
+
+export type PlanMarkup={inline_keyboard:Button[][]};
+
+export function completedPlan(markup:PlanMarkup|undefined,name:string) {
+  const rows=markup?.inline_keyboard;
+  if(!Array.isArray(rows) || !rows.every(Array.isArray) ||
+     !rows.some(row=>row.some(b=>b?.callback_data===name))) return null;
+  return {inline_keyboard:rows.map(row=>row.map(b=>b?.callback_data===name?{...b,text:'✅ 已完成'}:b))};
+}
+
+export function queueAnswer(reason:string) {
+  if(reason==='mistake') return '🗑 已移除誤植項目';
+  if(reason==='skipped') return '已略過';
+  return '✔ 已標記為完成';
+}

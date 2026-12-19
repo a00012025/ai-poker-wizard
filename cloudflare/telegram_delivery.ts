@@ -13,14 +13,14 @@ export async function botCall(token:string,method:string,body:object,trace?:Tele
       });
       const result=await response.json() as {ok:boolean,result?:any,description?:string};
       if(response.ok && result.ok===true) return result.result;
-      if(method==='editMessageText' && response.status===400 &&
+      if((method==='editMessageText' || method==='editMessageReplyMarkup') && response.status===400 &&
           result.description?.toLowerCase().includes('message is not modified')) return true;
     } catch {
       // Never expose the provider URL or exception containing the bot key.
     }
     throw Error('Telegram request failed');
   };
-  const step=method==='sendMessage'?'send':method==='editMessageText'?'edit':'ack';
+  const step=method==='sendMessage'?'send':method.startsWith('editMessage')?'edit':'ack';
   return trace?trace.run(step,request):request();
 }
 
