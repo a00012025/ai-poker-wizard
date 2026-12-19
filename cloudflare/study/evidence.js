@@ -1,4 +1,5 @@
-import {classes as cellNames} from './hand-classes.js';
+import {classes as cellNames,initialClass} from './hand-classes.js';
+import {postGrid,tendency} from './post-grid.js';
 import {events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
 import {share} from './share.js';
 import {actionColors,actionColor} from './action-colors.js';
@@ -158,7 +159,8 @@ function matrix(node,key,choice,filter) {
     <div class="ev-hands ev-matrix" data-show="${filter}">${buttons.join('')}</div>`;
 }
 
-function handPicker(node,key,choice,filter) {
+function handPicker(node,key,choice,filter,rank) {
+  if(node.board&&Object.keys(node.hands).length>30)return postGrid(node,key,rank);
   if(node.grid)return matrix(node,key,choice,filter);
   return `<div class="ev-head">選擇手牌</div>
     <div class="ev-hands">${Object.entries(node.hands).map(([name,hand])=>{
@@ -262,8 +264,16 @@ function bindPicker(root,setHand,chooseCost,chooseShape){
     const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-width,ArrowDown:width}[event.key];
     if(!step)return;
     event.preventDefault();
-    const cells=[...matrix.querySelectorAll('button')].filter(b=>b.offsetWidth);
-    const next=cells[cells.indexOf(event.target)+step];
+    // A full range has vacant slots. A filtered phone grid packs visible hands together.
+    const full=matrix.classList.contains('post-grid')&&getComputedStyle(root.querySelector('.rank-filter')).display==='none';
+    const cells=full?matrix.children:[...matrix.querySelectorAll('button')].filter(b=>b.offsetWidth);
+    const start=full?Number(event.target.dataset.cell):cells.indexOf(event.target);
+    let slot=start;
+    do{
+      slot+=step;
+      if(Math.abs(step)===1&&Math.floor(slot/width)!==Math.floor(start/width))return;
+    }while(cells[slot]?.hasAttribute('data-absent'));
+    const next=cells[slot];
     next?.focus();
     if(next)setHand(next.dataset.hand);
   };
@@ -285,12 +295,12 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
   }
   let index=0,choice=-1,raw=false;
   let suggest=typeof initialHand==='function'?initialHand:null;
-  let key=suggest?suggest(group[0]):initialHand||Object.keys(group[0].hands)[0],filter=shape(key);
+  let key=suggest?suggest(group[0]):initialHand||initialClass(group[0]),filter=shape(key),rank=key[0];
   el.innerHTML=shell();
   const root=el.querySelector('.ev-lab'),get=s=>root.querySelector(s);
   function show(i=0){
     index=i;
-    if(suggest)key=suggest(group[index]);
+    if(suggest){key=suggest(group[index]);rank=key[0];}
     choice=-1;
     if(filter!=='all')filter=shape(key);
     const node=group[index];
@@ -304,7 +314,7 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     refresh();
   }
   function picker(){
-    get('.ev-picker').innerHTML=handPicker(group[index],key,choice,filter)+'<div class="ev-peek"></div>';
+    get('.ev-picker').innerHTML=handPicker(group[index],key,choice,filter,rank)+'<div class="ev-peek"></div>';
   }
   function focusDetail(name){
     setHand(name);
@@ -314,12 +324,15 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
   function setHand(name){
     suggest=null;
     key=name;
-    if(filter!=='all'&&shape(name)!==filter)chooseShape(shape(name));
+    if(get('[data-post-rank]')){
+      if(rank==='all')get('.post-tendency').innerHTML=tendency(group[index],name[0]);
+      else if(!name.includes(rank))chooseRank(name[0]);
+    }else if(filter!=='all'&&shape(name)!==filter)chooseShape(shape(name));
     get('[data-ev-hand]').value=key;
     for(const b of root.querySelectorAll('[data-hand]')){
       const selected=b.dataset.hand===key;
       b.setAttribute('aria-pressed',String(selected));
-      if(b.dataset.shape)b.tabIndex=selected?0:-1;
+      if(b.dataset.shape||b.hasAttribute('data-cell'))b.tabIndex=selected?0:-1;
     }
     onHand?.(key);
     refresh();
@@ -344,6 +357,20 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
       view.parentElement.hidden=!view.firstChild;
     }
   }
+  function chooseRank(value){
+    rank=value;
+    const matrix=get('.post-grid');
+    get('[data-post-rank]').value=value;
+    matrix.dataset.rank=value;
+    get('.post-tendency').innerHTML=tendency(group[index],value==='all'?key[0]:value);
+    const cells=[...matrix.querySelectorAll('button')];
+    const visible=cells.filter(b=>value==='all'||b.dataset.hand.includes(value));
+    const active=visible.find(b=>b.dataset.hand===key)||visible[0];
+    for(const b of cells){
+      b.dataset.rankMatch=b.dataset.hand.includes(value);
+      b.tabIndex=b===active?0:-1;
+    }
+  }
   function chooseShape(id){
     filter=id;
     const matrix=get('.ev-matrix');
@@ -361,6 +388,7 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     refresh();
   },chooseShape);
   root.onchange=event=>{
+    if(event.target.matches('[data-post-rank]'))chooseRank(event.target.value);
     if(event.target.matches('[data-ev-hand]'))setHand(event.target.value);
     if(event.target.matches('[data-ev-node]')){
       show(+event.target.value);

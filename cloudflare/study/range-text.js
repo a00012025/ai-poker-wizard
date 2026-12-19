@@ -1,8 +1,9 @@
+import {rankText} from './post-grid.js';
 import {boardText} from './notation.js';
 import {matrixCells,approximate,actionLabel,frequencyText as pct} from './evidence.js';
 import {compose,familyOf} from './composition.js';
 import {boundary} from './insights.js';
-import {shapes,rankDraws} from './postcombo.js';
+import {shapes,rankStory,removalText,suitChart,suitGap} from './postcombo.js';
 
 import {ranks} from './hand-classes.js';
 const block=lines=>['```text',...lines,'```'].join('\n');
@@ -71,16 +72,22 @@ function composition(node,key){
 }
 
 function post(node,key){
-  const {made,next}=rankDraws(node.board,key);
   const combos=shapes(node,key);
   const measured=combos.some(c=>c.equity!=null);
   const parts=['## '+key+' 在 '+boardText(node.board)+' 上的花色差異',
-    '單看點數是'+made+'。'+(next.length?'再來 '+next.join(' 或 ')+' 能成順，仍有可能輸給更大的牌。':'')];
+    rankStory(node.board,key)];
+  const group=rankText(node,key);
+  if(group)parts.push(group);
   if(!combos.length)return [...parts,'沒有可列出的花色組合。'];
   parts.push(measured?'各列依序列出底牌、到達權重和對當下對手範圍的攤牌勝率。只列到達權重至少 0.5% 的組合，勝率取整至 1%，對手繼續後得再重算。':
     '只排除與公牌衝突的組合。前面幾輪可能已經篩掉部分花色，無法由合併頻率回推各花色的策略。',
     block(combos.map(c=>boardText(c.combo)+'  '+(measured?(c.weight+'%').padStart(5)+'  '+bar(c.equity/100)+' '+(c.equity+'%').padStart(4)+'  ':'')+
       (c.sf?'同花順':c.flush?'同花':c.draw?'聽花':c.back?'後門花':'無花可追'))));
+  const note=node.hands[key]&&suitGap(node.hands[key]);
+  if(note)parts.push(note);
+  if(measured)parts.push('依花色看勝率曲線',combos.map(c=>
+    '['+boardText(c.combo)+'](https://ai-poker-wizard.app/study/'+suitChart(node,key,c)+'.md)').join(' · '));
+  parts.push('## 扣掉手上的兩張牌',removalText(node,combos));
   return parts;
 }
 

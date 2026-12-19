@@ -55,7 +55,10 @@ test('the equity tool opens the complete chart and the shareable selection witho
   const line=text('.eq-origin');
   assert.match(line,/BTN.*2\.1bb.*BB.*K♠️7♠️2♠️/);
   assert.doesNotMatch(line,/F-F-|R2\.1|Ks7s2s/);
-  assert.match(text('.eq-insight'),/Q♠️Q☘️.*20%/);
+  assert.match(text('.eq-insight'),/BB.*Q♠️Q☘️.*無法估算勝率/);
+  spectrum(root,'c30-BTN-Ks7s2s','QQ','80','bins','0','QsQc');
+  assert.match(elements['.eq-share'].innerHTML,/\/equity\/c30-BTN-Ks7s2s\/QQ\/80\/bins\/0\/QsQc/);
+  assert.match(text('.eq-insight'),/BTN.*Q♠️Q☘️.*20%/);
   elements.input.oninput({target:{value:'75'}});
   assert.match(text('.eq-insight'),/Q♠️Q☘️.*14%/);
 });

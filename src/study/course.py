@@ -93,6 +93,53 @@ def postflop(nodes, fetch, tree, prefix, spot, board, turns):
         )
 
 
+def postflop_params(node):
+    pre, flop, turn = node["line"]
+    return {
+        "gametype": node["gametype"],
+        "depth": node["depth"] + 0.125,
+        "board": node["board"],
+        "preflop_actions": pre,
+        "flop_actions": flop,
+        "turn_actions": turn,
+    }
+
+
+def additional_flops(nodes):
+    """The nine family examples share the BTN open and BB call, not the equity."""
+    parent = "c30-BB-BTN"
+    defense = nodes[parent]
+    if defense["actor"] != "BB" or not any(
+        a["code"] == "C" and a["freq"] > 0 for a in defense["actions"]
+    ):
+        raise ValueError("The button's open needs a reachable big blind call")
+    for board in (
+        "KhKdKc",
+        "QhQd6h",
+        "Jh8h8d",
+        "Th8d7c",
+        "Jh9d7c",
+        "KhTd5h",
+        "Ah6d4h",
+        "Jd5h3h",
+        "9h7h3d",
+    ):
+        key = "c30-BTN-" + board
+        if key not in nodes:
+            yield key, {
+                "mode": defense["mode"],
+                "gametype": defense["gametype"],
+                "depth": defense["depth"],
+                "line": [defense["line"][0] + "-C", "", ""],
+                "board": board,
+                "actor": "BB",
+                "street": "flop",
+                "pot": nodes["c30-BTN-Ad6s2h"]["pot"],
+                "equity": {"BB": None, "BTN": None},
+                "parent": parent,
+            }
+
+
 def build_course(fetch):
     nodes = {}
     for prefix, mode, phase, stacks in [
@@ -131,4 +178,6 @@ def build_course(fetch):
                     continue
                 turns = ["9c"] if depth == 30 else []
             postflop(nodes, fetch, tree, f"c{depth}", spot, board, turns)
+    for key, node in additional_flops(nodes):
+        _add(nodes, fetch, key, postflop_params(node), node["parent"])
     return nodes

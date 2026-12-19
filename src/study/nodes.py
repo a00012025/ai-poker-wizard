@@ -99,9 +99,9 @@ def examples(solution, actor, *, complete=False):
     ):
         raise ValueError("Unexpected solver dimensions")
     selected = PREFLOP if pre else POSTFLOP
-    if pre and complete:
-        # Keep the default hand order when a saved link omits a hand.
-        selected = list(dict.fromkeys([*PREFLOP, *HAND_TO_169]))
+    if not pre or complete:
+        # Append the remaining classes so saved links keep their default hand.
+        selected = dict.fromkeys([*selected, *HAND_TO_169])
     if pre and not any(player["range"][HAND_TO_169[h]] >= 0.005 for h in selected):
         selected = [max(HAND_TO_169, key=lambda h: player["range"][HAND_TO_169[h]])]
     for hand in selected:

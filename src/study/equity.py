@@ -1,6 +1,5 @@
 """Suit-level teaching points from heads-up flop and turn ranges."""
 
-from src.gtow.solution_url import build_solution_url
 from src.solver.strategy import (
     _COMBO_INDEX,
     _get_board_cards,
@@ -8,7 +7,9 @@ from src.solver.strategy import (
     combo_index_for_hand,
 )
 from src.solver.tree_policy import select_mtt_analysis_gametype
+from src.study.course import additional_flops, postflop_params
 from src.study.flops import family
+from src.study.nodes import extract
 
 
 def player_rows(player, board):
@@ -64,7 +65,7 @@ def _validate_game(node, solution):
 
 def _solution(node, fetch):
     board = node["board"]
-    pre, flop, turn = node["line"]
+    pre, _, turn = node["line"]
     if node["mode"] != "ChipEV" or node["gametype"] != select_mtt_analysis_gametype(
         "MTTGeneral", node["depth"], preflop_actions=pre
     ):
@@ -73,14 +74,7 @@ def _solution(node, fetch):
         )
     if len(board) not in (6, 8) or (turn and len(board) != 8):
         raise ValueError("Expected a flop or turn")
-    params = {
-        "gametype": node["gametype"],
-        "depth": node["depth"] + 0.125,
-        "board": board,
-        "preflop_actions": pre,
-        "flop_actions": flop,
-        "turn_actions": turn,
-    }
+    params = postflop_params(node)
     solution = fetch(**params)
     if (
         not solution
@@ -93,9 +87,44 @@ def _solution(node, fetch):
     return solution, params
 
 
-def _read(node, fetch):
+def extend_decision(published, replayed):
+    """Add classes only after validating the original action order and every value."""
+    if published.keys() != replayed.keys() or any(
+        replayed[k] != v for k, v in published.items() if k != "hands"
+    ):
+        raise ValueError(f"Decision changed at {published['board']}")
+
+    hands = replayed["hands"]
+    # Eight original 80bb flop actions differ by a single last-place EV digit
+    # on replay. Keep the published print, with no tolerance for strategy drift.
+    pre, flop, _ = published["line"]
+    old_fourbet = (
+        published["depth"] == 80
+        and published["street"] == "flop"
+        and not flop
+        and pre.count("R") == 3
+    )
+    for name, old in published["hands"].items():
+        new = hands.get(name)
+        if old == new:
+            continue
+        if (
+            not old_fourbet
+            or not new
+            or old["reach"] != new["reach"]
+            or old["freq"] != new["freq"]
+            or len(old["ev"]) != len(new["ev"])
+            or not all(
+                abs(round(x * 100_000) - round(y * 100_000)) <= 1
+                for x, y in zip(old["ev"], new["ev"])
+            )
+        ):
+            raise ValueError(f"Published {name} changed at {published['board']}")
+    return dict(published, hands=hands | published["hands"])
+
+
+def _equity_point(node, solution):
     board = node["board"]
-    solution, params = _solution(node, fetch)
     players = {
         p["player"]["position"]: {
             "equity": round(100 * p["total_eq"], 1),
@@ -103,11 +132,10 @@ def _read(node, fetch):
         }
         for p in solution["players_info"]
     }
-    history = sum(len(s.split("-")) for s in node["line"] if s)
     return {
         "board": board,
         "family": family(board[:6]),
-        "url": build_solution_url(dict(params, history_spot=history), board),
+        "url": node["url"],
         "line": node["line"],
         "depth": node["depth"],
         "mode": node["mode"],
@@ -115,67 +143,60 @@ def _read(node, fetch):
     }
 
 
-def build_equity(nodes, fetch, *, missing=None):
-    selected = {k: n for k, n in nodes.items() if n["board"]}
-    covered = {
-        family(n["board"])
-        for k, n in selected.items()
-        if k.startswith("c30-BTN-") and n["street"] == "flop"
-    }
-    # Additional BTN vs BB boards supply one example for each missing texture.
-    for board in (
-        "KhKdKc",
-        "QhQd6h",
-        "Jh8h8d",
-        "Th8d7c",
-        "Jh9d7c",
-        "KhTd5h",
-        "Ah6d4h",
-        "Jd5h3h",
-        "9h7h3d",
-    ):
-        if family(board) not in covered:
-            # The seats and pot stay fixed. A new flop has its own range equities.
-            reference = nodes["c30-BTN-Ad6s2h"]
-            selected["c30-BTN-" + board] = dict(
-                reference, board=board, equity=dict.fromkeys(reference["equity"])
-            )
-    result = {}
-    for key, node in selected.items():
-        try:
-            result[key] = _read(node, fetch)
-        except FileNotFoundError:
-            if missing is None:
-                raise
-            missing.append(key)
-    return result
-
-
-def build_suits(nodes, fetch):
-    samples = {}
+def _suit_examples():
     pairs = ["QdQc", "QhQc", "QhQd", "QsQc", "QsQd", "QsQh"]
+    blind = ["QsJs", "QsJd", "QcJc", "QcJd", "QsTs", "Qs9s"]
     for board in ("Ks7s2s", "Ks7d2h", "Ad6s2h", "7d6c5c"):
-        ip = pairs + (["AsQs", "AsQd"] if board.startswith("K") else [])
-        bb = ["QsJs", "QsJd", "QcJc", "QcJd", "QsTs", "Qs9s"]
-        for suffix, hands in [("-X", ip), ("-XB", bb)]:
-            key = "c30-BTN-" + board + suffix
-            n = nodes[key]
-            solution, _ = _solution(n, fetch)
-            p = _player_info(solution, n["actor"])
-            samples[key] = {}
-            for hand in hands:
-                i = combo_index_for_hand(hand)
-                if p["range"][i] < 0.005:
-                    raise ValueError(f"Unreachable example {key} {hand}")
-                samples[key][hand] = {
-                    "equity": round(100 * p["hand_eqs"][i], 1),
-                    "reach": round(100 * p["range"][i], 1),
-                    "actions": {
-                        a["action"]["code"]: [
-                            round(a["strategy"][i] * 100, 1),
-                            round(a["evs"][i], 3),
-                        ]
-                        for a in solution["action_solutions"]
-                    },
-                }
+        yield "c30-BTN-" + board + "-X", pairs + (
+            ["AsQs", "AsQd"] if board.startswith("K") else []
+        )
+        yield "c30-BTN-" + board + "-XB", blind
+
+
+def _suit_actions(key, actor, solution, hands):
+    p = _player_info(solution, actor)
+    samples = {}
+    for hand in hands:
+        i = combo_index_for_hand(hand)
+        if p["range"][i] < 0.005:
+            raise ValueError(f"Unreachable example {key} {hand}")
+        samples[hand] = {
+            "equity": round(100 * p["hand_eqs"][i], 1),
+            "reach": round(100 * p["range"][i], 1),
+            "actions": {
+                a["action"]["code"]: [
+                    round(a["strategy"][i] * 100, 1),
+                    round(a["evs"][i], 3),
+                ]
+                for a in solution["action_solutions"]
+            },
+        }
     return samples
+
+
+def build_equity(sources, fetch, *, missing=None):
+    """Use each exact solver response once for all affected teaching exports."""
+    exports = {name: dict(nodes) for name, nodes in sources.items()}
+    charts = {}
+    suits = {}
+    examples = dict(_suit_examples())
+    for name, nodes in sources.items():
+        selected = {k: n for k, n in nodes.items() if n["board"]}
+        if name == "nodes":
+            selected.update(additional_flops(nodes))
+        for key, node in selected.items():
+            try:
+                solution, params = _solution(node, fetch)
+            except FileNotFoundError:
+                if missing is None:
+                    raise
+                missing.append(key)
+                continue
+            full = extract(solution, params, node["parent"])
+            if key in nodes:
+                full = extend_decision(node, full)
+            exports[name][key] = full
+            charts[key] = _equity_point(full, solution)
+            if key in examples:
+                suits[key] = _suit_actions(key, full["actor"], solution, examples[key])
+    return dict(exports, equity=charts, suits=suits)
