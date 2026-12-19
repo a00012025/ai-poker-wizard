@@ -234,7 +234,8 @@ def main():
     upload("/scripts/apw-site", files={
         "metadata": (None, json.dumps({"main_module": "site.js", "compatibility_date": "2026-10-01"}),
                      "application/json"),
-        "site.js": ("site.js", (EDGE / "site.js").read_bytes(), "application/javascript+module"),
+        "site.js": ("site.js", subprocess.check_output(
+            ["node", "bundle-site.mjs"], cwd=EDGE), "application/javascript+module"),
     })
     if args.bootstrap:
         upload("/domains", json={"hostname": "ai-poker-wizard.app",
