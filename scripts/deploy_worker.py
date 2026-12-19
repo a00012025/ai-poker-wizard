@@ -68,13 +68,18 @@ def enable_webhook(secret):
 
 
 
+def project_ref():
+    project = (ROOT / "supabase/.temp/project-ref").read_text().strip()
+    if project != "ivtfzwsytdkdqolzxhkh":
+        raise RuntimeError("Unexpected Supabase project")
+    return project
+
+
 def bindings():
     """Retrieve scoped Supabase keys for the private service and initial API deployment."""
     app = dotenv_values(ROOT / ".env")
     origin = dotenv_values(PRIVATE / "origin.env")
-    project = (ROOT / "supabase/.temp/project-ref").read_text().strip()
-    if project != "ivtfzwsytdkdqolzxhkh":
-        raise RuntimeError("Unexpected Supabase project")
+    project = project_ref()
     result = httpx.get(f"https://api.supabase.com/v1/projects/{project}/api-keys",
                        headers={"Authorization": "Bearer " + app["SUPABASE_ACCESS_TOKEN"]})
     result.raise_for_status()
@@ -171,8 +176,17 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--bootstrap", action="store_true", help="Initialize bindings and custom domain")
     mode.add_argument("--preflight", action="store_true", help="Check local settings without publishing")
+    mode.add_argument("--check-database", action="store_true", help="Provision and check Hyperdrive only")
     args = parser.parse_args()
     cfg, jobs = configuration()
+    account = "https://api.cloudflare.com/client/v4/accounts/" + cfg["CLOUDFLARE_ACCOUNT_ID"]
+    base = account + "/workers"
+    headers = {"Authorization": "Bearer " + cfg["CLOUDFLARE_API_TOKEN"]}
+    if args.check_database:
+        from scripts import hyperdrive
+        binding = hyperdrive.provision(account, headers, dotenv_values(ROOT / ".env")["SUPABASE_CONN"], project_ref())
+        hyperdrive.verify(account, headers, binding, EDGE)
+        return
     if not all(os.environ.get(k) for k in ("BOT_TOKEN","OWNER_CHAT_ID","ADMIN_CHAT_ID")):
         raise RuntimeError("Run via deploy.sh with Telegram settings")
     from scripts import deploy_mcp, deploy_nodes
@@ -182,8 +196,6 @@ def main():
         raise RuntimeError("Missing MCP owner or OpenAI key")
     if args.preflight:
         return
-    base = "https://api.cloudflare.com/client/v4/accounts/" + cfg["CLOUDFLARE_ACCOUNT_ID"] + "/workers"
-    headers = {"Authorization": "Bearer " + cfg["CLOUDFLARE_API_TOKEN"]}
 
     def upload(path, **options):
         response = httpx.put(base + path, headers=headers, timeout=60, **options)
