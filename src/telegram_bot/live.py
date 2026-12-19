@@ -8,7 +8,6 @@ from src.hands.description import describe_hand
 
 from .commands import SYNC_PROMPT
 from .delivery import _ResilientStatus, _alongside_reply, _send_reply
-from .markup import inline_keyboard
 from .queue import handle_queue_button
 from .sessions import enqueue_review, load_online_hand, send_review
 
@@ -137,38 +136,6 @@ async def review_command(bot, update, context):
     await send_review(bot, update, session, update.message.reply_text)
 
 
-async def _live_add_menu(bot, send, session, hand_idx: int):
-    """Expand a live hand's graded decisions as ➕ manual-add buttons."""
-    from src.training.queue_feed import qex_submenu
-
-    hands = session["result"]["hands"]
-    if hand_idx < 0 or hand_idx >= len(hands) or not hands[hand_idx].get("ok"):
-        await send("這手沒有可加練的決策。")
-        return
-
-    hand_id = hands[hand_idx]["hand_id"]
-    rows = await bot.db.pool.fetch(
-        "SELECT id, gtow_hand_id, street, decision_idx, spot_category, "
-        "spot_leaf, hero_cat, villain_cat, ip_oop, position, ev_loss_bb "
-        "FROM ledger_decisions "
-        "WHERE gtow_hand_id=$1 AND source='live' AND NOT excluded "
-        "AND NOT discarded "
-        "ORDER BY CASE street WHEN 'preflop' THEN 0 WHEN 'flop' THEN 1 "
-        "WHEN 'turn' THEN 2 WHEN 'river' THEN 3 ELSE 9 END, decision_idx",
-        hand_id,
-    )
-    if not rows:
-        await send("這手沒有可加練的已評分決策。")
-        return
-
-    btn_rows = qex_submenu([dict(r) for r in rows], queue_id=0)
-    await send(
-        f"➕ <b>選一條 action line 加入練習</b>\nHand {hand_idx + 1}",
-        parse_mode="HTML",
-        reply_markup=inline_keyboard([[b] for b in btn_rows]),
-    )
-
-
 async def handle_live_button(
     bot, update, context
 ):
@@ -197,21 +164,19 @@ async def handle_live_button(
         async with _alongside_reply(query.answer()):
             return await send_review(bot, update, session, send)
 
-    if data.startswith(("lvadd:", "lvr:")):
+    if data.startswith("lvr:"):
         from html import escape as _esc
 
         from src.live.flow import load_session
         from src.live.report import _repair_explanation
 
-        action, sid, hand = data.split(":")
+        _, sid, hand = data.split(":")
         session_id, index = int(sid), int(hand)
         session = await load_session(bot.db.pool, session_id)
         if not session or session["chat_id"] != chat_id:
             await query.answer("這個線下 session 已過期，請重跑 /live。")
             return
         async with _alongside_reply(query.answer()):
-            if action == "lvadd":
-                return await _live_add_menu(bot, send, session, index)
             h = session["result"]["hands"][index]
             bot._live_resend_pending[chat_id] = (user_id, session_id, index)
             reps = (

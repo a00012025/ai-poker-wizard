@@ -4,81 +4,10 @@ from __future__ import annotations
 from html import escape
 
 from src.ledger.spot_naming import compact_spot_name, telegram_bias_summary
-from src.training.queue_sources import QUEUE_SOURCE_HANDS_PER_LINK, gtow_analyze_hands_urls
-
-QUEUE_SOURCE_PAGE_SIZE = 8
 
 
 def _action(text, data):
     return {"text": text, "callback_data": data}
-
-
-def _pagination(page, total, size):
-    pages = max(1, (total + size - 1) // size)
-    return max(0, min(int(page), pages - 1)), pages
-
-
-def _navigate(buttons, page, pages, callback):
-    if pages > 1:
-        buttons.append([
-            _action(label, callback(target))
-            for label, target in (("⬅ 上一頁", page - 1), ("下一頁 ➡", page + 1))
-            if 0 <= target < pages
-        ])
-
-
-def _live_source_label(source):
-    from src.training.queue_feed import TPE
-
-    played = source.get("played_at")
-    if hasattr(played, "astimezone"):
-        played = played.astimezone(TPE)
-    date = played.strftime("%-m/%-d") if hasattr(played, "strftime") else "線下"
-    detail = " ".join(filter(None, (date, source.get("position"), source.get("hero_hand"))))
-    return f"🎴 {detail} · 損失 {float(source.get('ev_loss_bb') or 0):.1f}bb"[:60]
-
-
-def _queue_source_payload(queue_id, label, sources, *, page=0, queue_page=0, kind="drill"):
-    online = [s["hand_id"] for s in sources if s.get("source") == "online"]
-    live = [s for s in sources if s.get("source") == "live"]
-    missing = sum(s.get("source") == "missing" for s in sources)
-    urls = gtow_analyze_hands_urls(online)
-    total = len(urls) + len(live)
-    page, pages = _pagination(page, total, QUEUE_SOURCE_PAGE_SIZE)
-    buttons = []
-    start = page * QUEUE_SOURCE_PAGE_SIZE
-    for index in range(start, min(total, start + QUEUE_SOURCE_PAGE_SIZE)):
-        if index < len(urls):
-            url, chunk = urls[index]
-            first = index * QUEUE_SOURCE_HANDS_PER_LINK + 1
-            group = (f"（{len(chunk)}）" if len(urls) == 1 else
-                     f" {first}–{first + len(chunk) - 1} / {len(online)}")
-            buttons.append([{"text": f"🌐 線上實際牌局{group}", "url": url}])
-        else:
-            source = live[index - len(urls)]
-            data = f"qraw:{queue_id}:{page}:{queue_page}:{source['hand_id']}"
-            buttons.append([_action(_live_source_label(source), data)])
-
-    heading = "📚 <b>來源牌局</b>"
-    if pages > 1:
-        heading += f"（第 {page + 1}/{pages} 頁）"
-    counts = f"線上 {len(online)} 手、線下 {len(live)} 手"
-    if missing:
-        counts += f"、缺資料 {missing} 手"
-    html = (
-        f"{heading}\n{escape(label or str(queue_id))}\n"
-        f"{counts}\n線上以實際來源牌局分組；線下保留原始紀錄。"
-    )
-    if online:
-        html += (
-            "\n線上只列這個項目的實際來源牌局，"
-            f"每組最多 {QUEUE_SOURCE_HANDS_PER_LINK} 手。"
-        )
-    _navigate(buttons, page, pages, lambda p: f"qsrc:{queue_id}:{p}:{queue_page}")
-    back = (_action("⬅ 返回練習詳情", f"qdet:{queue_id}:{queue_page}") if kind == "drill"
-            else _action("⬅ 返回 Queue", f"qpg:{queue_page}"))
-    buttons.append([back])
-    return html, buttons
 
 
 def _drill_actions(qid, page, *, split=False):

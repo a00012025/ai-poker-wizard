@@ -20,7 +20,9 @@ export async function botCall(token:string,method:string,body:object,trace?:Tele
     }
     throw Error('Telegram request failed');
   };
-  const step=method==='sendMessage'?'send':method.startsWith('editMessage')?'edit':'ack';
+  const alert=method==='answerCallbackQuery' && 'show_alert' in body && body.show_alert===true &&
+    'text' in body && typeof body.text==='string' && body.text.trim().length>0;
+  const step=method==='sendMessage'?'send':method.startsWith('editMessage')?'edit':alert?'alert':'ack';
   return trace?trace.run(step,request):request();
 }
 

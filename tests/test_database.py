@@ -1,34 +1,28 @@
-"""Startup checks use one catalog read and surface the original database errors."""
+"""Uploaded histories use the member pool supplied for this delivery."""
 
 import asyncio
-from unittest.mock import AsyncMock
-
-import asyncpg
-import pytest
+import json
+from unittest.mock import MagicMock
 
 from src.database import Database
 
 
-@pytest.mark.parametrize("missing", [None, "ledger_hands"])
-def test_startup_checks_all_required_tables_in_one_read(missing):
-    db = Database()
-    db.pool = AsyncMock()
+def test_concurrent_uploads_keep_matching_hand_ids_on_separate_pools():
+    pools = [MagicMock(), MagicMock()]
+    uploads = [(42, "AhKh"), (7, "TcTd")]
 
-    async def catalog(sql, names):
-        return [{"table_name": name} for name in names if name != missing]
+    stores = [Database(pool) for pool in pools]
 
-    db.pool.fetch.side_effect = catalog
-    if missing:
-        with pytest.raises(RuntimeError, match=missing):
-            asyncio.run(db.check_tables())
-    else:
-        asyncio.run(db.check_tables())
-    db.pool.fetch.assert_awaited_once()
+    async def run():
+        await asyncio.gather(*(
+            store.save_hands(uid, [{"hand_id": "TM5600279272", "hero_hand": cards}])
+            for store, (uid, cards) in zip(stores, uploads)
+        ))
 
-
-def test_startup_propagates_catalog_permission_error():
-    db = Database()
-    db.pool = AsyncMock()
-    db.pool.fetch.side_effect = asyncpg.InsufficientPrivilegeError("catalog access denied")
-    with pytest.raises(asyncpg.InsufficientPrivilegeError, match="catalog access denied"):
-        asyncio.run(db.check_tables())
+    asyncio.run(run())
+    for pool, (uid, cards) in zip(pools, uploads):
+        conn = pool.acquire.return_value.__aenter__.return_value
+        conn.executemany.assert_awaited_once()
+        [(chat_id, hand_id, raw, source)] = conn.executemany.await_args.args[1]
+        assert (chat_id, hand_id, source) == (uid, "TM5600279272", "file")
+        assert json.loads(raw)["hero_hand"] == cards

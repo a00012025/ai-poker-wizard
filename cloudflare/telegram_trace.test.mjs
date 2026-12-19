@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TelegramTrace} from './telegram_trace.js';
+import {botCall} from './telegram_delivery.ts';
 
 function capture(t) {
   const records=[];
@@ -98,4 +99,36 @@ test('end-to-end includes queue delay and excludes callback spinner acknowledgme
   assert.equal(records[1].queue_ms,45);
   assert.equal(records[1].elapsed_ms,164);
   assert.equal(records[1].first_reply_attempt_ms,117);
+});
+
+test('daily routes retain only allowlisted actions and discard all arguments',t=>{
+  const records=capture(t);
+  const actions=['map','stats','plan','preview','pick','today','set','cycle','build'];
+  for(const action of [...actions,'secret','map-secret','constructor','']) {
+    const callback_query={data:'daily:'+action+':secret:987654321'};
+    new TelegramTrace({update:{callback_query}},'webhook').finish('ok');
+  }
+  assert.deepEqual(records.map(r=>r.route),[
+    ...actions.map(action=>'button:daily:'+action),...Array(4).fill('button:daily'),
+  ]);
+  assert.doesNotMatch(JSON.stringify(records),/secret|987654321/);
+});
+
+test('only a nonempty callback alert counts as a reply without a send or edit',async t=>{
+  const records=capture(t);
+  t.mock.timers.enable({apis:['Date'],now:10000});
+  t.mock.method(globalThis,'fetch',async()=>{
+    t.mock.timers.tick(17);
+    return Response.json({ok:true,result:true});
+  });
+  for(const fields of [{},{text:'secret'},{show_alert:true,text:''},{show_alert:true,text:'secret'}]) {
+    const trace=new TelegramTrace({update:{callback_query:{data:'lvwhy:secret'}}},'webhook');
+    t.mock.timers.tick(5);
+    await botCall('secret','answerCallbackQuery',{callback_query_id:'secret',...fields},trace);
+    t.mock.timers.tick(41);
+    trace.finish('ok');
+  }
+  assert.deepEqual(records.map(r=>r.first_reply_attempt_ms),[undefined,undefined,undefined,22]);
+  assert.deepEqual(records.map(r=>r.spans[0][0]),['ack','ack','ack','alert']);
+  assert.doesNotMatch(JSON.stringify(records),/secret/);
 });

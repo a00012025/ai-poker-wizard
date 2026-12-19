@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import worker from './worker.js';
 
 function setup(t,data) {
+  const finished=Promise.withResolvers();
   const requests=[],calls=[],completed=[],leases=[],fallback=[],queue=[];
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     calls.push([new URL(url).pathname.split('/').pop(),JSON.parse(init.body)]);
@@ -12,8 +13,8 @@ function setup(t,data) {
     HANDS:{fetch:async(_,init)=>{fallback.push(JSON.parse(init.body));return Response.json({next:null});}},
     TELEGRAM_DB:{
       async claimMenu(uid,id,lease,name,inline){requests.push([uid,id,name,inline]);return {claimed:true,data};},
-      async finishLive(uid,id,lease,name,mid){completed.push([uid,id,name,mid]);return true;},
-      async rpc(name,params){leases.push(params.p_sent);return {data:true,error:null};},
+      async finishLive(uid,id,lease,name,mid){completed.push([uid,id,name,mid]);finished.resolve();return true;},
+      async rpc(name,params){leases.push(params.p_sent);finished.resolve();return {data:true,error:null};},
       async account(){return null;}
     }};
   function run(name,actor=17,extra={}){
@@ -23,7 +24,7 @@ function setup(t,data) {
     return worker.fetch(new Request('https://example.org/telegram',{method:'POST',
       headers:{'X-Telegram-Bot-Api-Secret-Token':'secret'},body:JSON.stringify({update_id:9,...payload})}),env);
   }
-  return {run,requests,calls,completed,leases,fallback,queue,env};
+  return {run,requests,calls,completed,leases,fallback,queue,env,finished:finished.promise};
 }
 
 test('private topics and correctly addressed menus stay in the original thread',async t=>{
@@ -231,3 +232,27 @@ test('malformed and inaccessible views never fetch private data or fall back to 
   assert.ok(calls.every(([m,p])=>m==='answerCallbackQuery' && p.show_alert));
   assert.deepEqual([...requests,...fallback,...queue],[]);
 });
+
+for(const name of ['qsrc:8','qex:8','lvs:8','lvpg:8:1','qcl:8:0']) {
+  test(name+' releases the chat as soon as content arrives even when Telegram delays the spinner',{timeout:3000},async t=>{
+    const data={kind:'review',hand_id:'h1',decisions:[],sources:[],rows:[],total:0,text:'report'};
+    const {run,leases,completed,queue,finished}=setup(t,data);
+    const ack=Promise.withResolvers();
+    globalThis.fetch.mock.mockImplementation(async url=>{
+      if(url.endsWith('answerCallbackQuery')) return ack.promise;
+      return Response.json({ok:true,result:{message_id:19}});
+    });
+    const delivery=run(name);
+    try {
+      await finished;
+      if(name==='lvs:8' || name==='lvpg:8:1')
+        assert.deepEqual(completed,[[17,9,name,name==='lvs:8'?19:null]]);
+      else assert.deepEqual(leases,[true]);
+    } finally {
+      ack.resolve(Response.json({ok:false},{status:503}));
+      await delivery;
+    }
+    assert.equal(leases.length+completed.length,1);
+    assert.deepEqual(queue,[]);
+  });
+}

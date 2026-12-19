@@ -136,22 +136,6 @@ def _study_solution_url(row: dict) -> str | None:
     return link["url"] if link else None
 
 
-def qex_submenu(decisions: list[dict], queue_id: int) -> list[dict]:
-    """Use stable hand/street/index keys. Row IDs change on re-ingest."""
-    from src.ledger.spot_naming import spot_desc_zh
-    rows = []
-    for d in sorted(decisions, key=_decision_order):
-        ev = float(d.get("ev_loss_bb") or 0.0)
-        desc = spot_desc_zh(dict(_spot_fields(d), hero_pos=d.get("position"), street=d.get("spot_category")))
-        prefix = f"➕ {d.get('street')} "
-        suffix = f"｜損失 {ev:.1f}bb" if ev > 0 else ""
-        desc_budget = max(0, 60 - len(prefix) - len(suffix))
-        callback_data = f"qad2:{queue_id}:{d['gtow_hand_id']}:{d['street']}:{int(d['decision_idx'])}"
-        rows.append({"text": prefix + desc[:desc_budget] + suffix,
-                     "callback_data": callback_data})
-    return rows
-
-
 def manual_drill_item(dec: dict, *, drill_url: str | None) -> dict:
     """Manual practice can include a correct zero-loss decision."""
     ev = float(dec.get("ev_loss_bb") or 0)

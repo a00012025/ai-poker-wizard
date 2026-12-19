@@ -1,5 +1,4 @@
 """Exercise personal chat storage using the same Hyperdrive binding as the bot."""
-import asyncpg
 import pytest
 
 from src.telegram_bot.worker_store import ChatStore
@@ -19,7 +18,7 @@ def test_chat_store_uses_member_pool_without_rest(fresh_postgres):
         hand = {"hero_hand": "AsQs"}
         hand_id = await store.save_hand_returning_id(42, hand, "text", "AQs")
         assert hand_id.startswith("H") and hand_id[1:].isdigit()
-        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        with pytest.raises(RuntimeError, match="42501"):
             await other.save_hand_returning_id(42, hand, "text", "AQs")
         assert (await store.find_hand(42, hand_id))["hero_hand"] == "AsQs"
         assert not await other.find_hand(7, hand_id)

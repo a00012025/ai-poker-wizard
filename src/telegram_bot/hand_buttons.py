@@ -104,11 +104,8 @@ async def handle_followup_button(
 ):
     query = update.callback_query
     await query.answer()
-    data = query.data or ""
-    if not data.startswith("fq:"):
-        return
     chat_id = update.effective_chat.id
-    key_or_question = data[3:]
+    key_or_question = query.data[3:]
     ctx = bot.session_manager.hand_contexts.get(chat_id, {})
     if key_or_question.startswith("size-") and key_or_question not in ctx.get("_followup_buttons", {}):
         await context.bot.send_message(chat_id, "這個按鈕已過期，請在目前手牌下切換解。")
@@ -116,15 +113,15 @@ async def handle_followup_button(
     question = (ctx.get("_followup_buttons", {}) or {}).get(
         key_or_question, key_or_question
     )
-    inflight = ctx.setdefault("_followup_inflight", set())
     answered = ctx.setdefault("_followup_answered", set())
-    if key_or_question in inflight or key_or_question in answered:
+    if key_or_question in answered:
         return
-    inflight.add(key_or_question)
     user_id = update.effective_user.id
     label = f"followup-{chat_id}"
     bot.log.info(f"[{label}] Button: {question}")
-    history_checkpoint = bot._history_checkpoint(chat_id)
+    history_checkpoint = bot.session_manager.history_checkpoint(chat_id)
+    # Reserve once during this turn. Only delivered answers persist across Workers.
+    answered.add(key_or_question)
     delivered = False
     status_msg = None
     try:
@@ -153,16 +150,11 @@ async def handle_followup_button(
             )
             await _send_reply(partial(context.bot.send_message, chat_id), response, bot.log, label, markup)
             delivered = True
-            answered.add(key_or_question)
-        else:
-            bot._restore_history(chat_id, history_checkpoint)
 
         # Flush any range images queued by tool calls during this turn.
         # Without this, images get stranded and bleed into the next message.
         await bot._send_pending_range_images(update, chat_id, label)
     except Exception as e:
-        if not delivered:
-            bot._restore_history(chat_id, history_checkpoint)
         bot.log.error(f"[{label}] Error: {e}", exc_info=True)
         try:
             if status_msg:
@@ -174,4 +166,6 @@ async def handle_followup_button(
         except Exception:
             pass
     finally:
-        inflight.discard(key_or_question)
+        if not delivered:
+            answered.discard(key_or_question)
+            bot.session_manager.restore_history(chat_id, history_checkpoint)

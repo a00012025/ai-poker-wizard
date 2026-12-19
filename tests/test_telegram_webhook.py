@@ -16,7 +16,7 @@ def test_cold_start_restores_buttons_history_and_live_prompts_without_credential
     s = wizard.session_manager
     s.hand_contexts[7] = {
         "hand": {"hero_hand": "KhTh"}, "_followup_answered": {"1"},
-        "_followup_inflight": {"2"}, "_followup_buttons": {"2": "why?"},
+        "_followup_buttons": {"2": "why?"},
         "solutions": [{"refresh_token": "private", "EV": 0.8}],
     }
     s.histories[7] = [("user", "question"), ("model", "answer")]

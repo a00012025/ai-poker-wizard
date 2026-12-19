@@ -64,12 +64,12 @@ def test_followup_markers_never_leak(lines, expected):
 def _followup_bot_stub(contexts):
     from src.telegram_bot.bot import PokerWizardBot
 
-    bot = object.__new__(PokerWizardBot)
-    bot.session_manager = SimpleNamespace(
-        hand_contexts=contexts,
-        pending_images={}, send_message=AsyncMock(return_value=""),
-    )
-    return bot
+    from src.poker_session import PokerSession
+
+    session = object.__new__(PokerSession)
+    session.hand_contexts, session.pending_images, session.histories = contexts, {}, {}
+    session.send_message = AsyncMock(return_value="")
+    return PokerWizardBot(session)
 
 
 @pytest.mark.telegram

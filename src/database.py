@@ -1,40 +1,10 @@
-# src/database.py
-"""Async database layer using asyncpg (Supabase direct connection)."""
+"""Telegram and study queries on the caller's database pool."""
 
 import json
 import logging
-import os
 
 
 logger = logging.getLogger("poker_bot")
-
-_REQUIRED_TABLES = [
-    "users",
-    "hand_histories",
-    "message_logs",
-    "token_usage",
-    "analysis_snapshots",
-    "deviations",
-    "tool_calls",
-    "ledger_hands",
-    "ledger_decisions",
-    "ledger_sessions",
-    "coach_focus",
-    "scorecards",
-    "drill_queue",
-    "daily_training",
-    "companion_library",
-    "scheduled_jobs",
-    "deferred_owner_work",
-    "telegram_updates",
-    "telegram_sessions",
-    "companion_operations",
-    "ledger_archive",
-    "gtow_device_pairings",
-    "gtow_sync_devices",
-    "gtow_token_sync_events",
-    "strategy_articles",
-]
 
 
 def _read_hand(raw) -> dict:
@@ -46,56 +16,8 @@ def _read_hand(raw) -> dict:
 
 
 class Database:
-    def __init__(self):
-        self.pool = None
-
-    async def connect(
-        self, dsn: str | None = None, retries: int = 3, delay: float = 5.0
-    ):
-        import asyncio
-        import asyncpg
-
-        dsn = dsn or os.getenv("SUPABASE_CONN")
-        if not dsn:
-            raise ValueError("SUPABASE_CONN environment variable not set")
-        for attempt in range(1, retries + 1):
-            try:
-                self.pool = await asyncpg.create_pool(
-                    dsn,
-                    min_size=2,
-                    max_size=10,
-                    statement_cache_size=0,  # Required for Supabase transaction pooler
-                )
-                logger.info("Database pool connected")
-                return
-            except (OSError, asyncpg.PostgresError, TimeoutError) as e:
-                if attempt < retries:
-                    logger.warning(
-                        f"DB connect attempt {attempt}/{retries} failed: {e}, retrying in {delay}s..."
-                    )
-                    await asyncio.sleep(delay)
-                else:
-                    logger.error(f"DB connect failed after {retries} attempts: {e}")
-                    raise
-
-    async def close(self):
-        if self.pool:
-            await self.pool.close()
-            logger.info("Database pool closed")
-
-    async def check_tables(self):
-        """Verify required tables exist. Schema is managed by Supabase CLI migrations."""
-        rows = await self.pool.fetch(
-            "SELECT table_name FROM information_schema.tables WHERE table_name = ANY($1::text[])",
-            _REQUIRED_TABLES,
-        )
-        available = {row["table_name"] for row in rows}
-        for table in _REQUIRED_TABLES:
-            if table not in available:
-                raise RuntimeError(
-                    f"Table '{table}' not found. Run: supabase db push --db-url $SUPABASE_CONN"
-                )
-        logger.info("Database tables verified")
+    def __init__(self, pool):
+        self.pool = pool
 
     async def save_hands(
         self, chat_id: int, hands: list[dict], source_type: str = "file"

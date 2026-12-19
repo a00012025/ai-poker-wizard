@@ -1,10 +1,10 @@
-"""Portable Telegram session snapshots shared by both delivery adapters."""
+"""Portable Telegram session snapshots for fresh Worker invocations."""
 import base64
 import json
 import zlib
 
 _PRIVATE = {"access_token", "refresh_token", "token", "authorization", "api_key",
-            "keypair", "private_key", "_followup_inflight"}
+            "keypair", "private_key"}
 
 
 def _clean(value):

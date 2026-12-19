@@ -6,7 +6,6 @@ import json
 import uuid
 
 from src.telegram_bot.state import encode, decode
-from src.worker_pool import Connection as WorkerConnection
 from src.worker_timings import measured, span
 
 
@@ -34,12 +33,6 @@ def restore_state(wizard, chat, packed):
         wizard._live_resend_pending[chat] = tuple(resend)
 
 
-def _transaction(conn):
-    # WorkerPool.acquire already starts a member-scoped transaction. asyncpg
-    # needs an explicit one to roll back admission and completion failures.
-    return nullcontext() if isinstance(conn, WorkerConnection) else conn.transaction()
-
-
 _CLAIM = """INSERT INTO telegram_updates (update_id,chat_id,lease)
             VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING true"""
 
@@ -48,7 +41,7 @@ async def _claim(pool, number, chat, user, lease, stateful):
     # Standalone menu actions need no chat history or multi-query transaction.
     if not stateful and await pool.fetchval(_CLAIM, number, chat, lease):
         return True, None
-    async with pool.acquire() as conn, _transaction(conn):
+    async with pool.acquire() as conn:
         claimed = stateful and await conn.fetchval(_CLAIM, number, chat, lease)
         if not claimed:
             await conn.execute(
@@ -117,9 +110,7 @@ async def dispatch_update(pool, application, wizard, update, *, stateful=True):
         changed = result != packed or pending != still_pending
         writing = job or changed
         with span("complete"):
-            async with (pool.acquire() if writing else nullcontext(pool)) as conn, (
-                _transaction(conn) if writing else nullcontext()
-            ):
+            async with (pool.acquire() if writing else nullcontext(pool)) as conn:
                 done = await conn.fetchval(
                     """WITH expired AS (
                            DELETE FROM telegram_updates WHERE lease IS NULL

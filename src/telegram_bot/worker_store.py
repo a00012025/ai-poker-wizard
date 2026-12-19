@@ -8,7 +8,7 @@ class ChatStore(Database):
     def __init__(self, uid, *, pool):
         if pool.uid != uid:
             raise ValueError("Wrong ledger identity")
-        self.pool = pool
+        super().__init__(pool)
 
     async def find_hand(self, chat_id, hand_id_suffix):
         if type(chat_id) is not int or self.pool.uid != chat_id:

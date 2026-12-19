@@ -1,12 +1,9 @@
 from datetime import datetime, timedelta, timezone
-from unittest.mock import ANY, AsyncMock
+from unittest.mock import AsyncMock
 
 import pytest
 
-from src.live import flow as live_flow
 from src.training import queue_sources
-
-from .examples import _mk_result
 
 pytestmark = pytest.mark.telegram
 
@@ -31,54 +28,20 @@ def test_reopen_needs_two_fresh_hands(opened, days, expected):
     assert queue_sources.reopen_decision(opened, cleared, played) == expected
 
 
-def test_queue_feed_qex_submenu_callback_data():
-    from src.training import queue_feed as qf
-
-    base = dict(decision_idx=0, hero_cat="SB", villain_cat="BB", ip_oop="OOP", position="SB")
-    decs = [
-        dict(base, id=71, gtow_hand_id="TM586000071", street="river", spot_category="river",
-             spot_leaf="river:SRP:SBvBB:OOP:[b-c|x-b-c]:vs_bet", ev_loss_bb=22.7),
-        dict(base, id=70, gtow_hand_id="TM586000070", street="flop", spot_category="flop",
-             spot_leaf="flop:SRP:SBvBB:OOP:[b-c]:first_to_act", ev_loss_bb=0.,
-             taken_freq=.023, correctness="INACCURACY"),
-    ]
-    rows = qf.qex_submenu(decs, 123456)
-    assert rows[0]["callback_data"] == "qad2:123456:TM586000070:flop:0"  # flop first
-    assert rows[1]["callback_data"] == "qad2:123456:TM586000071:river:0"
-    assert all(len(r["callback_data"]) <= 64 for r in rows)
-    assert all(len(r["text"]) <= 60 for r in rows)
-    assert all(term not in rows[0]["text"] for term in
-                    ("2.3%", "低頻分支", "主要策略", "GTO 頻率", "EV 差小", "打對"))
-    assert "bb" not in rows[0]["text"]
-    assert "損失 22.7bb" in rows[1]["text"]
-
-
 @pytest.mark.integration
-def test_live_add_menu_round_trip_preserves_colonated_hand_id(callback):
+@pytest.mark.parametrize(("button", "identity"), [
+    ("qad2:0:live:2026-07-24:abc:flop:0", ("live:2026-07-24:abc", "flop", 0)),
+    ("qad2:12:TM586000071:river:3", ("TM586000071", "river", 3)),
+    ("qad:12:71", (71,)),
+])
+def test_manual_add_looks_up_the_selected_decision_and_rejects_stale_cards(callback, button, identity):
     bot, update, context, click = callback
-    hand_id = "live:2026-07-24:abc"
-    session = _mk_result(3)
-    session["hands"][2]["hand_id"] = hand_id
-    live_flow.load_session.return_value = {"chat_id": 99, "result": session}
-    bot.db.pool.fetch = AsyncMock(return_value=[{
-        "id": 70, "gtow_hand_id": hand_id, "street": "flop", "decision_idx": 0,
-        "spot_category": "flop", "spot_leaf": "flop:SRP:BBvBTN:OOP:[x-b-c]:vs_bet",
-        "hero_cat": "BB", "villain_cat": "BTN", "ip_oop": "OOP", "position": "BB",
-        "ev_loss_bb": 0.4,
-    }])
-    click("lvadd:77:2")
-    live_flow.load_session.assert_awaited_once_with(ANY, 77)
-    update.callback_query.answer.assert_awaited_once()
-    sql, key = bot.db.pool.fetch.await_args.args
-    assert key == hand_id
-    assert all(condition in sql for condition in ("source='live'", "NOT excluded", "NOT discarded"))
-    sent = context.bot.send_message.await_args
-    assert sent.args[0] == 99 and "Hand 3" in sent.args[1]
-    button = sent.kwargs["reply_markup"]["inline_keyboard"][0][0]
-    assert button["callback_data"] == f"qad2:0:{hand_id}:flop:0"
-    bot._queue_add_manual = AsyncMock()
-    click(button["callback_data"])
-    bot._queue_add_manual.assert_awaited_once_with(update, context, (hand_id, "flop", 0))
+    bot.db.pool.fetchrow = AsyncMock(return_value=None)
+    click(button)
+    assert bot.db.pool.fetchrow.await_args.args[1:] == identity
+    assert "找不到" in update.callback_query.answer.await_args.args[0]
+    context.bot.send_message.assert_not_awaited()
+    bot.db.pool.acquire.assert_not_called()
 
 
 def test_queue_feed_review_and_manual_items():

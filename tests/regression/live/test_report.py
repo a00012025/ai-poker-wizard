@@ -1,7 +1,6 @@
 import asyncio
 import json
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -298,32 +297,3 @@ def test_hand_2_ato_snapped_river_is_review_only_and_preserves_other_errors(othe
     river = next(line for line in html.splitlines() if "river" in line)
     assert all(part in river for part in ("≈", "BET 3bb", "6bb", "Check", "100%", "估算", "0.43bb", "不計分"))
     assert json.dumps(result) == original
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("data", ["qex:12", "qsrc:12"])
-def test_menu_delivery_does_not_wait_for_slow_callback_ack(callback, data):
-    from types import SimpleNamespace
-
-    bot, update, context, _ = callback
-    update.effective_user = update.effective_chat
-    query = update.callback_query
-    query.data = data
-    delivered = asyncio.Event()
-
-    async def notify(*args, **kwargs):
-        delivered.set()
-        return SimpleNamespace(message_id=101)
-
-    async def ack(*args, **kwargs):
-        await delivered.wait()
-
-    query.answer.side_effect = ack
-    query.edit_message_text = AsyncMock(side_effect=notify)
-    context.bot.send_message.side_effect = notify
-    bot.db.pool.fetch = AsyncMock(return_value=[])
-    bot.db.pool.fetchrow = AsyncMock(return_value={
-        "kind": "review", "ref_hand_id": None, "label": "review", "source_hands": []})
-    asyncio.run(asyncio.wait_for(bot.handle_live_button(update, context), 2))
-    assert delivered.is_set()
-    query.answer.assert_awaited_once()

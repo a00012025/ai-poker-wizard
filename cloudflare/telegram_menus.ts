@@ -85,6 +85,7 @@ export async function handleMenu(env:ChatEnv,id:number,uid:number,command:string
 
   const opening=view?.action==='lvs';
   let mid=null;
+  let spinner:Promise<unknown>|undefined;
   try {
     if(!content || name.startsWith('lvwhy:')) {
       const text=content?.text??(name.startsWith('lv')?'找不到這份復盤，請重新開啟 /lives。':'選單已過期，請重新開啟。');
@@ -94,7 +95,9 @@ export async function handleMenu(env:ChatEnv,id:number,uid:number,command:string
       const result=view?.open?call('sendMessage',{...content,chat_id:uid,message_thread_id:thread}):
         call(markup?'editMessageReplyMarkup':'editMessageText',{...content,chat_id:uid,message_id:query.message!.message_id});
       const answer=action?queueAnswer(action.reason):name==='fullingest:cancel'?cancelAnswer:undefined;
-      const [message]=await Promise.all([result,ack(answer).catch(()=>{})]);
+      // Only delivery of the content determines whether a retry is safe.
+      spinner=ack(answer).catch(()=>{});
+      const message=await result;
       if(opening) mid=message.message_id;
     }
   } catch {
@@ -104,5 +107,6 @@ export async function handleMenu(env:ChatEnv,id:number,uid:number,command:string
   if(content && (opening || name.startsWith('lvpg:'))) {
     if(!await db.finishLive(uid,id,claim.p_lease,name,mid)) throw Error('Lost report lease');
   } else await finish(true);
+  await spinner;
   return true;
 }

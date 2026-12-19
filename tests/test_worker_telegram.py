@@ -22,8 +22,6 @@ class Pool:
     async def acquire(self):
         yield self
 
-    transaction = acquire
-
     async def fetchrow(self, sql, *args):
         if "FROM telegram_sessions" in sql:
             if args in self.state:
@@ -498,3 +496,15 @@ def test_pending_live_survives_failure_and_is_consumed_exactly_once(preserve_his
         assert seen == [True, True, False]
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("name", ["qex:7", "qsrc:7", "lvadd:77:2", "qcl:7:0", "stale:8"])
+def test_unhandled_buttons_can_only_stop_spinner_without_opening_a_python_session(name):
+    pool, service = Pool(), Service()
+    message = event("old card")["message"]
+    update = {"update_id": 8, "callback_query": {
+        "id": "button", "from": message["from"], "data": name, "message": message,
+    }}
+    assert not asyncio.run(run(pool, env, service, update))
+    assert [method for method, _ in service.calls] == ["answerCallbackQuery"]
+    assert not pool.state and not pool.done and not pool.lease

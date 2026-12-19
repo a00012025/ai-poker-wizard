@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 import json
 from uuid import UUID
-from src.member_scope import bind_member, validate_user_id
+from src.member_scope import validate_user_id
 from src.worker_timings import measured, span
 
 
@@ -61,7 +61,7 @@ def _result(encoded):
 class Connection(Queries):
     def __init__(self,session):
         self.session=session
-        self.depth=0
+        self.depth=1  # openMember already began the transaction.
 
     async def _query(self,sql,params):
         with span("db_query"):
@@ -73,17 +73,16 @@ class Connection(Queries):
 
     @asynccontextmanager
     async def transaction(self):
-        nested=self.depth>0
         savepoint=f'apw_{self.depth}'
-        await self.execute('SAVEPOINT '+savepoint if nested else 'BEGIN')
+        await self.execute('SAVEPOINT '+savepoint)
         self.depth+=1
         try:
             yield self
         except BaseException:
-            await self.execute('ROLLBACK TO SAVEPOINT '+savepoint if nested else 'ROLLBACK')
+            await self.execute('ROLLBACK TO SAVEPOINT '+savepoint)
             raise
         else:
-            await self.execute('RELEASE SAVEPOINT '+savepoint if nested else 'COMMIT')
+            await self.execute('RELEASE SAVEPOINT '+savepoint)
         finally:
             self.depth-=1
 
@@ -97,34 +96,18 @@ class Pool(Queries):
 
     @asynccontextmanager
     async def acquire(self):
-        if hasattr(self.binding, "openMember"):
-            session = await measured("db_open", self.binding.openMember(self.key, self.uid))
-            conn = Connection(session)
-            conn.depth = 1  # openMember has already begun the scoped transaction.
-            commit = False
-            try:
-                yield conn
-                commit = True
-            finally:
-                await measured("db_finish", session.finish(commit))
-            return
-        # Legacy bindings establish the same transaction one RPC at a time.
-        session=await measured("db_open", self.binding.open(self.key))
+        session = await measured("db_open", self.binding.openMember(self.key, self.uid))
+        commit = False
         try:
-            conn = Connection(session)
-            async with conn.transaction():
-                await bind_member(conn, self.uid)
-                yield conn
+            yield Connection(session)
+            commit = True
         finally:
-            await measured("db_finish", session.close())
+            await measured("db_finish", session.finish(commit))
 
     async def _query(self,sql,params):
-        if hasattr(self.binding, "memberQuery"):
-            encoded = json.dumps(_param(params), allow_nan=False)
-            with span("db_query"):
-                return _result(await self.binding.memberQuery(self.key, self.uid, sql, encoded))
-        async with self.acquire() as conn:
-            return await conn._query(sql,params)
+        encoded = json.dumps(_param(params), allow_nan=False)
+        with span("db_query"):
+            return _result(await self.binding.memberQuery(self.key, self.uid, sql, encoded))
 
     async def executemany(self,sql,rows):
         async with self.acquire() as conn:
