@@ -42,11 +42,25 @@ def test_inline_delivery_commits_once_and_preserves_other_chats(postgres_dsn):
                 INSERT INTO ledger_sessions(user_id,started_at,ended_at,hands_count)
                     VALUES (7,now()-interval '1 hour',now(),217),
                            (8,now()-interval '1 hour',now(),428);
+                INSERT INTO drill_queue(id,user_id,spot_leaf,label,kind,ref_hand_id,total_ev_loss_bb)
+                    SELECT i,7,'spot-'||i,'spot-'||i,'review','hand-'||i,12-i
+                    FROM generate_series(1,11) AS i;
+                UPDATE drill_queue SET status='prescribed' WHERE id=1;
+                INSERT INTO drill_queue(id,user_id,spot_leaf,label)
+                    VALUES (81,8,'private','其他帳號');
             """)
             script = Path(__file__).with_name("telegram_inline.mjs")
             subprocess.run(["node", str(script), postgres_dsn], check=True)
             assert await conn.fetchval("SELECT bool_and(lease IS NULL) FROM telegram_updates")
-            assert await conn.fetchval("SELECT count(*) FROM telegram_updates") == 18
+            assert await conn.fetchval("SELECT count(*) FROM telegram_updates") == 24
+            assert dict(await conn.fetch("""
+                SELECT id, clear_reason FROM drill_queue WHERE status='cleared'
+            """)) == {1: "completed", 2: "skipped", 11: "mistake"}
+            assert await conn.fetchval("SELECT status='pending' FROM drill_queue WHERE id=81")
+            assert await conn.fetchval("""
+                SELECT cleared_at <= (SELECT touched_at FROM telegram_updates WHERE update_id=20)
+                FROM drill_queue WHERE id=11
+            """)
             assert await conn.fetchval("SELECT page=1 AND message_id=888 FROM live_sessions WHERE id=71")
             assert await conn.fetchval("SELECT page=0 AND message_id IS NULL FROM live_sessions WHERE id=81")
             assert await conn.fetchval("SELECT state FROM telegram_sessions WHERE chat_id=7") == b"preserve"

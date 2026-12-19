@@ -105,14 +105,14 @@ assert.match(online,/217 手/);
 assert.doesNotMatch(online,/428 手/);
 assert.equal(await run(11,'/plan'),'own plan');
 
-async function click(update_id,data,id=7) {
+async function click(update_id,data,id=7,reply_markup) {
   const calls={};
   globalThis.fetch=async (url,init)=>{
     calls[url.split('/').at(-1)]=JSON.parse(init.body);
     return Response.json({ok:true,result:{message_id:888}});
   };
   const callback_query={id:'q'+update_id,from:{id},data,
-    message:{chat:{type:'private',id},message_id:888}};
+    message:{chat:{type:'private',id},message_id:888,reply_markup}};
   assert.equal(await webhook({update_id,callback_query}),'OK');
   return calls;
 }
@@ -129,3 +129,25 @@ globalThis.fetch=()=>assert.fail('unexpected outbound request');
 assert.match(await run(16,'/clear',10),/清除/);
 assert.match(await run(17,'/clear',9),/清除/);
 assert.match(await run(18,'/schedule off'),/已關閉/);
+
+// A completion removes the last page. Only this user's own queue may change.
+const removed=await click(20,'qcl:11:1:mistake');
+assert.match(removed.answerCallbackQuery.text,/誤植/);
+assert.match(removed.editMessageText.text,/10 項/);
+assert.doesNotMatch(removed.editMessageText.text,/spot-11|其他帳號|第 2/);
+assert.deepEqual(await click(20,'qcl:11:1:mistake'),{});
+const other=await click(21,'qcl:81:0:completed');
+assert.deepEqual(Object.keys(other),['answerCallbackQuery']);
+assert.equal(other.answerCallbackQuery.show_alert,true);
+const action='qcl:1:0:completed:plan';
+const button={text:'完成',callback_data:action};
+const link={text:'來源',url:'https://example.com/source'};
+const plan=await click(22,action,7,{inline_keyboard:[[button,link]]});
+assert.equal(plan.editMessageText,undefined);
+assert.deepEqual(plan.editMessageReplyMarkup.reply_markup.inline_keyboard,
+  [[{...button,text:'✅ 已完成'},link]]);
+const previous=await click(23,'qcl:11:1:completed');
+assert.equal(previous.answerCallbackQuery.show_alert,true);
+assert.equal((await click(24,'qcl:2:0:skipped')).answerCallbackQuery.text,'已略過');
+const same=await click(25,'qcl:11:1:mistake');
+assert.match(same.editMessageText.text,/8 項/);
