@@ -4,10 +4,10 @@ import jobs from './jobs.json' with { type: 'json' };
 const origin = 'https://origin.ai-poker-wizard.app';
 const syncPaths = new Set(['/health','/pair/exchange','/device','/status','/token','/ingest','/ingest/status']);
 
-function relay(env, path, body, authorization = '') {
-  return fetch(origin + path, {
+async function relay(env, path, body, authorization = '') {
+  const result = await fetch(origin + path, {
     method: 'POST',
-    redirect: 'error',
+    redirect: 'manual',
     headers: {
       'X-APW-Origin': env.APW_ORIGIN_KEY,
       'Content-Type': 'application/json',
@@ -15,6 +15,10 @@ function relay(env, path, body, authorization = '') {
     },
     body,
   });
+  if (result.status >= 300 && result.status < 400) {
+    return Response.json({error:'UNEXPECTED_REDIRECT'}, {status:502});
+  }
+  return result;
 }
 
 export default {
