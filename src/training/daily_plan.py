@@ -5,11 +5,31 @@ from zoneinfo import ZoneInfo
 
 TARGET = 50
 TPE = ZoneInfo("Asia/Taipei")
-PREFLOP = {
+_SPOTS = {
     "rfi": "RFI", "short_rfi": "短碼 RFI", "bb": "BB Defense", "open": "Facing Open",
     "threebet": "Facing 3bet", "squeeze": "Facing Open + Call",
     "bvb_preflop": "BvB Preflop",
 }
+_SCENARIOS = {"standard": "ChipEV 等碼", "chip": "ChipEV 非對稱", "icm": "ICM 非對稱"}
+_MODES = tuple(_SCENARIOS)
+
+
+def _preflop_key(mode, spot):
+    # Existing standard assignments and scores retain their original key.
+    return spot if mode == "standard" else f"{mode}_{spot}"
+
+
+_PARTS = {_preflop_key(mode, spot): (mode, spot) for mode in _MODES for spot in _SPOTS}
+
+
+def preflop_parts(node: str) -> tuple[str, str]:
+    if node not in _PARTS:
+        raise ValueError("未知翻前主題")
+    return _PARTS[node]
+
+
+PREFLOP = {node: f"{_SPOTS[spot]} · {_SCENARIOS[mode]}"
+           for node, (mode, spot) in _PARTS.items()}
 POSTFLOP = {
     "ip_blinds": "SRP IP vs Blinds", "blinds_ip": "SRP Blinds vs IP",
     "oop_field": "SRP OOP vs IP", "ip_field": "SRP IP vs OOP",
@@ -18,13 +38,22 @@ POSTFLOP = {
     "turn_xrc": "Turn after X-R-C",
 }
 NAMES = PREFLOP | POSTFLOP
-PAIRS = (
-    ("rfi", "ip_blinds"), ("bb", "blinds_ip"), ("open", "oop_field"),
-    ("threebet", "three_ip"), ("short_rfi", "ip_field"), ("squeeze", "three_oop"),
-    ("bvb_preflop", "bvb"), ("bb", "turn_xx"), ("open", "turn_bc"),
-    ("rfi", "ip_blinds"), ("threebet", "turn_xrc"),
+# The third column is the first cycle's scenario. Rotate each row every
+# cycle so even spots appearing once per cycle see all three distributions.
+_SCHEDULE = (
+    ("rfi", "ip_blinds", "standard"),
+    ("bb", "blinds_ip", "chip"),
+    ("open", "oop_field", "icm"),
+    ("threebet", "three_ip", "chip"),
+    ("short_rfi", "ip_field", "standard"),
+    ("squeeze", "three_oop", "chip"),
+    ("bvb_preflop", "bvb", "icm"),
+    ("bb", "turn_xx", "standard"),
+    ("open", "turn_bc", "chip"),
+    ("rfi", "ip_blinds", "icm"),
+    ("threebet", "turn_xrc", "standard"),
 )
-LENGTH = len(PAIRS) + 1
+LENGTH = len(_SCHEDULE) + 1
 
 
 def current_number(days, now: datetime) -> int:
@@ -49,8 +78,10 @@ def scores(days):
 
 def pair_for(number, days):
     index = (number - 1) % LENGTH
-    if index < len(PAIRS):
-        return PAIRS[index]
+    if index < len(_SCHEDULE):
+        spot, post, first = _SCHEDULE[index]
+        mode = _MODES[(_MODES.index(first) + cycle_number(number) - 1) % len(_MODES)]
+        return _preflop_key(mode, spot), post
     stats = scores(d for d in days if number - index <= d["number"] < number)
 
     def weakest(options):

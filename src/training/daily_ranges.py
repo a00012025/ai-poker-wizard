@@ -41,6 +41,35 @@ PURE_FOLDS = {
         "Q2s Q3o Q3s Q4o Q5o Q6o Q7o Q8o T2o T2s T3o T3s T4o T4s T5o T5s T6o T6s T7o T8o"
     ).split(),
     "bb": "32o 62o 72o 73o 82o 83o 84o 92o 93o 94o T2o T3o".split(),
+    "chip_rfi": (
+        "32o 32s 42o 42s 43o 43s 52o 52s 53o 54o 62o 62s 63o 63s 64o 65o 72o 72s 73o 73s 74o "
+        "75o 76o 82o 82s 83o 83s 84o 84s 85o 86o 92o 92s 93o 93s 94o 94s 95o 96o 97o J2o J3o "
+        "J4o J5o J6o J7o K2o K3o K4o Q2o Q3o Q4o Q5o Q6o T2o T2s T3o T4o T5o T6o"
+    ).split(),
+    "chip_short_rfi": (
+        "32o 32s 42o 42s 43o 43s 52o 52s 53o 53s 54o 54s 62o 62s 63o 63s 64o 64s 65o 72o 72s "
+        "73o 73s 74o 74s 75o 75s 76o 82o 82s 83o 83s 84o 84s 85o 85s 86o 87o 92o 92s 93o 93s "
+        "94o 94s 95o 95s 96o 96s 97o 98o J2o J2s J3o J3s J4o J4s J5o J6o J7o Q2o Q3o Q4o Q5o "
+        "Q6o T2o T2s T3o T3s T4o T4s T5o T5s T6o T7o"
+    ).split(),
+    "chip_bb": [],
+    "chip_open": (
+        "32o 42o 42s 43o 52o 53o 54o 62o 63o 72o 73o 74o 75o 82o 84o 85o 86o 92o 93o 94o J2o "
+        "J3o J4o J5o J7o J8o Q2o T2o T4o T5o"
+    ).split(),
+    "icm_rfi": (
+        "32o 42o 43o 52o 53o 62o 62s 63o 64o 72o 73o 74o 75o 82o 83o 84o 92o 93o 94o T2o T3o"
+    ).split(),
+    "icm_short_rfi": (
+        "32o 42o 43o 52o 53o 62o 62s 63o 64o 72o 72s 73o 74o 75o 82o 83o 84o 85o 92o 93o 94o "
+        "J2o T2o T3o"
+    ).split(),
+    "icm_bb": ["62o", "72o", "92o"],
+    "icm_open": (
+        "32o 42o 43o 52o 53o 54o 62o 62s 63o 64o 65o 72o 73o 73s 74o 75o 76o 82o 82s 83o 83s "
+        "84o 84s 85o 86o 87o 92o 92s 93o 93s 94o 94s 95o 95s 96o 97o 98o J2o J3o J4o J5o J6o "
+        "J7o Q4o Q6o T2o T3o T4o T5o T6o T7o"
+    ).split(),
 }
 
 DAILY_GROUPS = {node: training_groups(_CHART.keys() - folds)

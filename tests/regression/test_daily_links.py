@@ -63,3 +63,34 @@ def test_two_steps_in_the_hand_matrix_include_the_edge_only():
     groups = training_groups({"T7o", "A5s"})
     assert {"T7o", "T5o", "96o", "A3s"} <= set(groups)
     assert not {"T4o", "95o", "A5o", "T7s"}.intersection(groups)
+
+
+@pytest.mark.parametrize("mode,game", [
+    ("chip", "MTTGeneral_8m"), ("icm", "MTTGeneral_ICM8m1000PTBUBBLE152PT"),
+])
+@pytest.mark.parametrize("spot", ["rfi", "short_rfi", "bb", "open", "threebet", "squeeze", "bvb_preflop"])
+def test_asymmetric_presets_mix_stack_types_and_keep_spot_filters(mode, game, spot):
+    base = dict(parse_qsl(urlsplit(daily_link(spot, 1, user_id=745)[0]).query))
+    url, scope = daily_link(f"{mode}_{spot}", 1, user_id=745)
+    assert len(url.encode()) <= 2048
+    p = dict(parse_qsl(urlsplit(url).query))
+    assert p["gametype"] == game
+    assert set(p["gmff_stacks_type"].split(",")) == {
+        "ASYMMETRIC_NEAR", "ASYMMETRIC_FAR", "ASYMMETRIC_BIGSTACK",
+    }
+    averages = {"rfi": "40,30", "short_rfi": "20"}
+    assert p["average_stack"] == averages.get(spot, "40,30,20")
+    assert "均碼" in scope
+    assert p.get("gmff_tournament_phase") == ("BUBBLELATE" if mode == "icm" else None)
+    assert ("泡沫" in scope) == (mode == "icm")
+    for key in ("fh_actions", "fh_opponent", "fh_alternate", "fh_trainer_session", "fh_start_spot"):
+        assert p.get(key) == base.get(key)
+    assert p["fh_hero"] == base["fh_hero"]
+    groups = set(p["fh_groups"].split(","))
+    if spot in ("rfi", "short_rfi"):
+        assert "72o" not in groups
+    if spot == "open":
+        if mode == "chip":
+            assert set(ALL_TRAINER_GROUPS.split(",")) - groups == {"52o"}
+        else:
+            assert "72o" not in groups
