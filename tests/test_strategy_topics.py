@@ -10,8 +10,15 @@ from src.strategy.sources import Article
     [
         ("C-Betting OOP in 3-Bet Pots", {"Continuation Bet", "3-Bet Pot", "Out of Position"}),
         ("Turn probes after missed continuation bets", {"Probe Bet", "Continuation Bet"}),
-        ("Progressive Knockout Tournaments: 3-Way Pots", {"Progressive Knockout (PKO)", "Multiway"}),
+        (
+            "Progressive Knockout Tournaments: 3-Way Pots",
+            {"Progressive Knockout (PKO)", "Multiway"},
+        ),
+        ("Progressive KO Tournament Strategy", {"Progressive Knockout (PKO)"}),
         ("SB vs BB in single-raised pots", {"Blind vs Blind", "Single-Raised Pot (SRP)"}),
+        ("Jackpot Sit & Gos", {"Sit & Go"}),
+        ("How to Understand and Crush HUSNGs", {"Sit & Go"}),
+        ("Spin and Go strategy", {"Spin & Go"}),
         ("The Big Blind's Defense on the Money Bubble", {"Big Blind Defense", "Bubble"}),
         ("BB Defense: BvB Check–Raising", {"Big Blind Defense", "Blind vs Blind", "Check-Raise"}),
         ("Nodelocking the Final Table", {"Node Locking", "Final Table"}),

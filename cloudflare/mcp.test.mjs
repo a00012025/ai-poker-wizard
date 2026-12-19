@@ -91,7 +91,10 @@ test('authenticated MCP discovery, resource and local tools need no solver origi
 });
 
 const strategy={
-  tool:{name:'search_strategy_articles'},
+  tool:{name:'search_strategy_articles',inputSchema:{properties:{
+    tags:{anyOf:[{type:'array',items:{enum:['icm','bubble','oop']},minItems:1,maxItems:6},{type:'null'}]},
+    source:{anyOf:[{type:'string',enum:['gtowizard','pokercoaching','bbz']},{type:'null'}]},
+  }}},
   workflow:[{tool:'search_strategy_articles'}],
 };
 
@@ -99,7 +102,8 @@ test('owner searches article metadata without a solver account or outbound user 
   const calls=[];
   const hit={article_id:9,title:'ICM',source:'gtowizard',url:'https://blog.gtowizard.com/icm/',
     tags:['Tournaments','ICM'],formats:['mtt'],format_basis:'tags',match_type:'hybrid',
-    derived_tags:['risk premium'],
+    derived_tags:['risk premium'],study_tags:['icm','bubble'],classifier:'rules',
+    published_at:'2026-04-01',link_only:false,
     excerpt:'Study',author:'Emma',indexed_at:'2026-12-20T12:00:00Z'};
   async function database(request) {
     assert.equal(request.headers.get('Authorization'),'Bearer fixture');
@@ -126,7 +130,8 @@ test('owner searches article metadata without a solver account or outbound user 
   const guide=(await rpc('tools/call',{name:'get_coaching_guide'})).structuredContent;
   assert.deepEqual(guide.workflows.strategy_articles,strategy.workflow);
   const search={name:'search_strategy_articles',arguments:{
-    query:'ICM bubble',game_format:'mtt',access:'do not send',embedding:[89],
+    query:'ICM bubble',game_format:'mtt',source:'gtowizard',tags:['icm','bubble'],
+    access:'do not send',embedding:[89],
   }};
   assert.equal((await send({id:1,method:'tools/call',params:search},{Authorization:''})).status,401);
   const answer=await rpc('tools/call',search);
@@ -135,19 +140,31 @@ test('owner searches article metadata without a solver account or outbound user 
   assert.deepEqual(JSON.parse(answer.content[0].text),answer.structuredContent);
   const fallback=await rpc('tools/call',{name:search.name,arguments:{query:'ICM'}});
   assert.equal(fallback.structuredContent.semantic_available,false);
+  const byTags=await rpc('tools/call',{name:search.name,arguments:{
+    tags:['bubble','icm'],game_format:'mtt',source:'pokercoaching',limit:3,
+  }});
+  assert.equal(byTags.isError,false);
   assert.deepEqual(calls,[
     ['/rest/v1/rpc/search_strategy_articles',{
       p_query:'ICM bubble',p_limit:5,p_game_format:'mtt',p_embedding:[0.4,-0.1],
+      p_tags:['icm','bubble'],p_source:'gtowizard',
     }],
-    ['/rest/v1/rpc/search_strategy_articles',{p_query:'ICM',p_limit:5,p_game_format:null,p_embedding:null}],
+    ['/rest/v1/rpc/search_strategy_articles',{
+      p_query:'ICM',p_limit:5,p_game_format:null,p_embedding:null,p_tags:null,p_source:null,
+    }],
+    ['/rest/v1/rpc/search_strategy_articles',{
+      p_query:'',p_limit:3,p_game_format:'mtt',p_embedding:null,p_tags:['bubble','icm'],p_source:'pokercoaching',
+    }],
   ]);
-  for(const args of [{query:' '},{query:'ICM',limit:9},{query:'ICM',game_format:'invalid'}])
+  for(const args of [{query:' '},{query:'ICM',limit:9},{query:'ICM',game_format:'invalid'},
+    {source:'gtowizard'},{query:'ICM',tags:[]},{query:'ICM',tags:['unknown']},
+    {query:'ICM',tags:Array(7).fill('icm')},{query:'ICM',source:'unknown'}])
     assert.equal((await rpc('tools/call',{name:search.name,arguments:args})).isError,true);
   assert.deepEqual(hands,[
     {path:'mcp/strategy_embedding',uid:42,body:{query:'ICM bubble'},access:''},
     {path:'mcp/strategy_embedding',uid:42,body:{query:'ICM'},access:''},
   ]);
-  assert.equal(calls.length,2);
+  assert.equal(calls.length,3);
   const error=await send({id:2,method:'tools/call',params:{...search,arguments:{query:'unavailable'}}});
   assert.equal(error.status,503);
   assert.doesNotMatch(await error.text(),/internal error/);

@@ -69,6 +69,13 @@ def test_discovered_guide_routes_to_callable_tools_without_spending_solver_queri
     assert published["serverInfo"] == init["serverInfo"]
     assert published["instructions"] == init["instructions"]
     assert published["tools"] + [published["strategy"]["tool"]] == tools
+    search_schema = published["strategy"]["tool"]["inputSchema"]
+    assert "query" not in search_schema.get("required", [])
+    props = search_schema["properties"]
+    tag_choices = next(s["items"]["enum"] for s in props["tags"]["anyOf"] if "items" in s)
+    sites = next(s["enum"] for s in props["source"]["anyOf"] if "enum" in s)
+    assert {"3bet-pot", "multiway", "probe-bet", "bubble", "icm"} <= set(tag_choices)
+    assert {"gtowizard", "bbz", "hand2note"} <= set(sites)
     assert published["guide"] | {"workflows": {
         **published["guide"]["workflows"], "strategy_articles": published["strategy"]["workflow"],
     }} == guide
@@ -91,6 +98,7 @@ def test_owner_can_broaden_article_search_after_no_format_match_without_solver_a
     hit = {"article_id": 91, "url": "https://blog.gtowizard.com/example/",
            "title": "Blind defense", "author": "Emma", "source": "gtowizard", "excerpt": "Study",
            "indexed_at": "2026-12-20T12:00:00Z", "match_type": "semantic",
+           "published_at": "2025-02-01", "study_tags": ["oop"], "classifier": "rules", "link_only": False,
            "derived_tags": ["blind defense", "preflop"],
            "tags": ["Multi-Table Tournaments", "Preflop"], "formats": ["mtt"], "format_basis": "tags"}
     db = AsyncMock()
@@ -106,8 +114,9 @@ def test_owner_can_broaden_article_search_after_no_format_match_without_solver_a
     monkeypatch.setattr("requests.post", embed)
     monkeypatch.setenv("SUPABASE_CONN", "postgresql://fixture")
     monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
-    filtered = rpc("tools/call", name="search_strategy_articles",
-                   arguments={"query": "blind defense", "game_format": "cash"})
+    filtered = rpc("tools/call", name="search_strategy_articles", arguments={
+        "query": "blind defense", "game_format": "cash", "tags": ["oop"], "source": "gtowizard",
+    })
     assert filtered["structuredContent"]["status"] == "no_results"
     assert filtered["structuredContent"]["semantic_available"] is False
     search = rpc("tools/call", name="search_strategy_articles", arguments={"query": "blind defense"})
@@ -115,9 +124,35 @@ def test_owner_can_broaden_article_search_after_no_format_match_without_solver_a
     result, = search["structuredContent"]["results"]
     assert result == hit
     assert [call.args[1:] for call in db.fetchval.await_args_list] == [
-        ("blind defense", 5, "cash", None), ("blind defense", 5, None, vector),
+        ("blind defense", 5, "cash", None, ["oop"], "gtowizard"),
+        ("blind defense", 5, None, vector, None, None),
     ]
     assert [call.kwargs["json"]["input"] for call in embed.call_args_list] == [["blind defense"]] * 2
+    fetch.assert_not_called()
+
+
+def test_tag_only_search_skips_embedding_and_rejects_unknown_filters_before_lookup(server, monkeypatch):
+    rpc, fetch = server
+    db = AsyncMock()
+    hit = {"url": "https://www.pokercode.com/blog/mtt-bubble-icm", "match_type": "tags",
+           "link_only": True, "published_at": None, "study_tags": ["bubble", "icm"]}
+    db.fetchval.return_value = json.dumps({"status": "ok", "results": [hit], "semantic_available": False})
+    embed = Mock()
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setenv("SUPABASE_CONN", "postgresql://fixture")
+    monkeypatch.setattr("requests.post", embed)
+    monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
+    for args in ({"source": "gtowizard"}, {"query": "bubble", "tags": []}, {"tags": ["icm"] * 7},
+                 {"query": "bubble", "tags": ["unknown-tag"]}, {"query": "bubble", "source": "unlisted"}):
+        assert rpc("tools/call", name="search_strategy_articles", arguments=args)["isError"]
+    result = rpc("tools/call", name="search_strategy_articles", arguments={
+        "tags": ["icm", "bubble"], "source": "pokercode", "game_format": "mtt", "limit": 3,
+    })
+    assert result["structuredContent"]["results"] == [hit]
+    assert [call.args[1:] for call in db.fetchval.await_args_list] == [
+        ("", 3, "mtt", None, ["icm", "bubble"], "pokercode"),
+    ]
+    embed.assert_not_called()
     fetch.assert_not_called()
 
 

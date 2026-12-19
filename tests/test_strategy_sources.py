@@ -269,3 +269,27 @@ def test_ghost_body_does_not_mix_a_strategy_lesson_with_hiring_and_image_shortco
     body = source.fetch(url).body
     assert "Lesson." in body and "Reveal answer" in body and "wrong: Choice B" in body
     assert not any(fragment in body for fragment in ("vc_single_image", "Jobs", "Position opening"))
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_absent_robots_still_honours_any_returned_rules(status):
+    url = GTO + "/lesson/"
+    pages = ghost_pages(
+        url,
+        """
+        <meta property="article:published_time" content="2022-07-08T12:30:00Z">
+        <h1 class="post-header__title">Study</h1>
+        <div class="post-content"><p>Lesson.</p></div>""",
+    )
+    pages[GTO + "/robots.txt"] = (status, {}, "")
+    source = Sources(PublicPages(pages), interval=0)
+    assert source.discover("gtowizard") == [url]
+    assert source.fetch(url).published_at == "2022-07-08"
+    pages[GTO + "/robots.txt"] = (status, {}, "User-agent: *\nDisallow: /articles/")
+    with pytest.raises(PermissionError):
+        Sources(PublicPages(pages), interval=0).discover("gtowizard")
+
+
+def test_origin_cannot_be_swapped_by_an_external_link():
+    with pytest.raises(ValueError):
+        Sources(PublicPages({}), interval=0)._get(GTO, GTO + ".example.org/")
