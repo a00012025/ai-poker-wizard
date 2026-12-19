@@ -31,7 +31,8 @@ class SQL:
         rows = await statement.fetch(*json.loads(args, object_hook=decode))
         return json.dumps(dict(status=statement.get_statusmsg(), rows=[list(r) for r in rows],
                                fields=[[a.name, a.type.oid] for a in statement.get_attributes()]),
-                          default=str)
+                          default=lambda value: (base64.b64encode(value).decode()
+                                                 if isinstance(value, bytes) else str(value)))
 
 
 async def migrate(conn):

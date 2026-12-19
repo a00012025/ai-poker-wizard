@@ -1,7 +1,7 @@
-import {handleMenu} from './telegram_menus.ts';
+import {handleMenu,type Callback} from './telegram_menus.ts';
 import {sessionIndex} from './telegram_sessions.ts';
 import {deliverReply} from "./telegram_delivery.ts";
-import {processChat, type ChatEnv, type AccountLookup} from './telegram_chat.ts';
+import {clearChat,processChat, type ChatEnv, type AccountLookup} from './telegram_chat.ts';
 import {createClient} from '@supabase/supabase-js';
 import {hmacHex, syncService} from '../supabase/functions/gtow-sync/handler.ts';
 import copy from '../src/telegram_bot/onboarding.json' with {type:'json'};
@@ -9,12 +9,13 @@ import copy from '../src/telegram_bot/onboarding.json' with {type:'json'};
 type Device = {name:string, id:string, last_sync_at:string|null};
 export type Update = {
   update_id:number;
-  callback_query?:NonNullable<Parameters<typeof handleMenu>[5]>;
+  callback_query?:Callback;
   message?: {
     text?:string;
     photo?:unknown[];
     caption?:string;
     chat:{id:number, type:string};
+    message_thread_id?:number;
     from?:{id:number, username?:string, first_name?:string, is_bot?:boolean};
     entities?:{type:string,offset:number,length:number}[];
   };
@@ -56,49 +57,62 @@ function reply(command:string, code:string, prefix:string|null, data:{devices:De
   }
 }
 
-// Leave groups, addressed commands, callbacks
-// and topic routing to PTB, which also uses the telegram_updates lease.
+// Telegram entities identify the addressed bot. Keep topic replies in the same thread.
 export async function handleTelegram(update:Update, env:ChatEnv, lookup?:AccountLookup, inline=false) {
   const query=update?.callback_query;
-  if(query) return handleMenu(env,update.update_id,query.from?.id,"",inline,query);
+  if(query) return handleMenu(env,update.update_id,query.from?.id,"",inline,query.message?.message_thread_id,query);
   const msg=update?.message, user=msg?.from, entity=msg?.entities?.[0];
   if (msg?.chat?.type!=='private' || !user || user.is_bot ||
       !Number.isSafeInteger(user.id) || user.id<=0 || user.id!==msg.chat.id ||
-      !Number.isSafeInteger(update.update_id) || 'message_thread_id' in msg) return false;
-  if (entity?.type!=='bot_command' || entity.offset!==0) return processChat(msg,update.update_id,user,env,false,lookup);
+      !Number.isSafeInteger(update.update_id)) return false;
+  const thread=msg.message_thread_id;
+  if (entity?.type!=='bot_command' || entity.offset!==0)
+    return thread===undefined && processChat(msg,update.update_id,user,env,lookup);
   if (!msg.text) return false;
-  const [command,...args]=msg.text.trimEnd().toLowerCase().split(/\s+/);
-  if (entity.length!==command.length || (args.length && command!=='/revoke')) return false;
-  if (command==='/clear') return msg.text.length===entity.length && processChat(msg,update.update_id,user,env,true);
+  const [token,...args]=msg.text.trimEnd().toLowerCase().split(/\s+/);
+  if (entity.length!==token.length) return false;
+  const [command,target,...extra]=token.split('@');
+  if(target!==undefined) {
+    if(!env.BOT_USERNAME) return false;
+    if(extra.length || target!==env.BOT_USERNAME) return true;
+  }
+  if (args.length && ['/live','/drill','/pair'].includes(command)) return false;
+  if (command==='/clear') return clearChat(msg,update.update_id,user,env,inline);
   if(env.TELEGRAM_DB && ["/lives","/live_sessions","/sessions","/online_sessions"].includes(command)) {
     const db=env.TELEGRAM_DB;
     const live=command.startsWith("/live");
     const claim={p_update:update.update_id,p_lease:crypto.randomUUID()};
-    const result=await db.claimSessionIndex(user.id,update.update_id,claim.p_lease,live);
+    const result=await db.claimSessionIndex(user.id,update.update_id,claim.p_lease,live,inline);
     if(!result.claimed) return true;
     let content;
     try {
       content=sessionIndex(result.sessions,live);
-    } catch(error) {
-      await db.rpc("finish_telegram_command",{...claim,p_sent:false});
-      throw error;
+    } catch {
+      console.warn({event:'telegram_menu_unavailable',kind:'sessions'});
+      content={text:'場次清單暫時無法顯示，請稍後再試。'};
     }
-    return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,inline,env.trace);
+    return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,inline,env.trace,thread);
   }
   const raw=args.join('');
   const prefix=command==='/revoke' && /^[a-f0-9]{8,32}$/.test(raw)?raw:null;
-  if (!['/start','/help','/pair','/devices','/revoke'].includes(command)) return handleMenu(env,update.update_id,user.id,command,inline);
+  if (!['/start','/help','/pair','/devices','/revoke'].includes(command)) {
+    const menu=command==='/schedule' && args.length?
+      '/schedule '+(['on','off'].includes(args.join(' '))?args[0]:'usage'):command;
+    return handleMenu(env,update.update_id,user.id,menu,inline,thread);
+  }
   if (!env.BOT_TOKEN) throw new Error('Missing Telegram binding');
-  const {db:rest,pepper}=syncService(env,createClient);
-  const db=env.TELEGRAM_DB??rest;
+  const service=!env.TELEGRAM_DB || command==='/pair'?syncService(env,createClient):null;
+  const db=env.TELEGRAM_DB??service!.db;
+  const direct=inline && !!env.TELEGRAM_DB && ['/start','/help','/devices'].includes(command);
   const code=command==='/pair'?pairCode():'';
   const claim={p_update:update.update_id,p_lease:crypto.randomUUID()};
   const {data,error}=await db.rpc('claim_telegram_command',{
     ...claim,p_command:command,p_prefix:prefix,p_user:user.id,p_name:user.first_name??null,
-    p_username:user.username??null,p_hash:code?await hmacHex(pepper,'pair:v1:'+code):null,
+    p_username:user.username??null,p_hash:code?await hmacHex(service!.pepper,'pair:v1:'+code):null,
+    ...(direct?{p_inline:true}:{}),
   });
   if (error || typeof data?.claimed!=='boolean') throw new Error('Telegram claim failed');
   if (!data.claimed) return true;
   const content=reply(command,code,prefix,data);
-  return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,false,env.trace);
+  return deliverReply(db,claim,env.BOT_TOKEN,user.id,content,direct,env.trace,thread);
 }

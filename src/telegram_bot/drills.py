@@ -278,9 +278,7 @@ async def drill_command(bot, update, context):
     value = raw.split(maxsplit=1)[1].strip() if raw.startswith("/drill ") else raw
     hand_id = parse_shared_hand_id(value)
     if not hand_id:
-        await update.message.reply_text(
-            "請傳 /drill 加 GTOW shared-hand 連結或 hand ID。"
-        )
+        await update.message.reply_text(ONBOARDING["drill_usage"])
         return
     try:
         hand = await bot._load_review_drill_hand(

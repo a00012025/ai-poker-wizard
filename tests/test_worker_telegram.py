@@ -14,6 +14,7 @@ pytestmark = pytest.mark.integration
 class Pool:
     def __init__(self):
         self.state = {}
+        self.pending = set()
         self.done = set()
         self.lease = {}
 
@@ -22,6 +23,13 @@ class Pool:
         yield self
 
     transaction = acquire
+
+    async def fetchrow(self, sql, *args):
+        if "FROM telegram_sessions" in sql:
+            if args in self.state:
+                return {"state": self.state[args], "live_pending": args in self.pending}
+            return None
+        raise AssertionError(sql)
 
     async def fetchval(self, sql, *args):
         if "INSERT INTO telegram_updates" in sql:
@@ -34,8 +42,6 @@ class Pool:
             return False
         if "SELECT lease IS NULL" in sql:
             return args[0] in self.done
-        if "SELECT state" in sql:
-            return self.state.get(args)
         if "UPDATE telegram_updates" in sql:
             number, lease = args
             assert self.lease[number] == lease
@@ -46,8 +52,15 @@ class Pool:
     async def execute(self, sql, *args):
         if "INSERT INTO telegram_sessions" in sql:
             self.state[args[:2]] = args[2]
+            if args[3]:
+                self.pending.add(args[:2])
+            else:
+                self.pending.discard(args[:2])
+        elif "UPDATE telegram_sessions" in sql:
+            self.pending.discard(args)
         elif "DELETE FROM telegram_sessions" in sql:
             self.state.pop(args, None)
+            self.pending.discard(args)
         elif "DELETE FROM telegram_updates WHERE update_id" in sql:
             self.lease.pop(args[0])
 
@@ -415,7 +428,9 @@ def test_timing_separates_concurrent_deliveries_and_keeps_failed_send(monkeypatc
             return self
 
         async def query(self, sql, params):
-            value = "SELECT state" not in sql and "live_job IS NOT NULL" not in sql
+            if "FROM telegram_sessions" in sql:
+                return json.dumps(dict(fields=[], rows=[], status="OK"))
+            value = "live_job IS NOT NULL" not in sql
             return json.dumps(dict(fields=[["result", 16]], rows=[[value or None]], status="OK"))
 
         async def finish(self, commit):
@@ -471,3 +486,39 @@ def test_trace_opt_in_is_limited_to_telegram_and_live_jobs():
                                             None, None))
         assert status == 403
         assert ("spans" in body) is expected
+
+
+@pytest.mark.parametrize("preserve_history", [False, True])
+def test_pending_live_survives_failure_and_is_consumed_exactly_once(preserve_history):
+    from src.telegram_webhook import dispatch_update, pack_state
+    from tests.test_telegram_webhook import _wizard
+
+    async def exercise():
+        wizard, pool = _wizard(), Pool()
+        uid = 42
+        if preserve_history:
+            wizard.session_manager.histories[uid] = [("user", "old")]
+        prior = pack_state(wizard, uid) or b""
+        pool.state[uid, uid] = prior
+        pool.pending.add((uid, uid))
+        actor = SimpleNamespace(id=uid)
+        update = SimpleNamespace(update_id=3, effective_chat=actor, effective_user=actor)
+        seen = []
+
+        async def consume(_):
+            seen.append(uid in wizard._live_pending)
+            wizard._live_pending.discard(uid)
+            if len(seen) == 1:
+                raise ValueError("delivery failed")
+
+        app = SimpleNamespace(process_update=consume)
+        with pytest.raises(ValueError, match="delivery failed"):
+            await dispatch_update(pool, app, wizard, update)
+        assert pool.state[uid, uid] == prior and (uid, uid) in pool.pending
+        await dispatch_update(pool, app, wizard, update)
+        assert pool.state.get((uid, uid), b"") == prior
+        update.update_id += 1
+        await dispatch_update(pool, app, wizard, update)
+        assert seen == [True, True, False]
+
+    asyncio.run(exercise())

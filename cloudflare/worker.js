@@ -27,7 +27,8 @@ function delivery(update) {
   }
   const entity=message.entities?.[0], command=message.text?.split(/\s+/,1)[0];
   if(entity?.type==='bot_command' && entity.offset===0 && command?.length===entity.length &&
-      !/^\/(?:review|today|drill)(?:@\w+)?$/i.test(command)) return {direct:true};
+      !/^\/(?:review|today)(?:@\w+)?$/i.test(command) &&
+      !/^\/drill(?:@\w+)?\s+\S/i.test(message.text)) return {direct:true};
   if(message.text || message.photo || message.document)
     return {receipt:{method:'sendChatAction',chat_id:actor.id,
       message_thread_id:message.message_thread_id,action:'typing'}};

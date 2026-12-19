@@ -42,8 +42,7 @@ def test_saved_menu_covers_all_pages_and_reasons_and_replaces_stale_session(post
     postgres(scenario)
 
 
-@pytest.mark.parametrize("concurrent", [False, True])
-def test_old_worker_report_appears_before_menu_backfill_and_never_reverts_edits(postgres, live_bot, concurrent):
+def test_unprepared_local_report_can_be_read_without_modifying_the_report(postgres, live_bot):
     async def scenario(conn):
         await conn.execute("""
             CREATE TEMP TABLE live_sessions (
@@ -60,8 +59,6 @@ def test_old_worker_report_appears_before_menu_backfill_and_never_reverts_edits(
             assert chat_id == uid
             assert text == report.render_session_page(old)[0]
             assert (await flow.load_session(conn, 42))["result"] == old
-            if concurrent:
-                await conn.execute("UPDATE live_sessions SET result_json=$1", json.dumps(_mk_result(1)))
             return SimpleNamespace(message_id=900)
 
         api = SimpleNamespace(send_message=AsyncMock(side_effect=send))
@@ -69,9 +66,6 @@ def test_old_worker_report_appears_before_menu_backfill_and_never_reverts_edits(
         sent = api.send_message.await_args.args[1]
         assert sent == report.render_session_page(old)[0]
         current = (await flow.load_session(conn, 42))["result"]
-        if concurrent:
-            assert current == _mk_result(1)
-        else:
-            assert current["telegram_menu"]["pages"][0]["text"] == sent
+        assert current == old
 
     postgres(scenario)

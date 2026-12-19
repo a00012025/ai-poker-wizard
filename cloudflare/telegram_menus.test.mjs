@@ -11,14 +11,14 @@ function setup(t,data) {
   const env={BOT_TOKEN:'test',TELEGRAM_WEBHOOK_SECRET:'secret',EVENTS:{send:async x=>queue.push(x)},
     HANDS:{fetch:async(_,init)=>{fallback.push(JSON.parse(init.body));return Response.json({next:null});}},
     TELEGRAM_DB:{
-      async claimMenu(uid,id,lease,name){requests.push([uid,id,name]);return {claimed:true,data};},
+      async claimMenu(uid,id,lease,name,inline){requests.push([uid,id,name,inline]);return {claimed:true,data};},
       async finishLive(uid,id,lease,name,mid){completed.push([uid,id,name,mid]);return true;},
       async rpc(name,params){leases.push(params.p_sent);return {data:true,error:null};},
       async account(){return null;}
     }};
-  function run(name,actor=17){
+  function run(name,actor=17,extra={}){
     const message={chat:{id:17,type:'private'},message_id:31,from:{id:17},text:name,
-      entities:[{type:'bot_command',offset:0,length:name.split(' ')[0].length}]};
+      entities:[{type:'bot_command',offset:0,length:name.split(' ')[0].length}],...extra};
     const payload=name.startsWith('/')?{message}:{callback_query:{id:'c',data:name,message,from:{id:actor}}};
     return worker.fetch(new Request('https://example.org/telegram',{method:'POST',
       headers:{'X-Telegram-Bot-Api-Secret-Token':'secret'},body:JSON.stringify({update_id:9,...payload})}),env);
@@ -26,23 +26,42 @@ function setup(t,data) {
   return {run,requests,calls,completed,leases,fallback,queue,env};
 }
 
+test('private topics and correctly addressed menus stay in the original thread',async t=>{
+  const {env,run,requests,fallback,calls,queue}=setup(t,{text:'report'});
+  env.BOT_USERNAME='our_bot';
+  const topic={message_thread_id:57,is_topic_message:true};
+  for(const name of ['/live@OUR_bot','/plan@our_bot','/drills@our_bot extra']) {
+    const body=await (await run(name,17,topic)).json();
+    assert.equal(body.message_thread_id,57);
+    assert.equal(body.chat_id,17);
+  }
+  await run('lvs:7',17,topic);
+  const sent=calls.find(([method])=>method==='sendMessage');
+  assert.equal(sent[1].message_thread_id,57);
+  assert.equal(await (await run('/live@other',17,topic)).text(),'OK');
+  assert.equal(requests.length,4);
+  assert.deepEqual([...fallback,...queue],[]);
+});
+
 for(const [name,data] of [['/drills',null],['/fullingest',null],['/schedule',false],
+  ['/live',true],['/drill',null],['/schedule bad',null],['/schedule on',true],['/schedule OFF',false],
   ['/plan',{text:'plan'}],['/plan',{empty:true}],['/training',{rows:[]}],['/queue',{rows:[],total:0}]]) {
   test('private menu skips Python and sends inline '+name,async t=>{
-    const {run,leases,fallback,queue}=setup(t,data);
+    const {run,requests,leases,calls,fallback,queue}=setup(t,data);
     const content=await (await run(name)).json();
     assert.equal(content.method,'sendMessage');
     assert.equal(content.chat_id,17);
     assert.ok(content.text);
-    assert.deepEqual(leases,[true]);
-    assert.deepEqual([...fallback,...queue],[]);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0][3],true);
+    assert.deepEqual([...leases,...calls,...fallback,...queue],[]);
   });
 }
 
 test('live pages bind the current viewer, remember the new message and accept identical edits',async t=>{
   const {run,requests,calls,completed,env}=setup(t,{text:'report',chat_id:91});
   await run('lvs:55');
-  assert.deepEqual(requests,[[17,9,'lvs:55']]);
+  assert.deepEqual(requests,[[17,9,'lvs:55',false]]);
   assert.deepEqual(completed,[[17,9,'lvs:55',77]]);
   assert.equal(calls.find(([method])=>method==='sendMessage')[1].chat_id,17);
   globalThis.fetch.mock.mockImplementation(async url=>url.endsWith('editMessageText')?
@@ -54,11 +73,15 @@ test('live pages bind the current viewer, remember the new message and accept id
   assert.equal(requests.length,2);
 });
 
-test('unprepared weekly and live menus release before Python fallback',async t=>{
-  const {run,leases,fallback}=setup(t,null);
-  for(const name of ['/plan','lvs:14','lvwhy:14:0']) await run(name);
-  assert.deepEqual(leases,[false,false,false]);
-  assert.equal(fallback.length,3);
+test('missing or expired reports stay on the edge and never modify a session',async t=>{
+  const {run,leases,fallback,completed,calls,queue}=setup(t,null);
+  const plan=await (await run('/plan')).json();
+  assert.ok(plan.text.includes('訓練計畫'));
+  for(const name of ['lvs:14','lvwhy:14:0','lvpg:14:9']) await run(name);
+  assert.equal(calls.length,3);
+  assert.ok(calls.every(([method,p])=>method==='answerCallbackQuery' && p.text));
+  assert.deepEqual(leases,[true,true,true]);
+  assert.deepEqual([...completed,...fallback,...queue],[]);
 });
 
 test('stored reason remains a private alert and never edits the report',async t=>{
@@ -69,10 +92,37 @@ test('stored reason remains a private alert and never edits the report',async t=
 
 test('browsing buttons edit the originating message and mutations keep the original handler',async t=>{
   const {run,calls,requests,fallback}=setup(t,{rows:[],total:0});
-  for(const name of ['fullingest:cancel','daily:map','qpg:0','/schedule off','daily:set:1:0:rfi:bb']) await run(name);
+  for(const name of ['fullingest:cancel','daily:map','qpg:0','/live Eff 25bb','daily:set:1:0:rfi:bb']) await run(name);
   assert.equal(requests.length,3);
   assert.equal(fallback.length,2);
   assert.deepEqual(calls.filter(([m])=>m==='editMessageText').map(([,p])=>p.message_id),[31,31,31]);
+});
+
+test('drill payload still uses the durable queue and live hands never become a prompt',async t=>{
+  const {run,requests,queue,fallback}=setup(t,true);
+  const receipt=await (await run('/drill some-hand')).json();
+  assert.equal(receipt.method,'sendChatAction');
+  assert.equal(queue.length,1);
+  await run('/live Eff 20bb');
+  assert.equal(fallback[0].body.message.text,'/live Eff 20bb');
+  assert.deepEqual(requests,[]);
+});
+
+test('inline onboarding and device lists need one database claim and no Telegram POST',async t=>{
+  const {run,env,calls,queue,fallback}=setup(t,null);
+  const claims=[];
+  env.TELEGRAM_DB.rpc=async(name,p)=>{
+    claims.push([name,p.p_command,p.p_user,p.p_inline]);
+    return {data:{claimed:true,devices:[]},error:null};
+  };
+  for(const name of ['/start','/help','/devices']) {
+    const body=await (await run(name)).json();
+    assert.equal(body.chat_id,17);
+    assert.ok(body.text);
+    assert.equal(body.method,'sendMessage');
+  }
+  assert.deepEqual(claims,['/start','/help','/devices'].map(n=>['claim_telegram_command',n,17,true]));
+  assert.deepEqual([...calls,...queue,...fallback],[]);
 });
 
 test('queue and Python spans join the webhook without exposing request data',async t=>{

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock, Mock
@@ -20,6 +21,8 @@ pytestmark = pytest.mark.telegram
 @pytest.mark.integration
 def test_live_batch_owner_credentials_and_persistence(live_bot, monkeypatch, success):
     bot, update, status = live_bot
+    conn = SimpleNamespace(transaction=nullcontext)
+    bot.db.pool.acquire = lambda: nullcontext(conn)
     block = "Eff 20bb hero btn open AsKd"
     result = dict(_mk_result(1), date="2026-07-24")
     monkeypatch.setenv("GTOW_REFRESH_TOKEN", "must-not-leak")
@@ -43,7 +46,7 @@ def test_live_batch_owner_credentials_and_persistence(live_bot, monkeypatch, suc
         return
     assert "第 1/1 手" in status.edit_text.await_args.args[0]
     live_flow.save_session.assert_awaited_once_with(
-        ANY, live_flow.hand_id_for(block, result["date"]), 556028753, result)
+        conn, live_flow.hand_id_for(block, result["date"]), 556028753, result)
     assert update.message.reply_text.await_args.args[0] == render_session_page(result, 0)[0]
     live_flow.set_session_message.assert_awaited_once_with(ANY, 77, 102)
 
@@ -98,3 +101,28 @@ def test_live_process_batch_grades_independent_hands_in_parallel(monkeypatch):
     monkeypatch.setenv("LIVE_GRADE_WORKERS", "1")
     ready = threading.Barrier(1)
     assert result == live_flow.process_batch(text, "2026-08-21")
+
+
+@pytest.mark.integration
+def test_local_report_cannot_publish_a_session_if_button_storage_fails(postgres, live_bot, monkeypatch):
+    async def scenario(conn):
+        bot, update, status = live_bot
+        uid = update.effective_chat.id
+        await conn.execute(f"""CREATE TEMP TABLE live_sessions(
+            id bigserial PRIMARY KEY, user_id bigint DEFAULT {uid}, chat_id bigint,
+            session_key text, result_json jsonb CHECK (NOT (result_json ? 'telegram_menu')),
+            UNIQUE(user_id, session_key))""")
+        bot.db.pool = SimpleNamespace(acquire=lambda: nullcontext(conn),
+                                      fetchval=conn.fetchval, execute=conn.execute)
+
+        async def spawn(*args, **kwargs):
+            Path(args[args.index("--json-out") + 1]).write_text(json.dumps(_mk_result(1)))
+            return SimpleNamespace(returncode=0, wait=AsyncMock(),
+                                   stdout=SimpleNamespace(readline=AsyncMock(return_value=b"")))
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+        await bot._process_live_batch(update, "Eff 20bb hero btn open AsKd")
+        assert "匯入失敗" in status.edit_text.await_args.args[0]
+        assert not await conn.fetchval("SELECT EXISTS(SELECT FROM live_sessions)")
+
+    postgres(scenario)

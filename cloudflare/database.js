@@ -111,16 +111,40 @@ function validIdentity(uid,update) {
   return Number.isSafeInteger(uid) && uid>0 && Number.isSafeInteger(update) && update>=0;
 }
 
+// Inline replies have no send receipt. Complete them in the same transaction.
+// Keep the lease until delivery for queue work and buttons that need a message ID.
+function menuQuery(sql,inline,change,held=false) {
+  const claim=held?`SELECT true AS claimed FROM public.telegram_updates
+      WHERE update_id=$1 AND lease=$2 AND chat_id=$3 FOR UPDATE`:
+    'SELECT public.acquire_telegram_lease($1,$2,$3,NULL,NULL,false) AS claimed';
+  const finish=inline?', CASE WHEN claimed THEN public.finish_telegram_command($1,$2,true) END AS finished':'';
+  return `WITH claim AS MATERIALIZED (${claim}), ${change?`saved AS (${change}),`:''}
+    menu AS MATERIALIZED (
+      SELECT claimed, CASE WHEN claimed THEN (${sql}) END AS data FROM claim
+    )
+    SELECT claimed,data${finish} FROM menu`;
+}
+
+function menuChange(name) {
+  if(name==='/live') return `
+    INSERT INTO public.telegram_sessions(chat_id,user_id,state,live_pending)
+    SELECT $3,$3,''::bytea,$4::boolean FROM claim WHERE claimed
+    ON CONFLICT (chat_id,user_id) DO UPDATE SET live_pending=true,updated_at=now()
+    RETURNING live_pending`;
+  if(name==='/schedule on' || name==='/schedule off') return `
+    INSERT INTO public.users(user_id,schedule_enabled,schedule_opted_out)
+    SELECT $3,$4::boolean,NOT $4 FROM claim WHERE claimed
+    ON CONFLICT (user_id) DO UPDATE
+    SET schedule_enabled=excluded.schedule_enabled,schedule_opted_out=excluded.schedule_opted_out
+    RETURNING schedule_enabled`;
+}
+
 // Only internal constants enter the statement. Telegram values are bound separately.
-async function claimRow(env,uid,update,lease,sql,args=[]) {
+async function claimRow(env,uid,update,lease,inline,sql,args=[],change) {
   if(!validIdentity(uid,update)) throw Error('Invalid Telegram identity');
   try {
-    const {claimed,data}=await telegramRow(env,`
-      WITH claim AS (
-        SELECT public.acquire_telegram_lease($1,$2,$3,NULL,NULL,false) AS claimed
-      )
-      SELECT claimed, CASE WHEN claimed THEN (${sql}) END AS data FROM claim`,
-      [update,lease,uid,...args]);
+    const {claimed,data,finished}=await telegramRow(env,menuQuery(sql,inline,change),[update,lease,uid,...args]);
+    if(inline && claimed && !finished) throw Error('Lost lease');
     return {claimed,data:claimed?data:null};
   } catch {
     throw Error('Session menu unavailable');
@@ -135,7 +159,7 @@ function liveTarget(name) {
 
 export class TelegramDB extends WorkerEntrypoint {
   fetch(){return new Response(null,{status:404});}
-  async claimSessionIndex(uid,update,lease,live) {
+  async claimSessionIndex(uid,update,lease,live,inline=false) {
     if(typeof live!=='boolean') throw Error('Invalid menu');
     const columns=live ? `
       SELECT id::text,created_at,result_json->>'date' AS date,
@@ -146,18 +170,21 @@ export class TelegramDB extends WorkerEntrypoint {
       SELECT started_at,ended_at,hands_count,max_concurrent_tables
       FROM public.ledger_sessions WHERE user_id=$3`;
     const stamp=live?'created_at':'ended_at';
-    const {claimed,data}=await claimRow(this.env,uid,update,lease,`
+    const {claimed,data}=await claimRow(this.env,uid,update,lease,inline,`
       SELECT coalesce(json_agg(s ORDER BY s.${stamp} DESC),'[]'::json)
       FROM (${columns} ORDER BY ${stamp} DESC LIMIT 8) s`);
     return {claimed,sessions:data??[]};
   }
-  async claimMenu(uid,update,lease,name) {
+  async claimMenu(uid,update,lease,name,inline=false) {
     if(typeof name!=='string') throw Error('Invalid menu');
-    const read=(sql,args)=>claimRow(this.env,uid,update,lease,sql,args);
-    if(['/drills','/fullingest','fullingest:cancel','daily:plan','daily:preview'].includes(name) ||
+    const read=(sql,args,change)=>claimRow(this.env,uid,update,lease,inline,sql,args,change);
+    if(['/drill','/drills','/schedule usage','/fullingest','fullingest:cancel','daily:plan','daily:preview'].includes(name) ||
        /^daily:pick:[1-9]\d*:[01]:[a-z0-9_]+$/.test(name)) return read('SELECT NULL::jsonb');
     if(name==='/schedule') return read(`
       SELECT coalesce((SELECT schedule_enabled FROM public.users WHERE user_id=$3),false)`);
+    const change=menuChange(name);
+    if(change) return read(inline?'SELECT * FROM saved':'SELECT $4::boolean',
+      [name!=='/schedule off'],inline?change:null);
     if(name==='daily:map' || name==='daily:stats') return read(`
       SELECT json_build_object('rows',coalesce(json_agg(d ORDER BY number,slot),'[]'::json))
       FROM (SELECT number,slot,assigned_on,node,hands,score,finished_at
@@ -203,7 +230,24 @@ export class TelegramDB extends WorkerEntrypoint {
     if(keys.some(key=>key!=="p_prefix" && params?.[key]===undefined))
       return {data:null,error:"Missing Telegram parameter"};
     try {
-      const row=await telegramRow(this.env,text,keys.map(key=>params[key]));
+      // A queue retry must not arm /live or change preferences on a failed send.
+      if(name==='finish_telegram_command' && params.p_sent===true && params.p_menu) {
+        const change=menuChange(params.p_menu);
+        if(change) {
+          if(!validIdentity(params.p_user,params.p_update)) throw Error('Invalid caller');
+          const completed=await telegramRow(this.env,menuQuery('SELECT * FROM saved',true,change,true),
+            [params.p_update,params.p_lease,params.p_user,params.p_menu!=='/schedule off']);
+          return {data:completed?.finished===true,error:null};
+        }
+      }
+      const inline=name==='claim_telegram_command' && params.p_inline===true;
+      if(inline && !['/start','/help','/devices'].includes(params.p_command))
+        throw Error('Command needs delivery confirmation');
+      const sql=inline?`WITH command AS MATERIALIZED (${text})
+        SELECT data, CASE WHEN (data->>'claimed')::boolean
+          THEN public.finish_telegram_command($1,$2,true) END AS finished FROM command`:text;
+      const row=await telegramRow(this.env,sql,keys.map(key=>params[key]));
+      if(inline && row.data.claimed && !row.finished) throw Error('Lost lease');
       return {data:row.data,error:null};
     } catch {
       return {data:null,error:'Telegram operation failed'};

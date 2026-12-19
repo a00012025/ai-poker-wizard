@@ -1,3 +1,4 @@
+import {deflateSync,inflateSync} from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handleTelegram} from './telegram.ts';
@@ -6,14 +7,14 @@ const user={id:17,first_name:'user'};
 function message(fields={text:'AA BTN 30bb'}) {
   return {update_id:123,message:{message_id:90,date:12,chat:{id:17,type:'private'},from:user,...fields}};
 }
-function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,snapshot='b2xk',work}={}) {
+function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,snapshot='b2xk',pending=false,sendOk=true,work}={}) {
   const calls=[],hands=[],lookups=[];
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     const request=new Request(url,init);
     const target=new URL(request.url);
     if (target.origin==="https://api.telegram.org") {
       calls.push({name:"sendMessage",body:await request.json()});
-      return Response.json({ok:true});
+      return Response.json({ok:sendOk});
     }
     assert.equal(target.origin,'https://db.example.org');
     if (target.pathname.endsWith('/users')) {
@@ -24,7 +25,7 @@ function setup(t,{access=true,linked=true,result={state:'bmV3'},claimed=true,sna
     }
     const name=target.pathname.split('/').pop();
     calls.push({name,body:await request.json()});
-    if(name==='claim_telegram_chat') return Response.json({claimed,state:snapshot});
+    if(name==='claim_telegram_chat') return Response.json({claimed,state:snapshot,live_pending:pending});
     return Response.json(true);
   });
   const env={SUPABASE_URL:'https://db.example.org',SUPABASE_SECRET_KEY:'mock',
@@ -114,32 +115,87 @@ test('in-flight analysis renews lease and stops renewing after delivery',async t
 
 const clear={text:'/clear',entities:[{type:'bot_command',offset:0,length:6}]};
 
-test('clear needs no linked solver and persists only the resulting snapshot',async t=>{
-  const {env,calls,hands}=setup(t,{linked:false,result:{state:null}});
-  env.OWNER_CHAT_ID='17';
-  assert.equal(await handleTelegram(message({...clear,text:'/clear extra'}),env),false);
-  assert.equal(await handleTelegram(message(clear),env),true);
-  assert.equal(hands.length,1);
-  assert.equal(hands[0].access,null);
-  assert.equal(hands[0].body.state,'b2xk');
-  assert.equal(calls[1].name,'finish_telegram_chat');
-  assert.equal(calls[1].body.p_state,null);
-  assert.equal(calls[1].body.p_lease,calls[0].body.p_lease);
+function packed(state) {
+  return deflateSync(JSON.stringify(state)).toString('base64');
+}
+
+for(const [snapshot,pending,expected] of [
+  [null,false,null],
+  [packed({history:[['a','b']],context:{hand:'AhAs'},last:'H123',range:['eA==','hand']}),false,null],
+  [packed({live:true,resend:['TM1','15'],history:[['a','b']]}),false,{live:true,resend:['TM1','15']}],
+  [packed({live:false,resend:[17,7,0],last:'H123'}),false,{live:false,resend:[17,7,0]}],
+  [packed({live:false,resend:[17,7,0],last:'H123'}),true,{live:false,resend:[17,7,0]}],
+  [packed({history:[['a','b']]}),true,''],
+  [null,true,null]
+]) {
+  test('inline clear retains '+JSON.stringify(expected)+' with pending='+pending+' size='+snapshot?.length,async t=>{
+    const {env,calls,hands,lookups}=setup(t,{linked:false,snapshot,pending});
+    env.OWNER_CHAT_ID='17';
+    assert.equal(await handleTelegram(message({...clear,text:'/clear extra'}),env),false);
+    const reply=await handleTelegram(message(clear),env,undefined,true);
+    assert.deepEqual(await reply.json(),{method:'sendMessage',chat_id:17,text:'🔄 對話紀錄已清除，開始新的對話！'});
+    assert.deepEqual([...hands,...lookups],[]);
+    assert.equal(calls[1].body.p_lease,calls[0].body.p_lease);
+    if(snapshot===null) {
+      assert.deepEqual(calls.map(c=>c.name),['claim_telegram_chat','finish_telegram_command']);
+      assert.equal(calls[1].body.p_sent,true);
+      return;
+    }
+    assert.deepEqual(calls.map(c=>c.name),['claim_telegram_chat','finish_telegram_chat']);
+    const saved=calls[1].body.p_state;
+    assert.deepEqual(!saved?saved:JSON.parse(inflateSync(Buffer.from(saved,'base64'))),expected);
+  });
+}
+
+test('failed save suppresses inline clear reply and releases the same lease',async t=>{
+  const {env,calls}=setup(t);
+  env.TELEGRAM_DB={
+    async rpc(name,body) {
+      calls.push({name,body});
+      if(name==='claim_telegram_chat') return {data:{claimed:true,state:packed({last:'H123'})}};
+      return {data:name==='finish_telegram_command'};
+    }
+  };
+  await assert.rejects(handleTelegram(message(clear),env,undefined,true),/Chat save failed/);
+  assert.deepEqual(calls.map(c=>c.name),['claim_telegram_chat','finish_telegram_chat','finish_telegram_command']);
+  assert.equal(calls[2].body.p_lease,calls[0].body.p_lease);
+  assert.equal(calls[2].body.p_sent,false);
 });
 
-test('failed clear reply releases lease without writing state',async t=>{
-  const {env,calls}=setup(t,{work:async()=>new Response(null,{status:503})});
-  await assert.rejects(handleTelegram(message(clear),env));
-  assert.equal(calls[1].name,'finish_telegram_command');
-  assert.equal(calls[1].body.p_sent,false);
-});
+for(const sendOk of [true,false]) {
+  test('queued clear commits only after Telegram confirmation '+sendOk,async t=>{
+    const {env,calls}=setup(t,{snapshot:packed({last:'H123'}),sendOk});
+    env.BOT_TOKEN='test';
+    const reply=handleTelegram(message(clear),env);
+    if(sendOk) assert.equal(await reply,true);
+    else await assert.rejects(reply);
+    assert.deepEqual(calls.map(c=>c.name),['claim_telegram_chat','sendMessage',
+      sendOk?'finish_telegram_chat':'finish_telegram_command']);
+    if(sendOk) assert.equal(calls[2].body.p_state,null);
+    else assert.equal(calls[2].body.p_sent,false);
+  });
+}
 
-test('an invalid snapshot cannot turn a live session into a blank one',async t=>{
-  const {env,calls,hands}=setup(t,{snapshot:'',result:{state:null}});
-  await assert.rejects(handleTelegram(message(clear),env));
-  assert.equal(hands.length,0);
-  assert.equal(calls[1].body.p_sent,false);
-});
+for(const snapshot of ['', 'b2xk',packed(null),packed({resend:[17,1e20,0]})]) {
+  test('malformed clear snapshot releases without erasing state '+snapshot,async t=>{
+    const {env,calls,hands}=setup(t,{snapshot});
+    await assert.rejects(handleTelegram(message(clear),env,undefined,true));
+    assert.equal(hands.length,0);
+    assert.deepEqual(calls.map(c=>c.name),['claim_telegram_chat','finish_telegram_command']);
+    assert.equal(calls[1].body.p_sent,false);
+  });
+}
+
+for(const linked of [true,false]) {
+  test('pending live session bypasses chat and guide when linked='+linked,async t=>{
+    const {env,calls,hands}=setup(t,{snapshot:null,pending:true,linked});
+    env.BOT_TOKEN='test';
+    assert.equal(await handleTelegram(message(),env),false);
+    assert.equal(hands.length,0);
+    assert.deepEqual(calls.map(c=>c.name),['claim_telegram_chat','finish_telegram_command']);
+    assert.equal(calls[1].body.p_sent,false);
+  });
+}
 
 test('unlinked private user gets pairing instructions without running analysis or replacing state',async t=>{
   const {env,calls,hands}=setup(t,{linked:false});

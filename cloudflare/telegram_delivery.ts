@@ -24,20 +24,18 @@ export async function botCall(token:string,method:string,body:object,trace?:Tele
   return trace?trace.run(step,request):request();
 }
 
-export async function deliverReply(db:TelegramRPC,claim:{p_update:number,p_lease:string},
+export async function deliverReply(db:TelegramRPC,claim:{p_update:number,p_lease:string,p_menu?:string,p_user?:number},
                                    token:string,uid:number,content:{text:string,parse_mode?:string},
-                                   inline=false,trace?:TelegramTrace) {
-  // Only repeatable menus can use an unconfirmed webhook reply.
-  const body={...content,chat_id:uid};
-  const reply=inline?Response.json({...body,method:'sendMessage'}):null;
-  let sent=inline;
-  if(!inline) {
-    try {
-      await botCall(token,'sendMessage',body,trace);
-      sent=true;
-    } catch { /* release for retry */ }
-  }
+                                   inline=false,trace?:TelegramTrace,thread?:number) {
+  // An inline claim is already complete. Only outbound sends need confirmation.
+  const body={...content,chat_id:uid,message_thread_id:thread};
+  if(inline) return Response.json({...body,method:'sendMessage'});
+  let sent=false;
+  try {
+    await botCall(token,'sendMessage',body,trace);
+    sent=true;
+  } catch { /* release for retry */ }
   const done=await db.rpc('finish_telegram_command',{...claim,p_sent:sent});
   if(done.error || done.data!==true || !sent) throw new Error('Telegram delivery failed');
-  return reply??true;
+  return true;
 }
