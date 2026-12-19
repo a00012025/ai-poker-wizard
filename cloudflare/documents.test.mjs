@@ -37,3 +37,15 @@ test('shared views include a link back to the same hand, orientation, filters or
     assert.equal(studyText(path+'/extra'),null,path);
   }
 });
+
+test('the FT AKo convergence note uses the LJ shove frequency, not the most frequent action',async()=>{
+  const {default:nodes}=await import('./study/data.js');
+  const n=nodes['ift-BB-LJ'];
+  const {ev,freq}=n.hands.AKo;
+  const shove=n.actions.findIndex(a=>a.jam);
+  const call=n.actions.findIndex(a=>a.code==='C');
+  assert.ok(freq[call]>freq[shove]&&ev[call]<ev[shove]);
+  const note=studyText('/study/lesson/edge-ace-king').split('\n').find(p=>p.includes('收斂誤差'));
+  assert.ok(note.includes('LJ')&&note.includes((ev[shove]-ev[call]).toFixed(5)));
+  assert.ok(note.includes('不需要硬背 '+(freq[shove]*100).toFixed(2)+'%'));
+});

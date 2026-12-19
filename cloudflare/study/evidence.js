@@ -193,15 +193,15 @@ function contrast(node,key) {
   const {keys:[a,b],action,freq,loss} = pair;
   const name = actionName(action);
   const question = !a[2]
-    ? "我會先看對手繼續的範圍裡，有幾手原本是兩張高牌，換一個口袋對後只剩一張高牌？"
+    ? "翻開對手的繼續範圍。口袋對提高一級後，哪些牌原本有兩張高於口袋對的牌，現在只剩一張？"
     : a[0]===b[0]
-      ? "我會先把對手同一張高牌的組合挑出來。換了 kicker，有哪些原本被壓制的牌變成平分，或反過來壓制對方？"
-      : "我會先比兩手牌各擋掉對方哪些組合，再看對上剩下的範圍，兩手牌的勝率差多少。";
+      ? "先找出和這兩手牌共用一張高牌的對手組合。換了踢腳，哪些對局從落後變成平分，甚至反過來領先？"
+      : "比較兩手牌各自擋掉哪些組合，再看它們對剩餘範圍的勝率差多少。";
   return `<div class="ev-edge">
-    <strong>${pair.local?"跟旁邊比":"同一個決策的另一道邊界"}　${a} → ${b}</strong>
+    <strong>${pair.local?"比較相鄰牌型":"同一節點的相鄰牌型"}　${a} → ${b}</strong>
     <p>${name} 從 ${pct(freq[0])} 變成 ${pct(freq[1])}。如果兩手都選 ${name}，各自跟最佳行動差多少？</p>
     <div class="ev-row">${[a,b].map((k,i)=>`<button data-peer="${k}">${k} · ${value(loss[i])} ${node.unit} ↗</button>`).join("")}</div>
-    <p>${question} 這是可以回頭驗證的猜想，光看頻率還推不出原因。</p>
+    <p>${question} 光看行動頻率，還無法判斷原因。</p>
     <small>只比較有完整 EV、同類且點數相鄰的牌，含兩張一起平移。行動頻率差至少 20 個百分點，優先看所選手牌，再取 EV 損失差最大的一組。</small>
   </div>`;
 }

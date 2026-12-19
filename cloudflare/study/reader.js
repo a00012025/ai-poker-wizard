@@ -119,7 +119,7 @@ export function readLesson(el,l,context){
       el.querySelector('.commit').remove();
     }else{
       el.querySelector('.skip-quiz').remove();
-      commit.textContent='對照我的選擇 ↓';
+      commit.textContent='查看解答 ↓';
     }
     if(scroll){
       out.focus({preventScroll:true});

@@ -6,7 +6,7 @@ export const experiments={
   'first-in':{
     title:'先只改後面的人數',
     controls:[['後面還有幾家',1,7,1,7,' 家'],['假設每家繼續的頻率',0,60,1,20,'%']],
-    explain:'假設每家獨立決策、我投入 2bb、被繼續就輸。剩一家也維持相同成本，刻意排除小盲已投入的半個 bb。試著從七家一路減到兩家，在哪裡開始有賺？',
+    explain:'假設開池投入 2bb，各家獨立決策，只要有人跟注或再加注就損失 2bb。剩一家也維持相同成本，刻意排除小盲已投入的半個 bb。試著從七家一路減到兩家，在哪裡開始有賺？',
     result:(behind,defend)=>{
       const {folds,ev}=steal(behind,defend/100);
       return `大家都蓋 ${pct(folds)}　·　偷盲 EV ${signed(ev)}`;
@@ -14,7 +14,7 @@ export const experiments={
   },
   'post-price':{
     title:'多打一槍，跟 check 差多少？',
-    controls:[['底池 3bb，我下注',.25,6,.25,1,'bb'],['對方蓋牌',0,100,1,30,'%'],['假設過牌 EV',0,3,.1,.4,'bb']],
+    controls:[['底池 3bb，下注',.25,6,.25,1,'bb'],['對方蓋牌',0,100,1,30,'%'],['假設過牌 EV',0,3,.1,.4,'bb']],
     explain:'假設被繼續就放棄。先把過牌 EV 拉到零，再慢慢加回來。跟注需要的勝率另外假設這是最後一槍，沒有後續投入或抽水。',
     result:(bet,fold,check)=>{
       const x=price(3,bet,fold/100,check);

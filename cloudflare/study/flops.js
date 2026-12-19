@@ -60,13 +60,13 @@ function detail({depth,pos,role,texture}) {
     <small>n = ${g.n} 類 · 還原 ${g.count.toLocaleString("en-US")} 種翻牌</small>
     <div class="fr-stats"><div>下注<strong>${pct(g.bet)}</strong></div><div>Equity<strong>${pct(g.eq)}</strong></div>
       <div>EV (bb)<strong>${g.ev.toFixed(3)}</strong></div></div>
-    <small>同一類牌面，換個深度看總下注</small>
+    <small>固定牌面類型，比較各碼量的下注率</small>
     ${bars.join("")}
     <small><em>■ 小注 ${pct(g.small)}</em>　<span>■ 其餘下注 ${pct(g.bet-g.small)}</span>　■ 過牌 ${pct(100-g.bet)}</small>
-    <p>上面的數字都是全範圍佔比。比方說只看 ${depth}bb 下注的那些牌，裡面${g.bet===0?"頻率太低，先不拆尺寸":"約 "+Math.round(100*g.small/g.bet)+"% 用四成池以內的尺寸"}</p>
+    <p>小注、其餘下注和過牌都以整個範圍為分母。${depth}bb 時，${g.bet===0?"下注頻率太低，無法估算各尺寸佔比。":"只看有下注的牌，約 "+Math.round(100*g.small/g.bet)+"% 用四成池以內的小注。"}</p>
     <div class="fr-cards">${cards(g.board)}</div>
-    <p>在這 ${g.n} 類裡，這張面的下注頻率最接近平均，${actor} ${pct(g.exampleBet)}。只看平均會漏掉什麼？</p>
-    <a href="${link(g.board)}" target="_blank" rel="noopener noreferrer">在 GTO Wizard 看這張面 ↗</a>
+    <p>這張翻牌上，${actor} 的頻率是 ${pct(g.exampleBet)}，最接近這 ${g.n} 類的平均。再比較下方最低和最高的兩個面，哪些牌只在其中一面能中強牌或拿到強聽牌？</p>
+    <a href="${link(g.board)}" target="_blank" rel="noopener noreferrer">在 GTO Wizard 查看這個翻牌面 ↗</a>
     <div class="fr-limits">${["min","max"].map(side=>`<a href="${link(g[side].board)}" target="_blank" rel="noopener noreferrer">
       <small>${side==="min"?"最低":"最高"} · ${pct(g[side].bet)} ↗</small>${cards(g[side].board)}</a>`).join("")}</div>
     ${families[texture]?`<a href="#family-${texture}">讀這組牌面的推導 →</a>
@@ -77,20 +77,20 @@ function detail({depth,pos,role,texture}) {
 function reveal(state) {
   const {mono,rainbow} = get(30,"BTN","ip").groups;
   const correct = mono.bet > rainbow.bet ? "mono" : "rainbow";
-  return `<p><strong>${correct===state.answer?"猜對了":"我也會想先看一下 equity"}。</strong>
-    30bb BTN 在彩虹面有 ${pct(rainbow.eq)} equity，三同花降到 ${pct(mono.eq)}。結果 c-bet 反而從 ${pct(rainbow.bet)} 升到 ${pct(mono.bet)}</p>
-    <p>我把小注單獨抓出來看，彩虹面是 ${pct(rainbow.small)}，三同花變 ${pct(mono.small)}。那回頭算超過四成池的下注呢？從 ${pct(rainbow.bet-rainbow.small)} 到 ${pct(mono.bet-mono.small)}。原來如果只看下注頻率，很容易把尺寸的變化看反</p>
+  return `<p><strong>${correct===state.answer?"答對了":"先比較兩組的 equity"}。</strong>
+    30bb 時，BTN 的平均 equity 從彩虹面的 ${pct(rainbow.eq)} 降到三同花的 ${pct(mono.eq)}，c-bet 頻率卻從 ${pct(rainbow.bet)} 升到 ${pct(mono.bet)}。</p>
+    <p>多出來的下注用在哪個尺寸？四成池以內的小注，從彩虹面的 ${pct(rainbow.small)} 增加到三同花的 ${pct(mono.small)}。超過四成池的下注卻從 ${pct(rainbow.bet-rainbow.small)} 降到 ${pct(mono.bet-mono.small)}。所以三同花雖然打得更頻繁，大注反而用得更少。</p>
     `;
 }
 
 function lesson() {
   const {low,A} = get(30,"BTN","ip").groups;
   const bb = get(30,"BTN","bb").groups;
-  return `<h3>假設我拿 A high，帶不帶紅心差多少？</h3><p>我會先想 K♥7♥3♥ 這張面。拿 A♥Q♣ 跟 A♠Q♣ 現在都是 A high，但前者再掉一張紅心就有 nut flush，還擋到 BB 所有帶 A♥ 的成花。兩手牌被 check raise 的考量差很多。下一步我會點進去看 solver 怎麼分配這些牌，光是整體 equity 沒辦法解釋它們要打多少</p>
-    <p>還有一點，彩虹面裡有疊牌，三同花不可能有。如果想把差異歸因給花色，得再固定三張牌的點數去比較</p>
-    <h3>換成我在大盲，哪些牌面不想讓他免費看 Turn？</h3>
-    <p>同樣對 BTN，A 高跟 9 高以下，假設我先 check，對方會分別下注 ${pct(A.bet)} 跟 ${pct(low.bet)}。那我如果想讓兩高張蓋掉，碰到後者，靠 check raise 有多少機會做得到？</p>
-    <p>回去看 BB 第一個行動，A 高只領打 ${pct(bb.A.bet)}，9 高以下則是 ${pct(bb.low.bet)}。我的猜想是低牌面打小注有機會直接收掉一些還有兩張活牌的高張。但能不能這樣做還要看對方願意蓋哪些牌，不能看到 9 高就把自己所有底對拿去 donk</p>`;
+  return `<h3>K♥7♥3♥ 上拿 AQ，帶不帶紅心差多少？</h3><p>A♥Q♣ 跟 A♠Q♣ 現在都是 A 高。A♥Q♣ 再來一張紅心就能做出最大的同花，還擋住 BB 所有帶 A♥ 的成花。A♠Q♣ 被過牌加注，既沒擋住這批強牌，又不能靠轉牌一張紅心反超。要比較兩手牌的下注頻率，可以打開這一面的原解，分別看帶 A♥ 和不帶 A♥ 的 AQ。</p>
+    <p>彩虹面可能有疊對，三同花不可能有。想單獨比較花色的影響，可以把 K♥7♥3♥ 換成 K♥7♦3♣，讓三張牌的點數維持不變。</p>
+    <h3>換到大盲，什麼時候該先向高張收錢？</h3>
+    <p>同樣是 30bb，BB 過牌後，BTN 在 A 高面平均下注 ${pct(A.bet)}，9 高以下只打 ${pct(low.bet)}。如果 BB 拿一對，想靠過牌加注打掉兩張高牌，碰到後一組就更常遇到 BTN 跟著過牌，免費看轉牌。</p>
+    <p>回頭看 BB 的第一個行動，A 高面領打 ${pct(bb.A.bet)}，9 高以下則是 ${pct(bb.low.bet)}。在低張面先打小注，有機會讓兩張高牌付錢或放棄追牌。實戰拿到底對，還得看對手會拿哪些高張過牌、哪些面對小注願意蓋，才能判斷搶先下注有沒有好處。</p>`;
 }
 
 export function flopPreset(parts){
@@ -130,14 +130,14 @@ export function flopText(parts){
   const examples=[['最低',g.min],['最接近平均',{board:g.board,bet:g.exampleBet}],['最高',g.max]];
   return [
     `# 翻牌報表 · ${labels[texture]} · ${depth}bb ${pos} 對 BB · ${actor}`,
-    `GTO Wizard MTT ChipEV 八人等碼，BB ante 1bb，${entry.tree}。${pos} 開到 ${entry.size}bb，BB 跟注，單加注池翻後單挑。選取的牌面有 ${g.n.toLocaleString('en-US')} 類、${g.count.toLocaleString('en-US')} 種實體翻牌。`,
+    `GTO Wizard MTT ChipEV 八人等碼，BB ante 1bb，${entry.tree}。${pos} 開到 ${entry.size}bb，BB 跟注，單加注底池，翻後單挑。這組牌面有 ${g.n.toLocaleString('en-US')} 類、${g.count.toLocaleString('en-US')} 種實體翻牌。`,
     `## ${depth}bb 各開池位置 · ${metricNames[metric]}`,
-    (role==='bb'?'每欄是 BB 面對該開池者先行。':'每欄是開池者看到 BB 過牌後的決策。')+
-      (mode==='families'?'13 組互斥，依序優先歸入三條、疊對、三同花、可成順、高張及其餘類別。':'交叉切面以花色、最高牌和點數結構分別統計，跨維度有重疊，不可直接相加。'),
+    (role==='bb'?'每欄都看 BB 面對該位置開池時，翻牌第一個行動的策略。':'每欄是開池者看到 BB 過牌後的決策。')+
+      (mode==='families'?'13 組互斥，依序優先歸入三條、疊對、三同花、可成順、高張及其餘類別。':'交叉切面按花色、最高牌和點數結構分別統計。同一面會出現在不同分類下，不能跨分類相加。'),
     markdown(['牌面','類數','實體數',...positions],matrixRows),
-    `## 固定 ${pos} 與 ${labels[texture]} 換碼量`,
+    `## 固定 ${pos} 對 BB，對照不同碼量的${labels[texture]}策略`,
     markdown(['等碼','解庫','開池','下注','小注','其餘下注','過牌','Equity','EV bb'],lines),
-    '小注為不超過底池 40% 的下注，屬於總下注的一部分。各行動比例以整個到達範圍為分母。深度、開池尺寸與翻前範圍同時變動。EV 是當前行動者的範圍期望值，無法代表單手牌的行動損失。',
+    '小注指底池 40% 以內的下注，已經計入總下注。各行動比例都以走到這一步的完整範圍為分母。換碼量時，開池尺寸和翻前範圍也會變。EV 是行動者整個範圍的期望值。要算單手牌選錯行動的損失，得比較該手牌各行動的 EV。',
     `## ${depth}bb 的組內下注率例子`,
     markdown(['相對位置','牌面','總下注','來源'],examples.map(([name,x])=>[
       name,x.board,pct(x.bet),'[GTO Wizard 原解]('+entry.url.replace('BOARD',x.board)+')'
@@ -154,12 +154,12 @@ function explore(state) {
     <div>${control("role","ip","BB check → IP c-bet",state.role==="ip")}${control("role","bb","BB 領打",state.role==="bb")}</div>
     <div>${Object.entries(metricNames).map(([k,t])=>control("metric",k,t,state.metric===k)).join("")}</div>
   </div>
-  <small>點數字換牌面與位置。單位 %，顏色越深代表本表數值越低。欄位一直是開池者，領打時看 BB 的數據</small>
+  <small>點數字切換牌面和位置。單位為 %，底色越暗，數值越低。每欄是開池位置，選「BB 領打」時，讀的是 BB 面對該位置開池的數據。</small>
   ${share(flopPath(state))}
   <div class="fr-grid">${matrix(state)}${detail(state)}</div>
   <details><summary>統計怎麼算？</summary>
-    <p>GTO Wizard MTT ChipEV 8 人等碼，BB ante 1bb。20 / 30 / 50bb 的 open 分別是 2 / 2.1 / 2.3bb。20bb 用 MTTMRonlyGeneral，另兩組用 MTTGeneral。深度一起改變開池尺寸、SPR 和翻前範圍，無法當成只改後手的實驗</p>
-    <p>各節點取完整 1,755 類 flop report，按花色排列還原成 22,100 種等權翻牌。沒有額外依翻前卡牌移除或 BB 過牌機率重加權。BB 領打和 IP 下注處於不同決策點，不能直接相加。EV 是行動者當下整體範圍的期望值，不能當作選錯動作損失的 bb</p>
+    <p>GTO Wizard MTT ChipEV 8 人等碼，BB ante 1bb。20 / 30 / 50bb 的 open 分別是 2 / 2.1 / 2.3bb。20bb 用 MTTMRonlyGeneral，另兩組用 MTTGeneral。換碼量時，開池尺寸、後手與底池的比值（SPR）和翻前範圍都會變，不能把差異全歸因於後手。</p>
+    <p>每份報表涵蓋完整的 1,755 類翻牌，依花色組合數還原成 22,100 種等權翻牌。沒有另外按翻前手牌擋住哪些公牌，或 BB 在各面過牌的機率調整權重。BB 領打和 IP 面對過牌下注是兩個決策，頻率不能直接相加。EV 指行動者當下整個範圍的期望值。要看選錯動作損失多少 bb，得比較同一手牌各行動的 EV。</p>
     <p>13 組互斥分類依序比對，第一個符合就停止。先取三條、TT 以上疊對、99 以下疊對，再取三同花。其餘點數若落在連續 3、4、5 格內，分別叫三連、單缺口、雙缺口，A 能當 1 或 14。接著取至少兩張 T 以上的牌面。剩下按最高牌分組，單 A 再按花色拆分</p>
     <p>交叉切面則是花色、最高牌、點數結構各自分組。可成順表示不重複的三個點數能用兩張底牌補成順，含 A2345。分組之間有交集，單一維度內才可加總樣本。小於 0.005% 可能顯示為 0.00%</p>
   </details>`;
@@ -170,13 +170,13 @@ export function renderFlops(el, familyKey, parts) {
   const embedded = !!preset || Object.hasOwn(families,familyKey);
   const state = preset || {depth:30,pos:"BTN",mode:embedded?"families":"cuts",texture:embedded?familyKey:"mono",role:"ip",metric:"bet"};
   const title = `<small>FLOP REPORT　／　SRP · 8-MAX · CHIP EV</small>
-    <h2>三同花跟彩虹面，我會在哪邊更常 c-bet？</h2>`;
+    <h2>三同花跟彩虹面，BTN 在哪一組更常 c-bet？</h2>`;
   const sheet = () => `<style>${css}</style><section class="fr-lab">${explore(state)}</section>`;
   el.innerHTML = embedded ? sheet() : `<style>${css}</style><section class="fr-lab">${title}
-    <p>有效 30bb，我在 BTN open 2.1bb，BB call。Flop 大盲 check 回來。先不管我手上拿什麼牌，把所有翻牌依照花色分組，你猜我的整個範圍在哪一組會更常下注？</p>
+    <p>有效碼量 30bb，BTN 開到 2.1bb，只有 BB 跟注。翻牌 BB 過牌。先不指定底牌，把所有翻牌按花色分組，哪一組的 BTN 整體下注率較高？</p>
     <div class="fr-tools">${control("answer","rainbow","彩虹面　Q♠ J♦ 2♣",false)}
       ${control("answer","mono","三同花　K♥ 7♥ 3♥",false)}</div>
-    <small>兩張面各舉一例，猜的是整組平均</small></section>`;
+    <small>按鈕上的牌面是例子，請比較兩組的平均下注率。</small></section>`;
   el.onclick = event => {
     const button = event.target.closest("button");
     if (!button || button.dataset.copy) return;
