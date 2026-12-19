@@ -176,8 +176,8 @@ def main():
     from scripts import deploy_mcp, deploy_nodes
     mcp = deploy_mcp.settings(ROOT / ".env.mcp")
     owner = mcp["APW_ALLOWED_TELEGRAM_ID"]
-    if not owner or not owner.isdigit() or not os.getenv("OPENAI_API_KEY"):
-        raise RuntimeError("Missing MCP owner or OpenAI key")
+    if not os.getenv("OPENAI_API_KEY"):
+        raise RuntimeError("Missing OpenAI key")
     if args.preflight:
         return
 

@@ -12,7 +12,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import TextContent
 
 from src.post_session.live_gtow import LiveGTOW
-from src.post_session_mcp import USER, register_tools
+from src.post_session.access import USER
+from src.post_session_mcp import register_tools
 
 _owner: ContextVar[str] = ContextVar("telegram_coach_owner")
 logger = logging.getLogger(__name__)

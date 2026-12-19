@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import dotenv_values
 
+from src.post_session.access import allowed_telegram_ids
+
 NAME = "apw-mcp"
 HOST = "mcp.ai-poker-wizard.app"
 FIELDS = (
@@ -25,7 +27,13 @@ def settings(path):
         url = urlsplit(config[key])
         if url.scheme != "https" or not url.hostname or url.username is not None or url.query or url.fragment:
             raise ValueError("Invalid MCP OAuth URL")
-    return {field: config[field] for field in FIELDS}
+    bindings = {field: config[field] for field in FIELDS}
+    guests = "APW_MCP_ADDITIONAL_TELEGRAM_IDS"
+    additional = (config.get(guests) or "").strip()
+    allowed_telegram_ids(bindings["APW_ALLOWED_TELEGRAM_ID"], additional)
+    if additional:
+        bindings[guests] = additional
+    return bindings
 
 
 def bundle(edge, config, key, database, catalog):

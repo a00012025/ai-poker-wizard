@@ -13,7 +13,7 @@ const baseCatalog={
   contents:{[uri]:'<html>range</html>'}, guide:{workflows:{example:'evaluate_hand'}},
 };
 
-async function fixture(t,database,catalog=baseCatalog) {
+async function fixture(t,database,catalog=baseCatalog,actor='42') {
   const env={
     APW_MCP_RESOURCE:endpoint,APW_OAUTH_ISSUER:'https://auth.example.org/',
     APW_OAUTH_JWKS_URL:'https://auth.example.org/jwks'+(database?'/node':''),APW_OAUTH_CLIENT_IDS:'web',
@@ -21,8 +21,8 @@ async function fixture(t,database,catalog=baseCatalog) {
   };
   const {publicKey,privateKey}=await generateKeyPair('RS256');
   const jwk=await exportJWK(publicKey);
-  const token=await new SignJWT({iss:env.APW_OAUTH_ISSUER,aud:endpoint,sub:'test',
-    scope:'review:read',actor:'42',client_id:'web'}).setIssuedAt().setExpirationTime('2m')
+  const token=await new SignJWT({iss:env.APW_OAUTH_ISSUER,aud:endpoint,sub:'test|'+actor,
+    scope:'review:read',actor,client_id:'web'}).setIssuedAt().setExpirationTime('2m')
     .setProtectedHeader({alg:'RS256',typ:'at+jwt',kid:'one'}).sign(privateKey);
   const origin=[],hands=[];
   t.mock.method(globalThis,'fetch',async(url,init)=>{
@@ -46,6 +46,7 @@ async function fixture(t,database,catalog=baseCatalog) {
   }
   async function rpc(method,params={}) {
     const response=await send({id:'x',method,params});
+    assert.equal(response.status,200);
     const body=await response.json();
     assert.equal(body.id,'x');
     return body.result;
@@ -94,17 +95,18 @@ test('node dispatch binds every tree to verified access and never forwards beare
   const names=['query_next_actions','normalize_preflop_node','compare_solver_spots',
     'parse_hand_text','query_range_chart','analyze_structured_hand'];
   const catalog={...baseCatalog,tools:names.map(name=>({name})),nodeTools:names};
-  let linked=true, user=42, expiration='2099-01-01';
+  let linked=true, user=53, expiration='2099-01-01';
   function database(req) {
     const url=new URL(req.url);
     assert.equal(url.pathname,'/rest/v1/users');
-    assert.equal(url.searchParams.get('user_id'),'eq.42');
+    assert.equal(url.searchParams.get('user_id'),'eq.53');
     db.push(req);
-    if(url.searchParams.has('gto_refresh_token')) return Response.json(linked?[{user_id:42}]:[]);
+    if(url.searchParams.has('gto_refresh_token')) return Response.json(linked?[{user_id:53}]:[]);
     return Response.json([{user_id:user,gto_access_token:'test-access',gto_client_id:'client',
       gto_access_token_exp:expiration}]);
   }
-  const {env,rpc,send,origin,hands}=await fixture(t,database,catalog);
+  const {env,rpc,send,origin,hands}=await fixture(t,database,catalog,'53');
+  env.APW_MCP_ADDITIONAL_TELEGRAM_IDS='51, 53';
   env.SUPABASE_URL='https://db.example.org';
   env.SUPABASE_SERVICE_ROLE_KEY='test-key';
   const chart={content:[{type:'text',text:'grid'},{type:'image',mimeType:'image/png',data:'AA=='}]};
@@ -124,7 +126,7 @@ test('node dispatch binds every tree to verified access and never forwards beare
   assert.equal(nodes.length,0);
   for(const state of ['unlinked','mismatch','expired']) {
     linked=state!=='unlinked';
-    user=state==='mismatch'?99:42;
+    user=state==='mismatch'?42:53;
     expiration=state==='expired'?'2020-01-01':'2099-01-01';
     const result=await rpc('tools/call',query);
     assert.equal(result.isError,true);
@@ -149,7 +151,7 @@ test('node dispatch binds every tree to verified access and never forwards beare
   for(const params of queries) {
     const answer=await rpc('tools/call',params);
     assert.equal(answer.structuredContent.status,'ok');
-    assert.deepEqual(nodes.at(-1),{uid:42,path:'mcp/'+params.name,body:params.arguments,
+    assert.deepEqual(nodes.at(-1),{uid:53,path:'mcp/'+params.name,body:params.arguments,
       access:{token:'test-access',client:'client',expiry:Date.parse(expiration)}});
   }
   assert.deepEqual(await rpc('tools/call',{name:'query_range_chart',arguments:{spot}}),chart);
