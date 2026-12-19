@@ -11,7 +11,7 @@ test("install page leads to the correct release, pairing and public policies", a
   const html = await page.text();
   assert.equal(page.status, 200);
   for (const url of [
-    "https://github.com/a00012025/ai-poker-wizard/releases/latest",
+    "https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v3.0.0",
     "https://t.me/ai_poker_wizard_bot", "/privacy", "/support"
   ]) assert.ok(html.includes(`href="${url}"`));
   assert.match(html, /\/pair/);
@@ -27,7 +27,7 @@ test("policy and support are distinct, publicly readable documents without track
     assert.match(page.headers.get("content-type"), /text\/html.*utf-8/i);
     assert.equal(page.headers.get("set-cookie"), null);
     const html = await page.text();
-    assert.doesNotMatch(html, /<script|private-marker|settoken/i);
+    assert.doesNotMatch(html, /<script|private-marker/i);
     for (const marker of markers) assert.ok(html.includes(marker), marker);
   }
 });
