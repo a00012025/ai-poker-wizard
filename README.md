@@ -107,7 +107,7 @@ Icm 10% avg 18bb hero has 12bb co open 77 sb has 8bb all in hero call
 
 | 指令 | 說明 |
 |---|---|
-| `/schedule [on 或 off]` | 查詢、開啟或關閉每日匯入、訓練進度同步與週報。新帳號預設關閉 |
+| `/schedule [on 或 off]` | 查詢、開啟或關閉每日匯入、訓練進度同步與週報。首次成功同步 GTOW 授權時自動開啟，手動關閉後不會再自動開啟 |
 | `/ingest` | 增量攝取 GTOW Analyze hands |
 | `/fullingest` | 確認後重掃 ledger epoch（2026-03）以來的完整歷史 |
 | `/review [session_id]` | 復盤最近或指定 online session |

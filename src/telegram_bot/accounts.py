@@ -6,6 +6,9 @@ import time
 from datetime import datetime, timedelta, timezone
 
 
+_BOUND = "GTO Wizard 帳號綁定成功！預設開啟每日匯入、訓練同步與週報，先前停用者維持停用。用 /schedule off 關閉。"
+
+
 async def _private_account(bot, update, warning="裝置管理僅限私訊 Bot 使用。"):
     if update.effective_chat.type != "private":
         await update.message.reply_text(warning)
@@ -45,7 +48,7 @@ async def pair_command(bot, update, context):
         "🔗 Chrome Extension 配對碼\n\n"
         f"`{code}`\n\n"
         f"請在 {PAIR_TTL_MINUTES} 分鐘內貼到 Extension popup。"
-        "配對碼只能使用一次；之後 GTOW token 會自動同步。",
+        "配對碼只能使用一次。首次同步 GTOW 授權後會自動開啟每日匯入、訓練同步與週報，可用 /schedule off 停用。",
         parse_mode="Markdown",
     )
 
@@ -124,7 +127,7 @@ async def settoken_command(
 
         status = await bind_refresh(bot.db.pool, user_id, args[0], bot.services.exchange_gtow)
         await update.message.reply_text({
-            "saved": "GTO Wizard 帳號綁定成功！",
+            "saved": _BOUND,
             "unchanged": "這組 refresh token 已綁定，目前授權仍有效。",
             "active": "目前授權仍有效，尚未切換。請等授權到期後再試。",
             "FORCED_LOGOUT": "GTOW 已強制登出，請重新登入後再試。",
@@ -173,9 +176,7 @@ async def settoken_command(
     )
 
     bot.log.info(f"[{label}] GTO token bound successfully")
-    await update.message.reply_text(
-        "GTO Wizard 帳號綁定成功！之後的查詢會使用你的帳號。"
-    )
+    await update.message.reply_text(_BOUND)
 
 
 async def logout_command(bot, update, context):

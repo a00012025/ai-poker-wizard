@@ -31,7 +31,7 @@ function reply(command:string, code:string, prefix:string|null, data:{devices:De
       return {text:copy.help.replace('{TRAINING_HELP}',copy.training),parse_mode};
     case '/pair':
       return {text:'🔗 Chrome Extension 配對碼\n\n`'+code.match(/.{4}/g)!.join('-')+
-        '`\n\n請在 5 分鐘內貼到 Extension popup。配對碼只能使用一次；之後 GTOW token 會自動同步。',parse_mode};
+        '`\n\n請在 5 分鐘內貼到 Extension popup。配對碼只能使用一次。首次同步 GTOW 授權後會自動開啟每日匯入、訓練同步與週報，可用 /schedule off 停用。',parse_mode};
     case '/revoke':
       if (!prefix) return {text:'請使用 `/revoke 裝置ID`。裝置 ID 可從 /devices 查看。',parse_mode};
       return {text:data.revoked?'已撤銷裝置：'+data.revoked:'找不到唯一對應的有效裝置，請重新查看 /devices。'};

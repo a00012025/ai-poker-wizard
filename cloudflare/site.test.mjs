@@ -11,7 +11,7 @@ test("install page leads to the correct release, pairing and public policies", a
   const html = await page.text();
   assert.equal(page.status, 200);
   for (const url of [
-    "https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v3.0.2",
+    "https://github.com/a00012025/ai-poker-wizard/releases/tag/ext-v3.0.3",
     "https://t.me/ai_poker_wizard_bot", "/privacy", "/support"
   ]) assert.ok(html.includes(`href="${url}"`));
   assert.match(html, /\/pair/);
@@ -19,7 +19,7 @@ test("install page leads to the correct release, pairing and public policies", a
 
 test("policy and support are distinct, publicly readable documents without tracking scripts", async () => {
   for (const [path, markers] of [
-    ["/privacy", ["Supabase", "OpenAI", "Cloudflare", "Telegram", "/logout", "GTOW", "/schedule on", "/schedule off"]],
+    ["/privacy", ["Supabase", "OpenAI", "Cloudflare", "Telegram", "/logout", "GTOW", "自動開啟", "/schedule on", "/schedule off"]],
     ["/support/", ["https://github.com/a00012025/ai-poker-wizard/issues", "/revoke", "/pair"]],
   ]) {
     const page = await open(path + "?ignored=private-marker");
