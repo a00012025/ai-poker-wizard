@@ -19,7 +19,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
-from src.post_session.access import USER, allowed_telegram_ids
+from src.post_session.access import USER, allowed_telegram_ids, is_telegram_id
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
 from src.post_session.worker_nodes import NodeTools, TOOLS
@@ -55,7 +55,7 @@ class BrokerVerifier(TokenVerifier):
         self.resource = resource
         self.telegram_claim = telegram_claim
         self.client_ids = client_ids
-        self.allowed_telegram_ids = allowed_telegram_ids(allowed_telegram_id, additional_telegram_ids)
+        self.configured_ids = allowed_telegram_ids(allowed_telegram_id, additional_telegram_ids)
 
     def _verify(self, token: str) -> AccessToken | None:
         def reject(reason: str) -> None:
@@ -80,13 +80,11 @@ class BrokerVerifier(TokenVerifier):
             actor = claims.get(self.telegram_claim)
             client = claims["client_id"]
             scope = claims["scope"]
-            if not isinstance(actor, str) or actor not in self.allowed_telegram_ids:
-                if actor is None:
-                    reject("actor_missing")
-                elif not isinstance(actor, str):
-                    reject("actor_type")
-                else:
-                    reject("actor_mismatch")
+            if not isinstance(actor, str):
+                reject("actor_missing" if actor is None else "actor_type")
+                return None
+            if not is_telegram_id(actor) and actor not in self.configured_ids:
+                reject("actor_mismatch")
                 return None
             if not isinstance(client, str) or client not in self.client_ids:
                 reject("client")

@@ -179,7 +179,7 @@ def test_preflight_is_local_and_rejects_missing_configuration(rollout, tmp_path)
     assert not rollout[0]
 
 
-def test_invalid_mcp_invitation_stops_preflight(rollout, tmp_path):
+def test_invalid_mcp_review_list_stops_preflight(rollout, tmp_path):
     sys.argv.append("--preflight")
     with (tmp_path / ".env.mcp").open("a") as config:
         config.write("APW_MCP_ADDITIONAL_TELEGRAM_IDS=51,*\n")

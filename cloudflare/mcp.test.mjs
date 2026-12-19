@@ -171,10 +171,9 @@ test('owner searches article metadata without a solver account or outbound user 
   assert.equal(origin.length,0);
 });
 
-test('invited MCP users cannot discover or invoke the owner article tools',async t=>{
+test('Telegram users cannot discover or invoke the owner article tools',async t=>{
   let calls=0;
   const {env,rpc,hands}=await fixture(t,()=>{calls++;},{...baseCatalog,strategy},'53');
-  env.APW_MCP_ADDITIONAL_TELEGRAM_IDS='53';
   env.SUPABASE_URL='https://db.example.org';
   env.SUPABASE_SERVICE_ROLE_KEY='fixture';
   assert.deepEqual((await rpc('tools/list')).tools,baseCatalog.tools);
@@ -201,7 +200,6 @@ test('node dispatch binds every tree to verified access and never forwards beare
       gto_access_token_exp:expiration}]);
   }
   const {env,rpc,send,origin,hands}=await fixture(t,database,catalog,'53');
-  env.APW_MCP_ADDITIONAL_TELEGRAM_IDS='51, 53';
   env.SUPABASE_URL='https://db.example.org';
   env.SUPABASE_SERVICE_ROLE_KEY='test-key';
   const chart={content:[{type:'text',text:'grid'},{type:'image',mimeType:'image/png',data:'AA=='}]};

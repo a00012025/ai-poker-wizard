@@ -157,7 +157,7 @@ def test_tag_only_search_skips_embedding_and_rejects_unknown_filters_before_look
 
 
 @pytest.mark.parametrize("server", ["53"], indirect=True)
-def test_invited_mcp_user_cannot_discover_or_call_private_article_tools(server, monkeypatch):
+def test_non_owner_mcp_user_cannot_discover_or_call_private_article_tools(server, monkeypatch):
     from scripts.mcp_catalog import catalog
 
     published = catalog()
