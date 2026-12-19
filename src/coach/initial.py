@@ -14,9 +14,10 @@ async def _generate_answer(
     *, user_id: int | None, hand_context: dict,
 ) -> str:
     """Let the coach choose additional MCP evidence within this user's session."""
-    from src.coach import mcp
+    from src.coach.session_tools import coach_mcp
 
-    tools = await mcp.coach_tools(user_id) if user_id else []
+    mcp = coach_mcp(session)
+    tools = await mcp.coach_tools(user_id) if user_id and mcp else []
     request = {"input": prompt}
     remaining = session.coach_max_tool_calls
     rounds = session.coach_max_evidence_rounds

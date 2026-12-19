@@ -114,7 +114,7 @@ def test_mtt_limp_variant_is_part_of_drill_identity():
 def drill_service(monkeypatch):
     from src.training import drill_service as svc
 
-    monkeypatch.setattr(svc, "get_user_credentials", Mock(
+    monkeypatch.setattr("src.gtow.credentials.get_user_credentials", Mock(
         return_value=SimpleNamespace(access_token="access", client_id=None)))
     return svc
 

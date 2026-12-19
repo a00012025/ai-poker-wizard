@@ -1,11 +1,10 @@
 """Analyze a poker hand against GTO Wizard solutions."""
 
 import time
-from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
 from src.gtow.api import (
-    current_identity, token_scope, get_spot_solution, get_next_actions,
+    current_identity, has_scoped_transport, token_scope, get_spot_solution, get_next_actions,
     nearest_depth,
     nearest_cash_depth,
 )
@@ -431,7 +430,7 @@ def _run_analysis(hand: dict) -> dict:
 
     t_phase1 = time.time()
 
-    # ── Phase 2: Fetch all spot solutions in parallel ──
+    # ── Phase 2: Fetch spot solutions in decision order ──
     # Propagate thread-local user token into executor threads
     parent = current_identity()
 
@@ -439,8 +438,13 @@ def _run_analysis(hand: dict) -> dict:
         with token_scope(*parent):
             return get_spot_solution(**params, bypass_cache=bypass_cache)
 
-    with ThreadPoolExecutor(max_workers=len(hero_spots)) as executor:
-        solutions = list(executor.map(_fetch_with_token, (spot["params"] for spot in hero_spots)))
+    params = (spot["params"] for spot in hero_spots)
+    if has_scoped_transport():
+        solutions = list(map(_fetch_with_token, params))
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=len(hero_spots)) as executor:
+            solutions = list(executor.map(_fetch_with_token, params))
 
     multiway_note, icm_fallback_note = recover_preflop(
         hero_spots, solutions, _fetch_with_token, multiway_note,

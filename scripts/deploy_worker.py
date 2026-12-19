@@ -68,7 +68,7 @@ def enable_webhook(secret):
 
 
 def bindings():
-    """Bootstrap only. Subsequent uploads preserve the existing secret bindings."""
+    """Retrieve scoped Supabase keys for the private service and initial API deployment."""
     app = dotenv_values(ROOT / ".env")
     origin = dotenv_values(PRIVATE / "origin.env")
     project = (ROOT / "supabase/.temp/project-ref").read_text().strip()
@@ -145,6 +145,34 @@ def verify(base, headers, jobs):
                 break
 
 
+def hands_bundle(key, database):
+    """Package application code only. Private service without a public route."""
+    config = {
+        "main_module": "entry.py", "compatibility_date": "2026-10-01",
+        "compatibility_flags": ["python_workers", "disable_python_external_sdk"],
+        "bindings": [
+            {"type": "secret_text", "name": "APW_HAND_KEY", "text": key},
+            {"type": "secret_text", "name": "OPENAI_API_KEY", "text": os.environ["OPENAI_API_KEY"]},
+            *database,
+            *({"type": "secret_text", "name": field, "text": os.environ[field]}
+              for field in ("BOT_TOKEN", "OWNER_CHAT_ID")),
+        ],
+    }
+    files = {
+        "metadata": (None, json.dumps(config), "application/json"),
+        "entry.py": ("entry.py", (EDGE / "entry.py").read_bytes(), "text/x-python"),
+    }
+    from src.solver.mode_catalog import build_catalog
+    catalog = "src/solver/_catalog.py"
+    files[catalog] = (catalog, build_catalog(ROOT / ".game_modes_cache.json"), "text/x-python")
+    topics = "src/training/daily_topics.json"
+    files[topics] = (topics, (ROOT / topics).read_bytes(), "application/octet-stream")
+    for source in sorted((ROOT / "src").rglob("*.py")):
+        name = source.relative_to(ROOT).as_posix()
+        files[name] = (name, source.read_bytes(), "text/x-python")
+    return files
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -152,8 +180,11 @@ def main():
     mode.add_argument("--preflight", action="store_true", help="Check local settings without publishing")
     args = parser.parse_args()
     cfg, jobs = configuration()
-    if not os.environ.get("BOT_TOKEN"):
-        raise RuntimeError("Run via deploy.sh with BOT_TOKEN set")
+    if not all(os.environ.get(k) for k in ("BOT_TOKEN","OWNER_CHAT_ID","ADMIN_CHAT_ID")):
+        raise RuntimeError("Run via deploy.sh with Telegram settings")
+    owner = dotenv_values(ROOT / ".env.mcp").get("APW_ALLOWED_TELEGRAM_ID")
+    if not owner or not owner.isdigit() or not os.getenv("OPENAI_API_KEY"):
+        raise RuntimeError("Missing MCP owner or OpenAI key")
     if args.preflight:
         return
     base = "https://api.cloudflare.com/client/v4/accounts/" + cfg["CLOUDFLARE_ACCOUNT_ID"] + "/workers"
@@ -169,18 +200,31 @@ def main():
     queue = event_queue(base, headers)
     key = dotenv_values(PRIVATE / "origin.env")["APW_ORIGIN_KEY"]
     secret = hmac.digest(key.encode(), b"apw:telegram-webhook:v1", "sha256").hex()
+    hands_key = hmac.digest(key.encode(), b"apw:hands:v1", "sha256").hex()
     bundle = subprocess.check_output(
         ["node_modules/.bin/esbuild", "worker.js", "--bundle", "--format=esm",
          "--platform=browser", "--minify"], cwd=EDGE)
+    secrets = bindings()
+    database = [item for item in secrets if item["name"] in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")]
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
     if args.bootstrap:
-        metadata["bindings"] = bindings()
+        metadata["bindings"] = secrets
     else:
         metadata["keep_bindings"] = ["secret_text"]
     metadata.setdefault("bindings", []).extend([
+        {"type": "service", "name": "HANDS", "service": "apw-hands"},
+        {"type": "secret_text", "name": "APW_HAND_KEY", "text": hands_key},
+        {"type": "secret_text", "name": "APW_ALLOWED_TELEGRAM_ID", "text": owner},
+        *({"type": "secret_text", "name": field, "text": os.environ[field]}
+          for field in ("BOT_TOKEN", "ADMIN_CHAT_ID", "OWNER_CHAT_ID") if os.getenv(field)),
         {"type": "queue", "name": "EVENTS", "queue_name": QUEUE},
         {"type": "secret_text", "name": "TELEGRAM_WEBHOOK_SECRET", "text": secret},
     ])
+    upload("/scripts/apw-hands", files=hands_bundle(hands_key, database))
+    private = httpx.post(base + "/scripts/apw-hands/subdomain", headers=headers,
+                         json={"enabled": False, "previews_enabled": False}, timeout=20)
+    if not private.is_success or not private.json()["success"]:
+        raise RuntimeError("Could not disable public hand Worker URLs")
     upload("/scripts/" + NAME, files={
         "metadata": (None, json.dumps(metadata), "application/json"),
         "worker.js": ("worker.js", bundle, "application/javascript+module"),

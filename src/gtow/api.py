@@ -6,11 +6,11 @@ from contextlib import contextmanager
 import threading
 import time
 
-import requests
+from contextvars import ContextVar
+from functools import cache
 
 from src.solver.tree_policy import AVAILABLE_DEPTHS as AVAILABLE_DEPTHS, SINGLE_SIZE_GAMETYPE, nearest_mtt_depth
-from src.gtow.credentials import request_credentials, retry_after_unauthorized
-from src.gtow.cache import get as cache_get, put as cache_put, SENTINEL
+from src.gtow.cache import operation_cache, get as cache_get, put as cache_put, SENTINEL
 
 API_BASE = "https://api.gtowizard.com"
 ORIGIN = "https://app.gtowizard.com"
@@ -18,9 +18,34 @@ AVAILABLE_CASH_DEPTHS = [300, 200, 100, 60, 50, 40, 30, 25, 20]
 _TIMEOUT = 15
 _MAX_RETRIES = 2
 
-# Reuse TCP connection across requests
-_session = requests.Session()
-_session.headers.update({"origin": ORIGIN})
+
+@cache
+def _session():
+    import requests
+    session = requests.Session()
+    session.headers.update({"origin": ORIGIN})
+    return session
+
+
+_transport = ContextVar("gtow_transport", default=None)
+
+
+@contextmanager
+def request_scope(user_id, request):
+    """Bind a synchronous provider adapter and a fresh in-memory cache to this operation."""
+    if type(user_id) is not int or user_id <= 0 or not callable(request):
+        raise ValueError("Expected authenticated solver request")
+    marker = _transport.set((user_id, request))
+    try:
+        with operation_cache():
+            yield
+    finally:
+        _transport.reset(marker)
+
+
+def has_scoped_transport():
+    return _transport.get() is not None
+
 
 # Thread-local storage for per-user token override
 _thread_local = threading.local()
@@ -32,6 +57,10 @@ def set_user_token(
     user_id: int | None = None,
 ):
     """Set a per-user access token for the current thread."""
+    if scoped := _transport.get():
+        if user_id != scoped[0] or token or client_id:
+            raise ValueError("Cannot rebind solver identity")
+        return
     _thread_local.access_token = token
     _thread_local.client_id = client_id
     _thread_local.user_id = user_id
@@ -43,6 +72,8 @@ def clear_user_token():
 
 
 def current_identity():
+    if scoped := _transport.get():
+        return None, None, scoped[0]
     return (getattr(_thread_local, "access_token", None),
             getattr(_thread_local, "client_id", None),
             getattr(_thread_local, "user_id", None))
@@ -62,6 +93,11 @@ def token_scope(access_token, client_id=None, user_id=None):
 
 async def run_with_user_token(user_id, refresh_token, operation, *args, **kwargs):
     """Bind the solver identity on its worker thread, including anonymous offline work."""
+    if scoped := _transport.get():
+        if user_id != scoped[0]:
+            raise ValueError("Mismatched solver identity")
+        return operation(*args, **kwargs)
+
     import asyncio
     from src.gtow.credentials import get_user_credentials
 
@@ -77,8 +113,14 @@ async def run_with_user_token(user_id, refresh_token, operation, *args, **kwargs
 
 def _get_with_retry(
     url: str, params: dict, timeout: int = _TIMEOUT, *, post_json: bool = False,
-) -> requests.Response:
+):
     """Use request-local headers so a shared HTTP session never retains an identity."""
+    if scoped := _transport.get():
+        return scoped[1](url, params, timeout, post_json)
+
+    import requests
+    from src.gtow.credentials import request_credentials, retry_after_unauthorized
+
     token, client_id, user_id = current_identity()
     scoped = bool(token)
     if not scoped:
@@ -93,9 +135,9 @@ def _get_with_retry(
             headers["gwclientid"] = client_id
         try:
             if post_json:
-                response = _session.post(url, params=params, json=params, timeout=timeout, headers=headers)
+                response = _session().post(url, params=params, json=params, timeout=timeout, headers=headers)
             else:
-                response = _session.get(url, params=params, timeout=timeout, headers=headers)
+                response = _session().get(url, params=params, timeout=timeout, headers=headers)
             if response.status_code != 401 or auth_retried or attempt == _MAX_RETRIES:
                 return response
             if scoped and user_id is None:

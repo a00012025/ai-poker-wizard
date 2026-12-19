@@ -14,7 +14,7 @@ export async function pairedRequest(request: Request, env: SyncEnv) {
   }
   try {
     const body = await readBody(request,65536);
-    return {db:service.db,owner:auth.device.user_id,body};
+    return {db:service.db,owner:auth.device.user_id,deviceId:auth.device.id,body};
   } catch (err) {
     if (err instanceof Error && err.message === 'BODY_TOO_LARGE') return reply({error:'請縮短輸入內容'},413);
     return reply({error:'請確認輸入內容與手牌格式'},400);

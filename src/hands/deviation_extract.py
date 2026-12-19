@@ -37,7 +37,7 @@ def _optional(fn, *args, **kwargs):
 async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
                              hand_json: dict, context: dict):
     """Record each graded decision. Unavailable optional metadata does not block inserts."""
-    if hand_json.get("no_hero_hand") or not db or not db.pool:
+    if hand_json.get("no_hero_hand") or not db or not (db.pool or hasattr(db, "save_deviation")):
         return
     try:
         from src.ledger.spot_categorizer import (
@@ -119,8 +119,7 @@ async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
                 gto_best_ev_action=gto_best_ev_code,
             )
 
-            await insert_deviation(
-                pool=db.pool,
+            row = dict(
                 chat_id=chat_id,
                 hand_history_id=hh_id,
                 street=street,
@@ -137,6 +136,10 @@ async def extract_deviations(db, logger, chat_id: int, hand_id: str | None,
                 is_deviation=hero_freq is not None and hero_freq < .10,
                 meta=dm.to_jsonb() or None,
             )
+            if db.pool:
+                await insert_deviation(pool=db.pool, **row)
+            else:
+                await db.save_deviation(**row)
 
     except Exception as e:
         logger.warning(f"[chat={chat_id}] Failed to extract deviations: {e}")

@@ -2,7 +2,7 @@
 from typing import NamedTuple
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from src.gtow import api, credentials
+from src.gtow import api
 from src.gtow.action_resolver import resolve_actions_for_deviation
 from src.training.custom_url import build_custom_spot_url
 from src.training.daily_plan import TARGET
@@ -73,9 +73,15 @@ def _resolve(spot):
 def turn_link(node: str, cycle: int, *, user_id: int) -> tuple[str, str]:
     variants = TURN_VARIANTS[node]
     spot = variants[(cycle - 1) % len(variants)]
-    identity = credentials.get_user_credentials(user_id)
-    with api.token_scope(identity.access_token, identity.client_id, user_id):
+    if api.has_scoped_transport():
+        if api.current_identity()[2] != user_id:
+            raise ValueError("Mismatched solver identity")
         url, scope = _resolve(spot)
+    else:
+        from src.gtow.credentials import get_user_credentials
+        identity = get_user_credentials(user_id)
+        with api.token_scope(identity.access_token, identity.client_id, user_id):
+            url, scope = _resolve(spot)
     parts = urlsplit(url)
     params = dict(parse_qsl(parts.query))
     params["fh_trainer_session"] = str(TARGET)

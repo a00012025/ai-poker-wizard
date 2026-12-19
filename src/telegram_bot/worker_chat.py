@@ -1,0 +1,107 @@
+"""Run one authenticated private Telegram message inside the Python Worker."""
+import base64
+import logging
+
+from src.gtow.api import current_identity, has_scoped_transport
+from src.poker_session import PokerSession
+from src.provider_errors import LLM_API_ERROR_MESSAGE, is_llm_api_error
+from src.telegram_bot import hand_buttons, state
+from src.telegram_bot.delivery import _send_reply
+from src.telegram_bot.worker_store import ChatStore
+
+
+class _Replies:
+    _build_followup_markup = hand_buttons._build_followup_markup
+    _build_gto_solution_url = hand_buttons._build_gto_solution_url
+    log = logging.getLogger("worker.telegram")
+
+    def __init__(self, uid, session, tg):
+        self.uid, self.session_manager, self.tg = uid, session, tg
+        self.status_id = None
+        self.sent_summary = False
+
+    @staticmethod
+    def _rows_to_markup(rows):
+        return {"inline_keyboard": rows} if rows else None
+
+    async def send(self, text, **options):
+        if options.get("reply_markup") is None:
+            options.pop("reply_markup", None)
+        return await self.tg("sendMessage", dict(chat_id=self.uid, text=text, **options))
+
+    async def status(self, text=None):
+        try:
+            if self.status_id:
+                body = dict(chat_id=self.uid, message_id=self.status_id)
+                if text:
+                    await self.tg("editMessageText", dict(body, text=text))
+                else:
+                    await self.tg("deleteMessage", body)
+                    self.status_id = None
+            elif text and not self.sent_summary:
+                self.status_id = (await self.send(text))["message_id"]
+        except Exception:
+            # An expired status card should not interrupt delivery.
+            pass
+
+    async def summary(self, text):
+        await self.status()
+        markup = hand_buttons._build_gto_link_markup(self, self.uid)
+        await _send_reply(self.send, text, self.log, "summary", markup, timeout=None, timed_out=TimeoutError)
+        self.sent_summary = True
+
+    async def final(self, response, photo):
+        await self.status()
+        if photo:
+            markup = self._build_followup_markup(self.uid, include_gto_link=not self.sent_summary)
+        else:
+            response, markup = hand_buttons._finalize_followups(
+                self, self.uid, response, include_gto_link=not self.sent_summary)
+        await _send_reply(self.send, response, self.log, "coach", markup, timeout=None, timed_out=TimeoutError)
+
+
+async def chat(uid, body, client, rest, tg):
+    """Only hand off before performing I/O. The caller owns the delivery lease."""
+    msg = body["message"]
+    sender = msg.get("from") or {}
+    target = msg.get("chat") or {}
+    photo = msg.get("photo")
+    text = msg.get("text") or ""
+    if (type(uid) is not int or not has_scoped_transport() or current_identity()[2] != uid
+            or sender.get("id") != uid or sender.get("is_bot") or target.get("id") != uid
+            or target.get("type") != "private" or "message_thread_id" in msg
+            or "media_group_id" in msg or text.startswith("/") or not (text or photo)):
+        return {"fallback": True}
+
+    session = PokerSession(db=ChatStore(uid, rest), client=client)
+    packed = base64.b64decode(body["state"]) if body.get("state") else None
+    live, resend = state.decode(session, uid, packed)
+    if live or resend or session.pending_images:
+        return {"fallback": True}
+
+    replies = _Replies(uid, session, tg)
+    try:
+        await rest("POST", "/message_logs", dict(chat_id=uid, message_type="photo" if photo else "text"))
+    except Exception:
+        pass
+    checkpoint = session.history_checkpoint(uid)
+    try:
+        common = dict(user_id=uid, send_gto_callback=replies.summary)
+        if photo:
+            await replies.status("🔍 正在下載圖片...")
+            image = await tg("download", {"file_id": photo[-1]["file_id"]})
+            answer = await session.send_image_message(
+                uid, image, user_text=msg.get("caption") or "", status_callback=replies.status, **common)
+        else:
+            answer = await session.send_message(uid, text, on_status=replies.status, **common)
+        if not answer or not answer.strip():
+            raise ValueError("No reply")
+        await replies.final(answer, bool(photo))
+    except Exception as exc:
+        session.restore_history(uid, checkpoint)
+        await replies.status()
+        await replies.send(LLM_API_ERROR_MESSAGE if is_llm_api_error(exc)
+                           else "❌ 無法完成這次分析，請稍後再試。")
+
+    packed = state.encode(session, uid)
+    return {"state": base64.b64encode(packed).decode() if packed else None}

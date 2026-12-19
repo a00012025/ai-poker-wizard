@@ -85,3 +85,53 @@ def test_short_allin_is_call_not_a_second_raise(read):
     assert [a["action"] for a in actions] == ["R28.4", "C", "F"]
     assert actions[0]["allin"]
     assert parsed["effective_bb"] == 15.2
+
+
+@pytest.mark.integration
+def test_worker_reads_replay_without_site_packages(tmp_path, replay):
+    import json
+    from pathlib import Path
+    import subprocess
+    import sys
+
+    replay.update(player_stacks=[1.8, 16, 20, 23, 9, 6], extra="ignored", phase="FT")
+    result = subprocess.run([sys.executable, "-B", "-S", "-c", """
+import asyncio, json, logging, sys
+sys.path.insert(0, sys.argv[1])
+from src.ocr.image_reader import parse_screenshot
+
+hand = json.load(sys.stdin)
+reads = iter([{"hand": hand}, {"hero_hand": "4dTd", "hero_position": "BTN"}])
+async def read(*args, **kwargs):
+    return next(reads)
+
+result = asyncio.run(parse_screenshot(7, b"png", "", mime_type="image/png", db=None,
+    read_json=read, logger=logging.getLogger()))
+print(json.dumps(result))
+""", str(Path(__file__).resolve().parents[1])], cwd=tmp_path, input=json.dumps(replay),
+        stdout=subprocess.PIPE, text=True, check=True)
+    hand = json.loads(result.stdout)
+    assert hand["phase"] == "FT" and hand["tournament_type"] == "icm"
+    assert hand["hero_starting_stack"] == 23 and all(type(x) is float for x in hand["player_stacks"])
+
+
+@pytest.mark.parametrize("change", [
+    {"players_at_table": 6.0}, {"dealt": 1}, {"possible_ft": 0}, {"uncertain": "false"},
+    {"preflop_actions": []}, {"game_format": "MTT"}, {"phase": []},
+    {"hero_hand": "Td4d\n"}, {"hero_position": None},
+    *[{"player_stacks": [1.8, 16, 20, bad, 9, 6]} for bad in ("23", True, 0, -1, float("inf"), 10**400)],
+    {"streets": [{}]}, {"streets": [None]}, {"streets": [{"actions": []}] * 4},
+    {"streets": [{"card": 1, "actions": []}]}, {"streets": [{"actions": [None]}]},
+    {"streets": [{"actions": [{"position": ["BB"], "action": "X"}]}]},
+])
+def test_strict_wire_types_are_not_coerced(read, replay, change):
+    assert read(replay | change) is None
+
+
+@pytest.mark.parametrize("confirmation", [
+    {"hero_hand": "Td4d", "hero_position": "BTN", "uncertain": 0},
+    {"hero_hand": "Td4d", "hero_position": "BTN", "uncertain": True},
+    {"hero_hand": "Td4d"},
+])
+def test_strict_confirmation(read, replay, confirmation):
+    assert read(replay, confirmation) is None

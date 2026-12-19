@@ -111,6 +111,22 @@ def review_drill_spots(hand: dict, hand_id: str) -> list[dict]:
     return options
 
 
+def shared_hand_options(hand_id: str, detail: dict):
+    from src.companion.errors import InputError
+    from src.gtow.reconstruct import reconstruct_analyze_hand
+
+    row = hand_row_from_analyze_detail(hand_id, detail)
+    if not row:
+        raise InputError("無法從你的 GTOW Analyze 讀取這手牌")
+    hand = reconstruct_analyze_hand(row, detail)
+    return hand, {o["callback_data"]: o for o in review_drill_spots(hand, hand_id)}
+
+
+def preview(hand_id: str, detail: dict) -> dict:
+    _, options = shared_hand_options(hand_id, detail)
+    return {"options": [dict(id=k, label=o["label"]) for k, o in options.items()]}
+
+
 def build_review_drill_url(
     hand: dict,
     option: dict,

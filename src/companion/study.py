@@ -5,12 +5,11 @@ import time
 from src.coach.context import _numbered_spots
 from src.coach.followups import extract_followups, suggested_questions
 from src.companion.errors import InputError
-from src.database import Database
-from src.gtow.api import run_with_user_token
+from src.gtow.api import current_identity, has_scoped_transport, run_with_user_token
 from src.gtow.solution_url import build_last_node_url
 from src.hands.parsing import new_review_hand
 from src.poker_session import PokerSession
-from src.post_session.hand_analysis import HandAnalysisService
+from src.solver.decision import DecisionReader
 from src.solver.gto_formatter import _action_label
 from src.solver.strategy import (
     _get_action_strategy_frequencies, action_values, combo_index_for_hand, normalize_hand_name,
@@ -43,7 +42,7 @@ def decisions(context):
     combo = None if context.get("no_hero_hand") else hand.get("hero_hand")
     cards = []
     for street, index, spot in _numbered_spots(context):
-        service = HandAnalysisService(solution_formatter=partial(_actions, preflop=street == "preflop"))
+        service = DecisionReader(solution_formatter=partial(_actions, preflop=street == "preflop"))
         node = service.cached_decision(context, hand, street, index, combo, {})
         actions = node.get("actions", []) if node["status"] == "ok" else []
         notes = [node.get("solver_context_warning"), node.get("multiway_note")]
@@ -64,20 +63,26 @@ def _field(body, name, limit):
     return value.strip()
 
 
-async def handle(pool, uid, path, body):
+async def handle(pool, uid, path, body, *, client=None, db=None, coach_mcp=None):
     if path not in ("/study/analyze", "/study/followup"):
         raise InputError("不支援這項查詢。")
     text = _field(body, "text", 12000)
     answer = _field(body, "answer", 1000)
     question = _field(body, "question", 2000) if path == "/study/followup" else None
-    db = Database()
-    db.pool = pool
-    token = await db.get_user_gto_token(uid)
-    if not token:
-        raise InputError("請先同步自己的 GTO Wizard 帳號。")
+    if client is None:
+        from src.database import Database
+        db = Database()
+        db.pool = pool
+        token = await db.get_user_gto_token(uid)
+        if not token:
+            raise InputError("請先同步自己的 GTO Wizard 帳號。")
+    else:
+        if type(uid) is not int or not has_scoped_transport() or current_identity()[2] != uid:
+            raise InputError("請先同步自己的 GTO Wizard 帳號。")
+        token = None
 
     # No access to the Telegram chat history or its saved-hand tools.
-    session = PokerSession()
+    session = PokerSession(client=client, coach_mcp=coach_mcp)
     usage = {}
     started = time.monotonic()
     try:
@@ -114,7 +119,7 @@ async def handle(pool, uid, path, body):
                 "decisions": cards, "questions": questions, "url": url}
     finally:
         await session.aclose()
-        if usage.get("api_calls"):
+        if db is not None and usage.get("api_calls"):
             await session._record(db.log_token_usage, chat_id=uid, request_type="extension_study",
                                   model="openai", latency_ms=int((time.monotonic() - started) * 1000),
                                   **usage)

@@ -1,3 +1,11 @@
+import { executeTicket } from "./execute.ts";
+import {handChecks, handHandlers} from "./hands.ts";
+import { canReadGTOW } from "./gtow.ts";
+import { trainingHandlers, handleTrainingCron } from "./training_sync.ts";
+import { submitFetch } from './submit.ts';
+import { trainingFetch } from './training.ts';
+import { handleTelegram } from './telegram.ts';
+import { handleCron } from './cron.ts';
 import { operationResultFetch } from "./operations.ts";
 import { libraryFetch } from "./library.ts";
 import { syncFetch } from './sync.ts';
@@ -7,20 +15,21 @@ const origin = 'https://origin.ai-poker-wizard.app';
 const syncPaths = new Set(['/health','/pair/exchange','/device','/status','/token','/ingest','/ingest/status']);
 const unavailable = () => Response.json({error:'服務暫時無法使用'}, {status:503});
 
-async function relay(env, path, body, authorization = '') {
-  const result = await fetch(origin + path, {
-    method: 'POST', redirect: 'manual',
-    headers: {'X-APW-Origin':env.APW_ORIGIN_KEY, 'Content-Type':'application/json', Authorization:authorization},
-    body,
-  });
-  if (result.status >= 300 && result.status < 400) {
-    return Response.json({error:'UNEXPECTED_REDIRECT'}, {status:502});
-  }
-  return result;
-}
-
 async function deliver(env, event) {
-  const result = await relay(env, '/v1/events', JSON.stringify(event));
+  if (event.kind === 'telegram' && await handleTelegram(event.update,env)) return;
+  if (event.kind === 'cron' && await handleCron(event,env)) return;
+  if (event.kind === 'cron' && await handleTrainingCron(event,env)) return;
+  if (event.kind === "operation") {
+    const handled = await executeTicket(event, env,
+      {...trainingHandlers, ...handHandlers}, {...handChecks(env), "training/sync":canReadGTOW});
+    if (handled) return;
+  }
+
+  const result = await fetch(origin + '/v1/events', {
+    method:'POST', redirect:'manual',
+    headers:{'X-APW-Origin':env.APW_ORIGIN_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify(event),
+  });
   // The origin streams whitespace while processing long imports. A broken
   // stream, even with HTTP 200, cannot acknowledge an incomplete operation.
   if (!result.ok || (await result.text()).trim() !== 'OK') throw new Error('Event incomplete');
@@ -63,13 +72,8 @@ export default {
       if (Number(request.headers.get('Content-Length')) > 65536) return new Response(null,{status:413});
       if (path.startsWith("/v1/library")) return await libraryFetch(request, env);
       if (path === "/v1/operations/result") return await operationResultFetch(request, env);
-      const response = await relay(env, path, request.body, request.headers.get('Authorization') || '');
-      if (response.status === 202 && response.headers.get('X-APW-Enqueue') === '1') {
-        const {ticket} = await response.json();
-        await env.EVENTS.send({kind:'operation',ticket});
-        return Response.json({ticket},{status:202,headers:{'Cache-Control':'no-store'}});
-      }
-      return response;
+      if (path === '/v1/training') return await trainingFetch(request,env);
+      return await submitFetch(request,env);
     } catch {
       return unavailable();
     }

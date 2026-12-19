@@ -1,4 +1,4 @@
-"""ASGI entry for authenticated Cloudflare queue deliveries and extension requests."""
+"""ASGI entry for authenticated Cloudflare queue deliveries."""
 import asyncio
 from contextlib import asynccontextmanager
 import hmac
@@ -25,7 +25,6 @@ async def lifespan(app):
     if len(os.environ["APW_ORIGIN_KEY"]) < 32:
         raise RuntimeError("Missing origin authentication")
     os.environ["POKER_BOT_PROCESS"] = "1"
-    api.get_sync_pepper()
     await main.db.connect()
     session = PokerSession(db=main.db)
     try:
@@ -94,5 +93,4 @@ async def events(request):
 def create_app():
     return Starlette(lifespan=lifespan, routes=[
         Route("/v1/events", events, methods=["POST"]),
-        Route("/v1/{path:path}", api.dispatch, methods=["POST"]),
     ])

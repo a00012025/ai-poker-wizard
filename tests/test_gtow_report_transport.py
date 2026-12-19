@@ -7,7 +7,7 @@ from src.gtow import api
 
 def test_report_posts_matching_query_and_json_with_scoped_credentials(monkeypatch):
     transport = Mock()
-    monkeypatch.setattr(api, "_session", transport)
+    monkeypatch.setattr(api, "_session", lambda: transport)
     transport.post.return_value.status_code = 200
     url = f"{api.API_BASE}/v4/aggregated-report/"
     params = {"depth": 20.125, "board": "Jd7h4d", "flop_actions": "X-R1.8-C", "stacks": ""}

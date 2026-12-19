@@ -70,3 +70,10 @@ def test_test_files_are_never_misclassified_as_production():
         "src/test_helper.py",
         "tests/test_chat.py",
     ]
+
+
+def test_worker_runtime_requires_behavior_tests():
+    production, tests = classify_changes(["cloudflare/worker.js", "cloudflare/execute.ts",
+                                          "cloudflare/entry.py", "cloudflare/worker.test.mjs"])
+    assert production == ["cloudflare/entry.py", "cloudflare/execute.ts", "cloudflare/worker.js"]
+    assert tests == ["cloudflare/worker.test.mjs"]
