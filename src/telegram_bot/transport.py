@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from .markup import InlineKeyboardButton, InlineKeyboardMarkup
+from .markup import BadRequest, InlineKeyboardButton, InlineKeyboardMarkup, expired_callback
 
 
 class Telegram:
@@ -102,11 +102,20 @@ class Callback:
         self.data = raw.get("data") or ""
         self.id = raw["id"]
         self.from_user = user
+        self.answered = raw.get("answered") is True
 
     async def answer(self, text=None, **options):
-        return await self.message.api.call(
-            "answerCallbackQuery", callback_query_id=self.id, text=text, **options
-        )
+        if not self.answered:
+            try:
+                return await self.message.api.call(
+                    "answerCallbackQuery", callback_query_id=self.id, text=text, **options
+                )
+            except BadRequest as exc:
+                if not expired_callback(exc):
+                    raise
+        if text and (options.get("show_alert") or not self.answered):
+            return await self.message.reply_text(text)
+        return True
 
     async def edit_message_text(self, text, **options):
         return await self.message.edit_text(text, **options)

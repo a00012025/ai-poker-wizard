@@ -1,11 +1,12 @@
-import {deliverReply} from "./telegram_delivery.ts";
+import {deliverReply,type TelegramRPC} from "./telegram_delivery.ts";
 import copy from "../src/telegram_bot/onboarding.json" with {type:"json"};
-import {createClient, type SupabaseClient} from '@supabase/supabase-js';
+import {createClient} from '@supabase/supabase-js';
 import {syncService, type SyncEnv} from '../supabase/functions/gtow-sync/handler.ts';
-import {solverAccount} from './gtow.ts';
+import {solverAccount,parseAccount,type AccountRow} from './gtow.ts';
 import type {Update} from './telegram.ts';
 
 export type ChatEnv = SyncEnv & {
+  TELEGRAM_DB?:TelegramRPC & {account(uid:number):Promise<AccountRow|null>};
   ADMIN_CHAT_ID?:string;
   OWNER_CHAT_ID?:string;
   APW_ALLOWED_TELEGRAM_ID?:string;
@@ -13,6 +14,7 @@ export type ChatEnv = SyncEnv & {
   APW_HAND_KEY?:string;
   HANDS?:{fetch(url:string,init:RequestInit):Promise<Response>};
 };
+export type AccountLookup=(uid:number)=>ReturnType<typeof solverAccount>;
 type Message=NonNullable<Update['message']>;
 type Lease={p_update:number,p_lease:string};
 type Result={state?:string|null,fallback?:boolean};
@@ -26,7 +28,12 @@ function ordinary(msg:Message) {
     (msg.text??msg.caption??'').trim());
 }
 
-async function analyze(db:SupabaseClient, lease:Lease, hands:NonNullable<ChatEnv['HANDS']>,
+export async function accountFor(env:ChatEnv,uid:number) {
+  if(env.TELEGRAM_DB) return parseAccount(await env.TELEGRAM_DB.account(uid),uid);
+  return solverAccount(syncService(env,createClient).db,uid);
+}
+
+async function analyze(db:TelegramRPC, lease:Lease, hands:NonNullable<ChatEnv['HANDS']>,
                        key:string, payload:object) {
   const stop=new AbortController();
   const deadline=setTimeout(()=>stop.abort(),5*60_000);
@@ -58,14 +65,15 @@ async function analyze(db:SupabaseClient, lease:Lease, hands:NonNullable<ChatEnv
   }
 }
 
-export async function processChat(message:Message,id:number,user:NonNullable<Message['from']>,env:ChatEnv,clear=false) {
+export async function processChat(message:Message,id:number,user:NonNullable<Message['from']>,
+                                  env:ChatEnv,clear=false,lookup?:AccountLookup) {
   const uid=user.id;
   if (!env.HANDS || !env.APW_HAND_KEY) return false;
   if (!clear && (!env.ADMIN_CHAT_ID || !env.APW_ALLOWED_TELEGRAM_ID ||
       [env.ADMIN_CHAT_ID,env.OWNER_CHAT_ID,env.APW_ALLOWED_TELEGRAM_ID].includes(String(uid)) ||
       !ordinary(message))) return false;
-  const {db}=syncService(env,createClient);
-  const account=clear?null:await solverAccount(db,uid);
+  const db=env.TELEGRAM_DB??syncService(env,createClient).db;
+  const account=clear?null:await (lookup?lookup(uid):accountFor(env,uid));
   const guide=!clear && !account;
   if (guide && !env.BOT_TOKEN) return false;
   const access=account?.access??null;
@@ -85,7 +93,9 @@ export async function processChat(message:Message,id:number,user:NonNullable<Mes
       {uid,path:'telegram/chat',body:{message,state:data.state},access});
     if (result.fallback===true) return false;
     if (result.state!==null && !result.state) throw new Error('Missing chat state');
-    const saved=await db.rpc('finish_telegram_chat',{...lease,p_state:result.state});
+    const saved=result.state===data.state
+      ?await db.rpc('finish_telegram_command',{...lease,p_sent:true})
+      :await db.rpc('finish_telegram_chat',{...lease,p_state:result.state});
     if (saved.error || saved.data!==true) throw new Error('Chat save failed');
     completed=true;
     return true;

@@ -77,15 +77,24 @@ def test_page_navigation_does_not_overwrite_a_concurrent_hand_correction(callbac
     live_flow.load_session.return_value = {"id": 42, "chat_id": 99, "result": stale}
     update.callback_query.edit_message_text = AsyncMock()
     db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE live_sessions(id INTEGER, page INTEGER, result_json TEXT)")
-    db.execute("INSERT INTO live_sessions VALUES (42, 0, 'corrected')")
+    db.row_factory = sqlite3.Row
+    db.execute("CREATE TABLE live_sessions(id INTEGER, chat_id INTEGER, page INTEGER, result_json TEXT)")
+    corrected = json.dumps(_mk_result(PER_PAGE + 2))
+    db.execute("INSERT INTO live_sessions VALUES (42, 99, 0, ?)", (corrected,))
+    db.execute("INSERT INTO live_sessions VALUES (43, 98, 0, ?)", (corrected,))
 
     async def execute(sql, *args):
-        db.execute(sql, {str(i): v for i, v in enumerate(args, 1)})
+        return db.execute(sql, {str(i): v for i, v in enumerate(args, 1)}).fetchone()
 
-    bot.db.pool.execute = execute
+    pool = bot.db.pool
+    pool.fetchrow = pool.execute = AsyncMock(side_effect=execute)
     click("lvpg:42:1")
-    assert db.execute("SELECT page, result_json FROM live_sessions").fetchone() == (1, "corrected")
+    assert tuple(db.execute("SELECT page, result_json FROM live_sessions WHERE id=42").fetchone()) == (1, corrected)
+    assert pool.fetchrow.await_count + live_flow.load_session.await_count == 1
+    assert f"{PER_PAGE + 2} 手" in update.callback_query.edit_message_text.await_args.args[0]
+    click("lvpg:43:1")
+    assert db.execute("SELECT page FROM live_sessions WHERE id=43").fetchone()[0] == 0
+    update.callback_query.edit_message_text.assert_awaited_once()
     db.close()
     assert "第 2/2 頁" in update.callback_query.edit_message_text.await_args.args[0]
 
@@ -351,3 +360,49 @@ def test_hand_2_ato_snapped_river_is_review_only_and_preserves_other_errors(othe
     river = next(line for line in html.splitlines() if "river" in line)
     assert all(part in river for part in ("≈", "BET 3bb", "6bb", "Check", "100%", "估算", "0.43bb", "不計分"))
     assert json.dumps(result) == original
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("data", ["lvs:42", "qpg:0", "qex:12", "qsrc:12", "daily:plan"])
+def test_menu_delivery_does_not_wait_for_slow_callback_ack(callback, data):
+    from types import SimpleNamespace
+    from src.telegram_bot import daily
+
+    bot, update, context, _ = callback
+    update.effective_user = update.effective_chat
+    query = update.callback_query
+    query.data = data
+    delivered = asyncio.Event()
+
+    async def notify(*args, **kwargs):
+        delivered.set()
+        return SimpleNamespace(message_id=101)
+
+    async def ack(*args, **kwargs):
+        await delivered.wait()
+
+    query.answer.side_effect = ack
+    query.edit_message_text = AsyncMock(side_effect=notify)
+    context.bot.send_message.side_effect = notify
+    bot.db.pool.fetch = AsyncMock(return_value=[])
+    bot.db.pool.fetchrow = AsyncMock(return_value={
+        "kind": "review", "ref_hand_id": None, "label": "review", "source_hands": []})
+    live_flow.load_session.return_value = {"id": 42, "chat_id": 99, "result": _mk_result(1)}
+    handler = daily.show(bot, update, context) if data.startswith("daily:") else bot.handle_live_button(update, context)
+    asyncio.run(asyncio.wait_for(handler, 2))
+    assert delivered.is_set()
+    query.answer.assert_awaited_once()
+
+
+@pytest.mark.integration
+def test_repeated_queue_page_acknowledges_unchanged_menu(callback):
+    from src.telegram_bot.markup import BadRequest
+
+    bot, update, context, _ = callback
+    query = update.callback_query
+    query.data = "qpg:0"
+    query.edit_message_text = AsyncMock(side_effect=BadRequest("Message is not modified"))
+    bot.db.pool.fetch = AsyncMock(return_value=[])
+    asyncio.run(bot.handle_live_button(update, context))
+    query.answer.assert_awaited_once()
+    context.bot.send_message.assert_not_awaited()

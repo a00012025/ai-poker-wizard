@@ -40,30 +40,6 @@ def test_practice_mutations_reject_other_paths_and_never_retry_ambiguous_write()
     assert calls == [("https://api.gtowizard.com/v1/poker/practice/drills/", "POST", "manual")]
 
 
-def test_rest_only_sends_private_keys_to_bound_project_and_never_follows_redirects():
-    from src.worker_io import Services
-    from types import SimpleNamespace
-    calls = []
-
-    async def text():
-        return '"H123"'
-
-    async def fetch(url, **options):
-        calls.append((url, options))
-        return SimpleNamespace(status=200, text=text)
-
-    service = Services(fetch, SimpleNamespace(SUPABASE_URL="https://db.test", SUPABASE_SERVICE_ROLE_KEY="key"))
-    assert asyncio.run(service.rest("POST", "/rpc/save_chat_hand", {"p_user": 42})) == "H123"
-    for path in ["//other", "/users", "/rpc/../../", "/rpc/not_a_function"]:
-        with pytest.raises(ValueError):
-            asyncio.run(service.rest("POST", path, {}))
-    assert len(calls) == 1
-    url, options = calls[0]
-    assert url == "https://db.test/rest/v1/rpc/save_chat_hand"
-    assert options["redirect"] == "manual"
-    assert options["headers"]["apikey"] == "key"
-
-
 def test_bot_rejects_offsite_file_paths_before_downloading():
     from src.worker_io import Services
     from types import SimpleNamespace

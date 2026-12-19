@@ -257,10 +257,12 @@ def test_delivery_failure_restores_history(chat, monkeypatch, source):
             )
         )
         assert any("telegram send failed" in text for text in status.edits)
+        assert not status.deleted
     elif source == "text":
         session.send_message = send
         asyncio.run(bot._handle_message_inner(update, SimpleNamespace()))
         failure.assert_awaited()
+        assert not status.deleted
     else:
         session.analyze_parsed_hand = AsyncMock(return_value={})
         session.coach_parsed_hand = send
@@ -466,3 +468,45 @@ def test_followup_question_visible_while_keyboard_removal_pending():
     _, click = _followup(AsyncMock(return_value="answer"), send, remove)
     asyncio.run(asyncio.wait_for(click(), 3))
     assert sent.is_set()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("route", ["text", "photo", "document", "unpaired", "start"])
+def test_response_can_complete_while_profile_write_is_pending(chat, route):
+    from src.telegram_bot.commands import start_command
+
+    bot, update, _ = chat
+    delivered = asyncio.Event()
+
+    async def record(*args):
+        await delivered.wait()
+
+    async def send(text, **options):
+        if text == "answer" or route in {"unpaired", "start"}:
+            delivered.set()
+        return FakeStatus()
+
+    bot.db.upsert_user.side_effect = record
+    update.message.reply_text.side_effect = send
+    bot.session_manager.send_image_message = AsyncMock(return_value="answer")
+    bot.session_manager.send_message = AsyncMock(return_value="answer")
+    if route in {"photo", "document"}:
+        image = SimpleNamespace(file_name="test.png", mime_type="image/png", get_file=AsyncMock())
+        image.get_file.return_value.download_as_bytearray.return_value = b"image"
+        update.message.caption = ""
+        update.message.photo = [image] if route == "photo" else []
+        update.message.document = image if route == "document" else None
+        turn = bot.handle_upload(update, None)
+    elif route == "start":
+        turn = start_command(bot, update, None)
+    else:
+        if route == "unpaired":
+            bot.db.get_user_gto_token.return_value = None
+        turn = bot.handle_message(update, None)
+    asyncio.run(asyncio.wait_for(turn, 3))
+    assert delivered.is_set()
+    bot.db.upsert_user.assert_awaited_once_with(7, "user", "User")
+    if route in {"photo", "document", "text"}:
+        bot.db.log_message.assert_awaited_once_with(42, route)
+    else:
+        bot.db.log_message.assert_not_awaited()

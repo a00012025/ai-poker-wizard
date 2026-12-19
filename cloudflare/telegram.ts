@@ -1,5 +1,5 @@
 import {deliverReply} from "./telegram_delivery.ts";
-import {processChat, type ChatEnv} from './telegram_chat.ts';
+import {processChat, type ChatEnv, type AccountLookup} from './telegram_chat.ts';
 import {createClient} from '@supabase/supabase-js';
 import {hmacHex, syncService} from '../supabase/functions/gtow-sync/handler.ts';
 import copy from '../src/telegram_bot/onboarding.json' with {type:'json'};
@@ -55,21 +55,22 @@ function reply(command:string, code:string, prefix:string|null, data:{devices:De
 
 // Leave groups, addressed commands, callbacks
 // and topic routing to PTB, which also uses the telegram_updates lease.
-export async function handleTelegram(update:Update, env:ChatEnv) {
+export async function handleTelegram(update:Update, env:ChatEnv, lookup?:AccountLookup) {
   const msg=update?.message, user=msg?.from, entity=msg?.entities?.[0];
   if (msg?.chat?.type!=='private' || !user || user.is_bot ||
       !Number.isSafeInteger(user.id) || user.id<=0 || user.id!==msg.chat.id ||
       !Number.isSafeInteger(update.update_id) || 'message_thread_id' in msg) return false;
-  if (entity?.type!=='bot_command' || entity.offset!==0) return processChat(msg,update.update_id,user,env);
+  if (entity?.type!=='bot_command' || entity.offset!==0) return processChat(msg,update.update_id,user,env,false,lookup);
   if (!msg.text) return false;
-  const [command,...args]=msg.text.toLowerCase().split(/\s+/);
+  const [command,...args]=msg.text.trimEnd().toLowerCase().split(/\s+/);
   if (entity.length!==command.length || (args.length && command!=='/revoke')) return false;
-  if (command==='/clear') return processChat(msg,update.update_id,user,env,true);
+  if (command==='/clear') return msg.text.length===entity.length && processChat(msg,update.update_id,user,env,true);
   const raw=args.join('');
   const prefix=command==='/revoke' && /^[a-f0-9]{8,32}$/.test(raw)?raw:null;
   if (!['/start','/help','/pair','/devices','/revoke'].includes(command)) return false;
   if (!env.BOT_TOKEN) throw new Error('Missing Telegram binding');
-  const {db,pepper}=syncService(env,createClient);
+  const {db:rest,pepper}=syncService(env,createClient);
+  const db=env.TELEGRAM_DB??rest;
   const code=command==='/pair'?pairCode():'';
   const claim={p_update:update.update_id,p_lease:crypto.randomUUID()};
   const {data,error}=await db.rpc('claim_telegram_command',{

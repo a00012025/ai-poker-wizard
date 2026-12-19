@@ -3,6 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 from src.worker_io import Services
+from src.worker_pool import Pool
 from src.companion import study
 from src.companion.errors import InputError
 from src.gtow.api import request_scope
@@ -40,19 +41,18 @@ async def dispatch(event, fetch, env):
                     response["result"] = local_tool(path[4:], body)
                 elif path == "telegram/chat":
                     from src.telegram_bot.worker_chat import chat
-                    from src.worker_pool import Pool
                     from functools import partial
                     from src.gtow.worker_binding import renew_access
 
                     pool = Pool(env.SQL, env.APW_DB_KEY, uid) if event["access"] else None
                     if pool:
                         provider.renew = partial(renew_access, pool, uid, services.exchange_gtow)
-                    response["result"] = await chat(uid, body, services.client, services.rest, services.tg,
+                    response["result"] = await chat(uid, body, services.client, services.tg,
                                                     pool=pool, coach=services.coach)
                 elif path in ("training/start", "training/change"):
                     from src.companion.training import worker_training
                     response["result"] = await worker_training(
-                        uid, path, body, provider.practice, services.rest)
+                        uid, path, body, provider.practice, Pool(env.SQL, env.APW_DB_KEY, uid))
                 elif path.startswith("drills/"):
                     response["result"] = await worker_drill(uid, path, body, provider.practice)
                 else:

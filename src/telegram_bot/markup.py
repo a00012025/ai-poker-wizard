@@ -29,3 +29,8 @@ except ModuleNotFoundError:
 
     def escape_markdown(text, version=1):
         return re.sub(r"([_*\x60\[])", r"\\\1", text)
+
+
+def expired_callback(exc):
+    reason = str(exc).lower()
+    return "query is too old" in reason or "query id is invalid" in reason

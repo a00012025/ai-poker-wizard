@@ -8,11 +8,11 @@ Chrome 116 以上的安裝與操作見 [Extension README](../chrome-extension/RE
 |---|---|
 | `ai-poker-wizard.app` | `apw-site` 提供官網、隱私及支援頁 |
 | `api.ai-poker-wizard.app` | `apw-api` 處理裝置配對、同步、匯入入列、訓練進度、收藏與查詢票取件。舊版 Extension 的 Supabase Edge Function `gtow-sync` 仍共用同步 handler |
-| `/telegram` | 驗證 Telegram secret 後分派事件。Supabase 保存對話、每個 chat 的互斥狀態與 update_id 去重紀錄 |
+| `/telegram` | 驗證 Telegram secret 後直接處理一般私訊指令和選單按鈕。耗時分析等任務入列後先回傳處理提示，含 settoken 的更新禁止入列。Supabase 保存對話、每個 chat 的互斥狀態與 update_id 去重紀錄 |
 | `apw-events` | Cloudflare Queue 交由 `apw-api` 消費。Extension 的耗時查詢只傳票號，憑證留在服務端 |
-| `apw-hands` | 私有 Python Worker 執行手牌分析、Vision、教練、訓練、Telegram、MCP 工具、匯入與週報。每次請求只綁定該使用者的 GTOW 授權 |
+| `apw-hands` | 私有 Python Worker 執行手牌分析、Vision、教練、訓練、Telegram、MCP 工具、匯入與週報。每次請求只綁定該使用者的 GTOW 授權，資料庫操作走會員範圍的 SQL binding，不配置 Supabase service role 金鑰 |
 | `apw-ranges` | 私有服務分批查詢訓練手牌範圍，透過 service binding 供排程與 Telegram 呼叫 |
-| `apw-db` | 私有服務透過內部 RPC 提供 PostgreSQL 操作及解題模式目錄。Hyperdrive `apw-transactions` 連至 Supabase，停用查詢快取以維持交易語意 |
+| `apw-db` | 私有服務透過內部 RPC 提供 PostgreSQL 操作及解題模式目錄。公開入口透過私有 TelegramDB binding 呼叫固定的 Telegram 函式和單人帳號查詢。Hyperdrive `apw-transactions` 連至 Supabase，停用查詢快取以維持交易語意 |
 | `mcp.ai-poker-wizard.app/mcp` | `apw-mcp` 使用 zone route。驗證 Auth0 權杖、使用者與 scope，提供探索、教練指南、資源與工具分派。限 owner 與受邀的 Telegram ID |
 
 正式流量無需本機常駐程序、Docker、Cloudflare Tunnel 或 Tailscale。MCP 的 zone route 仍需該主機名稱的 Cloudflare 代理 DNS 記錄，清理 Tunnel 時保留可用的代理記錄。三個私有 Worker 只允許 service binding，勿開啟公開網域或 workers.dev。

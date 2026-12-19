@@ -205,13 +205,14 @@ def main():
     mcp_files = deploy_mcp.bundle(EDGE, mcp, hands_key, database, catalog)
     db_id = hyperdrive.provision(account, headers, os.environ["SUPABASE_CONN"], project_ref())
     db_key = hmac.digest(key.encode(), b"apw:private-db:v1", "sha256").hex()
-    services = deploy_nodes.services(EDGE, ROOT, hands_key, db_key, db_id, database, owner, catalog)
+    services = deploy_nodes.services(EDGE, ROOT, hands_key, db_key, db_id, owner, catalog)
     queue = event_queue(base, headers)
     metadata = {"main_module": "worker.js", "compatibility_date": "2026-10-01"}
     metadata["bindings"] = secrets
 
     metadata.setdefault("bindings", []).extend([
         {"type": "service", "name": "HANDS", "service": "apw-hands"},
+        {"type": "service", "name": "TELEGRAM_DB", "service": "apw-db", "entrypoint": "TelegramDB"},
         {"type": "secret_text", "name": "APW_HAND_KEY", "text": hands_key},
         {"type": "secret_text", "name": "APW_ALLOWED_TELEGRAM_ID", "text": owner},
         *({"type": "secret_text", "name": field, "text": os.environ[field]}

@@ -138,24 +138,23 @@ async def insert_deviation(
 ) -> None:
     """Insert a single deviation row. ON CONFLICT DO NOTHING (idempotent)."""
     try:
-        async with pool.acquire() as conn:
-            await conn.execute(
-                """
-                INSERT INTO deviations (
-                    chat_id, hand_history_id, street, action_index,
-                    spot_category, position, hero_action, gto_action,
-                    hero_freq, gto_freq, ev_loss_estimate,
-                    board_texture, effective_bb, is_deviation, meta, played_at
-                )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-                ON CONFLICT (hand_history_id, street, action_index) DO NOTHING
-                """,
+        await pool.execute(
+            """
+            INSERT INTO deviations (
                 chat_id, hand_history_id, street, action_index,
                 spot_category, position, hero_action, gto_action,
                 hero_freq, gto_freq, ev_loss_estimate,
-                board_texture, effective_bb, is_deviation,
-                json.dumps(meta) if meta else None, played_at,
+                board_texture, effective_bb, is_deviation, meta, played_at
             )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+            ON CONFLICT (hand_history_id, street, action_index) DO NOTHING
+            """,
+            chat_id, hand_history_id, street, action_index,
+            spot_category, position, hero_action, gto_action,
+            hero_freq, gto_freq, ev_loss_estimate,
+            board_texture, effective_bb, is_deviation,
+            json.dumps(meta) if meta else None, played_at,
+        )
     except Exception as e:
         logger.warning(f"Failed to insert deviation for chat_id={chat_id}: {e}")
 

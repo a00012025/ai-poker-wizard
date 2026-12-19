@@ -1,12 +1,13 @@
 # src/telegram_bot/bot.py
 from __future__ import annotations
-from .markup import BadRequest
+from .markup import BadRequest, expired_callback
 
 import asyncio
 import logging
 import os
 import re
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -156,18 +157,24 @@ class PokerWizardBot:
         if parse_shared_hand_id(update.message.text or ""):
             await self.drill_command(update, context)
             return
-        await self._handle_authenticated(update, context, self._handle_message_inner, defer_profile=True)
+        await self._handle_authenticated(update, context, self._handle_message_inner)
 
-    async def _handle_authenticated(self, update, context, handle, *, defer_profile=False):
+    async def _handle_authenticated(self, update, context, handle):
         refresh_token = await self._get_user_refresh_token(update.effective_user.id)
-        if not defer_profile or not refresh_token:
-            await self._touch_user(update)
         if not refresh_token:
             message = update.message or update.callback_query.message
-            await message.reply_text(commands.BINDING_GUIDE)
+            async with _alongside_reply(self._touch_user(update)):
+                await message.reply_text(commands.BINDING_GUIDE)
             return
-        async with self._user_lock(update.effective_chat.id):
+        # Text and uploads record the profile and message together after routing.
+        profile = _alongside_reply(self._touch_user(update)) if not update.message else nullcontext()
+        async with self._user_lock(update.effective_chat.id), profile:
             await handle(update, context, refresh_token=refresh_token)
+
+    async def _record_message(self, update, kind):
+        await self._touch_user(update)
+        if self.db:
+            await self.db.log_message(update.effective_chat.id, kind)
 
     async def _handle_message_inner(self, update, context, *, refresh_token=None):
         chat_id = update.effective_chat.id
@@ -195,34 +202,24 @@ class PokerWizardBot:
             await self._process_live_batch(update, user_text)
             return
 
-        async def record_text():
-            await self._touch_user(update)
-            if not self.db:
+        async with _alongside_reply(self._record_message(update, "text")):
+            # Check if user is referencing a hand from uploaded HH
+            hh_hand = await self._find_hh_hand(chat_id, user_text)
+            if hh_hand:
+                self.log.info(
+                    f"[{label}] HH follow-up: {hh_hand['hand_id']} "
+                    f"{hh_hand['hero_position']} {hh_hand.get('hero_hand')}"
+                )
+                await self._analyze_hh_hand(update, hh_hand, user_text, refresh_token=refresh_token)
                 return
-            try:
-                await self.db.log_message(chat_id, "text")
-            except Exception:
-                pass
 
-        # Check if user is referencing a hand from uploaded HH
-        hh_hand = await self._find_hh_hand(chat_id, user_text)
-        if hh_hand:
-            await record_text()
-            self.log.info(
-                f"[{label}] HH follow-up: {hh_hand['hand_id']} "
-                f"{hh_hand['hero_position']} {hh_hand.get('hero_hand')}"
-            )
-            await self._analyze_hh_hand(update, hh_hand, user_text, refresh_token=refresh_token)
-            return
-
-        async with _alongside_reply(record_text()):
             raw_status = await _send_status(update.message, "🔍 分析中...")
-        status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
+            status_msg = _ResilientStatus(raw_status, log=self.log, label=label)
 
-        await self._run_analysis_reply(
-            update, label, status_msg, refresh_token,
-            time.time(), user_text, user_id,
-        )
+            await self._run_analysis_reply(
+                update, label, status_msg, refresh_token,
+                time.time(), user_text, user_id,
+            )
 
     async def _run_analysis_reply(
         self, update, label, status_msg, refresh_token, t0, user_text, user_id,
@@ -238,12 +235,12 @@ class PokerWizardBot:
 
         async def send_gto_summary(text):
             nonlocal gto_sent
-            await status_msg.delete()
             await _send_reply(
                 update.message.reply_text, text, self.log, label,
                 reply_markup=self._build_gto_link_markup(chat_id),
             )
             gto_sent = True
+            await status_msg.delete()
 
         async def on_status(message):
             await status_msg.edit_text(f"⏳ {message}")
@@ -261,8 +258,6 @@ class PokerWizardBot:
                         chat_id, user_text, on_status=on_status, **common,
                     )
             self.log.info("[%s] Response OK (%.1fs)", label, time.time() - t0)
-            if not gto_sent:
-                await status_msg.delete()
             if not response or not response.strip():
                 self._restore_history(chat_id, checkpoint)
                 if not gto_sent:
@@ -270,6 +265,7 @@ class PokerWizardBot:
                         "抱歉，無法分析截圖，請重新發送。" if image else
                         "抱歉，分析過程中出現問題，請重新傳送手牌。"
                     )
+                    await status_msg.delete()
                 return
             if image:
                 markup = self._build_followup_markup(chat_id, include_gto_link=not gto_sent)
@@ -277,6 +273,8 @@ class PokerWizardBot:
                 response, markup = self._finalize_followups(chat_id, response, include_gto_link=not gto_sent)
             await _send_reply(update.message.reply_text, response, self.log, label, reply_markup=markup)
             delivered = True
+            if not gto_sent:
+                await status_msg.delete()
             await self._send_pending_range_images(update, chat_id, label)
         except Exception as exc:
             if not delivered:
@@ -447,8 +445,7 @@ class PokerWizardBot:
             await query.answer(text, **kwargs)
             return True
         except BadRequest as exc:
-            message = str(exc).lower()
-            if "query is too old" in message or "query id is invalid" in message:
+            if expired_callback(exc):
                 self.log.warning(
                     "Telegram callback ACK expired; continuing message flow: %s", exc
                 )

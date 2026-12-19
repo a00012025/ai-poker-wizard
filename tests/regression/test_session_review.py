@@ -519,7 +519,8 @@ def test_history_distinguishes_legacy_range_from_real_aces(range_only, expected)
     db = Database()
     db.pool = MagicMock()
     conn = db.pool.acquire.return_value.__aenter__.return_value
-    conn.fetchrow = AsyncMock(side_effect=[None, snapshot, snapshot])
+    conn.fetchrow = AsyncMock(side_effect=[None, snapshot])
+    db.pool.fetchrow = AsyncMock(return_value=snapshot)
     assert asyncio.run(db.find_hand(10, "H4062"))["hero_hand"] == expected
     assert asyncio.run(db.get_last_hand(10))["hand"]["hero_hand"] == expected
     assert raw["hero_hand"] == "AA"

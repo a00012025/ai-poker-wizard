@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+from .delivery import _alongside_reply
+
 
 _COPY = json.loads(Path(__file__).with_name("onboarding.json").read_text(encoding="utf8"))
 TRAINING_HELP = _COPY["training"]
@@ -16,10 +18,10 @@ def sync_prompt(bot):
 
 async def start_command(bot, update, context):
     """Handle /start command"""
-    await bot._touch_user(update)
     bot.log.info(f"[{bot._user_label(update)}] /start")
     welcome_msg = _COPY["start"].format(BINDING_GUIDE=BINDING_GUIDE)
-    await update.message.reply_text(welcome_msg)
+    async with _alongside_reply(bot._touch_user(update)):
+        await update.message.reply_text(welcome_msg)
 
 
 async def help_command(bot, update, context):

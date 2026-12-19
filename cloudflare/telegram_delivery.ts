@@ -1,6 +1,8 @@
-import type {SupabaseClient} from '@supabase/supabase-js';
+export type TelegramRPC = {
+  rpc(name:string,params:Record<string,unknown>):PromiseLike<{data:any,error:unknown}>;
+};
 
-export async function deliverReply(db:SupabaseClient,claim:{p_update:number,p_lease:string},
+export async function deliverReply(db:TelegramRPC,claim:{p_update:number,p_lease:string},
                                    token:string,uid:number,content:{text:string,parse_mode?:string}) {
   let sent=false;
   try {

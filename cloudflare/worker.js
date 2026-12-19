@@ -11,12 +11,26 @@ const syncPaths = new Set(['/health','/pair/exchange','/device','/status','/toke
 const unavailable = () => Response.json({error:'服務暫時無法使用'}, {status:503});
 
 
-function quickCommand(message) {
-  const entity=message?.entities?.[0];
-  if(message?.chat?.type!=='private' || message.from?.id!==message.chat.id ||
-     entity?.type!=='bot_command' || entity.offset!==0 || !message.text) return false;
-  const command=message.text.split(/\s/,1)[0];
-  return entity.length===command.length && /^\/(start|help|devices|live)$/i.test(command);
+function delivery(update) {
+  const query=update.callback_query, message=query?query.message:update.message;
+  const actor=query?.from??message?.from;
+  if(message?.chat?.type!=='private' || !Number.isSafeInteger(actor?.id) ||
+     actor.id<=0 || actor.is_bot || actor.id!==message.chat.id) return {};
+  if(query) {
+    // Background work keeps the queue's execution budget. Only acknowledge
+    // actions whose in-app answer is an unconditional progress indication.
+    if(query.id && /^(?:lvd:|src2:|fq:|drills:(?:rfi|bb_defend)$|daily:(?:build|cycle)$)/.test(query.data)) {
+      return {receipt:{method:'answerCallbackQuery',callback_query_id:query.id,text:'處理中…'}};
+    }
+    return {direct:true};
+  }
+  const entity=message.entities?.[0], command=message.text?.split(/\s+/,1)[0];
+  if(entity?.type==='bot_command' && entity.offset===0 && command?.length===entity.length &&
+      !/^\/(?:review|today|drill)(?:@\w+)?$/i.test(command)) return {direct:true};
+  if(message.text || message.photo || message.document)
+    return {receipt:{method:'sendChatAction',chat_id:actor.id,
+      message_thread_id:message.message_thread_id,action:'typing'}};
+  return {};
 }
 
 async function webhook(request, env) {
@@ -29,11 +43,19 @@ async function webhook(request, env) {
   if (!Number.isSafeInteger(update?.update_id)) return new Response(null,{status:400});
   const event = {kind:'telegram', update};
   // Neither manual credentials nor messages quoting them belong in a queue.
-  if (/settoken/i.test(raw)) await deliver(env, event);
-  else if (quickCommand(update.message)) {
+  if (/settoken/i.test(raw)) {
+    await deliver(env,event);
+    return new Response('OK');
+  }
+  const {direct,receipt}=delivery(update);
+  if(direct) {
     try { await deliver(env,event); }
     catch { await env.EVENTS.send(event); }
-  } else await env.EVENTS.send(event);
+  } else {
+    if(receipt?.method==='answerCallbackQuery') update.callback_query.answered=true;
+    await env.EVENTS.send(event);
+    if(receipt) return Response.json(receipt);
+  }
   return new Response('OK');
 }
 

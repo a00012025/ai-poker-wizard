@@ -23,16 +23,31 @@ async def replay():
                 preflop_actions="F-F-F-R2-R5-F-F-F-F", streets=[])
     msg = {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}}
     calls, database, messages = [], [], []
-    first_reply = asyncio.Event()
+    final_reply = asyncio.Event()
 
-    async def rest(method, path, payload):
-        if path == "/message_logs":
-            await first_reply.wait()
-        database.append((path, payload))
-        if path == "/rpc/save_chat_hand":
+    class Pool:
+        uid = 42
+
+        def acquire(self):
+            from contextlib import nullcontext
+            return nullcontext(self)
+
+        async def fetchrow(self, sql, *args):
+            return None
+
+        async def fetchval(self, sql, *args):
+            assert "hand_histories" in sql and args[0] == self.uid
             return "H3515"
-        if method == "GET":
-            return []
+
+        async def execute(self, sql, *args):
+            import re
+            match = re.search(r"INSERT INTO (\w+)\s*\(([^)]+)\)", sql)
+            table = match[1]
+            if table == "message_logs":
+                await final_reply.wait()
+            row = dict(zip((col.strip() for col in match[2].split(",")), args, strict=True))
+            assert row["chat_id"] == self.uid
+            database.append((table, row))
 
     async def tg(method, payload):
         if method == "download":
@@ -41,7 +56,8 @@ async def replay():
         assert payload["chat_id"] == 42
         if method == "sendMessage":
             messages.append(payload)
-            first_reply.set()
+            if "這手牌已完成" in payload["text"]:
+                final_reply.set()
             return {"message_id": len(messages)}
 
     async def post(payload):
@@ -64,27 +80,27 @@ async def replay():
     async def turn(content, state=None):
         with request_scope(42, solve):
             return await chat(42, {"message": {**msg, **content}, "state": state},
-                              SimpleNamespace(responses=Responses(post)), rest, tg, pool=SimpleNamespace(uid=42))
+                              SimpleNamespace(responses=Responses(post)), tg, pool=Pool())
 
     for message, source in [({"text": "25bb HJ open 2bb CO AsQs 3bet 5bb all fold"}, "text"),
                             ({"photo": [{"file_id": "small"}, {"file_id": "large"}]}, "image")]:
         calls.clear()
         database.clear()
         messages.clear()
-        first_reply.clear()
+        final_reply.clear()
         state = (await asyncio.wait_for(turn(message), 3))["state"]
-        assert sum(path == "/message_logs" for path, _ in database) == 1
+        assert sum(path == "message_logs" for path, _ in database) == 1
         stored = json.loads(zlib.decompress(base64.b64decode(state)))
         assert stored["last"] == "H3515", stored.keys()
         assert stored["context"]["_followup_buttons"]
         assert "hdm:H3515" in json.dumps(messages)
         assert "這手牌已完成" in messages[-1]["text"]
         rows = dict(database)
-        assert rows["/deviations"]["hand_history_id"] == 3515
-        assert rows["/analysis_snapshots"]["source_type"] == source
+        assert rows["deviations"]["hand_history_id"] == 3515
+        assert rows["analysis_snapshots"]["source_type"] == source
         if source == "image":
-            assert rows["/analysis_snapshots"]["image_data"] == "\\x6a706567"
-        assert rows["/token_usage"]["api_calls"] == (3 if source == "image" else 2)
+            assert rows["analysis_snapshots"]["image_data"] == b"jpeg"
+        assert rows["token_usage"]["api_calls"] == (3 if source == "image" else 2)
         calls.clear()
         after = (await turn({"text": "為什麼？"}, state))["state"]
         assert len(calls) == 1 and "為什麼" in calls[0]["input"]
@@ -113,27 +129,6 @@ else:
                        cwd=tmp_path, env={}, check=True)
         assert not list(tmp_path.iterdir())
 
-    def test_worker_hand_lookup_is_scoped_and_cannot_inject_rest_filters():
-        from src.telegram_bot.worker_store import ChatStore
-
-        calls = []
-
-        async def rest(method, path, data):
-            calls.append(path)
-            return []
-
-        async def run():
-            store = ChatStore(42, rest)
-            with pytest.raises(ValueError):
-                await store.find_hand(7, "H3515")
-            assert not await store.get_last_hand(42, "1&chat_id=eq.7")
-            assert not calls
-            assert not await store.find_hand(42, "H3515")
-            assert len(calls) == 2
-            for path in calls:
-                assert "chat_id=eq.42" in path and "hand_id=like.*H3515" in path
-
-        asyncio.run(run())
 
     def test_worker_provider_failures_do_not_log_messages_or_service_urls(caplog):
         import logging

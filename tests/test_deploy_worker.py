@@ -74,6 +74,10 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
         "/botfake/deleteMyCommands": (200, {"ok":True,"result":True}),
         "/botfake/getWebhookInfo": (200, {"ok":True, "result":{"url":"https://api.ai-poker-wizard.app/telegram"}}),
         "/": (200, {}),
+        "/study": (200, {}),
+        "/study.js": (200, {}),
+        "/llms.txt": (200, {}),
+        "/study/lesson/two-pair.md": (200, {}),
         "/health": (200, {"ok": True}),
         "/status": (401, {}),
         "/v1/training": (401, {}),
@@ -119,9 +123,11 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
                 assert bindings["RANGES"]["service"] == "apw-ranges"
                 assert "APW_DB_KEY" in bindings
                 assert b"private-test-key" in request.read() and b"BOT_TOKEN" in request.read()
-                assert b"SUPABASE_SERVICE_ROLE_KEY" in request.read()
+                assert not ({"SUPABASE_SERVICE_ROLE_KEY","SUPABASE_URL"} & bindings.keys())
                 assert bindings["GTOW_SYNC_PEPPER"]["type"] == "secret_text" and b"SUPABASE_CONN" not in request.read()
             if request.method == "PUT" and request.url.path.endswith("/apw-api"):
+                telegram = worker_bindings(request)["TELEGRAM_DB"]
+                assert (telegram["service"], telegram["entrypoint"]) == ("apw-db", "TelegramDB")
                 assert b"APW_ORIGIN_KEY" not in request.read() and b"SUPABASE_SERVICE_ROLE_KEY" in request.read()
                 assert b"apw-hands" in request.read() and b"private-test-key" not in request.read()
                 assert b"TELEGRAM_WEBHOOK_SECRET" in request.read() and b"EVENTS" in request.read()
