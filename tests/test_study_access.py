@@ -1,0 +1,73 @@
+"""Offline contracts shared by the preflop exporters."""
+
+import pytest
+from requests import HTTPError, Response
+
+from src.post_session.live_gtow import LiveGTOW, ProviderAccessDenied
+from src.study import access
+
+
+def http_error(status):
+    response = Response()
+    response.status_code = status
+    return HTTPError("private URL", response=response)
+
+
+@pytest.mark.parametrize("retry_after, delay", [("1", 5), ("13", 13)])
+def test_preflop_retries_the_same_spot_then_spaces_the_next_request(
+    retry_after, delay, monkeypatch
+):
+    calls, waits = [], []
+    limit = http_error(429)
+    limit.response.headers["Retry-After"] = retry_after
+
+    def fetch(owner, endpoint, params):
+        calls.append((owner, endpoint, params))
+        if len(calls) == 1:
+            raise limit
+        if len(calls) == 2:
+            return {"matched": True}
+        raise ProviderAccessDenied("private response")
+
+    monkeypatch.setenv("GTOW_USER_ID", "42")
+    monkeypatch.setattr(access, "sleep", waits.append)
+    monkeypatch.setattr(access, "LiveGTOW", lambda: LiveGTOW(fetch))
+    request = access.preflop_client()
+    query = {"preflop_actions": "", "depth": 30.125, "board": "As7c2h"}
+    assert request(query) == {"matched": True}
+    assert query["board"] == "As7c2h"
+    with pytest.raises(RuntimeError, match="403") as error:
+        request({"depth": 30.125, "preflop_actions": "F"})
+    assert "private response" not in str(error.value)
+    assert waits == [delay, 5]
+    empty = dict(board="", flop_actions="", turn_actions="", river_actions="")
+    assert calls == [
+        (42, "spot-solution", dict(empty, depth=30.125, preflop_actions=line))
+        for line in ("", "", "F")
+    ]
+
+
+def test_preflop_requires_an_identified_owner_even_when_bootstrap_succeeds(monkeypatch):
+    monkeypatch.delenv("GTOW_USER_ID", raising=False)
+    monkeypatch.setattr(access, "bootstrap_owner_db_token", lambda: True)
+    with pytest.raises(RuntimeError, match="owner"):
+        access.preflop_client()
+
+
+@pytest.mark.parametrize(
+    "failure, expected",
+    [
+        (http_error(401), "HTTP 401"),
+        (HTTPError("private URL"), "HTTP unknown"),
+        (ValueError("private body"), "ValueError"),
+    ],
+)
+def test_preflop_errors_do_not_include_provider_content(failure, expected, monkeypatch):
+    def fail(*args):
+        raise failure
+
+    monkeypatch.setenv("GTOW_USER_ID", "42")
+    monkeypatch.setattr(access, "LiveGTOW", lambda: LiveGTOW(fail))
+    with pytest.raises(RuntimeError, match=expected) as error:
+        access.preflop_client()({"preflop_actions": ""})
+    assert "private" not in str(error.value)

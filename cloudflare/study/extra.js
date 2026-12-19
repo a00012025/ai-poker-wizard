@@ -1,6 +1,8 @@
+import {thinRange} from './insights.js';
 import {events,historyText,stageText} from './notation.js';
 import {share} from './share.js';
 import nodes from './data.js';
+import {extras} from './preflop-index.js';
 import {selectControl,seats,note} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,matrixCells,pct} from './evidence.js';
 
@@ -19,21 +21,18 @@ function describe(id,n,kind){
   const opener=seats[n.line[0].split('-').findIndex(c=>c.startsWith('R'))];
   const depth=new Set(n.stacks).size===1?n.stacks[0]+'bb':n.stacks.join('/');
   const setup=[stageText({stage:n.stage}),depth].filter(Boolean).join(' · ');
-  const actions=events(n).filter(a=>a.code!=='F');
-  const path=actions.map(({seat,verb})=>seat+' '+verb);
+  const history=events(n);
+  const actions=history.filter(a=>a.code!=='F');
+  const path=history.filter(a=>a.code!=='F'||actions.some(b=>b.seat===a.seat))
+    .map(({seat,verb})=>seat+' '+verb);
   const first=!actions.length?'未入池':actions[0].jam?'SB 全下':actions[0].code==='C'?'SB 補盲':'SB 加注';
   const pattern=actions.map(a=>a.seat+' '+(a.jam?'jam':a.code[0])).join(' ');
   return {id,model:n.mode,setup,opener,caller,aggressor,defender:defender||'跟注前',first,actor:n.actor,
     label:[...path,'輪到 '+n.actor].join(' → '),pattern};
 }
 
-const catalog={sq:[],b:[],cold:[]};
-for(const [id,n] of Object.entries(nodes)){
-  if(n.board)continue;
-  if(id.startsWith('x-')&&n.line[0].split('-').length<8&&(n.line[0].match(/R/g)||[]).length===2)catalog.cold.push(describe(id,n,'cold'));
-  else if(id.startsWith('sq')||/^a[is]30-(?:BTN$|.+-sq(?:-|$))/.test(id)||id.startsWith('x-')&&n.line[0].includes('C')&&!n.line[0].startsWith('F-F-F-F-F-F'))catalog.sq.push(describe(id,n,'sq'));
-  else if(n.line[0].startsWith('F-F-F-F-F-F'))catalog.b.push(describe(id,n,'b'));
-}
+const catalog=Object.fromEntries(Object.entries(extras).map(([kind,ids])=>
+  [kind,Array.from(ids,id=>describe(id,nodes[id],kind))]));
 
 export function drill(kind,id){
   const all=catalog[kind];
@@ -53,11 +52,12 @@ export function drill(kind,id){
       const matching=available.filter(x=>x[k]===(k===key?value:row[k]));
       if(matching.length)available=matching;
     }
-    return (available.find(x=>x.pattern===row.pattern)||available[0]).id;
+    return (available.find(x=>x.label===row.label)||available.find(x=>x.pattern===row.pattern)||available[0]).id;
   }
   const parent=all.find(x=>x.id===nodes[id].parent)?.id;
   const next=all.filter(x=>nodes[x.id].parent===id).map(x=>x.id);
-  return {row,choices,lines,change,parent,next};
+  const peers=lines.filter(x=>x.id!==id&&x.id!==parent&&!next.includes(x.id));
+  return {row,choices,lines,change,parent,next,peers};
 }
 
 const actorPct=v=>v==null?'—':v.toFixed(2)+'%';
@@ -99,6 +99,7 @@ function branchText(kind,id,hand,title){
   return [
     `## ${title} · ${row?.label||n.actor+' 決策'}`,
     `${historyText(n)} · 底池 ${n.pot}bb`,
+    ...(thinRange(n)?[thinRange(n)]:[]),
     allocationTable(n,hand),links.join(' · ')
   ].join('\n\n');
 }
@@ -114,24 +115,41 @@ export function branchInsight(n,hand){
   return `${n.actor} 整個範圍有 ${pct(n.actions[i].freq)} 選${action}。換成 ${hand}，${action}佔${sample?'':'約'} ${pct(mix[i])}${next}。`;
 }
 
+function guide(kind,n){
+  if(kind==='b')return '比較小盲補盲後再推，和一開始就加注、再跟對手全下。兩條線都可能打光，最後留下的範圍有什麼不同？';
+  const history=events(n);
+  const [open,second,squeeze,reply]=history.filter(e=>e.code!=='F');
+  if(kind==='cold'){
+    if(second.jam)return `${second.seat} 已全下。${n.actor} 要考慮 ${open.seat} 也跟注的情況。多一家進池，底池會變大，但這手牌得同時贏過兩家才能獨拿底池。`;
+    return `${open.seat} 還能再加注。${n.actor} 跟注前，先想好如果開池者直接推，這手牌還願不願意跟到底。`;
+  }
+  if(!second)return `${n.actor} 平跟後，後面的玩家還能加注。先看哪些牌願意平跟，再接著看碰到 squeeze 時能留下多少。`;
+  if(open.jam)return '前面有人全下又有人跟。先算三人底池需要多少勝率，再看前兩家各自用什麼牌進來。';
+  if(!squeeze)return `${open.seat} 開池，${second.seat} 平跟。${n.actor} 想靠加注直接拿下底池，得讓兩家都棄牌。`+
+    (n.actor==='BB'?'大盲跟注就能結束這輪行動，可以拿這個選項和加注比較。':'如果選擇平跟，還得考慮身後有人再加注的風險。');
+  if(!reply&&n.actor===open.seat)return `${open.seat} 跟注後，${second.seat} 還要行動。先分開看單挑和三人底池，再評估這手牌跟注的代價。`;
+  if(n.actor===second.seat&&history.some(e=>e.seat===open.seat&&e.code==='F'))
+    return `${open.seat} 已棄牌。輪到 ${second.seat} 再做決定，先看這手牌對 ${squeeze.seat} 加注範圍的勝率。先前平跟的籌碼已經在底池裡，這次的成本只算還要補多少。`;
+  return '沿著行動順序看誰還留在底池。每多一次加注或跟注，都要重新估計這些玩家還有哪些手牌。';
+}
+
 export function extraText(parts){
   const preset=extraPreset(parts);
   if(!preset)return null;
   const {kind,id,hand}=preset;
-  const {row,next,lines}=drill(kind,id);
+  const {row,next,peers}=drill(kind,id);
   const n=nodes[id];
   const output=[
     `# ${names[kind]} · ${row.label} · ${hand}`,
     `GTO Wizard 八人桌，${n.mode}，${row.setup}。座位與起始籌碼依序為 ${seats.map((p,i)=>p+' '+n.stacks[i]+'bb').join('、')}。`,
     '每一節以當前行動者的範圍為分母。鎖定同一手牌是在不同位置分別觀察，每一家各自獨立決策。',
     'EV 差距取同手牌在該節點的最佳 EV 減去該行動 EV。ICM 與 PKO 使用解庫原單位，不能跨節點直接相減。約值按 5 個百分點分配，— 表示缺資料或到達權重不足。',
-    branchInsight(n,hand),
+    branchInsight(n,hand),guide(kind,n),
     branchText(kind,id,hand,'選取節點')
   ];
   if(n.parent)output.push(branchText(kind,n.parent,hand,'上一步'));
   next.forEach(k=>output.push(branchText(kind,k,hand,'後續取樣')));
   if(!next.length)output.push('這條教學線沒有收錄下一個決策，不代表實戰沒有其他行動。');
-  const peers=lines.filter(x=>x.id!==id);
   if(peers.length)output.push('## 同條件其他分支',peers.map(x=>`- [${x.label}](${base}${extraPath(kind,x.id,hand)}.md)`).join('\n'));
   output.push(`[開啟互動攻防](${base}${extraPath(kind,id,hand)})`);
   return output.join('\n\n');
@@ -141,23 +159,18 @@ export function extra(view,kind,state={}){
   const squeeze=kind==='sq';
   const all=catalog[kind];
   function draw(id){
-    const {row,choices,lines,parent,next,change}=drill(kind,id);
+    const {row,choices,peers,parent,next,change}=drill(kind,id);
     const controls=Object.entries(filters[kind]).map(([k,title])=>
       selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,x]))));
     const branch=k=>all.find(x=>x.id===k).label.split(' → ').slice(-2).join(' → ');
     const n=nodes[id];
     const prev=parent?`<button data-id="${parent}">← 回到 ${nodes[parent].actor}</button>`:
       n.parent&&kind!=='b'?`<a href="#line/${n.parent}">← 看 ${nodes[n.parent].actor} 的決策</a>`:'';
-    const guide=kind==='cold'?'開池的人還能再加注。跟注前先想，他若直接推，手上的牌能不能跟到底？':
-      !squeeze?'比較小盲補盲後再推，和一開始就加注、再跟對手全下。兩條線都可能打光，最後留下的範圍有什麼不同？':
-      n.line[0].includes('RAI-C')?'前面有人全下又有人跟。先算三人底池需要多少勝率，再看前兩家各自用什麼牌進來。':
-      '固定開池和平跟的位置，換成另一個盲位。小盲跟注後，大盲還能再加注。這會讓哪些牌改成先推？';
-    const peers=lines.filter(x=>x.id!==id);
     view.innerHTML=`<div class="filters controls">${controls.join('')}</div>
       ${new Set(n.stacks).size===1?'':'<small>籌碼從 UTG 到 BB 排列，單位為 bb。</small>'}
       <div class="branch-path">
         <div class="eyebrow">${names[kind]}</div>
-        <h3>${row.label}</h3><p class="highlight-copy"></p><p>${guide}</p>
+        <h3>${row.label}</h3>${thinRange(n)?`<div class="tree-caution">${thinRange(n)}</div>`:''}<p class="highlight-copy"></p><p>${guide(kind,n)}</p>
         <div class="branches">${prev}
           ${next.map(k=>`<button data-id="${k}">${branch(k)}</button>`).join('')}
           ${next.length?'':'<small>這條線尚未收錄下一個決策。</small>'}</div>

@@ -5,7 +5,7 @@ import {boardLesson,enableBoardLesson} from './board-lesson.js';
 import {explore} from './pressure.js';
 import {renderSpectrum} from './spectrum.js';
 import nodes from './data.js';
-import {focusHand} from './learning.js';
+import {lessonExample} from './learning.js';
 import {matchups} from './matchups.js';
 import {experiments,experiment} from './experiments.js';
 import {renderFlops} from './flops.js';
@@ -69,7 +69,7 @@ function references(l){
 }
 function renderReference(el,type,l,opening){
   if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
-  if(type==='hands')renderEvidence(el,l.nodeIds,focusHand(l,nodes[l.nodeIds[0]].hands));
+  if(type==='hands')renderEvidence(el,l.nodeIds,lessonExample(l,l.nodeIds.map(id=>nodes[id])));
   if(type==='equity')renderSpectrum(el,...lessonEquity(l));
   if(type==='pressure')explore(el,false,l.pressurePreset);
   if(type==='report'){

@@ -2,6 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as study from './study/extra.js';
 
+test('branch histories place a third player facing a 3bet and a returning squeeze caller in different drills',async()=>{
+  const {default:nodes}=await import('./study/data.js');
+  const {buildPreflopIndex}=await import('./study/preflop-index.js');
+  const {extras,pairIds}=buildPreflopIndex({
+    'br-cold':nodes['x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5'],
+    'br-squeeze':nodes['sq30-CO-BTN-BB'],
+    'br-caller':nodes['sq30-CO-BTN-BB-jam-F'],
+    'br-blinds':nodes['bc30-C-R3.5'],
+  });
+  assert.deepEqual([...extras.cold],['br-cold']);
+  assert.deepEqual([...extras.sq],['br-squeeze','br-caller']);
+  assert.deepEqual([...extras.b],['br-blinds']);
+  assert.deepEqual(pairIds(20,'UTG','SB','3'),[]);
+  assert.deepEqual(pairIds(30,'CO','BB','3jam'),[]);
+});
+
 test('squeeze keeps CO and BTN fixed while moving between blinds',()=>{
   const group=study.drill?.('sq','sq30-CO-BTN-BB');
   assert.deepEqual(group?.choices.defender,['SB','BB']);
@@ -23,6 +39,19 @@ test('blind branches isolate limp from open and ignore earlier folds',()=>{
   assert.equal(group.row.first,'SB 補盲');
   assert.ok(group.choices.first.includes('SB 加注'));
   assert.equal(group.change('setup','50bb'),'bc50-C-R3.5');
+  assert.equal(study.drill('b','br-c40-SB-C-R6').change('setup','30bb'),'bc30-C-R6');
+});
+
+test('facing a 3bet jam leaves the opener a call, and a squeeze can return to the original caller',()=>{
+  const cold=study.extraText(['extra','cold','x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-RAI','AA']);
+  assert.match(cold,/SB 已全下.*UTG.*跟注/);
+  assert.doesNotMatch(cold,/還能再加注/);
+  const opener=study.extraText(['extra','sq','sq30-CO-BTN-BB-jam','AA']);
+  const caller=study.extraText(['extra','sq','sq30-CO-BTN-BB-jam-F','AA']);
+  assert.match(opener,/CO 跟注.*BTN.*行動/);
+  assert.match(caller,/CO 已棄牌.*BTN.*BB/);
+  assert.match(study.drill('sq','sq30-CO-BTN-BB-jam-F').row.label,/CO 棄牌 → 輪到 BTN$/);
+  assert.equal(opener.split('/extra/sq/sq30-CO-BTN-BB-jam-F/AA.md').length-1,1);
 });
 
 test("the third player can compare a small blind 3bet and jam without being the opener",()=>{

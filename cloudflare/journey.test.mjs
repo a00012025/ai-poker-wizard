@@ -63,8 +63,9 @@ test("tree preset accepts only sampled hands and canonical indices for that deci
 });
 
 test("an asymmetric short stack can be selected in the action tree",async()=>{
-  const {trees}=await import('./study/journey.js');
-  for(const id of starts)assert.ok(trees[id.split('-')[0]],id);
+  const {trees,openingId}=await import('./study/journey.js');
+  const available=Object.keys(trees).flatMap(k=>nodes['c30-UTG'].positions.map(p=>openingId(k,p))).filter(Boolean);
+  assert.deepEqual(new Set(available),new Set(starts));
 });
 
 test('an unselected tree link already compares the played mix and the closest EV alternative',()=>{

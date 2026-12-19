@@ -268,3 +268,22 @@ test('all two-digit links to depth lessons stay intact beside a wrapped Chinese 
     assert.ok(lines.length>=9 && lines.every(count=>count===1),width+'px '+lines);
   }
 });
+
+test('lesson examples follow the current node until the reader explicitly picks a hand',async t=>{
+  const page=await article(t,'core-bvb',390);
+  await page.locator('[data-material=hands]>summary').click();
+  const hand=page.locator('[data-ev-hand]'),picker=page.locator('[data-ev-node]');
+  const current=async name=>{
+    assert.equal(await hand.inputValue(),name);
+    assert.equal(await page.locator('.ev-lab [data-hand][aria-pressed=true]').getAttribute('data-hand'),name);
+    assert.match(page.url(),/lesson\/core-bvb$/);
+  };
+  await current('AA');
+  await picker.selectOption('1');
+  await current('A2s');
+  await picker.selectOption('3');
+  await current('AA');
+  await hand.selectOption('KQo');
+  await picker.selectOption('0');
+  await current('KQo');
+});

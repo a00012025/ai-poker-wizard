@@ -17,6 +17,9 @@ import {edges} from './edges.js';
 import {suits} from './suits.js';
 import {reraises} from "./reraises.js";
 import {fourbet} from "./fourbet.js";
+import {blindContinuations} from './blind-continuations.js';
+import {deepReraises} from './deep-reraises.js';
+import {threebetContinuations} from './threebet-continuations.js';
 import {blinds} from "./blinds.js";
 import {squeeze} from "./squeeze.js";
 import {preflop} from './preflop.js';
@@ -47,11 +50,14 @@ const preflopTopics=[
   {name:'翻前範圍',list:preflop,summary:'從第一個 open 開始，換位子、換籌碼，再把獎金和賞金放回來。'},
   {name:'碼量臨界點',list:depthCourse,summary:'固定一手牌，從只剩幾個大盲一路比較到深碼。'},
   {name:'平跟與再加注',list:reraises,summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
+  {name:'3bet 後的攻防',list:threebetContinuations,summary:'開池後碰到再加注，原本能跟的牌會去哪裡？換深度、換位置、換尺寸，找出哪些牌改跟、改推或乾脆棄牌。'},
   {name:'短碼盲位防守',list:defense,summary:'從最小加注換成直接推，看看大盲和小盲各自要留下哪些牌。'},
   {name:'小盲對抗開池',list:smallBlind,summary:'同樣 30bb，從 UTG 換成 CO 開池。看阻擋效果、被跟的勝率與留給平跟的價值。'},
   {name:'組合與勝率剝奪',list:denial,summary:'找出自己真正打掉的牌。對照按組合加權的攤牌勝率，再看 solver 怎麼分配行動。'},
   {name:'盲注戰',list:blinds,summary:'從 SB 補盲與加注分岔，沿著大盲不同尺寸的反擊走到底。'},
+  {name:'盲注戰的再加注',list:blindContinuations,summary:'小盲補盲再加注，大盲還能怎麼回應？從 JJ、同花連張到 AQ，看看哪一步該把籌碼放完。'},
   {name:'多人擠壓',list:squeeze,summary:'開池、平跟，第三家怎麼 squeeze？換到前兩家的位置想一次。'},
+  {name:'4bet 和 5bet 之後',list:deepReraises,summary:'從 60bb 的 AQ 跟到 100bb 的再加注。先看誰願意接全下，再換到另一邊，算清楚加到 40bb 和直接推的差別。'},
   {name:'第三家面對 3bet',list:[...cold,...coldCourse],summary:'還沒入池就有人再加注，跟進以後，最初開池的人會怎麼做？'},
 ];
 const postflopTopics=[

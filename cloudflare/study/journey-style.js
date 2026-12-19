@@ -41,6 +41,7 @@ export const journeyStyle=`
 .tree-actions button:hover,.tree-actions button[aria-pressed=true]{
   background:var(--pale);border-color:var(--mint);border-radius:8px
 }
+.tree-caution{margin:10px 0 18px;border-left:3px solid var(--coral);padding-left:14px;font-size:15px;line-height:1.7;color:var(--copy)}
 .tree-takeaway{border-left:3px solid var(--mint);padding-left:15px}
 .tree-takeaway p{line-height:1.8;margin:9px 0}
 .tree-takeaway p:first-child{font-weight:600;color:var(--fg)}
