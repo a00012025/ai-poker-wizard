@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as study from './study/extra.js';
+
+test('squeeze keeps CO and BTN fixed while moving between blinds',()=>{
+  const group=study.drill?.('sq','sq30-CO-BTN-BB');
+  assert.deepEqual(group?.choices.defender,['SB','BB']);
+  assert.deepEqual(group.next,['sq30-CO-BTN-BB-raise','sq30-CO-BTN-BB-jam']);
+  assert.equal(group.change('defender','SB'),'sq30-CO-BTN-SB');
+  assert.equal(group.change('setup','50bb'),'sq50-CO-BTN-BB');
+  assert.equal(study.drill('sq','sq30-CO-BTN-BB-jam-F').parent,'sq30-CO-BTN-BB-jam');
+});
+
+test('nonuniform stacks stay in the same scenario across actors',()=>{
+  const group=study.drill?.('b','bi25a-C-R3.25');
+  assert.equal(group?.parent,'i25a-BB-limp');
+  assert.deepEqual(group.next,['bi25a-C-R3.25-R10','bi25a-C-R3.25-R34']);
+  assert.equal(group.change('model','PKO'),'bp25-C-R3.25');
+});
+
+test('blind branches isolate limp from open and ignore earlier folds',()=>{
+  const group=study.drill('b','bc30-C-R3.5');
+  assert.equal(group.row.first,'SB Limp');
+  assert.ok(group.choices.first.includes('SB Raise'));
+  assert.equal(group.change('setup','50bb'),'bc50-C-R3.5');
+});
+
+test("the third player can compare a small blind 3bet and jam without being the opener",()=>{
+  const item=study.drill('cold','x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5');
+  assert.equal(item.row.actor,'BB');
+  assert.equal(item.row.opener,'UTG');
+  assert.equal(item.row.aggressor,'SB');
+  assert.ok(item.lines.some(r=>r.id.endsWith('RAI')));
+});
+
+test('a caller can be studied before and after calling even in an asymmetric table',()=>{
+  const group=study.drill('sq','sqi25a-BTN-SB');
+  assert.equal(group.row.caller,'SB');
+  assert.equal(group.row.defender,'跟注前');
+  assert.equal(study.drill('sq','x-MTTGeneral-50.0-F-R2.3-F-F-C-F').row.defender,'SB');
+});
+
+test('the blind selector separates tournament stages and full table distributions',()=>{
+  const bubble=study.drill('b','t11594-SB');
+  assert.deepEqual(bubble.lines.map(r=>r.id),['t11594-SB']);
+  assert.match(bubble.row.setup,/16%/);
+  assert.equal(bubble.change('setup',study.drill('b','t10237-SB').row.setup),'t10237-SB');
+  for(const [a,b] of [['s17636-SB','s17657-SB'],['t1560-SB','t1377-SB']]){
+    const group=study.drill('b',a);
+    assert.deepEqual(group.lines.map(r=>r.id),[a]);
+    assert.equal(group.change('setup',study.drill('b',b).row.setup),b);
+  }
+});
+
+test('blind battle share keeps the hand across both adjacent decisions',()=>{
+  const parts=['extra','b','bc30-C-R3.5','A5s'];
+  assert.deepEqual(study.extraPreset(parts),{kind:'b',id:parts[2],hand:'A5s'});
+  const text=study.extraText(parts);
+  assert.match(text,/SB Limp/);
+  assert.match(text,/Call.*100\.00%.*1\.660/);
+  assert.ok(text.includes('extra/b/c30-BB-limp/A5s.md'));
+  assert.ok(text.includes('extra/b/bc30-C-R3.5-RAI/A5s.md'));
+});
+test('squeeze and cold 4bet perspectives link to the opener path outside their own drills',()=>{
+  const sq=study.extraText(['extra','sq','sq30-CO-BTN-BB','A5s']);
+  assert.ok(sq.includes('spot/d30-CO-BTN-2/A5s.md'));
+  assert.ok(sq.includes('extra/sq/sq30-CO-BTN-BB-jam/A5s.md'));
+  const cold=study.extraText(['extra','cold','x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5','A5s']);
+  assert.ok(cold.includes('spot/d20-UTG-SB-2/A5s.md'));
+  assert.match(cold,/All in.*-0\.143.*0\.143/);
+});
+test('unknown, mismatched or malformed extra paths are rejected',()=>{
+  const p=['extra','sq','sq30-CO-BTN-BB','A5s'];
+  for(const bad of [null,p.slice(1),p.with(1,'b'),p.with(1,'constructor'),p.with(2,'__proto__'),p.with(3,'A5'),p.with(3,'<html>'),[...p,'extra']]){
+    assert.equal(study.extraPreset(bad),null);
+    assert.equal(study.extraText(bad),null);
+  }
+});

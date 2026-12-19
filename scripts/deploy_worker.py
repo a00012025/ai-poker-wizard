@@ -116,6 +116,10 @@ def verify(base, headers, jobs):
     checks = [
         ("GET", base + "/scripts/" + NAME + "/schedules", 200, {"headers": headers}),
         ("GET", "https://ai-poker-wizard.app/", 200, {}),
+        ("GET", "https://ai-poker-wizard.app/study", 200, {}),
+        ("GET", "https://ai-poker-wizard.app/study.js", 200, {}),
+        ("GET", "https://ai-poker-wizard.app/llms.txt", 200, {}),
+        ("GET", "https://ai-poker-wizard.app/study/lesson/two-pair.md", 200, {}),
         ("POST", WEBHOOK, 403, {}),
         ("GET", api + "/health", 200, {}),
         ("GET", api + "/status", 401, {}),

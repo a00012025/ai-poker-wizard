@@ -152,7 +152,7 @@ const pages = new Map([
 ]);
 
 function html(path, title, content) {
-  const links = [["/", "產品"], ["/support", "支援"], ["/privacy", "隱私權政策"]]
+  const links = [["/", "產品"], ["/study", "MTT 學堂"], ["/support", "支援"], ["/privacy", "隱私權政策"]]
     .map(([url, name]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ""}>${name}</a>`).join("");
   return `<!doctype html><html lang="zh-Hant"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -163,12 +163,29 @@ function html(path, title, content) {
     <footer><span>AI Poker Wizard · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;
 }
 
+import {studyText} from './study/documents.js';
 export default {
   fetch(request) {
     if (!["GET", "HEAD"].includes(request.method)) {
       return new Response(null, {status:405, headers:{Allow:"GET, HEAD"}});
     }
     const path = new URL(request.url).pathname.replace(/\/$/, "") || "/";
+    if (path === "/study" || path.startsWith("/study/") || ["/llms.txt","/study.md","/study.js"].includes(path)) {
+      const js = path.endsWith(".js");
+      const index=path==='/llms.txt'||path==='/study/llms.txt';
+      const key=index?'/study':path.replace(/\.md$/,'');
+      const doc=path==='/study.js'?null:studyText(key);
+      const type=index?'plain':js?'javascript':path.endsWith('.md')?'markdown':'html';
+      if(doc||path==='/study.js')return new Response(request.method === "HEAD" ? null :
+        js ? 'const STUDY_DATA='+STUDY_RAW+';\n'+STUDY_CLIENT : type==='html'?studyPage(key,doc):doc, {
+        headers: {
+          "Content-Type": "text/"+type+"; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Content-Security-Policy": "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+          "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
     if (path === "/logo.png") {
       return new Response(request.method === "HEAD" ? null : logo, {
         headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400"},
@@ -188,3 +205,19 @@ export default {
     });
   },
 };
+
+function studyPage(path,doc){
+  const escaped=doc.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const html=escaped.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/^# (.+)$/gm,'<h1>$1</h1>').replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>');
+  return `<!doctype html><html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b111b"><link rel="icon" href="/logo.png">
+<title>${escaped.split('\n')[0].slice(2)} · AI Poker Wizard</title>
+<link rel="alternate" type="text/markdown" href="${path}.md">
+<link rel="canonical" href="https://ai-poker-wizard.app${path}">
+<meta name="description" content="從翻前範圍到轉牌攻防，先試一手，再對照 GTO Wizard 的解與實戰復盤。">
+<style>body{background:#0b111b;color:#fff}.document{white-space:pre-wrap;overflow-wrap:anywhere;max-width:48rem;margin:auto;padding:24px;font:16px/1.8 system-ui}.document a{color:#7aefd0}</style>
+${path.startsWith('/study/index/')?'':'<script type="module" src="/study.js"></script>'}</head>
+<body><div id="app"><article class="document">${html}</article></div></body></html>`;
+}

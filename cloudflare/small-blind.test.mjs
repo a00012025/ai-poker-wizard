@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {smallBlind} from './study/small-blind.js';
+import nodes from './study/data.js';
+
+const numbers=(id,i)=>smallBlind.find(l=>l.id===id).sections[i].chart.rows.map(([,v])=>v);
+test('AA equity reverses only against CO, with 3bet jam and BB out',()=>{
+  assert.deepEqual(numbers('sb-aces',0),[84.1,84.6,84.1,83.6]);
+  assert.deepEqual(numbers('sb-aces',2),[11.55,11.555,10.488,10.37,11.235,9.807]);
+});
+test('66 wins more when called by CO despite a similar fold rate',()=>{
+  assert.deepEqual(numbers('sb-six',0),[69.7,69.4,34.4,43]);
+  assert.deepEqual(numbers('sb-six',2),[1.005,1.006,1.007,.517,.472,.134]);
+});
+test('A5s blocks fewer calls than ATo but leaves a smaller calling percentage',()=>{
+  assert.deepEqual(numbers('sb-ace-five',0),[22.6,25.8,29.6,40.3]);
+  assert.deepEqual(numbers('sb-ace-five',1),[28.2,28.4,37,38.8]);
+});
+test('ATo calling the shove accounts for the nonzero fold baseline',()=>{
+  assert.deepEqual(numbers('sb-ten',1),[-2.693,1.659]);
+  assert.deepEqual(numbers('sb-ten',0),[31.6,39.6]);
+});
+test('the jack and the eight have sharply different matchups against nines',()=>{
+  assert.deepEqual(numbers('sb-jack',1),[40.5,41.3,48.5,18.4]);
+  assert.deepEqual(numbers('sb-jack',2),[.478,.577,.602,.355,.285,.268]);
+});
+test('AQo reaches the opener call from two different ranges',()=>{
+  assert.deepEqual(numbers('sb-queen',0),[37.2,50.5]);
+  assert.deepEqual(numbers('sb-queen',2),[2.697,3.449,3.541,1.303,1.303,1.303]);
+});
+test('each lesson starts from the SB decision and links both opponents',()=>{
+  for(const l of smallBlind){
+    assert.ok(nodes[l.nodeIds[0]].hands[l.focus]&&l.options[l.answer]&&l.transfer&&l.resolution&&l.rule);
+    assert.equal(nodes[l.nodeIds[0]].actor,'SB');
+    for(const id of l.nodeIds)assert.equal(nodes[id].depth,30,id);
+    for(const p of ['CO','UTG'])for(const line of ['2','3','3jam'])assert.ok(l.nodeIds.includes('d30-'+p+'-SB-'+line));
+    for(const s of l.sections)assert.ok(s.chart.rows.every(([,v])=>Number.isFinite(v)));
+  }
+});

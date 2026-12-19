@@ -1,0 +1,89 @@
+import {matrixCells,approximate} from './evidence.js';
+import {compose,familyOf} from './composition.js';
+import {boundary} from './insights.js';
+import {shapes,rankDraws} from './postcombo.js';
+
+const ranks='AKQJT98765432';
+const block=lines=>['```text',...lines,'```'].join('\n');
+const pct=x=>x>0&&x<.0005?'＜0.1%':x<1&&x>.9995?'＞99.9%':(100*x).toFixed(1)+'%';
+const count=x=>x>0&&x<.005?'＜0.01':x.toFixed(2);
+const bar=x=>'█'.repeat(Math.round(12*x)).padEnd(12,'·');
+const mix=(node,key)=>node.hands[key]?.freq||approximate(node,key);
+
+function grid(node){
+  const cells=matrixCells(node);
+  const rows=[...ranks].map((r,i)=>r+'  '+cells.slice(i*13,i*13+13).map(c=>c.action?c.index:'·').join(' '));
+  return ['## 169 格最高頻行動',
+    node.actions.map((a,i)=>i+' = '+a.code).join('　')+'　· 未收錄。右上同花，左下不同花。混合策略只標頻率最高的一項。',
+    block(['   '+[...ranks].join(' '),...rows])];
+}
+
+function nearby(node,key){
+  const [a,b,s]=key;
+  const names=[key];
+  if(s)names.push(a+b+(s==='s'?'o':'s'));
+  for(const step of [-1,1]){
+    const next=ranks[ranks.indexOf(b)+step];
+    if(next&&next!==a)names.push(s?a+next+s:next+next);
+  }
+  const rows=names.map(name=>{
+    const freq=mix(node,name);
+    const tag=name.padEnd(4);
+    if(!freq)return tag+' 未收錄';
+    return tag+(node.hands[name]?' ':'~')+freq.map(x=>pct(x).padStart(8)).join(' ');
+  });
+  const parts=['## '+key+' 和相鄰手牌','~ 代表每 5 個百分點一格的近似值。未收錄的格子不能當成棄牌。',
+    block(['     '+node.actions.map(a=>a.code.padStart(8)).join(' '),...rows])];
+  const pair=boundary(node,key);
+  if(pair){
+    const {keys,freq,action,local}=pair;
+    parts.push((local?'看這兩格，':'另外看這組相鄰牌，')+action.code+' 從 '+keys[0]+' 的 '+pct(freq[0])+' 變成 '+keys[1]+' 的 '+pct(freq[1])+'，相差 '+(Math.abs(freq[0]-freq[1])*100).toFixed(1)+' 個百分點。頻率跳得很遠，選錯行動的代價也一定很大嗎？');
+  }
+  return parts;
+}
+
+function composition(node,key){
+  const d=compose(node);
+  if(!d)return ['缺少完整的到達權重，無法從格數反推每一種牌在行動裡占多少。'];
+  const g=d.groups.find(group=>group.id===familyOf(key));
+  const parts=['## 從手牌看行動，再從行動看手牌','全範圍約 '+count(d.total)+' 個有效組合，已按先前行動的到達機率加權。部分策略經過取整，加總會和原解略有出入。'];
+  const selected=g?.hands.find(h=>h.name===key);
+  if(g){
+    parts.push('把相似起手牌分組，這一類共 '+count(g.mass)+' 組，包含 '+g.hands.map(h=>h.name).join('、')+'。'+
+      (selected?'其中 '+key+' 占 '+count(selected.mass)+' 組。'+(selected.mass<.1?'到達權重很低，這一格對整體策略的影響有限。':''):'這組統計沒有納入 '+key+'。'),
+      '數字先列有效組合數。左圖看同類牌有多少走這條線。右圖換個分母，已經看到這個行動，同類牌又占了多少？',
+      block(node.actions.map(({code},i)=>{
+        const value=g.actionMass[i],rate=value/g.mass,share=value/d.actionMass[i];
+        return code.padEnd(7)+count(value).padStart(7)+'  '+bar(rate)+' '+pct(rate).padStart(7)+'  '+
+          (d.actionMass[i]?bar(share)+' '+pct(share).padStart(7):'—');
+      })));
+  }
+  const freq=mix(node,key)||node.actions.map(a=>a.freq);
+  const i=freq.indexOf(Math.max(...freq)),total=d.actionMass[i];
+  if(total){
+    const top=d.groups.flatMap(group=>group.hands).map(h=>({name:h.name,value:h.mass*h.freq[i]}))
+      .filter(h=>h.value>0).sort((a,b)=>b.value-a.value).slice(0,6);
+    parts.push('### '+node.actions[i].code+' 約 '+count(total)+' 組，哪些手牌貢獻最多？',
+      '依到達組合數乘上行動頻率排序。長條表示占這條線的比例。',
+      block(top.map(({name,value})=>name.padEnd(5)+count(value).padStart(6)+'  '+bar(value/total)+' '+pct(value/total))));
+  }
+  return parts;
+}
+
+function post(node,key){
+  const {made,next}=rankDraws(node.board,key);
+  const combos=shapes(node,key);
+  const measured=combos.some(c=>c.equity!=null);
+  const parts=['## '+key+' 在 '+node.board+' 上的花色差異',
+    '單看點數是'+made+'。'+(next.length?'再來 '+next.join(' 或 ')+' 能成順，仍有可能輸給更大的牌。':'')];
+  if(!combos.length)return [...parts,'沒有可列出的花色組合。'];
+  parts.push(measured?'各列依序列出底牌、到達權重和對當下對手範圍的攤牌勝率。只列到達權重至少 0.5% 的組合，勝率取整至 1%，對手繼續後得再重算。':
+    '只排除與公牌衝突的組合。前面幾輪可能已經篩掉部分花色，無法由合併頻率回推各花色的策略。',
+    block(combos.map(c=>c.combo+'  '+(measured?(c.weight+'%').padStart(5)+'  '+bar(c.equity/100)+' '+(c.equity+'%').padStart(4)+'  ':'')+
+      (c.sf?'同花順':c.flush?'同花':c.draw?'聽花':c.back?'後門花':'無花可追'))));
+  return parts;
+}
+
+export function rangeText(node,key){
+  return (node.board?post(node,key):[...nearby(node,key),...composition(node,key),...(node.grid?grid(node):[])]).join('\n\n');
+}
