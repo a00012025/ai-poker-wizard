@@ -230,6 +230,7 @@ _TURN_SWAPS = {
     "Ks7s2s9c": ("hdcs", "dhcs"),  # AcTs at 30bb, Qh7d at 50bb
     "Ks7s2s7c": ("hdcs", "dhcs"),
     "Ah6d4h6c": ("sdhc",),  # Qh9c becomes Qh9s
+    "Ah6d4h9c": ("sdhc",),  # exclude 9s before changing suits
     "KhKdKc9c": ("hdcs",),  # 8h8s becomes 8c8s
 }
 

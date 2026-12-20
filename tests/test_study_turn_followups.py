@@ -218,6 +218,7 @@ def test_monotone_turn_requires_one_exact_suit_mapping_over_both_ranges(rank):
         # 30bb BTN after two checks. A64 fixes hearts and diamonds. KKK
         # permits exchanging clubs and hearts while fixing the fourth king.
         ("Ah6d4h", "6c", "Qh9c", "Qh9s", "Ts6s", "Tc6c", "Ts6s"),
+        ("Ah6d4h", "9c", "Qh9c", "Qh9s", "Ts9s", "Tc9c", "Ts9s"),
         ("KhKdKc", "9c", "8h8s", "8c8s", "Th9h", "Tc9c", "Th9h"),
     ],
 )
