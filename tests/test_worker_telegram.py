@@ -508,3 +508,42 @@ def test_unhandled_buttons_can_only_stop_spinner_without_opening_a_python_sessio
     assert not asyncio.run(run(pool, env, service, update))
     assert [method for method, _ in service.calls] == ["answerCallbackQuery"]
     assert not pool.state and not pool.done and not pool.lease
+
+
+@pytest.mark.chat_contract
+@pytest.mark.parametrize("available", [True, False])
+def test_admin_report_includes_mcp_without_losing_existing_metrics(available):
+    class Reports(Pool):
+        uid = 42
+
+        async def fetchrow(self, sql, *args):
+            if "private.usage_report" in sql:
+                fields = ("users_with_token users_new_today users_new_week active_today active_week "
+                          "messages_today messages_week messages_total hands_today hands_week hands_total "
+                          "tokens_today tokens_week api_calls_today api_calls_week prompt_tokens_today "
+                          "completion_tokens_today cached_tokens_today thinking_tokens_today")
+                return dict.fromkeys(fields.split(), 0) | {"users_total": 17}
+            if "private.mcp_usage_report" in sql:
+                if not available:
+                    raise RuntimeError("private database details")
+                return dict(
+                    users_today=2, calls_today=3, users_week=4, calls_week=8,
+                    errors_week=1, users_total=5, calls_total=19,
+                    tools='[{"name":"query_next_actions","users":3,"calls":6,"errors":1}]',
+                    topics=[dict(name="MTT", users=2, calls=5, errors=0)],
+                )
+            return await super().fetchrow(sql, *args)
+
+    service = Service()
+    asyncio.run(run(Reports(), env, service, event("/report")))
+    text = service.calls[-1][1]["text"]
+    assert "共 17 人" in text
+    if available:
+        assert "今日 2 人 / 3 次" in text
+        assert "近 7 天 4 人 / 8 次" in text and "失敗 1 次" in text
+        assert "累計 5 人 / 19 次" in text
+        assert "`query_next_actions` 3 人 / 6 次" in text
+        assert "`MTT` 2 人 / 5 次" in text
+    else:
+        assert "MCP 統計暫時無法取得" in text
+        assert "private database details" not in text

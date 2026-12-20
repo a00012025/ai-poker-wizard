@@ -13,7 +13,7 @@ const baseCatalog={
   contents:{[uri]:'<html>range</html>'}, guide:{workflows:{example:'evaluate_hand'}},
 };
 
-async function fixture(t,database,catalog=baseCatalog,actor='42') {
+async function fixture(t,database,catalog=baseCatalog,actor='42',ctx) {
   const env={
     APW_MCP_RESOURCE:endpoint,APW_OAUTH_ISSUER:'https://auth.example.org/',
     APW_OAUTH_JWKS_URL:'https://auth.example.org/jwks/'+crypto.randomUUID(),APW_OAUTH_CLIENT_IDS:'web',
@@ -42,7 +42,7 @@ async function fixture(t,database,catalog=baseCatalog,actor='42') {
   function send(payload,headers={}) {
     return fetchMcp(new Request(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,
       Accept:'application/json','Content-Type':'application/json',...headers},
-      body:JSON.stringify({jsonrpc:'2.0',...payload})}),env,catalog);
+      body:JSON.stringify({jsonrpc:'2.0',...payload})}),env,catalog,ctx);
   }
   async function rpc(method,params={}) {
     const response=await send({id:'x',method,params});
@@ -273,4 +273,32 @@ test('node dispatch binds every tree to verified access and never forwards beare
   assert.deepEqual(await rpc('tools/call',{name:'query_range_chart',arguments:{spot}}),chart);
   assert.equal(hands.length,0);
   assert.equal(origin.length,0);
+});
+
+test('MCP counts verified tool attempts with safe topics, even when telemetry fails',async t=>{
+  const pending=[],rows=[];
+  const ctx={waitUntil:p=>pending.push(p)};
+  const {env,rpc,send}=await fixture(t,async req=>{
+    if(req.url.endsWith('/rpc/search_strategy_articles')) return Response.json({results:[]});
+    rows.push([new URL(req.url).pathname,await req.json()]);
+    return Response.json({message:'offline'},{status:503});
+  },{...baseCatalog,strategy},'71',ctx);
+  env.SUPABASE_URL='https://db.example.org';
+  env.SUPABASE_SERVICE_ROLE_KEY='fixture';
+  const params={name:'search_strategy_articles',arguments:{
+    query:'ICM private notes',tags:['bubble'],game_format:'mtt',access:'secret',
+  }};
+  await send({id:1,method:'tools/call',params},{Authorization:''});
+  await rpc('tools/list');
+  await rpc('tools/call',{name:'private unknown'});
+  assert.equal((await rpc('tools/call',params)).isError,false);
+  assert.equal((await rpc('tools/call',{name:'validate_hand',arguments:{hand:'AhKs',invalid:true}})).isError,true);
+  const spot={board:'AhKs2c',effective_bb:20.5,first_in_position:'secret'};
+  assert.equal((await send({id:2,method:'tools/call',params:{name:'query_next_actions',arguments:{spot}}})).status,503);
+  await Promise.all(pending);
+  assert.deepEqual(rows,[
+    ['search_strategy_articles',['bubble','icm','mtt'],false],
+    ['validate_hand',[],true],
+    ['query_next_actions',['(20,40]bb','flop'],true],
+  ].map(([p_tool,p_topics,p_failed])=>['/rest/v1/rpc/record_mcp_usage',{p_uid:71,p_tool,p_topics,p_failed}]));
 });

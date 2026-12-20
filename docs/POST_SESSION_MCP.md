@@ -2,6 +2,12 @@
 
 Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，僅供賽後研究，禁止對局中使用。已驗證的 Telegram 使用者可使用 MCP 工具（含 `search_strategy_articles`）。每次 solver 查詢都綁定該使用者的 `users.gto_*` 未過期 access，不得借用 owner 憑證、跨使用者快取或回傳權杖。
 
+## MCP 使用統計
+
+管理員私訊 Telegram `/report` 可看今日、近 7 天（含今日）與上線以來的去重人數及呼叫次數，另列近 7 天失敗次數、前 10 個工具與前 8 個主題。台北時間每日結算，按已驗證的 Telegram 帳號去重。同一帳號用不同客戶端仍算一人。每次正式 HTTP 入口收到已註冊工具的呼叫（參數為物件或省略）算一次，含重試與失敗。排除探索、未授權請求、本機及 Telegram 教練內部呼叫。失敗指 MCP 工具錯誤、協定錯誤或服務例外，正常回傳的查無解答仍算成功。
+
+Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.mcp_usage`。文章搜尋比對標準英文標籤及賽制，節點依提供的街道、有效籌碼區間、首入位置等分類。單次可有多個或零個主題，主題次數不可相加推算總量。統計不保留搜尋原文、手牌、權杖或回傳內容。背景寫入失敗時只記警告，可能少計。使用量供檢查賽後研究工具的使用與故障情況，訓練成效仍以實戰 EV loss 評估。
+
 ## 正式流量與回退
 
 `apw-mcp` 透過 Cloudflare Workers Route `mcp.ai-poker-wizard.app/*` 驗證 Auth0 簽章、身分與 `review:read` scope（固定 audience `https://mcp.ai-poker-wizard.app/mcp`），依 FastMCP 註冊表產生工具與資源目錄。教練指南由入口回傳；`search_strategy_articles` 直接呼叫 Supabase RPC，有搜尋詞時請 `apw-hands` 產生查詢向量；手牌工具（`src/post_session/hand_tools.py`）與節點查詢（`src/post_session/worker_nodes.py`）經私有服務綁定執行。
