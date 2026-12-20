@@ -70,7 +70,7 @@ test('JJ always calls after making it 8bb, but the 10bb branch has no JJ respons
 });
 
 test('8 to 16 preserves a reshove option, 8 to 32 removes it and 10 to 16 is absent',()=>{
-  const [calls,mix,kings,margin,allIn]=figures('blockers');
+  const [calls,mix,kings,,,margin,allIn]=figures('blockers');
   assert.equal(lesson('blockers').sections[0].chart.unit,'%');
   assert.deepEqual(calls,[15.49,.26,.14]);
   assert.deepEqual(mix,[28.88,97.8,78.76,35.03]);

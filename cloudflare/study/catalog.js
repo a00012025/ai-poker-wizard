@@ -20,6 +20,7 @@ import {approachCover} from './approach-cover.js';
 import {approachBlind} from './approach-blind.js';
 import {approachShort} from './approach-short.js';
 import {approachBack} from './approach-back.js';
+import {approachFive} from './approach-five.js';
 import {approachFour} from './approach-four.js';
 import {bubble} from './bubble.js';
 import {bubbleStrategy} from './bubble-strategy.js';
@@ -159,6 +160,7 @@ const tournamentTopics=[
   {name:'短碼盲位 · 10bb、15bb 的全下與接推',list:approachShort,summary:'BTN 蓋住兩盲，大盲能淘汰小盲。比較同一手牌在 ChipEV、剩 25% 和泡沫前的去向。'},
   {name:'開池遇到大盲 3bet · 怎麼一路調整？',list:approachBack,summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
   {name:'面對 4bet · 大盲還剩哪些牌？',list:approachFour,summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會接推，哪些只對小加注反擊。'},
+  {name:'面對 5bet · 已經放了一半還能蓋嗎？',list:approachFive,summary:'同一手 ATo 從剩 25% 追到 18%。把接推價格、攤牌權益和出局成本分開，再數一次哪些牌會蓋。'},
   {name:'獎金與賞金',list:payout,summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},
   {name:'PKO 賞金賽',list:bountyCourse,summary:'固定非等碼與行動線。從開池到擠壓，找出加入賞金之後改變最大的手牌。'},
   {name:'PKO 等碼對抗',list:equalKnockouts,summary:'200 人賽，從開賽的 100bb 看到剩 33 人的 20bb 和 30bb。拿同一手牌，拆開全下、平跟與小加注的價值。'},
