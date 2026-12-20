@@ -1,6 +1,6 @@
 import nodes from './data.js';
 import {category} from './coverage.js';
-import {events,replay} from './notation.js';
+import {replay} from './notation.js';
 import {chipBook} from './opening-strategy.js';
 import {seats} from './pair-grid.js';
 
@@ -27,11 +27,11 @@ export function preflopEdge(parent,child){
   return parent.actions.some(a=>a.code===first&&a.freq>0)&&rest.every(code=>code==='F');
 }
 
-export function buildPreflopIndex(data){
-  const pairs=new Map(),availableLevels=new Set();
+function branches(data){
   const extras={b:new Set(),sq:new Set(),cold:new Set()};
   const responses=new Map();
-  for(const [id,n] of Object.entries(data)){
+  for(const id of Object.keys(data)){
+    const n=data[id];
     if(n.board)continue;
     const family=category(n.line[0]);
     // Only add a bridge after the second raise. Before a squeeze the original
@@ -40,28 +40,13 @@ export function buildPreflopIndex(data){
       responses.set(path(n,n.line[0]),id);
     }
     if(family==='blind'||family==='first'&&n.actor==='SB')extras.b.add(id);
-    if(family==='cold'){
-      extras.cold.add(id);
-      continue;
-    }
+    if(family==='cold')extras.cold.add(id);
     if(family==='multi'){
       // Keep the preceding flat-call decision available outside the equal-stack matrix.
       const parent=data[n.parent];
       if(parent&&!equalMulti(parent)&&category(parent.line[0])==='open')extras.sq.add(n.parent);
       extras.sq.add(id);
-      continue;
     }
-    if(family==='first'||!equalMulti(n))continue;
-    const raises=events(n).filter(a=>a.code!=='F');
-    if(raises.some(a=>!a.code.startsWith('R')))continue;
-    const opener=raises[0].seat,defender=raises[1]?.seat||n.actor;
-    if(n.actor!==(raises.length%2?defender:opener))continue;
-    const level=(raises.length+1)+(raises.at(-1).jam?'jam':'');
-    availableLevels.add(level);
-    const name=key(n.depth,opener,defender,level);
-    // Published paths stay first. An additional sizing is independently selectable.
-    if(!pairs.has(name))pairs.set(name,[]);
-    pairs.get(name).push(id);
   }
   // Earlier lessons went straight from a 3bet or squeeze to the opener.
   // Add the intervening fold only when the entire priced line is identical.
@@ -75,7 +60,57 @@ export function buildPreflopIndex(data){
     afterFold.set(id,reply);
     beforeFold.set(reply,id);
   }
-  return {availableLevels,extras,afterFold,beforeFold,pairIds:(depth,a,b,level)=>pairs.get(key(depth,a,b,level))||[]};
+  return {extras,afterFold,beforeFold};
 }
 
-export const {availableLevels,extras,afterFold,beforeFold,pairIds}=buildPreflopIndex(nodes);
+function headsUp(data){
+  const pairs=new Map(),availableLevels=new Set();
+  for(const id of Object.keys(data)){
+    const n=data[id];
+    if(n.board||!equalMulti(n))continue;
+    const line=n.line[0],family=category(line);
+    if(family==='first'||family==='cold'||family==='multi')continue;
+    // Equal stacks, raises and folds only. Both raisers act on the first
+    // orbit. Later raises alternate between them, even on a 5bet or 6bet.
+    const positions=n.positions||seats,codes=line.split('-');
+    let opener,defender,last,count=0;
+    for(let i=0;i<codes.length;i++){
+      const code=codes[i];
+      if(code==='F')continue;
+      if(!code.startsWith('R')){count=0;break;}
+      if(!count)opener=positions[i];
+      if(count===1)defender=positions[i];
+      count++;
+      last=code;
+    }
+    if(!count)continue;
+    if(count===1)defender=n.actor;
+    if(n.actor!==(count%2?defender:opener))continue;
+    const jam=last==='RAI'||Number(last.slice(1))>=n.depth;
+    const level=(count+1)+(jam?'jam':'');
+    availableLevels.add(level);
+    const name=key(n.depth,opener,defender,level);
+    // Published paths stay first. An additional sizing is independently selectable.
+    if(!pairs.has(name))pairs.set(name,[]);
+    pairs.get(name).push(id);
+  }
+  return {pairs,availableLevels};
+}
+
+// The action tree needs validated fold links. Pair comparisons need only
+// the equal-stack raises. Build each lookup on its first use in this document.
+export function buildPreflopIndex(data){
+  let pairIndex,branchIndex;
+  const matrix=()=>pairIndex??=headsUp(data);
+  const links=()=>branchIndex??=branches(data);
+  return {
+    get availableLevels(){return matrix().availableLevels;},
+    get extras(){return links().extras;},
+    get afterFold(){return links().afterFold;},
+    get beforeFold(){return links().beforeFold;},
+    pairIds:(depth,a,b,level)=>matrix().pairs.get(key(depth,a,b,level))||[],
+  };
+}
+
+export const preflopIndex=buildPreflopIndex(nodes);
+export const {pairIds}=preflopIndex;

@@ -10,7 +10,7 @@ export function decisionAssets({chunks,related},id,mode){
 
 // A store belongs to one document. HTTP handles reuse between visits, while
 // this map coalesces simultaneous selections and keeps a cache hit synchronous.
-export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[]){
+export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[],pause=yieldTask){
   const pending=new Map();
   const loaded=new Set();
   const catalogue=key=>key.startsWith('b-')?'meta-boards':key.startsWith('p-')?'meta':null;
@@ -37,7 +37,10 @@ export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[])
   }
   async function read(key,ready){
     const [body]=await Promise.all([download(key),ready]);
-    apply(files,unpack(body));
+    // Publish a complete catalogue atomically. While an expansion yields,
+    // unrelated requests can finish and selections still share this promise.
+    const chunk=key==='meta'?await unpack(body,undefined,pause):unpack(body);
+    apply(files,chunk);
     if(key==='meta'||key==='meta-boards')reindex();
     loaded.add(key);
   }
@@ -75,4 +78,8 @@ export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[])
     return selected;
   }
   return {files,assets,decisions};
+}
+
+function yieldTask(){
+  return globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
 }

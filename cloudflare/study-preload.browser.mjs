@@ -16,7 +16,7 @@ after(()=>browser?.close());
 async function visit(t,url,trigger,prepare){
   const page=await browser.newPage({reducedMotion:'reduce'});
   const pending=Promise.withResolvers(),started=Promise.withResolvers();
-  const assets=[],errors=[];
+  const assets=[],codes=[],errors=[];
   t.after(()=>page.close());
   t.after(pending.resolve);
   page.on('pageerror',e=>errors.push(e.message));
@@ -27,6 +27,7 @@ async function visit(t,url,trigger,prepare){
       await pending.promise;
     }
     if(href.startsWith(siteURL+'/assets/'))assets.push(href);
+    if(href.startsWith(siteURL+'/code/'))codes.push(href);
     const r=await site.fetch(new Request(href));
     await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
   });
@@ -41,7 +42,7 @@ async function visit(t,url,trigger,prepare){
   await started.promise;
   const early=await page.locator('link[rel=preload][as=fetch]').evaluateAll(links=>links.map(l=>l.href));
   pending.resolve();
-  return {page,early,assets,errors};
+  return {page,early,assets,codes,errors};
 }
 
 for(const [url,trigger,ready] of [
@@ -188,6 +189,30 @@ test('entering either street first loads only that menu and reuses its code and 
     assert.equal(new Set(seen).size,seen.length);
     assert.deepEqual(errors,[]);
   }
+});
+
+test('opening stacks, pairs and all-ins load just their own entry and share the preflop menu',async t=>{
+  const {page,errors,codes,assets}=await visit(t,'#tools','a[href="#depth"]');
+  const loaded=name=>codes.some(url=>url.startsWith(siteURL+'/code/'+name+'-'));
+  const open=async(name,selector)=>{
+    await page.locator('.tool-crumb').click();
+    await page.locator('.hub a[href="#'+name+'"]').click();
+    await page.locator(selector).first().waitFor();
+    await page.locator('[aria-busy=true]').first().waitFor({state:'detached'});
+  };
+  await page.locator('.depth-row').first().waitFor();
+  assert.equal(loaded('preflop'),false);
+  assert.equal(loaded('jam'),false);
+  await open('ranges','.atlas [data-ev-hand]');
+  assert.equal(loaded('preflop'),true);
+  assert.equal(loaded('jam'),false);
+  await open('jam','[data-jam-equity]');
+  assert.equal(loaded('jam'),true);
+  const count=codes.length;
+  await open('depth','.depth-row');
+  assert.equal(codes.length,count);
+  assert.equal(assetKeys(assets).filter(key=>key==='meta').length,1);
+  assert.deepEqual(errors,[]);
 });
 
 test('an equity-first visit retains the opening response selector and the link to the family report',async t=>{

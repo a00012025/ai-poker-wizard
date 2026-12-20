@@ -4,7 +4,7 @@ import {events,historyText,stageText} from './notation.js';
 import {share} from './share.js';
 import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
-import {extras,afterFold,beforeFold} from './preflop-index.js';
+import {preflopIndex} from './preflop-index.js';
 import {bookTitle,chipBook} from './opening-strategy.js';
 import {selectControl,seats,note} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,pct} from './evidence.js';
@@ -42,7 +42,7 @@ function describe(id,n,kind){
 // Pair comparisons share this module but never need the three branch menus.
 const menus=new Map();
 function menu(kind){
-  if(!menus.has(kind))menus.set(kind,Array.from(extras[kind],id=>describe(id,nodes[id],kind)));
+  if(!menus.has(kind))menus.set(kind,Array.from(preflopIndex.extras[kind],id=>describe(id,nodes[id],kind)));
   return menus.get(kind);
 }
 
@@ -66,6 +66,7 @@ export function drill(kind,id){
     }
     return (available.find(x=>x.label===row.label)||available.find(x=>x.pattern===row.pattern)||available[0]).id;
   }
+  const {extras,beforeFold,afterFold}=preflopIndex;
   const prior=beforeFold.get(id)||nodes[id].parent;
   const parent=extras[kind].has(prior)?prior:undefined;
   const next=all.filter(x=>nodes[x.id].parent===id).map(x=>x.id);
@@ -101,7 +102,7 @@ const extraPath=(kind,id,hand)=>['extra',kind,id,hand].join('/');
 export function extraPreset(parts){
   if(!Array.isArray(parts)||parts.length!==4||!parts.every(p=>typeof p==='string'))return null;
   const [page,kind,id,hand]=parts;
-  if(page!=='extra'||!Object.hasOwn(extras,kind)||!extras[kind].has(id))return null;
+  if(page!=='extra'||!Object.hasOwn(preflopIndex.extras,kind)||!preflopIndex.extras[kind].has(id))return null;
   const n=nodes[id];
   if(!hasGridHand(n,hand))return null;
   return {kind,id,hand};
@@ -194,7 +195,7 @@ export function extra(view,kind,state={}){
     const controls=Object.entries(filters[kind]).map(([k,title])=>
       selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,k==='setup'?setupNames.get(x):x]))));
     const n=nodes[id];
-    const branch=k=>afterFold.get(id)===k?n.actor+' 棄牌 → 輪到 '+nodes[k].actor:
+    const branch=k=>preflopIndex.afterFold.get(id)===k?n.actor+' 棄牌 → 輪到 '+nodes[k].actor:
       all.find(x=>x.id===k).label.split(' → ').slice(-2).join(' → ');
     const prev=parent?`<button data-id="${parent}">← 回到 ${nodes[parent].actor}</button>`:
       n.parent&&kind!=='b'?`<a href="#line/${n.parent}">← 看 ${nodes[n.parent].actor} 的決策</a>`:'';

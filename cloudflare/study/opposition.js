@@ -7,22 +7,34 @@ import {withDecisions} from './on-demand.js';
 
 // An equity-only visit can evaluate this module before any preflop menu.
 let children;
-function preflopIndex(){
-  if(children)return children;
+function childIds(){
   const map=new Map();
-  for(const [id,n] of Object.entries(nodes)){
+  for(const id of Object.keys(nodes)){
+    const n=nodes[id];
     if(!n.parent||n.board)continue;
     const parent=nodes[n.parent];
-    const code=n.line[0].split('-')[parent.line[0].split('-').filter(Boolean).length];
-    if(code==='F')continue;
-    const list=map.get(parent)||[];
-    list.push({id,n,code});
-    map.set(parent,list);
+    if(!map.has(parent))map.set(parent,{ids:[]});
+    map.get(parent).ids.push(id);
   }
-  children=map;
   return map;
 }
-export const paths=n=>preflopIndex().get(n)||[];
+
+// A hand panel needs the action after just this parent's history. Siblings
+// share that offset, including when an earlier player acts a second time.
+export function paths(parent){
+  const group=(children??=childIds()).get(parent);
+  if(!group)return [];
+  if(group.paths)return group.paths;
+  const offset=parent.line[0].split('-').filter(Boolean).length;
+  const list=[];
+  for(const id of group.ids){
+    const n=nodes[id],code=n.line[0].split('-')[offset];
+    if(code!=='F')list.push({id,n,code});
+  }
+  group.paths=list;
+  return list;
+}
+
 const combos=k=>k.length===2?6:k[2]==='s'?4:12;
 export function available(hero,k){
   const [a,b]=k;

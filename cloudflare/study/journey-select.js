@@ -4,7 +4,7 @@ import {seats} from './pair-grid.js';
 import {stageText} from './notation.js';
 import {hasGridAction} from './hand-classes.js';
 import nodes from './data.js';
-import {afterFold,buildPreflopIndex,preflopEdge} from './preflop-index.js';
+import {preflopIndex,buildPreflopIndex,preflopEdge} from './preflop-index.js';
 
 const equal=(a,b)=>a?.length===b.length&&b.every((v,i)=>a[i]===v);
 const groups=new Map(catalogue.map(g=>[g.gametype,g]));
@@ -148,7 +148,7 @@ export function indexStarts(source){
   }
   // Keep the shortcut from the raiser and also show the intervening
   // decision when a later sample supplies that player's fold.
-  const folds=source===nodes?afterFold:buildPreflopIndex(source).afterFold;
+  const folds=(source===nodes?preflopIndex:buildPreflopIndex(source)).afterFold;
   for(const [id,reply] of folds){
     if(source[reply].parent===id)continue;
     const first=origin(id);

@@ -4,6 +4,23 @@ import nodes from './study/data.js';
 import {available,opposition,paths,reconstructionWarning} from './study/opposition.js';
 import {packStudy,unpackStudy} from './study-wire.mjs';
 
+test('the first response panel decodes only its own branches and can later follow the other opener',t=>{
+  const sibling=nodes['d20-UTG-SB-3jam'];
+  const line=Object.getOwnPropertyDescriptor(sibling,'line');
+  let reads=0;
+  Object.defineProperty(sibling,'line',{get(){reads++;return line.value;}});
+  t.after(()=>Object.defineProperty(sibling,'line',line));
+  const first=paths(nodes['d30-CO-SB-2']);
+  assert.ok(first.some(x=>x.id==='d30-CO-SB-3jam'&&x.code==='RAI'));
+  assert.equal(reads,0);
+  const other=paths(nodes[sibling.parent]);
+  assert.ok(other.some(x=>x.n===sibling&&x.code==='RAI'));
+  assert.ok(reads>0);
+  const once=reads;
+  assert.equal(paths(nodes[sibling.parent]),other);
+  assert.equal(reads,once);
+});
+
 test('a fresh request does not reuse opponent frequencies from a discarded hand table',()=>{
   const memo=new Map(),source=nodes['d30-CO-SB-3jam'];
   const {nodes:{spot}}=unpackStudy(packStudy({nodes:{spot:source}}),memo);
