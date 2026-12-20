@@ -123,6 +123,9 @@ def test_queued_ingest_keeps_pending_details_and_isolates_owner(postgres):
                 event = await run(pool, env, services, event, uid=42)
                 if len(calls) == 1:
                     assert not await conn.fetchval("SELECT count(*) FROM ledger_archive")
+                    services.tg.assert_not_awaited()
+                elif len(calls) == 2:
+                    assert services.tg.await_args.args[0] == "sendMessage"
                 if not event:
                     break
                 assert event["kind"] == "ingest"

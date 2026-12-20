@@ -166,15 +166,12 @@ async def _enqueue(bot, user_id, message, *, full):
         await send(SYNC_PROMPT)
         return False
     request_id = await enqueue_request(bot.db.pool, user_id, mode="full" if full else "incremental")
-    if request_id is None:
-        note = "（全量匯入未排入，請稍後再試）" if full else ""
-        await send("⏳ 已有一件同步在跑，完成後會通知你" + note)
-        # A previously deferred import can resume with the renewed access.
-        return True
-    mode = "全量匯入" if full else "增量同步"
-    sent = await send(f"⏳ 已排入{mode}佇列，開始後會即時更新進度…")
-    target = message if full else sent
-    await register_status_message(bot.db.pool, request_id, target.chat_id, target.message_id)
+    if full:
+        if request_id is None:
+            await send("⏳ 已有一件同步在跑，全量匯入未排入，請稍後再試。")
+        else:
+            await register_status_message(bot.db.pool, request_id, message.chat_id, message.message_id)
+    # A previously deferred import can resume with the renewed access.
     return True
 
 

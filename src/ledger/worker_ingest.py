@@ -205,6 +205,7 @@ async def _step(conn, uid, services, request_id):
     progress = None
     if not finished:
         counts = cursor["counts"]
+        notify = counts["list"] > 0
         progress = f"{_STAGES[cursor['stage']]} · 新增 {counts['list']} · 完整分析 {counts['detail']}"
     await conn.execute(
         """
@@ -236,6 +237,8 @@ async def run(pool, env, services, body, *, uid):
         row, progress, text, notify, failed = result
         message_id = row["status_message_id"] if row["status_chat_id"] == uid else None
         if progress:
+            if not notify:
+                return {"kind": "ingest", "request_id": str(row["id"])}
             if message_id and progress != row["progress"]:
                 await _notify(
                     services,
