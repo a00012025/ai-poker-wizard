@@ -44,6 +44,27 @@ async function checkCopy(page){
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expected);
 }
 
+test('the Q8 equity grid keeps keyboard focus on a rank and refreshes ranges when switching seats',async t=>{
+  const {page,assets,errors}=await open(t,'equity/xr-call/Q8s/80/curve/0/Qc8c');
+  const aces=page.locator('.eq-cells [data-rank=AA]');
+  const selected=page.locator('.eq-cells [aria-pressed=true]');
+  const handle=await aces.elementHandle();
+  const count=assets.length;
+  await aces.press('Enter');
+  assert.equal(await selected.getAttribute('data-rank'),'AA');
+  assert.equal(page.url(),base+'equity/xr-call/AA/80');
+  assert.ok(await handle.evaluate(el=>el.isConnected&&document.activeElement===el));
+  await page.locator('[data-side="1"]').click();
+  assert.equal(await selected.getAttribute('data-rank'),'AA');
+  assert.ok(await aces.isDisabled(),'BB has no AA after this check-raise');
+  await page.locator('[data-eq=hand]').selectOption('Q8s');
+  assert.equal(await selected.getAttribute('data-rank'),'Q8s');
+  assert.equal(page.url(),base+'equity/xr-call/Q8s/80/curve/1');
+  assert.equal(assets.length,count);
+  await checkCopy(page);
+  assert.deepEqual(errors,[]);
+});
+
 test('a delayed flop preserves the displayed selection and loads its turn relatives once',async t=>{
   const path='equity/c30-BTN-Ks7s2s/QQ/80';
   const {page,assets,errors,pause}=await open(t,path);

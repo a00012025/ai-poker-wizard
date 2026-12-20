@@ -150,6 +150,29 @@ test('reused axes follow a changed threshold, chart type and scale',t=>{
   assert.deepEqual(images,[backdrop.canvas,backdrop.canvas,backdrop.canvas]);
 });
 
+test('switching scales keeps the canvas bitmap allocated until its display size changes',t=>{
+  const {canvas,labels}=surface(t,390);
+  let resize;
+  const widths=[];
+  Object.defineProperty(canvas,'width',{get:()=>widths.at(-1),set:value=>widths.push(value)});
+  globalThis.ResizeObserver=class{constructor(cb){resize=cb;}observe(){}};
+  canvas.isConnected=true;
+  canvas.clientWidth=390;
+  canvas.clientHeight=255;
+  canvas.getBoundingClientRect=()=>({width:canvas.clientWidth,height:canvas.clientHeight});
+  const draw=plot(canvas,{},()=>{});
+  draw(players,'curve','QQ','',80);
+  draw(players,'bins','QQ','',80);
+  assert.ok(labels.some(l=>l.text==='30%'));
+  draw(players,'curve','QQ','',80);
+  assert.deepEqual(widths,[390]);
+  const previous=labels.length;
+  canvas.clientWidth=320;
+  resize();
+  assert.deepEqual(widths,[390,320]);
+  assert.ok(labels.length>previous);
+});
+
 test('a chart inside a closed article waits for a real box and repaints on reveal',t=>{
   const {canvas}=surface(t,0);
   const ink=canvas.getContext();

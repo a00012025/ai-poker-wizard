@@ -170,6 +170,14 @@ test('a shareable price validates the parent, seat and physical cards, then foll
   assert.equal(equityPath(...lessonEquity(lesson)),['equity',from,'Q8s',80,'curve',0,'Qc8c',big].join('/'));
 });
 
+test('an unplayed shove stays an alternative until the exact wager is requested',()=>{
+  const url='/study/equity/xr-2h/98o/80/curve/1/9d8c';
+  const step=md=>md.split('\n').find(line=>line.startsWith('| [BB '));
+  assert.equal(replySizes('xr-2h','BB','9d8c').current.rate,0);
+  assert.match(step(studyText(url)),/\/xr-2h-X\//);
+  assert.match(step(studyText(url+'/xr-2h-vs-RAI')),/\/xr-2h-vs-RAI\//);
+});
+
 test('changing boards retains an available price, and calls to different bets are distinct turn routes',()=>{
   const other='c30-BTN-Ah6d4h-X-vs-R3p15';
   assert.equal(sceneChoices(big).cards.find(b=>b.board==='Ah6d4h').id,other);

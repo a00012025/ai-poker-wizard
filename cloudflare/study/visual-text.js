@@ -15,7 +15,7 @@ import {comboMass,curveMethod,weightPercent} from './equity-note.js';
 import {inDeal,dealPhases,pairedView} from './deal-projection.js';
 import {dealText,fraction} from './deal-story.js';
 import {replyViewText} from './reply-flow.js';
-import {priorPrice,replySizes} from './reply-sizes.js';
+import {priorPrice,replySizes,trailPrice} from './reply-sizes.js';
 import {suitText} from './suit-action.js';
 import {distribution,equityInsight,points} from './spectrum.js';
 import {initiative,lookup,spr,reportTrend} from './matchups.js';
@@ -82,7 +82,7 @@ function equityText(id,key,cut,mode='curve',side='0',combo='',price=''){
   const scene=equity[id];
   const seat=orderedPlayers(scene)[side][0];
   const menu=replySizes(id,seat,combo,price);
-  const {steps,next,branches,effect,notes}=equityTrail(id,key,side,combo,combo&&menu?.current.id);
+  const {steps,next,branches,effect,notes}=equityTrail(id,key,side,combo,trailPrice(menu,price));
   const {lanes}=sceneChoices(id);
   const sizeLink=child=>site+'/'+equityPath(id,key,cut,mode,side,combo,child)+'.md';
   const related=(k,label)=>{

@@ -3,7 +3,7 @@ import {dealPanel,dealControls,dealPlayback} from './deal-panel.js';
 import {pairedView,inDeal} from './deal-projection.js';
 import {fraction,dealMethod} from './deal-story.js';
 import {replyViewHTML,pickReply} from './reply-flow.js';
-import {priorPrice,replyChild,replySizes} from './reply-sizes.js';
+import {priorPrice,replyChild,replySizes,trailPrice} from './reply-sizes.js';
 import {suitPanel} from './suit-action.js';
 import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
@@ -335,14 +335,28 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     // the new hand has zero weight. A different actor has their own menu.
     if(menu?.combo&&menu.from===id)price=menu.current.id;
     suffix=menu?.combo&&(pinned&&requested||menu.current!==menu.original)?menu.current.id:'';
-    rail($('.eq-history'),id,focus,side,combo,combo&&menu?.current.id);
+    rail($('.eq-history'),id,focus,side,combo,trailPrice(menu,suffix));
     $('.eq-reply').innerHTML=replyViewHTML(menu,preferred);
+  }
+  let ranked,marked;
+  function picker(){
+    const player=players[side];
+    if(player===ranked){
+      if(focus===marked)return;
+      $('[data-rank="'+marked+'"]').setAttribute('aria-pressed','false');
+      $('[data-rank="'+focus+'"]').setAttribute('aria-pressed','true');
+      marked=focus;
+      return;
+    }
+    ranked=player;
+    marked=focus;
+    $('.eq-sides').innerHTML=players.map((p,i)=>`<button data-side="${i}" aria-pressed="${side===i}" style="--side:${p.color}">${p.pos}</button>`).join('');
+    $('.eq-cells').innerHTML=range(player,focus);
+    $('.eq-picker').style.setProperty('--side',player.color);
   }
   function redraw(){
     showResponses();
-    $('.eq-sides').innerHTML=players.map((p,i)=>`<button data-side="${i}" aria-pressed="${side===i}" style="--side:${p.color}">${p.pos}</button>`).join('');
-    $('.eq-cells').innerHTML=range(players[side],focus);
-    $('.eq-picker').style.setProperty('--side',players[side].color);
+    picker();
     $('[data-eq=hand]').value=focus;
     $('.eq-hands').innerHTML=readout(players,focus,combo,inDeal(mode));
     $('.eq-decision').innerHTML=suitPanel(id,focus,players[side].pos,combo);

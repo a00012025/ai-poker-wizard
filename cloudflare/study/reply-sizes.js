@@ -27,6 +27,13 @@ export function replyChild(id,seat,key){
   return lines(id,seat).find(line=>matches(line,key))?.id;
 }
 
+// A new response to a wager the selected hand never makes should not
+// redirect a check line. An explicitly shared wager is still authoritative.
+export function trailPrice(menu,pinned){
+  if(!menu?.combo||!pinned&&menu.current.reason)return '';
+  return menu.current.id;
+}
+
 // Walking back across a raise can skip over the next actor's decision.
 // Recover the first edge on that exact path, not an equal-sized wager elsewhere.
 export function priorPrice(id,descendant){
