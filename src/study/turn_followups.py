@@ -223,45 +223,76 @@ def _availability(ranges, actor):
     return status
 
 
-def _same_monotone_deal(origin, code, current):
-    # Ks7s2s fixes spades. Filter the turn blocker before renaming. A 9h
-    # branch becomes 9c in two ways. 30bb swaps clubs and hearts (AcTs),
-    # 50bb cycles all three off suits (Qh7d). Never choose by hand or seat.
-    expected = _ranges(origin, "Ks7s2s9h", code)
-    caller = origin["game"]["active_position"] if code == "C" else None
-    return expected.keys() == current.keys() and any(
-        _same_ranges(expected, current, str.maketrans("chd", order), caller)
-        for order in ("hcd", "dch")
+# Only use suit changes reproduced across both complete ranges. Each
+# permutation fixes the flop as an unordered set and maps every card,
+# including the newly blocked turn card, in the same direction.
+_TURN_SWAPS = {
+    "Ks7s2s9c": ("hdcs", "dhcs"),  # AcTs at 30bb, Qh7d at 50bb
+    "Ks7s2s7c": ("hdcs", "dhcs"),
+    "Ah6d4h6c": ("sdhc",),  # Qh9c becomes Qh9s
+    "Ah6d4h9c": ("sdhc",),  # exclude 9s before changing suits
+    "KhKdKc9c": ("hdcs",),  # 8h8s becomes 8c8s
+    "9h7h3d9c": ("sdhc",),  # KdKc becomes KdKs
+}
+
+
+def _same_deal(origin, code, current, turn, wager):
+    board = origin["game"]["board"]
+    rounded = origin["game"]["active_position"] if code == "C" else None
+    # KKK, 30bb, BTN 1.9bb called. All 719 BB weights are exact. Of
+    # 515 BTN hands, 22 use the unrounded wager share on the turn, e.g.
+    # TdTc becomes TdTh at 509/1001 instead of .508 after c/h exchange.
+    if board + turn == "KhKdKc9c" and rounded == "BB":
+        rounded = "BTN"
+    for order in _TURN_SWAPS.get(board + turn, ()):
+        inverse = str.maketrans(order, "cdhs")
+        prior = board + turn.translate(inverse)
+        expected = _ranges(origin, prior, code)
+        source = _ranges(wager, prior) if wager and rounded else {}
+        if expected.keys() == current.keys() and _same_ranges(
+            expected, current, str.maketrans("cdhs", order), rounded, source
+        ):
+            return True
+    return False
+
+
+def _reproduced_bet(before, after, reach):
+    # In the 30bb 973 call, seven of 537 BTN weights are rounded on
+    # the flop but retain the proportion out of 1001 on the turn.
+    if abs(before - after) <= 1e-12:
+        return True
+    if not reach:
+        return False
+    fraction = after / reach
+    return (
+        0 < fraction <= 1
+        and abs(fraction - round(fraction * 1001) / 1001) <= 1e-7
+        and abs(before / reach - round(fraction, 3)) <= 1e-7
     )
 
 
-def _same_ranges(expected, current, swap, caller):
+def _same_ranges(expected, current, swap, rounded, source):
     for seat, hands in expected.items():
-        renamed = {
-            frozenset((k[:2].translate(swap), k[2:].translate(swap))): value
-            for k, value in hands.items()
-        }
+        renamed = {}
         after = {frozenset((k[:2], k[2:])): v for k, v in current[seat].items()}
-        if seat == caller:
-            # Only the last caller's range was multiplied by an independently
-            # quantised call rate. Keep the other seat exact under the same map.
-            try:
-                _verify_weights(seat, renamed, after)
-            except ValueError:
-                return False
-        elif renamed.keys() != after.keys() or any(
-            abs(renamed[k] - v) > 1e-12 for k, v in after.items()
-        ):
+        for h, weight in hands.items():
+            pair = frozenset((h[:2].translate(swap), h[2:].translate(swap)))
+            renamed[pair] = weight
+            if seat != rounded:
+                reach = source.get(seat, {}).get(h)
+                if pair not in after or not _reproduced_bet(weight, after[pair], reach):
+                    return False
+        try:
+            _verify_weights(seat, renamed, after)
+        except ValueError:
             return False
     return True
 
 
-def _verify_crossing(expected, current, *, origin=None, code=None):
-    if (
-        origin
-        and origin["game"]["board"] == "Ks7s2s"
-        and _same_monotone_deal(origin, code, current)
-    ):
+def _verify_crossing(
+    expected, current, *, origin=None, code=None, turn=None, wager=None
+):
+    if origin and turn and _same_deal(origin, code, current, turn, wager):
         return
     for seat, before in expected.items():
         _verify_weights(seat, before, current[seat])
@@ -366,7 +397,7 @@ def _resolve_calls(first, choices, selected, read):
     return selected, calls
 
 
-def _verify_turn(point, raw, origin, code, projected):
+def _verify_turn(point, raw, origin, code, projected, wager):
     previous = origin if point.node["line"][2] else None
     node = verify_point(point, raw, previous=previous)
     _verify_menu(node, raw)
@@ -374,13 +405,30 @@ def _verify_turn(point, raw, origin, code, projected):
     actual = _ranges(raw, node["board"])
     # Check total discarded mass on the turn too. Same-street nonzero
     # weights have already passed verify_point's stricter per-combo test.
-    # Only the reviewed K72 monotone histories may use the 9h -> 9c map.
-    reviewed = (
-        node["board"] == "Ks7s2s9c"
-        and not node["line"][2]
-        and Route(point.label, "Ks7s2s", node["line"][1]) in routes(tiers=["kings"])
+    # The off-suit exchange happens at the street boundary only. The
+    # checked-to response must still reproduce this exact turn's ranges.
+    board = node["board"][:6]
+    reviewed = not node["line"][2] and (
+        (
+            board == "Ks7s2s"
+            and Route(point.label, board, node["line"][1]) in routes(tiers=["kings"])
+        )
+        or (
+            point.label == "c30-BTN"
+            and (
+                board in ("Ah6d4h", "9h7h3d")
+                or (board == "KhKdKc" and node["line"][1] in ("X-X", "X-R1.9-C"))
+            )
+        )
     )
-    _verify_crossing(projected, actual, origin=origin if reviewed else None, code=code)
+    _verify_crossing(
+        projected,
+        actual,
+        origin=origin if reviewed else None,
+        code=code,
+        turn=node["board"][6:],
+        wager=wager if node["board"] == "9h7h3d9c" else None,
+    )
     _weights(raw)
     verify_deal(node, raw)
     return node, actual
@@ -444,7 +492,7 @@ def scan(
     states, nodes = [], {}
     groups = _groups(filters, published if replay_published else {}, paths)
 
-    def load(route, point, origin, code, weight, unavailable=""):
+    def load(route, point, origin, code, weight, unavailable="", wager=None):
         key, node = point.key, point.node
         actor = node["actor"]
         projected = _ranges(origin, node["board"], code) if origin else {}
@@ -472,7 +520,7 @@ def scan(
         try:
             if block:
                 raise ValueError(f"Unavailable prior action ({block})")
-            verified, actual = _verify_turn(point, raw, origin, code, projected)
+            verified, actual = _verify_turn(point, raw, origin, code, projected, wager)
         except (
             KeyError,
             ValueError,
@@ -518,7 +566,13 @@ def scan(
             )
             after = _turn_point(base, paths, route, root.key, root.node, oop, ip, True)
             current = load(
-                route, root, origin, last, weight, "unreachable" if weight <= 0 else ""
+                route,
+                root,
+                origin,
+                last,
+                weight,
+                "unreachable" if weight <= 0 else "",
+                wager=choices[before][1] if last == "C" else None,
             )
             if requested or after.published:
                 load(

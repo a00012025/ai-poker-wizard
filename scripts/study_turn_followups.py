@@ -112,7 +112,7 @@ def main(argv=None, *, provider=_provider, wait=time.sleep):
         if not prior.items() <= nodes.items():
             raise ValueError("Refusing to remove or change a published turn")
         _write(args.output, prior | nodes)
-        print(f"Exported {len(nodes)} additional turn decisions")
+        print(f"Exported {len(nodes) - len(prior)} additional turn decisions")
     if not args.fill or not any(s.status == "missing" for s in states):
         return
     batch = _Batch(args, provider, wait)

@@ -24,6 +24,36 @@ async function article(t,id,width,scriptGate){
   return page;
 }
 
+test('each turn card has its own light face before a lesson loads any research styles',async t=>{
+  let release;
+  const hold=new Promise(resolve=>{release=resolve;});
+  const page=await article(t,'family-trips',320,hold);
+  async function faces(){
+    const cards=page.locator('.family-turn-guide .fx-cards>span');
+    await cards.first().scrollIntoViewIfNeeded();
+    assert.equal(await cards.count(),5);
+    const problems=await cards.evaluateAll(els=>els.filter(el=>{
+      const css=getComputedStyle(el),color=css.backgroundColor.match(/[\d.]+/g)?.map(Number);
+      return color?.length!==3||Math.min(...color)<230||el.clientWidth<26||el.clientHeight<38||
+        el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight;
+    }).map(el=>el.innerText));
+    assert.deepEqual(problems,[]);
+  }
+  try{await faces();}finally{release();}
+  await page.waitForSelector('#paper',{state:'detached'});
+  const next=page.locator('.family-turn-guide .ft-link').first();
+  const href=await next.getAttribute('href');
+  await next.click();
+  await page.waitForURL('**'+href);
+  await page.goBack();
+  await page.waitForURL('**/lesson/family-trips');
+  for(const width of [320,390,768,1280]){
+    await page.setViewportSize({width,height:850});
+    await faces();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+  }
+});
+
 test('browsing chapters and playing a lesson does not request the research program, including on back navigation',async t=>{
   const page=await article(t,'',320);
   const scripts=()=>page.evaluate(()=>performance.getEntriesByType('resource')

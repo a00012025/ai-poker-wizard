@@ -19,6 +19,10 @@ export const layout=rangeStyle+`
 button,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .inline-cards{display:inline-block;white-space:nowrap}.inline-cards .spade{filter:brightness(0) invert(.92)}
 .ink-s{color:var(--card-ink)}.ink-h{color:#bf2445}.ink-d{color:#205fc4}.ink-c{color:#007654}
+.fx-cards{display:flex;align-items:center;gap:4px;flex:none;padding-inline:5px}
+.fx-cards>span{display:grid;justify-items:center;align-content:center;background:var(--card);border-radius:6px;width:clamp(34px,3.3vw,44px);height:clamp(52px,4.9vw,66px);box-shadow:0 3px 0 #b9c8e0,0 7px 14px #050a1640}
+.fx-cards b{font:bold 24px/1.1 Georgia,serif}
+.fx-cards i{font:normal 17px/1.25 var(--text)}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 var(--text);overflow-wrap:anywhere;line-break:strict;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p,figure,ol{margin:0}
 h1,h2,h3{line-height:1.45;text-wrap:balance}
