@@ -4,6 +4,7 @@ import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
 import {actorChart,lessonEquity} from './equity-lines.js';
 import {turnText} from './turn-text.js';
+import {turnContext} from './turn-context.js';
 import {familyExplorerText} from './family-explorer.js';
 import {compareLesson} from './families.js';
 import {bountyPath,bountyText} from './knockout-lab.js';
@@ -101,6 +102,8 @@ function article(l){
     if(boardLesson)parts.push(boardLessonText());
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
+  const turn=turnContext(l);
+  if(turn)parts.push('['+turn.label+']('+base+'/'+turn.path+'.md)');
   if(l.topic==='rfi'||l.openingStudy){
     const {book='multi',seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
     const depths=bookDepths(book);
