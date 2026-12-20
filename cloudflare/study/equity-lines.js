@@ -3,7 +3,8 @@ import nodes from './data.js';
 import data from './equity.json' with {type:'json'};
 import priced from './priced-replies.json' with {type:'json'};
 import {jointDeal} from './deal-mass.js';
-import {inDeal} from './deal-projection.js';
+import {handEffect,inDeal} from './deal-projection.js';
+import deals from './deals.json' with {type:'json'};
 import {equityNote} from './equity-note.js';
 import {replyChild} from './reply-sizes.js';
 import {boardText,describe,replay,headsUpSeats} from './notation.js';
@@ -125,10 +126,11 @@ export function equityPath(id,key,cut,mode='curve',side='0',combo='',price=''){
   const path=['equity',id,key,cut];
   if(mode!=='curve'||+side||combo)path.push(mode,side);
   if(combo){
-    const available=inDeal(mode)
-      ?jointDeal(id).some(p=>p.rows.some(r=>r.combo===combo&&r.key===key))
-      :Object.values(data[id].players).some(p=>p.rows.some(([s])=>s===combo&&handClass(s)===key));
-    if(!available)return null;
+    if(typeof combo!=='string'||combo.length!==4||handClass(combo)!==key)return null;
+    // Strategy links already have the common hands. Only charts allow a
+    // sub-cutoff holding, so other tools do not need to load deal slices.
+    const compact=Object.values(data[id].players).some(p=>p.rows?.some(([s])=>s===combo));
+    if(!compact&&!(deals[id]&&jointDeal(id).some(p=>p.rows.some(r=>r.combo===combo))))return null;
     path.push(combo);
   }
   if(price){
@@ -146,18 +148,6 @@ export function actorChart(id,hand,combo=''){
   const holder=scene.players[nodes[id].actor];
   if(!holder?.rows.some(([code])=>combo?code===combo:handClass(code)===hand))return null;
   return equityPath(id,hand,80,'curve',side,combo);
-}
-
-// Use stored weights, including sub-percent weights from rare actions.
-// Keep an empty class distinct from an actual zero-equity hand.
-function example(rows,focus,combo){
-  let w=0,eq=0;
-  for(const [code,value,weight] of rows){
-    if(combo?code!==combo:handClass(code)!==focus)continue;
-    w+=weight;
-    eq+=weight*value;
-  }
-  return {mass:w/100,hand:w?+(eq/w).toFixed(1):null};
 }
 
 const parentPath=path=>path.split('-').slice(0,-1).join('-');
@@ -181,7 +171,7 @@ function effectText({action,freq,actor,before,after}){
   const howOften=freq===1?'100%':freq>.9995?'超過 99.9%':freq<.0005?'不到 0.1%':percent(freq);
   const intro=`${action}，頻率${howOften.startsWith('超')||howOften.startsWith('不')?'':'是 '}${howOften}。`;
   if(freq>=.99)return intro+'幾乎整個範圍都走這條線，光看這個動作，還很難排除哪些牌。';
-  if(freq<.01)return intro+'總頻率很低，也可能是很多手牌都偶爾這樣打。切到配牌推演，看看有哪些牌走到這裡。';
+  if(freq<.01)return intro+'總頻率很低，也可能是很多手牌都偶爾這樣打。看下方的牌格，分開比較每組牌有多常走到這裡。';
   const lead=`把 ${actor} 原本勝率達 70% 的牌放在一起看，`;
   if(Math.abs(after-before)<.01)return intro+lead+'做完這個動作，這些牌在範圍裡的占比變化不到一個百分點。';
   return intro+lead+`這些牌在範圍裡的占比從約 ${percent(before)} ${after>before?'升':'降'}到 ${percent(after)}。`;
@@ -195,18 +185,11 @@ function actionEffect(previous,current){
   const move=node?.actions.find(a=>a.code===actions(current.n).split('-').at(-1));
   if(!move||node.actor!==previous.next)return null;
   const actor=node.actor;
-  const first=previous.n.players[actor].rows;
-  const strong=new Set(first.filter(([,eq])=>eq>=70).map(([code])=>code));
-  function share(rows){
-    let total=0,high=0;
-    for(const [code,,w] of rows){
-      total+=w;
-      if(strong.has(code))high+=w;
-    }
-    return high/total;
-  }
-  const effect={actor,action:current.action,freq:move.freq,
-    before:share(first),after:share(current.n.players[actor].rows)};
+  const first=jointDeal(previous.id).find(p=>p.pos===actor);
+  const second=jointDeal(current.id).find(p=>p.pos===actor);
+  const strong=new Set(first.rows.filter(r=>r.equity>=.7).map(r=>r.combo));
+  const share=seat=>seat.rows.reduce((sum,r)=>strong.has(r.combo)?sum+r.weight:sum,0);
+  const effect={actor,action:current.action,freq:move.freq,before:share(first),after:share(second)};
   return {...effect,text:effectText(effect)};
 }
 
@@ -220,9 +203,11 @@ export function equityTrail(id,focus,side,combo='',price=''){
   const {line,branches}=streetPath(scene,items,data[child]);
   const index=Math.max(1,line.indexOf(active));
   const effect=actionEffect(line[index-1],line[index]);
-  const steps=line.map(({id,n,action,next})=>{
-    const {rows,equity}=n.players[seat];
-    return {id,action,next,equity,...example(rows,focus,combo)};
+  const steps=line.map(({id,action,next})=>{
+    const cards=jointDeal(id);
+    const selected=handEffect(cards,side,focus,combo);
+    return {id,action,next,equity:100*cards[side].equity,
+      mass:selected?.mass??0,hand:selected?100*selected.plain:null};
   });
   // The reader can see every step's equity, even with another step selected.
   const notes=line.flatMap(({id,action})=>{

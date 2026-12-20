@@ -79,7 +79,7 @@ test('only a physically legal holding can be linked and read with its matching e
   assert.ok(equityPath(thin,'ATs',80,'joint',1,'AcTc'));
   const doc=studyText('/study/equity/'+sparse+'/43s/80/joint/1/4c3c');
   assert.match(doc,/21\.82%/);
-  assert.match(doc,/0\.036%/);
+  assert.match(doc,/0\.0357%/);
 });
 
 test('the pairing chapter opens on the hand the author explains and links out to that same seat',async()=>{

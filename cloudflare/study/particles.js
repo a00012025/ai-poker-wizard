@@ -122,7 +122,7 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
         continue;
       }
       if(settled)continue;
-      const width=bars?span*.039:scene.exact?Math.max(.9,span*p.p+.3):2.2;
+      const width=bars?span*.039:Math.max(.9,span*p.p+.3);
       const height=bars?Math.max(.7,p.p*(h-58)/cap):2.6;
       ctx.fillStyle=p.eq>=cut?p.color:p.muted;
       ctx.fillRect(p.x-width/2,p.y-height/2,width,height+.35);
@@ -238,8 +238,8 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
       repaint();return;
     }
     const bin=Math.min(9,Math.floor(hover.eq/10));
-    tip.innerHTML=`${hover.seat}　${hand} · ${hover.eq}%　`+(mode==='bins'?
-      `${bin*10}–${bin*10+10}% 區間佔 ${(players[hover.side].bins[bin]*100).toFixed(1)}%`:`到達權重 ${weightPercent(hover.w)}`);
+    tip.innerHTML=`${hover.seat}　${hand} · ${fraction(hover.eq/100,3).replace(/\.?0+%$/,'%')}　`+(mode==='bins'?
+      `${bin*10}–${bin*10+10}% 區間佔 ${fraction(players[hover.side].bins[bin],1)}`:`到達權重 ${weightPercent(hover.w)}`);
     repaint();
   };
   canvas.onclick=e=>{const point=nearest(e);if(point)pick(point)};

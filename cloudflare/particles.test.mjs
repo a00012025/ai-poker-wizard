@@ -63,6 +63,37 @@ test('the equity tool opens the complete chart and the shareable selection witho
   assert.match(text('.eq-insight'),/Q♠️Q☘️.*14%/);
 });
 
+for(const [id,key,suit,count,tail,equity] of [
+  ['c30-BB3-Ad6s2h9c-vs-R4p05','KQs','KsQs',148,'31.4%','31.902%'],
+  ['c30-LJ-Jh8h8d-vs-R1p9','K4o','Kh4d',440,'21.1%','25.266%'],
+]){
+  test(id+' shows and links every positive BB holding rather than the one retained for EV',t=>{
+    const {canvas,rectangles}=surface(t,320);
+    canvas.setAttribute=()=>{};
+    const elements={canvas};
+    const root={
+      querySelectorAll:()=>[],
+      querySelector(q){
+        return elements[q]??=(q==='#demo'?{...this}:{style:{setProperty(){}}});
+      },
+    };
+    const html=q=>elements[q].innerHTML;
+    spectrum(root,id,key,'80','curve','1');
+    const btn=id.includes('BB3')?245:307;
+    assert.equal(rectangles.length-1,btn+count);
+    assert.ok(html('.eq-hands').includes('data-combo="'+suit+'"'));
+    assert.ok(html('.tail-panel').includes(tail));
+    for(const mode of ['curve','bins']){
+      // Reopen the deep link with a fresh DOM rail, as after a page reload.
+      delete elements['.eq-history'];
+      spectrum(root,id,key,'80',mode,'1',suit);
+      assert.ok(html('.eq-hands').includes(equity));
+      assert.ok(html('.eq-share').includes('/equity/'+id+'/'+key+'/80/'+mode+'/1/'+suit));
+      assert.ok(html('.tail-panel').includes(tail));
+    }
+  });
+}
+
 test('the fractional y-axis tick on the monotone flop fits to the left of the histogram',t=>{
   const ticks=paint(t,271,'bins').labels;
   assert.ok(ticks.some(t=>t.text==='30%'));

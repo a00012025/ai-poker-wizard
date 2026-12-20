@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import data from './study/equity.json' with {type:'json'};
+import deals from './study/deals.json' with {type:'json'};
 import {studyText} from './study/documents.js';
 import {equityTrail,orderedPlayers,sceneChoices} from './study/equity-lines.js';
 
@@ -28,20 +29,33 @@ test('limped, isolated and open-raised pots stay separate despite identical acti
 test('the equity movement compares consecutive actions with neither card nor previous street changing',()=>{
   const trail=equityTrail('xx-2h-X','QQ',0);
   assert.equal(trail.seat,'BTN');
-  assert.deepEqual(trail.steps.map(r=>[r.id,r.equity,r.hand,r.mass]),[
-    ['xx-2h',46.5,78,2.13],
-    ['xx-2h-X',55.6,82,2.13],
-    ['xx-2h-X-vs-R7p1',58.2,82,1.18],
+  const precise=v=>+v.toFixed(5);
+  assert.deepEqual(trail.steps.map(r=>[r.id,...[r.equity,r.hand,r.mass].map(precise)]),[
+    ['xx-2h',46.50088,77.77983,2.13],
+    ['xx-2h-X',55.57526,82.04074,2.13],
+    ['xx-2h-X-vs-R7p1',58.15473,82.04241,1.18752],
   ]);
   const checked=equityTrail('c30-BTN-7d6c5c2h-X','QQ',0);
-  assert.deepEqual(checked.steps.map(r=>[r.id,r.equity]),[
-    ['c30-BTN-7d6c5c2h',48.6],
-    ['c30-BTN-7d6c5c2h-X',48.7],
-    ['c30-BTN-7d6c5c2h-X-vs-R7p9',56.2],
+  assert.deepEqual(checked.steps.map(r=>[r.id,precise(r.equity)]),[
+    ['c30-BTN-7d6c5c2h',48.60747],
+    ['c30-BTN-7d6c5c2h-X',48.68648],
+    ['c30-BTN-7d6c5c2h-X-vs-R7p9',56.19754],
   ]);
   const raised=equityTrail('xr-call','QQ',0,'QsQc');
   assert.deepEqual(raised.steps.map(r=>r.id),['c30-BTN-7d6c5c','c30-BTN-7d6c5c-X','c30-BTN-7d6c5c-XB','xr-call']);
-  assert.equal(raised.steps.at(-1).hand,52);
+  assert.equal(precise(raised.steps.at(-1).hand),52.08898);
+});
+
+test('a rare BB lead keeps the exact low reach in the action rail, without inventing a holding when it is absent',()=>{
+  const id='c30-BB3-Ad6s2h9c-vs-R4p05';
+  const step=equityTrail(id,'KQs',1,'KsQs').steps.at(-1);
+  assert.equal(step.id,id);
+  assert.ok(Math.abs(step.mass-.00315456025928)<1e-14);
+  assert.ok(Math.abs(step.hand-31.9020212)<1e-7);
+  assert.equal(equityTrail(id,'KQs',0,'KsQs').steps.at(-1).hand,null);
+  const avg=equityTrail(id,'KQs',1).steps.at(-1);
+  assert.ok(Math.abs(avg.hand-33.09490574186)<1e-7);
+  assert.ok(Math.abs(avg.equity-54.0585538257)<1e-6);
 });
 
 test('all equity decisions remain individually reachable with distinct, reader-facing labels',()=>{
@@ -84,14 +98,25 @@ test('changing lanes counts the same high-equity combinations before and after t
   const effects=lines.map(k=>equityTrail(k,'QQ',0).effect);
   assert.deepEqual(effects.map(e=>e.actor),['BB','BB','BB']);
   assert.deepEqual(effects.map(e=>e.freq),[0.300636,0.984465,0.353889]);
-  assert.deepEqual(effects.map(e=>[e.before,e.after]),[[16336/51313,1818/15411],[2862/29316,2791/28856],[700/3122,176/1089]]);
+  function verifyBand(id,effect){
+    const before=JSON.parse(deals[id.slice(0,-2)].players.BB.rows);
+    const after=JSON.parse(deals[id].players.BB.rows);
+    const keep=new Set(before.filter(([,,eq])=>eq>=.7).map(([c])=>c));
+    const mass=rows=>rows.reduce((a,[,w])=>a+w,0);
+    for(const [name,rows] of [['before',before],['after',after]]){
+      const p=mass(rows.filter(([c])=>keep.has(c)))/mass(rows);
+      assert.ok(Math.abs(effect[name]-p)<1e-12,id+' '+name);
+    }
+  }
+  lines.forEach((id,i)=>verifyBand(id,effects[i]));
   assert.equal(equityTrail('xx-2h-X','98o',1).effect.text,effects[0].text);
   assert.ok(studyText('/study/equity/xx-2h-X/QQ/80').includes(effects[0].text));
   const kings=equityTrail('c30-BTN-KhKdKc','QQ',0);
   assert.deepEqual(kings.steps.map(s=>s.id),['c30-BTN-KhKdKc','c30-BTN-KhKdKc-X','c30-BTN-KhKdKc-X-vs-R1p9']);
   assert.equal(kings.effect.actor,'BB');
   assert.equal(kings.effect.freq,.999996);
-  assert.deepEqual([kings.effect.before,kings.effect.after],[3725/76257,3725/76257]);
+  verifyBand('c30-BTN-KhKdKc-X',kings.effect);
+  assert.ok(kings.effect.after>kings.effect.before,'rounding reach first flattens this small increase');
   for(const id of Object.keys(data)){
     const {steps,branches,effect}=equityTrail(id,'QQ',1);
     for(const s of steps.slice(1)){
