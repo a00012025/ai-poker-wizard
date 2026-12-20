@@ -83,6 +83,8 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
         "/client/v4/zones/zone/workers/routes":(200, {"success":True, "result":[]}),
         "/telegram":(403, {}),
         "/client/v4/accounts/account/queues":(200, {"success":True, "result":[{"queue_name":"apw-events", "queue_id":"q", "consumers":[]}]}),
+        "/botfake/getMyDescription": (200, {"ok":True,"result":{"description":""}}),
+        "/botfake/setMyDescription": (200, {"ok":True,"result":True}),
         "/botfake/getMyCommands": (200, {"ok":True,"result":[]}),
         "/botfake/setMyCommands": (200, {"ok":True,"result":True}),
         "/botfake/getMe": (200, {"ok":True,"result":{"username":"Wizard_Bot"}}),

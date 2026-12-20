@@ -141,3 +141,17 @@ test('private database handles command leases without REST',async t=>{
   assert.deepEqual(leases.map(x=>x.name),['claim_telegram_command','finish_telegram_command']);
   assert.equal(leases[1].body.p_lease,leases[0].body.p_lease);
 });
+
+test('private onboarding exposes installation and the MCP endpoint',async t=>{
+  const calls=mock(t);
+  for (const command of ['/start','/help']) {
+    await handleTelegram(update(command),env);
+    const {text}=calls.findLast(call=>call.chat_id);
+    assert.ok(text.includes('https://mcp.ai-poker-wizard.app/mcp'));
+    if (command==='/start') {
+      assert.ok(text.includes('https://github.com/a00012025/ai-poker-wizard/releases/latest'));
+      assert.ok(text.includes('chrome://extensions'));
+      assert.ok(text.includes('/pair'));
+    }
+  }
+});
