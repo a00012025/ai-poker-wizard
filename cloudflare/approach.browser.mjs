@@ -34,6 +34,15 @@ test('switch stages without moving the hand, follow the high pressure side and r
   await p.locator('[data-mode="1"]').click();
   await p.waitForURL(base+path+'/changes');
   assert.match(await matrix.locator('[data-hand="33"]').getAttribute('aria-label'),/減少 86\.3/);
+  const hand33=matrix.locator('[data-hand="33"]');
+  const fill=()=>hand33.evaluate(e=>getComputedStyle(e).backgroundColor);
+  const selected=await fill();
+  assert.ok(await hand33.evaluate(e=>parseFloat(getComputedStyle(e).outlineWidth)>0));
+  await matrix.locator('[data-hand="A5o"]').click();
+  assert.equal(await fill(),selected,'selection must preserve the frequency change colour');
+  await hand33.hover();
+  assert.equal(await fill(),selected,'hover must keep the action visible');
+  await hand33.click();
   await p.locator('[data-mode="0"]').click();
   await p.locator('.approach .phase-rail [data-at="160"]').click();
   assert.match(await detail.innerText(),/加到 2bb.*100%/);
