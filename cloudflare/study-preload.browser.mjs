@@ -5,6 +5,7 @@ import {chromium} from 'playwright';
 import {bundleSite} from './bundle-site.mjs';
 
 const siteURL='https://ai-poker-wizard.app/study';
+const assetKeys=urls=>urls.map(url=>new URL(url).pathname.split('/')[3]);
 let browser,site;
 before(async()=>{
   ({default:site}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64')));
@@ -64,11 +65,13 @@ for(const [url,trigger,ready] of [
     await page.locator(ready).first().waitFor({timeout:10000});
     await page.locator('[aria-busy=true]').waitFor({state:'detached'});
     assert.deepEqual(errors,[]);
-    const keys=assets.map(href=>new URL(href).pathname.split('/')[3]);
-    assert.ok(keys.includes('meta')||keys.includes('meta-boards'),'the tool needs its decision menu');
-    if(url.includes('equity')||trigger?.includes('equity'))assert.ok(keys.some(k=>k.startsWith('b-')));
-    else if(trigger?.includes('matchups'))assert.ok(keys.includes('matchups')&&keys.includes('flops-data'));
-    else assert.ok(keys.some(k=>k.startsWith('p-')),'the selected hand must arrive with the menu');
+    const keys=assetKeys(assets);
+    if(trigger?.includes('matchups'))assert.deepEqual(keys,['matchups']);
+    else{
+      assert.ok(keys.includes('meta')||keys.includes('meta-boards'),'the tool needs its decision menu');
+      if(url.includes('equity')||trigger?.includes('equity'))assert.ok(keys.some(k=>k.startsWith('b-')));
+      else assert.ok(keys.some(k=>k.startsWith('p-')),'the selected hand must arrive with the menu');
+    }
     assert.equal(new Set(assets).size,assets.length,'one transfer per needed slice');
     assert.deepEqual(early.sort(),assets.sort());
     if(url==='#tools'&&/line|depth|payout/.test(trigger)){
@@ -231,8 +234,9 @@ for(const [failed,embedded] of [['preflop',false],['shared',false],['shared',tru
 }
 
 test('starting with the family report still populates the later board comparison',async t=>{
-  const {page,errors}=await visit(t,'#tools','a[href="#families"]');
+  const {page,errors,assets}=await visit(t,'#tools','a[href="#families"]');
   await page.locator('#board-picker .deck [data-card]').first().waitFor();
+  assert.deepEqual(assetKeys(assets).sort(),['flops-data','partition']);
   await page.locator('.tool-crumb').click();
   await page.locator('.hub a[href="#compare-flops"]').click();
   await page.waitForFunction(()=>location.hash!=='#tools'&&!document.querySelector('[aria-busy=true]')&&
@@ -240,4 +244,72 @@ test('starting with the family report still populates the later board comparison
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('.fx-row').count(),12);
   assert.equal(await page.locator('.fx-read a[href^="/study/report/"]').count(),1);
+});
+
+test('the direct report keeps the exact caller, source text and return link without a solver menu',async t=>{
+  const path='/report/30/SRP/UTG+1/BB/ip/aceDry/small';
+  const {page,assets,early,errors}=await visit(t,path);
+  await page.locator('.report-figure').waitFor({timeout:5000});
+  assert.deepEqual(assetKeys(assets),['matchups']);
+  assert.deepEqual(early,assets);
+  assert.equal(await page.locator('.report-figure').textContent(),'66.4%');
+  const link=page.locator('.compare-pots a[href^="#line/"]');
+  assert.equal(await link.getAttribute('href'),'#line/c30-BB-UTG+1');
+  assert.equal(await page.locator('[data-markdown]').getAttribute('data-markdown'),'/study'+path+'.md');
+  const doc=await site.fetch(new Request(siteURL+path+'.md'));
+  assert.equal(doc.status,200);
+  const text=await doc.text();
+  assert.ok(text.includes('/study'+path));
+  assert.ok(text.includes('66.36%'));
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.locator('[data-copy-article]').click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor({timeout:5000});
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),text);
+  await link.click();
+  await page.locator('.tree-actions button[data-action]').first().waitFor({timeout:5000});
+  const back=page.locator('a[href^="#matchups/30/SRP/UTG+1/BB/"]');
+  await back.click({timeout:5000});
+  await page.locator('.report-figure').waitFor({timeout:5000});
+  assert.equal(await link.getAttribute('href'),'#line/c30-BB-UTG+1');
+  assert.equal(assets.filter(url=>url.includes('/matchups/')).length,1);
+  assert.deepEqual(errors,[]);
+});
+
+for(const [url,trigger,ready,key] of [
+  ['/flop/30/BTN/ip/families/mono/bet',null,'.fr-ranking [data-cell]','flops-data'],
+  ['/lesson/blind-leads','[data-material=report] summary','.report-figure','matchups'],
+]){
+  test('a report opens independently of both solver menus at '+url,async t=>{
+    const {page,assets,early,errors}=await visit(t,url,trigger);
+    await page.locator(ready).first().waitFor({timeout:5000});
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(assetKeys(assets),[key]);
+    assert.deepEqual(early,assets);
+  });
+}
+
+test('a report can change openers before and after both catalogues and the event tables arrive',async t=>{
+  const {page,assets,errors}=await visit(t,'#tools','a[href="#matchups"]');
+  const sweep=page.locator('.sweep-series [data-sweep]').first();
+  const caller=page.locator('.compare-pots a[href^="#line/"]');
+  await sweep.click({timeout:5000});
+  assert.equal(await caller.getAttribute('href'),'#line/d30-UTG-BTN-2');
+  assert.equal(assets.length,1);
+  for(const [tool,marker] of [
+    ['equity','.eq-graph canvas'],['icm','.chip-sky [data-seat]'],
+    ['solutions','.sol-results .sol-summary'],['compare-flops','.fx-row'],['matchups','.report-figure'],
+  ]){
+    await page.locator('.tool-crumb').click();
+    await page.locator('.hub a[href="#'+tool+'"]').click();
+    await page.locator(marker).first().waitFor({timeout:5000});
+    if(tool==='compare-flops'){
+      assert.equal(await page.locator('.fx-row').count(),12);
+      assert.equal(await page.locator('.fx-read a[href^="/study/report/"]').count(),1);
+    }
+  }
+  assert.equal(await caller.getAttribute('href'),'#line/d30-HJ-BTN-2');
+  await sweep.click();
+  assert.equal(await caller.getAttribute('href'),'#line/d30-UTG-BTN-2');
+  assert.equal(new Set(assets).size,assets.length);
+  assert.deepEqual(errors,[]);
 });

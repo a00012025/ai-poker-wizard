@@ -4,7 +4,7 @@ import {firstLadder} from './study/tool-starts.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
-import {matchupRoutes} from './study/report-routes.js';
+import {callerIndex,matchupRoutes,sampleCounts} from './study/report-routes.js';
 import {priorDecision} from './study/seat-history.js';
 
 const exact=['deals.json','suit-decisions.json','reply-equity.json','thin-replies.json'];
@@ -241,7 +241,13 @@ export function sliceStudy(files){
   }
   append('meta',packStudy({},{meta}));
   if(Object.values(chunks).some(key=>key.startsWith('b-')))append('meta-boards',packStudy({},{meta:boards}));
-  for(const [key,body] of Object.entries(bodies))append(key,packStudy(body,{actionCounts}));
+  for(const [key,body] of Object.entries(bodies)){
+    const report=body['matchups.json']&&{
+      callers:body['matchups.json'].map(callerIndex(decisions.map(name=>files[name]))),
+      counts:sampleCounts(files['flops-data.json']),
+    };
+    append(key,packStudy(body,{actionCounts,report}));
+  }
   return {data:parts.join(''),index,manifest,chunks,related};
 }
 

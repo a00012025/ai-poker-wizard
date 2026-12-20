@@ -40,7 +40,10 @@ export async function browserPrograms(files,links){
       ctx.onLoad({filter:/\/study\/[^/]+\.json$/},({path})=>{
         const name=basename(path);
         if(!Object.hasOwn(files,name))throw Error('Unregistered browser table '+name);
-        return {contents:"import {files} from './tool-files.js';export default files["+JSON.stringify(name)+"]"};
+        // Reports can open without either solver catalogue. Keep each JSON
+        // import live when a later tool fills that same table in place.
+        const empty=Array.isArray(files[name])?'[]':'{}';
+        return {contents:"import {files} from './tool-files.js';export default (files["+JSON.stringify(name)+"]??="+empty+")"};
       });
     }}],
   });

@@ -1,21 +1,15 @@
 import nodes from './data.js';
 import matches from './matchups.json' with {type:'json'};
 import {families} from './flops.js';
+import {callerIndex} from './report-routes.js';
 
-// An equity-only visit can evaluate this module before any preflop menu.
-let paths;
-function preflopIndex(){
-  if(paths)return paths;
-  const map=new Map();
-  for(const [id,n] of Object.entries(nodes)){
-    if(n.board||n.mode!=='ChipEV'||!n.actions.some(a=>a.code==='C'&&a.freq>0))continue;
-    map.set([n.gametype,n.depth,n.line[0]].join('/'),id);
-  }
-  paths=map;
-  return map;
-}
+// The complete report carries its backlink. Raw snapshots and preflop-only
+// menus resolve it with the same rule used to build the browser asset.
+let findCaller;
 export function pathFor(m){
-  return preflopIndex().get([m.gametype,m.depth,m.line.replace(/-C(-F)*$/,'')].join('/'));
+  if(m.$caller)return m.$caller;
+  findCaller??=callerIndex([nodes]);
+  return findCaller(m);
 }
 const routes=()=>matches.length?matches:matches.$routes??matches;
 let indexed,byCaller;

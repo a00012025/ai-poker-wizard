@@ -163,7 +163,28 @@ test('every published decision and all exact rows survive the independent slices
   const matches=meta['matchups.json'],routes=matches.$routes;
   assert.ok(routes,'other tools can resolve the report links before loading all matchup data');
   assert.deepEqual(matches,[]);
-  applySlice(meta,part(bundle,'matchups'));
+  // The report can arrive with neither decision catalogue present. Its
+  // backlinks and sample counts must be correct even before a tool switch.
+  const report=part(bundle,'matchups');
+  assert.deepEqual(Object.keys(report),['matchups.json']);
+  const plainSize=gzipSync(JSON.stringify(files['matchups.json'])).length;
+  assert.ok(gzipSync(data.slice(...index.matchups)).length<plainSize*1.04,'keep full catalogues outside the report');
+  const listed=report['matchups.json'];
+  const callers=new Set(listed.map(m=>m.$caller));
+  assert.equal(callers.size,listed.length);
+  for(const m of listed){
+    const key=m.$caller,node=Object.values(meta).find(table=>Object.hasOwn(table,key))?.[key];
+    assert.equal(node?.actor,m.pot==='3bet'?m.opener:m.defender,key);
+    assert.equal(node.mode,'ChipEV');
+    assert.equal(node.gametype,m.gametype);
+    assert.equal(node.depth,m.depth);
+    assert.equal(node.line[0],m.line.replace(/-C(-F)*$/,''));
+    assert.ok(node.actions.some(a=>a.code==='C'&&a.freq>0));
+  }
+  for(const {groups} of Object.values(files['flops-data.json'])){
+    for(const [name,{n,count}] of Object.entries(groups))assert.deepEqual(listed.$counts[name],{n,count});
+  }
+  applySlice(meta,report);
   assert.equal(matches.$routes,routes);
   assert.deepEqual(matches,files['matchups.json']);
   const boards=part(bundle,'meta-boards');

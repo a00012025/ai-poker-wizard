@@ -1,7 +1,6 @@
 import tables from './icm.json' with {type:'json'};
 import equity from './equity.json' with {type:'json'};
 import reports from './matchups.json' with {type:'json'};
-import samples from './flops-data.json' with {type:'json'};
 import nodes from './data.js';
 import {historyText,boardText,stageText} from './notation.js';
 import {actionLabel} from './evidence.js';
@@ -18,7 +17,7 @@ import {replyViewText} from './reply-flow.js';
 import {priorPrice,replySizes,trailPrice} from './reply-sizes.js';
 import {suitText} from './suit-action.js';
 import {equityInsight} from './spectrum.js';
-import {initiative,lookup,spr,reportTrend} from './matchups.js';
+import {initiative,lookup,spr,reportSample,reportTrend} from './matchups.js';
 import {reportHash,reportMetrics} from './links.js';
 
 const site='https://ai-poker-wizard.app/study';
@@ -146,7 +145,7 @@ function reportText(depth,pot,opener,defender,role,family,metric='bet'){
   if(!m||String(m.depth)!==depth||!m[role].groups?.[family])return null;
   const trend=reportTrend(m,role,family,metric);
   const p=m[role],g=p.groups[family];
-  const group=samples['30-BTN-ip'].groups[family];
+  const group=reportSample(family);
   const title=family==='all'?'全部翻牌':families[family];
   const matching=reports.filter(x=>x.opener===opener&&x.defender===defender&&x[role].groups?.[family]);
   const compare=rows=>md(['碼量','底池類型','翻前行動','底池 bb','SPR','下注','小注','過牌','Equity','EV bb'],

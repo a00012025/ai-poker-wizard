@@ -13,13 +13,13 @@ export function toolGroup(name){
 export function toolAssets(name){
   if(name==='solutions')return ['solutions'];
   if(name==='equity')return ['meta-boards'];
+  if(['matchups','report'].includes(name))return ['matchups'];
+  if(['flops','flop'].includes(name))return ['flops-data'];
+  if(['board','families'].includes(name))return ['partition','flops-data'];
   const assets=['meta'];
   if(['events','hands'].includes(toolGroup(name)))assets.push('solutions');
-  if(['board','families'].includes(name))assets.push('partition');
   if(toolGroup(name)==='hands'||name==='compare-flops')assets.push('meta-boards');
   if(['icm','final','pressure','strategy'].includes(name))assets.push('icm');
-  if(['matchups','report'].includes(name))assets.push('matchups','flops-data');
-  if(['flops','flop','families','board'].includes(name))assets.push('flops-data');
   return assets;
 }
 

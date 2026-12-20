@@ -1,6 +1,6 @@
 import {actionColors} from './action-colors.js';
-import nodes from './data.js';
-export const seats=nodes['c30-UTG'].positions;
+import {seatOrder as seats} from './notation.js';
+export {seats};
 export function selectControl(state,key,title,entries){
   return `<label>${title}<select aria-label="${title}" data-filter="${key}">
     ${Object.entries(entries).map(([id,name])=>`<option value="${id}" ${id===String(state[key])?'selected':''}>${name}</option>`).join('')}</select></label>`;
