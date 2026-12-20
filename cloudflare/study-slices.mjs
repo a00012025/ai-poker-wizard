@@ -164,11 +164,46 @@ export function applySlice(files,chunk){
   return files;
 }
 
-export function readSlices(text,index,manifest,unpackStudy,memo){
-  const decode=key=>unpackStudy(text.slice(...index[key]),memo);
-  const files=decode('meta');
-  for(const key of Object.keys(index))if(key!=='meta')applySlice(files,decode(key));
-  const sources=Object.fromEntries(manifest.map(name=>[name,files[name]]));
-  // HTML can hint one selected slice without sending the entire route map.
-  return Object.defineProperty(sources,'$chunks',{value:files.$chunks});
+export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
+  const decode=(key,cache)=>unpackStudy(text.slice(...index[key]),cache);
+  const files=decode('meta'),boards=new Map();
+  for(const key of Object.keys(index)){
+    if(key==='meta')continue;
+    // Preflop tables recur across articles. A board and all of its prices
+    // usually serve one drill, so only that request should retain the data.
+    if(!key.startsWith('b-')){
+      applySlice(files,decode(key,memo));
+      continue;
+    }
+    const load=()=>decode(key);
+    boards.set(key,()=>{
+      if(!memo.has(load))memo.set(load,load());
+      return memo.get(load);
+    });
+  }
+  function defer(target,key,read){
+    Object.defineProperty(target,key,{enumerable:true,configurable:true,get:read});
+  }
+  // The permanent catalogue only points to a loader. Never mount a decoded
+  // board here: memo.clear() must release even a previously read combo list.
+  for(const name of manifest){
+    const table=files[name];
+    for(const id of Object.keys(table)){
+      const board=boards.get(files.$chunks[id]);
+      if(!board)continue;
+      const node=table[id];
+      if(node===undefined){
+        defer(table,id,()=>board()[name][id]);
+      }else if(name==='equity.json'){
+        for(const [seat,p] of Object.entries(node.players)){
+          defer(p,'rows',()=>board()[name][id].players[seat].rows);
+        }
+      }else if(node&&Object.hasOwn(node,'hands')){
+        for(const [field,value] of Object.entries(node)){
+          if(value===undefined)defer(node,field,()=>board()[name][id][field]);
+        }
+      }
+    }
+  }
+  return Object.fromEntries(manifest.map(name=>[name,files[name]]));
 }

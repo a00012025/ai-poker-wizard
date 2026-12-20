@@ -217,11 +217,40 @@ function packCatalogue({files,decisions,chunks,deferred,...rest}){
   return {files:packed,decisions,deferred,...rest,layouts:layouts.values,menus:menus.values,shards:shards.values};
 }
 
+// A price menu only needs the exact combo order. Keep it separate from
+// equities, which are integers already, sorted by the bettor's holding.
+// Encode adjacent differences within each action. Code 0 denotes no sample
+// and does not update the last value. Never coerce a new or unfamiliar row.
+function packReplies({actions,combos,rows,kept},append){
+  if(!Array.isArray(actions)||!actions.length||!Array.isArray(rows)||!Array.isArray(kept)||
+    typeof combos!=='string'||combos.length!==4*rows.length||rows.length!==kept.length||
+    !rows.every(row=>Array.isArray(row)&&row.length===actions.length))return;
+  let hands=uint(rows.length),matrix=uint(rows.length),totals=uint(rows.length);
+  for(let i=0;i<combos.length;i+=2){
+    const card=cards.indexOf(combos.slice(i,i+2));
+    if(card<0)return;
+    hands+=digits[card];
+  }
+  for(let j=0;j<=actions.length;j++){
+    let last=0,column='';
+    for(let i=0;i<rows.length;i++){
+      const value=j===actions.length?kept[i]:rows[i][j];
+      if(value===null){column+=digits[0];continue;}
+      if(!Number.isInteger(value)||Object.is(value,-0)||value<0||value>100000)return;
+      column+=uint(zigzag(value-last)+1);
+      last=value;
+    }
+    if(j===actions.length)totals+=column;
+    else matrix+=column;
+  }
+  return [append(hands),append(matrix),append(totals)];
+}
+
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
 export function packStudy(files,{actionCounts,meta}={}){
   const groups={},plain={},chunks=[],decimals=dictionary();
-  let offset=0,suits;
+  let offset=0,suits,replies;
   function append(text){
     const start=offset;
     chunks.push(text);
@@ -231,7 +260,16 @@ export function packStudy(files,{actionCounts,meta}={}){
   for(const [name,data] of Object.entries(files)){
     const first=Object.values(data)[0];
     if(first?.hands&&(first.actions||actionCounts))groups[name]=packNodes(name,data,append,actionCounts);
-    else if(name==='suit-decisions.json'){
+    else if(name==='reply-equity.json'){
+      replies={};
+      plain[name]={...data};
+      for(const [id,node] of Object.entries(data)){
+        const offsets=node&&packReplies(node,append);
+        if(!offsets)continue;
+        replies[id]=offsets;
+        plain[name][id]={...node,combos:null,rows:null,kept:null};
+      }
+    }else if(name==='suit-decisions.json'){
       suits={};
       plain[name]={...data};
       for(const [id,node] of Object.entries(data)){
@@ -249,7 +287,7 @@ export function packStudy(files,{actionCounts,meta}={}){
   // Reach tokens recur in both suit decisions and joint deals.
   const width=decimals.values.reduce((n,s)=>Math.max(n,s.length),0);
   const pool=append(decimals.values.map(s=>s.padEnd(width)).join(''));
-  const header=stringify({digits,cards,groups,plain,suits,pool,width,meta:meta&&packCatalogue(meta)})
+  const header=stringify({digits,cards,groups,plain,suits,replies,pool,width,meta:meta&&packCatalogue(meta)})
     .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
 }
@@ -258,7 +296,7 @@ export function packStudy(files,{actionCounts,meta}={}){
 // the expanded tables. A Worker only retains them for one synchronous request.
 export function unpackStudy(text,memo){
   const start=text.indexOf('\n')+1;
-  const {digits,cards,groups,plain,suits,pool,width,meta}=JSON.parse(text.slice(0,start));
+  const {digits,cards,groups,plain,suits,replies,pool,width,meta}=JSON.parse(text.slice(0,start));
   if(meta){
     // Preserve the original field order, including slots still to arrive.
     // Menu predicates are non-enumerable, outside the public solver schema.
@@ -325,6 +363,27 @@ export function unpackStudy(text,memo){
       else set.call(this,value);
       return value;
     }});
+  }
+  function readCombos(offset){
+    const {card,next}=reader(offset),count=next();
+    let text='';
+    for(let i=0;i<count;i++)text+=card()+card();
+    return text;
+  }
+  function readReplies(offset,columns){
+    const {next}=reader(offset),count=next();
+    const rows=columns?Array.from({length:count},()=>Array(columns)):Array(count);
+    for(let j=0;j<(columns||1);j++){
+      let last=0;
+      for(let i=0;i<count;i++){
+        const code=next();
+        if(code)last+=signed(code-1);
+        const value=code?last:null;
+        if(columns)rows[i][j]=value;
+        else rows[i]=value;
+      }
+    }
+    return rows;
   }
   function readRows(offset){
     const {next,card}=reader(offset),count=next(),rows=[];
@@ -394,6 +453,12 @@ export function unpackStudy(text,memo){
         if(typeof offset==='number')lazy(player,'rows',()=>decode(offset));
       }
     }
+  }
+  for(const [id,[combos,rows,kept]] of Object.entries(replies||{})){
+    const node=plain['reply-equity.json'][id],count=node.actions.length;
+    lazy(node,'combos',()=>readCombos(combos));
+    lazy(node,'rows',()=>readReplies(rows,count));
+    lazy(node,'kept',()=>readReplies(kept,0));
   }
   for(const [id,offset] of Object.entries(suits||{})){
     const node=plain['suit-decisions.json'][id],count=node.actions.length;
