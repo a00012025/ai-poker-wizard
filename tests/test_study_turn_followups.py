@@ -169,6 +169,42 @@ def test_flop_card_must_match_the_selector_even_if_all_flop_sources_agree():
         scan(base, raw)
 
 
+def test_ks7s2s_to_9c_requires_one_exact_suit_mapping_over_both_ranges():
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    # At 30bb after two checks, AcTs and AhTs exchange 0.111 and 0.112.
+    flop = raw_node("X")
+    bb, ip = flop["players_info"]
+    for seat in (bb, ip):
+        seat["range"] = [0] * 1326
+    ip["range"][index("AcTs")] = ip["range"][index("AhTs")] = 1
+    check = flop["action_solutions"][0]["strategy"]
+    check[index("AcTs")], check[index("AhTs")] = 0.112000003457, 0.111000008881
+    for cards, w in [("Tc9c", 0.7), ("Th9h", 0.6), ("KcKh", 0.35)]:
+        bb["range"][index(cards)] = w
+    prior = _ranges(flop, "Ks7s2s9c", "X")
+    swapped = {
+        "BB": {"Th9h": 0.7, "KhKc": 0.35},
+        "LJ": {"AcTs": 0.111000008881, "AhTs": 0.112000003457},
+    }
+
+    def verify(observed, source=flop):
+        _verify_crossing(prior, observed, origin=source, code="X")
+
+    verify(swapped)
+    # A local exchange, altered total, extra card or non-isomorphic board
+    # cannot be explained by the same change of suits.
+    for bad in [
+        swapped | {"BB": prior["BB"]},
+        swapped | {"BB": swapped["BB"] | {"Th9h": 0.70001}},
+        swapped | {"BB": swapped["BB"] | {"Tc9c": 0.6}},
+    ]:
+        with pytest.raises(ValueError):
+            verify(bad)
+    with pytest.raises(ValueError):
+        verify(swapped, raw_node("X", board="Ks7d2h"))
+
+
 def test_cross_street_rounding_limits_apply_per_combo_and_to_the_whole_seat():
     from src.study.turn_followups import _verify_crossing
 

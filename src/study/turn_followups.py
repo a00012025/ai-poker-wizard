@@ -166,7 +166,36 @@ def _availability(ranges, actor):
     return status
 
 
-def _verify_crossing(expected, current):
+def _same_monotone_deal(origin, code, current):
+    # The flop contains neither hearts nor clubs. Replaying Ks7s2s after
+    # two checks gives exactly the 9h tree with those two suits exchanged
+    # (including AcTs/AhTs). Filter the blocker *before* renaming. A single
+    # permutation must explain every weight for both players to 12 places.
+    swap = str.maketrans("ch", "hc")
+    expected = _ranges(origin, "Ks7s2s9h", code)
+    if expected.keys() != current.keys():
+        return False
+    for seat, hands in expected.items():
+        renamed = {
+            frozenset((k[:2].translate(swap), k[2:].translate(swap))): value
+            for k, value in hands.items()
+        }
+        after = current[seat]
+        if len(after) != len(renamed):
+            return False
+        for hand, weight in after.items():
+            other = renamed.get(frozenset((hand[:2], hand[2:])))
+            if other is None or abs(other - weight) > 1e-12:
+                return False
+    return True
+
+
+def _verify_crossing(expected, current, *, origin=None, code=None):
+    if (
+        origin and origin["game"]["board"] == "Ks7s2s"
+        and _same_monotone_deal(origin, code, current)
+    ):
+        return
     # Flop strategies are independently quantised. Replaying 21 established
     # turns gives max |delta| 0.000632, relative error 0.00310, and seat L1
     # drift 0.000126. Never renormalise or replace a returned hand weight.
@@ -232,14 +261,15 @@ def _flop_sources(base, paths, read, first, second):
     return choices, previous, prior
 
 
-def _verify_turn(point, raw, previous, projected):
+def _verify_turn(point, raw, origin, code, projected):
+    previous = origin if point.node["line"][2] else None
     node = verify_point(point, raw, previous=previous)
     _verify_menu(node, raw)
     _physical(raw)
     actual = _ranges(raw, node["board"])
     # Check total discarded mass on the turn too. Same-street nonzero
     # weights have already passed verify_point's stricter per-combo test.
-    _verify_crossing(projected, actual)
+    _verify_crossing(projected, actual, origin=origin, code=code)
     _weights(raw)
     verify_deal(node, raw)
     return node, actual
@@ -297,8 +327,7 @@ def scan(
         try:
             if block:
                 raise ValueError(f"Unavailable prior action ({block})")
-            previous = origin if node["line"][2] else None
-            verified, actual = _verify_turn(point, raw, previous, projected)
+            verified, actual = _verify_turn(point, raw, origin, code, projected)
         except (
             KeyError,
             ValueError,
