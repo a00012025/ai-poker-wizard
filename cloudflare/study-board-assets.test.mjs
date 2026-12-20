@@ -105,6 +105,28 @@ test('the opening curve shows both prices and every same-seat turn outcome witho
   }
 });
 
+test('a turn comparison can change seats with one deal per line and defer every bet response and flop',async()=>{
+  const {files,decisions,requests}=open();
+  await decisions([turn,called]);
+  assert.equal(requests.length,2);
+  assert.equal(decisions(['xx-2h',root+'2h']),null);
+  for(const id of [turn,called,'xx-2h',root+'2h']){
+    assert.deepEqual(files['deals.json'][id],deals[id],id);
+    assert.deepEqual(files['equity.json'][id],charts[id],id);
+    assert.deepEqual(files['suit-decisions.json'][id],suits[id],id);
+    assert.deepEqual(files['nodes.json'][id].hands,nodes[id].hands,id);
+  }
+  for(const id of [root,bet,small,'xx-9c','xx-2h-vs-R3p15','xx-2h-X-vs-R7p1']){
+    assert.equal(files['nodes.json'][id].hands,undefined,id);
+    assert.equal(files['deals.json'][id],undefined,id);
+    assert.equal(files['reply-equity.json'][id],undefined,id);
+  }
+  await decisions([turn],[],'curve');
+  assert.deepEqual(files['suit-decisions.json'][bet],suits[bet]);
+  assert.deepEqual(files['reply-equity.json']['xx-2h-X-vs-R7p1'],replies['xx-2h-X-vs-R7p1']);
+  assert.equal(requests.length,new Set(requests).size);
+});
+
 test('on a turn, trace the previous flop decision and the current line, leaving a different line cold',async()=>{
   const {files,decisions,requests}=open();
   await decisions([turn],[],'deal');

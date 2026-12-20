@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {decisionMenu} from './study-store.mjs';
 import {packStudy} from './study-wire.mjs';
 import {chipBook} from './study/opening-strategy.js';
 import {firstLadder} from './study/tool-starts.js';
@@ -57,25 +59,26 @@ function splitBoard(ids,nodes,files,{chunks,related,dealKeys,trails}){
     const lane=flop?'flop':n.board+'/'+n.line[1];
     if(!lanes.has(lane))lanes.set(lane,new Set());
     links.push({id,lane,from});
-    // Put each actual turn and prior action line in its own group. It can
-    // carry every available price without bundling prices on other turns.
-    const group=flop?(n.line[1]&&n.line[1]!=='X'?'prices':'opening'):lane;
-    if(!groups.has(group))groups.set(group,base+'-'+groups.size);
+    // Both seats are compared before any bet on this street. A curve
+    // additionally needs every response to a bet on that same line.
+    const line=n.line[flop?1:2];
+    const opening=!line||line==='X';
+    const group=lane+(opening?'-opening':'-prices');
+    if(!groups.has(group)){
+      // The -d resource still identifies the complete starting turn deal.
+      groups.set(group,base+'-'+groups.size+(!flop&&opening?'-d':''));
+    }
     chunks[id]=groups.get(group);
     lanes.get(lane).add(chunks[id]);
   }
-  // Plot all physical holdings on the current street. Flop curves always
-  // include the prices, so they can carry this data without another fetch.
-  // Keep turn deals separate for tools that only need one player's action.
-  const byLane=new Map();
+  // A turn hand needs the complete deal for the selected seat. Leave its
+  // rows beside that decision. A flop comparison only shows the published
+  // holdings, so its complete deals ride with the prices for the curve.
+  const flopDeals=groups.get('flop-prices')||base+'-d';
   for(const {id,lane} of links){
-    if(!Object.hasOwn(deals,id))continue;
-    if(!byLane.has(lane)){
-      const prices=lane==='flop'&&groups.get('prices');
-      byLane.set(lane,prices||base+'-'+byLane.size+'-d');
-    }
-    dealKeys[id]=byLane.get(lane);
-    lanes.get(lane).add(dealKeys[id]);
+    if(lane!=='flop'||!Object.hasOwn(deals,id))continue;
+    dealKeys[id]=flopDeals;
+    lanes.get(lane).add(flopDeals);
   }
   // One preview per source: never load the other seat's trail or bring
   // along a turn's EVs and priced replies just to show the onward links.
@@ -237,7 +240,16 @@ export function sliceStudy(files){
   const {chunks,related,dealKeys,trails}=layout,bodies={},actionCounts={};
   const meta={files:{},decisions,deferred,ordered:[],chunks,related:{},dealKeys:{}};
   const boards={files:{},decisions,deferred,ordered:[],chunks,related,dealKeys,positions:{}};
-  if(files['matchups.json'])meta.routes=matchupRoutes(files['matchups.json']);
+  const matches=files['matchups.json'];
+  const callers=matches?.map(callerIndex(decisions.map(name=>files[name])));
+  if(matches){
+    meta.routes=matchupRoutes(matches);
+    // Compare-flops needs only the routes with a solved flop. Resolve the
+    // exact preflop price here without sending the entire preflop menu.
+    const parents=new Set(Object.values(boardNodes).filter(n=>!n.line[1]).map(n=>n.parent));
+    boards.boardRoutes=meta.routes.flatMap((m,i)=>
+      callers[i]&&parents.has(callers[i])?[{...m,$caller:callers[i]}]:[]);
+  }
   for(const [name,source] of Object.entries(files)){
     const solver=decisions.includes(name),ordered=exact.includes(name);
     meta.files[name]=Array.isArray(source)?[]:{};
@@ -273,24 +285,31 @@ export function sliceStudy(files){
     // Only mixed tables need interleaving. Store offsets, not a second ID list.
     if(positions.length&&positions.length<count)boards.positions[name]=positions;
   }
-  const parts=[],index={};
+  const parts=[],index={},paths={},versions={},rootPaths={},menus={meta,'meta-boards':boards};
   let offset=0;
   function append(key,text){
+    const version=versions[key]=createHash('sha256').update(text).digest('hex');
+    const path=paths[key]='/study/assets/'+key+'/'+version.slice(0,24)+'.txt';
+    const menu=menus[decisionMenu(key)];
+    if(menu)(menu.paths??={})[key]=path;
+    else rootPaths[key]=path;
     parts.push(text);
     index[key]=[offset,offset+text.length];
     offset+=text.length;
   }
-  append('meta',packStudy({},{meta}));
-  if(Object.values(chunks).some(key=>key.startsWith('b-')))append('meta-boards',packStudy({},{meta:boards}));
   for(const [key,body] of Object.entries(bodies)){
     const report=body['matchups.json']&&{
-      callers:body['matchups.json'].map(callerIndex(decisions.map(name=>files[name]))),
+      callers,
       counts:sampleCounts(files['flops-data.json']),
     };
     append(key,packStudy(body,{actionCounts,report}));
   }
   for(const [key,ids] of Object.entries(trails))append(key,packTrail(ids,boardNodes,files));
-  return {data:parts.join(''),index,manifest,chunks,related};
+  // Resolve immutable URLs before packing their owning menu. The server
+  // retains every path for direct preloads, the shell needs only the roots.
+  append('meta',packStudy({},{meta}));
+  if(boards.paths)append('meta-boards',packStudy({},{meta:boards}));
+  return {data:parts.join(''),index,manifest,chunks,related,paths,versions,rootPaths};
 }
 
 // Both functions are embedded by bundle-site. Merge only existing containers
@@ -349,18 +368,26 @@ export function applySlice(files,chunk){
 
 export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
   const decode=(key,cache)=>unpackStudy(text.slice(...index[key]),cache);
-  const files=decode('meta'),boards=new Map();
+  const files=decode('meta'),slices=new Map();
   if(index['meta-boards'])applySlice(files,decode('meta-boards'));
+  // The two menus already list all independently stored decision slices.
+  // Read a table only when a render actually needs one of its hand fields.
+  const paths=files.$paths??{};
   for(const key of Object.keys(index)){
     if(key==='meta'||key==='meta-boards')continue;
-    // Preflop tables recur across articles. A board and all of its prices
-    // usually serve one drill, so only that request should retain the data.
-    if(!key.startsWith('b-')){
+    if(!Object.hasOwn(paths,key)){
       applySlice(files,decode(key,memo));
       continue;
     }
+    if(key.startsWith('p-')){
+      // Reuse the packed hand index across lessons sharing the same seats.
+      // Only the render's memo may retain decoded rows, ranges and URLs.
+      let table;
+      slices.set(key,()=>table??=decode(key,memo));
+      continue;
+    }
     const load=()=>decode(key);
-    boards.set(key,()=>{
+    slices.set(key,()=>{
       if(!memo.has(load))memo.set(load,load());
       return memo.get(load);
     });
@@ -369,23 +396,23 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
     Object.defineProperty(target,key,{enumerable:true,configurable:true,get:read});
   }
   // The permanent catalogue only points to a loader. Never mount a decoded
-  // board here: memo.clear() must release even a previously read combo list.
+  // hand here: memo.clear() must release even a previously read combo list.
   for(const name of manifest){
     const table=files[name];
     for(const id of Object.keys(table)){
       const key=files.$chunks[id];
-      const board=boards.get(name==='deals.json'?(files.$dealKeys[id]??key):key);
-      if(!board)continue;
+      const load=slices.get(name==='deals.json'?(files.$dealKeys[id]??key):key);
+      if(!load)continue;
       const node=table[id];
       if(node===undefined){
-        defer(table,id,()=>board()[name][id]);
+        defer(table,id,()=>load()[name][id]);
       }else if(name==='equity.json'){
         for(const [seat,p] of Object.entries(node.players)){
-          defer(p,'rows',()=>board()[name][id].players[seat].rows);
+          defer(p,'rows',()=>load()[name][id].players[seat].rows);
         }
       }else if(node&&Object.hasOwn(node,'hands')){
         for(const [field,value] of Object.entries(node)){
-          if(value===undefined)defer(node,field,()=>board()[name][id][field]);
+          if(value===undefined)defer(node,field,()=>load()[name][id][field]);
         }
       }
     }

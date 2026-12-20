@@ -15,7 +15,8 @@ const entries={
   third:{third:'third'},
   catalogue:{solutions:'solutions'},
   events:{'knockout-lab':'bountyLab',pressure:'explore,pressurePreset','strategy-panel':'strategyPreset'},
-  hands:{journey:'journey',table:'table',evidence:'renderEvidence'}
+  hands:{table:'table',evidence:'renderEvidence'},
+  tree:{journey:'journey'}
 };
 const folder=fileURLToPath(new URL('.',import.meta.url));
 const prefix='/study/code/';

@@ -11,7 +11,7 @@ export function pathFor(m){
   findCaller??=callerIndex([nodes]);
   return findCaller(m);
 }
-const routes=()=>matches.length?matches:matches.$routes??matches;
+const routes=()=>matches.length?matches:matches.$routes??matches.$boardRoutes??matches;
 let indexed,byCaller;
 export function reportFor(id){
   const source=routes();

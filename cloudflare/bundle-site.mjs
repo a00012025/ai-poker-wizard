@@ -1,6 +1,7 @@
 import {compileFunction} from 'node:vm';
 import {unpackStudy} from './study-wire.mjs';
 import {applySlice,readSlices,sliceStudy} from './study-slices.mjs';
+import {decisionMenu} from './study-store.mjs';
 import {census} from './study/coverage.js';
 import {build} from "esbuild";
 import {browserPrograms} from "./browser-programs.mjs";
@@ -38,32 +39,29 @@ async function renderIndex(source,files,paths,layout,coverage,hash){
   return {bodies,tags,order,client};
 }
 
-// Public URLs always describe the original text. Internally, address the
-// plain slices by JS string offsets, followed by independent gzip members
-// addressed by byte offsets. Preserve the public catalogue order.
-function storeSlices({data,index},hash){
+// Public URLs always describe the original text. Keep directories and
+// reference tables as text. Every preflop and board slice occupies one
+// independent gzip member in the existing binary module.
+function storeSlices({data,index,paths,versions}){
   const slices=Object.entries(index).map(([key,range])=>({
-    key,raw:data.slice(...range),board:key.startsWith('b-'),
+    key,raw:data.slice(...range),compressed:!!decisionMenu(key),
   }));
-  const text=slices.filter(s=>!s.board).map(s=>s.raw).join('');
-  const boards=[],bounds={},paths={},registry={};
+  const text=slices.filter(s=>!s.compressed).map(s=>s.raw).join('');
+  const members=[],bounds={},registry={};
   let plain=0,packed=text.length;
-  for(const {key,raw,board} of slices){
-    if(board){
+  for(const {key,raw,compressed} of slices){
+    if(compressed){
       const member=gzipSync(raw);
-      boards.push(member);
+      members.push(member);
       bounds[key]=[packed,packed+member.length];
       packed+=member.length;
     }else{
       bounds[key]=[plain,plain+raw.length];
       plain+=raw.length;
     }
-    const version=hash(raw);
-    const path='/study/assets/'+key+'/'+version.slice(0,24)+'.txt';
-    paths[key]=path;
-    registry[path]=[...bounds[key],'W/"'+version+'"'];
+    registry[paths[key]]=[...bounds[key],'W/"'+versions[key]+'"'];
   }
-  return {text,boards:Buffer.concat(boards),bounds,paths,registry};
+  return {text,boards:Buffer.concat(members),bounds,registry};
 }
 
 // Embedded in both lazy Worker modules. Workers give us an ArrayBuffer,
@@ -116,15 +114,16 @@ export async function bundleSiteModules() {
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
   const report=census([...decisions].flatMap(name=>Object.values(files.get(name))));
   const layout=sliceStudy(sorted);
+  const {paths}=layout;
   const hash=text=>createHash('sha256').update(text).digest('hex');
-  const {text,boards,bounds,paths,registry}=storeSlices(layout,hash);
+  const {text,boards,bounds,registry}=storeSlices(layout);
   const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
   const pageSource=pages.outputFiles[0].text;
   const {bodies,tags,order,client}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
   const {programs,bodies:modules,shell}=client;
   const etags=Object.fromEntries(Object.entries(modules).map(([path,text])=>[path,'W/"'+hash(text)+'"']));
   const browser='const STUDY_PROGRAMS='+JSON.stringify(programs)+';\n';
-  const main=unpack+browser+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+
+  const main=unpack+browser+'const STUDY_PATHS='+JSON.stringify(layout.rootPaths)+';\n'+
     'const DECISION_FILES='+JSON.stringify(order)+';\n'+shell;
   const code=browser+reader.outputFiles[0].text;
   const lightweight=JSON.stringify({code,etag:'W/"'+hash(code)+'"'});

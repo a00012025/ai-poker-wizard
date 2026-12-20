@@ -2,9 +2,8 @@ import nodes from './data.js';
 import {boardText,frequencyText,inlineCards} from './notation.js';
 import {turnCompare} from './turn-compare.js';
 import {turnShapes} from './turn-shapes.js';
-import {unpackTurnShape} from './turn-shape-codec.js';
+import {unpackTurnShape,bandLabels as bands} from './turn-shape-codec.js';
 
-const bands=['＜25%','25–50%','50–75%','≥75%'];
 const made=['高牌','一對','兩對','三條','順子','同花','葫蘆以上'];
 const tag=['A','B'];
 const value=n=>n===-1?'＜0.1%':n===1001?'＞99.9%':(n/10).toFixed(1)+'%';
@@ -83,18 +82,24 @@ function observation(side,other,rows,data){
   return {title,notes,extra,covered};
 }
 
-function compare(a,b){
+export function turnPair(a,b){
   if(typeof a!=='string'||typeof b!=='string'||a===b)return null;
   const view=turnCompare(a);
   if(!view||view.current.status!=='ready')return null;
   const route=view.byRoute.find(r=>r.id===b);
   const second=route||view.byTurn.find(r=>r.id===b);
   if(second?.status!=='ready')return null;
-  const rows=[view.current,second],shapes=turnShapes([a,b]);
+  return {rows:[view.current,second],axis:route?'line':'card'};
+}
+
+function compare(a,b){
+  const pair=turnPair(a,b);
+  if(!pair)return null;
+  const {rows,axis}=pair,shapes=turnShapes([a,b]);
   if(!shapes[a]||!shapes[b])return null;
   const data=[shapes[a],shapes[b]].map(unpackTurnShape);
   const columns=sides(rows,data);
-  const labels=rows.map(r=>route?r.label:'轉牌 '+boardText(r.turn));
+  const labels=rows.map(r=>axis==='line'?r.label:'轉牌 '+boardText(r.turn));
   const {actor,role,spot}=rows[0];
   const step=role==='oop'?actor+' 轉牌先行':spot.oop+' 轉牌已過牌，輪到 '+actor;
   const {title,notes,extra,covered}=observation(...columns,rows,data);
@@ -108,7 +113,7 @@ function compare(a,b){
     covered?'分段下注率只看當下行動者，包含全下。按該段有行動明細的合法配牌權重估算，A 和 B 各涵蓋該段至少 99.5%。這和直接看整個範圍的下注率，分母不同。':
       '至少一邊沒有勝率達 75% 的牌，或該段行動明細的涵蓋率不到 99.5%，因此不比較這段的下注率。',
   ];
-  return {columns,labels,step,title,notes,guide};
+  return {columns,labels,step,title,notes,guide,axis,actor};
 }
 
 function matrix(seats,key,labels){
@@ -146,6 +151,10 @@ export function turnShapeHTML(a,b){
     <div class="ts-legend">${bands.map(l=>`<span>${l}</span>`).join('')}</div>
     <div class="ts-seats">${columns.map(stripe).join('')}</div>
     ${notes.map(n=>`<p>${n}</p>`).join('')}
+    <details class="turn-flow" data-flow-a="${a}" data-flow-b="${b}">
+      <summary>追蹤 ${model.actor} 的兩張底牌，${model.axis==='card'?'換張轉牌':'換條路線'}後勝率落在哪一段？</summary>
+      <div></div>
+    </details>
     <details><summary>分段占比、成牌和算法</summary>
       ${detail(columns,'bands',bands)}${detail(columns,'made',made)}
       ${guide.map(text=>`<p>${text}</p>`).join('')}
