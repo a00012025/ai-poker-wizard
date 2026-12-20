@@ -16,9 +16,10 @@ test('turn links group the betting line and the entire equity result at phone wi
   await page.setContent(`<style>${layout}${spectrumStyle}</style>
     <div class="spectrum"><div class="eq-decision">${html}</div></div>`);
   const links=page.locator('.suit-leg a');
-  assert.equal(await links.count(),4);
-  assert.equal(await links.last().getAttribute('href'),'/study/equity/c30-BTN-Ad6s2h-X-vs-R3p15-C-9c-X/QQ/80/curve/0/QsQd');
-  assert.equal(await links.nth(2).getAttribute('href'),'/study/equity/c30-BTN-Ad6s2h6c-vs-R1p9/QQ/80/curve/0/QsQd');
+  const low=['9c-X','6c-X','6c-vs-R1p9'];
+  const high=['9c','6c','Kd','4h'].map(card=>'-X-vs-R3p15-C-'+card+'-X');
+  assert.deepEqual(await links.evaluateAll(items=>items.map(a=>a.getAttribute('href'))),
+    [...low,...high].map(suffix=>'/study/equity/c30-BTN-Ad6s2h'+suffix+'/QQ/80/curve/0/QsQd'));
   for(const width of [320,390,1280]){
     await page.setViewportSize({width,height:840});
     const lines=await links.evaluateAll(items=>items.map(el=>{
