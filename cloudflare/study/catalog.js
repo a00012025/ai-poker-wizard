@@ -3,6 +3,7 @@ import {bunchingLesson} from './bunching-lesson.js';
 import {jamLessons} from './jam-lessons.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdStageLessons} from './third-stage-lessons.js';
+import {thirdFinalLessons} from './third-final-lessons.js';
 import {thirdPkoLessons} from './third-pko-lessons.js';
 import {thirdShortLessons} from './third-short-lessons.js';
 import {thirdCoverLessons} from './third-cover-lessons.js';
@@ -146,6 +147,7 @@ const tournamentTopics=[
   {name:'泡沫期的三家攻防，多一份賞金會改變什麼？',list:thirdPkoLessons,summary:'10bb 的小盲拿 JJ 都蓋，20bb 的 BTN 卻接得下 QJs。換到大盲還有 34bb 的那桌，看看加到 7bb 的範圍和身後的短碼，會怎麼影響 99 和 A5s 的選擇。'},
   {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
   {name:'決賽桌的對抗',list:finalLessons,summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},
+  {name:'決賽桌上，誰會回擊小盲？',list:thirdFinalLessons,summary:'小盲拿 K9s 加注，能擋掉大盲和開池者的哪些牌？坐到 BTN 看 AJo 和 A3s 怎麼回應。最後加上賞金，看能淘汰兩家時 A4s 怎麼打。'},
   {name:'誰的籌碼能淘汰誰',list:coverageLessons,summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 ChipEV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
   {name:'決賽桌換座位',list:rotationLessons,summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
   {name:'決賽桌短碼',list:shortFinal,summary:'只剩 10、15 或 20bb，從直接推、接推到小 3bet 的分界，回頭看誰能淘汰誰。'},
