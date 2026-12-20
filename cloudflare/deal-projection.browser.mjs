@@ -18,6 +18,7 @@ test('both seats move from physical cards to probability mass without losing a h
   const root='f80-lj-sb-Ad6s2h-9c-X/AA/80/';
   await p.goto(base+root+'deal/0/AsAc');
   const story=p.locator('.deal-readout');
+  await story.waitFor();
   assert.equal(await story.count(),1);
   const canvas=p.locator('.eq-graph canvas');
   const frame=()=>canvas.evaluate(c=>c.toDataURL());
@@ -34,6 +35,7 @@ test('both seats move from physical cards to probability mass without losing a h
   assert.match(await story.innerText(),/2\.684%.*1\.756%/s);
   assert.ok(solo!==await frame());
   await p.locator('[data-copy-article]').click();
+  await p.locator('[data-copy-article]').filter({hasText:'已複製 ✓'}).waitFor();
   assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),await p.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
   await p.locator('[data-rank=KK]').click();
   await p.locator('[data-owner="0"][data-combo=KsKc]').click();

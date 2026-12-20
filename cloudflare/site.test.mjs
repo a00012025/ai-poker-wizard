@@ -251,3 +251,26 @@ test('a reader can see the lesson figures, actual table, previous and next pages
   assert.match(html,/class="next-read" href="\/study\/lesson\/core-icm-bvb-preflop"/);
   assert.ok(html.includes('SB')&&html.includes('BTN 跟注'));
 });
+
+test('the public research program has no inline range archive and streams immutable slices by content',async()=>{
+  const js=await (await open('/study.js')).text();
+  assert.ok(Buffer.byteLength(js)<900000,'tool startup must not ship all 5,000 solved ranges');
+  const meta=js.match(/\/study\/assets\/meta\/[a-f0-9]+\.txt/)?.[0];
+  assert.ok(meta,'the menu snapshot is fetched separately');
+  const response=await open(meta);
+  const body=await response.text();
+  const digest=createHash('sha256').update(body).digest('hex');
+  assert.equal(response.status,200);
+  assert.ok(meta.endsWith('/'+digest.slice(0,24)+'.txt'));
+  assert.match(response.headers.get('cache-control'),/immutable/);
+  assert.equal(response.headers.get('etag'),'W/"'+digest+'"');
+  assert.equal((await open(meta,'HEAD')).body,null);
+  assert.equal((await open(meta,'POST')).status,405);
+  const cached=await site.fetch(new Request('https://ai-poker-wizard.app'+meta,{headers:{'If-None-Match':'"'+digest+'"'}}));
+  assert.equal(cached.status,304);
+  for(const path of [meta.replace('meta','unknown'),meta.replace('meta','constructor'),meta.replace(/\w{24}\.txt$/,'0'.repeat(24)+'.txt')]){
+    const missing=await open(path);
+    assert.equal(missing.status,404);
+    assert.equal(missing.headers.get('cache-control'),'no-store');
+  }
+});

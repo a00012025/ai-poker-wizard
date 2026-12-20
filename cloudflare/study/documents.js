@@ -21,7 +21,7 @@ import {strategyText,featuredStrategy} from './strategy-panel.js';
 import {extraText} from './extra.js';
 import {treeText} from './journey.js';
 import {experiments} from './experiments.js';
-import {familyLessons} from './families.js';
+import {familyLessons} from './family-lessons.js';
 import {visualText} from './visual-text.js';
 import {actionLabel,approximate,matrixCells,strategyRows,frequencyText as pct} from './evidence.js';
 import {opposition,paths,reconstructionWarning} from './opposition.js';

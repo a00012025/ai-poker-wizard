@@ -1,6 +1,7 @@
 import {readJam,selectJam,jamHands,jamEdges,jamScenario,nearestJam,jamSpots} from './jam-pressure.js';
 import {pct,combosText,compareFolds,baselineNote,signed,question,setting,priceRule,directRead,reaction,method} from './jam-text.js';
 import {share} from './share.js';
+import {withDecisions} from './on-demand.js';
 import nodes from './data.js';
 import {actionColor} from './action-colors.js';
 import {actionLabel} from './evidence.js';
@@ -133,6 +134,14 @@ function stage(s,embedded){
     </div>`;
 }
 export function jamLab(el,parts=start,embedded=false){
+  const link=selectJam(...parts.slice(1,4));
+  if(!link)return;
+  withDecisions(el,[link.id,link.reply],()=>{
+    if(embedded||el.isConnected)mountJam(el,parts,embedded);
+  },['showdown']);
+}
+
+function mountJam(el,parts,embedded){
   let s=readJam(parts),half=s?.mode==='half';
   if(!s)return;
   const title=embedded?'h2':'h1';
@@ -162,7 +171,7 @@ export function jamLab(el,parts=start,embedded=false){
       const dot=el.querySelector('.jam-scale b');
       dot.animate([{left:x},{left:dot.style.left}],{duration:360,easing:'cubic-bezier(.2,.8,.3,1)'});
     }
-    if(!embedded){
+    if(!embedded&&el.isConnected){
       const path='/study/'+s.path;
       if(location.pathname!==path||location.hash)history.replaceState(history.state,'',path);
       for(const [rel,href] of [['canonical',path],['alternate',path+'.md']]){
@@ -171,6 +180,9 @@ export function jamLab(el,parts=start,embedded=false){
     }
   };
   function change(link,hand=s.hero){
+    withDecisions(el,[link.id,link.reply],()=>display(link,hand));
+  }
+  function display(link,hand){
     const hero=nearestJam(link,hand);
     const message=hero===hand?'':`${hand} 在這條線沒有可用的跟棄明細，改看最接近打平的 ${hero}。`;
     s=jamScenario(link,hero);half=false;paint(message);
@@ -188,6 +200,7 @@ export function jamLab(el,parts=start,embedded=false){
     if(!b||b.disabled)return;
     const {jamEdge,jamMode,jamCard,jamSet}=b.dataset;
     if(jamEdge)return change(s.link,jamEdge);
+    if(el.hasAttribute('aria-busy'))return;
     let remove=[...s.remove];
     if(b.hasAttribute('data-jam-clear')){remove=[];half=false}
     else if(jamMode)half=jamMode==='half';

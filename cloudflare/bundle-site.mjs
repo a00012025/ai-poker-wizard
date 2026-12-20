@@ -1,4 +1,6 @@
-import {packStudy,unpackStudy} from './study-wire.mjs';
+import {unpackStudy} from './study-wire.mjs';
+import {applySlice,readSlices,sliceStudy} from './study-slices.mjs';
+import {bootAssets} from './study/tool-assets.js';
 import {census} from './study/coverage.js';
 import {build} from "esbuild";
 import {createHash} from "node:crypto";
@@ -30,7 +32,11 @@ export async function bundleSiteModules() {
   const client = await build({
     plugins,
     entryPoints: [new URL("study/app.js", import.meta.url).pathname],
-    bundle: true, format:"esm", target:"es2022", write:false, minify:true, charset:"utf8",
+    bundle:true,format:'iife',globalName:'tools',target:'es2022',write:false,minify:true,charset:'utf8',
+  });
+  const loader=await build({
+    entryPoints:[new URL('study-client.js',import.meta.url).pathname],
+    bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
   });
   // No solver plugin here. Keep the reader's dependencies independent of
   // snapshots, the article catalog and the full research program.
@@ -54,23 +60,32 @@ export async function bundleSiteModules() {
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
   const report=census([...decisions].flatMap(name=>Object.values(files.get(name))));
-  const data=packStudy(sorted);
-  const prefix='const STUDY_DATA=('+unpackStudy.toString()+')(String.raw`';
-  const suffix='`);\n'+client.outputFiles[0].text;
-  const version=createHash('sha256').update(prefix).update(data).update(suffix).digest('hex');
-  const code=reader.outputFiles[0].text;
-  const readerVersion=createHash('sha256').update(code).digest('hex');
-  const lightweight=JSON.stringify({code,etag:'W/"'+readerVersion+'"'});
-  // The program and the renderer share one immutable Worker text module.
-  // The entry can validate either ETag before importing either large module.
+  const {data,index,manifest}=sliceStudy(sorted);
+  const hash=text=>createHash('sha256').update(text).digest('hex');
+  const paths={},registry={};
+  for(const [name,range] of Object.entries(index)){
+    const version=hash(data.slice(...range));
+    const path='/study/assets/'+name+'/'+version.slice(0,24)+'.txt';
+    paths[name]=path;
+    registry[path]=[...range,'W/"'+version+'"'];
+  }
+  const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
+  const main=unpack+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+
+    'function createProgram(STUDY_DATA){'+client.outputFiles[0].text+';return tools;}\n'+loader.outputFiles[0].text;
+  const boot='const STUDY_BOOT='+JSON.stringify(bootAssets.map(key=>paths[key]))+';\n';
+  const code=boot+reader.outputFiles[0].text;
+  const lightweight=JSON.stringify({code,etag:'W/"'+hash(code)+'"'});
+  // Worker requests for the application, data slices or documents all use
+  // the same snapshot. A 304 never needs to open the large text module.
   const wire='import DATA from "./study-data.txt";\n';
-  const renderer=wire+'const STUDY_COVERAGE='+JSON.stringify(report)+
-    ';const STUDY_MEMO=new Map();const STUDY_DATA=('+unpackStudy.toString()+')(DATA,STUDY_MEMO);\n';
+  const renderer=wire+boot+unpack+'const STUDY_COVERAGE='+JSON.stringify(report)+
+    ';const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
+    JSON.stringify(index)+','+JSON.stringify(manifest)+',unpackStudy,STUDY_MEMO);\n';
   return {
-    'site.js':'const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+version+'"')+
-      ';\n'+entry.outputFiles[0].text,
+    'site.js':'const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
+      ';const STUDY_ASSETS='+JSON.stringify(registry)+';\n'+entry.outputFiles[0].text,
     'study-pages.js':renderer+pages.outputFiles[0].text,
-    'study-program.js':wire+'export default ['+JSON.stringify(prefix)+',DATA,'+JSON.stringify(suffix)+'];\n',
+    'study-program.js':wire+'export function slice(i,j){return DATA.slice(i,j)}\nexport default ['+JSON.stringify(main)+'];\n',
     'study-data.txt':data,
   };
 }

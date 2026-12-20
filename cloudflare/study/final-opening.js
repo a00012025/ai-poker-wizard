@@ -10,9 +10,15 @@ const labels={fold:'蓋牌',call:'補盲',raise:'非全下加注',jam:'全下'};
 const regularFT='MTTGeneral_ICM8m1000PTFT';
 const pkoFT='MTTGeneral_ICMPKO8m1000PTFT';
 const single='MTTGeneral_8m';
-const knockouts=new Map();
-for(const [id,n] of Object.entries(nodes)){
-  if(n.mode==='PKO'&&!n.board&&n.gametype===pkoFT)knockouts.set(decisionKey(n),id);
+let knockouts;
+function knockoutId(regular){
+  if(!knockouts){
+    knockouts=new Map();
+    for(const [id,n] of Object.entries(nodes)){
+      if(n.mode==='PKO'&&!n.board&&n.gametype===pkoFT)knockouts.set(decisionKey(n),id);
+    }
+  }
+  return knockouts.get(decisionKey(regular,pkoFT));
 }
 
 function validSeat(n,seat,stacks){
@@ -77,20 +83,27 @@ function examples(entries){
   return selected;
 }
 
-export function finalOpening(t,spot,hand,reference){
+export function finalOpeningIds(t,spot,reference){
   const seat=seats.indexOf(spot);
   if(t.stage!=='FT'||t.field!==1000||t.remaining!==8||seat<0||seat===7)return null;
   const id=t.lines[spot],regular=nodes[id],chip=nodes[reference];
   if(regular?.gametype!==regularFT||regular.stage!=='FT'||regular.mode!=='ICM'||
     chip?.mode!=='ChipEV'||decisionKey(chip)!==decisionKey(regular,single,''))return null;
-  const knockoutId=knockouts.get(decisionKey(regular,pkoFT));
-  const entries=[chip,regular,nodes[knockoutId]];
-  if(!entries.every(n=>validSeat(n,seat,t.stacks)&&(!hand||hasHand(n,hand))))return null;
+  const ids=[reference,id,knockoutId(regular)];
+  return ids.every(key=>validSeat(nodes[key],seat,t.stacks))?ids:null;
+}
+
+export function finalOpening(t,spot,hand,reference){
+  const ids=finalOpeningIds(t,spot,reference);
+  if(!ids)return null;
+  const entries=ids.map(key=>nodes[key]);
+  if(hand&&!entries.every(n=>hasHand(n,hand)))return null;
+  const regular=entries[1],seat=seats.indexOf(spot);
   const cap=Math.min(regular.depth,Math.max(...t.stacks.slice(seat+1)));
   const rows=sizeRows(entries,hand,cap);
   const shares=entries.map(n=>actionShares(n,hand));
   const heading=spot+' '+regular.depth+'bb · '+(hand||'全範圍');
-  const paths=[reference,id,knockoutId].map(key=>'/study/spot/'+key+(hand?'/'+hand:''));
+  const paths=ids.map(key=>'/study/spot/'+key+(hand?'/'+hand:''));
   const moves=shares.slice(1).map((s,i)=>[formats[i]+' → '+formats[i+1],insight(shares[i],s)]);
   const notes=[
     '固定八家籌碼，'+(seat?'前面都蓋牌。':'由 UTG 先行動。')+
@@ -113,7 +126,7 @@ export function finalOpeningText(model){
 }
 
 export function finalOpeningPanel(model,metric){
-  if(!model)return '';
+  if(!model)return '<p>這手牌缺少同桌三種賽制的完整對照。</p>';
   const {heading,entries,paths,rows,moves,notes,hand}=model;
   const linked=formats.map((f,i)=>`<th scope="col"><a href="${paths[i]}">${f}</a></th>`);
   const body=rows.map(({label,kind,values})=>
@@ -122,9 +135,7 @@ export function finalOpeningPanel(model,metric){
       ${values.map(x=>`<td>${pct(x)}${x===null?'':`<i aria-hidden="true" style="--pct:${100*x}%"></i>`}</td>`).join('')}
     </tr>`);
   const hands=examples(entries);
-  return `<details class="risk-extra opening-formats" data-panel="opening-formats">
-    <summary>同桌開池比較 · ChipEV、一般賽、PKO</summary>
-    <style>${finalOpeningStyle}</style><div class="fmt-wrap">
+  return `<style>${finalOpeningStyle}</style><div class="fmt-wrap">
       <h3>${heading}</h3>
       ${hands.length?`<div class="fmt-hands">比較差異大的手牌
         ${hands.map(h=>`<button type="button" data-format-hand="${h}" aria-pressed="${h===hand}">${h}</button>`).join('')}
@@ -135,6 +146,5 @@ export function finalOpeningPanel(model,metric){
         <tbody>${body.join('')}</tbody>
       </table>
       <small>點選欄名看原解。${notes.join('')}</small>
-    </div>
-  </details>`;
+    </div>`;
 }

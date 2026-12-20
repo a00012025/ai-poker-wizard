@@ -3,6 +3,7 @@ import {pairedView,inDeal} from './deal-projection.js';
 import {fraction,dealMethod} from './deal-story.js';
 import {replyFlow,replyFlowHTML,pickReply} from './reply-flow.js';
 import {suitPanel} from './suit-action.js';
+import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
 import data from './equity.json' with {type:'json'};
 import {preview} from './families.js';
@@ -283,7 +284,13 @@ function shell(mode,cut){
   </section>`;
 }
 
-export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='curve',initialSide='0',combo=''){
+export function renderSpectrum(el,start=initial,...selection){
+  // A pinned combo is validated against actual rows, after its flop has loaded.
+  const ids=Object.hasOwn(data,start)?[start]:[];
+  return withDecisions(el,ids,()=>openSpectrum(el,start,...selection));
+}
+
+function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide='0',combo=''){
   if(!equityPath(start,focus,initialCut,mode,initialSide,combo)){
     el.textContent='這個牌面或手牌組合沒有可用資料。';
     return;
@@ -326,6 +333,13 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     mode=next;
     update();
   }
+  function changeScene(next,previous,after){
+    withDecisions(el,[next],()=>{
+      id=next;
+      update(previous);
+      after?.();
+    });
+  }
   function update(previous){
     const scene=data[id];
     const paired=inDeal(mode);
@@ -366,9 +380,11 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
       if(!players[side].byClass[focus])side=1-side;
       redraw();
     }else{
-      const previous=data[id];
-      id=e.target.value;update(previous);
-      $('[data-eq='+control+']').focus({preventScroll:true});
+      const next=e.target.value;
+      e.target.value=id;
+      changeScene(next,control==='lane'?undefined:data[id],()=>{
+        $('[data-eq='+control+']')?.focus({preventScroll:true});
+      });
     }
   };
   el.onclick=e=>{
@@ -378,23 +394,27 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     if(step){
       if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;
       e.preventDefault();
-      id=step.dataset.suitTo;
-      combo=step.pathname.split('/').at(-1);
-      update();
-      el.dispatchEvent(new Event('study-hand',{bubbles:true}));
-      $('.eq-detail').scrollIntoView({block:'start'});
-      $('.suit-choice[aria-pressed=true]')?.focus({preventScroll:true});
+      withDecisions(el,[step.dataset.suitTo],()=>{
+        id=step.dataset.suitTo;
+        combo=step.pathname.split('/').at(-1);
+        update();
+        el.dispatchEvent(new Event('study-hand',{bubbles:true}));
+        $('.eq-detail').scrollIntoView({block:'start'});
+        $('.suit-choice[aria-pressed=true]')?.focus({preventScroll:true});
+      });
       return;
     }
     const b=e.target.closest('button');
-    if(!b||b.closest('.eq-share'))return;
+    if(!b||!b.closest('.spectrum')||b.closest('.eq-share'))return;
     const d=b.dataset;
     if(d.responsePick){pickReply(b);return;}
     if('return' in d){$('.eq-graph').scrollIntoView({block:'start'});return;}
     if(d.scene){
       const fork=!!b.closest('.eq-current');
-      id=d.scene;update();
-      if(fork||!b.isConnected&&b.hasAttribute('aria-pressed'))$('.eq-history [aria-pressed=true]')?.focus({preventScroll:true});
+      const previous=b.closest('.eq-line')?data[id]:undefined;
+      changeScene(d.scene,previous,()=>{
+        if(fork||!b.isConnected&&b.hasAttribute('aria-pressed'))$('.eq-history [aria-pressed=true]')?.focus({preventScroll:true});
+      });
       return;
     }
     if(d.rank){focus=d.rank;combo='';}
@@ -416,5 +436,5 @@ export function spectrum(el,...preset){
   el.innerHTML=`<section class="atlas"><h1>兩家範圍的勝率分布</h1>
     <p>點選牌局中的動作，看哪些牌留下來。白圈會跟著你選的手牌移動。</p>
     <div id="demo"></div></section>`;
-  renderSpectrum(el.querySelector('#demo'),...preset);
+  return renderSpectrum(el.querySelector('#demo'),...preset);
 }

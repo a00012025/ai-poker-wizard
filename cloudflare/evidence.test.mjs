@@ -1,7 +1,20 @@
 import nodes from "./study/data.js";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {strategyRows, matrixCells, approximate, costCell} from "./study/evidence.js";
+import {strategyRows, matrixCells, approximate, costCell, renderEvidence} from "./study/evidence.js";
+import {installDemand} from './study/on-demand.js';
+
+test('a mixed-street article loads only its active seat before a comparison is opened',t=>{
+  const requested=new Set();
+  installDemand(ids=>{
+    for(const id of ids)requested.add(id);
+    return new Promise(()=>{});
+  });
+  t.after(()=>installDemand(null));
+  const host={setAttribute(){}};
+  renderEvidence(host,['c30-BTN','c30-BB-BTN','c30-BTN-7d6c5c-X'],()=>{throw Error('Premature choice')});
+  assert.deepEqual([...requested],['c30-BTN']);
+});
 
 const sample = {
   actions: [

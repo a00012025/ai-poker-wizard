@@ -3,7 +3,7 @@ import {enableOpening,openingState,exampleRows} from './opening.js';
 import {enableTrends} from './figures.js';
 import {enableBoardLesson} from './board-lens.js';
 import {experiment} from './experiments.js';
-import {enableNavigation,frame,toolIndex,titles} from './navigation.js';
+import {enableNavigation,readerSection,frame,toolIndex,titles} from './navigation.js';
 import {search} from './search.js';
 import {enableCopy} from './share.js';
 
@@ -17,6 +17,16 @@ const session=new AbortController();
 let pending,retries=0;
 function research(){
   if(!pending){
+    // Start the menu alongside the module, only after a tool is requested.
+    // A versioned preload is consumed by fetch(), including on a slow link.
+    if(!retries)for(const path of STUDY_BOOT){
+      const link=document.createElement('link');
+      link.rel='preload';
+      link.as='fetch';
+      link.crossOrigin='anonymous';
+      link.href=path;
+      document.head.append(link);
+    }
     const url='/study.js'+(retries?'?retry='+retries:'');
     pending=import(url).catch(error=>{
       pending=null;
@@ -88,7 +98,7 @@ function attachLesson({lesson,rows,boards,opening}){
       load(target,app=>{
         if(!panel.open)return;
         const type=panel.dataset.material;
-        const render=()=>app.renderReference(target,type,lesson.id,state);
+        const render=()=>app.renderReference(target,type,lesson,state);
         if(type==='hands')refreshHands=render;
         render();
       });
@@ -155,13 +165,14 @@ function navigate(){
     location.replace('/study/lesson/'+hash);
     return;
   }
-  const map=(!hash&&path==='/study')||hash==='map'||hash==='path'||hash.startsWith('chapter/');
+  const section=readerSection(hash);
+  const map=section==='map'&&(hash||path==='/study');
   if(page.lesson&&map){
     if(path==='/study')location.reload();
     else location.replace('/study'+location.hash);
     return;
   }
-  if(hash==='tools'||hash==='search'||hash==='about'||hash==='advanced'||hash.startsWith('advanced/')){
+  if(section&&section!=='map'){
     hub(...hash.split('/'));
     return;
   }
@@ -180,7 +191,7 @@ function navigate(){
   document.getElementById('view').prepend(status);
   load(status,app=>{
     session.abort();
-    app.start();
+    app.start(page.aliases);
   });
 }
 

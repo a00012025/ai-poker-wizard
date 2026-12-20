@@ -112,13 +112,18 @@ function decision(spot,family,role,hand,combo){
   const actions=id?actionsFor(node,spot):[];
   const row={spot,family,role,actor,id,...step,actions,bet:id?betRate(actions):null,
     equity:node?.equity[actor]??null,reportPath:reportPath(spot,family,role)};
-  // Whole-range pages need only the summaries. Avoid decoding the individual
-  // hand matrices and suit tables until a reader actually selects a hand.
-  const pick=hand==='all'?null:pickFor(row,hand,combo);
-  const pinned=pick?.status==='ready'?pick.combo:'';
-  return {...row,pick,
-    equityPath:id?equityPath(id,pick?.hand??'QQ',80,'curve',role==='oop'?1:0,pinned):null,
-    spotPath:id?'spot/'+id+(pick&&node.hands[hand]?'/'+hand:''):null};
+  // The visible ids are known before their hand and suit tables arrive.
+  // Whole-range comparisons and their links only need the summaries.
+  let sample;
+  return {...row,
+    get pick(){return hand==='all'?null:sample??=pickFor(row,hand,combo)},
+    get equityPath(){
+      const pick=this.pick;
+      const pinned=pick?.status==='ready'?pick.combo:'';
+      return id?equityPath(id,pick?.hand??'QQ',80,'curve',role==='oop'?1:0,pinned):null;
+    },
+    get spotPath(){return id?'spot/'+id+(this.pick&&node.hands[hand]?'/'+hand:''):null}
+  };
 }
 
 /** One exact example per family. Frequencies and equities are fractions;
@@ -132,7 +137,9 @@ export function familyCompare({spot='c30-BTN',family='aceDry',role='oop',hand,co
   const focus=hand??(combo?handClass(combo):'QQ');
   if((focus!=='all'&&!classes.includes(focus))||combo&&handClass(combo)!==focus)return null;
   const current=decision(selected,example,role,focus,combo);
+  let spots,boards;
   return {current,
-    bySpot:familySpots.map(s=>s===selected?current:decision(s,example,role,focus,combo)),
-    byFamily:familyBoards.map(b=>b===example?current:decision(selected,b,role,focus,combo))};
+    get bySpot(){return spots??=familySpots.map(s=>s===selected?current:decision(s,example,role,focus,combo))},
+    get byFamily(){return boards??=familyBoards.map(b=>b===example?current:decision(selected,b,role,focus,combo))}
+  };
 }

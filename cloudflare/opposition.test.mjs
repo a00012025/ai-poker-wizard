@@ -56,3 +56,19 @@ test('visible opponent paths label the seat, size and shove without raw solver a
   assert.match(text,/全下/);
   assert.match(text,/CO/);
 });
+
+test('the closed blocker panel can offer replies and the previous raise using metadata alone',async t=>{
+  const {renderOpposition}=await import('./study/opposition.js');
+  const sb=nodes['d30-CO-SB-2'];
+  for(const id of [sb.parent,...paths(sb).map(p=>p.id)]){
+    const node=nodes[id],mass=Object.getOwnPropertyDescriptor(node,'mass');
+    node.hasMass=true;
+    Object.defineProperty(node,'mass',{get(){throw Error('Premature read '+id)}});
+    t.after(()=>{delete node.hasMass;Object.defineProperty(node,'mass',mass)});
+  }
+  const panel={parentElement:{open:false},replaceChildren(){}};
+  renderOpposition(panel,sb,'66');
+  assert.match(panel.innerHTML,/7\.5bb.*CO/);
+  assert.match(panel.innerHTML,/BB/);
+  assert.match(panel.innerHTML,/回看.*CO/);
+});

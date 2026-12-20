@@ -14,7 +14,7 @@ function isOpener(n){
   return i>=0&&i<seats.length-1&&n.line?.[0]===Array(i).fill('F').join('-')&&
     n.stacks?.length===seats.length&&n.depth===n.stacks[i]&&n.actions?.length>=2&&
     (n.actor==='SB'||!n.actions.some(a=>a.code==='C'))&&
-    /\d/.test(n.grid||'')&&n.mass?.some(m=>m>0);
+    /\d/.test(n.grid||'')&&(n.hasMass??n.mass?.some(m=>m>0));
 }
 
 // The id of a ChipEV reference can refer to the ICM table it was compared to.

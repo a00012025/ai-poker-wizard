@@ -4,10 +4,12 @@ import {solutions} from './solutions.js';
 import {familyExplorer} from './family-explorer.js';
 import {reportPreset} from './links.js';
 import {pressurePreset,explore} from './pressure.js';
-import {strategyPreset,featuredStrategy} from './strategy-panel.js';
+import {strategyPreset} from './strategy-panel.js';
 import {spectrum,renderSpectrum} from './spectrum.js';
 import {renderEvidence} from './evidence.js';
-import {studyText} from './documents.js';
+import {withDecisions} from './on-demand.js';
+import {currentAssets,toolAssets} from './tool-assets.js';
+export {installDemand} from './on-demand.js';
 import {enableCopy} from './share.js';
 import {ladder} from './ladder.js';
 import {payoutLab} from './payout-lab.js';
@@ -17,16 +19,10 @@ import {ranges} from "./ranges.js";
 import nodes from './data.js';
 import {renderFlops} from './flops.js';
 
-import {lessonEquity} from './equity-lines.js';
-import {lessonExample} from './learning.js';
 import {table} from './table.js';
 import {css} from './style.js';
 import {familyIndex} from './families.js';
-import {library,chapters} from './catalog.js';
-import {tools,frame,toolIndex,icon,enableNavigation,titles} from './navigation.js';
-import {courseMap} from './course-map.js';
-import {advanced,searchData,about} from './browse.js';
-import {search} from './search.js';
+import {tools,frame,toolIndex,icon,enableNavigation,titles,readerSection} from './navigation.js';
 
 const root=document.getElementById('app');
 const fromReader=!!document.getElementById('reader-data');
@@ -53,17 +49,21 @@ function route(){
   const id=preset?'matchups':hash;
   const start=id.startsWith('line/')?id.slice(5):'';
   const isLine=id==='line'||Object.hasOwn(nodes,start);
-  const lesson=library.find(l=>l.id===id);
-  if(lesson){
-    if(location.hash)location.replace('/study/lesson/'+lesson.id);
-    else location.reload();
+  const tool=tools.find(t=>t[0]===(isLine?'line':id));
+  // Readers, course maps, text search and old lesson aliases are owned by
+  // the light reader. Do not rebuild the complete course from solver data.
+  if(!tool&&id!=='tools'&&kind!=='index'){
+    if(location.hash&&location.pathname!=='/study')location.replace('/study'+location.hash);
+    else if(location.hash&&lessonIDs.includes(hash))location.replace('/study/lesson/'+hash);
+    else {
+      if(location.hash&&!readerSection(hash))history.replaceState(null,'','/study');
+      location.reload();
+    }
     return;
   }
   if(location.hash&&location.pathname!=='/study')history.replaceState(null,'','/study'+location.hash);
 
-  const [section,sub]=id.split('/');
-  const tool=tools.find(t=>t[0]===(isLine?'line':id));
-  const active=tool?'tools':Object.hasOwn(titles,section)?section:'map';
+  const active='tools';
   const title=tool?.[1]||titles[active];
   document.title=title+' · MTT 學堂';
   root.innerHTML=frame(active);
@@ -88,9 +88,6 @@ function route(){
   }
   else if(kind==='equity') spectrum(el,key,hand,cut,...parts.slice(4));
   else if(kind==='board') familyIndex(el,key);
-  else if(section==='advanced')el.innerHTML=advanced(sub);
-  else if(id==='search')search(el,searchData());
-  else if(id==='about')el.innerHTML=about();
   else if(id==='tools')el.innerHTML=toolIndex();
   else if(id==='compare-flops')familyExplorer(el,kind?parts:undefined);
   else if(id==='jam')jamLab(el,kind?parts:undefined);
@@ -111,51 +108,62 @@ function route(){
   else if (id==='equity') spectrum(el);
   else if (id==='matchups') matchups(el,preset);
   else if (isLine) journey(el,start);
-  else el.innerHTML=courseMap(section==='chapter'&&chapters[Number(sub)-1]?Number(sub)-1:0);
   view.focus({preventScroll:true});
-  if(section==='chapter'||id==='path'){
-    const target=matchMedia('(max-width:760px)').matches?'syllabus':'path';
-    document.getElementById(target)?.scrollIntoView();
-  }else window.scrollTo(0,rendered?0:initialY);
+  if(!rendered&&initialY&&view.querySelector('[aria-busy=true]')){
+    view.style.minHeight=(initialY+window.innerHeight)+'px';
+    view.addEventListener('study-ready',()=>{
+      view.style.minHeight='';
+    },{once:true});
+  }
+  window.scrollTo(0,rendered?0:initialY);
 }
 // History traversal across article paths need not emit hashchange.
-let rendered;
+let rendered,lessonIDs;
 function navigate(){
-  if(rendered===location.href)return;
-  route();
-  rendered=location.href;
+  const href=location.href;
+  interaction=null;
+  withDecisions(document.getElementById('view'),[],()=>{
+    if(rendered===href||location.href!==href)return;
+    route();
+    rendered=location.href;
+  },currentAssets());
 }
 // Keep article URLs stable while interacting with their embedded tools.
+let interaction;
 function syncAddress(event){
   if(root.querySelector('.reader')||event.target.closest('a,[data-copy-article]'))return;
-  const fromStrategy=event.composedPath().some(el=>el.classList?.contains('risk-strategy'));
-  const link=root.querySelector(fromStrategy?'[data-link^="/study/strategy/"]':'[data-link]');
+  const strategy=event.composedPath().some(el=>el.classList?.contains('risk-strategy'));
+  if(event.type!=='study-ready')interaction={href:location.href,strategy};
+  if(!interaction||interaction.href!==location.href||root.querySelector('[aria-busy=true]'))return;
+  const link=root.querySelector(interaction.strategy?'[data-link^="/study/strategy/"]':'[data-link]');
+  interaction=null;
   if(!link||link.dataset.link===location.pathname)return;
   history.replaceState(null,'',link.dataset.link);
   rendered=location.href;
 }
 
-export function start(){
-  enableCopy(studyText);
+async function toolText(path){
+  const response=await fetch(path+'.md');
+  if(response.ok)return response.text();
+  throw new Error('Study text unavailable');
+}
+
+export function start(aliases=[]){
+  lessonIDs=aliases;
+  enableCopy(toolText);
   enableNavigation(navigate);
-  for(const type of ['change','input','click','study-hand'])root.addEventListener(type,syncAddress);
+  for(const type of ['change','input','click','study-hand','study-ready'])root.addEventListener(type,syncAddress);
   navigate();
 }
 
-if(!fromReader)start();
-
-export function renderReference(el,type,id,opening){
-  const l=library.find(lesson=>lesson.id===id);
+export function renderReference(el,type,l,opening){
   if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
-  if(type==='hands')renderEvidence(el,l.nodeIds,lessonExample(l,l.nodeIds.map(id=>nodes[id])));
-  if(type==='equity')renderSpectrum(el,...lessonEquity(l));
-  if(type==='pressure'){
-    if(!l.rotation)return explore(el,false,l.pressurePreset);
-    explore(el,true,featuredStrategy(l));
-  }
   if(type==='jam')jamLab(el,l.jamStudy.split('/'),true);
+  if(type==='hands')renderEvidence(el,l.nodeIds,(_,i)=>l.examples[i]);
+  if(type==='equity')renderSpectrum(el,...l.spectrum);
+  if(type==='pressure')withDecisions(el,[],()=>explore(el,l.final,l.pressure),toolAssets(type));
   if(type==='report'){
-    if(l.matchup)matchups(el,l.matchup);
-    else renderFlops(el,l.family);
+    if(l.matchup)withDecisions(el,[],()=>matchups(el,l.matchup),toolAssets('matchups'));
+    else withDecisions(el,[],()=>renderFlops(el,l.family),toolAssets('flops'));
   }
 }

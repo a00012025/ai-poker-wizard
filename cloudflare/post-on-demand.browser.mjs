@@ -1,0 +1,94 @@
+import {after,before,test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {bundleSite} from './bundle-site.mjs';
+
+const base='https://ai-poker-wizard.app/study/';
+let browser,site;
+before(async()=>{
+  ({default:site}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64')));
+  browser=await chromium.launch();
+});
+after(()=>browser?.close());
+
+async function open(t,path){
+  const page=await browser.newPage({reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
+  const assets=[],reports=[],errors=[];
+  let gate;
+  t.after(()=>page.close());
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const request=new Request(route.request().url());
+    const report=request.url.match(/\/study\/assets\/(matchups|flops-data)\//);
+    if(report)reports.push(report[1]);
+    if(request.url.startsWith(base+'assets/b-')){
+      assets.push(request.url);
+      if(gate)await gate.promise;
+    }
+    const response=await site.fetch(request);
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),
+      body:Buffer.from(await response.arrayBuffer())});
+  });
+  await page.goto(base+path);
+  return {page,assets,reports,errors,pause(){
+    gate=Promise.withResolvers();
+    t.after(gate.resolve);
+    return gate.resolve;
+  }};
+}
+
+async function checkCopy(page){
+  const expected=await (await site.fetch(new Request(page.url()+'.md'))).text();
+  await page.locator('[data-copy-article]').click();
+  await page.locator('[data-copy-article]').filter({hasText:'已複製 ✓'}).waitFor();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expected);
+}
+
+test('a delayed flop preserves the displayed selection and loads its turn relatives once',async t=>{
+  const path='equity/c30-BTN-Ks7s2s/QQ/80';
+  const {page,assets,errors,pause}=await open(t,path);
+  const board=page.locator('[data-eq=board]');
+  await board.waitFor();
+  assert.equal(assets.length,1);
+  const resume=pause();
+  await board.selectOption('c30-BTN-7d6c5c');
+  assert.equal(await board.inputValue(),'c30-BTN-Ks7s2s');
+  assert.equal(page.url(),base+path);
+  resume();
+  await page.waitForURL(base+'equity/c30-BTN-7d6c5c/QQ/80');
+  await page.locator('[data-scene="c30-BTN-7d6c5c9c"]').click();
+  await page.locator('[data-mode="deal"]').click();
+  assert.equal(await board.inputValue(),'c30-BTN-7d6c5c9c');
+  assert.equal(assets.length,2);
+  await checkCopy(page);
+  assert.deepEqual(errors,[]);
+});
+
+test('only the visible comparison axis loads hand data and both seats share each flop',async t=>{
+  const path='compare-flops/board/c30-BTN/aceDry/ip/';
+  const {page,assets,reports,errors,pause}=await open(t,path+'all');
+  await page.locator('[data-fx-row]').first().waitFor();
+  assert.equal(assets.length,0);
+  const resume=pause();
+  await page.locator('[data-fx-hand="QQ"]').click();
+  assert.equal(await page.locator('[data-fx-hand="all"]').getAttribute('aria-pressed'),'true');
+  assert.equal(page.url(),base+path+'all');
+  resume();
+  await page.waitForURL(base+path+'QQ');
+  assert.equal(assets.length,12);
+  await page.locator('[data-fx-role="oop"]').click();
+  assert.equal(assets.length,12);
+  await page.locator('[data-fx-axis="spot"]').click();
+  await page.waitForURL(base+'compare-flops/spot/c30-BTN/aceDry/oop/QQ');
+  assert.equal(assets.length,24);
+  assert.equal(new Set(assets).size,24);
+  await checkCopy(page);
+  assert.deepEqual(reports,[]);
+  const report='report/30/SRP/BTN/BB/oop/aceDry';
+  await page.locator('.fx-links a[href="/study/'+report+'"]').click();
+  await page.waitForURL(base+report);
+  assert.equal(await page.locator('[data-filter="family"]').inputValue(),'aceDry');
+  assert.equal(await page.locator('[data-filter="role"]').inputValue(),'oop');
+  assert.deepEqual(reports.sort(),['flops-data','matchups']);
+  assert.deepEqual(errors,[]);
+});

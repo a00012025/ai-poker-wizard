@@ -68,7 +68,22 @@ test('streams and concurrent page requests reuse the same text module without de
     digest.update(chunk);
     bytes+=chunk.length;
   }
-  assert.ok(bytes>Buffer.byteLength(parts['study-data.txt']));
+  assert.ok(bytes<Buffer.byteLength(parts['study-data.txt'])/10);
+  // Every byte of the original snapshot still has to survive the public
+  // transfer, including offsets following multibyte labels and suits.
+  const program=await (await open('/study.js')).text();
+  const paths=program.match(/\/study\/assets\/[\w-]+\/[0-9a-f]+\.txt/g);
+  const complete=createHash('sha256');
+  for(const path of new Set(paths)){
+    const slice=await open(path);
+    assert.equal(slice.status,200,path);
+    for await(const chunk of slice.body){
+      assert.ok(chunk.length>0&&chunk.length<=65536);
+      complete.update(chunk);
+    }
+  }
+  assert.equal(complete.digest('hex'),createHash('sha256').update(parts['study-data.txt']).digest('hex'));
+  assert.ok(!loaded.includes('study-pages.js'));
   assert.equal(two.headers.get('etag'),'W/"'+digest.digest('hex')+'"');
   const pages=await Promise.all([open('/study'),open('/study/lesson/core-rfi.md')]);
   assert.deepEqual(pages.map(r=>r.status),[200,200]);

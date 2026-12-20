@@ -7,6 +7,7 @@ import {rankDraws,shapes} from './postcombo.js';
 import {suitDecisions} from './suit-decisions.js';
 import nodes from './data.js';
 import {share} from './share.js';
+import {withDecisions} from './on-demand.js';
 
 const base='https://ai-poker-wizard.app/study/';
 const root='compare-flops';
@@ -65,13 +66,14 @@ function describe(r,s){
   return {r,data,ready,reason:statusText[status],mix:ready?split(data.actions):null,notice};
 }
 
-function view(s){
-  if(!s)return null;
-  const {spot,family,role,combo,hand}=s;
-  const result=familyCompare({spot,family,role,hand,combo});
-  if(!result)return null;
-  const rows=ordered(result,s).map(r=>describe(r,s));
-  const current=rows.find(x=>x.r===result.current);
+function selection(s){
+  const result=s&&familyCompare(s);
+  return result&&{s,chosen:result.current,visible:ordered(result,s)};
+}
+
+function view({s,chosen,visible}){
+  const rows=visible.map(r=>describe(r,s));
+  const current=rows.find(x=>x.r===chosen);
   const peer=counterpart(current,rows,s);
   return {s,current,rows,peer,alternate:variant(current,s),insight:explain(current,peer,s)};
 }
@@ -236,9 +238,9 @@ function rowText(row,s,alreadyShown){
 }
 
 export function familyExplorerText(parts){
-  const output=view(state(parts));
-  if(!output)return null;
-  const {current,s,rows,insight,alternate}=output,{r}=current;
+  const selected=selection(state(parts));
+  if(!selected)return null;
+  const {current,s,rows,insight,alternate}=view(selected),{r}=current;
   return ['# 翻牌實例對照 · '+r.family.face+' · '+r.spot.label,
     '單挑 ChipEV。'+scope,prior(current)+decisionText(current,s),handNote(current,s)+insight,
     ...(current.ready&&current.notice.replay?[current.notice.replay]:[]),
@@ -417,27 +419,37 @@ function paint(el,output,compact=false){
 }
 
 export function familyExplorer(el,parts){
-  const s=state(parts),first=view(s);
-  if(!first){
-    el.innerHTML='<p class="quiet">找不到這組對照。<a href="/study/compare-flops">回到翻牌實例</a></p>';
-    return;
-  }
-  let compact=false;
-  const change=(field,value,focus,show=false)=>{
-    if(!value)return;
-    if(field==='hand')s.combo='';
-    s[field]=value;
-    if(show)compact=false;
-    paint(el,view(s),compact);
-    const target=el.querySelector(focus);
-    target?.focus({preventScroll:true});
-    if(show&&window.matchMedia('(max-width:850px)').matches){
-      el.querySelector('[data-fx-row][aria-pressed="true"]').scrollIntoView({block:'start'});
+  let shown,compact=false;
+  function load(next,focus,show=false){
+    const selected=selection(next);
+    if(!selected){
+      el.innerHTML='<p class="quiet">找不到這組對照。<a href="/study/compare-flops">回到翻牌實例</a></p>';
+      return;
     }
-  };
+    const ids=next.hand==='all'?[]:selected.visible.map(r=>r.id).filter(Boolean);
+    return withDecisions(el,ids,()=>{
+      shown=view(selected);
+      if(show)compact=false;
+      paint(el,shown,compact);
+      if(focus)el.querySelector(focus)?.focus({preventScroll:true});
+      if(show&&window.matchMedia('(max-width:850px)').matches){
+        el.querySelector('[data-fx-row][aria-pressed="true"]').scrollIntoView({block:'start'});
+      }
+    });
+  }
+  function change(field,value,focus,show){
+    if(!value)return;
+    const next={...shown.s,[field]:value};
+    if(field==='hand')next.combo='';
+    load(next,focus,show);
+  }
   el.onchange=e=>{
     const k=e.target.dataset.fxSelect;
-    if(k)change(k,e.target.value,'[data-fx-select="'+k+'"]');
+    if(!k)return;
+    const next=e.target.value;
+    // Until the whole axis is ready, the label must match the visible bars.
+    e.target.value=e.target.querySelector('[selected]').value;
+    change(k,next,'[data-fx-select="'+k+'"]');
   };
   el.onclick=e=>{
     const b=e.target.closest('button');
@@ -445,15 +457,14 @@ export function familyExplorer(el,parts){
     const {fxRow,fxPeer,fxHand,fxAxis,fxRole}=b.dataset;
     if(b.hasAttribute('data-fx-compact')){
       compact=!compact;
-      paint(el,view(s),compact);
-      el.querySelector('[data-fx-compact]').focus({preventScroll:true});
+      load(shown.s,'[data-fx-compact]');
     }else if(b.dataset.fxVariant)change('combo',b.dataset.fxVariant,'.fx-read');
     else if(fxRow||fxPeer){
       const small=window.matchMedia('(max-width:850px)').matches;
-      change(byBoard(s)?'spot':'family',fxRow||fxPeer,small||fxPeer?'.fx-read':'[data-fx-row][aria-pressed="true"]',true);
+      change(byBoard(shown.s)?'spot':'family',fxRow||fxPeer,small||fxPeer?'.fx-read':'[data-fx-row][aria-pressed="true"]',true);
     }else if(fxHand)change('hand',fxHand,'[data-fx-hand="'+fxHand+'"]');
     else if(fxAxis)change('axis',fxAxis,'[data-fx-axis="'+fxAxis+'"]');
     else if(fxRole)change('role',fxRole,'[data-fx-role="'+fxRole+'"]');
   };
-  paint(el,first);
+  return load(state(parts));
 }

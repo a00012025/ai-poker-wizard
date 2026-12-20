@@ -2,6 +2,7 @@ import {thinRange} from './insights.js';
 import {events,historyText,stageText} from './notation.js';
 import {share} from './share.js';
 import nodes from './data.js';
+import {withDecisions} from './on-demand.js';
 import {extras} from './preflop-index.js';
 import {selectControl,seats,note} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,matrixCells,pct} from './evidence.js';
@@ -158,7 +159,16 @@ export function extraText(parts){
 export function extra(view,kind,state={}){
   const squeeze=kind==='sq';
   const all=catalog[kind];
-  function draw(id){
+  function draw(id,filter){
+    // Tabs share their last selection even if its details are still in flight.
+    state.id=id;
+    withDecisions(view,[id],()=>{
+      if(state.id!==id)return;
+      paint(id);
+      if(filter)view.querySelector('[data-filter="'+filter+'"]')?.focus({preventScroll:true});
+    });
+  }
+  function paint(id){
     const {row,choices,peers,parent,next,change}=drill(kind,id);
     const controls=Object.entries(filters[kind]).map(([k,title])=>
       selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,x]))));
@@ -176,14 +186,13 @@ export function extra(view,kind,state={}){
           ${next.length?'':'<small>這條線尚未收錄下一個決策。</small>'}</div>
         ${peers.length?note('比較同條件的其他分支（'+peers.length+'）',`<div class="choose">${peers.map(x=>`<button data-id="${x.id}">${x.label}</button>`).join('')}</div>`):''}
       </div><div class="extra-share"></div><div class="node-data"></div>`;
-    view.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>draw(change(s.dataset.filter,s.value)));
+    view.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>draw(change(s.dataset.filter,s.value),s.dataset.filter));
     view.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>draw(b.dataset.id));
     function selectHand(hand){
       state.hand=hand;
       view.querySelector('.highlight-copy').textContent=branchInsight(n,hand);
       view.querySelector('.extra-share').innerHTML=share(extraPath(kind,id,hand));
     }
-    state.id=id;
     selectHand(state.hand||Object.keys(nodes[id].hands)[0]);
     renderEvidence(view.querySelector('.node-data'),[id],state.hand,false,selectHand);
   }

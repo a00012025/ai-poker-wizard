@@ -10,6 +10,7 @@ import nodes from './data.js';
 import {actionLabel,renderEvidence,strategyRows,pct as rate} from './evidence.js';
 import {preview} from './families.js';
 import {share} from './share.js';
+import {withDecisions} from './on-demand.js';
 
 const entries=Object.entries(nodes);
 const index=indexStarts(nodes);
@@ -228,8 +229,6 @@ function strategy(n,key,pick){
 }
 
 export function journey(el,start,parts){
-  const state=preset(parts);
-  if(state)start=state.id;
   el.innerHTML=`<div class="atlas tree-start">
     <h1>翻前到轉牌的行動樹</h1>
     <p>先看一手牌怎麼打，再沿著下注或跟注的分支，看下一位玩家用哪些牌繼續。</p>
@@ -240,14 +239,27 @@ export function journey(el,start,parts){
   const remembered=new Map();
   let current;
 
-  function show(id){
-    const n=nodes[id];
+  function show(id,move=false,initial){
     const origin=index.origin(id);
     if(!origin){out.innerHTML='<p class="quiet">尚未收錄這個位置的決策。</p>';return;}
     if(current!==origin)controls.innerHTML=treeControls(index,origin,steps(origin.row.roots[origin.seat]));
     current=origin;
-    const previous=remembered.get(id);
-    let key=previous?.hand||example(n),pick=previous?.pick;
+    // Keep the previous panel's height while loading. Its buttons belong to
+    // the previous seat, but the table and seat selectors remain available.
+    for(const child of out.children)child.inert=true;
+    withDecisions(out,[id],()=>{
+      const previous=preset(initial)||remembered.get(id);
+      draw(id,origin,previous);
+      if(move){
+        out.querySelector('[data-tree-hand]').focus({preventScroll:true});
+        out.scrollIntoView({block:'start'});
+      }
+    });
+  }
+
+  function draw(id,origin,previous){
+    const n=nodes[id];
+    let key=previous&&Object.hasOwn(n.hands,previous.hand)?previous.hand:example(n),pick=previous?.pick;
     out.innerHTML=`<div class="tree-stage"><span>${origin.row.title}</span>
       <span>${n.board.length===8?"轉牌":n.board?"翻牌":"翻前"} · 底池 ${n.pot}bb</span></div>
       <div class="tree-work">
@@ -306,9 +318,7 @@ export function journey(el,start,parts){
     next.onclick=e=>{
       const b=e.target.closest('[data-go]');
       if(!b)return;
-      show(b.dataset.go);
-      out.querySelector('[data-tree-hand]').focus({preventScroll:true});
-      out.scrollIntoView({block:'start'});
+      show(b.dataset.go,true);
     };
     render();
   }
@@ -316,7 +326,7 @@ export function journey(el,start,parts){
     const id=next.row.roots[next.seat];
     const hand=next.seat===current.seat&&remembered.get(current.row.roots[current.seat])?.hand;
     remembered.clear();
-    if(hand&&nodes[id].hands[hand])remembered.set(id,{hand});
+    if(hand)remembered.set(id,{hand});
     show(id);
   }
   controls.onchange=e=>{
@@ -331,6 +341,6 @@ export function journey(el,start,parts){
     reset(index.change(current,'seat',b.dataset.treeSeat));
     controls.querySelector('[aria-pressed=true]').focus({preventScroll:true});
   };
-  if(state)remembered.set(start,state);
-  show(start||openingId('c30','BTN'));
+  const target=parts?.[0]==='tree'&&Object.hasOwn(nodes,parts[1])?parts[1]:start;
+  show(target||openingId('c30','BTN'),false,parts);
 }
