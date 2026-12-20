@@ -4,7 +4,7 @@ import {thirdStyle} from './third-style.js';
 import {amount,buttonReturn,coldIndex,connectReplies,openers,replyNote,replySteps,stack} from './third-replies.js';
 import {movesText,showMoves} from './range-moves.js';
 import {blindOptions} from './blind-options.js';
-import {events,historyText,pct} from './notation.js';
+import {events,historyText,pct,seatOrder} from './notation.js';
 import {actionLabel,bar,renderEvidence} from './evidence.js';
 import {classes} from './hand-classes.js';
 import {actionKind} from './strategy-profile.js';
@@ -16,8 +16,8 @@ import {share} from './share.js';
 const start=['third','11601','CO-SB','all','model'];
 const base='https://ai-poker-wizard.app/study/';
 const stages={PCT25:'剩 250 人',BUBBLE180PT:'剩 180 人',BUBBLE160PT:'剩 160 人',BUBBLE152PT:'剩 152 人',FT:'決賽桌'};
-const first=['UTG','UTG+1','LJ','HJ','CO','BTN','SB'];
-const openerStep=slot=>/^(UTG|CO|BTN)-(SB|(?:jam-)?(?:BB|back)|catch)$/.test(slot);
+const first=seatOrder.slice(0,-1);
+const openerStep=slot=>openers.includes(slot.split('-')[0])&&/-(SB|BB|back|catch)$/.test(slot);
 const groupKey=n=>[n.positions,n.stacks].join('/');
 const model=n=>[n.mode,stages[n.stage]].filter(Boolean).join(' · ');
 const blinds=n=>new Set(n.stacks).size===1?'等碼 '+n.depth+'bb':n.stacks.slice(-2).join('/')+'bb';
@@ -168,7 +168,8 @@ export function thirdLinks(){
   const links=[];
   for(const [key,steps] of tables())for(const [slot,row] of steps){
     if(slot!==row.slot)continue; // Reused short-stack jam, already indexed.
-    const axis=buttonReturn(slot)?'model':['model','opener'].find(a=>choices(row,a).length);
+    const axis=buttonReturn(slot)?'model':['model','opener'].find(a=>choices(row,a).length)||
+      (openerStep(slot)&&!published[key][slot]?'model':null);
     if(axis)links.push({path:['third',key,slot,'all',axis].join('/'),id:row.id});
   }
   return links;
@@ -176,8 +177,7 @@ export function thirdLinks(){
 
 const lanes=[
   ['CO','CO 開，BTN 棄',['CO','CO-BTN','CO-SB','CO-BB','CO-back']],
-  ['UTG','UTG 開池',['UTG','UTG-SB','UTG-BB','UTG-back']],
-  ['BTN','BTN 開池',['BTN','BTN-SB','BTN-BB','BTN-back']],
+  ...first.filter(p=>openers.includes(p)&&p!=='CO').map(p=>[p,p+' 開池',[p,p+'-SB',p+'-BB',p+'-back']]),
   ['sq','CO 開，BTN 跟',['CO','CO-BTN','sq-SB','sq-BB','sq-CO','sq-BTN']],
   ['cold','CO 開，BTN 加',['CO','CO-BTN','cold-SB','cold-BB','cold-CO']],
   ['first','前面都棄牌',first],
@@ -191,18 +191,19 @@ function paths(key){
     if(!valid)return [];
     if(code==='cold')return [{code,label,steps},...[...rows.values()].filter(r=>buttonReturn(r.slot))
       .map(r=>({code:r.slot,label:condition(r),steps:[...steps,r]}))];
-    const catchSB=rows.get(code+'-catch');
-    if(catchSB)steps.push(catchSB);
-    const big=rows.get(code+'-jam-BB');
-    if(!big||steps.includes(big))return [{code,label:title,steps}];
-    const jam=steps.slice(0,steps.indexOf(rows.get(code+'-SB'))+1);
-    jam.push(big);
-    const last=rows.get(code+'-jam-back');
-    if(last)jam.push(last);
-    return [
-      {code,label:code+' 開，SB 小加',steps},
-      {code:code+'-jam',label:code+' 開，SB 推',steps:jam},
-    ];
+    const main={code,label:title,steps},sb=rows.get(code+'-SB');
+    if(!sb||!openers.includes(code))return [main];
+    if(rows.has(code+'-catch'))steps.push(rows.get(code+'-catch'));
+    const alternates=replySteps(sb,rows).flatMap(({next})=>{
+      if(!next||steps.includes(next))return [];
+      const lane=next.slot.slice(0,-3),price=next.moves.at(-1);
+      const branch=steps.slice(0,steps.indexOf(sb)+1);
+      branch.push(next,...[rows.get(lane+'-back'),rows.get(lane+'-catch')].filter(Boolean));
+      return [{code:lane,label:code+' 開，'+condition(next),steps:branch,price:!price.jam&&next}];
+    });
+    const big=rows.get(code+'-BB');
+    if(alternates.length&&big)main.label=code+' 開，'+condition(big);
+    return [main,...alternates];
   });
 }
 // CO's opening decision and BTN facing the open occur in three timelines.
@@ -364,7 +365,7 @@ function branches(state){
   const {row,routes}=state;
   if(row.slot!=='CO-BTN')return [];
   return routes.flatMap(r=>{
-    if(r.code.endsWith('-jam')||buttonReturn(r.code))return [];
+    if(r.code.startsWith('CO-')||buttonReturn(r.code))return [];
     const i=r.steps.indexOf(row);
     const next=i>=0&&r.steps[i+1];
     if(!next||next.n.actor!=='SB')return [];
@@ -382,7 +383,11 @@ function replies(state){
   }));
 }
 
-const reverse=state=>destination(state,state.other,state.route.code,peerKey(state.row,state.axis));
+function reverse(state){
+  const {row,other,axis,route}=state,from=peerKey(row,axis);
+  const via=axis==='opener'?peerKey(other,axis)+route.code.slice(from.length):route.code;
+  return destination(state,other,via,from);
+}
 
 // Show the range overlap, but don't turn a below-threshold hand into 0%.
 function moveSelection(state){
@@ -438,7 +443,7 @@ function entry(steps,row){
     const jam=pushed(row);
     const slot=jam?opener+'-jam-'+row.slot.split('-').at(-1):row.slot;
     const next=steps.get(slot);
-    if(next&&pushed(next)===jam)return next;
+    if(next&&signature(next)===signature(row))return next;
     if(steps.has(opener+'-SB'))return steps.get(opener+'-SB');
   }
   return steps.get(row.slot)||steps.get(opener)||steps.get('CO')||steps.values().next().value;
@@ -559,15 +564,15 @@ export function third(el,parts,embedded=false){
       if(b.dataset.thirdReply)open(replies(state).find(r=>r.path?.[2]===b.dataset.thirdReply).path,'[aria-current=step]');
       if(b.hasAttribute('data-third-swap'))open(reverse(state),'[data-third-swap]');
       if(step)open(destination(state,tables().get(row.key).get(step)),'[aria-current=step]');
-      if(a)open([...state.parts.slice(0,4),a],'[data-third-axis="'+a+'"]');
+      if(a)open([...state.parts.slice(0,4),a,...state.parts.filter(p=>p.startsWith('via-'))],'[data-third-axis="'+a+'"]');
       if(h)open([...state.parts.slice(0,3),h,...state.parts.slice(4)],'[data-third-hand]');
     };
     root.onchange=e=>{
       const input=e.target,v=input.value;
       if(input.matches('[data-third-table]'))open(destination(state,entry(tables().get(v),row)),'[data-third-table]');
       if(input.matches('[data-third-route]')){
-        const {steps}=state.routes.find(l=>l.code===v);
-        const next=buttonReturn(v)?steps.at(-1):steps.find(r=>r.n.actor==='SB'&&r.slot!=='SB')||steps.find(r=>r.slot.startsWith(v+'-'))||steps[0];
+        const {steps,price}=state.routes.find(l=>l.code===v);
+        const next=buttonReturn(v)?steps.at(-1):price||steps.find(r=>r.n.actor==='SB'&&r.slot!=='SB')||steps.find(r=>r.slot.startsWith(v+'-'))||steps[0];
         open(destination(state,next,v),'[data-third-route]');
       }
       if(input.matches('[data-third-hand]'))open([...state.parts.slice(0,3),v,...state.parts.slice(4)],'[data-third-hand]');

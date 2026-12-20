@@ -64,9 +64,9 @@ test('an empty response points back to the player’s own prior decision, not BB
 
 test('a 9.9bb raise and a 10bb all-in cannot share the 10bb response',()=>{
   const doc=thirdText(path('11588','CO-SB','model','8026'));
-  assert.match(doc,/SB 加到 9\.9bb[^\n]*BB 未收錄/);
+  assert.match(doc,/\[SB 加到 9\.9bb[^\]]*BB\]\([^)]*\/11588\/CO-9\.9-BB\/JTs\/model\)/);
   assert.match(doc,/\[SB 全下到 10bb[^\]]*BB\]\([^)]*\/11588\/CO-BB\/JTs\/model\/8026\)/);
-  assert.doesNotMatch(doc,/\[SB 加到 9\.9bb[^\]]*\]\(/);
+  assert.doesNotMatch(doc,/\[SB 加到 9\.9bb[^\]]*\]\([^)]*\/CO-BB\//);
 });
 
 test('every published line links only to a real next actor at the exact price, including tiny shoves',()=>{

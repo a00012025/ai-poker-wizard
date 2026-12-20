@@ -1,6 +1,8 @@
-import {replay} from './notation.js';
+import {replay,seatOrder} from './notation.js';
 
-export const openers=['UTG','CO','BTN'];
+// Preserve the default peers of existing opener URLs.
+const additional=seatOrder.slice(1,4);
+export const openers=['UTG','CO','BTN',...additional];
 export const stack=(n,seat)=>n.stacks[n.positions.indexOf(seat)];
 export const amount=(code,depth)=>code==='RAI'?depth:+code.slice(1);
 const raises=a=>a.code.startsWith('R');
@@ -14,53 +16,69 @@ export const buttonReturn=slot=>slot.startsWith('cold-BTN-');
 export function coldIndex(nodes){
   const index=new Map();
   for(const [id,n] of Object.entries(nodes)){
-    if(!n?.parent||n.board||n.street!=='preflop'||!/^F-F-F-F-R2(?:-|$)/.test(n.line[0]))continue;
+    if(!n?.parent||n.board||n.street!=='preflop'||!/^(?:F-){0,5}R2(?:-|$)/.test(n.line[0]))continue;
     const key=n.parent+'/'+n.line[0];
     index.set(key,index.has(key)?null:id);
   }
   return index;
 }
 
-// The three-player panel already names the preceding nodes. Match a single
-// further action, using metadata only. In particular, R9.9 cannot stand in
-// for R10, and a BB fold in another tree cannot complete a partial branch.
-function child(rows,nodes,prior,action,slot,actor,existing){
-  if(!prior||!(action?.freq>0))return;
-  const {key,n:source}=prior;
-  const id=existing?.id||'cold-'+key+'-'+slot;
-  const n=existing?.n||nodes[id];
-  if(!n||n.board||n.street!=='preflop'||n.parent!==prior.id||
-    n.gametype!==source.gametype||n.stage!==source.stage||n.mode!==source.mode||
-    n.positions.join()!==source.positions.join()||n.stacks.join()!==source.stacks.join()||
-    n.actor!==actor||n.depth!==stack(n,actor)||n.line[0]!==source.line[0]+'-'+action.code)return;
-  const {events:moves,next}=replay(n),last=moves.at(-1);
-  if(next!==actor||last.seat!==source.actor||last.jam!==action.jam)return;
-  const row=existing?.slot?existing:{key,slot,id,n,moves};
-  rows.set(slot,row);
-  return row;
+const fold=row=>row?.n.actions.find(a=>a.code==='F');
+const positive=action=>action?.freq>0;
+function preflop(n){
+  return n&&!n.board&&n.street==='preflop'&&!n.line.slice(1).some(Boolean)&&
+    String(n.positions)===String(seatOrder)&&n.depth===stack(n,n.actor);
+}
+function matches(n,source){
+  return preflop(n)&&n.gametype===source.gametype&&n.stage===source.stage&&n.mode===source.mode&&
+    String(n.positions)===String(source.positions)&&String(n.stacks)===String(source.stacks)&&
+    (n.mode!=='PKO'||String(n.bounties)===String(source.bounties));
+}
+
+// The opener can be the stored parent of SB even when the intervening
+// responses were exported separately. Check every available fold, not just
+// the action at the end of the collapsed line.
+function advanceIn(rows,nodes,index){
+  return function advance(from,action,slot,actor,folds=0){
+    if(!from||!positive(action))return;
+    const {n:source,key}=from;
+    let line=[source.line[0],action.code].filter(Boolean).join('-');
+    for(let i=0;i<folds;i++){
+      const path=from.id+'/'+line;
+      if(index.has(path)){
+        const skipped=nodes[index.get(path)];
+        if(!matches(skipped,source)||skipped.actor!==seatOrder[line.split('-').length]||
+          skipped.pot!==source.pot+2||!skipped.actions.some(a=>a.code==='F'&&positive(a)))return;
+      }
+      line+='-F';
+    }
+    const existing=rows.get(slot),path=from.id+'/'+line;
+    const id=index.has(path)?index.get(path):existing?.id;
+    if(!id||(existing&&existing.id!==id))return;
+    const n=existing?.n||nodes[id];
+    if(!matches(n,source)||n.parent!==from.id||n.actor!==actor||n.line[0]!==line)return;
+    const {events:moves,next}=replay(n),move=moves[from.moves.length];
+    if(next!==actor||move?.seat!==source.actor||move.jam!==action.jam)return;
+    const earlier=from.moves.find(m=>m.seat===source.actor&&raises(m));
+    const paid=earlier?chips(source,earlier):source.actor==='SB'?0.5:0;
+    const added=raises(action)?amount(action.code,source.depth)-paid:0;
+    if(!(Math.abs(n.pot-source.pot-added)<1e-6))return;
+    const row=existing||{key,slot,id,n,moves};
+    rows.set(slot,row);
+    return row;
+  };
 }
 
 // CO opens, BTN 3bets, both blinds fold. A BTN reply belongs to the
 // complete price history, not just the amount of the final raise.
-function connectCold(rows,nodes,index){
+function connectCold(rows,advance){
   const co=rows.get('CO');
   if(co.n.actor!=='CO'||co.n.line[0]!=='F-F-F-F')return;
-  function advance(from,action,slot,actor){
-    if(!from||!action)return;
-    const id=index.get(from.id+'/'+from.n.line[0]+'-'+action.code);
-    const existing=rows.get(slot);
-    if(!id||(existing&&existing.id!==id))return;
-    const earlier=from.moves.find(m=>m.seat===from.n.actor&&raises(m));
-    const added=raises(action)?amount(action.code,from.n.depth)-(earlier?chips(from.n,earlier):0):0;
-    if(!(Math.abs(nodes[id].pot-from.n.pot-added)<1e-6))return;
-    return child(rows,nodes,from,action,slot,actor,existing||{id});
-  }
   const btn=advance(co,co.n.actions.find(a=>a.code==='R2'&&!a.jam),'CO-BTN','BTN');
   if(!btn)return;
   const sizes=btn.n.actions.filter(a=>raises(a)&&!a.jam&&a.freq>0);
   if(sizes.length!==1)return;
   const sb=advance(btn,sizes[0],'cold-SB','SB');
-  const fold=row=>row?.n.actions.find(a=>a.code==='F');
   const bb=advance(sb,fold(sb),'cold-BB','BB');
   const back=advance(bb,fold(bb),'cold-CO','CO');
   if(!back)return;
@@ -72,29 +90,51 @@ function connectCold(rows,nodes,index){
   }
 }
 
-// A response may be the original lane (short SB), a separate price (deep
-// SB), or absent. Never fetch the 169 hand details to populate navigation.
-export function connectReplies(rows,nodes,index){
-  if(rows.has('CO'))connectCold(rows,nodes,index??coldIndex(nodes));
+function firstDefence(rows,opener,advance){
+  const slot=opener+'-SB',listed=rows.get(slot);
+  if(!listed&&!additional.includes(opener))return;
+  const root=rows.get(opener),n=root?.n,i=seatOrder.indexOf(opener);
+  if(!root)return listed; // A subtree can already start at SB.
+  if(!preflop(n)||n.actor!==opener||n.pot!==2.5||n.line[0]!==Array(i).fill('F').join('-'))return;
+  const open=n.actions.find(a=>a.code==='R2'&&!a.jam);
+  if(opener==='CO'&&listed.n.parent!==root.id){
+    const btn=advance(root,open,'CO-BTN','BTN');
+    return advance(btn,fold(btn),slot,'SB');
+  }
+  return advance(root,open,slot,'SB',seatOrder.indexOf('SB')-i-1);
+}
+
+// The dispersed 10bb table's historical -BB/-back links mean a shove.
+// A separate positive non-all-in must have its own price in both URLs.
+function mainPrice(rows,opener,sb){
+  const prior=rows.get(opener+'-BB');
+  if(prior)return prior.moves.at(-1)?.code;
+  const live=sb.n.actions.filter(a=>raises(a)&&positive(a));
+  const jam=live.find(a=>a.jam);
+  if(sb.n.depth===10)return jam?.code;
+  return (live.filter(a=>!a.jam).sort((a,b)=>b.freq-a.freq)[0]||jam)?.code;
+}
+
+export function connectReplies(rows,nodes,index=coldIndex(nodes)){
+  const advance=advanceIn(rows,nodes,index);
+  if(rows.has('CO'))connectCold(rows,advance);
   for(const opener of openers){
-    const get=role=>rows.get(opener+'-'+role);
-    const sb=get('SB'),bb=get('BB'),back=get('back');
+    const sb=firstDefence(rows,opener,advance);
     if(!sb)continue;
-    const price=bb?.moves.at(-1);
-    const shove=sb.n.actions.find(a=>raises(a)&&a.jam);
-    const same=shove&&price?.code===shove.code;
-    const big=child(rows,nodes,sb,shove,opener+'-jam-BB','BB',same?bb:null);
-    const fold=big?.n.actions.find(a=>a.code==='F');
-    child(rows,nodes,big,fold,opener+'-jam-back',opener,same?back:null);
-    if(!back||!price||price.jam||price.seat!=='SB'||!raises(price))continue;
-    // A 4bet belongs to the selected small 3bet, with BB's intervening
-    // fold, even when the shove amount alone looks identical.
-    const raise=sb.n.actions.find(a=>a.code===price.code);
-    const small=child(rows,nodes,sb,raise,bb.slot,'BB',bb);
-    const pass=bb.n.actions.find(a=>a.code==='F');
-    const facing=child(rows,nodes,small,pass,back.slot,opener,back);
-    const push=back.n.actions.find(a=>raises(a)&&a.jam);
-    child(rows,nodes,facing,push,opener+'-catch','SB');
+    const main=mainPrice(rows,opener,sb);
+    for(const action of sb.n.actions.filter(raises)){
+      const lane=action.code===main?opener:opener+'-'+(action.jam?'jam':amount(action.code,sb.n.depth));
+      const big=advance(sb,action,lane+'-BB','BB');
+      if(!big)continue;
+      const back=advance(big,fold(big),lane+'-back',opener);
+      if(action.jam){
+        rows.set(opener+'-jam-BB',big);
+        if(back)rows.set(opener+'-jam-back',back);
+      }else if(back){
+        const push=back.n.actions.find(a=>raises(a)&&a.jam);
+        advance(back,push,lane+'-catch','SB');
+      }
+    }
   }
 }
 
@@ -115,6 +155,12 @@ export function replyNote(row){
   if(n.actor==='BB'&&active.at(-1)?.jam){
     const price=Math.min(n.depth,chips(n,active.at(-1)));
     return 'BB 已下 1bb，跟注要再補 '+(price-1)+'bb。'+active[0].seat+' 還能回應，先別用單挑的底池賠率決定跟棄。';
+  }
+  if(active.length===2&&active[0].seat===n.actor&&active[1].seat==='SB'&&!active[1].jam&&n.actions.some(a=>a.code==='C')){
+    const paid=chips(n,active[0]),size=chips(n,active[1]),cost=size-paid;
+    const behind=Math.min(n.depth,stack(n,'SB'))-size;
+    return 'BB 已棄牌。'+n.actor+' 已投入 '+bb(paid)+'，跟注再補 '+bb(cost)+'，跟完底池 '+bb(n.pot+cost)+
+      '。翻後有效後手還有 '+bb(behind)+'。';
   }
   const button=buttonReturn(row.slot),co=stack(n,'CO');
   if(button&&!active.at(-1).jam){
@@ -150,16 +196,16 @@ export function replySteps(row,rows){
   if(row.slot==='cold-CO')return n.actions.filter(raises).map(a=>edge(a,rows.get(buttonSlot(n,a)),'BTN'));
   if(role==='SB')return n.actions.filter(raises).map(a=>{
     const big=get('BB');
-    const next=a.jam?get('jam-BB'):big?.moves.at(-1)?.code===a.code?big:null;
+    const next=a.jam?get('jam-BB'):big?.moves.at(-1)?.code===a.code?big:get(amount(a.code,n.depth)+'-BB');
     return edge(a,next,'BB');
   });
-  if(role==='BB'||role==='jam-BB'){
-    const fold=n.actions.find(a=>a.code==='F');
-    return fold?[edge(fold,get(role==='BB'?'back':'jam-back'),opener)]:[];
+  if(role==='BB'||role.endsWith('-BB')){
+    const pass=fold(row);
+    return pass?[edge(pass,get(role.replace(/BB$/,'back')),opener)]:[];
   }
-  if(role==='back'&&!row.moves.some(e=>e.jam)){
+  if((role==='back'||role.endsWith('-back'))&&!row.moves.some(e=>e.jam)){
     const push=n.actions.find(a=>raises(a)&&a.jam);
-    return push?[edge(push,get('catch'),'SB')]:[{title:'這組解沒有 4bet 全下選項'}];
+    return push?[edge(push,get(role.replace(/back$/,'catch')),'SB')]:[{title:'這組解沒有 4bet 全下選項'}];
   }
   return [];
 }
