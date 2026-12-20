@@ -25,6 +25,7 @@ def test_hand_tools_keep_classification_and_hard_validation_separate():
     status, body = invoke("validate_hand", hand={})
     assert status == 200
     assert body["result"]["validation"]["hard"][0]["code"] == "EFFECTIVE_BB"
+    assert "validation.hard" in body["result"]["hint"]
 
 
 def test_icm_only_matches_after_stage_supplied(tmp_path, monkeypatch):
@@ -44,12 +45,15 @@ def test_icm_only_matches_after_stage_supplied(tmp_path, monkeypatch):
     assert body["result"]["solver_stacks"] == "20.125-10.125"
 
 
-@pytest.mark.parametrize("name,args", [
-    ("validate_hand", {"hand": []}),
-    ("evaluate_hand", {"hand": "AsQs", "board": "JsTs2c"*5}),
-    ("resolve_icm_spot", {"player_stacks": [5, 7], "pko": "false"}),
-    ("resolve_icm_spot", {"player_stacks": [10, 20], "owner": "9"}),
-    ("__dict__", {}),
+@pytest.mark.parametrize("name,args,hint", [
+    ("validate_hand", {"hand": []}, "hand"),
+    ("evaluate_hand", {"hand": "AsQs", "board": "JsTs2c"*5}, "board"),
+    ("resolve_icm_spot", {"player_stacks": [5, 7], "pko": "false"}, "pko"),
+    ("resolve_icm_spot", {"player_stacks": [10, 20], "owner": "private-token"}, "schema"),
+    ("resolve_icm_spot", {"player_stacks": [10, "private-token"]}, "player_stacks"),
+    ("__dict__", {}, "tool"),
 ])
-def test_invalid_mcp_arguments_are_client_errors(name, args):
-    assert invoke(name, **args)[0] == 400
+def test_invalid_mcp_arguments_are_client_errors(name, args, hint):
+    status, body = invoke(name, **args)
+    assert status == 400
+    assert hint in body["error"].lower() and "private-token" not in str(body)

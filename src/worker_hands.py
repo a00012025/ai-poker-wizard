@@ -7,6 +7,7 @@ from src.worker_io import Services
 from src.worker_pool import Pool
 from src.companion import study
 from src.companion.errors import InputError
+from src.post_session.argument_errors import ToolHint
 from src.gtow.api import request_scope
 from src.gtow.worker import Provider
 from src.companion.training import worker_drill
@@ -85,7 +86,7 @@ async def _dispatch(event, fetch, env, solver_fetch=None):
                         None, uid, "/" + path, body, client=services.client, coach_mcp=services.coach,
                         db=SimpleNamespace(log_token_usage=record))
         return 200, response
-    except InputError as exc:
+    except (InputError, ToolHint) as exc:
         return 400, {**response, "error": str(exc)}
     except ValueError:
         return 400, {**response, "error": "請確認輸入內容與手牌格式"}

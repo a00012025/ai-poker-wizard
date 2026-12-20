@@ -367,3 +367,34 @@ def test_coach_honors_explicit_catalog_tree_over_review_context():
     args = {"spot": {"mode_id": 265, "gametype": "MTTGeneral", "solution_size": "multi"}}
     context = {"solution_size": "single", "stacks": "50-40-20-30-20-30-10-20", "depth": 50}
     assert hand_tool_args("query_spot_solution", args, context) == args
+
+
+def test_initial_coach_explains_malformed_mcp_arguments():
+    from src.coach.initial import _generate_answer
+
+    name = "query_next_actions"
+    harness = Harness([_response(calls=[_call(name, ["private-input"])]), _response(text="done")])
+    workflow = _mcp_workflow(harness, [name], {})
+    session = SimpleNamespace(
+        coach_mcp=SimpleNamespace(coach_tools=workflow.mcp_tools, call_tool=workflow.mcp_call),
+        coach_max_tool_calls=2, coach_max_evidence_rounds=1,
+        coach_narrator_model="test", coach_narrator_reasoning="low", coach_narrator_max_output_tokens=100,
+        _openai_response=workflow.model_response,
+    )
+    asyncio.run(_generate_answer(session, "hand", "system", user_id=42, hand_context={}))
+    result = json.loads(harness.model_calls[1]["input"][0]["output"])
+    assert "JSON" in result["reason"] and "private-input" not in result["reason"]
+
+
+def test_mcp_followup_masks_unexpected_provider_failure(caplog):
+    name = "query_next_actions"
+    harness = Harness([_response(calls=[_call(name, {})]), _response(text="done")])
+
+    async def unavailable(*args):
+        raise RuntimeError("private-detail")
+
+    workflow = replace(_mcp_workflow(harness, [name], {}), mcp_call=unavailable)
+    asyncio.run(run_evidence_chat(workflow, 1, "下一步？", user_id=42))
+    output = harness.model_calls[1]["input"][0]["output"]
+    assert "private-detail" not in output + caplog.text
+    assert "retry" in output.lower()

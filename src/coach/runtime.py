@@ -180,13 +180,10 @@ async def run_evidence_chat(
                     )
                     status = deps.tool_status(result)
             except Exception as exc:
-                deps.logger.warning(
-                    "[chat=%s] Evidence tool %s failed: %s",
-                    chat_id,
-                    name,
-                    exc,
-                )
-                result = f"工具查詢失敗：{exc}"
+                detail = type(exc).__name__ if name in mcp_names else str(exc)
+                deps.logger.warning("[chat=%s] Evidence tool %s failed: %s", chat_id, name, detail)
+                result = ("MCP unavailable. Retry later and do not infer a result."
+                          if name in mcp_names else f"工具查詢失敗：{detail}")
                 status = "error"
             elapsed = time.time() - started
             tools_called += 1
@@ -230,7 +227,7 @@ async def run_evidence_chat(
             if tools_called >= deps.max_tool_calls:
                 function_outputs.append({
                     "type": "function_call_output", "call_id": call.call_id,
-                    "output": '{"status":"tool_limit"}',
+                    "output": '{"status":"tool_limit","reason":"Use existing evidence. The tool budget is exhausted."}',
                 })
                 continue
             name = call.name
@@ -238,8 +235,8 @@ async def run_evidence_chat(
                 args = json.loads(call.arguments or "{}")
                 if not isinstance(args, dict):
                     raise ValueError("arguments must be an object")
-            except (TypeError, ValueError) as exc:
-                result = f"工具參數無法解析：{exc}"
+            except (TypeError, ValueError):
+                result = "工具參數無法解析，請傳入 JSON 物件。"
                 status = "error"
             else:
                 if (

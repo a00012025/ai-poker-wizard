@@ -150,6 +150,7 @@ def test_provider_exception_never_leaks_credentials(kind, error):
               else service.resolve_icm([20, 30], phase="FT"))
     fail.assert_called_once()
     assert result["status"] == error and "private-token" not in str(result)
+    assert "retry" in result["reason"].lower()
 
 
 def test_hard_validation_stops_solver():
@@ -174,6 +175,8 @@ def test_structured_analysis_does_not_mutate_input_or_expose_raw_solution(depth,
 
     result = _offline(validator=lambda _: Report(ok=True), structured_analyzer=solve).analyze_structured("42", hand)
     assert result["status"] == status and "solutions" not in result
+    if status == "ungraded":
+        assert "EV" in result["reason"]
     assert result["hero_spots"][0]["params"] == {"board": "AhKs2d"}
     assert result["multiway_note"] == "HU approximation"
     assert hand["streets"] == [{"board": "AhKs2d"}]
@@ -421,3 +424,22 @@ def test_parse_only_preserves_auto_size_for_later_decision_without_solver():
     )
     assert result["status"] == "ok"
     assert result["parsed_hand"]["solution_size"] == "single"
+
+
+@pytest.mark.parametrize("error,status,hint", [
+    ("grading_failed: private-token", "grading_failed", "retry"),
+    ("missing_hero_stack", "missing_hero_stack", "bb"),
+    ("parse_failed", "parse_failed", "position"),
+])
+def test_text_failures_explain_next_step_without_provider_details(error, status, hint):
+    service = _offline(text_analyzer=lambda *a, **kw: {"hands": [{"ok": False, "error": error}]})
+    result = service.analyze_text("42", "BTN 20bb A7o")
+    assert result["status"] == status and "private-token" not in str(result)
+    assert hint in result["reason"].lower()
+
+
+def test_missing_hero_decision_explains_index_scope():
+    service = _offline(validator=lambda _: Report(ok=True), structured_analyzer=lambda _: {})
+    result = service.query_decision("42", {}, "river", 2)
+    assert result["status"] == "node_not_found" and result["available_decisions"] == 0
+    assert "decision_index" in result["reason"]

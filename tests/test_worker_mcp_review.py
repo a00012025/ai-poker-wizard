@@ -131,3 +131,22 @@ def test_mcp_invalid_arguments_explain_correction_without_echoing_inputs(name, a
     message = body["error"]
     assert all(hint in message for hint in hints), message
     assert "private-input" not in message and "F-F-F-F-F" not in message
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("failure,code", [
+    (TimeoutError, "timeout"), (PermissionError, "access_denied"), (RuntimeError, None),
+])
+def test_worker_distinguishes_provider_failures_without_forwarding_details(monkeypatch, failure, code):
+    monkeypatch.setenv("GTOW_USER_ID", "17")
+
+    def reject(*args, **kwargs):
+        raise failure("private-provider-details")
+
+    monkeypatch.setattr("src.gtow.worker.Provider.solve", reject)
+    status, body = asyncio.run(dispatch(
+        {"path": "mcp/query_next_actions", "uid": 17, "access": {}, "body": {"spot": {}}},
+        None, None,
+    ))
+    assert status == 503 and body.get("code") == code
+    assert "private-provider-details" not in str(body)

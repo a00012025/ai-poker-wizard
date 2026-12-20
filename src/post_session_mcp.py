@@ -15,10 +15,12 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
+from src.post_session.argument_errors import UNKNOWN_TOOL_HINT, ToolHint, tool_hint
 from src.post_session.access import is_telegram_id
 from src.post_session.live_gtow import LiveGTOW, SpotQuery
 from src.post_session.hand_analysis import HandAnalysisService
@@ -30,6 +32,18 @@ from src.strategy.taxonomy import SITES, STUDY_TAGS
 
 SCOPE = "review:read"
 logger = logging.getLogger(__name__)
+
+
+class ReviewMCP(FastMCP):
+    """FastMCP wraps raw exceptions, including input values, in ToolError."""
+
+    async def call_tool(self, name, arguments):
+        try:
+            return await super().call_tool(name, arguments)
+        except ToolError as exc:
+            if exc.__cause__ is None:
+                raise ToolHint(UNKNOWN_TOOL_HINT) from None
+            raise ToolHint(tool_hint(name, exc.__cause__)) from None
 
 
 def _https_url(url: str):
@@ -147,7 +161,7 @@ async def search_strategy_articles(
     _owner()
     query = query.strip()
     if not query and not tags:
-        raise ValueError("Provide a query or at least one article tag")
+        raise ToolHint("Provide a query or at least one article tag")
     try:
         dsn = os.environ["SUPABASE_CONN"]
         embedding = await _article_embedding(query) if query else None
@@ -162,7 +176,7 @@ async def search_strategy_articles(
             await conn.close()
     except Exception as exc:
         logger.warning("Article lookup failed (%s)", type(exc).__name__)
-        raise RuntimeError("Article index unavailable") from None
+        raise ToolHint("Article index unavailable. Retry later before citing any results.") from None
 
 
 def _log_tool_result(tool: str, spot: SpotQuery, result: dict[str, Any]) -> None:
@@ -286,7 +300,7 @@ def build_server(source: LiveGTOW, verifier: TokenVerifier, issuer: str, resourc
     _https_url(issuer)
     if parsed.path != "/mcp":
         raise ValueError("resource path must be /mcp")
-    server = FastMCP(
+    server = ReviewMCP(
         "Poker Solver Review",
         instructions=("Before any other tool in each new conversation, call get_coaching_guide "
                       "once and follow its workflow for hands, ranges, ICM spots, and followup nodes. "

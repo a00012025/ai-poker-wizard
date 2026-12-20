@@ -8,6 +8,31 @@ Model Context Protocol（MCP）服務在 `/mcp` 提供唯讀 Streamable HTTP，�
 
 Worker 只將日期、帳號、工具、標準主題與次數彙整至 `private.mcp_usage`。文章搜尋比對標準英文標籤及賽制，節點依提供的街道、有效籌碼區間、首入位置等分類。單次可有多個或零個主題，主題次數不可相加推算總量。統計不保留搜尋原文、手牌、權杖或回傳內容。背景寫入失敗時只記警告，可能少計。使用量供檢查賽後研究工具的使用與故障情況，訓練成效仍以實戰 EV loss 評估。
 
+## 錯誤判讀與工具入口
+
+正式 HTTP 與本機 FastMCP 提供以下 20 個工具。Telegram 教練的初次分析與追問共用其中 19 個，沒有文章搜尋。登入、探索與讀取資源在工具呼叫前處理。
+
+- **連線與授權**　正式入口的 HTTP 401 請重新連接 MCP 並用 Telegram 登入。若已能呼叫工具，卻收到 GTO Wizard 同步提示，請確認本人已登入、Extension 已配對並完成同步。指定解樹的 `access_denied` 還需核對訂閱涵蓋範圍。
+- **協定**　呼叫 `initialize` 取得支援版本，使用 `tools/list` 的工具名稱與輸入規格、`resources/list` 的 URI。正式入口只接受 POST，`Content-Type` 與 `Accept` 應含 `application/json`，JSON 本文上限 32 KiB。
+- **執行錯誤**　先檢查 HTTP 與 JSON-RPC 的 `error`，再檢查工具結果的 `isError` 和文字內容。參數錯誤先按提示修改。服務逾時可縮小查詢或稍後重試。授權問題先確認帳號，禁止使用別人的憑證。
+- **資料覆蓋**　工具正常回傳後仍須看 `status`、`reason`、`hint` 和逐列狀態。查無資料、部分解答或牌組不在範圍內都不能視為零 EV 損失。這些領域結果不會自動算作 `/report` 的工具失敗。
+
+| 入口 | 遇到問題時的檢查方式 |
+|---|---|
+| `get_coaching_guide` | 不需 GTOW，先確認 MCP 授權及工具清單。 |
+| `search_strategy_articles` | 提供關鍵字或標準標籤，核對賽制、來源和筆數。若 `semantic_available=false`，說明只做關鍵字或條件搜尋。 |
+| `parse_hand_text`、`validate_hand` | 每次提交一手，核對 `refusal`、`validation_hard` 或 `validation.hard`，修正行動與籌碼矛盾。 |
+| `evaluate_hand` | 翻牌後提供兩張有花色的底牌及完整牌面。分類結果不代表勝率。 |
+| `analyze_text_hand`、`analyze_structured_hand` | 檢查文字分析的 `grading_status` 與 `solver_coverage`，結構化分析若為 `ungraded`，先核對籌碼和解樹。 |
+| `query_hand_decision` | 用原始解析結果，依街道從 1 數 Hero 的行動，核對 `available_decisions` 及 `followup_spot`。 |
+| `resolve_icm_spot`、`query_icm_pressure` | 確認賽段、座位、籌碼順序。缺配對時查看 `missing_pairs`，不要補推壓力值。 |
+| `search_solver_solutions` | 核對桌型與格式。ChipEV 省略賽段、參賽人數與賽事篩選，無結果時放寬選填條件。 |
+| `normalize_preflop_node` | 核對座位。首入情境和明確的先前行動只能選一種。 |
+| `query_next_actions`、`advance_solver_node` | 確認街道與牌面吻合，取可用行動，再指定行動代碼、bb 尺寸或底池比例其中之一。 |
+| `query_spot_solution`、`query_range_chart` | 檢查解樹、行動線與底牌。圖像無法載入可查文字策略，無解時不可沿用上一張圖。 |
+| `compare_action_ev`、`compare_solver_spots` | 使用可用行動代碼。逐列核對結果與單手狀態，缺資料時不推論 EV 差。 |
+| `query_range_breakdown`、`query_aggregate_report` | 核對街道、分組與可用篩選值。先查未篩選結果，再逐步限縮。 |
+
 ## 正式流量與回退
 
 `apw-mcp` 透過 Cloudflare Workers Route `mcp.ai-poker-wizard.app/*` 驗證 Auth0 簽章、身分與 `review:read` scope（固定 audience `https://mcp.ai-poker-wizard.app/mcp`），依 FastMCP 註冊表產生工具與資源目錄。教練指南由入口回傳；`search_strategy_articles` 直接呼叫 Supabase RPC，有搜尋詞時請 `apw-hands` 產生查詢向量；手牌工具（`src/post_session/hand_tools.py`）與節點查詢（`src/post_session/worker_nodes.py`）經私有服務綁定執行。

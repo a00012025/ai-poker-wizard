@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from src.hands.eval import evaluate
 from src.hands.validator import validate_hand
+from src.post_session.argument_errors import ToolHint, UNKNOWN_TOOL_HINT
 from src.solver.decision import _icm_requested_percent
 from src.solver.icm_modes import find_icm_params
 from src.solver.tree_policy import CHIPEV_TREES
@@ -18,11 +19,15 @@ class HandTools:
     icm_resolver: Callable[..., dict] = find_icm_params
 
     def validate(self, hand: dict) -> dict:
-        return {"status": "ok", "validation": asdict(self.validator(hand))}
+        validation = asdict(self.validator(hand))
+        result = {"status": "ok", "validation": validation}
+        if validation.get("hard"):
+            result["hint"] = "Correct validation.hard issues before requesting a grade."
+        return result
 
     def evaluate(self, hand: str, board: str = "") -> dict:
         if board and not re.fullmatch(r"(?:[2-9TJQKA][cdhs]){2}", hand):
-            return {"status": "invalid_input", "reason": "postflop hand needs exact cards and suits"}
+            return {"status": "invalid_input", "reason": "With a board, provide two exact cards in hand, e.g. AsQh."}
         return {"status": "ok", "hand": hand, "board": board,
                 "evaluation": self.evaluator(hand, board)}
 
@@ -47,7 +52,10 @@ class HandTools:
                     isinstance(stack, bool) or not isinstance(stack, (float, int))
                     or not math.isfinite(stack) or stack < 0
                 ) for stack in player_stacks)):
-            return {"status": "invalid_input", "reason": "2-9 ordered nonnegative stacks required"}
+            return {"status": "invalid_input", "reason": (
+                "Supply 2-9 ordered nonnegative player_stacks in bb with at least one positive stack. "
+                "Use null for unknown seats. players_at_table must cover the stacks and be at most 9."
+            )}
         if not phase and players_remaining is None and players_remaining_percent is None:
             return {
                 "status": "needs_tournament_stage",
@@ -69,7 +77,8 @@ class HandTools:
                 average_stack_bb=average_stack_bb,
             )
         except Exception as exc:
-            return {"status": "resolution_failed", "error_type": type(exc).__name__}
+            return {"status": "resolution_failed", "error_type": type(exc).__name__,
+                    "reason": "ICM lookup failed. Retry later and withhold ICM conclusions."}
         available = params.get("gametype") not in CHIPEV_TREES
         requested_percent = players_remaining_percent
         if requested_percent is None and phase:
@@ -78,6 +87,7 @@ class HandTools:
             requested_percent = players_remaining / tournament_size * 100
         return {
             "status": "ok" if available else "no_icm_config",
+            **({} if available else {"reason": "No ICM match. Verify stage and table size. Do not use chip EV as ICM."}),
             "player_stacks": player_stacks,
             "requested_phase": phase,
             "icm_requested_percent": requested_percent,
@@ -92,31 +102,40 @@ def local_tool(name, args):
     """Check MCP JSON types before invoking the same methods as the FastMCP server."""
     tools = HandTools()
     if not isinstance(args, dict):
-        raise ValueError
+        raise ToolHint("Supply arguments as a JSON object matching the tool schema.")
     try:
-        if name == "validate_hand" and isinstance(args.get("hand"), dict):
+        if name == "validate_hand":
+            if not isinstance(args.get("hand"), dict):
+                raise ToolHint("Use the parsed_hand object from parse_hand_text as hand.")
             return tools.validate(**args)
         if name == "evaluate_hand":
             board = args.get("board", "")
-            if (not isinstance(args.get("hand"), str) or not isinstance(board, str)
-                    or board and not re.fullmatch(r"(?:(?:10|[2-9TJQKA])[cdhs]){3,5}", board, re.I)):
-                raise ValueError
+            if not isinstance(args.get("hand"), str):
+                raise ToolHint("Supply hand as a string, e.g. AsQh.")
+            if not isinstance(board, str) or board and not re.fullmatch(r"(?:(?:10|[2-9TJQKA])[cdhs]){3,5}", board, re.I):
+                raise ToolHint("Omit board preflop or supply 3-5 cards with suits, e.g. JsTs2c.")
             return tools.evaluate(**args)
         if name == "resolve_icm_spot":
             stacks = args.get("player_stacks")
-            if (not isinstance(stacks, list) or not 2 <= len(stacks) <= 9
-                    or type(args.get("pko", False)) is not bool
-                    or not isinstance(args.get("preflop_actions", ""), str)
-                    or not isinstance(args.get("phase"), (str, type(None)))
-                    or type(args.get("tournament_size", 1000)) is not int):
-                raise ValueError
+            if not isinstance(stacks, list) or not 2 <= len(stacks) <= 9:
+                raise ToolHint("Supply player_stacks as an ordered array of 2-9 stacks in bb.")
+            if type(args.get("pko", False)) is not bool:
+                raise ToolHint("Use a JSON boolean for pko (true or false).")
+            if not isinstance(args.get("preflop_actions", ""), str):
+                raise ToolHint("Use a dash-separated preflop_actions string, e.g. F-R2-C.")
+            if not isinstance(args.get("phase"), (str, type(None))):
+                raise ToolHint("Supply phase as a string, e.g. FT or near_bubble.")
+            if type(args.get("tournament_size", 1000)) is not int:
+                raise ToolHint("Use an integer for tournament_size.")
             for field in ("players_remaining", "players_at_table"):
                 if args.get(field) is not None and type(args[field]) is not int:
-                    raise ValueError
-            for value in [*stacks, args.get("players_remaining_percent"), args.get("average_stack_bb")]:
-                if value is not None and (type(value) not in (float, int) or not math.isfinite(value)):
-                    raise ValueError
+                    raise ToolHint(f"Use an integer for {field}.")
+            for field, values in (("player_stacks", stacks),
+                                  ("players_remaining_percent", [args.get("players_remaining_percent")]),
+                                  ("average_stack_bb", [args.get("average_stack_bb")])):
+                if any(v is not None and (type(v) not in (float, int) or not math.isfinite(v)) for v in values):
+                    raise ToolHint(f"Use finite numbers or null for {field}.")
             return tools.resolve_icm(**args)
     except (TypeError, AttributeError, KeyError, IndexError, OverflowError):
-        raise ValueError from None
-    raise ValueError
+        raise ToolHint("Check the tool schema in tools/list. Remove extra fields and verify field types.") from None
+    raise ToolHint(UNKNOWN_TOOL_HINT)

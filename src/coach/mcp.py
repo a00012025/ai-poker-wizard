@@ -8,12 +8,12 @@ import os
 from contextvars import ContextVar
 from functools import cache
 
-from mcp.server.fastmcp import FastMCP
 from mcp.types import TextContent
 
 from src.post_session.live_gtow import LiveGTOW
 from src.post_session.access import USER
-from src.post_session_mcp import register_tools
+from src.post_session_mcp import ReviewMCP, register_tools
+from src.post_session.argument_errors import ACCESS_HINT, tool_hint
 
 _owner: ContextVar[str] = ContextVar("telegram_coach_owner")
 logger = logging.getLogger(__name__)
@@ -29,8 +29,8 @@ def _authorized(user_id: int | None) -> bool:
 
 
 @cache
-def _registry() -> FastMCP:
-    return register_tools(FastMCP("Telegram coach"), LiveGTOW(), _owner.get)
+def _registry() -> ReviewMCP:
+    return register_tools(ReviewMCP("Telegram coach"), LiveGTOW(), _owner.get)
 
 
 async def coach_tools(user_id: int | None) -> list[dict]:
@@ -54,7 +54,7 @@ async def coach_tools(user_id: int | None) -> list[dict]:
 async def call_tool(user_id: int | None, name: str, args: dict) -> str:
     """Return MCP structured results or the chart metadata without PNG bytes."""
     if not _authorized(user_id):
-        return '{"status":"access_denied"}'
+        return json.dumps({"status": "access_denied", "reason": ACCESS_HINT})
     token = _owner.set(str(user_id))
     try:
         result = await _registry().call_tool(name, args)
@@ -66,6 +66,6 @@ async def call_tool(user_id: int | None, name: str, args: dict) -> str:
         return next(item.text for item in result if isinstance(item, TextContent))
     except Exception as exc:
         logger.warning("Coach MCP call failed (%s)", type(exc).__name__)
-        return '{"status":"tool_error"}'
+        return json.dumps({"status": "tool_error", "reason": tool_hint(name, exc)})
     finally:
         _owner.reset(token)
