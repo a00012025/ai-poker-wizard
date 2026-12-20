@@ -52,7 +52,7 @@ export const thirdStageLessons=[
   {
     id:'third-stage-flats',title:'越接近泡沫，小盲為什麼拿 KQs 跟，A3s 卻推 30bb？',
     focus:'KQs',tags:['翻前','ICM','泡沫','等碼','30bb','SB','BTN','3bet','KQs','A3s'],
-    nodeIds:[sb(11564),sb(9648),'i15-BTN','i25-BTN',bb(11564),bb(9648),
+    replayFrom:sb(9648),nodeIds:[sb(11564),sb(9648),'i15-BTN','i25-BTN',bb(11564),bb(9648),
       cold(11564,'BTN-back'),cold(9648,'BTN-back'),sb(7979),'f7979-BTN',
       't11594-BTN',sb(11594),cold(11594,'BTN-back'),
       ...even.flatMap(k=>[cold(k,'BTN-jam-BB'),cold(k,'BTN-jam-back')]),cold(9648,'BTN-catch')],
@@ -113,7 +113,7 @@ export const thirdStageLessons=[
   {
     id:'third-stage-reshove',title:'大盲都推約 6.6%，為什麼 99 換成了 A3s？',
     focus:'A3s',tags:['翻前','ICM','泡沫','30bb','等碼','BB','SB','BTN','4bet','A3s','99'],
-    nodeIds:[bb(11564),bb(9648),bb(7979),sb(11564),sb(9648),'i15-BTN',bb(11594),sb(11594),
+    replayFrom:bb(9648),nodeIds:[bb(11564),bb(9648),bb(7979),sb(11564),sb(9648),'i15-BTN',bb(11594),sb(11594),
       cold(11564,'CO-BB'),cold(9648,'CO-BB'),cold(11564,'UTG-BB'),cold(9648,'UTG-BB')],
     thirdStudy:'third/11564/BTN-BB/A3s/model/9648',
     intro:'同一桌，每家 30bb。BTN 開到 2bb，小盲加到 6bb，這次換你坐大盲。千人賽從剩 250 人打到剩 152 人，你的全下率只多了 0.10 個百分點。手上拿 99，原本九成多推，現在幾乎都蓋。',
@@ -170,7 +170,7 @@ export const thirdStageLessons=[
   {
     id:'third-stage-kicker',title:'小盲推 10bb，為什麼越靠近泡沫，CO 反而拿 KTo 跟？',
     focus:'KTo',tags:['翻前','ICM','泡沫','非等碼','10bb','40bb','CO','SB','KTo','A5o'],
-    nodeIds:[back(11601),back(9572),back(8026),'t11601-CO','t9572-CO','s17636-CO',
+    replayFrom:back(9572),nodeIds:[back(11601),back(9572),back(8026),'t11601-CO','t9572-CO','s17636-CO',
       cold(11601,'CO-SB'),cold(9572,'CO-SB'),cold(11601,'CO-BB'),cold(9572,'CO-BB'),
       't11588-CO',cold(11588,'CO-SB'),cold(11588,'CO-BB'),back(11588)],
     thirdStudy:'third/11601/CO-back/KTo/model/9572',

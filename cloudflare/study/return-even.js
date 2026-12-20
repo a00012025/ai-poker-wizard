@@ -94,7 +94,7 @@ export const returnEven=[
     id:'return-even-ace-king',title:'UTG 開池，小盲的 AKo 不再推，為什麼還能接回去？',
     tags:[...tags,'UTG','4bet','AKo','AKs'],focus:'AKo',
     thirdStudy:'third/11564/UTG-catch/AKo/model/11594',
-    nodeIds:[utg(11564,'catch'),utg(11594,'catch'),utg(9648,'catch'),utg(7979,'catch'),
+    replayFrom:utg(7979,'SB'),nodeIds:[utg(11564,'catch'),utg(11594,'catch'),utg(9648,'catch'),utg(7979,'catch'),
       ...stages.flatMap(t=>[utg(t,'SB'),utg(t,'back')]),utg(7979,'jam-BB'),utg(7979,'jam-back'),utg(9648,'jam-back')],
     intro:'八人桌，每人 30bb。UTG 開到 2bb，一路蓋到小盲，你拿 A♠️K🔷。只算籌碼，這手大約四次有三次直接推。千人賽剩 250 人，直接推只剩不到百分之一。',
     question:'既然不想推，如果改加到 6.5bb、大盲蓋牌，UTG 再推回來，AKo 是不是也要找機會棄？',

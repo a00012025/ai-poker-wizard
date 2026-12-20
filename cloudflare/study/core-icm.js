@@ -29,13 +29,14 @@ const openingSteps=hand=>approachStages.flatMap(([id,label])=>['HJ','CO'].map(se
 ]));
 
 const rfi={
-  approachStudy:'approach/near/HJ/152/Q9o/raise/chip',
+  approachStudy:'approach/near/HJ/250/Q9o/raise/chip',
   topic:'icm_rfi',id:'core-icm-rfi',title:'剩 25% 就要收緊嗎？從 HJ 和 CO 的開池看起',
   aim:'從 ChipEV 走到剩 25%、18%、16% 和 15.2%，看懂誰能放寬開池範圍',
   tags:[...tags,'ChipEV','RFI','HJ','CO','25% left','18%','16%','15.2%'],focus:'Q9o',
+  replayFrom:'i25a-HJ',
   nodeIds:['t11617-HJ','t11617-CO','s17657-HJ','s17657-CO',
     ...approachStages.slice(0,-1).flatMap(([p])=>[p+'-HJ',p+'-CO']),'t11617-BB-HJ','t11617-BB-CO'],
-  pressurePreset:{track:'near',remaining:152,hero:4,villain:7},
+  pressurePreset:{track:'near',remaining:250,hero:3,villain:7},
   intro:'千人賽剩 250 人。前面都蓋到 HJ，你有 38bb，左手邊依序是 CO 24bb、BTN 32bb、SB 36bb、BB 34bb。在 HJ 拿 Q9o 會想蓋掉。那麼，越接近錢圈，這手牌還有可能變成可以開的牌嗎？',
   question:'只剩 152 人時，為什麼 HJ 可以開，位置更好的 CO 卻該蓋？',
   feedback:'只看籌碼，這桌的 Q9o 在 HJ 蓋、CO 開。到了錢圈前，兩個位置的決定剛好對調。我們先看兩個端點，再一步一步往中間找，看看是哪一邊先改變打法。',

@@ -38,7 +38,7 @@ export const approachBlind=[
     id:'approach-blind-nine',title:'HJ 開到 2bb，BB 的 96o 到了泡沫期反而能跟？',
     tags:['ICM','泡沫','等碼','30bb','BB','HJ','LJ'],focus:'96o',
     pressurePreset:{track:'equal',remaining:152,hero:7,villain:3},
-    nodeIds:[hj[4],hj[3],'i15-BB-LJ',...hj.slice(0,3),'c30-BB-HJ','i15-HJ','t11594-HJ','i15-LJ'],
+    replayFrom:hj[3],nodeIds:[hj[4],hj[3],'i15-BB-LJ',...hj.slice(0,3),'c30-BB-HJ','i15-HJ','t11594-HJ','i15-LJ'],
     intro:'千人賽剩 160 人，八家都是 30bb。HJ 開 2bb，其他人都蓋到 BB。拿到 96o，這裡大多可以放掉。再淘汰八個人，假設桌上碼量沒變，同一手牌卻幾乎都會防守。',
     question:'是 HJ 趁大家怕出局，開始拿更多牌偷盲嗎？',
     feedback:'這兩組解，HJ 開到 2bb 的比例從 29.0% 變成 28.8%，還略低一點。要看懂 BB 在調整什麼，可以先算補這 1bb 買到什麼，再回頭看雙方進池的牌。',

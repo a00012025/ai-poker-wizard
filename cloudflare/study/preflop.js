@@ -537,7 +537,7 @@ export const preflop = [
     resolution: "這個解加到 6bb 有 1.221bb，已經比過牌少 0.018bb。雖然差得不多，還是要分開看不同尺寸。",
   },
   {
-    id: "icm-big-blind", focus: "96o", title: "再補的錢變少了，BB 反而蓋掉一半？",
+    id: "icm-big-blind", replayFrom: "c30-BB-UTG", focus: "96o", title: "再補的錢變少了，BB 反而蓋掉一半？",
     tags: ["翻前", "ICM", "ChipEV", "30bb", "BB 防守"],
     nodeIds: ["c30-UTG","i25-UTG","c30-BB-UTG","i25-BB-UTG","c30-BB-BTN","i25-BB-BTN","i25-BTN","i25-BTN-BB3-jam","i25-BTN-BB3"],
     intro: "八人等碼 30bb，UTG 開池，其他人都蓋到大盲。比較兩組解，一組只算籌碼，另一組用 ICM 估算還剩 25% 選手時的獎金期望值。再換成 BTN 開池，看看大盲拿 88 時，能讓哪些較小的對子付錢。",
