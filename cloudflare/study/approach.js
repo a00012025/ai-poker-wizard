@@ -1,7 +1,7 @@
 import {approachPath,approachState,approachDecisions,moveApproach,inspectApproach,conditionalMix,
   kindRate,metricName,tracks,stepName,stageLabel} from './approach-model.js';
 import {actionKind} from './strategy-profile.js';
-import {priceNote,scaleNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
+import {priceNote,scaleNote,exposureNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
   priceMenu,rpValue,riskRows,missingStages,caveat} from './approach-text.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {actionColor,actionColors} from './action-colors.js';
@@ -36,6 +36,17 @@ const typeColor=dir=>dir>=0?'var(--call-light)':'var(--coral)';
 const diffText=delta=>delta==null?'無法對照':Math.abs(delta)<.0005?'變化不到 0.1 個百分點':
   (delta>0?'增加 ':'減少 ')+(100*Math.abs(delta)).toFixed(1)+' 個百分點';
 
+function seatStrip({current:{node:n,hero,villain},exposure}){
+  const largest=Math.max(...n.stacks);
+  return n.positions.map((seat,i)=>{
+    const role=i===hero?'seat-now':i===villain?'seat-against':'';
+    const status=!exposure?'':i<hero&&i!==villain?' data-out':
+      exposure.behind.includes(seat)?' data-covers':'';
+    const length=100*n.stacks[i]/largest;
+    return `<span class="${role}"${status} style="--length:${length}%">${seat}<b>${n.stacks[i]}</b></span>`;
+  }).join('');
+}
+
 function config(d){
   const n=d.current.node;
   return `<div class="phase-config">
@@ -45,7 +56,7 @@ function config(d){
     ${group(d.points.filter(p=>p.step!==d.step).map(p=>[p.step,abbrev(p.step)]),'比較基準','ref',d.ref)}
     </div>${d.absent.length?`<small>${d.absent.map(k=>tracks[k]).join('、')} 的這條線尚未收錄。</small>`:''}
     <div class="phase-seats" aria-label="固定八家籌碼，單位 bb">
-      ${n.positions.map((s,i)=>`<span class="${i===d.current.hero?'seat-now':i===d.current.villain?'seat-against':''}">${s}<b>${n.stacks[i]}</b></span>`).join('')}
+      ${seatStrip(d)}
     </div>`;
 }
 
@@ -225,7 +236,9 @@ function render(d,embedded){
     <${title}>從 ChipEV 走到泡沫期</${title}>
     <p class="phase-lead"><strong>${d.reference?abbrev(d.ref)+' → ':''}${abbrev(d.step)}</strong>　${changeLine(d)}</p>
     ${config(d)}
-    <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}</div>
+    <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}
+      ${d.exposure?`<small class="phase-exposure">${exposureNote(d)}</small>`:''}
+    </div>
     <div class="phase-columns"><div class="phase-left">
       <nav class="phase-rail" aria-label="千人賽剩餘比例">${strip}</nav>
       ${d.missing.length?`<small>${missingStages(d)}</small>`:''}

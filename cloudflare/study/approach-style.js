@@ -14,7 +14,11 @@ export const approachStyle=`
 .phase-config label{display:grid;grid-template-columns:100%;gap:4px;color:var(--dim);font-size:14px}
 .approach .phase-config select{width:100%;height:44px;padding:4px 8px;font-size:16px;color:var(--fg);text-overflow:ellipsis}
 .phase-seats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:15px}
-.phase-seats span{display:grid;place-items:center;color:var(--dim);line-height:1.45;font-size:14px;background:var(--well);padding:6px 0;border-radius:6px}
+.phase-seats span{display:grid;place-items:center;color:var(--dim);line-height:1.45;font-size:14px;background:var(--well);padding:6px 0;border-radius:6px;position:relative;overflow:hidden}
+.phase-seats span:not([data-out])::after{position:absolute;content:"";bottom:0;left:0;height:3px;width:var(--length);background:currentColor}
+.phase-seats [data-covers]{color:#ffc399}
+.phase-seats [data-out]{background:transparent;color:var(--dim)}
+.phase-exposure{flex-basis:100%;margin-top:3px}
 .phase-seats b{font-family:var(--code);font-size:17px}
 .phase-seats .seat-now{background:var(--pale);color:#c6dcff}
 .phase-seats .seat-against{background:#322738;color:#ffc399}
@@ -108,7 +112,12 @@ export const approachStyle=`
   .phase-message{display:block;margin:14px 0 10px;font-size:15px}
   .phase-message strong{display:block}
   .phase-seats span{font-size:12px}
-  .phase-seats b{font-size:15px}
+  .phase-seats span{position:relative;overflow:hidden}
+.phase-seats span:not([data-out])::after{position:absolute;content:"";bottom:0;left:0;height:3px;width:var(--length);background:currentColor}
+.phase-seats [data-covers]{color:#ffc399}
+.phase-seats [data-out]{background:transparent;color:var(--dim)}
+.phase-exposure{flex-basis:100%;margin-top:3px}
+.phase-seats b{font-size:15px}
   .phase-seats span:nth-child(2){font-size:11px}
   .phase-timeline .phase-cols,.approach .phase-timeline button{grid-template-columns:60px minmax(0,1fr) 59px minmax(0,1fr) 62px;padding-inline:4px;gap:4px;font-size:14px}
   .phase-shift strong{width:100%}

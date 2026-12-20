@@ -27,6 +27,10 @@ test('openers stay on the same hand through a lazy comparison, a row click, the 
   const base='https://ai-poker-wizard.app/study/approach/';
   const path=base+'near/SB-CO/152/98s/call/chip/changes';
   const {p,data}=await visit(path);
+  const seats=p.locator('.phase-seats');
+  assert.deepEqual(await seats.locator('[data-out]').evaluateAll(items=>items.map(el=>el.firstChild.textContent)),['UTG','UTG+1','LJ','HJ','BTN']);
+  assert.equal(await seats.locator('[data-covers]').count(),0);
+  assert.match(await p.locator('.phase-exposure').innerText(),/12bb/);
   const rows=p.locator('[data-opener]');
   assert.deepEqual(await rows.evaluateAll(xs=>xs.map(x=>x.dataset.opener)),['UTG','UTG+1','LJ','HJ','CO','BTN']);
   assert.ok(!data.some(x=>/p-third-\d+-(UTG|BTN)$/.test(x)));
@@ -75,6 +79,8 @@ test('openers stay on the same hand through a lazy comparison, a row click, the 
   assert.equal(await solo.locator('[data-opener]').count(),0);
   assert.equal(await solo.locator('.phase-cards [data-hand]').count(),169);
   await solo.goto(base+'far/SB-CO/160/KJo/raise/250/hand');
+  assert.match(await solo.locator('.phase-exposure').innerText(),/BB/);
+  assert.equal(await solo.locator('.phase-seats [data-covers]').count(),1);
   const detail=solo.locator('.opener-commitment');
   await detail.waitFor();
   const summary=await detail.innerText();

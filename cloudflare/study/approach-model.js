@@ -178,6 +178,13 @@ function measure(point,hand,metric){
   return {...point,hero,villain,opponent,...risk,reverse,mix,total,rate,reach,count,ev,metric};
 }
 
+// On a first response only the opener and the seats yet to act are live.
+function exposureToOpen({hero,villain,node:{stacks,positions}}){
+  const effective=Math.min(stacks[hero],stacks[villain]);
+  const behind=positions.filter((s,i)=>i>hero&&stacks[i]>=stacks[hero]);
+  return {effective,left:stacks[hero]-effective,behind};
+}
+
 export function inspectApproach(state){
   const points=state.points.map(p=>measure(p,state.hand,state.metric));
   const current=points.find(p=>p.step===state.step);
@@ -185,5 +192,6 @@ export function inspectApproach(state){
   const priceChange=reference?prices(current.node)!==prices(reference.node):null;
   const primary=points.filter(p=>core.has(p.step));
   const overlap=reference?actionOverlap(reference.node,current.node,state.metric):null;
-  return {...state,current,reference,points,primary,priceChange,overlap};
+  const exposure=state.defence?exposureToOpen(current):undefined;
+  return {...state,current,reference,points,primary,priceChange,overlap,exposure};
 }

@@ -31,6 +31,26 @@ test('a 32bb button facing UTG keeps actual actions, zero jam frequency and both
   assert.doesNotMatch(md,/undefined|NaN|R2-F/);
 });
 
+test('who can eliminate the responder excludes prior folds and treats a pile of the same size as a threat',()=>{
+  for(const [track,spot,effective,left,behind] of [
+    ['near','CO-UTG',22,2,['BTN','SB','BB']],
+    ['near','SB-CO',24,12,[]],
+    ['near','BTN-CO',24,8,['SB','BB']],
+    ['equal','HJ-LJ',30,0,['CO','BTN','SB','BB']],
+    ['far','CO-HJ',25,15,[]],
+    ['far','CO-UTG',40,0,[]],
+    ['far','SB-UTG',10,0,['BB']],
+  ]){
+    const path='approach/'+track+'/'+spot+'/250/T9s/call/chip';
+    const d=inspectApproach(resolve(path));
+    assert.deepEqual(d.exposure,{effective,left,behind},spot);
+    const md=approachText(path.split('/'));
+    if(left)assert.ok(md.includes('還剩 '+left+'bb'),spot);
+    if(behind.length)assert.ok(md.includes(behind.join('、')),spot);
+  }
+  assert.equal(inspectApproach(resolve('approach/near/HJ/250/33/raise/chip')).exposure,undefined);
+});
+
 test('first responses include the existing parent chains and cold calls without adding them to the general pressure menu',()=>{
   const s=resolve('approach/near/SB-CO/250/AQo/raise/chip');
   assert.ok(s);
