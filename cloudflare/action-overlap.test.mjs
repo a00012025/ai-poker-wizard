@@ -76,7 +76,15 @@ test('the range index can round a half-hundredth either way without changing an 
 });
 
 test('a rounded grid cannot fill in missing details, even for a hand that usually folds',()=>{
-  const n=seat(8011,'CO-SB'),partial=seat(11943,'UTG');
+  const n=seat(8011,'CO-SB'),opening=seat(11943,'UTG');
+  // All four PKO tables now carry exact actions, including weak folds.
+  for(const id of [11943,11969,11964,11996])for(const name of ['UTG','UTG+1','LJ','HJ','CO','BTN','SB']){
+    const full=seat(id,name);
+    assert.equal(Object.keys(full.hands).length,169);
+    assert.ok(actionOverlap(full,full,'fold'),id+' '+name);
+  }
+  const partial={...opening,hands:{...opening.hands}};
+  delete partial.hands.A8s;
   assert.ok(partial.mass[classes.indexOf('A8s')]>0&&!partial.hands.A8s);
   const hands={...n.hands};
   delete hands['32o'];
