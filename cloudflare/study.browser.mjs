@@ -682,3 +682,56 @@ test('an obsolete section link returns to the course map without reloading the r
   assert.equal(requests.length,0);
   assert.match(page.url(),/\/study$/);
 });
+
+test('all advanced routes and the ICM start fit above the fold, with shareable history and no research download',async t=>{
+  const page=await article(t,'',320);
+  const downloads=watchDownloads(page);
+  await page.locator('nav [href="#advanced"]').click();
+  await page.locator('.topic-rows').first().waitFor();
+  const link=path=>page.locator('#view a[href="#advanced/'+path+'"]');
+  const icm=link('icm');
+  assert.equal(await icm.count(),1);
+  const visible=async el=>{
+    const {x,y,width,height}=await el.boundingBox();
+    const size=page.viewportSize();
+    assert.ok(x>=0&&x+width<=size.width+1&&y>=0&&y+height<=size.height,await el.innerText());
+  };
+  for(const width of [1280,768,390,320]){
+    await page.setViewportSize({width,height:width===320?640:800});
+    for(const key of ['preflop','flop','turn','icm','final','pko','edges'])await visible(link(key));
+  }
+  await icm.click();
+  const start=page.locator('#view [data-read="approach-open-ace"]');
+  await start.waitFor();
+  await visible(start);
+  assert.match(await page.title(),/ICM/);
+  const last=page.locator('#view a[href^="/study/approach/"][href*="/152/"]');
+  await visible(last);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await link('approach-five-ace-ten').click();
+  await page.locator('.hub [data-read="approach-five-ace-ten"]').waitFor();
+  await page.goBack();
+  await start.waitFor();
+  assert.ok(page.url().endsWith('/study#advanced/icm'));
+  await page.goForward();
+  await link('icm').click();
+  await start.waitFor();
+  const returned=link('approach-five-ace-ten');
+  await visible(returned);
+  await page.mouse.move(0,0);
+  assert.ok(await returned.evaluate(row=>document.activeElement===row&&
+    getComputedStyle(row).backgroundColor!==getComputedStyle(row.previousElementSibling).backgroundColor));
+  assert.deepEqual(downloads,['/study/topics.json']);
+  await page.reload();
+  await start.click();
+  await page.locator('.lesson-nav [href="#advanced/approach-open-ace"]').click();
+  await link('icm').click();
+  await start.waitFor();
+  assert.ok(downloads.every(path=>path==='/study/topics.json'),downloads);
+  await last.click();
+  await page.locator('.approach .phase-rail [aria-pressed="true"][data-at="152"]').waitFor();
+  assert.equal(await page.locator('.approach .hand-matrix [aria-pressed="true"]').innerText(),'A9o');
+  await page.goBack();
+  await start.waitFor();
+  assert.ok(page.url().endsWith('/study#advanced/icm'));
+});

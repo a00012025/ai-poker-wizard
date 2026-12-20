@@ -138,7 +138,7 @@ footer.wrap span{margin-right:auto}
 .small-hub{max-width:810px;margin:auto}
 .hub .back{margin-bottom:16px}
 .hub p{margin-bottom:18px}
-.tool-rows,.topic-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5%}
+.tool-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5%}
 .tool-rows a,.topic-rows a{border-top:1px solid var(--line);padding:18px 10px}
 .topic-rows small{margin-left:auto;flex-shrink:0}
 .topic-rows svg{margin-left:0}
@@ -178,7 +178,7 @@ footer.wrap span{margin-right:auto}
   .syllabus{margin-top:28px}
   .chapter-heading h2{font-size:23px}
   .syllabus>p{margin:8px 0 16px}
-  .tool-rows,.topic-rows{grid-template-columns:1fr}
+  .tool-rows{grid-template-columns:1fr}
   .hub{padding-top:26px}
   .lesson{padding:16px 2px}
   .lesson b{font-size:17px}

@@ -174,6 +174,7 @@ function documentLinks(path){
 }
 
 function hub(section,key){
+  const from=root.querySelector('[data-return-track]')?.dataset.returnTrack;
   if(!home){
     home={title:document.title,content:[...root.childNodes]};
     if(page.lesson)documentLinks('/study');
@@ -196,6 +197,20 @@ function hub(section,key){
   load(el,data=>{
     if(section==='search')search(el,data);
     else el.innerHTML=section==='advanced'&&Object.hasOwn(data.topics,key)?data.topics[key]:data[section];
+    if(section==='advanced'){
+      const active=el.querySelector('.path-menu [aria-current] b');
+      if(active){
+        const style=document.createElement('style');
+        style.textContent=data.pathStyle;
+        el.prepend(style);
+        document.title=active.textContent+' · '+document.title;
+        const row=from&&key&&el.querySelector('.topic-rows [href="#advanced/'+from+'"]');
+        if(row){
+          row.focus({preventScroll:true});
+          row.scrollIntoView({block:'nearest'});
+        }
+      }else if(key)document.title=el.querySelector('h1').textContent+' · '+document.title;
+    }
     copy.disabled=false;
   },section==='search'?'search':'topics');
 }
