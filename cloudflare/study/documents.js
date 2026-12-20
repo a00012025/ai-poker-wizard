@@ -1,6 +1,5 @@
 import {decisionNote} from './equity-note.js';
 import {jamText} from './jam-text.js';
-import {thinRange} from './insights.js';
 import {actorChart,lessonEquity} from './equity-lines.js';
 import {familyExplorerText} from './family-explorer.js';
 import {compareLesson} from './families.js';

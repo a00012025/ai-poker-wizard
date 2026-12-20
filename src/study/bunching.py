@@ -1,7 +1,7 @@
-"""Offline CO AJo experiment, not a description of any solver's assumptions.
+"""Offline CO blocker experiments, not a description of any solver's assumptions.
 
 Every 169-class strategy treats suits of the same class identically. We can
-fix Ac Jd, expand each shover's classes into physical holdings and enumerate
+fix a representative holding, expand each shover's classes into physical holdings and enumerate
 all C(48,5) legal boards for each. Ties count half. For conditioning on folds,
 see bunching.cpp. Every sampled hand and the board are mutually disjoint.
 """
@@ -21,7 +21,7 @@ from src.solver.strategy import _CARD_INDEX, _CLASS_INDICES, _COMBO_HANDS, _COMB
 EARLY = ["c30-" + seat for seat in POSITION_ORDER[:4]]
 JAMS = ["d30-CO-BTN-2", "d30-CO-SB-2", "c30-BB-CO"]
 CALL = 27.9
-HERO = ("Ac", "Jd")
+CHECKS = ("33", "ATo", "KJs", "A5s")
 BOARDS = comb(48, 5)
 GROUPS = ("pairs", "aqAk")
 
@@ -82,7 +82,7 @@ def _strategy(node, action):
     return result
 
 
-def profiles(nodes):
+def profiles(nodes, hero="AJo"):
     """Gather only exact decisions. Unobserved cold folds are integrated out."""
     early = []
     for i, key in enumerate(EARLY):
@@ -90,8 +90,8 @@ def profiles(nodes):
         early.append(_strategy(nodes[key], "F"))
     opened = "F-F-F-F-R2.1"
     _check(nodes["c30-CO"], "CO", "F-F-F-F", 2.5)
-    if not _strategy(nodes["c30-CO"], "R2.1")["AJo"]:
-        raise ValueError("CO does not open AJo")
+    if not _strategy(nodes["c30-CO"], "R2.1").get(hero):
+        raise ValueError(f"CO does not open {hero}")
     result = []
     for i, key in enumerate(JAMS):
         line = opened + "-F" * i
@@ -99,7 +99,7 @@ def profiles(nodes):
         _check(nodes[key], seat, line, 4.6)
         decision = f"d30-CO-{seat}-3jam"
         answer = nodes.get(decision, {})
-        hand = answer.get("hands", {}).get("AJo", {})
+        hand = answer.get("hands", {}).get(hero, {})
         if (
             answer.get("parent") != key
             or [a["code"] for a in answer["actions"]] != ["F", "C"]
@@ -210,28 +210,58 @@ def _expand(shoves, folds):
         )
 
 
-def _summarize(output, n, batches):
+def anchored(numerators, weights, observations):
+    """Unbiased conditional estimate with independent accepted observations.
+
+    If Z is the observed conditional outcome then E[Z]=E[N]/E[W].
+    For independent batches a,b, Z + (N_a - Z W_a)/W_b has this same
+    expectation: the correction has mean zero independently of W_b.
+    Average both directions to retain the precision of the large batches.
+    """
+    estimates = []
+    for i, z in enumerate(observations):
+        a, b = numerators[2 * i : 2 * i + 2]
+        wa, wb = weights[2 * i : 2 * i + 2]
+        estimates.append(
+            z + 0.5 * ((a - z * wa) / (wb if wb > 0 else 1) + (b - z * wb) / (wa if wa > 0 else 1))
+        )
+    return fsum(estimates) / len(estimates), stdev(estimates) / sqrt(len(estimates))
+
+
+def _summarize(output, n, batches, use_anchors):
     # W is the product of conditional mean fold probabilities. E[W] is the
     # probability of the observed folds under the original deck distribution.
     # e(V) is the exact two-hand showdown equity for a given opponent V.
     # The shift splits as E[W(e(V)-base)]/E[W] + E[W(Y-e(V))]/E[W].
     header, *rows = (list(map(float, r.split())) for r in output.splitlines())
     counts = [4] if n == 4 else [4, n]
-    if len(rows) != batches * len(counts):
+    rows, extra = rows[: batches * len(counts)], rows[batches * len(counts) :]
+    if len(rows) != batches * len(counts) or len(extra) != (
+        batches // 2 * len(counts) if use_anchors else 0
+    ):
         raise ValueError("Missing batch estimates")
     base = header[0]
     steps = []
     for i, count in enumerate(counts):
         block = rows[i :: len(counts)]
         mass, composition, runout, *_ = zip(*block, strict=True)
-        delta, se = ratio([a + b for a, b in zip(composition, runout)], mass)
+        total = [a + b for a, b in zip(composition, runout)]
+        if use_anchors:
+            c, r, *group_observations = zip(*extra[i :: len(counts)], strict=True)
+            delta, se = anchored(total, mass, [a + b for a, b in zip(c, r)])
+            change = anchored(composition, mass, c)[0]
+            boards = anchored(runout, mass, r)[0]
+        else:
+            delta, se = ratio(total, mass)
+            change = fsum(composition) / fsum(mass)
+            boards = fsum(runout) / fsum(mass)
         steps.append(
             dict(
                 folds=count,
                 equity=base + delta,
                 margin=1.96 * se,
-                composition=fsum(composition) / fsum(mass),
-                runout=fsum(runout) / fsum(mass),
+                composition=change,
+                runout=boards,
             )
         )
     groups = {}
@@ -241,8 +271,12 @@ def _summarize(output, n, batches):
             continue
         weights = [r[3 + i * 2] for r in block]
         earned = [r[4 + i * 2] for r in block]
-        fraction, share_error = ratio(weights, mass)
-        equity, equity_error = ratio(earned, weights)
+        if use_anchors:
+            fraction, share_error = anchored(weights, mass, group_observations[2 * i])
+            equity, equity_error = anchored(earned, weights, group_observations[2 * i + 1])
+        else:
+            fraction, share_error = ratio(weights, mass)
+            equity, equity_error = ratio(earned, weights)
         groups[key] = dict(
             baseShare=share,
             share=fraction,
@@ -254,25 +288,38 @@ def _summarize(output, n, batches):
     return dict(base=base, steps=steps, groups=groups)
 
 
-def simulate(shoves, folds, *, batches, per_batch, seed, direct=False, exe=None):
+def simulate(shoves, folds, *, hero="AJo", batches, per_batch, seed, direct=False, exe=None):
     """Choose the weighted proposal or a uniform, independently weighted replay."""
     if batches < 2 or per_batch < 1 or not 0 <= seed < 2**64:
         raise ValueError("Invalid simulation parameters")
-    header = [_CARD_INDEX[c] for c in HERO] + [batches, per_batch, len(folds), seed, int(direct)]
+    # Ac Jd is the original published orientation. Keep the legacy AJo
+    # batches exactly reproducible while correcting the new small samples.
+    use_anchors = hero != "AJo" and not direct
+    if hero not in _CLASS_INDICES or use_anchors and (batches < 4 or batches % 2):
+        raise ValueError("Need a valid hand and paired proposal batches")
+    holding = (hero[0] + "c", hero[1] + ("c" if hero.endswith("s") else "d"))
+    header = [_CARD_INDEX[c] for c in holding] + [
+        batches,
+        per_batch,
+        len(folds),
+        seed,
+        int(direct),
+        int(use_anchors),
+    ]
     text = " ".join(map(str, header)) + "\n" + "\n".join(_expand(shoves, folds)) + "\n"
     with compiled() if exe is None else nullcontext(exe) as binary:
         output = subprocess.check_output([binary], text=True, input=text)
-    return _summarize(output, len(folds), batches)
+    return _summarize(output, len(folds), batches, use_anchors)
 
 
-def study(nodes, *, batches=128, per_batch=80000, seed=20261222, verify=False):
+def study(nodes, *, hero="AJo", batches=128, per_batch=80000, seed=20261222, verify=False):
     """Run one independent stream per seat, indexed BTN=0, SB=1, BB=2."""
-    scenarios = profiles(nodes)
+    scenarios = profiles(nodes, hero=hero)
     with compiled() as exe:
 
         def one(item):
             i, p = item
-            args = dict(batches=batches, per_batch=per_batch, exe=exe)
+            args = dict(hero=hero, batches=batches, per_batch=per_batch, exe=exe)
             result = simulate(p.shoves, p.folds, seed=seed + i, **args)
             if verify:
                 check = simulate(p.shoves, p.folds, seed=seed + i + 3, direct=True, **args)
@@ -292,7 +339,7 @@ def study(nodes, *, batches=128, per_batch=80000, seed=20261222, verify=False):
         with ThreadPoolExecutor(max_workers=3) as pool:
             spots = dict(pool.map(one, enumerate(scenarios)))
     return dict(
-        hand="AJo",
+        hand=hero,
         seed=seed,
         batches=batches,
         perBatch=per_batch,

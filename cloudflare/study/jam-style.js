@@ -65,6 +65,8 @@ export const jamStyle=`
 .jam-cut span:last-child{color:var(--impact)}
 .jam-result,.jam-note{font-size:16px;line-height:1.85;color:var(--copy);text-wrap:pretty;overflow-wrap:anywhere;margin:13px 0}
 .jam-caption{margin:6px 0}
+.jam-baseline{margin:12px 0 0;font-size:14px;line-height:1.8;color:var(--copy);font-variant-numeric:tabular-nums}
+.jam-baseline[data-reversal=true]{border-left:3px solid #ffb874;background:#ffb8740c;color:#ffddba;padding:8px 13px}
 .jam-mix>b{color:var(--fg);font-size:15px}
 .jam-bar{height:12px;display:flex;overflow:hidden;border-radius:4px;margin:9px 0 10px}
 .jam-keys{display:flex;gap:5px 16px;flex-wrap:wrap;font-size:13px;color:var(--copy)}

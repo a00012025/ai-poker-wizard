@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <iostream>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 using namespace std;
@@ -161,12 +162,52 @@ struct Batch {
     }
 };
 
+// One independent, exactly conditioned deal for each pair of proposal
+// batches. Uniform hidden pairs are accepted with their actual fold
+// probabilities. The first acceptance in each group conditions on that
+// group as well. No importance weights enter these observations.
+template<class Pick>
+void anchors(Engine& rng, Pick pick, int h1, int h2, const vector<Fold>& folds,
+             int count, double mean, const double groups[2][2]) {
+    Cards hero = card[h1] | card[h2];
+    double composition = 0, runout = 0, share[2]{}, result[2]{};
+    bool have = false, seen[] = {!groups[0][0], !groups[1][0]};
+    for (int trial = 0; !have || !seen[0] || !seen[1]; ++trial) {
+        if (trial == 1000000) throw runtime_error("No accepted conditional deal");
+        const auto& v = pick();
+        Deal d{hero | v.cards, {h1, h2, v.a, v.b}, 4};
+        int k = 0;
+        while (k < count) {
+            double freq = d.fold(rng, folds[k], true, false);
+            if (uniform(rng) >= freq) break;
+            ++k;
+        }
+        if (k != count) continue;
+        Cards dead = d.mask;
+        for (int j = 0; j < 5; ++j) d.take(d.draw(rng));
+        double y = 0.5 * half_pots(hero, v.cards, d.mask ^ dead);
+        if (!have) {
+            composition = v.equity - mean;
+            runout = y - v.equity;
+            if (v.group >= 0) share[v.group] = 1;
+            have = true;
+        }
+        if (v.group >= 0 && !seen[v.group]) {
+            result[v.group] = y;
+            seen[v.group] = true;
+        }
+    }
+    cout << composition << ' ' << runout;
+    for (int g = 0; g < 2; ++g) cout << ' ' << share[g] << ' ' << result[g];
+    cout << '\n';
+}
+
 int main() {
     initialize();
     int h1, h2, batches, size, num_folds;
     uint64_t seed;
-    bool direct;
-    if (!(cin >> h1 >> h2 >> batches >> size >> num_folds >> seed >> direct)) return 1;
+    bool direct, anchored;
+    if (!(cin >> h1 >> h2 >> batches >> size >> num_folds >> seed >> direct >> anchored)) return 1;
     Cards hero = card[h1] | card[h2];
     vector<Fold> folds(num_folds);
     vector<Holding> hands;
@@ -205,11 +246,14 @@ int main() {
     double center = direct ? 0 : 1;
     for (const auto& f : folds) centers.push_back(center *= f.probability(known, 2));
     Engine rng(seed);
+    auto pick = [&]() -> const Holding& {
+        auto it = lower_bound(cdf.begin(), cdf.end(), uniform(rng) * total);
+        return hands[it - cdf.begin()];
+    };
     for (int i = 0; i < batches; ++i) {
         Batch steps[2];
         for (int j = 0; j < size; ++j) {
-            auto it = lower_bound(cdf.begin(), cdf.end(), uniform(rng) * total);
-            const auto& v = hands[it - cdf.begin()];
+            const auto& v = pick();
             Deal deal{hero | v.cards, {h1, h2, v.a, v.b}, 4};
             while (deal.n < 9) deal.take(deal.draw(rng));
             Cards board = deal.mask ^ (hero | v.cards);
@@ -229,6 +273,12 @@ int main() {
                      << ' ' << r.equity[g] + offset * groups[g][1];
             }
             cout << '\n';
+        }
+    }
+    if (anchored) {
+        for (int i = 0; i < batches / 2; ++i) {
+            anchors(rng, pick, h1, h2, folds, 4, mean, groups);
+            if (num_folds > 4) anchors(rng, pick, h1, h2, folds, num_folds, mean, groups);
         }
     }
 }

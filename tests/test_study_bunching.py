@@ -163,3 +163,83 @@ def test_expected_opener_and_price_belong_to_the_exact_decision(nodes, problem):
         shoving["hands"]["AJo"]["reach"] = 42
     with pytest.raises(ValueError):
         profiles(data)
+
+
+@pytest.mark.parametrize("hero", ["33", "ATo", "KJs", "A5s"])
+def test_each_comparison_hand_must_reach_both_the_open_and_every_final_answer(nodes, hero):
+    from src.study.bunching import profiles
+
+    assert len(profiles(nodes, hero=hero)) == 3
+    for key in ("c30-CO", "d30-CO-SB-3jam"):
+        data = {**nodes}
+        data[key] = deepcopy(nodes[key])
+        if key == "c30-CO":
+            data[key]["hands"][hero]["freq"] = [1, 0, 0]
+        else:
+            del data[key]["hands"][hero]
+        with pytest.raises(ValueError):
+            profiles(data, hero=hero)
+
+
+def test_anchored_ratio_corrects_finite_sample_bias_without_assuming_equal_mass():
+    from itertools import product
+
+    from src.study.bunching import anchored
+
+    # Two equally likely proposals: (weight=1, loss) or (weight=4, win).
+    # Two-sample self-normalization averages 0.65 instead of 0.8. Integrate
+    # over an independent accepted deal as well as both ordered proposals.
+    mean = 0
+    for a, b in product((1, 4), repeat=2):
+        values = [w if w == 4 else 0 for w in (a, b)] * 2
+        for result, prob in ((0, 0.2), (1, 0.8)):
+            estimate, _ = anchored(values, [a, b] * 2, [result, result])
+            mean += estimate * prob / 4
+    assert mean == pytest.approx(0.8)
+
+
+@pytest.mark.integration
+def test_other_blockers_change_available_shoving_pairs_and_same_suit_hands(nodes):
+    from src.study.bunching import compiled, simulate
+
+    # 33 leaves one 33 and four AQs, ATo and A5s each leave six 33
+    # and three AQs. KJs blocks neither. Uniform folds leave equity intact.
+    hands = nodes["c30-UTG"]["hands"]
+    uniform = dict.fromkeys(hands, 0.5)
+    shoves = {h: float(h in ("33", "AQs")) for h in hands}
+    with compiled() as exe:
+        for hero, p in (("33", 1 / 5), ("ATo", 2 / 3), ("A5s", 2 / 3), ("KJs", 6 / 10)):
+            out = simulate(
+                shoves, [uniform] * 6, hero=hero, batches=4, per_batch=25, seed=17, exe=exe
+            )
+            assert out["groups"]["pairs"]["baseShare"] == pytest.approx(p)
+            assert out["steps"][1]["equity"] == pytest.approx(out["base"])
+            assert out["steps"][1]["margin"] == pytest.approx(0)
+
+
+@pytest.mark.integration
+def test_fold_checks_keep_the_pair_and_offsuit_reversals_distinct(nodes):
+    data = json.loads((FOLDER / "fold-checks.json").read_bytes())
+    assert set(data) == {"33", "ATo", "A5s", "KJs"}
+    for hero, item in data.items():
+        assert item["hand"] == hero and set(item["spots"]) == {"BTN", "SB", "BB"}
+        for seat, spot in item["spots"].items():
+            assert spot["decision"] == f"d30-CO-{seat}-3jam"
+            assert not spot["missing"]
+            assert [step["folds"] for step in spot["steps"]] == [4, 6]
+            final = spot["steps"][-1]
+            assert final["equity"] == pytest.approx(
+                spot["base"] + final["composition"] + final["runout"]
+            )
+            assert 0 < final["margin"] < 0.0002
+    for hero, seat in (("33", "BTN"), ("ATo", "SB")):
+        item = data[hero]
+        spot = item["spots"][seat]
+        fold, call = nodes[spot["decision"]]["hands"][hero]["ev"]
+        assert (spot["base"] * spot["pot"] - item["call"]) * (call - fold) < 0
+        end = spot["steps"][-1]
+        assert end["equity"] + end["margin"] < item["call"] / spot["pot"]
+        # For 33 vs BTN, a better opponent mix cannot compensate for the
+        # worse board distribution. ATo vs SB sees the opposite interaction.
+        assert end["composition"] * end["runout"] < 0
+        assert (end["runout"] < 0) == (hero == "33")

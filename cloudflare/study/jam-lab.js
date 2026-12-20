@@ -1,5 +1,5 @@
 import {readJam,selectJam,jamHands,jamEdges,jamScenario,nearestJam,jamSpots} from './jam-pressure.js';
-import {pct,combosText,compareFolds,signed,question,setting,priceRule,directRead,reaction,method} from './jam-text.js';
+import {pct,combosText,compareFolds,baselineNote,signed,question,setting,priceRule,directRead,reaction,method} from './jam-text.js';
 import {share} from './share.js';
 import nodes from './data.js';
 import {actionColor} from './action-colors.js';
@@ -120,13 +120,15 @@ function numbers(s){
 }
 
 function stage(s,embedded){
+  const note=baselineNote(s),folds=compareFolds(s);
   return `<div class="jam-stage">
     <div class="jam-instruction">${s.rows.length>1?'選要調整的全下牌，觀察 '+s.hero+' 的勝率。橫條越長，組合越多。':'比較 '+s.hero+' 的勝率與打平門檻。'}</div>
     ${quick(s)}
     <div class="jam-theater">${band(s,0)}${focus(s)}${band(s,2)}${band(s,1)}</div>
+    <p class="jam-baseline" data-reversal="${note.reversal}">${note.text}</p>
     <p class="jam-result" role="status">${reaction(s)}</p>
-    <p class="jam-caption">這是兩家攤牌試算，原解的行動與 EV 不會跟著改變。${s.precise?'':'部分手牌使用概略頻率。'}</p>
-    ${compareFolds(s)?'<a class="jam-detach" href="/study/lesson/jam-bunching">如果計入另外六家的蓋牌呢？ →</a>':''}
+    <p class="jam-caption">兩家試算沒有計入其他人的蓋牌資訊。調整手牌時，原解的行動和 EV 會保持不變。${s.precise?'':'部分手牌使用概略頻率。'}</p>
+    ${folds?'<a class="jam-detach" href="/study/lesson/'+folds+'">如果計入另外六家的蓋牌呢？ →</a>':''}
     ${embedded?`<a href="/study/${s.path}" class="jam-detach">單獨開啟這個比較 →</a>`:''}
     </div>`;
 }

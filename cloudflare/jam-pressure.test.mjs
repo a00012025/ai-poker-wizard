@@ -82,3 +82,18 @@ test('a positive fraction of a combo is kept distinct from a removed hand in the
   assert.equal(combosText(0),'0.00');
   assert.equal(combosText(.0451),'0.05');
 });
+
+test('the original all-in decision stays authoritative when the two-seat estimate crosses the price',()=>{
+  for(const [line,solver,expected,trial] of [
+    ['BTN/33','-0.630bb','43.63%','+0.794bb'],
+    ['BTN/33/omit/AKo','-0.630bb','43.63%','+0.794bb'],
+    ['SB/ATo','+0.357bb','45.58%','-0.660bb'],
+  ]){
+    const md=studyText('/study/jam/30/CO/'+line);
+    const explanation=md.split('\n').find(p=>p.includes('方向相反'));
+    assert.ok(explanation&&[solver,expected,trial].every(v=>explanation.includes(v)),line);
+    assert.match(explanation,/以原解為準/);
+  }
+  assert.doesNotMatch(studyText('/study/jam/30/CO/BTN/AA/omit/AKo'),/方向相反/);
+  assert.match(studyText('/study/jam/30/CO/BTN/AJo'),/44\.63%/);
+});

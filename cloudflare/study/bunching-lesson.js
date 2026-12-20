@@ -1,16 +1,10 @@
+import {foldFigure} from './fold-model.js';
 import snapshot from './bunching.json' with {type:'json'};
 import {gap} from './frequency.js';
 
 const round=(x,n=3)=>+x.toFixed(n);
 const entries=Object.entries(snapshot.spots);
 const six=s=>s.steps.at(-1);
-const lines=Object.fromEntries(entries.map(([name,s])=>{
-  const levels=[{folds:0,equity:s.base,margin:0},...s.steps];
-  const price=snapshot.call/s.pot;
-  return [name,levels.map(({folds:count,equity,margin})=>({
-    count,equity,margin,price,profit:round(s.pot*equity-snapshot.call),
-  }))];
-}));
 const pairs=snapshot.spots.BB.groups.pairs;
 const cards=entries.flatMap(([,s])=>[s.decision,s.jam,...s.late]);
 export const bunchingLesson={
@@ -28,9 +22,8 @@ export const bunchingLesson={
         '第一步只扣掉自己的底牌。第二步把 UTG 到 HJ 四家的棄牌算進來。第三步再加上另外兩家。假如 BB 全下，這兩家是看過 CO 開池就蓋的 BTN 和 SB。假如 BTN 全下，這兩家換成面對 30bb 才蓋牌的 SB 和 BB。棄牌是在什麼時候發生的也有差。',
         '現在讓 BB 回到原來整段全下範圍。只看兩家，AJo 約有 47.12%。計入六家蓋牌後變成 48.86%，多了約 1.73 個百分點。一個底池有 61.5bb，這點差距就值大約 1.07bb。換成 BTN 試試看，六家同樣都蓋，結果卻往下走了一點。',
       ],
-      chart:{label:'A☘️J🔷 對不同位置全下，計入棄牌前後能分回多少？',unit:'%',folds:lines,
-        rows:Object.entries(lines).flatMap(([name,series])=>series.map(r=>[name+' · '+(r.count?r.count+' 家蓋牌':'只看兩家'),round(100*r.equity)])),
-        insight:'換全下位置時，也換了全下範圍和跟注門檻。要單獨看蓋牌的影響，先留在同一個位置比較三次。'},
+      chart:foldFigure(snapshot,'BTN','A☘️J🔷 對不同位置全下，計入棄牌前後能分回多少？',
+        '換全下位置時，也換了全下範圍和跟注門檻。要單獨看蓋牌的影響，先留在同一個位置比較三次。'),
     },
     {
       title:'做兩次計算，找出改變從哪裡來',

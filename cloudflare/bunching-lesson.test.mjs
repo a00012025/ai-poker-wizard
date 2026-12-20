@@ -60,3 +60,12 @@ test('the full fold experiment is linked only for the three unmodified AJo decis
   for(const who of ['BTN','SB','BB'])assert.ok(studyText('/study/jam/30/CO/'+who+'/AJo').includes(root+'.md'));
   for(const p of ['30/CO/BTN/AJs','25/CO/BTN/AJo','30/CO/BTN/AJo/omit/JTs'])assert.ok(!studyText('/study/jam/'+p).includes(root+'.md'));
 });
+
+test('a second fold example can start from another caller and another all-in seat',async()=>{
+  const {foldWindow}=await import('./study/fold-window.js');
+  const models=lesson.sections[0].chart.folds;
+  const out=foldWindow(models,'ATo','SB');
+  assert.match(out,/fc-hero[^>]*>[^]*?<small>ATo<\/small>/);
+  assert.match(out,/data-jammer="SB"[^>]*aria-pressed="true"/);
+  assert.ok(out.includes((models.SB.at(-1).equity*100).toFixed(3)+'%'));
+});

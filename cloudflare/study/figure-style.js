@@ -83,7 +83,8 @@ export const figureStyle=`
 .fold-window output div{display:grid;gap:3px}
 .fold-window output b{font:700 clamp(15px,4cqi,22px)/1.5 var(--code);color:var(--fg)}
 .fold-window output div+div{border-left:1px solid var(--line)}
-.fold-window output div:last-of-type b{color:var(--mint)}
+.fold-window output [data-loss=false]{color:var(--mint)}
+.fold-window output [data-loss=true]{color:var(--coral)}
 .fold-window output small{grid-column:1/-1}
 .fold-window output span,.fold-window output small,.fold-window>small{color:var(--dim);font-size:13px}
 @container (max-width:460px){.fold-field{grid-template-columns:repeat(4,1fr)}.fold-controls button{padding-inline:8px}}

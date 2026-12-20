@@ -34,6 +34,24 @@ function blocked(hero,code){
   const g=group('CO',hero,code);
   return round(g.raw-g.weight);
 }
+// Move the original, blocker-adjusted calling weight. Rounding either
+// denominator or either group's equity first can mask the small reversal.
+function afterFolds(hero,names,decimals=1){
+  const groups=opposition(nodes[key('CO','3jam')],hero);
+  const call=groups.find(g=>g.code==='C'),fold=groups.find(g=>g.code==='F');
+  let moved=0,won=0;
+  for(const r of call.kept){
+    if(!names.includes(r.name))continue;
+    moved+=r.w;
+    won+=r.w*r.eq;
+  }
+  return {
+    call:(100*(call.won-won)/(call.weight-moved)).toFixed(decimals),
+    fold:(100*(fold.won+won)/(fold.weight+moved)).toFixed(decimals),
+  };
+}
+const withoutTen=afterFolds('AA',['ATo'],2);
+const callEstimate=op=>(62*group(op,'ATo','RAI','3').eq-22.5).toFixed(2);
 const squeeze=['sq30-CO-SB-BB','sq30-UTG-SB-BB'];
 const method='組數跟勝率是近似值。先移除與已知底牌衝突的組合，保留對方原來的策略，用 eval7 對每對不同起手牌抽 25 萬次合法花色與公牌，平分算半池。沒重建蓋牌玩家的暗牌分布，也沒算第三家跟翻後下注。行動 EV 則直接看原解。';
 
@@ -52,8 +70,8 @@ export const smallBlind=[
       ],chart:chart('假設都攤牌，AA 對各段範圍的勝率',coFirst.flatMap(op=>['F','C'].map(c=>[op+(c==='F'?' 蓋':' 接'),eq(op,'AA',c)])))},
       {title:'同一批牌，改一下對手接的習慣',paragraphs:[
         'CO 願意接的約 108.7 組裡面，AKo、AQo、AJo、ATo 各約 6 組，AA 對這四手的勝率都超過九成。換 UTG 面對 SB 推，AJo 跟 ATo 會蓋，接的範圍裡大口袋對的比重就高很多。拿 AA 碰到 KK 只剩約 82%，因為他還能靠一張 K 超車。',
-        '試著只改一個條件。CO 原本接的 6 組 ATo 全改蓋，其他都不動。AA 對跟注那段的勝率就變成 (108.7 × 84.6% − 6 × 91.9%) ÷ 102.7，約 84.2%。蓋牌那段則變成 (300.9 × 84.1% + 6 × 91.9%) ÷ 306.9，約 84.3%。光這一小撮牌就足夠讓順序再換一次。',
-        '兩個數字很接近，組數和模擬勝率也都有誤差。遇到這類反轉，可以先挑出勝率明顯偏離平均的幾組牌，改變它們的跟注頻率，看看原本的結論還成不成立。',
+        '現在讓 CO 把 6 組 ATo 全部改蓋，其他牌照舊。AA 對 ATo 有 91.87% 勝率。把這六組連同它們能分回的底池份額一起移過去，願意接的剩 102.72 組，蓋掉的變成 306.90 組。',
+        `用每組牌的權重重算，AA 對接推那段約有 ${withoutTen.call}%，對蓋牌那段約有 ${withoutTen.fold}%。這次順序倒過來，差距卻連 0.1 個百分點都不到。模擬也有抽樣誤差。關鍵在於 ATo 這六組就足以改變排序，不能從原本的半個百分點斷定 CO 接推的牌一定比較好打。`,
       ],chart:chart('AA 對 CO 各手牌的攤牌勝率',['AKo','ATo','KK','76s'].map(h=>[h,vs('CO','AA',h==='76s'?'F':'C',h)]))},
       {title:'既然願意接的人這麼好打，為什麼不推？',paragraphs:[
         '指定 SB 拿 AA 以後，CO 接推的比例從約 29.8% 掉到 26.5%。被接時 AA 勝率雖然高，卻有七成多的機會只能收下眼前的底池。改成加到 7.5bb，BB 蓋，CO 還有約 22.8% 平跟、18.1% 再推。平跟留下來的牌，翻後還可能再付一次。',
@@ -88,7 +106,7 @@ export const smallBlind=[
       {title:'多出來的那六十幾組是什麼？',paragraphs:[
         'UTG 有 AA 到 99 各 6 組，88 約 5.6 組。光這些比 66 大的對子就 41.6 組，佔 74.2 組的 56%。換成 CO，連 77 都接，大對反而更多，一共 48 組。但除以 141.9 組，只佔約 34%。',
         'CO 這邊 AJo、ATo、KQo 就多了約 36 組。拿 66 對這幾手還有五成多，對 88 卻只剩 18.6%。CO 連 55 都有 6 組會接，66 對這 6 組的勝率高達 81.3%。',
-        '假設 CO 只把 55 改成蓋，66 對剩下跟注範圍的勝率就變成 (141.9 × 43% − 6 × 81.3%) ÷ 135.9 ≈ 41.3%。少撞到 55，雖然更常直接收下底池，卻失去一次大幅領先時打光的機會。',
+        `假設 CO 只把 55 改成蓋，從原本的 141.86 組接推牌裡扣掉這六組，逐手加權後，66 對剩下跟注範圍的勝率降到約 ${afterFolds('66',['55']).call}%。少撞到 55，雖然更常直接收下底池，卻失去一次大幅領先時打光的機會。`,
       ],chart:chart('66 對 CO 接推範圍裡的幾手牌',['88','KQo','AJo','55'].map(h=>[h,vs('CO','66','C',h)]))},
       {title:'先假設大盲一定蓋，推的 EV 會高估多少？',paragraphs:[
         '先做一個故意簡化的版本，讓 BB 一定蓋。SB 多放 29.5bb，開池的人蓋就賺 4.6bb，接的話最後池子 62bb。對 CO 粗算 69.4% × 4.6 + 30.6% × (62 × 43% − 29.5)，約 2.32bb。對 UTG 同樣算只剩約 0.73bb。',
@@ -160,7 +178,7 @@ export const smallBlind=[
         '先看對手面對小 3bet 會拿哪些牌推。ATo 對 UTG 推回來的範圍只有約 31.6%，對 CO 約 39.6%，剛好跨過這條線。這裡要找的是對手的 4bet jam，不能拿他面對 SB 直接推時的跟注範圍代替。',method,
       ],chart:chart('ATo 對開池者 4bet jam 範圍的勝率',earlyFirst.map(p=>[p,eq(p,'ATo','RAI','3')]))},
       {title:'照算式應該差幾個盲？',paragraphs:[
-        '用剛才估的勝率，遇到 UTG 推，跟比蓋大概少 62 × (36.3% − 31.6%) ≈ 2.91bb。遇到 CO 推，跟大概多 62 × (39.6% − 36.3%) ≈ 2.05bb。方向跟原解一樣，數字還有一段差距。',
+        `假設用剛才的兩家試算，先把未取整的勝率乘上最後底池 62bb，再扣掉要補的 22.5bb。遇到 UTG 推，跟注減棄牌約 ${callEstimate('UTG')}bb。遇到 CO 推，則是 +${callEstimate('CO')}bb。兩個方向跟原解一致，金額還有一段差距。`,
         '直接往下一個決策看，原解在這兩格的 fold 都顯示 0.048，call 分別是負 2.645 跟正 1.707。要算跟注比蓋牌多賺多少，就用 call 減同一格的 fold，得到負 2.693bb 跟正 1.659bb。不能先把其中一欄自行清成零。',
         '反推原解行動差距隱含的勝率，分別約 (22.5 − 2.693) ÷ 62 = 31.9% 跟 (22.5 + 1.659) ÷ 62 = 39.0%。跟估算差不到一個百分點，但放到 62bb 的底池，每一個百分點就是 0.62bb。',
       ],chart:chart('面對 4bet jam，原解 call 減 fold',earlyFirst.map(p=>[p,+(ev(p,'ATo','C','4jam')-ev(p,'ATo','F','4jam')).toFixed(3)]),'bb')},
@@ -216,9 +234,9 @@ export const smallBlind=[
     resolution:'JTs 原本被接約 62 × 32.6% − 29.5 = 負 9.3bb，87s 約負 4.1bb。改成蓋都拿 4.6bb，單次 JTs 改善更多。回到整個範圍還得記得 JTs 會少碰到 3 組 AJo。',
   },
   {
-    ...setup('AQo','價值加注',['d30-UTG-SB-4jam',...squeeze]),id:'sb-queen',
+    ...setup('AQo','價值加注',[...earlyFirst.map(p=>key(p,'4jam')),...squeeze]),id:'sb-queen',
     title:'拿 AQo 推 30bb，被 CO 接還有五成，換 UTG 怎麼只剩三成七？',
-    intro:'30bb，小盲拿 AQo，前面有人開 2.1bb。如果推了只有更好的牌願意接，這一推還能賺錢嗎？先把 CO 和 UTG 願意接的牌攤開，找出被 AQo 壓制的那幾手。',
+    intro:'30bb，小盲拿 AQo，前面有人開 2.1bb。如果推了只有更好的牌願意接，這一推還能賺錢嗎？先把 CO 和 UTG 願意接的牌攤開，找出被 AQo 壓制的那幾手。最後再換成 AJs，看看對同一位開池者，哪一手更想加到 7.5bb。',
     question:'SB 推、BB 蓋。移除 AQo 以後，CO 和 UTG 各自會用幾成開池範圍接？',
     feedback:'估計 UTG 接 27.1%，CO 接 27.7%。結果 AQo 攤牌勝率一邊 37.2%，一邊 50.5%。差距在那些原本被 AQo 壓制的牌，會不會把剩下的錢放進來。',
     sections:[
@@ -227,22 +245,29 @@ export const smallBlind=[
         '再看會壓制 AQo 的 AKo。兩家都還有 9 組。可是 UTG 只剩約 57.3 組接，9 組就佔快 16%，CO 只佔不到 8%。所以就算 SB 擋到 A 跟 Q，這件事在兩條線上的意義還是不同。',method,
       ],chart:chart('SB 拿 AQo，對各家接全下範圍的勝率',earlyFirst.map(p=>[p,eq(p,'AQo')] ))},
       {title:'把這 27 組全部搬到蓋牌那邊試試看',paragraphs:[
-        '先假設 CO 這 27 組都蓋，其他牌照舊。AQo 被接的勝率約變成 (117.3 × 50.5% − 27 × 74%) ÷ 90.3 ≈ 43.5%。被接時從稍微領先變成落後。這個差距已經很大，卻還沒有掉到 UTG 的 37.2%，其他中對跟同花高牌也要算。',
+        `先假設 CO 這 27 組都蓋，其他牌照舊。原本 117.29 組有接，扣掉三手牌各 9 組，剩下 90.29 組。按每組牌的比重重算，AQo 被接的勝率降到約 ${afterFolds('AQo',['AJo','ATo','KQo']).call}%，從稍微領先變成落後。還沒掉到 UTG 的 37.2%，因為中對跟同花高牌的組成也不同。`,
         '每次對上這三手，BB 已經蓋了，SB 被接大約賺 62 × 74% − 29.5 = 16.4bb。CO 改蓋，SB 只拿 4.6bb。用 CO 移除 AQo 後約 423.6 組開池去估，整體少了 (16.4 − 4.6) × 27 ÷ 423.6 ≈ 0.75bb。',
         '這個估計固定了原來的開池跟其他手牌的打法，BB 也先假設會蓋。實戰如果對手連開都不開這幾手，就要連分母一起改。不能從原解的全下 EV 直接扣掉 0.75bb。',
       ],chart:chart('AQo 對 CO 接牌裡的四個例子',['KQo','AJo','ATo','AKo'].map(h=>[h,vs('CO','AQo','C',h)]))},
       {title:'那對 UTG，為什麼還有 44% 推？',paragraphs:[
-        'AQo 被 UTG 接時只有 37.2% 勝率，單看這個結果確實虧錢。可是推之前還有其他結果。先假設 BB 必蓋，UTG 這個接牌比例下，簡化的估算是 72.9% × 4.6 + 27.1% × (62 × 37.2% − 29.5)，約 1.61bb。原解有 BB 能再行動，也用更完整的權重，推是 1.303bb。',
+        'AQo 被 UTG 接時只有約 37.2% 勝率，單看這個結果確實虧錢。先假設 BB 必蓋，UTG 也蓋就贏 4.6bb，UTG 跟則要從 62bb 裡分回自己再放的 29.5bb。用兩種結果各自的權重去算，這筆推約賺 1.60bb。原解裡 BB 還能行動，推則值 1.303bb。兩者也沒有用到相同的發牌權重，不能把差額全算在 BB 身上。',
         '有趣的是對 UTG 跟、加到 7.5、推，三個選項顯示出來全部都是 1.303bb。走小加注碰到 UTG 推，SB 還能補 22.5 去分 62bb。原解這一步 call 比 fold 多 1.042 − 0.048 = 0.994bb。這個 UTG 推回來的範圍，跟剛才 UTG 接推的範圍要分開。',
         '換 CO 開池，AQo 全部推。平跟有 2.697bb，推有 3.541bb，加到 7.5 也有 3.449bb。實戰如果對手不肯拿 AJo 接 30bb，卻願意拿它回推小 3bet，就值得重算小加注多留下這幾組牌能增加多少價值。',
       ],chart:actionEV('AQo')},
       {title:'換到開池者拿 AJ，哪一手最難決定？',paragraphs:[
         'UTG 要補 27.9bb 去分 62bb，打平需要 45%。SB 推的牌裡，AKo 和 AQo 會讓 AJ 在兩邊都中 A 時吃虧，KJs 和 QJs 卻讓 AJ 在一起中 J 時占上風。還有一整格 TT，AJ 要靠兩張高牌去追。',
         '把這些牌照頻率放在一起，UTG 的 AJs 跟注只少約 0.025bb，幾乎在門檻上。改成 AJo 就少了約 1.87bb。這時候看得出同花多出的勝率，最有價值的地方是讓一手受壓制的大 A 有機會摸到接推邊界。',
-        '這個 30bb 例子裡，SB 把 AA 到 JJ 留給小 3bet，推的部分同時有比 AJ 強、比 AJ 弱和接近五五波的牌。這是理解去極化的一種方式。換 CO 開池，小盲多了許多中小對和同花高牌，連 AJo 都能舒服地接，原先最難決定的牌就換了。'
+        '換 CO 開池，小盲的全下多了許多中小對和同花高牌，連 AJo 都能舒服地接。比較接推時，先看哪些牌贏 AJ、哪些牌輸 AJ 很有用。要判斷小盲的加注範圍有多極化，還要看他把中間那一段牌分到了哪裡。'
       ],chart:{label:'大盲已蓋，開池者拿 AJ 接小盲全下相對棄牌的期望值',unit:'bb',after:1,
         rows:callGaps(['AJs','AJo']),
         insight:'同樣開到 2.1bb，跟注價格也相同。UTG 的 AJs 在邊界上，CO 反倒要往 A9s 找，它跟注和棄牌只差約 0.001bb。'}},
+      {title:'AQo 不再小加，AJs 卻補進來了',paragraphs:[
+        '固定看 SB 加到 7.5bb 這一欄。對 UTG，AA 到 JJ 和 AKs、AQs 都會加，AJs、ATs 卻只跟。再往下看，A9o 又有 22% 拿去加。對手推回來，AQs 願意接，A9o 就放掉。強牌和能擋到大 A 的弱牌都在，中間一段能平跟的好牌留在外面，這一段就有極化的特徵。',
+        '換成 CO 開池，AJs 也全部加到 7.5bb。大盲蓋，CO 推回來，AJs 跟比蓋多賺 5.938bb。強牌這一端從 AQs 一路往下收到 AJs，原先的缺口縮小，這個變化叫去極化。ATs 仍然只跟，A9o 也還有 28% 小加，整段離照牌力一路往下加的線性範圍還有距離。',
+        '再看剛才的 AQo。對 UTG 有三分之一左右會加到 7.5bb，對 CO 卻一組都沒有。把全下那欄打開就懂了，CO 願意拿較差的 A 和 KQ 接，這手牌全部改成推。中間多了一手值得小加的牌，不代表每一手強牌都會跟著多加。'
+      ],chart:{label:'SB 面對 2.1bb 開池，加到 7.5bb 的比例',unit:'%',colors:'raise',after:1,
+        rows:['AQo','AJs','A9o'].flatMap(h=>earlyFirst.map(p=>[p+' '+h,pct(key(p,'2'),a=>a.code==='R7.5',h)])),
+        insight:'看 AJs 怎麼從平跟移進小加，才能辨認這一段的形狀。AQo 剛好往另一邊走，因為全下也有更好的取價值對象。'}},
     ],
     rule:'拿 AQo 想推，先點名三手被 AQo 壓制、而且真的會接的牌。找不到的話，再檢查靠蓋牌率賺的錢是否足以超過平跟和小 3bet。',
     transfer:'CO 如果把 AKo 從接改成蓋，對 AQo 有利還是不利？為什麼跟剛才移除 AJo 的方向相反？',

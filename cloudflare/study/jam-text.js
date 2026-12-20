@@ -45,10 +45,23 @@ export function reaction(s){
   const price=Math.abs(side)<.00005?'剛好打平':(side>0?'高出':'低於')+'門檻 '+Math.abs(100*side).toFixed(2)+' 個百分點';
   return `將 ${s.remove.join('、')} 的全下組數${moving(s)}，${s.hero} 的估計勝率${change}，${price}。跟注的價格沒變。`;
 }
-export const compareFolds=s=>!s.mode&&s.link.depth===30&&s.link.opener==='CO'&&s.hero==='AJo';
+export function baselineNote(s){
+  const estimated=s.base.ev,solver=s.delta;
+  // Compare the two unmodified ranges. Removing a hand in the sandbox must
+  // never change the warning about the starting data.
+  const reversal=Math.abs(solver)>=.0005&&Math.abs(estimated)>=.0005&&solver*estimated<0;
+  const equity=s.price+solver/s.pot;
+  const facts='原解推算的攤牌權益為 '+pct(equity)+'，跟注相對棄牌 '+signed(solver)+'bb。只看兩家，未調整前試算為 '+signed(estimated)+'bb。';
+  return {reversal,text:reversal?facts+'兩者方向相反。決策以原解為準，試算用來比較拿掉哪些牌影響最大。':facts};
+}
+export function compareFolds(s){
+  if(s.mode||s.link.depth!==30||s.link.opener!=='CO')return '';
+  if(s.hero==='AJo')return 'jam-bunching';
+  return ['33','ATo','KJs','A5s'].includes(s.hero)?'jam-fold-checks':'';
+}
 export function method(s){
   return [
-    '試算只改全下的組成。手牌組數依原本的全下頻率加權，扣除你手上兩張牌後，再按剩下的比例分配。沒有重新求解，也沒有計入其他人棄牌透露的資訊。',
+    '原解這裡跟完就攤牌。跟注金額加上跟注相對棄牌多出的 EV，再除以跟完後的底池，就能反推攤牌權益。試算只改全下的組成。手牌組數依原本的全下頻率加權，扣除你手上兩張牌後，再按剩下的比例分配。沒有重新求解，也沒有計入其他人棄牌透露的資訊。',
     '每兩類手牌用 25 萬次隨機發牌估算攤牌勝率，平手分池。可能受抽樣及組合權重取整影響。試算盈虧等於勝率與門檻的差乘上最終底池。',
     s.precise?'': '這一條線有些手牌只提供概略頻率，以每 5 個百分點一格重建。請留意少數組合的誤差。',
   ].filter(Boolean).join('');
@@ -63,7 +76,7 @@ export function jamText(parts){
     setting(s),priceRule(s),
     '## 原解的決定',
     `${seat} 全下 ${pct(s.jam,3)}。${opener} 拿 ${s.hero}，跟注 ${pct(s.hold)}。棄牌 EV ${s.foldEV.toFixed(3)}bb，跟注 EV ${s.callEV.toFixed(3)}bb，差 ${signed(s.delta)}bb。`,
-    directRead(s),'## 全下範圍裡誰在影響這手牌？',tugRead(s),
+    directRead(s),baselineNote(s).text,'## 全下範圍裡誰在影響這手牌？',tugRead(s),
     `只按兩家手牌試算。原來還有 ${combosText(s.base.mass)} 組，估計勝率 ${pct(s.base.eq)}，跟注比棄牌多出的 EV 為 ${signed(s.base.ev)}bb。`,
     ...(s.mode?[reaction(s),`改動後剩下 ${combosText(s.after.mass)} 組，估計勝率 ${pct(s.after.eq)}，跟注與棄牌的 EV 差為 ${signed(s.after.ev)}bb。`]:[]),
     ['| '+seat+' 全下牌 | 原本組數 | 調整後組數 | '+s.hero+' 勝率 | 對原試算的貢獻（bb） |',
@@ -72,7 +85,7 @@ export function jamText(parts){
     '按已收錄手牌的跟注與棄牌 EV 差距排序。各列都沿用原解。',
     jamEdges(s.link).slice(0,6).map(r=>`- ${r.name}　跟注 ${pct(r.hold)}，跟減棄 ${signed(r.delta)}bb，到達約 ${combosText(r.reach)} 組`).join('\n'),
     '## 如何解讀',method(s),
-    ...(compareFolds(s)?['[如果計入另外六家的蓋牌呢？]('+host+'lesson/jam-bunching.md)']:[]),
+    ...(compareFolds(s)?['[如果計入另外六家的蓋牌呢？]('+host+'lesson/'+compareFolds(s)+'.md)']:[]),
     ...[id,reply].map((k,i)=>'['+historyText(nodes[k])+']('+host+'pair/'+s.link.slug+(i?'/3jam/defender/flat/':'/2/opener/shove/')+s.hero+'.md)'),
     '[開啟這個比較]('+host+s.path+')',
   ].join('\n\n');

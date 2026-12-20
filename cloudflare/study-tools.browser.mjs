@@ -377,6 +377,15 @@ test('jam lab changes the model, keeps the real EV fixed and reproduces both fro
   assert.ok(await $('.jam-change').isVisible());
   await page.setViewportSize({width:320,height:740});
   await $('.jam-method summary').click();
+  await page.goto(base+'BTN/33');
+  const caution=$('.jam-baseline[data-reversal=true]');
+  assert.equal(await caution.count(),1);
+  const initial=await caution.innerText();
+  assert.match(initial,/43\.63%.*-0\.630bb.*\+0\.794bb/);
+  await $('[data-jam-card=AKo]').click();
+  assert.equal(await caution.innerText(),initial);
+  await $('[data-jam-select=hand]').selectOption('AA');
+  assert.equal(await caution.count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
 });
 
@@ -465,4 +474,17 @@ test('the fold simulation changes one conditioning assumption at a time without 
   assert.equal(await more.count(),1);
   await page.locator('[data-jam-set="KJs+JTs"]').click();
   assert.equal(await more.count(),0);
+  await page.goto(root+'lesson/jam-fold-checks');
+  const [threes,aceTen]=await page.locator('.fold-window').all();
+  const profit=chart=>chart.locator('output b').last();
+  const color=chart=>profit(chart).evaluate(e=>getComputedStyle(e).color);
+  assert.equal(await profit(threes).innerText(),'-0.194bb');
+  assert.equal(await profit(aceTen).innerText(),'-0.204bb');
+  const minus=await color(threes);
+  await threes.locator('[data-folds="0"]').click();
+  assert.equal(await profit(threes).innerText(),'+0.807bb');
+  assert.notEqual(await color(threes),minus);
+  assert.equal(await color(aceTen),minus);
+  assert.equal(await threes.locator('.fc-hero small').innerText(),'33');
+  assert.equal(await aceTen.locator('.fc-hero small').innerText(),'ATo');
 });
