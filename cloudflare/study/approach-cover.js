@@ -143,7 +143,7 @@ export const approachCover=[
     id:'approach-cover-jack-ten',title:'大盲能淘汰 CO，為什麼越靠近錢圈，JTs 越不想推？',
     tags:['翻前','ICM','泡沫','CO','BB','3bet','全下','JTs','QJs'],
     focus:'JTs',pressurePreset:{track:'near',remaining:152,hero:7,villain:4},
-    nodeIds:[vsCO[4],vsCO[2],vsCO[3],vsCO[1],vsCO[0],...co],
+    replayFrom:vsCO[2],nodeIds:[vsCO[4],vsCO[2],vsCO[3],vsCO[1],vsCO[0],...co],
     intro:'CO 24bb 開到 2bb，按鈕和小盲都蓋了。你在大盲有 34bb，拿到同花 JT。千人賽剩 180 人，碰到這個情況，解裡幾乎每次都推。到剩 152 人，再拿到一樣的牌，CO 一樣怕出局，這次卻幾乎都平跟。',
     question:'如果對方比剛才更怕出局，自己輸了還有 10bb，怎麼會不想繼續拿 JTs 給他壓力？',
     feedback:'要先確認兩件事。進錢圈前，CO 還拿哪些牌開？如果改成平跟，這些牌裡面又有多少是你想留下來一起看翻牌的？',

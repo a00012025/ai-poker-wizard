@@ -31,7 +31,7 @@ import {actionLabel,approximate,matrixCells,strategyRows,frequencyText as pct} f
 import {opposition,paths,reconstructionWarning} from './opposition.js';
 import {boardText} from './board.js';
 import {handFrequency,initialClass} from './hand-classes.js';
-import {lessonExample} from './learning.js';
+import {lessonExample,lessonSequence} from './learning.js';
 import {potText} from './pot-history.js';
 import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
@@ -120,8 +120,9 @@ function article(l){
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
   if(l.nodeIds){
     parts.push('## 解庫證據','每一行連到完整決策說明。EV 僅限同節點比較。動機為教學推論。');
-    const suggest=lessonExample(l,l.nodeIds.map(id=>nodes[id]));
-    for(const id of l.nodeIds){
+    const ids=lessonSequence(l);
+    const suggest=lessonExample(l,ids.map(id=>nodes[id]));
+    for(const id of ids){
       const n=nodes[id];
       const key=suggest(n);
       parts.push('- ['+source(n)+']('+base+'/spot/'+id+(key?'/'+key:'')+'.md)　'+n.actions.map((a,i)=>

@@ -14,7 +14,7 @@ import {figure} from './figures.js';
 import {bookDepths,openingID,stems} from './opening-book.js';
 import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
-import {lessonExample} from './learning.js';
+import {lessonExample,lessonSequence} from './learning.js';
 import {lessonEquity} from './equity-lines.js';
 import {turnContext} from './turn-context.js';
 import {featuredStrategy} from './strategy-panel.js';
@@ -75,6 +75,7 @@ function references(l){
 }
 export function readingPage(l,context){
   const {number}=context;
+  const order=lessonSequence(l);
   const opening=openingState(l,{nodes,stems});
   const turn=turnContext(l);
   return `<article class="reader">
@@ -85,7 +86,7 @@ export function readingPage(l,context){
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
-      ${l.nodeIds?.length?'<div class="example-table">'+tableMarkup(exampleRows(l.nodeIds.map(id=>nodes[id]),opening),opening?.seats?opening:undefined)+'</div>':''}
+      ${order?.length?'<div class="example-table">'+tableMarkup(exampleRows(order.map(id=>nodes[id]),opening),opening?.seats?opening:undefined)+'</div>':''}
       <section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>
       ${passage(l,opening)}
       <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
@@ -125,7 +126,8 @@ function openingData(l){
 }
 
 export function readerData(lesson){
-  const {id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,rotation,matchup,family}=lesson;
+  const {id,topic,focus,openingStudy,jamStudy,thirdStudy,approachStudy,rotation,matchup,family}=lesson;
+  const nodeIds=lessonSequence(lesson);
   const group=nodeIds?.map(id=>nodes[id]);
   const examples=group?.length?group.map(lessonExample(lesson,group)):undefined;
   const spectrum=lesson.spectrum?lessonEquity(lesson):undefined;

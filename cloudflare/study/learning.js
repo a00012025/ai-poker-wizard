@@ -1,6 +1,15 @@
 import {initialClass} from './hand-classes.js';
 import {searchText} from './notation.js';
 
+// The replay starts where the introduction deals the hand. A separate
+// comparison panel may be focused on a later stage of the same tournament.
+export function lessonSequence({nodeIds,replayFrom}){
+  if(!replayFrom)return nodeIds;
+  const start=nodeIds.indexOf(replayFrom);
+  if(start===-1)throw new Error('Missing opening decision '+replayFrom);
+  return [replayFrom,...nodeIds.slice(0,start),...nodeIds.slice(start+1)];
+}
+
 export function focusHand(lesson,hands){
   const text=[lesson.title,lesson.question,lesson.intro].join(' ');
   const candidates=text.match(/\b[AKQJT2-9]{2}[so]?\b/g)||[];

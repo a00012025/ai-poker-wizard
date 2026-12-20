@@ -33,7 +33,7 @@ export const knockoutCourse=[
   {
     id:'ko-bubble-open',title:'越靠近錢圈，BTN 玩得越多，SB 怎麼越玩越少？',
     tags:[...bubble,'BTN','SB','20bb','10bb','開池','Q9o'],focus:'Q9o',
-    nodeIds:history(wide,'BTN','SB'),
+    replayFrom:wide[180]+'-BTN',nodeIds:history(wide,'BTN','SB'),
     bountyStudy:{id:'k11969-BTN',metric:'jam',hand:'Q9o'},
     pressurePreset:{track:'far',remaining:152,hero:6,villain:7},
     intro:'千人賞金賽，剩 180、160、152 人。三桌的 BTN 都有 20bb，SB 10bb，BB 15bb。前面都沒人進池。平常從 BTN 移到 SB，少過一家，還能便宜補盲，應該能玩更多牌吧？',

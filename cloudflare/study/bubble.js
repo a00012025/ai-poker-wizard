@@ -121,8 +121,8 @@ export const bubble=[
     id:'bubble-button',title:'BTN 有 20bb，跟 HJ 25bb 或 UTG 45bb 打光，風險差多少？',
     tags:['ICM','非對稱','泡沫','BTN','HJ','UTG','20bb','決賽桌'],
     pressurePreset:{track:'far',remaining:152,hero:5,villain:3},
-    focus:'55',nodeIds:['t11601-UTG','t11601-HJ','t11601-BB-UTG','t11601-BB-HJ'],
-    intro:'這桌平均 30bb，BTN 只有 20bb。前面五家都能淘汰 BTN，兩個盲位卻都比 BTN 短。要評估 BTN 的風險，先看這手還有誰能跟 BTN 打光。',
+    focus:'55',nodeIds:['t11601-BTN','t11601-UTG','t11601-HJ','t11601-BB-UTG','t11601-BB-HJ'],
+    intro:'千人賽剩 152 人，這桌平均 30bb，BTN 有 20bb。如果前面五家都蓋到你，身後 10bb 的小盲和 15bb 的大盲都沒辦法淘汰你。現在倒回去，假設 UTG 或 HJ 其中一家開了池，跟他打光的代價會差多少？',
     question:'千人賽剩 152 人，假設 BTN 只跟開池的人打光。對手是 UTG 45bb 或 HJ 25bb，BTN 的風險溢價（RP）會差多少？',
     feedback:'BTN 對 UTG 是 15.97，對 HJ 是 15.95 個百分點。兩位對手相差整整 20bb，RP 用未四捨五入的數值算卻只差約 0.03 個百分點。',
     sections:[

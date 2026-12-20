@@ -85,7 +85,7 @@ export const approachFour=[
     approachStudy:'approach/near/BB-BTN4/180/A5o/jam/250',
     focus:'A5o',tags:['ICM','泡沫','非等碼','BB','BTN','4bet','5bet','A5o','K5o'],
     pressurePreset:{track:'near',remaining:180,hero:7,villain:5},
-    nodeIds:[half[2],half[1],half[0],...full,half[1]+'-R32',half[2]+'-R32','s17657-BTN-BB3','i25a-BTN-BB3','t10246-BTN-BB3',
+    replayFrom:half[1],nodeIds:[half[2],half[1],half[0],...full,half[1]+'-R32',half[2]+'-R32','s17657-BTN-BB3','i25a-BTN-BB3','t10246-BTN-BB3',
       't11623-BB-BTN','t11617-BB-BTN','t11623-BTN-BB3','t11617-BTN-BB3'],
     intro:'千人賽剩 250 人，BTN 有 32bb，開到 2bb。小盲蓋了，你在 BB 有 34bb，拿 K5o 加到 8bb。對方沒推，只加到 16bb，留著另外一半。面對這個 4bet，你會想拿一張 K 把壓力丟回去嗎？',
     question:'如果可以把 K 換成 A，推回去會變得更好嗎？',

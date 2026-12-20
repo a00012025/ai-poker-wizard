@@ -208,7 +208,7 @@ export const returnCover=[
     id:'return-cover-ace-jack',title:'小盲的 AJo，怎麼從只接兩成變成幾乎全接？',
     focus:'AJo',tags:['翻前','非等碼','ICM','泡沫','SB','BTN','CO','AJo','4bet','跟全下'],
     thirdStudy:'third/11617/BTN-SB/AJo/model/11623',
-    nodeIds:refs(at(late,'BTN-SB'),at(early,'BTN-SB'),line(chip,'BTN','SB'),
+    replayFrom:at(early,'BTN-SB'),nodeIds:refs(at(late,'BTN-SB'),at(early,'BTN-SB'),line(chip,'BTN','SB'),
       ...stages.slice(1).map(t=>line(t,'BTN','SB','BB','back','catch')),
       line(late,'CO','SB','BB','back','catch')),
     intro:'千人賽剩 160 人，32bb 的 BTN 開到 2bb。你在小盲有 36bb，拿 A♠️J🔷 加到 6bb。大盲蓋，BTN 推。小盲只跟兩成多。換成剩 152 人，同樣的起始籌碼，小盲改加到 7bb，被推卻幾乎全接。',
