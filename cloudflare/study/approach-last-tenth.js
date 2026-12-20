@@ -41,6 +41,7 @@ export const approachLastTenth=[
   {
     id:'approach-last-tenth-aq',title:'小盲加到 9.9bb，大盲的 AQo 怎麼只差一個位置就能推了？',
     tags:[...tags,'UTG','UTG+1','LJ','HJ','AQo','99'],focus:'AQo',
+    thirdStudy:'third/11588/UTG-9.9-BB/AQo/opener',
     approachStudy:'approach/far/BB-UTG/160/AQo/jam/250',
     pressurePreset:{track:'far',remaining:160,hero:7,villain:0},
     nodeIds:[...front.map(big),...front.map(small),first('UTG'),first('UTG+1'),
@@ -89,6 +90,7 @@ export const approachLastTenth=[
   {
     id:'approach-last-tenth-suited',title:'按鈕開 2bb，大盲的 ATs 多半只跟，多一個人怎麼反而全推？',
     tags:[...tags,'BTN','CO','ATs','ATo','88','邊池'],focus:'ATs',
+    thirdStudy:'third/11588/BTN-9.9-BB/ATs/opener',
     approachStudy:'approach/far/BB-BTN/160/ATs/call/chip',
     pressurePreset:{track:'far',remaining:160,hero:7,villain:5},
     nodeIds:[big('BTN'),big('CO'),...five('BB-BTN'),blind('CO'),
@@ -142,6 +144,7 @@ export const approachLastTenth=[
   {
     id:'approach-last-tenth-king',title:'小盲加到 9.9bb，LJ 拿 KTs 常跟，換成 HJ 勝率更高卻幾乎全蓋？',
     tags:[...tags,...front,'KTs','KJs','風險溢酬'],focus:'KTs',
+    thirdStudy:'third/11588/LJ-9.9-back/KTs/opener',
     approachStudy:'approach/far/LJ/160/KTs/raise/180',
     pressurePreset:{track:'far',remaining:160,hero:2,villain:6},
     replayFrom:back('LJ'),
@@ -191,6 +194,7 @@ export const approachLastTenth=[
   {
     id:'approach-last-tenth-button',title:'小盲少推 0.1bb，按鈕的 A7o 為什麼有一半只跟？',
     tags:[...tags,'BTN','UTG','CO','A7o','A6s','QTo'],focus:'A7o',
+    thirdStudy:'third/11588/BTN-9.9-back/A7o/opener',
     approachStudy:'approach/far/BTN/160/A7o/raise/152',
     pressurePreset:{track:'far',remaining:160,hero:5,villain:6},
     nodeIds:[back('BTN'),...later,...five('BTN'),small('BTN'),back('UTG'),atTen('UTG'),back('CO'),atTen('CO')],

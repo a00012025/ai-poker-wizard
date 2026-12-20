@@ -6,6 +6,11 @@ import {returnBounty} from './return-bounty.js';
 import {returnFinal} from './return-final.js';
 import {returnEven} from './return-even.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
+import {approachBoundaries} from './approach-boundaries.js';
+import {approachShove} from './approach-shove.js';
+import {approachLastTenth} from './approach-last-tenth.js';
+import {thirdFourbetLessons} from './third-fourbet-lessons.js';
+import {hijackCutoff} from './hijack-cutoff.js';
 import {thirdStageLessons} from './third-stage-lessons.js';
 import {thirdEighteen} from './third-eighteen.js';
 import {thirdFinalLessons} from './third-final-lessons.js';
@@ -119,6 +124,7 @@ const preflopTopics=[
   {name:'平跟與再加注',list:reraises,summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
   {name:'3bet 全下，哪幾手牌最難跟？',list:[...jamLessons,bunchingLesson,foldChecksLesson],summary:'跟著 CO 的 AJo 換位置、換深度，拆開對手的全下範圍，看哪一群牌會把跟注推過打平線。'},
   {name:'3bet 後的攻防',list:threebetContinuations,summary:'開池後碰到再加注，原本能跟的牌會去哪裡？換深度、換位置、換尺寸，找出哪些牌改跟、改推或乾脆棄牌。'},
+  {name:'HJ 開池，CO 怎麼一路打到 4bet？',list:hijackCutoff,summary:'從 25bb 的 TT 開始，找出哪些高牌會被打掉。再用 KJs、AJo 和 99 換碼量，算一遍接推的價格與對方剩下的組合。'},
   {name:'短碼盲位防守',list:defense,summary:'從最小加注換成直接推，看看大盲和小盲各自要留下哪些牌。'},
   {name:'小盲對抗開池',list:smallBlind,summary:'同樣 30bb，從 UTG 換成 CO 開池。看阻擋效果、被跟的勝率與留給平跟的價值。'},
   {name:'小盲只剩 10bb，後面還有大盲',list:thirdShortLessons,summary:'先看 JTs 和 T9s 碰到不同位置開池，為什麼一手推、一手蓋。再從小盲加到 4bb 的範圍，回頭看泡沫期哪些牌敢先開池。'},
@@ -183,6 +189,9 @@ const tournamentTopics=[
   {name:'全桌 30bb 對 CO、BTN · 開池變寬之後',list:approachEvenLate,summary:'先看 QJo 和 QJs 為什麼分開走，再換小盲，追蹤 KQ、口袋對和 98s 在五個階段的去向。'},
   {name:'非等碼對 CO、BTN · 後面還有誰？',list:approachNearLate,summary:'按鈕位跟了 JTs 還要過兩盲。換到小盲拿 K9o，再看加到 7bb 能讓哪些更好的牌棄掉。'},
   {name:'盲位短碼對 CO、BTN · 小盲只剩 10bb',list:approachFarLate,summary:'從按鈕位 77 的平跟開始，再看小盲拿 22、QJo 和 A2o 時，全下與小加注各能換到什麼。'},
+  {name:'同一張桌，哪一手先改變打法？',list:approachBoundaries,summary:'從小盲的 AQs 到大盲的 K9o，固定手牌換位置，再看開池者多了哪些牌。'},
+  {name:'CO 推到 20bb，誰還敢接？',list:approachShove,summary:'先從 CO 的 JTs 算全桌都棄牌的機率，再換到按鈕位和兩個盲位，看 88 接到什麼牌。'},
+  {name:'小盲只差 0.1bb，誰還能再動？',list:approachLastTenth,summary:'10bb 小盲加到 9.9bb。從大盲的 AQo 開始，看到開池者要不要再放 7.9bb，把價格、位置和獎金壓力分開。'},
   {name:'開池遇到大盲 3bet · 怎麼一路調整？',list:approachBack,summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
   {name:'面對 4bet · 大盲還剩哪些牌？',list:approachFour,summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會接推，哪些只對小加注反擊。'},
   {name:'面對 5bet · 已經放了一半還能蓋嗎？',list:approachFive,summary:'同一手 ATo 從剩 25% 追到 18%。把接推價格、攤牌權益和出局成本分開，再數一次哪些牌會蓋。'},
@@ -195,6 +204,7 @@ const tournamentTopics=[
   {name:'泡沫期，小盲比 CO、BTN 和大盲都深',list:thirdCoverLessons,summary:'先看小盲對 CO 和 BTN 都推 8% 時，換掉了哪些牌。再跟著 ATo 和 KJs，看看能淘汰對手時，為什麼敢先推卻不想接推。'},
   {name:'剩 18% 的三家攻防 · 小盲加注以後',list:thirdEighteen,summary:'從 UTG 的 QQ 和 AKo 看起。換成大盲想一次，最後讓小盲從 36bb 變成 10bb，看誰能用 ATo 讓另一家蓋掉。'},
   {name:'從剩 250 人到剩 152 人，哪些牌先換打法？',list:thirdStageLessons,summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
+  {name:'CO 4bet，按鈕位怎麼接？',list:thirdFourbetLessons,summary:'固定 BTN 已經投入的籌碼，從 KQo、99、A4s 追到 AQo 和 A9s。看哪些牌碰到小 4bet 願意再推，遇到全下卻要棄。'},
   {name:'小盲與開池者，誰在接全下？',list:returnCover,summary:'小盲蓋住開池者，先算退回多少籌碼。再把大盲放回牌局，看 99、AQo 和 KQo 如何回應。'},
   {name:'泡沫期的三家攻防，多一份賞金會改變什麼？',list:thirdPkoLessons,summary:'10bb 的小盲拿 JJ 都蓋，20bb 的 BTN 卻接得下 QJs。換到大盲還有 34bb 的那桌，看看加到 7bb 的範圍和身後的短碼，會怎麼影響 99 和 A5s 的選擇。'},
   {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},

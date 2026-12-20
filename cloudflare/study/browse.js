@@ -54,7 +54,8 @@ const milestones={
 function facingOpen(t){
   const study=t.list[0].approachStudy;
   if(!study)return false;
-  const [actor,opener]=study.split('/')[2].split('-');
+  const [actor,opener,price]=study.split('/')[2].split('-');
+  if(price)return false;
   return actor!=='BB'&&opener&&!opener.startsWith('BB');
 }
 
