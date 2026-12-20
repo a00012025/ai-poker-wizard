@@ -17,6 +17,16 @@ const session=new AbortController();
 let pending,retries=0;
 function research(){
   if(!pending){
+    // Start the menu alongside the module, only after a tool is requested.
+    // A versioned preload is consumed by fetch(), including on a slow link.
+    if(!retries)for(const path of STUDY_BOOT){
+      const link=document.createElement('link');
+      link.rel='preload';
+      link.as='fetch';
+      link.crossOrigin='anonymous';
+      link.href=path;
+      document.head.append(link);
+    }
     const url='/study.js'+(retries?'?retry='+retries:'');
     pending=import(url).catch(error=>{
       pending=null;
@@ -88,7 +98,7 @@ function attachLesson({lesson,rows,boards,opening}){
       load(target,app=>{
         if(!panel.open)return;
         const type=panel.dataset.material;
-        const render=()=>app.renderReference(target,type,lesson.id,state);
+        const render=()=>app.renderReference(target,type,lesson,state);
         if(type==='hands')refreshHands=render;
         render();
       });

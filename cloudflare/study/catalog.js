@@ -38,7 +38,7 @@ import {stories} from './stories.js';
 import {payout} from './payout.js';
 import {denial} from './denial.js';
 import {smallBlind} from './small-blind.js';
-import {familyLessons} from './families.js';
+import {familyLessons} from './family-lessons.js';
 import {flopHjLessons} from './flop-hj-lessons.js';
 import {flopFourLessons} from './flop-four-lessons.js';
 import {flopBbLessons} from './flop-bb-lessons.js';

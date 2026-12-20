@@ -3,6 +3,7 @@ import eq from './showdown.json' with {type:'json'};
 import {historyText} from './notation.js';
 import {actionColor} from './action-colors.js';
 import {actionLabel,matrixCells,approximate} from './evidence.js';
+import {withDecisions} from './on-demand.js';
 
 const children=new Map();
 for(const [id,n] of Object.entries(nodes)){
@@ -104,6 +105,7 @@ function ancestry(n){
 }
 
 const selected=new WeakMap();
+const hasRange=n=>n.hasMass??n.mass?.some(v=>v>0);
 
 function picker(list,index){
   if(list.length>4)return `<label>選擇對手和行動
@@ -112,11 +114,13 @@ function picker(list,index){
 }
 
 export function renderOpposition(el,node,hero){
+  const panel=el.parentElement;
+  if(panel)panel.ontoggle=null;
   el.replaceChildren();
   if(node.board||!node.grid||!node.mass||!node.mass[holdingRows(node).findIndex(x=>x.name===hero)])return;
   const prior=ancestry(node);
-  const list=paths(node).filter(v=>v.n.actor!==node.actor&&v.n.mass).map(v=>({...v}));
-  if(prior?.n.mass)list.push({...prior,earlier:true});
+  const list=paths(node).filter(v=>v.n.actor!==node.actor&&hasRange(v.n)).map(v=>({...v}));
+  if(prior&&hasRange(prior.n))list.push({...prior,earlier:true});
   if(!list.length)return;
   for(const target of list){
     const actor=target.earlier?target.n:node;
@@ -124,17 +128,14 @@ export function renderOpposition(el,node,hero){
     const label=actionLabel(action,actor);
     target.label=target.earlier?`回看 ${actor.actor} ${label}`:`${label} → ${target.n.actor}`;
   }
-  function paint(i){
-    selected.set(el,{node,i});
-    const target=list[i];
+  function details(target){
     const {n}=target;
     const all=opposition(n,hero);
     const groups=all.filter(g=>!target.earlier||g.code===target.code);
     const warning=reconstructionWarning(n,all);
     const lead=target.earlier?`只看 ${n.actor} 當時選擇這個行動的牌。占比的分母是 ${n.actor} 當時的整個範圍。`:
       `已知 ${node.actor} 拿 ${hero}，${n.actor} 就不能再拿到這兩張牌。移除跟 ${hero} 衝突的組合，看看 ${n.actor} 各行動的占比怎麼變。`;
-    el.innerHTML=`<section class="op-lab">
-      ${picker(list,i)}
+    return `
       <small>${historyText(n)}　<a href="#line/${target.id}">回到這一手 ↗</a></small>
       <p>${lead}</p>
       ${warning?`<p class="ev-warning">${warning}</p>`:''}
@@ -142,20 +143,36 @@ export function renderOpposition(el,node,hero){
       <details><summary>勝率、組合數怎麼算？</summary>
       <p>保留對手在這一步的到達權重與各牌打法，移除跟 ${hero} 衝突的組合，再按餘下組合數重算。例子取各段權重最大的四類。代表牌以外按 5 個百分點一格估算，組數先取整到 0.01，沒有重建其他玩家蓋掉的暗牌分布。這是單一對手的條件估計，不能當全桌蓋牌率。</p>
       <p>權益另用 eval7 模擬，每對不同起手牌抽 ${eq.trials.toLocaleString()} 次合法花色與五張公牌，平手分半，單一對局最大標準誤約 0.1 個百分點。只估兩家一路攤牌，沒有計入第三家或翻後下注。這是獨立估計，不能代替上方解庫的 EV。對手仍在對抗整個範圍，並未針對這一手牌重新求解。</p></details>
-    </section>`;
+    `;
+  }
+  // Keep the chooser active while a reply is in flight. Only the selected
+  // opponent needs hand weights, and only when the reader opens this panel.
+  function show(i){
+    selected.set(el,{node,i});
+    el.innerHTML=`<section class="op-lab">${picker(list,i)}<div class="op-body"></div></section>`;
+    if(!panel)return;
+    const target=list[i];
+    const load=()=>{
+      if(!panel.open)return;
+      panel.ontoggle=null;
+      const body=el.querySelector('.op-body');
+      withDecisions(body,[target.id],()=>{body.innerHTML=details(target);},['showdown']);
+    };
+    panel.ontoggle=load;
+    load();
   }
   el.onchange=e=>{
     if(!e.target.matches('[data-opponent]'))return;
-    paint(+e.target.value);
+    show(+e.target.value);
     el.querySelector('[data-opponent]').focus({preventScroll:true});
   };
   el.onclick=e=>{
     const b=e.target.closest('[data-target]');
     if(!b)return;
     e.stopPropagation();
-    paint(+b.dataset.target);
+    show(+b.dataset.target);
     el.querySelector('[data-target][aria-pressed=true]').focus({preventScroll:true});
   };
   const prev=selected.get(el);
-  paint(prev?.node===node?prev.i:0);
+  show(prev?.node===node?prev.i:0);
 }

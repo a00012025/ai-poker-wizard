@@ -200,13 +200,13 @@ function currentScript(request,etag){
   return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===etag.slice(2));
 }
 
-function studyResponse(body,type,status=200,etag){
+function studyResponse(body,type,status=200,etag,immutable=false){
   return new Response(body, {
     status,
     headers: {
       ...(etag?{ETag:etag}:{}),
       "Content-Type":type+"; charset=utf-8",
-      "Cache-Control":status===503?"no-store":"public, max-age=60",
+      "Cache-Control":status>=400?"no-store":immutable?"public, max-age=31536000, immutable":"public, max-age=60",
       "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
     },
@@ -221,6 +221,13 @@ async function fetchPage(request){
   const path=url.pathname.replace(/\/$/,"")||"/";
   const head=request.method==="HEAD";
   try{
+    if(path.startsWith('/study/assets/')){
+      if(!Object.hasOwn(STUDY_ASSETS,path))return studyResponse(null,'text/plain',404);
+      const [start,end,etag]=STUDY_ASSETS[path];
+      const cached=currentScript(request,etag);
+      const body=head||cached?null:studyScript([(await import('./study-program.js')).slice(start,end)]);
+      return studyResponse(body,'text/plain',cached?304:200,etag,true);
+    }
     if(path==='/study.js'){
       const reader=url.searchParams.get('reader')==='1';
       const etag=reader?STUDY_READER.etag:STUDY_ETAG;

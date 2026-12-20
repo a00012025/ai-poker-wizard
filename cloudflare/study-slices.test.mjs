@@ -1,0 +1,188 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {unpackStudy} from './study-wire.mjs';
+import {sliceStudy,applySlice,readSlices} from './study-slices.mjs';
+
+function decision(board='',extra={}){
+  return {
+    actor:'BTN',depth:30,stacks:Array(8).fill(30),mode:'ChipEV',gametype:'MTTGeneral',
+    board,line:['F-F-F-F-F-R2.1-F-C','X',''],url:'原解 / '+board+'🂡',
+    actions:[{code:'X'},{code:'RAI'}],
+    hands:{AQs:{reach:1,freq:[-0,1],ev:[null,-.000000001]}},
+    ...extra,
+  };
+}
+
+function sample(){
+  const n=decision('Ad6s2h');
+  const rows=[['AsQs',5,100],['KsQs',6,98]];
+  const other={...n,board:'Ad6s2h9c',line:[n.line[0],'X-R1.9-C','']};
+  return {
+    'deals.json':{turn:{players:{BTN:{rows:'[["AsQs",1.0,0.123456789]]'}}}},
+    'equity.json':{flop:{board:n.board,url:n.url,family:'aceDry',
+      players:{BTN:{equity:41,rows},BB:{equity:59,rows:[['Qd5s',5,.0001]]}}}},
+    'nodes.json':{turn:other,pre:decision('',{mass:[0,10],mixes:{AQs:[0,20]}}),flop:n,
+      first:decision('',{line:['','',''],mass:Array(169).fill(1)}),next:decision('Ad6s2c')},
+    'notes.json':{txt:'中文 $ 和 ` 及 🂡',zero:-0},
+    'steps.json':[{value:4},{value:3}],
+    'suit-decisions.json':{flop:{actions:['X','RAI'],rows:'[["AsQs",1.0,153,100000,0,20,-20]]'}},
+  };
+}
+
+const part=({data,index},name,memo)=>unpackStudy(data.slice(...index[name]),memo);
+
+test('metadata supports menus without downloading exact decisions or decoding the curves',()=>{
+  const source=sample(),bundle=sliceStudy(source),meta=part(bundle,'meta');
+  const {pre,first,flop,next}=meta['nodes.json'];
+  const {BTN,BB}=meta['equity.json'].flop.players;
+  assert.equal(BTN.thin,false);
+  assert.equal(BB.thin,true);
+  assert.equal(BTN.rows,undefined);
+  assert.equal(flop.url,meta['equity.json'].flop.url);
+  assert.equal(pre.hands,undefined);
+  assert.equal(pre.url,undefined);
+  assert.equal(pre.hasMass,true);
+  assert.equal(pre.fullMass,false);
+  assert.equal(first.fullMass,true);
+  assert.equal(flop.hasMass,false);
+  assert.deepEqual(Object.keys(meta['nodes.json']),Object.keys(source['nodes.json']));
+  assert.equal(meta.$chunks.flop,meta.$chunks.turn);
+  assert.notEqual(meta.$chunks.flop,meta.$chunks.next);
+  assert.equal(next.hands,undefined);
+  assert.match(meta.$chunks.flop,/^b-/);
+  assert.match(meta.$chunks.pre,/^p-/);
+  assert.notEqual(meta.$chunks.pre,meta.$chunks.first);
+  assert.ok(bundle.index.notes&&bundle.index.steps);
+});
+
+test('browser mounts only one board in place and preserves lazy fields, mixed strategies and key order',()=>{
+  const source=sample(),bundle=sliceStudy(source),files=part(bundle,'meta');
+  const nodes=files['nodes.json'],flop=nodes.flop,player=files['equity.json'].flop.players.BTN;
+  const list=files['steps.json'];
+  const key=files.$chunks.flop;
+  assert.equal(applySlice(files,part(bundle,key)),files);
+  assert.equal(nodes.flop,flop);
+  assert.equal(files['equity.json'].flop.players.BTN,player);
+  assert.equal(nodes.next.hands,undefined);
+  assert.equal(nodes.pre.hands,undefined);
+  assert.equal(typeof Object.getOwnPropertyDescriptor(flop,'hands').get,'function');
+  assert.equal(typeof Object.getOwnPropertyDescriptor(player,'rows').get,'function');
+  assert.equal(flop.hands,flop.hands);
+  assert.deepEqual(nodes.turn,source['nodes.json'].turn);
+  assert.deepEqual(files['deals.json'],source['deals.json']);
+  for(const id of Object.keys(bundle.index).reverse())if(id!=='meta'&&id!==key)applySlice(files,part(bundle,id));
+  assert.equal(files['steps.json'],list);
+  for(const name of Object.keys(source)){
+    assert.deepEqual(files[name],source[name]);
+    assert.equal(JSON.stringify(files[name]),JSON.stringify(source[name]));
+  }
+});
+
+test('a table stays together, without mixing preflop formats or unrelated flops and turns',()=>{
+  const stacks=[10,20,40,30,30,30,30,30],open={line:['','','']};
+  const nodes={
+    first:decision('',open),single:decision('',{...open,gametype:'MTTGeneral_8m'}),
+    equal:decision(),asym:decision('',{stacks}),icm:decision('',{stacks,mode:'ICM'}),
+    pko:decision('',{stacks,mode:'PKO'}),second:decision('',{stacks,mode:'PKO',actor:'SB',depth:20}),
+    flop:decision('7d6c5c'),other:decision('7d6c5c',{depth:40}),line:decision('7d6c5c',{line:['R2-C','','']}),
+  };
+  const ids=part(sliceStudy({'nodes.json':nodes}),'meta').$chunks;
+  assert.equal(ids.pko,ids.second);
+  assert.equal(new Set(Object.values(ids)).size,Object.keys(nodes).length-1);
+  assert.equal(ids.single,'p-single');
+  assert.equal(ids.first,'p-open');
+});
+
+test('repeated table layouts and action menus fit in a small index, with mutable seats kept independent',()=>{
+  const positions=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
+  const table={positions,bounties:Array(8).fill(null),stacks:Array(8).fill(30),gametype:'MTTGeneral'};
+  const source=Object.fromEntries(Array.from({length:120},(_,i)=>['d'+i,decision('',{
+    ...table,actions:[{code:'F',jam:false,freq:i===0?-0:i/120},{code:'RAI',jam:true,freq:1-i/120}],
+  })]));
+  const bundle=sliceStudy({'nodes.json':source});
+  const meta=part(bundle,'meta'),{d0,d1}=meta['nodes.json'];
+  assert.ok(bundle.data.slice(...bundle.index.meta).length<JSON.stringify(Object.keys(source).map(()=>table)).length);
+  assert.equal(Object.is(d0.actions[0].freq,-0),true);
+  for(const key of ['positions','stacks','bounties','actions'])assert.notEqual(d0[key],d1[key],key);
+  d0.actions[0].code='C';
+  assert.equal(d1.actions[0].code,'F');
+});
+
+test('an unfamiliar action menu or extra field preserves all fields, precision and order',()=>{
+  const extra={actions:[{jam:false,code:'F',freq:0,disabled:true},{code:'RAI',jam:true,freq:1}],
+    bounties:[0,-0,null],notes:{anything:['new']}};
+  const nodes={a:decision('',extra),b:decision('',{...extra,bounties:[0,0,null]})};
+  const bundle=sliceStudy({'nodes.json':nodes});
+  const meta=part(bundle,'meta');
+  applySlice(meta,part(bundle,meta.$chunks.a));
+  assert.deepEqual(meta['nodes.json'],nodes);
+  assert.equal(JSON.stringify(meta['nodes.json']),JSON.stringify(nodes));
+});
+
+test('stringified Worker functions restore complete snapshots and discard decoded rows after a request',()=>{
+  const source=sample(),{data,index,manifest}=sliceStudy(source);
+  const memo=new Map();
+  const restore=Function('const applySlice='+applySlice+';return ('+readSlices+');')();
+  const files=restore(data,index,manifest,unpackStudy,memo);
+  assert.equal(memo.size,0);
+  const first=files['nodes.json'].flop.hands;
+  assert.equal(memo.size,1);
+  assert.equal(files['nodes.json'].flop.hands,first);
+  memo.clear();
+  assert.notEqual(files['nodes.json'].flop.hands,first);
+  assert.deepEqual(files,source);
+  assert.equal(JSON.stringify(files),JSON.stringify(source));
+});
+
+test('every published decision and all exact rows survive the independent slices',()=>{
+  const dir=new URL('./study/',import.meta.url);
+  const files=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b))
+    .map(f=>[f,JSON.parse(readFileSync(new URL(f,dir),'utf8'))]));
+  const bundle=sliceStudy(files),{data,index,manifest}=bundle;
+  const meta=part(bundle,'meta');
+  const { $chunks:groups }=meta;
+  const matches=meta['matchups.json'],routes=matches.$routes;
+  assert.ok(routes,'other tools can resolve the report links before loading all matchup data');
+  assert.deepEqual(matches,[]);
+  applySlice(meta,part(bundle,'matchups'));
+  assert.equal(matches.$routes,routes);
+  assert.deepEqual(matches,files['matchups.json']);
+  assert.equal(groups['c30-UTG'],groups['c20-SB']);
+  assert.equal(groups['c30-UTG'],'p-open');
+  // The bounty timeline spans the same eight starting stacks at different
+  // stages. Download one series per format, including its FT seat rotations.
+  for(const ids of [
+    ['k11969','k11587','k10204','k12471','k17128'],
+    ['t11601','t10275','t9524','t12265','t17636'],
+  ]){
+    const keys=ids.map(id=>groups[id+'-BB-BTN-jam']);
+    assert.ok(keys.every(Boolean));
+    assert.equal(new Set(keys).size,1);
+  }
+  assert.equal(groups['f17125-BTN'],groups['f17129-BTN']);
+  const memo=new Map(),decoded=readSlices(data,index,manifest,unpackStudy,memo);
+  assert.deepEqual(Object.keys(decoded),Object.keys(files));
+  assert.equal(memo.size,0);
+  let end=0;
+  for(const [a,b] of Object.values(index)){
+    assert.equal(a,end);
+    assert.ok(b>a);
+    end=b;
+  }
+  assert.equal(end,data.length);
+  for(const [name,src] of Object.entries(files)){
+    assert.deepEqual(Object.keys(decoded[name]),Object.keys(src));
+    for(const [id,row] of Object.entries(src)){
+      if(row.hands)assert.ok(index[groups[id]],name+' / '+id);
+      const stored=decoded[name][id];
+      assert.deepEqual(stored,row,name+' / '+id);
+      assert.deepEqual(Object.keys(stored),Object.keys(row),name+' / '+id);
+      memo.clear();
+    }
+  }
+  const cost=s=>gzipSync(s).length;
+  const initial=cost(data.slice(...index.meta))+cost(data.slice(...index['p-open']));
+  assert.ok(initial<cost(data)/8,'an opening book should avoid the full solver download');
+});

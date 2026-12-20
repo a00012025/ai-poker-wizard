@@ -25,14 +25,21 @@ export function enableCopy(studyText,signal){
     const label=button.querySelector('span');
     const view=document.getElementById('view');
     const path=location.hash?view.querySelector('[data-link]')?.dataset.link:location.pathname.replace(/\/$/,'');
-    // Generate the same text as the public .md route during the original user gesture.
-    const text=(path&&studyText(path))||view.innerText+'\n\n'+location.href;
+    const fallback=()=>view.innerText+'\n\n'+location.href;
+    const content=(path&&studyText(path))||fallback();
+    const text=typeof content==='string'?content:content.catch(fallback);
     clearTimeout(reset);
     try{
-      await navigator.clipboard.writeText(text);
+      if(typeof text==='string')await navigator.clipboard.writeText(text);
+      else if(navigator.clipboard?.write&&typeof ClipboardItem==='function'){
+        // Keep the click's user activation while the server supplies the
+        // canonical tool explanation, including data outside this panel.
+        const item=new ClipboardItem({'text/plain':text.then(t=>new Blob([t],{type:'text/plain'}))});
+        await navigator.clipboard.write([item]);
+      }else await navigator.clipboard.writeText(await text);
       label.textContent='已複製 ✓';
     }catch{
-      manualCopy(text);
+      manualCopy(await text);
     }
     reset=setTimeout(()=>{label.textContent='複製文章';},2200);
   },{signal});

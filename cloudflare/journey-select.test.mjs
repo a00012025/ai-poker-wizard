@@ -3,6 +3,19 @@ import test from 'node:test';
 import nodes from './study/data.js';
 import {trees,treeText,starts,openingId} from './study/journey.js';
 
+test('the tree can list available openers before any hand weights have arrived',async()=>{
+  const {indexStarts}=await import('./study/journey-select.js');
+  const source=Object.fromEntries(['c30-BTN','c30-SB','c30-BB-BTN'].map(id=>[id,{
+    ...nodes[id],hasMass:id!=='c30-SB',
+    get mass(){throw Error('read weights before selecting '+id);},
+    get hands(){throw Error('read EV before selecting '+id);},
+  }]));
+  const index=indexStarts(source);
+  assert.deepEqual(index.starts,['c30-BTN']);
+  assert.equal(index.origin('c30-BB-BTN').seat,'BTN');
+  assert.equal(index.origin('c30-SB'),null);
+});
+
 test('table labels follow the actual solution and seat order, including reference and field keys',()=>{
   assert.match(trees.f8024,/ChipEV.*Single Size.*11bb/);
   assert.equal(trees.f8024.match(/11/g).length,1);

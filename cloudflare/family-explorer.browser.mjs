@@ -43,9 +43,11 @@ test('a selected hand and its marker survive switching axes, choosing a differen
   assert.equal(await selected.getAttribute('data-fx-row'),'c30-BTN');
   assert.equal(await selected.locator('.fx-mark').count(),0);
   await page.locator('[data-fx-hand="QQ"]').click();
+  await selected.locator('.fx-mark').waitFor();
   assert.equal(await selected.locator('.fx-mark').count(),1);
   await path();
   await page.locator('[data-fx-select="family"]').selectOption('mono');
+  await page.waitForURL(origin+'/study/compare-flops/board/c30-BTN/mono/ip/QQ');
   await page.locator('[data-fx-select="combo"]').selectOption('QdQc');
   assert.equal(await selected.locator('.fx-rate').innerText(),'30.8%');
   await page.locator('[data-fx-variant]').click();
@@ -55,6 +57,7 @@ test('a selected hand and its marker survive switching axes, choosing a differen
   await page.locator('[data-fx-select="family"]').selectOption('aceDry');
   await page.locator('[data-fx-select="combo"]').selectOption('QsQc');
   await page.locator('[data-fx-axis="spot"]').click();
+  await page.waitForURL(origin+'/study/compare-flops/spot/c30-BTN/aceDry/ip/QQ/QsQc');
   assert.equal(await row.count(),13);
   await page.locator('[data-fx-row="run"]').click();
   await page.locator('.fx-details summary').click();

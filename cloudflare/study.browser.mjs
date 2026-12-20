@@ -183,6 +183,7 @@ test('the tools directory is browsable before research downloads and handing off
   assert.equal(requests,1);
   await page.locator('[data-copy-article]').click();
   const expected=await (await site.fetch(new Request(page.url()+'.md'))).text();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.copies),[expected]);
 });
 
@@ -419,6 +420,7 @@ test('copy follows the selected tool state, and the text index remains usable wh
   await page.locator('#depth-lab select').first().selectOption('CO');
   assert.match(page.url(),/\/study\/ladder\/CO\//);
   await copy.click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await (await site.fetch(new Request(page.url()+'.md'))).text());
   await page.goto('https://ai-poker-wizard.app/study/index/equity');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));
@@ -489,6 +491,7 @@ test('lesson examples follow the current node until the reader explicitly picks 
   await page.locator('[data-material=hands]>summary').click();
   const hand=page.locator('[data-ev-hand]'),picker=page.locator('[data-ev-node]');
   const current=async name=>{
+    await page.locator('[data-material=hands] [aria-busy=true]').waitFor({state:'hidden'});
     assert.equal(await hand.inputValue(),name);
     assert.equal(await page.locator('.ev-lab [data-hand][aria-pressed=true]').getAttribute('data-hand'),name);
     assert.match(page.url(),/lesson\/core-bvb$/);
@@ -556,6 +559,7 @@ test('the opening lesson follows a depth in the article and another outside its 
   await table.locator('.replay-head select').selectOption('0');
   await check(4);
   await table.locator('.replay-head select').selectOption('4');
+  await p.locator('[data-material=hands] [aria-busy=true]').waitFor({state:'hidden'});
   assert.match(await heading.innerText(),/^BB 2bb/);
   assert.match(p.url(),/\/open-micro$/);
 });
@@ -606,4 +610,57 @@ test('a rotation article opens its actual final-table pressure pair',async t=>{
   await panel.locator('.seat-rotation').waitFor({timeout:6000});
   assert.equal(await panel.locator('[data-link^="/study/pressure/"]').first().getAttribute('data-link'),'/study/pressure/t1053/2/0');
   assert.ok(p.url().endsWith('/study/lesson/rotation-lojack'));
+});
+
+test('opening a tool starts its menu in parallel, with no prior solver download or repeat between tools',async t=>{
+  const page=await article(t,'',390);
+  const requests=[];
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(path.includes('/study/assets/'))requests.push(path.split('/')[3]);
+  });
+  await page.locator('nav a[href="#tools"]').click();
+  await page.locator('.tool-rows').first().waitFor();
+  assert.deepEqual(requests,[]);
+  const gate=Promise.withResolvers();
+  t.after(gate.resolve);
+  await page.route('**/study.js',async route=>{
+    await gate.promise;
+    return route.fallback();
+  });
+  const menu=page.waitForResponse(/\/study\/assets\/meta\//,{timeout:4000});
+  await page.locator('.tool-rows a[href="#ranges"]').click();
+  assert.equal((await menu).status(),200);
+  assert.equal(await page.locator('.pair-grid').count(),0);
+  gate.resolve();
+  await page.locator('.ev-hands [data-hand]').first().waitFor({state:'attached'});
+  const first=requests.slice();
+  assert.equal(first.filter(k=>k==='meta').length,1);
+  assert.ok(first.every(k=>['meta','solutions','partition'].includes(k)||k.startsWith('p-equal-')));
+  await page.locator('.tool-crumb').click();
+  await page.locator('.tool-rows a[href="#ranges"]').click();
+  await page.locator('.ev-hands [data-hand]').first().waitFor({state:'attached'});
+  assert.deepEqual(requests,first);
+});
+
+test('a failed hand slice can be retried without a second research download',async t=>{
+  const page=await article(t,'core-rfi',390);
+  let attempts=0,programs=0;
+  page.on('request',request=>{
+    if(new URL(request.url()).pathname==='/study.js')programs++;
+  });
+  await page.route('**/study/assets/p-open/**',route=>{
+    if(++attempts===1)return route.fulfill({status:503,body:'unavailable'});
+    return route.fallback();
+  });
+  const panel=page.locator('[data-material=hands]');
+  await panel.locator('summary').click();
+  const retry=panel.getByRole('button',{name:'重新載入'});
+  await retry.waitFor();
+  assert.equal(await page.locator('.reading-title').count(),1);
+  await retry.click();
+  await panel.locator('.ev-lab').waitFor();
+  assert.equal(attempts,2);
+  assert.equal(programs,1);
+  assert.match(page.url(),/lesson\/core-rfi$/);
 });

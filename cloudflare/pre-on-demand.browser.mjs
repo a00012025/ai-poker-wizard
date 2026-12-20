@@ -1,0 +1,177 @@
+import {after,before,test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {bundleSite} from './bundle-site.mjs';
+
+let browser,site;
+before(async()=>{
+  ({default:site}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64')));
+  browser=await chromium.launch();
+});
+after(()=>browser?.close());
+
+async function open(t,path){
+  const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const errors=[],chunks=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    const key=url.pathname.match(/^\/study\/assets\/(p-[^/]+)\//)?.[1];
+    if(key)chunks.push(key);
+    const r=await site.fetch(new Request(url));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  await page.goto('https://ai-poker-wizard.app/study/'+path);
+  async function ready(path,hand){
+    await page.waitForFunction(({path,hand})=>location.pathname==='/study/'+path&&
+      document.querySelector('[data-ev-hand]')?.value===hand,{path,hand});
+    assert.deepEqual(errors,[]);
+  }
+  return {page,chunks,ready};
+}
+
+async function holdAsset(page,pattern){
+  const hold=Promise.withResolvers();
+  await page.route('**/study/assets/'+pattern+'/*.txt',async route=>{
+    await hold.promise;
+    await route.fallback();
+  },{times:1});
+  return hold.resolve;
+}
+
+test('a locked hand compares first-in tables without downloading every response tree',async t=>{
+  const path='ladder/BTN/17/A5s';
+  const {page,chunks,ready}=await open(t,path);
+  await ready(path,'A5s');
+  assert.deepEqual(chunks,['p-open']);
+  const release=await holdAsset(page,'p-single');
+  try{
+    await page.locator('[data-book=single]').click();
+    const busy=page.locator('[aria-busy=true]:has([data-book=multi])');
+    await busy.waitFor();
+    // The 20bb button belongs to the still-visible Multi Size book.
+    await page.locator('[data-d="20"]').click();
+    assert.equal(await busy.count(),0);
+    await ready(path.replace('17','20'),'A5s');
+    await page.locator('[data-d="17"]').click();
+    await ready(path,'A5s');
+  }finally{
+    release();
+  }
+  await page.locator('[data-book=single]').click();
+  await ready(path.replace('17','16')+'/single','A5s');
+  assert.deepEqual(chunks,['p-open','p-single']);
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.book),'single');
+  await page.locator('[data-d="160"]').click();
+  await page.locator('[data-ev-hand]').selectOption('KQo');
+  await ready('ladder/BTN/160/KQo/single','KQo');
+  await page.locator('[data-book=multi]').click();
+  await ready('ladder/BTN/17/KQo','KQo');
+  assert.deepEqual(chunks,['p-open','p-single']);
+});
+
+test('an entire depth sweep starts with the selected seat and its comparison, then follows a new stack',async t=>{
+  const path='pair/30/CO/SB/2/depth/shove/AJo';
+  const {page,chunks,ready}=await open(t,path);
+  await ready(path,'AJo');
+  assert.ok(chunks.length>0&&chunks.length<=2,chunks.join(','));
+  assert.ok(await page.locator('[data-sweep]').count()>10);
+  const initial=chunks.length;
+  await page.locator('[data-sweep="80"]').click();
+  await ready(path.replace('30','80'),'AJo');
+  assert.ok(chunks.length>initial);
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.sweep),'80');
+  const beforeOpening=chunks.length;
+  const rows=page.locator('.ev-compare [data-node]');
+  assert.equal(await rows.count(),0);
+  await page.locator('.ev-more>summary').click();
+  await rows.first().waitFor();
+  assert.equal(await rows.count(),await page.locator('[data-sweep]').count());
+  assert.ok(chunks.length>beforeOpening);
+  assert.ok(chunks.every(key=>key.startsWith('p-equal-')));
+});
+
+test('changing the 40bb HJ response size retains the actual BB branch without fetching another depth',async t=>{
+  const path='pair/40/HJ/BB/3/opener/flat/AA';
+  const {page,chunks,ready}=await open(t,path);
+  await ready(path,'AA');
+  const large='br-c40-BB-HJ-R14';
+  await page.locator('[data-size-path="'+large+'"]').click();
+  await ready(path+'/'+large,'AA');
+  assert.equal(await page.locator('[data-filter=variant]').inputValue(),large);
+  assert.match(await page.locator('.ev-path').innerText(),/14bb/);
+  assert.equal(chunks.length,1);
+});
+
+test('visible seats stay selectable while the depth comparison is in flight',async t=>{
+  const path='pair/30/CO/SB/2/opener/shove/AJo';
+  const {page,ready}=await open(t,path);
+  await ready(path,'AJo');
+  const release=await holdAsset(page,'p-equal-*');
+  try{
+    await page.locator('[data-filter=axis]').selectOption('depth');
+    await page.locator('#range-view[aria-busy=true]').waitFor();
+    await page.locator('[data-sweep=HJ]').click();
+    assert.equal(await page.locator('[data-filter=axis]').inputValue(),'opener');
+    await ready(path.replace('CO','HJ'),'AJo');
+    await page.locator('.spot-grids>summary').click();
+    const labels=page.locator('[data-labels]');
+    await labels.check();
+    await page.locator('[data-sweep=CO]').click();
+    assert.ok(await labels.isChecked());
+    await labels.uncheck();
+    await page.locator('[data-sweep=HJ]').click();
+    assert.equal(await labels.isChecked(),false);
+  }finally{
+    release();
+  }
+});
+
+test('blind models and squeeze continuations retain the chosen hand across downloads',async t=>{
+  const path='extra/b/bc30-C-R3.5/A5s';
+  const {page,chunks,ready}=await open(t,path);
+  await ready(path,'A5s');
+  assert.equal(chunks.length,1);
+  const release=await holdAsset(page,'p-pko-*');
+  try{
+    await page.locator('[data-filter=model]').selectOption('PKO');
+    await page.locator('#range-view[aria-busy=true]').waitFor();
+    await page.locator('[data-cat=sq]').click();
+    await page.locator('[data-id="sq30-CO-BTN-BB-jam"]').waitFor();
+    await page.locator('[data-cat=b]').click();
+    assert.equal(await page.locator('#range-view').getAttribute('aria-busy'),'true');
+  }finally{
+    release();
+  }
+  await ready('extra/b/bp25-C-R3.25/A5s','A5s');
+  assert.ok(chunks.length>1);
+  await page.locator('[data-cat=sq]').click();
+  await page.locator('[data-id="sq30-CO-BTN-BB-jam"]').waitFor();
+  await page.locator('[data-ev-hand]').selectOption('66');
+  await page.locator('[data-id="sq30-CO-BTN-BB-jam"]').click();
+  await ready('extra/sq/sq30-CO-BTN-BB-jam/66','66');
+  await page.locator('[data-cat=cold]').click();
+  await ready('extra/cold/x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5/22','22');
+  assert.equal(await page.locator('[data-filter=aggressor]').inputValue(),'SB');
+});
+
+test('the payout comparison switches among the six loaded models without a second round trip',async t=>{
+  const path='payout/first/SB/all/raise/p25';
+  const {page,chunks,ready}=await open(t,path);
+  await page.locator('[data-ev-hand]').waitFor();
+  assert.equal(chunks.length,1);
+  assert.ok(chunks[0].startsWith('p-pko-'));
+  const locked=path.replace('all','A5s');
+  await page.locator('[data-ev-hand]').selectOption('A5s');
+  await ready(locked,'A5s');
+  const initial=chunks.length;
+  assert.ok(initial>1&&initial<=6);
+  assert.equal(await page.locator('[data-model]').count(),6);
+  await page.locator('[data-model=ift]').click();
+  await ready(locked.replace('p25','ift'),'A5s');
+  assert.equal(chunks.length,initial);
+  await page.locator('[data-filter=spot]').selectOption('limp');
+  await ready('payout/limp/SB/A5s/raise/ift','A5s');
+  assert.equal(await page.locator('[data-model=ift]').getAttribute('aria-pressed'),'true');
+});

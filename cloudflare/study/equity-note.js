@@ -1,12 +1,9 @@
 import charts from './equity.json' with {type:'json'};
 import nodes from './data.js';
 import {thinRange} from './insights.js';
+import {fractionalRange} from './equity-weight.js';
 
-// Compact curves normally store whole percentages. A nonacting range that
-// would disappear entirely keeps its small, positive weights in percent.
-export function fractionalRange(rows){
-  return !!rows?.length&&rows.every(([,,w])=>w>0&&w<.5);
-}
+export {fractionalRange};
 
 export function weightPercent(w){
   if(!(w>0&&w<.5))return w+'%';
@@ -30,7 +27,8 @@ export function equityNote(id,{inspectWeights=true}={}){
   }
   if(inspectWeights&&scene&&node){
     const seat=Object.keys(scene.players).find(pos=>pos!==node.actor);
-    if(fractionalRange(scene.players[seat]?.rows)){
+    const other=scene.players[seat];
+    if(other?.thin??fractionalRange(other?.rows)){
       const street=scene.board.length===6?1:2,parent=nodes[node.parent];
       const checked=scene.line[street]==='X'&&parent?.actor===seat;
       const rate=checked&&parent.actions.find(a=>a.code==='X')?.freq;

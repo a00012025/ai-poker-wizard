@@ -58,12 +58,18 @@ export function nearby(rows,selected,metric){
   neighbors.sort((a,b)=>b.samePrice-a.samePrice||b.flow.reversal-a.flow.reversal||
     Math.abs(b.flow.delta)-Math.abs(a.flow.delta)||Math.abs(b.flow.other)-Math.abs(a.flow.other));
   const {left,right,flow}=neighbors[0];
+  return {rows,left,right,flow};
+}
+
+// The winner depends only on action totals. Inspect the two hand tables once chosen.
+export function exampleHand({left,right,flow}){
+  const metric=flow.primary;
   const candidates=Object.keys(tone).filter(k=>k!==metric&&k!==flow.secondary);
   for(const secondary of [flow.secondary,...candidates]){
     const combo=switchingHand(left.n,right.n,metric,secondary);
-    if(combo)return {rows,left,right,flow,combo:{...combo,secondary}};
+    if(combo)return {...combo,secondary};
   }
-  return {rows,left,right,flow,combo:null};
+  return null;
 }
 
 export const ratePair=(a,b)=>percent(a)+' → '+percent(b);

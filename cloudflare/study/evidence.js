@@ -11,6 +11,7 @@ import nodes from "./data.js";
 import {renderComposition} from './composition.js';
 import {renderOpposition} from './opposition.js';
 import {renderPostcombo} from './postcombo.js';
+import {withDecisions} from './on-demand.js';
 
 export function strategyRows(node, key) {
   const hand = node.hands[key];
@@ -220,8 +221,7 @@ function compare(group, current, key) {
       <span><b>${i+1}　${inlineCards(caption(node))}</b><small>${stageText(node)}</small></span>
       <span>${freq?bar(node,freq)+actionMix(node,freq):mainAction(node,key)}</span></button>`;
   });
-  return `<summary>${key} 在其他情境怎麼打？</summary>
-    <small>點選一列切換情境。位置、籌碼或行動線可能同時改變。</small>
+  return `<small>點選一列切換情境。位置、籌碼或行動線可能同時改變。</small>
     <div class="ev-compare">${buttons.join('')}</div>`;
 }
 
@@ -237,7 +237,7 @@ function shell(){
       <div class="ev-picker"></div>
     </div>
     <details class="ev-edge"></details>
-    <details class="ev-more"></details>
+    <details class="ev-more"><summary></summary><div></div></details>
     <details><summary>哪些牌組成這個範圍？</summary><div class="ev-composition"></div></details>
     <details><summary>這手牌會擋到對手哪些組合？</summary><div class="ev-opposition"></div></details>
     <details><summary>比較花色、聽牌與阻擋效果</summary><div class="ev-post"></div></details>
@@ -287,14 +287,27 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     el.textContent='本篇節點資料不完整，暫時無法比較。';
     return;
   }
+  withDecisions(el,[nodeIds[0]],()=>mountEvidence(el,nodeIds,group,initialHand,inTree,onHand));
+}
+
+function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
   let index=0,choice=-1,raw=false;
   let suggest=typeof initialHand==='function'?initialHand:null;
-  let key=suggest?suggest(group[0]):initialHand||initialClass(group[0]),filter=shape(key),rank=key[0];
+  let key=suggest?null:initialHand||initialClass(group[0]),filter,rank=key?.[0];
   el.innerHTML=shell();
   const root=el.querySelector('.ev-lab'),get=s=>root.querySelector(s);
+  // Captions use the public metadata. Only an expanded comparison needs
+  // the hand at every decision, including duplicate entries in lesson order.
+  const more=get('.ev-more'),comparison=more.querySelector('div');
+  more.hidden=group.length===1;
+  function compareAll(){
+    if(!more.open)return;
+    withDecisions(comparison,nodeIds,()=>{comparison.innerHTML=compare(group,index,key);});
+  }
+  more.ontoggle=compareAll;
   function show(i=0){
     index=i;
-    if(suggest){key=suggest(group[index]);rank=key[0];}
+    if(suggest){key=suggest(group[index],index);rank=key[0];}
     choice=-1;
     if(filter!=='all')filter=shape(key);
     const node=group[index];
@@ -306,6 +319,13 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     get('.ev-hand').innerHTML=`<label>指定手牌 ${handSelect(node,key)}</label>`;
     picker();
     refresh();
+  }
+  function select(i,scroll=false){
+    withDecisions(root,[nodeIds[i]],()=>{
+      show(i);
+      get('[data-ev-node]').focus({preventScroll:true});
+      if(scroll)get('.ev-top').scrollIntoView({block:'start'});
+    });
   }
   function picker(){
     get('.ev-picker').innerHTML=handPicker(group[index],key,choice,filter,rank)+'<div class="ev-peek"></div>';
@@ -343,8 +363,8 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
       <button data-ev-show>看明細 ↑</button>`;
     get('.ev-edge').innerHTML=contrast(node,key);
     get('.ev-edge').hidden=!get('.ev-edge').firstChild;
-    get('.ev-more').hidden=group.length===1;
-    if(group.length>1)get('.ev-more').innerHTML=compare(group,index,key);
+    more.querySelector('summary').textContent=key+' 在其他情境怎麼打？';
+    compareAll();
     for(const [cls,render] of [['composition',renderComposition],['opposition',renderOpposition],['post',renderPostcombo]]){
       const view=get('.ev-'+cls);
       render(view,node,key,focusDetail);
@@ -384,20 +404,13 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
   root.onchange=event=>{
     if(event.target.matches('[data-post-rank]'))chooseRank(event.target.value);
     if(event.target.matches('[data-ev-hand]'))setHand(event.target.value);
-    if(event.target.matches('[data-ev-node]')){
-      show(+event.target.value);
-      get('[data-ev-node]').focus({preventScroll:true});
-    }
+    if(event.target.matches('[data-ev-node]'))select(+event.target.value);
   };
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;
     if(button.dataset.peer)focusDetail(button.dataset.peer);
-    if(button.dataset.node!=null){
-      show(+button.dataset.node);
-      get('[data-ev-node]').focus({preventScroll:true});
-      get('.ev-top').scrollIntoView({block:'start'});
-    }
+    if(button.dataset.node!=null)select(+button.dataset.node,true);
     if(button.hasAttribute('data-ev-value')){
       raw=!raw;
       refresh();

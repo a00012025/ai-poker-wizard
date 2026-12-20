@@ -141,3 +141,13 @@ test('table URLs retain query order, empty fields and distinct action lines with
   assert.deepEqual(unpackStudy(data).nodes,nodes);
   assert.ok(data.length<prefix.length*Object.keys(nodes).length);
 });
+
+test('moving a lazy field onto an existing browser object caches its first read on the receiver',()=>{
+  const source={nodes:{spot:{actions:[],hands:{QQ:{reach:1,freq:[],ev:[]}}}}};
+  const {spot}=unpackStudy(packStudy(source)).nodes;
+  const mounted=Object.defineProperties({},Object.getOwnPropertyDescriptors(spot));
+  assert.equal(typeof Object.getOwnPropertyDescriptor(mounted,'hands').get,'function');
+  const once=mounted.hands;
+  assert.equal(mounted.hands,once);
+  assert.equal(Object.getOwnPropertyDescriptor(mounted,'hands').value,once);
+});

@@ -2,62 +2,39 @@ import {share} from './share.js';
 import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 import {seats,selectControl} from './pair-grid.js';
-import {renderEvidence,matrixCells} from './evidence.js';
-import {actionShares} from './strategy-profile.js';
-import {finalOpening,finalOpeningPanel,finalOpeningText} from './final-opening.js';
-export {actionShares};
+import {renderEvidence} from './evidence.js';
+import {withDecisions} from './on-demand.js';
+import {actionShares,lineKey,lineName,handOptions} from './strategy-profile.js';
+import {finalOpening,finalOpeningIds,finalOpeningPanel,finalOpeningText} from './final-opening.js';
+export {actionShares,lineKey,lineName};
 
 import {actionColors} from './action-colors.js';
 import {events,describe,historyText,stageText} from './notation.js';
 
 const numeric=x=>(x*100).toFixed(1)+'%';
 const labels={fold:'蓋牌',call:'跟注／補盲／過牌',raise:'非全下加注',jam:'全下'};
-const exact=new Map();
-const index=new Map(tables.map(t=>['MTTGeneral_ICM8m'+t.field+'PT'+t.stage+'/'+t.stacks,t]));
-
-export function lineKey(n){
-  const actions=n.line[0].split('-');
-  const live=actions.filter(x=>x&&x!=='F');
-  if(!live.length)return n.actor;
-  const first=seats[actions.indexOf(live[0])];
-  if(live.length===1&&live[0]==='C'&&n.actor==='BB')return 'BB-limp';
-  if(live.some(c=>!c.startsWith('R')))return;
-  const parent=nodes[n.parent];
-  const code=live.at(-1);
-  const primary=parent?.actions.filter(a=>a.code.startsWith('R')&&!a.jam)
-    .sort((a,b)=>b.freq-a.freq)[0];
-  const suffix=parent?.actions.find(a=>a.code===code)?.jam?'-jam':
-    primary&&primary.code!==code?'-size'+code.slice(1):'';
-  if(live.length===1&&n.actor==='BB')return 'BB-'+first+suffix;
-  if(first!=='BTN'||actions[6]!=='F')return;
-  if(live.length===2&&n.actor==='BTN')return 'BTN-BB3'+suffix;
-  if(live.length===3&&n.actor==='BB'&&!parent?.line[0].includes('RAI'))return 'BB-BTN4'+suffix;
-}
-
-for(const [id,n] of Object.entries(nodes)){
-  if(n.board)continue;
-  const key=lineKey(n);
-  if(!key)continue;
-  const table=index.get(n.gametype+'/'+n.stacks);
-  if(table)table.lines[key]??=id;
-  if(n.mode==='ChipEV'&&!id.startsWith('x-'))exact.set(n.stacks+'/'+key,id);
+// The tool can be imported while the pressure table array is still empty.
+// Join each exact table only after the selected route has supplied the data.
+let exact;
+export function strategyTables(){
+  if(!exact&&tables.length){
+    exact=new Map();
+    const index=new Map(tables.map(t=>['MTTGeneral_ICM8m'+t.field+'PT'+t.stage+'/'+t.stacks,t]));
+    for(const [id,n] of Object.entries(nodes)){
+      if(n.board||n.mode==='PKO')continue;
+      const key=lineKey(n);
+      if(!key)continue;
+      const table=index.get(n.gametype+'/'+n.stacks);
+      if(table)table.lines[key]??=id;
+      if(n.mode==='ChipEV'&&!id.startsWith('x-'))exact.set(n.stacks+'/'+key,id);
+    }
+  }
+  return tables;
 }
 
 export function baseline(t,key){
-  return exact.get(t.stacks+'/'+key);
-}
-
-export function lineName(key){
-  const [seat,other]=key.split('-');
-  if(!other)return seat+' 開池決策';
-  if(other==='limp')return 'BB 對 SB 補盲';
-  const size=key.split('-size')[1];
-  if(size)return lineName(key.split('-size')[0])+'到 '+size+'bb';
-  const jam=key.endsWith('-jam');
-  if(other==='BB3'||other==='BTN4'){
-    return seat+' 對 '+(other==='BB3'?'BB 3bet':'BTN 4bet')+(jam?' 全下':'');
-  }
-  return seat+' 對 '+other+(jam?' 直接推':' 開池');
+  strategyTables();
+  return exact?.get(t.stacks+'/'+key);
 }
 
 function variants(t,final,key){
@@ -87,27 +64,32 @@ function row({id,title,table},t,hand,h,v,metric){
     <span class="icm-bar" title="${distribution}">${mix}</span><b>${value}</b></button>`;
 }
 
-export function comparison(t,h,v,final,{spot,hand,metric}){
+export function comparison(t,h,v,final,{spot,hand,metric},panel=(_ids,render)=>render()){
   const data=variants(t,final,spot);
   const render=d=>row(d,t,hand,h,v,metric);
   const primary=data.filter(d=>!d.table||d.table===t);
   const more=data.filter(d=>d.table&&d.table!==t);
-  const formats=final?finalOpeningPanel(finalOpening(t,spot,hand,baseline(t,spot)),metric):'';
+  const reference=baseline(t,spot);
+  const ids=final&&finalOpeningIds(t,spot,reference);
+  const formats=ids?`<details class="risk-extra opening-formats" data-panel="opening-formats">
+    <summary>同桌開池比較 · ChipEV、一般賽、PKO</summary>
+    ${panel(ids,()=>finalOpeningPanel(finalOpening(t,spot,hand,reference),metric))}</details>`:'';
   const detail=final?'各組籌碼依 UTG 到 BB 排列，另列三組基準桌及 BTN 碼量相同的配置。':'固定八家籌碼，對照各階段有收錄的解。';
-  return primary.map(render).join('')+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
-    <small>${detail}</small>${more.map(render).join('')}</details>`:'');
+  const group=items=>panel(hand?items.map(d=>d.id):[],()=>items.map(render).join(''));
+  return group(primary)+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
+    <small>${detail}</small>${group(more)}</details>`:'');
 }
 
-const samples=Object.fromEntries(matrixCells(nodes['c30-UTG']).map(({name})=>[name,name]));
 const base='https://ai-poker-wizard.app/study/';
 
 export function selection(t,h,v,preferred={}){
+  strategyTables();
   const lines=Object.keys(t.lines);
   const opener=seats[h===7?v:h];
   const defaults=h===7?'BB-'+opener:opener;
   return {
     spot:[preferred.spot,defaults].find(k=>lines.includes(k))||lines[0],
-    hand:Object.hasOwn(samples,preferred.hand)?preferred.hand:'',
+    hand:Object.hasOwn(handOptions,preferred.hand)?preferred.hand:'',
     metric:Object.hasOwn(labels,preferred.metric)?preferred.metric:'raise'
   };
 }
@@ -116,9 +98,9 @@ export function strategyPreset(parts){
   if(!Array.isArray(parts)||![7,8].includes(parts.length)||!parts.every(p=>typeof p==='string'))return null;
   const [kind,id,h,v,spot,hand,metric,view]=parts;
   if(kind!=='strategy'||h===v||![h,v].every(x=>/^[0-7]$/.test(x)))return null;
-  const t=tables.find(x=>x.id===id);
+  const t=strategyTables().find(x=>x.id===id);
   if(!t||!Object.hasOwn(t.lines,spot)||!Object.hasOwn(labels,metric))return null;
-  if(hand!=='all'&&!Object.hasOwn(samples,hand))return null;
+  if(hand!=='all'&&!Object.hasOwn(handOptions,hand))return null;
   if(parts.length===8&&(view!=='timeline'||t.stage!=='FT'||!t.track))return null;
   return {id,hero:+h,villain:+v,spot,hand:hand==='all'?'':hand,metric,final:t.stage==='FT'&&!view};
 }
@@ -131,7 +113,7 @@ function path(t,h,v,final,{spot,hand,metric}){
 // The pressure axis (BF or RP) and the action axis have independent units.
 export function featuredStrategy(lesson){
   const {id,hero,villain,metric:pressureMetric}=lesson.rotation;
-  const table=tables.find(t=>t.id===id);
+  const table=strategyTables().find(t=>t.id===id);
   const preset=selection(table,hero,villain,{hand:lesson.focus,metric:lesson.bountyStudy?.metric});
   return {id,hero,villain,pressureMetric,...preset,link:path(table,hero,villain,true,preset)};
 }
@@ -168,12 +150,12 @@ export function strategyText(parts){
 }
 
 export function strategyPanel(el,t,h,v,final,preferred={}){
+  const state=selection(t,h,v,preferred);
   const lines=Object.keys(t.lines);
   if(!lines.length){
     el.innerHTML='<p>這桌只收錄對位壓力。要比較翻前範圍，請在千人賽勾選「只看附策略的配置」。</p>';
     return;
   }
-  const state=selection(t,h,v,preferred);
   function draw(){
     const {spot}=state;
     const id=t.lines[spot];
@@ -182,7 +164,7 @@ export function strategyPanel(el,t,h,v,final,preferred={}){
     const desc=ref?'ChipEV 對照保持八家籌碼相同。'+(nodes[ref].gametype==='MTTGeneral_8m'?'非等碼採 Single Size 解。':'')+
       '下注尺寸和到達範圍可能不同。':'沒有相同籌碼分布和行動類型的 ChipEV 解。';
     const filters=selectControl(state,'spot','行動線',Object.fromEntries(lines.map(k=>[k,lineName(k)])))+
-      selectControl(state,'hand','手牌',{'':'全範圍',...samples})+
+      selectControl(state,'hand','手牌',{'':'全範圍',...handOptions})+
       selectControl(state,'metric','比較行動',labels);
     const allOpen=el.querySelector('[data-panel=variants]')?.open;
     const wasOpen=el.querySelector('.risk-details')?.open;
@@ -201,13 +183,24 @@ export function strategyPanel(el,t,h,v,final,preferred={}){
     const details=el.querySelector('.risk-details');
     function refreshComparison(open){
       el.querySelector('.strategy-share').innerHTML=share(path(t,h,v,final,state));
-      el.querySelector('.icm-rows').innerHTML=comparison(t,h,v,final,state);
-      const others=el.querySelector('[data-panel=variants]');
-      if(others)others.open=!!open;
-      const formats=el.querySelector('[data-panel=opening-formats]');
-      if(formats){
-        formats.open=!!preferred.formatsOpen;
-        formats.ontoggle=()=>{preferred.formatsOpen=formats.open};
+      const rows=el.querySelector('.icm-rows');
+      const groups=[];
+      rows.innerHTML=comparison(t,h,v,final,state,(ids,render)=>{
+        groups.push({ids,render});
+        return `<div data-comparison="${groups.length-1}"></div>`;
+      });
+      for(const box of rows.querySelectorAll('[data-comparison]')){
+        const {ids,render}=groups[box.dataset.comparison];
+        const show=()=>withDecisions(box,ids,()=>{box.innerHTML=render()});
+        const section=box.parentElement;
+        if(section===rows){show();continue;}
+        const formats=section.dataset.panel==='opening-formats';
+        section.open=!!(formats?preferred.formatsOpen:open);
+        section.ontoggle=()=>{
+          if(formats)preferred.formatsOpen=section.open;
+          if(section.open&&!box.childElementCount)show();
+        };
+        if(section.open)show();
       }
     }
     function changeHand(hand){

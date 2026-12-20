@@ -13,6 +13,9 @@ import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';
 import {figure} from './figures.js';
 import {bookDepths,openingID,stems} from './opening-book.js';
 import {classes} from './hand-classes.js';
+import {lessonExample} from './learning.js';
+import {lessonEquity} from './equity-lines.js';
+import {featuredStrategy} from './strategy-panel.js';
 
 function support(id,name){
   return `<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`;
@@ -118,9 +121,13 @@ function openingData(l){
 }
 
 export function readerData(lesson){
-  const {id,topic,focus,openingStudy,nodeIds}=lesson;
+  const {id,topic,focus,openingStudy,nodeIds,rotation,matchup,family}=lesson;
+  const group=nodeIds?.map(id=>nodes[id]);
+  const examples=group?.length?group.map(lessonExample(lesson,group)):undefined;
+  const spectrum=lesson.spectrum?lessonEquity(lesson):undefined;
+  const pressure=rotation?featuredStrategy(lesson):lesson.pressurePreset;
   return {
-    lesson:{id,topic,focus,openingStudy,nodeIds},
+    lesson:{id,topic,focus,openingStudy,nodeIds,examples,spectrum,pressure,final:!!rotation,matchup,family},
     rows:nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
     boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,

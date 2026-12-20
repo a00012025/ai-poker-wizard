@@ -1,6 +1,7 @@
 import {ratePair} from './comparison-insights.js';
 import {actionColors} from './action-colors.js';
 import nodes from './data.js';
+import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
 import {selectControl,seats,bar,keyItems,facts,note} from './pair-grid.js';
 import {renderEvidence,approximate,matrixCells} from './evidence.js';
@@ -14,11 +15,14 @@ const hands=matrixCells(nodes['c30-BTN']).map(c=>c.name);
 const percent=x=>x>0&&x<.0005?'＜0.1%':(100*x).toFixed(1)+'%';
 const names=items=>Object.fromEntries(items.map(x=>[x,x]));
 
+function decision(spot,seat,model){
+  return model+'-'+(spot==='first'?seat:spot==='limp'?'BB-limp':'BB-'+seat);
+}
+
 export function comparison(spot,seat,hand){
   const opener=spot==='limp'?'SB':seat;
-  const suffix=spot==='first'?seat:spot==='limp'?'BB-limp':'BB-'+seat;
   return Object.entries(models).map(([model,label])=>{
-    const id=model+'-'+suffix;
+    const id=decision(spot,seat,model);
     const n=nodes[id];
     const mix=hand&&(n.hands[hand]?.freq||approximate(n,hand));
     const freq={fold:0,pass:0,raise:0,jam:0};
@@ -94,7 +98,17 @@ export function payoutText(path){
 
 export function payoutLab(el,path){
   const state=(path&&parsePayout(path))||{spot:'first',seat:'SB',hand:'A5s',metric:'raise',model:'p25'};
-  function draw(keepPicker=false){
+  function draw({picker,filter,scroll}={}){
+    const {spot,seat,hand,model}=state;
+    const id=decision(spot,seat,model);
+    const ids=hand?Object.keys(models).map(k=>decision(spot,seat,k)):[id];
+    withDecisions(el,ids,()=>{
+      paint(picker===id);
+      if(filter)el.querySelector('[data-filter="'+filter+'"]')?.focus({preventScroll:true});
+      if(scroll)el.querySelector('.node-data').scrollIntoView({block:'start'});
+    });
+  }
+  function paint(keepPicker){
     const {spot,seat,hand,model}=state;
     const first=spot==='first',limp=spot==='limp',opener=limp?'SB':seat;
     const choices=actions(spot,seat);
@@ -142,17 +156,15 @@ export function payoutLab(el,path){
         ${note('比較時還要考慮什麼？','每列只看輪到這一家時的行動比例，非全下加注合計所有尺寸。換賽制時，雙方的範圍和加注尺寸都可能改變。EV 只在同一個決策點內比較。')}
         <a href="#pko-cover">看賞金如何影響範圍 →</a>
       </aside></div>${share(['payout',spot,opener,hand||'all',metric,model].join('/'))}`;
-    if(!keepPicker)renderEvidence(el.querySelector('.node-data'),[active.id],hand,false,k=>{state.hand=k;draw(true);});
+    if(!keepPicker)renderEvidence(el.querySelector('.node-data'),[active.id],hand,false,k=>{state.hand=k;draw({picker:active.id});});
     view.querySelectorAll('[data-filter]').forEach(select=>select.onchange=()=>{
       state[select.dataset.filter]=select.value;
       if(state.spot==='limp')state.seat='SB';
-      draw();
-      el.querySelector('[data-filter="'+select.dataset.filter+'"]').focus({preventScroll:true});
+      draw({filter:select.dataset.filter});
     });
     view.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>{
       state.model=b.dataset.model;
-      draw();
-      el.querySelector('.node-data').scrollIntoView({block:'start'});
+      draw({scroll:true});
     });
   }
   draw();

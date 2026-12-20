@@ -71,6 +71,7 @@ for(const [path,width,labels,marks] of examples){
       await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
     });
     await page.goto('https://ai-poker-wizard.app/study/'+path);
+    await page.locator(labels[0]).first().waitFor({state:'attached'});
     await page.evaluate(()=>{
       for(const d of document.querySelectorAll('.pressure details,.spot-grids,.ev-context details'))d.open=true;
     });
@@ -164,6 +165,7 @@ test('an equity comparison preserves its seat, suit, action and public Markdown 
   assert.equal(page.url(),base+'xr-2h/98o/80/curve/1/9d8c');
   assert.equal(await active.getAttribute('data-scene'),'xr-2h');
   await page.locator('[data-copy-article]').click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await page.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
   await page.locator('[data-eq=match]').selectOption('c30-BB3-7d6c5c');
   assert.equal(await side.innerText(),'BB');
@@ -185,6 +187,7 @@ test('a hand change from a nested picker keeps the address and clipboard on the 
   const verify=async path=>{
     assert.equal(page.url(),base+path);
     await page.locator('[data-copy-article]').click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
     const copied=await page.evaluate(()=>navigator.clipboard.readText());
     const response=await site.fetch(new Request(base+path+'.md'));
     assert.equal(response.status,200);
@@ -261,6 +264,7 @@ test('compare two suits and continue on the same seat only where the physical ha
   const base='https://ai-poker-wizard.app/study/equity/';
   await page.goto(base+'xr-call/Q8s/80/curve/0/Qc8c');
   const view=page.locator('.eq-decision');
+  await view.waitFor();
   assert.equal(await view.count(),1);
   const costs=view.locator('.suit-cost');
   assert.match(await costs.textContent(),/0\.01222bb/);
@@ -290,6 +294,7 @@ test('compare two suits and continue on the same seat only where the physical ha
   assert.match(await view.innerText(),/69\.1%/);
   assert.match(await view.innerText(),/67\.7%/);
   await page.locator('[data-copy-article]').click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await page.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
   await view.locator('[data-suit-to=xr-call]').click();
   assert.equal(page.url(),base+'xr-call/Q8s/80/curve/0/Qs8s');
@@ -328,6 +333,7 @@ test('tree filters restore the real opener and keep a narrow phone steady across
   await page.locator('[data-tree-reset]').click();
   assert.ok(page.url().startsWith(base+'t17636-BTN/'));
   await page.locator('[data-copy-article]').click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
   const copied=await page.evaluate(()=>navigator.clipboard.readText());
   assert.equal(copied,await (await site.fetch(new Request(page.url()+'.md'))).text());
   await filter('mode').selectOption('ChipEV');

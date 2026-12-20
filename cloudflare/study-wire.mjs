@@ -45,11 +45,11 @@ function packEV(value,column,previous,exceptions){
   return uint(code);
 }
 
-function packNodes(name,data,append){
+function packNodes(name,data,append,actionCounts){
   const schemas=dictionary(),layouts=dictionary(),masses=dictionary(),strategies=dictionary();
   const mixNames=dictionary(),mixStrategies=dictionary(),fragments=dictionary();
   const reaches=dictionary(),exceptions=dictionary();
-  const ids=[],shapes=[],columns={},offsets=[];
+  const ids=[],shapes=[],columns={},offsets=[],widths=actionCounts?[]:undefined;
   for(const [id,node] of Object.entries(data)){
     const keys=Object.keys(node.hands);
     ids.push(id);
@@ -72,11 +72,15 @@ function packNodes(name,data,append){
       }
       (columns[field]??=[]).push(value);
     }
-    const previous=Array(node.actions.length).fill(0);
+    // A detail slice only needs the action count. Its labels and frequencies
+    // already live on the corresponding node in the catalogue.
+    const count=node.actions?.length??actionCounts[id];
+    if(widths)widths.push(count);
+    const previous=Array(count).fill(0);
     let text='';
     for(const hand of keys){
       const row=node.hands[hand];
-      if(Object.keys(row).length!==3||row.freq.length!==node.actions.length||row.ev.length!==node.actions.length)
+      if(Object.keys(row).length!==3||row.freq.length!==count||row.ev.length!==count)
         throw new Error('Unexpected study hand shape '+name+' / '+id+' / '+hand);
       text+=uint(reaches.index(row.reach))+uint(strategies.index(row.freq));
       for(let a=0;a<row.ev.length;a++)text+=packEV(row.ev[a],a,previous,exceptions);
@@ -87,7 +91,7 @@ function packNodes(name,data,append){
   for(const field of ['url','mixes']){
     if(columns[field])columns[field]=columns[field].map(v=>typeof v==='string'?append(v):v);
   }
-  return {ids,shapes,schemas:schemas.values,columns,layouts:layouts.values,masses:masses.values,
+  return {ids,shapes,schemas:schemas.values,columns,widths,layouts:layouts.values,masses:masses.values,
     fragments:fragments.values,mixNames:mixNames.values,mixStrategies:mixStrategies.values,
     offsets,reaches:reaches.values,strategies:strategies.values,exceptions:exceptions.values};
 }
@@ -178,9 +182,44 @@ function packSuitRows(node,decimals){
   return text+columns.join('');
 }
 
+// Menus recur across positions. Preserve unfamiliar actions as-is, including
+// extra fields or a different key order. Never round frequencies in the index.
+function packMenu(actions,menus){
+  if(!actions.every(a=>a&&typeof a.code==='string'&&typeof a.jam==='boolean'&&
+    Object.keys(a).join(',')==='code,jam,freq'))return [null,...actions];
+  const index=menus.index(actions.map(a=>[a.code,a.jam]));
+  return [index,...actions.map(a=>a.freq)];
+}
+
+// Keep one ordered object template per table shape. Dynamic fields (including
+// any new solver fields) occupy their original slots when the row is restored.
+function packCatalogue({files,decisions,chunks,deferred,...rest}){
+  const layouts=dictionary(),menus=dictionary(),shards=dictionary();
+  const shared=new Set(['mode','gametype','stage','stacks','positions','bounties','unit','street',
+    ...deferred.filter(key=>key!=='hands')]);
+  const packed={...files};
+  for(const name of decisions){
+    const rows=packed[name]={};
+    for(const [id,node] of Object.entries(files[name])){
+      const template={},fields=[],values=[];
+      for(const [key,value] of Object.entries(node)){
+        template[key]=null;
+        if(shared.has(key)){
+          template[key]=value;
+        }else{
+          fields.push(key);
+          values.push(key==='actions'?packMenu(value,menus):value);
+        }
+      }
+      rows[id]=[layouts.index([template,fields]),shards.index(chunks[id]),...values];
+    }
+  }
+  return {files:packed,decisions,deferred,...rest,layouts:layouts.values,menus:menus.values,shards:shards.values};
+}
+
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
-export function packStudy(files){
+export function packStudy(files,{actionCounts,meta}={}){
   const groups={},plain={},chunks=[],decimals=dictionary();
   let offset=0,suits;
   function append(text){
@@ -191,7 +230,7 @@ export function packStudy(files){
   }
   for(const [name,data] of Object.entries(files)){
     const first=Object.values(data)[0];
-    if(first?.hands&&first.actions)groups[name]=packNodes(name,data,append);
+    if(first?.hands&&(first.actions||actionCounts))groups[name]=packNodes(name,data,append,actionCounts);
     else if(name==='suit-decisions.json'){
       suits={};
       plain[name]={...data};
@@ -210,7 +249,8 @@ export function packStudy(files){
   // Reach tokens recur in both suit decisions and joint deals.
   const width=decimals.values.reduce((n,s)=>Math.max(n,s.length),0);
   const pool=append(decimals.values.map(s=>s.padEnd(width)).join(''));
-  const header=stringify({digits,cards,groups,plain,suits,pool,width}).replaceAll('`','\\u0060').replaceAll('$','\\u0024');
+  const header=stringify({digits,cards,groups,plain,suits,pool,width,meta:meta&&packCatalogue(meta)})
+    .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
 }
 
@@ -218,7 +258,47 @@ export function packStudy(files){
 // the expanded tables. A Worker only retains them for one synchronous request.
 export function unpackStudy(text,memo){
   const start=text.indexOf('\n')+1;
-  const {digits,cards,groups,plain,suits,pool,width}=JSON.parse(text.slice(0,start));
+  const {digits,cards,groups,plain,suits,pool,width,meta}=JSON.parse(text.slice(0,start));
+  if(meta){
+    // Preserve the original field order, including slots still to arrive.
+    // Menu predicates are non-enumerable, outside the public solver schema.
+    const {files,decisions,deferred,ordered,layouts,menus,shards}=meta;
+    const charts=files['equity.json'],chunks={};
+    const yes={value:true},no={value:false};
+    for(const [template] of layouts){
+      for(const key of deferred)if(Object.hasOwn(template,key))template[key]=undefined;
+    }
+    for(const name of decisions){
+      const nodes=files[name];
+      for(const id of Object.keys(nodes)){
+        const row=nodes[id],[template,fields]=layouts[row[0]];
+        chunks[id]=shards[row[1]];
+        const n=nodes[id]={...template};
+        for(let i=0;i<fields.length;i++)n[fields[i]]=row[i+2];
+        // Table arrays and actions must remain local to one decision.
+        if(n.positions)n.positions=n.positions.slice();
+        if(n.stacks)n.stacks=n.stacks.slice();
+        if(n.bounties)n.bounties=n.bounties.slice();
+        const rates=n.actions,menu=menus[rates[0]];
+        n.actions=menu?menu.map((a,i)=>({code:a[0],jam:a[1],freq:rates[i+1]})):rates.slice(1);
+        Object.defineProperty(n,'hasMass',n.hands>0?yes:no);
+        Object.defineProperty(n,'fullMass',n.hands===2?yes:no);
+        n.hands=undefined;
+        if(!n.board&&Object.hasOwn(n,'url'))n.url=undefined;
+        if(n.url===true)n.url=charts[id].url;
+      }
+    }
+    for(const scene of Object.values(charts||{})){
+      for(const p of Object.values(scene.players)){
+        Object.defineProperty(p,'thin',{value:p.rows});
+        p.rows=undefined;
+      }
+    }
+    for(const name of ordered)files[name]=Object.fromEntries(files[name].map(id=>[id,undefined]));
+    if(meta.routes)Object.defineProperty(files['matchups.json'],'$routes',{value:meta.routes});
+    files.$chunks=chunks;
+    return files;
+  }
   const signed=n=>n%2?-(n+1)/2:n/2;
   function reader(offset){
     let i=start+offset;
@@ -236,12 +316,13 @@ export function unpackStudy(text,memo){
     return {next,card:()=>cards[digit()]};
   }
   function lazy(node,key,read){
-    const set=value=>Object.defineProperty(node,key,{value,writable:true,enumerable:true,configurable:true});
+    // A browser can mount this descriptor on an existing menu object.
+    function set(value){Object.defineProperty(this,key,{value,writable:true,enumerable:true,configurable:true});}
     Object.defineProperty(node,key,{enumerable:true,configurable:true,set,get(){
       if(memo?.has(read))return memo.get(read);
       const value=read();
       if(memo)memo.set(read,value);
-      else set(value);
+      else set.call(this,value);
       return value;
     }});
   }
@@ -338,7 +419,7 @@ export function unpackStudy(text,memo){
           return mixes;
         });
       }
-      const keys=layouts[node.hands],count=node.actions.length;
+      const keys=layouts[node.hands],count=node.actions?.length??group.widths[i];
       lazy(node,'hands',()=>readHands(group,i,keys,count));
     }
     plain[name]=nodes;

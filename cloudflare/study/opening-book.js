@@ -12,11 +12,12 @@ function completeSeat(node,depth,stem,i){
     node.parent!==(i?stem+'-'+openingSeats[i-1]:null)||node.depth!==depth||
     node.positions.length!==8||node.stacks.length!==8||
     !positions.every((p,j)=>node.positions[j]===p&&node.stacks[j]===depth))return false;
-  const {actions,grid,mass}=node;
+  const {actions,grid}=node;
   if(node.actor!=='SB'&&(actions.some(a=>a.code==='C')||!actions.some(a=>a.code==='F'&&a.freq>0)))return false;
   // FieldQueue verifies the EV and frequency arrays for every reachable hand.
   // Read their coverage here without forcing all lazy hand tables to decode.
-  return grid?.length===classes.length&&!grid.includes('-')&&mass?.length===classes.length&&mass.every(m=>m>0);
+  return grid?.length===classes.length&&!grid.includes('-')&&
+    (node.fullMass??(node.mass?.length===classes.length&&node.mass.every(m=>m>0)));
 }
 
 // A partly fetched table cannot borrow another table's seat, even at the same stack.

@@ -1,17 +1,16 @@
 import catalogue from './solutions.json' with {type:'json'};
 import nodes from './data.js';
-import {lineKey,lineName} from './strategy-panel.js';
-import {actionShares,actionKind,decisionKey} from './strategy-profile.js';
+import {actionShares,actionKind,decisionKey,lineKey,lineName,handOptions} from './strategy-profile.js';
+import {withDecisions} from './on-demand.js';
 import {actionColors} from './action-colors.js';
 import {selectControl,seats} from './pair-grid.js';
 import {events,historyText} from './notation.js';
-import {matrixCells,approximate,pct,actionLabel,renderEvidence} from './evidence.js';
+import {approximate,pct,actionLabel,renderEvidence} from './evidence.js';
 import {share} from './share.js';
 
 const base='https://ai-poker-wizard.app/study/';
 const defaultSpot={id:'k11969-BTN',metric:'enter'};
 export const bountyPath=({id,hand,metric})=>['bounty',id,hand||'all',metric].join('/');
-const hands=Object.fromEntries(matrixCells(nodes[defaultSpot.id]).map(c=>[c.name,c.name]));
 const labels={enter:'進池',raise:'非全下加注',jam:'全下',call:'跟注',fold:'棄牌'};
 const formats={regular:'一般賽',knockout:'PKO'};
 const types={ASYMMETRIC_NEAR:'碼量相近',ASYMMETRIC_FAR:'碼量分散',ASYMMETRIC_BIGSTACK:'大碼集中'};
@@ -110,7 +109,7 @@ function decision({id,line}){
 }
 
 function rotations({group,current,n,line,metric,hand}){
-  if(current.left!==8||!current.regular)return [];
+  if(current.left!==8||!current.pair)return [];
   const results=[];
   for(const peer of index().choices){
     if(peer===group||peer.distribution!==group.distribution)continue;
@@ -121,8 +120,7 @@ function rotations({group,current,n,line,metric,hand}){
       if(!row?.pair||!Object.hasOwn(metrics(other),metric))return;
       const target=nodes[row.id];
       if(keep==='seat'&&target.line[0]!==n.line[0])return;
-      results.push({id:row.id,keep,hand,metric,n:target,
-        knockout:sample(row.id,hand,metric),regular:sample(row.pair,hand,metric)});
+      results.push({id:row.id,pair:row.pair,keep,hand,metric,n:target});
     }
     add('seat',line);
     // Only first-in decisions can follow the same stack to a different seat.
@@ -133,30 +131,44 @@ function rotations({group,current,n,line,metric,hand}){
   return results;
 }
 
-export function bountyView(parts){
+// Find the exact controls and seat rotations without looking at a single hand.
+function selection(parts){
   if(parts.length!==4||parts[0]!=='bounty')return null;
   const [,id,key,metric]=parts,record=index().byId.get(id);
-  if(!record||!Object.hasOwn(metrics(record.line),metric)||key!=='all'&&!Object.hasOwn(hands,key))return null;
+  if(!record||!Object.hasOwn(metrics(record.line),metric)||key!=='all'&&!Object.hasOwn(handOptions,key))return null;
   const hand=key==='all'?'':key;
   const {group,line}=record;
   const series=group.slots.map(({field,left,lines})=>{
     const r=lines.get(line);
-    return {field,left,knockout:sample(r?.id,hand,metric),regular:sample(r?.pair,hand,metric)};
+    return {field,left,id:r?.id,pair:r?.pair};
   });
-  const current=series.find(row=>row.knockout?.id===id);
+  const current=series.find(row=>row.id===id);
   if(!current)return null;
   const slot=group.slots.find(t=>t.left===current.left);
   const lines=Object.fromEntries([...slot.lines.values()].sort((a,b)=>order(a.line)-order(b.line))
     .map(r=>[r.line,decision(r)]));
-  const timeline=series.filter(r=>r.knockout?.value!=null||r.regular?.value!=null).length>1;
   const n=nodes[id];
   const folded=new Set(events(n).filter(e=>e.code==='F').map(e=>e.seat));
   const prizes=seats.flatMap((seat,i)=>folded.has(seat)||!Number.isFinite(n.bounties?.[i])?[]:[[seat,n.bounties[i]]]);
   // Preserve older links even when the chosen action isn't in either tree.
   const action=metrics(line)[metric];
-  const v={line,lines,id,group,metric,hand,series,timeline,current,action,n,folded,prizes,
+  const v={line,lines,id,group,metric,hand,series,current,action,n,folded,prizes,
     actions:{...possible(record),[metric]:action}};
   return {...v,rotations:rotations(v)};
+}
+
+function measured(v){
+  const {hand,metric}=v;
+  const read=r=>({...r,knockout:sample(r.id,hand,metric),regular:sample(r.pair,hand,metric)});
+  const series=v.series.map(read);
+  const current=series.find(r=>r.id===v.id);
+  const timeline=series.filter(r=>r.knockout?.value!=null||r.regular?.value!=null).length>1;
+  return {...v,series,current,timeline,rotations:v.rotations.map(read)};
+}
+
+export function bountyView(parts){
+  const chosen=selection(parts);
+  return chosen&&measured(chosen);
 }
 
 const reminder=v=>!v.current.regular?
@@ -202,7 +214,7 @@ function amounts(s,hand){
   const {n}=s;
   const freq=hand&&(n.hands[hand]?.freq||approximate(n,hand));
   return n.actions.map((a,i)=>({
-    name:actionLabel(a,n),key:actionKind(a),mix:hand?freq[i]:a.freq,ev:n.hands[hand]?.ev[i]
+    name:actionLabel(a,n),key:actionKind(a),mix:hand?freq[i]:a.freq,ev:hand?n.hands[hand]?.ev[i]:undefined
   }));
 }
 const summary=v=>v.n.actor+' '+v.n.depth+'bb · '+(v.hand||'全範圍')+' · '+v.action;
@@ -332,7 +344,7 @@ function settings(v){
     ${selectControl(state,'group','籌碼分布 · BTN / SB / BB（bb）',tables)}
     ${selectControl(state,'phase','賽事階段',phases)}
     ${selectControl(state,'line','當前階段的決策',v.lines)}
-    ${selectControl(state,'hand','手牌',{'':'全範圍',...hands})}
+    ${selectControl(state,'hand','手牌',{'':'全範圍',...handOptions})}
     ${selectControl(state,'metric','比較行動',v.actions)}
   </div>`;
 }
@@ -381,12 +393,13 @@ function rotationPanel(v){
 }
 
 export function bountyLab(el,parts){
-  let v=bountyView(parts?.length>1?parts:bountyPath(defaultSpot).split('/'));
-  function draw(notice=''){
-    const {current,hand,n}=v;
-    const open=el.querySelector('.ko-evidence')?.open;
-    const prices=el.querySelector('.ko-prizes')?.open;
-    const data=[current.knockout,current.regular].filter(Boolean);
+  let choice=selection(parts?.length>1?parts:bountyPath(defaultSpot).split('/'));
+  let open=false,prices=false;
+  function draw(notice='',key){
+    const v=choice;
+    open=el.querySelector('.ko-evidence')?.open??open;
+    prices=el.querySelector('.ko-prizes')?.open??prices;
+    const ids=v.hand?[...v.series,...v.rotations].flatMap(r=>[r.id,r.pair]).filter(Boolean):[];
     el.innerHTML=`<section class="ko-lab atlas">
       <div class="eyebrow">翻前對照　／　ICM 與 PKO</div>
       <h1>加上賞金，<span>哪些牌換了打法？</span></h1>
@@ -394,6 +407,17 @@ export function bountyLab(el,parts){
       ${share(bountyPath(v))}
       ${notice?`<p class="ko-notice" role="status">${notice}</p>`:''}
       <div class="ko-seats">${seatStrip(v)}</div>
+      <div class="ko-data"></div>
+    </section>`;
+    withDecisions(el,ids,()=>{
+      results(measured(v));
+      if(key==='stage')el.querySelector('[data-ko-stage][aria-pressed=true]')?.focus({preventScroll:true});
+    });
+  }
+  function results(v){
+    const {current,hand,n}=v;
+    const data=[current.knockout,current.regular].filter(Boolean);
+    el.querySelector('.ko-data').innerHTML=`
       <div class="ko-reading${v.timeline?'':' ko-single'}">
         <div class="ko-result" aria-live="polite">
           <div class="eyebrow">${unit(current)}　／　${historyText(n)}</div>
@@ -412,8 +436,7 @@ export function bountyLab(el,parts){
       </div>
       ${rotationPanel(v)}
       <details class="ko-evidence"><summary>逐手比較範圍與 EV</summary><div></div></details>
-      <div class="ko-foot"><p>${reminder(v)}</p><p>${notes}</p></div>
-    </section>`;
+      <div class="ko-foot"><p>${reminder(v)}</p><p>${notes}</p></div>`;
     const panel=el.querySelector('.ko-evidence');
     panel.ontoggle=()=>{
       const body=panel.querySelector('div');
@@ -422,15 +445,16 @@ export function bountyLab(el,parts){
     panel.open=!!open;
   }
   function change(key,value){
-    const before=v;
-    v=bountyView(bountyPath(changeBounty(v,key,value)).split('/'));
+    const before=choice;
+    choice=selection(bountyPath(changeBounty(before,key,value)).split('/'));
+    const v=choice;
     const changed=[];
     if(['band','group'].includes(key)&&before.current.left!==v.current.left)changed.push(unit(v.current));
     if(['band','group','phase'].includes(key)&&before.line!==v.line)changed.push(v.lines[v.line]);
     if(['band','group','phase'].includes(key)&&before.metric!==v.metric)changed.push(v.action+'頻率');
-    draw(changed.length?'原條件沒有收錄，已切換至 '+changed.join('，')+'。':'');
+    draw(changed.length?'原條件沒有收錄，已切換至 '+changed.join('，')+'。':'',key);
     if(key==='rotate')el.querySelector('.ko-seats').scrollIntoView({block:'start'});
-    else el.querySelector(key==='stage'?'[data-ko-stage][aria-pressed=true]':`.ko-filters [data-filter="${key}"]`)?.focus({preventScroll:true});
+    else if(key!=='stage')el.querySelector(`.ko-filters [data-filter="${key}"]`)?.focus({preventScroll:true});
   }
   el.onchange=e=>{
     if(e.target.closest('.ko-filters'))change(e.target.dataset.filter,e.target.value);

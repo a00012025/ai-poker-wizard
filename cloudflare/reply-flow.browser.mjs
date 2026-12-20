@@ -15,6 +15,7 @@ test('the equity view follows physical cards into the response without losing th
   });
   await p.goto(base+'c30-BTN-7d6c5c-X/Q8s/80/curve/0/Qc8c');
   const panel=p.locator('.reply-flow');
+  await panel.waitFor();
   assert.equal(await panel.count(),1);
   const note=panel.locator('.reply-detail:visible');
   assert.match(await note.innerText(),/64\.97%/);
@@ -27,6 +28,7 @@ test('the equity view follows physical cards into the response without losing th
   assert.match(await panel.innerText(),/64\.973%/);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
   await p.locator('[data-copy-article]').click();
+  await p.locator('[data-copy-article]').filter({hasText:'已複製 ✓'}).waitFor();
   const copied=await p.evaluate(()=>navigator.clipboard.readText());
   assert.ok(copied===await p.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
   assert.match(copied,/64\.973%/);

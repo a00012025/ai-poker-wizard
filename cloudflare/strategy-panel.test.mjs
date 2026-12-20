@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import tables from './study/icm.json' with {type:'json'};
-import {baseline,lineKey,actionShares} from './study/strategy-panel.js';
+import {baseline,lineKey,actionShares,strategyTables} from './study/strategy-panel.js';
 import nodes from './study/data.js';
 
 test("a BTN who covers both blinds can effectively jam 15bb with 20bb",()=>{
-  const t=tables.find(t=>t.track==='far'&&t.stage==='FT');
+  const t=strategyTables().find(t=>t.track==='far'&&t.stage==='FT');
   assert.equal(t.lines.BTN,'t17636-BTN');
   assert.equal(t.lines['BB-BTN-jam'],'t17636-BB-BTN-jam');
   assert.ok(Math.abs(actionShares(nodes[t.lines.BTN]).jam-.245748)<.00001);

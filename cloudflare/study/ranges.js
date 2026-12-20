@@ -1,4 +1,4 @@
-import {frequencies,nearby,tone,response,percent,ratePair,evComparison} from './comparison-insights.js';
+import {frequencies,nearby,exampleHand,tone,response,percent,ratePair,evComparison} from './comparison-insights.js';
 import {historyText} from './notation.js';
 import {sizeComparison,sizeText,sizePanel} from './size-response.js';
 import {thinRange} from './insights.js';
@@ -6,6 +6,7 @@ import {actionColor,actionColors} from './action-colors.js';
 import {share as aiShare} from './share.js';
 import {extra,extraPreset,allocationTable,table} from "./extra.js";
 import nodes from './data.js';
+import {withDecisions} from './on-demand.js';
 import {availableLevels,pairIds} from './preflop-index.js';
 import {seats,matrix,selectControl,facts,note,sweep,bar,keyItems,positionControls,updateFilter} from './pair-grid.js';
 import {renderEvidence,actionLabel,matrixCells} from './evidence.js';
@@ -50,9 +51,9 @@ function priceLabel(r){
   return r.price==='RAI'?'全下':r.price.slice(1)+'bb';
 }
 
-export function pairAnalysis(s){
-  const result=nearby(comparisonRows(s),s[s.axis],s.metric);
-  const {left:a,right:b,flow:f,combo}=result;
+const neighbors=s=>nearby(comparisonRows(s),s[s.axis],s.metric);
+export function pairAnalysis(s,result=neighbors(s)){
+  const {left:a,right:b,flow:f}=result;
   const here=result.rows.find(r=>r.key===s[s.axis]);
   const rare=[here,a,b].find(r=>r&&thinRange(r.n));
   if(rare)result.caution=(rare!==here?'比較到 '+label(s,rare)+' 時要留意。':'')+thinRange(rare.n);
@@ -101,6 +102,7 @@ export function pairAnalysis(s){
   if(!context&&s.axis==='defender'&&s.level==='2'&&a.n.actor==='SB'&&b.n.actor==='BB'){
     context='小盲只投了半個盲注，跟注後還可能被大盲再加注。大盲能用更低的價格跟注，還能結束這輪行動。';
   }
+  const combo=exampleHand(result);
   let example='',ev='';
   if(combo){
     const pair=k=>ratePair(...combo.rates.map(r=>r[k]));
@@ -108,7 +110,7 @@ export function pairAnalysis(s){
     example=combo.name+' 的'+first+' '+pair(f.primary)+'，'+alt+' '+pair(combo.secondary)+'。';
     ev=evComparison(combo,first,alt,names);
   }
-  return {...result,chartTitle,headline,detail,context,example,ev,names};
+  return {...result,chartTitle,headline,detail,context,combo,example,ev,names};
 }
 
 const axes={opener:'不同開池者',defender:'不同回應者',depth:'不同碼量'};
@@ -208,7 +210,6 @@ export function ranges(el,parts){
   let hand=preset?.hand;
   let category=selected?.kind||'pair';
   function render(){
-    const showGrid=el.querySelector('.spot-grids')?.open;
     el.innerHTML=`<section class="atlas"><div class="eyebrow">翻前　/　八人桌</div>
       <h1>不同位置的翻前攻防</h1>
       <div class="choose">${[['pair','開池與再加注'],['b','盲注戰'],['sq','Squeeze'],['cold','第三家面對 3bet']].map(([k,t])=>`<button class="secondary" data-cat="${k}" aria-pressed="${category===k}">${t}</button>`).join('')}</div>
@@ -216,17 +217,34 @@ export function ranges(el,parts){
     el.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat;render();});
     const view=el.querySelector('#range-view');
     if(category!=='pair'){extra(view,category,views[category]??={});return;}
+    refresh(view);
+  }
+  function refresh(view,focus,scroll){
     const options=Object.fromEntries(Object.entries(levels).filter(([level])=>
       seats.some(a=>seats.some(b=>versus(s.depth,a,b,level)))));
     if(!options[s.level]&&Object.keys(options).length)s.level=Object.keys(options)[0];
     if(s.level.endsWith('jam')&&['shove','raise'].includes(s.metric))s.metric='flat';
+    // Totals and the full sweep are in metadata. Only the two compared
+    // decisions and alternate sizes for this pair need hand-level EVs.
+    const ids=new Set(pairIds(s.depth,s.opener,s.defender,s.level));
+    if(!ids.has(s.variant))delete s.variant;
+    const adjacent=neighbors(s);
+    for(const row of [adjacent.left,adjacent.right])if(row)ids.add(row.id);
+    withDecisions(view,[...ids],()=>{
+      if(el.querySelector('#range-view')!==view)return;
+      paint(view,options,pairAnalysis(s,adjacent));
+      if(focus)view.querySelector(focus)?.focus({preventScroll:true});
+      if(scroll)view.querySelector('.duo').scrollIntoView({block:'start'});
+    });
+  }
+  function paint(view,options,insight){
+    const showGrid=view.querySelector('.spot-grids')?.open;
     const {depth,opener,defender,level,metric}=s;
+    const displayed={depth,opener,defender,level,metric,axis:s.axis,variant:s.variant};
     const sizes=sizeLabels(pairIds(depth,opener,defender,level));
     const id=versus(depth,opener,defender,level,s.variant);
-    if(s.variant!==id)delete s.variant;
     const node=nodes[id];
     const available=Object.keys(levels).filter(k=>versus(depth,opener,defender,k));
-    const insight=pairAnalysis(s);
     const compare=insight.rows.map(r=>r.id).filter(k=>k!==id);
     const visible=level.endsWith('jam')?{flat:responses.flat,fold:responses.fold}:responses;
     const branches=available.map(k=>`<button class="secondary" aria-pressed="${k===level}" data-level="${k}">${levels[k]}</button>`).join('');
@@ -258,12 +276,11 @@ export function ranges(el,parts){
           const box=view.querySelector('.size-comparison');
           box.innerHTML=sizePanel(sizeComparison(Object.keys(sizes),hand),hand,id);
           box.querySelectorAll('[data-size-path]').forEach(button=>button.onclick=()=>{
-            s.variant=button.dataset.sizePath;
-            render();
-            el.querySelector('[data-size-path][aria-pressed=true]').focus({preventScroll:true});
+            Object.assign(s,displayed,{variant:button.dataset.sizePath});
+            refresh(view,'[data-size-path][aria-pressed=true]');
           });
         }
-        view.querySelector('.pair-share').innerHTML=aiShare(pairPath(s,hand));
+        view.querySelector('.pair-share').innerHTML=aiShare(pairPath(displayed,hand));
       }
       selectHand(hand||insight.combo?.name||Object.keys(node.hands)[0]);
       const evidence=view.querySelector('.node-data');
@@ -279,21 +296,21 @@ export function ranges(el,parts){
     view.querySelectorAll('[data-filter]').forEach(select=>select.onchange=()=>{
       const k=select.dataset.filter;
       updateFilter(s,k,select.value);
-      render();
-      el.querySelector('[data-filter="'+k+'"]').focus({preventScroll:true});
+      refresh(view,'[data-filter="'+k+'"]');
     });
     view.querySelectorAll('[data-sweep]').forEach(button=>button.onclick=()=>{
+      // In-flight filters may already describe another axis. Interpret
+      // a click using the labels still visible in this chart.
+      Object.assign(s,displayed);
       s[s.axis]=s.axis==='depth'?+button.dataset.sweep:button.dataset.sweep;
-      render();
-      el.querySelector('[data-sweep][aria-pressed=true]')?.focus({preventScroll:true});
+      refresh(view,'[data-sweep][aria-pressed=true]');
     });
     view.querySelectorAll('[data-pair],[data-level],[data-metric]').forEach(button=>button.onclick=()=>{
+      Object.assign(s,displayed);
       if(button.dataset.pair)[s.opener,s.defender]=button.dataset.pair.split(':');
       if(button.dataset.level)s.level=button.dataset.level;
       if(button.dataset.metric)s.metric=button.dataset.metric;
-      render();
-      el.querySelector('[data-sweep][aria-pressed=true]')?.focus({preventScroll:true});
-      el.querySelector('.duo').scrollIntoView({block:'start'});
+      refresh(view,'[data-sweep][aria-pressed=true]',true);
     });
   }
   render();

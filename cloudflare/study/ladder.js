@@ -2,6 +2,7 @@ import {options,parts,strategy,openingLabel,menus,depthLayout} from './opening-s
 import {ladderInsight} from './comparison-insights.js';
 import {actionColors} from './action-colors.js';
 import nodes from './data.js';
+import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
 import {selectControl,keyItems,bar,facts,note} from './pair-grid.js';
 import {renderEvidence,frequencyText} from './evidence.js';
@@ -60,9 +61,23 @@ export function ladder(el,path){
   const preset=path&&parseLadder(path);
   const state=preset||{book:'multi',seat:'BTN',hand:'',depth:17};
   const names=items=>Object.fromEntries(items.map(v=>[v,v]));
-  function draw(keepPicker=false){
+  function draw({picker,focus,scroll}={}){
     const {book,seat,hand,depth}=state;
-    const id=openingID(book,depth,seat),n=nodes[id];
+    const id=openingID(book,depth,seat);
+    const ids=new Set([id]);
+    if(hand){
+      for(const d of bookDepths(book))ids.add(openingID(book,d,seat));
+      for(const p of seatList)ids.add(openingID(book,depth,p));
+    }
+    withDecisions(el,[...ids],()=>{
+      paint(id,picker===id);
+      if(focus)el.querySelector(focus)?.focus({preventScroll:true});
+      if(scroll&&innerWidth<800)el.querySelector('.duo aside').scrollIntoView({block:'nearest'});
+    });
+  }
+  function paint(id,keepPicker){
+    const {book,seat,hand,depth}=state;
+    const n=nodes[id];
     const values=parts(n,hand);
     const playable=bookDepths(book);
     const visible=Object.fromEntries(Object.entries(options).filter(([k])=>available(n,k)));
@@ -94,22 +109,22 @@ export function ladder(el,path){
         ${seatList.map(p=>series(depth,p,false)).join('')}
         <small>${depth===1?'BB 已用大盲強制全下，無法再棄牌或加注。':'SB 已投入半個盲注，只剩 BB 能再加注。'+(!available(nodes[openingID(book,depth,'SB')],'limp')?'這個碼量的解沒有補盲選項。':seat!=='SB'?'點 SB 比較補盲的比例。':'翻後由 SB 先行。')}</small>
       </aside></div>${share(ladderPath(book,seat,depth,hand))}`;
-    if(!keepPicker)renderEvidence(el.querySelector('.node-data'),[id],hand,false,k=>{state.hand=k;draw(true);});
+    if(!keepPicker)renderEvidence(el.querySelector('.node-data'),[id],hand,false,k=>{state.hand=k;draw({picker:id});});
     view.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{
-      if(b.dataset.book===book)return;
-      switchBook(state,b.dataset.book);draw();
-      el.querySelector('[data-book][aria-pressed=true]').focus({preventScroll:true});
+      if(b.dataset.book===state.book)return;
+      switchBook(state,b.dataset.book);
+      draw({focus:'[data-book][aria-pressed=true]'});
     });
     view.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>{
-      state[s.dataset.filter]=s.value;draw();
-      el.querySelector('[data-filter="'+s.dataset.filter+'"]').focus({preventScroll:true});
+      state[s.dataset.filter]=s.value;
+      draw({focus:'[data-filter="'+s.dataset.filter+'"]'});
     });
     view.querySelectorAll('.depth-row').forEach(b=>b.onclick=()=>{
+      // Until a book switch resolves, these depths belong to the displayed book.
+      switchBook(state,book);
       if(b.dataset.d)state.depth=+b.dataset.d;
       if(b.dataset.seat)state.seat=b.dataset.seat;
-      draw();
-      el.querySelector((b.dataset.d?'[data-d]':'[data-seat]')+'[aria-pressed=true]').focus({preventScroll:true});
-      if(innerWidth<800)el.querySelector('.duo aside').scrollIntoView({block:'nearest'});
+      draw({focus:(b.dataset.d?'[data-d]':'[data-seat]')+'[aria-pressed=true]',scroll:true});
     });
   }
   draw();

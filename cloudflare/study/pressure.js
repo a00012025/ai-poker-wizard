@@ -1,7 +1,7 @@
 import {share} from './share.js';
 import tables from './icm.json' with {type:'json'};
 import {seats,selectControl} from './pair-grid.js';
-import {strategyPanel} from './strategy-panel.js';
+import {strategyPanel,strategyTables} from './strategy-panel.js';
 import {pressureStyle} from './pressure-style.js';
 import {pair,rivals} from './pressure-pair.js';
 import {mountRotation} from './seat-rotation.js';
@@ -162,7 +162,7 @@ export function pressurePreset(parts){
   if(!Array.isArray(parts)||!parts.every(p=>typeof p==='string'))return null;
   const [kind,id,h,v,metric]=parts;
   if(kind!=='pressure'||h===v||![h,v].every(x=>/^[0-7]$/.test(x)))return null;
-  const t=tables.find(t=>t.id===id);
+  const t=strategyTables().find(t=>t.id===id);
   if(!t)return null;
   const final=t.stage==='FT'&&parts.at(-1)!=='timeline';
   const pressureMetric=metric==='bf'?'bf':'rp';
@@ -195,7 +195,7 @@ function board(t,final,state){
 }
 
 export function explore(el,final,preset){
-  const pool=tables.filter(t=>t.field===1000&&t.track);
+  const pool=strategyTables().filter(t=>t.field===1000&&t.track);
   let t=preset?.id?tables.find(x=>x.id===preset.id):preset?pool.find(x=>x.track===preset.track&&x.remaining===preset.remaining):pool.find(x=>final?x.stage==='FT'&&x.track==='far':x.remaining===152&&x.track==='near');
   if(!t){el.textContent='尚未收錄這個階段的完整配置。';return;}
   const strategy={spot:preset?.spot,hand:preset?.hand,metric:preset?.metric};

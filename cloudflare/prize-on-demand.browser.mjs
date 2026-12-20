@@ -1,0 +1,102 @@
+import {after,before,test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {bundleSite} from './bundle-site.mjs';
+
+let browser,site;
+before(async()=>{
+  ({default:site}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64')));
+  browser=await chromium.launch();
+});
+after(()=>browser?.close());
+
+async function open(t,path){
+  const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const errors=[],chunks=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    const asset=url.pathname.match(/^\/study\/assets\/(p-[^/]+)\//)?.[1];
+    if(asset)chunks.push(asset);
+    const r=await site.fetch(new Request(url));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  await page.goto('https://ai-poker-wizard.app/study/'+path);
+  return {page,errors,chunks};
+}
+
+test('FT comparisons defer other tables and the three-format study until opened',async t=>{
+  const {page,chunks,errors}=await open(t,'strategy/t17636/4/7/CO/all/jam');
+  const strategy=page.locator('.risk-strategy');
+  const primary=strategy.locator('[data-review="t17636-CO"]');
+  await primary.waitFor();
+  assert.deepEqual(chunks,[]);
+  await strategy.locator('[data-filter=hand]').selectOption('22');
+  await primary.getByText('0.0%',{exact:true}).waitFor();
+  assert.ok(chunks.length>0&&chunks.length<=2,chunks.join(','));
+  assert.ok(!chunks.some(key=>key.startsWith('p-pko-')));
+  assert.equal(await strategy.locator('[data-panel=variants] [data-review]').count(),0);
+  assert.ok(page.url().endsWith('/strategy/t17636/4/7/CO/22/jam'));
+  await strategy.locator('[data-panel=opening-formats] summary').click();
+  await strategy.locator('a[href="/study/spot/k17128-CO/22"]').waitFor();
+  assert.ok(chunks.some(key=>key.startsWith('p-pko-')));
+  assert.match(await strategy.locator('.fmt-wrap table').innerText(),/93\.03%/);
+  const first=strategy.locator('[data-format-hand]').first();
+  const hand=await first.getAttribute('data-format-hand');
+  await first.click();
+  assert.equal(await strategy.locator('[data-filter=hand]').inputValue(),hand);
+  assert.ok(page.url().endsWith('/CO/'+hand+'/jam'));
+  await strategy.locator('[data-panel=variants] summary').click();
+  await strategy.locator('[data-review="ift-CO"]').waitFor();
+  await strategy.locator('[data-review="ift-CO"]').click();
+  assert.equal(await strategy.locator('[data-ev-hand]').inputValue(),hand);
+  assert.deepEqual(errors,[]);
+});
+
+test('PKO rotates a hand with its exact control and ignores the late response of an old selection',async t=>{
+  const {page,chunks,errors}=await open(t,'bounty/f17125-BTN/all/enter');
+  const hand=page.locator('.ko-filters [data-filter=hand]');
+  const note=page.locator('.ko-rotation p');
+  await note.waitFor();
+  assert.match(await note.innerText(),/低 21 .*高 1\.4 /);
+  assert.deepEqual(chunks,[]);
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  await page.route('**/study/assets/p-pko-*/**',async route=>{
+    started.resolve(route.request());
+    await release.promise;
+    await route.fallback();
+  },{times:1});
+  try{
+    await hand.selectOption('A5s');
+    const req=await Promise.race([started.promise,page.locator('.ko-result h2').filter({hasText:'A5s'}).waitFor()]);
+    assert.ok(req,'the selected hand needs a separate PKO decision asset');
+    await hand.selectOption('');
+    await note.waitFor();
+    release.resolve();
+    await (await req.response()).finished();
+    assert.ok(page.url().endsWith('/f17125-BTN/all/enter'));
+    assert.match(await note.innerText(),/低 21 .*高 1\.4 /);
+  }finally{release.resolve();}
+  await hand.selectOption('A5s');
+  await page.locator('[data-ko-rotate="f17129-LJ"]').click();
+  await page.locator('.ko-result h2').filter({hasText:'A5s'}).waitFor();
+  assert.ok(page.url().endsWith('/f17129-LJ/A5s/enter'));
+  assert.equal(await hand.inputValue(),'A5s');
+  const before=chunks.length;
+  await page.locator('.ko-evidence summary').click();
+  assert.equal(await page.locator('[data-ev-hand]').inputValue(),'A5s');
+  assert.equal(chunks.length,before);
+  assert.deepEqual(errors,[]);
+});
+
+test('catalogue and pressure-only rows work without downloading hand decisions',async t=>{
+  const {page,chunks,errors}=await open(t,'solutions/icm/200/8/big/single/pressure/1/18703');
+  await page.locator('a[href="/study/pressure/t18703/5/7"]').click();
+  await page.locator('.risk-reading').first().waitFor();
+  assert.equal(await page.locator('.risk-strategy [data-review]').count(),0);
+  await page.locator('[data-reverse]').click();
+  assert.ok(page.url().endsWith('/pressure/t18703/7/5'));
+  assert.deepEqual(chunks,[]);
+  assert.deepEqual(errors,[]);
+});

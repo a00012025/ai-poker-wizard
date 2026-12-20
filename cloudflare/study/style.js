@@ -53,6 +53,14 @@ export const css=layout+jamStyle+familyExplorerStyle+solutionsStyle+knockoutStyl
 }
 .move.secondary{border-color:var(--move);color:color-mix(in srgb,var(--move) 40%,white);background:var(--well)}
 .move.secondary:hover:not(:disabled),.move.secondary[aria-pressed=true]{background:var(--move);border-color:var(--move);color:white}
+.study-loading{font-size:14px;line-height:1.7;color:var(--muted);padding:12px 0}
+.study-loading[role=alert] button{margin-inline-start:12px}
+[aria-busy=true]>.study-loading{display:flex;align-items:center;gap:10px}
+.study-loading[role=status]::before{content:'';width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+  .study-loading[role=status]::before{animation:study-spin .8s linear infinite}
+}
+@keyframes study-spin{to{transform:rotate(360deg)}}
 .single-spot{max-width:980px;margin:auto}
 .single-spot .table-toggle>summary{font-size:15px;padding:12px 0;color:var(--mint)}
 `+spectrumStyle+compareStyle+tableStyle+readingStyle+figureStyle+journeyStyle;
