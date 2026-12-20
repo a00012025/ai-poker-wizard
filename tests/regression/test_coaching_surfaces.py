@@ -182,7 +182,15 @@ def test_explicit_command_registration_limits_owner_menu():
     menus = {("default", None): [{"command": "report", "description": "Old menu"}]}
     writes = []
 
-    def telegram(method, *, scope=None, commands=None):
+    profile = {"description": ""}
+
+    def telegram(method, *, scope=None, commands=None, description=None):
+        if method == "getMyDescription":
+            return profile.copy()
+        if method == "setMyDescription":
+            writes.append(method)
+            profile["description"] = description
+            return True
         scope = scope or {"type": "default"}
         key = (scope["type"], scope.get("chat_id"))
         if method == "getMyCommands":
@@ -201,7 +209,8 @@ def test_explicit_command_registration_limits_owner_menu():
     assert set(menus) == {private, owner}
     base = {cmd["command"] for cmd in menus[private]}
     extended = {cmd["command"] for cmd in menus[owner]}
-    assert base == {"help", "clear", "pair", "devices", "revoke", "logout", "live", "lives",
+    assert "/start" in profile["description"]
+    assert base == {"start", "help", "clear", "pair", "devices", "revoke", "logout", "live", "lives",
                     "sessions", "review", "queue", "plan", "today", "training", "drill",
                     "drills", "ingest", "fullingest", "schedule"}
     assert extended == base | {"report"}

@@ -3,9 +3,9 @@
   "live": "貼上現場手牌（下一則訊息）。每手以「Eff <有效籌碼>」開頭，一則訊息可貼多手；街與街換行，例如：\n\nEff 25bb co raise hero bb call As2s\nAhQhJh x b1.2 c\n2h x b1.5 f",
   "clear": "🔄 對話紀錄已清除，開始新的對話！",
   "drill_usage": "請傳 /drill 加 GTOW shared-hand 連結或 hand ID。",
-  "guide": "請先綁定 GTO Wizard 帳號才能使用。\n\n推薦：安裝 Chrome Extension 自動同步。\n1. 下載最新版：github.com/a00012025/ai-poker-wizard/releases\n2. 回到 Telegram 輸入 /pair 取得五分鐘配對碼\n3. 在 Extension popup 輸入配對碼並登入 GTOW\n已配對但登入過期時，請重新開啟 GTO Wizard 並同步。",
-  "start": "🃏 歡迎使用 AI Poker Wizard！\n\nGTO 撲克教練，可以幫你分析手牌、比對 GTO 策略。\n\n⚡ {BINDING_GUIDE}\n\n📝 使用方式：\n• 發送手牌描述或截圖，自動 GTO 分析\n• 上傳 GGPoker .txt/.zip，批次比對偏差\n\n🎯 遊戲格式判斷：\n• 預設 = MTT（錦標賽）\n• 提到「cash」「現金桌」「ring game」= 現金桌分析\n• 例：cash 6max 100bb, CO raise 2.5bb, BTN 3bet 8bb AKs\n\n/pair — 配對 Chrome Extension\n/devices — 查看已配對裝置\n/revoke — 撤銷指定裝置\n/logout — 解除 token 並撤銷所有裝置\n/clear — 清除對話紀錄\n/schedule — 查看個人排程（首次同步授權後自動開啟，可用 /schedule off 停用）",
-  "help": "🆘 **使用說明**\n\n**指令：**\n/start - 開始使用\n/help - 顯示說明\n/pair - 產生 Chrome Extension 配對碼\n/devices - 查看已配對裝置\n/revoke 裝置ID - 撤銷裝置\n/logout - 解除 token 並撤銷同步裝置\n/clear - 清除對話紀錄\n/drill GTOW連結 - 選擇決策點並建立練習 Drill\n/drills - 批次建立訓練 drills\n\n**手牌分析：**\n直接描述手牌情況，自動 GTO 分析。支援多輪追問。\n\n**MTT（預設）：**\n`Hero 17bb, UTG raise, Hero SB all-in A9s`\n\n**現金桌：**\n`cash 6max 100bb, CO raise 2.5bb, BTN 3bet 8bb AKs`\n提到「cash」「現金桌」「ring game」會自動切換\n\n**個人復盤與練習：**\n/live - 匯入現場手牌\n/lives - 線下場次\n/sessions - 線上場次\n/review - 場次復盤\n/queue - 練習佇列\n/plan - 本週訓練計畫\n/schedule - 首次同步授權後自動開啟，使用 on 或 off 開關自動匯入、訓練同步與週報\n/ingest - 增量同步 GTOW Analyze\n/fullingest - 確認後全量匯入\n/today - 今日兩組與進度同步\n/training - {TRAINING_HELP}",
+  "guide": "先連結自己的 GTO Wizard（GTOW）帳號\n\n① 電腦版 Chrome 116 以上，下載並解壓縮 Assets 裡 ai-poker-wizard-gtow-sync 開頭的 ZIP。\nhttps://github.com/a00012025/ai-poker-wizard/releases/latest\n\n② 在網址列輸入 chrome://extensions → 開啟「開發人員模式」→「載入未封裝項目」→ 選解壓縮後含 manifest.json 的資料夾。\n\n③ 在這裡傳 /pair，5 分鐘內把 12 碼貼到 Chrome 工具列的 AI Poker Wizard。閱讀並勾選同步說明，按「配對並自動同步」。\n\n④ 登入自己的 GTOW，打開「帳號與同步」確認最後同步時間。已配對但授權過期，請在 GTOW 分頁重新同步。\n\n首次同步會開啟每日匯入、訓練同步與週報。可用 /schedule off 關閉。",
+  "start": "🃏 歡迎來到 AI Poker Wizard\n\n打完牌，直接傳一手牌的文字或回放截圖，告訴我你在哪一步猶豫。僅供賽後復盤與練習。\n\n{BINDING_GUIDE}\n\n試著傳這手牌 👇\nMTT 8 人桌，全桌 25bb，前面都蓋牌，BTN 開 2bb，SB 蓋牌，我在 BB 拿 As5s 跟注。跟全下差多少 EV？\n\n想在 ChatGPT 或 Claude 問牌？新增 MCP 伺服器，選 OAuth，用同一個 Telegram 帳號登入。\n{MCP_URL}\n\n傳 /help 看兩邊的設定步驟和完整指令。",
+  "help": "🃏 賽後復盤｜/start 看安裝教學\n\n*在 ChatGPT 或 Claude 連線*\nMCP 讓聊天助手呼叫唯讀復盤工具。兩邊擇一，名稱填 AI Poker Wizard，網址填\n{MCP_URL}\n選 OAuth，若有註冊方式選 CIMD，免填 Client ID 和 Secret。用配對時的 Telegram 帳號授權。\n\n• ChatGPT → Plugins → ＋ → Add custom MCP server → 填好後按 Create as a plugin 並安裝。開新對話打 @ 選 AI Poker Wizard。\n• Claude → Connectors → ＋ Add → Add custom connector → 選 Claude’s OAuth client (CIMD) → Add → Connect。對話裡從 ＋ → Connectors 啟用。\n\n可先問「請用 AI Poker Wizard 找 BB 防守的策略文章」。查解庫需先同步自己的 GTOW。\n\n*單手復盤*\n直接傳文字或截圖，預設為 MTT。現金桌請加 cash、現金桌或 ring game。\n例：cash 6max 100bb, CO raise 2.5bb, BTN 3bet 8bb AKs\n也能上傳 GGPoker .txt 或 .zip 批次分析。\n\n*帳號與裝置*\n/pair - 取得一次性配對碼\n/devices - 查看裝置與同步時間\n/revoke 裝置ID - 撤銷指定裝置\n/logout - 解除 GTOW 授權並撤銷所有裝置\n/clear - 清除對話紀錄\n\n*復盤與練習*\n/drill GTOW連結 - 選擇決策點建立練習\n/drills - 批次建立練習\n/live - 匯入現場手牌\n/lives - 線下場次\n/sessions - 線上場次\n/review - 場次復盤\n/queue - 練習佇列\n/plan - 本週訓練計畫\n/schedule - 首次同步授權後自動開啟，使用 on 或 off 開關自動匯入、訓練同步與週報\n/ingest - 增量同步 GTOW Analyze\n/fullingest - 確認後全量匯入\n/today - 今日兩組與進度同步\n/training - {TRAINING_HELP}",
   "drills": {
     "text": "🎯 批次建立 drills\nRFI：EP／MP／LP／SB × ≤25bb／30~50bb／≥60bb。\nBB Defend：vs EP／MP／LP／SB × 相同深度。每個 drill 涵蓋該組所有位置 × 深度的 solver 範圍聯集，保留可繼續範圍與邊界手牌。",
     "reply_markup": {
@@ -58,5 +58,7 @@
     "text": "個人排程{state}（台北時間）\n每日 05:00 匯入 GTOW Analyze 歷史手牌，23:55 同步訓練進度。\n週日 21:00 傳送個人週報與練習計畫。\n\n首次同步授權後自動開啟，手動關閉後不會自動重啟。\n/schedule on 開啟全部排程\n/schedule off 關閉排程，保留已匯入資料\n需要本人有效的 GTOW 授權。尚未配對請用 /pair，授權過期請重新開啟 GTOW 同步。",
     "on": "已開啟",
     "off": "已關閉"
-  }
+  },
+  "description": "打完牌，有一手一直想不通？\n\n把手牌文字或回放截圖傳給 AI Poker Wizard，用自己的 GTO Wizard 查各種打法差多少 EV（期望值）。也能在 ChatGPT 或 Claude 接著問。\n\n按下「開始」或傳 /start，跟著步驟設定。僅供賽後復盤與練習。",
+  "mcp_url": "https://mcp.ai-poker-wizard.app/mcp"
 }
