@@ -71,12 +71,15 @@ def advance_node(
     that dimension and uses the bot's existing midpoint/upward sizing rule.
     """
     selectors = sum(value is not None for value in (action_code, bet_size_bb, pot_fraction))
-    if street not in _STREETS or selectors != 1:
-        return {"status": "invalid_request"}
+    if street not in _STREETS:
+        return {"status": "invalid_request", "reason": "Use preflop, flop, turn or river for street."}
+    if selectors != 1:
+        return {"status": "invalid_request",
+                "reason": "Supply exactly one of action_code, bet_size_bb or pot_fraction."}
     if bet_size_bb is not None and (not math.isfinite(bet_size_bb) or bet_size_bb <= 0):
-        return {"status": "invalid_request"}
+        return {"status": "invalid_request", "reason": "bet_size_bb must be finite and positive."}
     if pot_fraction is not None and (not math.isfinite(pot_fraction) or pot_fraction <= 0):
-        return {"status": "invalid_request"}
+        return {"status": "invalid_request", "reason": "pot_fraction must be finite and positive."}
 
     actions = [entry.get("action", entry) for entry in available_actions]
     by_code = {str(action.get("code")): action for action in actions if action.get("code")}

@@ -48,6 +48,11 @@ def test_postflop_pot_fraction_snaps_up_on_tie(requested, chosen):
     assert result["chosen_action"]["betsize_by_pot"] == chosen
 
 
-@pytest.mark.parametrize("selector", [{}, {"action_code": "X", "bet_size_bb": 1}, {"pot_fraction": 0}])
-def test_advance_requires_one_valid_selector(selector):
-    assert advance_node({}, [{"code": "X"}], street="flop", **selector)["status"] == "invalid_request"
+@pytest.mark.parametrize("selector,hint", [
+    ({}, "action_code"), ({"action_code": "X", "bet_size_bb": 1}, "exactly one"),
+    ({"pot_fraction": 0}, "pot_fraction"), ({"bet_size_bb": -1}, "bet_size_bb"),
+])
+def test_advance_requires_one_valid_selector(selector, hint):
+    result = advance_node({}, [{"code": "X"}], street="flop", **selector)
+    assert result["status"] == "invalid_request"
+    assert hint in result["reason"]

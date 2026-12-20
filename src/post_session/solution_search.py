@@ -46,7 +46,10 @@ class SolutionSearch(BaseModel):
     @model_validator(mode="after")
     def check_scope(self):
         if self.format == "chipev" and (self.phase or self.event or self.tournament_players):
-            raise ValueError("Tournament phase, field size and events require icm or pko format.")
+            raise ValueError(
+                "For chipev omit phase, tournament_players and event. "
+                "To filter by these fields use format icm or pko."
+            )
         if self.format != "pko" and self.target_bounties:
             raise ValueError("Only PKO solutions have bounties.")
         if (self.target_stacks.keys() | self.target_bounties.keys()) - set(POSITION_ORDERS[self.players]):
