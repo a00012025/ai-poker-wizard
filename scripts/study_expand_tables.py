@@ -12,6 +12,7 @@ from src.study.preflop_cache import cached_preflop
 
 FOLDER = Path("cloudflare/study")
 BRANCHES = FOLDER / "branches.json"
+APPROACH = FOLDER / "approach-actions.json"
 STAGE = Path("data/study-expand-tables.json")
 CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
 
@@ -24,12 +25,17 @@ def _sources(branches, cold, *, approach=False):
     else:
         names = ("foundations", "benchmarks", "tournament", "knockouts")
     paths = [FOLDER / f"{name}.json" for name in names]
+    if approach:
+        paths.append(APPROACH)
     if not (cold or approach) and (branches is not None or BRANCHES.exists()):
         paths.append(branches or BRANCHES)
     originals = {}
     files = {}
     base = {}
     for path in paths:
+        if path == APPROACH and not path.exists():
+            originals[path] = None
+            continue
         originals[path] = path.read_bytes()
         rows = json.loads(originals[path])
         if rows.keys() & base.keys():
@@ -50,6 +56,13 @@ def _save(path, data):
     tmp.replace(path)
 
 
+def _check_sources(originals):
+    # Another exporter could have appended or introduced a native reply.
+    for path, old in originals.items():
+        if (path.read_bytes() if path.exists() else None) != old:
+            raise ValueError(f"{path} changed during replay")
+
+
 def _publish(originals, files, updates):
     changes = {}
     for path, rows in files.items():
@@ -57,10 +70,7 @@ def _publish(originals, files, updates):
         if keys:
             targets = {key: updates[key] for key in keys}
             changes[path] = _encode({**rows, **targets})
-    # An unrelated running export could have appended new rows in the meantime.
-    for path, old in originals.items():
-        if path.read_bytes() != old:
-            raise ValueError(f"{path} changed during replay")
+    _check_sources(originals)
     for path, data in changes.items():
         _save(path, data)
         print(f"Updated {path}", flush=True)
@@ -128,6 +138,8 @@ def main(argv=None):
     skipped = Counter()
     for task in tasks:
         key = task.id
+        if key in files.get(APPROACH, {}):
+            raise ValueError(f"Incomplete published approach action {key}")
         raw = cached_preflop(args.cache_dir or [CACHE], task.params, skipped)
         if raw is not None:
             changes[key] = replay(task, base[key], raw)

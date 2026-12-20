@@ -204,7 +204,7 @@ def _check_menu(task, node):
     for a in node["actions"]:
         code = a["code"]
         if code == "RAI":
-            if a["jam"] is not True:
+            if a["jam"] is not True or max(committed.values()) >= effective:
                 raise ValueError(f"Incorrect shove at {task.id}")
         elif code.startswith("R"):
             value = float(code[1:])
@@ -301,6 +301,8 @@ def _path(node):
 class ColdQueue:
     """Walk the fixed lesson slots, resolving prices only after an exact parent."""
 
+    prefix = "cold"
+
     def __init__(self, tables, base, checkpoint=None, rejected=None):
         self.tables = tables
         self.output = dict(checkpoint or {})
@@ -342,7 +344,7 @@ class ColdQueue:
 
     def _step(self, table, name, prior, edge):
         opening = name in POSITION_ORDER
-        key = f"f{table.id}-{name}" if opening else f"cold-{table.id}-{name}"
+        key = f"f{table.id}-{name}" if opening else f"{self.prefix}-{table.id}-{name}"
         if prior and prior.status == "unreachable":
             return State(table, key, "unreachable", note="unreachable parent")
         if prior and (not prior.task or prior.via and prior.via not in self.nodes):
