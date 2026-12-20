@@ -69,23 +69,31 @@ function allTracks(){
 
 export function approachState(parts=start){
   if(!Array.isArray(parts)||parts[0]!=='approach'||parts.some(x=>typeof x!=='string'))return null;
-  if(parts.length!==7&&!(parts.length===8&&parts[7]==='changes'))return null;
+  const changes=parts[7]==='changes',byHand=parts.at(-1)==='hand';
+  if(parts.length!==7+Number(changes)+Number(byHand))return null;
   const [,track,spot,step,hand,metric,ref]=parts;
   const index=allTracks();
   const lines=index.get(track);
   const row=lines?.get(spot);
-  if(!row||!classes.includes(hand)||!row.actions.includes(metric)||ref===step)return null;
+  if(!row||(byHand&&!row.defence)||!classes.includes(hand)||!row.actions.includes(metric)||ref===step)return null;
   const current=row.points.find(p=>p.step===step);
   // A link saved before a second observation was added stays usable.
-  const single=row.defence&&ref==='only'&&parts.length===7;
+  const single=row.defence&&ref==='only'&&!changes;
   const reference=row.points.find(p=>single?p.step!==step:p.step===ref);
   if(!current||(!reference&&!single))return null;
   const absent=row.defence?Object.keys(tracks).filter(k=>!index.get(k)?.has(spot)):[];
-  return {track,lines,...row,absent,step,hand,metric,ref:reference?.step??ref,current,reference,changes:parts.length===8};
+  const openers=[];
+  if(row.defence)for(const other of lines.values()){
+    if(!other.defence)continue;
+    const point=other.points.find(p=>p.step===step);
+    if(point?.node.actor!==current.node.actor)continue;
+    openers.push({...point,spot:other.spot,opener:other.spot.split('-')[1]});
+  }
+  return {track,lines,...row,absent,step,hand,metric,ref:reference?.step??ref,current,reference,changes,byHand,openers};
 }
 
-export function approachPath({track,spot,step,hand,metric,ref,changes}){
-  return ['approach',track,spot,step,hand,metric,ref].join('/')+(changes?'/changes':'');
+export function approachPath({track,spot,step,hand,metric,ref,changes,byHand}){
+  return ['approach',track,spot,step,hand,metric,ref].join('/')+(changes?'/changes':'')+(byHand?'/hand':'');
 }
 
 export function moveApproach(state,update){
@@ -94,6 +102,7 @@ export function moveApproach(state,update){
   if(state.defence&&!lines.has(next.spot))return state;
   const row=lines.get(next.spot)||lines.get('BTN');
   next.spot=row.spot;
+  if(!row.defence)next.byHand=false;
   if(!row.actions.includes(next.metric))next.metric=row.actions[0];
   if(!row.points.some(p=>p.step===next.step)){
     next.step=['250','152'].find(k=>row.points.some(p=>p.step===k))||
@@ -123,7 +132,14 @@ export function approachCases(){
 
 export function approachIds(parts){
   const state=approachState(parts?.length===1?start:parts);
-  return state?state.points.map(p=>p.id):[];
+  return state?approachDecisions(state):[];
+}
+
+// Range bars use metadata only. Exact hands need one point per opener,
+// never the other openers' entire stage sequences.
+export function approachDecisions({points,openers,byHand}){
+  const ids=points.map(p=>p.id);
+  return byHand?[...new Set(ids.concat(openers.map(p=>p.id)))]:ids;
 }
 
 export function conditionalMix(node,hand){

@@ -1,10 +1,11 @@
-import {approachPath,approachState,moveApproach,inspectApproach,conditionalMix,
+import {approachPath,approachState,approachDecisions,moveApproach,inspectApproach,conditionalMix,
   kindRate,metricName,tracks,stepName,stageLabel} from './approach-model.js';
 import {priceNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
   priceMenu,rpValue,riskRows,missingStages,caveat} from './approach-text.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
-import {actionColor} from './action-colors.js';
-import {actionLabel} from './evidence.js';
+import {actionColor,actionColors} from './action-colors.js';
+import {actionLabel,bar} from './evidence.js';
+import {openerComparison,shiftNames} from './approach-shift.js';
 import {classes} from './hand-classes.js';
 import {pct,historyText} from './notation.js';
 import {share} from './share.js';
@@ -158,6 +159,34 @@ function focus(d){
   </section>`;
 }
 
+function openerPanel(d){
+  const comparison=openerComparison(d);
+  if(!comparison)return '';
+  const {rows,insight}=comparison;
+  const tabs=['全範圍','只看 '+d.hand].map((label,i)=>
+    `<button data-by-hand="${i}" aria-pressed="${d.byHand===!!i}">${label}</button>`).join('');
+  const row=p=>{
+    const label=p.opener+' '+p.stack+'bb 開到 2bb，'+p.node.actor+' '+(d.byHand?d.hand:'全範圍')+' · '+p.detail;
+    const value=p.rates[d.metric];
+    return `<button data-opener="${p.opener}" aria-pressed="${p.spot===d.spot}" title="${label}" aria-label="${label}">
+      <span>${p.opener} <small>${p.stack}</small></span>
+      ${p.freq?bar(p.node,p.freq):'<small>缺少逐手資料</small>'}
+      <b>${value==null?'—':pct(value)}</b>
+    </button>`;
+  };
+  return `<section class="phase-openers" aria-label="換開池位置">
+    <div class="opener-heading"><h3>換開池位置</h3><div class="phase-tabs">${tabs}</div></div>
+    <small>${abbrev(d.step)} · ${heroName(d.current)} 對 2bb · 點選開池者</small>
+    <div class="phase-legend-key" role="group" aria-label="切換右欄的追蹤頻率">
+      ${Object.entries(shiftNames).map(([k,title])=>`<button data-opener-metric="${k}" aria-pressed="${d.metric===k}"${d.actions.includes(k)?'':' disabled'}>
+        <span style="--tone:${actionColors[k]}">${title}</span></button>`).join('')}
+    </div>
+    <div class="opener-cols"><span>位置／bb</span><span>${shiftNames[d.metric]} %</span></div>
+    ${rows.map(row).join('')}
+    <p>${insight}</p>
+  </section>`;
+}
+
 function risk(d){
   const c=d.current,r=d.reference;
   const directions=p=>`<table class="phase-directions" aria-label="${stageLabel(p.step)}兩家風險">
@@ -188,7 +217,7 @@ function render(d,embedded){
       <nav class="phase-rail" aria-label="千人賽剩餘比例">${strip}</nav>
       ${d.missing.length?`<small>${missingStages(d)}</small>`:''}
       ${chart(d)}
-    </div><div class="phase-right">${focus(d)}${timeline(d)}${moves(d)}</div></div>
+    </div><div class="phase-right">${focus(d)}${openerPanel(d)}${timeline(d)}${moves(d)}</div></div>
     ${risk(d)}${share(path)}
     ${embedded?`<a href="/study/${path}">用完整畫面研究這一手 →</a>`:''}
   </div></div>`;
@@ -201,7 +230,7 @@ export function approach(el,parts,embedded=false){
   function open(next,selector){
     const showAll=el.querySelector('[data-extra]')?.open;
     const showWeights=el.querySelector('[data-weights]')?.open;
-    withDecisions(el,next.points.map(p=>p.id),()=>{
+    withDecisions(el,approachDecisions(next),()=>{
       state=next;
       el.innerHTML=render(inspectApproach(state),embedded);
       const more=el.querySelector('[data-extra]');
@@ -224,7 +253,10 @@ export function approach(el,parts,embedded=false){
   el.onclick=e=>{
     const btn=e.target.closest('button');
     if(!btn)return;
-    const {at,mode,hand,pick}=btn.dataset;
+    const {at,mode,hand,pick,byHand,opener,openerMetric}=btn.dataset;
+    if(openerMetric)open(moveApproach(state,{metric:openerMetric}),'[data-opener-metric="'+openerMetric+'"]');
+    if(byHand)open(moveApproach(state,{byHand:byHand==='1'}),'[data-by-hand="'+byHand+'"]');
+    if(opener)open(moveApproach(state,{spot:state.current.node.actor+'-'+opener}),'[data-opener="'+opener+'"]');
     if(at)open(moveApproach(state,{step:at}),(btn.closest('nav')?'.phase-rail ':'.phase-timeline ')+'[data-at="'+at+'"]');
     if(mode)open(moveApproach(state,{changes:mode==='1'}),'[data-mode="'+mode+'"]');
     if(pick||hand)open(moveApproach(state,{hand:pick||hand}),pick?'[data-pick="'+pick+'"]':'[data-hand="'+hand+'"]');

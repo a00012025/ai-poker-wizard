@@ -1,4 +1,5 @@
-import {approachPath,approachState,inspectApproach,metricName,stepName,stageLabel,tracks} from './approach-model.js';
+import {approachPath,approachState,inspectApproach,moveApproach,metricName,stepName,stageLabel,tracks} from './approach-model.js';
+import {openerComparison} from './approach-shift.js';
 import {pct,historyText} from './notation.js';
 import {actionLabel} from './evidence.js';
 
@@ -91,6 +92,13 @@ export function approachText(parts){
     (r?'比較 '+stageLabel(r.step)+' → ':'')+stageLabel(c.step)+'。'+changeLine(d)];
   if(r)result.push(priceNote(d));
   if(d.missing.length)result.push(missingStages(d));
+  const comparison=openerComparison(d);
+  if(comparison){
+    result.push('## 換開池位置 · '+stageLabel(c.step)+' · '+heroName(c)+' · '+(d.byHand?'只看 '+d.hand:'全範圍'),
+      '固定同一桌和回應席位。開池者加到 2bb，中間各家都棄牌。以下只列本階段已收錄的對手。',
+      comparison.rows.map(p=>'- ['+p.opener+' '+p.stack+'bb]('+base+approachPath(moveApproach(state,{spot:p.spot}))+')　'+p.detail).join('\n'),
+      comparison.insight);
+  }
   if(d.overlap){
     for(const s of switches(d.overlap)){
       const items=s.items.map(h=>h.hand+' '+h.count.toFixed(2)+' 組');

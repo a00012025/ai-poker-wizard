@@ -40,6 +40,23 @@ export const approachStyle=`
 .phase-focus>div>span{flex:none;width:60px;color:var(--dim);font-size:15px}
 .phase-focus b{color:var(--copy);font-weight:550;font-size:15px;overflow-wrap:anywhere}
 .phase-focus [data-focus-mix] :is(b,span){color:var(--mint)}
+.phase-openers{margin-top:20px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.opener-heading,.opener-cols{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.opener-heading{margin-bottom:5px;flex-wrap:wrap}
+.opener-heading .phase-tabs{margin:0;grid-auto-columns:auto}
+.opener-heading .phase-tabs button{padding:4px 8px;font-size:14px}
+.phase-openers .phase-legend-key{display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr;gap:4px;margin:8px 0}
+.approach [data-opener-metric]{font-size:14px;padding:5px 1px;min-height:38px;background:none;color:var(--dim);border-color:var(--line)}
+.approach [data-opener-metric] span{justify-content:center;gap:4px}
+.approach [data-opener-metric][aria-pressed=true]{background:var(--surface);color:var(--fg);border-color:var(--stroke)}
+.opener-cols{padding:0 8px 3px;color:var(--dim);font-size:14px}
+.approach [data-opener]{display:grid;width:100%;grid-template-columns:88px 1fr 70px;align-items:center;gap:8px;text-align:left;font-size:15px;font-weight:550;line-height:1.45;padding:6px 8px;min-height:42px;border:1px solid transparent;background:none}
+.approach [data-opener][aria-pressed=true]{background:var(--pale);border-color:var(--mint)}
+.approach [data-opener] span:first-child{display:flex;justify-content:space-between}
+.approach [data-opener] span small{font-weight:400}
+.approach [data-opener] b{text-align:right;font-weight:550;white-space:nowrap}
+.phase-openers .ev-bar{display:flex;height:13px;overflow:hidden;border-radius:4px;gap:0}
+.phase-openers p{margin:9px 0 0;font-size:15px;line-height:1.65;color:var(--copy)}
 .phase-timeline{margin-top:20px}
 .phase-timeline .phase-cols,.approach .phase-timeline button{display:grid;grid-template-columns:65px minmax(0,1fr) 68px minmax(0,1fr) 68px;gap:6px;align-items:center;width:100%;font-size:15px;text-align:right;line-height:1.4;padding:6px 8px}
 .phase-timeline .phase-cols{color:var(--dim);font-size:14px;margin-top:6px}
@@ -74,7 +91,7 @@ export const approachStyle=`
 .phase-directions tbody tr:last-child{color:var(--coral)}
 .phase-risk a{display:inline-block;margin:10px 16px 0 0}
 .phase-rail+small,.phase-config+small{margin-top:6px}
-@media(hover:hover){.approach :is(.phase-timeline,.phase-rail,.phase-shift,.phase-tabs) button:enabled:hover{color:var(--fg);background:var(--line)}}
+@media(hover:hover){.approach :is(.phase-timeline,.phase-rail,.phase-shift,.phase-tabs,.phase-openers) button:enabled:hover{color:var(--fg);background:var(--line)}}
 @container bubble-lab (max-width:790px){
   .phase-columns{grid-template-columns:1fr;gap:16px}
   .phase-left,.phase-right{width:100%;max-width:572px;margin-inline:auto}
@@ -96,6 +113,8 @@ export const approachStyle=`
   .phase-legend-key span{gap:4px;font-size:13px}
 }
 @container bubble-lab (max-width:340px){
+  .approach [data-opener]{grid-template-columns:78px 1fr 62px;font-size:14px;gap:5px;padding-inline:5px}
+  .opener-heading .phase-tabs button{padding-inline:6px}
   .phase-directions{font-size:14px}
   .approach .phase-rail button{font-size:12px}
   .phase-seats{gap:1px}
