@@ -6,7 +6,7 @@ import {turnExplorer} from './study/turn-explorer.js';
 import {turnShapeHTML,turnShapeText} from './study/turn-shape-reading.js';
 import {studyText} from './study/documents.js';
 import {listing} from './study/directory.js';
-import {tools} from './study/navigation.js';
+import {tools,toolIndex} from './study/navigation.js';
 import {toolAssets,toolGroup} from './study/tool-assets.js';
 
 const defaults='turns/c30-BTN-Ks7s2s-X-X-9c/oop/line/all';
@@ -113,4 +113,15 @@ test('a shared turn route cannot silently select an unrelated decision or suit',
     assert.equal(turnView(parts(path)),null,path);
     assert.equal(study(path),null,path);
   }
+});
+
+test('the tool directory keeps bounties with tournament pressure as postflop tools are added',()=>{
+  const groups=toolIndex().split('<section>').slice(1).map(section=>
+    Array.from(section.matchAll(/href="#([^"]+)"/g),m=>m[1]));
+  const groupOf=key=>groups.find(g=>g.includes(key));
+  assert.ok(groupOf('icm').includes('bounty'));
+  assert.ok(groupOf('icm').includes('approach'));
+  assert.ok(groupOf('turns').includes('families'));
+  assert.notEqual(groupOf('bounty'),groupOf('turns'));
+  assert.deepEqual(groups.flat(),tools.map(([id])=>id));
 });

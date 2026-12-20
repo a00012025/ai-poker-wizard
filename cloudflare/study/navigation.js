@@ -19,25 +19,34 @@ export const icon=(name,w=20)=>`<svg aria-hidden="true" width="${w}" height="${w
 const mark=`<svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path fill="currentColor" d="M20 1C17 8 2 13 2 24c0 8 10 12 16 5-1 5-3 8-5 9h14c-2-1-4-4-5-9 6 7 16 3 16-5C38 13 23 8 20 1Z"/><path fill="white" d="M10 18q5 0 9 3v8q-4-3-9-3zm20 0q-5 0-9 3v8q4-3 9-3z"/></svg>`;
 export const titles={map:'基礎課程',advanced:'進階專題',search:'搜尋課程',tools:'研究工具',about:'資料說明'};
 const tabs=['map','advanced','tools'];
-export const tools=[
-  ['ranges','翻前攻防','比較不同位置的平跟、3bet 和全下範圍','grid'],
-  ['depth','碼量變化','看同一手牌從短碼到深碼怎麼打','chips'],
-  ['line','行動樹','從一個決策，追到下一家的回應','tree'],
-  ['third','翻前三家攻防','固定手牌，比較不同開池位置和賽制下，盲位與開池者怎麼回應','tree'],
-  ['jam','全下與跟注','從一手接推的牌，找出讓跟棄難選的組合','target'],
-  ['payout','獎金與賞金','對照 ChipEV、ICM 和 PKO 的翻前策略','layers'],
-  ['approach','從 25% 到泡沫期','把 ChipEV 和各階段的範圍疊在一起，找出進出最多的牌','grid'],
-  ['icm','泡沫期的風險溢價','觀察接近錢圈時誰能對誰施壓','time'],
-  ['final','決賽桌','換一組全桌碼量，找出誰能對誰施壓','target'],
-  ['bounty','PKO 賽程對照','固定對手和籌碼，找出加上賞金後策略反轉的時候','wave'],
-  ['families','翻牌家族','選三張牌，辨認牌面結構','cards'],
-  ['compare-flops','翻牌實例對照','固定三張公牌，換位置、碼量或底池，追蹤手牌怎麼打','layers'],
-  ['matchups','位置對抗','從單加注底池一路比較到 4bet 底池','grid'],
-  ['flops','翻牌報表','按位置和牌面比較下注頻率與尺寸','labs'],
-  ['turns','轉牌對照','固定四張牌換翻牌行動，也可以固定行動換一張轉牌','cards'],
-  ['equity','權益分布','選一手牌，看它落在兩家範圍的哪一段','wave'],
-  ['solutions','解庫目錄','依賽制、人數和籌碼找出已有範圍或壓力表的解','order']
-];
+const toolGroups={
+  '翻前範圍':[
+    ['ranges','翻前攻防','比較不同位置的平跟、3bet 和全下範圍','grid'],
+    ['depth','碼量變化','看同一手牌從短碼到深碼怎麼打','chips'],
+    ['line','行動樹','從一個決策，追到下一家的回應','tree'],
+    ['third','翻前三家攻防','固定手牌，比較不同開池位置和賽制下，盲位與開池者怎麼回應','tree'],
+    ['jam','全下與跟注','從一手接推的牌，找出讓跟棄難選的組合','target'],
+  ],
+  '賽事壓力':[
+    ['payout','獎金與賞金','對照 ChipEV、ICM 和 PKO 的翻前策略','layers'],
+    ['approach','從 25% 到泡沫期','把 ChipEV 和各階段的範圍疊在一起，找出進出最多的牌','grid'],
+    ['icm','泡沫期的風險溢價','觀察接近錢圈時誰能對誰施壓','time'],
+    ['final','決賽桌','換一組全桌碼量，找出誰能對誰施壓','target'],
+    ['bounty','PKO 賽程對照','固定對手和籌碼，找出加上賞金後策略反轉的時候','wave'],
+  ],
+  '翻後與權益':[
+    ['families','翻牌家族','選三張牌，辨認牌面結構','cards'],
+    ['compare-flops','翻牌實例對照','固定三張公牌，換位置、碼量或底池，追蹤手牌怎麼打','layers'],
+    ['matchups','位置對抗','從單加注底池一路比較到 4bet 底池','grid'],
+    ['flops','翻牌報表','按位置和牌面比較下注頻率與尺寸','labs'],
+    ['turns','轉牌對照','固定四張牌換翻牌行動，也可以固定行動換一張轉牌','cards'],
+    ['equity','權益分布','選一手牌，看它落在兩家範圍的哪一段','wave'],
+  ],
+  '資料與來源':[
+    ['solutions','解庫目錄','依賽制、人數和籌碼找出已有範圍或壓力表的解','order']
+  ]
+};
+export const tools=Object.values(toolGroups).flat();
 export function frame(active,main=''){
   return `<a class="skip-link" href="#view">跳至正文</a>
   <header class="top"><div class="wrap">
@@ -52,7 +61,7 @@ export function frame(active,main=''){
 export function toolIndex(){
   const group=(title,list)=>`<section><h2>${title}</h2><div class="tool-rows">${list.map(([id,name,text,art])=>
     `<a href="#${id}">${icon(art,24)}<span><b>${name}</b><small>${text}</small></span>${icon('next',16)}</a>`).join('')}</div></section>`;
-  return `<div class="hub"><h1>研究工具</h1>${group('翻前範圍',tools.slice(0,5))}${group('賽事壓力',tools.slice(5,9))}${group('翻後與權益',tools.slice(9,-1))}${group('資料與來源',tools.slice(-1))}</div>`;
+  return `<div class="hub"><h1>研究工具</h1>${Object.entries(toolGroups).map(([title,list])=>group(title,list)).join('')}</div>`;
 }
 export const articleLink=(l,body,cls='lesson')=>`<a class="${cls}" href="/study/lesson/${l.id}" data-read="${l.id}">${body}</a>`;
 
