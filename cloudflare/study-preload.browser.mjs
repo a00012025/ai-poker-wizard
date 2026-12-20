@@ -424,3 +424,30 @@ test('a report can change openers before and after both catalogues and the event
   assert.equal(new Set(assets).size,assets.length);
   assert.deepEqual(errors,[]);
 });
+
+test('history between preflop and postflop spots hydrates the missing menu once',async t=>{
+  const pre='/spot/d30-CO-SB-2/66',post='/spot/c30-BTN-7d6c5c';
+  const {page,assets,errors}=await visit(t,pre);
+  const body=page.locator('.single-spot .spot-data');
+  await body.locator('[data-ev-hand]').waitFor({timeout:5000});
+  assert.ok(!assetKeys(assets).includes('meta-boards'));
+  const change=async path=>{
+    await page.evaluate(path=>{
+      history.pushState(null,'',path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    },'/study'+path);
+    await page.locator('#view[aria-busy=true],.spot-data[aria-busy=true]').waitFor({state:'detached',timeout:6000});
+    assert.deepEqual(errors,[]);
+  };
+  await change(post);
+  await page.locator('.single-spot .spot-data').getByText(/BTN/).first().waitFor({timeout:6000});
+  assert.equal(assetKeys(assets).filter(k=>k==='meta-boards').length,1);
+  const first=await body.innerText();
+  await change(pre);
+  await body.locator('[data-ev-hand]').waitFor({timeout:5000});
+  assert.notEqual(await body.innerText(),first);
+  await change(post);
+  assert.equal(await body.innerText(),first);
+  assert.equal(new Set(assets).size,assets.length);
+  assert.deepEqual(errors,[]);
+});

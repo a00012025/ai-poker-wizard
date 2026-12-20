@@ -27,6 +27,7 @@ function program(key,urls,ready){
   return work;
 }
 
+const directPath=location.pathname;
 const preloaded=Array.from(document.querySelectorAll('link[rel=preload][as=fetch]'),link=>link.getAttribute('href'));
 
 export function prepare(name,hints=preloaded){
@@ -35,6 +36,13 @@ export function prepare(name,hints=preloaded){
   // The server knows which streets a spot or an article visits, including
   // comparisons across streets. Fall back to both menus for an older page.
   const menus=toolAssets(name);
+  // A history entry can point to a different street than this document.
+  // Reuse an existing catalogue for a known spot. For a new one, discard
+  // the old document's hints and let the store fetch the missing menu.
+  if(name==='spot'&&location.pathname!==directPath){
+    if(loaded.has(key)&&Object.hasOwn(files.$nodes,location.pathname.split('/')[3]))return null;
+    hints=[];
+  }
   const selected=key==='hands'?menus.filter(k=>hints.includes(STUDY_PATHS[k])):[];
   const assets=store.assets(selected.length?selected:menus);
   if(loaded.has(key))return assets;
