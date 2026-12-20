@@ -42,6 +42,7 @@ import {approachFarLate} from './approach-far-late.js';
 import {approachBlindReturn} from './approach-blind-return.js';
 import {approachBack} from './approach-back.js';
 import {approachFive} from './approach-five.js';
+import {cutoffReturn} from './cutoff-return.js';
 import {approachFour} from './approach-four.js';
 import {bubble} from './bubble.js';
 import {bubbleStrategy} from './bubble-strategy.js';
@@ -213,6 +214,7 @@ const tournamentTopics=[
   {name:'小盲只差 0.1bb，誰還能再動？',list:approachLastTenth,summary:'10bb 小盲加到 9.9bb。從大盲的 AQo 開始，看到開池者要不要再放 7.9bb，把價格、位置和獎金壓力分開。'},
   {name:'小盲補盲或加注後，怎麼應付大盲反擊？',list:approachBlindReturn,summary:'從 TT 補盲再推，到 10bb 的 Q8s 接全下。先看大盲會把哪些牌拿去加注，再判斷小盲跟注能留住誰。'},
   {name:'開池遇到大盲 3bet · 怎麼一路調整？',list:approachBack,summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
+  {name:'CO 開到 2bb，大盲加回來了',list:cutoffReturn,summary:'先分清楚大盲推滿和留後手，再看 CO 的防守。換成大盲只剩 15bb 時，接全下的比例下降，實際跟注的組數為什麼幾乎沒變？'},
   {name:'面對 4bet · 大盲還剩哪些牌？',list:approachFour,summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會接推，哪些只對小加注反擊。'},
   {name:'面對 5bet · 已經放了一半還能蓋嗎？',list:approachFive,summary:'同一手 ATo 從剩 25% 追到 18%。把接推價格、攤牌權益和出局成本分開，再數一次哪些牌會蓋。'},
   {name:'獎金與賞金',list:payout,summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},
