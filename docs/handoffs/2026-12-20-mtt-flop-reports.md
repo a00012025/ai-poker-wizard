@@ -37,9 +37,32 @@
 - 3bet 底池有 5 份，LJ 對 SB、BB，HJ 對 SB、BB，以及 CO 對 SB。
 - 4bet 底池有 3 份，UTG 對 LJ、HJ，以及 UTG+1 對 BTN。
 
+## 從本機原解重建
+
+工作清單的第 1 到 124 份是新行動線，第 125 到 132 份只補原有行動線的 IP 報表。第 1 份是 21:05 的檢查，因此恢復後另外查 123 份，再處理 8 份。重播過程不連線。基準固定為收集前的 199 條行動線，避免新資料改動後面的編號。
+
+```sh
+batch="$HOME/ai-poker-wizard-report-fill/.gto_cache/.manual-reports-20261220"
+preview=$(mktemp -d)
+git show 9fe37f5:cloudflare/study/matchups.json > "$preview/base.json"
+replay_study_reports() {
+  uv run --no-project --python 3.12 --with-requirements requirements-dev.txt \
+    python -m scripts.study_matchup_replay --replay-dir "$batch" \
+    --base "$preview/base.json" --output "$preview/matchups.json" \
+    --spread-output "$preview/report-spread.json" "$@"
+}
+replay_study_reports
+replay_study_reports --verify
+```
+
+- 先看尚缺的編號和原因。兩次 HJ 對 BTN 20bb、再加注到 5bb 的回應分別於 22:56 和 22:58 回傳 HTTP 204。第 55 和 56 份列作無解，不能當成過牌或棄牌。只有每一份都具備完整資料時才會通過 `--require-complete`。
+- 新對局必須同時有 OOP 和 IP 的完整報表才能加入摘要。原本只有 OOP 的 8 組對局保留原始報表，逐份補 IP。分布只跟著可讀的對局發布。
+- 核對兩個預覽檔和差異後才一起更新 `cloudflare/study/` 的同名檔案。若有新原解進入，先重播再驗證。預覽路徑不可直接指向公開資料，避免一次未完成的匯出覆蓋舊版。
+- 每次驗證用的工作清單和編號原解保留在私人目錄，禁止打包。課文可用 `matchup.spread` 指定只換一張牌、區間端點或接近平均值的例子。網頁和 Markdown 都應保留家族、行動方、指標及所選的牌面。
+
 ## 手動續作清單
 
-- [ ] 先從最新 main 的獨立 worktree 比對現有清單和已發佈的摘要。本機 `~/ai-poker-wizard-report-fill/.gto_cache/study-pending.json` 保留精確尺寸和行動線。下列指令只列出缺口，不呼叫 GTO Wizard。
+- [x] 先從最新 main 的獨立 worktree 比對現有清單和已發佈的摘要。本機 `~/ai-poker-wizard-report-fill/.gto_cache/study-pending.json` 保留精確尺寸和行動線。下列指令只列出缺口，不呼叫 GTO Wizard。
 
 ```sh
 uv run --no-project --python 3.12 --with-requirements requirements-dev.txt \

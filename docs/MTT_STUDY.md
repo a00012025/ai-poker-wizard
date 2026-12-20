@@ -83,7 +83,7 @@ import {cutoffReturn} from './cutoff-return.js';
 
 ## 資料更新
 
-整批單挑翻牌報表與相關新文章已暫停，由站主手動續作。請先看[限流紀錄、62 條待補對局及 8 份不完整報表](handoffs/2026-12-20-mtt-flop-reports.md)。
+單挑翻牌報表已分批恢復。依[限流紀錄與原始清單](handoffs/2026-12-20-mtt-flop-reports.md)，每份報表完成後至少隔兩分鐘再取下一份，遇到 HTTP 429 立即停。一次只執行一批。單牌面的解與整批報表分開核對。
 
 `src/study/` 負責計算，`scripts/study_*.py` 是離線匯出入口，`cloudflare/study/` 放課程、介面和衍生摘要。公開站只讀打包內容。不要提交 GTOW 憑證、本機快取、原始回應或使用者牌局記錄。重新抓取時限用本人的授權。以下指令由 repo 根目錄執行。
 
@@ -104,7 +104,7 @@ uv run python scripts/agent_change_guard.py --base origin/main
 1. `scripts.study_nodes` 建立各模式基礎行動線。`scripts.study_duels --lines /tmp/study-lines.json` 匯出等碼攻防與可進翻牌的單挑路徑。
 2. `scripts.study_depths` 從目前進度繼續，可用 `--roots-only` 或 `--limit`。`scripts.study_blinds`、`scripts.study_squeeze`、`scripts.study_fourbet` 分別補足特定分支。`scripts.study_equity --cache-dir <本人快取目錄> --check` 離線核對基礎、進階和 4bet 節點。若只缺特定牌面，先核對列出的缺口，保留未能重播的舊摘要。
 3. `scripts.study_continuations` 僅查本機 GTOW 快取。可用 `GTO_CACHE_DIR` 指向本人解庫。這一步會重建快取延伸線，先確認有完整來源，避免覆蓋已核對的案例。
-4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。移除 `--pending` 才續抓並逐條保存。收到 HTTP 429 時遵循服務端 Retry-After。已記為不完整的回應須另行檢視。
+4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。過去只取得部分翻牌的回應需要另外核對。已存下原解的批次按[離線重播流程](handoffs/2026-12-20-mtt-flop-reports.md#從本機原解重建)一次比對兩邊的摘要和分布。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
    - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對等碼 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
    - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。等碼 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
