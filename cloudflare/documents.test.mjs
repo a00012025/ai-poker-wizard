@@ -2,6 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {library} from './study/catalog.js';
 import {studyText} from './study/documents.js';
+import {readerData} from './study/reader.js';
+
+test('an embedded matchup and the report copied from the lesson show the same non-default metric',t=>{
+  const l=library.find(l=>l.id==='bvb-trips'),initial=l.matchup;
+  t.after(()=>{l.matchup=initial});
+  l.matchup={...initial,metric:'eq'};
+  const {matchup}=readerData(l).lesson;
+  assert.equal(matchup.metric,'eq');
+  const path='/study/report/30/SRP/SB/BB/oop/trips/eq';
+  const report=studyText(path);
+  assert.ok(report.includes(path+')'));
+  assert.ok(studyText('/study/lesson/'+l.id).includes(report));
+});
 
 test('all public lessons keep their unique URLs, charts and original evidence links in the reading version',()=>{
   const index=studyText('/study');

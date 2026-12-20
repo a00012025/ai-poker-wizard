@@ -1,5 +1,5 @@
 import {chapters,core,pad} from './curriculum.js';
-import {openingTrack} from './catalog.js';
+import {neighbors,openingTrack} from './catalog.js';
 import {illustration} from './illustration.js';
 import {articleLink,icon} from './navigation.js';
 
@@ -31,7 +31,7 @@ export function syllabus(i){
   const c=chapters[i];
   return `<div class="chapter-heading"><span>第 ${i+1} 章</span><h2>${c.name}</h2></div>
       <p>${c.description}</p>
-      <ol>${c.list.map(l=>`<li>${articleLink(l,`<span class="lesson-no">${pad(core.indexOf(l)+1)}</span>
+      <ol>${c.list.map(l=>`<li>${articleLink(l,`<span class="lesson-no">${pad(neighbors(l).number)}</span>
         <span><b>${l.title}</b><small>${l.aim}</small></span>${icon('next',18)}`)}</li>`).join('')}</ol>
       ${i===0?articleLink(openingTrack.list[0],`<span><b>開池深讀 · ${openingTrack.list.length} 篇</b><small>從 2 到 100bb，逐段看七個位置的分界</small></span>${icon('next',18)}`,'lesson bonus-track'):''}
       <a class="advance" href="${i+1===chapters.length?'#advanced':'#chapter/'+(i+2)}">${i+1===chapters.length?'學完基礎，挑選進階專題':'下一章　'+chapters[i+1].name} ${icon('forward')}</a>`;

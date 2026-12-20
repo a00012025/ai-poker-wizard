@@ -1,24 +1,18 @@
 import {familyTurnGuide} from './family-turn-guide.js';
-import {compareLesson} from './families.js';
-import {bountyPath} from './knockout-lab.js';
 import {inlineCards,boardText} from './notation.js';
 import {boardLesson,boardViews} from './board-lesson.js';
 import nodes from './data.js';
 import {experiments} from './experiments.js';
-import {openingTrack} from './catalog.js';
-import {chapters,core,pad} from './curriculum.js';
+import {openingTrack,core,neighbors} from './catalog.js';
+import {pad} from './curriculum.js';
 import {articleLink,icon} from './navigation.js';
-import {topicURL} from './browse.js';
 import {tableMarkup} from './table.js';
 import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';
 import {figure} from './figures.js';
 import {bookDepths,openingID,stems} from './opening-book.js';
 import {packOpening} from './opening-codec.js';
 import {classes} from './hand-classes.js';
-import {lessonExample,lessonSequence} from './learning.js';
-import {lessonEquity} from './equity-lines.js';
-import {turnContext} from './turn-context.js';
-import {featuredStrategy} from './strategy-panel.js';
+import {lessonStudy} from './lesson-study.js';
 
 function support(id,name){
   return `<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`;
@@ -37,27 +31,27 @@ function passage(l,opening){
   ).join('');
 }
 
-function sidebar(l,{chapter}){
+function sidebar(l,{chapter,chapterNumber,kind,index=0,number=1,back='#advanced'}){
   const items=chapter.list;
-  const start=items.length>7?Math.max(0,Math.min(items.length-5,items.indexOf(l)-2)):0;
+  const start=items.length>7?Math.max(0,Math.min(items.length-5,index-2)):0;
   const nearby=items.length>7?items.slice(start,start+5):items;
-  const parent=l.topic?'#chapter/'+(chapters.indexOf(chapter)+1):l.source?'#advanced':topicURL(chapter);
-  const back=`<a href="${parent}" class="back">${icon('order',18)} ${l.topic?'第 '+(chapters.indexOf(chapter)+1)+' 章　':''}${l.source?'進階專題':chapter.name}${!l.source&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
-  const list=l.source?'':`<ol>${nearby.map((a,i)=>{
-    const no=pad(l.topic?core.indexOf(a)+1:start+i+1);
+  const history=kind==='history';
+  const link=`<a href="${back}" class="back">${icon('order',18)} ${chapterNumber?'第 '+chapterNumber+' 章　':''}${history?'進階專題':chapter.name}${!history&&items.length>7?' · 共 '+items.length+' 篇':''}</a>`;
+  const list=history?'':`<ol>${nearby.map((a,i)=>{
+    const no=pad(number-index+start+i);
     const text=`<span>${no}</span>${a.title}`;
     return `<li>${l===a?`<span aria-current="page">${text}</span>`:articleLink(a,text,'chapter-link')}</li>`;
   }).join('')}</ol>`;
-  return `<div class="chapter-column"><aside class="lesson-nav">${back}${list}</aside></div>`;
+  return `<div class="chapter-column"><aside class="lesson-nav">${link}${list}</aside></div>`;
 }
 
-function onward(l,{previous,next,chapter,related}){
-  const back=l.topic?'#chapter/'+(chapters.indexOf(chapter)+1):l.source?'#advanced':topicURL(chapter);
+function onward({previous,next,kind,back='#advanced',related}){
+  const required=kind==='core';
   return `<section class="onward">
-    ${next?articleLink(next,`<span><small>${l.topic?'下一課':'下一篇'}</small>${inlineCards(next.title)}</span>${icon('forward',22)}`,'next-read'):
-      `<a href="#advanced" class="next-read">${l.topic?'學完基礎，探索進階專題':'回到進階專題'} ${icon('forward',22)}</a>`}
-    <div class="return-row">${previous&&!l.source?articleLink(previous,'回到上一'+(l.topic?'課':'篇'),'back'):''}
-      <a href="${back}" class="back">${l.topic?'本章目錄':'返回目錄'}</a></div>
+    ${next?articleLink(next,`<span><small>${required?'下一課':'下一篇'}</small>${inlineCards(next.title)}</span>${icon('forward',22)}`,'next-read'):
+      `<a href="#advanced" class="next-read">${required?'學完基礎，探索進階專題':'回到進階專題'} ${icon('forward',22)}</a>`}
+    <div class="return-row">${previous&&kind!=='history'?articleLink(previous,'回到上一'+(required?'課':'篇'),'back'):''}
+      <a href="${back}" class="back">${required?'本章目錄':'返回目錄'}</a></div>
     ${related.length?`<details><summary>延伸閱讀</summary>${related.map(a=>articleLink(a,a.title,'see-also')).join('')}</details>`:''}
   </section>`;
 }
@@ -74,16 +68,15 @@ function references(l){
   if(!tools.length)return '';
   return `<section id="data">${tools.map(([id,name])=>support(id,name)).join('')}</section>`;
 }
-export function readingPage(l,context){
-  const {number}=context;
-  const order=lessonSequence(l);
+export function readingPage(l,context=neighbors(l),study=lessonStudy(l)){
+  const {number,kind}=context;
+  const {turn,compare,bounty,controls:{nodeIds:order}}=study;
   const opening=openingState(l,{nodes,stems});
-  const turn=turnContext(l);
   return `<article class="reader">
     ${sidebar(l,context)}
     <div class="reading-column">
       <div class="reading-title">
-        <div class="reading-index">${l.topic?'第 '+number+' 課　／　共 '+core.length+' 課':l.source?'歷史復盤':'進階專題'}</div>
+        <div class="reading-index">${kind==='core'?'第 '+number+' 課　／　共 '+core.length+' 課':kind==='history'?'歷史復盤':'進階專題'}</div>
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
@@ -95,10 +88,10 @@ export function readingPage(l,context){
       ${l.topic==='rfi'?`<details class="depth-reading"><summary>逐段比較開池深度 · ${openingTrack.list.length} 篇延伸閱讀</summary>
         <p>想繼續看同一個問題，可以從自己最常打的碼量讀起。要按基礎課程走，下一課接著看短碼開池。</p>
         ${openingTrack.list.map((a,i)=>articleLink(a,'<span>'+pad(i+1)+'</span><b>'+a.title+'</b>'+icon('next',16),'read-depth')).join('')}</details>`:''}
-      ${l.flopStudy?`<a class="back" href="/study/${compareLesson(l)}">${icon('layers')} 延伸比較同一手牌在不同對局的策略 ${icon('next',16)}</a>`:''}
+      ${l.flopStudy?`<a class="back" href="/study/${compare}">${icon('layers')} 延伸比較同一手牌在不同對局的策略 ${icon('next',16)}</a>`:''}
       ${familyTurnGuide(l)}
-      ${l.family?`<a class="back" href="/study/${compareLesson(l)}">${icon('layers')} <span>換位置看 ${inlineCards(boardText(l.sections[0].followCombo))} 的打法</span> ${icon('next',16)}</a>`:''}
-      ${l.bountyStudy?`<a class="back" href="/study/${bountyPath(l.bountyStudy)}">${icon('wave')} 對照各階段的 PKO 與一般賽範圍 ${icon('next',16)}</a>`:''}
+      ${l.family?`<a class="back" href="/study/${compare}">${icon('layers')} <span>換位置看 ${inlineCards(boardText(l.sections[0].followCombo))} 的打法</span> ${icon('next',16)}</a>`:''}
+      ${bounty?`<a class="back" href="/study/${bounty}">${icon('wave')} 對照各階段的 PKO 與一般賽範圍 ${icon('next',16)}</a>`:''}
       ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}
       ${turn?.rangePath?`<a class="back" href="/study/${turn.rangePath}">${icon('layers')} <span>${turn.rangeLabel}</span> ${icon('next',16)}</a>`:''}<div class="lesson-origin">
         ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:
@@ -106,7 +99,7 @@ export function readingPage(l,context){
       </div>
     </div>
     ${references(l)}
-    ${onward(l,context)}
+    ${onward(context)}
   </article>`;
 }
 
@@ -128,16 +121,10 @@ function openingData(l){
   return {nodes:samples,keys,stems};
 }
 
-export function readerData(lesson){
-  const {id,topic,focus,openingStudy,jamStudy,thirdStudy,approachStudy,rotation,matchup,family}=lesson;
-  const nodeIds=lessonSequence(lesson);
-  const group=nodeIds?.map(id=>nodes[id]);
-  const examples=group?.length?group.map(lessonExample(lesson,group)):undefined;
-  const spectrum=lesson.spectrum?lessonEquity(lesson):undefined;
-  const pressure=rotation?featuredStrategy(lesson):lesson.pressurePreset;
+export function readerData(lesson,{controls}=lessonStudy(lesson)){
   return {
-    lesson:{id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,examples,spectrum,pressure,final:!!rotation,matchup,family},
-    rows:nodeIds?.map(id=>replayNode(nodes[id])),
+    lesson:controls,
+    rows:controls.nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
     boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,
   };
