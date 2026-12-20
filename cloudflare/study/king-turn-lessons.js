@@ -1,0 +1,214 @@
+import nodes from './data.js';
+import {jointDeal} from './deal-mass.js';
+import {handClass} from './hand-classes.js';
+import {chart} from './lesson-chart.js';
+import {boardText} from './notation.js';
+import {planReplay} from './replay-motion.js';
+import {legalReplies} from './reply-weights.js';
+import {showdownRates} from './runout.js';
+import {suitDecision} from './suit-decisions.js';
+
+const depths=[20,30,50];
+const checked=id=>id+'-X';
+const round=(n,d=2)=>+n.toFixed(d);
+const pct=x=>round(x*100);
+const ends=ids=>[ids[0],ids[2]];
+const byDepth=(ids,read)=>ids.map(id=>[nodes[id].depth+'bb',read(id)]);
+
+// The older 30bb suffix -XB is a different price on this board.
+function routes(board){
+  const first=depths.map(d=>'c'+d+'-BTN-'+board);
+  const bets=first.map((id,i)=>checked(id)+'-vs-R'+['1p1','1p15','1p2'][i]);
+  const free=first.map(id=>id+'-X-X-9c'),paid=bets.map(id=>id+'-C-9c');
+  return {bets,free,paid,delay:free.map(checked),barrel:paid.map(checked)};
+}
+const dry=routes('Ks7d2h'),mono=routes('Ks7s2s');
+
+function lesson(combo,...ids){
+  const nodeIds=[...new Set(ids)];
+  return {tags:['ChipEV','20bb','30bb','50bb','BTN','BB','SRP','轉牌'],nodeIds,
+    spectrum:nodeIds[0],focus:handClass(combo)};
+}
+
+const index=(id,code)=>nodes[id].actions.findIndex(a=>a.code===code);
+const rate=(id,c,code)=>pct(suitDecision(id,c).freq[index(id,code)]);
+const bet=(id,c)=>pct(1-suitDecision(id,c).freq[index(id,'X')]);
+function gain(id,c,code){
+  const {ev}=suitDecision(id,c);
+  return round(ev[index(id,code)]-ev[index(id,'X')],3);
+}
+
+// Only the cards held by the actor are fixed. Weight every compatible
+// opposing hand by its own reach, including the thin tail of check-backs.
+function opponent(id,held){
+  const other=jointDeal(id).find(r=>r.pos!==nodes[id].actor);
+  return legalReplies(held,other.rows);
+}
+const mass=rows=>rows.reduce((s,r)=>s+r.reach,0);
+const share=(rows,keep)=>pct(mass(rows.filter(keep))/mass(rows));
+const pair=rank=>r=>r.key.includes(rank)&&!/[K972]/.test(r.key.replace(rank,''));
+const paths=(ids,hand,read)=>ids.map((id,i)=>[(i?'小注':'雙過')+' '+hand,read(id)]);
+
+function spr(id,wager=0){
+  const {pot,seats}=planReplay(nodes[id]).steps.at(-1);
+  const behind=seats.find(s=>s.name===nodes[id].actor).behind;
+  return round((behind-wager)/(pot+2*wager));
+}
+
+export const kingTurnLessons=[
+  {
+    id:'king-turn-eight',title:'大盲拿 T8 聽兩頭，什麼時候可以直接打超池？',
+    aim:'從彩虹面雙過與小注被跟的差別，判斷哪一手聽牌適合領打。',
+    ...lesson('Th8c',dry.free[1],...dry.free,...dry.paid,...dry.bets,...mono.free,...mono.paid,...mono.bets),
+    intro:'30bb，BTN 開到 2.1bb，BB 拿 T❤️8☘️ 跟注。翻牌 K♠️7🔷2❤️，BB 過牌。先看 BTN 跟著過，再看 BTN 打 1.15bb、BB 跟注。兩次轉牌都是 9☘️。',
+    question:'河牌來 6 或 J 都能成順。兩條線上，BB 這手牌直接看到攤牌的權益都在 28% 左右，為什麼只有一條線積極下注？',
+    feedback:'先看 BTN 的強 K 都走哪條路，再看弱牌裡有多少手雖然領先 T 高，卻很難舒服地接一大注。光數自己還有幾張牌能贏，少算了現在就能拿到底池的機會。',
+    sections:[
+      {title:'同一組 T8，翻牌有沒有付錢差很多',followCombo:'Th8c',paragraphs:[
+        '翻牌雙過，底池還是 5.7bb。這組 T8 幾乎都打超過一個底池，光是 7.1bb 就占 94.6%。翻牌跟過小注，底池來到 8bb，反而幾乎都過。',
+        '圖上前兩列假設不再放錢，直接發完河牌。後兩列才是 BB 現在下注的比例。跟過小注後，除了全下只開放打 1.6bb 和 4bb，不能推算這條線如果也打超池值多少。',
+      ],chart:chart('T❤️8☘️ 在 9☘️ 的攤牌權益與主動下注率',()=>{
+        const ids=[dry.free[1],dry.paid[1]];
+        return [...paths(ids,'權益',id=>pct(suitDecision(id,'Th8c').equity)),
+          ...paths(ids,'下注',id=>bet(id,'Th8c'))];
+      },'在兩人都沒下注的那條線，BB 整體只打約 37%。T8 是特別適合挑出來打的牌，不能把它的頻率套到所有沒中的牌。',[null,null,'raise','raise'])},
+      {title:'先別為了等一張 9 就在翻牌跟注',paragraphs:[
+        '回到 K♠️7🔷2❤️。T❤️8☘️ 要連中兩張才有順子，連後門同花都沒有。面對 1.15bb，它有 94.5% 直接蓋掉，跟注只有 4.1%，其餘拿去加注。',
+        '20、30、50bb，BTN 依序開 2、2.1、2.3bb，翻牌最常打的都是約兩成池，分別是 1.1、1.15、1.2bb。這個尺寸的使用率從約 86%、80% 降到 57%，50bb 還有約 38% 打三分之一池。',
+        '50bb 這手牌翻前只留了 76%，再乘上面對小注的跟注率，轉牌留下約 0.224 組。這還沒算 BTN 選小注、下一張又剛好是 9☘️ 的機會。',
+        '若翻牌雙過，這手牌三桌轉牌都打。打多大才有差。20bb 只有約一半打超池，30bb 和 50bb 則至少有 98%。',
+      ],chart:chart('翻牌面對兩成池，BB 拿 T❤️8☘️ 的跟注率',()=>byDepth(dry.bets,id=>rate(id,'Th8c','C')),
+        '跟過小注後，這手牌三桌轉牌都至少過 99%。深碼多了一些翻牌跟注，轉牌主動下注的意願卻沒有跟著增加。','call')},
+      {title:'翻牌過回來，哪些領先 T 高的牌還在？',paragraphs:[
+        '固定 30bb，扣掉公牌和 BB 手上的 T❤️8☘️，把 BTN 每組牌沿路走到這裡的比例加總。雙過後剩 52.90 組，小注後有 403.09 組。各自除以自己的總數，才知道每次面對的範圍長什麼樣子。',
+        '雙過後，光 Q 高就超過兩成。像 Q🔷8🔷 現在贏我們，河牌發 8 也還是它贏。若它面對超池下注會棄牌，這筆收益就很可觀。反過來，對上 K🔷J🔷，連原先期待的四張 J 都被拿走一張。',
+        '圖裡的強牌只數 AA、AK、KQ、KJ。雙過後還有約 0.166 組，很多組合走到這裡的比例連 0.5% 都不到，這裡全部算進去。這四種牌雖少，對手還可以慢打暗三條，也可能剛中兩對。',
+      ],chart:chart('BB 拿 T❤️8☘️，兩群牌各占 BTN 範圍多少？',()=>{
+        const groups=[dry.free[1],dry.paid[1]].map(id=>opponent(id,'Th8c'));
+        return [...paths(groups,'Q 高',rows=>share(rows,r=>r.key[0]==='Q'&&!'Q972'.includes(r.key[1]))),
+          ...paths(groups,'強牌',rows=>share(rows,r=>['AA','AK','KQ','KJ'].includes(r.key.slice(0,2))))];
+      },'小注後，Q 高的組合數其實更多。可是跟它一起下注的好牌也多了，Q 高在整體範圍的占比反而只剩一半左右。',null,'%',1)},
+      {title:'超池下注要搭配哪一類價值牌？',paragraphs:[
+        '只看雙過這一桌。BB 拿 K☘️T❤️ 可以向更弱的 K、9 和口袋對收錢。要是所有詐唬被跟就輸，打 7.1bb 搶 5.7bb，得讓對手棄掉約 55% 才打平。就算所有 Q 高都棄牌也遠遠不夠。',
+        '換 T❤️8☘️ 來搭配，對手用一對抓詐唬，即使猜對了也還沒贏定。剛才算的 55% 只適用於被跟必輸又不再下注的假設，還沒拿過牌的收益來比較。',
+        '例如對上 6♠️6☘️，能成順的 6 只剩兩張，但還有四張 J、三張 T 和三張 8，合計 12 張能贏。換成 Q♠️Q❤️，T 和 8 都沒用了，只剩八張順子牌。',
+        '9♠️8❤️ 本來就贏 Q 高，打走它的額外好處比較小，反而會把自己留給不少更好的牌。6♠️4♠️ 也很想讓人棄牌，可是一張河牌做不出順子或同花。兩手牌打大都要付出代價。',
+      ],chart:chart('30bb 雙過後，打 7.1bb 比過牌多賺多少？',()=>['KcTh','Th8c','9s8h','6s4s'].map(c=>
+        [boardText(c),gain(dry.free[1],c,'R7.1')]),
+        'T8 打 4.75bb 和 7.1bb 的 EV 只差約 0.002bb，可能有收斂誤差。真正值得學的是打出去相對過牌有明顯收益，別把尺寸排得太死。',null,'bb')},
+      {title:'改成三張黑桃，先確定 T8 怎麼來到轉牌',paragraphs:[
+        '翻牌換成 K♠️7♠️2♠️。30bb 面對同樣的 1.15bb，T❤️8☘️ 這次沒有跟注。雙過後仍看得到它，但要研究跟過小注的牌，就改拿有聽花的 T♠️8☘️，翻牌有 66.1% 跟注。',
+        'T♠️8☘️ 在 20、30、50bb 雙過後，轉牌出手率依序是 53.5%、99.8%、75%，每桌都比跟過小注後更常打。30bb 這次最常打 4.75bb，已經不到一個池。',
+        '手上有 T♠️ 能蓋過小黑桃，卻不能把 6♠️ 和 J♠️ 一律當作乾淨的順子牌，對手拿 Q♠️ 就能做出更大同花。',
+      ],chart:chart('單色面跟過小注，T♠️8☘️ 在 9☘️ 的主動下注率',()=>byDepth(mono.paid,id=>bet(id,'Ts8c')),
+        '30bb 反而比兩旁常打，但打 1.6bb 或 4bb 跟過牌的 EV 差都不到 0.01bb。別把這個高點當成 30bb 就得多打的理由。','raise','%',0)},
+    ],
+    rule:'想拿聽牌打大，先找會被施壓的領先牌，再挑被跟後還有出路、過牌又不容易贏的組合。',
+    transfer:'拿 T8 復盤時，把對手換成 66 和 QQ 各算一次。若翻牌付過錢，再回頭看這組花色當時有沒有足夠理由跟進去。',
+    resolution:'雙過後面對的 Q 高多，強 K 少，T8 既需要棄牌率又保有追順的機會。跟過小注後，光是轉到同一張好牌，還不足以把這個打法搬過去。',
+  },
+  {
+    id:'king-turn-value',title:'20bb 慢打 77、快打 K3，50bb 為什麼反過來？',
+    aim:'用 SPR 和對手能跟注的牌，決定暗三條該收幾街。',
+    ...lesson('7h7c',dry.barrel[2],...dry.barrel,...dry.delay,...dry.paid,...dry.free),
+    intro:'BTN 開池，BB 跟注。翻牌 K♠️7🔷2❤️，BB 過牌跟了約兩成池。轉牌 9☘️，BB 再過。現在換到 BTN，分別拿 7❤️7☘️ 和 K☘️3☘️。',
+    question:'兩手牌都想跟比較差的牌收錢。哪一手可以先讓對手免費看河牌，哪一手更需要趁現在收？',
+    feedback:'先看 20bb，暗三條幾乎全過，最弱的頂對反而都打。到了 50bb，兩手的分工剛好對調。要理解這個變化，得把河牌還剩多少錢，以及對方有哪些牌能付錢，一起算進來。',
+    sections:[
+      {title:'碼量變深，兩手牌的攤牌權益都沒掉',followCombo:'7h7c',paragraphs:[
+        '20bb 開到 2bb、翻牌打 1.1bb。50bb 開到 2.3bb、翻牌打 1.2bb。兩桌 BB 都跟進去，到了轉牌幾乎整個範圍都過牌，留給 BTN 決定要不要再打。',
+        '7❤️7☘️ 的權益從 97.6% 到 97.9%，K☘️3☘️ 從 82.2% 到 83.6%。如果只問一路過到攤牌能贏多少，找不到弱 K 停下來的理由。',
+        '這裡的 K3 確實很弱。K2 已經兩對，K4 的 4 還能當最後一張踢腳贏你。要靠一對 K 多收一筆，大多得去找 9、7 或口袋對。',
+      ],chart:chart('翻牌小注被跟後，BTN 在 9☘️ 的過牌率',()=>['7h7c','Kc3c'].flatMap(c=>
+        ends(dry.barrel).map(id=>[nodes[id].depth+'bb '+handClass(c),rate(id,c,'X')])),
+        '每列只看指定的那組花色。30bb 正好是個反例，77 過 16.2%、K3 過 28.1%。兩手都還常下注，沒有哪一手非慢打不可。','call')},
+      {title:'轉牌少收一街，河牌要打多大才能打完？',paragraphs:[
+        '把有效剩餘籌碼除以底池就是 SPR。如果現在過回去，這個倍數也告訴你，河牌要一次打光還得下幾倍池。20bb 這桌剩 16.9bb，底池 7.7bb。50bb 剩 46.5bb，底池只長到 8.5bb。',
+        '試算兩筆下注都被跟的情況。20bb 打 6.4bb，河牌剩 10.5bb，底池 20.5bb。50bb 即使打到 10.6bb，河牌還剩 35.9bb，底池 29.7bb。',
+        '深碼過一街，最強的牌就少了一次把底池做大的機會。弱 K 比較怕的是現在多放一筆，到了河牌還有一個大注要面對，偏偏能在大底池裡繼續付錢的 K 幾乎都贏自己。',
+      ],chart:chart('轉牌過回去，或下注被跟後的河牌 SPR',()=>[
+        ...byDepth(dry.barrel,id=>spr(id)),['20 打 6.4',spr(dry.barrel[0],6.4)],['50 打 10.6',spr(dry.barrel[2],10.6)],
+      ],'前三列假設雙方過牌，後兩列用解裡實際有的尺寸試算。20bb 過牌也還剩兩倍多池，慢打得有別的好處，不能只說淺碼隨時能打完。',null,'倍')},
+      {title:'拿走兩張 7，少掉哪些能付錢的對子？',paragraphs:[
+        '20bb，BB 跟過小注的牌裡有 T♠️7❤️、8♠️7❤️、Q♠️7☘️。拿 K☘️3☘️ 時這些牌都在，可是拿 7❤️7☘️ 時，桌上又已經有一張 7🔷，對手只剩 7♠️ 能配。',
+        'K3 現在能找這些 7 收錢。如果免費發出一張 Q，Q7 反超，T7 也多了一張高於 7 的公牌要擔心。手上是暗三條，這張 Q 卻可能剛好讓一手 Q 高改善到願意付錢。',
+        '到了 50bb，改問能不能向一對 K 收兩街。BB 範圍內還有 K❤️3🔷、K🔷4❤️ 這些頂對。77 沒拿走任何 K，K3 卻擋住一張，對上這兩手也只能一手平分、一手落後。',
+      ],chart:chart('扣掉 BTN 兩張牌，BB 剛好一對的占比',()=>{
+        const targets=(id,r)=>['Kc3c','7h7c'].map(c=>[handClass(c)+' 對 '+r,share(opponent(id,c),pair(r))]);
+        return [...targets(dry.barrel[0],'7'),...targets(dry.barrel[2],'K')];
+      },'前兩列數 20bb 的一對 7，後兩列數 50bb 的一對 K。這些是已跟翻牌、轉牌過牌的候選組合，還要看你出什麼價格，才知道能收幾街。',null,'%',0)},
+      {title:'固定打八成三，直接看打錯要付多少',paragraphs:[
+        '20bb 打 6.4bb，50bb 打 7.05bb，兩個價格都約八成三池。各自拿下注的期望值減掉同一手牌在同一桌過牌的期望值。正數代表多打這一筆有利。',
+        '拿 77，20bb 硬打這個價格少了半個大盲以上，50bb 卻多賺約四分之一個大盲。深碼時常打到 10.6bb，但光是把過牌換成 7.05bb，就能看見先做大底池的價值。',
+        'K3 的變化方向相反。再把 50bb 手上的 3☘️ 換成 Q☘️，同樣打 7.05bb，相對過牌又多約 0.23bb。KQ 還有機會向 KJ、KT 收錢，不必拿到一對 K 就想著控制底池。',
+      ],chart:chart('打約八成三池，相對過牌的 EV 差',()=>['7h7c','Kc3c'].flatMap(c=>
+        ends(dry.barrel).map((id,i)=>[nodes[id].depth+'bb '+handClass(c),gain(id,c,i?'R7.05':'R6.4')])),
+        '判斷弱頂對能不能打，先找一組更弱的頂對，再試著找願意跟的第二對。兩邊都找不到時，權益再高也要想想過牌能保留多少價值。',null,'bb',0)},
+      {title:'最大的暗三條反而更值得等',paragraphs:[
+        '30bb 改拿 K❤️K🔷。翻牌打 1.15bb 被跟，轉牌有 92.2% 跟著過。公牌一張 K，自己再拿兩張，對手只能用 K☘️ 組成頂對。手上換成 77，三張 K 都還在。',
+        '同樣是 K❤️K🔷，若翻牌已經雙過，BB 轉牌再過，BTN 在三種深度都幾乎全打。30bb 此時底池還是 5.7bb，跟著再過就只剩河牌一次下注機會。',
+        '50bb 要特別留意，這組 KK 在翻牌只過 2.2%。圖裡的 100% 是已經走到延遲下注這一步才算的，不能回頭說翻牌就該等。',
+      ],chart:chart('K❤️K🔷 翻牌雙過或打小注被跟，轉牌下注率',()=>[
+        ...dry.delay.map(id=>[nodes[id].depth+' 雙過',bet(id,'KhKd')]),['30 小注',bet(dry.barrel[1],'KhKd')],
+      ],'先看 30bb 兩列。都擋了兩張 K，卻因為前一街收過一筆或還沒收過，下注時機完全不同。阻擋效應能解釋一部分，不能只靠它排出慢打順序。','raise')},
+    ],
+    rule:'慢打前先數自己擋掉幾手願意付錢的牌，再算留到河牌要下幾倍池。兩件事可能指向不同方向。',
+    transfer:'復盤拿到一對 K 的牌，先把踢腳換成 Q，寫下多了哪些較弱的 K 能付錢。再把底池和剩餘籌碼補回去，決定這一街值得用多大的價格。',
+    resolution:'這裡比較的是單挑彩虹面的小注跟注線。換成三張黑桃，河牌多一張黑桃就可能改變雙方願意投入的錢，連手上有沒有黑桃都要重新檢查。',
+  },
+  {
+    id:'king-turn-spade',title:'單色面第二槍，為什麼第二對常打，TT 卻常過？',
+    aim:'比較一對碰上不同聽花的勝算，找出值得用小注保護的牌。',
+    ...lesson('ThTd',mono.barrel[1],...mono.barrel,...mono.delay,...dry.barrel,...mono.bets),
+    intro:'30bb，BTN 開到 2.1bb，BB 跟注。翻牌 K♠️7♠️2♠️，BB 過牌。先看 BTN 跟著過，再換成 BTN 打 1.15bb 被跟。轉牌 9☘️，BB 再過。',
+    question:'BTN 拿 T❤️T🔷 或 9🔷6🔷，兩手都沒有黑桃。翻牌小注被跟後，哪一手更需要趁現在收錢？',
+    feedback:'TT 攤牌權益比較高，兩條線都是如此。可是翻牌小注被跟後，積極下注的反而是剛中第二對的 96。先看對方留下哪些聽牌，再看免費發河牌對這兩手各有什麼影響。',
+    sections:[
+      {title:'先分清楚，這是第一筆還是第二筆下注',followCombo:'ThTd',paragraphs:[
+        '翻牌雙過，轉牌底池 5.7bb。TT 最常打 3.15bb，96 多半過。翻牌小注被跟，轉牌底池 8bb，TT 開始常過，96 卻有 84.5% 打 2.65bb。',
+        '同樣面對 BB 過牌，TT 的攤牌權益從 73.4% 降到 58.3%，96 從 69.1% 降到 56.1%。兩手都變得比較難贏，下注頻率卻往相反方向走。',
+        '留意 96 真正選的價格。底池變大了，它打的金額反而比前一桌 TT 小。想用這手牌向更弱的牌收一點錢，跟想打到讓頂對為難，得分開討論。',
+      ],chart:chart('30bb 單色面，兩手無黑桃的轉牌下注率',()=>['ThTd','9d6d'].flatMap(c=>
+        paths([mono.delay[1],mono.barrel[1]],handClass(c),id=>bet(id,c))),
+        '先沿著同一手牌讀兩列，才看得見翻牌行動的影響。若把兩條線合併，兩手都可能看起來有打有過，實戰卻完全不知道該在哪裡打。','raise','%',0)},
+      {title:'跟過小注，BB 少掉多少無黑桃的散牌？',paragraphs:[
+        '固定 BTN 拿 T❤️T🔷，把 BB 轉牌過牌後的範圍分兩群來看。第一群沒中對、沒有口袋對也沒有黑桃，第二群剛好有一張黑桃，包含已經中對的牌。兩群加起來不會是全部。',
+        '翻牌雙過後，第一群超過三分之一。像 A☘️6🔷，免費看河牌還能靠三張 A 反超。若翻牌已經付過錢，這類牌少了很多。反而像 Q♠️J❤️ 這種能追同花、順子又有兩張高牌的組合仍在。',
+        '小注線的單張黑桃接近一半。這些牌未必怕你再打一筆。要估算讓人棄牌值多少，除了問他有沒有機會反超，也得問有機會反超的那群人會不會願意繼續。',
+      ],chart:chart('拿 T❤️T🔷，這兩群牌占 BB 過牌範圍多少？',()=>{
+        const groups=[mono.delay[1],mono.barrel[1]].map(id=>opponent(id,'ThTd'));
+        return [
+          ...paths(groups,'散牌',rows=>share(rows,r=>r.key[0]!==r.key[1]&&!/[K972s]/.test(r.combo))),
+          ...paths(groups,'單黑桃',rows=>share(rows,r=>(r.combo[1]==='s')!==(r.combo[3]==='s'))),
+        ];
+      },'圖裡每一列的分母都扣掉 T❤️ 和 T🔷，也算進低頻跟注。這張轉牌沒補花，單張黑桃還要再等一張，手上有兩張黑桃的牌則從翻牌就已經成花。',null,'%',0)},
+      {title:'把一張 T 換成黑桃，看哪幾張河牌真的翻盤',paragraphs:[
+        '先讓 BB 拿 K🔷4♠️。T❤️T🔷 只有 T☘️ 能贏，發 T♠️ 雖然中暗三條，對手卻成花。改成 T♠️T❤️，兩張沒出現的 T 都能贏，剩下的八張黑桃也都能蓋過 4♠️。',
+        '換 BB 拿 Q♠️J❤️，結果完全不同。拿 T❤️T🔷 時會輸給九張黑桃、五張非黑桃的 Q 或 J，還有一張 T☘️ 讓對手湊成 9 到 K 的順子。一共輸十五張。',
+        '手上多拿 T♠️，雖然河牌少了一張黑桃，卻把 T🔷 放回去讓對手成順。還是輸十五張。這次你的黑桃比對手小，黑桃來了也拿不到底池。',
+      ],chart:chart('固定兩人底牌，44 張河牌中 TT 能贏多少？',()=>['Kd4s','QsJh'].flatMap(other=>
+        ['ThTd','TsTh'].map(c=>[(c.includes('s')?'有':'無')+'♠️ 對 '+boardText(other),
+          pct(showdownRates(nodes[mono.barrel[1]].board,c,[other])[0])])),
+        '這兩組對手牌在實際跟注線都有出現。對頂對加小黑桃，手上的 T♠️ 多救回九張河牌。對更大的聽花加卡順，兩手 TT 同樣贏 29 張。',null,'%',0)},
+      {title:'96 怕的免費牌，TT 有些根本不怕',paragraphs:[
+        '回到兩手都沒有黑桃的比較。BB 拿 J❤️T♠️ 時，河牌一張 T 就能靠一對贏 96。對 TT 卻沒有這種好處，還少了兩張 T 能發。算完全部河牌，96 贏 24 張，TT 贏 27 張。',
+        '96 也沒擋到 BB 的 T🔷5♠️、T❤️5♠️。對手若蓋掉，放棄了追花跟中 T 的機會。若願意付一個小注，96 對這兩手還有 75% 權益。這樣的牌才是小注能爭取的對象。',
+        '但 2.65bb 跟過牌的 EV 差，兩手都不到 0.01bb。這種接近無差異的地方，混合頻率和 EV 排序可能受收斂影響。把小注改成 6.65bb，代價就大得多。',
+      ],chart:chart('翻牌小注被跟，轉牌改打不同價格比過牌多賺多少？',()=>['ThTd','9d6d'].flatMap(c=>
+        ['2.65','6.65'].map(s=>[handClass(c)+' 打 '+s,gain(mono.barrel[1],c,'R'+s)])),
+        '兩手打大都比過牌少約 0.35bb。96 雖然很常出手，實戰若只準備了八成池這個尺寸，寧可過牌，也不要照抄小注的頻率。',null,'bb')},
+      {title:'實戰先檢查花色，再套用碼量的調整',paragraphs:[
+        '把翻牌改回 K♠️7🔷2❤️，仍是 30bb 打 1.15bb 被跟，9☘️ 之後 BB 過牌。這時 T❤️T🔷 反而有 87.6% 再打，9🔷6🔷 只剩 24.4%。拿掉聽花，兩手的順序又換回來了。',
+        '回到三張黑桃。20bb、50bb，翻牌雙過後，TT 轉牌都打九成以上。跟過小注那條線則連三成都不到。各桌翻牌小注仍是約兩成池，從 1.1bb 到 1.2bb。',
+        '拿 50bb 再做一次對照。雙過後，TT 打 93.6%、96 只打 6.6%。小注被跟後，TT 降到 9.2%，96 卻有 71.3% 出手，最常打的還是三分之一池。兩個深度都看得到這個反轉，實戰可以先把兩條線分清楚。',
+      ],chart:chart('單色面 T❤️T🔷 的轉牌下注率',()=>[
+        ...mono.barrel.map(id=>[nodes[id].depth+' 小注',bet(id,'ThTd')]),
+        ...ends(mono.delay).map(id=>[nodes[id].depth+' 雙過',bet(id,'ThTd')]),
+      ],
+        '圖裡只追沒有黑桃的 TT。若改拿 T♠️T❤️，小注被跟後，30bb 和 50bb 都有約 42% 再打。只要換掉一張牌，兩種碼量的差距就小多了。','raise','%',1)},
+    ],
+    rule:'有一張黑桃，先看對手的黑桃比你大還是小。決定能不能多收一筆的，是哪些落後的牌還願意付這個價格。',
+    transfer:'把河牌分成黑桃、非黑桃的高張和其餘牌。對著對手一手頂對、一手高黑桃聽牌分別算，別把同一張河牌同時計入成花和成順的張數。',
+    resolution:'96 比 TT 更需要防一些免費反超的河牌，所以會出現小額下注的機會。當價格大到弱牌很難參與，兩手都得重新衡量下注還能留下什麼。',
+  },
+];

@@ -444,6 +444,12 @@ def test_throttled_batch_preserves_the_pending_price(files, monkeypatch):
         ["--price", "c30-LJ-Ks7s2s=RAI", "--limit", "1"],
         ["--tier", "mid", "--fill", "--limit", "1", "--interval", "4"],
         ["--tier", "high", "--fill", "--limit", "1", "--interval", "19"],
+        ["--tier", "alternate", "--fill", "--limit", "1", "--interval", "19"],
+        ["--min-weight", "0.1", "--fill", "--limit", "1"],
+        ["--min-weight", "-0.1"],
+        ["--min-weight", "1.01"],
+        ["--min-weight", "nan"],
+        ["--min-weight", "inf"],
     ],
 )
 def test_no_implicit_online_scopes_or_unpaced_requests(files, extra):

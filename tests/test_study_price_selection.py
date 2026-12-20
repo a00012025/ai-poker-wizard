@@ -1,0 +1,236 @@
+"""Exercise exact and lower-priority prices across the released turn graph."""
+
+import json
+from math import nextafter
+
+import pytest
+
+from scripts.study_equity import _cache_path
+from src.solver.strategy import combo_index_for_hand
+from src.study.course import postflop_params
+from src.study.nodes import extract
+from tests.test_study_priced_replies import files as price_files, plan, raw_node, sample
+
+
+@pytest.mark.parametrize("turn", [False, True])
+def test_alternates_follow_joint_check_then_bet_weight_not_displayed_frequency(turn):
+    base, raw = sample(turn=turn)
+    board = "Ks7s2s5h" if turn else "Ks7s2s"
+    street = "turn" if turn else "flop"
+    first = "c30-LJ-" + board
+    second = first + "-X"
+    standard, _ = plan(base, raw, street=street)
+    assert not any(x.code == "R3.15" and x.label == second for x in standard)
+    filters = dict(street=street, tiers=["alternate"])
+    choices, _ = plan(base, raw, **filters)
+    assert [(p.label, p.code) for p in choices] == [
+        (first, "R3.15"),
+        (second, "R3.15"),
+    ]
+    assert all(not p.primary for p in choices)
+    low = choices[-1]
+    assert low.weight == pytest.approx(0.1 * 0.1 * 0.9 / 0.46)
+    assert plan(base, raw, **filters, min_weight=low.weight)[0] == choices
+    above = nextafter(low.weight, 1)
+    assert plan(base, raw, **filters, min_weight=above)[0] == choices[:1]
+    assert plan(base, raw, **filters, min_weight=0.1)[0] == choices[:1]
+    explicit = second + "=R3.15"
+    assert plan(base, raw, **filters, min_weight=1, prices=[explicit])[0] == [low]
+    replay, _ = plan(
+        base, raw, **filters, min_weight=1, include_cached=lambda n: n == low.node
+    )
+    assert replay == [low]
+
+
+def test_low_weight_legacy_responses_still_replay_with_their_published_reader_id():
+    base, raw = sample()
+    parent = "c30-LJ-Ks7s2s-X"
+    query = dict(postflop_params(base[parent]), flop_actions="X-R3.15")
+    base["existing"] = extract(raw_node("X-R3.15"), query, parent)
+    items, _ = plan(base, raw, tiers=["alternate"], min_weight=1)
+    assert [(q.key, q.published) for q in items] == [("existing", True)]
+
+
+def test_an_extra_check_can_extend_an_existing_turn_without_repricing_every_followup():
+    base, raw = sample(turn=True)
+    checked = "c30-LJ-Ks7s2s5h-X"
+    turns = {checked: base.pop(checked)}
+    outcomes = {tuple(base.get(k, turns.get(k))["line"]): v for k, v in raw.items()}
+    from src.study.priced_replies import reply_plan
+
+    def choices(**filters):
+        return reply_plan(
+            base, lambda n: outcomes[tuple(n["line"])], turns=turns, **filters
+        )[0]
+
+    assert not any(p.label == checked for p in choices())
+    after = [p for p in choices(street="turn", tiers=["high"]) if p.label == checked]
+    assert [p.code for p in after] == ["R1.9"]
+    other = [p for p in choices(tiers=["alternate"]) if p.label == checked]
+    assert [p.code for p in other] == ["R3.15"]
+
+
+@pytest.fixture
+def turn_after_price(price_files):
+    args, cache, _, output = price_files
+    base, _ = sample()
+    parent = "c30-LJ-Ks7s2s"
+    origin = parent + "-vs-R3p15"
+    flop = dict(postflop_params(base[parent]), flop_actions="R3.15")
+    called = raw_node("R3.15")
+    price = extract(called, flop, parent)
+    output.write_text(json.dumps({origin: price}))
+
+    def save(params, raw):
+        _cache_path(cache, params).write_text(
+            json.dumps({"is_null": False, "response": raw})
+        )
+
+    save(flop, called)
+    root = origin + "-C-5h"
+    turns = {}
+    for line in ("", "X", "X-R3.15"):
+        raw = raw_node(line, board="Ks7s2s5h")
+        # Only Tc9c led for 3.15, both LJ hands called one third. Keep those
+        # reaches and the actual investments across the street boundary.
+        bb, lj = raw["players_info"]
+        bb["range"][combo_index_for_hand("AhQh")] = 0
+        bb["range"][combo_index_for_hand("Tc9c")] *= 0.9
+        lj["range"] = [x / 3 for x in lj["range"]]
+        if not line:
+            raw["action_solutions"][1]["total_frequency"] = 0
+            raw["action_solutions"][2]["total_frequency"] = 0.9
+        game = raw["game"]
+        game["pot"] = round(game["pot"] + 6.3, 2)
+        game["current_street"].update(start_pot=12, end_pot=game["pot"])
+        for seat in game["players"]:
+            seat["current_stack"] = round(seat["current_stack"] - 3.15, 2)
+        for action in raw["action_solutions"]:
+            if action["action"]["code"] == "RAI":
+                action["action"]["betsize"] = "24.75"
+        params = dict(flop, board="Ks7s2s5h", flop_actions="R3.15-C", turn_actions=line)
+        if line == "X-R3.15":
+            break
+        key = root + ("-X" if line else "")
+        turns[key] = extract(raw, params, root if line else origin)
+        save(params, raw)
+    (output.parent / "turn-followups.json").write_text(json.dumps(turns))
+    return args, cache, output, origin, root, params, raw
+
+
+@pytest.mark.e2e
+def test_new_turn_price_replays_its_flop_parent_and_survives_narrow_exports(
+    turn_after_price, tmp_path
+):
+    from scripts.study_priced_replies import main
+
+    args, cache, prior, origin, root, expected, child = turn_after_price
+    calls = []
+    previous = json.loads(prior.read_text())
+
+    def fetch(params):
+        calls.append(params)
+        return child
+
+    main(
+        args
+        + [
+            "--street",
+            "turn",
+            "--tier",
+            "alternate",
+            "--min-weight",
+            "1",
+            "--price",
+            root + "-X=R3.15",
+            "--fill",
+            "--limit",
+            "1",
+        ],
+        provider=lambda: fetch,
+    )
+    assert calls == [expected] and json.loads(prior.read_text()) == previous
+    target = tmp_path / "replayed.json"
+    main(args + ["--min-weight", "1", "--output", str(target)])
+    result = json.loads(target.read_text())
+    key = root + "-X-vs-R3p15"
+    assert list(result) == [origin, key]
+    assert result[origin] == previous[origin]
+    assert result[key]["parent"] == root + "-X"
+    assert result[key]["line"][1:] == ["R3.15-C", "X-R3.15"]
+    assert result[key]["pot"] == 15.15
+    saved = target.read_bytes()
+    for source in (target, prior):
+        source.write_bytes(saved)
+        main(
+            args
+            + [
+                "--street",
+                "flop",
+                "--tier",
+                "high",
+                "--min-weight",
+                "1",
+                "--output",
+                str(source),
+            ]
+        )
+        assert source.read_bytes() == saved
+    _cache_path(cache, expected).unlink()
+    with pytest.raises(ValueError, match="Missing published"):
+        main(
+            args
+            + [
+                "--street",
+                "flop",
+                "--tier",
+                "alternate",
+                "--min-weight",
+                "1",
+                "--fill",
+                "--limit",
+                "1",
+            ],
+            provider=lambda: pytest.fail("online"),
+        )
+
+
+@pytest.mark.integration
+def test_turn_price_cannot_bypass_a_changed_published_flop_or_lost_parent(
+    turn_after_price,
+):
+    from scripts.study_priced_replies import main
+
+    args, cache, prior, origin, root, _, _ = turn_after_price
+    previous = json.loads(prior.read_text())
+    previous[origin]["pot"] = 9
+    prior.write_text(json.dumps(previous))
+    with pytest.raises(ValueError):
+        main(
+            args + ["--price", root + "-X=R3.15", "--fill", "--limit", "1"],
+            provider=lambda: pytest.fail("online"),
+        )
+    prior.write_text("{}")
+    with pytest.raises(ValueError):
+        main(args + ["--street", "turn", "--tier", "alternate"])
+
+
+@pytest.mark.integration
+def test_a_newer_publication_during_a_long_cache_replay_is_not_overwritten(
+    price_files, monkeypatch
+):
+    from scripts import study_priced_replies as cli
+
+    args, _, _, output = price_files
+    read = cli.cached_solution
+    newer = {"newer-response": {"parent": "c30-LJ-Ks7s2s"}}
+
+    def during_replay(directory, **params):
+        if not output.exists():
+            output.write_text(json.dumps(newer))
+        return read(directory, **params)
+
+    monkeypatch.setattr(cli, "cached_solution", during_replay)
+    with pytest.raises(ValueError):
+        cli.main(args + ["--output", str(output)])
+    assert json.loads(output.read_text()) == newer

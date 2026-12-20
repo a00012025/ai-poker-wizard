@@ -167,53 +167,66 @@ def _availability(ranges, actor):
 
 
 def _same_monotone_deal(origin, code, current):
-    # The flop contains neither hearts nor clubs. Replaying Ks7s2s after
-    # two checks gives exactly the 9h tree with those two suits exchanged
-    # (including AcTs/AhTs). Filter the blocker *before* renaming. A single
-    # permutation must explain every weight for both players to 12 places.
-    swap = str.maketrans("ch", "hc")
+    # Ks7s2s fixes spades. Filter the turn blocker before renaming. A 9h
+    # branch becomes 9c in two ways. 30bb swaps clubs and hearts (AcTs),
+    # 50bb cycles all three off suits (Qh7d). Never choose by hand or seat.
     expected = _ranges(origin, "Ks7s2s9h", code)
-    if expected.keys() != current.keys():
-        return False
+    caller = origin["game"]["active_position"] if code == "C" else None
+    return expected.keys() == current.keys() and any(
+        _same_ranges(expected, current, str.maketrans("chd", order), caller)
+        for order in ("hcd", "dch")
+    )
+
+
+def _same_ranges(expected, current, swap, caller):
     for seat, hands in expected.items():
         renamed = {
             frozenset((k[:2].translate(swap), k[2:].translate(swap))): value
             for k, value in hands.items()
         }
-        after = current[seat]
-        if len(after) != len(renamed):
-            return False
-        for hand, weight in after.items():
-            other = renamed.get(frozenset((hand[:2], hand[2:])))
-            if other is None or abs(other - weight) > 1e-12:
+        after = {frozenset((k[:2], k[2:])): v for k, v in current[seat].items()}
+        if seat == caller:
+            # Only the last caller's range was multiplied by an independently
+            # quantised call rate. Keep the other seat exact under the same map.
+            try:
+                _verify_weights(seat, renamed, after)
+            except ValueError:
                 return False
+        elif renamed.keys() != after.keys() or any(
+            abs(renamed[k] - v) > 1e-12 for k, v in after.items()
+        ):
+            return False
     return True
 
 
 def _verify_crossing(expected, current, *, origin=None, code=None):
     if (
-        origin and origin["game"]["board"] == "Ks7s2s"
+        origin
+        and origin["game"]["board"] == "Ks7s2s"
         and _same_monotone_deal(origin, code, current)
     ):
         return
+    for seat, before in expected.items():
+        _verify_weights(seat, before, current[seat])
+
+
+def _verify_weights(seat, before, after):
     # Flop strategies are independently quantised. Replaying 21 established
     # turns gives max |delta| 0.000632, relative error 0.00310, and seat L1
     # drift 0.000126. Never renormalise or replace a returned hand weight.
-    for seat, before in expected.items():
-        after = current[seat]
-        if after.keys() - before.keys():
-            raise ValueError(f"New turn holding for {seat}")
-        deltas = []
-        for hand, predicted in before.items():
-            observed = after.get(hand, 0)
-            delta = abs(observed - predicted)
-            if (not observed and predicted > TURN_ZERO_REACH) or (
-                observed and delta > min(0.001, 0.004 * predicted)
-            ):
-                raise ValueError(f"Wrong turn reach for {seat} {hand}")
-            deltas.append(delta)
-        if fsum(deltas) > 0.0005 * fsum(before.values()):
-            raise ValueError(f"Excess aggregate turn drift at {seat}")
+    if after.keys() - before.keys():
+        raise ValueError(f"New turn holding for {seat}")
+    deltas = []
+    for hand, predicted in before.items():
+        observed = after.get(hand, 0)
+        delta = abs(observed - predicted)
+        if (not observed and predicted > TURN_ZERO_REACH) or (
+            observed and delta > min(0.001, 0.004 * predicted)
+        ):
+            raise ValueError(f"Wrong turn reach for {seat} {hand}")
+        deltas.append(delta)
+    if fsum(deltas) > 0.0005 * fsum(before.values()):
+        raise ValueError(f"Excess aggregate turn drift at {seat}")
 
 
 def _turn_point(base, paths, route, parent_id, previous, oop, ip, checked):

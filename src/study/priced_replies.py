@@ -27,7 +27,7 @@ _ALSO = {
     "c20-BTN-Jh9d7c-X": "R3",
     "c30-BTN-Jh9d7c-X": "R1.9",
 }
-TIERS = ("lessons", "high", "mid", "rare", "cross")
+TIERS = ("lessons", "high", "mid", "rare", "cross", "alternate")
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,9 @@ def _source_ids(base):
 
 def _turn_origin(root, base):
     """Check the public link only. A turn's own raw ranges start its replay."""
-    previous = base[root["parent"]]
+    previous = base.get(root["parent"])
+    if not previous:
+        raise ValueError(f"Missing turn origin at {root['parent']}")
     pre, flop, _ = root["line"]
     before, _, last = flop.rpartition("-")
     if (
@@ -76,8 +78,9 @@ def _turn_origin(root, base):
         raise ValueError(f"Different turn origin at {root['parent']}")
 
 
-def opening_pairs(base):
+def opening_pairs(base, *, origins=None):
     """Keep both decisions at the start of each actual street, never a prior raise."""
+    history = base | origins if origins else base
     after = {}
     roots = []
     for key, node in base.items():
@@ -104,7 +107,7 @@ def opening_pairs(base):
             if len(board) == 6:
                 _line(node, base)
             else:
-                _turn_origin(node, base)
+                _turn_origin(node, history)
             roots.append(key)
             continue
         first = base[node["parent"]]
@@ -255,20 +258,24 @@ def _weights(raw):
     return weights
 
 
+def _bet_line(parent, code):
+    street = 1 if parent["street"] == "flop" else 2
+    line = list(parent["line"])
+    line[street] = "-".join(filter(None, (line[street], code)))
+    return line
+
+
 def _quote(base, paths, parent_id, wager, tier, primary, weight, thin):
     parent = base[parent_id]
     code = wager["code"]
-    street = 1 if parent["street"] == "flop" else 2
     node = {
         field: parent[field]
         for field in ("mode", "gametype", "depth", "board", "street")
     }
-    line = list(parent["line"])
-    line[street] = "-".join(filter(None, (line[street], code)))
     node.update(
         parent=parent_id,
         actor=wager["next_position"],
-        line=line,
+        line=_bet_line(parent, code),
         pot=float(_money(parent["pot"]) + _money(wager["betsize"])),
         equity=dict.fromkeys(parent["equity"]),
     )
@@ -331,31 +338,77 @@ def _candidates(base, paths, key, raw, previous, prior):
         elif row is joint:
             tier = "cross"
         else:
-            tier = "other"
+            tier = "alternate"
         entries.append(_quote(base, paths, key, price, tier, row is main, weight, thin))
     return entries, check
 
 
-def reply_plan(base, read, *, street=None, tiers=(), prices=(), include_cached=None):
-    """Read verified parents first. Only explicit prices can add non-priority wagers."""
+def _turn_sources(base, turns, needed, expand, cached):
+    """Opt in to follow-ups, but always replay their saved or cached responses."""
+    if base.keys() & turns.keys():
+        raise ValueError("Duplicate turn IDs")
+    if expand:
+        return base | turns
+    # Rebuilding old flop prices must still work without the downstream turn
+    # caches. Probe only the file names of potential same-street responses.
+    selected = turns.keys() & needed
+    for key, node in turns.items():
+        if cached and any(
+            cached(dict(node, line=_bet_line(node, a["code"])))
+            for a in node["actions"]
+            if a["code"].startswith("R")
+        ):
+            selected.add(key)
+        if key in selected and node["line"][2] == "X":
+            selected.add(node["parent"])
+    return base | {k: n for k, n in turns.items() if k in selected}
+
+
+def reply_plan(
+    base,
+    read,
+    *,
+    street=None,
+    tiers=(),
+    prices=(),
+    include_cached=None,
+    min_weight=0.0,
+    turns=None,
+    published=None,
+):
+    """Scope new prices separately from mandatory replays of prior responses."""
     wanted = set(prices)
     if set(tiers) - set(TIERS) or street not in (None, "flop", "turn"):
         raise ValueError("Unknown tier or street")
+    if not 0 <= min_weight <= 1:
+        raise ValueError("Expected a joint weight between 0 and 1")
+    published = published or {}
+    replay = {n.get("parent") for n in published.values()}
     keys = {price.partition("=")[0] for price in wanted}
     limited = bool(tiers or prices)
     if "lessons" in tiers:
         keys.update(_LESSONS)
     restrict = limited and not (set(tiers) - {"lessons"})
+    if turns:
+        expand = street == "turn" or (not street and "alternate" in tiers)
+        base = _turn_sources(base, turns, keys | replay, expand, include_cached)
+    if published.keys() & base.keys() or replay - base.keys():
+        raise ValueError("Duplicate response IDs or missing published parent")
     paths = _source_ids(base)
     selected, closed = [], []
-    for root, checked in opening_pairs(base):
-        if street and base[root]["street"] != street:
-            continue
-        if restrict and not keys.intersection((root, checked)):
+    for root, checked in opening_pairs(base, origins=published):
+        active = {
+            k
+            for k in (root, checked)
+            if k
+            and (not street or base[k]["street"] == street)
+            and (not restrict or k in keys)
+        }
+        if not active and root not in replay and checked not in replay:
             continue
         previous, prior = None, 1
         for key in (root, checked):
-            if not key or (restrict and key == checked and key not in keys):
+            if not key or (key == checked and key not in active and key not in replay):
                 continue
             raw = read(base[key])
             try:
@@ -370,29 +423,33 @@ def reply_plan(base, read, *, street=None, tiers=(), prices=(), include_cached=N
             ) as exc:
                 raise ValueError(f"Invalid wager parent {key}: {exc}") from exc
             previous = raw
-            if not choices and (not restrict or key in keys):
+            if not choices and key in active:
                 closed.append(key)
             for p in choices:
+                if key not in active and p.key not in published:
+                    continue
                 exact = key + "=" + p.code
-                pinned = exact in wanted
-                wanted.discard(exact)
+                pinned = key in active and exact in wanted
+                if pinned:
+                    wanted.remove(exact)
+                eligible = (
+                    p.tier in tiers
+                    or ("alternate" in tiers and not p.primary)
+                    or (not limited and p.tier != "alternate")
+                )
                 if (
                     pinned
-                    or p.tier in tiers
-                    or not limited
-                    and p.tier != "other"
-                    or include_cached
-                    and not p.published
-                    and include_cached(p.node)
+                    or p.key in published
+                    or (eligible and (p.published or p.weight >= min_weight))
+                    or (include_cached and not p.published and include_cached(p.node))
                 ):
                     selected.append((not pinned, p))
     if wanted:
         raise ValueError(f"Unknown or unreachable price: {sorted(wanted)}")
-    order = (*TIERS, "other")
     selected.sort(
         key=lambda item: (
             item[0],
-            order.index(item[1].tier),
+            TIERS.index(item[1].tier),
             -item[1].weight,
             item[1].key,
         )

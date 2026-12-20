@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts.study_equity import SOURCES, read_sources
 from src.solver.strategy import combo_index_for_hand, normalize_hand_name
 from src.study.nodes import examples
 
@@ -45,10 +46,8 @@ def test_postflop_classes_use_reach_weights_and_ignore_blocked_or_unreached_suit
 
 @pytest.fixture(scope="module")
 def nodes():
-    nodes = {}
-    for name in ("nodes", "fourbet", "foundations", "family-points", "priced-replies"):
-        nodes.update(json.loads((FOLDER / f"{name}.json").read_text()))
-    return nodes
+    _, by_id = read_sources(FOLDER, SOURCES)
+    return by_id
 
 
 def test_every_equity_node_contains_exactly_the_active_players_reachable_classes(nodes):
