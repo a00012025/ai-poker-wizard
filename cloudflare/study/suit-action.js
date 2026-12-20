@@ -146,14 +146,16 @@ function costChart({n,v,rows,cost}){
     <div role="img" aria-label="${cost}">${bars}</div>
     <small>中線是 0，向左少賺，向右多賺。兩側各 ${scale}bb。</small>
     ${insight?'<p>'+inlineCards(insight)+'</p>':''}
+    ${details(rows,n,cost)}
   </div>`;
 }
 
-function details({rows,n}){
+function details(rows,n,cost){
   return `<details class="suit-values"><summary>比較每個動作的頻率與 EV</summary>
     <table><thead><tr><th>動作</th>${rows.map(r=>'<th>'+inlineCards(face(r.combo))+'</th>').join('')}</tr></thead>
     <tbody>${n.actions.map((a,i)=>`<tr><th><i style="--action:${actionColor(a,n)}"></i>${actionLabel(a,n)}</th>
       ${rows.map(r=>`<td><b>${exact(r.freq[i])}</b><span>${value(r.ev[i])}bb</span></td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p>${inlineCards(cost)}</p>
     <small>${precision}${mixNote}</small></details>`;
 }
 
@@ -194,7 +196,7 @@ export function suitPanel(id,hand,seat,combo){
     <div class="suit-pair">${rows.map(row=>choice(n,row,v)).join('')}</div>
     ${story?'<p>'+inlineCards(story)+'</p>':''}
     ${costChart(c)}
-    ${details(c)}${earlier(c.previous)}${onward(c)}`;
+    ${earlier(c.previous)}${onward(c)}`;
 }
 
 export function suitText(id,hand,seat,combo,site,md){

@@ -1,3 +1,4 @@
+import {replyFlow,replyFlowHTML,pickReply} from './reply-flow.js';
 import {suitPanel} from './suit-action.js';
 import {share} from './share.js';
 import data from './equity.json' with {type:'json'};
@@ -255,6 +256,7 @@ function shell(mode,cut){
       <small>點選一組底牌，在圖上追蹤它的位置。再點一次回到平均勝率。</small>
       <div class="eq-hands"></div>
       <div class="eq-decision"></div>
+      <div class="eq-reply"></div>
       <button data-return>回到權益圖 ↑</button>
     </div>
     <details><summary>怎麼讀這張圖？</summary>
@@ -298,6 +300,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     $('[data-eq=hand]').value=focus;
     $('.eq-hands').innerHTML=readout(players,focus,combo);
     $('.eq-decision').innerHTML=suitPanel(id,focus,players[side].pos,combo);
+    $('.eq-reply').innerHTML=replyFlowHTML(replyFlow(id,players[side].pos,combo));
     $('canvas').setAttribute('aria-label',mode==='bins'?'每 10 個百分點勝率區間的範圍占比':'兩家按到達權重排序的手牌勝率');
     threshold();
   }
@@ -356,6 +359,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     const b=e.target.closest('button');
     if(!b||b.closest('.eq-share'))return;
     const d=b.dataset;
+    if(d.responsePick){pickReply(b);return;}
     if('return' in d){$('.eq-graph').scrollIntoView({block:'start'});return;}
     if(d.scene){
       const fork=!!b.closest('.eq-current');

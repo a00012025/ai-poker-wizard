@@ -10,6 +10,7 @@ import {families} from './flops.js';
 import {pair,trajectory,pressurePreset} from './pressure.js';
 import {baseline} from './strategy-panel.js';
 import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
+import {replyFlow,replyFlowText} from './reply-flow.js';
 import {suitText} from './suit-action.js';
 import {distribution,equityInsight,points} from './spectrum.js';
 import {initiative,lookup,spr,reportTrend} from './matchups.js';
@@ -102,6 +103,7 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
     ]:[]),
     equityInsight(id,key,cut,side,combo),
     ...suitText(id,key,names[side],combo,site,md),
+    ...[replyFlowText(replyFlow(id,names[side],combo))].filter(Boolean),
     '阻擋比例以對手原本落在指定勝率區間的到達權重為分母，計算和所選底牌衝突的權重。各組勝率維持原值。未指定花色時，按手牌的到達權重平均，或明列兩種花色比較。',
     md(['位置','原解整體勝率','花色組合數','勝率 ≥ '+cut+'% 的範圍佔比'],
       players.map(p=>[p.name,p.eq+'%',p.list.length,pct(p.list.reduce((a,c)=>a+(c.eq>=+cut?c.p:0),0))])),

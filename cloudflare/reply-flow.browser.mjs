@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {bundleSite} from './bundle-site.mjs';
+
+test('the equity view follows physical cards into the response without losing the hero or resetting the selected range',async t=>{
+  const {default:app}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64'));
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const base='https://ai-poker-wizard.app/study/equity/';
+  const p=await browser.newPage({viewport:{width:320,height:800},permissions:['clipboard-read','clipboard-write']});
+  await p.route('**/*',async route=>{
+    const r=await app.fetch(new Request(route.request().url()));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  await p.goto(base+'c30-BTN-7d6c5c-X/Q8s/80/curve/0/Qc8c');
+  const panel=p.locator('.reply-flow');
+  assert.equal(await panel.count(),1);
+  const note=panel.locator('.reply-detail:visible');
+  assert.match(await note.innerText(),/64\.97%/);
+  await panel.locator('[data-response-pick=fold]').click();
+  assert.match(await note.innerText(),/7\.02%/);
+  await panel.locator('[data-response-pick=raise]').click();
+  assert.match(await note.innerText(),/58\.04%/);
+  assert.ok(await panel.locator('[data-response-pick=raise]').evaluate(b=>b===document.activeElement));
+  await panel.locator('summary').click();
+  assert.match(await panel.innerText(),/64\.973%/);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+  await p.locator('[data-copy-article]').click();
+  const copied=await p.evaluate(()=>navigator.clipboard.readText());
+  assert.ok(copied===await p.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
+  assert.match(copied,/64\.973%/);
+  await p.locator('.combos [data-owner="0"][data-combo=Qs8s]').click();
+  assert.match(p.url(),/Qs8s$/);
+  assert.match(await note.innerText(),/45\.46%/);
+  await p.locator('.eq-sides [data-side="1"]').click();
+  assert.equal(await panel.count(),0);
+  await p.goto(base+'c30-SB-Ad6s2h-XB/A8s/80/curve/0/Ac8c');
+  assert.match(await panel.locator('.reply-thin').innerText(),/96\.7%.*89\.8%/);
+  await p.setViewportSize({width:1280,height:850});
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),1280);
+});
