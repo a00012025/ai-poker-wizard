@@ -25,27 +25,36 @@ function hand(key){
   return [key[0]+'s',key[1]+(key[2]==='s'?'s':'d')];
 }
 
+// Slots run clockwise from the upper left, with 5 at bottom centre. Keep
+// the solver's seat order for the player, the chip layer and keyboard focus.
+function seatSlots(seats,hero){
+  const offset=5-seats.findIndex(s=>s.name===hero)+seats.length;
+  return seats.map((_,i)=>(offset+i)%seats.length);
+}
+
 function tableScene(scene,opening){
   const {board,actor,seats}=scene;
+  // The initial HTML depicts the final decision, before playback starts.
+  const slots=seatSlots(seats,actor);
   const cards=handOrBoard(board,opening?.key);
   const seatHTML=seats.map((s,i)=>{
     const current=s.name===actor;
     const target=opening?.seats.includes(s.name);
-    return `<li class="place p${i} ${current?'acting':s.out?'out':''}" style="--move:${move(s)}">
+    return `<li class="place p${slots[i]} ${current?'acting':s.out?'out':''}" style="--move:${move(s)}">
       ${target?`<button type="button" class="seat" data-seat="${s.name}" aria-pressed="${current}" aria-label="換到 ${s.name}"></button>`:''}
       <b>${s.name}</b><span>${label(s)}</span>
     </li>`;
   }).join('');
-  return `<div class="table-scene">
+  return `<div class="table-scene" data-hero="${actor}">
     <div class="cloth"></div>
     <div class="pot-size${board||opening?' spread':''}">底池 ${scene.pot}bb</div>
     <div class="${opening?'pocket':'community'}"${opening?' aria-label="底牌範例 '+boardText(hand(opening.key).join(''))+'"':''}>${cards}</div>
-    <div class="seat-hands" aria-hidden="true">${seats.map((s,i)=>`<i class="card-pair p${i}${s.out?' folded':''}"></i>`).join('')}</div>
+    <div class="seat-hands" aria-hidden="true">${seats.map((s,i)=>`<i class="card-pair p${slots[i]}${s.out?' folded':''}"></i>`).join('')}</div>
     <div class="turn-light" aria-hidden="true"></div>
     <div class="turn-spark" aria-hidden="true"></div>
     <ol class="places">${seatHTML}</ol>
     <div class="chip-layer" aria-hidden="true">${seats.map((s,i)=>
-      `<i class="wager w${i}${s.paid?' posted':''}" style="--move:${move(s)}"></i>`).join('')}
+      `<i class="wager w${slots[i]}${s.paid?' posted':''}" style="--move:${move(s)}"></i>`).join('')}
       <i class="flying-chip"></i><i class="flying-chip"></i><i class="flying-chip"></i>
     </div>
   </div>`;
@@ -165,15 +174,27 @@ function tableView(el,opening){
   const caption=el.querySelector('.table-line');
   const slider=el.querySelector('.scrub input');
   let prior;
+  function orient(seats,hero){
+    if(root.dataset.hero===hero)return;
+    const from=seatSlots(seats,root.dataset.hero);
+    const to=seatSlots(seats,hero);
+    for(const [i,place] of places.entries()){
+      place.classList.replace('p'+from[i],'p'+to[i]);
+      backs[i].classList.replace('p'+from[i],'p'+to[i]);
+      chips[i].classList.replace('w'+from[i],'w'+to[i]);
+      place.querySelector('button')?.setAttribute('aria-pressed',seats[i].name===hero);
+    }
+    root.dataset.hero=hero;
+  }
   function render(node,scene,force=false){
     if(prior===scene&&!force)return;
     const end=scene.step===scene.count;
     if(scene!==prior){
+      orient(scene.seats,node.actor);
       scene.seats.forEach((s,i)=>{
         const place=places[i],current=s.name===scene.actor;
         place.classList.toggle('acting',current);
         place.classList.toggle('out',s.out);
-        place.querySelector('button')?.setAttribute('aria-pressed',current);
         if(prior?.seats[i]===s)return;
         backs[i].classList.toggle('folded',s.out);
         chips[i].classList.toggle('posted',s.paid>0);
