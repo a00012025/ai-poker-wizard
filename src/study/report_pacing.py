@@ -7,7 +7,7 @@ from urllib3.exceptions import InvalidHeader
 from urllib3.util.retry import Retry
 
 
-def paced(fetch, *, wait=time.sleep, notify=None, interval=3):
+def paced(fetch, *, wait=time.sleep, notify=None, interval=3, stop_on_429=False):
     """Keep the current branch in memory during throttling. Never retry auth here."""
     started = False
 
@@ -21,7 +21,11 @@ def paced(fetch, *, wait=time.sleep, notify=None, interval=3):
             try:
                 return fetch(*args, **kwargs)
             except HTTPError as exc:
-                if exc.response is None or exc.response.status_code != 429:
+                if (
+                    stop_on_429
+                    or exc.response is None
+                    or exc.response.status_code != 429
+                ):
                     raise
                 header = exc.response.headers.get("Retry-After")
                 try:

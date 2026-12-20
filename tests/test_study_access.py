@@ -13,6 +13,25 @@ def http_error(status):
     return HTTPError("private URL", response=response)
 
 
+def test_single_batch_stops_on_first_429_without_waiting_or_retrying(monkeypatch):
+    calls = []
+
+    def fetch(owner, endpoint, params):
+        calls.append(params["preflop_actions"])
+        if len(calls) == 1:
+            raise http_error(429)
+        pytest.fail("rate-limited call repeated")
+
+    monkeypatch.setenv("GTOW_USER_ID", "42")
+    monkeypatch.setattr(access, "sleep", lambda _: pytest.fail("unexpected cooldown"))
+    monkeypatch.setattr(access, "LiveGTOW", lambda: LiveGTOW(fetch))
+    request = access.preflop_client(interval=20, stop_on_429=True)
+    with pytest.raises(RuntimeError, match="HTTP 429") as error:
+        request({"preflop_actions": "R2-F"})
+    assert "private" not in str(error.value)
+    assert calls == ["R2-F"]
+
+
 @pytest.mark.parametrize("retry_after, interval, delay", [("1", 5, 5), ("13", 5, 13), ("9", 20, 20), ("58", 20, 58)])
 def test_preflop_retries_the_same_spot_then_spaces_the_next_request(
     retry_after, interval, delay, monkeypatch
