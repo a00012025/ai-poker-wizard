@@ -111,20 +111,24 @@ function preflopPart(kind,group,node){
   // Squeezes and responses to 3bets need none of those hand-level EVs.
   if(kind==='p-equal'){
     const active=node.line[0].split('-').filter(a=>a!=='F');
-    if(active.length===1)return '-defend';
+    if(active.length===1)return chipBook(node)==='single'?'-single':'-defend';
     // The jam explorer also needs the opener's response, but never the
     // squeezes, calls or non-all-in branches at the same stack depth.
     if(active.length===2&&active[0].startsWith('R')&&active[1]==='RAI')return '-jam';
     return '';
   }
-  if(!group.payout&&!group.timeline)return '';
-  // A timeline follows the same decision through the other stages. Split
-  // larger series by the seat that opened, including BB's side of the bet.
-  // A final-table rotation follows one stack across seats in a single view.
-  const opening=firstIn(node),part=opening?'-open':'-reply';
-  if(!group.timeline||group.weight<=cellsPerSlice||(opening&&group.rotates))return part;
-  const seat=opening?node.actor:node.positions[node.line[0].split('-').findIndex(code=>code!=='F')];
-  return part+(['CO','BTN','SB'].includes(seat)?'-late':'-early');
+  const large=group.weight>cellsPerSlice;
+  if(!large&&!group.payout&&!group.timeline)return '';
+  if(firstIn(node)){
+    // A final-table rotation follows one stack across seats in a single view.
+    if(!large||!group.timeline||group.rotates)return '-open';
+    return ['CO','BTN','SB'].includes(node.actor)?'-open-late':'-open-early';
+  }
+  if(!large)return '-reply';
+  // Keep each opener's prices and tournament stages together. Adjacent
+  // openers share a transfer for LJ/HJ and the paired CO/BTN shove view.
+  const opener=node.line[0].split('-').findIndex(code=>code!=='F');
+  return '-reply-'+Math.floor(opener/2);
 }
 
 const seatOrder=n=>JSON.stringify([n.positions,n.stacks]);
@@ -181,7 +185,8 @@ function groupNodes(files,decisions){
       const group=tables.get(key),{ids,weight,timeline}=group;
       if(size&&(kind==='b'||size+weight>cellsPerSlice)){index++;size=0;}
       group.rotates=timeline&&ids.some(([,n])=>firstIn(n)&&seatOrder(n)!==timeline);
-      for(const [id,n] of ids)chunks[id]=kind+'-'+index+preflopPart(kind,group,n);
+      const base=kind+'-'+index;
+      for(const [id,n] of ids)chunks[id]=kind==='b'?base:base+preflopPart(kind,group,n);
       if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files,layout);
       size+=Math.max(1,weight);
     }

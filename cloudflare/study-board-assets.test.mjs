@@ -33,6 +33,16 @@ function open(){
   return {...store,requests};
 }
 
+test('filling turn hand details leaves the unchanged opening flop URL cacheable',()=>{
+  const thinTurns=Object.fromEntries(selected.map(id=>{
+    const n=nodes[id];
+    return [id,n.board.length===6?n:{...n,hands:{}}];
+  }));
+  const before=sliceStudy({...source,'nodes.json':thinTurns});
+  assert.ok(bundle.chunks[root]&&before.chunks[root]);
+  assert.equal(bundle.paths[bundle.chunks[root]],before.paths[before.chunks[root]]);
+});
+
 test('a hand comparison needs the two opening seats once, without priced responses, turns or deals',async()=>{
   const {files,decisions,requests}=open();
   await decisions([bet]);

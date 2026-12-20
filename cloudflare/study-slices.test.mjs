@@ -238,6 +238,12 @@ test('every published decision and all exact rows survive the independent slices
   assert.ok(defense&&groups['c30-BTN-BB3']&&groups['sq30-CO-BTN-BB']);
   assert.equal(groups['c30-BB-UTG'],defense);
   assert.equal(groups['c30-BB-SB'],defense);
+  // The 30bb pair grid uses Multi Size. A Single Size defence at the same
+  // seats/depth is only needed by the prize-pressure comparisons.
+  const single=groups['ap-7979-HJ-BB-R2'];
+  assert.ok(single);
+  assert.notEqual(single,defense);
+  assert.equal(single,groups['ap-7979-CO-BB-R2']);
   assert.notEqual(groups['c30-BTN-BB3'],defense);
   assert.notEqual(groups['sq30-CO-BTN-BB'],defense);
   // The bounty timeline spans the same eight starting stacks at different
@@ -251,6 +257,18 @@ test('every published decision and all exact rows survive the independent slices
     assert.equal(new Set(keys).size,1);
   }
   assert.equal(groups['f17125-BTN'],groups['f17129-BTN']);
+  // Large timelines and FT chip controls should not fetch every opening
+  // position. Keep the parallel CO/BTN shoves and their stage changes in one.
+  for(const [anchor,peer,other] of [
+    ['t11617-BB-UTG','t11617-BB-UTG+1','t11617-BB-LJ'],
+    ['fu-11601-CO-R20-SB','fu-11588-BTN-R15-SB','t11601-BB-limp'],
+    ['ft-8003-CO-BTN-R2','ft-8003-BTN-BB-RAI','ft-8003-UTG-BTN-R2'],
+  ]){
+    const key=groups[anchor];
+    assert.ok(key&&groups[other]);
+    assert.equal(key,groups[peer],peer);
+    assert.notEqual(key,groups[other],other);
+  }
   const memo=new Map(),decoded=readSlices(data,index,manifest,unpackStudy,memo);
   assert.deepEqual(Object.keys(decoded),Object.keys(files));
   assert.equal(memo.size,0);
