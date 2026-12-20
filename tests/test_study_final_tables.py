@@ -522,3 +522,74 @@ def test_same_price_is_not_an_opening_filter(project):
     with pytest.raises(SystemExit):
         main(args + ["--same-price"])
     assert not out.exists()
+
+
+def publisher(path):
+    return ["--publish", "--output", str(path)]
+
+
+@pytest.mark.integration
+def test_publish_extends_old_id_in_place_new_rows_once_and_rechecks_after_release(
+    project, table
+):
+    from scripts.study_final_tables import main
+
+    out, args, cache = project
+    q = queue(table)
+    advance(q, table, 1)
+    full = next(iter(q.output.values()))
+    old = {**full, "hands": {k: full["hands"][k] for k in list(full["hands"])[:45]}}
+    legacy = Path("cloudflare/study/tournament.json")
+    added = legacy.with_name("final-actions.json")
+    legacy.write_text(json.dumps({"legacy": old}))
+    second = next(s.task for s in q.schedule() if s.status == "pending")
+    cached = cache.with_name(_cache_key("spot_solution", second.params) + ".json")
+    cached.write_text(
+        json.dumps({"response": opening(table, "UTG+1"), "is_null": False})
+    )
+
+    main(args + ["--cache-only"])
+    expected = json.loads(out.read_bytes())
+    assert expected["expanded"] == {"legacy": full}
+    assert expected["new"][second.id]["parent"] == "legacy"
+    cache.unlink()
+    cached.unlink()
+    main(publisher(out))
+    assert json.loads(legacy.read_bytes()) == expected["expanded"]
+    assert json.loads(added.read_bytes()) == expected["new"]
+    before = [p.stat().st_ino for p in (legacy, added)]
+    main(args + ["--verify"])
+    main(publisher(out))
+    assert before == [p.stat().st_ino for p in (legacy, added)]
+
+    # A new independent export also starts after both published decisions.
+    fresh = out.with_name("next.json")
+    main(args + ["--output", str(fresh), "--cache-only"])
+    assert json.loads(fresh.read_bytes()) == {"new": {}, "expanded": {}, "excluded": {}}
+    broken = expected["new"]
+    broken[second.id]["hands"]["32o"]["ev"][0] += 1
+    added.write_text(json.dumps(broken))
+    with pytest.raises(ValueError):
+        main(publisher(out))
+    assert json.loads(added.read_bytes()) == broken
+
+
+@pytest.mark.integration
+def test_publish_requires_an_exact_proof_before_any_write(project):
+    from scripts.study_final_tables import main
+
+    out, args, _ = project
+    main(args + ["--cache-only"])
+    proof = next(out.with_suffix(".replays").glob("*.json"))
+    proof.unlink()
+    with pytest.raises(ValueError):
+        main(publisher(out))
+    assert not Path("cloudflare/study/final-actions.json").exists()
+
+
+def test_publication_cannot_silently_ignore_scope(project):
+    from scripts.study_final_tables import main
+
+    _, args, _ = project
+    with pytest.raises(SystemExit):
+        main(args + ["--publish"])

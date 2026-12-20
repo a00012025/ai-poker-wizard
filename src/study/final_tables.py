@@ -177,15 +177,19 @@ def _validate(table, task, node, parent, *, complete):
 class FinalQueue(ColdQueue):
     """First-in and first defence only. A missing opening never implies a 2bb price."""
 
-    def __init__(self, tables, base):
+    def __init__(self, tables, base, *, published=()):
         super().__init__(tables, base)
         self._checked = set()
-        self._original = set(base)
+        self._published = set(published)
+        self._original = base.keys() - self._published
 
     def _slot(self, t, name, line, prior):
         path = t.tree, t.stacks, line
         existing = self.index.get(path)
-        key = existing or f"ft-{t.id}-{name}".replace(".", "p")
+        route = f"ft-{t.id}-{name}".replace(".", "p")
+        key = existing or route
+        if existing in self._published and key != route:
+            raise ValueError(f"Moved final-table decision {key}")
         if not existing and (key in self.nodes or key in self._original):
             raise ValueError(f"Conflicting FT identifier {key}")
         note = ""
@@ -292,13 +296,18 @@ class FinalQueue(ColdQueue):
                         if not actors or not state.task or state.task.actor in actors:
                             yield state
 
-    def resolve(self, task, raw):
+    def resolve(self, task, raw, *, replay=False):
         (tid,) = task.priority
+        # An earlier batch may already be in the public source. Revalidate
+        # that same proof on resume, but never request a complete node again.
+        allowed = (
+            ("partial", "pending", "existing") if replay else ("partial", "pending")
+        )
         valid = next(
             (
                 s
                 for s in self.schedule(scope="all", tables=[tid])
-                if s.task == task and s.status in ("partial", "pending")
+                if s.task == task and s.status in allowed
             ),
             None,
         )
@@ -363,14 +372,19 @@ class FinalQueue(ColdQueue):
 
     def replay(self, records, previous, *, read):
         checked = set()
+        published = set()
         for s in self.schedule(scope="all"):
+            if s.id in self._published and s.status == "existing":
+                published.add(s.id)
             if s.id not in records:
                 continue
             record = read(records[s.id])
             if not s.task or s.task.params != record["params"]:
                 raise ValueError(f"Stale replay at {s.id}")
-            self.resolve(s.task, record["response"])
+            self.resolve(s.task, record["response"], replay=True)
             checked.add(s.id)
+        if published != self._published:
+            raise ValueError("Unreachable or incomplete published FT decision")
         if checked != records.keys():
             raise ValueError("Unknown or blocked final table replay")
         if previous is not None:

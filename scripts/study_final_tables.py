@@ -7,12 +7,14 @@ from math import isfinite
 from pathlib import Path
 
 from scripts.study_cold_actions import _save
-from scripts.study_expand_tables import CACHE, FOLDER, _sources
+from scripts.study_expand_tables import CACHE, FOLDER, _publish, _sources
 from scripts.study_open_defences import _revision
 from src.hands.position_constants import POSITION_ORDER
 from src.study.expand_tables import _exact
 from src.study.final_tables import SCOPES, SEATS, FinalQueue, pairings, select
 from src.study.preflop_cache import cached_preflop
+
+ADDITIONS = FOLDER / "final-actions.json"
 
 
 def _options(argv):
@@ -60,11 +62,32 @@ def _options(argv):
         help="Rebuild from staged proofs without cache or provider",
     )
     mode.add_argument(
+        "--publish",
+        action="store_true",
+        help="Verify and merge the entire checkpoint into local study files (offline)",
+    )
+    mode.add_argument(
         "--fill",
         action="store_true",
         help="Fetch missing decisions only; stop on 429 or denial",
     )
     args = parser.parse_args(argv)
+    if args.publish:
+        if (
+            args.scope != "open"
+            or args.mode != "both"
+            or args.matched
+            or args.same_price
+            or args.table
+            or args.field
+            or args.shape
+            or args.opener
+            or args.actor
+        ):
+            parser.error(
+                "--publish applies the whole verified checkpoint, without filters"
+            )
+        args.verify = True
     if args.same_price:
         if args.scope not in ("key", "defend"):
             parser.error("--same-price requires --scope key or defend")
@@ -92,8 +115,23 @@ def _read(path):
     return json.loads(path.read_bytes())
 
 
-def _load(args):
-    matches = pairings(_read(FOLDER / "solutions.json"), _read(FOLDER / "icm.json"))
+def _replay(args, revision):
+    originals, files, base = _sources(None, None, approach=True, include_defences=True)
+    originals[ADDITIONS] = ADDITIONS.read_bytes() if ADDITIONS.exists() else None
+    released = (
+        json.loads(originals[ADDITIONS]) if originals[ADDITIONS] is not None else {}
+    )
+    if base.keys() & released.keys():
+        raise ValueError("Duplicate final-table ID in public sources")
+    base.update(released)
+    catalogue, pressure = FOLDER / "solutions.json", FOLDER / "icm.json"
+    originals[catalogue], originals[pressure] = (
+        catalogue.read_bytes(),
+        pressure.read_bytes(),
+    )
+    matches = pairings(
+        json.loads(originals[catalogue]), json.loads(originals[pressure])
+    )
     selection = {
         "tables": args.table,
         "fields": args.field,
@@ -105,8 +143,7 @@ def _load(args):
     if args.same_price:
         targets = set(select(matches, mode="icm", **selection))
         pairs = [m for m in matches if m.icm in targets]
-    base = _sources(None, None, approach=True, include_defences=True)[2]
-    q = FinalQueue(select(matches), base)
+    q = FinalQueue(select(matches), base, published=released)
     records = {p.stem: p for p in args.replays.glob("*.json")}
     previous = _read(args.output) if args.output.exists() else None
     if args.output.exists() and previous is None:
@@ -114,13 +151,26 @@ def _load(args):
     q.replay(records, previous, read=_read)
     if args.verify and _exact(q.export()) != _exact(previous):
         raise ValueError("Incomplete FT export, resume with --cache-only")
+    if args.publish:
+        if revision != _revision(args.output):
+            raise ValueError("FT export changed during replay")
+        # Existing IDs stay in the file that already owns them. Only truly
+        # new paths enter final-actions; never ship proofs or an overlay.
+        files[ADDITIONS] = {**released, **q.export()["new"]}
+        changes = {
+            key: node
+            for key, node in q.output.items()
+            if key not in base or _exact(node) != _exact(base[key])
+        }
+        _publish(originals, files, changes)
+        print(f"Merged {len(changes)} decisions into local study files")
     return q, selected, pairs
 
 
 def main(argv=None, *, provider=None):
     args = _options(argv)
     revision = _revision(args.output)
-    q, selected, pairs = _load(args)
+    q, selected, pairs = _replay(args, revision)
     filters = {
         "scope": args.scope,
         "tables": {t.id for t in selected},
