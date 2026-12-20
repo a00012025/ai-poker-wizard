@@ -13,7 +13,7 @@ before(async()=>{
 });
 after(()=>browser?.close());
 
-async function open(t,selection,width,article){
+async function open(t,selection,width,article,base=path){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
   t.after(()=>page.close());
   const errors=[],chunks=[],preflop=[];
@@ -26,7 +26,7 @@ async function open(t,selection,width,article){
     const r=await site.fetch(new Request(url));
     await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
   });
-  await page.goto(origin+(article??path+selection));
+  await page.goto(origin+(article??base+selection));
   if(article){
     assert.deepEqual(chunks,[]);
     const assets=await page.locator('#reader-data').evaluate(el=>JSON.parse(el.textContent).preload.panels.report);
@@ -145,4 +145,17 @@ test('mobile report uses actual preflop weights from the spread asset and never 
   assert.deepEqual(preflop,[]);
   const md=await (await site.fetch(new Request(origin+full+'.md'))).text();
   assert.match(md,/HJ.*10\.88.*14\.5.*CO.*0\.95.*1\.27/);
+});
+
+test('the greater-than 99.99 label fits its column beside the matched LJ versus BTN bars',async t=>{
+  const {page,panel,check}=await open(t,'broad/spread/matched',320,null,'/study/report/20/3bet/LJ/BTN/ip/');
+  await check('/study/report/20/3bet/LJ/BTN/ip/broad/spread/matched');
+  const counts=panel.locator('.rsp-each b');
+  assert.ok((await counts.allTextContents()).some(s=>s.includes('＞99.99')));
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:850});
+    await page.evaluate(()=>document.fonts.ready);
+    const spill=await counts.evaluateAll(labels=>labels.map(el=>el.scrollWidth-el.clientWidth));
+    assert.ok(spill.length>0&&spill.every(px=>px<=0),width+'px overflow '+spill);
+  }
 });
