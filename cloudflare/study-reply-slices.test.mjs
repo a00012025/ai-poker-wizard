@@ -91,4 +91,3 @@ test('a broken board fails only when opened and cannot borrow a live response fr
   assert.equal(memo.size,0);
   assert.deepEqual(files[file][large],replies[large]);
 });
-
