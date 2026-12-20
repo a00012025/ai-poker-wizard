@@ -37,7 +37,8 @@ SOURCES = (
     "branches",
     "field-tables",
 )
-TIERS = ("core", "250", "160", "ft")
+DEFENCES = "open-defences"
+TIERS = {"core": 152, "250": 250, "180": 180, "160": 160, "ft": 8}
 EQUAL = (30,) * 8
 NEAR = (22, 26, 28, 38, 24, 32, 36, 34)
 FAR = (45, 50, 35, 25, 40, 20, 10, 15)
@@ -47,12 +48,14 @@ _OPENERS = ("CO", "UTG", "BTN")
 
 
 def _targets():
-    for left, tier in zip((152, 250, 160, 8), TIERS, strict=True):
+    for tier, left in TIERS.items():
         for stacks in (NEAR, FAR, EQUAL):
             if tier == "core":
                 yield tier, "ChipEV", None, stacks
             yield tier, "ICM", left, stacks
-            if stacks != EQUAL and not (left == 250 and stacks == FAR):
+            if stacks != EQUAL and (
+                left in (152, 160, 8) or left == 250 and stacks == NEAR
+            ):
                 yield tier, "PKO", left, stacks
 
 
@@ -347,6 +350,20 @@ class ColdQueue:
             before = "-".join(filter(None, (before, code)))
         return True, note
 
+    def _defence_parent(self, table, key, opener):
+        """A shared SB defence may link through a recorded intervening fold."""
+        direct = self.nodes[key]["parent"]
+        while key != opener:
+            node = self.nodes[key]
+            parent = self.nodes.get(node["parent"])
+            if not parent:
+                raise ValueError(f"Detached first defence {key}")
+            # Each step must shorten the same line and follow a live action.
+            task = published_task(table, key, node, parent)
+            _check_node(table, task, node, parent, full=True)
+            key = task.parent
+        return direct
+
     def _step(self, table, name, prior, edge):
         opening = name in POSITION_ORDER
         key = f"f{table.id}-{name}" if opening else f"{self.prefix}-{table.id}-{name}"
@@ -398,10 +415,13 @@ class ColdQueue:
         if old and old not in self.output and self.nodes[old]["parent"] != parent:
             # The two existing CO squeeze replies skip BB's fold. Keep their
             # public IDs and surface the insertable BB edge separately.
-            if name != "sq-CO" or self.nodes[old]["parent"] != prior.task.parent:
+            if name == "sq-CO" and self.nodes[old]["parent"] == prior.task.parent:
+                via = parent
+                parent = prior.task.parent
+            elif table.tier == "180" and name.endswith("-SB"):
+                parent = self._defence_parent(table, old, parent)
+            else:
                 raise ValueError(f"Different prior line for {old}")
-            via = parent
-            parent = prior.task.parent
         elif prior and source is None:
             return State(table, key, "blocked", note=prior.id)
         task = Branch(
@@ -420,7 +440,9 @@ class ColdQueue:
                 task,
                 self.nodes[key],
                 self.nodes.get(parent),
-                full=key in self.output,
+                # The new blind prices can be owned by open-defences. They
+                # require the same hand-level evidence as a cold checkpoint.
+                full=key in self.output or (table.tier == "180" and not opening),
             )
             status = "saved" if key in self.output else "existing"
             if any(

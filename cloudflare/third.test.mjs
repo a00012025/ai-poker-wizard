@@ -9,6 +9,34 @@ const path=(table,step,hand='all',axis='model',peer)=>['third',table,step,hand,a
 const visible=text=>text.replace(/\]\(https?:\/\/[^)]+\)/g,']');
 const cells=(text,action)=>text.split('\n').find(l=>l.startsWith('| '+action+' |'))?.split('|').map(s=>s.trim()).slice(2,-1);
 
+test('180 left compares only matching ICM stacks, even when a later decision is absent',async()=>{
+  const ids={10237:'9648',10246:'9765',9524:'9572'};
+  const previous={...index};
+  try{
+    // The real openings already exist. Simulate a partial export of the
+    // new panel without substituting an older table's blind response.
+    for(const k of Object.keys(ids))index[k]={CO:'t'+k+'-CO'};
+    const view=await import('./study/third.js?partial-180');
+    for(const [k,peer] of Object.entries(ids)){
+      const at=path(k,'CO','KQs','model',peer);
+      assert.deepEqual(view.thirdIds(at),['t'+k+'-CO',index[peer].CO]);
+      const doc=view.thirdText(at);
+      assert.match(doc,/ICM · 剩 180 人/);
+      assert.match(doc,/ICM · 剩 250 人/);
+      assert.ok(doc.includes(nodes['t'+k+'-CO'].url));
+      assert.ok(doc.includes('/third/'+peer+'/CO/KQs/model/'+k));
+      assert.equal(view.thirdText(path(k,'CO-SB')),null);
+      assert.deepEqual(view.thirdIds(path(k,'CO-jam-BB')),[]);
+    }
+    assert.equal(view.thirdText(path('10246','CO','KQs','model','9572')),null);
+  }finally{
+    for(const k of Object.keys(ids)){
+      if(previous[k])index[k]=previous[k];
+      else delete index[k];
+    }
+  }
+});
+
 test('the default locks seat order and 2bb price, and treats 10bb invested as one shove in both native trees',()=>{
   const primary=index[11601]['CO-SB'],reference=index[8026]['CO-SB'];
   assert.deepEqual(thirdIds(),[primary,reference]);

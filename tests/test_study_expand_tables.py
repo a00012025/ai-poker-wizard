@@ -385,7 +385,9 @@ def test_approach_checks_all_existing_branches_without_inventing_missing_lines()
     from tests.test_study_cold_actions import FOLDER
 
     groups = approach_tables(json.loads((FOLDER / "solutions.json").read_bytes()))
-    _, _, base = study_expand_tables._sources(None, None, approach=True)
+    _, _, base = study_expand_tables._sources(
+        None, None, approach=True, include_defences=True
+    )
     expected = {
         "br-t9524-BTN-R14.9-F",
         "br-t10067-SB-R34",

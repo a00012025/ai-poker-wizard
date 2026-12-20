@@ -19,7 +19,10 @@ SINGLE = "MTTGeneral_8m"
 def data():
     from scripts.study_cold_actions import sources
 
-    return sources(FOLDER)
+    # Replay the original request set, before the optional first defences.
+    # Synthetic intermediate folds below must not duplicate those live IDs.
+    tables, base = sources(FOLDER)
+    return tables, {k: n for k, n in base.items() if not k.startswith("od-")}
 
 
 @pytest.fixture
@@ -37,12 +40,19 @@ def test_panels_leave_the_unmatched_knockouts_out_and_keep_multi_separate(data):
     from src.study.cold_actions import ColdQueue
 
     tables, base = data
-    assert Counter(t.tier for t in tables) == {"core": 8, "250": 4, "160": 5, "ft": 5}
+    assert Counter(t.tier for t in tables) == {
+        "core": 8,
+        "250": 4,
+        "180": 3,
+        "160": 5,
+        "ft": 5,
+    }
     assert all(t.tree != "MTTGeneral" for t in tables)
     states = ColdQueue(tables, base).states()
     assert Counter(s.table.tier for s in states if s.status != "existing") == {
         "core": 135,
         "250": 34,
+        "180": 27,
         "160": 45,
         "ft": 45,
     }
