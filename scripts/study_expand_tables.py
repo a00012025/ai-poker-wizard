@@ -1,11 +1,11 @@
-"""Verify FT openings, cold decisions or regular MTT tracks before --write."""
+"""Verify FT openings, selected tracks or all --published preflop details offline."""
 
 import argparse
-from collections import Counter
 import json
+from collections import Counter
 from pathlib import Path
 
-from src.study.cold_actions import ColdQueue, DEFENCES, SOURCES, tables
+from src.study.cold_actions import DEFENCES, SOURCES, ColdQueue, tables
 from src.study.expand_tables import approach_tables, expand, openings, verified
 from src.study.field_tables import configurations
 from src.study.preflop_cache import cached_preflop
@@ -16,10 +16,15 @@ APPROACH = FOLDER / "approach-actions.json"
 SHARED = FOLDER / f"{DEFENCES}.json"
 STAGE = Path("data/study-expand-tables.json")
 CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
+PUBLISHED = (*SOURCES, "cold-actions", "approach-actions", DEFENCES, "final-actions")
 
 
-def _sources(branches, cold, *, approach=False, include_defences=False):
-    if approach:
+def _sources(
+    branches, cold, *, approach=False, include_defences=False, published=False
+):
+    if published:
+        names = PUBLISHED
+    elif approach:
         names = (*SOURCES, "cold-actions")
     elif cold:
         names = SOURCES
@@ -32,7 +37,9 @@ def _sources(branches, cold, *, approach=False, include_defences=False):
     # The first-defence builder supplies these from its own checkpoint.
     if include_defences and (cold or approach):
         paths.append(SHARED)
-    if not (cold or approach) and (branches is not None or BRANCHES.exists()):
+    if not (cold or approach or published) and (
+        branches is not None or BRANCHES.exists()
+    ):
         paths.append(branches or BRANCHES)
     originals = {}
     files = {}
@@ -81,8 +88,77 @@ def _publish(originals, files, updates):
         print(f"Updated {path}", flush=True)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def _published(args, provider):
+    from scripts.study_equity import _cache_path, _verified_cache_entry
+    from src.study.published_details import PublishedDetails
+
+    originals, files, base = _sources(None, None, published=True)
+    queue = PublishedDetails(base, json.loads((FOLDER / "solutions.json").read_bytes()))
+    owners = {
+        k: path.stem
+        for path, rows in files.items()
+        for k in rows
+        if not args.source or path.stem in args.source
+    }
+    changes, missing = {}, []
+    skipped, counts = Counter(), Counter()
+    pending_rows = 0
+    replays = args.replay_dir
+    for task in queue.pending(owners):
+        key = task.id
+        proof = replays and _cache_path(replays, task.params).exists()
+        reasons = Counter()
+        raw = cached_preflop(
+            [replays] if proof else args.cache_dir, task.params, reasons
+        )
+        skipped.update(reasons)
+        if raw is None:
+            if proof:
+                raise ValueError(f"Unverified saved replay at {key}")
+            missing.append(task)
+            pending_rows += queue.gaps[key]
+            counts[owners[key]] += 1
+            if args.details:
+                print(
+                    "pending",
+                    key,
+                    owners[key],
+                    task.actor,
+                    queue.gaps[key],
+                    ", ".join(reasons) or "no cache",
+                )
+        else:
+            changes[key] = queue.replay(task, raw)
+    print(
+        f"{len(changes)} verified ({sum(queue.gaps[k] for k in changes)} added hands), "
+        f"{len(missing)} missing ({pending_rows} hands) {dict(counts)}, "
+        f"skipped={dict(skipped)}",
+        flush=True,
+    )
+    if args.write and missing:
+        raise ValueError("Cannot apply while exact solutions are missing")
+    if args.write or args.write_available:
+        _publish(originals, files, changes)
+    if not (args.live and missing):
+        return
+    if provider is None:
+        from src.study.access import preflop_client
+
+        provider = preflop_client
+    replays.mkdir(mode=0o700, parents=True, exist_ok=True)
+    request = provider(interval=20, stop_on_429=True)
+    for task in missing[: args.limit]:
+        print("requesting", task.id, flush=True)
+        raw = request(task.params)
+        queue.replay(task, raw)
+        proof = {
+            k: raw[k] for k in ("game", "players_info", "action_solutions", "warning")
+        }
+        _verified_cache_entry(replays, task.params, proof)
+
+
+def main(argv=None, *, provider=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "--cache-dir",
         type=Path,
@@ -90,6 +166,31 @@ def main(argv=None):
         help=f"Replay folders in priority order (default {CACHE})",
     )
     group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--published",
+        action="store_true",
+        help="Check missing hand details across all published preflop trees",
+    )
+    parser.add_argument(
+        "--source",
+        choices=PUBLISHED,
+        action="append",
+        help="Restrict --published to these file stems (repeatable)",
+    )
+    parser.add_argument(
+        "--details", action="store_true", help="List outstanding IDs and hand counts"
+    )
+    parser.add_argument("--limit", type=int, help="Maximum --published live requests")
+    parser.add_argument(
+        "--replay-dir",
+        type=Path,
+        help="Verified private proof directory for --published",
+    )
+    parser.add_argument(
+        "--write-available",
+        action="store_true",
+        help="Publish verified --published cache hits only, keep misses unchanged",
+    )
     group.add_argument(
         "--branches", type=Path, help="External branches.json for preview or staging"
     )
@@ -114,6 +215,33 @@ def main(argv=None):
         help="Apply only a fully verified set to local files",
     )
     args = parser.parse_args(argv)
+    if args.published:
+        args.cache_dir = args.cache_dir or [
+            CACHE,
+            Path("../ai-poker-wizard/.gto_cache"),
+        ]
+        if sum((args.write, args.write_available, args.live)) > 1:
+            parser.error("Choose --write, --write-available or --live separately")
+        if args.live and (not args.limit or args.limit < 1 or not args.replay_dir):
+            parser.error(
+                "--published --live requires a positive --limit and --replay-dir"
+            )
+        if args.limit is not None and not args.live:
+            parser.error("--limit requires --live")
+        if args.replay_dir and any(
+            args.replay_dir.resolve().is_relative_to(path.resolve())
+            for path in (FOLDER, *args.cache_dir)
+        ):
+            parser.error("Keep --replay-dir outside public and input folders")
+        return _published(args, provider)
+    if (
+        args.source
+        or args.details
+        or args.limit is not None
+        or args.replay_dir
+        or args.write_available
+    ):
+        parser.error("Published detail options require --published")
     if args.write and args.branches and args.branches.resolve() != BRANCHES.resolve():
         parser.error("Merge branches.json locally before using --write")
     originals, files, base = _sources(

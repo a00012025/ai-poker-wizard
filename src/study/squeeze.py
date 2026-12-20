@@ -68,7 +68,8 @@ def expanded_multi(previous):
     return {
         key: node
         for key, node in (previous or {}).items()
-        if node["gametype"] in MULTI and len(node["hands"]) == 169
+        if node["gametype"] in MULTI
+        and len(node["hands"]) == sum(bool(w) for w in node["mass"])
     }
 
 
