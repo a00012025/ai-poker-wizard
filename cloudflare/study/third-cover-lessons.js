@@ -1,4 +1,5 @@
 import nodes from './data.js';
+import {actionOverlap} from './action-overlap.js';
 import {gap} from './frequency.js';
 import {opposition} from './opposition.js';
 import {chart} from './lesson-chart.js';
@@ -19,18 +20,8 @@ function rate(id,code,hand){
 }
 
 function jamOverlap(){
-  const ids=[chip.co,chip.btn],jam=ids.map(id=>nodes[id].actions.findIndex(a=>a.code==='R34'));
-  let common=0,co=0,btn=0;
-  for(const h of Object.keys(nodes[chip.co].hands)){
-    const [x,y]=ids.map((id,i)=>{
-      const r=nodes[id].hands[h];
-      return r.reach*r.freq[jam[i]];
-    });
-    common+=Math.min(x,y);
-    co+=Math.max(x-y,0);
-    btn+=Math.max(y-x,0);
-  }
-  return [['兩邊都有',two(common)],['對 CO 多推',two(co)],['對 BTN 多推',two(btn)]];
+  const {common,lost,added}=actionOverlap(nodes[chip.co],nodes[chip.btn],'jam');
+  return [['兩邊都有',two(common)],['對 CO 多推',two(lost)],['對 BTN 多推',two(added)]];
 }
 
 // Against ATo each non-ten kicker retains three quarters of both its suited
