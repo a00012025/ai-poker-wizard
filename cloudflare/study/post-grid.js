@@ -1,3 +1,4 @@
+import {rangeMix} from './hand-matrix.js';
 import {classes,ranks} from './hand-classes.js';
 import {actionColor} from './action-colors.js';
 import {actionLabel,pct} from './evidence.js';
@@ -5,28 +6,28 @@ import {actionLabel,pct} from './evidence.js';
 export function postGrid(node,key,rank){
   const reach=classes.filter(k=>node.hands[k]);
   const options=[...ranks].filter(r=>reach.some(h=>h.includes(r)));
-  const active=options.includes(rank)?rank:rank==='all'?'all':options[0];
+  const active=options.includes(rank)?rank:options[0];
   const colors=node.actions.map(a=>actionColor(a,node));
   const legend=node.actions.map((a,i)=>`<span><i style="--ink:${colors[i]}"></i>${actionLabel(a,node)}</span>`).join('');
-  const buttons=classes.map((name,index)=>{
+  const buttons=classes.map(name=>{
     const h=node.hands[name];
     if(!h)return `<i data-absent aria-hidden="true"></i>`;
     const i=h.freq.indexOf(Math.max(...h.freq));
     const text=node.actions.flatMap((a,j)=>h.freq[j]>0?[actionLabel(a,node)+' '+pct(h.freq[j])]:[]).join('、');
     const label=`${name} · ${text} · 加權 ${+h.reach.toFixed(3)} 組`;
-    const mix=h.freq.map((f,j)=>f?`<i style="flex:${f};background:${colors[j]}"></i>`:'').join('');
-    return `<button type="button" data-hand="${name}" data-rank-match="${name.includes(active)}"
-      data-cell="${index}" style="--ink:${colors[i]}" tabindex="${name===key?0:-1}"
-      aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}<span class="post-mix" aria-hidden="true">${mix}</span></button>`;
+    const fold=node.actions[i].code==='F'?' data-fold':'';
+    return `<button type="button" data-hand="${name}"${fold}
+      style="--ink:${colors[i]}" tabindex="${name===key?0:-1}"
+      aria-label="${label}" title="${label}" aria-pressed="${name===key}">${name}${rangeMix(h.freq,colors)}</button>`;
   }).join('');
-  const select=`<label class="rank-filter">縮小範圍<select aria-label="只看含指定點數的手牌" data-post-rank>
+  const select=`<label class="rank-filter">比較點數<select aria-label="比較含指定點數的手牌和全範圍" data-post-rank>
     ${options.map(r=>`<option value="${r}" ${active===r?'selected':''}>含 ${r} 的牌 · ${reach.filter(h=>h.includes(r)).length} 種</option>`).join('')}
-    <option value="all" ${active==='all'?'selected':''}>全部 ${reach.length} 種</option></select></label>`;
+  </select></label>`;
   return `<div class="ev-head">${node.actor} 到這裡還有哪些牌？</div>
     <small>收錄 ${reach.length} 種起手牌，按到達組合數加權。底色看最高頻行動，色條看混合比例。斜線格缺少樣本。</small>
     <div class="ev-legend">${legend}</div>${select}
-    <div class="post-tendency" aria-live="polite">${tendency(node,active==='all'?key[0]:active)}</div>
-    <div class="ev-hands ev-matrix post-grid" data-rank="${active}">${buttons}</div>`;
+    <div class="post-tendency" aria-live="polite">${tendency(node,active)}</div>
+    <div class="ev-hands ev-matrix post-grid hand-matrix range-actions" role="group" aria-label="${node.actor} 翻後起手牌範圍">${buttons}</div>`;
 }
 
 // Rank groups overlap. Each rate has its own denominator, the mass of
@@ -53,7 +54,6 @@ function sparse(group){
 }
 
 export function rankText(node,key){
-  if(Object.keys(node.hands).length<=30)return '';
   const g=rankContrast(node,key[0]);
   if(!g)return '';
   if(g.thin)return sparse(g);

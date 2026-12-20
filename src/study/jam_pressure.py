@@ -4,7 +4,7 @@ from math import fsum, isfinite
 
 from src.hands.position_constants import POSITION_ORDER
 from src.study.branches import Branch, MULTI
-from src.study.expand_tables import merge_details
+from src.study.expand_tables import merge_details, prior_numbers
 from src.study.nodes import extract, examples
 
 
@@ -66,17 +66,6 @@ def cold_blinds(queue):
             yield task
 
 
-def _prior_numbers(old, current):
-    """Use the published representation of equal numbers, never boolean flags."""
-    if type(old) is int and type(current) is float and old == current:
-        return old
-    if isinstance(old, dict) and isinstance(current, dict):
-        return {k: _prior_numbers(old.get(k), v) for k, v in current.items()}
-    if isinstance(old, list) and isinstance(current, list) and len(old) == len(current):
-        return [_prior_numbers(a, b) for a, b in zip(old, current, strict=True)]
-    return current
-
-
 def enrich(key, old, raw):
     if (
         old["board"] or old["gametype"] not in MULTI or len(set(old["stacks"])) != 1
@@ -100,7 +89,7 @@ def enrich(key, old, raw):
         raise ValueError(f"Missing preflop rows at {key}")
     # Earlier exports stored exact whole blinds as integers and attached
     # presentation fields. Preserve both without normalizing changed numbers.
-    full = _prior_numbers(old, full)
+    full = prior_numbers(old, full)
     for name in ("opener", "defender", "against"):
         if name in old:
             full[name] = old[name]

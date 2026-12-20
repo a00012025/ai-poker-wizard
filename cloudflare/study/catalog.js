@@ -1,6 +1,14 @@
 import {foldChecksLesson} from './fold-checks-lesson.js';
 import {bunchingLesson} from './bunching-lesson.js';
 import {jamLessons} from './jam-lessons.js';
+import {thirdColdLessons} from './third-cold-lessons.js';
+import {thirdStageLessons} from './third-stage-lessons.js';
+import {thirdFinalLessons} from './third-final-lessons.js';
+import {thirdFinalShort} from './third-final-short.js';
+import {thirdFinalEven} from './third-final-even.js';
+import {thirdPkoLessons} from './third-pko-lessons.js';
+import {thirdShortLessons} from './third-short-lessons.js';
+import {thirdCoverLessons} from './third-cover-lessons.js';
 import {palettes} from './chart-color.js';
 import {coreNotes} from './core-notes.js';
 import {openNotes} from './open-notes.js';
@@ -87,11 +95,13 @@ const preflopTopics=[
   {name:'3bet 後的攻防',list:threebetContinuations,summary:'開池後碰到再加注，原本能跟的牌會去哪裡？換深度、換位置、換尺寸，找出哪些牌改跟、改推或乾脆棄牌。'},
   {name:'短碼盲位防守',list:defense,summary:'從最小加注換成直接推，看看大盲和小盲各自要留下哪些牌。'},
   {name:'小盲對抗開池',list:smallBlind,summary:'同樣 30bb，從 UTG 換成 CO 開池。看阻擋效果、被跟的勝率與留給平跟的價值。'},
+  {name:'小盲只剩 10bb，後面還有大盲',list:thirdShortLessons,summary:'先看 JTs 和 T9s 碰到不同位置開池，為什麼一手推、一手蓋。再從小盲加到 4bb 的範圍，回頭看泡沫期哪些牌敢先開池。'},
   {name:'組合與勝率剝奪',list:denial,summary:'找出自己真正打掉的牌。對照按組合加權的攤牌勝率，再看 solver 怎麼分配行動。'},
   {name:'盲注戰',list:blinds,summary:'從 SB 補盲與加注分岔，沿著大盲不同尺寸的反擊走到底。'},
   {name:'盲注戰的再加注',list:blindContinuations,summary:'小盲補盲再加注，大盲還能怎麼回應？從 JJ、同花連張到 AQ，看看哪一步該把籌碼放完。'},
   {name:'多人擠壓',list:squeeze,summary:'開池、平跟，第三家怎麼 squeeze？換到前兩家的位置想一次。'},
   {name:'4bet 和 5bet 之後',list:deepReraises,summary:'從 60bb 的 AQ 跟到 100bb 的再加注。先看誰願意接全下，再換到另一邊，算清楚加到 40bb 和直接推的差別。'},
+  {name:'CO 和 BTN 都入池了，輪到兩個盲位',list:thirdColdLessons,summary:'先看小盲和大盲拿 TT 面對 3bet，為什麼一個蓋、一個推。回到 CO 的 4bet 範圍，再把 BTN 換成平跟，拆開小盲的擠壓範圍。'},
   {name:'第三家面對 3bet',list:[...cold,...coldCourse],summary:'還沒入池就有人再加注，跟進以後，最初開池的人會怎麼做？'},
 ];
 const postflopTopics=[
@@ -134,8 +144,14 @@ const tournamentTopics=[
   {name:'PKO 等碼對抗',list:equalKnockouts,summary:'200 人賽，從開賽的 100bb 看到剩 33 人的 20bb 和 30bb。拿同一手牌，拆開全下、平跟與小加注的價值。'},
   {name:'PKO 的泡沫與決賽桌',list:[...knockoutPatterns,...knockoutCourse],summary:'固定八家籌碼，從賽事前段看到決賽桌。把賞金賽和一般錦標賽的範圍放在一起看。'},
   {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
+  {name:'泡沫期，小盲比 CO、BTN 和大盲都深',list:thirdCoverLessons,summary:'先看小盲對 CO 和 BTN 都推 8% 時，換掉了哪些牌。再跟著 ATo 和 KJs，看看能淘汰對手時，為什麼敢先推卻不想接推。'},
+  {name:'從剩 250 人到剩 152 人，哪些牌先換打法？',list:thirdStageLessons,summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
+  {name:'泡沫期的三家攻防，多一份賞金會改變什麼？',list:thirdPkoLessons,summary:'10bb 的小盲拿 JJ 都蓋，20bb 的 BTN 卻接得下 QJs。換到大盲還有 34bb 的那桌，看看加到 7bb 的範圍和身後的短碼，會怎麼影響 99 和 A5s 的選擇。'},
   {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
   {name:'決賽桌的對抗',list:finalLessons,summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},
+  {name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',list:thirdFinalEven,summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4bet，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
+  {name:'決賽桌上，誰會回擊小盲？',list:thirdFinalLessons,summary:'小盲拿 K9s 加注，能擋掉大盲和開池者的哪些牌？坐到 BTN 看 AJo 和 A3s 怎麼回應。最後加上賞金，看能淘汰兩家時 A4s 怎麼打。'},
+  {name:'決賽桌上，小盲剩 10bb',list:thirdFinalShort,summary:'BTN 小開時，小盲拿 KTo 對開池範圍還有一半勝率，為何寧可推 22？再往後看大盲爭的是哪一池，最後換到賞金賽，看 UTG 拿 A5s 怎麼接。'},
   {name:'誰的籌碼能淘汰誰',list:coverageLessons,summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 ChipEV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
   {name:'決賽桌換座位',list:rotationLessons,summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
   {name:'決賽桌短碼',list:shortFinal,summary:'只剩 10、15 或 20bb，從直接推、接推到小 3bet 的分界，回頭看誰能淘汰誰。'},

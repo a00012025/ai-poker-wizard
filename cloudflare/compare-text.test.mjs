@@ -29,10 +29,21 @@ test('invalid path components are rejected before interpolation',()=>{
     assert.equal(payoutText(s.split('/')),null);
 });
 
-test('sharing a hand available only in the payout grid identifies approximate values',()=>{
+test('a newly complete SB opening retains its exact K2o mixes across all payout models',()=>{
   const path='payout/first/SB/K2o/raise/p25';
   const doc=payoutText(path.split('/'));
-  assert.match(doc,/近似/);
+  assert.doesNotMatch(doc,/近似/);
+  assert.match(doc,/ICM 泡沫[^\n]*98\.1%[^\n]*1\.9%/);
+  assert.match(doc,/ICM 決賽桌[^\n]*80\.2%[^\n]*19\.8%/);
+  assert.ok(doc.includes('/study/'+path+')'));
+});
+
+test('sharing K2o in the BB defence grid still identifies approximate values row by row',()=>{
+  const path='payout/defend/BTN/K2o/raise/p25';
+  const doc=payoutText(path.split('/'));
+  assert.match(doc,/ICM 泡沫[^\n]*近似[^\n]*60\.0%[^\n]*40\.0%/);
+  assert.match(doc,/PKO 剩 25%[^\n]*近似/);
+  assert.doesNotMatch(doc,/ChipEV[^\n]*近似/);
   assert.ok(doc.includes('/study/'+path+')'));
 });
 

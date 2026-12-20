@@ -1,3 +1,4 @@
+import {rangeMix,nextCell} from './hand-matrix.js';
 import {pct} from './notation.js';
 import {classes as ranks} from './hand-classes.js';
 import {actionColors} from './action-colors.js';
@@ -87,13 +88,14 @@ function track(rates){
 
 function grid(s){
   const n=source(s);
+  const tones=Object.values(colors);
   return ranks.map(name=>{
     const r=parts(n,name);
     const main=Object.keys(r).sort((a,b)=>r[b]-r[a])[0];
     const solid=r[main]===1;
     const kind=main==='open'?'raise':main;
     return `<button type="button" data-slot="${name}" tabindex="${name===s.key?0:-1}" aria-pressed="${name===s.key}"
-      aria-label="${name}，${mix(n,name)}" data-mix="${solid?kind:'mixed'}" style="--main:${colors[main]}">${name}${solid?'':'<span aria-hidden="true">'+track(r)+'</span>'}</button>`;
+      aria-label="${name}，${mix(n,name)}" data-mix="${solid?kind:'mixed'}" ${kind==='fold'?'data-fold':''} style="--ink:${colors[main]}">${name}${solid?'':rangeMix(Object.keys(colors).map(k=>r[k]),tones)}</button>`;
   }).join('');
 }
 
@@ -108,8 +110,8 @@ export function openingMap(s){
     <div class="opening-tools">${s.control}<button type="button" data-example="UTG,30">回到 Multi · UTG 30bb · ${s.key}</button></div>
     <div class="open-positions" role="group" aria-label="開池位置">${s.seats.map(p=>`<button type="button" data-open="${p}" aria-pressed="${p===s.seat}">${p}</button>`).join('')}</div>
     <div class="open-legend" aria-label="整個範圍的行動分配">${legend(source(s))}</div>
-    <div class="open-range" role="group" aria-label="選擇起手牌">${grid(s)}</div>
-    <small>上方是整個範圍的比例。淺色格下方的色條顯示混合策略。選一格，再換位置或碼量。</small>
+    <div class="open-range hand-matrix range-actions" role="group" aria-label="選擇起手牌">${grid(s)}</div>
+    <small>上方是整個範圍的比例。底色代表最常用的行動，色條顯示混合比例。選一格，再換位置或碼量。</small>
     <output aria-live="polite">${detail(s)}</output>
   </div>`;
 }
@@ -212,10 +214,7 @@ export function enableOpening(el,lesson,s,show,onChange){
     if(btn?.dataset.slot)set({key:btn.dataset.slot},'.open-range [aria-pressed=true]');
   };
   gridEl.onkeydown=event=>{
-    const delta={ArrowUp:-13,ArrowDown:13,ArrowLeft:-1,ArrowRight:1}[event.key];
-    if(delta===undefined)return;
-    event.preventDefault();
-    const next=gridEl.children[ranks.indexOf(s.key)+delta];
+    const next=nextCell(event);
     if(next)set({key:next.dataset.slot},'.open-range [aria-pressed=true]');
   };
 }

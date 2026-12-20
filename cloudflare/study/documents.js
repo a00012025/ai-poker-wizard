@@ -1,4 +1,5 @@
 import {decisionNote} from './equity-note.js';
+import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
 import {actorChart,lessonEquity} from './equity-lines.js';
 import {familyExplorerText} from './family-explorer.js';
@@ -108,6 +109,7 @@ function article(l){
       '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
   }
   if(l.jamStudy)parts.push('## 跟棄分界的試算',jamText(l.jamStudy.split('/')).replace(/^#/gm,'##'));
+  if(l.thirdStudy)parts.push(thirdText(l.thirdStudy.split('/')).replace(/^#/gm,'##'));
   if(l.bountyStudy)parts.push('[對照同一決策在 PKO 與一般賽的頻率]('+base+'/'+bountyPath(l.bountyStudy)+'.md)');
   if(l.source)parts.push('[實戰復盤原文]('+l.source+')');
   if(l.nodeIds){
@@ -162,6 +164,7 @@ export function studyText(path){
   const [kind,key,hand]=parts;
   if(kind==='index'&&parts.length===2)return listing(key);
   if(kind==='compare-flops')return familyExplorerText(parts);
+  if(kind==='third')return thirdText(parts);
   if(kind==='jam')return jamText(parts);
   if(kind==='bounty')return bountyText(parts);
   if(kind==='solutions')return solutionsText(parts);

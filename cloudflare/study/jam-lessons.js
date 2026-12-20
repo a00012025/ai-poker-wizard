@@ -244,7 +244,7 @@ export const jamLessons=[
   {
     id:'jam-prior',title:'14bb 的 AJo 不在接推表裡，哪一步就已經打完了？',
     ...guide(shorter[2],'AJo',shorter),tags:['ChipEV','CO','BTN','12bb','14bb','17bb','20bb','開池全下'],
-    intro:'看完 20bb 的接推策略，想把牌局調到 14bb。CO 開到 2bb，BTN 推，兩盲都蓋。想查 CO 的 AJo，找得到 AJs，卻找不到不同花的那一格。',
+    intro:'看完 20bb 的接推策略，想把牌局調到 14bb。CO 開到 2bb，BTN 推，兩盲都蓋。想查 CO 怎麼接，AJs 有頻率，AJo 那格卻只有斜線。',
     question:'14bb 比 20bb 淺，AJo 怎麼反而不能跟了？',
     feedback:'這裡得退回開池以前。翻前接推表回答的是「這手牌先開到 2bb 之後，要怎麼回應」。如果它拿到牌就把籌碼推完，後面的問題根本沒有輪到它。',
     sections:[

@@ -352,7 +352,7 @@ export function packStudy(files,{actionCounts,meta,report,trails}={}){
 
 // bundle-site serializes this function into both runtimes. The browser owns
 // the expanded tables. A Worker only retains them for one synchronous request.
-export function unpackStudy(text,memo){
+export function unpackStudy(text,memo,pause){
   const start=text.indexOf('\n')+1;
   const {digits,cards,groups,plain,suits,replies,outcomes,pool,width,meta,report}=JSON.parse(text.slice(0,start));
   if(report){
@@ -382,33 +382,37 @@ export function unpackStudy(text,memo){
       for(const key of deferred)if(key!=='grid'&&Object.hasOwn(template,key))template[key]=undefined;
       layouts[i]=[template,fields];
     }
-    for(const name of decisions){
-      const [ids,layoutIds,shardIds,columns]=files[name],nodes=files[name]={};
-      for(let j=0;j<ids.length;j++){
-        const id=ids[j],[template,fields]=layouts[layoutIds[j]];
-        chunks[id]=shards[shardIds[j]];
-        const n=nodes[id]={...template};
-        for(let i=0;i<fields.length;i++)n[fields[i]]=columns[i][j];
-        // Table arrays and actions must remain local to one decision.
-        if(n.positions)n.positions=n.positions.slice();
-        if(n.stacks)n.stacks=n.stacks.slice();
-        if(n.bounties)n.bounties=n.bounties.slice();
-        const rates=n.actions,menu=menus[rates[0]];
-        let left=menuUnits;
-        n.actions=menu?menu.map((a,i)=>{
-          const units=rates[i+1]??left;
-          left-=units;
-          return {code:a[0],jam:a[1],freq:units/menuUnits};
-        }):rates.slice(1);
-        Object.defineProperty(n,'hasMass',n.hands>0?yes:no);
-        Object.defineProperty(n,'fullMass',n.hands===2?yes:no);
-        if(typeof n.grid==='boolean'){
-          Object.defineProperty(n,'fullGrid',n.grid?yes:no);
-          n.grid=undefined;
+    function* expand(){
+      let count=0;
+      for(const name of decisions){
+        const [ids,layoutIds,shardIds,columns]=files[name],nodes=files[name]={};
+        for(let j=0;j<ids.length;j++){
+          const id=ids[j],[template,fields]=layouts[layoutIds[j]];
+          chunks[id]=shards[shardIds[j]];
+          const n=nodes[id]={...template};
+          for(let i=0;i<fields.length;i++)n[fields[i]]=columns[i][j];
+          // Table arrays and actions must remain local to one decision.
+          if(n.positions)n.positions=n.positions.slice();
+          if(n.stacks)n.stacks=n.stacks.slice();
+          if(n.bounties)n.bounties=n.bounties.slice();
+          const rates=n.actions,menu=menus[rates[0]];
+          let left=menuUnits;
+          n.actions=menu?menu.map((a,i)=>{
+            const units=rates[i+1]??left;
+            left-=units;
+            return {code:a[0],jam:a[1],freq:units/menuUnits};
+          }):rates.slice(1);
+          Object.defineProperty(n,'hasMass',n.hands>0?yes:no);
+          Object.defineProperty(n,'fullMass',n.hands===2?yes:no);
+          if(typeof n.grid==='boolean'){
+            Object.defineProperty(n,'fullGrid',n.grid?yes:no);
+            n.grid=undefined;
+          }
+          n.hands=undefined;
+          if(!n.board&&Object.hasOwn(n,'url'))n.url=undefined;
+          if(n.url===true)n.url=charts[id].url;
+          if(pause&&++count===1024){count=0;yield;}
         }
-        n.hands=undefined;
-        if(!n.board&&Object.hasOwn(n,'url'))n.url=undefined;
-        if(n.url===true)n.url=charts[id].url;
       }
     }
     for(const id in charts){
@@ -428,7 +432,11 @@ export function unpackStudy(text,memo){
     files.$chunks=chunks;
     files.$related=meta.related;
     files.$dealKeys=meta.dealKeys;
-    return files;
+    // A Worker drains the iterator synchronously. The browser can yield to
+    // navigation and input between batches, keeping unfinished rows private.
+    const iterator=expand();
+    const resume=()=>iterator.next().done?files:pause().then(resume);
+    return resume();
   }
   const signed=n=>n%2?-(n+1)/2:n/2;
   function reader(offset){

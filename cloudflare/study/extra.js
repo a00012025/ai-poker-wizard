@@ -1,15 +1,17 @@
+import {blindOptions} from './blind-options.js';
 import {thinRange} from './insights.js';
 import {events,historyText,stageText} from './notation.js';
 import {share} from './share.js';
 import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
-import {extras} from './preflop-index.js';
+import {preflopIndex} from './preflop-index.js';
+import {bookTitle,chipBook} from './opening-strategy.js';
 import {selectControl,seats,note} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,pct} from './evidence.js';
 import {hasGridHand} from './hand-classes.js';
 
 const filters={
-  cold:{setup:'階段與碼量',opener:'開池',aggressor:'3bet',actor:'再行動'},
+  cold:{model:'賽制',setup:'階段與碼量',opener:'開池',aggressor:'3bet',actor:'再行動'},
   sq:{model:'賽制',setup:'階段與碼量',opener:'開池',caller:'平跟',defender:'再行動'},
   b:{model:'賽制',setup:'階段與碼量',first:'小盲起手',actor:'輪到誰'}
 };
@@ -22,21 +24,25 @@ function describe(id,n,kind){
   const aggressor=seats[line.findLastIndex(a=>a.startsWith('R'))];
   const opener=seats[n.line[0].split('-').findIndex(c=>c.startsWith('R'))];
   const depth=new Set(n.stacks).size===1?n.stacks[0]+'bb':n.stacks.join('/');
-  const setup=[stageText({stage:n.stage}),depth].filter(Boolean).join(' · ');
+  // The existing Multi selection uses the depth as its control value.
+  const book=chipBook(n);
+  const stage=stageText({stage:n.stage,gametype:n.gametype});
+  const setupTitle=[stage,depth,book&&bookTitle(book)].filter(Boolean).join(' · ');
+  const setup=book==='multi'?depth:setupTitle;
   const history=events(n);
   const actions=history.filter(a=>a.code!=='F');
   const path=history.filter(a=>a.code!=='F'||actions.some(b=>b.seat===a.seat))
     .map(({seat,verb})=>seat+' '+verb);
   const first=!actions.length?'未入池':actions[0].jam?'SB 全下':actions[0].code==='C'?'SB 補盲':'SB 加注';
   const pattern=actions.map(a=>a.seat+' '+(a.jam?'jam':a.code[0])).join(' ');
-  return {id,model:n.mode,setup,opener,caller,aggressor,defender:defender||'跟注前',first,actor:n.actor,
+  return {id,model:n.mode,setup,setupTitle,opener,caller,aggressor,defender:defender||'跟注前',first,actor:n.actor,
     label:[...path,'輪到 '+n.actor].join(' → '),pattern};
 }
 
 // Pair comparisons share this module but never need the three branch menus.
 const menus=new Map();
 function menu(kind){
-  if(!menus.has(kind))menus.set(kind,Array.from(extras[kind],id=>describe(id,nodes[id],kind)));
+  if(!menus.has(kind))menus.set(kind,Array.from(preflopIndex.extras[kind],id=>describe(id,nodes[id],kind)));
   return menus.get(kind);
 }
 
@@ -60,10 +66,16 @@ export function drill(kind,id){
     }
     return (available.find(x=>x.label===row.label)||available.find(x=>x.pattern===row.pattern)||available[0]).id;
   }
-  const parent=all.find(x=>x.id===nodes[id].parent)?.id;
+  const {extras,beforeFold,afterFold}=preflopIndex;
+  const prior=beforeFold.get(id)||nodes[id].parent;
+  const parent=extras[kind].has(prior)?prior:undefined;
   const next=all.filter(x=>nodes[x.id].parent===id).map(x=>x.id);
-  const peers=lines.filter(x=>x.id!==id&&x.id!==parent&&!next.includes(x.id));
-  return {row,choices,lines,change,parent,next,peers};
+  const fold=afterFold.get(id);
+  if(extras[kind].has(fold)&&!next.includes(fold))next.push(fold);
+  // The opener's response belongs to the 3bet lesson, not the cold menu.
+  const reply=fold&&!extras[kind].has(fold)?fold:null;
+  const peers=lines.filter(x=>x.id!==id&&x.id!==parent&&x.id!==nodes[id].parent&&!next.includes(x.id));
+  return {row,choices,lines,change,parent,next,peers,reply};
 }
 
 const actorPct=v=>v==null?'—':v.toFixed(2)+'%';
@@ -90,7 +102,7 @@ const extraPath=(kind,id,hand)=>['extra',kind,id,hand].join('/');
 export function extraPreset(parts){
   if(!Array.isArray(parts)||parts.length!==4||!parts.every(p=>typeof p==='string'))return null;
   const [page,kind,id,hand]=parts;
-  if(page!=='extra'||!Object.hasOwn(extras,kind)||!extras[kind].has(id))return null;
+  if(page!=='extra'||!Object.hasOwn(preflopIndex.extras,kind)||!preflopIndex.extras[kind].has(id))return null;
   const n=nodes[id];
   if(!hasGridHand(n,hand))return null;
   return {kind,id,hand};
@@ -124,7 +136,10 @@ export function branchInsight(n,hand){
 function guide(kind,n){
   if(kind==='b')return '比較小盲補盲後再推，和一開始就加注、再跟對手全下。兩條線都可能打光，最後留下的範圍有什麼不同？';
   const history=events(n);
-  const [open,second,squeeze,reply]=history.filter(e=>e.code!=='F');
+  const active=history.filter(e=>e.code!=='F');
+  const [open,second,squeeze,reply]=active;
+  const options=blindOptions(n,active);
+  if(options)return options+(second.jam?second.seat+' 已全下。'+open.seat+' 如果也跟注，就得同時贏過兩家才能獨拿底池。':'');
   if(kind==='cold'){
     if(second.jam)return `${second.seat} 已全下。${n.actor} 要考慮 ${open.seat} 也跟注的情況。多一家進池，底池會變大，但這手牌得同時贏過兩家才能獨拿底池。`;
     return `${open.seat} 還能再加注。${n.actor} 跟注前，先想好如果開池者直接推，這手牌還願不願意跟到底。`;
@@ -143,19 +158,20 @@ export function extraText(parts){
   const preset=extraPreset(parts);
   if(!preset)return null;
   const {kind,id,hand}=preset;
-  const {row,next,peers}=drill(kind,id);
+  const {row,parent,next,peers,reply}=drill(kind,id);
   const n=nodes[id];
   const output=[
     `# ${names[kind]} · ${row.label} · ${hand}`,
-    `GTO Wizard 八人桌，${n.mode}，${row.setup}。座位與起始籌碼依序為 ${seats.map((p,i)=>p+' '+n.stacks[i]+'bb').join('、')}。`,
+    `GTO Wizard 八人桌，${n.mode}，${row.setupTitle}。座位與起始籌碼依序為 ${seats.map((p,i)=>p+' '+n.stacks[i]+'bb').join('、')}。`,
     '每一節以當前行動者的範圍為分母。鎖定同一手牌是在不同位置分別觀察，每一家各自獨立決策。',
     'EV 差距取同手牌在該節點的最佳 EV 減去該行動 EV。ICM 與 PKO 使用解庫原單位，不能跨節點直接相減。約值按 5 個百分點分配，— 表示缺資料或到達權重不足。',
     branchInsight(n,hand),guide(kind,n),
     branchText(kind,id,hand,'選取節點')
   ];
-  if(n.parent)output.push(branchText(kind,n.parent,hand,'上一步'));
+  if(parent||n.parent)output.push(branchText(kind,parent||n.parent,hand,'上一步'));
   next.forEach(k=>output.push(branchText(kind,k,hand,'後續取樣')));
-  if(!next.length)output.push('這條教學線沒有收錄下一個決策，不代表實戰沒有其他行動。');
+  if(reply)output.push(branchText(kind,reply,hand,n.actor+' 棄牌後'));
+  if(!next.length&&!reply)output.push('這條教學線沒有收錄下一個決策，不代表實戰沒有其他行動。');
   if(peers.length)output.push('## 同條件其他分支',peers.map(x=>`- [${x.label}](${base}${extraPath(kind,x.id,hand)}.md)`).join('\n'));
   output.push(`[開啟互動攻防](${base}${extraPath(kind,id,hand)})`);
   return output.join('\n\n');
@@ -164,6 +180,7 @@ export function extraText(parts){
 export function extra(view,kind,state={}){
   const squeeze=kind==='sq';
   const all=menu(kind);
+  const setupNames=new Map(all.map(r=>[r.setup,r.setupTitle]));
   function draw(id,filter){
     // Tabs share their last selection even if its details are still in flight.
     state.id=id;
@@ -174,11 +191,12 @@ export function extra(view,kind,state={}){
     });
   }
   function paint(id){
-    const {row,choices,peers,parent,next,change}=drill(kind,id);
+    const {row,choices,peers,parent,next,change,reply}=drill(kind,id);
     const controls=Object.entries(filters[kind]).map(([k,title])=>
-      selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,x]))));
-    const branch=k=>all.find(x=>x.id===k).label.split(' → ').slice(-2).join(' → ');
+      selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,k==='setup'?setupNames.get(x):x]))));
     const n=nodes[id];
+    const branch=k=>preflopIndex.afterFold.get(id)===k?n.actor+' 棄牌 → 輪到 '+nodes[k].actor:
+      all.find(x=>x.id===k).label.split(' → ').slice(-2).join(' → ');
     const prev=parent?`<button data-id="${parent}">← 回到 ${nodes[parent].actor}</button>`:
       n.parent&&kind!=='b'?`<a href="#line/${n.parent}">← 看 ${nodes[n.parent].actor} 的決策</a>`:'';
     view.innerHTML=`<div class="filters controls">${controls.join('')}</div>
@@ -188,7 +206,8 @@ export function extra(view,kind,state={}){
         <h3>${row.label}</h3>${thinRange(n)?`<div class="tree-caution">${thinRange(n)}</div>`:''}<p class="highlight-copy"></p><p>${guide(kind,n)}</p>
         <div class="branches">${prev}
           ${next.map(k=>`<button data-id="${k}">${branch(k)}</button>`).join('')}
-          ${next.length?'':'<small>這條線尚未收錄下一個決策。</small>'}</div>
+          ${reply?`<a href="#line/${reply}">${n.actor} 棄牌 → 輪到 ${nodes[reply].actor}</a>`:''}
+          ${next.length||reply?'':'<small>這條線尚未收錄下一個決策。</small>'}</div>
         ${peers.length?note('比較同條件的其他分支（'+peers.length+'）',`<div class="choose">${peers.map(x=>`<button data-id="${x.id}">${x.label}</button>`).join('')}</div>`):''}
       </div><div class="extra-share"></div><div class="node-data"></div>`;
     view.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>draw(change(s.dataset.filter,s.value),s.dataset.filter));

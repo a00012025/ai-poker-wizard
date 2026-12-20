@@ -200,6 +200,10 @@ test('blind models and squeeze continuations retain the chosen hand across downl
   await page.locator('[data-cat=cold]').click();
   await ready('extra/cold/x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5/22','22');
   assert.equal(await page.locator('[data-filter=aggressor]').inputValue(),'SB');
+  assert.equal(await page.locator('[data-filter=model]').inputValue(),'ChipEV');
+  assert.match(await page.locator('[data-filter=setup] option:checked').innerText(),/Multi Size/);
+  await page.locator('a[href="#line/d20-UTG-SB-3"]').click();
+  await page.locator('.tree-share [data-link^="/study/tree/d20-UTG-SB-3/"]').waitFor({state:'attached'});
 });
 
 test('the payout comparison switches among the six loaded models without a second round trip',async t=>{

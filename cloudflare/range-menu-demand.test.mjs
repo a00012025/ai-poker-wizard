@@ -2,9 +2,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
 import {installDemand} from './study/on-demand.js';
-import {extras} from './study/preflop-index.js';
+import {buildPreflopIndex,preflopIndex} from './study/preflop-index.js';
+
+test('a heads-up pair needs no third-seat validation and the later fold still has an exact return path',()=>{
+  const bb='cold-11617-sq-BB',co='ai30-CO-sq';
+  let checked=0;
+  const index=buildPreflopIndex({
+    pair:nodes['c30-BB-BTN'],
+    [bb]:{...nodes[bb],get stage(){checked++;return nodes[bb].stage;}},
+    [co]:nodes[co],
+  });
+  assert.deepEqual(index.pairIds(30,'BTN','BB','2'),['pair']);
+  assert.equal(checked,0);
+  assert.equal(index.afterFold.get(bb),co);
+  assert.equal(index.beforeFold.get(co),bb);
+  const first=checked;
+  assert.ok(first>0);
+  assert.ok(index.extras.sq.has(bb));
+  assert.equal(index.afterFold.get(bb),co);
+  assert.equal(checked,first);
+});
 
 test('opening #ranges needs no tournament labels from other tabs or the action tree',async t=>{
+  const {extras}=preflopIndex;
   // Observe the real tournament data used for menu labels. The opening pair
   // does not depend on any of these tournament stages.
   const seen=new Set();

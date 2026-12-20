@@ -5,9 +5,12 @@ import {fileURLToPath} from 'node:url';
 // One graph lets esbuild share libraries across tools. Only the active
 // exports and their static dependencies go into the initial preload list.
 const entries={
-  preflop:{ranges:'ranges',ladder:'ladder','jam-lab':'jamLab','payout-lab':'payoutLab'},
+  preflop:{ranges:'ranges'},
+  opening:{ladder:'ladder','payout-lab':'payoutLab'},
+  jam:{'jam-lab':'jamLab'},
   equity:{spectrum:'spectrum,renderSpectrum'},
   flops:{'family-explorer':'familyExplorer',links:'reportPreset',matchups:'matchups',families:'familyIndex',flops:'renderFlops'},
+  third:{third:'third'},
   catalogue:{solutions:'solutions'},
   events:{'knockout-lab':'bountyLab',pressure:'explore,pressurePreset','strategy-panel':'strategyPreset'},
   hands:{journey:'journey',table:'table',evidence:'renderEvidence'}

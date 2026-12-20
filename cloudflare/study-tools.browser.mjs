@@ -49,6 +49,7 @@ const examples=[
   ['tree/c30-BTN/A5s/0',320,['.tree-heading select','.tree-actions button span','.tree-group button b']],
   ['tree/c30-BB-limp/AA',1280,['.tree-actions button span']],
   ['tree/c30-BTN-Ad6s2h-X/AA',390,['.tree-demo summary span']],
+  ['spot/limp-Ad6s2h-X/A2o',390,['.ev-matrix button','.post-tendency strong']],
   ['spot/d30-CO-SB-2/66',1280,['.ev-active strong','.ev-hands button','.ev-tabs button'],['.ev-legend i','.ev-scale i']],
   ['spot/c30-BTN-Ad6s2h-X/AA',390,['.ev-card'],['.ev-legend i']],
   ['pair/30/CO/SB/2/opener/shove/66',390,['.pair-grid button','.sweep-series strong']],
@@ -541,4 +542,89 @@ test('jam comparisons fetch just the two sides and an older depth cannot overwri
   assert.equal(page.url(),base+'SB/AJo');
   assert.equal(await pick.inputValue(),'30/CO/SB');
   assert.match(await page.locator('.jam-output').innerText(),/\+2.127bb/);
+});
+
+test('a three-player lesson keeps its own address and copy while the comparison link follows the hand',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:760},reducedMotion:'reduce',
+    permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const url='https://ai-poker-wizard.app/study/lesson/third-short-connectors';
+  assert.equal((await page.goto(url)).status(),200);
+  const panel=page.locator('[data-material=third]');
+  assert.equal(await panel.count(),1);
+  assert.equal(await panel.evaluate(d=>d.open),false);
+  // Another panel can load the program without the three-player index.
+  const hands=page.locator('[data-material=hands]');
+  await hands.locator(':scope > summary').click();
+  await hands.locator('[data-ev-hand]').waitFor();
+  await hands.locator(':scope > summary').click();
+  await panel.locator(':scope > summary').click();
+  const hand=panel.locator('[data-third-hand]'),peer=panel.locator('[data-third-peer]');
+  assert.equal(await hand.inputValue(),'JTs');
+  assert.equal(await peer.inputValue(),'BTN');
+  await hand.selectOption('T9s');
+  await peer.selectOption('UTG');
+  await panel.locator('a[href="/study/third/8026/CO-SB/T9s/opener/UTG"]').waitFor();
+  await panel.locator('.third-evidence>summary').click();
+  const evidence=panel.locator('[data-ev-hand]');
+  assert.equal(await evidence.inputValue(),'T9s');
+  await evidence.selectOption('99');
+  assert.equal(await hand.inputValue(),'99');
+  assert.equal(await peer.inputValue(),'UTG');
+  assert.equal(page.url(),url);
+  assert.equal(await page.locator('h1').count(),1);
+  assert.equal(await page.locator('[data-copy-article]').count(),1);
+  const copy=page.locator('[data-copy-article]');
+  await copy.click();
+  await copy.getByText('已複製 ✓').waitFor();
+  const doc=await (await site.fetch(new Request(url+'.md'))).text();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),doc);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  const deep='/study/third/8026/CO-SB/99/opener/UTG';
+  const link=panel.locator('a[href="'+deep+'"]');
+  assert.equal(await link.count(),1);
+  await link.click();
+  assert.equal(new URL(page.url()).pathname,deep);
+  assert.equal(await page.locator('[data-third-hand]').inputValue(),'99');
+  assert.equal(await page.locator('[data-third-peer]').inputValue(),'UTG');
+  assert.deepEqual(errors,[]);
+});
+
+test('third-player range changes can be explored without a download or leaving the selected comparison',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:785},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const assets=[],errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const url=route.request().url();
+    if(url.includes('/assets/'))assets.push(url);
+    const response=await site.fetch(new Request(url));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/third/8011/BTN-SB/';
+  await page.goto(base+'all/opener/CO');
+  await page.locator('[data-third-hand]').waitFor();
+  const lab=page.locator('.range-moves');
+  assert.equal(await lab.count(),1);
+  assert.match(await lab.innerText(),/79\.91/);
+  const count=assets.length;
+  await lab.locator('[data-move-mode=raise]').click();
+  assert.match(await lab.innerText(),/84\.84/);
+  assert.equal(await lab.locator('[data-move-mode=raise]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await lab.locator('[data-move-mode=jam]').click();
+  await lab.locator('[data-move-hand="99"]').click();
+  assert.equal(await page.locator('[data-third-hand]').inputValue(),'99');
+  assert.equal(page.url(),base+'99/opener/CO');
+  assert.match(await lab.locator('[data-move-locked]').innerText(),/99.*5\.76/);
+  await page.setViewportSize({width:1280,height:900});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),1280);
+  assert.equal(assets.length,count);
+  assert.deepEqual(errors,[]);
 });

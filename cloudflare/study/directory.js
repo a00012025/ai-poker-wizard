@@ -1,4 +1,5 @@
 import {historyText,stageText} from './notation.js';
+import {thirdLinks} from './third.js';
 import nodes from './data.js';
 import tables from './icm.json' with {type:'json'};
 import equity from './equity.json' with {type:'json'};
@@ -7,7 +8,7 @@ import reports from './matchups.json' with {type:'json'};
 const base='https://ai-poker-wizard.app/study/';
 const group=n=>n.board?'postflop':n.mode==='ChipEV'?'ChipEV-'+n.depth:
   n.mode==='ICM'?n.gametype.replace('MTTGeneral_ICM8m','ICM-'):n.mode;
-const names=new Map([['pressure','ICM 和決賽桌 · 逐桌 BF 與 RP'],['equity','權益光譜 · 各街與牌面'],
+const names=new Map([['third','翻前三家攻防 · 位置與賽制對照'],['pressure','ICM 和決賽桌 · 逐桌 BF 與 RP'],['equity','權益光譜 · 各街與牌面'],
   ['reports','翻牌報表 · SRP、3bet、4bet'],['postflop','翻牌與轉牌的決策點'],['PKO','賞金賽']]);
 for(const n of Object.values(nodes)){
   const key=group(n);
@@ -19,7 +20,13 @@ export const directory=[...names].sort(([a],[b])=>a.localeCompare(b,'en',{numeri
 export function listing(key){
   if(!names.has(key))return null;
   const rows=['# '+names.get(key)];
-  if(key==='pressure'){
+  if(key==='third'){
+    for(const {path,id} of thirdLinks()){
+      const n=nodes[id];
+      const depth=n.stacks.every(s=>s===n.stacks[0])?n.stacks[0]:n.stacks.join('/');
+      rows.push(line([stageText(n),depth+'bb',historyText(n)].join(' · '),path));
+    }
+  }else if(key==='pressure'){
     rows.push('連結預選 BTN 對 BB，內含所有座位的雙向矩陣。');
     for(const t of tables)rows.push(line(t.field+' 人賽 · 剩 '+t.remaining+' 人 · '+t.stacks.join('/')+'bb','pressure/'+t.id+'/5/7'));
   }else if(key==='equity'){

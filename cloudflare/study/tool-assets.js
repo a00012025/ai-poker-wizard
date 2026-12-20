@@ -1,7 +1,10 @@
 // Each key selects one browser entry and its required menus. Decisions
 // themselves are still requested by the controls or by first-assets.js.
 export function toolGroup(name){
-  if(['ranges','pair','extra','depth','ladder','payout','jam'].includes(name))return 'preflop';
+  if(['ranges','pair','extra'].includes(name))return 'preflop';
+  if(['depth','ladder','payout'].includes(name))return 'opening';
+  if(name==='jam')return 'jam';
+  if(name==='third')return 'third';
   if(name==='solutions')return 'catalogue';
   if(['icm','final','pressure','strategy','bounty'].includes(name))return 'events';
   if(name==='equity')return 'equity';
@@ -11,6 +14,7 @@ export function toolGroup(name){
 }
 
 export function toolAssets(name){
+  if(name==='third')return ['meta','third'];
   if(name==='solutions')return ['solutions'];
   if(name==='equity')return ['meta-boards'];
   if(['matchups','report'].includes(name))return ['matchups'];

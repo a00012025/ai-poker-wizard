@@ -20,8 +20,11 @@ const paired=(prefix,spot,code,hand,label=hand)=>match(prefix,spot).reverse().ma
   [[i?'PKO':'ICM',label].filter(Boolean).join(' '),rate(key,code,hand)]);
 function showdown(prefix,spot,code,hand){
   const group=opposition(nodes[prefix+'-'+spot],hand).find(g=>g.code===code);
-  return +(100*group.eq).toFixed(1);
+  return 100*group.eq;
 }
+const shovePrecision=seat=>Object.keys(nodes[wide[152]+'-'+seat].hands).length===169
+  ?'兩桌都有 169 種起手牌各自的推牌頻率。'
+  :'一般賽有 169 種起手牌各自的推牌頻率。PKO 缺少明細的牌，按每 5 個百分點一格的範圍圖估算。';
 const bubble=['翻前','ICM','PKO','非等碼','泡沫'];
 const final=['翻前','ICM','PKO','非等碼','決賽桌'];
 const ev=' GTOW EV';
@@ -194,11 +197,11 @@ export const knockoutCourse=[
       {title:'把 A5s 放進兩段全下範圍',paragraphs:[
         '一般賽 BTN 約 36% 推到 15bb，PKO 約 23%。假設 BB 拿 A♠️5♠️，BTN 原本六組 AA 剩三組，四組 AKs 剩三組。可是回到這桌 PKO，AA、AKs 都開到 2bb。大盲已經看到 15bb 全下，剛才移除的四組強牌，實際上一組都不在裡面。',
         '改查真的會推的牌。BTN 拿 22 到 55 都推，66 卻全部小開。大盲拿 A5s 會擋掉三組 55，換 A2s 則擋掉三組 22。碰上沒被擋到的 33 或 44，A5s 還有兩張高牌能反超，A2s 單中一張 2 卻不夠。',
-        '把所有推牌都算回去，扣掉底牌後依各組合推牌頻率加權。A5s 的估計勝率是 57.03%，A2s 則是 53.99%。這兩手都拿走一張 A，第二張牌擋到誰、能贏誰，才讓它們在這裡拉開距離。',
-        '這裡是用收錄的翻前範圍和單挑模擬重建。部分手牌的頻率以 5 個百分點為一格，也沒有還原前面幾家蓋牌帶走的牌。這個估計可以檢查大方向，無法用來還原原解的每一個 EV。'
+        `把所有推牌都算回去，扣掉底牌後依各組合推牌頻率加權。對上 PKO 的 BTN，A5s 的估計勝率是 ${showdown(wide[152],'BTN','R15','A5s').toFixed(2)}%，A2s 則是 ${showdown(wide[152],'BTN','R15','A2s').toFixed(2)}%。這兩手都拿走一張 A，第二張牌擋到誰、能贏誰，才讓它們在這裡拉開距離。`,
+        shovePrecision('BTN')+'單挑模擬沒有還原前面幾家蓋牌帶走的牌，也沒計入輸掉就會出局的代價。要判斷能不能接，還得回到原解看獎金期望。'
       ],chart:{
         label:'估計 BB 的 A5s 對 BTN 直接推到 15bb 的攤牌勝率',unit:'%',colors:null,
-        rows:[['ICM',regular(wide[152]).id],['PKO',wide[152]]].map(([mode,prefix])=>[mode,showdown(prefix,'BTN','R15','A5s')]),
+        rows:[['ICM',regular(wide[152]).id],['PKO',wide[152]]].map(([mode,prefix])=>[mode,+showdown(prefix,'BTN','R15','A5s').toFixed(1)]),
         insight:'換到 PKO，重建的勝率反而略低。至少在這個估計裡，找不到「BTN 推得比較弱，所以 A5s 更好接」的證據。'
       }},
       {title:'同樣能贏一半以上，為什麼有一桌該蓋？',paragraphs:[
@@ -243,11 +246,11 @@ export const knockoutCourse=[
       }},
       {title:'換到 PKO，JTs 真的更常贏嗎？',paragraphs:[
         '看兩手願意放進去的牌。小盲的 99 在一般賽每次都推，換到 PKO 幾乎都開到 2.25bb。KTs 在一般賽幾乎都推，PKO 也多半開小。拿 JTs 對 99，J 和 T 都是能反超的高牌。對上 KTs，兩家同時中 T 卻會被 K 壓制。這兩手一起離開全下範圍，影響的方向剛好相反。',
-        '估算方法是扣掉大盲的兩張底牌後，把每一手小盲會推的牌按組合數與推牌頻率加權，平手各分一半。部分頻率每 5 個百分點一格，沒有模擬前面六家蓋掉的牌，結果只拿來觀察勝率的大致變化。'
+        '扣掉大盲的兩張底牌後，把每一手小盲會推的牌按組合數與推牌頻率加權，平手各分一半。'+shovePrecision('SB')+'這裡沒有模擬前面六家蓋掉的牌，結果只拿來觀察勝率的大致變化。'
       ],chart:{
         label:'剩 152 人，BB 對小盲推 10bb 的估計單挑勝率',unit:'%',colors:null,
         rows:[['ICM JTs',regular(wide[152]).id,'JTs'],['PKO JTs',wide[152],'JTs'],['PKO T9s',wide[152],'T9s']]
-          .map(([name,prefix,h])=>[name,showdown(prefix,'SB','R10',h)]),
+          .map(([name,prefix,h])=>[name,+showdown(prefix,'SB','R10',h).toFixed(1)]),
         insight:'JTs 在 PKO 的估計勝率約 46%，比一般賽還低一點。兩桌都超過單看籌碼的 42.9%，卻只有一桌會接。'
       }},
       {title:'同花連張能不能一路接到 T9s？',paragraphs:[

@@ -102,6 +102,38 @@ test('a selection made while its menu loads waits for the lookup and shares the 
   assert.deepEqual(store.files.$nodes.flop,source['nodes.json'].flop);
 });
 
+test('a large preflop menu yields without exposing partial rows or stalling a switch to a board',async()=>{
+  const many={...source['nodes.json']};
+  for(let i=0;i<2500;i++)many['desk'+i]=node('');
+  const {data,index,chunks}=sliceStudy({...source,'nodes.json':many});
+  const paused=Promise.withResolvers(),resume=Promise.withResolvers(),calls=[];
+  const urls=Object.fromEntries(Object.keys(index).map(k=>[k,k]));
+  const store=studyStore(urls,async key=>{
+    calls.push(key);
+    return new Response(data.slice(...index[key]));
+  },unpackStudy,applySlice,{},order,()=>{
+    paused.resolve('paused');
+    return resume.promise;
+  });
+  const pre=store.assets(['meta',chunks.open]);
+  assert.equal(await Promise.race([paused.promise,pre.then(()=>'finished')]),'paused');
+  assert.deepEqual(store.files.$nodes,{});
+  assert.equal(store.files.$chunks,undefined);
+  const selected=store.decisions(['open']);
+  await store.assets([chunks.flop]);
+  const live=store.files.$nodes;
+  assert.deepEqual(Object.keys(live),['flop','turn']);
+  assert.deepEqual(live.flop,many.flop);
+  resume.resolve();
+  await Promise.all([pre,selected]);
+  assert.equal(store.files.$nodes,live);
+  assert.deepEqual(Object.keys(live),['early',...Object.keys(many)]);
+  assert.deepEqual(live.open,many.open);
+  assert.deepEqual(live.desk2499.actions,many.desk2499.actions);
+  assert.equal(store.decisions(['open','flop']),null);
+  assert.deepEqual(calls.sort(),['meta','meta-boards',chunks.open,chunks.flop].sort());
+});
+
 test('two panels share one fetch and completed selections are synchronous',async()=>{
   const calls=[],gates=[];
   const files={$chunks:{a:'first',b:'first',c:'other'}};

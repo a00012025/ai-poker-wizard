@@ -3,6 +3,8 @@ import {bookTitle} from './opening-book.js';
 import {seats} from './pair-grid.js';
 import {stageText} from './notation.js';
 import {hasGridAction} from './hand-classes.js';
+import nodes from './data.js';
+import {preflopIndex,buildPreflopIndex,preflopEdge} from './preflop-index.js';
 
 const equal=(a,b)=>a?.length===b.length&&b.every((v,i)=>a[i]===v);
 const groups=new Map(catalogue.map(g=>[g.gametype,g]));
@@ -110,13 +112,13 @@ function change(rows,current,field,value){
 }
 
 export function indexStarts(source){
-  const tables=new Map(),origins=new Map(),children=new Map();
+  const tables=new Map(),origins=new Map(),children=new Map(),via=new Map();
+  function connect(parent,id){
+    if(!children.has(parent))children.set(parent,[]);
+    children.get(parent).push(id);
+  }
   for(const [id,n] of Object.entries(source)){
-    const parent=n?.parent;
-    if(parent){
-      if(!children.has(parent))children.set(parent,[]);
-      children.get(parent).push(id);
-    }
+    if(n?.parent)connect(n.parent,id);
     if(!isOpener(n))continue;
     const key=treeOf(id);
     if(!tables.has(key))tables.set(key,describe(n,key));
@@ -126,6 +128,12 @@ export function indexStarts(source){
     origins.set(id,{row,seat:n.actor});
   }
   const rows=[...tables.values()];
+  // Check only the selected path instead of replaying every table on entry.
+  const valid=(from,to)=>source[to].board||preflopEdge(source[from],source[to]);
+  function previous(id){
+    const parent=via.get(id)||source[id]?.parent;
+    if(parent&&valid(parent,id))return parent;
+  }
   function origin(id){
     const seen=new Set();
     while(id&&!origins.has(id)){
@@ -134,12 +142,22 @@ export function indexStarts(source){
       const n=source[id];
       if(!n||seen.has(id)||!n.board&&/^(F-)*F?$/.test(n.line?.[0]||''))return null;
       seen.add(id);
-      id=n.parent;
+      id=previous(id);
     }
     return origins.get(id)||null;
   }
-  return {origin,starts:[...origins.keys()],trees:Object.fromEntries(rows.map(r=>[r.key,r.name])),
-    childrenOf:id=>children.get(id)||[],
+  // Keep the shortcut from the raiser and also show the intervening
+  // decision when a later sample supplies that player's fold.
+  const folds=(source===nodes?preflopIndex:buildPreflopIndex(source)).afterFold;
+  for(const [id,reply] of folds){
+    if(source[reply].parent===id)continue;
+    const first=origin(id);
+    if(!first||origin(reply)!==first)continue;
+    connect(id,reply);
+    via.set(reply,id);
+  }
+  return {origin,previous,starts:[...origins.keys()],trees:Object.fromEntries(rows.map(r=>[r.key,r.name])),
+    childrenOf:id=>origin(id)?(children.get(id)||[]).filter(to=>valid(id,to)):[],
     openingId:(tree,seat)=>tables.get(tree)?.roots[seat],
     options:current=>options(rows,current),
     change:(current,field,value)=>change(rows,current,field,value)};

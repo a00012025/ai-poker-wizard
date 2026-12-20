@@ -62,6 +62,7 @@ function onward(l,{previous,next,chapter,related}){
 function references(l){
   const tools=[];
   if(l.jamStudy&&!l.sections.some(s=>s.jamExample))tools.push(['jam','調整全下牌，看看哪些組合在影響跟注']);
+  if(l.thirdStudy)tools.push(['third','拿 '+l.focus+'，換位置或賽制看三家怎麼打']);
   if(l.nodeIds)tools.push(['hands','逐手比較範圍與 EV']);
   if(l.spectrum&&!l.sections.some(s=>s.followCombo))tools.push(['equity','看不同花色的權益分布']);
   if(l.matchup||l.family)tools.push(['report','對照完整翻牌報表']);
@@ -121,13 +122,13 @@ function openingData(l){
 }
 
 export function readerData(lesson){
-  const {id,topic,focus,openingStudy,nodeIds,rotation,matchup,family}=lesson;
+  const {id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,rotation,matchup,family}=lesson;
   const group=nodeIds?.map(id=>nodes[id]);
   const examples=group?.length?group.map(lessonExample(lesson,group)):undefined;
   const spectrum=lesson.spectrum?lessonEquity(lesson):undefined;
   const pressure=rotation?featuredStrategy(lesson):lesson.pressurePreset;
   return {
-    lesson:{id,topic,focus,openingStudy,nodeIds,jamStudy:lesson.jamStudy,examples,spectrum,pressure,final:!!rotation,matchup,family},
+    lesson:{id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,examples,spectrum,pressure,final:!!rotation,matchup,family},
     rows:nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
     boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,

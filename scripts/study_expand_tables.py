@@ -1,10 +1,11 @@
-"""Verify legacy FT openings offline. --live stages missing rows. --write applies all."""
+"""Verify FT openings or selected cold-action tables. --write applies all or none."""
 
 import argparse
 from collections import Counter
 import json
 from pathlib import Path
 
+from src.study.cold_actions import ColdQueue, SOURCES, tables
 from src.study.expand_tables import expand, openings, verified
 from src.study.field_tables import configurations
 from src.study.preflop_cache import cached_preflop
@@ -15,12 +16,10 @@ STAGE = Path("data/study-expand-tables.json")
 CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
 
 
-def _sources(branches):
-    paths = [
-        FOLDER / f"{name}.json"
-        for name in ("foundations", "benchmarks", "tournament", "knockouts")
-    ]
-    if branches is not None or BRANCHES.exists():
+def _sources(branches, cold):
+    names = SOURCES if cold else ("foundations", "benchmarks", "tournament", "knockouts")
+    paths = [FOLDER / f"{name}.json" for name in names]
+    if not cold and (branches is not None or BRANCHES.exists()):
         paths.append(branches or BRANCHES)
     originals = {}
     files = {}
@@ -70,8 +69,16 @@ def main(argv=None):
         action="append",
         help=f"Replay folders in priority order (default {CACHE})",
     )
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
         "--branches", type=Path, help="External branches.json for preview or staging"
+    )
+    group.add_argument(
+        "--cold",
+        type=int,
+        nargs="+",
+        metavar="TABLE",
+        help="Expand existing cold-action slots on these exact catalogue IDs (20s live interval)",
     )
     parser.add_argument(
         "--live", action="store_true", help="Fetch only missing solver responses"
@@ -84,21 +91,32 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.write and args.branches and args.branches.resolve() != BRANCHES.resolve():
         parser.error("Merge branches.json locally before using --write")
-    originals, files, base = _sources(args.branches)
-    tables = configurations(json.loads(Path(".game_modes_cache.json").read_bytes()))
-    staged = json.loads(STAGE.read_bytes()) if STAGE.exists() else {}
+    originals, files, base = _sources(args.branches, args.cold)
+    if args.cold:
+        groups = tables(json.loads((FOLDER / "solutions.json").read_bytes()))
+        selected = [t for t in groups if t.id in args.cold]
+        if set(args.cold) != {t.id for t in selected}:
+            parser.error("Unknown cold-action table ID")
+        queue = ColdQueue(selected, base)
+        tasks, replay, recheck = queue.legacy(), queue.expand, queue.recheck
+        stage = STAGE.with_name("study-expand-cold.json")
+    else:
+        groups = configurations(json.loads(Path(".game_modes_cache.json").read_bytes()))
+        tasks, replay, recheck = openings(groups, base), expand, verified
+        stage = STAGE
+    staged = json.loads(stage.read_bytes()) if stage.exists() else {}
     changes = {}
     missing = []
     counts = Counter()
     skipped = Counter()
-    for task in openings(tables, base):
+    for task in tasks:
         key = task.id
         raw = cached_preflop(args.cache_dir or [CACHE], task.params, skipped)
         if raw is not None:
-            changes[key] = expand(task, base[key], raw)
+            changes[key] = replay(task, base[key], raw)
             counts["cache"] += 1
         elif key in staged:
-            changes[key] = verified(task, base[key], staged[key])
+            changes[key] = recheck(task, base[key], staged[key])
             counts["staged"] += 1
         else:
             missing.append(task)
@@ -117,15 +135,15 @@ def main(argv=None):
     if missing:
         from src.study.access import preflop_client
 
-        request = preflop_client()
+        request = preflop_client(interval=20) if args.cold else preflop_client()
         for task in missing:
             key = task.id
-            changes[key] = staged[key] = expand(task, base[key], request(task.params))
-            _save(STAGE, _encode(staged))
+            changes[key] = staged[key] = replay(task, base[key], request(task.params))
+            _save(stage, _encode(staged))
             print(f"Verified {key}", flush=True)
     if args.write:
         _publish(originals, files, changes)
-    print(f"{len(changes)} verified openings")
+    print(f"{len(changes)} verified {'decisions' if args.cold else 'openings'}")
 
 
 if __name__ == "__main__":

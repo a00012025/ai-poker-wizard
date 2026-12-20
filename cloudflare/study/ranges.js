@@ -8,13 +8,13 @@ import {share as aiShare} from './share.js';
 import {extra,extraPreset,allocationTable,table} from "./extra.js";
 import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
-import {availableLevels,pairIds} from './preflop-index.js';
+import {preflopIndex,pairIds} from './preflop-index.js';
 import {seats,matrix,selectControl,facts,note,sweep,bar,keyItems,positionControls,updateFilter} from './pair-grid.js';
 import {renderEvidence,actionLabel} from './evidence.js';
 import {hasGridHand} from './hand-classes.js';
 
 const responses={flat:'跟注',raise:'非全下加注',shove:'直接推',fold:'棄牌'};
-const levels=Object.fromEntries([...availableLevels].sort((a,b)=>parseInt(a)-parseInt(b)||a.length-b.length).map(k=>[
+const levels=Object.fromEntries([...preflopIndex.availableLevels].sort((a,b)=>parseInt(a)-parseInt(b)||a.length-b.length).map(k=>[
   k,k==='2'?'面對一般開池':k==='2jam'?'面對 open jam':'面對 '+parseInt(k)+'bet'+(k.endsWith('jam')?' jam':'')
 ]));
 import {depths} from './ladder.js';
