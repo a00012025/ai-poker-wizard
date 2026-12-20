@@ -15,11 +15,13 @@ const session=new AbortController();
 // Share one request across panels. A failed module URL may be cached by the
 // browser, so a deliberate retry needs a fresh URL.
 let pending,retries=0;
-function research(){
+function research(panel){
   if(!pending){
     // Start the menu alongside the module, only after a tool is requested.
     // A versioned preload is consumed by fetch(), including on a slow link.
-    if(!retries)for(const path of STUDY_BOOT){
+    const {shared,defaults,panels}=page.preload;
+    const first=panel?panels[panel.dataset.material]:defaults[location.hash.slice(1)];
+    if(!retries)for(const path of [...shared,...(Array.isArray(first)?first:[])]){
       const link=document.createElement('link');
       link.rel='preload';
       link.as='fetch';
@@ -62,7 +64,7 @@ async function load(target,ready,name){
   target.innerHTML='<p role="status">正在載入'+label+'…</p>';
   let data;
   try{
-    data=await (name?directory(name):research());
+    data=await (name?directory(name):research(panel));
   }catch{
     if(stale())return;
     target.innerHTML='<p role="alert">'+label+'載入失敗。</p><button class="secondary">重試</button>';

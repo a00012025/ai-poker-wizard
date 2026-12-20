@@ -1,3 +1,4 @@
+import {firstLine} from './tool-starts.js';
 import {boundary,thinRange} from './insights.js';
 import {rankDraws,sharedStraight} from './postcombo.js';
 import {events,boardText,historyText,inlineCards} from './notation.js';
@@ -12,14 +13,16 @@ import {preview} from './families.js';
 import {share} from './share.js';
 import {withDecisions} from './on-demand.js';
 
-const entries=Object.entries(nodes);
-const index=indexStarts(nodes);
-export const {trees,starts,openingId}=index;
+let cachedIndex;
+export function journeyIndex(){
+  return cachedIndex??=indexStarts(nodes);
+}
 const sequence=n=>n.line.filter(Boolean).flatMap(line=>line.split('-'));
 export const choices=node=>node.actions.map(a=>actionLabel(a,node));
 
 export function steps(id){
-  return entries.filter(([,s])=>s.parent===id).map(([key,s])=>{
+  return journeyIndex().childrenOf(id).map(key=>{
+    const s=nodes[key];
     const [code,...rest]=sequence(s).slice(sequence(nodes[id]).length);
     const jam=nodes[id].actions.find(a=>a.code===code)?.jam;
     return {id:key,code,jam,rest,board:s.board.slice(nodes[id].board.length),actor:s.actor};
@@ -137,6 +140,7 @@ export function treeText(parts){
   const state=preset(parts);
   if(!state)return null;
   const {id,hand,pick}=state;
+  const index=journeyIndex();
   const origin=index.origin(id);
   if(!origin)return null;
   const n=nodes[id];
@@ -146,7 +150,7 @@ export function treeText(parts){
   const ev=x=>+x.toFixed(5)+' '+n.unit;
   const moves=steps(id);
   const text=['# 行動樹 · '+n.mode+' · '+n.actor+' '+n.depth+'bb · '+hand,
-    trees[origin.row.key],
+    index.trees[origin.row.key],
     '起點 '+origin.seat+' · 底池 '+n.pot+'bb · '+(boardText(n.board)||'翻前'),
     potText(n),
     '每一站都從當下行動者的範圍另選示例牌。路徑記錄的是行動，無法從示例牌還原對手底牌。',
@@ -229,6 +233,7 @@ function strategy(n,key,pick){
 }
 
 export function journey(el,start,parts){
+  const index=journeyIndex();
   el.innerHTML=`<div class="atlas tree-start">
     <h1>翻前到轉牌的行動樹</h1>
     <p>先看一手牌怎麼打，再沿著下注或跟注的分支，看下一位玩家用哪些牌繼續。</p>
@@ -342,5 +347,5 @@ export function journey(el,start,parts){
     controls.querySelector('[aria-pressed=true]').focus({preventScroll:true});
   };
   const target=parts?.[0]==='tree'&&Object.hasOwn(nodes,parts[1])?parts[1]:start;
-  show(target||openingId('c30','BTN'),false,parts);
+  show(target||firstLine,false,parts);
 }

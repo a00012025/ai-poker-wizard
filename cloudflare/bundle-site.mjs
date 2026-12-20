@@ -1,6 +1,5 @@
 import {unpackStudy} from './study-wire.mjs';
 import {applySlice,readSlices,sliceStudy} from './study-slices.mjs';
-import {bootAssets} from './study/tool-assets.js';
 import {census} from './study/coverage.js';
 import {build} from "esbuild";
 import {createHash} from "node:crypto";
@@ -72,13 +71,12 @@ export async function bundleSiteModules() {
   const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
   const main=unpack+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+
     'function createProgram(STUDY_DATA){'+client.outputFiles[0].text+';return tools;}\n'+loader.outputFiles[0].text;
-  const boot='const STUDY_BOOT='+JSON.stringify(bootAssets.map(key=>paths[key]))+';\n';
-  const code=boot+reader.outputFiles[0].text;
+  const code=reader.outputFiles[0].text;
   const lightweight=JSON.stringify({code,etag:'W/"'+hash(code)+'"'});
   // Worker requests for the application, data slices or documents all use
   // the same snapshot. A 304 never needs to open the large text module.
   const wire='import DATA from "./study-data.txt";\n';
-  const renderer=wire+boot+unpack+'const STUDY_COVERAGE='+JSON.stringify(report)+
+  const renderer=wire+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+unpack+'const STUDY_COVERAGE='+JSON.stringify(report)+
     ';const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
     JSON.stringify(index)+','+JSON.stringify(manifest)+',unpackStudy,STUDY_MEMO);\n';
   return {

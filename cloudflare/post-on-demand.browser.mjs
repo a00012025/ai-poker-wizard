@@ -64,6 +64,26 @@ test('a delayed flop preserves the displayed selection and loads its turn relati
   assert.deepEqual(errors,[]);
 });
 
+test('a second control applies to the requested hand while the old chart stays visible',async t=>{
+  const {page,pause,errors}=await open(t,'compare-flops/board/c30-BTN/aceDry/ip/all');
+  const hands=page.locator('[data-fx-hand][aria-pressed=true]');
+  const family=page.locator('[data-fx-select=family]');
+  await family.waitFor();
+  const resume=pause();
+  await page.locator('[data-fx-hand="QQ"]').click();
+  await page.locator('[aria-busy=true]').waitFor();
+  await family.selectOption('mono');
+  assert.equal(await family.inputValue(),'aceDry');
+  assert.equal(await hands.getAttribute('data-fx-hand'),'all');
+  resume();
+  await page.waitForURL(base+'compare-flops/board/c30-BTN/mono/ip/QQ');
+  assert.equal(await hands.getAttribute('data-fx-hand'),'QQ');
+  assert.equal(await family.inputValue(),'mono');
+  await page.locator('[data-fx-select=combo]').selectOption('QdQc');
+  assert.equal(await page.locator('[data-fx-row][aria-pressed=true] .fx-rate').innerText(),'30.8%');
+  assert.deepEqual(errors,[]);
+});
+
 test('only the visible comparison axis loads hand data and both seats share each flop',async t=>{
   const path='compare-flops/board/c30-BTN/aceDry/ip/';
   const {page,assets,reports,errors,pause}=await open(t,path+'all');

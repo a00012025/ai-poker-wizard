@@ -32,11 +32,15 @@ function describe(id,n,kind){
     label:[...path,'輪到 '+n.actor].join(' → '),pattern};
 }
 
-const catalog=Object.fromEntries(Object.entries(extras).map(([kind,ids])=>
-  [kind,Array.from(ids,id=>describe(id,nodes[id],kind))]));
+// Pair comparisons share this module but never need the three branch menus.
+const menus=new Map();
+function menu(kind){
+  if(!menus.has(kind))menus.set(kind,Array.from(extras[kind],id=>describe(id,nodes[id],kind)));
+  return menus.get(kind);
+}
 
 export function drill(kind,id){
-  const all=catalog[kind];
+  const all=menu(kind);
   const row=all.find(x=>x.id===id);
   const keys=Object.keys(filters[kind]);
   let lines=all;
@@ -85,7 +89,7 @@ const extraPath=(kind,id,hand)=>['extra',kind,id,hand].join('/');
 export function extraPreset(parts){
   if(!Array.isArray(parts)||parts.length!==4||!parts.every(p=>typeof p==='string'))return null;
   const [page,kind,id,hand]=parts;
-  if(page!=='extra'||!Object.hasOwn(catalog,kind)||!catalog[kind].some(x=>x.id===id))return null;
+  if(page!=='extra'||!Object.hasOwn(extras,kind)||!extras[kind].has(id))return null;
   const n=nodes[id];
   if(!n.grid||!matrixCells(n).some(c=>c.name===hand))return null;
   return {kind,id,hand};
@@ -93,7 +97,7 @@ export function extraPreset(parts){
 
 function branchText(kind,id,hand,title){
   const n=nodes[id];
-  const row=catalog[kind].find(x=>x.id===id);
+  const row=menu(kind).find(x=>x.id===id);
   const url=base+'spot/'+id+'/'+hand+'.md';
   const links=[`[節點明細](${url})`,`[GTO Wizard 原解](${n.url})`];
   if(row)links.unshift(`[這條攻防線](${base}${extraPath(kind,id,hand)}.md)`);
@@ -158,7 +162,7 @@ export function extraText(parts){
 
 export function extra(view,kind,state={}){
   const squeeze=kind==='sq';
-  const all=catalog[kind];
+  const all=menu(kind);
   function draw(id,filter){
     // Tabs share their last selection even if its details are still in flight.
     state.id=id;

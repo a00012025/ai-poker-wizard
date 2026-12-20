@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import nodes from './study/data.js';
-import {choices,steps,starts,treeText} from "./study/journey.js";
+import {choices,journeyIndex,steps,treeText} from "./study/journey.js";
+
+const {starts,trees,openingId}=journeyIndex();
 
 test("a lesson path follows the actual bet, caller and changed turn card",()=>{
   const id="c30-BTN-7d6c5c-XB";
@@ -31,8 +33,7 @@ test("all published nodes are reachable within the studied lines with a real dec
   assert.equal(seen.size,Object.keys(nodes).length);
 });
 
-test("final table trees identify the entire distribution and effective all-in size",async()=>{
-  const {trees}=await import('./study/journey.js');
+test("final table trees identify the entire distribution and effective all-in size",()=>{
   assert.match(trees.t17636,/45.*50.*35.*25.*40.*20.*10.*15/);
   assert.equal(steps("t17636-BTN").find(m=>m.code==="R15").jam,true);
 });
@@ -62,8 +63,7 @@ test("tree preset accepts only sampled hands and canonical indices for that deci
     assert.equal(treeText(invalid),null);
 });
 
-test("an asymmetric short stack can be selected in the action tree",async()=>{
-  const {trees,openingId}=await import('./study/journey.js');
+test("an asymmetric short stack can be selected in the action tree",()=>{
   const available=Object.keys(trees).flatMap(k=>nodes['c30-UTG'].positions.map(p=>openingId(k,p))).filter(Boolean);
   assert.deepEqual(new Set(available),new Set(starts));
 });

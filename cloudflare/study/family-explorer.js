@@ -419,13 +419,18 @@ function paint(el,output,compact=false){
 }
 
 export function familyExplorer(el,parts){
-  let shown,compact=false;
+  let shown,requested,compact=false;
+  // Until the new rows arrive, keep both selections. Labels describe the
+  // visible chart, while another control refines the pending request. A
+  // failed request clears aria-busy, so subsequent edits use the visible view.
+  const current=()=>el.hasAttribute('aria-busy')?requested:shown.s;
   function load(next,focus,show=false){
     const selected=selection(next);
     if(!selected){
       el.innerHTML='<p class="quiet">找不到這組對照。<a href="/study/compare-flops">回到翻牌實例</a></p>';
       return;
     }
+    requested=next;
     const ids=next.hand==='all'?[]:selected.visible.map(r=>r.id).filter(Boolean);
     return withDecisions(el,ids,()=>{
       shown=view(selected);
@@ -439,7 +444,7 @@ export function familyExplorer(el,parts){
   }
   function change(field,value,focus,show){
     if(!value)return;
-    const next={...shown.s,[field]:value};
+    const next={...current(),[field]:value};
     if(field==='hand')next.combo='';
     load(next,focus,show);
   }
@@ -457,7 +462,7 @@ export function familyExplorer(el,parts){
     const {fxRow,fxPeer,fxHand,fxAxis,fxRole}=b.dataset;
     if(b.hasAttribute('data-fx-compact')){
       compact=!compact;
-      load(shown.s,'[data-fx-compact]');
+      load(current(),'[data-fx-compact]');
     }else if(b.dataset.fxVariant)change('combo',b.dataset.fxVariant,'.fx-read');
     else if(fxRow||fxPeer){
       const small=window.matchMedia('(max-width:850px)').matches;

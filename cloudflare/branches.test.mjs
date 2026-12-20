@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import additions from './study/branches.json' with {type:'json'};
 import {studyText} from './study/documents.js';
-import {steps,trees,openingId} from './study/journey.js';
+import {journeyIndex,steps} from './study/journey.js';
 import {baseline,lineKey,lineName} from './study/strategy-panel.js';
 import {historyText,replay} from './study/notation.js';
+
+const {trees,openingId}=journeyIndex();
 
 test('a rare blind fourbet is reachable from the preceding action, including its return shove',()=>{
   const start='br-c100-SB-C-R3.5-R11-R25';
