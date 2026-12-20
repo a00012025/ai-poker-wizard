@@ -212,6 +212,10 @@ test('one squeeze slice compares the chosen hand across opening prices and keeps
   await ready(path,'A7o');
   const area=page.locator('.sq-depths');
   const fifty=area.locator('[data-sq="sq50-CO-BTN-BB"]');
+  const short=area.locator('[data-sq="sq20-CO-BTN-BB"]');
+  assert.equal(await short.count(),1);
+  assert.match(await short.innerText(),/2.*全下/);
+  assert.match(await area.innerText(),/短碼樹.*一般樹/s);
   const cells=page.locator('.ev-matrix [data-hand]');
   assert.equal(await cells.count(),169);
   assert.equal(await page.locator('.ev-matrix [data-hand][aria-label*="EV"]').count(),169);
@@ -240,6 +244,9 @@ test('one squeeze slice compares the chosen hand across opening prices and keeps
       [...el.querySelectorAll('.sq-switch span')].every(s=>s.scrollWidth<=s.clientWidth+1)));
     assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
   }
+  await fifty.hover();
+  const background=button=>button.evaluate(el=>getComputedStyle(el).backgroundColor);
+  assert.notEqual(await background(fifty),await background(area.locator('[aria-pressed=true]')),'hover must not look selected');
   await fifty.press('Enter');
   await ready('extra/sq/sq50-CO-BTN-BB/A7o','A7o');
   assert.equal(await fifty.evaluate(b=>document.activeElement===b),true);
@@ -256,6 +263,13 @@ test('one squeeze slice compares the chosen hand across opening prices and keeps
   assert.equal(await page.locator('.ev-matrix [data-hand=AA]').getAttribute('aria-pressed'),'true');
   assert.ok(await area.locator('details').evaluate(el=>el.open));
   await pick.selectOption('A3s');
+  await ready('extra/sq/sq50-CO-BTN-BB/A3s','A3s');
+  await short.click();
+  await ready('extra/sq/sq20-CO-BTN-BB/A3s','A3s');
+  assert.equal(await page.locator('.ev-matrix [data-hand][aria-label*="EV"]').count(),169);
+  assert.doesNotMatch(await short.getAttribute('aria-label'),/加到/);
+  assert.equal(await page.locator('.ev-matrix [data-hand=A3s]').getAttribute('aria-pressed'),'true');
+  await fifty.click();
   await ready('extra/sq/sq50-CO-BTN-BB/A3s','A3s');
   assert.equal(chunks.length,1,chunks.join(','));
   await page.locator('[data-id="sq50-CO-BTN-BB-jam"]').click();

@@ -78,9 +78,12 @@ export const compareStyle=`
 .sq-switch{display:grid;gap:5px;max-width:780px;margin-bottom:10px}
 .sq-switch>*{display:grid;grid-template-columns:50px 130px minmax(0,1fr) 94px;align-items:center;gap:10px;padding:0 10px}
 .sq-switch>div{font-size:13px;line-height:1.4;color:var(--dim);border-inline:1px solid transparent}
+.sq-switch .sq-tree{display:flex;padding:0;margin:5px 0 0;font:600 13px/1.4 var(--text);color:var(--fg)}
+.sq-switch .sq-tree::after{content:"";height:1px;background:var(--line);flex:1}
 .sq-switch>div span:last-child,.sq-switch strong{grid-column:-2;text-align:right}
 .sq-switch button{min-height:46px;text-align:left;font:14px/1.4 var(--code);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px}
-.sq-switch button:is([aria-pressed=true],:hover,:focus-visible){border-color:var(--mint);background:var(--pale)}
+.sq-switch button:is(:hover,:focus-visible){border-color:var(--dim)}
+.sq-switch button[aria-pressed=true]{border-color:var(--mint);background:var(--pale)}
 .sq-switch [aria-pressed=true] b{color:var(--mint)}
 .sq-switch button>span:nth-child(2){color:var(--dim)}
 .sq-switch .mix{height:12px}

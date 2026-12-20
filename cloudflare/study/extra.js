@@ -168,32 +168,34 @@ function guide(kind,n){
   return '沿著行動順序看誰還留在底池。每多一次加注或跟注，都要重新估計這些玩家還有哪些手牌。';
 }
 
-const squeezeNote='只比較這三個位置有完整明細的碼量。開池或加注尺寸不同時，不能把差異都歸因於碼量。';
 const oneDepth='這三個位置目前只有一種碼量收齊 169 種手牌的明細。';
 const squeezeCost='EV 差是同一手牌、同一碼量下，這個行動比最佳選擇少賺多少 bb。極小的差距可能來自求解或取整誤差。';
 const cost=m=>m.loss==null?'—':m.loss>0&&m.loss<.0005?'＜0.001':m.loss.toFixed(3);
 
 function depthText(depths,id,hand){
-  const {rows,insight}=squeezeComparison(depths,id,hand);
-  const data=rows.map(({id,depth,price,moves})=>[
-    '['+depth+'bb]('+base+extraPath('sq',id,hand)+'.md)',price+'bb',
+  const {rows,insight,note}=squeezeComparison(depths,id,hand);
+  const data=rows.map(({id,depth,tree,price,raises,jamOnly,moves})=>[
+    '['+depth+'bb]('+base+extraPath('sq',id,hand)+'.md)',tree,price+'bb',
+    raises.map(s=>s+'bb').join('、')||(jamOnly?'未提供（限全下）':'未提供'),
     moves.map(m=>m.label+' '+actorPct(m.freq*100)).join(' · ')||'—',
     moves.map(m=>m.label+' '+cost(m)).join(' · ')||'—'
   ]);
-  return ['## 固定三個位置，換碼量看 '+nodes[id].actor+' 的 '+hand,insight,squeezeNote,squeezeCost,
-    table(['籌碼','開池','手牌分配','EV 差（bb）'],data)].join('\n\n');
+  return ['## 固定三個位置，換碼量看 '+nodes[id].actor+' 的 '+hand,insight,note,squeezeCost,
+    table(['籌碼','解樹','開池','非全下加注尺寸','手牌分配','EV 差（bb）'],data)].join('\n\n');
 }
 
 // All depths for this opener and caller arrive in the same request.
 function depthControls(el,depths,id,hand,draw){
-  const {rows,insight}=squeezeComparison(depths,id,hand);
+  const {rows,insight,note}=squeezeComparison(depths,id,hand);
   const label=m=>m.label+' '+pct(m.freq);
-  const buttons=rows.map(({id:key,depth,price,raises,moves,lead})=>{
+  const buttons=rows.map(({id:key,depth,tree,price,raises,jamOnly,moves,lead},index)=>{
     const text=moves.map(label).join('、')||'未收錄';
+    const header=rows[index-1]?.tree===tree?'':`<h4 class="sq-tree">${tree}</h4>`;
+    const sizes=raises.join('、')||(jamOnly?'限全下':'—');
     const mix=moves.filter(m=>m.freq>0).map(m=>`<i style="flex:${m.freq};background:${m.color}"></i>`).join('');
-    return `<button type="button" data-sq="${key}" aria-pressed="${key===id}"
-        aria-label="${depth}bb，開到 ${price}bb，${hand} ${text}">
-      <b>${depth}bb</b><span>${price} → ${raises.join('、')||'—'}</span>
+    return `${header}<button type="button" data-sq="${key}" aria-pressed="${key===id}"
+        aria-label="${tree} ${depth}bb，開到 ${price}bb，${raises.length?'':'未提供非全下加注，'}${hand} ${text}">
+      <b>${depth}bb</b><span>${price} → ${sizes}</span>
       <span aria-hidden="true" class="mix">${mix}</span>
       <strong>${lead?squeezeLabels[lead.kind]+' '+pct(lead.freq):'未收錄'}</strong></button>`;
   });
@@ -203,10 +205,10 @@ function depthControls(el,depths,id,hand,draw){
   el.innerHTML=`<p class="sq-reading">${insight}</p>
     ${keyItems(squeezeLabels,actionColors)}
     <div class="sq-switch">
-      <div aria-hidden="true"><span>碼量</span><span>開池 → 可加 (bb)</span><span>最高頻行動</span></div>
+      <div aria-hidden="true"><span>碼量</span><span>開到 → 加到 (bb)</span><span>最高頻行動</span></div>
       ${buttons.join('')}
     </div>
-    <small>${squeezeNote}</small>
+    <small>${note}</small>
     <details ${open?'open':''}><summary>逐項比較行動頻率與 EV 差</summary>
     <small>${squeezeCost}</small>
     <div class="sq-moves">${detail.join('')}</div></details>`;
