@@ -2,7 +2,8 @@
 // themselves are still requested by the controls or by first-assets.js.
 export function toolGroup(name){
   if(['ranges','pair','extra','depth','ladder','payout','jam'].includes(name))return 'preflop';
-  if(['icm','final','pressure','strategy','solutions','bounty'].includes(name))return 'events';
+  if(name==='solutions')return 'catalogue';
+  if(['icm','final','pressure','strategy','bounty'].includes(name))return 'events';
   if(name==='equity')return 'equity';
   if(['families','flops','flop','board','matchups','report','compare-flops'].includes(name))return 'flops';
   if(['line','tree','spot','hands','index'].includes(name))return 'hands';
@@ -10,12 +11,13 @@ export function toolGroup(name){
 }
 
 export function toolAssets(name){
+  if(name==='solutions')return ['solutions'];
   if(name==='equity')return ['meta-boards'];
   const assets=['meta'];
   if(['events','hands'].includes(toolGroup(name)))assets.push('solutions');
   if(['board','families'].includes(name))assets.push('partition');
   if(toolGroup(name)==='hands'||name==='compare-flops')assets.push('meta-boards');
-  if(['icm','final','pressure','strategy','solutions'].includes(name))assets.push('icm');
+  if(['icm','final','pressure','strategy'].includes(name))assets.push('icm');
   if(['matchups','report'].includes(name))assets.push('matchups','flops-data');
   if(['flops','flop','families','board'].includes(name))assets.push('flops-data');
   return assets;
