@@ -27,7 +27,8 @@ export function sampleCounts(samples){
     .map(([family,{n,count}])=>[family,{n,count}]));
 }
 
-export const spreadId=(m,role)=>[m.depth,m.pot,m.opener,m.defender,role].join('/');
+export const spreadRoute=m=>[m.depth,m.pot,m.opener,m.defender].join('/');
+export const spreadId=(m,role)=>spreadRoute(m)+'/'+role;
 
 // The exact report supplies both the seats and the price. Only a solved role
 // may advertise a distribution. Keep the source order for text exports.

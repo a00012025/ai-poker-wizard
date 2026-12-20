@@ -1,10 +1,11 @@
 import spreads from './report-spread.json' with {type:'json'};
 import reports from './matchups.json' with {type:'json'};
 import {spreadId} from './report-routes.js';
-import {spreadNames} from './links.js';
+import {spreadNames,pathFor} from './links.js';
 import {families} from './flops.js';
 import {boardText,inlineCards,faceCards} from './notation.js';
-import {classes} from './hand-classes.js';
+import {reportArrivals,survivingPairs} from './report-arrivals.js';
+import nodes from './data.js';
 import {rankDraws} from './postcombo.js';
 import {withDecisions} from './on-demand.js';
 import {actionColors,raiseShade} from './action-colors.js';
@@ -26,6 +27,14 @@ function widest(groups){
     width(groups[b])-width(groups[a])||extent(groups[b])-extent(groups[a]))[0];
 }
 
+// Authoring and raw snapshot tests read the same arrivals as the builder.
+// Packed readers, including reports with missing data, never open preflop.
+function arrivals(m,sets){
+  if(Object.hasOwn(sets,'$arrivals'))return sets.$arrivals;
+  const caller=nodes[pathFor(m)];
+  return reportArrivals(m,caller,nodes[caller?.parent]);
+}
+
 export function distribution(m,role,selected,mark){
   const sets=spreads[spreadId(m,role)];
   if(!sets)return;
@@ -44,38 +53,79 @@ export function distribution(m,role,selected,mark){
   const peer=focus==='matched'?group.examples[matched.anchor]:focus==='mean'?rows[far]:mean;
   const peak=bins.indexOf(Math.max(...bins));
   return {family,average,count,bins,peak,picks,focus,rows,item,peer,flat,selected,role,flow:group.flow,
+    arrivals:arrivals(m,sets),
     oopSeat:m.oop.actor,ipSeat:m.ip.actor,
     context:m.depth+'bb '+m.pot+' · '+m.opener+' 對 '+m.defender,
     position:role==='ip'?m.oop.actor+' 過牌後，'+m.ip.actor+' 行動':m.oop.actor+' 先行'};
 }
 
-// Compare changes in made hands by rank only. Look for holdings that trade
-// places, without treating either as part of an observed preflop range.
-function handChange(a,b){
-  const ranks=x=>x.board.match(/../g).map(c=>c[0]).join('');
-  const left=ranks(a),right=ranks(b);
-  if(left===right)return '三張點數相同，變的是花色關係。先看哪兩張牌同花，再問哪些底牌能同時成對和聽花。';
-  const possible=(hand,board)=>hand[0]!==hand[1]||[...board].filter(r=>r===hand[0]).length<3;
-  const hands=classes.filter(h=>!h.endsWith('s')&&possible(h,left)&&possible(h,right));
-  let best,reverse;
-  const types=['順子','葫蘆','四條','兩對','暗三條'];
-  for(const hand of hands){
-    const x=rankDraws(a.board,hand).made,y=rankDraws(b.board,hand).made;
-    if(x===y)continue;
-    const score=types.findIndex(t=>t===x||t===y);
-    if(score<0)continue;
-    if(!best||score<best.score){
-      best={hand,x,y,score};
-      reverse=null;
-    }else if(!reverse&&best.x===y&&best.y===x)reverse=hand;
-    if(best.score===0&&reverse)break;
+function structure(board){
+  const cards=board.match(/../g),ranks=cards.map(c=>c[0]);
+  const texture=['','三同花','兩同花','彩虹'][new Set(cards.map(c=>c[1])).size];
+  const paired=ranks.find((r,i)=>ranks.indexOf(r)!==i);
+  const rank=!paired?ranks[0]+' 高':new Set(ranks).size===1?'三條 '+paired:'一對 '+paired;
+  return rank+'的'+texture+'面';
+}
+
+function count(n){
+  return n>0&&n<.01?'不到 0.01':String(Math.round(n*100+1e-8)/100);
+}
+
+function movement(name,x,y){
+  const a=count(x),b=count(y);
+  if(x===0&&y===0)return name+' 在這條線留下 0 組';
+  return name+(a===b?' 在兩個牌面各有 '+a+' 組':' 從 '+a+' 組變成 '+b+' 組');
+}
+
+function drawText(draw){
+  return draw.next.length?'轉牌出 '+draw.next.join(' 或 ')+' 能成順':'轉牌沒辦法直接成順';
+}
+
+function madeText(hand,a,b){
+  const {name,x,y,left,right}=hand;
+  if(x.made===y.made)return `${name} 在兩個牌面都是${x.made}。原本${drawText(x)}，換牌後${drawText(y)}。`;
+  const change=`${name} 從${x.made}變成${y.made}`;
+  if(x.straight&&y.next.length)return change+'，'+drawText(y)+'。';
+  const removed=a.match(/../g).filter(c=>!b.includes(c));
+  if(removed.length===1&&left[0]+left[1]<right[0]+right[1]-.01&&y.made==='高牌'){
+    return change+`。公牌少了一張 ${removed[0][0]}，原本被擋掉的 ${name} 又能出現，組數反而增加。`;
   }
-  if(!best)return '';
-  const {hand,x,y}=best;
-  const strong=types[best.score];
-  const result=`只看點數，${hand.slice(0,2)} 從${x}變成${y}。`;
-  if(reverse)return result+`${reverse.slice(0,2)} 剛好相反。哪一家在翻前更常留下這兩手牌，會影響${strong}集中在哪一邊。`;
-  return result+`要判斷這對策略有多大影響，還得回頭看兩邊翻前各會留下幾組 ${hand.slice(0,2)}。`;
+  return change+'。';
+}
+
+// A memorable example needs material weight on both boards, not just the
+// theoretical ability to make a strong hand. Never infer a missing class.
+function handChange(d){
+  const a=d.peer.board,b=d.item.board;
+  const candidates=[];
+  for(const row of survivingPairs(d.arrivals?.rows??[],a,b)){
+    const support=Math.min(row.left[0]+row.left[1],row.right[0]+row.right[1]);
+    if(support<1)continue;
+    const x=rankDraws(a,row.name),y=rankDraws(b,row.name);
+    if(x.made!==y.made||String(x.next)!==String(y.next))candidates.push({...row,x,y,support});
+  }
+  candidates.sort((a,b)=>b.support-a.support);
+  const straight=candidates.find(h=>h.x.straight!==h.y.straight);
+  const top=straight??candidates.find(h=>h.x.made!==h.y.made)??candidates[0];
+  const out=[];
+  if(['run','gap1','gap2'].includes(d.family)&&!straight)
+    out.push('這兩張翻牌都已經可能有人拿到順子。');
+  if(!top){
+    const start=structure(a),end=structure(b);
+    out.push(start===end?'兩張翻牌都是 '+start+'。':'從 '+start+' 換到 '+end+'。');
+    return out;
+  }
+  const {x,y,left,right}=top;
+  const counts=[d.oopSeat,d.ipSeat].map((seat,i)=>movement(seat,left[i],right[i]));
+  out.push(madeText(top,a,b)+counts.join('，')+'。');
+  const reverse=x.made!==y.made&&candidates.find(h=>h.x.made===y.made&&h.y.made===x.made);
+  if(reverse){
+    const [oop,ip]=reverse.right;
+    out.push(`${reverse.name} 剛好相反，在 ${boardText(b)} ${x.made==='高牌'?'只剩':'成了'}${x.made}。這個牌面上，${d.oopSeat} 有 ${count(oop)} 組，${d.ipSeat} 有 ${count(ip)} 組。`);
+  }
+  const {aggressor,price,caller}=d.arrivals;
+  out.push(`組數依翻前 ${aggressor} 加到 ${price}bb、${caller} 跟注的頻率估算，已扣掉公牌擋住的組合，還沒按 ${d.oopSeat} 的過牌策略篩選。`);
+  return out;
 }
 
 function change(label,n){
@@ -98,12 +148,12 @@ function reading(d){
   return [
     narrow+move+'，'+change('下注',bet)+'。',
     sizes+`這一方的整體勝率從 ${pct(a.eq)} 變成 ${pct(b.eq)}。${direction}`,
-    handChange(a,b)
+    ...handChange(d)
   ].filter(Boolean);
 }
 
 const method='每張翻牌按等價的實體花色組合數加權。用原始下注率分組，最後一格含 100%。小注不超過四成池。各尺寸都以當下完整範圍為分母，沒有另外按過牌率加權。';
-const caveat='報表只提供範圍策略。底牌用來說明牌力變化，無法據此確認這手牌實際有沒有進池、怎麼打，或斷定下注率改變的原因。';
+const caveat='報表的下注率代表整段範圍，無法據此確認單手打法，或只憑這兩張翻牌斷定下注率改變的原因。';
 const description=d=>`${d.position} · ${families[d.family]} · ${countWords(d.count)} 種實體翻牌`;
 const amount=(d,i)=>pct(100*d.bins[i]/d.count);
 const binLabel=(d,i)=>`下注率 ${edges(i)}，${countWords(d.bins[i])} 種，占 ${amount(d,i)}`;

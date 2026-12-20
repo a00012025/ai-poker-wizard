@@ -6,7 +6,8 @@ import {firstLadder} from './study/tool-starts.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
-import {callerIndex,matchupRoutes,sampleCounts,spreadIndex} from './study/report-routes.js';
+import {callerIndex,matchupRoutes,sampleCounts,spreadIndex,spreadRoute} from './study/report-routes.js';
+import {reportArrivals} from './study/report-arrivals.js';
 import {priorDecision} from './study/seat-history.js';
 import {suitRows,suitOutcome} from './study/suit-rows.js';
 
@@ -248,7 +249,17 @@ export function sliceStudy(files){
       (spreads[key]??={})[id]=files[spreadName][id];
     }
   }
-  const callers=matches?.map(callerIndex(decisions.map(name=>files[name])));
+  const tables=decisions.map(name=>files[name]);
+  const callers=matches?.map(callerIndex(tables));
+  const decision=id=>tables.find(t=>Object.hasOwn(t,id))?.[id];
+  const arrivals={};
+  if(spreadMenu.spreads)matches.forEach((m,i)=>{
+    const route=spreadRoute(m);
+    const key=spreadMenu.spreads[route+'/ip']??spreadMenu.spreads[route+'/oop'];
+    if(!key)return;
+    const caller=decision(callers[i]);
+    (arrivals[key]??={})[route]=reportArrivals(m,caller,decision(caller?.parent));
+  });
   if(matches){
     meta.routes=matchupRoutes(matches);
     // Compare-flops needs only the routes with a solved flop. Resolve the
@@ -307,7 +318,7 @@ export function sliceStudy(files){
   }
   // Only the report menu advertises its distribution URLs. Neither the
   // site shell nor a decision catalogue needs these charts on first paint.
-  for(const [key,rows] of Object.entries(spreads))append(key,packStudy({[spreadName]:rows}));
+  for(const [key,rows] of Object.entries(spreads))append(key,packStudy({[spreadName]:rows},{arrivals:arrivals[key]}));
   for(const [key,body] of Object.entries(bodies)){
     const report=body['matchups.json']&&{
       callers,...spreadMenu,

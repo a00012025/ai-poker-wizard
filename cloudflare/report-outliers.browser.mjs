@@ -16,12 +16,13 @@ after(()=>browser?.close());
 async function open(t,selection,width){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
   t.after(()=>page.close());
-  const errors=[],chunks=[];
+  const errors=[],chunks=[],preflop=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
     const url=new URL(route.request().url());
     const key=url.pathname.match(/^\/study\/assets\/(spread-[^/]+)\//)?.[1];
     if(key)chunks.push(key);
+    if(url.pathname.startsWith('/study/assets/p-'))preflop.push(url.pathname);
     const r=await site.fetch(new Request(url));
     await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
   });
@@ -36,7 +37,7 @@ async function open(t,selection,width){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
   }
-  return {page,panel,chunks,check};
+  return {page,panel,chunks,preflop,check};
 }
 
 test('opening a mobile report defers the spread, follows the family and shares only its active example',async t=>{
@@ -113,4 +114,18 @@ test('an expanded link lands on the report comparison and returns the same examp
   assert.deepEqual(chunks,['spread-80-4bet']);
   const wrong=await site.fetch(new Request(origin+path.replace('/CO/','/BTN/')+'trips/spread/matched.md'));
   assert.equal(wrong.status,404);
+});
+
+test('mobile report uses actual preflop weights from the spread asset and never fetches the hand library',async t=>{
+  const {page,panel,preflop,check}=await open(t,'king/spread/matched',320);
+  await page.locator('[data-filter=opener]').selectOption('HJ');
+  await page.locator('[data-filter=role]').selectOption('ip');
+  const full=path.replace('UTG+1/CO/oop','HJ/CO/ip')+'king/spread/matched';
+  await check(full);
+  const text=await panel.locator('.rsp-insight').innerText();
+  assert.match(text,/AK.*頂對.*高牌/);
+  assert.match(text,/HJ.*10\.88.*14\.5.*CO.*0\.95.*1\.27/);
+  assert.deepEqual(preflop,[]);
+  const md=await (await site.fetch(new Request(origin+full+'.md'))).text();
+  assert.match(md,/HJ.*10\.88.*14\.5.*CO.*0\.95.*1\.27/);
 });

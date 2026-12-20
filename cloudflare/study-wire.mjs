@@ -312,7 +312,7 @@ function packOutcomes(rows){
 
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
-export function packStudy(files,{actionCounts,meta,report,trails}={}){
+export function packStudy(files,{actionCounts,meta,report,trails,arrivals}={}){
   const groups={},plain={},chunks=[],decimals=dictionary();
   let offset=0,suits,replies;
   function append(text){
@@ -358,7 +358,7 @@ export function packStudy(files,{actionCounts,meta,report,trails}={}){
   // use numeric tokens, but never refer to an individual card by its suit.
   const alphabet=offset?{digits}:{};
   if(suits||replies||outcomes||plain['deals.json']||plain['equity.json'])alphabet.cards=cards;
-  const header=stringify({...alphabet,groups,plain,suits,replies,outcomes,pool,width,report,meta:meta&&packCatalogue(meta)})
+  const header=stringify({...alphabet,groups,plain,suits,replies,outcomes,pool,width,report,arrivals,meta:meta&&packCatalogue(meta)})
     .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
 }
@@ -367,7 +367,12 @@ export function packStudy(files,{actionCounts,meta,report,trails}={}){
 // the expanded tables. A Worker only retains them for one synchronous request.
 export function unpackStudy(text,memo,pause){
   const start=text.indexOf('\n')+1;
-  const {digits,cards,groups,plain,suits,replies,outcomes,pool,width,meta,report}=JSON.parse(text.slice(0,start));
+  const {digits,cards,groups,plain,suits,replies,outcomes,pool,width,meta,report,arrivals}=JSON.parse(text.slice(0,start));
+  // Both roles share the same preflop arrivals. Keep the projection on the
+  // lazily decoded report, outside the raw family table's public keys.
+  if(arrivals)for(const [id,groups] of Object.entries(plain['report-spread.json'])){
+    Object.defineProperty(groups,'$arrivals',{value:arrivals[id.slice(0,id.lastIndexOf('/'))]});
+  }
   if(report){
     const matches=plain['matchups.json'];
     Object.defineProperty(matches,'$counts',{value:report.counts});
