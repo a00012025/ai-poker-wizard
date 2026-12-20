@@ -149,6 +149,7 @@ export const approachShove=[
   {
     id:'approach-shove-button',title:'按鈕位的 88 很想推 20bb，碰到 20bb 卻全蓋',
     focus:'88',tags:[...tags,'88','99','ATo','接全下'],
+    approachStudy:'approach/far/BTN-vs-CO-20-jam/152/88/call/160',
     pressurePreset:{track:'far',remaining:152,hero:5,villain:4},
     nodeIds:[button[4],co[4],btnSmall,button[0],co[0],button[3],co[3],blind[3],blind[4]],
     intro:'千人賽剩 152 人，CO 有 40bb，直接開到 20bb。你是 BTN，剛好有 20bb，手上 8♠️8🔷。身後小盲 10bb、大盲 15bb，就算兩家都跟，CO 仍然是唯一能把你整疊籌碼贏走的人。',
@@ -206,6 +207,7 @@ export const approachShove=[
   {
     id:'approach-shove-blind',title:'小盲接推比較便宜，88 為什麼只有大盲敢全跟？',
     focus:'88',tags:[...tags,'BB','10bb','15bb','88','底池賠率'],
+    approachStudy:'approach/far/SB-vs-CO-20-jam/152/88/call/160',
     pressurePreset:{track:'far',remaining:152,hero:6,villain:4},
     replayFrom:blind[4],nodeIds:[...blind,...big,button[4],co[4],sbSmall,vsSmall,back],
     intro:'千人賽剩 152 人，40bb 的 CO 推到 20bb，按鈕位蓋掉。你在小盲有 10bb，拿 8♠️8🔷。還有一個 15bb 的大盲沒有動。輪到你要補多少？贏的時候，桌上這些籌碼都算你的嗎？',
@@ -260,6 +262,7 @@ export const approachShove=[
   {
     id:'approach-shove-source',title:'小盲拿 88，接 15bb 和接 20bb 其實同價',
     focus:'88',tags:[...tags,'10bb','15bb','88','A8s','A9o'],
+    approachStudy:'approach/far/SB-vs-BTN-15-jam/152/88/call/chip',
     pressurePreset:{track:'far',remaining:152,hero:6,villain:5},
     nodeIds:[calls[1],heads[1],blind[4],button[4],co[4],blind[0],'fu-8026-BTN-R15-SB',
       't9524-BTN','fu-9524-BTN-R14.9-SB','fu-9524-BTN-R15-SB'],

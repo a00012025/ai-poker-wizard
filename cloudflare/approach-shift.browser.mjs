@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {bundleSite} from './bundle-site.mjs';
 
-test('openers stay on the same hand through a lazy comparison, a row click, the clipboard and a cold visit',async t=>{
+async function lab(t){
   const {default:site}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64'));
   const browser=await chromium.launch();
   t.after(()=>browser.close());
@@ -25,6 +25,44 @@ test('openers stay on the same hand through a lazy comparison, a row click, the 
     return {p,data};
   }
   const base='https://ai-poker-wizard.app/study/approach/';
+  return {base,visit,errors,site};
+}
+
+test('same cost on two different shoves keeps 88, its exact stage and all 169 cells on a narrow phone',async t=>{
+  const {base,visit,errors,site}=await lab(t);
+  const first=base+'far/SB-vs-CO-20-jam/152/88/call/160';
+  const next=base+'far/SB-vs-BTN-15-jam/152/88/call/160';
+  const {p}=await visit(first);
+  const panel=p.locator('.phase-matched');
+  const co=panel.locator('[data-source="SB-vs-CO-20-jam"]');
+  const btn=panel.locator('[data-source="SB-vs-BTN-15-jam"]');
+  assert.equal(await co.getAttribute('aria-pressed'),'true');
+  assert.match(await co.innerText(),/1\.91%/);
+  assert.match(await btn.innerText(),/93\.22%/);
+  for(const w of [320,390,768,1280]){
+    await p.setViewportSize({width:w,height:848});
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w);
+    assert.deepEqual(await panel.evaluate(el=>Array.from(el.querySelectorAll('button,small,b')).filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)),[]);
+  }
+  await btn.click();
+  await p.waitForURL(next);
+  assert.equal(await btn.getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('.phase-cards [data-hand]').count(),169);
+  await p.locator('[data-copy-article]').click();
+  await p.getByText('已複製 ✓',{exact:true}).waitFor();
+  assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),await (await site.fetch(new Request(next+'.md'))).text());
+  await p.locator('[data-at="180"]').first().click();
+  await p.waitForURL(next.replace('152','180'));
+  assert.match(await btn.innerText(),/100%/);
+  await p.locator('[data-switch=spot]').selectOption('SB-vs-BTN-14.9');
+  await panel.waitFor({state:'detached'});
+  assert.match(await p.locator('.phase-message').innerText(),/4\.9bb/);
+  assert.equal(await p.locator('[data-switch=ref]').isDisabled(),true);
+  assert.deepEqual(errors,[]);
+});
+
+test('openers stay on the same hand through a lazy comparison, a row click, the clipboard and a cold visit',async t=>{
+  const {base,visit,errors,site}=await lab(t);
   const path=base+'near/SB-CO/152/98s/call/chip/changes';
   const {p,data}=await visit(path);
   const seats=p.locator('.phase-seats');

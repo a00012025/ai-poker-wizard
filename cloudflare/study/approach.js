@@ -2,7 +2,8 @@ import {approachPath,approachState,approachDecisions,moveApproach,inspectApproac
   kindRate,metricName,tracks,stepName,stageLabel} from './approach-model.js';
 import {actionKind} from './strategy-profile.js';
 import {priceNote,scaleNote,exposureNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
-  priceMenu,rpValue,riskRows,missingStages,caveat} from './approach-text.js';
+  priceMenu,rpValue,riskRows,missingStages,caveat,sameCost} from './approach-text.js';
+import {priceReading} from './approach-returns.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {actionColor,actionColors} from './action-colors.js';
 import {actionLabel,bar} from './evidence.js';
@@ -20,9 +21,9 @@ const group=(items,label,sel,value,absent=[])=>`<label>${label}<select data-swit
 
 function decisions(d){
   const groups=new Map();
-  for(const {spot,title,defence} of d.lines.values()){
+  for(const {spot,title,defence,extra} of d.lines.values()){
     const [actor,other]=spot.split('-');
-    const name=!other?'無人入池':defence?actor+' 面對 2bb 開池':
+    const name=extra?extra.group:!other?'無人入池':defence?actor+' 面對 2bb 開池':
       ['BTN4','BB3','BB5'].includes(other)?'BTN 和 BB 再加注':'BB 面對開池或補盲';
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(option(spot,defence?actor+' 對 '+other+' 2bb':title,d.spot));
@@ -211,21 +212,36 @@ function openerPanel(d){
   </section>`;
 }
 
+function openingPrice(d){
+  const peer=sameCost(d);
+  if(!peer)return '';
+  const bar=v=>`<span class="phase-tube">${v==null?'':`<i style="width:${100*v}%"></i>`}</span>`;
+  return `<section class="phase-matched">
+    <h3>${peer.title}</h3>
+    <small>${stageLabel(d.step)} · 點選開池者，切換上方的範圍圖</small>
+    ${peer.rows.map(p=>`<button data-source="${p.spot}" aria-pressed="${p.spot===d.spot}">
+      <strong>${p.label}</strong><small>跟注減棄牌　${p.ev} ${peer.unit}</small>
+      <span>全範圍</span>${bar(p.total)}<b>${p.range}</b>
+      <span>${d.hand}</span>${bar(p.rate)}<b>${p.hand}</b>
+    </button>`).join('')}
+    <p>${peer.note}</p></section>`;
+}
+
 function risk(d){
-  const c=d.current,r=d.reference;
+  const c=d.current,r=d.reference,both=d.defence||d.extra;
   const directions=p=>`<table class="phase-directions" aria-label="${stageLabel(p.step)}兩家風險">
     <thead><tr><th scope="col">對抗</th><th scope="col">BF</th><th scope="col">RP</th></tr></thead>
     <tbody>${riskRows(p,true).map(([direction,bf,rp])=>`<tr><th scope="row">${direction}</th><td>${bf}</td><td>${rp}</td></tr>`).join('')}</tbody>
   </table>`;
   const table=p=>`<section><strong>${stageLabel(p.step)}</strong><p>${historyText(p.node)}。${priceMenu(p)}。</p>
-    ${d.defence?directions(p):
+    ${both?directions(p):
       `<span>BF　${p.bf?.toFixed(2)??'—'}　·　RP　${rpValue(p)}</span>`}</section>`;
   const cRisk=c.table?c:r;
   const links=cRisk?.table?`/study/pressure/${cRisk.table.id}/`:'';
-  return `<section class="phase-risk"><h3>${d.defence?'兩家打光的風險':c.node.actor+' 對 '+c.opponent+'，打光多冒多少風險？'}</h3>
+  return `<section class="phase-risk"><h3>${both?'兩家打光的風險':c.node.actor+' 對 '+c.opponent+'，打光多冒多少風險？'}</h3>
     <div>${r?table(r):''}${table(c)}</div>${r?`<p>${priceNote(d)}</p>`:''}<small>${caveat}</small>
-    ${links?`<a href="${links}${cRisk.hero}/${cRisk.villain}">${d.defence?stepName(cRisk.step)+' · '+c.node.actor+' 的風險':'換個對手，比較兩個方向的風險'} →</a>`:''}
-    ${links&&d.defence?`<a href="${links}${cRisk.villain}/${cRisk.hero}">${stepName(cRisk.step)} · ${c.opponent} 的風險 →</a>`:''}
+    ${links?`<a href="${links}${cRisk.hero}/${cRisk.villain}">${both?stepName(cRisk.step)+' · '+c.node.actor+' 的風險':'換個對手，比較兩個方向的風險'} →</a>`:''}
+    ${links&&both?`<a href="${links}${cRisk.villain}/${cRisk.hero}">${stepName(cRisk.step)} · ${c.opponent} 的風險 →</a>`:''}
   </section>`;
 }
 
@@ -237,13 +253,14 @@ function render(d,embedded){
     <p class="phase-lead"><strong>${d.reference?abbrev(d.ref)+' → ':''}${abbrev(d.step)}</strong>　${changeLine(d)}</p>
     ${config(d)}
     <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}
+      ${d.price?`<small class="phase-exposure">${priceReading(d)}</small>`:''}
       ${d.exposure?`<small class="phase-exposure">${exposureNote(d)}</small>`:''}
     </div>
     <div class="phase-columns"><div class="phase-left">
       <nav class="phase-rail" aria-label="千人賽剩餘比例">${strip}</nav>
       ${d.missing.length?`<small>${missingStages(d)}</small>`:''}
       ${chart(d)}
-    </div><div class="phase-right">${focus(d)}${openerPanel(d)}${timeline(d)}${moves(d)}</div></div>
+    </div><div class="phase-right">${focus(d)}${openingPrice(d)}${openerPanel(d)}${timeline(d)}${moves(d)}</div></div>
     ${risk(d)}${share(path)}
     ${embedded?`<a href="/study/${path}">用完整畫面研究這一手 →</a>`:''}
   </div></div>`;
@@ -280,6 +297,7 @@ export function approach(el,parts,embedded=false){
     const btn=e.target.closest('button');
     if(!btn)return;
     const {at,mode,hand,pick,byHand,opener,openerMetric}=btn.dataset;
+    if(btn.dataset.source)open(moveApproach(state,{spot:btn.dataset.source}),'[data-source="'+btn.dataset.source+'"]');
     if(openerMetric)open(moveApproach(state,{metric:openerMetric}),'[data-opener-metric="'+openerMetric+'"]');
     if(byHand)open(moveApproach(state,{byHand:byHand==='1'}),'[data-by-hand="'+byHand+'"]');
     if(opener)open(moveApproach(state,{spot:state.current.node.actor+'-'+opener}),'[data-opener="'+opener+'"]');

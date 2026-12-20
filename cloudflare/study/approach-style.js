@@ -75,6 +75,12 @@ export const approachStyle=`
 .phase-timeline b{font-weight:600;white-space:nowrap}
 .phase-timeline b:last-child{color:var(--coral)}
 .phase-timeline p,.phase-risk p{font-size:16px;line-height:1.7;margin:10px 0;color:var(--copy)}
+.phase-matched{margin:18px 0}
+.approach .phase-matched button{display:grid;grid-template-columns:4em minmax(0,1fr) 4.5em;align-items:center;gap:5px;text-align:left;width:100%;padding:11px 12px;margin-top:8px;color:var(--copy);font-size:15px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.approach .phase-matched button[aria-pressed=true]{border-color:var(--mint)}
+.phase-matched button strong,.phase-matched button small{grid-column:1/-1}
+.phase-matched button b{text-align:right;font-variant-numeric:tabular-nums}
+.phase-matched p{margin:12px 0;color:var(--copy)}
 .phase-tube{background:var(--line);height:8px;overflow:hidden;border-radius:4px}
 .phase-tube i{height:100%;display:block;background:var(--mint)}
 .phase-tube.ink i{background:var(--coral)}
