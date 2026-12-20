@@ -26,6 +26,9 @@ export const thirdStyle=`
 .third-axis{gap:2px;padding:3px;border-radius:10px;background:var(--paper)}
 .third-axis button{border:1px solid transparent;background:transparent;font-size:14px;font-weight:600;padding:7px 11px;color:var(--dim)}
 .third-history{margin:5px 0 12px;color:var(--copy);font-size:15px}
+.third-replies{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-bottom:12px}
+.third-replies button,.third-links button{min-height:42px;padding:7px 10px;font-size:14px;color:var(--mint)}
+.third-replies button:hover,.third-links button:hover{background:var(--pale);border-color:var(--mint)}
 .third-bars{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));align-items:end;gap:14px}
 .third-side{min-width:0}
 .third-side label,.third-side strong{display:flex;gap:6px;align-items:center;min-height:42px;font-size:15px;font-weight:600}

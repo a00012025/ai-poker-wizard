@@ -62,6 +62,15 @@ def _options(argv):
     )
     parser.add_argument("--interval", type=float, default=20)
     parser.add_argument("--details", action="store_true")
+    parser.add_argument(
+        "--replies",
+        action="store_true",
+        help=(
+            "Follow SB shoves to BB and the opener after a fold, and opener "
+            "4bet shoves back to SB. Reuse the original checkpoint. With "
+            "--panels, export only the additional verified slot index."
+        ),
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--panels",
@@ -125,7 +134,7 @@ def main(argv=None, *, provider=None):
             if checkpoint[key] != staged[key]:
                 raise ValueError(f"Conflicting published decision {key}")
         checkpoint.update(staged)
-    queue = ColdQueue(groups, base, checkpoint, load(args.status))
+    queue = ColdQueue(groups, base, checkpoint, load(args.status), replies=args.replies)
     initial = queue.states()
     if args.panels:
         panels = queue.panels(selected)

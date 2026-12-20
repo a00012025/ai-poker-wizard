@@ -1,7 +1,7 @@
 """Matched SB defences and cold 3bet / squeeze decisions on native MTT tables."""
 
 from dataclasses import dataclass
-from math import fsum, isclose, isfinite, prod
+from math import fsum, isclose, isfinite
 
 from src.gtow.solution_url import _root_solution_url, build_solution_url
 from src.hands.position_constants import POSITION_ORDER
@@ -43,6 +43,7 @@ NEAR = (22, 26, 28, 38, 24, 32, 36, 34)
 FAR = (45, 50, 35, 25, 40, 20, 10, 15)
 # Conditional edge weights and the per-hand display threshold are independent.
 _CUTOFF = 0.005
+_OPENERS = ("CO", "UTG", "BTN")
 
 
 def _targets():
@@ -74,7 +75,7 @@ def _slots(table):
         yield "sq-BB", "sq-SB", "*"
         yield "sq-CO", "sq-BB", "F"
         yield "sq-BTN", "sq-CO", "F"
-    for opener in ("CO", "UTG", "BTN"):
+    for opener in _OPENERS:
         if opener == "CO" and table.tier == "core":
             yield "CO-SB", "CO-BTN", "F"
         else:
@@ -84,21 +85,24 @@ def _slots(table):
         yield opener + "-back", opener + "-BB", "F"
 
 
+def _shove(source):
+    # _check_menu checks the exact live cap. A call for all remaining chips
+    # is not a raise, and 9.9bb of a 10bb stack is never a shove.
+    jams = [a for a in source["actions"] if a["jam"] and a["code"].startswith("R")]
+    if len(jams) > 1:
+        raise ValueError("Ambiguous all-in raise")
+    return jams[0]["code"] if jams else None
+
+
 def _price(source):
-    # A near-all-in numeric sizing must retain its own code. A call that commits
-    # the caller's entire stack is not an aggressive all-in.
-    actions = source["actions"]
-    normal = raise_code(actions)
-    jams = [
-        a for a in actions if a["jam"] and a["code"].startswith("R") and a["freq"] > 0
-    ]
+    jam = _shove(source)
+    if not any(a["code"] == jam and a["freq"] > 0 for a in source["actions"]):
+        jam = None
     # On the dispersed layout the 10bb SB's raise to 4 can be only 0.0004%.
     # Hold the actual investment fixed across ChipEV, ICM and PKO.
     if source["actor"] == "SB" and tuple(source["stacks"]) == FAR:
-        return next((a["code"] for a in jams if a["code"] in ("R10", "RAI")), None)
-    if normal:
-        return normal
-    return max(jams, key=lambda a: a["freq"])["code"] if jams else None
+        return jam if jam in ("R10", "RAI") else None
+    return raise_code(source["actions"]) or jam
 
 
 def _chips(task):
@@ -303,8 +307,9 @@ class ColdQueue:
 
     prefix = "cold"
 
-    def __init__(self, tables, base, checkpoint=None, rejected=None):
+    def __init__(self, tables, base, checkpoint=None, rejected=None, *, replies=False):
         self.tables = tables
+        self.replies = replies
         self.output = dict(checkpoint or {})
         self.rejected = dict(rejected or {})
         self.nodes = {}
@@ -351,10 +356,15 @@ class ColdQueue:
             return State(table, key, "blocked", note=prior.id)
         source = self.nodes.get(prior.id) if prior else None
         before = prior.task.line if prior else ""
-        if edge == "*":
+        if edge in ("*", "jam"):
             if source is None:
                 return State(table, key, "blocked", note=prior.id)
-            edge = _price(source)
+            if edge == "jam":
+                edge = _shove(source)
+                if not edge:
+                    return State(table, key, "unreachable", note="shove not offered")
+            else:
+                edge = _price(source)
             if not edge:
                 return State(
                     table,
@@ -429,6 +439,29 @@ class ColdQueue:
             status = "pending"
         return State(table, key, status, task, note, via)
 
+    def _reply_slots(self, table, known):
+        for opener in _OPENERS:
+            if opener + "-back" not in known:
+                continue
+            sb, bb, back = (known[f"{opener}-{slot}"] for slot in ("SB", "BB", "back"))
+            big, last, catch = (opener + s for s in ("-jam-BB", "-jam-back", "-catch"))
+            # Some panels (notably the 10bb SB) already follow the shove.
+            # Keep both original IDs and never try a further raise there.
+            if bb.task and _shove(self.nodes[sb.id]) == bb.task.line.split("-")[-1]:
+                yield big, bb
+                yield last, back
+                yield catch, State(
+                    table,
+                    f"cold-{table.id}-{catch}",
+                    "unreachable",
+                    note="SB already shoved",
+                )
+            else:
+                blind = self._step(table, big, sb, "jam")
+                yield big, blind
+                yield last, self._step(table, last, blind, "F")
+                yield catch, self._step(table, catch, back, "jam")
+
     def _named_slots(self, table):
         known = {}
         for name, parent, edge in _slots(table):
@@ -436,11 +469,31 @@ class ColdQueue:
             known[name] = state
             yield name, state
 
-    def panel(self, table):
+    def _walk(self, table, *, check_all=False):
+        # The same queue also replays fixed opening and BTN v BB lines.
+        # Only tables with the SB three-bet path have the extra branches.
+        known = {}
         for name, state in self._named_slots(table):
-            if name not in POSITION_ORDER or (
-                table.tree == SINGLE_SIZE_GAMETYPE and table.stacks == EQUAL
-            ):
+            known[name] = state
+            yield False, name, state
+        if self.replies or check_all:
+            for name, state in self._reply_slots(table, known):
+                yield True, name, state
+
+    def _selected_slots(self, table):
+        for reply, name, state in self._walk(table):
+            if reply == self.replies:
+                yield name, state
+
+    @staticmethod
+    def _visible(table, name):
+        return name not in POSITION_ORDER or (
+            table.tree == SINGLE_SIZE_GAMETYPE and table.stacks == EQUAL
+        )
+
+    def panel(self, table):
+        for name, state in self._selected_slots(table):
+            if self._visible(table, name):
                 yield state
 
     def panels(self, tables):
@@ -449,7 +502,7 @@ class ColdQueue:
         for table in tables:
             row = {
                 name: state.id
-                for name, state in self._named_slots(table)
+                for name, state in self._selected_slots(table)
                 if state.status in ("existing", "saved")
                 and (not state.via or state.via in self.nodes)
             }
@@ -458,10 +511,16 @@ class ColdQueue:
         return panels
 
     def states(self):
-        states = [s for table in self.tables for s in self.panel(table)]
-        terminal = {
-            s.id for s in states if s.task and s.status in ("saved", "unreachable")
-        }
+        # Both indexes share one checkpoint. Validate both even when only the
+        # original panel (or just the additional replies) is being requested.
+        terminal = set()
+        states = []
+        for table in self.tables:
+            for reply, name, state in self._walk(table, check_all=True):
+                if state.task and state.status in ("saved", "unreachable"):
+                    terminal.add(state.id)
+                if reply == self.replies and self._visible(table, name):
+                    states.append(state)
         if terminal != self.output.keys() | self.rejected.keys():
             raise ValueError("Unreachable or unrecognised cold checkpoint")
         return states
@@ -470,36 +529,35 @@ class ColdQueue:
         # The solver reports only some opponents. For any included seat with
         # a prior decision, check all published class weights against that edge.
         tokens = task.line.split("-") if task.line else []
-        actors = replay_actors(tokens, POSITION_ORDER)
+        last = {seat: i for i, seat in enumerate(replay_actors(tokens, POSITION_ORDER))}
         seen = set()
         for info in raw["players_info"]:
             pos = info["player"]["position"]
             if pos in seen or pos not in POSITION_ORDER or len(info["range"]) != 169:
                 raise ValueError(f"Wrong preflop player at {task.id}")
             seen.add(pos)
-            if pos not in actors:
+            if pos not in last:
                 continue
-            # A returning player may already have limped and reraised.
-            # Compare a product only when every factor was published.
-            steps = []
-            for i, seat in enumerate(actors):
-                if seat != pos:
-                    continue
-                parent = self.index.get((task.tree, task.stacks, "-".join(tokens[:i])))
-                if not parent:
-                    break
-                node = self.nodes[parent]
-                index = next(
-                    j for j, a in enumerate(node["actions"]) if a["code"] == tokens[i]
-                )
-                steps.append((node["hands"], index))
-            if len(steps) != actors.count(pos):
+            # An opener may have acted twice before SB faces the 4bet.
+            # The last decision's incoming reach includes its earlier open.
+            i = last[pos]
+            parent = self.index.get((task.tree, task.stacks, "-".join(tokens[:i])))
+            if not parent:
                 continue
-            for hand in steps[0][0]:
-                if not all(hand in rows for rows, _ in steps):
-                    continue
+            node = self.nodes[parent]
+            index = next(
+                j for j, a in enumerate(node["actions"]) if a["code"] == tokens[i]
+            )
+            for hand, mass in zip(hands(), node["mass"], strict=True):
                 weight = info["range"][HAND_TO_169[hand]]
-                expected = prod(rows[hand]["freq"][i] for rows, i in steps)
+                row = node["hands"].get(hand)
+                if not row:
+                    # Older sources omit some examples. Zero mass, however,
+                    # means this hand was below the published reach floor.
+                    if not mass and weight > _CUTOFF + 0.00021:
+                        raise ValueError(f"Inconsistent {pos} reach at {task.id}")
+                    continue
+                expected = row["reach"] / len(_CLASS_INDICES[hand]) * row["freq"][index]
                 if not isclose(weight, expected, abs_tol=0.00021):
                     raise ValueError(f"Inconsistent {pos} reach at {task.id}")
 
@@ -522,7 +580,7 @@ class ColdQueue:
     def legacy(self):
         """Include existing first-in seats and CO replies that skip BB's fold."""
         for table in self.tables:
-            for _, state in self._named_slots(table):
+            for _, state in self._selected_slots(table):
                 if state.status != "existing":
                     continue
                 node = self.nodes[state.id]

@@ -17,6 +17,8 @@
 - [碼量比較](https://ai-poker-wizard.app/study#depth) 固定位置或底牌，沿八人桌 ChipEV 等碼解逐一比較。非盲位 first-in 採 no limp，8 至 25bb 使用 MTTMRonlyGeneral。前面有人開池時仍可平跟。SB 另從允許補盲的一般解開始。不同樹之間不接續動作。
 - [賽制比較](https://ai-poker-wizard.app/study#payout) 並列 ChipEV、ICM 剩 25%、泡沫、決賽桌及同一非等碼配置的 ICM 與 PKO。獎金解的 EV 保留解庫單位，僅在同節點比較。
 - [從 25% 到泡沫期](https://ai-poker-wizard.app/study/approach/near/HJ/250/33/raise/chip) 固定八家的籌碼、位置、行動線和手牌，對照 ChipEV、剩 250、180、160、152 人。千人賽另可展開較早的階段與錢圈內的解。30bb 優先使用開到 2bb 的 Single Size。後續價格不一定相同，先看兩邊的行動與尺寸。例子可從 [HJ 的 33](https://ai-poker-wizard.app/study/lesson/approach-cover-hijack) 讀到 [BB 接推的 JJ](https://ai-poker-wizard.app/study/approach/equal/BB-BTN4-jam/160/JJ/call/180)。同一手的頻率高，不代表有很多組走到這裡。看「頻率變化」時，綠色代表增加，橘色代表減少。沒有該尺寸或缺少一側的牌，均不以零補值。
+- [5bet 接推](https://ai-poker-wizard.app/study/approach/near/BTN-BB5-jam/180/ATo/call/250) 示範籌碼相近的 BTN 與 BB。大盲遇到 16bb 小 4bet 的權益，跟大盲推完、按鈕位接推後的權益，分母不同。ATo 在這條 ChipEV 線沒有逐手解，開池後第一個可比決策可回到 [面對 8bb](https://ai-poker-wizard.app/study/approach/near/BTN-BB3/250/ATo/raise/chip)。
+- [翻前三家攻防](https://ai-poker-wizard.app/study/third/11564/BTN-catch/AJo/model/9648) 可在有資料的座位上依序看 SB 直接推、BB 決定、BB 蓋後開池者決定。SB 小 3bet 則沿著大盲棄牌、開池者 4bet 全下，追到小盲接不接。核對退回的超額籌碼與身後仍可行動的玩家。缺少逐手策略時不推算接推比例。
 - [泡沫前後](https://ai-poker-wizard.app/study#icm) 固定八個位置，對照千人賽三種籌碼配置、各 11 個階段。[決賽桌](https://ai-poker-wizard.app/study#final) 包含 200 人與 1,000 人賽的雙向 bubble factor 和 risk premium。前者衡量輸掉的獎金期望與贏得的獎金期望之比，後者是相對 ChipEV 額外需要的勝率。標 ◆ 的桌別另有策略。比較基準須匹配八家籌碼，仍須核對可用尺寸及先前的入池範圍。
 - 移除英雄底牌前後的範圍用各牌型到達組數與混合策略重建。有逐手明細時直接使用原始到達權重，缺明細才用精度到 0.01 組的索引。若行動加總等於當手到達權重除以實體組數，先還原條件頻率，再乘一次權重。重建頻率在扣牌前與解庫偏差超過 5 個百分點會標記。單挑攤牌勝率用 eval7 依各起手牌組合模擬，對手範圍依剩餘組合數加權。未計其他人的蓋牌資訊或後續行動。翻前 ChipEV 最高頻行動與最高 EV 相差至少 0.05bb 時附上可能的收斂誤差備註。
 - [翻前攻防](https://ai-poker-wizard.app/study#ranges) 與[行動樹](https://ai-poker-wizard.app/study#line) 顯示課程已取樣的分支。雙人攻防表以主要非全下尺寸及另列的全下為主。盲注戰、squeeze、第三家面對 3bet 分別展開。灰格與缺線不代表棄牌。
@@ -53,6 +55,8 @@ uv run python scripts/agent_change_guard.py --base origin/main
 4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。移除 `--pending` 才續抓並逐條保存。收到 HTTP 429 時遵循服務端 Retry-After。已記為不完整的回應須另行檢視。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。
    - `scripts.study_expand_tables --approach` 檢查上述五個階段三組碼量的翻前逐手資料。`scripts.study_approach_actions` 核對等碼 2bb 的大盲回應、BTN 再行動及每桌 BB 面對 BTN 4bet 的原生分支。兩者預設離線，按需指定 `--cache-dir`。只在完整核對後以 `--write` 匯出。`--live` 會對缺少的翻前決策發出請求，間隔至少 20 秒。不要和其他取解程序並行。
+   - `scripts.study_approach_actions --scope five` 只核對 BB 5bet 全下後的 BTN。等碼 30bb 的 ChipEV 小 4bet 太稀，低於權重門檻的分支不當成棄牌。
+   - `scripts.study_cold_actions --replies` 沿既有 SB、BB 與開池者的實際順序重播接推。預設離線，`--cache-only` 僅寫入已驗證的快取，`--fill` 按需補單點。若原表沒有這個行動、幾乎沒有手牌會走到此處，或解庫回傳空範圍，保留空白。公開工具從已發布決策連接後續回應，`--panels` 只輸出索引。
    - `scripts.study_turn_followups` 沿實際走到轉牌的路徑列出待補單挑解。`scripts.study_priced_replies` 查核每個下注尺寸對應的跟棄與加注。兩者預設只讀快取。補齊單一牌面後，用同一份快取依序重建 `scripts.study_equity`、`scripts.study_deals` 和 `node cloudflare/build-reply-equity.mjs`，比對下注前後的實體花色、權重、底池和行動者。
 6. 單挑勝率表由 `uv run --no-project --python 3.12 --with-requirements requirements-dev.txt --with eval7==0.1.11 python -m scripts.study_showdown` 離線產生。有固定種子，每對不同牌型取 25 萬次，不必隨報表更新重跑。
 7. 更新後核對文章的參考數字、親子節點、報表涵蓋率和公開連結。執行離線驗證，透過既有 Cloudflare site Worker 部署。打包入口為 `cloudflare/bundle-site.mjs`，瀏覽器和伺服器共用同一份資料。

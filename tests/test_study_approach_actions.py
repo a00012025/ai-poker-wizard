@@ -46,7 +46,8 @@ def test_exact_native_targets_keep_rare_opens_and_both_4bet_sizes(catalogue):
         assert task.tree == "MTTGeneral_8m"
         assert task.params["stacks"] == "-".join(["30.125"] * 8)
         assert task.parent.startswith("f7979-")
-    other = {(t.priority[0], t.line) for t in pending if t not in direct}
+    four = [t for t in pending if t not in direct and t.actor == "BB"]
+    other = {(t.priority[0], t.line) for t in four}
     assert other == {
         (table, f"{BTN}-{three}-{four}")
         for table, three, sizes in [
@@ -65,7 +66,11 @@ def test_exact_native_targets_keep_rare_opens_and_both_4bet_sizes(catalogue):
         for four in sizes
     }
     # The two asymmetric ChipEV tables and the far 15.2% table already own these lines.
-    assert len(pending) == len({t.path for t in pending}) == 29
+    assert len(direct + four) == len({t.path for t in direct + four}) == 29
+    assert [(t.priority[0], t.line) for t in pending if t.actor == "BTN"] == [
+        (8011, BTN + "-R8-R16-R32")
+    ]
+    assert len(pending) == len({t.path for t in pending}) == 30
 
 
 @pytest.fixture
@@ -318,3 +323,179 @@ def test_writer_does_not_replace_a_concurrent_publication(project):
     with pytest.raises(ValueError, match="changed"):
         main(["--scope", "equal", "--live", "--write"], provider=provider)
     assert json.loads(project.read_bytes()) == {"other": "writer"}
+
+
+def _small_four(table, roots, *, jam="R30", frequency=0.4):
+    from src.study.approach_actions import ApproachQueue
+
+    queue = ApproachQueue([table], roots)
+    for line in (BTN, BTN + "-R7.5", BTN + "-R7.5-R15"):
+        task = next(s.task for s in queue.states() if s.task and s.task.line == line)
+        raw = _continued(table, roots, line)
+        if line.endswith("-R15"):
+            fold, call = raw["action_solutions"]
+            fold.update(
+                total_frequency=0.7 - frequency, strategy=[0.7 - frequency] * 169
+            )
+            raise_all = deepcopy(call)
+            raise_all["action"].update(code=jam, allin=True)
+            raise_all.update(total_frequency=frequency, strategy=[frequency] * 169)
+            raw["action_solutions"].append(raise_all)
+        queue.resolve(task, raw)
+    return queue
+
+
+def _call_off(table, roots):
+    raw = _response(
+        table, "BTN", POSITION_ORDER[:5] + ["SB"], {"BTN": 15, "BB": 30}, price="C"
+    )
+    raw["action_solutions"][1]["action"]["allin"] = True
+    for hand, i in HAND_TO_169.items():
+        # BTN reached the 4bet via its 2bb open, then used 15bb on 20% of each row.
+        raw["players_info"][0]["range"][i] = (
+            roots["f7979-BTN"]["hands"][hand]["freq"][1] * 0.2
+        )
+    return raw
+
+
+@pytest.mark.parametrize("jam", ["R30", "RAI"])
+def test_five_bet_uses_the_bb_action_code_once_and_both_button_weights(
+    table, roots, jam
+):
+    queue = _small_four(table, roots, jam=jam)
+    line = BTN + "-R7.5-R15-" + jam
+    replies = [s for s in queue.states() if s.task and s.task.line.count("-") == 9]
+    assert [s.task.line for s in replies] == [line]
+    task = replies[0].task
+    assert task.actor == "BTN" and task.params["preflop_actions"] == line
+    assert task.parent == queue.index[table.tree, table.stacks, BTN + "-R7.5-R15"]
+    raw = _call_off(table, roots)
+    raw["players_info"][0]["range"] = [0.2] * 169
+    with pytest.raises(ValueError, match="BTN reach"):
+        queue.resolve(task, raw)
+    result = queue.resolve(task, _call_off(table, roots))
+    assert result["pot"] == 46.5
+    assert result["hands"]["AA"]["reach"] == 1.2
+    assert [a["code"] for a in result["actions"]] == ["F", "C"]
+    assert result["actions"][1]["jam"] is True
+    assert sum(s.status == "saved" for s in queue.states()) == 4
+
+
+def test_abandoned_price_is_not_an_uncached_decision(table, roots):
+    queue = _small_four(table, roots, frequency=0)
+    states = list(queue.targets(table, "five"))
+    assert len(states) == 1 and states[0].status == "unreachable"
+    assert "no weight" in states[0].note
+    missing = _small_four(table, roots)
+    (state,) = missing.targets(table, "five")
+    assert state.status == "pending"
+    with pytest.raises(RuntimeError):
+        missing.resolve(state.task, None)
+    assert list(missing.targets(table, "five")) == [state]
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_a_missing_parent_blocks_a_five_bet_but_an_unused_four_bet_closes_it(
+    table, roots, active
+):
+    from src.study.approach_actions import ApproachQueue
+
+    queue = ApproachQueue([table], roots)
+    for line in (BTN, BTN + "-R7.5"):
+        task = next(s.task for s in queue.states() if s.task and s.task.line == line)
+        raw = _continued(table, roots, line)
+        if line != BTN and not active:
+            fold, small, _ = raw["action_solutions"]
+            fold.update(total_frequency=0.9, strategy=[0.9] * 169)
+            small.update(total_frequency=0, strategy=[0] * 169)
+        queue.resolve(task, raw)
+    (state,) = queue.targets(table, "five")
+    assert state.status == ("blocked" if active else "unreachable")
+    assert state.task is None
+
+
+@pytest.mark.e2e
+def test_five_scope_uses_only_reachable_button_prices_and_keeps_all_published_nodes(
+    catalogue, tmp_path, monkeypatch, capsys
+):
+    from scripts.study_approach_actions import main
+    from scripts.study_expand_tables import FOLDER as folder, APPROACH
+    from src.study.approach_actions import reply_tables
+
+    monkeypatch.chdir(tmp_path)
+    folder.mkdir(parents=True)
+    for name in (*SOURCES, "cold-actions", "solutions"):
+        (folder / f"{name}.json").symlink_to(FOLDER / f"{name}.json")
+    published = json.loads((FOLDER / "approach-actions.json").read_bytes())
+    before = {
+        key: n for key, n in published.items() if len(n["line"][0].split("-")) <= 9
+    }
+    APPROACH.write_text(json.dumps(before))
+    groups = {(t.tree, t.stacks): t for t in reply_tables(catalogue)}
+    expected = {
+        (8011, BTN + "-R8-R16-R32"),
+        (9648, BTN + "-R7.5-R15-R30"),
+        (9765, BTN + "-R8-R16-R32"),
+        (10246, BTN + "-R8-R16-R32"),
+    }
+    calls = []
+
+    def provider(*, interval):
+        assert interval == 20
+
+        def fetch(params):
+            stacks = tuple(int(float(v)) for v in params["stacks"].split("-"))
+            table = groups[params["gametype"], stacks]
+            line = params["preflop_actions"]
+            assert (table.id, line) in expected
+            calls.append((table.id, line))
+            # Only the local provider boundary is faked. The exact BTN open
+            # and 4bet weights come from the separately published parent.
+            parent = next(
+                n
+                for n in original.values()
+                if n["gametype"] == table.tree
+                and tuple(n["stacks"]) == stacks
+                and n["line"][0] == line.rsplit("-", 2)[0]
+            )
+            price, jam = line.split("-")[-2:]
+            col = next(i for i, a in enumerate(parent["actions"]) if a["code"] == price)
+            raw = _response(
+                table,
+                "BTN",
+                POSITION_ORDER[:5] + ["SB"],
+                {"BTN": float(price[1:]), "BB": float(jam[1:])},
+                price="C",
+            )
+            raw["action_solutions"][1]["action"]["allin"] = True
+            reach = [0.0] * 169
+            for hand, r in parent["hands"].items():
+                combos = 6 if len(hand) == 2 else 4 if hand.endswith("s") else 12
+                reach[HAND_TO_169[hand]] = r["freq"][col] * r["reach"] / combos
+            raw["players_info"][0]["range"] = reach
+            return raw
+
+        return fetch
+
+    original = {}
+    for name in ("benchmarks", "tournament"):
+        original.update(json.loads((FOLDER / f"{name}.json").read_bytes()))
+    args = ["--scope", "five", "--cache-dir", "empty"]
+    with pytest.raises(ValueError, match="missing"):
+        main(args + ["--write"])
+    report = capsys.readouterr().out
+    assert "missing 4" in report
+    assert "excluded ap-7979-BTN-BB-R2-R7.5-R15-RAI BELOW_REACH" in report
+    assert json.loads(APPROACH.read_bytes()) == before
+    main(args + ["--live", "--limit", "4", "--write"], provider=provider)
+    assert set(calls) == expected and len(calls) == 4
+    after = json.loads(APPROACH.read_bytes())
+    assert {key: after[key] for key in before} == before
+    assert len(after) == len(before) + 4
+    for key in after.keys() - before.keys():
+        node = after[key]
+        assert node["actor"] == "BTN"
+        assert [a["code"] for a in node["actions"]] == ["F", "C"]
+        assert len(node["hands"]) == sum(bool(w) for w in node["mass"])
+    main(args + ["--write"])
+    assert json.loads(APPROACH.read_bytes()) == after

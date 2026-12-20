@@ -682,3 +682,41 @@ test('third-player range changes can be explored without a download or leaving t
   assert.equal(assets.length,count);
   assert.deepEqual(errors,[]);
 });
+
+test('following an SB jam keeps the comparison, switches either grid and never substitutes a small raise',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:785},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const r=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/third/';
+  await page.goto(base+'11601/CO-SB/JTs/model/8026');
+  await page.locator('[data-third-reply=CO-BB]').click();
+  await page.locator('[data-third-reply=CO-back]').click();
+  await page.locator('.third-evidence>summary').click();
+  const evidence=page.locator('.third-evidence');
+  await evidence.locator('.ev-matrix').waitFor();
+  assert.equal(await evidence.locator('.ev-matrix [data-hand]').count(),169);
+  await evidence.locator('[data-ev-node]').selectOption('1');
+  assert.match(await evidence.locator('.ev-top').innerText(),/ChipEV/);
+  await evidence.locator('[data-ev-hand]').selectOption('99');
+  assert.equal(page.url(),base+'11601/CO-back/99/model/8026');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await page.locator('[data-third-swap]').click();
+  assert.equal(page.url(),base+'8026/CO-back/99/model/11601');
+  assert.match(await page.locator('.third-take').innerText(),/再補 8bb.+22bb/);
+  assert.ok((await site.fetch(new Request(page.url()+'.md'))).ok);
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto(base+'17657/CO-BB/99/model');
+  await page.locator('[data-third-hand]').waitFor();
+  assert.match(await page.locator('.third-history').innerText(),/SB 加到 5bb/);
+  // The short stack table has the same legacy -BB name but only after a shove.
+  await page.locator('[data-third-table]').selectOption('11601');
+  await page.waitForURL(/third\/11601\//);
+  assert.equal(page.url(),base+'11601/CO-SB/99/model');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),1280);
+  assert.deepEqual(errors,[]);
+});

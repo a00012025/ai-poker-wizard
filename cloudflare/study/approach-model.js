@@ -23,6 +23,7 @@ export const stageLabel=step=>step==='chip'?'ChipEV':'剩 '+step+' 人（'+stepN
 
 const order=key=>{
   const i=['UTG','UTG+1','LJ','HJ','CO','BTN','SB'].indexOf(key);
+  if(key==='BTN-BB5-jam')return 40;
   return i>=0?i:key.startsWith('BB-BTN4')?30:key.startsWith('BTN-')?20:10;
 };
 

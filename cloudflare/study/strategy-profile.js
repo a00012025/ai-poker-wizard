@@ -39,12 +39,14 @@ export function lineKey(n){
   if(live.length===1&&n.actor==='BB')return 'BB-'+first+suffix;
   if(first!=='BTN'||actions[6]!=='F')return;
   if(live.length===2&&n.actor==='BTN')return 'BTN-BB3'+suffix;
+  if(live.length===4&&n.actor==='BTN'&&suffix==='-jam'&&parent?.actor==='BB')return 'BTN-BB5-jam';
   if(live.length===3&&n.actor==='BB'&&!parent?.line[0].includes('RAI'))return 'BB-BTN4'+suffix;
 }
 
 export function lineName(key){
   const [seat,other]=key.split('-');
   if(!other)return seat+' 開池決策';
+  if(key==='BTN-BB5-jam')return 'BTN 對 BB 5bet 全下';
   if(other==='limp')return 'BB 對 SB 補盲';
   const size=key.split('-size')[1];
   if(size)return lineName(key.split('-size')[0])+'到 '+size+'bb';
