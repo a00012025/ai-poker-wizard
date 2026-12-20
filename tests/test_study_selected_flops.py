@@ -247,6 +247,14 @@ def test_custom_preview_never_bootstraps_and_a_resume_only_requests_the_reachabl
     assert list(nodes) == [first, first + "-X", "f80-hj-co-Kh8d7h"]
     assert nodes[first]["parent"] == PARENT
     assert nodes[first + "-X"]["hands"]["JJ"]["reach"] == 3
+    from scripts.study_equity import SOURCES, read_sources
+
+    (tmp_path / "selected-flops.json").write_text(target.read_text())
+    for name in ("priced-replies", "turn-followups"):
+        (tmp_path / f"{name}.json").write_text("{}")
+    _, merged = read_sources(tmp_path, SOURCES)
+    assert all(merged[key] == value for key, value in nodes.items())
+    main(args + ["--output", str(target)], provider=offline)
     nodes[first]["hands"]["AA"]["reach"] += 1
     target.write_text(json.dumps(nodes))
     with pytest.raises(ValueError):
@@ -285,3 +293,35 @@ def test_reject_drift_before_cache_or_downstream_requests(preview, bad):
         )
     assert len(observed) == {"preflop": 0, "checked": 2}.get(bad, 1)
     assert len(list(cache.glob("*.json"))) == (2 if bad == "checked" else 1)
+
+
+@pytest.mark.integration
+def test_explicit_oop_only_keeps_a_rare_check_and_never_requests_or_exports_ip(
+    preview, tmp_path
+):
+    args, cache = preview
+    args = args[:-4] + ["--oop-only", SELECTION[0]]
+    observed = []
+
+    def fake(params):
+        observed.append(params["flop_actions"])
+        return sample(params["board"], check=0.0001)
+
+    main([*args, "--fill", "--limit", "2"], provider=lambda: fake, wait=lambda _: None)
+    assert observed == [""]
+    export = tmp_path / "first.json"
+    main([*args, "--output", str(export)])
+    first = json.loads(export.read_text())
+    assert list(first) == ["f80-hj-co-Qh8d7h"]
+    node = next(iter(first.values()))
+    assert next(a["freq"] for a in node["actions"] if a["code"] == "X") == 0.0001
+    checked = dict(postflop_params(node), flop_actions="X")
+    bad = sample(checked["board"], True, 0.0001)
+    bad["warning"] = "ZERO_RANGE"
+    _cache_path(cache, checked).write_text(
+        json.dumps({"is_null": False, "response": bad})
+    )
+    main([*args, "--output", str(export)])
+    with pytest.raises(ValueError):
+        main([*args[:-2], "--point", SELECTION[0], "--output", str(export)])
+    assert json.loads(export.read_text()) == first

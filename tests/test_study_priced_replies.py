@@ -312,7 +312,9 @@ def files(tmp_path):
     cache.mkdir()
     stage = tmp_path / "private"
     base, raw = sample()
-    for name in ("nodes", "fourbet", "foundations", "family-points", "duels", "blinds"):
+    for name in (
+        "nodes", "fourbet", "foundations", "family-points", "selected-flops", "duels", "blinds"
+    ):
         (folder / f"{name}.json").write_text(json.dumps(base if name == "nodes" else {}))
     for key, answer in raw.items():
         _cache_path(cache, postflop_params(base[key])).write_text(
@@ -601,3 +603,41 @@ def test_mismatched_pricing_stage_rejects_a_previous_unrelated_bet():
     wrong = raw_node("X-R3.15")
     with pytest.raises(ValueError):
         verify_reply(quote, wrong, raw[parent])
+
+
+@pytest.mark.integration
+def test_an_explicit_price_can_start_from_a_separate_selected_flop(files, capsys):
+    """The flop export is independent of the fixed family representatives."""
+    from scripts.study_priced_replies import main
+
+    args, _, _, output = files
+    reader = output.parent
+    target = reader / "selected-flops.json"
+    nodes = reader / "nodes.json"
+    base = json.loads(nodes.read_text())
+    named = {key: base.pop(key) for key in list(base) if base[key]["board"]}
+    target.write_text(json.dumps(named))
+    nodes.write_text(json.dumps(base))
+    pick = "c30-LJ-Ks7s2s-X=R3.15"
+    choice = [*args, "--price", pick]
+
+    def offline():
+        pytest.fail("unexpected bootstrap")
+
+    main([*choice, "--details"], provider=offline)
+    out = capsys.readouterr().out
+    assert pick in out and "1 missing" in out and not output.exists()
+    shots = []
+
+    def fake(query):
+        shots.append(query["flop_actions"])
+        return raw_node(query["flop_actions"])
+
+    main([*choice, "--fill", "--limit", "1"], provider=lambda: fake)
+    assert shots == ["X-R3.15"]
+    main([*choice, "--output", str(output)], provider=offline)
+    child = json.loads(output.read_text())["c30-LJ-Ks7s2s-X-vs-R3p15"]
+    assert child["parent"] == pick.split("=")[0] and child["line"][1] == "X-R3.15"
+    nodes.write_text(json.dumps({**base, **named}))
+    with pytest.raises(ValueError):
+        main(choice, provider=offline)

@@ -309,6 +309,8 @@ def scan(
         raw = load(root, anchors.get(root.label))
         if raw is not None:
             anchors.setdefault(root.label, raw)
+        if after is None:
+            continue
         if raw is None or not reachable_check(raw):
             try:
                 read(after)

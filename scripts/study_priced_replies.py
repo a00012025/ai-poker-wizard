@@ -5,13 +5,12 @@ import json
 import time
 from collections import Counter, defaultdict
 
-from scripts.study_equity import _cache_path, cached_solution
+from scripts.study_equity import PRICE_INPUTS, _cache_path, cached_solution, read_sources
 from scripts.study_family_points import (
     _Batch,
     _batch_options,
     _BudgetReached,
     _provider,
-    _reader_sources,
     _write,
 )
 from src.study.course import postflop_params
@@ -70,7 +69,7 @@ def _preview(args, read):
     if any(published[k] != saved[k] for k in published.keys() & saved.keys()):
         raise ValueError("Previously exported response differs from published data")
     published.update(saved)
-    base = _reader_sources(args.study_dir, include_families=True)
+    _, base = read_sources(args.study_dir, (*PRICE_INPUTS, "duels", "blinds"))
     turns = _existing(args.study_dir / "turn-followups.json")
 
     def cached(node):

@@ -12,7 +12,7 @@ from requests import HTTPError
 
 from scripts.study_equity import (
     FAMILY_INPUTS,
-    PRICE_INPUTS,
+    SELECT_INPUTS,
     _verified_cache_entry,
     cached_solution,
     for_study,
@@ -201,11 +201,21 @@ def _options(argv):
     parser.add_argument(
         "--point",
         action="append",
+        type=lambda spec: (spec, True),
         default=[],
         metavar="PARENT=FLOP",
         help="Exact HU four-bet call and flop, e.g. d80-HJ-CO-4=Qh8d7h. "
         "Repeat for additional pairs. Requires the cached preflop response. "
         "Offline --output writes the complete selection separately.",
+    )
+    parser.add_argument(
+        "--oop-only",
+        dest="point",
+        action="append",
+        type=lambda spec: (spec, False),
+        metavar="PARENT=FLOP",
+        help="Like --point but request and export only the OOP decision. "
+        "Never import an unchecked or unavailable IP response.",
     )
     parser.add_argument(
         "--line",
@@ -226,7 +236,7 @@ def _summary(plan, states, details):
     groups = {}
     for pair in plan:
         for point in pair:
-            if point.key in states:
+            if point and point.key in states:
                 if details:
                     print(
                         point.family, point.key, point.node["actor"], states[point.key]
@@ -239,7 +249,7 @@ def _summary(plan, states, details):
 
 def _reader_sources(folder, *, include_families):
     """Rebuild each generated file from its predecessors, including on first export."""
-    inputs = PRICE_INPUTS if include_families else FAMILY_INPUTS
+    inputs = SELECT_INPUTS if include_families else FAMILY_INPUTS
     _, base = read_sources(folder, (*inputs, "duels", "blinds"))
     return base
 
@@ -256,7 +266,11 @@ def main(argv=None, *, provider=_provider, wait=time.sleep):
 
     filters = {"lines": args.line, "families": args.family}
     if args.point:
-        plan = selected_plan(base, args.point)
+        pairs = selected_plan(base, [spec for spec, _ in args.point])
+        plan = [
+            (root, after if both else None)
+            for (root, after), (_, both) in zip(pairs, args.point, strict=True)
+        ]
         filters["check"] = selected_checks(plan, base, cached)
     else:
         plan = family_plan(base)
