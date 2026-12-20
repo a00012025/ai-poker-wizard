@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bundleSite} from './bundle-site.mjs';
+import {gzipSync} from 'node:zlib';
 import {chromium} from 'playwright';
 
 test('changing filters, choosing a seat and restoring a shared table preserves its action at mobile and desktop widths',async t=>{
@@ -8,12 +9,16 @@ test('changing filters, choosing a seat and restoring a shared table preserves i
   const browser=await chromium.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:320,height:720},reducedMotion:'reduce'});
-  const errors=[];
+  const errors=[],downloads=new Map();
   page.on('pageerror',e=>errors.push(e.message));
   const origin='https://ai-poker-wizard.app';
   await page.route('**/*',async route=>{
     const response=await site.fetch(new Request(route.request().url()));
-    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+    const body=Buffer.from(await response.arrayBuffer());
+    const {pathname,search}=new URL(route.request().url());
+    if(pathname.includes('/assets/')||pathname.includes('/code/')||pathname==='/study.js'&&!search)
+      downloads.set(pathname,gzipSync(body).length);
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
   });
   await page.goto(origin+'/study#solutions');
   const fit=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width);
@@ -52,4 +57,9 @@ test('changing filters, choosing a seat and restoring a shared table preserves i
   await page.locator('[data-reset]').click();
   assert.equal(await page.locator('[data-coverage="all"][aria-pressed="true"]').count(),1);
   assert.deepEqual(errors,[]);
+  const assets=[...downloads.keys()].filter(p=>p.includes('/assets/')).map(p=>p.split('/')[3]);
+  const size=[...downloads.values()].reduce((a,b)=>a+b,0);
+  t.diagnostic('directory, filters, hand selection and shared pressure link: '+size+' gzip bytes');
+  assert.deepEqual(assets,['solutions']);
+  assert.ok(size<145000,'browsing the solution catalogue should not fetch range or payout tables');
 });

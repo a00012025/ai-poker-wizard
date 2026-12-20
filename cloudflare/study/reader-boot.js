@@ -9,6 +9,7 @@ import {search} from './search.js';
 import {enableCopy} from './share.js';
 
 const page=JSON.parse(document.getElementById('reader-data').textContent);
+const opening=page.lesson&&openingState(page.lesson,page.opening);
 const view=document.getElementById('view');
 const root=document.getElementById('app');
 const session=new AbortController();
@@ -23,9 +24,14 @@ async function research(panel){
     // Start the menu alongside the module, only after a tool is requested.
     // A versioned preload is consumed by fetch(), including on a slow link.
     const {defaults,panels}=page.preload;
-    const first=panel?panels[kind]:defaults[name];
+    const first=[...(panel?panels[kind]:defaults[name])??[]];
+    if(kind==='hands'&&opening){
+      const id=opening.ids()[0];
+      const match=panels.openings?.find(([,ids])=>ids.includes(id));
+      if(match)first.push(match[0]);
+    }
     preloadModules(preloadCode(STUDY_PROGRAMS,name));
-    if(!retries)for(const path of first??[]){
+    if(!retries)for(const path of first){
       const link=document.createElement('link');
       link.rel='preload';
       link.as='fetch';
@@ -85,12 +91,11 @@ async function load(target,ready,name,retrying=false){
   ready(data);
 }
 
-function attachLesson({lesson,rows,boards,opening}){
+function attachLesson({lesson,rows,boards},state){
   enableTrends(view);
   if(boards)enableBoardLesson(view,boards);
   const lab=view.querySelector('.lab');
   if(lab)experiment(lab,lesson.id);
-  const state=openingState(lesson,opening);
   const example=state?.seats?state:undefined;
   let refreshHands;
   if(rows?.length){
@@ -100,7 +105,7 @@ function attachLesson({lesson,rows,boards,opening}){
   for(const panel of view.querySelectorAll('[data-material]')){
     const target=panel.querySelector('div');
     const type=panel.dataset.material;
-    let render;
+    let render,deferredHand=false;
     if(history.state?.reopen===type){
       history.replaceState({...history.state,reopen:null},'');
       panel.open=true;
@@ -126,11 +131,20 @@ function attachLesson({lesson,rows,boards,opening}){
       restore();
     }
     panel.ontoggle=()=>{
-      if(!panel.open||target.childElementCount)return;
+      if(!panel.open)return;
+      if(deferredHand)return refreshHands();
+      if(target.childElementCount)return;
       load(target,app=>{
         if(!panel.open)return;
         render=()=>app.renderReference(target,type,lesson,state,history.state?.graph);
-        if(type==='hands')refreshHands=render;
+        if(type==='hands'&&state)refreshHands=()=>{
+          // The replay has already changed. Reserve the panel's height,
+          // but don't show the prior stack's EV while fetching or retrying.
+          const previous=target.querySelector('.ev-lab');
+          if(previous)previous.style.visibility='hidden';
+          deferredHand=!panel.open;
+          if(!deferredHand)render();
+        };
         render();
       });
     };
@@ -226,7 +240,7 @@ function navigate(){
   });
 }
 
-if(page.lesson)attachLesson(page);
+if(page.lesson)attachLesson(page,opening);
 enableCopy(()=>page.doc,session.signal);
 enableNavigation(navigate,session.signal);
 // The fallback directory and source text are for script-free browsers.

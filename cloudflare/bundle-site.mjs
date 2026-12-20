@@ -17,12 +17,15 @@ const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString
 // Use the exact same renderer twice: at build time on the public JSON, and
 // on demand for articles and spots with the Worker's lazy snapshot. The
 // compiled source is our own bundle, never lesson data or request input.
-function renderIndex(source,files,paths,layout,coverage,hash,programs){
+async function renderIndex(source,files,paths,layout,coverage,hash){
+  const programs={};
   const inputs=Object.defineProperties({...files},{
     $chunks:{value:layout.chunks},$related:{value:layout.related},
   });
-  const {renderStudy:render,studySources}=compileFunction(source+'\nreturn studyPages;',
+  const {renderStudy:render,studySources,solutionLinks}=compileFunction(source+'\nreturn studyPages;',
     ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA','STUDY_MEMO','STUDY_PROGRAMS'])(paths,coverage,inputs,new Map(),programs);
+  const client=await browserPrograms(files,solutionLinks());
+  Object.assign(programs,client.programs);
   const byTable=new Map(Object.entries(files).map(([name,tab])=>[tab,name]));
   const order=studySources.map(tab=>byTable.get(tab));
   if(order.some(name=>!name))throw Error('Missing decision source');
@@ -32,7 +35,7 @@ function renderIndex(source,files,paths,layout,coverage,hash,programs){
     bodies[path]=body;
     tags[path]={type,etag:'W/"'+hash(body)+'"'};
   }
-  return {bodies,tags,order};
+  return {bodies,tags,order,client};
 }
 
 // Public URLs always describe the original text. Internally, address the
@@ -116,11 +119,11 @@ export async function bundleSiteModules() {
   const hash=text=>createHash('sha256').update(text).digest('hex');
   const {text,boards,bounds,paths,registry}=storeSlices(layout,hash);
   const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
-  const {programs,bodies:modules,shell}=await browserPrograms(sorted);
+  const pageSource=pages.outputFiles[0].text;
+  const {bodies,tags,order,client}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
+  const {programs,bodies:modules,shell}=client;
   const etags=Object.fromEntries(Object.entries(modules).map(([path,text])=>[path,'W/"'+hash(text)+'"']));
   const browser='const STUDY_PROGRAMS='+JSON.stringify(programs)+';\n';
-  const pageSource=pages.outputFiles[0].text;
-  const {bodies,tags,order}=renderIndex(pageSource,sorted,paths,layout,report,hash,programs);
   const main=unpack+browser+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+
     'const DECISION_FILES='+JSON.stringify(order)+';\n'+shell;
   const code=browser+reader.outputFiles[0].text;

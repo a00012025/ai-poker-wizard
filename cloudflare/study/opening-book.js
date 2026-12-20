@@ -39,3 +39,14 @@ export const stems={
 
 export const {bookDepths,openingID,openingPoints,bookSwitch,switchBook}=openingSource({stems,nodes});
 export const depths=bookDepths('multi');
+
+// The whole-range charts use public action totals. A hand needs the seat
+// across every stack and all seats at this stack, including the small blind.
+export function ladderDecisionIds({book,seat,depth,hand}){
+  const ids=new Set([openingID(book,depth,seat)]);
+  if(hand){
+    for(const d of bookDepths(book))ids.add(openingID(book,d,seat));
+    for(const p of openingSeats)ids.add(openingID(book,depth,p));
+  }
+  return [...ids];
+}

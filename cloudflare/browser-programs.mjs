@@ -8,13 +8,14 @@ const entries={
   preflop:{ranges:'ranges',ladder:'ladder','jam-lab':'jamLab','payout-lab':'payoutLab'},
   equity:{spectrum:'spectrum,renderSpectrum'},
   flops:{'family-explorer':'familyExplorer',links:'reportPreset',matchups:'matchups',families:'familyIndex',flops:'renderFlops'},
-  events:{solutions:'solutions','knockout-lab':'bountyLab',pressure:'explore,pressurePreset','strategy-panel':'strategyPreset'},
+  catalogue:{solutions:'solutions'},
+  events:{'knockout-lab':'bountyLab',pressure:'explore,pressurePreset','strategy-panel':'strategyPreset'},
   hands:{journey:'journey',table:'table',evidence:'renderEvidence'}
 };
 const folder=fileURLToPath(new URL('.',import.meta.url));
 const prefix='/study/code/';
 
-export async function browserPrograms(files){
+export async function browserPrograms(files,links){
   const inputs={root:'study-client.js'};
   for(const name of Object.keys(entries))inputs[name]='entry:'+name;
   const output=await build({
@@ -28,13 +29,21 @@ export async function browserPrograms(files){
           "export {"+names+"} from './study/"+file+".js';").join('\n'),
         resolveDir:folder,
       }));
+      // Use the server's own directory projection, so browsing seats never
+      // has to initialise the solver catalogue or the pressure matrices.
+      ctx.onLoad({filter:/\/study\/solution-links\.js$/},()=>({
+        contents:'export const solutionLinks=()=>('+JSON.stringify(links)+');',
+      }));
       ctx.onLoad({filter:/\/study\/data\.js$/},()=>({
         contents:"import {files} from './tool-files.js';export default files.$nodes"
       }));
       ctx.onLoad({filter:/\/study\/[^/]+\.json$/},({path})=>{
         const name=basename(path);
         if(!Object.hasOwn(files,name))throw Error('Unregistered browser table '+name);
-        return {contents:"import {files} from './tool-files.js';export default files["+JSON.stringify(name)+"]"};
+        // Reports can open without either solver catalogue. Keep each JSON
+        // import live when a later tool fills that same table in place.
+        const empty=Array.isArray(files[name])?'[]':'{}';
+        return {contents:"import {files} from './tool-files.js';export default (files["+JSON.stringify(name)+"]??="+empty+")"};
       });
     }}],
   });

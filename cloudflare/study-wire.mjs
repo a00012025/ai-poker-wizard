@@ -261,7 +261,7 @@ function packReplies({actions,combos,rows,kept},append){
 
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
-export function packStudy(files,{actionCounts,meta}={}){
+export function packStudy(files,{actionCounts,meta,report}={}){
   const groups={},plain={},chunks=[],decimals=dictionary();
   let offset=0,suits,replies;
   function append(text){
@@ -300,7 +300,7 @@ export function packStudy(files,{actionCounts,meta}={}){
   // Reach tokens recur in both suit decisions and joint deals.
   const width=decimals.values.reduce((n,s)=>Math.max(n,s.length),0);
   const pool=append(decimals.values.map(s=>s.padEnd(width)).join(''));
-  const header=stringify({digits,cards,groups,plain,suits,replies,pool,width,meta:meta&&packCatalogue(meta)})
+  const header=stringify({digits,cards,groups,plain,suits,replies,pool,width,report,meta:meta&&packCatalogue(meta)})
     .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
 }
@@ -309,7 +309,12 @@ export function packStudy(files,{actionCounts,meta}={}){
 // the expanded tables. A Worker only retains them for one synchronous request.
 export function unpackStudy(text,memo){
   const start=text.indexOf('\n')+1;
-  const {digits,cards,groups,plain,suits,replies,pool,width,meta}=JSON.parse(text.slice(0,start));
+  const {digits,cards,groups,plain,suits,replies,pool,width,meta,report}=JSON.parse(text.slice(0,start));
+  if(report){
+    const matches=plain['matchups.json'];
+    Object.defineProperty(matches,'$counts',{value:report.counts});
+    matches.forEach((row,i)=>Object.defineProperty(row,'$caller',{value:report.callers[i]}));
+  }
   if(meta){
     // Preserve the original field order, including slots still to arrive.
     // Menu predicates are non-enumerable, outside the public solver schema.

@@ -8,7 +8,7 @@ import {share} from './share.js';
 import {selectControl,keyItems,bar,facts,note} from './pair-grid.js';
 import {renderEvidence,frequencyText} from './evidence.js';
 import {classes as samples} from './hand-classes.js';
-import {openingSeats as seatList,bookDepths,bookTitle,openingID,ladderPath,switchBook,openingPoints,bookSwitch} from './opening-book.js';
+import {openingSeats as seatList,bookDepths,bookTitle,openingID,ladderPath,ladderDecisionIds,switchBook,openingPoints,bookSwitch} from './opening-book.js';
 export {depths} from './opening-book.js';
 
 const colors={fold:actionColors.fold,limp:actionColors.call,open:actionColors.raise,jam:actionColors.jam};
@@ -63,14 +63,9 @@ export function ladder(el,path){
   const state=preset||{...firstLadder};
   const names=items=>Object.fromEntries(items.map(v=>[v,v]));
   function draw({picker,focus,scroll}={}){
-    const {book,seat,hand,depth}=state;
-    const id=openingID(book,depth,seat);
-    const ids=new Set([id]);
-    if(hand){
-      for(const d of bookDepths(book))ids.add(openingID(book,d,seat));
-      for(const p of seatList)ids.add(openingID(book,depth,p));
-    }
-    withDecisions(el,[...ids],()=>{
+    const ids=ladderDecisionIds(state);
+    const id=ids[0];
+    withDecisions(el,ids,()=>{
       paint(id,picker===id);
       if(focus)el.querySelector(focus)?.focus({preventScroll:true});
       if(scroll&&innerWidth<800)el.querySelector('.duo aside').scrollIntoView({block:'nearest'});

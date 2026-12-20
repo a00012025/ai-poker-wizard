@@ -1,8 +1,6 @@
 import catalogue from './solutions.json' with {type:'json'};
-import tables from './icm.json' with {type:'json'};
-import nodes from './data.js';
-import {historyText} from './notation.js';
-import {seats} from './pair-grid.js';
+import {solutionLinks} from './solution-links.js';
+import {seatOrder as seats} from './notation.js';
 import {share} from './share.js';
 
 const pageSize=8;
@@ -15,41 +13,24 @@ const coverage={all:'全部配置',decisions:'有翻前決策',pressure:'有壓�
 const keys=['mode','field','remaining','shape','size','coverage'];
 const blank=()=>({...Object.fromEntries(keys.map(k=>[k,'all'])),page:1});
 const count=n=>n.toLocaleString('en-US');
-const signature=(tree,stacks)=>tree+'|'+stacks.join(',');
 const linkRoot='https://ai-poker-wizard.app/study/';
 const docLink=(name,path)=>'['+name+']('+linkRoot+path+'.md)';
 
-function inCourse(n){
-  if(n.street!=='preflop'||n.board)return false;
-  const moves=n.line[0]?n.line[0].split('-'):[];
-  const first=moves.findIndex(code=>code!=='F');
-  if(first>=0)return first>=6||moves[first]!=='C';
-  return moves.length>=6||!n.actions.some(a=>a.code==='C');
-}
-
 let inventory;
+const decisions=new Map();
 function rows(){
   if(inventory)return inventory;
-  const byTree=new Map();
-  for(const [id,n] of Object.entries(nodes)){
-    if(!inCourse(n))continue;
-    const key=signature(n.gametype,n.stacks);
-    if(!byTree.has(key))byTree.set(key,[]);
-    byTree.get(key).push(id);
-  }
-  const byId=new Map(tables.map(t=>[t.id,t]));
+  const links=solutionLinks();
   inventory=catalogue.flatMap(({solutions,...group})=>solutions.map(s=>{
-    const {gametype,mode,field,remaining,size,event}=group;
-    const pressure=byId.get('t'+s.id);
-    // ICM tables have a provider id rather than a gametype. Never reuse an
-    // ICM matrix for a PKO table with the same stack vector.
-    const hasPressure=mode==='ICM'&&pressure?.field===field&&pressure.remaining===remaining
-      &&pressure.stacks.join(',')===s.stacks.join(',')&&Number.isFinite(pressure.bf?.[47])
-      &&Number.isFinite(pressure.rp?.[47]);
-    const ids=byTree.get(signature(gametype,s.stacks))||[];
+    const {mode,field,remaining,size,event}=group;
+    const {pressure=null,lines=[]}=links[s.id]??{};
+    const ids=lines.map(line=>{
+      decisions.set(line.id,line);
+      return line.id;
+    });
     return {...s,mode:mode.toLowerCase(),field:event?'events':String(field||''),event,
       remaining:String(remaining||''),stage:group.stage,shape:shapes[s.shape],size,ids,
-      pressure:hasPressure?pressure.id:null};
+      pressure};
   }));
   // Keep each mode's most useful rows visible before the catalogue-only pages.
   const rank=r=>r.ids.length?0:r.pressure?1:2;
@@ -157,13 +138,10 @@ const treeHelp='Single 採單一尺寸，Multi 可有多種尺寸。兩種解樹
 const pressureHelp='泡沫因子（BF）是輸掉一筆籌碼的獎金損失，除以贏得同額籌碼的獎金增益。風險溢價（RP）表示考慮獎金後，打平所需的勝率增加幾個百分點。';
 const status=r=>[r.ids.length?'翻前 '+r.ids.length+' 個決策':'',r.pressure?'BF／RP 壓力表':'']
   .filter(Boolean).join(' · ')||coverage.missing;
-function decisionName(id){
-  const n=nodes[id];
-  return n.line[0].split('-').every(a=>!a||a==='F')?n.actor+' 第一家進池':historyText(n);
-}
+const decisionName=id=>decisions.get(id).label;
 function detailNote(r){
   if(!r.ids.length)return r.pressure?'這組有獎金壓力表，翻前決策尚未收錄。':'僅列配置，這組還沒有可讀的翻前決策或壓力表。';
-  if(r.limps&&r.ids.every(id=>['SB','BB'].includes(nodes[id].actor)))
+  if(r.limps&&r.ids.every(id=>['SB','BB'].includes(decisions.get(id).actor)))
     return '此樹只收錄盲位決策。非盲位的開池請選同碼量的「Multi · 限加注開池」。';
   return '這裡只列已收錄的行動線，未涵蓋整棵解樹。';
 }
@@ -183,7 +161,7 @@ export function solutionsText(parts=['solutions']){
     if(r.pressure)out.push(pressureHelp,docLink('BTN 對 BB 的壓力表',pressureLink(r)));
     if(state.node)out.push('目前選擇　'+docLink(decisionName(state.node),'spot/'+state.node));
     for(const seat of seats){
-      const ids=r.ids.filter(id=>nodes[id].actor===seat&&id!==state.node);
+      const ids=r.ids.filter(id=>decisions.get(id).actor===seat&&id!==state.node);
       if(ids.length)out.push('### '+seat,ids.map(id=>'- '+docLink(decisionName(id),'spot/'+id)).join('\n'));
     }
     out.push(docLink('回到這一頁',path(base)));
@@ -259,7 +237,7 @@ function preview(r,expanded){
 
 function seatPicker(r,actor){
   const top=Math.max(...r.stacks);
-  const active=new Set(r.ids.map(id=>nodes[id].actor));
+  const active=new Set(r.ids.map(id=>decisions.get(id).actor));
   const buttons=seats.map((seat,i)=>{
     const value=r.stacks[i];
     return `<button data-actor="${seat}" aria-pressed="${actor===seat}" ${active.has(seat)?'':'disabled'}
@@ -272,8 +250,8 @@ function seatPicker(r,actor){
 
 function detail(r,node){
   const current=node||r.ids[0];
-  const actor=nodes[current]?.actor;
-  const ids=r.ids.filter(id=>nodes[id].actor===actor);
+  const actor=decisions.get(current)?.actor;
+  const ids=r.ids.filter(id=>decisions.get(id).actor===actor);
   const entry=r.ids.length?`<div class="sol-path">
     ${picker(actor+' 的行動線',ids.map(id=>[id,decisionName(id)]),current,'data-decision')}
     <a class="sol-jump" href="/study/spot/${current}">看這手的策略 →</a>
@@ -351,7 +329,7 @@ export function solutions(el,parts=[]){
       draw('[data-table-id="'+tableId+'"]');
       if(id)reveal();
     }else if(actor){
-      view.state.node=view.selected.ids.find(id=>nodes[id].actor===actor);
+      view.state.node=view.selected.ids.find(id=>decisions.get(id).actor===actor);
       draw('[data-actor="'+actor+'"]');
     }
   };

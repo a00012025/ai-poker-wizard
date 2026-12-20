@@ -3,7 +3,7 @@ import {tools} from './navigation.js';
 import {toolAssets} from './tool-assets.js';
 import {firstBoard,firstJam,firstLadder,firstLine,firstPair} from './tool-starts.js';
 import {payoutDecisionIds} from './payout-decisions.js';
-import {openingID} from './opening-book.js';
+import {ladderDecisionIds} from './opening-book.js';
 import {pairIds} from './preflop-index.js';
 import {selectJam} from './jam-pressure.js';
 
@@ -30,9 +30,9 @@ export function initialAssets(paths,data){
       return group(pairIds(pair.depth,pair.opener,pair.defender,pair.level));
     }
     if(kind==='depth'||kind==='ladder'){
-      const [,seat,depth,,size]=parts;
-      const row=key?{seat,depth:+depth,book:size==='single'?'single':'multi'}:firstLadder;
-      return group([openingID(row.book,row.depth,row.seat)]);
+      const [,seat,depth,hand,size]=parts;
+      const row=key?{seat,depth:+depth,hand:hand==='all'?'':hand,book:size==='single'?'single':'multi'}:firstLadder;
+      return group(ladderDecisionIds(row));
     }
     if(kind==='equity')return decisionAssets(layout,key||firstBoard,parts[4]||'curve');
     if(kind==='line')return group([key||firstLine]);
@@ -44,11 +44,17 @@ export function initialAssets(paths,data){
   const defaults=Object.fromEntries(tools.map(([name])=>[name,initial([name])]));
   return {
     direct:path=>initial(path.split('/').slice(2)),
-    reader(lesson){
+    reader({lesson,opening}={}){
       const panels={};
       if(lesson?.jamStudy)panels.jam=initial(lesson.jamStudy.split('/'));
       if(lesson?.spectrum)panels.equity=initial(['equity',...lesson.spectrum]);
-      if(lesson?.nodeIds&&!lesson.openingStudy)panels.hands=urls([...toolAssets('hands'),...group([lesson.nodeIds[0]])]);
+      if(opening){
+        // The article can change book, seat or example before the first EV
+        // panel opens. Keep one URL per slice, including non-opening examples.
+        panels.hands=urls(toolAssets('hands'));
+        const ids=new Set([...Object.keys(opening.nodes),...lesson.nodeIds]);
+        panels.openings=Object.entries(Object.groupBy(ids,id=>paths[layout.chunks[id]]));
+      }else if(lesson?.nodeIds)panels.hands=urls([...toolAssets('hands'),...group([lesson.nodeIds[0]])]);
       if(lesson?.pressure)panels.pressure=urls(toolAssets('pressure'));
       if(lesson?.matchup||lesson?.family)panels.report=defaults[lesson.matchup?'matchups':'flops'];
       return {defaults,panels};

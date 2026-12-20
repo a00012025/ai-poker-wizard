@@ -4,6 +4,7 @@ import {actionColors,raiseShade} from './action-colors.js';
 import {share} from './share.js';
 import matches from './matchups.json' with {type:'json'};
 import {pathFor,reportHash,reportMetrics as metrics} from './links.js';
+import {sampleCounts} from './report-routes.js';
 import samples from './flops-data.json' with {type:'json'};
 import {families} from './flops.js';
 import {preview} from './families.js';
@@ -20,6 +21,11 @@ const potNames={SRP:'單加注底池', '3bet':'3bet pot','4bet':'4bet pot'};
 const pct=x=>x.toFixed(1)+'%';
 const get=(s,a=s.opener,b=s.defender)=>lookup(matches,s.depth,s.pot,a,b);
 const empty='尚未收錄這條單挑翻後行動線';
+let counts;
+export function reportSample(family){
+  counts??=matches.$counts??sampleCounts(samples);
+  return counts[family];
+}
 
 const palette=metric=>metric==='eq'?'eq':'raise';
 const shift=x=>Math.abs(x)<.05?'幾乎不變':(x>0?'上升':'下降')+' '+Math.abs(x).toFixed(1)+' 個百分點';
@@ -63,7 +69,7 @@ function explain(s,m){
   const {role,family,metric}=s;
   const {actor,groups,url}=m[role];
   const g=groups[family];
-  const {n,count}=samples['30-BTN-ip'].groups[family];
+  const {n,count}=reportSample(family);
   const play=initiative(m)===actor?'c-bet':role==='oop'?'donk bet':'面對過牌下注';
   const diff=g[metric]-groups.all[metric];
   const delta=Math.abs(diff)<.05?'相近':(diff>=0?'高':'低')+' '+Math.abs(diff).toFixed(1)+' 個百分點';

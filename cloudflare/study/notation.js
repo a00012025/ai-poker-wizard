@@ -1,5 +1,5 @@
 // Replay canonical histories in seat order. A hand that folded is never asked again.
-const order=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
+export const seatOrder=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
 export const suits={s:'♠️',d:'🔷',h:'❤️',c:'☘️'};
 export const boardText=(cards='')=>cards.replace(/[shdc]/g,s=>suits[s]);
 
@@ -25,7 +25,7 @@ export function stageText(n){
 const parts=line=>Array.isArray(line)?line:[line||''];
 const cardsOn=(n,street)=>street? (n.board||'').slice(0,street===1?6:8):'';
 function history(n){
-  const seats=n.positions||order;
+  const seats=n.positions||seatOrder;
   const line=parts(n.line);
   const active=new Set(seats);
   const actionable=new Set(seats);
