@@ -23,6 +23,7 @@ import {opposition,paths,reconstructionWarning} from './opposition.js';
 import {boardText} from './board.js';
 import {initialClass} from './hand-classes.js';
 import {lessonExample} from './learning.js';
+import {potText} from './pot-history.js';
 import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 
@@ -49,6 +50,8 @@ function spot(id,key){
         (r?pct(r.freq)+'　EV '+r.ev+'　比最佳少 '+(r.loss==null?'—':r.loss.toFixed(4))+' '+n.unit:mix?'約 '+pct(mix[i]):'未收錄');
     }).join('\n'),
     '僅限同節點比較 EV。翻後按實際到達的花色組合加權。未附 EV 的翻前牌按 5 個百分點一格近似。'];
+  const history=potText(n);
+  if(history)parts.push(history);
   if(n.mode==='PKO')parts.push('起始賞金（解庫 bb）　'+n.positions.map((s,i)=>s+' '+(n.bounties[i]??'—')).join(' / '));
   if(residual(n,hand))parts.push(residual(n,hand));
   if(!n.board&&(rows||mix)){

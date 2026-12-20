@@ -337,3 +337,88 @@ test('scrubbing and changing scenario interrupt a manual step without a delayed 
   assert.match(await page.locator('.community').innerText(),/K🔷/);
   assert.equal(await page.locator('.pot-size').innerText(),'底池 19.9bb');
 });
+
+test('the street shortcuts play the deal and the expandable pot rewinds to just the chosen payment',async t=>{
+  const p=await openTable(t,320);
+  const replay=p.locator('.replay');
+  const pot=replay.locator('.pot-size');
+  const table=await replay.locator('.table-scene').elementHandle();
+  const jump=selector=>replay.locator(selector).evaluate(el=>el.click());
+  const street=i=>jump('[data-street-start="'+i+'"]');
+  assert.equal(await replay.locator('[data-street-start]').count(),3);
+  await street(1);
+  assert.equal(await pot.innerText(),'底池 5.7bb');
+  assert.equal(await replay.locator('.community b:visible').count(),0);
+  await p.clock.runFor(940);
+  assert.equal(await replay.locator('.community .ink-d').count(),1);
+  assert.equal(await replay.locator('[data-step=play]').innerText(),'暫停');
+  await street(2);
+  assert.equal(await replay.locator('.community b:visible').count(),3);
+  await p.clock.runFor(1300);
+  assert.equal(await replay.locator('.community b:visible').count(),4);
+  assert.equal(await replay.locator('.table-scene').evaluate((e,t)=>e===t,table),true);
+  await jump('[data-pot-toggle]');
+  assert.match(await replay.locator('.pot-history').innerText(),/5\.2bb/);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+  await jump('[data-payment="9"]');
+  assert.equal(await pot.innerText(),'底池 14.7bb');
+  await p.clock.runFor(300);
+  assert.ok(await replay.locator('.flying-chip:visible').count());
+  await p.clock.runFor(830);
+  assert.equal(await pot.innerText(),'底池 19.9bb');
+  assert.equal(await replay.locator('.community b:visible').count(),3);
+  assert.equal(await replay.locator('[data-step=play]').innerText(),'繼續播放');
+  await jump('[data-payment="8"]');
+  await p.clock.runFor(150);
+  await scrub(p,0);
+  await p.clock.runFor(1200);
+  assert.equal(await pot.innerText(),'底池 2.5bb');
+  await replay.locator('.replay-head select').selectOption('3');
+  assert.equal(await replay.locator('[data-street-start="2"]').count(),0);
+  assert.equal(await replay.locator('[data-payment="9"]').count(),0);
+});
+
+test('reduced motion jumps to the start of the chosen street and holds until the reader continues',async t=>{
+  const p=await openTable(t,390,'reduce');
+  const replay=p.locator('.replay');
+  assert.equal(await replay.locator('[data-street-start]').count(),3);
+  await replay.locator('[data-street-start="1"]').evaluate(el=>el.click());
+  await p.clock.runFor(9000);
+  assert.equal(await replay.locator('.community b:visible').count(),3);
+  assert.equal(await replay.locator('.pot-size').innerText(),'底池 5.7bb');
+  assert.equal(await replay.locator('.playback input').inputValue(),'5');
+  assert.equal(await replay.locator('.in-motion').count(),0);
+});
+
+test('the visible scenario wraps the entire hand description and updates when changing the line at 320px',async t=>{
+  const p=await openTable(t,320);
+  const select=p.locator('.replay-head select');
+  const display=p.locator('.scene-choice');
+  assert.equal(await display.count(),1);
+  for(const index of [0,3]){
+    await select.selectOption(String(index));
+    const label=await display.innerText();
+    const current=await select.evaluate(el=>el.selectedOptions[0].text);
+    assert.equal(label.replace(/[\uFE0E\uFE0F]/g,''),current.replace(/[\uFE0E\uFE0F]/g,''));
+    assert.ok(await display.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.scrollHeight<=e.clientHeight+1));
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+  }
+});
+
+test('a late chip replay brings the entire table into view and the pot comparison follows reverse scrubbing',async t=>{
+  const p=await openTable(t,320);
+  await p.locator('[data-pot-toggle]').evaluate(e=>e.click());
+  const snap=p.locator('.snapshot');
+  const row=p.locator('[data-payment="9"]');
+  await row.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+  const before=await snap.boundingBox();
+  assert.ok(before.y<0);
+  await row.evaluate(e=>e.click());
+  const box=await snap.boundingBox();
+  assert.ok(box.y>=0&&box.y+box.height<=850);
+  assert.equal(await row.getAttribute('data-paid'),'false');
+  await p.clock.runFor(1020);
+  assert.equal(await row.getAttribute('data-paid'),'true');
+  await scrub(p,1);
+  assert.equal(await row.getAttribute('data-paid'),'false');
+});
