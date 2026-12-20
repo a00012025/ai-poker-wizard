@@ -26,7 +26,15 @@ export function bountyTable(field,{stacks,shape}){
   return {name,band,average,distribution,field,stacks,shape};
 }
 
+// The standard categories cover heads-up responses. A third player can
+// face the same final size behind different opens or intervening callers.
+function bountyLine(n){
+  return lineKey(n)??'multi-'+n.actor+'-'+events(n).filter(e=>e.code!=='F')
+    .map(e=>e.seat+e.code).join('.');
+}
+
 function order(line){
+  if(line.startsWith('multi-'))return 22;
   const [seat,opener]=line.split('-');
   if(!opener)return seats.indexOf(seat);
   if(opener==='BB3'||opener==='BTN4')return opener==='BB3'?20:21;
@@ -53,8 +61,7 @@ function catalogueIndex(){
   }
   for(const [id,n] of Object.entries(nodes)){
     if(n.mode!=='PKO'||n.board)continue;
-    const line=lineKey(n);
-    if(!line)continue;
+    const line=bountyLine(n);
     const table=tables.get(n.gametype+'/'+n.stacks);
     if(!table)continue;
     const {group,slot}=table;
@@ -100,6 +107,7 @@ function sample(id,hand,metric){
 }
 
 function decision({id,line}){
+  if(line.startsWith('multi-'))return historyText(nodes[id]);
   const n=nodes[id],last=events(n).filter(e=>e.code!=='F').at(-1);
   if(!last)return n.actor+' 首入池';
   if(last.code==='C')return lineName(line);
@@ -179,7 +187,7 @@ const notes='跟全下歸入跟注。差距先用原始頻率計算再四捨五�
 const diff=(a,b)=>Math.abs(a-b)*100;
 const pushFold=row=>[row.regular,row.knockout].every(s=>s&&
   s.n.actions.some(a=>actionKind(a)==='jam')&&s.n.actions.every(a=>['fold','jam'].includes(actionKind(a))));
-function observation({current,hand,action,metric,n}){
+function observation({current,hand,action,metric,n,line}){
   const {knockout:k,regular:r}=current;
   const who=n.actor+(hand?' 拿 '+hand:'');
   if(!r)return '一般賽未收錄相同尺寸的行動線，這裡只列出 PKO 的策略。';
@@ -205,7 +213,7 @@ function observation({current,hand,action,metric,n}){
     .map(key=>[key,k.parts[key]-r.parts[key]]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
   const [key,x]=shifts[0];
   if(Math.abs(x)<.01||k.n.actions.length<3&&r.n.actions.length<3)return main;
-  const label=metrics(lineKey(n))[key]||labels[key];
+  const label=metrics(line)[key]||labels[key];
   return main+'把其他行動拆開看，變化最大的是'+label+'，從一般賽的 '+pct(r.parts[key])+' 變成 PKO 的 '+pct(k.parts[key])+'。';
 }
 

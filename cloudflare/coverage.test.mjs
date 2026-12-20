@@ -21,7 +21,7 @@ test("count decisions once even when surfaced through different courses",()=>{
 test('the scope distinguishes complete opening books from partially sampled branches',()=>{
   const text=about();
   assert.match(text,/Multi Size[^。]*21/);
-  assert.match(text,/Single Size[^。]*16/);
+  assert.match(text,/Single Size[^。]*17/);
   assert.ok(text.includes('200bb'));
 });
 

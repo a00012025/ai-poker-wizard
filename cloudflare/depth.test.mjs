@@ -68,14 +68,15 @@ test('all complete supplemental openings are searchable by exact table and hand'
   const {classes}=await import('./study/hand-classes.js');
   const seats=nodes['c30-UTG'].positions.slice(0,-1);
   const published=[];
-  for(const [id,first] of Object.entries(fields)){
+  const available={...fields,...(await import('./study/cold-actions.json',{with:{type:'json'}})).default};
+  for(const [id,first] of Object.entries(available)){
     if(first.actor!=='UTG'||first.mode!=='ChipEV'||new Set(first.stacks).size!==1)continue;
     const stem=id.split('-')[0];
-    if(!seats.every(p=>fields[stem+'-'+p]))continue;
+    if(!seats.every(p=>available[stem+'-'+p]))continue;
     published.push(first.depth);
     for(const seat of seats){
       const key=stem+'-'+seat;
-      const n=fields[key];
+      const n=available[key];
       assert.equal(openingID('single',first.depth,seat),key);
       assert.equal(n.gametype,'MTTGeneral_8m',key);
       if(seat!=='SB')assert.ok(!n.actions.some(a=>a.code==='C'),key);
@@ -93,7 +94,7 @@ test('all complete supplemental openings are searchable by exact table and hand'
       }
     }
   }
-  assert.deepEqual(published.sort((a,b)=>a-b),[11,13,15,16,19,22,26,28,32,38,45,55,70,130,160,200]);
+  assert.deepEqual(published.sort((a,b)=>a-b),[11,13,15,16,19,22,26,28,30,32,38,45,55,70,130,160,200]);
   assert.deepEqual(bookDepths('single'),published);
 });
 

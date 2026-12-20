@@ -108,6 +108,20 @@ test('only current-stage decisions can be picked, and a change of average never 
   assert.ok(!bountyView(['bounty','k17128-BTN-BB3','all','raise']).timeline);
 });
 
+test('three-way PKO choices keep the actor, all active seats and actual prices',()=>{
+  const paired=bountyView(['bounty','cold-17138-CO-BB','all','call']);
+  assert.equal(paired?.current.regular?.id,'cold-17657-CO-BB');
+  assert.match(paired.lines[paired.line],/CO.*2bb.*SB.*5bb.*BB/);
+  assert.equal(Object.hasOwn(paired.actions,'enter'),false);
+  assert.match(lab.bountyText(['bounty',paired.id,'all','call']),/CO.*SB.*BB/);
+  const different=bountyView(['bounty','cold-17138-UTG-BB','all','fold']);
+  assert.match(different.lines[different.line],/UTG.*2bb.*SB.*4\.5bb.*BB/);
+  assert.equal(different.current.regular,null);
+  const opener=bountyView(['bounty','cold-17138-CO-back','all','fold']);
+  assert.match(opener.lines[opener.line],/CO.*2bb.*SB.*5bb.*CO/);
+  assert.notEqual(paired.line,opener.line);
+});
+
 test('an FT comparison never matches another permutation, stage or action history',()=>{
   const ft=Object.entries(nodes).filter(([,n])=>n.mode==='PKO'&&n.stage==='FT'&&!n.board);
   for(const [id,n] of ft){
