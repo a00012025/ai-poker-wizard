@@ -177,7 +177,7 @@ def main():
         return
     if not all(os.environ.get(k) for k in ("BOT_TOKEN","OWNER_CHAT_ID","ADMIN_CHAT_ID")):
         raise RuntimeError("Run via deploy.sh with Telegram settings")
-    from scripts import deploy_mcp, deploy_nodes
+    from scripts import deploy_mcp, deploy_nodes, deploy_site
     mcp = deploy_mcp.settings(ROOT / ".env.mcp")
     owner = mcp["APW_ALLOWED_TELEGRAM_ID"]
     if not os.getenv("OPENAI_API_KEY"):
@@ -252,12 +252,7 @@ def main():
                                  "service": NAME, "environment": "production"})
     attach_consumer(queue, headers)
     upload("/scripts/" + NAME + "/schedules", json=[{"cron": cron} for cron in jobs])
-    upload("/scripts/apw-site", files={
-        "metadata": (None, json.dumps({"main_module": "site.js", "compatibility_date": "2026-10-01"}),
-                     "application/json"),
-        "site.js": ("site.js", subprocess.check_output(
-            ["node", "bundle-site.mjs"], cwd=EDGE), "application/javascript+module"),
-    })
+    upload("/scripts/apw-site", files=deploy_site.bundle(EDGE))
     if args.bootstrap:
         upload("/domains", json={"hostname": "ai-poker-wizard.app",
                                  "zone_id": cfg["CLOUDFLARE_ZONE_ID"],

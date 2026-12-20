@@ -163,38 +163,35 @@ function html(path, title, content) {
     <footer><span>AI Poker Wizard · 僅供賽後使用</span><nav aria-label="頁尾">${links}</nav></footer></body></html>`;
 }
 
-import {studyText} from './study/documents.js';
-import {frame} from './study/navigation.js';
-import {topicData,searchData} from './study/browse.js';
-import {courseMap,syllabus} from './study/course-map.js';
-import {layout} from './study/layout.js';
-import {readingPage,readerData} from './study/reader.js';
-import {library,neighbors,chapters} from './study/catalog.js';
-import {tableStyle} from './study/table-style.js';
-import {readingStyle} from './study/reading-style.js';
-import {figureStyle} from './study/figure-style.js';
+// Workers consume the bytes before the native write resolves. This keeps
+// each download to one 64 KiB buffer, even with several slow readers.
+// Standard TransformStream (offline Node) queues references and needs copies.
+function studyScript(parts){
+  const native=typeof IdentityTransformStream==='function';
+  const stream=native?new IdentityTransformStream():new TransformStream();
+  const writer=stream.writable.getWriter();
+  void writeProgram(parts,writer,native);
+  return stream.readable;
+}
 
-// Encode only what the reader has requested. A cancelled download leaves no
-// full-size byte copy on the isolate. encodeInto never splits a UTF-8 character.
-function studyScript(){
+async function writeProgram(parts,writer,native){
   const encoder=new TextEncoder();
-  const {prefix,data,suffix}=STUDY_SCRIPT,parts=[prefix,data,suffix];
-  let index=0,offset=0;
-  return new ReadableStream({
-    pull(controller){
-      const text=parts[index];
-      const bytes=new Uint8Array(Math.min(65536,3*(text.length-offset)));
-      // Limit the input as well. One extra code unit keeps the low surrogate
-      // available if a pair begins at the boundary.
-      const {read,written}=encoder.encodeInto(text.slice(offset,offset+bytes.length+1),bytes);
-      controller.enqueue(bytes.subarray(0,written));
-      offset+=read;
-      if(offset===text.length){
-        offset=0;
-        if(++index===parts.length)controller.close();
+  const bytes=new Uint8Array(65536);
+  try{
+    for(const text of parts){
+      let offset=0;
+      while(offset<text.length){
+        // Include the low surrogate when a pair starts at the slice boundary.
+        const {read,written}=encoder.encodeInto(text.slice(offset,offset+bytes.length+1),bytes);
+        await writer.write(native?bytes.subarray(0,written):bytes.slice(0,written));
+        offset+=read;
       }
-    },
-  });
+    }
+    await writer.close();
+  }catch(error){
+    // A disconnected reader may have already aborted the writable side.
+    await writer.abort(error).catch(()=>{});
+  }
 }
 
 function currentScript(request,etag){
@@ -203,103 +200,63 @@ function currentScript(request,etag){
   return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===etag.slice(2));
 }
 
-const directories=new Map([
-  ['/study/topics.json',()=>topicData(STUDY_COVERAGE)],
-  ['/study/search.json',searchData],
-]);
+function studyResponse(body,type,status=200,etag){
+  return new Response(body, {
+    status,
+    headers: {
+      ...(etag?{ETag:etag}:{}),
+      "Content-Type":type+"; charset=utf-8",
+      "Cache-Control":status===503?"no-store":"public, max-age=60",
+      "Content-Security-Policy":"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
+    },
+  });
+}
 
-// Lesson construction reads some hands during module evaluation. Drop those
-// too. Rendering is synchronous and the script stream only reads packed text.
-STUDY_MEMO.clear();
-function fetchPage(request){
-  try{
-    if (!["GET", "HEAD"].includes(request.method)) {
-      return new Response(null, {status:405, headers:{Allow:"GET, HEAD"}});
-    }
-    const url=new URL(request.url);
-    const path = url.pathname.replace(/\/$/, "") || "/";
-    if (path === "/study" || path.startsWith("/study/") || ["/llms.txt","/study.md","/study.js"].includes(path)) {
-      const js = path==='/study.js';
-      const directory=directories.get(path);
-      const reader=js&&url.searchParams.get('reader')==='1';
-      const etag=reader?STUDY_READER.etag:STUDY_SCRIPT.etag;
-      const index=path==='/llms.txt'||path==='/study/llms.txt';
-      const key=index?'/study':path.replace(/\.md$/,'');
-      const doc=js||directory?null:studyText(key);
-      const type=index?'plain':js?'javascript':path.endsWith('.md')?'markdown':'html';
-      const cached=js&&currentScript(request,etag);
-      let body=null;
-      if(request.method!=='HEAD'&&!cached){
-        if(directory)body=JSON.stringify(directory());
-        else if(js)body=reader?STUDY_READER.code:studyScript();
-        else if(doc)body=type==='html'?studyPage(key,doc):doc;
-      }
-      if(doc||js||directory)return new Response(body, {
-        status:cached?304:200,
-        headers: {
-          ...(js?{ETag:etag}:{}),
-          "Content-Type": (directory?"application/json":"text/"+type)+"; charset=utf-8",
-          "Cache-Control": "public, max-age=60",
-          "Content-Security-Policy": "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-          "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
-        },
-      });
-    }
-    if (path === "/logo.png") {
-      return new Response(request.method === "HEAD" ? null : logo, {
-        headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400"},
-      });
-    }
-    const page = pages.get(path);
-    const [title, content] = page || ["找不到頁面", '<article><h1>找不到頁面</h1><a href="/">回到首頁</a></article>'];
-    return new Response(request.method === "HEAD" ? null : html(path, title, content), {
-      status: page ? 200 : 404,
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300",
-        "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-        "Referrer-Policy": "no-referrer",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  }finally{
-    STUDY_MEMO.clear();
+async function fetchPage(request){
+  if(!["GET","HEAD"].includes(request.method)){
+    return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
   }
+  const url=new URL(request.url);
+  const path=url.pathname.replace(/\/$/,"")||"/";
+  const head=request.method==="HEAD";
+  try{
+    if(path==='/study.js'){
+      const reader=url.searchParams.get('reader')==='1';
+      const etag=reader?STUDY_READER.etag:STUDY_ETAG;
+      const cached=currentScript(request,etag);
+      let body=null;
+      // Both imports are cached by the module loader. Never initialize the
+      // article catalog for a script download or the program for a cache hit.
+      if(!head&&!cached){
+        body=reader?STUDY_READER.code:studyScript((await import('./study-program.js')).default);
+      }
+      return studyResponse(body,'text/javascript',cached?304:200,etag);
+    }
+    if(path==='/study'||path.startsWith('/study/')||path==='/llms.txt'||path==='/study.md'){
+      const {renderStudy}=await import('./study-pages.js');
+      const page=renderStudy(path,head);
+      if(page)return studyResponse(page.body,page.type);
+    }
+  }catch{
+    return studyResponse(head?null:'學習資料暫時無法載入，請稍後重試。','text/plain',503);
+  }
+  if (path === "/logo.png") {
+    return new Response(request.method === "HEAD" ? null : logo, {
+      headers: {"Content-Type": "image/png", "Cache-Control": "public, max-age=86400"},
+    });
+  }
+  const page = pages.get(path);
+  const [title, content] = page || ["找不到頁面", '<article><h1>找不到頁面</h1><a href="/">回到首頁</a></article>'];
+  return new Response(request.method === "HEAD" ? null : html(path, title, content), {
+    status: page ? 200 : 404,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 export default {fetch:fetchPage};
-
-function initialView(path,html,lesson){
-  if(lesson)return frame(lesson.topic?'map':'advanced',readingPage(lesson,neighbors(lesson))+
-    '<details class="policy"><summary>圖表數值與解庫來源</summary><article class="document">'+html+'</article></details>');
-  if(path==='/study')return frame('map',courseMap()+
-    '<details class="policy"><summary>全部課程文字索引</summary><article class="document">'+html+'</article></details>');
-  return frame('', '<article class="document">'+html+'</article>');
-}
-
-function studyPage(path,doc){
-  const lesson=path.startsWith('/study/lesson/')&&library.find(l=>l.id===path.slice(14));
-  const light=lesson||path==='/study';
-  const escaped=doc.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  const html=escaped.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>')
-    .replace(/^# (.+)$/gm,'<h1>$1</h1>').replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>');
-  let page=initialView(path,html,lesson),payload='';
-  if(light){
-    // The document remains readable without JS. Native links still work
-    // before the interactive controls have their handlers.
-    page=page.replace(/<(button|input|select)\b/g,'<$1 inert data-pending');
-    const state=lesson?readerData(lesson):{chapters:chapters.map((_,i)=>syllabus(i))};
-    const json=JSON.stringify({...state,doc,aliases:library.map(l=>l.id)}).replaceAll('<','\\u003c');
-    payload='<script type="application/json" id="reader-data">'+json+'</script>';
-  }
-  return `<!doctype html><html lang="zh-Hant"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1019"><link rel="icon" href="/logo.png">
-<title>${escaped.split('\n')[0].slice(2)} · AI Poker Wizard</title>
-<link rel="alternate" type="text/markdown" href="${path}.md">
-<link rel="canonical" href="https://ai-poker-wizard.app${path}">
-<meta name="description" content="依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。">
-<style id="reader-style">${layout}${lesson?tableStyle+readingStyle+figureStyle:''}</style>
-<style id="paper">.support{display:none}[data-pending]{opacity:.6}</style>
-<script type="module" src="/study.js${light?'?reader=1':''}"></script></head>
-<body><div id="app">${page}</div>${payload}</body></html>`;
-}

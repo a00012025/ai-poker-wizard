@@ -10,7 +10,7 @@ import {pathToFileURL} from "node:url";
 // non-ASCII code units so one localized regex cannot widen a 20 MiB script.
 const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
 
-export async function bundleSite() {
+export async function bundleSiteModules() {
   // Include the same immutable snapshots only once in the Worker upload.
   const files=new Map();
   const decisions=new Set();
@@ -38,15 +38,19 @@ export async function bundleSite() {
     entryPoints:[new URL("study/reader-boot.js",import.meta.url).pathname],
     bundle:true,format:"esm",target:"es2022",write:false,minify:true,charset:"utf8",
   });
-  const result = await build({
+  const pages = await build({
     plugins,
-    entryPoints: [new URL("site.js", import.meta.url).pathname],
+    entryPoints: [new URL("study-pages.js", import.meta.url).pathname],
     bundle: true,
     target: "es2022",
     format: "esm",
     minify:true,charset:"utf8",
-    loader: {".png": "binary"},
     write: false,
+  });
+  const entry=await build({
+    entryPoints:[new URL('site.js',import.meta.url).pathname],
+    bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
+    loader:{'.png':'binary'},external:['./study-pages.js','./study-program.js'],
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
   const report=census([...decisions].flatMap(name=>Object.values(files.get(name))));
@@ -54,16 +58,39 @@ export async function bundleSite() {
   const prefix='const STUDY_DATA=('+unpackStudy.toString()+')(String.raw`';
   const suffix='`);\n'+client.outputFiles[0].text;
   const version=createHash('sha256').update(prefix).update(data).update(suffix).digest('hex');
-  const script=JSON.stringify({prefix,data,suffix,etag:'W/"'+version+'"'});
   const code=reader.outputFiles[0].text;
   const readerVersion=createHash('sha256').update(code).digest('hex');
   const lightweight=JSON.stringify({code,etag:'W/"'+readerVersion+'"'});
-  const preamble='const STUDY_COVERAGE='+JSON.stringify(report)+';const STUDY_READER='+lightweight+
-    ';const STUDY_MEMO=new Map();const STUDY_SCRIPT='+script+';const STUDY_DATA=('+
-    unpackStudy.toString()+')(STUDY_SCRIPT.data,STUDY_MEMO);\n';
-  return Buffer.from(ascii(preamble+result.outputFiles[0].text));
+  // The program and the renderer share one immutable Worker text module.
+  // The entry can validate either ETag before importing either large module.
+  const wire='import DATA from "./study-data.txt";\n';
+  const renderer=wire+'const STUDY_COVERAGE='+JSON.stringify(report)+
+    ';const STUDY_MEMO=new Map();const STUDY_DATA=('+unpackStudy.toString()+')(DATA,STUDY_MEMO);\n';
+  return {
+    'site.js':'const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+version+'"')+
+      ';\n'+entry.outputFiles[0].text,
+    'study-pages.js':renderer+pages.outputFiles[0].text,
+    'study-program.js':wire+'export default ['+JSON.stringify(prefix)+',DATA,'+JSON.stringify(suffix)+'];\n',
+    'study-data.txt':data,
+  };
+}
+
+// Offline previews and browser tests load a single data: URL. Bundle the same
+// four public modules in memory, including their dynamic imports.
+export async function bundleSite(){
+  const modules=await bundleSiteModules();
+  const result=await build({
+    entryPoints:['./site.js'],bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
+    plugins:[{name:'offline-site',setup(ctx){
+      ctx.onResolve({filter:/^\.\//},({path})=>({path:path.slice(2),namespace:'site'}));
+      ctx.onLoad({filter:/.*/,namespace:'site'},({path})=>({
+        contents:modules[path],loader:path.endsWith('.txt')?'text':'js',
+      }));
+    }}],
+  });
+  return Buffer.from(ascii(result.outputFiles[0].text));
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  process.stdout.write(await bundleSite());
+  process.stdout.write(process.argv[2]==='--modules'?JSON.stringify(await bundleSiteModules()):await bundleSite());
 }
