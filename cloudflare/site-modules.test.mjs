@@ -30,13 +30,13 @@ async function install(t,failure){
   });
   t.after(()=>hook.deregister());
   const {default:site}=await import(root+'site.js');
-  return {loaded,open:(path,method='GET',headers={})=>site.fetch(
+  return {loaded,dynamic:async path=>(await import(root+'study-pages.js')).renderStudy(path,false),open:(path,method='GET',headers={})=>site.fetch(
     new Request('https://ai-poker-wizard.app'+path,{method,headers}))};
 }
 
 test('the entry can serve static pages, reader, HEAD and conditional requests without the study tables',async t=>{
   const {loaded,open}=await install(t);
-  assert.deepEqual(Object.keys(parts).sort(),['site.js','study-data.txt','study-pages.js','study-program.js']);
+  assert.deepEqual(Object.keys(parts).sort(),['site.js','study-data.txt','study-index.js','study-pages.js','study-program.js']);
   for(const path of ['/','/privacy/','/support','/logo.png','/study.js?reader=1']){
     assert.equal((await open(path)).status,200,path);
   }
@@ -52,6 +52,34 @@ test('the entry can serve static pages, reader, HEAD and conditional requests wi
   }
   assert.equal((await open('/study.js','POST')).status,405);
   assert.deepEqual(loaded,['site.js']);
+});
+
+test('the course map, directories and LLM index open without the solver and match a live render',async t=>{
+  const {loaded,open,dynamic}=await install(t);
+  const paths=['/study','/study.md','/study/search.json','/study/topics.json','/study/llms.txt','/llms.txt'];
+  const entries=new Map();
+  for(const path of paths){
+    const head=await open(path,'HEAD');
+    assert.equal(head.status,200);
+    assert.equal(head.body,null);
+    const tag=head.headers.get('etag');
+    assert.ok(tag);
+    assert.equal((await open(path,'GET',{'If-None-Match':tag})).status,304);
+  }
+  assert.deepEqual(loaded,['site.js']);
+  for(const path of paths){
+    const page=await open(path);
+    const body=await page.text();
+    assert.equal(page.headers.get('etag'),'W/"'+createHash('sha256').update(body).digest('hex')+'"');
+    entries.set(path,{type:page.headers.get('content-type').split(';')[0],body});
+  }
+  assert.deepEqual(loaded.sort(),['site.js','study-index.js']);
+  for(const [path,{body,type}] of entries){
+    const live=await dynamic(path);
+    assert.equal(live.type,type);
+    assert.ok(body===live.body,path);
+  }
+  assert.equal((await open('/study-index.js')).status,404);
 });
 
 test('streams and concurrent page requests reuse the same text module without decoding it for downloads',async t=>{
@@ -114,7 +142,8 @@ test('multipart and self-contained Workers agree on public responses and UTF-8 b
 test('a failed page module leaves the public site and independent downloads available',async t=>{
   const {open}=await install(t,'study-pages.js');
   for(const method of ['GET','HEAD']){
-    const bad=await open('/study',method);
+    assert.equal((await open('/study',method)).status,200);
+    const bad=await open('/study/lesson/core-rfi',method);
     assert.equal(bad.status,503);
     assert.equal(bad.headers.get('cache-control'),'no-store');
     assert.doesNotMatch(await bad.text(),/fixture detail/);

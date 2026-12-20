@@ -1,4 +1,4 @@
-"""Only the compiler's four public module bodies may enter the site upload."""
+"""Only the compiler's five public module bodies may enter the site upload."""
 import json
 
 import pytest
@@ -8,7 +8,7 @@ from scripts import deploy_site
 
 @pytest.mark.parametrize("change", ["extra", "missing", "empty", "number", "binary"])
 def test_unexpected_site_output_is_not_uploaded(tmp_path, monkeypatch, change):
-    parts = {name: "module" for name in ("site.js", "study-pages.js", "study-program.js", "study-data.txt")}
+    parts = {name: "module" for name in ("site.js", "study-index.js", "study-pages.js", "study-program.js", "study-data.txt")}
     if change == "extra":
         parts["scratch.txt"] = "must stay local"
     if change == "missing":

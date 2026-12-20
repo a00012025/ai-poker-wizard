@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 
-_FILES = ("site.js", "study-pages.js", "study-program.js", "study-data.txt")
+_FILES = ("site.js", "study-index.js", "study-pages.js", "study-program.js", "study-data.txt")
 
 
 def bundle(edge: Path) -> dict:
