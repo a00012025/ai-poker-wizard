@@ -331,7 +331,7 @@ export function sliceStudy(files){
   // retains every path for direct preloads, the shell needs only the roots.
   append('meta',packStudy({},{meta}));
   if(boards.paths)append('meta-boards',packStudy({},{meta:boards}));
-  return {data:parts.join(''),index,manifest,chunks,related,paths,versions,rootPaths};
+  return {data:parts.join(''),index,manifest,chunks,related,paths,versions,rootPaths,reportSpreads:spreadMenu.spreads};
 }
 
 // Both functions are embedded by bundle-site. Merge only existing containers

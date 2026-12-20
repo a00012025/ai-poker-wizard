@@ -13,7 +13,7 @@ before(async()=>{
 });
 after(()=>browser?.close());
 
-async function open(t,selection,width){
+async function open(t,selection,width,article){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
   t.after(()=>page.close());
   const errors=[],chunks=[],preflop=[];
@@ -26,7 +26,13 @@ async function open(t,selection,width){
     const r=await site.fetch(new Request(url));
     await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
   });
-  await page.goto(origin+path+selection);
+  await page.goto(origin+(article??path+selection));
+  if(article){
+    assert.deepEqual(chunks,[]);
+    const assets=await page.locator('#reader-data').evaluate(el=>JSON.parse(el.textContent).preload.panels.report);
+    assert.equal(assets.filter(s=>s.includes('/spread-80-4bet/')).length,1);
+    await page.locator('[data-material=report]>summary').click();
+  }
   const panel=page.locator('[data-spread-panel]');
   await panel.waitFor({timeout:5000});
   async function check(addr){
@@ -37,7 +43,7 @@ async function open(t,selection,width){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
   }
-  return {page,panel,chunks,preflop,check};
+  return {page,panel,chunks,preflop,check,errors};
 }
 
 test('opening a mobile report defers the spread, follows the family and shares only its active example',async t=>{
@@ -95,6 +101,17 @@ test('opening a mobile report defers the spread, follows the family and shares o
   await summary.click();
   await check(ip);
   assert.deepEqual(chunks,['spread-80-4bet']);
+});
+
+test('an article requesting the matched pair announces the spread to its report panel without loading it on entry',async t=>{
+  const {page,panel,chunks,preflop,errors}=await open(t,'',320,'/study/lesson/fourbet-texture-checked');
+  assert.deepEqual(chunks,['spread-80-4bet']);
+  assert.deepEqual(preflop,[]);
+  assert.deepEqual(errors,[]);
+  await panel.locator('[data-spread-pick=matched][aria-pressed=true]').waitFor();
+  assert.match(await panel.innerText(),/67\.64%/);
+  assert.equal(new URL(page.url()).pathname,'/study/lesson/fourbet-texture-checked');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
 });
 
 test('an expanded link lands on the report comparison and returns the same example in Markdown',async t=>{

@@ -41,7 +41,9 @@ export function initialAssets(paths,data){
       return group(ladderDecisionIds(row));
     }
     if(kind==='report'&&parts.at(-2)==='spread'){
-      const asset=data['matchups.json']?.$spreads?.[parts.slice(1,6).join('/')];
+      // Static articles use the build index. The Worker only has the active menu.
+      const spreads=data.$spreads??data['matchups.json']?.$spreads;
+      const asset=spreads?.[parts.slice(1,6).join('/')];
       return asset?[asset]:[];
     }
     if(kind==='turns')return group(turnIds(parts));
@@ -59,7 +61,7 @@ export function initialAssets(paths,data){
   const defaults=Object.fromEntries(tools.map(([name])=>[name,initial([name])]));
   return {
     direct:path=>initial(path.split('/').slice(2)),
-    reader({lesson,opening}={}){
+    reader({lesson,opening}={},report){
       const panels={};
       if(lesson?.approachStudy)panels.approach=initial(lesson.approachStudy.split('/'));
       if(lesson?.thirdStudy)panels.third=initial(lesson.thirdStudy.split('/'));
@@ -73,7 +75,8 @@ export function initialAssets(paths,data){
         panels.openings=Object.entries(Object.groupBy(ids,id=>paths[layout.chunks[id]]));
       }else if(lesson?.nodeIds)panels.hands=urls([...menus(lesson.nodeIds),...group([lesson.nodeIds[0]])]);
       if(lesson?.pressure)panels.pressure=urls(toolAssets('pressure'));
-      if(lesson?.matchup||lesson?.family)panels.report=defaults[lesson.matchup?'matchups':'flops'];
+      if(report)panels.report=initial(report.split('/'));
+      else if(lesson?.family)panels.report=defaults.flops;
       return {defaults,panels};
     }
   };

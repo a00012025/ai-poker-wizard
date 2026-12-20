@@ -19,7 +19,7 @@ const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString
 // the Worker. The source compiled here is our bundle, never request input.
 async function renderIndex(source,files,paths,layout,coverage,hash){
   const inputs=Object.defineProperties({...files},{
-    $chunks:{value:layout.chunks},$related:{value:layout.related},
+    $chunks:{value:layout.chunks},$related:{value:layout.related},$spreads:{value:layout.reportSpreads},
   });
   const {publication,studySources,solutionLinks,turnShapes,bookStyle,readerMenu}=compileFunction(source+'\nreturn studyPages;',
     ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA'])(paths,coverage,inputs);
