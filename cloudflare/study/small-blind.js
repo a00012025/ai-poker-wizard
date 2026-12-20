@@ -1,5 +1,6 @@
 import nodes from './data.js';
 import {opposition} from './opposition.js';
+import {gap,pct} from './frequency.js';
 
 const key=(op,line)=>'d30-'+op+'-SB-'+line;
 const coFirst=['CO','UTG'];
@@ -8,6 +9,11 @@ const chart=(label,rows,unit='%')=>({label,rows,unit});
 const round=x=>+x.toFixed(1);
 const percent=x=>round(x*100);
 const group=(op,hero,code,line='3jam')=>opposition(nodes[key(op,line)],hero).find(g=>g.code===code);
+function afterSmall(op,hero,code,hands){
+  const kept=group(op,hero,code,'3').kept;
+  return +kept.reduce((v,h)=>v+(hands.includes(h.name)?h.w:0),0).toFixed(2);
+}
+const callGaps=hands=>hands.flatMap(h=>earlyFirst.map(p=>[p+' '+h,gap(key(p,'3jam'),h,'C','F')]));
 const vs=(op,hero,code,hand)=>percent(group(op,hero,code).kept.find(h=>h.name===hand).eq);
 const eq=(op,hero,code='C',line)=>percent(group(op,hero,code,line).eq);
 const response=(op,hero,code,line)=>percent(group(op,hero,code,line).share);
@@ -54,6 +60,13 @@ export const smallBlind=[
         '對 CO 原解 AA 全部加到 7.5bb。可是平跟有 11.550bb，小加注 11.555bb，差 0.005bb。對 UTG 卻差 0.865bb。這兩手都是純 3bet，慢打一次要付的代價差得很多。',
         '為什麼對 CO 平跟和加注這麼接近？先看還沒行動的 BB。假設 SB 拿 AA 只跟，移除底牌後，BB 對 CO 這條線直接推約 12.8%，對 UTG 只有約 4.5%。平跟能讓 BB 主動把底池打大，這是慢打可能獲利的原因之一。兩條線連開池範圍也不同，不能把 EV 差全部歸給 BB。',
       ],chart:actionEV('AA')},
+      {title:'小加注多留下的錢，從哪幾手來？',paragraphs:[
+        '先不指望有人推回來。CO 開到 2.1bb，遇到 SB 加到 7.5bb，大盲蓋。QJs 和 JTs 原本面對全下都要棄牌，這裡卻各有四組全部平跟。連 44 也有 88% 跟，六組乘上 88% 就是 5.28 組。',
+        '這幾手不含 A，SB 拿走兩張 A 也不會減少它們。每次 CO 跟進來，翻牌以前就先多放了 5.4bb。再把 CO 拿 66、77 會直接推回來的十二組加進考量，小尺寸同時容得下兩種反抗。',
+        '換到 UTG，JTs 只跟約 14%，KJo 已經全棄。對手如果連面對小加注也不太肯用這一段跟進，拿 AA 平跟等後面的人出手就更值得比較。還要核對大盲會不會加，不能假定他一定幫忙。'
+      ],chart:{label:'大盲蓋，CO 面對 7.5bb 願意平跟的組合',unit:' 組',colors:'call',after:1,
+        rows:['44','QJs','JTs','KJo'].map(h=>[h,afterSmall('CO','AA','C',[h])]),
+        insight:'這四手面對全下都蓋，面對小加注合計還有約十八組會跟。先把能多收一筆的牌點出來，再評估翻後讓它們追上的成本。'}},
     ],
     rule:'拿強牌比較尺寸，分開看被接的機會、被接時能贏多少、還有哪些人可以再放錢。只比第二項容易推過頭。',
     transfer:'SB 加到 7.5bb，CO 平跟和再推的兩段範圍，哪一段讓 AA 的攤牌勝率比較低？',
@@ -62,7 +75,7 @@ export const smallBlind=[
   {
     ...setup('66','3bet jam',squeeze),id:'sb-six',
     title:'兩家都蓋快七成，66 怎麼一邊推、一邊跟？',
-    intro:'30bb 小盲拿 66，前面一家開到 2.1bb，其他人都蓋了。UTG 開池時，66 全部平跟，換成 CO 卻全部推。是因為 CO 開得寬，所以比較容易打蓋他嗎？',
+    intro:'30bb，前面一家開到 2.1bb，一路蓋到拿 66 的小盲，身後還有大盲。UTG 開池時，66 全部平跟，換成 CO 卻全部推。是因為 CO 開得寬，所以比較容易打蓋他嗎？',
     question:'SB 拿 66 推，BB 蓋。移除兩張 6 以後，UTG 和 CO 面對這一推的蓋牌率差多少？',
     feedback:'UTG 約蓋 69.7%，CO 約 69.4%。比起打蓋多幾組，這手更值得看的是剩下那三成到底是誰。',
     sections:[
@@ -82,6 +95,13 @@ export const smallBlind=[
         '原解裡 SB 推對 CO 有 1.007bb，對 UTG 有 0.134bb。前面的簡算假設 BB 一定蓋，但實際上 BB 可以先挑牌跟注，開池者再決定要不要接。即使最後只剩單挑，各種手牌走到這裡的權重也未必跟簡算一樣。兩種估算相減，不能直接當成 BB 造成的成本。',
         '最後把平跟的 EV 放回來。對 UTG 跟有 0.517bb，硬推少 0.383bb。對 CO 跟 1.005、加到 7.5 有 1.006、推 1.007bb。雖然表上看起來純推，改成跟只差 0.002bb。',
       ],chart:actionEV('66')},
+      {title:'55 怎麼會願意接一手大它一點的牌？',paragraphs:[
+        '坐回 CO。你只看得到 SB 推 30bb 和大盲棄牌，看不到對手正好有 66。面對 CO，SB 的推牌裡還有 44、33、22 的一部分，還有不少要追過 55 的兩張高牌。CO 拿 55 跟注，算完整段剛好多約 0.014bb。',
+        '換成 UTG 開，SB 的 22 到 77 全都沒有直接推。UTG 拿 55 已經等不到那些較小的對子來付錢，連 77 跟注也要少賺約 0.24bb。這就是為什麼同一組 66，在兩桌被接以後的處境差這麼多。',
+        '如果你觀察到 CO 拿 55 常棄、卻用 77 照接，應該先往下修自己拿 66 推的價值。原本推跟平跟只差千分之幾個大盲，這類改變就值得重新評估。'
+      ],chart:{label:'換到開池者，面對 SB 推，跟注比棄牌多賺多少？',unit:'bb',after:1,
+        rows:callGaps(['55','77']),
+        insight:'這次比較的是開池者對小盲整段全下的決定。55 在 CO 幾乎打平，到了 UTG 已經要明確棄牌。'}},
     ],
     rule:'兩家棄牌率接近時，先比較各自的跟注範圍裡有多少高於 66 的口袋對。再算推比平跟多賺多少，才能判斷選錯的代價。',
     transfer:'如果 CO 只把 55 改成蓋，這六組每次碰到大約少賺多少？先假設 BB 已經蓋。',
@@ -110,7 +130,7 @@ export const smallBlind=[
       ])},
       {title:'結果走全下的卻是 A5s',paragraphs:[
         '對 CO，A5s 約 57% 推、43% 平跟，兩個都是 0.475bb。ATo 推有 0.924bb，幾乎是它的兩倍，卻完全不推。原因可以先從另外兩個選擇找。ATo 平跟和加到 7.5bb 都有 0.926bb，A5s 如果加到 7.5bb 只剩 0.364bb。',
-        'ATo 對 CO 會蓋給全下的牌，攤牌勝率約 64.2%，像 KTo、QTo 都受 ATo 壓制。A5s 對會蓋的牌只有 55.8%。打蓋同一批牌，ATo 放棄的有利對抗更多。至於平跟以後能實現多少勝率，還要看 BB 和翻後行動。',
+        'ATo 對 CO 會蓋給全下的牌，攤牌勝率約 64.2%，A5s 只有 55.8%。再挑一手 JTs 檢查。CO 會蓋給推，面對 7.5bb 卻全跟。ATo 留住它，兩邊中 T 還能贏踢腳，攤牌約有 67%。A5s 也領先，但只剩約 55%。這是兩手放棄全下以後，能得到的好處之一。',
         '把位置換到 UTG，A5s 平跟 0.268bb，推 0.244bb。ATo 推甚至變成負 0.102bb。都擋一張 A，真正要去數的還是對方有哪些牌開得進來。',
       ],chart:actionEV('A5s')},
       {title:'換成 BTN 開池，為什麼 A5s 在小盲推，到了大盲卻跟？',paragraphs:[
@@ -149,6 +169,14 @@ export const smallBlind=[
         '被平跟還有翻後能打。ATo 對 UTG 願意跟 7.5bb 的範圍有約 45% 攤牌勝率，對 CO 平跟那段約 53.3%。能實現多少要看翻後策略，但被跟不代表立刻損失 7bb。',
         '回到 SB 最初的決策，對 UTG 加注跟平跟都是 0.205bb，對 CO 都是 0.926bb。第一步可以有很大的簡化空間，第二步如果把對手位置忘了，代價卻很大。',
       ],chart:actionEV('ATo')},
+      {title:'CO 也會推 AJo，ATo 靠誰把勝率拉回來？',paragraphs:[
+        '先扣掉手上的 A 和 T。CO 推回來的牌中，還有九組 AJo，ATo 碰到它們只剩約 27%。光看到對手打得寬就接，會把這一段的成本漏掉。',
+        '接著拆 KQ。CO 的不同花 KQ 約 61% 推，十二組留下 7.32 組，同花的四組全推。ATo 碰到這兩類都有五成多。再來是 55 到 77，ATo 雖然落後，卻還有兩張高牌，約 45% 到 47% 的攤牌勝率也高過這次跟注的 36.3% 門檻。',
+        'UTG 的這兩段加起來都沒有一組回推。若遇到只肯拿大 A 和高口袋對打回來的 CO，先檢查 KQ 和中小對還剩多少。對手坐在 CO，回推的牌卻可能更接近前位。'
+      ],chart:{label:'SB 拿 ATo，兩家 4bet 全下的加權組合數',unit:' 組',colors:'jam',after:1,
+        rows:[['KQ',['KQs','KQo']],['55–77',['55','66','77']]].flatMap(([name,hands])=>
+          earlyFirst.map(p=>[p+' '+name,afterSmall(p,'ATo','RAI',hands)])),
+        insight:'UTG 有在開這些牌，遇到 7.5bb 卻主要跟注或棄牌。從全下範圍消失的正是能幫 ATo 跨過跟注門檻的對手。'}},
     ],
     rule:'要拿一手牌做非全下 3bet，先替它寫好被推時怎麼辦。把對手回推的範圍、跟注門檻跟同一格的行動 EV 對起來。',
     transfer:'如果 CO 少了幾組會推的牌，讓 ATo 只剩 35% 勝率，SB 已經放了 7.5bb，還接嗎？',
@@ -175,6 +203,13 @@ export const smallBlind=[
         '假設 SB 拿 JTs 只跟，BB 對 CO 這條線約 15.5% 直接推，換 UTG 只有約 5.1%。同花連張再好打，碰到 squeeze 也可能連翻牌都看不到。SB 直接推可以避免這個問題，卻仍有可能被 BB 拿強牌接。',
         '對 UTG 原解 JTs 跟有 0.355bb，推只剩 0.268bb。把位置換回去的時候，別只換開池範圍，連後面那家怎麼回應也一起換掉。',
       ],chart:actionEV('JTs')},
+      {title:'J 旁邊換成 K 或 Q，應該更常推嗎？',paragraphs:[
+        '對 UTG，小盲拿 KJs、QJs 都推，JTs 卻跟。UTG 拿 AJs 面對 30bb 全下，原解全部棄牌。KJs 和 QJs 都能把一手同樣中 J 卻有更大踢腳的牌趕走，還能擋掉一部分 AK 或 AQ。JTs 沒有這兩個點數。',
+        '換成 CO，AJs 會全接，連 AJo 都接。小盲的 KJs 反而全部平跟，QJs 一半左右推，JTs 才變成全推。KJs 如果只跟，遇到 CO 拿 KTo 或 QJs，兩家一起中 K 或 J 時都還能收錢。JTs 比較想讓其中一部分現在就走。',
+        '即使如此，對 CO 用 KJs 推也只比平跟少約 0.002bb。把這三格攤開，是為了找哪幾手牌改變了去留。頻率上的兩個極端，未必代表同樣極端的損失。'
+      ],chart:{label:'30bb，小盲同花帶 J 的三手牌有多常直接推？',unit:'%',colors:'jam',after:1,
+        rows:['KJs','QJs','JTs'].flatMap(h=>earlyFirst.map(p=>[p+' '+h,pct(key(p,'2'),a=>a.code==='RAI',h)])),
+        insight:'對 UTG，加強踢腳，推的比例上升。對 CO，三手牌的順序反了過來。要連同對手的接推邊界和自己平跟能留下的牌一起讀。'}},
     ],
     rule:'比較兩手同花連張，先找哪些口袋對比一手的兩張牌都大，卻比另一手的兩張牌都小，再找哪些高牌會反過來壓制它。兩個方向都要按組合數加權。',
     transfer:'如果 CO 拿 AJo 會蓋給推，對 JTs 和 87s 哪一手幫助比較大？先只算真的遇到 AJo 的時候。',
@@ -201,6 +236,13 @@ export const smallBlind=[
         '有趣的是對 UTG 跟、加到 7.5、推，三個選項顯示出來全部都是 1.303bb。走小加注碰到 UTG 推，SB 還能補 22.5 去分 62bb。原解這一步 call 比 fold 多 1.042 − 0.048 = 0.994bb。這個 UTG 推回來的範圍，跟剛才 UTG 接推的範圍要分開。',
         '換 CO 開池，AQo 全部推。平跟有 2.697bb，推有 3.541bb，加到 7.5 也有 3.449bb。實戰如果對手不肯拿 AJo 接 30bb，卻願意拿它回推小 3bet，就值得重算小加注多留下這幾組牌能增加多少價值。',
       ],chart:actionEV('AQo')},
+      {title:'換到開池者拿 AJ，哪一手最難決定？',paragraphs:[
+        'UTG 要補 27.9bb 去分 62bb，打平需要 45%。SB 推的牌裡，AKo 和 AQo 會讓 AJ 在兩邊都中 A 時吃虧，KJs 和 QJs 卻讓 AJ 在一起中 J 時占上風。還有一整格 TT，AJ 要靠兩張高牌去追。',
+        '把這些牌照頻率放在一起，UTG 的 AJs 跟注只少約 0.025bb，幾乎在門檻上。改成 AJo 就少了約 1.87bb。這時候看得出同花多出的勝率，最有價值的地方是讓一手受壓制的大 A 有機會摸到接推邊界。',
+        '這個 30bb 例子裡，SB 把 AA 到 JJ 留給小 3bet，推的部分同時有比 AJ 強、比 AJ 弱和接近五五波的牌。這是理解去極化的一種方式。換 CO 開池，小盲多了許多中小對和同花高牌，連 AJo 都能舒服地接，原先最難決定的牌就換了。'
+      ],chart:{label:'大盲已蓋，開池者拿 AJ 接小盲全下相對棄牌的期望值',unit:'bb',after:1,
+        rows:callGaps(['AJs','AJo']),
+        insight:'同樣開到 2.1bb，跟注價格也相同。UTG 的 AJs 在邊界上，CO 反倒要往 A9s 找，它跟注和棄牌只差約 0.001bb。'}},
     ],
     rule:'拿 AQo 想推，先點名三手被 AQo 壓制、而且真的會接的牌。找不到的話，再檢查靠蓋牌率賺的錢是否足以超過平跟和小 3bet。',
     transfer:'CO 如果把 AKo 從接改成蓋，對 AQo 有利還是不利？為什麼跟剛才移除 AJo 的方向相反？',

@@ -5,7 +5,7 @@ import {rangeText} from './study/range-text.js';
 
 test('A9o at 30bb separates jam rate in A9o–A2o from their share of jams and compares ATo',()=>{
   const text=rangeText(nodes['c30-BB-BTN'],'A9o');
-  assert.match(text,/全下 .*34\.62 .*36\.1% .*22\.4%/);
+  assert.match(text,/全下 .*33\.96 .*35\.4% .*22\.0%/);
   assert.match(text,/A9o.*41\.5%.*ATo.*0\.0%/);
   assert.equal(text.split('\n').filter(s=>/^[AKQJT2-9] ( [0-9·]){13}$/.test(s)).length,13);
 });

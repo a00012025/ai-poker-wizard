@@ -1,3 +1,5 @@
+import {bunchingLesson} from './bunching-lesson.js';
+import {jamLessons} from './jam-lessons.js';
 import {palettes} from './chart-color.js';
 import {coreNotes} from './core-notes.js';
 import {openNotes} from './open-notes.js';
@@ -66,6 +68,7 @@ const preflopTopics=[
   {name:'翻前範圍',list:preflop,summary:'從第一個 open 開始，換位子、換籌碼，再把獎金和賞金放回來。'},
   {name:'碼量臨界點',list:depthCourse,summary:'固定一手牌，從只剩幾個大盲一路比較到深碼。'},
   {name:'平跟與再加注',list:reraises,summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
+  {name:'3bet 全下，哪幾手牌最難跟？',list:[...jamLessons,bunchingLesson],summary:'跟著 CO 的 AJo 換位置、換深度，拆開對手的全下範圍，看哪一群牌會把跟注推過打平線。'},
   {name:'3bet 後的攻防',list:threebetContinuations,summary:'開池後碰到再加注，原本能跟的牌會去哪裡？換深度、換位置、換尺寸，找出哪些牌改跟、改推或乾脆棄牌。'},
   {name:'短碼盲位防守',list:defense,summary:'從最小加注換成直接推，看看大盲和小盲各自要留下哪些牌。'},
   {name:'小盲對抗開池',list:smallBlind,summary:'同樣 30bb，從 UTG 換成 CO 開池。看阻擋效果、被跟的勝率與留給平跟的價值。'},

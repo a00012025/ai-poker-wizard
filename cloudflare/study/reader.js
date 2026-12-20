@@ -19,10 +19,11 @@ function support(id,name){
 }
 
 function passage(l,opening){
-  return l.sections.map(({title,paragraphs,chart,boardLesson:showBoards,openingGrid,depthTrack,followCombo},i)=>
+  return l.sections.map(({title,paragraphs,chart,boardLesson:showBoards,openingGrid,depthTrack,followCombo,jamExample},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(opening):''}`).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
+      ${jamExample?support('jam',jamExample):''}
       ${showBoards?boardLesson():''}
       ${depthTrack||l.openingStudy&&i===0?depthFigure(opening):''}
       ${experiments[l.id]&&i===0?'<div class="lab"></div>':''}</section>`
@@ -56,6 +57,7 @@ function onward(l,{previous,next,chapter,related}){
 
 function references(l){
   const tools=[];
+  if(l.jamStudy&&!l.sections.some(s=>s.jamExample))tools.push(['jam','調整全下牌，看看哪些組合在影響跟注']);
   if(l.nodeIds)tools.push(['hands','逐手比較範圍與 EV']);
   if(l.spectrum&&!l.sections.some(s=>s.followCombo))tools.push(['equity','看不同花色的權益分布']);
   if(l.matchup||l.family)tools.push(['report','對照完整翻牌報表']);

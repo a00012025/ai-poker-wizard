@@ -10,6 +10,7 @@ const fourth='d30-BTN-BB-4jam', limp='bc30-C-R3.5', limpJam=limp+'-RAI';
 const sq='sq30-CO-BTN-BB', sqJam=sq+'-jam', last=sqJam+'-F';
 const squeezeSmall=sq+'-raise', afterSmall=squeezeSmall+'-F';
 const direct='d30-BTN-BB-3jam';
+const limpSmall='br-bc30-C-R3.5-R10';
 const response=(k,h,c='C')=>opposition(nodes[k],h).find(g=>g.code===c);
 const pct=x=>+(100*x).toFixed(1);
 const familyJam=(id,h)=>{
@@ -61,12 +62,22 @@ export const denial=[
         })),
         insight:'TT 擋掉的棄牌比例更高，CO 剩下的牌反而更常接，從約 22.2% 變成 23.1%。AQo 讓跟注那一段縮得更多，被接的機會才降到 20.9%。'
       }},
-      {title:'把 99 放回去，看看小加注多收到了什麼',paragraphs:[
+      {title:'CO 拿哪些小於 TT 的對子反推？',paragraphs:[
         'CO 的六組 99 遇到 6.3bb，約 94.5% 會推。BTN 拿 TT 一張 9 都沒擋到，等於留下 5.67 組落後自己的口袋對來打光。再往下看，88、66 也各留了幾組。'
       ],chart:{
         label:'BTN 加到 6.3bb，CO 直接推回來的組數',unit:' 組',colors:'jam',
         rows:['66','88','99','AA'].map(h=>[h,handCombos(small,h,'RAI')]),
-        insight:'AA 留在平跟裡。小 3bet 引出的全下範圍，可能同時多了比 TT 小的對子，又少了壓住 TT 的大對。'
+        insight:'AA 留在平跟裡，幾手被 TT 壓住的對子卻會反推。先確認反推裡有哪些牌，再看其中幾手本來就願意接推。'
+      }},
+      {title:'99 本來就肯接，真正多打光的是哪幾手？',paragraphs:[
+        '先把剛才的 99 從頭走一次。BTN 推 30bb，CO 六組全接。BTN 加到 6.3bb，反而只有 5.67 組馬上推，剩下先跟。TT 固然很樂意看到 99 推回來，可是拿這手來解釋為什麼要加小，還缺了一步。',
+        '往下找到 33。CO 主動推，比蓋牌多 0.003bb，直接接 BTN 的全下卻要少賺 0.630bb。差別在於主動推有機會讓 BTN 放棄那 6.3bb，接推就得攤牌。這才是 TT 能多收到的錢。倘若對手只肯拿 99 以上反推，TT 能靠小加注多誘到的這一段就縮水了。'
+      ],chart:{
+        label:'BTN 拿 TT，CO 會有幾組直接打到 30bb？',unit:' 組',colors:['call','jam','call','jam','call','jam'],
+        rows:['99','33','A5s'].flatMap(h=>[
+          [h+' 接推',handCombos(lateJam,h,'C')],[h+' 反推',handCombos(small,h,'RAI')]
+        ]),
+        insight:'CO 的 33 和 A5s 遇到直接全下都蓋，面對 6.3bb 卻合計推回近八組。TT 遇到反推全部接，能把這些組合的價值收進來。'
       }}
     ],
     rule:'想靠全下保護手牌，先看小加注能不能誘使對手拿落後的牌再推。',transfer:'既然 TT 不推，全部改成平跟會差很多嗎？',
@@ -104,6 +115,16 @@ export const denial=[
           [seat+' 試算',ignoringBlinds(k,j)],[seat+' 原解',gap(k,'66','RAI','F')]
         ]),
         insight:'兩盲各自都有機會拿到比 66 大的對子。試算還用了近似範圍，沒還原各家蓋牌帶來的組合變化。差額不能全算成盲位接推的成本，但方向已足以提醒你，別只算眼前的開池者。'
+      }},
+      {title:'CO 接的比例比較低，怎麼連 55 都肯接？',paragraphs:[
+        '換到開池者，兩次都要再補 27.9bb。面對 BTN 的全下，UTG 的 55 全蓋。CO 拿 55 願意接約八成，KJs 甚至全接。因為 CO 原本開得更寬，即使接的牌種變多，也只占自己開池範圍的一小部分。',
+        '這三手都沒被 66 或 TT 擋住。55 加進來，兩邊都高興。77 加進來，TT 能壓制它，66 卻幾乎只能追三條。若對手比解更少接小對，別急著說推一定變好。先看消失的跟注是原本最怕碰到的 77，還是最想碰到的 55。'
+      ],chart:{
+        label:'兩盲蓋，面對 BTN 推 30bb，開池者各有幾組接推？',unit:' 組',colors:'call',
+        rows:['55','77','KJs'].flatMap(h=>[earlyJam,lateJam].map(id=>[
+          nodes[id].actor+' '+h,handCombos(id,h,'C')
+        ])),
+        insight:'光看接推率會把 CO 想得太緊。先把頻率還原成組數，才知道哪些落後自己的牌會接，哪些比自己大一對的牌也會接。'
       }}
     ],
     rule:'對手開得寬，先看推能打掉多少仍有勝率的牌，再看保留位置優勢跟進去能多賺多少。',transfer:'那 44 對 CO 推已經有正 EV，可以直接推嗎？',
@@ -132,6 +153,16 @@ export const denial=[
         label:'BTN 同花 A 遇到 8.2bb，推比跟多賺多少？',unit:'bb',colors:null,
         rows:['A2s','A4s','A5s','A9s','AJs'].map(h=>[h,gap(button,h,'RAI','C')]),
         insight:'A2s 推約 31%，A9s 推約 54%，但兩手推都比跟少 0.007bb。AJs 推卻比跟多約 0.15bb。若只能先記一個差異，可以先把 AJs 和前面四手分開。'
+      }},
+      {title:'把共同的 A 遮住，只比較 4 和 5',paragraphs:[
+        '大盲的 44 有一部分先加到 8.2bb，走到這裡一律接推。BTN 拿 A4s 擋掉一半，碰到剩下的 44，靠一對反超主要得中 A。換成 A5s 沒擋到 44，中 5 也有機會贏。單看這個對手，估計勝率就從約 37% 增加到 48%。',
+        '再找一手會蓋的。大盲加到 8.2bb 的 K5o 全部蓋給反推。BTN 拿 A5s 反而擋掉約四分之一，少了一些可以直接收池的機會。同一張 5，改善被接時的勝率，也可能減少對手的棄牌。這兩個例子只解釋各自的方向，整段仍要加權。'
+      ],chart:{
+        label:'BTN 拿不同同花 A，大盲各剩幾組 44 或 K5o？',unit:' 組',colors:['call','call','fold','fold'],
+        rows:[['44','C'],['K5o','F']].flatMap(([target,code])=>['A4s','A5s'].map(h=>[
+          h+' 對 '+target,+response(fourth,h,code).kept.find(r=>r.name===target).w.toFixed(2)
+        ])),
+        insight:'44 是會接的牌，K5o 是會蓋的牌。A4s 多擋到前者，A5s 多擋到後者，不能把兩張小牌的影響合成一句「都有 A」。'
       }}
     ],
     rule:'比較兩手 bluff 時，把共同的阻擋效果先扣掉，再檢查踢腳對兩條路各有多少幫助。',transfer:'這兩手如果都照 A5s 的方式直接推呢？',
@@ -139,7 +170,7 @@ export const denial=[
   }),
   lesson({
     id:'deny-limp',title:'SB 補盲，為什麼 A5s 想跟，66 卻很少只跟？',
-    tags:['SB','BB','limp jam','limp raise'],focus:'A5s',nodeIds:[limp,limpJam,'c30-SB','c30-BB-limp'],
+    tags:['SB','BB','limp jam','limp raise'],focus:'A5s',nodeIds:[limp,limpJam,limpSmall,'c30-SB','c30-BB-limp'],
     intro:'30bb，SB 先補盲，BB 加到 3.5bb。SB 可以補 2.5bb 跟注、加到 10bb，或直接推。A5s 擋到一些會接推的強牌，這個好處值得放棄便宜看翻牌的機會嗎？',
     question:'假設 SB 拿這兩手都推回去，哪一手估計比較常被接？',
     feedback:'A5s 約 29% 被接，66 約 32%。可是 A5s 純跟，66 幾乎都推。',
@@ -166,6 +197,16 @@ export const denial=[
         label:'SB 補盲後加到 10bb，比只跟到 3.5bb 多賺多少？',unit:'bb',colors:null,
         rows:['22','66','TT','A5s'].map(h=>[h,gap(limp,h,'R10','C')]),
         insight:'22 和 TT 都多賺約半個盲。22 推還能再多拿 0.086bb，TT 改推卻少 0.011bb。整個補盲範圍面對 3.5bb 只約 0.1% 加到 10bb，這個尺寸很少出現。'
+      }},
+      {title:'小盲只加到 10bb，KJo 會付這 6.5bb 嗎？',paragraphs:[
+        '會。大盲原本加到 3.5bb 的 KJo 約 5.04 組，面對小盲推全蓋，對 10bb 卻全跟。TT 一組都沒擋。假設翻出 9、5、2，TT 可以繼續向兩張高牌施壓。但若翻出 K 或 J，先讓對手留下來看牌的代價也很明顯。',
+        '再把 KJo 降到 K5o，連 10bb 都不願意跟。小盲想讓這一手放棄底池，不必推到 30bb。實戰要特別留意樣本，原解補盲後面對 3.5bb，整體加到 10bb 只有約 0.1%。這條極少出現的線，適合用來拆解尺寸，不能拿來代表平常的補盲再加注。'
+      ],chart:{
+        label:'大盲先加到 3.5bb，再跟小盲的加注比蓋牌多賺多少',unit:'bb',
+        rows:['KJo','K5o'].flatMap(h=>[limpSmall,limpJam].map((id,i)=>[
+          h+(i?' 對推':' 對 10'),gap(id,h,'C','F')
+        ])),
+        insight:'兩手都蓋給全下，只有 KJo 會付到 10bb。比較不同尺寸留下的牌，得先把兩邊都蓋的組合扣掉。'
       }}
     ],
     rule:'有好阻擋牌，只能解釋為什麼對方比較難接。還要算這手牌便宜進翻牌的價值。',transfer:'如果把 66 換成 TT 呢？',
@@ -203,6 +244,16 @@ export const denial=[
         label:'CO 蓋，BTN 面對大盲兩種尺寸，跟注相對於蓋牌的 EV',unit:'bb',colors:null,
         rows:['A5s','66'].flatMap(h=>[[h+' 對 8.8',gap(afterSmall,h,'C','F')],[h+' 對推',gap(last,h,'C','F')]]),
         insight:'BTN 的 66 從六組起手，約 82% 跟了 CO 的開池。這 4.92 組兩個尺寸都能跟。A5s 卻從能跟小加注變成接推要虧近 3bb。大盲想靠全下趕走的牌，兩手就差很多。'
+      }},
+      {title:'兩家都放了 2.1bb，誰還要顧慮後面那一手？',paragraphs:[
+        '大盲推 30bb，CO 和 BTN 輪到自己時都可能面對 35.7bb 的底池。CO 若接，BTN 還有權跟。換成 CO 已蓋，BTN 再付 27.9bb 就保證只打一家。原本付一樣的錢，跟注卻有不同的風險。',
+        '看 66，CO 蓋，BTN 能接。ATo 在 CO 距離打平還差了 0.832bb，換到 BTN 就幾乎打平。除了能不能關門，兩家先前開池或平跟的範圍不同，還多了 CO 蓋牌這個條件。要估大盲的棄牌率，別把 CO 放棄的 66 又從 BTN 的接推範圍裡刪掉。'
+      ],chart:{
+        label:'大盲推，輪到 CO 或 CO 已蓋才輪到 BTN，跟注減蓋牌',unit:'bb',
+        rows:['66','KJs','ATo'].flatMap(h=>[sqJam,last].map(id=>[
+          nodes[id].actor+' '+h,gap(id,h,'C','F')
+        ])),
+        insight:'原本只是平跟的 BTN，仍能用比 CO 更薄的牌接推。看到開池者先蓋，不能先把底池算給大盲。'
       }}
     ],
     rule:'想一次打蓋兩家，先分開看各自少了哪些跟注組合，再算平跟要付多少、後面還有沒有人能加注。',transfer:'換到小盲，假設跟注價格一樣，跟完也能確定看到翻牌嗎？',
@@ -231,6 +282,17 @@ export const denial=[
         label:'BB 加到 8.2bb 或直接推，估計 BTN 會蓋多少？',unit:'%',colors:'fold',
         rows:['76s','87s'].flatMap(h=>[[h+' 加到 8.2',pct(response(button,h,'F').share)],[h+' 推',pct(response(direct,h,'F').share)]]),
         insight:'兩手放大尺寸都能多打蓋約 23 個百分點。但 76s 從第一步就沒加到 8.2bb，這裡只能估它的阻擋效果，不能把 87s 接反推的 EV 當成它的答案。'
+      }},
+      {title:'把兩邊都打光的牌，和先推才會打光的牌分開',paragraphs:[
+        '先挑 KTs。大盲直接推，BTN 四組都接。大盲只加到 8.2bb，KTs 約三分之二反推，其餘平跟。這一手若直接推反而比較常打到 30bb。',
+        '換成 A5s 剛好反過來。大盲推，四組都會蓋。加到 8.2bb，卻會引出約 3.84 組反推。假設這次能看到 BTN 正是 A5s，87s 對它的估計勝率約 44.2%。跟完平均能分到 61.5 × 44.2%，約 27.2bb。只看要不要補最後 21.8bb，接當然有賺。',
+        '把帳算回大盲還沒加注的時候。這次兩邊都打光，大盲前後得再付 29bb，只拿回約 27.2bb，反而少了約 1.8bb。對上這一手，直接推讓它蓋、收下 4.6bb 更好。實戰看不到底牌，還是要把 BTN 其他手牌的反應一起算進去。'
+      ],chart:{
+        label:'大盲拿 87s，BTN 遇全下願接，或遇 8.2bb 反推的組數',unit:' 組',colors:['call','jam','call','jam','call','jam'],
+        rows:['A2s','A5s','KTs'].flatMap(h=>[
+          [h+' 接推',handCombos(direct,h,'C')],[h+' 反推',handCombos(button,h,'RAI')]
+        ]),
+        insight:'87s 沒擋到圖裡任何一手。KTs 願意接，兩手小 A 更常自己先推。評估對手打光的範圍，先看是誰把最後一筆錢推了進來。'
       }}
     ],
     rule:'如果兩手能打蓋的牌和被跟勝率都很接近，就先檢查 EV 差距，不必從頻率落差推論兩手的打法價值也相差很大。',transfer:'既然想把高牌打蓋，乾脆 87s 推到底呢？',

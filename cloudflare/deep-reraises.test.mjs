@@ -94,3 +94,48 @@ test('at 100bb the response to a five-bet distinguishes a call from a six-bet',(
     ['HJ',65.5,false],['UTG',65.5,false],['HJ',125.5,true],['UTG',125.5,true],
   ]);
 });
+
+// Check published comparisons against the weighted ranges with the named hero
+// removed. Keep the checks independent of paragraph order or exact phrasing.
+function example(id,...facts){
+  const text=lesson('deep-'+id).sections.flatMap(s=>s.paragraphs);
+  assert.ok(text.some(p=>facts.every(f=>p.includes(f))),[id,...facts].join(' '));
+}
+const branch=(id,i,hero,code)=>opposition(nodes[lesson('deep-'+id).nodeIds[i]],hero).find(g=>g.code===code);
+const pc=(x,d=1)=>(100*x).toFixed(d)+'%';
+
+test('removing two broadways from CO changes the equity of the same AQo',()=>{
+  const g=branch('button-aq',6,'AQo','RAI');
+  const equity=filtered=>{
+    const live=g.kept.filter(r=>!filtered.includes(r.name));
+    return live.reduce((a,r)=>a+r.w*r.eq,0)/live.reduce((a,r)=>a+r.w,0);
+  };
+  example('button-aq','KJs','AQo',...[[],['KJs'],['KJs','AQo']].map(ex=>pc(equity(ex),2)));
+});
+test('the QJo bluff has a positive call share and folds pay only the old pot',()=>{
+  const bb=branch('button-qj',3,'QJo','C');
+  const original=nodes[lesson('deep-button-qj').nodeIds[0]];
+  const loss=original.depth-2.3-bb.eq*(2*original.depth+1.5);
+  example('button-qj','QJo',loss.toFixed(2)+'bb',pc(loss/(loss+original.pot)),pc(1-bb.share));
+});
+test('a one-in-a-hundred substitution replaces a draw from the whole existing jam',()=>{
+  const id=lesson('deep-early-tens').nodeIds[0],n=nodes[id];
+  const call=n.hands.TT.ev[n.actions.findIndex(a=>a.code==='C')]-n.hands.TT.ev[0];
+  const aces=branch('early-tens',1,'TT','R21').kept.find(row=>row.name==='AA');
+  const atRisk=92,againstAces=aces.eq*(n.pot+atRisk)-atRisk;
+  example('early-tens','TT','AA',pc(aces.eq),(.99*call+.01*againstAces).toFixed(2)+'bb');
+});
+test('weak calls are measured relative to calls, not all four-bets or all deals',()=>{
+  const share=i=>{
+    const g=branch('blind-forty',i,'KTs','C');
+    return g.kept.filter(t=>t.eq>.4).reduce((a,t)=>a+t.w,0)/g.weight;
+  };
+  example('blind-forty','40%','KTs',pc(share(6)),pc(share(7)));
+});
+test('replacing a king leaves more AK and doubles the available kings',()=>{
+  const rows=h=>{
+    const g=branch('opener-returns',7,h,'RAI');
+    return ['AKo','KK'].map(v=>g.kept.find(t=>t.name===v).w.toFixed(2)+' 組');
+  };
+  example('opener-returns','AKo','AQo','KK',...rows('AKo'),...rows('AQo'));
+});

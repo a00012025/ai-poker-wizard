@@ -49,7 +49,7 @@ def _save(path, rows):
     tmp.replace(path)
 
 
-def _live():
+def _live(*, interval=5):
     catalog = json.loads(Path(".game_modes_cache.json").read_text())
     visible = {
         (
@@ -68,7 +68,7 @@ def _live():
         if (task.tree, task.params["depth"], task.stacks) not in visible:
             raise RuntimeError(f"{task.id}: missing visible subscribed table")
         if request is None:
-            request = preflop_client()
+            request = preflop_client(interval=interval)
         try:
             return request(task.params)
         except RuntimeError as exc:

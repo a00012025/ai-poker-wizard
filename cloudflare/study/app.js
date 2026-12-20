@@ -1,3 +1,4 @@
+import {jamLab} from './jam-lab.js';
 import {bountyLab} from './knockout-lab.js';
 import {solutions} from './solutions.js';
 import {familyExplorer} from './family-explorer.js';
@@ -39,7 +40,7 @@ style.textContent=css;
 document.head.append(style);
 document.getElementById('paper')?.remove();
 document.getElementById('reader-style')?.remove();
-const pages={'compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
+const pages={jam:'jam','compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
   const parts=location.hash?[]:location.pathname.replace(/\/$/,'').split('/').slice(2);
   const [kind,key,hand,cut]=parts;
@@ -92,6 +93,7 @@ function route(){
   else if(id==='about')el.innerHTML=about();
   else if(id==='tools')el.innerHTML=toolIndex();
   else if(id==='compare-flops')familyExplorer(el,kind?parts:undefined);
+  else if(id==='jam')jamLab(el,kind?parts:undefined);
   else if(id==='solutions')solutions(el,parts);
   else if(id==='bounty')bountyLab(el,parts);
   else if (id==='flops') renderFlops(el);
@@ -151,6 +153,7 @@ export function renderReference(el,type,id,opening){
     if(!l.rotation)return explore(el,false,l.pressurePreset);
     explore(el,true,featuredStrategy(l));
   }
+  if(type==='jam')jamLab(el,l.jamStudy.split('/'),true);
   if(type==='report'){
     if(l.matchup)matchups(el,l.matchup);
     else renderFlops(el,l.family);

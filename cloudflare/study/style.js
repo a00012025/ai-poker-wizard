@@ -1,4 +1,5 @@
 import {familyExplorerStyle} from './family-explorer-style.js';
+import {jamStyle} from './jam-style.js';
 import {knockoutStyle} from './knockout-style.js';
 import {solutionsStyle} from './solutions-style.js';
 import {figureStyle} from './figure-style.js';
@@ -9,7 +10,7 @@ import {layout} from './layout.js';
 import {spectrumStyle} from './spectrum-style.js';
 import {compareStyle} from './compare-style.js';
 
-export const css=layout+familyExplorerStyle+solutionsStyle+knockoutStyle+`
+export const css=layout+jamStyle+familyExplorerStyle+solutionsStyle+knockoutStyle+`
 .atlas{padding-top:16px}
 .atlas>details{margin:12px 0 22px;max-width:760px;color:var(--dim)}
 .atlas summary{color:var(--mint);cursor:pointer;margin-bottom:10px}

@@ -12,6 +12,8 @@ const vsSB=(idx,size)=>{
 const jams=seats.map((_,i)=>vsSB(i,'RAI'));
 const small=seats.slice(0,4).map((_,i)=>vsSB(i,'R5.5'));
 const early=[small[0],jams[0]];
+const middle=seats.slice(2,5);
+const openerReply=middle.map(s=>'d20-'+s+'-SB-3jam');
 function comparison(ids,labels,hand,label){
   const rows=ids.map((id,i)=>{
     const n=nodes[id];
@@ -52,6 +54,14 @@ export const cold=[
           [seat+' · '+h,gap(btn[1]+(seat==='BTN'?'-F':''),h,'C','F')]),
         insight:'大盲拿 JTs 要蓋，BTN 拿同一手卻能接。少付 1bb 是其中一個差別，另一個是 BTN 能確定只需要贏過小盲。'
       }},
+      {title:'大盲真的要把同花連張整段放掉嗎？',paragraphs:[
+        '固定 BTN 開 2bb、小盲推。把大盲的 JTs 升到 QJs，還是不夠接。再換 KJs 就過了。試想小盲拿 KJo 或 KTs，這兩手遇到小開都會推。QJs 和 KJo 一起中 J，JTs 和 KTs 一起中 T，都輸踢腳。',
+        '換 KJs，碰上 KJo 點數相同還有同花機會，碰上 KTs 一起中 K 又能贏踢腳。這就是為什麼要具體列出對手的高牌。實戰若小盲很少推 KTs 這類牌，光看底池裡已經有兩個人的錢，很容易高估 KJs 接下去的好處。'
+      ],chart:{
+        label:'BTN 開到 2bb，SB 推 10bb，BB 接推減蓋牌',unit:'bb',colors:null,
+        rows:['JTs','QJs','KJs','KQs'].map(h=>[h,gap(btn[1],h,'C','F')]),
+        insight:'還有開池者沒表態，QJs 和 KJs 落在跟注邊界的兩邊。兩家一開始都已經打光時，這四手卻全都能跟。'
+      }},
     ],
     rule:'先算保證拿得到的底池，再把還能決定要不要跟的人列出來。兩家都已經全下，跟一個人先推、另一家還能挑牌，分開學。',
     transfer:'如果拿 44，兩種情況都能接嗎？',
@@ -60,8 +70,8 @@ export const cold=[
   {
     id:'cold-tens',title:'20bb 拿 TT，SB 只加到 5.5bb 為什麼反而更難打？',
     tags:['翻前','20bb','ChipEV','UTG','SB','BB','Cold 4bet','3bet jam'],
-    nodeIds:[...early,'d20-UTG-SB-2','c20-UTG'],
-    intro:'UTG 開 2bb，其他人蓋到 SB 加注，BB 拿 TT。假如 SB 只加到 5.5bb，BB 還可以再推。前面已經有 open 和 3bet，第三家第一次自願入池就再加注，這個動作叫 cold 4bet。換成 SB 直接推，BB 只剩跟或蓋。',
+    nodeIds:[...early,'d20-UTG-SB-2','c20-UTG','d20-UTG-SB-3','d20-UTG-SB-4jam'],
+    intro:'UTG 開 2bb，其他人蓋到 SB 加注，BB 拿 TT。假如 SB 只加到 5.5bb，BB 還可以再推。前面已經有 open 和 3bet，第三家第一次自願入池就再加注，這個動作叫 cold 4bet。換成 SB 直接推，BB 只剩跟或蓋。最後讓 BB 蓋、UTG 反推，再看小盲的 AJo 能不能接。',
     question:'大盲拿 TT，同樣要再放 19bb。接全下和推回去，哪一邊賺得多？',
     feedback:'跟現在蓋牌比，面對小 3bet 推回去只多 0.037bb，直接接他全下卻多了 3.466bb。兩種情況 TT 卻都有至少 99.5% 打光。只背行動根本看不出差這麼多。',
     sections:[
@@ -84,6 +94,14 @@ export const cold=[
         rows:['AA','KK','QQ','66'].map(h=>[h,handCombos('d20-UTG-SB-2',h,'R5.5')]),
         insight:'四手原本各有六組，AA 留在小尺寸的量卻是 KK 的六倍多。若把所有大對子都當作同樣常用小加注，連哪張底牌最能移除強牌都會估錯。'
       }},
+      {title:'小盲用 5.5bb，真的有牌準備加了再蓋嗎？',paragraphs:[
+        '先查有下一步的那條路。這次讓 BB 蓋，UTG 拿 TT 有約 18.5% 推，其餘跟進去，兩個動作只差 0.001bb。換回小盲，他再付 14.5bb 就能爭 42bb。拿 66 和 AJo 都接，換 ATo 或 KQo 卻都蓋。',
+        '小盲原本加到 5.5bb 的 ATo 約有 1.75 組，AJo 只有約 0.67 組。可是一旦跟到全下，較少出現的那手反而留了下來。這裡推的人是 UTG。原先 BB 拿 TT 冷推，UTG 還可以先接，沒有收錄小盲接著怎麼選，不能照抄這份接推範圍。'
+      ],chart:{
+        label:'大盲蓋、UTG 推回 20bb，小盲接推比蓋多賺多少',unit:'bb',colors:null,
+        rows:['66','AJo','ATo','KQo'].map(h=>[h,gap('d20-UTG-SB-4jam',h,'C','F')]),
+        insight:'錢已經放到 5.5bb，小盲也還是會蓋掉一些兩張高牌。看到對手常用這個尺寸，先分清楚多的是會接的 AJo，還是會蓋的 ATo。'
+      }},
     ],
     rule:'遇到罕見的小 3bet，先看哪些強牌被分配到這個尺寸。相同的打光頻率，對手一換範圍，犯錯空間可以差很多。',
     transfer:'SB 推、BB 拿 TT 接。能不能直接用 (19 + 3.466) ÷ 43 算出 TT 對 SB 的單挑勝率？',
@@ -92,7 +110,7 @@ export const cold=[
   {
     id:'cold-sixes',title:'SB 推 20bb，BB 拿 66 要先看是誰開池',
     tags:['翻前','20bb','ChipEV','LJ','HJ','CO','BB','SB','Cold 4bet','3bet jam'],
-    nodeIds:[...jams,...small,'d20-LJ-SB-2','d20-HJ-SB-2','d20-CO-SB-2'],
+    nodeIds:[...jams,...small,'d20-LJ-SB-2','d20-HJ-SB-2','d20-CO-SB-2',...openerReply],
     intro:'八人等碼，有人開 2bb，其他人蓋到 SB 推 20bb，BB 拿 66。固定開池尺寸，把開池者從 UTG 一路往後移到 BTN，找出跟注 EV 從負轉正的位置。',
     question:'這六個位置裡，從哪一家開池開始，BB 拿 66 跟注比蓋牌賺？',
     feedback:'LJ 開，接少 0.331bb。HJ 開，多 0.789bb。只差一個位子，底池一樣大，跟注的價值卻差 1.120bb。',
@@ -116,6 +134,17 @@ export const cold=[
         rows:['LJ','HJ','CO'].map(p=>[p+' 開池',+['22','33','44','55'].reduce(
           (sum,h)=>sum+handCombos('d20-'+p+'-SB-2',h,'RAI'),0).toFixed(2)]),
         insight:'從 LJ 到 HJ，這四手從不到十組增加到接近二十四組。往後即使小盲再擴大全下範圍，也沒有多少更小的口袋對可以加進來了。'
+      }},
+      {title:'66 回到開池者手上，分界還在 LJ 和 HJ 之間嗎？',paragraphs:[
+        '同樣先看到 LJ 開 2bb、小盲推 20bb。第一手讓 BB 拿 66，第二手讓 BB 蓋掉，66 改在 LJ。兩人眼前都有 24bb。大盲要補 19bb，LJ 卻只要補 18bb，還能關門。',
+        '這次 LJ 跟注能多賺 0.707bb。換算單挑能分到 (18 + 0.707) ÷ 42，約 44.5%。如果直接把這個比例拿去算 BB，就漏掉 LJ 也可能跟這件事。實戰複習 66，先分清楚自己原本是不是開池者，再用位置決定要從哪裡收緊。'
+      ],chart:{
+        label:'小盲推 20bb，66 在大盲或開池者手上，跟注減蓋牌',unit:'bb',colors:null,
+        rows:middle.flatMap((seat,i)=>[
+          [seat+' 開 · BB 接',gap(jams[i+2],'66','C','F')],
+          [seat+' 自己接',gap(openerReply[i],'66','C','F')]
+        ]),
+        insight:'同樣是 LJ 開池，換到 LJ 自己接就已經有賺。這欄有先等到大盲蓋掉，跟注價格也少了一個盲。'
       }},
     ],
     rule:'第三家面對全下，沿著開池者的位置找臨界點。再確認換成非全下 3bet 後，這個尺寸到底多常出現。',

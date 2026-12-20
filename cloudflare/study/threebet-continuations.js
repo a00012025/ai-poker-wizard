@@ -104,6 +104,20 @@ export const threebetContinuations=[
           insight:'17bb 接推會少約 2bb，但開到 2bb 和一開始就蓋幾乎打平。開池的價值還包含大盲不推的情況，不能只拿最難處理的分支替它打分數。',
         },
       },
+      {
+        title:'大盲拿 KJo 和 KJs，會想趕走 K8o 嗎？',
+        paragraphs:[
+          '12bb 兩手都壓住 K8o，KJo 卻約 97% 推，KJs 全跟。如果 BTN 還有 K8o，兩家同時中 K，大盲能靠踢腳收錢。沒中 K 的時候，同花多了繼續打的機會。KJs 對翻後更有把握，願意讓對手留下來。',
+          '可別把 KJo 推的理由全歸給 K8o。它也可以打蓋會小開的 Q9o，讓對方連翻牌中 Q 或 9 的機會都沒有。拿 KJo 推比跟只多 0.001bb，挑哪種牌留下才會影響這個分配。'
+        ],
+        chart:{
+          label:'大盲面對 BTN 小開，先推比平跟多賺多少',unit:'bb',colors:null,
+          rows:['QJs','KJo','KJs'].flatMap(h=>[12,14].map(d=>[
+            h+' · '+d+'bb',gap('c'+d+'-BB-BTN',h,'RAI','C')
+          ])),
+          insight:'KJs 兩桌都想跟，QJs 到 14bb 才改跟。若大盲連 KJs 都拿去推，BTN 的弱 K 接推時會遇到更多同點數的大踢腳。',
+        },
+      },
     ],
     rule:'接推率的分母只包括先加到 2bb 的牌。先看哪些牌從直接推改成小開，再用還要補的金額判斷哪些能接。',
     transfer:'12bb 如果把 K8o 換成 KJs，面對同一筆全下還要蓋嗎？',
@@ -112,8 +126,8 @@ export const threebetContinuations=[
   {
     id:'three-pair-split',title:'大盲 3bet 之後，BTN 的 33 能推回去，卻不能接推？',focus:'33',
     tags:['ChipEV','BTN','BB','3bet','4bet','30bb','35bb','50bb'],
-    nodeIds:[facingEight,buttonCalls[0],...bigBlind,'c30-BTN-BB3','d50-BTN-BB-3','d30-BTN-BB-3jam',buttonCalls[1]],
-    intro:'35bb，BTN 開到 2.2bb，小盲蓋。大盲若加到 8.8bb，BTN 拿 33 會直接推回去。大盲若直接推 35bb，同一手 33 卻要棄牌。',
+    nodeIds:[facingEight,buttonCalls[0],...bigBlind,'c30-BTN-BB3','d50-BTN-BB-3','d30-BTN-BB-3jam',buttonCalls[1],facingEight+'-RAI'],
+    intro:'35bb，BTN 開到 2.2bb，小盲蓋。大盲若加到 8.8bb，BTN 拿 33 會直接推回去。大盲若直接推 35bb，同一手 33 卻要棄牌。最後再坐到大盲，看看拿 A9o 加到 8.8bb，遇到反推肯不肯接。',
     question:'兩家最後都可能放進 35bb，為什麼由誰先推，結果會差這麼多？',
     feedback:'大盲第一次再加注，也就是 3bet，有兩個尺寸可選。大盲加到 8.8bb 和直接推，帶進來的牌不同。拿 33 面對較小的加注，還可以再讓對手做一次選擇。',
     sections:[
@@ -171,6 +185,18 @@ export const threebetContinuations=[
           label:'大盲直接推 35bb，BTN 接推相對於棄牌',unit:'bb',colors:'call',
           rows:['33','98s','AJo'].map(h=>[h,ev(buttonCalls[0],h,'C')]),
           insight:'33 從能推回去變成不能接，98s 也失去便宜看翻牌的機會。AJo 卻可以接，面對 8.8bb 時也願意主動推，同一套判斷不會讓每手牌都換動作。',
+        },
+      },
+      {
+        title:'33 反推，能否讓大盲兩張高牌都蓋掉？',
+        paragraphs:[
+          '大盲加到 8.8bb 後，BTN 推回去。大盲再補 26.2bb 分 71.5bb，門檻約 36.6%。現在 A9o、KJo 蓋，ATo 和 KQo 卻會跟。四手對 33 都有兩張高牌，選擇的差別要看它們各自對上 BTN 整段全下範圍能分到多少。',
+          '大盲原本挑了約 3.48 組 A9o 和 1.08 組 KJo 加注，33 一張都沒擋。若對手習慣用這兩手只跟，面對他的小加注，33 就少了約四組半可以打蓋的對象。'
+        ],
+        chart:{
+          label:'大盲加到 8.8bb 遇到反推，跟注減蓋牌',unit:'bb',colors:null,
+          rows:['A9o','ATo','KJo','KQo'].map(h=>[h,ev(facingEight+'-RAI',h,'C')]),
+          insight:'這裡能打掉部分兩張高牌，卻不能一概認為 A 高和 K 高都會蓋。只差一級踢腳，決策就翻過來了。',
         },
       },
     ],
@@ -238,6 +264,20 @@ export const threebetContinuations=[
           insight:'這裡用保存的組合權重和獨立模擬估算，只涵蓋被跟的情況。拿 77 推的期望值還包含對手棄牌，無法直接從全下的期望值倒推出這張圖。',
         },
       },
+      {
+        title:'50bb 大盲的全下範圍，中間有個缺口',
+        paragraphs:[
+          '若大盲拿 77、88 推，又偶爾拿 22、33 推，中間的 55、66 呢？兩手都不推。66 約九成加到 9.8bb，55 卻約四分之三只跟。面對加深的籌碼，這兩手連離開全下範圍後的去處都不一樣。',
+          'JTs 和 KQs 都沒擋到這些口袋對。對手若習慣把 55、66 也一起推，這兩手同花高牌都多出能靠兩張高牌反超的對局。還要看換掉的是哪些 Ax，才知道原本的排名會不會再反轉。'
+        ],
+        chart:{
+          label:'大盲面對 BTN，拿這三對推的組數',unit:' 組',colors:'jam',
+          rows:['33','66','77'].flatMap(h=>bigBlind.slice(1).map(id=>[
+            h+' · '+nodes[id].depth+'bb',handCombos(id,h,'RAI')
+          ])),
+          insight:'35bb 圖裡三手都推滿六組，50bb 只剩兩端。看到對手偶爾推小對，不能順手把所有更大的對子填進去。'
+        },
+      },
     ],
     rule:'比較兩手接推牌，先找它們各自怕的對手，再看這些對局在全下範圍裡占多少。換成主動推的人，還要把直接收池的收益算進來。',
     transfer:'如果大盲在 50bb 也常拿 AJo、ATo 推，還能直接套用這裡的排名嗎？',
@@ -246,7 +286,7 @@ export const threebetContinuations=[
   {
     id:'three-hijack-price',title:'小盲的 3bet 變便宜，HJ 拿 T9s 和 ATo 都能多跟嗎？',focus:'T9s',
     tags:['ChipEV','HJ','SB','3bet','4bet','同花連張','35bb','40bb','50bb'],
-    nodeIds:[hijack[1],hijack[0],hijack[2],...smallBlind,'d50-HJ-SB-2'],
+    nodeIds:[hijack[1],hijack[0],hijack[2],...smallBlind,'d50-HJ-SB-2',...hijack.slice(0,2).map(id=>id+'-RAI')],
     intro:'HJ 開池，CO 和 BTN 都蓋，小盲 3bet，大盲也蓋。35bb 的小盲加到 8.3bb，40bb 卻只加到 7.8bb。手上多了 5bb，看翻牌還變便宜了。',
     question:'HJ 的整體平跟率從約 38% 升到 51%，多出來的跟注是哪些牌？',
     feedback:'可以先找原本剛好能跟的牌。35bb 的 T9s 跟和蓋差不多，40bb 變成全跟。ATo 卻往相反方向走，從全部跟注變成一半棄牌。兩手看到的價格一樣，翻後想遇到的對手不同。',
@@ -302,6 +342,20 @@ export const threebetContinuations=[
           insight:'A5s 推和跟只差 0.004bb，加到 14bb 卻比蓋還差。這個尺寸確實有納入求解，只是 HJ 整體都沒有使用。ATo 若直接推，同樣比蓋少賺 0.374bb。',
         },
       },
+      {
+        title:'A5s 想打蓋更好的 A，實際上能推走哪一手？',
+        paragraphs:[
+          '先把 ATo 和 AJo 分開。小盲拿 ATo 加到 8.3bb 或 7.8bb，遇推都蓋。AJo 在 35bb 卻還肯接。到了 40bb 要補 32.2bb 打 82bb，小盲這才連 AJo 都蓋掉。',
+          '沿用 HJ 拿 A5s 的情況。扣掉一張 A，小盲還有九組 AJo，約 64.5% 會加到 7.8bb。這將近六組本來能靠踢腳壓住 A5s，現在可以直接打蓋。再往上到 AQo，剩下約 2.7 組卻都會接。'
+        ],
+        chart:{
+          label:'小盲先做小 3bet，再接 HJ 全下比蓋牌多賺多少',unit:'bb',colors:null,
+          rows:['AJo','ATo'].flatMap(h=>hijack.slice(0,2).map(id=>[
+            h+' · '+nodes[id].depth+'bb',ev(id+'-RAI',h,'C')
+          ])),
+          insight:'AJo 很適合檢查這一推的前提。若小盲到 40bb 仍拿它接，A5s 少了棄牌收益，還得在落後的情況下攤牌。'
+        },
+      },
     ],
     rule:'3bet 變便宜時，先找有位置又能靠多種牌面改善的手。想多跟一手不同花高牌，還要查清楚對手新放進來的高牌會不會壓制它。',
     transfer:'50bb 再看 T9s。跟注占底池的比例已經比 35bb 高，應該退回一半跟、一半蓋嗎？',
@@ -310,7 +364,7 @@ export const threebetContinuations=[
   {
     id:'three-hijack-sizes',title:'40bb 大盲加到 14bb，HJ 原本會跟的牌去哪了？',focus:'JJ',
     tags:['ChipEV','HJ','BB','3bet','4bet','40bb','加注尺寸'],
-    nodeIds:[sizes[1],sizes[0],'c40-BB-HJ','br-c40-BB-HJ-R14-RAI'],
+    nodeIds:[sizes[1],sizes[0],'c40-BB-HJ',...sizes.map(id=>id+'-RAI')],
     intro:'這次把位置和籌碼都固定。40bb，HJ 開到 2.3bb，其他人都蓋到大盲。同一組解裡，大盲約 5.9% 加到 9.3bb，約 4.1% 加到 14bb。兩個尺寸都常見，HJ 的應對卻差很多。',
     question:'大盲加得更大，HJ 的跟注少了將近三十個百分點。都是因為價格太貴，乾脆蓋掉嗎？',
     feedback:'一部分會蓋，也有一部分索性推回去。拿 AJo、JJ 和 AA 各走一次，會看到三種完全不同的處理。先算大盲多加的 4.7bb 怎麼改變翻牌底池。',
@@ -370,6 +424,19 @@ export const threebetContinuations=[
           insight:'JJ 從幾乎全跟變成全推，面對 14bb 改推多賺 0.763bb。AA、88 則仍然全跟，一手歡迎對手留下，一手更擔心把底池做大時遇到的口袋對。',
         },
       },
+      {
+        title:'對手真會接下多少比 JJ 小的對子？',
+        paragraphs:[
+          '大盲的 99 和 TT 都會跟到全下，但先加到 9.3bb 的合計只有約 2.64 組，選 14bb 卻有 9.36 組。HJ 拿 JJ，這六組多的差距完整保留。換成 HJ 拿 TT，對手能拿的 TT 就只剩一組，碰上也多半分池。',
+        ],
+        chart:{
+          label:'HJ 拿 JJ 反推，大盲從兩種尺寸各帶幾組接推？',unit:' 組',colors:'call',
+          rows:['99','TT','AQo'].flatMap(h=>sizes.map((id,i)=>[
+            h+' · '+sizeNames[i],handCombos(id+'-RAI',h,'C')
+          ])),
+          insight:'面對較大的加注，JJ 有更多小對可以收，卻沒有多撞上 AA、KK。在這桌把尺寸大直接解讀為更強，反而會錯過價值。'
+        },
+      },
     ],
     rule:'看到大尺寸，先算跟完還剩多少，再把對手會用這個尺寸的牌分成高牌和口袋對。考慮從跟注改成全下，就再問一遍，對方願意跟到底的牌，有哪些是自己領先的？',
     transfer:'如果實戰對手習慣用 AA、KK 加到 14bb，JJ 還能照推嗎？',
@@ -378,7 +445,7 @@ export const threebetContinuations=[
   {
     id:'three-lojack',title:'100bb 都加到 8bb，LJ 的 KJs 怎麼越碰到後位越少 4bet？',focus:'KJs',
     tags:['ChipEV','LJ','HJ','CO','BTN','3bet','4bet','阻擋牌','100bb'],
-    nodeIds:[...lojack,...inPosition],
+    nodeIds:[...lojack,...inPosition,facingFour[0],facingFour[2]],
     intro:'100bb，LJ 開到 2.3bb。分三桌看，第一桌是 HJ 加到 8bb，第二桌換 CO，第三桌輪到 BTN。其他人都蓋回 LJ。三桌看翻牌都要補 5.7bb，翻後也都是 LJ 先行動。',
     question:'對手越靠近 BTN，LJ 整體越常加到 21bb，為什麼 KJs 卻越常只跟？',
     feedback:'把同一張策略表放大看，範圍和單一手牌可以往不同方向走。LJ 有更多牌能拿來回加，KJs 則更常留在平跟範圍裡。',
@@ -401,7 +468,7 @@ export const threebetContinuations=[
         paragraphs:[
           'LJ 開池後，HJ 約 7.9% 加到 8bb，BTN 約 8.3%。相差不到半個百分點。先挑兩手比 KJs 踢腳更大的牌，看它們各自有多少會進入 3bet。',
           'HJ 平跟之後，後面還有 CO、BTN 和兩個盲位能再加注。BTN 平跟只剩兩個盲位，而且翻後一定最後行動。以 KQo 為例，HJ 平跟約 36%，BTN 約 72%。同一手牌能留在平跟裡，對方的 3bet 就少了一批較好的 K。',
-          'LJ 自己有一張 K，對手能組的 KQo 會從十二種花色減到九種。HJ 原本加注的約 7.68 組降到 5.76 組，BTN 則從約 3.36 組降到 2.52 組。即使扣過阻擋，兩邊仍有落差。',
+          '再看兩邊的口袋對。AA、KK 都全加，QQ 到 55 的加注率隨牌力下降而逐級降低，這一段就很接近線性。可是一換成非同花高牌，HJ 拿 KQo 反而比 AJo 常加，不能用口袋對的順序去猜整段 3bet。',
         ],
         chart:{
           label:'對手加到 8bb 的手牌組合，未扣 LJ 底牌',unit:' 組',colors:'raise',
@@ -432,6 +499,22 @@ export const threebetContinuations=[
           label:'LJ 拿 AJo，跟注或 4bet 比棄牌多多少？',unit:'bb',colors:['call','raise','call','raise'],
           rows:[0,2].flatMap(i=>[['對 '+seats[i]+' 跟',ev(lojack[i],'AJo','C')],['對 '+seats[i]+' 加',ev(lojack[i],'AJo','R21')]]),
           insight:'KJs 的問題是跟和加怎麼分，AJo 的問題是能不能繼續。對 HJ，拿 AJo 只因為擋到 AA 就回加，這一步仍會比棄牌少約 0.17bb。',
+        },
+      },
+      {
+        title:'回加到 21bb，能趕走多少踢腳比自己大的牌？',
+        paragraphs:[
+          'LJ 拿 KJs，HJ 加到 8bb 的 KQo 剩 7.68 × 9 ÷ 12 = 5.76 組。加上同樣扣過底牌的 AJo，共約 10.53 組。遇到 21bb 都蓋。換 BTN，光是原本加注就只剩約 4.5 組，AJo 還有一部分會繼續。',
+          'KJs 面對 HJ，不只跟進去更容易輸踢腳，回加還剛好能讓這些對手退出。對 BTN 這兩種誘因一起變小。如果實戰 HJ 已經少拿非同花高牌 3bet，就得回頭檢查這個差別還在不在。'
+        ],
+        chart:{
+          label:'LJ 拿 KJs，回加到 21bb 後各打蓋幾組？',unit:' 組',colors:'fold',
+          rows:['KQo','AJo'].flatMap(h=>[0,2].map(i=>{
+            const n=nodes[facingFour[i]],r=n.hands[h];
+            const fold=r.freq[n.actions.findIndex(a=>a.code==='F')];
+            return [seats[i]+' '+h,+(r.reach*9/12*fold).toFixed(2)];
+          })),
+          insight:'兩手各剩九種合法花色。再乘上選 8bb 的比例和面對 21bb 的蓋牌率，才能分開看到原本就沒加的牌和真的被打蓋的牌。'
         },
       },
     ],
@@ -498,6 +581,18 @@ export const threebetContinuations=[
           label:'HJ 跟到 21bb 比棄牌多賺多少？',unit:'bb',colors:'call',
           rows:samples.map(h=>[h,ev(facingFour[0],h,'C')]),
           insight:'同花讓 KQ 多了一些可以承受下注的牌面。圖裡的差距包含所有牌面和後續行動，不能把兩手相差的 2.485bb 全算在做成同花這件事上。',
+        },
+      },
+      {
+        title:'如果 LJ 看到 HJ 只跟，能把最強的牌拿掉嗎？',
+        paragraphs:[
+          'AA 幾乎都跟，AKs 卻幾乎全推。假設 HJ 拿 AA，LJ 能有的 AK 只剩八組。跟到 21bb，還有機會讓其他牌在翻牌後多付錢。拿 AKs 則能擋到部分 AA、KK，全下也可以保證看完五張。',
+          '夾在中間的 KK 和 AKo 兩種打法都用，推和跟只差約 0.001bb。若拿 KQo 也推，卻比蓋牌少賺 7.128bb。兩張高牌都能擋到強牌，不代表可以承受被跟的代價。'
+        ],
+        chart:{
+          label:'LJ 加到 21bb，HJ 平跟的比例',unit:'%',colors:'call',
+          rows:['AA','KK','AKo','AKs'].map(h=>[h,rate(facingFour[0],'C',h)]),
+          insight:'AA 和 AKs 各有約 0.5% 改加到 37bb。遇到平跟仍得保留 AA，別因為缺了 AKs 就把跟注範圍的上限一起調低。'
         },
       },
     ],

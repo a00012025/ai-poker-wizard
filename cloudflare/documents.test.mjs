@@ -71,6 +71,6 @@ test('spot frequencies preserve rare actions alongside exact zero and pure strat
 test('a shared SB decision distinguishes completing the blind from calling a raise',()=>{
   const blind=studyText('/study/spot/c30-SB/22');
   assert.match(blind,/補盲.*全範圍 52\.8%/);
-  assert.match(blind,/跟注.*移除底牌前 53\.2%/);
+  assert.match(blind,/跟注.*移除底牌前 53\.1%/);
   assert.doesNotMatch(blind,/\b(?:Fold|Call|Check|All in)\b/);
 });
