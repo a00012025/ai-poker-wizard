@@ -167,3 +167,55 @@ test('a chart inside a closed article waits for a real box and repaints on revea
   resize();
   assert.ok(painted>0);
 });
+
+import {pairedView} from './study/deal-projection.js';
+import {dealLayout} from './study/deal-grid.js';
+
+function pairPlot(t,width=296){
+  const {canvas,labels}=surface(t,width);
+  const rings=[],tip={},presses=[];
+  const ink=canvas.getContext();
+  ink.save=ink.restore=()=>{};
+  ink.arc=(x,y,r)=>{if(r>4)rings.push({x,y})};
+  canvas.getBoundingClientRect=()=>({width,height:255,left:0,top:0});
+  const draw=plot(canvas,tip,p=>presses.push(p.combo));
+  const render=(mode,side=0)=>draw(pairedView('f80-lj-sb-Ad6s2h-9c-X',mode),mode,'AA','AsAc',80,false,side);
+  return {labels,canvas,tip,rings,presses,render};
+}
+
+test('in every step of card removal a single ring follows the selected player, even if both ranges contain the same cards',t=>{
+  const {rings,tip,render}=pairPlot(t);
+  for(const side of [0,1])for(const mode of ['deal','solo','joint']){
+    rings.length=0;
+    render(mode,side);
+    assert.equal(rings.length,1,mode);
+    assert.match(tip.innerHTML,side===0?/LJ/:/SB/);
+  }
+});
+
+test('pointing at an empty cell in either deal grid never moves the selected hand to a different class',t=>{
+  const {canvas,presses,render,tip}=pairPlot(t);
+  render('deal');
+  const {step,top,start}=dealLayout(296,255);
+  const at=(side,x,y)=>({clientX:start(side)+x*step,clientY:top+y*step});
+  for(const side of [0,1]){
+    const here=at(side,12.5,.5);
+    canvas.onpointermove(here);
+    assert.doesNotMatch(tip.innerHTML,/占比|和所選底牌重疊/);
+    canvas.onclick(here);
+  }
+  assert.deepEqual(presses,[]);
+  canvas.onclick(at(0,.5,.5));
+  assert.equal(presses.length,1);
+});
+
+test('shared rank labels show both axes on a small screen without covering the physical hands',t=>{
+  const {labels,render}=pairPlot(t);
+  render('deal');
+  const {top,span,start}=dealLayout(296,255);
+  const vertical=labels.filter(v=>v.y>top&&v.y<top+span);
+  assert.ok(vertical.length>=7);
+  assert.equal(vertical[0].text,'A');
+  assert.equal(vertical.at(-1).text,'2');
+  for(const v of vertical)assert.ok(v.left>=start(0)+span&&v.right<=start(1));
+});

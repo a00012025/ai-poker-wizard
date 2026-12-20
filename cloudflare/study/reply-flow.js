@@ -60,7 +60,7 @@ const caveat=r=>r.shove?'面對全下只剩跟注或棄牌。跟注後直接發�
   '這裡假設發完公牌直接攤牌。實戰還有後續下注和棄牌的可能，不能把這個數字直接當成下注的 EV。';
 function cutoff(r){
   if(r.keptShare>=.99||r.keptEquity==null)return '';
-  return '如果沿用上方曲線的 0.5% 門檻，扣掉手上的牌後，只會留下 '+r.actor+' 原有權重的 '+
+  return '如果只納入到達權重至少 0.5% 的組合，扣掉手上的牌後，只會留下 '+r.actor+' 原有權重的 '+
     frequencyText(r.keptShare)+'，算出來的勝率是 '+frequencyText(r.keptEquity)+'。把低頻組合也算回來，'+r.hero+' 的勝率才是 '+frequencyText(r.total.equity)+'。';
 }
 function conclusion(r){

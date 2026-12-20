@@ -1,7 +1,9 @@
 import {classes,handClass} from './hand-classes.js';
 import nodes from './data.js';
 import data from './equity.json' with {type:'json'};
-import {boardText,describe,replay} from './notation.js';
+import {jointDeal} from './deal-mass.js';
+import {inDeal} from './deal-projection.js';
+import {boardText,describe,replay,headsUpSeats} from './notation.js';
 
 const groups=new Map();
 const sceneInfo=new Map();
@@ -14,8 +16,7 @@ export const sameRoute=(x,y)=>signature(lane(x))===signature(lane(y))&&signature
 // The source returns the actor last. Fix the in-position seat first so a
 // check never swaps the two curves, their markers or the selected hand.
 function groupFor(n){
-  const first=replay({...n,board:n.board.slice(0,6),line:[n.line[0]]}).next;
-  const seats=[Object.keys(n.players).find(pos=>pos!==first),first];
+  const seats=headsUpSeats(n);
   const codes=n.line[0].split('-').filter(a=>a!=='F');
   const kind=codes[0]==='C'?(codes[1]==='X'?'補盲底池':'補盲後加注'):
     ['','SRP','3bet','4bet'][codes.filter(c=>c.startsWith('R')).length];
@@ -30,7 +31,7 @@ export function lessonEquity(lesson){
   const actor=!lesson.family&&nodes[nodeIds?.[0]]?.actor;
   const side=orderedPlayers(data[spectrum]).findIndex(([pos])=>pos===actor);
   const combo=lesson.sections.find(s=>s.followCombo)?.followCombo;
-  const args=[spectrum,focus,'80','curve',side===1?'1':'0'];
+  const args=[spectrum,focus,'80',lesson.dealStudy?'deal':'curve',side===1?'1':'0'];
   if(combo)args.push(combo);
   return args;
 }
@@ -95,11 +96,14 @@ export function sceneChoices(id){
 
 export function equityPath(id,key,cut,mode='curve',side='0',combo=''){
   if(!Object.hasOwn(data,id)||!classes.includes(key)||!/^(0|[1-9][0-9]?|100)$/.test(cut)||
-    !['curve','bins'].includes(mode)||!['0','1',0,1].includes(side))return null;
+    (!inDeal(mode)&&!['curve','bins'].includes(mode))||!['0','1',0,1].includes(side))return null;
   const path=['equity',id,key,cut];
   if(mode!=='curve'||+side||combo)path.push(mode,side);
   if(combo){
-    if(!Object.values(data[id].players).some(p=>p.rows.some(([s])=>s===combo&&handClass(s)===key)))return null;
+    const available=inDeal(mode)
+      ?jointDeal(id).some(p=>p.rows.some(r=>r.combo===combo&&r.key===key))
+      :Object.values(data[id].players).some(p=>p.rows.some(([s])=>s===combo&&handClass(s)===key));
+    if(!available)return null;
     path.push(combo);
   }
   return path.join('/');

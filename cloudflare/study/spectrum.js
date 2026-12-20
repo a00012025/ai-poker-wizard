@@ -1,3 +1,6 @@
+import {dealPanel,dealControls,dealPlayback} from './deal-panel.js';
+import {pairedView,inDeal} from './deal-projection.js';
+import {fraction,dealMethod} from './deal-story.js';
 import {replyFlow,replyFlowHTML,pickReply} from './reply-flow.js';
 import {suitPanel} from './suit-action.js';
 import {share} from './share.js';
@@ -38,7 +41,8 @@ function deal(series,colors=[]){
 
 function aggregate(list=[]){
   const w=list.reduce((sum,p)=>sum+p.w,0);
-  const equity=w?list.reduce((sum,p)=>sum+p.w*p.eq,0)/w:0;
+  const probability=list.reduce((sum,p)=>sum+p.p,0);
+  const equity=probability?list.reduce((sum,p)=>sum+p.p*p.eq,0)/probability:0;
   return {w,equity};
 }
 function range(player,focus){
@@ -51,17 +55,18 @@ function range(player,focus){
   }).join('');
 }
 
-function readout(players,focus,combo){
+function readout(players,focus,combo,exact){
+  const print=n=>exact?fraction(n/100,3):n+'%';
   return players.map(({pos,byClass,color},i)=>{
     const list=byClass[focus]||[];
     const {w,equity}=aggregate(list);
     const selected=list.find(p=>p.combo===combo);
-    const value=combo?selected?.eq:equity.toFixed(1);
+    const value=combo?selected&&print(selected.eq):equity.toFixed(1)+'%';
     const title=`<strong>${pos}　${combo?inlineCards(face(combo)):focus}</strong>`;
-    const count=selected?'到達權重約 '+selected.w+'%':'約 '+(w/100).toFixed(2)+' 組';
-    const summary=value!=null&&w?`<b>${value}%</b><small>${count}</small>`:'<small>無可用樣本</small>';
+    const count=selected?'到達權重約 '+print(selected.w):w&&w<.5?'不到 0.005 組':'約 '+(w/100).toFixed(2)+' 組';
+    const summary=value!=null&&w?`<b>${value}</b><small>${count}</small>`:'<small>無可用樣本</small>';
     return `<div style="--side:${color}"><div class="eq-class">${title}${summary}</div>
-      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重約 ${p.w}%">${inlineCards(face(p.combo))} <b>${p.eq}%</b></button>`).join('')}</div></div>`;
+      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重約 ${print(p.w)}">${inlineCards(face(p.combo))} <b>${exact?fraction(p.eq/100,1):print(p.eq)}</b></button>`).join('')}</div></div>`;
   }).join('');
 }
 const tailMass=(player,cut)=>player.list.reduce((s,p)=>p.eq>=cut?s+p.p:s,0);
@@ -236,10 +241,12 @@ function shell(mode,cut){
     <div class="eq-history"></div>
     <div class="spectrum-layout">
       <div class="eq-graph">
-        <div class="eq-toggle"><button data-mode="curve" aria-pressed="${mode==='curve'}">權益曲線</button><button data-mode="bins" aria-pressed="${mode==='bins'}">分布直方圖</button></div>
+        <div class="eq-toggle"><button data-mode="curve" aria-pressed="${mode==='curve'}">權益曲線</button><button data-mode="bins" aria-pressed="${mode==='bins'}">分布直方圖</button><button data-mode="deal" aria-pressed="${inDeal(mode)}">配牌推演</button></div>
+        ${dealControls()}
         <div class="eq-legend"></div>
         <canvas role="img"></canvas>
         <div class="cursor-tip"></div>
+        <div class="deal-readout" aria-live="polite" hidden></div>
         <label>勝率門檻 <input type="range" min="0" max="100" step="1" value="${cut}"><output></output></label>
         <small>勝率達到門檻的手牌，占各自範圍的比例</small>
         <div class="tail-panel"></div>
@@ -264,7 +271,8 @@ function shell(mode,cut){
       <p>直方圖把 equity 每 10 個百分點分一組，比較兩邊有多少範圍落在裡面。最後一組含 100%。調整門檻只改變你觀察的區段，不會改變對手範圍或重新求解。80% 是方便比較的門檻，不能直接當作 nuts。</p>
       <p>行動比較裡的 70% 是方便觀察的分界。先依行動前的勝率圈出這批牌，接著用行動前後的到達權重比較它們占該家範圍的比例。</p>
       <p>門檻下方的分析固定每組牌原本的勝率，再看對手落在指定區間的牌裡，有多少組和你手上的牌衝突。門檻設在 50% 以上時看達標的牌，低於 50% 時改看門檻下方。比較花色時會挑出阻擋比例差距大的兩組，其餘情況按到達權重平均。這些牌面對下注會不會繼續，還要另外查行動策略。</p>
-      <p>整體數字取 GTOW 原始 total equity。個別花色的 equity 與到達權重取整至 1%，排除權重低於 0.5% 的組合及與公牌衝突的牌。圖形與尾端占比使用這批近似點，和整體 equity 的加權方式可能略有差異。換 Turn 還會帶入前一街的行動篩選。</p>
+      <p>權益曲線和直方圖的整體勝率取自原解。這兩張圖把手牌的到達率與勝率取整至 1%，並省略到達權重低於 0.5% 的組合。遇到很少採用的行動，省略的部分加起來可能占多數。切到配牌推演就能把它們算回來。</p>
+      <p>配牌推演怎麼算？${dealMethod}前兩步以各自的到達率計算占比，最後一步才一起配牌。行動比較和 EV 表仍使用 0.5% 的收錄門檻。</p>
       <div class="eq-origin"></div>
     </details>
     <div class="eq-share"></div>
@@ -279,18 +287,19 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
   let id=start,side=+initialSide,cut=Number(initialCut),players;
   el.innerHTML=shell(mode,cut);
   const $=q=>el.querySelector(q);
+  const playback=dealPlayback(el,choose);
   const theme=chartColors($('canvas'));
   const graph=plot($('canvas'),$('.cursor-tip'),point=>{
-    focus=point.key;combo=point.combo;side=point.side;
+    playback.stop();focus=point.key;combo=point.combo;side=point.side;
     redraw();
   },theme);
   function threshold(){
     $('output').textContent=cut+'%';
     $('.tail-panel').innerHTML=comparison(players,cut);
-    $('.eq-insight').innerHTML=inlineCards(equityInsight(id,focus,cut,side,combo,players));
+    $('.eq-insight').innerHTML=inDeal(mode)?'':inlineCards(equityInsight(id,focus,cut,side,combo,players));
     const path=equityPath(id,focus,cut,mode,side,combo);
     $('.eq-share').innerHTML=path?share(path):'';
-    graph(players,mode,focus,combo,cut);
+    graph(players,mode,focus,combo,cut,false,side);
   }
   function redraw(){
     rail($('.eq-history'),id,focus,side,combo);
@@ -298,15 +307,28 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     $('.eq-cells').innerHTML=range(players[side],focus);
     $('.eq-picker').style.setProperty('--side',players[side].color);
     $('[data-eq=hand]').value=focus;
-    $('.eq-hands').innerHTML=readout(players,focus,combo);
+    $('.eq-hands').innerHTML=readout(players,focus,combo,inDeal(mode));
     $('.eq-decision').innerHTML=suitPanel(id,focus,players[side].pos,combo);
     $('.eq-reply').innerHTML=replyFlowHTML(replyFlow(id,players[side].pos,combo));
-    $('canvas').setAttribute('aria-label',mode==='bins'?'每 10 個百分點勝率區間的範圍占比':'兩家按到達權重排序的手牌勝率');
+    if(inDeal(mode)){
+      const scene=dealPanel(id,mode,side,focus,combo,theme.sides);
+      $('.deal-readout').innerHTML=scene.body;
+      $('.eq-legend').innerHTML=scene.legend;
+      $('canvas').setAttribute('aria-label',scene.accessible);
+    }else $('canvas').setAttribute('aria-label',mode==='bins'?'每 10 個百分點勝率區間的範圍占比':'兩家按到達權重排序的手牌勝率');
     threshold();
+  }
+  function choose(next){
+    mode=next;
+    update();
   }
   function update(previous){
     const scene=data[id];
-    players=deal(scene,theme.sides);
+    const paired=inDeal(mode);
+    players=paired?pairedView(id,mode,theme.sides):deal(scene,theme.sides);
+    $('.deal-steps').hidden=$('.deal-readout').hidden=!paired;
+    el.querySelectorAll('[data-mode]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.mode===(paired?'deal':mode))));
+    el.querySelectorAll('[data-deal-step]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.dealStep===mode)));
     const notes=[];
     if(previous&&(previous.depth!==scene.depth||previous.line[0]!==scene.line[0])&&previous.board!==scene.board){
       notes.push('這組對抗沒有 '+face(previous.board)+' 的資料，已換成 '+face(scene.board)+'。');
@@ -333,6 +355,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
   el.onchange=e=>{
     const control=e.target.dataset.eq;
     if(!control)return;
+    playback.stop();
     if(control==='hand'){
       focus=e.target.value;combo='';
       if(!players[side].byClass[focus])side=1-side;
@@ -344,6 +367,8 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     }
   };
   el.onclick=e=>{
+    if(e.target.closest('[data-deal-play]')){playback.toggle();return}
+    playback.stop();
     const step=e.target.closest('a[data-suit-to]');
     if(step){
       if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;
@@ -372,10 +397,7 @@ export function renderSpectrum(el,start=initial,focus='QQ',initialCut=80,mode='c
     if('actorSide' in d)side=1-side;
     if(d.combo){combo=combo===d.combo?'':d.combo;side=+d.owner;}
     if(d.side)side=+d.side;
-    if(d.mode){
-      mode=d.mode;
-      el.querySelectorAll('[data-mode]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
-    }
+    if(d.mode||d.dealStep){choose(d.mode||d.dealStep);return;}
     redraw();
     if(d.pickSuit||'actorSide' in d)($('.suit-choice[aria-pressed=true]')||$('.suit-choice'))?.focus({preventScroll:true});
     if(d.rank)$('[data-rank="'+focus+'"]').focus({preventScroll:true});

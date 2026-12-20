@@ -38,6 +38,6 @@ export const followUps = {
   oop_field:['utg-caller','low-open'],ip_field:['wet-stab','suit-queens','equity-cold'],
   bvb:['bvb-trips','post-blinds','equity-blinds','reply-blinds'],three_ip:['mono-lead','blind-reraised','postrange-draw','reply-in-position'],
   three_oop:['post-initiative','four-range','reply-pair'],
-  turn_xx:['turn-trap','turn-pair-draw','equity-middle'],turn_bc:['post-barrel','turn-air','postrange-ace','suitline-ace-kicker'],
-  turn_xrc:['turn-redraw','turn-club','postrange-reraise','suitline-queen-eight'],mixed_flop:['co-pots','equity-four','postrange-jacks','deep-reply-kings']
+  turn_xx:['turn-trap','turn-pair-draw','equity-middle'],turn_bc:['post-barrel','turn-air','postrange-ace','suitline-ace-kicker','deal-reversal'],
+  turn_xrc:['turn-redraw','turn-club','postrange-reraise','suitline-queen-eight'],mixed_flop:['co-pots','equity-four','postrange-jacks','deep-reply-kings','deal-total']
 };
