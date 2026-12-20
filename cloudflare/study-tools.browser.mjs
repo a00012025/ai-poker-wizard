@@ -143,6 +143,46 @@ for(const [path,width,labels,marks] of examples){
   });
 }
 
+test('the turn routes keep one physical hand in the share link and mark missing strategies',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:840},permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  const calls=[],errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const url=route.request().url();
+    const response=await site.fetch(new Request(url));
+    if(url.includes('/study/data/'))calls.push(url);
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/turns/';
+  await page.goto(base.slice(0,-1));
+  await page.waitForSelector('.turn-explorer');
+  assert.equal(await page.locator('[data-turn-row]').count(),3);
+  assert.match(await page.locator('.turn-insight').innerText(),/23\.7%/);
+  assert.equal(await page.locator('.turn-insight + .turn-shapes').count(),1);
+  assert.ok(!calls.some(url=>url.includes('/b-')||url.includes('/p-')));
+  await page.locator('[data-turn-role=ip]').click();
+  await page.waitForURL(base+'c30-BTN-Ks7s2s-X-X-9c/ip/line/all');
+  await page.locator('[data-turn-hand]').selectOption('TT');
+  await page.waitForSelector('[data-turn-combo=ThTd]');
+  assert.equal(await page.locator('.turn-shapes').count(),0);
+  await page.locator('[data-turn-combo=ThTd]').click();
+  await page.locator('[data-turn-row="c30-BTN-Ks7s2s-XB-C-9c"]').click();
+  const url=base+'c30-BTN-Ks7s2s-XB-C-9c/ip/line/TT/ThTd';
+  await page.waitForURL(url);
+  await page.locator('[data-copy-article]').click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await (await site.fetch(new Request(url+'.md'))).text());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await page.goto(base+'c30-BTN-7d6c5c9c/ip/line/88/8s8c');
+  await page.locator('[data-turn-axis=card]').click();
+  await page.waitForURL(base+'c30-BTN-7d6c5c9c/ip/card/88/8s8c');
+  assert.equal(await page.locator('[data-turn-row]').count(),3);
+  assert.match(await page.locator('.turn-row[aria-pressed=true]').innerText(),/0\.002/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  assert.deepEqual(errors,[]);
+});
+
 test('an equity comparison preserves its seat, suit, action and public Markdown when changing lines',async t=>{
   const page=await browser.newPage({viewport:{width:390,height:850},permissions:['clipboard-read','clipboard-write']});
   t.after(()=>page.close());

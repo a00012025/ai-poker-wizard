@@ -2,7 +2,7 @@ import {actionColors} from './action-colors.js';
 import {familyBoards,familyCompare,familySpots} from './family-compare.js';
 import {equityNote} from './equity-note.js';
 import {classes,handClass} from './hand-classes.js';
-import {boardText,inlineCards,optionCards,pct} from './notation.js';
+import {faceCards as cards,boardText,inlineCards,optionCards,pct} from './notation.js';
 import {rankDraws,shapes} from './postcombo.js';
 import {suitDecisions} from './suit-decisions.js';
 import nodes from './data.js';
@@ -295,11 +295,6 @@ function tools(s){
     <div class="fx-quick">${quick.map(h=>tab('hand',h,h==='all'?'全範圍':h,s.hand)).join('')}</div>
     <div class="fx-choose">${select('hand','選擇任意底牌',hands,quick.includes(s.hand)?'':s.hand)}${combo}</div>
   </div>`;
-}
-
-function cards(board){
-  return `<span class="fx-cards" aria-label="${boardText(board)}">${board.match(/../g).map(c=>
-    `<span class="ink-${c[1]}" aria-hidden="true"><b>${c[0]}</b><i>${boardText(c[1])}</i></span>`).join('')}</span>`;
 }
 
 const note=({r,notice})=>rare(r)&&r.status==='ready'?'<em>罕見過牌</em>':notice.replay?'<em>權益重算</em>':'';

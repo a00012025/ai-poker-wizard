@@ -6,6 +6,7 @@ export function toolGroup(name){
   if(name==='jam')return 'jam';
   if(name==='approach')return 'approach';
   if(name==='third')return 'third';
+  if(name==='turns')return 'turns';
   if(name==='solutions')return 'catalogue';
   if(['icm','final','pressure','strategy','bounty'].includes(name))return 'events';
   if(name==='equity')return 'equity';
@@ -18,7 +19,7 @@ export function toolAssets(name){
   if(name==='approach')return ['meta','icm'];
   if(name==='third')return ['meta','third'];
   if(name==='solutions')return ['solutions'];
-  if(name==='equity')return ['meta-boards'];
+  if(name==='equity'||name==='turns')return ['meta-boards'];
   if(['matchups','report'].includes(name))return ['matchups'];
   if(['flops','flop'].includes(name))return ['flops-data'];
   if(['board','families'].includes(name))return ['partition','flops-data'];

@@ -22,9 +22,9 @@ async function renderIndex(source,files,paths,layout,coverage,hash){
   const inputs=Object.defineProperties({...files},{
     $chunks:{value:layout.chunks},$related:{value:layout.related},
   });
-  const {renderStudy:render,studySources,solutionLinks}=compileFunction(source+'\nreturn studyPages;',
+  const {renderStudy:render,studySources,solutionLinks,turnShapes}=compileFunction(source+'\nreturn studyPages;',
     ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA','STUDY_MEMO','STUDY_PROGRAMS'])(paths,coverage,inputs,new Map(),programs);
-  const client=await browserPrograms(files,solutionLinks());
+  const client=await browserPrograms(files,solutionLinks(),turnShapes());
   Object.assign(programs,client.programs);
   const byTable=new Map(Object.entries(files).map(([name,tab])=>[tab,name]));
   const order=studySources.map(tab=>byTable.get(tab));

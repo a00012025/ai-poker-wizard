@@ -34,6 +34,7 @@ export const tools=[
   ['compare-flops','翻牌實例對照','固定三張公牌，換位置、碼量或底池，追蹤手牌怎麼打','layers'],
   ['matchups','位置對抗','從單加注底池一路比較到 4bet 底池','grid'],
   ['flops','翻牌報表','按位置和牌面比較下注頻率與尺寸','labs'],
+  ['turns','轉牌對照','固定四張牌換翻牌行動，也可以固定行動換一張轉牌','cards'],
   ['equity','權益分布','選一手牌，看它落在兩家範圍的哪一段','wave'],
   ['solutions','解庫目錄','依賽制、人數和籌碼找出已有範圍或壓力表的解','order']
 ];
@@ -51,7 +52,7 @@ export function frame(active,main=''){
 export function toolIndex(){
   const group=(title,list)=>`<section><h2>${title}</h2><div class="tool-rows">${list.map(([id,name,text,art])=>
     `<a href="#${id}">${icon(art,24)}<span><b>${name}</b><small>${text}</small></span>${icon('next',16)}</a>`).join('')}</div></section>`;
-  return `<div class="hub"><h1>研究工具</h1>${group('翻前範圍',tools.slice(0,5))}${group('賽事壓力',tools.slice(5,9))}${group('翻牌與權益',tools.slice(9,-1))}${group('資料與來源',tools.slice(-1))}</div>`;
+  return `<div class="hub"><h1>研究工具</h1>${group('翻前範圍',tools.slice(0,5))}${group('賽事壓力',tools.slice(5,9))}${group('翻後與權益',tools.slice(9,-1))}${group('資料與來源',tools.slice(-1))}</div>`;
 }
 export const articleLink=(l,body,cls='lesson')=>`<a class="${cls}" href="/study/lesson/${l.id}" data-read="${l.id}">${body}</a>`;
 

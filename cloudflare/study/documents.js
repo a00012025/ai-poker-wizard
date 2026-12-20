@@ -3,6 +3,7 @@ import {approachText} from './approach-text.js';
 import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
 import {actorChart,lessonEquity} from './equity-lines.js';
+import {turnText} from './turn-text.js';
 import {familyExplorerText} from './family-explorer.js';
 import {compareLesson} from './families.js';
 import {bountyPath,bountyText} from './knockout-lab.js';
@@ -159,12 +160,13 @@ export function studyText(path){
         c.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')]),
       '## 進階專題',
       ...[...tracks,{name:'翻牌家族',list:familyLessons}].flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
-      '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md)',directory,
+      '## 依位置、碼量與賽制查資料','[從剩 25% 到泡沫期]('+base+'/approach/near/HJ/250/33/raise/chip.md) · [解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md) · [轉牌對照]('+base+'/turns.md)',directory,
       '限賽後研究。非盲位開池採 no limp。ICM 和 PKO 只看翻前，翻後限 ChipEV 單挑。'].join('\n\n');
   }
   const parts=path.slice('/study/'.length).split('/');
   const [kind,key,hand]=parts;
   if(kind==='index'&&parts.length===2)return listing(key);
+  if(kind==='turns')return turnText(parts);
   if(kind==='compare-flops')return familyExplorerText(parts);
   if(kind==='approach')return approachText(parts);
   if(kind==='third')return thirdText(parts);

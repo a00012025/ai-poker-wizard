@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {turnRoots,turnCompare} from './study/turn-compare.js';
+import {turnPath,turnView,turnIds} from './study/turn-study.js';
+import {turnExplorer} from './study/turn-explorer.js';
+import {turnShapeHTML,turnShapeText} from './study/turn-shape-reading.js';
+import {studyText} from './study/documents.js';
+import {listing} from './study/directory.js';
+import {tools} from './study/navigation.js';
+import {toolAssets,toolGroup} from './study/tool-assets.js';
+
+const defaults='turns/c30-BTN-Ks7s2s-X-X-9c/oop/line/all';
+const parts=path=>path.split('/');
+const study=path=>studyText('/study/'+path);
+function html(path){
+  const el={querySelector:()=>null};
+  turnExplorer(el,parts(path));
+  return el.innerHTML;
+}
+
+test('the reader and Markdown use the same ordered pair as the range insight, including the selected price',()=>{
+  const xx='c30-BTN-Ks7s2s-X-X-9c',call='c30-BTN-Ks7s2s-XB-C-9c',small='c30-BTN-Ks7s2s-X-vs-R1p15-C-9c';
+  for(const [path,a,b] of [
+    [defaults,xx,call],
+    [defaults.replace('oop','ip'),call+'-X',xx+'-X'],
+    [defaults.replace(xx,small),xx,small],
+    ['turns/c30-BTN-Ad6s2h9c/oop/card/all','c30-BTN-Ad6s2h9c','c30-BTN-Ad6s2h6c'],
+  ]){
+    const shape=turnShapeHTML(a,b),text=turnShapeText(a,b);
+    assert.ok(shape&&text,path);
+    const page=html(path),doc=study(path);
+    assert.ok(page.indexOf(shape)>page.indexOf('class="turn-insight"'),path);
+    assert.ok(page.indexOf(shape)<page.indexOf('class="turn-detail"'),path);
+    assert.ok(doc.includes(text),path);
+    assert.ok(doc.indexOf(text)<doc.indexOf('| SPR |'),path);
+  }
+});
+
+test('a single hand, missing action or single route does not substitute a range comparison',()=>{
+  for(const path of [defaults.replace('all','TT'),defaults.replace('all','A5s/Ac5c'),defaults.replace('line','card'),
+    'turns/c30-BTN-Ad6s2h-X-X-9c/ip/card/all']){
+    assert.ok(!html(path).includes('class="turn-shapes"'),path);
+    assert.ok(!study(path).includes('| 平均勝率 |'),path);
+  }
+});
+test('a cold turn comparison is complete without hand slices, solutions or the preflop tree',()=>{
+  assert.ok(tools.find(([name])=>name==='turns'));
+  assert.equal(toolGroup('turns'),'turns');
+  assert.deepEqual(toolAssets('turns'),['meta-boards']);
+  assert.equal(turnPath(turnView()),defaults);
+  assert.deepEqual(turnIds(['turns']),[]);
+  const doc=study('turns');
+  assert.equal(doc,study(defaults));
+  assert.match(doc,/44\.2%.*23\.7%/);
+  assert.match(doc,/51\.0%.*2\.9%/);
+  assert.match(doc,/權益.*高.*下注.*少/);
+  assert.match(doc,/9\.5bb/);
+  assert.match(doc,/K♠️7♠️2♠️/);
+  assert.match(doc,/9☘️/);
+  assert.doesNotMatch(doc.replace(/\]\(.*?\)/g,']'),/NaN|undefined|R1\.9|RAI|F-F-|X-X/);
+});
+
+test('changing the turn holds even the size of the previous bet fixed',()=>{
+  const path='turns/c30-BTN-7d6c5c9c/ip/card/88/8s8c';
+  const view=turnView(parts(path));
+  assert.equal(turnPath(view),path);
+  assert.deepEqual(turnIds(parts(path)),['9c','Kd','2h'].map(c=>'c30-BTN-7d6c5c'+c+'-X'));
+  const doc=study(path);
+  assert.match(doc,/8♠️8☘️/);
+  assert.match(doc,/0\.002/);
+  assert.match(doc,/明細/);
+  assert.match(doc,/K🔷/);
+  assert.match(doc,/2❤️/);
+  assert.match(doc,/BTN/);
+  assert.doesNotMatch(doc,/NaN|undefined/);
+  assert.deepEqual(turnIds(parts(path.replace('/card/','/line/'))),
+    ['xx-9c-X','c30-BTN-7d6c5c9c-X','c30-BTN-7d6c5c-vs-R1p9-C-9c-X','xr-9c-X']);
+});
+
+test('missing IP and missing card stay empty and never borrow other prices',()=>{
+  const path='turns/c30-BTN-Ad6s2h-X-X-9c/ip/card/all';
+  const v=turnView(parts(path));
+  assert.equal(v.current.id,null);
+  assert.equal(v.current.status,'missing');
+  assert.equal(v.current.pot,5.7);
+  assert.ok(v.rows.some(r=>r.status==='conditional'&&r.pot===null));
+  const doc=study(path);
+  assert.match(doc,/未收錄|沒有收錄|未取得/);
+  assert.doesNotMatch(doc,/NaN|undefined/);
+});
+
+test('the directory exposes both seats of every actual turn with the correct priced history',()=>{
+  const directory=listing('turns');
+  const links=new Set([...directory.matchAll(/\(https:\/\/ai-poker-wizard\.app\/study\/(turns\/[^)]+)\.md\)/g)].map(m=>m[1]));
+  const actual=new Set();
+  for(const id of turnRoots())for(const role of ['oop','ip']){
+    const expected=turnCompare(id,role).current.id;
+    if(!expected)continue;
+    const path=['turns',id,role,'line','all'].join('/');
+    actual.add(path);
+    const view=turnView(parts(path));
+    assert.equal(view.current.id,expected);
+    assert.equal(turnPath(view),path);
+  }
+  assert.deepEqual(links,actual);
+});
+
+test('a shared turn route cannot silently select an unrelated decision or suit',()=>{
+  for(const path of [defaults+'//',defaults+'/8s8c',defaults.replace('oop','other'),
+    defaults.replace('9c/','9c-X/'),defaults.replace('line','river'),defaults.replace('all','98s/9c8d'),
+    defaults.replace('all','88/9s9d'),defaults.replace('all','88/8s8s'),defaults.replace('all','__proto__'),
+    defaults.replace('all','<script>'),'turns/xx-9c','turns/toString/ip/line/all']){
+    assert.equal(turnView(parts(path)),null,path);
+    assert.equal(study(path),null,path);
+  }
+});
