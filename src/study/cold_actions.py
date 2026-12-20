@@ -1,16 +1,22 @@
 """Matched SB defences and cold 3bet / squeeze decisions on native MTT tables."""
 
 from dataclasses import dataclass
-from math import fsum, isclose, isfinite
+from math import fsum, isclose, isfinite, prod
 
 from src.gtow.solution_url import _root_solution_url, build_solution_url
 from src.hands.position_constants import POSITION_ORDER
 from src.hands.preflop import replay_actors
 from src.solver.strategy import HAND_TO_169, _CLASS_INDICES, _player_info
 from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE
-from src.study.branches import Branch, EMPTY, _actor, _validate
+from src.study.branches import Branch, EMPTY, SB_FIRST, _actor, _validate
 from src.study.depths import permits_open
-from src.study.expand_tables import merge_details, prior_numbers
+from src.study.expand_tables import (
+    Table,
+    merge_details,
+    native_tables,
+    prior_numbers,
+    published_task,
+)
 from src.study.field_tables import _check_opening_details
 from src.study.lines import raise_code
 from src.study.nodes import examples, extract
@@ -35,66 +41,22 @@ TIERS = ("core", "250", "160", "ft")
 EQUAL = (30,) * 8
 NEAR = (22, 26, 28, 38, 24, 32, 36, 34)
 FAR = (45, 50, 35, 25, 40, 20, 10, 15)
-_STAGES = {152: "BUBBLE152PT", 250: "PCT25", 160: "BUBBLE160PT", 8: "FT"}
 # Conditional edge weights and the per-hand display threshold are independent.
 _CUTOFF = 0.005
 
 
-@dataclass(frozen=True)
-class Table:
-    id: int
-    tier: str
-    tree: str
-    stacks: tuple
-    mode: str
-    stage: str
+def _targets():
+    for left, tier in zip((152, 250, 160, 8), TIERS, strict=True):
+        for stacks in (NEAR, FAR, EQUAL):
+            if tier == "core":
+                yield tier, "ChipEV", None, stacks
+            yield tier, "ICM", left, stacks
+            if stacks != EQUAL and not (left == 250 and stacks == FAR):
+                yield tier, "PKO", left, stacks
 
 
 def tables(catalogue):
-    """Join the public catalogue by exact seat order, keeping native Single Size."""
-    index = {}
-    for group in catalogue:
-        for row in group["solutions"]:
-            index.setdefault((group["gametype"], tuple(row["stacks"])), []).append(
-                (group, row)
-            )
-    result = []
-    for left, tier in zip(_STAGES, TIERS, strict=True):
-        for stacks in (NEAR, FAR, EQUAL):
-            modes = ["ICM"]
-            if tier == "core":
-                modes.insert(0, "ChipEV")
-            if stacks != EQUAL and not (left == 250 and stacks == FAR):
-                modes.append("PKO")
-            for mode in modes:
-                chip = mode == "ChipEV"
-                stage = "" if chip else _STAGES[left]
-                tree = (
-                    SINGLE_SIZE_GAMETYPE
-                    if chip
-                    else (
-                        "MTTGeneral_ICM"
-                        + ("PKO" if mode == "PKO" else "")
-                        + "8m1000PT"
-                        + stage
-                    )
-                )
-                matches = index.get((tree, stacks), [])
-                if len(matches) != 1:
-                    raise ValueError(f"Missing or ambiguous {mode} table at {tier}")
-                group, row = matches[0]
-                if (
-                    group["mode"] != mode
-                    or group["size"] != "single"
-                    or group["field"] != (None if chip else 1000)
-                    or group["remaining"] != (None if chip else left)
-                    or row.get("limps")
-                ):
-                    raise ValueError(f"Incorrect catalogue entry {row['id']}")
-                result.append(Table(row["id"], tier, tree, stacks, mode, stage))
-    if len({t.id for t in result}) != len(result):
-        raise ValueError("Duplicate catalogue IDs")
-    return result
+    return native_tables(catalogue, _targets())
 
 
 def _slots(table):
@@ -190,6 +152,19 @@ def _check_game(table, task, raw):
             raise ValueError(f"Wrong stack or prior action by {seat} at {task.id}")
 
 
+def _bb_option(task):
+    return task.actor == "BB" and task.line == SB_FIRST + "-C"
+
+
+def _valid_mix(task, values, weight):
+    # After a small-blind completion the export gives BB action weights
+    # summing to its reported range (e.g. 0.9321 for 32o with 160 left).
+    # Preserve those weights rather than silently rescaling the solver rows.
+    if _bb_option(task):
+        return isclose(fsum(values), weight, abs_tol=1e-9)
+    return isclose(fsum(values), 1, abs_tol=len(values) * 0.00005 + 1e-9)
+
+
 def _check_rows(task, raw):
     rows = raw["action_solutions"]
     reach = _player_info(raw, task.actor)["range"]
@@ -209,10 +184,8 @@ def _check_rows(task, raw):
             raise ValueError(f"Invalid action at {task.id}")
     # The source stores class strategies to four decimal places.
     for i, weight in enumerate(reach):
-        if weight >= _CUTOFF and not isclose(
-            fsum(row["strategy"][i] for row in rows),
-            1,
-            abs_tol=len(rows) * 0.00005 + 1e-9,
+        if weight >= _CUTOFF and not _valid_mix(
+            task, [row["strategy"][i] for row in rows], weight
         ):
             raise ValueError(f"Invalid class mix at {task.id}")
     return max(reach)
@@ -239,8 +212,13 @@ def _check_menu(task, node):
                 value == effective
             ):
                 raise ValueError(f"Incorrect raise at {task.id}")
+        elif _bb_option(task):
+            if code != "X" or a["jam"]:
+                raise ValueError(f"Illegal BB option at {task.id}")
         elif code not in ("C", "F") or code == "F" and a["jam"]:
             raise ValueError(f"Illegal action at {task.id}")
+    if _bb_option(task) and not any(a["code"] == "X" for a in node["actions"]):
+        raise ValueError(f"Missing BB check at {task.id}")
 
 
 def _check_details(task, node):
@@ -261,10 +239,12 @@ def _check_details(task, node):
             continue
         hand = node["hands"][name]
         freq = hand["freq"]
+        weight = hand["reach"] / len(_CLASS_INDICES[name])
         if (
             not all(map(isfinite, hand["ev"]))
             or not all(0 <= f <= 1 for f in freq)
-            or not isclose(fsum(freq), 1, abs_tol=len(freq) * 0.00005 + 1e-9)
+            or not _CUTOFF <= weight <= 1.0002
+            or not _valid_mix(task, freq, weight)
             or not isclose(100 * hand["reach"], node["mass"][i], abs_tol=0.501)
             or not cell.isdigit()
             or int(cell) >= len(freq)
@@ -497,19 +477,45 @@ class ColdQueue:
             seen.add(pos)
             if pos not in actors:
                 continue
-            i = actors.index(pos)
-            parent = self.index.get((task.tree, task.stacks, "-".join(tokens[:i])))
-            if not parent:
+            # A returning player may already have limped and reraised.
+            # Compare a product only when every factor was published.
+            steps = []
+            for i, seat in enumerate(actors):
+                if seat != pos:
+                    continue
+                parent = self.index.get((task.tree, task.stacks, "-".join(tokens[:i])))
+                if not parent:
+                    break
+                node = self.nodes[parent]
+                index = next(
+                    j for j, a in enumerate(node["actions"]) if a["code"] == tokens[i]
+                )
+                steps.append((node["hands"], index))
+            if len(steps) != actors.count(pos):
                 continue
-            node = self.nodes[parent]
-            index = next(
-                j for j, a in enumerate(node["actions"]) if a["code"] == tokens[i]
-            )
-            for hand, row in node["hands"].items():
+            for hand in steps[0][0]:
+                if not all(hand in rows for rows, _ in steps):
+                    continue
                 weight = info["range"][HAND_TO_169[hand]]
-                # Each selected player has made only one voluntary investment.
-                if not isclose(weight, row["freq"][index], abs_tol=0.00021):
+                expected = prod(rows[hand]["freq"][i] for rows, i in steps)
+                if not isclose(weight, expected, abs_tol=0.00021):
                     raise ValueError(f"Inconsistent {pos} reach at {task.id}")
+
+    def published(self):
+        """Replay every published native line, shortest first for range checks."""
+        tables = {(t.tree, t.stacks): t for t in self.tables}
+        for path in sorted(
+            self.index, key=lambda p: len(p[2].split("-")) if p[2] else 0
+        ):
+            table = tables[path[:2]]
+            key = self.index[path]
+            node = self.nodes[key]
+            parent = self.nodes.get(node["parent"])
+            task = published_task(table, key, node, parent)
+            full = len(node["hands"]) >= sum(bool(w) for w in node["mass"])
+            _check_node(table, task, node, parent, full=full)
+            if not full:
+                yield task
 
     def legacy(self):
         """Include existing first-in seats and CO replies that skip BB's fold."""
