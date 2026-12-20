@@ -92,6 +92,22 @@ test('equal pots after swapping the flop bettor retain different straights, incl
   assert.deepEqual(draw,[.0135,-.2348,.0386]);
 });
 
+test('the same ranks can be a losing straight or a winning flush. A king-high flush also faces better hands',()=>{
+  const [btn,bb]=jointDeal(lead);
+  const hero=['4d3d','4c3c'];
+  assert.ok(hero.every(c=>bb.rows.some(r=>r.combo===c)));
+  assert.ok(btn.rows.some(r=>r.combo==='Th8h'));
+  assert.deepEqual(hero.map(c=>showdownRates(nodes[lead].board,c,['Th8h'])[0]),[0,1]);
+  const sections=lessons.find(l=>l.spectrum===lead).sections;
+  for(const c of ['4🔷3🔷','4☘️3☘️','T❤️8❤️'])assert.ok(sections[1].chart.insight.includes(c),c);
+  const flushes=btn.rows.filter(r=>/^.c.c$/.test(r.combo)&&!/[KQ]/.test(r.combo));
+  const totals=[flushes,flushes.filter(r=>r.combo.startsWith('Ac')),flushes.filter(r=>r.combo==='8c7c')]
+    .map(rows=>+rows.reduce((sum,r)=>sum+r.reach,0).toFixed(2));
+  assert.ok(totals[1]+totals[2]>totals[0]/2);
+  const groups=Array.from(sections[3].chart.insight.matchAll(/([\d.]+) 組/g),m=>+m[1]);
+  assert.deepEqual(groups,totals);
+});
+
 test('the same tiny turn bet reverses the equity order of QJ and JT when river play is included',()=>{
   const [rates,tails,equity,call,suits]=charts(probe);
   assert.deepEqual(rates,[27.48,23.69,49.73]);

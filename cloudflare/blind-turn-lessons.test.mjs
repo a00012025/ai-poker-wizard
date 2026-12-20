@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import deals from './study/deals.json' with {type:'json'};
 import decisions from './study/suit-decisions.json' with {type:'json'};
+import {showdownRates} from './study/runout.js';
 import {lessonEquity} from './study/equity-lines.js';
 import {blindTurnLessons} from './study/blind-turn-lessons.js';
 
@@ -71,6 +72,18 @@ test('the missing non-flush T8 is below the display cut, and the better club blo
     return ranks.includes('7')&&/[^56789]/.test(ranks)&&!clubs([c]);
   });
   assert.deepEqual(['8s7s','As8d'].map(c=>round(total(legal(singleSeven,c)),2)),[1.83,3.42]);
+});
+
+test('J8 can outdraw a tied nine-high straight, while T8 already leads',()=>{
+  const id=straight+'-X',opponents=['Jd8h','Td8h'];
+  assert.ok(opponents.every(c=>raw(id,'SB').some(([hand])=>hand===c)));
+  const share=c=>Array.from(showdownRates(deals[id].board,c,opponents),x=>round(44*x));
+  // J8 wins four tens vs 87, three vs Ac8. T8 already wins unless a
+  // river ten puts the same straight in both hands or BB makes a flush.
+  assert.deepEqual(share('8s7s'),[20,1.5]);
+  assert.deepEqual(share('Ac8s'),[25,10]);
+  const comparison=lesson('ten-eight').sections.at(-1).paragraphs.join(' ');
+  for(const card of ['J🔷8❤️','T🔷8❤️','T☘️'])assert.ok(comparison.includes(card),card);
 });
 
 test('the shove benchmark uses exact BB equity, not BTN’s mirrored hand or the defender’s price',()=>{

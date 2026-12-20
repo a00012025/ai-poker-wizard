@@ -74,7 +74,7 @@ function flushLosses(id){
 
 export const hijackTurnLessons=[
   {
-    id:'hijack-turn-queen-high',title:'HJ 都打三成三，為什麼一桌拿 QT 打，另一桌幾乎全過？',
+    id:'hijack-turn-queen-high',title:'HJ 的轉牌下注率都約 33%，為什麼 QT 一桌幾乎全打，另一桌幾乎全過？',
     tags:['ChipEV','30bb','HJ','BTN','SRP','3bet','轉牌','延遲下注'],
     ...lesson('QdTd',first[1],first[0],...aces,...aces.map(checked),...first.map(checked),
       ...aceBets,...aceBets.map(called),...barrels),
@@ -90,7 +90,7 @@ export const hijackTurnLessons=[
         ...compare(first,'全範圍',id=>pct(nodes[id].actions.find(a=>a.code==='X').freq)),
         ...compare(first,'Q🔷T🔷',id=>rate(id,'QdTd','X')),
       ],'整體比例接近，只代表下注的總比重相似。這手 QT 在平跟局很常負責詐唬，到了 3bet 局就得回頭找別的候選牌。','call','%',0)},
-      {title:'兩手牌都過了，走到轉牌的機會卻不一樣',paragraphs:[
+      {title:'翻牌雙過後，BTN 留下的 KK 和 KJ 哪個多？',paragraphs:[
         '先站到 BTN 的位置。HJ 過牌後，平跟局的 BTN 用約 49% 範圍跟著過。換成 3bet 底池，只有約 5%。挑 K♠️K🔷 和 K♠️J❤️ 來看，一手有攤牌價值，另一手連一對都沒有。',
         'K♠️J❤️ 翻前約 95% 平跟，之後約 81% 跟著過。兩個比例相乘，這條線留下 0.77 組。走 3bet 那條線，先只剩 4.8%，再乘上翻牌過牌的 3.5%，只剩約 0.002 組。',
         'K♠️K🔷 翻前卻有 45.6% 走 3bet，翻牌還有 27.5% 會過。留下來約 0.125 組。這兩手都可以過到轉牌，實際遇到它們的機會已經差了七十幾倍。',
@@ -143,7 +143,7 @@ export const hijackTurnLessons=[
       {title:'HJ 想讓人棄牌，BTN 想抓詐唬，兩邊怎麼算？',paragraphs:[
         '平跟局底池 11.1bb，HJ 還有 25.7bb，推下去要打兩倍池以上。3bet 局底池 22.7bb，只剩 19.9bb，推下去還不到一個底池。',
         '先假設 HJ 推了只要被跟就輸。3bet 局拿 19.9bb 去搶 22.7bb，對方要棄掉約 47% 才打平。換到 BTN，跟注是補 19.9bb 去爭最後的 62.5bb，只要約 32% 攤牌勝率就夠了。',
-        '平跟局也能推，但 HJ 實際幾乎沒用。想靠純詐唬賺錢，要對方棄掉近七成。換成順子想收錢，對方又能把不到四成勝率的跟注候選直接蓋掉。這些價格先決定了哪些牌有辦法用這麼大的注。',
+        '平跟局也能推，但 HJ 幾乎不用。純詐唬得讓對方蓋掉近七成才能回本。換成順子想收錢，BTN 接推又需要約 41% 勝率。原本在 3bet 底池夠跟的牌，到了這裡可能就蓋掉了。',
       ],chart:chart('假設 HJ 轉牌全下，兩家的打平門檻各是多少？',()=>{
         const pots=leads.map(price);
         return [
@@ -173,9 +173,9 @@ export const hijackTurnLessons=[
         'AhJc','AcJh'
       ].map(aj=>[boardText(aj)+' 對 '+boardText(qq.slice(2)),pct(showdownRates(nodes[leads[1]].board,aj,[qq])[0])])),'BTN 固定一張 Q❤️，換另一張 Q。這四組配牌都能走到轉牌，試算只看雙方攤牌，沒有假設 QQ 一定會接推。')},
       {title:'有 A☘️ 的 AJ 更能撐，反而比較少推',paragraphs:[
-        '回到 BTN 整個下注範圍。HJ 拿 A❤️J☘️ 有約 85% 全下，A☘️J❤️ 卻只推約 20%。要看清這個差別，還得知道兩手牌過牌能留下多少價值。',
+        '把剛才指定的 QQ 換回 BTN 翻牌打 3.8bb 的整個範圍。轉牌輪到 HJ 先動，BTN 還沒表態。HJ 拿 A❤️J☘️ 有約 85% 全下，A☘️J❤️ 卻只推約 20%。要看清這個差別，還得知道兩手牌過牌能留下多少價值。',
         '帶 J☘️ 那手，過牌約值 3.39bb，推約值 3.42bb。帶 A☘️ 那手，過牌已經值 8.06bb，推約值 8.08bb。補到梅花更有把握，還擋住 A☘️K☘️ 這類已經成花的對手。這些好處過牌時也用得到。',
-        '兩手 AJ 在 3bet 局推跟過的差距都不到 0.03bb。真正值得避免的錯，是把同一筆半詐唬搬到翻前平跟、後手還有兩倍池的那一桌。這時把任何一組 AJ 推掉，都比過牌少了一個大盲以上。',
+        '這兩手 AJ 在 3bet 局，全下和過牌的 EV 都差不到 0.03bb。真正值得避免的錯，是把同一筆半詐唬搬到翻前平跟、後手還有兩倍池的那一桌。這時把任何一組 AJ 推掉，都比過牌少了一個大盲以上。',
       ],chart:chart('HJ 全下比過牌多賺或少賺多少？',()=>leads.flatMap((id,i)=>[
         'AhJc','AcJh'
       ].map(c=>[potName(i)+' '+boardText(c),gain(id,c,'RAI')])),'兩種底池都用自己的過牌 EV 當基準。換桌後 BTN 翻前與翻牌留下的牌也不同，所以不能只靠全下占底池幾成解釋所有差異。',null,'bb')},
@@ -202,7 +202,7 @@ export const hijackTurnLessons=[
       ],'兩手都可以承受不少河牌。反過來想，如果還沒成花，現在先收一筆錢、避免讓對手免費看河牌的價值就可能不同。','call','%',0)},
       {title:'輪到 BTN 以前，有多少順子已經先打了？',paragraphs:[
         '先固定 BTN 的 K☘️7☘️，扣掉 HJ 會用到這兩張牌的組合。9☘️ 發下來，HJ 只要一張 8 就有順子。把已經成花的另外分出去，接著比較 HJ 決定過牌前後，順子各剩多少。',
-        '平跟局約有 89% 的順子跟著過。3bet 局只剩約 49%。例如在 3bet 局，A❤️8❤️ 有九成先推，轉牌原本約有 0.74 組，過牌後剩不到 0.05 組。T❤️8❤️ 卻有 92% 過牌，還有約 0.64 組留在裡面。',
+        '轉牌先輪到 HJ。平跟局裡，他拿順子約有 89% 先過牌，3bet 局只剩約 49%。例如在 3bet 局，A❤️8❤️ 有九成先推，轉牌原本約有 0.74 組，過牌後剩不到 0.05 組。T❤️8❤️ 卻有 92% 過牌，還有約 0.64 組留在裡面。',
         '再跟 HJ 自己的整個過牌範圍比。平跟局約有 106 組牌，順子占 14%。3bet 局約有 59 組牌，順子只占 8%。這些都是 K 高同花現在領先、可能付第二筆錢的牌，卻有一批在輪到 BTN 之前就已經先下注了。',
       ],chart:chart('HJ 有多少組順子？先看發牌時，再看過牌後',()=>leads.flatMap((id,i)=>[
         [potName(i)+' 發牌時',round(mass(range(id,'HJ','Kc7c').filter(straight)))],
