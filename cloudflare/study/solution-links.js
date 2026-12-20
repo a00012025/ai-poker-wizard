@@ -2,7 +2,6 @@ import tables from './icm.json' with {type:'json'};
 import catalogue from './solutions.json' with {type:'json'};
 import nodes from './data.js';
 import {historyText} from './notation.js';
-import {seats} from './pair-grid.js';
 
 const signature=(tree,stacks)=>tree+'|'+stacks.join(',');
 
@@ -41,5 +40,5 @@ export function solutionLinks(){
       if(matched||lines)links[s.id]={pressure:matched?pressure.id:null,lines};
     }
   }
-  return {seats,links};
+  return links;
 }

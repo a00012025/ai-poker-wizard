@@ -1,5 +1,6 @@
 import catalogue from './solutions.json' with {type:'json'};
 import {solutionLinks} from './solution-links.js';
+import {seatOrder as seats} from './notation.js';
 import {share} from './share.js';
 
 const pageSize=8;
@@ -15,15 +16,14 @@ const count=n=>n.toLocaleString('en-US');
 const linkRoot='https://ai-poker-wizard.app/study/';
 const docLink=(name,path)=>'['+name+']('+linkRoot+path+'.md)';
 
-let inventory,seats;
+let inventory;
 const decisions=new Map();
 function rows(){
   if(inventory)return inventory;
-  const source=solutionLinks();
-  seats=source.seats;
+  const links=solutionLinks();
   inventory=catalogue.flatMap(({solutions,...group})=>solutions.map(s=>{
     const {mode,field,remaining,size,event}=group;
-    const {pressure=null,lines=[]}=source.links[s.id]??{};
+    const {pressure=null,lines=[]}=links[s.id]??{};
     const ids=lines.map(line=>{
       decisions.set(line.id,line);
       return line.id;

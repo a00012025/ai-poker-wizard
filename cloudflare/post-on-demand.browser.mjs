@@ -227,6 +227,8 @@ test('only the visible comparison axis loads hand data and both seats share each
   await page.waitForURL(base+report);
   assert.equal(await page.locator('[data-filter="family"]').inputValue(),'aceDry');
   assert.equal(await page.locator('[data-filter="role"]').inputValue(),'oop');
-  assert.deepEqual(reports.sort(),['flops-data','matchups']);
+  assert.deepEqual(reports,['matchups']);
+  assert.equal(await page.locator('.compare-pots a[href^="#line/"]').getAttribute('href'),'#line/c30-BB-BTN');
+  await checkCopy(page);
   assert.deepEqual(errors,[]);
 });
