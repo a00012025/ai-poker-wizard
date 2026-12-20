@@ -26,6 +26,7 @@ import {approachShort} from './approach-short.js';
 import {approachEvenEarly} from './approach-even-early.js';
 import {approachNearEarly} from './approach-near-early.js';
 import {approachFarEarly} from './approach-far-early.js';
+import {approachPlus} from './approach-plus.js';
 import {approachEvenLate} from './approach-even-late.js';
 import {approachNearLate} from './approach-near-late.js';
 import {approachFarLate} from './approach-far-late.js';
@@ -171,6 +172,7 @@ const tournamentTopics=[
   {name:'全桌 30bb 對 UTG · 哪些牌值得進去？',list:approachEvenEarly,summary:'從 UTG+1 的 KQ 到小盲的 ATo，先看身後有幾家，再比較平跟和加注各自想遇到的牌。'},
   {name:'非等碼對 UTG · 誰承擔出局風險？',list:approachNearEarly,summary:'把 HJ 的 3bet 攤開看。加注頻率幾乎不動，K2s、K3s 和 KJs 卻在交換位置。'},
   {name:'盲位短碼對 UTG · 有人只剩 10bb',list:approachFarEarly,summary:'從 KJs 的兩個座位一路看到小盲推 ATo。被跟注時，把贏、輸和平分底池分開算。'},
+  {name:'UTG+1 開池 · 從 LJ 一路看到小盲',list:approachPlus,summary:'同樣拿 TT 面對 2bb，剩 18% 的三張桌分別偏向跟、蓋、加。換成 HJ 的 A9s，再查開池位置怎麼改變阻擋效果。'},
   {name:'全桌 30bb 對 CO、BTN · 開池變寬之後',list:approachEvenLate,summary:'先看 QJo 和 QJs 為什麼分開走，再換小盲，追蹤 KQ、口袋對和 98s 在五個階段的去向。'},
   {name:'非等碼對 CO、BTN · 後面還有誰？',list:approachNearLate,summary:'按鈕位跟了 JTs 還要過兩盲。換到小盲拿 K9o，再看加到 7bb 能讓哪些更好的牌棄掉。'},
   {name:'盲位短碼對 CO、BTN · 小盲只剩 10bb',list:approachFarLate,summary:'從按鈕位 77 的平跟開始，再看小盲拿 22、QJo 和 A2o 時，全下與小加注各能換到什麼。'},

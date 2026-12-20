@@ -66,6 +66,17 @@ test('the response lesson reaches equal and asymmetric first defences, each pric
   assert.deepEqual(series,new Set(['equal','near','far'].flatMap(k=>[k+'/early',k+'/late'])));
 });
 
+test('readers can follow UTG+1 along the ICM first-response path from its left neighbour to the small blind',()=>{
+  const list=collections.flatMap(c=>c.topics).find(t=>t.list[0].id==='approach-plus-lj')?.list;
+  assert.ok(list);
+  const states=list.map(l=>approachState(l.approachStudy.split('/')));
+  assert.deepEqual(states.map(s=>s.spot),['LJ','HJ','CO','BTN','SB'].map(seat=>seat+'-UTG+1'));
+  for(const [i,s] of states.entries()){
+    assert.equal(readerData(list[i]).lesson.nodeIds[0],s.current.id);
+    assert.deepEqual(s.points.map(p=>p.step),['chip','250','180','160','152']);
+  }
+});
+
 test('a pure JJ call can lose over four combos upstream, without fabricating a fold at the next stage',()=>{
   const text=studyText('/study/approach/equal/BB-BTN4-jam/160/JJ/call/180');
   for(const [stage,weight,value] of [['180','5.18','2.33346'],['160','0.55','1.84294']]){
