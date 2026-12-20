@@ -31,6 +31,9 @@ import {squeeze} from "./squeeze.js";
 import {preflop} from './preflop.js';
 import {postflop} from './postflop.js';
 import {turnCourse} from './turn-course.js';
+import {positionTurnLessons} from './position-turn-lessons.js';
+import {limpTurnLessons} from './limp-turn-lessons.js';
+import {hijackTurnLessons} from './hijack-turn-lessons.js';
 import {depthTurnLessons} from './depth-turn-lessons.js';
 import {blindTurnLessons} from './blind-turn-lessons.js';
 import {fourTurnLessons} from './four-turn-lessons.js';
@@ -119,6 +122,9 @@ const postflopTopics=[
   {name:'20、30、50bb，轉牌還要付多少？',list:depthTurnLessons,summary:'同樣拿 K 高，算完底池賠率，還得想哪些河牌能攤牌。再換成 765，看翻牌雙過或有人先打，分別留下什麼牌。'},
   {name:'兩盲的轉牌攻防',list:blindTurnLessons,summary:'先看盲戰裡兩個翻牌尺寸怎麼改變 K9 的價值，再到大盲 3bet 的底池，比較 JJ 和 AA 誰更急著全下。'},
   {name:'80bb 4bet 底池，轉牌只剩一個決定嗎？',list:fourTurnLessons,summary:'拿到暗三條，現在收價值或留到河牌？看翻牌的過牌如何改變轉牌尺寸，再比較只有一張梅花之差的 QQ。'},
+  {name:'大盲跟到轉牌，先看是誰開池',list:positionTurnLessons,summary:'把開池者從 LJ 換成 BTN，看看同樣拿到 65、Q4，第二槍要不要繼續，哪張花色才有用。'},
+  {name:'小盲補到 1bb 之後',list:limpTurnLessons,summary:'從大盲過牌和加注隔離兩條路，比較內聽順、口袋對和已經成順的牌，誰會希望轉牌打大。'},
+  {name:'HJ 開池，BTN 跟注或 3bet',list:hijackTurnLessons,summary:'比較兩個底池的翻牌過牌範圍。轉牌領推代表哪些牌，為什麼連 K 高同花也可能跟著過？'},
 ];
 const tournamentTopics=[
   {name:'獎金與賞金',list:payout,summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},

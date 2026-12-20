@@ -42,7 +42,10 @@ test('turn follow-ups stay with their matchup and open their actual board in pub
   const lines=[
     ['turn-depth-price','turn-depth-lead','turn-depth-probe'],
     ['blind-turn-king-nine','blind-turn-ten-eight','blind-turn-jacks'],
-    ['four-turn-aces','four-turn-king-high','four-turn-queens']
+    ['four-turn-aces','four-turn-king-high','four-turn-queens'],
+    ['turn-position-six','turn-position-club'],
+    ['limp-turn-gutter','limp-turn-kings','limp-turn-eight'],
+    ['hijack-turn-queen-high','hijack-turn-jam','hijack-turn-flush']
   ];
   for(const line of lines){
     const track=postflop.topics.find(t=>t.list.some(l=>l.id===line[0]));
