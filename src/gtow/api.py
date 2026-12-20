@@ -127,6 +127,7 @@ async def run_with_user_token(user_id, refresh_token, operation, *args, **kwargs
 
 def _get_with_retry(
     url: str, params: dict, timeout: int = _TIMEOUT, *, post_json: bool = False,
+    retry: bool = True,
 ):
     """Use request-local headers so a shared HTTP session never retains an identity."""
     if scoped := _transport.get():
@@ -143,7 +144,8 @@ def _get_with_retry(
         user_id = credentials.user_id if credentials.user_id != -1 else None
 
     auth_retried = False
-    for attempt in range(_MAX_RETRIES + 1):
+    retries = _MAX_RETRIES if retry else 0
+    for attempt in range(retries + 1):
         headers = {"authorization": f"Bearer {token}"}
         if client_id:
             headers["gwclientid"] = client_id
@@ -152,7 +154,7 @@ def _get_with_retry(
                 response = _session().post(url, params=params, json=params, timeout=timeout, headers=headers)
             else:
                 response = _session().get(url, params=params, timeout=timeout, headers=headers)
-            if response.status_code != 401 or auth_retried or attempt == _MAX_RETRIES:
+            if response.status_code != 401 or auth_retried or attempt == retries:
                 return response
             if scoped and user_id is None:
                 return response
@@ -164,7 +166,7 @@ def _get_with_retry(
             if scoped:
                 set_user_token(token, client_id, user_id)
         except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
-            if attempt == _MAX_RETRIES:
+            if attempt == retries:
                 raise
             time.sleep(1 * (attempt + 1))
 

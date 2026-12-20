@@ -12,7 +12,7 @@ def limited(code, retry_after=None):
     return HTTPError(response=response)
 
 
-def test_report_pacing_also_applies_between_flop_decisions():
+def test_ordinary_spot_exports_still_back_off_before_retrying_the_same_decision():
     from src.study.report_pacing import paced
 
     source = Mock(
@@ -26,9 +26,10 @@ def test_report_pacing_also_applies_between_flop_decisions():
     )
     waits = []
     fetch = paced(source, wait=waits.append)
-    assert fetch("oop") == {"ok": 1}
-    assert fetch("ip") == {"ok": 2}
+    assert fetch("first spot") == {"ok": 1}
+    assert fetch("second spot") == {"ok": 2}
     assert waits == [3, 240, 480, 1080]
+    assert [c.args[0] for c in source.call_args_list] == ["first spot"] + 4 * ["second spot"]
 
 
 def test_never_auto_retry_auth_errors():

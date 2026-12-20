@@ -2,14 +2,10 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 
-from src.gtow.owner_token import bootstrap_owner_db_token
 from src.hands.position_constants import POSITION_ORDERS
-from src.post_session.live_gtow import LiveGTOW
 from src.study.flops import family_lookup, report
-from src.study.report_pacing import paced
 
 
 def main():
@@ -20,16 +16,16 @@ def main():
             json.dumps(family_lookup(), separators=(",", ":")) + "\n"
         )
         return
-    bootstrap_owner_db_token()
-    owner = os.environ["GTOW_USER_ID"]
-    source = LiveGTOW(fetch=paced(LiveGTOW().fetch))
+    from src.study.access import report_session
+
     summaries = {}
-    for depth in (30, 20, 50):
-        for position in reversed(POSITION_ORDERS[8][:6]):
-            for checked in (True, False):
-                key = f"{depth}-{position}-{'ip' if checked else 'bb'}"
-                summaries[key] = report(source, owner, depth, position, checked)
-                print(key, summaries[key]["groups"]["all"], flush=True)
+    with report_session() as (owner, source):
+        for depth in (30, 20, 50):
+            for position in reversed(POSITION_ORDERS[8][:6]):
+                for checked in (True, False):
+                    key = f"{depth}-{position}-{'ip' if checked else 'bb'}"
+                    summaries[key] = report(source, str(owner), depth, position, checked)
+                    print(key, summaries[key]["groups"]["all"], flush=True)
     Path("cloudflare/study/flops-data.json").write_text(
         json.dumps(summaries, indent=2, allow_nan=False) + "\n"
     )
