@@ -9,10 +9,9 @@ import {thirdCoverLessons} from './study/third-cover-lessons.js';
 import {thirdColdLessons} from './study/third-cold-lessons.js';
 import {thirdStageLessons} from './study/third-stage-lessons.js';
 import {thirdPkoLessons} from './study/third-pko-lessons.js';
-
 import {thirdFinalLessons} from './study/third-final-lessons.js';
-
 import {thirdFinalShort} from './study/third-final-short.js';
+import {thirdFinalEven} from './study/third-final-even.js';
 
 const topics=[
   ['翻前決策',thirdShortLessons],
@@ -20,6 +19,7 @@ const topics=[
   ['ICM 與賞金',thirdCoverLessons],
   ['ICM 與賞金',thirdStageLessons],
   ['ICM 與賞金',thirdPkoLessons],
+  ['ICM 與賞金',thirdFinalEven],
   ['ICM 與賞金',thirdFinalShort],
   ['ICM 與賞金',thirdFinalLessons],
 ];
