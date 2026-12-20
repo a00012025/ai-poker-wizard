@@ -181,7 +181,9 @@ function path(t,h,v,final,{spot,hand,metric}){
 export function featuredStrategy(lesson){
   const {id,hero,villain,metric:pressureMetric}=lesson.rotation;
   const table=strategyTables().find(t=>t.id===id);
-  const preset=selection(table,hero,villain,{hand:lesson.focus,metric:lesson.bountyStudy?.metric});
+  const linked=strategyPreset(lesson.strategyStudy?.split('/'));
+  const same=linked?.final&&linked.id===id&&linked.hero===hero&&linked.villain===villain&&linked.hand===lesson.focus;
+  const preset=selection(table,hero,villain,same?linked:{hand:lesson.focus,metric:lesson.bountyStudy?.metric});
   return {id,hero,villain,pressureMetric,...preset,link:path(table,hero,villain,true,preset)};
 }
 

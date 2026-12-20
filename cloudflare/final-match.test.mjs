@@ -2,10 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
 import {seatOrder} from './study/notation.js';
-import {baseline,comparison,selection,strategyLines,strategyPreset,strategyTables,strategyText} from './study/strategy-panel.js';
+import {baseline,comparison,featuredStrategy,selection,strategyLines,strategyPreset,strategyTables,strategyText} from './study/strategy-panel.js';
 
 const tables=strategyTables().filter(t=>t.stage==='FT');
 const table=id=>tables.find(t=>t.id==='t'+id);
+
+test('an article opens the same action and price in its embedded panel and its strategy link',()=>{
+  for(const [hero,villain,spot,hand,metric] of [[4,7,'CO','A9s','jam'],[7,4,'BB-CO-jam','AJo','call']]){
+    const rotation={id:'t17468',hero,villain,metric:'bf'};
+    const strategyStudy=['strategy',rotation.id,hero,villain,spot,hand,metric].join('/');
+    const controls=featuredStrategy({rotation,focus:hand,strategyStudy});
+    assert.deepEqual([controls.link,controls.pressureMetric],[strategyStudy,'bf']);
+  }
+});
+
+test('opening comparisons without a matching direct link retain their own hand and metric',()=>{
+  const article={rotation:{id:'t17636',hero:4,villain:7,metric:'rp'},focus:'A2o',bountyStudy:{metric:'fold'}};
+  for(const strategyStudy of [undefined,'strategy/t17468/4/7/CO/A9s/jam']){
+    assert.equal(featuredStrategy({...article,strategyStudy}).link,'strategy/t17636/4/7/CO/A2o/fold');
+  }
+});
 const first=n=>n.line[0].split('-').filter(a=>a&&a!=='F').length===1;
 const hideHtml=s=>s.replace(/<[^>]+>/g,'');
 const path=(id,h,v,key,hand='all',action='call')=>['strategy','t'+id,String(h),String(v),key,hand,action];
