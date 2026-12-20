@@ -5,7 +5,14 @@ from math import isclose
 from src.study.equity import _legal_combos
 from src.study.deals import _verify_total
 
-_TURN_LEAD = ("MTTGeneral", 50.125, "F-F-F-F-F-R2.3-F-C", "7d6c5c9c", "X-R3.35-C", "R2.55")
+_LEAD_50 = ("MTTGeneral", 50.125, "F-F-F-F-F-R2.3-F-C", "7d6c5c9c", "X-R3.35-C", "R2.55")
+_LEAD_20 = ("MTTMRonlyGeneral", 20.125, "F-F-F-F-F-R2-F-C", "7d6c5c9c", "X-R1.8-C", "R4.55")
+# The same nine-high straight flush has a different reported equity and
+# reach at each depth. Neither row is interchangeable with the other.
+_STRAIGHT_FLUSH = {
+    _LEAD_50: (1.00000632, 0.448000013828),
+    _LEAD_20: (1.00000197, 0.340000003576),
+}
 
 # Each entry locks the unaltered source and the independently enumerated
 # probability. Unknown discrepancies continue to fail the normal validation.
@@ -42,9 +49,15 @@ _REVIEWED = {
     ),
     # 276,438 pairs after BB leads 2.55bb. The source totals sum to
     # 0.999998668. KdJc crosses the 26.5% boundary on exact enumeration.
-    _TURN_LEAD: (
+    _LEAD_50: (
         {"BB": 0.557726886, "BTN": 0.442271782},
         {"BB": 0.5577267704277908, "BTN": 0.44227322957220955},
+    ),
+    # 123,506 pairs after BB leads 4.55bb. The totals pass the sum check,
+    # but BTN's 8c7c exceeds the individual upper bound.
+    _LEAD_20: (
+        {"BB": 0.566357872, "BTN": 0.433641223},
+        {"BB": 0.5663579138932665, "BTN": 0.43364208610673294},
     ),
 }
 _FIELDS = ("gametype", "depth", "preflop_actions", "board", "flop_actions", "turn_actions")
@@ -70,9 +83,9 @@ def replay_reviewed(raw, params, calculate):
             eq = player["hand_eqs"][i]
             if type(eq) not in (int, float) or not -1e-6 <= eq <= 1.000001:
                 invalid[seat, hand] = (eq, reach)
-    # The only reviewed overrun is an unbeatable nine-high straight flush.
-    # Require its exact source cell, then verify the replay gives it every pot.
-    expected = {("BTN", "8c7c"): (1.00000632, 0.448000013828)} if key == _TURN_LEAD else {}
+    # Require the exact source cell, then verify the replay gives it every pot.
+    locked = _STRAIGHT_FLUSH.get(key)
+    expected = {("BTN", "8c7c"): locked} if locked else {}
     if invalid != expected:
         raise ValueError("Invalid provider equity before replay")
 

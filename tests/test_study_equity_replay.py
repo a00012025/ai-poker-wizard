@@ -151,59 +151,88 @@ def test_20bb_turn_reply_needs_exact_replay_at_the_fifth_decimal_boundary():
     assert replay_reviewed(raw, params, pytest.fail) is raw
 
 
-def test_50bb_turn_lead_replays_only_the_exact_reviewed_straight_flush():
+@pytest.mark.parametrize("params,reported,locked_row,observed,exact,rest_exact", [
+    pytest.param(
+        dict(
+            gametype="MTTGeneral", depth=50.125, board="7d6c5c9c",
+            preflop_actions="F-F-F-F-F-R2.3-F-C", flop_actions="X-R3.35-C", turn_actions="R2.55",
+        ),
+        {"BB": 0.557726886, "BTN": 0.442271782},
+        (1.00000632, 0.448000013828),
+        (0.5577268866019807, 0.12994043117787393),
+        {"BB": 0.5577267704277907, "BTN": 0.44227322957220927},
+        0.12994622849233936,
+        id="50bb-276438-pairs",
+    ),
+    pytest.param(
+        dict(
+            gametype="MTTMRonlyGeneral", depth=20.125, board="7d6c5c9c",
+            preflop_actions="F-F-F-F-F-R2-F-C", flop_actions="X-R1.8-C", turn_actions="R4.55",
+        ),
+        {"BB": 0.566357872, "BTN": 0.433641223},
+        (1.00000197, 0.340000003576),
+        (0.5663578716444061, 0.19293790341671252),
+        {"BB": 0.5663579138932672, "BTN": 0.43364208610673294},
+        0.19293997017047454,
+        id="20bb-123506-pairs",
+    ),
+])
+def test_turn_lead_replays_only_the_exact_reviewed_straight_flush(
+    params, reported, locked_row, observed, exact, rest_exact,
+):
     from src.study.deals import _point
 
-    params = dict(
-        gametype="MTTGeneral", depth=50.125, board="7d6c5c9c",
-        preflop_actions="F-F-F-F-F-R2.3-F-C", flop_actions="X-R3.35-C", turn_actions="R2.55",
-    )
-    node = dict(board=params["board"], depth=50, line=[
+    node = dict(board=params["board"], depth=int(params["depth"]), line=[
         params["preflop_actions"], params["flop_actions"], params["turn_actions"],
     ])
     raw = snapshot()
     raw["game"]["board"] = params["board"]
     raw["action_solutions"][0]["action"]["code"] = "C"
     bb, btn = raw["players_info"]
-    bb["total_eq"], btn["total_eq"] = 0.557726886, 0.442271782
+    bb["total_eq"], btn["total_eq"] = reported["BB"], reported["BTN"]
     # Preserve BTN's offending row and compress the rest to reproduce
     # the observed weighted means, which agree with each reported total.
     locked, rest = combo_index_for_hand("8c7c"), combo_index_for_hand("KsQc")
-    bb["hand_eqs"][combo_index_for_hand("AsKc")] = 0.5577268866019807
-    btn["range"][locked] = 0.448000013828
-    btn["hand_eqs"][locked] = 1.00000632
-    btn["hand_eqs"][rest] = 0.12994043117787393
+    bb["hand_eqs"][combo_index_for_hand("AsKc")], btn["hand_eqs"][rest] = observed
+    btn["hand_eqs"][locked], btn["range"][locked] = locked_row
     original = deepcopy(raw)
     with pytest.raises(ValueError, match="Missing or invalid hand equity"):
         _point(node, raw)
 
-    # Independent eval7 totals from 276,438 compatible pairs × 44 rivers.
+    # Independent eval7 totals from every compatible pair × 44 rivers.
     # The nine-high straight flush cannot lose or split on any legal river.
     def counted(query, straight_flush=1.0):
-        assert ["8c7c", 0.448000013828] in query["players"]["BTN"]
+        assert ["8c7c", locked_row[1]] in query["players"]["BTN"]
         return {
-            "BB": {"equity": 0.5577267704277907, "hands": {"AsKc": 0.5577267704277907}},
-            "BTN": {"equity": 0.44227322957220927,
-                    "hands": {"KsQc": 0.12994622849233936, "8c7c": straight_flush}},
+            "BB": {"equity": exact["BB"], "hands": {"AsKc": exact["BB"]}},
+            "BTN": {"equity": exact["BTN"], "hands": {"KsQc": rest_exact, "8c7c": straight_flush}},
         }
 
     corrected = replay_reviewed(raw, params, counted)
     assert raw == original
-    assert corrected["reportedEquity"] == {"BB": 0.557726886, "BTN": 0.442271782}
+    assert corrected["reportedEquity"] == reported
     assert corrected["action_solutions"] == raw["action_solutions"]
     assert corrected["players_info"][1]["hand_eqs"][locked] == 1.0
-    assert _point(node, corrected)["players"]["BTN"]["equity"] == 0.44227322957220927
+    assert _point(node, corrected)["players"]["BTN"]["equity"] == exact["BTN"]
 
     # A near-win would pass the five-place joint-mean check. Require certainty.
     with pytest.raises(ValueError, match="straight flush"):
         replay_reviewed(raw, params, lambda q: counted(q, 1 - 1e-12))
-    for change in ({"turn_actions": "R2.5"}, {"flop_actions": "X-R3-C"}):
+    for change in ({"turn_actions": "R2.5"}, {"flop_actions": "X-R3-C"}, {"depth": 30.125}):
         assert replay_reviewed(raw, params | change, pytest.fail) is raw
+    # The same hand and board at the other reviewed price must not qualify.
+    swapped = deepcopy(raw)
+    other = swapped["players_info"][1]
+    other["hand_eqs"][locked], other["range"][locked] = (
+        (1.00000632, 0.448000013828) if node["depth"] == 20 else (1.00000197, 0.340000003576)
+    )
+    with pytest.raises(ValueError, match="Invalid provider equity"):
+        replay_reviewed(swapped, params, pytest.fail)
     for field, index, value in (
-        ("hand_eqs", locked, 1.00000631),
+        ("hand_eqs", locked, locked_row[0] - 1e-8),
         ("hand_eqs", locked, 1.0),
-        ("hand_eqs", rest, 1.00000632),
-        ("range", locked, 0.448),
+        ("hand_eqs", rest, locked_row[0]),
+        ("range", locked, round(locked_row[1], 3)),
         ("range", locked, 0.0),
     ):
         altered = deepcopy(raw)
