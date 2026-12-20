@@ -23,6 +23,12 @@ import {approachOpen} from './approach-open.js';
 import {approachCover} from './approach-cover.js';
 import {approachBlind} from './approach-blind.js';
 import {approachShort} from './approach-short.js';
+import {approachEvenEarly} from './approach-even-early.js';
+import {approachNearEarly} from './approach-near-early.js';
+import {approachFarEarly} from './approach-far-early.js';
+import {approachEvenLate} from './approach-even-late.js';
+import {approachNearLate} from './approach-near-late.js';
+import {approachFarLate} from './approach-far-late.js';
 import {approachBack} from './approach-back.js';
 import {approachFive} from './approach-five.js';
 import {approachFour} from './approach-four.js';
@@ -162,6 +168,12 @@ const tournamentTopics=[
   {name:'大盲防守 · 越靠近泡沫越緊嗎？',list:approachBlind,summary:'先看平跟的邊界，再換開池者，最後用盲注戰驗證。'},
   {name:'非等碼 · 誰能讓對手冒出局風險？',list:approachCover,summary:'從剩 25% 的 38bb HJ 開始。換成 22bb 的 UTG 和 24bb 的 CO 開池，再回到大盲看誰能推。'},
   {name:'短碼盲位 · 10bb、15bb 的全下與接推',list:approachShort,summary:'BTN 蓋住兩盲，大盲能淘汰小盲。比較同一手牌在 ChipEV、剩 25% 和泡沫前的去向。'},
+  {name:'全桌 30bb 對 UTG · 哪些牌值得進去？',list:approachEvenEarly,summary:'從 UTG+1 的 KQ 到小盲的 ATo，先看身後有幾家，再比較平跟和加注各自想遇到的牌。'},
+  {name:'非等碼對 UTG · 誰承擔出局風險？',list:approachNearEarly,summary:'把 HJ 的 3bet 攤開看。加注頻率幾乎不動，K2s、K3s 和 KJs 卻在交換位置。'},
+  {name:'盲位短碼對 UTG · 有人只剩 10bb',list:approachFarEarly,summary:'從 KJs 的兩個座位一路看到小盲推 ATo。被跟注時，把贏、輸和平分底池分開算。'},
+  {name:'全桌 30bb 對 CO、BTN · 開池變寬之後',list:approachEvenLate,summary:'先看 QJo 和 QJs 為什麼分開走，再換小盲，追蹤 KQ、口袋對和 98s 在五個階段的去向。'},
+  {name:'非等碼對 CO、BTN · 後面還有誰？',list:approachNearLate,summary:'按鈕位跟了 JTs 還要過兩盲。換到小盲拿 K9o，再看加到 7bb 能讓哪些更好的牌棄掉。'},
+  {name:'盲位短碼對 CO、BTN · 小盲只剩 10bb',list:approachFarLate,summary:'從按鈕位 77 的平跟開始，再看小盲拿 22、QJo 和 A2o 時，全下與小加注各能換到什麼。'},
   {name:'開池遇到大盲 3bet · 怎麼一路調整？',list:approachBack,summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
   {name:'面對 4bet · 大盲還剩哪些牌？',list:approachFour,summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會接推，哪些只對小加注反擊。'},
   {name:'面對 5bet · 已經放了一半還能蓋嗎？',list:approachFive,summary:'同一手 ATo 從剩 25% 追到 18%。把接推價格、攤牌權益和出局成本分開，再數一次哪些牌會蓋。'},

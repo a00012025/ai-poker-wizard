@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studyText} from './study/documents.js';
-import {library} from './study/catalog.js';
+import {library,neighbors,collections} from './study/catalog.js';
 import {readerData} from './study/reader.js';
 import {approachCases,approachIds,approachState} from './study/approach-model.js';
 import {tools} from './study/navigation.js';
@@ -45,6 +45,25 @@ test('the main ICM lesson and its follow-on chapters have a working 25 percent c
     const md=studyText('/study/lesson/'+lesson.id);
     assert.ok(md.includes('/study/'+settings.approachStudy));
   }
+});
+
+test('the response lesson reaches equal and asymmetric first defences, each priced at all five stages',()=>{
+  const {related}=neighbors(library.find(l=>l.topic==='icm_open'));
+  const study=l=>approachState(l?.approachStudy?.split('/')||[]);
+  const routes=related.filter(l=>l?.approachStudy&&study(l)?.lines.get(study(l).spot).defence);
+  assert.deepEqual(new Set(routes.map(l=>study(l).track)),new Set(['equal','near','far']));
+  const groups=collections.flatMap(c=>c.topics).filter(t=>t.list[0]?.id.match(/^approach-(even|near|far)-(early|late)-/));
+  const series=new Set();
+  for(const {list} of groups)for(const l of list){
+    const state=study(l);
+    const [seat,opener]=state.spot.split('-');
+    const band=opener==='UTG'?'early':'late';
+    series.add(state.track+'/'+band);
+    assert.equal(state.current.node.actor,seat,l.id);
+    assert.deepEqual(state.points.map(p=>p.step),['chip','250','180','160','152'],l.id);
+    assert.equal(neighbors(l).chapter.list,list);
+  }
+  assert.deepEqual(series,new Set(['equal','near','far'].flatMap(k=>[k+'/early',k+'/late'])));
 });
 
 test('a pure JJ call can lose over four combos upstream, without fabricating a fold at the next stage',()=>{
