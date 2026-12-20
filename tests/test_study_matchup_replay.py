@@ -520,11 +520,21 @@ def test_only_published_pairs_and_repaired_roles_are_in_the_compact_spread(
             len(groups) == 13 and sum(sum(g["bins"]) for g in groups.values()) == 22100
         )
         for name, group in groups.items():
-            assert set(group) == {"bins", "examples"}
+            pair = "/SRP/" in key
+            assert set(group) == {"bins", "examples"} | ({"flow"} if pair else set())
+            if pair:
+                assert group["flow"] == {
+                    "lead": 100 if name == "mono" else 0,
+                    "ip": 0 if name == "mono" else 100,
+                    "after": 0 if name == "mono" else 100,
+                }
             assert len(group["bins"]) == 10 and len(group["examples"]) == 3
-            assert all(
-                set(e) == {"board", "bet", "eq", "small"} for e in group["examples"]
-            )
+            for e in group["examples"]:
+                assert set(e) == {"board", "bet", "eq", "small"} | (
+                    {"other"} if pair else set()
+                )
+                if pair:
+                    assert e["other"] == 100 - e["bet"]
             # OOP bets every mono, IP bets every non-mono. Most IP flops
             # would vanish if we required a positive OOP check frequency.
             index = 9 if (name == "mono") == key.endswith("/oop") else 0

@@ -4,7 +4,7 @@ from collections import defaultdict
 from decimal import Decimal
 
 from src.post_session.aggregate_report import _flop_key, report_view
-from src.study.flops import RANKS, family, multiplicity, summarize
+from src.study.flops import RANKS, family, multiplicity, paired_frequencies, summarize
 from src.study.matchups import order
 
 
@@ -85,6 +85,7 @@ class SpreadBatch:
 
     def __init__(self):
         self._entries = {}
+        self._waiting = {}
 
     def add(self, line, checked, raw):
         actor = order(line["opener"], line["defender"])[checked]
@@ -108,6 +109,24 @@ class SpreadBatch:
         if len(entry) != 13 or sum(sum(g["bins"]) for g in entry.values()) != 22100:
             raise ValueError("incomplete spread")
         self._entries[key] = entry
+        # Joining averages loses which flops were actually checked. Keep
+        # just the check rates until the other side has passed replay.
+        checks = {r["board"]: r["frequencies"]["X"] for r in data["rows"]}
+        prior = self._waiting.pop(_route(line, "oop" if checked else "ip"), None)
+        if prior is None:
+            self._waiting[key] = (line, entry, checks)
+            return
+        parent, saved, other = prior
+        if parent != line:
+            raise ValueError("different preflop paths")
+        flows = paired_frequencies(other, checks) if checked else paired_frequencies(checks, other)
+        for groups, peer in ((entry, other), (saved, checks)):
+            by_key = {_flop_key(board): round(100 * (1 - p), 3) for board, p in peer.items()}
+            for name, group in groups.items():
+                group["flow"] = flows[name]
+                examples = group["examples"] + ([group["matched"]] if "matched" in group else [])
+                for e in examples:
+                    e["other"] = by_key[_flop_key(e["board"])]
 
     def published(self, matchups):
         result = {}
