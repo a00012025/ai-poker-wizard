@@ -164,7 +164,7 @@ export function turnExplorer(el,parts){
       };
       el.onchange=e=>{if(e.target.matches('.turn-explorer select'))navigate(e.target);};
       if(anchor)el.querySelector(anchor)?.focus({preventScroll:true});
-    },[],'deal');
+    });
   }
   return load(parts);
 }

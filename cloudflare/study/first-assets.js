@@ -1,5 +1,5 @@
 import {turnIds} from './turn-study.js';
-import {decisionAssets} from '../study-store.mjs';
+import {decisionAssets,decisionMenu} from '../study-store.mjs';
 import {tools} from './navigation.js';
 import {toolAssets} from './tool-assets.js';
 import {firstBoard,firstJam,firstLadder,firstLine,firstPair} from './tool-starts.js';
@@ -16,6 +16,7 @@ export function initialAssets(paths,data){
   const layout={chunks:data.$chunks,related:data.$related};
   const urls=keys=>[...new Set(keys)].filter(key=>Object.hasOwn(paths,key)).map(key=>paths[key]);
   const group=ids=>ids.map(id=>layout.chunks[id]);
+  const menus=ids=>group(ids).map(decisionMenu);
   function selection(parts){
     const [kind,key]=parts;
     if(kind==='approach')return group(approachIds(parts));
@@ -39,14 +40,18 @@ export function initialAssets(paths,data){
       const row=key?{seat,depth:+depth,hand:hand==='all'?'':hand,book:size==='single'?'single':'multi'}:firstLadder;
       return group(ladderDecisionIds(row));
     }
-    if(kind==='turns')return turnIds(parts).flatMap(id=>decisionAssets(layout,id,'deal'));
+    if(kind==='turns')return group(turnIds(parts));
     if(kind==='equity')return decisionAssets(layout,key||firstBoard,parts[4]||'curve');
     if(kind==='line')return group([key||firstLine]);
     if(kind==='tree'||kind==='spot')return group([key]);
     if(kind==='extra')return group([parts[2]]);
-    return toolAssets(kind);
+    return [];
   }
-  const initial=parts=>urls([...toolAssets(parts[0]),...selection(parts)]);
+  function initial(parts){
+    const [kind,id]=parts;
+    const required=kind==='spot'?menus([id]):toolAssets(kind);
+    return urls([...required,...selection(parts)]);
+  }
   const defaults=Object.fromEntries(tools.map(([name])=>[name,initial([name])]));
   return {
     direct:path=>initial(path.split('/').slice(2)),
@@ -59,10 +64,10 @@ export function initialAssets(paths,data){
       if(opening){
         // The article can change book, seat or example before the first EV
         // panel opens. Keep one URL per slice, including non-opening examples.
-        panels.hands=urls(toolAssets('hands'));
         const ids=new Set([...Object.keys(opening.nodes),...lesson.nodeIds]);
+        panels.hands=urls(menus([...ids]));
         panels.openings=Object.entries(Object.groupBy(ids,id=>paths[layout.chunks[id]]));
-      }else if(lesson?.nodeIds)panels.hands=urls([...toolAssets('hands'),...group([lesson.nodeIds[0]])]);
+      }else if(lesson?.nodeIds)panels.hands=urls([...menus(lesson.nodeIds),...group([lesson.nodeIds[0]])]);
       if(lesson?.pressure)panels.pressure=urls(toolAssets('pressure'));
       if(lesson?.matchup||lesson?.family)panels.report=defaults[lesson.matchup?'matchups':'flops'];
       return {defaults,panels};

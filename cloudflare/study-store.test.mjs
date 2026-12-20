@@ -75,6 +75,23 @@ test('a slow opening index does not block a curve or erase a payload that arrive
   assert.equal(calls.length,4);
 });
 
+test('a detail path advertised only by its own catalogue waits for that catalogue and is fetched once',async()=>{
+  const calls=[];
+  const store=studyStore({meta:'meta','meta-boards':'meta-boards'},async path=>{
+    const key=path.startsWith('/')?path.split('/')[3]:path;
+    calls.push(key);
+    return response(key);
+  },unpackStudy,applySlice,{},order);
+  const {open,flop}=bundle.chunks;
+  await Promise.all([store.assets([flop]),store.decisions(['flop'])]);
+  assert.deepEqual(calls,['meta-boards',flop]);
+  assert.deepEqual(store.files.$nodes.flop,source['nodes.json'].flop);
+  await store.assets([open]);
+  assert.deepEqual(calls,['meta-boards',flop,'meta',open]);
+  assert.equal(store.decisions(['open','flop']),null);
+  assert.deepEqual(store.files.$nodes.open,source['nodes.json'].open);
+});
+
 test('an import that finishes before either index keeps its contents and manifest position',async()=>{
   const store=studyStore(paths,async key=>response(key),unpackStudy,applySlice,{},order);
   await store.assets(['menu']);

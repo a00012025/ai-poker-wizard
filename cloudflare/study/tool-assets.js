@@ -11,21 +11,24 @@ export function toolGroup(name){
   if(['icm','final','pressure','strategy','bounty'].includes(name))return 'events';
   if(name==='equity')return 'equity';
   if(['families','flops','flop','board','matchups','report','compare-flops'].includes(name))return 'flops';
-  if(['line','tree','spot','hands','index'].includes(name))return 'hands';
+  if(name==='line'||name==='tree')return 'tree';
+  if(name==='spot'||name==='hands')return 'hands';
   return '';
 }
 
 export function toolAssets(name){
+  if(name==='index')return [];
   if(name==='approach')return ['meta','icm'];
   if(name==='third')return ['meta','third'];
   if(name==='solutions')return ['solutions'];
-  if(name==='equity'||name==='turns')return ['meta-boards'];
+  if(name==='equity'||name==='turns'||name==='compare-flops')return ['meta-boards'];
   if(['matchups','report'].includes(name))return ['matchups'];
   if(['flops','flop'].includes(name))return ['flops-data'];
   if(['board','families'].includes(name))return ['partition','flops-data'];
   const assets=['meta'];
-  if(['events','hands'].includes(toolGroup(name)))assets.push('solutions');
-  if(toolGroup(name)==='hands'||name==='compare-flops')assets.push('meta-boards');
+  const group=toolGroup(name);
+  if(group==='events'||group==='tree')assets.push('solutions');
+  if(group==='hands'||group==='tree')assets.push('meta-boards');
   if(['icm','final','pressure','strategy'].includes(name))assets.push('icm');
   return assets;
 }

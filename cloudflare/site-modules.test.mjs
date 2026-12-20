@@ -91,6 +91,17 @@ test('the course map, directories and LLM index open without the solver and matc
   assert.equal((await open('/study-index.js')).status,404);
 });
 
+async function assetDirectories(open){
+  const paths=body=>body.match(/\/study\/assets\/[\w-]+\/[0-9a-f]+\.txt/g)??[];
+  const root=paths(await (await open('/study.js')).text());
+  async function directory(key){
+    const path=root.find(path=>path.startsWith('/study/assets/'+key+'/'));
+    assert.ok(path,key);
+    return paths(await (await open(path)).text());
+  }
+  return {root,pre:await directory('meta'),boards:await directory('meta-boards')};
+}
+
 test('streams and concurrent requests reuse one copy of the original snapshot across both stores',async t=>{
   const {loaded,open}=await install(t);
   const [one,two]=await Promise.all([open('/study.js'),open('/study.js?retry=1')]);
@@ -108,8 +119,7 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   assert.ok(bytes<Buffer.byteLength(parts['study-data.txt'])/10);
   // Every byte of the original snapshot still has to survive the public
   // transfer, including offsets following multibyte labels and suits.
-  const program=await (await open('/study.js')).text();
-  const paths=[...new Set(program.match(/\/study\/assets\/[\w-]+\/[0-9a-f]+\.txt/g))];
+  const {root,pre,boards:boardPaths}=await assetDirectories(open);
   const dir=new URL('./study/',import.meta.url);
   const files=readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b));
   const {data,index}=sliceStudy(Object.fromEntries(files.map(f=>[f,JSON.parse(readFileSync(new URL(f,dir),'utf8'))])));
@@ -118,6 +128,7 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   for(const [key,bounds] of Object.entries(index)){
     const raw=data.slice(...bounds),version=hash(raw);
     const path='/study/assets/'+key+'/'+version.slice(0,24)+'.txt';
+    const paths=key.startsWith('b-')?boardPaths:key.startsWith('p-')?pre:root;
     assert.equal(paths.shift(),path);
     if(key.startsWith('b-')){
       boards.update(raw);
@@ -145,7 +156,7 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
     assert.equal(sent,Buffer.byteLength(raw),path);
     assert.equal(body.digest('hex'),version,path);
   }
-  assert.equal(paths.length,0);
+  assert.deepEqual([root.length,pre.length,boardPaths.length],[0,0,0]);
   assert.equal(complete.digest('hex'),hash(data));
   assert.equal(hash(parts['study-data.txt']),text.digest('hex'));
   const packed=parts['study-boards.bin'];
@@ -162,8 +173,7 @@ test('an unreadable first gzip member affects only its board, never another slic
   const damaged=Buffer.from(parts['study-boards.bin']);
   damaged[0]^=255;
   const {open}=await install(t,undefined,damaged);
-  const program=await (await open('/study.js')).text();
-  const paths=program.match(/\/study\/assets\/b-[\w-]+\/[0-9a-f]+\.txt/g);
+  const {boards:paths}=await assetDirectories(open);
   const first=paths[0],last=paths.at(-1);
   assert.notEqual(first,last);
   const head=await open(first,'HEAD');

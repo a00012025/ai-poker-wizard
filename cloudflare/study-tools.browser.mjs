@@ -151,7 +151,7 @@ test('the turn routes keep one physical hand in the share link and mark missing 
   await page.route('**/*',async route=>{
     const url=route.request().url();
     const response=await site.fetch(new Request(url));
-    if(url.includes('/study/data/'))calls.push(url);
+    if(url.includes('/study/assets/'))calls.push(url);
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
   const base='https://ai-poker-wizard.app/study/turns/';
@@ -397,6 +397,7 @@ test('tree filters restore the real opener and keep a narrow phone steady across
   await filter('shape').selectOption('equal');
   await page.locator('[data-tree-seat="UTG+1"]').click();
   await filter('depth').selectOption('11');
+  await page.locator('#decision[aria-busy=true]').waitFor({state:'detached'});
   assert.ok(page.url().startsWith(base+'f8024-UTG+1/'));
   assert.equal(await start(),top);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
