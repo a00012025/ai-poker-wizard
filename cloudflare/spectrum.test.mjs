@@ -28,7 +28,12 @@ test('changing position or depth keeps an available runout and offers only board
   assert.equal(new Set(matches.map(m=>m.label)).size,matches.length);
   assert.ok(matches.some(m=>m.id===active));
   assert.ok(matches.some(m=>m.id==='c30-BB3-7d6c5c9c'));
-  assert.ok(matches.some(m=>m.id==='c20-BTN-7d6c5c'));
+  // A 20bb continuation now exists on 9c. Kd is still 30bb-only and
+  // should fall back to the same flop when switching the stack.
+  const other='c20-BTN-7d6c5c-XB-C-9c';
+  assert.ok(matches.some(m=>m.id===other));
+  assert.equal(data[other].board,data[active].board);
+  assert.ok(sceneChoices('c30-BTN-7d6c5cKd').matches.some(m=>m.id==='c20-BTN-7d6c5c'));
   assert.ok(!boards.some(b=>b.id==='c30-BB3-7d6c5c9c'));
   assert.ok(boards.some(b=>b.id==='c30-BTN-7d6c5cKd'));
   assert.equal(new Set(boards.map(b=>b.label)).size,boards.length);
