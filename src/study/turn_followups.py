@@ -236,27 +236,32 @@ _TURN_SWAPS = {
 
 def _same_deal(origin, code, current, turn):
     board = origin["game"]["board"]
-    caller = origin["game"]["active_position"] if code == "C" else None
+    rounded = origin["game"]["active_position"] if code == "C" else None
+    # KKK, 30bb, BTN 1.9bb called. All 719 BB weights are exact. Of
+    # 515 BTN hands, 22 use the unrounded wager share on the turn, e.g.
+    # TdTc becomes TdTh at 509/1001 instead of .508 after c/h exchange.
+    if board + turn == "KhKdKc9c" and rounded == "BB":
+        rounded = "BTN"
     for order in _TURN_SWAPS.get(board + turn, ()):
         inverse = str.maketrans(order, "cdhs")
         expected = _ranges(origin, board + turn.translate(inverse), code)
         if expected.keys() == current.keys() and _same_ranges(
-            expected, current, str.maketrans("cdhs", order), caller
+            expected, current, str.maketrans("cdhs", order), rounded
         ):
             return True
     return False
 
 
-def _same_ranges(expected, current, swap, caller):
+def _same_ranges(expected, current, swap, rounded):
     for seat, hands in expected.items():
         renamed = {
             frozenset((k[:2].translate(swap), k[2:].translate(swap))): value
             for k, value in hands.items()
         }
         after = {frozenset((k[:2], k[2:])): v for k, v in current[seat].items()}
-        if seat == caller:
-            # Only the last caller's range was multiplied by an independently
-            # quantised call rate. Keep the other seat exact under the same map.
+        if seat == rounded:
+            # Limit rounding to the identified action. The other seat
+            # must reproduce every weight under the same mapping.
             try:
                 _verify_weights(seat, renamed, after)
             except ValueError:
@@ -390,7 +395,13 @@ def _verify_turn(point, raw, origin, code, projected):
             board == "Ks7s2s"
             and Route(point.label, board, node["line"][1]) in routes(tiers=["kings"])
         )
-        or (point.label == "c30-BTN" and board in ("KhKdKc", "Ah6d4h"))
+        or (
+            point.label == "c30-BTN"
+            and (
+                board == "Ah6d4h"
+                or (board == "KhKdKc" and node["line"][1] in ("X-X", "X-R1.9-C"))
+            )
+        )
     )
     _verify_crossing(
         projected,

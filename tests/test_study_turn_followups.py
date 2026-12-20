@@ -313,6 +313,36 @@ def test_50bb_monotone_call_only_rounds_the_caller_after_one_shared_suit_map():
             verify(observed | bad)
 
 
+def test_on_three_kings_the_previous_bettor_rounds_and_the_caller_stays_exact():
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    flop = raw_node("X-R1.9", board="KhKdKc")
+    bb, btn = flop["players_info"]
+    bb["range"] = [0] * 1326
+    btn["range"] = [0] * 1326
+    btn["player"]["position"] = "BTN"
+    bb["range"][index("AcQs")] = 1
+    flop["action_solutions"][1]["strategy"][index("AcQs")] = 0.7
+    # Actual 30bb TdTc -> TdTh. 509/1001 rounds to .508 on the flop.
+    btn["range"][index("TdTc")] = 0.508000016212
+    btn["range"][index("AsJd")] = 1
+    before = _ranges(flop, "KhKdKc9c", "C")
+    current = {"BB": {"AhQs": 0.7}, "BTN": {"ThTd": 0.508491516113, "AsJd": 1}}
+
+    def verify(observed):
+        _verify_crossing(before, observed, origin=flop, code="C", turn="9c")
+
+    verify(current)
+    for wrong in [
+        current | {"BB": {"AhQs": 0.70001}},
+        current | {"BB": {"AcQs": 0.7}},
+        current | {"BTN": current["BTN"] | {"ThTd": 0.5089}},
+        current | {"BTN": current["BTN"] | {"Ac4h": 0.000001}},
+    ]:
+        with pytest.raises(ValueError):
+            verify(wrong)
+
+
 def test_cross_street_rounding_limits_apply_per_combo_and_to_the_whole_seat():
     from src.study.turn_followups import _verify_crossing
 
