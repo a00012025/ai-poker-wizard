@@ -6,7 +6,7 @@ import {movesText,showMoves} from './range-moves.js';
 import {blindOptions} from './blind-options.js';
 import {events,historyText,pct,seatOrder} from './notation.js';
 import {actionLabel,bar,renderEvidence} from './evidence.js';
-import {classes} from './hand-classes.js';
+import {classes,handFrequency} from './hand-classes.js';
 import {actionKind} from './strategy-profile.js';
 import {actionColor} from './action-colors.js';
 import {table} from './table.js';
@@ -24,7 +24,7 @@ const blinds=n=>new Set(n.stacks).size===1?'等碼 '+n.depth+'bb':n.stacks.slice
 const handName=hand=>hand==='all'?'全範圍':hand;
 const coldFloor=slot=>(slot==='cold-CO'||buttonReturn(slot))&&'到達權重低於 0.5%';
 const known=(n,key)=>Object.hasOwn(n.hands,key)&&n.hands[key].reach>0;
-const segment=(n,key)=>key==='all'?n.actions.map(a=>a.freq):known(n,key)?n.hands[key].freq:null;
+const segment=(n,key)=>key==='all'?n.actions.map(a=>a.freq):known(n,key)?handFrequency(key,n.hands[key]):null;
 
 // The public index arrives with this tool. Do not touch it at module load,
 // or read any hand, URL or reach until the selected decisions are available.
@@ -307,7 +307,7 @@ function valueGap({right},hand){
   const [best,runner]=[...right.terms].sort((a,b)=>h.ev[b.i]-h.ev[a.i]);
   const gap=+(h.ev[best.i]-h.ev[runner.i]).toFixed(5);
   const result=gap?'比「'+runner.title+'」多 '+gap+unit(n):'和「'+runner.title+'」的 EV 相同';
-  const caveat=h.freq[runner.i]>h.freq[best.i]?'頻率與 EV 排序不同，微小差距可能來自解算收斂誤差。':'';
+  const caveat=right.values[runner.i]>right.values[best.i]?'頻率與 EV 排序不同，微小差距可能來自解算收斂誤差。':'';
   return '這一桌，「'+best.title+'」'+result+'。'+caveat;
 }
 
