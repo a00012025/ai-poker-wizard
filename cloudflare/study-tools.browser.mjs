@@ -213,7 +213,7 @@ test('a hand change from a nested picker keeps the address and clipboard on the 
   await verify('pair/40/HJ/BB/3/opener/flat/'+next+'/br-c40-BB-HJ-R14');
 });
 
-test('tree controls do not jump after measuring a new desktop decision',async t=>{
+test('tree controls do not jump after measuring a new desktop decision',{timeout:45000},async t=>{
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   t.after(()=>page.close());
   await page.route('**/*',async route=>{
@@ -225,6 +225,17 @@ test('tree controls do not jump after measuring a new desktop decision',async t=
   const measure=async id=>page.evaluate(async id=>{
     window.history.pushState(null,'','/study/tree/'+id+'/A5s/0');
     window.dispatchEvent(new PopStateEvent('popstate'));
+    // The first tree program is loaded on demand. Measure the initial DOM
+    // insertion in the same microtask checkpoint, before any animation frame.
+    if(!document.querySelector('.tree-demo'))await new Promise(resolve=>{
+      const observer=new MutationObserver(()=>{
+        if(document.querySelector('.tree-demo')){
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(document.getElementById('app'),{childList:true,subtree:true});
+    });
     const demo=document.querySelector('.tree-demo');
     const before=demo.querySelectorAll('.replay').length;
     const y=()=>document.querySelector('.tree-next').getBoundingClientRect().top;

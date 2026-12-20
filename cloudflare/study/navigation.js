@@ -49,3 +49,14 @@ export function toolIndex(){
   return `<div class="hub"><h1>研究工具</h1>${group('翻前範圍',tools.slice(0,3))}${group('賽事壓力',tools.slice(3,7))}${group('翻牌與權益',tools.slice(7,11))}${group('資料與來源',tools.slice(11))}</div>`;
 }
 export const articleLink=(l,body,cls='lesson')=>`<a class="${cls}" href="/study/lesson/${l.id}" data-read="${l.id}">${body}</a>`;
+
+export function enableNavigation(navigate,signal){
+  window.addEventListener('hashchange',navigate,{signal});
+  window.addEventListener('popstate',navigate,{signal});
+  document.getElementById('app').addEventListener('click',event=>{
+    if(event.target.closest('a.skip-link')){
+      event.preventDefault();
+      document.getElementById('view').focus();
+    }
+  },{signal});
+}

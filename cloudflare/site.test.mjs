@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from 'node:crypto';
 import {bundleSite} from "./bundle-site.mjs";
+import {library} from './study/catalog.js';
+import {depths} from './study/ladder.js';
+import nodes from './study/data.js';
+import {replay} from './study/notation.js';
 
 const bundle=await bundleSite();
 const {default: site} = await import("data:text/javascript;base64," + bundle.toString("base64"));
@@ -81,7 +85,7 @@ test("study works from the product page without exposing query data or enabling 
   assert.match(study.headers.get("content-security-policy"), /script-src 'self';/);
   const html = await study.text();
   assert.doesNotMatch(html, /private-marker/);
-  assert.match(html, /src="\/study.js"/);
+  assert.match(html, /src="\/study\.js\?reader=/);
   const client = await open("/study.js");
   assert.equal(client.status, 200);
   assert.match(client.headers.get("content-type"), /javascript/);
@@ -112,6 +116,45 @@ test('only a matching cached study script can skip downloading the solver data',
   assert.equal((await conditional('"old"')).status,200);
   assert.equal((await conditional(tag,'/study')).status,200);
   assert.equal((await conditional(tag,'/study.js','POST')).status,405);
+});
+
+test('the map and articles use a small independent script with its own cache validator',async()=>{
+  const script=async path=>(await (await open(path)).text()).match(/<script type="module" src="([^"]+)"/)[1];
+  const reader=await script('/study');
+  assert.equal(await script('/study/lesson/core-rfi'),reader);
+  const tools=await script('/study/spot/d30-CO-SB-2/66');
+  assert.notEqual(reader,tools);
+  const etag=async url=>(await open(url,'HEAD')).headers.get('etag');
+  const cached=async (url,tag)=>site.fetch(new Request('https://ai-poker-wizard.app'+url,{headers:{'If-None-Match':tag}}));
+  const source=await (await cached(reader,await etag(tools))).text();
+  assert.equal(await etag(reader),'W/"'+createHash('sha256').update(source).digest('hex')+'"');
+  assert.equal((await cached(reader,await etag(reader))).status,304);
+  assert.equal((await cached(tools,await etag(reader))).status,200);
+  assert.ok(Buffer.byteLength(source)<128*1024,'the reader must not include the library or solver snapshots');
+});
+
+test('the shipped replay projection preserves every lesson scenario and all opening mixes without carrying hand EVs',async()=>{
+  for(const l of library){
+    if(!l.nodeIds?.length)continue;
+    const page=await (await open('/study/lesson/'+l.id)).text();
+    const payload=page.match(/<script type="application\/json" id="reader-data">([^<]+)<\/script>/);
+    assert.ok(payload,l.id);
+    const {rows,opening}=JSON.parse(payload[1]);
+    assert.deepEqual(rows.map(replay),l.nodeIds.map(id=>replay(nodes[id])),l.id);
+    assert.ok(rows.every(n=>!n.hands),l.id);
+    if(l.topic!=='rfi'&&!l.openingStudy)continue;
+    const positions=l.openingStudy?[l.openingStudy.seat]:nodes['c30-UTG'].positions.slice(0,-1);
+    for(const d of depths)for(const p of positions){
+      const id='c'+d+'-'+p;
+      const sample=opening.nodes[id],original=nodes[id];
+      assert.deepEqual(sample.actions,original.actions,id);
+      const keys=l.openingStudy?[l.openingStudy.hand]:Object.keys(original.hands);
+      assert.ok(!sample.hands,'avoid repeating all 169 hand names inside every seat and depth');
+      assert.deepEqual(new Set(opening.keys),new Set(keys));
+      assert.equal(sample.frequencies.length,keys.length);
+      opening.keys.forEach((key,i)=>assert.deepEqual(sample.frequencies[i],original.hands[key].freq,id+' '+key));
+    }
+  }
 });
 
 test("a shared article URL serves its question, chart numbers and reasoning without executing scripts",async()=>{

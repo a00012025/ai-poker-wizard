@@ -24,6 +24,12 @@ export async function bundleSite() {
     entryPoints: [new URL("study/app.js", import.meta.url).pathname],
     bundle: true, format:"esm", target:"es2022", write:false, minify:true, charset:"utf8",
   });
+  // No solver plugin here. Keep the reader's dependencies independent of
+  // snapshots, the article catalog and the full research program.
+  const reader=await build({
+    entryPoints:[new URL("study/reader-boot.js",import.meta.url).pathname],
+    bundle:true,format:"esm",target:"es2022",write:false,minify:true,charset:"utf8",
+  });
   const result = await build({
     plugins,
     entryPoints: [new URL("site.js", import.meta.url).pathname],
@@ -40,7 +46,10 @@ export async function bundleSite() {
   const suffix='`);\n'+client.outputFiles[0].text;
   const version=createHash('sha256').update(prefix).update(data).update(suffix).digest('hex');
   const script=JSON.stringify({prefix,data,suffix,etag:'W/"'+version+'"'});
-  const preamble='const STUDY_MEMO=new Map();const STUDY_SCRIPT='+script+';const STUDY_DATA=('+
+  const code=reader.outputFiles[0].text;
+  const readerVersion=createHash('sha256').update(code).digest('hex');
+  const lightweight=JSON.stringify({code,etag:'W/"'+readerVersion+'"'});
+  const preamble='const STUDY_READER='+lightweight+';const STUDY_MEMO=new Map();const STUDY_SCRIPT='+script+';const STUDY_DATA=('+
     unpackStudy.toString()+')(STUDY_SCRIPT.data,STUDY_MEMO);\n';
   return Buffer.from(ascii(preamble+result.outputFiles[0].text));
 }

@@ -321,7 +321,8 @@ export function table(el,nodes,opening){
     event.target.focus({preventScroll:true});
   };
   choose(0);
-  if(opening)return (seat,key)=>{
+  if(!opening)return choose;
+  return (seat,key)=>{
     opening.key=key;
     choose(opening.seats.indexOf(seat));
   };

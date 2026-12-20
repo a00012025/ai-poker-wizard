@@ -102,3 +102,12 @@ export function historyText(n){
   if(n.actor)text.push('輪到 '+n.actor);
   return text.join('，')||'尚未開池';
 }
+
+export function frequencyText(x) {
+  const rounded = (x * 100).toFixed(1);
+  if (x > 0 && rounded === "0.0") return "＜0.1%";
+  if (x < 1 && rounded === "100.0") return "＞99.9%";
+  return rounded + "%";
+}
+
+export const pct=x=>frequencyText(x).replace('.0%','%');

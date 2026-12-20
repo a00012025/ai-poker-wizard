@@ -1,34 +1,30 @@
-import {lessonEquity} from './equity-lines.js';
 import {bountyPath} from './knockout-lab.js';
 import {inlineCards,boardText} from './notation.js';
-import {boardLesson,enableBoardLesson} from './board-lesson.js';
-import {explore} from './pressure.js';
-import {renderSpectrum} from './spectrum.js';
+import {boardLesson,boardViews} from './board-lesson.js';
 import nodes from './data.js';
-import {lessonExample} from './learning.js';
-import {matchups} from './matchups.js';
-import {experiments,experiment} from './experiments.js';
-import {renderFlops} from './flops.js';
-import {renderEvidence} from './evidence.js';
+import {experiments} from './experiments.js';
 import {openingTrack} from './catalog.js';
 import {chapters,core,pad} from './curriculum.js';
 import {articleLink,icon} from './navigation.js';
 import {topicURL} from './browse.js';
-import {table,tableMarkup} from './table.js';
-import {openingExample,openingMap,enableOpening,depthFigure} from './opening.js';
-import {figure,enableTrends} from './figures.js';
+import {tableMarkup} from './table.js';
+import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';
+import {figure} from './figures.js';
+import {depths} from './ladder.js';
+import {nodeID} from './opening-strategy.js';
+import {classes} from './hand-classes.js';
 
 function support(id,name){
   return `<details class="support" data-material="${id}"><summary>${icon('labs',18)}${name}${icon('down',18)}</summary><div></div></details>`;
 }
 
-function passage(l){
+function passage(l,opening){
   return l.sections.map(({title,paragraphs,chart,boardLesson:showBoards,openingGrid,depthTrack,followCombo},i)=>
     `<section class="passage"><h2>${inlineCards(title)}</h2>
-      ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(l):''}`).join('')}
+      ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(opening):''}`).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
       ${showBoards?boardLesson():''}
-      ${depthTrack||l.openingStudy&&i===0?depthFigure(l):''}
+      ${depthTrack||l.openingStudy&&i===0?depthFigure(opening):''}
       ${experiments[l.id]&&i===0?'<div class="lab"></div>':''}</section>`
   ).join('');
 }
@@ -44,7 +40,7 @@ function sidebar(l,{chapter}){
     const text=`<span>${no}</span>${a.title}`;
     return `<li>${l===a?`<span aria-current="page">${text}</span>`:articleLink(a,text,'chapter-link')}</li>`;
   }).join('')}</ol>`;
-  return `<aside class="lesson-nav">${back}${list}</aside>`;
+  return `<div class="chapter-column"><aside class="lesson-nav">${back}${list}</aside></div>`;
 }
 
 function onward(l,{previous,next,chapter,related}){
@@ -67,19 +63,9 @@ function references(l){
   if(!tools.length)return '';
   return `<section id="data">${tools.map(([id,name])=>support(id,name)).join('')}</section>`;
 }
-function renderReference(el,type,l,opening){
-  if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
-  if(type==='hands')renderEvidence(el,l.nodeIds,lessonExample(l,l.nodeIds.map(id=>nodes[id])));
-  if(type==='equity')renderSpectrum(el,...lessonEquity(l));
-  if(type==='pressure')explore(el,false,l.pressurePreset);
-  if(type==='report'){
-    if(l.matchup)matchups(el,l.matchup);
-    else renderFlops(el,l.family);
-  }
-}
-
 export function readingPage(l,context){
   const {number}=context;
+  const opening=openingState(l,{nodes,depths});
   return `<article class="reader">
     ${sidebar(l,context)}
     <div class="reading-column">
@@ -88,14 +74,14 @@ export function readingPage(l,context){
         <h1>${inlineCards(l.title)}</h1>
         <p>${inlineCards(l.intro)}</p>
       </div>
-      ${l.nodeIds?.length?'<div class="example-table">'+tableMarkup(l.nodeIds.map(id=>nodes[id]),openingExample(l))+'</div>':''}
+      ${l.nodeIds?.length?'<div class="example-table">'+tableMarkup(exampleRows(l.nodeIds.map(id=>nodes[id]),opening),opening?.seats?opening:undefined)+'</div>':''}
       <section class="lead-in"><h2>${inlineCards(l.question)}</h2><p>${inlineCards(l.feedback)}</p></section>
-      ${passage(l)}
+      ${passage(l,opening)}
       <section class="transfer"><h2>${inlineCards(l.transfer)}</h2><p>${inlineCards(l.resolution)}</p></section>
       <section class="takeaway"><h2>帶回牌桌</h2><p>${inlineCards(l.rule)}</p></section>
-      ${l.topic==='rfi'?`<section class="depth-reading"><h2>逐段比較開池深度</h2>
+      ${l.topic==='rfi'?`<details class="depth-reading"><summary>逐段比較開池深度 · ${openingTrack.list.length} 篇延伸閱讀</summary>
         <p>想繼續看同一個問題，可以從自己最常打的碼量讀起。要按基礎課程走，下一課接著看短碼開池。</p>
-        ${openingTrack.list.map((a,i)=>articleLink(a,'<span>'+pad(i+1)+'</span><b>'+a.title+'</b>'+icon('next',16),'read-depth')).join('')}</section>`:''}
+        ${openingTrack.list.map((a,i)=>articleLink(a,'<span>'+pad(i+1)+'</span><b>'+a.title+'</b>'+icon('next',16),'read-depth')).join('')}</details>`:''}
       ${l.bountyStudy?`<a class="back" href="/study/${bountyPath(l.bountyStudy)}">${icon('wave')} 對照各階段的 PKO 與一般賽範圍 ${icon('next',16)}</a>`:''}
       <div class="lesson-origin">
         ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:
@@ -107,23 +93,31 @@ export function readingPage(l,context){
   </article>`;
 }
 
-export function readLesson(el,l,context){
-  el.innerHTML=readingPage(l,context);
-  enableTrends(el);
-  enableBoardLesson(el);
-  const opening=openingExample(l);
-  if(l.nodeIds?.length){
-    const show=table(el.querySelector('.example-table'),l.nodeIds.map(id=>nodes[id]),opening);
-    if(opening||l.openingStudy)enableOpening(el,l,opening,show,selection=>{
-      const panel=el.querySelector('[data-material=hands] div');
-      if(panel?.childElementCount)renderReference(panel,'hands',l,selection);
-    });
+// Keep scenario order and duplicates. The replay reconstructs pots and active
+// seats from the history, so no range, EV or opponent equity data is needed.
+function replayNode({positions,stacks,actor,depth,board,line,mode,stage,gametype}){
+  return {positions,stacks,actor,depth,board,line,mode,stage,gametype};
+}
+
+function openingData(l){
+  if(!l.openingStudy&&l.topic!=='rfi')return;
+  const seats=l.openingStudy?[l.openingStudy.seat]:nodes[l.nodeIds[0]].positions.slice(0,-1);
+  const keys=l.openingStudy?[l.openingStudy.hand]:classes;
+  const samples={};
+  for(const d of depths)for(const seat of seats){
+    const id=nodeID(d,seat),n=nodes[id];
+    const {hands,actions}=n;
+    samples[id]={...replayNode(n),actions,frequencies:keys.map(key=>hands[key].freq)};
   }
-  if(experiments[l.id])experiment(el.querySelector('.lab'),l.id);
-  el.querySelectorAll('[data-material]').forEach(panel=>{
-    panel.ontoggle=()=>{
-      if(!panel.open||panel.querySelector('div').childElementCount)return;
-      renderReference(panel.querySelector('div'),panel.dataset.material,l,opening);
-    };
-  });
+  return {nodes:samples,keys,depths};
+}
+
+export function readerData(lesson){
+  const {id,topic,focus,openingStudy,nodeIds}=lesson;
+  return {
+    lesson:{id,topic,focus,openingStudy,nodeIds},
+    rows:nodeIds?.map(id=>replayNode(nodes[id])),
+    opening:openingData(lesson),
+    boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,
+  };
 }

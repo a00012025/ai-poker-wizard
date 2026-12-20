@@ -73,7 +73,7 @@ function grid(lesson,chart){
   return `<table class="heat" style="--shade:${ink}">
     <thead><tr><th>${name}</th>${cols.map(c=>`<th scope="col">${c}${phases?' 人':'bb'}</th>`).join('')}</tr></thead>
     <tbody>${cells.join('')}</tbody>
-  </table><small>同一張圖中，底色越深表示頻率越高。${empty?'橫線表示沒有提供該尺寸。':''}</small>`;
+  </table><small>色條越長，頻率越高。滿格代表本圖最高值 ${max}${unit}。${empty?'橫線表示沒有提供該尺寸。':''}</small>`;
 }
 
 function blinds({rows}){
@@ -92,23 +92,36 @@ function blinds({rows}){
   </div>`;
 }
 
+function ruler(end){
+  return `<span class="bar-scale"><span>0%</span><span>${end/2}%</span><span>${end}%</span></span>`;
+}
+
 function bars(chart){
   const {unit,rows}=chart;
   const min=Math.min(0,...rows.map(r=>r[1]));
   const max=Math.max(0,...rows.map(r=>r[1]));
-  const scale=100/(max-min||1);
+  // Equal frequencies must occupy the same fraction of the track across
+  // figures. For overbets extend the scale in steps of half the pot.
+  const end=unit==='%'&&min===0?Math.max(100,Math.ceil(max/50)*50):0;
+  const zoom=end&&max>0?[1,5,10,25].find(limit=>max<=limit):null;
+  const scale=100/((end||max)-min||1);
   const digits=unit==='%'?2:unit==='bb'?4:5;
   const format=x=>x&&+x.toFixed(digits)===0?(x<0?'−':'')+'<'+10**-digits: +x.toFixed(digits);
-  const width=1+Math.max(...rows.map(([,x])=>String(format(x)).length))+unit.length;
-  return `<div style="--w:${width}ch">${rows.map(([name,x],i)=>{
+  const width=end?7:1+Math.max(...rows.map(([,x])=>String(format(x)).length))+unit.length;
+  const ticks=end?ruler(end)+(zoom?ruler(zoom):''):'';
+  const toggle=zoom?`<label class="bar-zoom"><input type="checkbox">放大到 0–${zoom}%</label>`:'';
+  const factor=zoom?`;--zoom-factor:${100/zoom}`:'';
+  return `<div${end?' class="percent-bars"':''} style="--w:${width}ch${factor}">${rows.map(([name,x],i)=>{
     const color=chartColor(chart,i)||(x<0?'var(--coral)':'var(--mint)');
+    const span=zoom?`calc(${x}% * var(--magnify,1))`:`${Math.abs(x)*scale}%`;
+    const mark=end&&x>0&&x<.5?' class="small-positive"':'';
     return `<div class="bar-row">
       <span>${inlineCards(name)}</span>
       <strong title="${x}${unit}">${x>0&&min<0?'+':''}${format(x)}${unit}</strong>
       <span class="track" aria-hidden="true"><i style="left:${-min*scale}%"></i>
-      <b style="left:${(Math.min(x,0)-min)*scale}%;width:${Math.abs(x)*scale}%;background:${color}"></b></span>
+      <b${mark} style="left:${(Math.min(x,0)-min)*scale}%;width:${span};background:${color}"></b>${i===rows.length-1?ticks:''}</span>
     </div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${toggle}`;
 }
 
 

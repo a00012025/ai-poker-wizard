@@ -97,7 +97,7 @@ function overview(s){
     <div class="fr-stack" aria-hidden="true">${progress}</div>
     <div class="fr-key">${pairs.map(([label,v])=>`<span>${label} ${shortPct(v)}</span>`).join('')}</div>
     <small>${metric==='eq'?'依雙方到達這一步的範圍計算，假設一路攤牌。':'小注至多四成池，分母是整個範圍。'}</small>
-    ${families[s.texture]&&s.texture!==s.familyKey?`<a class="fr-learn" href="#family-${s.texture}">學習這組牌面的打法 →</a>`:''}
+    ${families[s.texture]&&s.texture!==s.familyKey?`<a class="fr-learn" href="#family-${s.texture}">${s.depth===30&&s.pos==='BTN'&&s.role==='ip'?'':'改看 '}30bb，BB 過牌後 BTN 怎麼打？&nbsp;→</a>`:''}
   </section>`;
 }
 

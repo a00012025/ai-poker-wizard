@@ -34,7 +34,7 @@ test("depth study covers every nonblind RFI position without crossing trees",()=
 });
 
 test("the depth ladder distinguishes a single hand from the whole range", async()=>{
-  const {parts}=await import('./study/ladder.js');
+  const {parts}=await import('./study/opening-strategy.js');
   const n=nodes["c30-UTG"];
   assert.ok(Math.abs(parts(n).fold-.80981)<.001);
   assert.equal(parts(n,"22").fold,1);
@@ -43,7 +43,7 @@ test("the depth ladder distinguishes a single hand from the whole range", async(
 });
 
 test('hands outside the EV selection follow the grid across positions',async()=>{
-  const {parts}=await import('./study/ladder.js');
+  const {parts}=await import('./study/opening-strategy.js');
   const n=nodes['c30-UTG'];
   assert.equal(parts(n,'72o')?.fold,1);
   assert.equal(parts(n,'KK')?.open,1);
