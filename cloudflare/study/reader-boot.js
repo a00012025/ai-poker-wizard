@@ -1,4 +1,5 @@
 import {table} from './table.js';
+import {preloadCode,currentTool,preloadModules,loadModule} from './tool-assets.js';
 import {enableOpening,openingState,exampleRows} from './opening.js';
 import {enableTrends} from './figures.js';
 import {enableBoardLesson} from './board-lens.js';
@@ -15,13 +16,16 @@ const session=new AbortController();
 // Share one request across panels. A failed module URL may be cached by the
 // browser, so a deliberate retry needs a fresh URL.
 let pending,retries=0;
-function research(panel){
+async function research(panel){
+  const kind=panel?.dataset.material;
+  const name=kind==='report'?(page.lesson.matchup?'matchups':'flops'):kind||currentTool();
   if(!pending){
     // Start the menu alongside the module, only after a tool is requested.
     // A versioned preload is consumed by fetch(), including on a slow link.
-    const {shared,defaults,panels}=page.preload;
-    const first=panel?panels[panel.dataset.material]:defaults[location.hash.slice(1)];
-    if(!retries)for(const path of [...shared,...(Array.isArray(first)?first:[])]){
+    const {defaults,panels}=page.preload;
+    const first=panel?panels[kind]:defaults[name];
+    preloadModules(preloadCode(STUDY_PROGRAMS,name));
+    if(!retries)for(const path of first??[]){
       const link=document.createElement('link');
       link.rel='preload';
       link.as='fetch';
@@ -29,14 +33,14 @@ function research(panel){
       link.href=path;
       document.head.append(link);
     }
-    const url='/study.js'+(retries?'?retry='+retries:'');
-    pending=import(url).catch(error=>{
+    pending=loadModule('/study.js',retries,()=>{
       pending=null;
       retries++;
-      throw error;
     });
   }
-  return pending;
+  const app=await pending;
+  await app.prepare(name);
+  return app;
 }
 
 const directories=new Map();
@@ -54,7 +58,7 @@ function directory(name){
   return directories.get(name);
 }
 
-async function load(target,ready,name){
+async function load(target,ready,name,retrying=false){
   const current=location.href;
   // A detached article stays alive for Back, including any open panels.
   // Directory responses and handoffs belong only to the route that asked.
@@ -65,10 +69,15 @@ async function load(target,ready,name){
   let data;
   try{
     data=await (name?directory(name):research(panel));
-  }catch{
+  }catch(error){
     if(stale())return;
+    if(retrying&&error?.moduleRetry&&target.isConnected&&current===location.href){
+      if(panel)history.replaceState({...history.state,reopen:panel.dataset.material},'');
+      location.reload();
+      return;
+    }
     target.innerHTML='<p role="alert">'+label+'載入失敗。</p><button class="secondary">重試</button>';
-    target.querySelector('button').onclick=()=>load(target,ready,name);
+    target.querySelector('button').onclick=()=>load(target,ready,name,true);
     return;
   }
   if(stale())return;
@@ -92,6 +101,10 @@ function attachLesson({lesson,rows,boards,opening}){
     const target=panel.querySelector('div');
     const type=panel.dataset.material;
     let render;
+    if(history.state?.reopen===type){
+      history.replaceState({...history.state,reopen:null},'');
+      panel.open=true;
+    }
     if(type==='equity'){
       // Back restores the selected wager and cards without changing the
       // article's public URL or the article copied by the page header.

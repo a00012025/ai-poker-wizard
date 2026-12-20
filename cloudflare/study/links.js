@@ -2,13 +2,20 @@ import nodes from './data.js';
 import matches from './matchups.json' with {type:'json'};
 import {families} from './flops.js';
 
-const paths=new Map();
-for(const [id,n] of Object.entries(nodes)){
-  if(n.board||n.mode!=='ChipEV'||!n.actions.some(a=>a.code==='C'&&a.freq>0))continue;
-  paths.set([n.gametype,n.depth,n.line[0]].join('/'),id);
+// An equity-only visit can evaluate this module before any preflop menu.
+let paths;
+function preflopIndex(){
+  if(paths)return paths;
+  const map=new Map();
+  for(const [id,n] of Object.entries(nodes)){
+    if(n.board||n.mode!=='ChipEV'||!n.actions.some(a=>a.code==='C'&&a.freq>0))continue;
+    map.set([n.gametype,n.depth,n.line[0]].join('/'),id);
+  }
+  paths=map;
+  return map;
 }
 export function pathFor(m){
-  return paths.get([m.gametype,m.depth,m.line.replace(/-C(-F)*$/,'')].join('/'));
+  return preflopIndex().get([m.gametype,m.depth,m.line.replace(/-C(-F)*$/,'')].join('/'));
 }
 const routes=()=>matches.length?matches:matches.$routes??matches;
 let indexed,byCaller;

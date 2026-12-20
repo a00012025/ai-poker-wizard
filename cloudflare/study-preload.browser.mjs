@@ -1,3 +1,4 @@
+import {gzipSync} from "node:zlib";
 import {after,before,test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -58,8 +59,106 @@ for(const [url,trigger,ready] of [
     await page.locator(ready).first().waitFor({timeout:10000});
     await page.locator('[aria-busy=true]').waitFor({state:'detached'});
     assert.deepEqual(errors,[]);
-    assert.ok(assets.length>3,'loads more than the shared indexes');
+    const keys=assets.map(href=>new URL(href).pathname.split('/')[3]);
+    assert.ok(keys.includes('meta')||keys.includes('meta-boards'),'the tool needs its decision menu');
+    if(url.includes('equity')||trigger?.includes('equity'))assert.ok(keys.some(k=>k.startsWith('b-')));
+    else if(trigger?.includes('matchups'))assert.ok(keys.includes('matchups')&&keys.includes('flops-data'));
+    else assert.ok(keys.some(k=>k.startsWith('p-')),'the selected hand must arrive with the menu');
     assert.equal(new Set(assets).size,assets.length,'one transfer per needed slice');
     assert.deepEqual(early.sort(),assets.sort());
+  });
+}
+
+test('entering either street first loads only that menu and reuses its code and data on a return visit',async t=>{
+  for(const first of ['ranges','equity']){
+    const page=await browser.newPage({reducedMotion:'reduce'});
+    t.after(()=>page.close());
+    const errors=[],bytes=new Map(),seen=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',async route=>{
+      const href=route.request().url(),path=new URL(href).pathname;
+      const response=await site.fetch(new Request(href));
+      const body=Buffer.from(await response.arrayBuffer());
+      if(path.startsWith('/study/assets/')||path.startsWith('/study/code/')||href===siteURL+'.js'){
+        assert.equal(response.status,200,path);
+        seen.push(path);
+        bytes.set(path,gzipSync(body).length);
+      }
+      await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
+    });
+    await page.goto(siteURL+'#tools');
+    const visit=async id=>{
+      await page.locator('.hub [href="#'+id+'"]').click();
+      const control=page.locator(id==='ranges'?'.atlas [data-ev-hand="JTs"],.atlas [data-hand="JTs"]':'.eq-graph canvas').first();
+      await control.waitFor({timeout:8000});
+      const count=seen.length;
+      if(id==='ranges')await control.click();
+      else await page.locator('[data-mode=bins]').click();
+      await page.locator('[aria-busy=true]').waitFor({state:'detached'});
+      assert.equal(seen.length,count,'first actual hand selection must not wait for another request');
+      await page.locator('.tool-crumb').click();
+    };
+    assert.equal(seen.length,0);
+    await visit(first);
+    const menus=()=>seen.filter(path=>path.includes('/meta')).map(path=>path.split('/')[3]);
+    assert.deepEqual(menus(),[first==='ranges'?'meta':'meta-boards']);
+    assert.deepEqual(seen.filter(path=>/\/(solutions|partition)\//.test(path)),[]);
+    const weight=[...bytes.values()].reduce((a,b)=>a+b,0);
+    assert.ok(weight<340000,first+' cost '+weight+' gzip bytes');
+    await visit(first==='ranges'?'equity':'ranges');
+    assert.deepEqual(menus().sort(),['meta','meta-boards']);
+    const both=seen.length;
+    await visit(first);
+    assert.equal(seen.length,both);
+    assert.equal(new Set(seen).size,seen.length);
+    assert.deepEqual(errors,[]);
+  }
+});
+
+test('an equity-first visit retains the opening response selector and the link to the family report',async t=>{
+  const {page,errors}=await visit(t,'#tools','a[href="#equity"]');
+  await page.locator('.eq-graph canvas').waitFor();
+  const open=async(name,selector)=>{
+    await page.locator('.tool-crumb').click();
+    await page.locator('.hub a[href="#'+name+'"]').click();
+    await page.locator(selector).first().waitFor();
+    await page.locator('[aria-busy=true]').first().waitFor({state:'detached'});
+  };
+  await open('depth','.depth-row');
+  const replies=await page.locator('[data-opponent] option,[data-target]').allTextContents();
+  await open('compare-flops','.fx-row');
+  const comparison=await page.locator('.fx-read a[href^="/study/report/"]').count();
+  await open('matchups','.report-figure');
+  const target=await page.locator('a[href^="#line/"]').first().getAttribute('href');
+  assert.deepEqual(errors,[]);
+  assert.deepEqual([replies.includes('加到 2bb → BB'),comparison,target],[true,1,'#line/d30-HJ-BTN-2']);
+});
+
+// Static imports have their own module-map entries, including failures.
+for(const [failed,embedded] of [['preflop',false],['shared',false],['shared',true]]){
+  test('retry a failed '+failed+' chunk without losing access to '+(embedded?'the article':'the directory'),async t=>{
+    const page=await browser.newPage({reducedMotion:'reduce'});
+    t.after(()=>page.close());
+    let interrupted;
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',async route=>{
+      const href=route.request().url();
+      if(!interrupted&&href.startsWith(siteURL+'/code/'+failed+'-')){
+        interrupted=href;
+        return route.fulfill({status:503,body:'unavailable'});
+      }
+      const response=await site.fetch(new Request(href));
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+    });
+    await page.goto(siteURL+(embedded?'/lesson/core-rfi':'#tools'));
+    await page.locator(embedded?'[data-material=hands] summary':'.hub a[href="#ranges"]').click();
+    const hand=page.locator(embedded?'.ev-lab [data-ev-hand]':'.atlas [data-hand="JTs"],.atlas [data-ev-hand="JTs"]').first();
+    const retry=page.getByRole('button',{name:'重試'}).first();
+    await hand.or(retry).first().waitFor({timeout:5000});
+    if(await retry.isVisible())await retry.click();
+    await hand.click({timeout:5000});
+    assert.ok(interrupted);
+    assert.deepEqual(errors,[]);
   });
 }

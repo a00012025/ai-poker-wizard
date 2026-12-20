@@ -15,4 +15,5 @@ import fourbet from './fourbet.json' with {type:'json'};
 import blinds from './blinds.json' with {type:'json'};
 import squeeze from './squeeze.json' with {type:'json'};
 
-export default {...base,...duels,...fourbet,...blinds,...squeeze,...depths,...continuations,...tournament,...benchmarks,...foundations,...knockouts,...branches,...fields,...familyPoints,...prices,...turnFollowups};
+export const studySources=[base,duels,fourbet,blinds,squeeze,depths,continuations,tournament,benchmarks,foundations,knockouts,branches,fields,familyPoints,prices,turnFollowups];
+export default Object.assign({},...studySources);

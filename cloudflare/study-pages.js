@@ -1,4 +1,6 @@
 import {initialAssets} from './study/first-assets.js';
+import {preloadCode} from './study/tool-assets.js';
+export {studySources} from './study/data.js';
 import {studyText} from './study/documents.js';
 import {frame} from './study/navigation.js';
 import {topicData,searchData} from './study/browse.js';
@@ -66,6 +68,7 @@ function studyPage(path,doc){
 <meta name="description" content="依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。">
 <style id="reader-style">${layout}${lesson?tableStyle+readingStyle+figureStyle:''}</style>
 <style id="paper">.support{display:none}[data-pending]{opacity:.6}</style>
+${light?'':preloadCode(STUDY_PROGRAMS,path.split('/')[2]).map(href=>`<link rel="modulepreload" href="${href}">`).join('')}
 ${light?'':preload.direct(path).map(href=>`<link rel="preload" as="fetch" href="${href}" crossorigin>`).join('')}
 <script type="module" src="/study.js${light?'?reader=1':''}"></script></head>
 <body><div id="app">${page}</div>${payload}</body></html>`;

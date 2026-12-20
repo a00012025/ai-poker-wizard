@@ -1,32 +1,50 @@
-import {bootAssets,currentAssets} from './study/tool-assets.js';
 import {studyStore} from './study-store.mjs';
+import {files} from './study/tool-files.js';
+import {installDemand} from './study/on-demand.js';
+import {currentTool,toolAssets,toolGroup,preloadModules,loadModule} from './study/tool-assets.js';
+import {activate,start,renderReference} from './study/app.js';
 
-// The build injects the read-only decoder, content-addressed paths and tool
-// factory. Only evaluate menu indexes once their small inputs are present.
-const store=studyStore(STUDY_PATHS,fetch,unpackStudy,applySlice);
-const embedded=document.getElementById('reader-data');
-let app;
-try{
-  await store.assets([...bootAssets,...currentAssets()]);
-  app=createProgram(store.files);
-  app.installDemand(store.decisions);
-}catch(error){
-  // An embedded tool can retry through the reader's import boundary. Keep
-  // the original HTML and reading position on a direct link as well.
-  if(embedded)throw error;
-  const banner=document.createElement('p');
-  banner.setAttribute('role','alert');
-  banner.innerHTML='研究工具載入失敗，仍可閱讀下方資料。 <button type="button">重試</button>';
-  banner.querySelector('button').onclick=()=>location.reload();
-  document.getElementById('view').prepend(banner);
+export {start,renderReference};
+
+const app={};
+const store=studyStore(STUDY_PATHS,fetch,unpackStudy,applySlice,files,DECISION_FILES);
+installDemand(store.decisions);
+const loaded=new Set();
+const pending=new Map();
+const retries=new Map();
+
+// Fetch the complete module graph alongside the data. Module evaluation
+// must wait for its catalogue because some menu indexes are built on import.
+function program(key,urls,ready){
+  if(pending.has(key))return pending.get(key);
+  preloadModules(urls);
+  const n=retries.get(key)||0;
+  const work=Promise.resolve(ready).then(()=>loadModule(urls[0],n,()=>retries.set(key,n+1))).then(exports=>{
+    Object.assign(app,exports);
+    loaded.add(key);
+  }).finally(()=>pending.delete(key));
+  pending.set(key,work);
+  return work;
 }
 
-export function start(aliases){
-  app.start(aliases);
+export function prepare(name){
+  const key=toolGroup(name);
+  if(!key)return null;
+  const assets=store.assets(toolAssets(name));
+  if(loaded.has(key))return assets;
+  return Promise.all([assets,program(key,STUDY_PROGRAMS[key],assets)]);
 }
 
-export function renderReference(...args){
-  return app.renderReference(...args);
+activate(app,prepare);
+if(!document.getElementById('reader-data')){
+  try{
+    await prepare(currentTool());
+    start();
+  }catch{
+    const banner=document.createElement('p');
+    banner.setAttribute('role','alert');
+    banner.innerHTML='研究工具載入失敗，仍可閱讀下方資料。 <button type="button">重試</button>';
+    banner.querySelector('button').onclick=()=>location.reload();
+    document.getElementById('view').prepend(banner);
+  }
 }
-
-if(!embedded&&app)start();

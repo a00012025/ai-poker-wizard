@@ -1,28 +1,15 @@
-import {jamLab} from './jam-lab.js';
-import {bountyLab} from './knockout-lab.js';
-import {solutions} from './solutions.js';
-import {familyExplorer} from './family-explorer.js';
-import {reportPreset} from './links.js';
-import {pressurePreset,explore} from './pressure.js';
-import {strategyPreset} from './strategy-panel.js';
-import {spectrum,renderSpectrum} from './spectrum.js';
-import {renderEvidence} from './evidence.js';
-import {withDecisions} from './on-demand.js';
-import {currentAssets,toolAssets} from './tool-assets.js';
-export {installDemand} from './on-demand.js';
+import {withResource} from './on-demand.js';
+import {currentTool} from './tool-assets.js';
+import {files} from './tool-files.js';
 import {enableCopy} from './share.js';
-import {ladder} from './ladder.js';
-import {payoutLab} from './payout-lab.js';
-import {journey} from "./journey.js";
-import {matchups} from "./matchups.js";
-import {ranges} from "./ranges.js";
-import nodes from './data.js';
-import {renderFlops} from './flops.js';
-
-import {table} from './table.js';
 import {css} from './style.js';
-import {familyIndex} from './families.js';
 import {tools,frame,toolIndex,icon,enableNavigation,titles,readerSection} from './navigation.js';
+
+let program,prepare;
+export function activate(exports,load){
+  program=exports;
+  prepare=load;
+}
 
 const root=document.getElementById('app');
 const fromReader=!!document.getElementById('reader-data');
@@ -34,10 +21,12 @@ const initialY=fromReader||location.hash?0:window.scrollY;
 const style=document.createElement('style');
 style.textContent=css;
 document.head.append(style);
-document.getElementById('paper')?.remove();
-document.getElementById('reader-style')?.remove();
 const pages={jam:'jam','compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
+  const nodes=files.$nodes;
+  const {jamLab,bountyLab,solutions,familyExplorer,reportPreset,pressurePreset,explore,
+    strategyPreset,spectrum,renderEvidence,ladder,payoutLab,journey,matchups,ranges,
+    renderFlops,table,familyIndex}=program;
   const parts=location.hash?[]:location.pathname.replace(/\/$/,'').split('/').slice(2);
   const [kind,key,hand,cut]=parts;
   const pressureView=kind==='strategy'?strategyPreset(parts):kind==='pressure'?pressurePreset(parts):null;
@@ -45,7 +34,7 @@ function route(){
   if(kind==='lesson')hash=key;
   if(kind==='report')hash=['matchups',...parts.slice(1)].join('/');
   if(pressureView)hash=pressureView.final?'final':'icm';
-  const preset=reportPreset(hash);
+  const preset=reportPreset?.(hash);
   const id=preset?'matchups':hash;
   const start=id.startsWith('line/')?id.slice(5):'';
   const isLine=id==='line'||Object.hasOwn(nodes,start);
@@ -128,12 +117,12 @@ function graphLinks(){
 function navigate(){
   const href=location.href;
   interaction=null;
-  withDecisions(document.getElementById('view'),[],()=>{
+  withResource(document.getElementById('view'),()=>prepare(currentTool()),()=>{
     if(rendered===href||location.href!==href)return;
     route();
     graphLinks();
     rendered=location.href;
-  },currentAssets());
+  });
 }
 // Keep article URLs stable while interacting with their embedded tools.
 let interaction;
@@ -163,6 +152,8 @@ async function toolText(path){
 }
 
 export function start(aliases=[]){
+  document.getElementById('paper')?.remove();
+  document.getElementById('reader-style')?.remove();
   lessonIDs=aliases;
   enableCopy(toolText);
   enableNavigation(navigate);
@@ -171,13 +162,14 @@ export function start(aliases=[]){
 }
 
 export function renderReference(el,type,l,opening,graph){
+  const {renderEvidence,jamLab,renderSpectrum,explore,matchups,renderFlops}=program;
   if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
   if(type==='jam')jamLab(el,l.jamStudy.split('/'),true);
   if(type==='hands')renderEvidence(el,l.nodeIds,(_,i)=>l.examples[i]);
   if(type==='equity')renderSpectrum(el,...(graph?.startsWith('/study/equity/')?graph.split('/').slice(3):l.spectrum));
-  if(type==='pressure')withDecisions(el,[],()=>explore(el,l.final,l.pressure),toolAssets(type));
+  if(type==='pressure')explore(el,l.final,l.pressure);
   if(type==='report'){
-    if(l.matchup)withDecisions(el,[],()=>matchups(el,l.matchup),toolAssets('matchups'));
-    else withDecisions(el,[],()=>renderFlops(el,l.family),toolAssets('flops'));
+    if(l.matchup)matchups(el,l.matchup);
+    else renderFlops(el,l.family);
   }
 }

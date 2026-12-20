@@ -64,8 +64,12 @@ function clear(el) {
 // invalidate the earlier request even though the new render is synchronous.
 export function withDecisions(el, ids, ready, assets, mode) {
   if (!loadDecisions) return ready();
+  return withResource(el, () => loadDecisions(ids, assets, mode), ready);
+}
+
+export function withResource(el, load, ready, retrying=false) {
   clear(el);
-  const loading = loadDecisions(ids, assets, mode);
+  const loading = load();
   if (!loading) return ready();
   const current = {};
   pending.set(el, current);
@@ -80,10 +84,11 @@ export function withDecisions(el, ids, ready, assets, mode) {
     const result = ready();
     el.dispatchEvent(new Event('study-ready',{bubbles:true}));
     return result;
-  }, () => {
+  }, error => {
     if (pending.get(el) !== current) return;
     clear(el);
-    current.notice = status(el, trigger, () => withDecisions(el,ids,ready,assets,mode));
+    if (retrying && error?.moduleRetry && el.isConnected) return location.reload();
+    current.notice = status(el, trigger, () => withResource(el, load, ready, true));
     pending.set(el,current);
   });
 }
