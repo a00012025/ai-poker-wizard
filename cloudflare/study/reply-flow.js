@@ -1,39 +1,26 @@
 import nodes from './data.js';
-import {replyEquity,hasReplyEquity} from './reply-equity.js';
-import {suitDecision} from './suit-decisions.js';
+import {replyEquity} from './reply-equity.js';
+import {replySizes} from './reply-sizes.js';
 import {actionLabel,frequencyText} from './evidence.js';
-import {replyLine} from './reply-weights.js';
-import {boardText,inlineCards,describe} from './notation.js';
+import {boardText,inlineCards} from './notation.js';
 import {orderedPlayers} from './equity-lines.js';
 import charts from './equity.json' with {type:'json'};
 import {actionColors,actionColor} from './action-colors.js';
 
-const choices=new Map();
-for(const id of Object.keys(nodes).filter(hasReplyEquity)){
-  const {from,hero,index,last}=replyLine(id,nodes);
-  if(!choices.has(from))choices.set(from,[]);
-  choices.get(from).push({id,hero,index,move:describe(last),jam:last.jam});
+function responseFor(menu){
+  if(!menu?.combo||menu.current.reason)return null;
+  const {id,rate,move,jam}=menu.current;
+  const response=replyEquity(id,menu.combo);
+  if(!response)return null;
+  const {fold}=response;
+  const denied=fold.mass?fold.share*(1-fold.equity):0;
+  const raises=nodes[id].actions.filter(a=>a.code.startsWith('R'));
+  const jamOnly=raises.length>0&&raises.every(a=>a.jam||a.code==='RAI');
+  return {...response,move,shove:jam,jamOnly,rate,denied};
 }
 
-// Enter from either end of this exact bet. Never apply the response to
-// a different opening position, a neighbouring size or an unplayed suit.
-export function replyFlow(id,seat,combo){
-  if(!combo)return null;
-  const from=nodes[id]?.actor===seat?id:nodes[id]?.parent;
-  const candidates=choices.get(from)??[];
-  for(const line of candidates){
-    if(line.hero!==seat||from!==id&&line.id!==id)continue;
-    const response=replyEquity(line.id,combo);
-    if(!response)continue;
-    const rate=suitDecision(from,combo)?.freq[line.index];
-    if(!(rate>0))continue;
-    const {fold}=response;
-    const denied=fold.mass?fold.share*(1-fold.equity):0;
-    const raises=nodes[line.id].actions.filter(a=>a.code.startsWith('R'));
-    const jamOnly=raises.length>0&&raises.every(a=>a.jam||a.code==='RAI');
-    return {...response,move:line.move,shove:line.jam,jamOnly,rate,denied};
-  }
-  return null;
+export function replyFlow(id,seat,combo,requested=''){
+  return responseFor(replySizes(id,seat,combo,requested));
 }
 
 function branches(r){
@@ -112,17 +99,18 @@ function panel(r,k,selected){
     </div>`;
 }
 
-export function replyFlowHTML(r){
+export function replyFlowHTML(r,preferred){
   if(!r)return '';
-  const n=nodes[r.id],selected=r.call.mass?'call':r.raise.mass?'raise':'fold';
-  const split=branches(r);
+  const n=nodes[r.id],split=branches(r);
+  const selected=split.some(([k])=>k===preferred&&r[k].mass)?preferred:
+    r.call.mass?'call':r.raise.mass?'raise':'fold';
   const choices=split.map(([k,title])=>`<button type="button" data-response-pick="${k}" style="--reply:${ink(r,k)}" aria-pressed="${selected===k}" ${r[k].mass?'':'disabled'}>
     <b>${title}</b><span>${pct(r[k].share)}</span></button>`).join('');
   const ip=orderedPlayers(charts[r.id])[0][0]===r.hero;
   const sides=ip?'--p1:var(--mint);--p2:var(--coral)':'--p1:var(--coral);--p2:var(--mint)';
   const rows=r.actions.map((a,i)=>`<tr><th><i style="--reply:${actionColor(n.actions[i],n)}"></i>${actionLabel(n.actions[i],n)}</th><td>${mass(a.mass)}</td><td>${exact(a.share)}</td><td>${exact(a.equity)}</td></tr>`).join('');
   return `<section class="reply-flow" style="${sides}">
-    <small>${r.move}　·　${inlineCards(boardText(r.combo))} 選這個動作的頻率 ${frequencyText(r.rate)}</small>
+    <small>${r.move} · ${inlineCards(boardText(r.combo))} 採用率 ${frequencyText(r.rate)}</small>
     <strong>${headline(r)}</strong><p>${inlineCards(intro(r))}</p>
     ${cutoff(r)?'<p class="reply-thin">'+cutoff(r)+'</p>':''}
     <div class="reply-art">
@@ -151,4 +139,72 @@ export function replyFlowText(r){
     '| --- | --- | --- | --- |',
     ...r.actions.map((a,i)=>'| '+[actionLabel(n.actions[i],n),mass(a.mass),exact(a.share),exact(a.equity)].join(' | ')+' |'),
     '',note(r,'call'),...(r.shove?[]:[note(r,'raise')]),conclusion(r),sample(r),caveat(r)].join('\n');
+}
+
+function guide({combo,seat}){
+  if(!combo)return '點選一組花色，對照這手牌換個尺寸後，對手會怎麼接。';
+  return '只列有回應資料的尺寸。頻率以 '+seat+' 這一步的所有行動為分母。';
+}
+const heading=menu=>menu.seat+' 換個尺寸，'+nodes[menu.current.id].actor+' 怎麼接？';
+const labels={zero:'這手牌沒這樣打',thin:'權重低於 0.5%',boundary:'接近門檻，未收錄回應',absent:'這手牌沒有樣本',missing:'未收錄回應'};
+function unavailable({combo,seat,current,options}){
+  if(!combo||!current.reason)return '';
+  const note={
+    zero:'這手牌在原解中選這個動作的頻率是 0%。',
+    thin:options.length>1?'這手牌走到這個尺寸的權重估計低於 0.5%。':'這手牌的到達權重太低，未達收錄門檻。',
+    boundary:'推算的到達權重剛好是 0.5%，但行動頻率經過四捨五入，光看顯示值無法確認是否達到門檻。這組花色未收錄在後續範圍裡，',
+    absent:'這一步沒有收錄 '+seat+' 拿這組花色的策略。',
+    missing:'這個尺寸沒有收錄這手牌的後續資料。'
+  }[current.reason];
+  return current.move+' · '+boardText(combo)+'　'+note+'無法顯示對手的回應。';
+}
+
+export function replyViewHTML(menu,preferred){
+  if(!menu)return '';
+  const {combo,options,current,from}=menu;
+  const flow=replyFlowHTML(responseFor(menu),preferred);
+  const warning=unavailable(menu);
+  const empty=warning?'<p class="reply-empty" role="status">'+inlineCards(warning)+'</p>':'';
+  if(options.length===1)return empty+flow;
+  const title='<strong>'+heading(menu)+'</strong>';
+  if(!combo)return `<section class="reply-prices">${title}<p>${options.map(v=>v.verb+' '+frequencyText(v.range)).join('　·　')}</p><small>${guide(menu)}</small></section>`;
+  const cards=inlineCards(boardText(combo));
+  const n=nodes[from];
+  const rows=options.map(v=>{
+    const color=actionColor(n.actions[v.index],n);
+    const state=v.reason?'disabled aria-description="'+labels[v.reason]+'"':'';
+    const note=v!==current&&v.rate&&v.reason?'<small>'+labels[v.reason]+'</small>':'';
+    return `<button type="button" data-reply-price="${v.id}" aria-pressed="${v===current}" ${state} style="--action:${color}">
+      <b>${v.verb}</b><span>${v.rate==null?'—':frequencyText(v.rate)}</span><span>${frequencyText(v.range)}</span>
+      ${note}
+    </button>`;
+  }).join('');
+  return `<section class="reply-prices">${title}
+    <small>${guide(menu)}</small>
+    <div class="price-rows" role="group" aria-label="${menu.seat} 選擇尺寸">
+      <div><span>動作</span><span>${cards}</span><span>全範圍</span></div>
+      ${rows}
+    </div>${empty}
+  </section>`+flow;
+}
+
+export function replyViewText(menu,link,md){
+  if(!menu)return '';
+  const {combo,options,current}=menu;
+  const blocks=[];
+  if(options.length>1){
+    const header=['動作','全範圍頻率'];
+    if(combo)header.push(boardText(combo)+' 頻率','行動 EV','回應');
+    const rows=options.map(v=>{
+      const row=[v.verb,exact(v.range)];
+      if(combo){
+        const status=v.reason?labels[v.reason]:'['+(v===current?'目前尺寸':'查看回應')+']('+link(v.id)+')';
+        row.push(exact(v.rate),v.ev==null?'—':v.ev+'bb',status);
+      }
+      return row;
+    });
+    blocks.push('## '+heading(menu),guide(menu),md(header,rows));
+  }
+  blocks.push(unavailable(menu),replyFlowText(responseFor(menu)));
+  return blocks.filter(Boolean).join('\n\n');
 }

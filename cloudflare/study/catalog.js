@@ -52,6 +52,9 @@ import {knockoutCourse} from './knockout-course.js';
 import {dealLessons} from './deal-lessons.js';
 import {deepReplyLessons} from './deep-reply-lessons.js';
 import {replyLessons} from './reply-lessons.js';
+import {pairedResponseLessons} from './paired-response-lessons.js';
+import {drawResponseLessons} from './draw-response-lessons.js';
+import {leadResponseLessons} from './lead-response-lessons.js';
 import {suitlineLessons} from './suitline-lessons.js';
 import {postrangeLessons} from './postrange-lessons.js';
 import {equityCourse} from './equity-course.js';
@@ -94,6 +97,9 @@ const postflopTopics=[
   {name:'從權益到行動',list:postrangeLessons,summary:'翻牌中了對子，該收價值還是保留攤牌？看同一手牌換個花色、底池或轉牌，哪些組合改變了雙方的決定。'},
   {name:'拆開花色追到轉牌',list:suitlineLessons,summary:'從頂對的加注拆到轉牌的取價。沿著同一組底牌，區分多了哪些勝張、擋掉哪些跟注，以及這手牌到底還剩多少。'},
   {name:'下注後，哪些牌會留下來',list:replyLessons,summary:'把對手的範圍分成棄牌、跟注和加注。看這一注能讓哪些牌放棄勝率，被跟以後還贏哪些牌，碰到加注又剩下多少機會。'},
+  {name:'小注碰上成對面與單色面',list:pairedResponseLessons,summary:'大盲面對同樣兩成池的小注，為什麼在 J88 上更常加注，也更常棄牌？再換到三張黑桃，拆開兩個一模一樣的跟注率。'},
+  {name:'加注大小透露了什麼',list:drawResponseLessons,summary:'先看 A64 的兩對怎麼抗衡大注，再看 J97 上的 AJ 被加多大還有勝率。最後替兩頭順換一張紅心，觀察大盲願意投入多少籌碼。'},
+  {name:'765 上誰先下注，另一家怎麼接？',list:leadResponseLessons,summary:'大盲拿小順先打，BTN 的加注裡有哪些牌？看完 20bb 直接推和 K 高跟注的條件，再換大盲過牌，觀察 BTN 多打 1.25bb 會讓哪些牌改變打法。'},
   {name:'80bb 4bet 底池，從小注到全下',list:deepReplyLessons,summary:'從 CO 和 BTN、LJ 和小盲兩條線出發。回到 A 高面和三連面，算出哪幾手牌能打第二槍，哪幾手能接轉牌的全下。'},
   {name:'兩家範圍怎麼配成一副牌',list:dealLessons,summary:'從兩家的平均勝率加起來有 108% 開始。把範圍拆成實際花色，扣掉不可能同時發出的牌，再看哪一家的強牌多、哪一家的勝率被高估。'},
   {name:'同一組翻牌，換個位置',list:textureCourse,summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},

@@ -14,7 +14,8 @@ import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines
 import {comboMass,curveMethod,weightPercent} from './equity-note.js';
 import {inDeal,dealPhases,pairedView} from './deal-projection.js';
 import {dealText,fraction} from './deal-story.js';
-import {replyFlow,replyFlowText} from './reply-flow.js';
+import {replyViewText} from './reply-flow.js';
+import {priorPrice,replySizes} from './reply-sizes.js';
 import {suitText} from './suit-action.js';
 import {distribution,equityInsight,points} from './spectrum.js';
 import {initiative,lookup,spr,reportTrend} from './matchups.js';
@@ -75,14 +76,18 @@ function pressureText(parts){
   return output.join('\n\n');
 }
 
-function equityText(id,key,cut,mode='curve',side='0',combo=''){
-  const path=equityPath(id,key,cut,mode,side,combo);
+function equityText(id,key,cut,mode='curve',side='0',combo='',price=''){
+  const path=equityPath(id,key,cut,mode,side,combo,price);
   if(!path)return null;
   const scene=equity[id];
-  const {steps,next,branches,effect,notes}=equityTrail(id,key,side,combo);
+  const seat=orderedPlayers(scene)[side][0];
+  const menu=replySizes(id,seat,combo,price);
+  const {steps,next,branches,effect,notes}=equityTrail(id,key,side,combo,combo&&menu?.current.id);
   const {lanes}=sceneChoices(id);
+  const sizeLink=child=>site+'/'+equityPath(id,key,cut,mode,side,combo,child)+'.md';
   const related=(k,label)=>{
-    const path=equityPath(k,key,cut,mode,side,combo)||equityPath(k,key,cut,mode,side);
+    const previous=combo&&nodes[k]?.actor===seat&&priorPrice(k,id);
+    const path=equityPath(k,key,cut,mode,side,combo,previous)||equityPath(k,key,cut,mode,side);
     return k===id?label+'（目前）':'['+label+']('+site+'/'+path+'.md)';
   };
   const exact=inDeal(mode);
@@ -114,7 +119,7 @@ function equityText(id,key,cut,mode='curve',side='0',combo=''){
     ]:notes),
     ...(exact?[]:[equityInsight(id,key,cut,side,combo)]),
     ...suitText(id,key,names[side],combo,site,md),
-    ...[replyFlowText(replyFlow(id,names[side],combo))].filter(Boolean),
+    ...[replyViewText(menu,sizeLink,md)].filter(Boolean),
     exact?'占比依目前的配牌方式換算。': '阻擋比例以對手原本落在指定勝率區間的到達權重為分母，計算和所選底牌衝突的權重。各組勝率維持原值。未指定花色時，按手牌的到達權重平均，或明列兩種花色比較。',
     md(['位置',exact&&mode!=='joint'?'各自的到達率平均':'整體勝率','花色組合數','勝率 ≥ '+cut+'% 的範圍佔比'],
       players.map(p=>[p.name,print(p.eq),p.list.length,pct(p.list.reduce((a,c)=>a+(c.eq>=+cut?c.p:0),0))])),
@@ -174,7 +179,7 @@ export function visualText(parts){
   if(!Array.isArray(parts)||!parts.every(s=>typeof s==='string'))return null;
   const [type,...args]=parts;
   if(type==='pressure')return pressureText(parts);
-  if(type==='equity'&&[3,5,6].includes(args.length)&&args.every(Boolean))return equityText(...args);
+  if(type==='equity'&&[3,5,6,7].includes(args.length)&&args.every(Boolean))return equityText(...args);
   if(type==='report'&&[6,7].includes(args.length))return reportText(...args);
   return null;
 }

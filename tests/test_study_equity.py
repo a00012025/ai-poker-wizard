@@ -48,10 +48,11 @@ def test_tiny_check_preserves_nonactor_weights_without_manufacturing_calls():
 
 def test_equity_covers_course_lines_and_13_flop_families_with_both_ranges():
     from urllib.parse import parse_qs, urlparse
+    from scripts.study_equity import SOURCES
 
     folder = Path(__file__).parents[1] / "cloudflare/study"
     entries = json.loads((folder / "equity.json").read_text())
-    for filename in ("nodes", "foundations", "fourbet", "family-points"):
+    for filename in SOURCES:
         for key, node in json.loads((folder / f"{filename}.json").read_text()).items():
             if not node["board"]:
                 continue
@@ -292,3 +293,21 @@ def test_offline_rebuild_rejects_an_unverifiable_or_incomplete_replay(tmp_path):
     with pytest.raises(ValueError):
         publish(tmp_path, {"equity": {"old": 9}}, check=True)
     assert json.loads(target.read_text()) == {"old": 1}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("key", ["xx-2h-X", "alias"])
+def test_equity_cli_rejects_turn_id_or_path_collisions_before_cache_replay(
+    tmp_path, monkeypatch, key
+):
+    from scripts import study_equity
+
+    node, _ = turn_response()
+    folder = tmp_path / "cloudflare/study"
+    folder.mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(study_equity, "SOURCES", ("foundations", "turn-followups"))
+    (folder / "foundations.json").write_text(json.dumps({"xx-2h-X": node}))
+    (folder / "turn-followups.json").write_text(json.dumps({key: node}))
+    with pytest.raises(ValueError, match="Duplicate"):
+        study_equity.main(["--cache-dir", str(tmp_path), "--check"])

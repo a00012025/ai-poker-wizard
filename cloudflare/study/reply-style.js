@@ -1,4 +1,35 @@
 export const replyStyle=`
+.reply-prices,.reply-empty{max-width:720px;margin:26px 0 0;line-height:1.7}
+.reply-prices{border-top:1px solid var(--line);padding-top:22px}
+.reply-prices>strong{display:block;font-size:19px;margin-bottom:6px}
+.reply-prices+.reply-flow{margin-top:18px;border-top:0;padding-top:0}
+.price-rows{display:grid;gap:6px;margin-top:14px;max-width:480px}
+.price-rows>*{
+  display:grid;align-items:center;gap:4px;
+  grid-template-columns:minmax(0,1fr) 24% 24%;
+  padding:4px 13px;text-align:right;min-width:0;
+}
+.price-rows>div{font-size:14px;color:var(--dim)}
+.price-rows>div span:first-child,.price-rows b{text-align:left}
+.price-rows button{
+  color:var(--fg);min-height:46px;font-size:15px;
+  border-left:4px solid var(--action);padding:9px 12px 9px 9px;
+  line-height:1.45;
+}
+.price-rows button[aria-pressed=true]{
+  border-color:var(--action);color:var(--fg);
+  background:color-mix(in srgb,var(--action) 22%,var(--well));
+  outline:1px solid var(--fg);outline-offset:-1px;
+}
+.price-rows button:disabled{opacity:1;color:var(--dim);border-left-color:var(--stroke)}
+.price-rows button small{grid-column:1/-1;text-align:left}
+.price-rows button span{font:600 15px/1.5 var(--code)}
+.eq-reply .reply-empty{border-left:2px solid var(--gold);padding:10px 14px;background:var(--well);font-size:15px;margin-top:14px}
+.eq-share [data-open-price]{display:inline-block;color:var(--mint);font-size:16px;padding:12px 0}
+@container equity (max-width:350px){
+  .price-rows button,.price-rows>div{font-size:14px;padding-inline:7px}
+  .price-rows button span{font-size:13px}
+}
 .reply-flow{
   max-width:720px;
   margin:28px 0 16px;

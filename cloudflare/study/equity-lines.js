@@ -1,9 +1,11 @@
 import {classes,handClass} from './hand-classes.js';
 import nodes from './data.js';
 import data from './equity.json' with {type:'json'};
+import priced from './priced-replies.json' with {type:'json'};
 import {jointDeal} from './deal-mass.js';
 import {inDeal} from './deal-projection.js';
 import {equityNote} from './equity-note.js';
+import {replyChild} from './reply-sizes.js';
 import {boardText,describe,replay,headsUpSeats} from './notation.js';
 
 const groups=new Map();
@@ -12,7 +14,7 @@ const groupKey=n=>[n.depth,n.line[0]].join('/');
 const signature=line=>line.replace(/R[\d.]+/g,'R');
 const actions=n=>n.line[n.board.length===6?1:2]||'';
 const lane=n=>n.board.length===6?'':n.line[1];
-export const sameRoute=(x,y)=>signature(lane(x))===signature(lane(y))&&signature(actions(x))===signature(actions(y));
+export const sameRoute=(x,y)=>lane(x)===lane(y)&&actions(x)===actions(y);
 
 // The source returns the actor last. Fix the in-position seat first so a
 // check never swaps the two curves, their markers or the selected hand.
@@ -31,9 +33,17 @@ export function lessonEquity(lesson){
   const {spectrum,focus='QQ',nodeIds}=lesson;
   const actor=!lesson.family&&nodes[nodeIds?.[0]]?.actor;
   const side=orderedPlayers(data[spectrum]).findIndex(([pos])=>pos===actor);
-  const combo=lesson.sections.find(s=>s.followCombo)?.followCombo;
+  const combo=lesson.replyStudy?.combo||lesson.sections.find(s=>s.followCombo)?.followCombo;
   const args=[spectrum,focus,'80',lesson.dealStudy?'deal':'curve',side===1?'1':'0'];
   if(combo)args.push(combo);
+  if(lesson.replyStudy){
+    const {id}=lesson.replyStudy;
+    // A newly published price is explicit even if it is currently the
+    // only one. Existing links predate the price selector. Route building
+    // must also work before this board's individual decisions are loaded.
+    const child=replyChild(spectrum,actor,id);
+    if(!child||Object.hasOwn(priced,child))args.push(child||id);
+  }
   return args;
 }
 
@@ -60,7 +70,11 @@ function closest(items,n){
   const identical=items.find(x=>x.n===n);
   if(identical)return identical;
   const sameStreet=items.filter(x=>x.n.board.length===n.board.length);
-  return sameStreet.find(x=>sameRoute(x.n,n))
+  // When this exact wager is missing, stay on the known part of the line
+  // so the reader can select another price rather than inheriting one.
+  const known=sameStreet.filter(x=>lane(x.n)===lane(n)&&isPrefix(actions(x.n),actions(n)));
+  return known.sort((a,b)=>b.order-a.order)[0]
+    ||sameStreet.find(x=>signature(lane(x.n))===signature(lane(n))&&actions(x.n)===actions(n))
     ||sameStreet.find(x=>signature(lane(x.n))===signature(lane(n)))
     ||items[0];
 }
@@ -90,12 +104,13 @@ export function sceneChoices(id){
   const lanes=routes.map(k=>{
     const list=candidates.filter(x=>lane(x.n)===k);
     const v=list.find(x=>actions(x.n)===actions(scene))||list[0];
-    return {id:v.id,label:v.laneLabel,description:v.previous};
+    const multiple=routes.some(other=>other!==k&&signature(other)===signature(k));
+    return {id:v.id,label:multiple?v.previous:v.laneLabel,description:v.previous};
   });
   return {matches,cards,lanes};
 }
 
-export function equityPath(id,key,cut,mode='curve',side='0',combo=''){
+export function equityPath(id,key,cut,mode='curve',side='0',combo='',price=''){
   if(!Object.hasOwn(data,id)||!classes.includes(key)||!/^(0|[1-9][0-9]?|100)$/.test(cut)||
     (!inDeal(mode)&&!['curve','bins'].includes(mode))||!['0','1',0,1].includes(side))return null;
   const path=['equity',id,key,cut];
@@ -106,6 +121,11 @@ export function equityPath(id,key,cut,mode='curve',side='0',combo=''){
       :Object.values(data[id].players).some(p=>p.rows.some(([s])=>s===combo&&handClass(s)===key));
     if(!available)return null;
     path.push(combo);
+  }
+  if(price){
+    const child=replyChild(id,orderedPlayers(data[id])[side][0],price);
+    if(!combo||!child)return null;
+    path.push(child);
   }
   return path.join('/');
 }
@@ -136,9 +156,9 @@ const isPrefix=(start,path)=>!start||path===start||path.startsWith(start+'-');
 
 // Some boards also have a lead. A check and a lead can never be two
 // consecutive actions. Follow one path, link to the other choices.
-function streetPath(scene,items){
+function streetPath(scene,items,child){
   const street=items.filter(x=>x.n.board===scene.board&&lane(x.n)===lane(scene));
-  const continuations=street.filter(x=>isPrefix(actions(scene),actions(x.n)));
+  const continuations=street.filter(x=>isPrefix(actions(child||scene),actions(x.n)));
   const end=continuations.sort((a,b)=>b.order-a.order)[0];
   const line=street.filter(x=>isPrefix(actions(x.n),actions(end.n))).sort((a,b)=>a.order-b.order);
   const onPath=new Set(line.map(x=>actions(x.n)));
@@ -181,12 +201,13 @@ function actionEffect(previous,current){
   return {...effect,text:effectText(effect)};
 }
 
-export function equityTrail(id,focus,side,combo=''){
+export function equityTrail(id,focus,side,combo='',price=''){
   const active=sceneInfo.get(id);
   const scene=active.n;
   const {items,seats}=groups.get(groupKey(scene));
   const seat=seats[side];
-  const {line,branches}=streetPath(scene,items);
+  const child=price&&replyChild(id,seat,price);
+  const {line,branches}=streetPath(scene,items,data[child]);
   const index=Math.max(1,line.indexOf(active));
   const effect=actionEffect(line[index-1],line[index]);
   const steps=line.map(({id,n,action,next})=>{

@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from requests import HTTPError, Response
 
-from scripts.study_equity import SOURCES, _cache_path
+from scripts.study_equity import _cache_path
+from scripts.study_family_points import _reader_sources
 from src.hands.position_constants import POSITION_ORDER
 from src.solver.strategy import combo_index_for_hand
 from src.study.course import postflop_params
@@ -18,12 +19,7 @@ from src.study.nodes import extract
 @pytest.fixture(scope="module")
 def base():
     folder = Path(__file__).parents[1] / "cloudflare/study"
-    return {
-        key: n
-        for name in (*SOURCES, "duels", "blinds")
-        if name != "family-points"
-        for key, n in json.loads((folder / f"{name}.json").read_text()).items()
-    }
+    return _reader_sources(folder, include_families=False)
 
 
 def test_reader_grid_reuses_both_streets_without_extending_bets(base):
@@ -211,6 +207,24 @@ def test_check_reach_uses_the_unrounded_frequency_and_both_players(pair):
         verify_point(after, b, previous=raw_for(root.node, 0))
 
 
+def test_selected_bet_reaches_the_next_seat_with_the_betting_range_not_the_check(pair):
+    from dataclasses import replace
+
+    root, checked = pair
+    previous = raw_for(root.node, check=0.25)
+    node = dict(checked.node, pot=7.6, line=[root.node["line"][0], "R1.9", ""])
+    facing = replace(checked, key="priced", node=node)
+    reply = raw_for(node)
+    for action, code in zip(reply["action_solutions"], ("F", "C"), strict=True):
+        action["action"]["code"] = code
+    i = combo_index_for_hand("Tc9c")
+    reply["players_info"][1]["range"][i] = 0.75
+    assert verify_point(facing, reply, previous=previous)["parent"] == root.key
+    reply["players_info"][1]["range"][i] = 0.25
+    with pytest.raises(ValueError):
+        verify_point(facing, reply, previous=previous)
+
+
 @pytest.fixture
 def files(base, tmp_path):
     folder = tmp_path / "study"
@@ -228,7 +242,7 @@ def files(base, tmp_path):
         _cache_path(cache, query).write_text(
             json.dumps({"is_null": False, "response": raw})
         )
-    for name in (*SOURCES, "duels", "blinds"):
+    for name in ("nodes", "fourbet", "foundations", "duels", "blinds"):
         (folder / f"{name}.json").write_text(
             json.dumps(nodes if name == "nodes" else {})
         )

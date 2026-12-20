@@ -2,7 +2,8 @@ import {firstBoard} from './tool-starts.js';
 import {dealPanel,dealControls,dealPlayback} from './deal-panel.js';
 import {pairedView,inDeal} from './deal-projection.js';
 import {fraction,dealMethod} from './deal-story.js';
-import {replyFlow,replyFlowHTML,pickReply} from './reply-flow.js';
+import {replyViewHTML,pickReply} from './reply-flow.js';
+import {priorPrice,replyChild,replySizes} from './reply-sizes.js';
 import {suitPanel} from './suit-action.js';
 import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
@@ -206,8 +207,8 @@ function boardInfo(id,{cards}){
     <div class="eq-alternates"><span>${families[scene.family]} · ${scene.mode}</span>${choices.join('')}</div>`;
 }
 
-function rail(el,id,focus,side,combo){
-  const {seat,steps,next,previous,branches,effect,notes}=equityTrail(id,focus,side,combo);
+function rail(el,id,focus,side,combo,price){
+  const {seat,steps,next,previous,branches,effect,notes}=equityTrail(id,focus,side,combo,price);
   const key=[steps.at(-1).id,focus,side,combo].join('/');
   if(el.railKey===key){
     for(const button of el.querySelectorAll('.eq-walk-track button')){
@@ -290,12 +291,14 @@ export function renderSpectrum(el,start=firstBoard,...selection){
   return withDecisions(el,ids,()=>openSpectrum(el,start,...selection));
 }
 
-function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide='0',combo=''){
-  if(!equityPath(start,focus,initialCut,mode,initialSide,combo)){
+function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide='0',combo='',price=''){
+  if(!equityPath(start,focus,initialCut,mode,initialSide,combo,price)){
     el.textContent='這個牌面或手牌組合沒有可用資料。';
     return;
   }
   let id=start,side=+initialSide,cut=Number(initialCut),players;
+  let origin=start,pinned=!!price,suffix='',menu;
+  const embedded=!!el.closest?.('[data-material=equity]');
   el.innerHTML=shell(mode,cut);
   const $=q=>el.querySelector(q);
   const playback=dealPlayback(el,choose);
@@ -304,23 +307,42 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     playback.stop();focus=point.key;combo=point.combo;side=point.side;
     redraw();
   },theme);
+  function shareChart(){
+    const path=equityPath(id,focus,cut,mode,side,combo,suffix);
+    const link=embedded&&menu?.combo?`<a href="/study/${path}" data-open-price>開啟大圖 ↗</a>`:'';
+    $('.eq-share').innerHTML=path?share(path)+link:'';
+  }
   function threshold(){
     $('output').textContent=cut+'%';
     $('.tail-panel').innerHTML=comparison(players,cut);
     $('.eq-insight').innerHTML=inDeal(mode)?'':inlineCards(equityInsight(id,focus,cut,side,combo,players));
-    const path=equityPath(id,focus,cut,mode,side,combo);
-    $('.eq-share').innerHTML=path?share(path):'';
+    shareChart();
     graph(players,mode,focus,combo,cut,false,side);
   }
+  function showResponses(preferred){
+    if(origin!==id){
+      price=priorPrice(id,origin)||'';
+      pinned=!!price;
+      origin=id;
+    }
+    const seat=players[side].pos;
+    const requested=price&&replyChild(id,seat,price);
+    menu=replySizes(id,seat,combo,requested);
+    // Keep a chosen wager across rank, suit and display changes, even if
+    // the new hand has zero weight. A different actor has their own menu.
+    if(menu?.combo&&menu.from===id)price=menu.current.id;
+    suffix=menu?.combo&&(pinned&&requested||menu.current!==menu.original)?menu.current.id:'';
+    rail($('.eq-history'),id,focus,side,combo,combo&&menu?.current.id);
+    $('.eq-reply').innerHTML=replyViewHTML(menu,preferred);
+  }
   function redraw(){
-    rail($('.eq-history'),id,focus,side,combo);
+    showResponses();
     $('.eq-sides').innerHTML=players.map((p,i)=>`<button data-side="${i}" aria-pressed="${side===i}" style="--side:${p.color}">${p.pos}</button>`).join('');
     $('.eq-cells').innerHTML=range(players[side],focus);
     $('.eq-picker').style.setProperty('--side',players[side].color);
     $('[data-eq=hand]').value=focus;
     $('.eq-hands').innerHTML=readout(players,focus,combo,inDeal(mode));
     $('.eq-decision').innerHTML=suitPanel(id,focus,players[side].pos,combo);
-    $('.eq-reply').innerHTML=replyFlowHTML(replyFlow(id,players[side].pos,combo));
     if(inDeal(mode)){
       const scene=dealPanel(id,mode,side,focus,combo,theme.sides);
       $('.deal-readout').innerHTML=scene.body;
@@ -351,8 +373,17 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     if(previous&&(previous.depth!==scene.depth||previous.line[0]!==scene.line[0])&&previous.board!==scene.board){
       notes.push('這組對抗沒有 '+face(previous.board)+' 的資料，已換成 '+face(scene.board)+'。');
     }
-    if(previous&&previous.board===scene.board&&previous.line[0]!==scene.line[0]&&!sameRoute(previous,scene)){
-      notes.push('這組對抗沒有相同的行動線，已保留公牌，請對照下方的行動順序。');
+    if(previous&&previous.board.length===scene.board.length&&!sameRoute(previous,scene)){
+      notes.push('這裡沒有完全相同的行動線與尺寸，已改看 '+replay(scene).next+' 的決策。請先核對下方的行動順序。');
+    }
+    // Changing boards replaces the child id. Carry the exact wager only
+    // between matching decisions, never the same menu index or nearby size.
+    if(previous&&pinned&&menu?.from===origin&&sameRoute(previous,scene)){
+      const {code,verb}=menu.current;
+      price=replyChild(id,players[side].pos,code)||'';
+      pinned=!!price;
+      origin=id;
+      if(!price)notes.push('這裡沒有收錄「'+verb+'」的回應。請重新確認這個牌局可看的尺寸。');
     }
     if(combo&&!players.some(p=>p.byClass[focus]?.some(c=>c.combo===combo))){
       notes.push(face(combo)+' 沒有可用樣本，改看 '+focus+'。');
@@ -360,9 +391,9 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     }
     $('.eq-notice').innerHTML=inlineCards(notes.join(''));
     $('.eq-method').textContent=curveMethod(id)+'若省略的低頻組合占了大部分權重，切到配牌推演就能把它們算回來。';
-    const menu=sceneChoices(id);
-    $('.eq-controls').innerHTML=controls(id,menu);
-    $('.eq-line').innerHTML=boardInfo(id,menu);
+    const scenes=sceneChoices(id);
+    $('.eq-controls').innerHTML=controls(id,scenes);
+    $('.eq-line').innerHTML=boardInfo(id,scenes);
     $('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${p.equity}%</b>`).join('');
     $('.eq-origin').innerHTML=`<p>${inlineCards(historyText({...scene,actor:replay(scene).next}))}</p>
       <a href="#family-${scene.family}">${families[scene.family]}教學 →</a>　<a href="${scene.url}" target="_blank" rel="noreferrer">GTO Wizard 原解 ↗</a>`;
@@ -407,6 +438,17 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     const b=e.target.closest('button');
     if(!b||!b.closest('.spectrum')||b.closest('.eq-share'))return;
     const d=b.dataset;
+    if(d.replyPrice){
+      if(d.replyPrice===menu?.current.id)return;
+      const before=$('.eq-share [data-link]').dataset.link;
+      price=d.replyPrice;pinned=true;
+      showResponses($('[data-response-pick][aria-pressed=true]')?.dataset.responsePick);
+      shareChart();
+      if(embedded)el.dispatchEvent(new CustomEvent('study-price',{bubbles:true,
+        detail:{before,after:$('.eq-share [data-link]').dataset.link}}));
+      $('.price-rows [aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     if(d.responsePick){pickReply(b);return;}
     if('return' in d){$('.eq-graph').scrollIntoView({block:'start'});return;}
     if(d.scene){

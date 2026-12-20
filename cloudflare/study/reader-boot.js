@@ -95,12 +95,33 @@ function attachLesson({lesson,rows,boards,opening}){
   }
   for(const panel of view.querySelectorAll('[data-material]')){
     const target=panel.querySelector('div');
+    const type=panel.dataset.material;
+    let render;
+    if(type==='equity'){
+      // Back restores the selected wager and cards without changing the
+      // article's public URL or the article copied by the page header.
+      const remember=path=>history.replaceState({...history.state,graph:path},'');
+      panel.addEventListener('study-price',({detail:{before,after}})=>{
+        remember(before);
+        history.pushState({...history.state,graph:after},'');
+      });
+      panel.addEventListener('click',e=>{
+        const link=e.target.closest('[data-open-price]');
+        if(link)remember(link.pathname);
+      });
+      const restore=()=>{
+        if(!panel.isConnected||!history.state?.graph)return;
+        panel.open=true;
+        render?.();
+      };
+      window.addEventListener('popstate',restore,{signal:session.signal});
+      restore();
+    }
     panel.ontoggle=()=>{
       if(!panel.open||target.childElementCount)return;
       load(target,app=>{
         if(!panel.open)return;
-        const type=panel.dataset.material;
-        const render=()=>app.renderReference(target,type,lesson,state);
+        render=()=>app.renderReference(target,type,lesson,state,history.state?.graph);
         if(type==='hands')refreshHands=render;
         render();
       });

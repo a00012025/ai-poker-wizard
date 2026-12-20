@@ -170,9 +170,33 @@ def test_cli_reads_only_the_chosen_cache_and_keeps_the_last_good_export(spot, tm
     output = tmp_path / "deals.json"
     study.mkdir()
     cache.mkdir()
-    for name, data in {"nodes": {}, "fourbet": {}, "family-points": {}, **sources, **points}.items():
-        (study / f"{name}.json").write_text(json.dumps(data))
+    # A checked-through flop and a blank 9c keep these synthetic weights intact.
+    # Both generated files must feed the replay, or a chart loses its source.
     params = postflop_params(sources["foundations"]["example"])
+    turn_params = dict(params, board="Ks7d2h9c", flop_actions="X-X")
+    turn = dict(
+        raw,
+        game=dict(raw["game"], board=turn_params["board"], current_street={"type": "TURN"}),
+    )
+    turns = {"after-checks": extract(turn, turn_params, "check")}
+    charts = build_equity({"turn-followups": turns}, lambda **_: turn)
+    for name, table in points.items():
+        table.update(charts[name])
+    material = {
+        "nodes": {},
+        "fourbet": {},
+        "family-points": {},
+        "foundations": {},
+        "priced-replies": sources["foundations"],
+        "turn-followups": turns,
+        **points,
+    }
+    for name, data in material.items():
+        (study / f"{name}.json").write_text(json.dumps(data))
+    turn_key = _cache_key("spot_solution", turn_params)
+    (cache / f"{turn_key}.json").write_text(
+        json.dumps({"is_null": False, "response": turn})
+    )
     key = _cache_key("spot_solution", params)
     path = cache / f"{key}.json"
     path.write_text(json.dumps({"is_null": False, "response": raw}))
@@ -186,7 +210,10 @@ def test_cli_reads_only_the_chosen_cache_and_keeps_the_last_good_export(spot, tm
     ]
     main(args)
     before = output.read_bytes()
-    assert set(json.loads(before)) == {"example"}
+    deals = json.loads(before)
+    assert set(deals) == {"example", "after-checks"}
+    assert deals["after-checks"]["line"][1:] == ["X-X", ""]
+    assert deals["after-checks"]["board"] == "Ks7d2h9c"
     assert not (study / "deals.json").exists()
     main([*args, "--check"])
     suit_file = study / "suit-decisions.json"
