@@ -1,10 +1,10 @@
-import nodes from './data.js';
-import {squeezeOpening} from './coverage.js';
-import {chart} from './lesson-chart.js';
-import {handCombos,gap} from './frequency.js';
-import {available} from './opposition.js';
-import {classSize} from './hand-classes.js';
-import {comboWeight,rate} from './third-weights.js';
+import nodes from '../../data.js';
+import {squeezeOpening} from '../../coverage.js';
+import {chart} from '../../lesson-chart.js';
+import {handCombos,gap} from '../../frequency.js';
+import {available} from '../../opposition.js';
+import {classSize} from '../../hand-classes.js';
+import {comboWeight,rate} from '../../third-weights.js';
 
 const round=(x,d=2)=>+x.toFixed(d);
 const across=(seats,ids,read)=>ids.map((id,i)=>[seats[i],read(id)]);

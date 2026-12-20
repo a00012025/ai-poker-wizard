@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {library,tracks,neighbors} from './study/catalog.js';
+import {neighbors,seriesByKey} from './study/catalog.js';
 import {readingPage,readerData} from './study/reader.js';
 import {studyText} from './study/documents.js';
 import {strategyPreset,strategyTables,strategyLines,baseline} from './study/strategy-panel.js';
 import {seatRotations} from './study/seat-rotation.js';
-import {finalDuelLessons as series} from './study/final-duel-lessons.js';
+import {finalDuelLessons as series} from './study/content/final/final-duel-lessons.js';
 
 const examples=[
   ['last-blind','f17530-BTN','as20-BTN','22','raise'],
@@ -50,22 +50,15 @@ test('a decision link starts on the exact seat, opening size and hand shown in t
 });
 
 test('a link from the article and its Markdown reaches the identical price control',()=>{
-  // Supply a chapter for an isolated content module before catalogue registration.
-  const extra=series.filter(l=>!library.includes(l));
-  const chapter={list:extra,name:'決賽桌'};
-  if(extra.length){library.push(...extra);tracks.push(chapter)}
-  try {
-    for(const [name] of examples){
-      const l=lesson(name),path='/study/'+l.strategyStudy;
-      const html=readingPage(l,neighbors(l)),md=studyText('/study/lesson/'+l.id);
-      assert.ok(html.includes('href="'+path+'"'),name);
-      assert.equal(md.split(path+'.md)').length-1,1,name);
-      assert.equal((html.match(/<figure class="chart">/g)||[]).length,l.sections.length);
-      for(const s of l.sections)assert.ok(s.chart.insight&&md.includes(s.chart.insight));
-      assert.doesNotMatch(md.replace(/https?:\S+/g,''),/undefined|NaN|\bRAI\b|F-F-|\bR\d/);
-    }
-  }finally{
-    if(extra.length){library.splice(-extra.length);tracks.pop()}
+  assert.equal(seriesByKey.get('final-duel-last-blind')?.list,series);
+  for(const [name] of examples){
+    const l=lesson(name),path='/study/'+l.strategyStudy;
+    const html=readingPage(l,neighbors(l)),md=studyText('/study/lesson/'+l.id);
+    assert.ok(html.includes('href="'+path+'"'),name);
+    assert.equal(md.split(path+'.md)').length-1,1,name);
+    assert.equal((html.match(/<figure class="chart">/g)||[]).length,l.sections.length);
+    for(const s of l.sections)assert.ok(s.chart.insight&&md.includes(s.chart.insight));
+    assert.doesNotMatch(md.replace(/https?:\S+/g,''),/undefined|NaN|\bRAI\b|F-F-|\bR\d/);
   }
 });
 
@@ -154,6 +147,13 @@ test('equal-stack responses follow the correct 3bet and isolation histories, wit
   }
 });
 
+test('a missing response or hand cannot silently fall back to the article focus',()=>{
+  const l=lesson('button');
+  for(const focusByNode of [{'ift-BTN-BB3':'KP'},{'ift-SB':'77'}]){
+    assert.throws(()=>readerData({...l,focusByNode}),/ift-/);
+  }
+});
+
 test('a counterparty example points to a hand actually studied on the response, not a default pocket pair',()=>{
   for(const [name,reply,hand] of [
     ['button','ift-BTN-BB3','77'],['button','ift-BTN-BB3-jam','77'],
@@ -163,5 +163,7 @@ test('a counterparty example points to a hand actually studied on the response, 
     const doc=readerData(l).lesson;
     assert.equal(doc.examples[doc.nodeIds.indexOf(reply)],hand,reply);
     assert.ok(nodes[reply].hands[hand].reach>0);
+    const md=studyText('/study/lesson/'+l.id);
+    assert.ok(md.includes('/spot/'+reply+'/'+hand+'.md)'),reply);
   }
 });

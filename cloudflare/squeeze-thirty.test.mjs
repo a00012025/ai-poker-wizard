@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {squeezeThirty} from './study/squeeze-thirty.js';
+import {squeezeThirty} from './study/content/preflop/squeeze-thirty.js';
 import {squeezeOpening} from './study/coverage.js';
 import {extraPreset} from './study/extra.js';
 import {readingPage} from './study/reader.js';
 import {studyText} from './study/documents.js';
-import {squeeze} from './study/squeeze.js';
-import {neighbors} from './study/catalog.js';
+import {neighbors,seriesByKey} from './study/catalog.js';
 
 const lesson=k=>squeezeThirty.find(l=>l.id==='squeeze-thirty-'+k);
 const charts=k=>lesson(k).sections.map(s=>s.chart.rows.map(([,value])=>value));
@@ -26,7 +25,8 @@ test('the reader links to all three selected seats and the focus hand in the squ
     const path='extra/sq/'+start+'/'+hand;
     assert.equal(l.squeezeStudy,path);
     assert.deepEqual(extraPreset(path.split('/')),{kind:'sq',id:start,hand});
-    const html=readingPage(l,{chapter:{name:'30bb',list:squeezeThirty},related:[]});
+    assert.equal(seriesByKey.get('squeeze-thirty-ak')?.list,squeezeThirty);
+    const html=readingPage(l,neighbors(l));
     assert.ok(html.includes('href="/study/'+path+'"'),id);
     assert.ok(studyText('/study/'+path).includes('/spot/'+start+'/'+hand+'.md'),id);
     for(const key of l.nodeIds){
@@ -38,14 +38,12 @@ test('the reader links to all three selected seats and the focus hand in the squ
   }
 });
 
-test('a squeeze study set on a lesson is preserved in Markdown, not just in the browser',t=>{
-  const example=squeeze.find(l=>l.id==='squeeze-origin');
-  const path='extra/sq/sq30-UTG+1-CO-BB/A5s';
-  const saved=Object.getOwnPropertyDescriptor(example,'squeezeStudy');
-  t.after(()=>saved?Object.defineProperty(example,'squeezeStudy',saved):delete example.squeezeStudy);
-  example.squeezeStudy=path;
-  assert.ok(readingPage(example,neighbors(example)).includes('href="/study/'+path+'"'));
-  assert.ok(studyText('/study/lesson/'+example.id).includes('/study/'+path+'.md)'));
+test('the seven squeeze lessons share their exact seats, depth and example via Markdown',()=>{
+  for(const l of squeezeThirty){
+    const md=studyText('/study/lesson/'+l.id);
+    assert.ok(md.includes('/study/'+l.squeezeStudy+'.md)'),l.id);
+    assert.ok(md.includes('/study/spot/'+l.nodeIds[0]+'/'+l.focus+'.md)'),l.id);
+  }
 });
 
 test('suited AK has only three exceptions and none exceeds a tiny EV gap',()=>{

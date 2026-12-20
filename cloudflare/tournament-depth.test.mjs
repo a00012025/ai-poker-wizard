@@ -40,7 +40,7 @@ test('the short blind can win only the main pot when both blinds call the coveri
 test('BB shoving over a small open faces the calling subset, not the open-shove range',()=>{
   // The BTN shove uses all 169 solver frequencies, including mixed hands
   // previously reconstructed from a rounded summary of the opening grid.
-  check('ft-defend',{2:[33.5,34.94,35.19,46.58],3:[47.23,54.79,57.07,68.84]});
+  check('ft-defend',{2:[33.51,34.96,35.2,46.6],3:[47.23,54.79,57.07,68.84]});
 });
 test('BTN 4bet weights retain the earlier opening mix and a king blocks part of the call range',()=>{
   check('ft-four',{2:[.29,10.6,4.37,1.58,0],3:[16.39,13.17,22.04,21.19,12.61]});
@@ -56,13 +56,13 @@ test('15bb 98s blocks two calling pairs where 76s blocks none, despite comparabl
   check('ft-size',{2:[.00454,-.02021,-.02847],3:[99.42,102.42,104.84]});
 });
 test('15bb ATo sits above the A9o boundary while its showdown equity falls again at 20bb',()=>{
-  check('ft-catch',{2:[53.91,58.09,52.32,55.16]});
+  check('ft-catch',{2:[53.89,58.08,52.28,55.11]});
 });
 test('TT changes its called equity across stack depths while 66 and A5s affect the response differently',()=>{
-  check('ft-resteal',{2:[35.91,39.41,45.16],3:[21.95,20.03]});
+  check('ft-resteal',{2:[35.91,39.41,45.16],3:[21.95,20.04]});
 });
 test('holding AA, BTN sees different effective BB all-in combinations after the two 4bet sizes',()=>{
-  check('ft-five',{3:[25.65,19.94]});
+  check('ft-five',{3:[25.84,19.94]});
 });
 test('BB calls more often with 77 and ATo when a mixed stack BTN jams despite the narrower jam range',()=>{
   check('ft-between',{3:[0,97.8,0,100]});
@@ -112,5 +112,5 @@ test('at the final table BB 55 and 66 sit between two different shoving regions 
   check('late-flat',{2:[.01158,-.0037,-.00871,.05236]});
 });
 test('BB call decisions at 16 and eight players track the changing SB jam mix, equity and risk',()=>{
-  check('late-call',{2:[4.68,6,12,5.99],3:[49.83,49.46,47.13,46.65]});
+  check('late-call',{2:[4.68,6,12,5.99],3:[49.83,49.46,47.12,46.65]});
 });

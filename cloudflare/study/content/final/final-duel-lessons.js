@@ -1,10 +1,10 @@
-import nodes from './data.js';
-import tables from './icm.json' with {type:'json'};
-import {pair} from './pressure-pair.js';
-import {chart} from './lesson-chart.js';
-import {rate} from './third-weights.js';
-import {gap} from './frequency.js';
-import {opposition} from './opposition.js';
+import nodes from '../../data.js';
+import tables from '../../icm.json' with {type:'json'};
+import {pair} from '../../pressure-pair.js';
+import {chart} from '../../lesson-chart.js';
+import {rate} from '../../third-weights.js';
+import {gap} from '../../frequency.js';
+import {opposition} from '../../opposition.js';
 
 const tags=['決賽桌','翻前','ICM','ChipEV'];
 const points=' 個百分點',ev=' GTOW EV';
@@ -372,6 +372,7 @@ export const finalDuelLessons=[
     focus:'K2s',strategyStudy:'strategy/t17658/7/5/BB-BTN/K2s/jam',
     tags:[...tags,'30bb','等碼','BB','BTN','K2s','77','3bet jam'],
     nodeIds:[vsBtn,vsBtnChip,'ift-BTN','f7979-BTN',smallBack,jamBack],
+    focusByNode:{[smallBack]:'77',[jamBack]:'77'},
     intro:'千人賽最後八人，每個人剛好都有 30bb。按鈕位開到 2bb，小盲蓋。大盲拿 77，以前在 ChipEV 很常直接推，現在選擇只補 1bb。到這裡還滿好理解的，結果往上看同花 K 那一排，K2s 居然幾乎全推。',
     question:'沒有人特別短，也沒有人能蓋過別人，為什麼大盲還想拿一手 K 高打光？',
     feedback:'先把鏡頭轉到按鈕位。面對大盲推 30bb，他有一整批原本能開、現在卻沒有辦法繼續的牌。大盲拿什麼推，除了被跟時能贏多少，還要考慮讓他蓋掉那一批牌有多可惜。',
@@ -418,6 +419,7 @@ export const finalDuelLessons=[
     focus:'32o',strategyStudy:'strategy/t17658/7/6/BB-limp/32o/raise',
     tags:[...tags,'30bb','SB','BB','補盲','隔離加注','32o','KQs'],
     nodeIds:[free,freeChip,'ift-SB','f7979-SB',reopen,'bift-C-R7-R30'],
+    focusByNode:{[reopen]:'KQs','bift-C-R7-R30':'AJo'},
     intro:'決賽桌八人都是 30bb，前面六家都蓋了，小盲再放半個盲補到 1bb。大盲這時可以免費看翻牌，而且翻後還有位置。拿到 KQs 或 AJo，你比較想用哪一手把底池打大？',
     question:'如果 32o 和 KQs 只能挑一手加到 7bb，哪一手比較不想放棄過牌？',
     feedback:'KQs 全部過牌，32o 反而全加。先想一件事，兩手過牌都不用付錢，但得到的那張免費翻牌，對兩手牌值多少？',
