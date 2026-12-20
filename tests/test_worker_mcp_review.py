@@ -99,3 +99,35 @@ def test_subscribed_catalog_decodes_lazily_across_multibyte_and_nested_boundarie
     assert list(_json_catalog([b"[{}, ", b'{"name":"b"}', b"]"])) == [{}, {"name": "b"}]
     with pytest.raises(RuntimeError):
         list(_json_catalog([b'[{},{"name":"b"']))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("name,args,hints", [
+    ("advance_solver_node", {
+        "spot": {"first_in_position": "BTN", "preflop_actions": "F-F-F-F-F"},
+        "street": "preflop", "action_code": "R2",
+    }, ["spot", "first_in_position", "preflop_actions"]),
+    ("search_solver_solutions", {
+        "query": {"format": "chipev", "phase": "private-input"},
+    }, ["query", "phase", "icm", "pko"]),
+    ("search_solver_solutions", {
+        "query": {"players": 10, "private-input": "private-input"},
+    }, ["query.players", "9"]),
+    ("search_solver_solutions", {
+        "query": {"target_stacks": {"private-input": -2}},
+    }, ["query.target_stacks", "0"]),
+    ("advance_solver_node", {
+        "spot": {"board": "private-input"}, "action_code": "R2",
+    }, ["spot.board", "street"]),
+])
+def test_mcp_invalid_arguments_explain_correction_without_echoing_inputs(name, args, hints):
+    async def offline(*args, **kwargs):
+        pytest.fail("invalid arguments reached the provider")
+
+    status, body = asyncio.run(dispatch(
+        {"path": "mcp/" + name, "uid": 17, "access": {}, "body": args}, offline, None,
+    ))
+    assert status == 400
+    message = body["error"]
+    assert all(hint in message for hint in hints), message
+    assert "private-input" not in message and "F-F-F-F-F" not in message

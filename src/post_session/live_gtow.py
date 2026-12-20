@@ -77,7 +77,10 @@ class SpotQuery(BaseModel):
             raise ValueError("icm_requested_percent is required for non-final-table ICM nodes; call resolve_icm_spot first")
         if self.first_in_position is not None:
             if self.mode_id or self.gametype not in CHIPEV_TREES or self.preflop_actions or self.board:
-                raise ValueError("first_in_position requires a tournament chip-EV preflop node with no action history or board")
+                raise ValueError(
+                    "Use first_in_position only for unopened chip-EV preflop spots. "
+                    "Omit preflop_actions, board and mode_id, or remove first_in_position for an explicit line."
+                )
         cards = re.findall(r"[2-9TJQKA][cdhs]", self.board)
         count = len(cards)
         if count not in (0, 3, 4, 5) or len(set(cards)) != count:
