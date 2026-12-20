@@ -127,7 +127,7 @@ test('resizing a paused raise keeps the active seat and chips aligned without ad
   const markers=async()=>page.locator('.table-scene').evaluate(root=>{
     const box=selector=>root.querySelector(selector).getBoundingClientRect();
     const here=box('.place.acting'),ring=box('.turn-light'),chip=box('.flying-chip');
-    return {dx:Math.abs(ring.x-here.x),dy:Math.abs(ring.y-here.y),outside:chip.x+chip.width/2>here.right,
+    return {dx:Math.abs(ring.x-here.x),dy:Math.abs(ring.y-here.y),outside:chip.bottom<here.top,
       chip:[chip.x-here.x,chip.y-here.y]};
   });
   const portrait=await markers();
@@ -197,22 +197,23 @@ test('chips travel from the acting seat, pause mid-flight, and disappear on a sc
   await page.clock.runFor(1850);
   const chip=page.locator('.flying-chip').first();
   const atStart=await chip.boundingBox();
-  const name=await page.locator('.p5.place b').boundingBox();
-  assert.ok(atStart.y+atStart.height<=name.y);
+  const name=await page.locator('.place.acting b').boundingBox();
+  assert.equal(await page.locator('.place.acting b').innerText(),'BTN');
+  assert.ok(atStart.x+atStart.width<=name.x);
   await page.clock.runFor(110);
   const inFlight=await chip.boundingBox();
-  assert.ok(inFlight.y<atStart.y);
+  assert.ok(inFlight.x+inFlight.width/2<atStart.x+atStart.width/2);
   await click(page,'play');
   await page.clock.runFor(360);
   assert.deepEqual(await chip.boundingBox(),inFlight);
   await scrub(page,3.18);
   const blindStart=await chip.boundingBox();
   await scrub(page,3.4);
-  assert.ok((await chip.boundingBox()).x>blindStart.x);
+  assert.ok((await chip.boundingBox()).y<blindStart.y);
   await scrub(page,7.59);
   await page.locator('.table-scene').evaluate(el=>el.scrollIntoView({block:'center'}));
   const belowText=await page.locator('.table-scene').evaluate(table=>{
-    const label=table.querySelector('.p7.place b');
+    const label=table.querySelector('.place.acting b');
     const box=label.getBoundingClientRect();
     const light=table.querySelector('.turn-light');
     light.style.pointerEvents='auto';
@@ -421,4 +422,77 @@ test('a late chip replay brings the entire table into view and the pot compariso
   assert.equal(await row.getAttribute('data-paid'),'true');
   await scrub(p,1);
   assert.equal(await row.getAttribute('data-paid'),'false');
+});
+
+// Physical centres in clockwise order, starting at the upper-left seat.
+// Check the painted table instead of consulting its positioning class names.
+async function seatsOnRail(page){
+  return page.locator('.table-scene').evaluate(root=>{
+    const box=root.getBoundingClientRect();
+    const locate=e=>{
+      const b=e.getBoundingClientRect();
+      const x=(b.x+b.width/2-box.x)/box.width;
+      const y=(b.y+b.height/2-box.y)/box.height;
+      return {x,y,clock:(Math.atan2(y-.5,x-.5)+Math.PI*.96+Math.PI*2)%(Math.PI*2)};
+    };
+    const anchor=e=>({x:e.offsetLeft/box.width,y:e.offsetTop/box.height});
+    const seats=[...root.querySelectorAll('.place')].map((e,i)=>({
+      name:e.querySelector('b').textContent,...locate(e),
+      // Check the attachment point. A folded card can be travelling to the muck.
+      cards:anchor(root.querySelectorAll('.card-pair')[i]),
+      bet:anchor(root.querySelectorAll('.wager')[i]),
+    })).sort((a,b)=>a.clock-b.clock);
+    return seats;
+  });
+}
+function checkBottom(seats,hero){
+  const order=['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'];
+  const start=(order.indexOf(hero)+3)%8;
+  assert.deepEqual(seats.map(s=>s.name),order.slice(start).concat(order.slice(0,start)));
+  assert.equal(seats[5].name,hero);
+  assert.ok(Math.abs(seats[5].x-.5)<.005&&seats[5].y>.8);
+  for(const s of seats){
+    assert.ok(Math.abs(s.cards.x-s.x)<.005,s.name+' has the wrong cards');
+    assert.ok(Math.abs(s.cards.y-s.y)<.17,s.name+' cards are on the opposite rail');
+    assert.ok(Math.abs(s.bet.x-s.x)<.17&&Math.abs(s.bet.y-s.y)<.2,s.name+' wager is at a different seat');
+  }
+}
+
+test('hero remains at bottom centre through grouped folds, raises, deals and actor changes',async t=>{
+  const page=await openTable(t,390);
+  const initial=await seatsOnRail(page);
+  checkBottom(initial,'BB');
+  for(const step of [0,.55,1.3,3.25,4.5,7.22,9.7]){
+    await scrub(page,step);
+    const seats=await seatsOnRail(page);
+    assert.deepEqual(seats.map(({name,x,y})=>[name,x,y]),initial.map(({name,x,y})=>[name,x,y]));
+  }
+  await page.locator('.replay-head select').selectOption('3');
+  checkBottom(await seatsOnRail(page),'BTN');
+  await click(page,'play');
+  await page.clock.runFor(1040);
+  assert.notEqual(await page.locator('.place.acting b').textContent(),'BTN');
+  checkBottom(await seatsOnRail(page),'BTN');
+  await page.locator('.replay-head select').selectOption('0');
+  checkBottom(await seatsOnRail(page),'BB');
+});
+
+test('a new opening selection rotates all seats together and keeps the selected seat focused',async t=>{
+  const page=await openTable(t,320,'reduce','lesson/core-rfi');
+  const singleLine=await page.locator('.place.acting').evaluate(e=>{
+    const label=getComputedStyle(e,'::after');
+    return parseFloat(label.height)===parseFloat(label.lineHeight);
+  });
+  assert.ok(singleLine,'the Hero marker must fit one line at 320px');
+  for(const seat of ['UTG','SB','BTN','UTG+1','CO','HJ','LJ','UTG']){
+    const button=page.locator('.replay [data-seat="'+seat+'"]');
+    await button.evaluate(el=>el.click());
+    checkBottom(await seatsOnRail(page),seat);
+    assert.ok(await button.evaluate(el=>el===document.activeElement));
+    await scrub(page,0);
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('.replay [data-seat][aria-pressed=true]').count(),1);
+    checkBottom(await seatsOnRail(page),seat);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  }
 });

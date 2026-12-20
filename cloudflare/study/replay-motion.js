@@ -145,7 +145,8 @@ export function tableMotion(root,places,backs,chips,cards){
     flying.forEach((chip,j)=>{
       const t=1-(1-part(p-j*.065,.13,.54))**3;
       chip.style.visibility=t===0||t===1?'hidden':'visible';
-      const travel=.73+.27*t;
+      // Start just outside the acting seat, including a rotated chip at the bottom rail.
+      const travel=.90+.10*t;
       const side=(x<centre[0]?1:-1)*(23+3*j)*(1-t);
       const dx=horizontal?0:side,dy=horizontal?side:0;
       chip.style.transform=move(x+(bx-x)*travel+dx,y+(by-y)*travel+dy-2*j*t)+' rotate('+(t*90)+'deg)';

@@ -73,3 +73,13 @@ test('pot histories pair the paid amount and street-start effective stack with t
   }
   assert.doesNotMatch(studyText('/study/spot/c30-UTG/76s'),/SPR|本次投入/);
 });
+
+test('the initial article markup places each possible decision maker in the bottom slot before hydration',()=>{
+  for(const id of ['c30-UTG','c30-UTG+1','c30-LJ','c30-HJ','c30-CO','c30-BTN','c30-SB','xr-2h']){
+    const n=nodes[id];
+    const places=[...tableMarkup([n]).matchAll(/<li class="place p(\d)[^>]*>[\s\S]*?<b>([^<]+)<\/b>/g)];
+    assert.equal(places.length,8);
+    const fixed=places.find(([,slot])=>slot==='5');
+    assert.equal(fixed[2],n.actor);
+  }
+});

@@ -60,6 +60,9 @@ export const tableStyle=`
 .place.out span{color:var(--dim)}
 .place.acting{background:#18345a;border-color:transparent}
 .place.acting b{color:var(--mint)}
+.place.p5:after{content:"HERO";pointer-events:none;position:absolute;top:100%;left:50%;translate:-50%;
+  width:max-content;white-space:nowrap;padding:0 6px;border-radius:0 0 6px 6px;font:750 10px/15px var(--text);letter-spacing:.06em;
+  color:#102339;background:#bdd9ff;box-shadow:0 1px 3px #010913a8}
 .table-scene:not(.in-motion) .acting,.turn-light{box-shadow:0 0 0 2px #08192c,0 0 0 4px var(--mint),0 0 25px #87adff45}
 .turn-light{display:none;left:0;top:0;border-radius:11px;box-shadow:0 0 0 2px #08192c,0 0 0 4px var(--mint),0 0 18px #87adff99}
 .turn-spark{display:none;position:absolute;pointer-events:none;left:0;top:0;translate:-50% -50%;
