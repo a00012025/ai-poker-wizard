@@ -63,8 +63,7 @@ def test_both_fields_keep_seat_order_and_share_only_native_single_chip_controls(
     states = list(full.schedule(scope="open"))
     assert len(states) == (196 + 49) * 7
     assert Counter(s.status for s in states if s.table.mode == "ICM") == {
-        "existing": 287,
-        "partial": 84,
+        "existing": 371,
         "pending": 143,
         "blocked": 858,
     }
