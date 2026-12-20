@@ -480,8 +480,11 @@ def test_two_budgeted_batches_resume_after_429_and_export_only_the_delta(
     final = json.loads(output.read_text())
     assert len(final) == 2 and initial.items() <= final.items()
     assert "private-source-only" not in output.read_text()
+    capsys.readouterr()
     run("--output", str(output))
     assert json.loads(output.read_text()) == final
+    # Replaying both snapshots does not add any new study spots.
+    assert "Exported 0 additional" in capsys.readouterr().out
     run("--fill", "--limit", "2")
     assert len(requests) == 3
     _cache_path(cache, requests[-1]).unlink()
