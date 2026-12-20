@@ -107,14 +107,14 @@ function reportPath(spot,family,role){
   return reportHash(report,role,family.id).replace('#matchups/','report/');
 }
 
-function actionsFor(node,spot){
+export function actionsFor(node,spot){
   return node.actions.map(a=>{
     const bb=a.code==='X'?0:a.jam?spot.behind:Number(a.code.slice(1));
     return {...a,bb,ratio:bb/spot.pot,label:actionLabel(a,node)};
   });
 }
 
-const betRate=actions=>+(1-(actions.find(a=>a.code==='X')?.freq??0)).toFixed(6);
+export const betRate=actions=>+(1-(actions.find(a=>a.code==='X')?.freq??0)).toFixed(6);
 
 function pickFor(row,hand,combo){
   const blank={hand,combo,reach:null,equity:null,bet:null,actions:[]};

@@ -12,19 +12,19 @@ import {boardText,describe,replay,headsUpSeats} from './notation.js';
 const groups=new Map();
 const sceneInfo=new Map();
 const groupKey=n=>[n.depth,n.line[0]].join('/');
-const signature=line=>line.replace(/R[\d.]+/g,'R');
+export const signature=line=>line.replace(/R[\d.]+/g,'R');
 const actions=n=>n.line[n.board.length===6?1:2]||'';
 const lane=n=>n.board.length===6?'':n.line[1];
 export const sameRoute=(x,y)=>lane(x)===lane(y)&&actions(x)===actions(y);
 
 // The source returns the actor last. Fix the in-position seat first so a
 // check never swaps the two curves, their markers or the selected hand.
-function groupFor(n){
+export function groupFor(n){
   const seats=headsUpSeats(n);
   const codes=n.line[0].split('-').filter(a=>a!=='F');
   const kind=codes[0]==='C'?(codes[1]==='X'?'補盲底池':'補盲後加注'):
     ['','SRP','3bet','4bet'][codes.filter(c=>c.startsWith('R')).length];
-  return {seats,label:n.depth+'bb · '+seats.join(' × ')+' · '+kind,items:[]};
+  return {seats,kind,label:n.depth+'bb · '+seats.join(' × ')+' · '+kind,items:[]};
 }
 export function orderedPlayers(n){
   indexScenes();
