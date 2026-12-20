@@ -69,6 +69,15 @@ function parse(text, label, blocked) {
   return suits;
 }
 
+/** Best five cards already made, from high card (0) to straight flush (8).
+ * Include the public cards as they stand, even a pair shared by both seats. */
+export function madeCategory(board, combo) {
+  const shared = parse(board, 'board', [0, 0, 0, 0]);
+  const hand = parse(combo, 'hero', shared);
+  const value = score(shared[0] | hand[0], shared[1] | hand[1], shared[2] | hand[2], shared[3] | hand[3]);
+  return Math.floor(value / CATEGORY);
+}
+
 function completions(board, hero, blocked, flop) {
   const deck = [];
   for (let suit = 0; suit < 4; suit++) {
