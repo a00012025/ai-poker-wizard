@@ -205,6 +205,30 @@ def test_ks7s2s_to_9c_requires_one_exact_suit_mapping_over_both_ranges():
         verify(swapped, raw_node("X", board="Ks7d2h"))
 
 
+def test_50bb_monotone_flop_can_rotate_all_three_off_suits_but_not_one_row():
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    # 50bb Ks7s2s: Qc7h on the new board comes from the Qh7d flop slot.
+    flop = raw_node("X")
+    bb, ip = flop["players_info"]
+    ip["range"] = [0] * 1326
+    bb["range"] = [0] * 1326
+    bb["range"][index("AdJh")] = 0.4
+    ip["range"][index("Qc7h")] = ip["range"][index("Qh7d")] = 1
+    check = flop["action_solutions"][0]["strategy"]
+    check[index("Qc7h")] = 0.056260001994707994
+    check[index("Qh7d")] = 0.055290003642446996
+    pre = _ranges(flop, "Ks7s2s9c", "X")
+    post = {
+        "BB": {"AhJc": 0.4},
+        "LJ": {"Qd7c": 0.0562600019947, "Qc7h": 0.0552900036424},
+    }
+    _verify_crossing(pre, post, origin=flop, code="X")
+    post["BB"] = {"AdJc": 0.4}
+    with pytest.raises(ValueError):
+        _verify_crossing(pre, post, origin=flop, code="X")
+
+
 def test_cross_street_rounding_limits_apply_per_combo_and_to_the_whole_seat():
     from src.study.turn_followups import _verify_crossing
 

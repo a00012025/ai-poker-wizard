@@ -167,14 +167,17 @@ def _availability(ranges, actor):
 
 
 def _same_monotone_deal(origin, code, current):
-    # The flop contains neither hearts nor clubs. Replaying Ks7s2s after
-    # two checks gives exactly the 9h tree with those two suits exchanged
-    # (including AcTs/AhTs). Filter the blocker *before* renaming. A single
-    # permutation must explain every weight for both players to 12 places.
-    swap = str.maketrans("ch", "hc")
+    # Ks7s2s fixes spades. Filter the turn blocker before renaming. A 9h
+    # branch becomes 9c in two ways. 30bb swaps clubs and hearts (AcTs),
+    # 50bb cycles all three off suits (Qh7d). Never choose by hand or seat.
     expected = _ranges(origin, "Ks7s2s9h", code)
-    if expected.keys() != current.keys():
-        return False
+    return expected.keys() == current.keys() and any(
+        _same_ranges(expected, current, str.maketrans("chd", order))
+        for order in ("hcd", "dch")
+    )
+
+
+def _same_ranges(expected, current, swap):
     for seat, hands in expected.items():
         renamed = {
             frozenset((k[:2].translate(swap), k[2:].translate(swap))): value
@@ -192,7 +195,8 @@ def _same_monotone_deal(origin, code, current):
 
 def _verify_crossing(expected, current, *, origin=None, code=None):
     if (
-        origin and origin["game"]["board"] == "Ks7s2s"
+        origin
+        and origin["game"]["board"] == "Ks7s2s"
         and _same_monotone_deal(origin, code, current)
     ):
         return
