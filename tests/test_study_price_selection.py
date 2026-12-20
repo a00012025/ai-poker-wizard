@@ -12,6 +12,83 @@ from src.study.nodes import extract
 from tests.test_study_priced_replies import files as price_files, plan, raw_node, sample
 
 
+@pytest.mark.parametrize("observed", [0.0, 8e-8])
+def test_tiny_turn_bet_weight_is_not_replaced_or_resurrected(observed):
+    from src.study.priced_replies import verify_reply
+
+    # At 80bb CO vs BTN on Ad6s2h check/check, 9c, Th8h contributed
+    # ~8e-8 to the 4.45bb wager but was absent from the returned range.
+    # Reproduce the scale with an independent synthetic bet and two seats.
+    base, raw = sample(turn=True)
+    parent = "c30-LJ-Ks7s2s5h"
+    before = raw[parent]
+    bettor = before["players_info"][0]
+    i = combo_index_for_hand("Th8h")
+    bettor["range"][i] = 0.000016
+    bettor["hand_eqs"][i] = 0.5
+    bettor["range"][combo_index_for_hand("Tc9c")] -= bettor["range"][i]
+    for a in before["action_solutions"]:
+        a["strategy"][i] = {"X": 0.995, "R1.9": 0.005, "R3.15": 0}[a["action"]["code"]]
+        a["total_frequency"] = sum(
+            w * f for w, f in zip(bettor["range"], a["strategy"], strict=True)
+        )
+    base[parent] = extract(before, postflop_params(base[parent]), base[parent]["parent"])
+    (quote,), _ = plan(base, raw, prices=[parent + "=R1.9"])
+    after = raw_node("R1.9", board="Ks7s2s5h")
+    after["players_info"][0]["range"][i] = observed
+    after["players_info"][0]["hand_eqs"][i] = 0.5
+    verified = verify_reply(quote, after, before)
+    assert verified["line"][1:] == ["X-X", "R1.9"]
+    assert after["players_info"][0]["range"][i] == observed
+    assert bettor["range"][i] == 0.000016
+
+
+@pytest.mark.parametrize(
+    "board,prior,code,seat,expected,observed",
+    [
+        ("Ks7s2s5h", "", "R1.9", 0, nextafter(1e-7, 1), 0),
+        ("Ks7s2s5h", "", "R1.9", 0, 8e-8, 7.98e-8),
+        ("Ks7s2s5h", "", "R1.9", 0, 0, 8e-8),
+        ("Ks7s2s5h", "", "R1.9", 1, 8e-8, 0),
+        ("Ks7s2s", "", "R1.9", 0, 8e-8, 0),
+        ("Ks7s2s5h", "X", "R1.9", 1, 8e-8, 0),
+        ("Ks7s2s5h", "", "RAI", 0, 8e-8, 0),
+    ],
+)
+def test_subresolution_omission_cannot_hide_a_different_range(
+    board, prior, code, seat, expected, observed
+):
+    from src.study.family_points import _verify_transition
+
+    before = raw_node(prior, board=board, shove=True)
+    after = raw_node("-".join(filter(None, (prior, code))), board=board, shove=True)
+    i = combo_index_for_hand("Th8h")
+    before["players_info"][seat]["range"][i] = expected
+    wager = next(a for a in before["action_solutions"] if a["action"]["code"] == code)
+    wager["strategy"][i] = 1
+    after["players_info"][seat]["range"][i] = observed
+    with pytest.raises(ValueError, match="Unexpected range"):
+        _verify_transition(after, before, code)
+
+
+def test_many_small_omissions_cannot_erase_material_turn_mass():
+    from src.study.family_points import _verify_transition
+
+    before = raw_node(board="Ks7s2s5h", check=0.99)
+    after = raw_node("R1.9", board="Ks7s2s5h", check=0.99)
+    wager = before["action_solutions"][1]
+    # With 0.006 retained, 37 * 8e-8 lost is permitted but 38 * 8e-8 is not.
+    hands = (a + "c" + b + "d" for a in "AKQJT" for b in "98765432")
+    for count in range(1, 39):
+        i = combo_index_for_hand(next(hands))
+        before["players_info"][0]["range"][i] = 0.000016
+        wager["strategy"][i] = 0.005
+        if count == 37:
+            _verify_transition(after, before, "R1.9")
+    with pytest.raises(ValueError, match="Excess aggregate turn drift"):
+        _verify_transition(after, before, "R1.9")
+
+
 @pytest.mark.parametrize("turn", [False, True])
 def test_alternates_follow_joint_check_then_bet_weight_not_displayed_frequency(turn):
     base, raw = sample(turn=turn)

@@ -4,12 +4,18 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from decimal import InvalidOperation
-from math import fsum, nextafter
+from math import nextafter
 
 from src.solver.strategy import _COMBO_INDEX, _get_board_cards
 from src.study.deals import _point as verify_deal
 from src.study.equity import DISPLAY_REACH, _legal_combos
-from src.study.family_points import TURN_ZERO_REACH, Point, _action, verify_point
+from src.study.family_points import (
+    TURN_ZERO_REACH,
+    Point,
+    _action,
+    verify_point,
+    verify_turn_drift,
+)
 from src.study.flops import family
 from src.study.priced_replies import (
     _candidates,
@@ -276,8 +282,7 @@ def _verify_weights(seat, before, after):
         ):
             raise ValueError(f"Wrong turn reach for {seat} {hand}")
         deltas.append(delta)
-    if fsum(deltas) > 0.0005 * fsum(before.values()):
-        raise ValueError(f"Excess aggregate turn drift at {seat}")
+    verify_turn_drift(seat, before.values(), deltas)
 
 
 def _turn_point(base, paths, route, parent_id, previous, oop, ip, checked):
