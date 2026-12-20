@@ -37,3 +37,21 @@ test('a reader entering the last essay of an advanced topic is not directed to a
   assert.equal(catalog.neighbors?.(catalog.tracks[0].list.at(-1))?.next,undefined);
   assert.equal(catalog.neighbors?.(catalog.tracks[0].list[0])?.next,catalog.tracks[0].list[1]);
 });
+test('turn follow-ups stay with their matchup and open their actual board in public text',()=>{
+  const postflop=catalog.collections.find(c=>c.title==='翻牌與轉牌');
+  const lines=[
+    ['turn-depth-price','turn-depth-lead','turn-depth-probe'],
+    ['blind-turn-king-nine','blind-turn-ten-eight','blind-turn-jacks'],
+    ['four-turn-aces','four-turn-king-high','four-turn-queens']
+  ];
+  for(const line of lines){
+    const track=postflop.topics.find(t=>t.list.some(l=>l.id===line[0]));
+    assert.ok(track,line[0]);
+    assert.deepEqual(track.list.map(l=>l.id),line);
+    for(const lesson of track.list){
+      const text=studyText('/study/lesson/'+lesson.id);
+      assert.ok(text.includes('/study/equity/'+lesson.spectrum+'/'),lesson.id);
+      assert.equal(catalog.neighbors(lesson).next,track.list[track.list.indexOf(lesson)+1]);
+    }
+  }
+});
