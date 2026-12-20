@@ -130,3 +130,78 @@ test('the four public examples reproduce the same HU decisions and only two play
     }
   }
 });
+
+test('the four direct bets and two bets after a check lead to the priced responder and back',async()=>{
+  const {studyText}=await import('./study/documents.js');
+  const {replyFlow}=await import('./study/reply-flow.js');
+  const {suitDecision}=await import('./study/suit-decisions.js');
+  const {jointDeal}=await import('./study/deal-mass.js');
+  for(const [id,code,bettor,actor,combo] of [
+    ['f80-hj-co-Qh8d7h','R11.5','HJ','CO','KsKc'],
+    ['f80-hj-co-Kh8d7h','R11.5','HJ','CO','AhAc'],
+    ['f80-lj-btn-9h8d7h','R11.1','LJ','BTN','AdAc'],
+    ['f80-lj-btn-AhKhQd','R11.1','LJ','BTN','KdKc'],
+    ['f80-hj-co-Qh8d7h-X','R4.6','CO','HJ','AhAc'],
+    ['f80-lj-btn-9h8d7h-X','R4.45','BTN','LJ','AhAd'],
+  ]){
+    const from=selected[id],child=id+'-vs-'+code.replace('.','p'),n=nodes[child];
+    assert.equal(n?.actor,actor,child);
+    assert.equal(n.parent,id);
+    assert.equal(n.board,from.board);
+    assert.deepEqual(n.line,[from.line[0],[from.line[1],code].filter(Boolean).join('-'),'']);
+    assert.equal(+(n.pot-from.pot).toFixed(2),Number(code.slice(1)));
+
+    // The bettor takes a fraction of the starting hand into the bet.
+    // The responder's unconditioned reach is unchanged until they act.
+    const seats=jointDeal(child),side=seats.findIndex(p=>p.pos===bettor);
+    const row=seats[side].rows.find(r=>r.combo===combo);
+    const hand=suitDecision(id,combo),rate=hand.freq[from.actions.findIndex(a=>a.code===code)];
+    assert.ok(Math.abs(row.reach-hand.reach*rate)<.0000051);
+    const range=p=>new Map(p.rows.map(r=>[r.combo,r.reach]));
+    assert.deepEqual(range(seats[1-side]),range(jointDeal(id)[1-side]));
+
+    const flow=replyFlow(id,bettor,combo,child);
+    assert.equal(flow.actor,actor);
+    assert.equal(flow.rate,rate);
+    assert.equal(flow.runouts,990);
+    // The published action columns are rounded separately. LJ's QhQc and
+    // QsQh on 987 sum to .99999. Account for their actual residual rather
+    // than dropping those combos or relaxing the mass tolerance.
+    const residual=seats[1-side].rows.reduce((sum,r)=>{
+      if(r.combo.includes(combo.slice(0,2))||r.combo.includes(combo.slice(2)))return sum;
+      const response=suitDecision(child,r.combo);
+      return response?sum+r.reach*(response.freq.reduce((a,b)=>a+b,0)-1):sum;
+    },0);
+    assert.ok(Math.abs(flow.total.mass-row.available-residual)<.000001,child);
+    assert.ok(Math.abs(flow.total.equity-row.equity)<.0000055,child);
+
+    const trail='/'+row.key+'/80/curve/'+side+'/'+combo;
+    const link='/study/equity/'+id+trail+'/'+child;
+    const next='/study/equity/'+child+trail;
+    const doc=studyText(link);
+    assert.ok(doc.includes(next+'.md)'));
+    assert.ok(doc.includes(actor+' 的回應'));
+    assert.ok(studyText(next).includes(link+'.md)'));
+    assert.ok(studyText('/study/spot/'+child).includes('/study/spot/'+id+'.md)'));
+  }
+});
+
+test('a king or a nine on the board removes one suited K9, and no branch can create Q9s',async()=>{
+  const {jointDeal}=await import('./study/deal-mass.js');
+  for(const [id,seat,total,hearts] of [
+    ['f80-hj-co-Qh8d7h-vs-R11p5','CO',1.744,true],
+    ['f80-hj-co-Kh8d7h-vs-R11p5','CO',1.308,false],
+    ['f80-hj-co-Qh8d7h-X-vs-R4p6','HJ',.686014,true],
+    ['f80-lj-btn-9h8d7h-vs-R11p1','BTN',0,false],
+    ['f80-lj-btn-AhKhQd-vs-R11p1','BTN',0,false],
+    ['f80-lj-btn-9h8d7h-X-vs-R4p45','LJ',1.399584,false],
+  ]){
+    const players=jointDeal(id);
+    assert.equal(players.length,2,id);
+    const rows=players.find(p=>p.pos===seat).rows.filter(r=>r.key==='K9s');
+    assert.equal(rows.some(r=>r.combo==='Kh9h'),hearts);
+    assert.ok(Math.abs(rows.reduce((sum,r)=>sum+r.reach,0)-total)<.0000005,id);
+    // jointDeal retains even combos below the 0.5% display cutoff.
+    assert.ok(players.every(p=>!p.rows.some(r=>r.key==='Q9s')),id);
+  }
+});
