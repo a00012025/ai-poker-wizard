@@ -259,9 +259,27 @@ function packReplies({actions,combos,rows,kept},append){
   return [append(hands),append(matrix),append(totals)];
 }
 
+// A continuation link only shows the equity and all most frequent actions.
+// Keep ties, the original physical card order and the actual row membership.
+function packOutcomes(rows){
+  let hands=uint(rows.length),equities='',choices='',prior=0;
+  for(const {combo,equity,top,leaders} of rows){
+    const a=cards.indexOf(combo.slice(0,2)),b=cards.indexOf(combo.slice(2));
+    const q=Math.round(equity*1000),rate=Math.round(top*100000);
+    const mask=leaders.reduce((m,i)=>m+2**i,0);
+    if(a<0||b<0||!Number.isSafeInteger(mask)||!mask||rate<0||rate>100000||
+        rate/100000!==top||q/1000!==equity)throw new Error('Invalid suit outcome '+combo);
+    hands+=digits[a]+digits[b];
+    equities+=uint(zigzag(q-prior));
+    prior=q;
+    choices+=uint(mask)+uint(100000-rate);
+  }
+  return hands+equities+choices;
+}
+
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
-export function packStudy(files,{actionCounts,meta,report}={}){
+export function packStudy(files,{actionCounts,meta,report,trails}={}){
   const groups={},plain={},chunks=[],decimals=dictionary();
   let offset=0,suits,replies;
   function append(text){
@@ -270,6 +288,8 @@ export function packStudy(files,{actionCounts,meta,report}={}){
     offset+=text.length;
     return start;
   }
+  const outcomes=trails&&Object.fromEntries(Object.entries(trails).map(
+    ([id,{actor,rows}])=>[id,[actor,append(packOutcomes(rows))]]));
   for(const [name,data] of Object.entries(files)){
     const first=Object.values(data)[0];
     if(first?.hands&&(first.actions||actionCounts))groups[name]=packNodes(name,data,append,actionCounts);
@@ -300,7 +320,7 @@ export function packStudy(files,{actionCounts,meta,report}={}){
   // Reach tokens recur in both suit decisions and joint deals.
   const width=decimals.values.reduce((n,s)=>Math.max(n,s.length),0);
   const pool=append(decimals.values.map(s=>s.padEnd(width)).join(''));
-  const header=stringify({digits,cards,groups,plain,suits,replies,pool,width,report,meta:meta&&packCatalogue(meta)})
+  const header=stringify({digits,cards,groups,plain,suits,replies,outcomes,pool,width,report,meta:meta&&packCatalogue(meta)})
     .replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
 }
@@ -309,7 +329,7 @@ export function packStudy(files,{actionCounts,meta,report}={}){
 // the expanded tables. A Worker only retains them for one synchronous request.
 export function unpackStudy(text,memo){
   const start=text.indexOf('\n')+1;
-  const {digits,cards,groups,plain,suits,replies,pool,width,meta,report}=JSON.parse(text.slice(0,start));
+  const {digits,cards,groups,plain,suits,replies,outcomes,pool,width,meta,report}=JSON.parse(text.slice(0,start));
   if(report){
     const matches=plain['matchups.json'];
     Object.defineProperty(matches,'$counts',{value:report.counts});
@@ -383,16 +403,35 @@ export function unpackStudy(text,memo){
     }
     return {next,card:()=>cards[digit()]};
   }
-  function lazy(node,key,read){
+  function lazy(node,key,read,enumerable=true){
     // A browser can mount this descriptor on an existing menu object.
-    function set(value){Object.defineProperty(this,key,{value,writable:true,enumerable:true,configurable:true});}
-    Object.defineProperty(node,key,{enumerable:true,configurable:true,set,get(){
+    function set(value){Object.defineProperty(this,key,{value,writable:true,enumerable,configurable:true});}
+    Object.defineProperty(node,key,{enumerable,configurable:true,set,get(){
       if(memo?.has(read))return memo.get(read);
       const value=read();
       if(memo)memo.set(read,value);
       else set.call(this,value);
       return value;
     }});
+  }
+  function readOutcomes(offset){
+    const {next,card}=reader(offset),count=next();
+    const rows=Array.from({length:count},()=>({combo:card()+card()}));
+    let q=0;
+    for(const row of rows){
+      q+=signed(next());
+      row.equity=q/1000;
+    }
+    const result=new Map();
+    for(const row of rows){
+      let mask=next();
+      if(!Number.isSafeInteger(mask)||!mask)throw new Error('Invalid suit outcome');
+      row.top=(100000-next())/100000;
+      row.leaders=[];
+      for(let i=0;mask;i++,mask=Math.floor(mask/2))if(mask%2)row.leaders.push(i);
+      result.set(row.combo,row);
+    }
+    return result;
   }
   function readCombos(offset){
     const {card,next}=reader(offset),count=next();
@@ -482,6 +521,14 @@ export function unpackStudy(text,memo){
         const offset=player.rows;
         if(typeof offset==='number')lazy(player,'rows',()=>decode(offset));
       }
+    }
+  }
+  if(outcomes){
+    const charts=plain['equity.json']??={};
+    for(const [id,[actor,offset]] of Object.entries(outcomes)){
+      const scene=charts[id]??={players:{}};
+      const holder=scene.players[actor]??={};
+      lazy(holder,'outcomes',()=>readOutcomes(offset),false);
     }
   }
   for(const [id,[combos,rows,kept]] of Object.entries(replies||{})){

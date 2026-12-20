@@ -2,7 +2,7 @@ import nodes from './data.js';
 import {replay,describe} from './notation.js';
 import {handClass} from './hand-classes.js';
 import {actorChart} from './equity-lines.js';
-import {hasSuitDecision,suitDecisions,suitDecision} from './suit-decisions.js';
+import {hasSuitDecision,suitDecisions,suitDecision,nextSuitOutcome} from './suit-decisions.js';
 import {priorDecision} from './seat-history.js';
 
 const peak=row=>row.freq.indexOf(Math.max(...row.freq));
@@ -78,7 +78,7 @@ function follow({index,label,from,to},combo,back){
   const id=back?from:to;
   const card=nodes[to].board.slice(nodes[from].board.length);
   const blocked=card&&combo.match(/../g).includes(card);
-  const target=blocked?null:suitDecision(to,combo);
+  const target=blocked?null:nextSuitOutcome(to,combo);
   const row=back?source:target;
   const path=row?actorChart(id,handClass(row.combo),row.combo):null;
   const freq=source.freq[index],estimate=source.reach*freq;

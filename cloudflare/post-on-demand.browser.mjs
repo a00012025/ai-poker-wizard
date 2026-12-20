@@ -2,6 +2,7 @@ import {after,before,test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {bundleSite} from './bundle-site.mjs';
+import {suitPanel} from './study/suit-action.js';
 
 const base='https://ai-poker-wizard.app/study/';
 let browser,site;
@@ -43,6 +44,49 @@ async function checkCopy(page){
   await page.locator('[data-copy-article]').filter({hasText:'已複製 ✓'}).waitFor();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expected);
 }
+
+test('the cold 765 trail matches the full solve and the first suit, price and blocked turn stay on the board',async t=>{
+  const id='c30-BTN-7d6c5c-X',small=id+'B',large=id+'-vs-R3p15';
+  const {page,assets,errors}=await open(t,'equity/'+id+'/88/80');
+  const panel=page.locator('.eq-decision');
+  async function matches(hand,combo){
+    const rendered=await panel.evaluate((el,html)=>{
+      const expected=document.createElement('div');
+      expected.innerHTML=html;
+      return el.innerHTML===expected.innerHTML;
+    },suitPanel(id,hand,'BTN',combo));
+    assert.ok(rendered,hand+' '+combo);
+  }
+  const select=combo=>page.locator('[data-owner="0"][data-combo="'+combo+'"]').click();
+  const price=id=>page.locator('[data-reply-price="'+id+'"]');
+  await panel.locator('.suit-choice').first().waitFor();
+  const count=assets.length;
+  assert.ok(count<=3);
+  await matches('88','');
+  await select('8s8c');
+  await matches('88','8s8c');
+  assert.equal(await price(large).getAttribute('aria-pressed'),'true');
+  assert.ok(await price(small).isDisabled());
+  await select('8s8h');
+  await price(large).click();
+  await price(small).click();
+  await select('8s8c');
+  assert.equal(await price(small).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.reply-flow').count(),0);
+  await checkCopy(page);
+  await page.locator('[data-eq=hand]').selectOption('A9o');
+  await select('Ad9c');
+  await matches('A9o','Ad9c');
+  assert.equal(await panel.locator('[data-suit-to=xx-9c-X]').count(),0);
+  assert.equal(assets.length,count);
+  await panel.locator('[data-suit-to=xx-2h-X]').click();
+  await page.waitForURL(/equity\/xx-2h-X\/A9o\/80\/curve\/0\/Ad9c$/);
+  await panel.locator('[data-suit-to="'+id+'"]').click();
+  await page.waitForURL(base+'equity/'+id+'/A9o/80/curve/0/Ad9c');
+  await matches('A9o','Ad9c');
+  assert.equal(new Set(assets).size,assets.length);
+  assert.deepEqual(errors,[]);
+});
 
 for(const width of [320,1280])for(const chart of ['equity','flop']){
   test(`${chart} at ${width}px keeps a stalled selection and its retry visible without scrolling`,async t=>{
