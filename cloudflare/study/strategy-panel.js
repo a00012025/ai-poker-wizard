@@ -5,6 +5,7 @@ import {seats,selectControl} from './pair-grid.js';
 import {renderEvidence} from './evidence.js';
 import {withDecisions} from './on-demand.js';
 import {actionShares,lineKey,lineName,handOptions} from './strategy-profile.js';
+import {chipBook,bookTitle} from './opening-strategy.js';
 import {finalOpening,finalOpeningIds,finalOpeningPanel,finalOpeningText} from './final-opening.js';
 export {actionShares,lineKey,lineName};
 
@@ -26,7 +27,13 @@ export function strategyTables(){
       if(!key)continue;
       const table=index.get(n.gametype+'/'+n.stacks);
       if(table)table.lines[key]??=id;
-      if(n.mode==='ChipEV'&&!id.startsWith('x-'))exact.set(n.stacks+'/'+key,id);
+      const book=chipBook(n);
+      if(!book||id.startsWith('x-'))continue;
+      // Keep the equal-stack Multi reference when Single adds the same depth.
+      // A Single-only depth (e.g. 15bb) still has a valid comparison.
+      const path=n.stacks+'/'+key;
+      if(book==='multi'&&!n.stacks.every(d=>d===n.depth))continue;
+      if(book==='multi'||!exact.has(path))exact.set(path,id);
     }
   }
   return tables;
@@ -134,7 +141,8 @@ export function strategyText(parts){
       n.stacks.join(' / '),historyText(n),n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
       ...Object.keys(labels).map(k=>mix?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
-  const formats=final?finalOpeningText(finalOpening(t,spot,hand,baseline(t,spot))):'';
+  const reference=baseline(t,spot);
+  const formats=final?finalOpeningText(finalOpening(t,spot,hand,reference)):'';
   return [
     `# ICM 翻前比較 · ${lineName(spot)} · ${hand||'全範圍'} · ${labels[metric]}`,
     `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
@@ -143,10 +151,15 @@ export function strategyText(parts){
     [header,header.map(()=>'---'),...rows].map(row=>'| '+row.join(' | ')+' |').join('\n'),
     '全下包含有效全下。跟到全下仍計入跟注。約值取 5 個百分點一格，— 表示缺資料或無足夠樣本。',
     (final?'比較有節點的基準桌和 BTN 同碼量的例子。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
-      'ChipEV 只採用八家碼量相同且行動類型一致的解。可選尺寸與到達範圍可能不同。',
+      referenceNote(reference),
     ...(formats?[formats]:[]),
     '[同桌壓力矩陣]('+base+'pressure/'+id+'/'+h+'/'+v+(t.stage==='FT'&&!final?'/timeline':'')+'.md) · [互動策略比較]('+base+path(t,h,v,final,s)+')'
   ].join('\n\n');
+}
+
+function referenceNote(id){
+  return id?'ChipEV 對照採用 '+bookTitle(chipBook(nodes[id]))+'，八家籌碼與行動類型相同。可選尺寸和到達範圍可能不同。':
+    '沒有相同籌碼分布和行動類型的 ChipEV 解。';
 }
 
 export function strategyPanel(el,t,h,v,final,preferred={}){
@@ -161,8 +174,7 @@ export function strategyPanel(el,t,h,v,final,preferred={}){
     const id=t.lines[spot];
     const n=nodes[id];
     const ref=baseline(t,spot);
-    const desc=ref?'ChipEV 對照保持八家籌碼相同。'+(nodes[ref].gametype==='MTTGeneral_8m'?'非等碼採 Single Size 解。':'')+
-      '下注尺寸和到達範圍可能不同。':'沒有相同籌碼分布和行動類型的 ChipEV 解。';
+    const desc=referenceNote(ref);
     const filters=selectControl(state,'spot','行動線',Object.fromEntries(lines.map(k=>[k,lineName(k)])))+
       selectControl(state,'hand','手牌',{'':'全範圍',...handOptions})+
       selectControl(state,'metric','比較行動',labels);

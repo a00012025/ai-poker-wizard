@@ -1,7 +1,8 @@
-"""Append reach, strategy and EV to legacy final-table openings without drift."""
+"""Append exact reach, strategy and EV without changing published decisions."""
 
 from dataclasses import replace
 import json
+from math import copysign
 
 from src.study.field_tables import (
     FieldQueue,
@@ -32,6 +33,22 @@ def _exact(value):
     # The source may put mass before costs or vice versa. Ignore map ordering
     # for comparison only. JSON also distinguishes -0.0 from 0.0 and False.
     return json.dumps(value, allow_nan=False, sort_keys=True, separators=(",", ":"))
+
+
+def prior_numbers(old, current):
+    """Preserve integer JSON fields only for equal reals with the same sign."""
+    if (
+        type(old) is int
+        and type(current) is float
+        and old == current
+        and copysign(1, old) == copysign(1, current)
+    ):
+        return old
+    if isinstance(old, dict) and isinstance(current, dict):
+        return {k: prior_numbers(old.get(k), v) for k, v in current.items()}
+    if isinstance(old, list) and isinstance(current, list) and len(old) == len(current):
+        return [prior_numbers(a, b) for a, b in zip(old, current, strict=True)]
+    return current
 
 
 def verified(task, old, full):

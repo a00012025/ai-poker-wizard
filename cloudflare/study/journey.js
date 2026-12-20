@@ -46,13 +46,15 @@ function preset(parts){
 
 function trail(id){
   const links=[];
-  for(let child=nodes[id];child.parent;){
-    const parent=nodes[child.parent];
+  const {previous}=journeyIndex();
+  let child=nodes[id];
+  for(let prior=previous(id);prior;prior=previous(prior)){
+    const parent=nodes[prior];
     const [code,...rest]=sequence(child).slice(sequence(parent).length);
     const index=parent.actions.findIndex(a=>a.code===code);
     const board=child.board.slice(parent.board.length);
     const label=parent.actor+' '+actionLabel(parent.actions[index],parent)+(rest.length?' · 中間全蓋':'')+(board?' · 發出 '+boardText(board):'');
-    links.unshift('- ['+label+']('+base+pathFor(child.parent,example(parent),index)+'.md)');
+    links.unshift('- ['+label+']('+base+pathFor(prior,example(parent),index)+'.md)');
     child=parent;
   }
   return links.join('\n');
@@ -188,7 +190,7 @@ function branch({id,rest,board,actor}){
 
 function branchList(id,pick){
   const n=nodes[id],moves=steps(id),report=reportFor(id);
-  const prior=n.parent;
+  const prior=journeyIndex().previous(id);
   const choices=n.actions.flatMap((a,i)=>{
     const options=moves.filter(m=>m.code===a.code);
     if(!options.length)return [];

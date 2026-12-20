@@ -47,12 +47,24 @@ for(const [lesson,id,hand,action,other] of [
 for(const [lesson,id,action,first,second] of [
   ['icm-price','ift-UTG','R2','Q9o','KJo'],
   ['bounty-lj-ten','p25-LJ','R2','TT','99'],
+  ['ko-bubble-ace','k11969-BTN','R15','A5s','A2s'],
   ['bounty-blind-king','bp25-C-R3.25','R34','KQs','KQo'],
 ]){
   test(lesson+' conditions both equity estimates on '+id+' '+action,()=>{
     evidence(lesson,first,second,equity(id,first,action),equity(id,second,action));
   });
 }
+
+test('at 152 remaining only a model still missing opening hands needs the 5-point grid caveat',()=>{
+  for(const [id,seat] of [['ko-bubble-ace','BTN'],['ko-bubble-jack','SB']]){
+    const paragraphs=articles.find(l=>l.id===id).sections[1].paragraphs;
+    const note=paragraphs.find(p=>p.includes('169'));
+    assert.ok(note,id);
+    assert.equal(Object.keys(nodes['t11601-'+seat].hands).length,169);
+    const partial=Object.keys(nodes['k11969-'+seat].hands).length<169;
+    assert.equal(/PKO.*5 個百分點/.test(note),partial);
+  }
+});
 
 test('a hand that could pay off 55 ceases to open altogether at 160 remaining',()=>{
   assert.equal(frequency('k11964-CO','44','R2'),'0%');

@@ -8,6 +8,7 @@ const entries={
   preflop:{ranges:'ranges',ladder:'ladder','jam-lab':'jamLab','payout-lab':'payoutLab'},
   equity:{spectrum:'spectrum,renderSpectrum'},
   flops:{'family-explorer':'familyExplorer',links:'reportPreset',matchups:'matchups',families:'familyIndex',flops:'renderFlops'},
+  third:{third:'third'},
   catalogue:{solutions:'solutions'},
   events:{'knockout-lab':'bountyLab',pressure:'explore,pressurePreset','strategy-panel':'strategyPreset'},
   hands:{journey:'journey',table:'table',evidence:'renderEvidence'}

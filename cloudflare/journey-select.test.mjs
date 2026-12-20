@@ -132,3 +132,51 @@ test('the seat strip directs readers to BB defense only when the chosen opener h
   assert.match(treeControls(index,current,[]),/未收錄.*回應/);
   assert.match(treeControls(index,current,[{actor:'BB',code:'R2'}]),/BB 防守/);
 });
+
+test('the blind completing a squeeze line keeps both shortcuts and the exact earlier price',async()=>{
+  const {indexStarts}=await import('./study/journey-select.js');
+  for(const [prefix,num,price] of [['ai30',11617,'R7'],['as30',8011,'R8']]){
+    const from=prefix+'-SB-sq',to=prefix+'-CO-sq',mid='cold-'+num+'-sq-BB';
+    const root=nodes[prefix+'-BTN'].parent;
+    const entries=Object.fromEntries([root,prefix+'-BTN',from,to].map(k=>[k,nodes[k]]));
+    entries[mid]=nodes[mid]??{...nodes[prefix+'-BB-sq'],line:['F-F-F-F-R2-C-'+price,'',''],parent:from};
+    const index=indexStarts(entries);
+    assert.deepEqual(index.childrenOf(mid),[to]);
+    assert.deepEqual(new Set(index.childrenOf(from)),new Set([mid,to]));
+    assert.equal(index.origin(mid).seat,'CO');
+    assert.equal(index.origin(to),index.origin(mid));
+    assert.equal(index.previous(to),mid);
+    assert.equal(nodes[to].parent,from);
+    const direct=indexStarts({...entries,[to]:{...nodes[to],parent:mid}});
+    assert.deepEqual(direct.childrenOf(mid),[to]);
+    assert.equal(direct.previous(to),mid);
+  }
+});
+
+test('cold 3bet responses from separate sources cannot cross tables or prices',async()=>{
+  const {indexStarts}=await import('./study/journey-select.js');
+  const opener='c20-UTG',raiser='d20-UTG-SB-2';
+  const third='x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5',reply='d20-UTG-SB-3';
+  const records=Object.fromEntries([opener,raiser,third,reply].map(id=>[id,nodes[id]]));
+  const from=records[third];
+  assert.deepEqual(indexStarts(records).childrenOf(third),[reply]);
+  for(const mismatch of [
+    {gametype:'MTTGeneral'},{stage:'FT'},{mode:'ICM'},{stacks:from.stacks.with(3,17)},
+    {positions:from.positions.toReversed()},{bounties:from.bounties.with(4,5)},
+    {bounties:[]},{actor:'BTN'},{depth:9},{line:[from.line[0],'X','']},
+    {line:['R2-F-F-F-F-F-R5.4','','']},{actions:[{code:'F',freq:0},{code:'C',freq:1}]},
+    {parent:opener}
+  ]){
+    const index=indexStarts({...records,[third]:{...from,...mismatch}});
+    assert.deepEqual(index.childrenOf(third),[],JSON.stringify(mismatch));
+    assert.ok(index.childrenOf(raiser).includes(reply));
+    const direct=indexStarts({...records,[third]:{...from,...mismatch},[reply]:{...nodes[reply],parent:third}});
+    assert.deepEqual(direct.childrenOf(third),[],JSON.stringify(mismatch));
+    assert.equal(direct.origin(reply),null);
+  }
+  const follow=treeText(['tree',third,'AA']);
+  assert.ok(follow.includes('/tree/'+reply+'/'));
+  const trail=treeText(['tree',reply,'AA']);
+  assert.ok(trail.includes('/tree/'+third+'/'));
+  assert.ok(trail.includes('/tree/'+raiser+'/'));
+});

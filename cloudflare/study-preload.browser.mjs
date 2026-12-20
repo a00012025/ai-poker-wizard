@@ -53,12 +53,15 @@ for(const [url,trigger,ready] of [
   ['/ladder/SB/11/A9o/single',null,'.depth-row'],
   ['#tools','a[href="#matchups"]','.report-figure'],
   ['/lesson/jam-depth','[data-material=hands] summary','.ev-lab [data-ev-hand]'],
+  ['/lesson/third-cover-ace-ten','[data-material=third] summary','[data-third-hand]'],
   ['/lesson/jam-jack','[data-material=jam] summary','[data-jam-equity]'],
   ['/spot/d30-CO-SB-2/66',null,'[data-ev-hand]'],
   ['/equity/c30-BTN-7d6c5c-X/88/80',null,'.eq-graph canvas'],
   ['/equity/c30-BTN-7d6c5c-X/88/80/joint/1/8s8c',null,'.deal-readout'],
   ['/lesson/lead-price','[data-material=equity] summary','.reply-detail:visible'],
   ['/jam/30/CO/BTN/AJo',null,'[data-jam-equity]'],
+  ['#tools','a[href="#third"]','[data-third-hand]'],
+  ['/third/11601/CO-SB/all/model/8026',null,'[data-third-hand]'],
 ]){
   test('the first selection requests its data alongside the module at '+url+' '+(trigger||''),async t=>{
     const {page,early,assets,errors}=await visit(t,url,trigger);
@@ -74,8 +77,10 @@ for(const [url,trigger,ready] of [
     }
     assert.equal(new Set(assets).size,assets.length,'one transfer per needed slice');
     assert.deepEqual(early.sort(),assets.sort());
-    if(url==='#tools'&&/line|depth|payout/.test(trigger)){
-      const hand=page.locator(trigger.includes('line')?'[data-tree-hand]':'[data-ev-hand]');
+    const third=url.includes('third')||trigger?.includes('third');
+    if(third)assert.deepEqual(keys.filter(k=>!k.startsWith('p-')).sort(),['meta','third']);
+    if(third||(url==='#tools'&&/line|depth|payout/.test(trigger))){
+      const hand=page.locator(third?'[data-third-hand]':trigger.includes('line')?'[data-tree-hand]':'[data-ev-hand]');
       const count=assets.length;
       await hand.selectOption('KQo');
       await page.locator('[aria-busy=true]').waitFor({state:'detached'});

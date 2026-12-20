@@ -80,7 +80,8 @@ test('falling BB pressure does not make the TT shove a closer substitute for fla
   check('bubble-two-blinds',{2:[-.0004,-.02209,-.02589]});
 });
 test('A5s faces lower equity but higher call EV when it switches from the covering BTN to the short SB',()=>{
-  check('bubble-blind-switch',{2:[58.56,52.97],3:[-.17833,.09695]});
+  // The two opening ranges now use every hand's exact shove frequency.
+  check('bubble-blind-switch',{2:[58.57,52.96],3:[-.17833,.09695]});
 });
 test('the later opener plays more hands overall but not more 55 or K6s',()=>{
   check('bubble-button',{2:[37.7,0,100,50.8]});

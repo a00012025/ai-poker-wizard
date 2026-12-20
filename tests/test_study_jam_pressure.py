@@ -38,7 +38,9 @@ def test_adds_real_per_hand_ev_and_strategy_without_replacing_published_cells():
     assert dict(expanded, hands=old["hands"]) == old
 
 
-@pytest.mark.parametrize("cause", ["different EV", "size", "pot", "negative", "sum", "missing"])
+@pytest.mark.parametrize(
+    "cause", ["different EV", "signed zero", "size", "pot", "negative", "sum", "missing"]
+)
 def test_rejects_ambiguous_branches_or_broken_actions_before_marking_complete(cause):
     from src.study.jam_pressure import enrich
 
@@ -46,6 +48,9 @@ def test_rejects_ambiguous_branches_or_broken_actions_before_marking_complete(ca
     action = raw["action_solutions"][-1]
     if cause == "different EV":
         action["evs"][HAND_TO_169["AA"]] += 0.001
+    if cause == "signed zero":
+        old["hands"]["AA"]["ev"][-1] = 0
+        action["evs"][HAND_TO_169["AA"]] = -0.000001
     if cause == "size":
         raw["action_solutions"][-2]["action"]["code"] = "R6.4"
     if cause == "pot":

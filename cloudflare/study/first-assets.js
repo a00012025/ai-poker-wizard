@@ -5,6 +5,7 @@ import {firstBoard,firstJam,firstLadder,firstLine,firstPair} from './tool-starts
 import {payoutDecisionIds} from './payout-decisions.js';
 import {ladderDecisionIds} from './opening-book.js';
 import {pairIds} from './preflop-index.js';
+import {thirdIds} from './third.js';
 import {selectJam} from './jam-pressure.js';
 
 // Runs only on the server. Resolve a validated route with the same indexes as
@@ -15,6 +16,7 @@ export function initialAssets(paths,data){
   const group=ids=>ids.map(id=>layout.chunks[id]);
   function selection(parts){
     const [kind,key]=parts;
+    if(kind==='third')return group(thirdIds(parts));
     if(kind==='jam'){
       const link=selectJam(...(key?parts:firstJam).slice(1,4));
       return link?[...group([link.id,link.reply]),'showdown']:[];
@@ -46,6 +48,7 @@ export function initialAssets(paths,data){
     direct:path=>initial(path.split('/').slice(2)),
     reader({lesson,opening}={}){
       const panels={};
+      if(lesson?.thirdStudy)panels.third=initial(lesson.thirdStudy.split('/'));
       if(lesson?.jamStudy)panels.jam=initial(lesson.jamStudy.split('/'));
       if(lesson?.spectrum)panels.equity=initial(['equity',...lesson.spectrum]);
       if(opening){

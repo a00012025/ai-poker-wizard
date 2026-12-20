@@ -2,6 +2,7 @@
 // themselves are still requested by the controls or by first-assets.js.
 export function toolGroup(name){
   if(['ranges','pair','extra','depth','ladder','payout','jam'].includes(name))return 'preflop';
+  if(name==='third')return 'third';
   if(name==='solutions')return 'catalogue';
   if(['icm','final','pressure','strategy','bounty'].includes(name))return 'events';
   if(name==='equity')return 'equity';
@@ -11,6 +12,7 @@ export function toolGroup(name){
 }
 
 export function toolAssets(name){
+  if(name==='third')return ['meta','third'];
   if(name==='solutions')return ['solutions'];
   if(name==='equity')return ['meta-boards'];
   if(['matchups','report'].includes(name))return ['matchups'];

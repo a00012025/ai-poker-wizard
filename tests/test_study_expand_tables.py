@@ -218,3 +218,129 @@ def test_staged_mismatch_stops_offline_apply_before_any_file_is_written(legacy):
     with pytest.raises(ValueError, match="changed 22"):
         study_expand_tables.main(["--cache-dir", "cache", "--write"])
     assert path.read_bytes() == saved
+
+
+def test_cold_replay_selects_legacy_icm_roots_and_the_co_reply_before_bb_is_added():
+    from src.study.cold_actions import ColdQueue, tables
+    from src.study.nodes import PREFLOP
+    from tests.test_study_cold_actions import FOLDER
+
+    groups = tables(json.loads((FOLDER / "solutions.json").read_text()))
+    base = {}
+    for name in ("tournament", "foundations"):
+        base.update(json.loads((FOLDER / f"{name}.json").read_text()))
+    for key in ("t11617-UTG", "ai30-CO-sq"):
+        original = base[key]["hands"]
+        base[key]["hands"] = {h: original[h] for h in PREFLOP if h in original}
+    queue = ColdQueue([t for t in groups if t.id == 11617], base)
+    assert [(t.id, t.line, t.parent) for t in queue.legacy()] == [
+        ("t11617-UTG", "", None),
+        ("ai30-CO-sq", "F-F-F-F-R2-C-R7-F", "ai30-SB-sq"),
+    ]
+
+
+@pytest.fixture
+def cold_legacy(tmp_path, monkeypatch):
+    """A synthetic 7979 first-in prefix with the old integer JSON fields."""
+    from src.study.cold_actions import ColdQueue, SOURCES, tables
+    from src.study.nodes import PREFLOP
+    from tests.test_study_cold_actions import FOLDER, _opening
+
+    monkeypatch.chdir(tmp_path)
+    folder = Path("cloudflare/study")
+    folder.mkdir(parents=True)
+    (folder / "solutions.json").symlink_to(FOLDER / "solutions.json")
+    for name in SOURCES:
+        (folder / f"{name}.json").write_text("{}")
+    groups = tables(json.loads((folder / "solutions.json").read_text()))
+    q = ColdQueue([t for t in groups if t.id == 7979], {})
+    archive, replies = {}, []
+    for actor in ("UTG", "UTG+1"):
+        task = next(s.task for s in q.states() if s.status == "pending")
+        reply = _opening(actor)
+        reply["action_solutions"][1]["evs"][HAND_TO_169["Q4o"]] = -0.01234
+        node = q.resolve(task, reply)
+        old = {**node, "stacks": [30] * 8, "hands": {}}
+        for h in reversed(PREFLOP):
+            hand = node["hands"][h]
+            old["hands"][h] = dict(hand, reach=int(hand["reach"]), ev=[0, 0])
+        archive[task.id] = old
+        replies.append((task.params, reply))
+    path = folder / "nodes.json"
+    path.write_text(json.dumps(archive))
+    return path, replies
+
+
+def _cached(params, reply):
+    Path("cache").mkdir(exist_ok=True)
+    path = Path("cache") / (_cache_key("spot_solution", params) + ".json")
+    path.write_text(json.dumps({"is_null": False, "response": reply}))
+
+
+@pytest.mark.e2e
+def test_cold_replay_preserves_integers_order_and_fetches_only_misses_at_twenty_seconds(
+    cold_legacy, monkeypatch
+):
+    path, replies = cold_legacy
+    before = path.read_bytes()
+    args = ["--cold", "7979", "--cache-dir", "cache"]
+    _cached(*replies[0])
+    monkeypatch.setitem(sys.modules, "src.study.access", None)
+    with pytest.raises(ValueError, match="missing"):
+        study_expand_tables.main([*args, "--write"])
+    assert path.read_bytes() == before
+    calls = []
+
+    def provider(*, interval):
+        def fetch(params):
+            calls.append((interval, params))
+            return replies[1][1]
+
+        return fetch
+
+    monkeypatch.setitem(
+        sys.modules, "src.study.access", SimpleNamespace(preflop_client=provider)
+    )
+    study_expand_tables.main([*args, "--live"])
+    assert path.read_bytes() == before
+    monkeypatch.setitem(sys.modules, "src.study.access", None)
+    study_expand_tables.main([*args, "--write"])
+    assert calls == [(20, replies[1][0])]
+    upgraded = json.loads(path.read_text())
+    for n in upgraded.values():
+        assert len(n["hands"]) == 169
+        assert n["hands"]["Q4o"] == {
+            "reach": 12,
+            "freq": [0.7, 0.3],
+            "ev": [0, -0.01234],
+        }
+        n["hands"] = dict(list(n["hands"].items())[:45])
+    assert json.dumps(upgraded).encode() == before
+    assert not (path.parent / "cold-actions.json").exists()
+    assert not (path.parent / "third.json").exists()
+    saved = path.read_bytes()
+    study_expand_tables.main([*args, "--live", "--write"])
+    assert path.read_bytes() == saved
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("change", ["negative_zero", "frequency", "stack", "substitute"])
+def test_cold_expansion_stops_before_writing_on_solver_drift(cold_legacy, change):
+    path, replies = cold_legacy
+    before = path.read_bytes()
+    reply = replies[1][1]
+    game = reply["game"]
+    if change == "negative_zero":
+        reply["action_solutions"][0]["evs"][HAND_TO_169["22"]] = -0.000001
+    elif change == "frequency":
+        for i, value in enumerate((0.7001, 0.2999)):
+            reply["action_solutions"][i]["strategy"][HAND_TO_169["22"]] = value
+    elif change == "stack":
+        game["players"][-1]["stack"] = 30.5
+    else:
+        game["is_hand_spot_substitute"] = True
+    for response in replies:
+        _cached(*response)
+    with pytest.raises(ValueError):
+        study_expand_tables.main(["--cold", "7979", "--cache-dir", "cache", "--write"])
+    assert path.read_bytes() == before

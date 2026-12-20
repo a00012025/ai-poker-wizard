@@ -542,3 +542,55 @@ test('jam comparisons fetch just the two sides and an older depth cannot overwri
   assert.equal(await pick.inputValue(),'30/CO/SB');
   assert.match(await page.locator('.jam-output').innerText(),/\+2.127bb/);
 });
+
+test('a three-player lesson keeps its own address and copy while the comparison link follows the hand',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:760},reducedMotion:'reduce',
+    permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const url='https://ai-poker-wizard.app/study/lesson/third-short-connectors';
+  assert.equal((await page.goto(url)).status(),200);
+  const panel=page.locator('[data-material=third]');
+  assert.equal(await panel.count(),1);
+  assert.equal(await panel.evaluate(d=>d.open),false);
+  // Another panel can load the program without the three-player index.
+  const hands=page.locator('[data-material=hands]');
+  await hands.locator(':scope > summary').click();
+  await hands.locator('[data-ev-hand]').waitFor();
+  await hands.locator(':scope > summary').click();
+  await panel.locator(':scope > summary').click();
+  const hand=panel.locator('[data-third-hand]'),peer=panel.locator('[data-third-peer]');
+  assert.equal(await hand.inputValue(),'JTs');
+  assert.equal(await peer.inputValue(),'BTN');
+  await hand.selectOption('T9s');
+  await peer.selectOption('UTG');
+  await panel.locator('a[href="/study/third/8026/CO-SB/T9s/opener/UTG"]').waitFor();
+  await panel.locator('.third-evidence>summary').click();
+  const evidence=panel.locator('[data-ev-hand]');
+  assert.equal(await evidence.inputValue(),'T9s');
+  await evidence.selectOption('99');
+  assert.equal(await hand.inputValue(),'99');
+  assert.equal(await peer.inputValue(),'UTG');
+  assert.equal(page.url(),url);
+  assert.equal(await page.locator('h1').count(),1);
+  assert.equal(await page.locator('[data-copy-article]').count(),1);
+  const copy=page.locator('[data-copy-article]');
+  await copy.click();
+  await copy.getByText('已複製 ✓').waitFor();
+  const doc=await (await site.fetch(new Request(url+'.md'))).text();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),doc);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  const deep='/study/third/8026/CO-SB/99/opener/UTG';
+  const link=panel.locator('a[href="'+deep+'"]');
+  assert.equal(await link.count(),1);
+  await link.click();
+  assert.equal(new URL(page.url()).pathname,deep);
+  assert.equal(await page.locator('[data-third-hand]').inputValue(),'99');
+  assert.equal(await page.locator('[data-third-peer]').inputValue(),'UTG');
+  assert.deepEqual(errors,[]);
+});
