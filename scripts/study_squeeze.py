@@ -14,7 +14,7 @@ from src.gtow.cache import operation_cache
 from src.study.expand_tables import _exact
 from src.study.preflop_cache import cached_preflop
 from src.study.squeeze import build_squeeze
-from src.study.squeeze_depths import DEEP, SqueezeDepths
+from src.study.squeeze_depths import DEEP, SHORT, SqueezeDepths
 
 SOURCES = ("nodes", "duels", "depths", "squeeze", "continuations", "branches")
 
@@ -43,6 +43,11 @@ def _options(argv):
         return parser.parse_args(argv)
     parser.add_argument("--depth", type=int, choices=(30, *DEEP), action="append")
     parser.add_argument("--all-depths", action="store_true", help="Select 35–100bb")
+    parser.add_argument(
+        "--published-short",
+        action="store_true",
+        help="Include existing 8–25bb first squeeze decisions on the no-limp tree",
+    )
     parser.add_argument(
         "--cache-dir", type=Path, action="append", help="Read-only input"
     )
@@ -73,8 +78,10 @@ def _options(argv):
         help="Verify all selected exports offline, then add hand details in place",
     )
     args = parser.parse_args(argv)
-    if args.duels or not (args.depth or args.all_depths):
-        parser.error("Specify --depth or --all-depths without --duels")
+    if args.duels or not (args.depth or args.all_depths or args.published_short):
+        parser.error(
+            "Specify --depth, --all-depths or --published-short without --duels"
+        )
     if args.fill and (not args.limit or args.limit < 1):
         parser.error("--fill requires a positive --limit")
     if args.limit is not None and not args.fill:
@@ -89,7 +96,12 @@ def _options(argv):
         for p in [FOLDER, *args.cache_dir]
     ):
         parser.error("--output-dir must not replace study or cache inputs")
-    args.depth = sorted(set(args.depth or ()).union(DEEP if args.all_depths else ()))
+    chosen = set(args.depth or ())
+    if args.all_depths:
+        chosen.update(DEEP)
+    if args.published_short:
+        chosen.update(SHORT)
+    args.depth = sorted(chosen)
     return args
 
 

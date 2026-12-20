@@ -5,6 +5,7 @@ from itertools import combinations
 from math import isfinite
 
 from src.hands.position_constants import POSITION_ORDER
+from src.solver.tree_policy import AVAILABLE_DEPTHS, select_mtt_analysis_gametype
 from src.study.branches import BranchQueue, _branches
 from src.study.bunching import _strategy
 from src.study.cold_actions import _check_game, _check_node
@@ -15,14 +16,16 @@ from src.study.nodes import extract
 from src.study.squeeze import squeeze_path
 
 DEEP = (35, 40, 50, 60, 80, 100)
+SHORT = tuple(d for d in AVAILABLE_DEPTHS if 8 <= d <= 25)
 
 
 def _table(catalogue, depth):
     stacks = (depth,) * 8
+    tree = select_mtt_analysis_gametype("MTTGeneral", depth, first_in_position="UTG")
     matches = [
         row
         for group in catalogue
-        if group["gametype"] == "MTTGeneral"
+        if group["gametype"] == tree
         and group["mode"] == "ChipEV"
         and group["size"] == "multi"
         for row in group["solutions"]
@@ -30,7 +33,7 @@ def _table(catalogue, depth):
     ]
     if len(matches) != 1:
         raise ValueError(f"Expected one native Multi Size table at {depth}bb")
-    return Table(matches[0]["id"], "squeeze", "MTTGeneral", stacks, "ChipEV", "")
+    return Table(matches[0]["id"], "squeeze", tree, stacks, "ChipEV", "")
 
 
 class SqueezeDepths:
@@ -42,7 +45,8 @@ class SqueezeDepths:
             {
                 key: node
                 for key, node in base.items()
-                if node["gametype"] == "MTTGeneral" and node["depth"] in self.tables
+                if node["depth"] in self.tables
+                and node["gametype"] == self.tables[node["depth"]].tree
             }
         )
         self.ids = {
@@ -50,11 +54,33 @@ class SqueezeDepths:
             for key, node in self.queue.nodes.items()
         }
 
+    def _spots(self, table):
+        if table.stacks[0] not in SHORT:
+            yield from combinations(POSITION_ORDER, 3)
+            return
+        # Short stacks include opens without any flat. Replay only published
+        # first squeezes, never assume that all 56 triples are reachable.
+        for (tree, stacks, line), key in self.ids.items():
+            if (tree, stacks) != (table.tree, table.stacks):
+                continue
+            codes = line.split("-")
+            played = [c for c in codes if c != "F"]
+            if (
+                len(codes) < 8
+                and len(played) == 2
+                and played[1] == "C"
+                and played[0].startswith("R")
+                and played[0] != "RAI"
+            ):
+                opener = POSITION_ORDER[codes.index(played[0])]
+                caller = POSITION_ORDER[codes.index("C")]
+                yield opener, caller, self.queue.nodes[key]["actor"]
+
     def tasks(self):
         # Each published duel is the caller's first decision. Non-blind
         # limps are excluded by BranchQueue checking the actual open menu.
         for depth, table in self.tables.items():
-            for opener, caller, actor in combinations(POSITION_ORDER, 3):
+            for opener, caller, actor in self._spots(table):
                 root = f"c{depth}-{opener}"
                 key = f"d{depth}-{opener}-{caller}-2"
                 opening = self.queue.nodes.get(root)
@@ -82,7 +108,7 @@ class SqueezeDepths:
                     _check_node(
                         table, task, self.queue.nodes[task.id], parent, full=False
                     )
-                elif task.id in self.queue.nodes:
+                elif depth in SHORT or task.id in self.queue.nodes:
                     raise ValueError(f"Conflicting squeeze ID {task.id}")
                 yield task
 

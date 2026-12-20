@@ -3,6 +3,7 @@
 from itertools import combinations
 
 from src.hands.position_constants import POSITION_ORDER
+from src.study.branches import MULTI
 from src.study.jam_pressure import enrich, task_for
 from src.study.lines import hu_path, raise_code
 from src.study.nodes import extract
@@ -67,7 +68,7 @@ def expanded_multi(previous):
     return {
         key: node
         for key, node in (previous or {}).items()
-        if node["gametype"] == "MTTGeneral" and len(node["hands"]) == 169
+        if node["gametype"] in MULTI and len(node["hands"]) == 169
     }
 
 

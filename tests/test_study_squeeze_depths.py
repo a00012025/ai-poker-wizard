@@ -16,6 +16,7 @@ from src.solver.strategy import HAND_TO_169
 from tests.test_study_cold_actions import FOLDER, _response
 
 DEPTHS = (30, 35, 40, 50, 60, 80, 100)
+SHORT_COUNTS = {8: 1, 9: 3, 10: 3, 12: 1, 14: 4, 17: 1, 20: 6, 25: 6}
 
 
 @pytest.fixture(scope="module")
@@ -43,6 +44,49 @@ def cli(baseline, monkeypatch):
 
     monkeypatch.setattr(study_squeeze, "FOLDER", baseline)
     return study_squeeze.main
+
+
+@pytest.mark.integration
+def test_short_replay_is_limited_to_published_no_limp_squeezes(cli, tmp_path, capsys):
+    cli(
+        [
+            "--published-short",
+            "--cache-dir",
+            str(tmp_path / "cache"),
+            "--output-dir",
+            str(tmp_path / "stage"),
+            "--details",
+        ]
+    )
+    pending = [
+        line.split()
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("pending ")
+    ]
+    assert len(pending) == 25
+    assert ["pending", "sq20-CO-BTN-BB", "BB"] in pending
+    assert ["pending", "x-MTTMRonlyGeneral-25.0-F-F-F-F-R2.1-C-F", "BB"] in pending
+
+
+@pytest.mark.integration
+def test_published_short_rows_keep_full_ev_and_original_prices_after_rebuild(data):
+    from src.study.squeeze import expanded_multi
+    from src.study.squeeze_depths import SqueezeDepths
+
+    base, catalogue = data
+    tasks = list(SqueezeDepths(base, catalogue, SHORT_COUNTS).tasks())
+    assert Counter(t.stacks[0] for t in tasks) == SHORT_COUNTS
+    kept = expanded_multi({t.id: base[t.id] for t in tasks})
+    for t in tasks:
+        assert t.tree == "MTTMRonlyGeneral"
+        assert [c for c in t.line.split("-") if c != "F"] == [
+            "R2.1" if t.stacks[0] == 25 else "R2",
+            "C",
+        ]
+        assert kept[t.id]["hands"].keys() == HAND_TO_169.keys()
+    assert kept["sq20-BTN-SB-BB"]["hands"]["32o"]["ev"] == [0, 0.043, -0.118, -1.167]
+    old = kept["x-MTTMRonlyGeneral-8.0-F-F-F-F-R2-F-C"]
+    assert old["hands"]["32o"]["ev"] == [0, -0.323, -1.838]
 
 
 @pytest.mark.integration
