@@ -7,7 +7,7 @@ import {classes} from './study/hand-classes.js';
 import {thirdIds} from './study/third.js';
 import {readingPage,readerData} from './study/reader.js';
 import {articleText} from './study/documents.js';
-import {thirdEarly} from './study/third-early.js';
+import {thirdEarly} from './study/content/icm/third-early.js';
 
 const lesson=id=>thirdEarly.find(l=>l.id==='third-early-'+id);
 const rows=(id,i)=>lesson(id).sections[i].chart.rows.map(([,x])=>x);

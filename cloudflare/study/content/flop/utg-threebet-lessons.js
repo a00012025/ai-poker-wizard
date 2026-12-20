@@ -1,10 +1,10 @@
-import reports from './matchups.json' with {type:'json'};
-import nodes from './data.js';
-import {lookup} from './matchups.js';
-import {distribution} from './report-outliers.js';
-import {chart} from './lesson-chart.js';
-import {classSize} from './hand-classes.js';
-import {comboWeight,rate} from './third-weights.js';
+import reports from '../../matchups.json' with {type:'json'};
+import nodes from '../../data.js';
+import {lookup} from '../../matchups.js';
+import {distribution} from '../../report-outliers.js';
+import {chart} from '../../lesson-chart.js';
+import {classSize} from '../../hand-classes.js';
+import {comboWeight,rate} from '../../third-weights.js';
 
 const setup=(defender,role,family)=>({depth:20,pot:'3bet',opener:'UTG',defender,role,family,spread:'matched'});
 const plus=setup('UTG+1','oop','pairLow'),lj=setup('LJ','ip','gap2');

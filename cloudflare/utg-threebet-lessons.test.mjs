@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {utgThreebetLessons as lessons} from './study/utg-threebet-lessons.js';
+import {utgThreebetLessons as lessons} from './study/content/flop/utg-threebet-lessons.js';
 import nodes from './study/data.js';
 import {reportFor,pathFor,reportPreset,reportHash} from './study/links.js';
 import {distribution} from './study/report-outliers.js';

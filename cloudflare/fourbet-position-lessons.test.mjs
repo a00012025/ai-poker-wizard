@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fourbetPositionLessons as lessons} from './study/fourbet-position-lessons.js';
+import {fourbetPositionLessons as lessons} from './study/content/flop/fourbet-position-lessons.js';
 import {pathFor,reportFor,reportHash,reportPreset} from './study/links.js';
 import nodes from './study/data.js';
 import {suitDecision,suitDecisions} from './study/suit-decisions.js';

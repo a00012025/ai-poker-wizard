@@ -1,10 +1,10 @@
-import nodes from './data.js';
-import reports from './matchups.json' with {type:'json'};
-import {lookup} from './matchups.js';
-import {distribution} from './report-outliers.js';
-import {classSize,classes} from './hand-classes.js';
-import {comboWeight,rate} from './third-weights.js';
-import {chart} from './lesson-chart.js';
+import nodes from '../../data.js';
+import reports from '../../matchups.json' with {type:'json'};
+import {lookup} from '../../matchups.js';
+import {distribution} from '../../report-outliers.js';
+import {classSize,classes} from '../../hand-classes.js';
+import {comboWeight,rate} from '../../third-weights.js';
+import {chart} from '../../lesson-chart.js';
 
 const first='UTG',second='UTG+1',openers=[first,second];
 const opening=o=>'c20-'+o;

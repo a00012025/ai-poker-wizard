@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fourbetTextures} from './study/fourbet-textures.js';
+import {fourbetTextures} from './study/content/flop/fourbet-textures.js';
 import {reportHash,reportPreset} from './study/links.js';
 import {visualText} from './study/visual-text.js';
 import {lessonEquity} from './study/equity-lines.js';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {second20Lessons as lessons} from './study/second20-lessons.js';
+import {second20Lessons as lessons} from './study/content/flop/second20-lessons.js';
 import nodes from './study/data.js';
 import {reportFor,reportHash,reportPreset,pathFor} from './study/links.js';
 import {distribution} from './study/report-outliers.js';

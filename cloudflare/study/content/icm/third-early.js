@@ -1,12 +1,12 @@
-import nodes from './data.js';
-import panels from './third.json' with {type:'json'};
-import tables from './icm.json' with {type:'json'};
-import {classes,classSize,handClass,ranks} from './hand-classes.js';
-import {gap,handCombos} from './frequency.js';
-import {chart} from './lesson-chart.js';
-import {opposition} from './opposition.js';
-import {pair} from './pressure-pair.js';
-import {comboWeight,rate} from './third-weights.js';
+import nodes from '../../data.js';
+import panels from '../../third.json' with {type:'json'};
+import tables from '../../icm.json' with {type:'json'};
+import {classes,classSize,handClass,ranks} from '../../hand-classes.js';
+import {gap,handCombos} from '../../frequency.js';
+import {chart} from '../../lesson-chart.js';
+import {opposition} from '../../opposition.js';
+import {pair} from '../../pressure-pair.js';
+import {comboWeight,rate} from '../../third-weights.js';
 
 const short=[9572,9524,11588,11601],near=[9765,10246,11623,11617],even=[11594,11564];
 const seats=['UTG+1','LJ','HJ'],tags=['ICM','翻前','泡沫','SB','BB','3bet'];

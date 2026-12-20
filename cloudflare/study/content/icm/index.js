@@ -26,6 +26,7 @@ import {lateCourse} from './late-course.js';
 import {returnCover} from './return-cover.js';
 import {returnEven} from './return-even.js';
 import {thirdCoverLessons} from './third-cover-lessons.js';
+import {thirdEarly} from './third-early.js';
 import {thirdEighteen} from './third-eighteen.js';
 import {thirdFourbetLessons} from './third-fourbet-lessons.js';
 import {thirdStageLessons} from './third-stage-lessons.js';
@@ -92,6 +93,8 @@ export const bubblePlay=[
     name:'剩 18% 的三家攻防 · 小盲加注以後',summary:'從 UTG 的 QQ 和 AKo 看起。換成大盲想一次，最後讓小盲從 36bb 變成 10bb，看誰能用 ATo 讓另一家蓋掉。'},
   {key:'third-stage-flats',list:thirdStageLessons,
     name:'從剩 250 人到剩 152 人，哪些牌先換打法？',summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
+  {key:'third-early-wheel',list:thirdEarly,
+    name:'從前位到中位，泡沫期三家怎麼互相牽制？',summary:'小盲推 10bb，大盲手上有 AQo，前面還有人沒表態。先看誰能淘汰誰，再從手上的兩張牌算起，哪些強牌還可能留在對手手上。'},
   {key:'third-fourbet-cover',list:thirdFourbetLessons,
     name:'CO 4bet，按鈕位怎麼接？',summary:'固定 BTN 已經投入的籌碼，從 KQo、99、A4s 追到 AQo 和 A9s。看哪些牌碰到小 4bet 願意再推，遇到全下卻要棄。'},
   {key:'return-cover-refund',list:returnCover,

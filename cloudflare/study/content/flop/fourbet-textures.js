@@ -1,11 +1,11 @@
-import nodes from './data.js';
-import {chart} from './lesson-chart.js';
-import {dealLesson} from './lesson-study.js';
-import {jointDeal} from './deal-mass.js';
-import {pct} from './frequency.js';
-import {suitDecision,suitDecisions} from './suit-decisions.js';
-import spreads from './report-spread.json' with {type:'json'};
-import {spreadId} from './report-routes.js';
+import nodes from '../../data.js';
+import {chart} from '../../lesson-chart.js';
+import {dealLesson} from '../../lesson-study.js';
+import {jointDeal} from '../../deal-mass.js';
+import {pct} from '../../frequency.js';
+import {suitDecision,suitDecisions} from '../../suit-decisions.js';
+import spreads from '../../report-spread.json' with {type:'json'};
+import {spreadId} from '../../report-routes.js';
 
 const q='f80-hj-co-Qh8d7h',k='f80-hj-co-Kh8d7h',n='f80-lj-btn-9h8d7h',a='f80-lj-btn-AhKhQd';
 const qx=q+'-X',nx=n+'-X';

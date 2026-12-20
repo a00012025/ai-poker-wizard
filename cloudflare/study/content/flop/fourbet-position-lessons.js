@@ -1,14 +1,14 @@
-import reports from './matchups.json' with {type:'json'};
-import nodes from './data.js';
-import {lookup} from './matchups.js';
-import {chart} from './lesson-chart.js';
-import {pct,handCombos,gap} from './frequency.js';
-import {comboWeight,rate} from './third-weights.js';
-import {classSize} from './hand-classes.js';
-import {boardText} from './notation.js';
-import {suitDecision} from './suit-decisions.js';
-import {jointDeal} from './deal-mass.js';
-import {legalReplies} from './reply-weights.js';
+import reports from '../../matchups.json' with {type:'json'};
+import nodes from '../../data.js';
+import {lookup} from '../../matchups.js';
+import {chart} from '../../lesson-chart.js';
+import {pct,handCombos,gap} from '../../frequency.js';
+import {comboWeight,rate} from '../../third-weights.js';
+import {classSize} from '../../hand-classes.js';
+import {boardText} from '../../notation.js';
+import {suitDecision} from '../../suit-decisions.js';
+import {jointDeal} from '../../deal-mass.js';
+import {legalReplies} from '../../reply-weights.js';
 
 const spot=(opener,defender,role,family)=>({depth:80,pot:'4bet',opener,defender,role,family});
 const plusCo=spot('UTG+1','CO','ip','jack'),plusBtn=spot('UTG+1','BTN','oop','run');
