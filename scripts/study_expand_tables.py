@@ -1,0 +1,132 @@
+"""Verify legacy FT openings offline. --live stages missing rows. --write applies all."""
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+
+from src.study.expand_tables import expand, openings, verified
+from src.study.field_tables import configurations
+from src.study.preflop_cache import cached_preflop
+
+FOLDER = Path("cloudflare/study")
+BRANCHES = FOLDER / "branches.json"
+STAGE = Path("data/study-expand-tables.json")
+CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
+
+
+def _sources(branches):
+    paths = [
+        FOLDER / f"{name}.json"
+        for name in ("foundations", "benchmarks", "tournament", "knockouts")
+    ]
+    if branches is not None or BRANCHES.exists():
+        paths.append(branches or BRANCHES)
+    originals = {}
+    files = {}
+    base = {}
+    for path in paths:
+        originals[path] = path.read_bytes()
+        rows = json.loads(originals[path])
+        if rows.keys() & base.keys():
+            raise ValueError(f"Duplicate study IDs in {path}")
+        files[path] = rows
+        base.update(rows)
+    return originals, files, base
+
+
+def _encode(rows):
+    return (json.dumps(rows, allow_nan=False, separators=(",", ":")) + "\n").encode()
+
+
+def _save(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".expand.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+
+
+def _publish(originals, files, updates):
+    changes = {}
+    for path, rows in files.items():
+        keys = rows.keys() & updates.keys()
+        if keys:
+            targets = {key: updates[key] for key in keys}
+            changes[path] = _encode({**rows, **targets})
+    # An unrelated running export could have appended new rows in the meantime.
+    for path, old in originals.items():
+        if path.read_bytes() != old:
+            raise ValueError(f"{path} changed during replay")
+    for path, data in changes.items():
+        _save(path, data)
+        print(f"Updated {path}", flush=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        action="append",
+        help=f"Replay folders in priority order (default {CACHE})",
+    )
+    parser.add_argument(
+        "--branches", type=Path, help="External branches.json for preview or staging"
+    )
+    parser.add_argument(
+        "--live", action="store_true", help="Fetch only missing solver responses"
+    )
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="Apply only a fully verified set to local files",
+    )
+    args = parser.parse_args(argv)
+    if args.write and args.branches and args.branches.resolve() != BRANCHES.resolve():
+        parser.error("Merge branches.json locally before using --write")
+    originals, files, base = _sources(args.branches)
+    tables = configurations(json.loads(Path(".game_modes_cache.json").read_bytes()))
+    staged = json.loads(STAGE.read_bytes()) if STAGE.exists() else {}
+    changes = {}
+    missing = []
+    counts = Counter()
+    skipped = Counter()
+    for task in openings(tables, base):
+        key = task.id
+        raw = cached_preflop(args.cache_dir or [CACHE], task.params, skipped)
+        if raw is not None:
+            changes[key] = expand(task, base[key], raw)
+            counts["cache"] += 1
+        elif key in staged:
+            changes[key] = verified(task, base[key], staged[key])
+            counts["staged"] += 1
+        else:
+            missing.append(task)
+    print(
+        f"{counts['cache']} verified from cache, {counts['staged']} staged, "
+        f"{len(missing)} missing",
+        flush=True,
+    )
+    if skipped:
+        print(f"Skipped cache entries: {dict(skipped)}", flush=True)
+    if missing and not args.live:
+        print("Missing:", ", ".join(t.id for t in missing), flush=True)
+        if args.write:
+            raise ValueError("Cannot apply while exact solutions are missing")
+        return
+    if missing:
+        from src.study.access import preflop_client
+
+        request = preflop_client()
+        for task in missing:
+            key = task.id
+            changes[key] = staged[key] = expand(task, base[key], request(task.params))
+            _save(STAGE, _encode(staged))
+            print(f"Verified {key}", flush=True)
+    if args.write:
+        _publish(originals, files, changes)
+    print(f"{len(changes)} verified openings")
+
+
+if __name__ == "__main__":
+    main()

@@ -40,4 +40,27 @@ test('the ladder distinguishes unavailable small opens from hands that never sma
   const doc=ladderText('ladder/BTN/5/AA'.split('/'));
   assert.match(doc,/BTN 5bb[^\n]*小開 無此選項/);
   assert.match(doc,/BTN 6bb[^\n]*小開 [\d.]+%/);
+  assert.match(doc.split('\n')[0],/Multi Size/);
+  assert.match(ladderText(['ladder','BTN','6','all']),/5bb → 6bb[^\n]+2bb/);
+  assert.match(ladderText(['ladder','SB','8','all']),/7bb → 8bb[^\n]+補盲[^\n]*無此選項 → 18\.7%/);
+  assert.equal(ladderText('ladder/BTN/5/AA/single'.split('/')),null);
+});
+
+test('the pure-steal break-even example uses the new investment including only the unpaid part of SB',()=>{
+  assert.match(ladderText(['ladder','BTN','25','all']),/20bb → 25bb[^\n]+2bb[^\n]+2\.1bb[^\n]+44\.4% → 45\.7%/);
+  assert.match(ladderText(['ladder','SB','17','all']),/14bb → 17bb[^\n]+2bb[^\n]+2\.5bb[^\n]+37\.5% → 44\.4%/);
+  // At 11 and 13bb SB always jams A9o. An unused small open is irrelevant to this decision.
+  assert.doesNotMatch(ladderText(['ladder','SB','11','A9o','single']),/37\.5% → 44\.4%/);
+});
+
+test('single-size Markdown keeps one book of seven-seat ranges and shares a stable URL',()=>{
+  const path='ladder/SB/11/A9o/single';
+  const doc=ladderText(path.split('/'));
+  assert.match(doc.split('\n')[0],/Single Size/);
+  assert.ok(doc.includes('https://ai-poker-wizard.app/study/'+path+')'));
+  assert.match(doc,/- SB 11bb[^\n]*直接推 100\.0%[^\n]*直接推 2\.43677bb/);
+  assert.equal(doc.match(/^- \S+ 11bb/gm).length,8); // SB appears in both slices.
+  assert.doesNotMatch(doc,/^- SB (10|12)bb/m);
+  assert.equal(ladderText(['ladder','SB','11','A9o']),null);
+  assert.equal(ladderText([...path.split('/'),'extra']),null);
 });

@@ -12,8 +12,24 @@ export const openingStyle=`
 .replay-head.first-in-head,.opening-tools,.opening-tools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .first-in-head select{min-width:94px}
 .first-in-head label{flex:0 1 auto}
+.first-in-head [data-depth-select]{min-width:144px}
+.book-switch{display:flex;gap:5px;border-radius:12px;padding:4px;background:var(--well);border:1px solid var(--line);width:fit-content;max-width:100%}
+.depth-view>.book-switch{margin-top:18px}
+.first-in-head .book-switch{order:-1;grid-column:1/-1}
+.opening-track .book-switch{margin-bottom:14px}
+.book-switch button[data-book]{min-height:38px;flex:1 0 auto;background:none;border:1px solid transparent;font-size:14px;font-weight:650;color:var(--dim);padding:4px 12px;white-space:nowrap}
+.book-switch button[aria-pressed=true]{background:var(--pale);color:var(--mint);border-color:var(--stroke)}
+.book-switch button[data-book]:hover{border-color:var(--mint)}
+.depth-view aside h3>span{display:inline-block}
+.depth-view .depth-row[aria-pressed=true]{outline:2px solid var(--mint);color:var(--mint)}
+.depth-view .depth-row[aria-pressed=false]:hover:not(:focus-visible){outline:none;background:var(--surface)}
+.depth-map .depth-columns{grid-template-columns:repeat(var(--medium),minmax(0,1fr));max-width:calc(46px * var(--count))}
+@container(min-width:610px){.depth-map .depth-columns{grid-template-columns:repeat(var(--count),minmax(0,1fr))}}
+@container(max-width:345px){.depth-map .depth-columns{grid-template-columns:repeat(var(--narrow),minmax(0,1fr))}}
 @container replay (max-width:480px){
-  .replay-head.first-in-head{display:grid;grid-template-columns:1fr 1fr}
+  .replay-head.first-in-head{display:grid;grid-template-columns:.82fr 1.18fr}
+  .first-in-head .book-switch{width:100%}
+  .first-in-head [data-depth-select]{min-width:0;padding-inline:6px}
   .first-in-head select{font-weight:650}
 }
 .opening-map{container:opening/inline-size;margin-block:26px 20px;font-size:16px;max-width:572px;margin-inline:auto}
@@ -45,22 +61,25 @@ export const openingStyle=`
   .open-positions{gap:2px;grid-template-columns:.95fr 1.32fr .76fr .76fr .84fr .99fr .78fr}
   .opening-tools{font-size:14px;gap:3px}
   .opening-tools button{padding-inline:7px;font-size:13px}
+  .opening-tools .book-switch{width:100%;margin-bottom:8px}
 }
-.ribbon-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.ribbon-presets{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:16px;color:var(--dim);font-size:14px}
 .ribbon-presets button{background:var(--surface)}
 .ribbon-body figcaption{margin-bottom:8px}
-.depth-ribbon{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:1px}
+.ribbon-body small{margin-top:0}
+.depth-ribbon{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:1px;max-width:calc(46px * var(--count))}
 .depth-ribbon button{display:grid;gap:5px;border-radius:5px;border:none;background:none;font-size:13px;color:var(--dim);font-weight:600;padding:4px 2px;line-height:1.5;white-space:nowrap;letter-spacing:-.025em;font-variant-numeric:tabular-nums;min-width:0}
 .depth-ribbon button>span{display:flex;flex-direction:column-reverse;height:80px;border-radius:4px;overflow:hidden}
 .depth-ribbon [aria-pressed=true]{background:var(--surface);outline:2px solid var(--mint);z-index:1;color:var(--mint)}
 .depth-ribbon button:focus-visible,.depth-ribbon button:hover{background:var(--pale)}
 .ribbon-body a{display:inline-block;font-size:15px;font-weight:600;margin-top:12px;color:var(--mint)}
 @container (max-width:625px){
-  .depth-ribbon{grid-template-columns:repeat(11,minmax(0,1fr));gap:7px 1px}
+  .depth-ribbon{grid-template-columns:repeat(var(--medium),minmax(0,1fr));gap:7px 1px}
   .depth-ribbon button>span{height:48px}
 }
 @container (max-width:331px){
-  .depth-ribbon{grid-template-columns:repeat(7,minmax(0,1fr))}
-  .ribbon-presets button{padding-inline:6px;font-size:13px}
+  .depth-ribbon{grid-template-columns:repeat(var(--narrow),minmax(0,1fr))}
+  .ribbon-presets span{flex-basis:100%}
+  .ribbon-presets button{flex:1;padding-inline:6px}
 }
 `;

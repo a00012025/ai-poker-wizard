@@ -1,51 +1,61 @@
-import {classes as ranks} from './hand-classes.js';
 import {pct} from './notation.js';
+import {classes as ranks} from './hand-classes.js';
 import {actionColors} from './action-colors.js';
-import {nodeID,parts,strategy,openingLabel} from './opening-strategy.js';
+import {openingSource,chipBook,depthLayout,parts,strategy,openingLabel,bookTitle,ladderPath} from './opening-strategy.js';
 import {ladderInsight} from './comparison-insights.js';
 
 const colors={open:actionColors.raise,jam:actionColors.jam,limp:actionColors.call,fold:actionColors.fold};
 const names={open:'小開',jam:'全下',limp:'補盲',fold:'棄牌'};
-const source=({depth,seat,nodes})=>nodes[nodeID(depth,seat)];
+const source=({nodes,openingID,book,depth,seat})=>nodes[openingID(book,depth,seat)];
 const breakdown=n=>Object.fromEntries(n.actions.map(a=>[strategy(a),openingLabel(a)]));
 const offered=(n,k)=>n.actions.some(a=>strategy(a)===k);
 
-function depthControl(depths,selected){
-  return `<label>全桌碼量<select data-depth-select>${depths.map(d=>
-    `<option value="${d}" ${d===selected?'selected':''}>${d}bb</option>`).join('')}</select></label>`;
+function depthOptions({book,depth,bookDepths}){
+  return bookDepths(book).map(d=>
+    `<option value="${d}" ${d===depth?'selected':''}>${bookTitle(book).split(' ')[0]} ${d}bb</option>`).join('');
+}
+
+function depthControl(s){
+  return s.bookSwitch(s.book)+`<label>全桌碼量<select data-depth-select data-source="${s.book}">${depthOptions(s)}</select></label>`;
 }
 
 function mix(n,key,markup=false){
   const rates=parts(n,key);
   const labels=breakdown(n);
-  return Object.keys(names).filter(k=>rates[k]>0)
-    .map(k=>{
-      const detail=(k==='jam'?'全下':labels[k])+' '+pct(rates[k]);
-      return markup?'<span class="rfi-action">'+detail+'</span>':detail;
-    }).join('、');
+  const actions=Object.keys(names).filter(k=>rates[k]>0)
+    .map(k=>(k==='jam'?'全下':labels[k])+' '+pct(rates[k]));
+  if(!markup)return actions.join('、');
+  return actions.map((detail,i)=>'<span class="rfi-action">'+detail+(i<actions.length-1?'、':'')+'</span>').join('');
 }
 
 export function openingState(lesson,data){
+  if(!lesson.openingStudy&&lesson.topic!=='rfi')return;
+  const {nodes}=data;
+  const lookup=openingSource(data);
+  const {openingID,bookDepths}=lookup;
   if(lesson.openingStudy){
-    const {seat,hand,depth}=lesson.openingStudy;
-    const menu=[...new Set([...lesson.nodeIds,...data.depths.map(d=>nodeID(d,seat))])];
-    return {...data,seat,key:hand,depth,menu,active:menu[0],
+    const {book='multi',seat,hand,depth}=lesson.openingStudy;
+    // Keep the published scenes in their original order, including responses
+    // from other seats. Append the rest of this seat's two opening series.
+    const extra=[book,book==='multi'?'single':'multi'].flatMap(b=>
+      bookDepths(b).map(d=>openingID(b,d,seat)).filter(id=>!lesson.nodeIds.includes(id)));
+    const menu=[...lesson.nodeIds,...extra];
+    return {...lookup,nodes,book,seat,key:hand,depth,menu,active:menu[0],
       ids(){return [this.active,...lesson.nodeIds.filter(id=>id!==this.active)]}
     };
   }
-  if(lesson.topic!=='rfi')return;
-  const {nodes,depths}=data;
-  const seats=nodes[lesson.nodeIds[0]].positions.slice(0,-1);
-  const d=nodes[lesson.nodeIds[0]].depth;
-  return {nodes,depths,key:lesson.focus,depth:d,seats,seat:seats[0],control:depthControl(depths,d),
-    node(i){return nodes[nodeID(this.depth,seats[i])]},
-    ids(){return [this.seat,...seats.filter(p=>p!==this.seat)].map(p=>nodeID(this.depth,p))},
+  const first=nodes[lesson.nodeIds[0]];
+  const seats=first.positions.slice(0,-1);
+  return {...lookup,nodes,book:'multi',key:lesson.focus,depth:first.depth,seats,seat:seats[0],
+    get control(){return depthControl(this)},
+    node(i){return nodes[openingID(this.book,this.depth,seats[i])]},
+    ids(){return [this.seat,...seats.filter(p=>p!==this.seat)].map(p=>openingID(this.book,this.depth,p))},
     takeaway(n){return n.actor+' 拿 '+this.key+'，'+mix(n,this.key,true)}
   };
 }
 
 function label(s){
-  return s.seat+' · '+s.depth+'bb · '+s.key+'　'+mix(source(s),s.key,true);
+  return bookTitle(s.book)+' · '+s.seat+' · '+s.depth+'bb · '+s.key+'　'+mix(source(s),s.key,true);
 }
 
 function detail(s){
@@ -83,7 +93,7 @@ function legend(n){
 
 export function openingMap(s){
   return `<div class="opening-map">
-    <div class="opening-tools">${s.control}<button type="button" data-example="UTG,30">回到 30bb 的 UTG</button></div>
+    <div class="opening-tools">${s.control}<button type="button" data-example="UTG,30">回到 Multi · UTG 30bb · ${s.key}</button></div>
     <div class="open-positions" role="group" aria-label="開池位置">${s.seats.map(p=>`<button type="button" data-open="${p}" aria-pressed="${p===s.seat}">${p}</button>`).join('')}</div>
     <div class="open-legend" aria-label="整個範圍的行動分配">${legend(source(s))}</div>
     <div class="open-range" role="group" aria-label="選擇起手牌">${grid(s)}</div>
@@ -93,15 +103,17 @@ export function openingMap(s){
 }
 
 function ribbonContent(s){
-  const {seat,key,depth,depths,nodes}=s;
-  const points=depths.map(d=>({depth:d,rates:parts(nodes[nodeID(d,seat)],key)}));
-  const hint=ladderInsight(points,depth,seat+' '+key);
-  const path='ladder/'+seat+'/'+depth+'/'+key;
-  return `<figcaption>固定 ${seat} 的 ${key}，從 2bb 看到 100bb</figcaption>
+  const {book,seat,key,depth,nodes,openingPoints,openingID,bookDepths}=s;
+  const points=openingPoints(book,seat,key);
+  const hint=ladderInsight(points,depth,seat+' 拿 '+key);
+  const path=ladderPath(book,seat,depth,key);
+  const span=points.length>1?points[0].depth+'–'+points.at(-1).depth+'bb':depth+'bb';
+  return `<figcaption>${bookTitle(book)} · ${seat} 的 ${key} · ${span}</figcaption>
+    ${bookDepths('single').length?'<small>兩套解的下注尺寸設定不同。圖上只比較同一套解的碼量。</small>':''}
     <div class="ribbon-legend">${Object.keys(names).filter(k=>points.some(r=>r.rates[k]>0)).map(k=>
       `<span style="--chip:${colors[k]}">${names[k]}</span>`).join('')}</div>
-    <div class="depth-ribbon">${points.map(({depth:d,rates})=>{
-      const title=d+'bb，'+mix(nodes[nodeID(d,seat)],key);
+    <div class="depth-ribbon" ${depthLayout(points.length)}>${points.map(({depth:d,rates})=>{
+      const title=bookTitle(book)+' · '+d+'bb，'+mix(nodes[openingID(book,d,seat)],key);
       return `<button type="button" aria-pressed="${d===depth}" data-bb="${d}" title="${title}" aria-label="${title}">
         <span aria-hidden="true">${track(rates)}</span>${d}</button>`;
     }).join('')}</div>
@@ -111,7 +123,8 @@ function ribbonContent(s){
 
 export function depthFigure(s){
   return `<figure class="chart opening-track">
-    ${s.seats?'<div class="ribbon-presets"><button type="button" data-example="BTN,20">看 BTN 的 A9o</button><button type="button" data-example="UTG,9">看 UTG 的 A9o</button></div>':''}
+    ${s.seats?`<div class="ribbon-presets"><span>Multi Size · ${s.key} 範例</span><button type="button" data-example="BTN,20">BTN 20bb</button><button type="button" data-example="UTG,9">UTG 9bb</button></div>`:''}
+    ${s.bookSwitch(s.book)}
     <div class="ribbon-body">${ribbonContent(s)}</div>
   </figure>`;
 }
@@ -126,9 +139,17 @@ export function enableOpening(el,lesson,s,show,onChange){
   const ribbon=el.querySelector('.ribbon-body');
   if(!root&&!ribbon)return;
   const gridEl=root?.querySelector('.open-range');
+  const switches=el.querySelectorAll('[data-book]');
   function draw(restore){
+    switches.forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.book===s.book));
     if(root){
-      el.querySelectorAll('[data-depth-select]').forEach(select=>select.value=s.depth);
+      el.querySelectorAll('[data-depth-select]').forEach(select=>{
+        if(select.dataset.source!==s.book){
+          select.dataset.source=s.book;
+          select.innerHTML=depthOptions(s);
+        }
+        select.value=s.depth;
+      });
       root.querySelectorAll('[data-open]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.open===s.seat));
       root.querySelector('.open-legend').innerHTML=legend(source(s));
       gridEl.innerHTML=grid(s);
@@ -139,16 +160,20 @@ export function enableOpening(el,lesson,s,show,onChange){
     if(restore)el.querySelector(restore)?.focus({preventScroll:true});
   }
   function set(next,restore){
+    if(next.book)s.switchBook(s,next.book);
     Object.assign(s,next);
     if(s.menu){
-      s.active=nodeID(s.depth,s.seat);
+      s.active=s.openingID(s.book,s.depth,s.seat);
       show(s.menu.indexOf(s.active));
     }else show(s.seat,s.key);
     draw(restore);
   }
+  switches.forEach(btn=>btn.onclick=()=>{
+    if(btn.dataset.book!==s.book)set({book:btn.dataset.book});
+  });
   el.querySelectorAll('[data-example]').forEach(btn=>btn.onclick=()=>{
     const [seat,depth]=btn.dataset.example.split(',');
-    set({seat,depth:+depth,key:lesson.focus});
+    set({book:'multi',seat,depth:+depth,key:lesson.focus});
   });
   if(ribbon)ribbon.onclick=event=>{
     const btn=event.target.closest('[data-bb]');
@@ -159,7 +184,10 @@ export function enableOpening(el,lesson,s,show,onChange){
     select.addEventListener('change',()=>{
       s.active=s.menu[+select.value];
       const node=s.nodes[s.active];
-      if(node)s.depth=node.depth;
+      if(node){
+        s.switchBook(s,chipBook(node));
+        s.depth=node.depth;
+      }
       draw();
     });
     return;

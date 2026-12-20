@@ -1,11 +1,10 @@
 import {boundary,thinRange} from './insights.js';
 import {rankDraws,sharedStraight} from './postcombo.js';
-import {events,boardText,historyText,stageText,inlineCards} from './notation.js';
+import {events,boardText,historyText,inlineCards} from './notation.js';
 import {potText} from './pot-history.js';
 import {table} from './table.js';
 import {actionColor} from './action-colors.js';
-import {depths} from './ladder.js';
-import tables from './icm.json' with {type:'json'};
+import {indexStarts,treeControls} from './journey-select.js';
 import {reportHash,reportFor} from './links.js';
 import nodes from './data.js';
 import {actionLabel,renderEvidence,strategyRows,pct as rate} from './evidence.js';
@@ -13,20 +12,9 @@ import {preview} from './families.js';
 import {share} from './share.js';
 
 const entries=Object.entries(nodes);
-export const trees={...Object.fromEntries(depths.map(d=>['c'+d,'ChipEV '+d+'bb'])),
-  i25:'ICM 剩 25%',i25a:'ICM 剩 25% · 非等碼',p25:'PKO 剩 25% · 非等碼',i15:'ICM 泡沫',ift:'ICM 決賽桌'};
+const index=indexStarts(nodes);
+export const {trees,starts,openingId}=index;
 const sequence=n=>n.line.filter(Boolean).flatMap(line=>line.split('-'));
-export const starts=entries.filter(([,n])=>!n.board&&sequence(n).every(a=>a==='F')).map(([id])=>id);
-const treeOf=id=>id.replace(/^br-/,'').split('-')[0];
-const roots=new Map(starts.map(id=>[treeOf(id)+'/'+nodes[id].actor,id]));
-export const openingId=(tree,seat)=>roots.get(tree+'/'+seat);
-for(const id of starts){
-  const key=treeOf(id);
-  if(trees[key])continue;
-  const table=tables.find(t=>t.id==='t'+key.slice(1));
-  if(!table)trees[key]=stageText(nodes[id])+' · '+nodes[id].stacks.join('/');
-  if(table)trees[key]=(key.startsWith('s')?'ChipEV 非等碼':table.stage==='FT'?'決賽桌':'ICM 剩 '+table.remaining+' 人')+' · '+table.stacks.join('/');
-}
 export const choices=node=>node.actions.map(a=>actionLabel(a,node));
 
 export function steps(id){
@@ -148,6 +136,8 @@ export function treeText(parts){
   const state=preset(parts);
   if(!state)return null;
   const {id,hand,pick}=state;
+  const origin=index.origin(id);
+  if(!origin)return null;
   const n=nodes[id];
   const rows=strategyRows(n,hand);
   const selected=rows[pick];
@@ -155,11 +145,11 @@ export function treeText(parts){
   const ev=x=>+x.toFixed(5)+' '+n.unit;
   const moves=steps(id);
   const text=['# 行動樹 · '+n.mode+' · '+n.actor+' '+n.depth+'bb · '+hand,
-    stageText(n)+' · 底池 '+n.pot+'bb · '+(boardText(n.board)||'翻前'),
-    n.positions.map((p,i)=>p+' '+n.stacks[i]+'bb').join(' / '),
+    trees[origin.row.key],
+    '起點 '+origin.seat+' · 底池 '+n.pot+'bb · '+(boardText(n.board)||'翻前'),
     potText(n),
     '每一站都從當下行動者的範圍另選示例牌。路徑記錄的是行動，無法從示例牌還原對手底牌。',
-    '## 如何走到這裡',trail(id)||'翻前第一家，尚無行動。',
+    '## 如何走到這裡',historyText(n),trail(id),
     '## '+n.actor+' 拿 '+hand+' 怎麼打？',comparison(n,hand,rows,pick)];
   const note=thinRange(n);
   if(note)text.push(note);
@@ -202,7 +192,7 @@ function branchList(id,pick){
   });
   const selected=n.actions[pick];
   const missing=selected&&!moves.some(m=>m.code===selected.code);
-  const lead=!moves.length?'這條線的解庫資料到這裡。可以回上一步，換一條線比較。':
+  const lead=!moves.length?'這條線的解庫資料到這裡。'+(prior?'可以回上一步，換一條線比較。':'可以換個開池位置。'):
     missing?`沒有收錄${actionLabel(selected,n)}後的決策。也可以觀察下列分支，換到下一位玩家的角度。`:
     '選一條已收錄的路線，手牌會切換成下一位玩家的示例牌。';
   return `<div class="tree-next-head"><h2>${moves.length?'下一步換誰行動？':'這條線的最後一個決策'}</h2>
@@ -237,32 +227,29 @@ function strategy(n,key,pick){
     <small>點選任一行動比較 EV。${n.board?'同手牌不同花色按到達權重取平均。':''}</small>`;
 }
 
-function treeFilters(){
-  return `<div class="atlas tree-start">
-    <h1>翻前到轉牌的行動樹</h1>
-    <p>先看整個範圍，再抽出一手牌比較。沿著不同分支，追蹤每次下注、跟注或過牌留下的牌。</p>
-    <div class="filters">
-      <label>比賽與籌碼<select aria-label="比賽與籌碼">${Object.entries(trees).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
-      <label>起點<select aria-label="起點">${nodes['c30-BTN'].positions.slice(0,-1).map(p=>`<option ${p==='BTN'?'selected':''}>${p}</option>`).join('')}</select></label>
-      <button class="secondary">回到起點</button>
-    </div>
-  </div><section id="decision"></section>`;
-}
-
 export function journey(el,start,parts){
   const state=preset(parts);
   if(state)start=state.id;
-  el.innerHTML=treeFilters();
-  const [tree,seat]=el.querySelectorAll('select');
+  el.innerHTML=`<div class="atlas tree-start">
+    <h1>翻前到轉牌的行動樹</h1>
+    <p>先看一手牌怎麼打，再沿著下注或跟注的分支，看下一位玩家用哪些牌繼續。</p>
+    <div class="tree-controls"></div>
+  </div><section id="decision"></section>`;
+  const controls=el.querySelector('.tree-controls');
   const out=el.querySelector('#decision');
   const remembered=new Map();
+  let current;
 
   function show(id){
     const n=nodes[id];
-    if(!n){out.innerHTML='<p class="quiet">此深度未收錄這個位置，請選其他位置。</p>';return;}
+    const origin=index.origin(id);
+    if(!origin){out.innerHTML='<p class="quiet">尚未收錄這個位置的決策。</p>';return;}
+    if(current!==origin)controls.innerHTML=treeControls(index,origin,steps(origin.row.roots[origin.seat]));
+    current=origin;
     const previous=remembered.get(id);
     let key=previous?.hand||example(n),pick=previous?.pick;
-    out.innerHTML=`<div class="tree-stage">${stageText(n)}　${n.board.length===8?"轉牌":n.board?"翻牌":"翻前"}　·　底池 ${n.pot}bb</div>
+    out.innerHTML=`<div class="tree-stage"><span>${origin.row.title}</span>
+      <span>${n.board.length===8?"轉牌":n.board?"翻牌":"翻前"} · 底池 ${n.pot}bb</span></div>
       <div class="tree-work">
         <details class="tree-demo">
           <summary><span>${inlineCards(historyText(n))}</span>查看牌局推演</summary>
@@ -325,24 +312,25 @@ export function journey(el,start,parts){
     };
     render();
   }
-  const options=()=>{
-    for(const option of seat.options)option.disabled=!openingId(tree.value,option.value);
-    if(!openingId(tree.value,seat.value))seat.value=[...seat.options].find(o=>!o.disabled)?.value||'';
-  };
-  const reset=()=>{
+  function reset(next){
+    const id=next.row.roots[next.seat];
+    const hand=next.seat===current.seat&&remembered.get(current.row.roots[current.seat])?.hand;
     remembered.clear();
-    options();
-    show(openingId(tree.value,seat.value));
+    if(hand&&nodes[id].hands[hand])remembered.set(id,{hand});
+    show(id);
+  }
+  controls.onchange=e=>{
+    const field=e.target.dataset.treeFilter;
+    reset(index.change(current,field,e.target.value));
+    controls.querySelector(`[data-tree-filter="${field}"]`)?.focus({preventScroll:true});
   };
-  el.querySelector('.filters button').onclick=tree.onchange=seat.onchange=reset;
-  tree.value='c30';
-  if(start&&Object.hasOwn(nodes,start)){
-    let first=start;
-    while(!starts.includes(first))first=nodes[first].parent;
-    if(state)remembered.set(start,state);
-    tree.value=treeOf(first);
-    seat.value=nodes[first].actor;
-    options();
-    show(start);
-  }else reset();
+  controls.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.hasAttribute('data-tree-reset'))return reset(current);
+    reset(index.change(current,'seat',b.dataset.treeSeat));
+    controls.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  };
+  if(state)remembered.set(start,state);
+  show(start||openingId('c30','BTN'));
 }

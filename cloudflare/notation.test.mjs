@@ -60,6 +60,59 @@ test('table menus distinguish otherwise identical positions when a raise size, s
   }
 });
 
+test('rotations identify the large stack that moved even when both blinds and the action match',async()=>{
+  const {tableChoices}=await import('./study/table.js');
+  const rotations=['t1053','t1377','t1560'];
+  for(const [spot,top,tables] of [
+    ['BTN',160,rotations],['BB-BTN',160,rotations.slice(1)],
+    ['BTN-BB3-jam',160,rotations],['SB',24,['f17464','f17465']],
+  ]){
+    const rows=tables.map(key=>nodes[key+'-'+spot]);
+    const labels=tableChoices(rows);
+    for(const [i,n] of rows.entries()){
+      const seat=n.positions[n.stacks.indexOf(top)];
+      assert.ok(labels[i].includes(seat+' '+top+'bb'),labels[i]);
+      if(spot.endsWith('jam'))assert.match(labels[i],/BB 全下/);
+      assert.doesNotMatch(labels[i],/https?:|MTT|[0-9]{4,}/);
+    }
+  }
+});
+
+test('same-depth ChipEV books, ordinary ICM and bounty decisions have readable names independent of menu order',async()=>{
+  const {tableChoices}=await import('./study/table.js');
+  const rows=['c20-BTN','s17636-BTN','t17636-BTN','k17128-BTN'].map(k=>nodes[k]);
+  const names=tableChoices(rows);
+  for(const [i,mode] of [/ChipEV.*Multi Size/,/ChipEV.*Single Size/,/ICM/,/PKO/].entries()){
+    assert.match(names[i],mode);
+    assert.ok(names[i].includes(rows[i].actor+' '+rows[i].depth+'bb'));
+  }
+  assert.deepEqual(tableChoices([...rows].reverse()).reverse(),names);
+});
+
+test('same turn and check show the key flop action without repeating an entire identical preflop line',async()=>{
+  const {tableChoices}=await import('./study/table.js');
+  const names=tableChoices(['xx-2h-X','c30-BTN-7d6c5c2h-X','xr-2h-X'].map(k=>nodes[k]));
+  assert.match(names[0],/BTN 過牌/);
+  assert.match(names[1],/BTN 下注 1\.9bb/);
+  assert.match(names[2],/BB 加到 7\.1bb/);
+  for(const name of names)assert.doesNotMatch(name,/開到 2\.1bb/);
+});
+
+test('the changing card or seat is visible before details shared by every option',async()=>{
+  const {tableChoices}=await import('./study/table.js');
+  const {boardText}=await import('./study/notation.js');
+  const turns=['xr-2h-X','xr-9c-X'].map(k=>nodes[k]);
+  for(const [i,name] of tableChoices(turns).entries()){
+    assert.ok(name.includes(boardText(turns[i].board)),name);
+    assert.ok(!name.includes('BB 過牌')||name.indexOf(boardText(turns[i].board))<name.indexOf('BB 過牌'),name);
+  }
+  const rotations=['f17464-SB','f17131-SB','f17465-SB','f17132-SB'].map(k=>nodes[k]);
+  for(const [i,name] of tableChoices(rotations).entries()){
+    assert.ok(name.includes(rotations[i].mode)&&name.includes(i<2?'UTG 24bb':'HJ 24bb'),name);
+    assert.ok(!name.includes('決賽桌')||name.indexOf('24bb')<name.indexOf('決賽桌'),name);
+  }
+});
+
 test('four-color suits survive article sharing, rendered board selection and hand lookup',async()=>{
   const {boardText}=await import('./study/notation.js');
   assert.equal(boardText('AsKdQhJc'),'A♠️K🔷Q❤️J☘️');

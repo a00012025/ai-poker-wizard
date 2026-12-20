@@ -1,6 +1,7 @@
 import {tracks,collections,library,core,familyTrack} from './catalog.js';
 import {lessonRows} from './search.js';
-import {coverage} from './coverage.js';
+import {census,coverage} from './coverage.js';
+import {bookDepths} from './opening-book.js';
 import {icon} from './navigation.js';
 import nodes from './data.js';
 
@@ -40,12 +41,12 @@ export function topicData(report){
   return {advanced:advanced(),topics:Object.fromEntries(topics.map(key=>[key,advanced(key)])),about:about(report)};
 }
 
-export function about(report=coverage(Object.values(nodes))){
+export function about(report=census(Object.values(nodes))){
   return `<section class="hub small-hub"><h1>資料說明</h1>
     <h2>解庫設定</h2>
     <p>非盲位未開池時採 no limp，先學棄牌、加注與全下。小盲對大盲保留補盲。有人開池後，仍會討論平跟和再加注。</p>
     <p>翻前涵蓋 ChipEV、ICM 與 PKO，翻後只分析 ChipEV 單挑。每個解都限定位置、碼量和可用尺寸。教學用的例子取自 GTO Wizard，對決策原因的解釋是依據數據做的推論。</p>
-    ${report}
+    ${coverage(report,bookDepths)}
     <h2>怎麼讀圖表</h2><p>內文的圖表經過四捨五入。打開各課的解庫資料，可以對照行動頻率和期望值（EV）。混合策略中，最高頻行動偶爾會比最高 EV 略低，可能來自求解收斂誤差。</p>
     <h2>把圖表帶給 AI</h2>
     <p>把文章網址貼給 AI，就能接著討論。若 AI 讀不到網頁，按頁首的「複製文章」，再貼上含圖表數值與來源的全文。網站不會自行傳送內容。</p>

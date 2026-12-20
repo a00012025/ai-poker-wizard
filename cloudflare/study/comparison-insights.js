@@ -75,6 +75,24 @@ export function evComparison(combo,first,second,names){
   return names[0]+' 時，'+phrase(a)+'。換成 '+names[1]+'，'+phrase(b)+'。';
 }
 
+function sizingNote(a,b){
+  if(!a.offered||!b.offered)return '';
+  if(!a.offered.includes('limp')&&b.offered.includes('limp')){
+    return `${a.depth}bb 的解不允許補盲。${b.depth}bb 時，SB 可以只多付 0.5bb，把行動交給 BB。這裡的分界來自解庫設定。`;
+  }
+  if(!a.offered.includes('open')&&b.price){
+    return `${a.depth}bb 的解沒有小開。${b.depth}bb 可以開到 ${b.price}bb，實際採用的比例是 ${percent(b.rates.open*100)}。`;
+  }
+  if(a.price&&b.price&&a.price!==b.price){
+    if(!a.rates.open&&!b.rates.open)return `兩邊可選的小開尺寸不同（${a.price}bb、${b.price}bb），這手牌在兩邊都沒有小開。`;
+    const threshold=({price,posted,pot})=>100*(price-posted)/(price-posted+pot);
+    const blind=a.posted?'SB 已投入 0.5bb，只計算再付的籌碼。':'';
+    return `小開也從 ${a.price}bb 改成 ${b.price}bb。${blind}假設只要有人繼續就賠掉這筆投入，偷盲的打平門檻是 ${ratePair(threshold(a),threshold(b))}。實際還要算被跟注和再加注後的 EV。`;
+  }
+  if(a.menu!==b.menu)return `入池選項也有變化。${a.depth}bb 能${a.menu}，${b.depth}bb 能${b.menu}。`;
+  return a.tree!==b.tree?'這兩個碼量的開池選項相同，但後續下注的尺寸限制可能不同，無法把差異全歸因於碼量。':'';
+}
+
 export function ladderInsight(items,active,focus){
   const index=items.findIndex(x=>x.depth===active);
   if(index<0)return '';
@@ -87,12 +105,13 @@ export function ladderInsight(items,active,focus){
     const order=Object.keys(keys).sort((x,y)=>delta(y)-delta(x));
     return {a,b,gain:order[0],loss:order.at(-1),change:delta(order[0])};
   }).sort((x,y)=>y.change-x.change)[0];
-  if(!compare)return '';
+  if(!compare)return '這組目前只有 '+active+'bb。固定碼量，換個位置觀察範圍。';
   const {a,b,gain,loss,change}=compare;
+  const difference=sizingNote(a,b);
   if(Math.max(change,Math.abs(b.rates[loss]-a.rates[loss]))<.005){
     const best=Object.keys(keys).sort((x,y)=>selected.rates[y]-selected.rates[x])[0];
-    return `${focus}在 ${active}bb 和相鄰碼量都以${keys[best]}為主，行動比例相差不到半個百分點。`;
+    return `${focus} 在 ${a.depth}bb 和 ${b.depth}bb 都以${keys[best]}為主，行動比例相差不到半個百分點。`+difference;
   }
-  const both=k=>ratePair(100*a.rates[k],100*b.rates[k]);
-  return `${a.depth}bb → ${b.depth}bb，${focus}的${keys[loss]}減少（${both(loss)}），增加最多的是${keys[gain]}（${both(gain)}）。`;
+  const both=k=>[a,b].map(row=>row.offered&&!row.offered.includes(k)?'無此選項':percent(100*row.rates[k])).join(' → ');
+  return `${a.depth}bb → ${b.depth}bb，${focus} ${keys[loss]}的頻率下降（${both(loss)}），增加最多的是${keys[gain]}（${both(gain)}）。`+difference;
 }

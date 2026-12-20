@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
+import fields from './study/field-tables.json' with {type:'json'};
 import matchups from './study/matchups.json' with {type:'json'};
 
 test("unopened nonblind seats use no-limp trees, preserving flat calls and SB limps",()=>{
@@ -9,7 +10,7 @@ test("unopened nonblind seats use no-limp trees, preserving flat calls and SB li
     const opener=n.line[0].split('-').findIndex(a=>a.startsWith('R')||a==='C');
     if(opener===6 || opener===-1&&n.actor==='SB')continue;
     if(n.mode==='ChipEV'&&n.depth>=8&&n.depth<=25){
-      if(new Set(n.stacks).size===1)assert.equal(n.gametype,'MTTMRonlyGeneral',id);
+      if(new Set(n.stacks).size===1&&!Object.hasOwn(fields,id))assert.equal(n.gametype,'MTTMRonlyGeneral',id);
       else assert.equal(n.gametype,'MTTGeneral_8m',id);
     }
     if(opener===-1)assert.ok(!n.actions.some(a=>a.code==='C'&&a.freq>0),id);
@@ -19,8 +20,37 @@ test("unopened nonblind seats use no-limp trees, preserving flat calls and SB li
   for(const m of matchups)if(m.opener!=='SB'&&m.depth<=25)assert.equal(m.gametype,'MTTMRonlyGeneral');
 });
 
-test("depth study covers every nonblind RFI position without crossing trees",()=>{
-  for(const depth of [2,3,4,5,6,7,8,9,10,12,14,17,20,25,30,35,40,50,60,80,100]){
+test('a Single Size opening slice needs seven reachable first-in ranges from the same exact solution',async()=>{
+  const {indexSingleOpenings}=await import('./study/opening-book.js');
+  const fixture={};
+  const seats=nodes['c30-UTG'].positions.slice(0,-1);
+  for(const [i,seat] of seats.entries()){
+    fixture['f42-'+seat]={...nodes['c17-'+seat],depth:16,stacks:Array(8).fill(16),
+      gametype:'MTTGeneral_8m',parent:i?'f42-'+seats[i-1]:null};
+  }
+  assert.deepEqual([...indexSingleOpenings(fixture)],[[16,'f42']]);
+  const btn=fixture['f42-BTN'];
+  for(const [issue,edit] of Object.entries({
+    'missing seat':null,
+    'different family':{gametype:'MTTMRonlyGeneral'},
+    'different format':{mode:'ICM'},
+    'wrong parent':{parent:'f84-CO'},
+    'asymmetric stack':{stacks:[16,16,15,16,16,16,16,16]},
+    'not first in':{line:['F-F-F-F-R2','','']},
+    'can open limp':{actions:[btn.actions[0],{code:'C',freq:0},btn.actions[2]]},
+    'never folds':{actions:[{code:'F',freq:0},...btn.actions.slice(1)]},
+    'no reachable AA':{mass:[0,...btn.mass.slice(1)]},
+    'missing AA decision':{grid:'-'+btn.grid.slice(1)},
+  })){
+    const rows={...fixture,'f84-BTN':btn,'f42-BTN':edit&&{...btn,...edit}};
+    assert.equal(indexSingleOpenings(rows).size,0,issue);
+  }
+});
+
+test("depth study covers every nonblind RFI position without crossing trees",async()=>{
+  const {depths}=await import('./study/ladder.js');
+  assert.deepEqual(depths,[2,3,4,5,6,7,8,9,10,12,14,17,20,25,30,35,40,50,60,80,100]);
+  for(const depth of depths){
     for(const seat of nodes['c30-UTG'].positions.slice(0,-2)){
       const n=nodes['c'+depth+'-'+seat];
       assert.ok(n,depth+' '+seat);
@@ -31,6 +61,40 @@ test("depth study covers every nonblind RFI position without crossing trees",()=
   for(const [id,n] of Object.entries(nodes)){
     if(n.parent)assert.equal(nodes[n.parent].gametype,n.gametype,id);
   }
+});
+
+test('all complete supplemental openings are searchable by exact table and hand',async()=>{
+  const {bookDepths,openingID}=await import('./study/opening-book.js');
+  const {classes}=await import('./study/hand-classes.js');
+  const seats=nodes['c30-UTG'].positions.slice(0,-1);
+  const published=[];
+  for(const [id,first] of Object.entries(fields)){
+    if(first.actor!=='UTG'||first.mode!=='ChipEV'||new Set(first.stacks).size!==1)continue;
+    const stem=id.split('-')[0];
+    if(!seats.every(p=>fields[stem+'-'+p]))continue;
+    published.push(first.depth);
+    for(const seat of seats){
+      const key=stem+'-'+seat;
+      const n=fields[key];
+      assert.equal(openingID('single',first.depth,seat),key);
+      assert.equal(n.gametype,'MTTGeneral_8m',key);
+      if(seat!=='SB')assert.ok(!n.actions.some(a=>a.code==='C'),key);
+      assert.equal(Object.keys(n.hands).length,169,key);
+      for(const [i,hand] of classes.entries()){
+        const row=n.hands[hand];
+        assert.ok(row?.reach>0,key+' '+hand);
+        assert.equal(Math.round(row.reach*100),n.mass[i],key+' '+hand);
+        assert.equal(row.freq.length,n.actions.length,key+' '+hand);
+        assert.equal(row.ev.length,n.actions.length,key+' '+hand);
+        assert.ok(row.freq.every(x=>x>=0&&x<=1),key+' '+hand);
+        assert.ok(row.ev.every(Number.isFinite),key+' '+hand);
+        // Single Size frequencies are individually rounded to four decimals.
+        assert.ok(Math.abs(row.freq.reduce((a,b)=>a+b,0)-1)<=n.actions.length*.00005+Number.EPSILON,key+' '+hand);
+      }
+    }
+  }
+  assert.deepEqual(published.sort((a,b)=>a-b),[11,13,15,16,19,22,26,28,32,38,45,55,70,130,160,200]);
+  assert.deepEqual(bookDepths('single'),published);
 });
 
 test("the depth ladder distinguishes a single hand from the whole range", async()=>{

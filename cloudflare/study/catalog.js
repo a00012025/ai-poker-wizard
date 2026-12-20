@@ -6,8 +6,11 @@ import {flopNotes} from './flop-notes.js';
 import {tournamentNotes} from './tournament-notes.js';
 import {bubble} from './bubble.js';
 import {bubbleStrategy} from './bubble-strategy.js';
+import {coverageLessons} from './coverage-lessons.js';
+import {rotationLessons} from './rotation-lessons.js';
 import {finalLessons} from './final-lessons.js';
 import {shortFinal} from './short-final.js';
+import {shortBountyLessons} from './short-bounty-lessons.js';
 import {cold} from './cold.js';
 import {coldCourse} from './cold-course.js';
 import {defense} from './defense.js';
@@ -44,6 +47,7 @@ import {suitlineLessons} from './suitline-lessons.js';
 import {postrangeLessons} from './postrange-lessons.js';
 import {equityCourse} from './equity-course.js';
 import {reportCourse} from './report-course.js';
+import {singleOpeningLessons} from './single-opening-lessons.js';
 import {openingCourse} from './opening-course.js';
 import {chapters,core,followUps} from './curriculum.js';
 export {chapters,core};
@@ -52,6 +56,7 @@ export const openingTrack={name:'開池的碼量分界',list:openingCourse,summa
 export const familyTrack={name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。',list:familyLessons};
 const preflopTopics=[
   openingTrack,
+  {name:'換一套開池尺寸',list:singleOpeningLessons,summary:'把小加注限制在一個尺寸，沿著 11 到 200bb 的等碼解，看看 KTs 什麼時候改推，哪些牌反而更想留下後手。'},
   {name:'翻前範圍',list:preflop,summary:'從第一個 open 開始，換位子、換籌碼，再把獎金和賞金放回來。'},
   {name:'碼量臨界點',list:depthCourse,summary:'固定一手牌，從只剩幾個大盲一路比較到深碼。'},
   {name:'平跟與再加注',list:reraises,summary:'選一手能跟的牌，看看它當 3bet bluff 犧牲多少，再回到開池者的角度。'},
@@ -88,7 +93,10 @@ const tournamentTopics=[
   {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
   {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
   {name:'決賽桌的對抗',list:finalLessons,summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},
+  {name:'誰的籌碼能淘汰誰',list:coverageLessons,summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 ChipEV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
+  {name:'決賽桌換座位',list:rotationLessons,summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
   {name:'決賽桌短碼',list:shortFinal,summary:'只剩 10、15 或 20bb，從直接推、接推到小 3bet 的分界，回頭看誰能淘汰誰。'},
+  {name:'短碼決賽桌的賞金',list:shortBountyLessons,summary:'同一桌換成賞金賽，先看哪些人能互相淘汰，再從 Q3o、22 和 JTs 拆開看，哪些牌會換個尺寸，哪些才是真的多打了。'},
 ];
 const exceptions=[
   {name:'邊界與反例',list:edges,summary:'偏離直覺的數字，哪些真的會改變決策？'},

@@ -336,6 +336,22 @@ test('the opening lesson holds seat and cards fixed across small opens, jams and
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   await page.locator('[data-material=hands] summary').click();
   assert.match(await page.locator('.ev-top').innerText(),/SB.*80bb/s);
+  await page.locator('.opening-map [data-book=single]').click();
+  await table.selectOption('11');
+  assert.equal(await grid.inputValue(),'11');
+  assert.match(await grid.locator('option:checked').innerText(),/Single.*11bb/);
+  assert.match(await reading.innerText(),/Single Size.*SB.*11bb.*A9o.*全下.*100%/s);
+  assert.match(await page.locator('.ev-top').innerText(),/SB.*11bb/s);
+  assert.equal(await page.locator('.depth-ribbon [data-bb="80"]').count(),0);
+  await page.locator('.opening-track [data-book=multi]').click();
+  assert.equal(await table.inputValue(),'80');
+  await page.locator('.replay [data-book=single]').click();
+  assert.equal(await grid.inputValue(),'11');
+  await page.locator('.ribbon-body a').click();
+  await page.waitForSelector('.depth-view [data-d="11"][aria-pressed=true]');
+  assert.equal(new URL(page.url()).pathname,'/study/ladder/SB/11/A9o/single');
+  assert.match(await page.locator('.depth-map h3').innerText(),/Single Size.*SB.*A9o/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
 });
 
 test('the 100bb tick and two-symbol pocket cards stay on one line on phones',async t=>{
@@ -532,7 +548,7 @@ test('the opening lesson follows a depth in the article and another outside its 
     assert.equal(await heading.innerText(),'UTG '+d+'bb');
     assert.equal(await hand.inputValue(),'98s');
     assert.ok((await table.locator('.table-note').innerText()).includes(d+'bb'));
-    assert.equal(await depths.locator('[aria-pressed=true]').getAttribute('data-bb'),String(d));
+    assert.equal(await depths.locator('[data-bb][aria-pressed=true]').getAttribute('data-bb'),String(d));
   };
   await check(3);
   await depths.locator('[data-bb="40"]').click();
@@ -555,4 +571,39 @@ test('full-width research panels stay below the sticky chapter navigation',async
     const nav=await p.locator('.lesson-nav').boundingBox(),data=await panel.boundingBox();
     assert.ok(nav.y+nav.height<=data.y+1,JSON.stringify({width,nav,data}));
   }
+});
+
+test('Single Size study keeps the table, featured hand and EV selection together when changing books or using the table',async t=>{
+  const p=await article(t,'single-king-ten',390);
+  const track=p.locator('.opening-track');
+  const table=p.locator('.example-table');
+  await track.locator('[data-bb="55"]').click();
+  await p.locator('[data-material=hands]>summary').click();
+  const check=async (book,d)=>{
+    assert.equal(await track.locator('[data-book][aria-pressed=true]').getAttribute('data-book'),book);
+    assert.equal(await track.locator('[data-bb][aria-pressed=true]').getAttribute('data-bb'),String(d));
+    assert.equal(await p.locator('.ev-top strong').first().innerText(),'LJ '+d+'bb');
+    assert.equal(await p.locator('[data-ev-hand]').inputValue(),'KTs');
+    assert.ok((await table.locator('.table-note').innerText()).includes(d+'bb'));
+    const path='/study/ladder/LJ/'+d+'/KTs'+(book==='single'?'/single':'');
+    assert.equal(await track.locator('a').getAttribute('href'),path);
+  };
+  await check('single',55);
+  await track.locator('[data-book=multi]').click();
+  await track.locator('[data-bb="40"]').click();
+  await check('multi',40);
+  await table.locator('.replay-head select').selectOption('0');
+  await check('single',16);
+  await track.locator('[data-book=multi]').click();
+  await check('multi',40);
+  assert.ok(p.url().endsWith('/study/lesson/single-king-ten'));
+});
+
+test('a rotation article opens its actual final-table pressure pair',async t=>{
+  const p=await article(t,'rotation-lojack',390);
+  const panel=p.locator('[data-material=pressure]');
+  await panel.locator('summary').click();
+  await panel.locator('.seat-rotation').waitFor({timeout:6000});
+  assert.equal(await panel.locator('[data-link^="/study/pressure/"]').first().getAttribute('data-link'),'/study/pressure/t1053/2/0');
+  assert.ok(p.url().endsWith('/study/lesson/rotation-lojack'));
 });

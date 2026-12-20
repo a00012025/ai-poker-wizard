@@ -2,7 +2,7 @@ import {bountyLab} from './knockout-lab.js';
 import {solutions} from './solutions.js';
 import {reportPreset} from './links.js';
 import {pressurePreset,explore} from './pressure.js';
-import {strategyPreset} from './strategy-panel.js';
+import {strategyPreset,featuredStrategy} from './strategy-panel.js';
 import {spectrum,renderSpectrum} from './spectrum.js';
 import {renderEvidence} from './evidence.js';
 import {studyText} from './documents.js';
@@ -145,7 +145,10 @@ export function renderReference(el,type,id,opening){
   if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
   if(type==='hands')renderEvidence(el,l.nodeIds,lessonExample(l,l.nodeIds.map(id=>nodes[id])));
   if(type==='equity')renderSpectrum(el,...lessonEquity(l));
-  if(type==='pressure')explore(el,false,l.pressurePreset);
+  if(type==='pressure'){
+    if(!l.rotation)return explore(el,false,l.pressurePreset);
+    explore(el,true,featuredStrategy(l));
+  }
   if(type==='report'){
     if(l.matchup)matchups(el,l.matchup);
     else renderFlops(el,l.family);

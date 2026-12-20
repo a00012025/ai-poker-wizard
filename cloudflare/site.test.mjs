@@ -5,7 +5,7 @@ import {bundleSite} from "./bundle-site.mjs";
 import {library,core} from './study/catalog.js';
 import {matching} from './study/learning.js';
 import {census} from './study/coverage.js';
-import {depths} from './study/ladder.js';
+import {bookDepths,openingID} from './study/opening-book.js';
 import nodes from './study/data.js';
 import {replay} from './study/notation.js';
 
@@ -175,10 +175,12 @@ test('the shipped replay projection preserves every lesson scenario and all open
     assert.ok(rows.every(n=>!n.hands),l.id);
     if(l.topic!=='rfi'&&!l.openingStudy)continue;
     const positions=l.openingStudy?[l.openingStudy.seat]:nodes['c30-UTG'].positions.slice(0,-1);
-    for(const d of depths)for(const p of positions){
-      const id='c'+d+'-'+p;
+    for(const book of ['multi','single'])for(const d of bookDepths(book))for(const p of positions){
+      const id=openingID(book,d,p);
       const sample=opening.nodes[id],original=nodes[id];
+      assert.ok(sample,id);
       assert.deepEqual(sample.actions,original.actions,id);
+      assert.equal(sample.pot,original.pot,id);
       const keys=l.openingStudy?[l.openingStudy.hand]:Object.keys(original.hands);
       assert.ok(!sample.hands,'avoid repeating all 169 hand names inside every seat and depth');
       assert.deepEqual(new Set(opening.keys),new Set(keys));

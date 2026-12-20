@@ -125,7 +125,7 @@ def examples(solution, actor, *, complete=False):
     return hands
 
 
-def extract(solution, params, parent):
+def extract(solution, params, parent, *, complete_first_in=False):
     if (
         not solution
         or solution["warning"]
@@ -158,11 +158,10 @@ def extract(solution, params, parent):
         }
         for row in solution["action_solutions"]
     ]
-    first_in = (
-        mode == "ChipEV"
-        and not board
-        and len(set(stacks)) == 1
+    complete = (
+        not board
         and line[0] == "-".join(["F"] * POSITION_ORDER.index(actor))
+        and (complete_first_in or (mode == "ChipEV" and len(set(stacks)) == 1))
     )
     node = {
         "mode": mode,
@@ -189,7 +188,7 @@ def extract(solution, params, parent):
         "parent": parent,
         "url": url,
         "actions": actions,
-        "hands": examples(solution, actor, complete=first_in),
+        "hands": examples(solution, actor, complete=complete),
     }
     if not board:
         rows = solution["action_solutions"]
