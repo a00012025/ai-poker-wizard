@@ -106,13 +106,31 @@ footer.wrap span{margin-right:auto}
 .chapter-heading{display:flex;align-items:center;gap:14px}
 .chapter-heading span{font-size:15px;color:var(--mint);font-weight:700}
 .chapter-heading h2{font-size:26px}
-.syllabus>p,.hub>p{margin:10px 0 24px;color:var(--dim);max-width:40em}
+.syllabus>p{margin:10px 0 24px;color:var(--dim);max-width:40em}
 .lesson{padding:19px 10px;border-top:1px solid var(--line);gap:22px}
 .lesson-no{color:var(--mint);font:600 17px/1.4 var(--code);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
 .lesson b,.tool-rows b{font-size:18px;line-height:1.6;display:block}
 .syllabus li:last-child,.hub .lesson:last-child{border-bottom:1px solid var(--line)}
 .advance{margin:16px 0 0 auto;display:flex;width:fit-content}
 .hub{padding-top:44px}
+.atlas>p,.hub>p{margin:12px 0 22px;max-width:45em;font-size:17px;line-height:1.85;color:var(--dim)}
+.quiet{padding:24px 0;color:var(--dim)}
+.filters,.controls,.choose,.branches{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.filters{align-items:end}
+.filters label,.controls label{font-size:14px;color:var(--dim);min-width:0}
+.filters select,.filters input,.controls select,#range-view label select{
+  display:block;color:var(--fg);background:var(--well);font-size:16px;padding:10px 12px;border:1px solid var(--stroke);
+  border-radius:8px;max-width:100%;min-height:44px;
+}
+.controls label select,.filters label select,#range-view label select{width:100%;margin-top:4px}
+.filters label,.controls label{flex:auto}
+.filters input{flex:1}
+.search-filters{margin:24px 0}
+@media(max-width:620px){
+  .search-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .search-filters input{grid-column:1/-1}
+  .search-filters select{padding-inline:4px}
+}
 .hub h2{margin:36px 0 14px;font-size:20px}
 .hub h2 small{font-size:15px;color:var(--dim)}
 .small-hub{max-width:810px;margin:auto}

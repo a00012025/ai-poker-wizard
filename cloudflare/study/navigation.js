@@ -17,7 +17,8 @@ const icons = {
 export const icon=(name,w=20)=>`<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 
 const mark=`<svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path fill="currentColor" d="M20 1C17 8 2 13 2 24c0 8 10 12 16 5-1 5-3 8-5 9h14c-2-1-4-4-5-9 6 7 16 3 16-5C38 13 23 8 20 1Z"/><path fill="white" d="M10 18q5 0 9 3v8q-4-3-9-3zm20 0q-5 0-9 3v8q4-3 9-3z"/></svg>`;
-const tabs=[['map','基礎課程'],['advanced','進階專題'],['tools','研究工具']];
+export const titles={map:'基礎課程',advanced:'進階專題',search:'搜尋課程',tools:'研究工具',about:'資料說明'};
+const tabs=['map','advanced','tools'];
 export const tools=[
   ['ranges','翻前攻防','比較不同位置的平跟、3bet 和全下範圍','grid'],
   ['depth','碼量變化','看同一手牌從短碼到深碼怎麼打','chips'],
@@ -36,7 +37,7 @@ export function frame(active,main=''){
   return `<a class="skip-link" href="#view">跳至正文</a>
   <header class="top"><div class="wrap">
     <a class="identity" href="/study" data-home>${mark}<b>MTT 學堂</b></a>
-    <nav aria-label="學堂導覽">${tabs.map(([id,name])=>`<a href="#${id}" ${active===id?'aria-current="page"':''}>${name}</a>`).join('')}</nav>
+    <nav aria-label="學堂導覽">${tabs.map(id=>`<a href="#${id}" ${active===id?'aria-current="page"':''}>${titles[id]}</a>`).join('')}</nav>
     <div class="top-actions"><a class="find" aria-label="搜尋課程" href="#search" ${active==='search'?'aria-current="page"':''}>${icon('search',19)}<span>搜尋課程</span></a>
       <button type="button" data-copy-article title="複製內文、圖表數值與來源">${icon('copy',16)}<span aria-live="polite">複製文章</span></button></div>
   </div></header>

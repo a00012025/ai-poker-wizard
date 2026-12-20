@@ -9,23 +9,10 @@ import {spectrumStyle} from './spectrum-style.js';
 import {compareStyle} from './compare-style.js';
 
 export const css=layout+solutionsStyle+knockoutStyle+`
-.quiet{padding:24px 0;color:var(--dim)}
 .atlas{padding-top:16px}
-.atlas>p,.hub>p{margin:12px 0 22px;max-width:45em;font-size:17px;line-height:1.85;color:var(--dim)}
 .atlas>details{margin:12px 0 22px;max-width:760px;color:var(--dim)}
 .atlas summary{color:var(--mint);cursor:pointer;margin-bottom:10px}
 .atlas details p,.atlas>h2{margin-top:18px}
-.filters,.controls,.choose,.branches{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.filters{align-items:end}
-.filters label,.controls label{font-size:14px;color:var(--dim);min-width:0}
-.filters select,.filters input,.controls select,#range-view label select{
-  display:block;color:var(--fg);background:var(--well);font-size:16px;padding:10px 12px;border:1px solid var(--stroke);
-  border-radius:8px;max-width:100%;min-height:44px;
-}
-.controls label select,.filters label select,#range-view label select{width:100%;margin-top:4px}
-.filters label,.controls label{flex:auto}
-.filters input{flex:1}
-.search-filters{margin:24px 0}
 .mini{display:flex;align-items:center;justify-content:center;gap:6px}
 .mini span{background:var(--card);border:1px solid #c6d2e8;border-radius:6px;box-shadow:0 2px 0 #c7d1e3;font:700 23px/1.3 Georgia,serif;width:55px;height:74px;display:grid;place-items:center}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;margin-top:28px}
@@ -56,9 +43,6 @@ export const css=layout+solutionsStyle+knockoutStyle+`
   .picker{grid-template-columns:1fr;gap:22px}
 }
 @media(max-width:620px){
-  .search-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .search-filters input{grid-column:1/-1}
-  .search-filters select{padding-inline:4px}
   .atlas>p{font-size:16px}
   .tiles a{gap:18px}
   .deck{gap:2px}

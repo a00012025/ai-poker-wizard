@@ -21,9 +21,10 @@ import {table} from './table.js';
 import {css} from './style.js';
 import {familyIndex} from './families.js';
 import {library,chapters} from './catalog.js';
-import {tools,frame,toolIndex,icon,enableNavigation} from './navigation.js';
+import {tools,frame,toolIndex,icon,enableNavigation,titles} from './navigation.js';
 import {courseMap} from './course-map.js';
-import {advanced,search,about} from './browse.js';
+import {advanced,searchData,about} from './browse.js';
+import {search} from './search.js';
 
 const root=document.getElementById('app');
 const fromReader=!!document.getElementById('reader-data');
@@ -37,7 +38,6 @@ style.textContent=css;
 document.head.append(style);
 document.getElementById('paper')?.remove();
 document.getElementById('reader-style')?.remove();
-const titles={map:'基礎課程',advanced:'進階專題',search:'搜尋課程',tools:'研究工具',about:'資料說明'};
 const pages={bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
   const parts=location.hash?[]:location.pathname.replace(/\/$/,'').split('/').slice(2);
@@ -61,7 +61,7 @@ function route(){
 
   const [section,sub]=id.split('/');
   const tool=tools.find(t=>t[0]===(isLine?'line':id));
-  const active=tool?'tools':titles[section]?section:'map';
+  const active=tool?'tools':Object.hasOwn(titles,section)?section:'map';
   const title=tool?.[1]||titles[active];
   document.title=title+' · MTT 學堂';
   root.innerHTML=frame(active);
@@ -87,7 +87,7 @@ function route(){
   else if(kind==='equity') spectrum(el,key,hand,cut,...parts.slice(4));
   else if(kind==='board') familyIndex(el,key);
   else if(section==='advanced')el.innerHTML=advanced(sub);
-  else if(id==='search')search(el);
+  else if(id==='search')search(el,searchData());
   else if(id==='about')el.innerHTML=about();
   else if(id==='tools')el.innerHTML=toolIndex();
   else if(id==='solutions')solutions(el,parts);

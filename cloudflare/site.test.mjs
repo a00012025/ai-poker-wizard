@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from 'node:crypto';
 import {bundleSite} from "./bundle-site.mjs";
-import {library} from './study/catalog.js';
+import {library,core} from './study/catalog.js';
+import {matching} from './study/learning.js';
+import {census} from './study/coverage.js';
 import {depths} from './study/ladder.js';
 import nodes from './study/data.js';
 import {replay} from './study/notation.js';
@@ -100,6 +102,35 @@ test("study works from the product page without exposing query data or enabling 
   assert.equal((await open("/study.js", "HEAD")).body, null);
   assert.equal((await open("/study.js", "POST")).status, 405);
   assert.equal((await open("/study/nodes.json")).status, 404);
+});
+
+test('search index matches the public lessons and joint spot filters without downloading strategy data',async()=>{
+  const response=await open('/study/search.json');
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('content-type'),/application\/json/);
+  const data=await response.json();
+  const visible=library.filter(l=>!l.source);
+  assert.deepEqual(data.lessons.filter(l=>l.core).map(l=>l.id),visible.filter(l=>core.includes(l)).map(l=>l.id));
+  assert.deepEqual(data.positions,Object.values(nodes)[0].positions);
+  assert.deepEqual(data.depths,[...new Set(Object.values(nodes).map(n=>n.depth))].sort((a,b)=>a-b));
+  for(const spot of Object.values(data.nodes)){
+    assert.ok(!('url' in spot||'actions' in spot||'hands' in spot));
+  }
+  for(const filters of [{},{query:'7🔷6☘️5☘️'},{query:'765'},{query:'A5s',position:'BTN',depth:'30',mode:'ChipEV'},
+    {query:'泡沫',mode:'PKO'},{mode:'ICM',position:'SB'},{position:'BB',depth:'50',mode:'ChipEV'}]){
+    const ids=(lessons,spots)=>lessons.filter(l=>matching(l,spots,filters)).map(l=>l.id);
+    const expected=ids(visible,nodes);
+    assert.ok(expected.length,JSON.stringify(filters));
+    assert.deepEqual(ids(data.lessons,data.nodes),expected);
+  }
+});
+
+test('the directory publishes the same unique preflop counts as the bundled decisions',async()=>{
+  const {about}=await (await open('/study/topics.json')).json();
+  const {total,rows}=census(Object.values(nodes));
+  assert.ok(about.includes(total.toLocaleString('en-US')));
+  const counts=Array.from(about.matchAll(/<td>(\d+)<\/td>/g),m=>Number(m[1]));
+  assert.deepEqual(counts,Object.values(rows).flatMap(row=>Object.values(row)));
 });
 
 test('only a matching cached study script can skip downloading the solver data',async()=>{
