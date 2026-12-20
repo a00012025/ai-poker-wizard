@@ -66,11 +66,14 @@ test('the response lesson reaches equal and asymmetric first defences, each pric
   assert.deepEqual(series,new Set(['equal','near','far'].flatMap(k=>[k+'/early',k+'/late'])));
 });
 
-test('readers can follow UTG+1 along the ICM first-response path from its left neighbour to the small blind',()=>{
-  const list=collections.flatMap(c=>c.topics).find(t=>t.list[0].id==='approach-plus-lj')?.list;
+for(const [opener,first,seats] of [
+  ['UTG+1','approach-plus-lj',['LJ','HJ','CO','BTN','SB']],
+  ['LJ','approach-lojack-hijack',['HJ','CO','BTN','SB']],
+])test('readers can follow '+opener+' along the ICM first-response path to the small blind',()=>{
+  const list=collections.flatMap(c=>c.topics).find(t=>t.list[0].id===first)?.list;
   assert.ok(list);
   const states=list.map(l=>approachState(l.approachStudy.split('/')));
-  assert.deepEqual(states.map(s=>s.spot),['LJ','HJ','CO','BTN','SB'].map(seat=>seat+'-UTG+1'));
+  assert.deepEqual(states.map(s=>s.spot),seats.map(seat=>seat+'-'+opener));
   for(const [i,s] of states.entries()){
     assert.equal(readerData(list[i]).lesson.nodeIds[0],s.current.id);
     assert.deepEqual(s.points.map(p=>p.step),['chip','250','180','160','152']);
