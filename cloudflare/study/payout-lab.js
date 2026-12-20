@@ -5,19 +5,12 @@ import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
 import {selectControl,seats,bar,keyItems,facts,note} from './pair-grid.js';
 import {renderEvidence,approximate,matrixCells} from './evidence.js';
+import {payoutModels as models,payoutStart,payoutDecision as decision,payoutDecisionIds} from './payout-decisions.js';
 
-const models={
-  c30:'ChipEV',i25:'ICM 剩 25%',i15:'ICM 泡沫',ift:'ICM 決賽桌',
-  i25a:'ICM 剩 25% · 非等碼',p25:'PKO 剩 25% · 非等碼'
-};
 const colors={fold:actionColors.fold,pass:actionColors.call,raise:actionColors.raise,jam:actionColors.jam};
 const hands=matrixCells(nodes['c30-BTN']).map(c=>c.name);
 const percent=x=>x>0&&x<.0005?'＜0.1%':(100*x).toFixed(1)+'%';
 const names=items=>Object.fromEntries(items.map(x=>[x,x]));
-
-function decision(spot,seat,model){
-  return model+'-'+(spot==='first'?seat:spot==='limp'?'BB-limp':'BB-'+seat);
-}
 
 export function comparison(spot,seat,hand){
   const opener=spot==='limp'?'SB':seat;
@@ -97,12 +90,11 @@ export function payoutText(path){
 }
 
 export function payoutLab(el,path){
-  const state=(path&&parsePayout(path))||{spot:'first',seat:'SB',hand:'A5s',metric:'raise',model:'p25'};
+  const state=(path&&parsePayout(path))||{...payoutStart};
   function draw({picker,filter,scroll}={}){
-    const {spot,seat,hand,model}=state;
+    const {spot,seat,model}=state;
     const id=decision(spot,seat,model);
-    const ids=hand?Object.keys(models).map(k=>decision(spot,seat,k)):[id];
-    withDecisions(el,ids,()=>{
+    withDecisions(el,payoutDecisionIds(state),()=>{
       paint(picker===id);
       if(filter)el.querySelector('[data-filter="'+filter+'"]')?.focus({preventScroll:true});
       if(scroll)el.querySelector('.node-data').scrollIntoView({block:'start'});

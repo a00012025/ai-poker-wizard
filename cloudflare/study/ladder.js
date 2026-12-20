@@ -1,3 +1,4 @@
+import {firstLadder} from './tool-starts.js';
 import {options,parts,strategy,openingLabel,menus,depthLayout} from './opening-strategy.js';
 import {ladderInsight} from './comparison-insights.js';
 import {actionColors} from './action-colors.js';
@@ -59,7 +60,7 @@ export function ladderText(path){
 
 export function ladder(el,path){
   const preset=path&&parseLadder(path);
-  const state=preset||{book:'multi',seat:'BTN',hand:'',depth:17};
+  const state=preset||{...firstLadder};
   const names=items=>Object.fromEntries(items.map(v=>[v,v]));
   function draw({picker,focus,scroll}={}){
     const {book,seat,hand,depth}=state;

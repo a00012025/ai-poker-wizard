@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
-import {trees,treeText,starts,openingId} from './study/journey.js';
+import {journeyIndex,treeText} from './study/journey.js';
+
+const {trees,starts,openingId}=journeyIndex();
 
 test('the tree can list available openers before any hand weights have arrived',async()=>{
   const {indexStarts}=await import('./study/journey-select.js');

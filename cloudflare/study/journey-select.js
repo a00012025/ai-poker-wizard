@@ -109,8 +109,13 @@ function change(rows,current,field,value){
 }
 
 export function indexStarts(source){
-  const tables=new Map(),origins=new Map();
+  const tables=new Map(),origins=new Map(),children=new Map();
   for(const [id,n] of Object.entries(source)){
+    const parent=n?.parent;
+    if(parent){
+      if(!children.has(parent))children.set(parent,[]);
+      children.get(parent).push(id);
+    }
     if(!isOpener(n))continue;
     const key=treeOf(id);
     if(!tables.has(key))tables.set(key,describe(n,key));
@@ -133,6 +138,7 @@ export function indexStarts(source){
     return origins.get(id)||null;
   }
   return {origin,starts:[...origins.keys()],trees:Object.fromEntries(rows.map(r=>[r.key,r.name])),
+    childrenOf:id=>children.get(id)||[],
     openingId:(tree,seat)=>tables.get(tree)?.roots[seat],
     options:current=>options(rows,current),
     change:(current,field,value)=>change(rows,current,field,value)};

@@ -7,9 +7,11 @@ import {courseMap} from './study/course-map.js';
 import {openingCourse} from './study/opening-course.js';
 import {depths} from './study/ladder.js';
 import {matrixCells} from './study/evidence.js';
-import {starts} from './study/journey.js';
+import {journeyIndex} from './study/journey.js';
 import fields from './study/field-tables.json' with {type:'json'};
 import nodes from './study/data.js';
+
+const {starts}=journeyIndex();
 
 test('the first chapter exposes the optional depth sequence without changing the required next topic',()=>{
   const path=collections[0].topics.find(t=>t.list.includes(openingCourse[0]));

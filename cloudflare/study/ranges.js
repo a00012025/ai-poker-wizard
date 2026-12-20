@@ -1,3 +1,4 @@
+import {firstPair} from './tool-starts.js';
 import {frequencies,nearby,exampleHand,tone,response,percent,ratePair,evComparison} from './comparison-insights.js';
 import {historyText} from './notation.js';
 import {sizeComparison,sizeText,sizePanel} from './size-response.js';
@@ -206,7 +207,7 @@ export function ranges(el,parts){
   const selected=extraPreset(parts);
   const views={};
   if(selected)views[selected.kind]=selected;
-  const s=preset||{depth:30,level:'2',metric:'shove',opener:'BTN',defender:'BB',axis:'opener'};
+  const s=preset||{...firstPair};
   let hand=preset?.hand;
   let category=selected?.kind||'pair';
   function render(){

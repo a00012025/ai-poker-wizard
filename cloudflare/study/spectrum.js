@@ -1,3 +1,4 @@
+import {firstBoard} from './tool-starts.js';
 import {dealPanel,dealControls,dealPlayback} from './deal-panel.js';
 import {pairedView,inDeal} from './deal-projection.js';
 import {fraction,dealMethod} from './deal-story.js';
@@ -30,7 +31,6 @@ export function distribution(list){
   return bins.map(n=>+n.toFixed(8));
 }
 
-const initial='c30-BTN-Ks7s2s';
 const pct=n=>(n*100).toFixed(1)+'%';
 function deal(series,colors=[]){
   return orderedPlayers(series).map(([pos,player],i)=>{
@@ -284,7 +284,7 @@ function shell(mode,cut){
   </section>`;
 }
 
-export function renderSpectrum(el,start=initial,...selection){
+export function renderSpectrum(el,start=firstBoard,...selection){
   // A pinned combo is validated against actual rows, after its flop has loaded.
   const ids=Object.hasOwn(data,start)?[start]:[];
   return withDecisions(el,ids,()=>openSpectrum(el,start,...selection));

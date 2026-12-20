@@ -1,3 +1,4 @@
+import {initialAssets} from './study/first-assets.js';
 import {studyText} from './study/documents.js';
 import {frame} from './study/navigation.js';
 import {topicData,searchData} from './study/browse.js';
@@ -9,6 +10,7 @@ import {tableStyle} from './study/table-style.js';
 import {readingStyle} from './study/reading-style.js';
 import {figureStyle} from './study/figure-style.js';
 
+const preload=initialAssets(STUDY_PATHS,STUDY_DATA.$chunks);
 const directories=new Map([
   ['/study/topics.json',()=>topicData(STUDY_COVERAGE)],
   ['/study/search.json',searchData],
@@ -52,7 +54,7 @@ function studyPage(path,doc){
     // before the interactive controls have their handlers.
     page=page.replace(/<(button|input|select)\b/g,'<$1 inert data-pending');
     const state=lesson?readerData(lesson):{chapters:chapters.map((_,i)=>syllabus(i))};
-    const json=JSON.stringify({...state,doc,aliases:library.map(l=>l.id)}).replaceAll('<','\\u003c');
+    const json=JSON.stringify({...state,doc,preload:preload.reader(state.lesson),aliases:library.map(l=>l.id)}).replaceAll('<','\\u003c');
     payload='<script type="application/json" id="reader-data">'+json+'</script>';
   }
   return `<!doctype html><html lang="zh-Hant"><head>
@@ -64,7 +66,7 @@ function studyPage(path,doc){
 <meta name="description" content="依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。">
 <style id="reader-style">${layout}${lesson?tableStyle+readingStyle+figureStyle:''}</style>
 <style id="paper">.support{display:none}[data-pending]{opacity:.6}</style>
-${light?'':STUDY_BOOT.map(href=>`<link rel="preload" as="fetch" href="${href}" crossorigin>`).join('')}
+${light?'':preload.direct(path).map(href=>`<link rel="preload" as="fetch" href="${href}" crossorigin>`).join('')}
 <script type="module" src="/study.js${light?'?reader=1':''}"></script></head>
 <body><div id="app">${page}</div>${payload}</body></html>`;
 }

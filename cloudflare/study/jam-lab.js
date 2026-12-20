@@ -1,3 +1,4 @@
+import {firstJam as start} from './tool-starts.js';
 import {readJam,selectJam,jamHands,jamEdges,jamScenario,nearestJam,jamSpots} from './jam-pressure.js';
 import {pct,combosText,compareFolds,baselineNote,signed,question,setting,priceRule,directRead,reaction,method} from './jam-text.js';
 import {share} from './share.js';
@@ -6,7 +7,6 @@ import nodes from './data.js';
 import {actionColor} from './action-colors.js';
 import {actionLabel} from './evidence.js';
 
-const start=['jam','30','CO','BTN','AJo'];
 const options=(items,active,label=v=>v)=>items.map(v=>
   `<option value="${v}"${v===active?' selected':''}>${label(v)}</option>`).join('');
 const distinct=arr=>[...new Set(arr)];
