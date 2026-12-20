@@ -1,6 +1,7 @@
-import {describe,historyText,replay,stageText,boardText,inlineCards,optionCards} from './notation.js';
+import {describe,historyText,replay,stageText,boardText,inlineCards,optionCards,suits} from './notation.js';
 import {actionColor} from './action-colors.js';
 import {icon} from './navigation.js';
+import {potGuide,potNavigator} from './pot-history.js';
 import {planReplay,tableMotion} from './replay-motion.js';
 
 export function sceneAt(node,step){
@@ -79,9 +80,12 @@ export function tableChoices(nodes){
 export function tableMarkup(nodes,opening){
   const n=nodes[0],scene=sceneAt(n);
   const options=opening?.seats||(nodes.length>1&&tableChoices(nodes));
-  const label=opening?'換座位':'切換情境';
+  const select=options&&`<select aria-label="切換牌局情境">${options.map((name,i)=>`<option value="${i}">${opening?'':(i+1)+'. '}${optionCards(name)}</option>`).join('')}</select>`;
+  const choice=opening?`<label>換座位${select}</label>`:options?
+    `<label>切換情境<span class="scene-select"><span class="scene-choice" aria-hidden="true">${inlineCards('1. '+options[0])}</span>${icon('down',16)}${select}</span></label>`:
+    '<b>牌局推演</b>';
   return `<div class="replay">
-    <div class="replay-head${opening?' first-in-head':''}">${options?`<label>${label}<select aria-label="切換牌局情境">${options.map((name,i)=>`<option value="${i}">${opening?'':(i+1)+'. '}${optionCards(name)}</option>`).join('')}</select></label>`:'<b>牌局推演</b>'}
+    <div class="replay-head${opening?' first-in-head':''}">${choice}
       ${opening?.control||''}<span class="table-note">${note(n,opening)}</span></div>
     <div class="snapshot">${tableScene(scene,opening)}</div>
     <div class="playback" ${scene.count?'':'hidden'}>
@@ -94,6 +98,7 @@ export function tableMarkup(nodes,opening){
       <button type="button" data-step="-1" aria-label="上一步">${icon('next',16)}</button>
       <button type="button" data-step="1" aria-label="下一步">${icon('next',16)}</button>
     </div>
+    <div class="pot-guide">${potGuide(planReplay(n))}</div>
     <div class="table-caption">
       <div aria-hidden="true"></div>
       <div class="table-line" aria-live="polite">${inlineCards(line(n,scene,opening))}</div>
@@ -167,13 +172,30 @@ function playbackRate(speed){
   return ()=>rates[rate];
 }
 
-function player(bar,{render,motion}){
+function player(bar,{render:drawScene,motion}){
   const [play,speed,prev,next]=bar.querySelectorAll('button');
   const rate=playbackRate(speed);
   const slider=bar.querySelector('input');
   const [fill,cursor]=bar.querySelectorAll('.scrub i');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let node,plan,step,position,frame=null,elapsed,lastTime,manual;
+  let node,plan,step,position,frame=null,elapsed,lastTime,manual,shown;
+  const guide=potNavigator(bar.nextElementSibling,step=>{
+    if(reduced.matches){seek(step);return}
+    seek(Math.max(0,step-1));
+    start();
+  },step=>{
+    if(reduced.matches){seek(step);return}
+    seek(step-1);
+    manual={to:step,dir:1,speed:rate()};
+    start();
+  });
+  function render(node,scene,force){
+    if(scene!==shown){
+      shown=scene;
+      guide.update(scene);
+    }
+    drawScene(node,scene,force);
+  }
 
   function stop(){
     if(frame!==null)cancelAnimationFrame(frame);
@@ -265,6 +287,7 @@ function player(bar,{render,motion}){
   return n=>{
     node=n;
     plan=planReplay(n);
+    guide.load(plan);
     step=undefined;
     slider.max=plan.steps.length-1;
     bar.hidden=!plan.duration;
@@ -277,7 +300,11 @@ export function table(el,nodes,opening){
   const select=el.querySelector('.replay-head select');
   const load=player(el.querySelector('.playback'),tableView(el,opening));
   function choose(index){
-    if(select)select.value=index;
+    if(select){
+      select.value=index;
+      const choice=el.querySelector('.scene-choice');
+      if(choice)choice.innerHTML=inlineCards(select.selectedOptions[0].text.replaceAll('♠\uFE0E',suits.s));
+    }
     const node=opening?opening.node(index):nodes[index];
     el.querySelector('.table-note').textContent=note(node,opening);
     load(node);

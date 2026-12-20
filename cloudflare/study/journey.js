@@ -1,6 +1,7 @@
 import {boundary,thinRange} from './insights.js';
 import {rankDraws} from './postcombo.js';
 import {events,boardText,historyText,stageText,inlineCards} from './notation.js';
+import {potText} from './pot-history.js';
 import {table} from './table.js';
 import {actionColor} from './action-colors.js';
 import {depths} from './ladder.js';
@@ -157,6 +158,7 @@ export function treeText(parts){
   const text=['# 行動樹 · '+n.mode+' · '+n.actor+' '+n.depth+'bb · '+hand,
     stageText(n)+' · 底池 '+n.pot+'bb · '+(boardText(n.board)||'翻前'),
     n.positions.map((p,i)=>p+' '+n.stacks[i]+'bb').join(' / '),
+    potText(n),
     '每一站都從當下行動者的範圍另選示例牌。路徑記錄的是行動，無法從示例牌還原對手底牌。',
     '## 如何走到這裡',trail(id)||'翻前第一家，尚無行動。',
     '## '+n.actor+' 拿 '+hand+' 怎麼打？',comparison(n,hand,rows,pick)];

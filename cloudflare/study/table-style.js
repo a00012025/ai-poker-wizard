@@ -4,6 +4,14 @@ export const tableStyle=`
 .replay-head{justify-content:space-between;margin-bottom:14px}
 .replay-head label{font-size:14px;white-space:nowrap;font-weight:600}
 .replay-head select{display:block;width:100%;max-width:100%;padding:9px 10px;color:var(--fg);font-weight:500;font-size:15px;text-overflow:ellipsis}
+.scene-select{position:relative;display:flex;gap:8px;align-items:center;min-width:0;max-width:100%;min-height:44px;
+  background:var(--well);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.replay-head .scene-select select{position:absolute;inset:0;height:100%;opacity:0;margin:0;cursor:pointer}
+.scene-choice{display:block;min-width:0;color:var(--fg);white-space:normal;text-wrap:pretty;overflow-wrap:anywhere;
+  font-size:15px;font-weight:500;line-height:1.55}
+.scene-select:has(select:focus-visible){outline:2px solid var(--mint);outline-offset:3px}
+.scene-select svg{flex:none;color:var(--mint)}
+.scene-select:hover{border-color:var(--mint)}
 .table-note{color:var(--dim);font-size:14px;white-space:nowrap}
 .table-scene{
   --seat-w:clamp(66px,16cqi,96px);--seat-h:clamp(46px,11cqi,57px);--card-w:clamp(25px,10.8cqi,48px);
@@ -67,6 +75,44 @@ export const tableStyle=`
 .w4,.w5,.w6{top:calc(100% - var(--row) - var(--seat-h)/2 - 18px)}
 .w0,.w6{left:26%}.w1,.w5{left:50%}.w2,.w4{left:74%}
 .w3,.w7{top:50%}.w3{left:calc(100% - var(--seat-w) - 22px)}.w7{left:calc(var(--seat-w) + 22px)}
+.pot-nav{display:flex;align-items:center;gap:4px;margin-top:7px;border-bottom:1px solid var(--line);padding-bottom:5px}
+.pot-nav button,.pot-history button{background:none;font-size:14px;min-height:44px;color:var(--dim);border:0;font-weight:600}
+.pot-nav button{display:flex;align-items:center;justify-content:center;gap:3px;padding:4px 9px;white-space:nowrap}
+.pot-nav button:hover,.pot-nav button[aria-current=true],.pot-nav button[data-pot-toggle]{color:var(--mint)}
+.pot-nav button[data-pot-toggle]{margin-left:auto}
+.pot-nav button[aria-expanded=true] svg{transform:rotate(180deg)}
+.street-track{display:flex;gap:5px;align-items:center}
+.street-track button{position:relative;min-width:42px}
+.street-track button:after{content:"";position:absolute;bottom:0;width:70%;height:2px;border-radius:3px;background:currentColor;transform:scaleX(0)}
+.street-track button[aria-current=true]:after{transform:scaleX(1)}
+.street-track button:first-child:before{content:"";height:11px;width:9px;background:currentColor;
+ clip-path:polygon(0 0,100% 50%,0 100%);margin-right:6px}
+.pot-history{font-size:14px;font-variant-numeric:tabular-nums;background:var(--well);border-radius:0 0 12px 12px;padding:12px 18px}
+.pot-history[hidden]{display:none}
+.replay .pot-history p{font-size:14px;line-height:1.65;color:var(--dim);margin:6px 0 12px}
+.pot-history strong{display:block;padding:13px 4px 6px;font-size:14px;color:var(--fg);line-height:1.7}
+.payment-head,.pot-history button{width:100%;padding:4px 7px;display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,22%) minmax(60px,20%);align-items:center;text-align:right;gap:3px;color:var(--dim)}
+.pot-history :is(span,b){font-variant-numeric:tabular-nums}
+.pot-history span:first-child{text-align:left}
+.pot-history button{padding-block:8px;row-gap:5px;font-weight:500;line-height:1.35;min-width:0}
+.pot-history button:is(:hover,:focus-visible,[aria-current=true]){background:var(--paper);color:var(--fg)}
+.pot-history button[data-paid=true] b{color:var(--fg)}
+.pot-meter{display:flex;grid-column:1/-1;border-radius:3px;overflow:hidden;background:var(--line);height:5px}
+.pot-meter i:first-child{background:var(--dim)}
+.pot-meter i+i{background:var(--ink);transform-origin:left center}
+[data-paid=false] .pot-meter{opacity:.42}
+@media(prefers-reduced-motion:no-preference){
+ .pot-nav button:after,.pot-nav button svg{transition:transform .2s ease-out}
+ .pot-meter{transition:opacity .2s}
+ .pot-nav button,.pot-history button{transition:background-color .14s,color .14s,transform .14s}
+ .pot-guide button:active{transform:scale(.97)}
+}
+@container replay (max-width:380px){
+ .pot-nav button{padding-inline:3px}
+ .street-track{gap:0}
+ .pot-history{padding:9px 6px}
+ .payment-head,.pot-history button{padding-inline:3px;font-size:13px}
+}
 .table-caption{display:grid;font-size:15px;color:var(--fg);margin:12px 0 0;line-height:1.8;text-wrap:pretty;font-weight:500}
 .table-caption>*{grid-area:1/1}
 .table-caption [aria-hidden=true]{visibility:hidden}
@@ -103,6 +149,7 @@ export const tableStyle=`
   .replay-head:has(select){display:block}
   .replay-head label{display:block;white-space:normal}
   .replay-head select{margin-top:5px;font-size:16px}
+  .scene-select{justify-content:space-between;margin-top:5px}
   .replay-head:has(select) .table-note{display:none}
   .table-scene{--seat-w:clamp(64px,22cqi,82px)}
   .place span{font-size:12px;letter-spacing:-.04em}

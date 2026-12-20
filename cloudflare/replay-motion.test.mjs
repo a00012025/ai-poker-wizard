@@ -45,3 +45,31 @@ test('one slider step can replay a run of folds in seat order without revealing 
   assert.deepEqual(beats.slice(0,5).map(b=>b.to.seats.filter(s=>s.out).length),[1,2,3,4,5]);
   assert.deepEqual(beats.filter(b=>b.action.deal).map(b=>[b.from.board,b.to.board]),[['','7d6c5c'],['7d6c5c','7d6c5c2h']]);
 });
+
+test('street shortcuts and chip payments use the original decision clock, with no duplicate blinds or calls',async()=>{
+  const {planReplay}=await import('./study/replay-motion.js');
+  const {potHistory}=await import('./study/pot-history.js');
+  const {streets,paid}=potHistory(planReplay(nodes['xr-2h']));
+  assert.deepEqual(streets.map(s=>[s.street,s.step,s.pot,s.behind]),[
+    [0,0,2.5,null],[1,5,5.7,27.9],[2,10,19.9,20.8]
+  ]);
+  assert.deepEqual(paid.map(p=>[p.street,p.seat,p.add,p.total,p.step]),[
+    [0,'BTN',2.1,4.6,2],[0,'BB',1.1,5.7,4],
+    [1,'BTN',1.9,7.6,7],[1,'BB',7.1,14.7,8],[1,'BTN',5.2,19.9,9],
+  ]);
+  const blind=potHistory(planReplay(nodes['bc80-C-R3.5-R11-R25-RAI']));
+  assert.deepEqual(blind.paid.map(p=>p.add),[.5,2.5,10,21.5,69]);
+  const open=potHistory(planReplay(nodes['c30-BTN']));
+  assert.deepEqual(open.paid,[]);
+});
+
+test('pot histories pair the paid amount and street-start effective stack with the decision export',async()=>{
+  const {studyText}=await import('./study/documents.js');
+  for(const path of ['tree/xr-2h/76s','spot/xr-2h/76s']){
+    const md=studyText('/study/'+path);
+    assert.match(md,/BTN 跟注.*5\.2bb.*19\.9bb/);
+    assert.match(md,/轉牌.*19\.9bb.*20\.8bb.*1\.05/);
+    assert.doesNotMatch(md,/翻前.*SPR [\d.]+/);
+  }
+  assert.doesNotMatch(studyText('/study/spot/c30-UTG/76s'),/SPR|本次投入/);
+});
