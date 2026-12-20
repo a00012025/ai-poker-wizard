@@ -47,6 +47,21 @@ test('only marked equities disclose the original non-complementary sum, recalcul
   assert.doesNotMatch(studyText('/study/spot/'+root),/99\.99877/);
 });
 
+test('a rounded 100% total can still need a per-seat turn replay',t=>{
+  const turn='c20-BTN-Ad6s2h-X-vs-R3-C-9c-X';
+  const reported={BTN:.580985024};
+  set(t,charts[turn],'reportedEquity',reported);
+  for(const BB of [.419015,.419014976]){
+    reported.BB=BB;
+    const text=studyText('/study/equity/'+turn+'/QQ/80');
+    assert.doesNotMatch(text,/100(?:\.0+)?%[^。]*不符/);
+    assert.match(text,/四捨五入/);
+    assert.match(text,/逐手加權/);
+    assert.match(text,/枚舉[^。]*44 張河牌/);
+    assert.match(text,/策略.*EV.*原解/);
+  }
+});
+
 test('the corrected BB check still shows its own rarity and only one audit on the active comparison',t=>{
   const path='/study/compare-flops/board/c30-BB3/aceWet/ip/all';
   const text=studyText(path),html=explorer(t,path);

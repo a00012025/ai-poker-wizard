@@ -108,6 +108,49 @@ def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, upstrea
     assert replay_reviewed(raw, params, pytest.fail) is raw
 
 
+def test_20bb_turn_reply_needs_exact_replay_at_the_fifth_decimal_boundary():
+    from src.study.deals import _point
+
+    params = dict(
+        gametype="MTTMRonlyGeneral", depth=20.125, board="Ad6s2h9c",
+        preflop_actions="F-F-F-F-F-R2-F-C", flop_actions="X-R3-C", turn_actions="X-R6.3",
+    )
+    node = dict(board=params["board"], depth=20, line=[
+        params["preflop_actions"], params["flop_actions"], params["turn_actions"],
+    ])
+    # Compress each seat to its original reach-weighted mean. The reported
+    # sum passes, but BB's mean and total straddle the five-place boundary.
+    reported = {"BTN": 0.580985024, "BB": 0.419015}
+    observed = {"BTN": 0.580985023598728, "BB": 0.41901499966324723}
+    # Independent eval7, 118,803 compatible pairs and all 44 rivers per pair.
+    exact = {"BTN": 0.5809850240915048, "BB": 0.41901497590849524}
+    raw = snapshot()
+    raw["game"].update(board=params["board"], active_position="BB")
+    raw["action_solutions"][0]["action"]["code"] = "C"
+    for p in raw["players_info"]:
+        seat = p["player"]["position"]
+        p["total_eq"] = reported[seat]
+        p["hand_eqs"] = [observed[seat] if w else None for w in p["range"]]
+    with pytest.raises(ValueError, match="Joint-deal equity"):
+        _point(node, raw)
+
+    def counted(query):
+        return {
+            seat: {"equity": exact[seat], "hands": {c: exact[seat] for c, _ in rows}}
+            for seat, rows in query["players"].items()
+        }
+
+    corrected = replay_reviewed(raw, params, counted)
+    replay = _point(node, corrected)
+    assert replay["players"]["BB"]["equity"] == exact["BB"]
+    assert corrected["reportedEquity"] == reported
+    assert corrected["action_solutions"] == raw["action_solutions"]
+    for change in ({"turn_actions": "X-R6.25"}, {"flop_actions": "X-R1.8"}):
+        assert replay_reviewed(raw, params | change, pytest.fail) is raw
+    raw["players_info"][0]["total_eq"] += 1e-9
+    assert replay_reviewed(raw, params, pytest.fail) is raw
+
+
 def test_a_changed_solver_snapshot_must_be_independently_reviewed_again():
     raw = snapshot()
     raw["players_info"][0]["total_eq"] = 0.53352278

@@ -7,7 +7,7 @@ from src.study.deals import _verify_total
 
 # Each entry locks the unaltered source and the independently enumerated
 # probability. Unknown discrepancies continue to fail the normal validation.
-# Each audit uses all 990 runouts per compatible pair, including split pots.
+# Audit all 990 flop runouts or 44 rivers per compatible pair, including splits.
 _REVIEWED = {
     # 66,798 compatible pairs before the button acts.
     ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-R8.2-C", "Ah6d4h", "X", ""): (
@@ -31,6 +31,12 @@ _REVIEWED = {
     ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-R8.2-C", "KhTd5h", "X-R1.8", ""): (
         {"BB": 0.394985746, "BTN": 0.605015727},
         {"BB": 0.39498424224897327, "BTN": 0.6050157577510262},
+    ),
+    # 118,803 pairs on the turn. BB's original weighted hand average
+    # 0.41901499966324723 and reported total round to different fifth places.
+    ("MTTMRonlyGeneral", 20.125, "F-F-F-F-F-R2-F-C", "Ad6s2h9c", "X-R3-C", "X-R6.3"): (
+        {"BTN": 0.580985024, "BB": 0.419015},
+        {"BTN": 0.5809850240915049, "BB": 0.41901497590849474},
     ),
 }
 _FIELDS = ("gametype", "depth", "preflop_actions", "board", "flop_actions", "turn_actions")
