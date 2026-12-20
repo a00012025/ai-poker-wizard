@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {boardText} from './notation.js';
 import {handClass} from './hand-classes.js';
@@ -40,12 +41,6 @@ function gap(id,c,first=betCode(id),other='X'){
 function evidence(id,combo,...comparisons){
   const nodeIds=[...new Set([id,...comparisons].flatMap(k=>[before(k),k]))];
   return {replyStudy:{id,combo},nodeIds,focus:handClass(combo),spectrum:before(id)};
-}
-
-// The landing page needs only the article metadata, not every decoded range.
-function chart(label,build,insight,colors=null,unit='%',after=1){
-  let rows;
-  return {label,insight,colors,unit,after,get rows(){return rows??=build()}};
 }
 
 export const replyLessons=[

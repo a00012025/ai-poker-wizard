@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {familyBoards,familySpots} from './family-compare.js';
 import {handClass} from './hand-classes.js';
@@ -68,10 +69,6 @@ const heartDraw=c=>c[1]==='h'&&c[3]==='h';
 const flush=c=>c[1]==='s'&&c[3]==='s';
 const nutDraw=c=>c.includes('As')&&!flush(c);
 
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 function lesson(key,combo,lead,boards,{tags,sections,replies=[],...copy}){
   const nodeIds=[...new Set([lead,...boards.flatMap(b=>Object.values(b)),...replies])];
   const [,a,b,board,x]=lead.split('-');

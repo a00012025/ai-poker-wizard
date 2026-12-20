@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {jointDeal} from './deal-mass.js';
 import {handClass} from './hand-classes.js';
@@ -65,11 +66,6 @@ function sensitivity(){
 function evidence([co,lj],combo){
   const nodeIds=[nodes[lj].parent,lj,nodes[co].parent,co];
   return {nodeIds,spectrum:nodeIds[0],focus:handClass(combo),replyStudy:{id:lj,combo}};
-}
-
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
 }
 
 export const fourBoundaryLessons=[

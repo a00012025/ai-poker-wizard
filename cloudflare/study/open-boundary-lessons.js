@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {jointDeal} from './deal-mass.js';
 import {handClass} from './hand-classes.js';
@@ -23,11 +24,6 @@ const noPair=(r,board)=>r.combo[0]!==r.combo[2]&&![...ranks(r)].some(x=>board.in
 function example(id,combo,...others){
   const nodeIds=[id,...others].flatMap(k=>[parent(k),k]);
   return {nodeIds,focus:handClass(combo),spectrum:parent(id),replyStudy:{id,combo}};
-}
-
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:0,get rows(){return rows??=build()}};
 }
 
 // BB knows both of its cards. Each compatible betting hand keeps its own
@@ -71,7 +67,7 @@ export const openBoundaryLessons=[
       ],chart:chart('A❤️J❤️ 打 1.15bb，大盲回應後還有多少攤牌勝率？',()=>[
         ...bySeat(king,'被跟',id=>pct(replyEquity(id,'AhJh').call.equity)),
         ...bySeat(king,'被加注',id=>pct(replyEquity(id,'AhJh').raise.equity)),
-      ],'如果大盲把不少沒成對的牌拿去加注，跟注反而會留下更多一對。遇到加注時底池變大，對手的牌卻不一定比較常贏 AJ。')},
+      ],'如果大盲把不少沒成對的牌拿去加注，跟注反而會留下更多一對。遇到加注時底池變大，對手的牌卻不一定比較常贏 AJ。',null,'%',0)},
       {title:'坐到大盲，拿 A♠️5♠️ 能抓到誰？',paragraphs:[
         '現在看不到對手的底牌了。LJ 翻前開約 25%，BTN 開約 49%。從各自開池的牌裡，只留下有打這一注的部分，扣掉用到 A♠️ 或 5♠️ 的組合。先挑兩群看，一群是踢腳比 5 大、還沒中對的 A 高，另一群是 Q 高以下的散牌。',
         '更好的 A 高其實從 45 組增加到 62 組。可是整個小注範圍從 207 組擴到 421 組，Q 高以下的散牌就多了約 116 組。面對 BTN，大盲光靠這張 A 就能領先更多牌，A♠️5♠️ 的攤牌勝率從 34.6% 上升到 44.3%。',
@@ -79,14 +75,14 @@ export const openBoundaryLessons=[
       ],chart:chart('大盲拿 A♠️5♠️，兩群牌各占小注範圍多少？',()=>[
         ...bySeat(king,'更好 A 高',id=>share(bets(id,'As5s'),r=>/^A[QJT986]$/.test(ranks(r)))),
         ...bySeat(king,'Q 高以下',id=>share(bets(id,'As5s'),r=>noPair(r,'AK72'))),
-      ],'像 A9、AT 會壓住 A5，A7 已經中對，另外計算。兩欄都只比較散牌，能直接看出 A5 靠踢腳輸掉的牌和靠 A 贏下的牌各有多少。')},
+      ],'像 A9、AT 會壓住 A5，A7 已經中對，另外計算。兩欄都只比較散牌，能直接看出 A5 靠踢腳輸掉的牌和靠 A 贏下的牌各有多少。',null,'%',0)},
       {title:'A5 少加了，大盲拿什麼牌補上？',paragraphs:[
         '大盲整體對 LJ 約有 23% 加注，對 BTN 增到 28%。單看 A♠️5♠️ 卻完全相反。再挑一手 8❤️7❤️，已經有第二對，面對 AJ 或 QT 時都領先，卻也都可能被一張轉牌反超。',
         '直覺會覺得 BTN 的小注裡，兩張高牌占比更高。實際扣掉 8❤️7❤️ 再數，兩張都比 8 大、沒配對也沒中 K 的牌，從 LJ 的 43% 降到 BTN 的 30%。更值得注意的是，眼下能贏這對 7 的牌也從 35% 降到 28%。加注可以保護這對 7，對手手上也比較少有能壓住它的成牌。',
         '還要回頭看翻前。8❤️7❤️ 對 LJ 全跟，對 BTN 只有 64% 跟，其餘加到 8.2bb。所以對 BTN 的 72% 加注，折回最初拿到這手牌時，大約只貢獻 0.46 組。出現得少，出現後卻打得很積極。',
       ],chart:chart('大盲面對 1.15bb，兩手牌各有多常過牌加注？',()=>[
         ...['As5s','8h7h'].flatMap(bb=>king.map(id=>[boardText(bb)+' 對 '+opener(id),bbRate(id,bb,'R')])),
-      ],'A♠️5♠️ 對 BTN 有九成跟注，但跟注和加到 3.8bb 的 EV 相差不到 0.002bb。最高頻行動的 EV 略低，可能來自解算收斂誤差。','raise')},
+      ],'A♠️5♠️ 對 BTN 有九成跟注，但跟注和加到 3.8bb 的 EV 相差不到 0.002bb。最高頻行動的 EV 略低，可能來自解算收斂誤差。','raise','%',0)},
       {title:'回到 AJ，數一遍大盲實際跟了哪些牌',paragraphs:[
         '再固定開池者拿 A❤️J❤️。如果大盲一手牌只有六成走到翻牌，又只有一半願意跟這筆小注，就算 0.3 組。把口袋對和有中 K、7、2 的牌放一邊，其餘散牌放另一邊。',
         '兩邊跟注的總量都在 245 組附近，裡面的散牌卻從三成變成將近一半。光是 AJ 現在壓住的 A6、A5、A4、A3，就從約 5 組增到 28 組。這才看得出同樣被跟，兩手 AJ 到轉牌時面對的考驗差在哪裡。',
@@ -96,7 +92,7 @@ export const openBoundaryLessons=[
         return [false,true].flatMap(loose=>calls.map((rows,i)=>[
           opener(king[i])+(loose?' 散牌':' 至少一對'),round(mass(rows.filter(r=>noPair(r,'K72')===loose)))
         ]));
-      },'大盲跟注的牌裡，單純一對 7 從約 66 組降到 56 組。AJ 少碰到十組現在贏它的牌，還多碰到一批踢腳比它差的 A 高。','call','組')},
+      },'大盲跟注的牌裡，單純一對 7 從約 66 組降到 56 組。AJ 少碰到十組現在贏它的牌，還多碰到一批踢腳比它差的 A 高。','call','組',0)},
     ],
     rule:'面對小注，先找跟注就能贏的散牌，再看自己的中對加注時，對方有多少更好的成牌能接。兩群牌可能朝相反方向調整。',
     transfer:'同樣面對 BTN 打 1.15bb，大盲拿 8❤️7❤️，翻牌改成 J❤️9🔷7☘️。除了配到 7，還多了來一張 T 就成順的機會，也要積極加注嗎？',
@@ -118,7 +114,7 @@ export const openBoundaryLessons=[
         ['4❤️ 對 LJ 棄牌',bbRate(queens[0],'As4h','F')],
         ['4❤️ 對 BTN 跟注',bbRate(queens[1],'As4h','C')],
         ...queens.map(id=>['A❤️ 對 '+opener(id)+' 加注',bbRate(id,'Ah4s','R')]),
-      ],'前兩列都是 A♠️4❤️。換成 A❤️4♠️ 看後兩列，面對兩個位置的加注率都超過九成。表裡的加注合併所有尺寸。',['fold','call','raise','raise'])},
+      ],'前兩列都是 A♠️4❤️。換成 A❤️4♠️ 看後兩列，面對兩個位置的加注率都超過九成。表裡的加注合併所有尺寸。',['fold','call','raise','raise'],'%',0)},
       {title:'一樣有八成八打小注，口袋對占多少？',paragraphs:[
         '先坐回大盲拿 A♠️4❤️。對方有 55，你雖然有一張 A，仍然輸給 Q 和 5 兩對。對方有 KJ，現在就贏他。算完這兩群，才知道這張 A 有多少攤牌價值。',
         '兩個位置下注的口袋對都在 48 組附近，差距不到兩組。但扣掉你手上的牌，LJ 總共約有 225 組打小注，BTN 則有 448 組。面對 BTN，光靠 A 踢腳就領先的那群牌占了快一半。',
@@ -126,7 +122,7 @@ export const openBoundaryLessons=[
       ],chart:chart('大盲拿 A♠️4❤️，開池者的 1.15bb 裡有什麼牌？',()=>[
         ...bySeat(queens,'口袋對',id=>share(bets(id,'As4h'),r=>r.combo[0]===r.combo[2]&&r.combo[0]!=='Q')),
         ...bySeat(queens,'K 踢腳以下',id=>share(bets(id,'As4h'),r=>noPair(r,'AQ6'))),
-      ],'口袋對這欄含 66，四條 QQ 另計。另一欄只數沒口袋對、沒拿到 Q 或 6，也沒有 A 的牌。像 KJ、T9 都在裡面。')},
+      ],'口袋對這欄含 66，四條 QQ 另計。另一欄只數沒口袋對、沒拿到 Q 或 6，也沒有 A 的牌。像 KJ、T9 都在裡面。',null,'%',0)},
       {title:'換成 A❤️4♠️，哪些同花聽牌會消失？',paragraphs:[
         '固定對手位置，逐組數下注者拿兩張紅心的牌。手裡有 A❤️，就排除 A❤️K❤️、A❤️J❤️ 這類現在只差一張就能做成最大同花的牌。可是把 4❤️ 換走，原先被它擋住的組合也得放回去。',
         '對 LJ，拿掉 A❤️ 開頭的 7.87 組之後，沒有一組帶 4❤️ 的雙紅心能補回來。對 BTN，雖然拿掉了 8.12 組，卻放回 K❤️4❤️、J❤️4❤️、T❤️4❤️、5❤️4❤️ 合計約 3.46 組，淨減少的反而比較少。',
@@ -134,7 +130,7 @@ export const openBoundaryLessons=[
       ],chart:chart('大盲交換花色，對手小注裡還剩多少雙紅心？',()=>queens.flatMap(id=>['As4h','Ah4s'].map(bb=>[
         opener(id)+(bb==='As4h'?' 對 4❤️':' 對 A❤️'),
         round(mass(bets(id,bb).filter(r=>r.combo[1]==='h'&&r.combo[3]==='h')))
-      ])),'兩邊拿 A❤️ 都更常加注，卻擋掉不同數量的同花聽牌。光數少了幾組，還解釋不了哪手更適合加注，得把自己的後續勝算也放進來。',null,'組')},
+      ])),'兩邊拿 A❤️ 都更常加注，卻擋掉不同數量的同花聽牌。光數少了幾組，還解釋不了哪手更適合加注，得把自己的後續勝算也放進來。',null,'組',0)},
       {title:'換成下注者拿 TT，大盲加得多就更危險嗎？',followCombo:'TsTc',paragraphs:[
         '現在固定開池者拿 T♠️T☘️ 打 1.15bb。兩張 T 都沒擋紅心，大盲拿 Q 當然領先，只有一對 6 加上公對就落後。從 LJ 開會碰到約 27% 加注，從 BTN 開卻碰到約 35%。大盲加得更勤，拿 Q 的比重也增加了嗎？',
         '大盲拿 Q 加注的有效組合約從 47 組增到 57 組，可是加注總量從 186 組增到 246 組，拿 Q 的比例反而下降。增加得快的是只帶一張紅心、沒有口袋對也沒中 Q 或 6 的牌。像 K❤️3☘️ 對 BTN 有 94% 加注，花色換成 K☘️3❤️ 卻有 99.5% 棄牌。',
@@ -145,7 +141,7 @@ export const openBoundaryLessons=[
           ...raises.map((rows,i)=>[opener(queens[i])+' 遇到 Q',share(rows,r=>r.combo.includes('Q'))]),
           ...raises.map((rows,i)=>[opener(queens[i])+' 遇單紅心',share(rows,r=>noPair(r,'Q6')&&r.combo.includes('h')&&!(r.combo[1]==='h'&&r.combo[3]==='h'))])
         ];
-      },'拿 Q 的牌含 Q6 與 QQ。單紅心這一欄排除口袋對和碰到 Q、6 的牌，像 A❤️4♠️ 就算在這裡。兩張紅心已經有同花聽牌，另外計算。')},
+      },'拿 Q 的牌含 Q6 與 QQ。單紅心這一欄排除口袋對和碰到 Q、6 的牌，像 A❤️4♠️ 就算在這裡。兩張紅心已經有同花聽牌，另外計算。',null,'%',0)},
     ],
     rule:'先用對方下注範圍估算跟注值多少，再看換一張花色會擋住和放回哪些牌。最後想一張自己能繼續打的轉牌，檢查加注被跟後還有什麼出路。',
     transfer:'還是大盲面對 LJ 打 1.15bb。換成 K♠️7♠️2♠️，A♠️4❤️ 和 A❤️4♠️ 各自想怎麼打？',

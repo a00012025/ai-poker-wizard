@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {boardText} from './notation.js';
 import {handClass} from './hand-classes.js';
@@ -16,11 +17,6 @@ const depth=id=>nodes[id].depth+'bb';
 function evidence(id,combo,...others){
   const nodeIds=[...new Set([id,...others].flatMap(k=>[nodes[k].parent,k]))];
   return {replyStudy:{id,combo},nodeIds,focus:handClass(combo),spectrum:nodes[id].parent};
-}
-
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
 }
 
 // The named classes have no sub-threshold rows. These counts use one

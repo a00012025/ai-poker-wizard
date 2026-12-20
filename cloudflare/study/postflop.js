@@ -1,3 +1,4 @@
+import {chart as responseChart} from './lesson-chart.js';
 import nodes from "./data.js";
 import {replyEquity} from "./reply-equity.js";
 import {legalReplies} from "./reply-weights.js";
@@ -29,12 +30,6 @@ function aceKingEquity(board,kind){
 const prices=[["BTN",btn+"-XB"],["LJ",lj+"-XB"]];
 const pairedLead=btn+"6c-vs-R1p9";
 const percent=v=>+(v*100).toFixed(1);
-
-// Decode the suit tables only when the lesson chart is requested.
-function responseChart(label,build,insight,colors=null,unit="%"){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 
 function calledEquity(){
   const calls=prices.map(([seat,id])=>[seat,replyEquity(id,"KsQh").call]);

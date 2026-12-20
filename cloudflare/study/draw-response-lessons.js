@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {jointDeal} from './deal-mass.js';
 import {handClass} from './hand-classes.js';
@@ -37,11 +38,6 @@ function raiseShare(code,ranks){
 function example(id,combo,...others){
   const nodeIds=[...new Set([id,...others].flatMap(k=>[nodes[k].parent,k]))];
   return {nodeIds,focus:handClass(combo),spectrum:nodes[id].parent,replyStudy:{id,combo}};
-}
-
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
 }
 
 export const drawResponseLessons=[

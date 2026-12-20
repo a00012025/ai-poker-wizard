@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {jointDeal} from './deal-mass.js';
 import {handClass} from './hand-classes.js';
@@ -16,11 +17,6 @@ const sum=rows=>rows.reduce((v,r)=>v+r.reach,0);
 function example(id,other,combo){
   const spectrum=nodes[id].parent;
   return {spectrum,nodeIds:[spectrum,id,other],focus:handClass(combo),replyStudy:{id,combo}};
-}
-
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
 }
 
 // From the BB seat, the price selects the BTN range. Given a specific BB

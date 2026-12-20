@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {familyBoards} from './family-compare.js';
 import {handClass} from './hand-classes.js';
@@ -49,10 +50,6 @@ const seats=(board,read)=>lines.flatMap(([name,line])=>['SB','BB'].map(pos=>
   [name+' · '+pos,read(line+'-'+board,pos)]));
 const equalPots=(board,read,label)=>[[label+' BB 加注',read(iso(board))],[label+' SB 開池',read(open(board))]];
 
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 function lesson(spot,board,other,role,combo,{sections,tags,...text}){
   const id=spot+'-'+board+(role==='ip'?'-X':'');
   const ids=[board,other].filter(Boolean).flatMap(b=>lines.flatMap(([,line])=>{

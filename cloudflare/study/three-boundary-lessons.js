@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {jointDeal} from './deal-mass.js';
 import {handClass} from './hand-classes.js';
@@ -20,11 +21,6 @@ const mass=rows=>rows.reduce((s,r)=>s+r.reach,0);
 function evidence(id,other,combo){
   return {nodeIds:[before(id),id,before(other),other],spectrum:before(id),
     focus:handClass(combo),replyStudy:{id,combo}};
-}
-
-function chart(label,build,insight,colors=null,unit='%',after=1){
-  let rows;
-  return {label,insight,colors,unit,after,get rows(){return rows??=build()}};
 }
 
 function callValues(ids,combos){

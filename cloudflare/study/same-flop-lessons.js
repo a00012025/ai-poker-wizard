@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {familyBoards} from './family-compare.js';
 import {handClass} from './hand-classes.js';
@@ -53,10 +54,6 @@ const openers=(board,read,suffix='')=>[['BTN'+suffix,read(board.btn)],['LJ'+suff
 const blinds=(board,read,suffix='')=>[['對 BTN'+suffix,read(board.vsBtn)],['對 LJ'+suffix,read(board.vsLj)]];
 const firstIn=(board,read)=>[...blinds(board,read),['大盲 3bet',read(board.raised)]];
 
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 function lesson(combo,nodeIds,{sections,...text}){
   const [id]=nodeIds,[,line,board,check]=id.split('-');
   const family=familyBoards.find(item=>item.board===board).id;

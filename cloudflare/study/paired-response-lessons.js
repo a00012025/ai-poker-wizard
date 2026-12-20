@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {handClass} from './hand-classes.js';
 import {boardText} from './notation.js';
@@ -55,11 +56,6 @@ function callChanges(hero){
 function evidence(id,combo,ids){
   const nodeIds=[...new Set([id,...ids].flatMap(k=>[nodes[k].parent,k]))];
   return {replyStudy:{id,combo},nodeIds,focus:handClass(combo),spectrum:nodes[id].parent};
-}
-
-function chart(label,build,insight,colors=null,unit='%',after=1){
-  let rows;
-  return {label,insight,colors,unit,after,get rows(){return rows??=build()}};
 }
 
 export const pairedResponseLessons=[
