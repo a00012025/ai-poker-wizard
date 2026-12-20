@@ -2,6 +2,7 @@ import catalogue from './solutions.json' with {type:'json'};
 import {bookTitle} from './opening-book.js';
 import {seats} from './pair-grid.js';
 import {stageText} from './notation.js';
+import {hasGridAction} from './hand-classes.js';
 
 const equal=(a,b)=>a?.length===b.length&&b.every((v,i)=>a[i]===v);
 const groups=new Map(catalogue.map(g=>[g.gametype,g]));
@@ -14,7 +15,7 @@ function isOpener(n){
   return i>=0&&i<seats.length-1&&n.line?.[0]===Array(i).fill('F').join('-')&&
     n.stacks?.length===seats.length&&n.depth===n.stacks[i]&&n.actions?.length>=2&&
     (n.actor==='SB'||!n.actions.some(a=>a.code==='C'))&&
-    /\d/.test(n.grid||'')&&(n.hasMass??n.mass?.some(m=>m>0));
+    hasGridAction(n)&&(n.hasMass??n.mass?.some(m=>m>0));
 }
 
 // The id of a ChipEV reference can refer to the ICM table it was compared to.

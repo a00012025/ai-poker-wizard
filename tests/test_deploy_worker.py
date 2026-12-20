@@ -14,6 +14,7 @@ CRON = "0 21 * * *"
 MCP = "https://mcp.ai-poker-wizard.app/mcp"
 SITE = {
     "site.js": "export default {}",
+    "study-index.js": "export default {'/study':'課程地圖'}",
     "study-pages.js": "export const title='決策樹'",
     "study-program.js": "export default ['牌面','♠️']",
     "study-data.txt": '{"name":"翻牌🔷"}\n7c6h',

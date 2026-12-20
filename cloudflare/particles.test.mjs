@@ -63,6 +63,37 @@ test('the equity tool opens the complete chart and the shareable selection witho
   assert.match(text('.eq-insight'),/Q♠️Q☘️.*14%/);
 });
 
+for(const [id,key,suit,count,tail,equity] of [
+  ['c30-BB3-Ad6s2h9c-vs-R4p05','KQs','KsQs',148,'31.4%','31.902%'],
+  ['c30-LJ-Jh8h8d-vs-R1p9','K4o','Kh4d',440,'21.1%','25.266%'],
+]){
+  test(id+' shows and links every positive BB holding rather than the one retained for EV',t=>{
+    const {canvas,rectangles}=surface(t,320);
+    canvas.setAttribute=()=>{};
+    const elements={canvas};
+    const root={
+      querySelectorAll:()=>[],
+      querySelector(q){
+        return elements[q]??=(q==='#demo'?{...this}:{style:{setProperty(){}}});
+      },
+    };
+    const html=q=>elements[q].innerHTML;
+    spectrum(root,id,key,'80','curve','1');
+    const btn=id.includes('BB3')?245:307;
+    assert.equal(rectangles.length-1,btn+count);
+    assert.ok(html('.eq-hands').includes('data-combo="'+suit+'"'));
+    assert.ok(html('.tail-panel').includes(tail));
+    for(const mode of ['curve','bins']){
+      // Reopen the deep link with a fresh DOM rail, as after a page reload.
+      delete elements['.eq-history'];
+      spectrum(root,id,key,'80',mode,'1',suit);
+      assert.ok(html('.eq-hands').includes(equity));
+      assert.ok(html('.eq-share').includes('/equity/'+id+'/'+key+'/80/'+mode+'/1/'+suit));
+      assert.ok(html('.tail-panel').includes(tail));
+    }
+  });
+}
+
 test('the fractional y-axis tick on the monotone flop fits to the left of the histogram',t=>{
   const ticks=paint(t,271,'bins').labels;
   assert.ok(ticks.some(t=>t.text==='30%'));
@@ -148,6 +179,29 @@ test('reused axes follow a changed threshold, chart type and scale',t=>{
   draw(players,'bins','QQ','',20);
   assert.ok(backdrop.labels.length>firstLabels);
   assert.deepEqual(images,[backdrop.canvas,backdrop.canvas,backdrop.canvas]);
+});
+
+test('switching scales keeps the canvas bitmap allocated until its display size changes',t=>{
+  const {canvas,labels}=surface(t,390);
+  let resize;
+  const widths=[];
+  Object.defineProperty(canvas,'width',{get:()=>widths.at(-1),set:value=>widths.push(value)});
+  globalThis.ResizeObserver=class{constructor(cb){resize=cb;}observe(){}};
+  canvas.isConnected=true;
+  canvas.clientWidth=390;
+  canvas.clientHeight=255;
+  canvas.getBoundingClientRect=()=>({width:canvas.clientWidth,height:canvas.clientHeight});
+  const draw=plot(canvas,{},()=>{});
+  draw(players,'curve','QQ','',80);
+  draw(players,'bins','QQ','',80);
+  assert.ok(labels.some(l=>l.text==='30%'));
+  draw(players,'curve','QQ','',80);
+  assert.deepEqual(widths,[390]);
+  const previous=labels.length;
+  canvas.clientWidth=320;
+  resize();
+  assert.deepEqual(widths,[390,320]);
+  assert.ok(labels.length>previous);
 });
 
 test('a chart inside a closed article waits for a real box and repaints on reveal',t=>{

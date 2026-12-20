@@ -49,6 +49,8 @@ for(const [url,trigger,ready] of [
   ['/lesson/jam-jack','[data-material=jam] summary','[data-jam-equity]'],
   ['/spot/d30-CO-SB-2/66',null,'[data-ev-hand]'],
   ['/equity/c30-BTN-7d6c5c-X/88/80',null,'.eq-graph canvas'],
+  ['/equity/c30-BTN-7d6c5c-X/88/80/joint/1/8s8c',null,'.deal-readout'],
+  ['/lesson/lead-price','[data-material=equity] summary','.reply-detail:visible'],
   ['/jam/30/CO/BTN/AJo',null,'[data-jam-equity]'],
 ]){
   test('the first selection requests its data alongside the module at '+url+' '+(trigger||''),async t=>{

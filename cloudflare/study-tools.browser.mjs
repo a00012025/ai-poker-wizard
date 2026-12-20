@@ -155,7 +155,7 @@ test('an equity comparison preserves its seat, suit, action and public Markdown 
   assert.equal(await side.innerText(),'BB');
   assert.equal(await active.getAttribute('data-scene'),'xx-2h-X');
   await page.locator('[data-eq=lane]').selectOption('xr-2h-X');
-  assert.equal(page.url(),base+'xr-2h-X/98o/80/curve/1/9d8c');
+  await page.waitForURL(base+'xr-2h-X/98o/80/curve/1/9d8c');
   assert.equal(await side.innerText(),'BB');
   assert.match(await page.locator('.eq-effect').textContent(),/35.4%/);
   const earlier=page.locator('[data-scene=xr-2h]');
@@ -168,6 +168,7 @@ test('an equity comparison preserves its seat, suit, action and public Markdown 
   await page.getByText('已複製 ✓',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await page.evaluate(()=>fetch(location.pathname+'.md').then(r=>r.text())));
   await page.locator('[data-eq=match]').selectOption('c30-BB3-7d6c5c');
+  await page.locator('[data-scene=c30-BB3-7d6c5c]').first().waitFor();
   assert.equal(await side.innerText(),'BB');
   await page.locator('[data-scene=c30-BB3-7d6c5c-B]').click();
   assert.deepEqual(await page.locator('.eq-walk-track [data-scene]').evaluateAll(nodes=>nodes.map(n=>n.dataset.scene)),
@@ -290,7 +291,7 @@ test('compare two suits and continue on the same seat only where the physical ha
   assert.match(await view.innerText(),/0\.78053/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   await view.locator('[data-suit-to=xr-9c-X]').click();
-  assert.equal(page.url(),base+'xr-9c-X/Q8s/80/curve/0/Qs8s');
+  await page.waitForURL(base+'xr-9c-X/Q8s/80/curve/0/Qs8s');
   assert.match(await view.innerText(),/69\.1%/);
   assert.match(await view.innerText(),/67\.7%/);
   await page.locator('[data-copy-article]').click();
@@ -521,7 +522,10 @@ test('jam comparisons fetch just the two sides and an older depth cannot overwri
   await page.goto(base+'BTN/AJo');
   await page.locator('[data-jam-equity]').waitFor({timeout:4000});
   assert.ok(slices.includes('showdown'));
-  assert.equal(slices.filter(key=>key.startsWith('p-equal-')).length,1);
+  const preflop=slices.filter(key=>key.startsWith('p-equal-')).sort();
+  const first=preflop[0]?.match(/^(p-equal-\d+)-defend$/);
+  assert.ok(first,preflop.join(','));
+  assert.deepEqual(preflop,[first[0],first[1]+'-jam']);
   assert.ok(slices.every(key=>key.startsWith('p-equal-')||['meta','solutions','partition','showdown'].includes(key)));
   const pick=page.locator('[data-jam-select=pair]');
   delay=true;

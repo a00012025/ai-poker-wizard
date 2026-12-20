@@ -112,17 +112,29 @@ test('a lesson, its chart, and the copied standalone study share the same condit
   const {studyText}=await import('./study/documents.js');
   const {lessonEquity}=await import('./study/equity-lines.js');
   const {default:nodes}=await import('./study/data.js');
+  const {default:priced}=await import('./study/priced-replies.json',{with:{type:'json'}});
   const chapters=tracks.filter(t=>t.list.some(l=>l.replyStudy));
   const lessons=chapters.flatMap(t=>t.list).filter(l=>l.replyStudy);
   assert.ok(lessons.some(l=>l.id==='reply-blinds'));
+  for(const group of [
+    (await import('./study/paired-response-lessons.js')).pairedResponseLessons,
+    (await import('./study/draw-response-lessons.js')).drawResponseLessons,
+    (await import('./study/lead-response-lessons.js')).leadResponseLessons,
+  ]){
+    assert.ok(group.length>0);
+    assert.ok(group.every(l=>lessons.includes(l)),group[0].id);
+  }
   for(const l of lessons){
     assert.ok(library.includes(l));
     const {id,combo}=l.replyStudy;
     const hero=nodes[l.spectrum].actor;
-    const point=replyFlow(l.spectrum,hero,combo);
+    const path=lessonEquity(l);
+    if(Object.hasOwn(priced,id))assert.equal(path.at(-1),id);
+    else assert.equal(path.at(-1),combo);
+    const point=replyFlow(l.spectrum,hero,combo,path[6]);
     assert.equal(point.id,id);
     const text=replyFlowText(point);
-    const chart=studyText('/study/equity/'+lessonEquity(l).join('/'));
+    const chart=studyText('/study/equity/'+path.join('/'));
     for(const doc of [chart,studyText('/study/lesson/'+l.id)]){
       assert.ok(doc.includes(text),l.id);
       assert.doesNotMatch(doc,/undefined|NaN/);

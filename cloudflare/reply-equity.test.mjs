@@ -224,3 +224,15 @@ test('QdJh against a rare BB check agrees with direct enumeration for every size
     assert.ok(Math.abs(action.equity-points/mass)<=.000005,action.code);
   }
 });
+
+test('QQ6 after 1.8bb preserves the source but rounds both bettor hands on the enumerated side of the boundary',async()=>{
+  const {default:charts}=await import('./study/equity.json',{with:{type:'json'}});
+  const {default:deals}=await import('./study/deals.json',{with:{type:'json'}});
+  const id='c30-BB3-QhQd6h-X-vs-R1p8',chart=charts[id];
+  const ranges=JSON.parse(deals[id].players.BTN.rows);
+  for(const [combo,exact,rounded] of [['KcJc',.41497753362810036,41],['As4s',.4949579206757879,49]]){
+    close(ranges.find(r=>r[0]===combo)[2],exact);
+    assert.equal(chart.players.BTN.rows.find(r=>r[0]===combo)[1],rounded);
+  }
+  assert.deepEqual(chart.reportedEquity,{BB:.39302475,BTN:.606975949});
+});

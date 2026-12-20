@@ -10,7 +10,8 @@ import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
 import {availableLevels,pairIds} from './preflop-index.js';
 import {seats,matrix,selectControl,facts,note,sweep,bar,keyItems,positionControls,updateFilter} from './pair-grid.js';
-import {renderEvidence,actionLabel,matrixCells} from './evidence.js';
+import {renderEvidence,actionLabel} from './evidence.js';
+import {hasGridHand} from './hand-classes.js';
 
 const responses={flat:'跟注',raise:'非全下加注',shove:'直接推',fold:'棄牌'};
 const levels=Object.fromEntries([...availableLevels].sort((a,b)=>parseInt(a)-parseInt(b)||a.length-b.length).map(k=>[
@@ -133,7 +134,7 @@ export function pairPreset(parts){
   const id=versus(depth,opener,defender,level,variant);
   if(variant!==undefined&&id!==variant)return null;
   const n=nodes[id];
-  if(!n?.grid||!matrixCells(n).some(c=>c.name===hand))return null;
+  if(!hasGridHand(n,hand))return null;
   return {depth,opener,defender,level,axis,metric,hand,variant};
 }
 

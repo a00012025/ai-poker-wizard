@@ -1,3 +1,13 @@
+// Preload and navigation need the same keys. Spot and family comparisons
+// only read the requested node. A curve also shows the action line and
+// physical suit continuations. All chart modes use the same complete deals.
+export function decisionAssets({chunks,related},id,mode){
+  if(!Object.hasOwn(chunks,id))return [];
+  const key=chunks[id],keys=[key];
+  if(mode&&related?.[id])keys.push(...related[id]);
+  return keys;
+}
+
 // A store belongs to one document. HTTP handles reuse between visits, while
 // this map coalesces simultaneous selections and keeps a cache hit synchronous.
 export function studyStore(paths,request,unpack,apply,files={}){
@@ -23,8 +33,9 @@ export function studyStore(paths,request,unpack,apply,files={}){
     }
     return requests.length?Promise.all(requests):null;
   }
-  function decisions(ids,extra=[]){
-    return assets([...extra,...ids.map(id=>files.$chunks[id]).filter(Boolean)]);
+  function decisions(ids,extra=[],mode){
+    const layout={chunks:files.$chunks,related:files.$related};
+    return assets([...extra,...ids.flatMap(id=>decisionAssets(layout,id,mode))]);
   }
   return {files,assets,decisions};
 }

@@ -1,7 +1,7 @@
 import {openingSource,chipBook} from './opening-strategy.js';
 export {bookTitle,ladderPath} from './opening-strategy.js';
 import nodes from './data.js';
-import {classes} from './hand-classes.js';
+import {classes,gridCoverage} from './hand-classes.js';
 
 const {positions}=nodes['c30-UTG'];
 export const openingSeats=positions.slice(0,-1);
@@ -12,11 +12,11 @@ function completeSeat(node,depth,stem,i){
     node.parent!==(i?stem+'-'+openingSeats[i-1]:null)||node.depth!==depth||
     node.positions.length!==8||node.stacks.length!==8||
     !positions.every((p,j)=>node.positions[j]===p&&node.stacks[j]===depth))return false;
-  const {actions,grid}=node;
+  const {actions}=node;
   if(node.actor!=='SB'&&(actions.some(a=>a.code==='C')||!actions.some(a=>a.code==='F'&&a.freq>0)))return false;
   // FieldQueue verifies the EV and frequency arrays for every reachable hand.
   // Read their coverage here without forcing all lazy hand tables to decode.
-  return grid?.length===classes.length&&!grid.includes('-')&&
+  return gridCoverage(node)&&
     (node.fullMass??(node.mass?.length===classes.length&&node.mass.every(m=>m>0)));
 }
 

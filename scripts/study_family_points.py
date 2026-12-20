@@ -10,7 +10,14 @@ from tempfile import NamedTemporaryFile
 
 from requests import HTTPError
 
-from scripts.study_equity import SOURCES, cached_solution, for_study, _verified_cache_entry
+from scripts.study_equity import (
+    FAMILY_INPUTS,
+    PRICE_INPUTS,
+    cached_solution,
+    for_study,
+    read_sources,
+    _verified_cache_entry,
+)
 from src.gtow.cache import _sanitize_json
 from src.study.course import postflop_params
 from src.study.family_points import family_plan, scan
@@ -122,9 +129,25 @@ class _Batch:
         _write(self.path, self.state)
         print(f"{self.count}/{self.limit} verified {point.key}", flush=True)
 
+    def reject(self, point, reason):
+        """Quarantine an unexpected response outside the replay cache and public output."""
+        rejected = self.path.parent / "rejected"
+        rejected.mkdir(mode=0o700, exist_ok=True)
+        path = rejected / f"{self.state['attempts']}.json"
+        _write(
+            path,
+            {
+                "key": point.key,
+                "params": postflop_params(point.node),
+                "response": self.raw,
+                "reason": str(reason),
+            },
+        )
+        self.state.update(status="rejected", rejected=path.name)
+        _write(self.path, self.state)
 
-def _options(argv):
-    parser = argparse.ArgumentParser(description=__doc__)
+
+def _batch_options(parser, argv, *, minimum_interval=5):
     parser.add_argument("--study-dir", type=Path, default=Path("cloudflare/study"))
     parser.add_argument("--cache-dir", type=Path, required=True)
     parser.add_argument(
@@ -132,19 +155,7 @@ def _options(argv):
         type=Path,
         help="Private progress directory; defaults under the cache",
     )
-    parser.add_argument(
-        "--line",
-        action="append",
-        default=[],
-        help="Reader prefix, e.g. c30-LJ (repeatable)",
-    )
-    parser.add_argument(
-        "--family",
-        action="append",
-        default=[],
-        help="e.g. mono, trips or aceWet (repeatable)",
-    )
-    parser.add_argument("--interval", type=int, default=5)
+    parser.add_argument("--interval", type=int, default=minimum_interval)
     parser.add_argument(
         "--details",
         action="store_true",
@@ -165,13 +176,30 @@ def _options(argv):
         help="Replay only. Write verified extra nodes to this file",
     )
     args = parser.parse_args(argv)
-    if args.fill and (not args.limit or args.limit < 1 or args.interval < 5):
-        parser.error("--fill requires a positive --limit and --interval >= 5")
+    if args.fill and (not args.limit or args.limit < 1 or args.interval < minimum_interval):
+        parser.error(f"--fill requires a positive --limit and --interval >= {minimum_interval}")
     if not args.fill and args.limit is not None:
         parser.error("--limit requires --fill")
     if not args.cache_dir.is_dir():
         parser.error("Provide the existing cache directory")
     return args
+
+
+def _options(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--line",
+        action="append",
+        default=[],
+        help="Reader prefix, e.g. c30-LJ (repeatable)",
+    )
+    parser.add_argument(
+        "--family",
+        action="append",
+        default=[],
+        help="e.g. mono, trips or aceWet (repeatable)",
+    )
+    return _batch_options(parser, argv)
 
 
 def _summary(plan, states, details):
@@ -189,18 +217,16 @@ def _summary(plan, states, details):
     print("Total", len(states), dict(Counter(states.values())), flush=True)
 
 
+def _reader_sources(folder, *, include_families):
+    """Rebuild each generated file from its predecessors, including on first export."""
+    inputs = PRICE_INPUTS if include_families else FAMILY_INPUTS
+    _, base = read_sources(folder, (*inputs, "duels", "blinds"))
+    return base
+
+
 def main(argv=None, *, provider=_provider, wait=time.sleep):
     args = _options(argv)
-    base = {}
-    for name in (*SOURCES, "duels", "blinds"):
-        # Keep the generated file reproducible even after the reader adopts it.
-        if name == "family-points":
-            continue
-        source = json.loads((args.study_dir / f"{name}.json").read_text())
-        if source.keys() & base.keys():
-            raise ValueError(f"Duplicate keys in {name}")
-        base.update(source)
-    plan = family_plan(base)
+    plan = family_plan(_reader_sources(args.study_dir, include_families=False))
 
     def read(point):
         return cached_solution(args.cache_dir, **postflop_params(point.node))

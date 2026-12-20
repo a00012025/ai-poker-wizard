@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {boardText} from './notation.js';
 import {handClass} from './hand-classes.js';
@@ -29,12 +30,6 @@ const reach=(id,c)=>round(suitDecision(id,c).reach);
 function margin(id,c,a,b,digits=3){
   const {ev}=suitDecision(id,c);
   return round(ev[column(id,a)]-ev[column(id,b)],digits);
-}
-
-// Defer decoding the selected suit tables until a chart is opened.
-function chart(label,build,insight,colors=null,unit='%',after=1){
-  let rows;
-  return {label,insight,colors,unit,after,get rows(){return rows??=build()}};
 }
 
 // Weight the acting player's hands by the chosen action once, then remove

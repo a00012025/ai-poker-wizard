@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {library,neighbors} from './study/catalog.js';
 import {readingPage} from './study/reader.js';
+import {chart} from './study/lesson-chart.js';
 
 function article(id){
   const lesson=library.find(l=>l.id===id);
@@ -37,4 +38,16 @@ test('oppose the blind positions for the same A5s hand around an actual zero',()
   const html=article('sb-ace-five');
   assert.equal((html.match(/class="opposing"/g)||[]).length,7);
   assert.match(html,/−0\.098[\s\S]*?30bb[\s\S]*?\+0\.096/);
+});
+
+test('a chart preview does not open the solve and its selected rows survive releasing the board',()=>{
+  let board;
+  const turn=chart('轉牌',()=>board.map(([hand,f])=>[hand,f*100]),'','raise','%',0);
+  // Browsing and searching titles does not require individual combo rows.
+  assert.equal(turn.label,'轉牌');
+  assert.equal(turn.after,0);
+  board=[['KTs',.375],['T9s',0]];
+  assert.deepEqual(turn.rows,[['KTs',37.5],['T9s',0]]);
+  board=undefined;
+  assert.deepEqual(turn.rows,[['KTs',37.5],['T9s',0]]);
 });

@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {familyBoards,familySpots} from './family-compare.js';
 import {handClass} from './hand-classes.js';
@@ -68,10 +69,6 @@ const heartDraw=c=>c[1]==='h'&&c[3]==='h';
 const flush=c=>c[1]==='s'&&c[3]==='s';
 const nutDraw=c=>c.includes('As')&&!flush(c);
 
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 function lesson(key,combo,lead,boards,{tags,sections,replies=[],...copy}){
   const nodeIds=[...new Set([lead,...boards.flatMap(b=>Object.values(b)),...replies])];
   const [,a,b,board,x]=lead.split('-');
@@ -117,7 +114,7 @@ export const flopFourLessons=[
         '同一桌兩列各有自己的分母。尤其 BTN 那一列，必須先等到 CO 過牌，整桌打上千次也未必見得到一次。','raise')},
       {title:'想讓 JJ 難決定，QQ 需要推嗎？',paragraphs:[
         '假設 BTN 拿 JJ。CO 打 11.1bb，如果後面都過牌，只要分到約 16.6% 的底池就打平。若直接推 59bb，接推需要約 36.3%。前者還得面對轉牌，後者付完就攤牌。不能拿同一個勝率直接決定兩次要不要跟。',
-        'QQ 希望 JJ、TT 這些較小的對子付錢，也不介意讓有機會中 A 的牌棄掉。直接推，反而可能讓小對子好蓋，還讓 K 或 AA 收到整疊。這是站在對手角度的推測，這兩桌沒有收錄他面對下注的跟棄比例。',
+        '看四分之一池的實際回應。CO 打 11.1bb，BTN 的 JJ、TT 都會跟。換成 LJ 打 11.5bb，小盲的 JJ 只跟 16.9%，TT 更只跟 6.5%。同樣拿 QQ，第一桌還能向這兩種對子收錢，第二桌更多時候是讓它們放棄反超的機會。若改成直接推，這些牌還願不願意付錢，得另外看接推的範圍。',
         '可以驗證的是自己這一手的代價。Q❤️Q☘️ 在 CO 打 11.1bb 比過牌多約 0.30bb，換成直接推就少了 1.55bb。LJ 這手對小盲過牌範圍有 69.6% 勝率，直接推也比跟著過牌差了三個多盲注。',
       ],chart:chart('Q❤️Q☘️ 採用兩種尺寸，各比自己過牌多賺多少？',()=>[
         ['CO 四分之一',gain(king.co,'QhQc',25)],['CO 全下',gain(king.co,'QhQc','RAI')],

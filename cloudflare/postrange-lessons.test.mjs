@@ -3,12 +3,27 @@ import assert from 'node:assert/strict';
 import {postrangeLessons} from './study/postrange-lessons.js';
 import nodes from './study/data.js';
 import equity from './study/equity.json' with {type:'json'};
+import deals from './study/deals.json' with {type:'json'};
 import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {gap} from './study/frequency.js';
 
 const lesson=name=>postrangeLessons.find(l=>l.id==='postrange-'+name);
 const values=name=>lesson(name).sections.map(s=>s.chart.rows.map(([,v])=>v));
 const colors=name=>lesson(name).sections.map(s=>s.chart.colors);
+
+test('listing titles does not materialise the precomputed chart combinations',async t=>{
+  const id='c30-BTN-Ad6s2h6c-X',source=deals[id].players.BTN;
+  const descriptor=Object.getOwnPropertyDescriptor(source,'rows');
+  t.after(()=>Object.defineProperty(source,'rows',descriptor));
+  let reads=0;
+  Object.defineProperty(source,'rows',{get(){reads++;return descriptor.value;}});
+  const {postrangeLessons:lessons}=await import('./study/postrange-lessons.js?cold');
+  const section=lessons.find(l=>l.id==='postrange-ace').sections.at(-1);
+  assert.ok(section.chart.label);
+  assert.equal(reads,0);
+  const row=JSON.parse(descriptor.value).find(([combo])=>combo==='As5d');
+  assert.equal(section.chart.rows.at(-1)[1],+(row[2]*100).toFixed(1));
+});
 
 test('each chapter opens the same new hand in the decision table and the acting seat’s equity chart',()=>{
   const examples=[
@@ -48,43 +63,48 @@ test('each chapter opens the same new hand in the decision table and the acting 
 });
 
 test('the same physical T8 is available on all three boards, strong and weak tails move independently',()=>{
-  assert.deepEqual(values('connect'),[[39,78,92],[9.8,11.2,10.4,28.6],[10.2,32.2,37.2],[40,0,0]]);
+  assert.deepEqual(values('connect'),[[39.4,78.3,91.8],[9.7,11.2,9.4,28.2],[11.3,34.4,37.8],[40,0,0]]);
   assert.deepEqual(colors('connect'),[null,null,null,'raise']);
   assert.equal(gap('c30-BTN-Jh9d7c','T8s','R1.9','X'),-0.041);
 });
 
 test('K72 distinguishes the spade flush from the class average, then adds both check-raise sizes',()=>{
-  assert.deepEqual(values('spades'),[[41.3,41.6,30,38.3],[31,90,27,21],[89.9,0.3,4.6,75],[81.4,1.5,85.4,0.8]]);
+  assert.deepEqual(values('spades'),[[41.3,41.6,29.9,37.9],[30.8,89.8,27.3,20.6],[89.9,0.3,4.6,75],[81.4,1.5,85.4,0.8]]);
   assert.deepEqual(colors('spades'),[null,null,['raise','raise','fold','fold'],'raise']);
 });
 
 test('the K9o comparison uses the actual one-third-pot lines and call EV with betting still open',()=>{
   assert.deepEqual(lesson('kicker').nodeIds.slice(0,3).map(k=>nodes[k].line[1]),['X-R2','X-R1.9','X-R1.8']);
-  assert.deepEqual(values('kicker'),[[39,39.9,43.1],[34.3,33.6,42.9],[-0.058,-0.067,0.078],[0,40.8,0,99.3]]);
+  assert.deepEqual(values('kicker'),[[39.1,39.7,43.4],[34.3,33.6,42.9],[-0.058,-0.067,0.078],[0,40.8,0,99.3]]);
   assert.deepEqual(colors('kicker'),[null,null,'call','call']);
 });
 
 test('the paired-turn example separates the actual lead from the 0.1722 percent check branch',()=>{
-  assert.deepEqual(values('ace'),[[1.56,7.88,1.29,2.81],[3.9,25.5,8.2,5.3],[99.3,0,34.8,65.2],[83,83,68,83]]);
+  assert.deepEqual(values('ace'),[[1.56,7.88,1.29,2.81],[3.9,25.5,8.2,4.9],[99.3,0,34.8,65.2],[83.2,83.2,67.9,83.3]]);
   assert.deepEqual(colors('ace'),[['raise','call','raise','call'],null,'raise',null]);
   assert.equal(nodes['c30-BTN-Ad6s2h6c'].actions.find(a=>a.code==='X').freq,0.001722);
-  const checked=equity['c30-BTN-Ad6s2h6c-X'].players.BB.rows;
-  assert.deepEqual([checked.length,checked.reduce((sum,[,,w])=>sum+w,0)/100],[21,0.3]);
+  const checked=JSON.parse(deals['c30-BTN-Ad6s2h6c-X'].players.BB.rows);
+  assert.equal(checked.length,151);
+  assert.equal(checked.filter(([,w])=>w>=.005).length,21);
+  assert.ok(Math.abs(checked.reduce((sum,[,w])=>sum+w,0)-.45048262112411)<1e-12);
+  const note=lesson('ace').sections.at(-1).paragraphs.join(' ');
+  assert.match(note,/151/);
+  assert.match(note,/0\.45/);
 });
 
 test('Q8s faces the lead from each preflop raiser and keeps each action separate',()=>{
   assert.deepEqual(lesson('draw').nodeIds.slice(0,2).map(k=>[nodes[k].line[1],nodes[k].pot]),[['R4.5',22.4],['R2',10]]);
-  assert.deepEqual(values('draw'),[[42,44,63,63],[13.1,0.4,3.5,7.3],[90.2,9.9,0.7,81],[0.052,0.412,-0.043]]);
+  assert.deepEqual(values('draw'),[[42.5,43.6,62.7,62.7],[13.1,0.4,3.5,7.3],[90.2,9.9,0.7,81],[0.052,0.412,-0.043]]);
   assert.deepEqual(colors('draw'),[null,null,['call','call','jam','jam'],null]);
 });
 
 test('7659 separates straights and flushes from single pairs below nines after a call or a raise',()=>{
-  assert.deepEqual(values('reraise'),[[1.53,4.18,0.27,0.62],[16.7,25.1,50.7,40.7,19],[58.5,37.5,37.7,24],[99.7,3.4,0.8,93.8]]);
+  assert.deepEqual(values('reraise'),[[1.53,4.18,0.27,0.62],[16.7,25.1,50.2,40.7,19.6],[58.6,37.4,37.6,23.9],[99.7,3.4,0.8,93.8]]);
   assert.deepEqual(colors('reraise'),[['call','raise','call','raise'],null,null,'raise']);
 });
 
 test('JJ faces two different opponents, AA is already included among all holdings with an ace',()=>{
-  assert.deepEqual(values('jacks'),[[4.6,2.5,1.32,4.38],[33.2,53.7,4.6,24.4],[0.191,-0.34],[99.5,1.3,99.2,41.1]]);
+  assert.deepEqual(values('jacks'),[[4.6,2.5,1.32,4.38],[33.3,53.8,4.5,23.8],[0.191,-0.34],[99.5,1.3,99.2,41.1]]);
   assert.deepEqual(colors('jacks'),[null,null,null,'raise']);
 });
 

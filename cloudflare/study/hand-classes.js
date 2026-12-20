@@ -1,6 +1,18 @@
 export const ranks='AKQJT98765432';
 export const classes=[...ranks].flatMap((a,i)=>[...ranks].map((b,j)=>i===j?a+b:i<j?a+b+'s':b+a+'o'));
 
+// A deferred grid covers all 169 names. A missing action still has a cell,
+// but disqualifies that seat from a complete opening table.
+export const hasGridAction=node=>node.fullGrid!==undefined||/\d/.test(node.grid||'');
+export function gridCoverage(node){
+  if(node.fullGrid!==undefined)return node.fullGrid;
+  if(node.grid?.length===classes.length&&hasGridAction(node))return !node.grid.includes('-');
+}
+export function hasGridHand(node,hand){
+  const i=classes.indexOf(hand);
+  return i>=0&&(node?.fullGrid!==undefined||i<node?.grid?.length);
+}
+
 export function handClass([a,s,b,t]){
   return a===b?a+b:((ranks.indexOf(a)<ranks.indexOf(b)?a+b:b+a)+(s===t?'s':'o'));
 }

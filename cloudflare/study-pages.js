@@ -10,7 +10,7 @@ import {tableStyle} from './study/table-style.js';
 import {readingStyle} from './study/reading-style.js';
 import {figureStyle} from './study/figure-style.js';
 
-const preload=initialAssets(STUDY_PATHS,STUDY_DATA.$chunks);
+const preload=initialAssets(STUDY_PATHS,STUDY_DATA);
 const directories=new Map([
   ['/study/topics.json',()=>topicData(STUDY_COVERAGE)],
   ['/study/search.json',searchData],

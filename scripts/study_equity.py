@@ -11,9 +11,27 @@ from tempfile import NamedTemporaryFile
 from src.gtow.cache import _cache_key, _sanitize_json, operation_cache
 from src.study.course import postflop_params
 from src.study.equity import build_equity, pending_fourbets
+from src.study.priced_replies import _source_ids
 from src.study.replayed_equity import replay_reviewed
 
-SOURCES = ("nodes", "fourbet", "foundations", "family-points")
+# Each generator reads only its predecessors. The final equity/deals replay
+# consumes the whole chain, including the new 9c decisions.
+FAMILY_INPUTS = ("nodes", "fourbet", "foundations")
+PRICE_INPUTS = (*FAMILY_INPUTS, "family-points")
+SOURCES = (*PRICE_INPUTS, "priced-replies", "turn-followups")
+
+
+def read_sources(folder, names):
+    """Keep file ownership and check reader IDs before merging any tables."""
+    tables, by_id = {}, {}
+    for name in names:
+        table = json.loads((folder / f"{name}.json").read_text())
+        duplicates = by_id.keys() & table.keys()
+        if duplicates:
+            raise ValueError(f"Duplicate reader IDs in {name}: {sorted(duplicates)}")
+        tables[name] = table
+        by_id.update(table)
+    return tables, by_id
 
 
 def _cache_path(directory, params):
@@ -136,9 +154,8 @@ def main(argv=None):
         parser.error("--fill-missing needs an existing cache directory")
     missing = []
     folder = Path("cloudflare/study")
-    sources = {
-        name: json.loads((folder / f"{name}.json").read_text()) for name in SOURCES
-    }
+    sources, by_id = read_sources(folder, SOURCES)
+    _source_ids(by_id)
     fetch = partial(cached_solution, args.cache_dir) if args.cache_dir else _client()
     exports = build_equity(sources, fetch, missing=missing if args.cache_dir else None)
     if args.fill_missing:

@@ -3,6 +3,7 @@ import {classes as ranks} from './hand-classes.js';
 import {actionColors} from './action-colors.js';
 import {openingSource,chipBook,depthLayout,parts,strategy,openingLabel,bookTitle,ladderPath} from './opening-strategy.js';
 import {ladderInsight} from './comparison-insights.js';
+import {openingHands} from './opening-codec.js';
 
 const colors={open:actionColors.raise,jam:actionColors.jam,limp:actionColors.call,fold:actionColors.fold};
 const names={open:'小開',jam:'全下',limp:'補盲',fold:'棄牌'};
@@ -30,6 +31,17 @@ function mix(n,key,markup=false){
 
 export function openingState(lesson,data){
   if(!lesson.openingStudy&&lesson.topic!=='rfi')return;
+  // The server already has full nodes. In the reader, build each grid only
+  // when the table or depth ribbon first shows its seat.
+  if(data.keys){
+    const {keys}=data;
+    const nodes={};
+    for(const [id,sample] of Object.entries(data.nodes)){
+      let hands;
+      nodes[id]={...sample,get hands(){return hands??=openingHands(sample,keys)}};
+    }
+    data={...data,nodes};
+  }
   const {nodes}=data;
   const lookup=openingSource(data);
   const {openingID,bookDepths}=lookup;

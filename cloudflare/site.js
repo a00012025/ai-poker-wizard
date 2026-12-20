@@ -240,7 +240,15 @@ async function fetchPage(request){
       }
       return studyResponse(body,'text/javascript',cached?304:200,etag);
     }
-    if(path==='/study'||path.startsWith('/study/')||path==='/llms.txt'||path==='/study.md'){
+    const textIndex=path==='/llms.txt'||path==='/study/llms.txt';
+    const key=textIndex?'/study.md':path;
+    if(Object.hasOwn(STUDY_INDEX,key)){
+      const {etag,type}=STUDY_INDEX[key];
+      const cached=currentScript(request,etag);
+      const body=head||cached?null:(await import('./study-index.js')).default[key];
+      return studyResponse(body,textIndex?'text/plain':type,cached?304:200,etag);
+    }
+    if(path.startsWith('/study/')){
       const {renderStudy}=await import('./study-pages.js');
       const page=renderStudy(path,head);
       if(page)return studyResponse(page.body,page.type);

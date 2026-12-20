@@ -46,6 +46,8 @@ export const css=layout+jamStyle+familyExplorerStyle+solutionsStyle+knockoutStyl
 }
 @media(max-width:620px){
   .atlas>p{font-size:16px}
+  .atlas>.choose:has([data-cat]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .atlas>.choose [data-cat]{padding-inline:4px}
   .tiles a{gap:18px}
   .deck{gap:2px}
   .mini span{width:44px;height:62px;font-size:20px}
@@ -53,9 +55,14 @@ export const css=layout+jamStyle+familyExplorerStyle+solutionsStyle+knockoutStyl
 }
 .move.secondary{border-color:var(--move);color:color-mix(in srgb,var(--move) 40%,white);background:var(--well)}
 .move.secondary:hover:not(:disabled),.move.secondary[aria-pressed=true]{background:var(--move);border-color:var(--move);color:white}
-.study-loading{font-size:14px;line-height:1.7;color:var(--muted);padding:12px 0}
-.study-loading[role=alert] button{margin-inline-start:12px}
-[aria-busy=true]>.study-loading{display:flex;align-items:center;gap:10px}
+.study-loading{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.5;color:var(--copy);padding:12px 0}
+.study-loading[role=alert] button{pointer-events:auto;min-height:44px;padding:6px 10px;flex-shrink:0;font-weight:600}
+.study-pin{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:6;height:0;pointer-events:none}
+.study-pin>.study-loading{position:absolute;bottom:0;right:0;width:max-content;max-width:100%;padding:8px 12px;border:1px solid var(--stroke);border-radius:12px;background:var(--paper);box-shadow:0 4px 14px #0004}
+.study-pin>.study-loading[role=alert]{padding:6px 7px 6px 9px;gap:6px;color:var(--fg)}
+.study-pin>.study-loading[role=alert] button{padding-inline:6px}
+.study-pin.pin-start{top:calc(44px + env(safe-area-inset-top));bottom:auto}
+.study-pin.pin-start>.study-loading{top:0;bottom:auto;transform:translateY(-58%)}
 .study-loading[role=status]::before{content:'';width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
 @media(prefers-reduced-motion:no-preference){
   .study-loading[role=status]::before{animation:study-spin .8s linear infinite}

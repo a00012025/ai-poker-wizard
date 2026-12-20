@@ -11,7 +11,8 @@ const label=(n,i)=>actionLabel(n.actions[i],n);
 const peak=r=>r.freq.indexOf(Math.max(...r.freq));
 const value=x=>String(+x.toFixed(5)).replace('-','−');
 const heading=({actor,hand,pinned})=>pinned?actor+' 的 '+hand+' 會怎麼打？':actor+' 的 '+hand+'，拆開花色看';
-const precision='勝率取到 0.1 個百分點，對象是對手目前的整個範圍。一般權益曲線用整數百分比畫點，配牌推演則保留原始精度。';
+const cutoff='行動頻率和 EV 只列到達權重至少 0.5% 的花色。';
+const precision='表內勝率取到 0.1 個百分點，對象是對手目前的整個範圍。圖上的分布先按原始權重與勝率計算，最後才取整。';
 const mixNote='兩個行動的 EV 很接近時，頻率仍可能差很大。極小的 EV 差距也可能來自收斂或取整誤差。';
 
 function dominant(n,row){
@@ -100,14 +101,14 @@ function context(id,hand,seat,combo){
   }
   if(!v.current){
     const previous=combo?suitTrace(id,combo)?.previous:null;
-    const note=n.actor+' 拿 '+(combo?face(combo):hand)+' 在這一步沒有樣本。';
+    const note=cutoff+n.actor+' 拿 '+(combo?face(combo):hand)+' 在這一步沒有收錄行動資料，不能把它當作頻率或 EV 為零。';
     return {note,previous};
   }
   const rows=[v.current,v.peer].filter(Boolean).sort((a,b)=>b.equity-a.equity||a.combo.localeCompare(b.combo));
   v.to=Math.max(v.first,v.second);
   v.from=Math.min(v.first,v.second);
   v.sign=v.first===v.to?1:-1;
-  const intro=v.peer?(v.pinned?'拿你選的手牌，對照打法差最多的另一種花色。':'先看打法差距最大的兩組花色，點選底牌可以在圖上追蹤。'):'這裡只有一組花色到達收錄門檻。';
+  const intro=cutoff+(v.peer?(v.pinned?'拿你選的手牌，對照打法差最多的另一種花色。':'先看打法差距最大的兩組花色，點選底牌可以在圖上追蹤。'):'這裡只有一組花色達到門檻。');
   const trace=suitTrace(id,v.current.combo);
   return {n,v,rows,intro,story:texture(n,v),cost:differences(n,v),
     previous:trace.previous,groups:nextSteps(trace,v.current)};
@@ -159,13 +160,13 @@ function details(rows,n,cost){
     <small>${precision}${mixNote}</small></details>`;
 }
 
-function link(step,text){
-  return `<a data-suit-to="${step.id}" href="/study/${step.path}">${inlineCards(text)}</a>`;
+function link(step,content){
+  return `<a data-suit-to="${step.id}" href="/study/${step.path}">${content}</a>`;
 }
 
 function earlier(step){
   if(!step)return '';
-  return `<div class="suit-before">${link(step,'← 回看 '+step.label)}<small>${inlineCards(previousStep(step))}</small></div>`;
+  return `<div class="suit-before">${link(step,inlineCards('← 回看 '+step.label))}<small>${inlineCards(previousStep(step))}</small></div>`;
 }
 
 function outcome(step){
@@ -173,17 +174,29 @@ function outcome(step){
   if(!row)return missing(step);
   return '勝率 '+frequencyText(row.equity)+' · '+dominant(nodes[id],row);
 }
+// Keep each separator with the preceding action if the whole route is too long.
+function phrases(text,separator){
+  const parts=text.split(' '+separator+' ');
+  return '<span>'+parts.map((part,i)=>
+    '<span>'+inlineCards(part)+(i===parts.length-1?'':' '+separator)+'</span>'
+  ).join(' ')+'</span>';
+}
+
+function onwardEntry(step){
+  const path=phrases(continuation(step),'→');
+  const label=outcome(step)+(step.path?' →':'');
+  const result=step.row?phrases(label,'·'):'<span>'+inlineCards(label)+'</span>';
+  const content=path+' '+result;
+  return step.path?link(step,content):'<small>'+content+'</small>';
+}
+
 function onward({groups,n,v}){
   if(!groups.length)return '';
   return `<div class="suit-next">
     <b>${inlineCards(face(v.current.combo))} 還會走到哪裡？</b>
     <small>把原本的權重乘上行動頻率，就能估計有多少組會留下來。以下只列有後續資料的行動。</small>
     ${groups.map(g=>`<div class="suit-leg"><strong>${label(n,g.index)}</strong>　${g.ratio}
-      ${g.entries.map(step=>{
-        const name=continuation(step);
-        return step.path?link(step,name+'　'+outcome(step)+' →'):
-          '<small>'+inlineCards(name+'　'+outcome(step))+'</small>';
-      }).join('')}${g.notes.map(note=>'<p>'+inlineCards(note)+'</p>').join('')}</div>`).join('')}</div>`;
+      ${g.entries.map(onwardEntry).join('')}${g.notes.map(note=>'<p>'+inlineCards(note)+'</p>').join('')}</div>`).join('')}</div>`;
 }
 
 export function suitPanel(id,hand,seat,combo){

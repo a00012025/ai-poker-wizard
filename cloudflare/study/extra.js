@@ -5,7 +5,8 @@ import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
 import {extras} from './preflop-index.js';
 import {selectControl,seats,note} from './pair-grid.js';
-import {renderEvidence,actionLabel,approximate,strategyRows,matrixCells,pct} from './evidence.js';
+import {renderEvidence,actionLabel,approximate,strategyRows,pct} from './evidence.js';
+import {hasGridHand} from './hand-classes.js';
 
 const filters={
   cold:{setup:'階段與碼量',opener:'開池',aggressor:'3bet',actor:'再行動'},
@@ -91,7 +92,7 @@ export function extraPreset(parts){
   const [page,kind,id,hand]=parts;
   if(page!=='extra'||!Object.hasOwn(extras,kind)||!extras[kind].has(id))return null;
   const n=nodes[id];
-  if(!n.grid||!matrixCells(n).some(c=>c.name===hand))return null;
+  if(!hasGridHand(n,hand))return null;
   return {kind,id,hand};
 }
 

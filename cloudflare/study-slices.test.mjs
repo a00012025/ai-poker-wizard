@@ -151,6 +151,14 @@ test('every published decision and all exact rows survive the independent slices
   assert.deepEqual(matches,files['matchups.json']);
   assert.equal(groups['c30-UTG'],groups['c20-SB']);
   assert.equal(groups['c30-UTG'],'p-open');
+  // Switching between opening seats (including SB) reuses the BB defence.
+  // The later preflop decisions stay out of this first request.
+  const defense=groups['c30-BB-BTN'];
+  assert.ok(defense&&groups['c30-BTN-BB3']&&groups['sq30-CO-BTN-BB']);
+  assert.equal(groups['c30-BB-UTG'],defense);
+  assert.equal(groups['c30-BB-SB'],defense);
+  assert.notEqual(groups['c30-BTN-BB3'],defense);
+  assert.notEqual(groups['sq30-CO-BTN-BB'],defense);
   // The bounty timeline spans the same eight starting stacks at different
   // stages. Download one series per format, including its FT seat rotations.
   for(const ids of [

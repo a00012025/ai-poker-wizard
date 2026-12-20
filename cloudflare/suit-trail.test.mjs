@@ -36,13 +36,20 @@ test('keep the actor across check-raise and deal, explaining a 1% call below the
   assert.equal(view.previous.id,'c30-BTN-7d6c5c-X');
   assert.equal(view.previous.path,'equity/c30-BTN-7d6c5c-X/Q8s/80/curve/0/Qc8c');
   assert.equal(view.previous.row.freq[view.previous.index],.281);
-  assert.equal(view.next.length,3);
+  const checks=view.next.filter(s=>nodes[s.id].line[2]==='X');
+  assert.deepEqual(checks.map(s=>s.id).sort(),['xr-2h-X','xr-9c-X','xr-Kd-X']);
+  const shoves=view.next.filter(s=>nodes[s.id].line[2]==='RAI');
+  assert.deepEqual(shoves.map(s=>s.id).sort(),['xr-2h-vs-RAI','xr-Kd-vs-RAI']);
+  for(const step of view.next){
+    assert.equal(nodes[step.id].actor,'BTN');
+    assert.equal(nodes[step.id].parent,'xr-'+step.card);
+    assert.equal(step.path,null);
+    assert.equal(step.reason,'thin');
+    assert.equal(step.freq,.01);
+    assert.ok(Math.abs(step.estimate-.00281)<1e-8);
+  }
   const x=view.next.find(s=>s.id==='xr-9c-X');
   assert.equal(x.label,'BTN 跟注 → 轉牌 9☘️ → BB 過牌');
-  assert.equal(x.path,null);
-  assert.equal(x.reason,'thin');
-  assert.equal(x.freq,.01);
-  assert.ok(Math.abs(x.estimate-.00281)<1e-8);
   const back=suitTrace(x.id,'Qc8c');
   assert.equal(back.previous.id,'xr-call');
   assert.equal(back.previous.path,'equity/xr-call/Q8s/80/curve/0/Qc8c');
@@ -50,7 +57,15 @@ test('keep the actor across check-raise and deal, explaining a 1% call below the
 });
 
 test('a legal hand follows only its own branch, and a card on the board never gets a destination',()=>{
-  const x=suitTrace('xr-call','Qs8s').next.find(s=>s.id==='xr-9c-X');
+  const {next}=suitTrace('xr-call','Qs8s');
+  for(const [card,eq] of [['Kd',.264],['2h',.284]]){
+    const id='xr-'+card+'-vs-RAI';
+    const shove=next.find(s=>s.id===id);
+    assert.equal(shove.path,'equity/'+id+'/Q8s/80/curve/0/Qs8s');
+    assert.equal(shove.row.equity,eq);
+    assert.equal(shove.freq,1);
+  }
+  const x=next.find(s=>s.id==='xr-9c-X');
   assert.equal(x.path,'equity/xr-9c-X/Q8s/80/curve/0/Qs8s');
   assert.equal(x.row.equity,.691);
   assert.equal(x.row.freq[2],.677);

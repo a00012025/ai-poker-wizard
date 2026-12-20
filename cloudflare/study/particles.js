@@ -122,7 +122,7 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
         continue;
       }
       if(settled)continue;
-      const width=bars?span*.039:scene.exact?Math.max(.9,span*p.p+.3):2.2;
+      const width=bars?span*.039:Math.max(.9,span*p.p+.3);
       const height=bars?Math.max(.7,p.p*(h-58)/cap):2.6;
       ctx.fillStyle=p.eq>=cut?p.color:p.muted;
       ctx.fillRect(p.x-width/2,p.y-height/2,width,height+.35);
@@ -145,7 +145,7 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     const owner=scene.exact?scene.players[scene.owner].pos+'　':'';
     tip.innerHTML=owner+inlineCards(boardText(combo)||focus)+(target.some(selected)?' · 白圈標出所選組合':scene.exact?' · 這個位置沒有這手牌':' · 雙方皆無可用樣本');
   }
-  function size(cap){
+  function size(){
     const box=canvas.getBoundingClientRect();
     w=box.width;h=box.height;
     layout=dealLayout(w,h);
@@ -156,9 +156,10 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
       ink.setTransform(scale,0,0,scale,0,0);
       ink.font='12px ui-monospace,monospace';
     }
-    gridMode=undefined;
-    left=Math.ceil(Math.max(...[0,1,2,3,4].map(i=>ctx.measureText(tick(i,cap)).width)))+12;
-    span=Math.max(0,w-left-Math.ceil(ctx.measureText('100%').width/2)-4);
+  }
+  function margins(cap){
+    left=Math.ceil(Math.max(...[0,1,2,3,4].map(i=>base.measureText(tick(i,cap)).width)))+12;
+    span=Math.max(0,w-left-Math.ceil(base.measureText('100%').width/2)-4);
   }
 
   // Resolve the same physical cards once per change. Reuse their moving
@@ -197,7 +198,8 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     }
     cancelAnimationFrame(frame);
     const cap=prepareCap(players,mode);
-    if(!scene||resized||cap!==scene.cap)size(cap);
+    if(resized)size();
+    if(!scene||resized||cap!==scene.cap)margins(cap);
     scene={players,mode,focus,combo,cut,cap,owner,exact:!!players[0].list[0]?.slot};
     gridMode=undefined;
     target=prepare(players,mode==='bins',cap);
@@ -236,8 +238,8 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
       repaint();return;
     }
     const bin=Math.min(9,Math.floor(hover.eq/10));
-    tip.innerHTML=`${hover.seat}　${hand} · ${hover.eq}%　`+(mode==='bins'?
-      `${bin*10}–${bin*10+10}% 區間佔 ${(players[hover.side].bins[bin]*100).toFixed(1)}%`:`到達權重 ${weightPercent(hover.w)}`);
+    tip.innerHTML=`${hover.seat}　${hand} · ${fraction(hover.eq/100,3).replace(/\.?0+%$/,'%')}　`+(mode==='bins'?
+      `${bin*10}–${bin*10+10}% 區間佔 ${fraction(players[hover.side].bins[bin],1)}`:`到達權重 ${weightPercent(hover.w)}`);
     repaint();
   };
   canvas.onclick=e=>{const point=nearest(e);if(point)pick(point)};
@@ -246,6 +248,9 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     resetTip();
     repaint();
   };
+  // The CSS grid already fixes the chart dimensions. Measure before mounting
+  // the 169 hand buttons. A change of axis scale never resets the bitmaps.
+  size();
   new ResizeObserver(()=>{
     if(scene&&canvas.isConnected&&(canvas.clientWidth!==Math.round(w)||canvas.clientHeight!==Math.round(h)))
       draw(scene.players,scene.mode,scene.focus,scene.combo,scene.cut,true,scene.owner);

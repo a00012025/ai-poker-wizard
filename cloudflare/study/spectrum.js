@@ -1,8 +1,9 @@
 import {firstBoard} from './tool-starts.js';
 import {dealPanel,dealControls,dealPlayback} from './deal-panel.js';
-import {pairedView,inDeal} from './deal-projection.js';
+import {pairedView,inDeal,tailMass} from './deal-projection.js';
 import {fraction,dealMethod} from './deal-story.js';
-import {replyFlow,replyFlowHTML,pickReply} from './reply-flow.js';
+import {replyViewHTML,pickReply} from './reply-flow.js';
+import {priorPrice,replyChild,replySizes,trailPrice} from './reply-sizes.js';
 import {suitPanel} from './suit-action.js';
 import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
@@ -13,8 +14,8 @@ import {chartColors,plot} from './particles.js';
 import {shapes} from './postcombo.js';
 import {boardText as face,inlineCards,optionCards,historyText,replay} from './notation.js';
 import {classes,handClass} from './hand-classes.js';
-import {sceneChoices,orderedPlayers,sameRoute,equityTrail,equityPath} from './equity-lines.js';
-import {comboMass,curveMethod,weightPercent} from './equity-note.js';
+import {sceneChoices,sameRoute,equityTrail,equityPath} from './equity-lines.js';
+import {comboMass,curveCaution,curveMethod,weightPercent} from './equity-note.js';
 
 export function points(rows){
   const mass=rows.reduce((t,row)=>t+row[2],0);
@@ -31,15 +32,7 @@ export function distribution(list){
   return bins.map(n=>+n.toFixed(8));
 }
 
-const pct=n=>(n*100).toFixed(1)+'%';
-function deal(series,colors=[]){
-  return orderedPlayers(series).map(([pos,player],i)=>{
-    const list=points(player.rows);
-    const byClass={};
-    for(const p of list)(byClass[p.key]??=[]).push(p);
-    return {list,byClass,pos,equity:player.equity,...colors[i],bins:distribution(list)};
-  });
-}
+const pct=n=>fraction(n,1);
 
 function aggregate(list=[]){
   const w=list.reduce((sum,p)=>sum+p.w,0);
@@ -51,28 +44,25 @@ function range(player,focus){
   return classes.map(key=>{
     const {w,equity}=aggregate(player.byClass[key]);
     const reach=w/(key.length===2?600:key.endsWith('s')?400:1200);
-    const desc=w?equity.toFixed(1)+'% · '+comboMass(w/100)+' 組':'未到達或無樣本';
+    const desc=w?pct(equity/100)+' · '+comboMass(w/100)+' 組':'未到達或無樣本';
     const style=`--strength:${8+equity*.31}%;--reach:${Math.min(100,100*reach)}%`;
     return `<button style="${style}" data-rank="${key}" aria-pressed="${focus===key}" title="${key} · ${desc}" aria-label="${key} · ${desc}" ${w?'':'disabled'}>${key}</button>`;
   }).join('');
 }
 
-function readout(players,focus,combo,exact){
-  const print=n=>exact?fraction(n/100,3):n+'%';
-  const reach=exact?print:weightPercent;
+function readout(players,focus,combo){
   return players.map(({pos,byClass,color},i)=>{
     const list=byClass[focus]||[];
     const {w,equity}=aggregate(list);
     const selected=list.find(p=>p.combo===combo);
-    const value=combo?selected&&print(selected.eq):equity.toFixed(1)+'%';
+    const value=combo?selected&&fraction(selected.eq/100,3):pct(equity/100);
     const title=`<strong>${pos}　${combo?inlineCards(face(combo)):focus}</strong>`;
-    const count=selected?'到達權重 '+reach(selected.w):comboMass(w/100)+' 組';
+    const count=selected?'到達權重 '+weightPercent(selected.w):comboMass(w/100)+' 組';
     const summary=value!=null&&w?`<b>${value}</b><small>${count}</small>`:'<small>無可用樣本</small>';
     return `<div style="--side:${color}"><div class="eq-class">${title}${summary}</div>
-      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重 ${reach(p.w)}">${inlineCards(face(p.combo))} <b>${exact?fraction(p.eq/100,1):print(p.eq)}</b></button>`).join('')}</div></div>`;
+      <div class="combos">${list.map(p=>`<button data-combo="${p.combo}" data-owner="${i}" aria-pressed="${p.combo===combo}" title="到達權重 ${weightPercent(p.w)}">${inlineCards(face(p.combo))} <b>${pct(p.eq/100)}</b></button>`).join('')}</div></div>`;
   }).join('');
 }
-const tailMass=(player,cut)=>player.list.reduce((s,p)=>p.eq>=cut?s+p.p:s,0);
 function comparison(players,cut){
   return players.map(({list,pos,color})=>{
     const tail=tailMass({list},cut);
@@ -137,7 +127,7 @@ function actionHint(active){
   return '考慮下注前，先看哪些更差的牌會跟，哪些更好的牌會棄。';
 }
 
-export function equityInsight(id,key,cut,side='0',combo='',players=deal(data[id])){
+export function equityInsight(id,key,cut,side='0',combo='',players=pairedView(id,'curve')){
   const holding=combo?face(combo):key;
   const hero=players[side];
   const opponent=players.find(p=>p!==hero);
@@ -206,8 +196,8 @@ function boardInfo(id,{cards}){
     <div class="eq-alternates"><span>${families[scene.family]} · ${scene.mode}</span>${choices.join('')}</div>`;
 }
 
-function rail(el,id,focus,side,combo){
-  const {seat,steps,next,previous,branches,effect,notes}=equityTrail(id,focus,side,combo);
+function rail(el,id,focus,side,combo,price){
+  const {seat,steps,next,previous,branches,effect,notes}=equityTrail(id,focus,side,combo,price);
   const key=[steps.at(-1).id,focus,side,combo].join('/');
   if(el.railKey===key){
     for(const button of el.querySelectorAll('.eq-walk-track button')){
@@ -230,8 +220,8 @@ function rail(el,id,focus,side,combo){
     <div class="eq-walk-track" style="--steps:${steps.length}">
       ${steps.map(s=>`<button data-scene="${s.id}" aria-pressed="${s.id===id}">
         <span>${s.action}</span>
-        <span class="eq-step-meter"><i style="--pct:${s.equity/100}"></i><strong>${s.equity}%</strong></span>
-        <span class="eq-step-meter">${s.hand==null?'':`<b style="--pct:${s.hand/100}"></b>`}<strong>${s.hand==null?'無樣本':s.hand+'%'}</strong></span>
+        <span class="eq-step-meter"><i style="--pct:${s.equity/100}"></i><strong>${pct(s.equity/100)}</strong></span>
+        <span class="eq-step-meter">${s.hand==null?'':`<b style="--pct:${s.hand/100}"></b>`}<strong>${s.hand==null?'無樣本':pct(s.hand/100)}</strong></span>
       </button>`).join('')}
     </div>
     <div class="eq-effect" aria-live="polite">${effect?.text||''}</div>
@@ -253,7 +243,7 @@ function shell(mode,cut){
         <div class="cursor-tip"></div>
         <div class="deal-readout" aria-live="polite" hidden></div>
         <label>勝率門檻 <input type="range" min="0" max="100" step="1" value="${cut}"><output></output></label>
-        <small>勝率達到門檻的手牌，占各自範圍的比例</small>
+        <small class="eq-cut-label"></small>
         <div class="tail-panel"></div>
         <div class="eq-insight"></div>
       </div>
@@ -284,18 +274,23 @@ function shell(mode,cut){
   </section>`;
 }
 
-export function renderSpectrum(el,start=firstBoard,...selection){
-  // A pinned combo is validated against actual rows, after its flop has loaded.
-  const ids=Object.hasOwn(data,start)?[start]:[];
-  return withDecisions(el,ids,()=>openSpectrum(el,start,...selection));
+function withScene(el,id,mode,ready){
+  return withDecisions(el,Object.hasOwn(data,id)?[id]:[],ready,[],mode);
 }
 
-function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide='0',combo=''){
-  if(!equityPath(start,focus,initialCut,mode,initialSide,combo)){
+export function renderSpectrum(el,start=firstBoard,...selection){
+  // A pinned combo is validated against actual rows, after its flop has loaded.
+  return withScene(el,start,selection[2]??'curve',()=>openSpectrum(el,start,...selection));
+}
+
+function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide='0',combo='',price=''){
+  if(!equityPath(start,focus,initialCut,mode,initialSide,combo,price)){
     el.textContent='這個牌面或手牌組合沒有可用資料。';
     return;
   }
   let id=start,side=+initialSide,cut=Number(initialCut),players;
+  let origin=start,pinned=!!price,suffix='',menu;
+  const embedded=!!el.closest?.('[data-material=equity]');
   el.innerHTML=shell(mode,cut);
   const $=q=>el.querySelector(q);
   const playback=dealPlayback(el,choose);
@@ -304,23 +299,56 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     playback.stop();focus=point.key;combo=point.combo;side=point.side;
     redraw();
   },theme);
+  function shareChart(){
+    const path=equityPath(id,focus,cut,mode,side,combo,suffix);
+    const link=embedded&&menu?.combo?`<a href="/study/${path}" data-open-price>開啟大圖 ↗</a>`:'';
+    $('.eq-share').innerHTML=path?share(path)+link:'';
+  }
   function threshold(){
     $('output').textContent=cut+'%';
     $('.tail-panel').innerHTML=comparison(players,cut);
     $('.eq-insight').innerHTML=inDeal(mode)?'':inlineCards(equityInsight(id,focus,cut,side,combo,players));
-    const path=equityPath(id,focus,cut,mode,side,combo);
-    $('.eq-share').innerHTML=path?share(path):'';
+    shareChart();
     graph(players,mode,focus,combo,cut,false,side);
   }
-  function redraw(){
-    rail($('.eq-history'),id,focus,side,combo);
+  function showResponses(preferred){
+    if(origin!==id){
+      price=priorPrice(id,origin)||'';
+      pinned=!!price;
+      origin=id;
+    }
+    const seat=players[side].pos;
+    const requested=price&&replyChild(id,seat,price);
+    menu=replySizes(id,seat,combo,requested);
+    // Keep a chosen wager across rank, suit and display changes, even if
+    // the new hand has zero weight. A different actor has their own menu.
+    if(menu?.combo&&menu.from===id)price=menu.current.id;
+    suffix=menu?.combo&&(pinned&&requested||menu.current!==menu.original)?menu.current.id:'';
+    rail($('.eq-history'),id,focus,side,combo,trailPrice(menu,suffix));
+    $('.eq-reply').innerHTML=replyViewHTML(menu,preferred);
+  }
+  let ranked,marked;
+  function picker(){
+    const player=players[side];
+    if(player===ranked){
+      if(focus===marked)return;
+      $('[data-rank="'+marked+'"]').setAttribute('aria-pressed','false');
+      $('[data-rank="'+focus+'"]').setAttribute('aria-pressed','true');
+      marked=focus;
+      return;
+    }
+    ranked=player;
+    marked=focus;
     $('.eq-sides').innerHTML=players.map((p,i)=>`<button data-side="${i}" aria-pressed="${side===i}" style="--side:${p.color}">${p.pos}</button>`).join('');
-    $('.eq-cells').innerHTML=range(players[side],focus);
-    $('.eq-picker').style.setProperty('--side',players[side].color);
+    $('.eq-cells').innerHTML=range(player,focus);
+    $('.eq-picker').style.setProperty('--side',player.color);
+  }
+  function redraw(){
+    showResponses();
+    picker();
     $('[data-eq=hand]').value=focus;
-    $('.eq-hands').innerHTML=readout(players,focus,combo,inDeal(mode));
+    $('.eq-hands').innerHTML=readout(players,focus,combo);
     $('.eq-decision').innerHTML=suitPanel(id,focus,players[side].pos,combo);
-    $('.eq-reply').innerHTML=replyFlowHTML(replyFlow(id,players[side].pos,combo));
     if(inDeal(mode)){
       const scene=dealPanel(id,mode,side,focus,combo,theme.sides);
       $('.deal-readout').innerHTML=scene.body;
@@ -330,11 +358,13 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     threshold();
   }
   function choose(next){
-    mode=next;
-    update();
+    withScene(el,id,next,()=>{
+      mode=next;
+      update();
+    });
   }
   function changeScene(next,previous,after){
-    withDecisions(el,[next],()=>{
+    withScene(el,next,mode,()=>{
       id=next;
       update(previous);
       after?.();
@@ -343,7 +373,10 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
   function update(previous){
     const scene=data[id];
     const paired=inDeal(mode);
-    players=paired?pairedView(id,mode,theme.sides):deal(scene,theme.sides);
+    players=pairedView(id,mode,theme.sides);
+    $('.eq-cut-label').textContent=paired?
+      (mode==='joint'?'達標手牌占所有合法配牌的比例。':'達標手牌占各自範圍的比例。'):
+      '整體勝率考慮兩家的合法配牌。達標占比按各家自己的到達權重計算。';
     $('.deal-steps').hidden=$('.deal-readout').hidden=!paired;
     el.querySelectorAll('[data-mode]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.mode===(paired?'deal':mode))));
     el.querySelectorAll('[data-deal-step]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.dealStep===mode)));
@@ -351,19 +384,29 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     if(previous&&(previous.depth!==scene.depth||previous.line[0]!==scene.line[0])&&previous.board!==scene.board){
       notes.push('這組對抗沒有 '+face(previous.board)+' 的資料，已換成 '+face(scene.board)+'。');
     }
-    if(previous&&previous.board===scene.board&&previous.line[0]!==scene.line[0]&&!sameRoute(previous,scene)){
-      notes.push('這組對抗沒有相同的行動線，已保留公牌，請對照下方的行動順序。');
+    if(previous&&previous.board.length===scene.board.length&&!sameRoute(previous,scene)){
+      notes.push('這裡沒有完全相同的行動線與尺寸，已改看 '+replay(scene).next+' 的決策。請先核對下方的行動順序。');
+    }
+    // Changing boards replaces the child id. Carry the exact wager only
+    // between matching decisions, never the same menu index or nearby size.
+    if(previous&&pinned&&menu?.from===origin&&sameRoute(previous,scene)){
+      const {code,verb}=menu.current;
+      price=replyChild(id,players[side].pos,code)||'';
+      pinned=!!price;
+      origin=id;
+      if(!price)notes.push('這裡沒有收錄「'+verb+'」的回應。請重新確認這個牌局可看的尺寸。');
     }
     if(combo&&!players.some(p=>p.byClass[focus]?.some(c=>c.combo===combo))){
       notes.push(face(combo)+' 沒有可用樣本，改看 '+focus+'。');
       combo='';
     }
+    if(!paired)notes.push(curveCaution(id));
     $('.eq-notice').innerHTML=inlineCards(notes.join(''));
-    $('.eq-method').textContent=curveMethod(id)+'若省略的低頻組合占了大部分權重，切到配牌推演就能把它們算回來。';
-    const menu=sceneChoices(id);
-    $('.eq-controls').innerHTML=controls(id,menu);
-    $('.eq-line').innerHTML=boardInfo(id,menu);
-    $('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${p.equity}%</b>`).join('');
+    $('.eq-method').textContent=curveMethod(id);
+    const scenes=sceneChoices(id);
+    $('.eq-controls').innerHTML=controls(id,scenes);
+    $('.eq-line').innerHTML=boardInfo(id,scenes);
+    $('.eq-legend').innerHTML='<small>整體勝率</small>'+players.map(p=>`<b style="--side:${p.color}">${p.pos} ${pct(p.equity/100)}</b>`).join('');
     $('.eq-origin').innerHTML=`<p>${inlineCards(historyText({...scene,actor:replay(scene).next}))}</p>
       <a href="#family-${scene.family}">${families[scene.family]}教學 →</a>　<a href="${scene.url}" target="_blank" rel="noreferrer">GTO Wizard 原解 ↗</a>`;
     $('[data-eq=hand]').innerHTML=classes.map(key=>
@@ -394,7 +437,7 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     if(step){
       if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;
       e.preventDefault();
-      withDecisions(el,[step.dataset.suitTo],()=>{
+      withScene(el,step.dataset.suitTo,mode,()=>{
         id=step.dataset.suitTo;
         combo=step.pathname.split('/').at(-1);
         update();
@@ -407,6 +450,17 @@ function openSpectrum(el,start,focus='QQ',initialCut=80,mode='curve',initialSide
     const b=e.target.closest('button');
     if(!b||!b.closest('.spectrum')||b.closest('.eq-share'))return;
     const d=b.dataset;
+    if(d.replyPrice){
+      if(d.replyPrice===menu?.current.id)return;
+      const before=$('.eq-share [data-link]').dataset.link;
+      price=d.replyPrice;pinned=true;
+      showResponses($('[data-response-pick][aria-pressed=true]')?.dataset.responsePick);
+      shareChart();
+      if(embedded)el.dispatchEvent(new CustomEvent('study-price',{bubbles:true,
+        detail:{before,after:$('.eq-share [data-link]').dataset.link}}));
+      $('.price-rows [aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     if(d.responsePick){pickReply(b);return;}
     if('return' in d){$('.eq-graph').scrollIntoView({block:'start'});return;}
     if(d.scene){

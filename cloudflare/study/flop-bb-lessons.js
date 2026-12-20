@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {familyBoards} from './family-compare.js';
 import {handClass} from './hand-classes.js';
@@ -48,10 +49,6 @@ function share(id,hero,match){
 const suited=s=>r=>r.combo[1]===s&&r.combo[3]===s;
 const spades=suited('s'),hearts=suited('h');
 
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 function lesson(key,combo,nodeIds,{tags,sections,...content}){
   const id=nodeIds[0],n=nodes[id],hand=handClass(combo);
   const family=familyBoards.find(b=>b.board===n.board).id;

@@ -70,7 +70,7 @@ test('a corrected comparison step remains labelled even while a different step i
   assert.ok(rows.find(s=>s.includes('99.99877')).includes('/spot/'+id+'.md'));
 });
 
-test('a vanishing check keeps sub-cutoff reach on the previous side only, with readable positive masses',t=>{
+test('compact rows can flag a vanishing check but cannot replace the actual deal in the chart',t=>{
   lowCheck(t);
   const chart=studyText('/study/equity/'+id+'/A6s/80/curve/1/Ac6c');
   const spot=studyText('/study/spot/'+id+'/QQ');
@@ -81,17 +81,26 @@ test('a vanishing check keeps sub-cutoff reach on the previous side only, with r
     assert.match(text,/BTN[^。]*0\.5%/);
     assert.ok(!text.includes('.0123456789'));
   }
-  assert.match(chart,/＜0\.0001%/);
-  assert.match(chart,/0\.0123%/);
+  assert.match(chart,/A☘️6☘️.*BB 勝率 93\.643%，到達權重 100%/);
+  assert.doesNotMatch(chart,/0\.0123%/);
   const after=chart.split('\n').find(line=>line.includes('（目前）'));
   assert.ok(after&&!after.endsWith(' 0.00 |'));
   const removal=spot.split('## 扣掉手上的兩張牌')[1];
   assert.doesNotMatch(removal,/只計到達權重至少|取整至 1%|0\.000123466789/);
   const step=equityTrail(id,'A6s',1).steps.find(s=>s.id===id);
-  assert.ok(Math.abs(step.mass-.000123466789)<1e-12);
-  assert.equal(step.hand,70);
+  assert.equal(step.mass,2);
+  assert.ok(Math.abs(step.hand-93.9187646)<1e-7);
   const exact=studyText('/study/equity/'+id+'/QQ/80/joint/1');
   assert.ok(exact.includes('所有正權重'));
+});
+
+test('a real sub-cutoff hand remains positive on the chart and on the previous street comparison',()=>{
+  const text=studyText('/study/equity/xr-Kd-X-vs-R4/44/80/curve/0/4h4c');
+  assert.match(text,/4❤️4☘️.*43\.149%.*＜0\.0001%/);
+  assert.match(text,/4bb（目前） .*＜0\.0001 \|/);
+  const step=equityTrail('xr-Kd-X-vs-R4','44',0,'4h4c').steps.at(-1);
+  assert.equal(step.mass,1.4385615538e-7);
+  assert.ok(Math.abs(step.hand-43.1489721)<1e-8);
 });
 
 test('low check frequency alone is insufficient to discard the usual reach cutoff',t=>{

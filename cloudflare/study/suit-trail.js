@@ -3,6 +3,7 @@ import {replay,describe} from './notation.js';
 import {handClass} from './hand-classes.js';
 import {actorChart} from './equity-lines.js';
 import {hasSuitDecision,suitDecisions,suitDecision} from './suit-decisions.js';
+import {priorDecision} from './seat-history.js';
 
 const peak=row=>row.freq.indexOf(Math.max(...row.freq));
 const gap=(row,i,j)=>+(row.ev[i]-row.ev[j]).toFixed(5);
@@ -56,8 +57,7 @@ function indexLines(){
   children=new Map();
   for(const to of Object.keys(nodes).filter(hasSuitDecision)){
     const target=nodes[to];
-    let from=target.parent;
-    while(nodes[from]?.board&&nodes[from].actor!==target.actor)from=nodes[from].parent;
+    const from=priorDecision(nodes,target);
     if(!hasSuitDecision(from))continue;
     const source=nodes[from],base=replay(source).frames;
     const frames=replay(target).frames.slice(base.length);

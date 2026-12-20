@@ -10,6 +10,7 @@ from src.study.equity import _legal_combos, _solution, _strategy, build_equity
 from src.study.flops import family
 from src.study.nodes import extract
 
+TURN_ZERO_REACH = 1e-7
 POSTFLOP_ORDER = ("SB", "BB", *POSITION_ORDER[:-2])
 
 
@@ -112,15 +113,14 @@ def family_plan(base):
     ]
 
 
-def _check_action(raw):
+def _action(raw, code):
     return next(
-        (a for a in raw["action_solutions"] if a["action"]["code"] == "X"), None
+        (a for a in raw["action_solutions"] if a["action"]["code"] == code), None
     )
 
 
-def reachable_check(raw):
+def _reachable(raw, action):
     """Do not treat a rounded public zero as proof that the branch is dead."""
-    action = _check_action(raw)
     if not action or not action["total_frequency"] > 0:
         return False
     game = raw["game"]
@@ -130,18 +130,23 @@ def reachable_check(raw):
     )
 
 
-def _verify_transition(raw, previous, checked):
-    """Across boards, compare only common legal hands. After X, condition only OOP."""
+def reachable_check(raw):
+    return _reachable(raw, _action(raw, "X"))
+
+
+def _verify_transition(raw, previous, code):
+    """Remove blocked hands. Only the player taking this same-street action changes reach."""
     old = previous["game"]
     current = raw["game"]
     blocked = _get_board_cards(old["board"] + current["board"])
-    if checked and (old["board"] != current["board"] or not reachable_check(previous)):
-        raise ValueError("Unreachable check")
+    action = _action(previous, code) if code else None
+    if code and (old["board"] != current["board"] or not _reachable(previous, action)):
+        raise ValueError(f"Unreachable action {code}")
     for seat in raw["players_info"]:
         pos = seat["player"]["position"]
         before = _player_info(previous, pos)["range"]
-        conditioned = checked and pos == old["active_position"]
-        frequencies = _check_action(previous)["strategy"] if conditioned else None
+        conditioned = code and pos == old["active_position"]
+        frequencies = action["strategy"] if conditioned else None
         for i, ((a, b), reach) in enumerate(
             zip(_COMBO_INDEX, seat["range"], strict=True)
         ):
@@ -150,6 +155,14 @@ def _verify_transition(raw, previous, checked):
             expected = before[i]
             if conditioned and expected:
                 expected *= frequencies[i]
+                # At the turn check the library can omit a newly conditioned
+                # reach below its zero threshold. Keep every nonzero value,
+                # the idle seat and the flop on the original precision.
+                if (
+                    code == "X" and len(old["board"]) == 8
+                    and reach == 0 and 0 < expected <= TURN_ZERO_REACH
+                ):
+                    continue
             if not isclose(reach, expected, rel_tol=0, abs_tol=1e-10):
                 raise ValueError(f"Unexpected range after card removal for {pos}")
 
@@ -187,11 +200,12 @@ def verify_point(point, raw, *, previous=None):
     try:
         solution, params = _solution(point.node, lambda **_: raw)
         _verify_game(point.node, solution)
-        checked = bool(point.node["line"][1])
-        if checked and previous is None:
-            raise ValueError("Missing OOP decision")
+        street = 1 if point.node["street"] == "flop" else 2
+        code = point.node["line"][street].split("-")[-1]
+        if code and previous is None:
+            raise ValueError("Missing previous decision")
         if previous is not None:
-            _verify_transition(solution, previous, checked)
+            _verify_transition(solution, previous, code)
         node = (
             point.node
             if point.published

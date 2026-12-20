@@ -42,7 +42,9 @@ test('both seats move from physical cards to probability mass without losing a h
   assert.match(await story.innerText(),/2\.769%.*3\.400%/s);
   await p.goto(base+'c30-SB-Ad6s2h9c-X/43s/80/joint/1/4c3c');
   assert.match(await story.innerText(),/21\.82%/);
-  assert.match(await p.locator('.eq-hands').innerText(),/0\.036%/);
+  // Raw SB reach is 0.000356976025848. Its fourth decimal place is
+  // significant when comparing hands below the strategy display cutoff.
+  assert.match(await p.locator('.eq-hands').innerText(),/到達權重 0\.0357%/);
   await p.locator('[data-mode=bins]').click();
   assert.equal(await story.isVisible(),false);
   assert.ok(p.url().includes('/bins/1'));

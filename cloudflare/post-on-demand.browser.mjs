@@ -23,7 +23,7 @@ async function open(t,path){
     if(report)reports.push(report[1]);
     if(request.url.startsWith(base+'assets/b-')){
       assets.push(request.url);
-      if(gate)await gate.promise;
+      if(gate&&await gate.promise===503)return route.fulfill({status:503});
     }
     const response=await site.fetch(request);
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),
@@ -44,12 +44,89 @@ async function checkCopy(page){
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expected);
 }
 
+for(const width of [320,1280])for(const chart of ['equity','flop']){
+  test(`${chart} at ${width}px keeps a stalled selection and its retry visible without scrolling`,async t=>{
+    const equity=chart==='equity';
+    const path=equity?'equity/c30-BTN-Ks7s2s/QQ/80':'compare-flops/board/c30-BTN/aceDry/ip/all';
+    const {page,pause,errors}=await open(t,path);
+    await page.setViewportSize({width,height:width===320?640:850});
+    const control=page.locator(equity?'[data-eq=board]':'[data-fx-hand=QQ]');
+    await control.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await control.focus();
+    const position=()=>control.evaluate(el=>[scrollY,el.getBoundingClientRect().top,document.body.scrollHeight]);
+    const start=await position();
+    const fail=pause();
+    if(equity)await control.selectOption('c30-BTN-7d6c5c');
+    else await control.press('Enter');
+    const visible=el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;
+    };
+    const notice=page.locator('.study-loading[role=status]');
+    await notice.waitFor();
+    assert.ok(await notice.evaluate(visible),'loading message is outside the viewport');
+    assert.deepEqual(await position(),start);
+    const other=page.locator('[data-eq=hand]');
+    if(equity)await other.evaluate(el=>el.focus({preventScroll:true}));
+    fail(503);
+    const retry=page.getByRole('button',{name:'重新載入'});
+    await retry.waitFor();
+    assert.ok(await retry.evaluate(visible),'retry button is outside the viewport');
+    const blocked=await retry.evaluate(el=>{
+      const r=el.parentElement.getBoundingClientRect();
+      const content=document.querySelectorAll('.eq-controls select,.eq-cells,.fx-row[aria-pressed=true],.fx-title h1');
+      return [...content].filter(node=>{
+        const b=node.getBoundingClientRect();
+        return b.top<r.bottom&&b.bottom>r.top&&b.left<r.right&&b.right>r.left;
+      }).map(node=>node.className||node.tagName);
+    });
+    assert.deepEqual(blocked,[]);
+    assert.ok(await retry.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
+    assert.deepEqual(await position(),start);
+    assert.ok(await (equity?other:retry).evaluate(el=>el===document.activeElement));
+    assert.equal(page.url(),base+path);
+    const resume=pause();
+    await retry.press('Enter');
+    resume();
+    await page.waitForURL(base+(equity?path.replace('Ks7s2s','7d6c5c'):path.replace('/all','/QQ')));
+    assert.equal(await page.locator('.study-loading').count(),0);
+    assert.deepEqual(errors,[]);
+  });
+}
+
+test('the Q8 equity grid keeps keyboard focus on a rank and refreshes ranges when switching seats',async t=>{
+  const {page,assets,errors}=await open(t,'equity/xr-call/Q8s/80/curve/0/Qc8c');
+  const aces=page.locator('.eq-cells [data-rank=AA]');
+  const selected=page.locator('.eq-cells [aria-pressed=true]');
+  const handle=await aces.elementHandle();
+  const count=assets.length;
+  await aces.press('Enter');
+  assert.equal(await selected.getAttribute('data-rank'),'AA');
+  assert.equal(page.url(),base+'equity/xr-call/AA/80');
+  assert.ok(await handle.evaluate(el=>el.isConnected&&document.activeElement===el));
+  await page.locator('[data-side="1"]').click();
+  assert.equal(await selected.getAttribute('data-rank'),'AA');
+  assert.ok(await aces.isDisabled(),'BB has no AA after this check-raise');
+  await page.locator('[data-eq=hand]').selectOption('Q8s');
+  assert.equal(await selected.getAttribute('data-rank'),'Q8s');
+  assert.equal(page.url(),base+'equity/xr-call/Q8s/80/curve/1');
+  assert.equal(assets.length,count);
+  await checkCopy(page);
+  assert.deepEqual(errors,[]);
+});
+
 test('a delayed flop preserves the displayed selection and loads its turn relatives once',async t=>{
   const path='equity/c30-BTN-Ks7s2s/QQ/80';
   const {page,assets,errors,pause}=await open(t,path);
   const board=page.locator('[data-eq=board]');
   await board.waitFor();
-  assert.equal(assets.length,1);
+  const boards=()=>new Set(assets.map(url=>url.match(/\/assets\/(b-\d+)/)[1]));
+  const deals=()=>assets.filter(url=>url.includes('-d/'));
+  assert.equal(boards().size,1);
+  assert.equal(deals().length,0);
   const resume=pause();
   await board.selectOption('c30-BTN-7d6c5c');
   assert.equal(await board.inputValue(),'c30-BTN-Ks7s2s');
@@ -57,9 +134,16 @@ test('a delayed flop preserves the displayed selection and loads its turn relati
   resume();
   await page.waitForURL(base+'equity/c30-BTN-7d6c5c/QQ/80');
   await page.locator('[data-scene="c30-BTN-7d6c5c9c"]').click();
-  await page.locator('[data-mode="deal"]').click();
+  await page.waitForURL(/\/equity\/c30-BTN-7d6c5c9c\//);
   assert.equal(await board.inputValue(),'c30-BTN-7d6c5c9c');
-  assert.equal(assets.length,2);
+  assert.equal(boards().size,2);
+  assert.equal(deals().length,1,'the complete curve needs only the current turn line');
+  const count=assets.length;
+  await page.locator('[data-mode="deal"]').click();
+  await page.locator('[data-mode="deal"][aria-pressed=true]').waitFor();
+  assert.equal(deals().length,1);
+  assert.equal(assets.length,count,'the pairing view reuses the current turn weights');
+  assert.equal(new Set(assets).size,assets.length);
   await checkCopy(page);
   assert.deepEqual(errors,[]);
 });
@@ -81,6 +165,40 @@ test('a second control applies to the requested hand while the old chart stays v
   assert.equal(await family.inputValue(),'mono');
   await page.locator('[data-fx-select=combo]').selectOption('QdQc');
   assert.equal(await page.locator('[data-fx-row][aria-pressed=true] .fx-rate').innerText(),'30.8%');
+  assert.deepEqual(errors,[]);
+});
+
+test('a price chosen on the visible board survives a failed board load and a pending retry',async t=>{
+  const j='c30-BTN-Jh9d7c-X',k='c30-BTN-Ks7s2s-X';
+  const path=(id,size)=>'equity/'+id+'/Q8s/80/curve/0/Qc8c/'+id+'-vs-R'+size;
+  const {page,errors,pause}=await open(t,path(j,'1p15'));
+  const board=page.locator('[data-eq=board]');
+  const price=size=>page.locator('[data-reply-price="'+j+'-vs-R'+size+'"]');
+  await board.waitFor();
+  const fail=pause();
+  await board.selectOption(k);
+  await page.locator('[aria-busy=true]').waitFor();
+  await price('1p9').click();
+  const chosen=base+path(j,'1p9');
+  assert.equal(await price('1p9').getAttribute('aria-pressed'),'true');
+  assert.equal(page.url(),chosen);
+  fail(503);
+  const retry=page.getByRole('button',{name:'重新載入'});
+  await retry.waitFor();
+  assert.equal(await board.inputValue(),j);
+  assert.equal(await page.locator('link[rel=alternate]').evaluate(a=>a.href),chosen+'.md');
+  await checkCopy(page);
+  const resume=pause();
+  await retry.click();
+  await page.locator('[aria-busy=true]').waitFor();
+  await price('1p15').click();
+  assert.equal(page.url(),base+path(j,'1p15'));
+  resume();
+  await page.waitForURL(base+path(k,'1p15'));
+  assert.equal(await board.inputValue(),k);
+  await page.goBack();
+  assert.equal(page.url(),chosen);
+  assert.equal(await price('1p9').getAttribute('aria-pressed'),'true');
   assert.deepEqual(errors,[]);
 });
 

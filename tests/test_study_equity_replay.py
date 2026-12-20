@@ -68,6 +68,46 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
     assert replay_reviewed(raw, PARAMS | change, pytest.fail) is raw
 
 
+@pytest.mark.parametrize("board,upstream,expected", [
+    (
+        "KhTd5h",
+        {"BB": 0.394985746, "BTN": 0.605015727},
+        {"BB": 0.39498424224897327, "BTN": 0.6050157577510262},
+    ),
+    (
+        "Ah6d4h",
+        {"BB": 0.48407797, "BTN": 0.515909799},
+        {"BB": 0.48407795223872757, "BTN": 0.5159220477612715},
+    ),
+    (
+        "QhQd6h",
+        {"BB": 0.39302475, "BTN": 0.606975949},
+        {"BB": 0.3930247570389588, "BTN": 0.6069752429610407},
+    ),
+])
+def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, upstream, expected):
+    raw = snapshot()
+    raw["game"].update(board=board, active_position="BB")
+    params = PARAMS | {"board": board, "flop_actions": "X-R1.8"}
+    for player in raw["players_info"]:
+        player["total_eq"] = upstream[player["player"]["position"]]
+    raw["action_solutions"][0]["action"]["code"] = "C"
+
+    def counted(query):
+        return {
+            name: {"equity": expected[name], "hands": {card: expected[name] for card, _ in rows}}
+            for name, rows in query["players"].items()
+        }
+
+    checked = replay_reviewed(raw, params, counted)
+    assert checked["reportedEquity"] == upstream
+    assert {p["player"]["position"]: p["total_eq"] for p in checked["players_info"]} == expected
+    assert checked["action_solutions"] == raw["action_solutions"]
+    assert replay_reviewed(raw, params | {"flop_actions": "X-R4.5"}, pytest.fail) is raw
+    raw["players_info"][0]["total_eq"] += 1e-9
+    assert replay_reviewed(raw, params, pytest.fail) is raw
+
+
 def test_a_changed_solver_snapshot_must_be_independently_reviewed_again():
     raw = snapshot()
     raw["players_info"][0]["total_eq"] = 0.53352278

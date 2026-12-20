@@ -5,6 +5,56 @@ import nodes from './study/data.js';
 import {layout} from './study/layout.js';
 import {evidenceStyle} from './study/evidence-style.js';
 import {renderPostcombo} from './study/postcombo.js';
+import {spectrumStyle} from './study/spectrum-style.js';
+import {suitPanel} from './study/suit-action.js';
+
+test('turn links group the betting line and the entire equity result at phone widths',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  const html=suitPanel('c30-BTN-Ad6s2h-X','QQ','BTN');
+  await page.setContent(`<style>${layout}${spectrumStyle}</style>
+    <div class="spectrum"><div class="eq-decision">${html}</div></div>`);
+  const links=page.locator('.suit-leg a');
+  assert.equal(await links.count(),3);
+  assert.equal(await links.last().getAttribute('href'),'/study/equity/c30-BTN-Ad6s2h6c-vs-R1p9/QQ/80/curve/0/QsQd');
+  for(const width of [320,390,1280]){
+    await page.setViewportSize({width,height:840});
+    const lines=await links.evaluateAll(items=>items.map(el=>{
+      const range=document.createRange(),walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+      const lineHeight=parseFloat(getComputedStyle(el).lineHeight),lines=[];
+      for(let node;node=walker.nextNode();){
+        for(const m of node.data.matchAll(/\S/gu)){
+          range.setStart(node,m.index);
+          range.setEnd(node,m.index+m[0].length);
+          const y=range.getBoundingClientRect().top;
+          if(!lines.length||y-lines.at(-1).y>lineHeight/2)lines.push({y,text:''});
+          lines.at(-1).text+=m[0];
+        }
+      }
+      if(el.scrollWidth>el.clientWidth)throw Error('Overflow in '+el.textContent);
+      return lines.map(row=>row.text);
+    }));
+    for(const row of lines){
+      assert.equal(row.length,width<500?2:1,row.join(' / '));
+      assert.match(row.at(-1),width<500?/^勝率[\d.]+%·.+%→$/:/勝率[\d.]+%·.+%→$/);
+    }
+    if(width===320)assert.deepEqual(lines.at(-1),['BB跟注→轉牌6☘️→BB下注1.9bb','勝率59.4%·跟注100%→']);
+  }
+});
+
+test('a missing continuation stays readable with enlarged phone text',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:820}});
+  const html=suitPanel('c30-BB3-Ad6s2h','AKs','BB','AcKc');
+  await page.setContent(`<style>${layout}${spectrumStyle}
+    .suit-leg small{font-size:24px!important}</style>
+    <div class="spectrum"><div class="eq-decision">${html}</div></div>`);
+  const notes=page.locator('.suit-leg small');
+  assert.equal(await notes.count(),2);
+  assert.deepEqual(await notes.evaluateAll(els=>els.map(el=>el.scrollWidth-el.clientWidth)),[0,0]);
+});
 
 test('suit cards align equities and keep mixed bars full-width with draws, tied bets and long sizes',async t=>{
   const browser=await chromium.launch();

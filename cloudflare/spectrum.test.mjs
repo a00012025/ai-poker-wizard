@@ -45,9 +45,9 @@ test('the hand readout weights blocked combinations inside the selected band and
   const {equityInsight}=await import('./study/spectrum.js');
   const mono='c30-BTN-Ks7s2s';
   const note=equityInsight(mono,'QQ',80);
-  // 953 of BB’s 4678 reach units at 80%+ contain Qs or Qc. None contain Qd or Qc.
+  // 9.518 of BB’s 46.764 reach units at 80%+ contain Qs or Qc. None contain Qh or Qc.
   assert.match(note,/BB.*80%/);
-  assert.match(note,/Q♠️Q☘️.*20%.*Q🔷Q☘️/);
+  assert.match(note,/Q♠️Q☘️.*20%.*Q❤️Q☘️/);
   assert.match(note,/聽花|同花/);
   assert.match(equityInsight(mono,'QQ','75','0','QsQh'),/Q♠️Q❤️.*14%/);
   assert.doesNotMatch(equityInsight('c30-BTN-Ks7d2h','QQ',80),/聽花|20%/);
@@ -70,11 +70,13 @@ test('the readout separates range equity from the reach above the cutoff, and re
   const {equityInsight}=await import('./study/spectrum.js');
   // Average equity is 49.8/50.2. BTN still has far more of the top band.
   const hiddenEdge=equityInsight('f80-co-btn-7d6c5c','QQ',80);
-  assert.match(hiddenEdge,/BTN.*16(?:\.0)?%.*CO.*0\.8%/);
+  assert.match(hiddenEdge,/BTN.*15\.2%.*CO.*0\.7%/);
   assert.match(hiddenEdge,/QQ/);
   // Some strong hands are blocked but so are many more weak ones.
-  const rainbow=equityInsight('c30-BTN-Ks7d2h','QQ',80);
-  assert.match(rainbow,/14\.0%.*15\.0%/);
+  // Rounding individual hands to whole percentages used to put 79.x into the 80% band.
+  const rainbow=cut=>equityInsight('c30-BTN-Ks7d2h','QQ',cut);
+  assert.match(rainbow(79),/14\.0%.*15\.0%/);
+  assert.match(rainbow(80),/不到一個百分點/);
 });
 
 test('on a double two-tone turn, diamonds and clubs can both have a flush draw',async()=>{

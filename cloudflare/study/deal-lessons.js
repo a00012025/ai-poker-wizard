@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {jointDeal} from './deal-mass.js';
 import {handClass} from './hand-classes.js';
@@ -47,11 +48,6 @@ function bbMeans(id){
     ['全部單算',pct(s.plainEquity)],['全部配對',pct(s.equity)]];
 }
 
-// Only the small chart output survives a request, never the decoded deals.
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 function lesson(id,combo,refs,{sections,...text}){
   const [start,...rest]=sections;
   return {...text,dealStudy:{id,combo},spectrum:id,focus:handClass(combo),

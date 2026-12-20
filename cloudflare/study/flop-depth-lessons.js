@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {familyBoards} from './family-compare.js';
 import {handClass} from './hand-classes.js';
@@ -25,10 +26,6 @@ const facing=spades.btn(30)+'B';
 
 function series(label,seat,read,levels=depths){
   return levels.map(d=>[label+' · '+d+'bb',read(seat(d))]);
-}
-function chart(label,read,insight,colors=null,unit='%'){
-  let rows;
-  return {label,unit,colors,insight,after:1,get rows(){return rows??=read()}};
 }
 
 function lesson(key,combo,boards,{tags,sections,...text},role='ip',extra=[]){

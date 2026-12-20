@@ -6,6 +6,7 @@ import {library,core} from './study/catalog.js';
 import {matching} from './study/learning.js';
 import {census} from './study/coverage.js';
 import {bookDepths,openingID} from './study/opening-book.js';
+import {openingState} from './study/opening.js';
 import nodes from './study/data.js';
 import {replay} from './study/notation.js';
 
@@ -175,6 +176,7 @@ test('the shipped replay projection preserves every lesson scenario and all open
     assert.ok(rows.every(n=>!n.hands),l.id);
     if(l.topic!=='rfi'&&!l.openingStudy)continue;
     const positions=l.openingStudy?[l.openingStudy.seat]:nodes['c30-UTG'].positions.slice(0,-1);
+    const replayNodes=openingState(l,opening).nodes;
     for(const book of ['multi','single'])for(const d of bookDepths(book))for(const p of positions){
       const id=openingID(book,d,p);
       const sample=opening.nodes[id],original=nodes[id];
@@ -185,7 +187,9 @@ test('the shipped replay projection preserves every lesson scenario and all open
       assert.ok(!sample.hands,'avoid repeating all 169 hand names inside every seat and depth');
       assert.deepEqual(new Set(opening.keys),new Set(keys));
       assert.equal(sample.frequencies.length,keys.length);
-      opening.keys.forEach((key,i)=>assert.deepEqual(sample.frequencies[i],original.hands[key].freq,id+' '+key));
+      const hands=replayNodes[id].hands;
+      assert.deepEqual(new Set(Object.keys(hands)),new Set(keys));
+      for(const key of opening.keys)assert.deepEqual(hands[key].freq,original.hands[key].freq,id+' '+key);
     }
   }
 });

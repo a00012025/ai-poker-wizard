@@ -1,0 +1,6 @@
+// Build rows on the first HTML or Markdown render. The catalogue only
+// visits the labels, and the per-request board cache can still be released.
+export function chart(label,build,insight,colors=null,unit='%',after=1){
+  let rows;
+  return {label,insight,colors,unit,after,get rows(){return rows??=build()}};
+}

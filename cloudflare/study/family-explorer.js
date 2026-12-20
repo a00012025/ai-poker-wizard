@@ -438,7 +438,10 @@ export function familyExplorer(el,parts){
       paint(el,shown,compact);
       if(focus)el.querySelector(focus)?.focus({preventScroll:true});
       if(show&&window.matchMedia('(max-width:850px)').matches){
-        el.querySelector('[data-fx-row][aria-pressed="true"]').scrollIntoView({block:'start'});
+        const row=el.querySelector('[data-fx-row][aria-pressed="true"]');
+        // The legend wraps with the viewport width and the selected suits.
+        row.style.scrollMarginTop=Math.ceil(el.querySelector('.fx-guide').getBoundingClientRect().height)+'px';
+        row.scrollIntoView({block:'start'});
       }
     });
   }

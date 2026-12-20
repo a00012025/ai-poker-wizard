@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {jointDeal} from './deal-mass.js';
 import {familyBoards} from './family-compare.js';
@@ -55,10 +56,6 @@ function checked(id,combo,match,percentage=false){
 
 const btn=(scene,combo,label)=>[[label+' 平跟',bet(scene.flat,combo)],[label+' 3bet',bet(scene.raised,combo)]];
 const bothSeats=scene=>[['單加注 HJ',bet(scene.srp)],['平跟 BTN',bet(scene.flat)],['跟 3bet 的 HJ',bet(scene.call)],['3bet 的 BTN',bet(scene.raised)]];
-function chart(label,build,insight,colors=null,unit='%'){
-  let rows;
-  return {label,insight,colors,unit,after:1,get rows(){return rows??=build()}};
-}
 
 function lesson(combo,id,scenes,{sections,...text}){
   const [spot,board,check]=id.split('-'),hand=handClass(combo);

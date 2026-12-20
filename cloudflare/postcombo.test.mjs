@@ -29,7 +29,16 @@ test('wheel, made straight, paired turn and two-ended draw',()=>{
 
 test('opponent reaction stays on the exact board and never substitutes the next street',()=>{
   const n=nodes['c30-BTN-7d6c5c-X'];
-  assert.deepEqual(branches(n).map(b=>b.id),['c30-BTN-7d6c5c-XB']);
+  const replies=branches(n);
+  assert.deepEqual(replies.map(({id,code})=>[id,code]),[
+    ['c30-BTN-7d6c5c-XB','R1.9'],
+    ['c30-BTN-7d6c5c-X-vs-R3p15','R3.15'],
+  ]);
+  for(const {node,code} of replies){
+    assert.equal(node.board,n.board);
+    assert.equal(node.actor,'BB');
+    assert.equal(node.line[1],'X-'+code);
+  }
   assert.deepEqual(branches(nodes['c30-BTN-7d6c5c-XB']).map(b=>b.id),['xr-call']);
   assert.equal(nodes['xr-9c'].parent,'xr-call');
   assert.deepEqual(branches(nodes['xr-call']),[]);

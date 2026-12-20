@@ -1,3 +1,4 @@
+import {chart} from './lesson-chart.js';
 import nodes from './data.js';
 import {boardText,events} from './notation.js';
 import {handClass} from './hand-classes.js';
@@ -61,11 +62,6 @@ function shoveParts(c){
 function evidence(id,combo,...more){
   const nodeIds=[...new Set([id,...more].flatMap(i=>[before(i),i]))];
   return {replyStudy:{id,combo},nodeIds,spectrum:before(id),focus:handClass(combo)};
-}
-
-function chart(label,build,insight,colors=null,unit='%',after=1){
-  let rows;
-  return {label,insight,colors,unit,after,get rows(){return rows??=build()}};
 }
 
 export const deepReplyLessons=[
