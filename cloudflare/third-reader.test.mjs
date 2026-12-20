@@ -7,12 +7,14 @@ import {thirdIds} from './study/third.js';
 import {thirdShortLessons} from './study/third-short-lessons.js';
 import {thirdCoverLessons} from './study/third-cover-lessons.js';
 import {thirdColdLessons} from './study/third-cold-lessons.js';
+import {thirdStageLessons} from './study/third-stage-lessons.js';
 import {thirdPkoLessons} from './study/third-pko-lessons.js';
 
 const topics=[
   ['翻前決策',thirdShortLessons],
   ['翻前決策',thirdColdLessons],
   ['ICM 與賞金',thirdCoverLessons],
+  ['ICM 與賞金',thirdStageLessons],
   ['ICM 與賞金',thirdPkoLessons],
 ];
 

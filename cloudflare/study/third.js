@@ -1,5 +1,7 @@
 import nodes from './data.js';
 import published from './third.json' with {type:'json'};
+import {thirdStyle} from './third-style.js';
+import {movesText,showMoves} from './range-moves.js';
 import {blindOptions} from './blind-options.js';
 import {events,historyText,pct} from './notation.js';
 import {actionLabel,bar,renderEvidence} from './evidence.js';
@@ -363,6 +365,7 @@ export function thirdText(parts){
     hand==='all'?examples(state).map(({hand,old,now})=>link(hand,[...state.parts.slice(0,3),hand,...state.parts.slice(4)])+' '+old.title+' → '+now.title).join(' · '):
       both.filter(s=>s.values).map(s=>name(s.row,axis)+' 的 '+hand+'　'+evText(s,hand)).join('\n\n'),
     hand!=='all'&&'EV 限同一桌的行動間比較，極小的差距可能受解算收斂精度影響。',
+    movesText(state),
     '## '+route.label,
     route.steps.map(s=>link('輪到 '+s.n.actor+' · '+condition(s),destination(state,s))).join(' · '),
     branches(state).map(b=>link(b.title+'，看 SB 回應',b.path)).join(' · '),
@@ -408,7 +411,7 @@ function summary(state){
     `<button data-third-axis="${a}" aria-pressed="${axis===a}">${a==='model'?'換賽制或階段':'換開池位置'}</button>`).join('')}</div>`:'';
   const peer=options.length>1?input('peer','對照',options.map(o=>opt(peerKey(o,axis),name(o,axis),peerKey(other,axis))).join('')):'';
   const side=s=>`<div class="third-side">${s.row===other&&peer?peer:'<strong><small>'+(s.row===other?'對照':'目前')+'</small><b>'+name(s.row,axis)+'</b></strong>'}
-    ${s.values?bar(s.row.n,s.values):'<small>未收錄 '+hand+' 明細</small>'}</div>`;
+    ${s.values?bar(s.row.n,s.values):s.row.n.mass?.[classes.indexOf(hand)]===0?'<small>到達組數約 0</small>':'<small>未收錄 '+hand+' 明細</small>'}</div>`;
   const grid=lines.map(t=>`<tr><th scope="row"><i style="background:${t.color}"></i>${t.title}</th>
     ${other?'<td>'+rate(t.a,hand)+'</td>':''}<td>${rate(t.b,hand)}</td>
     ${other?`<td style="color:var(--${t.kind}-light)">${shift(t.delta,hand)}</td>`:''}</tr>`).join('');
@@ -429,6 +432,7 @@ function summary(state){
 }
 
 export function third(el,parts,embedded=false){
+  let mode;
   function open(path,focus){
     const state=resolve(path);
     if(!state){el.innerHTML='<p>找不到這組對照。<a href="#third">回到翻前三家攻防</a></p>';return;}
@@ -436,13 +440,14 @@ export function third(el,parts,embedded=false){
   }
   function paint(state,focus){
     const {row,route}=state;
-    el.innerHTML=`<section class="third">
+    el.innerHTML=`<style>${thirdStyle}</style><section class="third">
       ${embedded?'':'<h1>翻前三家攻防</h1>'}
       <div class="third-config"></div>
       <div class="third-study">
         <div class="third-table"><button type="button" aria-expanded="false" aria-controls="third-board">看牌桌與行動重播</button><div id="third-board"></div></div>
         <section class="third-summary" aria-live="polite"></section>
       </div>
+      <section class="range-moves" aria-label="比較手牌組數" hidden></section>
       <div class="third-link"></div>
       <details class="third-evidence"><summary>展開目前的手牌範圍與 EV</summary><div></div></details>
     </section>`;
@@ -452,6 +457,7 @@ export function third(el,parts,embedded=false){
     function update(){
       get('.third-config').innerHTML=controls(state);
       get('.third-summary').innerHTML=summary(state);
+      mode=showMoves(get('.range-moves'),state,mode);
       const path=state.parts.join('/');
       get('.third-link').innerHTML=share(path)+(embedded?
         '<a class="back" href="/study/'+path+'">單獨開啟這個比較 →</a>':'');
@@ -471,7 +477,16 @@ export function third(el,parts,embedded=false){
     root.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
-      const {thirdStep:step,thirdAxis:a,thirdPick:h,thirdNext:via}=b.dataset;
+      const {thirdStep:step,thirdAxis:a,thirdPick:h,thirdNext:via,moveMode,moveHand}=b.dataset;
+      if(moveMode){
+        mode=showMoves(get('.range-moves'),state,moveMode);
+        get('[data-move-mode="'+mode+'"]').focus({preventScroll:true});
+      }
+      if(moveHand){
+        const path=[...state.parts];
+        path[3]=moveHand;
+        open(path,'[data-move-hand="'+moveHand+'"]');
+      }
       if(via)open(branches(state).find(b=>b.via===via).path,'[aria-current=step]');
       if(step)open(destination(state,tables().get(row.key).get(step)),'[aria-current=step]');
       if(a)open([...state.parts.slice(0,4),a],'[data-third-axis="'+a+'"]');

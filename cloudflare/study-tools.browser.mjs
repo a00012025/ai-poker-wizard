@@ -594,3 +594,36 @@ test('a three-player lesson keeps its own address and copy while the comparison 
   assert.equal(await page.locator('[data-third-peer]').inputValue(),'UTG');
   assert.deepEqual(errors,[]);
 });
+
+test('third-player range changes can be explored without a download or leaving the selected comparison',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:785},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  const assets=[],errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const url=route.request().url();
+    if(url.includes('/assets/'))assets.push(url);
+    const response=await site.fetch(new Request(url));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/third/8011/BTN-SB/';
+  await page.goto(base+'all/opener/CO');
+  await page.locator('[data-third-hand]').waitFor();
+  const lab=page.locator('.range-moves');
+  assert.equal(await lab.count(),1);
+  assert.match(await lab.innerText(),/79\.91/);
+  const count=assets.length;
+  await lab.locator('[data-move-mode=raise]').click();
+  assert.match(await lab.innerText(),/84\.84/);
+  assert.equal(await lab.locator('[data-move-mode=raise]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await lab.locator('[data-move-mode=jam]').click();
+  await lab.locator('[data-move-hand="99"]').click();
+  assert.equal(await page.locator('[data-third-hand]').inputValue(),'99');
+  assert.equal(page.url(),base+'99/opener/CO');
+  assert.match(await lab.locator('[data-move-locked]').innerText(),/99.*5\.76/);
+  await page.setViewportSize({width:1280,height:900});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),1280);
+  assert.equal(assets.length,count);
+  assert.deepEqual(errors,[]);
+});

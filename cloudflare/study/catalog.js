@@ -2,6 +2,7 @@ import {foldChecksLesson} from './fold-checks-lesson.js';
 import {bunchingLesson} from './bunching-lesson.js';
 import {jamLessons} from './jam-lessons.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
+import {thirdStageLessons} from './third-stage-lessons.js';
 import {thirdPkoLessons} from './third-pko-lessons.js';
 import {thirdShortLessons} from './third-short-lessons.js';
 import {thirdCoverLessons} from './third-cover-lessons.js';
@@ -141,6 +142,7 @@ const tournamentTopics=[
   {name:'PKO 的泡沫與決賽桌',list:[...knockoutPatterns,...knockoutCourse],summary:'固定八家籌碼，從賽事前段看到決賽桌。把賞金賽和一般錦標賽的範圍放在一起看。'},
   {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
   {name:'泡沫期，小盲比 CO、BTN 和大盲都深',list:thirdCoverLessons,summary:'先看小盲對 CO 和 BTN 都推 8% 時，換掉了哪些牌。再跟著 ATo 和 KJs，看看能淘汰對手時，為什麼敢先推卻不想接推。'},
+  {name:'從剩 250 人到剩 152 人，哪些牌先換打法？',list:thirdStageLessons,summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
   {name:'泡沫期的三家攻防，多一份賞金會改變什麼？',list:thirdPkoLessons,summary:'10bb 的小盲拿 JJ 都蓋，20bb 的 BTN 卻接得下 QJs。換到大盲還有 34bb 的那桌，看看加到 7bb 的範圍和身後的短碼，會怎麼影響 99 和 A5s 的選擇。'},
   {name:'過了泡沫之後',list:lateCourse,summary:'從 152 人一路到最後 8 人。固定全桌籌碼，追蹤同一手牌怎麼進出策略。'},
   {name:'決賽桌的對抗',list:finalLessons,summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},

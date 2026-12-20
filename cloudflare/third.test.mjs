@@ -219,3 +219,16 @@ test('a rounded zero reach after opening is distinct from an omitted hand and fr
   assert.equal(cells(cold,'棄牌')[1],'100%');
   assert.doesNotMatch(cold,/到達組數.+0/);
 });
+
+test('equal-looking shove frequencies expose the hands leaving and entering the range',()=>{
+  const route=path('8011','BTN-SB','all','opener','CO');
+  const doc=visible(thirdText(route));
+  assert.match(doc,/全下[^\n]*79\.91 組[^\n]*28\.30 組[^\n]*28\.89 組/);
+  assert.match(doc,/99[^\n]*5\.76 組/);
+  assert.doesNotMatch(doc,/組數的變化也包含前面/);
+  assert.match(doc,/ATo[^\n]*6\.04 組/);
+  const ret=visible(thirdText(path('11601','CO-back','KTo','model','9572')));
+  assert.match(ret,/跟注[^\n]*188\.08 組[^\n]*88\.10 組[^\n]*3\.56 組/);
+  assert.match(ret,/KTo[^\n]*2\.81 組/);
+  assert.match(ret,/到達組數/);
+});

@@ -52,6 +52,40 @@ export const thirdStyle=`
 .third-note{font-size:14px;color:var(--dim);margin-top:8px}
 .third-note p{margin-top:6px}
 .third-evidence{border-top:1px solid var(--line);margin-top:18px;padding-top:8px}
+.range-moves{margin-top:24px;border-top:1px solid var(--line);padding-top:22px}
+.mv-head,.mv-modes,.mv-picks button{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mv-head{justify-content:space-between;margin-bottom:15px}
+.mv-head h2{font-size:21px;margin:0}
+.mv-modes button{min-height:42px;padding:7px 13px;font-size:15px}
+.mv-modes button[aria-pressed=true],.mv-picks button[aria-pressed=true]{border-color:var(--mint);background:var(--pale);color:var(--mint)}
+.mv-body{display:grid;grid-template-columns:1fr;gap:22px clamp(24px,4vw,70px);align-items:start}
+.mv-body>div{min-width:0}
+.mv-body .mv-lead{margin:0;color:var(--fg);font-size:17px}
+.mv-body small,.mv-picks p{display:block;font-size:14px;color:var(--dim);line-height:1.7}
+.mv-key{display:flex;justify-content:space-between;gap:3px;margin:18px 0 14px;font-size:14px;color:var(--dim)}
+.mv-key>div:nth-child(2){text-align:center}
+.mv-key>div:last-child{text-align:right}
+.mv-key b{display:block;color:var(--fg);font-size:clamp(14px,3.7vw,19px);letter-spacing:0}
+.mv-plot{padding:10px 0 19px}
+.mv-track{display:grid;grid-template-columns:2.5em auto;align-items:center;font-size:14px;color:var(--dim);gap:5px}
+.mv-track+.mv-track{margin-top:5px}
+.mv-track>div{display:flex}
+.mv-track i{flex:0 0 0;height:22px}
+.mv-lost{border-radius:5px 0 0 5px;background:repeating-linear-gradient(125deg,var(--move) 0 3px,transparent 3px 6px)}
+.mv-shared{background:color-mix(in srgb,var(--move) 36%,#677992)}
+.mv-added{border-radius:0 5px 5px 0;background:var(--move)}
+.mv-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mv-picks button{justify-content:space-between;width:100%;font-size:15px;gap:4px;margin:8px 0 0;padding:8px 12px;min-height:44px}
+.mv-picks b{color:var(--fg);font-weight:700}
+.mv-body [data-move-locked]{font-size:15px;color:var(--dim);margin:12px 0 0}
+@media(min-width:880px){.mv-body{grid-template-columns:1.12fr 1fr}}
+@media(max-width:480px){
+  .mv-key b{font-size:14px}
+  .mv-picks{gap:8px}
+  .mv-picks button{font-size:14px;padding:7px}
+  .mv-modes{width:100%;gap:4px}
+  .mv-modes button{padding:6px;flex:auto;font-size:14px}
+}
 @media(min-width:960px){
   .third-study{grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr)}
   .third-table{order:0}
