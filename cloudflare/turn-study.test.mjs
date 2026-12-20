@@ -83,7 +83,16 @@ test('missing IP and missing card stay empty and never borrow other prices',()=>
   assert.equal(v.current.id,null);
   assert.equal(v.current.status,'missing');
   assert.equal(v.current.pot,5.7);
-  assert.ok(v.rows.some(r=>r.status==='conditional'&&r.pot===null));
+  // All four checked-through turns have an OOP solution, even though
+  // no BTN combination qualifies. At 1.9bb the last two cards have
+  // neither decision. A paid 3.15bb branch cannot fill either gap.
+  const list=r=>r.rows.map(x=>[x.turn,x.status,x.pot]);
+  const cards=['9c','6c','Kd','4h'];
+  assert.deepEqual(list(v),cards.map(c=>[c,'missing',5.7]));
+  const small=turnView(parts('turns/c30-BTN-Ad6s2h9c/ip/card/all'));
+  assert.deepEqual(list(small),cards.map((c,i)=>i<2?[c,'ready',9.5]:[c,'conditional',null]));
+  const large=turnView(parts('turns/c30-BTN-Ad6s2h-X-vs-R3p15-C-9c/ip/card/all'));
+  assert.deepEqual(list(large),cards.map(c=>[c,'ready',12]));
   const doc=study(path);
   assert.match(doc,/未收錄|沒有收錄|未取得/);
   assert.doesNotMatch(doc,/NaN|undefined/);
