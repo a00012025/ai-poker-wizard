@@ -35,6 +35,17 @@ const part=({data,index},name,memo)=>unpackStudy(data.slice(...index[name]),memo
 
 test('metadata supports menus without downloading exact decisions or decoding the curves',()=>{
   const source=sample(),bundle=sliceStudy(source),meta=part(bundle,'meta');
+  assert.deepEqual(Object.keys(meta['nodes.json']),['pre','first']);
+  assert.deepEqual(meta['equity.json'],{});
+  assert.deepEqual(meta['deals.json'],{});
+  assert.deepEqual(meta['suit-decisions.json'],{});
+  const boards=part(bundle,'meta-boards');
+  assert.deepEqual(Object.keys(boards['nodes.json']),['turn','flop','next']);
+  assert.deepEqual(Object.keys(boards['deals.json']),['turn']);
+  assert.deepEqual(Object.keys(boards['suit-decisions.json']),['flop']);
+  assert.equal(boards['suit-decisions.json'].flop,undefined);
+  assert.deepEqual(boards['steps.json'],[]);
+  applySlice(meta,boards);
   const {pre,first,flop,next}=meta['nodes.json'];
   const {BTN,BB}=meta['equity.json'].flop.players;
   assert.equal(BTN.thin,false);
@@ -58,11 +69,14 @@ test('metadata supports menus without downloading exact decisions or decoding th
 });
 
 test('browser mounts only one board in place and preserves lazy fields, mixed strategies and key order',()=>{
-  const source=sample(),bundle=sliceStudy(source),files=part(bundle,'meta');
+  const source=sample(),bundle=sliceStudy(source),files=part(bundle,'meta-boards');
   const nodes=files['nodes.json'],flop=nodes.flop,player=files['equity.json'].flop.players.BTN;
   const list=files['steps.json'];
   const key=files.$chunks.flop;
   assert.equal(applySlice(files,part(bundle,key)),files);
+  assert.equal(nodes.pre,undefined);
+  applySlice(files,part(bundle,'meta'));
+  assert.equal(files['nodes.json'],nodes);
   assert.equal(nodes.flop,flop);
   assert.equal(files['equity.json'].flop.players.BTN,player);
   assert.equal(nodes.next.hands,undefined);
@@ -72,7 +86,9 @@ test('browser mounts only one board in place and preserves lazy fields, mixed st
   assert.equal(flop.hands,flop.hands);
   assert.deepEqual(nodes.turn,source['nodes.json'].turn);
   assert.deepEqual(files['deals.json'],source['deals.json']);
-  for(const id of Object.keys(bundle.index).reverse())if(id!=='meta'&&id!==key)applySlice(files,part(bundle,id));
+  for(const id of Object.keys(bundle.index).reverse()){
+    if(id!=='meta'&&id!=='meta-boards'&&id!==key)applySlice(files,part(bundle,id));
+  }
   assert.equal(files['steps.json'],list);
   for(const name of Object.keys(source)){
     assert.deepEqual(files[name],source[name]);
@@ -88,7 +104,8 @@ test('a table stays together, without mixing preflop formats or unrelated flops 
     pko:decision('',{stacks,mode:'PKO'}),second:decision('',{stacks,mode:'PKO',actor:'SB',depth:20}),
     flop:decision('7d6c5c'),other:decision('7d6c5c',{depth:40}),line:decision('7d6c5c',{line:['R2-C','','']}),
   };
-  const ids=part(sliceStudy({'nodes.json':nodes}),'meta').$chunks;
+  const bundle=sliceStudy({'nodes.json':nodes});
+  const ids=applySlice(part(bundle,'meta'),part(bundle,'meta-boards')).$chunks;
   assert.equal(ids.pko,ids.second);
   assert.equal(new Set(Object.values(ids)).size,Object.keys(nodes).length-1);
   assert.equal(ids.single,'p-single');
@@ -149,6 +166,18 @@ test('every published decision and all exact rows survive the independent slices
   applySlice(meta,part(bundle,'matchups'));
   assert.equal(matches.$routes,routes);
   assert.deepEqual(matches,files['matchups.json']);
+  const boards=part(bundle,'meta-boards');
+  assert.ok(Object.values(groups).every(key=>key.startsWith('p-')));
+  assert.ok(Object.values(boards.$chunks).every(key=>key.startsWith('b-')));
+  assert.deepEqual(meta.$related,{});
+  assert.deepEqual(meta.$dealKeys,{});
+  assert.ok(Object.keys(boards.$related).length>0);
+  applySlice(meta,boards);
+  assert.equal(matches,meta['matchups.json']);
+  assert.equal(matches.$routes,routes);
+  assert.deepEqual(matches,files['matchups.json']);
+  assert.deepEqual(Object.keys(groups),Object.keys(bundle.chunks));
+  assert.deepEqual(groups,bundle.chunks);
   assert.equal(groups['c30-UTG'],groups['c20-SB']);
   assert.equal(groups['c30-UTG'],'p-open');
   // Switching between opening seats (including SB) reuses the BB defence.

@@ -1,6 +1,106 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studyStore} from './study-store.mjs';
+import {sliceStudy,applySlice} from './study-slices.mjs';
+import {unpackStudy} from './study-wire.mjs';
+
+const node=board=>({actor:'BTN',depth:30,stacks:Array(8).fill(30),board,mode:'ChipEV',
+  line:['F-F-F-F-F','',''],actions:[{code:'F'}],hands:{AQs:{reach:1,freq:[1],ev:[-0]}}});
+const source={
+  'nodes.json':{flop:node('Ad6s2h'),open:node(''),turn:node('Ad6s2h9d')},
+  'depths.json':{early:node('')},
+  'equity.json':{flop:{players:{BTN:{rows:[['AsQs',5,100]]}}}},
+  'menu.json':[{scene:'first'},{scene:'second'}],
+};
+const order=['depths.json','nodes.json'],bundle=sliceStudy(source);
+const response=key=>new Response(bundle.data.slice(...bundle.index[key]));
+const paths=Object.fromEntries(Object.keys(bundle.index).map(key=>[key,key]));
+
+for(const first of ['meta','meta-boards']){
+  test(first+' first preserves live imports and the merged decision order across tools',async()=>{
+    const calls=[],store=studyStore(paths,async key=>{
+      calls.push(key);
+      return response(key);
+    },unpackStudy,applySlice,{},order);
+    const {files}=store,all=files.$nodes;
+    assert.deepEqual(all,{});
+    await store.assets([first]);
+    const pre=first==='meta',id=pre?'open':'flop',other=pre?'flop':'open';
+    const current=all[id],menu=files['menu.json'],rows=files['nodes.json'],chunks=files.$chunks;
+    assert.deepEqual(Object.keys(all),pre?['early','open']:['flop','turn']);
+    assert.equal(current,rows[id]);
+    assert.ok(Array.isArray(menu));
+    assert.deepEqual(files['depths.json'],pre?{early:all.early}:{});
+    await store.decisions([id],['menu']);
+    assert.deepEqual(calls,[first,'menu',bundle.chunks[id]]);
+    assert.deepEqual(current,source['nodes.json'][id]);
+    const hands=current.hands;
+    await store.assets([pre?'meta-boards':'meta']);
+    assert.equal(files.$nodes,all);
+    assert.equal(files.$chunks,chunks);
+    assert.equal(files['nodes.json'],rows);
+    assert.equal(files['menu.json'],menu);
+    assert.deepEqual(menu,source['menu.json']);
+    assert.equal(all[id],current);
+    assert.equal(all[id].hands,hands);
+    assert.deepEqual(Object.keys(all),['early','flop','open','turn']);
+    assert.deepEqual(Object.keys(chunks),Object.keys(bundle.chunks));
+    await store.decisions([other]);
+    assert.equal(store.assets(Object.keys(paths)),null);
+    assert.equal(calls.length,Object.keys(paths).length);
+    for(const name of bundle.manifest){
+      assert.deepEqual(files[name],source[name]);
+      assert.deepEqual(Object.keys(files[name]),Object.keys(source[name]));
+    }
+  });
+}
+
+test('a slow opening index does not block a curve or erase a payload that arrived first',async()=>{
+  const held=Promise.withResolvers(),calls=[];
+  const store=studyStore(paths,async key=>{
+    calls.push(key);
+    if(key==='meta')await held.promise;
+    return response(key);
+  },unpackStudy,applySlice,{},order);
+  const pre=store.assets([bundle.chunks.open,'meta']);
+  const board=store.assets([bundle.chunks.flop,'meta-boards']);
+  assert.deepEqual(calls.sort(),['meta','meta-boards',bundle.chunks.open,bundle.chunks.flop].sort());
+  await board;
+  assert.deepEqual(store.files.$nodes.flop,source['nodes.json'].flop);
+  assert.equal(store.files.$nodes.open,undefined);
+  held.resolve();
+  await pre;
+  assert.deepEqual(store.files.$nodes.open,source['nodes.json'].open);
+  assert.equal(store.decisions(['flop','open']),null);
+  assert.equal(calls.length,4);
+});
+
+test('an import that finishes before either index keeps its contents and manifest position',async()=>{
+  const store=studyStore(paths,async key=>response(key),unpackStudy,applySlice,{},order);
+  await store.assets(['menu']);
+  const menu=store.files['menu.json'];
+  await store.assets([bundle.chunks.flop,bundle.chunks.open]);
+  assert.deepEqual(Object.keys(store.files).filter(name=>name.endsWith('.json')),bundle.manifest);
+  assert.equal(store.files['menu.json'],menu);
+  assert.deepEqual(menu,source['menu.json']);
+  assert.deepEqual(store.files.$nodes.turn,source['nodes.json'].turn);
+  assert.deepEqual(store.files.$nodes.open,source['nodes.json'].open);
+});
+
+test('a selection made while its menu loads waits for the lookup and shares the preload',async()=>{
+  const held=Promise.withResolvers(),calls=[];
+  const store=studyStore(paths,async key=>{
+    calls.push(key);
+    if(key==='meta-boards')await held.promise;
+    return response(key);
+  },unpackStudy,applySlice,{},order);
+  const preload=store.assets(['meta-boards']);
+  const selected=store.decisions(['flop']);
+  held.resolve();
+  await Promise.all([preload,selected]);
+  assert.deepEqual(calls,['meta-boards',bundle.chunks.flop]);
+  assert.deepEqual(store.files.$nodes.flop,source['nodes.json'].flop);
+});
 
 test('two panels share one fetch and completed selections are synchronous',async()=>{
   const calls=[],gates=[];

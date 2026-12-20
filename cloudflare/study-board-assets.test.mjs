@@ -28,7 +28,7 @@ function open(){
   const store=studyStore(Object.fromEntries(Object.keys(bundle.index).map(key=>[key,key])),async key=>{
     requests.push(key);
     return new Response(part(key));
-  },unpackStudy,applySlice,unpackStudy(part('meta')));
+  },unpackStudy,applySlice,unpackStudy(part('meta-boards')));
   return {...store,requests};
 }
 
