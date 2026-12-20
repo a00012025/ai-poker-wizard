@@ -154,3 +154,19 @@ test('only turn openers and their checked-to decisions accept a matching physica
     assert.equal(turnHand(...args),null);
   }
 });
+
+test('the fourth king removes every Kx while aces have the best possible kicker at both decisions',()=>{
+  const id='c30-BTN-KhKdKc-X-vs-R1p9-C-Ks';
+  for(const seat of [id,id+'-X']){
+    assert.equal(turnHand(seat,'AKs')?.status,'blocked');
+    assert.equal(turnHand(seat,'KQo')?.status,'blocked');
+    // BB no longer has AQo but BTN does. In contrast to AK, it
+    // is absent due to earlier actions, not physically impossible.
+    assert.equal(turnHand(seat,'AQo').status,seat===id?'absent':'ready');
+    const hands=turnHand(seat,'A2o');
+    assert.equal(hands.status,'ready');
+    assert.ok(hands.equity>=.5);
+    assert.ok(hands.equity<1);
+    assert.ok(hands.combos.every(c=>!c.includes('K')));
+  }
+});

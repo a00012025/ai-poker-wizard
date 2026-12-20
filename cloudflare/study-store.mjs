@@ -1,6 +1,5 @@
-// Preload and navigation need the same keys. Spot and family comparisons
-// only read the requested node. A curve also shows the action line and
-// physical suit continuations. All chart modes use the same complete deals.
+// A spot, flop or turn comparison reads the selected decision. A curve
+// also shows the action line and the same seat's suit continuations.
 export function decisionAssets({chunks,related},id,mode){
   if(!Object.hasOwn(chunks,id))return [];
   const key=chunks[id],keys=[key];
@@ -8,12 +7,13 @@ export function decisionAssets({chunks,related},id,mode){
   return keys;
 }
 
+export const decisionMenu=key=>key?.startsWith('b-')?'meta-boards':key?.startsWith('p-')?'meta':null;
+
 // A store belongs to one document. HTTP handles reuse between visits, while
 // this map coalesces simultaneous selections and keeps a cache hit synchronous.
 export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[],pause=yieldTask){
   const pending=new Map();
   const loaded=new Set();
-  const catalogue=key=>key.startsWith('b-')?'meta-boards':key.startsWith('p-')?'meta':null;
   // The browser exports this object once. Populate it in data.js spread
   // order even if a later navigation starts with the other catalogue.
   const nodes={};
@@ -24,18 +24,22 @@ export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[],
   }
   if(files.$chunks){
     for(const key of Object.values(files.$chunks)){
-      const name=catalogue(key);
+      const name=decisionMenu(key);
       if(name)loaded.add(name);
     }
     reindex();
   }
   async function download(key){
-    if(!Object.hasOwn(paths,key))throw new Error('Unknown study slice');
-    const response=await request(paths[key]);
+    const urls=Object.hasOwn(paths,key)?paths:files.$paths;
+    if(!urls||!Object.hasOwn(urls,key))throw new Error('Unknown study slice');
+    const response=await request(urls[key]);
     if(!response.ok)throw new Error('Study data unavailable ('+response.status+')');
     return response.text();
   }
   async function read(key,ready){
+    // Direct visits preload their selection in HTML. On a tool switch,
+    // its URL may still be in the incoming catalogue.
+    if(ready&&!Object.hasOwn(paths,key))await ready;
     const [body]=await Promise.all([download(key),ready]);
     // Publish a complete catalogue atomically. While an expansion yields,
     // unrelated requests can finish and selections still share this promise.
@@ -49,7 +53,7 @@ export function studyStore(paths,request,unpack,apply,files={},decisionOrder=[],
     if(pending.has(key))return pending.get(key);
     // Fetch the first selection alongside its menu, and wait only for
     // that menu before installing the selection's lazy fields.
-    const parent=catalogue(key);
+    const parent=decisionMenu(key);
     const ready=parent&&Object.hasOwn(paths,parent)?load(parent):null;
     const task=read(key,ready).finally(()=>pending.delete(key));
     pending.set(key,task);

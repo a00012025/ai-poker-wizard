@@ -153,6 +153,36 @@ test('stringified Worker functions restore complete snapshots and discard decode
   assert.equal(JSON.stringify(files),JSON.stringify(source));
 });
 
+test('a Worker reuses only the selected preflop index and releases its hand rows between renders',()=>{
+  const source=sample(),table=source['nodes.json'];
+  table.same={...table.pre,url:'另一個座位',actor:'CO',grid:'0'.repeat(169)};
+  const {data,index,manifest,chunks}=sliceStudy(source);
+  const calls=[],memo=new Map();
+  const text={slice(start,end){
+    const key=Object.keys(index).find(k=>index[k][0]===start);
+    if(key.startsWith('p-')||key.startsWith('b-'))calls.push(key);
+    return data.slice(start,end);
+  }};
+  const {pre,first,same}=readSlices(text,index,manifest,unpackStudy,memo)['nodes.json'];
+  assert.equal(chunks.pre,chunks.same);
+  assert.notEqual(chunks.pre,chunks.first);
+  assert.equal(first.fullMass,true);
+  assert.equal(same.fullGrid,true);
+  assert.deepEqual(calls,[]);
+  const {hands,mass,mixes}=pre;
+  assert.deepEqual(pre,table.pre);
+  assert.deepEqual(same,table.same);
+  assert.equal(pre.hands,hands);
+  assert.deepEqual(calls,[chunks.pre]);
+  memo.clear();
+  assert.notEqual(pre.hands,hands);
+  assert.notEqual(pre.mass,mass);
+  assert.notEqual(pre.mixes,mixes);
+  assert.deepEqual(pre,table.pre);
+  assert.deepEqual(first,table.first);
+  assert.deepEqual(calls,[chunks.pre,chunks.first]);
+});
+
 test('every published decision and all exact rows survive the independent slices',()=>{
   const dir=new URL('./study/',import.meta.url);
   const files=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>a.localeCompare(b))

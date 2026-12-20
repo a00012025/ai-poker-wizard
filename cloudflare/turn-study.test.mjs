@@ -22,6 +22,7 @@ test('the reader and Markdown use the same ordered pair as the range insight, in
   const xx='c30-BTN-Ks7s2s-X-X-9c',call='c30-BTN-Ks7s2s-XB-C-9c',small='c30-BTN-Ks7s2s-X-vs-R1p15-C-9c';
   for(const [path,a,b] of [
     [defaults,xx,call],
+    [defaults.replace('line','card'),xx,'c30-BTN-Ks7s2s-X-X-7c'],
     [defaults.replace('oop','ip'),call+'-X',xx+'-X'],
     [defaults.replace(xx,small),xx,small],
     ['turns/c30-BTN-Ad6s2h9c/oop/card/all','c30-BTN-Ad6s2h9c','c30-BTN-Ad6s2h6c'],
@@ -37,7 +38,8 @@ test('the reader and Markdown use the same ordered pair as the range insight, in
 });
 
 test('a single hand, missing action or single route does not substitute a range comparison',()=>{
-  for(const path of [defaults.replace('all','TT'),defaults.replace('all','A5s/Ac5c'),defaults.replace('line','card'),
+  for(const path of [defaults.replace('all','TT'),defaults.replace('all','A5s/Ac5c'),
+    'turns/hj-Ad6s2h-X-X-9c/oop/card/all',
     'turns/c30-BTN-Ad6s2h-X-X-9c/ip/card/all']){
     assert.ok(!html(path).includes('class="turn-shapes"'),path);
     assert.ok(!study(path).includes('| 平均勝率 |'),path);
@@ -83,7 +85,16 @@ test('missing IP and missing card stay empty and never borrow other prices',()=>
   assert.equal(v.current.id,null);
   assert.equal(v.current.status,'missing');
   assert.equal(v.current.pot,5.7);
-  assert.ok(v.rows.some(r=>r.status==='conditional'&&r.pot===null));
+  // All four checked-through turns have an OOP solution, even though
+  // no BTN combination qualifies. At 1.9bb the last two cards have
+  // neither decision. A paid 3.15bb branch cannot fill either gap.
+  const list=r=>r.rows.map(x=>[x.turn,x.status,x.pot]);
+  const cards=['9c','6c','Kd','4h'];
+  assert.deepEqual(list(v),cards.map(c=>[c,'missing',5.7]));
+  const small=turnView(parts('turns/c30-BTN-Ad6s2h9c/ip/card/all'));
+  assert.deepEqual(list(small),cards.map((c,i)=>i<2?[c,'ready',9.5]:[c,'conditional',null]));
+  const large=turnView(parts('turns/c30-BTN-Ad6s2h-X-vs-R3p15-C-9c/ip/card/all'));
+  assert.deepEqual(list(large),cards.map(c=>[c,'ready',12]));
   const doc=study(path);
   assert.match(doc,/未收錄|沒有收錄|未取得/);
   assert.doesNotMatch(doc,/NaN|undefined/);

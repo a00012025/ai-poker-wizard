@@ -169,7 +169,8 @@ def test_flop_card_must_match_the_selector_even_if_all_flop_sources_agree():
         scan(base, raw)
 
 
-def test_ks7s2s_to_9c_requires_one_exact_suit_mapping_over_both_ranges():
+@pytest.mark.parametrize("rank", ["9", "7"])
+def test_monotone_turn_requires_one_exact_suit_mapping_over_both_ranges(rank):
     from src.study.turn_followups import _ranges, _verify_crossing
 
     # At 30bb after two checks, AcTs and AhTs exchange 0.111 and 0.112.
@@ -180,29 +181,78 @@ def test_ks7s2s_to_9c_requires_one_exact_suit_mapping_over_both_ranges():
     ip["range"][index("AcTs")] = ip["range"][index("AhTs")] = 1
     check = flop["action_solutions"][0]["strategy"]
     check[index("AcTs")], check[index("AhTs")] = 0.112000003457, 0.111000008881
-    for cards, w in [("Tc9c", 0.7), ("Th9h", 0.6), ("KcKh", 0.35)]:
+    # Both 9c and 7c require the corresponding heart to be removed
+    # before the swap, including when the new card pairs the board.
+    club, heart = f"Tc{rank}c", f"Th{rank}h"
+    for cards, w in [(club, 0.7), (heart, 0.6), ("KcKh", 0.35)]:
         bb["range"][index(cards)] = w
-    prior = _ranges(flop, "Ks7s2s9c", "X")
+    prior = _ranges(flop, "Ks7s2s" + rank + "c", "X")
     swapped = {
-        "BB": {"Th9h": 0.7, "KhKc": 0.35},
+        "BB": {heart: 0.7, "KhKc": 0.35},
         "LJ": {"AcTs": 0.111000008881, "AhTs": 0.112000003457},
     }
 
     def verify(observed, source=flop):
-        _verify_crossing(prior, observed, origin=source, code="X")
+        _verify_crossing(prior, observed, origin=source, code="X", turn=rank + "c")
 
     verify(swapped)
+    for other in ("9c" if rank == "7" else "7c", rank + "s"):
+        with pytest.raises(ValueError):
+            _verify_crossing(prior, swapped, origin=flop, code="X", turn=other)
     # A local exchange, altered total, extra card or non-isomorphic board
     # cannot be explained by the same change of suits.
     for bad in [
         swapped | {"BB": prior["BB"]},
-        swapped | {"BB": swapped["BB"] | {"Th9h": 0.70001}},
-        swapped | {"BB": swapped["BB"] | {"Tc9c": 0.6}},
+        swapped | {"BB": swapped["BB"] | {heart: 0.70001}},
+        swapped | {"BB": swapped["BB"] | {club: 0.6}},
     ]:
         with pytest.raises(ValueError):
             verify(bad)
     with pytest.raises(ValueError):
         verify(swapped, raw_node("X", board="Ks7d2h"))
+
+
+@pytest.mark.parametrize(
+    "board,turn,old,new,blocked,retained,after",
+    [
+        # 30bb BTN after two checks. A64 fixes hearts and diamonds. KKK
+        # permits exchanging clubs and hearts while fixing the fourth king.
+        ("Ah6d4h", "6c", "Qh9c", "Qh9s", "Ts6s", "Tc6c", "Ts6s"),
+        ("Ah6d4h", "9c", "Qh9c", "Qh9s", "Ts9s", "Tc9c", "Ts9s"),
+        ("KhKdKc", "9c", "8h8s", "8c8s", "Th9h", "Tc9c", "Th9h"),
+    ],
+)
+def test_off_suit_relabel_preserves_both_seats_and_removes_the_right_card(
+    board,
+    turn,
+    old,
+    new,
+    blocked,
+    retained,
+    after,
+):
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    flop = raw_node("X", board=board)
+    bb, ip = flop["players_info"]
+    for seat in (bb, ip):
+        seat["range"] = [0] * 1326
+    ip["range"][index(old)] = 1
+    flop["action_solutions"][0]["strategy"][index(old)] = 0.0010000000475
+    bb["range"][index(blocked)] = 0.2
+    bb["range"][index(retained)] = 0.7
+    before = _ranges(flop, board + turn, "X")
+    current = {"BB": {after: 0.7}, "LJ": {new: 0.0010000000475}}
+    _verify_crossing(before, current, origin=flop, code="X", turn=turn)
+    for broken in [
+        current | {"BB": before["BB"]},
+        current | {"LJ": {new: 0.0010001}},
+        current | {"BB": current["BB"] | {retained: 0.2}},
+    ]:
+        with pytest.raises(ValueError):
+            _verify_crossing(before, broken, origin=flop, code="X", turn=turn)
+    with pytest.raises(ValueError):
+        _verify_crossing(before, current, turn=turn)  # no relabeling inside one street
 
 
 def test_50bb_monotone_flop_can_rotate_all_three_off_suits_but_not_one_row():
@@ -223,10 +273,10 @@ def test_50bb_monotone_flop_can_rotate_all_three_off_suits_but_not_one_row():
         "BB": {"AhJc": 0.4},
         "LJ": {"Qd7c": 0.0562600019947, "Qc7h": 0.0552900036424},
     }
-    _verify_crossing(pre, post, origin=flop, code="X")
+    _verify_crossing(pre, post, origin=flop, code="X", turn="9c")
     post["BB"] = {"AdJc": 0.4}
     with pytest.raises(ValueError):
-        _verify_crossing(pre, post, origin=flop, code="X")
+        _verify_crossing(pre, post, origin=flop, code="X", turn="9c")
 
 
 def test_50bb_monotone_call_only_rounds_the_caller_after_one_shared_suit_map():
@@ -250,7 +300,7 @@ def test_50bb_monotone_call_only_rounds_the_caller_after_one_shared_suit_map():
     }
 
     def verify(current):
-        _verify_crossing(pre, current, origin=flop, code="C")
+        _verify_crossing(pre, current, origin=flop, code="C", turn="9c")
 
     verify(observed)
     for bad in [
@@ -262,6 +312,79 @@ def test_50bb_monotone_call_only_rounds_the_caller_after_one_shared_suit_map():
     ]:
         with pytest.raises(ValueError):
             verify(observed | bad)
+
+
+def test_on_three_kings_the_previous_bettor_rounds_and_the_caller_stays_exact():
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    flop = raw_node("X-R1.9", board="KhKdKc")
+    bb, btn = flop["players_info"]
+    bb["range"] = [0] * 1326
+    btn["range"] = [0] * 1326
+    btn["player"]["position"] = "BTN"
+    bb["range"][index("AcQs")] = 1
+    flop["action_solutions"][1]["strategy"][index("AcQs")] = 0.7
+    # Actual 30bb TdTc -> TdTh. 509/1001 rounds to .508 on the flop.
+    btn["range"][index("TdTc")] = 0.508000016212
+    btn["range"][index("AsJd")] = 1
+    before = _ranges(flop, "KhKdKc9c", "C")
+    current = {"BB": {"AhQs": 0.7}, "BTN": {"ThTd": 0.508491516113, "AsJd": 1}}
+
+    def verify(observed):
+        _verify_crossing(before, observed, origin=flop, code="C", turn="9c")
+
+    verify(current)
+    for wrong in [
+        current | {"BB": {"AhQs": 0.70001}},
+        current | {"BB": {"AcQs": 0.7}},
+        current | {"BTN": current["BTN"] | {"ThTd": 0.5089}},
+        current | {"BTN": current["BTN"] | {"Ac4h": 0.000001}},
+    ]:
+        with pytest.raises(ValueError):
+            verify(wrong)
+
+
+def test_turn_nines_relabels_both_ranges_with_two_different_rounding_steps():
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    start = raw_node("X", board="9h7h3d")
+    flop = raw_node("X-R1.9", board="9h7h3d")
+    bb, btn = flop["players_info"]
+    for seat in (bb, btn, start["players_info"][1]):
+        seat["range"] = [0] * 1326
+    btn["player"]["position"] = "BTN"
+    start["game"]["active_position"] = "BTN"
+    start["players_info"][1]["player"]["position"] = "BTN"
+    # BB Qh9c -> Qh9s and BTN KdKc -> KdKs. The turn uses 513/1001,
+    # recorded as .512 on the flop. Both a key swap and a value check matter.
+    for h in ("Qh9c", "AhJh"):
+        bb["range"][index(h)] = 1
+        flop["action_solutions"][1]["strategy"][index(h)] = 0.925
+    for h in ("KdKc", "AsJs"):
+        btn["range"][index(h)] = 0.512
+        start["players_info"][1]["range"][index(h)] = 1
+    before = _ranges(flop, "9h7h3d9c", "C")
+    current = {
+        "BB": {"Qh9s": 0.925075, "AhJh": 0.925},
+        "BTN": {"KdKs": 0.512487471, "AcJc": 0.512},
+    }
+
+    def verify(got, previous=start):
+        _verify_crossing(before, got, origin=flop, code="C", turn="9c", wager=previous)
+
+    verify(current)
+    for bad in [
+        current | {"BTN": current["BTN"] | {"KdKs": 0.51245}},
+        current | {"BB": {"Qh9c": 0.925075, "AhJh": 0.925}},
+        current | {"BB": current["BB"] | {"Qh9s": 0.927}},
+    ]:
+        with pytest.raises(ValueError):
+            verify(bad)
+    with pytest.raises(ValueError):
+        verify(current, None)
+    start["players_info"][1]["range"][index("KdKc")] = 0.95
+    with pytest.raises(ValueError):
+        verify(current)
 
 
 def test_cross_street_rounding_limits_apply_per_combo_and_to_the_whole_seat():
@@ -480,8 +603,11 @@ def test_two_budgeted_batches_resume_after_429_and_export_only_the_delta(
     final = json.loads(output.read_text())
     assert len(final) == 2 and initial.items() <= final.items()
     assert "private-source-only" not in output.read_text()
+    capsys.readouterr()
     run("--output", str(output))
     assert json.loads(output.read_text()) == final
+    # Replaying both snapshots does not add any new study spots.
+    assert "Exported 0 additional" in capsys.readouterr().out
     run("--fill", "--limit", "2")
     assert len(requests) == 3
     _cache_path(cache, requests[-1]).unlink()

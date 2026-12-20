@@ -1,6 +1,7 @@
 import nodes from './data.js';
 import {boardText,pct} from './notation.js';
 import {turnPath,turnView} from './turn-study.js';
+import {turnFlow,highlight,example,flowShare,holding,explainHand,baseNote} from './turn-flow.js';
 import {turnShapeText} from './turn-shape-reading.js';
 import {
   condition,handName,massText,measureTurns,method,missingTurn,money,multiple,precision,rate,
@@ -36,6 +37,30 @@ function detail(v,row){
   return parts.join('\n\n');
 }
 
+function movement(a,b){
+  const model=turnFlow(a,b);
+  if(!model)return '';
+  const {actor,labels,origins,targets,rows}=model;
+  const keys=['A 勝率','占 A',...targets.map(t=>'B '+t.label)];
+  const summary=origins.map(o=>table([o.label,flowShare(o.p),...targets.map(t=>flowShare(o.cells[t.to].p))]));
+  const picks=origins.filter(o=>o.p>0).map(o=>highlight(o.cells));
+  const main=highlight(picks);
+  for(const {to} of targets){
+    if(to>=4&&!picks.some(c=>c.to===to))picks.push(highlight(origins.map(o=>o.cells[to])));
+  }
+  const examples=picks.map(cell=>{
+    const hand=example(cell.hands);
+    const values=[hand.a,hand.b].map((h,i)=>holding(rows[i],h));
+    const show=(letter,s)=>s?link(letter+' '+s.category+' '+s.equity,s.link)+'（'+s.strategy+'）':letter+' '+cell.label;
+    const note=cell===main?'。'+explainHand(model,hand,values):'';
+    return '- '+origins[cell.from].label+' → '+cell.label+' 占 A '+flowShare(cell.p)+'。例 '+boardText(hand.a.combo)+'，'+show('A',values[0])+' → '+show('B',values[1])+note;
+  });
+  return ['## 追蹤 '+actor+' 的同一手底牌','A '+labels[0]+' → B '+labels[1]+'。'+baseNote,
+    [table(keys),table(keys.map(()=>'---')),...summary].join('\n'),
+    '勝率用原始數值分段，表格各欄獨立四捨五入。撞牌或未到達的牌不計入 B 的勝率區間。以下優先看各列占比最大的跨段流向，另列出不能沿用的底牌。下注率包含全下。',
+    examples.join('\n')].join('\n\n');
+}
+
 export function turnText(parts){
   const view=turnView(parts);
   if(!view)return null;
@@ -50,7 +75,7 @@ export function turnText(parts){
   const against=v.rows.find(row=>row.rootId===v.against);
   const body=['# 轉牌對照 · '+scene(v),'ChipEV 單挑 · '+boardText(r.flop)+' 轉 '+boardText(r.turn)+' · '+r.history+' · '+handName(v),
     ...(against?['指定對照　'+rowLabel(against,v.axis)]:[]),
-    '## '+title,...reading,...(shapes?[shapes]:[]),
+    '## '+title,...reading,...(shapes?[shapes,movement(...pair)]:[]),
     '## 固定'+(v.axis==='line'?'公牌':'翻牌行動')+'　'+condition(v,r),
     [table(heading),table(heading.map(()=> '---')),...v.rows.map(row=>report(v,row))].join('\n'),method];
   if(v.hand!=='all')body.push(precision);

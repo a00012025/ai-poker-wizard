@@ -66,6 +66,15 @@ import {squeeze} from "./squeeze.js";
 import {preflop} from './preflop.js';
 import {postflop} from './postflop.js';
 import {turnCourse} from './turn-course.js';
+import {branchTurnWheel} from './branch-turn-wheel.js';
+import {branchTurnSeven} from './branch-turn-seven.js';
+import {branchTurnKings} from './branch-turn-kings.js';
+import {branchTurnPaired} from './branch-turn-paired.js';
+import {branchTurnLinks} from './branch-turn-links.js';
+import {branchTurnSuits} from './branch-turn-suits.js';
+import {branchTurnAce} from './branch-turn-ace.js';
+import {branchTurnDraws} from './branch-turn-draws.js';
+import {branchTurnMovement} from './branch-turn-movement.js';
 import {kingTurnLessons} from './king-turn-lessons.js';
 import {positionTurnLessons} from './position-turn-lessons.js';
 import {limpTurnLessons} from './limp-turn-lessons.js';
@@ -162,6 +171,15 @@ const postflopTopics=[
   {name:'跨碼量讀翻牌報表',list:reportCourse,summary:'固定位置和牌面家族，對照不同深度的範圍與下注。從盲注戰看到 4bet 底池。'},
   {name:'4bet 底池',list:fourbet,summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
   {name:'轉牌的分岔',list:turnCourse,summary:'先看翻牌的行動篩掉哪些牌，再追到下一張牌。比較阻擋、攤牌價值與下注尺寸。'},
+  {name:'A62，轉牌為什麼突然換大盲主動打？',list:branchTurnWheel,summary:'跟過 3.15bb，再看 6☘️、4❤️、K🔷 和 9☘️。從整體權益相近的兩張轉牌，拆出兩家最強的那一段。'},
+  {name:'765，領打以後誰還有順子？',list:branchTurnSeven,summary:'大盲先打 1.9bb。換一張高牌、成對或同花，再看一對是該收錢、保護，還是等河牌。'},
+  {name:'手裡哪張牌還有用？',list:branchTurnKings,summary:'從四張 K 只剩踢腳可比，到 K72 上兩對的價值被公牌取代，最後驗算 T8 的超池下注。'},
+  {name:'公牌兩對，葫蘆也有大小之分',list:branchTurnPaired,summary:'QQ6 和 J88 都轉出第二對時，大盲都想先打。把大、小葫蘆分開，才能看出下注大小為什麼不同。'},
+  {name:'T87 和 J97，順子能吃下整個底池嗎？',list:branchTurnLinks,summary:'比較低順、高順和平分的機會。抬高一張轉牌，再看哪一邊願意主動放錢。'},
+  {name:'K 高面，擋住了誰的同花？',list:branchTurnSuits,summary:'K72 四張黑桃上，兩手最大同花卻選擇不同的下注大小。換到 KT5，看看紅心和一對 5 如何影響第二槍。'},
+  {name:'A64，同一手 6❤️5❤️ 成花或成三條',list:branchTurnAce,summary:'從大盲的第一筆下注一路讀到按鈕的選擇。最後用一手同花順，檢查極少走到的分支能相信多少。'},
+  {name:'J53 和 973，強牌為什麼想多等一街？',list:branchTurnDraws,summary:'先比較暗三條和超對，再換紅心與順子到達的轉牌，找出能繼續收錢的對象。'},
+  {name:'下注率差不多，手牌都打得一樣嗎？',list:branchTurnMovement,summary:'逐組固定花色與比重，對照中對、順子、頂對與詐唬。看清兩手牌反向改變時，整體數字會藏住什麼。'},
   {name:'20、30、50bb，轉牌還要付多少？',list:depthTurnLessons,summary:'同樣拿 K 高，算完底池賠率，還得想哪些河牌能攤牌。再換成 765，看翻牌雙過或有人先打，分別留下什麼牌。'},
   {name:'兩盲的轉牌攻防',list:blindTurnLessons,summary:'先看盲戰裡兩個翻牌尺寸怎麼改變 K9 的價值，再到大盲 3bet 的底池，比較 JJ 和 AA 誰更急著全下。'},
   {name:'80bb 4bet 底池，轉牌只剩一個決定嗎？',list:fourTurnLessons,summary:'拿到暗三條，現在收價值或留到河牌？看翻牌的過牌如何改變轉牌尺寸，再比較只有一張梅花之差的 QQ。'},

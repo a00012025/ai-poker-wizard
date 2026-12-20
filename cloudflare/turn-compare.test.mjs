@@ -101,6 +101,43 @@ test('a position change keeps a matching four-card board, then the flop, when av
   for(const s of kings)assert.equal(turnCompare(s.id).current.flop,'7d6c5c');
 });
 
+test('same 1.9bb pot follows the right bettor when the turn pairs, bricks or makes a flush',()=>{
+  for(const role of ['oop','ip']){
+    const v=turnCompare(lead,role);
+    for(const turn of ['Kd','2h','7s','Ac']){
+      const r=v.byTurn.find(x=>x.turn===turn);
+      assert.equal(r?.status,'ready',turn);
+      assert.equal(r.actor,role==='oop'?'BB':'BTN');
+      assert.equal(r.steps[0].actor,'BB');
+      assert.equal(r.steps[0].code,'R1.9');
+      assert.equal(r.steps[1].actor,'BTN');
+      assert.equal(r.pot,9.5);
+      const checked=turnCompare(r.id).byRoute.find(q=>q.kind==='xx');
+      assert.equal(checked.status,'ready');
+      assert.equal(checked.pot,5.7);
+      assert.equal(checked.turn,turn);
+      assert.notEqual(checked.id,r.id);
+    }
+  }
+});
+
+test('an ace-high flop switches turn cards without replacing the paid 3.15bb line with a cheaper one',()=>{
+  const {byTurn}=turnCompare('c30-BTN-Ad6s2h-X-vs-R3p15-C-9c','ip');
+  for(const turn of ['6c','Kd','4h']){
+    const row=byTurn.find(r=>r.turn===turn);
+    assert.equal(row?.status,'ready',turn);
+    assert.equal(row.actor,'BTN');
+    assert.equal(row.pot,12);
+    assert.equal(nodes[row.id].line[1],'X-R3.15-C');
+    // BTN barely checks back on this flop. OOP has a real turn data
+    // point, while no single BTN combination meets the display cutoff.
+    const checked=turnCompare(row.id).byRoute.find(r=>r.kind==='xx');
+    assert.equal(checked.status,'missing');
+    assert.equal(checked.equity,null);
+    assert.equal(turnCompare(checked.rootId,'oop').current.status,'ready');
+  }
+});
+
 test('the absent IP after a thin check has no strategy or inferred equity',()=>{
   const id='c30-BTN-Ad6s2h-X-X-9c',row=turnCompare(id,'ip').current;
   assert.equal(row.status,'missing');

@@ -45,7 +45,7 @@ async function research(panel){
     });
   }
   const app=await pending;
-  await app.prepare(name);
+  await app.prepare(name,page.preload.panels[kind]);
   return app;
 }
 

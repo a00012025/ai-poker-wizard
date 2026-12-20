@@ -78,6 +78,9 @@ for(const [url,trigger,ready] of [
     }
     assert.equal(new Set(assets).size,assets.length,'one transfer per needed slice');
     assert.deepEqual(early.sort(),assets.sort());
+    if(url.startsWith('/spot/')||trigger?.includes('material=hands')){
+      assert.deepEqual(keys.filter(k=>!k.startsWith('p-')),['meta']);
+    }
     const third=url.includes('third')||trigger?.includes('third');
     if(third)assert.deepEqual(keys.filter(k=>!k.startsWith('p-')).sort(),['meta','third']);
     if(third||(url==='#tools'&&/line|depth|payout/.test(trigger))){
@@ -88,6 +91,59 @@ for(const [url,trigger,ready] of [
       assert.equal(await hand.inputValue(),'KQo');
       assert.equal(assets.length,count,'the first hand is included in the opening selection');
     }
+  });
+}
+
+test('a text-only index and its deep links open without the decision menus',async t=>{
+  const {page,assets,early,errors}=await visit(t,'/index/equity');
+  await page.locator('#paper').waitFor({state:'detached'});
+  assert.ok(await page.locator('#view a[href*="/study/equity/"]').count());
+  assert.deepEqual(early,[]);
+  assert.deepEqual(assets,[]);
+  assert.deepEqual(errors,[]);
+});
+
+test('a turn hand can enter the full tree without downloading preflop data before the click',async t=>{
+  const {page,assets,early,errors}=await visit(t,'/spot/xx-2h/KQo');
+  await page.locator('.ev-lab [data-post-rank]').waitFor();
+  assert.deepEqual(assetKeys(assets).filter(k=>!k.startsWith('b-')),['meta-boards']);
+  assert.deepEqual(early.sort(),assets.sort());
+  await page.locator('.ev-links a[href="#line/xx-2h"]').click();
+  await page.locator('[data-go="xx-2h-X"]').first().waitFor();
+  assert.deepEqual(assetKeys(assets).filter(k=>!k.startsWith('b-')).sort(),['meta','meta-boards','solutions']);
+  await page.locator('[data-go="c30-BTN-7d6c5c-X"]').click();
+  await page.locator('[data-go="c30-BTN-7d6c5c"]').first().waitFor();
+  assert.equal(assets.length,new Set(assets).size);
+  assert.deepEqual(errors,[]);
+});
+
+for(const [lesson,menus,next,hand] of [
+  ['core-turn-xx',['meta-boards'],'5','KQo'],
+  ['core-ip-blinds',['meta','meta-boards'],'3','88'],
+]){
+  test('article hands cover all and only the streets in '+lesson,async t=>{
+    const mixed=menus.length===2;
+    const open='[data-material=hands] summary';
+    const {page,assets,early,errors}=await visit(t,'/lesson/'+lesson,mixed?'[data-material=equity] summary':open);
+    if(mixed){
+      // The module was first imported for the equity panel. Its hints do
+      // not include the preflop comparison in this other panel.
+      await page.locator('.eq-graph canvas').waitFor();
+      assert.deepEqual(early.sort(),assets.slice().sort());
+      assert.ok(!assetKeys(assets).includes('meta'));
+      await page.locator(open).click();
+    }
+    const select=page.locator('.ev-lab [data-ev-node]');
+    await select.waitFor();
+    assert.deepEqual(assetKeys(assets).filter(k=>!k.startsWith('b-')).sort(),menus);
+    if(!mixed)assert.deepEqual(early.sort(),assets.sort());
+    await select.selectOption(next);
+    await page.locator('[aria-busy=true]').first().waitFor({state:'detached'});
+    assert.equal(await select.inputValue(),next);
+    assert.equal(await page.locator('.ev-lab [data-ev-hand]').inputValue(),hand);
+    assert.equal(await page.locator('.ev-lab [data-post-rank]').count(),mixed?0:1);
+    assert.equal(assets.length,new Set(assets).size);
+    assert.deepEqual(errors,[]);
   });
 }
 
@@ -274,6 +330,31 @@ test('starting with the family report still populates the later board comparison
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('.fx-row').count(),12);
   assert.equal(await page.locator('.fx-read a[href^="/study/report/"]').count(),1);
+  assert.deepEqual(assetKeys(assets).sort(),['flops-data','meta-boards','partition']);
+  await page.locator('.tool-crumb').click();
+  await page.locator('.hub a[href="#line"]').click();
+  await page.locator('[data-tree-hand]').first().waitFor();
+  assert.equal(assetKeys(assets).filter(k=>k==='meta').length,1);
+  await page.locator('.tool-crumb').click();
+  await page.locator('.hub a[href="#compare-flops"]').click();
+  const link=page.locator('.fx-read a[href^="/study/report/"]');
+  assert.equal(await link.getAttribute('href'),'/study/report/30/SRP/BTN/BB/ip/aceDry');
+  assert.deepEqual(errors,[]);
+});
+
+test('a turn hand preloads only the compared lines and keeps both seats and suits local',async t=>{
+  const {page,assets,early,errors}=await visit(t,'/turns/c30-BTN-Ks7s2s-X-X-9c/oop/line/QJs');
+  await page.locator('.turn-prices.with-ev').waitFor();
+  const count=await page.locator('[data-turn-row]').count();
+  assert.ok(count>=3);
+  assert.equal(assets.length,1+count);
+  assert.deepEqual(early.sort(),assets.sort());
+  await page.locator('[data-turn-role=ip]').click();
+  await page.locator('[data-turn-combo=QhJh]').click();
+  await page.waitForURL(/\/ip\/line\/QJs\/QhJh$/);
+  assert.equal(await page.locator('.turn-prices.with-ev').count(),1);
+  assert.equal(assets.length,1+count);
+  assert.deepEqual(errors,[]);
 });
 
 test('the direct report keeps the exact caller, source text and return link without a solver menu',async t=>{
@@ -340,6 +421,33 @@ test('a report can change openers before and after both catalogues and the event
   assert.equal(await caller.getAttribute('href'),'#line/d30-HJ-BTN-2');
   await sweep.click();
   assert.equal(await caller.getAttribute('href'),'#line/d30-UTG-BTN-2');
+  assert.equal(new Set(assets).size,assets.length);
+  assert.deepEqual(errors,[]);
+});
+
+test('history between preflop and postflop spots hydrates the missing menu once',async t=>{
+  const pre='/spot/d30-CO-SB-2/66',post='/spot/c30-BTN-7d6c5c';
+  const {page,assets,errors}=await visit(t,pre);
+  const body=page.locator('.single-spot .spot-data');
+  await body.locator('[data-ev-hand]').waitFor({timeout:5000});
+  assert.ok(!assetKeys(assets).includes('meta-boards'));
+  const change=async path=>{
+    await page.evaluate(path=>{
+      history.pushState(null,'',path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    },'/study'+path);
+    await page.locator('#view[aria-busy=true],.spot-data[aria-busy=true]').waitFor({state:'detached',timeout:6000});
+    assert.deepEqual(errors,[]);
+  };
+  await change(post);
+  await page.locator('.single-spot .spot-data').getByText(/BTN/).first().waitFor({timeout:6000});
+  assert.equal(assetKeys(assets).filter(k=>k==='meta-boards').length,1);
+  const first=await body.innerText();
+  await change(pre);
+  await body.locator('[data-ev-hand]').waitFor({timeout:5000});
+  assert.notEqual(await body.innerText(),first);
+  await change(post);
+  assert.equal(await body.innerText(),first);
   assert.equal(new Set(assets).size,assets.length);
   assert.deepEqual(errors,[]);
 });

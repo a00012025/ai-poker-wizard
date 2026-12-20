@@ -441,8 +441,10 @@ export function unpackStudy(text,memo,pause){
       for(const id of ids)table[id]=undefined;
     }
     if(meta.routes)Object.defineProperty(files['matchups.json'],'$routes',{value:meta.routes});
+    if(meta.boardRoutes)Object.defineProperty(files['matchups.json'],'$boardRoutes',{value:meta.boardRoutes});
     if(meta.positions)Object.defineProperty(files,'$boardOrder',{value:{decisions,positions:meta.positions}});
     files.$chunks=chunks;
+    if(meta.paths)files.$paths=meta.paths;
     files.$related=meta.related;
     files.$dealKeys=meta.dealKeys;
     // A Worker drains the iterator synchronously. The browser can yield to
