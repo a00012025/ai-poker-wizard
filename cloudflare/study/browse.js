@@ -45,7 +45,8 @@ for(const [i,group] of collections.entries()){
 const milestones={
   'utg-flat':'有人開池之後','blind-entry':'盲注戰與多人底池',
   'post-position':'範圍與權益','reply-faces':'下注後的回應','deal-total':'從組合讀懂報表',
-  'turn-price-depth-wheel':'面對第二槍','approach-back-connectors':'從 3bet 追到 5bet',
+  'branch-turn-wheel-lead':'按翻牌家族讀轉牌','branch-turn-movement-flush':'比較整體與逐手策略',
+  'turn-depth-price':'換碼量與位置','turn-price-depth-wheel':'面對第二槍','approach-back-connectors':'從 3bet 追到 5bet',
   'bubble-clock':'泡沫前後與三家攻防','coverage-seats':'換座位與碼量'
 };
 

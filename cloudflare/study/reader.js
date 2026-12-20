@@ -1,3 +1,4 @@
+import {familyTurnGuide} from './family-turn-guide.js';
 import {compareLesson} from './families.js';
 import {bountyPath} from './knockout-lab.js';
 import {inlineCards,boardText} from './notation.js';
@@ -95,9 +96,11 @@ export function readingPage(l,context){
         <p>想繼續看同一個問題，可以從自己最常打的碼量讀起。要按基礎課程走，下一課接著看短碼開池。</p>
         ${openingTrack.list.map((a,i)=>articleLink(a,'<span>'+pad(i+1)+'</span><b>'+a.title+'</b>'+icon('next',16),'read-depth')).join('')}</details>`:''}
       ${l.flopStudy?`<a class="back" href="/study/${compareLesson(l)}">${icon('layers')} 延伸比較同一手牌在不同對局的策略 ${icon('next',16)}</a>`:''}
-      ${l.family?`<a class="back" href="/study/${compareLesson(l)}">${icon('layers')} 固定 ${inlineCards(boardText(l.sections[0].followCombo))}，換個位置怎麼打？ ${icon('next',16)}</a>`:''}
+      ${familyTurnGuide(l)}
+      ${l.family?`<a class="back" href="/study/${compareLesson(l)}">${icon('layers')} <span>換位置看 ${inlineCards(boardText(l.sections[0].followCombo))} 的打法</span> ${icon('next',16)}</a>`:''}
       ${l.bountyStudy?`<a class="back" href="/study/${bountyPath(l.bountyStudy)}">${icon('wave')} 對照各階段的 PKO 與一般賽範圍 ${icon('next',16)}</a>`:''}
-      ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}<div class="lesson-origin">
+      ${turn?`<a class="back" href="/study/${turn.path}">${icon('layers')} <span>${inlineCards(turn.label)}</span> ${icon('next',16)}</a>`:''}
+      ${turn?.rangePath?`<a class="back" href="/study/${turn.rangePath}">${icon('layers')} <span>${turn.rangeLabel}</span> ${icon('next',16)}</a>`:''}<div class="lesson-origin">
         ${l.source?`<a href="${l.source}" target="_blank" rel="noreferrer">查看 Threads 原文</a>`:
           '資料來自 GTO Wizard。圖表呈現指定解，策略原因是根據數據的推論。'}
       </div>

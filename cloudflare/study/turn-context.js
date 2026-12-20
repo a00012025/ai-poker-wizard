@@ -67,12 +67,23 @@ export function turnContext(lesson){
   const peer=rows=>rows.some(r=>r!==current&&lesson.nodeIds.includes(r.id));
   const axes=[['line',byRoute],['card',byTurn]];
   if(peer(byTurn)&&!peer(byRoute))axes.reverse();
+  const follow=lesson.id?.startsWith('branch-turn-');
   const pinned=lesson.turnAgainst;
   if(pinned&&!lesson.nodeIds.includes(pinned))return;
   for(const [axis,rows] of axes){
-    const other=rows.find(r=>r!==current&&(!pinned||pinned===r.id)&&ready(r));
+    // A new runout can have a bigger frequency gap than the pair in
+    // the article. Prefer its first comparable example in reading order.
+    const candidates=pinned?[pinned]:follow?lesson.nodeIds:undefined;
+    const other=candidates
+      ? candidates.map(id=>rows.find(r=>r.id===id)).find(r=>r&&r!==current&&ready(r))
+      : rows.find(r=>r!==current&&ready(r));
     if(!other)continue;
-    const target={current,axis,hand,combo,against:pinned?other.rootId:undefined};
-    return {path:turnPath(target),label:labelFor(target,source.prior)};
+    const target={current,axis,hand,combo,against:candidates?other.rootId:undefined};
+    const result={path:turnPath(target),label:labelFor(target,source.prior)};
+    if(follow&&hand!=='all'){
+      result.rangePath=turnPath({...target,hand:'all',combo:''});
+      result.rangeLabel=axis==='card'?'換一張轉牌，看整個範圍的勝率怎麼變':'換一條翻牌路線，看整個範圍的勝率怎麼變';
+    }
+    return result;
   }
 }

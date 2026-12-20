@@ -98,7 +98,7 @@ test('each lesson opens the correct decision, pins both turn cards on one flop l
       assert.ok(chart.rows.every(([k,n])=>k&&Number.isFinite(n)));
     }
     const {path}=turnContext(l);
-    assert.deepEqual(path.split('/'),['turns',roots[i],who==='BB'?'oop':'ip','card',hand,combo]);
+    assert.deepEqual(path.split('/'),['turns',roots[i],who==='BB'?'oop':'ip','card',hand,combo,'vs',roots[i^1]]);
     const md=studyText('/study/'+path);
     const lines=Array.from(md.matchAll(/\[GTO Wizard 原解\]\(([^)]+)\)/g),m=>new URL(m[1]).searchParams.get('flop_actions'));
     assert.deepEqual(lines,[history,history]);

@@ -95,10 +95,15 @@ test('each lesson opens the correct decision, pins both turn cards on one flop l
       assert.ok(chart.rows.every(([k,n])=>k&&Number.isFinite(n)));
     }
     const {path}=turnContext(l);
-    assert.deepEqual(path.split('/'),['turns',roots[i],who==='BB'?'oop':'ip','card',hand,combo]);
+    assert.deepEqual(path.split('/'),['turns',roots[i],who==='BB'?'oop':'ip','card',hand,combo,'vs',roots[i^1]]);
     const md=studyText('/study/'+path);
-    const lines=Array.from(md.matchAll(/\[GTO Wizard 原解\]\(([^)]+)\)/g),m=>new URL(m[1]).searchParams.get('flop_actions'));
-    assert.deepEqual(lines,[free?'X-X':'X-R1.15-C',free?'X-X':'X-R1.15-C']);
+    const urls=Array.from(md.matchAll(/\[GTO Wizard 原解\]\(([^)]+)\)/g),m=>m[1]);
+    // The additional nine stays in the comparison table, but the lesson
+    // must still open with the two runouts in the text selected.
+    const nine=ids[i].replace(/-(?:6d|Jc|Ah)(-X)?$/,'-9c$1');
+    const expected=[...ids.slice(free?2:0,free?4:2),nine].map(id=>nodes[id].url);
+    assert.deepEqual(urls.toSorted(),expected.toSorted());
+    for(const url of urls)assert.equal(new URL(url).searchParams.get('flop_actions'),free?'X-X':'X-R1.15-C');
     assert.doesNotMatch(md.replaceAll(/\]\(https?:[^)]+\)/g,''),/undefined|NaN|R1\.15-C/);
   }
   assert.deepEqual(covered,new Set([...qb,...jb,...qt,...jt]));

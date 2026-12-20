@@ -86,7 +86,7 @@ test('each turn comparison keeps the paid 3.15bb line, acting seat and physical 
       assert.ok(chart.rows.every(([k,n])=>k&&Number.isFinite(n)));
     }
     const {path}=turnContext(l);
-    assert.deepEqual(path.split('/'),['turns',bb[i],who==='BB'?'oop':'ip','card',hand,combo]);
+    assert.deepEqual(path.split('/'),['turns',bb[i],who==='BB'?'oop':'ip','card',hand,combo,'vs',bb[i===0?1:0]]);
     const md=studyText('/study/'+path);
     assert.ok(md.includes('3.15bb'));
     const solved=Array.from(md.matchAll(/\[GTO Wizard 原解\]\(([^)]+)\)/g),m=>new URL(m[1]).searchParams.get('flop_actions'));
