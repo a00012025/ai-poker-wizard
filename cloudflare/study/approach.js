@@ -159,6 +159,14 @@ function focus(d){
   </section>`;
 }
 
+function commitmentPanel({size,rate,rates,node,subject,message}){
+  return `<aside class="opener-commitment">
+    <strong>${subject}，有 ${pct(rate)} 投入至少 ${size}bb</strong>
+    <ul>${rates.map(r=>`<li style="--tone:${actionColor(r.action,node)}">${r.amount}bb<b>${pct(r.freq)}</b></li>`).join('')}</ul>
+    <small>${message}</small>
+  </aside>`;
+}
+
 function openerPanel(d){
   const comparison=openerComparison(d);
   if(!comparison)return '';
@@ -181,8 +189,9 @@ function openerPanel(d){
       ${Object.entries(shiftNames).map(([k,title])=>`<button data-opener-metric="${k}" aria-pressed="${d.metric===k}"${d.actions.includes(k)?'':' disabled'}>
         <span style="--tone:${actionColors[k]}">${title}</span></button>`).join('')}
     </div>
-    <div class="opener-cols"><span>位置／bb</span><span>${shiftNames[d.metric]} %</span></div>
+    <div class="opener-cols"><span>位置／bb</span><span>${d.metric==='raise'?'非全下 3bet':shiftNames[d.metric]} %</span></div>
     ${rows.map(row).join('')}
+    ${comparison.commitment?commitmentPanel(comparison.commitment):''}
     <p>${insight}</p>
   </section>`;
 }

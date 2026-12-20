@@ -74,5 +74,20 @@ test('openers stay on the same hand through a lazy comparison, a row click, the 
   const {p:solo}=await visit(base+'near/UTG+1-UTG/152/AQo/raise/chip/hand');
   assert.equal(await solo.locator('[data-opener]').count(),0);
   assert.equal(await solo.locator('.phase-cards [data-hand]').count(),169);
+  await solo.goto(base+'far/SB-CO/160/KJo/raise/250/hand');
+  const detail=solo.locator('.opener-commitment');
+  await detail.waitFor();
+  const summary=await detail.innerText();
+  for(const value of ['9.9bb','0.1bb','73.3%'])assert.ok(summary.includes(value));
+  const sizes=await detail.locator('li').evaluateAll(items=>items.map(el=>({
+    text:el.innerText.replace(/\s/g,''),top:el.offsetTop,overflow:el.scrollWidth>el.clientWidth+1,
+  })));
+  assert.deepEqual(sizes.map(s=>s.text),['4bb0%','9.9bb28.6%','10bb44.7%']);
+  assert.ok(sizes.every(s=>!s.overflow&&s.top===sizes[0].top));
+  assert.match(await solo.locator('[data-opener="CO"]').innerText(),/28\.6%/);
+  await solo.locator('[data-opener-metric=jam]').click();
+  assert.match(await solo.locator('[data-opener="CO"]').innerText(),/44\.7%/);
+  await solo.locator('[data-at="152"]').first().click();
+  await detail.waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
 });

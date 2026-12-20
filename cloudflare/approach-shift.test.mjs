@@ -59,6 +59,28 @@ test('metadata alone draws range bars while a missing hand cannot display a zero
   assert.doesNotMatch(hand.insight,/\d+ 個百分點/);
 });
 
+test('leaving one tenth behind is a raise, with a separate comparison of how often the short blind commits at least 9.9bb',()=>{
+  for(const [hand,expected] of [['KJo',.7334],['AA',.1897],['A7o',.8611]]){
+    const url='approach/far/SB-CO/160/'+hand+'/raise/250/hand';
+    const {rows,commitment,insight}=openerComparison(parse(url));
+    const co=rows.find(p=>p.opener==='CO');
+    assert.equal(co.rates.raise,co.freq[2]+co.freq[3]);
+    assert.equal(co.rates.jam,co.freq[4]);
+    assert.ok(commitment);
+    assert.equal(+(commitment.rate.toFixed(4)),expected);
+    assert.equal(commitment.left,.1);
+    assert.equal(commitment.size,9.9);
+    const md=text(url);
+    assert.ok(md.includes(commitment.note));
+    for(const value of ['4bb','9.9bb','10bb','0.1bb',+(expected*100).toFixed(1)+'%'])
+      assert.ok(commitment.note.includes(value),value);
+    assert.doesNotMatch(insight,/小 3bet/);
+    assert.equal(openerComparison(parse(url.replace('/160/','/152/'))).commitment,undefined);
+  }
+  const overall=openerComparison(parse('approach/far/SB-CO/160/KJo/raise/250'));
+  assert.equal(+overall.commitment.rate.toFixed(6),.196901);
+});
+
 test('a lone opener still resolves and non-defences do not acquire either an extra chart or a hand suffix',()=>{
   const solo='approach/near/UTG+1-UTG/152/JTo/call/chip';
   assert.ok(parse(solo+'/hand'));

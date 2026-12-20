@@ -57,6 +57,10 @@ export const approachStyle=`
 .approach [data-opener] b{text-align:right;font-weight:550;white-space:nowrap}
 .phase-openers .ev-bar{display:flex;height:13px;overflow:hidden;border-radius:4px;gap:0}
 .phase-openers p{margin:9px 0 0;font-size:15px;line-height:1.65;color:var(--copy)}
+.opener-commitment{margin-top:12px;padding:12px;border-radius:10px;background:var(--surface);font-size:15px;line-height:1.6}
+.opener-commitment ul{margin:10px 0 7px;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;list-style:none}
+.opener-commitment li{padding-top:3px;text-align:center;border-top:4px solid var(--tone);font-size:14px;color:var(--dim)}
+.opener-commitment li b{display:block;color:var(--fg);font-size:16px}
 .phase-timeline{margin-top:20px}
 .phase-timeline .phase-cols,.approach .phase-timeline button{display:grid;grid-template-columns:65px minmax(0,1fr) 68px minmax(0,1fr) 68px;gap:6px;align-items:center;width:100%;font-size:15px;text-align:right;line-height:1.4;padding:6px 8px}
 .phase-timeline .phase-cols{color:var(--dim);font-size:14px;margin-top:6px}
