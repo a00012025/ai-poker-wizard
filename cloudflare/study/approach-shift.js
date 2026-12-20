@@ -26,41 +26,35 @@ function conditions(a,b){
 
 const points=delta=>(Math.abs(delta)*100).toFixed(1)+' 個百分點';
 const nameOf=k=>k==='raise'?'非全下 3bet 頻率':shiftNames[k]+'率';
-function rangeContrast(a,b,k,delta){
-  const total=(row,key)=>kindRate(row.node,row.node.actions.map(x=>x.freq),key);
-  if(Math.abs(a.rates.fold-b.rates.fold)>.1&&Math.abs(total(a,'fold')-total(b,'fold'))<.01)
-    return '整體棄牌率相差不到一個百分點，';
-  const shift=total(b,k)-total(a,k);
-  if(shift*delta<0&&Math.abs(shift)>.005&&Math.abs(delta)>.05)
-    return '整體'+nameOf(k)+(shift>0?'上升':'下降')+'，';
-  return '';
-}
-
-// Find the largest swing among recorded openers. The two sides may share
-// the opening price while offering different reraises or effective stacks.
+// Compare the same action in both ranges, even if some other action
+// accounts for more of the movement. Do not invent a zero for a missing size.
 function insight(rows,d){
-  let best;
-  for(let i=0;i<rows.length;i++)for(const b of rows.slice(i+1)){
-    const a=rows[i];
-    const shifts=['call','raise','jam','fold'].filter(k=>a.rates[k]!=null&&b.rates[k]!=null)
-      .map(k=>({k,delta:b.rates[k]-a.rates[k]})).sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta));
-    if(!shifts.length)continue;
-    const [{k,delta}]=shifts;
-    if(!best||Math.abs(delta)>Math.abs(best.delta))best={a,b,k,delta,other:shifts.find(s=>s.delta*delta<0)?.k};
+  const k=d.metric;
+  const eligible=rows.filter(r=>r.rates[k]!=null);
+  if(eligible.length<2)return '能比較'+nameOf(k)+'的開池位置不足兩個。';
+  let a=eligible[0],b=eligible[1];
+  for(let i=0;i<eligible.length;i++)for(const right of eligible.slice(i+1)){
+    const left=eligible[i];
+    if(Math.abs(right.rates[k]-left.rates[k])>Math.abs(b.rates[k]-a.rates[k])){
+      a=left;b=right;
+    }
   }
-  if(!best)return '有逐手資料的位置不足兩個，無法比較行動分配。';
-  const {a,b,k,delta,other}=best;
+  const delta=b.rates[k]-a.rates[k];
   const subject=d.byHand?d.hand:d.current.node.actor;
   const caveat=conditions(a,b);
   if(Math.abs(delta)<.0005){
-    const main=Object.keys(shiftNames).find(key=>a.rates[key]>.9995);
-    return subject+' 對這些開池者'+(main?'都幾乎只選'+shiftNames[main]:'的各項頻率相差不到 0.1 個百分點')+'。'+
-      (caveat?'比較 '+a.opener+' 和 '+b.opener+' 時，'+caveat:'換一手混合頻率較高的牌，再看防守邊界。');
+    return subject+' 對這些開池者的'+nameOf(k)+'相差不到 0.1 個百分點。'+
+      (caveat?'比較 '+a.opener+' 和 '+b.opener+' 時，'+caveat:'可以換一個行動，看其他選擇怎麼分配。');
   }
-  const contrast=d.byHand?rangeContrast(a,b,k,delta):'';
-  const main='從 '+a.opener+' 換成 '+b.opener+' 開池，'+contrast+subject+' 的'+nameOf(k)+
-    (contrast?'卻':'')+(delta>0?'增加':'減少')+' '+points(delta);
-  const second=!contrast&&other?'，'+(delta>0?'減少':'增加')+'最多的是'+shiftNames[other]:'';
+  const total=row=>kindRate(row.node,row.node.actions.map(x=>x.freq),k);
+  const baseline=d.byHand?'整體'+nameOf(k)+'從 '+pct(total(a))+' 變成 '+pct(total(b))+'。':'';
+  const reversal=d.byHand&&(total(b)-total(a))*delta<0&&Math.abs(total(b)-total(a))>.005;
+  const main='從 '+a.opener+' 換成 '+b.opener+' 開池，'+baseline+subject+' 的'+nameOf(k)+
+    (reversal?'反而':'')+(delta>0?'增加':'減少')+' '+points(delta);
+  const shifts=Object.keys(shiftNames).filter(key=>a.rates[key]!=null&&b.rates[key]!=null)
+    .map(key=>({key,delta:b.rates[key]-a.rates[key]})).filter(r=>r.delta*delta<0);
+  const other=shifts.sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta))[0]?.key;
+  const second=other?'，'+(delta>0?'減少':'增加')+'最多的是'+shiftNames[other]:'';
   if(caveat)return main+second+'。'+caveat;
   const active=k==='fold'?other:k;
   const why=active==='jam'?'先想哪些有勝率的牌會被逼走，再看被接時還能贏誰。':

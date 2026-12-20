@@ -87,6 +87,13 @@ test('openers stay on the same hand through a lazy comparison, a row click, the 
   assert.match(await solo.locator('[data-opener="CO"]').innerText(),/28\.6%/);
   await solo.locator('[data-opener-metric=jam]').click();
   assert.match(await solo.locator('[data-opener="CO"]').innerText(),/44\.7%/);
+  await solo.locator('.phase-cards [data-hand="QTs"]').click();
+  await solo.locator('[data-opener-metric=raise]').click();
+  assert.match(await solo.locator('[data-opener="CO"]').innerText(),/56\.7%/);
+  const most=await solo.locator('.phase-cards [data-hand="QTs"]').evaluate(el=>el.style.getPropertyValue('--ink'));
+  assert.equal(most.trim(),'#8c50d0');
+  const key=await solo.locator('.phase-cards > small').innerText();
+  assert.ok(key.includes('單一')&&key.includes('合計'));
   await solo.locator('[data-at="152"]').first().click();
   await detail.waitFor({state:'detached'});
   assert.deepEqual(errors,[]);

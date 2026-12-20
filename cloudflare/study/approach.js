@@ -1,6 +1,7 @@
 import {approachPath,approachState,approachDecisions,moveApproach,inspectApproach,conditionalMix,
   kindRate,metricName,tracks,stepName,stageLabel} from './approach-model.js';
-import {priceNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
+import {actionKind} from './strategy-profile.js';
+import {priceNote,scaleNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
   priceMenu,rpValue,riskRows,missingStages,caveat} from './approach-text.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {actionColor,actionColors} from './action-colors.js';
@@ -138,7 +139,10 @@ function chart(d){
   const view=canCompare?d:{...d,changes:false};
   const switcher=[false,true].map(flag=>`<button data-mode="${+flag}" aria-pressed="${flag===view.changes}"${flag&&!canCompare?' disabled':''}>${flag?'頻率變化':'行動範圍'}</button>`).join('');
   const direction=r?abbrev(r.step)+' → '+abbrev(c.step):'';
-  const math=view.changes?direction+'，顏色越明顯，'+metric+'的變化越大。':'底色是最常用的行動，下緣色條是混合比例。';
+  const multiple=c.node.actions.filter(a=>actionKind(a)==='raise').length>1;
+  const math=view.changes?direction+'，顏色越明顯，'+metric+'的變化越大。':
+    multiple?'底色看單一行動與尺寸的最高頻率，下緣列出各尺寸。「非全下加注」的數字則合計所有非全下尺寸。':
+      '底色是最常用的行動，下緣色條是混合比例。';
   return `<section class="phase-cards">
     <div class="phase-tabs">${switcher}</div>
     <div class="phase-legend-key">${legend(view)}</div>
@@ -155,7 +159,7 @@ function focus(d){
     <div class="phase-focus-head"><h3>${d.hand}</h3>
       ${c.mix?`<a href="/study/spot/${c.id}/${d.hand}">看行動與 EV →</a>`:''}</div>
     ${row(c)}${r?row(r):''}
-    ${scaled?'<small>行動權重含到達率，這裡除以合計權重後比較。</small>':''}
+    ${scaled?`<small>${scaleNote}</small>`:''}
   </section>`;
 }
 

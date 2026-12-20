@@ -48,6 +48,27 @@ test('the two views explain the price change and show real 98s frequencies, incl
   assert.doesNotMatch(hand,/undefined|NaN|R2-F/);
 });
 
+test('explain T9s relative to the same action in the whole range even when both openers induce the same overall fold rate',()=>{
+  const d=parse('approach/near/SB-CO/250/T9s/call/chip/hand');
+  const openers=d.openers.filter(p=>['LJ','CO'].includes(p.opener));
+  const comparison=openerComparison({...d,openers});
+  assert.deepEqual(comparison.rows.map(r=>r.rates.call),[.9756,.0003]);
+  for(const value of ['整體平跟','10.2%','4.5%','97.5 個百分點'])assert.ok(comparison.insight.includes(value),value);
+  const fold=openerComparison({...d,openers,metric:'fold'});
+  assert.ok(fold.insight.includes('整體棄牌'));
+  assert.ok(fold.insight.includes('T9s')&&fold.insight.includes('97.5 個百分點'));
+});
+
+test('a few rounded frequencies above one do not imply a previous hand selection',()=>{
+  const url='approach/far/SB-BTN/152/KJo/jam/250';
+  const s=parse(url);
+  const freq=s.current.node.hands.KJo.freq;
+  assert.equal(+freq.reduce((a,b)=>a+b,0).toFixed(4),1.0001);
+  const row=openerComparison({...s,byHand:true}).rows.find(p=>p.opener==='BTN');
+  assert.ok(Math.abs(row.freq.reduce((a,b)=>a+b,0)-1)<1e-9);
+  assert.doesNotMatch(text(url),/權重另含到達率/);
+});
+
 test('metadata alone draws range bars while a missing hand cannot display a zero or participate in the comparison',()=>{
   const s=parse(path);
   const openers=s.openers.map(p=>({...p,node:{...p.node,get hands(){throw Error('eager detail access')}}}));
