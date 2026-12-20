@@ -522,7 +522,10 @@ test('jam comparisons fetch just the two sides and an older depth cannot overwri
   await page.goto(base+'BTN/AJo');
   await page.locator('[data-jam-equity]').waitFor({timeout:4000});
   assert.ok(slices.includes('showdown'));
-  assert.equal(slices.filter(key=>key.startsWith('p-equal-')).length,1);
+  const preflop=slices.filter(key=>key.startsWith('p-equal-')).sort();
+  const first=preflop[0]?.match(/^(p-equal-\d+)-defend$/);
+  assert.ok(first,preflop.join(','));
+  assert.deepEqual(preflop,[first[0],first[1]+'-jam']);
   assert.ok(slices.every(key=>key.startsWith('p-equal-')||['meta','solutions','partition','showdown'].includes(key)));
   const pick=page.locator('[data-jam-select=pair]');
   delay=true;

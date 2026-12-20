@@ -73,7 +73,13 @@ function splitBoard(ids,nodes,charts,chunks,related){
 function preflopPart(kind,payout,node){
   // The opening comparison sweeps every seat, including SB versus BB.
   // Squeezes and responses to 3bets need none of those hand-level EVs.
-  if(kind==='p-equal'&&node.line[0].split('-').filter(a=>a!=='F').length===1)return '-defend';
+  if(kind==='p-equal'){
+    const active=node.line[0].split('-').filter(a=>a!=='F');
+    if(active.length===1)return '-defend';
+    // The jam explorer also needs the opener's response, but never the
+    // squeezes, calls or non-all-in branches at the same stack depth.
+    if(active.length===2&&active[0].startsWith('R')&&active[1]==='RAI')return '-jam';
+  }
   // A timeline follows the same decision through the other stages.
   if(payout)return firstIn(node)?'-open':'-reply';
   return '';
