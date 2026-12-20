@@ -22,6 +22,20 @@ from src.post_session.live_gtow import _USER_ID, owner_session
 from src.solver.decision import DecisionReader, _icm_requested_percent, solver_spot_from_params
 from src.solver.analyze_hand import analyze_hand_full
 from src.post_session.hand_tools import HandTools
+from src.post_session.argument_errors import ACCESS_HINT
+
+_PARSE_HINT = "Provide one hand with Hero position, cards, stack in bb and actions in street order."
+_ANALYSIS_HINT = "Analysis failed. Retry later and withhold any EV verdict."
+_ENTRY_HINTS = {
+    "parse_failed": _PARSE_HINT,
+    "parse_refused": "Resolve the missing details listed in refusal before retrying.",
+    "missing_hero_stack": "Include Hero's starting stack in bb before the first action.",
+    "parse_inconsistent": "Verify acting positions against validation_hard and resubmit the hand.",
+    "validation_failed": "Correct the contradictions in validation_hard before requesting a grade.",
+    "unsupported_solution": "Check validation_hard for tree coverage and verify solution_size.",
+    "grading_failed": _ANALYSIS_HINT,
+    "analysis_failed": _ANALYSIS_HINT,
+}
 
 
 def _run_with_owner_session(owner: str, call: Callable[[], Any]) -> Any:
@@ -137,17 +151,17 @@ class HandAnalysisService(DecisionReader, HandTools):
     def parse_text(self, owner: str, text: str) -> dict:
         """Return the same live parser's legal action line before solver calls."""
         if not _USER_ID.fullmatch(str(owner)):
-            return {"status": "access_denied"}
+            return {"status": "access_denied", "reason": ACCESS_HINT}
         if error := self._invalid_text(text):
             return error
         try:
             hand = self.text_parser(text)
         except Exception as exc:
-            return {"status": "parse_failed", "error_type": type(exc).__name__}
+            return {"status": "parse_failed", "reason": _PARSE_HINT, "error_type": type(exc).__name__}
         if not hand:
-            return {"status": "parse_failed"}
+            return {"status": "parse_failed", "reason": _PARSE_HINT}
         if hand.get("_refused"):
-            return {"status": "refused", "refusal": hand["_refused"]}
+            return {"status": "refused", "refusal": hand["_refused"], "reason": _ENTRY_HINTS["parse_refused"]}
         if select_hand_size(hand) == "single":
             hand = {**hand, "solution_size": "single"}
         report = self.validator(hand)
@@ -198,16 +212,20 @@ class HandAnalysisService(DecisionReader, HandTools):
         except UnsupportedSolutionSize as exc:
             return {"status": "unsupported_solution", "reason": str(exc)}
         except PermissionError:
-            return {"status": "access_denied"}
+            return {"status": "access_denied", "reason": ACCESS_HINT}
         except Exception as exc:
-            return {"status": "analysis_failed", "error_type": type(exc).__name__}
+            return {"status": "analysis_failed", "reason": _ANALYSIS_HINT, "error_type": type(exc).__name__}
         entries = result.get("hands") or []
         if len(entries) != 1:
-            return {"status": "analysis_failed", "reason": "unexpected hand count"}
+            return {"status": "analysis_failed", "reason": "Expected one parsed hand. " + _PARSE_HINT}
         entry = entries[0]
         if not entry.get("ok"):
+            # Live grading failures can include a provider exception after the status.
+            status = (entry.get("error") or "").partition(":")[0]
+            if status not in _ENTRY_HINTS:
+                status = "analysis_failed"
             return {
-                "status": entry.get("error") or "analysis_failed",
+                "status": status, "reason": _ENTRY_HINTS[status],
                 "refusal": entry.get("refusal") or [],
                 "validation_hard": entry.get("validation_hard") or [],
             }
@@ -308,15 +326,16 @@ class HandAnalysisService(DecisionReader, HandTools):
         report = self.validator(hand)
         validation = asdict(report)
         if not report.ok:
-            return {"status": "validation_failed", "validation": validation}, None
+            return {"status": "validation_failed", "validation": validation,
+                    "reason": "Correct validation.hard issues before requesting a grade."}, None
         try:
             return self.session_runner(owner, lambda: self.structured_analyzer(copy.deepcopy(hand))), validation
         except UnsupportedSolutionSize as exc:
             return {"status": "unsupported_solution", "reason": str(exc)}, None
         except PermissionError:
-            return {"status": "access_denied"}, None
+            return {"status": "access_denied", "reason": ACCESS_HINT}, None
         except Exception as exc:
-            return {"status": "analysis_failed", "error_type": type(exc).__name__}, None
+            return {"status": "analysis_failed", "reason": _ANALYSIS_HINT, "error_type": type(exc).__name__}, None
 
     def analyze_structured(self, owner: str, hand: dict) -> dict:
         """Run the shared multi-street analyzer after a hard rules gate."""
@@ -326,6 +345,8 @@ class HandAnalysisService(DecisionReader, HandTools):
         icm_fallback = bool(result.get("is_icm") and result.get("gametype") in CHIPEV_TREES)
         return {
             "status": "ok" if result.get("depth") is not None else "ungraded",
+            **({"reason": "No solver depth was resolved. Verify stacks and tree coverage before inferring EV."}
+               if result.get("depth") is None else {}),
             "validation": validation,
             "text": result.get("text_compact") or result.get("text"),
             "solution_size": result.get("solution_size", "multi"),
@@ -355,8 +376,15 @@ class HandAnalysisService(DecisionReader, HandTools):
         and the analyzer's ICM/multiway approximation notes.
         """
         if street not in {"preflop", "flop", "turn", "river"} or decision_index < 1:
-            return {"status": "invalid_input"}
+            return {"status": "invalid_input", "reason": "Use preflop, flop, turn or river and a 1-based decision_index."}
         result, validation = self._solve(owner, parsed_hand)
         if validation is None:
             return result
-        return self.cached_decision(result, parsed_hand, street, decision_index, hand, validation)
+        answer = self.cached_decision(result, parsed_hand, street, decision_index, hand, validation)
+        if answer["status"] == "node_not_found":
+            answer["reason"] = "Check street and available_decisions. decision_index counts Hero actions on this street from 1."
+        elif answer["status"] == "no_solution":
+            answer["reason"] = "Check followup_spot with query_next_actions. Do not infer EV for this decision."
+        elif answer["status"] == "format_failed":
+            answer["reason"] = "Try query_spot_solution with followup_spot before drawing a conclusion."
+        return answer

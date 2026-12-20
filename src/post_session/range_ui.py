@@ -32,11 +32,15 @@ RANGE_UI_HTML = r"""<!doctype html>
       const text = content.find(item => item?.type === "text")?.text;
       const image = content.find(item => item?.type === "image" && item?.mimeType === "image/png");
       let meta = {};
-      try { meta = JSON.parse(text || "{}"); } catch (_) {}
+      try { meta = JSON.parse(text || "{}") || {}; } catch (_) {}
       if (meta.status !== "ok" || !image || typeof image.data !== "string" ||
           image.data.length > 500000 || !/^[A-Za-z0-9+/=]+$/.test(image.data)) {
-        document.getElementById("status").textContent =
-          meta.status === "no_solution" ? "No solver range for this node." : "Range image unavailable.";
+        document.getElementById("figure").hidden = true;
+        const status = document.getElementById("status");
+        status.hidden = false;
+        status.textContent = meta.hint || meta.reason || (result?.isError && text) ||
+          (meta.status === "no_solution" ? "No range for this node. Check the line with query_next_actions."
+                                         : "Range image unavailable. Retry or use query_spot_solution.");
         return;
       }
       const title = [meta.position, meta.resolved_depth_bb == null ? "" : `${meta.resolved_depth_bb}bb`,

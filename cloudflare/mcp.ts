@@ -27,6 +27,7 @@ type Catalog={
 };
 type Id=number|string;
 const limit=32768;
+const toolUnavailable='Tool unavailable. Retry later and do not infer a result.';
 const handTools=new Set(['evaluate_hand','validate_hand','resolve_icm_spot']);
 const headers={'Cache-Control':'no-store'};
 
@@ -105,25 +106,31 @@ async function articleEmbedding(env:Env,uid:number,query:string) {
 
 async function searchArticles(id:Id,args:Record<string,unknown>,env:Env,uid:number,filters:ArticleFilters) {
   const {query='',limit=5,game_format=null,tags=null,source=null}=args;
-  if (typeof query!=='string' || [...query].length>160 || (!query.trim() && tags===null) ||
-      typeof limit!=='number' || !Number.isInteger(limit) || limit<1 || limit>8 ||
-      (game_format!==null && game_format!=='cash' && game_format!=='mtt'))
-    return toolOutput('Invalid article query');
+  if (typeof query!=='string' || [...query].length>160)
+    return toolOutput('Use a text query of at most 160 characters.');
+  if (!query.trim() && tags===null)
+    return toolOutput('Provide a nonempty query or at least one entry in tags.');
+  if (typeof limit!=='number' || !Number.isInteger(limit) || limit<1 || limit>8)
+    return toolOutput('Set limit to an integer from 1 to 8.');
+  if (game_format!==null && game_format!=='cash' && game_format!=='mtt')
+    return toolOutput('Set game_format to cash or mtt, or omit it.');
   // Validate against the same vocabulary that FastMCP publishes to clients.
   const spec=filters.tags.anyOf.find(s=>'items' in s);
-  if (tags!==null && (!spec || !Array.isArray(tags) || tags.length<spec.minItems || tags.length>spec.maxItems ||
-      !tags.every(tag=>spec.items.enum.includes(tag)))) return toolOutput('Invalid article tags');
+  if (!spec) return failure(id,-32603,'Article filters unavailable. Retry later.',503);
+  if (tags!==null && (!Array.isArray(tags) || tags.length<spec.minItems || tags.length>spec.maxItems ||
+      !tags.every(tag=>spec.items.enum.includes(tag))))
+    return toolOutput('Choose tags from tools/list ('+spec.minItems+' to '+spec.maxItems+' entries).');
   if (source!==null && (typeof source!=='string' || !filters.source.anyOf.some(s=>s.enum?.includes(source))))
-    return toolOutput('Invalid article source');
+    return toolOutput('Choose source from the enum in tools/list or omit the filter.');
   const db=database(env);
-  if (!db) return failure(id,-32603,'Article index unavailable',503);
+  if (!db) return failure(id,-32603,'Article index unavailable. Retry later before citing any results.',503);
   const term=query.trim();
   const embedding=term?await articleEmbedding(env,uid,term):null;
   if (term && !embedding) console.warn('Using keyword-only article search');
   const {data,error}=await db.rpc('search_strategy_articles',{
     p_query:term,p_limit:limit,p_game_format:game_format,p_embedding:embedding,p_tags:tags,p_source:source,
   });
-  if (error || !object(data)) return failure(id,-32603,'Article index unavailable',503);
+  if (error || !object(data)) return failure(id,-32603,'Article index unavailable. Retry later before citing any results.',503);
   return toolOutput(data);
 }
 
@@ -181,15 +188,17 @@ async function recordUsage(env:Env,uid:number,name:string,args:Record<string,unk
 async function callTool(id:Id,params:Record<string,unknown>,uid:number,env:Env,catalog:Catalog,ctx?:Context) {
   const name=params.name;
   const args=params.arguments??{};
-  if (typeof name!=='string' || !object(args)) return failure(id,-32602,'Invalid arguments');
+  if (typeof name!=='string' || !object(args)) return failure(id,-32602,'tools/call requires a string name and an arguments object. Check tools/list.');
   if (catalog.strategy?.tool.name!==name && !catalog.tools.some(tool=>tool.name===name))
-    return success(id,toolOutput('Unknown tool'));
+    return success(id,toolOutput('Unknown tool. Choose a name from tools/list.'));
   let failed=true;
   try {
     const result=await runTool(id,name,args,uid,env,catalog);
     if (result instanceof Response) return result;
     failed=result.isError===true;
     return success(id,result);
+  } catch {
+    return failure(id,-32603,toolUnavailable,503);
   } finally {
     ctx?.waitUntil(recordUsage(env,uid,name,args,catalog,failed));
   }
@@ -205,53 +214,59 @@ async function runTool(id:Id,name:string,args:Record<string,unknown>,uid:number,
   let url='https://hands.internal/run';
   let access:Awaited<ReturnType<typeof current>>|''='';
   if (!handTools.has(name)) {
-    if (!env.NODES || !catalog.nodeTools?.includes(name)) return failure(id,-32603,"Tool unavailable",503);
+    if (!env.NODES || !catalog.nodeTools?.includes(name)) return failure(id,-32603,toolUnavailable,503);
     if (name!=='normalize_preflop_node' && name!=='parse_hand_text') {
       access=await solverAccess(env,uid);
-      if (!access) return toolOutput('請開啟 GTO Wizard 並登入，讓 Chrome Extension 同步帳號後再試。');
+      if (!access) return toolOutput('無法取得有效的 GTO Wizard 授權。請登入本人的 GTO Wizard，確認 Chrome Extension 已配對並完成同步後再試。');
     }
     service=env.NODES;
     url='https://nodes.internal/run';
   }
   const response=await service.fetch(url,privateRequest(env,uid,name,args,access));
-  const data=await response.json() as {result?:object,error?:string};
+  const data=await response.json() as {result?:object,error?:string,code?:string};
   if (response.status===400 && typeof data.error==='string') return toolOutput(data.error);
-  if (!response.ok || !object(data.result)) return failure(id,-32603,'Tool unavailable',503);
+  if (!response.ok || !object(data.result)) {
+    if (response.status===503 && data.code==='timeout')
+      return failure(id,-32603,'Solver timed out. Narrow the request or retry later.',503);
+    if (response.status===503 && data.code==='access_denied')
+      return failure(id,-32603,'Solver access denied. Check your GTO Wizard account and subscription.',503);
+    return failure(id,-32603,toolUnavailable,503);
+  }
   if (name==='query_range_chart') return data.result as {isError?:boolean};
   return toolOutput(data.result);
 }
 
 async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number,ctx?:Context) {
-  if (request.method!=='POST') return new Response(null,{status:405,headers:{Allow:'POST'}});
+  if (request.method!=='POST') return new Response("Send a POST request to /mcp.",{status:405,headers:{Allow:'POST'}});
   if (!request.headers.get('Accept')?.split(',').some(s=>s.trim().startsWith('application/json')))
     return failure(null,-32600,'Not Acceptable: Client must accept application/json',406);
   if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')
-    return failure(null,-32600,'Unsupported Media Type',415);
+    return failure(null,-32600,'Set Content-Type to application/json.',415);
   let value:unknown;
   try {
     const raw=await boundedBody(request);
-    if (raw===null) return failure(null,-32600,'Request body too large',413);
+    if (raw===null) return failure(null,-32600,'Reduce the JSON body to at most '+limit+' bytes.',413);
     value=JSON.parse(raw);
   } catch {
-    return failure(null,-32700,'Parse error',400);
+    return failure(null,-32700,'Send a valid UTF-8 JSON object.',400);
   }
-  if (!object(value) || value.jsonrpc!=='2.0') return failure(null,-32600,'Invalid Request',400);
+  if (!object(value) || value.jsonrpc!=='2.0') return failure(null,-32600,'Send one JSON-RPC 2.0 object with jsonrpc set to 2.0.',400);
   const {id,method,params={}}=value;
   const version=request.headers.get('MCP-Protocol-Version');
   if (method!=='initialize' && version && !catalog.protocolVersions.includes(version))
-    return failure(null,-32600,'Unsupported protocol version',400);
+    return failure(null,-32600,'Use the MCP-Protocol-Version returned by initialize.',400);
   if (id===undefined && typeof method==='string') return new Response(null,{status:202});
   if (typeof id!=='string' && !(typeof id==='number' && Number.isSafeInteger(id)))
-    return failure(null,-32600,'Invalid Request',400);
+    return failure(null,-32600,'Use a string or safe integer for the request id.',400);
   if (!method && ('result' in value || 'error' in value)) return new Response(null,{status:202});
-  if (typeof method!=='string') return failure(id,-32600,'Invalid Request',400);
-  if (!object(params)) return failure(id,-32602,'Invalid params');
+  if (typeof method!=='string') return failure(id,-32600,'Provide a string method.',400);
+  if (!object(params)) return failure(id,-32602,'Supply params as a JSON object.');
   switch (method) {
     case 'initialize': {
       const {protocolVersion,clientInfo,capabilities}=params;
       if (typeof protocolVersion!=='string' || !object(capabilities) || !object(clientInfo) ||
           typeof clientInfo.name!=='string' || typeof clientInfo.version!=='string')
-        return failure(id,-32602,'Invalid initialization');
+        return failure(id,-32602,'Provide protocolVersion, clientInfo with name and version, and a capabilities object.');
       return success(id,{
         protocolVersion:catalog.protocolVersions.includes(protocolVersion)
           ?protocolVersion:catalog.protocolVersions[0],
@@ -267,12 +282,12 @@ async function dispatch(request:Request,env:Env,catalog:Catalog,uid:number,ctx?:
     case 'resources/templates/list': return success(id,{resourceTemplates:[]});
     case 'resources/read': {
       const resource=catalog.resources.find(item=>item.uri===params.uri);
-      if (!resource) return failure(id,-32002,'Resource not found');
+      if (!resource) return failure(id,-32002,'Unknown resource. Copy the uri from resources/list.');
       const {uri,mimeType}=resource;
       return success(id,{contents:[{uri,mimeType,text:catalog.contents[uri]}]});
     }
     case 'tools/call': return callTool(id,params,uid,env,catalog,ctx);
-    default: return failure(id,-32601,'Method not found');
+    default: return failure(id,-32601,'Unknown method. Use tools/list for discovery and tools/call to invoke a tool.');
   }
 }
 
@@ -282,6 +297,6 @@ export async function fetchMcp(request:Request,env:Env,catalog:Catalog,ctx?:Cont
     if (identity instanceof Response) return identity;
     return await dispatch(request,env,catalog,identity,ctx);
   } catch {
-    return failure(null,-32603,'Service unavailable',503);
+    return failure(null,-32603,'MCP service unavailable. Retry later.',503);
   }
 }

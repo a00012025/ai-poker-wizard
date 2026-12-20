@@ -37,16 +37,20 @@ async def _generate_answer(
             return response.output_text or ""
         outputs = []
         for call in calls:
-            result = '{"status":"unavailable"}'
+            result = json.dumps({
+                "status": "unavailable", "reason": "Use existing evidence. This tool is unavailable in this round.",
+            })
             if remaining > 0 and any(t["name"] == call.name for t in available):
                 remaining -= 1
                 try:
                     args = json.loads(call.arguments)
-                except ValueError:
+                except (ValueError, TypeError):
                     args = None
                 if isinstance(args, dict):
                     args = hand_tool_args(call.name, args, hand_context)
                     result = await mcp.call_tool(user_id, call.name, args)
+                else:
+                    result = json.dumps({"status": "unavailable", "reason": "Supply arguments as a JSON object."})
             outputs.append({"type": "function_call_output", "call_id": call.call_id,
                             "output": result})
         request = {"input": outputs, "previous_response_id": response.id}

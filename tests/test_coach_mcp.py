@@ -48,6 +48,7 @@ def test_telegram_identity_is_bound_per_call(monkeypatch):
         assert asyncio.run(coach_tools(user)) == []
         result = asyncio.run(call_tool(user, "query_next_actions", {"spot": {}}))
         assert json.loads(result)["status"] == "access_denied"
+        assert "Telegram" in json.loads(result)["reason"]
 
 
 def test_chart_returns_metadata_and_tool_failures_hide_secrets(monkeypatch):
@@ -65,4 +66,14 @@ def test_chart_returns_metadata_and_tool_failures_hide_secrets(monkeypatch):
 
     monkeypatch.setattr(LiveGTOW, "strategy", fail)
     data = asyncio.run(call_tool(42, "query_spot_solution", {"spot": {}}))
-    assert json.loads(data) == {"status": "tool_error"}
+    assert json.loads(data)["status"] == "tool_error"
+    assert "secret" not in data and "retry" in json.loads(data)["reason"].lower()
+
+
+def test_coach_can_repair_invalid_solver_input(monkeypatch):
+    from src.coach.mcp import call_tool
+
+    monkeypatch.setenv("APW_ALLOWED_TELEGRAM_ID", "42")
+    reply = asyncio.run(call_tool(42, "search_solver_solutions", {"query": {"phase": "private-input"}}))
+    assert "private-input" not in reply
+    assert "phase" in json.loads(reply)["reason"]

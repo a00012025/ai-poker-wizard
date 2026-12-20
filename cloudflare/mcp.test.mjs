@@ -156,10 +156,17 @@ test('owner searches article metadata without a solver account or outbound user 
       p_query:'',p_limit:3,p_game_format:'mtt',p_embedding:null,p_tags:['bubble','icm'],p_source:'pokercoaching',
     }],
   ]);
-  for(const args of [{query:' '},{query:'ICM',limit:9},{query:'ICM',game_format:'invalid'},
-    {source:'gtowizard'},{query:'ICM',tags:[]},{query:'ICM',tags:['unknown']},
-    {query:'ICM',tags:Array(7).fill('icm')},{query:'ICM',source:'unknown'}])
-    assert.equal((await rpc('tools/call',{name:search.name,arguments:args})).isError,true);
+  for(const [args,hint] of [
+    [{query:' '},/query.*tags/], [{source:'gtowizard'},/query.*tags/],
+    [{query:'a'.repeat(161)},/query.*160/], [{query:'ICM',limit:9},/limit.*1.*8/],
+    [{query:'ICM',game_format:'invalid'},/game_format.*cash.*mtt/],
+    [{query:'ICM',tags:[]},/tags.*1.*6/], [{query:'ICM',tags:['unknown']},/tags.*tools\/list/],
+    [{query:'ICM',tags:Array(7).fill('icm')},/tags.*1.*6/], [{query:'ICM',source:'unknown'},/source.*tools\/list/],
+  ]) {
+    const answer=await rpc('tools/call',{name:search.name,arguments:args});
+    assert.equal(answer.isError,true);
+    assert.match(answer.content[0].text,hint);
+  }
   assert.deepEqual(hands,[
     {path:'mcp/strategy_embedding',uid:42,body:{query:'ICM bubble'},access:''},
     {path:'mcp/strategy_embedding',uid:42,body:{query:'ICM'},access:''},
@@ -301,4 +308,53 @@ test('MCP counts verified tool attempts with safe topics, even when telemetry fa
     ['validate_hand',[],true],
     ['query_next_actions',['(20,40]bb','flop'],true],
   ].map(([p_tool,p_topics,p_failed])=>['/rest/v1/rpc/record_mcp_usage',{p_uid:71,p_tool,p_topics,p_failed}]));
+});
+
+test('protocol errors point to the correct discovery method or request field',async t=>{
+  const {send,rpc}=await fixture(t);
+  for(const [method,params,headers,code,hint] of [
+    ['initialize',{}, {},-32602,/protocolVersion.*clientInfo.*capabilities/],
+    ['ping',{}, {'MCP-Protocol-Version':'invalid'},-32600,/initialize/],
+    ['resources/read',{uri:'private-input'}, {},-32002,/resources\/list/],
+    ['tools/call',{name:'evaluate_hand',arguments:[]}, {},-32602,/arguments.*object/],
+    ['private-input',{}, {},-32601,/tools\/call/],
+  ]) {
+    const body=await (await send({id:7,method,params},headers)).json();
+    assert.equal(body.error.code,code);
+    assert.match(body.error.message,hint);
+    assert.doesNotMatch(body.error.message,/private-input/);
+  }
+  const unknown=await rpc('tools/call',{name:'private-input'});
+  assert.equal(unknown.isError,true);
+  assert.match(unknown.content[0].text,/tools\/list/);
+});
+
+test('tool failures keep the request id and hide private service details',async t=>{
+  const {env,send}=await fixture(t);
+  for(const fail of [()=>Response.json({error:'private detail'},{status:503}),
+    ()=>{throw new Error('private detail')}]) {
+    env.HANDS={fetch:fail};
+    const response=await send({id:8,method:'tools/call',params:{name:'evaluate_hand'}});
+    assert.equal(response.status,503);
+    const body=await response.json();
+    assert.equal(body.id,8);
+    assert.match(body.error.message,/retry/i);
+    assert.doesNotMatch(body.error.message,/private detail/);
+  }
+});
+
+test('solver exceptions distinguish timeout and authorization without reflecting service messages',async t=>{
+  const {env,send}=await fixture(t,req=>Response.json([req.url.includes('gto_refresh_token')?
+    {user_id:42}:{user_id:42,gto_access_token:'test',gto_client_id:'client',gto_access_token_exp:'2099-01-01'}]),
+    {...baseCatalog,nodeTools:['query_next_actions']});
+  env.SUPABASE_URL='https://db.example.org';
+  env.SUPABASE_SERVICE_ROLE_KEY='fixture';
+  for(const [code,hint] of [['timeout',/timed out/i],['access_denied',/access/i]]) {
+    env.NODES={fetch:()=>Response.json({code,error:'private detail'},{status:503})};
+    const response=await send({id:8,method:'tools/call',params:{name:'query_next_actions'}});
+    assert.equal(response.status,503);
+    const {error}=await response.json();
+    assert.match(error.message,hint);
+    assert.doesNotMatch(error.message,/private detail/);
+  }
 });

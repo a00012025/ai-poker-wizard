@@ -29,8 +29,8 @@ test('discovery and Bearer challenge point to the configured MCP resource',async
   const response=await authorizeMcp(post(),env);
   assert.equal(response.status,401);
   assert.equal(response.headers.get('WWW-Authenticate'),
-    'Bearer error="invalid_token", error_description="Authentication required", resource_metadata="'+discovery+'"');
-  assert.deepEqual(await response.json(),{error:'invalid_token',error_description:'Authentication required'});
+    'Bearer error="invalid_token", error_description="Authentication required. Reconnect MCP and sign in with Telegram.", resource_metadata="'+discovery+'"');
+  assert.deepEqual(await response.json(),{error:'invalid_token',error_description:'Authentication required. Reconnect MCP and sign in with Telegram.'});
   assert.equal(network.mock.callCount(),0);
 });
 
@@ -71,6 +71,8 @@ test('validate broker signature, review scope and Telegram binding against trust
   }
   assert.equal((await authorizeMcp(post(valid,{Origin:'https://unrelated.example.org'}),env)).status,403);
   assert.equal((await authorizeMcp(post(valid,{Host:'other.example.org'}),env)).status,421);
-  assert.equal((await authorizeMcp(post(valid,{'Content-Type':'text/plain'}),env)).status,400);
+  const invalidMedia=await authorizeMcp(post(valid,{'Content-Type':'text/plain'}),env);
+  assert.equal(invalidMedia.status,400);
+  assert.match(await invalidMedia.text(),/application\/json/);
   assert.equal(network.mock.callCount(),1);
 });

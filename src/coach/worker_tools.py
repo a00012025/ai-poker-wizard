@@ -1,5 +1,6 @@
 """The coach uses the same typed solver registry as the public MCP transport."""
 import json
+from src.post_session.argument_errors import ACCESS_HINT, tool_hint
 from src.post_session.hand_tools import local_tool
 
 
@@ -15,7 +16,7 @@ class Coach:
 
     async def call_tool(self,user_id,name,args):
         if user_id!=self.uid:
-            return '{"status":"access_denied"}'
+            return json.dumps({"status": "access_denied", "reason": ACCESS_HINT})
         try:
             if name=='get_coaching_guide':
                 result=self.guide
@@ -27,5 +28,5 @@ class Coach:
                 if name=='query_range_chart':
                     return result["content"][0]["text"]
             return json.dumps(result,ensure_ascii=False,allow_nan=False)
-        except Exception:
-            return '{"status":"tool_error"}'
+        except Exception as exc:
+            return json.dumps({"status": "tool_error", "reason": tool_hint(name, exc)})

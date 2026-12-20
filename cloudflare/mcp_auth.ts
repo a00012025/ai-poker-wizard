@@ -25,15 +25,15 @@ function metadata(request:Request,resource:URL,issuer:URL) {
   if(request.method==='OPTIONS')
     return new Response(null,{headers:{...headers,'Access-Control-Allow-Methods':'GET, OPTIONS'}});
   if(request.method==='HEAD') return new Response(null,{headers});
-  if(request.method!=='GET') return new Response(null,{status:405});
+  if(request.method!=='GET') return new Response('Use GET to read MCP metadata.',{status:405,headers:{Allow:'GET, HEAD, OPTIONS'}});
   return Response.json({resource:resource.href,authorization_servers:[issuer.href],
     scopes_supported:[scope],bearer_methods_supported:['header']},{headers});
 }
 
 function challenge(resource:URL) {
-  const details={error:'invalid_token',error_description:'Authentication required'};
+  const details={error:'invalid_token',error_description:'Authentication required. Reconnect MCP and sign in with Telegram.'};
   return Response.json(details,{status:401,headers:{
-    'WWW-Authenticate':'Bearer error="invalid_token", error_description="Authentication required", '+
+    'WWW-Authenticate':'Bearer error="invalid_token", error_description="'+details.error_description+'", '+
       'resource_metadata="'+resource.origin+metadataPath+'"',
     'Cache-Control':'no-store',
   }});
@@ -76,14 +76,14 @@ export async function authorizeMcp(request:Request,env:McpEnv):Promise<number|Re
   const url=new URL(request.url);
   if(resource.pathname!=='/mcp') throw new Error('Invalid MCP resource');
   if(url.origin!==resource.origin || (request.headers.get('Host')??url.host)!==resource.host)
-    return new Response('Invalid Host header',{status:421});
+    return new Response('Host mismatch. Check the configured MCP server URL.',{status:421});
   if(url.pathname===metadataPath) return metadata(request,resource,issuer);
-  if(url.pathname!==resource.pathname) return new Response(null,{status:404});
+  if(url.pathname!==resource.pathname) return new Response('Use the MCP endpoint at /mcp.',{status:404});
   const uid=await identity(request,env,jwks);
   if(!uid) return challenge(resource);
   if(request.method==='POST' && !request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))
-    return new Response('Invalid Content-Type header',{status:400});
+    return new Response('Set Content-Type to application/json.',{status:400});
   const origin=request.headers.get('Origin');
-  if(origin && origin!==resource.origin) return new Response('Invalid Origin header',{status:403});
+  if(origin && origin!==resource.origin) return new Response('Origin mismatch. Check the MCP client origin.',{status:403});
   return uid;
 }

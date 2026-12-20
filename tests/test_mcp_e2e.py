@@ -144,7 +144,11 @@ def test_tag_only_search_skips_embedding_and_rejects_unknown_filters_before_look
     monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=db))
     for args in ({"source": "gtowizard"}, {"query": "bubble", "tags": []}, {"tags": ["icm"] * 7},
                  {"query": "bubble", "tags": ["unknown-tag"]}, {"query": "bubble", "source": "unlisted"}):
-        assert rpc("tools/call", name="search_strategy_articles", arguments=args)["isError"]
+        rejected = rpc("tools/call", name="search_strategy_articles", arguments=args)
+        assert rejected["isError"]
+        hint = rejected["content"][0]["text"]
+        assert "unknown-tag" not in hint and "unlisted" not in hint
+        assert any(field in hint for field in ("query", "tags", "source"))
     result = rpc("tools/call", name="search_strategy_articles", arguments={
         "tags": ["icm", "bubble"], "source": "pokercode", "game_format": "mtt", "limit": 3,
     })
@@ -217,6 +221,7 @@ def test_wrong_street_rejected_before_solver_billing(server):
         "spot": {"effective_bb": 20, "first_in_position": "BTN"}, "street": "flop", "action_code": "X",
     })
     assert result["structuredContent"]["status"] == "invalid_request"
+    assert "preflop" in result["structuredContent"]["reason"]
     fetch.assert_not_called()
 
 
@@ -379,3 +384,19 @@ def test_subscribed_hu_solution_reaches_sb_strategy_without_padding(server):
     spot["solver_depth"] = 40.125
     assert strategy()["status"] == "mode_mismatch"
     assert sum(c.args[1] == "spot-solution" for c in fetch.call_args_list) == 1
+
+
+def test_tool_errors_keep_recovery_steps_and_hide_private_data(server):
+    rpc, fetch = server
+    invalid = rpc("tools/call", name="search_solver_solutions",
+                  arguments={"query": {"phase": "private-input"}})
+    assert invalid["isError"]
+    hint = invalid["content"][0]["text"]
+    assert "query" in hint and "chipev" in hint and "phase" in hint
+    assert "private-input" not in hint
+    fetch.assert_not_called()
+    fetch.side_effect = RuntimeError("private-provider-details")
+    failed = rpc("tools/call", name="query_next_actions", arguments={"spot": {}})
+    assert failed["isError"]
+    hint = failed["content"][0]["text"]
+    assert "private-provider-details" not in hint and "retry" in hint.lower()
