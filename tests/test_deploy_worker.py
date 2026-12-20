@@ -17,11 +17,19 @@ MCP = "https://mcp.ai-poker-wizard.app/mcp"
 BOARDS = gzip.compress("♠️".encode(), mtime=0) + gzip.compress(b"\x00\xff", mtime=0)
 SITE = {
     "site.js": "export default {}",
-    "study-index.js": "export default {'/study':'課程地圖'}",
     "study-pages.js": "export const title='決策樹'",
     "study-program.js": "export default ['牌面','♠️']",
     "study-data.txt": '{"name":"翻牌🔷"}\n7c6h',
     "study-boards.bin": base64.b64encode(BOARDS).decode("ascii"),
+}
+ASSETS = {
+    "/study/styles/book-5f546eb4606b5c2b7d2a449a.css": "a{}",
+    "/study.html": "<h1>課程地圖</h1>",
+    "/study.md": "[兩對](https://ai-poker-wizard.app/study/lesson/two-pair.md)",
+    "/study/search.json": '{"lessons":[{"id":"two-pair"}]}',
+    "/study/topics.json": '{"topics":{}}',
+    "/study/lesson/two-pair.html": "<h1>兩對</h1>",
+    "/study/lesson/two-pair.md": "# 兩對",
 }
 
 
@@ -68,7 +76,7 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
     def build(args, **kwargs):
         if args[:2] == ["node", "bundle-site.mjs"]:
             assert args[2:] == ["--modules"]
-            return json.dumps(SITE, ensure_ascii=False).encode()
+            return json.dumps({**SITE, "assets": ASSETS}, ensure_ascii=False).encode()
         if args[1] == "worker.js":
             defines = dict(a[9:].split("=", 1) for a in args if a.startswith("--define:"))
             labels = json.loads(defines["DECISION_LABELS"])
@@ -115,13 +123,23 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
             return httpx.Response(200, json=[{"name":"service_role","api_key":"fixture"}], request=request)
         if request.url.host == "api.cloudflare.com":
             assert request.headers["Authorization"] == "Bearer fake"
+            if request.url.path.endswith("/scripts/apw-site/assets-upload-session"):
+                assert request.method == "POST"
+                assert json.loads(request.content)["manifest"].keys() == ASSETS.keys()
+                return httpx.Response(200, json={"success": True, "result": {
+                    "buckets": [], "jwt": "cached-completion"}})
             if request.method == "PUT" and request.url.path.endswith("/apw-site"):
                 raw_header = f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode()
                 parts = BytesParser().parsebytes(raw_header + request.read()).get_payload()
                 files = {p.get_param("name", header="content-disposition"): p for p in parts}
                 assert len(parts) == len(SITE) + 1
                 assert files.keys() == SITE.keys() | {"metadata"}
-                assert worker_metadata(request) == {"main_module": "site.js", "compatibility_date": "2026-10-01"}
+                assert worker_metadata(request) == {
+                    "main_module": "site.js", "compatibility_date": "2026-10-01",
+                    "bindings": [{"type": "assets", "name": "STUDY_PUBLIC"}],
+                    "assets": {"jwt": "cached-completion", "config": {
+                        "run_worker_first": True, "html_handling": "none"}},
+                }
                 for name, source in SITE.items():
                     part = files[name]
                     assert part.get_filename() == name
@@ -237,7 +255,44 @@ def test_rollout_checks_discovery_and_device_authorization(rollout):
     ]})
     worker.main()
     assert responses.keys() <= set(calls)
-    assert any(path.endswith("/scripts/apw-site") for path in calls)
+    target = "/client/v4/accounts/account/workers/scripts/apw-site"
+    assert calls.index(target + "/assets-upload-session") < calls.index(target)
+    assert not any(path.endswith("/workers/assets/upload") for path in calls)
+
+
+def test_failed_site_manifest_stops_all_worker_publication(rollout, monkeypatch, capsys):
+    send = httpx.Client.send
+
+    def reject_manifest(client, request, **kwargs):
+        if request.url.path.endswith("/assets-upload-session"):
+            return httpx.Response(403, json={"success": False, "errors": [{"message": "not-for-logs"}]})
+        return send(client, request, **kwargs)
+
+    monkeypatch.setattr(httpx.Client, "send", reject_manifest)
+    with pytest.raises(RuntimeError) as failure:
+        worker.main()
+    assert not any("/workers/scripts/" in path for path in rollout[0])
+    assert "not-for-logs" not in str(failure.value) + "".join(capsys.readouterr())
+
+
+@pytest.mark.parametrize("network_error", [False, True])
+def test_site_worker_upload_failure_never_repeats_the_completion_token(
+    rollout, monkeypatch, caplog, capsys, network_error,
+):
+    send = httpx.Client.send
+
+    def reject_metadata(client, request, **kwargs):
+        if request.url.path.endswith("/scripts/apw-site"):
+            jwt = worker_metadata(request)["assets"]["jwt"]
+            if network_error:
+                raise httpx.WriteError(jwt)
+            return httpx.Response(400, json={"success": False, "errors": [{"code": jwt, "message": jwt}]})
+        return send(client, request, **kwargs)
+
+    monkeypatch.setattr(httpx.Client, "send", reject_metadata)
+    with pytest.raises(RuntimeError) as failure:
+        worker.main()
+    assert "cached-completion" not in str(failure.value) + caplog.text + "".join(capsys.readouterr())
 
 
 def test_unreadable_menu_does_not_trigger_blind_replacement(rollout):
