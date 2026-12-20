@@ -8,7 +8,7 @@ from math import fsum, nextafter
 from src.solver.strategy import _COMBO_INDEX, _get_board_cards
 from src.study.deals import _point as verify_deal
 from src.study.equity import DISPLAY_REACH, _legal_combos
-from src.study.family_points import Point, _action, verify_point
+from src.study.family_points import TURN_ZERO_REACH, Point, _action, verify_point
 from src.study.flops import family
 from src.study.priced_replies import (
     _candidates,
@@ -178,7 +178,7 @@ def _verify_crossing(expected, current):
         for hand, predicted in before.items():
             observed = after.get(hand, 0)
             delta = abs(observed - predicted)
-            if (not observed and predicted > 1e-7) or (
+            if (not observed and predicted > TURN_ZERO_REACH) or (
                 observed and delta > min(0.001, 0.004 * predicted)
             ):
                 raise ValueError(f"Wrong turn reach for {seat} {hand}")
@@ -237,8 +237,9 @@ def _verify_turn(point, raw, previous, projected):
     _verify_menu(node, raw)
     _physical(raw)
     actual = _ranges(raw, node["board"])
-    if previous is None:
-        _verify_crossing(projected, actual)
+    # Check total discarded mass on the turn too. Same-street nonzero
+    # weights have already passed verify_point's stricter per-combo test.
+    _verify_crossing(projected, actual)
     _weights(raw)
     verify_deal(node, raw)
     return node, actual

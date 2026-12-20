@@ -10,6 +10,7 @@ from src.study.equity import _legal_combos, _solution, _strategy, build_equity
 from src.study.flops import family
 from src.study.nodes import extract
 
+TURN_ZERO_REACH = 1e-7
 POSTFLOP_ORDER = ("SB", "BB", *POSITION_ORDER[:-2])
 
 
@@ -154,6 +155,14 @@ def _verify_transition(raw, previous, code):
             expected = before[i]
             if conditioned and expected:
                 expected *= frequencies[i]
+                # At the turn check the library can omit a newly conditioned
+                # reach below its zero threshold. Keep every nonzero value,
+                # the idle seat and the flop on the original precision.
+                if (
+                    code == "X" and len(old["board"]) == 8
+                    and reach == 0 and 0 < expected <= TURN_ZERO_REACH
+                ):
+                    continue
             if not isclose(reach, expected, rel_tol=0, abs_tol=1e-10):
                 raise ValueError(f"Unexpected range after card removal for {pos}")
 

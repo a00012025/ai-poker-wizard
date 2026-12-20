@@ -28,10 +28,11 @@ test('limped, isolated and open-raised pots stay separate despite identical acti
 test('the equity movement compares consecutive actions with neither card nor previous street changing',()=>{
   const trail=equityTrail('xx-2h-X','QQ',0);
   assert.equal(trail.seat,'BTN');
-  assert.deepEqual(trail.steps.map(r=>[r.id,r.equity]),[['xx-2h',46.5],['xx-2h-X',55.6]]);
-  assert.deepEqual(trail.steps.map(r=>r.hand),[78,82]);
-  assert.equal(trail.steps[0].mass,2.13);
-  assert.equal(trail.steps[1].mass,2.13);
+  assert.deepEqual(trail.steps.map(r=>[r.id,r.equity,r.hand,r.mass]),[
+    ['xx-2h',46.5,78,2.13],
+    ['xx-2h-X',55.6,82,2.13],
+    ['xx-2h-X-vs-R7p1',58.2,82,1.18],
+  ]);
   const checked=equityTrail('c30-BTN-7d6c5c2h-X','QQ',0);
   assert.deepEqual(checked.steps.map(r=>[r.id,r.equity]),[
     ['c30-BTN-7d6c5c2h',48.6],

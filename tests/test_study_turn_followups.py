@@ -450,3 +450,31 @@ def test_only_deliberately_scoped_paced_fill_may_make_requests(files, flags):
 
     with pytest.raises(SystemExit):
         main(files[0] + flags, provider=lambda: pytest.fail("online"))
+
+
+def test_checked_turn_omits_one_subresolution_product_but_preserves_other_reaches():
+    from src.study.family_points import _verify_transition
+
+    # 80bb CO vs BTN, 7d6c5c checked twice, 9c. CO almost always bets Kc8c.
+    before, after = decision("X-X", turn=""), decision("X-X", turn="X")
+    for raw in (before, after):
+        raw["game"]["board"] = "7d6c5c9c"
+    i = index("Kc8c")
+    acting, other = before["players_info"]
+    acting["range"][i] = 1.0000000475e-05
+    check = next(a for a in before["action_solutions"] if a["action"]["code"] == "X")
+    check["strategy"][i] = 0.00900000054389
+    assert after["players_info"][0]["range"][i] == 0
+    _verify_transition(after, before, "X")
+    # A positive observation still needs the original precision.
+    after["players_info"][0]["range"][i] = 0.00000008
+    with pytest.raises(ValueError, match="Unexpected range"):
+        _verify_transition(after, before, "X")
+    after["players_info"][0]["range"][i] = 0
+    other["range"][i] = 9e-8
+    with pytest.raises(ValueError, match="Unexpected range"):
+        _verify_transition(after, before, "X")
+    other["range"][i] = 0
+    check["strategy"][i] = 0.011
+    with pytest.raises(ValueError, match="Unexpected range"):
+        _verify_transition(after, before, "X")
