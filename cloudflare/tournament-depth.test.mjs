@@ -8,6 +8,7 @@ import {bubble} from './study/bubble.js';
 import {bubbleStrategy} from './study/bubble-strategy.js';
 import {lateCourse} from './study/late-course.js';
 import {pct} from './study/frequency.js';
+import nodes from './study/data.js';
 
 const lessons=[...payout,...finalLessons,...shortFinal,...bubble,...bubbleStrategy,...lateCourse];
 function check(id,charts) {
@@ -70,7 +71,10 @@ test('BB calls more often with 77 and ATo when a mixed stack BTN jams despite th
 test('equal-stack pressure is linked to the same BTN hand at 180, 160 and 152 players, plus UTG as control',()=>{
   const {focus,nodeIds}=lessons.find(l=>l.id==='bubble-clock');
   assert.equal(focus,'K5o');
-  assert.deepEqual(nodeIds.map(id=>pct(id,a=>a.code==='R2',focus)),[0,.3,30.5,0]);
+  const openers=nodeIds.slice(0,4),responses=nodeIds.slice(4);
+  assert.deepEqual(openers.map(id=>pct(id,a=>a.code==='R2',focus)),[0,.3,30.5,0]);
+  assert.deepEqual(responses.map(id=>nodes[id].parent),openers);
+  assert.deepEqual(responses.map(id=>pct(id,a=>a.code==='C','96o')),[0,59.8,100,0]);
 });
 test('falling BB pressure does not make the TT shove a closer substitute for flatting at 32bb effective',()=>{
   check('bubble-two-blinds',{2:[-.0004,-.02209,-.02589]});

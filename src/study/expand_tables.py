@@ -41,6 +41,11 @@ def verified(task, old, full):
     if reason:
         raise ValueError(f"{key}: {reason}")
     _check_opening_details(key, full)
+    return merge_details(key, old, full)
+
+
+def merge_details(key, old, full):
+    """Require an identical prior export including the full set of published rows."""
     if old.keys() != full.keys():
         raise ValueError(f"{key}: solver fields changed")
     for name, prior in old.items():

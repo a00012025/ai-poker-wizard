@@ -32,10 +32,10 @@ function kingSevenResponses(){
 
 export const squeeze = [
   {
-    id:"squeeze-depth", title:"LJ open、HJ 跟注，BTN 的 AQo 在多深時還會直接推？",
+    id:"squeeze-depth", focus:"AQo", title:"LJ open、HJ 跟注，BTN 的 AQo 在多深時還會直接推？",
     intro:"LJ 開池，HJ 平跟，CO 蓋牌。輪到 BTN 拿 AQo，這時再做 3bet 就叫 squeeze。把有效碼量從 20bb 拉到 50bb，除了選擇加多少，還得考慮平跟能保留多少翻後價值。20bb 這組解限制非盲位不能 open limp，面對加注仍然可以平跟。",
     tags:["翻前","ChipEV","BTN","squeeze","20bb","30bb","50bb"],
-    nodeIds:depths.map(d=>root(lj,d)).concat([20,50].map(d=>root(lj,d)+"-jam")),
+    nodeIds:depths.map(d=>root(lj,d)).concat([20,50].map(d=>root(lj,d)+"-jam"),root(lj,50)+"-jam-F"),
     question:"只看 20、30、50bb 三個深度，哪一組的 AQo 主要靠平跟進翻牌？",
     feedback:"20bb 全推。30bb 有 72.4% 推，其他加到 7.4bb。50bb 直接推的頻率歸零，53.4% 跟注，剩下加到 8.1bb。",
     sections:[
@@ -57,13 +57,23 @@ export const squeeze = [
           [h+" · "+d+"bb",gap(root(lj,d)+"-jam",h,"C","F")])),
         insight:"20bb 的兩種 AQ 都能跟。到了 50bb，AQo 退場，AQs 還能跟。換位看接推的範圍，才能知道 BTN 推進去後有多少機會遇到踢腳較差的 A。"
       }},
+      {title:"LJ 放棄 99，還能把另外那家也算成會蓋嗎？",paragraphs:[
+        "50bb 那桌，BTN 推，兩盲都蓋。LJ 和先前跟注的 HJ 各付過 2.3bb，眼前都有機會看到 57.1bb。LJ 拿 99 不願意接，等到 LJ 蓋，HJ 拿 99 卻願意補完 47.7bb。這時只要打贏 BTN 就能拿走底池。",
+        "別一下把六組 99 都放進 HJ 的接推範圍。前面選擇平跟的部分只剩約 3.70 組。再把底牌換回 AQo，兩家就都蓋。光是讓原開池者棄牌，還算不出 BTN 推 AQo 有多少機會直接收池。"
+      ],chart:{
+        label:"BTN 推 50bb，LJ 先決定或 LJ 蓋後 HJ 才決定，跟注減蓋牌",unit:"bb",colors:null,
+        rows:["99","TT","AQo"].flatMap(h=>["","-F"].map((suffix,i)=>[
+          (i?"HJ ":"LJ ")+h,gap(root(lj,50)+"-jam"+suffix,h,"C","F")
+        ])),
+        insight:"TT 在兩家都能接，AQo 都不能，夾在中間的 99 才因為換了行動順序和範圍而改變。"
+      }},
     ],
     rule:"準備 squeeze，先算所有人都蓋能拿多少，再選一種被跟注的情況，算出打平需要的勝率。最後比較直接推、小 3bet 和平跟的 EV。",
     transfer:"如果 HJ 也跟注，還能用 44.9% 當 20bb 的門檻嗎？",
     resolution:"兩盲蓋，LJ、HJ 都跟，三家各放 20bb，總池 62.5bb。BTN 只需分到 32% 就能打平，但得重算 AQo 對兩個跟注範圍的勝率，不能沿用單挑 LJ 的數字。",
   },
   {
-    id:"squeeze-trap", title:"HJ 都只是跟注了，怎麼還會推回來？",
+    id:"squeeze-trap", focus:"AA", title:"HJ 都只是跟注了，怎麼還會推回來？",
     intro:"30bb，LJ 開到 2.1bb，HJ 平跟，CO 蓋。BTN squeeze 到 7.4bb，兩盲都蓋。LJ 還能 4bet jam，那先前放棄 3bet 的 HJ 呢？",
     tags:["翻前","ChipEV","30bb","HJ","LJ","squeeze","back jam"],
     nodeIds:["d30-LJ-HJ-2",...path(root(lj))],
@@ -94,16 +104,24 @@ export const squeeze = [
           [label,gap(root(lj)+"-"+branch+"-F","A5s",code,"F")]),
         insight:"仍有機會把 BTN 打蓋時，跟、推、棄都相當接近。推的頻率雖然高過平跟，EV 卻略低，這點差距可能來自收斂誤差。"
       }},
+      {title:"先跟再推，看到 A5s 的機會比 AA 大？",paragraphs:[
+        "HJ 原本有約 3.36 組 A5s 跟進來。等到 LJ 蓋給 7.4bb，再乘上 HJ 此時約四成的推牌率，剩 1.35 組。AA 本來只跟進 1.38 組，在這裡又多半選跟，最後反推只剩約 0.29 組。先不看 BTN 的底牌，兩手就差了四倍多。",
+        "那 BTN 被反推的機會有多高？先假設兩盲都蓋。LJ 約 19.8% 推，另有約 75.3% 會蓋，才走到 HJ 約 18.9% 推的分支。兩條加起來估計約 34%。LJ 只跟後 HJ 還能推，這條沒有收錄，不能把 34% 當作全部。"
+      ],chart:{
+        label:"BTN 加到 7.4bb，兩盲與 LJ 蓋，HJ 原本平跟的牌還有幾組推？",unit:" 組",colors:"jam",
+        rows:["AA","TT","A5s","AQo"].map(h=>[h,handCombos(root(lj)+"-raise-F",h,"RAI")]),
+        insight:"A5s 比 AA 常見，AQo 又比 A5s 多。拿一手能接的中對，不能只想像對手慢打 AA，也不能只挑抓得到的 A5s 算。"
+      }},
     ],
     rule:"面對平跟者，先算有多少強牌會先跟再推。輪到你接全下，還要看跟完能不能結束翻前行動。",
     transfer:"BTN 加到 7.4bb 後，被推的機率是 19.8% 加 18.9% 嗎？",
     resolution:"HJ 的 18.9% 要先乘上 LJ 蓋牌的機率。還得另外計入 LJ 跟注後 HJ 再推的分支，並扣除 BTN 底牌擋住的組合。",
   },
   {
-    id:"squeeze-blinds", title:"同樣一個 6.7bb 的池，為什麼小盲蓋快八成？",
+    id:"squeeze-blinds", focus:"66", title:"同樣一個 6.7bb 的池，為什麼小盲蓋快八成？",
     intro:"30bb，CO 開到 2.1bb，BTN 平跟。先看 SB，接著假設 SB 蓋牌，換 BB 做決定。兩家翻後都沒位置，跟進去的價格和風險差多少？",
     tags:["翻前","ChipEV","30bb","SB","BB","overcall","squeeze"],
-    nodeIds:[root(small),root(blind),"c30-BB-CO","c30-BB-BTN",root(late),...path(root(blind)).slice(1)],
+    nodeIds:[root(small),root(blind),"c30-BB-CO","c30-BB-BTN",root(late),...path(root(blind)).slice(1),root(small)+"-jam",root(small)+"-jam-F"],
     question:"這兩個位置，哪個動作的全範圍頻率差最多？",
     feedback:"SB 只有 10.7% 會 overcall，也就是前面有人跟注自己再跟。BB 有 51.5%。兩邊直接推的比例反而都在 8% 左右。",
     sections:[
@@ -115,6 +133,16 @@ export const squeeze = [
         "BTN 蓋牌後，底池剩 4.6bb，BB 一樣補 1.1bb，門檻升到 19.3%。但 BB 跟注率從 51.5% 升到 64.9%，K5o 也從約一半跟注變成全跟。翻牌中 K 時，少了一家可能拿更好 K 的對手，頂對就比較容易拿到價值。",
         "66 的兩種打法甚至往相反方向變。只對 CO，跟注有 1.354bb，推有 1.755bb。多了 BTN 平跟，跟注升到 1.635bb，推卻降到 1.504bb。中暗三條時多一家可能付錢，翻前推時也多一家可能接。哪個影響更大，得分別比較兩條線。",
       ],chart:chips("BB 拿 66，推相對跟注多賺多少",[["只對 CO",0.401],["多了 BTN",-0.131]],"bb")},
+      {title:"讓 KJs 從盲位換到前兩家，誰最難接？",paragraphs:[
+        "小盲的 KJs 約六成推、四成加到 8.1bb，換成大盲卻全跟。實戰若想把兩家都趕走，先把自己手上的牌蓋起來，從對面看這一推。小盲推、大盲蓋，CO 拿 KJs 也蓋。若 CO 已蓋，輪到 BTN 拿 KJs，付完就能單挑，這次接比蓋多 0.111bb。",
+        "改成小盲先蓋，由大盲推。CO 拿 KJs 約三分之二會接，跟和蓋只差 0.011bb。大盲原先的 1bb 算在全下裡，底池反而少半個盲，不能用價格較好來解釋。兩個盲位各自拿來推的牌不同。"
+      ],chart:{
+        label:"盲位推 30bb，KJs 跟注減蓋牌，CO 蓋後才看 BTN",unit:"bb",colors:null,
+        rows:[small,blind].flatMap(spot=>["","-F"].map((suffix,i)=>[
+          (i?"BTN 對 ":"CO 對 ")+data[root(spot)].actor,gap(root(spot)+"-jam"+suffix,"KJs","C","F")
+        ])),
+        insight:"每一格都減掉蓋牌的收益。BTN 先前只跟，現在卻能用比原開池者更薄的牌接推。"
+      }},
       {title:"多一家平跟，為什麼 22 和 ATo 的跟注價值往反方向走？",paragraphs:[
         "回到 CO 開 2.1bb、SB 蓋牌的例子。把 BTN 從蓋牌換成平跟，BB 拿 22 跟注的 EV 從 0.892bb 升到 1.400bb，打法也從全推變成全跟。換成 ATo，跟注卻從 1.890bb 降到 1.192bb。兩手付的錢一樣，底池也都多了 2.1bb。",
         "想像翻牌是 A、7、2。拿 22 中暗三條，多一家拿 Ax 付錢是好事。拿 ATo 中頂對，多一家拿 Ax 就得問踢腳了。A9 願意跟，還有價值可拿。遇到 AJ，反而可能一路付錢給對手。這是一種理解兩手差異的方式，單靠這張翻牌解釋不了整體 EV。",
@@ -129,17 +157,18 @@ export const squeeze = [
     resolution:"SB 再補 1.6bb，底池變成 8.3bb。BB 補 1.1bb 後總池有 9.4bb，假設翻後過牌到底，約需 11.7% 勝率。這次是四人池，不能直接套用三人池的 BB 跟注範圍。",
   },
   {
-    id:"squeeze-origin", title:"都有人 open、有人跟，BB 怎麼知道要推多寬？",
+    id:"squeeze-origin", focus:"A5s", title:"都有人 open、有人跟，BB 怎麼知道要推多寬？",
     intro:"30bb，UTG+1 open、CO call，其他人蓋到 BB。把這兩家一起往後移成 CO open、BTN call。兩次都開 2.1，底池同樣是 6.7bb。",
     tags:["翻前","ChipEV","BB","UTG+1","CO","BTN","squeeze"],
     nodeIds:[root(early),root(blind),"d30-UTG+1-CO-2","d30-CO-BTN-2",root("UTG+1-BTN-BB"),
-      ...[20,50].flatMap(d=>[root(early,d),root(blind,d)])],
+      ...[20,50].flatMap(d=>[root(early,d),root(blind,d)]),
+      ...[early,blind].flatMap(spot=>[root(spot)+"-jam",root(spot)+"-jam-F"])],
     question:"把前兩家都往後移，大盲的哪個動作增加最多？",
-    feedback:"跟注只從 51.3% 變成 51.5%，小 3b 從 4.0% 到 5.1%，推卻從 4.1% 增加到 8.6%。",
+    feedback:"跟注只從 51.3% 變成 51.5%，小 3bet 從 4.0% 到 5.1%，推卻從 4.1% 增加到 8.6%。",
     sections:[
       {title:"拿 A5s 來比，兩次都能擋住 AA 和 AK",paragraphs:[
         "面對 UTG+1 跟 CO，A5s 有 59.5% 全下，換成 CO 跟 BTN 就全推。A 這個 blocker 一直都在，變的是前面兩家可能拿什麼牌。",
-        "CO 面對 UTG+1 有 13.5% 平跟，BTN 面對 CO 則跟到 20.8%。如果多出來的是 KQ 這類願意蓋給全下的牌，A5s 推就能剝奪它翻牌反超的機會。若多出的是慢打的 AA，對 A5s 反而不利。要判斷推的價值，得看多了哪些牌。",
+        "CO 面對 UTG+1 有 13.5% 平跟，BTN 面對 CO 則跟到 20.8%。假如平跟裡多了 KQo 這類會蓋給全下的牌，A5s 推就能剝奪它翻牌反超的機會。若多出的是慢打的 AA，對 A5s 反而不利。要判斷推的價值，得看多了哪些牌。",
       ],chart:chips("BB 拿 A5s 推的頻率",[
         ["UTG+1 開，CO 跟",pct(root(early),jam,"A5s")],["CO 開，BTN 跟",pct(root(blind),jam,"A5s")]
       ])},
@@ -166,14 +195,25 @@ export const squeeze = [
           [seat+" · "+h,handCombos(id,h,"C")])),
         insight:"後位組的平跟範圍較寬，偏偏 AA 更多、KQo 更少。如果要用多了哪些能打蓋的牌解釋大盲的推牌，光拿 KQo 當例子就會看錯方向。"
       }},
+      {title:"同樣想用 A5s 打蓋較大的 A，這次能打掉 AJo 嗎？",paragraphs:[
+        "大盲推 30bb。前位那桌，UTG+1 拿 AJo 跟注要少賺 2.444bb。等他蓋掉，原本跟進來的 CO 拿 AJo 也全蓋。換成後位那桌，CO 自己開到 2.1bb，拿 AJo 已經能接。若 CO 蓋，BTN 拿 AJo 也會接。",
+        "回到大盲的 A5s，拿走一張 A 只會擋掉四分之一的 AJo。後位那桌留下來的 AJo 依然壓著自己，倒是 KQo 在這四次決定卻都會蓋掉。這裡推得更寬，並沒有讓每一手較大的 A 都更怕接。實戰看見對手開得寬，先查遇到推時，他連哪些邊緣牌也願意跟。"
+      ],chart:{
+        label:"大盲推，AJo 在開池者或平跟者手上，跟注減蓋牌",unit:"bb",colors:null,
+        rows:[early,blind].flatMap(spot=>["","-F"].map((suffix,i)=>{
+          const id=root(spot)+"-jam"+suffix;
+          return [data[id].actor+(i?" 先跟":" 先開"),gap(id,"AJo","C","F")];
+        })),
+        insight:"每一組先看開池者，再假設他蓋了才看平跟者。CO 拿同一手 AJo，在兩桌的任務完全不同，不能只靠位置背接推表。"
+      }},
     ],
     rule:"價格相同時，分開看開池者和平跟者的範圍。挑一手像 K8o 這樣接近棄牌邊界的牌，檢查換一組對手後，跟注還能不能賺。",
     transfer:"這兩組對抗能單獨說明開池位置的影響嗎？",
     resolution:"兩家都換了位置。可以改比 UTG+1 開池、BTN 跟，以及 CO 開池、BTN 跟。不過即使固定跟注者的位置，BTN 面對不同開池者也會調整範圍。要排除這個影響，還得固定 BTN 的跟注策略重算。",
   },
   {
-    id:"squeeze-kicker", title:"SB 多跟一手，大盲還拿 K5o 加到 10.3bb 嗎？",
-    intro:"50bb，BTN 開到 2.3bb，SB 跟，輪到 BB。K5o 和 K8o 都擋住部分 KK、AK。換成較大的踢腳，跟注和加注哪一邊受益更多？",
+    id:"squeeze-kicker", focus:"K5o", title:"SB 多跟一手，大盲還拿 K5o 加到 10.3bb 嗎？",
+    intro:"50bb，BTN 開到 2.3bb，SB 跟，輪到 BB。K5o 和 K8o 都擋住部分 KK、AK。換成較大的踢腳，跟注和加注哪一邊受益更多？最後再查 KJo、KQo 遇到加注會不會放棄。",
     tags:["翻前","ChipEV","BB","BTN","SB","50bb","squeeze"],
     nodeIds:[root(late,50),"c50-BB-BTN",root(late),root(late,20),
       ...path(root(late,50)).slice(1)],
@@ -204,13 +244,23 @@ export const squeeze = [
         rows:kingSevenResponses(),
         insight:"BTN 會留下同花的 K7，換成小盲在 BTN 蓋牌後行動，連 K7s 也會蓋。這是先後兩個決定，不能把三列相加當成一次加注能打蓋的牌。"
       }},
+      {title:"沒有被趕走的 K，哪些還會加回來？",paragraphs:[
+        "把 K7o 換成 KJo。BTN 全跟到 10.3bb。假如 BTN 蓋，輪到先跟進來的 SB，KJo 約 58% 再跟一次。大盲的 K5o 和 K8o 一起中 K 時都可能輸給這些牌。拿 K 加注確實能擋到 KK，卻沒有把較大的 K 全部打掉。",
+        "再往上一格，兩家拿 KQo 都有七成左右推回來。BTN 原本開了十二組，SB 卻只先跟進約 5.33 組。扣掉大盲一張 K，分別剩九組和約四組。即使同樣七成會推，兩邊也只各有約 6.35 組和 2.88 組會這樣打。"
+      ],chart:{
+        label:"BB 加到 10.3bb，BTN 或 BTN 蓋後的 SB 怎麼處理兩種 K？",unit:"%",colors:["call","call","jam","jam"],
+        rows:["KJo","KQo"].flatMap((h,j)=>["","-F"].map((suffix,i)=>[
+          (i?"SB ":"BTN ")+h+(j?" 推":" 跟"),pct(root(late,50)+"-raise"+suffix,j?jam:call,h)
+        ])),
+        insight:"同一張 K，踢腳從 J 換成 Q，就從可能付錢看翻牌變成多半要你回應全下。選 K5o 做少量加注，也得把這些反擊算進去。"
+      }},
     ],
     rule:"挑 3bet bluff 先列出能打蓋哪些更好的牌，再比較加注和平跟的 EV，避免把原本很賺的跟注拿去詐唬。",
     transfer:"如果換成 50bb 拿 66，這裡怕看到高張就應該直接推嗎？",
     resolution:"66 加到 10.3 有 2.817bb，全下 2.816bb，跟注 2.334bb。比較有把握的結論是要加注。只憑怕看到高張，還沒有理由排除加小。",
   },
   {
-    id:"squeeze-bounty", title:"PKO 大盲的 66 比一般賽常推，整體卻推得更少？",
+    id:"squeeze-bounty", focus:"66", title:"PKO 大盲的 66 比一般賽常推，整體卻推得更少？",
     intro:"賽事剩 25% 選手。BTN 32bb 開到 2bb，SB 36bb 平跟，BB 有 34bb。比較一般賽跟 PKO，這桌八家的位置和碼量都相同。",
     tags:["翻前","ICM","PKO","非對稱","BB","SB","BTN","squeeze"],
     nodeIds:[icm,pko,"i25a-BTN","p25-BTN","sqi25a-BTN-SB","sqp25-BTN-SB",
@@ -237,13 +287,23 @@ export const squeeze = [
         rows:["77","66","KQo"].map(h=>[h,handCombos(pko+"-jam-F",h,"C")]),
         insight:"小盲的 77、66 都願意接，留下的 77 卻只有約 0.6 組。先前走平跟的比例和大盲手上的兩張牌，會先後改變這段接推範圍。"
       }},
+      {title:"同一手 ATo，怎麼一個人接得更少，另一個人更多？",paragraphs:[
+        "大盲推 34bb，先輪到只有 32bb 的 BTN。他無法淘汰大盲，輸了卻會出局。一般賽的 ATo 偶爾會接，到了 PKO 幾乎都蓋，KQs 也從幾乎全接變成幾乎全蓋。",
+        "若 BTN 已蓋，輪到小盲拿 ATo。一般賽先跟進來約 3.05 組，又只有約 6% 接推，最後只剩約 0.18 組。換成 PKO，平跟範圍就先放進約 7.17 組，遇推全部接。大盲拿 66 一組 ATo 都沒擋到，遇到它還能靠原本的一對 6 贏。"
+      ],chart:{
+        label:"BB 推全下，輪到各席時願意接的比例",unit:"%",colors:"call",
+        rows:[["BTN","ATo",""],["SB","ATo","-F"],["BTN","KQs",""]].flatMap(([seat,h,suffix])=>
+          [icm,pko].map((id,i)=>[seat+" "+h+(i?" 賞金":" 一般"),pct(id+"-jam"+suffix,call,h)])
+        ),
+        insight:"圖上接近零的比例有四捨五入。SB 那兩格先假設 BTN 已蓋。小盲能淘汰大盲，BTN 卻不能，不適合用一句「賞金賽多接」處理兩家。"
+      }},
     ],
     rule:"PKO 多人池先逐一確認誰能淘汰誰，再檢查哪些牌會接推。即使整體推得更少，66 這類被接仍有勝率的牌，也可能推得更多。",
     transfer:"如果 BB 和 SB 的籌碼互換，還能套用這個結果嗎？",
     resolution:"BB 有 36bb，兩家都比 BB 短。SB 單獨贏下底池也拿不到 BB 的賞金，BB 卻能淘汰 SB。出局風險跟著反轉，得用新的籌碼分布和相同的賞金配置重新比較。",
   },
   {
-    id:"squeeze-seats", title:"UTG open、UTG+1 call，從 LJ 換到 BTN，66 平跟多賺多少？",
+    id:"squeeze-seats", focus:"66", title:"UTG open、UTG+1 call，從 LJ 換到 BTN，66 平跟多賺多少？",
     intro:"全桌 30bb，UTG 開到 2.1bb，UTG+1 跟。從 LJ 到 BB 逐一換位置，每次都假設中間的人蓋牌。你是第三個考慮進池的人，坐得越後面，平跟一定越好嗎？",
     tags:["翻前","ChipEV","30bb","UTG","UTG+1","squeeze","overcall"],
     nodeIds:seats.map(afterFlat),
@@ -267,6 +327,17 @@ export const squeeze = [
         rows:["ATo","JTs"].flatMap(h=>["SB","BB"].map(seat=>
           [seat+" · "+h,gap(afterFlat(seat),h,"C","F")])),
         insight:"同樣從小盲移到大盲，兩手跟注的 EV 都多了約半個大盲。ATo 因此跨過能不能跟的分界，JTs 在兩個位置本來就都能跟。"
+      }},
+      {title:"後面少了三家，AA 平跟反而比較不值錢",paragraphs:[
+        "從 LJ 移到 BTN，66 平跟多賺 0.466bb，AA 平跟卻從 14.855 降到 13.116bb。跟了以後若有人繼續加注，拿 66 可能得在還沒看牌前就放棄，拿 AA 卻能再把錢加回去。同一個風險，換成足夠強的牌反而可能是好處。",
+        "有機會誘人加注，也不代表 AA 真要慢打。LJ 自己先加到 7.6bb，比平跟多 0.320bb。BTN 先加到 7.4bb，優勢已接近兩個盲。原本沒行動的每一家會拿什麼牌再加，這裡沒有逐一收錄，能確認的是六個座位拿 AA 都會先加注。"
+      ],chart:{
+        label:"UTG 開、UTG+1 跟，AA 用非全下尺寸加注比再跟多賺多少",unit:"bb",colors:null,
+        rows:seats.map(seat=>{
+          const id=afterFlat(seat),raise=data[id].actions.find(a=>a.code.startsWith("R")&&!a.jam);
+          return [seat,gap(id,"AA",raise.code,"C")];
+        }),
+        insight:"前四家都得花 2.1bb 才能跟，越後面，AA 放棄主動加注的代價越大。到了兩盲，補的錢和翻後位置也要一起重算。"
       }},
     ],
     rule:"固定開池者和平跟者的位置，再換自己的座位，分開比較加注與跟注的 EV 變化。換到盲位，還得重算已經投入多少。",

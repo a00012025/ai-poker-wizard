@@ -103,8 +103,8 @@ test('each worked hand names a live combo and its BTN equity from the linked boa
   const {boardText}=await import('./study/notation.js');
   for(const l of familyLessons){
     const {board,players}=equity[l.spectrum];
-    const example=l.sections[0].paragraphs.at(-1);
-    assert.ok(example.includes(boardText(board)),l.id);
+    const example=l.sections[0].paragraphs.find(p=>p.includes(boardText(board))&&p.includes('%'));
+    assert.ok(example,l.id);
     const selected=players.BTN.rows.filter(([c])=>handClass(c)===l.focus&&example.includes(boardText(c)));
     assert.ok(selected.length,l.id);
     for(const [combo,eq]of selected)assert.ok(example.includes(eq+'%'),l.id+' '+combo);

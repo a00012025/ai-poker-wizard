@@ -45,6 +45,7 @@ function unreadable({labels,marks=[]}){
 }
 
 const examples=[
+  ['jam/30/CO/BTN/AJo',320,['.jam-focus b','.jam-chip strong','.jam-chip small','.jam-cut span','.jam-edge b']],
   ['tree/c30-BTN/A5s/0',320,['.tree-heading select','.tree-actions button span','.tree-group button b']],
   ['tree/c30-BB-limp/AA',1280,['.tree-actions button span']],
   ['tree/c30-BTN-Ad6s2h-X/AA',390,['.tree-demo summary span']],
@@ -336,4 +337,154 @@ test('tree filters restore the real opener and keep a narrow phone steady across
   assert.ok(page.url().startsWith(base+'f8024-UTG+1/'));
   assert.equal(await start(),top);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
+test('jam lab changes the model, keeps the real EV fixed and reproduces both from the link',async t=>{
+  const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/jam/30/CO/';
+  await page.goto(base+'BTN/AJo');
+  const $=selector=>page.locator(selector);
+  const eq=()=>$('[data-jam-equity]').innerText();
+  const actual=()=>$('.jam-output').innerText();
+  assert.equal(await eq(),'44.72%');
+  assert.match(await actual(),/-0.005bb/);
+  const box=await $('.jam-center strong').boundingBox();
+  assert.ok(box.width>box.height,'the hero ranks fit on a single line');
+  await $('[data-jam-set="KJs+JTs"]').click();
+  assert.equal(await eq(),'40.88%');
+  assert.match(await actual(),/-0.005bb/);
+  assert.equal(page.url(),base+'BTN/AJo/omit/KJs+JTs');
+  await $('[data-copy-article]').click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await (await site.fetch(new Request(page.url()+'.md'))).text());
+  await page.reload();
+  assert.equal(await eq(),'40.88%');
+  await $('[data-jam-mode=half]').click();
+  assert.ok(parseFloat(await eq())>40.88);
+  await $('[data-jam-card=JTs]').click();
+  assert.equal(page.url(),base+'BTN/AJo/half/KJs');
+  await $('[data-jam-select=seat]').selectOption('SB');
+  assert.equal(page.url(),base+'SB/AJo');
+  assert.match(await actual(),/\+2.127bb/);
+  assert.equal(await eq(),'46.35%');
+  await $('[data-jam-select=pair]').selectOption('35/CO/BTN');
+  assert.ok((await $('.jam-rare').innerText()).includes('極少'));
+  await $('[data-jam-select=pair]').selectOption('6/LJ/HJ');
+  assert.ok(await $('.jam-change').isVisible());
+  await page.setViewportSize({width:320,height:740});
+  await $('.jam-method summary').click();
+  await page.goto(base+'BTN/33');
+  const caution=$('.jam-baseline[data-reversal=true]');
+  assert.equal(await caution.count(),1);
+  const initial=await caution.innerText();
+  assert.match(initial,/43\.63%.*-0\.630bb.*\+0\.794bb/);
+  await $('[data-jam-card=AKo]').click();
+  assert.equal(await caution.innerText(),initial);
+  await $('[data-jam-select=hand]').selectOption('AA');
+  assert.equal(await caution.count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('the jack lesson embeds one optional range experiment at the tipping point and keeps its article address',async t=>{
+  const page=await browser.newPage({viewport:{width:360,height:820},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const url='https://ai-poker-wizard.app/study/lesson/jam-jack';
+  const response=await page.goto(url);
+  assert.equal(response.status(),200);
+  assert.equal(await page.locator('[data-material=jam]').count(),1);
+  const tool=page.locator('.passage').nth(2).locator('[data-material=jam]');
+  assert.equal(await tool.evaluate(d=>d.open),false);
+  assert.ok(await page.locator('.passage').nth(3).isVisible());
+  await tool.locator('summary').click();
+  await tool.locator('[data-jam-set="KJs+JTs"]').click();
+  assert.equal(await tool.locator('[data-jam-equity]').innerText(),'40.88%');
+  assert.equal(await page.locator('[data-copy-article]').count(),1);
+  assert.equal(page.url(),url);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360);
+});
+
+test('a sparse all-in can be reduced but never rendered as a zero-probability conditional distribution',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:740}});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const response=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const url='https://ai-poker-wizard.app/study/jam/50/UTG/SB/88/half/AKo+JJ';
+  await page.goto(url);
+  const omit=page.locator('[data-jam-mode=omit]');
+  assert.ok(await omit.isDisabled());
+  await page.locator('[data-jam-card=JJ]').click();
+  assert.ok(await omit.isEnabled());
+  await omit.click();
+  assert.ok(await page.locator('[data-jam-card=JJ]').isDisabled());
+  assert.equal(page.url(),url.replace('half/AKo+JJ','omit/AKo'));
+  assert.ok(await page.locator('[data-jam-card=AKo]').isEnabled());
+  await page.locator('[data-jam-card=AKo]').click();
+  assert.equal(page.url(),url.split('/half')[0]);
+  await page.goto(url.replace('50/UTG/SB/88/half/AKo+JJ','40/UTG/LJ/88'));
+  assert.equal(await page.locator('[data-jam-card]').count(),1);
+  assert.ok(await page.locator('[data-jam-card=AKo]').isDisabled());
+  assert.equal(await page.locator('[data-jam-mode]').count(),0);
+});
+
+test('the fold simulation changes one conditioning assumption at a time without re-solving the original decision',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:810},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const r=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  const root='https://ai-poker-wizard.app/study/';
+  const response=await page.goto(root+'lesson/jam-bunching');
+  assert.equal(response.status(),200);
+  const tool=page.locator('.fold-window');
+  const field=tool.locator('.fold-field');
+  assert.equal(await field.locator('span').count(),8);
+  const seats=await field.locator('span').evaluateAll(spans=>spans.map(s=>[s.offsetLeft,s.offsetTop]));
+  assert.equal(new Set(seats.map(([x])=>x)).size,4);
+  assert.equal(new Set(seats.map(([,y])=>y)).size,2);
+  assert.ok(await tool.locator('output b').evaluateAll(nums=>nums.every(n=>n.scrollWidth<=n.clientWidth+1)));
+  const displayed=()=>tool.locator('output').innerText();
+  assert.match(await displayed(),/44\.660%/);
+  assert.equal(await tool.locator('[data-known=true]').count(),6);
+  await tool.locator('[data-jammer=BB]').click();
+  assert.match(await displayed(),/48\.855%/);
+  assert.match(await displayed(),/2\.146bb/);
+  await tool.locator('[data-folds="4"]').click();
+  assert.equal(await tool.locator('[data-known=true]').count(),4);
+  assert.match(await displayed(),/48\.236%/);
+  await tool.locator('[data-folds="0"]').click();
+  assert.equal(await tool.locator('[data-known=true]').count(),0);
+  assert.match(await displayed(),/47\.121%/);
+  await tool.locator('[data-jammer=SB]').click();
+  assert.match(await displayed(),/46\.361%/);
+  assert.equal(await tool.locator('[aria-pressed="true"]').count(),2);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await page.goto(root+'jam/30/CO/BTN/AJo');
+  const more=page.locator('a[href="/study/lesson/jam-bunching"]');
+  assert.equal(await more.count(),1);
+  await page.locator('[data-jam-set="KJs+JTs"]').click();
+  assert.equal(await more.count(),0);
+  await page.goto(root+'lesson/jam-fold-checks');
+  const [threes,aceTen]=await page.locator('.fold-window').all();
+  const profit=chart=>chart.locator('output b').last();
+  const color=chart=>profit(chart).evaluate(e=>getComputedStyle(e).color);
+  assert.equal(await profit(threes).innerText(),'-0.194bb');
+  assert.equal(await profit(aceTen).innerText(),'-0.204bb');
+  const minus=await color(threes);
+  await threes.locator('[data-folds="0"]').click();
+  assert.equal(await profit(threes).innerText(),'+0.807bb');
+  assert.notEqual(await color(threes),minus);
+  assert.equal(await color(aceTen),minus);
+  assert.equal(await threes.locator('.fc-hero small').innerText(),'33');
+  assert.equal(await aceTen.locator('.fc-hero small').innerText(),'ATo');
 });

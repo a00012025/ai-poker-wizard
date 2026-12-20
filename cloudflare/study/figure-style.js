@@ -58,4 +58,43 @@ export const figureStyle=`
   .trend output{font-size:15px}
   .plot button{font-size:clamp(11px,3.9cqi,14px);letter-spacing:-.05em}
 }
+
+.fold-window{container-type:inline-size;line-height:1.5}
+.fold-controls,.fold-controls>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fold-controls{justify-content:space-between;gap:12px}
+.fold-controls span{font-size:14px;color:var(--dim);margin-right:2px}
+.fold-controls button{color:var(--copy);font:650 14px/1.5 var(--text);min-height:40px;min-width:44px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer}
+.fold-controls [aria-pressed=true]{background:#27456e;color:#fff;border-color:#90bfff}
+.fold-controls [data-jammer][aria-pressed=true]{background:#522977;border-color:#c595fa}
+.fold-field{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:20px auto}
+.fold-field span{display:grid;justify-items:center;gap:6px;color:var(--dim);border-radius:9px;background:#101d2c;border:1px solid transparent;padding:8px 0}
+.fold-field b{font:650 13px/1.4 var(--code)}
+.fold-field small,.fold-window>small{font:500 13px/1.6 var(--text);color:inherit}
+.fold-field i{display:block;position:relative;width:31px;height:24px;color:#41526b}
+.fold-field i:before,.fold-field i:after{content:'';position:absolute;inset:0 auto 0 1px;width:17px;border:1px solid currentColor;border-radius:3px;background:repeating-linear-gradient(45deg,#112541 0 2px,currentColor 2px 4px);transform:rotate(-11deg)}
+.fold-field i:after{left:auto;right:1px;transform:rotate(11deg)}
+.fold-field .fc-hero{color:#cee7ff;border-color:#6695c8}
+.fold-field .fc-hero i{color:#80b7f5}
+.fold-field .fc-jam{color:var(--jam-light);border-color:#9054cc}
+.fold-field .fc-jam i{color:var(--jam-light)}
+.fold-field [data-known=true] i{color:#7593ae;transform:rotate(90deg) scale(.79)}
+.fold-field [data-known=true] small{color:#ccdff4}
+.fold-window output{display:grid;grid-template-columns:repeat(3,1fr);row-gap:8px;text-align:center;align-items:center;margin:0 0 12px;padding:12px 0;border-block:1px solid var(--line)}
+.fold-window output div{display:grid;gap:3px}
+.fold-window output b{font:700 clamp(15px,4cqi,22px)/1.5 var(--code);color:var(--fg)}
+.fold-window output div+div{border-left:1px solid var(--line)}
+.fold-window output [data-loss=false]{color:var(--mint)}
+.fold-window output [data-loss=true]{color:var(--coral)}
+.fold-window output small{grid-column:1/-1}
+.fold-window output span,.fold-window output small,.fold-window>small{color:var(--dim);font-size:13px}
+@container (max-width:460px){.fold-field{grid-template-columns:repeat(4,1fr)}.fold-controls button{padding-inline:8px}}
+@container (max-width:320px){
+  .fold-controls span{width:100%;font-size:13px}
+  .fold-window output b{font-size:clamp(12px,5.35cqi,15px)}
+  .fold-controls>div{width:100%;gap:4px}.fold-controls button{flex:1;padding-inline:1px;font-size:13px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .fold-field [data-known=true] i{animation:fold-down .32s cubic-bezier(.22,.7,.22,1) both}
+  @keyframes fold-down{from{transform:rotate(0) scale(1)}}
+}
 `;

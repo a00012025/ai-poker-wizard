@@ -13,9 +13,9 @@ def http_error(status):
     return HTTPError("private URL", response=response)
 
 
-@pytest.mark.parametrize("retry_after, delay", [("1", 5), ("13", 13)])
+@pytest.mark.parametrize("retry_after, interval, delay", [("1", 5, 5), ("13", 5, 13), ("9", 20, 20), ("58", 20, 58)])
 def test_preflop_retries_the_same_spot_then_spaces_the_next_request(
-    retry_after, delay, monkeypatch
+    retry_after, interval, delay, monkeypatch
 ):
     calls, waits = [], []
     limit = http_error(429)
@@ -32,14 +32,14 @@ def test_preflop_retries_the_same_spot_then_spaces_the_next_request(
     monkeypatch.setenv("GTOW_USER_ID", "42")
     monkeypatch.setattr(access, "sleep", waits.append)
     monkeypatch.setattr(access, "LiveGTOW", lambda: LiveGTOW(fetch))
-    request = access.preflop_client()
+    request = access.preflop_client(**({"interval": interval} if interval != 5 else {}))
     query = {"preflop_actions": "", "depth": 30.125, "board": "As7c2h"}
     assert request(query) == {"matched": True}
     assert query["board"] == "As7c2h"
     with pytest.raises(RuntimeError, match="403") as error:
         request({"depth": 30.125, "preflop_actions": "F"})
     assert "private response" not in str(error.value)
-    assert waits == [delay, 5]
+    assert waits == [delay, interval]
     empty = dict(board="", flop_actions="", turn_actions="", river_actions="")
     assert calls == [
         (42, "spot-solution", dict(empty, depth=30.125, preflop_actions=line))
