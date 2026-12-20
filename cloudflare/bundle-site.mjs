@@ -1,4 +1,5 @@
 import {packStudy,unpackStudy} from './study-wire.mjs';
+import {coverage} from './study/coverage.js';
 import {build} from "esbuild";
 import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
@@ -12,10 +13,17 @@ const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString
 export async function bundleSite() {
   // Include the same immutable snapshots only once in the Worker upload.
   const files=new Map();
+  const decisions=new Set();
+  const nodeIndex=new URL('study/data.js',import.meta.url).pathname;
   const plugins=[{name:"study-data",setup(ctx){
+    // Count the snapshots imported by the decision index, using this build's
+    // JSON. Reconstructing every solver URL per directory visit is expensive.
+    ctx.onResolve({filter:/\.json$/},({path,importer})=>{
+      if(importer===nodeIndex)decisions.add(basename(path));
+    });
     ctx.onLoad({filter:/\/study\/[^/]+\.json$/}, async ({path})=>{
       const key=basename(path);
-      files.set(key,JSON.parse(await readFile(path,"utf8")));
+      if(!files.has(key))files.set(key,JSON.parse(await readFile(path,"utf8")));
       return {contents:"export default STUDY_DATA["+JSON.stringify(key)+"]",loader:"js"};
     });
   }}];
@@ -41,6 +49,7 @@ export async function bundleSite() {
     write: false,
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
+  const report=coverage([...decisions].flatMap(name=>Object.values(files.get(name))));
   const data=packStudy(sorted);
   const prefix='const STUDY_DATA=('+unpackStudy.toString()+')(String.raw`';
   const suffix='`);\n'+client.outputFiles[0].text;
@@ -49,7 +58,8 @@ export async function bundleSite() {
   const code=reader.outputFiles[0].text;
   const readerVersion=createHash('sha256').update(code).digest('hex');
   const lightweight=JSON.stringify({code,etag:'W/"'+readerVersion+'"'});
-  const preamble='const STUDY_READER='+lightweight+';const STUDY_MEMO=new Map();const STUDY_SCRIPT='+script+';const STUDY_DATA=('+
+  const preamble='const STUDY_COVERAGE='+JSON.stringify(report)+';const STUDY_READER='+lightweight+
+    ';const STUDY_MEMO=new Map();const STUDY_SCRIPT='+script+';const STUDY_DATA=('+
     unpackStudy.toString()+')(STUDY_SCRIPT.data,STUDY_MEMO);\n';
   return Buffer.from(ascii(preamble+result.outputFiles[0].text));
 }

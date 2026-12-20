@@ -3,7 +3,8 @@ import {enableOpening,openingState,exampleRows} from './opening.js';
 import {enableTrends} from './figures.js';
 import {enableBoardLesson} from './board-lens.js';
 import {experiment} from './experiments.js';
-import {enableNavigation,frame,toolIndex} from './navigation.js';
+import {enableNavigation,frame,toolIndex,titles} from './navigation.js';
+import {search} from './search.js';
 import {enableCopy} from './share.js';
 
 const page=JSON.parse(document.getElementById('reader-data').textContent);
@@ -26,19 +27,41 @@ function research(){
   return pending;
 }
 
-async function load(target,ready){
-  target.innerHTML='<p role="status">正在載入研究工具…</p>';
-  let app;
+const directories=new Map();
+function directory(name){
+  if(!directories.has(name)){
+    const request=fetch('/study/'+name+'.json').then(response=>{
+      if(!response.ok)throw new Error(response.statusText);
+      return response.json();
+    }).catch(error=>{
+      directories.delete(name);
+      throw error;
+    });
+    directories.set(name,request);
+  }
+  return directories.get(name);
+}
+
+async function load(target,ready,name){
+  const current=location.href;
+  // A detached article stays alive for Back, including any open panels.
+  // Directory responses and handoffs belong only to the route that asked.
+  const panel=target.closest('[data-material]');
+  const stale=()=>!panel&&(!target.isConnected||current!==location.href);
+  const label=name?'課程資料':'研究工具';
+  target.innerHTML='<p role="status">正在載入'+label+'…</p>';
+  let data;
   try{
-    app=await research();
+    data=await (name?directory(name):research());
   }catch{
-    target.innerHTML='<p role="alert">研究工具載入失敗，仍可閱讀課文。</p><button class="secondary">重試</button>';
-    target.querySelector('button').onclick=()=>load(target,ready);
+    if(stale())return;
+    target.innerHTML='<p role="alert">'+label+'載入失敗。</p><button class="secondary">重試</button>';
+    target.querySelector('button').onclick=()=>load(target,ready,name);
     return;
   }
-  if(!target.isConnected)return;
+  if(stale())return;
   target.replaceChildren();
-  ready(app);
+  ready(data);
 }
 
 function attachLesson({lesson,rows,boards,opening}){
@@ -89,37 +112,67 @@ function chapter(hash){
 }
 
 let lastURL,home;
+function documentLinks(path){
+  const canonical=document.querySelector('link[rel=canonical]');
+  canonical.href=new URL(path,canonical.href);
+  document.querySelector('link[rel=alternate]').setAttribute('href',path+'.md');
+}
+
+function hub(section,key){
+  if(!home){
+    home={title:document.title,content:[...root.childNodes]};
+    if(page.lesson)documentLinks('/study');
+  }
+  if(location.pathname!=='/study'){
+    history.replaceState(history.state,'','/study'+location.hash);
+    lastURL=location.href;
+  }
+  root.innerHTML=frame(section);
+  document.title=titles[section]+' · MTT 學堂';
+  const el=document.getElementById('view');
+  el.focus({preventScroll:true});
+  window.scrollTo(0,0);
+  if(section==='tools'){
+    el.innerHTML=toolIndex();
+    return;
+  }
+  const copy=root.querySelector('[data-copy-article]');
+  copy.disabled=true;
+  load(el,data=>{
+    if(section==='search')search(el,data);
+    else el.innerHTML=section==='advanced'&&Object.hasOwn(data.topics,key)?data.topics[key]:data[section];
+    copy.disabled=false;
+  },section==='search'?'search':'topics');
+}
+
 function navigate(){
   if(lastURL===location.href)return;
   lastURL=location.href;
   document.getElementById('reader-wait')?.remove();
   const hash=location.hash.slice(1);
   const path=location.pathname.replace(/\/$/,'');
-  if(page.lesson&&!hash&&path==='/study/lesson/'+page.lesson.id)return;
   if(page.aliases.includes(hash)){
     location.replace('/study/lesson/'+hash);
     return;
   }
   const map=(!hash&&path==='/study')||hash==='map'||hash==='path'||hash.startsWith('chapter/');
-  if(page.lesson&&(map||hash==='tools')){
-    location.replace('/study'+location.hash);
+  if(page.lesson&&map){
+    if(path==='/study')location.reload();
+    else location.replace('/study'+location.hash);
     return;
   }
-  if(hash==='tools'){
-    if(!home)home={title:document.title,content:[...root.childNodes]};
-    root.innerHTML=frame('tools',toolIndex());
-    document.title='研究工具 · MTT 學堂';
-    document.getElementById('view').focus({preventScroll:true});
-    window.scrollTo(0,0);
+  if(hash==='tools'||hash==='search'||hash==='about'||hash==='advanced'||hash.startsWith('advanced/')){
+    hub(...hash.split('/'));
     return;
   }
-  if(map){
+  if(map||page.lesson&&!hash&&path==='/study/lesson/'+page.lesson.id){
     if(home){
       document.title=home.title;
       root.replaceChildren(...home.content);
+      if(page.lesson)documentLinks(path);
       home=null;
     }
-    chapter(hash);
+    if(map)chapter(hash);
     return;
   }
   const status=document.createElement('div');

@@ -45,6 +45,117 @@ test('browsing chapters and playing a lesson does not request the research progr
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
 });
 
+function watchDownloads(page){
+  const downloads=[];
+  page.on('request',request=>{
+    const url=new URL(request.url());
+    if(url.pathname.endsWith('.json')||url.pathname==='/study.js'&&!url.searchParams.has('reader')){
+      downloads.push(url.pathname);
+    }
+  });
+  return downloads;
+}
+
+test('the advanced directory, one topic and the source notes stay lightweight across lesson navigation',async t=>{
+  const page=await article(t,'',320);
+  const downloads=watchDownloads(page);
+  await page.locator('nav [href="#advanced"]').click();
+  await page.locator('.topic-rows [href="#advanced/open-micro"]').click();
+  await page.locator('.hub [data-read="open-micro"]').waitFor();
+  assert.deepEqual(downloads,['/study/topics.json']);
+  await page.locator('footer [href="#about"]').click();
+  await page.locator('.policy summary').click();
+  assert.ok(await page.locator('.counts tbody tr').count()>0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  assert.deepEqual(downloads,['/study/topics.json']);
+  await page.goBack();
+  await page.locator('.hub [data-read="open-micro"]').click();
+  await page.locator('.depth-ribbon').waitFor();
+  await page.goBack();
+  await page.locator('.hub [data-read="open-micro"]').waitFor();
+  assert.ok(page.url().endsWith('/study#advanced/open-micro'));
+  assert.ok(downloads.every(path=>path==='/study/topics.json'));
+});
+
+test('lightweight search keeps all filters on back from a lesson and clears an empty result',async t=>{
+  const page=await article(t,'core-rfi',1280);
+  const downloads=watchDownloads(page);
+  await page.locator('a.find').click();
+  const query=page.getByRole('searchbox');
+  await query.fill('A5s');
+  const filters={position:'BTN',depth:'30',mode:'ChipEV'};
+  for(const [name,value] of Object.entries(filters))await page.locator('select[name='+name+']').selectOption(value);
+  const result=page.locator('#results [data-read="ace-depth"]');
+  await result.click();
+  await page.locator('.passage').first().waitFor();
+  await page.goBack();
+  assert.equal(await query.inputValue(),'A5s');
+  for(const [name,value] of Object.entries(filters))assert.equal(await page.locator('select[name='+name+']').inputValue(),value);
+  assert.ok(await result.isVisible());
+  assert.ok(page.url().endsWith('/study#search'));
+  await query.fill('no-such-poker-lesson');
+  await page.locator('#results button').click();
+  assert.equal(await query.inputValue(),'');
+  assert.ok(await page.locator('#results [data-read="core-rfi"]').isVisible());
+  assert.ok(downloads.length>0&&downloads.every(path=>path==='/study/search.json'),downloads);
+});
+
+test('a directory retry may finish in the background without replacing the current lesson list',async t=>{
+  const page=await article(t,'',390);
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  let attempts=0;
+  await page.route('**/study/search.json',async route=>{
+    if(++attempts===1)return route.fulfill({status:503});
+    await promise;
+    return route.fallback();
+  });
+  await page.locator('a.find').click();
+  const retry=page.waitForRequest('**/study/search.json');
+  await page.getByRole('button',{name:'重試'}).click({timeout:3000});
+  await retry;
+  assert.ok(await page.locator('[data-copy-article]').isDisabled(),'do not copy the loading message');
+  await page.locator('nav [href="#advanced"]').click();
+  const lesson=page.locator('.topic-rows [href="#advanced/open-micro"]');
+  await lesson.waitFor();
+  const received=page.waitForResponse('**/study/search.json');
+  resolve();
+  await (await received).finished();
+  await lesson.click();
+  await page.locator('.hub [data-read="open-micro"]').waitFor();
+  await page.locator('a.find').click();
+  await page.getByRole('searchbox').fill('765');
+  await page.locator('#results [data-read="core-ip-blinds"]').waitFor();
+  assert.ok(await page.locator('[data-copy-article]').isEnabled());
+  assert.equal(attempts,2);
+});
+
+test('returning from a directory restores a pending lesson panel and its Markdown link',async t=>{
+  const page=await article(t,'core-rfi',390);
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  await page.route('**/study.js',async route=>{
+    await promise;
+    return route.fallback();
+  });
+  const panel=page.locator('[data-material=hands]');
+  await panel.locator('summary').click();
+  await panel.locator('[role=status]').waitFor();
+  await page.locator('nav [href="#advanced"]').click();
+  await page.locator('.topic-rows').first().waitFor();
+  resolve();
+  await page.waitForFunction(()=>!document.getElementById('reader-style'));
+  const alternate=page.locator('link[rel="alternate"]');
+  const directory=await alternate.getAttribute('href');
+  await page.goBack();
+  await panel.locator('.ev-lab').waitFor({timeout:3000});
+  assert.equal(directory,'/study.md');
+  assert.equal(await alternate.getAttribute('href'),'/study/lesson/core-rfi.md');
+  await page.goForward();
+  await page.locator('.topic-rows').first().waitFor();
+  assert.equal(await alternate.getAttribute('href'),'/study.md');
+});
+
 test('the tools directory is browsable before research downloads and handing off to a tool replaces the copy handler',async t=>{
   const page=await article(t,'',390);
   const {promise,resolve}=Promise.withResolvers();

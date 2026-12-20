@@ -165,6 +165,7 @@ function html(path, title, content) {
 
 import {studyText} from './study/documents.js';
 import {frame} from './study/navigation.js';
+import {topicData,searchData} from './study/browse.js';
 import {courseMap,syllabus} from './study/course-map.js';
 import {layout} from './study/layout.js';
 import {readingPage,readerData} from './study/reader.js';
@@ -202,6 +203,11 @@ function currentScript(request,etag){
   return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===etag.slice(2));
 }
 
+const directories=new Map([
+  ['/study/topics.json',()=>topicData(STUDY_COVERAGE)],
+  ['/study/search.json',searchData],
+]);
+
 // Lesson construction reads some hands during module evaluation. Drop those
 // too. Rendering is synchronous and the script stream only reads packed text.
 STUDY_MEMO.clear();
@@ -214,19 +220,25 @@ function fetchPage(request){
     const path = url.pathname.replace(/\/$/, "") || "/";
     if (path === "/study" || path.startsWith("/study/") || ["/llms.txt","/study.md","/study.js"].includes(path)) {
       const js = path==='/study.js';
+      const directory=directories.get(path);
       const reader=js&&url.searchParams.get('reader')==='1';
       const etag=reader?STUDY_READER.etag:STUDY_SCRIPT.etag;
       const index=path==='/llms.txt'||path==='/study/llms.txt';
       const key=index?'/study':path.replace(/\.md$/,'');
-      const doc=js?null:studyText(key);
+      const doc=js||directory?null:studyText(key);
       const type=index?'plain':js?'javascript':path.endsWith('.md')?'markdown':'html';
       const cached=js&&currentScript(request,etag);
-      if(doc||js)return new Response(request.method === "HEAD"||cached ? null :
-        reader?STUDY_READER.code:js?studyScript():type==='html'?studyPage(key,doc):doc, {
+      let body=null;
+      if(request.method!=='HEAD'&&!cached){
+        if(directory)body=JSON.stringify(directory());
+        else if(js)body=reader?STUDY_READER.code:studyScript();
+        else if(doc)body=type==='html'?studyPage(key,doc):doc;
+      }
+      if(doc||js||directory)return new Response(body, {
         status:cached?304:200,
         headers: {
           ...(js?{ETag:etag}:{}),
-          "Content-Type": "text/"+type+"; charset=utf-8",
+          "Content-Type": (directory?"application/json":"text/"+type)+"; charset=utf-8",
           "Cache-Control": "public, max-age=60",
           "Content-Security-Policy": "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
           "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
