@@ -35,13 +35,15 @@ test('opponent details stay idle until requested, then track the chosen reply an
   assert.equal(await panel.locator('.op-groups').count(),0);
   await page.locator('details:has(>.ev-opposition) > summary').click();
   await panel.locator('a[href="#line/d30-CO-SB-3jam"]').waitFor();
-  await panel.locator('[data-target="1"]').click();
+  const opponent=panel.locator('[data-opponent]');
+  await opponent.selectOption('1');
   await panel.locator('a[href="#line/d30-CO-SB-3"]').waitFor();
   await hand.selectOption('AA');
   assert.equal(await panel.locator('a').getAttribute('href'),'#line/d30-CO-SB-3');
   assert.match(await panel.innerText(),/AA/);
   assert.ok(page.url().endsWith('/spot/d30-CO-SB-2/AA'));
-  await panel.locator('[data-target="3"]').click();
+  const opening=opponent.getByRole('option',{name:/回看 CO/});
+  await opponent.selectOption(await opening.getAttribute('value'));
   await panel.locator('a[href="#line/c30-CO"]').waitFor();
   assert.ok(assets.includes('p-open'));
   assert.equal(assets.filter(name=>name==='showdown').length,1);

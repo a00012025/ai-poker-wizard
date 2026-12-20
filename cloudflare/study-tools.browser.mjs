@@ -366,6 +366,7 @@ test('jam lab changes the model, keeps the real EV fixed and reproduces both fro
   assert.match(await actual(),/-0.005bb/);
   assert.equal(page.url(),base+'BTN/AJo/omit/KJs+JTs');
   await $('[data-copy-article]').click();
+  await page.getByText('已複製 ✓',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await (await site.fetch(new Request(page.url()+'.md'))).text());
   await page.reload();
   assert.equal(await eq(),'40.88%');
@@ -380,11 +381,13 @@ test('jam lab changes the model, keeps the real EV fixed and reproduces both fro
   await $('[data-jam-select=pair]').selectOption('35/CO/BTN');
   assert.ok((await $('.jam-rare').innerText()).includes('極少'));
   await $('[data-jam-select=pair]').selectOption('6/LJ/HJ');
+  await $('.jam-change').waitFor();
   assert.ok(await $('.jam-change').isVisible());
   await page.setViewportSize({width:320,height:740});
   await $('.jam-method summary').click();
   await page.goto(base+'BTN/33');
   const caution=$('.jam-baseline[data-reversal=true]');
+  await caution.waitFor();
   assert.equal(await caution.count(),1);
   const initial=await caution.innerText();
   assert.match(initial,/43\.63%.*-0\.630bb.*\+0\.794bb/);
@@ -437,6 +440,7 @@ test('a sparse all-in can be reduced but never rendered as a zero-probability co
   await page.locator('[data-jam-card=AKo]').click();
   assert.equal(page.url(),url.split('/half')[0]);
   await page.goto(url.replace('50/UTG/SB/88/half/AKo+JJ','40/UTG/LJ/88'));
+  await page.locator('[data-jam-card]').first().waitFor({state:'attached'});
   assert.equal(await page.locator('[data-jam-card]').count(),1);
   assert.ok(await page.locator('[data-jam-card=AKo]').isDisabled());
   assert.equal(await page.locator('[data-jam-mode]').count(),0);
@@ -493,4 +497,42 @@ test('the fold simulation changes one conditioning assumption at a time without 
   assert.equal(await color(aceTen),minus);
   assert.equal(await threes.locator('.fc-hero small').innerText(),'33');
   assert.equal(await aceTen.locator('.fc-hero small').innerText(),'ATo');
+});
+
+test('jam comparisons fetch just the two sides and an older depth cannot overwrite the active one',async t=>{
+  const page=await browser.newPage({viewport:{width:390,height:850}});
+  t.after(()=>page.close());
+  const gate=Promise.withResolvers(),waiting=Promise.withResolvers();
+  t.after(gate.resolve);
+  const slices=[];
+  let delay=false;
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    const key=url.pathname.match(/^\/study\/assets\/([^/]+)\//)?.[1];
+    if(key)slices.push(key);
+    if(delay&&key?.startsWith('p-equal-')){
+      waiting.resolve();
+      await gate.promise;
+    }
+    const response=await site.fetch(new Request(url));
+    await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/jam/30/CO/';
+  await page.goto(base+'BTN/AJo');
+  await page.locator('[data-jam-equity]').waitFor({timeout:4000});
+  assert.ok(slices.includes('showdown'));
+  assert.equal(slices.filter(key=>key.startsWith('p-equal-')).length,1);
+  assert.ok(slices.every(key=>key.startsWith('p-equal-')||['meta','solutions','partition','showdown'].includes(key)));
+  const pick=page.locator('[data-jam-select=pair]');
+  delay=true;
+  await pick.selectOption('6/LJ/HJ');
+  await page.locator('[aria-busy=true]').waitFor({timeout:4000});
+  await waiting.promise;
+  await pick.selectOption('30/CO/SB');
+  assert.equal(page.url(),base+'SB/AJo');
+  gate.resolve();
+  await page.waitForLoadState('networkidle');
+  assert.equal(page.url(),base+'SB/AJo');
+  assert.equal(await pick.inputValue(),'30/CO/SB');
+  assert.match(await page.locator('.jam-output').innerText(),/\+2.127bb/);
 });

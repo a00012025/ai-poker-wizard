@@ -10,7 +10,7 @@ import {flopCourse} from './study/core-flop.js';
 import {postflop} from './study/postflop.js';
 import {suits} from './study/suits.js';
 import {equityCourse} from './study/equity-course.js';
-import {familyLessons} from './study/families.js';
+import {familyLessons} from './study/family-lessons.js';
 import {textureCourse} from './study/texture-course.js';
 import {contrasts} from './study/contrasts.js';
 

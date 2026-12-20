@@ -127,7 +127,7 @@ export function readerData(lesson){
   const spectrum=lesson.spectrum?lessonEquity(lesson):undefined;
   const pressure=rotation?featuredStrategy(lesson):lesson.pressurePreset;
   return {
-    lesson:{id,topic,focus,openingStudy,nodeIds,examples,spectrum,pressure,final:!!rotation,matchup,family},
+    lesson:{id,topic,focus,openingStudy,nodeIds,jamStudy:lesson.jamStudy,examples,spectrum,pressure,final:!!rotation,matchup,family},
     rows:nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
     boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,

@@ -664,3 +664,19 @@ test('a failed hand slice can be retried without a second research download',asy
   assert.equal(programs,1);
   assert.match(page.url(),/lesson\/core-rfi$/);
 });
+
+test('an obsolete section link returns to the course map without reloading the research module in a loop',async t=>{
+  const page=await article(t,'',390);
+  await page.locator('nav a[href="#tools"]').click();
+  await page.locator('.tool-rows a[href="#ranges"]').click();
+  await page.locator('[data-ev-hand]').waitFor({state:'attached'});
+  const requests=[];
+  await page.route('**/study.js',route=>{
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.evaluate(()=>{location.hash='missing-section';});
+  await page.waitForFunction(()=>document.querySelector('.syllabus')&&!document.querySelector('#reader-wait')&&!location.hash,{},{timeout:4000});
+  assert.equal(requests.length,0);
+  assert.match(page.url(),/\/study$/);
+});

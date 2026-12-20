@@ -21,8 +21,8 @@ try{
   document.getElementById('view').prepend(banner);
 }
 
-export function start(){
-  app.start();
+export function start(aliases){
+  app.start(aliases);
 }
 
 export function renderReference(...args){

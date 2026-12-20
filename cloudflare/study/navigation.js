@@ -53,6 +53,14 @@ export function toolIndex(){
 }
 export const articleLink=(l,body,cls='lesson')=>`<a class="${cls}" href="/study/lesson/${l.id}" data-read="${l.id}">${body}</a>`;
 
+// Both the article reader and the tools hand off these destinations. An
+// obsolete hash must not cause them to reload each other in a loop.
+export function readerSection(hash){
+  if(!hash||hash==='map'||hash==='path'||hash.startsWith('chapter/'))return 'map';
+  if(hash==='advanced'||hash.startsWith('advanced/'))return 'advanced';
+  if(['tools','search','about'].includes(hash))return hash;
+}
+
 export function enableNavigation(navigate,signal){
   window.addEventListener('hashchange',navigate,{signal});
   window.addEventListener('popstate',navigate,{signal});

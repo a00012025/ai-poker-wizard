@@ -22,7 +22,7 @@ import {renderFlops} from './flops.js';
 import {table} from './table.js';
 import {css} from './style.js';
 import {familyIndex} from './families.js';
-import {tools,frame,toolIndex,icon,enableNavigation,titles} from './navigation.js';
+import {tools,frame,toolIndex,icon,enableNavigation,titles,readerSection} from './navigation.js';
 
 const root=document.getElementById('app');
 const fromReader=!!document.getElementById('reader-data');
@@ -54,7 +54,11 @@ function route(){
   // the light reader. Do not rebuild the complete course from solver data.
   if(!tool&&id!=='tools'&&kind!=='index'){
     if(location.hash&&location.pathname!=='/study')location.replace('/study'+location.hash);
-    else location.reload();
+    else if(location.hash&&lessonIDs.includes(hash))location.replace('/study/lesson/'+hash);
+    else {
+      if(location.hash&&!readerSection(hash))history.replaceState(null,'','/study');
+      location.reload();
+    }
     return;
   }
   if(location.hash&&location.pathname!=='/study')history.replaceState(null,'','/study'+location.hash);
@@ -114,7 +118,7 @@ function route(){
   window.scrollTo(0,rendered?0:initialY);
 }
 // History traversal across article paths need not emit hashchange.
-let rendered;
+let rendered,lessonIDs;
 function navigate(){
   const href=location.href;
   interaction=null;
@@ -144,7 +148,8 @@ async function toolText(path){
   throw new Error('Study text unavailable');
 }
 
-export function start(){
+export function start(aliases=[]){
+  lessonIDs=aliases;
   enableCopy(toolText);
   enableNavigation(navigate);
   for(const type of ['change','input','click','study-hand','study-ready'])root.addEventListener(type,syncAddress);
