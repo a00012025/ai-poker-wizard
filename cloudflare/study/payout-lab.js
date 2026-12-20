@@ -4,11 +4,11 @@ import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
 import {selectControl,seats,bar,keyItems,facts,note} from './pair-grid.js';
-import {renderEvidence,approximate,matrixCells} from './evidence.js';
+import {renderEvidence,approximate} from './evidence.js';
+import {classes as hands} from './hand-classes.js';
 import {payoutModels as models,payoutStart,payoutDecision as decision,payoutDecisionIds} from './payout-decisions.js';
 
 const colors={fold:actionColors.fold,pass:actionColors.call,raise:actionColors.raise,jam:actionColors.jam};
-const hands=matrixCells(nodes['c30-BTN']).map(c=>c.name);
 const percent=x=>x>0&&x<.0005?'＜0.1%':(100*x).toFixed(1)+'%';
 const names=items=>Object.fromEntries(items.map(x=>[x,x]));
 

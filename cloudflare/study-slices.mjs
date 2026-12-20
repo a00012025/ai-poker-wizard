@@ -1,13 +1,13 @@
 import {packStudy} from './study-wire.mjs';
 import {chipBook} from './study/opening-strategy.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
-import {classes} from './study/hand-classes.js';
+import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
 import {matchupRoutes} from './study/report-routes.js';
 import {priorDecision} from './study/seat-history.js';
 
 const exact=['deals.json','suit-decisions.json','reply-equity.json','thin-replies.json'];
-const deferred=['hands','mass','mixes','costs'];
+const deferred=['hands','mass','mixes','costs','grid'];
 const equity='equity.json';
 // On the published preflop trees this keeps a typical request under 100 KB
 // compressed. Keep whole tables except for the cross-format comparison.
@@ -119,6 +119,15 @@ function splitDecision(node,scene){
   const head={...node},body={};
   for(const field of deferred){
     if(!Object.hasOwn(head,field))continue;
+    if(field==='grid'){
+      const coverage=gridCoverage(node);
+      // Keep a short or empty matrix literal for its actual menu semantics.
+      // Booleans in this slot are reserved for a real grid's coverage.
+      if(coverage===undefined&&typeof head.grid==='string')continue;
+      body.grid=node.grid;
+      head.grid=coverage??null;
+      continue;
+    }
     body[field]=head[field];
     head[field]=null;
   }

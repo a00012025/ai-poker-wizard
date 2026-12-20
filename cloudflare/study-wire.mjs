@@ -184,11 +184,24 @@ function packSuitRows(node,decimals){
 
 // Menus recur across positions. Preserve unfamiliar actions as-is, including
 // extra fields or a different key order. Never round frequencies in the index.
+const menuUnits=1000000;
 function packMenu(actions,menus){
   if(!actions.every(a=>a&&typeof a.code==='string'&&typeof a.jam==='boolean'&&
     Object.keys(a).join(',')==='code,jam,freq'))return [null,...actions];
+  const rates=[];
+  let left=menuUnits;
+  for(const {freq} of actions){
+    if(!Number.isFinite(freq)||freq<0||freq>1||Object.is(freq,-0))return [null,...actions];
+    const units=Math.round(freq*menuUnits);
+    if(units/menuUnits!==freq)return [null,...actions];
+    rates.push(units);
+    left-=units;
+  }
+  // Independently rounded columns can miss one by a few millionths.
+  // Only omit the final column when its exact integer is recoverable.
+  if(left===0)rates.pop();
   const index=menus.index(actions.map(a=>[a.code,a.jam]));
-  return [index,...actions.map(a=>a.freq)];
+  return [index,...rates];
 }
 
 // Keep one ordered object template per table shape. Dynamic fields (including
@@ -214,7 +227,7 @@ function packCatalogue({files,decisions,chunks,deferred,...rest}){
       rows[id]=[layouts.index([template,fields]),shards.index(chunks[id]),...values];
     }
   }
-  return {files:packed,decisions,deferred,...rest,layouts:layouts.values,menus:menus.values,shards:shards.values};
+  return {files:packed,decisions,deferred,...rest,layouts:layouts.values,menus:menus.values,menuUnits,shards:shards.values};
 }
 
 // A price menu only needs the exact combo order. Keep it separate from
@@ -300,11 +313,11 @@ export function unpackStudy(text,memo){
   if(meta){
     // Preserve the original field order, including slots still to arrive.
     // Menu predicates are non-enumerable, outside the public solver schema.
-    const {files,decisions,deferred,ordered,layouts,menus,shards}=meta;
+    const {files,decisions,deferred,ordered,layouts,menus,menuUnits=1,shards}=meta;
     const charts=files['equity.json'],chunks={};
     const yes={value:true},no={value:false};
     for(const [template] of layouts){
-      for(const key of deferred)if(Object.hasOwn(template,key))template[key]=undefined;
+      for(const key of deferred)if(key!=='grid'&&Object.hasOwn(template,key))template[key]=undefined;
     }
     for(const name of decisions){
       const nodes=files[name];
@@ -318,9 +331,18 @@ export function unpackStudy(text,memo){
         if(n.stacks)n.stacks=n.stacks.slice();
         if(n.bounties)n.bounties=n.bounties.slice();
         const rates=n.actions,menu=menus[rates[0]];
-        n.actions=menu?menu.map((a,i)=>({code:a[0],jam:a[1],freq:rates[i+1]})):rates.slice(1);
+        let left=menuUnits;
+        n.actions=menu?menu.map((a,i)=>{
+          const units=rates[i+1]??left;
+          left-=units;
+          return {code:a[0],jam:a[1],freq:units/menuUnits};
+        }):rates.slice(1);
         Object.defineProperty(n,'hasMass',n.hands>0?yes:no);
         Object.defineProperty(n,'fullMass',n.hands===2?yes:no);
+        if(typeof n.grid==='boolean'){
+          Object.defineProperty(n,'fullGrid',n.grid?yes:no);
+          n.grid=undefined;
+        }
         n.hands=undefined;
         if(!n.board&&Object.hasOwn(n,'url'))n.url=undefined;
         if(n.url===true)n.url=charts[id].url;
