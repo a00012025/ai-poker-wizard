@@ -39,6 +39,7 @@ import {approachHijack} from './approach-hijack.js';
 import {approachEvenLate} from './approach-even-late.js';
 import {approachNearLate} from './approach-near-late.js';
 import {approachFarLate} from './approach-far-late.js';
+import {approachBlindReturn} from './approach-blind-return.js';
 import {approachBack} from './approach-back.js';
 import {approachFive} from './approach-five.js';
 import {approachFour} from './approach-four.js';
@@ -210,6 +211,7 @@ const tournamentTopics=[
   {name:'同一張桌，哪一手先改變打法？',list:approachBoundaries,summary:'從小盲的 AQs 到大盲的 K9o，固定手牌換位置，再看開池者多了哪些牌。'},
   {name:'CO 推到 20bb，誰還敢接？',list:approachShove,summary:'先從 CO 的 JTs 算全桌都棄牌的機率，再換到按鈕位和兩個盲位，看 88 接到什麼牌。'},
   {name:'小盲只差 0.1bb，誰還能再動？',list:approachLastTenth,summary:'10bb 小盲加到 9.9bb。從大盲的 AQo 開始，看到開池者要不要再放 7.9bb，把價格、位置和獎金壓力分開。'},
+  {name:'小盲補盲或加注後，怎麼應付大盲反擊？',list:approachBlindReturn,summary:'從 TT 補盲再推，到 10bb 的 Q8s 接全下。先看大盲會把哪些牌拿去加注，再判斷小盲跟注能留住誰。'},
   {name:'開池遇到大盲 3bet · 怎麼一路調整？',list:approachBack,summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
   {name:'面對 4bet · 大盲還剩哪些牌？',list:approachFour,summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會接推，哪些只對小加注反擊。'},
   {name:'面對 5bet · 已經放了一半還能蓋嗎？',list:approachFive,summary:'同一手 ATo 從剩 25% 追到 18%。把接推價格、攤牌權益和出局成本分開，再數一次哪些牌會蓋。'},
