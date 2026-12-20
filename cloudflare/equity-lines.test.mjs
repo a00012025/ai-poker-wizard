@@ -33,7 +33,11 @@ test('the equity movement compares consecutive actions with neither card nor pre
   assert.equal(trail.steps[0].mass,2.13);
   assert.equal(trail.steps[1].mass,2.13);
   const checked=equityTrail('c30-BTN-7d6c5c2h-X','QQ',0);
-  assert.deepEqual(checked.steps.map(r=>r.equity),[48.6,48.7]);
+  assert.deepEqual(checked.steps.map(r=>[r.id,r.equity]),[
+    ['c30-BTN-7d6c5c2h',48.6],
+    ['c30-BTN-7d6c5c2h-X',48.7],
+    ['c30-BTN-7d6c5c2h-X-vs-R7p9',56.2],
+  ]);
   const raised=equityTrail('xr-call','QQ',0,'QsQc');
   assert.deepEqual(raised.steps.map(r=>r.id),['c30-BTN-7d6c5c','c30-BTN-7d6c5c-X','c30-BTN-7d6c5c-XB','xr-call']);
   assert.equal(raised.steps.at(-1).hand,52);
@@ -83,7 +87,7 @@ test('changing lanes counts the same high-equity combinations before and after t
   assert.equal(equityTrail('xx-2h-X','98o',1).effect.text,effects[0].text);
   assert.ok(studyText('/study/equity/xx-2h-X/QQ/80').includes(effects[0].text));
   const kings=equityTrail('c30-BTN-KhKdKc','QQ',0);
-  assert.deepEqual(kings.steps.map(s=>s.id),['c30-BTN-KhKdKc','c30-BTN-KhKdKc-X']);
+  assert.deepEqual(kings.steps.map(s=>s.id),['c30-BTN-KhKdKc','c30-BTN-KhKdKc-X','c30-BTN-KhKdKc-X-vs-R1p9']);
   assert.equal(kings.effect.actor,'BB');
   assert.equal(kings.effect.freq,.999996);
   assert.deepEqual([kings.effect.before,kings.effect.after],[3725/76257,3725/76257]);
@@ -100,17 +104,19 @@ test('changing lanes counts the same high-equity combinations before and after t
 });
 
 test('a board with only a first action cannot provide evidence about the next range',async()=>{
-  // Load the same data without this one continuation. The full catalogue can
-  // then grow to include every check without losing the sparse-data case.
-  const first='c30-BTN-KhKdKc',next=first+'-X',checked=data[next];
-  delete data[next];
+  // Remove the whole continuation, including any prices after the check.
+  const first='c30-BTN-KhKdKc',root=data[first];
+  const missing=Object.entries(data).filter(([id,n])=>id!==first&&
+    n.board===root.board&&n.depth===root.depth&&n.line[0]===root.line[0]);
+  assert.ok(missing.some(([id])=>id===first+'-X'));
+  for(const [id] of missing)delete data[id];
   try{
     const {equityTrail:partial}=await import('./study/equity-lines.js?first-only');
     const line=partial(first,'QQ',0);
     assert.deepEqual(line.steps.map(s=>s.id),[first]);
     assert.equal(line.effect,null);
   }finally{
-    data[next]=checked;
+    Object.assign(data,Object.fromEntries(missing));
   }
 });
 
