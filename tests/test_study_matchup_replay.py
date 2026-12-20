@@ -396,12 +396,8 @@ def test_require_exact_reachable_worklist_before_accepting_proof(
         replay(jobs, base, nodes, {}.get)
 
 
-@pytest.mark.integration
-def test_cli_reentry_verification_and_refusal_preserve_private_sources(
-    batch, tables, tmp_path, monkeypatch, capsys
-):
-    from scripts.study_matchup_replay import main
-
+@pytest.fixture
+def local_replay(batch, tables, tmp_path, monkeypatch):
     jobs, base, files = batch
     monkeypatch.chdir(tmp_path)
     cache = tmp_path / "private"
@@ -418,6 +414,17 @@ def test_cli_reentry_verification_and_refusal_preserve_private_sources(
     (cache / "001.json").write_text(json.dumps(files[1]))
     output = tmp_path / "preview.json"
     args = ["--replay-dir", str(cache), "--output", str(output)]
+    return cache, initial, output, args
+
+
+@pytest.mark.integration
+def test_cli_reentry_verification_and_refusal_preserve_private_sources(
+    batch, local_replay, capsys
+):
+    from scripts.study_matchup_replay import main
+
+    _, base, files = batch
+    cache, initial, output, args = local_replay
     main(args)
     assert json.loads(output.read_text()) == base
     assert "missing" in capsys.readouterr().out
@@ -452,3 +459,77 @@ def test_cli_reentry_verification_and_refusal_preserve_private_sources(
     assert output.read_text() == tampered
     assert json.loads(initial.read_text()) == base and not (cache / "new.json").exists()
     assert json.loads((cache / "001.json").read_text()) == files[1]
+
+
+@pytest.mark.integration
+def test_spread_preview_only_publishes_complete_matches_and_guards_both_outputs(
+    batch, local_replay, tmp_path
+):
+    from scripts.study_matchup_replay import main
+
+    cache, initial, output, args = local_replay
+    spread = tmp_path / "spread.json"
+    both = args + ["--spread-output", str(spread)]
+    main(both)
+    assert json.loads(spread.read_text()) == {}
+    original = output.read_bytes()
+    for i in (2, 3):
+        (cache / f"{i:03d}.json").write_text(json.dumps(batch[2][i]))
+    for bad in (cache / "001.json", output, initial, tmp_path / "missing/other.json"):
+        with pytest.raises(SystemExit):
+            main(args + ["--spread-output", str(bad)])
+        assert output.read_bytes() == original
+
+    main(both + ["--require-complete"])
+    main(both + ["--verify"])
+    data = json.loads(spread.read_text())
+    assert len(data) == 3
+    data["30/SRP/CO/BTN/ip"]["mono"]["bins"][0] += 1
+    spread.write_text(json.dumps(data))
+    with pytest.raises(SystemExit):
+        main(both + ["--verify"])
+    output.write_bytes(original)
+    with pytest.raises(SystemExit):
+        main(both)
+    assert output.read_bytes() == original
+    assert json.loads(spread.read_text()) == data
+
+
+def test_only_published_pairs_and_repaired_roles_are_in_the_compact_spread(
+    batch, tables
+):
+    from src.study.matchup_replay import replay
+    from src.study.report_spread import SpreadBatch
+
+    jobs, base, files = batch
+    nodes = deepcopy(tables)
+    for n in nodes.values():
+        n["depth"] = float(n["depth"])  # live tables use 80.0, JS routes use 80
+    batch = SpreadBatch()
+    result, pending = replay(jobs, base, nodes, files.get, on_verified=batch.add)
+    assert not pending
+    spreads = batch.published(result)
+    assert set(spreads) == {
+        "30/SRP/CO/BTN/oop",
+        "30/SRP/CO/BTN/ip",
+        "30/3bet/CO/BTN/ip",
+    }
+    assert set(batch.published(result[:1])) == {"30/3bet/CO/BTN/ip"}
+    for key, groups in spreads.items():
+        assert (
+            len(groups) == 13 and sum(sum(g["bins"]) for g in groups.values()) == 22100
+        )
+        for name, group in groups.items():
+            assert set(group) == {"bins", "examples"}
+            assert len(group["bins"]) == 10 and len(group["examples"]) == 3
+            assert all(
+                set(e) == {"board", "bet", "eq", "small"} for e in group["examples"]
+            )
+            # OOP bets every mono, IP bets every non-mono. Most IP flops
+            # would vanish if we required a positive OOP check frequency.
+            index = 9 if (name == "mono") == key.endswith("/oop") else 0
+            assert group["bins"][index] == sum(group["bins"]) > 0
+        assert sum(groups["mono"]["bins"]) == 1144
+    result[0]["ip"]["groups"]["mono"]["board"] = "different"
+    with pytest.raises(ValueError):
+        batch.published(result)

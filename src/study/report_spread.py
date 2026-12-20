@@ -1,0 +1,130 @@
+"""Compact distributions for previously verified heads-up flop reports."""
+
+from collections import defaultdict
+from decimal import Decimal
+
+from src.post_session.aggregate_report import _flop_key, report_view
+from src.study.flops import RANKS, family, multiplicity, summarize
+from src.study.matchups import order
+
+
+def _changes(board):
+    """Replace exactly one rank, keeping its suit and the other two cards."""
+    for i in (0, 2, 4):
+        for rank in RANKS:
+            if rank == board[i]:
+                continue
+            other = board[:i] + rank + board[i + 1 :]
+            cards = [other[j : j + 2] for j in (0, 2, 4)]
+            if len(set(cards)) == 3:
+                yield "".join(
+                    sorted(cards, key=lambda c: RANKS.index(c[0]), reverse=True)
+                )
+
+
+def family_spread(rows, actor, pot, remaining):
+    """Use the same tie order and price cut as the published family summary."""
+    group = summarize(rows, actor, pot, remaining)
+    bins = [0] * 10
+    prices = {}
+    index = {}
+    for row in rows:
+        board = row["board"]
+        # 1 - 0.9 as a float can land on the wrong side of 10%. Never
+        # bin the rounded public percentages or weight IP by OOP's check.
+        bet = 1 - Decimal(str(row["frequencies"]["X"]))
+        bins[min(9, int(10 * bet))] += multiplicity(board)
+        prices[board] = bet
+        index[_flop_key(board)] = row
+
+    def example(board):
+        row = index[_flop_key(board)]
+        one = summarize([row], actor, pot, remaining)
+        # A weighted mean of one board can still round differently at
+        # halfway values. Match the board label used by the report.
+        bet = one["exampleBet"]
+        return {
+            "board": board,
+            "bet": bet,
+            "small": min(one["small"], bet),
+            "eq": one["eq"],
+        }
+
+    anchors = [group["min"]["board"], group["board"], group["max"]["board"]]
+    result = {"bins": bins, "examples": [example(b) for b in anchors]}
+    # A contrast below one percentage point adds noise. In a tie prefer
+    # the lower-frequency anchor and keep replacement order deterministic.
+    best = 0
+    for i in (0, 2):
+        source = anchors[i]
+        for changed in _changes(source):
+            candidate = index.get(_flop_key(changed))
+            if candidate is None:
+                continue
+            delta = abs(prices[source] - prices[candidate["board"]])
+            if delta >= Decimal("0.01") and delta > best:
+                best = delta
+                result["matched"] = {"anchor": i, **example(changed)}
+    return result
+
+
+def _route(line, role):
+    return "/".join(
+        (
+            format(line["depth"], "g"),
+            line["pot"],
+            line["opener"],
+            line["defender"],
+            role,
+        )
+    )
+
+
+class SpreadBatch:
+    """Receive only replay's verified sides and emit those on published routes."""
+
+    def __init__(self):
+        self._entries = {}
+
+    def add(self, line, checked, raw):
+        actor = order(line["opener"], line["defender"])[checked]
+        key = _route(line, "ip" if checked else "oop")
+        data = report_view(raw, "", None, None, {}, None, None, True, 0, 1755)
+        if (
+            data.get("position") != actor
+            or data.get("board_count") != 1755
+            or key in self._entries
+        ):
+            raise ValueError("incomplete, mismatched or duplicate report")
+        groups = defaultdict(list)
+        for row in data["rows"]:
+            groups[family(row["board"])].append(row)
+        prices = (float(a[1:]) for a in line["line"].split("-") if a.startswith("R"))
+        remaining = line["depth"] - max(prices)
+        entry = {
+            name: family_spread(rows, actor, line["potBb"], remaining)
+            for name, rows in groups.items()
+        }
+        if len(entry) != 13 or sum(sum(g["bins"]) for g in entry.values()) != 22100:
+            raise ValueError("incomplete spread")
+        self._entries[key] = entry
+
+    def published(self, matchups):
+        result = {}
+        for line in matchups:
+            for role in ("oop", "ip"):
+                key = _route(line, role)
+                if key not in self._entries:
+                    continue
+                entry = self._entries[key]
+                known = line[role].get("groups", {})
+                for name, values in entry.items():
+                    center = values["examples"][1]
+                    expected = known.get(name, {})
+                    if (center["board"], center["bet"]) != (
+                        expected.get("board"),
+                        expected.get("exampleBet"),
+                    ):
+                        raise ValueError("unmatched report example")
+                result[key] = entry
+        return result
