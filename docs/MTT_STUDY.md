@@ -14,6 +14,19 @@
 - 例如[同一個翻前決策](https://ai-poker-wizard.app/study/spot/d30-CO-SB-2/66.md)可以更換最後一段手牌名稱。翻後僅能查詢節點已收錄的牌型。尚未收錄的組合回傳 404。所有查找皆使用隨版本發布的本地摘要。
 - `cloudflare/study/documents.js` 組合閱讀版，`directory.js` 列出資料，`app.js` 還原互動設定。新增圖表時一併驗證伺服器輸出和使用者在瀏覽器看到的分母、選牌、行動歷史相符。文章正文和圖表數值來自同一份課程資料。
 
+## 新增一篇課文
+
+1. 在 `cloudflare/study/` 的對應系列加一篇文章。先定義穩定的文章 ID、要對照的完整決策和讀者要帶走的判斷。每段只推進一個概念，數字由同一份公開解計算。已有系列依陣列決定閱讀順序。新系列在 `catalog.js` 對應的章節註冊名稱、摘要和清單。
+2. 在系列測試中核對決策的身份、到達條件、圖表分母、文章連結及少數關鍵反例。用 `node --test` 執行對應測試。發佈前核對 `site-modules.test.mjs`、`site.test.mjs` 與相應的瀏覽器案例。
+3. 換標題或重排課程時保留 ID，讀者貼出的網址才會繼續有效。目錄、搜尋、前後篇、圖表和文字版由課文及其章節關係產生，不另外維護 HTML 或 Markdown 副本。
+
+## 發布與載入
+
+- `cloudflare/study-pages.js` 在建置時讀取課程和解庫。每篇用同一份資料輸出可離線閱讀的正文、必要的互動狀態和 Markdown。樣式表依內容命名，教材共用一份。網頁地址保持 `/study/lesson/<id>`，同一路徑加 `.md` 可直接讀取圖表數字與推導。
+- `cloudflare/bundle-site.mjs` 將課程地圖、索引、文章和樣式交給 `scripts/deploy_site.py`。後者會核對公開檔名、HTML 與 Markdown 是否成對以及檔案大小，再依 Cloudflare 指定的分組上傳有變動的檔案。全部成功才將資產與對應的 `apw-site` 版本一起發布。使用既有的 `bash scripts/deploy.sh` 入口即可。
+- `cloudflare/site.js` 對固定網址只做路由、快取驗證和串流回應。文章可在 JavaScript 載入前閱讀。牌桌操作由讀者程式接手，展開研究工具才按需取得對應的解庫資料。開文章不需初始化研究工具的資料表。
+- `cloudflare/study-tools.js` 負責情境參數可變的研究網址。它和 `study/tool-documents.js` 只使用研究資料。每次產生頁面後釋放這次展開的索引與手牌。新增文章時保持這條路徑與整套課文獨立。
+
 ## 如何核對內容
 
 - [碼量比較](https://ai-poker-wizard.app/study#depth) 固定位置或底牌，沿八人桌 ChipEV 等碼解逐一比較。非盲位 first-in 採 no limp，8 至 25bb 使用 MTTMRonlyGeneral。前面有人開池時仍可平跟。SB 另從允許補盲的一般解開始。不同樹之間不接續動作。

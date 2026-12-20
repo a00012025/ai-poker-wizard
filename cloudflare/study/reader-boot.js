@@ -23,8 +23,8 @@ async function research(panel){
   if(!pending){
     // Start the menu alongside the module, only after a tool is requested.
     // A versioned preload is consumed by fetch(), including on a slow link.
-    const {defaults,panels}=page.preload;
-    const first=[...(panel?panels[kind]:defaults[name])??[]];
+    const {panels}=page.preload;
+    const first=[...(panel?panels[kind]:STUDY_MENU.defaults[name])??[]];
     if(kind==='hands'&&opening){
       const id=opening.ids()[0];
       const match=panels.openings?.find(([,ids])=>ids.includes(id));
@@ -221,7 +221,7 @@ function navigate(){
   document.getElementById('reader-wait')?.remove();
   const hash=location.hash.slice(1);
   const path=location.pathname.replace(/\/$/,'');
-  if(page.aliases.includes(hash)){
+  if(STUDY_MENU.aliases.includes(hash)){
     location.replace('/study/lesson/'+hash);
     return;
   }
@@ -251,7 +251,7 @@ function navigate(){
   document.getElementById('view').prepend(status);
   load(status,app=>{
     session.abort();
-    app.start(page.aliases);
+    app.start(STUDY_MENU.aliases);
   });
 }
 
