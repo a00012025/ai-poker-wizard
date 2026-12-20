@@ -15,28 +15,26 @@ import {gzipSync} from "node:zlib";
 // non-ASCII code units so one localized regex cannot widen a 20 MiB script.
 const ascii=text=>text.replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
 
-// Use the exact same renderer twice: at build time on the public JSON, and
-// on demand for articles and spots with the Worker's lazy snapshot. The
-// compiled source is our own bundle, never lesson data or request input.
+// The book is built once. Only its public routes and validators enter
+// the Worker. The source compiled here is our bundle, never request input.
 async function renderIndex(source,files,paths,layout,coverage,hash){
-  const programs={};
   const inputs=Object.defineProperties({...files},{
     $chunks:{value:layout.chunks},$related:{value:layout.related},
   });
-  const {renderStudy:render,studySources,solutionLinks,turnShapes}=compileFunction(source+'\nreturn studyPages;',
-    ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA','STUDY_MEMO','STUDY_PROGRAMS'])(paths,coverage,inputs,new Map(),programs);
+  const {publication,studySources,solutionLinks,turnShapes,bookStyle,readerMenu}=compileFunction(source+'\nreturn studyPages;',
+    ['STUDY_PATHS','STUDY_COVERAGE','STUDY_DATA'])(paths,coverage,inputs);
   const client=await browserPrograms(files,solutionLinks(),turnShapes());
-  Object.assign(programs,client.programs);
   const byTable=new Map(Object.entries(files).map(([name,tab])=>[tab,name]));
   const order=studySources.map(tab=>byTable.get(tab));
   if(order.some(name=>!name))throw Error('Missing decision source');
-  const bodies={},tags={};
-  for(const path of ['/study','/study.md','/study/topics.json','/study/search.json']){
-    const {body,type}=render(path,false);
-    bodies[path]=body;
+  const assets={},tags={};
+  const sheet='/study/styles/book-'+hash(bookStyle).slice(0,24)+'.css';
+  for(const [path,type,body] of publication(sheet)){
+    if(!body||Object.hasOwn(tags,path))throw new Error('Duplicate or empty publication '+path);
+    assets[path+(type==='text/html'?'.html':'')]=body;
     tags[path]={type,etag:'W/"'+hash(body)+'"'};
   }
-  return {bodies,tags,order,client};
+  return {assets,tags,order,client,readerMenu};
 }
 
 // Public URLs always describe the original text. Keep directories and
@@ -106,10 +104,17 @@ export async function bundleSiteModules() {
     minify:true,charset:"utf8",
     write: false,
   });
+  const tools=await build({
+    plugins,entryPoints:[new URL('study-tools.js',import.meta.url).pathname],
+    bundle:true,format:'iife',globalName:'toolPages',target:'es2022',write:false,minify:true,charset:'utf8',
+    metafile:true,
+  });
+  if(Object.keys(tools.metafile.inputs).some(name=>name.endsWith('study/catalog.js')))
+    throw new Error('The tool renderer must not initialize the textbook');
   const entry=await build({
     entryPoints:[new URL('site.js',import.meta.url).pathname],
     bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
-    loader:{'.png':'binary'},external:['./study-pages.js','./study-program.js','./study-index.js'],
+    loader:{'.png':'binary'},external:['./study-pages.js','./study-program.js'],
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
   const report=census([...decisions].flatMap(name=>Object.values(files.get(name))));
@@ -119,26 +124,26 @@ export async function bundleSiteModules() {
   const {text,boards,bounds,registry}=storeSlices(layout);
   const unpack='const unpackStudy='+unpackStudy.toString()+';const applySlice='+applySlice.toString()+';\n';
   const pageSource=pages.outputFiles[0].text;
-  const {bodies,tags,order,client}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
+  const {assets,tags,order,client,readerMenu}=await renderIndex(pageSource,sorted,paths,layout,report,hash);
   const {programs,bodies:modules,shell}=client;
   const etags=Object.fromEntries(Object.entries(modules).map(([path,text])=>[path,'W/"'+hash(text)+'"']));
   const browser='const STUDY_PROGRAMS='+JSON.stringify(programs)+';\n';
   const main=unpack+browser+'const STUDY_PATHS='+JSON.stringify(layout.rootPaths)+';\n'+
     'const DECISION_FILES='+JSON.stringify(order)+';\n'+shell;
-  const code=browser+reader.outputFiles[0].text;
+  const code=browser+'const STUDY_MENU='+JSON.stringify(readerMenu)+';\n'+reader.outputFiles[0].text;
   const lightweight=JSON.stringify({code,etag:'W/"'+hash(code)+'"'});
   // Worker requests for the application, data slices or documents all use
   // the same snapshot. A 304 never needs to open either data module.
   const wire='import text from "./study-data.txt";import boards from "./study-boards.bin";\n'+
     'import {gunzipSync} from "node:zlib";const DATA=('+openSlices.toString()+')(text,boards,gunzipSync);\n';
-  const renderer=wire+browser+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+unpack+'const STUDY_COVERAGE='+JSON.stringify(report)+
-    ';const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
+  const renderer=wire+browser+'const STUDY_PATHS='+JSON.stringify(paths)+';\n'+unpack+
+    'const STUDY_MEMO=new Map();const STUDY_DATA=('+readSlices.toString()+')(DATA,'+
     JSON.stringify(bounds)+','+JSON.stringify(layout.manifest)+',unpackStudy,STUDY_MEMO);\n';
   return {
     'site.js':'const STUDY_CODE='+JSON.stringify(etags)+';const STUDY_INDEX='+JSON.stringify(tags)+';const STUDY_READER='+lightweight+';const STUDY_ETAG='+JSON.stringify('W/"'+hash(main)+'"')+
       ';const STUDY_ASSETS='+JSON.stringify(registry)+';\n'+entry.outputFiles[0].text,
-    'study-index.js':'export default '+JSON.stringify(bodies)+';\n',
-    'study-pages.js':renderer+pageSource+'\nexport const {renderStudy}=studyPages;\n',
+    assets,
+    'study-pages.js':renderer+tools.outputFiles[0].text+'\nexport const {renderStudy}=toolPages;\n',
     'study-program.js':wire+'export const code='+JSON.stringify(modules)+';\nexport function slice(i,j){return DATA.slice(i,j)}\nexport default ['+JSON.stringify(main)+'];\n',
     'study-data.txt':text,
     'study-boards.bin':boards,
@@ -148,9 +153,26 @@ export async function bundleSiteModules() {
 // Offline previews and browser tests load a single data: URL. Bundle the same
 // public modules in memory, including their dynamic imports.
 export async function bundleSite(){
-  const modules=await bundleSiteModules();
+  const {assets,...modules}=await bundleSiteModules();
+  const bounds={},members=[];
+  let offset=0;
+  for(const [path,body] of Object.entries(assets)){
+    const part=gzipSync(body,{level:1});
+    bounds[path]=[offset,offset+=part.length];
+    members.push(part);
+  }
+  modules['preview.bin']=Buffer.concat(members);
+  modules['preview.js']=`import worker from './site.js';
+    import files from './preview.bin';
+    import {gunzipSync} from 'node:zlib';
+    const bounds=${JSON.stringify(bounds)};
+    const STUDY_PUBLIC={async fetch(url){
+      const range=bounds[new URL(url).pathname];
+      return range?new Response(gunzipSync(files.subarray(...range))):new Response(null,{status:404});
+    }};
+    export default {fetch:request=>worker.fetch(request,{STUDY_PUBLIC})};`;
   const result=await build({
-    entryPoints:['./site.js'],bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
+    entryPoints:['./preview.js'],bundle:true,format:'esm',target:'es2022',write:false,minify:true,charset:'utf8',
     external:['node:zlib'],
     plugins:[{name:'offline-site',setup(ctx){
       ctx.onResolve({filter:/^\.\//},({path})=>({path:path.slice(2),namespace:'site'}));

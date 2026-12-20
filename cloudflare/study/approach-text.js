@@ -1,4 +1,5 @@
 import {approachPath,approachState,inspectApproach,moveApproach,metricName,stepName,stageLabel,tracks} from './approach-model.js';
+import {priceReading} from './approach-returns.js';
 import {openerComparison} from './approach-shift.js';
 import {pct,historyText} from './notation.js';
 import {actionLabel} from './evidence.js';
@@ -93,6 +94,29 @@ export function priceNote(d){
     '這兩個情境在這一步面對相同價格、也有相同的加注選項。桌外的籌碼分布和獎金壓力仍可能一起變動。';
 }
 
+export function sameCost(d){
+  if(!d.parallel)return;
+  const rows=[{...d.current,spot:d.spot,extra:d.extra},d.parallel]
+    .sort((a,b)=>a.villain-b.villain).map(p=>{
+      const i=p.node.actions.findIndex(a=>a.code==='C'),j=p.node.actions.findIndex(a=>a.code==='F');
+      const delta=p.ev&&i>=0&&j>=0?p.ev[i]-p.ev[j]:null;
+      const ev=delta==null?'—':(delta>0?'+':'')+delta.toFixed(5);
+      const label=p.opponent+' 推 '+p.extra.size+'bb';
+      const pct=v=>v==null?'—':+(100*v).toFixed(2)+'%';
+      return {spot:p.spot,label,ev,rate:p.rate,total:p.total,
+        hand:pct(p.rate),range:pct(p.total)};
+    });
+  const title='都補 '+d.price.cost+'bb，換誰推有差嗎？';
+  const [a,b]=rows;
+  const points=v=>+(Math.abs(v)*100).toFixed(2)+' 個百分點';
+  const delta=b.rate-a.rate;
+  const note=rows.some(r=>r.rate==null)?'其中一邊沒有這手牌的策略，保留空格。':
+    '兩邊整體接推率相差 '+points(b.total-a.total)+'，'+d.hand+
+    (delta===0?' 在兩邊一樣。':' 相差 '+points(delta)+'。')+
+    '換了開池者，也換了他的範圍和碼量。';
+  return {title,rows,note,unit:d.current.node.unit};
+}
+
 export function approachText(parts){
   const state=approachState(parts);
   if(!state)return null;
@@ -101,6 +125,11 @@ export function approachText(parts){
     '千人賽 · '+tracks[d.track]+'。'+seatsOf(c.node).join('、')+'。',
     (r?'比較 '+stageLabel(r.step)+' → ':'')+stageLabel(c.step)+'。'+changeLine(d)];
   if(d.exposure)result.push(exposureNote(d));
+  if(d.price)result.push(priceReading(d));
+  const peer=sameCost(d);
+  if(peer)result.push('## '+peer.title,
+    peer.rows.map(p=>'- ['+p.label+']('+base+approachPath(moveApproach(state,{spot:p.spot}))+')　全範圍接推 '+
+      p.range+'，'+d.hand+' 接推 '+p.hand+'，跟注減棄牌 EV '+p.ev+' '+peer.unit+'。').join('\n'),peer.note);
   if(r)result.push(priceNote(d));
   if(d.missing.length)result.push(missingStages(d));
   const comparison=openerComparison(d);
@@ -127,7 +156,7 @@ export function approachText(parts){
   result.push('## 固定位置與手牌，'+(r?'比較':'查看')+metric+'頻率',
     d.points.map(p=>'- '+stageLabel(p.step)+' · '+historyText(p.node)+'。可選 '+priceMenu(p)+'。'+
       '全範圍'+metric+' '+(p.total==null?'無此選項':pct(p.total))+'。'+d.hand+' '+mixLine(p)+'。'+detail(p)+
-      riskRows(p,d.defence).map(([direction,bf,rp])=>direction+' 的 BF '+bf+'，RP '+rp+'。').join('')+
+      riskRows(p,d.defence||d.extra).map(([direction,bf,rp])=>direction+' 的 BF '+bf+'，RP '+rp+'。').join('')+
       '[逐手策略]('+base+'spot/'+p.id+(p.mix?'/'+d.hand:'')+')').join('\n'),caveat,evRule,
       (d.points.some(p=>p.step==='chip')?'同一桌以 ChipEV 為籌碼基準。':'')+'各站百分比為剩餘人數占起始人數的比例。缺少的決策不作內插。');
   if(d.points.some(p=>p.mix?.scaled))result.push(scaleNote);

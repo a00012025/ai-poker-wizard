@@ -78,19 +78,21 @@ test('show the comparison before the controls and expose the original weight and
     await r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
   });
   const url='https://ai-poker-wizard.app/study/approach/equal/BB-BTN4-jam/160/JJ/call/180';
-  await p.goto(url);
-  await p.locator('.phase-config').waitFor();
-  const choices=p.locator('.phase-config select');
-  for(const width of [320,390,768,880,1280]){
-    await p.setViewportSize({width,height:900});
-    const fit=await choices.evaluateAll(list=>list.every(el=>{
-      const font=getComputedStyle(el);
-      const c=document.createElement('canvas').getContext('2d');
-      c.font=[font.fontWeight,font.fontSize,font.fontFamily].join(' ');
-      const width=el.clientWidth-parseFloat(font.paddingLeft)-parseFloat(font.paddingRight)-20;
-      return [...el.options].every(o=>c.measureText(o.textContent).width<=width);
-    }));
-    assert.ok(fit,'keep the all-in suffix visible at '+width);
+  // The asymmetric table includes the longest opening and re-raise pair, 2.25bb to 4.5bb.
+  for(const path of ['far/SB-reply-2.25-4.5/160/AQo/jam/152',url.split('/approach/')[1]]){
+    await p.goto('https://ai-poker-wizard.app/study/approach/'+path);
+    await p.locator('.phase-config').waitFor();
+    for(const width of [320,360,390,480,574,768,880,1024,1280]){
+      await p.setViewportSize({width,height:900});
+      const clipped=await p.locator('.phase-config select').evaluateAll(list=>list.flatMap(el=>{
+        const font=getComputedStyle(el);
+        const c=document.createElement('canvas').getContext('2d');
+        c.font=[font.fontWeight,font.fontSize,font.fontFamily].join(' ');
+        const width=el.clientWidth-parseFloat(font.paddingLeft)-parseFloat(font.paddingRight)-20;
+        return [...el.options].map(o=>o.textContent).filter(s=>c.measureText(s).width>width);
+      }));
+      assert.deepEqual(clipped,[],'keep the price and all-in label visible at '+width+' in '+path);
+    }
   }
   await p.setViewportSize({width:320,height:900});
   const lead=p.locator('.phase-config').evaluate(e=>e.previousElementSibling.innerText);

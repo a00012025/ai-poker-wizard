@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {chromium} from 'playwright';
+import {bundleSite} from './bundle-site.mjs';
+
+test('third seats retain the hand and exact non-all-in lane on mobile, including shared SB ancestors',async t=>{
+  const {default:site}=await import('data:text/javascript;base64,'+(await bundleSite()).toString('base64'));
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:815},permissions:['clipboard-read','clipboard-write']});
+  const errors=[],assets=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const req=route.request();
+    assets.push(req.url());
+    const r=await site.fetch(new Request(req.url()));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/third/';
+  const at=parts=>page.waitForURL(base+parts);
+  await page.goto(base+'11588/CO-SB/JTs/model');
+  const lanes=page.locator('[data-third-route]');
+  await lanes.waitFor();
+  assert.equal(await lanes.locator('option[value="UTG+1-9.9"]').count(),1);
+  await lanes.selectOption('UTG+1-9.9');
+  await at('11588/UTG+1-9.9-BB/JTs/model');
+  assert.match(await page.locator('.third-history').innerText(),/UTG\+1.*9\.9bb/);
+  const widths=await page.locator('[data-third-route],[data-third-hand]').evaluateAll(selects=>selects.map(s=>{
+    const style=getComputedStyle(s),ctx=document.createElement('canvas').getContext('2d');
+    ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+    const text=s.hasAttribute('data-third-route')?s.selectedOptions[0].textContent:s.options[0].textContent;
+    return [text,Math.ceil(ctx.measureText(text).width),s.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-20];
+  }));
+  for(const [label,need,have] of widths)assert.ok(need<=have,label+' '+need+'px in '+have+'px');
+  await page.locator('[data-third-step="UTG+1-SB"]').click();
+  await at('11588/UTG+1-SB/JTs/model/via-UTG+1-9.9');
+  await page.locator('[data-third-axis=opener]').click();
+  await at('11588/UTG+1-SB/JTs/opener/via-UTG+1-9.9');
+  await page.locator('[data-third-peer]').selectOption('LJ');
+  await page.locator('[data-third-swap]').click();
+  await at('11588/LJ-SB/JTs/opener/UTG+1/via-LJ-9.9');
+  await page.locator('[data-third-swap]').click();
+  await at('11588/UTG+1-SB/JTs/opener/LJ/via-UTG+1-9.9');
+  await page.locator('[data-third-reply="UTG+1-9.9-BB"]').click();
+  await at('11588/UTG+1-9.9-BB/JTs/opener/LJ');
+  assert.equal(await page.locator('[data-third-peer] option').count(),5);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await page.locator('[data-third-swap]').click();
+  await at('11588/LJ-9.9-BB/JTs/opener/UTG+1');
+  await page.locator('[data-third-reply="LJ-9.9-back"]').click();
+  await at('11588/LJ-9.9-back/JTs/opener');
+  assert.match(await page.locator('.third-take').innerText(),/7\.9bb.*21\.8bb.*0\.1bb/);
+  await page.locator('.third-evidence>summary').click();
+  await page.locator('.third-evidence .ev-matrix').waitFor();
+  const count=assets.length;
+  assert.ok(count>0);
+  await page.locator('[data-ev-hand]').selectOption('AQs');
+  await at('11588/LJ-9.9-back/AQs/opener');
+  assert.equal(assets.length,count);
+  const copy=page.locator('[data-copy-article]');
+  await copy.click();
+  await copy.filter({hasText:'已複製'}).waitFor();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),
+    await (await site.fetch(new Request(page.url()+'.md'))).text());
+  // 152 left has the 10bb jam only. Keep AQs, return to SB's choices.
+  await page.locator('[data-third-table]').selectOption('11601');
+  await at('11601/LJ-SB/AQs/opener');
+  assert.equal(await page.locator('[data-third-reply="LJ-9.9-BB"]').count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  assert.deepEqual(errors,[]);
+});

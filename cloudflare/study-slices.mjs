@@ -402,13 +402,8 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
       applySlice(files,decode(key,memo));
       continue;
     }
-    if(key.startsWith('p-')){
-      // Reuse the packed hand index across lessons sharing the same seats.
-      // Only the render's memo may retain decoded rows, ranges and URLs.
-      let table;
-      slices.set(key,()=>table??=decode(key,memo));
-      continue;
-    }
+    // Each decoded index owns its packed strings, even when the initial
+    // selection uses just one hand. Drop it with its rows after the render.
     const load=()=>decode(key);
     slices.set(key,()=>{
       if(!memo.has(load))memo.set(load,load());

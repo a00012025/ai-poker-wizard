@@ -14,6 +14,37 @@
 - 例如[同一個翻前決策](https://ai-poker-wizard.app/study/spot/d30-CO-SB-2/66.md)可以更換最後一段手牌名稱。翻後僅能查詢節點已收錄的牌型。尚未收錄的組合回傳 404。所有查找皆使用隨版本發布的本地摘要。
 - `cloudflare/study/documents.js` 組合閱讀版，`directory.js` 列出資料，`app.js` 還原互動設定。新增圖表時一併驗證伺服器輸出和使用者在瀏覽器看到的分母、選牌、行動歷史相符。文章正文和圖表數值來自同一份課程資料。
 
+## 新增課文與進階系列
+
+在 `cloudflare/study/` 的系列陣列加入課文，陣列順序就是讀者按「下一篇」時的順序。每篇給一個固定的 `id`，指定要對照的完整決策和讀者要帶走的判斷。每段推進一個概念，圖表用 `lesson-chart.js` 的 `chart` 直接帶入資料計算、圖說和單位。已有系列加文章只需改該系列。
+
+新系列在 `series.js` 匯入文章陣列，並在預定閱讀位置宣告一次。以 CO 回應大盲再加注的系列為例，這組排在開池者面對 3bet 之後、面對 4bet 之前。
+
+```js
+import {cutoffReturn} from './cutoff-return.js';
+
+// tournamentTopics 陣列中的一筆
+{
+  key:'cutoff-return-ten',route:'icm',list:cutoffReturn,
+  name:'CO 開到 2bb，大盲加回來了',
+  summary:'先分清楚大盲推滿和留後手，再看 CO 的防守。'
+}
+```
+
+- `key` 固定 [系列網址](https://ai-poker-wizard.app/study#advanced/cutoff-return-ten)，文章 `id` 固定各自的 `/study/lesson/<id>` 和 `.md`。換標題、調整首篇或在前面插入新課時保留原值。
+- `route` 選 `preflop`、`flop`、`turn`、`icm`、`final`、`pko` 或 `edges`。同一路徑的系列依宣告順序顯示。想另起一段，就在該段第一個系列填 `heading`，例如 `heading:'從 3bet 追到 5bet'`。其餘系列接在該段之下。
+- `catalog.js` 在建置時建立文章與系列索引。五章核心沿 `curriculum.js` 跨章接續，進階只在同系列接續。翻牌家族的入口保留 `#families`。歷史復盤保留文章網址與文字目錄，不出現在進階選單或搜尋。
+- `lesson-study.js` 依課文的 `nodeIds`、`focus`、`matchup`、`approachStudy` 等欄位準備牌桌和研究入口。HTML、讀者操作和 Markdown 共用同一個選擇。使用既有工具時，在文章指定實際手牌和行動線即可。
+
+在 `cloudflare/` 執行系列測試，核對決策的身分、到達條件、圖表分母、研究連結和關鍵反例。再跑 `node --test advanced-paths.test.mjs path.test.mjs documents.test.mjs` 檢查課序與文字版，發布前核對 `site-modules.test.mjs`、`site.test.mjs` 和對應的瀏覽器案例。
+
+## 發布與載入
+
+- `cloudflare/study-pages.js` 在建置時讀取課程和解庫。每篇用同一份資料輸出可離線閱讀的正文、必要的互動狀態和 Markdown。樣式表依內容命名，教材共用一份。網頁地址保持 `/study/lesson/<id>`，同一路徑加 `.md` 可直接讀取圖表數字與推導。
+- `cloudflare/bundle-site.mjs` 將課程地圖、索引、文章和樣式交給 `scripts/deploy_site.py`。後者會核對公開檔名、HTML 與 Markdown 是否成對以及檔案大小，再依 Cloudflare 指定的分組上傳有變動的檔案。全部成功才將資產與對應的 `apw-site` 版本一起發布。使用既有的 `bash scripts/deploy.sh` 入口即可。
+- `cloudflare/site.js` 對固定網址只做路由、快取驗證和串流回應。文章可在 JavaScript 載入前閱讀。牌桌操作由讀者程式接手，展開研究工具才按需取得對應的解庫資料。開文章不需初始化研究工具的資料表。
+- `cloudflare/study-tools.js` 負責情境參數可變的研究網址。它和 `study/tool-documents.js` 只使用研究資料。每次產生頁面後釋放這次展開的索引與手牌。新增文章時保持這條路徑與整套課文獨立。
+
 ## 如何核對內容
 
 - [碼量比較](https://ai-poker-wizard.app/study#depth) 固定位置或底牌，沿八人桌 ChipEV 等碼解逐一比較。非盲位 first-in 採 no limp，8 至 25bb 使用 MTTMRonlyGeneral。前面有人開池時仍可平跟。SB 另從允許補盲的一般解開始。不同樹之間不接續動作。

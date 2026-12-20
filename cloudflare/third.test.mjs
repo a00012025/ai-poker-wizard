@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import index from './study/third.json' with {type:'json'};
 import {classes} from './study/hand-classes.js';
+import {strategyRows} from './study/evidence.js';
 import {thirdIds,thirdText,thirdLinks} from './study/third.js';
 
 const path=(table,step,hand='all',axis='model',peer)=>['third',table,step,hand,axis,...(peer?[peer]:[])];
@@ -88,11 +89,31 @@ test('the default locks seat order and 2bb price, and treats 10bb invested as on
 
 test('locked JTs uses actual hand mixes and compares EV only within each decision',()=>{
   const doc=thirdText(path('11601','CO-SB','JTs'));
+  const sb=nodes[index[11601]['CO-SB']];
+  assert.deepEqual(sb.hands.JTs.freq,[.3005,0,0,.6994]);
+  assert.equal(sb.hands.JTs.reach,3.9996);
+  assert.deepEqual(strategyRows(sb,'JTs').map(r=>r.freq),[.3005/.9999,0,0,.6994/.9999]);
   assert.deepEqual(cells(doc,'跟注'),['100%','0%','−100']);
-  assert.deepEqual(cells(doc,'全下到 10bb'),['0%','69.94%','+69.94']);
+  assert.deepEqual(cells(doc,'棄牌'),['0%','30.05%','+30.05']);
+  assert.deepEqual(cells(doc,'全下到 10bb'),['0%','69.95%','+69.95']);
   assert.ok(doc.includes('0.50426bb'));
   assert.ok(doc.includes('0.00248'));
   assert.ok(doc.includes('/third/11601/CO-SB/JTs/model'));
+});
+
+test('the SB summary uses the same conditional frequencies as the EV grid on both sides of the comparison',()=>{
+  const a=nodes['od-8011-UTG+1-SB'],b=nodes['od-11617-UTG+1-SB'];
+  const call=n=>strategyRows(n,'A5s').find(r=>r.action.code==='C').freq;
+  // The two raw vectors round on opposite sides of 100%. Their difference
+  // must use the conditional rates before rounding either display column.
+  assert.deepEqual(a.hands.A5s.freq,[0,.8359,0,.164]);
+  assert.deepEqual(b.hands.A5s.freq,[0,.105,.8949,.0002]);
+  assert.equal(call(a),.8359/.9999);
+  assert.equal(call(b),.105/1.0001);
+  const doc=thirdText(path('8011','UTG+1-SB','A5s','model','11617'));
+  assert.deepEqual(cells(doc,'跟注'),['10.5%','83.6%','+73.1']);
+  assert.deepEqual(cells(doc,'加到 5bb'),['89.48%','—','—']);
+  assert.deepEqual(cells(doc,'全下到 34bb'),['0.02%','16.4%','+16.38']);
 });
 
 test('a tiny reduction does not read as a negative upper bound, and a mixed QQ has a local EV comparison',()=>{
