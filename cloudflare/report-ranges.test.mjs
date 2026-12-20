@@ -8,7 +8,7 @@ import {distribution,spreadText} from './study/report-outliers.js';
 import {lookup} from './study/matchups.js';
 import {reportArrivals,survivingPairs} from './study/report-arrivals.js';
 import {visualText} from './study/visual-text.js';
-import {sliceStudy,readSlices} from './study-slices.mjs';
+import {sliceStudy,readSlices,applySlice} from './study-slices.mjs';
 import {unpackStudy} from './study-wire.mjs';
 
 const key='80/4bet/HJ/CO/';
@@ -52,6 +52,23 @@ test('the report slice carries both players once, without touching the preflop a
       hand+' must have detailed data for both players, not just coarse colour tiles');
   }
 });
+
+for(const first of ['meta','meta-boards']){
+  test('open a report first, then load '+first+' and keep the same spread and decision URLs',()=>{
+    const {data,index,paths,chunks}=sliceStudy(sample({flop:nodes['f80-hj-co-Qh8d7h']}));
+    const read=name=>unpackStudy(data.slice(...index[name]));
+    const files=read('matchups'),reports=files['matchups.json'];
+    const spread=reports.$spreads[key+'ip'];
+    applySlice(files,read(first));
+    applySlice(files,read(first==='meta'?'meta-boards':'meta'));
+    assert.equal(files['matchups.json'],reports);
+    assert.equal(reports[0].$caller,call);
+    for(const id of [chunks[call],chunks.flop,spread]){
+      assert.ok(paths[id]);
+      assert.equal(files.$paths[id],paths[id]);
+    }
+  });
+}
 
 test('a different preflop raise cannot supply a range for the same positions',()=>{
   const wrong={...nodes[raise],actions:nodes[raise].actions.map(a=>a.code==='R21.8'?{...a,code:'R21'}:a)};

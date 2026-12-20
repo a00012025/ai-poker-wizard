@@ -366,7 +366,9 @@ export function applySlice(files,chunk){
     }
   }
   fill(files,chunk);
-  if(importsFirst)moveToEnd(files,Object.keys(chunk));
+  // Only imported data files participate in source order. A report can
+  // already own the shared, non-configurable $paths URL map.
+  if(importsFirst)moveToEnd(files,Object.keys(chunk).filter(name=>!name.startsWith('$')));
   if(joining){
     const {decisions,positions}=files.$boardOrder;
     for(const [name,offsets] of Object.entries(positions)){
