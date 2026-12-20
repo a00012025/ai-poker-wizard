@@ -184,7 +184,12 @@ const reminder=v=>!v.current.regular?
   '對照需要相同的賽事人數、階段、各席碼量及先前的下注尺寸。缺少對照時以「—」表示，不能當作 0%。':
   v.current.left===8?'決賽桌只剩這八位玩家。一般賽和 PKO 逐席配對籌碼與先前的下注尺寸，兩邊走到這裡的範圍和可選尺寸仍可能不同。'+(v.timeline?'決賽桌之前，兩場比賽的場外籌碼分布也會不同。':''):
   '對照時固定賽事人數、剩餘人數、八家起始碼量和先前的下注尺寸。場外籌碼分布、先前的範圍和可選尺寸可能不同，差距不能全歸因於賞金。';
-const notes='跟全下歸入跟注。差距先用原始頻率計算再四捨五入。「約」代表手牌頻率以 5 個百分點為一格估算。EV 只在各自的決策內比較。';
+function notes({current,timeline,series,rotations}){
+  const shown=(timeline?series:[current]).concat(rotations);
+  const rounded=shown.some(r=>r.knockout?.approx||r.regular?.approx);
+  const hint=rounded?'手牌頻率前標有「約」時，該格缺少逐手明細，以 5 個百分點為一格估算。':'';
+  return '跟全下歸入跟注。差距先計算再四捨五入。'+hint+'EV 只在各自的決策內比較。';
+}
 const diff=(a,b)=>Math.abs(a-b)*100;
 const pushFold=row=>[row.regular,row.knockout].every(s=>s&&
   s.n.actions.some(a=>actionKind(a)==='jam')&&s.n.actions.every(a=>['fold','jam'].includes(actionKind(a))));
@@ -296,7 +301,7 @@ export function bountyText(parts){
       ...amounts(s,hand).map(a=>'- '+a.name+'　'+pct(a.mix)+(a.ev==null?'':'　EV '+a.ev+' '+s.n.unit)),
       '[查看完整決策]('+base+'spot/'+s.id+(hand?'/'+hand:'')+'.md)');
   }
-  doc.push(reminder(v),notes,'[互動圖表]('+base+bountyPath(v)+')');
+  doc.push(reminder(v),notes(v),'[互動圖表]('+base+bountyPath(v)+')');
   return doc.filter(Boolean).join('\n\n');
 }
 
@@ -445,7 +450,7 @@ export function bountyLab(el,parts){
       </div>
       ${rotationPanel(v)}
       <details class="ko-evidence"><summary>逐手比較範圍與 EV</summary><div></div></details>
-      <div class="ko-foot"><p>${reminder(v)}</p><p>${notes}</p></div>`;
+      <div class="ko-foot"><p>${reminder(v)}</p><p>${notes(v)}</p></div>`;
     const panel=el.querySelector('.ko-evidence');
     panel.ontoggle=()=>{
       const body=panel.querySelector('div');

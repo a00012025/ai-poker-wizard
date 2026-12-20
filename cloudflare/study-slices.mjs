@@ -2,12 +2,13 @@ import {createHash} from 'node:crypto';
 import {decisionMenu} from './study-store.mjs';
 import {packStudy} from './study-wire.mjs';
 import {chipBook} from './study/opening-strategy.js';
+import {squeezeOpening} from './study/coverage.js';
 import {firstLadder} from './study/tool-starts.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
 import {callerIndex,matchupRoutes,sampleCounts,spreadIndex,spreadRoute} from './study/report-routes.js';
-import {reportArrivals} from './study/report-arrivals.js';
+import {reportArrivals,thinRaise} from './study/report-arrivals.js';
 import {priorDecision} from './study/seat-history.js';
 import {suitRows,suitOutcome} from './study/suit-rows.js';
 
@@ -42,6 +43,10 @@ function family(node){
     return [kind,[...stacks].sort((a,b)=>a-b)];
   }
   if(firstIn(node))return [openingSlice(node)];
+  // Keep the same opener and caller together across depths and third seats.
+  // Ordinary 3bet decisions at these depths do not need the squeeze grids.
+  const squeeze=squeezeOpening(node);
+  if(squeeze)return ['p-sq-'+squeeze.seats];
   return ['p-equal',depth];
 }
 
@@ -106,20 +111,24 @@ function preflopPart(kind,group,node){
   // Squeezes and responses to 3bets need none of those hand-level EVs.
   if(kind==='p-equal'){
     const active=node.line[0].split('-').filter(a=>a!=='F');
-    if(active.length===1)return '-defend';
+    if(active.length===1)return chipBook(node)==='single'?'-single':'-defend';
     // The jam explorer also needs the opener's response, but never the
     // squeezes, calls or non-all-in branches at the same stack depth.
     if(active.length===2&&active[0].startsWith('R')&&active[1]==='RAI')return '-jam';
     return '';
   }
-  if(!group.payout&&!group.timeline)return '';
-  // A timeline follows the same decision through the other stages. Split
-  // larger series by the seat that opened, including BB's side of the bet.
-  // A final-table rotation follows one stack across seats in a single view.
-  const opening=firstIn(node),part=opening?'-open':'-reply';
-  if(!group.timeline||group.weight<=cellsPerSlice||(opening&&group.rotates))return part;
-  const seat=opening?node.actor:node.positions[node.line[0].split('-').findIndex(code=>code!=='F')];
-  return part+(['CO','BTN','SB'].includes(seat)?'-late':'-early');
+  const large=group.weight>cellsPerSlice;
+  if(!large&&!group.payout&&!group.timeline)return '';
+  if(firstIn(node)){
+    // A final-table rotation follows one stack across seats in a single view.
+    if(!large||!group.timeline||group.rotates)return '-open';
+    return ['CO','BTN','SB'].includes(node.actor)?'-open-late':'-open-early';
+  }
+  if(!large)return '-reply';
+  // Keep each opener's prices and tournament stages together. Adjacent
+  // openers share a transfer for LJ/HJ and the paired CO/BTN shove view.
+  const opener=node.line[0].split('-').findIndex(code=>code!=='F');
+  return '-reply-'+Math.floor(opener/2);
 }
 
 const seatOrder=n=>JSON.stringify([n.positions,n.stacks]);
@@ -176,7 +185,8 @@ function groupNodes(files,decisions){
       const group=tables.get(key),{ids,weight,timeline}=group;
       if(size&&(kind==='b'||size+weight>cellsPerSlice)){index++;size=0;}
       group.rotates=timeline&&ids.some(([,n])=>firstIn(n)&&seatOrder(n)!==timeline);
-      for(const [id,n] of ids)chunks[id]=kind+'-'+index+preflopPart(kind,group,n);
+      const base=kind+'-'+index;
+      for(const [id,n] of ids)chunks[id]=kind==='b'?base:base+preflopPart(kind,group,n);
       if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files,layout);
       size+=Math.max(1,weight);
     }
@@ -252,13 +262,16 @@ export function sliceStudy(files){
   const tables=decisions.map(name=>files[name]);
   const callers=matches?.map(callerIndex(tables));
   const decision=id=>tables.find(t=>Object.hasOwn(t,id))?.[id];
-  const arrivals={};
-  if(spreadMenu.spreads)matches.forEach((m,i)=>{
+  const arrivals={},thinRaises={};
+  matches?.forEach((m,i)=>{
+    const caller=decision(callers[i]),raiser=decision(caller?.parent);
+    const info=thinRaise(m,caller,raiser);
+    if(info)thinRaises[i]=info;
+    if(!spreadMenu.spreads)return;
     const route=spreadRoute(m);
     const key=spreadMenu.spreads[route+'/ip']??spreadMenu.spreads[route+'/oop'];
     if(!key)return;
-    const caller=decision(callers[i]);
-    (arrivals[key]??={})[route]=reportArrivals(m,caller,decision(caller?.parent));
+    (arrivals[key]??={})[route]=reportArrivals(m,caller,raiser);
   });
   if(matches){
     meta.routes=matchupRoutes(matches);
@@ -321,7 +334,7 @@ export function sliceStudy(files){
   for(const [key,rows] of Object.entries(spreads))append(key,packStudy({[spreadName]:rows},{arrivals:arrivals[key]}));
   for(const [key,body] of Object.entries(bodies)){
     const report=body['matchups.json']&&{
-      callers,...spreadMenu,
+      callers,thinRaises,...spreadMenu,
       counts:sampleCounts(files['flops-data.json']),
     };
     append(key,packStudy(body,{actionCounts,report}));

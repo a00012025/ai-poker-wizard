@@ -1,9 +1,9 @@
 import {share} from './share.js';
 import tables from './icm.json' with {type:'json'};
 import {seats,selectControl} from './pair-grid.js';
-import {strategyPanel,strategyTables} from './strategy-panel.js';
+import {strategyPanel,strategyTables,finalCoverage,matchedDecision,finalSeats} from './strategy-panel.js';
 import {pressureStyle} from './pressure-style.js';
-import {pair,rivals} from './pressure-pair.js';
+import {pair,rivals,exposure} from './pressure-pair.js';
 import {mountRotation} from './seat-rotation.js';
 
 export {pair,rivals};
@@ -23,9 +23,10 @@ export function trajectory(rows,anchor){
     t.stacks.every((d,i)=>d===anchor.stacks[i])).sort((a,b)=>b.remaining-a.remaining);
 }
 
-export function finalTables(rows,field,shape,examples){
+export function finalTables(rows,field,shape,coverage){
   return rows.filter(t=>t.stage==='FT'&&t.field===field&&(shape==='all'||shape===t.shape)&&
-    (!examples||hasLines(t))).sort((a,b)=>mean(a)-mean(b));
+    (!coverage||coverage==='all'||(coverage==='open'||coverage==='replies'?
+      finalCoverage(t)[coverage]>0:hasLines(t)))).sort((a,b)=>mean(a)-mean(b));
 }
 
 function change(h,v,metric,list){
@@ -112,8 +113,6 @@ function duel(t,state){
   const {hero:h,villain:v,metric}=state;
   const a=t.stacks[h],b=t.stacks[v];
   const short=Math.min(...t.stacks.filter((_,i)=>i!==h&&i!==v));
-  const risk=a===b?'兩家等碼，輸的人出局。':
-    `${seats[a>b?v:h]} 輸了會出局，${seats[a>b?h:v]} 輸了還有 ${+Math.abs(a-b).toFixed(2)}bb。`;
   const seatOptions=Object.fromEntries(seats.map((p,i)=>[i,p+' '+t.stacks[i]+'bb']));
   const sides=[h,v].map((i,k)=>{
     const j=k?h:v;
@@ -125,19 +124,34 @@ function duel(t,state){
   return `<section class="risk-card">
     <h3>${metric==='rp'?'打光時，比 ChipEV 多需要多少勝率？':'輸掉的獎金期望是贏到的幾倍？'}</h3>
     <div class="risk-both">${sides[0]}<button type="button" data-reverse aria-label="交換視角" title="交換視角">⇄</button>${sides[1]}</div>
-    <p>${risk}其他六家裡，最短的有 ${short}bb。</p>
+    <p>${exposure(t,h,v)}其他六家裡，最短的有 ${short}bb。</p>
     <small>先忽略盲注和死錢。${short<Math.min(a,b)?'若這家短碼先出局，兩人都有機會多拿一階獎金。':''}</small>
     </section>`;
 }
 
 function selector(t,state,final){
   if(!final)return selectControl({track:t.track},'track','籌碼分布',tracks);
-  const rows=finalTables(tables,t.field,state.shape,state.examples);
-  const opts=Object.fromEntries(rows.map((x,i)=>[x.id,`${i+1} · 均 ${mean(x)}bb · ${Math.min(...x.stacks)}–${Math.max(...x.stacks)}bb${hasLines(x)?' · 附策略':''}`]));
-  const shapeOptions=Object.fromEntries(Object.entries(shapes).filter(([k])=>finalTables(tables,t.field,k,state.examples).length));
+  const rows=finalTables(tables,t.field,state.shape,state.coverage);
+  const opts=Object.fromEntries(rows.map((x,i)=>{
+    const {open,replies}=finalCoverage(x);
+    const hint=replies?' · 同價 '+replies:open?' · 同桌開池':hasLines(x)?' · 附策略':'';
+    return [x.id,`${i+1} · 均 ${mean(x)}bb · ${Math.min(...x.stacks)}–${Math.max(...x.stacks)}bb${hint}`];
+  }));
+  const shapeOptions=Object.fromEntries(Object.entries(shapes).filter(([k])=>finalTables(tables,t.field,k,state.coverage).length));
+  const coverage=Object.fromEntries(Object.entries({all:'全部配置',lines:'附翻前策略',open:'同桌開池',replies:'同價防守'})
+    .filter(([k])=>finalTables(tables,t.field,'all',k).length));
   return `${selectControl(t,'field','參賽人數',{1000:'1,000 人',200:'200 人'})}
     ${selectControl(state,'shape','籌碼分布',{all:'全部',...shapeOptions})}
+    ${selectControl(state,'coverage','資料範圍',coverage)}
     ${selectControl(t,'id',`決賽桌配置（${rows.length} 組）`,opts)}`;
+}
+
+function shortcut(t){
+  if(!hasLines(t))return '';
+  const {open,replies}=finalCoverage(t);
+  const items=[open&&open+' 席開池',replies&&replies+' 組同價防守'].filter(Boolean);
+  return `<button class="ft-shortcut" type="button" data-compare-final>
+    ${items.length?'對照 ChipEV · '+items.join('、'):'查看這桌的翻前策略'} ↓</button>`;
 }
 
 function lesson(final){
@@ -175,17 +189,15 @@ function board(t,final,state){
   const largest=Math.max(...t.stacks);
   const heights=t.stacks.map((s,i)=>`<button data-seat="${i}" aria-pressed="${h===i}" class="${v===i?'rival':''}"
       aria-label="觀察 ${seats[i]} ${s}bb"><span>${seats[i]}</span><b>${s}</b><i style="--stack:${s/largest*100}%"></i></button>`);
-  const examples=final&&finalTables(tables,t.field,'all',true).length?
-    `<label class="risk-check"><input type="checkbox" data-examples ${state.examples?'checked':''}> 只看附策略的配置</label>`:'';
   const opponentView=opponents(t,h,v,metric);
   return `<style>${pressureStyle}</style><section class="pressure">
     ${lesson(final)}
     <div class="risk-controls ${final?'final':''}">${selector(t,state,final)}
       ${selectControl(state,'metric','比較指標',labels)}
-      ${examples}
     </div>
     <div class="risk-stage"><strong>${final?shapes[t.shape]:stage(t)}</strong><span>點籌碼換位置 · 單位 bb</span></div>
     <div class="chip-sky">${heights.join('')}</div>
+    ${final?shortcut(t):''}
     <div class="risk-pair">${duel(t,state)}${final?opponentView:timeline(t,h,v,metric)}</div>
     ${final?'':`<details class="risk-extra" data-panel="rivals"><summary>比較 ${seats[h]} 面對七家的壓力</summary>${opponentView}</details>`}
     ${matrix(t,h,v,metric)}${explanation()}
@@ -200,11 +212,18 @@ export function explore(el,final,preset){
   if(!t){el.textContent='尚未收錄這個階段的完整配置。';return;}
   const strategy={spot:preset?.spot,hand:preset?.hand,metric:preset?.metric};
   const rotation={};
-  const state={hero:Number(preset?.hero??5),villain:Number(preset?.villain??7),metric:preset?.pressureMetric??'rp',examples:false,shape:'all'};
+  const state={hero:Number(preset?.hero??5),villain:Number(preset?.villain??7),metric:preset?.pressureMetric??'rp',coverage:'all',shape:'all'};
   function paint(){
     el.innerHTML=board(t,final,state);
     if(final)mountRotation(el.querySelector('.risk-rotation'),t,state.hero,state.villain,state.metric,rotation);
-    strategyPanel(el.querySelector('.risk-strategy'),t,state.hero,state.villain,final,strategy);
+    strategyPanel(el.querySelector('.risk-strategy'),t,state.hero,state.villain,final,strategy,spot=>{
+      if(!final)return;
+      const next=finalSeats(t,spot,state.villain);
+      if(!next||next[0]===state.hero&&next[1]===state.villain)return;
+      [state.hero,state.villain]=next;
+      refresh('.risk-strategy [data-filter=spot]');
+      return el.querySelector('.risk-strategy');
+    });
   }
   function setSeat(key,n){
     const other=key==='hero'?'villain':'hero';
@@ -221,6 +240,12 @@ export function explore(el,final,preset){
     const b=e.target.closest('.pressure button');
     if(!b)return;
     const d=b.dataset;
+    if(b.hasAttribute('data-compare-final')){
+      const title=el.querySelector('.risk-strategy h2');
+      title?.focus({preventScroll:true});
+      title?.scrollIntoView({block:'start'});
+      return;
+    }
     if(d.step)t=tables.find(x=>x.id===d.step);
     else if(d.seat)setSeat('hero',+d.seat);
     else if(d.rival)setSeat('villain',+d.rival);
@@ -244,13 +269,21 @@ export function explore(el,final,preset){
     else{
       const field=k==='field'?+value:t.field;
       if(k==='shape')state.shape=value;
-      if(e.target.hasAttribute('data-examples'))state.examples=e.target.checked;
-      if(!finalTables(tables,field,'all',true).length)state.examples=false;
-      if(!finalTables(tables,field,state.shape,state.examples).length)state.shape='all';
-      const rows=finalTables(tables,field,state.shape,state.examples);
+      if(k==='coverage')state.coverage=value;
+      if(!finalTables(tables,field,'all',state.coverage).length)state.coverage='all';
+      if(!finalTables(tables,field,state.shape,state.coverage).length)state.shape='all';
+      const rows=finalTables(tables,field,state.shape,state.coverage);
       t=rows.find(x=>x.stacks.join()===t.stacks.join())||rows.find(x=>x.track==='far')||rows[0];
     }
-    refresh(k?`[data-filter="${k}"]`:'[data-examples]');
+    if(final&&['field','id','shape','coverage'].includes(k)&&['open','replies'].includes(state.coverage)){
+      const spot=matchedDecision(t,state.hero,state.villain,state.coverage,strategy.spot);
+      const next=finalSeats(t,spot,state.villain);
+      if(next){
+        strategy.spot=spot;
+        [state.hero,state.villain]=next;
+      }
+    }
+    refresh(`[data-filter="${k}"]`);
   };
   paint();
 }

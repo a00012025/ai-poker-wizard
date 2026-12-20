@@ -38,13 +38,12 @@ test('a newly complete SB opening retains its exact K2o mixes across all payout 
   assert.ok(doc.includes('/study/'+path+')'));
 });
 
-test('K2o uses the detailed bubble BB defence, with only the remaining coarse rows marked approximate',()=>{
+test('K2o keeps the tiny PKO BB raise and the larger bubble raise in the exact payout rows',()=>{
   const path='payout/defend/BTN/K2o/raise/p25';
   const doc=payoutText(path.split('/'));
   assert.match(doc,/ICM 泡沫[^\n]*61\.9%[^\n]*38\.1%/);
-  assert.doesNotMatch(doc,/ICM 泡沫[^\n]*近似/);
-  assert.match(doc,/PKO 剩 25%[^\n]*近似/);
-  assert.doesNotMatch(doc,/ChipEV[^\n]*近似/);
+  assert.match(doc,/PKO 剩 25%[^\n]*棄牌 0\.0%[^\n]*跟注 99\.8%[^\n]*非全下加注 0\.2%[^\n]*直接推 0\.0%/);
+  assert.doesNotMatch(doc,/近似/);
   assert.ok(doc.includes('/study/'+path+')'));
 });
 

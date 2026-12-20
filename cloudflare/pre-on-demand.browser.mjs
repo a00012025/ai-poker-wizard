@@ -206,6 +206,77 @@ test('blind models and squeeze continuations retain the chosen hand across downl
   await page.locator('.tree-share [data-link^="/study/tree/d20-UTG-SB-3/"]').waitFor({state:'attached'});
 });
 
+test('one squeeze slice compares the chosen hand across opening prices and keeps its EV grid and share link',async t=>{
+  const path='extra/sq/sq30-CO-BTN-BB/A7o';
+  const {page,chunks,ready}=await open(t,path);
+  await ready(path,'A7o');
+  const area=page.locator('.sq-depths');
+  const fifty=area.locator('[data-sq="sq50-CO-BTN-BB"]');
+  const short=area.locator('[data-sq="sq20-CO-BTN-BB"]');
+  assert.equal(await short.count(),1);
+  assert.match(await short.innerText(),/2.*全下/);
+  assert.match(await area.innerText(),/短碼樹.*一般樹/s);
+  const cells=page.locator('.ev-matrix [data-hand]');
+  assert.equal(await cells.count(),169);
+  assert.equal(await page.locator('.ev-matrix [data-hand][aria-label*="EV"]').count(),169);
+  assert.match(await fifty.getAttribute('aria-label'),/2\.3bb.*A7o.*10\.4bb 18%/);
+  assert.match(await fifty.innerText(),/2\.3.*10\.4/s);
+  assert.match(await fifty.innerText(),/跟注.*82%/s);
+  const insight=await area.locator('.sq-reading').innerText();
+  assert.match(insight,/A7o/);
+  assert.match(insight,/30bb.*0\.002/);
+  assert.ok((await (await site.fetch(new Request(page.url()+'.md'))).text()).includes(insight));
+  const setup=page.locator('[data-filter=setup]');
+  await setup.selectOption('8bb');
+  assert.equal(await setup.inputValue(),'30bb');
+  assert.match(await page.locator('.sq-unavailable').innerText(),/8bb.*CO.*BTN.*BB/s);
+  assert.match(await page.locator('.sq-unavailable button').innerText(),/CO.*SB.*BB/);
+  await ready(path,'A7o');
+  assert.match(await area.innerText(),/跟注.*加注/s);
+  const pick=area.locator('select');
+  assert.equal(await pick.count(),1);
+  await area.locator('summary').click();
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await pick.evaluate(s=>s.parentElement.offsetHeight<=s.offsetHeight+1),'short hand menu keeps the title on one line');
+    assert.ok(await area.evaluate(el=>el.scrollWidth<=el.clientWidth&&
+      [...el.querySelectorAll('button')].every(b=>b.clientHeight>=44&&b.scrollWidth<=b.clientWidth)&&
+      [...el.querySelectorAll('.sq-switch span')].every(s=>s.scrollWidth<=s.clientWidth+1)));
+    assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
+  }
+  await fifty.hover();
+  const background=button=>button.evaluate(el=>getComputedStyle(el).backgroundColor);
+  assert.notEqual(await background(fifty),await background(area.locator('[aria-pressed=true]')),'hover must not look selected');
+  await fifty.press('Enter');
+  await ready('extra/sq/sq50-CO-BTN-BB/A7o','A7o');
+  assert.equal(await fifty.evaluate(b=>document.activeElement===b),true);
+  assert.ok(await area.locator('details').evaluate(el=>el.open));
+  await page.locator('.ev-matrix [data-hand=A3s]').click();
+  await ready('extra/sq/sq50-CO-BTN-BB/A3s','A3s');
+  assert.match(await area.locator('.sq-moves').innerText(),/全下 40\.5%/);
+  assert.match(await area.locator('.sq-moves').innerText(),/全下 0%.*0\.073/s);
+  assert.equal(await pick.inputValue(),'A3s');
+  await pick.selectOption('AA');
+  await ready('extra/sq/sq50-CO-BTN-BB/AA','AA');
+  assert.match(await area.locator('.sq-reading').innerText(),/AA/);
+  assert.match(await area.locator('.sq-moves').innerText(),/50bb.*10\.4bb.*3\.651bb/s);
+  assert.equal(await page.locator('.ev-matrix [data-hand=AA]').getAttribute('aria-pressed'),'true');
+  assert.ok(await area.locator('details').evaluate(el=>el.open));
+  await pick.selectOption('A3s');
+  await ready('extra/sq/sq50-CO-BTN-BB/A3s','A3s');
+  await short.click();
+  await ready('extra/sq/sq20-CO-BTN-BB/A3s','A3s');
+  assert.equal(await page.locator('.ev-matrix [data-hand][aria-label*="EV"]').count(),169);
+  assert.doesNotMatch(await short.getAttribute('aria-label'),/加到/);
+  assert.equal(await page.locator('.ev-matrix [data-hand=A3s]').getAttribute('aria-pressed'),'true');
+  await fifty.click();
+  await ready('extra/sq/sq50-CO-BTN-BB/A3s','A3s');
+  assert.equal(chunks.length,1,chunks.join(','));
+  await page.locator('[data-id="sq50-CO-BTN-BB-jam"]').click();
+  await ready('extra/sq/sq50-CO-BTN-BB-jam/A3s','A3s');
+  assert.equal(await area.count(),0);
+});
+
 test('the payout comparison switches among the six loaded models without a second round trip',async t=>{
   const path='payout/first/SB/all/raise/p25';
   const {page,chunks,ready}=await open(t,path);

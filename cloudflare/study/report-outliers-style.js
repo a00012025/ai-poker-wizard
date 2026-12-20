@@ -76,7 +76,7 @@ export const spreadCss=`
 .rsp-counts b{font:650 clamp(18px,2cqw,22px) var(--code);color:var(--fg)}
 .atlas .rsp-flow p{font-size:15px;margin:0;line-height:1.75}
 .rsp-each{display:grid;gap:7px;font-size:14px;margin-top:12px}
-.rsp-each>div{display:grid;grid-template-columns:5.8em minmax(0,1fr) 5em;gap:8px;align-items:center}
+.rsp-each>div{display:grid;grid-template-columns:5.8em minmax(0,1fr) 5.75em;gap:8px;align-items:center}
 .rsp-each>div:first-child{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
 .rsp-each>div:first-child span:last-child,.rsp-each b{color:var(--ip)}
 .rsp-each b{text-align:right;white-space:nowrap;font:600 13px var(--code)}

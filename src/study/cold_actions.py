@@ -6,9 +6,9 @@ from math import fsum, isclose, isfinite
 from src.gtow.solution_url import _root_solution_url, build_solution_url
 from src.hands.position_constants import POSITION_ORDER
 from src.hands.preflop import replay_actors
-from src.solver.strategy import HAND_TO_169, _CLASS_INDICES, _player_info
+from src.solver.strategy import _CLASS_INDICES, HAND_TO_169, _player_info
 from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE
-from src.study.branches import Branch, EMPTY, SB_FIRST, _actor, _validate
+from src.study.branches import EMPTY, SB_FIRST, Branch, _actor, _validate
 from src.study.depths import permits_open
 from src.study.expand_tables import (
     Table,
@@ -163,16 +163,21 @@ def _bb_option(actor, line):
     return actor == "BB" and line == SB_FIRST + "-C"
 
 
-def _valid_mix(task, values, weight):
+def _valid_mix(task, values, weight, *, conditional=False):
     # After a small-blind completion the export gives BB action weights
     # summing to its reported range (e.g. 0.9321 for 32o with 160 left).
     # Preserve those weights rather than silently rescaling the solver rows.
     if _bb_option(task.actor, task.line):
+        # Some FT solutions instead give conditional rates for every hand.
+        # A single convention must hold across the entire node, including
+        # the five-decimal rounding of published hand rows.
+        if conditional:
+            return isclose(fsum(values), 1, abs_tol=len(values) * 0.000005 + 1e-7)
         return isclose(fsum(values), weight, abs_tol=1e-9)
     return isclose(fsum(values), 1, abs_tol=len(values) * 0.00005 + 1e-9)
 
 
-def _check_rows(task, raw):
+def _check_rows(task, raw, *, conditional=False):
     rows = raw["action_solutions"]
     reach = _player_info(raw, task.actor)["range"]
     if len(reach) != 169 or not all(0 <= w <= 1.0002 for w in reach):
@@ -192,7 +197,7 @@ def _check_rows(task, raw):
     # The source stores class strategies to four decimal places.
     for i, weight in enumerate(reach):
         if weight >= _CUTOFF and not _valid_mix(
-            task, [row["strategy"][i] for row in rows], weight
+            task, [row["strategy"][i] for row in rows], weight, conditional=conditional
         ):
             raise ValueError(f"Invalid class mix at {task.id}")
     return max(reach)
@@ -230,7 +235,7 @@ def _check_menu(task, node):
         raise ValueError(f"Missing BB check at {task.id}")
 
 
-def _check_details(task, node):
+def _check_details(task, node, *, conditional=False):
     params = task.params
     url = (
         build_solution_url({**params, "history_spot": len(task.line.split("-"))}, "")
@@ -253,7 +258,7 @@ def _check_details(task, node):
             not all(map(isfinite, hand["ev"]))
             or not all(0 <= f <= 1 for f in freq)
             or not _CUTOFF <= weight <= 1.0002
-            or not _valid_mix(task, freq, weight)
+            or not _valid_mix(task, freq, weight, conditional=conditional)
             or not isclose(100 * hand["reach"], node["mass"][i], abs_tol=0.501)
             or not cell.isdigit()
             or int(cell) >= len(freq)
@@ -262,7 +267,7 @@ def _check_details(task, node):
             raise ValueError(f"Invalid stored hand at {task.id} {name}")
 
 
-def _check_node(table, task, node, parent, *, full):
+def _check_node(table, task, node, parent, *, full, require_min_open=True):
     _validate(task, node, parent or node)
     if (
         node["gametype"] != table.tree
@@ -284,7 +289,7 @@ def _check_node(table, task, node, parent, *, full):
     if not task.line.strip("F-") and task.actor != "SB":
         if not permits_open(node["actions"]):
             raise ValueError(f"Unexpected non-blind limp at {task.id}")
-        if task.actor in ("UTG", "CO", "BTN") and not any(
+        if require_min_open and task.actor in ("UTG", "CO", "BTN") and not any(
             a["code"] == "R2" and not a["jam"] and a["freq"] > 0
             for a in node["actions"]
         ):
@@ -624,9 +629,9 @@ class ColdQueue:
         self.nodes[task.id] = node
         return node
 
-    def _read(self, table, task, raw):
+    def _read(self, table, task, raw, *, conditional=False):
         _check_game(table, task, raw)
-        weight = _check_rows(task, raw)
+        weight = _check_rows(task, raw, conditional=conditional)
         node = extract(raw, task.params, task.parent)
         node["hands"] = examples(raw, task.actor, complete=True)
         if weight >= _CUTOFF:

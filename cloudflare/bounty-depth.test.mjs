@@ -4,6 +4,8 @@ import {bountyCourse} from './study/content/pko/bounty-course.js';
 import {payout} from './study/content/pko/payout.js';
 import {blinds} from './study/content/preflop/blinds.js';
 import nodes from './study/data.js';
+import showdown from './study/showdown.json' with {type:'json'};
+import {classes} from './study/hand-classes.js';
 
 const lessons=[...bountyCourse,payout.find(l=>l.id==='pko-cover'),blinds.find(l=>l.id==='blind-bounty')];
 function values(id,index){
@@ -56,10 +58,63 @@ test('after a squeeze the opener and the cold caller face different decisions an
 
 test('blind limp-jams account for the initial limp before applying hand-specific shove frequency',()=>{
   assert.deepEqual(values('bounty-blind-king',1),[0,4.69,1.37,0]);
-  assert.deepEqual(values('bounty-blind-king',2),[47.7,49.2,50.5,47.7]);
+  assert.deepEqual(values('bounty-blind-king',2),[47.7,49.2,50.5,47.5]);
   assert.deepEqual(values('bounty-blind-king',3),[.1745,.03398,.02339]);
   assert.deepEqual(values('blind-bounty',2),[5.96,0,2.24,4.69]);
   assert.deepEqual(values('blind-bounty',3),[36.9,38.5,40.2]);
+});
+
+// Fix the big blind's two cards, enumerate legal SB suits and weigh each
+// class once by its actual limp reach and subsequent 34bb jam frequency.
+function blindEquity(id,hand){
+  const sample=nodes[id],i=sample.actions.findIndex(a=>a.code==='R34');
+  const cards=[hand[0]+'s',hand[1]+(hand[2]==='s'?'s':'d')];
+  const equity=showdown.matrix[classes.indexOf(hand)];
+  let weight=0,won=0,pairs=0;
+  for(const [j,h] of classes.entries()){
+    const detail=sample.hands[h];
+    if(!detail){
+      assert.equal(sample.mass[j],0,h);
+      continue;
+    }
+    let legal=0,total=0;
+    for(const x of 'cdhs')for(const y of 'cdhs'){
+      if(h.length===2?x>=y:h[2]==='s'?x!==y:x===y)continue;
+      total++;
+      if(!cards.includes(h[0]+x)&&!cards.includes(h[1]+y))legal++;
+    }
+    const w=detail.reach*legal/total*detail.freq[i];
+    weight+=w;
+    won+=w*equity[j]/10000;
+    if(h.length===2)pairs+=w;
+  }
+  return {equity:100*won/weight,pairs:100*pairs/weight};
+}
+
+test('after card removal, pocket pairs displace weak aces in the PKO shove against ATo',()=>{
+  const samples=['bi25a-C-R3.25','bp25-C-R3.25'].map(id=>blindEquity(id,'ATo'));
+  assert.deepEqual(samples.map(s=>+s.equity.toFixed(6)),[50.461587,47.474995]);
+  const shares=samples.map(s=>s.pairs.toFixed(2)+'%');
+  assert.deepEqual(shares,['0.06%','71.29%']);
+  const article=lessons.find(l=>l.id==='bounty-blind-king');
+  const body=article.sections[2].paragraphs.join(' ');
+  for(const s of [...shares,...samples.map(s=>s.equity.toFixed(1)+'%')])assert.ok(body.includes(s),s);
+  assert.deepEqual(values(article.id,2).slice(-2),samples.map(s=>+s.equity.toFixed(1)));
+});
+
+test('complete PKO responses no longer claim that some frequencies came from a rounded grid',()=>{
+  for(const [id,section,point,action] of [
+    ['bounty-lj-width',2,'p25-BB-LJ','C'],
+    ['bounty-squeeze-ace',2,'sqp25-BTN-SB-BB','R34'],
+    ['bounty-blind-king',2,'bp25-C-R3.25','R34'],
+    ['blind-bounty',3,'bp25-C-R3.25-R34','C'],
+  ]){
+    const n=nodes[point],i=n.actions.findIndex(a=>a.code===action);
+    const allowed=classes.filter((h,j)=>n.mass[j]>0);
+    assert.ok(allowed.length>0&&allowed.every(h=>Number.isFinite(n.hands[h]?.freq[i])),point);
+    const body=lessons.find(l=>l.id===id).sections[section].paragraphs.join(' ');
+    assert.doesNotMatch(body,/取整|約略比例|5 個百分點/,id);
+  }
 });
 
 test('cover changes the chips left after a loss while the CO can still add suited connectors',()=>{

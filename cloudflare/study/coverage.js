@@ -1,4 +1,4 @@
-import {bookTitle} from './opening-strategy.js';
+import {bookTitle,chipBook} from './opening-strategy.js';
 
 const labels={
   first:'未開池，含 SB',open:'非盲位開池後的首次回應',blind:'盲注戰後續',
@@ -16,6 +16,18 @@ export function category(line){
   if(active.includes('C'))return 'multi';
   if(actions.length<8)return 'cold';
   return active.length===2?'three':'four';
+}
+
+// Only the first squeeze after one non-all-in open and one flat. A return
+// to the opener or a later call is a different decision, even at equal depth.
+// Seat indexes are stable across prices, legacy IDs and new branch IDs.
+export function squeezeOpening(n){
+  if(n.board||chipBook(n)!=='multi'||!n.stacks.every(d=>d===n.depth))return;
+  const codes=n.line[0].split('-');
+  const active=codes.filter(code=>code!=='F');
+  if(active.length!==2||!active[0].startsWith('R')||active[1]!=='C')return;
+  const price=Number(active[0].slice(1));
+  if(price>0&&price<n.depth)return {seats:codes.indexOf(active[0])+'-'+codes.indexOf('C'),price};
 }
 
 export function census(nodes){

@@ -15,6 +15,8 @@ import {preflop} from './preflop.js';
 import {reraises} from './reraises.js';
 import {singleOpeningLessons} from './single-opening-lessons.js';
 import {smallBlind} from './small-blind.js';
+import {squeezeThirtyFive} from './squeeze-thirty-five.js';
+import {squeezeThirty} from './squeeze-thirty.js';
 import {squeeze} from './squeeze.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdShortLessons} from './third-short-lessons.js';
@@ -54,6 +56,10 @@ export const topics=[
     name:'盲注戰的再加注',summary:'小盲補盲再加注，大盲還能怎麼回應？從 JJ、同花連張到 AQ，看看哪一步該把籌碼放完。'},
   {key:'squeeze-depth',list:squeeze,
     name:'多人擠壓',summary:'開池、平跟，第三家怎麼 squeeze？換到前兩家的位置想一次。'},
+  {key:'squeeze-thirty-ak',list:squeezeThirty,
+    name:'30bb 的 56 組擠壓對局',summary:'先找 AKs 跟 AKo 會分開打的原因。再固定同一手牌，輪流換開池、跟注和擠壓的位置，看哪些組合從跟注變成小加或全下。'},
+  {key:'squeeze-thirty-five-ten',list:squeezeThirtyFive,
+    name:'從 30bb 到 35bb，哪些牌反而更想推？',summary:'56 組位置裡，有 51 組擠壓全下減少。先找 T9s 逆著走的條件，再從 KQs 和 55 看整體頻率掩蓋了哪些換牌。'},
   {key:'deep-button-aq',list:deepReraises,
     name:'4bet 和 5bet 之後',summary:'從 60bb 的 AQ 跟到 100bb 的再加注。先看誰願意接全下，再換到另一邊，算清楚加到 40bb 和直接推的差別。'},
   {key:'third-cold-blinds',list:thirdColdLessons,

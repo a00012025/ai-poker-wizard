@@ -380,7 +380,10 @@ export function unpackStudy(text,memo,pause){
       Object.defineProperty(matches,'$spreads',{value:report.spreads});
       Object.defineProperty(plain,'$paths',{value:report.paths});
     }
-    matches.forEach((row,i)=>Object.defineProperty(row,'$caller',{value:report.callers[i]}));
+    matches.forEach((row,i)=>Object.defineProperties(row,{
+      $caller:{value:report.callers[i]},
+      $thinRaise:{value:report.thinRaises?.[i]??null},
+    }));
   }
   if(meta){
     // Preserve the original field order, including slots still to arrive.

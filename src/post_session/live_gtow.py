@@ -200,7 +200,9 @@ def owner_session(owner: str):
     return token_scope(credentials.access_token, credentials.client_id, user_id)
 
 
-def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | list[dict] | None:
+def _fetch_for_user(
+    user_id: int, endpoint: str, params: dict, *, retry_report: bool = True,
+) -> dict | list[dict] | None:
     """Bypass shared cache for direct queries on the verified user's session."""
     from src.gtow.api import API_BASE, _get_with_retry
 
@@ -211,7 +213,7 @@ def _fetch_for_user(user_id: int, endpoint: str, params: dict) -> dict | list[di
             "spot-solution": "/v4/solutions/spot-solution/"}[endpoint]
     with owner_session(str(user_id)):
         if endpoint == "aggregated-report":
-            response = _get_with_retry(API_BASE + path, params, post_json=True)
+            response = _get_with_retry(API_BASE + path, params, post_json=True, retry=retry_report)
         else:
             response = _get_with_retry(API_BASE + path, params)
         if response.status_code == 403:

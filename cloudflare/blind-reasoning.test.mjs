@@ -28,6 +28,9 @@ function compare(id,hand,cases,expected){
 
 test('an 8bb BB can fold Q3o versus an open shove and shove it versus a limp',()=>{
   compare('blind-entry','Q3o',[['c8-BB-SB','F'],['c8-BB-limp','RAI']],[100,100]);
+  compare('blind-entry','Q3o',[['c8-BB-SB','C','F'],['c8-BB-limp','RAI','X']],[-.126,.006]);
+  const line=blinds.find(l=>l.id==='blind-entry').sections[0].paragraphs.find(p=>p.includes('Q3o'));
+  assert.ok(line.includes('0.006bb'));
 });
 
 test('25bb T9s gets a free flop after most completes but also faces a close call versus a direct shove',()=>{
@@ -37,6 +40,8 @@ test('25bb T9s gets a free flop after most completes but also faces a close call
 test('a 10bb BB can isolate and release 96o, while Q9o still calls the limp shove',()=>{
   compare('limp-short','96o',[['c10-BB-limp','R2.5'],['bc10-C-R2.5-RAI','C','F']],[14.5,-.87]);
   compare('limp-short','Q9o',[['bc10-C-R2.5-RAI','C','F'],['bc10-C-R4-RAI','C','F']],[.892,2.598]);
+  compare('limp-short','J3o',[['bc10-C-R2.5-RAI','C','F'],['bc10-C-R4-RAI','C','F']],[-1.023,.14]);
+  compare('limp-short','J3o',[['bc10-C-R2.5-RAI','C'],['bc10-C-R4-RAI','C']],[0,100]);
 });
 
 test('leaving a 20bb BB the last raise allows QJo to attack the small raise but not call the shove',()=>{

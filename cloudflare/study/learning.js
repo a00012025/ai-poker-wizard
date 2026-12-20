@@ -20,7 +20,16 @@ export function focusHand(lesson,hands){
 // the author's example at each step, then a hand that reaches every sample.
 export function lessonExample(lesson,group){
   const common=Object.keys(group[0].hands).find(h=>group.every(n=>n.hands[h]?.reach>=.1));
-  return node=>focusHand(lesson,node.hands)||common||initialClass(node);
+  const overrides=new Map();
+  if(lesson.focusByNode){
+    const ids=lessonSequence(lesson);
+    for(const [id,hand] of Object.entries(lesson.focusByNode)){
+      const node=group[ids.indexOf(id)];
+      if(!(node?.hands[hand]?.reach>0))throw Error('Unavailable example '+id+' '+hand);
+      overrides.set(node,hand);
+    }
+  }
+  return node=>overrides.get(node)||focusHand(lesson,node.hands)||common||initialClass(node);
 }
 
 // BTN 66 faces an 8bb squeeze. Relative to folding, the BTN risks another 23bb.

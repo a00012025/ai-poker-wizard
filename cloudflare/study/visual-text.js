@@ -8,7 +8,7 @@ import {seats} from './pair-grid.js';
 import {families} from './flops.js';
 import {pair,trajectory,pressurePreset} from './pressure.js';
 import {rotationText} from './seat-rotation.js';
-import {baseline} from './strategy-panel.js';
+import {baseline,selection,strategyLines,finalSeats} from './strategy-panel.js';
 import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
 import {comboMass,curveCaution,curveMethod,weightPercent} from './equity-note.js';
 import {inDeal,dealPhases,pairedView,tailMass} from './deal-projection.js';
@@ -17,7 +17,7 @@ import {replyViewText} from './reply-flow.js';
 import {priorPrice,replySizes,trailPrice} from './reply-sizes.js';
 import {suitText} from './suit-action.js';
 import {equityInsight} from './spectrum.js';
-import {initiative,lookup,spr,reportSample,reportTrend} from './matchups.js';
+import {initiative,lookup,spr,reportSample,reportTrend,raiseNote} from './matchups.js';
 import {hasSpread,reportHash,reportMetrics,reportPreset} from './links.js';
 import {distribution,spreadText} from './report-outliers.js';
 
@@ -60,7 +60,8 @@ function pressureText(parts){
         trajectory(tables,t).map(x=>[stageText(x),x.remaining,...values(x,h,v),...values(x,v,h)])));
   }
   const rows=[];
-  for(const [key,nodeId] of Object.entries(t.lines)){
+  const menu=strategyLines(t,final);
+  for(const [key,nodeId] of Object.entries(menu)){
     for(const k of [nodeId,baseline(t,key)]){
       if(!k)continue;
       const n=nodes[k];
@@ -69,8 +70,17 @@ function pressureText(parts){
     }
   }
   if(rows.length){
-    output.push('## 同桌翻前行動',chips+order+'全範圍頻率以到達該決策點為條件。僅列有解的節點和八家籌碼相符的 ChipEV 對照，允許的尺寸可能不同。',
+    output.push('## 同桌翻前行動',chips+order+'全範圍頻率以到達該決策點為條件。'+
+      (final?'ChipEV 採同一座位順序與籌碼的單一尺寸解，防守只比對相同的開池價格與全下類別。':'僅列有解的節點和八家籌碼相符的 ChipEV 對照，允許的尺寸可能不同。'),
       md(['計分','行動者','翻前歷史','行動分配','來源'],rows));
+    if(final){
+      const {spot}=selection(t,h,v);
+      const n=nodes[menu[spot]];
+      if(n.actor===seats[h]&&finalSeats(t,spot,v)?.[1]===v&&baseline(t,spot)){
+        const metric=h>v?'call':'raise';
+        output.push(`[比較這組對位的 ChipEV 和 ICM](${site}/strategy/${id}/${h}/${v}/${spot}/all/${metric}.md)`);
+      }
+    }
   }
   output.push('[互動壓力圖]('+[site,...parts].join('/')+')');
   return output.join('\n\n');
@@ -150,7 +160,7 @@ function reportText(parts){
   const url=mark=>site+reportHash(m,role,family,metric,mark).replace('#matchups/','/report/');
   const extra=view?[spreadText(view,mark=>url(mark)+'.md')]:
     hasSpread(m,role)?['[比較同一家族的下注率分布與實際牌面]('+url('mean')+'.md)']:[];
-  const trend=reportTrend(m,role,family,metric);
+  const trend=reportTrend(m,role,family,metric),warning=raiseNote(m);
   const p=m[role],g=p.groups[family];
   const group=reportSample(family);
   const title=family==='all'?'全部翻牌':families[family];
@@ -162,6 +172,7 @@ function reportText(parts){
     }));
   return [
     `# 翻牌報表 · ${title} · ${depth}bb ${opener} × ${defender} ${pot}`,
+    ...(warning?[warning]:[]),
     `${p.actor} 的${reportMetrics[metric]}為 ${g[metric]}%，全部翻牌平均為 ${p.groups.all[metric]}%。`,
     `${chips}${order}ChipEV。翻後單挑，翻前最後加注者為 ${initiative(m)}。${historyText(m)}，${role==='ip'?m.oop.actor+' 過牌，':''}輪到 ${p.actor}（${role.toUpperCase()}）。`,
     `這組有 ${group.n.toLocaleString('en-US')} 類、${group.count.toLocaleString('en-US')} 種實體翻牌。每份完整報表使用 1,755 類，還原花色組合數加權，未按手牌移除或 OOP 過牌率加權。OOP 先行，IP 只看面對過牌的節點。`,

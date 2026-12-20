@@ -2,14 +2,9 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 
-from src.gtow.api import get_spot_solution
-from src.gtow.owner_token import bootstrap_owner_db_token
-from src.post_session.live_gtow import LiveGTOW
 from src.study.matchups import current_tree, matchup, pending, selected_paths
-from src.study.report_pacing import paced
 
 STUDY = Path("cloudflare/study")
 
@@ -27,7 +22,6 @@ def main():
     )
     parser.add_argument("--rebuild", action="store_true")
     args = parser.parse_args()
-    reports = json.loads((STUDY / "flops-data.json").read_text())
     target = STUDY / "matchups.json"
     output = (
         [] if args.rebuild or not target.exists() else json.loads(target.read_text())
@@ -41,41 +35,43 @@ def main():
             )
         print(json.dumps(list(pending(lines, output)), indent=2))
         return
-    bootstrap_owner_db_token()
-    owner = int(os.environ["GTOW_USER_ID"])
+    from src.study.access import report_session
 
-    def throttle(delay):
-        print(f"429 · waiting {delay:g}s before retrying this query", flush=True)
-
-    source = LiveGTOW(fetch=paced(LiveGTOW().fetch, notify=throttle))
-    if args.depth_examples:
-        base = {}
-        for filename in ("nodes", "depths", "blinds"):
-            base.update(json.loads((STUDY / f"{filename}.json").read_text()))
-        lines.extend(
-            selected_paths(
-                [10, 12, 14, 17, 25, 35, 40, 60, 100],
-                base,
-                paced(get_spot_solution, notify=throttle),
+    reports = json.loads((STUDY / "flops-data.json").read_text())
+    with report_session() as (owner, source):
+        if args.depth_examples:
+            lines.extend(depth_examples())
+        for line in pending(lines, output):
+            item = matchup(source, owner, line, reports)
+            output.append(item)
+            print(
+                len(output),
+                item["depth"],
+                item["opener"],
+                item["defender"],
+                item["pot"],
+                *[item[r].get("status", "ok") for r in ("oop", "ip")],
+                flush=True,
             )
-        )
-    for line in pending(lines, output):
-        item = matchup(source, owner, line, reports)
-        output.append(item)
-        print(
-            len(output),
-            item["depth"],
-            item["opener"],
-            item["defender"],
-            item["pot"],
-            *[item[r].get("status", "ok") for r in ("oop", "ip")],
-            flush=True,
-        )
-        tmp = target.with_suffix(".tmp")
-        tmp.write_text(
-            json.dumps(output, allow_nan=False, separators=(",", ":")) + "\n"
-        )
-        tmp.replace(target)
+            tmp = target.with_suffix(".tmp")
+            tmp.write_text(
+                json.dumps(output, allow_nan=False, separators=(",", ":")) + "\n"
+            )
+            tmp.replace(target)
+
+
+def depth_examples():
+    from src.gtow.api import get_spot_solution
+    from src.study.report_pacing import paced
+
+    base = {}
+    for filename in ("nodes", "depths", "blinds"):
+        base.update(json.loads((STUDY / f"{filename}.json").read_text()))
+    return selected_paths(
+        [10, 12, 14, 17, 25, 35, 40, 60, 100],
+        base,
+        paced(get_spot_solution, stop_on_429=True),
+    )
 
 
 if __name__ == "__main__":
