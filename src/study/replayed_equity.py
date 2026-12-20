@@ -5,6 +5,8 @@ from math import isclose
 from src.study.equity import _legal_combos
 from src.study.deals import _verify_total
 
+_TURN_LEAD = ("MTTGeneral", 50.125, "F-F-F-F-F-R2.3-F-C", "7d6c5c9c", "X-R3.35-C", "R2.55")
+
 # Each entry locks the unaltered source and the independently enumerated
 # probability. Unknown discrepancies continue to fail the normal validation.
 # Audit all 990 flop runouts or 44 rivers per compatible pair, including splits.
@@ -38,12 +40,19 @@ _REVIEWED = {
         {"BTN": 0.580985024, "BB": 0.419015},
         {"BTN": 0.5809850240915049, "BB": 0.41901497590849474},
     ),
+    # 276,438 pairs after BB leads 2.55bb. The source totals sum to
+    # 0.999998668. KdJc crosses the 26.5% boundary on exact enumeration.
+    _TURN_LEAD: (
+        {"BB": 0.557726886, "BTN": 0.442271782},
+        {"BB": 0.5577267704277908, "BTN": 0.44227322957220955},
+    ),
 }
 _FIELDS = ("gametype", "depth", "preflop_actions", "board", "flop_actions", "turn_actions")
 
 
 def replay_reviewed(raw, params, calculate):
-    review = _REVIEWED.get(tuple(params.get(k) for k in _FIELDS))
+    key = tuple(params.get(k) for k in _FIELDS)
+    review = _REVIEWED.get(key)
     if not review or not raw:
         return raw
     reported, checked = review
@@ -54,13 +63,18 @@ def replay_reviewed(raw, params, calculate):
     board = params["board"]
     if raw["game"]["board"] != board:
         raise ValueError("Different board for equity replay")
-    hands = {}
+    hands, invalid = {}, {}
     for seat, player in zip(pos, players, strict=True):
         hands[seat] = {hand: (i, weight) for i, hand, weight, _ in _legal_combos(player, board)}
-        for i, _ in hands[seat].values():
+        for hand, (i, reach) in hands[seat].items():
             eq = player["hand_eqs"][i]
             if type(eq) not in (int, float) or not -1e-6 <= eq <= 1.000001:
-                raise ValueError("Invalid provider equity before replay")
+                invalid[seat, hand] = (eq, reach)
+    # The only reviewed overrun is an unbeatable nine-high straight flush.
+    # Require its exact source cell, then verify the replay gives it every pot.
+    expected = {("BTN", "8c7c"): (1.00000632, 0.448000013828)} if key == _TURN_LEAD else {}
+    if invalid != expected:
+        raise ValueError("Invalid provider equity before replay")
 
     result = calculate({
         "board": board,
@@ -83,6 +97,8 @@ def replay_reviewed(raw, params, calculate):
             value = values[hand]
             if type(value) not in (int, float) or not 0 <= value <= 1:
                 raise ValueError("Invalid replay equity")
+            if (seat, hand) in invalid and value != 1:
+                raise ValueError("Expected the reviewed straight flush to win every river")
             cells[i] = value
             row.append([hand, reach, value])
         rows.append(row)
