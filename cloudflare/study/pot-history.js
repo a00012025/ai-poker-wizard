@@ -76,6 +76,7 @@ export function potGuide(plan,open=false){
     <button type="button" data-pot-toggle aria-expanded="${open}">底池拆解 ${icon('down',16)}</button></div>
     <div class="pot-history" ${open?'':'hidden'}>
       <p>${blinds}</p>
+      <p>桌上的籌碼依這一街累計投入的金額分段堆高。側邊的色帶方便比較大小，頂面顯示行動顏色。每次實際放了多少 bb，可以看下表。</p>
       <div class="payment-head"><span>點行動重看</span><span>這次投入</span><span>底池</span></div>
       ${streets.map(s=>`${s.street?'<strong>'+title(s)+'</strong>':''}
         ${paid.filter(p=>p.street===s.street).map(r=>payment(r,final)).join('')}`).join('')}

@@ -3,6 +3,7 @@ import {bookTitle,chipBook} from './opening-strategy.js';
 import {actionColor} from './action-colors.js';
 import {icon} from './navigation.js';
 import {potGuide,potNavigator} from './pot-history.js';
+import {fallingChips,wager} from './chip-stack.js';
 import {planReplay,tableMotion} from './replay-motion.js';
 
 export function sceneAt(node,step){
@@ -11,7 +12,14 @@ export function sceneAt(node,step){
 }
 
 const move=seat=>seat.action?actionColor(seat.action):'var(--dim)';
-const label=seat=>seat.out?'棄牌':seat.action?.verb||seat.behind+'bb';
+function label(seat){
+  if(seat.out)return '棄牌';
+  const action=seat.action;
+  if(!action)return seat.behind+'bb';
+  if(action.code==='C')return (action.verb==='補盲'?'補到':'跟到')+seat.paid+'bb';
+  if(action.jam)return '全下'+seat.paid+'bb';
+  return action.verb;
+}
 const note=(node,opening)=>opening?'點座位試試看':new Set(node.stacks).size===1?'起始每家 '+node.depth+'bb':'各家後手';
 const lastAction=scene=>scene.last?describe(scene.last):'翻前開始';
 
@@ -54,8 +62,8 @@ function tableScene(scene,opening){
     <div class="turn-spark" aria-hidden="true"></div>
     <ol class="places">${seatHTML}</ol>
     <div class="chip-layer" aria-hidden="true">${seats.map((s,i)=>
-      `<i class="wager w${slots[i]}${s.paid?' posted':''}" style="--move:${move(s)}"></i>`).join('')}
-      <i class="flying-chip"></i><i class="flying-chip"></i><i class="flying-chip"></i>
+      `<i class="wager w${slots[i]}${s.paid?' posted':''}" data-paid="${s.paid}" style="--move:${move(s)}">${wager(s.paid)}</i>`).join('')}
+      ${fallingChips}
     </div>
   </div>`;
 }
@@ -197,6 +205,10 @@ function tableView(el,opening){
         place.classList.toggle('out',s.out);
         if(prior?.seats[i]===s)return;
         backs[i].classList.toggle('folded',s.out);
+        if(chips[i].dataset.paid!==String(s.paid)){
+          chips[i].dataset.paid=s.paid;
+          chips[i].innerHTML=wager(s.paid);
+        }
         chips[i].classList.toggle('posted',s.paid>0);
         chips[i].style.setProperty('--move',move(s));
         place.style.setProperty('--move',move(s));

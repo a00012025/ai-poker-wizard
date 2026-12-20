@@ -181,7 +181,7 @@ test('replaying keeps the table, seats and controls mounted while the folded han
   assert.equal(await page.locator('.place.out').count(),5);
 });
 
-test('chips travel from the acting seat, pause mid-flight, and disappear on a scenario change',async t=>{
+test('chips drop from above the wager, pause mid-flight, and disappear on a scenario change',async t=>{
   const page=await openTable(t,1280);
   for(const width of [540,768,1140,1280]){
     await page.setViewportSize({width,height:850});
@@ -202,14 +202,15 @@ test('chips travel from the acting seat, pause mid-flight, and disappear on a sc
   assert.ok(atStart.x+atStart.width<=name.x);
   await page.clock.runFor(110);
   const inFlight=await chip.boundingBox();
-  assert.ok(inFlight.x+inFlight.width/2<atStart.x+atStart.width/2);
+  assert.ok(Math.abs(inFlight.x+inFlight.width/2-atStart.x-atStart.width/2)<1);
+  assert.ok(inFlight.y+inFlight.height/2>atStart.y+atStart.height/2);
   await click(page,'play');
   await page.clock.runFor(360);
   assert.deepEqual(await chip.boundingBox(),inFlight);
   await scrub(page,3.18);
   const blindStart=await chip.boundingBox();
   await scrub(page,3.4);
-  assert.ok((await chip.boundingBox()).y<blindStart.y);
+  assert.ok((await chip.boundingBox()).y>blindStart.y);
   await scrub(page,7.59);
   await page.locator('.table-scene').evaluate(el=>el.scrollIntoView({block:'center'}));
   const belowText=await page.locator('.table-scene').evaluate(table=>{
@@ -228,6 +229,64 @@ test('chips travel from the acting seat, pause mid-flight, and disappear on a sc
   assert.match(await page.locator('.community').innerText(),/K🔷/);
   assert.equal(await page.locator('.place.acting b').innerText(),'BB');
   assert.equal(await chip.isVisible(),false);
+});
+
+
+test('every seat drops mixed chip stacks onto its own wager at the actual street total',async t=>{
+  const page=await openTable(t,320);
+  const stacks=()=>page.locator('.wager.posted').evaluateAll(els=>els.map(el=>{
+    const disks=[...el.querySelectorAll('.token')];
+    const bounds=el.getBoundingClientRect();
+    return {
+      amount:Number(el.dataset.paid),height:bounds.height,count:disks.length,
+      rim:new Set(disks.map(x=>getComputedStyle(x).backgroundColor)).size,
+      levels:disks.map(x=>x.getBoundingClientRect().y),
+    };
+  }));
+  const motion=async x=>{
+    await scrub(page,x);
+    return page.locator('.table-scene').evaluate(root=>{
+      const active=[...root.querySelectorAll('.place')].findIndex(p=>p.classList.contains('acting'));
+      const wager=root.querySelectorAll('.wager')[active].getBoundingClientRect();
+      const drops=[...root.querySelectorAll('.flying-chip')].filter(c=>getComputedStyle(c).visibility==='visible');
+      const pos=drops.map(c=>c.getBoundingClientRect());
+      return {offsets:pos.map(c=>c.x+c.width/2-wager.x-wager.width/2),bottom:pos[0]?.bottom};
+    });
+  };
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:850});
+    await scrub(page,0);
+    const blinds=await stacks();
+    assert.deepEqual(blinds.map(s=>s.amount),[.5,1]);
+    assert.ok(blinds[1].height>blinds[0].height);
+    // BTN from the side, BB from below, then a call when already invested.
+    for(const step of [1,3,6,7,8]){
+      const a=await motion(step+.21),b=await motion(step+.36);
+      assert.ok(a.offsets.length>0&&a.offsets.length<=b.offsets.length);
+      assert.ok([...a.offsets,...b.offsets].every(x=>Math.abs(x)<1));
+      assert.ok(b.bottom>a.bottom+3,'downward at step '+step);
+    }
+    await scrub(page,1.25);
+    const unobscured=await page.locator('.table-scene').evaluate(root=>{
+      const tokens=[...root.querySelectorAll('.flying-chip .token')].filter(x=>getComputedStyle(x).visibility==='visible');
+      const seat=root.querySelector('.place.acting').getBoundingClientRect();
+      return tokens.length&&tokens.every(t=>{
+        const token=t.getBoundingClientRect();
+        return token.right<=seat.left||token.top>=seat.bottom;
+      });
+    });
+    assert.ok(unobscured,'falling chips should clear BTN');
+    await scrub(page,8);
+    const [small,large]=await stacks();
+    assert.deepEqual([small.amount,large.amount],[1.9,7.1]);
+    assert.ok(large.height>small.height&&large.count>small.count);
+    assert.ok(large.rim>=3);
+    assert.ok(large.levels.every((top,i)=>!i||top<large.levels[i-1]));
+    await scrub(page,9);
+    assert.deepEqual((await stacks()).map(s=>s.amount),[7.1,7.1]);
+    await scrub(page,10);
+    assert.deepEqual(await stacks(),[]);
+  }
 });
 
 test('the flop turns over one card at a time and seeking cancels every effect',async t=>{
@@ -495,4 +554,24 @@ test('a new opening selection rotates all seats together and keeps the selected 
     checkBottom(await seatsOnRail(page),seat);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   }
+});
+
+test('all-in and call labels identify the amount represented by the stack, with the all-in color on top',async t=>{
+  const page=await openTable(t,320,'no-preference','lesson/deep-early-tens');
+  const jam=page.locator('.place').filter({hasText:/^\s*UTG\s*全下/});
+  assert.match(await jam.innerText(),/全下\s*100bb/);
+  const info=await page.locator('.wager[data-paid="100"]').evaluate(wager=>{
+    const chip=wager.querySelector('.token:last-child'),seat=wager.closest('.table-scene').querySelector('.p4.place');
+    return {top:getComputedStyle(chip,'::after').backgroundColor,
+      clear:wager.getBoundingClientRect().bottom<seat.getBoundingClientRect().top};
+  });
+  assert.deepEqual(info,{top:'rgb(140, 80, 208)',clear:true});
+  const post=await openTable(t,320);
+  await scrub(post,9);
+  const caller=post.locator('.place').filter({hasText:'BTN'});
+  assert.match(await caller.innerText(),/跟\S*\s*7\.1bb/);
+  assert.equal(await post.locator('.pot-size').innerText(),'底池 19.9bb');
+  await scrub(post,8);
+  assert.equal(await post.locator('.pot-size').innerText(),'底池 14.7bb');
+  assert.equal(await post.locator('.wager[data-paid="1.9"]').count(),1);
 });
