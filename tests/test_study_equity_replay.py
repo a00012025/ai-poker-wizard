@@ -79,6 +79,11 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
         {"BB": 0.48407797, "BTN": 0.515909799},
         {"BB": 0.48407795223872757, "BTN": 0.5159220477612715},
     ),
+    (
+        "QhQd6h",
+        {"BB": 0.39302475, "BTN": 0.606975949},
+        {"BB": 0.3930247570389588, "BTN": 0.6069752429610407},
+    ),
 ])
 def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, upstream, expected):
     raw = snapshot()
