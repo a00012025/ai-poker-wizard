@@ -13,7 +13,7 @@ test('fixed seats, physical board, betting line and street decision are independ
   assert.equal(choices.cards.find(c=>c.board==='7d6c5c').id,'c30-BTN-7d6c5c');
   assert.equal(choices.matches.find(c=>c.id.startsWith('c20-BTN')).id,'c20-BTN-7d6c5c');
   const lanes=choices.lanes.map(r=>r.id).sort();
-  assert.deepEqual(lanes,['c30-BTN-7d6c5c2h-X','xr-2h-X','xx-2h-X']);
+  assert.deepEqual(lanes,['c30-BTN-7d6c5c-vs-R1p9-C-2h-X','c30-BTN-7d6c5c2h-X','xr-2h-X','xx-2h-X']);
   for(const {id} of choices.lanes)assert.deepEqual(orderedPlayers(data[id]).map(([pos])=>pos),['BTN','BB']);
   assert.deepEqual(orderedPlayers(data['xr-call']).map(([pos])=>pos),['BTN','BB']);
 });

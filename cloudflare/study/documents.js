@@ -1,4 +1,5 @@
 import {decisionNote} from './equity-note.js';
+import {familyTurnGuideText} from './family-turn-guide.js';
 import {approachText} from './approach-text.js';
 import {thirdText} from './third.js';
 import {jamText} from './jam-text.js';
@@ -102,8 +103,10 @@ function article(l){
     if(boardLesson)parts.push(boardLessonText());
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
+  if(l.family)parts.push(familyTurnGuideText(l,base));
   const turn=turnContext(l);
   if(turn)parts.push('['+turn.label+']('+base+'/'+turn.path+'.md)');
+  if(turn?.rangePath)parts.push('['+turn.rangeLabel+']('+base+'/'+turn.rangePath+'.md)');
   if(l.topic==='rfi'||l.openingStudy){
     const {book='multi',seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
     const depths=bookDepths(book);

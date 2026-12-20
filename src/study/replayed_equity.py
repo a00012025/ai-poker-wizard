@@ -18,6 +18,12 @@ _STRAIGHT_FLUSH = {
 # probability. Unknown discrepancies continue to fail the normal validation.
 # Audit all 990 flop runouts or 44 rivers per compatible pair, including splits.
 _REVIEWED = {
+    # 106,086 pairs x 44 rivers. After two checks, the reported total is
+    # 1.000049162. BB Ac9c wins 0.77948528943 including split pots.
+    ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-C", "Ah6d4h2h", "X-X", ""): (
+        {"BTN": 0.533806385, "BB": 0.466242777},
+        {"BTN": 0.5338064628253448, "BB": 0.46619353717465273},
+    ),
     # 66,798 compatible pairs before the button acts.
     ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-R8.2-C", "Ah6d4h", "X", ""): (
         {"BB": 0.53352279, "BTN": 0.466464943},
