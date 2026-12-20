@@ -52,6 +52,10 @@ import {hijackTurnLessons} from './hijack-turn-lessons.js';
 import {depthTurnLessons} from './depth-turn-lessons.js';
 import {blindTurnLessons} from './blind-turn-lessons.js';
 import {fourTurnLessons} from './four-turn-lessons.js';
+import {turnPriceDepth} from './turn-price-depth.js';
+import {turnPriceSeats} from './turn-price-seats.js';
+import {turnPriceBlinds} from './turn-price-blinds.js';
+import {turnPriceReraised} from './turn-price-reraised.js';
 import {textureCourse} from './texture-course.js';
 import {lateCourse} from './late-course.js';
 import {bountyCourse} from './bounty-course.js';
@@ -143,6 +147,10 @@ const postflopTopics=[
   {name:'小盲補到 1bb 之後',list:limpTurnLessons,summary:'從大盲過牌和加注隔離兩條路，比較內聽順、口袋對和已經成順的牌，誰會希望轉牌打大。'},
   {name:'HJ 開池，BTN 跟注或 3bet',list:hijackTurnLessons,summary:'比較兩個底池的翻牌過牌範圍。轉牌領推代表哪些牌，為什麼連 K 高同花也可能跟著過？'},
   {name:'K72 上的過牌與跟注',list:kingTurnLessons,summary:'先固定轉牌，再比較彩虹和單色翻牌。從聽順、暗三條和中對看哪些牌想打大，哪些希望留到河牌。'},
+  {name:'轉牌下注後，不同碼量怎麼回應？',list:turnPriceDepth,summary:'固定手牌，看下注後哪些牌留下來。從弱 A 的價值到 AA 被推回來，同一個尺寸在不同深度會碰到哪些牌？'},
+  {name:'轉牌的第二槍，換個對手還能跟嗎？',list:turnPriceSeats,summary:'從一對 7 開始，換位置、花色和下注大小。逐手算出擋掉的跟注與詐唬，再看剩下的河牌。'},
+  {name:'兩盲在轉牌怎麼選尺寸？',list:turnPriceBlinds,summary:'比較小盲開池、補盲和大盲隔離。從半池看到超池，分清楚一手牌有多常打，以及它在下注範圍裡占多少。'},
+  {name:'30bb 打 3bet 底池，轉牌能打光嗎？',list:turnPriceReraised,summary:'翻牌誰先打，會改變轉牌願意推的組合。拿 AA 面對不同位置的全下，再看 T9、Q9 和 TT 怎麼選。'},
 ];
 const tournamentTopics=[
   {name:'從 ChipEV 到剩 25% · 等碼開池',list:approachOpen,summary:'把 30bb 的八個位置固定，從剩 250 人追到剩 152 人。先看 UTG，再把同一手牌帶到 HJ 和 BTN。'},

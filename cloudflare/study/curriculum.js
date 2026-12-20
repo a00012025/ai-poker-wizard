@@ -36,8 +36,8 @@ export const followUps = {
   icm_bvb_preflop:['approach-blind-queens','bubble-complete','ft-blinds','coverage-complete','short-bounty-blind'],
   ip_blinds:['post-price','equity-depth','flop-depth-tens','postrange-spades','reply-faces','same-flop-jack'],blinds_ip:['blind-leads','postrange-connect','postrange-kicker','same-flop-lead','suitline-seven-club','bb-flop-price'],
   oop_field:['utg-caller','low-open','hj-lead'],ip_field:['wet-stab','suit-queens','equity-cold','hj-ace'],
-  bvb:['bvb-trips','post-blinds','equity-blinds','reply-blinds','blind-flop-ace'],three_ip:['mono-lead','blind-reraised','same-flop-spade','postrange-draw','reply-in-position'],
-  three_oop:['post-initiative','four-range','reply-pair'],
-  turn_xx:['turn-trap','turn-pair-draw','equity-middle'],turn_bc:['post-barrel','turn-air','postrange-ace','suitline-ace-kicker','deal-reversal'],
+  bvb:['bvb-trips','post-blinds','equity-blinds','reply-blinds','blind-flop-ace','turn-price-blinds-sevens'],three_ip:['mono-lead','blind-reraised','same-flop-spade','postrange-draw','reply-in-position','turn-price-reraised-queens'],
+  three_oop:['post-initiative','four-range','reply-pair','turn-price-reraised-small-raise'],
+  turn_xx:['turn-trap','turn-pair-draw','equity-middle','turn-price-depth-king','turn-price-seats-king-high'],turn_bc:['post-barrel','turn-air','postrange-ace','suitline-ace-kicker','deal-reversal','turn-price-seats-seven','turn-price-depth-wheel'],
   turn_xrc:['turn-redraw','turn-club','postrange-reraise','suitline-queen-eight'],mixed_flop:['co-pots','equity-four','postrange-jacks','deep-reply-kings','deal-total','flop-four-price']
 };
