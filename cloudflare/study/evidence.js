@@ -1,6 +1,6 @@
 import {classes as cellNames,initialClass} from './hand-classes.js';
 import {postGrid,tendency} from './post-grid.js';
-import {events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
+import {pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
 import {share} from './share.js';
 import {actionColors,actionColor} from './action-colors.js';
 import {evidenceStyle} from './evidence-style.js';
@@ -25,14 +25,7 @@ export function strategyRows(node, key) {
   }));
 }
 
-export function frequencyText(x) {
-  const rounded = (x * 100).toFixed(1);
-  if (x > 0 && rounded === "0.0") return "＜0.1%";
-  if (x < 1 && rounded === "100.0") return "＞99.9%";
-  return rounded + "%";
-}
-
-export const pct=x=>frequencyText(x).replace('.0%','%');
+export {frequencyText,pct};
 
 function value(n) {
   if (!Number.isFinite(n)) return "—";

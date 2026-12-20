@@ -17,7 +17,7 @@ function manualCopy(text){
   field.select();
 }
 
-export function enableCopy(studyText){
+export function enableCopy(studyText,signal){
   let reset;
   document.addEventListener('click',async event=>{
     const button=event.target.closest('[data-copy-article]');
@@ -35,5 +35,5 @@ export function enableCopy(studyText){
       manualCopy(text);
     }
     reset=setTimeout(()=>{label.textContent='複製文章';},2200);
-  });
+  },{signal});
 }

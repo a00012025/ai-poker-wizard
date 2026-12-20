@@ -3,7 +3,7 @@ import {solutions} from './solutions.js';
 import {reportPreset} from './links.js';
 import {pressurePreset,explore} from './pressure.js';
 import {strategyPreset} from './strategy-panel.js';
-import {spectrum} from './spectrum.js';
+import {spectrum,renderSpectrum} from './spectrum.js';
 import {renderEvidence} from './evidence.js';
 import {studyText} from './documents.js';
 import {enableCopy} from './share.js';
@@ -15,25 +15,28 @@ import {ranges} from "./ranges.js";
 import nodes from './data.js';
 import {renderFlops} from './flops.js';
 
-import {readLesson} from './reader.js';
+import {lessonEquity} from './equity-lines.js';
+import {lessonExample} from './learning.js';
 import {table} from './table.js';
 import {css} from './style.js';
 import {familyIndex} from './families.js';
-import {library,neighbors,chapters} from './catalog.js';
-import {tools,frame,toolIndex,icon} from './navigation.js';
+import {library,chapters} from './catalog.js';
+import {tools,frame,toolIndex,icon,enableNavigation} from './navigation.js';
 import {courseMap} from './course-map.js';
 import {advanced,search,about} from './browse.js';
 
 const root=document.getElementById('app');
-// Readers can already be halfway down a server-rendered lesson when the module arrives.
+const fromReader=!!document.getElementById('reader-data');
 const initialIndex=location.pathname.startsWith('/study/index/')?document.getElementById('view').innerHTML:null;
 const initialIndexTitle=document.title;
-const initialY=location.hash?0:window.scrollY;
+// Preserve scroll only when hydrating a direct URL. An article can load this
+// module at its footer long before the user chooses a different destination.
+const initialY=fromReader||location.hash?0:window.scrollY;
 const style=document.createElement('style');
 style.textContent=css;
 document.head.append(style);
 document.getElementById('paper')?.remove();
-enableCopy(studyText);
+document.getElementById('reader-style')?.remove();
 const titles={map:'基礎課程',advanced:'進階專題',search:'搜尋課程',tools:'研究工具',about:'資料說明'};
 const pages={bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
@@ -49,13 +52,17 @@ function route(){
   const start=id.startsWith('line/')?id.slice(5):'';
   const isLine=id==='line'||Object.hasOwn(nodes,start);
   const lesson=library.find(l=>l.id===id);
-  if(lesson) history.replaceState(null,'','/study/lesson/'+lesson.id);
-  else if(location.hash&&location.pathname!=='/study')history.replaceState(null,'','/study'+location.hash);
+  if(lesson){
+    if(location.hash)location.replace('/study/lesson/'+lesson.id);
+    else location.reload();
+    return;
+  }
+  if(location.hash&&location.pathname!=='/study')history.replaceState(null,'','/study'+location.hash);
 
   const [section,sub]=id.split('/');
   const tool=tools.find(t=>t[0]===(isLine?'line':id));
-  const active=lesson?(lesson.topic?'map':'advanced'):tool?'tools':titles[section]?section:'map';
-  const title=lesson?.title||tool?.[1]||titles[active];
+  const active=tool?'tools':titles[section]?section:'map';
+  const title=tool?.[1]||titles[active];
   document.title=title+' · MTT 學堂';
   root.innerHTML=frame(active);
   const view=document.getElementById('view');
@@ -79,7 +86,6 @@ function route(){
   }
   else if(kind==='equity') spectrum(el,key,hand,cut,...parts.slice(4));
   else if(kind==='board') familyIndex(el,key);
-  else if(lesson) readLesson(el,lesson,neighbors(lesson));
   else if(section==='advanced')el.innerHTML=advanced(sub);
   else if(id==='search')search(el);
   else if(id==='about')el.innerHTML=about();
@@ -115,20 +121,6 @@ function navigate(){
   route();
   rendered=location.href;
 }
-window.addEventListener('hashchange',navigate);
-window.addEventListener('popstate',navigate);
-root.addEventListener('click',event=>{
-  const link=event.target.closest('a[data-read],a[data-home],a.skip-link');
-  if(!link||event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-  event.preventDefault();
-  if(link.classList.contains('skip-link')){
-    document.getElementById('view').focus();
-    return;
-  }
-  if(location.href!==link.href)history.pushState(null,'',link.href);
-  navigate();
-  window.scrollTo(0,0);
-});
 // Keep article URLs stable while interacting with their embedded tools.
 function syncAddress(event){
   if(root.querySelector('.reader')||event.target.closest('a,[data-copy-article]'))return;
@@ -138,5 +130,24 @@ function syncAddress(event){
   history.replaceState(null,'',link.dataset.link);
   rendered=location.href;
 }
-for(const type of ['change','input','click','study-hand'])root.addEventListener(type,syncAddress);
-navigate();
+
+export function start(){
+  enableCopy(studyText);
+  enableNavigation(navigate);
+  for(const type of ['change','input','click','study-hand'])root.addEventListener(type,syncAddress);
+  navigate();
+}
+
+if(!fromReader)start();
+
+export function renderReference(el,type,id,opening){
+  const l=library.find(lesson=>lesson.id===id);
+  if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
+  if(type==='hands')renderEvidence(el,l.nodeIds,lessonExample(l,l.nodeIds.map(id=>nodes[id])));
+  if(type==='equity')renderSpectrum(el,...lessonEquity(l));
+  if(type==='pressure')explore(el,false,l.pressurePreset);
+  if(type==='report'){
+    if(l.matchup)matchups(el,l.matchup);
+    else renderFlops(el,l.family);
+  }
+}

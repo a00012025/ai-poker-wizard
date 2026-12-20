@@ -9,7 +9,6 @@ import {spectrumStyle} from './spectrum-style.js';
 import {compareStyle} from './compare-style.js';
 
 export const css=layout+solutionsStyle+knockoutStyle+`
-.eyebrow{font-size:15px;font-weight:650;color:var(--mint)}
 .quiet{padding:24px 0;color:var(--dim)}
 .atlas{padding-top:16px}
 .atlas>p,.hub>p{margin:12px 0 22px;max-width:45em;font-size:17px;line-height:1.85;color:var(--dim)}
@@ -27,10 +26,6 @@ export const css=layout+solutionsStyle+knockoutStyle+`
 .filters label,.controls label{flex:auto}
 .filters input{flex:1}
 .search-filters{margin:24px 0}
-.lab{margin:28px 0;background:var(--paper);border-radius:14px;padding:clamp(16px,3vw,30px)}
-.lab label{display:block;margin:16px 0}
-.lab input{display:block;width:100%;margin:16px 0}
-.lab output{font-variant-numeric:tabular-nums;font-size:18px}
 .mini{display:flex;align-items:center;justify-content:center;gap:6px}
 .mini span{background:var(--card);border:1px solid #c6d2e8;border-radius:6px;box-shadow:0 2px 0 #c7d1e3;font:700 23px/1.3 Georgia,serif;width:55px;height:74px;display:grid;place-items:center}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;margin-top:28px}

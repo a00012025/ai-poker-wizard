@@ -1,4 +1,24 @@
 export const figureStyle=`
+.percent-bars{padding-bottom:26px}
+.percent-bars .track{background:var(--line)}
+.percent-bars .track::before,.percent-bars .track::after{
+  content:"";position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--dim);opacity:.65
+}
+.percent-bars .track::before{left:50%}
+.percent-bars .track::after{right:0}
+.percent-bars .small-positive::after{content:"";position:absolute;inset:-1px -1px -1px auto;width:2px;background:inherit}
+.bar-scale{
+  position:absolute;inset:calc(100% + 6px) 0 auto;display:grid;grid-template-columns:repeat(3,1fr);
+  font:500 14px/1.4 var(--text);font-variant-numeric:tabular-nums;color:var(--dim)
+}
+.bar-scale span:nth-child(2){text-align:center}
+.bar-scale span:last-child{text-align:right}
+.bar-scale+.bar-scale{display:none}
+.bar-zoom{display:flex;gap:8px;align-items:center;width:fit-content;min-height:44px;margin-top:6px;color:var(--mint);font-size:15px;cursor:pointer}
+.bar-zoom input{width:17px;height:17px;margin:0;cursor:pointer}
+.chart:has(.bar-zoom input:checked) .percent-bars{--magnify:var(--zoom-factor)}
+.chart:has(.bar-zoom input:checked) .bar-scale{display:none}
+.chart:has(.bar-zoom input:checked) .bar-scale+.bar-scale{display:grid;color:var(--mint);font-weight:700}
 .chart small{display:block;font-size:14px;line-height:1.7;color:var(--dim);margin-top:14px}
 .chart table.heat{width:100%;border-spacing:5px;font-size:16px;font-variant-numeric:tabular-nums}
 .chart .heat :is(th,td){font-weight:650;text-align:center;white-space:nowrap}

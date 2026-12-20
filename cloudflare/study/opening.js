@@ -1,19 +1,16 @@
-import {matrixCells,pct} from './evidence.js';
+import {classes as ranks} from './hand-classes.js';
+import {pct} from './notation.js';
 import {actionColors} from './action-colors.js';
-import {depths,parts,strategy,openingLabel} from './ladder.js';
+import {nodeID,parts,strategy,openingLabel} from './opening-strategy.js';
 import {ladderInsight} from './comparison-insights.js';
-import nodes from './data.js';
 
-const ranks=matrixCells(nodes['c30-UTG']).map(c=>c.name);
-const seats=nodes['c30-UTG'].positions.slice(0,-1);
 const colors={open:actionColors.raise,jam:actionColors.jam,limp:actionColors.call,fold:actionColors.fold};
 const names={open:'小開',jam:'全下',limp:'補盲',fold:'棄牌'};
-const nodeID=(d,p)=>'c'+d+'-'+p;
-const source=({depth,seat})=>nodes[nodeID(depth,seat)];
+const source=({depth,seat,nodes})=>nodes[nodeID(depth,seat)];
 const breakdown=n=>Object.fromEntries(n.actions.map(a=>[strategy(a),openingLabel(a)]));
 const offered=(n,k)=>n.actions.some(a=>strategy(a)===k);
 
-function depthControl(selected){
+function depthControl(depths,selected){
   return `<label>全桌碼量<select data-depth-select>${depths.map(d=>
     `<option value="${d}" ${d===selected?'selected':''}>${d}bb</option>`).join('')}</select></label>`;
 }
@@ -28,10 +25,19 @@ function mix(n,key,markup=false){
     }).join('、');
 }
 
-export function openingExample(lesson){
+export function openingState(lesson,data){
+  if(lesson.openingStudy){
+    const {seat,hand,depth}=lesson.openingStudy;
+    const menu=[...new Set([...lesson.nodeIds,...data.depths.map(d=>nodeID(d,seat))])];
+    return {...data,seat,key:hand,depth,menu,active:menu[0],
+      ids(){return [this.active,...lesson.nodeIds.filter(id=>id!==this.active)]}
+    };
+  }
   if(lesson.topic!=='rfi')return;
+  const {nodes,depths}=data;
+  const seats=nodes[lesson.nodeIds[0]].positions.slice(0,-1);
   const d=nodes[lesson.nodeIds[0]].depth;
-  return {key:lesson.focus,depth:d,seats,seat:seats[0],control:depthControl(d),
+  return {nodes,depths,key:lesson.focus,depth:d,seats,seat:seats[0],control:depthControl(depths,d),
     node(i){return nodes[nodeID(this.depth,seats[i])]},
     ids(){return [this.seat,...seats.filter(p=>p!==this.seat)].map(p=>nodeID(this.depth,p))},
     takeaway(n){return n.actor+' 拿 '+this.key+'，'+mix(n,this.key,true)}
@@ -75,11 +81,10 @@ function legend(n){
     `<span style="--chip:${colors[k]}">${k==='jam'?'全下':labels[k]} <b>${pct(shares[k])}</b></span>`).join('');
 }
 
-export function openingMap(lesson){
-  const s=openingExample(lesson);
+export function openingMap(s){
   return `<div class="opening-map">
-    <div class="opening-tools">${depthControl(s.depth)}<button type="button" data-example="UTG,30">回到 30bb 的 UTG</button></div>
-    <div class="open-positions" role="group" aria-label="開池位置">${seats.map(p=>`<button type="button" data-open="${p}" aria-pressed="${p===s.seat}">${p}</button>`).join('')}</div>
+    <div class="opening-tools">${s.control}<button type="button" data-example="UTG,30">回到 30bb 的 UTG</button></div>
+    <div class="open-positions" role="group" aria-label="開池位置">${s.seats.map(p=>`<button type="button" data-open="${p}" aria-pressed="${p===s.seat}">${p}</button>`).join('')}</div>
     <div class="open-legend" aria-label="整個範圍的行動分配">${legend(source(s))}</div>
     <div class="open-range" role="group" aria-label="選擇起手牌">${grid(s)}</div>
     <small>上方是整個範圍的比例。淺色格下方的色條顯示混合策略。選一格，再換位置或碼量。</small>
@@ -88,7 +93,7 @@ export function openingMap(lesson){
 }
 
 function ribbonContent(s){
-  const {seat,key,depth}=s;
+  const {seat,key,depth,depths,nodes}=s;
   const points=depths.map(d=>({depth:d,rates:parts(nodes[nodeID(d,seat)],key)}));
   const hint=ladderInsight(points,depth,seat+' '+key);
   const path='ladder/'+seat+'/'+depth+'/'+key;
@@ -104,20 +109,22 @@ function ribbonContent(s){
     <a href="/study/${path}">逐手查看這個位置的 EV →</a>`;
 }
 
-const initial=({seat,hand,depth})=>({seat,key:hand,depth});
-export function depthFigure(lesson){
-  const s=openingExample(lesson)||initial(lesson.openingStudy);
+export function depthFigure(s){
   return `<figure class="chart opening-track">
-    ${lesson.topic==='rfi'?'<div class="ribbon-presets"><button type="button" data-example="BTN,20">看 BTN 的 A9o</button><button type="button" data-example="UTG,9">看 UTG 的 A9o</button></div>':''}
+    ${s.seats?'<div class="ribbon-presets"><button type="button" data-example="BTN,20">看 BTN 的 A9o</button><button type="button" data-example="UTG,9">看 UTG 的 A9o</button></div>':''}
     <div class="ribbon-body">${ribbonContent(s)}</div>
   </figure>`;
 }
 
-export function enableOpening(el,lesson,state,show,onChange){
+export function exampleRows(rows,state){
+  if(!state?.menu)return rows;
+  return rows.concat(state.menu.slice(rows.length).map(id=>state.nodes[id]));
+}
+
+export function enableOpening(el,lesson,s,show,onChange){
   const root=el.querySelector('.opening-map');
   const ribbon=el.querySelector('.ribbon-body');
   if(!root&&!ribbon)return;
-  const s=state||initial(lesson.openingStudy);
   const gridEl=root?.querySelector('.open-range');
   function draw(restore){
     if(root){
@@ -126,14 +133,17 @@ export function enableOpening(el,lesson,state,show,onChange){
       root.querySelector('.open-legend').innerHTML=legend(source(s));
       gridEl.innerHTML=grid(s);
       root.querySelector('output').innerHTML=detail(s);
-      onChange?.(s);
     }
+    onChange?.(s);
     if(ribbon)ribbon.innerHTML=ribbonContent(s);
     if(restore)el.querySelector(restore)?.focus({preventScroll:true});
   }
   function set(next,restore){
     Object.assign(s,next);
-    show?.(s.seat,s.key);
+    if(s.menu){
+      s.active=nodeID(s.depth,s.seat);
+      show(s.menu.indexOf(s.active));
+    }else show(s.seat,s.key);
     draw(restore);
   }
   el.querySelectorAll('[data-example]').forEach(btn=>btn.onclick=()=>{
@@ -144,7 +154,16 @@ export function enableOpening(el,lesson,state,show,onChange){
     const btn=event.target.closest('[data-bb]');
     if(btn)set({depth:+btn.dataset.bb},'.depth-ribbon [aria-pressed=true]');
   };
-  if(!root)return;
+  if(!root){
+    const select=el.querySelector('.example-table .replay-head select');
+    select.addEventListener('change',()=>{
+      s.active=s.menu[+select.value];
+      const node=s.nodes[s.active];
+      if(node)s.depth=node.depth;
+      draw();
+    });
+    return;
+  }
   s.onchange=seat=>{s.seat=seat;draw()};
   el.querySelectorAll('[data-depth-select]').forEach(select=>select.onchange=()=>set({depth:+select.value}));
   root.onclick=event=>{

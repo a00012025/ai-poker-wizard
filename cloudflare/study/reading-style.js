@@ -8,6 +8,7 @@ export const readingStyle=boardLessonStyle+`
   padding-top:42px;
   align-items:start;
 }
+.chapter-column{align-self:stretch;min-width:0}
 .lesson-nav{position:sticky;top:24px;min-width:0}
 .lesson-nav .back{padding:0 8px;min-height:38px}
 .lesson-nav ol{margin-top:8px}
@@ -23,6 +24,10 @@ export const readingStyle=boardLessonStyle+`
 .reading-title>p{font-size:19px}
 .example-table{margin-block:26px}
 .lead-in,.passage,.transfer{margin:46px 0}
+.lab{margin:28px 0;background:var(--paper);border-radius:14px;padding:clamp(16px,3vw,30px)}
+.lab label{display:block;margin:16px 0}
+.lab input{display:block;width:100%;margin:16px 0}
+.lab output{font-variant-numeric:tabular-nums;font-size:18px}
 .lead-in h2,.transfer h2{font-size:21px;color:var(--mint);line-height:1.65;text-wrap:pretty}
 .passage h2{font-size:clamp(22px,2.1vw,26px);line-height:1.55;margin-bottom:15px}
 .chart{padding:24px 26px;margin:26px 0 24px;background:var(--paper);border-radius:14px;font-size:16px;container-type:inline-size;break-inside:avoid}

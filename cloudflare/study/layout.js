@@ -11,6 +11,9 @@ export const layout=`
 }
 *{box-sizing:border-box}
 ::selection{background:#395a8c;color:#fff}
+.eyebrow{font-size:15px;font-weight:650;color:var(--mint)}
+#reader-wait{position:fixed;z-index:12;inset:auto 50% 24px auto;translate:50% 0;width:max-content;max-width:90%;padding:12px 20px;border:1px solid var(--stroke);border-radius:12px;background:var(--paper);box-shadow:0 5px 24px #0005}
+#reader-wait button{margin-top:10px}
 button,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .inline-cards{display:inline-block;white-space:nowrap}.inline-cards .spade{filter:brightness(0) invert(.92)}
 .ink-s{color:var(--card-ink)}.ink-h{color:#bf2445}.ink-d{color:#205fc4}.ink-c{color:#007654}

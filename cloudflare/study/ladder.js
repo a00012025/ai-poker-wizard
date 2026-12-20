@@ -1,3 +1,4 @@
+import {options,parts,strategy,openingLabel,nodeID as key} from './opening-strategy.js';
 import {ladderInsight} from './comparison-insights.js';
 import {actionColors} from './action-colors.js';
 import nodes from './data.js';
@@ -5,27 +6,11 @@ import {share} from './share.js';
 import {selectControl,seats,keyItems,bar,facts,note} from './pair-grid.js';
 import {renderEvidence,matrixCells,frequencyText} from './evidence.js';
 
-const options = {fold:'棄牌',limp:'補盲',open:'小開',jam:'直接推'};
 const colors={fold:actionColors.fold,limp:actionColors.call,open:actionColors.raise,jam:actionColors.jam};
 export const depths=Object.keys(nodes).filter(id=>/^c\d+-UTG$/.test(id)).map(id=>nodes[id].depth).sort((a,b)=>a-b);
-const key=(d,p)=>'c'+d+'-'+p;
 const display=frequencyText;
 
-export const strategy=a=>a.code==='F'?'fold':a.code==='C'?'limp':a.jam?'jam':'open';
-export const openingLabel=a=>strategy(a)==='open'?'開到 '+Number(a.code.slice(1))+'bb':options[strategy(a)];
 const available=(n,k)=>n.actions.some(a=>strategy(a)===k);
-
-export function parts(n,hand){
-  if(!n)return null;
-  const frequencies=hand&&n.hands[hand]?.freq;
-  if(hand&&!frequencies)return null;
-  const out={fold:0,open:0,jam:0,limp:0};
-  n.actions.forEach((a,i)=>{
-    const k=strategy(a);
-    out[k]+=hand?frequencies[i]:a.freq;
-  });
-  return out;
-}
 
 const seatList=seats.slice(0,-1);
 const samples=matrixCells(nodes['c30-BTN']).map(cell=>cell.name);

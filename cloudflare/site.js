@@ -165,10 +165,10 @@ function html(path, title, content) {
 
 import {studyText} from './study/documents.js';
 import {frame} from './study/navigation.js';
-import {courseMap} from './study/course-map.js';
+import {courseMap,syllabus} from './study/course-map.js';
 import {layout} from './study/layout.js';
-import {readingPage} from './study/reader.js';
-import {library,neighbors} from './study/catalog.js';
+import {readingPage,readerData} from './study/reader.js';
+import {library,neighbors,chapters} from './study/catalog.js';
 import {tableStyle} from './study/table-style.js';
 import {readingStyle} from './study/reading-style.js';
 import {figureStyle} from './study/figure-style.js';
@@ -196,10 +196,10 @@ function studyScript(){
   });
 }
 
-function currentScript(request){
+function currentScript(request,etag){
   const tags=request.headers.get('If-None-Match');
   if(!tags)return false;
-  return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===STUDY_SCRIPT.etag.slice(2));
+  return tags==='*'||tags.split(',').some(tag=>tag.trim().replace(/^W\//,'')===etag.slice(2));
 }
 
 // Lesson construction reads some hands during module evaluation. Drop those
@@ -210,19 +210,22 @@ function fetchPage(request){
     if (!["GET", "HEAD"].includes(request.method)) {
       return new Response(null, {status:405, headers:{Allow:"GET, HEAD"}});
     }
-    const path = new URL(request.url).pathname.replace(/\/$/, "") || "/";
+    const url=new URL(request.url);
+    const path = url.pathname.replace(/\/$/, "") || "/";
     if (path === "/study" || path.startsWith("/study/") || ["/llms.txt","/study.md","/study.js"].includes(path)) {
       const js = path==='/study.js';
+      const reader=js&&url.searchParams.get('reader')==='1';
+      const etag=reader?STUDY_READER.etag:STUDY_SCRIPT.etag;
       const index=path==='/llms.txt'||path==='/study/llms.txt';
       const key=index?'/study':path.replace(/\.md$/,'');
       const doc=js?null:studyText(key);
       const type=index?'plain':js?'javascript':path.endsWith('.md')?'markdown':'html';
-      const cached=js&&currentScript(request);
+      const cached=js&&currentScript(request,etag);
       if(doc||js)return new Response(request.method === "HEAD"||cached ? null :
-        js ? studyScript() : type==='html'?studyPage(key,doc):doc, {
+        reader?STUDY_READER.code:js?studyScript():type==='html'?studyPage(key,doc):doc, {
         status:cached?304:200,
         headers: {
-          ...(js?{ETag:STUDY_SCRIPT.etag}:{}),
+          ...(js?{ETag:etag}:{}),
           "Content-Type": "text/"+type+"; charset=utf-8",
           "Cache-Control": "public, max-age=60",
           "Content-Security-Policy": "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -263,9 +266,19 @@ function initialView(path,html,lesson){
 
 function studyPage(path,doc){
   const lesson=path.startsWith('/study/lesson/')&&library.find(l=>l.id===path.slice(14));
+  const light=lesson||path==='/study';
   const escaped=doc.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const html=escaped.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>')
     .replace(/^# (.+)$/gm,'<h1>$1</h1>').replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>');
+  let page=initialView(path,html,lesson),payload='';
+  if(light){
+    // The document remains readable without JS. Native links still work
+    // before the interactive controls have their handlers.
+    page=page.replace(/<(button|input|select)\b/g,'<$1 inert data-pending');
+    const state=lesson?readerData(lesson):{chapters:chapters.map((_,i)=>syllabus(i))};
+    const json=JSON.stringify({...state,doc,aliases:library.map(l=>l.id)}).replaceAll('<','\\u003c');
+    payload='<script type="application/json" id="reader-data">'+json+'</script>';
+  }
   return `<!doctype html><html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1019"><link rel="icon" href="/logo.png">
@@ -273,9 +286,8 @@ function studyPage(path,doc){
 <link rel="alternate" type="text/markdown" href="${path}.md">
 <link rel="canonical" href="https://ai-poker-wizard.app${path}">
 <meta name="description" content="依序學習 MTT 等碼開池、非對稱碼量、ICM、翻牌攻防與轉牌決策，對照 GTO Wizard 的範圍與行動。">
-<style id="paper">${layout}${lesson?tableStyle+readingStyle+figureStyle:'' }
-.support{display:none}
-</style>
-<script type="module" src="/study.js"></script></head>
-<body><div id="app">${initialView(path,html,lesson)}</div></body></html>`;
+<style id="reader-style">${layout}${lesson?tableStyle+readingStyle+figureStyle:''}</style>
+<style id="paper">.support{display:none}[data-pending]{opacity:.6}</style>
+<script type="module" src="/study.js${light?'?reader=1':''}"></script></head>
+<body><div id="app">${page}</div>${payload}</body></html>`;
 }

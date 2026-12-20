@@ -1,6 +1,6 @@
 export const openingStyle=`
 .depth-reading{margin:32px 0}
-.depth-reading h2{font-size:22px}
+.depth-reading summary{font-size:16px;color:var(--mint);line-height:1.7;padding:10px 0;cursor:pointer}
 .depth-reading p{font-size:16px;line-height:1.7;margin:12px 0 16px;color:var(--dim)}
 .read-depth{display:flex;align-items:center;gap:12px;padding:13px 6px;border-top:1px solid var(--line);font-size:16px;line-height:1.65}
 .read-depth b{font-weight:600;text-wrap:balance}

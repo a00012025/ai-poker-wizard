@@ -18,11 +18,96 @@ async function article(t,id,width,scriptGate){
     const response=await site.fetch(new Request(route.request().url()));
     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
-  await page.goto('https://ai-poker-wizard.app/study/lesson/'+id,{waitUntil:scriptGate?'commit':'load'});
+  await page.goto('https://ai-poker-wizard.app/study'+(id?'/lesson/'+id:''),{waitUntil:scriptGate?'commit':'load'});
   if(scriptGate)await page.waitForSelector('.passage');
   else await page.evaluate(()=>document.fonts.ready);
   return page;
 }
+
+test('browsing chapters and playing a lesson does not request the research program, including on back navigation',async t=>{
+  const page=await article(t,'',320);
+  const scripts=()=>page.evaluate(()=>performance.getEntriesByType('resource')
+    .filter(r=>r.initiatorType==='script').map(r=>new URL(r.name).search));
+  const urls=await scripts();
+  assert.equal(urls.length,1);
+  assert.match(urls[0],/reader=/);
+  await page.locator('[data-chapter="4"]').click();
+  await page.waitForSelector('[data-chapter="4"][aria-current]');
+  await page.locator('.syllabus a[data-read="core-ip-blinds"]').click();
+  await page.locator('.bl-controls [data-select="BB"]').click();
+  assert.match(await page.locator('.board-lens output').textContent(),/BB/);
+  await page.locator('[data-speed]').click();
+  assert.notEqual(await page.locator('[data-speed]').innerText(),'1×');
+  assert.deepEqual(await scripts(),urls);
+  await page.goBack();
+  await page.waitForSelector('[data-chapter="4"][aria-current]');
+  assert.deepEqual(await scripts(),urls);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('the tools directory is browsable before research downloads and handing off to a tool replaces the copy handler',async t=>{
+  const page=await article(t,'',390);
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  let requests=0;
+  await page.route('**/study.js*',async route=>{
+    requests++;
+    await promise;
+    return route.fallback();
+  });
+  await page.evaluate(()=>{
+    window.copies=[];
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:text=>window.copies.push(text)}});
+  });
+  await page.locator('nav a[href="#tools"]').click();
+  await page.locator('.tool-rows').first().waitFor({timeout:3000});
+  assert.equal(requests,0);
+  await page.goBack();
+  await page.locator('.syllabus').waitFor();
+  await page.goForward();
+  await page.locator('.tool-rows a[href="#depth"]').click();
+  await page.locator('[role=status]').waitFor();
+  resolve();
+  await page.locator('#depth-lab select').first().selectOption('CO');
+  assert.equal(requests,1);
+  await page.locator('[data-copy-article]').click();
+  const expected=await (await site.fetch(new Request(page.url()+'.md'))).text();
+  assert.deepEqual(await page.evaluate(()=>window.copies),[expected]);
+});
+
+test('a failed research download can be retried while the article remains usable, including the latest hand and a single copy action',async t=>{
+  const page=await article(t,'core-rfi',390);
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  let attempts=0;
+  await page.route('**/study.js*',async route=>{
+    if(++attempts===1)return route.abort('failed');
+    await promise;
+    return route.fallback();
+  });
+  await page.evaluate(()=>{
+    window.copies=[];
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:text=>window.copies.push(text)}});
+  });
+  const panel=page.locator('[data-material=hands]');
+  await panel.locator('summary').click();
+  await panel.getByRole('button',{name:'重試'}).click({timeout:4000});
+  await panel.locator('[role=status]').waitFor();
+  await page.locator('.replay [data-seat=BTN]').click();
+  await page.locator('.open-range [data-slot=KQs]').click();
+  const expected=await (await site.fetch(new Request(page.url()+'.md'))).text();
+  const copy=page.locator('[data-copy-article]');
+  await copy.click();
+  assert.deepEqual(await page.evaluate(()=>window.copies),[expected]);
+  resolve();
+  await panel.locator('.ev-lab').waitFor();
+  assert.equal(attempts,2);
+  assert.equal(await panel.locator('[data-hand="KQs"]').getAttribute('aria-pressed'),'true');
+  assert.match(await panel.locator('.ev-top').innerText(),/BTN/);
+  await copy.click();
+  assert.deepEqual(await page.evaluate(()=>window.copies),[expected,expected]);
+  assert.ok(page.url().endsWith('/lesson/core-rfi'));
+});
 
 test('hydrating an article keeps the reading position but following a lesson link starts at its top',async t=>{
   const {promise,resolve}=Promise.withResolvers();
@@ -258,6 +343,9 @@ test('reference hubs keep a single copy control while the text catalogue remains
 
 test('all two-digit links to depth lessons stay intact beside a wrapped Chinese title',async t=>{
   const page=await article(t,'core-rfi',320);
+  assert.equal(await page.locator('.read-depth:visible').count(),0);
+  assert.ok(await page.locator('.next-read').isVisible());
+  await page.locator('.depth-reading summary').click();
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:860});
     const lines=await page.locator('.read-depth span').evaluateAll(nodes=>nodes.map(el=>{
@@ -286,4 +374,74 @@ test('lesson examples follow the current node until the reader explicitly picks 
   await hand.selectOption('KQo');
   await picker.selectOption('0');
   await current('KQo');
+});
+
+test('leaving a lesson after loading its hand panel starts the advanced directory at the top',async t=>{
+  const page=await article(t,'open-micro',390);
+  await page.locator('[data-material=hands]>summary').click();
+  await page.locator('.ev-lab').waitFor();
+  assert.ok(await page.evaluate(()=>scrollY>innerHeight));
+  await page.evaluate(()=>scrollTo(0,0));
+  await page.locator('nav a[href="#advanced"]').click();
+  await page.locator('.topic-rows').first().waitFor();
+  assert.ok(page.url().endsWith('/study#advanced'));
+  assert.equal(await page.evaluate(()=>scrollY),0);
+  await page.goBack();
+  await page.locator('.depth-ribbon').waitFor();
+  assert.ok(page.url().endsWith('/study/lesson/open-micro'));
+});
+
+test('a directly opened research tool retains the reading position reached before its script loads',async t=>{
+  const page=await article(t,'',390);
+  const {promise,resolve}=Promise.withResolvers();
+  t.after(resolve);
+  await page.route('**/study.js',async route=>{
+    await promise;
+    return route.fallback();
+  });
+  await page.goto('https://ai-poker-wizard.app/study/ladder/CO/20/A5s',{waitUntil:'commit'});
+  await page.locator('.document').waitFor();
+  const start=await page.evaluate(()=>{scrollTo(0,540);return scrollY});
+  assert.equal(start,540);
+  resolve();
+  await page.locator('#depth-lab select').first().waitFor();
+  assert.equal(await page.evaluate(()=>scrollY),start);
+});
+
+test('the opening lesson follows a depth in the article and another outside its original example list',async t=>{
+  const p=await article(t,'open-micro',390);
+  const depths=p.locator('.opening-track');
+  await depths.locator('[data-bb="3"]').click();
+  assert.match(await depths.locator('output').innerText(),/UTG.*3bb.*98s.*100%/);
+  await p.locator('[data-material=hands]>summary').click();
+  const heading=p.locator('.ev-top strong').first();
+  const hand=p.locator('[data-ev-hand]');
+  const table=p.locator('.replay');
+  const check=async d=>{
+    assert.equal(await heading.innerText(),'UTG '+d+'bb');
+    assert.equal(await hand.inputValue(),'98s');
+    assert.ok((await table.locator('.table-note').innerText()).includes(d+'bb'));
+    assert.equal(await depths.locator('[aria-pressed=true]').getAttribute('data-bb'),String(d));
+  };
+  await check(3);
+  await depths.locator('[data-bb="40"]').click();
+  await check(40);
+  await table.locator('.replay-head select').selectOption('0');
+  await check(4);
+  await table.locator('.replay-head select').selectOption('4');
+  assert.match(await heading.innerText(),/^BB 2bb/);
+  assert.match(p.url(),/\/open-micro$/);
+});
+
+test('full-width research panels stay below the sticky chapter navigation',async t=>{
+  const p=await article(t,'core-ip-blinds',1024);
+  const panel=p.locator('[data-material=hands]');
+  await panel.locator('summary').first().click();
+  await panel.locator('.ev-lab').waitFor();
+  for(const width of [1024,1280]){
+    await p.setViewportSize({width,height:920});
+    await panel.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+    const nav=await p.locator('.lesson-nav').boundingBox(),data=await panel.boundingBox();
+    assert.ok(nav.y+nav.height<=data.y+1,JSON.stringify({width,nav,data}));
+  }
 });
