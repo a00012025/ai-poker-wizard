@@ -371,6 +371,10 @@ export function unpackStudy(text,memo,pause){
   if(report){
     const matches=plain['matchups.json'];
     Object.defineProperty(matches,'$counts',{value:report.counts});
+    if(report.spreads){
+      Object.defineProperty(matches,'$spreads',{value:report.spreads});
+      Object.defineProperty(plain,'$paths',{value:report.paths});
+    }
     matches.forEach((row,i)=>Object.defineProperty(row,'$caller',{value:report.callers[i]}));
   }
   if(meta){

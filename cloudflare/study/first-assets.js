@@ -40,6 +40,10 @@ export function initialAssets(paths,data){
       const row=key?{seat,depth:+depth,hand:hand==='all'?'':hand,book:size==='single'?'single':'multi'}:firstLadder;
       return group(ladderDecisionIds(row));
     }
+    if(kind==='report'&&parts.at(-2)==='spread'){
+      const asset=data['matchups.json']?.$spreads?.[parts.slice(1,6).join('/')];
+      return asset?[asset]:[];
+    }
     if(kind==='turns')return group(turnIds(parts));
     if(kind==='equity')return decisionAssets(layout,key||firstBoard,parts[4]||'curve');
     if(kind==='line')return group([key||firstLine]);

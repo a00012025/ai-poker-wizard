@@ -6,13 +6,13 @@ import {firstLadder} from './study/tool-starts.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
 import {fractionalRange} from './study/equity-weight.js';
-import {callerIndex,matchupRoutes,sampleCounts} from './study/report-routes.js';
+import {callerIndex,matchupRoutes,sampleCounts,spreadIndex} from './study/report-routes.js';
 import {priorDecision} from './study/seat-history.js';
 import {suitRows,suitOutcome} from './study/suit-rows.js';
 
 const exact=['deals.json','suit-decisions.json','reply-equity.json','thin-replies.json'];
 const deferred=['hands','mass','mixes','costs','grid'];
-const equity='equity.json';
+const equity='equity.json',spreadName='report-spread.json';
 // On the published preflop trees this keeps a typical request under 100 KB
 // compressed. Separate first responses from later actions on large trees.
 const cellsPerSlice=38000;
@@ -241,6 +241,13 @@ export function sliceStudy(files){
   const meta={files:{},decisions,deferred,ordered:[],chunks,related:{},dealKeys:{}};
   const boards={files:{},decisions,deferred,ordered:[],chunks,related,dealKeys,positions:{}};
   const matches=files['matchups.json'];
+  const spreads={},spreadMenu={};
+  if(Object.keys(files[spreadName]??{}).length){
+    spreadMenu.spreads=spreadIndex(matches??[],files[spreadName]);
+    for(const [id,key] of Object.entries(spreadMenu.spreads)){
+      (spreads[key]??={})[id]=files[spreadName][id];
+    }
+  }
   const callers=matches?.map(callerIndex(decisions.map(name=>files[name])));
   if(matches){
     meta.routes=matchupRoutes(matches);
@@ -254,6 +261,7 @@ export function sliceStudy(files){
     const solver=decisions.includes(name),ordered=exact.includes(name);
     meta.files[name]=Array.isArray(source)?[]:{};
     boards.files[name]=Array.isArray(source)?[]:{};
+    if(name===spreadName)continue;
     if(!solver&&!ordered&&name!==equity){
       const key=name.replace(/\.json$/,'');
       if(key==='meta'||key==='meta-boards'||/^[pb]-/.test(key))throw new Error('Reserved study slice name '+name);
@@ -285,7 +293,7 @@ export function sliceStudy(files){
     // Only mixed tables need interleaving. Store offsets, not a second ID list.
     if(positions.length&&positions.length<count)boards.positions[name]=positions;
   }
-  const parts=[],index={},paths={},versions={},rootPaths={},menus={meta,'meta-boards':boards};
+  const parts=[],index={},paths={},versions={},rootPaths={},menus={meta,'meta-boards':boards,matchups:spreadMenu};
   let offset=0;
   function append(key,text){
     const version=versions[key]=createHash('sha256').update(text).digest('hex');
@@ -297,9 +305,12 @@ export function sliceStudy(files){
     index[key]=[offset,offset+text.length];
     offset+=text.length;
   }
+  // Only the report menu advertises its distribution URLs. Neither the
+  // site shell nor a decision catalogue needs these charts on first paint.
+  for(const [key,rows] of Object.entries(spreads))append(key,packStudy({[spreadName]:rows}));
   for(const [key,body] of Object.entries(bodies)){
     const report=body['matchups.json']&&{
-      callers,
+      callers,...spreadMenu,
       counts:sampleCounts(files['flops-data.json']),
     };
     append(key,packStudy(body,{actionCounts,report}));
@@ -370,11 +381,12 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
   const decode=(key,cache)=>unpackStudy(text.slice(...index[key]),cache);
   const files=decode('meta'),slices=new Map();
   if(index['meta-boards'])applySlice(files,decode('meta-boards'));
+  if(index.matchups)applySlice(files,decode('matchups',memo));
   // The two menus already list all independently stored decision slices.
   // Read a table only when a render actually needs one of its hand fields.
   const paths=files.$paths??{};
   for(const key of Object.keys(index)){
-    if(key==='meta'||key==='meta-boards')continue;
+    if(key==='meta'||key==='meta-boards'||key==='matchups')continue;
     if(!Object.hasOwn(paths,key)){
       applySlice(files,decode(key,memo));
       continue;
@@ -416,6 +428,10 @@ export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
         }
       }
     }
+  }
+  const spreads=files['matchups.json']?.$spreads;
+  for(const [id,key] of Object.entries(spreads??{})){
+    defer(files['report-spread.json'],id,()=>slices.get(key)()['report-spread.json'][id]);
   }
   const sources=Object.fromEntries(manifest.map(name=>[name,files[name]]));
   return Object.defineProperties(sources,{
