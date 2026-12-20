@@ -1,4 +1,4 @@
-"""Preview the 22 matched study tables offline, or export a verified reader index."""
+"""Preview matched study tables offline, or export a verified reader index."""
 
 import argparse
 from collections import Counter
@@ -7,7 +7,7 @@ from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from src.study.cold_actions import ColdQueue, SOURCES, TIERS, tables
+from src.study.cold_actions import ColdQueue, DEFENCES, SOURCES, TIERS, tables
 from src.study.preflop_cache import cached_preflop
 
 FOLDER = Path("cloudflare/study")
@@ -18,8 +18,11 @@ def sources(folder):
     paths = {(t.tree, t.stacks) for t in selected}
     ids = set()
     base = {}
-    for name in SOURCES:
-        group = json.loads((folder / (name + ".json")).read_text())
+    for name in (*SOURCES, DEFENCES):
+        path = folder / (name + ".json")
+        if name == DEFENCES and not path.exists():
+            continue
+        group = json.loads(path.read_bytes())
         if ids & group.keys():
             raise ValueError(f"Duplicate study ID in {name}")
         ids.update(group)
@@ -95,6 +98,9 @@ def _options(argv):
         parser.error("--fill requires --tier and --limit")
     args.output = args.output or args.study_dir / "cold-actions.json"
     args.cache_dir = args.cache_dir or [Path(".gto_cache")]
+    shared = (args.study_dir / f"{DEFENCES}.json").resolve()
+    if shared in (args.output.resolve(), args.status.resolve()):
+        parser.error("Cannot overwrite the shared first defences")
     if args.output.resolve() == args.status.resolve():
         parser.error("The output and status files must be different")
     if args.panels:
@@ -103,7 +109,7 @@ def _options(argv):
             args.status,
             *(
                 args.study_dir / f"{name}.json"
-                for name in (*SOURCES, "solutions", "cold-actions")
+                for name in (*SOURCES, DEFENCES, "solutions", "cold-actions")
             ),
         ]
         if args.panels.resolve() in {path.resolve() for path in inputs}:

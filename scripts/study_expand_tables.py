@@ -5,7 +5,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from src.study.cold_actions import ColdQueue, SOURCES, tables
+from src.study.cold_actions import ColdQueue, DEFENCES, SOURCES, tables
 from src.study.expand_tables import approach_tables, expand, openings, verified
 from src.study.field_tables import configurations
 from src.study.preflop_cache import cached_preflop
@@ -13,11 +13,12 @@ from src.study.preflop_cache import cached_preflop
 FOLDER = Path("cloudflare/study")
 BRANCHES = FOLDER / "branches.json"
 APPROACH = FOLDER / "approach-actions.json"
+SHARED = FOLDER / f"{DEFENCES}.json"
 STAGE = Path("data/study-expand-tables.json")
 CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
 
 
-def _sources(branches, cold, *, approach=False):
+def _sources(branches, cold, *, approach=False, include_defences=False):
     if approach:
         names = (*SOURCES, "cold-actions")
     elif cold:
@@ -27,13 +28,17 @@ def _sources(branches, cold, *, approach=False):
     paths = [FOLDER / f"{name}.json" for name in names]
     if approach:
         paths.append(APPROACH)
+    # Native replays need the owner of an SB price before any BB response.
+    # The first-defence builder supplies these from its own checkpoint.
+    if include_defences and (cold or approach):
+        paths.append(SHARED)
     if not (cold or approach) and (branches is not None or BRANCHES.exists()):
         paths.append(branches or BRANCHES)
     originals = {}
     files = {}
     base = {}
     for path in paths:
-        if path == APPROACH and not path.exists():
+        if path in (APPROACH, SHARED) and not path.exists():
             originals[path] = None
             continue
         originals[path] = path.read_bytes()
@@ -111,7 +116,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.write and args.branches and args.branches.resolve() != BRANCHES.resolve():
         parser.error("Merge branches.json locally before using --write")
-    originals, files, base = _sources(args.branches, args.cold, approach=args.approach)
+    originals, files, base = _sources(
+        args.branches, args.cold, approach=args.approach, include_defences=True
+    )
     native = args.approach or args.cold
     if native:
         catalogue = json.loads((FOLDER / "solutions.json").read_bytes())
@@ -140,6 +147,8 @@ def main(argv=None):
         key = task.id
         if key in files.get(APPROACH, {}):
             raise ValueError(f"Incomplete published approach action {key}")
+        if key in files.get(SHARED, {}):
+            raise ValueError(f"Incomplete published first defence {key}")
         raw = cached_preflop(args.cache_dir or [CACHE], task.params, skipped)
         if raw is not None:
             changes[key] = replay(task, base[key], raw)

@@ -9,6 +9,65 @@ const path=(table,step,hand='all',axis='model',peer)=>['third',table,step,hand,a
 const visible=text=>text.replace(/\]\(https?:\/\/[^)]+\)/g,']');
 const cells=(text,action)=>text.split('\n').find(l=>l.startsWith('| '+action+' |'))?.split('|').map(s=>s.trim()).slice(2,-1);
 
+test('180 left compares only matching ICM stacks, even when a later decision is absent',async()=>{
+  const ids={10237:'9648',10246:'9765',9524:'9572'};
+  const previous={...index};
+  try{
+    // The real openings already exist. Simulate a partial export of the
+    // new panel without substituting an older table's blind response.
+    for(const k of Object.keys(ids))index[k]={CO:'t'+k+'-CO'};
+    const view=await import('./study/third.js?partial-180');
+    for(const [k,peer] of Object.entries(ids)){
+      const at=path(k,'CO','KQs','model',peer);
+      assert.deepEqual(view.thirdIds(at),['t'+k+'-CO',index[peer].CO]);
+      const doc=view.thirdText(at);
+      assert.match(doc,/ICM · 剩 180 人/);
+      assert.match(doc,/ICM · 剩 250 人/);
+      assert.ok(doc.includes(nodes['t'+k+'-CO'].url));
+      assert.ok(doc.includes('/third/'+peer+'/CO/KQs/model/'+k));
+      assert.equal(view.thirdText(path(k,'CO-SB')),null);
+      assert.deepEqual(view.thirdIds(path(k,'CO-jam-BB')),[]);
+    }
+    assert.equal(view.thirdText(path('10246','CO','KQs','model','9572')),null);
+  }finally{
+    for(const k of Object.keys(ids)){
+      if(previous[k])index[k]=previous[k];
+      else delete index[k];
+    }
+  }
+});
+
+test('the 18% three-way continuation shares the same 2bb decision with the five-stage first response',()=>{
+  for(const [id,prior] of [['10237','9648'],['10246','9765'],['9524','9572']]){
+    const stage=index[id];
+    assert.ok(stage,id);
+    for(const seat of ['UTG','CO','BTN']){
+      const first=seat+'-SB';
+      assert.equal(stage[first],'od-'+id+'-'+first);
+      for(const key of [first,seat+'-BB',seat+'-back']){
+        const link=path(id,key,'AJo','model',prior);
+        // 30bb SB vs UTG is now 6bb instead of 6.5bb. On the 34bb
+        // table SB now uses 5bb against all three opens (formerly 7/6.5).
+        const sameWager=key===first||id==='9524'||(id==='10237'&&seat!=='UTG');
+        const direct=path(id,key,'AJo');
+        assert.equal(thirdIds(direct)[0],stage[key]);
+        assert.ok(thirdText(direct).includes(nodes[stage[key]].url));
+        if(!sameWager){
+          assert.deepEqual(thirdIds(link),[]);
+          assert.equal(thirdText(link),null);
+          continue;
+        }
+        assert.deepEqual(thirdIds(link),[stage[key],index[prior][key]]);
+        const text=thirdText(link);
+        assert.ok(text.includes(nodes[stage[key]].url));
+        assert.ok(text.includes(nodes[index[prior][key]].url));
+      }
+      assert.equal(nodes[stage[seat+'-BB']].parent,stage[first]);
+      assert.equal(nodes[stage[seat+'-back']].parent,stage[seat+'-BB']);
+    }
+  }
+});
+
 test('the default locks seat order and 2bb price, and treats 10bb invested as one shove in both native trees',()=>{
   const primary=index[11601]['CO-SB'],reference=index[8026]['CO-SB'];
   assert.deepEqual(thirdIds(),[primary,reference]);

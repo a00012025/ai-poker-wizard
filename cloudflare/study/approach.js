@@ -1,33 +1,62 @@
-import {approachPath,approachState,moveApproach,inspectApproach,conditionalMix,
+import {approachPath,approachState,approachDecisions,moveApproach,inspectApproach,conditionalMix,
   kindRate,metricName,tracks,stepName,stageLabel} from './approach-model.js';
-import {priceNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
-  priceMenu,rpValue,caveat} from './approach-text.js';
+import {actionKind} from './strategy-profile.js';
+import {priceNote,scaleNote,exposureNote,counts,evChoices,evRule,changeLine,overlapNote,switches,heroName,mixLine,formatRate,
+  priceMenu,rpValue,riskRows,missingStages,caveat} from './approach-text.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
-import {actionColor} from './action-colors.js';
-import {actionLabel} from './evidence.js';
+import {actionColor,actionColors} from './action-colors.js';
+import {actionLabel,bar} from './evidence.js';
+import {openerComparison,shiftNames} from './approach-shift.js';
 import {classes} from './hand-classes.js';
 import {pct,historyText} from './notation.js';
 import {share} from './share.js';
 import {withDecisions} from './on-demand.js';
 import {approachStyle} from './approach-style.js';
 
-const group=(items,label,sel,value)=>`<label>${label}<select data-switch="${sel}">
-  ${items.map(([k,name])=>`<option value="${k}" ${k===value?'selected':''}>${name}</option>`).join('')}
+const option=(key,name,value,disabled=false)=>`<option value="${key}"${key===value?' selected':''}${disabled?' disabled':''}>${name}</option>`;
+const group=(items,label,sel,value,absent=[])=>`<label>${label}<select data-switch="${sel}"${items.length?'':' disabled'}>
+  ${items.map(([k,name])=>option(k,name,value,absent.includes(k))).join('')||option('only','尚無對照',value)}
 </select></label>`;
+
+function decisions(d){
+  const groups=new Map();
+  for(const {spot,title,defence} of d.lines.values()){
+    const [actor,other]=spot.split('-');
+    const name=!other?'無人入池':defence?actor+' 面對 2bb 開池':
+      ['BTN4','BB3','BB5'].includes(other)?'BTN 和 BB 再加注':'BB 面對開池或補盲';
+    if(!groups.has(name))groups.set(name,[]);
+    groups.get(name).push(option(spot,defence?actor+' 對 '+other+' 2bb':title,d.spot));
+  }
+  return `<label>決策位置<select data-switch="spot">
+    ${[...groups].map(([name,rows])=>`<optgroup label="${name}">${rows.join('')}</optgroup>`).join('')}
+  </select></label>`;
+}
 const abbrev=s=>s==='chip'?'ChipEV':'剩 '+stepName(s);
 const typeColor=dir=>dir>=0?'var(--call-light)':'var(--coral)';
 const diffText=delta=>delta==null?'無法對照':Math.abs(delta)<.0005?'變化不到 0.1 個百分點':
   (delta>0?'增加 ':'減少 ')+(100*Math.abs(delta)).toFixed(1)+' 個百分點';
 
+function seatStrip({current:{node:n,hero,villain},exposure}){
+  const largest=Math.max(...n.stacks);
+  return n.positions.map((seat,i)=>{
+    const role=i===hero?'seat-now':i===villain?'seat-against':'';
+    const status=!exposure?'':i<hero&&i!==villain?' data-out':
+      exposure.behind.includes(seat)?' data-covers':'';
+    const length=100*n.stacks[i]/largest;
+    return `<span class="${role}"${status} style="--length:${length}%">${seat}<b>${n.stacks[i]}</b></span>`;
+  }).join('');
+}
+
 function config(d){
   const n=d.current.node;
   return `<div class="phase-config">
-    ${group(Object.entries(tracks),'碼量（bb）','track',d.track)}
-    ${group(Array.from(d.lines.values(),x=>[x.spot,x.title]),'決策位置','spot',d.spot)}
+    ${group(Object.entries(tracks),'碼量（bb）','track',d.track,d.absent)}
+    ${decisions(d)}
     ${group(d.actions.map(k=>[k,metricName(k,n)]),'追蹤頻率','metric',d.metric)}
     ${group(d.points.filter(p=>p.step!==d.step).map(p=>[p.step,abbrev(p.step)]),'比較基準','ref',d.ref)}
-    </div><div class="phase-seats" aria-label="固定八家籌碼，單位 bb">
-      ${n.positions.map((s,i)=>`<span class="${i===d.current.hero?'seat-now':i===d.current.villain?'seat-against':''}">${s}<b>${n.stacks[i]}</b></span>`).join('')}
+    </div>${d.absent.length?`<small>${d.absent.map(k=>tracks[k]).join('、')} 的這條線尚未收錄。</small>`:''}
+    <div class="phase-seats" aria-label="固定八家籌碼，單位 bb">
+      ${seatStrip(d)}
     </div>`;
 }
 
@@ -87,7 +116,7 @@ function legend(d){
 }
 
 function handGrid(d){
-  const n=d.current.node,other=d.reference.node;
+  const n=d.current.node,other=d.reference?.node;
   const colors=n.actions.map(a=>actionColor(a,n));
   const rows=classes.map(hand=>{
     const mix=conditionalMix(n,hand);
@@ -117,11 +146,14 @@ function handGrid(d){
 function chart(d){
   const c=d.current,r=d.reference;
   const metric=metricName(d.metric,c.node);
-  const canCompare=c.total!=null&&r.total!=null;
+  const canCompare=c.total!=null&&r?.total!=null;
   const view=canCompare?d:{...d,changes:false};
   const switcher=[false,true].map(flag=>`<button data-mode="${+flag}" aria-pressed="${flag===view.changes}"${flag&&!canCompare?' disabled':''}>${flag?'頻率變化':'行動範圍'}</button>`).join('');
-  const direction=abbrev(r.step)+' → '+abbrev(c.step);
-  const math=view.changes?direction+'，顏色越明顯，'+metric+'的變化越大。':'底色是最常用的行動，下緣色條是混合比例。';
+  const direction=r?abbrev(r.step)+' → '+abbrev(c.step):'';
+  const multiple=c.node.actions.filter(a=>actionKind(a)==='raise').length>1;
+  const math=view.changes?direction+'，顏色越明顯，'+metric+'的變化越大。':
+    multiple?'底色看單一行動與尺寸的最高頻率，下緣列出各尺寸。「非全下加注」的數字則合計所有非全下尺寸。':
+      '底色是最常用的行動，下緣色條是混合比例。';
   return `<section class="phase-cards">
     <div class="phase-tabs">${switcher}</div>
     <div class="phase-legend-key">${legend(view)}</div>
@@ -137,19 +169,63 @@ function focus(d){
   return `<section class="phase-focus" aria-live="polite">
     <div class="phase-focus-head"><h3>${d.hand}</h3>
       ${c.mix?`<a href="/study/spot/${c.id}/${d.hand}">看行動與 EV →</a>`:''}</div>
-    ${row(c)}${row(r)}
-    ${scaled?'<small>行動權重含到達率，這裡除以合計權重後比較。</small>':''}
+    ${row(c)}${r?row(r):''}
+    ${scaled?`<small>${scaleNote}</small>`:''}
+  </section>`;
+}
+
+function commitmentPanel({size,rate,rates,node,subject,message}){
+  return `<aside class="opener-commitment">
+    <strong>${subject}，有 ${pct(rate)} 投入至少 ${size}bb</strong>
+    <ul>${rates.map(r=>`<li style="--tone:${actionColor(r.action,node)}">${r.amount}bb<b>${pct(r.freq)}</b></li>`).join('')}</ul>
+    <small>${message}</small>
+  </aside>`;
+}
+
+function openerPanel(d){
+  const comparison=openerComparison(d);
+  if(!comparison)return '';
+  const {rows,insight}=comparison;
+  const tabs=['全範圍','只看 '+d.hand].map((label,i)=>
+    `<button data-by-hand="${i}" aria-pressed="${d.byHand===!!i}">${label}</button>`).join('');
+  const row=p=>{
+    const label=p.opener+' '+p.stack+'bb 開到 2bb，'+p.node.actor+' '+(d.byHand?d.hand:'全範圍')+' · '+p.detail;
+    const value=p.rates[d.metric];
+    return `<button data-opener="${p.opener}" aria-pressed="${p.spot===d.spot}" title="${label}" aria-label="${label}">
+      <span>${p.opener} <small>${p.stack}</small></span>
+      ${p.freq?bar(p.node,p.freq):'<small>缺少逐手資料</small>'}
+      <b>${value==null?'—':pct(value)}</b>
+    </button>`;
+  };
+  return `<section class="phase-openers" aria-label="換開池位置">
+    <div class="opener-heading"><h3>換開池位置</h3><div class="phase-tabs">${tabs}</div></div>
+    <small>${abbrev(d.step)} · ${heroName(d.current)} 對 2bb · 點選開池者</small>
+    <div class="phase-legend-key" role="group" aria-label="切換右欄的追蹤頻率">
+      ${Object.entries(shiftNames).map(([k,title])=>`<button data-opener-metric="${k}" aria-pressed="${d.metric===k}"${d.actions.includes(k)?'':' disabled'}>
+        <span style="--tone:${actionColors[k]}">${title}</span></button>`).join('')}
+    </div>
+    <div class="opener-cols"><span>位置／bb</span><span>${d.metric==='raise'?'非全下 3bet':shiftNames[d.metric]} %</span></div>
+    ${rows.map(row).join('')}
+    ${comparison.commitment?commitmentPanel(comparison.commitment):''}
+    <p>${insight}</p>
   </section>`;
 }
 
 function risk(d){
   const c=d.current,r=d.reference;
+  const directions=p=>`<table class="phase-directions" aria-label="${stageLabel(p.step)}兩家風險">
+    <thead><tr><th scope="col">對抗</th><th scope="col">BF</th><th scope="col">RP</th></tr></thead>
+    <tbody>${riskRows(p,true).map(([direction,bf,rp])=>`<tr><th scope="row">${direction}</th><td>${bf}</td><td>${rp}</td></tr>`).join('')}</tbody>
+  </table>`;
   const table=p=>`<section><strong>${stageLabel(p.step)}</strong><p>${historyText(p.node)}。${priceMenu(p)}。</p>
-    <span>BF　${p.bf?.toFixed(2)??'—'}　·　RP　${rpValue(p)}</span></section>`;
+    ${d.defence?directions(p):
+      `<span>BF　${p.bf?.toFixed(2)??'—'}　·　RP　${rpValue(p)}</span>`}</section>`;
   const cRisk=c.table?c:r;
-  return `<section class="phase-risk"><h3>${c.node.actor} 對 ${c.opponent}，打光多冒多少風險？</h3>
-    <div>${table(r)}${table(c)}</div><p>${priceNote(d)}</p><small>${caveat}</small>
-    ${cRisk.table?`<a href="/study/pressure/${cRisk.table.id}/${cRisk.hero}/${cRisk.villain}">換個對手，比較兩個方向的風險 →</a>`:''}
+  const links=cRisk?.table?`/study/pressure/${cRisk.table.id}/`:'';
+  return `<section class="phase-risk"><h3>${d.defence?'兩家打光的風險':c.node.actor+' 對 '+c.opponent+'，打光多冒多少風險？'}</h3>
+    <div>${r?table(r):''}${table(c)}</div>${r?`<p>${priceNote(d)}</p>`:''}<small>${caveat}</small>
+    ${links?`<a href="${links}${cRisk.hero}/${cRisk.villain}">${d.defence?stepName(cRisk.step)+' · '+c.node.actor+' 的風險':'換個對手，比較兩個方向的風險'} →</a>`:''}
+    ${links&&d.defence?`<a href="${links}${cRisk.villain}/${cRisk.hero}">${stepName(cRisk.step)} · ${c.opponent} 的風險 →</a>`:''}
   </section>`;
 }
 
@@ -158,13 +234,16 @@ function render(d,embedded){
   const strip=d.primary.map(p=>`<button data-at="${p.step}" aria-pressed="${p.step===d.step}" title="${stageLabel(p.step)}">${stepName(p.step)}</button>`).join('');
   return `<style>${approachStyle}</style><div class="approach"><div class="phase-inner">
     <${title}>從 ChipEV 走到泡沫期</${title}>
-    <p class="phase-lead"><strong>${abbrev(d.ref)} → ${abbrev(d.step)}</strong>　${changeLine(d)}</p>
+    <p class="phase-lead"><strong>${d.reference?abbrev(d.ref)+' → ':''}${abbrev(d.step)}</strong>　${changeLine(d)}</p>
     ${config(d)}
-    <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}</div>
+    <div class="phase-message"><strong>${stageLabel(d.step)}</strong>${historyText(d.current.node)}
+      ${d.exposure?`<small class="phase-exposure">${exposureNote(d)}</small>`:''}
+    </div>
     <div class="phase-columns"><div class="phase-left">
       <nav class="phase-rail" aria-label="千人賽剩餘比例">${strip}</nav>
+      ${d.missing.length?`<small>${missingStages(d)}</small>`:''}
       ${chart(d)}
-    </div><div class="phase-right">${focus(d)}${timeline(d)}${moves(d)}</div></div>
+    </div><div class="phase-right">${focus(d)}${openerPanel(d)}${timeline(d)}${moves(d)}</div></div>
     ${risk(d)}${share(path)}
     ${embedded?`<a href="/study/${path}">用完整畫面研究這一手 →</a>`:''}
   </div></div>`;
@@ -177,7 +256,7 @@ export function approach(el,parts,embedded=false){
   function open(next,selector){
     const showAll=el.querySelector('[data-extra]')?.open;
     const showWeights=el.querySelector('[data-weights]')?.open;
-    withDecisions(el,next.points.map(p=>p.id),()=>{
+    withDecisions(el,approachDecisions(next),()=>{
       state=next;
       el.innerHTML=render(inspectApproach(state),embedded);
       const more=el.querySelector('[data-extra]');
@@ -190,12 +269,20 @@ export function approach(el,parts,embedded=false){
   }
   el.onchange=e=>{
     const k=e.target.dataset.switch;
-    if(k)open(moveApproach(state,{[k]:e.target.value}),'[data-switch="'+k+'"]');
+    if(k){
+      const value=e.target.value;
+      // Do not attribute the previous hand grid to a pending or failed load.
+      e.target.value=state[k];
+      open(moveApproach(state,{[k]:value}),'[data-switch="'+k+'"]');
+    }
   };
   el.onclick=e=>{
     const btn=e.target.closest('button');
     if(!btn)return;
-    const {at,mode,hand,pick}=btn.dataset;
+    const {at,mode,hand,pick,byHand,opener,openerMetric}=btn.dataset;
+    if(openerMetric)open(moveApproach(state,{metric:openerMetric}),'[data-opener-metric="'+openerMetric+'"]');
+    if(byHand)open(moveApproach(state,{byHand:byHand==='1'}),'[data-by-hand="'+byHand+'"]');
+    if(opener)open(moveApproach(state,{spot:state.current.node.actor+'-'+opener}),'[data-opener="'+opener+'"]');
     if(at)open(moveApproach(state,{step:at}),(btn.closest('nav')?'.phase-rail ':'.phase-timeline ')+'[data-at="'+at+'"]');
     if(mode)open(moveApproach(state,{changes:mode==='1'}),'[data-mode="'+mode+'"]');
     if(pick||hand)open(moveApproach(state,{hand:pick||hand}),pick?'[data-pick="'+pick+'"]':'[data-hand="'+hand+'"]');

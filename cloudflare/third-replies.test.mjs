@@ -9,15 +9,20 @@ import {events} from './study/notation.js';
 const path=(key,slot,...tail)=>['third',key,slot,'JTs',...tail.length?tail:['model']];
 const visible=doc=>doc.replace(/\]\(https?:\/\/[^)]+\)/g,']');
 
-test('the 48 short-SB replies reuse the original decisions, without listing aliases twice',()=>{
+test('the original 48 short-SB replies and published 180-left prices share the exact decisions',()=>{
   const links=thirdLinks();
   let count=0;
   for(const [key,slots] of Object.entries(index))for(const seat of ['UTG','CO','BTN']){
     const sb=nodes[slots[seat+'-SB']];
-    if(sb.depth!==10)continue;
+    if(sb?.depth!==10)continue;
     for(const role of ['BB','back']){
       const old=seat+'-'+role,route=path(key,seat+'-jam-'+role);
       const ids=thirdIds(route);
+      if(key==='9524'&&!slots[old]){
+        assert.deepEqual(ids,[]);
+        assert.deepEqual(thirdIds(path(key,old)),[]);
+        continue;
+      }
       assert.equal(ids[0],slots[old],route.join('/'));
       assert.deepEqual(ids,thirdIds(path(key,old)));
       assert.ok(links.filter(x=>x.id===ids[0]).every(x=>x.path.includes('/'+old+'/')));
@@ -26,7 +31,8 @@ test('the 48 short-SB replies reuse the original decisions, without listing alia
     }
     assert.deepEqual(thirdIds(path(key,seat+'-catch')),[]);
   }
-  assert.equal(count,48);
+  const added=Object.keys(index[9524]??{}).filter(slot=>/^(UTG|CO|BTN)-(BB|back)$/.test(slot));
+  assert.equal(count,48+added.length);
 });
 
 test('a short shove leaves the opener live until BB folds and only then quotes the call price',()=>{
@@ -66,11 +72,18 @@ test('a 9.9bb raise and a 10bb all-in cannot share the 10bb response',()=>{
 test('every published line links only to a real next actor at the exact price, including tiny shoves',()=>{
   for(const [key,slots] of Object.entries(index))for(const seat of ['UTG','CO','BTN']){
     const sb=nodes[slots[seat+'-SB']],back=nodes[slots[seat+'-back']];
-    if(sb.depth===10)continue;
+    if(sb?.depth===10)continue;
     for(const [source,role,actor] of [[sb,'-jam-BB','BB'],[back,'-catch','SB']]){
-      const jam=source.actions.find(a=>a.code.startsWith('R')&&a.jam&&a.freq>0);
-      const size=jam.code==='RAI'?source.depth:+jam.code.slice(1);
       const slot=seat+role,child='cold-'+key+'-'+slot;
+      const jam=source?.actions.find(a=>a.code.startsWith('R')&&a.jam&&a.freq>0);
+      if(!jam){
+        // The 180-left price may be known before its continuation.
+        assert.equal(nodes[slots.UTG].stage,'BUBBLE180PT');
+        assert.equal(nodes[child],undefined);
+        assert.equal(thirdText(path(key,slot)),null);
+        continue;
+      }
+      const size=jam.code==='RAI'?source.depth:+jam.code.slice(1);
       const doc=thirdText(path(key,seat+(source===sb?'-SB':'-back')));
       const label=source.actor+' 全下到 '+size+'bb';
       if(!nodes[child]){

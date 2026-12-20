@@ -47,7 +47,15 @@ def queue(source, table=7979, **kwargs):
 
 def test_every_reply_has_one_real_parent_or_reuses_the_exact_ten_blind_line(source):
     q = ColdQueue(*source, replies=True)
-    states = q.states()
+    # Keep the original 22-table price snapshot stable while the optional
+    # 180-left defences and their children are published incrementally.
+    all_states = q.states()
+    assert Counter(s.table.id for s in all_states if s.table.tier == "180") == {
+        10237: 9,
+        10246: 9,
+        9524: 9,
+    }
+    states = [s for s in all_states if s.table.tier != "180"]
     assert len(states) == 22 * 3 * 3
     pending = [s for s in states if s.status == "pending"]
     assert Counter(s.table.tier for s in pending) == {
@@ -66,7 +74,12 @@ def test_every_reply_has_one_real_parent_or_reuses_the_exact_ten_blind_line(sour
         action = next(a for a in parent["actions"] if a["code"] == price)
         assert action["jam"] and action["freq"] > 0 and price.startswith("R")
         assert task.line == parent["line"][0] + "-" + price
-    panels = q.panels(q.tables)
+    legacy = [t for t in q.tables if t.tier != "180"]
+    original = json.loads((FOLDER / "third.json").read_bytes())
+    assert ColdQueue(*source).panels(legacy) == {
+        str(t.id): original[str(t.id)] for t in legacy
+    }
+    panels = q.panels(legacy)
     assert sum(map(len, panels.values())) == 48
     for k, row in panels.items():
         assert row == {

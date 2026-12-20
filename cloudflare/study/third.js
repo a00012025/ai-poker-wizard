@@ -15,7 +15,7 @@ import {share} from './share.js';
 
 const start=['third','11601','CO-SB','all','model'];
 const base='https://ai-poker-wizard.app/study/';
-const stages={PCT25:'剩 250 人',BUBBLE160PT:'剩 160 人',BUBBLE152PT:'剩 152 人',FT:'決賽桌'};
+const stages={PCT25:'剩 250 人',BUBBLE180PT:'剩 180 人',BUBBLE160PT:'剩 160 人',BUBBLE152PT:'剩 152 人',FT:'決賽桌'};
 const first=['UTG','UTG+1','LJ','HJ','CO','BTN','SB'];
 const openerStep=slot=>/^(UTG|CO|BTN)-(SB|(?:jam-)?(?:BB|back)|catch)$/.test(slot);
 const groupKey=n=>[n.positions,n.stacks].join('/');

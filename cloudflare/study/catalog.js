@@ -7,6 +7,7 @@ import {returnFinal} from './return-final.js';
 import {returnEven} from './return-even.js';
 import {thirdColdLessons} from './third-cold-lessons.js';
 import {thirdStageLessons} from './third-stage-lessons.js';
+import {thirdEighteen} from './third-eighteen.js';
 import {thirdFinalLessons} from './third-final-lessons.js';
 import {thirdFinalShort} from './third-final-short.js';
 import {thirdFinalEven} from './third-final-even.js';
@@ -23,6 +24,16 @@ import {approachOpen} from './approach-open.js';
 import {approachCover} from './approach-cover.js';
 import {approachBlind} from './approach-blind.js';
 import {approachShort} from './approach-short.js';
+import {approachPatterns} from './approach-patterns.js';
+import {approachEvenEarly} from './approach-even-early.js';
+import {approachNearEarly} from './approach-near-early.js';
+import {approachFarEarly} from './approach-far-early.js';
+import {approachPlus} from './approach-plus.js';
+import {approachLojack} from './approach-lojack.js';
+import {approachHijack} from './approach-hijack.js';
+import {approachEvenLate} from './approach-even-late.js';
+import {approachNearLate} from './approach-near-late.js';
+import {approachFarLate} from './approach-far-late.js';
 import {approachBack} from './approach-back.js';
 import {approachFive} from './approach-five.js';
 import {approachFour} from './approach-four.js';
@@ -162,6 +173,16 @@ const tournamentTopics=[
   {name:'大盲防守 · 越靠近泡沫越緊嗎？',list:approachBlind,summary:'先看平跟的邊界，再換開池者，最後用盲注戰驗證。'},
   {name:'非等碼 · 誰能讓對手冒出局風險？',list:approachCover,summary:'從剩 25% 的 38bb HJ 開始。換成 22bb 的 UTG 和 24bb 的 CO 開池，再回到大盲看誰能推。'},
   {name:'短碼盲位 · 10bb、15bb 的全下與接推',list:approachShort,summary:'BTN 蓋住兩盲，大盲能淘汰小盲。比較同一手牌在 ChipEV、剩 25% 和泡沫前的去向。'},
+  {name:'剩 25% 時，哪些防守調整可以一起學？',list:approachPatterns,summary:'同樣面對 2bb 開池，先把 63 組防守放在一起看。再從小盲的 ATo 開始，拆開平跟、小 3bet 和全下，最後找出整體頻率看不出的換牌。'},
+  {name:'全桌 30bb 對 UTG · 哪些牌值得進去？',list:approachEvenEarly,summary:'從 UTG+1 的 KQ 到小盲的 ATo，先看身後有幾家，再比較平跟和加注各自想遇到的牌。'},
+  {name:'非等碼對 UTG · 誰承擔出局風險？',list:approachNearEarly,summary:'把 HJ 的 3bet 攤開看。加注頻率幾乎不動，K2s、K3s 和 KJs 卻在交換位置。'},
+  {name:'盲位短碼對 UTG · 有人只剩 10bb',list:approachFarEarly,summary:'從 KJs 的兩個座位一路看到小盲推 ATo。被跟注時，把贏、輸和平分底池分開算。'},
+  {name:'UTG+1 開池 · 從 LJ 一路看到小盲',list:approachPlus,summary:'同樣拿 TT 面對 2bb，剩 18% 的三張桌分別偏向跟、蓋、加。換成 HJ 的 A9s，再查開池位置怎麼改變阻擋效果。'},
+  {name:'LJ 開池 · 看懂一手牌的逆向變化',list:approachLojack,summary:'從 HJ 的 KJo 開始。換到 BTN 看 AJo 為什麼逆著整體趨勢增加全下，再到小盲拆開 9.9bb 和 10bb。'},
+  {name:'HJ 開池 · 一張踢腳能改變多少？',list:approachHijack,summary:'先看 CO 拿 KJs 時，少 1bb 對誰有影響。再看按鈕位的 K3s、小盲的 A6s，最後用 65s 和 JTs 比誰更容易被支配。'},
+  {name:'全桌 30bb 對 CO、BTN · 開池變寬之後',list:approachEvenLate,summary:'先看 QJo 和 QJs 為什麼分開走，再換小盲，追蹤 KQ、口袋對和 98s 在五個階段的去向。'},
+  {name:'非等碼對 CO、BTN · 後面還有誰？',list:approachNearLate,summary:'按鈕位跟了 JTs 還要過兩盲。換到小盲拿 K9o，再看加到 7bb 能讓哪些更好的牌棄掉。'},
+  {name:'盲位短碼對 CO、BTN · 小盲只剩 10bb',list:approachFarLate,summary:'從按鈕位 77 的平跟開始，再看小盲拿 22、QJo 和 A2o 時，全下與小加注各能換到什麼。'},
   {name:'開池遇到大盲 3bet · 怎麼一路調整？',list:approachBack,summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
   {name:'面對 4bet · 大盲還剩哪些牌？',list:approachFour,summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會接推，哪些只對小加注反擊。'},
   {name:'面對 5bet · 已經放了一半還能蓋嗎？',list:approachFive,summary:'同一手 ATo 從剩 25% 追到 18%。把接推價格、攤牌權益和出局成本分開，再數一次哪些牌會蓋。'},
@@ -172,6 +193,7 @@ const tournamentTopics=[
   {name:'逼近泡沫',list:[...bubble,...bubbleStrategy],summary:'固定八個位置，對照千人賽 11 個階段。從 180、160、152 人的變化看誰的風險上升。'},
   {name:'小盲推回來，30bb 怎麼接？',list:returnEven,summary:'從 55、AKo 到 99 跟 AJo，先分清兩家誰要先決定，再看小盲直接推和小加後接推有什麼不同。'},
   {name:'泡沫期，小盲比 CO、BTN 和大盲都深',list:thirdCoverLessons,summary:'先看小盲對 CO 和 BTN 都推 8% 時，換掉了哪些牌。再跟著 ATo 和 KJs，看看能淘汰對手時，為什麼敢先推卻不想接推。'},
+  {name:'剩 18% 的三家攻防 · 小盲加注以後',list:thirdEighteen,summary:'從 UTG 的 QQ 和 AKo 看起。換成大盲想一次，最後讓小盲從 36bb 變成 10bb，看誰能用 ATo 讓另一家蓋掉。'},
   {name:'從剩 250 人到剩 152 人，哪些牌先換打法？',list:thirdStageLessons,summary:'先看 30bb 小盲拿 KQs 和 A3s，全下與平跟怎麼對調。再從大盲看一次同樣的加注，最後回到 CO，對照 9.9bb 和 10bb 兩個不同的決定。'},
   {name:'小盲與開池者，誰在接全下？',list:returnCover,summary:'小盲蓋住開池者，先算退回多少籌碼。再把大盲放回牌局，看 99、AQo 和 KQo 如何回應。'},
   {name:'泡沫期的三家攻防，多一份賞金會改變什麼？',list:thirdPkoLessons,summary:'10bb 的小盲拿 JJ 都蓋，20bb 的 BTN 卻接得下 QJs。換到大盲還有 34bb 的那桌，看看加到 7bb 的範圍和身後的短碼，會怎麼影響 99 和 A5s 的選擇。'},

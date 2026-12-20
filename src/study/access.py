@@ -10,7 +10,7 @@ from src.post_session.live_gtow import LiveGTOW, ProviderAccessDenied
 from src.study.report_pacing import paced
 
 
-def preflop_client(*, interval=5):
+def preflop_client(*, interval=5, stop_on_429=False):
     """Create one owner-scoped request function per export run."""
     if not bootstrap_owner_db_token() or not os.getenv("GTOW_USER_ID"):
         raise RuntimeError("Verified local GTOW owner unavailable")
@@ -18,6 +18,7 @@ def preflop_client(*, interval=5):
     fetch = paced(
         LiveGTOW().fetch,
         interval=interval,
+        stop_on_429=stop_on_429,
         wait=lambda delay: sleep(max(interval, delay)),
         notify=lambda delay: print("429 waiting", max(interval, delay), flush=True),
     )
