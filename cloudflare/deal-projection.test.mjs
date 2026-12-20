@@ -90,11 +90,12 @@ test('the pairing chapter opens on the hand the author explains and links out to
   assert.equal(c?.list.length,6);
   assert.ok(c.list.every(lesson=>cards.includes(lesson)));
   for(const l of cards){
-    const [id,key,cut,mode,side,combo]=lessonEquity(l);
+    const [id,key,cut,mode,side,combo,price]=lessonEquity(l);
     assert.equal(mode,'deal');
     assert.equal(id,l.dealStudy.id);
     assert.equal(combo,l.dealStudy.combo);
-    const link=equityPath(id,key,cut,mode,side,combo);
-    assert.ok(link&&studyText('/study/lesson/'+l.id).includes('/'+link+')'));
+    assert.equal(price,l.replyStudy?.id,l.id);
+    const link=equityPath(id,key,cut,mode,side,combo,price);
+    assert.ok(link&&studyText('/study/lesson/'+l.id).includes('/'+link+')'),l.id);
   }
 });

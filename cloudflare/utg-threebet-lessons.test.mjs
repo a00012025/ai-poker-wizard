@@ -93,12 +93,12 @@ test('blocking every suited king removes made flushes without transferring set c
   assert.deepEqual([alt.peer.board,alt.item.board],['Ah7h6h','AhKh7h']);
 });
 
-test('the rare CO reraise leaves a made straight only on the J-high board, with QTs in the approximate grid',()=>{
+test('the rare CO reraise leaves a made straight only on the J-high board, using the exact QTs call mass instead of the rounded grid',()=>{
   assert.deepEqual(numbers('straight'),[
-    [3.51,.17,.06],[1.68,1.965,.045,3],[8.865,2.1,3],[44.43,43.74,38.06,.03]
+    [3.51,.17,.06],[2.76,1.68,1.965,.045,3],[8.865,2.1,3],[44.43,43.74,38.06,.03]
   ]);
   const call=nodes['d20-UTG-CO-3'];
-  assert.equal(call.hands.QTs,undefined);
+  assert.deepEqual(call.hands.QTs,{reach:4,freq:[.31,.69,0],ev:[0,.025,-1.074]});
   assert.deepEqual(approximate(call,'QTs'),[.3,.7,0]);
   for(const h of ['T7s','75s','T7o','75o'])assert.equal(nodes['c20-UTG'].hands[h].freq[1],0);
   for(const h of ['QTs','QTo','T7s','T7o','75s','75o'])assert.equal(nodes[call.parent].hands[h].freq[2],0);
