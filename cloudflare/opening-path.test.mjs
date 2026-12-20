@@ -7,6 +7,8 @@ import {courseMap} from './study/course-map.js';
 import {openingCourse} from './study/opening-course.js';
 import {depths} from './study/ladder.js';
 import {matrixCells} from './study/evidence.js';
+import {starts} from './study/journey.js';
+import fields from './study/field-tables.json' with {type:'json'};
 import nodes from './study/data.js';
 
 test('the first chapter exposes the optional depth sequence without changing the required next topic',()=>{
@@ -23,6 +25,7 @@ test('the first chapter exposes the optional depth sequence without changing the
     assert.ok(text.includes(link+'.md'),l.id);
     assert.ok(html.includes(link),l.id);
     assert.equal((html.match(/data-bb="/g)||[]).length,depths.length,l.id);
+    assert.match(html.match(/<div class="ribbon-body">[\s\S]*?<figcaption>(.*?)<\/figcaption>/)?.[1]||'',/Multi Size/,l.id);
   }
   const intro=readingPage(core[0],neighbors(core[0]));
   const summary=studyText('/study/lesson/core-rfi');
@@ -33,20 +36,59 @@ test('the first chapter exposes the optional depth sequence without changing the
   assert.ok(courseMap().includes('/study/lesson/'+openingCourse[0].id));
 });
 
-test('each first-in seat preserves the solver weights and unbucketed decisions of all 169 hand classes',()=>{
-  for(const depth of depths)for(const seat of nodes['c30-UTG'].positions.slice(0,-1)){
-    const key='c'+depth+'-'+seat;
+test('the tree exposes all 169 classes for both opening books and matched final-table seats',()=>{
+  const seats=nodes['c30-UTG'].positions.slice(0,-1);
+  const multi=new Set(depths.flatMap(depth=>seats.map(seat=>'c'+depth+'-'+seat)));
+  const required=new Set(multi);
+  const published=new Set(starts);
+  for(const key of Object.keys(fields))required.add(key);
+  // Some matched FT openings kept their old keys when upgraded from 45 hands.
+  // Use the actual seat order, including SB roots reached by a BTN fold.
+  const matched=new Set(starts.map(id=>nodes[id]).filter(n=>n.mode==='PKO'&&n.stage==='FT')
+    .map(n=>n.stacks.join('/')));
+  for(const key of starts){
+    const node=nodes[key];
+    if(node.mode==='ChipEV'||node.stage==='FT'&&matched.has(node.stacks.join('/')))required.add(key);
+  }
+  for(const key of required){
+    assert.ok(published.has(key),key);
     const {hands,actions,mass}=nodes[key];
     assert.equal(Object.keys(hands).length,169,key);
     for(const [index,{name:hand}] of matrixCells(nodes[key]).entries()){
       const row=hands[hand];
       assert.equal(Math.round(row.reach*100),mass[index],key+' '+hand);
       assert.equal(row.freq.length,actions.length);
-      assert.ok(Math.abs(row.freq.reduce((a,b)=>a+b,0)-1)<.0001,key+' '+hand);
+      const total=row.freq.reduce((a,b)=>a+b,0);
+      if(multi.has(key))assert.ok(Math.abs(total-1)<.0001,key+' '+hand);
+      else{
+        // Single Size and matched FT rows retain the actual reaching weight.
+        // f8024 BTN Q6s is 3.9996 combinations, so the actions sum to .9999.
+        const combos=hand.length===2?6:hand[2]==='s'?4:12;
+        assert.equal(Math.round(total*combos*1e5),Math.round(row.reach*1e5),key+' '+hand);
+      }
       assert.equal(row.ev.length,actions.length);
       assert.ok(row.ev.every(Number.isFinite));
     }
   }
   // Solver weights carry through. Four suited combos can have a reported mass of 4.02.
   assert.equal(nodes['c4-UTG+1'].hands['92s'].reach,4.02);
+  assert.equal(nodes['f8024-BTN'].hands.Q6s.reach,3.9996);
+});
+
+import {singleOpeningLessons} from './study/single-opening-lessons.js';
+import {bookDepths,ladderPath} from './study/opening-book.js';
+
+test('the Single Size sequence keeps the same solution and spot in its ribbon and article export',()=>{
+  for(const l of singleOpeningLessons){
+    assert.ok(collections[0].topics.some(t=>t.list.includes(l)),l.id);
+    const {seat,hand,book,depth}=l.openingStudy;
+    const link='/study/'+ladderPath(book,seat,depth,hand);
+    const html=readingPage(l,neighbors(l));
+    assert.ok(html.includes(link+'"'),l.id);
+    assert.equal((html.match(/data-bb="/g)||[]).length,bookDepths('single').length);
+    const text=studyText('/study/lesson/'+l.id);
+    assert.ok(text.includes(link+'.md'));
+    assert.ok(text.includes(nodes[l.nodeIds[0]].url));
+    assert.doesNotMatch(text,/2bb 到 100bb/);
+  }
 });

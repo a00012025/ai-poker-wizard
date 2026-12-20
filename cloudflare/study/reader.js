@@ -10,8 +10,7 @@ import {topicURL} from './browse.js';
 import {tableMarkup} from './table.js';
 import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';
 import {figure} from './figures.js';
-import {depths} from './ladder.js';
-import {nodeID} from './opening-strategy.js';
+import {bookDepths,openingID,stems} from './opening-book.js';
 import {classes} from './hand-classes.js';
 
 function support(id,name){
@@ -59,13 +58,14 @@ function references(l){
   if(l.nodeIds)tools.push(['hands','逐手比較範圍與 EV']);
   if(l.spectrum&&!l.sections.some(s=>s.followCombo))tools.push(['equity','看不同花色的權益分布']);
   if(l.matchup||l.family)tools.push(['report','對照完整翻牌報表']);
-  if(l.pressurePreset)tools.push(['pressure','比較各位置的獎金壓力']);
+  if(l.rotation)tools.push(['pressure','比較同桌的獎金壓力與各位置策略']);
+  else if(l.pressurePreset)tools.push(['pressure','比較各位置的獎金壓力']);
   if(!tools.length)return '';
   return `<section id="data">${tools.map(([id,name])=>support(id,name)).join('')}</section>`;
 }
 export function readingPage(l,context){
   const {number}=context;
-  const opening=openingState(l,{nodes,depths});
+  const opening=openingState(l,{nodes,stems});
   return `<article class="reader">
     ${sidebar(l,context)}
     <div class="reading-column">
@@ -104,12 +104,12 @@ function openingData(l){
   const seats=l.openingStudy?[l.openingStudy.seat]:nodes[l.nodeIds[0]].positions.slice(0,-1);
   const keys=l.openingStudy?[l.openingStudy.hand]:classes;
   const samples={};
-  for(const d of depths)for(const seat of seats){
-    const id=nodeID(d,seat),n=nodes[id];
-    const {hands,actions}=n;
-    samples[id]={...replayNode(n),actions,frequencies:keys.map(key=>hands[key].freq)};
+  for(const book of ['multi','single'])for(const d of bookDepths(book))for(const seat of seats){
+    const id=openingID(book,d,seat),n=nodes[id];
+    const {hands,actions,pot}=n;
+    samples[id]={...replayNode(n),actions,pot,frequencies:keys.map(key=>hands[key].freq)};
   }
-  return {nodes:samples,keys,depths};
+  return {nodes:samples,keys,stems};
 }
 
 export function readerData(lesson){

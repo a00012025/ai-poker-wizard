@@ -301,3 +301,39 @@ test('compare two suits and continue on the same seat only where the physical ha
   assert.match(await view.innerText(),/0\.281%/);
   assert.equal(await view.locator('.suit-choice').count(),0);
 });
+
+test('tree filters restore the real opener and keep a narrow phone steady across table and seat changes',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:840},permissions:['clipboard-read','clipboard-write']});
+  t.after(()=>page.close());
+  await page.route('**/*',async route=>{
+    const r=await site.fetch(new Request(route.request().url()));
+    await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  const base='https://ai-poker-wizard.app/study/tree/';
+  await page.goto(base+'s17636-BB-BTN-jam/AKo/0');
+  await page.evaluate(()=>document.fonts.ready);
+  const filter=k=>page.locator(`[data-tree-filter="${k}"]`);
+  const start=()=>page.locator('#decision').evaluate(el=>el.offsetTop);
+  const top=await start();
+  assert.equal(await filter('mode').inputValue(),'ChipEV');
+  assert.equal(await filter('phase').inputValue(),'single');
+  assert.equal(await filter('shape').inputValue(),'unequal');
+  assert.equal(await page.locator('[data-tree-seat][aria-pressed=true]').getAttribute('data-tree-seat'),'BTN');
+  assert.ok(await page.locator('[data-tree-seat=BB]').isDisabled());
+  await filter('mode').selectOption('ICM');
+  assert.equal(await filter('key').inputValue(),'t17636');
+  assert.equal(await start(),top);
+  await page.locator('[data-go=t17636-BB-BTN]').click();
+  await page.locator('[data-tree-reset]').click();
+  assert.ok(page.url().startsWith(base+'t17636-BTN/'));
+  await page.locator('[data-copy-article]').click();
+  const copied=await page.evaluate(()=>navigator.clipboard.readText());
+  assert.equal(copied,await (await site.fetch(new Request(page.url()+'.md'))).text());
+  await filter('mode').selectOption('ChipEV');
+  await filter('shape').selectOption('equal');
+  await page.locator('[data-tree-seat="UTG+1"]').click();
+  await filter('depth').selectOption('11');
+  assert.ok(page.url().startsWith(base+'f8024-UTG+1/'));
+  assert.equal(await start(),top);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});

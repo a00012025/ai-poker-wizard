@@ -8,6 +8,7 @@ import {actionLabel} from './evidence.js';
 import {seats} from './pair-grid.js';
 import {families} from './flops.js';
 import {pair,trajectory,pressurePreset} from './pressure.js';
+import {rotationText} from './seat-rotation.js';
 import {baseline} from './strategy-panel.js';
 import {equityPath,equityTrail,orderedPlayers,sceneChoices} from './equity-lines.js';
 import {inDeal,dealPhases,pairedView} from './deal-projection.js';
@@ -48,6 +49,8 @@ function pressureText(parts){
     output.push('## '+title+' · 橫列為自己，直欄為對手',
       md(['位置',...seats],seats.map((a,i)=>[a,...seats.map((_,j)=>number(pair(t,i,j)[key],key==='rp'?100:1))])));
   }
+  const rotation=final&&rotationText(t,h,v,pressureMetric);
+  if(rotation)output.push(rotation);
   if(t.track){
     output.push('## 固定八家籌碼的賽程比較',
       '同為千人賽，場外籌碼與剩餘獎金分布可能不同。RP 單位為百分點。',

@@ -1,3 +1,5 @@
+import {bookTitle} from './opening-strategy.js';
+
 const labels={
   first:'未開池，含 SB',open:'非盲位開池後的首次回應',blind:'盲注戰後續',
   three:'開池者面對 3bet',four:'面對 4bet 或更高加注',cold:'第三家面對 3bet',
@@ -27,13 +29,19 @@ export function census(nodes){
   return {rows,total:seen.size};
 }
 
-export function coverage(nodes){
-  const {rows,total}=census(nodes);
+function depthSummary(book,values){
+  return values.length?bookTitle(book)+' 共 '+values.length+' 個深度（'+values[0]+' 到 '+values.at(-1)+'bb）':'';
+}
+
+// The builder imports census before bundling the snapshots. Use the rendered
+// site's own opening index instead of loading a second copy at build time.
+export function coverage({rows,total},bookDepths){
+  const books=['multi','single'].map(book=>depthSummary(book,bookDepths(book)));
   return `<details class="policy"><summary>翻前共 ${total.toLocaleString('en-US')} 個決策點　·　查看收錄範圍</summary>
     <p>固定解庫、全桌籌碼、牌局階段和行動線，輪到一個位置決策就算一個 spot。同一個 spot 在不同篇出現只算一次，169 種起手牌也只算一次。</p>
     <table class="counts"><thead><tr><th>翻前行動線</th>${modes.map(m=>`<th>${m}</th>`).join('')}</tr></thead>
     <tbody>${Object.entries(rows).map(([k,row])=>`<tr><th>${labels[k]}</th>${modes.map(m=>`<td>${row[m]}</td>`).join('')}</tr>`).join('')}</tbody></table>
-    <p>ChipEV 等碼包含 21 個深度。首次回應包含面對主要非全下尺寸與直接推。後續加注、多人攻防和獎金賽選取部分分支。0 代表尚未收錄該類決策。</p>
+    <p>ChipEV 等碼開池按尺寸分開，${books.filter(Boolean).join('，')}。首次回應包含面對主要非全下尺寸與直接推。後續加注、多人攻防和獎金賽選取部分分支。0 代表尚未收錄該類決策。</p>
     <a href="#ranges">看翻前攻防 →</a>　<a href="#payout">比較獎金壓力 →</a>
   </details>`;
 }

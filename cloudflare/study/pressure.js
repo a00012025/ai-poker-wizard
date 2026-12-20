@@ -3,6 +3,10 @@ import tables from './icm.json' with {type:'json'};
 import {seats,selectControl} from './pair-grid.js';
 import {strategyPanel} from './strategy-panel.js';
 import {pressureStyle} from './pressure-style.js';
+import {pair,rivals} from './pressure-pair.js';
+import {mountRotation} from './seat-rotation.js';
+
+export {pair,rivals};
 
 const shapes={SYMMETRIC:'等碼',ASYMMETRIC_NEAR:'非等碼 · 相近',ASYMMETRIC_FAR:'非等碼 · 分散',ASYMMETRIC_BIGSTACK:'非等碼 · 大碼領先'};
 const tracks={equal:'八人等碼',near:'非等碼 · 相近',far:'非等碼 · 分散'};
@@ -13,11 +17,6 @@ const unit=metric=>metric==='rp'?'百分點':'倍';
 const fmt=(x,metric)=>!Number.isFinite(x)?'—':metric==='rp'?(x*100).toFixed(1):x.toFixed(2);
 const unitLabel=metric=>labels[metric]+'（'+unit(metric)+'）';
 const stage=t=>t.stage==='FT'?'決賽桌':t.remaining<32?'最後 '+t.remaining+' 人':'剩 '+t.remaining+' 人 · '+(100*t.remaining/t.field)+'%';
-
-export function pair(t,h,v){
-  const k=h*8+v;
-  return {bf:t.bf?.[k]??null,rp:t.rp?.[k]??null};
-}
 
 export function trajectory(rows,anchor){
   return rows.filter(t=>t.field===1000 && t.track===anchor.track &&
@@ -89,11 +88,6 @@ function matrix(t,h,v,metric){
     <tbody>${rows.join('')}</tbody></table></details>`;
 }
 
-export function rivals(t,h,metric='rp'){
-  return seats.map((_,j)=>j).filter(j=>j!==h&&Number.isFinite(pair(t,h,j)[metric]))
-    .sort((a,b)=>pair(t,h,b)[metric]-pair(t,h,a)[metric]);
-}
-
 function opponents(t,h,v,metric){
   const sorted=rivals(t,h,metric);
   if(!sorted.length)return '<p>沒有這個位置的對位數據。</p>';
@@ -158,7 +152,7 @@ function explanation(){
     <a href="#icm-price">看三人算例 →</a></details>`;
 }
 
-function pressurePath(t,h,v,metric,final){
+export function pressurePath(t,h,v,metric,final){
   const suffix=metric==='bf'?'/bf':'';
   const timeline=t.stage==='FT'&&!final&&t.track?'/timeline':'';
   return ['pressure',t.id,h,v].join('/')+suffix+timeline;
@@ -197,7 +191,7 @@ function board(t,final,state){
     ${matrix(t,h,v,metric)}${explanation()}
     <div class="risk-links">${share(pressurePath(t,h,v,metric,final))}
     <a href="${final?'#icm':'#final'}">${final?'比較泡沫前後':'探索決賽桌配置'} →</a></div>
-    </section><div class="risk-strategy"></div>`;
+    </section><div class="risk-rotation"></div><div class="risk-strategy"></div>`;
 }
 
 export function explore(el,final,preset){
@@ -205,9 +199,11 @@ export function explore(el,final,preset){
   let t=preset?.id?tables.find(x=>x.id===preset.id):preset?pool.find(x=>x.track===preset.track&&x.remaining===preset.remaining):pool.find(x=>final?x.stage==='FT'&&x.track==='far':x.remaining===152&&x.track==='near');
   if(!t){el.textContent='尚未收錄這個階段的完整配置。';return;}
   const strategy={spot:preset?.spot,hand:preset?.hand,metric:preset?.metric};
+  const rotation={};
   const state={hero:Number(preset?.hero??5),villain:Number(preset?.villain??7),metric:preset?.pressureMetric??'rp',examples:false,shape:'all'};
   function paint(){
     el.innerHTML=board(t,final,state);
+    if(final)mountRotation(el.querySelector('.risk-rotation'),t,state.hero,state.villain,state.metric,rotation);
     strategyPanel(el.querySelector('.risk-strategy'),t,state.hero,state.villain,final,strategy);
   }
   function setSeat(key,n){

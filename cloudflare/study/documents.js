@@ -7,12 +7,14 @@ import {historyText,stageText} from './notation.js';
 import {tracks,chapters,library,neighbors,openingTrack} from './catalog.js';
 import {directory,listing} from './directory.js';
 import {flopText} from './flops.js';
+import {bookDepths,bookTitle,ladderPath} from './opening-book.js';
+import {pressurePath} from './pressure.js';
 import {ladderText} from './ladder.js';
 import {payoutText} from './payout-lab.js';
 import {rangeText} from './range-text.js';
 import {residual} from './residual.js';
 import {pairText} from './ranges.js';
-import {strategyText} from './strategy-panel.js';
+import {strategyText,featuredStrategy} from './strategy-panel.js';
 import {extraText} from './extra.js';
 import {treeText} from './journey.js';
 import {experiments} from './experiments.js';
@@ -94,9 +96,11 @@ function article(l){
   }
   parts.push('## 換一個條件',l.transfer,l.resolution,'## 帶回實戰',l.rule);
   if(l.topic==='rfi'||l.openingStudy){
-    const {seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
-    parts.push('## 從 2bb 到 100bb 的行動分布',ladderText(['ladder',seat,String(depth),hand]),
-      '[比較 '+seat+' 的 '+hand+' 在所有碼量的頻率與 EV]('+base+'/ladder/'+seat+'/'+depth+'/'+hand+'.md)');
+    const {book='multi',seat,hand,depth}=l.openingStudy||{seat:'UTG',hand:l.focus,depth:30};
+    const depths=bookDepths(book);
+    const path=ladderPath(book,seat,depth,hand);
+    parts.push('## '+bookTitle(book)+' · 從 '+depths[0]+'bb 到 '+depths.at(-1)+'bb 的行動分布',ladderText(path.split('/')),
+      '[比較 '+seat+' 的 '+hand+' 在各碼量的頻率與 EV]('+base+'/'+path+'.md)');
     if(l.topic==='rfi')parts.push('## 分段閱讀開池策略',openingTrack.list.map(link).join('\n'),
       '### 各席位的資料',nodes[l.nodeIds[0]].positions.slice(0,-1).map(s=>'- ['+s+' 的開池頻率與尺寸]('+base+'/ladder/'+s+'/30/all.md)').join('\n'));
   }
@@ -123,6 +127,11 @@ function article(l){
   }
   if(m)parts.push(visualText(['report',String(m.depth),m.pot,m.opener,m.defender,m.role,m.family]));
   if(l.spectrum)parts.push(visualText(['equity',...lessonEquity(l)]));
+  if(l.rotation){
+    const {hero,villain,metric}=l.rotation;
+    parts.push('[看 '+l.focus+' 在這桌的行動分配]('+base+'/'+featuredStrategy(l).link+'.md)');
+    parts.push(visualText(pressurePath(l.rotation,hero,villain,metric,true).split('/')));
+  }
   if(p){
     const t=tables.find(x=>x.track===p.track&&x.remaining===p.remaining);
     parts.push(visualText(['pressure',t.id,String(p.hero),String(p.villain)]));

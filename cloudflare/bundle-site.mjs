@@ -1,5 +1,5 @@
 import {packStudy,unpackStudy} from './study-wire.mjs';
-import {coverage} from './study/coverage.js';
+import {census} from './study/coverage.js';
 import {build} from "esbuild";
 import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
@@ -49,7 +49,7 @@ export async function bundleSite() {
     write: false,
   });
   const sorted=Object.fromEntries([...files].sort(([a],[b])=>a.localeCompare(b)));
-  const report=coverage([...decisions].flatMap(name=>Object.values(files.get(name))));
+  const report=census([...decisions].flatMap(name=>Object.values(files.get(name))));
   const data=packStudy(sorted);
   const prefix='const STUDY_DATA=('+unpackStudy.toString()+')(String.raw`';
   const suffix='`);\n'+client.outputFiles[0].text;

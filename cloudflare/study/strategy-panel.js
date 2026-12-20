@@ -2,7 +2,10 @@ import {share} from './share.js';
 import tables from './icm.json' with {type:'json'};
 import nodes from './data.js';
 import {seats,selectControl} from './pair-grid.js';
-import {renderEvidence,approximate,matrixCells} from './evidence.js';
+import {renderEvidence,matrixCells} from './evidence.js';
+import {actionShares} from './strategy-profile.js';
+import {finalOpening,finalOpeningPanel,finalOpeningText} from './final-opening.js';
+export {actionShares};
 
 import {actionColors} from './action-colors.js';
 import {events,describe,historyText,stageText} from './notation.js';
@@ -42,17 +45,6 @@ for(const [id,n] of Object.entries(nodes)){
 
 export function baseline(t,key){
   return exact.get(t.stacks+'/'+key);
-}
-
-export function actionShares(n,hand){
-  const result={fold:0,call:0,raise:0,jam:0};
-  const freq=hand&&(n.hands[hand]?.freq||approximate(n,hand));
-  if(hand&&!freq)return null;
-  n.actions.forEach((a,i)=>{
-    const k=a.code==='F'?'fold':['C','X'].includes(a.code)?'call':a.jam?'jam':'raise';
-    result[k]+=hand?freq[i]:a.freq;
-  });
-  return result;
 }
 
 export function lineName(key){
@@ -100,8 +92,9 @@ export function comparison(t,h,v,final,{spot,hand,metric}){
   const render=d=>row(d,t,hand,h,v,metric);
   const primary=data.filter(d=>!d.table||d.table===t);
   const more=data.filter(d=>d.table&&d.table!==t);
+  const formats=final?finalOpeningPanel(finalOpening(t,spot,hand,baseline(t,spot)),metric):'';
   const detail=final?'各組籌碼依 UTG 到 BB 排列，另列三組基準桌及 BTN 碼量相同的配置。':'固定八家籌碼，對照各階段有收錄的解。';
-  return primary.map(render).join('')+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
+  return primary.map(render).join('')+formats+(more.length?`<details class="risk-extra" data-panel="variants"><summary>${final?'其他決賽桌配置':'其他賽程階段'} · ${more.length} 組</summary>
     <small>${detail}</small>${more.map(render).join('')}</details>`:'');
 }
 
@@ -135,6 +128,14 @@ function path(t,h,v,final,{spot,hand,metric}){
   return ['strategy',t.id,h,v,spot,hand||'all',metric].join('/')+suffix;
 }
 
+// The pressure axis (BF or RP) and the action axis have independent units.
+export function featuredStrategy(lesson){
+  const {id,hero,villain,metric:pressureMetric}=lesson.rotation;
+  const table=tables.find(t=>t.id===id);
+  const preset=selection(table,hero,villain,{hand:lesson.focus,metric:lesson.bountyStudy?.metric});
+  return {id,hero,villain,pressureMetric,...preset,link:path(table,hero,villain,true,preset)};
+}
+
 export function strategyText(parts){
   const s=strategyPreset(parts);
   if(!s)return null;
@@ -151,6 +152,7 @@ export function strategyText(parts){
       n.stacks.join(' / '),historyText(n),n.actor,bf??'—',rp==null?'—':(100*rp).toFixed(3),
       ...Object.keys(labels).map(k=>mix?approx+frequencies(mix[k]):'—'),'[節點]('+source+')'];
   });
+  const formats=final?finalOpeningText(finalOpening(t,spot,hand,baseline(t,spot))):'';
   return [
     `# ICM 翻前比較 · ${lineName(spot)} · ${hand||'全範圍'} · ${labels[metric]}`,
     `GTO Wizard 八人桌，${t.field} 人賽，${stageText(t)}，剩 ${t.remaining} 人。◆ 選定桌，碼量以 bb 計，座位順序為 ${seats.join(' → ')}。`,
@@ -160,6 +162,7 @@ export function strategyText(parts){
     '全下包含有效全下。跟到全下仍計入跟注。約值取 5 個百分點一格，— 表示缺資料或無足夠樣本。',
     (final?'比較有節點的基準桌和 BTN 同碼量的例子。':'保留相同的八個位置籌碼，只列有對應節點的階段。')+
       'ChipEV 只採用八家碼量相同且行動類型一致的解。可選尺寸與到達範圍可能不同。',
+    ...(formats?[formats]:[]),
     '[同桌壓力矩陣]('+base+'pressure/'+id+'/'+h+'/'+v+(t.stage==='FT'&&!final?'/timeline':'')+'.md) · [互動策略比較]('+base+path(t,h,v,final,s)+')'
   ].join('\n\n');
 }
@@ -201,6 +204,11 @@ export function strategyPanel(el,t,h,v,final,preferred={}){
       el.querySelector('.icm-rows').innerHTML=comparison(t,h,v,final,state);
       const others=el.querySelector('[data-panel=variants]');
       if(others)others.open=!!open;
+      const formats=el.querySelector('[data-panel=opening-formats]');
+      if(formats){
+        formats.open=!!preferred.formatsOpen;
+        formats.ontoggle=()=>{preferred.formatsOpen=formats.open};
+      }
     }
     function changeHand(hand){
       preferred.hand=state.hand=hand;
@@ -223,6 +231,14 @@ export function strategyPanel(el,t,h,v,final,preferred={}){
       el.querySelector(`[data-filter="${key}"]`).focus({preventScroll:true});
     });
     el.querySelector('.icm-rows').onclick=e=>{
+      const pick=e.target.closest('[data-format-hand]');
+      if(pick){
+        preferred.formatsOpen=true;
+        changeHand(pick.dataset.formatHand);
+        if(details.open)review(id);
+        el.querySelector('[data-format-hand][aria-pressed=true]')?.focus({preventScroll:true});
+        return;
+      }
       const b=e.target.closest('[data-review]');
       if(!b)return;
       review(b.dataset.review);

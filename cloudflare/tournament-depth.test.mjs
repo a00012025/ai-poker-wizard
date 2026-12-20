@@ -37,13 +37,15 @@ test('the short blind can win only the main pot when both blinds call the coveri
   check('ft-cover',{2:[22,31.5,31,10]});
 });
 test('BB shoving over a small open faces the calling subset, not the open-shove range',()=>{
-  check('ft-defend',{2:[33.5,34.95,35.19,46.58],3:[47.23,54.8,57.07,68.83]});
+  // The BTN shove uses all 169 solver frequencies, including mixed hands
+  // previously reconstructed from a rounded summary of the opening grid.
+  check('ft-defend',{2:[33.5,34.95,35.19,46.58],3:[47.23,54.79,57.07,68.84]});
 });
 test('BTN 4bet weights retain the earlier opening mix and a king blocks part of the call range',()=>{
   check('ft-four',{2:[.29,10.6,4.37,1.58,0],3:[16.39,13.16,22.04,21.19,12.61]});
 });
 test('the same suited connector changes equity with the shover and 22 sits on the short-blind call boundary',()=>{
-  check('ft-short',{2:[46.45,51.43,41.13,42.64],3:[-.0002,.11798,.26128,.42515]});
+  check('ft-short',{2:[46.47,51.43,41.12,42.64],3:[-.0002,.11798,.26128,.42515]});
 });
 test('K5o has different continuing options when the BTN mixes open sizes',()=>{
   check('ft-tables',{3:[0,92.2,100]});

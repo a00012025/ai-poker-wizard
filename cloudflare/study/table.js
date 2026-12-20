@@ -1,4 +1,5 @@
-import {describe,historyText,replay,stageText,boardText,inlineCards,optionCards,suits} from './notation.js';
+import {describe,historyText,replay,events,stageText,boardText,inlineCards,optionCards,suits} from './notation.js';
+import {bookTitle,chipBook} from './opening-strategy.js';
 import {actionColor} from './action-colors.js';
 import {icon} from './navigation.js';
 import {potGuide,potNavigator} from './pot-history.js';
@@ -55,26 +56,72 @@ function handOrBoard(board,key){
   return codes.map(code=>`<b${code?' class="ink-'+code[1]+'"':' hidden'}>${boardText(code)}</b>`).join('');
 }
 
-// Disclose more of the prior action only when the shorter label is ambiguous.
-export function tableChoices(nodes){
-  const contexts=nodes.map(n=>{
-    const active=replay(n).events.filter(a=>a.code!=='F');
-    const head=[n.actor+' '+n.depth+'bb',boardText(n.board),stageText(n)].filter(Boolean);
-    const detail=active.map(describe);
-    return [head,detail,n.stacks];
-  });
-  let labels;
-  for(const level of [0,1,2]){
-    const next=contexts.map(([head,detail,stacks],i)=>{
-      if(level&&labels.indexOf(labels[i])===labels.lastIndexOf(labels[i]))return labels[i];
-      const history=level===0?detail.slice(-1):detail;
-      const extra=level===2?['兩盲 '+stacks.slice(-2).join(' / ')+'bb']:[];
-      return [...head,...history,...extra].join(' · ');
-    });
-    labels=next;
-    if(new Set(labels).size===nodes.length)break;
+
+// A rotation can leave both blinds untouched. Prefer the large stack that
+// moved, and only add another seat if the first still leaves a tie.
+function stackHint(node,peers){
+  const {stacks,positions}=node;
+  let rest=peers.filter(n=>n.stacks.some((v,i)=>v!==stacks[i]));
+  if(!rest.length)return '';
+  if(stacks.every(v=>v===stacks[0]))return '全桌等碼';
+  const highest=Math.max(...stacks);
+  const blindChange=n=>n.stacks.at(-2)!==stacks.at(-2)||n.stacks.at(-1)!==stacks.at(-1);
+  if(rest.every(n=>Math.max(...n.stacks)!==highest&&blindChange(n))){
+    return '兩盲 '+stacks.slice(-2).join(' / ')+'bb';
   }
-  return labels;
+  const seats=stacks.map((_,i)=>i).sort((i,j)=>stacks[j]-stacks[i]);
+  const hints=[];
+  for(const i of seats){
+    if(rest.every(n=>n.stacks[i]===stacks[i]))continue;
+    hints.push(positions[i]+' '+stacks[i]+'bb');
+    rest=rest.filter(n=>n.stacks[i]===stacks[i]);
+    if(!rest.length)break;
+  }
+  return hints.join('、');
+}
+
+export function tableChoices(nodes){
+  const compareBooks=new Set(nodes.map(chipBook).filter(Boolean)).size>1;
+  const sameDepth=nodes.every(n=>n.stacks.every(v=>v===nodes[0].depth));
+  const rows=nodes.map(n=>{
+    const moves=events(n).filter(a=>a.code!=='F');
+    const last=moves.pop();
+    const prior=moves.at(-1);
+    // When both hands check to the same player on the turn, name the
+    // flop bet or raise that led here, not just the final call.
+    const pressure=moves.findLast(a=>a.street===prior.street&&a.code.startsWith('R'))||prior;
+    const book=compareBooks&&chipBook(n);
+    const mode=book?'ChipEV '+bookTitle(book):n.mode;
+    const phase=stageText(n).split(' · ').slice(1).join(' ');
+    const actor=sameDepth?n.actor:n.actor+' '+n.depth+'bb';
+    const board=boardText(n.board);
+    const recent=last?describe(last):'';
+    const clue=pressure?['','翻牌 ','轉牌 '][pressure.street]+describe(pressure):'';
+    const opener=moves.length===1&&!prior.jam&&prior.code.startsWith('R')?prior:null;
+    const history=moves.map(describe).join(' · ');
+    return {n,actor,mode,phase,board,recent,clue,opener,history};
+  });
+  const mixed=rows.some(r=>r.mode!==rows[0].mode);
+  return rows.map(r=>{
+    const sameSeat=rows.filter(o=>o.actor===r.actor&&o.mode===r.mode);
+    const showPhase=rows.some(o=>o.mode===r.mode&&o.phase!==r.phase);
+    const context=[showPhase&&r.phase,r.board].filter(Boolean).join(' ');
+    const sameAction=sameSeat.filter(o=>o.recent===r.recent);
+    const peers=sameAction.filter(o=>o.board===r.board&&o.phase===r.phase);
+    const different=peers.filter(o=>o.history!==r.history);
+    let prior='';
+    if(different.length){
+      if(different.some(o=>o.clue===r.clue))prior=r.history;
+      else if(r.opener&&peers.every(o=>o.opener?.code===r.opener.code))prior=r.opener.seat+' 開池';
+      else prior=r.clue;
+    }
+    const stacks=stackHint(r.n,peers.map(o=>o.n));
+    // Native selects truncate long names. Lead with the board or stage
+    // only if it separates two options with the same recent action.
+    const lead=sameAction.length!==peers.length;
+    const head=[r.actor,mixed&&r.mode,lead&&context].filter(Boolean).join(' ');
+    return [head,stacks,prior,r.recent,!lead&&context].filter(Boolean).join(' · ');
+  });
 }
 
 export function tableMarkup(nodes,opening){

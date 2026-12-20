@@ -59,3 +59,16 @@ test('the opponent order and omissions use the displayed metric',async()=>{
   assert.deepEqual(rivals(t,5,'rp'),[1,0]);
   assert.deepEqual(rivals(t,5,'bf'),[0,2]);
 });
+
+test('published pressure documents carry the same matched seat rotations in both directions and metrics',async()=>{
+  const {visualText}=await import('./study/visual-text.js');
+  for(const suffix of ['','/bf']){
+    const md=visualText(('pressure/t17636/4/7'+suffix).split('/'));
+    assert.ok(md.includes('/pressure/t17638/4/7'+suffix));
+    assert.ok(md.includes('/pressure/t17638/4/0'+suffix));
+    assert.match(md,/17\.7655/);
+    assert.match(md,/4\.6260/);
+  }
+  const stage=visualText('pressure/t11601/5/7'.split('/'));
+  assert.ok(!stage.includes('t17638'));
+});

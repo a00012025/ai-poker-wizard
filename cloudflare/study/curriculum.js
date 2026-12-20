@@ -22,18 +22,18 @@ export const pad = n => String(n).padStart(2,'0');
 
 // Specific follow-ups, intentionally outside the required reading order.
 export const followUps = {
-  rfi:['first-in','queen-nine'],short_rfi:['short-button','deuces','three-button-price'],
+  rfi:['first-in','queen-nine','single-king-ten'],short_rfi:['short-button','deuces','three-button-price'],
   open:['sb-ace-five','utg-flat'],bb:['defend','defend-switch'],
   threebet:['facing-four','hijack-three','three-hijack-sizes'],squeeze:['squeeze-blinds','squeeze-origin'],
   bvb_preflop:['limp-back','raise-call','blind-jacks'],
-  chip_rfi:['deep-width','ft-tables'],chip_short_rfi:['micro-swap','six-crossing'],
+  chip_rfi:['deep-width','ft-tables','single-premium'],chip_short_rfi:['micro-swap','six-crossing'],
   chip_open:['sb-six','deny-wheel'],chip_bb:['defend-deuces','tiny-open'],
   chip_threebet:['different-shoves','four-small','deep-button-aq'],chip_squeeze:['squeeze-seats','squeeze-depth'],
   chip_bvb_preflop:['limp-short','blind-deep'],
-  icm_rfi:['bubble-clock','bubble-steal'],icm_short_rfi:['ft-size','ft-between'],
-  icm_open:['late-flat','ft-resteal'],icm_bb:['bubble-defend','icm-price'],
+  icm_rfi:['bubble-clock','bubble-steal','coverage-seats','rotation-lojack'],icm_short_rfi:['ft-size','ft-between','coverage-button','rotation-button'],
+  icm_open:['late-flat','ft-resteal','rotation-cover'],icm_bb:['bubble-defend','icm-price'],
   icm_threebet:['ft-four','edge-ace-king'],icm_squeeze:['squeeze-bounty','bounty-squeeze-ace'],
-  icm_bvb_preflop:['bubble-complete','ft-blinds'],
+  icm_bvb_preflop:['bubble-complete','ft-blinds','coverage-complete','short-bounty-blind'],
   ip_blinds:['post-price','equity-depth','postrange-spades','reply-faces'],blinds_ip:['blind-leads','postrange-connect','postrange-kicker','suitline-seven-club'],
   oop_field:['utg-caller','low-open'],ip_field:['wet-stab','suit-queens','equity-cold'],
   bvb:['bvb-trips','post-blinds','equity-blinds','reply-blinds'],three_ip:['mono-lead','blind-reraised','postrange-draw','reply-in-position'],

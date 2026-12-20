@@ -3,6 +3,8 @@ import test from 'node:test';
 import {studyText} from './study/documents.js';
 import {knockoutCourse} from './study/knockout-course.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
+import * as lab from './study/knockout-lab.js';
+import catalogue from './study/solutions.json' with {type:'json'};
 import nodes from './study/data.js';
 
 test('a call for all the chips is a call, including when the caller cannot eliminate the button',()=>{
@@ -56,4 +58,115 @@ test('rejects uncollected decisions and undefined metrics without falling back t
   for(const path of ['bounty/missing/all/enter','bounty/k11969-BTN/AA/fish','bounty/t11601-BTN/all/jam',
     'bounty/k11969-BB-BTN-jam/all/enter','bounty/k11969-BTN/XX/raise','bounty/k11969-BTN/all/raise/extra',
     'bounty/k11969-BTN/constructor/jam','bounty/k11969-BTN/AA/__proto__'])assert.equal(studyText('/study/'+path),null,path);
+});
+
+test('the forty final tables have unique blind and button labels within eight short average-stack menus',()=>{
+  const ft=catalogue.find(g=>g.mode==='PKO'&&g.field===1000&&g.stage==='FT');
+  const tables=ft.solutions.map(s=>lab.bountyTable(ft.field,s));
+  assert.equal(tables.length,40);
+  const bands=Object.groupBy(tables,t=>t.band);
+  assert.equal(Object.keys(bands).length,8);
+  for(const entries of Object.values(bands)){
+    assert.equal(entries.length,5);
+    assert.equal(new Set(entries.map(e=>e.name)).size,5);
+  }
+  for(const [i,s] of ft.solutions.entries()){
+    assert.doesNotMatch(tables[i].name,/等碼/);
+    assert.ok(tables[i].name.includes(s.stacks.slice(5).join(' / ')));
+    if(s.shape==='ASYMMETRIC_BIGSTACK')assert.match(tables[i].name,/大碼/);
+  }
+});
+
+test('a rotation keeps the selected metric and pocket while holding either the position or stack constant',()=>{
+  const path=['bounty','f17125-BTN','A5s','enter'];
+  const v=bountyView(path);
+  assert.equal(v.current.regular.id,'f17310-BTN');
+  assert.deepEqual(v.rotations.map(r=>[r.keep,r.id]),[
+    ['seat','f17129-BTN'],['stack','f17129-LJ']
+  ]);
+  const text=lab.bountyText(path);
+  for(const r of v.rotations){
+    assert.ok(text.includes('/study/bounty/'+r.id+'/A5s/enter.md'));
+    assert.deepEqual([...nodes[r.id].stacks].sort(),[...v.n.stacks].sort());
+    assert.deepEqual(nodes[r.id].stacks,nodes[r.regular.id].stacks);
+  }
+  assert.ok(!v.timeline);
+  assert.doesNotMatch(text,/場外籌碼|各個階段|RP|BF/);
+  assert.match(text,/SB 8bb/);
+});
+
+test('only current-stage decisions can be picked, and a change of average never borrows another size or a missing phase',()=>{
+  const v=bountyView(['bounty','k11969-BB-BTN-jam','A5s','call']);
+  const stage=v.group.slots.find(x=>x.left===152);
+  assert.deepEqual(new Set(Object.keys(v.lines)),new Set(stage.lines.keys()));
+  assert.match(v.lines[v.line],/BTN.*15bb/);
+  const moved=lab.changeBounty(v,'stage','k11996-BB-BTN-jam');
+  assert.equal(bountyPath(moved),'bounty/k11996-BB-BTN-jam/A5s/call');
+  const ft=bountyView(['bounty','f17125-BTN','A5s','enter']);
+  const first=lab.changeBounty(ft,'line','UTG+1');
+  assert.equal(bountyPath(first),'bounty/f17125-UTG+1/A5s/enter');
+  assert.ok(!bountyView(['bounty','k17128-BTN-BB3','all','raise']).timeline);
+});
+
+test('an FT comparison never matches another permutation, stage or action history',()=>{
+  const ft=Object.entries(nodes).filter(([,n])=>n.mode==='PKO'&&n.stage==='FT'&&!n.board);
+  for(const [id,n] of ft){
+    const view=bountyView(['bounty',id,'all','fold'])||bountyView(['bounty',id,'all','call']);
+    assert.ok(view,id);
+    assert.equal(view.current.knockout.id,id);
+    const pair=view.current.regular?.n;
+    if(!pair)continue;
+    assert.equal(pair.mode,'ICM');
+    assert.equal(pair.stage,'FT');
+    assert.equal(pair.actor,n.actor);
+    assert.deepEqual(pair.stacks,n.stacks);
+    assert.deepEqual(pair.line,n.line);
+  }
+});
+
+test('being able to knock out both blinds does not predict which tournament opens wider',()=>{
+  const path=['bounty','f17125-BTN','all','enter'];
+  const {current,rotations}=bountyView(path);
+  const seat=rotations.find(r=>r.keep==='seat');
+  for(const s of [current,seat]){
+    const n=s.knockout.n;
+    assert.ok(n.depth>Math.max(...n.stacks.slice(6)));
+  }
+  assert.ok(current.knockout.value<current.regular.value);
+  assert.ok(seat.knockout.value>seat.regular.value);
+  const text=lab.bountyText(path);
+  assert.match(text,/兩桌.*淘汰雙盲/);
+  // 71.5737% − 70.1356% is 1.4381 points, not the difference of rounded labels.
+  assert.ok(Math.abs(seat.knockout.value-seat.regular.value-.014381)<1e-9);
+  assert.match(text,/低 21 .*高 1\.4 /);
+  assert.match(text,/有效全下.*6bb/);
+  assert.doesNotMatch(lab.bountyText(['bounty','f17125-BTN','A5s','enter']),/低 21 .*高 1\.4 /);
+});
+
+test('a push-or-fold opening offers no phantom small-raise comparison after changing seats',()=>{
+  const v=bountyView(['bounty','f17129-UTG','all','raise']);
+  const moved=lab.changeBounty(v,'line','BTN');
+  assert.equal(bountyPath(moved),'bounty/f17129-BTN/all/enter');
+  const saved=['bounty','f17129-BTN','all','raise'];
+  assert.equal(bountyView(saved).current.knockout.value,null);
+  assert.match(lab.bountyText(saved),/只有棄牌.*全下/);
+});
+
+test('bounty amounts follow the players still in this exact hand and never borrow regular ICM pressure',()=>{
+  const path=['bounty','f17125-BTN','all','enter'];
+  const v=bountyView(path);
+  assert.deepEqual(v.prizes,[['BTN',2.664],['SB',1.223],['BB',2.402]]);
+  const text=lab.bountyText(path);
+  assert.match(text,/PKO 賞金.*BTN 2\.664bb.*SB 1\.223bb.*BB 2\.402bb/);
+  assert.doesNotMatch(text,/風險溢價|泡沫因子|0\.917bb/);
+  const vsJam=bountyView(['bounty','k11969-BB-BTN-jam','A5s','call']);
+  assert.deepEqual(vsJam.prizes.map(([seat])=>seat),['BTN','BB']);
+});
+
+test('equal participation can conceal a complete change of opening size',()=>{
+  const path=['bounty','k3226-BTN','A5s','enter'];
+  const {current}=bountyView(path);
+  assert.equal(current.regular.parts.jam,1);
+  assert.equal(current.knockout.parts.raise,1);
+  assert.match(lab.bountyText(path),/都會進池.*一般賽.*全下.*PKO.*2bb/);
 });

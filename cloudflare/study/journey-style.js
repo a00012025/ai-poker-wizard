@@ -1,12 +1,28 @@
 export const journeyStyle=`
-.tree-start .filters{display:grid;grid-template-columns:minmax(0,560px) 9em max-content;align-items:end}
+.tree-start .filters{display:grid;grid-template-columns:1fr 1.55fr 1fr 1.45fr;align-items:end}
 .tree-start label select,.tree-heading select{
   width:100%;max-width:100%;display:block;border:1px solid var(--stroke);font-size:16px;
-  padding:9px 12px;margin:5px 0 0;border-radius:8px;background:var(--well);min-height:44px
+  padding:8px 12px;margin:5px 0 0;border-radius:8px;background:var(--well);color:var(--fg);height:46px
 }
-.tree-start .filters button{padding:9px 16px}
+.tree-start select:disabled{color:var(--copy);opacity:1;cursor:default;border-color:var(--line)}
+.tree-seat-head,.tree-seat-head label{display:flex;align-items:center;gap:10px}
+.tree-seat-head{min-height:46px;justify-content:space-between;margin:14px 0 8px}
+.tree-seat-head label{color:var(--dim);min-width:0;white-space:nowrap;font-size:14px}
+.tree-seat-head label select{margin:0;width:12em;min-width:0}
+.tree-seat-head button{min-height:44px;flex-shrink:0;color:var(--mint);font-weight:600;font-size:15px;background:none;border:0}
+.tree-seats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.tree-seats button{
+  min-height:60px;display:grid;align-content:center;justify-items:center;font-size:16px;
+  line-height:1.5;font-weight:650;background:var(--paper);border-color:var(--stroke)
+}
+.tree-seats span{font-size:15px;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
+.tree-seats button:disabled{border-color:var(--line);border-style:dashed;background:none;color:var(--dim)}
+.tree-seats button:not(:disabled):hover{border-color:var(--mint)}
+.tree-seats button[aria-pressed=true]{background:var(--pale);border-color:var(--mint);color:var(--mint)}
+.tree-seats button[aria-pressed=true] span{color:var(--fg)}
+.tree-controls>small{display:block;color:var(--dim);font-size:14px;margin-top:9px}
 #decision{padding-top:26px}
-.tree-stage{color:var(--dim);font-size:15px;margin:0 0 14px;font-weight:550}
+.tree-stage{display:flex;flex-wrap:wrap;gap:0 18px;color:var(--dim);font-size:15px;margin:0 0 14px;font-weight:550}
 .tree-work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4%;align-items:start}
 .tree-work .replay{margin:0}
 .tree-demo>summary{cursor:pointer;color:var(--mint);font-weight:600;font-size:15px}
@@ -83,11 +99,19 @@ export const journeyStyle=`
   .tree-work .replay{margin:12px auto 0}
   .tree-demo>summary{padding:10px 12px;background:var(--paper);border-radius:8px}
 }
+@media(max-width:700px){
+  .tree-start .filters{grid-template-columns:minmax(105px,2fr) minmax(0,3fr);gap:8px 12px}
+  .tree-start label select{padding-inline:6px}
+  .tree-seat-head,.tree-seat-head label{gap:6px}
+  .tree-seats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .tree-seats button{font-size:15px;min-height:54px}
+  .tree-seats span{font-size:14px}
+}
 @media(max-width:650px){
   .tree-group{grid-template-columns:1fr}
-  .tree-start .filters{grid-template-columns:1fr max-content}
-  .tree-start label:first-child{grid-column:1/-1}
-  .tree-start .filters select{width:100%;text-overflow:ellipsis}
   .tree-next-head h2{font-size:20px}
+}
+@media(max-width:470px){
+  .tree-stage{flex-direction:column}
 }
 `;
