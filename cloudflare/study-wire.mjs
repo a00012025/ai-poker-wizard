@@ -108,12 +108,41 @@ function packRows(rows,append){
   return append(text);
 }
 
-function packEquity(data,append){
+// A fixed-width token in the ASCII payload is read by offset, not parsed
+// into thousands of strings at startup. Keep other spellings in plain JSON.
+const decimal=/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+
+function packDealRows(rows,decimals,append){
+  if(typeof rows!=='string'||!rows.startsWith('[[')||!rows.endsWith(']]'))return rows;
+  const lines=rows.slice(2,-2).split('],[');
+  let hands=uint(lines.length),reaches='',equities='',last=0,prev=0;
+  for(const line of lines){
+    const [hand,reach,eq,extra]=line.split(',');
+    const a=cards.indexOf(hand.slice(1,3)),b=cards.indexOf(hand.slice(3,5));
+    if(extra!==undefined||!decimal.test(reach)||!decimal.test(eq))return rows;
+    if(a<0||b<0||hand!=='"'+cards[a]+cards[b]+'"')return rows;
+    const key=a*cards.length+b;
+    hands+=uint(zigzag(key-last));
+    last=key;
+    reaches+=uint(decimals.index(reach));
+    // Adjacent suit combinations often have similar equities. Accept the
+    // delta only if decoding reproduces the exact original decimal token.
+    const units=Math.round(Number(eq)*1e9);
+    const code=zigzag(units-prev)+1;
+    if(Number.isSafeInteger(units)&&Number.isSafeInteger(code)&&String(units/1e9)===eq){
+      equities+=uint(code);
+      prev=units;
+    }else equities+=uint(0)+uint(decimals.index(eq));
+  }
+  return append(hands+reaches+equities);
+}
+
+function packEquity(data,encode){
   const charts={};
   for(const [id,scene] of Object.entries(data)){
     const players={};
     for(const [seat,p] of Object.entries(scene.players)){
-      players[seat]={...p,rows:packRows(p.rows,append)};
+      players[seat]={...p,rows:encode(p.rows)};
     }
     charts[id]={...scene,players};
   }
@@ -123,7 +152,7 @@ function packEquity(data,append){
 // These rows are JSON *strings*. Preserve the original reach spelling (1.0,
 // 0.9999999999999999, etc.) and only encode canonical integer columns. Leave
 // unfamiliar rows, including signed zero or missing EVs, verbatim in plain.
-function packSuitRows(node,reaches){
+function packSuitRows(node,decimals){
   const {rows,actions}=node;
   if(!Array.isArray(actions)||typeof rows!=='string'||!rows.startsWith('[[')||!rows.endsWith(']]'))return;
   const width=1+2*actions.length,lines=rows.slice(2,-2).split('],[');
@@ -132,8 +161,8 @@ function packSuitRows(node,reaches){
   for(const line of lines){
     const [hand,reach,...values]=line.split(',');
     const a=cards.indexOf(hand.slice(1,3)),b=cards.indexOf(hand.slice(3,5));
-    if(a<0||b<0||hand!=='"'+cards[a]+cards[b]+'"'||values.length!==width)return;
-    text+=digits[a]+digits[b]+uint(reaches.index(reach));
+    if(a<0||b<0||hand!=='"'+cards[a]+cards[b]+'"'||values.length!==width||!decimal.test(reach))return;
+    text+=digits[a]+digits[b]+uint(decimals.index(reach));
     for(let i=0;i<width;i++){
       const value=Number(values[i]);
       if(!Number.isSafeInteger(value)||String(value)!==values[i])return;
@@ -152,7 +181,7 @@ function packSuitRows(node,reaches){
 // One line of JSON metadata followed by a single ASCII payload. Store offsets
 // rather than parsing another copy of every encoded table on Worker startup.
 export function packStudy(files){
-  const groups={},plain={},chunks=[];
+  const groups={},plain={},chunks=[],decimals=dictionary();
   let offset=0,suits;
   function append(text){
     const start=offset;
@@ -164,18 +193,24 @@ export function packStudy(files){
     const first=Object.values(data)[0];
     if(first?.hands&&first.actions)groups[name]=packNodes(name,data,append);
     else if(name==='suit-decisions.json'){
-      const reaches=dictionary(),offsets={};
-      suits={offsets,reaches:reaches.values};
+      suits={};
       plain[name]={...data};
       for(const [id,node] of Object.entries(data)){
-        const text=node&&packSuitRows(node,reaches);
+        const text=node&&packSuitRows(node,decimals);
         if(!text)continue;
-        offsets[id]=append(text);
+        suits[id]=append(text);
         plain[name][id]={...node,rows:null};
       }
-    }else plain[name]=name==='equity.json'?packEquity(data,append):data;
+    }else if(name==='deals.json'){
+      plain[name]=packEquity(data,rows=>packDealRows(rows,decimals,append));
+    }else if(name==='equity.json'){
+      plain[name]=packEquity(data,rows=>packRows(rows,append));
+    }else plain[name]=data;
   }
-  const header=stringify({digits,cards,groups,plain,suits}).replaceAll('`','\\u0060').replaceAll('$','\\u0024');
+  // Reach tokens recur in both suit decisions and joint deals.
+  const width=decimals.values.reduce((n,s)=>Math.max(n,s.length),0);
+  const pool=append(decimals.values.map(s=>s.padEnd(width)).join(''));
+  const header=stringify({digits,cards,groups,plain,suits,pool,width}).replaceAll('`','\\u0060').replaceAll('$','\\u0024');
   return header+'\n'+chunks.join('');
 }
 
@@ -183,7 +218,7 @@ export function packStudy(files){
 // the expanded tables. A Worker only retains them for one synchronous request.
 export function unpackStudy(text,memo){
   const start=text.indexOf('\n')+1;
-  const {digits,cards,groups,plain,suits}=JSON.parse(text.slice(0,start));
+  const {digits,cards,groups,plain,suits,pool,width}=JSON.parse(text.slice(0,start));
   const signed=n=>n%2?-(n+1)/2:n/2;
   function reader(offset){
     let i=start+offset;
@@ -221,9 +256,29 @@ export function unpackStudy(text,memo){
     }
     return rows;
   }
+  function decimal(index){
+    const i=start+pool+width*index;
+    return text.slice(i,i+width).trimEnd();
+  }
+  function readDealRows(offset){
+    const {next}=reader(offset),count=next(),rows=Array(count);
+    let key=0;
+    for(let i=0;i<count;i++){
+      key+=signed(next());
+      rows[i]='["'+cards[Math.floor(key/cards.length)]+cards[key%cards.length]+'",';
+    }
+    for(let i=0;i<count;i++)rows[i]+=decimal(next())+',';
+    let units=0;
+    for(let i=0;i<count;i++){
+      const code=next();
+      if(code)units+=signed(code-1);
+      rows[i]+=(code?units/1e9:decimal(next()))+']';
+    }
+    return '['+rows.join(',')+']';
+  }
   function readSuitRows(offset,count){
     const {next,card}=reader(offset);
-    const rows=Array.from({length:next()},()=>['"'+card()+card()+'"',suits.reaches[next()]]);
+    const rows=Array.from({length:next()},()=>['"'+card()+card()+'"',decimal(next())]);
     for(let i=0;i<1+2*count;i++){
       let units=0;
       for(const row of rows){
@@ -251,13 +306,15 @@ export function unpackStudy(text,memo){
     }
     return hands;
   }
-  for(const scene of Object.values(plain['equity.json']||{})){
-    for(const player of Object.values(scene.players)){
-      const offset=player.rows;
-      if(typeof offset==='number')lazy(player,'rows',()=>readRows(offset));
+  for(const [name,decode] of [['equity.json',readRows],['deals.json',readDealRows]]){
+    for(const scene of Object.values(plain[name]||{})){
+      for(const player of Object.values(scene.players)){
+        const offset=player.rows;
+        if(typeof offset==='number')lazy(player,'rows',()=>decode(offset));
+      }
     }
   }
-  for(const [id,offset] of Object.entries(suits?.offsets||{})){
+  for(const [id,offset] of Object.entries(suits||{})){
     const node=plain['suit-decisions.json'][id],count=node.actions.length;
     lazy(node,'rows',()=>readSuitRows(offset,count));
   }

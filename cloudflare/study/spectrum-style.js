@@ -1,3 +1,4 @@
+import {dealStyle} from './deal-style.js';
 import {replyStyle} from './reply-style.js';
 import {suitStyle} from './suit-style.js';
 
@@ -203,4 +204,5 @@ ${replyStyle}
 @media(max-width:420px){
   .spectrum{padding:14px 0;border-inline:none;border-radius:0}
 }
+${dealStyle}
 `;

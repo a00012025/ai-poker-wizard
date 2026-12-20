@@ -88,6 +88,12 @@ export function replay(n){
   }
   return {...state,frames};
 }
+// The first postflop actor is out of position. Keep that ordering across checks.
+export function headsUpSeats(n){
+  const first=replay({...n,board:n.board.slice(0,6),line:[n.line[0]]}).next;
+  return [Object.keys(n.players).find(pos=>pos!==first),first];
+}
+
 export function describe(frame){
   if(frame.deal)return (frame.street===1?'翻牌 ':'轉牌 ')+boardText(frame.street===1?frame.deal:frame.deal.slice(6));
   if(frame.folds){

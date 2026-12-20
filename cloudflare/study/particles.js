@@ -1,3 +1,5 @@
+import {dealLayout,drawRanges,blockedBy,drawGridPoint} from './deal-grid.js';
+import {fraction} from './deal-story.js';
 import {boardText,inlineCards} from './notation.js';
 
 export function chartColors(canvas){
@@ -13,7 +15,7 @@ export function chartColors(canvas){
 
 export function plot(canvas,tip,pick,theme=chartColors(canvas)){
   const ctx=canvas.getContext('2d');
-  let frame,current=[],target=[],w,h,left,span,hover,scene;
+  let frame,current=[],target=[],w,h,left,span,hover,scene,layout;
   const backdrop=canvas.ownerDocument?.createElement('canvas');
   const base=backdrop?.getContext('2d')||ctx;
   let gridMode;
@@ -35,11 +37,17 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     const next=[];
     for(const [side,player] of players.entries()){
       const offsets=Array(10).fill(0);
+      const maxReach=scene.mode==='deal'?Math.max(...player.list.map(p=>p.w)):0;
       for(const p of player.list){
         const bin=Math.min(9,Math.floor(p.eq/10));
         const point={side,color:player.color,muted:player.muted,seat:player.pos,
           combo:p.combo,key:p.key,eq:p.eq,w:p.w,p:p.p,
           x:bars?barX(bin,side):x(p.x),y:y(bars?(offsets[bin]+p.p/2)/cap:p.eq/100)};
+        if(maxReach){
+          point.x=layout.start(side)+p.slot.x*layout.step;
+          point.y=layout.top+p.slot.y*layout.step;
+          point.strength=p.w/maxReach;
+        }
         offsets[bin]+=p.p;
         next.push(point);
       }
@@ -50,6 +58,11 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     base.clearRect(0,0,w,h);
     base.fillStyle=theme.bg;
     base.fillRect(0,0,w,h);
+    if(scene.mode==='deal'){
+      drawRanges(base,layout,scene.players,theme);
+      gridMode='deal';
+      return;
+    }
     for(let i=0;i<=4;i++){
       const v=i/4;
       line(x(0),y(v),x(1),y(v),theme.grid,base);
@@ -65,8 +78,9 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     gridMode=bars;
   }
   function axes(bars,cap,cut){
-    if(!backdrop||gridMode!==bars)grid(bars,cap);
+    if(!backdrop||gridMode!==(scene.mode==='deal'?'deal':bars))grid(bars,cap);
     if(backdrop)ctx.drawImage(backdrop,0,0,w,h);
+    if(scene.mode==='deal')return;
     const mark=cut/100;
     ctx.setLineDash([4,4]);
     if(bars)line(x(mark),y(0),x(mark),y(1),theme.dim);
@@ -89,7 +103,10 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
       });
     }
   }
-  function paint(items,bars,cap,focus,combo,cut){
+  function selected(p){
+    return p.key===scene.focus&&(!scene.combo||p.combo===scene.combo)&&(!scene.exact||p.side===scene.owner);
+  }
+  function paint(items,bars,cap,combo,cut){
     // A closed panel or a route transition can collapse the observed box
     // to zero. ResizeObserver will paint the latest chart once it reappears.
     if(!canvas.width||!canvas.height)return;
@@ -98,9 +115,13 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     if(settled)histogram(cap,cut);
     const active=[];
     for(const p of items){
-      if(p.key===focus&&(!combo||combo===p.combo))active.push(p);
+      if(selected(p))active.push(p);
+      if(scene.mode==='deal'){
+        drawGridPoint(ctx,layout,p,scene.owner,combo);
+        continue;
+      }
       if(settled)continue;
-      const width=bars?span*.039:2.2;
+      const width=bars?span*.039:scene.exact?Math.max(.9,span*p.p+.3):2.2;
       const height=bars?Math.max(.7,p.p*(h-58)/cap):2.6;
       ctx.fillStyle=p.eq>=cut?p.color:p.muted;
       ctx.fillRect(p.x-width/2,p.y-height/2,width,height+.35);
@@ -111,21 +132,22 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
       ctx.strokeStyle=theme.ink;ctx.stroke();
     }
     if(hover){
-      line(hover.x,y(0),hover.x,hover.y,theme.dim);
+      if(scene.mode!=='deal')line(hover.x,y(0),hover.x,hover.y,theme.dim);
       ctx.beginPath();ctx.arc(hover.x,hover.y,6,0,Math.PI*2);ctx.strokeStyle=theme.ink;ctx.stroke();
     }
   }
-  const repaint=()=>paint(current,scene.mode==='bins',scene.cap,scene.focus,scene.combo,scene.cut);
+  const repaint=()=>paint(current,scene.mode==='bins',scene.cap,scene.combo,scene.cut);
 
   function resetTip(){
     hover=null;
     const {focus,combo}=scene;
-    const found=target.some(p=>p.key===focus&&(!combo||p.combo===combo));
-    tip.innerHTML=inlineCards(boardText(combo)||focus)+(found?' · 白圈標出所選組合':' · 雙方皆無可用樣本');
+    const owner=scene.exact?scene.players[scene.owner].pos+'　':'';
+    tip.innerHTML=owner+inlineCards(boardText(combo)||focus)+(target.some(selected)?' · 白圈標出所選組合':scene.exact?' · 這個位置沒有這手牌':' · 雙方皆無可用樣本');
   }
   function size(cap){
     const box=canvas.getBoundingClientRect();
     w=box.width;h=box.height;
+    layout=dealLayout(w,h);
     const scale=Math.min(devicePixelRatio,2);
     for(const surface of backdrop?[canvas,backdrop]:[canvas]){
       surface.width=w*scale;surface.height=h*scale;
@@ -165,9 +187,9 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     advance(start);
   }
 
-  function draw(players,mode,focus,combo,cut,resized=false){
+  function draw(players,mode,focus,combo,cut,resized=false,owner=0){
     if(scene?.players===players&&scene.mode===mode&&!resized){
-      Object.assign(scene,{focus,combo,cut});
+      Object.assign(scene,{focus,combo,cut,owner});
       resetTip();
       repaint();
       return;
@@ -175,7 +197,8 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
     cancelAnimationFrame(frame);
     const cap=prepareCap(players,mode);
     if(!scene||resized||cap!==scene.cap)size(cap);
-    scene={players,mode,focus,combo,cut,cap};
+    scene={players,mode,focus,combo,cut,cap,owner,exact:!!players[0].list[0]?.slot};
+    gridMode=undefined;
     target=prepare(players,mode==='bins',cap);
     resetTip();
     if(!resized&&!matchMedia('(prefers-reduced-motion:reduce)').matches)move();
@@ -192,19 +215,31 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
       const d=(p.x-px)**2+(p.y-py)**2;
       if(d<best){best=d;point=p;}
     }
+    if(scene.mode==='deal'&&point){
+      if(current!==target)return best<=(layout.step*.65)**2?point:undefined;
+      const col=x=>Math.floor((x-layout.start(point.side))/layout.step);
+      const row=y=>Math.floor((y-layout.top)/layout.step);
+      if(col(px)!==col(point.x)||row(py)!==row(point.y))return;
+    }
     return point;
   }
   canvas.onpointermove=e=>{
     if(!scene)return;
     hover=nearest(e);
+    if(!hover){resetTip();repaint();return}
     const hand=inlineCards(boardText(hover.combo));
     const {players,mode}=scene;
+    if(scene.exact){
+      const hit=scene.mode==='deal'&&blockedBy(hover,scene.owner,scene.combo);
+      tip.innerHTML=hover.seat+'　'+hand+' · '+fraction(hover.eq/100)+(hit?' · 和所選底牌重疊':' · 占比 '+fraction(hover.p,3));
+      repaint();return;
+    }
     const bin=Math.min(9,Math.floor(hover.eq/10));
     tip.innerHTML=`${hover.seat}　${hand} · ${hover.eq}%　`+(mode==='bins'?
       `${bin*10}–${bin*10+10}% 區間佔 ${(players[hover.side].bins[bin]*100).toFixed(1)}%`:`到達權重約 ${hover.w}%`);
     repaint();
   };
-  canvas.onclick=e=>pick(nearest(e));
+  canvas.onclick=e=>{const point=nearest(e);if(point)pick(point)};
   canvas.onpointerleave=()=>{
     if(!scene)return;
     resetTip();
@@ -212,7 +247,7 @@ export function plot(canvas,tip,pick,theme=chartColors(canvas)){
   };
   new ResizeObserver(()=>{
     if(scene&&canvas.isConnected&&(canvas.clientWidth!==Math.round(w)||canvas.clientHeight!==Math.round(h)))
-      draw(scene.players,scene.mode,scene.focus,scene.combo,scene.cut,true);
+      draw(scene.players,scene.mode,scene.focus,scene.combo,scene.cut,true,scene.owner);
   }).observe(canvas);
   return draw;
 }

@@ -11,7 +11,7 @@ const label=(n,i)=>actionLabel(n.actions[i],n);
 const peak=r=>r.freq.indexOf(Math.max(...r.freq));
 const value=x=>String(+x.toFixed(5)).replace('-','−');
 const heading=({actor,hand,pinned})=>pinned?actor+' 的 '+hand+' 會怎麼打？':actor+' 的 '+hand+'，拆開花色看';
-const precision='勝率取到 0.1 個百分點，對象是對手目前的整個範圍。上方曲線用整數百分比畫點。';
+const precision='勝率取到 0.1 個百分點，對象是對手目前的整個範圍。一般權益曲線用整數百分比畫點，配牌推演則保留原始精度。';
 const mixNote='兩個行動的 EV 很接近時，頻率仍可能差很大。極小的 EV 差距也可能來自收斂或取整誤差。';
 
 function dominant(n,row){
