@@ -1,5 +1,6 @@
 import nodes from './data.js';
 import published from './third.json' with {type:'json'};
+import {blindOptions} from './blind-options.js';
 import {events,historyText,pct} from './notation.js';
 import {actionLabel,bar,renderEvidence} from './evidence.js';
 import {classes} from './hand-classes.js';
@@ -245,13 +246,14 @@ function reason({row,other,axis,hand}){
   const active=moves.filter(e=>e.code!=='F');
   const raise=active.at(-1);
   const opener=active[0]?.seat;
-  if(axis==='opener'&&other&&stack(n,opener)!==stack(n,other.moves.find(e=>e.code!=='F').seat))
-    return '八個座位的籌碼固定。換開池位置時，開池者的碼量也跟著換，不能把差距全算在位置上。';
+  const different=axis==='opener'&&other&&stack(n,opener)!==stack(n,other.moves.find(e=>e.code!=='F').seat);
+  const note=different?'換開池位置時，開池者的碼量也跟著換，不能把差距全算在位置上。':'';
+  const options=blindOptions(n,active);
+  if(options)return options+note;
+  if(note)return note;
   if(slot==='sq-SB')return 'BTN 已經跟了 2bb，現在 SB 再加注就是 squeeze。多了跟注的籌碼可爭，也多一家可能繼續，BB 還沒表態。';
   if(slot==='CO-BTN')return 'BTN 平跟能在翻後取得位置，但 SB 和 BB 都還有機會再加注，也可能讓你付了 2bb 卻看不到翻牌。';
   if(slot==='sq-BTN')return 'CO 已經棄牌。BTN 先前跟的 2bb 留在底池裡，只要計算現在還得補多少。';
-  if(n.actor==='BB'&&active.length>1)return 'BB 只放了 1bb 大盲。就算跟注，'+(slot==='sq-BB'?'CO 和 BTN':opener)+' 還能回頭行動。';
-  if(slot.startsWith('cold-')&&n.actor==='SB')return 'BTN 已經再加注，SB 還沒自願入池。選擇跟注時，BB 和 CO 都還可以加注。';
   if(n.actor===opener&&raise?.code.startsWith('R')){
     const cost=Math.min(n.depth,amount(raise.code,stack(n,raise.seat)))-2;
     const behind=slot==='sq-CO';
@@ -290,7 +292,12 @@ function takeaway(state,info){
   const {hand,row,axis,other}=state;
   const {both,left,right,lines}=info;
   const missing=both.filter(s=>!s.values);
-  if(missing.length)return missing.map(s=>name(s.row,axis)).join('、')+' 的 '+hand+' 未收錄精確策略，無法計算這手的差距。';
+  if(missing.length)return missing.map(({row:r})=>{
+    const label=name(r,axis)+' 的 '+hand;
+    return r.n.mass?.[classes.indexOf(hand)]===0?
+      label+' 在這一步的到達組數四捨五入後為 0，請回到前一步看這手牌去了哪裡。':
+      label+' 未收錄精確策略，無法計算這手的差距。';
+  }).join('');
   if(!left)return '目前只有這一組解。'+(candidates(row,axis).length?'其他組的加注金額或決策者碼量不同，分開看。':'');
   if(hand!=='all'){
     const before=leader(other,left.values),after=leader(row,right.values);

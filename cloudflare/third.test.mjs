@@ -186,3 +186,36 @@ test('the directory offers one usable comparison per decision, prioritising the 
     assert.equal(entry?.path,route?.join('/'),id);
   }
 });
+
+test('a cold decision names only the playable raises and the opponents still to act',()=>{
+  for(const [key,step,behind,price] of [
+    ['11601','cold-SB','BB、CO 和 BTN',10],
+    ['8026','sq-BB','CO 和 BTN',15],
+    ['11564','BTN-BB','BTN 和 SB',12],
+    ['11617','cold-BB','CO 和 BTN',9],
+  ]){
+    const doc=visible(thirdText(path(key,step,'TT')));
+    assert.equal(cells(doc,'跟注'),undefined);
+    assert.match(doc,/沒有平跟選項/);
+    assert.doesNotMatch(doc,/選擇跟注|就算跟注/);
+    assert.ok(doc.includes(behind),step);
+    const priceLabel=price===10||price===15?'全下到 ':'加到 ';
+    assert.ok(cells(doc,priceLabel+price+'bb'));
+  }
+  const sb=visible(thirdText(path('11564','CO-SB','AA')));
+  assert.equal(cells(sb,'跟注').at(-2),'0%');
+  assert.doesNotMatch(sb,/沒有平跟選項/);
+});
+
+test('a rounded zero reach after opening is distinct from an omitted hand and from a pure fold',()=>{
+  const step='CO-back',hand='72o';
+  const n=nodes[index[11601][step]];
+  assert.equal(n.mass[classes.indexOf(hand)],0);
+  const doc=visible(thirdText(path('11601',step,hand)));
+  assert.deepEqual(cells(doc,'棄牌'),['—','—','—']);
+  assert.match(doc,/72o.+到達組數.+0/);
+  assert.doesNotMatch(doc,/未收錄精確策略/);
+  const cold=visible(thirdText(path('11601','cold-SB','TT')));
+  assert.equal(cells(cold,'棄牌')[1],'100%');
+  assert.doesNotMatch(cold,/到達組數.+0/);
+});

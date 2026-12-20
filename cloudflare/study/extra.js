@@ -1,3 +1,4 @@
+import {blindOptions} from './blind-options.js';
 import {thinRange} from './insights.js';
 import {events,historyText,stageText} from './notation.js';
 import {share} from './share.js';
@@ -134,7 +135,10 @@ export function branchInsight(n,hand){
 function guide(kind,n){
   if(kind==='b')return '比較小盲補盲後再推，和一開始就加注、再跟對手全下。兩條線都可能打光，最後留下的範圍有什麼不同？';
   const history=events(n);
-  const [open,second,squeeze,reply]=history.filter(e=>e.code!=='F');
+  const active=history.filter(e=>e.code!=='F');
+  const [open,second,squeeze,reply]=active;
+  const options=blindOptions(n,active);
+  if(options)return options+(second.jam?second.seat+' 已全下。'+open.seat+' 如果也跟注，就得同時贏過兩家才能獨拿底池。':'');
   if(kind==='cold'){
     if(second.jam)return `${second.seat} 已全下。${n.actor} 要考慮 ${open.seat} 也跟注的情況。多一家進池，底池會變大，但這手牌得同時贏過兩家才能獨拿底池。`;
     return `${open.seat} 還能再加注。${n.actor} 跟注前，先想好如果開池者直接推，這手牌還願不願意跟到底。`;

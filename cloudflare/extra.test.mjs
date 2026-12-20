@@ -125,3 +125,17 @@ test('squeeze and blind paths keep the sizing after translating the solver actio
     assert.ok(text.includes(size));
   }
 });
+
+test('the same cold 4bet and squeeze restrictions follow the hand into branch study',()=>{
+  for(const [kind,id,behind] of [
+    ['cold','x-MTTMRonlyGeneral-20.0-R2-F-F-F-F-F-R5.5','UTG 和 SB'],
+    ['cold','cold-11564-cold-SB','BB、CO 和 BTN'],
+    ['sq','cold-11564-sq-BB','CO、BTN 和 SB'],
+    ['cold','cold-8026-CO-BB','CO'],
+  ]){
+    const doc=study.extraText(['extra',kind,id,'AA']);
+    assert.ok(doc.includes('沒有平跟選項'),id);
+    assert.ok(doc.includes(behind+' 還能回應'),id);
+    assert.doesNotMatch(doc,/跟注前/);
+  }
+});
