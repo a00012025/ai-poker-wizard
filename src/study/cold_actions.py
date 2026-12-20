@@ -159,15 +159,15 @@ def _check_game(table, task, raw):
             raise ValueError(f"Wrong stack or prior action by {seat} at {task.id}")
 
 
-def _bb_option(task):
-    return task.actor == "BB" and task.line == SB_FIRST + "-C"
+def _bb_option(actor, line):
+    return actor == "BB" and line == SB_FIRST + "-C"
 
 
 def _valid_mix(task, values, weight):
     # After a small-blind completion the export gives BB action weights
     # summing to its reported range (e.g. 0.9321 for 32o with 160 left).
     # Preserve those weights rather than silently rescaling the solver rows.
-    if _bb_option(task):
+    if _bb_option(task.actor, task.line):
         return isclose(fsum(values), weight, abs_tol=1e-9)
     return isclose(fsum(values), 1, abs_tol=len(values) * 0.00005 + 1e-9)
 
@@ -219,12 +219,14 @@ def _check_menu(task, node):
                 value == effective
             ):
                 raise ValueError(f"Incorrect raise at {task.id}")
-        elif _bb_option(task):
+        elif _bb_option(task.actor, task.line):
             if code != "X" or a["jam"]:
                 raise ValueError(f"Illegal BB option at {task.id}")
         elif code not in ("C", "F") or code == "F" and a["jam"]:
             raise ValueError(f"Illegal action at {task.id}")
-    if _bb_option(task) and not any(a["code"] == "X" for a in node["actions"]):
+    if _bb_option(task.actor, task.line) and not any(
+        a["code"] == "X" for a in node["actions"]
+    ):
         raise ValueError(f"Missing BB check at {task.id}")
 
 
@@ -579,7 +581,10 @@ class ColdQueue:
                     if not mass and weight > _CUTOFF + 0.00021:
                         raise ValueError(f"Inconsistent {pos} reach at {task.id}")
                     continue
-                expected = row["reach"] / len(_CLASS_INDICES[hand]) * row["freq"][index]
+                # BB facing a completion already reports absolute action mass.
+                expected = row["freq"][index]
+                if not _bb_option(pos, node["line"][0]):
+                    expected *= row["reach"] / len(_CLASS_INDICES[hand])
                 if not isclose(weight, expected, abs_tol=0.00021):
                     raise ValueError(f"Inconsistent {pos} reach at {task.id}")
 
