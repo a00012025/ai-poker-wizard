@@ -22,7 +22,7 @@ function decisions(d){
   for(const {spot,title,defence} of d.lines.values()){
     const [actor,other]=spot.split('-');
     const name=!other?'無人入池':defence?actor+' 面對 2bb 開池':
-      other==='BTN4'||other==='BB3'?'BTN 和 BB 再加注':'BB 面對開池或補盲';
+      ['BTN4','BB3','BB5'].includes(other)?'BTN 和 BB 再加注':'BB 面對開池或補盲';
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(option(spot,defence?actor+' 對 '+other+' 2bb':title,d.spot));
   }

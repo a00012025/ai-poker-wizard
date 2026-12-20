@@ -129,6 +129,8 @@ test('choosing a first response preserves the actor, opponent and hand in both d
   await p.goto(root+'near/HJ/152/AQo/raise/chip');
   const spots=p.locator('.phase-config [data-switch=spot]');
   await spots.waitFor();
+  const raises=spots.locator('optgroup:has(option[value="BTN-BB3"])');
+  assert.equal(await raises.locator('option[value="BTN-BB5-jam"]').count(),1);
   assert.equal(await spots.locator('optgroup:has(option[value="BTN-UTG"]) option').count(),5);
   await spots.selectOption('BTN-UTG');
   await p.waitForURL(root+'near/BTN-UTG/152/AQo/raise/chip');
