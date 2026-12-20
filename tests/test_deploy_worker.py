@@ -12,6 +12,12 @@ from scripts import deploy_worker as worker
 pytestmark = pytest.mark.integration
 CRON = "0 21 * * *"
 MCP = "https://mcp.ai-poker-wizard.app/mcp"
+SITE = {
+    "site.js": "export default {}",
+    "study-pages.js": "export const title='決策樹'",
+    "study-program.js": "export default ['牌面','♠️']",
+    "study-data.txt": '{"name":"翻牌🔷"}\n7c6h',
+}
 
 
 def worker_metadata(request):
@@ -55,6 +61,9 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
     monkeypatch.setattr(sys, "argv", ["deploy_worker.py"])
     monkeypatch.setattr(time, "sleep", lambda _: None)
     def build(args, **kwargs):
+        if args[:2] == ["node", "bundle-site.mjs"]:
+            assert args[2:] == ["--modules"]
+            return json.dumps(SITE, ensure_ascii=False).encode()
         if args[1] == "worker.js":
             defines = dict(a[9:].split("=", 1) for a in args if a.startswith("--define:"))
             labels = json.loads(defines["DECISION_LABELS"])
@@ -99,6 +108,19 @@ APW_TELEGRAM_ID_CLAIM=https://example.org/telegram
             return httpx.Response(200, json=[{"name":"service_role","api_key":"fixture"}], request=request)
         if request.url.host == "api.cloudflare.com":
             assert request.headers["Authorization"] == "Bearer fake"
+            if request.method == "PUT" and request.url.path.endswith("/apw-site"):
+                raw_header = f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode()
+                parts = BytesParser().parsebytes(raw_header + request.read()).get_payload()
+                files = {p.get_param("name", header="content-disposition"): p for p in parts}
+                assert len(parts) == len(SITE) + 1
+                assert files.keys() == SITE.keys() | {"metadata"}
+                assert worker_metadata(request) == {"main_module": "site.js", "compatibility_date": "2026-10-01"}
+                for name, source in SITE.items():
+                    part = files[name]
+                    assert part.get_filename() == name
+                    kind = "text/plain" if name.endswith(".txt") else "application/javascript+module"
+                    assert part.get_content_type() == kind
+                    assert part.get_payload(decode=True) == source.encode("utf-8")
             if request.method == "DELETE" and request.url.path.endswith("/routes/new"):
                 return httpx.Response(200,json={"success":True,"result":{}})
             if request.method == "POST":
@@ -204,6 +226,7 @@ def test_rollout_checks_discovery_and_device_authorization(rollout):
     ]})
     worker.main()
     assert responses.keys() <= set(calls)
+    assert any(path.endswith("/scripts/apw-site") for path in calls)
 
 
 def test_unreadable_menu_does_not_trigger_blind_replacement(rollout):
