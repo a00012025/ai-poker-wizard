@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {decisionMenu} from './study-store.mjs';
 import {packStudy} from './study-wire.mjs';
 import {chipBook} from './study/opening-strategy.js';
+import {squeezeOpening} from './study/coverage.js';
 import {firstLadder} from './study/tool-starts.js';
 import {isPayoutDecision} from './study/payout-decisions.js';
 import {classes,gridCoverage} from './study/hand-classes.js';
@@ -41,6 +42,10 @@ function family(node){
     return [kind,[...stacks].sort((a,b)=>a-b)];
   }
   if(firstIn(node))return [openingSlice(node)];
+  // Keep the same opener and caller together across depths and third seats.
+  // Ordinary 3bet decisions at these depths do not need the squeeze grids.
+  const squeeze=squeezeOpening(node);
+  if(squeeze)return ['p-sq-'+squeeze.seats];
   return ['p-equal',depth];
 }
 

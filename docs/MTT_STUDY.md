@@ -74,6 +74,7 @@ import {cutoffReturn} from './cutoff-return.js';
 - [泡沫前後](https://ai-poker-wizard.app/study#icm) 固定八個位置，對照千人賽三種籌碼配置、各 11 個階段。[決賽桌](https://ai-poker-wizard.app/study#final) 包含 200 人與 1,000 人賽的雙向 bubble factor 和 risk premium。前者衡量輸掉的獎金期望與贏得的獎金期望之比，後者是相對 ChipEV 額外需要的勝率。標 ◆ 的桌別另有策略。比較基準須匹配八家籌碼，仍須核對可用尺寸及先前的入池範圍。
 - 移除英雄底牌前後的範圍用各牌型到達組數與混合策略重建。有逐手明細時直接使用原始到達權重，缺明細才用精度到 0.01 組的索引。若行動加總等於當手到達權重除以實體組數，先還原條件頻率，再乘一次權重。重建頻率在扣牌前與解庫偏差超過 5 個百分點會標記。單挑攤牌勝率用 eval7 依各起手牌組合模擬，對手範圍依剩餘組合數加權。未計其他人的蓋牌資訊或後續行動。翻前 ChipEV 最高頻行動與最高 EV 相差至少 0.05bb 時附上可能的收斂誤差備註。
 - [翻前攻防](https://ai-poker-wizard.app/study#ranges) 與[行動樹](https://ai-poker-wizard.app/study#line) 顯示課程已取樣的分支。雙人攻防表以主要非全下尺寸及另列的全下為主。盲注戰、squeeze、第三家面對 3bet 分別展開。灰格與缺線不代表棄牌。
+- [同一手牌在不同碼量怎麼 squeeze](https://ai-poker-wizard.app/study/extra/sq/sq30-CO-BTN-BB/A7o)固定開池者、平跟者與行動者，只對照已有資料的等碼 ChipEV 分支。點選碼量可查看該局的開池價、加注尺寸和 169 種手牌的頻率與 EV。
 - 翻前底色取最高頻行動。逐手明細不齊時，有圓點的牌型使用個別策略及 EV，其他牌型按最大餘數法把策略分到 20 份。ChipEV 熱圖每格取該手最佳行動 EV 減指定行動 EV，分界為 0.005、0.025、0.1、0.5、1bb。省略到達權重低於 0.5% 的牌。比較結果假設後續策略固定，未重新求解簡化策略。
 - [翻牌家族](https://ai-poker-wizard.app/study#families) 將所有實體翻牌分成 13 組。[翻牌報表](https://ai-poker-wizard.app/study#flops) 展開非盲位開池對 BB 的 SRP。[位置對抗](https://ai-poker-wizard.app/study#matchups) 包括 SRP、3bet 和 4bet pot，限翻後單挑。每份完整報表檢查 1,755 類翻牌，按等價花色組合還原 22,100 種。沒有額外按手牌移除或先手過牌率加權。兩個頁面有重疊資料，勿相加。缺解、回傳不全或位置與底池不符時，不推算缺格。
 - [轉牌對照](https://ai-poker-wizard.app/study/turns/c30-BTN-Ks7s2s-X-X-9c/oop/line/all) 固定四張公牌比較翻牌行動，或保留翻牌下注與跟注尺寸，只換轉牌。以各方到達範圍計算平均權益、四段權益分布、牌力和下注。可選單一牌型或實際兩張牌。沒有這條路線或尚未收到過牌後的決策時，該格留空。
@@ -103,6 +104,7 @@ uv run python scripts/agent_change_guard.py --base origin/main
 
 1. `scripts.study_nodes` 建立各模式基礎行動線。`scripts.study_duels --lines /tmp/study-lines.json` 匯出等碼攻防與可進翻牌的單挑路徑。
 2. `scripts.study_depths` 從目前進度繼續，可用 `--roots-only` 或 `--limit`。`scripts.study_blinds`、`scripts.study_squeeze`、`scripts.study_fourbet` 分別補足特定分支。`scripts.study_equity --cache-dir <本人快取目錄> --check` 離線核對基礎、進階和 4bet 節點。若只缺特定牌面，先核對列出的缺口，保留未能重播的舊摘要。
+   - `scripts.study_squeeze --depth 30 --all-depths --output-dir <本人暫存目錄> --verify` 純離線重播已暫存的 30 至 100bb 等碼首輪 squeeze。改用 `--merge` 會先核對全部所選碼量的私有重播與匯出，再依原 ID 擴充 `squeeze.json` 和 `continuations.json`，新增行動線寫入 `branches.json`。重複執行保留每一手的原值。`--depth` 可重複指定，`--all-depths` 單獨使用選取 35 至 100bb。
 3. `scripts.study_continuations` 僅查本機 GTOW 快取。可用 `GTO_CACHE_DIR` 指向本人解庫。這一步會重建快取延伸線，先確認有完整來源，避免覆蓋已核對的案例。
 4. `scripts.study_flops` 重建 BB 基準報表。`scripts.study_matchups /tmp/study-lines.json --pending` 離線列出尚未查詢的路徑。移除 `--pending` 才續抓並逐條保存。收到 HTTP 429 時遵循服務端 Retry-After。已記為不完整的回應須另行檢視。
 5. `scripts.study_icm` 匯出獎金賽籌碼與雙向矩陣。依序執行 `scripts.study_tournament` 和 `scripts.study_tournament --benchmarks`，補齊選定的策略及非等碼 ChipEV 配對。兩者會跳過已存在的節點。變動翻前擷取欄位時要先離線重建舊摘要。

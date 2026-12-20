@@ -100,3 +100,53 @@ test('catalogue and pressure-only rows work without downloading hand decisions',
   assert.deepEqual(chunks,[]);
   assert.deepEqual(errors,[]);
 });
+
+test('FT exact price filter, hand and direct link stay synchronized at 320px and desktop',async t=>{
+  const {page,chunks,errors}=await open(t,'strategy/t17636/4/3/CO-HJ/all/call');
+  await page.setViewportSize({width:320,height:780});
+  const panel=page.locator('.risk-strategy');
+  const primary=panel.locator('[data-review="ft-17636-HJ-CO-R2"]');
+  await primary.waitFor({timeout:6000});
+  assert.deepEqual(chunks,[]);
+  const coverage=page.locator('[data-filter=coverage]');
+  await coverage.selectOption('replies');
+  const names=await page.locator('[data-filter=id] option').allTextContents();
+  assert.ok(names.length>1&&names.every(label=>label.includes('同價')));
+  await page.locator('[data-compare-final]').click();
+  assert.equal(await panel.locator('[data-filter=spot]').inputValue(),'CO-HJ');
+  await panel.locator('[data-filter=hand]').selectOption('A5s');
+  await primary.waitFor();
+  assert.match(await panel.locator('.ft-contrast').innerText(),/12\.6/);
+  assert.ok(page.url().endsWith('/strategy/t17636/4/3/CO-HJ/A5s/call'));
+  assert.ok(chunks.length>0&&chunks.length<=2,chunks.join(','));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.setViewportSize({width:1220,height:830});
+  await page.locator('[data-filter=shape]').selectOption('SYMMETRIC');
+  await page.locator('[data-filter=id]').selectOption('t17658');
+  assert.match(await panel.locator('[data-filter=spot] option:checked').innerText(),/同價/);
+  await panel.locator('[data-filter=spot]').selectOption('SB-UTG');
+  await panel.locator('[data-review="cold-7979-UTG-SB"]').waitFor();
+  assert.equal(await panel.locator('[data-filter=hand]').inputValue(),'A5s');
+  assert.match(await panel.locator('.ft-contrast').innerText(),/等碼.*13\.1/);
+  assert.ok(page.url().endsWith('/strategy/t17658/6/0/SB-UTG/A5s/call'),page.url());
+  assert.equal(await page.locator('.pressure [data-filter=hero]').inputValue(),'6');
+  assert.equal(await page.locator('.pressure [data-filter=villain]').inputValue(),'0');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);
+});
+
+test('FT line picker stays in place when changing the seat rotates the table above it',async t=>{
+  const {page,errors}=await open(t,'strategy/t17636/4/3/CO-HJ/A5s/call');
+  await page.setViewportSize({width:320,height:910});
+  const panel=page.locator('.risk-strategy');
+  await panel.locator('[data-review="ft-17636-HJ-CO-R2"]').waitFor();
+  await page.locator('[data-compare-final]').click();
+  const line=panel.locator('[data-filter=spot]');
+  const before=await line.boundingBox();
+  await line.selectOption('BB-SB-jam');
+  await panel.locator('[data-review="t17636-BB-SB-jam"]').waitFor();
+  const after=await line.boundingBox();
+  assert.ok(Math.abs(after.y-before.y)<before.height,`line moved from ${before.y} to ${after.y}`);
+  assert.equal(await line.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(errors,[]);
+});

@@ -6,9 +6,11 @@ import nodes from './data.js';
 import {withDecisions} from './on-demand.js';
 import {preflopIndex} from './preflop-index.js';
 import {bookTitle,chipBook} from './opening-strategy.js';
-import {selectControl,seats,note} from './pair-grid.js';
+import {selectControl,seats,note,keyItems} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,pct} from './evidence.js';
-import {hasGridHand} from './hand-classes.js';
+import {hasGridHand,handFrequency} from './hand-classes.js';
+import {squeezeOpening} from './coverage.js';
+import {actionColor,actionColors} from './action-colors.js';
 
 const filters={
   cold:{model:'賽制',setup:'階段與碼量',opener:'開池',aggressor:'3bet',actor:'再行動'},
@@ -36,7 +38,7 @@ function describe(id,n,kind){
   const first=!actions.length?'未入池':actions[0].jam?'SB 全下':actions[0].code==='C'?'SB 補盲':'SB 加注';
   const pattern=actions.map(a=>a.seat+' '+(a.jam?'jam':a.code[0])).join(' ');
   return {id,model:n.mode,setup,setupTitle,opener,caller,aggressor,defender:defender||'跟注前',first,actor:n.actor,
-    label:[...path,'輪到 '+n.actor].join(' → '),pattern};
+    label:[...path,'輪到 '+n.actor].join(' → '),pattern,squeeze:kind==='sq'&&squeezeOpening(n)};
 }
 
 // Pair comparisons share this module but never need the three branch menus.
@@ -75,7 +77,11 @@ export function drill(kind,id){
   // The opener's response belongs to the 3bet lesson, not the cold menu.
   const reply=fold&&!extras[kind].has(fold)?fold:null;
   const peers=lines.filter(x=>x.id!==id&&x.id!==parent&&x.id!==nodes[id].parent&&!next.includes(x.id));
-  return {row,choices,lines,change,parent,next,peers,reply};
+  const depths=row.squeeze?all
+    .filter(x=>x.actor===row.actor&&x.squeeze?.seats===row.squeeze.seats)
+    .map(x=>({id:x.id,depth:nodes[x.id].depth,price:x.squeeze.price}))
+    .sort((a,b)=>a.depth-b.depth):[];
+  return {row,choices,lines,change,parent,next,peers,reply,depths};
 }
 
 const actorPct=v=>v==null?'—':v.toFixed(2)+'%';
@@ -124,13 +130,13 @@ function branchText(kind,id,hand,title){
 
 export function branchInsight(n,hand){
   const sample=n.hands[hand];
-  const mix=sample?.freq||approximate(n,hand);
+  const mix=handFrequency(hand,sample)||approximate(n,hand);
   if(!mix||sample&&!(sample.reach>0))return hand+' 在這條線上沒有足夠的到達權重，先換一手牌比較。';
   const order=n.actions.map((_,i)=>i).sort((a,b)=>mix[b]-mix[a]);
   const i=order[0],j=order[1];
   const action=actionLabel(n.actions[i],n);
-  const next=j!=null&&mix[j]>=.05?'，也有 '+pct(mix[j])+' 走'+actionLabel(n.actions[j],n):'';
-  return `${n.actor} 整個範圍有 ${pct(n.actions[i].freq)} 選${action}。換成 ${hand}，${action}佔${sample?'':'約'} ${pct(mix[i])}${next}。`;
+  const next=j!=null&&mix[j]>=.05?'，另有 '+pct(mix[j])+' '+actionLabel(n.actions[j],n):'';
+  return `${n.actor} 整個範圍有 ${pct(n.actions[i].freq)} 會${action}。拿 ${hand} 時，${action}的頻率是${sample?'':'約'} ${pct(mix[i])}${next}。`;
 }
 
 function guide(kind,n){
@@ -154,11 +160,55 @@ function guide(kind,n){
   return '沿著行動順序看誰還留在底池。每多一次加注或跟注，都要重新估計這些玩家還有哪些手牌。';
 }
 
+function squeezeRows(depths,hand){
+  return depths.map(({id,depth,price})=>{
+    const n=nodes[id];
+    const moves=strategyRows(n,hand)?.filter(s=>s.freq>0).map(({action,freq})=>({
+      label:actionLabel(action,n),freq,color:actionColor(action,n),
+    }))||[];
+    return {id,depth,price,moves};
+  });
+}
+
+const squeezeNote='只列出這三個位置已有資料的碼量，以及這手牌會用到的行動。換碼量時，開池和再加注的尺寸也可能改變。';
+
+function depthText(depths,hand,actor){
+  const rows=squeezeRows(depths,hand).map(({id,depth,price,moves})=>[
+    '['+depth+'bb]('+base+extraPath('sq',id,hand)+'.md)',price+'bb',
+    moves.map(m=>m.label+' '+actorPct(m.freq*100)).join(' · ')||'—',
+  ]);
+  return ['## 固定三個位置，換碼量看 '+actor+' 的 '+hand,squeezeNote,
+    table(['籌碼','開池','手牌分配'],rows)].join('\n\n');
+}
+
+// The three seats stay fixed even when a new solve has a different price.
+// All depths for this opener and caller arrive in the same request.
+function depthControls(el,depths,id,hand,draw){
+  const rows=squeezeRows(depths,hand);
+  const label=m=>m.label+' '+pct(m.freq);
+  const buttons=rows.map(row=>{
+    const text=row.moves.map(label).join('、')||'未收錄';
+    const mix=row.moves.map(m=>`<i style="flex:${m.freq};background:${m.color}"></i>`).join('');
+    return `<button type="button" data-sq="${row.id}" aria-pressed="${row.id===id}"
+        aria-label="${row.depth}bb，開到 ${row.price}bb，${hand} ${text}">
+      <b>${row.depth}bb</b><span aria-hidden="true" class="mix">${mix}</span><span>開 ${row.price}bb</span></button>`;
+  });
+  const detail=rows.map(({depth,moves})=>`<div><b>${depth}bb</b><span>${moves.map(m=>
+    `<span><i style="background:${m.color}"></i>${label(m)}</span>`).join('')||'未收錄'}</span></div>`);
+  const open=el.querySelector('details')?.open;
+  el.innerHTML=`<strong>固定位置，看 ${nodes[id].actor} 的 ${hand} 怎麼變</strong>
+    ${keyItems({fold:'棄牌',call:'跟注',raise:'加注',jam:'全下'},actionColors)}
+    <div class="sq-switch">${buttons.join('')}</div>
+    <details ${open?'open':''}><summary>比較各碼量的行動頻率</summary>
+    <div class="sq-moves">${detail.join('')}</div><small>${squeezeNote}</small></details>`;
+  for(const b of el.querySelectorAll('[data-sq]'))b.onclick=()=>draw(b.dataset.sq);
+}
+
 export function extraText(parts){
   const preset=extraPreset(parts);
   if(!preset)return null;
   const {kind,id,hand}=preset;
-  const {row,parent,next,peers,reply}=drill(kind,id);
+  const {row,parent,next,peers,reply,depths}=drill(kind,id);
   const n=nodes[id];
   const output=[
     `# ${names[kind]} · ${row.label} · ${hand}`,
@@ -168,6 +218,7 @@ export function extraText(parts){
     branchInsight(n,hand),guide(kind,n),
     branchText(kind,id,hand,'選取節點')
   ];
+  if(depths.length>1)output.push(depthText(depths,hand,n.actor));
   if(parent||n.parent)output.push(branchText(kind,parent||n.parent,hand,'上一步'));
   next.forEach(k=>output.push(branchText(kind,k,hand,'後續取樣')));
   if(reply)output.push(branchText(kind,reply,hand,n.actor+' 棄牌後'));
@@ -181,17 +232,22 @@ export function extra(view,kind,state={}){
   const squeeze=kind==='sq';
   const all=menu(kind);
   const setupNames=new Map(all.map(r=>[r.setup,r.setupTitle]));
-  function draw(id,filter){
+  function draw(id,filter,depth=false){
     // Tabs share their last selection even if its details are still in flight.
     state.id=id;
     withDecisions(view,[id],()=>{
       if(state.id!==id)return;
+      const open=depth&&view.querySelector('.sq-depths details')?.open;
       paint(id);
+      if(depth){
+        view.querySelector('.sq-depths details').open=open;
+        view.querySelector('[data-sq][aria-pressed=true]').focus({preventScroll:true});
+      }
       if(filter)view.querySelector('[data-filter="'+filter+'"]')?.focus({preventScroll:true});
     });
   }
   function paint(id){
-    const {row,choices,peers,parent,next,change,reply}=drill(kind,id);
+    const {row,choices,peers,parent,next,change,reply,depths}=drill(kind,id);
     const controls=Object.entries(filters[kind]).map(([k,title])=>
       selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,k==='setup'?setupNames.get(x):x]))));
     const n=nodes[id];
@@ -204,6 +260,7 @@ export function extra(view,kind,state={}){
       <div class="branch-path">
         <div class="eyebrow">${names[kind]}</div>
         <h3>${row.label}</h3>${thinRange(n)?`<div class="tree-caution">${thinRange(n)}</div>`:''}<p class="highlight-copy"></p><p>${guide(kind,n)}</p>
+        ${depths.length>1?'<div class="sq-depths"></div>':''}
         <div class="branches">${prev}
           ${next.map(k=>`<button data-id="${k}">${branch(k)}</button>`).join('')}
           ${reply?`<a href="#line/${reply}">${n.actor} 棄牌 → 輪到 ${nodes[reply].actor}</a>`:''}
@@ -214,6 +271,7 @@ export function extra(view,kind,state={}){
     view.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>draw(b.dataset.id));
     function selectHand(hand){
       state.hand=hand;
+      if(depths.length>1)depthControls(view.querySelector('.sq-depths'),depths,id,hand,k=>draw(k,null,true));
       view.querySelector('.highlight-copy').textContent=branchInsight(n,hand);
       view.querySelector('.extra-share').innerHTML=share(extraPath(kind,id,hand));
     }
