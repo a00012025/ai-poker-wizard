@@ -222,7 +222,7 @@ export function explore(el,final,preset){
       if(!next||next[0]===state.hero&&next[1]===state.villain)return;
       [state.hero,state.villain]=next;
       refresh('.risk-strategy [data-filter=spot]');
-      return true;
+      return el.querySelector('.risk-strategy');
     });
   }
   function setSeat(key,n){

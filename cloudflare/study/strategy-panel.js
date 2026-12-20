@@ -276,7 +276,10 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
       });
       for(const box of rows.querySelectorAll('[data-comparison]')){
         const {ids,render}=groups[box.dataset.comparison];
-        const show=()=>withDecisions(box,ids,()=>{box.innerHTML=render()});
+        const show=()=>withDecisions(box,ids,()=>{
+          box.innerHTML=render();
+          box.style.removeProperty('min-height');
+        });
         const section=box.parentElement;
         if(section===rows){show();continue;}
         const formats=section.dataset.panel==='opening-formats';
@@ -304,10 +307,21 @@ export function strategyPanel(el,t,h,v,final,preferred={},onSpot){
     details.open=!!wasOpen;
     el.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>{
       const key=s.dataset.filter;
+      const beforeY=final&&s.getBoundingClientRect().top;
+      const height=final&&el.querySelector('.icm-rows>[data-comparison]')?.offsetHeight;
       preferred[key]=state[key]=s.value;
-      if(key==='spot'&&onSpot?.(s.value))return;
-      draw();
-      el.querySelector(`[data-filter="${key}"]`).focus({preventScroll:true});
+      const replaced=key==='spot'&&onSpot?.(s.value);
+      if(!replaced)draw();
+      const panel=replaced||el;
+      const control=panel.querySelector(`[data-filter="${key}"]`);
+      control.focus({preventScroll:true});
+      if(final){
+        // The rotation above can change height. Reserve the previous chart
+        // until its replacement arrives so the page doesn't clamp to its end.
+        const box=panel.querySelector('.icm-rows>[data-comparison]');
+        if(height&&box&&!box.querySelector('[data-review]'))box.style.minHeight=height+'px';
+        window.scrollBy({top:control.getBoundingClientRect().top-beforeY,behavior:'instant'});
+      }
     });
     el.querySelector('.icm-rows').onclick=e=>{
       const pick=e.target.closest('[data-format-hand]');

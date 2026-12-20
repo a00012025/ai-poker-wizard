@@ -134,3 +134,19 @@ test('FT exact price filter, hand and direct link stay synchronized at 320px and
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
 });
+
+test('FT line picker stays in place when changing the seat rotates the table above it',async t=>{
+  const {page,errors}=await open(t,'strategy/t17636/4/3/CO-HJ/A5s/call');
+  await page.setViewportSize({width:320,height:910});
+  const panel=page.locator('.risk-strategy');
+  await panel.locator('[data-review="ft-17636-HJ-CO-R2"]').waitFor();
+  await page.locator('[data-compare-final]').click();
+  const line=panel.locator('[data-filter=spot]');
+  const before=await line.boundingBox();
+  await line.selectOption('BB-SB-jam');
+  await panel.locator('[data-review="t17636-BB-SB-jam"]').waitFor();
+  const after=await line.boundingBox();
+  assert.ok(Math.abs(after.y-before.y)<before.height,`line moved from ${before.y} to ${after.y}`);
+  assert.equal(await line.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(errors,[]);
+});
