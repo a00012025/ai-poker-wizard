@@ -229,6 +229,41 @@ def test_50bb_monotone_flop_can_rotate_all_three_off_suits_but_not_one_row():
         _verify_crossing(pre, post, origin=flop, code="X")
 
 
+def test_50bb_monotone_call_only_rounds_the_caller_after_one_shared_suit_map():
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    flop = raw_node("X-R1.9")
+    bb, ip = flop["players_info"]
+    bb["range"] = [0] * 1326
+    ip["range"] = [0] * 1326
+    bb["range"][index("QsTs")] = bb["range"][index("Tc8h")] = 1
+    call = flop["action_solutions"][1]["strategy"]
+    # Observed QsTs through a 50bb flop call on Ks7s2s before 9c.
+    call[index("QsTs")] = 0.576000034809
+    call[index("Tc8h")] = 0.8
+    ip["range"][index("Qc7h")] = 0.555810013413
+    ip["range"][index("Qh7d")] = 0.556780000925
+    pre = _ranges(flop, "Ks7s2s9c", "C")
+    observed = {
+        "BB": {"QsTs": 0.576423585415, "Td8c": 0.8},
+        "LJ": {"Qd7c": 0.555810013413, "Qc7h": 0.556780000925},
+    }
+
+    def verify(current):
+        _verify_crossing(pre, current, origin=flop, code="C")
+
+    verify(observed)
+    for bad in [
+        {"LJ": observed["LJ"] | {"Qd7c": 0.55582}},
+        {"LJ": pre["LJ"]},
+        {"BB": observed["BB"] | {"QsTs": 0.57705}},
+        {"BB": observed["BB"] | {"Td8c": 0.7995}},
+        {"BB": {"QsTs": 0.576423585415, "Th8c": 0.8}},
+    ]:
+        with pytest.raises(ValueError):
+            verify(observed | bad)
+
+
 def test_cross_street_rounding_limits_apply_per_combo_and_to_the_whole_seat():
     from src.study.turn_followups import _verify_crossing
 
