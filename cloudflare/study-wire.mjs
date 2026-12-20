@@ -204,30 +204,55 @@ function packMenu(actions,menus){
   return [index,...rates];
 }
 
-// Keep one ordered object template per table shape. Dynamic fields (including
-// any new solver fields) occupy their original slots when the row is restored.
-function packCatalogue({files,decisions,chunks,deferred,...rest}){
-  const layouts=dictionary(),menus=dictionary(),shards=dictionary();
+// A board and its prices share most of the solver link. Keep the exact
+// spelling of the two halves, including duplicate or empty parameters.
+function packScene(scene,prefixes){
+  const {board,family,url,line,depth,mode,players}=scene;
+  if(typeof url!=='string'||Object.keys(scene).join(',')!=='board,family,url,line,depth,mode,players')return scene;
+  const at=url.indexOf('&board=');
+  if(at<0)return scene;
+  return [board,family,prefixes.index(url.slice(0,at)),url.slice(at),line,depth,mode,players];
+}
+
+// Table shapes recur across different stack distributions. Store each key
+// order once, separating fixed table properties from per-decision values.
+function packCatalogue({files,decisions,chunks,deferred,ordered,...rest}){
+  const layouts=dictionary(),shapes=dictionary(),menus=dictionary(),shards=dictionary();
   const shared=new Set(['mode','gametype','stage','stacks','positions','bounties','unit','street',
     ...deferred.filter(key=>key!=='hands')]);
   const packed={...files};
   for(const name of decisions){
-    const rows=packed[name]={};
+    const ids=[],layoutIds=[],shardIds=[],columns=[];
+    packed[name]=[ids,layoutIds,shardIds,columns];
     for(const [id,node] of Object.entries(files[name])){
-      const template={},fields=[],values=[];
+      const template={},fields=[],fixed=[],table=[],values=[];
       for(const [key,value] of Object.entries(node)){
         template[key]=null;
-        if(shared.has(key)){
+        if((key==='board'&&value==='')||(key==='url'&&(value===null||value===true))){
           template[key]=value;
+        }else if(shared.has(key)){
+          fixed.push(key);
+          table.push(value);
         }else{
           fields.push(key);
           values.push(key==='actions'?packMenu(value,menus):value);
         }
       }
-      rows[id]=[layouts.index([template,fields]),shards.index(chunks[id]),...values];
+      const shape=shapes.index([template,fields,fixed]);
+      layoutIds.push(layouts.index([shape,...table]));
+      shardIds.push(shards.index(chunks[id]));
+      // Adjacent rows tend to use the same field order. Index by decision
+      // even when an earlier row had fewer fields, so no later value shifts.
+      for(let i=0;i<values.length;i++)(columns[i]??=[])[ids.length]=values[i];
+      ids.push(id);
     }
   }
-  return {files:packed,decisions,deferred,...rest,layouts:layouts.values,menus:menus.values,menuUnits,shards:shards.values};
+  const orders=dictionary(),prefixes=dictionary(),charts=files['equity.json'];
+  const keys=Object.keys(charts||{});
+  if(keys.length)packed['equity.json']=[orders.index(keys),keys.map(id=>packScene(charts[id],prefixes))];
+  for(const name of ordered)packed[name]=orders.index(files[name]);
+  return {files:packed,decisions,deferred,ordered,...rest,shapes:shapes.values,layouts:layouts.values,
+    menus:menus.values,menuUnits,shards:shards.values,orders:orders.values,prefixes:prefixes.values};
 }
 
 // A price menu only needs the exact combo order. Keep it separate from
@@ -338,19 +363,32 @@ export function unpackStudy(text,memo){
   if(meta){
     // Preserve the original field order, including slots still to arrive.
     // Menu predicates are non-enumerable, outside the public solver schema.
-    const {files,decisions,deferred,ordered,layouts,menus,menuUnits=1,shards}=meta;
-    const charts=files['equity.json'],chunks={};
+    const {files,decisions,deferred,ordered,orders,prefixes,shapes,layouts,menus,menuUnits=1,shards}=meta;
+    const scenes=files['equity.json'],chunks={};
+    if(Array.isArray(scenes)&&scenes.length){
+      const charts=files['equity.json']={},keys=orders[scenes[0]];
+      for(let i=0;i<keys.length;i++){
+        const row=scenes[1][i];
+        charts[keys[i]]=Array.isArray(row)?{
+          board:row[0],family:row[1],url:prefixes[row[2]]+row[3],line:row[4],depth:row[5],mode:row[6],players:row[7],
+        }:row;
+      }
+    }
+    const charts=files['equity.json'];
     const yes={value:true},no={value:false};
-    for(const [template] of layouts){
+    for(let i=0;i<layouts.length;i++){
+      const row=layouts[i],[base,fields,fixed]=shapes[row[0]],template={...base};
+      for(let j=0;j<fixed.length;j++)template[fixed[j]]=row[j+1];
       for(const key of deferred)if(key!=='grid'&&Object.hasOwn(template,key))template[key]=undefined;
+      layouts[i]=[template,fields];
     }
     for(const name of decisions){
-      const nodes=files[name];
-      for(const id of Object.keys(nodes)){
-        const row=nodes[id],[template,fields]=layouts[row[0]];
-        chunks[id]=shards[row[1]];
+      const [ids,layoutIds,shardIds,columns]=files[name],nodes=files[name]={};
+      for(let j=0;j<ids.length;j++){
+        const id=ids[j],[template,fields]=layouts[layoutIds[j]];
+        chunks[id]=shards[shardIds[j]];
         const n=nodes[id]={...template};
-        for(let i=0;i<fields.length;i++)n[fields[i]]=row[i+2];
+        for(let i=0;i<fields.length;i++)n[fields[i]]=columns[i][j];
         // Table arrays and actions must remain local to one decision.
         if(n.positions)n.positions=n.positions.slice();
         if(n.stacks)n.stacks=n.stacks.slice();
@@ -373,13 +411,18 @@ export function unpackStudy(text,memo){
         if(n.url===true)n.url=charts[id].url;
       }
     }
-    for(const scene of Object.values(charts||{})){
-      for(const p of Object.values(scene.players)){
+    for(const id in charts){
+      const scene=charts[id];
+      for(const seat in scene.players){
+        const p=scene.players[seat];
         Object.defineProperty(p,'thin',{value:p.rows});
         p.rows=undefined;
       }
     }
-    for(const name of ordered)files[name]=Object.fromEntries(files[name].map(id=>[id,undefined]));
+    for(const name of ordered){
+      const ids=orders[files[name]],table=files[name]={};
+      for(const id of ids)table[id]=undefined;
+    }
     if(meta.routes)Object.defineProperty(files['matchups.json'],'$routes',{value:meta.routes});
     if(meta.positions)Object.defineProperty(files,'$boardOrder',{value:{decisions,positions:meta.positions}});
     files.$chunks=chunks;
