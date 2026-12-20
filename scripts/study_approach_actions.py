@@ -24,9 +24,9 @@ def _options(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--scope",
-        choices=("all", "equal"),
+        choices=("all", "equal", "five"),
         default="all",
-        help="equal targets just the 30bb ChipEV table. all includes matched 4bet responses",
+        help="equal targets 30bb ChipEV only. five requests only BTN facing a BB 5bet jam",
     )
     parser.add_argument("--cache-dir", type=Path, action="append")
     parser.add_argument(
@@ -52,7 +52,7 @@ def _load(scope):
         del base[key]
     # Validate earlier publications outside the selected scope before retaining them.
     paths = {(n["gametype"], tuple(n["stacks"])) for n in published.values()}
-    selected = [t for t in tables if scope == "all" or equal_chip(t)]
+    selected = [t for t in tables if scope != "equal" or equal_chip(t)]
     known = [t for t in tables if t in selected or (t.tree, t.stacks) in paths]
     queue = ApproachQueue(known, base, published)
     return originals, queue, selected
@@ -87,7 +87,7 @@ def main(argv=None, *, provider=None):
                 counts["published"] += 1
     for table in selected:
         # Resolving a blind sizing can expose the button's response in this pass.
-        for state in queue.panel(table):
+        for state in queue.targets(table, args.scope):
             if state.status != "pending":
                 continue
             task, key = state.task, state.id
@@ -118,7 +118,12 @@ def main(argv=None, *, provider=None):
                 result if isinstance(result, str) else task.actor,
                 flush=True,
             )
-    states = [s for s in queue.states() if s.table in selected]
+    queue.states()
+    states = [s for t in selected for s in queue.targets(t, args.scope)]
+    for state in states:
+        if state.status == "unreachable":
+            label = "excluded" if state.note == "BELOW_REACH" else state.status
+            print(label, state.id, state.note)
     missing = [s for s in states if s.status in ("pending", "blocked")]
     for state in missing:
         print(state.status, state.id, state.task.line if state.task else state.note)
