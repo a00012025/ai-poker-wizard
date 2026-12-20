@@ -344,6 +344,49 @@ def test_on_three_kings_the_previous_bettor_rounds_and_the_caller_stays_exact():
             verify(wrong)
 
 
+def test_turn_nines_relabels_both_ranges_with_two_different_rounding_steps():
+    from src.study.turn_followups import _ranges, _verify_crossing
+
+    start = raw_node("X", board="9h7h3d")
+    flop = raw_node("X-R1.9", board="9h7h3d")
+    bb, btn = flop["players_info"]
+    for seat in (bb, btn, start["players_info"][1]):
+        seat["range"] = [0] * 1326
+    btn["player"]["position"] = "BTN"
+    start["game"]["active_position"] = "BTN"
+    start["players_info"][1]["player"]["position"] = "BTN"
+    # BB Qh9c -> Qh9s and BTN KdKc -> KdKs. The turn uses 513/1001,
+    # recorded as .512 on the flop. Both a key swap and a value check matter.
+    for h in ("Qh9c", "AhJh"):
+        bb["range"][index(h)] = 1
+        flop["action_solutions"][1]["strategy"][index(h)] = 0.925
+    for h in ("KdKc", "AsJs"):
+        btn["range"][index(h)] = 0.512
+        start["players_info"][1]["range"][index(h)] = 1
+    before = _ranges(flop, "9h7h3d9c", "C")
+    current = {
+        "BB": {"Qh9s": 0.925075, "AhJh": 0.925},
+        "BTN": {"KdKs": 0.512487471, "AcJc": 0.512},
+    }
+
+    def verify(got, previous=start):
+        _verify_crossing(before, got, origin=flop, code="C", turn="9c", wager=previous)
+
+    verify(current)
+    for bad in [
+        current | {"BTN": current["BTN"] | {"KdKs": 0.51245}},
+        current | {"BB": {"Qh9c": 0.925075, "AhJh": 0.925}},
+        current | {"BB": current["BB"] | {"Qh9s": 0.927}},
+    ]:
+        with pytest.raises(ValueError):
+            verify(bad)
+    with pytest.raises(ValueError):
+        verify(current, None)
+    start["players_info"][1]["range"][index("KdKc")] = 0.95
+    with pytest.raises(ValueError):
+        verify(current)
+
+
 def test_cross_street_rounding_limits_apply_per_combo_and_to_the_whole_seat():
     from src.study.turn_followups import _verify_crossing
 
