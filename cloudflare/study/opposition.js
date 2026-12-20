@@ -5,17 +5,24 @@ import {actionColor} from './action-colors.js';
 import {actionLabel,matrixCells,approximate} from './evidence.js';
 import {withDecisions} from './on-demand.js';
 
-const children=new Map();
-for(const [id,n] of Object.entries(nodes)){
-  if(!n.parent||n.board)continue;
-  const parent=nodes[n.parent];
-  const code=n.line[0].split('-')[parent.line[0].split('-').filter(Boolean).length];
-  if(code==='F')continue;
-  const list=children.get(parent)||[];
-  list.push({id,n,code});
-  children.set(parent,list);
+// An equity-only visit can evaluate this module before any preflop menu.
+let children;
+function preflopIndex(){
+  if(children)return children;
+  const map=new Map();
+  for(const [id,n] of Object.entries(nodes)){
+    if(!n.parent||n.board)continue;
+    const parent=nodes[n.parent];
+    const code=n.line[0].split('-')[parent.line[0].split('-').filter(Boolean).length];
+    if(code==='F')continue;
+    const list=map.get(parent)||[];
+    list.push({id,n,code});
+    map.set(parent,list);
+  }
+  children=map;
+  return map;
 }
-export const paths=n=>children.get(n)||[];
+export const paths=n=>preflopIndex().get(n)||[];
 const combos=k=>k.length===2?6:k[2]==='s'?4:12;
 export function available(hero,k){
   const [a,b]=k;

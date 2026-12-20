@@ -175,8 +175,8 @@ function splitEquity(scene){
   return [head,body];
 }
 
-// Only the tiny file-order manifest and slice bounds live outside the text
-// module. The catalogue keeps the original file, decision and field order.
+// Either catalogue can start a document. Both provide the original import
+// containers, but a decision and its menu fields travel in just one of them.
 export function sliceStudy(files){
   const manifest=Object.keys(files);
   const decisions=manifest.filter(name=>{
@@ -184,19 +184,25 @@ export function sliceStudy(files){
     return first?.hands&&first.actions;
   });
   const {chunks,related,dealKeys}=groupNodes(files,decisions),bodies={},actionCounts={};
-  const meta={files:{},decisions,deferred,ordered:[],chunks,related,dealKeys};
+  const meta={files:{},decisions,deferred,ordered:[],chunks,related:{},dealKeys:{}};
+  const boards={files:{},decisions,deferred,ordered:[],chunks,related,dealKeys,positions:{}};
   if(files['matchups.json'])meta.routes=matchupRoutes(files['matchups.json']);
   for(const [name,source] of Object.entries(files)){
     const solver=decisions.includes(name),ordered=exact.includes(name);
+    meta.files[name]=Array.isArray(source)?[]:{};
+    boards.files[name]=Array.isArray(source)?[]:{};
     if(!solver&&!ordered&&name!==equity){
       const key=name.replace(/\.json$/,'');
-      if(key==='meta'||/^[pb]-/.test(key))throw new Error('Reserved study slice name '+name);
+      if(key==='meta'||key==='meta-boards'||/^[pb]-/.test(key))throw new Error('Reserved study slice name '+name);
       bodies[key]={[name]:source};
-      meta.files[name]=Array.isArray(source)?[]:{};
       continue;
     }
-    if(ordered)meta.ordered.push(name);
-    const catalogue=meta.files[name]=ordered?Object.keys(source):{};
+    if(ordered){
+      boards.ordered.push(name);
+      boards.files[name]=Object.keys(source);
+    }
+    const positions=[];
+    let count=0;
     for(const [id,value] of Object.entries(source)){
       let key=chunks[id];
       if(!key||(!solver&&!key.startsWith('b-')))throw new Error('Unmatched study board '+name+' / '+id);
@@ -205,19 +211,27 @@ export function sliceStudy(files){
       const out=slice[name]??={};
       if(ordered)out[id]=value;
       else if(solver){
+        const board=key.startsWith('b-');
+        const catalogue=(board?boards:meta).files[name];
+        if(board)positions.push(count);
+        count++;
         [catalogue[id],out[id]]=splitDecision(value,files[equity]?.[id]);
         actionCounts[id]=value.actions.length;
-      }else [catalogue[id],out[id]]=splitEquity(value);
+      }else [boards.files[name][id],out[id]]=splitEquity(value);
     }
+    // Only mixed tables need interleaving. Store offsets, not a second ID list.
+    if(positions.length&&positions.length<count)boards.positions[name]=positions;
   }
-  const parts=[packStudy({},{meta})],index={meta:[0,parts[0].length]};
-  let offset=parts[0].length;
-  for(const [key,body] of Object.entries(bodies)){
-    const text=packStudy(body,{actionCounts});
+  const parts=[],index={};
+  let offset=0;
+  function append(key,text){
     parts.push(text);
     index[key]=[offset,offset+text.length];
     offset+=text.length;
   }
+  append('meta',packStudy({},{meta}));
+  if(Object.values(chunks).some(key=>key.startsWith('b-')))append('meta-boards',packStudy({},{meta:boards}));
+  for(const [key,body] of Object.entries(bodies))append(key,packStudy(body,{actionCounts}));
   return {data:parts.join(''),index,manifest,chunks,related};
 }
 
@@ -225,12 +239,27 @@ export function sliceStudy(files){
 // (notably decisions, equity players and imported arrays). Copy descriptors
 // without invoking late readers on either side, regardless of response order.
 export function applySlice(files,chunk){
+  const joining=files.$chunks&&chunk.$chunks&&(files.$boardOrder||chunk.$boardOrder);
+  const importsFirst=chunk.$chunks&&!joining&&Object.keys(files).length>0;
+  function moveToEnd(target,ids){
+    for(const id of ids){
+      const value=target[id];
+      delete target[id];
+      target[id]=value;
+    }
+  }
   function fill(target,source){
     for(const [key,field] of Object.entries(Object.getOwnPropertyDescriptors(source))){
+      // The other catalogue's empty placeholder must not truncate a menu
+      // already populated by its own slice. Preserve any menu properties.
+      if(key==='length'&&Array.isArray(source)&&!source.length&&target.length)continue;
       if(field.value&&typeof field.value==='object'){
         const prior=Object.getOwnPropertyDescriptor(target,key)?.value;
         if(prior&&typeof prior==='object'){
-          fill(prior,field.value);
+          // The two indexes have disjoint rows. Transfer whole row objects,
+          // including their flags, without enumerating every field again.
+          if(joining&&!Array.isArray(prior))Object.assign(prior,field.value);
+          else fill(prior,field.value);
           continue;
         }
       }
@@ -238,14 +267,34 @@ export function applySlice(files,chunk){
     }
   }
   fill(files,chunk);
+  if(importsFirst)moveToEnd(files,Object.keys(chunk));
+  if(joining){
+    const {decisions,positions}=files.$boardOrder;
+    for(const [name,offsets] of Object.entries(positions)){
+      const rows=files[name],pre=[],post=[];
+      for(const id of Object.keys(rows)){
+        const group=files.$chunks[id].startsWith('b-')?post:pre;
+        group.push([id,rows[id]]);
+        delete rows[id];
+      }
+      let p=0,b=0;
+      for(let i=0;i<pre.length+post.length;i++){
+        const [id,node]=i===offsets[b]?post[b++]:pre[p++];
+        rows[id]=node;
+      }
+    }
+    // Keep the original manifest order on this lookup object too.
+    for(const name of decisions)moveToEnd(files.$chunks,Object.keys(files[name]));
+  }
   return files;
 }
 
 export function readSlices(text,index,manifest,unpackStudy,memo=new Map()){
   const decode=(key,cache)=>unpackStudy(text.slice(...index[key]),cache);
   const files=decode('meta'),boards=new Map();
+  if(index['meta-boards'])applySlice(files,decode('meta-boards'));
   for(const key of Object.keys(index)){
-    if(key==='meta')continue;
+    if(key==='meta'||key==='meta-boards')continue;
     // Preflop tables recur across articles. A board and all of its prices
     // usually serve one drill, so only that request should retain the data.
     if(!key.startsWith('b-')){

@@ -246,3 +246,33 @@ test('program import failures do not disable rendering, reader downloads or ETag
   assert.equal((await open('/study.js?reader=1')).status,200);
   assert.equal((await open('/study')).status,200);
 });
+
+test('per-tool imports have immutable URLs and validate exactly the bytes we serve',async t=>{
+  const {loaded,open}=await install(t);
+  const doc=await (await open('/study/equity/c30-BTN-7d6c5c-X/88/80')).text();
+  const paths=[...doc.matchAll(/rel="modulepreload" href="(\/study\/code\/[^"]+)"/g)].map(match=>match[1]);
+  assert.ok(paths.some(path=>path.includes('/equity-'))&&paths.some(path=>path.includes('/shared-')));
+  assert.equal(new Set(paths).size,paths.length);
+  const tags=new Map();
+  for(const path of paths){
+    const head=await open(path,'HEAD');
+    assert.equal(head.status,200);
+    assert.equal(head.body,null);
+    const tag=head.headers.get('etag');
+    const cached=await open(path,'GET',{'If-None-Match':tag});
+    assert.equal(cached.status,304);
+    assert.equal(cached.body,null);
+    tags.set(path,tag);
+  }
+  assert.equal((await open('/study/code/missing.js')).status,404);
+  assert.equal((await open(paths[0],'POST')).status,405);
+  assert.ok(!loaded.includes('study-program.js'));
+  for(const [path,tag] of tags){
+    const module=await open(path);
+    assert.equal(module.status,200);
+    assert.equal(module.headers.get('etag'),tag);
+    assert.match(module.headers.get('content-type'),/^text\/javascript/);
+    assert.match(module.headers.get('cache-control'),/immutable/);
+    assert.equal(tag,'W/"'+hash(await module.text())+'"');
+  }
+});

@@ -1,14 +1,53 @@
-export const bootAssets=['meta','solutions','partition'];
-
-// Shared by the initial module fetch, history navigation and article panels.
-// Only the reports show complete matchup data. Other tools use route labels.
-export function toolAssets(name){
-  if(['icm','final','pressure','strategy','solutions'].includes(name))return ['icm'];
-  if(['matchups','report'].includes(name))return ['matchups','flops-data'];
-  if(['flops','flop','families','board'].includes(name))return ['flops-data'];
-  return [];
+// Each key selects one browser entry and its required menus. Decisions
+// themselves are still requested by the controls or by first-assets.js.
+export function toolGroup(name){
+  if(['ranges','pair','extra','depth','ladder','payout','jam'].includes(name))return 'preflop';
+  if(['icm','final','pressure','strategy','solutions','bounty'].includes(name))return 'events';
+  if(name==='equity')return 'equity';
+  if(['families','flops','flop','board','matchups','report','compare-flops'].includes(name))return 'flops';
+  if(['line','tree','spot','hands','index'].includes(name))return 'hands';
+  return '';
 }
 
-export function currentAssets(){
-  return toolAssets(location.hash.slice(1).split('/')[0]||location.pathname.split('/')[2]);
+export function toolAssets(name){
+  if(name==='equity')return ['meta-boards'];
+  const assets=['meta'];
+  if(['events','hands'].includes(toolGroup(name)))assets.push('solutions');
+  if(['board','families'].includes(name))assets.push('partition');
+  if(toolGroup(name)==='hands'||name==='compare-flops')assets.push('meta-boards');
+  if(['icm','final','pressure','strategy','solutions'].includes(name))assets.push('icm');
+  if(['matchups','report'].includes(name))assets.push('matchups','flops-data');
+  if(['flops','flop','families','board'].includes(name))assets.push('flops-data');
+  return assets;
+}
+
+export function currentTool(){
+  return location.hash.slice(1).split('/')[0]||location.pathname.split('/')[2];
+}
+
+export function preloadCode(programs,name){
+  const key=toolGroup(name);
+  return key?programs[key]:programs.root;
+}
+
+export function preloadModules(urls){
+  for(const url of urls){
+    if(document.querySelector('link[rel=modulepreload][href="'+url+'"]'))continue;
+    const link=document.createElement('link');
+    link.rel='modulepreload';
+    link.href=url;
+    document.head.append(link);
+  }
+}
+
+// A failed entry needs a fresh URL. A failed static import may stay in the
+// document's module map even then. Only a deliberate retry can reload the
+// document, preserving the selected tool or embedded panel.
+export async function loadModule(url,attempt,failed){
+  try{
+    return await import(url+(attempt?'?retry='+attempt:''));
+  }catch(error){
+    failed();
+    throw Object.assign(new Error('Study module unavailable',{cause:error}),{moduleRetry:attempt>0});
+  }
 }

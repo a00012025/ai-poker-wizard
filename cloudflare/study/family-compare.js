@@ -19,14 +19,20 @@ let decisions;
 // Keep the public arrays available to lesson authors. A preflop-only
 // visit needs neither replay plans nor the cross-board decision index.
 export const familySpots=[],familyBoards=[];
-for(const [key,scene] of Object.entries(charts)){
-  if(scene.board.length!==6||scene.line[1])continue;
-  if(scene.board===charts[anchor].board)familySpots.push(spotFor(key,scene));
-  if(nodes[key].parent===nodes[anchor].parent){
-    const {family,board}=scene;
-    familyBoards.push({id:family,label:families[family],board,face:boardText(board)});
+function indexBoards(){
+  if(familySpots.length||!charts[anchor])return;
+  for(const [key,scene] of Object.entries(charts)){
+    if(scene.board.length!==6||scene.line[1])continue;
+    if(scene.board===charts[anchor].board)familySpots.push(spotFor(key,scene));
+    if(nodes[key].parent===nodes[anchor].parent){
+      const {family,board}=scene;
+      familyBoards.push({id:family,label:families[family],board,face:boardText(board)});
+    }
   }
 }
+// Authors have a full snapshot at import time. In the browser the reports
+// can share this module before the first single-board catalogue arrives.
+indexBoards();
 
 let labels;
 function spotFor(key,scene){
@@ -159,6 +165,7 @@ function decision(spot,family,role,hand,combo){
 /** One exact example per family. Frequencies and equities are fractions;
  * reach is weighted combinations. IP frequencies are conditional on OOP checking. */
 export function familyCompare({spot='c30-BTN',family='aceDry',role='oop',hand,combo=''}={}){
+  indexBoards();
   const selected=familySpots.find(s=>s.id===spot);
   const example=familyBoards.find(b=>b.id===family);
   if(!selected||!example||!['ip','oop'].includes(role))return null;

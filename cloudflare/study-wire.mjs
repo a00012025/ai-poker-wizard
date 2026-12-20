@@ -356,6 +356,7 @@ export function unpackStudy(text,memo){
     }
     for(const name of ordered)files[name]=Object.fromEntries(files[name].map(id=>[id,undefined]));
     if(meta.routes)Object.defineProperty(files['matchups.json'],'$routes',{value:meta.routes});
+    if(meta.positions)Object.defineProperty(files,'$boardOrder',{value:{decisions,positions:meta.positions}});
     files.$chunks=chunks;
     files.$related=meta.related;
     files.$dealKeys=meta.dealKeys;

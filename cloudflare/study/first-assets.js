@@ -1,6 +1,6 @@
 import {decisionAssets} from '../study-store.mjs';
 import {tools} from './navigation.js';
-import {bootAssets,toolAssets} from './tool-assets.js';
+import {toolAssets} from './tool-assets.js';
 import {firstBoard,firstJam,firstLadder,firstLine,firstPair} from './tool-starts.js';
 import {payoutDecisionIds} from './payout-decisions.js';
 import {openingID} from './opening-book.js';
@@ -40,18 +40,18 @@ export function initialAssets(paths,data){
     if(kind==='extra')return group([parts[2]]);
     return toolAssets(kind);
   }
-  const shared=urls(bootAssets);
-  const defaults=Object.fromEntries(tools.map(([name])=>[name,urls(selection([name]))]));
+  const initial=parts=>urls([...toolAssets(parts[0]),...selection(parts)]);
+  const defaults=Object.fromEntries(tools.map(([name])=>[name,initial([name])]));
   return {
-    direct:path=>urls([...bootAssets,...selection(path.split('/').slice(2))]),
+    direct:path=>initial(path.split('/').slice(2)),
     reader(lesson){
       const panels={};
-      if(lesson?.jamStudy)panels.jam=urls(selection(lesson.jamStudy.split('/')));
-      if(lesson?.spectrum)panels.equity=urls(selection(['equity',...lesson.spectrum]));
-      if(lesson?.nodeIds&&!lesson.openingStudy)panels.hands=urls(group([lesson.nodeIds[0]]));
+      if(lesson?.jamStudy)panels.jam=initial(lesson.jamStudy.split('/'));
+      if(lesson?.spectrum)panels.equity=initial(['equity',...lesson.spectrum]);
+      if(lesson?.nodeIds&&!lesson.openingStudy)panels.hands=urls([...toolAssets('hands'),...group([lesson.nodeIds[0]])]);
       if(lesson?.pressure)panels.pressure=urls(toolAssets('pressure'));
       if(lesson?.matchup||lesson?.family)panels.report=defaults[lesson.matchup?'matchups':'flops'];
-      return {shared,defaults,panels};
+      return {defaults,panels};
     }
   };
 }

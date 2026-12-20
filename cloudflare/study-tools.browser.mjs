@@ -481,6 +481,7 @@ test('the fold simulation changes one conditioning assumption at a time without 
   assert.equal(await tool.locator('[aria-pressed="true"]').count(),2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   await page.goto(root+'jam/30/CO/BTN/AJo');
+  await page.locator('[data-jam-set="KJs+JTs"]').waitFor();
   const more=page.locator('a[href="/study/lesson/jam-bunching"]');
   assert.equal(await more.count(),1);
   await page.locator('[data-jam-set="KJs+JTs"]').click();

@@ -228,6 +228,13 @@ async function fetchPage(request){
       const body=head||cached?null:studyScript([(await import('./study-program.js')).slice(start,end)]);
       return studyResponse(body,'text/plain',cached?304:200,etag,true);
     }
+    if(path.startsWith('/study/code/')){
+      if(!Object.hasOwn(STUDY_CODE,path))return studyResponse(null,'text/plain',404);
+      const etag=STUDY_CODE[path];
+      const cached=currentScript(request,etag);
+      const body=head||cached?null:studyScript([(await import('./study-program.js')).code[path]]);
+      return studyResponse(body,'text/javascript',cached?304:200,etag,true);
+    }
     if(path==='/study.js'){
       const reader=url.searchParams.get('reader')==='1';
       const etag=reader?STUDY_READER.etag:STUDY_ETAG;

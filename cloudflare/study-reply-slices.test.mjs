@@ -78,7 +78,7 @@ test('the Worker selects the paid price and player on each request and evicts al
 
 test('a broken board fails only when opened and cannot borrow a live response from another depth',()=>{
   const {data,index,manifest}=pairedBoards();
-  const meta=unpackStudy(data.slice(...index.meta)),[i]=index[meta.$chunks[shove]];
+  const meta=unpackStudy(data.slice(...index['meta-boards'])),[i]=index[meta.$chunks[shove]];
   const damaged=data.slice(0,i)+'!'+data.slice(i+1);
   const memo=new Map();
   const files=readSlices(damaged,index,manifest,unpackStudy,memo);
