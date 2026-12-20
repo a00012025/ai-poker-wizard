@@ -22,10 +22,10 @@ const style=document.createElement('style');
 style.textContent=css;
 document.head.append(style);
 document.getElementById('reader-style')?.remove();
-const pages={third:'third',jam:'jam','compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
+const pages={approach:'approach',third:'third',jam:'jam','compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
   const nodes=files.$nodes;
-  const {third,jamLab,bountyLab,solutions,familyExplorer,reportPreset,pressurePreset,explore,
+  const {approach,third,jamLab,bountyLab,solutions,familyExplorer,reportPreset,pressurePreset,explore,
     strategyPreset,spectrum,renderEvidence,ladder,payoutLab,journey,matchups,ranges,
     renderFlops,table,familyIndex}=program;
   const parts=location.hash?[]:location.pathname.replace(/\/$/,'').split('/').slice(2);
@@ -80,6 +80,7 @@ function route(){
   else if(kind==='board') familyIndex(el,key);
   else if(id==='tools')el.innerHTML=toolIndex();
   else if(id==='compare-flops')familyExplorer(el,kind?parts:undefined);
+  else if(id==='approach')approach(el,kind?parts:undefined);
   else if(id==='third')third(el,kind?parts:undefined);
   else if(id==='jam')jamLab(el,kind?parts:undefined);
   else if(id==='solutions')solutions(el,parts);
@@ -163,9 +164,10 @@ export function start(aliases=[]){
 }
 
 export function renderReference(el,type,l,opening,graph){
-  const {renderEvidence,third,jamLab,renderSpectrum,explore,matchups,renderFlops}=program;
+  const {renderEvidence,approach,third,jamLab,renderSpectrum,explore,matchups,renderFlops}=program;
   if(type==='hands'&&opening)return renderEvidence(el,opening.ids(),opening.key);
   if(type==='jam')jamLab(el,l.jamStudy.split('/'),true);
+  if(type==='approach')approach(el,l.approachStudy.split('/'),true);
   if(type==='third')third(el,l.thirdStudy.split('/'),true);
   if(type==='hands')renderEvidence(el,l.nodeIds,(_,i)=>l.examples[i]);
   if(type==='equity')renderSpectrum(el,...(graph?.startsWith('/study/equity/')?graph.split('/').slice(3):l.spectrum));

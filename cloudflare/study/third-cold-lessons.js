@@ -3,7 +3,8 @@ import tables from './icm.json' with {type:'json'};
 import {pair} from './pressure-pair.js';
 import {gap,handCombos} from './frequency.js';
 import {opposition} from './opposition.js';
-import {ranks} from './hand-classes.js';
+import {handFrequency,ranks} from './hand-classes.js';
+import {comboWeight,rate} from './third-weights.js';
 import {chart} from './lesson-chart.js';
 
 const chip=7979,bubble=11564,bigBlindTable=11617,shortBlindTable=11601;
@@ -17,11 +18,6 @@ const pct=x=>round(x*100);
 const mass=rows=>rows.reduce((s,r)=>s+r.w,0);
 const strong=['AA','KK','QQ','AKs','AKo'];
 const premium=g=>g.kept.filter(r=>strong.includes(r.name));
-
-function rate(id,code,hand){
-  const n=nodes[id],i=n.actions.findIndex(a=>a.code===code);
-  return pct(hand?n.hands[hand].freq[i]:n.actions[i].freq);
-}
 
 // A BTN 3bet is known here. There is no assumption that the same hands
 // would then continue against a cold 4bet.
@@ -88,7 +84,7 @@ const blinds={
     ],chart:chart('同樣面對 4.5bb，兩組泡沫桌拿 TT 繼續的頻率',()=>[bigBlindTable,shortBlindTable].flatMap(k=>
       ['SB','BB'].map(pos=>{
         const n=nodes[at(k,'cold-'+pos)];
-        return [pos+' '+n.depth+'bb',pct(1-n.hands.TT.freq[n.actions.findIndex(a=>a.code==='F')])];
+        return [pos+' '+n.depth+'bb',pct(1-handFrequency('TT',n.hands.TT)[n.actions.findIndex(a=>a.code==='F')])];
       })),
       '這裡把小加和全下合在一起。兩組座位、碼量和對手範圍都變了，不能把 10bb 小盲的蓋牌直接套到所有短碼。')},
   ],
@@ -168,7 +164,7 @@ function smallerAndLarger(){
   return ['55','99'].flatMap(hand=>['小','大'].map((label,i)=>{
     const rank=ranks.indexOf(hand[0]);
     const group=pairs.filter(([h])=>i?ranks.indexOf(h[0])<rank:ranks.indexOf(h[0])>rank);
-    return ['比 '+hand+' '+label,round(group.reduce((s,[,r])=>s+r.reach*r.freq[column],0))];
+    return ['比 '+hand+' '+label,round(group.reduce((s,[h,r])=>s+comboWeight(h,r,column),0))];
   }));
 }
 

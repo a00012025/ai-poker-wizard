@@ -55,7 +55,7 @@ test("low reach warning compares original strategy to reconstruction before bloc
   for(const hero of ['AKs','22']){
     const text=reconstructionWarning(n,opposition(n,hero));
     assert.match(text,/1\.40 組/);
-    assert.match(text,/8\.16 個百分點/);
+    assert.match(text,/8\.79 個百分點/);
   }
   const sample={actions:[{code:'F',freq:.4},{code:'C',freq:.6}]};
   const groups=[{code:'C',baseShare:.65,share:.95,raw:13},{code:'F',baseShare:.35,share:.05,raw:7}];

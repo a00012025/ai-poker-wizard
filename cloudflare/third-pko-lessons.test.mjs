@@ -77,11 +77,12 @@ test('only the original 2bb flats can call this 10bb shove, for eight more into 
 
 test('the big blind compares 99 and A5s against the small squeeze, not the full jam range',()=>{
   const [moves,pairs,equities,gaps]=values('nines');
-  assert.deepEqual(moves,[.02,89.58,93.84,2.15]);
+  assert.deepEqual(moves,[.02,89.59,93.84,2.15]);
   assert.deepEqual(pairs,[4.88,.26,.34,5.06]);
   assert.deepEqual(equities,[49.91,52.05,42.5,40.47]);
   assert.deepEqual(gaps,[-.14937,.11861,.04018,-.18727]);
   const n=nodes[panels[11943]['sq-BB']];
+  assert.equal(moves[1],round(100*.8958*6/n.hands['99'].reach));
   assert.deepEqual(n.stacks.slice(-4),[24,32,36,34]);
   assert.deepEqual(n.actions.map(a=>a.code),['F','R14','R34']);
 });

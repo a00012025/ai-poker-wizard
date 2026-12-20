@@ -5,11 +5,11 @@ import {compose,familyOf} from './composition.js';
 import {boundary} from './insights.js';
 import {shapes,rankStory,removalText,suitChart,suitGap,suitRows} from './postcombo.js';
 
-import {ranks} from './hand-classes.js';
+import {ranks,handFrequency} from './hand-classes.js';
 const block=lines=>['```text',...lines,'```'].join('\n');
 const count=x=>x>0&&x<.005?'＜0.01':x.toFixed(2);
 const bar=x=>'█'.repeat(Math.round(12*x)).padEnd(12,'·');
-const mix=(node,key)=>node.hands[key]?.freq||approximate(node,key);
+const mix=(node,key)=>(node.board?node.hands[key]?.freq:handFrequency(key,node.hands[key]))||approximate(node,key);
 
 function grid(node){
   const cells=matrixCells(node);

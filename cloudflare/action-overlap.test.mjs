@@ -11,9 +11,9 @@ const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-10,actual+
 
 for(const [name,a,b,expected] of [
   ['8011 SB facing CO then BTN',seat(8011,'CO-SB'),seat(8011,'BTN-SB'),
-    [79.91349364,28.30204956,28.88753718,108.2155432,108.80103082]],
+    [79.913,28.302,28.8886,108.215,108.8016]],
   ['9648 and 11564 BB facing a BTN open and SB raise',seat(9648,'BTN-BB'),seat(11564,'BTN-BB'),
-    [54.48080008,32.36859992,33.6443482,86.8494,88.12514828]],
+    [54.4812,32.3682,33.6442,86.8494,88.1254]],
 ]){
   test(name+' compares shoves by hand before adding the mixed combinations',()=>{
     const result=actionOverlap(a,b,'jam');
@@ -27,13 +27,21 @@ for(const [name,a,b,expected] of [
   });
 }
 
+test('a pair with a rounded action sum counts each physical combination once on both sides of one',()=>{
+  const a=seat(8011,'CO-SB'),b=seat(8011,'BTN-SB');
+  const sixes=row(actionOverlap(a,b,'jam'),'66');
+  assert.deepEqual([sixes.beforeReach,sixes.afterReach],[6.0006,5.9994]);
+  close(sixes.before,6*.855);
+  close(sixes.after,6*.9487);
+});
+
 test('a hand outside an opener’s range has no reach, unlike a reached hand that never calls',()=>{
   const result=actionOverlap(seat(8011,'UTG-back'),seat(8011,'CO-back'),'call');
   assert.deepEqual(row(result,'A8o'),{hand:'A8o',before:0,after:0,beforeReach:0,afterReach:12});
   assert.deepEqual(row(result,'32o'),{hand:'32o',before:0,after:0,beforeReach:0,afterReach:0});
   close(row(result,'A2s').after,3.9996);
   close(result.before,36.76894672);
-  close(result.after,132.34054898);
+  close(result.after,132.34139642);
 });
 
 test('PKO hands can both fold every time but bring different amounts to the decision',()=>{
@@ -50,8 +58,8 @@ test('two non-all-in raises combine within each hand, even at 33.9 versus a 34bb
   close(row(raises,'QQ').before,6*(.0596+.2731));
   close(row(raises,'QQ').after,6*(.0064+.1686));
   close(row(shoves,'QQ').after,6*.825);
-  close(raises.after,20.33021062+19.3753689);
-  close(shoves.after,83.1122182);
+  close(raises.after,20.33+19.375);
+  close(shoves.after,83.1112);
 });
 
 test('calling off the remaining stack counts as calling, never as a new shove',()=>{

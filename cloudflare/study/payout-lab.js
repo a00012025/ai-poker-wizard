@@ -5,7 +5,7 @@ import {withDecisions} from './on-demand.js';
 import {share} from './share.js';
 import {selectControl,seats,bar,keyItems,facts,note} from './pair-grid.js';
 import {renderEvidence,approximate} from './evidence.js';
-import {classes as hands} from './hand-classes.js';
+import {classes as hands,handFrequency} from './hand-classes.js';
 import {payoutModels as models,payoutStart,payoutDecision as decision,payoutDecisionIds} from './payout-decisions.js';
 
 const colors={fold:actionColors.fold,pass:actionColors.call,raise:actionColors.raise,jam:actionColors.jam};
@@ -17,7 +17,7 @@ export function comparison(spot,seat,hand){
   return Object.entries(models).map(([model,label])=>{
     const id=decision(spot,seat,model);
     const n=nodes[id];
-    const mix=hand&&(n.hands[hand]?.freq||approximate(n,hand));
+    const mix=hand&&(handFrequency(hand,n.hands[hand])||approximate(n,hand));
     const freq={fold:0,pass:0,raise:0,jam:0};
     n.actions.forEach(({code,jam,freq:share},i)=>{
       const key=code==='F'?'fold':code==='C'||code==='X'?'pass':jam?'jam':'raise';

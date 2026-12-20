@@ -14,6 +14,7 @@ export const rangeStyle=`
   letter-spacing:-.025em;font-variant-numeric:tabular-nums;
   touch-action:manipulation;
 }
+.hand-matrix [data-absent]{background:repeating-linear-gradient(135deg,var(--bg) 0 5px,var(--paper) 5px 7px)}
 .hand-matrix[role=group]>button:is([aria-pressed=true],:focus-visible){
   z-index:2;outline:2px solid var(--fg);outline-offset:-2px;
   box-shadow:0 0 0 1px var(--bg);
@@ -34,8 +35,11 @@ export const rangeStyle=`
 }
 .hand-matrix.range-actions>button:has(.range-mix){padding-bottom:clamp(2px,.95cqi,4px)}
 .range-mix{display:flex;position:absolute;inset:auto 0 0;height:clamp(3px,1.1cqi,6px);overflow:hidden;border-radius:0 0 2px 2px}
-.hand-matrix.range-actions button[aria-pressed=true]:enabled{color:var(--on-accent);background:var(--mint)}
-@media(hover:hover){.hand-matrix.range-actions>button:enabled:hover{color:var(--on-accent);background:var(--mint);z-index:1}}
+@media(hover:hover){
+  .hand-matrix.range-actions>button:enabled:hover:not([aria-pressed=true],:focus-visible){
+    outline:1px solid var(--mint);outline-offset:-1px;z-index:1
+  }
+}
 @container range (max-width:335px){
   .hand-matrix[role=group]>button{letter-spacing:-.045em}
   .hand-matrix[role=group]>button:is([aria-pressed=true],:focus-visible){outline-width:1px;outline-offset:-1px}

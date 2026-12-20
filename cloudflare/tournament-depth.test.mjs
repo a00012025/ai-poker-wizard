@@ -40,10 +40,10 @@ test('the short blind can win only the main pot when both blinds call the coveri
 test('BB shoving over a small open faces the calling subset, not the open-shove range',()=>{
   // The BTN shove uses all 169 solver frequencies, including mixed hands
   // previously reconstructed from a rounded summary of the opening grid.
-  check('ft-defend',{2:[33.5,34.95,35.19,46.58],3:[47.23,54.79,57.07,68.84]});
+  check('ft-defend',{2:[33.5,34.94,35.19,46.58],3:[47.23,54.79,57.07,68.84]});
 });
 test('BTN 4bet weights retain the earlier opening mix and a king blocks part of the call range',()=>{
-  check('ft-four',{2:[.29,10.6,4.37,1.58,0],3:[16.39,13.16,22.04,21.19,12.61]});
+  check('ft-four',{2:[.29,10.6,4.37,1.58,0],3:[16.39,13.17,22.04,21.19,12.61]});
 });
 test('the same suited connector changes equity with the shover and 22 sits on the short-blind call boundary',()=>{
   check('ft-short',{2:[46.47,51.43,41.12,42.64],3:[-.0002,.11798,.26128,.42515]});
@@ -62,7 +62,7 @@ test('TT changes its called equity across stack depths while 66 and A5s affect t
   check('ft-resteal',{2:[35.91,39.41,45.16],3:[21.95,20.03]});
 });
 test('holding AA, BTN sees different effective BB all-in combinations after the two 4bet sizes',()=>{
-  check('ft-five',{3:[25.65,19.95]});
+  check('ft-five',{3:[25.65,19.94]});
 });
 test('BB calls more often with 77 and ATo when a mixed stack BTN jams despite the narrower jam range',()=>{
   check('ft-between',{3:[0,97.8,0,100]});

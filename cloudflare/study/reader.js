@@ -27,6 +27,7 @@ function passage(l,opening){
     `<section class="passage"><h2>${inlineCards(title)}</h2>
       ${paragraphs.map((p,j)=>`<p>${inlineCards(p)}</p>${chart&&j===(chart.after??0)?figure(l,chart):''}${openingGrid&&j===0?openingMap(opening):''}`).join('')}
       ${followCombo?support('equity',inlineCards('在勝率圖上追蹤 '+boardText(followCombo))):''}
+      ${l.approachStudy&&i===0?support('approach','用 13×13 範圍圖追蹤 '+l.focus+' · ChipEV 到泡沫期'):''}
       ${jamExample?support('jam',jamExample):''}
       ${showBoards?boardLesson():''}
       ${depthTrack||l.openingStudy&&i===0?depthFigure(opening):''}
@@ -122,13 +123,13 @@ function openingData(l){
 }
 
 export function readerData(lesson){
-  const {id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,rotation,matchup,family}=lesson;
+  const {id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,rotation,matchup,family}=lesson;
   const group=nodeIds?.map(id=>nodes[id]);
   const examples=group?.length?group.map(lessonExample(lesson,group)):undefined;
   const spectrum=lesson.spectrum?lessonEquity(lesson):undefined;
   const pressure=rotation?featuredStrategy(lesson):lesson.pressurePreset;
   return {
-    lesson:{id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,examples,spectrum,pressure,final:!!rotation,matchup,family},
+    lesson:{id,topic,focus,openingStudy,nodeIds,jamStudy,thirdStudy,approachStudy,examples,spectrum,pressure,final:!!rotation,matchup,family},
     rows:nodeIds?.map(id=>replayNode(nodes[id])),
     opening:openingData(lesson),
     boards:lesson.sections.some(s=>s.boardLesson)?boardViews():undefined,

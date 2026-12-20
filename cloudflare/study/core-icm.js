@@ -23,15 +23,22 @@ function prizeGap(id,hand,action,baseline){
   return +(value(action)-value(baseline)).toFixed(3);
 }
 
+const approachStages=[['i25a','25%'],['t10246','18%'],['t11623','16%'],['t11617','15.2%']];
+const openingSteps=hand=>approachStages.flatMap(([id,label])=>['HJ','CO'].map(seat=>[
+  label+' · '+seat,pct(id+'-'+seat,minraise,hand)
+]));
+
 const rfi={
-  topic:'icm_rfi',id:'core-icm-rfi',title:'泡沫期開池，先看後面還有誰',
-  aim:'用雙方打光的代價，判斷哪個位置能放寬開池範圍',
-  tags:[...tags,'RFI','HJ','CO'],focus:'Q9o',
-  nodeIds:['t11617-HJ','t11617-CO','s17657-HJ','s17657-CO','t11617-BB-HJ','t11617-BB-CO'],
+  approachStudy:'approach/near/HJ/152/Q9o/raise/chip',
+  topic:'icm_rfi',id:'core-icm-rfi',title:'剩 25% 就要收緊嗎？從 HJ 和 CO 的開池看起',
+  aim:'從 ChipEV 走到剩 25%、18%、16% 和 15.2%，看懂誰能放寬開池範圍',
+  tags:[...tags,'ChipEV','RFI','HJ','CO','25% left','18%','16%','15.2%'],focus:'Q9o',
+  nodeIds:['t11617-HJ','t11617-CO','s17657-HJ','s17657-CO',
+    ...approachStages.slice(0,-1).flatMap(([p])=>[p+'-HJ',p+'-CO']),'t11617-BB-HJ','t11617-BB-CO'],
   pressurePreset:{track:'near',remaining:152,hero:4,villain:7},
-  intro:'千人賽剩 152 人，快進錢圈了。前面都蓋到 HJ，你有 38bb，左手邊依序是 CO 24bb、BTN 32bb、SB 36bb、BB 34bb。拿到 Q9o，哪幾件事會影響你要不要開到 2bb？',
-  question:'泡沫期為什麼 HJ 可以開，CO 卻該蓋？',
-  feedback:'只看籌碼，這桌的 Q9o 在 HJ 蓋、CO 開。把獎金算進來，兩個位置的決定剛好對調。先看同樣輸掉 24bb，兩個人各剩下多少籌碼。',
+  intro:'千人賽剩 250 人。前面都蓋到 HJ，你有 38bb，左手邊依序是 CO 24bb、BTN 32bb、SB 36bb、BB 34bb。在 HJ 拿 Q9o 會想蓋掉。那麼，越接近錢圈，這手牌還有可能變成可以開的牌嗎？',
+  question:'只剩 152 人時，為什麼 HJ 可以開，位置更好的 CO 卻該蓋？',
+  feedback:'只看籌碼，這桌的 Q9o 在 HJ 蓋、CO 開。到了錢圈前，兩個位置的決定剛好對調。我們先看兩個端點，再一步一步往中間找，看看是哪一邊先改變打法。',
   sections:[
     {title:'兩個人都輸掉 24bb，代價一樣嗎？',paragraphs:[
       'HJ 輸掉 24bb，還有 14bb。CO 輸掉同樣多的籌碼，就在快進錢圈的時候出局了。反過來，CO 就算翻倍，也還要跟其他人競爭後面的名次。',
@@ -41,6 +48,20 @@ const rfi={
       ['HJ 籌碼',pct('s17657-HJ',minraise)],['HJ 泡沫',pct('t11617-HJ',minraise)],
       ['CO 籌碼',pct('s17657-CO',minraise)],['CO 泡沫',pct('t11617-CO',minraise)]
     ]}},
+    {title:'還剩四分之一的選手，哪一家先收緊？',paragraphs:[
+      '25% left 指的是一千人還剩 250 人。這時 HJ 從 ChipEV 的 29.2% 開到 28.9%，幾乎一樣。CO 從 35.2% 縮到 31.4%。兩家都少開，CO 還是開得比較多。',
+      '再淘汰七十個人。剩 18% 時，HJ 已經開到 32.1%，CO 卻只開 26.8%。既然 HJ 還多一道關卡，為什麼他反而能先放寬？',
+      '想像 HJ 開到 2bb，CO 很想用 24bb 直接推回來。HJ 一旦跟注，CO 就得拿整場比賽去冒險。換成 CO 開池，後面三家都能讓 CO 出局，卻沒有一家需要拿全部的籌碼跟他對賭。兩家都想偷走同樣的 2.5bb，碰到的阻力差很多。',
+      '八個位置的籌碼和開池尺寸都固定。其他桌有多少短碼、離下一次跳獎多遠，也會隨賽事設定改變。這五組解可以拿來看方向，實戰不必等到剛好剩 18% 才調整。'
+    ],chart:{label:'同樣開到 2bb，HJ 和 CO 哪一邊先變寬？',unit:'%',after:1,rows:openingSteps(),colors:'raise',
+      insight:'從剩 250 人到剩 180 人，兩個位置的寬窄順序對調。到剩 152 人，HJ 比 CO 多開了約 19 個百分點。'}},
+    {title:'範圍已經交叉，Q9o 也跟著換位置了嗎？',paragraphs:[
+      '如果只看兩邊開多少，很容易猜剩 180 人時 Q9o 就換到 HJ 開。把這一手單獨拉出來看。',
+      'ChipEV 下，CO 的 Q9o 全開。剩 250 人，開到 2bb 的 EV 跟蓋牌只差 0.00017 個原解單位，約開 45%。剩 180 人，兩家卻都全蓋。先發生的是 CO 放棄這手牌。',
+      '直到剩 160 人，HJ 才開始用 Q9o 開，開跟蓋的 EV 差也只有 0.00007。這種差距可能受收斂誤差影響。再淘汰八人，HJ 才全部開到 2bb。比較 EV 時，每次都用同一份解裡的蓋牌當基準。',
+      'CO 拿 Q9o 開池時，後面三家都能拿更強的 Q 跟進來。翻到 Q，遇到 KQ、QJ 還得多付錢。當 CO 需要少開幾手，這類不同花的 Q 就容易先被刪掉。接下來看同一個大盲怎麼對付兩家。'
+    ],chart:{label:'只看 Q9o，兩個位置各開多少？',unit:'%',after:0,rows:openingSteps('Q9o'),colors:'raise',
+      insight:'剩 18% 時，兩家都不開 Q9o。總頻率能告訴你誰變寬，要挑出多玩的牌，還得檢查對手會拿什麼繼續。'}},
     {title:'把座位換到 BB，再算一次',paragraphs:[
       '假設 CO 跟 BB 打光，先忽略盲注和底池裡的死錢。CO 輸掉的獎金期望，是贏牌能多拿到的約 1.85 倍。這個比值叫泡沫因子（bubble factor，BF）。',
       '把贏牌的好處當成 1，輸牌的代價就是 1.85。先忽略平手，贏的次數要有輸的 1.85 倍，才能打平。換算成勝率就是 1.85 ÷ 2.85，約 65%。比等額賭籌碼的五成多了約 15 個百分點，多出來的部分叫風險溢價（risk premium，RP）。',
@@ -54,7 +75,7 @@ const rfi={
       '開池者還得考慮前面幾家會不會跟注或加注，不能把大盲的蓋牌率當成開池直接拿下底池的機率。這兩個情況連 BB 能選的再加注尺寸都不同，對 HJ 加到 8bb，對 CO 只要 6bb。',
       '多防守的牌裡，有些只是剛好跟得起。BB 拿 96o，對 HJ 補 1bb 的 EV 低於蓋牌，對 CO 則略高。那麼，多出來的加注也是從這種勉強能跟的牌裡挑嗎？',
       '翻開 BB 對 CO 的 3bet。JJ、QQ 全加到 6bb，66 到 88 卻都平跟。再往下找，K5o 有 42.7% 加到 6bb，K8o 反而只跟。兩手都擋到 KK，中了 8 卻能贏 66、77，中了 5 就不行。K8o 平跟的好處較多，K5o 跟或加幾乎打平，才有一部分跟著大對子去加注。',
-      '在 CO 拿 Q9o，翻到 Q，對方能跟進來的 KQ、QJ 都可能讓你中了頂對還落後。換成 A5s，除了能擋掉部分 AA、AK，也有機會做出最大的同花。這桌 CO 收緊開池範圍，Q9o 會先離開，A5s 仍然全部開。'
+      '最後做個對照。剩 152 人時，CO 雖然已經不開 Q9o，A5s 卻還是全部開。A5s 能擋掉部分 AA、AK，對方平跟之後，還有機會做出最大的同花。碰到壓力要少開，這兩手牌保留下來的理由就差在這裡。'
     ],chart:{
       label:'泡沫期，BB 面對 2bb 開池的棄牌和再加注率',unit:'%',after:1,
       colors:['fold','fold','raise','raise'],
@@ -207,7 +228,7 @@ const threebet={
   sections:[
     {title:'先分出兩段 3bet 範圍',paragraphs:[
       '加到 4.5bb 的 BB 可能拿著 AA，但也有 K5o、K8o 這類面對反擊會放棄的牌。直接推到 15bb 的範圍裡，則有很多 AJo、AQo。A9o 碰到後兩手，一起中 A 會輸踢腳。',
-      '把 BB 的牌按各自的 3bet 尺寸分組，扣掉跟 A9o 衝突的組合，再按比重估算單挑攤牌勝率。這只是觀察兩段範圍強弱的方法。模擬讓兩家一路攤牌，部分頻率有取整，沒有計入翻後下注。'
+      '把 BB 的牌按各自的 3bet 尺寸分組，扣掉跟 A9o 衝突的組合，再按比重估算單挑攤牌勝率。這只是觀察兩段範圍強弱的方法。模型讓兩家一路攤牌，沒有計入翻後下注。'
     ],chart:{label:'BTN 拿 A9o，對 BB 兩段範圍的估計攤牌勝率',unit:'%',rows:[
       ['對 4.5bb',equity(bb,'A9o','R4.5')],['對 15bb',equity(bb,'A9o','R15')]
     ]}},

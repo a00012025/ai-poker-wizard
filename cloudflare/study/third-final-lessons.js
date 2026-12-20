@@ -4,6 +4,7 @@ import {pair} from './pressure-pair.js';
 import {gap} from './frequency.js';
 import {opposition} from './opposition.js';
 import {chart} from './lesson-chart.js';
+import {comboWeight,rate} from './third-weights.js';
 
 const ft=17657,bubble=11617,pko=17138;
 const at=(table,slot)=>'cold-'+table+'-'+slot;
@@ -12,11 +13,6 @@ const unit=' GTOW EV';
 const round=x=>+x.toFixed(2);
 const pct=x=>round(100*x);
 const mass=rows=>rows.reduce((s,r)=>s+r.w,0);
-
-function rate(table,slot,code,hand){
-  const n=nodes[at(table,slot)],i=n.actions.findIndex(a=>a.code===code);
-  return pct(hand?n.hands[hand].freq[i]:n.actions[i].freq);
-}
 
 function range(table,slot,hero,code){
   return opposition(nodes[at(table,slot)],hero).find(g=>g.code===code);
@@ -44,7 +40,7 @@ const nine={
       '對 UTG，K9s 加到 5bb 比蓋牌多 0.00311，Q9s 少 0.01025。對 CO，Q9s 多 0.00377，K9s 只少 0.00021。',
       '最後這個差距很可能落在收斂誤差裡。實戰想把混合策略記簡單一點，值得追的是 Q9s 怎麼從明顯不想加，變成比跟、蓋都好。',
     ],chart:chart('面對不同開池者，小盲拿這手牌加到 5bb 的頻率',()=>
-      nines((pos,h)=>rate(ft,pos+'-SB','R5',h)),
+      nines((pos,h)=>rate(at(ft,pos+'-SB'),'R5',h)),
       '分母是小盲已經拿到該手牌的次數。對 CO 加注的牌變多了，光把 UTG 那份範圍往下多添幾手，仍會選錯牌。','raise')},
     {title:'大盲還沒說話，拿一張 K 有什麼用？',paragraphs:[
       '小盲加到 5bb，底池變成 9bb。這份解讓大盲選蓋牌、加到 10bb 或推到 34bb，沒有提供平跟。大盲要是推了，還得先等開池者表態。就算他蓋了，小盲單獨跟大盲打光，輸了也只剩 2bb。',
@@ -114,7 +110,7 @@ const ace={
       '底池有 11bb。按鈕補 5bb 跟注，兩家看 16bb 的翻牌，按鈕還有 25bb。付 5bb 去爭 16bb 算出 31.25%，前提是後面不用再下注、只算籌碼。這裡兩個條件都不成立。',
       '推到 32bb 要再放 30bb。輪到小盲，補 25bb 就能爭最後的 66bb，純籌碼打平需要約 37.9% 勝率。按鈕還能加到 14bb，圖中只挑跟注跟全下來看，兩列加起來沒有包含所有繼續的打法。',
     ],chart:chart('大盲已蓋，按鈕開池範圍碰到 7bb 的回應',()=>['C','R32'].flatMap(c=>
-      [bubble,ft].map(k=>[(k===bubble?'152 人':'決賽桌')+(c==='C'?'跟':'推'),rate(k,'BTN-back',c)])),
+      [bubble,ft].map(k=>[(k===bubble?'152 人':'決賽桌')+(c==='C'?'跟':'推'),rate(at(k,'BTN-back'),c)])),
       '按鈕平跟少了將近十二個百分點，全下只多約五個。少跟的牌裡，也有一部分連底池都不想再爭。',['call','call','jam','jam'],'%',2)},
     {title:'誰更怕輸？把小盲也當成主角算一次',paragraphs:[
       '獨立籌碼模型（ICM）把籌碼換成預期獎金。泡沫因子（BF）比較打光輸掉的獎金期望，和贏下來增加的獎金期望。決賽桌按鈕對小盲的 BF 約 1.80。贏能多拿一份，輸卻要少掉約 1.80 份。',
@@ -127,7 +123,7 @@ const ace={
       '決賽桌的 AJo 推比蓋少 0.03891，約 88% 蓋牌，偶爾加到 14bb 或跟注。小盲拿來加到 7bb 的牌也從約 17% 變成 12%。原本 AJo 願意繼續的對手範圍已經換了。',
       '換成 A3s，剩 152 人時幾乎全蓋。決賽桌跟注比蓋少 0.02524，推卻多 0.01089，幾乎每次都推。跟注不划算的牌，有時反而適合爭取讓對方現在就蓋。',
     ],chart:chart('按鈕拿到這手牌，遇到 7bb 推到 32bb 的頻率',()=>['AJo','A3s'].flatMap(h=>
-      [bubble,ft].map(k=>[h+(k===bubble?' 152 人':' 決賽桌'),rate(k,'BTN-back','R32',h)])),
+      [bubble,ft].map(k=>[h+(k===bubble?' 152 人':' 決賽桌'),rate(at(k,'BTN-back'),'R32',h)])),
       '兩手都擋掉三組 AA 和四組 AK。光靠這張 A，還分不出要用哪手牌推。','jam')},
     {title:'如果小盲只留最強的一段，誰比較有機會贏？',paragraphs:[
       '做個試算。先把決賽桌小盲所有加到 7bb 的組合攤開，扣掉跟按鈕底牌衝突的組合，再按各自加注的頻率估兩家攤牌勝率。AJo 有約 58%，比 A3s 高十二個百分點。',
@@ -152,7 +148,7 @@ const ace={
 function lowPairs(){
   const n=nodes[at(pko,'CO-back')],i=n.actions.findIndex(a=>a.code==='R24');
   return ['44','55'].flatMap(h=>{
-    const row=n.hands[h],count=row.reach*row.freq[i];
+    const count=comboWeight(h,n.hands[h],i);
     return [[h+' 原有',round(count)],[h+' 少一張',round(count/2)]];
   });
 }
@@ -172,21 +168,21 @@ const prize={
       '獎金賽制一換，小盲的 A4s 從大多推變成幾乎每次只加到 5bb。一般賽裡，直接推比小加多 0.00188 GTOW EV。到了 PKO，直接推比小加少 0.01619，連平跟都比直接推好。',
       '這些數字各自在同一份解裡比較。CO 開什麼牌、兩個盲位怎麼回應、獎金怎麼分配，都會跟著賽制改變。兩桌的期望值不能直接相減來估一筆賞金的價值。',
     ],chart:chart('面對 CO 開到 2bb，小盲拿 A4s 怎麼加注？',()=>['R5','R34'].flatMap(c=>
-      [ft,pko].map(k=>[(k===ft?'一般':'賞金')+(c==='R5'?'加到 5':'推到 34'),rate(k,'CO-SB',c,'A4s')])),
+      [ft,pko].map(k=>[(k===ft?'一般':'賞金')+(c==='R5'?'加到 5':'推到 34'),rate(at(k,'CO-SB'),c,'A4s')])),
       '對手都蓋了，小盲拿走原本的 4.5bb，沒有人出局。讓別人願意繼續，才有機會把淘汰對手的價值算進來。',['raise','raise','jam','jam'])},
     {title:'大盲能爭誰的賞金？',paragraphs:[
       '小盲加到 5bb，底池 9bb。大盲贏過小盲，對方還剩 2bb，領不到他的賞金。大盲有機會淘汰的是 CO。但只要大盲現在加注，還要等 CO 和小盲兩家決定要不要打。',
       '小盲則有機會領到大盲這筆折算約 5.07bb 的賞金。假設大盲推了，CO 蓋了，小盲再付 29bb，就能爭兩個盲位各放的 34bb，加上 CO 的 2bb 和 1bb 前注，總共 71bb。賞金要等贏下這一池才能領。',
       '這條線上大盲只能蓋、加到 10bb 或推。一般賽大盲拿 KK 幾乎全推，PKO 卻約 89% 加到 10bb。AA 兩桌都加到 10bb。看見大盲少推，就以為自己比較不會遇到強牌，容易低估這個小加注。',
     ],chart:chart('小盲加到 5bb，大盲用整個範圍再加注的頻率',()=>['R10','R34'].flatMap(c=>
-      [ft,pko].map(k=>[(k===ft?'一般':'賞金')+(c==='R10'?'加到 10':'推到 34'),rate(k,'CO-BB',c)])),
+      [ft,pko].map(k=>[(k===ft?'一般':'賞金')+(c==='R10'?'加到 10':'推到 34'),rate(at(k,'CO-BB'),c)])),
       '大盲推的牌變少，小加的牌卻變多。解裡沒有提供平跟，不能推論實戰裡補 4bb 看翻牌一定會虧。',['raise','raise','jam','jam'],'%',2)},
     {title:'大盲蓋了，CO 補 3bb 能留下什麼？',paragraphs:[
       '現在只剩 CO 跟小盲。CO 贏了也淘汰不了小盲。他可以補 3bb，把 9bb 變成 12bb，自己留 19bb，在有位置的情況下打翻後。一般賽開進來的牌只有約 7% 平跟，PKO 變成約 24%。',
       '看 QJs。一般賽有約 79% 推到 24bb，但推比跟只多 0.00185 GTOW EV。PKO 全部跟，跟比推多 0.02845。跟注能留下小盲那些面對全下可能蓋掉的弱牌，也保留沒中牌時只輸 5bb 的機會。',
       '更值得留意的是 AA。一般賽大多加到 10bb，PKO 只要先開到 2bb 走到這裡，全部跟。假設翻牌是 9、4、2 彩虹面，小盲的 A4s 暫時領先剛才留下來的 QJs，卻不能因為對方翻前只跟注，就把 AA 排除。',
     ],chart:chart('大盲棄牌後，CO 拿這手牌平跟到 5bb 的頻率',()=>
-      ['AA','QJs'].flatMap(h=>[ft,pko].map(k=>[h+(k===ft?' 一般':' 賞金'),rate(k,'CO-back','C',h)])),
+      ['AA','QJs'].flatMap(h=>[ft,pko].map(k=>[h+(k===ft?' 一般':' 賞金'),rate(at(k,'CO-back'),'C',h)])),
       '分母是拿這手牌先開到 2bb、現在又輪到 CO 的次數。看見 QJs 進了跟注範圍，也要查哪些原本會再加的強牌一起留下來。','call')},
     {title:'44 幾乎全推，為什麼跟 55 一樣多？',paragraphs:[
       '看 PKO 的另一邊。CO 拿 44 遇到 5bb，有約 99% 反推，拿 55 只有約 57%。如果要挑 A4s 或 A5s 來小加，光看這兩個頻率，會覺得拿走一張 4 更有用。',

@@ -1,0 +1,154 @@
+import nodes from './data.js';
+import {strategyTables,baseline} from './strategy-panel.js';
+import {actionKind,lineName} from './strategy-profile.js';
+import {classes,handFrequency} from './hand-classes.js';
+import {approximate} from './evidence.js';
+import {actionOverlap} from './action-overlap.js';
+import {pair} from './pressure-pair.js';
+import {events} from './notation.js';
+
+export const tracks={near:'碼量相近',equal:'全桌 30bb',far:'盲位短碼'};
+export const metrics={raise:'非全下加注',jam:'全下',call:'跟注',fold:'棄牌'};
+const stages=['chip','750','500','250','180','160','152','100'];
+const core=new Set(['chip','250','180','160','152']);
+const start=['approach','near','HJ','250','33','raise','chip'];
+
+export function metricName(metric,node){
+  if(metric!=='call')return metrics[metric];
+  if(node.actions.some(a=>a.code==='X'))return '過牌';
+  return node.actor==='SB'&&!node.line[0].includes('R')?'補盲':'跟注';
+}
+export const stepName=step=>step==='chip'?'ChipEV':(+step/10)+'%';
+export const stageLabel=step=>step==='chip'?'ChipEV':'剩 '+step+' 人（'+stepName(step)+'）';
+
+const order=key=>{
+  const i=['UTG','UTG+1','LJ','HJ','CO','BTN','SB'].indexOf(key);
+  return i>=0?i:key.startsWith('BB-BTN4')?30:key.startsWith('BTN-')?20:10;
+};
+
+// This tool only compares a fixed table. The ChipEV reference may offer a
+// different set of prices. Prefer the single-size version whenever we have it.
+let index;
+function allTracks(){
+  if(index)return index;
+  const tables=strategyTables();
+  const result=new Map();
+  for(const track of Object.keys(tracks)){
+    const set=tables.filter(t=>t.track===track&&t.field===1000&&stages.includes(String(t.remaining)));
+    const first=set[0];
+    if(!first)continue;
+    const lines=new Map();
+    const keys=new Set(set.flatMap(t=>Object.keys(t.lines)));
+    for(const spot of [...keys].sort((a,b)=>order(a)-order(b))){
+      const chip=baseline(first,spot,true);
+      const points=stages.flatMap(step=>{
+        const table=set.find(t=>String(t.remaining)===step);
+        const id=step==='chip'?chip:table?.lines[spot];
+        if(!id)return [];
+        const node=nodes[id];
+        if(!node||String(node.stacks)!==String(first.stacks))return [];
+        return [{step,id,node,table}];
+      });
+      if(points.filter(p=>core.has(p.step)).length<2||!points.some(p=>p.step==='250'))continue;
+      const actions=Object.keys(metrics).filter(k=>points.some(p=>p.node.actions.some(a=>actionKind(a)===k)));
+      lines.set(spot,{spot,points,actions,title:lineName(spot)});
+    }
+    if(lines.size)result.set(track,lines);
+  }
+  if(result.size===Object.keys(tracks).length)index=result;
+  return result;
+}
+
+export function approachState(parts=start){
+  if(!Array.isArray(parts)||parts[0]!=='approach'||parts.some(x=>typeof x!=='string'))return null;
+  if(parts.length!==7&&!(parts.length===8&&parts[7]==='changes'))return null;
+  const [,track,spot,step,hand,metric,ref]=parts;
+  const lines=allTracks().get(track);
+  const row=lines?.get(spot);
+  if(!row||!classes.includes(hand)||!row.actions.includes(metric)||ref===step)return null;
+  const current=row.points.find(p=>p.step===step);
+  const reference=row.points.find(p=>p.step===ref);
+  if(!current||!reference)return null;
+  return {track,lines,...row,step,hand,metric,ref,current,reference,changes:parts.length===8};
+}
+
+export function approachPath({track,spot,step,hand,metric,ref,changes}){
+  return ['approach',track,spot,step,hand,metric,ref].join('/')+(changes?'/changes':'');
+}
+
+export function moveApproach(state,update){
+  const next={...state,...update};
+  const lines=allTracks().get(next.track);
+  const row=lines.get(next.spot)||lines.get('BTN');
+  next.spot=row.spot;
+  if(!row.actions.includes(next.metric))next.metric=row.actions[0];
+  if(!row.points.some(p=>p.step===next.step))next.step='250';
+  if(next.step===next.ref)next.ref=state.step;
+  if(next.step===next.ref||!row.points.some(p=>p.step===next.ref)){
+    next.ref=row.points.find(p=>p.step!==next.step).step;
+  }
+  return approachState(approachPath(next).split('/'));
+}
+
+export function approachCases(){
+  const paths=[];
+  for(const [track,lines] of allTracks()){
+    for(const {spot,points,actions} of lines.values()){
+      for(const {step} of points){
+        const ref=points.find(p=>p.step!==step).step;
+        paths.push(approachPath({track,spot,step,ref,hand:'AQo',metric:actions[0]}));
+      }
+    }
+  }
+  return paths;
+}
+
+export function approachIds(parts){
+  const state=approachState(parts?.length===1?start:parts);
+  return state?state.points.map(p=>p.id):[];
+}
+
+export function conditionalMix(node,hand){
+  const record=node.hands[hand];
+  if(record&&!(record.reach>0))return null;
+  const freq=record?handFrequency(hand,record):approximate(node,hand);
+  if(!freq?.some(x=>x>0))return null;
+  return {freq,scaled:!!record&&freq!==record.freq,approx:!record};
+}
+
+export function kindRate(node,frequencies,kind){
+  if(!frequencies||!node.actions.some(a=>actionKind(a)===kind))return null;
+  return node.actions.reduce((sum,a,i)=>sum+(actionKind(a)===kind?frequencies[i]:0),0);
+}
+
+// Single Size and ICM can encode the same all-in as RAI or a named amount.
+function prices(node){
+  const code=(seat,value)=>value==='RAI'?'R'+node.stacks[node.positions.indexOf(seat)]:value;
+  return [...events(node).map(e=>code(e.seat,e.code)),...node.actions.map(a=>code(node.actor,a.code))].join('/');
+}
+
+function measure(point,hand,metric){
+  const {node,table}=point;
+  const live=events(node).filter(a=>a.code!=='F');
+  const opponent=live.at(-1)?.seat||'BB';
+  const hero=node.positions.indexOf(node.actor),villain=node.positions.indexOf(opponent);
+  const risk=table?pair(table,hero,villain):{rp:0,bf:1};
+  const mix=conditionalMix(node,hand);
+  const total=kindRate(node,node.actions.map(a=>a.freq),metric);
+  const rate=kindRate(node,mix?.freq,metric);
+  const handRow=node.hands[hand];
+  const reach=mix&&handRow?handRow.reach:null;
+  const count=reach==null||rate==null?null:reach*rate;
+  const ev=reach&&handRow.ev?.every(Number.isFinite)?handRow.ev:null;
+  return {...point,hero,villain,opponent,...risk,mix,total,rate,reach,count,ev,metric};
+}
+
+export function inspectApproach(state){
+  const points=state.points.map(p=>measure(p,state.hand,state.metric));
+  const current=points.find(p=>p.step===state.step);
+  const reference=points.find(p=>p.step===state.ref);
+  const priceChange=prices(current.node)!==prices(reference.node);
+  const primary=points.filter(p=>core.has(p.step));
+  const overlap=actionOverlap(reference.node,current.node,state.metric);
+  return {...state,current,reference,points,primary,priceChange,overlap};
+}

@@ -82,8 +82,8 @@ test('BTN can 4bet with A9o against a small 3bet yet fold facing a shove, keepin
   assert.ok(jam.hands.A9o.freq[0]===1&&jam.hands.A9o.ev[1]<0);
   assert.ok(small.hands.AA.freq[1]===1&&small.hands.AA.ev[1]>small.hands.AA.ev[2]);
   const groups=opposition(nodes[small.parent],'A9o');
-  assert.deepEqual(groups.slice(-2).map(g=>+(100*g.eq).toFixed(1)),[52.6,44.9]);
-  assert.deepEqual(values('threebet','兩段範圍'),[52.6,44.9]);
+  assert.deepEqual(groups.slice(-2).map(g=>+(100*g.eq).toFixed(1)),[52.5,44.8]);
+  assert.deepEqual(values('threebet','兩段範圍'),[52.5,44.8]);
 });
 
 test('the same A5s at BB raises a limp but calls a 4bb open',()=>{

@@ -1,3 +1,4 @@
+import {handFrequency} from './hand-classes.js';
 import nodes from './data.js';
 import {events} from './notation.js';
 
@@ -42,6 +43,7 @@ export function boundary(node,key){
   const hands=node.hands;
   const keys=Object.keys(hands).filter(k=>hands[k].reach>0 &&
     node.actions.every((_,i)=>Number.isFinite(hands[k].ev[i]) && Number.isFinite(hands[k].freq[i])));
+  const mixes=Object.fromEntries(keys.map(k=>[k,handFrequency(k,hands[k])]));
   let best=null;
   for(const [index,a] of keys.entries()){
     for(const b of keys.slice(index+1)){
@@ -50,7 +52,7 @@ export function boundary(node,key){
       if(best?.local&&!local)continue;
       for(const [i,action] of node.actions.entries()){
         const pair=b===key?[b,a]:[a,b];
-        const freq=pair.map(k=>hands[k].freq[i]);
+        const freq=pair.map(k=>mixes[k][i]);
         if(Math.abs(freq[0]-freq[1])<.2)continue;
         const loss=pair.map(k=>Math.max(...hands[k].ev)-hands[k].ev[i]);
         const score=Math.abs(loss[0]-loss[1]);

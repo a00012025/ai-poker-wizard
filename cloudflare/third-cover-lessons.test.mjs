@@ -44,7 +44,11 @@ test('jam overlap is the sum of class minima with fractional mixes, not the smal
   for(const [i,slot] of ['CO-SB','BTN-SB'].entries()){
     const n=nodes[panels[8011][slot]];
     assert.equal(Object.keys(n.hands).length,169);
-    const weight=Object.values(n.hands).reduce((s,r)=>s+r.reach*r.freq[3],0);
+    // First voluntary action for SB. Each class contributes 6, 4 or 12
+    // physical combinations times the underlying action mass.
+    const weight=Object.entries(n.hands).reduce((s,[h,r])=>
+      s+(h.length===2?6:h.endsWith('s')?4:12)*r.freq[3],0);
+    assert.ok(Math.abs(weight-[108.215,108.8016][i])<1e-10);
     assert.ok(Math.abs(overlap[0]+overlap[i+1]-weight)<.01);
   }
 });
@@ -61,13 +65,14 @@ test('the 30bb ChipEV counterexample compares callers at 6bb only after the big 
     assert.equal(n.pot,10);
   }
   const calls=values('overlap')[4];
-  assert.deepEqual(calls,[100,90.28,45.61,11.86]);
+  assert.deepEqual(calls,[100,90.29,45.61,11.86]);
   const [co,btn]=['CO','BTN'].map(p=>nodes[even[p+'-SB']]);
   assert.equal(co.hands['99'].freq[3],.8168);
   assert.equal(btn.hands['99'].freq[3],.9929);
   assert.equal(btn.hands.TT.freq[2],.9934);
   assert.equal(round(6*calls[1]/100),5.42);
   const back=nodes[even['BTN-back']];
+  assert.equal(calls[1],round(100*.9028*6/back.hands['99'].reach));
   const payment=btn.depth-6,finalPot=back.pot+(back.depth-2)+payment;
   const allIn=opposition(back,'99').find(a=>a.jam);
   const estimates=[payment/finalPot,allIn.eq].map(v=>round(100*v,1));
@@ -125,7 +130,7 @@ test('a squeeze, a reshove and calling off are distinct opportunities even with 
   const [flats,jamCost,headsUp,reshove,call]=values('king-jack');
   assert.deepEqual(flats,[18.83,9.34,2.37]);
   assert.deepEqual(jamCost,[.1117,.18789,-.03837,-.03958]);
-  assert.deepEqual(headsUp,[33.08,29.13,42.26,35.47]);
+  assert.deepEqual(headsUp,[33.08,29.13,42.24,35.45]);
   assert.deepEqual(reshove,[.00044,.16001,-.08277,-.16041]);
   assert.deepEqual(call,[-1.5076,-1.7568,.03871,.01471]);
   const l=lesson('king-jack');
@@ -138,4 +143,19 @@ test('a squeeze, a reshove and calling off are distinct opportunities even with 
     assert.equal(n.pot,pot);
     assert.equal(n.unit,'GTOW EV');
   }
+});
+
+test('a BTN flat that can call the squeeze keeps its exact weight through card removal',()=>{
+  const back=nodes['ai30-BTN-sq-jam'],flat=nodes['ai30-BTN'];
+  const hands=Object.keys(back.hands).filter(h=>back.hands[h].freq[1]);
+  assert.deepEqual(hands.sort(),['99','AA','AQo','AQs','JJ','TT']);
+  const call=Object.fromEntries(hands.map(h=>{
+    const count=h.length===2?6:h==='AQs'?4:12;
+    return [h,count*flat.hands[h].freq[1]*back.hands[h].freq[1]];
+  }));
+  const total=Object.values(call).reduce((a,b)=>a+b);
+  const counts=[total,call.AQs,call.TT,total-(call.AQs+call.AQo)/4,total-call.JJ/2].map(x=>round(x));
+  assert.deepEqual(counts,[3.88,1.67,1.66,3.41,3.84]);
+  const text=lesson('king-jack').sections[2].paragraphs.join('');
+  for(const value of counts)assert.ok(text.includes(value+' 組'),value);
 });

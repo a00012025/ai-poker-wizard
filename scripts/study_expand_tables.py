@@ -1,4 +1,4 @@
-"""Verify FT openings or selected cold-action tables. --write applies all or none."""
+"""Verify FT openings, cold decisions or regular MTT tracks before --write."""
 
 import argparse
 from collections import Counter
@@ -6,25 +6,36 @@ import json
 from pathlib import Path
 
 from src.study.cold_actions import ColdQueue, SOURCES, tables
-from src.study.expand_tables import expand, openings, verified
+from src.study.expand_tables import approach_tables, expand, openings, verified
 from src.study.field_tables import configurations
 from src.study.preflop_cache import cached_preflop
 
 FOLDER = Path("cloudflare/study")
 BRANCHES = FOLDER / "branches.json"
+APPROACH = FOLDER / "approach-actions.json"
 STAGE = Path("data/study-expand-tables.json")
 CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
 
 
-def _sources(branches, cold):
-    names = SOURCES if cold else ("foundations", "benchmarks", "tournament", "knockouts")
+def _sources(branches, cold, *, approach=False):
+    if approach:
+        names = (*SOURCES, "cold-actions")
+    elif cold:
+        names = SOURCES
+    else:
+        names = ("foundations", "benchmarks", "tournament", "knockouts")
     paths = [FOLDER / f"{name}.json" for name in names]
-    if not cold and (branches is not None or BRANCHES.exists()):
+    if approach:
+        paths.append(APPROACH)
+    if not (cold or approach) and (branches is not None or BRANCHES.exists()):
         paths.append(branches or BRANCHES)
     originals = {}
     files = {}
     base = {}
     for path in paths:
+        if path == APPROACH and not path.exists():
+            originals[path] = None
+            continue
         originals[path] = path.read_bytes()
         rows = json.loads(originals[path])
         if rows.keys() & base.keys():
@@ -45,6 +56,13 @@ def _save(path, data):
     tmp.replace(path)
 
 
+def _check_sources(originals):
+    # Another exporter could have appended or introduced a native reply.
+    for path, old in originals.items():
+        if (path.read_bytes() if path.exists() else None) != old:
+            raise ValueError(f"{path} changed during replay")
+
+
 def _publish(originals, files, updates):
     changes = {}
     for path, rows in files.items():
@@ -52,10 +70,7 @@ def _publish(originals, files, updates):
         if keys:
             targets = {key: updates[key] for key in keys}
             changes[path] = _encode({**rows, **targets})
-    # An unrelated running export could have appended new rows in the meantime.
-    for path, old in originals.items():
-        if path.read_bytes() != old:
-            raise ValueError(f"{path} changed during replay")
+    _check_sources(originals)
     for path, data in changes.items():
         _save(path, data)
         print(f"Updated {path}", flush=True)
@@ -80,6 +95,11 @@ def main(argv=None):
         metavar="TABLE",
         help="Expand existing cold-action slots on these exact catalogue IDs (20s live interval)",
     )
+    group.add_argument(
+        "--approach",
+        action="store_true",
+        help="Expand published Single Size lines at the three matched regular tables, ChipEV through 10%% remaining",
+    )
     parser.add_argument(
         "--live", action="store_true", help="Fetch only missing solver responses"
     )
@@ -91,15 +111,22 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.write and args.branches and args.branches.resolve() != BRANCHES.resolve():
         parser.error("Merge branches.json locally before using --write")
-    originals, files, base = _sources(args.branches, args.cold)
-    if args.cold:
-        groups = tables(json.loads((FOLDER / "solutions.json").read_bytes()))
-        selected = [t for t in groups if t.id in args.cold]
-        if set(args.cold) != {t.id for t in selected}:
-            parser.error("Unknown cold-action table ID")
-        queue = ColdQueue(selected, base)
-        tasks, replay, recheck = queue.legacy(), queue.expand, queue.recheck
-        stage = STAGE.with_name("study-expand-cold.json")
+    originals, files, base = _sources(args.branches, args.cold, approach=args.approach)
+    native = args.approach or args.cold
+    if native:
+        catalogue = json.loads((FOLDER / "solutions.json").read_bytes())
+        if args.approach:
+            queue = ColdQueue(approach_tables(catalogue), base)
+            tasks = queue.published()
+            stage = STAGE.with_name("study-expand-approach.json")
+        else:
+            selected = [t for t in tables(catalogue) if t.id in args.cold]
+            if set(args.cold) != {t.id for t in selected}:
+                parser.error("Unknown cold-action table ID")
+            queue = ColdQueue(selected, base)
+            tasks = queue.legacy()
+            stage = STAGE.with_name("study-expand-cold.json")
+        replay, recheck = queue.expand, queue.recheck
     else:
         groups = configurations(json.loads(Path(".game_modes_cache.json").read_bytes()))
         tasks, replay, recheck = openings(groups, base), expand, verified
@@ -111,6 +138,8 @@ def main(argv=None):
     skipped = Counter()
     for task in tasks:
         key = task.id
+        if key in files.get(APPROACH, {}):
+            raise ValueError(f"Incomplete published approach action {key}")
         raw = cached_preflop(args.cache_dir or [CACHE], task.params, skipped)
         if raw is not None:
             changes[key] = replay(task, base[key], raw)
@@ -135,7 +164,7 @@ def main(argv=None):
     if missing:
         from src.study.access import preflop_client
 
-        request = preflop_client(interval=20) if args.cold else preflop_client()
+        request = preflop_client(interval=20) if native else preflop_client()
         for task in missing:
             key = task.id
             changes[key] = staged[key] = replay(task, base[key], request(task.params))
@@ -143,7 +172,7 @@ def main(argv=None):
             print(f"Verified {key}", flush=True)
     if args.write:
         _publish(originals, files, changes)
-    print(f"{len(changes)} verified {'decisions' if args.cold else 'openings'}")
+    print(f"{len(changes)} verified {'decisions' if native else 'openings'}")
 
 
 if __name__ == "__main__":

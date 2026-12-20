@@ -1,5 +1,5 @@
 import nodes from './data.js';
-import {classes} from './hand-classes.js';
+import {classes,handFrequency} from './hand-classes.js';
 import {seats} from './pair-grid.js';
 import {approximate} from './evidence.js';
 
@@ -11,9 +11,9 @@ export const decisionKey=(n,tree=n.gametype,stage=n.stage)=>
 export const actionKind=a=>a.code==='F'?'fold':
   a.code==='C'||a.code==='X'?'call':a.jam?'jam':'raise';
 
-export function actionShares(n,hand){
+export function actionShares(n,hand,raw=false){
   const result={fold:0,call:0,raise:0,jam:0};
-  const freq=hand&&(n.hands[hand]?.freq||approximate(n,hand));
+  const freq=hand&&((raw?n.hands[hand]?.freq:handFrequency(hand,n.hands[hand]))||approximate(n,hand));
   if(hand&&!freq)return null;
   n.actions.forEach((a,i)=>{
     result[actionKind(a)]+=hand?freq[i]:a.freq;

@@ -1,4 +1,4 @@
-import {classes as cellNames,initialClass} from './hand-classes.js';
+import {classes as cellNames,initialClass,handFrequency} from './hand-classes.js';
 import {rangeMix,nextCell} from './hand-matrix.js';
 import {postGrid,tendency} from './post-grid.js';
 import {pct,frequencyText,events,historyText,stageText,boardText,inlineCards,optionCards} from './notation.js';
@@ -17,12 +17,13 @@ import {withDecisions} from './on-demand.js';
 export function strategyRows(node, key) {
   const hand = node.hands[key];
   if (!hand) return null;
+  const frequency=node.board?hand.freq:handFrequency(key,hand);
   const complete = node.actions.every((_, i) => Number.isFinite(hand.ev[i]));
   const best = complete ? Math.max(...hand.ev) : null;
   return node.actions.map((action, i) => ({
     action,
     range: action.freq,
-    freq: hand.freq[i],
+    freq: frequency[i],
     ev: hand.ev[i],
     loss: complete ? best - hand.ev[i] : null
   }));
@@ -139,7 +140,7 @@ function matrix(node,key,choice) {
     const tint=costs?lossColors[costs[i]]:action&&actionColor(action,node);
     const text=costs?lossBands[costs[i]]&&'損失 '+lossBands[costs[i]]+' bb':action&&actionLabel(action,node);
     const label=name+' · '+(text||'無資料')+(node.hands[name]?' · 含 EV':'');
-    const frequency=node.hands[name]?.freq||approximate(node,name);
+    const frequency=handFrequency(name,node.hands[name])||approximate(node,name);
     const strip=action&&!costs?rangeMix(frequency,colors):'';
     const fold=action?.code==='F'&&!costs?' data-fold':'';
     const ev=partial&&node.hands[name]?' data-exact':'';
@@ -207,7 +208,7 @@ function contrast(node,key) {
 
 function compare(group, current, key) {
   const buttons=group.map((node,i)=>{
-    const freq=node.hands[key]?.freq;
+    const freq=node.board?node.hands[key]?.freq:handFrequency(key,node.hands[key]);
     return `<button data-node="${i}" aria-pressed="${i===current}">
       <span><b>${i+1}　${inlineCards(caption(node))}</b><small>${stageText(node)}</small></span>
       <span>${freq?bar(node,freq)+actionMix(node,freq):mainAction(node,key)}</span></button>`;
@@ -329,7 +330,7 @@ function mountEvidence(el,nodeIds,group,initialHand,inTree,onHand){
     if(!inTree)get('.ev-share').innerHTML=present?share('spot/'+nodeIds[index]+'/'+key):'這個情境沒有這手牌的資料，請選其他手牌再分享。';
     const cell=choice<0?null:costCell(node,choice,key);
     get('.ev-detail').innerHTML=(cell?`<small class="ev-warning">${key} · ${cell.description}</small>`:'')+detail(node,key,raw);
-    const mix=node.hands[key]?.freq||approximate(node,key);
+    const mix=(node.board?node.hands[key]?.freq:handFrequency(key,node.hands[key]))||approximate(node,key);
     get('.ev-peek').innerHTML=`<strong>${key}</strong><span>${cell?cell.description:mix?actionMix(node,mix):'未收錄'}</span>
       <button data-ev-show>看明細 ↑</button>`;
     get('.ev-edge').innerHTML=contrast(node,key);

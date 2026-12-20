@@ -97,7 +97,7 @@ function splitBoard(ids,nodes,files,{chunks,related,dealKeys,trails}){
   }
 }
 
-function preflopPart(kind,payout,node){
+function preflopPart(kind,group,node){
   // The opening comparison sweeps every seat, including SB versus BB.
   // Squeezes and responses to 3bets need none of those hand-level EVs.
   if(kind==='p-equal'){
@@ -106,15 +106,37 @@ function preflopPart(kind,payout,node){
     // The jam explorer also needs the opener's response, but never the
     // squeezes, calls or non-all-in branches at the same stack depth.
     if(active.length===2&&active[0].startsWith('R')&&active[1]==='RAI')return '-jam';
+    return '';
   }
-  // A timeline follows the same decision through the other stages.
-  if(payout)return firstIn(node)?'-open':'-reply';
-  return '';
+  if(!group.payout&&!group.timeline)return '';
+  // A timeline follows the same decision through the other stages. Split
+  // larger series by the seat that opened, including BB's side of the bet.
+  // A final-table rotation follows one stack across seats in a single view.
+  const opening=firstIn(node),part=opening?'-open':'-reply';
+  if(!group.timeline||group.weight<=cellsPerSlice||(opening&&group.rotates))return part;
+  const seat=opening?node.actor:node.positions[node.line[0].split('-').findIndex(code=>code!=='F')];
+  return part+(['CO','BTN','SB'].includes(seat)?'-late':'-early');
+}
+
+const seatOrder=n=>JSON.stringify([n.positions,n.stacks]);
+
+// The third-player comparison follows one opener to SB, BB and back,
+// repricing exactly the same eight seats across tournaments. A BTN call
+// after CO opens leads to the cold raise / squeeze routes instead.
+function thirdSlice(orders,order,slot){
+  if(!orders.has(order))orders.set(order,orders.size);
+  const [opener,role]=slot.split('-');
+  const branch=['UTG','CO','BTN'].includes(opener)&&role!=='BTN'?opener:'multi';
+  return 'p-third-'+orders.get(order)+'-'+branch;
 }
 
 function groupNodes(files,decisions){
   const layout={chunks:{},related:{},dealKeys:{},trails:{}};
   const {chunks}=layout,boards={},families=new Map();
+  const slots=new Map(),orders=new Map();
+  for(const table of Object.values(files['third.json']??{})){
+    for(const [slot,id] of Object.entries(table))slots.set(id,slot);
+  }
   for(const name of decisions){
     for(const [id,n] of Object.entries(files[name])){
       if(Object.hasOwn(chunks,id))throw new Error('Duplicate study decision '+id);
@@ -131,8 +153,11 @@ function groupNodes(files,decisions){
       if((kind==='p-icm'||kind==='p-pko')&&isPayoutDecision(id,n)){
         chunks[id]=kind+'-payout';
         group.payout=true;
+      }else if(slots.has(id)&&!firstIn(n)){
+        group.timeline=seatOrder(n);
+        chunks[id]=thirdSlice(orders,group.timeline,slots.get(id));
       }else group.ids.push([id,n]);
-      // Count the whole cohort so extracting the payout rows does not
+      // Count the whole cohort so extracting comparison rows does not
       // repack unrelated tables into previously independent timelines.
       group.weight+=Object.keys(n.hands).length*(n.actions.length+1);
     }
@@ -144,9 +169,10 @@ function groupNodes(files,decisions){
     const large=key=>Number(tables.get(key).weight>=cellsPerSlice);
     const order=[...tables.keys()].sort((a,b)=>large(b)-large(a)||a.localeCompare(b,'en',{numeric:true}));
     for(const key of order){
-      const {ids,weight,payout}=tables.get(key);
+      const group=tables.get(key),{ids,weight,timeline}=group;
       if(size&&(kind==='b'||size+weight>cellsPerSlice)){index++;size=0;}
-      for(const [id,n] of ids)chunks[id]=kind+'-'+index+preflopPart(kind,payout,n);
+      group.rotates=timeline&&ids.some(([,n])=>firstIn(n)&&seatOrder(n)!==timeline);
+      for(const [id,n] of ids)chunks[id]=kind+'-'+index+preflopPart(kind,group,n);
       if(kind==='b')splitBoard(ids.map(([id])=>id),boards,files,layout);
       size+=Math.max(1,weight);
     }

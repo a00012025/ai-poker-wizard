@@ -324,7 +324,9 @@ def test_cold_replay_preserves_integers_order_and_fetches_only_misses_at_twenty_
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("change", ["negative_zero", "frequency", "stack", "substitute"])
+@pytest.mark.parametrize(
+    "change", ["negative_zero", "frequency", "stack", "substitute"]
+)
 def test_cold_expansion_stops_before_writing_on_solver_drift(cold_legacy, change):
     path, replies = cold_legacy
     before = path.read_bytes()
@@ -344,3 +346,180 @@ def test_cold_expansion_stops_before_writing_on_solver_drift(cold_legacy, change
     with pytest.raises(ValueError):
         study_expand_tables.main(["--cold", "7979", "--cache-dir", "cache", "--write"])
     assert path.read_bytes() == before
+
+
+def test_approach_requires_the_three_native_seat_orders_and_only_regular_stages():
+    from src.study.expand_tables import approach_tables
+    from src.study.icm import TRACKS
+    from tests.test_study_cold_actions import FOLDER
+
+    catalogue = json.loads((FOLDER / "solutions.json").read_bytes())
+    tables = approach_tables(catalogue)
+    assert len(tables) == len({t.id for t in tables}) == 24
+    stages = {
+        "",
+        "PCT75",
+        "PCT50",
+        "PCT25",
+        "BUBBLE180PT",
+        "BUBBLE160PT",
+        "BUBBLE152PT",
+        "PCT10",
+    }
+    assert {(t.stacks, t.stage) for t in tables} == {
+        (s, stage) for s in TRACKS for stage in stages
+    }
+    assert {t.id for t in tables if t.mode == "ChipEV"} == {7979, 8011, 8026}
+    assert all(t.mode == "ICM" for t in tables if t.stage)
+    row = next(r for g in catalogue for r in g["solutions"] if r["id"] == 11617)
+    row["stacks"].reverse()
+    with pytest.raises(ValueError):
+        approach_tables(catalogue)
+
+
+@pytest.mark.integration
+def test_approach_checks_all_existing_branches_without_inventing_missing_lines():
+    from src.study.cold_actions import ColdQueue
+    from src.study.expand_tables import approach_tables
+    from src.study.nodes import PREFLOP
+    from tests.test_study_cold_actions import FOLDER
+
+    groups = approach_tables(json.loads((FOLDER / "solutions.json").read_bytes()))
+    _, _, base = study_expand_tables._sources(None, None, approach=True)
+    expected = {
+        "br-t9524-BTN-R14.9-F",
+        "br-t10067-SB-R34",
+        "br-s17657-SB-R34",
+        "t11601-BB-limp",
+        "bi25-C-R3-R8.5",
+        "t10261-UTG",
+        "t10200-UTG",
+        "t10142-BTN",
+        "cold-11601-CO-SB",
+    }
+    # Include a deliberately sampled cold decision even after the real export.
+    for key in expected:
+        row = base[key]
+        row["hands"] = {h: v for h, v in row["hands"].items() if h in PREFLOP}
+    queue = ColdQueue(groups, base)
+    tasks = {t.id: t for t in queue.published()}
+    assert expected <= tasks.keys()
+    assert not {"c30-BTN", "i25a-UTG", "ift-BTN", "f7979-BTN"} & tasks.keys()
+    arm = tasks["br-t9524-BTN-R14.9-F"]
+    assert arm.line == "F-F-F-F-F-R14.9-F"
+    assert arm.params["depth"] == 45.125
+    assert arm.actor == "BB"
+    assert all(t.tree != "MTTGeneral" and "PKO" not in t.tree for t in tasks.values())
+    old = base["br-t9524-BTN-R14.9-F"]
+    old["parent"] = "t9524-CO"
+    with pytest.raises(ValueError, match="br-t9524-BTN-R14.9-F"):
+        list(ColdQueue(groups, base).published())
+
+
+@pytest.mark.e2e
+def test_approach_refuses_partial_or_changed_cache_before_applying(
+    cold_legacy, monkeypatch
+):
+    path, replies = cold_legacy
+    cold = path.parent / "cold-actions.json"
+    cold.write_bytes(path.read_bytes())
+    path.write_text("{}")
+    saved = cold.read_bytes()
+    monkeypatch.setitem(sys.modules, "src.study.access", None)
+    args = ["--approach", "--cache-dir", "cache"]
+    _cached(*replies[0])
+    with pytest.raises(ValueError, match="missing"):
+        study_expand_tables.main([*args, "--write"])
+    assert cold.read_bytes() == saved
+    params, raw = replies[1]
+    raw["action_solutions"][0]["evs"][HAND_TO_169["22"]] = -0.00001
+    _cached(params, raw)
+    with pytest.raises(ValueError, match="changed 22"):
+        study_expand_tables.main([*args, "--write"])
+    assert cold.read_bytes() == saved
+    raw["action_solutions"][0]["evs"][HAND_TO_169["22"]] = 0
+    _cached(params, raw)
+    study_expand_tables.main(args)
+    assert cold.read_bytes() == saved
+    study_expand_tables.main([*args, "--write"])
+    written = cold.read_bytes()
+    assert all(len(n["hands"]) == 169 for n in json.loads(written).values())
+    study_expand_tables.main([*args, "--write"])
+    assert cold.read_bytes() == written
+    assert path.read_text() == "{}"
+
+
+def test_bb_option_preserves_reported_weights_and_still_rejects_a_changed_unseen_mix():
+    from src.hands.position_constants import POSITION_ORDER
+    from src.study.branches import Branch
+    from src.study.cold_actions import ColdQueue, tables
+    from tests.test_study_cold_actions import FOLDER, _response
+
+    groups = tables(json.loads((FOLDER / "solutions.json").read_bytes()))
+    table = next(t for t in groups if t.id == 11601)
+    task = Branch(
+        "approach",
+        None,
+        table.tree,
+        table.stacks,
+        "F-F-F-F-F-F-C",
+        "BB",
+        "t11601-BB-limp",
+        (table.id,),
+    )
+    response = _response(table, "BB", POSITION_ORDER[:6], {"SB": 1}, price="R2.5")
+    check, raise_ = response["action_solutions"]
+    check["action"]["code"] = "X"
+    idx = HAND_TO_169["32o"]
+    response["players_info"][0]["range"][idx] = 0.9514
+    check["strategy"][idx], raise_["strategy"][idx] = 0.5585, 0.3929
+    raise_["evs"][idx] = -0.01234
+    old = extract(response, task.params, None)
+    queue = ColdQueue([table], {})
+    full = queue.expand(task, old, response)
+    assert full["hands"]["32o"] == {
+        "freq": [0.5585, 0.3929],
+        "ev": [0, -0.01234],
+        "reach": 11.4168,
+    }
+    raise_["strategy"][idx] = 0.4415
+    with pytest.raises(ValueError, match=task.id):
+        queue.expand(task, old, response)
+    full["hands"]["32o"]["freq"][1] = 0.4415
+    with pytest.raises(ValueError, match=task.id):
+        queue.recheck(task, old, full)
+
+
+def test_the_second_sb_action_conditions_reach_on_both_the_limp_and_reraise():
+    from src.study.branches import Branch
+    from src.study.cold_actions import ColdQueue, tables
+    from tests.test_study_cold_actions import FOLDER
+
+    tables = tables(json.loads((FOLDER / "solutions.json").read_bytes()))
+    table = next(t for t in tables if t.id == 9648)
+    base = {}
+    for p in ("nodes", "blinds"):
+        base.update(json.loads((FOLDER / f"{p}.json").read_bytes()))
+    queue = ColdQueue([table], base)
+    task = Branch(
+        "approach",
+        "bi25-C-R3",
+        table.tree,
+        table.stacks,
+        "F-F-F-F-F-F-C-R3-R30",
+        "BB",
+        "bi25-C-R3-R30",
+        (table.id,),
+    )
+    for key, code, f in [("i25-SB", "C", 0.8983), ("bi25-C-R3", "R30", 0.8948)]:
+        n = queue.nodes[key]
+        i = [a["code"] for a in n["actions"]].index(code)
+        assert n["hands"]["22"]["freq"][i] == f
+        n["hands"] = {"22": n["hands"]["22"]}
+    weights = [0] * 169
+    weights[HAND_TO_169["22"]] = 0.80379885
+    payload = {"players_info": [{"player": {"position": "SB"}, "range": weights}]}
+    queue._ranges(task, payload)
+    weights[HAND_TO_169["22"]] = 0.8983
+    with pytest.raises(ValueError, match="SB"):
+        queue._ranges(task, payload)

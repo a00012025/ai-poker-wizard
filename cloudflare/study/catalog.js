@@ -15,6 +15,12 @@ import {openNotes} from './open-notes.js';
 import {responseNotes} from './response-notes.js';
 import {flopNotes} from './flop-notes.js';
 import {tournamentNotes} from './tournament-notes.js';
+import {approachOpen} from './approach-open.js';
+import {approachCover} from './approach-cover.js';
+import {approachBlind} from './approach-blind.js';
+import {approachShort} from './approach-short.js';
+import {approachBack} from './approach-back.js';
+import {approachFour} from './approach-four.js';
 import {bubble} from './bubble.js';
 import {bubbleStrategy} from './bubble-strategy.js';
 import {coverageLessons} from './coverage-lessons.js';
@@ -139,6 +145,12 @@ const postflopTopics=[
   {name:'K72 上的過牌與跟注',list:kingTurnLessons,summary:'先固定轉牌，再比較彩虹和單色翻牌。從聽順、暗三條和中對看哪些牌想打大，哪些希望留到河牌。'},
 ];
 const tournamentTopics=[
+  {name:'從 ChipEV 到剩 25% · 等碼開池',list:approachOpen,summary:'把 30bb 的八個位置固定，從剩 250 人追到剩 152 人。先看 UTG，再把同一手牌帶到 HJ 和 BTN。'},
+  {name:'大盲防守 · 越靠近泡沫越緊嗎？',list:approachBlind,summary:'先看平跟的邊界，再換開池者，最後用盲注戰驗證。'},
+  {name:'非等碼 · 誰能讓對手冒出局風險？',list:approachCover,summary:'從剩 25% 的 38bb HJ 開始。換成 22bb 的 UTG 和 24bb 的 CO 開池，再回到大盲看誰能推。'},
+  {name:'短碼盲位 · 10bb、15bb 的全下與接推',list:approachShort,summary:'BTN 蓋住兩盲，大盲能淘汰小盲。比較同一手牌在 ChipEV、剩 25% 和泡沫前的去向。'},
+  {name:'開池遇到大盲 3bet · 怎麼一路調整？',list:approachBack,summary:'從 30bb 等碼換到非等碼。先固定 3bet 尺寸，再比較平跟、小 4bet 和全下。'},
+  {name:'面對 4bet · 大盲還剩哪些牌？',list:approachFour,summary:'沿著前一手回到大盲。從走到這一步的組數開始，找出哪些牌會接推，哪些只對小加注反擊。'},
   {name:'獎金與賞金',list:payout,summary:'同一手牌放到泡沫、決賽桌和 PKO，誰能讓誰棄牌？'},
   {name:'PKO 賞金賽',list:bountyCourse,summary:'固定非等碼與行動線。從開池到擠壓，找出加入賞金之後改變最大的手牌。'},
   {name:'PKO 等碼對抗',list:equalKnockouts,summary:'200 人賽，從開賽的 100bb 看到剩 33 人的 20bb 和 30bb。拿同一手牌，拆開全下、平跟與小加注的價值。'},
