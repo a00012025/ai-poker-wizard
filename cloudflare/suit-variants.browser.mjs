@@ -16,8 +16,9 @@ test('turn links group the betting line and the entire equity result at phone wi
   await page.setContent(`<style>${layout}${spectrumStyle}</style>
     <div class="spectrum"><div class="eq-decision">${html}</div></div>`);
   const links=page.locator('.suit-leg a');
-  assert.equal(await links.count(),3);
-  assert.equal(await links.last().getAttribute('href'),'/study/equity/c30-BTN-Ad6s2h6c-vs-R1p9/QQ/80/curve/0/QsQd');
+  assert.equal(await links.count(),4);
+  assert.equal(await links.last().getAttribute('href'),'/study/equity/c30-BTN-Ad6s2h-X-vs-R3p15-C-9c-X/QQ/80/curve/0/QsQd');
+  assert.equal(await links.nth(2).getAttribute('href'),'/study/equity/c30-BTN-Ad6s2h6c-vs-R1p9/QQ/80/curve/0/QsQd');
   for(const width of [320,390,1280]){
     await page.setViewportSize({width,height:840});
     const lines=await links.evaluateAll(items=>items.map(el=>{
@@ -39,7 +40,10 @@ test('turn links group the betting line and the entire equity result at phone wi
       assert.equal(row.length,width<500?2:1,row.join(' / '));
       assert.match(row.at(-1),width<500?/^勝率[\d.]+%·.+%→$/:/勝率[\d.]+%·.+%→$/);
     }
-    if(width===320)assert.deepEqual(lines.at(-1),['BB跟注→轉牌6☘️→BB下注1.9bb','勝率59.4%·跟注100%→']);
+    if(width===320){
+      assert.deepEqual(lines[2],['BB跟注→轉牌6☘️→BB下注1.9bb','勝率59.4%·跟注100%→']);
+      assert.deepEqual(lines[3],['BB跟注→轉牌9☘️→BB過牌','勝率70.6%·下注6.6bb51.3%→']);
+    }
   }
 });
 
@@ -52,8 +56,9 @@ test('a missing continuation stays readable with enlarged phone text',async t=>{
     .suit-leg small{font-size:24px!important}</style>
     <div class="spectrum"><div class="eq-decision">${html}</div></div>`);
   const notes=page.locator('.suit-leg small');
-  assert.equal(await notes.count(),2);
-  assert.deepEqual(await notes.evaluateAll(els=>els.map(el=>el.scrollWidth-el.clientWidth)),[0,0]);
+  assert.equal(await notes.count(),3);
+  assert.match(await notes.last().innerText(),/BTN 過牌.*轉牌 9☘️/);
+  assert.deepEqual(await notes.evaluateAll(els=>els.map(el=>el.scrollWidth-el.clientWidth)),[0,0,0]);
 });
 
 test('suit cards align equities and keep mixed bars full-width with draws, tied bets and long sizes',async t=>{

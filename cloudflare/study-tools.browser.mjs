@@ -171,6 +171,7 @@ test('an equity comparison preserves its seat, suit, action and public Markdown 
   await page.locator('[data-scene=c30-BB3-7d6c5c]').first().waitFor();
   assert.equal(await side.innerText(),'BB');
   await page.locator('[data-scene=c30-BB3-7d6c5c-B]').click();
+  await page.locator('.eq-walk-track [data-scene=c30-BB3-7d6c5c-B][aria-pressed=true]').waitFor({timeout:5000});
   assert.deepEqual(await page.locator('.eq-walk-track [data-scene]').evaluateAll(nodes=>nodes.map(n=>n.dataset.scene)),
     ['c30-BB3-7d6c5c','c30-BB3-7d6c5c-B']);
   assert.deepEqual(await page.evaluate(unreadable,{labels:['.eq-step-meter strong','.eq-walk-track button','.eq-effect']}),[]);
