@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import nodes from './study/data.js';
+import tables from './study/icm.json' with {type:'json'};
+import {approachBlind as lessons} from './study/approach-blind.js';
+
+const stages=['c30','i25','t10237','t11594','i15'];
+const cases=[
+  ['nine','i15-BB-HJ','96o',152,'HJ'],
+  ['shove','t11594-BB-CO','AKo',160,'CO'],
+  ['queens','t11594-BB-SB','QQ',160,'SB'],
+];
+const lesson=slug=>lessons.find(x=>x.id==='approach-blind-'+slug);
+const values=slug=>lesson(slug).sections.map(s=>s.chart.rows.map(([,n])=>n));
+const hand=(id,h,code,key='freq')=>{
+  const n=nodes[id];
+  return n.hands[h][key][n.actions.findIndex(a=>a.code===code)];
+};
+
+test('each pressure view opens on the big blind facing an unopened raise and the same eight 30bb stacks',()=>{
+  assert.deepEqual(lessons.map(l=>l.id),cases.map(([key])=>'approach-blind-'+key));
+  for(const [key,id,h,remaining,seat] of cases){
+    const {nodeIds,focus,pressurePreset,sections}=lesson(key);
+    assert.deepEqual([nodeIds[0],focus],[id,h]);
+    assert.ok(nodes[id].hands[h]);
+    const table=tables.find(x=>x.track==='equal'&&x.remaining===remaining);
+    assert.deepEqual(pressurePreset,{track:'equal',remaining,hero:7,villain:nodes[id].positions.indexOf(seat)});
+    assert.deepEqual(nodes[id].stacks,table.stacks);
+    for(const [i,prefix] of stages.entries()){
+      const bb=prefix+'-BB-'+seat;
+      assert.ok(nodeIds.includes(bb),bb);
+      const n=nodes[bb];
+      assert.equal(n.actor,'BB');
+      assert.equal(n.parent,prefix+'-'+seat);
+      assert.deepEqual(n.stacks,Array(8).fill(30));
+      assert.equal(n.stage,['','PCT25','BUBBLE180PT','BUBBLE160PT','BUBBLE152PT'][i]);
+      const open=seat==='SB'?[3.5,3,4.5,4.5,3.5][i]:i?2:2.1;
+      assert.equal(n.pot,open+(seat==='SB'?2:2.5));
+      const raise=seat==='SB'?[9,7.5,9,9,8][i]:seat==='HJ'?[8.2,7.5,8,10,10][i]:[8.2,7.5,8,8,10][i];
+      assert.deepEqual(n.actions.map(a=>a.code),['F','C','R'+raise,i?'R30':'RAI']);
+    }
+    for(const {chart,paragraphs} of sections){
+      assert.ok(Object.getOwnPropertyDescriptor(chart,'rows').get);
+      assert.ok(chart.insight&&paragraphs[chart.after]);
+      assert.ok(chart.rows.length<=5&&chart.rows.every(([label,x])=>label&&Number.isFinite(x)));
+      if(Array.isArray(chart.colors))assert.equal(chart.colors.length,chart.rows.length);
+    }
+  }
+});
+
+test('the same HJ price lets 96o cross zero while 65o calls even against LJ',()=>{
+  const rates=values('nine');
+  assert.deepEqual(rates[0],[64.8,51.1,54.3,62,68.7]);
+  assert.deepEqual(stages.map(p=>hand(p+'-BB-HJ','96o','C')),[1,0,0,0,0.7702]);
+  const choices=['t11594','i15'].flatMap(p=>['C','R10'].map(c=>hand(p+'-BB-HJ','96o',c,'ev')));
+  assert.deepEqual(rates[1],choices);
+  assert.ok(Math.max(...choices.slice(0,2))<0&&Math.min(...choices.slice(2))>0);
+  assert.equal(lesson('nine').sections[1].chart.unit.trim(),'GTOW EV');
+  assert.deepEqual(rates[2],[66.15,48.82,33,74.85]);
+  // A one-decimal display changes the starting combination count from 9.26 to 9.25.
+  const [kBefore,kAfter,sBefore,sAfter]=rates[2];
+  const mass=(off,suited)=>+((12*off+4*suited)/100).toFixed(2);
+  assert.deepEqual([mass(kBefore,sBefore),mass(kAfter,sAfter)],[9.26,8.85]);
+  assert.deepEqual(rates[3],[0,77,100,100]);
+  assert.deepEqual(rates[4],[31.2,100,26.5,53.5]);
+  assert.equal(hand('i15-BB-LJ','96o','F'),1);
+  assert.equal(hand('i15-BB-HJ','KK','R10'),1);
+  assert.equal(hand('i15-LJ','87s','R2'),0);
+  assert.equal(hand('i15-HJ','QJo','R2'),1);
+});
+
+test('the CO and BTN reversals separate total shoves, effective combinations and conditioning on a jam',()=>{
+  const rates=values('shove');
+  assert.deepEqual(rates[0],[7.64,0.46,0.66,1.15,0.01]);
+  assert.deepEqual(rates[1],[0.66,1.15,3.72,0.8]);
+  const weight=[['AKo',12],['QQ',6]].flatMap(([h,count])=>['t10237','t11594'].map(p=>
+    +(count*hand(p+'-BB-CO',h,'R30')).toFixed(2)));
+  assert.deepEqual(rates[2],weight);
+  assert.equal(lesson('shove').sections[2].chart.unit.trim(),'組');
+  assert.deepEqual(rates[3],[47.53,0.03,38.83,0]);
+  assert.deepEqual(rates[4],[24.84,0.01,5.86,46.58]);
+  for(const p of ['t10237','t11594']){
+    const reply=p+'-BTN-BB3-jam';
+    assert.ok(lesson('shove').nodeIds.includes(reply));
+    assert.equal(nodes[reply].parent,p+'-BB-BTN');
+    assert.equal(nodes[reply].pot,33.5);
+    assert.equal(hand(p+'-BTN','KQo','R2'),1);
+    assert.equal(hand(reply,'KQo','F'),1);
+    assert.equal(hand(p+'-BB-BTN','AKo','R8'),1);
+  }
+  // The mixed K6s shove has a large EV shortfall. It cannot justify an exploit.
+  const k=code=>hand('t11594-BB-CO','K6s',code,'ev');
+  assert.ok(hand('t11594-BB-CO','K6s','R30')>0&&k('C')-k('R30')>0.08);
+});
+
+test('in the blinds, both raises stay 4.5bb and 9bb while QQ and KK separate',()=>{
+  const rates=values('queens');
+  assert.deepEqual(rates[0],[71,100,100,0.03,0.06]);
+  assert.deepEqual(rates[1],[4.9866,5.7702,5.4846,0.0024]);
+  const gaps=['QQ','KK'].flatMap(h=>['t10237','t11594'].map(p=>{
+    const value=c=>hand(p+'-BB-SB',h,c,'ev');
+    return +(value('R9')-value('C')).toFixed(5);
+  }));
+  assert.deepEqual(rates[2],gaps);
+  assert.ok(gaps[0]>0&&gaps[1]<0&&gaps[3]>0);
+  assert.deepEqual(rates[3],[86.51,0.01,13.49,99.99]);
+  assert.deepEqual(rates[4],[42.19,35.1,59.51,0.02]);
+  for(const [p,gap] of [['t10237',0.00369],['t11594',-0.17272]]){
+    const ajo=c=>hand(p+'-BB-SB','AJo',c,'ev');
+    assert.equal(+(ajo('R30')-ajo('C')).toFixed(5),gap);
+  }
+  assert.equal(hand('t11594-SB','JJ','C'),0.9996);
+  assert.equal(hand('t11594-SB','65o','R4.5'),0.3184);
+  const q=c=>hand('t11594-BB-SB','Q9o',c,'ev');
+  assert.ok(q('R9')<q('C')&&q('C')<0);
+});
