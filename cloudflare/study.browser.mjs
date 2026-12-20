@@ -265,8 +265,13 @@ test('opening the hand data preserves the page position and leaves the chapter l
   const page=await article(t,'core-icm-squeeze',1024);
   const heading=page.locator('.reading-title');
   const bounds=await heading.boundingBox();
-  await page.locator('.support>summary').first().click();
-  await page.waitForSelector('.support[open] .ev-lab');
+  const shared=page.locator('.support[data-material="third"]');
+  await shared.locator('summary').first().click();
+  await shared.locator('.third-summary').waitFor();
+  const hands=page.locator('.support[data-material="hands"]');
+  await hands.locator('summary').first().click();
+  await hands.locator('.ev-lab').waitFor();
+  assert.ok(await shared.locator('.third-summary').isVisible());
   assert.deepEqual(await heading.evaluate(el=>[el.offsetLeft,el.offsetWidth]),[Math.round(bounds.x),Math.round(bounds.width)]);
   assert.ok(await page.locator('.lesson-nav').isVisible());
 });
