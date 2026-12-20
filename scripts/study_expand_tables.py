@@ -14,9 +14,17 @@ FOLDER = Path("cloudflare/study")
 BRANCHES = FOLDER / "branches.json"
 APPROACH = FOLDER / "approach-actions.json"
 SHARED = FOLDER / f"{DEFENCES}.json"
+FINAL = FOLDER / "final-actions.json"
 STAGE = Path("data/study-expand-tables.json")
 CACHE = Path("../ai-poker-wizard-report-fill/.gto_cache")
-PUBLISHED = (*SOURCES, "cold-actions", "approach-actions", DEFENCES, "final-actions")
+PUBLISHED = (
+    *SOURCES,
+    "cold-actions",
+    "approach-actions",
+    DEFENCES,
+    "further-actions",
+    FINAL.stem,
+)
 
 
 def _sources(
@@ -45,7 +53,7 @@ def _sources(
     files = {}
     base = {}
     for path in paths:
-        if path in (APPROACH, SHARED) and not path.exists():
+        if path in (APPROACH, SHARED, FINAL) and not path.exists():
             originals[path] = None
             continue
         originals[path] = path.read_bytes()

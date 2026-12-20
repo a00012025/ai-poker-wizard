@@ -7,14 +7,12 @@ from math import isfinite
 from pathlib import Path
 
 from scripts.study_cold_actions import _save
-from scripts.study_expand_tables import CACHE, FOLDER, _publish, _sources
+from scripts.study_expand_tables import CACHE, FINAL, FOLDER, _publish, _sources
 from scripts.study_open_defences import _revision
 from src.hands.position_constants import POSITION_ORDER
 from src.study.expand_tables import _exact
 from src.study.final_tables import SCOPES, SEATS, FinalQueue, pairings, select
 from src.study.preflop_cache import cached_preflop
-
-ADDITIONS = FOLDER / "final-actions.json"
 
 
 def _options(argv):
@@ -116,14 +114,9 @@ def _read(path):
 
 
 def _replay(args, revision):
-    originals, files, base = _sources(None, None, approach=True, include_defences=True)
-    originals[ADDITIONS] = ADDITIONS.read_bytes() if ADDITIONS.exists() else None
-    released = (
-        json.loads(originals[ADDITIONS]) if originals[ADDITIONS] is not None else {}
-    )
-    if base.keys() & released.keys():
-        raise ValueError("Duplicate final-table ID in public sources")
-    base.update(released)
+    # An earlier course may already own a ChipEV control at this exact price.
+    originals, files, base = _sources(None, None, published=True)
+    released = files.get(FINAL, {})
     catalogue, pressure = FOLDER / "solutions.json", FOLDER / "icm.json"
     originals[catalogue], originals[pressure] = (
         catalogue.read_bytes(),
@@ -156,7 +149,7 @@ def _replay(args, revision):
             raise ValueError("FT export changed during replay")
         # Existing IDs stay in the file that already owns them. Only truly
         # new paths enter final-actions; never ship proofs or an overlay.
-        files[ADDITIONS] = {**released, **q.export()["new"]}
+        files[FINAL] = {**released, **q.export()["new"]}
         changes = {
             key: node
             for key, node in q.output.items()

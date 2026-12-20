@@ -12,7 +12,7 @@ from src.study.branches import SB_FIRST
 from src.study.cold_actions import DEFENCES, SOURCES, _check_rows
 from tests.test_study_cold_actions import FOLDER, _response
 
-SOURCES_FT = (*SOURCES, "cold-actions", "approach-actions", DEFENCES)
+SOURCES_FT = (*SOURCES, "cold-actions", "approach-actions", DEFENCES, "further-actions")
 
 
 def read(name):
@@ -34,6 +34,26 @@ def full(matches):
     for name in SOURCES_FT:
         base.update(read(name))
     return FinalQueue(select(matches), base)
+
+
+@pytest.mark.integration
+def test_ft_replay_reuses_published_shove_defences_and_the_intermediate_fold(tmp_path):
+    from scripts.study_final_tables import _options, _replay
+
+    args = _options(["--output", str(tmp_path / "new.json")])
+    queue, _, _ = _replay(args, None)
+    paths = {
+        s.task.line: (s.id, s.task.parent, s.status)
+        for s in queue.schedule(scope="defend", tables=[8026])
+        if s.task
+    }
+    assert paths["F-F-F-F-R20"] == ("fu-8026-CO-R20-BTN", "s17636-CO", "existing")
+    assert paths["F-F-F-F-R20-F"] == (
+        "fu-8026-CO-R20-SB",
+        "fu-8026-CO-R20-BTN",
+        "existing",
+    )
+    assert paths["F-F-F-F-F-R15"] == ("fu-8026-BTN-R15-SB", "s17636-BTN", "existing")
 
 
 @pytest.mark.integration

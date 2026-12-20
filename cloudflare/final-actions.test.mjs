@@ -27,7 +27,9 @@ test('FT publishes each full decision once and preserves the older IDs it extend
     paths.add(route);
   }
   assert.equal(nodes['ft-17636-HJ-CO-R2'].parent,'t17636-HJ');
-  assert.equal(nodes['ft-8026-BTN-SB-R15'].parent,'s17636-BTN');
+  assert.equal(nodes['fu-8026-BTN-R15-SB'].parent,'s17636-BTN');
+  assert.equal(nodes['fu-8026-CO-R20-BTN'].parent,'s17636-CO');
+  assert.equal(nodes['fu-8026-CO-R20-SB'].parent,'fu-8026-CO-R20-BTN');
   const legacy=strategyTables().find(t=>t.id==='t1382');
   assert.equal(legacy.lines['BB-limp'],'t1382-BB-limp');
   assert.equal(Object.keys(nodes[legacy.lines['BB-limp']].hands).length,169);

@@ -120,6 +120,7 @@ def archive(tmp_path, monkeypatch):
         "cold-actions",
         "open-defences",
         "approach-actions",
+        "further-actions",
         "final-actions",
     ):
         (folder / f"{name}.json").write_text("{}")
