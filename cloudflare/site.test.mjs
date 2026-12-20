@@ -284,3 +284,26 @@ test('the public research program has no inline range archive and streams immuta
     assert.equal(missing.headers.get('cache-control'),'no-store');
   }
 });
+
+test('lesson HTML and Markdown are independent static responses with current validators, including a cold direct visit',async()=>{
+  const path='/study/lesson/branch-turn-movement-flush';
+  const [page,markdown]=await Promise.all([open(path+'?v=standalone'),open(path+'.md')]);
+  const html=await page.text(),doc=await markdown.text();
+  const embedded=JSON.parse(html.match(/id="reader-data">([^<]+)<\/script>/)[1]);
+  assert.equal(embedded.doc,doc);
+  assert.equal(embedded.lesson.id,path.split('/').at(-1));
+  const title=library.find(l=>l.id===embedded.lesson.id).title;
+  assert.ok(html.includes(title)&&doc.startsWith('# '+title));
+  for(const [res,p,body]of [[page,path,html],[markdown,path+'.md',doc]]){
+    const tag=res.headers.get('etag');
+    assert.equal(tag,'W/"'+createHash('sha256').update(body).digest('hex')+'"');
+    const conditional=await site.fetch(new Request('https://ai-poker-wizard.app'+p,{headers:{'If-None-Match':tag}}));
+    assert.equal(conditional.status,304);
+    assert.equal(conditional.body,null);
+    const head=await open(p,'HEAD');
+    assert.equal(head.headers.get('etag'),tag);
+    assert.equal(head.body,null);
+  }
+  assert.equal((await open(path+'.md.md')).status,404);
+  assert.equal((await open('/study/lesson/constructor')).status,404);
+});

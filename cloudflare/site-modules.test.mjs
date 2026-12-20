@@ -5,6 +5,11 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {bundleSite,bundleSiteModules} from './bundle-site.mjs';
+import {studyText} from './study/documents.js';
+import {library} from './study/catalog.js';
+import {topicData,searchData} from './study/browse.js';
+import {census} from './study/coverage.js';
+import nodes from './study/data.js';
 import {sliceStudy} from './study-slices.mjs';
 
 const parts=await bundleSiteModules();
@@ -36,13 +41,20 @@ async function install(t,failure,boards=parts['study-boards.bin']){
   });
   t.after(()=>hook.deregister());
   const {default:site}=await import(root+'site.js');
-  return {loaded,dynamic:async path=>(await import(root+'study-pages.js')).renderStudy(path,false),open:(path,method='GET',headers={})=>site.fetch(
-    new Request('https://ai-poker-wizard.app'+path,{method,headers}))};
+  const reads=[];
+  const env={STUDY_PUBLIC:{async fetch(url){
+    const path=new URL(url).pathname;
+    reads.push(path);
+    if(path===failure)return new Response('private diagnostic',{status:500});
+    return Object.hasOwn(parts.assets,path)?new Response(parts.assets[path]):new Response(null,{status:404});
+  }}};
+  return {loaded,reads,open:(path,method='GET',headers={})=>site.fetch(
+    new Request('https://ai-poker-wizard.app'+path,{method,headers}),env)};
 }
 
 test('the entry can serve static pages, reader, HEAD and conditional requests without the study tables',async t=>{
   const {loaded,open}=await install(t);
-  assert.deepEqual(Object.keys(parts).sort(),['site.js','study-boards.bin','study-data.txt','study-index.js','study-pages.js','study-program.js']);
+  assert.deepEqual(Object.keys(parts).sort(),['assets','site.js','study-boards.bin','study-data.txt','study-pages.js','study-program.js']);
   for(const path of ['/study-boards.bin','/study/assets/study-boards.bin']){
     assert.equal((await open(path)).status,404,path);
   }
@@ -64,7 +76,7 @@ test('the entry can serve static pages, reader, HEAD and conditional requests wi
 });
 
 test('the course map, directories and LLM index open without the solver and match a live render',async t=>{
-  const {loaded,open,dynamic}=await install(t);
+  const {loaded,open,reads}=await install(t);
   const paths=['/study','/study.md','/study/search.json','/study/topics.json','/study/llms.txt','/llms.txt'];
   const entries=new Map();
   for(const path of paths){
@@ -76,18 +88,22 @@ test('the course map, directories and LLM index open without the solver and matc
     assert.equal((await open(path,'GET',{'If-None-Match':tag})).status,304);
   }
   assert.deepEqual(loaded,['site.js']);
+  assert.deepEqual(reads,[]);
   for(const path of paths){
     const page=await open(path);
     const body=await page.text();
     assert.equal(page.headers.get('etag'),'W/"'+createHash('sha256').update(body).digest('hex')+'"');
     entries.set(path,{type:page.headers.get('content-type').split(';')[0],body});
   }
-  assert.deepEqual(loaded.sort(),['site.js','study-index.js']);
-  for(const [path,{body,type}] of entries){
-    const live=await dynamic(path);
-    assert.equal(live.type,type);
-    assert.ok(body===live.body,path);
+  assert.deepEqual(loaded,['site.js']);
+  const doc=studyText('/study');
+  for(const path of ['/study.md','/study/llms.txt','/llms.txt']){
+    assert.equal(entries.get(path).type,path.endsWith('.md')?'text/markdown':'text/plain');
+    assert.ok(entries.get(path).body===doc,path);
   }
+  assert.ok(entries.get('/study/search.json').body===JSON.stringify(searchData()));
+  assert.ok(entries.get('/study/topics.json').body===JSON.stringify(topicData(census(Object.values(nodes)))));
+  assert.ok(entries.get('/study').body.includes('id="reader-data"'));
   assert.equal((await open('/study-index.js')).status,404);
 });
 
@@ -166,7 +182,7 @@ test('streams and concurrent requests reuse one copy of the original snapshot ac
   assert.equal(two.headers.get('etag'),'W/"'+digest.digest('hex')+'"');
   const pages=await Promise.all([open('/study'),open('/study/lesson/core-rfi.md')]);
   assert.deepEqual(pages.map(r=>r.status),[200,200]);
-  assert.deepEqual(loaded.sort(),Object.keys(parts).sort());
+  assert.deepEqual(loaded.sort(),['site.js','study-boards.bin','study-data.txt','study-program.js']);
 });
 
 test('an unreadable preflop or board gzip member affects only its slice, never a sibling or cache hit',async t=>{
@@ -220,7 +236,8 @@ test('a failed page module leaves the public site and independent downloads avai
   const {open}=await install(t,'study-pages.js');
   for(const method of ['GET','HEAD']){
     assert.equal((await open('/study',method)).status,200);
-    const bad=await open('/study/lesson/core-rfi',method);
+    assert.equal((await open('/study/lesson/core-rfi',method)).status,200);
+    const bad=await open('/study/spot/c30-BTN',method);
     assert.equal(bad.status,503);
     assert.equal(bad.headers.get('cache-control'),'no-store');
     assert.doesNotMatch(await bad.text(),/fixture detail/);
@@ -293,4 +310,67 @@ test('per-tool imports have immutable URLs and validate exactly the bytes we ser
     assert.match(module.headers.get('cache-control'),/immutable/);
     assert.equal(tag,'W/"'+hash(await module.text())+'"');
   }
+});
+
+test('a fixed lesson reads only its published asset, even with an unavailable solver renderer',async t=>{
+  const {open,reads,loaded}=await install(t,'study-pages.js');
+  const path='/study/lesson/branch-turn-movement-flush';
+  for(const ext of ['', '.md']){
+    const res=await open(path+ext+'?ver=static');
+    const page=await res.text();
+    assert.equal(res.status,200);
+    assert.ok(page.includes('8♠️5♠️'));
+    const cached=await open(path+ext,'GET',{'If-None-Match':res.headers.get('etag')});
+    assert.equal(cached.status,304);
+    assert.equal((await open(path+ext,'HEAD')).status,200);
+  }
+  for(const ext of ['.html', '.md.md','-not-found'])assert.equal((await open(path+ext)).status,404);
+  assert.deepEqual(reads,[path+'.html',path+'.md']);
+  assert.deepEqual(loaded,['site.js']);
+});
+
+test('static failures do not expose internal data or trigger an expensive fallback',async t=>{
+  const path='/study/lesson/core-rfi';
+  const {open,loaded}=await install(t,path+'.html');
+  const r=await open(path);
+  assert.equal(r.status,503);
+  assert.equal(r.headers.get('cache-control'),'no-store');
+  assert.doesNotMatch(await r.text(),/diagnostic/);
+  assert.equal((await open(path+'.md')).status,200);
+  assert.deepEqual(loaded,['site.js']);
+});
+
+test('each published lesson keeps one canonical HTML page and its exact source Markdown',()=>{
+  assert.equal(Object.keys(parts.assets).length,5+2*library.length);
+  for(const {id}of library){
+    const url='/study/lesson/'+id,body=parts.assets[url+'.html'],doc=parts.assets[url+'.md'];
+    assert.ok(doc===studyText(url),id);
+    assert.ok(body.includes('href="https://ai-poker-wizard.app'+url+'"'),id);
+    assert.ok(body.includes('type="text/markdown" href="'+url+'.md"'),id);
+    assert.ok(JSON.parse(body.match(/id="reader-data">([^<]+)<\/script>/)[1]).doc===doc,id);
+  }
+});
+
+test('individual lessons share a single immutable stylesheet without a copy of every lesson id or the entire tool menu',async t=>{
+  const {open,loaded}=await install(t);
+  const styles=new Set();
+  for(const lesson of ['core-rfi','branch-turn-movement-flush']){
+    const html=await (await open('/study/lesson/'+lesson)).text();
+    const path=html.match(/<link id="reader-style" rel="stylesheet" href="([^"]+)"/)?.[1];
+    assert.ok(path,lesson);
+    styles.add(path);
+    const info=JSON.parse(html.match(/id="reader-data">([^<]+)<\/script>/)[1]);
+    assert.ok(!Object.hasOwn(info,'aliases'));
+    assert.ok(!Object.hasOwn(info.preload,'defaults'));
+  }
+  assert.equal(styles.size,1);
+  const path=[...styles][0],r=await open(path);
+  assert.equal(r.status,200);
+  assert.match(r.headers.get('content-type'),/^text\/css/);
+  assert.match(r.headers.get('cache-control'),/immutable/);
+  const css=await r.text();
+  assert.equal(path,'/study/styles/book-'+hash(css).slice(0,24)+'.css');
+  assert.equal((await open(path,'GET',{'If-None-Match':r.headers.get('etag')})).status,304);
+  assert.equal((await open('/study/styles/absent.css')).status,404);
+  assert.deepEqual(loaded,['site.js']);
 });

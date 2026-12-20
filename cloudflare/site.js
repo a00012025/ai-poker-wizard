@@ -213,7 +213,7 @@ function studyResponse(body,type,status=200,etag,immutable=false){
   });
 }
 
-async function fetchPage(request){
+async function fetchPage(request,env){
   if(!["GET","HEAD"].includes(request.method)){
     return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
   }
@@ -236,7 +236,7 @@ async function fetchPage(request){
       return studyResponse(body,'text/javascript',cached?304:200,etag,true);
     }
     if(path==='/study.js'){
-      const reader=url.searchParams.get('reader')==='1';
+      const reader=['1','2'].includes(url.searchParams.get('reader'));
       const etag=reader?STUDY_READER.etag:STUDY_ETAG;
       const cached=currentScript(request,etag);
       let body=null;
@@ -252,9 +252,17 @@ async function fetchPage(request){
     if(Object.hasOwn(STUDY_INDEX,key)){
       const {etag,type}=STUDY_INDEX[key];
       const cached=currentScript(request,etag);
-      const body=head||cached?null:(await import('./study-index.js')).default[key];
-      return studyResponse(body,textIndex?'text/plain':type,cached?304:200,etag);
+      const contentType=textIndex?'text/plain':type;
+      const immutable=type==='text/css';
+      if(head||cached)return studyResponse(null,contentType,cached?304:200,etag,immutable);
+      // Only build-approved names reach this binding. The stream keeps
+      // the response independent of the solver modules and their memory.
+      const file=key+(type==='text/html'?'.html':'');
+      const asset=await env.STUDY_PUBLIC.fetch(new URL(file,url.origin).href);
+      if(asset.status!==200)throw new Error('Missing publication');
+      return studyResponse(asset.body,contentType,200,etag,immutable);
     }
+    if(path.startsWith('/study/lesson/')||path.startsWith('/study/styles/'))return studyResponse(null,'text/plain',404);
     if(path.startsWith('/study/')){
       const {renderStudy}=await import('./study-pages.js');
       const page=renderStudy(path,head);
