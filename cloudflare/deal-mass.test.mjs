@@ -108,12 +108,24 @@ test('each published marginal retains all raw hands and reproduces the unrounded
       close(probability,1);
       close(weight,1);
       close(shown,side.shownShare);
-      close(shownPoints/shown,side.shownEquity);
+      if(shown===0){
+        assert.equal(side.shownEquity,null);
+        assert.ok(side.rows.length&&side.rows.every(r=>r.reach<.005));
+      }else close(shownPoints/shown,side.shownEquity);
       assert.ok(Math.abs(side.equity-source.equity)<1e-6,id+' '+side.pos);
       assert.equal(side.equity.toFixed(5),source.equity.toFixed(5),id+' '+side.pos);
     }
     assert.ok(Math.abs(sides[0].equity+sides[1].equity-1)<1e-6,id);
   }
+});
+
+test('the rare CO check retains 33 live combinations even though none qualifies for the displayed curve',()=>{
+  const co=jointDeal('f80-co-btn-Ks7d2h-X').find(s=>s.pos==='CO');
+  assert.equal(co.rows.length,33);
+  assert.ok(co.rows.every(r=>r.reach>0&&r.reach<.005));
+  assert.equal(co.shownShare,0);
+  assert.equal(co.shownEquity,null);
+  assert.equal(co.equity.toFixed(5),'0.63341');
 });
 
 test('the 80bb four-bet turn matches enumerating every legal pair of physical hands',()=>{

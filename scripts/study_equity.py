@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import subprocess
 from functools import partial
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -10,19 +11,37 @@ from tempfile import NamedTemporaryFile
 from src.gtow.cache import _cache_key, _sanitize_json, operation_cache
 from src.study.course import postflop_params
 from src.study.equity import build_equity, pending_fourbets
+from src.study.replayed_equity import replay_reviewed
 
-SOURCES = ("nodes", "fourbet", "foundations")
+SOURCES = ("nodes", "fourbet", "foundations", "family-points")
 
 
 def _cache_path(directory, params):
     return directory / (_cache_key("spot_solution", params) + ".json")
 
 
+def enumerate_showdown(query):
+    """Send only board cards and weighted holdings to the offline evaluator."""
+    module = Path(__file__).resolve().parents[1] / "cloudflare/replay-equity.mjs"
+    result = subprocess.run(
+        ["node", str(module)],
+        input=json.dumps(query, allow_nan=False),
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def for_study(raw, params):
+    return replay_reviewed(raw, params, enumerate_showdown)
+
+
 def cached_solution(directory, **params):
     """Read only this replay directory, even on a miss or expired negative."""
     path = _cache_path(directory, params)
     entry = json.loads(path.read_text())
-    return None if entry["is_null"] else entry["response"]
+    return None if entry["is_null"] else for_study(entry["response"], params)
 
 
 def _verified_cache_entry(directory, params, solution):

@@ -1,5 +1,6 @@
 import {bountyLab} from './knockout-lab.js';
 import {solutions} from './solutions.js';
+import {familyExplorer} from './family-explorer.js';
 import {reportPreset} from './links.js';
 import {pressurePreset,explore} from './pressure.js';
 import {strategyPreset,featuredStrategy} from './strategy-panel.js';
@@ -38,7 +39,7 @@ style.textContent=css;
 document.head.append(style);
 document.getElementById('paper')?.remove();
 document.getElementById('reader-style')?.remove();
-const pages={bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
+const pages={'compare-flops':'compare-flops',bounty:'bounty',solutions:'solutions',pair:'ranges',extra:'ranges',tree:'line',board:'families',spot:'line',flop:'flops',ladder:'depth',equity:'equity',payout:'payout'};
 function route(){
   const parts=location.hash?[]:location.pathname.replace(/\/$/,'').split('/').slice(2);
   const [kind,key,hand,cut]=parts;
@@ -90,6 +91,7 @@ function route(){
   else if(id==='search')search(el,searchData());
   else if(id==='about')el.innerHTML=about();
   else if(id==='tools')el.innerHTML=toolIndex();
+  else if(id==='compare-flops')familyExplorer(el,kind?parts:undefined);
   else if(id==='solutions')solutions(el,parts);
   else if(id==='bounty')bountyLab(el,parts);
   else if (id==='flops') renderFlops(el);

@@ -1,5 +1,6 @@
 import {blockerTarget} from './board-blockers.js';
 import {actorChart} from './equity-lines.js';
+import {comboMass,fractionalRange} from './equity-note.js';
 import nodes from './data.js';
 import samples from './equity.json' with {type:'json'};
 import {actionLabel,bar,pct,frequencyText} from './evidence.js';
@@ -199,23 +200,24 @@ const opponents=new WeakMap();
 
 export function removal(node,combo){
   const d=interaction(node.board,combo);
-  if(!opponents.has(node)){
-    const scene=samples[idOf.get(node)];
-    const opponent=Object.keys(scene?.players||{}).find(p=>p!==node.actor);
-    const rows=scene?.players[opponent]?.rows.filter(([cards])=>
+  const scene=samples[idOf.get(node)];
+  const opponent=Object.keys(scene?.players||{}).find(p=>p!==node.actor);
+  const source=scene?.players[opponent]?.rows;
+  if(!source)return {...d,combo,weight:null,after:null};
+  if(!opponents.has(source)){
+    const rows=source.filter(([cards])=>
       d.target==='兩張黑桃'?cards[1]==='s'&&cards[3]==='s':
         cards[0]+cards[2]===d.target||cards[2]+cards[0]===d.target);
-    opponents.set(node,{opponent,rows});
+    opponents.set(source,{rows,thin:fractionalRange(source)});
   }
-  const {opponent,rows}=opponents.get(node);
-  if(!rows)return {...d,combo,weight:null,after:null};
+  const {rows,thin}=opponents.get(source);
   const hole=[combo.slice(0,2),combo.slice(2)];
   let weight=0,after=0;
   for(const [cards,,w] of rows){
     weight+=w;
     if(!hole.includes(cards.slice(0,2))&&!hole.includes(cards.slice(2)))after+=w;
   }
-  return {...d,combo,opponent,weight:weight/100,after:after/100};
+  return {...d,combo,opponent,thin,weight:weight/100,after:after/100};
 }
 
 export function removalText(node,combos){
@@ -224,6 +226,11 @@ export function removalText(node,combos){
   const first=rows[0],last=rows.find(g=>g.remaining!==first.remaining||g.after!==first.after);
   const parts=[`扣掉公牌，對手的 ${first.target} 最多有 ${first.initial} 組。拿 ${boardText(first.combo)} 時剩 ${first.remaining} 組${last?'，換成 '+boardText(last.combo)+' 剩 '+last.remaining+' 組':''}。`];
   if(first.weight==null)parts.push('這裡只排除已知的牌，尚未計算各組走到這一步的頻率。');
+  else if(first.thin){
+    const range=first.opponent+' 的範圍包含到達權重低於 0.5% 的所有正權重組合。';
+    parts.push(range+(!first.weight?'沒有任何一組 '+first.target+' 走到這裡。':
+      `${first.target} 加權後共 ${comboMass(first.weight)} 組。扣掉 ${boardText(first.combo)} 後剩 ${comboMass(first.after)} 組${last?'，換成 '+boardText(last.combo)+' 剩 '+comboMass(last.after)+' 組':''}。`));
+  }
   else if(!first.weight)parts.push(`但在 ${first.opponent} 走到這一步的範圍裡，沒有任何一組 ${first.target} 達到 0.5% 的取樣門檻。這裡即使擋住它，影響也很小。`);
   else parts.push(`按 ${first.opponent} 先前的行動加權，${first.target} 約有 ${first.weight} 組。再扣掉手上的 ${boardText(first.combo)}，實際留下約 ${first.after} 組${last?'，換 '+boardText(last.combo)+' 約 '+last.after+' 組':''}。這裡只計到達權重至少 0.5% 的花色，權重取整至 1%。`);
   parts.push(blockerTarget(node.board).text);

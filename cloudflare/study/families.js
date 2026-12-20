@@ -1,6 +1,7 @@
 import matches from './matchups.json' with {type:'json'};
 import {boardPicker} from './board.js';
 import {handClass} from './hand-classes.js';
+import {familyExplorerPath} from './family-explorer.js';
 import {familyLines} from './family-lines.js';
 import reports from './flops-data.json' with {type:'json'};
 import {families} from './flops.js';
@@ -180,6 +181,11 @@ export const familyLessons=Object.keys(families).map(family=>{
     ],rule,transfer,resolution,
   };
 });
+
+export function compareLesson(l){
+  if(l.flopStudy)return familyExplorerPath(l.flopStudy);
+  return familyExplorerPath({family:l.family,hand:l.focus,combo:l.sections[0].followCombo});
+}
 
 export function preview(board){
   return (board.match(/../g)||[]).map(([r,s],i)=>`<span class="ink-${s}" style="--tilt:${i-1}">${r}${face(s)}</span>`).join('');

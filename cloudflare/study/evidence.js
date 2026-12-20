@@ -4,7 +4,8 @@ import {pct,frequencyText,events,historyText,stageText,boardText,inlineCards,opt
 import {share} from './share.js';
 import {actionColors,actionColor} from './action-colors.js';
 import {evidenceStyle} from './evidence-style.js';
-import {boundary,thinRange} from './insights.js';
+import {boundary} from './insights.js';
+import {decisionNote} from './equity-note.js';
 import {residual} from './residual.js';
 import nodes from "./data.js";
 import {renderComposition} from './composition.js';
@@ -242,7 +243,7 @@ function shell(){
     <details><summary>比較花色、聽牌與阻擋效果</summary><div class="ev-post"></div></details>
     <details><summary>頻率和 EV 怎麼看？</summary>
       <p>EV 差距是這手牌最高的平均 EV 減去所選行動的 EV。零表示兩者相同或差距低於顯示精度，破折號表示缺少資料。只在同一個決策點比較。</p>
-      <p>等效組數沿用解庫權重，偶爾會略高於實體組數。手牌以可用花色的到達權重加權，只計到達權重至少 0.5% 的組合。不能直接據此判斷特定花色的損失。全範圍取自原解，包含未列出的手牌。</p>
+      <p>等效組數沿用解庫權重，偶爾會略高於實體組數。手牌以可用花色的到達權重加權，只計到達權重至少 0.5% 的組合。不能直接據此判斷特定花色的損失。全範圍的行動頻率取自原解，包含未列出的手牌。</p>
       </details>
     <div class="ev-links"></div>
     <div class="ev-share"></div>
@@ -300,7 +301,7 @@ export function renderEvidence(el,nodeIds,initialHand,inTree=false,onHand) {
     get('.ev-top').innerHTML=heading(group,index);
     get('.ev-links').innerHTML=`${inTree?'':`<a href="#line/${nodeIds[index]}">沿著行動樹看 →</a>`}
       <a href="${node.url}" rel="noopener noreferrer" target="_blank">GTO Wizard ↗</a>`;
-    const caution=thinRange(node);
+    const caution=decisionNote(nodeIds[index]);
     get('.ev-summary').innerHTML=(caution?`<p class="tree-caution">${caution}</p>`:'')+rangeSummary(node);
     get('.ev-hand').innerHTML=`<label>指定手牌 ${handSelect(node,key)}</label>`;
     picker();

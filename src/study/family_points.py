@@ -1,0 +1,270 @@
+"""Exact ChipEV flop representatives for the public heads-up learning paths."""
+
+from dataclasses import dataclass
+from math import fsum, isclose
+
+from src.hands.position_constants import POSITION_ORDER
+from src.solver.strategy import _COMBO_INDEX, _get_board_cards, _player_info
+from src.solver.tree_policy import select_mtt_analysis_gametype
+from src.study.equity import _legal_combos, _solution, _strategy, build_equity
+from src.study.flops import family
+from src.study.nodes import extract
+
+POSTFLOP_ORDER = ("SB", "BB", *POSITION_ORDER[:-2])
+
+
+@dataclass(frozen=True)
+class Point:
+    key: str
+    label: str
+    family: str
+    node: dict
+    published: bool
+
+
+def _line(root, base):
+    """Confirm the parent and the intervening folds, including BTN flat vs HJ."""
+    pre = root["line"][0]
+    parent = base[root["parent"]]
+    seats = sorted(root["equity"], key=POSTFLOP_ORDER.index)
+    target = select_mtt_analysis_gametype(
+        "MTTGeneral", root["depth"], preflop_actions=pre
+    )
+    suffix = "C" if "R" in pre else "X"
+    if parent["actor"] == "BTN" and pre.count("R") == 1:
+        suffix = "C-F-F"
+    if (
+        len(seats) != 2
+        or root["actor"] != seats[0]
+        or parent["actor"] not in seats
+        or parent["board"]
+        or parent["mode"] != "ChipEV"
+        or root["mode"] != "ChipEV"
+        or root["street"] != "flop"
+        or root["depth"] != parent["depth"]
+        or root["gametype"] != target
+        or parent["gametype"] != target
+        or pre != parent["line"][0] + "-" + suffix
+        or not any(a["code"] == suffix[0] and a["freq"] > 0 for a in parent["actions"])
+    ):
+        raise ValueError(f"Unexpected HU path from {root['parent']}")
+    return root["parent"], root["depth"], target, pre
+
+
+def _point(base, label, source, board, checked):
+    root = f"{label}-{board}"
+    key = root + ("-X" if checked else "")
+    seats = sorted(source["equity"], key=POSTFLOP_ORDER.index)
+    node = {
+        field: source[field] for field in ("mode", "gametype", "depth", "pot", "street")
+    }
+    node.update(
+        board=board,
+        actor=seats[int(checked)],
+        line=[source["line"][0], "X" if checked else "", ""],
+        parent=root if checked else source["parent"],
+    )
+    if key in base:
+        actual = base[key]
+        if (
+            any(actual[k] != v for k, v in node.items())
+            or actual["equity"].keys() != source["equity"].keys()
+        ):
+            raise ValueError(f"Different published family point at {key}")
+        return Point(key, label, family(board), actual, True)
+    node["equity"] = dict.fromkeys(seats)
+    return Point(key, label, family(board), node, False)
+
+
+def family_plan(base):
+    """Group by exact solver path. The reader prefix only names that path."""
+    groups = {}
+    labels = {}
+    boards = {}
+    for key, node in base.items():
+        board = node["board"]
+        if len(board) != 6 or node["line"][1:] != ["", ""]:
+            continue
+        if not key.endswith("-" + board):
+            raise ValueError(f"Unrecognized reader key: {key}")
+        label = key.removesuffix("-" + board)
+        signature = _line(node, base)
+        previous = groups.setdefault(signature, node)
+        if (
+            labels.setdefault(signature, label) != label
+            or previous["pot"] != node["pot"]
+            or previous["equity"].keys() != node["equity"].keys()
+        ):
+            raise ValueError(f"Conflicting public roots for {label}")
+        if label == "c30-BTN":
+            if family(board) in boards:
+                raise ValueError(f"Duplicate family representative: {board}")
+            boards[family(board)] = board
+    if len(boards) != 13 or len(set(labels.values())) != len(groups):
+        raise ValueError("Incomplete family set or conflicting public paths")
+    return [
+        (
+            _point(base, labels[sig], node, board, False),
+            _point(base, labels[sig], node, board, True),
+        )
+        for sig, node in groups.items()
+        for board in boards.values()
+    ]
+
+
+def _check_action(raw):
+    return next(
+        (a for a in raw["action_solutions"] if a["action"]["code"] == "X"), None
+    )
+
+
+def reachable_check(raw):
+    """Do not treat a rounded public zero as proof that the branch is dead."""
+    action = _check_action(raw)
+    if not action or not action["total_frequency"] > 0:
+        return False
+    game = raw["game"]
+    actor = _player_info(raw, game["active_position"])
+    return any(
+        action["strategy"][i] > 0 for i, _, _, _ in _legal_combos(actor, game["board"])
+    )
+
+
+def _verify_transition(raw, previous, checked):
+    """Across boards, compare only common legal hands. After X, condition only OOP."""
+    old = previous["game"]
+    current = raw["game"]
+    blocked = _get_board_cards(old["board"] + current["board"])
+    if checked and (old["board"] != current["board"] or not reachable_check(previous)):
+        raise ValueError("Unreachable check")
+    for seat in raw["players_info"]:
+        pos = seat["player"]["position"]
+        before = _player_info(previous, pos)["range"]
+        conditioned = checked and pos == old["active_position"]
+        frequencies = _check_action(previous)["strategy"] if conditioned else None
+        for i, ((a, b), reach) in enumerate(
+            zip(_COMBO_INDEX, seat["range"], strict=True)
+        ):
+            if a in blocked or b in blocked:
+                continue
+            expected = before[i]
+            if conditioned and expected:
+                expected *= frequencies[i]
+            if not isclose(reach, expected, rel_tol=0, abs_tol=1e-10):
+                raise ValueError(f"Unexpected range after card removal for {pos}")
+
+
+def _verify_game(node, raw):
+    active = {p["position"] for p in raw["game"]["players"] if p["is_active"]}
+    if active != {node["actor"]}:
+        raise ValueError("Conflicting active seat")
+    actions = raw["action_solutions"]
+    frequencies = [a["total_frequency"] for a in actions]
+    if (
+        not all(type(f) in (int, float) and 0 <= f <= 1 for f in frequencies)
+        or abs(fsum(frequencies) - 1) > 1e-6
+        or abs(fsum(p["total_eq"] for p in raw["players_info"]) - 1) > 1e-6
+    ):
+        raise ValueError("Inconsistent action or heads-up totals")
+    roles = dict(
+        zip(
+            sorted(node["equity"], key=POSTFLOP_ORDER.index), ("OOP", "IP"), strict=True
+        )
+    )
+    for player in raw["players_info"]:
+        pos = player["player"]["position"]
+        if player["relative_postflop_position"] != roles[pos]:
+            raise ValueError("Unexpected postflop position")
+        for i, _, _, eq in _legal_combos(player, node["board"]):
+            if type(eq) not in (int, float) or not -1e-6 <= eq <= 1.000001:
+                raise ValueError("Invalid hand equity")
+            if pos == node["actor"]:
+                _strategy(actions, i)
+
+
+def verify_point(point, raw, *, previous=None):
+    """Require an exact decision that the existing teaching exports can reproduce."""
+    try:
+        solution, params = _solution(point.node, lambda **_: raw)
+        _verify_game(point.node, solution)
+        checked = bool(point.node["line"][1])
+        if checked and previous is None:
+            raise ValueError("Missing OOP decision")
+        if previous is not None:
+            _verify_transition(solution, previous, checked)
+        node = (
+            point.node
+            if point.published
+            else extract(solution, params, point.node["parent"])
+        )
+        result = build_equity(
+            {"family-points": {point.key: node}}, lambda **_: solution
+        )
+        if result["family-points"][point.key] != node:
+            raise ValueError("Reader data drift")
+        return node
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise ValueError(f"Rejected family point {point.key}: {exc}") from exc
+
+
+def selected_pairs(plan, lines, families):
+    for requested, field in ((lines, "label"), (families, "family")):
+        unknown = set(requested) - {getattr(root, field) for root, _ in plan}
+        if unknown:
+            raise ValueError(f"Unknown {field}: {sorted(unknown)}")
+    return [
+        (a, b)
+        for a, b in plan
+        if (not lines or a.label in lines) and (not families or a.family in families)
+    ]
+
+
+def scan(plan, read, *, lines=(), families=(), fetch=None, persist=None):
+    """Replay selected pairs in order. Only a verified OOP check unlocks the IP step."""
+    states = {}
+    nodes = {}
+    anchors = {}
+
+    def load(point, previous):
+        try:
+            raw = read(point)
+            status = "published" if point.published else "cached"
+        except FileNotFoundError:
+            if point.published:
+                raise ValueError(
+                    f"Missing published cache entry: {point.key}"
+                ) from None
+            if fetch is None:
+                states[point.key] = "missing"
+                return None
+            raw = fetch(point)
+            status = "fetched"
+        verified = verify_point(point, raw, previous=previous)
+        if status == "fetched":
+            persist(point, raw, verified)
+        if not point.published:
+            nodes[point.key] = verified
+        states[point.key] = status
+        return raw
+
+    chosen = selected_pairs(plan, lines, families)
+    for root, after in chosen:
+        if root.label not in anchors:
+            seed = next(p for p, _ in plan if p.label == root.label and p.published)
+            anchor = read(seed)
+            verify_point(seed, anchor)
+            anchors[root.label] = anchor
+        raw = load(root, anchors[root.label])
+        if raw is None or not reachable_check(raw):
+            try:
+                read(after)
+            except FileNotFoundError:
+                if after.published:
+                    raise ValueError(
+                        f"Missing published cache entry: {after.key}"
+                    ) from None
+                states[after.key] = "conditional" if raw is None else "no-check"
+                continue
+            raise ValueError(f"IP decision without a reachable OOP check: {after.key}")
+        load(after, raw)
+    return states, nodes

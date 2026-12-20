@@ -60,3 +60,19 @@ test('the BB lead report signals the change of depth, opener and decision before
   assert.match(link,/BTN/);
   assert.match(link,/BB 過牌/);
 });
+
+test('every family introduction can reopen its hand on the same board with a different opponent, including the reading edition',async()=>{
+  const {studyText}=await import('./study/documents.js');
+  const {readingPage}=await import('./study/reader.js');
+  const {neighbors}=await import('./study/catalog.js');
+  const {toolIndex}=await import('./study/navigation.js');
+  assert.ok(toolIndex().includes('href="#compare-flops"'));
+  assert.ok(studyText('/study').includes('/study/compare-flops.md)'));
+  for(const l of familyLessons){
+    const path='/study/compare-flops/board/c30-BTN/'+l.family+'/ip/'+l.focus+'/'+l.sections[0].followCombo;
+    const edition=studyText('/study/lesson/'+l.id);
+    assert.ok(edition.includes(path+'.md)'),path);
+    assert.ok(readingPage(l,neighbors(l)).includes('href="'+path+'"'),path);
+    assert.ok(studyText(path)?.includes(path+')'),path);
+  }
+});

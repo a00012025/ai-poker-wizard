@@ -36,6 +36,12 @@ import {payout} from './payout.js';
 import {denial} from './denial.js';
 import {smallBlind} from './small-blind.js';
 import {familyLessons} from './families.js';
+import {flopHjLessons} from './flop-hj-lessons.js';
+import {flopFourLessons} from './flop-four-lessons.js';
+import {flopBbLessons} from './flop-bb-lessons.js';
+import {flopDepthLessons} from './flop-depth-lessons.js';
+import {flopBlindLessons} from './flop-blind-lessons.js';
+import {sameFlopLessons} from './same-flop-lessons.js';
 
 import {equalKnockouts} from './knockout-equal.js';
 import {knockoutPatterns} from './knockout-patterns.js';
@@ -71,6 +77,12 @@ const preflopTopics=[
   {name:'第三家面對 3bet',list:[...cold,...coldCourse],summary:'還沒入池就有人再加注，跟進以後，最初開池的人會怎麼做？'},
 ];
 const postflopTopics=[
+  {name:'BTN 對 BB，從 20bb 打到 50bb',list:flopDepthLessons,summary:'翻牌一樣，籌碼變深後，跟著同一手牌看現在要收多少價值，還有哪些轉牌值得等。'},
+  {name:'兩盲單挑，翻前換條路再看翻牌',list:flopBlindLessons,summary:'SB 補盲、BB 加注或 SB 自己開池。同樣是這兩個人，哪些強牌走到了翻牌？'},
+  {name:'同一張翻牌，換一組對手',list:sameFlopLessons,summary:'先固定三張公牌，改變開池位置和翻前對抗。追蹤同一個花色組合，看看誰開始多下注，誰反而過牌。'},
+  {name:'輪到大盲，哪些牌想先打？',list:flopBbLessons,summary:'先看大盲平跟的成本，再拿一手真的會跟的牌，看翻牌對上前位、按鈕和小盲各想怎麼打。'},
+  {name:'HJ 遇到 BTN，平跟和 3bet 差在哪？',list:flopHjLessons,summary:'兩個位置都不變。當 BTN 翻前從平跟換成加注，HJ 過牌還能代表哪些牌？'},
+  {name:'80bb 的 4bet 底池，誰在位置上？',list:flopFourLessons,summary:'CO 和 LJ 都是翻前最後加注的人。換掉跟注者和翻後順序，從四分之一池的價格推到轉牌。'},
   {name:'翻後攻防',list:postflop,summary:'同一面牌，雙方各自帶了哪些牌進來？一路追到轉牌。'},
   {name:'花色與權益',list:suits,summary:'固定牌力，只換一張花色。看看原本擺在一起的牌為什麼突然分開。'},
   {name:'一手牌的勝率怎麼變',list:equityCourse,summary:'把同一手牌放進不同範圍。追蹤一次過牌、一次加注，看看哪一家的強牌被篩掉了。'},

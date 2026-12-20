@@ -1,0 +1,120 @@
+"""A numerical exception never permits bypassing the solver response checks."""
+
+from copy import deepcopy
+
+import pytest
+
+from src.solver.strategy import combo_index_for_hand
+from src.study.replayed_equity import replay_reviewed
+
+BB = 0.533522784629127
+PARAMS = dict(
+    gametype="MTTGeneral",
+    depth=30.125,
+    board="Ah6d4h",
+    preflop_actions="F-F-F-F-F-R2.1-F-R8.2-C",
+    flop_actions="X",
+    turn_actions="",
+)
+
+
+def snapshot():
+    seats = []
+    for name, cards, reach, eq in [
+        ("BB", "AsKc", 0.00002, 0.53352279),
+        ("BTN", "KsQc", 0.8, 0.466464943),
+    ]:
+        i = combo_index_for_hand(cards)
+        row = dict(player={"position": name}, range=[0.0]*1326, hand_eqs=[None]*1326, total_eq=eq)
+        row["range"][i] = reach
+        row["hand_eqs"][i] = eq
+        seats.append(row)
+    return {
+        "game":{"board": "Ah6d4h", "active_position":"BTN"},
+        "action_solutions":[{"action":{"code":"X"}, "evs":[1.45], "strategy":[0.55]}],
+        "players_info":seats,
+    }
+
+
+def calculation(query):
+    assert query == {
+        "board":"Ah6d4h", "players":{"BB":[["AsKc", 0.00002]], "BTN":[["KsQc", 0.8]]}
+    }
+    return {
+        "BB":{"equity":BB, "hands":{"AsKc":BB}},
+        "BTN":{"equity":1-BB, "hands":{"KsQc":1-BB}},
+    }
+
+
+def test_keep_raw_for_replay_and_change_only_showdown_values_in_the_teaching_copy():
+    raw = snapshot()
+    original = deepcopy(raw)
+    result = replay_reviewed(raw, PARAMS, calculation)
+    assert raw == original
+    assert result["action_solutions"] == raw["action_solutions"]
+    assert result["reportedEquity"] == {"BB":0.53352279, "BTN":0.466464943}
+    for source, row, ratio in zip(raw["players_info"], result["players_info"], (BB, 1-BB), strict=True):
+        assert row["range"] == source["range"]
+        assert row["total_eq"] == ratio
+        assert [v for v in row["hand_eqs"] if v is not None] == [ratio]
+
+
+@pytest.mark.parametrize("change", [
+    {"depth":20.125}, {"gametype":"other"}, {"board":"As6d4h"},
+    {"preflop_actions":"R2-C"}, {"flop_actions":"R1.8"}, {"turn_actions":"X"}
+])
+def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(change):
+    raw = snapshot()
+    assert replay_reviewed(raw, PARAMS | change, pytest.fail) is raw
+
+
+def test_a_changed_solver_snapshot_must_be_independently_reviewed_again():
+    raw = snapshot()
+    raw["players_info"][0]["total_eq"] = 0.53352278
+    assert replay_reviewed(raw, PARAMS, pytest.fail) is raw
+
+
+@pytest.mark.parametrize("error", ["missing", "wrong_average", "substitution", "invalid_response", "nan"])
+def test_never_approve_an_incomplete_or_different_enumeration(error):
+    raw = snapshot()
+    if error == "invalid_response":
+        raw["players_info"][0]["hand_eqs"][combo_index_for_hand("AsKc")] = 2
+
+    def wrong(query):
+        r = calculation(query)
+        if error == "wrong_average":
+            r["BB"]["hands"]["AsKc"] = 0.8
+        if error == "substitution":
+            for player, hand in (("BB","AsKc"),("BTN","KsQc")):
+                r[player] = {"equity":0.5,"hands":{hand:0.5}}
+        if error == "missing":
+            r["BTN"]["hands"].clear()
+        if error == "nan":
+            r["BB"]["hands"]["AsKc"]=float("nan")
+        return r
+
+    with pytest.raises(ValueError):
+        replay_reviewed(raw, PARAMS, wrong)
+
+@pytest.mark.integration
+def test_raw_provider_reply_survives_a_verified_checkpoint_and_offline_replay(tmp_path, monkeypatch):
+    from scripts import study_equity
+    from scripts.study_family_points import _Batch, _options
+    from src.study.family_points import Point
+    from scripts.study_equity import cached_solution
+    import json
+
+    raw = snapshot()
+    monkeypatch.setattr(study_equity, "enumerate_showdown", calculation)
+    args = _options(["--fill","--limit","1","--cache-dir",str(tmp_path)])
+    batch = _Batch(args, lambda: lambda params: raw, pytest.fail)
+    point = Point("example", "c30-BB3", "aceWet", {
+        "depth": 30, "board":"Ah6d4h", "gametype":"MTTGeneral",
+        "line": [PARAMS["preflop_actions"],"X",""],
+    },False)
+    publication = batch.fetch(point)
+    assert publication["players_info"][1]["total_eq"] == 1-BB
+    batch.persist(point, publication, point.node)
+    entry = json.loads(study_equity._cache_path(tmp_path, PARAMS).read_text())
+    assert entry["response"] == snapshot()
+    assert cached_solution(tmp_path,**PARAMS) == publication

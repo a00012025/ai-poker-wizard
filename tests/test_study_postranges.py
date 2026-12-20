@@ -46,7 +46,7 @@ def test_postflop_classes_use_reach_weights_and_ignore_blocked_or_unreached_suit
 @pytest.fixture(scope="module")
 def nodes():
     nodes = {}
-    for name in ("nodes", "fourbet", "foundations"):
+    for name in ("nodes", "fourbet", "foundations", "family-points"):
         nodes.update(json.loads((FOLDER / f"{name}.json").read_text()))
     return nodes
 

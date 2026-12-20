@@ -1,5 +1,7 @@
-import {thinRange} from './insights.js';
+import {decisionNote} from './equity-note.js';
 import {actorChart,lessonEquity} from './equity-lines.js';
+import {familyExplorerText} from './family-explorer.js';
+import {compareLesson} from './families.js';
 import {bountyPath,bountyText} from './knockout-lab.js';
 import {solutionsText} from './solutions.js';
 import {boardLessonText} from './board-lesson.js';
@@ -39,7 +41,7 @@ function spot(id,key){
   const rows=strategyRows(n,hand);
   const mix=approximate(n,hand);
   const equity=Object.entries(n.equity);
-  const note=thinRange(n);
+  const note=decisionNote(id);
   const parts=['# '+source(n)+' · '+hand,
     '依座位排列　'+n.positions.map((s,i)=>s+' '+n.stacks[i]+'bb').join(' / '),
     '底池 '+n.pot+'bb，座位標示的是起始碼量。',
@@ -117,6 +119,7 @@ function article(l){
     }
   }
   const m=l.matchup,p=l.pressurePreset;
+  if(l.family||l.flopStudy)parts.push('[比較其他對局與牌面的策略]('+base+'/'+compareLesson(l)+'.md)');
   if(l.family)parts.push(flopText(['flop','30','BTN','ip','families',l.family,'bet']));
   const experiment=experiments[l.id];
   if(experiment){
@@ -150,12 +153,13 @@ export function studyText(path){
         c.list.map(l=>neighbors(l).number+'. ['+l.title+']('+base+'/lesson/'+l.id+'.md)　'+l.aim).join('\n')]),
       '## 進階專題',
       ...[...tracks,{name:'翻牌家族',list:familyLessons}].flatMap(t=>['## '+t.name,t.list.map(l=>'- ['+l.title+']('+base+'/lesson/'+l.id+'.md)').join('\n')]),
-      '## 依位置、碼量與賽制查資料','[解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md)',directory,
+      '## 依位置、碼量與賽制查資料','[解庫目錄]('+base+'/solutions.md) · [PKO 賽程對照]('+base+'/bounty/k11969-BTN/all/enter.md) · [翻牌實例對照]('+base+'/compare-flops.md)',directory,
       '限賽後研究。非盲位開池採 no limp。ICM 和 PKO 只看翻前，翻後限 ChipEV 單挑。'].join('\n\n');
   }
   const parts=path.slice('/study/'.length).split('/');
   const [kind,key,hand]=parts;
   if(kind==='index'&&parts.length===2)return listing(key);
+  if(kind==='compare-flops')return familyExplorerText(parts);
   if(kind==='bounty')return bountyText(parts);
   if(kind==='solutions')return solutionsText(parts);
   if(kind==='flop')return flopText(parts);

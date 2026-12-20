@@ -1,0 +1,67 @@
+"""Reproduce only independently audited exceptions to the HU equity identities."""
+
+from math import isclose
+
+from src.study.equity import _legal_combos
+from src.study.deals import _verify_total
+
+# Each entry locks the unaltered source and the independently enumerated
+# probability. Unknown discrepancies continue to fail the normal validation.
+# BB vs BTN on this flop has 66,798 compatible hands and 990 runouts per pair.
+_REVIEWED = {
+    ("MTTGeneral", 30.125, "F-F-F-F-F-R2.1-F-R8.2-C", "Ah6d4h", "X", ""): (
+        {"BB": 0.53352279, "BTN": 0.466464943},
+        {"BB": 0.533522784629127, "BTN": 0.466477215370873},
+    ),
+}
+_FIELDS = ("gametype", "depth", "preflop_actions", "board", "flop_actions", "turn_actions")
+
+
+def replay_reviewed(raw, params, calculate):
+    review = _REVIEWED.get(tuple(params.get(k) for k in _FIELDS))
+    if not review or not raw:
+        return raw
+    reported, checked = review
+    players = raw["players_info"]
+    pos = [p["player"]["position"] for p in players]
+    if len(pos) != 2 or dict(zip(pos, (p["total_eq"] for p in players), strict=True)) != reported:
+        return raw
+    board = params["board"]
+    if raw["game"]["board"] != board:
+        raise ValueError("Different board for equity replay")
+    hands = {}
+    for seat, player in zip(pos, players, strict=True):
+        hands[seat] = {hand: (i, weight) for i, hand, weight, _ in _legal_combos(player, board)}
+        for i, _ in hands[seat].values():
+            eq = player["hand_eqs"][i]
+            if type(eq) not in (int, float) or not -1e-6 <= eq <= 1.000001:
+                raise ValueError("Invalid provider equity before replay")
+
+    result = calculate({
+        "board": board,
+        "players": {s: [[h, w] for h, (_, w) in rows.items()] for s, rows in hands.items()},
+    })
+    if result.keys() != reported.keys():
+        raise ValueError("Different seats in equity replay")
+    corrected, rows = [], []
+    for seat, player in zip(pos, players, strict=True):
+        recomputed = result[seat]
+        eq = recomputed["equity"]
+        if not isclose(eq, checked[seat], abs_tol=1e-12, rel_tol=0):
+            raise ValueError("The original joint distribution no longer reproduces")
+        values = recomputed["hands"]
+        if values.keys() != hands[seat].keys():
+            raise ValueError("Unmatched hand in equity replay")
+        cells = player["hand_eqs"].copy()
+        row = []
+        for hand, (i, reach) in hands[seat].items():
+            value = values[hand]
+            if type(value) not in (int, float) or not 0 <= value <= 1:
+                raise ValueError("Invalid replay equity")
+            cells[i] = value
+            row.append([hand, reach, value])
+        rows.append(row)
+        corrected.append(dict(player, hand_eqs=cells, total_eq=eq))
+    for i, seat in enumerate(pos):
+        _verify_total(rows[i], rows[1-i], checked[seat])
+    return dict(raw, players_info=corrected, reportedEquity=reported.copy())

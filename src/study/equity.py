@@ -31,14 +31,22 @@ def _legal_combos(player, board):
             yield i, high + low, weight, eq
 
 
-def player_rows(player, board):
-    rows = []
+def player_rows(player, board, *, allow_thin=False):
+    rows, thin = [], []
     for _, combo, weight, eq in _legal_combos(player, board):
-        if weight < DISPLAY_REACH:
+        if weight < DISPLAY_REACH and not allow_thin:
             continue
         if eq is None or not -1e-6 <= eq <= 1.000001:
             raise ValueError("Invalid solver equity")
-        rows.append([combo, int(eq * 100 + 0.5), int(weight * 100 + 0.5)])
+        equity = int(eq * 100 + 0.5)
+        if weight < DISPLAY_REACH:
+            thin.append([combo, equity, weight * 100])
+        else:
+            rows.append([combo, equity, int(weight * 100 + 0.5)])
+    # A rare check can leave the nonacting range entirely below the chart
+    # cutoff. Keep its actual proportions without changing actor decisions.
+    if not rows and thin:
+        rows = thin
     if not rows:
         raise ValueError("Empty solver range")
     return sorted(rows, key=lambda row: row[1])
@@ -140,7 +148,9 @@ def _ranges(solution):
     return {
         p["player"]["position"]: {
             "equity": round(100 * p["total_eq"], 1),
-            "rows": player_rows(p, board),
+            "rows": player_rows(
+                p, board, allow_thin=p["player"]["position"] != solution["game"]["active_position"]
+            ),
         }
         for p in solution["players_info"]
     }
@@ -299,6 +309,8 @@ def build_equity(sources, fetch, *, missing=None):
                 full = extend_decision(node, full)
             exports[name][key] = full
             charts[key] = _equity_point(full, players)
+            if "reportedEquity" in solution:
+                charts[key]["reportedEquity"] = solution["reportedEquity"]
             if key in examples:
                 suits[key] = _suit_actions(key, full["actor"], solution, examples[key])
     return {
