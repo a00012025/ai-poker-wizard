@@ -1,10 +1,27 @@
-"""Serial pacing for offline teaching-report exports only."""
+"""Serial pacing for study exports and safe reporting of server delays."""
 
 import time
+from email.utils import parsedate_to_datetime
+from math import ceil
 
 from requests import HTTPError
 from urllib3.exceptions import InvalidHeader
 from urllib3.util.retry import Retry
+
+
+def retry_after(response):
+    """Show the server's delay, not urllib3's capped automatic retry delay."""
+    value = response.headers.get("Retry-After", "").strip()
+    if not value:
+        return None
+    try:
+        if value.isascii() and value.isdecimal():
+            return int(value)
+        deadline = parsedate_to_datetime(value)
+        if deadline.tzinfo is not None:
+            return max(0, ceil(deadline.timestamp() - time.time()))
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
 
 
 def paced(fetch, *, wait=time.sleep, notify=None, interval=3, stop_on_429=False):

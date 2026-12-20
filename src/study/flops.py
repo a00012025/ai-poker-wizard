@@ -7,7 +7,7 @@ from itertools import permutations
 from src.gtow.solution_url import build_solution_url
 from src.hands.position_constants import POSITION_ORDERS
 from src.post_session.aggregate_report import _flop_key
-from src.post_session.live_gtow import ReportSpot
+from src.post_session.live_gtow import ProviderAccessDenied, ReportSpot
 
 RANKS = "23456789TJQKA"
 
@@ -171,6 +171,8 @@ def report(source, owner, depth, position, checked):
         flop_actions="X" if checked else "",
     )
     data = source.aggregate_report(owner, spot, limit=1755)
+    if data["status"] == "access_denied":
+        raise ProviderAccessDenied()
     actor = position if checked else "BB"
     if (
         data["status"] != "ok"
