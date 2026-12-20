@@ -1,0 +1,389 @@
+"""Eight-handed regular final tables and their exact Single Size ChipEV controls."""
+
+from dataclasses import dataclass
+from math import fsum, isclose, isfinite
+
+from src.hands.position_constants import POSITION_ORDER
+from src.solver.tree_policy import SINGLE_SIZE_GAMETYPE
+from src.study.branches import Branch, _actor
+from src.study.cold_actions import (
+    ColdQueue,
+    State,
+    _bb_option,
+    _check_details,
+    _check_game,
+    _check_menu,
+    _check_node,
+)
+from src.study.depths import permits_open
+from src.study.expand_tables import (
+    Table,
+    _exact,
+    merge_details,
+    prior_numbers,
+    published_task,
+)
+from src.study.lines import hu_path
+from src.study.open_defences import _full_range
+
+SEATS = POSITION_ORDER[:-1]
+KEY = {"UTG", "CO", "BTN", "SB"}
+SCOPES = ("open", "key", "defend", "all")
+
+
+@dataclass(frozen=True)
+class Match:
+    icm: Table
+    chip: Table | None
+    shape: str
+
+
+def _matrix(table):
+    for name in ("bf", "rp"):
+        values = table[name]
+        if len(values) != 64 or any(
+            v is not None if i % 9 == 0 else v is None or not isfinite(v)
+            for i, v in enumerate(values)
+        ):
+            raise ValueError(f"Incomplete {name} at {table['id']}")
+
+
+def pairings(catalogue, pressure):
+    """Keep every pressure table. Never infer a control from a rotation or average."""
+    by_path, ids = {}, set()
+    for group in catalogue:
+        for row in group["solutions"]:
+            key = group["gametype"], tuple(row["stacks"])
+            if key in by_path or row["id"] in ids:
+                raise ValueError(f"Ambiguous exact table {row['id']}")
+            ids.add(row["id"])
+            by_path[key] = group, row
+    result = []
+    seen = set()
+    for source in pressure:
+        if source["stage"] != "FT":
+            continue
+        _matrix(source)
+        tid, field, stacks = source["id"], source["field"], tuple(source["stacks"])
+        tree = f"MTTGeneral_ICM8m{field}PTFT"
+        if (
+            tid in seen
+            or field not in (200, 1000)
+            or source["remaining"] != 8
+            or len(stacks) != 8
+            or any(not isfinite(d) or d <= 0 for d in stacks)
+            or (tree, stacks) not in by_path
+        ):
+            raise ValueError(f"Invalid pressure source {tid}")
+        seen.add(tid)
+        group, row = by_path[tree, stacks]
+        if (
+            f"t{row['id']}" != tid
+            or row["shape"] != source["shape"]
+            or row.get("limps")
+            or group["size"] != "single"
+            or group["mode"] != "ICM"
+            or group["field"] != field
+            or group["remaining"] != 8
+        ):
+            raise ValueError(f"Wrong final table {tid}")
+        icm = Table(row["id"], str(field), tree, stacks, "ICM", "FT")
+        control = by_path.get((SINGLE_SIZE_GAMETYPE, stacks))
+        chip = None
+        if control:
+            group, row = control
+            if (
+                group["mode"] != "ChipEV"
+                or group["size"] != "single"
+                or group["field"] is not None
+                or group["remaining"] is not None
+                or row.get("limps")
+            ):
+                raise ValueError(f"Incorrect control for {tid}")
+            chip = Table(row["id"], "chip", SINGLE_SIZE_GAMETYPE, stacks, "ChipEV", "")
+        result.append(Match(icm, chip, source["shape"]))
+    return result
+
+
+def select(matches, *, tables=(), fields=(), mode="both", matched=False, shapes=()):
+    """Selections use ICM IDs even for a comparison restricted to ChipEV."""
+    result = {}
+    seen = set()
+    for match in matches:
+        icm, chip = match.icm, match.chip
+        if (
+            (tables and icm.id not in tables)
+            or (fields and int(icm.tier) not in fields)
+            or (shapes and match.shape not in shapes)
+            or ((matched or mode == "chip") and not chip)
+        ):
+            continue
+        seen.add(icm.id)
+        if mode != "chip":
+            result[icm.id] = icm
+        if mode != "icm" and chip:
+            result[chip.id] = chip
+    if not result or set(tables or ()) - seen:
+        raise ValueError("No matching final table for this selection")
+    return list(result.values())
+
+
+def _conditional(task, rows):
+    # A few older FT solutions report BB's normalized action probabilities
+    # after a limp, even for 32o with reach 0.9953. Require the whole source
+    # to follow that convention. Never rescale a single hand to make it fit.
+    return _bb_option(task.actor, task.line) and all(
+        isclose(fsum(column), 1, abs_tol=1e-7) for column in zip(*rows, strict=True)
+    )
+
+
+def _offers(node):
+    """Use actual investment to compare prices, native code for each solver route."""
+    offers = {}
+    for action in node["actions"]:
+        code = action["code"]
+        if not action["freq"] or code == "F":
+            continue
+        if code == "C" and node["actor"] == "SB":
+            amount = 1
+        elif code.startswith("R"):
+            # The same 10bb SB shove is R10 in 17636 and RAI in 8026.
+            amount = node["depth"] if code == "RAI" else float(code[1:])
+        else:
+            raise ValueError(f"Invalid first-in option for {node['actor']}")
+        key = amount, action["jam"]
+        if key in offers:
+            raise ValueError(f"Ambiguous first-in price for {node['actor']}")
+        offers[key] = code
+    return offers
+
+
+def _validate(table, task, node, parent, *, complete):
+    # FT opens include 2.1bb, 2.3bb, a raise just short of all in, or jam only.
+    _check_node(table, task, node, parent, full=False, require_min_open=False)
+    if complete:
+        option = _bb_option(task.actor, task.line)
+        if not option:
+            _full_range(task, node)
+        elif len(node["hands"]) != 169:
+            raise ValueError(f"Incomplete BB option at {task.id}")
+        conditional = option and all(
+            abs(fsum(row["freq"]) - 1) <= len(row["freq"]) * 0.000005 + 1e-7
+            for row in node["hands"].values()
+        )
+        _check_details(task, node, conditional=conditional)
+
+
+class FinalQueue(ColdQueue):
+    """First-in and first defence only. A missing opening never implies a 2bb price."""
+
+    def __init__(self, tables, base):
+        super().__init__(tables, base)
+        self._checked = set()
+        self._original = set(base)
+
+    def _slot(self, t, name, line, prior):
+        path = t.tree, t.stacks, line
+        existing = self.index.get(path)
+        key = existing or f"ft-{t.id}-{name}".replace(".", "p")
+        if not existing and (key in self.nodes or key in self._original):
+            raise ValueError(f"Conflicting FT identifier {key}")
+        note = ""
+        parent = None
+        if prior:
+            if prior.id not in self.nodes:
+                return State(t, key, "blocked", note=prior.id)
+            edge = line[len(prior.task.line) :].lstrip("-")
+            active, note = self._edge(t, prior, edge)
+            if not active:
+                if existing:
+                    raise ValueError(f"Invalid fold before {key}: {note}")
+                return State(t, key, "unreachable", note=note)
+            parent = prior.id
+        if existing:
+            node = self.nodes[key]
+            parent = self.nodes.get(node["parent"])
+            task = published_task(t, key, node, parent)
+            if key not in self._checked:
+                _validate(t, task, node, parent, complete=len(node["hands"]) == 169)
+                self._checked.add(key)
+            status = (
+                "saved"
+                if key in self.output
+                else ("existing" if len(node["hands"]) == 169 else "partial")
+            )
+        else:
+            task = Branch(
+                t.tier, parent, t.tree, t.stacks, line, _actor(line), key, (t.id,)
+            )
+            status = "unreachable" if key in self.rejected else "pending"
+            note = self.rejected.get(key, note)
+        return State(t, key, status, task, note)
+
+    def _defend(self, roots, seat, *, key):
+        if key and seat not in KEY:
+            return
+        root = roots[0]
+        if root.id not in self.nodes:
+            t = root.table
+            yield (State(t, f"ft-{t.id}-{seat}-responses", "blocked", note=root.id),)
+            return
+        menus = [_offers(self.nodes[r.id]) for r in roots]
+        for price in menus[0]:
+            if any(price not in menu for menu in menus[1:]):
+                continue
+            for actor in POSITION_ORDER[POSITION_ORDER.index(seat) + 1 :]:
+                if key and actor not in ("SB", "BB"):
+                    continue
+                yield tuple(
+                    self._slot(
+                        r.table,
+                        f"{seat}-{actor}-{menu[price]}",
+                        hu_path(seat, actor, [menu[price]]),
+                        r,
+                    )
+                    for r, menu in zip(roots, menus, strict=True)
+                )
+
+    def _paired(self, scope, pairs, tables, openers, actors):
+        """Yield adjacent decisions at a verified common price, including rare opens."""
+        if scope not in ("key", "defend"):
+            raise ValueError("Matching a price requires a first defence")
+        emitted = set()
+        for pair in pairs:
+            if not pair.chip or pair.chip.stacks != pair.icm.stacks:
+                raise ValueError("No exact ChipEV match")
+            a = self.schedule(tables=[pair.icm.id])
+            b = self.schedule(tables=[pair.chip.id])
+            for seat, left, right in zip(SEATS, a, b, strict=True):
+                if openers and seat not in openers:
+                    continue
+                roots = left, right
+                if any(s.status not in ("saved", "existing") for s in roots):
+                    continue
+                for lines in self._defend(roots, seat, key=scope == "key"):
+                    if any(s.status == "unreachable" for s in lines):
+                        continue
+                    if actors and lines[0].task.actor not in actors:
+                        continue
+                    for s in lines:
+                        if any(row.id in self.rejected for row in lines):
+                            break
+                        if s.id not in emitted and (not tables or s.table.id in tables):
+                            emitted.add(s.id)
+                            yield s
+
+    def schedule(self, *, scope="open", tables=(), openers=(), actors=(), pairs=None):
+        if pairs is not None:
+            yield from self._paired(scope, pairs, tables, openers, actors)
+            return
+        for t in self.tables:
+            if tables and t.id not in tables:
+                continue
+            prior = None
+            for i, seat in enumerate(SEATS):
+                prior = self._slot(t, seat, "-".join(["F"] * i), prior)
+                if openers and seat not in openers:
+                    continue
+                if scope in ("all", "open") and (not actors or seat in actors):
+                    yield prior
+                if scope != "open":
+                    for (state,) in self._defend((prior,), seat, key=scope == "key"):
+                        if not actors or not state.task or state.task.actor in actors:
+                            yield state
+
+    def resolve(self, task, raw):
+        (tid,) = task.priority
+        valid = next(
+            (
+                s
+                for s in self.schedule(scope="all", tables=[tid])
+                if s.task == task and s.status in ("partial", "pending")
+            ),
+            None,
+        )
+        if not valid:
+            raise ValueError(f"Unscheduled FT decision {task.id}")
+        t, key = valid.table, task.id
+        old = self.nodes.get(key)
+        reason = None
+        if not raw:
+            raise ValueError(f"No exact solution at {key}")
+        if raw.get("warning") == "ZERO_RANGE":
+            if raw.get("game"):
+                _check_game(t, task, {**raw, "warning": None})
+            reason = "ZERO_RANGE"
+        else:
+            conditional = _conditional(
+                task, [s["strategy"] for s in raw["action_solutions"]]
+            )
+            node, _ = self._read(t, task, raw, conditional=conditional)
+            if (
+                not task.line.strip("F-")
+                and task.actor != "SB"
+                and not permits_open(node["actions"])
+            ):
+                _check_menu(task, node)
+                _check_details(task, node)
+                reason = "LIMP"
+            else:
+                if old:
+                    node = merge_details(key, old, prior_numbers(old, node))
+                _validate(t, task, node, self.nodes.get(task.parent), complete=True)
+        if reason:
+            if old:
+                raise ValueError(
+                    f"Published FT decision unavailable at {key}: {reason}"
+                )
+            self.rejected[key] = reason
+            return reason
+        self.nodes[key] = self.output[key] = node
+        self.index[task.path] = key
+        self._checked.add(key)
+        try:
+            # A new first defender can rule out a previously recorded fold.
+            list(self.schedule(scope="all", tables=[tid]))
+        except Exception:
+            self.output.pop(key)
+            self._checked.discard(key)
+            if old:
+                self.nodes[key] = old
+            else:
+                self.nodes.pop(key)
+                self.index.pop(task.path)
+            raise
+        return node
+
+    def export(self):
+        return {
+            "new": {k: v for k, v in self.output.items() if k not in self._original},
+            "expanded": {k: v for k, v in self.output.items() if k in self._original},
+            "excluded": self.rejected,
+        }
+
+    def replay(self, records, previous, *, read):
+        checked = set()
+        for s in self.schedule(scope="all"):
+            if s.id not in records:
+                continue
+            record = read(records[s.id])
+            if not s.task or s.task.params != record["params"]:
+                raise ValueError(f"Stale replay at {s.id}")
+            self.resolve(s.task, record["response"])
+            checked.add(s.id)
+        if checked != records.keys():
+            raise ValueError("Unknown or blocked final table replay")
+        if previous is not None:
+            current = self.export()
+            if not isinstance(previous, dict) or previous.keys() != current.keys():
+                raise ValueError("Unexpected FT checkpoint format")
+            for group, rows in previous.items():
+                if not isinstance(rows, dict):
+                    raise TypeError("Unexpected FT checkpoint group")
+                for key, node in rows.items():
+                    if key not in current[group] or _exact(
+                        current[group][key]
+                    ) != _exact(node):
+                        raise ValueError(
+                            f"Staged export no longer matches replay at {key}"
+                        )
