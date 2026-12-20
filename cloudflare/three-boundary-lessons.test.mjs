@@ -6,7 +6,7 @@ import deals from './study/deals.json' with {type:'json'};
 import outcomes from './study/reply-equity.json' with {type:'json'};
 import {lessonEquity} from './study/equity-lines.js';
 import {replySizes} from './study/reply-sizes.js';
-import {threeBoundaryLessons} from './study/three-boundary-lessons.js';
+import {threeBoundaryLessons} from './study/content/flop/three-boundary-lessons.js';
 
 const kb='c30-BB3-Ks7d2h-vs-R4p5',kh='hj3-Ks7d2h-X-vs-R3p8';
 const qb='c30-BB3-QhQd6h-vs-R4p5',qh='hj3-QhQd6h-X-vs-R3p8';

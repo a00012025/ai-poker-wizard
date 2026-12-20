@@ -112,8 +112,8 @@ test('the public document carries the decision, a comparable suit, the cost and 
 
 test('the postflop curriculum links to the full seven-lesson series and preserves the first suit in its tool',async()=>{
   const {tracks}=await import('./study/catalog.js');
-  const {followUps}=await import('./study/curriculum.js');
-  const {suitlineLessons}=await import('./study/suitline-lessons.js');
+  const {followUps}=await import('./study/content/core/index.js');
+  const {suitlineLessons}=await import('./study/content/flop/suitline-lessons.js');
   const {lessonEquity}=await import('./study/equity-lines.js');
   const topic=tracks.find(t=>t.list.includes(suitlineLessons[0]));
   assert.ok(topic);

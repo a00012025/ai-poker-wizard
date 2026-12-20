@@ -1,0 +1,82 @@
+import {betBoundaryLessons} from './bet-boundary-lessons.js';
+import {contrasts} from './contrasts.js';
+import {dealLessons} from './deal-lessons.js';
+import {deepReplyLessons} from './deep-reply-lessons.js';
+import {drawResponseLessons} from './draw-response-lessons.js';
+import {equityCourse} from './equity-course.js';
+import {familyLessons} from './family-lessons.js';
+import {flopBbLessons} from './flop-bb-lessons.js';
+import {flopBlindLessons} from './flop-blind-lessons.js';
+import {flopDepthLessons} from './flop-depth-lessons.js';
+import {flopFourLessons} from './flop-four-lessons.js';
+import {flopHjLessons} from './flop-hj-lessons.js';
+import {fourBoundaryLessons} from './four-boundary-lessons.js';
+import {fourbet} from './fourbet.js';
+import {leadResponseLessons} from './lead-response-lessons.js';
+import {openBoundaryLessons} from './open-boundary-lessons.js';
+import {pairedResponseLessons} from './paired-response-lessons.js';
+import {postflop} from './postflop.js';
+import {postrangeLessons} from './postrange-lessons.js';
+import {replyLessons} from './reply-lessons.js';
+import {reportCourse} from './report-course.js';
+import {sameFlopLessons} from './same-flop-lessons.js';
+import {suitlineLessons} from './suitline-lessons.js';
+import {suits} from './suits.js';
+import {textureCourse} from './texture-course.js';
+import {threeBoundaryLessons} from './three-boundary-lessons.js';
+
+export const route={key:'flop',label:'翻牌',hint:'牌面、權益與尺寸',art:'cards',
+  title:'同一張翻牌，誰更想下注？',intro:'先辨認牌面家族，再固定三張牌，換位置和底池，比較兩家帶到翻牌的範圍。'};
+
+export const topics=[
+  {key:'families',href:'#families',list:familyLessons,
+    name:'翻牌家族',summary:'逐組看牌面結構如何改變兩家範圍。'},
+  {key:'flop-depth-tens',list:flopDepthLessons,
+    name:'BTN 對 BB，從 20bb 打到 50bb',summary:'翻牌一樣，籌碼變深後，跟著同一手牌看現在要收多少價值，還有哪些轉牌值得等。'},
+  {key:'blind-flop-ace',list:flopBlindLessons,
+    name:'兩盲單挑，翻前換條路再看翻牌',summary:'SB 補盲、BB 加注或 SB 自己開池。同樣是這兩個人，哪些強牌走到了翻牌？'},
+  {key:'same-flop-jack',list:sameFlopLessons,
+    name:'同一張翻牌，換一組對手',summary:'先固定三張公牌，改變開池位置和翻前對抗。追蹤同一個花色組合，看看誰開始多下注，誰反而過牌。'},
+  {key:'bb-flop-price',list:flopBbLessons,
+    name:'輪到大盲，哪些牌想先打？',summary:'先看大盲平跟的成本，再拿一手真的會跟的牌，看翻牌對上前位、按鈕和小盲各想怎麼打。'},
+  {key:'hj-ace',list:flopHjLessons,
+    name:'HJ 遇到 BTN，平跟和 3bet 差在哪？',summary:'兩個位置都不變。當 BTN 翻前從平跟換成加注，HJ 過牌還能代表哪些牌？'},
+  {key:'flop-four-price',list:flopFourLessons,
+    name:'80bb 的 4bet 底池，誰在位置上？',summary:'CO 和 LJ 都是翻前最後加注的人。換掉跟注者和翻後順序，從四分之一池的價格推到轉牌。'},
+  {key:'post-position',heading:'範圍與權益',list:postflop,
+    name:'翻後攻防',summary:'同一面牌，雙方各自帶了哪些牌進來？一路追到轉牌。'},
+  {key:'suit-queens',list:suits,
+    name:'花色與權益',summary:'固定牌力，只換一張花色。看看原本擺在一起的牌為什麼突然分開。'},
+  {key:'equity-middle',list:equityCourse,
+    name:'一手牌的勝率怎麼變',summary:'把同一手牌放進不同範圍。追蹤一次過牌、一次加注，看看哪一家的強牌被篩掉了。'},
+  {key:'utg-caller',list:contrasts,
+    name:'位置與主動權',summary:'固定開池者，追到冷跟、3bet 與 4bet 之後，誰還有理由繼續打？'},
+  {key:'postrange-connect',list:postrangeLessons,
+    name:'從權益到行動',summary:'翻牌中了對子，該收價值還是保留攤牌？看同一手牌換個花色、底池或轉牌，哪些組合改變了雙方的決定。'},
+  {key:'suitline-spade-ten',list:suitlineLessons,
+    name:'拆開花色追到轉牌',summary:'從頂對的加注拆到轉牌的取價。沿著同一組底牌，區分多了哪些勝張、擋掉哪些跟注，以及這手牌到底還剩多少。'},
+  {key:'reply-faces',heading:'下注後的回應',list:replyLessons,
+    name:'下注後，哪些牌會留下來',summary:'把對手的範圍分成棄牌、跟注和加注。看這一注能讓哪些牌放棄勝率，被跟以後還贏哪些牌，碰到加注又剩下多少機會。'},
+  {key:'boundary-tens',list:betBoundaryLessons,
+    name:'同一手牌，多打一些能趕走誰？',summary:'在 A64 拿 TT、在 J97 拿 QT，打大一點，對手多蓋哪些牌？再看被跟注或加注時，手上的勝率還剩多少。'},
+  {key:'open-boundary-k72',list:[openBoundaryLessons[0],threeBoundaryLessons[0],fourBoundaryLessons[0]],
+    name:'K72 彩虹面，從開池到 4bet',summary:'固定 K♠️7🔷2❤️，先看誰拿高牌付錢。再把底池換大，追到 QQ 碰上加注還能贏誰。'},
+  {key:'open-boundary-qq6',list:[openBoundaryLessons[1],threeBoundaryLessons[1],fourBoundaryLessons[1]],
+    name:'QQ6 雙紅心，從開池到 4bet',summary:'Q❤️Q🔷6❤️ 上，紅心放在哪一張才有利？從大盲的 A 高，一路看 AK 面對全下的跟注門檻。'},
+  {key:'reply-jack-eights',list:pairedResponseLessons,
+    name:'小注碰上成對面與單色面',summary:'大盲面對同樣兩成池的小注，為什麼在 J88 上更常加注，也更常棄牌？再換到三張黑桃，拆開兩個一模一樣的跟注率。'},
+  {key:'draw-aces',list:drawResponseLessons,
+    name:'加注大小透露了什麼',summary:'先看 A64 的兩對怎麼抗衡大注，再看 J97 上的 AJ 被加多大還有勝率。最後替兩頭順換一張紅心，觀察大盲願意投入多少籌碼。'},
+  {key:'lead-straight',list:leadResponseLessons,
+    name:'765 上誰先下注，另一家怎麼接？',summary:'大盲拿小順先打，BTN 的加注裡有哪些牌？看完 20bb 直接推和 K 高跟注的條件，再換大盲過牌，觀察 BTN 多打 1.25bb 會讓哪些牌改變打法。'},
+  {key:'deep-reply-kings',list:deepReplyLessons,
+    name:'80bb 4bet 底池，從小注到全下',summary:'從 CO 和 BTN、LJ 和小盲兩條線出發。回到 A 高面和三連面，算出哪幾手牌能打第二槍，哪幾手能接轉牌的全下。'},
+  {key:'deal-total',heading:'從組合讀懂報表',list:dealLessons,
+    name:'兩家範圍怎麼配成一副牌',summary:'從兩家的平均勝率加起來有 108% 開始。把範圍拆成實際花色，扣掉不可能同時發出的牌，再看哪一家的強牌多、哪一家的勝率被高估。'},
+  {key:'bvb-trips',list:textureCourse,
+    name:'同一組翻牌，換個位置',summary:'從兩盲到前位交手，先還原翻前的組合，再對照 SRP、3bet 和 4bet 底池裡的下注頻率。'},
+  {key:'report-first-size',list:reportCourse,
+    name:'跨碼量讀翻牌報表',summary:'固定位置和牌面家族，對照不同深度的範圍與下注。從盲注戰看到 4bet 底池。'},
+  {key:'four-range',list:fourbet,
+    name:'4bet 底池',summary:'在還有後手的 4bet pot，追到兩家各自帶了什麼牌走到 Turn。'},
+];

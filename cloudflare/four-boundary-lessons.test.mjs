@@ -7,8 +7,8 @@ import thin from './study/thin-replies.json' with {type:'json'};
 import {lessonEquity,equityPath} from './study/equity-lines.js';
 import {replySizes} from './study/reply-sizes.js';
 import {showdownRates} from './study/runout.js';
-import {flopFourLessons} from './study/flop-four-lessons.js';
-import {fourBoundaryLessons as lessons} from './study/four-boundary-lessons.js';
+import {flopFourLessons} from './study/content/flop/flop-four-lessons.js';
+import {fourBoundaryLessons as lessons} from './study/content/flop/four-boundary-lessons.js';
 
 const prices=board=>['f80-co-btn-'+board+'-vs-R11p1','f80-lj-sb-'+board+'-X-vs-R11p5'];
 const kings=prices('Ks7d2h'),queens=prices('QhQd6h');

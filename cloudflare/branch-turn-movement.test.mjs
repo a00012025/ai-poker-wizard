@@ -4,7 +4,7 @@ import nodes from './study/data.js';
 import {turnView} from './study/turn-study.js';
 import {turnContext} from './study/turn-context.js';
 import {lessonEquity} from './study/equity-lines.js';
-import {branchTurnMovement} from './study/branch-turn-movement.js';
+import {branchTurnMovement} from './study/content/turn/branch-turn-movement.js';
 
 const samples=[
   ['flush','c30-BTN-7d6c5c-vs-R1p9-C-2h-X','c30-BTN-7d6c5c-vs-R1p9-C-9c-X','8s5s','85s','card',

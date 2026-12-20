@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {blinds} from './study/blinds.js';
-import {squeeze} from './study/squeeze.js';
-import {cold} from './study/cold.js';
-import {coldCourse} from './study/cold-course.js';
+import {blinds} from './study/content/preflop/blinds.js';
+import {squeeze} from './study/content/preflop/squeeze.js';
+import {cold} from './study/content/preflop/cold.js';
+import {coldCourse} from './study/content/preflop/cold-course.js';
 
 function verify(lessons,checks){
   for(const [id,index,unit,expected,nodes] of checks){

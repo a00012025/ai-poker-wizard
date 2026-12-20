@@ -6,7 +6,7 @@ import showdown from './study/showdown.json' with {type:'json'};
 import {classes} from './study/hand-classes.js';
 import {thirdIds,thirdText} from './study/third.js';
 import {readingPage,readerData} from './study/reader.js';
-import {thirdEighteen} from './study/third-eighteen.js';
+import {thirdEighteen} from './study/content/icm/third-eighteen.js';
 
 const lesson=name=>thirdEighteen.find(l=>l.id==='third-eighteen-'+name);
 const rows=(name,i)=>lesson(name).sections[i].chart.rows.map(([,x])=>x);

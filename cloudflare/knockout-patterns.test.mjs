@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
-import {knockoutPatterns} from './study/knockout-patterns.js';
+import {knockoutPatterns} from './study/content/pko/knockout-patterns.js';
 
 function lesson(id){
   const found=knockoutPatterns.find(l=>l.id===id);

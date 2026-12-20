@@ -6,7 +6,7 @@ import {classes,handClass,ranks} from './study/hand-classes.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import {approachText} from './study/approach-text.js';
 import {lessonSequence,lessonExample} from './study/learning.js';
-import {approachBoundaries} from './study/approach-boundaries.js';
+import {approachBoundaries} from './study/content/icm/approach-boundaries.js';
 
 const lesson=k=>approachBoundaries.find(l=>l.id==='approach-boundaries-'+k);
 const figures=k=>lesson(k).sections.map(({chart})=>chart.rows.map(([,v])=>v));

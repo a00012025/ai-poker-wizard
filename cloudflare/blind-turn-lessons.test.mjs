@@ -4,7 +4,7 @@ import deals from './study/deals.json' with {type:'json'};
 import decisions from './study/suit-decisions.json' with {type:'json'};
 import {showdownRates} from './study/runout.js';
 import {lessonEquity} from './study/equity-lines.js';
-import {blindTurnLessons} from './study/blind-turn-lessons.js';
+import {blindTurnLessons} from './study/content/turn/blind-turn-lessons.js';
 
 const king='c30-SB-Ad6s2h-B-C-9c-X',larger='c30-SB-Ad6s2h-vs-R4-C-9c-X';
 const straight='c30-SB-7d6c5c-X-vs-R4-C-9c',checked='c30-SB-7d6c5c-X-X-9c';

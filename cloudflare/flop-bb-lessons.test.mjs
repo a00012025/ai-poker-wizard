@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {flopBbLessons} from './study/flop-bb-lessons.js';
+import {flopBbLessons} from './study/content/flop/flop-bb-lessons.js';
 import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {familyBoards,familyCompare} from './study/family-compare.js';
 import {suitDecision} from './study/suit-decisions.js';

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {pairedResponseLessons as lessons} from './study/paired-response-lessons.js';
-import {replyLessons} from './study/reply-lessons.js';
-import {deepReplyLessons} from './study/deep-reply-lessons.js';
+import {pairedResponseLessons as lessons} from './study/content/flop/paired-response-lessons.js';
+import {replyLessons} from './study/content/flop/reply-lessons.js';
+import {deepReplyLessons} from './study/content/flop/deep-reply-lessons.js';
 import nodes from './study/data.js';
 import deals from './study/deals.json' with {type:'json'};
 import prices from './study/priced-replies.json' with {type:'json'};

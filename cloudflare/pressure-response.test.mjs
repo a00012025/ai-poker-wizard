@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cold} from './study/cold.js';
-import {coldCourse} from './study/cold-course.js';
-import {squeeze} from './study/squeeze.js';
+import {cold} from './study/content/preflop/cold.js';
+import {coldCourse} from './study/content/preflop/cold-course.js';
+import {squeeze} from './study/content/preflop/squeeze.js';
 import {focusHand} from './study/learning.js';
 import nodes from './study/data.js';
 

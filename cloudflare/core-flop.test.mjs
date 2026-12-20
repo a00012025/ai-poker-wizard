@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {flopCourse} from './study/core-flop.js';
+import {flopCourse} from './study/content/core/core-flop.js';
 import {coreNotes} from './study/core-notes.js';
 
 const starts = {

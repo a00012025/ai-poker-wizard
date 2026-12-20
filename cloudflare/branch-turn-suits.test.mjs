@@ -9,7 +9,7 @@ import {readerData} from './study/reader.js';
 import {turnContext} from './study/turn-context.js';
 import {turnView} from './study/turn-study.js';
 import {madeCategory,showdownRates} from './study/runout.js';
-import {branchTurnSuits} from './study/branch-turn-suits.js';
+import {branchTurnSuits} from './study/content/turn/branch-turn-suits.js';
 
 const spade='c30-BTN-Ks7s2s',heart='c30-BTN-KhTd5h';
 const paid=s=>s+'-X-vs-R1p15';

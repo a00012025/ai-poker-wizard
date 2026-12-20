@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachEvenEarly} from './study/approach-even-early.js';
+import {approachEvenEarly} from './study/content/icm/approach-even-early.js';
 import nodes from './study/data.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import {thirdIds} from './study/third.js';

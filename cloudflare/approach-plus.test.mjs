@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachPlus} from './study/approach-plus.js';
+import {approachPlus} from './study/content/icm/approach-plus.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import {approachText} from './study/approach-text.js';
 import {lessonSequence,lessonExample} from './study/learning.js';

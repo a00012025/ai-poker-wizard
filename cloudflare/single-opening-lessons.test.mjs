@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {singleOpeningLessons} from './study/single-opening-lessons.js';
+import {singleOpeningLessons} from './study/content/preflop/single-opening-lessons.js';
 import {ladderText} from './study/ladder.js';
 import {ladderPath} from './study/opening-book.js';
 import nodes from './study/data.js';

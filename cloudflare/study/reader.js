@@ -4,7 +4,7 @@ import {boardLesson,boardViews} from './board-lesson.js';
 import nodes from './data.js';
 import {experiments} from './experiments.js';
 import {openingTrack,core,neighbors} from './catalog.js';
-import {pad} from './curriculum.js';
+import {pad} from './content/core/index.js';
 import {articleLink,icon} from './navigation.js';
 import {tableMarkup} from './table.js';
 import {openingState,openingMap,depthFigure,exampleRows} from './opening.js';

@@ -8,7 +8,7 @@ import {replySizes} from './study/reply-sizes.js';
 import {showdownRates} from './study/runout.js';
 import {suitDecision,suitDecisions} from './study/suit-decisions.js';
 import thin from './study/thin-replies.json' with {type:'json'};
-import {turnPriceBlinds as lessons} from './study/turn-price-blinds.js';
+import {turnPriceBlinds as lessons} from './study/content/turn/turn-price-blinds.js';
 
 const srp='F-F-F-F-F-F-R3.5-C',iso='F-F-F-F-F-F-C-R3.5-C',limp='F-F-F-F-F-F-C-X';
 const dry='Ad6s2h9c',wet='7d6c5c9c';

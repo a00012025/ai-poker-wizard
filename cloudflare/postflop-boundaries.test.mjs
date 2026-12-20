@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {postflop} from './study/postflop.js';
+import {postflop} from './study/content/flop/postflop.js';
 import {boardText} from './study/notation.js';
 import {jointDeal} from './study/deal-mass.js';
 import {handClass} from './study/hand-classes.js';

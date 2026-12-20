@@ -28,7 +28,7 @@ function move(id,c,code){
 }
 
 async function chapters(){
-  return (await import('./study/hijack-turn-lessons.js')).hijackTurnLessons;
+  return (await import('./study/content/turn/hijack-turn-lessons.js')).hijackTurnLessons;
 }
 async function numbers(key){
   const l=(await chapters()).find(l=>l.id==='hijack-turn-'+key);

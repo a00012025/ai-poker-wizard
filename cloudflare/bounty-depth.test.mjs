@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bountyCourse} from './study/bounty-course.js';
-import {payout} from './study/payout.js';
-import {blinds} from './study/blinds.js';
+import {bountyCourse} from './study/content/pko/bounty-course.js';
+import {payout} from './study/content/pko/payout.js';
+import {blinds} from './study/content/preflop/blinds.js';
 import nodes from './study/data.js';
 
 const lessons=[...bountyCourse,payout.find(l=>l.id==='pko-cover'),blinds.find(l=>l.id==='blind-bounty')];

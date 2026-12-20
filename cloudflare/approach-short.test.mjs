@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachShort as lessons} from './study/approach-short.js';
+import {approachShort as lessons} from './study/content/icm/approach-short.js';
 import nodes from './study/data.js';
 import tables from './study/icm.json' with {type:'json'};
 import {classes,ranks,handClass} from './study/hand-classes.js';

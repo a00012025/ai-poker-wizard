@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deepReraises} from './study/deep-reraises.js';
+import {deepReraises} from './study/content/preflop/deep-reraises.js';
 import nodes from './study/data.js';
 import {opposition} from './study/opposition.js';
 

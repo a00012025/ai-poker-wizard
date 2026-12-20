@@ -7,7 +7,7 @@ import {events} from './study/notation.js';
 import {thirdIds} from './study/third.js';
 import {replyPrice} from './study/third-replies.js';
 
-import {returnBounty} from './study/return-bounty.js';
+import {returnBounty} from './study/content/pko/return-bounty.js';
 const lesson=name=>returnBounty.find(l=>l.id==='return-bounty-'+name);
 const figures=name=>lesson(name)?.sections.map(s=>s.chart.rows.map(([,v])=>v));
 const round=n=>+n.toFixed(2);

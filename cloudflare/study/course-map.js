@@ -1,4 +1,4 @@
-import {chapters,core,pad} from './curriculum.js';
+import {chapters,core,pad} from './content/core/index.js';
 import {neighbors,openingTrack} from './catalog.js';
 import {illustration} from './illustration.js';
 import {articleLink,icon} from './navigation.js';

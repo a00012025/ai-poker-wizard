@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reraises} from "./study/reraises.js";
+import {reraises} from "./study/content/preflop/reraises.js";
 
 test("the non-BB curriculum covers both players in every featured duel", () => {
   const ids = new Set(reraises.flatMap(l => l.nodeIds));

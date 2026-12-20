@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {turnPriceDepth as lessons} from './study/turn-price-depth.js';
+import {turnPriceDepth as lessons} from './study/content/turn/turn-price-depth.js';
 import nodes from './study/data.js';
 import decisions from './study/suit-decisions.json' with {type:'json'};
 import thin from './study/thin-replies.json' with {type:'json'};

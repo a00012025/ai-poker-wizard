@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import daily from '../src/training/daily_topics.json' with {type:'json'};
-import {turnCourseCore as course} from './study/core-turn.js';
+import {turnCourseCore as course} from './study/content/core/core-turn.js';
 import nodes from './study/data.js';
 
 const topics = [...Object.keys(daily.postflop).filter(k=>k.startsWith('turn_')),...Object.keys(daily.mixed)];

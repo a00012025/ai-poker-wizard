@@ -4,7 +4,7 @@ import {core,neighbors,collections} from './study/catalog.js';
 import {studyText} from './study/documents.js';
 import {readingPage} from './study/reader.js';
 import {courseMap} from './study/course-map.js';
-import {openingCourse} from './study/opening-course.js';
+import {openingCourse} from './study/content/preflop/opening-course.js';
 import {depths} from './study/ladder.js';
 import {matrixCells} from './study/evidence.js';
 import {journeyIndex} from './study/journey.js';
@@ -77,7 +77,7 @@ test('the tree exposes all 169 classes for both opening books and matched final-
   assert.equal(nodes['f8024-BTN'].hands.Q6s.reach,3.9996);
 });
 
-import {singleOpeningLessons} from './study/single-opening-lessons.js';
+import {singleOpeningLessons} from './study/content/preflop/single-opening-lessons.js';
 import {bookDepths,ladderPath} from './study/opening-book.js';
 
 test('the Single Size sequence keeps the same solution and spot in its ribbon and article export',()=>{

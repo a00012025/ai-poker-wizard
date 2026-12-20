@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import nodes from "./study/fourbet.json" with {type:"json"};
 import duels from "./study/duels.json" with {type:"json"};
-import {fourbet} from "./study/fourbet.js";
+import {fourbet} from "./study/content/flop/fourbet.js";
 
 test("4-bet lessons follow the 4-bettor and the caller on both streets", () => {
   const taught = new Set(fourbet.flatMap(s => s.nodeIds));

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {contrasts} from "./study/contrasts.js";
+import {contrasts} from "./study/content/flop/contrasts.js";
 import duels from "./study/duels.json" with {type:"json"};
 import matches from "./study/matchups.json" with {type:"json"};
 

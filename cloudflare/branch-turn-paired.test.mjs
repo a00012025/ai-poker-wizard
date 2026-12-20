@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {branchTurnPaired} from './study/branch-turn-paired.js';
+import {branchTurnPaired} from './study/content/turn/branch-turn-paired.js';
 import nodes from './study/data.js';
 import deals from './study/deals.json' with {type:'json'};
 import actions from './study/suit-decisions.json' with {type:'json'};

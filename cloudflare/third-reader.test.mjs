@@ -4,20 +4,20 @@ import {collections,core,library,neighbors} from './study/catalog.js';
 import {readerData,readingPage} from './study/reader.js';
 import {studyText} from './study/documents.js';
 import {thirdIds} from './study/third.js';
-import {thirdShortLessons} from './study/third-short-lessons.js';
-import {thirdCoverLessons} from './study/third-cover-lessons.js';
-import {thirdColdLessons} from './study/third-cold-lessons.js';
-import {thirdStageLessons} from './study/third-stage-lessons.js';
-import {thirdEighteen} from './study/third-eighteen.js';
-import {thirdPkoLessons} from './study/third-pko-lessons.js';
-import {thirdFinalLessons} from './study/third-final-lessons.js';
-import {thirdFinalShort} from './study/third-final-short.js';
-import {thirdFinalEven} from './study/third-final-even.js';
+import {thirdShortLessons} from './study/content/preflop/third-short-lessons.js';
+import {thirdCoverLessons} from './study/content/icm/third-cover-lessons.js';
+import {thirdColdLessons} from './study/content/preflop/third-cold-lessons.js';
+import {thirdStageLessons} from './study/content/icm/third-stage-lessons.js';
+import {thirdEighteen} from './study/content/icm/third-eighteen.js';
+import {thirdPkoLessons} from './study/content/pko/third-pko-lessons.js';
+import {thirdFinalLessons} from './study/content/final/third-final-lessons.js';
+import {thirdFinalShort} from './study/content/final/third-final-short.js';
+import {thirdFinalEven} from './study/content/final/third-final-even.js';
 
-import {returnEven} from './study/return-even.js';
-import {returnCover} from './study/return-cover.js';
-import {returnBounty} from './study/return-bounty.js';
-import {returnFinal} from './study/return-final.js';
+import {returnEven} from './study/content/icm/return-even.js';
+import {returnCover} from './study/content/icm/return-cover.js';
+import {returnBounty} from './study/content/pko/return-bounty.js';
+import {returnFinal} from './study/content/final/return-final.js';
 
 const topics=[
   ['ICM 與賞金',returnEven],

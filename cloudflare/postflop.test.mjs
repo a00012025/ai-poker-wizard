@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {postflop} from "./study/postflop.js";
+import {postflop} from "./study/content/flop/postflop.js";
 import nodes from "./study/nodes.json" with {type:"json"};
 
 test("翻後推導可沿不同位置、深度與底池類型找到雙方的解", () => {

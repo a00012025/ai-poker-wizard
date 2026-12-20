@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachFarLate} from './study/approach-far-late.js';
+import {approachFarLate} from './study/content/icm/approach-far-late.js';
 import nodes from './study/data.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import {classes,handFrequency} from './study/hand-classes.js';

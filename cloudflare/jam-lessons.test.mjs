@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {jamLessons} from './study/jam-lessons.js';
+import {jamLessons} from './study/content/preflop/jam-lessons.js';
 import {readJam} from './study/jam-pressure.js';
 import {pairIds} from './study/preflop-index.js';
 import {classes} from './study/hand-classes.js';

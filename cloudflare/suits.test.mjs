@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {suits} from './study/suits.js';
+import {suits} from './study/content/flop/suits.js';
 import examples from './study/suits.json' with {type:"json"};
 
 test("embedded suit investigations point to correct opening ranges and exact EVs",()=>{

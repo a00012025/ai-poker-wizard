@@ -5,7 +5,7 @@ import {approachState,inspectApproach} from './study/approach-model.js';
 import {lessonSequence,lessonExample} from './study/learning.js';
 import {classes,classSize,handClass,handFrequency,ranks} from './study/hand-classes.js';
 import table from './study/showdown.json' with {type:'json'};
-import {approachPatterns} from './study/approach-patterns.js';
+import {approachPatterns} from './study/content/icm/approach-patterns.js';
 
 const seats=['UTG','UTG+1','LJ','HJ','CO','BTN','SB'];
 const steps=['chip','250','180','160','152'];

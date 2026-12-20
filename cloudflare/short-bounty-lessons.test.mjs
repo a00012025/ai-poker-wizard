@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {shortBountyLessons} from './study/short-bounty-lessons.js';
+import {shortBountyLessons} from './study/content/pko/short-bounty-lessons.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
 import {seatRotations} from './study/seat-rotation.js';
 import pressure from './study/icm.json' with {type:'json'};
@@ -115,7 +115,7 @@ test('the suited connector displaces some offsuit ace combinations even while to
 
 test('readers can follow the short PKO series from the tournament path and a blind battle',async()=>{
   const {collections}=await import('./study/catalog.js');
-  const {followUps}=await import('./study/curriculum.js');
+  const {followUps}=await import('./study/content/core/index.js');
   const topics=collections.flatMap(c=>c.topics);
   const chapter=topics.find(t=>t.list.includes(find('cover')));
   assert.ok(chapter);

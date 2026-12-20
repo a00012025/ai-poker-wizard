@@ -1,5 +1,6 @@
-import {archive,collections,familyTrack,openingTrack,routes} from './series.js';
-import {chapters,core,followUps} from './curriculum.js';
+import {collections,routes} from './series.js';
+import {archive} from './content/archive/index.js';
+import {chapters,core,followUps} from './content/core/index.js';
 import {palettes} from './chart-color.js';
 import {coreNotes} from './core-notes.js';
 import {openNotes} from './open-notes.js';
@@ -7,7 +8,7 @@ import {responseNotes} from './response-notes.js';
 import {flopNotes} from './flop-notes.js';
 import {tournamentNotes} from './tournament-notes.js';
 
-export {chapters,core,collections,familyTrack,openingTrack};
+export {chapters,core,collections};
 export const topicURL=series=>series.href??'#advanced/'+series.key;
 
 // Routes and series share the #advanced/ namespace. A typo or duplicate
@@ -28,6 +29,9 @@ for(const {topics} of collections){
     seriesByKey.set(key,series);
   }
 }
+
+export const openingTrack=seriesByKey.get('open-micro');
+export const familyTrack=seriesByKey.get('families');
 
 // Families open in the board explorer. Their articles follow the historical
 // reviews in the published text index, even though the flop menu starts there.

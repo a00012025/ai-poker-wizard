@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {turnPriceReraised} from './study/turn-price-reraised.js';
+import {turnPriceReraised} from './study/content/turn/turn-price-reraised.js';
 import nodes from './study/data.js';
 import {jointDeal} from './study/deal-mass.js';
 import {equityPath,lessonEquity} from './study/equity-lines.js';

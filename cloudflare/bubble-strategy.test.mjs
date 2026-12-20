@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import nodes from './study/data.js';
-import {bubbleStrategy} from './study/bubble-strategy.js';
+import {bubbleStrategy} from './study/content/icm/bubble-strategy.js';
 
 test('four preflop lines hold every seat and betting history fixed, including the ChipEV reference',()=>{
   for(const lesson of bubbleStrategy){
