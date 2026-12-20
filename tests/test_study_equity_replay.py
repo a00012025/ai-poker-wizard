@@ -68,12 +68,22 @@ def test_unknown_solver_lines_are_unchanged_for_the_existing_strict_validator(ch
     assert replay_reviewed(raw, PARAMS | change, pytest.fail) is raw
 
 
-def test_reviewed_k_ten_five_replay_belongs_only_to_the_selected_price():
+@pytest.mark.parametrize("board,upstream,expected", [
+    (
+        "KhTd5h",
+        {"BB": 0.394985746, "BTN": 0.605015727},
+        {"BB": 0.39498424224897327, "BTN": 0.6050157577510262},
+    ),
+    (
+        "Ah6d4h",
+        {"BB": 0.48407797, "BTN": 0.515909799},
+        {"BB": 0.48407795223872757, "BTN": 0.5159220477612715},
+    ),
+])
+def test_reviewed_reply_replay_belongs_only_to_the_selected_price(board, upstream, expected):
     raw = snapshot()
-    raw["game"].update(board="KhTd5h", active_position="BB")
-    params = PARAMS | {"board": "KhTd5h", "flop_actions": "X-R1.8"}
-    expected = {"BB": 0.39498424224897327, "BTN": 0.6050157577510262}
-    upstream = {"BB": 0.394985746, "BTN": 0.605015727}
+    raw["game"].update(board=board, active_position="BB")
+    params = PARAMS | {"board": board, "flop_actions": "X-R1.8"}
     for player in raw["players_info"]:
         player["total_eq"] = upstream[player["player"]["position"]]
     raw["action_solutions"][0]["action"]["code"] = "C"
