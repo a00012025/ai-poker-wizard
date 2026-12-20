@@ -7,6 +7,7 @@ import {strategyRows} from './study/evidence.js';
 import {steps,treeText} from './study/journey.js';
 import {preflopEdge,preflopIndex} from './study/preflop-index.js';
 import {drill,extraPreset,extraText} from './study/extra.js';
+import {squeezeComparison} from './study/squeeze-compare.js';
 import {sliceStudy} from './study-slices.mjs';
 import {unpackStudy} from './study-wire.mjs';
 
@@ -60,6 +61,36 @@ test('depth switches hold all three seats fixed across legacy and later branches
   for(const id of [anchor+'-jam',anchor+'-jam-F','as30-SB-sq','sqi25a-BTN-SB']){
     assert.deepEqual(drill('sq',id).depths,[]);
   }
+});
+
+test('an unavailable depth cannot silently move the caller from BTN to SB',()=>{
+  const group=drill('sq',anchor);
+  assert.ok(group.choices.setup.includes('8bb'));
+  assert.equal(group.change('setup','8bb'),null);
+  assert.equal(group.change('setup','20bb'),'sq20-CO-BTN-BB');
+});
+
+test('squeeze depth notes compare actions inside each stack and keep unused alternatives with their EV cost',()=>{
+  const section=hand=>extraText(['extra','sq',anchor,hand]);
+  const ace=section('A7o');
+  const row=(text,d)=>text.split('\n').find(l=>l.startsWith('| ['+d+'bb]'));
+  assert.match(row(ace,30),/2\.1bb.*加到 8\.8bb.*75\.50%.*0\.002/);
+  assert.match(row(ace,50),/2\.3bb.*加到 10\.4bb.*18\.00%.*0\.001/);
+  const suited=section('A3s');
+  assert.match(row(suited,30),/全下 40\.50%.*0\.001/);
+  assert.match(row(suited,50),/全下 0\.00%.*0\.073/);
+  const aces=section('AA');
+  assert.match(row(aces,30),/加到 8\.8bb 100\.00%.*全下.*0\.917/);
+  assert.match(row(aces,50),/加到 10\.4bb 100\.00%.*全下.*3\.651/);
+});
+
+test('equal opening prices keep distinct raises, and a mixed 3bet can still trail a call in EV',()=>{
+  const depths=drill('sq',continuation).depths.filter(d=>d.depth>=80);
+  const {rows,insight}=squeezeComparison(depths,continuation,'54s');
+  assert.deepEqual(rows.map(r=>[r.price,r.raises]),[[2.3,['11.5']],[2.3,['12']]]);
+  assert.match(insight,/80bb.*0\.025bb.*100bb.*0\.003bb/);
+  assert.match(insight,/加注.*少 0\.025bb.*少 0\.003bb/);
+  assert.ok(insight.includes('2.3bb'));
 });
 
 test('the share document distinguishes one hand from its range and links only the same three seats and hand',()=>{

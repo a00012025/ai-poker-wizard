@@ -216,12 +216,28 @@ test('one squeeze slice compares the chosen hand across opening prices and keeps
   assert.equal(await cells.count(),169);
   assert.equal(await page.locator('.ev-matrix [data-hand][aria-label*="EV"]').count(),169);
   assert.match(await fifty.getAttribute('aria-label'),/2\.3bb.*A7o.*10\.4bb 18%/);
+  assert.match(await fifty.innerText(),/2\.3.*10\.4/s);
+  assert.match(await fifty.innerText(),/跟注.*82%/s);
+  const insight=await area.locator('.sq-reading').innerText();
+  assert.match(insight,/A7o/);
+  assert.match(insight,/30bb.*0\.002/);
+  assert.ok((await (await site.fetch(new Request(page.url()+'.md'))).text()).includes(insight));
+  const setup=page.locator('[data-filter=setup]');
+  await setup.selectOption('8bb');
+  assert.equal(await setup.inputValue(),'30bb');
+  assert.match(await page.locator('.sq-unavailable').innerText(),/8bb.*CO.*BTN.*BB/s);
+  assert.match(await page.locator('.sq-unavailable button').innerText(),/CO.*SB.*BB/);
+  await ready(path,'A7o');
   assert.match(await area.innerText(),/跟注.*加注/s);
+  const pick=area.locator('select');
+  assert.equal(await pick.count(),1);
   await area.locator('summary').click();
   for(const width of [320,1280]){
     await page.setViewportSize({width,height:844});
+    assert.ok(await pick.evaluate(s=>s.parentElement.offsetHeight<=s.offsetHeight+1),'short hand menu keeps the title on one line');
     assert.ok(await area.evaluate(el=>el.scrollWidth<=el.clientWidth&&
-      [...el.querySelectorAll('button')].every(b=>b.clientHeight>=44&&b.scrollWidth<=b.clientWidth)));
+      [...el.querySelectorAll('button')].every(b=>b.clientHeight>=44&&b.scrollWidth<=b.clientWidth)&&
+      [...el.querySelectorAll('.sq-switch span')].every(s=>s.scrollWidth<=s.clientWidth+1)));
     assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
   }
   await fifty.press('Enter');
@@ -231,6 +247,16 @@ test('one squeeze slice compares the chosen hand across opening prices and keeps
   await page.locator('.ev-matrix [data-hand=A3s]').click();
   await ready('extra/sq/sq50-CO-BTN-BB/A3s','A3s');
   assert.match(await area.locator('.sq-moves').innerText(),/全下 40\.5%/);
+  assert.match(await area.locator('.sq-moves').innerText(),/全下 0%.*0\.073/s);
+  assert.equal(await pick.inputValue(),'A3s');
+  await pick.selectOption('AA');
+  await ready('extra/sq/sq50-CO-BTN-BB/AA','AA');
+  assert.match(await area.locator('.sq-reading').innerText(),/AA/);
+  assert.match(await area.locator('.sq-moves').innerText(),/50bb.*10\.4bb.*3\.651bb/s);
+  assert.equal(await page.locator('.ev-matrix [data-hand=AA]').getAttribute('aria-pressed'),'true');
+  assert.ok(await area.locator('details').evaluate(el=>el.open));
+  await pick.selectOption('A3s');
+  await ready('extra/sq/sq50-CO-BTN-BB/A3s','A3s');
   assert.equal(chunks.length,1,chunks.join(','));
   await page.locator('[data-id="sq50-CO-BTN-BB-jam"]').click();
   await ready('extra/sq/sq50-CO-BTN-BB-jam/A3s','A3s');

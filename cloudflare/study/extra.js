@@ -8,9 +8,10 @@ import {preflopIndex} from './preflop-index.js';
 import {bookTitle,chipBook} from './opening-strategy.js';
 import {selectControl,seats,note,keyItems} from './pair-grid.js';
 import {renderEvidence,actionLabel,approximate,strategyRows,pct} from './evidence.js';
-import {hasGridHand,handFrequency} from './hand-classes.js';
+import {classes,hasGridHand,handFrequency} from './hand-classes.js';
 import {squeezeOpening} from './coverage.js';
-import {actionColor,actionColors} from './action-colors.js';
+import {actionColors} from './action-colors.js';
+import {squeezeComparison,squeezeLabels} from './squeeze-compare.js';
 
 const filters={
   cold:{model:'賽制',setup:'階段與碼量',opener:'開池',aggressor:'3bet',actor:'再行動'},
@@ -60,13 +61,20 @@ export function drill(kind,id){
     if(['opener','caller','defender'].includes(key))choices[key].sort((a,b)=>seats.indexOf(a)-seats.indexOf(b));
     lines=lines.filter(x=>x[key]===row[key]);
   }
-  function change(key,value){
+  function destination(key,value){
     let available=all;
     for(const k of keys){
       const matching=available.filter(x=>x[k]===(k===key?value:row[k]));
       if(matching.length)available=matching;
     }
-    return (available.find(x=>x.label===row.label)||available.find(x=>x.pattern===row.pattern)||available[0]).id;
+    return available.find(x=>x.label===row.label)||available.find(x=>x.pattern===row.pattern)||available[0];
+  }
+  function change(key,value){
+    const chosen=destination(key,value);
+    // Changing the stack in a squeeze must not quietly replace the flat caller
+    // or switch to a return decision when this trio has no matching solve.
+    if(key==='setup'&&kind==='sq'&&(row.pattern!==chosen.pattern||row.actor!==chosen.actor))return null;
+    return chosen.id;
   }
   const {extras,beforeFold,afterFold}=preflopIndex;
   const prior=beforeFold.get(id)||nodes[id].parent;
@@ -81,7 +89,7 @@ export function drill(kind,id){
     .filter(x=>x.actor===row.actor&&x.squeeze?.seats===row.squeeze.seats)
     .map(x=>({id:x.id,depth:nodes[x.id].depth,price:x.squeeze.price}))
     .sort((a,b)=>a.depth-b.depth):[];
-  return {row,choices,lines,change,parent,next,peers,reply,depths};
+  return {row,choices,lines,change,parent,next,peers,reply,depths,destination};
 }
 
 const actorPct=v=>v==null?'—':v.toFixed(2)+'%';
@@ -160,47 +168,48 @@ function guide(kind,n){
   return '沿著行動順序看誰還留在底池。每多一次加注或跟注，都要重新估計這些玩家還有哪些手牌。';
 }
 
-function squeezeRows(depths,hand){
-  return depths.map(({id,depth,price})=>{
-    const n=nodes[id];
-    const moves=strategyRows(n,hand)?.filter(s=>s.freq>0).map(({action,freq})=>({
-      label:actionLabel(action,n),freq,color:actionColor(action,n),
-    }))||[];
-    return {id,depth,price,moves};
-  });
-}
+const squeezeNote='只比較這三個位置有完整明細的碼量。開池或加注尺寸不同時，不能把差異都歸因於碼量。';
+const oneDepth='這三個位置目前只有一種碼量收齊 169 種手牌的明細。';
+const squeezeCost='EV 差是同一手牌、同一碼量下，這個行動比最佳選擇少賺多少 bb。極小的差距可能來自求解或取整誤差。';
+const cost=m=>m.loss==null?'—':m.loss>0&&m.loss<.0005?'＜0.001':m.loss.toFixed(3);
 
-const squeezeNote='只列出這三個位置已有資料的碼量，以及這手牌會用到的行動。換碼量時，開池和再加注的尺寸也可能改變。';
-
-function depthText(depths,hand,actor){
-  const rows=squeezeRows(depths,hand).map(({id,depth,price,moves})=>[
+function depthText(depths,id,hand){
+  const {rows,insight}=squeezeComparison(depths,id,hand);
+  const data=rows.map(({id,depth,price,moves})=>[
     '['+depth+'bb]('+base+extraPath('sq',id,hand)+'.md)',price+'bb',
     moves.map(m=>m.label+' '+actorPct(m.freq*100)).join(' · ')||'—',
+    moves.map(m=>m.label+' '+cost(m)).join(' · ')||'—'
   ]);
-  return ['## 固定三個位置，換碼量看 '+actor+' 的 '+hand,squeezeNote,
-    table(['籌碼','開池','手牌分配'],rows)].join('\n\n');
+  return ['## 固定三個位置，換碼量看 '+nodes[id].actor+' 的 '+hand,insight,squeezeNote,squeezeCost,
+    table(['籌碼','開池','手牌分配','EV 差（bb）'],data)].join('\n\n');
 }
 
-// The three seats stay fixed even when a new solve has a different price.
 // All depths for this opener and caller arrive in the same request.
 function depthControls(el,depths,id,hand,draw){
-  const rows=squeezeRows(depths,hand);
+  const {rows,insight}=squeezeComparison(depths,id,hand);
   const label=m=>m.label+' '+pct(m.freq);
-  const buttons=rows.map(row=>{
-    const text=row.moves.map(label).join('、')||'未收錄';
-    const mix=row.moves.map(m=>`<i style="flex:${m.freq};background:${m.color}"></i>`).join('');
-    return `<button type="button" data-sq="${row.id}" aria-pressed="${row.id===id}"
-        aria-label="${row.depth}bb，開到 ${row.price}bb，${hand} ${text}">
-      <b>${row.depth}bb</b><span aria-hidden="true" class="mix">${mix}</span><span>開 ${row.price}bb</span></button>`;
+  const buttons=rows.map(({id:key,depth,price,raises,moves,lead})=>{
+    const text=moves.map(label).join('、')||'未收錄';
+    const mix=moves.filter(m=>m.freq>0).map(m=>`<i style="flex:${m.freq};background:${m.color}"></i>`).join('');
+    return `<button type="button" data-sq="${key}" aria-pressed="${key===id}"
+        aria-label="${depth}bb，開到 ${price}bb，${hand} ${text}">
+      <b>${depth}bb</b><span>${price} → ${raises.join('、')||'—'}</span>
+      <span aria-hidden="true" class="mix">${mix}</span>
+      <strong>${lead?squeezeLabels[lead.kind]+' '+pct(lead.freq):'未收錄'}</strong></button>`;
   });
   const detail=rows.map(({depth,moves})=>`<div><b>${depth}bb</b><span>${moves.map(m=>
-    `<span><i style="background:${m.color}"></i>${label(m)}</span>`).join('')||'未收錄'}</span></div>`);
+    `<span><i style="background:${m.color}"></i>${label(m)}<span>差 ${cost(m)}bb</span></span>`).join('')||'未收錄'}</span></div>`);
   const open=el.querySelector('details')?.open;
-  el.innerHTML=`<strong>固定位置，看 ${nodes[id].actor} 的 ${hand} 怎麼變</strong>
-    ${keyItems({fold:'棄牌',call:'跟注',raise:'加注',jam:'全下'},actionColors)}
-    <div class="sq-switch">${buttons.join('')}</div>
-    <details ${open?'open':''}><summary>比較各碼量的行動頻率</summary>
-    <div class="sq-moves">${detail.join('')}</div><small>${squeezeNote}</small></details>`;
+  el.innerHTML=`<p class="sq-reading">${insight}</p>
+    ${keyItems(squeezeLabels,actionColors)}
+    <div class="sq-switch">
+      <div aria-hidden="true"><span>碼量</span><span>開池 → 可加 (bb)</span><span>最高頻行動</span></div>
+      ${buttons.join('')}
+    </div>
+    <small>${squeezeNote}</small>
+    <details ${open?'open':''}><summary>逐項比較行動頻率與 EV 差</summary>
+    <small>${squeezeCost}</small>
+    <div class="sq-moves">${detail.join('')}</div></details>`;
   for(const b of el.querySelectorAll('[data-sq]'))b.onclick=()=>draw(b.dataset.sq);
 }
 
@@ -218,7 +227,8 @@ export function extraText(parts){
     branchInsight(n,hand),guide(kind,n),
     branchText(kind,id,hand,'選取節點')
   ];
-  if(depths.length>1)output.push(depthText(depths,hand,n.actor));
+  if(depths.length>1)output.push(depthText(depths,id,hand));
+  if(depths.length===1)output.push(oneDepth);
   if(parent||n.parent)output.push(branchText(kind,parent||n.parent,hand,'上一步'));
   next.forEach(k=>output.push(branchText(kind,k,hand,'後續取樣')));
   if(reply)output.push(branchText(kind,reply,hand,n.actor+' 棄牌後'));
@@ -247,7 +257,7 @@ export function extra(view,kind,state={}){
     });
   }
   function paint(id){
-    const {row,choices,peers,parent,next,change,reply,depths}=drill(kind,id);
+    const {row,choices,peers,parent,next,change,reply,depths,destination}=drill(kind,id);
     const controls=Object.entries(filters[kind]).map(([k,title])=>
       selectControl(row,k,title,Object.fromEntries(choices[k].map(x=>[x,k==='setup'?setupNames.get(x):x]))));
     const n=nodes[id];
@@ -256,27 +266,52 @@ export function extra(view,kind,state={}){
     const prev=parent?`<button data-id="${parent}">← 回到 ${nodes[parent].actor}</button>`:
       n.parent&&kind!=='b'?`<a href="#line/${n.parent}">← 看 ${nodes[n.parent].actor} 的決策</a>`:'';
     view.innerHTML=`<div class="filters controls">${controls.join('')}</div>
+      ${squeeze?'<div class="sq-unavailable" role="status"></div>':''}
       ${new Set(n.stacks).size===1?'':'<small>籌碼從 UTG 到 BB 排列，單位為 bb。</small>'}
       <div class="branch-path">
         <div class="eyebrow">${names[kind]}</div>
         <h3>${row.label}</h3>${thinRange(n)?`<div class="tree-caution">${thinRange(n)}</div>`:''}<p class="highlight-copy"></p><p>${guide(kind,n)}</p>
-        ${depths.length>1?'<div class="sq-depths"></div>':''}
+        ${depths.length===1?'<small>'+oneDepth+'</small>':''}
+        ${depths.length>1?`<div class="sq-depths">
+          <label class="sq-hand">換碼量看 ${n.actor} 怎麼打
+            <select aria-label="固定手牌比較碼量">${classes.map(h=>'<option>'+h+'</option>').join('')}</select>
+          </label>
+          <div class="sq-chart"></div>
+        </div>`:''}
         <div class="branches">${prev}
           ${next.map(k=>`<button data-id="${k}">${branch(k)}</button>`).join('')}
           ${reply?`<a href="#line/${reply}">${n.actor} 棄牌 → 輪到 ${nodes[reply].actor}</a>`:''}
           ${next.length||reply?'':'<small>這條線尚未收錄下一個決策。</small>'}</div>
         ${peers.length?note('比較同條件的其他分支（'+peers.length+'）',`<div class="choose">${peers.map(x=>`<button data-id="${x.id}">${x.label}</button>`).join('')}</div>`):''}
       </div><div class="extra-share"></div><div class="node-data"></div>`;
-    view.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>draw(change(s.dataset.filter,s.value),s.dataset.filter));
+    view.querySelectorAll('[data-filter]').forEach(s=>s.onchange=()=>{
+      const key=s.dataset.filter;
+      const target=change(key,s.value);
+      if(target)return draw(target,key);
+      const other=destination(key,s.value);
+      s.value=row.setup;
+      const hint=view.querySelector('.sq-unavailable');
+      hint.innerHTML=`<p>${other.setupTitle} 尚未收錄相同位置的這條線。目前仍是 ${row.setupTitle}，${row.label}。</p>
+        <button class="secondary">改看 ${other.label}</button>`;
+      hint.querySelector('button').onclick=()=>draw(other.id,key);
+    });
     view.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>draw(b.dataset.id));
+    const pick=view.querySelector('.sq-hand select');
     function selectHand(hand){
       state.hand=hand;
-      if(depths.length>1)depthControls(view.querySelector('.sq-depths'),depths,id,hand,k=>draw(k,null,true));
+      if(pick){
+        pick.value=hand;
+        depthControls(view.querySelector('.sq-chart'),depths,id,hand,k=>draw(k,null,true));
+      }
       view.querySelector('.highlight-copy').textContent=branchInsight(n,hand);
       view.querySelector('.extra-share').innerHTML=share(extraPath(kind,id,hand));
     }
-    selectHand(state.hand||Object.keys(nodes[id].hands)[0]);
-    renderEvidence(view.querySelector('.node-data'),[id],state.hand,false,selectHand);
+    function showHand(hand){
+      selectHand(hand);
+      renderEvidence(view.querySelector('.node-data'),[id],hand,false,selectHand);
+    }
+    if(pick)pick.onchange=()=>showHand(pick.value);
+    showHand(state.hand||(pick?'A7o':Object.keys(n.hands)[0]));
   }
   draw(state.id||(kind==='cold'?all[0].id:squeeze?'sq30-CO-BTN-BB':'bc30-C-R3.5'));
 }
