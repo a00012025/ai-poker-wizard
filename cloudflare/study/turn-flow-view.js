@@ -133,6 +133,6 @@ export function enableTurnFlow(panel){
       const model=turnFlow(a,b);
       if(model)play(el,model);
       else el.textContent='缺少完整配牌資料，無法逐手對照。';
-    },[],'deal');
+    });
   });
 }

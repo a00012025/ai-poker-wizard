@@ -27,7 +27,9 @@ test('only opening the comparison loads hands, then changing bands, suits and th
   await launch.click();
   const chart=box.locator('svg[data-flow-chart]');
   await chart.waitFor({timeout:7000});
-  assert.ok(calls.some(c=>c.includes('/b-')));
+  const boards=calls.map(c=>new URL(c).pathname.split('/')[3]).filter(k=>k.startsWith('b-'));
+  assert.equal(boards.length,2,'one deal per turn, without earlier streets or priced replies');
+  assert.ok(boards.every(key=>key.endsWith('-d')));
   const loaded=calls.slice();
   await box.locator('[data-origin="3"]').click();
   await box.locator('button[data-target="0"]').click();
