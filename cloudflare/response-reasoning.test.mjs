@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {smallBlind} from './study/small-blind.js';
-import {denial} from './study/denial.js';
-import {reraises} from './study/reraises.js';
-import {threebetContinuations} from './study/threebet-continuations.js';
-import {defense} from './study/defense.js';
+import {smallBlind} from './study/content/preflop/small-blind.js';
+import {denial} from './study/content/preflop/denial.js';
+import {reraises} from './study/content/preflop/reraises.js';
+import {threebetContinuations} from './study/content/preflop/threebet-continuations.js';
+import {defense} from './study/content/preflop/defense.js';
 import nodes from './study/data.js';
 import {focusHand} from './study/learning.js';
 

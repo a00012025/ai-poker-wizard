@@ -8,7 +8,7 @@ import {studyText} from './study/documents.js';
 import {turnContext} from './study/turn-context.js';
 import {turnView} from './study/turn-study.js';
 import {showdownRates} from './study/runout.js';
-import {branchTurnAce} from './study/branch-turn-ace.js';
+import {branchTurnAce} from './study/content/turn/branch-turn-ace.js';
 
 const flop='c30-BTN-Ah6d4h-X',call=flop+'-vs-R3p15';
 const [red,paired]=['2h','6c'].map(card=>call+'-C-'+card);

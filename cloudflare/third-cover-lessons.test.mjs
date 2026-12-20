@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {thirdCoverLessons} from './study/third-cover-lessons.js';
+import {thirdCoverLessons} from './study/content/icm/third-cover-lessons.js';
 import nodes from './study/data.js';
 import panels from './study/third.json' with {type:'json'};
 import {thirdIds} from './study/third.js';

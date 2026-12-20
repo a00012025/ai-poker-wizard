@@ -1,0 +1,33 @@
+import {coverageLessons} from './coverage-lessons.js';
+import {finalLessons} from './final-lessons.js';
+import {returnFinal} from './return-final.js';
+import {rotationLessons} from './rotation-lessons.js';
+import {shortFinal} from './short-final.js';
+import {thirdFinalEven} from './third-final-even.js';
+import {thirdFinalLessons} from './third-final-lessons.js';
+import {thirdFinalShort} from './third-final-short.js';
+
+export const route={key:'final',label:'決賽桌',hint:'座位與淘汰風險',art:'chips',
+  title:'誰能讓誰冒出局風險？',intro:'從全桌等碼開始，再移動大碼與短碼，找出哪些加注能讓對手放棄原本會跟的牌。'};
+
+export const firstTable=[
+  {key:'ft-cover',list:finalLessons,
+    name:'決賽桌的對抗',summary:'把八家的籌碼固定，再比較同一手牌在 ChipEV 和決賽桌的打法。'},
+];
+
+export const seats=[
+  {key:'third-final-even-king',list:thirdFinalEven,
+    name:'決賽桌八人都拿 30bb，誰先承擔淘汰風險？',summary:'從 UTG 開到 2bb，看小盲為什麼把全下集中在 AK。接著換 CO 開池，先看大盲拿 AQo 的冷 4bet，再找出小盲加到 6bb 時，CO 為什麼推 TT 和 QQ，卻留下 JJ。'},
+  {key:'third-final-near-nine',list:thirdFinalLessons,
+    name:'決賽桌上，誰會回擊小盲？',summary:'小盲拿 K9s 加注，能擋掉大盲和開池者的哪些牌？坐到 BTN 看 AJo 和 A3s 怎麼回應。最後加上賞金，看能淘汰兩家時 A4s 怎麼打。'},
+  {key:'return-final-two-calls',list:returnFinal,
+    name:'決賽桌的接推順序',summary:'同一手 AQs，為什麼輪到 BB 全蓋、輪到 CO 卻全跟？再把短碼、4bet 和賞金放回來。'},
+  {key:'third-final-short-button',list:thirdFinalShort,
+    name:'決賽桌上，小盲剩 10bb',summary:'BTN 小開時，小盲拿 KTo 對開池範圍還有一半勝率，為何寧可推 22？再往後看大盲爭的是哪一池，最後換到賞金賽，看 UTG 拿 A5s 怎麼接。'},
+  {key:'coverage-seats',heading:'換座位與碼量',list:coverageLessons,
+    name:'誰的籌碼能淘汰誰',summary:'讓 40 組決賽桌各打三次。同樣的位置和籌碼，從 ChipEV 換成一般賽、再加上賞金，哪些手牌值得改打？'},
+  {key:'rotation-lojack',list:rotationLessons,
+    name:'決賽桌換座位',summary:'讓同一批籌碼換個位子。先算兩家打光的代價，再回頭看自己怎麼開池，碰到全下時哪些牌還能跟。'},
+  {key:'ft-size',list:shortFinal,
+    name:'決賽桌短碼',summary:'只剩 10、15 或 20bb，從直接推、接推到小 3bet 的分界，回頭看誰能淘汰誰。'},
+];

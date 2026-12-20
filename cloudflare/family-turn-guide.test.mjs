@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {familyLessons} from './study/family-lessons.js';
+import {familyLessons} from './study/content/flop/family-lessons.js';
 import {familyTurnGuide,familyTurnGuideText} from './study/family-turn-guide.js';
 import {boardText} from './study/notation.js';
 import {turnCompare,turnRoots} from './study/turn-compare.js';

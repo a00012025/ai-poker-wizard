@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import data from './study/flops-data.json' with {type:'json'};
-import {familyLessons} from './study/family-lessons.js';
+import {familyLessons} from './study/content/flop/family-lessons.js';
 import {families} from './study/flops.js';
 
 test('each family compares the correct betting frequencies and explains the gap',()=>{
@@ -65,7 +65,7 @@ test('single A lesson compares the 3bettor on both sides of the table and keeps 
 });
 
 test('new 3bet reports can reverse or tie the comparison and incomplete c-bet rows stay out',async()=>{
-  const {compareAceBets}=await import('./study/family-lessons.js');
+  const {compareAceBets}=await import('./study/content/flop/family-lessons.js');
   const sample=(bet,small)=>({actor:'BTN',groups:{aceDry:{bet:70,small:60},aceWet:{bet,small}}});
   const line={pot:'3bet',defender:'BTN',oop:{actor:'UTG',status:'incomplete'}};
   const reports=[sample(65,61),sample(70,60),sample(72,58),sample(65,null)].map(ip=>({...line,ip}));

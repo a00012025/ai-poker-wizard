@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approachLojack} from './study/approach-lojack.js';
+import {approachLojack} from './study/content/icm/approach-lojack.js';
 import nodes from './study/data.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import {studyText} from './study/documents.js';

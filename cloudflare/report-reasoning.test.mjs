@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {reportCourse} from './study/report-course.js';
+import {reportCourse} from './study/content/flop/report-course.js';
 import nodes from './study/data.js';
 import {approximate} from './study/evidence.js';
 import {classes,handClass,ranks} from './study/hand-classes.js';

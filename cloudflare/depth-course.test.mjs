@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {depthCourse} from "./study/depth-course.js";
+import {depthCourse} from "./study/content/preflop/depth-course.js";
 import nodes from "./study/data.js";
 
 test("depth comparisons stay on the same eight-handed first-in tree, from two to 100 blinds", () => {

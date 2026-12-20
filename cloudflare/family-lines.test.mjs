@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {familyLessons} from './study/family-lessons.js';
+import {familyLessons} from './study/content/flop/family-lessons.js';
 import equity from './study/equity.json' with {type:'json'};
 import {handClass} from './study/hand-classes.js';
 import nodes from './study/data.js';

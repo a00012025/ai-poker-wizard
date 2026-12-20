@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {rotationLessons} from './study/rotation-lessons.js';
+import {rotationLessons} from './study/content/final/rotation-lessons.js';
 import {seatRotations} from './study/seat-rotation.js';
 import pressure from './study/icm.json' with {type:'json'};
 import nodes from './study/data.js';

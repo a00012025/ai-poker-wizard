@@ -8,7 +8,7 @@ import {approachState,inspectApproach} from './study/approach-model.js';
 import {lessonSequence,lessonExample} from './study/learning.js';
 import {studyText} from './study/documents.js';
 import {replay} from './study/notation.js';
-import {approachLastTenth} from './study/approach-last-tenth.js';
+import {approachLastTenth} from './study/content/icm/approach-last-tenth.js';
 
 const seats=['UTG','UTG+1','LJ','HJ','CO','BTN'];
 const fresh=seat=>'fu-11588-'+seat+'-R9.9-';

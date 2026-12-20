@@ -9,7 +9,7 @@ import {studyText} from './study/documents.js';
 import {turnContext} from './study/turn-context.js';
 import {turnView} from './study/turn-study.js';
 import {showdownRates} from './study/runout.js';
-import {branchTurnKings} from './study/branch-turn-kings.js';
+import {branchTurnKings} from './study/content/turn/branch-turn-kings.js';
 
 const triple='c30-BTN-KhKdKc-X-vs-R1p9',rainbow='c30-BTN-Ks7d2h',small=rainbow+'-X-vs-R1p15';
 const [quads,ace]=['Ks','Ah'].map(c=>triple+'-C-'+c+'-X');

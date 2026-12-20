@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {approachState,approachPath,approachIds,inspectApproach,moveApproach} from './study/approach-model.js';
 import {approachText} from './study/approach-text.js';
-import {approachShove} from './study/approach-shove.js';
+import {approachShove} from './study/content/icm/approach-shove.js';
 import {returnIndex,priceToContinue} from './study/approach-returns.js';
 
 const state=s=>approachState(('approach/far/'+s).split('/'));

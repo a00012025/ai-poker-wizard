@@ -7,7 +7,7 @@ import {lessonSequence,lessonExample} from './study/learning.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import {approachText} from './study/approach-text.js';
 import {figure} from './study/figures.js';
-import {cutoffReturn} from './study/cutoff-return.js';
+import {cutoffReturn} from './study/content/icm/cutoff-return.js';
 
 const list={
   equal:[7979,9648,10237,11594,11564],

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import nodes from './study/data.js';
 import {actorChart,equityPath,lessonEquity} from './study/equity-lines.js';
 import {replyEquity} from './study/reply-equity.js';
-import {replyLessons} from './study/reply-lessons.js';
+import {replyLessons} from './study/content/flop/reply-lessons.js';
 
 const article=name=>replyLessons.find(l=>l.id==='reply-'+name);
 const charts=name=>article(name).sections.map(({chart})=>chart.rows.map(([,v])=>v));

@@ -5,7 +5,7 @@ import {readingPage} from './study/reader.js';
 import {studyText} from './study/documents.js';
 import {measureTurns} from './study/turn-reading.js';
 import {turnView} from './study/turn-study.js';
-import {turnPriceBlinds} from './study/turn-price-blinds.js';
+import {turnPriceBlinds} from './study/content/turn/turn-price-blinds.js';
 
 function links(id){
   const lesson=library.find(l=>l.id===id)||turnPriceBlinds.find(l=>l.id===id);

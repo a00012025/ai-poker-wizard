@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {edges} from "./study/edges.js";
+import {edges} from "./study/content/edges/edges.js";
 import nodes from "./study/data.js";
 
 function get(id, finding, section=0) {

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {preflop} from "./study/preflop.js";
-import {depthCourse} from "./study/depth-course.js";
-import {reraises} from "./study/reraises.js";
-import {defense} from "./study/defense.js";
+import {preflop} from "./study/content/preflop/preflop.js";
+import {depthCourse} from "./study/content/preflop/depth-course.js";
+import {reraises} from "./study/content/preflop/reraises.js";
+import {defense} from "./study/content/preflop/defense.js";
 import {focusHand} from "./study/learning.js";
 import allNodes from "./study/data.js";
 

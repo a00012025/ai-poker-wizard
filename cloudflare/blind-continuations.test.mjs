@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {blindContinuations} from './study/blind-continuations.js';
+import {blindContinuations} from './study/content/preflop/blind-continuations.js';
 import nodes from './study/data.js';
 
 const values=(id,i)=>blindContinuations.find(l=>l.id===id).sections[i].chart.rows.map(([,v])=>v);

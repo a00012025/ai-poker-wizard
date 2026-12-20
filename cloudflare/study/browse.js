@@ -5,7 +5,7 @@ import {articleLink,icon} from './navigation.js';
 import nodes from './data.js';
 import {approachPath,stepName,stageLabel} from './approach-model.js';
 import {pathStyle} from './path-style.js';
-import {pad} from './curriculum.js';
+import {pad} from './content/core/index.js';
 
 const routes=[...routeByKey.values()];
 

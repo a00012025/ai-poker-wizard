@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {shortFinal} from './study/short-final.js';
+import {shortFinal} from './study/content/final/short-final.js';
 import nodes from './study/data.js';
 const values=(key,i)=>shortFinal.find(l=>l.id===key).sections[i].chart.rows.map(([,x])=>x);
 test('same FT risk but moving BTN sizing split',()=>{

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {approachHijack} from './study/approach-hijack.js';
+import {approachHijack} from './study/content/icm/approach-hijack.js';
 import {approachState,inspectApproach} from './study/approach-model.js';
 import nodes from './study/data.js';
 import {classes,handFrequency} from './study/hand-classes.js';

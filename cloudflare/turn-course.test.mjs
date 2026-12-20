@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {turnCourse} from './study/turn-course.js';
+import {turnCourse} from './study/content/turn/turn-course.js';
 
 test('each branch traces an actual turn to its own flop in the same game',()=>{
   for(const l of turnCourse){

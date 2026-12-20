@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {postflop} from './study/postflop.js';
-import {contrasts} from './study/contrasts.js';
-import {suits} from './study/suits.js';
+import {postflop} from './study/content/flop/postflop.js';
+import {contrasts} from './study/content/flop/contrasts.js';
+import {suits} from './study/content/flop/suits.js';
 import nodes from './study/data.js';
 import matches from './study/matchups.json' with {type:'json'};
 import cards from './study/suits.json' with {type:'json'};

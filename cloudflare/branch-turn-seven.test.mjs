@@ -8,7 +8,7 @@ import {lessonEquity} from './study/equity-lines.js';
 import {turnContext} from './study/turn-context.js';
 import {turnView} from './study/turn-study.js';
 import {madeCategory,showdownRates} from './study/runout.js';
-import {branchTurnSeven} from './study/branch-turn-seven.js';
+import {branchTurnSeven} from './study/content/turn/branch-turn-seven.js';
 
 const flop='c30-BTN-7d6c5c',lead=flop+'-vs-R1p9';
 const [king,low,pair,ace,nine]=['Kd','2h','7s','Ac','9c'].map(c=>lead+'-C-'+c);

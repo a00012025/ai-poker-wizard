@@ -9,7 +9,7 @@ import {readerData} from './study/reader.js';
 import {replay} from './study/notation.js';
 import {studyText} from './study/documents.js';
 import {approachState} from './study/approach-model.js';
-import {approachShove} from './study/approach-shove.js';
+import {approachShove} from './study/content/icm/approach-shove.js';
 
 const root=['s17636','t9572','t9524','t11588','t11601'];
 const table=[8026,9572,9524,11588,11601];

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {payout} from './study/payout.js';
-import {finalLessons} from './study/final-lessons.js';
-import {shortFinal} from './study/short-final.js';
+import {payout} from './study/content/pko/payout.js';
+import {finalLessons} from './study/content/final/final-lessons.js';
+import {shortFinal} from './study/content/final/short-final.js';
 
-import {bubble} from './study/bubble.js';
-import {bubbleStrategy} from './study/bubble-strategy.js';
-import {lateCourse} from './study/late-course.js';
+import {bubble} from './study/content/icm/bubble.js';
+import {bubbleStrategy} from './study/content/icm/bubble-strategy.js';
+import {lateCourse} from './study/content/icm/late-course.js';
 import {pct} from './study/frequency.js';
 import nodes from './study/data.js';
 

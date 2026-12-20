@@ -117,9 +117,9 @@ test('a lesson, its chart, and the copied standalone study share the same condit
   const lessons=chapters.flatMap(t=>t.list).filter(l=>l.replyStudy);
   assert.ok(lessons.some(l=>l.id==='reply-blinds'));
   for(const group of [
-    (await import('./study/paired-response-lessons.js')).pairedResponseLessons,
-    (await import('./study/draw-response-lessons.js')).drawResponseLessons,
-    (await import('./study/lead-response-lessons.js')).leadResponseLessons,
+    (await import('./study/content/flop/paired-response-lessons.js')).pairedResponseLessons,
+    (await import('./study/content/flop/draw-response-lessons.js')).drawResponseLessons,
+    (await import('./study/content/flop/lead-response-lessons.js')).leadResponseLessons,
   ]){
     assert.ok(group.length>0);
     assert.ok(group.every(l=>lessons.includes(l)),group[0].id);

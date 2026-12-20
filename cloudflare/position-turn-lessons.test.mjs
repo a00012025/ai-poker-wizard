@@ -5,7 +5,7 @@ import deals from './study/deals.json' with {type:'json'};
 import {lessonEquity,equityPath} from './study/equity-lines.js';
 import {suitDecision} from './study/suit-decisions.js';
 import {showdownRates} from './study/runout.js';
-import {positionTurnLessons} from './study/position-turn-lessons.js';
+import {positionTurnLessons} from './study/content/turn/position-turn-lessons.js';
 
 const ace='c30-LJ-Ad6s2h9c-X-vs-R7p9';
 const low='c30-BTN-7d6c5c9c-X-vs-R3p15';

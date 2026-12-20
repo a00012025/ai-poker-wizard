@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {equalCourse} from './study/core-equal.js';
-import {stacksCourse} from './study/core-stacks.js';
-import {icmCourse} from './study/core-icm.js';
+import {equalCourse} from './study/content/core/core-equal.js';
+import {stacksCourse} from './study/content/core/core-stacks.js';
+import {icmCourse} from './study/content/core/core-icm.js';
 
 const preflop=[...equalCourse,...stacksCourse,...icmCourse];
 

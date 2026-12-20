@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import nodes from './study/data.js';
-import {openingCourse} from './study/opening-course.js';
+import {openingCourse} from './study/content/preflop/opening-course.js';
 
 function chart(id,i){
   const lesson=openingCourse.find(l=>l.id===id);

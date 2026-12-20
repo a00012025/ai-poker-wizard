@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {equityCourse} from './study/equity-course.js';
+import {equityCourse} from './study/content/flop/equity-course.js';
 import equity from './study/equity.json' with {type:'json'};
 import nodes from './study/data.js';
 import {gap,pct} from './study/frequency.js';

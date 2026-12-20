@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readdirSync} from 'node:fs';
+import {articleById,readingTracks} from './study/catalog.js';
+
+// Check both directions. An article left out of its index will never reach
+// the normal catalog, navigation or generated Markdown tests.
+test('published articles belong to their own topic and no lesson export is left out',async()=>{
+  const study=new URL('./study/',import.meta.url);
+  const owners=new Map();
+  for(const path of readdirSync(study,{recursive:true})){
+    const [folder,topic,file]=path.split('/');
+    if(folder!=='content'||!file?.endsWith('.js')||file==='index.js')continue;
+    const source=await import(new URL(path,study));
+    for(const lesson of Object.values(source).flat()){
+      if(!lesson?.id||!Array.isArray(lesson.sections))continue;
+      assert.equal(articleById.get(lesson.id)?.lesson===lesson,true,path+' omitted '+lesson.id);
+      assert.ok(!owners.has(lesson.id),'Duplicate lesson export '+lesson.id);
+      owners.set(lesson.id,topic);
+    }
+  }
+  for(const [id,{kind,chapter}] of articleById){
+    const topic=kind==='core'?'core':kind==='history'?'archive':chapter.route;
+    assert.equal(owners.get(id),topic,id);
+  }
+});
+
+test('cross-topic reading order keeps the published sequence of tournament series',()=>{
+  const keys=['approach-five-ace-ten','pko-cover','bubble-clock','third-pko-jacks',
+    'late-lj','ft-cover','return-bounty-live','third-final-even-king','short-bounty-cover'];
+  assert.deepEqual(readingTracks.map(t=>t.key).filter(k=>keys.includes(k)),keys);
+});

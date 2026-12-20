@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import topics from '../src/training/daily_topics.json' with {type:'json'};
-import {icmCourse as course} from './study/core-icm.js';
+import {icmCourse as course} from './study/content/core/core-icm.js';
 import nodes from './study/data.js';
 import tables from './study/icm.json' with {type:'json'};
 import {opposition} from './study/opposition.js';

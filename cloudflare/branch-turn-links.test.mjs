@@ -7,7 +7,7 @@ import {lessonEquity} from './study/equity-lines.js';
 import {turnContext} from './study/turn-context.js';
 import {turnView} from './study/turn-study.js';
 import {madeCategory} from './study/runout.js';
-import {branchTurnLinks} from './study/branch-turn-links.js';
+import {branchTurnLinks} from './study/content/turn/branch-turn-links.js';
 
 const ten='c30-BTN-Th8d7c-X',jack='c30-BTN-Jh9d7c-X';
 const pairedBB=ten+'-vs-R1p9-C-8c',ace=ten+'-vs-R1p9-C-Ac';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {stacksCourse as course} from './study/core-stacks.js';
+import {stacksCourse as course} from './study/content/core/core-stacks.js';
 import nodes from './study/data.js';
 import {coreNotes} from './study/core-notes.js';
 

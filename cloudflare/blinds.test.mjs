@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {blinds} from './study/blinds.js';
+import {blinds} from './study/content/preflop/blinds.js';
 import base from './study/nodes.json' with {type:'json'};
 import duels from './study/duels.json' with {type:'json'};
 import branches from './study/blinds.json' with {type:'json'};

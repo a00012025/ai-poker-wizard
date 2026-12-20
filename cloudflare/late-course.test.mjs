@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lateCourse} from './study/late-course.js';
+import {lateCourse} from './study/content/icm/late-course.js';
 import nodes from './study/data.js';
 import pressure from './study/icm.json' with {type:'json'};
 

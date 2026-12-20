@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {thirdColdLessons as lessons} from './study/third-cold-lessons.js';
+import {thirdColdLessons as lessons} from './study/content/preflop/third-cold-lessons.js';
 import nodes from './study/data.js';
 import slots from './study/third.json' with {type:'json'};
 import {thirdIds} from './study/third.js';

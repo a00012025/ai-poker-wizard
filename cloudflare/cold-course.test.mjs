@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import nodes from './study/data.js';
-import {coldCourse} from './study/cold-course.js';
+import {coldCourse} from './study/content/preflop/cold-course.js';
 
 const rows=(key,i)=>coldCourse.find(l=>l.id===key).sections[i].chart.rows.map(([,v])=>v);
 test('CO choosing a 3bet vs BB facing that same 3bet changes both price and options',()=>{

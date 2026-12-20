@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import tables from './study/icm.json' with {type:'json'};
-import {bubble} from './study/bubble.js';
+import {bubble} from './study/content/icm/bubble.js';
 
 test('the four articles keep the same seats and distribution at all eleven stages',()=>{
   const phases=[750,500,250,180,160,152,100,50,24,16,8];

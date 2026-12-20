@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {textureCourse} from './study/texture-course.js';
+import {textureCourse} from './study/content/flop/texture-course.js';
 import matches from './study/matchups.json' with {type:'json'};
 import duels from './study/duels.json' with {type:'json'};
 import nodes from './study/data.js';

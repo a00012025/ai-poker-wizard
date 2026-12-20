@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {smallBlind} from './study/small-blind.js';
+import {smallBlind} from './study/content/preflop/small-blind.js';
 import nodes from './study/data.js';
 import {focusHand} from './study/learning.js';
 

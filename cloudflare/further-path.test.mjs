@@ -6,13 +6,13 @@ import {readingPage,readerData} from './study/reader.js';
 import {studyText} from './study/documents.js';
 import {thirdIds} from './study/third.js';
 import {approachState} from './study/approach-model.js';
-import {hijackCutoff} from './study/hijack-cutoff.js';
-import {approachBoundaries} from './study/approach-boundaries.js';
-import {approachLastTenth} from './study/approach-last-tenth.js';
-import {approachShove} from './study/approach-shove.js';
-import {approachBlindReturn} from './study/approach-blind-return.js';
-import {cutoffReturn} from './study/cutoff-return.js';
-import {thirdFourbetLessons} from './study/third-fourbet-lessons.js';
+import {hijackCutoff} from './study/content/preflop/hijack-cutoff.js';
+import {approachBoundaries} from './study/content/icm/approach-boundaries.js';
+import {approachLastTenth} from './study/content/icm/approach-last-tenth.js';
+import {approachShove} from './study/content/icm/approach-shove.js';
+import {approachBlindReturn} from './study/content/icm/approach-blind-return.js';
+import {cutoffReturn} from './study/content/icm/cutoff-return.js';
+import {thirdFourbetLessons} from './study/content/icm/third-fourbet-lessons.js';
 
 const prices=[
   ['UTG','BB','AQo'],['BTN','BB','ATs'],['LJ','back','KTs'],['BTN','back','A7o']

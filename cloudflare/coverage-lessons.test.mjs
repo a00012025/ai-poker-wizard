@@ -4,7 +4,7 @@ import pressure from './study/icm.json' with {type:'json'};
 import {baseline,strategyPreset} from './study/strategy-panel.js';
 import {bountyPath,bountyView} from './study/knockout-lab.js';
 import {finalOpening} from './study/final-opening.js';
-import {coverageLessons} from './study/coverage-lessons.js';
+import {coverageLessons} from './study/content/final/coverage-lessons.js';
 
 const lesson=topic=>coverageLessons.find(l=>l.id==='coverage-'+topic);
 function charts(topic){

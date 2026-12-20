@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {bunchingLesson as lesson} from './study/bunching-lesson.js';
+import {bunchingLesson as lesson} from './study/content/preflop/bunching-lesson.js';
 import snapshot from './study/bunching.json' with {type:'json'};
 import nodes from './study/data.js';
 import {studyText} from './study/documents.js';

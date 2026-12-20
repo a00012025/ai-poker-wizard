@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {flopCourse} from './study/core-flop.js';
+import {flopCourse} from './study/content/core/core-flop.js';
 import {boardText} from './study/notation.js';
 import nodes from './study/nodes.json' with {type:'json'};
 import equity from './study/equity.json' with {type:'json'};
