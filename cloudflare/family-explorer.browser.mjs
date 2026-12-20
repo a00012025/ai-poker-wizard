@@ -34,6 +34,9 @@ test('a selected hand and its marker survive switching axes, choosing a differen
   await selected.click();
   assert.ok(await page.locator('.fx-read').isVisible());
   const guide=await page.locator('.fx-guide').boundingBox();
+  const activeRow=await selected.boundingBox();
+  const gap=activeRow.y-guide.y-guide.height;
+  assert.ok(gap>=-1&&gap<6,'no partial bar from the previous matchup between the sticky legend and the selected row');
   assert.equal(guide.width,first.width,'The fixed legend needs to cover the entire row while scrolling');
   await page.setViewportSize({width:1024,height:760});
   const rare=page.locator('[data-fx-row="c30-SB"] em');

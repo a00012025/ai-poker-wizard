@@ -133,6 +133,16 @@ test('blind models and squeeze continuations retain the chosen hand across downl
   const {page,chunks,ready}=await open(t,path);
   await ready(path,'A5s');
   assert.equal(chunks.length,1);
+  for(const width of [390,320]){
+    await page.setViewportSize({width,height:844});
+    const columns=await page.locator('[data-cat]').evaluateAll(buttons=>buttons.map(b=>{
+      const {top,left}=b.getBoundingClientRect();
+      return [top,left,b.scrollWidth<=b.clientWidth];
+    }));
+    assert.equal(columns.length,4);
+    assert.ok(columns.every(([,left,fits],i)=>left===columns[i%2][1]&&fits),'two aligned columns without truncated labels');
+    assert.equal(new Set(columns.map(([top])=>top)).size,2);
+  }
   const release=await holdAsset(page,'p-pko-*');
   try{
     await page.locator('[data-filter=model]').selectOption('PKO');

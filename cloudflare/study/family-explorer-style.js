@@ -109,7 +109,6 @@ export const familyExplorerStyle=`
   .fx-body{display:flex;flex-direction:column;gap:0}
   .fx-list{display:contents}
   .fx-read{width:100%;position:static;order:1;margin:6px 0 12px;border-radius:12px}
-  .fx-row{scroll-margin-top:126px}
   .fx-body[data-dense="true"] .fx-read{display:none}
   .fx [data-fx-compact]{display:block;color:var(--mint);border:0;background:transparent;
     padding-inline:6px;font-size:14px;margin-right:auto;font-weight:600}

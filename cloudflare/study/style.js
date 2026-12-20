@@ -46,6 +46,8 @@ export const css=layout+jamStyle+familyExplorerStyle+solutionsStyle+knockoutStyl
 }
 @media(max-width:620px){
   .atlas>p{font-size:16px}
+  .atlas>.choose:has([data-cat]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .atlas>.choose [data-cat]{padding-inline:4px}
   .tiles a{gap:18px}
   .deck{gap:2px}
   .mini span{width:44px;height:62px;font-size:20px}
